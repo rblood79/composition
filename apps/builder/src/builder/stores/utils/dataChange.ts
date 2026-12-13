@@ -451,6 +451,12 @@ function withResponsePaths(
     "selectedKeysPath",
     "totalPath",
     "errorsPath",
+    // (ADR-342 — the last page · the next page · a totals row · the server's clock · a hierarchy's row count.)
+    "lastPath",
+    "hasNextPath",
+    "totalsPath",
+    "serverTimePath",
+    "treeCountPath",
   ] as const) {
     const value = draft[key];
     if (value === undefined) continue;
@@ -499,6 +505,11 @@ export function toEndpointDraft(endpoint: ApiEndpoint): ApiEndpointDraft {
     selectedKeysPath: endpoint.responseMapping?.selectedKeysPath ?? "",
     totalPath: endpoint.responseMapping?.totalPath ?? "",
     errorsPath: endpoint.responseMapping?.errorsPath ?? "",
+    lastPath: endpoint.responseMapping?.lastPath ?? "",
+    hasNextPath: endpoint.responseMapping?.hasNextPath ?? "",
+    totalsPath: endpoint.responseMapping?.totalsPath ?? "",
+    serverTimePath: endpoint.responseMapping?.serverTimePath ?? "",
+    treeCountPath: endpoint.responseMapping?.treeCountPath ?? "",
     keysUnique: endpoint.responseMapping?.keysUnique === true,
     querySerialization: endpoint.querySerialization ?? null,
     ...(endpoint.targetCollectionId !== undefined

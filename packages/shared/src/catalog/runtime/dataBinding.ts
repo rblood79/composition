@@ -83,6 +83,10 @@ import { viewRowTestGroupOf } from "../../collections/view/rowTests";
 import { catalogFilterTreeConditions } from "./filterScope";
 import type { CatalogRowSorts } from "./tableSort";
 import {
+  catalogTreeAggregateRows,
+  type CatalogTreeScope,
+} from "./treeAggregateScope";
+import {
   CATALOG_GROUP_PLACEHOLDER_SUFFIX,
   type CatalogRowPins,
   type CatalogRowSlices,
@@ -1163,23 +1167,29 @@ function catalogRowTotals(
   kept: ArrayLike<number>,
   aggregates: NonNullable<CatalogRowSlices["totals"]>,
   roles: Parameters<typeof toItemProjectionRow>[2],
+  /** ADR-342 — over a hierarchy: the rows one aggregate reads (its scope · the rows that passed). */
+  rowsOf?: (
+    aggregate: NonNullable<CatalogRowSlices["totals"]>[number],
+  ) => ArrayLike<number>,
 ): Record<string, unknown> {
   // (Each Column's cells read off the rows — `rowValueOf`, as the filters' — not a template row
   //  made of every kept row first: 10,000 rows, 2 objects a row on every sort · keystroke.)
   const out: Record<string, unknown> = {};
-  for (const aggregate of aggregates)
+  for (const aggregate of aggregates) {
+    const rows = rowsOf ? rowsOf(aggregate) : kept;
     out[aggregate.key] = aggregate.fn
       ? catalogAggregateValue(
           { ...aggregate, fn: aggregate.fn },
-          () => Array.from(kept, rowValueOf(sourceRows, aggregate.key, roles)),
-          kept.length,
+          () => Array.from(rows, rowValueOf(sourceRows, aggregate.key, roles)),
+          rows.length,
           () =>
             Array.from(
-              kept,
+              rows,
               (index) => (sourceRows[index] ?? {}) as Record<string, unknown>,
             ),
         )
       : null;
+  }
   return out;
 }
 
@@ -1440,6 +1450,16 @@ function treeBoundRows(
   references?: NonNullable<ViewRunInput["references"]>,
   schedule = false,
 ): CatalogBoundRows {
+  if (tree.served)
+    return servedTreeBoundRows(
+      sourceRows,
+      roles,
+      tree,
+      tree.served,
+      limit,
+      start,
+      slices,
+    );
   const { items, roots, children, keys } = catalogRowTreeIndex(
     sourceRows,
     roles,
@@ -1456,9 +1476,13 @@ function treeBoundRows(
       ? keptRowOrder(items, undefined, slices, roles, schema, references)
       : undefined;
   let kept: Uint8Array | undefined;
+  // (ADR-342 사용자 결정 2 — the rows that passed the search · filters themselves: a row kept only
+  //  as the path to a match is not one of them — no total · aggregate reads it.)
+  let hit: Uint8Array | undefined;
   if (passed) {
     kept = new Uint8Array(items.length);
-    for (const index of passed) kept[index] = 1;
+    hit = new Uint8Array(items.length);
+    for (const index of passed) kept[index] = hit[index] = 1;
     // (A row with a kept row under it stays: children after their parent — the parents last.)
     const parents: number[] = [];
     const stack = [...roots];
@@ -1481,6 +1505,23 @@ function treeBoundRows(
     return place ? shown.sort((a, b) => place![a]! - place![b]!) : shown;
   };
   const expanded = tree.expanded === "all" ? undefined : new Set(tree.expanded);
+  // (ADR-342 Decision 1 · 2 — the rows an aggregate reads: its scope of the original hierarchy,
+  //  among the rows that passed. One function — `catalogTreeAggregateRows`.)
+  const shape = { roots, children };
+  const isHit = hit ? (index: number) => hit![index] === 1 : undefined;
+  const scoped = new Map<CatalogTreeScope, number[]>();
+  const scopeRows = (scope: CatalogTreeScope): number[] => {
+    let held = scoped.get(scope);
+    if (!held)
+      scoped.set(
+        scope,
+        (held = catalogTreeAggregateRows(shape, items.length, isHit, scope)),
+      );
+    return held;
+  };
+  const parentAggregates = tree.parentAggregates;
+  const emptyCell = (value: unknown) =>
+    value === null || value === undefined || value === "";
   const rowOf = (index: number, depth: number): CatalogBoundRow => {
     const under = children[index] ? siblings(children[index]!) : [];
     const key = keys[index]!;
@@ -1498,16 +1539,45 @@ function treeBoundRows(
                 placeholder: true as const,
               },
             ];
+    const values = rowTemplateValues(
+      toItemProjectionRow(items[index], index, roles),
+    );
+    // (ADR-342 Decision 2 — a parent row's empty cell of a Column with an aggregate: that
+    //  aggregate of its branch, marked as a reference. The server's value (a filled cell) stays.)
+    let reference: string[] | undefined;
+    if (parentAggregates && children[index])
+      for (const aggregate of parentAggregates) {
+        if (!emptyCell(values[aggregate.key])) continue;
+        const rows = catalogTreeAggregateRows(
+          shape,
+          items.length,
+          isHit,
+          aggregate.tree,
+          index,
+        );
+        (values as Record<string, unknown>)[aggregate.key] =
+          catalogAggregateValue(
+            aggregate,
+            () => rows.map(rowValueOf(items, aggregate.key, roles)),
+            rows.length,
+            () =>
+              rows.map((row) => (items[row] ?? {}) as Record<string, unknown>),
+          );
+        (reference ??= []).push(aggregate.key);
+      }
     return {
       key,
-      values: rowTemplateValues(
-        toItemProjectionRow(items[index], index, roles),
-      ),
+      values,
       ...(nested ? { children: nested } : {}),
       ...(schedule && !open && under.length
         ? { scheduleChildren: under.map((child) => rowOf(child, depth + 1)) }
         : {}),
-      tree: { depth, expanded: open, parent: under.length > 0 },
+      tree: {
+        depth,
+        expanded: open,
+        parent: under.length > 0,
+        ...(reference ? { reference } : {}),
+      },
     };
   };
   const top = siblings(roots);
@@ -1518,12 +1588,79 @@ function treeBoundRows(
   const meta: Record<string, unknown> = { nested: true };
   if (start > 0 || top.length > end) meta.total = top.length;
   if (slices.totals) {
-    const every: number[] = [];
-    for (let index = 0; index < items.length; index += 1)
-      if (!kept || kept[index]) every.push(index);
-    meta.totals = catalogRowTotals(items, every, slices.totals, roles);
+    meta.totals = catalogRowTotals(
+      items,
+      [],
+      slices.totals,
+      roles,
+      (aggregate) => scopeRows(aggregate.tree ?? "all"),
+    );
   }
   if (sort) meta.sorted = sort;
+  return Object.assign(out, meta) as CatalogBoundRows;
+}
+
+/**
+ * ADR-342 §4.3 — a tree whose child rows a server answers by parent (`childrenOf`): the collection's
+ * rows are the top level, each parent's answered children come from `served` by its item key. A
+ * row that says it has children and has no answer yet shows one placeholder child (a chevron —
+ * react-aria counts the row as expandable); a row with an empty answer is a leaf. No search · sort ·
+ * total runs here: what the server answered is what shows (HC7).
+ */
+function servedTreeBoundRows(
+  sourceRows: readonly unknown[],
+  roles: NonNullable<Parameters<typeof toItemProjectionRow>[2]>,
+  tree: CatalogRowTree,
+  served: NonNullable<CatalogRowTree["served"]>,
+  limit: number,
+  start: number,
+  slices: CatalogRowSlices,
+): CatalogBoundRows {
+  const expanded = tree.expanded === "all" ? undefined : new Set(tree.expanded);
+  const flagged = (item: unknown): boolean => {
+    const value =
+      roles.hasChildren && item !== null && typeof item === "object"
+        ? (item as Record<string, unknown>)[roles.hasChildren]
+        : undefined;
+    return value === true || value === "true" || value === 1;
+  };
+  const rowOf = (item: unknown, at: number, depth: number): CatalogBoundRow => {
+    const projected = toItemProjectionRow(item, at, roles);
+    const key = String(projected.itemKey);
+    const answer = served.children.get(key);
+    const answered = !!answer?.length;
+    const parent = answer ? answered : flagged(item);
+    const open = answered && (!expanded || expanded.has(key));
+    const nested = !parent
+      ? undefined
+      : open
+        ? answer!.map((child, index) => rowOf(child, index, depth + 1))
+        : tree.closedChild === false
+          ? undefined
+          : [
+              {
+                key: `${key}${CATALOG_GROUP_PLACEHOLDER_SUFFIX}`,
+                values: {},
+                placeholder: true as const,
+              },
+            ];
+    return {
+      key,
+      values: rowTemplateValues(projected),
+      ...(nested ? { children: nested } : {}),
+      tree: { depth, expanded: open, parent },
+    };
+  };
+  const end = Math.min(sourceRows.length, Math.max(0, limit));
+  const out = sourceRows
+    .slice(Math.min(start, end), end)
+    .map((item, index) => rowOf(item, Math.min(start, end) + index, 0));
+  const meta: Record<string, unknown> = { nested: true };
+  if (start > 0 || sourceRows.length > end) meta.total = sourceRows.length;
+  // (ADR-342 §4.3 — the totals row is the server's answer over the scope its aggregates read; rows
+  //  loaded here are one level at a time and add nothing up. Not answered yet = an empty row.)
+  if (slices.totals)
+    meta.totals = servedTotalsOf(slices.servedTotals ?? {}, slices.totals);
   return Object.assign(out, meta) as CatalogBoundRows;
 }
 
@@ -1579,6 +1716,19 @@ function servedSlicesOf(
   if (slices.pins?.rows)
     out.pins = { ...slices.pins, rows: arrivedRows(slices.pins.rows) };
   if (slices.groups?.served) out.groups = slices.groups;
+  // (ADR-342 §4.3 — a server's child rows by parent: read as the rows that arrive apart.)
+  if (slices.tree?.served)
+    out.tree = {
+      ...slices.tree,
+      served: {
+        children: new Map(
+          [...slices.tree.served.children].map(([key, rows]) => [
+            key,
+            arrivedRows(rows),
+          ]),
+        ),
+      },
+    };
   if (slices.servedTotals) {
     out.servedTotals = slices.servedTotals;
     if (slices.totals) out.totals = slices.totals;
@@ -1770,13 +1920,36 @@ function boundRowsOf(
   //  the sorted collection, not the first rows sorted among themselves.)
   // (ADR-315 Phase 5 — a grouped Table reads every row: its groups · aggregates are over all of
   //  them, and its window · page count group rows.)
+  // (ADR-342 Decision 3 — a hierarchy's grouping groups every row of every level: the rows its
+  //  tree index unfolds — a parent ID field's rows are not read at all today (F8), a children
+  //  field's child rows are left out of the groups and their count.)
+  const unfolded =
+    slices?.groups?.keys.length &&
+    roles &&
+    !remoteLevels &&
+    (childrenKey || roles.parentId) &&
+    ref.key === undefined &&
+    !slices.groups.served
+      ? catalogRowTreeIndex(
+          readDataBindingRows(dataBinding, collections),
+          roles,
+        )
+      : undefined;
+  // (ADR-342 §4.3 — a hierarchy's groups a server answers: its group rows are the answer, no
+  //  tree index to unfold here.)
   const groups =
-    slices?.groups?.keys.length && !parentKey && ref.key === undefined
+    slices?.groups?.keys.length &&
+    (!parentKey || unfolded || slices.groups.served) &&
+    ref.key === undefined
       ? slices.groups
       : undefined;
   // (ADR-315 Phase 5 증분 5c — a totals row reads every row the slices keep, as a grouping does.)
+  // (… or a server's totals row stands in for them: its aggregates' meaning — a unit · a format —
+  //  is read here whatever the rows are, `servedTotalsOf`.)
   const totalsOf =
-    slices?.totals && !parentKey && ref.key === undefined
+    slices?.totals &&
+    (!parentKey || unfolded || slices.servedTotals) &&
+    ref.key === undefined
       ? slices.totals
       : undefined;
   // (ADR-315 Phase 5 증분 5f — a flat Table's pinned rows: read out of every row, first · last.)
@@ -1789,10 +1962,11 @@ function boundRowsOf(
     ref.key === undefined
       ? slices.pins
       : undefined;
-  const sourceRows =
-    (sort || tested || groups || totalsOf || pins) &&
-    !parentKey &&
-    ref.key === undefined
+  const sourceRows = unfolded
+    ? unfolded.items
+    : (sort || tested || groups || totalsOf || pins) &&
+        (!parentKey || groups?.served) &&
+        ref.key === undefined
       ? readDataBindingRows(dataBinding, collections)
       : undefined;
   const sortOrder =
@@ -1821,6 +1995,18 @@ function boundRowsOf(
             Array.from({ length: sourceRows.length }, (_, index) => index),
           totalsOf,
           roles,
+          unfolded
+            ? // (ADR-342 — a grouped hierarchy's totals: each aggregate's scope of the rows kept.)
+              (aggregate) => {
+                const held = order && new Set(order);
+                return catalogTreeAggregateRows(
+                  unfolded,
+                  sourceRows.length,
+                  held ? (index) => held.has(index) : undefined,
+                  aggregate.tree ?? "all",
+                );
+              }
+            : undefined,
         )
       : undefined;
   // (ADR-315 Phase 5 증분 5g — a server's groups: the rows are its group rows, an open group's
@@ -1851,6 +2037,7 @@ function boundRowsOf(
     // (Each row's key by the source order — a duplicate key's mark is the same under every sort.
     //  The kept rows marked by their source place, then read in that order — no sort.)
     const byIndex = new Array<CatalogBoundRow | undefined>(sourceRows.length);
+    const rootSet = unfolded ? new Set(unfolded.roots) : undefined;
     const isKept = new Uint8Array(sourceRows.length);
     for (let at = 0; at < kept.length; at += 1) isKept[kept[at]!] = 1;
     for (let index = 0; index < sourceRows.length; index += 1) {
@@ -1864,6 +2051,15 @@ function boundRowsOf(
       byIndex[index] = {
         key,
         values: rowTemplateValues(row),
+        // (ADR-342 Decision 3 — its place in the original hierarchy: a group's aggregates read it.)
+        ...(unfolded
+          ? {
+              treePlace: {
+                top: rootSet!.has(index),
+                leaf: !unfolded.children[index],
+              },
+            }
+          : {}),
       };
     }
     const top = catalogGroupBoundRows(

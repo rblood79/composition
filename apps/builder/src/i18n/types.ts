@@ -937,6 +937,15 @@ export interface TranslationKeys {
     fieldMapChildren: string;
     fieldMapParentId: string;
     fieldMapLevelParent: string;
+    treeFieldsTitle: string;
+    treeFieldParent: string;
+    treeFieldHasChildren: string;
+    treeFieldName: string;
+    treeFieldAdd: string;
+    treeFieldRemove: string;
+    treeFieldDefault: string;
+    treeFieldNone: string;
+    treeFieldComputedHint: string;
     fieldMapHasChildren: string;
     cascaderRepeatedKey: string;
     fieldMapAuto: string;

@@ -545,6 +545,8 @@ export interface CatalogPreviewInteractionsOptions {
     racKey: string,
     condition: CatalogTableColumnFilter["condition"] | undefined,
   ) => void;
+  /** ADR-342 Decision 8 — a Table's hierarchy set by a rule (`treeBy` runtime prop): the session's. */
+  treeTable?: (tableId: string, by: unknown) => void;
   /** ADR-315 Phase 3 — a Table's search set by a rule (`searchText` runtime prop): the session's. */
   searchTable?: (tableId: string, text: unknown) => void;
   /** ADR-315 Phase 4 — a column chooser Menu's selection: the columns shown (`chooseTableColumns`). */
@@ -1865,6 +1867,7 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
     if ("sortDescriptor" in patch)
       this.options.sortTable?.(id, catalogTableSortOf(patch.sortDescriptor));
     if ("searchText" in patch) this.options.searchTable?.(id, patch.searchText);
+    if ("treeBy" in patch) this.options.treeTable?.(id, patch.treeBy);
     if ("selectedKeys" in patch)
       this.options.chooseTableColumns?.(id, patch.selectedKeys);
     if ("value" in patch) this.pickPageSize(id, patch.value);

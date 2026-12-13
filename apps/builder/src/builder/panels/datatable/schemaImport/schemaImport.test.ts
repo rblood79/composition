@@ -11,6 +11,7 @@ import {
 } from "../../../../../../../packages/shared/src/collections/intake/__tests__/fixtures/springSamples";
 import {
   endpointDraftOf,
+  endpointPresetSuggestionOf,
   readSchemaDocument,
   rowPathChoices,
   schemaColumns,
@@ -96,6 +97,117 @@ describe("ADR-313 G4 — OpenAPI 3.0 (springdoc 1.x)", () => {
     });
     // (컴포넌트 스키마에는 요청이 없다.)
     expect(endpointDraftOf(doc, doc.choices[2], rows[0], "x")).toBeUndefined();
+  });
+
+  it("ADR-342 — page + size + `content` · `totalElements` 응답은 Spring Data 를 제안하고, 받으면 초안에 서버 종류 설정이 든다", () => {
+    expect(endpointPresetSuggestionOf(doc, doc.choices[0])).toEqual({
+      id: "springPageable",
+      paths: { dataPath: "content", totalPath: "totalElements" },
+    });
+    const rows = rowPathChoices(doc, doc.choices[0].node);
+    const draft = endpointDraftOf(
+      doc,
+      doc.choices[0],
+      rows[0],
+      "users",
+      "springPageable",
+    )!;
+    expect(draft.dataPath).toBe("content");
+    expect(draft.totalPath).toBe("totalElements");
+    // (표본 스키마에 `last` 칸이 없으면 마지막 쪽 경로도 없다 — 스키마가 말한 것만 따른다.)
+    expect(draft.lastPath).toBeUndefined();
+    expect(draft.querySerialization).toMatchObject({
+      kind: "suffix",
+      suffixes: {},
+      pageBase: 0,
+      sortStyle: "joined",
+      preset: "springPageable",
+    });
+    // (제안은 고를 수 있는 한 줄 — 받지 않으면 초안은 그대로다.)
+    expect(
+      endpointDraftOf(doc, doc.choices[0], rows[0], "users")
+        ?.querySerialization,
+    ).toBeUndefined();
+  });
+
+  it("ADR-342 — 서버 종류를 받으면 쪽 · 크기 · 정렬 파라미터의 빈 사본은 초안에서 빠진다 (직렬화가 같은 이름을 보낸다 — 첫 값이 빈 값이면 Spring 이 첫 쪽으로 읽는다)", () => {
+    const withSort = read({
+      ...SPRING_OPENAPI_30,
+      paths: {
+        "/api/users": {
+          get: {
+            ...SPRING_OPENAPI_30.paths["/api/users"].get,
+            parameters: [
+              ...SPRING_OPENAPI_30.paths["/api/users"].get.parameters,
+              { name: "sort", in: "query", schema: { type: "string" } },
+              { name: "status", in: "query", schema: { type: "string" } },
+            ],
+          },
+        },
+      },
+    });
+    const rows = rowPathChoices(withSort, withSort.choices[0].node);
+    const taken = endpointDraftOf(
+      withSort,
+      withSort.choices[0],
+      rows[0],
+      "users",
+      "springPageable",
+    )!;
+    expect(taken.queryParams.map((p) => p.key)).toEqual(["status"]);
+    // (받지 않으면 이전 그대로.)
+    expect(
+      endpointDraftOf(
+        withSort,
+        withSort.choices[0],
+        rows[0],
+        "users",
+      )!.queryParams.map((p) => p.key),
+    ).toEqual(["page", "size", "sort", "status"]);
+  });
+
+  it("ADR-342 — 응답 스키마가 보여 준 경로가 프리셋 표의 고정 경로보다 앞선다 (`PagedModel` 의 `page.totalElements` · `last` 없는 `Slice`)", () => {
+    const response = (properties: Record<string, unknown>) =>
+      read({
+        ...SPRING_OPENAPI_30,
+        components: {
+          schemas: {
+            ...SPRING_OPENAPI_30.components.schemas,
+            PageUserDto: { type: "object", properties },
+          },
+        },
+      });
+    const draftOf = (doc: SchemaDocument) =>
+      endpointDraftOf(
+        doc,
+        doc.choices[0],
+        rowPathChoices(doc, doc.choices[0].node)[0],
+        "users",
+        "springPageable",
+      )!;
+    const content = {
+      type: "array",
+      items: { $ref: "#/components/schemas/UserDto" },
+    };
+    const paged = draftOf(
+      response({ content, page: { type: "object", properties: {} } }),
+    );
+    expect(paged.dataPath).toBe("content");
+    expect(paged.totalPath).toBe("page.totalElements");
+    expect(paged.lastPath).toBeUndefined();
+    const slice = draftOf(
+      response({
+        content,
+        last: { type: "boolean" },
+        number: { type: "integer" },
+      }),
+    );
+    expect(slice.totalPath).toBeUndefined();
+    expect(slice.lastPath).toBe("last");
+  });
+
+  it("ADR-342 — 해당 없는 표본 (요청 없는 스키마 · 쪽 파라미터 없음) 은 제안이 없다", () => {
+    expect(endpointPresetSuggestionOf(doc, doc.choices[2])).toBeUndefined();
   });
 });
 

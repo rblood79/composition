@@ -143,6 +143,18 @@ export interface CatalogTableState {
    */
   readonly filters?: ViewConditionGroup;
   readonly grouping?: readonly string[];
+  /**
+   * ADR-342 Decision 8 — the hierarchy the rows are shown by: the parent field's key of a
+   * `treeFields` entry (absent = the Table's own — its authored `treeBy`, else its binding's). A
+   * data slice: another hierarchy is another request, other rows.
+   */
+  readonly treeBy?: string;
+  /**
+   * ADR-342 Decision 8 — the open rows of the hierarchies not shown now, by their parent field's
+   * key (`""` = the Table's own): what `expandedKeys` held when the hierarchy was left, given back
+   * when it is shown again (each hierarchy keeps its own).
+   */
+  readonly treeOpen?: Readonly<Record<string, "all" | readonly string[]>>;
   // column slices — applied at the resolver's column projection (breakdown §4.5)
   readonly hiddenColumns?: readonly string[];
   readonly columnOrder?: readonly string[];
@@ -189,6 +201,7 @@ export const CATALOG_TABLE_DATA_SLICES = [
   "search",
   "filters",
   "grouping",
+  "treeBy",
 ] as const satisfies readonly CatalogTableStateSlice[];
 /** The slices the column projection reads — never an input of the view query (ADR-315 HC4). */
 export const CATALOG_TABLE_COLUMN_SLICES = [
@@ -233,6 +246,11 @@ export interface CatalogTableShape {
    */
   readonly search?: boolean;
   /**
+   * ADR-342 Decision 6 — `false` = the Table takes no sort: its rows' request names none
+   * (`sortStyle: none` — `catalogTableSliceServable` `suffixNoSort`). Absent = it does.
+   */
+  readonly sort?: boolean;
+  /**
    * ADR-320 Decision 4 — what of a filter tree the Table takes: the tree with the root items its
    * rows' request cannot carry left out (judged where the tree is assigned — a write, a press and
    * a restored tree alike). Absent = the whole tree.
@@ -244,6 +262,12 @@ export interface CatalogTableShape {
    * it does.
    */
   readonly rowPins?: boolean;
+  /**
+   * ADR-342 Decision 8 — the parent fields (keys) the Table may be shown by (`treeFields`), and the
+   * one it shows with no `treeBy` (its authored one, else its binding's — `""` when none).
+   */
+  readonly treeFields?: readonly string[];
+  readonly treeDefault?: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -321,6 +345,8 @@ function sliceOf(
         ? value
         : undefined;
     case "sort": {
+      // (A Table whose request carries no sort holds none — a press, a write, a restored one alike.)
+      if (shape.sort === false) return Array.isArray(value) ? null : undefined;
       const sort = sortOf(value, has, shape);
       return sort && (sort.length ? sort : null);
     }
@@ -454,6 +480,12 @@ function sliceOf(
           out[key] = width;
       return Object.keys(out).length ? out : null;
     }
+    case "treeBy": {
+      // (Only a hierarchy the Table lists; the one it shows without a slice is no slice.)
+      if (typeof value !== "string" || !shape.treeFields?.includes(value))
+        return undefined;
+      return value === shape.treeDefault ? null : value;
+    }
     case "expandedKeys":
     case "selectedKeys": {
       const keys = keysOf(value);
@@ -528,6 +560,26 @@ export function catalogTableStateWith(
     changed = true;
     if ((CATALOG_TABLE_DATA_SLICES as readonly string[]).includes(slice))
       data = true;
+  }
+  // (ADR-342 Decision 8 — another hierarchy: the open rows each hierarchy had stay with it.)
+  if (
+    next.treeBy !== state.treeBy &&
+    !Object.prototype.hasOwnProperty.call(patch, "expandedKeys")
+  ) {
+    const own = shape.treeDefault ?? "";
+    const left = state.treeBy ?? own;
+    const shown = (next.treeBy as string | undefined) ?? own;
+    const open: Record<string, "all" | readonly string[]> = {
+      ...state.treeOpen,
+    };
+    if (state.expandedKeys !== undefined) open[left] = state.expandedKeys;
+    const back = open[shown];
+    delete open[shown];
+    if (back !== undefined) next.expandedKeys = back;
+    else delete next.expandedKeys;
+    if (Object.keys(open).length) next.treeOpen = open;
+    else delete next.treeOpen;
+    changed = true;
   }
   if (
     data &&

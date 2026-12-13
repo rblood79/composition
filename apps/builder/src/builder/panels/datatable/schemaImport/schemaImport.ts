@@ -18,6 +18,12 @@ import type {
 } from "../../../../types/builder/data.types";
 import type { FieldOption } from "../../../../../../../packages/shared/src/catalog/document/types";
 import {
+  applyQueryPreset,
+  queryPresetOfOperation,
+  type QueryPresetId,
+} from "../../../../../../../packages/shared/src/collections/view/queryPresets";
+import type { EndpointQuerySerialization } from "../../../../../../../packages/shared/src/collections/view/serialize";
+import {
   FIELD_OPTION_LIMIT,
   fieldOptionsAmbiguity,
 } from "../../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
@@ -650,6 +656,40 @@ export interface EndpointDraftInput {
   }[];
   dataPath: string;
   totalPath?: string;
+  /** ADR-342 Decision 6 — the server kind's settings (only when the author took the suggestion). */
+  lastPath?: string;
+  querySerialization?: EndpointQuerySerialization;
+}
+
+/** The top-level keys of a response schema (`content` · `totalElements` …) — through `$ref` · `allOf`. */
+function responseKeysOf(root: Json, node: unknown, depth = 0): string[] {
+  const resolved = resolveRef(root, node).node;
+  if (!isObject(resolved) || depth > 4) return [];
+  const keys = isObject(resolved.properties)
+    ? Object.keys(resolved.properties)
+    : [];
+  const merged = Array.isArray(resolved.allOf)
+    ? resolved.allOf.flatMap((part) => responseKeysOf(root, part, depth + 1))
+    : [];
+  return [...new Set([...keys, ...merged])];
+}
+
+/**
+ * ADR-342 Decision 6 — what the operation says of its server kind: Spring Data `Pageable` (query
+ * `page` + `size`, a `content` response) or eGovFrame (`pageIndex` + `pageUnit`). A suggestion the
+ * author takes or not — never applied by itself (HC6: rules in the bundle, no network).
+ */
+export function endpointPresetSuggestionOf(
+  doc: SchemaDocument,
+  choice: SchemaChoice,
+):
+  | { id: QueryPresetId; paths: ReturnType<typeof applyQueryPreset>["paths"] }
+  | undefined {
+  if (!choice.operation) return undefined;
+  return queryPresetOfOperation({
+    queryParams: choice.operation.queryParams,
+    responseKeys: responseKeysOf(doc.root as Json, choice.node),
+  });
 }
 
 export function endpointDraftOf(
@@ -657,20 +697,50 @@ export function endpointDraftOf(
   choice: SchemaChoice,
   rows: RowPathChoice,
   name: string,
+  /** The suggestion the author took (`endpointPresetSuggestionOf`). */
+  serverKind?: QueryPresetId,
 ): EndpointDraftInput | undefined {
   if (!choice.operation) return undefined;
+  const preset = serverKind
+    ? applyQueryPreset({ kind: "none" }, serverKind)
+    : undefined;
+  // (The paths the schema itself showed — `page.totalElements` of a `PagedModel`, no total for a
+  //  `Slice` — win over the preset's table: the table is for what the schema did not say.)
+  const found = serverKind
+    ? endpointPresetSuggestionOf(doc, choice)
+    : undefined;
+  const seen = found && found.id === serverKind ? found.paths : undefined;
+  const dataPath = seen?.dataPath || preset?.paths.dataPath || rows.path;
+  const totalPath = seen
+    ? seen.totalPath || rows.totalPath
+    : preset?.paths.totalPath || rows.totalPath;
+  const lastPath = seen ? seen.lastPath : preset?.paths.lastPath;
+  // (The preset's serializer sends the page · size · sort itself: the operation's blank copies of
+  //  them are dropped — a repeated `page=&…&page=1` is read by a Spring server as its first, blank.)
+  const sent = new Set(
+    [
+      preset?.querySerialization.pageParam,
+      preset?.querySerialization.limitParam,
+      preset?.querySerialization.sortParam,
+      preset?.querySerialization.orderParam,
+    ].filter((key): key is string => !!key),
+  );
   return {
     name,
     method: choice.operation.method as EndpointDraftInput["method"],
     baseUrl: doc.baseUrl,
     path: choice.operation.path,
-    queryParams: choice.operation.queryParams.map((key) => ({
-      key,
-      value: "",
-      type: "string",
-      required: false,
-    })),
-    dataPath: rows.path,
-    ...(rows.totalPath ? { totalPath: rows.totalPath } : {}),
+    queryParams: choice.operation.queryParams
+      .filter((key) => !sent.has(key))
+      .map((key) => ({
+        key,
+        value: "",
+        type: "string",
+        required: false,
+      })),
+    dataPath,
+    ...(totalPath ? { totalPath } : {}),
+    ...(lastPath ? { lastPath } : {}),
+    ...(preset ? { querySerialization: preset.querySerialization } : {}),
   };
 }

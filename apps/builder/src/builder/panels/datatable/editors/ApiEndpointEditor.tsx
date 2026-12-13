@@ -326,6 +326,41 @@ export function ApiEndpointEditor({
               endpoint={endpoint}
               save={save}
               dt={dt}
+              field="lastPath"
+              placeholder="last"
+            />
+            <ResponsePathRow
+              endpoint={endpoint}
+              save={save}
+              dt={dt}
+              field="hasNextPath"
+              placeholder="hasNext"
+            />
+            <ResponsePathRow
+              endpoint={endpoint}
+              save={save}
+              dt={dt}
+              field="totalsPath"
+              placeholder="totals"
+            />
+            <ResponsePathRow
+              endpoint={endpoint}
+              save={save}
+              dt={dt}
+              field="treeCountPath"
+              placeholder="treeCount"
+            />
+            <ResponsePathRow
+              endpoint={endpoint}
+              save={save}
+              dt={dt}
+              field="serverTimePath"
+              placeholder="serverTime"
+            />
+            <ResponsePathRow
+              endpoint={endpoint}
+              save={save}
+              dt={dt}
               field="errorsPath"
               placeholder="errors"
             />
@@ -401,7 +436,16 @@ function ResponsePathRow({
   endpoint: ApiEndpoint;
   save: SaveFn;
   dt: DtFn;
-  field: "cursorPath" | "selectedKeysPath" | "totalPath" | "errorsPath";
+  field:
+    | "cursorPath"
+    | "selectedKeysPath"
+    | "totalPath"
+    | "errorsPath"
+    | "lastPath"
+    | "hasNextPath"
+    | "totalsPath"
+    | "serverTimePath"
+    | "treeCountPath";
   placeholder: string;
 }) {
   const saved = endpoint.responseMapping?.[field] ?? "";
@@ -412,7 +456,17 @@ function ResponsePathRow({
         ? "apiSelectedKeysPath"
         : field === "totalPath"
           ? "apiTotalPath"
-          : "apiErrorsPath";
+          : field === "lastPath"
+            ? "apiLastPath"
+            : field === "hasNextPath"
+              ? "apiHasNextPath"
+              : field === "totalsPath"
+                ? "apiTotalsPath"
+                : field === "treeCountPath"
+                  ? "apiTreeCountPath"
+                  : field === "serverTimePath"
+                    ? "apiServerTimePath"
+                    : "apiErrorsPath";
   const commit = (text: string) => {
     const path = text.trim();
     if (path === saved) return;

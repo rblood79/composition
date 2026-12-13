@@ -1,4 +1,8 @@
 import { catalogTableGrouping } from "./tableRowSlices";
+import {
+  catalogTreeColumnScope,
+  type CatalogTreeScope,
+} from "./treeAggregateScope";
 import { catalogChooserTableOf } from "./columnChooser";
 import { componentInstancePath } from "./componentBoundaries";
 import { catalogBoundRows, dataCollectionIdOf } from "./dataBinding";
@@ -64,9 +68,13 @@ import {
   catalogTableFacetQueries,
   catalogRowsReadCells,
   catalogTableSliceServable,
+  catalogTreeLoad,
+  type CatalogTableRowService,
   type CatalogTableServedSlice,
 } from "./tableStateQuery";
+import { cascaderFieldKey } from "./cascaderLevels";
 import {
+  aggregateReadsUnit,
   columnAggregateOf,
   fieldEditorOf,
   fieldOptionOfText,
@@ -477,6 +485,152 @@ export class CatalogTableController {
   }
 
   /**
+   * ADR-342 Decision 8 — the hierarchies a Table lists (`treeFields`: each a parent field, with the
+   * boolean field its rows say they have children by): keys of the collection's fields, by the
+   * entry's order.
+   */
+  private tableTreeEntries(tableId: string): {
+    parent: string;
+    parentRef: string;
+    hasChildrenRef?: string;
+  }[] {
+    const table = this.host.currentRoot?.domInputs.get(tableId);
+    const list = table?.props.treeFields;
+    if (!Array.isArray(list)) return [];
+    const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
+    return list.flatMap((entry) => {
+      const item = entry as unknown as Record<string, unknown> | null;
+      const ref = typeof item?.parentId === "string" ? item.parentId : "";
+      const parent = ref ? cascaderFieldKey(collection, ref) : undefined;
+      if (!parent) return [];
+      const flag =
+        typeof item?.hasChildren === "string" && item.hasChildren
+          ? item.hasChildren
+          : undefined;
+      return [
+        { parent, parentRef: ref, ...(flag ? { hasChildrenRef: flag } : {}) },
+      ];
+    });
+  }
+
+  /**
+   * ADR-342 Decision 8 — a Table's binding roles as the hierarchy it shows now reads them: the
+   * `treeFields` entry its state's `treeBy` (else its authored one) names puts its parent field —
+   * and its child-flag field, none when the entry names none — in place of the binding's. Every
+   * reader of the hierarchy's roles (the request, the judgment, the local tree) reads this one.
+   */
+  tableFieldMap(tableId: string): Readonly<Record<string, string>> | undefined {
+    const fieldMap = this.tableNodeEntry(tableId)?.binding?.fieldMap;
+    if (!fieldMap?.parentId) return fieldMap;
+    const entries = this.tableTreeEntries(tableId);
+    if (!entries.length) return fieldMap;
+    const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
+    const table = this.host.currentRoot?.domInputs.get(tableId);
+    const own = cascaderFieldKey(collection, fieldMap.parentId);
+    const authored =
+      typeof table?.props.treeBy === "string"
+        ? cascaderFieldKey(collection, table.props.treeBy)
+        : undefined;
+    const by = this.tableState(tableId).treeBy ?? authored ?? own;
+    const entry = entries.find((item) => item.parent === by);
+    if (!entry) return fieldMap;
+    const { hasChildren: _own, ...rest } = fieldMap;
+    // (A binding's role value is a field id as `data:field:<id>`; a list entry may name the bare id.)
+    const role = (ref: string) =>
+      ref.startsWith("data:field:") ? ref : `data:field:${ref}`;
+    return {
+      ...rest,
+      parentId: role(entry.parentRef),
+      ...(entry.hasChildrenRef
+        ? { hasChildren: role(entry.hasChildrenRef) }
+        : {}),
+    };
+  }
+
+  /** ADR-342 §4.3 — the parent field key of a Table record's flat hierarchy (undefined = none). */
+  tableParentField(tableId: string): string | undefined {
+    return this.tableService(tableId).hierarchy?.parentField;
+  }
+
+  /**
+   * ADR-342 §4.3 — a Table record whose hierarchy its server answers by parent (`childrenOf`): the
+   * parent field it asks by, the child-presence field its rows say it with, and the key field.
+   * Undefined = its rows' tree is indexed here (`catalogTableSliceServable` `tree`).
+   */
+  tableTreeRequest(
+    tableId: string,
+  ): { field: string; hasChildren?: string } | undefined {
+    const service = this.tableService(tableId);
+    const field = service.hierarchy?.parentField;
+    if (
+      !service.remote ||
+      !field ||
+      this.tableSliceServable(tableId, "tree").accepts !== "whole"
+    )
+      return undefined;
+    const fieldMap = this.tableFieldMap(tableId);
+    const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
+    const hasChildren = cascaderFieldKey(collection, fieldMap?.hasChildren);
+    return { field, ...(hasChildren ? { hasChildren } : {}) };
+  }
+
+  /**
+   * ADR-342 §4.7 — a Table record whose tree loads whole over an endpoint that answers a parent's
+   * children: the hierarchy to follow, or why the view is refused (`catalogTreeLoad`).
+   */
+  tableTreeLoad(
+    tableId: string,
+  ): ReturnType<typeof catalogTreeLoad> & { hasChildren?: string } {
+    const load = catalogTreeLoad(this.tableService(tableId));
+    if (!load || "refuse" in load) return load as never;
+    const fieldMap = this.tableFieldMap(tableId);
+    const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
+    const hasChildren = cascaderFieldKey(collection, fieldMap?.hasChildren);
+    return { ...load, ...(hasChildren ? { hasChildren } : {}) };
+  }
+
+  /** What the first Table record drawing a node (`nodeId`) says (`read` answers undefined = skip it). */
+  private nodeTableRead<T>(
+    nodeId: string,
+    read: (recordId: string) => T | undefined,
+  ): T | undefined {
+    const root = this.host.currentRoot;
+    for (const recordId of root?.recordsOfSource(nodeId) ?? []) {
+      const ruleId = root!.domInputs.get(recordId)?.ruleId;
+      // (ADR-342 Decision 9 — a Tree's hierarchy is read as a Table's.)
+      if (ruleId !== "Table" && ruleId !== "Tree") continue;
+      const value = read(recordId);
+      if (value !== undefined) return value;
+    }
+    return undefined;
+  }
+
+  /** Every Table · Tree record drawing a node (`nodeId`), in order. */
+  eachNodeRecord(nodeId: string, visit: (recordId: string) => void): void {
+    this.nodeTableRead<never>(nodeId, (id) => {
+      visit(id);
+      return undefined;
+    });
+  }
+
+  /** `tableFieldMap` (the hierarchy shown now) of the first Table record drawing a node (`nodeId`). */
+  nodeFieldMap(nodeId: string): Readonly<Record<string, string>> | undefined {
+    return this.nodeTableRead(nodeId, (id) => this.tableFieldMap(id));
+  }
+
+  /** `tableParentField` of the first Table record drawing a node (`nodeId`). */
+  nodeParentField(nodeId: string): string | undefined {
+    return this.nodeTableRead(nodeId, (id) => this.tableParentField(id));
+  }
+
+  /** `tableTreeRequest` of the first Table record drawing a node (`nodeId`). */
+  nodeTreeRequest(
+    nodeId: string,
+  ): { field: string; hasChildren?: string } | undefined {
+    return this.nodeTableRead(nodeId, (id) => this.tableTreeRequest(id));
+  }
+
+  /**
    * ADR-338 — a Table whose sort · search runs here for the reference cells it reads
    * (`catalogRowsReadCells`): it reads every row (`tableReadsWhole`), its groups and totals too.
    */
@@ -524,15 +678,45 @@ export class CatalogTableController {
   }
 
   /** A Table record's Columns' aggregates (a group row's · the totals row's). */
-  private tableAggregates(tableId: string): string[] {
+  private tableAggregates(
+    tableId: string,
+  ): (string | { fn: string; tree?: CatalogTreeScope; unit?: true })[] {
     const fields = this.tableFields(tableId);
+    // (ADR-342 — a hierarchy's Table: each aggregate with the scope it reads.)
+    const fieldMap = this.tableFieldMap(tableId);
+    const nested = !!(fieldMap?.children || fieldMap?.parentId);
+    const tableScope =
+      this.host.currentRoot?.domInputs.get(tableId)?.props.treeTotals;
     return this.tableColumns(tableId).flatMap((column) => {
       // (ADR-341 Phase 4 — a Column without one reads its field's default aggregate.)
       const declared = columnAggregateOf(
         column.aggregate,
         fields ? (resolveField(fields, column.key) ?? undefined) : undefined,
       );
-      return declared && declared !== "none" ? [declared] : [];
+      // (ADR-342 §4.3 — a quantity of a paired unit: its aggregate waits on the unit's state.)
+      const unit = aggregateReadsUnit(
+        fields ? (resolveField(fields, column.key) ?? undefined) : undefined,
+        fields,
+        declared ?? "",
+      );
+      return declared && declared !== "none"
+        ? [
+            nested || unit
+              ? {
+                  fn: declared,
+                  ...(nested
+                    ? {
+                        tree: catalogTreeColumnScope(
+                          column.treeTotals,
+                          tableScope,
+                        ),
+                      }
+                    : {}),
+                  ...(unit ? { unit: true as const } : {}),
+                }
+              : declared,
+          ]
+        : [];
     });
   }
 
@@ -572,6 +756,8 @@ export class CatalogTableController {
     /** ADR-315 Phase 5 — the author groups by it · its group rows' aggregate. */
     defaultGrouped?: true;
     aggregate?: string;
+    /** ADR-342 Decision 1 — the Column's own 「Total over」 (none = the Table's). */
+    treeTotals?: unknown;
   }[] {
     const root = this.host.currentRoot;
     const table = root?.domInputs.get(tableId);
@@ -612,6 +798,10 @@ export class CatalogTableController {
       column.props.aggregate !== ""
         ? { aggregate: column.props.aggregate }
         : {}),
+      ...(typeof column.props.treeTotals === "string" &&
+      column.props.treeTotals !== ""
+        ? { treeTotals: column.props.treeTotals }
+        : {}),
     }));
     const drawn = drawnAll.filter((column) => !column.selection);
     const authored = catalogTableColumnEntries(table.props);
@@ -640,6 +830,7 @@ export class CatalogTableController {
         allowsSearching: entry.allowsSearching !== false,
         ...(entry.grouped ? { defaultGrouped: true as const } : {}),
         ...(entry.aggregate ? { aggregate: entry.aggregate } : {}),
+        ...(entry.treeTotals ? { treeTotals: entry.treeTotals } : {}),
       }),
       // (The row header among the authored Columns — a drawn Column's own role is among the
       //  drawn ones: with the header Column hidden another one is RAC's.)
@@ -735,6 +926,8 @@ export class CatalogTableController {
       ...(typeof max === "number" && max > 0 ? { maxSortColumns: max } : {}),
       // (ADR-315 Phase 3 — a search · a column filter only where the rows' request carries it.)
       search: this.tableSliceServable(tableId, "search").accepts === "whole",
+      // (ADR-342 Decision 6 — an endpoint that takes no sort: the Table holds none.)
+      sort: this.tableSliceServable(tableId, "sort").accepts !== "none",
       // (ADR-320 Decision 4 — what of a filter tree the Table's rows' request carries.)
       judgeFilters: (tree) => this.judgeTableFilters(tableId, tree),
       // (ADR-315 Phase 5 증분 5g — pinned rows only where a pinned row of another page can be
@@ -743,6 +936,29 @@ export class CatalogTableController {
         this.tableCollectionOf(tableId),
         table?.sourceId,
       ),
+      ...this.tableTreeShape(tableId),
+    };
+  }
+
+  /** ADR-342 Decision 8 — the hierarchies the state may name (`catalogTableStateWith` `treeBy`). */
+  private tableTreeShape(
+    tableId: string,
+  ): Pick<CatalogTableShape, "treeFields" | "treeDefault"> {
+    const entries = this.tableTreeEntries(tableId);
+    const binding = this.tableNodeEntry(tableId)?.binding;
+    if (!entries.length || !binding?.fieldMap.parentId) return {};
+    const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
+    const own = cascaderFieldKey(collection, binding.fieldMap.parentId) ?? "";
+    const keys = [...new Set([own, ...entries.map((item) => item.parent)])];
+    const authored =
+      this.host.currentRoot?.domInputs.get(tableId)?.props.treeBy;
+    const by =
+      typeof authored === "string"
+        ? cascaderFieldKey(collection, authored)
+        : undefined;
+    return {
+      treeFields: keys,
+      treeDefault: by && keys.includes(by) ? by : own,
     };
   }
 
@@ -1106,22 +1322,29 @@ export class CatalogTableController {
   private tableReadsWhole(tableId: string): boolean {
     const root = this.host.currentRoot;
     const table = root?.domInputs.get(tableId);
-    if (!root || table?.ruleId !== "Table") return false;
+    if (!root || (table?.ruleId !== "Table" && table?.ruleId !== "Tree"))
+      return false;
     const service = this.tableService(tableId);
     if (!service.remote) return false;
-    const fieldMap = this.tableNodeEntry(tableId)?.binding?.fieldMap;
+    const fieldMap = this.tableFieldMap(tableId);
     const slices: ("grouping" | "totals" | "tree")[] = [
       ...(this.tableGroupedNow(tableId) ? ["grouping" as const] : []),
       ...(this.tableHasTotalsRow(tableId) ? ["totals" as const] : []),
-      ...(fieldMap?.children || fieldMap?.parentId ? ["tree" as const] : []),
+      // (A grouping its endpoint answers is the rows' source — the tree line is not read, §4.4.)
+      ...((fieldMap?.children || fieldMap?.parentId) &&
+      !service.hierarchy?.groupingServed
+        ? ["tree" as const]
+        : []),
     ];
     const aggregates = this.tableAggregates(tableId);
     if (this.rowsReadCells(tableId)) return true;
     return slices.some(
       (slice) =>
         (slice !== "tree" && this.sliceReadsCells(tableId, slice)) ||
-        catalogTableSliceServable(service, slice, aggregates).accepts ===
-          "loaded",
+        // (ADR-342 §4.4 — a hierarchy the endpoint cannot answer: refused, which the load says.)
+        ["loaded", ...(slice === "tree" ? ["none"] : [])].includes(
+          catalogTableSliceServable(service, slice, aggregates).accepts,
+        ),
     );
   }
 
@@ -1946,6 +2169,17 @@ export class CatalogTableController {
    * the Table's `expandedKeys`. A group's rows are read out only while it is open
    * (`catalogGroupBoundRows`), so the rows are read again.
    */
+  /** ADR-342 Decision 8 — a rule writes a Table's `treeBy` (the parent field's id or key; none = its own). */
+  treeTable(tableId: string, by: unknown): void {
+    const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
+    const key =
+      typeof by === "string" && by
+        ? cascaderFieldKey(collection, by)
+        : undefined;
+    const own = this.tableTreeShape(tableId).treeDefault;
+    this.setTableState(tableId, { treeBy: key ?? own });
+  }
+
   expandTableRows(tableId: string, keys: readonly string[]): void {
     this.setTableState(tableId, { expandedKeys: [...keys] });
   }
@@ -2154,8 +2388,74 @@ export class CatalogTableController {
    * How a Table record's rows are served (`catalogTableSliceServable`'s reading): its bound
    * collection's endpoint, whether that reads `{{ sortDescriptor }}`, and its query format.
    */
-  private tableService(tableId: string) {
-    return this.host.collectionRowService(this.tableCollectionOf(tableId));
+  private treeScopeHasConditions(recordId: string): boolean {
+    if (this.host.currentRoot?.domInputs.get(recordId)?.ruleId !== "Tree")
+      return false;
+    const held = this.heldTableState(recordId);
+    return !!held?.filters || !!held?.search;
+  }
+
+  private tableService(tableId: string): CatalogTableRowService {
+    const collectionId = this.tableCollectionOf(tableId);
+    const base = this.host.collectionRowService(collectionId);
+    const fieldMap = this.tableFieldMap(tableId);
+    if (!base.remote || !(fieldMap?.children || fieldMap?.parentId))
+      return base;
+    // (ADR-342 §4.4 — what the tree line reads of this Table: its binding's roles and its view.)
+    const collection = this.collectionOf(collectionId ?? "");
+    const parentField = fieldMap.children
+      ? undefined
+      : cascaderFieldKey(collection, fieldMap.parentId);
+    const parent = collection?.schema?.find(
+      (field) => field.key === parentField,
+    );
+    return {
+      ...base,
+      hierarchy: {
+        ...base.hierarchy,
+        ...(parentField ? { parentField } : {}),
+        nested: !!fieldMap.children,
+        hasChildrenField: !!fieldMap.hasChildren,
+        parentComputed: !!parent?.formula,
+        viewHasConditions: !!this.tableRead(tableId)?.base.queries.some(
+          (query) => query.where.items.length > 0,
+        ),
+        // (A Tree has no table state of its own — only a filter bar's scope reads it.)
+        scopeHasConditions: this.treeScopeHasConditions(tableId),
+        totalsRow: this.tableHasTotalsRow(tableId),
+        // (The totals row's aggregates its endpoint answers — a group query over the scope they read.)
+        totalsServed:
+          this.tableHasTotalsRow(tableId) &&
+          catalogTableSliceServable(
+            base,
+            "totals",
+            this.tableAggregates(tableId),
+          ).accepts === "whole",
+        grouped: this.tableGroupedNow(tableId),
+        groupingServed:
+          this.tableGroupedNow(tableId) &&
+          catalogTableSliceServable(
+            base,
+            "grouping",
+            this.tableAggregates(tableId),
+          ).accepts === "whole",
+        // (Another binding reads the collection too: its view is another request.)
+        sharedCollection:
+          // (A Table record besides this one reads it — another node · the same node drawn twice —
+          //  or another binding node does: each view is a request of its own, counted by record.)
+          this.host
+            .boundTableRecords(collectionId ?? "")
+            .some((record) => record.recordId !== tableId) ||
+          [
+            ...(this.host.graph?.bindingsOf(
+              `data:collection:${collectionId}`,
+            ) ?? []),
+          ].some(
+            (id) =>
+              id !== this.host.currentRoot?.domInputs.get(tableId)?.sourceId,
+          ),
+      },
+    };
   }
 
   /** What of a slice a Table record accepts into its state (`catalogTableSliceServable`). */

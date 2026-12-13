@@ -1,5 +1,17 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-13 ADR-342 Implemented** (사용자 `/execute-adr 342` — Phase 0 ~ 6, G0 ~ G5 · 사용자 결정 15 건 전부 권장안 · contract 103 그대로): 계층 표의 합계 범위 (`treeTotals`) · 부모 행의 하위 집계 · 자식 지연 조회 (`childrenOf` 세 방식) · 서버 필터 · 총계 · 단위 증명 · 기준 시각 자리 · Spring 계열 조회 형식 프리셋 · Tree 와 한 표의 여러 계층 바꿔 보기. 선언이 없으면 요청 글자는 그대로 (HC5), 서버가 못 답하면 한도 안 전량 로드 → 로컬 (넘으면 거절). live Chrome 30,000 행 g1 ~ g5 · Cascader 회귀 · HC8 정렬 클릭 비율 0.93 ~ 1.03 (1x · 4x). 후속: 표 검색창 입력 끝-끝 · 같은 Table 노드를 두 번 그린 경우의 계층 바꾸기 · `ancestorKeys`. 본문은 [completed/342](completed/342-hierarchy-totals-lazy-children-spring-query-presets.md).
+
+> **2026-12-13 ADR-342 Phase 5 닫힘** (사용자 `/execute-adr 342` — 결정 7 「넣는다」 권장안): Tree 도 계층 표처럼 맨 위 단계만 묻고 펼칠 때 자식을 받고 (쪽을 나누는 endpoint 의 Tree 가 첫 쪽만 그리던 조용한 부분 결과도 닫음), 한 표에서 계층을 바꿔 볼 수 있다 (Table `treeFields` 계층 후보 · `treeBy` · 규칙 `setTreeBy` — 펼침 · 답은 계층마다 따로). 판독에서 FilterBar 범위의 Tree 가 범위 조건을 잃던 HIGH 1 수리. 원복 RED 15 (+ 수리 2) · live Chrome 30,000 행 7 / 7. `ancestorKeys` 미구현 · HC8 끝-끝은 Phase 6 교대 측정. 다음 Phase 6 (live · 종결).
+
+> **2026-12-13 ADR-342 Phase 4 닫힘** (사용자 `/execute-adr 342` — 결정 3 · 11 · 15 권장안): 계층 표가 조건 · 검색 · 합계 · 묶음을 서버에 맡길 수 있다 — 서버가 맞은 행과 그 조상을 단계마다 답하고 (`treeFilter`), 합계 행 · 묶음 합이 읽는 계층 범위 (잎 · 맨 위) 를 요청에 싣고 (`treeAggregates`), 응답의 합계 행을 바닥 행으로 쓰고 (`totalsPath`), 수량의 단위를 서버의 동반 집계로 증명한다 (`unitStates` — 못 하면 「단위 확인 불가」). 선언이 없으면 지금처럼 전량 로드. 원복 RED 22 · live Chrome 30,000 행 5 / 5 · 9,000 행 정렬 클릭 비율 0.93 ~ 1.03 (1x · 4x). 기간 · 기준 시각의 값은 ADR-343 에 걸려 자리만 있다. 다음 Phase 5 (Tree · 여러 계층 — 결정 7 확인).
+
+> **2026-12-13 ADR-342 Phase 3 닫힘** (사용자 `/execute-adr 342` — 결정 5 · 6 · 8 · 9 · 13 · 14 권장안): 계층 표가 맨 위 단계만 묻고 부모를 펼칠 때 그 자식을 받는다 (본문 · 파라미터 · 템플릿 세 선언 방식 · 자식 유무 `hasChildren` 역할). 서버가 못 답하는 계층은 전량 로드하고 (순회는 전체 행 수로 대조), 어긋나면 사유와 함께 보기를 거절한다. 선언 없는 endpoint 의 요청은 그대로. 원복 RED 15 / 15 · live Chrome 30,000 행 5 / 5 (서버가 보낸 행 58). 서버 계층의 검색 · 합계는 Phase 4. 다음 Phase 4 (서버 필터 · 정렬 · 총계 · 기준 시각 — 결정 3 · 11 · 15 확인).
+
+> **2026-12-13 ADR-342 Phase 2 닫힘** (사용자 `/execute-adr 342` — 결정 10 · 12 권장안): 서버 종류 프리셋 (Spring Data · Spring + Querydsl · eGovFrame · JSON body) 과 조회 형식 설정 (정렬 모양 · 쪽 번호 시작 · 참조 경로 · 목록 모양 · 목록 상한 · 마지막 쪽) — Data 패널의 「Server kind」 한 번으로 쪽 · 크기 · 정렬이 서버 규약대로 나가고 (필터 비교는 작성자가 제안 스위치로 켠다), 가져오기가 스키마를 보고 제안하며, Code 보기도 같은 모양으로 낸다. 원복 RED 10 / 10 + 판독 수리 5 / 5 · live Chrome 가짜 Spring 서버 3 / 3. 다음 Phase 3 (자식을 펼칠 때 불러오기 — 결정 5 · 6 · 8 · 9 · 13 · 14 확인).
+
+> **2026-12-13 ADR-342 Phase 1 닫힘** (사용자 `/execute-adr 342` — 결정 1 · 2 · 4 권장안): 계층 표의 합계 행이 기본으로 맨 아래 단계만 더하고 (조건이 걸리면 맞은 행만 · Table · Column 「합계 대상」), 켜면 빈 부모 칸에 하위 집계를 「≈」 참고로 보이며, 묶기가 모든 단계의 행을 묶는다. 원복 RED 8 / 8 · live Chrome 11 / 11. 다음 Phase 2 (조회 형식 설정 · 서버 종류 프리셋 — 결정 10 · 12 확인).
+
 > **2026-12-13 ADR-341 Implemented** (사용자 `/execute-adr 341` — Phase 0 ~ 6, G0 ~ G5 · 사용자 결정 14 건 전부 권장안): 데이터 필드 의미 정의 — 선택지 (값 · 라벨 · 순서 · 비활성 · 등급 · 색) · 숫자 형식 · 단위 · 기본 집계 / 집계 금지 · 역할 · 표시 범위 · 표의 제목 필드를 데이터에 한 번 정하면 Table · GridList · Select · Chart · 필터 · 상세 페이지 · 편집 칸 · Code 보기가 `collections/fieldMeaning.ts` 하나로 같은 라벨 · 색 · 형식 · 순서로 읽는다 (보이는 자리만 — 저장 · 조건 · 정렬 키 · 요청은 저장값). 단위가 하나라고 증명될 때만 수 + 단위 (「Mixed units」 · 「Unit unknown」), 선택지 순서로 정렬 · 묶음, 행마다 Badge · StatusLight 색, 편집 칸 입력기 (Select · NumberField), `DataBindingRef.options` (행 = 선택지), OpenAPI `enum` → 선택지 (미리보기 기본 선택), `get_collection` · 표 생성 spec 이 정의를 읽고 싣는다 (AI 없이도 전부 동작 — HC1). 원복 RED Phase 별 전량 · 판독 Phase 마다 1 + 수리 검증 1 · 본문을 `completed/` 로 옮기고 열림 · 완료 표 · 링크를 맞췄다. **열림 6 · 완료 359 · 합계 365.** 후속은 ADR-342 (계층 합계 · 조회 형식) · 343 (관계 읽기).
 
 > **2026-12-13 ADR-344 후속 검증** — 최종 대비 경고 수리와 Builder·Preview·Publish 검증을 완료했다. 600노드 최초 테마 전환과 일부 등록 카운트가 기존 상한을 초과해 G5 성능 검증은 열려 있다. [성능 수리와 측정 결과](design/344-theme-accent-tone-contrast-breakdown.md#9-기존-기준-유지-성능-수리-2026-12-13)
@@ -1067,11 +1079,6 @@
 - **상태**: Accepted 2026-12-13 (사용자 `/execute-adr 341` — 리뷰 Round 2 pending 0 · HIGH 전부 fixed). Phase 0 닫힘 (G0 — 기준선 · 미확인 확정 · 사용자 결정 1 · 4 · 5 · 13 확정) · Phase 1 닫힘 (G1 · contract 103) · Phase 2 닫힘 (제목 필드) · Phase 3 닫힘 (표시값 · 행마다 색) · Phase 4 닫힘 (집계 · 단위 · 형식 · Chart) · Phase 5 닫힘 (Table 읽기 · 표시 범위), 다음 Phase 6. Proposed 2026-12-12 (사용자 요청 — 방향 원문은 본문 Status). Round 1 (HIGH 3 · MEDIUM 1) · Round 2 (HIGH 2) 수리 — Round 2 수리의 확인은 G4 원복 RED (Phase 4). ADR-341 의 응용 (선택지 · 등급 · 숫자 형식을 읽는다), ADR-342 와 schema 직교.
 - **규모**: 보기 조건 값 `!params` · `!row` · 역방향 관련 목록 (읽을 때 찾음) · 관계 행 건너 읽기 (역방향 한 단계 + 정방향 한 단계) · collection 의 기간 선언과 「현재 유효」 · 「기준일」 · 겹침 조건 · 세션 기준 시각 하나 · 관련 행 집계 필드 `rollup` 과 부풀림 방지 규칙 · 한계 선언과 Meter 등급 · 파생 필드 판정 함수 하나. Phase 0 ~ 6, G0 ~ G6. 사용자 결정 12. [breakdown](design/343-relation-read-reverse-list-period-rollup-limit-breakdown.md)
 
-#### [342](342-hierarchy-totals-lazy-children-spring-query-presets.md) — 계층 표의 합계 · 자식 지연 조회 · Spring 조회 형식 — 대량 부품 구조를 서버와 나눠 읽기
-
-- **상태**: Proposed 2026-12-12 (사용자 요청 — 방향 원문은 본문 Status). Round 1 (HIGH 6) · Round 2 (HIGH 4 · MEDIUM 1) 수리 — 판독 루프 상한 도달, 다음 판독은 사용자 판단. ADR-341 의 응용 (필드의 기본 집계 · 집계 금지를 읽는다), ADR-315 의 서버 선언 조회를 넓힌다.
-- **규모**: 계층 합계 범위 `treeTotals` (맨 아래 단계만 · 맨 위만 · 모든 단계) · 부모 행의 하위 집계 · 자식을 펼칠 때 불러오기 (`childrenOf`) · 계층 표의 서버 필터 · 정렬 · 총계 · 조회 형식 설정 (정렬 모양 · 쪽 번호 시작 · 참조 경로 · 기준 시각 인자) 과 서버 종류 프리셋 · 한 표의 여러 계층 · Tree. Phase 0 ~ 6, G0 ~ G5. 사용자 결정 15. [breakdown](design/342-hierarchy-totals-lazy-children-spring-query-presets-breakdown.md)
-
 #### [333](333-figma-import-catalog-conversion.md) — Figma import — 컴포넌트 디자인은 기본 컴포넌트로, 사이트 디자인은 layout 조합과 컴포넌트로 (중간 표현 하나 · 대응 표 · 기존 명령 한 step)
 
 - **상태**: Proposed 2026-12-04 (사용자 `/create-adr` — 방향 원문 · 확정된 사용자 결정 6 은 본문 Status · Decision). Round 2 설계 수리 검증 완료, 미해결 0건. [리뷰 기록](reviews/333.md). ADR-038 (Deprecated) 의 재설계 — 본문 승계 없음.
@@ -1119,7 +1126,6 @@
 |  1   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                 | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
 |  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                 | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
 |  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
-|  5   | [342](342-hierarchy-totals-lazy-children-spring-query-presets.md)                              | Proposed 2026-12-12 · Round 2 수리 · 다음 판독 사용자 판단                                | 341 Phase 1 (필드의 기본 집계 읽기) 만 선행 — 조회 형식 프리셋 (Phase 2) 은 341 과 무관하게 착수 가능 · 사용자 결정 7                                                                                                                    |
 |  5   | [343](343-relation-read-reverse-list-period-rollup-limit.md)                                   | Proposed 2026-12-12 · Round 2 수리 · 다음 판독 사용자 판단                                | 341 (선택지 · 등급 · 숫자 형식) 선행 · 342 와 병렬 가능 (요청 자리는 342 Decision 7) · 사용자 결정 10                                                                                                                                    |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
@@ -1127,7 +1133,7 @@
 
 ---
 
-## 완료 ADR (359)
+## 완료 ADR (360)
 
 > 상세는 각 본문이 정본이다. 구 README 의 **비고** 열 서술 (최장 셀 14KB — ADR-912 행이 표
 > 전체를 그 폭으로 채워 3.2MB 를 만들었다) 은
@@ -1494,6 +1500,7 @@
 | [340](completed/340-app-frame-preset-header-content-area-mobile-nav.md) | App frame preset 완성 — 헤더 원본 · 콘텐츠 카드 배치 넷 · mobile 내비게이션 · 랜드마크 이동 | Implemented | 2026-12-11 |
 | [344](completed/344-theme-accent-tone-contrast.md) | 새 프로젝트의 Accent 원색과 Tone별 역할 대비 — `colorModel: "adaptive-v1"` 프리셋 필드 (새 프로젝트만 · 기존 테마 유지) · 원색 보존 · 역할별 명도 보정 · 흑백 채움 전경 `on-accent-fill` · 승인 10색 · 달력 선택 칸은 버튼 계열 역할 | Implemented | 2026-12-13 |
 | [341](completed/341-data-field-semantics-title-choice-format.md) | 데이터 필드 의미 정의 — 선택지 · 숫자 형식 · 단위 · 기본 집계 · 역할 · 표시 범위 · 표의 제목 필드를 데이터에 한 번 정하고 읽는 함수 한 모듈 (`collections/fieldMeaning.ts`) 로 Table · 목록 · Chart · 필터 · 상세 페이지 · 편집 칸 · Code 보기 · AI 도구가 같은 답 (보이는 자리만 · 선언 없는 표는 그대로) | Implemented | 2026-12-13 |
+| [342](completed/342-hierarchy-totals-lazy-children-spring-query-presets.md) | 계층 표의 합계 · 자식 지연 조회 · Spring 조회 형식 — 합계 범위 · 하위 집계 · 맨 위 단계만 묻고 펼칠 때 자식 · 서버 필터 · 총계 · 단위 증명 · 서버 종류 프리셋 · Tree · 한 표의 여러 계층 | Implemented | 2026-12-13 |
 | [304](completed/304-app-frame-layout-presets.md) | Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 3 (header · app-shell · app-shell + end, 슬롯 = Nav · SideNavPanel instance, 사이드 폭 200) · 콘텐츠 영역 preset 의 중첩 적용 (컨테이너 단위 · 안쪽 `main` → `section`) · tablet 에서 nav 패널 접힘 (판정 하나를 Canvas · DOM 이 같이 읽음) · 랜드마크는 Frame `elementType` | Implemented | 2026-12-09 |
 
 **Phase 0 baseline 문서** (ADR 아님 — 게이트 기준선): [035](completed/035-phase-0-baseline.md) · [037](completed/037-phase-0-baseline.md) · [039](completed/039-phase-0-baseline.md) · [040](completed/040-phase-0-baseline.md)

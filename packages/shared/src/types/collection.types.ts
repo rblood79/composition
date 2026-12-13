@@ -149,6 +149,19 @@ export interface ApiEndpointDefinition {
      * a level brings cannot tell it (A's `01` alone while B's `01` is still to come).
      */
     keysUnique?: boolean;
+    /**
+     * ADR-342 Decision 6 — `suffix` paging by number: where the response says this is the last page
+     * (Spring `Page` · `Slice` `last`, `true` = no next page) · where it says there is a next one
+     * (`false` = none). Neither: a full page means a next one.
+     */
+    lastPath?: string;
+    hasNextPath?: string;
+    /** ADR-342 Decision 5 — a totals row the response carries with the rows (by Column key). */
+    totalsPath?: string;
+    /** ADR-342 Decision 7 — the server's own clock in the response (the 「as of」 time of its answer). */
+    serverTimePath?: string;
+    /** ADR-342 Decision 4 — the collection's whole row count (every level) in a hierarchy's top answer. */
+    treeCountPath?: string;
   };
   /**
    * ADR-284 Decision 6 — how the views reading this endpoint's collection go into its request

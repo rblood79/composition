@@ -70,16 +70,22 @@ export function catalogServedAggregateValue(
   const unitField = unitFieldOf(field, fields);
   let unitState: UnitState | undefined;
   if (unitField) {
+    // (ADR-342 §4.3 — the unit's companion aggregates: a group row's, or a totals query's — the rows
+    //  to match are the scope's own (`unitRows`), else the group's · the query's `groupRowCount`.)
+    const companions = record[`unitCount:${key}`] !== undefined;
+    const rows =
+      record[`unitRows:${key}`] ??
+      (rowsOf !== undefined ? rowsOf : record.groupRowCount);
     unitState =
-      rowsOf === undefined
-        ? // (A totals object: the unit field's key, a value or a list of them.)
-          unitStateFromTotals(field, fields, record[unitField.key])
-        : unitStateFromServer(field, fields, {
+      companions || rowsOf !== undefined
+        ? unitStateFromServer(field, fields, {
             unitCount: record[`unitCount:${key}`],
             unitMin: record[`unitMin:${key}`],
             unitValues: record[`unitValues:${key}`],
-            rows: rowsOf,
-          });
+            rows,
+          })
+        : // (A totals object: the unit field's key, a value or a list of them.)
+          unitStateFromTotals(field, fields, record[unitField.key]);
   }
   return shownOf(fieldAggregateDisplay(field, fn, value, unitState), value);
 }

@@ -15,6 +15,10 @@ import {
   type FieldMeaningSource,
 } from "../../collections/fieldMeaning";
 import { resolveField } from "../../collections/resolveBoundCollection";
+import {
+  catalogTreeColumnScope,
+  type CatalogTreeScope,
+} from "./treeAggregateScope";
 import type { CatalogRowSort, CatalogRowSorts } from "./tableSort";
 import type { CatalogTableState } from "./tableState";
 
@@ -47,6 +51,8 @@ export interface CatalogTableStateColumn {
   readonly defaultGrouped?: unknown;
   /** ADR-315 Phase 5 — what its group rows show of it (`aggregate` — a `ViewAggregateFn`). */
   readonly aggregate?: unknown;
+  /** ADR-342 Decision 1 — which rows of a hierarchy its totals · aggregates read (none = the Table's). */
+  readonly treeTotals?: unknown;
 }
 
 /** A bound Table's search as its rows read it: the text over the searchable Columns' fields. */
@@ -69,6 +75,8 @@ export interface CatalogRowGroups {
     /** ADR-341 Phase 4 — the field it reads and the schema (a unit field's definition). */
     readonly field?: FieldMeaningSource;
     readonly fields?: readonly FieldMeaningSource[];
+    /** ADR-342 Decision 1 · 3 — over a hierarchy's rows: the rows of a group it reads. */
+    readonly tree?: CatalogTreeScope;
   }[];
   readonly expanded: "all" | readonly string[];
   /**
@@ -104,6 +112,27 @@ export interface CatalogRowGroups {
 export interface CatalogRowTree {
   readonly expanded: "all" | readonly string[];
   readonly closedChild?: false;
+  /**
+   * ADR-342 §4.3 — a server that answers a parent's child rows (`childrenOf`): the rows the
+   * collection holds are the top level, each parent's answered children are here by its item key.
+   * A row with no answer yet (not opened · in flight) stands as a parent while it says it has
+   * children; an empty answer makes it a leaf. Nothing here is searched · sorted · totalled — the
+   * server's answer is the rows (HC7).
+   */
+  readonly served?: {
+    readonly children: ReadonlyMap<string, readonly unknown[]>;
+  };
+  /**
+   * ADR-342 Decision 2 — 「Show sub-aggregates」: a parent row's empty cell of a Column with an
+   * aggregate shows that aggregate of its branch (marked as a reference — display only).
+   */
+  readonly parentAggregates?: readonly {
+    readonly key: string;
+    readonly fn: ViewAggregateFn;
+    readonly field?: FieldMeaningSource;
+    readonly fields?: readonly FieldMeaningSource[];
+    readonly tree: CatalogTreeScope;
+  }[];
 }
 /**
  * ADR-315 Phase 5 증분 5f — a bound Table's pinned rows (the state's `pinnedRows`, item keys in
@@ -146,12 +175,19 @@ export interface CatalogRowSlices {
     readonly fn?: ViewAggregateFn;
     readonly field?: FieldMeaningSource;
     readonly fields?: readonly FieldMeaningSource[];
+    /** ADR-342 Decision 1 — over a hierarchy's rows: the rows of it the total reads. */
+    readonly tree?: CatalogTreeScope;
   }[];
   /**
    * ADR-315 Phase 5 증분 5g — the totals row a server answered (a group query without fields —
    * its one row's aggregates by Column key): it stands in for the totals over the rows here.
    */
   readonly servedTotals?: Readonly<Record<string, unknown>>;
+  /**
+   * ADR-342 §4.3 — the hierarchy's parent field key when the Table's tree is answered by parent: a
+   * totals · group request names it beside an aggregate's scope (`tree: { by, scope }`).
+   */
+  readonly treeBy?: string;
   /**
    * ADR-326 §4.7 — a Cascader's start keys and their ancestors' (the Builder's sample window): the
    * rows carrying them — and a root holding one below it — stay past the window, in their place.
@@ -242,6 +278,12 @@ export function catalogTableStateRowSlices(
     readonly nested?: boolean;
     /** ADR-315 Phase 5 증분 5f — the Table's 「Keep pinned rows」 (`CatalogRowPins.keep`). */
     readonly keepPinnedRows?: unknown;
+    /** ADR-342 Decision 1 — the Table's default 「합계 대상」 (a Column's own wins). */
+    readonly treeTotals?: unknown;
+    /** ADR-342 Decision 2 — 「빈 부모 칸에 하위 집계」. */
+    readonly showParentAggregates?: unknown;
+    /** ADR-342 §4.3 — the hierarchy's parent field key (a tree its server answers by parent). */
+    readonly treeBy?: unknown;
   },
   /** ADR-341 Phase 4 — the rows' schema: a Column's empty aggregate is its field's default. */
   fields?: readonly FieldMeaningSource[],
@@ -262,6 +304,15 @@ export function catalogTableStateRowSlices(
             key: column.key,
             fn: declared as ViewAggregateFn,
             ...(field && fields ? { field, fields } : {}),
+            // (ADR-342 — over a hierarchy: the Column's scope, else the Table's, else the bottom.)
+            ...(table?.nested
+              ? {
+                  tree: catalogTreeColumnScope(
+                    column.treeTotals,
+                    table.treeTotals,
+                  ),
+                }
+              : {}),
           },
         ]
       : [];
@@ -309,7 +360,17 @@ export function catalogTableStateRowSlices(
   //  are not shown under a grouping.)
   const tree: CatalogRowTree | undefined =
     table?.nested && !groups
-      ? { expanded: state.expandedKeys ?? [] }
+      ? {
+          expanded: state.expandedKeys ?? [],
+          ...(table.showParentAggregates === true &&
+          aggregates.some((entry) => entry.tree)
+            ? {
+                parentAggregates: aggregates.flatMap((entry) =>
+                  entry.tree ? [{ ...entry, tree: entry.tree }] : [],
+                ),
+              }
+            : {}),
+        }
       : undefined;
   const totals = table?.totals
     ? columns.map((column) => ({
@@ -347,5 +408,6 @@ export function catalogTableStateRowSlices(
     ...(groups ? { groups } : {}),
     ...(tree ? { tree } : {}),
     ...(totals ? { totals } : {}),
+    ...(typeof table?.treeBy === "string" ? { treeBy: table.treeBy } : {}),
   };
 }

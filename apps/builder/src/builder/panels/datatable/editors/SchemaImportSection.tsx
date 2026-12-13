@@ -79,6 +79,8 @@ export function SchemaImportSection({
   const [choices, setChoices] = useState<Record<string, ColumnChoice>>({});
   const [keyColumn, setKeyColumn] = useState<string | null>(null);
   const [withEndpoint, setWithEndpoint] = useState(true);
+  // (ADR-342 Decision 6 — the server kind the operation suggests: the author takes it or not.)
+  const [takeServerKind, setTakeServerKind] = useState(false);
   // (A new schema · row path starts its choices fresh — the key is the first key candidate.)
   const [choicesOf, setChoicesOf] = useState(columns);
   if (choicesOf !== columns) {
@@ -101,6 +103,9 @@ export function SchemaImportSection({
           choice,
           rows,
           tableName.trim() || choice.label,
+          takeServerKind
+            ? module.endpointPresetSuggestionOf(doc, choice)?.id
+            : undefined,
         )
       : undefined;
     return { schema, keyColumn, ...(endpoint ? { endpoint } : {}) };
@@ -113,10 +118,15 @@ export function SchemaImportSection({
     choices,
     keyColumn,
     withEndpoint,
+    takeServerKind,
     tableName,
   ]);
   useEffect(() => onDraft(draft), [draft, onDraft]);
 
+  const serverKindId =
+    module && doc && choice
+      ? module.endpointPresetSuggestionOf(doc, choice)?.id
+      : undefined;
   const error = read && "error" in read ? read.error : null;
   return (
     <>
@@ -207,6 +217,18 @@ export function SchemaImportSection({
               label={dt("schemaEndpoint")}
               isSelected={withEndpoint}
               onChange={setWithEndpoint}
+            />
+          </div>
+        ) : null}
+        {choice?.operation && withEndpoint && doc && serverKindId ? (
+          <div className="fieldset-row" data-wide>
+            <PropertySwitch
+              className="creator-schema-server-kind"
+              label={dt("schemaServerKind", {
+                kind: dt(`apiQueryPreset_${serverKindId}`),
+              })}
+              isSelected={takeServerKind}
+              onChange={setTakeServerKind}
             />
           </div>
         ) : null}

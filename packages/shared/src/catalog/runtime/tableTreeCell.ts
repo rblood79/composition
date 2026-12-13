@@ -10,6 +10,13 @@ import type { CatalogConsumerNode } from "./compositionRoot";
 
 /** The resolver's mark on a top group row's tree cell (`"closed"` · `"open"`) — never authored. */
 export const CATALOG_TREE_CELL_PROP = "_treeCell";
+/**
+ * ADR-342 Decision 2 — the resolver's mark on a parent row's Cell whose value the Table computed
+ * (「Sub-aggregates in empty parent cells」): a reference, display only. Never authored.
+ */
+export const CATALOG_REFERENCE_CELL_PROP = "_referenceCell";
+/** The mark before a reference value — 「about」: it is not the row's own value. */
+export const CATALOG_REFERENCE_MARK = "≈";
 /** The gap between the button and the content (`Table.css` `.table-tree-cell` `gap`). */
 export const CATALOG_TREE_CELL_GAP = 4;
 

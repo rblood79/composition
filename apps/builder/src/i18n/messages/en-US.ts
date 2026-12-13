@@ -1637,6 +1637,16 @@ const catalog: TranslationKeys = {
     fieldMapParentId: "Parent ID field (tree)",
     fieldMapLevelParent: "Parent level field",
     fieldMapHasChildren: "Has children field",
+    treeFieldsTitle: "Hierarchies",
+    treeFieldParent: "Parent field",
+    treeFieldHasChildren: "Has-children field",
+    treeFieldName: "Name",
+    treeFieldAdd: "Add hierarchy",
+    treeFieldRemove: "Remove this hierarchy",
+    treeFieldDefault: "Shown first",
+    treeFieldNone: "None",
+    treeFieldComputedHint:
+      "For data whose parent is a code prefix, make the parent key with a computed field (for example left(code, 2)) and pick it as the parent field. A server does not know a computed field, so that hierarchy is computed over the rows loaded (up to 10,000).",
     cascaderRepeatedKey:
       "{count} items share a key and can't be picked — choose a unique field as the Value field.",
     fieldMapAuto: "Auto",
@@ -2885,6 +2895,15 @@ const catalog: TranslationKeys = {
     apiSelectedKeysPathHint:
       'Where the response holds the item keys to select (e.g. selected — an array of keys or "all"). The components showing this collection select them; a load-more\'s keys join the selection (useAsyncList load selectedKeys).',
     apiTotalPath: "Total count path",
+    apiLastPath: "Last page path",
+    apiLastPathHint:
+      "Where the response says it is the last page (e.g. last — true = no next page; Spring Page · Slice). Without it a full page has a next one.",
+    apiHasNextPath: "Has next page path",
+    apiHasNextPathHint:
+      "Where the response says there is a next page (false = none). Use it when the server sends hasNext instead of last.",
+    apiTotalsPath: "Totals row path",
+    apiTotalsPathHint:
+      "Where the response carries the totals of the whole result by column (e.g. totals). Read by a Table's totals row.",
     apiTotalPathHint:
       'Where the response holds how many items the query matches in all (e.g. total · meta.total). A data view shows "N in total"; without it only the loaded rows are counted.',
     apiErrorsPath: "Field errors path",
@@ -2918,6 +2937,63 @@ const catalog: TranslationKeys = {
     apiQueryGroupRows: "Rows of a group (groupOf)",
     apiQueryFacets: "Candidate values (facet)",
     apiQueryMultiSort: "Several sorts (comma lists)",
+    apiQueryPreset: "Server kind",
+    apiQueryPreset_custom: "Custom (fill the fields below)",
+    apiQueryPreset_jsonServer: "json-server",
+    apiQueryPreset_springPageable: "Spring Data (Pageable)",
+    apiQueryPreset_springQuerydsl: "Spring + Querydsl",
+    apiQueryPreset_egov: "eGovFrame",
+    apiQueryPreset_jsonBody: "JSON body",
+    apiQuerySuggest_querydslComparisons:
+      "Send 「equals」 · 「any of」 conditions (only if the controller binds them)",
+    apiQuerySuggest_querydslReferencePaths:
+      "Send a linked table's condition as team.name=value",
+    apiQuerySuggest_egovSearch: "Send the Table search as searchKeyword",
+    apiQuerySortStyle: "How the sort is sent",
+    apiQuerySortStyle_pair: "Field and direction as two parameters",
+    apiQuerySortStyle_joined: "field,direction — once per sort",
+    apiQuerySortStyle_none: "Not sent (the endpoint takes no sort)",
+    apiQueryPageBase: "First page number",
+    apiQueryPageBase_1: "1",
+    apiQueryPageBase_0: "0 (Spring)",
+    apiQueryListStyle: "A list condition",
+    apiQueryListStyle_repeat: "The parameter once per value",
+    apiQueryListStyle_comma: "One parameter, values joined by commas",
+    apiQueryReferencePaths: "A linked table's condition",
+    apiQueryReferencePaths_none: "Not sent",
+    apiQueryReferencePaths_dot: "Sent as team.name=value",
+    apiTreeCountPath: "Whole row count path (hierarchy)",
+    apiTreeCountPathHint:
+      "Where the top answer says how many rows the hierarchy has in all (every level — e.g. treeCount). When the rows of a child-answering endpoint are collected and run here, the rows collected must equal this count to count as whole — without it the hierarchy is refused so a part is never shown as the whole.",
+    apiServerTimePath: "Server time path",
+    apiServerTimePathHint:
+      "Where the response gives the server's current time (e.g. serverTime) — a period condition's 'now' is set to it.",
+    apiQueryTreeFilter:
+      "Server keeps the rows a condition matches and their ancestors at every level (treeFilter)",
+    apiQueryTreeAggregates:
+      "Server reads a hierarchy scope in totals · group aggregates (treeAggregates)",
+    apiQueryUnitStates:
+      "Server answers a quantity's unit companion aggregates (unitStates)",
+    apiQueryChildRows: "Server answers a parent's children (childrenOf)",
+    apiQueryWholeTree:
+      "Server answers every level in one request (childrenOf.levels: all)",
+    apiQueryChildParams: "Parent field → parent parameter (field=param, …)",
+    apiQueryChildTemplateField:
+      "Parent field the parentKey template address answers",
+    apiQueryChildTopParam:
+      "Top-level parameter (name=value, or name=field:value, …)",
+    apiQueryChildTopValue:
+      "Reserved top-level value (a parent parameter's value)",
+    apiQueryWholeTreeParam: "Whole-tree parameter (name)",
+    apiQueryChildNotSent: "Not sent",
+    apiQueryOneOfLimit: "Most values in a list condition",
+    apiQueryNoLimit: "No limit",
+    apiQueryPageSize: "Page size",
+    apiQuery_pageParam: "Page number",
+    apiQuery_limitParam: "Page size",
+    apiQuery_totalHeader: "Total count header",
+    apiQueryWarnSORT_UNSENT:
+      "This endpoint takes no sort — not sent, the loaded rows are sorted here",
     apiQueryExtendedAggregates:
       "Median · unique · extent · first · last aggregates",
     apiQueryViews: "Data views reading this collection",
@@ -3939,6 +4015,12 @@ const semanticLabels: Record<string, string> = {
   "properties.tableFillHandle": "Fill handle",
   "properties.tableEditMarks": "Edit marks",
   "properties.tableStripedRows": "Striped rows",
+  "properties.treeTotals": "Total over",
+  "properties.treeTotalsLeaves": "Bottom rows only",
+  "properties.treeTotalsTop": "Top rows only",
+  "properties.treeTotalsAll": "Every level",
+  "properties.tableShowParentAggregates":
+    "Sub-aggregates in empty parent cells",
   "properties.tableKeepPinnedRows": "Keep pinned rows",
   "properties.ascending": "Ascending",
   "properties.descending": "Descending",
@@ -4373,6 +4455,10 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "datatable.apiQueryWarnONE_OF_LIMIT": (args) =>
+    `"${String(args?.condition ?? "")}" a list longer than this endpoint's limit — not sent, every row is loaded (up to ${String(args?.cap ?? "")}) and filtered here`,
+  "datatable.schemaServerKind": (args) =>
+    `Set the server kind to ${String(args?.kind ?? "")} (suggested by the operation)`,
   "propertiesPanel.variantFromData": (args) =>
     `From data: ${String(args?.field ?? "")}`,
   // ADR-341 — a field's meaning.

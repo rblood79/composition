@@ -399,6 +399,23 @@ export function unitStateFromTotals(
   return { state: "single", unit: unitLabelOf(unitField, list[0]) };
 }
 
+/**
+ * ADR-342 §4.3 — an aggregate a paired unit decides (the number-folding six · a least · a most): over a
+ * quantity of a unit field its request carries the unit's companion aggregates (`unitStates`).
+ */
+export function aggregateReadsUnit(
+  field: FieldMeaningSource | undefined,
+  fields: readonly FieldMeaningSource[] | undefined,
+  fn: string,
+): boolean {
+  return (
+    !!field &&
+    !!fields &&
+    FOLDING_AGGREGATES.has(fn) &&
+    !!unitFieldOf(field, fields)
+  );
+}
+
 export type FieldAggregateRefusal = "forbidden" | "mixedUnits" | "unknownUnits";
 
 /**

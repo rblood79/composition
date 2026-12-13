@@ -258,6 +258,22 @@ export interface ResponseMapping {
    * (a Cascader then loads its levels one by one with `{{ parentKey }}`).
    */
   keysUnique?: boolean;
+
+  /**
+   * ADR-342 Decision 6 — `suffix` paging by number: where the response says it is the last page
+   * (`true` = no next) · that there is a next one (`false` = none). Neither: a full page has a next.
+   */
+  lastPath?: string;
+  hasNextPath?: string;
+
+  /** ADR-342 Decision 5 — where the response carries a totals row (by Column key). */
+  totalsPath?: string;
+
+  /** ADR-342 Decision 7 — where the response carries the server's own clock. */
+  serverTimePath?: string;
+
+  /** ADR-342 Decision 4 — where a hierarchy's top answer holds the whole row count (every level). */
+  treeCountPath?: string;
 }
 
 /**

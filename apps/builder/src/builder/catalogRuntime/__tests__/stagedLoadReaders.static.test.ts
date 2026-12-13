@@ -134,9 +134,9 @@ const KNOWN_BY_ID = new Map<string, readonly [number, string, string]>([
   [
     "packages/shared/src/catalog/runtime/catalogTableController.ts",
     [
-      2,
+      3,
       "P",
-      "Preview Tables (ADR-315 증분 4d — a column chooser's Table record · its Menu records)",
+      "Preview Tables (ADR-315 증분 4d — a column chooser's Table record · its Menu records; ADR-342 §4.3 — a bound node's Table record whose tree its server answers by parent, `nodeTreeRequest`)",
     ],
   ],
   [

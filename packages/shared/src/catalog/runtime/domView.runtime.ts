@@ -131,6 +131,7 @@ export function catalogPreviewRuntime(
     setTableColumnFilter: (tableId, racKey, condition) =>
       session.tables.setTableColumnFilter(tableId, racKey, condition),
     searchTable: (tableId, text) => session.tables.searchTable(tableId, text),
+    treeTable: (tableId, by) => session.tables.treeTable(tableId, by),
     chooseTableColumns: (menuId, keys) =>
       session.tables.chooseTableColumns(menuId, keys),
     rememberRuntimeProps: (id, patch) =>

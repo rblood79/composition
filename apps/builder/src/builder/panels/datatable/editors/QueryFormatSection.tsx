@@ -24,6 +24,13 @@ import {
   type SerializationWarning,
 } from "../../../../../../../packages/shared/src/collections/view/serialize";
 import {
+  QUERY_PRESET_IDS,
+  applyQueryPreset,
+  queryPresetMapping,
+  queryPresetSuggestions,
+  type QueryPresetId,
+} from "../../../../../../../packages/shared/src/collections/view/queryPresets";
+import {
   VIEW_COMPARISONS,
   type NodeId,
   type ViewComparison,
@@ -50,6 +57,20 @@ const KINDS = ["none", "suffix", "body"] as const;
 /** `between` goes as its `gte` and `lte` parameters — not a row of its own. */
 const SUFFIX_ROWS = VIEW_COMPARISONS.filter((op) => op !== "between");
 const FIELD = "{field}";
+const SORT_STYLES = ["pair", "joined", "none"] as const;
+const LIST_STYLES = ["repeat", "comma"] as const;
+
+/** Whether a suggestion's keys are all in the format as it writes them. */
+function suggestionApplied(
+  format: EndpointQuerySerialization,
+  patch: Partial<EndpointQuerySerialization>,
+): boolean {
+  return Object.entries(patch).every(
+    ([key, value]) =>
+      JSON.stringify((format as unknown as Record<string, unknown>)[key]) ===
+      JSON.stringify(value),
+  );
+}
 
 /** The views over the endpoint's collection, each with what the format cannot carry of it. */
 function useViewLimits(
@@ -177,6 +198,50 @@ function CommitInput({
   );
 }
 
+/** `field=param, field=param` ⇄ a record (the child-row declarations a person types). */
+function pairsOf(text: string): Record<string, string> | undefined {
+  const out: Record<string, string> = {};
+  for (const part of text.split(",")) {
+    const [key, ...rest] = part.split("=");
+    const name = key?.trim();
+    const value = rest.join("=").trim();
+    if (name && value) out[name] = value;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+function pairsText(record: Readonly<Record<string, unknown>> | undefined) {
+  return record
+    ? Object.entries(record)
+        .map(([key, value]) => `${key}=${String(value)}`)
+        .join(", ")
+    : "";
+}
+/** `name=value` or `name=field:value, field:value` — the top-level parameter. */
+function topParamOf(text: string): EndpointQuerySerialization["childTopParam"] {
+  const [name, ...rest] = text.split("=");
+  const param = name?.trim();
+  const value = rest.join("=").trim();
+  if (!param || !value) return undefined;
+  if (!value.includes(":")) return { name: param, value };
+  const map: Record<string, string> = {};
+  for (const part of value.split(",")) {
+    const [field, ...tail] = part.split(":");
+    if (field?.trim() && tail.length) map[field.trim()] = tail.join(":").trim();
+  }
+  return Object.keys(map).length ? { name: param, value: map } : undefined;
+}
+function topParamText(top: EndpointQuerySerialization["childTopParam"]) {
+  if (!top) return "";
+  return typeof top.value === "string"
+    ? `${top.name}=${top.value}`
+    : `${top.name}=${Object.entries(top.value)
+        .map(([field, text]) => `${field}:${text}`)
+        .join(", ")}`;
+}
+
+/** The JSON-body query format — not a page's `body` element type (the domain-predicate ratchet). */
+const BODY_FORMAT = "body" as const;
+
 export function QueryFormatSection({
   endpoint,
   save,
@@ -208,6 +273,32 @@ export function QueryFormatSection({
     if ((suffixes[op] ?? null) === (next[op] ?? null)) return;
     setFormat({ ...format, suffixes: next });
   };
+  // ADR-342 Decision 6 — a server kind fills the format and the response paths it knows in one go
+  // (the author's later edits stay). Only certain keys are written — never the filter comparisons.
+  const choosePreset = (id: QueryPresetId) => {
+    const { querySerialization } = applyQueryPreset(format, id);
+    const mapping = queryPresetMapping(
+      { ...(endpoint.responseMapping ?? { dataPath: "" }) },
+      format.preset as QueryPresetId | undefined,
+      id,
+    );
+    void save({
+      querySerialization,
+      responseMapping: mapping as unknown as ApiEndpoint["responseMapping"],
+    });
+  };
+  const suggestions = queryPresetSuggestions(
+    format.preset as QueryPresetId | undefined,
+  );
+  const setNumber = (key: "pageSize" | "oneOfLimit", text: string) => {
+    const value = text.trim();
+    const number = Number(value);
+    const { [key]: _previous, ...rest } = format;
+    if (!value) return setFormat(rest as EndpointQuerySerialization);
+    if (!Number.isInteger(number) || number < 1) return;
+    if (format[key] === number) return;
+    setFormat({ ...rest, [key]: number } as EndpointQuerySerialization);
+  };
   const reason = (warning: SerializationWarning) =>
     dt(`apiQueryWarn${warning.code}`, {
       condition: warning.conditionId ?? "",
@@ -223,6 +314,37 @@ export function QueryFormatSection({
       collapsible={false}
       className="datatable-api-query"
     >
+      <PropertySelect
+        label={dt("apiQueryPreset")}
+        value={format.preset ?? ""}
+        onChange={(id) => id && choosePreset(id as QueryPresetId)}
+        options={[
+          { value: "", label: dt("apiQueryPreset_custom") },
+          ...QUERY_PRESET_IDS.map((id) => ({
+            value: id,
+            label: dt(`apiQueryPreset_${id}`),
+          })),
+        ]}
+      />
+      {suggestions.map((suggestion) => {
+        const applied = suggestionApplied(format, suggestion.patch);
+        return (
+          <PropertySwitch
+            key={suggestion.id}
+            label={dt(`apiQuerySuggest_${suggestion.id}`)}
+            isSelected={applied}
+            onChange={(selected) => {
+              if (selected)
+                return setFormat({ ...format, ...suggestion.patch });
+              const rest: Record<string, unknown> = { ...format };
+              for (const key of Object.keys(suggestion.patch))
+                if (key === "suffixes") rest.suffixes = {};
+                else delete rest[key];
+              setFormat(rest as unknown as EndpointQuerySerialization);
+            }}
+          />
+        );
+      })}
       <PropertySelect
         label={dt("apiQueryFormat")}
         value={format.kind}
@@ -267,6 +389,9 @@ export function QueryFormatSection({
               "sortParam",
               "orderParam",
               "searchParam",
+              "pageParam",
+              "limitParam",
+              "totalHeader",
               "keyOnlyParam",
               "keyExceptParam",
             ] as const
@@ -281,10 +406,18 @@ export function QueryFormatSection({
                   defaultValue={format[param] ?? ""}
                   placeholder={
                     param === "sortParam"
-                      ? "_sort"
+                      ? format.sortStyle === "joined"
+                        ? "sort"
+                        : "_sort"
                       : param === "orderParam"
                         ? "_order"
-                        : dt("apiQueryNotSent")
+                        : param === "pageParam"
+                          ? "_page"
+                          : param === "limitParam"
+                            ? "_limit"
+                            : param === "totalHeader"
+                              ? "X-Total-Count"
+                              : dt("apiQueryNotSent")
                   }
                   onCommit={(text) => {
                     const value = text.trim();
@@ -309,6 +442,105 @@ export function QueryFormatSection({
             setFormat(selected ? { ...rest, multiSort: true } : rest);
           }}
         />
+      )}
+      {format.kind === "suffix" && (
+        <>
+          {/* ADR-342 Decision 6 — how the sort goes · the first page's number · the page size ·
+              a condition through a reference · a list condition's style. */}
+          <PropertySelect
+            label={dt("apiQuerySortStyle")}
+            value={format.sortStyle ?? "pair"}
+            onChange={(value) => {
+              const { sortStyle: _previous, ...rest } = format;
+              setFormat(
+                value === "pair"
+                  ? rest
+                  : {
+                      ...rest,
+                      sortStyle: value as NonNullable<
+                        EndpointQuerySerialization["sortStyle"]
+                      >,
+                    },
+              );
+            }}
+            options={SORT_STYLES.map((value) => ({
+              value,
+              label: dt(`apiQuerySortStyle_${value}`),
+            }))}
+          />
+          <PropertySelect
+            label={dt("apiQueryPageBase")}
+            value={String(format.pageBase ?? 1)}
+            onChange={(value) => {
+              const { pageBase: _previous, ...rest } = format;
+              setFormat(value === "0" ? { ...rest, pageBase: 0 } : rest);
+            }}
+            options={[
+              { value: "1", label: dt("apiQueryPageBase_1") },
+              { value: "0", label: dt("apiQueryPageBase_0") },
+            ]}
+          />
+          <PropertySelect
+            label={dt("apiQueryListStyle")}
+            value={format.listStyle ?? "repeat"}
+            onChange={(value) => {
+              const { listStyle: _previous, ...rest } = format;
+              setFormat(
+                value === "comma" ? { ...rest, listStyle: "comma" } : rest,
+              );
+            }}
+            options={LIST_STYLES.map((value) => ({
+              value,
+              label: dt(`apiQueryListStyle_${value}`),
+            }))}
+          />
+        </>
+      )}
+      {format.kind !== "none" && (
+        <PropertySelect
+          label={dt("apiQueryReferencePaths")}
+          value={format.referencePaths ?? ""}
+          onChange={(value) => {
+            const { referencePaths: _previous, ...rest } = format;
+            setFormat(
+              value === "dot" ? { ...rest, referencePaths: "dot" } : rest,
+            );
+          }}
+          options={[
+            { value: "", label: dt("apiQueryReferencePaths_none") },
+            { value: "dot", label: dt("apiQueryReferencePaths_dot") },
+          ]}
+        />
+      )}
+      {format.kind !== "none" && (
+        <label className="datatable-api-query-row">
+          <span className="datatable-api-query-op">
+            {dt("apiQueryOneOfLimit")}
+          </span>
+          <span className="react-aria-control react-aria-Group">
+            <CommitInput
+              key={`oneOfLimit:${format.oneOfLimit ?? ""}`}
+              defaultValue={format.oneOfLimit ? String(format.oneOfLimit) : ""}
+              placeholder={dt("apiQueryNoLimit")}
+              onCommit={(text) => setNumber("oneOfLimit", text)}
+            />
+          </span>
+        </label>
+      )}
+      {format.kind === "suffix" && (
+        <label className="datatable-api-query-row">
+          <span className="datatable-api-query-op">
+            {dt("apiQueryPageSize")}
+          </span>
+          <span className="react-aria-control react-aria-Group">
+            <CommitInput
+              key={`pageSize:${format.pageSize ?? ""}`}
+              defaultValue={format.pageSize ? String(format.pageSize) : ""}
+              placeholder={dt("apiQueryNotSent")}
+              onCommit={(text) => setNumber("pageSize", text)}
+            />
+          </span>
+        </label>
       )}
       {format.kind !== "suffix" && format.kind !== "none" && (
         // ADR-315 Phase 5 증분 5g — the server answers `keys` (`only` · `except` — rows by key,
@@ -357,6 +589,161 @@ export function QueryFormatSection({
             setFormat(selected ? { ...rest, extendedAggregates: true } : rest);
           }}
         />
+      )}
+      {format.kind !== "none" && (
+        // ADR-342 §4.2 — a condition on a hierarchy the server answers by parent: it keeps the rows
+        // that match and their ancestors at every level. Off: a condition loads the rows whole.
+        <PropertySwitch
+          label={dt("apiQueryTreeFilter")}
+          isSelected={format.treeFilter === true}
+          onChange={(selected) => {
+            const { treeFilter: _previous, ...rest } = format;
+            setFormat(selected ? { ...rest, treeFilter: true } : rest);
+          }}
+        />
+      )}
+      {format.kind === BODY_FORMAT && (
+        // ADR-342 §4.3 — a totals · group aggregate over a hierarchy's scope (`tree: { by, scope }`)
+        // and a unit field's companion aggregates (`unitCount` · `unitMin` · `unitValues`). Off: such
+        // a totals row · grouping loads the rows whole and adds up here.
+        <>
+          <PropertySwitch
+            label={dt("apiQueryTreeAggregates")}
+            isSelected={format.treeAggregates === true}
+            onChange={(selected) => {
+              const { treeAggregates: _previous, ...rest } = format;
+              setFormat(selected ? { ...rest, treeAggregates: true } : rest);
+            }}
+          />
+          <PropertySwitch
+            label={dt("apiQueryUnitStates")}
+            isSelected={format.unitStates === true}
+            onChange={(selected) => {
+              const { unitStates: _previous, ...rest } = format;
+              setFormat(selected ? { ...rest, unitStates: true } : rest);
+            }}
+          />
+        </>
+      )}
+      {format.kind === BODY_FORMAT && (
+        // ADR-342 §4.1 — the hierarchy the server answers by parent (`childrenOf`). Off: a Table's
+        // tree loads whole and runs here, as before.
+        <PropertySwitch
+          label={dt("apiQueryChildRows")}
+          isSelected={format.childRows === true}
+          onChange={(selected) => {
+            const { childRows: _previous, ...rest } = format;
+            setFormat(selected ? { ...rest, childRows: true } : rest);
+          }}
+        />
+      )}
+      {format.kind === BODY_FORMAT && (
+        <PropertySwitch
+          label={dt("apiQueryWholeTree")}
+          isSelected={format.wholeTree === true}
+          onChange={(selected) => {
+            const { wholeTree: _previous, ...rest } = format;
+            setFormat(selected ? { ...rest, wholeTree: true } : rest);
+          }}
+        />
+      )}
+      {format.kind === "suffix" && (
+        <>
+          <label className="datatable-api-query-row">
+            <span className="datatable-api-query-op">
+              {dt("apiQueryChildParams")}
+            </span>
+            <span className="react-aria-control react-aria-Group">
+              <CommitInput
+                key={`childParentParams:${pairsText(format.childParentParams)}`}
+                defaultValue={pairsText(format.childParentParams)}
+                placeholder={dt("apiQueryChildNotSent")}
+                onCommit={(text) => {
+                  const { childParentParams: _previous, ...rest } = format;
+                  const next = pairsOf(text);
+                  setFormat(next ? { ...rest, childParentParams: next } : rest);
+                }}
+              />
+            </span>
+          </label>
+          <label className="datatable-api-query-row">
+            <span className="datatable-api-query-op">
+              {dt("apiQueryChildTemplateField")}
+            </span>
+            <span className="react-aria-control react-aria-Group">
+              <CommitInput
+                key={`childTemplateField:${format.childTemplateField ?? ""}`}
+                defaultValue={format.childTemplateField ?? ""}
+                placeholder={dt("apiQueryChildNotSent")}
+                onCommit={(text) => {
+                  const { childTemplateField: _previous, ...rest } = format;
+                  setFormat(
+                    text.trim()
+                      ? { ...rest, childTemplateField: text.trim() }
+                      : rest,
+                  );
+                }}
+              />
+            </span>
+          </label>
+          <label className="datatable-api-query-row">
+            <span className="datatable-api-query-op">
+              {dt("apiQueryChildTopParam")}
+            </span>
+            <span className="react-aria-control react-aria-Group">
+              <CommitInput
+                key={`childTopParam:${topParamText(format.childTopParam)}`}
+                defaultValue={topParamText(format.childTopParam)}
+                placeholder={dt("apiQueryChildNotSent")}
+                onCommit={(text) => {
+                  const { childTopParam: _previous, ...rest } = format;
+                  const next = topParamOf(text);
+                  setFormat(next ? { ...rest, childTopParam: next } : rest);
+                }}
+              />
+            </span>
+          </label>
+          <label className="datatable-api-query-row">
+            <span className="datatable-api-query-op">
+              {dt("apiQueryChildTopValue")}
+            </span>
+            <span className="react-aria-control react-aria-Group">
+              <CommitInput
+                key={`childTopValue:${format.childTopValue ?? ""}`}
+                defaultValue={format.childTopValue ?? ""}
+                placeholder={dt("apiQueryChildNotSent")}
+                onCommit={(text) => {
+                  const { childTopValue: _previous, ...rest } = format;
+                  setFormat(
+                    text.trim()
+                      ? { ...rest, childTopValue: text.trim() }
+                      : rest,
+                  );
+                }}
+              />
+            </span>
+          </label>
+          <label className="datatable-api-query-row">
+            <span className="datatable-api-query-op">
+              {dt("apiQueryWholeTreeParam")}
+            </span>
+            <span className="react-aria-control react-aria-Group">
+              <CommitInput
+                key={`wholeTreeParam:${format.wholeTreeParam ?? ""}`}
+                defaultValue={format.wholeTreeParam ?? ""}
+                placeholder={dt("apiQueryChildNotSent")}
+                onCommit={(text) => {
+                  const { wholeTreeParam: _previous, ...rest } = format;
+                  setFormat(
+                    text.trim()
+                      ? { ...rest, wholeTreeParam: text.trim() }
+                      : rest,
+                  );
+                }}
+              />
+            </span>
+          </label>
+        </>
       )}
       {format.kind !== "none" && views.length > 0 && (
         <ul

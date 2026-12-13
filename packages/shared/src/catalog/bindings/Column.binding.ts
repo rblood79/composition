@@ -209,6 +209,19 @@ export const columnBinding: PrimitiveBinding = {
           { value: "last", label: "Last value" },
         ],
       },
+      // ADR-342 Decision 1 — over a hierarchy (a Table whose rows have child rows): which rows this
+      //   Column's totals · group aggregates · sub-aggregates read. Empty = the Table's 「Total over」
+      //   (default the bottom rows only). A composition extension (S2 · v3 have none).
+      treeTotals: {
+        kind: "enum",
+        label: "Total over",
+        section: "state",
+        options: [
+          { value: "leaves", label: "Bottom rows only" },
+          { value: "top", label: "Top rows only" },
+          { value: "all", label: "Every level" },
+        ],
+      },
       // ADR-315 Phase 4 — the Column starts pinned at a side (TanStack `initialState.columnPinning`;
       //   a composition extension). Pinned columns stand first (start) · last (end) and stay in
       //   view while the Table scrolls sideways; the Table state's `pinnedColumns` replaces it.

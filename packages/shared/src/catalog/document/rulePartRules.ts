@@ -1767,6 +1767,8 @@ const TYPE_CONTAINER_VARIANT_AXES: Readonly<
   Cell: {
     "in-footer": "inFooter",
     stripe: "cellStripe",
+    // (ADR-342 Decision 2 — the derived `reference`.)
+    reference: "reference",
     "merge-line": "mergeLine",
     align: "align",
     "show-divider": "showDivider",
@@ -1891,6 +1893,8 @@ function cellTextVisual(
     else if (key === "overflow") out.overflow = value;
     else if (key === "border-style") out.borderStyle = value;
     else if (key === "border-color") out.borderColor = value;
+    // (ADR-342 Decision 2 — a reference Cell's lowered text color.)
+    else if (key === "color") out.color = value;
     // (S2 체크리스트 §9.3 — a footer Row's own background, S2 `isInFooter` gray-200.)
     else if (key === "background-color") out.backgroundColor = value;
     else if (key === "border-right-width") {

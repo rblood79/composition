@@ -135,6 +135,8 @@ export const CATALOG_D2_PROVENANCE: Readonly<
     aggregate: "composition",
     // ADR-315 Phase 6 — its same values run together in the order shown (a visual merge).
     mergeSameValues: "composition",
+    // ADR-342 Decision 1 — over a hierarchy: which rows its totals · aggregates read.
+    treeTotals: "composition",
   },
   // RAC ComboBoxState.open/close에 연결하는 저작 상태. RAC ComboBox props에는 없다.
   ComboBox: {
@@ -231,6 +233,12 @@ export const CATALOG_D2_PROVENANCE: Readonly<
     // ADR-317 Phase 5 — every second data row shaded (S2 has no stripes).
     isStriped: "composition",
     keepPinnedRows: "composition",
+    // ADR-342 Decision 1 · 2 — a hierarchy's 「Total over」 and the sub-aggregates in empty parent cells.
+    treeTotals: "composition",
+    showParentAggregates: "composition",
+    // ADR-342 Decision 8 — the hierarchies one Table may be shown by · the one it starts with.
+    treeFields: "composition",
+    treeBy: "composition",
   },
   TagGroup: { allowsRemoving: "composition" },
   // (사용자 결정 2026-11-25: RAC `Text`'s element — S2 `Text` omits it; `textElementType.ts`.)

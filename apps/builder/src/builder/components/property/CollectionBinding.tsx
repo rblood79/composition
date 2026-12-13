@@ -409,6 +409,7 @@ function RowTemplateModeChoice({
 
 /** ADR-310 Phase 7 — the row display choice (its own chunk: a bound list's panel only). */
 const RowDisplayChoice = lazy(() => import("./RowDisplayChoice"));
+const TreeFieldsChoice = lazy(() => import("./TreeFieldsChoice"));
 
 export const CollectionBinding = memo(function CollectionBinding({
   label,
@@ -479,7 +480,13 @@ export const CollectionBinding = memo(function CollectionBinding({
                 : []),
               // ADR-322 Phase 6 (사용자 결정 4) — a Cascader whose levels load one by one: the boolean
               // field saying a row has items under it (none = any row not opened may have).
-              ...(ruleId === "Cascader" ? (["hasChildren"] as const) : []),
+              // ADR-342 §4.3 — a Table whose server answers a parent's children asks only the rows
+              // that say they have some: the same field.
+              ...(ruleId === "Cascader" ||
+              ruleId === "Table" ||
+              ruleId === "Tree"
+                ? (["hasChildren"] as const)
+                : []),
             ];
   const [rowTemplateMode, setRowTemplateMode] = useState<"template" | "keep">(
     "template",
@@ -666,7 +673,8 @@ export const CollectionBinding = memo(function CollectionBinding({
                         (field) =>
                           field.type === "string" || field.type === "number",
                       )
-                    : role === "disabled"
+                    : role === "disabled" ||
+                        (role === "hasChildren" && ruleId !== "Cascader")
                       ? fieldOptions.filter((field) => field.type === "boolean")
                       : role === "unavailable" || role === "unavailableEnd"
                         ? fieldOptions.filter(
@@ -761,6 +769,17 @@ export const CollectionBinding = memo(function CollectionBinding({
           COLLECTION_TYPE_TABLE.some((row) => row.owner === ruleId) && (
             <Suspense fallback={null}>
               <RowDisplayChoice workspace={workspace} elementId={elementId} />
+            </Suspense>
+          )}
+
+        {/* ADR-342 Decision 8 — a Table whose rows name their parent may be shown by other hierarchies. */}
+        {selectedCollectionId &&
+          workspace &&
+          elementId &&
+          ruleId === "Table" &&
+          value?.fieldMap?.parentId && (
+            <Suspense fallback={null}>
+              <TreeFieldsChoice workspace={workspace} elementId={elementId} />
             </Suspense>
           )}
 

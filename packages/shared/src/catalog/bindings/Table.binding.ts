@@ -266,6 +266,59 @@ export const tableBinding: PrimitiveBinding = {
         label: "Striped rows",
         section: "appearance",
       },
+      // ADR-342 Decision 1 — over a hierarchy (a Table whose rows have child rows): which rows the
+      //   totals row · group aggregates read, for the Columns that do not say (a composition
+      //   extension; default the bottom rows only — 사용자 결정 1). A Column's own `treeTotals` wins.
+      treeTotals: {
+        kind: "enum",
+        label: "Total over",
+        section: "state",
+        default: "leaves",
+        options: [
+          { value: "leaves", label: "Bottom rows only" },
+          { value: "top", label: "Top rows only" },
+          { value: "all", label: "Every level" },
+        ],
+      },
+      // ADR-342 Decision 2 — a parent row's empty cell of a Column with an aggregate shows that
+      //   aggregate of its branch, marked as a reference (display only; the server's value stays;
+      //   a composition extension, default off — 사용자 결정 4).
+      showParentAggregates: {
+        kind: "boolean",
+        label: "Sub-aggregates in empty parent cells",
+        section: "state",
+      },
+      // ADR-342 Decision 8 (사용자 결정 7) — the hierarchies one Table may be shown by (a composition
+      //   extension): each entry names a parent field (`parentId`), the boolean field its rows say
+      //   they have children by (`hasChildren` — none = a server that does not say) and a name. The
+      //   Collection section edits the list. `treeBy`: the parent field the Table starts with (none
+      //   = its binding's); the viewer's choice is the Table state `treeBy` (a rule's 「Tree by」
+      //   Do · a variable), each hierarchy keeping its own open rows.
+      treeFields: {
+        kind: "items-manager",
+        label: "Hierarchies",
+        section: "state",
+        editorHidden: true,
+        itemsManager: {
+          itemsKey: "treeFields",
+          itemTypeName: "TreeField",
+          defaultItem: { parentId: "", label: "" },
+          itemSchema: [
+            { key: "parentId", type: "string", label: "Parent field" },
+            { key: "hasChildren", type: "string", label: "Has-children field" },
+            { key: "label", type: "string", label: "Name" },
+          ],
+          labelKey: "label",
+        },
+      },
+      treeBy: {
+        kind: "string",
+        label: "Hierarchy",
+        section: "state",
+        // (The Collection section picks it; a rule's 「Hierarchy」 Do writes it.)
+        editorHidden: true,
+        keepsCapabilities: true,
+      },
       // (No height props — 사용자 결정 2026-11-19: the Table's height is its Styles height, as S2
       //  takes it by `styles`. The `heightMode` · `height` props are gone: only "fixed" was ever
       //  read, and an authored Styles height already won over `height`. The origin template

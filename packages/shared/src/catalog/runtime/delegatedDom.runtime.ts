@@ -265,7 +265,10 @@ import {
   TimeFieldContext,
 } from "react-aria-components/TimeField";
 
-import { TreeItem as AriaTreeItem } from "react-aria-components/Tree";
+import {
+  TreeItem as AriaTreeItem,
+  TreeItemContent as AriaTreeItemContent,
+} from "react-aria-components/Tree";
 
 import {
   CatalogLoadMoreSpinner,
@@ -1240,6 +1243,20 @@ function treeItemElement(
   item: CatalogConsumerNode,
 ): ReactElement {
   {
+    // (ADR-342 Decision 9 — the stand-in child of a row whose children are not asked yet: an empty
+    //  item, never drawn while its parent is closed.)
+    if (item.props._treeStandIn === true)
+      return createElement(
+        AriaTreeItem as ElementType,
+        {
+          key: item.id,
+          id: item.id,
+          textValue: "",
+          isDisabled: true,
+          style: { display: "none" },
+        },
+        createElement(AriaTreeItemContent as ElementType, null, ""),
+      );
     const kids = childrenOf(input.root, item);
     const childItems = kids.filter(
       (kid) => catalogTypeName(input.root, kid) === "TreeItem",

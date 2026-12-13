@@ -980,7 +980,12 @@ export type ViewAggregateFn =
   | "uniqueCount"
   | "extent"
   | "first"
-  | "last";
+  | "last"
+  /**
+   * ADR-342 §4.3 — the non-empty cells' count (SQL `COUNT(col)`): the companion of a quantity's unit
+   * field, never a Column's aggregate (`VIEW_AGGREGATE_FNS` · `VIEW_EXTENDED_AGGREGATES` omit it).
+   */
+  | "valueCount";
 /** Every aggregate name, in the order a picker lists them. */
 export const VIEW_AGGREGATE_FNS: readonly ViewAggregateFn[] = [
   "count",
@@ -1014,6 +1019,12 @@ export interface ViewAggregate {
   field?: DataFieldPath;
   /** The result field's name (unique in the view). */
   as: string;
+  /**
+   * ADR-342 §4.3 — over a hierarchy: the rows this aggregate reads (`leaves` · `top`; absent = every
+   * row, the plain aggregate). `by` is the hierarchy's parent field. Set by a Table's request for
+   * its totals row · its groups; never authored.
+   */
+  tree?: { by: DataFieldPath; scope: "leaves" | "top" };
 }
 /**
  * ADR-284 Decision 5 — a sort entry: a variable holding a `SortDescriptor` (`{column, direction}` —

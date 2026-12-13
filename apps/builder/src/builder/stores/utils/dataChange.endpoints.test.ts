@@ -706,4 +706,64 @@ describe("define_endpoint — the response paths the Preview session's load read
       dataPath: "data",
     });
   });
+
+  it("ADR-342 — 서버 종류 설정이 저장·재편집을 지난다: `suffixes: {}` 는 비어 있는 채로 남고, 새 키 · 응답 경로가 살아남는다", async () => {
+    const { toEndpointDraft } = await import("./dataChange");
+    const spring = {
+      kind: "suffix" as const,
+      suffixes: {},
+      sortStyle: "joined" as const,
+      sortParam: "sort",
+      pageParam: "page",
+      limitParam: "size",
+      pageBase: 0 as const,
+      pageSize: 20,
+      oneOfLimit: 100,
+      referencePaths: "dot" as const,
+      listStyle: "comma" as const,
+      preset: "springPageable",
+    };
+    const set = reduceDataOps(
+      new Map(),
+      [
+        {
+          op: "define_endpoint",
+          endpoint: toEndpointDraft(
+            endpoint({
+              responseMapping: {
+                dataPath: "content",
+                totalPath: "totalElements",
+                lastPath: "last",
+              },
+              querySerialization: spring,
+            }),
+          ),
+        },
+      ],
+      ctx(),
+    );
+    const saved = set.apiEndpoints.get("getUsers")!;
+    // `{}` 가 기본 표 (`_like` …) 로 바뀌지 않는다 — 비어 있다는 선언이다.
+    expect(saved.querySerialization).toEqual(spring);
+    expect(saved.querySerialization?.suffixes).toEqual({});
+    expect(saved.responseMapping).toMatchObject({
+      dataPath: "content",
+      totalPath: "totalElements",
+      lastPath: "last",
+    });
+    // 다시 열어 다른 칸만 고쳐도 그대로.
+    const again = reduceDataOps(
+      new Map(),
+      [
+        {
+          op: "define_endpoint",
+          endpoint: toEndpointDraft({ ...saved, path: "/people" }),
+        },
+      ],
+      { projectId: "p", apiEndpoints: set.apiEndpoints },
+    );
+    const reopened = again.apiEndpoints.get("getUsers")!;
+    expect(reopened.querySerialization).toEqual(spring);
+    expect(reopened.responseMapping).toMatchObject({ lastPath: "last" });
+  });
 });

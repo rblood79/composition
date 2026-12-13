@@ -19,6 +19,7 @@ import {
   catalogServedAggregateValue,
 } from "./aggregateCell";
 import type { CatalogBoundRow } from "../resolution/resolver";
+import { catalogTreeScopeHolds } from "./treeAggregateScope";
 import {
   CATALOG_GROUP_PLACEHOLDER_SUFFIX,
   CATALOG_GROUP_ROW_COUNT,
@@ -140,13 +141,23 @@ export function catalogGroupBoundRows(
       const key = catalogTableGroupKey(path);
       const open = !expanded || expanded.has(key);
       const values: Record<string, unknown> = {};
-      for (const aggregate of groups.aggregates)
+      for (const aggregate of groups.aggregates) {
+        // (ADR-342 Decision 1 · 3 — a hierarchy's group: the aggregate's scope of its rows. The
+        //  group row's count stays every row of the group, whatever the level.)
+        const read = aggregate.tree
+          ? leaves.filter(
+              (row) =>
+                !row.treePlace ||
+                catalogTreeScopeHolds(aggregate.tree!, row.treePlace),
+            )
+          : leaves;
         values[aggregate.key] = catalogAggregateValue(
           aggregate,
-          () => leaves.map((row) => row.values[aggregate.key]),
-          leaves.length,
-          () => leaves.map((row) => row.values),
+          () => read.map((row) => row.values[aggregate.key]),
+          read.length,
+          () => read.map((row) => row.values),
         );
+      }
       values[column] = value;
       const children = !open
         ? groups.closedChild === false

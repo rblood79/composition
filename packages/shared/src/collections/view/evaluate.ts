@@ -764,6 +764,7 @@ export function viewAggregateOf(
   if (fn === "first") return all.length ? (all[0] ?? null) : null;
   if (fn === "last") return all.length ? (all[all.length - 1] ?? null) : null;
   const cells = all.filter((cell) => !viewValueIsEmpty(cell));
+  if (fn === "valueCount") return cells.length;
   if (fn === "min" || fn === "max") {
     const extent = cellExtent(cells);
     return extent ? extent[fn === "min" ? 0 : 1] : null;

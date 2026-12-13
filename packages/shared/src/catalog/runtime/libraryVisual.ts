@@ -460,6 +460,7 @@ const DERIVED_VARIANT_DRAW: Readonly<
   cardRadius: "paint",
   striped: "sheet",
   cellStripe: "sheet",
+  reference: "paint",
 };
 const derivedVariantEntries = Object.entries(DERIVED_VARIANT_DRAW);
 /**

@@ -1633,6 +1633,16 @@ const catalog: TranslationKeys = {
     fieldMapParentId: "부모 ID 필드 (트리)",
     fieldMapLevelParent: "상위 단계 필드",
     fieldMapHasChildren: "하위 항목 있음 필드",
+    treeFieldsTitle: "계층 후보",
+    treeFieldParent: "부모 필드",
+    treeFieldHasChildren: "하위 있음 필드",
+    treeFieldName: "이름",
+    treeFieldAdd: "계층 추가",
+    treeFieldRemove: "이 계층 지우기",
+    treeFieldDefault: "처음 보이는 계층",
+    treeFieldNone: "없음",
+    treeFieldComputedHint:
+      "코드 앞 글자가 부모인 데이터는 계산 필드로 부모 key 를 만들어 부모 필드로 고른다 (예: left(code, 2)). 계산 필드는 서버가 모르므로 그 계층은 불러온 행에서 계산한다 (상한 10,000).",
     cascaderRepeatedKey:
       "key 가 겹치는 항목 {count} 개는 고를 수 없다 — 값 필드를 유일한 필드로 바꾼다.",
     fieldMapAuto: "자동",
@@ -2870,6 +2880,15 @@ const catalog: TranslationKeys = {
     apiSelectedKeysPathHint:
       '응답에서 선택할 항목 key 가 있는 곳 (예: selected — key 배열 또는 "all"). 이 collection 을 보이는 컴포넌트가 그 항목을 선택한다. 더 불러오기의 key 는 기존 선택에 더한다 (useAsyncList load 의 selectedKeys).',
     apiTotalPath: "전체 개수 경로",
+    apiLastPath: "마지막 쪽 경로",
+    apiLastPathHint:
+      "응답이 마지막 쪽임을 말하는 곳 (예: last — true 면 다음 쪽 없음, Spring Page · Slice). 없으면 쪽이 가득 찼을 때 다음 쪽이 있다고 본다.",
+    apiHasNextPath: "다음 쪽 있음 경로",
+    apiHasNextPathHint:
+      "응답이 다음 쪽이 있음을 말하는 곳 (false 면 없음). 서버가 last 대신 hasNext 를 줄 때 쓴다.",
+    apiTotalsPath: "합계 행 경로",
+    apiTotalsPathHint:
+      "응답이 결과 전체의 열별 합계를 싣는 곳 (예: totals). 표의 합계 행이 읽는다.",
     apiTotalPathHint:
       "응답에서 이 조회에 맞는 전체 개수가 있는 곳 (예: total · meta.total). 데이터 보기가 「총 N 개」 를 보이고, 없으면 불러온 행까지만 센다.",
     apiErrorsPath: "필드 오류 경로",
@@ -2897,6 +2916,58 @@ const catalog: TranslationKeys = {
     apiQuery_sortParam: "정렬 필드",
     apiQuery_orderParam: "정렬 방향",
     apiQuery_searchParam: "표 검색어",
+    apiQueryPreset: "서버 종류",
+    apiQueryPreset_custom: "직접 설정 (아래 칸을 채웁니다)",
+    apiQueryPreset_jsonServer: "json-server",
+    apiQueryPreset_springPageable: "Spring Data (Pageable)",
+    apiQueryPreset_springQuerydsl: "Spring + Querydsl",
+    apiQueryPreset_egov: "전자정부 프레임워크",
+    apiQueryPreset_jsonBody: "JSON body",
+    apiQuerySuggest_querydslComparisons:
+      "「같음」 · 「목록 중 하나」 조건을 보냄 (컨트롤러가 받을 때만)",
+    apiQuerySuggest_querydslReferencePaths:
+      "연결된 표의 조건을 team.name=값 으로 보냄",
+    apiQuerySuggest_egovSearch: "표 검색어를 searchKeyword 로 보냄",
+    apiQuerySortStyle: "정렬 보내는 방식",
+    apiQuerySortStyle_pair: "필드와 방향을 따로 두 파라미터로",
+    apiQuerySortStyle_joined: "필드,방향 한 칸 — 정렬마다 한 번씩",
+    apiQuerySortStyle_none: "보내지 않음 (이 서버는 정렬을 받지 않음)",
+    apiQueryPageBase: "첫 쪽 번호",
+    apiQueryPageBase_1: "1",
+    apiQueryPageBase_0: "0 (Spring)",
+    apiQueryListStyle: "목록 조건",
+    apiQueryListStyle_repeat: "값마다 같은 파라미터를 한 번씩",
+    apiQueryListStyle_comma: "쉼표로 이은 파라미터 하나",
+    apiQueryReferencePaths: "연결된 표의 조건",
+    apiQueryReferencePaths_none: "보내지 않음",
+    apiQueryReferencePaths_dot: "team.name=값 으로 보냄",
+    apiTreeCountPath: "전체 행 수 경로 (계층)",
+    apiTreeCountPathHint:
+      "맨 위 응답에서 계층 전체 행 수(모든 단계)가 있는 곳 (예: treeCount). 자식 조회 endpoint 의 행을 전부 모아 여기서 처리할 때, 모은 행 수가 이 수와 같아야 완결로 본다 — 없으면 일부를 전체로 보이지 않도록 계층을 거절한다.",
+    apiServerTimePath: "서버 시각 경로",
+    apiServerTimePathHint:
+      "응답에서 서버의 현재 시각이 있는 곳 (예: serverTime). 기간 조건의 「현재」 를 이 시각으로 맞추는 데 쓴다.",
+    apiQueryTreeFilter: "조건에 맞은 행과 그 조상을 단계마다 답함 (treeFilter)",
+    apiQueryTreeAggregates:
+      "합계 · 묶음 집계의 계층 범위 읽기 (treeAggregates)",
+    apiQueryUnitStates: "수량의 단위 보조 집계 답하기 (unitStates)",
+    apiQueryChildRows: "부모별 자식 조회 받기 (childrenOf)",
+    apiQueryWholeTree: "전체 단계 한 번에 받기 (childrenOf.levels: all)",
+    apiQueryChildParams: "부모 필드 → 부모 파라미터 (field=param, …)",
+    apiQueryChildTemplateField: "parentKey 템플릿 주소가 답하는 부모 필드",
+    apiQueryChildTopParam:
+      "맨 위 단계 파라미터 (name=value, 또는 name=field:value, …)",
+    apiQueryChildTopValue: "맨 위 단계 예약값 (부모 파라미터 값)",
+    apiQueryWholeTreeParam: "전체 단계 파라미터 (name)",
+    apiQueryChildNotSent: "보내지 않음",
+    apiQueryOneOfLimit: "목록 조건 값 수 상한",
+    apiQueryNoLimit: "상한 없음",
+    apiQueryPageSize: "쪽 크기",
+    apiQuery_pageParam: "쪽 번호",
+    apiQuery_limitParam: "쪽 크기",
+    apiQuery_totalHeader: "전체 개수 헤더",
+    apiQueryWarnSORT_UNSENT:
+      "이 서버는 정렬을 받지 않는다 — 보내지 않고 불러온 행을 여기서 정렬한다",
     apiQuery_keyOnlyParam: "고정 행 (key)",
     apiQuery_keyExceptParam: "뺄 행 (key)",
     apiQueryKeyRows: "key 로 행 조회 받기 (keys.only · keys.except)",
@@ -3927,6 +3998,11 @@ const semanticLabels: Record<string, string> = {
   "properties.tableFillHandle": "채우기 손잡이",
   "properties.tableEditMarks": "편집 표시",
   "properties.tableStripedRows": "줄무늬 행",
+  "properties.treeTotals": "합계 대상",
+  "properties.treeTotalsLeaves": "맨 아래 단계만",
+  "properties.treeTotalsTop": "맨 위 단계만",
+  "properties.treeTotalsAll": "모든 단계",
+  "properties.tableShowParentAggregates": "빈 부모 칸에 하위 집계",
   "properties.tableKeepPinnedRows": "고정 행 유지",
   "properties.ascending": "오름차순",
   "properties.descending": "내림차순",
@@ -4358,6 +4434,10 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "datatable.apiQueryWarnONE_OF_LIMIT": (args) =>
+    `"${String(args?.condition ?? "")}" 이 서버의 목록 상한보다 길다 — 보내지 않고 모든 행 (최대 ${String(args?.cap ?? "")}) 을 불러와 여기서 거른다`,
+  "datatable.schemaServerKind": (args) =>
+    `서버 종류를 ${String(args?.kind ?? "")} 로 설정 (이 API 가 그렇게 보입니다)`,
   "propertiesPanel.variantFromData": (args) =>
     `데이터에서: ${String(args?.field ?? "")}`,
   // ADR-341 — a field's meaning.

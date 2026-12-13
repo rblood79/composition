@@ -14076,6 +14076,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         on: { styles: { "background-color": STRIPE_PAINT } },
         off: { styles: { "background-color": STRIPE_BASE } },
       },
+      // ADR-342 Decision 2 — a parent row's Cell showing its branch's aggregate (a reference the
+      //   Table computed, not the row's value): a lowered text color (derived `reference`).
+      reference: {
+        true: { styles: { color: "var(--fg-muted)" } },
+      },
       "merge-line": {
         bottom: {
           styles: {

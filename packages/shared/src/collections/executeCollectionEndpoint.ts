@@ -285,6 +285,12 @@ export async function loadCollectionEndpoint(
   cursor?: string;
   selectedKeys?: string[] | "all";
   total?: number;
+  /** ADR-342 §4.7 — the collection's whole row count, every level (`responseMapping.treeCountPath`). */
+  treeCount?: number;
+  /** ADR-342 §4.3 — the totals row the response carries (`responseMapping.totalsPath`): by Column key. */
+  totals?: Record<string, unknown>;
+  /** ADR-342 §4.5 — the server's own clock in the response (`responseMapping.serverTimePath`), as text. */
+  serverTime?: string;
 }> {
   const {
     url,
@@ -339,16 +345,45 @@ export async function loadCollectionEndpoint(
   // page means a next one — the cursor is the next page number.)
   const pageSize =
     serialization?.kind === "suffix" ? serialization.pageSize : undefined;
+  // (ADR-342 Decision 6 — the first page's number (`pageBase`, Spring `Pageable` 0) and whether the
+  //  response says it is the last page: `lastPath` true · `hasNextPath` false = no next. Neither
+  //  said: a full page means a next one, as before.)
+  const base = serialization?.pageBase ?? 1;
+  const lastAt = endpoint.responseMapping?.lastPath;
+  const hasNextAt = endpoint.responseMapping?.hasNextPath;
+  const ended =
+    (lastAt !== undefined && readPath(result, lastAt) === true) ||
+    (hasNextAt !== undefined && readPath(result, hasNextAt) === false);
+  const here = cursor === undefined ? base : Number(cursor);
   const numbered =
     !cursorPath &&
     pageSize !== undefined &&
+    !ended &&
     Array.isArray(items) &&
     items.length >= pageSize
-      ? String((Number(cursor ?? "1") || 1) + 1)
+      ? String((Number.isFinite(here) ? here : base) + 1)
       : undefined;
+  const treeAt = endpoint.responseMapping?.treeCountPath;
+  const treeCount = treeAt ? Number(readPath(result, treeAt)) : NaN;
+  // (ADR-342 §4.3 — the totals row: a plain object of the Column keys; anything else is no totals.)
+  const clockAt = endpoint.responseMapping?.serverTimePath;
+  const clock = clockAt ? readPath(result, clockAt) : undefined;
+  const totalsAt = endpoint.responseMapping?.totalsPath;
+  const totalsRow = totalsAt ? readPath(result, totalsAt) : undefined;
   return {
     items,
+    ...(typeof clock === "string" && clock !== ""
+      ? { serverTime: clock }
+      : typeof clock === "number" && Number.isFinite(clock)
+        ? { serverTime: String(clock) }
+        : {}),
+    ...(totalsRow !== null &&
+    typeof totalsRow === "object" &&
+    !Array.isArray(totalsRow)
+      ? { totals: totalsRow as Record<string, unknown> }
+      : {}),
     ...(Number.isFinite(total) && total >= 0 ? { total } : {}),
+    ...(Number.isInteger(treeCount) && treeCount >= 0 ? { treeCount } : {}),
     ...(typeof next === "string" && next !== ""
       ? { cursor: next }
       : typeof next === "number"

@@ -160,7 +160,9 @@ describe("a Table's tree rows (ADR-315 Phase 5 증분 5d)", () => {
         );
       });
       await settle();
-      expect(t.h.session.tables.tableState(t.table().id).expandedKeys).toEqual(["p1"]);
+      expect(t.h.session.tables.tableState(t.table().id).expandedKeys).toEqual([
+        "p1",
+      ]);
       expect(t.rows()).toEqual([
         ["1", "true", "Bora"],
         ["2", "false", "Chan"],
@@ -214,7 +216,28 @@ describe("a Table's tree rows (ADR-315 Phase 5 증분 5d)", () => {
           .querySelector('tfoot [role="row"]')
           ?.querySelectorAll('[role="rowheader"], [role="gridcell"]') ?? []),
       ].map((cell) => (cell.textContent ?? "").trim());
-      expect(totals.at(-1)).toBe("15");
+      // (ADR-342 사용자 결정 1 — the default 「Total over」 is the bottom rows: Gim 4 + Ara 3, Eun's
+      //  empty status is no number. Before it every level was added: 2 + 1 + 3 + 5 + 4 = 15.)
+      expect(totals.at(-1)).toBe("7");
+      const totalOf = async (value: string) => {
+        t.h.workspace.execute(
+          setFields({
+            targets: [{ kind: "node", id: t.id }],
+            props: { treeTotals: { kind: "set", value } },
+          }),
+        );
+        t.h.flush();
+        await settle();
+        return [
+          ...(t.h.view.container
+            .querySelector('tfoot [role="row"]')
+            ?.querySelectorAll('[role="rowheader"], [role="gridcell"]') ?? []),
+        ]
+          .map((cell) => (cell.textContent ?? "").trim())
+          .at(-1);
+      };
+      expect(await totalOf("all")).toBe("15");
+      expect(await totalOf("top")).toBe("7");
       expect(
         t.errors.mock.calls.filter((call) =>
           /Cell count|column count|Cannot read/i.test(String(call[0])),

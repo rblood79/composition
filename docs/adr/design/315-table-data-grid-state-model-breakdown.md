@@ -1049,3 +1049,5 @@ Property 탭 Collection 구획 아래 「Grid」 묶음 — 기능 단위로 접
 - **사용자 확인**: VoiceOver 청취 (G6 — 칸 범위 선택 · 시각 병합 · 복사) 사용자 「voiceover는 했다」, 결과 질문에 「통과 — Implemented 로」 (G7 사용자 확인을 겸함). 남은 Gate 없음.
 - Implemented 로 올리고 본문을 `completed/` 로 옮겼다 ([본문](../completed/315-table-data-grid-state-model.md) `### Live Exercise`). 코드 변경 없음 — 종결 live 는 Phase 7 의 재확인 묶음 23 모드 · `/cross-check` 그대로.
 - 남은 한계 (Phase 7 기록 그대로): 10 만 행 로컬 표 (상한 10,000) · 정렬 클릭 1x 숫자 열 비율 1.097.
+
+> **ADR-342 (2026-12-13)**: 계층 범위별 변이 목록은 [ADR-342 breakdown §10](342-hierarchy-totals-lazy-children-spring-query-presets-breakdown.md) 의 Phase 별 원복 RED (Phase 1 ~ 5, 변이 스크립트 `red342p*.py`) 가 정본이다 — 이 ADR 의 변이 목록은 계층 범위를 다루지 않는다.

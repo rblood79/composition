@@ -150,7 +150,11 @@ import {
   catalogRowSortsEqual,
   type CatalogRowSorts,
 } from "../runtime/tableSort";
-import { CATALOG_TREE_CELL_PROP } from "../runtime/tableTreeCell";
+import {
+  CATALOG_REFERENCE_CELL_PROP,
+  CATALOG_REFERENCE_MARK,
+  CATALOG_TREE_CELL_PROP,
+} from "../runtime/tableTreeCell";
 import {
   CATALOG_PINNED_ROW_PROP,
   CATALOG_ROW_PINNABLE_PROP,
@@ -340,7 +344,17 @@ export interface CatalogBoundRow {
     readonly depth: number;
     readonly expanded: boolean;
     readonly parent: boolean;
+    /**
+     * ADR-342 Decision 2 — the Columns (keys) whose cell here is an aggregate of the row's branch the
+     * Table computed (a reference: display only) — the stored value is empty.
+     */
+    readonly reference?: readonly string[];
   };
+  /**
+   * ADR-342 Decision 3 — under a grouping of a hierarchy's rows: the row's place in the original
+   * hierarchy (no parent · no child), which the group rows' aggregates read for their scope.
+   */
+  treePlace?: { readonly top: boolean; readonly leaf: boolean };
   /**
    * ADR-315 Phase 5 증분 5e — a data row's detail row (its open row's child — `catalogDetailRows`):
    * the Row template's detail Row, reading the row's values.
@@ -1385,6 +1399,19 @@ export function withRowKey(
     children: node.children.map((child) => withRowKey(child, key)),
   };
 }
+/** ADR-342 Decision 9 — a TreeItem (and the TreeItem root inside an instance of one) marked as a stand-in child. */
+function standInTreeItem(
+  node: ResolvedCatalogNode,
+  isTreeItem: (node: ResolvedCatalogNode) => boolean,
+): ResolvedCatalogNode {
+  return {
+    ...node,
+    props: { ...node.props, _treeStandIn: true },
+    children: node.children.map((child) =>
+      isTreeItem(child) ? standInTreeItem(child, isTreeItem) : child,
+    ),
+  };
+}
 /**
  * `useTreeData` — a bound Tree's row with child rows (`CatalogBoundRow.children`): the row's own
  * sample items (a template's nested TreeItems) give way to the same item template again for each
@@ -1421,7 +1448,15 @@ function nestTreeRows(
     return projected
       ? [
           nestTreeRows(
-            withRowKey(projected, child.key),
+            // (ADR-342 Decision 9 — the stand-in child of a row a server says has children, not
+            //  asked yet: react-aria counts a row's child nodes for its `aria-expanded`; the DOM
+            //  draws it as an empty item.)
+            withRowKey(
+              child.placeholder
+                ? standInTreeItem(projected, isTreeItem)
+                : projected,
+              child.key,
+            ),
             child,
             project,
             isTreeItem,
@@ -3930,7 +3965,12 @@ export function resolveCatalogNode(
       ? tableRowSlices(
           headerState!,
           project(undefined),
-          undefined,
+          // (ADR-342 — a hierarchy's Table: its binding names the child rows even before its rows
+          //  are read as a tree. The first read of a Table with a state (a grouping · a sort) is
+          //  this one, and its aggregates read their scope of the hierarchy.)
+          !!(
+            node.binding?.fieldMap?.children || node.binding?.fieldMap?.parentId
+          ),
           bindingFields(node.binding, lookupEntry),
         )
       : undefined;
@@ -4331,6 +4371,12 @@ export function resolveCatalogNode(
                   : group.count
               })`
             : tableCellText(ownedRow.values[cellField], ownedRow, cellField);
+        // (ADR-342 Decision 2 — a parent row's empty cell the Table filled with its branch's
+        //  aggregate: marked, shown as a reference. The stored value is still empty.)
+        if (ownedRow.tree?.reference?.includes(cellField)) {
+          props.children = `${CATALOG_REFERENCE_MARK} ${props.children as string}`;
+          props[CATALOG_REFERENCE_CELL_PROP] = true;
+        }
         // (The Builder's Canvas: its top group's cell — the tree column's (`_treeColumn`) — draws
         //  the expand button the DOM's RAC Cell draws (`CatalogTableCell`), closed. The DOM reads
         //  RAC's render props and takes no mark.)
@@ -4547,6 +4593,10 @@ export function resolveCatalogNode(
               // (ADR-315 Phase 5 — a group row's tree cell mark reaches the Cell's root.)
               ...(props[CATALOG_TREE_CELL_PROP] !== undefined
                 ? [CATALOG_TREE_CELL_PROP]
+                : []),
+              // (ADR-342 — a reference value's mark reaches the Cell's root too.)
+              ...(props[CATALOG_REFERENCE_CELL_PROP] !== undefined
+                ? [CATALOG_REFERENCE_CELL_PROP]
                 : []),
               // (ADR-335 — a connected Pagination's page button's slot reaches its root.)
               ...(props[CATALOG_PAGINATION_SLOT_PROP] !== undefined
@@ -4823,6 +4873,7 @@ export function resolveCatalogNode(
                 allowsSearching: child.props.allowsSearching,
                 defaultGrouped: child.props.defaultGrouped,
                 aggregate: child.props.aggregate,
+                treeTotals: child.props.treeTotals,
               },
             ],
       );
@@ -5388,6 +5439,7 @@ export function resolveCatalogNode(
           definition.mode === "composite" ||
           // (ADR-315 Phase 5 — the resolver's own mark, no authored prop: a group's tree cell.)
           key === CATALOG_TREE_CELL_PROP ||
+          key === CATALOG_REFERENCE_CELL_PROP ||
           // (ADR-326 — the resolver's own marks: a bound Cascader item's level key · unread branch.)
           CASCADER_ROW_MARKS.includes(key) ||
           // (S2 `isDateUnavailable` from data — the dates the instance's binding names.)

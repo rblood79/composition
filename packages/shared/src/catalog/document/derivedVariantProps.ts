@@ -37,6 +37,8 @@ export const CATALOG_DERIVED_VARIANT_PROPS: ReadonlySet<string> = new Set([
   //   stripe is not its row's (`on` · `off`) — `presence.ts` `catalogStripeProps`.
   "striped",
   "cellStripe",
+  // (ADR-342 Decision 2) a parent row's Cell showing its branch's aggregate (`true`) — a reference.
+  "reference",
   // (S2 체크리스트 §9.3 (6-7)) a quiet Card's CardPreview — the card's corner (`sm` · `md` · `lg` ·
   //   `xl`, its size's radius token): S2 `preview` `borderRadius: {isQuiet: borderRadius}`.
   "cardRadius",

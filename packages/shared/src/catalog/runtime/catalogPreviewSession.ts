@@ -1,3 +1,4 @@
+import { aggregateReadsUnit } from "../../collections/fieldMeaning";
 import {
   eventCalendarOwnerOf,
   eventCalendarSelectedView,
@@ -175,7 +176,9 @@ import {
   catalogRowsReadCells,
   catalogRowSlicesView,
   catalogTableSliceServable,
+  type CatalogTableRowService,
   catalogTableStateQueries,
+  CATALOG_BODY_FORMAT,
 } from "./tableStateQuery";
 import type { CatalogListPosition } from "../../interactions/dispatcher";
 import { CATALOG_FILTER_TREE_ID } from "./filterScope";
@@ -220,6 +223,7 @@ import {
   type CatalogCascaderLevels,
   type CatalogCascaderLevelState,
 } from "./cascaderLevels";
+import { catalogGroupExpansion } from "./groupSelection";
 
 /**
  * The Preview's data services: the API endpoints only (bound collections draw their rows through
@@ -334,6 +338,26 @@ export interface CatalogItemsWrite {
   readonly seq?: number;
 }
 
+/**
+ * ADR-342 §4.3 — an aggregate as the slice judgment reads it: its function, or with the hierarchy
+ * scope it reads and the mark that it is over a quantity of a paired unit.
+ */
+function servedAggregateOf(entry: {
+  readonly fn: string;
+  readonly field?: Parameters<typeof aggregateReadsUnit>[0];
+  readonly fields?: Parameters<typeof aggregateReadsUnit>[1];
+  readonly tree?: string;
+}): string | { fn: string; tree?: string; unit?: true } {
+  const unit = aggregateReadsUnit(entry.field, entry.fields, entry.fn);
+  return entry.tree || unit
+    ? {
+        fn: entry.fn,
+        ...(entry.tree ? { tree: entry.tree } : {}),
+        ...(unit ? { unit: true as const } : {}),
+      }
+    : entry.fn;
+}
+
 /** ADR-317 사용자 결정 8 — the fields an `update` did not write: their values were not readable. */
 const catalogUnreadReason = (fields: readonly string[]) =>
   `읽을 수 없는 값이라 쓰지 않음: ${fields.join(", ")}`;
@@ -415,6 +439,21 @@ const pinAnswerKey = (
   nodeId: string,
   pins: { readonly top: readonly string[]; readonly bottom: readonly string[] },
 ) => `${nodeId}\u0000${JSON.stringify([pins.top, pins.bottom])}`;
+/** ADR-342 §4.7 — what `loadedTreeFields` holds for rows that are a whole hierarchy's every level. */
+const TREE_WHOLE_ROWS = "\u0000whole";
+/** ADR-342 §4.7 — the requests a whole hierarchy may take to read (pages · parents), past it: refused. */
+export const TREE_LOCAL_LOAD_REQUEST_CAP = 1000;
+/** ADR-320 · ADR-342 — why a view that runs here could not read every row. */
+export type CatalogViewFailure =
+  | "cursorUnsendable"
+  | "noProgress"
+  | "incomplete"
+  | "treeRequestCap"
+  | "treeMismatch"
+  | "treeUncounted"
+  | "treeTopCollision"
+  | "treeTemplateUndeclared"
+  | "treeHierarchyUnmapped";
 /**
  * How many open groups' rows are asked for at once (`syncGroupRows`) — a browser's HTTP/1.1
  * connections to a host (6); more would only wait in its queue.
@@ -672,12 +711,28 @@ export class CatalogPreviewSession {
    * count, `responseMapping.totalPath`); absent = not known. A new query drops it.
    */
   private readonly loadTotals = new Map<string, number>();
+  /** ADR-342 §4.5 — the server's own clock the last first page carried (`serverTimePath`), by collection. */
+  private readonly serverTimes = new Map<string, string>();
+  /** ADR-343's period evaluation reads the server's clock of a collection's answer (§4.5). */
+  serverTimeOf(collectionId: string): string | undefined {
+    return this.serverTimes.get(collectionId);
+  }
+  /** ADR-342 §4.3 — the totals row the last first page carried (`totalsPath`), by collection. */
+  private readonly pathTotals = new Map<
+    string,
+    Readonly<Record<string, unknown>>
+  >();
   /** ADR-284 — a variable write that a text condition reads loads again after a pause. */
   private viewReloadTimer: ReturnType<typeof setTimeout> | undefined;
   /** Collections the session loads only for the view their request carries. */
   private readonly viewLoaded = new Set<string>();
   /** The resolved view the accepted API rows answer (never the next request's view). */
   private readonly loadedViewQueries = new Map<string, CatalogRowQuery>();
+  /**
+   * ADR-342 Decision 8 — the hierarchy (parent field) the rows loaded for a collection are the top
+   * level of: another hierarchy's rows are not the top of this one (`childrenOf`).
+   */
+  private readonly loadedTreeFields = new Map<string, string>();
   /** Tables the server sorts (their endpoint reads `sortDescriptor`) — no client sort on them. */
   private readonly serverSortedTables = new Set<string>();
   /** The session is telling its view a Table's sort (`echoTableSort`) — not a sort being set. */
@@ -918,6 +973,7 @@ export class CatalogPreviewSession {
         ) {
           this.dropMainList(collection.id);
           this.loadedViewQueries.delete(collection.id);
+          this.loadedTreeFields.delete(collection.id);
           loadedAgain.push(collection.id);
         }
         this.receivedItems.set(collection.id, received);
@@ -1190,6 +1246,16 @@ export class CatalogPreviewSession {
    * ADR-325 Decision 7 — a row's own key: the collection's key field, else `id` · `key` · `value`
    * (the binding's value field is a component's item key, never the store's).
    */
+  /** The key of a collection's key field (the field its rows are told apart by). */
+  private keyFieldKeyOf(collectionId: string): string | undefined {
+    const collection = this.collections.find(
+      (item) => item.id === collectionId,
+    );
+    return collection?.keyField
+      ? collection.schema?.find((field) => field.id === collection.keyField)
+          ?.key
+      : undefined;
+  }
   private dataKeyOf(
     collectionId: string,
   ): (row: Readonly<Record<string, unknown>>) => string | number | undefined {
@@ -2214,12 +2280,25 @@ export class CatalogPreviewSession {
       );
       // (A newer load started meanwhile — `useAsyncList` aborts this one: its answer is dropped.)
       if (!latest()) return undefined;
-      if (requestedView && requestedView.serialized.load !== "all")
+      if (requestedView && requestedView.serialized.load !== "all") {
         this.loadedViewQueries.set(collectionId, requestedView.query);
-      else this.loadedViewQueries.delete(collectionId);
+        if (requestedView.tree)
+          this.loadedTreeFields.set(collectionId, requestedView.tree.field);
+        else this.loadedTreeFields.delete(collectionId);
+      } else {
+        this.loadedViewQueries.delete(collectionId);
+        this.loadedTreeFields.delete(collectionId);
+      }
       if (page.total !== undefined)
         this.loadTotals.set(collectionId, page.total);
       else if (cursor === undefined) this.loadTotals.delete(collectionId);
+      if (cursor === undefined) {
+        if (page.totals) this.pathTotals.set(collectionId, page.totals);
+        else this.pathTotals.delete(collectionId);
+        if (page.serverTime !== undefined)
+          this.serverTimes.set(collectionId, page.serverTime);
+        else this.serverTimes.delete(collectionId);
+      }
       const args = this.loadArguments.get(collectionId) ?? {};
       const { cursor: _previous, ...rest } = args;
       this.loadArguments.set(
@@ -2299,7 +2378,74 @@ export class CatalogPreviewSession {
     );
   }
 
+  /**
+   * ADR-342 Decision 9 — a Tree record's open rows: what its rule runtime wrote (`onExpandedChange`),
+   * else what it starts with (`expandedKeys` · `defaultExpandedKeys`). The Tree has no table state:
+   * the session keeps this list for the child rows a server answers by parent.
+   */
+  private readonly treeExpansion = new Map<string, readonly string[]>();
+  private treeExpandedOf(recordId: string): readonly string[] {
+    const held = this.treeExpansion.get(recordId);
+    if (held) return held;
+    const root = this.currentRoot;
+    const record = root?.domInputs.get(recordId);
+    return record && root ? catalogGroupExpansion(record, root.typeOf) : [];
+  }
+  /** A Tree record whose hierarchy its server answers by parent: its slices (the top level, open rows). */
+  private treeRecordSlices(recordId: string): CatalogRowSlices | undefined {
+    if (!this.tables.tableTreeRequest(recordId)) return undefined;
+    const by = this.tables.tableParentField(recordId);
+    return {
+      tree: { expanded: this.treeExpandedOf(recordId) },
+      ...(by ? { treeBy: by } : {}),
+    };
+  }
+  /** The slices of a Tree node (every record drawing it: the union of their open rows). */
+  private treeNodeSlices(nodeId: string): CatalogRowSlices | undefined {
+    let slices: CatalogRowSlices | undefined;
+    this.tables.eachNodeRecord(nodeId, (recordId) => {
+      if (this.currentRoot?.domInputs.get(recordId)?.ruleId !== "Tree") return;
+      const next = this.treeRecordSlices(recordId);
+      if (!next?.tree) return;
+      slices = slices
+        ? {
+            ...slices,
+            tree: {
+              ...slices.tree!,
+              expanded: [
+                ...new Set([
+                  ...(slices.tree!.expanded as readonly string[]),
+                  ...(next.tree.expanded as readonly string[]),
+                ]),
+              ],
+            },
+          }
+        : next;
+    });
+    return slices;
+  }
+  /**
+   * ADR-342 Decision 9 — a Tree's open rows changed (its `onExpandedChange`): the children a server
+   * answers by parent are asked for the rows now open, and the Tree draws what is answered.
+   */
+  private expandTree(recordId: string, keys: unknown): void {
+    const root = this.currentRoot;
+    const record = root?.domInputs.get(recordId);
+    if (!root || record?.ruleId !== "Tree" || !Array.isArray(keys)) return;
+    this.treeExpansion.set(recordId, keys.map(String));
+    if (!this.tables.tableTreeRequest(recordId)) return;
+    this.loadRouted("filtering");
+    const errors = root.refreshNodes(new Set([record.sourceId]));
+    if (errors.length) console.error("[CatalogPreview] tree:", ...errors);
+  }
+
   private recordRowSlices(recordId: string): CatalogRowSlices | undefined {
+    if (this.currentRoot?.domInputs.get(recordId)?.ruleId === "Tree") {
+      // (A Tree its server answers by parent: the top level · open rows. Any other Tree reads as it did —
+      //  a filter bar's scope reaches its request through the held state below.)
+      const tree = this.treeRecordSlices(recordId);
+      if (tree) return tree;
+    }
     // (ADR-320 Phase 3 — a list of a filter bar's scope: the scope's tree with its own state.)
     // (ADR-320 Phase 5 — the rows read the tree's relative dates as days; the state keeps them.)
     const held = this.tables.rowTableState(recordId);
@@ -2308,23 +2454,37 @@ export class CatalogPreviewSession {
     // (ADR-315 Phase 5 증분 5g — a grouping · a totals row a server answers: its group query.)
     const grouped = this.tables.tableServes(recordId, "grouping");
     const totals = this.tables.tableServes(recordId, "totals");
+    // (ADR-342 §4.3 — a hierarchy its server answers by parent: its rows are the top level.)
+    const treeServed = !!this.tables.tableTreeRequest(recordId);
     if (
       !state?.sort?.length &&
       !state?.search &&
       !state?.filters &&
       !grouped &&
-      !totals
+      !totals &&
+      !treeServed
     )
       return undefined;
-    return catalogTableStateRowSlices(
+    const slices = catalogTableStateRowSlices(
       state ?? CATALOG_NO_TABLE_STATE,
       this.tables.tableColumns(recordId),
       {
         ...this.currentRoot?.domInputs.get(recordId)?.props,
         ...(totals ? { totals: true } : {}),
+        // (ADR-342 §4.3 — its rows' tree: the children come under their parents.)
+        // (… or a flat hierarchy whose groups · totals a server answers: the aggregates carry the
+        //  scope they read — the rows loaded here are group rows, not the tree.)
+        ...(treeServed || this.tables.tableParentField(recordId)
+          ? { nested: true }
+          : {}),
+        // (A flat hierarchy's parent field: a totals · group request names its aggregates' scope by it.)
+        ...(this.tables.tableParentField(recordId)
+          ? { treeBy: this.tables.tableParentField(recordId) }
+          : {}),
       },
       this.tables.tableFields(recordId),
     );
+    return slices;
   }
   /**
    * A binding's query with a Table's state as its bound view's (`catalogTableStateQueries` — the
@@ -2356,6 +2516,8 @@ export class CatalogPreviewSession {
       : schema;
     const totals = level === "totals";
     const service = this.collectionRowService(collectionId);
+    // (ADR-342 §4.3 — a totals row the response carries is no query: the page's answer has it.)
+    if (totals && service.totalsPath) return undefined;
     // (ADR-338 — the reference cells stay out of a server's request: the own fields' part goes.)
     const cells = service.remote
       ? this.referenceCellKeys(collectionId)
@@ -2386,17 +2548,27 @@ export class CatalogPreviewSession {
       ? slices.totals &&
         served(
           "totals",
-          slices.totals.flatMap((entry) => (entry.fn ? [entry.fn] : [])),
+          slices.totals.flatMap((entry) =>
+            entry.fn ? [servedAggregateOf({ ...entry, fn: entry.fn })] : [],
+          ),
         )
-        ? catalogRowTotalsView(slices.totals, fields)
+        ? catalogRowTotalsView(
+            slices.totals,
+            fields,
+            slices.treeBy,
+            service.format?.unitStates === true,
+          )
         : undefined
       : groups?.keys.length &&
           level < groups.keys.length &&
-          served(
-            "grouping",
-            groups.aggregates.map((entry) => entry.fn),
-          )
-        ? (catalogRowGroupLevelView(groups, level, fields) ?? null)
+          served("grouping", groups.aggregates.map(servedAggregateOf))
+        ? (catalogRowGroupLevelView(
+            groups,
+            level,
+            fields,
+            slices.treeBy,
+            service.format?.unitStates === true,
+          ) ?? null)
         : undefined;
     if (grouped === null || (totals && !grouped)) return undefined;
     if (!view && !grouped) return undefined;
@@ -2449,6 +2621,7 @@ export class CatalogPreviewSession {
             query: CatalogRowQuery;
             nodeId: string;
             keys?: SerializedKeyRows;
+            tree?: { field: string };
             schedule?: boolean;
             chart?: boolean;
             others?: boolean;
@@ -2475,6 +2648,8 @@ export class CatalogPreviewSession {
         query: CatalogRowQuery;
         nodeId: string;
         keys?: SerializedKeyRows;
+        /** ADR-342 §4.3 — a hierarchy its server answers by parent: the request asks the top level. */
+        tree?: { field: string };
         schedule?: boolean;
         /** ADR-327 Decision 9 — a drawn Chart reads it: its pages all load (`syncViewLists`). */
         chart?: boolean;
@@ -2505,7 +2680,8 @@ export class CatalogPreviewSession {
             : this.recordRowSlices(recordId);
         // (ADR-315 Phase 5 증분 5g — a Table's pinned rows: its page leaves them out.)
         const pinRequest = this.tables.tablePinRequest(recordId);
-        if (!viewed && !slices && !pinRequest) {
+        const treeRequest = this.tables.tableTreeRequest(recordId);
+        if (!viewed && !slices && !pinRequest && !treeRequest) {
           plain = true;
           continue;
         }
@@ -2521,7 +2697,7 @@ export class CatalogPreviewSession {
           : CATALOG_NO_VIEW_QUERY;
         if (!query) continue;
         const stated = this.stateRowQuery(collectionId, query, slices);
-        if (!viewed && !stated && !pinRequest) {
+        if (!viewed && !stated && !pinRequest && !treeRequest) {
           plain = true;
           continue;
         }
@@ -2532,11 +2708,12 @@ export class CatalogPreviewSession {
         const except = pinRequest
           ? { field: pinRequest.field, except: pinRequest.keys }
           : undefined;
-        const key = `${catalogRowQueryKey(base)}\u0000${JSON.stringify(except)}`;
+        const key = `${catalogRowQueryKey(base)}\u0000${JSON.stringify(except)}\u0000${treeRequest?.field ?? ""}`;
         views.set(key, {
           query: base,
           nodeId,
           ...(except ? { keys: except } : {}),
+          ...(treeRequest ? { tree: { field: treeRequest.field } } : {}),
           ...(period?.request === "send" || views.get(key)?.schedule
             ? { schedule: true }
             : {}),
@@ -2553,11 +2730,24 @@ export class CatalogPreviewSession {
       ? { views, collection, endpoint, format, plain }
       : undefined;
   }
+  /**
+   * ADR-342 Decision 6 — the collections a request's field path through a reference reads: only for
+   * an endpoint that sends such conditions (`referencePaths: dot`); none otherwise (HC5).
+   */
+  private requestReferences(format: { referencePaths?: unknown }) {
+    return format.referencePaths === "dot"
+      ? { references: viewRunReferences(this.itemSources()) }
+      : {};
+  }
   /** A view in its endpoint's query format — what the request carries of it and what it cannot. */
   private serializedView(
     collectionId: string,
     read: NonNullable<ReturnType<CatalogPreviewSession["bindingViews"]>>,
-    view: { query: CatalogRowQuery; keys?: SerializedKeyRows },
+    view: {
+      query: CatalogRowQuery;
+      keys?: SerializedKeyRows;
+      tree?: { field: string };
+    },
     page?: { cursor?: string },
   ): SerializedViewQuery {
     const serialized = serializeViewQueries(
@@ -2579,10 +2769,25 @@ export class CatalogPreviewSession {
             : [],
         ),
         resolve: catalogRowQueryResolve(view.query),
+        ...this.requestReferences(read.format),
       },
       read.endpoint.method,
       page,
-      view.keys ? { keys: view.keys } : undefined,
+      view.keys || view.tree
+        ? {
+            ...(view.keys ? { keys: view.keys } : {}),
+            // (ADR-342 §4.3 — the page asks the top level of the hierarchy.)
+            ...(view.tree
+              ? {
+                  childrenOf: {
+                    field: view.tree.field,
+                    parent: null,
+                    keyField: this.keyFieldKeyOf(collectionId),
+                  },
+                }
+              : {}),
+          }
+        : undefined,
       // (ADR-320 Decision 4 — a condition's key the endpoint's own URL already has is not sent.)
       endpointUrlKeys(read.endpoint),
     );
@@ -2606,6 +2811,8 @@ export class CatalogPreviewSession {
         serialized: SerializedViewQuery;
         nodeId: string;
         others?: boolean;
+        /** ADR-342 §4.3 — its request asks the top level of a hierarchy its server answers. */
+        tree?: { field: string };
       }
     | undefined {
     const read = this.bindingViews(collectionId);
@@ -2616,6 +2823,7 @@ export class CatalogPreviewSession {
       query: view!.query,
       nodeId: view!.nodeId,
       ...(view!.others ? { others: true } : {}),
+      ...(view!.tree ? { tree: view!.tree } : {}),
       serialized: this.serializedView(collectionId, read, view!, page),
     };
   }
@@ -2931,6 +3139,7 @@ export class CatalogPreviewSession {
           next.cursor = page.cursor;
           next.total = page.total;
           next.count = items.length;
+          next.totals = first.totals;
           next.completing = false;
           if (chartRefused) next.chartRefused = chartRefused;
           const errors =
@@ -3339,6 +3548,13 @@ export class CatalogPreviewSession {
    * partial result.
    */
   private async loadAll(collectionId: string): Promise<void> {
+    // (ADR-342 §4.7 — a hierarchy the endpoint answers by parent, read here: its levels one by
+    //  one — not the plain pages, which are the top level only.)
+    const treeLoad = this.treeLoadOf(collectionId);
+    if (treeLoad) {
+      await this.loadTreeWhole(collectionId, treeLoad);
+      return;
+    }
     // (ADR-327 사용자 결정 2 — only Charts need the whole: a refusal is theirs, not the collection's.)
     const chartsOnly = !this.wholeForOthers(collectionId);
     const refuseView = (count: number) =>
@@ -3430,6 +3646,168 @@ export class CatalogPreviewSession {
     if (loadedCount() < (this.loadTotals.get(collectionId) ?? 0))
       failView(collectionId, "incomplete");
   }
+  /** ADR-342 §4.1 — the reserved parent-parameter value that asks the top level, if the endpoint uses one. */
+  private treeReservedTop(collectionId: string): string | undefined {
+    const collection = this.collections.find(
+      (item) => item.id === collectionId,
+    );
+    const format = collection
+      ? this.endpointFilling(collection)?.querySerialization
+      : undefined;
+    return format?.childTopParam === undefined &&
+      typeof format?.childTopValue === "string"
+      ? format.childTopValue
+      : undefined;
+  }
+  /** ADR-342 §4.7 — what the Tables of a collection need of its hierarchy's levels (first found). */
+  private treeLoadOf(collectionId: string) {
+    for (const { recordId } of this.boundTableRecords(collectionId)) {
+      const load = this.tables.tableTreeLoad(recordId);
+      if (load) return load;
+    }
+    return undefined;
+  }
+  /**
+   * ADR-342 §4.7 · HC1 — the whole hierarchy of an endpoint that answers a parent's children,
+   * to run its tree here: with `wholeTree` one request (every level); else the top level, then each
+   * parent that says it has children (all rows when it does not say), level by level, a few at a
+   * time. The rows are the whole only when their number is the endpoint's own count of them
+   * (`treeCountPath`) — a number short of it (a cycle · a branch not reached · a row key that
+   * is twice) refuses the view, never a quiet part. Requests carry no condition · sort (the rows are
+   * collected, the tree runs here).
+   */
+  private async loadTreeWhole(
+    collectionId: string,
+    load: NonNullable<ReturnType<CatalogPreviewSession["treeLoadOf"]>>,
+  ): Promise<void> {
+    if ("refuse" in load) {
+      this.failView(collectionId, load.refuse);
+      return;
+    }
+    const endpoint = this.queryEndpoint(collectionId);
+    const format = endpoint.querySerialization!;
+    const whole =
+      format.kind === CATALOG_BODY_FORMAT
+        ? format.wholeTree === true
+        : !!format.wholeTreeParam;
+    if (!whole && !endpoint.responseMapping?.treeCountPath) {
+      this.failView(collectionId, "treeUncounted");
+      return;
+    }
+    const dataKey = this.dataKeyOf(collectionId);
+    const keyField = this.keyFieldKeyOf(collectionId);
+    // (A newer load of the collection — another search · variable · reload — started meanwhile:
+    //  this walk's answer is not the rows' any more, as `loadPage`'s `latest()`.)
+    const sequence = this.loadSequence.get(collectionId) ?? 0;
+    const latest = () =>
+      (this.loadSequence.get(collectionId) ?? 0) === sequence;
+    this.setLoadingState(collectionId, "loadingMore");
+    const asking =
+      (parent: string | null | "all") => (cursor: string | undefined) =>
+        this.requestOf(
+          collectionId,
+          CATALOG_NO_VIEW_QUERY,
+          cursor === undefined ? undefined : { cursor },
+          {
+            childrenOf:
+              parent === "all"
+                ? { field: load.field, levels: "all" }
+                : {
+                    field: load.field,
+                    parent,
+                    ...(keyField ? { keyField } : {}),
+                  },
+          },
+          { parentKey: parent === "all" ? undefined : (parent ?? undefined) },
+        )?.extra;
+    let requests = 0;
+    const collected = new Map<string, Record<string, unknown>>();
+    const reserved = this.treeReservedTop(collectionId);
+    let failed: CatalogViewFailure | undefined;
+    const ask = async (parent: string | null | "all") => {
+      const first = asking(parent)(undefined);
+      if (!first) {
+        failed ??= "treeHierarchyUnmapped";
+        return undefined;
+      }
+      if (requests >= TREE_LOCAL_LOAD_REQUEST_CAP) {
+        failed ??= "treeRequestCap";
+        return undefined;
+      }
+      const got = await this.loadEveryPage(
+        collectionId,
+        (cursor) => asking(parent)(cursor) ?? first,
+        { parentKey: parent === "all" ? undefined : (parent ?? undefined) },
+      );
+      requests += got.pages;
+      if (!latest()) failed ??= "incomplete";
+      if (got.capped || requests > TREE_LOCAL_LOAD_REQUEST_CAP)
+        failed ??= got.capped ? "incomplete" : "treeRequestCap";
+      const fresh: Record<string, unknown>[] = [];
+      for (const row of got.rows) {
+        const key = dataKey(row);
+        if (key === undefined) continue;
+        // (The reserved top value as a row's key: the top and that row's children are one request.)
+        if (reserved !== undefined && String(key) === reserved)
+          failed ??= "treeTopCollision";
+        if (collected.has(String(key))) continue;
+        collected.set(String(key), row);
+        fresh.push(row);
+      }
+      return { ...got, fresh };
+    };
+    if (whole) {
+      await ask("all");
+    } else {
+      const top = await ask(null);
+      if (top && top.treeCount === undefined) failed ??= "treeUncounted";
+      const requestsAtOnce = catalogRequestSlots(
+        CATALOG_GROUP_REQUESTS_AT_ONCE,
+      );
+      let level = top?.fresh ?? [];
+      while (level.length && !failed) {
+        const next: Record<string, unknown>[] = [];
+        await Promise.all(
+          level.map((row) =>
+            requestsAtOnce(async () => {
+              if (failed) return;
+              const says = load.hasChildren ? row[load.hasChildren] : true;
+              if (!(says === true || says === "true" || says === 1)) return;
+              const got = await ask(String(dataKey(row)));
+              if (got) next.push(...got.fresh);
+            }),
+          ),
+        );
+        level = next;
+      }
+      if (!failed && collected.size !== top?.treeCount) failed = "treeMismatch";
+    }
+    // (A newer load owns the collection now: its own answer shows — nothing of this walk does.)
+    if (!latest()) return;
+    if (failed) {
+      this.failView(collectionId, failed);
+      return;
+    }
+    if (collected.size > VIEW_LOCAL_LOAD_CAP) {
+      this.refuseView(collectionId, collected.size);
+      return;
+    }
+    const { cursor: _done, ...rest } =
+      this.loadArguments.get(collectionId) ?? {};
+    this.loadArguments.set(collectionId, rest);
+    this.viewFailures.delete(collectionId);
+    this.viewRefusals.delete(collectionId);
+    this.showLoaded(collectionId, {
+      items: [...collected.values()],
+      at: (this.requestSeq += 1),
+      requestKey: `tree\u0000${endpoint.id}`,
+    });
+    // (The rows are every level of a hierarchy, not one's top level: a hierarchy a server answers by
+    //  parent that shows later does not take them for its top — `loadRoutedOne`'s `switched`.)
+    this.loadedTreeFields.set(collectionId, TREE_WHOLE_ROWS);
+    this.setLoadingState(collectionId, "idle");
+    this.changed();
+  }
   /**
    * ADR-320 Decision 4 — whether a next page's cursor has no way into the request: the endpoint's
    * format carries it in the body (`pageBody`), its method sends no body, its address reads no
@@ -3458,10 +3836,7 @@ export class CatalogPreviewSession {
    * the collection's load in error (the bound components show their empty state), as a view past
    * the row cap (`refuseView`) — never the rows of the pages that did come.
    */
-  private failView(
-    collectionId: string,
-    reason: "cursorUnsendable" | "noProgress" | "incomplete",
-  ): void {
+  private failView(collectionId: string, reason: CatalogViewFailure): void {
     const { cursor: _dropped, ...rest } =
       this.loadArguments.get(collectionId) ?? {};
     this.loadArguments.set(collectionId, rest);
@@ -3472,7 +3847,19 @@ export class CatalogPreviewSession {
           ? "the next page's cursor has no place in the request (a body format on a method that sends no body)"
           : reason === "noProgress"
             ? "the next page did not advance (the same cursor · the same rows again)"
-            : "the endpoint did not deliver every row"
+            : reason === "treeRequestCap"
+              ? `the hierarchy takes more than ${TREE_LOCAL_LOAD_REQUEST_CAP} requests to read`
+              : reason === "treeMismatch"
+                ? "the rows the hierarchy's requests gave are not the row count the endpoint says (treeCountPath)"
+                : reason === "treeUncounted"
+                  ? "the endpoint says no row count of the whole hierarchy (treeCountPath), so a part could not be told from the whole"
+                  : reason === "treeTopCollision"
+                    ? "a row's key is the reserved value that asks the top level (childTopValue) — declare childTopParam instead"
+                    : reason === "treeTemplateUndeclared"
+                      ? "a {{ parentKey }} endpoint answers the top level only — declare childTemplateField"
+                      : reason === "treeHierarchyUnmapped"
+                        ? "the endpoint's hierarchies cannot be told apart at the top level (childTopParam · childTopValue)"
+                        : "the endpoint did not deliver every row"
       }; it shows nothing.`,
     );
     this.showLoaded(collectionId, {
@@ -3483,10 +3870,7 @@ export class CatalogPreviewSession {
     this.setLoadingState(collectionId, "error");
   }
   /** ADR-320 — collections whose view could not read every row, with why (`failView`). */
-  readonly viewFailures = new Map<
-    string,
-    "cursorUnsendable" | "noProgress" | "incomplete"
-  >();
+  readonly viewFailures = new Map<string, CatalogViewFailure>();
   /** The rows a refused view would show: none (the bound components show their empty state). */
   private refuseView(collectionId: string, count: number): void {
     const { cursor: _dropped, ...rest } =
@@ -4173,6 +4557,21 @@ export class CatalogPreviewSession {
     slices?: CatalogRowSlices,
     recordId?: string,
   ) {
+    // (ADR-342 Decision 8 — a Table listing several hierarchies reads the one it shows now: its
+    //  parent · child-flag fields stand in the binding's.)
+    const hierarchy =
+      ownerId !== undefined ? this.tables.nodeFieldMap(ownerId) : undefined;
+    if (hierarchy && hierarchy !== authored.fieldMap)
+      authored = {
+        ...authored,
+        fieldMap: hierarchy as typeof authored.fieldMap,
+      };
+    // (ADR-342 §4.3 — the resolver's slices do not know the hierarchy's parent field: a totals ·
+    //  group request names an aggregate's scope by it.)
+    if (slices && ownerId !== undefined && slices.treeBy === undefined) {
+      const by = this.tables.nodeParentField(ownerId);
+      if (by) slices = { ...slices, treeBy: by };
+    }
     // ADR-284 Decision 6: rows the server answered for this binding's view are its result — the
     // view does not run on them again; the total is the server's for that query.
     let binding = authored;
@@ -4222,6 +4621,9 @@ export class CatalogPreviewSession {
     }
     if (period && period.request !== "loadWhole")
       slices = { ...slices, where: period.where };
+    // (ADR-342 Decision 9 — a Tree whose server answers a parent's children: its open rows.)
+    if (!slices && ownerId !== undefined && kind === "items")
+      slices = this.treeNodeSlices(ownerId);
     // (ADR-320 Phase 3 — a list of a filter bar's scope that is not a Table: the scope's tree as
     //  its rows' conditions — a Table's comes with its state's slices.)
     if (!slices && ownerId !== undefined) {
@@ -4244,10 +4646,15 @@ export class CatalogPreviewSession {
       ownerId !== undefined &&
       !pinsRefused &&
       this.collectionRowService(id).remote;
+    // (ADR-342 §4.3 — a hierarchy its server answers by parent: the page is its top level.)
+    const servedTree =
+      !!slices?.tree &&
+      ownerId !== undefined &&
+      this.tables.nodeTreeRequest(ownerId) !== undefined;
     const asked =
       stated ??
       authored.query ??
-      (servedPins ? CATALOG_NO_VIEW_QUERY : undefined);
+      (servedPins || servedTree ? CATALOG_NO_VIEW_QUERY : undefined);
     const split = asked ? this.viewListOf(id, asked) : undefined;
     let servedList: ({ collectionId: string } & CatalogServedList) | undefined;
     if (asked && split) {
@@ -4321,7 +4728,7 @@ export class CatalogPreviewSession {
               warnings: view.serialized.warnings.length,
               ...(depth < asked.queries.length ? { depth } : {}),
               mode: view.mode,
-              ...(stated ? { state: true as const } : {}),
+              ...(stated || servedTree ? { state: true as const } : {}),
             },
           },
         };
@@ -4340,6 +4747,32 @@ export class CatalogPreviewSession {
             },
           };
         }
+        // (ADR-342 Decision 8 — the top rows loaded are another hierarchy's: not shown as this one's
+        //  until its own top level answers.)
+        if (
+          servedTree &&
+          ownerId !== undefined &&
+          this.loadedTreeFields.get(id) !== this.tables.nodeParentField(ownerId)
+        )
+          return Object.assign([] as CatalogBoundRow[], {
+            loadingState: "loading" as const,
+          }) as CatalogBoundRows;
+        // (ADR-342 §4.3 — the children a server answered by parent, under their parents.)
+        if (servedTree && ownerId !== undefined)
+          slices = {
+            ...slices!,
+            tree: {
+              ...slices!.tree!,
+              served: {
+                children: this.childAnswersOf(
+                  id,
+                  ownerId,
+                  catalogRowQueryKey(asked),
+                  this.tables.nodeParentField(ownerId) ?? "",
+                ),
+              },
+            },
+          };
         if (servedPins)
           slices = {
             ...slices!,
@@ -4387,6 +4820,16 @@ export class CatalogPreviewSession {
         slices,
         "totals",
       );
+      // (ADR-342 §4.3 — the totals row the response carried, not asked for apart: that of the request
+      //  that answered THESE rows — the collection's own page, or the view list's (another binding
+      //  reads the collection too). A search · filter run here over rows the server did not narrow
+      //  is no request's: the totals add up here.)
+      const here = !!(slices.search || slices.where) && !stated;
+      if (!query && !here && this.collectionRowService(id).totalsPath)
+        slices = {
+          ...slices,
+          servedTotals: (split ? split.totals : this.pathTotals.get(id)) ?? {},
+        };
       if (query) {
         const answer = this.totalsAnswers.get(ownerId);
         slices = {
@@ -4538,6 +4981,38 @@ export class CatalogPreviewSession {
       mismatch?: number;
     }
   >();
+  /**
+   * ADR-342 §4.3 — the servers' answers to a parent row's children (`childrenOf`), by the Table
+   * node and the parent's key: the query they belong to (another state's are not these rows'), the
+   * request, and the rows (a list in the collection's store). `capped` = the branch is longer
+   * than the load cap: it is not opened (HC1 — no part of a branch is shown as the whole).
+   */
+  private readonly childAnswers = new Map<
+    string,
+    { queryKey: string; url: string; list?: ListKey; capped?: boolean }
+  >();
+  /** The answered children of a Table node, by parent key (`CatalogRowTree.served`). */
+  private childAnswersOf(
+    collectionId: string,
+    nodeId: string,
+    queryKey: string,
+    field: string,
+  ): Map<string, Record<string, unknown>[]> {
+    const out = new Map<string, Record<string, unknown>[]>();
+    const prefix = `${nodeId}\u0000${field}\u0000`;
+    for (const [key, answer] of this.childAnswers)
+      if (
+        key.startsWith(prefix) &&
+        answer.queryKey === queryKey &&
+        answer.list &&
+        !answer.capped
+      )
+        out.set(
+          key.slice(prefix.length),
+          this.answerRows(collectionId, answer.list),
+        );
+    return out;
+  }
   /** ADR-315 Phase 5 증분 5g — groups asked again once for a count that did not match. */
   private readonly groupRetries = new Set<string>();
   /** ADR-315 Phase 5 증분 5g — the servers' totals rows, by the Table node (`syncTotals`). */
@@ -4609,6 +5084,7 @@ export class CatalogPreviewSession {
   private syncServedRows(collectionId: string): void {
     void this.syncPinnedRows(collectionId);
     void this.syncGroupRows(collectionId);
+    void this.syncChildRows(collectionId);
     void this.syncTotals(collectionId);
   }
   /** Every page of a request (a group's rows — no sentinel inside a group: §4.3.2 Phase 5 note). */
@@ -4618,19 +5094,31 @@ export class CatalogPreviewSession {
       query: [string, string][];
       body?: unknown;
     },
-  ): Promise<{ rows: Record<string, unknown>[]; total?: number }> {
+    /** ADR-342 — a `{{ parentKey }}` endpoint's load argument for these pages. */
+    templateExtra?: Readonly<Record<string, unknown>>,
+  ): Promise<{
+    rows: Record<string, unknown>[];
+    total?: number;
+    treeCount?: number;
+    /** More pages the load cap left unread. */
+    capped?: true;
+    /** Pages (requests) asked. */
+    pages: number;
+  }> {
     const collection = this.collections.find(
       (item) => item.id === collectionId,
     );
     const endpoint = this.queryEndpoint(collectionId);
     const rows: Record<string, unknown>[] = [];
     let total: number | undefined;
+    let treeCount: number | undefined;
+    let pages = 0;
     let cursor: string | undefined;
     do {
       const answer = await loadCollectionEndpoint(
         endpoint,
         new AbortController().signal,
-        this.endpointTemplateFor(collectionId, cursor),
+        this.endpointTemplateFor(collectionId, cursor, templateExtra),
         cursor,
         extraAt(cursor),
       );
@@ -4641,12 +5129,20 @@ export class CatalogPreviewSession {
             !!item && typeof item === "object",
         ),
       );
+      pages += 1;
       if (answer.total !== undefined) total = answer.total;
+      if (answer.treeCount !== undefined) treeCount = answer.treeCount;
       cursor = answer.cursor === cursor ? undefined : answer.cursor;
     } while (cursor !== undefined && rows.length < VIEW_LOCAL_LOAD_CAP);
-    return { rows, ...(total !== undefined ? { total } : {}) };
+    return {
+      rows,
+      pages,
+      ...(total !== undefined ? { total } : {}),
+      ...(treeCount !== undefined ? { treeCount } : {}),
+      ...(cursor !== undefined ? { capped: true as const } : {}),
+    };
   }
-  /** The Table records bound to a collection, with their node's binding and authored query. */
+  /** The Table (and parent-field Tree) records bound to a collection, with their node's binding and authored query. */
   private boundTableRecords(collectionId: string) {
     const graph = this.graph;
     const root = this.currentRoot;
@@ -4663,7 +5159,12 @@ export class CatalogPreviewSession {
       if (!binding) continue;
       for (const recordId of root.recordsOfSource(nodeId)) {
         const record = root.domInputs.get(recordId);
-        if (record?.ruleId !== "Table") continue;
+        // (ADR-342 Decision 9 — a Tree whose rows name their parent reads its hierarchy as a Table's.)
+        if (
+          record?.ruleId !== "Table" &&
+          !(record?.ruleId === "Tree" && binding.fieldMap.parentId)
+        )
+          continue;
         out.push({
           recordId,
           nodeId,
@@ -4726,6 +5227,7 @@ export class CatalogPreviewSession {
           ),
           schema: this.requestSchema(collectionId),
           resolve: catalogRowQueryResolve(query),
+          ...this.requestReferences(format),
         },
         endpoint.method,
         undefined,
@@ -4763,6 +5265,8 @@ export class CatalogPreviewSession {
     query: CatalogRowQuery,
     page?: { cursor?: string },
     items?: Parameters<typeof serializeViewQueries>[4],
+    /** ADR-342 — a `{{ parentKey }}` endpoint's load argument for this request. */
+    templateExtra?: Readonly<Record<string, unknown>>,
   ) {
     const collection = this.collections.find(
       (item) => item.id === collectionId,
@@ -4776,6 +5280,7 @@ export class CatalogPreviewSession {
         queries: catalogCountlessViews(query.queries),
         schema: this.requestSchema(collectionId),
         resolve: catalogRowQueryResolve(query),
+        ...this.requestReferences(format),
       },
       endpoint.method,
       page,
@@ -4789,7 +5294,7 @@ export class CatalogPreviewSession {
     };
     const url = endpointRequestKey(
       endpoint,
-      this.endpointTemplateFor(collectionId, page?.cursor),
+      this.endpointTemplateFor(collectionId, page?.cursor, templateExtra),
       page?.cursor,
       extra,
     );
@@ -4928,6 +5433,133 @@ export class CatalogPreviewSession {
     }
     // (A count that did not match: the group query once more — its answer asks the rows again.)
     if (retry) await this.reload(collectionId, "filtering");
+  }
+  /**
+   * ADR-342 §4.3 — the child rows a server answers by parent (`childrenOf`): one request per open
+   * parent whose row says it has children (all of its pages — a parent's children are followed to
+   * the end, 사용자 결정 5; a branch past the load cap is not opened), a few at a time, the next level
+   * once a parent has answered. A parent already answered for the same request is not asked again.
+   */
+  private async syncChildRows(collectionId: string): Promise<void> {
+    const requests = catalogRequestSlots(CATALOG_GROUP_REQUESTS_AT_ONCE);
+    const dataKey = this.dataKeyOf(collectionId);
+    for (const { recordId, nodeId, authoredQuery } of this.boundTableRecords(
+      collectionId,
+    )) {
+      const tree = this.tables.tableTreeRequest(recordId);
+      const slices = tree ? this.recordRowSlices(recordId) : undefined;
+      const authored = tree && slices?.tree ? authoredQuery() : undefined;
+      if (!tree || !slices?.tree || !authored) continue;
+      const main =
+        this.stateRowQuery(collectionId, authored, slices, 0) ?? authored;
+      const loaded = this.loadedViewQueries.get(collectionId);
+      const queryKey = catalogRowQueryKey(main);
+      if (!loaded || catalogRowQueryKey(loaded) !== queryKey) continue;
+      // (A row whose key is the reserved top value: the top and its children are one request.)
+      const reserved = this.treeReservedTop(collectionId);
+      const collides = (rows: readonly Record<string, unknown>[]) =>
+        reserved !== undefined &&
+        rows.some((row) => {
+          const key = dataKey(row);
+          return key !== undefined && String(key) === reserved;
+        });
+      if (collides(this.collectionItems(collectionId) as never)) {
+        this.failView(collectionId, "treeTopCollision");
+        return;
+      }
+      const expanded = slices.tree.expanded;
+      const open = (key: string) =>
+        expanded === "all" || expanded.includes(key);
+      const keyField = this.keyFieldKeyOf(collectionId);
+      let changed = false;
+      const walk = async (
+        rows: readonly Record<string, unknown>[],
+      ): Promise<void> => {
+        await Promise.all(
+          rows.map(async (row) => {
+            const parentKey = dataKey(row);
+            if (parentKey === undefined) return;
+            const key = String(parentKey);
+            const says = tree.hasChildren ? row[tree.hasChildren] : undefined;
+            if (!(says === true || says === "true" || says === 1)) return;
+            if (!open(key)) return;
+            const asking = (cursor: string | undefined) =>
+              this.requestOf(
+                collectionId,
+                main,
+                cursor === undefined ? undefined : { cursor },
+                {
+                  childrenOf: {
+                    field: tree.field,
+                    parent: key,
+                    ...(keyField ? { keyField } : {}),
+                  },
+                },
+                { parentKey: key },
+              );
+            const first = asking(undefined);
+            if (!first) return;
+            // (A hierarchy's answers are its own: another parent field asks the same parent key
+            //  something else — the request text may not tell, a `body` one names it in the body.)
+            const slot = `${nodeId}\u0000${tree.field}\u0000${key}`;
+            let answer = this.childAnswers.get(slot);
+            if (answer?.url !== first.url || answer.queryKey !== queryKey) {
+              const heldList = answer?.list;
+              this.childAnswers.set(
+                slot,
+                (answer = { queryKey, url: first.url }),
+              );
+              const at = this.startRequest();
+              const got = await requests(() =>
+                this.loadEveryPage(
+                  collectionId,
+                  (cursor) => asking(cursor)?.extra ?? first.extra,
+                  { parentKey: key },
+                ),
+              ).finally(() => this.endRequest(at));
+              if (this.childAnswers.get(slot) !== answer) return;
+              if (collides(got.rows)) {
+                this.failView(collectionId, "treeTopCollision");
+                return;
+              }
+              // (The load cap stopped the pages short of the branch: no part of it is shown.)
+              const capped =
+                got.capped === true ||
+                (got.total !== undefined && got.rows.length < got.total);
+              answer = {
+                queryKey,
+                url: first.url,
+                list: this.takeAnswer(
+                  collectionId,
+                  `children ${nodeId} ${first.url}`,
+                  got.rows,
+                  at,
+                  heldList,
+                ),
+                ...(capped ? { capped: true as const } : {}),
+              };
+              if (capped)
+                console.warn(
+                  `[CatalogPreview] ${collectionId}: the children of ${key} are more than ${VIEW_LOCAL_LOAD_CAP} rows — the branch is not opened.`,
+                );
+              this.childAnswers.set(slot, answer);
+              changed = true;
+            }
+            if (answer.list && !answer.capped)
+              await walk(this.answerRows(collectionId, answer.list));
+          }),
+        );
+      };
+      await walk(
+        this.collectionItems(collectionId) as Record<string, unknown>[],
+      );
+      if (changed) {
+        const errors = this.currentRoot?.refreshNodes(new Set([nodeId]));
+        if (errors?.length)
+          console.error("[CatalogPreview] children:", ...errors);
+        this.changed();
+      }
+    }
   }
   /**
    * ADR-315 Phase 5 증분 5g — a Table's totals row its server answers (§4.3.2): a group query
@@ -5303,6 +5935,11 @@ export class CatalogPreviewSession {
         this.groupAnswers.delete(key);
         drop(answer.list);
       }
+    for (const [key, answer] of [...this.childAnswers])
+      if (gone(key.slice(0, key.indexOf("\u0000")))) {
+        this.childAnswers.delete(key);
+        drop(answer.list);
+      }
   }
   /** `loadRouted` for one collection (its own load). */
   private loadRoutedOne(
@@ -5334,6 +5971,7 @@ export class CatalogPreviewSession {
         this.loadTotals.delete(collection.id);
         this.dropMainList(collection.id);
         this.loadedViewQueries.delete(collection.id);
+        this.loadedTreeFields.delete(collection.id);
         const errors =
           this.currentRoot?.refreshRows(
             new Set([`data:collection:${collection.id}`]),
@@ -5349,7 +5987,29 @@ export class CatalogPreviewSession {
       undefined,
       this.viewRequest(collection.id),
     );
-    if (!url || this.loadedUrls.get(collection.id) === url) {
+    // (ADR-342 Decision 8 — the request's text the same, the hierarchy another: the rows loaded are
+    //  another hierarchy's answer (or a whole read's levels), never this one's top level — the
+    //  collection is read again, and the rows stay hidden until that answer is taken.)
+    const prior = this.loadedTreeFields.get(collection.id);
+    const topView = this.uniqueView(collection.id);
+    const switched =
+      !!url &&
+      prior !== undefined &&
+      !!topView?.tree &&
+      prior !== topView.tree.field;
+    if (!url || (this.loadedUrls.get(collection.id) === url && !switched)) {
+      // (ADR-342 §4.3 — a hierarchy whose top level asks nothing a plain page does not (a template
+      //  · a flat format with no top parameter): the rows loaded already are that request's answer.)
+      const top = topView;
+      if (
+        url &&
+        top?.tree &&
+        top.serialized.load !== "all" &&
+        !top.serialized.warnings.length
+      ) {
+        this.loadedViewQueries.set(collection.id, top.query);
+        this.loadedTreeFields.set(collection.id, top.tree.field);
+      }
       // (ADR-315 Phase 5 증분 5g — the page's request the same, a pinned rows' one may not be:
       //  「Keep pinned rows」 turned on · off.)
       if (url) this.syncServedRows(collection.id);
@@ -5437,6 +6097,7 @@ export class CatalogPreviewSession {
     id: string,
     patch: Readonly<Record<string, unknown>>,
   ): void {
+    if ("expandedKeys" in patch) this.expandTree(id, patch.expandedKeys);
     if (
       this.calendarQuery &&
       ("referenceDate" in patch ||
@@ -5561,7 +6222,12 @@ export class CatalogPreviewSession {
       authored.length &&
       serializeViewQueries(
         format,
-        { queries: authored, schema, resolve: catalogRowQueryResolve(base) },
+        {
+          queries: authored,
+          schema,
+          resolve: catalogRowQueryResolve(base),
+          ...this.requestReferences(format),
+        },
         endpoint.method,
         undefined,
         undefined,
@@ -5577,13 +6243,16 @@ export class CatalogPreviewSession {
           { where: added },
         )!,
         schema,
+        ...this.requestReferences(format),
       },
       endpoint.method,
       taken,
     );
   }
   /** How a collection's rows are served (`CatalogTableRowService`). */
-  private collectionRowService(collectionId: string | undefined) {
+  private collectionRowService(
+    collectionId: string | undefined,
+  ): CatalogTableRowService {
     const collection = collectionId
       ? this.collections.find((item) => item.id === collectionId)
       : undefined;
@@ -5593,10 +6262,24 @@ export class CatalogPreviewSession {
         : undefined;
     return {
       remote: !!endpoint,
+      ...(endpoint?.responseMapping?.totalsPath ? { totalsPath: true } : {}),
       readsSortTemplate:
         !!endpoint && endpointReadsTemplate(endpoint, "sortDescriptor"),
       ...(endpoint?.querySerialization
         ? { format: endpoint.querySerialization }
+        : {}),
+      // (ADR-342 §4.4 — what the endpoint says of a hierarchy: the Cascader's level template, and
+      //  that an item's key is unique across the whole of it.)
+      ...(endpoint
+        ? {
+            hierarchy: {
+              readsParentKeyTemplate: endpointReadsTemplate(
+                endpoint,
+                "parentKey",
+              ),
+              keysUnique: endpoint.responseMapping?.keysUnique === true,
+            },
+          }
         : {}),
     };
   }
@@ -6222,8 +6905,10 @@ export class CatalogPreviewSession {
     const endpoint = this.queryEndpoint(id);
     const numbered = endpointReadsTemplate(endpoint, "page");
     const cursor = numbered ? undefined : unit.cursors[page - 1];
+    // (ADR-342 Decision 6 — `pageBase`: a template's `{{ page }}` counts from the endpoint's first
+    //  page number — 0 for Spring `Pageable` — the unit's own page stays 1-based.)
     const resolve = this.endpointTemplateFor(id, cursor, {
-      page,
+      page: page - 1 + (endpoint.querySerialization?.pageBase ?? 1),
       pageSize: size,
     });
     // (ADR-325 — the page's request: its own result in the collection's store, its own list.)
@@ -6348,6 +7033,8 @@ interface CatalogViewList {
   cursor?: string;
   total?: number;
   count?: number;
+  /** ADR-342 §4.3 — the totals row its first page's response carried (`totalsPath`). */
+  totals?: Readonly<Record<string, unknown>>;
   /** Its next page is in flight (`loadMoreView`). */
   loadingMore?: boolean;
   /** Its first request failed (the list shows the error, not a load). */

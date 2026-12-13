@@ -185,9 +185,12 @@ const NOT_SENT: Record<SerializationWarningCode, string> = {
   MULTI_SORT: "the sorts after the first",
   KEYS: "rows by key",
   GROUP_OF: "a group's rows",
+  CHILDREN_OF: "a hierarchy level the endpoint does not declare",
   FACET: "candidate values",
   AGGREGATE: "an aggregate the server does not run",
   COMPUTED: "a computed field",
+  ONE_OF_LIMIT: "a list longer than the endpoint's limit",
+  SORT_UNSENT: "a sort the endpoint does not take",
 };
 const FOREIGN_DROPS = new Set(["onInsert", "onRootDrop", "onItemDrop"]);
 const DRAG_EVENTS = new Set([
@@ -1654,7 +1657,8 @@ class Generator {
           return;
         }
         if ("items" in item) item.items.forEach(visit);
-        else this.writeParam(out, item, view, suffixes);
+        else
+          this.writeParam(out, item, view, suffixes, served.format.listStyle);
       };
       for (const query of queries) visit(query.where);
       this.writeSortParams(out, last, view, served.format);
@@ -1714,6 +1718,7 @@ class Generator {
     condition: ViewCondition,
     view: ViewCode,
     suffixes: Readonly<Partial<Record<ViewComparison, string>>>,
+    listStyle?: "repeat" | "comma",
   ): void {
     if (condition.enabled === false) return;
     const key = this.pathKey(view.collectionId, condition.fields[0]!);
@@ -1739,6 +1744,14 @@ class Generator {
       return;
     }
     const suffix = suffixes[condition.op] ?? "";
+    if (condition.op === "oneOf" && listStyle === "comma") {
+      // (ADR-342 — one parameter holding the list: `status=A,B`.)
+      out.anchorLine(
+        `${lead}url.searchParams.append(${literal(`${key}${suffix}`)}, Array.from(${value.code}, String).join(','));`,
+        anchor,
+      );
+      return;
+    }
     if (condition.op === "oneOf" || Array.isArray(condition.value)) {
       out.anchorLine(
         `${lead}for (let x of ${value.code}) url.searchParams.append(${literal(`${key}${suffix}`)}, String(x));`,
@@ -1769,8 +1782,42 @@ class Generator {
     // (ADR-315 Phase 2 — the code names the first sort entry: no authoring surface writes more.)
     const sort = query.sort?.[0];
     if (!sort) return;
-    const sortParam = literal(format.sortParam ?? "_sort");
+    // (ADR-342 — the endpoint's sort style: `none` sends no sort; `joined` is Spring `Pageable`'s
+    //  `sort=field,dir` once per sort.)
+    const style = format.sortStyle ?? "pair";
+    if (style === "none") {
+      out.line(
+        "// This endpoint takes no sort parameter — the rows are sorted here.",
+      );
+      return;
+    }
+    const sortParam = literal(
+      format.sortParam ?? (style === "joined" ? "sort" : "_sort"),
+    );
     const orderParam = literal(format.orderParam ?? "_order");
+    if (style === "joined") {
+      if ("variableId" in sort) {
+        const variable = this.variables.get(sort.variableId);
+        if (!variable) return;
+        out.line(`if (${variable.name}) {`).in();
+        out.line(
+          `url.searchParams.append(${sortParam}, \`\${${variable.name}.column},\${${variable.name}.direction === 'descending' ? 'desc' : 'asc'}\`);`,
+        );
+        out.out().line("}");
+        return;
+      }
+      const joinedKey = this.pathKey(view.collectionId, sort.field);
+      out.start().write(`url.searchParams.append(${sortParam}, '`);
+      out.slot(joinedKey, {
+        kind: "sortField",
+        owner: view.owner,
+        collectionId: view.collectionId,
+      });
+      out
+        .write(`,${sort.direction === "descending" ? "desc" : "asc"}');`)
+        .end();
+      return;
+    }
     if ("variableId" in sort) {
       const variable = this.variables.get(sort.variableId);
       if (!variable) return;
@@ -2041,6 +2088,9 @@ class Generator {
           return `${name}: ${rows}.at(-1)?.${field}`;
         case "applied":
           return `${name}: ${this.appliedCode(code)}`;
+        // (ADR-342 §4.3 — a request-only companion aggregate: the non-empty cells' count.)
+        case "valueCount":
+          return `${name}: ${rows}.filter(row => row.${field} != null && row.${field} !== "").length`;
       }
     });
   }

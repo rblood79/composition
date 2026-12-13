@@ -618,6 +618,13 @@ export const semanticLabelKeys: Record<string, string> = {
   // ADR-315 Phase 6 — a Column's visual merge.
   "Merge same values": "properties.columnMergeSameValues",
   "Group aggregate": "properties.columnAggregate",
+  // ADR-342 Decision 1 · 2 — a hierarchy's totals scope · sub-aggregates in empty parent cells.
+  "Total over": "properties.treeTotals",
+  "Bottom rows only": "properties.treeTotalsLeaves",
+  "Top rows only": "properties.treeTotalsTop",
+  "Every level": "properties.treeTotalsAll",
+  "Sub-aggregates in empty parent cells":
+    "properties.tableShowParentAggregates",
   Count: "properties.aggregateCount",
   Median: "properties.aggregateMedian",
   Extent: "properties.aggregateExtent",

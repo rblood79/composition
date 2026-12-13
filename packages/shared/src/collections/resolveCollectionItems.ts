@@ -291,13 +291,23 @@ export interface CollectionFieldRoles {
   /** Flat Tree rows: the field containing the parent item's value/key (null for roots). */
   parentId?: string;
   /**
+   * ADR-342 §4.3 — the field saying a row has child rows (a boolean): a server that answers a
+   * parent's children says which rows to ask. Read by the tree whose children it answers.
+   */
+  hasChildren?: string;
+  /**
    * ADR-341 Decision 3 — the field an item without a label role is named by: the collection's
    * declared `titleField` only (an undeclared table keeps `getItemLabel`'s order — HC6).
    */
   label?: string;
 }
 
-const FIELD_ROLE_KEYS = ["value", "children", "parentId"] as const;
+const FIELD_ROLE_KEYS = [
+  "value",
+  "children",
+  "parentId",
+  "hasChildren",
+] as const;
 
 /**
  * `dataBinding.fieldMap` (fieldId · v1 key) → 행 key. `schema` 가 있으면 `resolveField`

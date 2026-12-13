@@ -246,6 +246,15 @@ export const ApiEndpointDraftSchema = z.object({
    * (`responseMapping.keysUnique`; `false` clears it).
    */
   keysUnique: z.boolean().optional(),
+  /**
+   * ADR-342 — where the response says it is the last page · has a next one · carries a totals row ·
+   * the server's clock · the whole row count of a hierarchy (`responseMapping.*`; `""` clears it).
+   */
+  lastPath: z.string().optional(),
+  hasNextPath: z.string().optional(),
+  totalsPath: z.string().optional(),
+  serverTimePath: z.string().optional(),
+  treeCountPath: z.string().optional(),
   /** ADR-284 Decision 6 — the views' query format (`null` clears it — local only). */
   querySerialization: z
     .object({
@@ -262,6 +271,40 @@ export const ApiEndpointDraftSchema = z.object({
       keyExceptParam: z.string().optional(),
       groupRows: z.boolean().optional(),
       facets: z.boolean().optional(),
+      // (The page parameters · the total's header — `serializer`'s own keys the panel never wrote.)
+      pageParam: z.string().optional(),
+      limitParam: z.string().optional(),
+      pageSize: z.number().int().positive().optional(),
+      totalHeader: z.string().optional(),
+      // (ADR-342 Decision 6 — the query format's settings and the server-kind preset's name.)
+      sortStyle: z.enum(["pair", "joined", "none"]).optional(),
+      pageBase: z.union([z.literal(0), z.literal(1)]).optional(),
+      referencePaths: z.literal("dot").optional(),
+      listStyle: z.enum(["repeat", "comma"]).optional(),
+      oneOfLimit: z.number().int().positive().optional(),
+      preset: z.string().optional(),
+      // (Decision 7 — the one 「as of」 time's parameter · now's text · notation.)
+      asOfParam: z.string().optional(),
+      asOfNowValue: z.string().optional(),
+      asOfEncoding: z.string().optional(),
+      // (Decision 4 · 5 · 7 — a hierarchy's requests the server answers.)
+      childRows: z.boolean().optional(),
+      childParentParams: z.record(z.string(), z.string()).optional(),
+      childTemplateField: z.string().optional(),
+      childTopParam: z
+        .object({
+          name: z.string().min(1),
+          value: z.union([z.string(), z.record(z.string(), z.string())]),
+        })
+        .optional(),
+      childTopValue: z.string().optional(),
+      wholeTree: z.boolean().optional(),
+      wholeTreeParam: z.string().optional(),
+      wholeTreeValue: z.string().optional(),
+      treeFilter: z.boolean().optional(),
+      treeAggregates: z.boolean().optional(),
+      unitStates: z.boolean().optional(),
+      periodTimeZone: z.boolean().optional(),
     })
     .nullable()
     .optional(),

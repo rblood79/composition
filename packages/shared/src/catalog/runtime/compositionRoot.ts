@@ -3456,7 +3456,19 @@ export class CatalogCompositionRoot {
     const out = new Map<string, Readonly<Record<string, unknown>>>();
     const visit = (rows: readonly CatalogBoundRow[]) => {
       for (const row of rows) {
-        out.set(row.key, row.values);
+        // (ADR-342 Decision 2 — a parent cell the Table filled with its branch's aggregate is a
+        //  reference, never the row's value: a copy · a fill · an edit reads the stored cell.)
+        const reference = row.tree?.reference;
+        out.set(
+          row.key,
+          reference
+            ? Object.fromEntries(
+                Object.entries(row.values).filter(
+                  ([key]) => !reference.includes(key),
+                ),
+              )
+            : row.values,
+        );
         if (row.children) visit(row.children);
       }
     };

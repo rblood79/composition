@@ -177,6 +177,7 @@ import {
   CATALOG_ROW_CELL_LINES_PROP,
   CATALOG_ROW_LINE_PROP,
 } from "./tableCellMerge";
+import { CATALOG_REFERENCE_CELL_PROP } from "./tableTreeCell";
 import { catalogCellStripe } from "./tableStripes";
 import { isDisclosureExpandedByIntent } from "../../utils/accordionExpansion";
 import { resolveStaticItemKey } from "../slotRoles";
@@ -3584,6 +3585,11 @@ function derivedPropsBeforeSkeleton(
     //  hover · focus shows it — the DOM's), its box laid out.)
     ...(catalogEditableCellButton(node, get, typeOf)
       ? { _editButtonHidden: true }
+      : {}),
+    // (ADR-342 Decision 2 — a parent row's Cell showing its branch's aggregate: the Cell rule's
+    //  `reference` block — a lowered text color.)
+    ...(node.props[CATALOG_REFERENCE_CELL_PROP] === true
+      ? { reference: "true" }
       : {}),
     ...(node.props[CATALOG_CELL_LINE_PROP] === "bottom" ||
     node.props[CATALOG_CELL_LINE_PROP] === "none" ||

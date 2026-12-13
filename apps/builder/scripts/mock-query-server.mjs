@@ -140,13 +140,32 @@ function aggregate(fn, rows, field) {
     return cells.length
       ? cells.reduce((m, c) => (compare(c, m) > 0 ? c : m))
       : null;
+  // (ADR-342 §4.3 — the unit companions: SQL `COUNT(DISTINCT col)` · `COUNT(col)`; an empty value —
+  //  null · "" — is no value.)
+  if (fn === "uniqueCount")
+    return new Set(cells.map((cell) => String(cell))).size;
+  if (fn === "valueCount") return cells.length;
   const numbers = cells.map(num).filter(Number.isFinite);
   const sum = numbers.reduce((t, c) => t + c, 0);
   if (fn === "sum") return sum;
   if (fn === "mean") return numbers.length ? sum / numbers.length : null;
   throw new Error(`mock server: unknown aggregate ${fn}`);
 }
-function grouped(rows, group) {
+/**
+ * ADR-342 §4.3 — an aggregate over a hierarchy's scope: `leaves` = the matched rows no row names as
+ * its parent (a row with no child in the data — not "no matching child"), `top` = the matched rows
+ * with no parent. `every` = all the rows the hierarchy has (the leaves are told against them).
+ */
+function inScope(members, tree, every) {
+  if (!tree) return members;
+  const empty = (value) =>
+    value === null || value === undefined || value === "";
+  if (tree.scope === "top") return members.filter((row) => empty(row[tree.by]));
+  const parents = new Set(every.map((row) => String(row[tree.by] ?? "")));
+  const idOf = (row) => String(row.id);
+  return members.filter((row) => !parents.has(idOf(row)));
+}
+function grouped(rows, group, every = rows) {
   const buckets = new Map();
   for (const row of rows) {
     const key = JSON.stringify(group.by.map((field) => row[field] ?? null));
@@ -158,7 +177,7 @@ function grouped(rows, group) {
       group.by.map((field, index) => [field, JSON.parse(key)[index]]),
     );
     for (const a of group.aggregates)
-      out[a.as] = aggregate(a.fn, members, a.field);
+      out[a.as] = aggregate(a.fn, inScope(members, a.tree, every), a.field);
     return out;
   });
 }
@@ -178,11 +197,26 @@ export function answerBody(rows, body = {}) {
     !body.groupOf ||
     JSON.stringify(body.groupOf.by.map((field) => row[field] ?? null)) ===
       JSON.stringify(body.groupOf.values);
+  // (ADR-342 — `childrenOf`: the rows whose `field` names `parent` (`null` = the top level — an
+  //  empty value); `levels: "all"` = every row of every level. Another hierarchy's field is its own.)
+  const ofParent = (row) => {
+    const of = body.childrenOf;
+    if (!of || of.levels === "all") return true;
+    const value = row[of.field];
+    const none = value === null || value === undefined || value === "";
+    return of.parent === null
+      ? none
+      : !none && String(value) === String(of.parent);
+  };
   let out = rows.filter(
-    (row) => keyed(row) && ofGroup(row) && holdsGroup(body.where, row),
+    (row) =>
+      keyed(row) &&
+      ofGroup(row) &&
+      ofParent(row) &&
+      holdsGroup(body.where, row),
   );
   out = sorted(out, body.sort);
-  if (body.group) out = grouped(out, body.group);
+  if (body.group) out = grouped(out, body.group, rows);
   const total = out.length;
   const offset = body.page?.cursor !== undefined ? Number(body.page.cursor) : 0;
   const limit = body.page?.limit;
@@ -197,6 +231,42 @@ export function answerBody(rows, body = {}) {
     ...(body.total ? { total } : {}),
     ...(next !== undefined ? { cursor: next } : {}),
   };
+}
+
+/**
+ * ADR-342 §4.2 — a `body` server that declares `treeFilter`: a level's answer is the children of
+ * the parent that match the condition or have a matching descendant, and a row's child-presence
+ * flag (`kids`) counts the kept children. The Oracle `CONNECT BY PRIOR` walk of the breakdown, in
+ * plain code: the kept keys are the matching rows and every ancestor of one — never a per-level
+ * `WHERE` (that cannot reach a match under a parent that does not match).
+ */
+export function answerTreeFilter(rows, body, { key, field, kids }) {
+  const byKey = new Map(rows.map((row) => [String(row[key]), row]));
+  const kept = new Set();
+  for (const row of rows) {
+    if (!holdsGroup(body.where, row)) continue;
+    let at = row;
+    while (at && !kept.has(String(at[key]))) {
+      kept.add(String(at[key]));
+      const up = at[field];
+      at =
+        up === null || up === undefined || up === ""
+          ? undefined
+          : byKey.get(String(up));
+    }
+  }
+  const survivors = rows
+    .filter((row) => kept.has(String(row[key])))
+    .map((row) => ({
+      ...row,
+      [kids]: rows.some(
+        (child) =>
+          kept.has(String(child[key])) &&
+          String(child[field] ?? "") === String(row[key]),
+      ),
+    }));
+  // (The level asked: the page · sort · childrenOf of `answerBody`, over the kept rows alone.)
+  return answerBody(survivors, { ...body, where: undefined });
 }
 
 /** json-server parameters: `{ items, headers }` with `X-Total-Count`. */

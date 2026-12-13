@@ -98,6 +98,8 @@ export const CATALOG_COLUMN_PROJECTION_PROPS: ReadonlySet<string> = new Set([
   // (ADR-315 Phase 5 — the grouping stands its Columns first · a group row's aggregate cells.)
   "defaultGrouped",
   "aggregate",
+  // (ADR-342 Decision 1 — the rows of a hierarchy its totals · aggregates read.)
+  "treeTotals",
 ]);
 
 /**
@@ -153,6 +155,8 @@ export interface CatalogTableColumnEntry {
   /** ADR-315 Phase 5 — the author groups by it (`defaultGrouped`) · its group rows' aggregate. */
   readonly grouped?: true;
   readonly aggregate?: string;
+  /** ADR-342 Decision 1 — the Column's own 「Total over」 (none = the Table's). */
+  readonly treeTotals?: string;
 }
 
 /** What of a Table state the projection reads (absent = the authored defaults). */
@@ -499,6 +503,9 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
       ...(props.defaultGrouped === true ? { grouped: true as const } : {}),
       ...(typeof props.aggregate === "string" && props.aggregate !== "none"
         ? { aggregate: props.aggregate }
+        : {}),
+      ...(typeof props.treeTotals === "string" && props.treeTotals !== ""
+        ? { treeTotals: props.treeTotals }
         : {}),
     });
   });

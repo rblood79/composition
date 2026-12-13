@@ -742,6 +742,29 @@ describe("ADR-284 Decision 9 — an API collection's code: the view goes in the 
     h.view.unmount();
   });
 
+  it("ADR-342 — the sort style is the endpoint's: `joined` (Spring) appends `sort=field,dir`, `none` (eGov) sends no sort", async () => {
+    const joined = await buildUsers({
+      ...USERS.endpoint!,
+      querySerialization: { kind: "suffix", suffixes: {}, sortStyle: "joined" },
+    } as never);
+    const spring = joined.result().code;
+    expect(spring).toContain(
+      "url.searchParams.append('sort', `${sortDescriptor.column},${sortDescriptor.direction === 'descending' ? 'desc' : 'asc'}`);",
+    );
+    expect(spring).not.toContain("'_sort'");
+    expect(spring).not.toContain("'_order'");
+    joined.view.unmount();
+    const none = await buildUsers({
+      ...USERS.endpoint!,
+      querySerialization: { kind: "suffix", suffixes: {}, sortStyle: "none" },
+    } as never);
+    const egov = none.result().code;
+    expect(egov).toContain("takes no sort parameter");
+    expect(egov).not.toContain("searchParams.set('_sort'");
+    expect(egov).not.toContain("'sort'");
+    none.view.unmount();
+  });
+
   it("what the format cannot carry is said in the code (an or of conditions — not filtered here either, R1); a body format sends the tree", async () => {
     const h = await buildUsers();
     h.workspace.execute(
@@ -920,9 +943,9 @@ describe("ADR-287 G3 — a reference API Do in the code view (RAC's useState + c
     });
     expect(plan.rejected).toEqual([]);
     h.workspace.execute(plan.command!);
-    const project = h
-      .graph()
-      .getEntry(h.graph().projectId) as unknown as { interactionIds: string[] };
+    const project = h.graph().getEntry(h.graph().projectId) as unknown as {
+      interactionIds: string[];
+    };
     const actions = project.interactionIds.flatMap(
       (id) =>
         (h.graph().getEntry(id) as unknown as { actions: unknown[] }).actions,
