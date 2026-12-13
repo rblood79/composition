@@ -118,6 +118,7 @@ import type {
   ViewCondition,
   ViewConditionGroup,
 } from "../document/types";
+import { fieldOptionLabelText } from "../document/fieldMeaningValues";
 import { CATALOG_NO_VIEW_QUERY } from "./viewQuery";
 import type {
   CatalogItemsWrite,
@@ -2565,7 +2566,7 @@ export class CatalogTableController {
             value: option.value as unknown,
             count:
               counted.find((item) => item.value === option.value)?.count ?? 0,
-            label: option.label ?? String(option.value),
+            label: fieldOptionLabelText(option),
             ...(option.inactive ? { inactive: true as const } : {}),
           })),
           ...counted.filter(

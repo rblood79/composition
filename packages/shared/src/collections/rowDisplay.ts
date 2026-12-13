@@ -6,6 +6,7 @@
  * so they show the same text (HC3). Shown values are made when a row is read — the rows drawn.
  */
 import type { CatalogDataField } from "../catalog/document/types";
+import { fieldOptionLabelText } from "../catalog/document/fieldMeaningValues";
 import {
   collectionTitleFieldOf,
   fieldDisplayOf,
@@ -151,7 +152,7 @@ export function rowDisplayValues(
     if (!(`${key}.value` in values)) shown[`${key}.value`] = value;
     if (fieldOptionsOf(field) && !(`${key}.label` in values)) {
       const option = fieldOptionOf(field, value);
-      const label = option ? (option.label ?? String(option.value)) : value;
+      const label = option ? fieldOptionLabelText(option) : value;
       shown[`${key}.label`] = label;
       stored[`${key}.label`] = label;
     }

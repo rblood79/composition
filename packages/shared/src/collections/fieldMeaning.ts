@@ -22,8 +22,10 @@ import type {
 } from "../catalog/document/types";
 import { resolveField } from "./resolveBoundCollection";
 import {
+  FIELD_NUMERIC_AGGREGATES,
   FIELD_OPTION_COLORS,
   FIELD_OPTION_TONES,
+  fieldOptionLabelText,
 } from "../catalog/document/fieldMeaningValues";
 
 /** The meaning part of a field — a schema element of any shape that carries it. */
@@ -122,9 +124,7 @@ export function fieldOptionSortOf(field: FieldMeaningSource | undefined):
         const items = value.filter((item) => item !== null && item !== "");
         return items.length ? Math.min(...items.map(one)) : Number.NaN;
       }
-      return value === null || value === undefined || value === ""
-        ? Number.NaN
-        : one(value);
+      return isBlank(value) ? Number.NaN : one(value);
     },
   };
   sortOrders.set(index, made);
@@ -157,7 +157,7 @@ export function fieldOptionsCompared(
   const kept: unknown[] = [];
   let outside = 0;
   for (const value of values) {
-    if (value === null || value === undefined || value === "") continue;
+    if (isBlank(value)) continue;
     if (fieldOptionOf(field, value)) kept.push(value);
     else outside += 1;
   }
@@ -184,7 +184,7 @@ export function fieldOptionOfText(
   if (!index) return { missing: true };
   const byValue = index.options.find((option) => String(option.value) === text);
   const labelled = index.options.filter(
-    (option) => (option.label ?? String(option.value)) === text,
+    (option) => fieldOptionLabelText(option) === text,
   );
   const byLabel =
     labelled.find((option) => !option.inactive) ?? labelled[0] ?? undefined;
@@ -268,13 +268,10 @@ export function fieldAggregateOf(
 // ── unit state · aggregate refusal (사용자 결정 7 · 14) ─────────────────────
 
 /** The aggregates that fold the numbers — 「수를 접는 집계」 (Decision 6): sum · mean · median · least · most · range. */
-const FOLDING_AGGREGATES: ReadonlySet<string> = new Set([
-  "sum",
-  "mean",
-  "median",
+const FOLDING_AGGREGATES: ReadonlySet<string> = new Set<string>([
+  ...FIELD_NUMERIC_AGGREGATES,
   "min",
   "max",
-  "extent",
 ]);
 
 /**
@@ -301,7 +298,7 @@ export function unitFieldOf(
 
 function unitLabelOf(unitField: FieldMeaningSource, value: unknown): string {
   const option = fieldOptionOf(unitField, value);
-  return option ? (option.label ?? String(option.value)) : String(value);
+  return option ? fieldOptionLabelText(option) : String(value);
 }
 
 /**
@@ -699,7 +696,7 @@ export function fieldDisplayOf(
     if (Array.isArray(value)) {
       const shown = value.map((item) => {
         const option = fieldOptionOf(field, item);
-        return option ? (option.label ?? String(option.value)) : String(item);
+        return option ? fieldOptionLabelText(option) : String(item);
       });
       return {
         kind: "choices",
@@ -720,7 +717,7 @@ export function fieldDisplayOf(
       };
     return {
       kind: "choice",
-      text: option.label ?? String(option.value),
+      text: fieldOptionLabelText(option),
       ...(option.tone ? { tone: option.tone } : {}),
       ...(option.color ? { color: option.color } : {}),
     };
@@ -752,10 +749,9 @@ function unitTextOf(field: FieldMeaningSource, env: FieldDisplayEnv): string {
   if (!unit) return "";
   if ("text" in unit) return unit.text;
   const unitField = env.fields?.find((item) => item.id === unit.fieldId);
-  const raw = unitField ? env.row?.[unitField.key] : undefined;
-  if (isBlank(raw)) return "";
-  const option = fieldOptionOf(unitField, raw);
-  return option ? (option.label ?? String(option.value)) : String(raw);
+  if (!unitField) return "";
+  const raw = env.row?.[unitField.key];
+  return isBlank(raw) ? "" : unitLabelOf(unitField, raw);
 }
 
 /**

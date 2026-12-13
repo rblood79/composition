@@ -49,7 +49,7 @@ import { CATALOG_DERIVED_VARIANT_PROPS } from "./derivedVariantProps";
 import { catalogCalendarDurationFits } from "./valueType";
 import { isDateValueText } from "../../state/dateValue";
 import { catalogNumberFormatFits } from "./numberFormatValue";
-import { fieldMeaningProblem } from "./fieldMeaningValues";
+import { fieldMeaningProblem, fieldTypeCannotName } from "./fieldMeaningValues";
 import { catalogNumberRangeFits } from "./numberRangeValue";
 import { catalogValidationRulesFit } from "./validationRules";
 import { catalogChartLayersFit } from "./chartLayersValue";
@@ -2738,9 +2738,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         if (
           typeof item.titleField !== "string" ||
           !titleField ||
-          ["array", "object", "reference", "page"].includes(
-            titleField.type as string,
-          )
+          fieldTypeCannotName(titleField.type)
         )
           invalid("COLLECTION_TITLE_FIELD_INVALID", "entry.titleField");
       }

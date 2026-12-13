@@ -81,6 +81,16 @@ export const FIELD_OPTION_KEYS = [
   "inactive",
 ] as const;
 
+/** Field types a row's name (`titleField`) cannot be — a nested or linked value has no one-line text. */
+export function fieldTypeCannotName(type: unknown): boolean {
+  return (
+    type === "array" ||
+    type === "object" ||
+    type === "reference" ||
+    type === "page"
+  );
+}
+
 /** The text a choice is matched by — its label, or its value when it has none. */
 export function fieldOptionLabelText(option: {
   value: unknown;

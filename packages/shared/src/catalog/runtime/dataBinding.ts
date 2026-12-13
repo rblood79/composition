@@ -1,4 +1,5 @@
 import { catalogGanttTableOf, catalogIsGantt } from "../document/ganttIdentity";
+import { fieldOptionLabelText } from "../document/fieldMeaningValues";
 import { buildCollectionRowTemplateItem } from "../../collections/fieldTemplate";
 import {
   resolveBoundCollection,
@@ -352,7 +353,7 @@ function optionRowsSource(
   //  input cannot pick it — `fieldMap.disabled`, below.)
   const rows = choices.options.map((option) => ({
     value: option.value,
-    label: option.label ?? String(option.value),
+    label: fieldOptionLabelText(option),
     tone: option.tone ?? null,
     color: option.color ?? null,
     inactive: option.inactive === true,
@@ -1086,9 +1087,7 @@ function sortedRowOrder(
   const types = fieldsOf.map((field) => field?.type);
   // (ADR-341 Decision 4 — a choice field sorts by its choices' order.)
   const orders = fieldsOf.map((field) =>
-    field?.options
-      ? fieldOptionSortOf(field as Parameters<typeof fieldOptionSortOf>[0])
-      : undefined,
+    fieldOptionSortOf(field as Parameters<typeof fieldOptionSortOf>[0]),
   );
   const signature = JSON.stringify([
     sorts.map((sort) => [sort.key, sort.direction, sort.empty ?? "last"]),

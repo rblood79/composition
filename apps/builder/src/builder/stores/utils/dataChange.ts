@@ -30,7 +30,10 @@ import { normalizeCollection } from "../../../utils/data/normalizeCollection";
 import { renameRowsKey } from "../../../utils/data/schemaMigration";
 import { variableDefaultForType } from "../../../../../../packages/shared/src/catalog/runtime/variableTypeChange";
 import { ENCODING_FIELD_TYPE } from "../../../../../../packages/shared/src/collections/intake/encodingKinds";
-import { fieldMeaningProblem } from "../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
+import {
+  fieldMeaningProblem,
+  fieldTypeCannotName,
+} from "../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
 import type {
   ApiEndpoint,
   DataField,
@@ -863,7 +866,7 @@ function reduceOne(
       const titleGone =
         existing.titleField !== undefined &&
         existing.titleField === field.id &&
-        ["array", "object", "reference", "page"].includes(nextField.type);
+        fieldTypeCannotName(nextField.type);
       const schema = existing.schema.map((f, i) =>
         i === index
           ? nextField

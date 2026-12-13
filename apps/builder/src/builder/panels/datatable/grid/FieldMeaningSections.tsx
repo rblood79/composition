@@ -21,7 +21,10 @@ import {
   FIELD_OPTION_COLORS,
   FIELD_OPTION_LIMIT,
   FIELD_OPTION_TONES,
+  FIELD_VISIBILITIES,
+  fieldOptionLabelText,
   fieldOptionsAmbiguity,
+  fieldTypeCannotName,
 } from "../../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
 import { colorNames } from "../../../../../../../packages/shared/src/catalog/document/ganttDialogLabels";
 import type {
@@ -257,7 +260,7 @@ export function FieldChoicesSection({
       collapsible={false}
     >
       {options.map((option, index) => {
-        const name = option.label ?? String(option.value);
+        const name = fieldOptionLabelText(option);
         const suggested = option.tone ? undefined : suggestOptionTone(option);
         return (
           <Fragment key={`${index}-${String(option.value)}-${inputNonce}`}>
@@ -415,7 +418,7 @@ export function referenceTableOps({
       ],
       rows: options.map((option) => ({
         value: option.value,
-        label: option.label ?? String(option.value),
+        label: fieldOptionLabelText(option),
         ...(option.tone ? { tone: option.tone } : {}),
         ...(option.color ? { color: option.color } : {}),
       })),
@@ -571,9 +574,7 @@ export function FieldMeaningRules({
   const patch = (next: Record<string, unknown>) =>
     void write([{ op: "update_field", collectionId, fieldId, patch: next }]);
   const shown = fieldVisibilityOf(field);
-  const canName = !["array", "object", "reference", "page"].includes(
-    field.type,
-  );
+  const canName = !fieldTypeCannotName(field.type);
   const roleOptions = [
     { value: "", label: dt("fieldRoleNone") },
     ...(field.type === "string" && !field.options?.length
@@ -662,12 +663,10 @@ export function FieldMeaningRules({
                 value: dt(`fieldVisibility.${shown.visibility}`),
               }),
             },
-            ...(["list", "detail", "hidden"] as FieldVisibility[]).map(
-              (value) => ({
-                value,
-                label: dt(`fieldVisibility.${value}`),
-              }),
-            ),
+            ...FIELD_VISIBILITIES.map((value) => ({
+              value,
+              label: dt(`fieldVisibility.${value}`),
+            })),
           ]}
           onChange={(value) =>
             patch({

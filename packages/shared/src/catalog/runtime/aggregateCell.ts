@@ -49,7 +49,11 @@ export function catalogAggregateValue(
   const refusal = fieldAggregateRefusal(field, fn, unitState);
   if (refusal)
     return shownOf(fieldAggregateDisplay(field, fn, null, unitState), null);
-  const ordered = fieldOrderedAggregate(field, fn, cellsOf());
+  // (Only a least / most can order by choices — the others need no cells here.)
+  const ordered =
+    fn === "min" || fn === "max"
+      ? fieldOrderedAggregate(field, fn, cellsOf())
+      : undefined;
   const value = ordered
     ? ordered.value
     : viewAggregateOf(fn, cellsOf, rowCount);

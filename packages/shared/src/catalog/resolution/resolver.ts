@@ -2,6 +2,7 @@ import { presentWithGiven } from "./positions";
 import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
 
 import { GANTT_TASK_TEMPLATE } from "../document/ganttOrigins";
+import { fieldOptionLabelText } from "../document/fieldMeaningValues";
 import {
   EVENT_DAY_LIST_DEFINITION,
   EVENT_EDITOR_DEFINITION,
@@ -143,6 +144,7 @@ import {
   PAGINATION_PAGE_SIZES,
 } from "../document/pageWindow";
 import { catalogRowDisplaySize } from "../document/types";
+import type { CatalogDataField } from "../document/types";
 import { viewSortOrder } from "../../collections/view/sortOrder";
 import {
   catalogRowSortsEqual,
@@ -1280,6 +1282,26 @@ const rowPlaceOf = (key: string): "display" | "value" =>
     ? "display"
     : "value";
 /**
+ * A prop that is one field token (`{status}` · `{#f-status}`) and the row's field it names — a stored
+ * token names the field by id (`#`), a typed one by key. Undefined = the prop is not one token.
+ */
+function rowTokenField(
+  propValue: unknown,
+  row: CatalogBoundRow,
+): { token: string; field: CatalogDataField | undefined } | undefined {
+  const token =
+    typeof propValue === "string"
+      ? /^\{([^{}|]+)\}$/.exec(propValue)?.[1]?.trim()
+      : undefined;
+  if (token === undefined) return undefined;
+  const fields = rowDisplayValues(row.values as Record<string, unknown>)?.plan
+    .fields;
+  const field = token.startsWith("#")
+    ? fields?.find((item) => item.id === token.slice(1))
+    : fields?.find((item) => item.key === token);
+  return { token, field };
+}
+/**
  * ADR-341 Decision 5 — a Badge · StatusLight's `variant` that is one field token reads its row
  * value: a choice's color → grade (`fieldToneOf`), as the target takes it (`fieldVariantOf`). A
  * value that names none leaves the node's own variant.
@@ -1290,16 +1312,9 @@ function bindRowVariant(
   row: CatalogBoundRow,
 ): void {
   if (type !== "Badge" && type !== "StatusLight") return;
-  const token =
-    typeof props.variant === "string"
-      ? /^\{([^{}|]+)\}$/.exec(props.variant)?.[1]?.trim()
-      : undefined;
-  if (token === undefined) return;
-  const shown = rowDisplayValues(row.values as Record<string, unknown>);
-  // (A stored token names the field by id (`{#f-status}`), a typed one by key.)
-  const field = token.startsWith("#")
-    ? shown?.plan.fields.find((item) => item.id === token.slice(1))
-    : shown?.plan.fields.find((item) => item.key === token);
+  const named = rowTokenField(props.variant, row);
+  if (!named) return;
+  const { token, field } = named;
   const key = field?.key ?? token.replace(/^#/, "");
   const tone = fieldToneOf(field, (row.values as Record<string, unknown>)[key]);
   const variant = tone
@@ -1324,16 +1339,9 @@ function bindRowFormat(
 ): void {
   if (!FORMAT_FROM_FIELD_TYPES.has(type) || props.formatOptions !== undefined)
     return;
-  const token =
-    typeof props.value === "string"
-      ? /^\{([^{}|]+)\}$/.exec(props.value)?.[1]?.trim()
-      : undefined;
-  if (token === undefined) return;
-  const shown = rowDisplayValues(row.values as Record<string, unknown>);
-  const field = token.startsWith("#")
-    ? shown?.plan.fields.find((item) => item.id === token.slice(1))
-    : shown?.plan.fields.find((item) => item.key === token);
-  const format = fieldNumberFormatOf(field).numberFormat;
+  const named = rowTokenField(props.value, row);
+  if (!named) return;
+  const format = fieldNumberFormatOf(named.field).numberFormat;
   if (format) props.formatOptions = format;
 }
 /** A data value as a Table cell's text (the list kinds joined, the rest counted). */
@@ -5502,7 +5510,7 @@ export function resolveCatalogNode(
                 resolveField(fields, ref) ?? undefined,
               )?.options.map(({ value, label }) => [
                 String(value),
-                label ?? String(value),
+                fieldOptionLabelText({ value, label }),
               ])
             : undefined;
         const dimensionChoices = choices(props.dimension);

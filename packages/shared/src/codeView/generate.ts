@@ -25,6 +25,7 @@ import {
 } from "../catalog/document/pageRecord";
 import { fieldReferenceOf } from "../collections/fieldReference";
 import { fieldOptionsOf } from "../collections/fieldMeaning";
+import { fieldOptionLabelText } from "../catalog/document/fieldMeaningValues";
 import { catalogValidationRulesFit } from "../catalog/document/validationRules";
 import { catalogUnavailableDatesFit } from "../catalog/document/unavailableDates";
 import {
@@ -4444,7 +4445,7 @@ class Generator {
       return literal(
         (choices?.options ?? []).map((option) => ({
           value: option.value,
-          label: option.label ?? String(option.value),
+          label: fieldOptionLabelText(option),
           ...(option.tone ? { tone: option.tone } : {}),
           ...(option.color ? { color: option.color } : {}),
           inactive: option.inactive === true,
