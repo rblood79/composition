@@ -49,6 +49,15 @@ paths:
   그리는 것으로 충족한다 — 패널은 native 컨트롤을 직접 쓰지 않고 RAC 를
   거친다 (`panel-structure.md`).
 
+## modern-web-guidance skill 적용 경계
+
+전역 `modern-web-guidance` skill 은 자동 실행하지 않고 아래 범위에서만 조회한다 (사용자 결정 2026-12-13).
+
+- **조회**: 빌더 chrome CSS 의 플랫폼 기능 선택, Preview · Publish 결과물의 로드 성능, HTML sanitize, 날짜 · 시간대.
+- **제외**: 사용자 컴포넌트의 DOM · 접근성 (D1 — 가이드가 native `<dialog>` · popover 를 권해도 RAC 를 바꾸지 않는다), 시각 값 (D3), Canvas/Skia.
+- **브라우저**: Chrome + WebKit. Baseline Widely available 은 fallback 없이, 그보다 새 기능은 가이드의 fallback 을 따른다.
+- 충돌 시 위 경계의 정본이 우선한다. 조회했으면 적용한 가이드 id 를 응답 끝에 밝힌다.
+
 ## 원문 기준선
 
 Vercel 원문 (MUST/SHOULD/NEVER 목록 · MIT License) 은 [composition-patterns reference](../skills/composition-patterns/reference/web-interface-guidelines-vercel.md) 에 있다. 일반 웹 기준이라 여기 싣지 않는다 — UI 감사 · 접근성 리뷰 · 위 경계가 답하지 않는 질문에서 읽는다.
