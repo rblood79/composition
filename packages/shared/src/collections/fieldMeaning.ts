@@ -225,7 +225,12 @@ const STATUS_LIGHT_NAMED_TO_TONE: Readonly<
 };
 
 /** The components a row value colors (ADR-343 adds Meter here — ProgressBar has no S2 `variant`). */
-export type FieldVariantTarget = "Badge" | "StatusLight";
+export const FIELD_VARIANT_TARGETS = ["Badge", "StatusLight"] as const;
+export type FieldVariantTarget = (typeof FIELD_VARIANT_TARGETS)[number];
+export const isFieldVariantTarget = (
+  type: string,
+): type is FieldVariantTarget =>
+  (FIELD_VARIANT_TARGETS as readonly string[]).includes(type);
 
 /**
  * Breakdown §4.2 — a choice's `color` (else `tone`) as the target component's S2 `variant`.
@@ -256,6 +261,16 @@ export function fieldNumberFormatOf(field: FieldMeaningSource | undefined): {
     ...(field.numberFormat ? { numberFormat: field.numberFormat } : {}),
     ...(field.unit ? { unit: field.unit } : {}),
   };
+}
+
+/** A Column's aggregate: its own when it names one (even 「none」), else its field's declared default. */
+export function columnAggregateOf(
+  columnAggregate: unknown,
+  field: FieldMeaningSource | undefined,
+): string | undefined {
+  return typeof columnAggregate === "string" && columnAggregate !== ""
+    ? columnAggregate
+    : fieldAggregateOf(field);
 }
 
 /** Decision 6 — the default aggregate (a Column's 「Group aggregate」 · a totals row when empty). */
@@ -415,12 +430,6 @@ export const FIELD_AGGREGATE_REFUSAL_TEXT: Readonly<
   unknownUnits: "Unit unknown",
 };
 
-/** A refused aggregate in a cell — the value is not a number, only the reason (HC4: never a stored value). */
-export interface FieldAggregateCell {
-  readonly refused: FieldAggregateRefusal;
-  readonly text: string;
-}
-
 /**
  * Decision 6 — an aggregate's value as a cell shows it: the refusal's words, or the number with the
  * field's format and the unit (`single`'s, else a fixed one), a choice field's least · most as the
@@ -431,10 +440,11 @@ export function fieldAggregateDisplay(
   fn: string,
   value: unknown,
   unitState?: UnitState,
-): string | FieldAggregateCell | undefined {
+): string | undefined {
   if (!field) return undefined;
+  // (A refused aggregate shows only the reason — the value is not a number, HC4: never a stored value.)
   const refused = fieldAggregateRefusal(field, fn, unitState);
-  if (refused) return { refused, text: FIELD_AGGREGATE_REFUSAL_TEXT[refused] };
+  if (refused) return FIELD_AGGREGATE_REFUSAL_TEXT[refused];
   if ((fn === "min" || fn === "max") && fieldOptionsOf(field))
     return fieldDisplayOf(field, value)?.text;
   if (field.type !== "number" || field.role === "identifier") return undefined;
@@ -543,7 +553,7 @@ export function fieldMeaningOf(
 // ── title · role · visibility ─────────────────────────────────────────────
 
 /** The title names a guess reads, in order (사용자 결정 2 — ADR-339 Decision 2's order). */
-export const TITLE_FIELD_NAMES = ["title", "name", "label"] as const;
+const TITLE_FIELD_NAMES = ["title", "name", "label"] as const;
 
 /**
  * Decision 3 · 사용자 결정 2 — the field that names a collection's row: the declared `titleField`,
@@ -632,9 +642,22 @@ export function fieldVisibilityOf(field: FieldMeaningSource | undefined): {
 // ── shown value (Phase 3 — 사용자 결정 3 · 8) ──────────────────────────────
 
 /** The one locale the shown numbers use — Canvas and the DOM read the same text (HC3). */
-export const FIELD_DISPLAY_LOCALE = "en-US";
+const FIELD_DISPLAY_LOCALE = "en-US";
 const numberFormats = new Map<string, Intl.NumberFormat>();
+// (By the declaration object first — a cell need not serialize it again.)
+const numberFormatsByObject = new WeakMap<object, Intl.NumberFormat>();
 function numberFormatOf(
+  format: NumberFormatValue | undefined,
+): Intl.NumberFormat {
+  if (format) {
+    const held = numberFormatsByObject.get(format);
+    if (held) return held;
+  }
+  const made = numberFormatByText(format);
+  if (format) numberFormatsByObject.set(format, made);
+  return made;
+}
+function numberFormatByText(
   format: NumberFormatValue | undefined,
 ): Intl.NumberFormat {
   const key = JSON.stringify(format ?? {});
@@ -833,6 +856,69 @@ export function chartFieldRuleOf(
 }
 
 /**
+ * ADR-341 Phase 4 — what a Chart's data fields say, as the Chart's props: `dataFieldRules` (a rule
+ * per measure — blocked · unit-paired · budget — then, last, the shown choices · format) and the
+ * `budgetAggregate` the first measure's default gives when the Chart names none.
+ */
+export function chartFieldMeaningProps(
+  props: Readonly<Record<string, unknown>>,
+  fields: readonly FieldMeaningSource[],
+): { dataFieldRules?: string[]; budgetAggregate?: string } {
+  const measures =
+    props.dataMode === "columns"
+      ? (Array.isArray(props.valueFields)
+          ? (props.valueFields as readonly unknown[])
+          : []
+        ).filter((key): key is string => typeof key === "string")
+      : typeof props.metric === "string"
+        ? [props.metric]
+        : [];
+  // (A layer's value field is a measure too — its category's rows are summed.)
+  if (Array.isArray(props.layers))
+    for (const layer of props.layers as readonly unknown[]) {
+      const value = (layer as { value?: unknown } | null)?.value;
+      if (typeof value === "string") measures.push(value);
+    }
+  const rules = measures.flatMap((measure) => {
+    const rule = chartFieldRuleOf(
+      resolveField(fields, measure) ?? undefined,
+      fields,
+    );
+    return rule ? [rule] : [];
+  });
+  const encoded = rules.map(({ aggregate: _, ...rule }) =>
+    JSON.stringify(rule),
+  );
+  // Keep raw rows and their keys intact for selection and !item. Both scene consumers
+  // apply these defaults only to the grid's presentation.
+  const choices = (ref: unknown) =>
+    typeof ref === "string"
+      ? fieldOptionsOf(resolveField(fields, ref) ?? undefined)?.options.map(
+          ({ value, label }) => [
+            String(value),
+            fieldOptionLabelText({ value, label }),
+          ],
+        )
+      : undefined;
+  const dimensionChoices = choices(props.dimension);
+  const seriesChoices =
+    props.dataMode === "columns" ? undefined : choices(props.color);
+  const formatOptions = measures[0]
+    ? fieldNumberFormatOf(resolveField(fields, measures[0]) ?? undefined)
+        .numberFormat
+    : undefined;
+  if (dimensionChoices || seriesChoices || formatOptions)
+    encoded.push(
+      JSON.stringify({ dimensionChoices, seriesChoices, formatOptions }),
+    );
+  const declared = rules.find((rule) => rule.aggregate)?.aggregate;
+  return {
+    ...(encoded.length ? { dataFieldRules: encoded } : {}),
+    ...(declared ? { budgetAggregate: declared } : {}),
+  };
+}
+
+/**
  * Whether a schema declares anything an aggregate reads (a default aggregate, a format, a unit, a
  * code-like role, choices) — a schema with none keeps the evaluator's values as they are (HC6).
  */
@@ -842,6 +928,16 @@ export function fieldsDeclareAggregateMeaning(
   return !!schema?.some(
     (field) => field.aggregate !== undefined || fieldHasDisplay(field),
   );
+}
+
+/** A row value's choice (or named) grade · color as the target's `variant` — undefined = the node's own. */
+export function fieldVariantFor(
+  target: FieldVariantTarget,
+  field: FieldMeaningSource | undefined,
+  value: unknown,
+): string | undefined {
+  const tone = fieldToneOf(field, value);
+  return tone ? fieldVariantOf(target, tone.tone, tone.color) : undefined;
 }
 
 /**
@@ -854,8 +950,5 @@ export function scheduleColorOf(
   value: unknown,
 ): unknown {
   if (!fieldOptionsOf(field)) return value;
-  const tone = fieldToneOf(field, value);
-  return tone
-    ? (fieldVariantOf("Badge", tone.tone, tone.color) ?? value)
-    : value;
+  return fieldVariantFor("Badge", field, value) ?? value;
 }

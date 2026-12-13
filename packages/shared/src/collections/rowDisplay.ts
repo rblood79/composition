@@ -12,6 +12,7 @@ import {
   fieldDisplayOf,
   fieldHasDisplay,
   fieldOptionOf,
+  fieldOptionsCompared,
   fieldOptionsOf,
   type FieldDisplay,
   type FieldMeaningSource,
@@ -45,6 +46,40 @@ const plans = new WeakMap<
   { readonly targets: readonly unknown[]; readonly plan: RowDisplayPlan | null }
 >();
 
+/** What a schema alone decides (once per schema array): the meaningful fields, and the references among them. */
+const schemaReads = new WeakMap<
+  readonly unknown[],
+  {
+    readonly fields: readonly PlanField[];
+    readonly references: readonly {
+      readonly field: PlanField;
+      readonly collectionId: string;
+      readonly keyField: string;
+    }[];
+  }
+>();
+
+function schemaReadOf(schema: readonly PlanField[]) {
+  let held = schemaReads.get(schema);
+  if (held) return held;
+  const fields = schema.filter(fieldHasDisplay);
+  const references = fields.flatMap((field) => {
+    const reference = fieldReferenceOf(field as CatalogDataField);
+    return reference
+      ? [
+          {
+            field,
+            collectionId: reference.collectionId,
+            keyField: reference.keyField,
+          },
+        ]
+      : [];
+  });
+  held = { fields, references };
+  schemaReads.set(schema, held);
+  return held;
+}
+
 /**
  * A collection's display plan (once per schema array), or `undefined` when no field declares a
  * meaning — then every place reads the stored values as before (HC6).
@@ -54,20 +89,22 @@ export function rowDisplayPlan(
   targets: RowDisplayTargets,
 ): RowDisplayPlan | undefined {
   if (!schema?.length) return undefined;
-  const fields = schema.filter(fieldHasDisplay);
+  const { fields, references } = schemaReadOf(schema);
   // (What the plan read of each reference's target — a change of any of them is a new plan.)
-  const targetsRead = fields.flatMap((field) => {
-    const reference = fieldReferenceOf(field as CatalogDataField);
-    if (!reference) return [];
+  const titles = references.map((reference) => {
     const target = targets(reference.collectionId);
-    // (The title the plan reads — the reader's answer, compared by key.)
-    return [
-      target?.schema,
-      target
-        ? collectionTitleFieldOf(target, reference.keyField)?.key
+    return {
+      target,
+      // (The title the plan reads — the reader's answer, compared by key.)
+      title: target
+        ? collectionTitleFieldOf(target, reference.keyField)
         : undefined,
-    ];
+    };
   });
+  const targetsRead = titles.flatMap(({ target, title }) => [
+    target?.schema,
+    title?.key,
+  ]);
   const held = plans.get(schema);
   if (
     held &&
@@ -76,20 +113,14 @@ export function rowDisplayPlan(
   )
     return held.plan ?? undefined;
   const referenceTitleCells = new Map<string, string>();
-  for (const field of fields) {
-    const reference = fieldReferenceOf(field as CatalogDataField);
-    if (!reference) continue;
-    const target = targets(reference.collectionId);
-    const title = target
-      ? collectionTitleFieldOf(target, reference.keyField)
-      : undefined;
+  references.forEach(({ field }, index) => {
+    const title = titles[index]?.title;
     if (title) referenceTitleCells.set(field.key, `${field.key}.${title.key}`);
-  }
+  });
   // (A reference field with no target title shows its key — nothing to plan.)
+  const referenced = new Set(references.map(({ field }) => field));
   const shown = fields.filter(
-    (field) =>
-      !fieldReferenceOf(field as CatalogDataField) ||
-      referenceTitleCells.has(field.key),
+    (field) => !referenced.has(field) || referenceTitleCells.has(field.key),
   );
   const plan: RowDisplayPlan | null = shown.length
     ? {
@@ -178,14 +209,10 @@ export function rowMissingOptions(
     if (!row || typeof row !== "object") continue;
     for (const field of choices) {
       const value = (row as Record<string, unknown>)[field.key];
-      for (const item of Array.isArray(value) ? value : [value])
-        if (
-          item !== null &&
-          item !== undefined &&
-          item !== "" &&
-          !fieldOptionOf(field, item)
-        )
-          missing += 1;
+      missing += fieldOptionsCompared(
+        field,
+        Array.isArray(value) ? value : [value],
+      ).outside;
     }
   }
   return missing;

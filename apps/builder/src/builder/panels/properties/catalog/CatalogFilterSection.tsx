@@ -93,10 +93,8 @@ import {
   catalogTableTotalsCommand,
   catalogTableTotalsOn,
 } from "../../../catalogRuntime/tableTotals";
-import {
-  catalogColumnDisplayCommand,
-  catalogColumnDisplayOf,
-} from "../../../catalogRuntime/tableCellDisplay";
+import { tableColumnDisplay } from "../../../../../../../packages/shared/src/catalog/commands";
+import { catalogColumnDisplayCommand } from "../../../catalogRuntime/tableCellDisplay";
 import {
   catalogColumnEditableCommand,
   catalogColumnEditableOn,
@@ -454,7 +452,7 @@ function CatalogColumnDisplaySelect({ nodeId }: { nodeId: NodeId }) {
     } catch {
       return undefined;
     }
-    return catalogColumnDisplayOf(graph, column);
+    return tableColumnDisplay(graph, column);
   }, [graph, nodeId, column, revision]);
   if (display === undefined) return null;
   return (

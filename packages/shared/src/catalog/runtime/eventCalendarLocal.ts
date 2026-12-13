@@ -175,6 +175,10 @@ export function bindLocalCalendar(
         : [],
     ),
   );
+  const colorField =
+    axis.color !== undefined
+      ? (resolveField(collection.schema, axis.color) ?? undefined)
+      : undefined;
   const signature = JSON.stringify([
     ref.collectionId,
     roles,
@@ -182,11 +186,7 @@ export function bindLocalCalendar(
     sample.id,
     templates,
     // (ADR-341 — the color field's choices color the events: a choice edit is a new reading.)
-    fieldOptionsOf(
-      axis.color !== undefined
-        ? (resolveField(collection.schema, axis.color) ?? undefined)
-        : undefined,
-    )?.options,
+    fieldOptionsOf(colorField)?.options,
   ]);
   let owners = local.get(root);
   if (!owners) local.set(root, (owners = new WeakMap()));
@@ -283,12 +283,7 @@ export function bindLocalCalendar(
         end: read(axis.end),
         allDay: read(axis.allDay),
         // (ADR-341 — a choice color role reads its choice's Badge variant, as the bound rows do.)
-        color: scheduleColorOf(
-          axis.color !== undefined
-            ? (resolveField(collection.schema, axis.color) ?? undefined)
-            : undefined,
-          read(axis.color),
-        ),
+        color: scheduleColorOf(colorField, read(axis.color)),
         resource: read(axis.resource),
       });
     }

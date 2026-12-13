@@ -27,10 +27,8 @@ import {
 import { catalogTableDetailCommand } from "../tableDetail";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { insertTableColumns } from "../../../../../../packages/shared/src/catalog/commands";
-import {
-  catalogColumnDisplayCommand,
-  catalogColumnDisplayOf,
-} from "../tableCellDisplay";
+import { catalogColumnDisplayCommand } from "../tableCellDisplay";
+import { tableColumnDisplay } from "../../../../../../packages/shared/src/catalog/commands";
 import { newCatalogProjectDocument } from "../project";
 import { catalogRuleShapes } from "../ruleShapes";
 import { catalogCanvasNodeData } from "../canvasBinding";
@@ -388,8 +386,7 @@ describe("ADR-341 Phase 5 — a Column's 「Cell display」", () => {
     });
     const column = () =>
       t.workspace.positionOfRecord(t.column("status").id)!.target as never;
-    const read = () =>
-      catalogColumnDisplayOf(t.workspace.runtime.graph, column());
+    const read = () => tableColumnDisplay(t.workspace.runtime.graph, column());
     const go = async (display: "text" | "statusLight" | "badge") => {
       t.workspace.execute(
         catalogColumnDisplayCommand(

@@ -6,6 +6,7 @@ import {
 import { resolveField } from "../../../../../packages/shared/src/collections/resolveBoundCollection";
 import {
   fieldOptionsOf,
+  isFieldVariantTarget,
   type FieldMeaningSource,
 } from "../../../../../packages/shared/src/collections/fieldMeaning";
 import {
@@ -310,7 +311,8 @@ export function catalogCardFieldCommand(
     : undefined;
   const colors =
     field.key === "children" &&
-    (field.type === "Badge" || field.type === "StatusLight") &&
+    field.type !== undefined &&
+    isFieldVariantTarget(field.type) &&
     !!fieldOptionsOf(picked ?? undefined);
   return setFields({
     targets: [field.target],

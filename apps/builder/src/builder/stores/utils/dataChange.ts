@@ -223,6 +223,21 @@ function unitReaders(
   );
 }
 
+/** Put the cleared `unit` of each reader back (the inverse of dropping a unit field's link). */
+function restoreUnits(
+  out: { inverse: DataOp[] },
+  collectionId: string,
+  readers: readonly DataField[],
+) {
+  for (const reader of readers)
+    out.inverse.unshift({
+      op: "update_field",
+      collectionId,
+      fieldId: reader.id as string,
+      patch: { unit: reader.unit },
+    });
+}
+
 /** ADR-341 Decision 4 — a mock row's choice value renamed (an `array` field's each element too). */
 function renameOptionValuesIn(
   rows: readonly Row[],
@@ -904,13 +919,7 @@ function reduceOne(
           collectionId: op.collectionId,
           patch: { titleField: existing.titleField },
         });
-      for (const reader of unitGone)
-        out.inverse.unshift({
-          op: "update_field",
-          collectionId: op.collectionId,
-          fieldId: reader.id as string,
-          patch: { unit: reader.unit },
-        });
+      restoreUnits(out, op.collectionId, unitGone);
       out.inverse.unshift({
         op: "update_field",
         collectionId: op.collectionId,
@@ -955,13 +964,7 @@ function reduceOne(
       if (wasTitle) delete next.titleField;
       touch(next);
       out.applied.push({ ...op, fieldId: field.id ?? op.fieldId });
-      for (const reader of unitGone)
-        out.inverse.unshift({
-          op: "update_field",
-          collectionId: op.collectionId,
-          fieldId: reader.id as string,
-          patch: { unit: reader.unit },
-        });
+      restoreUnits(out, op.collectionId, unitGone);
       if (wasKey || wasTitle)
         out.inverse.unshift({
           op: "update_collection",

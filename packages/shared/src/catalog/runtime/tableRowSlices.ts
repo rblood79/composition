@@ -10,7 +10,7 @@ import {
   type ViewConditionGroup,
 } from "../document/types";
 import {
-  fieldAggregateOf,
+  columnAggregateOf,
   fieldOptionSortOf,
   type FieldMeaningSource,
 } from "../../collections/fieldMeaning";
@@ -252,10 +252,7 @@ export function catalogTableStateRowSlices(
   const aggregates = columns.flatMap((column) => {
     const field =
       (fields ? resolveField(fields, column.key) : undefined) ?? undefined;
-    const declared =
-      typeof column.aggregate === "string" && column.aggregate !== ""
-        ? column.aggregate
-        : fieldAggregateOf(field);
+    const declared = columnAggregateOf(column.aggregate, field);
     return declared &&
       declared !== "none" &&
       declared !== "applied" &&

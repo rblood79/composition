@@ -129,10 +129,9 @@ describe("ADR-341 Phase 4 — refusal and the shown aggregate", () => {
         unit: "kg",
       }),
     ).toBe("1,234.6 kg");
-    expect(fieldAggregateDisplay(qty, "sum", 3, { state: "mixed" })).toEqual({
-      refused: "mixedUnits",
-      text: "Mixed units",
-    });
+    expect(fieldAggregateDisplay(qty, "sum", 3, { state: "mixed" })).toBe(
+      "Mixed units",
+    );
     // (no declared meaning: the evaluator's value as it was — HC6)
     expect(
       fieldAggregateDisplay({ id: "x", key: "x", type: "number" }, "sum", 3),

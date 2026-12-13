@@ -24,6 +24,7 @@ import {
   fieldVisibilityOf,
 } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 import { catalogPaletteDefinitionId } from "../../../catalogRuntime/paletteInsert";
+import { catalogCellDisplayBuild } from "../../../catalogRuntime/tableCellDisplay";
 import { catalogBindingCommand } from "../../../catalogRuntime/dataBindingCommand";
 import { catalogTargetTypeName } from "../../../catalogRuntime/interactions";
 import { catalogRouteIdOf } from "../../../catalogRuntime/project";
@@ -169,25 +170,10 @@ export function createCatalogQuickConnectHost(
                 rootId: id,
               };
             },
-            buildDisplay: (type, token) => {
-              const id = workspace.newId("node") as NodeId;
-              const set = <T>(value: T) => ({ kind: "set" as const, value });
-              return {
-                entries: [
-                  {
-                    ...column(
-                      id,
-                      catalogPaletteDefinitionId(
-                        workspace.runtime.graph.library,
-                        type,
-                      ) as NodeEntry["definitionId"],
-                    ),
-                    props: { children: set(token), variant: set(token) },
-                  },
-                ],
-                rootId: id,
-              };
-            },
+            buildDisplay: catalogCellDisplayBuild(
+              workspace.runtime.graph,
+              workspace.newId,
+            ),
             buildCell: () => {
               const id = workspace.newId("node") as NodeId;
               return {

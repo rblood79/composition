@@ -169,28 +169,21 @@ export function FieldChoicesSection({
       ),
     );
   };
-  const commitTone = (index: number, tone: string) => {
+  const commitKey = (index: number, key: "tone" | "color", value: string) => {
     const option = options[index]!;
     void commit(
       setAt(
         index,
-        tone
-          ? { ...option, tone: tone as FieldOptionTone }
-          : without(option, "tone"),
+        value
+          ? ({ ...option, [key]: value } as FieldOption)
+          : without(option, key),
       ),
     );
   };
-  const commitColor = (index: number, color: string) => {
-    const option = options[index]!;
-    void commit(
-      setAt(
-        index,
-        color
-          ? { ...option, color: color as FieldOptionColor }
-          : without(option, "color"),
-      ),
-    );
-  };
+  const commitTone = (index: number, tone: string) =>
+    commitKey(index, "tone", tone);
+  const commitColor = (index: number, color: string) =>
+    commitKey(index, "color", color);
   const rowAction = (index: number, action: string) => {
     const option = options[index]!;
     if (action === "up" || action === "down") {

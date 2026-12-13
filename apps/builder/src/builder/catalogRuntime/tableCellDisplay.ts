@@ -19,12 +19,29 @@ import type {
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { catalogPaletteDefinitionId } from "./paletteInsert";
 
-/** The Column's 「Cell display」: undefined where it does not apply (an editable Column · mixed cells). */
-export function catalogColumnDisplayOf(
+/** A cell's display node: a StatusLight · Badge whose text and `variant` are the cell's field token. */
+export function catalogCellDisplayBuild(
   reader: CatalogReader,
-  column: NodeParent,
-): TableCellDisplay | undefined {
-  return tableColumnDisplay(reader, column);
+  newId: NewId,
+): (type: string, token: string) => { entries: NodeEntry[]; rootId: NodeId } {
+  return (type, token) => {
+    const id = newId("node") as NodeId;
+    const set = <T>(value: T) => ({ kind: "set" as const, value });
+    const entry: NodeEntry = {
+      kind: "node",
+      id,
+      definitionId: catalogPaletteDefinitionId(
+        reader.library,
+        type,
+      ) as NodeEntry["definitionId"],
+      children: [],
+      props: { children: set(token), variant: set(token) },
+      visual: {},
+      sizing: {},
+      descendantOverrides: [],
+    };
+    return { entries: [entry], rootId: id };
+  };
 }
 
 /** The switch's command: the cells' content as text · a StatusLight · a Badge. */
@@ -37,23 +54,6 @@ export function catalogColumnDisplayCommand(
   return setTableColumnDisplay({
     column,
     display,
-    build: (type, token) => {
-      const id = newId("node") as NodeId;
-      const set = <T>(value: T) => ({ kind: "set" as const, value });
-      const entry: NodeEntry = {
-        kind: "node",
-        id,
-        definitionId: catalogPaletteDefinitionId(
-          reader.library,
-          type,
-        ) as NodeEntry["definitionId"],
-        children: [],
-        props: { children: set(token), variant: set(token) },
-        visual: {},
-        sizing: {},
-        descendantOverrides: [],
-      };
-      return { entries: [entry], rootId: id };
-    },
+    build: catalogCellDisplayBuild(reader, newId),
   });
 }

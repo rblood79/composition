@@ -67,7 +67,7 @@ import {
   type CatalogTableServedSlice,
 } from "./tableStateQuery";
 import {
-  fieldAggregateOf,
+  columnAggregateOf,
   fieldEditorOf,
   fieldOptionOfText,
   fieldOptionsOf,
@@ -519,16 +519,19 @@ export class CatalogTableController {
     );
   }
 
+  private collectionOf(id: string) {
+    return this.host.collections.find((item) => item.id === id);
+  }
+
   /** A Table record's Columns' aggregates (a group row's · the totals row's). */
   private tableAggregates(tableId: string): string[] {
     const fields = this.tableFields(tableId);
     return this.tableColumns(tableId).flatMap((column) => {
       // (ADR-341 Phase 4 — a Column without one reads its field's default aggregate.)
-      const declared =
-        column.aggregate ??
-        fieldAggregateOf(
-          fields ? (resolveField(fields, column.key) ?? undefined) : undefined,
-        );
+      const declared = columnAggregateOf(
+        column.aggregate,
+        fields ? (resolveField(fields, column.key) ?? undefined) : undefined,
+      );
       return declared && declared !== "none" ? [declared] : [];
     });
   }
@@ -830,9 +833,7 @@ export class CatalogTableController {
    */
   tableFields(tableId: string): readonly FieldMeaningSource[] | undefined {
     const id = this.tableCollectionOf(tableId);
-    const schema = id
-      ? this.host.collections.find((item) => item.id === id)?.schema
-      : undefined;
+    const schema = id ? this.collectionOf(id)?.schema : undefined;
     return fieldsDeclareAggregateMeaning(schema) ? schema : undefined;
   }
 
@@ -851,9 +852,7 @@ export class CatalogTableController {
     collectionId: string,
     nodeId: string | undefined,
   ): string | undefined {
-    const collection = this.host.collections.find(
-      (item) => item.id === collectionId,
-    );
+    const collection = this.collectionOf(collectionId);
     const entry = nodeId
       ? this.host.graph?.getEntry(nodeId as never)
       : undefined;
@@ -1444,9 +1443,7 @@ export class CatalogTableController {
     if (!place || !collectionId) return undefined;
     // An existing Form may predate an audit role or formula. Reject the entire
     // submission before it can create a session edit for a read-only field.
-    const schema = this.host.collections.find(
-      (item) => item.id === collectionId,
-    )?.schema;
+    const schema = this.collectionOf(collectionId)?.schema;
     if (
       schema &&
       Object.keys(values).some(
@@ -1493,9 +1490,7 @@ export class CatalogTableController {
         skipped,
       };
     const editable = this.tableEditableColumns(tableId);
-    const schema = this.host.collections.find(
-      (item) => item.id === collectionId,
-    )?.schema;
+    const schema = this.collectionOf(collectionId)?.schema;
     const byRow = new Map<string, Record<string, unknown>>();
     for (const { row, column, value } of cells) {
       if (!editable.has(column)) {
@@ -2197,9 +2192,7 @@ export class CatalogTableController {
     const binding = source?.kind === "node" ? source.binding : undefined;
     if (!graph || !table || !source || !binding) return undefined;
     const collectionId = dataCollectionIdOf(binding.collectionId);
-    const collection = this.host.collections.find(
-      (item) => item.id === collectionId,
-    );
+    const collection = this.collectionOf(collectionId);
     const authored = catalogBindingQuery(
       graph,
       binding,

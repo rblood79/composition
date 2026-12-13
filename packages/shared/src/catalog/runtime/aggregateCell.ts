@@ -7,6 +7,7 @@
  * place (HC4), so the shown text replaces the number there.
  */
 import {
+  FIELD_AGGREGATE_REFUSAL_TEXT,
   fieldAggregateDisplay,
   fieldAggregateRefusal,
   fieldOrderedAggregate,
@@ -28,11 +29,8 @@ export interface CatalogAggregateSpec {
   readonly fields?: readonly FieldMeaningSource[];
 }
 
-const shownOf = (
-  shown: ReturnType<typeof fieldAggregateDisplay>,
-  value: unknown,
-): unknown =>
-  shown === undefined ? value : typeof shown === "string" ? shown : shown.text;
+const shownOf = (shown: string | undefined, value: unknown): unknown =>
+  shown === undefined ? value : shown;
 
 /** An aggregate over the rows here (a group's · the totals' — local: the rows loaded). */
 export function catalogAggregateValue(
@@ -47,8 +45,7 @@ export function catalogAggregateValue(
     ? unitStateOf(field, fields, recordsOf())
     : undefined;
   const refusal = fieldAggregateRefusal(field, fn, unitState);
-  if (refusal)
-    return shownOf(fieldAggregateDisplay(field, fn, null, unitState), null);
+  if (refusal) return FIELD_AGGREGATE_REFUSAL_TEXT[refusal];
   // (Only a least / most can order by choices — the others need no cells here.)
   const ordered =
     fn === "min" || fn === "max"

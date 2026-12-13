@@ -127,12 +127,12 @@ import {
 import { rowDisplayValues } from "../../collections/rowDisplay";
 import { resolveField } from "../../collections/resolveBoundCollection";
 import {
-  chartFieldRuleOf,
+  chartFieldMeaningProps,
   fieldsDeclareAggregateMeaning,
   fieldNumberFormatOf,
   fieldOptionsOf,
-  fieldToneOf,
-  fieldVariantOf,
+  fieldVariantFor,
+  isFieldVariantTarget,
   type FieldMeaningSource,
 } from "../../collections/fieldMeaning";
 import { resolveTableColumnKey } from "../../collections/resolveCollectionItems";
@@ -1311,15 +1311,16 @@ function bindRowVariant(
   props: Record<string, unknown>,
   row: CatalogBoundRow,
 ): void {
-  if (type !== "Badge" && type !== "StatusLight") return;
+  if (!isFieldVariantTarget(type)) return;
   const named = rowTokenField(props.variant, row);
   if (!named) return;
   const { token, field } = named;
   const key = field?.key ?? token.replace(/^#/, "");
-  const tone = fieldToneOf(field, (row.values as Record<string, unknown>)[key]);
-  const variant = tone
-    ? fieldVariantOf(type, tone.tone, tone.color)
-    : undefined;
+  const variant = fieldVariantFor(
+    type,
+    field,
+    (row.values as Record<string, unknown>)[key],
+  );
   if (variant) props.variant = variant;
   else delete props.variant;
 }
@@ -1357,7 +1358,8 @@ function tableCellText(
       : undefined;
   const display = shown?.displays.get(key!);
   if (display) return display.text;
-  const field = shown?.plan.fields.find((item) => item.key === key);
+  // (Only a field that declares a meaning reads here — an object · list's title — so the plan's own index holds it.)
+  const field = key === undefined ? undefined : shown?.plan.byKey.get(key);
   return tableCellDisplayText(value, field);
 }
 /** The value-only kinds (`classifyTableCellDisplay`), an object · list by its declared title. */
@@ -5477,58 +5479,12 @@ export function resolveCatalogNode(
       //  default-aggregate measure, for the Chart's grid cells and its budget — one model, both legs.)
       const fields = rowing.records.fields;
       if (fields) {
-        const measures =
-          props.dataMode === "columns"
-            ? (Array.isArray(props.valueFields)
-                ? (props.valueFields as readonly unknown[])
-                : []
-              ).filter((key): key is string => typeof key === "string")
-            : typeof props.metric === "string"
-              ? [props.metric]
-              : [];
-        // (A layer's value field is a measure too — its category's rows are summed.)
-        if (Array.isArray(props.layers))
-          for (const layer of props.layers as readonly unknown[]) {
-            const value = (layer as { value?: unknown } | null)?.value;
-            if (typeof value === "string") measures.push(value);
-          }
-        const rules = measures.flatMap((measure) => {
-          const rule = chartFieldRuleOf(
-            resolveField(fields, measure) ?? undefined,
-            fields,
-          );
-          return rule ? [rule] : [];
-        });
-        const encoded = rules.map(({ aggregate: _, ...rule }) =>
-          JSON.stringify(rule),
-        );
-        // Keep raw rows and their keys intact for selection and !item. Both scene consumers
-        // apply these defaults only to the grid's presentation.
-        const choices = (ref: unknown) =>
-          typeof ref === "string"
-            ? fieldOptionsOf(
-                resolveField(fields, ref) ?? undefined,
-              )?.options.map(({ value, label }) => [
-                String(value),
-                fieldOptionLabelText({ value, label }),
-              ])
-            : undefined;
-        const dimensionChoices = choices(props.dimension);
-        const seriesChoices =
-          props.dataMode === "columns" ? undefined : choices(props.color);
-        const formatOptions = measures[0]
-          ? fieldNumberFormatOf(resolveField(fields, measures[0]) ?? undefined)
-              .numberFormat
-          : undefined;
-        if (dimensionChoices || seriesChoices || formatOptions)
-          encoded.push(
-            JSON.stringify({ dimensionChoices, seriesChoices, formatOptions }),
-          );
-        if (encoded.length) props.dataFieldRules = encoded;
+        const meaning = chartFieldMeaningProps(props, fields);
+        if (meaning.dataFieldRules)
+          props.dataFieldRules = meaning.dataFieldRules;
         // (A Chart that names no aggregate takes its first measure's declared default.)
-        const declared = rules.find((rule) => rule.aggregate)?.aggregate;
-        if (declared && props.budgetAggregate === undefined)
-          props.budgetAggregate = declared;
+        if (meaning.budgetAggregate && props.budgetAggregate === undefined)
+          props.budgetAggregate = meaning.budgetAggregate;
       }
     }
     // (ADR-278: a path patch's display state sits between the instance root layer's and the
