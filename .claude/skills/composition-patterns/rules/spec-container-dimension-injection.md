@@ -31,7 +31,7 @@ shape 생성기는 props/size 만 받으며, 레이아웃 엔진이 계산한 �
 ### 2단계: rule 실행기가 자동 주입
 
 ```tsx
-// catalogRuntime/ruleShapes.ts — catalogRuleShapes: 이 노드의 레이아웃 rect 를 그대로 싣는다
+// catalogRuntime/ruleShapes.ts — ruleShapes (catalogRuleNodeData → catalogRuleShapes 가 부른다): 이 노드의 레이아웃 rect 를 그대로 싣는다
 if (BOX_SIZE_TYPES.has(type)) {
   props._containerWidth = rect.width;
   props._containerHeight = rect.height;

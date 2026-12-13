@@ -17,7 +17,8 @@ tags: [validation, security, boundary]
 - Preview 수신: `apps/builder/src/preview/catalog/catalogPreviewApp.ts`에서
   `event.origin === window.location.origin` 및 `event.source === window.parent`를 확인한 뒤
   `CatalogPreviewSession.receive(event.data)`에 넘긴다. 개발 모드도 검증한다.
-- `CATALOG_SNAPSHOT` · `CATALOG_DELTA` 등의 payload 판정은 기존 session/channel 경로를 쓴다.
+- `CATALOG_SNAPSHOT` · `CATALOG_DELTA` 등의 payload 판정은 기존 session/channel 경로를 쓴다
+  (Builder 수신은 type 별 분기의 필드 타입 검사 + `channel.onPreviewMessage`).
   `type` 문자열 존재나 TypeScript cast만으로 payload가 유효하다고 간주하지 않는다.
   거부 결과는 기존 오류 보고 경로에 전달한다. 전송에도 정확한 `targetOrigin`을 사용한다.
 

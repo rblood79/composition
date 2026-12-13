@@ -19,7 +19,6 @@ CSS 텍스트 래핑 속성의 CanvasKit 에뮬레이션 패턴.
 | `computeKeepAllWidth()`     | `word-break:keep-all` — CJK 연속 문자열을 단어로 보호                          |
 | `preprocessBreakWordText()` | `overflow-wrap:break-word` — maxWidth 초과 단어에 ZWS+`\n` 삽입                |
 | `measureTokenWidth()`       | CanvasKit으로 단일 토큰 폭 측정                                                |
-| `measureSpaceWidth()`       | 스페이스 폭 측정 ('x x' vs 'xx' 차이)                                          |
 
 ### 에뮬레이션 조합 테이블
 

@@ -79,13 +79,13 @@ const entry = entries.find((e) => e.id === id); // → graph.getEntry(id)
 
 ## 성능 기준
 
-| 영역        | 기준                                                         | 측정 방법                            |
-| ----------- | ------------------------------------------------------------ | ------------------------------------ |
-| Canvas/Skia | native refresh target, 60Hz 환경 p95 floor                   | Chrome trace: frame time p50/p95/p99 |
-| 초기 로드   | < 3초                                                        | Chrome DevTools Performance          |
-| 번들 (초기) | ADR-201 §initial 번들 상한 재승인 절의 현재 값 (만료일 포함) | `adr201-bundle-gate.mjs`             |
-| 인터랙션    | < 100ms                                                      | Chrome DevTools                      |
-| 메모리      | 안정적                                                       | Performance Monitor                  |
+| 영역        | 기준                                                                                                                                 | 측정 방법                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| Canvas/Skia | native refresh target, 60Hz 환경 p95 floor                                                                                           | Chrome trace: frame time p50/p95/p99 |
+| 초기 로드   | < 3초                                                                                                                                | Chrome DevTools Performance          |
+| 번들 (초기) | 절대 상한 없음 (사용자 결정 2026-12-04) — 배포 단계가 크기를 기록만 한다. 판정 대상은 퍼블리시 결과물, 기능별 Δ · lazy 조건만 게이트 | `adr201-bundle-gate.mjs`             |
+| 인터랙션    | < 100ms                                                                                                                              | Chrome DevTools                      |
+| 메모리      | 안정적                                                                                                                               | Performance Monitor                  |
 
 60fps는 60Hz 환경의 호환성 최소선이며 목표 상한이 아니다. 측정하지 않은
 절대 FPS 주장은 하지 않는다.

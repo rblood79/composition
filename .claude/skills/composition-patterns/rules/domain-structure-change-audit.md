@@ -35,7 +35,7 @@ children 판정·RAC slot·필수 부품·상태 주체 주소와 값 바인딩�
 | --- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | 1   | **구조 정의**      | `packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts` (origin 템플릿) · `document/codeCatalogLibrary.ts` (`catalogTypeDefinitionId`) · `catalog/bindings/*.binding.ts` | 템플릿 children · binding 선언                                                                      |
 | 2   | **중첩 규칙**      | `catalog/nesting/nestingRules.ts` (`RAC_COLLECTION_CHILD_TYPES` · `RAC_SUBPART_OWNER_TYPES` …)                                                                                             | 새 부모-자식 쌍이 허용되는지                                                                        |
-| 3   | **명령**           | `catalog/commands/collections.ts` (`GROUP_ITEM_TYPES` · `insertGroupItem` · `insertTableRow`) · `commands/items.ts`                                                                        | 항목 추가 / 삭제가 새 래퍼 안으로 가는지                                                            |
+| 3   | **명령**           | `catalog/commands/collections.ts` (`insertGroupItem` · `insertTableRow` · `GROUP_ITEM_TYPES` — 정의는 `domain/componentTraits.ts`) · `commands/items.ts`                                   | 항목 추가 / 삭제가 새 래퍼 안으로 가는지                                                            |
 | 4   | **Layers**         | `catalogRuntime/layerTree.ts` · `readModel.ts` · `catalog/resolution/positions.ts`                                                                                                         | 행 순서 · 펼침 · 표시명                                                                             |
 | 5   | **Canvas**         | `catalogRuntime/compositionRoot.ts` (의존 재계획) · `rulePaint.ts` (`CHILD_PROP_MERGE_TYPES` · `SHELL_ONLY_TYPES`) · `ruleShapes.ts` (`BOX_SIZE_TYPES`) · `subpart.ts` · `itemRoles.ts`    | 부모가 자식 props 를 합치는지 · 자식 그리기 · 상자 크기                                             |
 | 6   | **DOM / Preview**  | `packages/shared/src/catalog/runtime/domBinding.runtime.ts` (`catalogDomRendersNode`) · `delegatedDom.runtime.ts` (`ownsChild`)                                                            | 자식 조회 · RAC 구조 (D1)                                                                           |
@@ -73,5 +73,6 @@ origin template 구조를 바꾸는 병합은 `document/types.ts`의 `LIBRARY_CO
 - `packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts` — origin 템플릿
 - `packages/shared/src/catalog/nesting/nestingRules.ts` — 중첩 규칙
 - `packages/shared/src/catalog/commands/collections.ts` — 항목 명령
-- `apps/builder/src/builder/catalogRuntime/` — `layerTree.ts` · `compositionRoot.ts` · `rulePaint.ts` · `ruleShapes.ts` · `domBinding.runtime.ts` · `editContract.ts`
+- `apps/builder/src/builder/catalogRuntime/` — `layerTree.ts` · `compositionRoot.ts` · `rulePaint.ts` · `ruleShapes.ts` · `editContract.ts`
+- `packages/shared/src/catalog/runtime/domBinding.runtime.ts` — `catalogDomRendersNode`
 - `packages/shared/src/catalog/resolution/address.ts` — instance address 검증

@@ -37,30 +37,22 @@ semantic classes + @layer + CSS 토큰 변수를 사용하세요.
 // (tailwind-variants · tv() 는 이 프로젝트 의존성이 아니다)
 import { Button } from "react-aria-components";
 
-<Button className="react-aria-Button" data-variant="primary" data-size="md">
+<Button className="react-aria-Button" data-variant="primary" data-size="M">
   Submit
 </Button>;
 ```
 
 ```css
-/* ✅ @layer + CSS 토큰 변수 사용 */
-@layer components {
-  .react-aria-Button {
-    font-weight: var(--font-weight-medium);
+/* ✅ 빌더 chrome — semantic class + @layer + CSS 토큰 변수 */
+@layer builder-system {
+  .panel-toolbar {
+    display: flex;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md);
     border-radius: var(--radius-lg);
-    transition:
-      color 150ms,
-      background-color 150ms;
-  }
-
-  .react-aria-Button.primary {
-    padding: var(--spacing-2) var(--spacing-4);
-    background-color: var(--color-blue-500);
-    color: var(--color-white);
-
-    &:hover {
-      background-color: var(--color-blue-600);
-    }
+    color: var(--fg);
   }
 }
 ```
+
+사용자 컴포넌트 (`.react-aria-*`) 의 variant · size 칠은 손으로 쓰지 않습니다 — catalog rule 에서 생성한 CSS 가 `[data-variant]` · `[data-size]` 선택자로 냅니다 ([spec-build-sync](spec-build-sync.md)).

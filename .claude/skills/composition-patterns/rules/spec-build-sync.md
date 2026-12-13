@@ -26,20 +26,20 @@ pnpm --filter @composition/specs build
 ```bash
 # ✅ rule 테이블 → generated CSS 재생성
 pnpm generate:css        # = pnpm -F @composition/rendering generate:css (tsx scripts/generate-css.ts)
-pnpm build:specs         # 팔레트 + CSS 한 번에 (postinstall 과 같은 경로)
+pnpm build:specs         # 테마 색 + 팔레트 + CSS 한 번에 (postinstall 은 아이콘 생성 뒤 이것을 부른다)
 pnpm -F @composition/rendering validate:sync   # 생성 결과가 저장본과 같은지 --check
 ```
 
 ## 대상별 재생성 경로
 
-| 수정 대상                                                                      | 필요 동작                                                                                                    |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `componentRulesTable.ts` 의 **variant 색상 · CSS 에 반영되는 size/structure**  | `pnpm generate:css` — Skia 는 `resolveComponentRule` 로 즉시 반영되지만 DOM generated CSS 는 build-time 주입 |
-| `componentRulesTable.ts` 의 **Skia 만 읽는 값**                                | 없음 — runtime 파생                                                                                          |
-| `packages/rendering/src/**` (buildCatalogShapes / skiaPrimitives / primitives) | 없음 — 소스 직접 export. 단 `scripts/generate-css.ts` 자체를 고쳤으면 `pnpm generate:css`                    |
-| theme/tokens root collection 의 토큰 값                                        | `pnpm generate:palette` 가 포함된 `pnpm build:specs`                                                         |
+| 수정 대상                                                                      | 필요 동작                                                                                                  |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `componentRulesTable.ts` 의 **variant 색상 · CSS 에 반영되는 size/structure**  | `pnpm generate:css` — Skia 는 runtime 에 rule 을 읽어 즉시 반영되지만 DOM generated CSS 는 build-time 주입 |
+| `componentRulesTable.ts` 의 **Skia 만 읽는 값**                                | 없음 — runtime 파생                                                                                        |
+| `packages/rendering/src/**` (buildCatalogShapes / skiaPrimitives / primitives) | 없음 — 소스 직접 export. 단 `scripts/generate-css.ts` 자체를 고쳤으면 `pnpm generate:css`                  |
+| theme/tokens root collection 의 토큰 값                                        | `generate:theme-colors` · `generate:palette` 가 포함된 `pnpm build:specs`                                  |
 
-generated CSS 출력 위치: `packages/shared/src/components/styles/generated/` (`packages/rendering/scripts/generate-css.ts` 의 `OUTPUT_DIR`). generate-css 는 `getComponentRulesTable()` 로 rule 테이블을 직접 읽는다 — DOM/Skia same-source. `pnpm codex:preflight` 의 format 단계가 generated CSS 를 재포맷하면 `build:specs` 로 되돌린다 (메모리 `reference-preflight-format-rewrites-generated-files`).
+generated CSS 출력 위치: `packages/shared/src/components/styles/generated/` (`packages/rendering/scripts/generate-css.ts` 의 `OUTPUT_DIR`). generate-css 는 `getComponentRulesTable()` 로 rule 테이블을 직접 읽는다 — DOM/Skia same-source. generated CSS 는 `.prettierignore` 대상이라 formatter 가 건드리지 않는다 — 형식은 생성기가 소유한다.
 
 ## 역사적 사례
 
@@ -47,7 +47,7 @@ generated CSS 출력 위치: `packages/shared/src/components/styles/generated/` 
 
 ## 참조
 
-- `package.json` — `"build:specs": "pnpm generate:palette && pnpm generate:css"` · `"generate:css": "pnpm -F @composition/rendering generate:css"`
+- `package.json` — `build:specs` (= rendering `generate:theme-colors` → `generate:palette` → `generate:css`) · `prepare:specs` (아이콘 생성 + `build:specs`, postinstall 이 부른다)
 - `packages/rendering/package.json` — `exports` (소스 직접) · `generate:css` · `validate:sync`
 - `packages/rendering/scripts/generate-css.ts` — rule 테이블 기반 CSS 생성
 - [spec-value-sync](spec-value-sync.md) — catalog ↔ Canvas ↔ CSS 값 동기화

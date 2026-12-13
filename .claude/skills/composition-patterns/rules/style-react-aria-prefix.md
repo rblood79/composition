@@ -27,7 +27,7 @@ CSS 클래스명은 `react-aria-*` prefix를 사용합니다.
 
 ```tsx
 // ❌ prefix 없는 className
-<Button className="Button primary" />
+<Button className="Button" />
 ```
 
 ## Correct
@@ -36,9 +36,8 @@ CSS 클래스명은 `react-aria-*` prefix를 사용합니다.
 /* ✅ react-aria-* prefix 사용 */
 .react-aria-Button {
 }
-.react-aria-Button.primary {
-}
-.react-aria-Button.outline {
+/* variant · size 는 class 가 아니라 data 속성 (생성 CSS 가 내는 선택자) */
+.react-aria-Button[data-variant="primary"] {
 }
 
 .react-aria-ComboBox {
@@ -51,6 +50,6 @@ CSS 클래스명은 `react-aria-*` prefix를 사용합니다.
 
 ```tsx
 // ✅ prefix 포함된 className
-<Button className="react-aria-Button primary" />
+<Button className="react-aria-Button" data-variant="primary" />
 <ComboBox className="react-aria-ComboBox" />
 ```

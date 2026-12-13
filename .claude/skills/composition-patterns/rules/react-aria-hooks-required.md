@@ -9,6 +9,10 @@ tags: [react-aria, accessibility, hooks]
 [SSOT](../../../rules/ssot-hierarchy.md)). RAC 에 없는 동작만 `react-aria` 훅으로 보강합니다.
 커스텀 포커스/키보드 이벤트 직접 구현을 금지합니다.
 
+## 범위
+
+사용자 컴포넌트의 예외는 [ssot-d1-exceptions.md](../../../rules/ssot-d1-exceptions.md) 의 닫힌 목록뿐이다 (Table 칸 범위 선택 · Resizable 손잡이 · StepList 키 이동 등 — 목록 밖 구현 · 다른 컴포넌트로의 확대는 위반).
+
 ## Incorrect
 
 ```tsx

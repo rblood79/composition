@@ -33,5 +33,5 @@ window.addEventListener("message", (event) => {
   `event.source !== frame.contentWindow || event.origin !== origin` 이면 버린다.
 - Preview 수신 — `apps/builder/src/preview/catalog/catalogPreviewApp.ts`:
   `event.origin !== window.location.origin || event.source !== window.parent` 이면 버린다. 개발 모드도 같다.
-- 통과한 메시지의 payload 는 `CatalogPreviewSession.receive(event.data)` 가 판정한다 — `type` 문자열 존재나 cast 만으로 유효하다고 보지 않는다.
-- 전송 (`previewChannel.ts`) 도 `targetOrigin` 을 정확히 넘긴다. `"*"` 금지.
+- 통과한 메시지의 payload — Preview 수신은 `CatalogPreviewSession.receive(event.data)` 가 판정한다 (터치 보기 메시지만 그 앞에서 boolean 으로 처리). Builder 수신은 type 별 분기에서 필드 타입을 검사하고, 나머지는 `channel.onPreviewMessage` (`isCatalogPreviewSnapshotRequest`) 가 판정한다. `type` 문자열 존재나 cast 만으로 유효하다고 보지 않는다.
+- 전송은 `CatalogPreviewFrame.tsx` (채널의 `post` 콜백 · `CATALOG_DATA` · 터치 보기) 와 `catalogPreviewApp.ts` 가 `window.location.origin` 을 `targetOrigin` 으로 넘긴다 (`previewChannel.ts` 는 주입받은 `post` 만 부른다). `"*"` 금지.

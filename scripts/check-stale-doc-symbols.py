@@ -72,7 +72,8 @@ EXCLUDE = re.compile(
     # RAC · S2 연동 전수 목록 — 아직 없는 레퍼런스 API (✗ 행) 를 이름 그대로 적는다
     r"composition-patterns/reference/rac-s2-integrations"
 )
-SYMBOL = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*)`")
+# 호출 표기 (`name()`) 도 같은 이름으로 본다 — 2026-12-13: `resolveFillTokens()` 가 괄호 때문에 빠져 있었다.
+SYMBOL = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*)(?:\(\))?`")
 HIST = re.compile(
     r"옛|삭제|제거|deleted|removed|legacy|이전|폐기|대체|→|당시|소멸|정정|기록|실측|"
     r"Superseded|superseded|Phase 4e|없다|없음|사라|확증|존재하지 않|해소|20\d\d-\d\d-\d\d"

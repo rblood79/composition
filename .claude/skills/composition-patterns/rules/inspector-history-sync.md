@@ -11,17 +11,17 @@ Design 패널 (Properties · Styles) 의 편집은 catalog 명령 하나로 실�
 
 ## 경로
 
-| 편집            | 명령                                                                                                                                                        | 실행                                                                                                                    |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Properties      | `catalogPropertiesPatchCommand` (`catalogRuntime/editContract.ts`) — 바뀐 키만 `setFields`, binding 키는 `catalogBindingCommand`, 둘 다면 `composeCommands` | `CatalogPropertiesPanel` → `useCatalogCommandRunner` (`catalogRuntime/commandRunner.ts`) → `workspace.execute` — 거절은 toast |
-| Styles          | `catalogStylesHost` (`panels/styles/catalog/catalogStylesHost.ts`) `styleCommandOf` → `catalogStyleWritesOf` + `setFields` (활성 breakpoint)                | `workspace.execute`                                                                                                     |
-| Styles 미리보기 | 명령 없음 — `workspace.root.previewRecord` (문서 · 히스토리 쓰기 0), 손을 놓을 때 commit 한 번                                                              |                                                                                                                         |
+| 편집            | 명령                                                                                                                                                        | 실행                                                                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Properties      | `catalogPropertiesPatchCommand` (`catalogRuntime/editContract.ts`) — 바뀐 키만 `setFields`, binding 키는 `catalogBindingCommand`, 둘 다면 `composeCommands` | `CatalogPropertiesPanel.components.tsx` → `useCatalogCommandRunner` (`catalogRuntime/commandRunner.ts`) → `workspace.execute` — 거절은 toast |
+| Styles          | `createCatalogStylesHost` (`panels/styles/catalog/catalogStylesHost.ts`) 안의 `styleCommandOf` → `catalogStyleWritesOf` + `setFields` (활성 breakpoint)     | `workspace.execute`                                                                                                                          |
+| Styles 미리보기 | 명령 없음 — `workspace.root.previewRecord` (문서 · 히스토리 쓰기 0), 손을 놓을 때 commit 한 번                                                              |                                                                                                                                              |
 
 ## Incorrect
 
 ```tsx
 // ❌ graph 를 직접 고치거나 runtime 에 op 를 손으로 넣음 — inverse · 검증 · 히스토리 우회
-workspace.runtime.dispatch({ ops: [...], history: { kind: "record", label } });
+workspace.runtime.dispatch(label, ops);
 
 // ❌ 드래그 중 매 프레임 execute — 히스토리 entry 수십 개
 onDrag={(value) => workspace.execute(setFields({ targets, visual: { width: value } }))}

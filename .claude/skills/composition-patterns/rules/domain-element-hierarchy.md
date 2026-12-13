@@ -32,7 +32,7 @@ ProjectEntry
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `EditTarget {kind: "node", id}`                     | 문서가 소유한 노드                                                                                          |
 | `EditTarget {kind: "descendant", ownerId, address}` | 인스턴스 `ownerId` 안 template position (`InstanceAddress`) — 쓰기는 owner 의 `descendantOverrides` 로 간다 |
-| `NodeParent`                                        | 삽입 · 이동의 부모 — 같은 두 갈래                                                                           |
+| `NodeParent`                                        | 삽입 · 이동의 부모 — `page` · `node` · `descendant` (instance 안 주소) 세 갈래                              |
 | record identity (`instancePath` + `sourceId`)       | Canvas · overlay · 선택의 **렌더 키** — 문서 · 명령 대상에 쓰지 않는다                                      |
 
 - 패널 · Canvas 의 행은 `CatalogPosition` (`catalog/resolution/positions.ts`) 하나가 `target` 과 `identity` 를 같이 줍니다. 명령에는 `target` 을 넘깁니다.

@@ -54,12 +54,12 @@ Popover·Tooltip 팔레트 원본은 trigger 조합이다. 루트 타입을 이�
 
 ## 상태 표시·존재·값 바인딩
 
-| 계약          | 의미·구현 정본                                                                                                                                                                    |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `showWhen`    | `document/types.ts`의 `CatalogShowWhen`: `all` 1~3개 조건, 부정과 조건별 `from`. 조건이 거짓이면 DOM과 레이아웃 자리 모두 없음                                                    |
-| 상태 주체     | 키를 제공하는 가장 가까운 조상이 기본. `{ type }`은 그 키를 제공하는 가장 가까운 해당 타입, `{ ancestor }`는 특정 저장 주소. `document/stateOwnerRefs.ts` · `runtime/presence.ts` |
-| `presentWhen` | 선택적 Label/Description 텍스트 부품에 명시한 `nonEmptyText`. 모든 바인딩 치환 후 `String(value ?? "")` 길이 0이고 자식 노드가 없을 때만 생략. 0·false·공백은 유지                |
-| RAC 값 바인딩 | `{valueText}` · `{percentage}` 등은 `runtime/valueBindings.ts`. 지원 키는 생성된 `RAC_VALUE_KEYS`, 주체는 해당 키를 제공하는 가장 가까운 조상. 바인딩 자체는 노드를 제거하지 않음 |
+| 계약          | 의미·구현 정본                                                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `showWhen`    | `document/types.ts`의 `CatalogShowWhen`: `all` 1~3개 조건, 부정과 조건별 `from`. 조건이 거짓이면 DOM과 레이아웃 자리 모두 없음                                                                                                       |
+| 상태 주체     | 키를 제공하는 가장 가까운 조상이 기본. `{ type }`은 그 키를 제공하는 가장 가까운 해당 타입, `{ ancestor }`는 특정 저장 주소. `document/stateOwnerRefs.ts` · `runtime/presence.ts`                                                    |
+| `presentWhen` | 선택적 글자 부품 (field Label · Description, `{description}` Text, MenuItem Keyboard `{shortcut}` 등) 에 명시한 `nonEmptyText`. 모든 바인딩 치환 후 `String(value ?? "")` 길이 0이고 자식 노드가 없을 때만 생략. 0·false·공백은 유지 |
+| RAC 값 바인딩 | `{valueText}` · `{percentage}` 등은 `runtime/valueBindings.ts`. 지원 키는 생성된 `RAC_VALUE_KEYS`, 주체는 해당 키를 제공하는 가장 가까운 조상. 바인딩 자체는 노드를 제거하지 않음                                                    |
 
 - `showWhen`과 `presentWhen`을 혼용하지 않는다. 둘 다 있으면 둘 다 충족해야 표시한다.
   FieldError에는 `presentWhen`을 적용하지 않는다. 빈 authored errorMessage 때문에 노드를

@@ -53,13 +53,13 @@ import "./styles/index.css";
 }
 ```
 
-## 참조 패턴: PropertyListItem
+## 참조 패턴: PropertyUnitInput 구조 재사용
 
-`PropertyListItem` 컴포넌트는 `PropertyUnitInput`의 DOM 구조를 그대로 복제하여 기존 CSS를 100% 재사용하는 모범 사례이다.
+`PropertyUnitInput` (`components/property/PropertyUnitInput.components.tsx`) 의 DOM 구조를 그대로 따르면 기존 CSS 를 100% 재사용한다 (예: 글꼴 패널 `FontFamilyGroup.tsx` 의 face 행).
 
 ```tsx
 // ✅ PropertyUnitInput 구조 복제 → 새 CSS 없이 동일 스타일
-<fieldset className="properties-aria property-list-item">
+<fieldset className="properties-aria">
   <legend className="fieldset-legend">{label}</legend>
   <div className="react-aria-control react-aria-Group">
     <label className="control-label">

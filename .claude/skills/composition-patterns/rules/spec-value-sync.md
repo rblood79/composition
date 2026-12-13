@@ -16,10 +16,10 @@ tags: [spec, catalog, layout, sync]
 
 ```typescript
 // ❌ 레이아웃 · 렌더 쪽에 catalog 와 무관한 하드코딩 size map 신설 — 정본 fork
-const MY_COMPONENT_SIZES = { md: { paddingX: 16 } }; // catalog rule 무시
+const MY_COMPONENT_SIZES = { M: { paddingX: 16 } }; // catalog rule 무시
 
 // ❌ rule 무시 ad-hoc fallback — catalog 값과 발산
-const gap = props.gap ?? 4; // TagList lg=6 인데 4 로 렌더된 실사례
+const gap = props.gap ?? 4; // TagList 큰 size 의 gap 이 6 인데 4 로 렌더된 실사례
 ```
 
 ## Correct
@@ -37,21 +37,21 @@ const paddingX = node.visual.paddingX ?? node.visual.padding; // catalogBoxModel
 | fontSize          | `sizes[s].fontSize` (TokenRef)          | resolved `visual.fontSize` (토큰 해소) | `var(--text-*)`                      |
 | lineHeight        | `sizes[s].lineHeight` (TokenRef)        | resolved `visual.lineHeight`           | `var(--text-*--line-height)`         |
 | borderWidth       | `sizes[s].borderWidth`                  | resolved `visual.borderWidth`          | border 선언                          |
-| variant 색상      | `variants[v].fill` + `colors`           | rule paint (레이아웃 무관)             | generate-css 가 rule 테이블에서 주입 |
+| variant 색상      | `variants[v].paint` (조건 트리)         | rule paint (레이아웃 무관)             | generate-css 가 rule 테이블에서 주입 |
 
 `sizes[s].height: 0` 은 **sentinel** — 명시 높이 없음(콘텐츠 파생 높이) 의미입니다. 유효 높이 값으로 취급 금지.
 
 ## Button/ToggleButton 사이즈 레퍼런스
 
-CSS height = lineHeight + paddingY × 2 + borderWidth × 2 (명시적 height 없음). catalog `Button.sizes` + `packages/rendering/src/primitives/typography.ts` 의 line-height 토큰 기준:
+CSS height = lineHeight + paddingY × 2 + borderWidth × 2 (명시적 height 없음) 이고, 이 값이 `minHeight` (`{size.height.*}`) 와 같습니다. catalog `BUTTON_SIZES` (2026-12-13 확인 — 값의 정본은 그 표, S2 대조는 `d3S2Alignment.static.test.ts`):
 
-| Size | fontSize 토큰               | lineHeight (px) | paddingY | borderWidth | **CSS height** |
-| ---- | --------------------------- | --------------- | -------- | ----------- | -------------- |
-| xs   | `{typography.text-2xs}` =10 | 16              | 1        | 1           | **20px**       |
-| sm   | `{typography.text-xs}` =12  | 16              | 2        | 1           | **22px**       |
-| md   | `{typography.text-sm}` =14  | 20              | 4        | 1           | **30px**       |
-| lg   | `{typography.text-base}`=16 | 24              | 8        | 1           | **42px**       |
-| xl   | `{typography.text-lg}` =18  | 28              | 12       | 1           | **54px**       |
+| Size | fontSize 토큰                | lineHeight (px) | paddingY | borderWidth | minHeight = **CSS height** |
+| ---- | ---------------------------- | --------------- | -------- | ----------- | -------------------------- |
+| XS   | `{typography.text-2xs}` =11  | 14              | 3        | 0           | `{size.height.XS}` =20     |
+| S    | `{typography.text-xs}` =12   | 16              | 4        | 0           | `{size.height.S}` =24      |
+| M    | `{typography.text-sm}` =14   | 18              | 7        | 0           | `{size.height.M}` =32      |
+| L    | `{typography.text-base}` =16 | 20              | 10       | 0           | `{size.height.L}` =40      |
+| XL   | `{typography.text-lg}` =18   | 22              | 13       | 0           | `{size.height.XL}` =48     |
 
 ### lineHeight 는 텍스트 측정까지 간다
 

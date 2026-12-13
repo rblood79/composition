@@ -20,17 +20,17 @@ Page 와 재사용 레이아웃의 합성 규칙을 정의합니다.
 
 ## 명령과 구현 위치
 
-| 역할                 | 위치                                                                                                                                               |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 레이아웃 생성        | `createLayout` (`commands/project.ts`) — slot 선언 필수 (`LAYOUT_SLOT_REQUIRED`). Builder: `catalogNewLayoutCommand` (`catalogRuntime/layouts.ts`) |
-| 적용 · 해제          | `applyLayout` (`definitionId` 없으면 해제) — 내부 `releaseLayout` 이 모든 slot 내용을 페이지로 되돌린 뒤 새로 적용                                 |
-| 기본 내용 slot       | `layoutContentSlotPath` — `slotPath` → 이름 `content` → 첫 required → 첫 slot                                                                      |
-| 삭제                 | `deleteLayout` — 쓰던 페이지는 `releaseLayout`                                                                                                     |
-| slot 선언            | `NodeEntry.slot { name, required }` · `setSlotDeclaration` (`commands/fields.ts`), Builder `catalogSlotCommands` (`catalogRuntime/slots.ts`)       |
-| 페이지 레이아웃 설정 | `catalogRuntime/pageLayoutSettings.ts` (`setPageLayoutSettings`)                                                                                   |
-| Navigator 목록       | `catalogDefinitionList` (`catalogRuntime/layouts.ts`, Layouts 탭)                                                                                  |
-| hit-test             | `CatalogCanvasPicking` · `pickTopmostRecord` (`catalogRuntime/canvasPick.ts`)                                                                      |
-| 드롭 · 이동          | `canvasGesture.ts` · Layers `catalogLayerDropCommand` (`layerTree.ts`) → `moveNodes` (`NodeParent` descendant 포함)                                |
+| 역할                 | 위치                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 레이아웃 생성        | `createLayout` (`commands/project.ts`) — slot 선언 필수 (`LAYOUT_SLOT_REQUIRED`). Builder: `catalogNewLayoutCommand` (`catalogRuntime/layouts.ts`)           |
+| 적용 · 해제          | `applyLayout` (`definitionId` 없으면 해제) — 내부 `releaseLayout` 이 모든 slot 내용을 페이지로 되돌린 뒤 새로 적용                                           |
+| 기본 내용 slot       | `layoutContentSlotPath` — 이름 `main` → `content` → 첫 required → 첫 slot, 안쪽 slot 까지 내려가 가장 안쪽 (`applyLayout` 은 입력 `slotPath` 가 있으면 그것) |
+| 삭제                 | `deleteLayout` — 쓰던 페이지는 `releaseLayout`                                                                                                               |
+| slot 선언            | `NodeEntry.slot { name, required }` · `setSlotDeclaration` (`commands/fields.ts`), Builder `catalogSlotCommands` (`catalogRuntime/slots.ts`)                 |
+| 페이지 레이아웃 설정 | `setPageLayoutSettings` (`commands/project.ts`) · Builder `catalogPageLayoutCommand` (`catalogRuntime/pageLayoutSettings.ts`)                                |
+| Navigator 목록       | `catalogDefinitionList` (`catalogRuntime/layouts.ts`, Layouts 탭)                                                                                            |
+| hit-test             | `CatalogCanvasPicking` · `pickTopmostRecord` (`catalogRuntime/canvasPick.ts`)                                                                                |
+| 드롭 · 이동          | `canvasGesture.ts` · Layers `catalogLayerDropCommand` (`layerTree.ts`) → `moveNodes` (`NodeParent` descendant 포함)                                          |
 
 - Publish도 catalog graph를 같은 resolver로 해석합니다. 옛 문서 projection renderer와 `export.utils.ts`는 삭제됐습니다. `domain/syntheticId.ts`는 옛 ID 문자열을 판별하는 호환 경계이며 렌더링 경로가 아닙니다.
 

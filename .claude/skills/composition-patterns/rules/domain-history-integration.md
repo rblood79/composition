@@ -29,7 +29,7 @@ tags: [domain, history, undo-redo]
 
 ```typescript
 // ❌ 사용자 편집을 skip 으로 실행 — undo 불가
-runtime.dispatch({ ..., history: { kind: "skip", reason: "fixture" } });
+applyCatalogTransaction(graph, { ..., history: { kind: "skip", reason: "fixture" } });
 
 // ❌ 다중 선택을 명령 N 번으로 — undo 한 번에 하나씩만 되돌아간다
 for (const target of targets) workspace.execute(setFields({ targets: [target], ... }));

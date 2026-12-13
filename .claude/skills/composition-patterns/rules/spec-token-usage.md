@@ -13,8 +13,10 @@ catalog rule 에서 색상, 간격 등의 값은 **토큰 참조 형식** `{cate
 // ❌ 하드코딩된 값
 variants: {
   accent: {
-    fill: { default: { base: "#3b82f6" } }, // 하드코딩
-    colors: { text: "white" },              // 하드코딩
+    paint: {
+      backgroundColor: { default: "#3b82f6" }, // 하드코딩
+      color: { default: "white" },             // 하드코딩
+    },
   },
 },
 
@@ -22,32 +24,30 @@ variants: {
 const background = "var(--accent)";
 
 // ❌ 금지된 M3 토큰 (css-tokens.md)
-fill: { default: { base: "{color.primary}" } },
-colors: { text: "{color.on-primary}" },
+paint: {
+  backgroundColor: { default: "{color.primary}" },
+  color: { default: "{color.on-primary}" },
+},
 ```
 
 ## Correct
 
 ```tsx
-// ✅ S2 TokenRef — catalog rule (COMPONENT_RULES_TABLE) 실제 형식
+// ✅ S2 TokenRef — variant paint 조건 트리의 leaf (ADR-297)
 variants: {
   accent: {
-    fill: {
-      default: {
-        base: "{color.accent}",
-        hover: "{color.accent-hover}",
-        pressed: "{color.accent-pressed}",
+    paint: {
+      backgroundColor: {
+        default: "{color.accent}",
+        isHovered: "{color.accent-hover}",
+        fillStyle: { outline: { default: "{color.transparent}" } },
       },
-      outline: { base: "{color.transparent}" },
-    },
-    colors: {
-      text: "{color.on-accent}",
-      border: "{color.accent}",
+      color: { default: "{color.on-accent}" },
     },
   },
 },
 sizes: {
-  md: {
+  M: {
     fontSize: "{typography.text-sm}",
     lineHeight: "{typography.text-sm--line-height}",
     borderRadius: "{radius.md}",
@@ -63,30 +63,30 @@ sizes: {
 | 간격         | `{spacing.*}`    | `{spacing.md}`                                      |
 | 타이포그래피 | `{typography.*}` | `{typography.text-sm}`, `{typography.text-base}`    |
 | 반경         | `{radius.*}`     | `{radius.sm}`, `{radius.md}`, `{radius.full}`       |
-| 그림자       | `{shadow.*}`     | `{shadow.sm}`, `{shadow.focus}`                     |
+| 그림자       | `{shadow.*}`     | `{shadow.sm}`, `{shadow.md}`                        |
 
 ## 토큰 해석
 
-`packages/rendering/src/renderers/utils/tokenResolver.ts`:
+`packages/rendering/src/tokens/tokenResolver.ts` (`renderers/utils/tokenResolver.ts` 는 다시 내보내기만 한다):
 
 ```tsx
-// 테마별 실제 값으로 변환 (lightColors/darkColors — primitives/colors.ts)
-resolveToken("{color.accent}", "light"); // → "#2563eb" (blue-600)
-resolveToken("{color.accent}", "dark"); // → "#3b82f6" (blue-500)
-resolveToken("{radius.md}"); // → 6
+// 테마별 실제 값으로 변환 (lightColors/darkColors — primitives/colors.ts, Spectrum 사다리)
+resolveToken("{color.accent}", "light"); // → light 단의 hex
+resolveToken("{color.accent}", "dark"); // → dark 단의 hex
+resolveToken("{radius.md}"); // → 8
 resolveToken("{typography.text-md}"); // → 16
 
 // CSS 변수로 변환 (tokenToCSSVar — tokenResolver.ts)
 tokenToCSSVar("{color.accent}"); // → "var(--accent)"
 tokenToCSSVar("{color.on-accent}"); // → "var(--fg-on-accent)"
 tokenToCSSVar("{color.neutral}"); // → "var(--fg)"
-tokenToCSSVar("{color.accent-hover}"); // → "color-mix(in srgb, var(--accent) 85%, black)"
+tokenToCSSVar("{color.accent-hover}"); // → "var(--accent-hover)"
 tokenToCSSVar("{spacing.md}"); // → "var(--spacing-md)"
 tokenToCSSVar("{shadow.md}"); // → "var(--shadow-md)"
 
 // 숫자/색상 토큰 해석 (Skia Shape 변환 시)
-// specShapeConverter.ts 의 resolveNum() / resolveColor() 가
-// Shape 의 fontSize, radius, fill 등이 TokenRef 일 때 자동 분기 처리
+// specShapeConverter.ts 가 Shape 의 fontSize, radius, fill 등이 TokenRef 일 때 자동 분기 처리
+// — 숫자는 그 파일의 resolveNum(), 색은 tokenResolver.ts 의 resolveColor()
 ```
 
 역방향 변환도 존재: `cssVarToTokenRef("var(--spacing-md)")` → `{spacing.md}` (tokenResolver.ts, ADR-082 P1).
@@ -95,12 +95,12 @@ tokenToCSSVar("{shadow.md}"); // → "var(--shadow-md)"
 
 - Shape 의 `fill`, `fontSize`, `radius` 등은 TokenRef(`"{category.name}"`) 또는 직접 값(string/number)일 수 있음 — 변환기(`specShapeConverter.ts`)가 자동 분기. 생성기 단계에서 TokenRef 를 number 로 강제 캐스팅 게이트 금지
 - `resolveToken()` 없이 TokenRef 를 숫자 연산에 직접 사용 금지 — 문자열 연결로 NaN 전파 (`.claude/rules/canvas-rendering.md` §2)
-- fill 계열 토큰은 `FillTokenSpec` 구조 안에서만 선언 (ADR-908) — `background*` 개별 필드 금지 → [spec-shape-rendering](spec-shape-rendering.md) §4
+- 칠 토큰은 variant `paint` 조건 트리의 leaf 로만 선언 (ADR-297) — `background*` 개별 필드 · 옛 `fill` · `colors` 칸 금지 → [spec-shape-rendering](spec-shape-rendering.md) §4
 
 ## 참조
 
 - `.claude/rules/css-tokens.md` — S2 TokenRef ↔ CSS 변수 매핑 정본 (금지 M3 토큰 목록 포함)
 - `packages/rendering/src/primitives/colors.ts` — lightColors/darkColors 정의
 - `packages/rendering/src/primitives/typography.ts` / `radius.ts` / `shadows.ts` — 수치 토큰 정의
-- `packages/rendering/src/renderers/utils/tokenResolver.ts` — resolveToken / resolveColor / tokenToCSSVar / cssVarToTokenRef
-- `apps/builder/src/builder/workspace/canvas/skia/specShapeConverter.ts` — resolveNum() / resolveColor() (Skia 측)
+- `packages/rendering/src/tokens/tokenResolver.ts` — resolveToken / resolveColor / tokenToCSSVar / cssVarToTokenRef
+- `apps/builder/src/builder/workspace/canvas/skia/specShapeConverter.ts` — resolveNum() (Skia 측)

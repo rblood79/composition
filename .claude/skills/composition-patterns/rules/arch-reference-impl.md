@@ -73,11 +73,11 @@ tags: [architecture, reference, patterns]
 
 ## 생성 패턴
 
-| 패턴          | 참조 파일                                                                 | 설명                                                    |
-| ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 팔레트 삽입   | `builder/catalogRuntime/paletteInsert.ts`                                 | `catalogPaletteInsertPlan` — 노드 하나 + 위치 후보 판정 |
-| origin 템플릿 | `packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts` | `REUSABLE_ORIGIN_DEFINITIONS` — composite 자식 트리     |
-| instance 분리 | `packages/shared/src/catalog/commands/materialize.ts`                     | `createMaterializer`                                    |
+| 패턴          | 참조 파일                                                                 | 설명                                                                                      |
+| ------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 팔레트 삽입   | `builder/catalogRuntime/paletteInsert.ts`                                 | `catalogPaletteInsertPlan` — 루트 노드 하나 (slot 기본 내용은 소유 노드) + 위치 후보 판정 |
+| origin 템플릿 | `packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts` | `REUSABLE_ORIGIN_DEFINITIONS` — composite 자식 트리                                       |
+| instance 분리 | `packages/shared/src/catalog/commands/materialize.ts`                     | `createMaterializer`                                                                      |
 
 ## 메시징 패턴
 

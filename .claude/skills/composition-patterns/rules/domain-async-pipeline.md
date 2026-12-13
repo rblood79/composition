@@ -47,7 +47,7 @@ workspace.execute(() =>
 
 ## 남은 Zustand store (UI · 데이터 전용)
 
-`setTimeout` / `queueMicrotask` 안에서는 클로저 값 대신 `get()` 으로 최신 상태를 읽습니다. 데이터 store 변경의 undo 는 `recordExternal` 로 같은 히스토리 스택에 넣습니다 ([domain-history-integration.md](domain-history-integration.md)).
+`setTimeout` / `queueMicrotask` 안에서는 클로저 값 대신 `get()` 으로 최신 상태를 읽습니다. 데이터 store 의 정의 편집은 `useDataStore.applyDataChange` 하나입니다 — sink 가 문서 명령 한 step 으로 실행해 같은 히스토리 스택의 entry 하나가 됩니다 ([domain-history-integration.md](domain-history-integration.md) 규칙 4).
 
 ## 참조 파일
 

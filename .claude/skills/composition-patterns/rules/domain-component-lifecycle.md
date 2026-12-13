@@ -15,17 +15,17 @@ tags: [domain, component, lifecycle]
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 생성                     | `insertNodes` (`structure.ts`)                                                                                         | 팔레트 `catalogPaletteInsertPlan` (`catalogRuntime/paletteInsert.ts`)                                      |
 | 그룹 항목 추가           | `insertGroupItem` · `insertCollectionItem` · `insertTableRow` · `insertTableColumns`                                   | `collections.ts`                                                                                           |
-| 수정 (field)             | `setFields` · `setWholeField` (`fields.ts`)                                                                            | Properties `catalogPropertiesPatchCommand` (`catalogRuntime/editContract.ts`) · Styles `catalogStylesHost` |
+| 수정 (field)             | `setFields` (`setFields.ts`) · `setWholeField` (`fields.ts`)                                                           | Properties `catalogPropertiesPatchCommand` (`catalogRuntime/editContract.ts`) · Styles `catalogStylesHost` |
 | 이동                     | `moveNodes` (`structure.ts`)                                                                                           | `canvasGesture.ts` · `layerTree.ts` · `shortcuts.ts`                                                       |
 | 삭제                     | `removeTargets` (`structure.ts`)                                                                                       | `canvasMenu.ts` · 단축키                                                                                   |
 | 복제 · 붙여넣기 · 그룹   | `duplicateNodes` · `pasteNodes` · `groupNodes` · `ungroupNodes`                                                        |                                                                                                            |
 | 컴포넌트 · 인스턴스 분리 | `createComponent` · `detachInstances` · `dissolveComponent` (`components.ts`), `createMaterializer` (`materialize.ts`) |                                                                                                            |
 
-- 모든 명령은 `selectAfter` 로 commit 뒤 선택을 정합니다 (`compose.ts`). 여러 명령을 한 entry 로 묶을 때는 `composeCommands`.
+- 명령 plan 의 선택적 `selectAfter` 가 commit 뒤 선택을 정합니다 (`compose.ts`). 여러 명령을 한 entry 로 묶을 때는 `composeCommands`.
 
 ## 생성 — 노드 하나, 자식은 정의 템플릿
 
-- 팔레트 삽입은 **노드 하나**를 만듭니다. composite 컴포넌트의 자식 트리는 복제하지 않고, 노드의 정의 (`DefinitionEntry.templateRootId`) 템플릿이 그대로 보입니다. 기본값과 다른 초기 props 만 own write 로 씁니다.
+- 팔레트 삽입은 **루트 노드 하나**를 만들고, 원본의 slot 기본 내용은 같은 명령에서 소유 노드 (`fillSlot` — `materialize.ts` `ownSlotContents`) 가 됩니다. slot 이 아닌 template 부품은 복제하지 않고 노드의 정의 (`DefinitionEntry.templateRootId`) 템플릿이 그대로 보입니다. 기본값과 다른 초기 props 만 own write 로 씁니다.
 - 정의는 library origin (`packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts` `REUSABLE_ORIGIN_DEFINITIONS`) 에서 오고, 팔레트 type → 정의 id 는 `catalogPaletteDefinitionId` 가 정합니다. 노출 목록은 `PALETTE_REUSABLE_ORIGIN_TYPES` (`componentCatalog.ts`).
 - 위치 후보는 선택 요소 → 그 조상 → 열린 페이지 body (`pageContent()`) 순서이고, 수용 판정은 명령 안의 `assertNestable` 이 합니다 (`NESTING_NOT_ALLOWED`). 첫 후보가 거절되면 `relocated` 로 알립니다.
 

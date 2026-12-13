@@ -41,9 +41,7 @@ export interface UserSlice {
   setUser: (user: User | null) => void;
 }
 
-export const createUserSlice: StateCreator<StoreState, [], [], UserSlice> = (
-  set,
-) => ({
+export const createUserSlice: StateCreator<UserSlice> = (set) => ({
   user: null,
   setUser: (user) => set({ user }),
 });
@@ -54,20 +52,18 @@ export interface UISlice {
   toggleSidebar: () => void;
 }
 
-export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (
-  set,
-) => ({
+export const createUISlice: StateCreator<UISlice> = (set) => ({
   sidebarOpen: false,
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
 });
 
-// stores/appUiStore.ts — 조합 (실제 예: stores/builderUiStore.ts 의 useBuilderUiStore)
+// stores/appUiStore.ts — 조합 (stores/builderUiStore.ts 의 useBuilderUiStore 와 같은 모양 — slice 는 자기 상태만 받는다)
 import { createUserSlice } from "./userSettings";
 import { createUISlice } from "./uiLayout";
 
 type StoreState = UserSlice & UISlice;
 
-export const useAppUiStore = create<StoreState>()((set, get, store) => ({
+export const useAppUiStore = create<StoreState>((set, get, store) => ({
   ...createUserSlice(set, get, store),
   ...createUISlice(set, get, store),
 }));
