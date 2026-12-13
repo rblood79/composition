@@ -147,6 +147,20 @@ export function applyQueryPreset(
   };
 }
 
+/** Blank OpenAPI parameters must not precede the values the preset sends. Keep authored values. */
+export function queryPresetParams<T extends { key: string; value: string }>(
+  params: readonly T[],
+  format: EndpointQuerySerialization,
+): T[] {
+  const sent = [
+    format.pageParam,
+    format.limitParam,
+    format.sortParam,
+    format.orderParam,
+  ];
+  return params.filter(({ key, value }) => value !== "" || !sent.includes(key));
+}
+
 /**
  * A response mapping after a switch from one server kind to another: the paths the new kind sets are
  * written, and the ones the old kind had set and the author did not change (still its value) are
@@ -215,7 +229,6 @@ export function queryPresetOfOperation(operation: {
     names.has("pageable")
   ) {
     const paths: QueryPresetPaths = {};
-    if (keys.has("content")) paths.dataPath = "content";
     if (keys.has("totalElements")) paths.totalPath = "totalElements";
     else if (keys.has("page")) paths.totalPath = "page.totalElements";
     if (keys.has("last")) paths.lastPath = "last";

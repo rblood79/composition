@@ -1,3 +1,4 @@
+import { TreeIssue } from "./treeIssue.components";
 import { catalogLandmarkOf } from "./landmarks";
 import { eventCalendarParts } from "./eventCalendarSource";
 import { scheduleWeekDay } from "./schedulePeriod";
@@ -419,6 +420,7 @@ import {
 } from "./delegatedDom.base";
 import { groupTypeOf, domGet } from "./delegatedDom.base";
 import { isScheduleEditor } from "./scheduleDialogSurface";
+import { CATALOG_TREE_ISSUE_PROP } from "./tableTreeCell";
 export {
   catalogStateSourceValue,
   CATALOG_DATE_VALUE_TYPES,
@@ -1314,6 +1316,10 @@ function treeItemElement(
     const label = others.find(
       (kid) => catalogTypeName(input.root, kid) === "Text",
     );
+    const children = others.map((kid) => input.renderChild(kid.id));
+    const treeIssue = item.props[CATALOG_TREE_ISSUE_PROP];
+    if (treeIssue)
+      children.push(createElement(TreeIssue, { key: "issue", issue: treeIssue }));
     return createElement(TreeItem as ElementType, {
       key: id === item.id ? item.id : `${item.id}#${id}`,
       "data-catalog-id": item.id,
@@ -1329,7 +1335,7 @@ function treeItemElement(
       isDisabled: item.props.isDisabled === true,
       ...catalogItemLinkProps(item.props),
       ...input.handlersOf?.(item.id),
-      children: others.map((kid) => input.renderChild(kid.id)),
+      children,
       childItems: childItems.length
         ? treeItemElements(input, childItems)
         : undefined,

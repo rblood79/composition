@@ -27,6 +27,8 @@ import type { CatalogTableState } from "./tableState";
  * (never drawn — the group is closed; `catalogGroupBoundRows` · a windowed Table's DOM).
  */
 export const CATALOG_GROUP_PLACEHOLDER_SUFFIX = "/collapsed";
+
+export type CatalogTreeIssue = "mismatch" | "failed" | "capped";
 /**
  * ADR-315 Phase 5 증분 5g — the count a server's group row carries (`count` — its rows: the group
  * row's 「(N)」 and whether an open group's rows are all there, §4.3.2).
@@ -121,6 +123,7 @@ export interface CatalogRowTree {
    */
   readonly served?: {
     readonly children: ReadonlyMap<string, readonly unknown[]>;
+    readonly issues?: ReadonlyMap<string, CatalogTreeIssue>;
   };
   /**
    * ADR-342 Decision 2 — 「Show sub-aggregates」: a parent row's empty cell of a Column with an

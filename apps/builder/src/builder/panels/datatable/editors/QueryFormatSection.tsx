@@ -27,6 +27,7 @@ import {
   QUERY_PRESET_IDS,
   applyQueryPreset,
   queryPresetMapping,
+  queryPresetParams,
   queryPresetSuggestions,
   type QueryPresetId,
 } from "../../../../../../../packages/shared/src/collections/view/queryPresets";
@@ -277,6 +278,10 @@ export function QueryFormatSection({
   // (the author's later edits stay). Only certain keys are written — never the filter comparisons.
   const choosePreset = (id: QueryPresetId) => {
     const { querySerialization } = applyQueryPreset(format, id);
+    const queryParams = queryPresetParams(
+      endpoint.queryParams,
+      querySerialization,
+    );
     const mapping = queryPresetMapping(
       { ...(endpoint.responseMapping ?? { dataPath: "" }) },
       format.preset as QueryPresetId | undefined,
@@ -284,6 +289,9 @@ export function QueryFormatSection({
     );
     void save({
       querySerialization,
+      ...(queryParams.length !== endpoint.queryParams.length
+        ? { queryParams }
+        : {}),
       responseMapping: mapping as unknown as ApiEndpoint["responseMapping"],
     });
   };

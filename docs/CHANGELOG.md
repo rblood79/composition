@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-342 완료 검수 — 계층 조회와 집계, Spring 연동] - 2026-12-13
+
+### Fixed
+
+- 계층을 전부 읽을 때 중복 키, 잘린 응답, 반복 커서를 감지하고 1,000번째 요청에서 멈춘다. 행 키가 `all`이어도 그 행의 자식을 조회한다.
+- 표와 Tree에서 다른 부모의 자식이 섞이면 해당 가지에 오류를 표시한다. 서버 오류 후 다시 펼쳐 재시도할 수 있고 새로고침하면 삭제된 자식이 사라진다.
+- 단위를 확인할 수 없는 대용량 표에서도 행을 유지한다. 목록 필터가 서버 상한을 넘으면 모든 페이지를 읽어 일치하는 행만 합산한다.
+- OpenAPI를 가져올 때 선택한 행 경로를 유지한다. Spring 프리셋을 나중에 적용해도 빈 쪽·정렬 인자를 중복 전송하지 않으며, 응답이 짧아도 서버가 다음 쪽을 알리면 계속 읽는다.
+
 ## [ADR-342 Implemented — 계층 표의 합계 · 자식 지연 조회 · Spring 조회 형식] - 2026-12-13
 
 ### Added
@@ -16,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Known limitations
 
-- 같은 Table 을 한 페이지에 두 번 놓고 한쪽만 계층을 바꾸면 둘째도 첫째의 계층으로 그려진다. 표 검색창 입력의 끝-끝 시간은 측정하지 않았다. `ancestorKeys` 역할 · Tree 의 계층 바꾸기는 후속.
+- 같은 Table 을 한 페이지에 두 번 놓고 한쪽만 계층을 바꾸면 둘째도 첫째의 계층으로 그려진다. `ancestorKeys` 역할 · Tree 의 계층 바꾸기는 후속.
 
 ## [ADR-342 Phase 5 — Tree · 여러 계층] - 2026-12-13
 

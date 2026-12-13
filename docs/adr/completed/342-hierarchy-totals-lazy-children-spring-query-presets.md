@@ -18,6 +18,8 @@ Implemented — 2026-12-13 (사용자 `/execute-adr 342` — Phase 0 ~ 6, G0 ~ G
   4. 위 세 답을 이 절에 적은 뒤 리뷰에 들어간다.
 - 구현 순서: 341 → 342 · 343 병렬. 이 ADR 에서 341 에 걸리는 것은 「Column 에 집계 종류가 없을 때 필드의 기본 집계를 읽는다」 한 항목뿐이다 (breakdown Phase 1). 나머지 Phase 는 341 과 무관하게 착수할 수 있다.
 
+> **완료 검수 수리 (2026-12-13, [Round 4](../reviews/342.md#round-4--2026-12-13-reviewer-codex))** — Round 3의 HIGH 11건과 MEDIUM 1건을 수리했다. 전량 순회와 자식 응답 검증, 재조회와 실패 복구, 단위 및 필터 처리, Spring 요청과 응답 경로를 수정했다. HC8 재측정은 아래 Live Exercise에 기록했다.
+
 > **Phase 5 닫힘 (2026-12-13, G5 일부)** — Tree · 여러 계층: 부모 필드 (`fieldMap.parentId`) 가 있는 Tree 가 Table 과 같은 기구로 맨 위 단계만 묻고 펼칠 때 그 자식을 받는다 (둘째 구현 없음 — 자식 유무가 안 보이는 부모는 숨긴 자리 표시 자식으로 `aria-expanded` 를 낸다). 쪽을 나누는 endpoint 의 Tree 가 첫 쪽만 그리던 조용한 부분 결과 (U3) 는 한도 안 전량 로드 · 넘으면 거절로 닫았다. 사용자 결정 7 = 「넣는다」 (권장안) — Table 의 `treeFields` (계층 후보 목록) · `treeBy` (표 상태 조각 · 규칙 `setTreeBy`) 로 한 표에서 계층을 바꿔 보고, 펼침 · 답은 계층마다 따로이며 목록 밖 계층은 받지 않는다. 판독 1 + 수리: FilterBar 범위에 든 Tree 가 범위 조건을 잃던 HIGH 1 (요청 글자 HC5) 을 고쳤고 (Tree 는 서버 자식 조회일 때만 전용 조각, 범위 조건이 있으면 로컬 판정), 같은 요청 글자로 다른 계층이 오갈 때 이전 행을 맨 위로 받던 경로는 다시 읽기로 막았다. 원복 RED 15 (+ 수리 2) · live Chrome 30,000 행 7 / 7 + 앞 Phase live 14 / 14 · contract 103 그대로. 남은 것: `ancestorKeys` 역할 미구현 (읽는 곳 없음) · HC8 끝-끝은 Phase 6 교대 측정 · 같은 Table 노드를 두 번 그린 경우의 계층 바꾸기 (MEDIUM, 후속) · 계층 바꾸기는 Table 만. 상세는 [breakdown §10](../design/342-hierarchy-totals-lazy-children-spring-query-presets-breakdown.md).
 
 > **Phase 4 닫힘 (2026-12-13, G3)** — 계층 표의 서버 필터 · 총계 · 단위: `treeFilter` (조건 · 검색 · 열 필터가 맨 위 · 자식 모든 요청에 실리고 서버가 맞은 행과 그 조상을 답함), `treeAggregates` (합계 행 · 묶음 집계가 읽는 계층 범위 `leaves` · `top` 을 요청에 실음 — 묶음 합 = 합계 행과 같은 규칙), `totalsPath` (응답의 합계 행이 바닥 행 — 행을 낸 요청의 것), `unitStates` (단위 쌍 수량의 동반 집계로 단위를 증명 — 못 하면 「단위 확인 불가」) 와 응답의 `serverTimePath` · 요청의 기준 시각 자리 (`asOfParam`). 선언이 없으면 전부 전량 로드 → 로컬 (사유 `treeNoFilter` · `treeNoTotals` · `treeNoGroupScope` · `unitNoAggregates`). 사용자 결정 3 · 11 · 15 = 권장안. 원복 RED 22 (20 잡힘 + 겹친 방어 코드 2 삭제) · live Chrome 30,000 행 5 / 5 (서버가 보낸 행 4) · HC8 끝-끝 정렬 클릭 비율 0.93 ~ 1.03 (1x · 4x, 9,000 행) · 판독 1 + 수리 검증 1 새 HIGH 없음 · contract 103 그대로. 기간 조건 · `periodTimeZone` · 기간의 기준 시각 값은 ADR-343 이 코드에 들어올 때 (자리만 있음). 검색 입력의 끝-끝 측정은 하지 않았다. 상세는 [breakdown §10](../design/342-hierarchy-totals-lazy-children-spring-query-presets-breakdown.md).
@@ -425,7 +427,7 @@ Soft constraints: 빌더 사용자는 비개발자다 — 패널 문구는 「�
 
 ### Live Exercise
 
-실제 Builder (dev 5173 · headed Chrome · Playwright) 에서 「Preview」 가 연 Publish 탭까지 확인했다. 한 번에 도는 하니스: `apps/builder/scripts/adr342-live.mjs` (Phase 별 g1 ~ g5 + Cascader 회귀 `adr322-g6-live.mjs` + HC8 `adr342-hc8-live.mjs`) — 러너 한 번 실행 결과 **47 PASS · 1 FAIL** — 그 1 건은 g1 의 「1c 패널」 줄이 뷰포트 1440 × 900 에서 패널의 아래 구획이 그려지지 않아 글자를 못 찾던 하니스 문제여서 뷰포트를 1600 × 1200 으로 고친 뒤 g1 만 다시 돌려 11 / 11 통과 (나머지 6 스크립트는 첫 실행 결과 그대로, 페이지 오류 0).
+최초 검증에서는 실제 Builder (dev 5173 · Chrome · Playwright) 에서 「Preview」 가 연 Publish 탭까지 확인했다. 한 번에 도는 하니스: `apps/builder/scripts/adr342-live.mjs` (Phase 별 g1 ~ g5 + Cascader 회귀 `adr322-g6-live.mjs` + HC8 `adr342-hc8-live.mjs`) — 러너 한 번 실행 결과 **47 PASS · 1 FAIL** — 그 1 건은 g1 의 「1c 패널」 줄이 뷰포트 1440 × 900 에서 패널의 아래 구획이 그려지지 않아 글자를 못 찾던 하니스 문제여서 뷰포트를 1600 × 1200 으로 고친 뒤 g1 만 다시 돌려 11 / 11 통과 (나머지 6 스크립트는 첫 실행 결과 그대로, 페이지 오류 0).
 
 - **g1 합계 범위 · 하위 집계 (Canvas · Preview)**: 맨 아래 단계 합계 100 · 모든 단계 160 · 맨 위만 0, 비어 있는 부모 칸 E 에 「≈ 100」 (참고 — 글자색이 합계 칸보다 옅고 Canvas 픽셀 · Preview `rgb(80, 80, 80)` 모두), 범위를 바꾸면 두 곳이 같이 바뀐다. Canvas 와 Preview 의 화면 (`/tmp/adr342-g1-live/canvas-leaves.png` · `preview-leaves.png`) 에서 합계 행 100 · E 칸 「≈ 100」 이 같은 자리 · 같은 모양.
 - **g2 서버 종류 (가짜 Spring 서버)**: 첫 요청 `page=0&size=2` · 마지막 쪽에서 멈춤 · 정렬 `sort=name,asc` · 둘 정렬 `sort=…&sort=…`.
@@ -433,12 +435,14 @@ Soft constraints: 빌더 사용자는 비개발자다 — 패널 문구는 「�
 - **g4 조건 · 합계 · 단위 (30,000 행)**: 모든 단계의 요청에 같은 조건 (`name_like`) 이 실리고, 맞은 행을 가진 맨 위 2 개만 보이며, 합계 행은 서버가 답한 맞은 잎의 합 (10, 부모 1,000 은 없음), 서버가 보낸 행 4.
 - **g5 Tree · 계층 바꿔 보기**: 같은 데이터의 Tree 가 맨 위만 묻고 (200 행 모두 접힘, 자식 요청 0), 펼치면 `parentOf=n0` 만 — 4 개, Do `setTreeBy` 로 위치 계층의 맨 위 (`level=locTop` 50 행) · `locOf=n1` 5 개 · 되돌리면 부품 계층, 패널의 「Hierarchies」 구획 보임, 서버가 보낸 행 359 / 30,000.
 - **Cascader 회귀 (`adr322-g6-live`)**: 열 · 실패 다시 시도 · tree · 선언 위반 · 선언 없는 endpoint · 검색 · Form 까지 전부 통과 (같은 단계별 읽기 기구를 Table · Tree 가 일반화해 쓰므로 회귀 확인).
-- **HC8 끝-끝 (9,000 행 · 깊이 6 · 헤더 클릭에서 정렬된 첫 행이 칠해질 때까지, 교대 3 라운드 × 5 회 중앙값)**: CPU 1x 합계 범위 `leaves` / `all` 0.93 · 하위 집계 켬 / 끔 1.00, CPU 4x 0.97 · 1.03 (≤ 1.10). 판독 지적 (`boundRows` 마다 `tableService` 를 다시 만듦) 은 호출 수 · 시간으로 확인 — 새로 고침 한 번에 2 ~ 3 회 · 0.02 ms (jsdom 새로 고침 한 번 258 ~ 535 ms 중).
+- **완료 검수 후 G5 재실행 (2026-12-13, Playwright Chrome)** — g1부터 g5까지 35건 통과, 페이지 오류 0. g3은 30,000행에서 n1의 첫 조회를 HTTP 503으로 실패시킨 뒤 펼침 버튼을 다시 눌러 n204를 표시했다. n2는 n3의 자식을 거절하고 오류를 표시했다. g4에서 n50을 펼치고 검색창에 29999를 입력하면 맨 위와 자식 조회에 모두 `name_like=Part+2999&q=29999`가 실렸다. n50 → n403의 펼침 상태를 유지하고 합계가 10에서 1로 바뀌었다.
+- **HC8 재측정 (2026-12-13, Round 3 수리)** — 앞선 9,000행 정렬 수치는 판정에서 제외했다. 기존 하니스에서 Builder의 설정을 바꿔도 열린 Publish 탭의 합계가 맨 아래 단계 값 40,123에 머무는 현상을 확인했다. 이제 조건마다 새 Publish 탭을 열고 10,000행(깊이 6, 맨 위 60행)에서 전체 합계 59,765, 맨 아래 합계 40,123, 빈 부모의 참고 표시 유무를 검사한다. production 빌드(`pnpm perf:build-dist`)와 headed Chrome, Playwright, 1600 × 1200에서 CDP로 CPU 제한을 적용했다. 같은 문서를 A(전체) → B(맨 아래) → C(맨 아래와 하위 집계) 순으로 3회 반복했다. 헤더 클릭 또는 검색창 `z` 키 입력부터 정렬된 첫 행 또는 일치하는 유일한 행 `n0`이 나타나고 두 프레임 뒤까지 5회 중앙값을 구한 뒤 세 라운드의 중앙값을 비교했다. `apps/builder/scripts/adr342-hc8-live.mjs`의 원시 표본은 실행 출력 디렉터리의 `measurements.json`에 남는다.
+  - CPU 1x 정렬 A/B/C 92.2 / 91.8 / 91.9 ms (B/A 1.00, C/B 1.00), 검색 40.6 / 38.3 / 38.4 ms (0.94, 1.00).
+  - CPU 4x 정렬 383.4 / 377.8 / 377.8 ms (0.99, 1.00), 검색 155.8 / 154.7 / 158.9 ms (0.99, 1.03). 모든 비율 ≤ 1.10, 페이지 오류 0.
 - 검증 게이트: `pnpm run codex:preflight` FAIL 0 · WARN 0 · `pnpm docs:stale-symbols` 0 · shared tsc · builder type-check 통과 (기준선 0) · 원복 RED Phase 1 ~ 5 전부 바이트 복원 확인 (Phase 5 최종 15 / 15 + 판독 수리 2 / 2).
 
 확인하지 못한 것 (후속):
 
-- **표 검색창에 글자를 치는 끝-끝**: Publish 에서 검색창을 직접 치는 길은 FilterBar 구성이 따로 필요해 live 로 돌리지 않았다. 같은 요청 경로 (조건 · 검색이 맨 위 · 자식 모든 요청에 실림) 는 g4 의 조건 보기 live 와 Phase 4 통합 시험으로 확인했고, 검색 입력 시간 (HC8) 은 데이터 층 (`adr342TreeAggregate.bench.test.ts`) 에서만 쟀다 (비율 0.80 ~ 1.32).
 - **Phase 0 기준선 빌드와의 절대 시간 대조**: HEAD 를 따로 빌드해 교대로 재지는 않았고, HC8 본문의 교대 쌍 (범위 `all` 대 `leaves` · 하위 집계 끔 대 켬) 만 같은 빌드에서 쟀다.
 - **같은 Table 노드를 한 페이지에 두 번 놓고 한쪽만 계층을 바꾸는 경우** (판독 M2): 행 읽기가 노드 단위라 둘째 record 의 `treeBy` 가 무시된다 — 첫 record 의 계층으로 그려진다 (자료 손실 없음). 후속.
 - `ancestorKeys` 역할 (읽는 곳 없음) · Tree 의 계층 바꾸기 (Table 만) · 계층을 바꾼 표의 부모 바꾸는 행 편집.

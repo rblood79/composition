@@ -2181,7 +2181,15 @@ export class CatalogTableController {
   }
 
   expandTableRows(tableId: string, keys: readonly string[]): void {
+    const before = this.tableState(tableId).expandedKeys;
     this.setTableState(tableId, { expandedKeys: [...keys] });
+    // A failed branch stays collapsed in RAC. Its next click asks for the same keys,
+    // so the state write above is a no-op. Retry that request without toggling other rows.
+    if (
+      before === this.tableState(tableId).expandedKeys &&
+      this.tableTreeRequest(tableId)
+    )
+      this.host.loadRouted("filtering");
   }
 
   pressTableSort(tableId: string, racKey: string, add = false): void {

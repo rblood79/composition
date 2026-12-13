@@ -323,6 +323,9 @@ export function CatalogBuilderCore() {
               ...(await import("../catalogRuntime/tableEditableCell")),
               // ADR-342 Phase 4 live: the totals row switch (`adr342-g4-live.mjs`).
               ...(await import("../catalogRuntime/tableTotals")),
+              catalogTableSearchCommand: (
+                await import("../catalogRuntime/viewAuthoring")
+              ).catalogTableSearchCommand,
             },
           };
       // The cleanup may have disposed `opened` during the awaits above.

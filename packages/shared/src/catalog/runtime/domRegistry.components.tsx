@@ -1,3 +1,4 @@
+import { TreeIssue } from "./treeIssue.components";
 import type { CatalogRowEditStatusValue } from "./tableCellMerge";
 import type { ReactElement, ReactNode, Ref, RefCallback } from "react";
 
@@ -346,6 +347,7 @@ export function CatalogTableCell({
   editableCell,
   rowEdit,
   rowEditNote,
+  treeIssue,
   ...props
 }: Record<string, unknown> & {
   children?: ReactNode;
@@ -451,6 +453,7 @@ export function CatalogTableCell({
                   "aria-hidden": true,
                 }),
             children,
+            treeIssue ? createElement(TreeIssue, { issue: treeIssue }) : null,
           )
         : children,
   });

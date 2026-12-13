@@ -60,17 +60,22 @@ for (const row of ROWS) row.weight = row.kids ? 1000 : 1;
 const NEEDLE = "Part 2999";
 const BY_ID = new Map(ROWS.map((row) => [row.id, row]));
 // (The oracle: the matching rows and every ancestor of one — `CONNECT BY PRIOR`, in plain code.)
-const KEPT = new Set();
-for (const row of ROWS) {
-  if (!row.name.includes(NEEDLE)) continue;
-  for (let at = row; at && !KEPT.has(at.id); at = BY_ID.get(at.parent ?? ""))
-    KEPT.add(at.id);
+function matching(like, search) {
+  const hits = ROWS.filter(
+    (row) => row.name.includes(like) && row.name.includes(search),
+  );
+  const kept = new Set();
+  for (const row of hits)
+    for (let at = row; at && !kept.has(at.id); at = BY_ID.get(at.parent ?? ""))
+      kept.add(at.id);
+  return {
+    kept,
+    leaves: hits.filter((row) => !row.kids),
+    kidsKept: (row) =>
+      BY_PARENT.get(row.id)?.some((c) => kept.has(c.id)) ?? false,
+  };
 }
-const kidsKept = (row) =>
-  ROWS.some((c) => c.parent === row.id && KEPT.has(c.id));
-const MATCHED_LEAVES = ROWS.filter(
-  (row) => row.name.includes(NEEDLE) && !row.kids,
-);
+const { kept: KEPT, leaves: MATCHED_LEAVES, kidsKept } = matching(NEEDLE, "");
 const asked = [];
 let sent = 0;
 const server = createServer((req, res) => {
@@ -82,11 +87,12 @@ const server = createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   asked.push(url.search);
   const like = url.searchParams.get("name_like");
+  const result = matching(like ?? "", url.searchParams.get("q") ?? "");
   const of = url.searchParams.get("parentOf");
   const top = url.searchParams.get("level") === "top" || !of;
   const parent = top ? null : of;
   const pool = ROWS.filter(
-    (row) => (row.parent ?? null) === parent && (!like || KEPT.has(row.id)),
+    (row) => (row.parent ?? null) === parent && result.kept.has(row.id),
   );
   const page = Number(url.searchParams.get("_page") ?? 1);
   const size = Number(url.searchParams.get("_limit") ?? 50);
@@ -94,10 +100,10 @@ const server = createServer((req, res) => {
     .slice((page - 1) * size, page * size)
     .map(({ depth, ...row }) => ({
       ...row,
-      kids: like ? kidsKept(row) : row.kids,
+      kids: result.kidsKept(row),
     }));
   sent += items.length;
-  const leaves = like ? MATCHED_LEAVES : ROWS.filter((row) => !row.kids);
+  const { leaves } = result;
   res.writeHead(200, { "content-type": "application/json", ...cors });
   res.end(
     JSON.stringify({
@@ -189,6 +195,7 @@ try {
                 childParentParams: { parent: "parentOf" },
                 childTopParam: { name: "level", value: "top" },
                 treeFilter: true,
+                searchParam: "q",
               },
               targetCollectionId: "data:collection:parts",
               executionMode: "client",
@@ -302,6 +309,13 @@ try {
       ws.execute(
         h.table.catalogTableTotalsCommand(g(), plan.id, true, ws.newId),
       );
+      ws.execute(
+        h.table.catalogTableSearchCommand(
+          g(),
+          { tableId: plan.id, label: "Search" },
+          ws.newId,
+        ).command,
+      );
       return { table: plan.id };
     },
     { remote: REMOTE, needle: NEEDLE },
@@ -392,6 +406,21 @@ try {
     "3 the footer is the server's totals row: the matching leaves' sum — a parents' 1000 is in none of it",
     shownFooter.at(-1) === expected && Number(expected) < 1000,
     { footer: shownFooter, expected },
+  );
+  asked.length = 0;
+  await pub.locator('input[type="search"]').first().pressSequentially("29999");
+  await pub.waitForTimeout(1500);
+  const searched = await rows();
+  const total = await footer();
+  const finalRequests = asked.map(params).filter((p) => p.get("q") === "29999");
+  check(
+    "Search keeps the open path and gives the matching leaf total",
+    finalRequests.some((p) => p.get("level") === "top") &&
+      finalRequests.some((p) => p.get("parentOf") === "n50") &&
+      finalRequests.every((p) => p.get("name_like") === NEEDLE) &&
+      searched.some((r) => r[2] === "n403") &&
+      total.at(-1) === "1",
+    { asked: [...asked], searched, total },
   );
   check(
     "4 rows the server sent over the run are a small part of the data",

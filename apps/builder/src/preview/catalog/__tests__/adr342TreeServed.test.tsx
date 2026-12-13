@@ -184,6 +184,21 @@ describe("ADR-342 Decision 9 — a Tree a server answers by parent", () => {
     t.h.view.unmount();
   }, 120_000);
 
+  it("marks a mismatched child on the Tree parent", async () => {
+    stubServer();
+    const t = await openTree(data({ kind: "body", childRows: true }));
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({
+        items: [{ id: "bad", name: "WrongChild", parent: "X", kids: false }],
+        total: 1,
+      }),
+    );
+    await t.open("Eng");
+    expect(t.h.view.container.textContent).not.toContain("WrongChild");
+    expect(t.h.view.container.textContent).toMatch(/Eng.*(hierarchy|계층)/);
+    t.h.view.unmount();
+  });
+
   it("while a parent's children are on their way no empty item is drawn — the stand-in child is hidden", async () => {
     stubServer();
     const t = await openTree(data({ kind: "body", childRows: true }));

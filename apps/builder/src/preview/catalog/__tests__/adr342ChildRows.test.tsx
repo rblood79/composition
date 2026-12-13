@@ -355,6 +355,115 @@ describe("ADR-342 — a server answering a parent's children", () => {
         request.body?.childrenOf ? [request.body.childrenOf.parent] : [],
       );
 
+    it("wholeTree rejects a truncated list even without treeCountPath", async () => {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+        Response.json({ items: ROWS.slice(0, 2), total: 5 }),
+      );
+      const t = await openTable(
+        bodyEndpoint({ kind: "body", childRows: true, wholeTree: true }),
+        noFlag,
+      );
+      expect(t.h.session.viewFailures.get("parts")).toBe("treeMismatch");
+      expect(t.rows()).toEqual([]);
+      t.h.view.unmount();
+    });
+
+    it("wholeTree refuses a stalled cursor instead of treating it as the last page", async () => {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (_, init) => {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        const index = body.page?.cursor ? 1 : 0;
+        return Response.json({ items: [ROWS[index]], cursor: "next" });
+      });
+      const t = await openTable(
+        bodyEndpoint({ kind: "body", childRows: true, wholeTree: true }),
+        noFlag,
+      );
+      expect(t.h.session.viewFailures.get("parts")).toBe("incomplete");
+      expect(t.rows()).toEqual([]);
+      t.h.view.unmount();
+    });
+
+    it("rejects a duplicate key even when distinct keys match treeCount", async () => {
+      stubServer([ROWS[0]!, ROWS[1]!, { ...ROWS[0], name: "Conflict" }], 2);
+      const t = await openTable(
+        bodyEndpoint(undefined, "POST", undefined, {
+          treeCountPath: "treeCount",
+        }),
+        noFlag,
+      );
+      expect(t.h.session.viewFailures.get("parts")).toBe("treeMismatch");
+      expect(t.rows()).toEqual([]);
+      t.h.view.unmount();
+    });
+
+    it("asks for a parent named all as a row key", async () => {
+      const seen = stubServer([
+        { ...ROWS[0], id: "all" },
+        { ...ROWS[2], parent: "all", kids: false },
+      ]);
+      const t = await openTable(
+        bodyEndpoint(undefined, "POST", undefined, {
+          treeCountPath: "treeCount",
+        }),
+        noFlag,
+      );
+      expect(asks(seen)).toEqual([null, "all", "M1"]);
+      await t.set({ expandedKeys: ["all"] });
+      expect(t.rows().map((row) => row[2])).toEqual(["Eng", "Mid1"]);
+      t.h.view.unmount();
+    });
+
+    it.each([1, 6])(
+      "reserves every page before sending it across %i branches",
+      async (branches) => {
+        const roots = Array.from({ length: branches }, (_, i) => ({
+          ...ROWS[0],
+          id: "root" + i,
+        }));
+        const children = Array.from({ length: 1005 }, (_, i) => ({
+          ...ROWS[1],
+          id: "child" + i,
+          parent: "root" + (i % branches),
+        }));
+        const seen = stubServer([...roots, ...children]);
+        const t = await openTable(
+          bodyEndpoint(
+            { kind: "body", childRows: true, pageSize: 1 },
+            "POST",
+            undefined,
+            { treeCountPath: "treeCount" },
+          ),
+          noFlag,
+        );
+        expect(asks(seen)).toHaveLength(1000);
+        expect(t.h.session.viewFailures.get("parts")).toBe("treeRequestCap");
+        expect(t.rows()).toEqual([]);
+        t.h.view.unmount();
+      },
+    );
+
+    it("allows a complete walk that uses exactly the request limit", async () => {
+      const seen = stubServer(
+        Array.from({ length: 1000 }, (_, i) => ({
+          ...ROWS[1],
+          id: "root" + i,
+        })),
+      );
+      const t = await openTable(
+        bodyEndpoint({
+          kind: "body",
+          childRows: true,
+          wholeTree: true,
+          pageSize: 1,
+        }),
+        noFlag,
+      );
+      expect(asks(seen)).toHaveLength(1000);
+      expect(t.h.session.viewFailures.get("parts")).toBeUndefined();
+      expect(t.rows().length).toBeGreaterThan(0);
+      t.h.view.unmount();
+    });
+
     it("treeCountPath says 5: the top, then every row's children — the tree shows whole", async () => {
       const seen = stubServer();
       const t = await openTable(
@@ -501,4 +610,115 @@ describe("ADR-342 — a server answering a parent's children", () => {
     expect(seen.length).toBeGreaterThan(0);
     t.h.view.unmount();
   }, 120_000);
+});
+
+describe("ADR-342 — a child answer belongs to its parent and load", () => {
+  it.each([
+    { id: "other", parent: "X" },
+    { id: "X", parent: "E" },
+    { id: "E", parent: "E" },
+  ])(
+    "rejects $id under E with parent $parent before storing it",
+    async (item) => {
+      stubServer();
+      const t = await openTable(bodyEndpoint());
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json({
+          items: [{ ...item, name: "WrongChild", kids: false }],
+          total: 1,
+        }),
+      );
+      await t.set({ expandedKeys: ["E"] });
+      expect(t.rows()).toEqual([
+        ["1", "false", expect.stringMatching(/Eng.*(hierarchy|계층)/)],
+        ["1", null, "Xtra"],
+      ]);
+      t.h.view.unmount();
+    },
+  );
+
+  it("rejects the same child key under two parents without replacing the first row", async () => {
+    stubServer([
+      ...ROWS,
+      { id: "M2", name: "WrongChild", parent: "M1", kids: false },
+    ]);
+    const t = await openTable(bodyEndpoint());
+    await t.set({ expandedKeys: ["E", "M1"] });
+    expect(t.rows().map((row) => row[2])).toEqual([
+      "Eng",
+      expect.stringMatching(/Mid1.*(hierarchy|계층)/),
+      "Mid2",
+      "Xtra",
+    ]);
+    t.h.view.unmount();
+  });
+
+  it("reloads an expanded branch and removes the children of a new leaf", async () => {
+    const rows = structuredClone(ROWS);
+    stubServer(rows);
+    const t = await openTable(bodyEndpoint());
+    await t.set({ expandedKeys: ["E"] });
+    rows[2]!.name = "UpdatedMid";
+    await act(() => t.h.session.reload("parts"));
+    await settle();
+    expect(t.rows()[1]?.[2]).toBe("UpdatedMid");
+    rows[0]!.name = "UpdatedRoot";
+    rows[0]!.kids = false;
+    rows.splice(2);
+    await act(() => t.h.session.reload("parts"));
+    await settle();
+    expect(t.rows()).toEqual([
+      ["1", null, "UpdatedRoot"],
+      ["1", null, "Xtra"],
+    ]);
+    t.h.view.unmount();
+  });
+
+  it("ignores a child request still in flight when the top level reloads", async () => {
+    const rows = structuredClone(ROWS);
+    stubServer(rows);
+    const t = await openTable(bodyEndpoint());
+    let finish!: (response: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await t.set({ expandedKeys: ["E"] });
+    rows[0]!.kids = false;
+    rows.splice(2);
+    await act(() => t.h.session.reload("parts"));
+    finish(Response.json({ items: ROWS.slice(2, 4), total: 2 }));
+    await settle();
+    expect(t.rows()).toEqual([
+      ["1", null, "Eng"],
+      ["1", null, "Xtra"],
+    ]);
+    t.h.view.unmount();
+  });
+
+  it("allows a new expansion after a failed child request", async () => {
+    stubServer();
+    const t = await openTable(bodyEndpoint());
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const expand = async () => {
+      act(() =>
+        t.h.view.container
+          .querySelector<HTMLElement>('tbody [role="row"] [slot="chevron"]')!
+          .click(),
+      );
+      await settle();
+    };
+    await expand();
+    expect(t.rows()[0]?.[2]).toMatch(/Eng.*(failed|실패)/i);
+    await expand();
+    expect(t.rows().map((row) => row[2])).toEqual([
+      "Eng",
+      "Mid1",
+      "Mid2",
+      "Xtra",
+    ]);
+    t.h.view.unmount();
+  });
 });

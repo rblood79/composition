@@ -102,7 +102,7 @@ describe("ADR-313 G4 — OpenAPI 3.0 (springdoc 1.x)", () => {
   it("ADR-342 — page + size + `content` · `totalElements` 응답은 Spring Data 를 제안하고, 받으면 초안에 서버 종류 설정이 든다", () => {
     expect(endpointPresetSuggestionOf(doc, doc.choices[0])).toEqual({
       id: "springPageable",
-      paths: { dataPath: "content", totalPath: "totalElements" },
+      paths: { totalPath: "totalElements" },
     });
     const rows = rowPathChoices(doc, doc.choices[0].node);
     const draft = endpointDraftOf(
@@ -189,6 +189,16 @@ describe("ADR-313 G4 — OpenAPI 3.0 (springdoc 1.x)", () => {
       type: "array",
       items: { $ref: "#/components/schemas/UserDto" },
     };
+    expect(draftOf(response({ items: content })).dataPath).toBe("items");
+    const multiple = response({ content, items: content });
+    const choice = multiple.choices[0];
+    const selected = rowPathChoices(multiple, choice.node).find(
+      (row) => row.path === "items",
+    )!;
+    expect(
+      endpointDraftOf(multiple, choice, selected, "users", "springPageable")
+        ?.dataPath,
+    ).toBe("items");
     const paged = draftOf(
       response({ content, page: { type: "object", properties: {} } }),
     );

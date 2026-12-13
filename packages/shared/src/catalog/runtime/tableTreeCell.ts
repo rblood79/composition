@@ -15,6 +15,11 @@ export const CATALOG_TREE_CELL_PROP = "_treeCell";
  * (「Sub-aggregates in empty parent cells」): a reference, display only. Never authored.
  */
 export const CATALOG_REFERENCE_CELL_PROP = "_referenceCell";
+/**
+ * ADR-342 — the resolver's mark on a tree row's Cell · TreeItem whose children failed to load
+ * (`"mismatch"` · `"capped"` · `"failed"`): display only. Never authored.
+ */
+export const CATALOG_TREE_ISSUE_PROP = "_treeIssue";
 /** The mark before a reference value — 「about」: it is not the row's own value. */
 export const CATALOG_REFERENCE_MARK = "≈";
 /** The gap between the button and the content (`Table.css` `.table-tree-cell` `gap`). */

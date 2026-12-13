@@ -538,4 +538,8 @@
 - **/cross-check**: 합계 행 · 「참고」 표식은 g1 (Canvas record · 픽셀 · Preview DOM · 글자색) 과 두 화면 대조까지 — 전용 `/cross-check` 하니스는 돌리지 않았다.
 - **문서**: 본문 Status · Live Exercise · `docs/adr/README.md` (공지 · 완료 표 · 열린 목록에서 뺌) · `docs/CHANGELOG.md` · `table-data-grid.md` 「계층 · 서버 선언 조회」 · ADR-315 breakdown 의 포인터. `data-interaction.md` §6 한 줄은 규칙 파일 크기 상한 (53,210 B) 에 걸려 넣지 못했고 (넣으면 53,740 B), 같은 내용을 reference 한 곳에만 둔다.
 - **게이트**: `codex:preflight` FAIL 0 · WARN 0 · `docs:stale-symbols` 0 · builder type-check 기준선 0 · shared tsc.
-- **후속 (닫힘의 근거로 쓰지 않음)**: 표 검색창 입력의 끝-끝 (FilterBar 구성 필요) · Phase 0 빌드와의 절대 시간 교대 측정 · 같은 Table 노드를 두 번 그린 경우의 계층 바꾸기 (M2) · `ancestorKeys` · Tree 의 계층 바꾸기 · 계층을 바꾼 표의 부모 바꾸는 행 편집.
+- **후속 (닫힘의 근거로 쓰지 않음)**: Phase 0 빌드와의 절대 시간 교대 측정 · 같은 Table 노드를 두 번 그린 경우의 계층 바꾸기 (M2) · `ancestorKeys` · Tree 의 계층 바꾸기 · 계층을 바꾼 표의 부모 바꾸는 행 편집.
+
+### 완료 검수 후 HC8 재측정 (2026-12-13)
+
+Phase 4·6의 9,000행 정렬 결과를 대체한다. `catalogTableSearchCommand`로 검색창을 추가하고 Publish를 조건마다 다시 열어 합계와 참고 표시를 확인했다. 10,000행·깊이 6, production headed Chrome의 정렬과 검색 비율은 CPU 1x·4x에서 모두 1.10 이하였다. 표본과 측정 조건은 [본문 Live Exercise](../completed/342-hierarchy-totals-lazy-children-spring-query-presets.md#live-exercise)에 기록했다.

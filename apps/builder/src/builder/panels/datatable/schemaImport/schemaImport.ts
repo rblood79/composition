@@ -20,6 +20,7 @@ import type { FieldOption } from "../../../../../../../packages/shared/src/catal
 import {
   applyQueryPreset,
   queryPresetOfOperation,
+  queryPresetParams,
   type QueryPresetId,
 } from "../../../../../../../packages/shared/src/collections/view/queryPresets";
 import type { EndpointQuerySerialization } from "../../../../../../../packages/shared/src/collections/view/serialize";
@@ -710,35 +711,27 @@ export function endpointDraftOf(
     ? endpointPresetSuggestionOf(doc, choice)
     : undefined;
   const seen = found && found.id === serverKind ? found.paths : undefined;
-  const dataPath = seen?.dataPath || preset?.paths.dataPath || rows.path;
   const totalPath = seen
     ? seen.totalPath || rows.totalPath
     : preset?.paths.totalPath || rows.totalPath;
   const lastPath = seen ? seen.lastPath : preset?.paths.lastPath;
-  // (The preset's serializer sends the page · size · sort itself: the operation's blank copies of
-  //  them are dropped — a repeated `page=&…&page=1` is read by a Spring server as its first, blank.)
-  const sent = new Set(
-    [
-      preset?.querySerialization.pageParam,
-      preset?.querySerialization.limitParam,
-      preset?.querySerialization.sortParam,
-      preset?.querySerialization.orderParam,
-    ].filter((key): key is string => !!key),
-  );
+  const params: EndpointDraftInput["queryParams"] =
+    choice.operation.queryParams.map((key) => ({
+      key,
+      value: "",
+      type: "string",
+      required: false,
+    }));
   return {
     name,
     method: choice.operation.method as EndpointDraftInput["method"],
     baseUrl: doc.baseUrl,
     path: choice.operation.path,
-    queryParams: choice.operation.queryParams
-      .filter((key) => !sent.has(key))
-      .map((key) => ({
-        key,
-        value: "",
-        type: "string",
-        required: false,
-      })),
-    dataPath,
+    queryParams: preset
+      ? queryPresetParams(params, preset.querySerialization)
+      : params,
+    // The selected array defines the imported columns, including a root array (empty path).
+    dataPath: rows.path,
     ...(totalPath ? { totalPath } : {}),
     ...(lastPath ? { lastPath } : {}),
     ...(preset ? { querySerialization: preset.querySerialization } : {}),

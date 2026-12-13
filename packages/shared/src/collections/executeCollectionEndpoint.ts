@@ -349,18 +349,17 @@ export async function loadCollectionEndpoint(
   //  response says it is the last page: `lastPath` true · `hasNextPath` false = no next. Neither
   //  said: a full page means a next one, as before.)
   const base = serialization?.pageBase ?? 1;
-  const lastAt = endpoint.responseMapping?.lastPath;
-  const hasNextAt = endpoint.responseMapping?.hasNextPath;
-  const ended =
-    (lastAt !== undefined && readPath(result, lastAt) === true) ||
-    (hasNextAt !== undefined && readPath(result, hasNextAt) === false);
+  const { lastPath, hasNextPath } = endpoint.responseMapping ?? {};
+  const last = lastPath ? readPath(result, lastPath) : undefined;
+  const hasNext = hasNextPath ? readPath(result, hasNextPath) : undefined;
   const here = cursor === undefined ? base : Number(cursor);
   const numbered =
     !cursorPath &&
     pageSize !== undefined &&
-    !ended &&
+    last !== true &&
+    hasNext !== false &&
     Array.isArray(items) &&
-    items.length >= pageSize
+    (last === false || hasNext === true || items.length >= pageSize)
       ? String((Number.isFinite(here) ? here : base) + 1)
       : undefined;
   const treeAt = endpoint.responseMapping?.treeCountPath;

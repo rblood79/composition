@@ -641,6 +641,34 @@ describe("5g-3 — a server's groups: the group query, an open group's rows, the
     requests.filter((request) => request.body?.group);
   const childRequests = (requests: Request[]) =>
     requests.filter((request) => request.body?.groupOf);
+  it("ADR-342 — a list past oneOfLimit loads every page and totals only matching rows", async () => {
+    const requests = stubServer();
+    const t = await openTable(
+      remote({ ...GROUPED, oneOfLimit: 1 }, { method: "POST" }),
+    );
+    aggregate(t, "status");
+    t.h.workspace.execute(
+      catalogTableTotalsCommand(
+        t.h.workspace.runtime.graph,
+        t.id,
+        true,
+        t.h.workspace.newId,
+      ),
+    );
+    t.h.flush();
+    await settle();
+    requests.length = 0;
+    await t.set({
+      filters: columnFilters({
+        column: "name",
+        condition: { op: "oneOf", value: ["Bora", "Eun"] },
+      }),
+    });
+    expect(groupRequests(requests)).toHaveLength(0);
+    expect(t.rows().map((cells) => cells[0])).toEqual(["Bora", "Eun"]);
+    expect(t.rows("tfoot").map((cells) => cells.at(-1))).toEqual(["6"]);
+    t.h.view.unmount();
+  }, 120_000);
   /** A group row's chevron pressed (its grouped cell's expand button). */
   const toggle = async (
     t: Awaited<ReturnType<typeof openTable>>,

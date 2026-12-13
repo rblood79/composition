@@ -243,6 +243,8 @@ export function catalogTableFacetQueries(
 
 /** How a Table's rows are served, as the judgment reads it. */
 export interface CatalogTableRowService {
+  /** ADR-342 Decision 15 — an unprovable unit alone must not reject a large table. */
+  readonly overLocalCap?: boolean;
   /** The rows load from an endpoint (not the collection's own rows). */
   readonly remote: boolean;
   /**
@@ -462,7 +464,9 @@ export function catalogTableSliceServable(
             accepts: "loaded",
             reason: slice === "totals" ? "treeNoTotals" : "treeNoGroupScope",
           }
-        : unitPaired && service.format!.unitStates !== true
+        : unitPaired &&
+            !service.overLocalCap &&
+            service.format!.unitStates !== true
           ? { accepts: "loaded", reason: "unitNoAggregates" }
           : service.format!.extendedAggregates !== true &&
               aggregates.some((entry) =>

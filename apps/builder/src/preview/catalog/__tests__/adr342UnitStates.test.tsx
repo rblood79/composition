@@ -343,6 +343,57 @@ describe("ADR-342 §4.3 — a quantity's unit state over a server's totals (unit
     t.h.view.unmount();
   }, 120_000);
 
+  it.each([false, true])(
+    "keeps server rows past the local cap without unitStates (tree=%s)",
+    async (tree) => {
+      const leaf = rowsOf(KG)[1]!;
+      ROWS = Array.from({ length: 10001 }, (_, i) => ({
+        ...leaf,
+        id: "row" + i,
+      }));
+      const { seen, t, totals } = await withUnits(
+        {
+          kind: "body",
+          groupRows: true,
+          extendedAggregates: true,
+          ...(tree ? { childRows: true, treeAggregates: true } : {}),
+        },
+        tree ? { treeCountPath: "treeCount" } : {},
+      );
+      expect(t.rows().length).toBeGreaterThan(0);
+      expect(totals().at(-1)).toBe("Unit unknown");
+      expect(groupRequests(seen).length).toBeGreaterThan(0);
+      expect(
+        groupRequests(seen).flatMap((r) =>
+          r.group.aggregates.map((a: { as: string }) => a.as),
+        ),
+      ).not.toContain("unitCount:status");
+      t.h.view.unmount();
+    },
+  );
+
+  it("rechecks the tree count after a reload crosses the local cap", async () => {
+    ROWS = rowsOf(KG);
+    const { t, totals } = await withUnits(
+      { kind: "body", groupRows: true, childRows: true, treeAggregates: true },
+      { treeCountPath: "treeCount" },
+    );
+    expect(totals().at(-1)).toMatch(/^6\s*kg$/);
+    vi.mocked(fetch).mockRestore();
+    const leaf = ROWS[2]!;
+    const seen = stubServer([
+      ROWS[0]!,
+      ...Array.from({ length: 10000 }, (_, i) => ({ ...leaf, id: "row" + i })),
+    ]);
+    await act(async () => {
+      await t.h.session.reload("parts");
+    });
+    await settle();
+    expect(t.rows().map((r) => r[2])).toEqual(["Root"]);
+    expect(totals().at(-1)).toBe("Unit unknown");
+    expect(seen.some((r) => r.body?.childrenOf?.parent === null)).toBe(true);
+    t.h.view.unmount();
+  });
   it("unitStates not declared: no companion is asked — the rows load whole and the state is read here (unitNoAggregates)", async () => {
     ROWS = rowsOf(KG);
     const { seen, t } = await withUnits({ kind: "body", groupRows: true });

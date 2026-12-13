@@ -1628,6 +1628,7 @@ function servedTreeBoundRows(
     const projected = toItemProjectionRow(item, at, roles);
     const key = String(projected.itemKey);
     const answer = served.children.get(key);
+    const issue = served.issues?.get(key);
     const answered = !!answer?.length;
     const parent = answer ? answered : flagged(item);
     const open = answered && (!expanded || expanded.has(key));
@@ -1648,7 +1649,7 @@ function servedTreeBoundRows(
       key,
       values: rowTemplateValues(projected),
       ...(nested ? { children: nested } : {}),
-      tree: { depth, expanded: open, parent },
+      tree: { depth, expanded: open, parent, ...(issue ? { issue } : {}) },
     };
   };
   const end = Math.min(sourceRows.length, Math.max(0, limit));
@@ -1721,6 +1722,7 @@ function servedSlicesOf(
     out.tree = {
       ...slices.tree,
       served: {
+        ...slices.tree.served,
         children: new Map(
           [...slices.tree.served.children].map(([key, rows]) => [
             key,

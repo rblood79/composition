@@ -1,3 +1,4 @@
+import { TreeIssue } from "./treeIssue.components";
 import { CatalogSheetTrigger } from "./sheetTrigger.components";
 import { catalogHasMainSlot, catalogLandmarkOf } from "./landmarks";
 import { CatalogLandmarkElement } from "./landmarks.components";
@@ -451,6 +452,7 @@ import {
   CATALOG_ROW_EDIT_PROP,
 } from "./tableCellMerge";
 import { catalogCellStripe } from "./tableStripes";
+import { CATALOG_TREE_ISSUE_PROP } from "./tableTreeCell";
 import type { CatalogCellWrite } from "./tableCellSelection";
 import type { CatalogTableCellsWrite } from "./catalogTableController";
 import {
@@ -2151,6 +2153,11 @@ const bindings: Readonly<Record<string, DomBinding>> = {
       RAC.TreeItemContent as ElementType,
       { key: node.id },
       ...children,
+      node.props[CATALOG_TREE_ISSUE_PROP]
+        ? createElement(TreeIssue, {
+            issue: node.props[CATALOG_TREE_ISSUE_PROP],
+          })
+        : null,
     ),
   // ADR-300 Phase 2: the SideNav row's parts — RAC `NavigationTreeItemContent` (no element), RAC
   // `Link` in the row's `LinkContext`, RAC `NavigationTreeHeader` (`sideNav.components.tsx`).
@@ -4672,6 +4679,9 @@ function ruleDom(
         : {}),
       ...(lower === "cell"
         ? catalogTableRowPinProps(node, domGet, domType, context)
+        : {}),
+      ...(lower === "cell" && node.props[CATALOG_TREE_ISSUE_PROP]
+        ? { treeIssue: node.props[CATALOG_TREE_ISSUE_PROP] }
         : {}),
       // (S2 체크리스트 §9.3 — S2 `EditableCell`: a Cell holding its editing Form.)
       ...(lower === "cell"

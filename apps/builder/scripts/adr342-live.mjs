@@ -6,7 +6,7 @@
 //   g4  condition · totals row · units on every level's request
 //   g5  a Tree over the same data · switching hierarchies
 //   adr322-g6  Cascader regression (the shared level-by-level machinery)
-//   hc8  sort click ratio (HC8 ≤ 1.10, CPU 1x · 4x)
+//   hc8  production sort click and search input ratios (HC8 ≤ 1.10, CPU 1x · 4x)
 // Each script is its own page session (its own project, its own fake server); this runner only
 // runs them in order and sums their PASS / FAIL lines. Exit 1 if any line fails or a script dies.
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/adr342-live.mjs

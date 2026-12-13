@@ -696,6 +696,26 @@ export function serializeViewQueries(
     const groups = queries
       .map((query) => bodyGroup(query.where))
       .filter((group) => group !== undefined);
+    // Removing an oversized list from an OR can discard matching rows. Ask only for
+    // raw pages, never a group, facet or totals calculated without the condition.
+    const pageBody =
+      page?.cursor !== undefined || serialization.pageSize !== undefined
+        ? {
+            ...(page?.cursor !== undefined ? { cursor: page.cursor } : {}),
+            ...(serialization.pageSize !== undefined
+              ? { limit: serialization.pageSize }
+              : {}),
+          }
+        : undefined;
+    if (warnings.some(({ code }) => code === "ONE_OF_LIMIT"))
+      return {
+        params,
+        warnings,
+        load: "all",
+        ...(!bodyless
+          ? { body: { ...(pageBody ? { page: pageBody } : {}), total: true } }
+          : {}),
+      };
     // (ADR-320 Decision 4 — the body does not go: a view with conditions · a sort · a grouping to
     //  carry is not the server's. Nothing is sent, every row loads and the chain runs here.)
     if (bodyless && (groups.length || sorts.length || grouped))
@@ -707,15 +727,6 @@ export function serializeViewQueries(
     warnings.push(...unrun);
     const group =
       grouped && !unrun.length ? bodyGroupOf(queries, input.schema) : undefined;
-    const pageBody =
-      page?.cursor !== undefined || serialization.pageSize !== undefined
-        ? {
-            ...(page?.cursor !== undefined ? { cursor: page.cursor } : {}),
-            ...(serialization.pageSize !== undefined
-              ? { limit: serialization.pageSize }
-              : {}),
-          }
-        : undefined;
     // (ADR-315 Phase 5 증분 5g — rows by key: `keys` beside `where`; the pinned rows' request is
     //  those rows only — no page cuts it.)
     const keyed = keys && (keys.only ? true : !!keys.except?.length);
@@ -958,7 +969,15 @@ export function serializeViewQueries(
   }
   // (ADR-320 Decision 4 — a condition left out for its key: what was sent narrows the rows, the
   //  whole chain runs here over every one of them.)
-  if (duplicate) return { params, warnings, load: "all" };
+  if (
+    duplicate ||
+    warnings.some(
+      ({ code }) =>
+        code === "ONE_OF_LIMIT" ||
+        (code === "COMPARISON" && serialization.suffixes !== undefined),
+    )
+  )
+    return { params, warnings, load: "all" };
   return { params, warnings };
 }
 

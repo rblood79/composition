@@ -154,6 +154,7 @@ import {
   CATALOG_REFERENCE_CELL_PROP,
   CATALOG_REFERENCE_MARK,
   CATALOG_TREE_CELL_PROP,
+  CATALOG_TREE_ISSUE_PROP,
 } from "../runtime/tableTreeCell";
 import {
   CATALOG_PINNED_ROW_PROP,
@@ -166,6 +167,7 @@ import {
   catalogTableStateRowSlices,
   type CatalogRowGroups,
   type CatalogRowSlices,
+  type CatalogTreeIssue,
 } from "../runtime/tableRowSlices";
 import {
   CATALOG_ROW_MERGE_DOWN_PROP,
@@ -344,6 +346,7 @@ export interface CatalogBoundRow {
     readonly depth: number;
     readonly expanded: boolean;
     readonly parent: boolean;
+    readonly issue?: CatalogTreeIssue;
     /**
      * ADR-342 Decision 2 — the Columns (keys) whose cell here is an aggregate of the row's branch the
      * Table computed (a reference: display only) — the stored value is empty.
@@ -1314,6 +1317,18 @@ function rowTokenField(
     ? fields?.find((item) => item.id === token.slice(1))
     : fields?.find((item) => item.key === token);
   return { token, field };
+}
+/** A child load issue is display-only. The Table draws it only in the tree column. */
+function bindTreeIssue(
+  type: string,
+  props: Record<string, unknown>,
+  row: CatalogBoundRow,
+): void {
+  if (
+    row.tree?.issue &&
+    (type === "Cell" || type === "TreeItem" || type === "TreeItemContent")
+  )
+    props[CATALOG_TREE_ISSUE_PROP] = row.tree.issue;
 }
 /**
  * ADR-341 Decision 5 — a Badge · StatusLight's `variant` that is one field token reads its row
@@ -4354,6 +4369,7 @@ export function resolveCatalogNode(
         if (key in props)
           props[key] = bindRowValue(props[key], ownedRow, rowPlaceOf(key));
       bindRowVariant(ownedType, props, ownedRow);
+      bindTreeIssue(ownedType, props, ownedRow);
       if (ownedRowing?.rowStart) keyRowItem(ownedType, props, ownedRow);
       const labelField = rowLabelField(ownedRowing?.rowLabel, props, ownedType);
       if (labelField)
@@ -4590,6 +4606,10 @@ export function resolveCatalogNode(
               ...(disabledRows?.length ? ["disabledKeys"] : []),
               // (The dates its data names too — S2 `isDateUnavailable`.)
               ...(unavailableRows ? [CATALOG_UNAVAILABLE_DATA_PROP] : []),
+              // (ADR-342 — a tree row's load issue mark reaches the Cell's root.)
+              ...(props[CATALOG_TREE_ISSUE_PROP] !== undefined
+                ? [CATALOG_TREE_ISSUE_PROP]
+                : []),
               // (ADR-315 Phase 5 — a group row's tree cell mark reaches the Cell's root.)
               ...(props[CATALOG_TREE_CELL_PROP] !== undefined
                 ? [CATALOG_TREE_CELL_PROP]
@@ -5437,6 +5457,8 @@ export function resolveCatalogNode(
         if (
           key in definition.accepts ||
           definition.mode === "composite" ||
+          // (ADR-342 — the resolver's own mark: a tree row's load issue.)
+          key === CATALOG_TREE_ISSUE_PROP ||
           // (ADR-315 Phase 5 — the resolver's own mark, no authored prop: a group's tree cell.)
           key === CATALOG_TREE_CELL_PROP ||
           key === CATALOG_REFERENCE_CELL_PROP ||
@@ -5481,6 +5503,7 @@ export function resolveCatalogNode(
         if (key in props)
           props[key] = bindRowValue(props[key], row, rowPlaceOf(key));
       bindRowVariant(templateTypeName(templateId), props, row);
+      bindTreeIssue(templateTypeName(templateId), props, row);
       // The row is the item: its collection key is the row's.
       if (rowing?.rowStart)
         keyRowItem(templateTypeName(templateId), props, row);

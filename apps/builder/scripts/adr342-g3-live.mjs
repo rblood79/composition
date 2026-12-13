@@ -56,6 +56,7 @@ for (const row of ROWS) {
 }
 const asked = [];
 let sent = 0;
+let failOnce = true;
 const server = createServer((req, res) => {
   const cors = {
     "access-control-allow-origin": "*",
@@ -66,7 +67,12 @@ const server = createServer((req, res) => {
   asked.push(url.search);
   const of = url.searchParams.get("parentOf");
   const top = url.searchParams.get("level") === "top" || !of;
-  const pool = BY_PARENT.get(top ? "" : of) ?? [];
+  // Keep the normal branches intact. n1 fails once, n2 receives another parent's rows.
+  if (of === "n1" && failOnce) {
+    failOnce = false;
+    return void res.writeHead(503, cors).end();
+  }
+  const pool = BY_PARENT.get(top ? "" : of === "n2" ? "n3" : of) ?? [];
   const page = Number(url.searchParams.get("_page") ?? 1);
   const size = Number(url.searchParams.get("_limit") ?? 50);
   const items = pool
@@ -329,6 +335,33 @@ try {
     { asked: [...asked], levels: [...new Set(deeper.map((r) => r[0]))] },
   );
   await pub.screenshot({ path: `${OUT}/3-deeper.png` });
+  const row = (key) =>
+    pub.locator(
+      `[data-catalog-id$="::${ids.table}"] tbody [role="row"][data-key="${key}"]`,
+    );
+  const expand = (key) => row(key).locator('[slot="chevron"]').click();
+  asked.length = 0;
+  await expand("n1");
+  await row("n1").getByRole("status").waitFor();
+  const failed = await row("n1").textContent();
+  await expand("n1");
+  await row("n204").waitFor();
+  check(
+    "a failed child request retries on the next click",
+    /failed|실패/i.test(failed) &&
+      asked.filter((q) => q.startsWith("?parentOf=n1&")).length === 2 &&
+      (await row("n1").getByRole("status").count()) === 0,
+    { failed, asked: [...asked] },
+  );
+  await expand("n2");
+  await row("n2").getByRole("status").waitFor();
+  const mismatch = await row("n2").textContent();
+  check(
+    "a foreign child is rejected on its requested parent",
+    /hierarchy|계층/.test(mismatch) && (await row("n212").count()) === 0,
+    { mismatch },
+  );
+  await pub.screenshot({ path: `${OUT}/4-mismatch.png` });
   check(
     "4 rows the server sent over the run are a small part of the data",
     sent < 1000,

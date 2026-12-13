@@ -10,6 +10,7 @@ import {
 import {
   applyQueryPreset,
   queryPresetMapping,
+  queryPresetParams,
   queryPresetOfOperation,
   queryPresetSuggestions,
   QUERY_PRESET_IDS,
@@ -131,6 +132,16 @@ describe("ADR-342 Decision 6 — presets write the settings", () => {
 });
 
 describe("ADR-342 — requests of the presets", () => {
+  it("selecting Spring after import removes blank paging placeholders only", () => {
+    const params = ["page", "size", "sort", "status"].map((key) => ({
+      key,
+      value: "",
+    }));
+    const authored = { key: "sort", value: "{{ sortDescriptor }}" };
+    expect(
+      queryPresetParams([...params, authored], spring.querySerialization),
+    ).toEqual([{ key: "status", value: "" }, authored]);
+  });
   it("Spring: two sorts are `sort=team,asc&sort=score,desc`, the first page is `page=0&size=20`", () => {
     expect(run(spring.querySerialization, sorted)).toEqual({
       params: [
@@ -152,6 +163,7 @@ describe("ADR-342 — requests of the presets", () => {
   });
   it("Spring: a preset alone sends no condition (`status=OPEN` is a stock controller's no-op) — reported", () => {
     expect(run(spring.querySerialization, cond("equals", "OPEN"))).toEqual({
+      load: "all",
       params: [
         ["page", "0"],
         ["size", "20"],
@@ -296,8 +308,30 @@ describe("ADR-342 — new settings", () => {
       ),
     ).toHaveLength(100);
     const over = run(querydsl, cond("oneOf", many(101)));
+    expect(over.load).toBe("all");
     expect(over.params.filter(([key]) => key === "status")).toEqual([]);
     expect(over.warnings).toEqual([{ code: "ONE_OF_LIMIT", conditionId: "c" }]);
+  });
+  it("an oversized list cannot leave an unfiltered aggregate or narrow an OR", () => {
+    const query = cond("oneOf", ["A", "B"]);
+    query.where.op = "or";
+    query.where.items = [
+      ...query.where.items,
+      { ...cond("equals", "C").where.items[0]!, id: "other" },
+    ];
+    const over = run(
+      { kind: "body", oneOfLimit: 1, pageSize: 20 },
+      {
+        ...query,
+        aggregates: [{ fn: "count", as: "count" }],
+      },
+      "next",
+    );
+    expect(over.load).toBe("all");
+    expect(over.body).toEqual({
+      page: { limit: 20, cursor: "next" },
+      total: true,
+    });
   });
   it("`oneOfLimit` on a body (1,000): 1,000 is sent, 1,001 is not", () => {
     const body = applyQueryPreset(
@@ -374,6 +408,14 @@ describe("ADR-342 — the response says whether a next page is", () => {
     pageSize: 2,
     pageBase: 0,
   };
+  it.each([{ last: false }, { more: true }])(
+    "explicit next on a short page: %o",
+    async (signal) => {
+      answer({ content: [1], ...signal });
+      const ep = endpoint({ lastPath: "last", hasNextPath: "more" }, format);
+      expect((await load(ep)).cursor).toBe("1");
+    },
+  );
   it("a full page with `last: true` has no next; with `last: false` the next is page + 1 (0-based: 1)", async () => {
     const ep = endpoint({ lastPath: "last" }, format);
     answer({ content: [1, 2], last: true });
@@ -409,11 +451,7 @@ describe("ADR-342 — an OpenAPI operation suggests the server kind", () => {
       }),
     ).toEqual({
       id: "springPageable",
-      paths: {
-        dataPath: "content",
-        totalPath: "totalElements",
-        lastPath: "last",
-      },
+      paths: { totalPath: "totalElements", lastPath: "last" },
     });
   });
   it("a `Slice` response (`content` + `last`, no total): `lastPath` only", () => {
@@ -422,7 +460,7 @@ describe("ADR-342 — an OpenAPI operation suggests the server kind", () => {
         queryParams: ["page", "size"],
         responseKeys: ["content", "last"],
       })?.paths,
-    ).toEqual({ dataPath: "content", lastPath: "last" });
+    ).toEqual({ lastPath: "last" });
   });
   it("`page.totalElements` (PagedModel)", () => {
     expect(
