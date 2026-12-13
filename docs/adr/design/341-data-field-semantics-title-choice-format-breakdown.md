@@ -1,6 +1,6 @@
 # ADR-341 design breakdown — 데이터 필드 의미 정의
 
-> 본문: [ADR-341](../341-data-field-semantics-title-choice-format.md). 이 문서는 구현 상세다 — 소비자 목록 · 정의 · 저장형 · Phase · 검증. 줄 번호는 2026-12-12 HEAD `e0254b4ad8` 기준이고 Phase 0 에서 다시 맞춘다. 경로는 따로 적지 않으면 `packages/shared/src/` 기준이다.
+> 본문: [ADR-341](../completed/341-data-field-semantics-title-choice-format.md). 이 문서는 구현 상세다 — 소비자 목록 · 정의 · 저장형 · Phase · 검증. 줄 번호는 2026-12-12 HEAD `e0254b4ad8` 기준이고 Phase 0 에서 다시 맞춘다. 경로는 따로 적지 않으면 `packages/shared/src/` 기준이다.
 
 ## 1. 범위와 fork 점검
 
@@ -338,4 +338,199 @@ interface FieldOption {
 
 ## 10. 기록
 
-(Phase 를 실행하며 채운다 — 확인한 사실 · 구현에서 정한 것 · 규모.)
+### Phase 0 — 닫힘 2026-12-13 (G0, HEAD `306b243529`)
+
+조사: Explore 3 (C1 ~ C13 · C14 ~ C25 · E1 ~ E10 + 미확인) + 메인 재확인. `e0254b4ad8` 이후 커밋 12 개는 §3 · §3a 가 인용한 파일을 하나도 바꾸지 않았다 — 줄 번호 차이는 breakdown 범위가 느슨했던 것이다. 아래 정정이 §3 · §3a 표의 위치보다 이긴다.
+
+**사용자 결정 (Phase 1 분, 2026-12-13 AskUserQuestion — 모두 권장안)**: 1 = `options` 속성 · 4 = 상한 100 · 5 = S2 이름 색 19 · 13 = 선언 때 거절 (+ 남는 경로의 붙여넣기 건너뜀).
+
+**기준선 (변경 전 — 대조군)**
+
+- HC2 · G4: `packages/shared/src/collections/view/__tests__/adr341FieldMeaning.bench.test.ts` (`ADR341_BENCH=1`, ADR-284 G4 조건 — Apple M4 Pro · node 24.22.1 · warm-up 10 · 100 회 · `runViewQueries` 직접). 10,000 행 · 상태 열 8 코드 + 선택지 밖 값 1/9 · 섞인 순서. 선언 없음 (control) p95 — 정렬 4.34 · 4.49 · 4.39 ms, 묶기 + count (후보 값과 같은 호출) 1.46 · 1.39 · 1.39 ms (3 회). Phase 5 가 같은 파일에 `choice` 팔을 더한다.
+- HC6: `pnpm gate:g3-ratchet` — 실행 622 · 실패 106 · 기준선 104 · 새 실패 2 (`adr295PaletteSymmetry` FilterBar@L — 기존 불안정, `adr335DomCompare` gantt). 이 둘은 이 ADR 의 변경 전 상태다. 이후 Phase 의 HC6 판정은 이 보고 (`.agent/runs/20261213-adr341/phase0-g3-report.json`, 로컬) 와 대조한다.
+
+**§3 소비자 정정 (규모 25 → 28 행 · 위치 약 2 배 — 행 기준 1.12 배, breakdown 재작성 없이 이 목록으로)**
+
+- C5 제외: `renderTableCellValue` 는 옛 shared `Table.components.tsx:377 · 428 · 499` 에서만 부르고 production import 0. catalog Table 의 칸 글자는 resolver `tableCellText` 하나.
+- C1 보강: `resolver.ts:4142-4150` (Gantt 열의 `dateAxis` 값). 분류는 Cell `children` 이 정확히 `{f}` 일 때만 — 편집 열의 Text `{f}` 는 `bindRowValue` 를 지난다 (C4 쪽).
+- C2 · C3 · C17 보강: 집계 fn 을 고르는 자리 `catalog/runtime/tableRowSlices.ts:218-225` · `catalogTableController.ts:579-582 · 610`, 합계 계산 `catalog/runtime/dataBinding.ts:980-1002` `catalogRowTotals` · `resolver.ts:971-979` · `5994-6007`, 평가기 안 `evaluate.ts:815-830` `aggregateOf`. 묶음 순서는 처음 나온 순서 (`tableGroupRows.ts:114-121`).
+- C4 보강: `{f|number}` · `{f|date}` 필터가 en-US 고정 형식 (`collections/fieldTemplate.ts:102-140 · 361-385`) — 표시 자리 형식과 같은 자리. 허용표를 읽는 곳 `codeView/generate.ts:4177` · `apps/builder/src/builder/catalogRuntime/rowTemplate.ts:264-274`. `interpolateRowTemplateTree` 는 호출 0.
+- C6 정정: shared → rendering 경계는 `computeChartScene(props, rows)` (`packages/rendering/src/chart/computeChartScene.ts:544`) 하나이고 행은 날값 (`resolver.ts:5259-5270` · `4294-4302`). 범주 라벨 `series.ts:118-125` `toLabel`, 숫자 형식은 Chart 자기 `valueFormat*` 뿐, 값→색은 `seriesConfig.colorToken` 뿐. rendering 은 shared 를 읽지 않으므로 선택지 순서 · 라벨 · 색 · 필드 형식은 resolver 가 Chart props (`seriesConfig` · 형식 · 범주 순서) 로 바꿔 넘긴다. `chartItems.ts` 는 `!item` 경로라 대상이 아니다.
+- C7 정정: Timeline 의 `color` 역할은 `status` 3 값 (`resolver.ts:1185`) — 「Badge 이름 · CSS 색」 규칙은 Gantt · EventCalendar 만. Canvas 소비 `eventCalendarShapes.ts:141 · 213 · 312` · `tableTimelineShapes.ts:297`.
+- C8 · C9 · C11 보강 (「첫 글자 필드 = 이름」 · `values.label` 가상 필드): `FieldValueInput.tsx:350-352` · `codeView/generate.ts:1292 · 4041` · `catalog/runtime/ganttTaskCreation.ts:154` · `CatalogPageItemSection.tsx:38` · `catalog/commands/project.ts:142 · 286` · `resolver.ts:1148 · 1176 · 1205` · `resolution/tableTimelineSource.ts:85`. Phase 2 가 표를 아는 자리는 `collectionTitleFieldOf` 로, `values.label` 은 `titleField` 를 명시한 표만 (HC6).
+- C12 보강 (새 행 C26): Data 격자 자체 정렬 `apps/builder/src/builder/panels/datatable/grid/gridSort.ts:28-52`. 그 밖 `resolver.ts:4681` (`type` 없이 값 모양 추정) · `evaluate.ts:704-712` `cellCompare` (최소 · 최대 — `compareOptionOrder` 자리) · `tableSort.ts:182` (연결 없는 표 — 대상 아님).
+- C14 보강 (새 행 C27 · C28): Canvas 필터 대화상자 표본 `catalog/resolution/dialogSample.ts:173-334` · 패널 고유 값 `viewAuthoring.ts:459-480` `catalogFieldValues`. 서버 facet `collections/view/serialize.ts:117-139 · 628-650` 은 값만 — 라벨 · 순서는 341 이 붙인다.
+- C16 정정: 투영은 `tableColumns.ts` `catalogProjectTableColumns` 477-503 (집계 500-502). `align` 을 칸에서 읽는 자리는 확인하지 못했다 — Phase 4 에서 열 기본값을 넣을 때 정한다.
+- C19 정정: `editTableCells` 1420-1468 (거르기 1440-1446) → 세션 `updateMany` 1984-2040 → `itemFields` 1511-1546 (`normalizeRows([next], schema, "text")` 1533). `CatalogTableCellsWriteSkip` (121-122) = `CatalogItemsWriteSkip` (`catalogPreviewSession.ts:323-326`) + `notEditable` · `notDataRow`. 같은 진입 `ganttTaskCreation.ts:79` · `scheduleEditing.ts:185`. 칸 하나 저장 `editTableRow` 1397-1411 은 묶음 · 상세 key 를 막지 않는다 (기존 — 이 ADR 범위 밖, 기록만).
+- C22 정정: 열 선택 메뉴는 Table 열 순서 (`resolver.ts:2209-2223` `chooserRows`). `catalogViewFields` (`viewAuthoring.ts:330-387`) 는 키를 골라 담는다 (id · key · type · formula · encoding) — 새 속성을 읽으려면 넣어야 한다. 호출부 11.
+- C23 정정: 필드 정의 코드는 `codeView/files/definitions.ts:120-134` `fieldCode` (spread, id 제외) · 역편집 `codeViewData.ts:108-183` (`...rest`). 표 단위 `settings` (163-175) 와 entry (159-170) 는 키를 골라 담아 `titleField` 가 빠진다.
+- C24 보강: `explainRequestFailure.ts:151` · `pasteProposal.ts:119` · `dataChangeSummary.ts:173` (같은 종류 — Phase 6 에서 판정).
+- C25: 그대로.
+- 필드 `type` 직접 분기 66 곳 + `viewFieldKind` 호출 27 곳 (정렬 · 비교 12 · 편집기 30 · 표시 · 제목 11 · 가져오기 · 검증 8 · AI 5). 선택지는 타입을 바꾸지 않아 (사용자 결정 1) 대부분 그대로이고, 바뀌는 곳은 위 C 행이다.
+
+**§3a 편집 경로 정정 (10 → 14)**
+
+- E1 보강: `schemas/dataChange.ts:84-97` `DataFieldShape` (`formula` 도 없음) · `collections/resolveCollectionItems.ts:133-161` `CollectionDataSource` · 컴파일 게이트 `codeView/fieldCoverage.ts` `COLLECTION_COVERAGE` (1060 ~) · `DATA_FIELD_COVERAGE` (1115-1165 — 새 키는 표에 적어야 컴파일된다).
+- E2: `z.object` 는 모르는 키를 지운다 — zod 를 지나는 길은 AI (`dataProposalDispatcher.ts:51 · 104-107 · 136-143`) 뿐이라 지금 AI 가 제안하는 data op 는 새 속성을 잃는다. 패널의 `applyDataChange` 는 parse 하지 않는다. 새 속성은 `DataFieldSchema` · `DataFieldPatchSchema` · `update_collection.patch` 에 명시한다 (`formula` 누락은 기존 — 범위 밖, 기록만).
+- E3: `applyFieldPatch` · `inverseFieldPatch` (139-166) 는 범용 (자동) · `update_collection` (672-702) 은 키마다 명시 · 타입 변경 정리는 `encoding` 자리 (733-738) · key 필드 삭제 연동 (770-797). `requireFieldIndex` 는 최상위만 — 객체 · 배열 필드의 하위 필드 삭제는 `update_field` 의 `children` 통째 patch 라 `titleField` 연동은 거기에 건다.
+- E3 diff: `PATCHABLE_FIELD_KEYS` (`dataChangeDiff.ts:32-39`) 닫힌 목록 · `collectionUpdateToOps` (186-250) 는 `keyField` 를 diff 하지 않는다 — 새 속성은 명시.
+- E4: 닫힌 키 목록 `validation.ts:648-662` (필드, 재귀) · `2651-2665` (collection), `keyField` 검사 2692-2699. 프로젝트 가져오기는 이 목록에서 거절된다 (빠지지 않는다).
+- E5 · E8 · E9: 자동 (spread · entry 전체 · JSON 전체).
+- E6 보강: collection 키는 세 곳 명시 — `catalogDataStore.ts:76-98` `toCollectionEntry` · **`catalogDataRead.ts:72-109` `fromCollectionEntry`** (표에 없던 길) · `catalog/runtime/catalogData.ts:79-109`.
+- E10 보강: `apps/builder/src/builder/catalogRuntime/codeView.ts:74-80` 은 id · key · type · reference · formula 만 고른다. 역편집이 **하위 필드의 id 를 잃는다** (최상위만 되살림 126-157) → 객체 · 배열 필드의 `titleField` (하위 id) 가 왕복에서 dangling. Phase 1 은 하위 id 를 key 로 다시 맞추고 G1 왕복에 이 경우를 넣는다.
+- 새 경로 E11 schema 를 복사하는 길: 프리셋 `presets/types.ts:175-183` (spread — 단 `col()` `presets/catalog/column.ts:24-35` 는 key · type · format · required 만 만든다) · 빠른 연결 (`{...field, id}` — 통째) · 스키마 가져오기 `columnsToSchema` (`columnDetector.ts:254-265` — 골라 옮김, Phase 6 이 `options` 를 싣는다) · AI 표 생성 `tableSpecToSchema` (`tableSpec.ts:543-551` — 골라 옮김). collection 복제 길은 없다. 미확인으로 남긴 것: `saveApiAsTable.ts` · `pasteRows.ts` · `withKeyField` (Phase 1 에서 읽는다).
+
+**§8 미확인 확정**
+
+1. Chart 경계 — 위 C6 정정.
+2. `renderTableCellValue` — catalog 경로 아님 (C5 제외).
+3. 노드를 담은 칸: 묶음 행 record 의 `values` 는 묶은 열 · 집계 열만, 「값 (행 수)」 는 Cell `children` 이 정확히 `{f}` 일 때만. 노드 칸 (StatusLight · 편집 칸) 은 `bindRowValue` 로 — 묶은 열은 행 수 없는 날값, 나머지는 `""`. 상세 행은 `row.values` 그대로 (`resolver.ts:918-926`), 합계 행은 `{key}` Cell 의 `tableCellText(totals[key])`. → Phase 3 · 5: 선택지 칸의 StatusLight 는 묶음 행에서 묶은 열의 라벨 · 색을, 나머지 열은 빈 칸을 보인다 (지금과 같은 규칙). 편집 칸은 행 종류를 보지 않는다 (기존).
+4. schema 복사 — E11.
+5. 필터 바 `fieldOrder` (`FilterBar.binding.ts:33-44` — `string-array`, `CatalogFilterBarSection.tsx:57-67` 이 순서를 바꿀 때 모든 필드를 적는다) 는 「직접 켠 필드」 를 나타낼 수 없다 → Phase 5 에 새 prop `shownFields` (ADR-320 의 확장, composition 확장 — `d2Provenance.ts`).
+6. StatusLight 의 다섯 대응은 **같은 색상 계열이지만 같은 색이 아니다** — StatusLight `negative` 는 `{color.negative-visual}` (#f03823), Badge `red` 는 `{color.red}` (#d73220) — notice/orange #d45b00 · #fc7d00, positive/green #079355 · #05834e, informative/blue #4b75ff · #3b63fb, neutral/gray light 같음 · dark 다름 (`componentRulesTable.ts:12988-13036 · 2648-2768`, 기본 preset `spectrumThemeColors.ts`). Decision 5 의 「같은 색상의 semantic variant」 는 색상 (hue) 기준이고 같은 선택지가 Badge 와 StatusLight 에서 명도가 조금 다르게 보인다. Phase 3 live 에서 두 컴포넌트를 나란히 보고, 같은 색이어야 하면 그때 사용자에게 묻는다 (StatusLight 에 이름 색 다섯을 더하는 것은 S2 값 집합 밖 — HC5).
+7. 접미사 토큰: 저장형 참조 경로는 `.#` 로 잇는다 (`fieldIdIndex.ts:29` · `fieldTemplate.ts:59-60`) — `{#id.value}` 는 ADR-338 의 `{#ref.#target}` 과 겹치지 않는다. `{#id.value}` 는 이미 「id + 경로」 로 읽히고 (`splitFieldIdRef` 63-78 · `resolveFieldPathValue` 318-340 — 평면 key `<key>.value` → `record[key].value`), 선택지 필드는 글자 · 숫자라 하위 경로가 없어 겹칠 객체가 없다 → 선택지 · 형식 필드에서만 접미사 뜻을 준다. 이름형 저장은 schema key 가 이긴다 (`fieldTemplateStorage.ts:71-76`). Code 보기 `rowFieldCode` (`generate.ts:4458-4485`) 는 `.label` 을 `row?.status?.label` 로 내므로 Phase 3 에 특례가 필요하다.
+8. 편집 칸 Select: 시작 값을 채우는 길은 TextField 와 같다 (`value` 는 허용표 키 — resolver 가 타입을 보지 않는다). 남는 것은 항목 — Phase 5 는 §5.3 의 선택지 연결 (`DataBindingRef.options`) 을 편집 칸의 Select 에도 쓴다 (사본 항목을 만들지 않는다). 숫자 선택지는 key 글자 → `normalizeRows(…, "text")` 로 되돌린다.
+9. §2 의 URL · 제품 사실은 다시 열지 않았다 — 코드 · Gate 가 기대는 사실이 아니라 LOW deferred.
+
+**contract**: 지금 `LIBRARY_CONTRACT_VERSION = 102` (`catalog/document/types.ts:272`). Phase 1 이 `git fetch` 후 103 으로 올린다.
+
+**ADR-342 · 343 이름 대조**: 두 문서가 이름으로 부르는 341 함수는 `unitStateOf` (342) · `compareOptionOrder` (343) 둘이고 §4.3 과 같다. 「선택지 타입 `choice`」 표기는 없다. 나머지는 「341 의 함수」 로 적어 충돌 없음.
+
+**Phase 1 착수 조건**: 결정 1 · 4 · 5 · 13 확정. `fieldMeaning.ts` 의 다른 Phase 결정 함수 (`collectionTitleFieldOf` — 결정 2, 없는 선택지 표시 — 8, `unitStateOf` · `fieldAggregateRefusal` — 7 · 14, `fieldChartAggregateOf` — 12) 는 그 Phase 에서 묻고 쓴다.
+
+### Phase 1 — 닫힘 2026-12-13 (G1, contract 103)
+
+**바뀐 것** (화면에 보이는 것은 Data 패널의 필드 편집기뿐 — 소비자는 Phase 2 부터)
+
+- 문서 schema: `CatalogDataField` 에 `options` · `numberFormat` · `unit` · `aggregate` · `role` · `visibility` · `filterable` · `titleField`, `CollectionEntry.titleField` (`catalog/document/types.ts`). `LIBRARY_CONTRACT_VERSION` 102 → 103 (테스트 fixture 의 고정 102 36 파일 · `adr332TableSlots` 의 리터럴 1).
+- 닫힌 집합 · 검사 한 곳 `catalog/document/fieldMeaningValues.ts` (`fieldMeaningProblem` · `fieldOptionsAmbiguity` · `FIELD_OPTION_LIMIT` 100 · 등급 5 · 이름 색 19 · 집계 11 + none). 문서 검증 (`validation.ts`) 의 닫힌 키 목록 두 곳 + 표의 `titleField` 검사가 그것을 부른다 — op 쓰기도 같은 문서 검증을 지난다.
+- 편집 op (`schemas/dataChange.ts`): `DataFieldSchema` · patch · `create_collection` · `update_collection.patch` 에 새 키, `update_field.renameOptionValues` (선택지 값 변경 → mock 행을 같은 명령에서). AI 경로의 zod 가 이제 새 키를 지우지 않는다.
+- 적용기 (`stores/utils/dataChange.ts`): 표의 `titleField` 설정 · 해제 · 생성 · 삭제 inverse, 제목 필드 삭제 → `titleField` 지움, 단위 필드 삭제 · 글자가 아니게 바꿈 → 읽는 필드의 `unit` 지움 (breakdown 에 없던 딸린 값 — 검증이 거절하던 삭제를 막지 않으려고), 객체 필드의 하위 필드를 지우면 그 `titleField` 지움, 타입 변경은 새 타입이 받지 않는 속성을 `fieldMeaningProblem` 로 판정해 지움, 이름이 될 수 없는 타입으로 바꾸면 표의 `titleField` 지움, `renameOptionValues` (여러 값 원소 포함 · API 행은 그대로). 모두 inverse 가 되살린다. diff (`dataChangeDiff.ts`) 가 새 키 · `titleField` 를 낸다.
+- 투영 세 곳 (`catalogDataStore.ts` · `catalogDataRead.ts` · `catalog/runtime/catalogData.ts`) 의 `titleField`, 타입 (`data.types.ts` · `CollectionDataSource`).
+- Code 보기: `fieldCode` 가 키 순서를 지킨다 (전에는 `formula` · `children` 을 끝으로 옮겼다 — 고치지 않은 파일의 Apply 가 같은 entry 가 되도록), 단위 필드 · 객체의 제목 필드는 key 로 보이고 (`unit: {field: 'uom'}` · `titleField: 'name'`), `settings.titleField` (key). 역편집이 key → id 로 되돌리고 하위 필드 id 를 key 로 지킨다 (Phase 0 발견 — 하위 id 를 잃던 것). coverage 표 9 칸 (snapshot 239 → 248).
+- 읽기 모듈 `collections/fieldMeaning.ts` (Phase 1 분): `fieldOptionsOf` · `fieldOptionOf` · `fieldOptionRankOf` · `compareOptionOrder` · `fieldOptionsCompared` (최소 · 최대에서 뺄 값과 그 수) · `fieldOptionOfText` · `fieldOptionsForInput` · `fieldVariantOf` (§4.2 — 설치된 S2 타입과 대조) · `fieldNumberFormatOf` · `fieldAggregateOf` · `objectTitleFieldOf` · `fieldAlignOf` · `fieldEditorOf` · `fieldVisibilityOf`. 등급 제안 `collections/optionToneWords.ts` (`suggestOptionTone` — 영어 · 한국어 닫힌 표). 다른 Phase 의 결정이 정하는 함수 (`collectionTitleFieldOf` — 2 · `fieldDisplayOf` · `fieldToneOf` — 3 · 8 · `unitStateOf` · `fieldAggregateRefusal` — 7 · 14 · `fieldChartAggregateOf` — 12) 는 그 Phase 에서.
+- Data 패널 (`grid/FieldMeaningSections.tsx` + `ColumnEditorPopover.tsx`): 타입 목록에 「Choice」 (사용자 결정 1 — 고르면 행 값에서 선택지를 만든다, 100 을 넘으면 거절 + 안내, 다른 타입을 고르면 선택지를 지운다), 선택지 절 (값 · 라벨 · 등급 (제안 표시) · 색 · ⋮ 위로 · 아래로 · 비활성 · 제거 · 「선택지 추가」 · 「참조 표로 만들기」 — collection 생성 + 참조 필드로 바꾸기 한 DataChange), 「형식 · 집계」 절 (숫자 형식 — 기존 `NumberFormatField` · 단위 (없음 · 고정 글자 · 같은 행의 글자 필드) · 기본 집계), 규칙 절 (표의 「제목 필드」 스위치 · 객체 필드의 제목 필드 · 역할 · 보이는 곳 · 필터 후보). 겹치는 라벨은 쓰지 않고 그 자리에서 알린다 (사용자 결정 13). 격자 머리의 타입 이름 · 그림도 「Choice」.
+
+**구현에서 정한 것**: 표의 제목 필드는 Phase 1 에서 필드마다 스위치 (key 필드와 같은 자리) — 「Auto: …」 표시는 추정 규칙 (사용자 결정 2) 이 서는 Phase 2 에 더한다. 「값에서 만들기」 는 타입 목록의 「Choice」 를 고르는 순간이다 (따로 버튼을 두지 않았다). 단위 필드 삭제 연동은 breakdown 밖의 딸린 값이다 (위).
+
+**검증**
+
+- 단위: shared `adr341FieldMeaningContract` 10 (거절 표 전부 · 왕복 — 설정 · undo · redo · 내보내기 · 가져오기) · `collections/__tests__/adr341FieldMeaning` 8 (선택지 순서 · 최소 · 최대 · 붙여넣기 해석 반례 · S2 variant 대조) · builder `stores/utils/adr341FieldMeaning` 9 (적용기 왕복 · 딸린 값 · zod · diff) · `adr341CodeViewData` 3 · `grid/adr341FieldMeaningEditor` 6 · 기존 `ColumnEditorPopover` 18 (절 · 타입 목록 기대값 갱신).
+- 원복 RED 8 / 8 (`.agent/runs/20261213-adr341/phase1-red.txt`, 바이트 복원 확인): zod patch `options` · field `role`, 적용기 제목 삭제 연동 · 단위 필드 연동 · 선택지 값 변경, 검증의 겹침 · 닫힌 키, Code 보기 단위 되돌림. 첫 실행에서 zod patch `options` 가 GREEN 이라 (patch 키를 parse 하지 않았다) 8 키 전부를 parse 하는 시험으로 보강.
+- 인접: shared codeView · document · commands · schemas · collections 1,152 (coverage snapshot 갱신 1) · builder stores · catalogRuntime · datatable · ai 5,866 — 실패 중 내 것 1 (contract 리터럴, 고침). 나머지는 이 변경 밖: `collectionResolve.static` (`pageRecord.ts:73 · 83` — HEAD 의 ADR-339 커밋, Phase 2 가 그 자리를 바꾼다) · `adr319PreviewCost` snapshot · `componentRulesTable.static` (둘 다 HEAD Card 커밋 `a0d1996f3f` — Card Content gap 8px · 여백) · `adr336ScheduleBaseline` (gantt-nav Toolbar 의 `flexWrap` — 원인 미확인, 이 변경은 template 을 건드리지 않는다) · `s2C1EnumValues` (다른 세션의 설치로 node_modules 경로가 사라짐) · G3 `propAxisCanvasDom` Table 2 (Phase 0 기준선 보고에 이미 있음). scoped `agent:work verify --no-live` (typecheck builder · shared · registration · G3 ratchet) · 전체 `codex:preflight` 통과.
+- 판독 (reviewer, 1 회): HIGH 1 — 선택지 값 변경의 undo 가 이미 새 값이던 행까지 되돌림 (inverse 가 값 치환을 뒤집었다) → 적용기가 바뀐 행과 이전 값을 기록하고 inverse 는 그 행에만 `set_cell`. MEDIUM 2 — Code 보기에서 같은 편집에 더한 필드를 단위 · 표의 제목으로 가리키면 Apply 거절 (새 top 필드에 id 가 없었다) → 가리켜진 새 필드에 id · 「참조 표로 만들기」 제안이 다른 타입을 골라도 남음 → 타입을 바꾸면 지움. 가벼운 2 — 거절된 선택지 입력이 칸에 남음 (다시 마운트) · 「Choice」 를 떠나도 배열 필드에 선택지가 남음 / 코드형 필드에서 「Choice」 (문서가 거절할 patch) → `options: null` · `role: null` 을 같이 보냄. 그 밖 판독 전 자체 점검에서 고친 것: 「Choice」 는 글자 · 숫자 · 배열 필드에만 (boolean 등에서 `previewTypeChange` 를 건너뛰던 길), 상한 초과 때 「참조 표로 만들기」 를 바로 제안 (모든 고유 값), 배열 선택지 필드에는 참조 표 버튼을 내지 않음 (평가기가 배열 참조를 읽지 못한다), Code 보기 역편집도 키 순서를 지킴 (계산 필드 + 의미 속성의 Apply 가 헛 명령을 내던 것), 선택지 행을 `.section-content` 직계 `.fieldset-row` 로. 수리 원복 RED 4 / 4 (`phase1-red-fix.txt` — 처음 하나가 GREEN 이었다: 타입 변경 대화상자가 패널을 숨겨 시험이 비었고, 숨은 요소까지 찾도록 고침).
+- 수리 검증 (reviewer, 1 회 — 판독 상한): merge 를 막는 문제 0 → Phase 1 닫힘 (실행자 선언). LOW deferred: (가) 상한 안내 문구가 다른 타입을 골라도 남음 — 한 줄이라 같이 고침, (나) 글자 선택지의 값을 빈 글자로 지우면 입력칸이 빈 채로 남을 수 있음 (미확인 가설), (다) 문서가 쓰기를 거절하면 친 글자가 남음 (문서 · store 는 그대로). 판독이 확인한 사실: 앱의 undo 는 문서 step 의 entry 를 되돌리고 DataOp inverse 는 History 라벨에만 쓰인다 — inverse 순서 지적은 왕복 불변식 시험의 문제다.
+- live (Playwright — chrome-devtools-mcp 연결 실패, dev 5173 · 새 프로젝트): 표를 만들고 Data 패널에서 status 를 「Choice」 로 → 선택지 `A` · `F` 가 행에서 생김 → 라벨 · 등급 (Positive) → 값 `A` → `AVL` 이면 mock 행 셋이 `AVL` · `F` · `AVL` → 두 번째 라벨을 `AVL` 로 치면 안내 문구 + 문서 무변경 → 「사용 불가」 에 등급 제안 「Negative」 → 표의 제목 필드 켬 · ⌘Z · ⇧⌘Z → qty 단위 = uom 필드 · 기본 집계 Sum → 새로고침 뒤 문서 entry 그대로 → 격자 머리 「Type: Choice」 · page error 0.
+
+### Phase 2 — 닫힘 2026-12-13 (G2 일부 — 제목 필드)
+
+사용자 결정 2 · 3 · 8 확정 (2026-12-13 AskUserQuestion — 모두 권장안: `title` → `name` → `label` · 글자 자리는 표시값 · 없는 값은 그대로 · 중립 + 수 알림). 결정 2 는 ADR-338 사용자 결정 4 (격자의 참조 칸 = 대상의 첫 글자 필드) 를 바꾼다 — 질문에 그 변경을 적었다.
+
+**바뀐 것**
+
+- `collectionTitleFieldOf` (`collections/fieldMeaning.ts`): 선언한 `titleField` → key `title` · `name` · `label` → key 필드 (`exclude` — 표의 key 필드 또는 참조가 맞추는 key) 가 아니고 format · 선택지 · 코드형이 없는 첫 글자 필드 → 없음. 이름 찾기는 `resolveField`.
+- 표를 아는 자리 셋이 이 함수를 지난다: 상세 페이지 제목 · Breadcrumbs (`catalog/document/pageRecord.ts` `autoTitleField` — 페이지에 저장한 값이 여전히 먼저), Data 격자의 참조 칸 (`DataGrid.runtime.ts` `referenceNameOf`), 참조 고르기 입력의 힌트 (`FieldValueInput.tsx`). `pageRecord.ts` 의 key 직접 찾기 두 곳이 없어져 HEAD 에서 실패하던 `collectionResolve.static` ③ 이 통과한다.
+- 표를 모르는 값은 선언만 읽는다 (HC6): 객체 · 배열 칸 `classifyTableCellDisplay(value, field?)` — 필드가 `titleField` 를 선언했을 때만 그 하위 값, 역할 없는 항목 글자 — `resolveFieldRoles(…, titleField)` 가 선언한 제목을 `label` 역할로 싣고 `toItemProjectionRow` 가 먼저 읽는다 (행의 `values.label` 을 읽는 EventCalendar · Timeline · 그룹 항목 · 일정 표가 따라온다). Code 보기의 목록 이름 (`generate.ts` `rowFrame`) 도 선언한 제목을 읽는다 (`CodeViewCollection.titleField`).
+- 정적 게이트 `collections/__tests__/adr341OneMeaning.static.test.ts`: 필드 의미 속성 8 을 직접 읽는 파일 = 읽기 모듈 · 검사 · 편집기 · 운반 경로 15 + 다른 뜻의 같은 이름 9 (속성 패널의 `field.options` · 필터의 상대 날짜 단위). Data 격자 머리 · 타입 그림은 `fieldOptionsOf` 로.
+- Data 패널: 표가 제목 필드를 선언하지 않았으면 추정이 고른 필드의 스위치가 「Title field · Auto」.
+
+**구현에서 정한 것 (사후 보고)**: 객체 칸의 resolver 연결 (`tableCellText` 에 필드 정의를 넘기기) 은 Phase 3 의 칸 표시값 (C1) 과 같은 자리라 그때 같이 한다 — 이번에는 함수 인자까지. 참조 필드 자체의 표시값 (`{team}` 이 대상 제목) 은 결정 3 의 표시값이라 Phase 3, 필터 후보의 참조 값 이름은 후보 값 라벨 (선택지 라벨과 같은 자리) 이라 Phase 5 로 옮겼다. Phase 0 의 「`values.label` 을 읽는 곳」 은 `getItemLabel` 결과가 아니라 행 템플릿 값의 `label` (투영 행의 라벨) 이었다 — 위의 역할로 같이 바뀐다.
+
+**검증**
+
+- 단위: builder `catalogRuntime/__tests__/adr341TitleField` 5 (추정 순서 · 상세 페이지 제목의 선언 우선 · 격자 참조 칸 (전: `slug` → 지금: `name`, 선언하면 그 필드) · 객체 칸 `{ title: "부품 A", label: "A-01" }` 이 `children` 만이면 「A-01」 · 선언하면 「부품 A」 · 항목 글자), shared 게이트 1. 기존 ADR-339 · 338 시험과 builder catalogRuntime · preview · datatable 7,161 · shared collections · codeView · document · runtime 1,548 — 실패는 Phase 1 과 같은 기존 셋 (`adr319PreviewCost` · `s2C1EnumValues` · `adr336ScheduleBaseline`). ADR-338 live 하니스의 표본 (`code` + `name`) 은 새 규칙에서도 같은 답이라 고칠 것이 없다.
+- 원복 RED 5 / 5 (`phase2-red.txt`): 격자 참조 칸을 첫 글자 필드로 · 선언 무시 · 객체 칸 제목 무시 · 항목 label 역할 무시 · 추정이 선택지 필드를 건너뛰지 않음.
+- live (Playwright, dev 5173): teams (`code` key · `slug` · `name`) 와 members (`team` 참조) — 격자의 참조 칸이 「Alpha」 · 「Beta」 (추정 = `name`, 전에는 첫 글자 필드 `slug`) → `name` 필드 편집기 스위치가 「Title field · Auto」 → `slug` 를 제목 필드로 켜면 참조 칸이 「alpha-slug」 · 「beta-slug」 · 문서 `titleField` = `t-slug`. 새로고침 뒤 page error 0 (HMR 의 createRoot 경고만).
+
+**Phase 2 판독 (reviewer 1 회)**: MEDIUM 1 — 객체 칸의 `titleField` 가 production (resolver · 옛 shared Table) 에 닿지 않음 (함수만 시험했다). 수리: Phase 3 의 칸 글자 연결 (`tableCellText(value, row, key)` 가 행의 표시 계획에서 필드를 찾는다) 로 닿게 하고, 객체 필드의 `titleField` 만 선언한 표도 계획이 서도록 `fieldHasDisplay` 에 넣었다. LOW: 게이트가 호출식 receiver (`)?.titleField`) 를 놓침 → 정규식 · 목록에 추가, 참조 고르기 힌트의 변경이 HC6 예외 문구에 없었음 (문서 drift — Phase 3 의 HC6 문구 갱신에 포함), 옛 shared 경로 (`useResolvedCollectionItems` · `ListBox` · `GridList`) 는 `titleField` 를 넘기지 않음 (production import 0 경로 — 그대로). HC6 회귀 · 숫자 제목 필드 · `label` 역할 병합은 문제 없음 판정.
+
+### Phase 3 — 닫힘 2026-12-13 (G2 · G3 — 선택지의 표시 · 행마다 색)
+
+**바뀐 것**
+
+- 읽기 모듈: `fieldDisplayOf` (선택지 = 라벨 · 등급 · 색, 선택지에 없는 값 = 그대로 · 중립 · `missing`, 여러 값 = 라벨들 쉼표, 숫자 = 필드 형식 + 단위 (고정 글자 · 같은 행의 단위 필드 — 선택지면 그 라벨), 코드형 = 그대로, 참조 = 대상 행 제목), `fieldToneOf` (행 값 → 등급 · 색, 선택지가 아닌 글자 필드는 값이 variant 이름일 때), `fieldHasDisplay`. 숫자 표시의 locale 은 `FIELD_DISPLAY_LOCALE` = `en-US` 하나 (Canvas · DOM 같은 글자 — 사이트 언어별 형식은 번역 주제).
+- 표시 계획 `collections/rowDisplay.ts` (새): collection 의 계획 (schema 당 한 번 — 의미가 있는 필드 · 참조 필드의 대상 제목 칸 `<ref>.<제목 key>`), `catalogBoundRows` 가 내는 행 (자식 행 포함) 의 `values` 객체를 WeakMap 으로 표시 — Canvas · Preview · Publish 가 같은 읽기를 지난다 (HC3). 행의 표시값은 그 행을 읽을 때 한 번 (그리는 행만 — HC2).
+- resolver: 허용표 prop 의 자리 표 `ROW_TEMPLATE_PROP_PLACES` (`children` · `text` · `label` · `description` · `alt` · `textValue` = 표시, `value` · `href` · `src` · `iconName` · `initials` = 값 — `satisfies` 로 새 prop 은 자리를 정해야 컴파일), `bindRowValue(value, row, place)` — 표시 자리는 표시값, 값 자리는 저장값 (HC4). `{필드.value}` = 표시 자리의 저장값, `{필드.label}` = 값 자리의 라벨 (자기 필드에 그 이름이 있으면 자기 값). Table 칸 글자 `tableCellText(value, row, key)` 가 표시값 (객체 칸의 선언한 제목 포함 — Phase 2 판독 수리).
+- 행마다 색 (V3): Badge · StatusLight 의 `variant` 에 필드 토큰 하나 (`{status}` · `{#f-status}`) 를 문서가 받고 (`graph.ts` `ROW_VARIANT_TYPES` · `ROW_VARIANT_TOKEN`), resolver `bindRowVariant` 가 `fieldToneOf` → `fieldVariantOf` (StatusLight 의 이름 색 다섯은 등급으로). 색 · 등급이 없는 선택지 · 토큰이 가리키는 값이 없으면 노드 원본의 variant. 패널: Variant 칸이 토큰이면 「From data: 필드」, 고정 값을 고르면 연결이 끊긴다 · 「항목 필드」 에서 Badge · StatusLight 글자를 선택지 필드 토큰으로 고르면 같은 명령이 `variant` 도 잇는다 (`catalogCardFieldCommand` — 표의 schema 를 받는다).
+- 일정 컴포넌트의 `color` 역할: 선택지 필드면 행 값 → 선택지의 색 · 등급 → Badge variant 이름 (`withDateAxisValues` 의 역할 값 변환 — Gantt · EventCalendar 의 막대 · 일정 색이 Badge rule 칠 토큰), 역할 고르기가 선택지 필드를 타입과 무관하게 낸다 (`dateAxisRoleAccepts(…, choices)`).
+- 사용자 결정 8 — 선택지에 없는 값 수: `CatalogBoundRows.missingOptions` (바인딩이 읽는 모든 행) · `catalogMissingTargets(…).options` → Binding 패널 안내 「선택지에 없는 값 N 개 — 값 그대로 보입니다」.
+- Code 보기: `{필드.value}` · `{필드.label}` (객체 · 배열 아닌 필드) 는 경로가 아니라 저장값 읽기 (`row?.status`) — 선택지 · 형식의 코드 모양은 Phase 6.
+
+**사용자 결정 3 과 HC6 (사후 보고)**: 결정 3 의 권장안 (사용자 고름) 이 「참조 = 대상 제목」 이라 선언 없는 문서의 참조 필드 `{참조}` 도 글자 자리에서 대상 제목을 보인다 — HC6 본문 예외에 적고, ADR-338 `adr338ServerRows` 의 기대값 (Table 칸 `{type}` = 「A」 → 「Alpha」) 을 고쳤다. 반대안 설명에 「지금 문서의 결과가 하나도 바뀌지 않지만」 을 적어 물었다.
+
+**옮긴 것**: Chart 의 범주 · 계열 선택지 (라벨 · 순서 · 색) 는 Phase 4 의 Chart 작업 (묶음 집계 · 격자 칸 제약) 과 같은 입력 경로 (`computeChartScene` props) 라 그때 한다. 묶음 행 머리 · 합계 행의 표시값도 Phase 4 (C2 · C3). 필터 후보의 참조 이름 · 선택지 라벨은 Phase 5.
+
+**검증**
+
+- 단위: builder `adr341ShownValues` 7 (Canvas record — `children` = 「사용 가능 · 1,234.6 kg」 · `{status.value}` = `A` · 코드형 그대로 · `href` = 저장값 · Badge `positive` / `red` · StatusLight `positive` / `negative` · 없는 값 `X` = 그대로 · 중립 · 선언 없는 표 = 지금과 같음 · 라벨 수정 따라감 · 일정 `color` 역할 = Badge variant · 없는 값 수 1 · 「항목 필드」 자동 연결 (선택지 아닌 필드 · 섞인 글자 · Text 는 안 함)), shared `adr341FieldMeaning` 9 (`fieldDisplayOf` · `fieldToneOf` 포함).
+- 원복 RED 6 / 6 (`phase3-red.txt`): `href` 를 표시 자리로 · variant 연결 제거 · 행 표시 등록 제거 · 없는 값의 중립 제거 (처음 GREEN — `fieldDisplayOf` 의 등급을 판정하는 시험이 없어 보강) · 일정 색 역할 원값 · 항목 필드 자동 연결 제거.
+- 회귀: builder `src/builder` · `src/preview` 11,124 · shared `src` 4,043 — 이 Phase 의 것 2 (ADR-338 기대값 두 파일 — 위 결정 3 · `catalogMissingTargets` 반환 모양) 고침. 남은 실패는 이 변경 밖: `adr319PreviewCost` · `s2C1EnumValues` · `componentRulesTable.static` · `adr336ScheduleBaseline` (Phase 1 과 같음) · `actionIcons.static` (`fieldEditor.ts` `ArrowUpToLine` — HEAD `6be070c6cb`) · `panelStepReading.static` (`CatalogAccessibilitySection.tsx` — 다른 세션 미커밋) · `rangeCalendarSelection.static` (다른 세션 영역).
+- live (Playwright, dev 5173 · 같은 프로젝트): key 바인딩 frame 안 Text · Badge · StatusLight — Canvas record = Text 「사용 불가 · 1.5 kg」 (단위 필드) · Badge · StatusLight 글자 = 라벨, 색 없는 선택지는 원본 variant → 선택지 `F` 에 색 `red` → Canvas Badge `red` · StatusLight `negative`, 「Preview」 가 연 Publish 탭의 DOM `data-variant` 도 `red` · `negative` · 글자 같음, runtime error 0. 두 빨강 (Badge `{color.red}` · StatusLight `{color.negative-visual}`) 은 화면에서 같은 빨강 계열로 읽힌다 — §8 미확인 6 은 따로 장치 없이 닫음 (스크린샷 `.agent/runs/20261213-adr341/phase3-publish.png`). live 노드는 삭제 명령으로 정리.
+
+**Phase 3 판독 (reviewer 1 회 + 수리 검증 1 회)**: HIGH 1 — 일정 `color` 역할 값을 Badge variant 이름으로 바꾸면 Timeline 의 상태 열 (같은 `dateAxis.color` 를 막대 색 · 상태 글자로 같이 읽음) 이 variant 이름을 글자로 보였다. 수리: `dateAxis.color` 는 저장값 그대로 두고 행에 `scheduleColor` (선택지 → Badge variant) 를 따로 실어 막대 · 일정 색만 그것을 읽는다 (`applyCalendarRow` · `tableTimelineSource` · 표본 일정 `eventCalendarLocal` 의 `scheduleColorOf`). MEDIUM 1 — 표시 계획 캐시가 schema 만 보고 참조 대상 표 (대상 제목 필드 · schema) 바뀜을 놓쳤다 → 캐시가 대상의 schema 와 제목 key 를 같이 비교. 원복 RED 2 / 2 (`phase3-red-fix.txt` — Timeline 상태 글자 · 대상 제목 변경 뒤 표시). 수리 검증에서 게이트 `adr341OneMeaning` 이 캐시 비교의 `target?.titleField` 직접 읽기를 막아 읽기 함수 (`collectionTitleFieldOf`) 의 key 로 바꿨다 — HIGH 0, 닫힘. LOW 1 — 표본 일정의 서명이 색 필드의 선택지를 키로 갖지 않아 선택지 색만 고치면 다시 읽지 않던 것은 서명에 선택지 목록을 넣어 같이 고쳤다 (한 줄). 회귀: shared `src/collections` · `src/catalog/runtime` 984 (실패 1 = `adr336ScheduleBaseline`, HEAD 에서도 실패) · builder adr341 · `panels/datatable` · `preview` 501 통과.
+
+### Phase 4 — 닫힘 2026-12-13 (G4 일부 — 숫자 형식 · 단위 · 집계 · Chart)
+
+**바뀐 것**
+
+- 읽기 모듈 `collections/fieldMeaning.ts` (사용자 결정 7 · 12 · 14): `unitFieldOf` · `unitStateOf` (로컬 — 수량이 있는 행들의 비어 있지 않은 단위가 정확히 하나이고 빈 단위 행 0 → `single`, 둘 이상 → `mixed`, 그 밖 `unknown`) · `unitStateFromServer` (동반 집계 `unitCount` · `unitMin` · `unitValues` + 같은 범위의 행 수 — `unitValues` = 행 수일 때만 `single`) · `unitStateFromTotals` (총계 객체의 단위 key — 빈 원소 `unknown`) · `fieldAggregateRefusal` (`forbidden` · `mixedUnits` · `unknownUnits` — 수를 접는 여섯 (합 · 평균 · 중앙값 · 최소 · 최대 · 범위) 만, 선택지 필드의 최소 · 최대는 순서로 허용) · `fieldAggregateDisplay` (거절 문구 · 필드 형식 + 단위) · `fieldOrderedAggregate` (선택지 순서의 최소 · 최대, 없는 값은 빼고 수를 낸다) · `fieldChartAggregateOf` · `chartFieldRuleOf`.
+- 묶음 행 · 합계 행 (C2 · C3 · C16 · C17): `catalog/runtime/aggregateCell.ts` 가 집계값에 필드 의미를 입힌다 — 로컬 (`tableGroupRows` · `catalogRowTotals`) · 서버 묶음 행 (`catalogServedAggregateValue` — 단위 동반 집계가 없으면 `unknown`) · 서버 총계 객체. Column 의 「Group aggregate」 가 비면 필드의 기본 집계를 읽는다 (`catalogTableStateRowSlices` — 작성한 Column 값 · `none` 이 이긴다, 필드의 금지는 작성값도 풀지 못한다). 선언 없는 표는 평가기 값 그대로 (`rows.fields` 는 의미가 선언된 schema 에만 실린다).
+- Chart (C6 · 사용자 결정 12): 중앙값을 묶음 집계에 추가 (`ChartBudgetAggregate` · `CHART_BUDGET_AGGREGATES` · `statOf` · 레이어 `reduce` · 패널 · i18n). resolver 가 측정값 필드의 규칙을 `dataFieldRules` (JSON 글자 목록 — 금지 · 단위 필드 key · 예산이 못 받는 기본) 로 싣고 `resolveChartModel` 한 곳 (`chart/fieldRules.ts`) 이 격자 칸 (측정값 × 범주 × 계열, `seriesCellRows` 로 칸의 행) 에서 행이 둘 이상 접힐 때 금지 · 단위 `mixed` · `unknown` 이면 설정 오류 (`measure.aggregate.forbidden` · `measure.unit.mixed` · `measure.unit.unknown`) 로 그리지 않는다. 필드 기본 집계가 합 · 평균 · 중앙값 · 최소 · 최대면 Chart 가 `budgetAggregate` 를 안 썼을 때 그것을 쓰고, 개수 등 그 밖은 예산이 실제로 범주를 접을 때만 `measure.aggregate.unsupported` 로 거절한다. Canvas · DOM 이 같은 모델 함수를 지난다.
+- 요소의 형식 (C4): 값이 필드 토큰 하나인 NumberField · LabeledValue 의 `formatOptions` 가 비면 필드의 `numberFormat` (`bindRowFormat`), 요소의 것이 override. Meter · ProgressBar · Slider 는 `value` 가 number 라 필드 토큰을 쓸 수 없어 대상이 아니다.
+
+**구현에서 정한 것 (사후 보고)**: 거절 안내는 Chart 의 기존 설정 오류 화면 (「Check chart settings」) 과 진단 문구를 쓴다 — 패널의 「데이터에서: <필드 집계>」 표기 · 전용 안내 문구는 그리지 않는다 (번역은 별도 주제). 필드의 `align` 기본 (숫자 오른쪽) 은 빠른 연결 (Phase 5) 이 열을 만들 때 쓴다 — 지금 있는 Column 에 소급하지 않는다 (HC6). 선택지 필드의 최소 · 최대가 빼는 「없는 값」 수의 표시는 하지 않았다 (값만 보인다).
+
+**검증**
+
+- 단위: shared `adr341Aggregates` 9 (단위 세 상태 로컬 · 서버 · 총계 반례 · 거절 · 표시 · 선택지 최소 · 최대 · Chart 대응 · 묶음 행 로컬 · 서버), rendering `adr341FieldRules` 9 (금지 · 같은 칸 두 행 거절 · 다른 칸 한 행씩 그림 · 선언 없음 불변 · 단위 · 예산), builder `adr341AggregateCells` 3 (Canvas 묶음 행 「3.3 kg」 · 「Mixed units」 · 금지 · 합계 행) · `adr341ShownValues` 에 요소 형식 1.
+- 원복 RED 7 / 7 → 판독 수리 뒤 10 / 10 (`phase4-red.txt` — 거절 전부 `undefined` · 단위 `unknown` → `single` · 필드 기본 집계 미적용 · Chart 칸 접기 검사 제거 · 예산 검사 제거 · 단위 섞임 검사 제거 · 요소 형식 미적용), 바이트 복원 확인. 처음 RED 하나는 방어가 둘이라 GREEN (거절을 평가기 쪽만 끔) — 거절 함수 전체로 바꿔 강화.
+- 회귀: shared `src` 4,148 중 이 변경 밖 실패만 (`componentRulesTable.static` · `adr344HelperDefinitions` · `adr336ScheduleBaseline` · `rangeCalendarSelection.static`), rendering `chart` 2,410 통과 (`adr211Overflow` 의 「잘못된 집계」 예시를 중앙값에서 `variance` 로), builder `catalogRuntime` · `panels` · `stores` · `preview` 9,078 중 이 변경 밖 실패만 (`adr319PreviewCost` · `s2C1EnumValues` · `panelStepReading.static`). 타입 검사 · `codex:preflight` 통과. HC2 대조군 (선언 없는 10,000 행) p95 정렬 4.69 · 묶기 1.45 ms (기준선 4.49 · 1.46 — 정렬 · 묶기 코드를 건드리지 않아 대조군 잡음 안).
+- live (Playwright, dev 5173 · ADR341 live 프로젝트): 단위 짝 수량 표를 Type 으로 묶으면 Canvas 묶음 행 = B 「3.3 kg」 · A 「Mixed units」, Preview DOM 도 같은 글자. Chart (금지 필드 · 같은 칸 두 행) 는 Preview 에 「Check chart settings」, 한 행을 다른 계열로 옮기면 막대를 그린다. 실행 오류 0. live 노드 · collection 은 삭제 명령으로 정리.
+
+**Phase 4 판독 (reviewer 1 회 + 수리 검증 1 회)**: HIGH 1 — 표 상태 (정렬 · 검색 · 열 필터 · 메뉴 묶기) 가 있는 표에서 resolver 가 `fields` 를 행이 읽히기 전의 `rowSet` 에서 읽어 늘 비었다: 필드의 기본 집계 · 금지 · 단위 판정이 전부 빠지고 맨 합이 나왔다 (Preview 의 표 상태 경로 — 로컬 묶음 행 · 합계 행 · 서버 묶음 행 · 서버 총계 넷). 수리: 문서의 collection schema 에서 직접 읽는다 (`bindingFields`), 상태 있는 표 반례 2건 추가. MEDIUM 3 — (a) 작성한 Column 「None」 이 세션 쪽 `tableColumns` 에서 지워져 필드 기본 집계가 요청에 실렸다 → 「None」 을 유지하고 소비자가 거른다, (b) Chart 예산 접기가 금지 측정값도 접었다 → 예산이 범주를 접을 때 (집계 · 기타 · 창 집계) 금지는 Chart 의 Aggregate 작성과 무관하게 거절, (c) Chart 레이어 값 필드에 규칙이 안 실렸다 → resolver 가 레이어 `value` 도 싣고 범주별 행을 같은 검사로. 원복 RED 10 / 10 (`phase4-red.txt` — 새 3행: 상태 경로 schema 미적용 · 예산 금지 검사 제거 · 레이어 검사 제거), 바이트 복원 확인. 수리 검증 HIGH 0 · 닫힘. LOW deferred: 「기타」 묶음 (늘 합) 에서도 대응 없는 기본 집계를 거절해 Aggregate 선택 안내가 한 번 더 나옴 · 레이어 필드의 기본 집계가 Chart 예산 집계를 고를 수 있음 (첫 측정값이 계열이면 계열이 먼저) · 레이어 `value` 가 `#id` 참조일 때 규칙 해석은 `metric` 과 같은 방식 (확인 안 함) · 서버가 묶는 단위 짝 수량은 `unitStates` 요청 모양이 ADR-342 소유라 아직 싣지 않아 늘 「Unit unknown」 (수를 숨기는 쪽, 상한 안 전량 로드 → 로컬 판정도 ADR-342 와 함께) · 선택지 최소 · 최대의 「없는 값」 수 표시.
+
+### Phase 5 — 닫힘 2026-12-13 (G4 — Table 읽기 · 표시 범위)
+
+**바뀐 것** (사용자 결정 6 · 10 · 11 · 13 = 권장안)
+
+- 선택지 정렬 (C12): `fieldOptionSortOf` 가 값 → 선택지 순위 (없는 값은 선택지 뒤 · 빈 값은 `NaN` — 정렬의 「빈 값」 자리) 와 순서 이름 (`key` — 선택지 값 목록) 을 준다. `ViewSortKey.order` 를 `viewSortOrder` 가 읽고 (`ranksOf` — 키 순서가 바뀌면 캐시된 순위를 다시 쓰지 않는다), 보기의 정렬 (`viewRowsOrder` — `viewRunSchema` 가 필드의 `order` 를 싣는다) 과 표 상태의 정렬 (`sortedRowOrder` — signature 에 순서 이름) 이 같이 쓴다. 묶음 순서 (C2): `CatalogRowGroups.orders` — 선택지 필드로 묶으면 묶음이 선택지 순서, 선택지에 없는 값 · 빈 값은 뒤.
+- 후보 값 (C14): 선택지 필드의 열 필터 · 필터 바 후보 = 선택지 전부 (순서 · 라벨 · 비활성 표식, 불러온 행에 없는 선택지는 수 0, 선택지에 없는 저장값은 뒤에 그대로) — `CatalogTableFacet.ordered` 면 대화상자가 지역 정렬을 하지 않고 라벨로 보인다 · 검색한다. 선택지 필드는 서버 후보 (`server`) 를 묻지 않는다 (선택지가 후보의 전부).
+- 필터 바 (C15 · 사용자 결정 11): 기본 목록 = 필터 후보 (숨김 · 감사 필드가 빠진다), 작성자가 켠 필드는 새 prop `shownFields` (ADR-320 의 확장 — 후보가 아닌 필드를 켠 것만 적는다), 끈 후보는 `hiddenFields`. 선언 없는 표는 모든 필드 그대로 (HC6). 패널 체크박스가 두 목록을 나눠 쓴다.
+- 붙여넣기 · 편집 쓰기 (C19 · 사용자 결정 13): `editTableCells` 가 필드를 읽는다 — 선택지 필드는 붙인 글자를 값 → 라벨 순서로 선택지로 (`fieldOptionOfText`), 두 선택지를 가리키면 `ambiguousOption` · 없으면 `notAChoice` · 비활성이면 `inactiveOption` 으로 건너뛰고 센다, 감사 · 계산 열은 `notEditable`.
+- `DataBindingRef.options` (§5.3): 「이 연결의 행은 그 필드의 선택지」 — 문서 검증 (`data:field:` id · `key` · `view` · `viewId` 와 함께 쓰지 않는다 — `OPTIONS_WITH_KEY_OR_VIEW`), `catalogBoundRows` 가 활성 선택지를 `{ value, label, tone, color }` 행 (key = value) 으로 만들어 같은 행 파이프라인에 태운다, 값 ↔ ref 변환 · 코드 보기 coverage 한 줄, Binding 패널의 「행 = 선택지 필드」 (Select · ComboBox · RadioGroup · CheckboxGroup · ListBox · TagGroup).
+- 편집 칸 입력기 (C18): `catalogColumnEditorOf` — 선택지 필드 (단일 값) = Select (`binding.options` 로 선택지에 연결, 한 명령), 숫자 = NumberField, 나머지 = TextField (`tableColumnSource` — 열이 보이는 collection · 필드).
+- 「Cell display」 (§5.4): 새 명령 `setTableColumnDisplay` · 읽기 `tableColumnDisplay` — 열의 칸 = 글자 · StatusLight · Badge (노드의 글자 · `variant` = 필드 토큰), Column 의 Property 탭 「칸 표시」 선택 (편집 가능 열 · 섞인 칸에는 안 낸다).
+- 빠른 연결 (C20) · 상세 행 (C21): 필드의 표시 범위가 열을 정한다 — 숨김 = 열 없음, 상세에만 · 감사 = 숨은 열 (`TableColumnSpec.hidden` → `defaultHidden`, 사용자 결정 10), 등급 · 색이 있는 선택지 = StatusLight 칸 (`TableColumnSpec.display`, 사용자 결정 6). 새 상세 행의 칸은 상세에만 필드를 「라벨: {key}」 로 가진다.
+
+**구현에서 정한 것 (사후 보고)**: 조건 종류 (`viewFieldKind` — 선택지 · 코드형의 기본 비교) 는 닫힌 종류 어휘에 걸린 패널 사용처가 30 곳 가까이라 바꾸지 않았다 — 선택지 필드의 후보 목록이 같은 일을 하고 (「다음 중 하나」 는 이미 글자 종류의 비교다), 기본 비교를 바꾸는 일은 Phase 6 의 Code 보기 · AI 와 같이 본다. 필드 피커 · 열 선택 메뉴의 숨김 필드 접힘 (C22) 은 하지 않았다 (표시만 — 동작 영향 0). 선택지 필드 선택 배열 (`array`) 의 편집 칸은 TextField 그대로.
+
+**검증**
+
+- 단위: shared `adr341Choices` 10 (선택지 정렬 오름 · 내림 · 순서 키 · 선언 없음 · options 행 · 선택지 없는 필드 · 묶음 순서 · 필터 바 기본), builder `adr341AggregateCells` 12 (편집 칸 입력기 셋 · Cell display 왕복 · 빠른 연결 열 · 상세 행 글자 포함), preview `adr341ChoicePaste` 2 (붙여넣기 · 후보 값).
+- 원복 RED 9 / 9 (`phase5-red.txt` — 선택지 순위 무시 · options 연결 끔 · 묶음 순서 끔 · 필터 바 기본 전부 · 비활성 허용 · 후보 정렬 표식 제거 · 숫자 입력기 끔 · 상세 글자 끔 · 숨은 열 끔), 바이트 복원 확인.
+- 성능 (HC2 · `phase5-bench.md`): 10,000 행 정렬 p95 control 4.56 · choice 4.60 ms, 묶기 1.42 · 1.43 ms — 선택지 팔이 대조군보다 +0.04 ms (한 프레임 16 ms 안).
+- 회귀: shared `src` 4,159 중 이 변경 밖 실패만 (`componentRulesTable.static` · `adr344HelperDefinitions` · `adr336ScheduleBaseline` · `rangeCalendarSelection.static`), rendering `chart` 2,412 통과, 타입 검사 · `codex:preflight` 통과 (포맷 대상 하나가 다른 세션 파일이라 같이 정리).
+- live (Playwright, dev 5173): 선택지 필드 표 (Working · Open · Done = B · A · C) 를 Preview 에서 「Status」 머리글로 정렬하면 오름차순 = Working · Open · Open · Done (글자순이면 Done · Open · Working), 내림차순은 반대, 같은 필드에 `options` 로 연결한 Select 의 항목 = Working · Open · Done. 실행 오류 0, live 노드는 삭제 명령으로 정리.
+
+**Phase 5 판독 (reviewer 1 회 + 수리 검증 1 회)**: HIGH 0. MEDIUM 3 수리 — (a) 정렬로 이미 선택지 순서 + 방향이 정해진 묶은 열을 묶음 순서가 다시 오름차순으로 정렬했다 → 묶은 열에 정렬 항목이 있으면 `orders` 를 싣지 않는다, (b) 편집 칸 Select 의 항목에 지금 값인 비활성 선택지가 빠졌다 (사용자 결정 8 「지금 값이 비활성이면 그것도」) → 선택지 연결의 행에 비활성도 두고 `disabledKeys` 로 막는다 (지금 값은 라벨로 보이고 새로 고를 수는 없다), (c) 필터 바 토글이 한쪽 목록만 써 예전 문서의 `hiddenFields` 와 부딪쳤다 → 저장된 두 목록을 그대로 읽어 그 필드 하나만 고치고 한 `setFields` 로 쓴다. 수리 검증에서 HIGH 1 — (b) 의 수리가 RadioGroup · CheckboxGroup 에서 비활성 선택지를 새로 고를 수 있게 했다 (두 종류는 `disabledKeys` 대상이 아니다) → 선택지 연결 (`options`) 은 `disabledKeys` 를 받는 목록 (`CATALOG_DATA_DISABLED_TYPES`) 에만 둘 수 있게 문서 검증 (`OPTIONS_TYPE_UNSUPPORTED`) 과 패널 (Select · ComboBox · ListBox · TagGroup) 이 막는다, 시험 2건 · 원복 RED 확인. 닫힘 (수리 HIGH 는 시험 + RED 로 닫고 다시 판독하지 않는다 — 수리 검증 1회 상한). 원복 RED 11 / 11 (`phase5-red.txt` — 새 2행: 정렬 위 묶음 순서 · 비활성 막지 않음) + 종류 검사 1. LOW deferred: 선택지 연결 행 배열이 호출마다 새로 만들어져 행 배열 기준 캐시가 맞지 않음 (선택지 100 개 이하) · 세션 서버 보기 묶기가 `options` 바인딩을 「보기 없는 바인딩」 으로 셀 수 있음 (미확인) · Cell display 의 칸 글자에 토큰이 둘 이상이면 `variant` 가 풀리지 않음 · 채우기 손잡이가 비활성 값을 건너뛸 때 알림이 수로만 나옴 · `pagesDefaultView` 는 `options` 를 보지 않음 · 계산 필드 쓰기 거절 사유 이름이 `computed` → `notEditable` (결과 같음).
+
+### Phase 6 — 닫힘 2026-12-13 (G5 — 가져오기 · AI 도구 · Code 보기 · live 종결)
+
+**바뀐 것** (사용자 결정 9 = 권장안)
+
+- OpenAPI `enum` (`schemaImport.ts` `enumOptions`): 최종 `type` 이 string · number 인 속성의 값 목록이 선택지 후보가 된다 — 값은 문서 순서 (중복은 첫 번째만 · `null` 은 값이 아니다), 라벨은 `x-enum-descriptions` → `x-enum-varnames` (값과 같으면 두지 않고, 다른 선택지의 값이거나 다른 활성 선택지의 라벨과 겹치면 겹친 선택지의 라벨만 뺀다 — 결정 13), 등급은 `suggestOptionTone` 의 제안. 열의 `options` (기본 선택) 와 후보 (`ColumnChoice.options` — 「일반 글자」 를 고르면 빠진다) 둘 다에 실려 미리보기 열 표 (`ColumnIntakeTable`) 가 「String · Choices (3)」 으로 보이고, `columnsToSchema` 가 저장 필드에 싣는다 (하위 필드는 `childFields`). 값 둘의 `Y` / `N` 은 참 · 거짓 후보가 먼저고 선택지는 그다음 후보 (기본 선택 아님). 선택지로 못 만드는 `enum` (100 초과 · 값 종류가 섞임 · 비어 있음 · 날짜 형식) 은 지금처럼 보고. 범위 · `pattern` · 길이는 보고만.
+- AI 도구: `fieldMeaningOf` (`fieldMeaning.ts` — 선언한 의미 키만 그대로, 없으면 `{}`) 를 `get_collection` 의 필드에 펼치고 표의 제목 필드 (`collectionTitleFieldOf`) 를 싣는다 (선택지는 상한 100 이 응답 상한). 표 생성 spec (`tableSpec.ts`) 이 `options` (값 · 라벨 · 등급 — 값 타입 · 중복 · 라벨 겹침을 문서 검증의 함수로) · `numberFormat` (`catalogNumberFormatFits`) · `role: "identifier"` 를 선택 항목으로 받고, 선택지가 있는 필드의 샘플 행은 그 값에서 고른다 (숫자는 숫자로) — 생성기가 곧 검증기. AI 의 쓰기 길 (`propose_data_change`) 은 Phase 1 의 zod 가 이미 받는다.
+- Code 보기: 필드 정의는 `fields` 목록에 그대로 나가고 (Phase 1), 선택지에 연결한 목록 (`binding.options`) 은 그 필드의 선택지를 `[{value, label, tone, color, inactive}, …]` 배열 리터럴로 쓰고 `item.value` 가 키 · `item.label` 이 이름, 비활성은 `isDisabled={item.inactive}`.
+- HC1: 정의를 읽고 쓰고 보이는 쪽 열 파일이 AI 서비스를 import 하지 않는다 (정적 게이트 `adr341NoAi.static`). 게이트 `adr341OneMeaning.static` 의 저장값 목록에 `tableSpec.ts` 를 더했다 (새 테이블의 값을 쓰는 파일).
+- 규칙 문서: `data-interaction.md` §4 한 항목 (크기 상한에 맞춰 Pages 항목의 상세를 reference 로 옮김) · `collection-store.md` 「필드 의미 정의」 · 로컬 메모리.
+
+**검증**
+
+- 단위: builder `adr341EnumImport` 17 (3.0 · 3.1 — 글자 · 숫자 · `Y` / `N` · null · 라벨 · 겹침 · 100 / 101 · 섞인 값 · 날짜 형식 열과 하위 필드 · 범위 · pattern 보고), `adr341AiMeaning` 15 (get_collection 의 정의 · 선언 없는 키 0 · 100 선택지 · spec 의 샘플 행 · 스키마 변환이 문서 검증을 통과 · 거절 10), preview `adr341CodeViewOptions` 1, shared `adr341NoAi.static` 10, 기존 `schemaImport` 두 기대값 (참 · 거짓 후보 뒤에 선택지 후보).
+- 원복 RED 15 / 15 (`phase6-red.txt` — 선택지 기본 선택 끔 · 100 초과도 선택지 · 겹치는 라벨 유지 · varnames 우선 · 저장에서 options 누락 · 후보 선택이 안 먹음 · get_collection 정의 누락 · 읽기 함수가 선택지 누락 · spec 샘플이 선택지 무시 · 숫자 선택지를 글자로 · Code 보기 선택지 행 끔 · 비활성 항목 활성 · 날짜 형식 `enum` 이 선택지 · spec `numberFormat` 이 문서보다 넓음 · 라벨을 전부 지움), 바이트 복원 확인.
+- 회귀: builder `src/builder` · `src/services` · `src/preview` 11,574 중 이 변경 밖 실패 4 (`adr319PreviewCost` · `s2C1EnumValues` · `actionIcons.static` · `panelStepReading.static`), shared `collections` · `codeView` 통과, 타입 검사 · `codex:preflight` · `docs:stale-symbols` 통과. 어휘 게이트 (`sharedActionVocabulary.static`) 가 Phase 5 의 「칸 표시」 글자 (「글자」 — 다른 곳은 「텍스트」) 를 잡아 「텍스트」 로 고쳤다.
+- live: 본문 「Live Exercise」 (가져오기 미리보기 · 저장된 선택지 · Table · GridList 의 Canvas · Preview 라벨 · 라벨 · 순서 수정 전파 · 요소 형식 override 와 지움 · 실행 오류 0).
+
+**Phase 6 판독 (reviewer 1 회 + 수리 검증 1 회)**: HIGH 1 수리 — 날짜 형식 (`format: date` · `date-time` · `time`) 의 글자 `enum` 에 선택지가 붙어 문서 검증 (`FIELD_OPTIONS_TYPE_MISMATCH`) 이 표 생성 전체를 거절 (하위 필드는 미리보기에 고를 칸이 없다) → 최종 `type` 이 string 일 때만 선택지 후보 · `Y` / `N` 후보 (보고 유지). MEDIUM 1 수리 — AI spec 의 `numberFormat` 이 문서 검증보다 넓어 통과한 spec 이 저장에서 거절 → `superRefine` 이 같은 판정 함수 호출. LOW 수리 — 겹치는 라벨 하나가 모든 라벨을 지웠다 → 겹친 선택지만. 수리 검증: HIGH 0 · MEDIUM 0 (OpenAPI 3.0 · 3.1 의 type 배열 · nested · array items 30 입력을 문서 검증에 통과시켜 거절 0). 수리 검증 중에 원복 RED 를 돌려 판독 중인 파일이 잠깐 바뀌었으나 결과는 수리 후 파일 기준이다 (RED 스크립트는 바이트 복원).
+
+**LOW deferred (production 재현 없음)**: email · url format 과 선택지의 동시 선언이 경로마다 다르다 (문서 검증은 허용 · AI spec 은 금지 · 미리보기는 후보를 다시 고르면 format 이 빠진다). 선택지의 「누락 값 수」 표시 · 조건 종류 (선택지 · 코드형의 기본 비교) · 필드 피커의 숨김 필드 접힘 (C22) · 서버가 묶은 집계의 `unitStates` 요청 모양 (ADR-342) · Chart 의 거절 전용 안내 문구. G5 의 「한 화면에 다섯 곳 동시 대조」 는 Phase 별 live 로 나눠 본 것으로 갈음했다 (본문 Live Exercise 의 「확인하지 못한 것」).

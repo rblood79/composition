@@ -244,6 +244,10 @@ export type ChartValueLocale = "en-US" | "ko-KR";
 export type ChartPercentUnit = "ratio" | "percentagePoints";
 
 export type ChartDiagnosticCode =
+  | "measure.aggregate.forbidden"
+  | "measure.aggregate.unsupported"
+  | "measure.unit.mixed"
+  | "measure.unit.unknown"
   | "dataMode.invalid"
   | "valueFields.invalid"
   | "valueFields.empty"
@@ -450,6 +454,13 @@ export interface ChartProps {
   budgetAxis?: ChartBudgetAxis;
   /** others 합산 범주의 표시 라벨 (기본 영문 상수 `"Other"`). */
   budgetOthersLabel?: string;
+  /**
+   * ADR-341 Phase 4 — what the data fields say of folding their values (the resolver writes them from the
+   * collection's schema; each entry a JSON text `{ key, blocked?, unitKey?, budget? }`): a blocked field · a
+   * unit that is mixed or unknown refuses the grid cell that folds two rows, a field whose default aggregate
+   * the budget cannot take refuses the aggregate it would apply. Absent = nothing declared (HC6).
+   */
+  dataFieldRules?: readonly string[];
 
   // ── ADR-215 — 시리즈 팔레트 선택. 미설정 = `categorical`. seriesConfig.colorToken 순번은 그대로다.
   palette?: ChartPalette;
@@ -927,7 +938,7 @@ export type ChartDimensionScale = "category" | "time";
 export type ChartBudgetOverflow =
   "auto" | "window" | "aggregate" | "extrema" | "others";
 /** ADR-211 §2.4 — bucket 집계 통계. `mean` 은 bucket 안 **범주 값** 의 평균이다. */
-export type ChartBudgetAggregate = "sum" | "mean" | "max" | "min";
+export type ChartBudgetAggregate = "sum" | "mean" | "median" | "max" | "min";
 /** ADR-211 §2.3 — 범주 축 종류. */
 export type ChartBudgetAxis = "auto" | "category" | "ordinal";
 

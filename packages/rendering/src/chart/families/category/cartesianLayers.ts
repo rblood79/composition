@@ -15,7 +15,7 @@
  * - 범주 레이어는 범주 대상 (띠) 의 줄, 점 레이어는 점마다 자기 대상 (`<id>:pt-<i>`).
  */
 import { buildAxes } from "../../axes";
-import { CHART_OTHERS_COLOR_INDEX } from "../../budget";
+import { CHART_OTHERS_COLOR_INDEX, medianOfNumbers } from "../../budget";
 import { curveCommands, toScreen } from "../../curves";
 import { boundsOfPoints } from "../../geometry";
 import { withChartPropMetrics } from "../../computeChartScene";
@@ -131,6 +131,7 @@ function reduce(values: readonly number[], aggregate: string): number {
   if (values.length === 1) return values[0]!;
   if (aggregate === "max") return Math.max(...values);
   if (aggregate === "min") return Math.min(...values);
+  if (aggregate === "median") return medianOfNumbers(values);
   const sum = values.reduce((a, b) => a + b, 0);
   return aggregate === "mean" ? sum / values.length : sum;
 }

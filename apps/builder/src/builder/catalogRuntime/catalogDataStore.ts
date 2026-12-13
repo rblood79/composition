@@ -90,6 +90,7 @@ export function toCollectionEntry(
     mockData: table.mockData,
     useMockData: table.useMockData,
     ...(table.keyField !== undefined ? { keyField: table.keyField } : {}),
+    ...(table.titleField !== undefined ? { titleField: table.titleField } : {}),
     ...(table.executionPolicy
       ? { executionPolicy: table.executionPolicy }
       : {}),

@@ -3084,6 +3084,8 @@ const CHART_PRESENTATION_KEYS = [
   "selectionMode",
   "defaultSelectedKeys",
   "dataKeys",
+  // ADR-341 Phase 4 — what the data fields say of folding (a refused cell · aggregate).
+  "dataFieldRules",
   // ADR-327 Phase 2-d — 숨김 기본값 (숨긴 범례 항목은 격자에서 빠지고 범례에 흐리게 남는다).
   "defaultHiddenSeries",
 ] as const;

@@ -99,6 +99,7 @@ export function fromCollectionEntry(
     ...(runtime ? { runtimeData: runtime } : {}),
     useMockData: entry.useMockData,
     ...(entry.keyField !== undefined ? { keyField: entry.keyField } : {}),
+    ...(entry.titleField !== undefined ? { titleField: entry.titleField } : {}),
     ...(entry.executionPolicy
       ? { executionPolicy: { ...entry.executionPolicy } }
       : {}),

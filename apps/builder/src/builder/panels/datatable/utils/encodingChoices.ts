@@ -4,12 +4,15 @@
  * 목록을 쓴다. 순수 함수.
  */
 import type { FieldEncoding } from "../../../../../../../packages/shared/src/collections/intake/encoding";
+import type { FieldOption } from "../../../../../../../packages/shared/src/catalog/document/types";
 import type { DataFieldType } from "../../../../types/builder/data.types";
 
-/** 열 하나의 선택 — 타입과 (있으면) 값 표현. */
+/** 열 하나의 선택 — 타입과 (있으면) 값 표현 또는 선택지 목록 (ADR-341 — OpenAPI `enum`). */
 export interface ColumnChoice {
   type: DataFieldType;
   encoding?: FieldEncoding;
+  /** 선택지 후보 — 값 표현과 함께 갖지 않는다. */
+  options?: FieldOption[];
 }
 
 /** 알려진 참 · 거짓 짝 (감지 후보 · 팝오버 선택지). */
@@ -48,6 +51,8 @@ export const ENCODING_PRESETS: readonly ColumnChoice[] = [
 /** 선택의 id — Select 의 key (같은 선택 = 같은 id). */
 export function choiceId(choice: ColumnChoice): string {
   const encoding = choice.encoding;
+  if (choice.options)
+    return `${choice.type}:options:${choice.options.map((o) => JSON.stringify(o.value)).join(",")}`;
   if (!encoding) return choice.type;
   switch (encoding.kind) {
     case "flag":
@@ -69,7 +74,11 @@ type Translate = (
 
 /** 선택의 표시 이름 — 타입 이름 (값 표현이 있으면 「· 표기 예」). */
 export function choiceLabel(choice: ColumnChoice, dt: Translate): string {
-  const type = dt(`types.${choice.type === "array" ? "json" : choice.type === "object" ? "json" : choice.type}`);
+  const type = dt(
+    `types.${choice.type === "array" ? "json" : choice.type === "object" ? "json" : choice.type}`,
+  );
+  if (choice.options)
+    return `${type} · ${dt("notation.options", { count: choice.options.length })}`;
   const encoding = choice.encoding;
   if (!encoding) return type;
   return `${type} · ${notationLabel(encoding, dt)}`;

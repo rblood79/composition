@@ -1243,6 +1243,7 @@ export interface TranslationKeys {
     budgetAggregate: string;
     aggregateSum: string;
     aggregateMean: string;
+    aggregateMedian: string;
     aggregateMax: string;
     aggregateMin: string;
     budgetAxis: string;

@@ -4,6 +4,7 @@
  * 참조는 `collectionId` 우선 · `name` fallback (152 `resolveBoundCollection` 과 같은
  * 순서). `sampleRows` 는 0..5 로 고정한다 — 행 전량을 모델에 싣는 tool 은 없다 (I7).
  */
+import { collectionTitleFieldOf, fieldMeaningOf } from "@composition/shared";
 import type {
   ToolExecutionResult,
   ToolExecutor,
@@ -12,7 +13,10 @@ import {
   summarizeCollections,
   visibleRowCount,
 } from "../data/collectionReadModel";
-import { findCollection, getDataToolReadModel } from "../data/dataToolReadModel";
+import {
+  findCollection,
+  getDataToolReadModel,
+} from "../data/dataToolReadModel";
 import { readFormat } from "./listCollections";
 
 export const SAMPLE_ROWS_MAX = 5;
@@ -54,6 +58,7 @@ export const getCollectionTool: ToolExecutor = {
         ? (table.mockData ?? [])
         : (table.runtimeData ?? []);
       const [summary] = summarizeCollections([table], usage);
+      const titleField = collectionTitleFieldOf(table);
 
       return {
         success: true,
@@ -72,7 +77,10 @@ export const getCollectionTool: ToolExecutor = {
             ...(field.defaultValue !== undefined
               ? { defaultValue: field.defaultValue }
               : {}),
+            // ADR-341 — the field's declared meaning (choices · format · unit · aggregate · role · visibility).
+            ...fieldMeaningOf(field),
           })),
+          ...(titleField ? { titleField: titleField.key } : {}),
           sample:
             readFormat(args) === "concise"
               ? rows.slice(0, clampSampleRows(args.sampleRows))

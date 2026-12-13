@@ -8,6 +8,8 @@
  */
 
 export * from "./cellValue";
+export * from "./fieldMeaning";
+export * from "./optionToneWords";
 export * from "./fieldTemplate";
 export * from "./fieldTemplateStorage";
 export * from "./rowTemplateBindableProps";

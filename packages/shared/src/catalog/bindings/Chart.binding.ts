@@ -1714,6 +1714,7 @@ export const chartBinding: PrimitiveBinding = {
         options: [
           { value: "sum", label: "Sum" },
           { value: "mean", label: "Mean" },
+          { value: "median", label: "Median" },
           { value: "max", label: "Maximum" },
           { value: "min", label: "Minimum" },
         ],
@@ -1809,6 +1810,12 @@ export const chartBinding: PrimitiveBinding = {
       dataKeys: {
         kind: "string-array",
         label: "Row Keys",
+        section: "collection",
+        editorHidden: true,
+      },
+      dataFieldRules: {
+        kind: "string-array",
+        label: "Field Rules",
         section: "collection",
         editorHidden: true,
       },

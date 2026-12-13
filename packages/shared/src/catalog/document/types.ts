@@ -267,9 +267,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      자기 library 노드 (`NodeEntry.textsOf`) 를 갖고 번역이 있는 글자를 비워 둔다 — 비운 글자는 사이트
  *      언어의 library 글자로 보이고, 사용자가 쓴 글자는 그대로 남는다. 분리한 컴포넌트의 안쪽 Text 처럼
  *      글자가 다른 prop 에서 온 곳은 prop → library 글자 표로 적는다. 옛 101 문서는 변환 없이 거절한다.
+ * 103 — ADR-341 Phase 1: 데이터 필드 의미 정의 — `CollectionEntry.titleField` 와 필드의 `options` ·
+ *      `numberFormat` · `unit` · `aggregate` · `role` · `visibility` · `filterable` · `titleField`
+ *      (닫힌 키 목록 두 곳이 넓어진다). 옛 102 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 102 as const;
+export const LIBRARY_CONTRACT_VERSION = 103 as const;
 
 export type EntryKind =
   | "project"
@@ -862,6 +865,12 @@ export interface DataBindingRef {
   viewId?: EntryId<"view">;
   /** ADR-284 — the binding's built-in view (unnamed) over `collectionId`; never with `viewId`. */
   view?: ViewQuery;
+  /**
+   * ADR-341 Decision 4 — 「this connection's rows are the field's choices」: a choice field of
+   * `collectionId` whose active choices are the rows (`{ value, label, tone, color }`, key = value) —
+   * a Select · ComboBox · RadioGroup · ListBox · TagGroup lists them. Never with `key` · `view` · `viewId`.
+   */
+  options?: DataFieldId;
 }
 
 /**
@@ -1863,7 +1872,69 @@ export interface CatalogDataField {
    * entries read with it and outgoing values are written back with it. Absent = the JSON value as is.
    */
   encoding?: FieldEncoding;
+  /**
+   * ADR-341 Decision 4 — a closed value set on a `string` · `number` field (an `array` field = many
+   * values). The type stays; the Data panel shows it as 「선택지」 (사용자 결정 1). Order = the
+   * array's order, at most `FIELD_OPTION_LIMIT` (사용자 결정 4).
+   */
+  options?: readonly FieldOption[];
+  /** ADR-341 Decision 6 — a `number` field's display format (the elements' `numberFormat` value). */
+  numberFormat?: NumberFormatValue;
+  /** ADR-341 Decision 6 — a `number` field's unit: fixed text or the same row's unit field (by id). */
+  unit?: FieldUnit;
+  /** ADR-341 Decision 6 — the default aggregate, or `"none"` = numeric aggregates refused. */
+  aggregate?: FieldAggregate;
+  /** ADR-341 Decision 6 — `identifier` (a code-like `string`) · `audit` (a server-written column). */
+  role?: FieldRole;
+  /** ADR-341 Decision 7 — where the field shows by default (absent = `list`). */
+  visibility?: FieldVisibility;
+  /** ADR-341 Decision 7 — a filter candidate (absent = from `visibility` · `role`). */
+  filterable?: boolean;
+  /**
+   * ADR-341 Decision 3 — an `object` · `array` field's title: the id of one of its `children`
+   * (`string` · `number`). Absent = `getItemLabel`'s order as before.
+   */
+  titleField?: string;
 }
+/** ADR-341 Decision 4 — the semantic grade S2 StatusLight and Badge both take (`accent` is not a state). */
+export type FieldOptionTone =
+  "neutral" | "informative" | "positive" | "notice" | "negative";
+/** ADR-341 사용자 결정 5 — S2 Badge's named colors (19). */
+export type FieldOptionColor =
+  | "gray"
+  | "red"
+  | "orange"
+  | "yellow"
+  | "chartreuse"
+  | "celery"
+  | "green"
+  | "seafoam"
+  | "cyan"
+  | "blue"
+  | "indigo"
+  | "purple"
+  | "fuchsia"
+  | "magenta"
+  | "pink"
+  | "turquoise"
+  | "brown"
+  | "cinnamon"
+  | "silver";
+/** ADR-341 Decision 4 — one choice: the stored value and how it shows. */
+export interface FieldOption {
+  /** The field type's JSON type, unique in the field. */
+  value: string | number;
+  /** Absent = the value is the label. */
+  label?: string;
+  tone?: FieldOptionTone;
+  color?: FieldOptionColor;
+  /** Kept for the rows that have it; left out of new input (instead of deleting). */
+  inactive?: boolean;
+}
+export type FieldUnit = { text: string } | { fieldId: string };
+export type FieldAggregate = Exclude<ViewAggregateFn, "applied"> | "none";
+export type FieldRole = "identifier" | "audit";
+export type FieldVisibility = "list" | "detail" | "hidden";
 /** ADR-286 Decision 1 — a collection's definition: its schema and the rows the author wrote. */
 export interface CollectionEntry {
   kind: "collection";
@@ -1879,6 +1950,11 @@ export interface CollectionEntry {
    * key reads a binding's `fieldMap.value` → this → the row's `id` · `key` · `value` → `row-N`.
    */
   keyField?: string;
+  /**
+   * ADR-341 Decision 3 — the field (its `id`) that names a row: reference cells · pickers · page
+   * titles · breadcrumbs read it. Absent = `collectionTitleFieldOf`'s guess.
+   */
+  titleField?: string;
   executionPolicy?: {
     mode: "auto" | "manual" | "interval";
     intervalSec?: number;

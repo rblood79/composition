@@ -134,7 +134,12 @@ export function useColumnFilterDraft(access: CatalogColumnFilterAccess) {
   // (In the values' order — numbers by value, the rest by the locale's; the empty one last.)
   const sorted = useMemo(() => {
     if (!usesCandidates) return [];
-    const values =
+    const values: readonly {
+      value: unknown;
+      count: number;
+      label?: string;
+      inactive?: boolean;
+    }[] =
       view?.kind === "boolean"
         ? [
             { value: true, count: NaN },
@@ -142,22 +147,26 @@ export function useColumnFilterDraft(access: CatalogColumnFilterAccess) {
           ]
         : (served.values ?? (facet?.server ? [] : (facet?.values ?? [])));
     const collator = filterValueCollator(locale);
-    return values
-      .map((item, index) => ({ ...item, id: String(index) }))
-      .sort((a, b) =>
-        isEmptyValue(a.value) || isEmptyValue(b.value)
-          ? Number(isEmptyValue(a.value)) - Number(isEmptyValue(b.value))
-          : typeof a.value === "number" && typeof b.value === "number"
-            ? a.value - b.value
-            : collator.compare(String(a.value), String(b.value)),
-      );
+    const numbered = values.map((item, index) => ({
+      ...item,
+      id: String(index),
+    }));
+    // (ADR-341 — a choice field's candidates stand in the choices' order.)
+    if (facet?.ordered && !served.values) return numbered;
+    return numbered.sort((a, b) =>
+      isEmptyValue(a.value) || isEmptyValue(b.value)
+        ? Number(isEmptyValue(a.value)) - Number(isEmptyValue(b.value))
+        : typeof a.value === "number" && typeof b.value === "number"
+          ? a.value - b.value
+          : collator.compare(String(a.value), String(b.value)),
+    );
   }, [usesCandidates, view?.kind, facet, served.values, locale]);
   const candidates = useMemo(() => {
     // (The server searched its own values.)
     const needle = facet?.server ? "" : search.trim().toLocaleLowerCase(locale);
     return needle
       ? sorted.filter((item) =>
-          candidateText(item.value, strings)
+          (item.label ?? candidateText(item.value, strings))
             .toLocaleLowerCase(locale)
             .includes(needle),
         )

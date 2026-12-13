@@ -436,6 +436,11 @@ export interface PropertyDataBinding {
    */
   path?: string;
   /**
+   * ADR-341 Decision 4 — 「rows are the choices of this field」 (a field id without its prefix): a Select ·
+   * ComboBox · RadioGroup · ListBox · TagGroup lists the field's active choices. Never with `key`.
+   */
+  options?: string;
+  /**
    * `useListData.getItem(key)` — 한 항목만: 리터럴 key 또는 `{{ }}` 템플릿 (`{{ params.id }}` · 변수).
    * 없으면 항목 전부. 컨테이너의 자손은 그 항목의 필드 (`{name}`) 를 읽는다.
    */

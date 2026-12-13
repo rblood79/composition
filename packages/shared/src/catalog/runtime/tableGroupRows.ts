@@ -14,7 +14,10 @@
  * a collapsed group costs one record however many rows it holds. The Builder's Canvas asks for
  * none (`CatalogRowGroups.closedChild`) — its closed group is one row.
  */
-import { viewAggregateOf } from "../../collections/view/evaluate";
+import {
+  catalogAggregateValue,
+  catalogServedAggregateValue,
+} from "./aggregateCell";
 import type { CatalogBoundRow } from "../resolution/resolver";
 import {
   CATALOG_GROUP_PLACEHOLDER_SUFFIX,
@@ -51,8 +54,13 @@ export function catalogServedGroupBoundRows(
       const key = catalogTableGroupKey(path);
       const open = !expanded || expanded.has(key);
       const values: Record<string, unknown> = {};
+      const rowsServed = Number(record[CATALOG_GROUP_ROW_COUNT]);
       for (const aggregate of groups.aggregates)
-        values[aggregate.key] = record[aggregate.key];
+        values[aggregate.key] = catalogServedAggregateValue(
+          aggregate,
+          record,
+          Number.isFinite(rowsServed) ? rowsServed : undefined,
+        );
       values[column] = value;
       const placeholder = [
         {
@@ -118,16 +126,26 @@ export function catalogGroupBoundRows(
       if (!group) byValue.set(id, (group = { value, rows: [] }));
       group.rows.push(row);
     }
-    return [...byValue.values()].map(({ value, rows: leaves }) => {
+    // (ADR-341 Decision 4 — a choice field's groups stand in the choices' order; the rest, as met.)
+    const rank = groups.orders?.[column];
+    const standing = [...byValue.values()];
+    if (rank)
+      standing.sort((a, b) => {
+        const x = rank(a.value);
+        const y = rank(b.value);
+        return x === y ? 0 : x !== x ? 1 : y !== y ? -1 : x - y;
+      });
+    return standing.map(({ value, rows: leaves }) => {
       const path = [...outer, value];
       const key = catalogTableGroupKey(path);
       const open = !expanded || expanded.has(key);
       const values: Record<string, unknown> = {};
       for (const aggregate of groups.aggregates)
-        values[aggregate.key] = viewAggregateOf(
-          aggregate.fn,
+        values[aggregate.key] = catalogAggregateValue(
+          aggregate,
           () => leaves.map((row) => row.values[aggregate.key]),
           leaves.length,
+          () => leaves.map((row) => row.values),
         );
       values[column] = value;
       const children = !open

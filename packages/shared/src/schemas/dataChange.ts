@@ -16,6 +16,23 @@
 import { z } from "zod";
 import { VARIABLE_DEF_TYPES } from "../state/variable.types";
 import type { FieldEncoding } from "../collections/intake/encoding";
+import type {
+  FieldAggregate,
+  FieldOption,
+  FieldOptionColor,
+  FieldOptionTone,
+  FieldRole,
+  FieldUnit,
+  FieldVisibility,
+  NumberFormatValue,
+} from "../catalog/document/types";
+import {
+  FIELD_AGGREGATES,
+  FIELD_OPTION_COLORS,
+  FIELD_OPTION_TONES,
+  FIELD_ROLES,
+  FIELD_VISIBILITIES,
+} from "../catalog/document/fieldMeaningValues";
 
 /**
  * The value types a field holds by itself (an AI table spec's choices) — the variables' types
@@ -94,7 +111,45 @@ export interface DataFieldShape {
   reference?: DataFieldReference;
   /** ADR-313 — how the source carries the field (`FieldEncodingSchema`). */
   encoding?: FieldEncoding;
+  /** ADR-341 — the field's meaning (`catalog/document/fieldMeaningValues.ts` checks it). */
+  options?: FieldOption[];
+  numberFormat?: NumberFormatValue;
+  unit?: FieldUnit;
+  aggregate?: FieldAggregate;
+  role?: FieldRole;
+  visibility?: FieldVisibility;
+  filterable?: boolean;
+  titleField?: string;
 }
+
+/**
+ * ADR-341 — the meaning keys' shapes. The closed sets and the cross-field checks are the document
+ * validation's (`fieldMeaningProblem`); this keeps the keys through the AI path (`z.object` drops
+ * unknown keys).
+ */
+const FieldOptionSchema = z.object({
+  value: z.union([z.string(), z.number()]),
+  label: z.string().optional(),
+  tone: z
+    .enum(FIELD_OPTION_TONES as [FieldOptionTone, ...FieldOptionTone[]])
+    .optional(),
+  color: z
+    .enum(FIELD_OPTION_COLORS as [FieldOptionColor, ...FieldOptionColor[]])
+    .optional(),
+  inactive: z.boolean().optional(),
+});
+const FieldUnitSchema = z.union([
+  z.object({ text: z.string().min(1) }),
+  z.object({ fieldId: z.string().min(1) }),
+]);
+const FieldAggregateSchema = z.enum(
+  FIELD_AGGREGATES as [FieldAggregate, ...FieldAggregate[]],
+);
+const FieldRoleSchema = z.enum(FIELD_ROLES as [FieldRole, ...FieldRole[]]);
+const FieldVisibilitySchema = z.enum(
+  FIELD_VISIBILITIES as [FieldVisibility, ...FieldVisibility[]],
+);
+const NumberFormatSchema = z.record(z.string(), z.unknown());
 
 export const DataFieldSchema: z.ZodType<DataFieldShape> = z.object({
   id: z.string().optional(),
@@ -109,6 +164,16 @@ export const DataFieldSchema: z.ZodType<DataFieldShape> = z.object({
   },
   reference: DataFieldReferenceSchema.optional(),
   encoding: FieldEncodingSchema.optional(),
+  options: z.array(FieldOptionSchema).optional(),
+  numberFormat: NumberFormatSchema.optional() as z.ZodType<
+    NumberFormatValue | undefined
+  >,
+  unit: FieldUnitSchema.optional(),
+  aggregate: FieldAggregateSchema.optional(),
+  role: FieldRoleSchema.optional(),
+  visibility: FieldVisibilitySchema.optional(),
+  filterable: z.boolean().optional(),
+  titleField: z.string().min(1).optional(),
 });
 
 /**
@@ -127,6 +192,14 @@ export const DataFieldPatchSchema = z.object({
   },
   reference: DataFieldReferenceSchema.nullable().optional(),
   encoding: FieldEncodingSchema.nullable().optional(),
+  options: z.array(FieldOptionSchema).nullable().optional(),
+  numberFormat: NumberFormatSchema.nullable().optional(),
+  unit: FieldUnitSchema.nullable().optional(),
+  aggregate: FieldAggregateSchema.nullable().optional(),
+  role: FieldRoleSchema.nullable().optional(),
+  visibility: FieldVisibilitySchema.nullable().optional(),
+  filterable: z.boolean().nullable().optional(),
+  titleField: z.string().min(1).nullable().optional(),
 });
 
 const RowSchema = z.record(z.string(), z.unknown());
@@ -237,6 +310,8 @@ export const DataOpSchema = z.discriminatedUnion("op", [
     source: SourceSchema.optional(),
     /** ADR-313 Decision 6 — the key field's id. */
     keyField: z.string().min(1).optional(),
+    /** ADR-341 Decision 3 — the title field's id. */
+    titleField: z.string().min(1).optional(),
   }),
   z.object({ op: z.literal("delete_collection"), ...collectionRef }),
   z.object({
@@ -247,6 +322,8 @@ export const DataOpSchema = z.discriminatedUnion("op", [
       description: z.string().nullable().optional(),
       /** ADR-313 Decision 6 — the key field's id (`null` clears it). */
       keyField: z.string().min(1).nullable().optional(),
+      /** ADR-341 Decision 3 — the title field's id (`null` = the guess). */
+      titleField: z.string().min(1).nullable().optional(),
     }),
   }),
   z.object({
@@ -261,6 +338,18 @@ export const DataOpSchema = z.discriminatedUnion("op", [
     fieldId: z.string().min(1),
     /** `key` 변경 = rename — 적용기가 행 (mockData · runtimeData) 도 같이 옮긴다. */
     patch: DataFieldPatchSchema,
+    /**
+     * ADR-341 Decision 4 — a choice's value changed (`from` → `to`): the applier rewrites the mock
+     * rows' values in the same command (an API row is the server's — untouched). The inverse swaps.
+     */
+    renameOptionValues: z
+      .array(
+        z.object({
+          from: z.union([z.string(), z.number()]),
+          to: z.union([z.string(), z.number()]),
+        }),
+      )
+      .optional(),
   }),
   z.object({
     op: z.literal("remove_field"),

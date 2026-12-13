@@ -304,7 +304,9 @@ describe("Decision 4 — a target that is not there · not here yet", () => {
       expect("team.name" in waiting[0]!.values).toBe(false);
     }
     expect(read([users()]).missingTargets).toBeUndefined();
-    expect(catalogMissingTargets(users() as never, [TEAMS as never])).toEqual({
+    expect(
+      catalogMissingTargets(users() as never, [TEAMS as never]),
+    ).toMatchObject({
       pages: 0,
       targets: 1,
     });

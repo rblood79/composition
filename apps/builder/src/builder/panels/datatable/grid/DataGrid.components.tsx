@@ -143,7 +143,8 @@ import { openRowFormTarget } from "./rowFormTarget";
 import { planFieldRename } from "../utils/fieldRename";
 
 import { FieldGlyph } from "../utils/FieldGlyph";
-import { resolveFieldType } from "../utils/fieldTypes";
+import { CHOICE_FIELD_TYPE, resolveFieldType } from "../utils/fieldTypes";
+import { fieldOptionsOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 
 import { parsePastedRows } from "../utils/pasteRows";
 
@@ -1529,7 +1530,10 @@ function ColumnHead({
   frozen,
   onToggleFreeze,
 }: ColumnHeadProps) {
-  const typeEntry = resolveFieldType(field.type);
+  // (ADR-341 사용자 결정 1 — a field with choices reads as 「Choice」.)
+  const typeEntry = fieldOptionsOf(field)
+    ? CHOICE_FIELD_TYPE
+    : resolveFieldType(field.type);
   // ADR-291 (사용자 결정 5) — a computed column's head names its formula (over field keys).
   const formulaEngine = useFormulaEngine(!!field.formula);
   const formulaText = useMemo(

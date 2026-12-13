@@ -36,6 +36,14 @@ export const filterBarBinding: PrimitiveBinding = {
         label: "Hidden fields",
         section: "content",
       },
+      // ADR-341 사용자 결정 11 — the fields the author turned on though they are no filter candidate
+      //   (a hidden · audit field). A composition extension (`d2Provenance.ts`).
+      shownFields: {
+        editorHidden: true,
+        kind: "string-array",
+        label: "Shown fields",
+        section: "content",
+      },
       fieldOrder: {
         editorHidden: true,
         kind: "string-array",

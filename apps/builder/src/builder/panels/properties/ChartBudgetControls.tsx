@@ -34,6 +34,7 @@ const OVERFLOWS: readonly ChartBudgetOverflow[] = [
 const AGGREGATES: readonly ChartBudgetAggregate[] = [
   "sum",
   "mean",
+  "median",
   "max",
   "min",
 ];
@@ -145,6 +146,7 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
   const aggregateLabel: Record<ChartBudgetAggregate, string> = {
     sum: t("chart.aggregateSum"),
     mean: t("chart.aggregateMean"),
+    median: t("chart.aggregateMedian"),
     max: t("chart.aggregateMax"),
     min: t("chart.aggregateMin"),
   };

@@ -435,6 +435,7 @@ const catalog: TranslationKeys = {
     budgetAggregate: "집계 통계",
     aggregateSum: "합계",
     aggregateMean: "평균",
+    aggregateMedian: "중앙값",
     aggregateMax: "최대",
     aggregateMin: "최소",
     budgetAxis: "범주 축",
@@ -2034,7 +2035,7 @@ const catalog: TranslationKeys = {
     listCollections:
       "프로젝트의 데이터 테이블(collection) 목록을 읽습니다 — id · 이름 · 필드 수 · 행 수 · 소스 · 사용처 수. 행은 싣지 않습니다 (get_collection 의 sampleRows). 바인딩·데이터 변경 전에 먼저 호출하세요.",
     getCollection:
-      "collection 1개의 스키마(필드 id · key · type · label · required) 와 샘플 행(최대 5) 을 읽습니다. propose_data_change 의 collectionId · fieldId 는 여기서 얻은 값을 그대로 씁니다.",
+      "collection 1개의 스키마(필드 id · key · type · label · required, 정의된 선택지 · 숫자 형식 · 단위 · 집계 · 역할 · 표시 범위, 표의 titleField) 와 샘플 행(최대 5) 을 읽습니다. propose_data_change 의 collectionId · fieldId 는 여기서 얻은 값을 그대로 씁니다.",
     listApiEndpoints:
       "프로젝트의 API endpoint 목록 — id · 이름 · method · url · 연결 테이블 · 마지막 실행 오류. 인증 값은 {{secret.KEY}} 로 가려집니다.",
     getApiEndpoint:
@@ -2622,6 +2623,8 @@ const catalog: TranslationKeys = {
     undo: "실행 취소",
   },
   datatable: {
+    bindingChoicesOf: "행 = 선택지 필드",
+    bindingChoicesNone: "표의 행",
     "batchSave.title": "저장",
     "batchSave.batch": "변경을 모아서 저장",
     "batchSave.none": "없음",
@@ -3243,6 +3246,10 @@ const catalog: TranslationKeys = {
     tableColumnChooserLabel: "열",
     tableTotalsRow: "합계 행",
     tableColumnEditable: "편집 가능",
+    tableColumnDisplay: "칸 표시",
+    tableColumnDisplayText: "텍스트",
+    tableColumnDisplayStatusLight: "상태 표시등",
+    tableColumnDisplayBadge: "배지",
     tableColumnEditLabel: "{column} 편집",
     tableDetailRow: "상세 행",
     tableRowPinsRefused:
@@ -4239,6 +4246,64 @@ const semanticLabels: Record<string, string> = {
   "datatable.fieldNotation": "값 표현",
   "datatable.fieldNotationNone": "JSON 값 그대로",
   "datatable.fieldKeyField": "key 필드",
+  // ADR-341 — a field's meaning (choices · format · role · where it shows).
+  "datatable.types.choice": "선택지",
+  "datatable.typeHints.choice": "정해진 목록의 값 — 라벨 · 등급 · 색",
+  "datatable.fieldSectionChoices": "선택지",
+  "datatable.fieldChoiceValue": "값",
+  "datatable.fieldChoiceLabel": "레이블",
+  "datatable.fieldChoiceTone": "등급",
+  "datatable.fieldChoiceToneNone": "없음",
+  "datatable.fieldChoiceColor": "색상",
+  "datatable.fieldChoiceColorNone": "등급 색",
+  "datatable.fieldChoiceMoveUp": "위로",
+  "datatable.fieldChoiceMoveDown": "아래로",
+  "datatable.fieldChoiceDeactivate": "비활성화",
+  "datatable.fieldChoiceActivate": "활성화",
+  "datatable.fieldChoiceRemove": "제거",
+  "datatable.fieldChoiceAdd": "선택지 추가",
+  "datatable.fieldChoiceAmbiguous":
+    "라벨이 다른 선택지의 값이나 활성 선택지의 라벨과 같습니다 — 붙인 글자가 두 선택지로 읽힙니다.",
+  "datatable.fieldChoiceDuplicate": "같은 값의 선택지가 있습니다.",
+  "datatable.fieldChoiceNotNumber": "숫자가 아닙니다.",
+  "datatable.fieldChoiceToReference": "참조 표로 만들기",
+  "datatable.fieldSectionFormat": "형식 · 집계",
+  "datatable.fieldNumberFormat": "숫자 형식",
+  "datatable.fieldUnit": "단위",
+  "datatable.fieldUnitNone": "없음",
+  "datatable.fieldUnitText": "고정 글자",
+  "datatable.fieldUnitTextValue": "단위 글자",
+  "datatable.fieldAggregate": "기본 집계",
+  "datatable.fieldAggregateUnset": "미설정",
+  "datatable.fieldAggregate.none": "수 집계 막기",
+  "datatable.fieldAggregate.count": "개수",
+  "datatable.fieldAggregate.sum": "합계",
+  "datatable.fieldAggregate.mean": "평균",
+  "datatable.fieldAggregate.median": "중앙값",
+  "datatable.fieldAggregate.min": "최소",
+  "datatable.fieldAggregate.max": "최대",
+  "datatable.fieldAggregate.extent": "범위",
+  "datatable.fieldAggregate.unique": "고유 값",
+  "datatable.fieldAggregate.uniqueCount": "고유 값 수",
+  "datatable.fieldAggregate.first": "처음 값",
+  "datatable.fieldAggregate.last": "끝 값",
+  "datatable.fieldTitleField": "제목 필드",
+  "datatable.fieldTitleFieldAuto": "제목 필드 · 자동",
+  "datatable.fieldObjectTitle": "제목 필드",
+  "datatable.fieldObjectTitleAuto": "자동: 지금 순서",
+  "datatable.fieldRole": "역할",
+  "datatable.fieldRoleNone": "없음",
+  "datatable.fieldRoleIdentifier": "코드형 글자",
+  "datatable.fieldRoleAudit": "감사 열 (서버가 씀)",
+  "datatable.fieldVisibility": "보이는 곳",
+  "datatable.fieldVisibility.list": "목록에 보임",
+  "datatable.fieldVisibility.detail": "상세에만",
+  "datatable.fieldVisibility.hidden": "숨김",
+  "datatable.fieldVisibilityNote":
+    "숨김은 보안이 아닙니다 — 응답에는 값이 그대로 있습니다.",
+  "datatable.fieldFilterable": "필터 후보",
+  "datatable.fieldFilterableOn": "예",
+  "datatable.fieldFilterableOff": "아니요",
   "datatable.types.string": "문자열",
   "datatable.types.number": "숫자",
   "datatable.types.boolean": "불리언",
@@ -4293,6 +4358,22 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "propertiesPanel.variantFromData": (args) =>
+    `데이터에서: ${String(args?.field ?? "")}`,
+  // ADR-341 — a field's meaning.
+  "datatable.fieldChoiceToneSuggested": (args) =>
+    `제안: ${String(args?.tone ?? "")}`,
+  "datatable.fieldChoiceActions": (args) => `${String(args?.label ?? "")} 동작`,
+  "datatable.fieldChoiceDefault": (args) => `선택지 ${String(args?.n ?? 1)}`,
+  "datatable.fieldChoiceLimit": (args) =>
+    `선택지는 ${String(args?.limit ?? 100)} 개까지입니다 — 더 많으면 참조 표로 만드세요.`,
+  "datatable.fieldChoiceTableName": (args) =>
+    `${String(args?.table ?? "")} ${String(args?.field ?? "")} 코드`,
+  "datatable.fieldUnitField": (args) => `필드: ${String(args?.key ?? "")}`,
+  "datatable.fieldVisibilityAuto": (args) =>
+    `자동: ${String(args?.value ?? "")}`,
+  "datatable.fieldFilterableAuto": (args) =>
+    `자동: ${String(args?.value ?? "")}`,
   "propertiesPanel.bindingPageItemOf": (args) =>
     `이 페이지의 항목 (:${String(args?.name ?? "")})`,
   "settings.pageItemAuto": (args) => `자동: ${String(args?.name ?? "")}`,
@@ -4477,6 +4558,8 @@ const formattedMessages: Record<
     `읽지 못한 셀 ${String(args?.count ?? 0)}`,
   "datatable.intakePrecision": (args) =>
     `정밀도를 잃는 셀 ${String(args?.count ?? 0)}`,
+  "datatable.notation.options": (args) =>
+    `선택지 ${String(args?.count ?? 0)}개`,
   "datatable.notation.flag": (args) =>
     `${String(args?.true ?? "")} / ${String(args?.false ?? "")}`,
   "datatable.notation.compactDate": (args) =>
@@ -4590,6 +4673,8 @@ const formattedMessages: Record<
   "datatable.importRows": (args) => `${String(args?.count ?? 0)}행`,
   "datatable.importDone": (args) =>
     `${String(args?.rows ?? 0)}행 가져왔습니다.`,
+  "datatable.optionMissingValues": (args) =>
+    `선택지에 없는 값 ${String(args?.count ?? 0)} 개 — 값 그대로 보입니다`,
   "datatable.targetMissingRows": (args) =>
     `참조하는 행이 없는 행 ${String(args?.count ?? 0)} 개는 그 값이 빈 값으로 보인다`,
   "datatable.pageMissingRows": (args) =>

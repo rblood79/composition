@@ -76,7 +76,10 @@ export function dateAxisRolesOf(
 export function dateAxisRoleAccepts(
   role: DateAxisRole,
   type: string | undefined,
+  /** ADR-341 Decision 5 — the field has choices: a `color` role reads its choices' colors (any type). */
+  choices = false,
 ): boolean {
+  if (role === "color" && choices) return true;
   return (DATE_AXIS_ROLES[role].fieldTypes as readonly string[]).includes(
     type ?? "",
   );

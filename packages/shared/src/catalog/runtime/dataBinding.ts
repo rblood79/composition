@@ -27,7 +27,6 @@ import type {
   CatalogViewResultMeta,
 } from "../resolution/resolver";
 import {
-  viewAggregateOf,
   runViewQueries,
   viewResultSchema,
   viewFieldOf,
@@ -46,6 +45,18 @@ import { storeKeyOf } from "./collectionStoreKeys";
 import { collectionRowKeyOf } from "./cascaderLevels";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
 import { resolveCollectionSnapshot } from "../../collections/collectionSnapshot";
+import {
+  fieldOptionSortOf,
+  fieldOptionsOf,
+  fieldsDeclareAggregateMeaning,
+  scheduleColorOf,
+} from "../../collections/fieldMeaning";
+import {
+  registerRowDisplay,
+  rowDisplayPlan,
+  rowMissingOptions,
+  type RowDisplayPlan,
+} from "../../collections/rowDisplay";
 import {
   registerReferenceCells,
   withReferenceCellFields,
@@ -75,6 +86,10 @@ import {
   type CatalogRowTree,
 } from "./tableRowSlices";
 import {
+  catalogAggregateValue,
+  catalogServedAggregateValue,
+} from "./aggregateCell";
+import {
   catalogGroupBoundRows,
   catalogServedGroupBoundRows,
 } from "./tableGroupRows";
@@ -84,6 +99,7 @@ import type {
   DataCollectionId,
   DataFieldId,
   EditTarget,
+  FieldOption,
   NodeId,
 } from "../document/types";
 
@@ -120,11 +136,16 @@ export function catalogBindingRef(
     if (typeof fieldId !== "string" || !REF_ID.test(fieldId)) return null;
     fieldMap[role] = `${FIELD}${fieldId}` as DataFieldId;
   }
+  if (value.options !== undefined && !REF_ID.test(value.options)) return null;
   return {
     collectionId: catalogCollectionId(value.collectionId),
     fieldMap,
     ...(typeof value.key === "string" && value.key.trim()
       ? { key: value.key.trim() }
+      : {}),
+    ...(value.options !== undefined &&
+    !(typeof value.key === "string" && value.key.trim())
+      ? { options: `${FIELD}${value.options}` as DataFieldId }
       : {}),
   };
 }
@@ -147,6 +168,9 @@ export function catalogBindingValue(
     name,
     ...(Object.keys(fieldMap).length ? { fieldMap } : {}),
     ...(ref.key !== undefined ? { key: ref.key } : {}),
+    ...(ref.options !== undefined
+      ? { options: ref.options.slice(FIELD.length) }
+      : {}),
   };
 }
 
@@ -279,11 +303,21 @@ function referenceCellsTable(
 export function catalogMissingTargets(
   table: CollectionDataSource,
   sources: readonly CollectionDataSource[],
-): { pages: number; targets: number } {
+): { pages: number; targets: number; options: number } {
   const read = referenceCellsTable(table, sources)?.read;
+  // (ADR-341 사용자 결정 8 — the stored values outside their choices, the same count the lists hold.)
+  const plan = rowDisplayPlan(table.schema, (id) =>
+    sources.find((source) => source.id === id),
+  );
   return {
     pages: read?.missingPages ?? 0,
     targets: read?.missingTargets ?? 0,
+    options: plan
+      ? rowMissingOptionsOf(
+          read?.rows ?? resolveCollectionSnapshot(table).data,
+          plan,
+        )
+      : 0,
   };
 }
 
@@ -297,6 +331,49 @@ export function catalogMissingTargets(
  * composition root resolves the binding's template) gives that one item (`useListData.getItem`,
  * past the window), or an empty item when no item has it.
  */
+/**
+ * ADR-341 Decision 4 — the collection of a field's active choices: `value` · `label` · `tone` · `color`
+ * rows keyed by value (the same bound rows pipeline reads it — a list's items, a Select's options).
+ */
+function optionRowsSource(
+  ref: CatalogRowBinding,
+  given: readonly CollectionDataSource[],
+): { original: CollectionDataSource; table: CollectionDataSource } | undefined {
+  const plain = catalogBindingValue(ref);
+  const found = plain && resolveBoundCollection(plain, given);
+  if (!found || !ref.options) return undefined;
+  const fieldId = ref.options.replace(/^data:field:/, "");
+  const field = (found.schema ?? []).find((item) => item.id === fieldId);
+  const choices = fieldOptionsOf(field as never);
+  if (!choices) return undefined;
+  // (An inactive choice stays in the rows, disabled: a cell holding it still shows its label, new
+  //  input cannot pick it — `fieldMap.disabled`, below.)
+  const rows = choices.options.map((option) => ({
+    value: option.value,
+    label: option.label ?? String(option.value),
+    tone: option.tone ?? null,
+    color: option.color ?? null,
+    inactive: option.inactive === true,
+  }));
+  return {
+    original: found,
+    table: {
+      ...found,
+      schema: [
+        { id: "f-option-value", key: "value", type: field!.type },
+        { id: "f-option-label", key: "label", type: "string" },
+        { id: "f-option-tone", key: "tone", type: "string" },
+        { id: "f-option-color", key: "color", type: "string" },
+        { id: "f-option-inactive", key: "inactive", type: "boolean" },
+      ] as never,
+      mockData: rows as never,
+      useMockData: true,
+      status: "success" as const,
+      keyField: "f-option-value",
+    } as CollectionDataSource,
+  };
+}
+
 export function catalogBoundRows(
   ref: CatalogRowBinding,
   given: readonly CollectionDataSource[],
@@ -314,6 +391,27 @@ export function catalogBoundRows(
   slices?: CatalogRowSlices,
   remoteLevels = false,
 ): CatalogBoundRows | undefined {
+  // (ADR-341 Decision 4 — a connection to a field's choices: its rows are those choices.)
+  if (ref.options) {
+    const source = optionRowsSource(ref, given);
+    if (!source) return undefined;
+    const { options: _options, ...plain } = ref;
+    return catalogBoundRows(
+      {
+        ...plain,
+        fieldMap: {
+          ...plain.fieldMap,
+          disabled: "data:field:f-option-inactive" as DataFieldId,
+        },
+      },
+      given.map((item) => (item === source.original ? source.table : item)),
+      kind,
+      limit,
+      start,
+      slices,
+      remoteLevels,
+    );
+  }
   const dataBinding = catalogBindingValue(ref);
   const found = dataBinding && resolveBoundCollection(dataBinding, given);
   if (!dataBinding || !found) return undefined;
@@ -554,10 +652,21 @@ export function catalogBoundRows(
       : undefined;
   if (shown && dateAxisKeys) {
     const grouped = ref.query?.queries.some((q) => q.groupBy || q.aggregates);
+    // (ADR-341 Decision 5 — a `color` role on a choice field reads the choice's color · grade, as a
+    //  Badge variant name: the schedules' bar · event colors are Badge's.)
+    const colorField =
+      dateAxisKeys.color !== undefined
+        ? (resolveField(found.schema, dateAxisKeys.color) ?? undefined)
+        : undefined;
+    const scheduleColor =
+      colorField && fieldOptionsOf(colorField)
+        ? (value: unknown) => scheduleColorOf(colorField, value)
+        : undefined;
     shown = withDateAxisValues(
       shown,
       dateAxisKeys,
       grouped ? undefined : collectionRowKeyOf(table),
+      scheduleColor,
     );
   }
   // (S2 `disabledKeys` by a data field — 부록 D.3 2단계, 2026-11-23: the rows it marks, over every
@@ -583,7 +692,45 @@ export function catalogBoundRows(
     Object.assign(shown, { missingPages: missing.pages });
   if (shown && missing.targets)
     Object.assign(shown, { missingTargets: missing.targets });
+  // (ADR-341 Phase 3 — the rows given carry their collection's display plan: a display place reads
+  //  a choice's label · a formatted number · a reference's title, a value place the stored value.)
+  const display = rowDisplayPlan(found.schema, (id) =>
+    given.find((source) => source.id === id),
+  );
+  if (shown && display) {
+    const mark = (rows: readonly CatalogBoundRow[]) => {
+      for (const row of rows) {
+        registerRowDisplay(row.values, display);
+        if (row.children) mark(row.children);
+      }
+    };
+    mark(shown);
+    // (사용자 결정 8 — the stored values outside their choices, every row the binding reads.)
+    const read =
+      referenced?.read?.rows ?? resolveCollectionSnapshot(found).data;
+    const missingOptions = rowMissingOptionsOf(read, display);
+    if (missingOptions) Object.assign(shown, { missingOptions });
+  }
+  // (ADR-341 Phase 4 — a schema that declares what an aggregate reads rides with the rows.)
+  if (shown && fieldsDeclareAggregateMeaning(found.schema))
+    Object.assign(shown, { fields: found.schema });
   return shown && view ? Object.assign(shown, { view }) : shown;
+}
+
+/** 사용자 결정 8 — the count once per rows array and plan (a list re-reads them often). */
+const missingOptionCounts = new WeakMap<
+  readonly unknown[],
+  { plan: RowDisplayPlan; count: number }
+>();
+function rowMissingOptionsOf(
+  rows: readonly unknown[],
+  plan: RowDisplayPlan,
+): number {
+  const held = missingOptionCounts.get(rows);
+  if (held?.plan === plan) return held.count;
+  const count = rowMissingOptions(rows, plan);
+  missingOptionCounts.set(rows, { plan, count });
+  return count;
 }
 
 /** Rows by their own key, per rows array and key field (every Breadcrumbs of a step reads one index). */
@@ -623,6 +770,11 @@ function withDateAxisValues(
   rows: CatalogBoundRows,
   keys: DateAxisFieldKeys,
   dataKey?: ReturnType<typeof collectionRowKeyOf>,
+  /**
+   * ADR-341 Decision 5 — a schedule's color from the `color` role value (a choice → its Badge
+   * variant): kept beside the raw role value — Timeline reads that role as a status.
+   */
+  scheduleColor?: (value: unknown) => unknown,
 ): CatalogBoundRows {
   const roles = Object.entries(keys) as [DateAxisRole, string][];
   const withRoles = (row: CatalogBoundRow): CatalogBoundRow => {
@@ -646,6 +798,9 @@ function withDateAxisValues(
       dateAxis: Object.fromEntries(
         roles.map(([role, key]) => [role, source[key]]),
       ),
+      ...(scheduleColor && keys.color !== undefined
+        ? { scheduleColor: scheduleColor(source[keys.color]) }
+        : {}),
     };
   };
   const out = rows.map(withRoles);
@@ -691,7 +846,12 @@ function disabledRowKeys(
   const bound = resolveBoundCollection(dataBinding, collections);
   const field =
     (bound?.schema ? resolveField(bound.schema, ref)?.key : undefined) ?? ref;
-  const roles = resolveFieldRoles(dataBinding, bound?.schema, bound?.keyField);
+  const roles = resolveFieldRoles(
+    dataBinding,
+    bound?.schema,
+    bound?.keyField,
+    bound?.titleField,
+  );
   const keys: string[] = [];
   const visit = (rows: readonly unknown[]) =>
     rows.forEach((row, index) => {
@@ -909,14 +1069,29 @@ function sortedRowOrder(
   sourceRows: readonly unknown[],
   sorts: CatalogRowSorts,
   roles: Parameters<typeof toItemProjectionRow>[2],
-  schema: readonly { id?: string; key: string; type?: string }[] | undefined,
+  schema:
+    | readonly {
+        id?: string;
+        key: string;
+        type?: string;
+        options?: readonly FieldOption[];
+      }[]
+    | undefined,
 ): Uint32Array {
   const byRole = sorts.some((sort) => ROW_ROLE_VALUES.has(sort.key));
   // (The Column key is the field's key — `resolveField`, ADR-152.)
-  const types = sorts.map((sort) => resolveField(schema, sort.key)?.type);
+  const fieldsOf = sorts.map((sort) => resolveField(schema, sort.key));
+  const types = fieldsOf.map((field) => field?.type);
+  // (ADR-341 Decision 4 — a choice field sorts by its choices' order.)
+  const orders = fieldsOf.map((field) =>
+    field?.options
+      ? fieldOptionSortOf(field as Parameters<typeof fieldOptionSortOf>[0])
+      : undefined,
+  );
   const signature = JSON.stringify([
     sorts.map((sort) => [sort.key, sort.direction, sort.empty ?? "last"]),
     types,
+    orders.map((order) => order?.key ?? null),
     byRole ? (roles ?? null) : 0,
   ]);
   let held = sortedOrders.get(sourceRows);
@@ -943,6 +1118,7 @@ function sortedRowOrder(
           direction: sort.direction,
           ...(types[entry] !== undefined ? { type: types[entry] } : {}),
           ...(sort.empty ? { empty: sort.empty } : {}),
+          ...(orders[entry] ? { order: orders[entry] } : {}),
           // (A role's value depends on the binding's roles: not kept by the key alone.)
           ...(role ? {} : { cache: { rows: sourceRows, name: sort.key } }),
         };
@@ -992,12 +1168,32 @@ function catalogRowTotals(
   const out: Record<string, unknown> = {};
   for (const aggregate of aggregates)
     out[aggregate.key] = aggregate.fn
-      ? viewAggregateOf(
-          aggregate.fn,
+      ? catalogAggregateValue(
+          { ...aggregate, fn: aggregate.fn },
           () => Array.from(kept, rowValueOf(sourceRows, aggregate.key, roles)),
           kept.length,
+          () =>
+            Array.from(
+              kept,
+              (index) => (sourceRows[index] ?? {}) as Record<string, unknown>,
+            ),
         )
       : null;
+  return out;
+}
+
+/** A server's totals row with the fields' meaning on it (refused · formatted — ADR-341 Phase 4). */
+function servedTotalsOf(
+  served: Readonly<Record<string, unknown>>,
+  aggregates: CatalogRowSlices["totals"],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...served };
+  for (const aggregate of aggregates ?? [])
+    if (aggregate.fn && aggregate.key in served)
+      out[aggregate.key] = catalogServedAggregateValue(
+        { ...aggregate, fn: aggregate.fn },
+        served,
+      );
   return out;
 }
 
@@ -1412,7 +1608,12 @@ function recordRowsOf(
 ): CatalogBoundRows {
   const source = readDataBindingRows(dataBinding, collections);
   const bound = resolveBoundCollection(dataBinding, collections);
-  const roles = resolveFieldRoles({}, bound?.schema, bound?.keyField);
+  const roles = resolveFieldRoles(
+    {},
+    bound?.schema,
+    bound?.keyField,
+    bound?.titleField,
+  );
   const kept =
     slices?.search || slices?.where
       ? keptRowOrder(
@@ -1505,11 +1706,16 @@ function boundRowsOf(
   const seen = new Set<string>();
   // (`useTreeData.getChildren` — the binding's children field: each row carries its child rows.)
   const bound = resolveBoundCollection(dataBinding, collections);
-  const roles = resolveFieldRoles(dataBinding, bound?.schema, bound?.keyField);
+  const roles = resolveFieldRoles(
+    dataBinding,
+    bound?.schema,
+    bound?.keyField,
+    bound?.titleField,
+  );
   const childrenKey = roles?.children;
   const parentKey = roles?.parentId ?? (remoteLevels ? "parentId" : undefined);
   const collectionRoles = remoteLevels
-    ? resolveFieldRoles({}, bound?.schema, bound?.keyField)
+    ? resolveFieldRoles({}, bound?.schema, bound?.keyField, bound?.titleField)
     : undefined;
   const childRows = (item: unknown): CatalogBoundRow[] | undefined => {
     const children =
@@ -1598,7 +1804,7 @@ function boundRowsOf(
       : sortOrder;
   // (ADR-315 Phase 5 증분 5g — a server's totals row stands in for the totals over the rows here.)
   const totals = slices?.servedTotals
-    ? { ...slices.servedTotals }
+    ? servedTotalsOf(slices.servedTotals, totalsOf)
     : totalsOf && sourceRows
       ? catalogRowTotals(
           sourceRows,

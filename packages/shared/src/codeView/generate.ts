@@ -24,6 +24,7 @@ import {
   type CatalogPageItem,
 } from "../catalog/document/pageRecord";
 import { fieldReferenceOf } from "../collections/fieldReference";
+import { fieldOptionsOf } from "../collections/fieldMeaning";
 import { catalogValidationRulesFit } from "../catalog/document/validationRules";
 import { catalogUnavailableDatesFit } from "../catalog/document/unavailableDates";
 import {
@@ -3670,6 +3671,19 @@ class Generator {
         );
         attributes.unshift(attributes.pop()!);
       }
+      // ADR-341 Decision 4 — an inactive choice's item cannot be picked (`fieldMap.disabled` in the document).
+      if (
+        frame?.roles?.disabled === "inactive" &&
+        frame.fields?.has("inactive") &&
+        !rowTemplate.mapped &&
+        type !== "TabPanel" &&
+        !attributes.some(
+          (item) =>
+            item.target.kind === "attribute" &&
+            item.target.name === "isDisabled",
+        )
+      )
+        attribute("isDisabled", `{${frame.row ?? "item"}.inactive}`);
       // (A Select's value shape is no item — only React's `key`: S2 `renderValue`.)
       if (rowTemplate.prop) {
         attribute(rowTemplate.prop, `{${rowTemplate.code}}`);
@@ -4016,6 +4030,17 @@ class Generator {
 
   /** ADR-310 Phase 6 — a binding's rows in the code, keyed by its schema's `id` field. */
   private rowFrame(binding: DataBindingRef, rows: string): RowFrame {
+    // (ADR-341 Decision 4 — a connection to a field's choices: the rows are those choices, `value`
+    //  keys each item, `label` names it, an inactive choice's item is disabled.)
+    if (binding.options)
+      return {
+        rows,
+        key: "value",
+        label: "label",
+        roles: { ...binding.fieldMap, disabled: "inactive" },
+        fields: new Set(["value", "label", "tone", "color", "inactive"]),
+        collectionId: binding.collectionId,
+      };
     const schema = this.doc.collection(binding.collectionId)?.schema;
     const key = resolveField(schema, "id")?.key ?? "id";
     const children = binding.fieldMap?.children
@@ -4026,6 +4051,8 @@ class Generator {
       map.label ??
       map.title ??
       map.name ??
+      // (ADR-341 Decision 3 — a table that declares its title field names its rows by it.)
+      this.doc.collection(binding.collectionId)?.titleField ??
       map.value ??
       Object.values(map).find(
         (id) => this.doc.fieldKey(binding.collectionId, id) !== key,
@@ -4406,6 +4433,24 @@ class Generator {
 
   /** The rows a bound node shows: its view's, else the collection's (a key picks one). */
   private boundRows(node: NodeEntry, binding: DataBindingRef): string {
+    // (ADR-341 Decision 4 — the choices of the field the binding names, as the document holds them.)
+    if (binding.options) {
+      const fieldId = binding.options.replace(/^data:field:/, "");
+      const choices = fieldOptionsOf(
+        this.doc
+          .collection(binding.collectionId)
+          ?.schema.find((field) => field.id === fieldId),
+      );
+      return literal(
+        (choices?.options ?? []).map((option) => ({
+          value: option.value,
+          label: option.label ?? String(option.value),
+          ...(option.tone ? { tone: option.tone } : {}),
+          ...(option.color ? { color: option.color } : {}),
+          inactive: option.inactive === true,
+        })),
+      );
+    }
     const view = binding.viewId
       ? this.views.get(binding.viewId)
       : binding.view
@@ -4473,6 +4518,16 @@ class Generator {
             `${row}?`,
           );
       }
+      // (ADR-341 — `{status.value}` · `{status.label}` on a scalar field are the shown-value
+      //  suffixes, not a path: the code reads the stored value — the choice shapes are Phase 6's.)
+      if (
+        field &&
+        rest.length === 1 &&
+        (rest[0] === "value" || rest[0] === "label") &&
+        field.type !== "object" &&
+        field.type !== "array"
+      )
+        return member(`${row}?`, field.key);
       if (field)
         return [field.key, ...rest].reduce(
           (read, key, index) =>

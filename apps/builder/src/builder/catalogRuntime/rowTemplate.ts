@@ -3,6 +3,11 @@ import {
   rowTemplateBindableKeysFor,
   type RowTemplateBindablePropKey,
 } from "@composition/shared";
+import { resolveField } from "../../../../../packages/shared/src/collections/resolveBoundCollection";
+import {
+  fieldOptionsOf,
+  type FieldMeaningSource,
+} from "../../../../../packages/shared/src/collections/fieldMeaning";
 import {
   catalogRowItemGroups,
   renameTableColumnField,
@@ -137,6 +142,8 @@ export interface CatalogCardField {
   target: EditTarget;
   /** The node's name, else its type. */
   label: string;
+  /** The node's type (ADR-341 — a Badge · StatusLight text on a choice field colors it too). */
+  type?: string;
   key: RowTemplateBindablePropKey;
   /** What the rows read: the owner's write at the position, else the template's own value. */
   value: string;
@@ -217,8 +224,8 @@ function slotOf(reader: CatalogReader, position: CatalogPosition): unknown {
             position.sourceId as `lib:template:${string}`,
           )
         : reader.getEntry(position.sourceId);
-  const slot = (entry as { props?: Record<string, unknown> } | undefined)
-    ?.props?.slot;
+  const slot = (entry as { props?: Record<string, unknown> } | undefined)?.props
+    ?.slot;
   return slot && typeof slot === "object" && "value" in slot
     ? (slot as { value?: unknown }).value
     : slot;
@@ -275,6 +282,7 @@ export function catalogCardFields(
         fields.push({
           target: child.target,
           label,
+          type: childType,
           key,
           value: values[key] ?? "",
         });
@@ -289,12 +297,27 @@ export function catalogCardFields(
 export function catalogCardFieldCommand(
   field: CatalogCardField,
   next: string,
+  /** The bound collection's fields (ADR-341 — whether the token names a choice field). */
+  schema?: readonly FieldMeaningSource[],
 ): CatalogCommand {
+  // ADR-341 Decision 5 (V3) — a Badge · StatusLight text set to one choice field's token colors
+  //   the node by the same field in the same command: the link is stored, the panel shows it.
+  const token = /^\{(#?[^{}|\s]+)\}$/.exec(next)?.[1];
+  const picked = token
+    ? token.startsWith("#")
+      ? schema?.find((item) => item.id === token.slice(1))
+      : resolveField(schema, token)
+    : undefined;
+  const colors =
+    field.key === "children" &&
+    (field.type === "Badge" || field.type === "StatusLight") &&
+    !!fieldOptionsOf(picked ?? undefined);
   return setFields({
     targets: [field.target],
     props: {
       [field.key]:
         next === "" ? { kind: "remove" } : { kind: "set", value: next },
+      ...(colors ? { variant: { kind: "set", value: next } } : {}),
     },
     label: "Edit item field",
   });

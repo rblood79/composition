@@ -40,6 +40,7 @@ const BEFORE = [
   // ADR-327 Decision 4 · 9 — 실행 전용 (resolver 가 싣는 행 key · 「전부 아님」 알림, `editorHidden`).
   "dataKeys",
   "dataNotice",
+  "dataFieldRules",
   "data",
   "orientation",
   "stackType",

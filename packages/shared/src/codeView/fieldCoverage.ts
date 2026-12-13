@@ -675,6 +675,13 @@ export const BINDING_COVERAGE: CodeViewCoverage<DataBindingRef> = {
     "view commands",
     0,
   ),
+  // (ADR-341 Decision 4 — the field choices as the rows: the document's list as an array literal, `value` keys · `label` names · `inactive` disables.)
+  options: at(
+    "src/pages/<Page>.tsx",
+    "items={[{value, label, inactive}, …]} (the field's choices)",
+    "catalogBindingCommand",
+    0,
+  ),
 };
 
 /** A position an instance writes (`overrides` — ADR-296 Decision 4). */
@@ -1110,6 +1117,12 @@ export const COLLECTION_COVERAGE: CodeViewCoverage<CollectionEntry> = {
     notInCode:
       "the item key the lists read (ADR-313) — the code reads the rows' keys, not which field makes them",
   },
+  titleField: at(
+    "src/data/<collection>.ts",
+    "export const settings = {titleField: <key>} (ADR-341)",
+    "updateCollection",
+    3,
+  ),
 };
 
 export const DATA_FIELD_COVERAGE: CodeViewCoverage<CatalogDataField> = {
@@ -1162,6 +1175,54 @@ export const DATA_FIELD_COVERAGE: CodeViewCoverage<CatalogDataField> = {
     notInCode:
       "how the source carries the field in JSON (ADR-313) — the code reads the stored value, whose TS type is the field's",
   },
+  options: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.options = [{value, label, tone, color, inactive}] (ADR-341)",
+    "updateCollection",
+    3,
+  ),
+  numberFormat: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.numberFormat = {…} (ADR-341)",
+    "updateCollection",
+    3,
+  ),
+  unit: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.unit = {text} · {field: <key>} (ADR-341)",
+    "updateCollection",
+    3,
+  ),
+  aggregate: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.aggregate (ADR-341)",
+    "updateCollection",
+    3,
+  ),
+  role: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.role (ADR-341)",
+    "updateCollection",
+    3,
+  ),
+  visibility: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.visibility (ADR-341)",
+    "updateCollection",
+    3,
+  ),
+  filterable: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.filterable (ADR-341)",
+    "updateCollection",
+    3,
+  ),
+  titleField: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.titleField = <child key> (ADR-341)",
+    "updateCollection",
+    3,
+  ),
 };
 
 export const ENDPOINT_COVERAGE: CodeViewCoverage<EndpointEntry> = {

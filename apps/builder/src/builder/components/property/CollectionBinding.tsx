@@ -17,6 +17,7 @@ import { useParams } from "react-router";
  * />
  */
 
+import { fieldOptionsOf } from "../../../../../../packages/shared/src/collections/fieldMeaning";
 import { pagesSystemNodePage } from "../../../../../../packages/shared/src/catalog/document/pagesSystem";
 import { catalogRouteParams } from "../../../../../../packages/shared/src/catalog/document/routeParams";
 import { useI18n } from "@/i18n";
@@ -155,6 +156,14 @@ const UNAVAILABLE_FIELD_MAP_ROLES: readonly FieldMapRole[] = [
   CATALOG_UNAVAILABLE_FIELD,
   CATALOG_UNAVAILABLE_END_FIELD,
 ];
+/** ADR-341 Decision 4 — the lists whose rows may be one field's choices. */
+const CHOICE_LIST_TYPES: ReadonlySet<string> = new Set(
+  // (Those that take `disabledKeys` — an inactive choice stays in the list, disabled.)
+  ["Select", "ComboBox", "ListBox", "TagGroup"].filter((type) =>
+    CATALOG_DATA_DISABLED_TYPES.has(type),
+  ),
+);
+const CHOICES_NONE = "__rows__";
 /** "자동" 옵션 키 — 선택 시 fieldMap 에서 그 역할을 지운다 (기존 휴리스틱). */
 const FIELD_MAP_AUTO_KEY = "__auto__";
 const FIELD_MAP_ROLE_LABEL: Record<
@@ -545,7 +554,7 @@ export const CollectionBinding = memo(function CollectionBinding({
     () =>
       selectedCollection
         ? catalogMissingTargets(selectedCollection, collections)
-        : { pages: 0, targets: 0 },
+        : { pages: 0, targets: 0, options: 0 },
     [selectedCollection, collections],
   );
   const fieldOptions: readonly DataField[] = (
@@ -671,6 +680,8 @@ export const CollectionBinding = memo(function CollectionBinding({
                               dateAxisRoleAccepts(
                                 role as DateAxisRole,
                                 field.type,
+                                // (ADR-341 — a choice field colors by its choices.)
+                                !!fieldOptionsOf(field),
                               ),
                             )
                           : fieldOptions
@@ -695,6 +706,42 @@ export const CollectionBinding = memo(function CollectionBinding({
           <div className="binding-empty" role="status">
             {t("datatable.targetMissingRows", {
               count: String(missing.targets),
+            })}
+          </div>
+        )}
+        {/* ADR-341 Decision 4 — a list of choices: its rows are one choice field's active choices. */}
+        {selectedCollectionId &&
+          !!ruleId &&
+          CHOICE_LIST_TYPES.has(ruleId) &&
+          fieldOptions.some((field) => fieldOptionsOf(field)) && (
+            <PropertySelect
+              label={t("datatable.bindingChoicesOf")}
+              value={value?.options ?? CHOICES_NONE}
+              options={[
+                {
+                  value: CHOICES_NONE,
+                  label: t("datatable.bindingChoicesNone"),
+                },
+                ...fieldOptions
+                  .filter((field) => fieldOptionsOf(field))
+                  .map((field) => ({ value: field.id!, label: field.key })),
+              ]}
+              translateOptions={false}
+              onChange={(next) => {
+                if (!value) return;
+                const { options: _, ...rest } = value;
+                onChange(
+                  next === CHOICES_NONE
+                    ? rest
+                    : { ...rest, key: undefined, options: String(next) },
+                );
+              }}
+            />
+          )}
+        {selectedCollectionId && missing.options > 0 && (
+          <div className="binding-empty" role="status">
+            {t("datatable.optionMissingValues", {
+              count: String(missing.options),
             })}
           </div>
         )}

@@ -86,7 +86,12 @@ export interface CatalogTableFacet {
   readonly values: readonly {
     readonly value: unknown;
     readonly count: number;
+    /** ADR-341 Decision 4 — a choice's label (a value outside the choices has none: shown as it is). */
+    readonly label?: string;
+    readonly inactive?: boolean;
   }[];
+  /** ADR-341 — the values stand in the choices' order (a choice field), not the locale's. */
+  readonly ordered?: boolean;
   readonly min?: unknown;
   readonly max?: unknown;
   readonly partial: boolean;

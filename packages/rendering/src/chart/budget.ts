@@ -394,6 +394,15 @@ export function bucketBounds(n: number, B: number): Array<[number, number]> {
   return out;
 }
 
+/** The middle category value (an even count: the mean of the two middle ones). */
+export function medianOfNumbers(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2
+    ? sorted[middle]!
+    : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
 function statOf(
   values: number[],
   stat: ChartBudgetAggregate,
@@ -401,6 +410,7 @@ function statOf(
   if (values.length === 0) return undefined;
   if (stat === "sum") return values.reduce((a, b) => a + b, 0);
   if (stat === "mean") return values.reduce((a, b) => a + b, 0) / values.length;
+  if (stat === "median") return medianOfNumbers(values);
   if (stat === "max") return Math.max(...values);
   return Math.min(...values);
 }

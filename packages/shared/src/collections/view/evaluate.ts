@@ -29,6 +29,8 @@ import {
 } from "./comparison";
 import { viewSortOrder } from "./sortOrder";
 import { fieldReferenceOf } from "../fieldReference";
+import { fieldOptionSortOf } from "../fieldMeaning";
+import type { FieldOption } from "../../catalog/document/types";
 import { VIEW_SEARCH_CONDITION_ID, viewReadsShownCell } from "./cellReading";
 import { withComputedCells } from "../formula/compute";
 import { resolveCollectionSnapshot } from "../collectionSnapshot";
@@ -50,6 +52,8 @@ export interface ViewRunField {
   formula?: string;
   /** ADR-313 — how the source carries the field: a value sent to the server is written back with it. */
   encoding?: FieldEncoding;
+  /** ADR-341 — a choice field's order (a sort · a group follow the choices, not the texts). */
+  order?: { key: string; rank: (value: unknown) => number };
 }
 
 /** A referenced collection as the run reads it (the target of a reference field). */
@@ -103,6 +107,12 @@ const fieldId = (id: string) => id.replace(/^data:field:/, "");
 const NO_FIELDS: readonly ViewRunField[] = [];
 const runSchemas = new WeakMap<object, readonly ViewRunField[]>();
 /** A data schema as the run reads it (fields with ids; a reference keeps its target). */
+/** A choice field's order for a sort (ADR-341 — none for a field without choices). */
+function orderOf(field: Parameters<typeof fieldOptionSortOf>[0]) {
+  const order = fieldOptionSortOf(field);
+  return order ? { order } : {};
+}
+
 export function viewRunSchema(
   schema:
     | readonly {
@@ -112,6 +122,7 @@ export function viewRunSchema(
         reference?: { collectionId: string; keyField: string };
         formula?: string;
         encoding?: FieldEncoding;
+        options?: readonly FieldOption[];
       }[]
     | undefined,
 ): readonly ViewRunField[] {
@@ -132,6 +143,7 @@ export function viewRunSchema(
               : {}),
             ...(field.formula ? { formula: field.formula } : {}),
             ...(field.encoding ? { encoding: field.encoding } : {}),
+            ...orderOf(field as Parameters<typeof fieldOptionSortOf>[0]),
           },
         ]
       : [],
@@ -525,6 +537,7 @@ export function viewRowsOrder(
       direction: sort.direction,
       ...(sort.field.type !== undefined ? { type: sort.field.type } : {}),
       ...(sort.empty ? { empty: sort.empty } : {}),
+      ...(sort.field.order ? { order: sort.field.order } : {}),
       // (A field read through a function — a reference path · a role — has no name to keep by.)
       ...(cache && !sort.field.read
         ? { cache: { rows, name: sort.field.key } }

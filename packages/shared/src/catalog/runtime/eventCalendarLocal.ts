@@ -1,5 +1,10 @@
 import { storeKeyOf } from "./collectionStoreKeys";
 import {
+  fieldOptionsOf,
+  scheduleColorOf,
+} from "../../collections/fieldMeaning";
+import { resolveField } from "../../collections/resolveBoundCollection";
+import {
   getItemKey,
   getItemLabel,
   resolveFieldRoles,
@@ -176,6 +181,12 @@ export function bindLocalCalendar(
     axis,
     sample.id,
     templates,
+    // (ADR-341 — the color field's choices color the events: a choice edit is a new reading.)
+    fieldOptionsOf(
+      axis.color !== undefined
+        ? (resolveField(collection.schema, axis.color) ?? undefined)
+        : undefined,
+    )?.options,
   ]);
   let owners = local.get(root);
   if (!owners) local.set(root, (owners = new WeakMap()));
@@ -271,7 +282,13 @@ export function bindLocalCalendar(
         start: read(axis.start),
         end: read(axis.end),
         allDay: read(axis.allDay),
-        color: read(axis.color),
+        // (ADR-341 — a choice color role reads its choice's Badge variant, as the bound rows do.)
+        color: scheduleColorOf(
+          axis.color !== undefined
+            ? (resolveField(collection.schema, axis.color) ?? undefined)
+            : undefined,
+          read(axis.color),
+        ),
         resource: read(axis.resource),
       });
     }

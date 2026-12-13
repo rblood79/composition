@@ -121,16 +121,28 @@ function fieldCode(
   field: CatalogDataField,
   schema: readonly CatalogDataField[],
 ): Record<string, unknown> {
-  const { id: _id, children, formula, ...rest } = field;
-  return {
-    ...rest,
-    ...(formula !== undefined
-      ? { formula: formulaShown(formulaEngineSync(), formula, schema) }
-      : {}),
-    ...(children
-      ? { children: children.map((child) => fieldCode(child, children)) }
-      : {}),
-  };
+  // (ADR-341 — a unit field and an object's title field are ids; the code shows their keys. The
+  //  keys keep their order — an unedited file applies back to the same entry.)
+  const keyOf = (fields: readonly CatalogDataField[] | undefined, id: string) =>
+    fields?.find((item) => item.id === id)?.key ?? id;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(field)) {
+    if (key === "id") continue;
+    if (key === "formula")
+      out.formula = formulaShown(formulaEngineSync(), value as string, schema);
+    else if (key === "unit" && value && "fieldId" in (value as object))
+      out.unit = {
+        field: keyOf(schema, (value as { fieldId: string }).fieldId),
+      };
+    else if (key === "titleField")
+      out.titleField = keyOf(field.children, value as string);
+    else if (key === "children")
+      out.children = (value as CatalogDataField[]).map((child) =>
+        fieldCode(child, value as CatalogDataField[]),
+      );
+    else out[key] = value;
+  }
+  return out;
 }
 
 export function generateCollectionFile(input: {
@@ -170,6 +182,14 @@ export function generateCollectionFile(input: {
       : {}),
     // (ADR-324 — 「모아서 저장」: the connection the save sends by.)
     ...(entry.save ? { save: entry.save } : {}),
+    // (ADR-341 — the field that names a row, by its key.)
+    ...(entry.titleField !== undefined
+      ? {
+          titleField:
+            entry.schema.find((field) => field.id === entry.titleField)?.key ??
+            entry.titleField,
+        }
+      : {}),
   };
   out.start();
   from = out.length;

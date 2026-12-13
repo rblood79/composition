@@ -36,6 +36,15 @@ const PATCHABLE_FIELD_KEYS = [
   "required",
   "defaultValue",
   "children",
+  // ADR-341 — the field's meaning (an object value compares by reference: a new one is a change).
+  "options",
+  "numberFormat",
+  "unit",
+  "aggregate",
+  "role",
+  "visibility",
+  "filterable",
+  "titleField",
 ] as const;
 
 function fieldPatch(
@@ -195,6 +204,13 @@ export function collectionUpdateToOps(
       op: "update_collection",
       collectionId,
       patch: { name: updates.name },
+    });
+  // ADR-341 — the field that names a row (`null` = back to the guess).
+  if ("titleField" in updates && updates.titleField !== existing.titleField)
+    ops.push({
+      op: "update_collection",
+      collectionId,
+      patch: { titleField: updates.titleField ?? null },
     });
   if (
     updates.useMockData !== undefined &&

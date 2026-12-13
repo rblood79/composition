@@ -86,7 +86,11 @@ function taskOf(row: CatalogBoundRow, parentKey?: string): TimelineTask {
     start: axis?.start,
     end: axis?.end,
     progress: axis?.progress,
-    color: typeof axis?.color === "string" ? axis.color : undefined,
+    // (ADR-341 — a choice color role: its Badge variant; Timeline's status stays raw on the axis.)
+    color:
+      typeof (row.scheduleColor ?? axis?.color) === "string"
+        ? ((row.scheduleColor ?? axis?.color) as string)
+        : undefined,
     resource: typeof axis?.resource === "string" ? axis.resource : undefined,
     events: row.scheduleEvents?.map((event) => taskOf(event, parentKey)),
     baselineStart: axis?.baselineStart,

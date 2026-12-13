@@ -9,6 +9,12 @@ import {
   type ViewAggregateFn,
   type ViewConditionGroup,
 } from "../document/types";
+import {
+  fieldAggregateOf,
+  fieldOptionSortOf,
+  type FieldMeaningSource,
+} from "../../collections/fieldMeaning";
+import { resolveField } from "../../collections/resolveBoundCollection";
 import type { CatalogRowSort, CatalogRowSorts } from "./tableSort";
 import type { CatalogTableState } from "./tableState";
 
@@ -60,8 +66,16 @@ export interface CatalogRowGroups {
   readonly aggregates: readonly {
     readonly key: string;
     readonly fn: ViewAggregateFn;
+    /** ADR-341 Phase 4 — the field it reads and the schema (a unit field's definition). */
+    readonly field?: FieldMeaningSource;
+    readonly fields?: readonly FieldMeaningSource[];
   }[];
   readonly expanded: "all" | readonly string[];
+  /**
+   * ADR-341 Decision 4 — a grouped choice field's groups stand in the choices' order (by Column key):
+   * the rank of a group value (an empty value · a value outside the choices last).
+   */
+  readonly orders?: Readonly<Record<string, (value: unknown) => number>>;
   /**
    * `false` — a closed group holds no child (the Builder's Canvas: no RAC to open it, and a child
    * Row would be drawn inside its group's row). Absent = its one placeholder child (the DOM).
@@ -130,6 +144,8 @@ export interface CatalogRowSlices {
   readonly totals?: readonly {
     readonly key: string;
     readonly fn?: ViewAggregateFn;
+    readonly field?: FieldMeaningSource;
+    readonly fields?: readonly FieldMeaningSource[];
   }[];
   /**
    * ADR-315 Phase 5 증분 5g — the totals row a server answered (a group query without fields —
@@ -197,6 +213,20 @@ export function catalogTableStateRowSorts(
   });
 }
 
+/** The choice order of each grouped field that has choices (ADR-341 Decision 4). */
+function groupOrders(
+  keys: readonly string[],
+  fields: readonly FieldMeaningSource[] | undefined,
+): { orders?: NonNullable<CatalogRowGroups["orders"]> } {
+  if (!fields) return {};
+  const orders: Record<string, (value: unknown) => number> = {};
+  for (const key of keys) {
+    const order = fieldOptionSortOf(resolveField(fields, key) ?? undefined);
+    if (order) orders[key] = order.rank;
+  }
+  return Object.keys(orders).length ? { orders } : {};
+}
+
 /**
  * A Table state's data slices as its rows read them; undefined = none (the rows as their view
  * gives them). `table` = the Table's own props (`searchMatch`).
@@ -213,16 +243,32 @@ export function catalogTableStateRowSlices(
     /** ADR-315 Phase 5 증분 5f — the Table's 「Keep pinned rows」 (`CatalogRowPins.keep`). */
     readonly keepPinnedRows?: unknown;
   },
+  /** ADR-341 Phase 4 — the rows' schema: a Column's empty aggregate is its field's default. */
+  fields?: readonly FieldMeaningSource[],
 ): CatalogRowSlices | undefined {
   if (!state) return undefined;
   // (The Columns' 「Aggregate」 — a group row's and the totals row's.)
-  const aggregates = columns.flatMap((column) =>
-    typeof column.aggregate === "string" &&
-    column.aggregate !== "applied" &&
-    (VIEW_AGGREGATE_FNS as readonly string[]).includes(column.aggregate)
-      ? [{ key: column.key, fn: column.aggregate as ViewAggregateFn }]
-      : [],
-  );
+  // (ADR-341 Phase 4 — a Column without one reads its field's declared default aggregate.)
+  const aggregates = columns.flatMap((column) => {
+    const field =
+      (fields ? resolveField(fields, column.key) : undefined) ?? undefined;
+    const declared =
+      typeof column.aggregate === "string" && column.aggregate !== ""
+        ? column.aggregate
+        : fieldAggregateOf(field);
+    return declared &&
+      declared !== "none" &&
+      declared !== "applied" &&
+      (VIEW_AGGREGATE_FNS as readonly string[]).includes(declared)
+      ? [
+          {
+            key: column.key,
+            fn: declared as ViewAggregateFn,
+            ...(field && fields ? { field, fields } : {}),
+          },
+        ]
+      : [];
+  });
   const sorts = catalogTableStateRowSorts(state.sort, columns);
   const keys = columns
     .filter((column) => column.allowsSearching !== false)
@@ -246,6 +292,14 @@ export function catalogTableStateRowSlices(
         keys: grouping,
         aggregates,
         expanded: state.expandedKeys ?? [],
+        // (A grouped Column the Table is sorted by already stands in that sort — choices' order and
+        //  direction both; only an unsorted one is put in the choices' order here.)
+        ...groupOrders(
+          grouping.filter(
+            (key) => !state.sort?.some((entry) => entry.column === key),
+          ),
+          fields,
+        ),
       }
     : undefined;
   const ordered = groups

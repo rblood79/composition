@@ -16,7 +16,14 @@ import {
   isDateValueText,
   type DataFieldShape,
 } from "@composition/shared";
+import type { FieldOptionTone } from "../../../../../../packages/shared/src/catalog/document/types";
 import { z } from "zod";
+import { catalogNumberFormatFits } from "../../../../../../packages/shared/src/catalog/document/numberFormatValue";
+import {
+  FIELD_OPTION_LIMIT,
+  FIELD_OPTION_TONES,
+  fieldOptionsAmbiguity,
+} from "../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
 import {
   FALLBACK_LOCALE,
   createGenerators,
@@ -181,6 +188,35 @@ const FieldSpecSchema = z.object({
   required: z.boolean().optional(),
   /** 샘플 값 생성 규칙 — 생략 시 type 과 key 로 기본 규칙 */
   generate: GenerateRuleSchema.optional(),
+  /**
+   * ADR-341 — 고를 수 있는 값 (글자 · 숫자 필드, 최대 100). 샘플 행은 이 값에서 고른다 — 규칙을 따로
+   * 쓰지 않아도 enum 밖 값이 나오지 않는다. `tone` 은 상태의 등급 (색은 사람이 정한다).
+   */
+  options: z
+    .array(
+      z.object({
+        value: z.union([z.string().min(1).max(80), z.number().finite()]),
+        label: z.string().max(80).optional(),
+        tone: z.enum(FIELD_OPTION_TONES as [string, ...string[]]).optional(),
+      }),
+    )
+    .min(1)
+    .max(FIELD_OPTION_LIMIT)
+    .optional(),
+  /** ADR-341 — 숫자 필드가 보이는 모양 (통화 · 퍼센트 · 소수 자리). */
+  numberFormat: z
+    .object({
+      style: z.enum(["decimal", "percent", "currency"]).optional(),
+      currency: z
+        .string()
+        .regex(/^[A-Z]{3}$/)
+        .optional(),
+      minimumFractionDigits: z.number().int().min(0).max(20).optional(),
+      maximumFractionDigits: z.number().int().min(0).max(20).optional(),
+    })
+    .optional(),
+  /** ADR-341 — `identifier` = 일련번호 · 코드 (합 · 평균을 내지 않는다). */
+  role: z.enum(["identifier"]).optional(),
 });
 
 export type FieldSpec = z.infer<typeof FieldSpecSchema>;
@@ -203,6 +239,64 @@ export const TableSpecSchema = z.object({
           });
         }
         seen.add(field.key);
+        if (field.options) {
+          const wanted = field.type;
+          const values = new Set<string | number>();
+          for (const option of field.options) {
+            if (
+              (wanted !== "string" && wanted !== "number") ||
+              typeof option.value !== wanted ||
+              field.format
+            ) {
+              ctx.addIssue({
+                code: "custom",
+                path: [index, "options"],
+                message: `options 는 ${field.key} 의 타입 (${wanted}) 값만 — 글자 · 숫자 필드에만, format 과 함께 쓰지 않는다`,
+              });
+              break;
+            }
+            if (values.has(option.value)) {
+              ctx.addIssue({
+                code: "custom",
+                path: [index, "options"],
+                message: `선택지 값 중복: ${String(option.value)}`,
+              });
+              break;
+            }
+            values.add(option.value);
+          }
+          if (fieldOptionsAmbiguity(field.options) !== undefined)
+            ctx.addIssue({
+              code: "custom",
+              path: [index, "options"],
+              message: `${field.key}: 라벨이 다른 선택지의 값이거나 서로 같다`,
+            });
+        }
+        if (field.numberFormat && field.type !== "number")
+          ctx.addIssue({
+            code: "custom",
+            path: [index, "numberFormat"],
+            message: `numberFormat 은 숫자 필드에만 (${field.key})`,
+          });
+        // (The document's own check — a spec it would refuse at save stops here, where the model reads why.)
+        else if (
+          field.numberFormat &&
+          !catalogNumberFormatFits(field.numberFormat)
+        )
+          ctx.addIssue({
+            code: "custom",
+            path: [index, "numberFormat"],
+            message: `${field.key}: numberFormat 이 맞지 않는다 — currency 는 style "currency" 일 때만 (그리고 필요), 최소 자릿수는 최대 이하`,
+          });
+        if (
+          field.role === "identifier" &&
+          (field.type !== "string" || field.options || field.format)
+        )
+          ctx.addIssue({
+            code: "custom",
+            path: [index, "role"],
+            message: `role identifier 는 선택지 · format 이 없는 글자 필드에만 (${field.key})`,
+          });
       });
     }),
   sampleCount: z.number().int().min(0).max(SAMPLE_ROWS_MAX).optional(),
@@ -275,6 +369,12 @@ const KEY_HINTS: Array<[RegExp, GenerateRule]> = [
 export function defaultRuleFor(field: FieldSpec): GenerateRule {
   // (A text's kind picks its values — the former email · url · image types, 2026-10-29.)
   if (field.type === "string" && field.format) return { kind: field.format };
+  // (ADR-341 — a field with choices takes its sample values from them, in their order.)
+  if (field.options?.length)
+    return {
+      kind: "enum",
+      values: field.options.slice(0, 50).map((option) => String(option.value)),
+    };
   switch (field.type) {
     case "number":
       return { kind: "integer", min: 0, max: 100 };
@@ -343,8 +443,10 @@ function generateFieldValue(
         references: {},
         t: (key) => key,
       });
-    case "enum":
-      return rule.values[index % rule.values.length];
+    case "enum": {
+      const picked = rule.values[index % rule.values.length];
+      return field.type === "number" ? Number(picked) : picked;
+    }
     case "sequence":
       return `${rule.prefix ?? ""}${(rule.start ?? 1) + index}`;
     case "name":
@@ -544,8 +646,21 @@ export function tableSpecToSchema(spec: TableSpec): DataFieldShape[] {
   return spec.fields.map((field) => ({
     key: field.key,
     type: field.type,
-    ...(field.type === "string" && field.format ? { format: field.format } : {}),
+    ...(field.type === "string" && field.format
+      ? { format: field.format }
+      : {}),
     ...(field.label ? { label: field.label } : {}),
     ...(field.required !== undefined ? { required: field.required } : {}),
+    ...(field.options
+      ? {
+          options: field.options.map((option) => ({
+            value: option.value,
+            ...(option.label ? { label: option.label } : {}),
+            ...(option.tone ? { tone: option.tone as FieldOptionTone } : {}),
+          })),
+        }
+      : {}),
+    ...(field.numberFormat ? { numberFormat: field.numberFormat } : {}),
+    ...(field.role ? { role: field.role } : {}),
   }));
 }

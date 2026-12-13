@@ -46,15 +46,26 @@ export default function CatalogFilterBarSection({ barId }: { barId: NodeId }) {
     };
   });
   if (!view) return null;
-  const writeList = (key: "hiddenFields" | "fieldOrder", ids: string[]) =>
+  const writeLists = (
+    lists: Partial<
+      Record<"hiddenFields" | "shownFields" | "fieldOrder", string[]>
+    >,
+  ) =>
     run(
       setFields({
         targets: [{ kind: "node", id: barId }],
-        props: {
-          [key]: ids.length ? { kind: "set", value: ids } : { kind: "remove" },
-        } as never,
+        props: Object.fromEntries(
+          Object.entries(lists).map(([key, ids]) => [
+            key,
+            ids.length ? { kind: "set", value: ids } : { kind: "remove" },
+          ]),
+        ) as never,
       }),
     );
+  const writeList = (
+    key: "hiddenFields" | "shownFields" | "fieldOrder",
+    ids: string[],
+  ) => writeLists({ [key]: ids });
   const order = view.fields.map((field) => field.id);
   const move = (id: string, by: number) => {
     const at = order.indexOf(id);
@@ -104,15 +115,38 @@ export default function CatalogFilterBarSection({ barId }: { barId: NodeId }) {
                 label={field.label}
                 isSelected={!field.hidden}
                 onChange={(shown) => {
-                  const hidden = view.fields
-                    .filter((item) => item.hidden)
-                    .map((item) => item.id);
-                  writeList(
-                    "hiddenFields",
-                    shown
-                      ? hidden.filter((id) => id !== field.id)
-                      : [...hidden, field.id],
-                  );
+                  // (ADR-341 사용자 결정 11 — a candidate field is hidden by `hiddenFields`, a field that
+                  //  is no candidate is turned on by `shownFields`; the lists are read as stored and
+                  //  only this field's entry changes — an id the panel does not show stays.)
+                  const bar = workspace.runtime.graph.getEntry(barId);
+                  const stored = (key: "hiddenFields" | "shownFields") => {
+                    const write =
+                      bar?.kind === "node" ? bar.props[key] : undefined;
+                    return write?.kind === "set" && Array.isArray(write.value)
+                      ? (write.value as string[])
+                      : [];
+                  };
+                  const without = (ids: string[]) =>
+                    ids.filter((id) => id !== field.id);
+                  if (shown)
+                    // (On: not hidden by the author, and — a non-candidate — listed as turned on.)
+                    writeLists({
+                      hiddenFields: without(stored("hiddenFields")),
+                      ...(field.candidate
+                        ? {}
+                        : {
+                            shownFields: [
+                              ...without(stored("shownFields")),
+                              field.id,
+                            ],
+                          }),
+                    });
+                  else if (field.candidate)
+                    writeList("hiddenFields", [
+                      ...without(stored("hiddenFields")),
+                      field.id,
+                    ]);
+                  else writeList("shownFields", without(stored("shownFields")));
                 }}
               />
               <PropertyRowMenu

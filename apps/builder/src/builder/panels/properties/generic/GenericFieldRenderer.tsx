@@ -22,6 +22,7 @@
 const CatalogFilterBarField = lazy(
   () => import("../catalog/CatalogFilterBarFields"),
 );
+import { resolveFieldRef } from "@composition/rendering";
 import {
   Fragment,
   lazy,
@@ -1098,6 +1099,32 @@ const GenericField = memo(function GenericField({
     case "size": {
       const current = String(value ?? field.baseValue ?? "");
       const options = field.options ?? [];
+      // ADR-341 Decision 5 — a Badge · StatusLight variant a data row picks (one field token): the
+      //   select names the field; a fixed value picked here replaces the link (an element override).
+      const dataToken =
+        field.key === "variant" ? /^\{#?([^{}|\s]+)\}$/.exec(current) : null;
+      if (dataToken) {
+        const ref = dataToken[1]!;
+        const name = current.startsWith("{#")
+          ? (resolveFieldRef(`#${ref}`) ?? ref)
+          : ref;
+        return (
+          <PropertySelect
+            label={field.label}
+            value={current}
+            onChange={(v) => update(v)}
+            optionValueMode="literal"
+            translateOptions={false}
+            options={[
+              {
+                value: current,
+                label: t("propertiesPanel.variantFromData", { field: name }),
+              },
+              ...options,
+            ]}
+          />
+        );
+      }
       if (editor.type === "placement") {
         return (
           <PropertyPlacementPicker

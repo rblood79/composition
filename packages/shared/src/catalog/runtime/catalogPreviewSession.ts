@@ -2323,6 +2323,7 @@ export class CatalogPreviewSession {
         ...this.currentRoot?.domInputs.get(recordId)?.props,
         ...(totals ? { totals: true } : {}),
       },
+      this.tables.tableFields(recordId),
     );
   }
   /**

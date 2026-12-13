@@ -125,7 +125,7 @@ export function planCodeViewCollection(input: {
     const same =
       old.find((item) => item.key === field.key) ??
       (left.length ? left.shift() : undefined);
-    const { formula, ...rest } = field as Record<string, unknown> & {
+    const { formula } = field as Record<string, unknown> & {
       formula?: string;
     };
     let stored = formula;
@@ -150,12 +150,73 @@ export function planCodeViewCollection(input: {
           "formula engine not loaded",
         );
     }
-    schema.push({
-      ...(same?.id ? { id: same.id } : {}),
-      ...(rest as Omit<CatalogDataField, "id">),
-      ...(stored !== undefined ? { formula: stored } : {}),
-    });
+    // (The keys keep the code's order — the formula in its place, ADR-341: an unedited file applies
+    //  back to the same entry.)
+    const placed: Record<string, unknown> = same?.id ? { id: same.id } : {};
+    for (const [key, value] of Object.entries(field))
+      if (key !== "formula") placed[key] = value;
+      else if (stored !== undefined) placed.formula = stored;
+    schema.push(placed as unknown as CatalogDataField);
   });
+  // ADR-341 — the code shows a unit field · an object's title field by key: back to ids (the
+  //   children keep their ids by key — a title field points at one).
+  const withMeaningIds = (
+    fields: CatalogDataField[],
+    previous: readonly CatalogDataField[] | undefined,
+    top: boolean,
+  ): CatalogDataField[] => {
+    // (A new top field another one points at — a unit field · the title field — gets its id here:
+    //  the reference is stored by id and the document entry is written as is.)
+    const pointedAt = new Set<string>();
+    for (const field of fields) {
+      const unit = (field as { unit?: { field?: unknown } }).unit;
+      if (typeof unit?.field === "string") pointedAt.add(unit.field);
+    }
+    if (top && typeof settings.titleField === "string")
+      pointedAt.add(settings.titleField);
+    const placed = fields.map((field) => {
+      const prev = previous?.find((item) => item.key === field.key);
+      const id =
+        field.id ??
+        prev?.id ??
+        (!top || pointedAt.has(field.key)
+          ? `f-${globalThis.crypto.randomUUID()}`
+          : undefined);
+      const children = field.children
+        ? withMeaningIds([...field.children], prev?.children, false)
+        : undefined;
+      return {
+        ...(id ? { id } : {}),
+        ...field,
+        ...(children ? { children } : {}),
+      } as CatalogDataField;
+    });
+    return placed.map((field) => {
+      const shown = field as CatalogDataField & {
+        unit?: { field?: unknown };
+        titleField?: unknown;
+      };
+      const next: Record<string, unknown> = { ...field };
+      if (shown.unit && typeof shown.unit.field === "string") {
+        const unitId = placed.find(
+          (item) => item.key === shown.unit!.field,
+        )?.id;
+        next.unit = { fieldId: unitId ?? shown.unit.field };
+      }
+      if (typeof shown.titleField === "string" && field.children)
+        next.titleField =
+          field.children.find((item) => item.key === shown.titleField)?.id ??
+          shown.titleField;
+      return next as unknown as CatalogDataField;
+    });
+  };
+  const meaningSchema = withMeaningIds(schema, old, true);
+  const titleKey =
+    typeof settings.titleField === "string" ? settings.titleField : undefined;
+  const titleField =
+    titleKey !== undefined
+      ? (meaningSchema.find((field) => field.key === titleKey)?.id ?? titleKey)
+      : undefined;
   const entry: CollectionEntry = {
     kind: "collection",
     id: (before?.id ?? `data:collection:${input.name}`) as DataCollectionId,
@@ -163,11 +224,12 @@ export function planCodeViewCollection(input: {
     ...(typeof settings.description === "string"
       ? { description: settings.description }
       : {}),
-    schema,
+    schema: meaningSchema,
     mockData: rows as CollectionEntry["mockData"],
     useMockData: settings.useMockData !== false,
     // (Not in the code — ADR-313's item key field stays as the collection had it.)
     ...(before?.keyField !== undefined ? { keyField: before.keyField } : {}),
+    ...(titleField !== undefined ? { titleField } : {}),
     ...(object(settings.executionPolicy)
       ? {
           executionPolicy:

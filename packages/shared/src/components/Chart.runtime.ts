@@ -89,6 +89,8 @@ export interface ChartProps {
   //   싣는다) · 표식 선택. 명시 destructure — `<div>` 속성으로 새지 않게.
   idKey?: string;
   dataKeys?: readonly string[];
+  /** ADR-341 Phase 4 — what the data fields say of folding their values (JSON texts — the resolver writes them). */
+  dataFieldRules?: readonly string[];
   /**
    * ADR-327 Decision 9 · 사용자 결정 2 — the rows are not the query's whole (실행 전용, resolver 가 싣는다):
    * `refused` (past the row cap — no rows) · `incomplete` (no total · no pages — maybe part).

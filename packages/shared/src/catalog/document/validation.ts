@@ -49,6 +49,7 @@ import { CATALOG_DERIVED_VARIANT_PROPS } from "./derivedVariantProps";
 import { catalogCalendarDurationFits } from "./valueType";
 import { isDateValueText } from "../../state/dateValue";
 import { catalogNumberFormatFits } from "./numberFormatValue";
+import { fieldMeaningProblem } from "./fieldMeaningValues";
 import { catalogNumberRangeFits } from "./numberRangeValue";
 import { catalogValidationRulesFit } from "./validationRules";
 import { catalogChartLayersFit } from "./chartLayersValue";
@@ -658,9 +659,25 @@ function dataFields(value: unknown, at: string, depth = 0): void {
         "reference",
         "formula",
         "encoding",
+        // ADR-341 — the field's meaning (breakdown §4.1).
+        "options",
+        "numberFormat",
+        "unit",
+        "aggregate",
+        "role",
+        "visibility",
+        "filterable",
+        "titleField",
       ],
       here,
     );
+    {
+      const meaning = fieldMeaningProblem(
+        field,
+        value as readonly Record<string, unknown>[],
+      );
+      if (meaning) invalid(meaning.code, `${here}.${meaning.key}`);
+    }
     // ADR-313 Decision 2 — a closed list of kinds, each for one field type.
     if (field.encoding !== undefined) {
       const problem = encodingProblem(
@@ -1577,9 +1594,23 @@ function descendant(value: unknown, at: string): void {
 }
 function binding(value: unknown, at: string): void {
   const item = object(value, at);
-  exact(item, ["collectionId", "fieldMap", "key", "viewId", "view"], at);
+  exact(
+    item,
+    ["collectionId", "fieldMap", "key", "viewId", "view", "options"],
+    at,
+  );
   id(item.collectionId, "data:collection:", `${at}.collectionId`);
   if (item.key !== undefined) string(item.key, `${at}.key`);
+  // ADR-341 Decision 4 — the field whose choices are the rows: a field id, never with a key or a view.
+  if (item.options !== undefined) {
+    id(item.options, "data:field:", `${at}.options`);
+    if (
+      item.key !== undefined ||
+      item.view !== undefined ||
+      item.viewId !== undefined
+    )
+      invalid("OPTIONS_WITH_KEY_OR_VIEW", `${at}.options`);
+  }
   // ADR-284 Decision 1 — a shared view, or the binding's own (built-in) view: never both. A
   // built-in view filters · sorts its list; grouping · aggregates are a derived (shared) view's.
   if (item.viewId !== undefined)
@@ -2659,6 +2690,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "mockData",
           "useMockData",
           "keyField",
+          "titleField",
           "executionPolicy",
           "save",
           "system",
@@ -2696,6 +2728,21 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         ).find((field) => field.id === item.keyField);
         if (!keyField || keyField.formula !== undefined)
           invalid("KEY_FIELD_MISSING", "entry.keyField");
+      }
+      // ADR-341 Decision 3 — the title field is one of the collection's own top fields (by id), a
+      //   value that names a row (not a list · an object · a reference · a page).
+      if (item.titleField !== undefined) {
+        const titleField = (
+          item.schema as readonly Record<string, unknown>[]
+        ).find((field) => field.id === item.titleField);
+        if (
+          typeof item.titleField !== "string" ||
+          !titleField ||
+          ["array", "object", "reference", "page"].includes(
+            titleField.type as string,
+          )
+        )
+          invalid("COLLECTION_TITLE_FIELD_INVALID", "entry.titleField");
       }
       if (item.executionPolicy !== undefined) {
         const policy = object(item.executionPolicy, "entry.executionPolicy");

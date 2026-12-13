@@ -276,6 +276,7 @@ export function Chart(input: ChartProps): React.ReactElement {
     referenceLines,
     palette,
     dataKeys,
+    dataFieldRules,
     dataNotice,
     selectionMode,
     selectedKeys,
@@ -341,6 +342,7 @@ export function Chart(input: ChartProps): React.ReactElement {
   const seriesConfigKey = JSON.stringify(seriesConfig ?? null);
   // (ADR-327 — 원천의 행 key: resolver 가 해석마다 새 배열을 준다 — 같은 내용이면 같은 props.)
   const dataKeysKey = JSON.stringify(dataKeys ?? null);
+  const dataFieldRulesKey = JSON.stringify(dataFieldRules ?? null);
   const chartProps = React.useMemo(
     () => ({
       isAnimationActive,
@@ -404,6 +406,10 @@ export function Chart(input: ChartProps): React.ReactElement {
       ...(dataKeysKey !== "null"
         ? { dataKeys: JSON.parse(dataKeysKey) as string[] }
         : {}),
+      // (ADR-341 Phase 4 — what the data fields say of folding; the model refuses the measure it cannot fold.)
+      ...(dataFieldRulesKey !== "null"
+        ? { dataFieldRules: JSON.parse(dataFieldRulesKey) as string[] }
+        : {}),
       // (ADR-327 Phase 3 — 실행 (`onAction`) 만 있는 Chart 도 표식 key 를 낸다 (Decision 13): scene 의 key 는
       //  `selectionMode` 를 켠 Chart 만 내므로 그 Chart 의 scene 입력은 `single` — 고른 key 가 없어 칠은 그대로다.)
       ...(selectionMode !== undefined && selectionMode !== "none"
@@ -465,6 +471,7 @@ export function Chart(input: ChartProps): React.ReactElement {
       dimensionLabelFormat,
       referenceLines,
       dataKeysKey,
+      dataFieldRulesKey,
       selectionMode,
       actionKeys,
       familyKey,

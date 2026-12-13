@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Link as LinkIcon,
   Link2,
+  ListChecks,
   Mail,
   Sigma,
   ToggleLeft,
@@ -21,6 +22,7 @@ import type {
   DataFieldFormat,
   DataFieldType,
 } from "../../../../types/builder/data.types";
+import { fieldOptionsOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 
 export interface FieldTypeEntry {
   value: DataFieldType;
@@ -70,10 +72,18 @@ export const shownFieldType = (type: string): DataFieldType =>
 /** A computed column's glyph (ADR-291 — whatever its result type). */
 export const COMPUTED_FIELD_GLYPH: LucideIcon = Sigma;
 
+/** ADR-341 사용자 결정 1 — a field with choices shows as 「선택지」 (its type stays text · number). */
+export const CHOICE_FIELD_TYPE: FieldTypeEntry = {
+  value: "string",
+  icon: ListChecks,
+  i18n: "types.choice",
+};
+
 export function resolveFieldGlyph(
-  field: Pick<DataField, "type" | "format" | "formula">,
+  field: Pick<DataField, "type" | "format" | "formula" | "options">,
 ): LucideIcon {
   if (field.formula) return COMPUTED_FIELD_GLYPH;
+  if (fieldOptionsOf(field)) return CHOICE_FIELD_TYPE.icon;
   if (field.type === "string" && field.format) {
     const format = FIELD_FORMATS.find((entry) => entry.value === field.format);
     if (format) return format.icon;

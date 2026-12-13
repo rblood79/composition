@@ -96,7 +96,7 @@ async function openStandalone(definitionId: string) {
   const document: CatalogDocument = {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 102,
+    libraryContractVersion: 103,
     revision: 0,
     projectId,
     rootId: projectId,

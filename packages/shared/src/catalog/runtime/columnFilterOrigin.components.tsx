@@ -364,7 +364,7 @@ export function FilterValueOrigin({
                 ? item.value
                   ? strings.yes
                   : strings.no
-                : candidateText(item.value, strings),
+                : (item.label ?? candidateText(item.value, strings)),
             count: item.count,
           }));
           const list = patch(el, {

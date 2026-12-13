@@ -7,7 +7,15 @@ import type {
 } from "@composition/shared";
 import type { EndpointQuerySerialization } from "../../../../../packages/shared/src/collections/view/serialize";
 import type { FieldEncoding } from "../../../../../packages/shared/src/collections/intake/encoding";
-import type { CollectionSaveSettings } from "../../../../../packages/shared/src/catalog/document/types";
+import type {
+  CollectionSaveSettings,
+  FieldAggregate,
+  FieldOption,
+  FieldRole,
+  FieldUnit,
+  FieldVisibility,
+  NumberFormatValue,
+} from "../../../../../packages/shared/src/catalog/document/types";
 
 export type { ExecutionPolicy } from "@composition/shared";
 
@@ -83,6 +91,16 @@ export interface DataField {
 
   /** ADR-291 — a computed field: its json-formula expression over field ids (`type` = the result type). */
   formula?: string;
+
+  /** ADR-341 — the field's meaning (`CatalogDataField` — the document validation checks it). */
+  options?: FieldOption[];
+  numberFormat?: NumberFormatValue;
+  unit?: FieldUnit;
+  aggregate?: FieldAggregate;
+  role?: FieldRole;
+  visibility?: FieldVisibility;
+  filterable?: boolean;
+  titleField?: string;
 }
 
 /**
@@ -110,6 +128,9 @@ export interface DataTable {
 
   /** ADR-313 — the key field's id (a row's item key). */
   keyField?: string;
+
+  /** ADR-341 — the field (its id) that names a row. */
+  titleField?: string;
 
   /** ADR-218 — 실행 정책. 미설정 = manual (BC read 호환). */
   executionPolicy?: ExecutionPolicy;
@@ -139,6 +160,8 @@ export type DataTableCreate = Pick<DataTable, "name" | "project_id"> & {
   useMockData?: boolean;
   /** ADR-313 — the key field's id (a field of `schema`). */
   keyField?: string;
+  /** ADR-341 — the title field's id (a field of `schema`). */
+  titleField?: string;
 };
 
 /**
@@ -154,7 +177,10 @@ export type DataTableUpdate = Partial<
     | "useMockData"
     | "executionPolicy"
   >
->;
+> & {
+  /** ADR-341 — the title field's id; `null` = back to the guess. */
+  titleField?: string | null;
+};
 
 // ============================================
 // API Endpoint (API 엔드포인트)

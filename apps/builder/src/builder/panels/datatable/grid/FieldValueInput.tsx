@@ -15,6 +15,7 @@
  * box) — the error goes under the box as `role="alert"` (ADR-163 · web-interface-guidelines).
  */
 import { resolveField } from "@composition/shared";
+import { collectionTitleFieldOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 import { DateValueInput } from "../../../components/inputs/DateValueInput";
 import {
   useCallback,
@@ -347,9 +348,8 @@ function ReferenceComboBox({
     if (!target || !field.reference) return [];
     const keyField = resolveField(target.schema, field.reference.keyField);
     if (!keyField) return [];
-    const hintField = target.schema.find(
-      (f) => f.key !== keyField.key && f.type === "string",
-    );
+    // (ADR-341 Decision 3 — the target table's title field names each row.)
+    const hintField = collectionTitleFieldOf(target, keyField.id);
     const out: ReferenceItem[] = [];
     const seen = new Set<string>();
     for (const row of target.mockData) {

@@ -77,7 +77,9 @@ export function codeViewDataOf(
           ...(field.type ? { type: field.type } : {}),
           ...(field.reference ? { reference: field.reference } : {}),
           ...(field.formula ? { formula: field.formula } : {}),
+          ...(field.options?.length ? { options: field.options } : {}),
         })),
+        ...(table.titleField ? { titleField: table.titleField } : {}),
         ...(endpoint
           ? {
               endpoint: {

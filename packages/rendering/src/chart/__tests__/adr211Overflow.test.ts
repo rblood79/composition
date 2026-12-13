@@ -152,7 +152,7 @@ describe("ADR-211 G2 — 축 종류 (§2.3 보수적 판정)", () => {
     const bad2 = resolveChartPresentation(
       {
         ...P(),
-        budgetAggregate: "median" as never,
+        budgetAggregate: "variance" as never,
         budgetAxis: "time" as never,
         budgetOthersLabel: "",
       },

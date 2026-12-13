@@ -66,6 +66,15 @@ import {
   catalogTableSliceServable,
   type CatalogTableServedSlice,
 } from "./tableStateQuery";
+import {
+  fieldAggregateOf,
+  fieldEditorOf,
+  fieldOptionOfText,
+  fieldOptionsOf,
+  fieldsDeclareAggregateMeaning,
+  type FieldMeaningSource,
+} from "../../collections/fieldMeaning";
+import { resolveField } from "../../collections/resolveBoundCollection";
 import { fieldReferenceOf } from "../../collections/fieldReference";
 import { referenceCellFields } from "../../collections/referenceCells";
 import { catalogScopeSearchFields } from "./scopeSearchFields";
@@ -119,7 +128,13 @@ import { CATALOG_CELL_COLUMN_PROP } from "./tableCellMerge";
 
 /** ADR-317 — why a Table cell of a several-cell write was not written. */
 export type CatalogTableCellsWriteSkip =
-  CatalogItemsWriteSkip | "notEditable" | "notDataRow";
+  | CatalogItemsWriteSkip
+  | "notEditable"
+  | "notDataRow"
+  // (ADR-341 사용자 결정 13 — a text that names two different choices · names none · an inactive one.)
+  | "ambiguousOption"
+  | "notAChoice"
+  | "inactiveOption";
 /** ADR-317 — a several-cell write's result (`editTableCells`). */
 export interface CatalogTableCellsWrite extends Omit<
   CatalogItemsWrite,
@@ -492,7 +507,12 @@ export class CatalogTableController {
     const columns = this.tableColumns(tableId);
     const reads = (key: string) => cells.has(key);
     return (
-      columns.some((column) => !!column.aggregate && reads(column.key)) ||
+      columns.some(
+        (column) =>
+          !!column.aggregate &&
+          column.aggregate !== "none" &&
+          reads(column.key),
+      ) ||
       (slice === "grouping" &&
         catalogTableGrouping(this.tableState(tableId), columns).some(reads))
     );
@@ -500,9 +520,16 @@ export class CatalogTableController {
 
   /** A Table record's Columns' aggregates (a group row's · the totals row's). */
   private tableAggregates(tableId: string): string[] {
-    return this.tableColumns(tableId).flatMap((column) =>
-      column.aggregate ? [column.aggregate] : [],
-    );
+    const fields = this.tableFields(tableId);
+    return this.tableColumns(tableId).flatMap((column) => {
+      // (ADR-341 Phase 4 — a Column without one reads its field's default aggregate.)
+      const declared =
+        column.aggregate ??
+        fieldAggregateOf(
+          fields ? (resolveField(fields, column.key) ?? undefined) : undefined,
+        );
+      return declared && declared !== "none" ? [declared] : [];
+    });
   }
 
   /** A Table record has a totals row (a Row in its footer — the 「Totals row」 switch). */
@@ -576,8 +603,9 @@ export class CatalogTableController {
       ...(column.props.defaultGrouped === true
         ? { defaultGrouped: true as const }
         : {}),
+      // (ADR-341 — an author's 「None」 stays: it keeps the field's default aggregate from filling it.)
       ...(typeof column.props.aggregate === "string" &&
-      column.props.aggregate !== "none"
+      column.props.aggregate !== ""
         ? { aggregate: column.props.aggregate }
         : {}),
     }));
@@ -793,6 +821,18 @@ export class CatalogTableController {
       ? this.host.graph?.getEntry(source as never)
       : undefined;
     return entry?.kind === "node" ? entry : undefined;
+  }
+
+  /**
+   * ADR-341 Phase 4 — a Table record's collection schema when it declares what an aggregate reads
+   * (a Column's default aggregate · a format · a unit · choices); undefined = nothing to apply.
+   */
+  tableFields(tableId: string): readonly FieldMeaningSource[] | undefined {
+    const id = this.tableCollectionOf(tableId);
+    const schema = id
+      ? this.host.collections.find((item) => item.id === id)?.schema
+      : undefined;
+    return fieldsDeclareAggregateMeaning(schema) ? schema : undefined;
   }
 
   /** The collection a Table record's node is bound to (its id without the prefix). */
@@ -1439,11 +1479,53 @@ export class CatalogTableController {
         skipped,
       };
     const editable = this.tableEditableColumns(tableId);
+    const schema = this.host.collections.find(
+      (item) => item.id === collectionId,
+    )?.schema;
     const byRow = new Map<string, Record<string, unknown>>();
     for (const { row, column, value } of cells) {
-      if (!editable.has(column)) skip("notEditable");
-      else if (!rows.has(row)) skip("notDataRow");
-      else byRow.set(row, { ...byRow.get(row), [column]: value });
+      if (!editable.has(column)) {
+        skip("notEditable");
+        continue;
+      }
+      if (!rows.has(row)) {
+        skip("notDataRow");
+        continue;
+      }
+      // (ADR-341 Decision 8 · 사용자 결정 13 — the field decides what a typed · pasted cell may be: an
+      //  audit · computed column takes none, a choice field takes a choice — by value, then by label.)
+      const field = schema
+        ? (resolveField(schema, column) ?? undefined)
+        : undefined;
+      let written = value;
+      if (field) {
+        if (fieldEditorOf(field) === undefined) {
+          skip("notEditable");
+          continue;
+        }
+        if (
+          fieldOptionsOf(field) &&
+          !Array.isArray(value) &&
+          value !== null &&
+          value !== ""
+        ) {
+          const match = fieldOptionOfText(field, String(value));
+          if ("ambiguous" in match) {
+            skip("ambiguousOption");
+            continue;
+          }
+          if ("missing" in match) {
+            skip("notAChoice");
+            continue;
+          }
+          if (match.option.inactive) {
+            skip("inactiveOption");
+            continue;
+          }
+          written = match.option.value;
+        }
+      }
+      byRow.set(row, { ...byRow.get(row), [column]: written });
     }
     const result = byRow.size
       ? this.host.updateMany(
@@ -2454,10 +2536,33 @@ export class CatalogTableController {
       ? (request, signal) =>
           ask(facetQuery, { field: columnKey, ...request }, signal)
       : undefined;
-    const values = rows.map((row) => ({
+    const counted = rows.map((row) => ({
       value: row.values[columnKey] ?? null,
       count: Number.parseInt(String(row.values[CATALOG_FACET_COUNT]), 10) || 0,
     }));
+    // (ADR-341 Decision 4 — a choice field's candidates are its choices, whatever the loaded rows
+    //  hold (a server that pages its rows lists them all): in order, labelled, an inactive one
+    //  marked; a stored value outside them follows, as it is.)
+    const choices = fieldOptionsOf(
+      resolveField(collection?.schema, columnKey) ?? undefined,
+    );
+    const values = choices
+      ? [
+          ...choices.options.map((option) => ({
+            value: option.value as unknown,
+            count:
+              counted.find((item) => item.value === option.value)?.count ?? 0,
+            label: option.label ?? String(option.value),
+            ...(option.inactive ? { inactive: true as const } : {}),
+          })),
+          ...counted.filter(
+            (item) =>
+              item.value === null ||
+              item.value === "" ||
+              !choices.rank.has(item.value as string | number),
+          ),
+        ]
+      : counted;
     // (The least · most: numbers by value, days by their text — ISO days order as text.)
     const kind = field.type === "number" ? "number" : field.type;
     const ordered =
@@ -2482,7 +2587,8 @@ export class CatalogTableController {
         : {}),
       partial,
       loaded: this.host.collectionItems(collectionId).length,
-      ...(server ? { server } : {}),
+      ...(server && !choices ? { server } : {}),
+      ...(choices ? { ordered: true as const } : {}),
     };
   }
 

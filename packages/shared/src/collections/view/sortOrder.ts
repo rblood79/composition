@@ -24,6 +24,11 @@ export interface ViewSortKey {
   readonly type?: string;
   /** Where the empty values go (both directions). Absent = last. */
   readonly empty?: "first" | "last";
+  /** ADR-341 — a choice field's order: the rank of a stored value; `key` names the order (kept ranks). */
+  readonly order?: {
+    readonly key: string;
+    readonly rank: (value: unknown) => number;
+  };
   /** The rows the values are of and the column's name among them: its ranks are kept. */
   readonly cache?: { readonly rows: object; readonly name: string };
 }
@@ -68,8 +73,14 @@ function ranksOf(
   count: number,
   valueAt: (index: number) => unknown,
   type: string | undefined,
+  order?: ViewSortKey["order"],
 ): Float64Array {
   const ranks = new Float64Array(count);
+  if (order) {
+    for (let index = 0; index < count; index += 1)
+      ranks[index] = order.rank(valueAt(index));
+    return ranks;
+  }
   const values = new Array<unknown>(count);
   let numeric = type === undefined;
   for (let index = 0; index < count; index += 1) {
@@ -138,13 +149,13 @@ function ranksOf(
 const keptRanks = new WeakMap<object, Map<string, Float64Array>>();
 
 function keyRanks(count: number, key: ViewSortKey): Float64Array {
-  if (!key.cache) return ranksOf(count, key.valueAt, key.type);
+  if (!key.cache) return ranksOf(count, key.valueAt, key.type, key.order);
   let held = keptRanks.get(key.cache.rows);
   if (!held) keptRanks.set(key.cache.rows, (held = new Map()));
-  const name = `${key.type ?? ""}\0${key.cache.name}`;
+  const name = `${key.type ?? ""}\0${key.cache.name}\0${key.order?.key ?? ""}`;
   let ranks = held.get(name);
   if (!ranks || ranks.length !== count) {
-    ranks = ranksOf(count, key.valueAt, key.type);
+    ranks = ranksOf(count, key.valueAt, key.type, key.order);
     if (held.size >= 8) held.delete(held.keys().next().value!);
     held.set(name, ranks);
   }

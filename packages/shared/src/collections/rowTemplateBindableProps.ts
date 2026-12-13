@@ -35,6 +35,26 @@ export type RowTemplateBindablePropKey =
   (typeof ROW_TEMPLATE_BINDABLE_PROP_KEYS)[number];
 
 /**
+ * ADR-341 Decision 2 (breakdown §4.4 · 사용자 결정 3) — where each allowlisted prop is: a display
+ * place reads a field's shown value (a choice's label, a formatted number, a reference's title), a
+ * value place the stored value (an item's value · a link · an image · an icon · initials — HC4). A
+ * prop added to the allowlist does not compile until its place is set here.
+ */
+export const ROW_TEMPLATE_PROP_PLACES = {
+  children: "display",
+  text: "display",
+  label: "display",
+  description: "display",
+  alt: "display",
+  textValue: "display",
+  value: "value",
+  href: "value",
+  src: "value",
+  iconName: "value",
+  initials: "value",
+} as const satisfies Record<RowTemplateBindablePropKey, "display" | "value">;
+
+/**
  * 패널 「항목 필드」 절이 컴포넌트마다 보여 줄 키 (Phase 0 inventory — 값이 아직 없어도 연결할 수 있게 타입으로
  * 정한다). 표에 없는 타입은 허용표 키 중 이미 string 값을 가진 것만 보인다.
  */

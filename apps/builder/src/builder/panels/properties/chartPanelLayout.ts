@@ -161,6 +161,7 @@ export const CHART_PANEL_GROUP_KEYS: Readonly<
     "budgetAxis",
     "budgetOthersLabel",
     "dataNotice",
+    "dataFieldRules",
     "data",
   ],
   chartLabels: [

@@ -21,7 +21,8 @@ import { openAdr280Preview } from "./support/adr280Harness";
  * - H2 — a Column of a reference cell (`type.size`) never turns the other fields' request into a
  *   calculation over the page that came.
  *
- * (A Column's key alone changes here: the Cells keep their own text — `{type}`.)
+ * (A Column's key alone changes here: the Cells keep their own text — `{type}`. ADR-341 사용자 결정 3:
+ *  a reference field's `{type}` in a display place shows its target's title — Teams' `name`.)
  *
  * Fixture (a server page of 2, also when the request names none):
  */
@@ -382,7 +383,7 @@ describe("ADR-338 — a Column of a reference cell on a server's pages (H2)", ()
       await t.edit("type", { key: "type.name" });
       act(() => t.h.session.tables.searchTable(t.table().id, "Dana"));
       await settle(400);
-      expect(t.rows()).toEqual([["Dana", "A", "5"]]);
+      expect(t.rows()).toEqual([["Dana", "Alpha", "5"]]);
       t.h.view.unmount();
     });
 
@@ -411,9 +412,9 @@ describe("ADR-338 — a Column of a reference cell on a server's pages (H2)", ()
       });
       await t.set({ sort: [{ column: "type.size", direction: "ascending" }] });
       expect(t.rows()).toEqual([
-        ["Ara", "B", "3"],
-        ["Dana", "A", "5"],
-        ["Eun", "A", "4"],
+        ["Ara", "Beta", "3"],
+        ["Dana", "Alpha", "5"],
+        ["Eun", "Alpha", "4"],
       ]);
       t.h.view.unmount();
     });

@@ -9,6 +9,7 @@
 import {
   setTableColumnEditable,
   tableColumnEditable,
+  tableColumnSource,
 } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
@@ -21,6 +22,54 @@ import type {
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { catalogTypeDefinitionId } from "../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { catalogPaletteDefinitionId } from "./paletteInsert";
+import { fieldEditorOf } from "../../../../../packages/shared/src/collections/fieldMeaning";
+import { resolveField } from "../../../../../packages/shared/src/collections/resolveBoundCollection";
+import {
+  composeOver,
+  type CatalogCommandPlan,
+} from "../../../../../packages/shared/src/catalog/commands/compose";
+import { catalogBindingCommand } from "./dataBindingCommand";
+import type {
+  DataBindingRef,
+  DataCollectionId,
+  DataFieldId,
+} from "../../../../../packages/shared/src/catalog/document/types";
+
+/**
+ * ADR-341 Decision 8 — the input an editable cell gets (`fieldEditorOf`): a choice field picks from
+ * its choices (a Select connected to them — `binding.options`), a number field types a number, the
+ * rest types text.
+ */
+export type CatalogCellEditor =
+  | { kind: "text" }
+  | { kind: "number" }
+  | {
+      kind: "select";
+      collectionId: DataCollectionId;
+      fieldId: DataFieldId;
+    };
+
+/**
+ * The input a Column's field gives its editable cell (`fieldEditorOf`): a choice field (one value) picks
+ * from its choices, a number field types a number, the rest — a list · a text — types text.
+ */
+export function catalogColumnEditorOf(
+  reader: CatalogReader,
+  column: NodeParent,
+): CatalogCellEditor {
+  const source = tableColumnSource(reader, column);
+  const collection = source ? reader.getEntry(source.collectionId) : undefined;
+  if (!source || collection?.kind !== "collection") return { kind: "text" };
+  const field = resolveField(collection.schema, source.key) ?? undefined;
+  const kind = fieldEditorOf(field);
+  if (kind === "select" && field?.id && field.type !== "array")
+    return {
+      kind: "select",
+      collectionId: source.collectionId,
+      fieldId: `data:field:${field.id}` as DataFieldId,
+    };
+  return kind === "number" ? { kind: "number" } : { kind: "text" };
+}
 
 /** The Column's 「Editable」: true · false, undefined where the switch does not apply. */
 export function catalogColumnEditableOn(
@@ -37,6 +86,7 @@ export function catalogColumnEditableCommand(
   on: boolean,
   newId: NewId,
   labels: { edit: (column: string) => string },
+  editor: CatalogCellEditor = { kind: "text" },
 ): CatalogCommand {
   const definition = (type: string) =>
     catalogPaletteDefinitionId(reader.library, type);
@@ -52,7 +102,8 @@ export function catalogColumnEditableCommand(
     ...fields,
   });
   const set = <T>(value: T) => ({ kind: "set" as const, value });
-  return setTableColumnEditable({
+  const selects: NodeId[] = [];
+  const edit = setTableColumnEditable({
     column,
     on,
     buildText: (text) => {
@@ -89,11 +140,18 @@ export function catalogColumnEditableCommand(
         },
       } as Partial<NodeEntry>),
     buildForm: ({ key, text, label }) => {
-      const fieldDefinition = definition("TextField");
+      const fieldDefinition = definition(
+        editor.kind === "number"
+          ? "NumberField"
+          : editor.kind === "select"
+            ? "Select"
+            : "TextField",
+      );
       const library = reader.library.definitions.get(
         fieldDefinition as never,
       ) as { templateRootId?: TemplateId } | undefined;
       const fieldId = newId("node") as NodeId;
+      if (editor.kind === "select") selects.push(fieldId);
       // (S2's example field: no visible label — its accessible name — named by the column, starting
       //  at the cell's value, focused when the popover opens. The origin's own root takes them.)
       const field: NodeEntry = {
@@ -134,4 +192,24 @@ export function catalogColumnEditableCommand(
     },
     newId,
   });
+  // (A Select is connected to its field's choices once it exists — the binding marks its item.)
+  if (editor.kind !== "select" || !on) return edit;
+  const ref: DataBindingRef = {
+    collectionId: editor.collectionId,
+    fieldMap: {},
+    options: editor.fieldId,
+  };
+  return (reader): CatalogCommandPlan =>
+    composeOver(reader, "Editable", [
+      edit,
+      (stage) =>
+        composeOver(
+          stage,
+          "Editable",
+          selects.map(
+            (id) => (inner) =>
+              catalogBindingCommand([{ kind: "node", id }], ref)(inner),
+          ),
+        ),
+    ]);
 }

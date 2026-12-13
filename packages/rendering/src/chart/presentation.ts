@@ -363,6 +363,7 @@ export const CHART_AGGREGATE_SUFFIX: Readonly<
 > = {
   sum: "sum",
   mean: "mean",
+  median: "median",
   max: "max",
   min: "min",
 };
@@ -376,6 +377,7 @@ export const CHART_BUDGET_OVERFLOWS: readonly ChartBudgetOverflow[] = [
 export const CHART_BUDGET_AGGREGATES: readonly ChartBudgetAggregate[] = [
   "sum",
   "mean",
+  "median",
   "max",
   "min",
 ];
@@ -745,7 +747,7 @@ export function resolveChartPresentation(
     } else {
       error(
         "budget.aggregate.invalid",
-        "budgetAggregate must be sum, mean, max or min",
+        "budgetAggregate must be sum, mean, median, max or min",
         String(rawAggregate),
       );
     }

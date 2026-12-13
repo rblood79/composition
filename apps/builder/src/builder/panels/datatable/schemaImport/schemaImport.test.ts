@@ -49,7 +49,10 @@ describe("ADR-313 G4 — OpenAPI 3.0 (springdoc 1.x)", () => {
 
   it("페이지 응답 → 행 배열 경로 content · 전체 수 totalElements", () => {
     const rows = rowPathChoices(doc, doc.choices[0].node);
-    expect(rows[0]).toMatchObject({ path: "content", totalPath: "totalElements" });
+    expect(rows[0]).toMatchObject({
+      path: "content",
+      totalPath: "totalElements",
+    });
   });
 
   it("UserDto (allOf 상속) → 열 · 필수 · key 후보 · 후보 · 보고", () => {
@@ -60,7 +63,7 @@ describe("ADR-313 G4 — OpenAPI 3.0 (springdoc 1.x)", () => {
       ["createdAt", "date", null, false, false, []],
       ["USER_ID", "number", null, true, true, ["bigInt"]],
       ["USER_NM", "string", null, true, false, []],
-      ["USE_YN", "string", null, false, false, ["flag"]],
+      ["USE_YN", "string", null, false, false, ["flag", undefined]],
       ["SALARY_AMT", "string", null, false, false, []],
       ["JOIN_DT", "string", null, false, false, []],
       ["ZIP_CD", "string", null, false, false, []],
@@ -104,7 +107,7 @@ describe("ADR-313 G4 — OpenAPI 3.1 (springdoc 2.x)", () => {
     expect(summary(result)).toEqual([
       ["USER_ID", "number", null, true, true, ["bigInt"]],
       ["USER_NM", "string", null, true, false, []],
-      ["USE_YN", "string", null, false, false, ["flag"]],
+      ["USE_YN", "string", null, false, false, ["flag", undefined]],
       ["ZIP_CD", "string", null, false, false, []],
       ["DEPT_ID", "number", null, false, false, []],
       ["createdAt", "date", null, false, false, []],
@@ -113,7 +116,9 @@ describe("ADR-313 G4 — OpenAPI 3.1 (springdoc 2.x)", () => {
       ["tags", "array", null, false, false, []],
       ["meta", "object", null, false, false, []],
     ]);
-    expect(result.report).toEqual([{ kind: "construct", path: "meta", name: "additionalProperties" }]);
+    expect(result.report).toEqual([
+      { kind: "construct", path: "meta", name: "additionalProperties" },
+    ]);
   });
 });
 
@@ -132,7 +137,10 @@ describe("ADR-313 G4 — JSON Schema · 경계", () => {
         "10": { type: "string" },
       },
       $defs: {
-        Customer: { type: "object", properties: { name: { type: "string", title: "이름" } } },
+        Customer: {
+          type: "object",
+          properties: { name: { type: "string", title: "이름" } },
+        },
       },
     });
     expect(doc.choices.map((c) => c.id)).toEqual(["#", "#/$defs/Customer"]);
@@ -143,14 +151,22 @@ describe("ADR-313 G4 — JSON Schema · 경계", () => {
       ["customer", "object"],
       ["parent", "object"],
     ]);
-    expect(result.extras.customer.children).toEqual([{ key: "name", type: "string", required: false, label: "이름" }]);
+    expect(result.extras.customer.children).toEqual([
+      { key: "name", type: "string", required: false, label: "이름" },
+    ]);
     expect(result.numericNames).toEqual(["10"]);
-    expect(result.report).toContainEqual({ kind: "construct", path: "remote", name: "$ref https://example.com/schemas/x.json" });
+    expect(result.report).toContainEqual({
+      kind: "construct",
+      path: "remote",
+      name: "$ref https://example.com/schemas/x.json",
+    });
     expect(result.report.some((r) => r.name.startsWith("cycle"))).toBe(true);
   });
 
   it("JSON 이 아니거나 스키마가 아니면 거절 (YAML 은 받지 않는다 — 사용자 결정 3)", () => {
-    expect(readSchemaDocument("openapi: 3.0.1\ninfo: {}")).toEqual({ error: "not-json" });
+    expect(readSchemaDocument("openapi: 3.0.1\ninfo: {}")).toEqual({
+      error: "not-json",
+    });
     expect(readSchemaDocument("[1,2]")).toEqual({ error: "not-schema" });
   });
 

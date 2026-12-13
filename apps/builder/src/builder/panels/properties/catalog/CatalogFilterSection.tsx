@@ -94,8 +94,13 @@ import {
   catalogTableTotalsOn,
 } from "../../../catalogRuntime/tableTotals";
 import {
+  catalogColumnDisplayCommand,
+  catalogColumnDisplayOf,
+} from "../../../catalogRuntime/tableCellDisplay";
+import {
   catalogColumnEditableCommand,
   catalogColumnEditableOn,
+  catalogColumnEditorOf,
 } from "../../../catalogRuntime/tableEditableCell";
 import {
   catalogTableDetailCommand,
@@ -414,6 +419,64 @@ function CatalogColumnEditableSwitch({ nodeId }: { nodeId: NodeId }) {
               edit: (label) =>
                 t("dataView.tableColumnEditLabel", { column: label }),
             },
+            // (ADR-341 Decision 8 — the input follows the field: a choice picks, a number types one.)
+            catalogColumnEditorOf(graph, column),
+          ),
+        );
+      }}
+    />
+  );
+}
+
+/**
+ * ADR-341 Decision 6 — a Column's 「Cell display」: its body cells show the field as text, a status
+ * light or a Badge (the last two read a choice's color · grade). Not offered where the cells are
+ * editable or hold other content.
+ */
+function CatalogColumnDisplaySelect({ nodeId }: { nodeId: NodeId }) {
+  const { t } = useI18n();
+  const workspace = useCatalogWorkspace();
+  const run = useCatalogCommandRunner();
+  const revision = useGraphRevision();
+  const graph = workspace.runtime.graph;
+  const column = useMemo(
+    () => ({ kind: "node", id: nodeId }) as const,
+    [nodeId],
+  );
+  const display = useMemo(() => {
+    void revision;
+    const node = graph.getEntry(nodeId);
+    if (node?.kind !== "node") return undefined;
+    try {
+      if (definitionTypeName(graph, node.definitionId) !== "Column")
+        return undefined;
+    } catch {
+      return undefined;
+    }
+    return catalogColumnDisplayOf(graph, column);
+  }, [graph, nodeId, column, revision]);
+  if (display === undefined) return null;
+  return (
+    <PropertySelect
+      label={t("dataView.tableColumnDisplay")}
+      value={display}
+      options={[
+        { value: "text", label: t("dataView.tableColumnDisplayText") },
+        {
+          value: "statusLight",
+          label: t("dataView.tableColumnDisplayStatusLight"),
+        },
+        { value: "badge", label: t("dataView.tableColumnDisplayBadge") },
+      ]}
+      translateOptions={false}
+      onChange={(value) => {
+        if (value === display) return;
+        run(
+          catalogColumnDisplayCommand(
+            graph,
+            column,
+            value as "text" | "statusLight" | "badge",
+            workspace.newId,
           ),
         );
       }}
@@ -1813,6 +1876,8 @@ export function CatalogTableFilterSettings({
       <CatalogTableColumnsSwitch key={`columns:${nodeId}`} listId={nodeId} />
       {/* (S2 체크리스트 §9.3 — a Column's 「Editable」: S2 `EditableCell` for its body cells.) */}
       <CatalogColumnEditableSwitch key={`editable:${nodeId}`} nodeId={nodeId} />
+      {/* (ADR-341 Decision 6 — a Column's 「Cell display」.) */}
+      <CatalogColumnDisplaySelect key={`display:${nodeId}`} nodeId={nodeId} />
     </>
   );
   return bound ? (

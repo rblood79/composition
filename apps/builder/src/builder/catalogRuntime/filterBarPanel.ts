@@ -101,13 +101,20 @@ export function catalogFilterBarCandidates(
 export function catalogFilterBarFields(
   graph: Reader,
   bar: NodeEntry,
-): { id: string; label: string; type?: string; hidden: boolean }[] {
+): {
+  id: string;
+  label: string;
+  type?: string;
+  hidden: boolean;
+  candidate: boolean;
+}[] {
   return catalogFilterBarFieldList(bar, (id) => graph.getEntry(id)).map(
-    ({ id, label, type, hidden }) => ({
+    ({ id, label, type, hidden, candidate }) => ({
       id,
       label,
       ...(type ? { type } : {}),
       hidden,
+      candidate,
     }),
   );
 }

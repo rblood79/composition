@@ -436,6 +436,7 @@ const catalog: TranslationKeys = {
     budgetAggregate: "Aggregate",
     aggregateSum: "Sum",
     aggregateMean: "Mean",
+    aggregateMedian: "Median",
     aggregateMax: "Max",
     aggregateMin: "Min",
     budgetAxis: "Category axis",
@@ -2043,7 +2044,7 @@ const catalog: TranslationKeys = {
     listCollections:
       "Lists the project's data tables (collections) — id, name, field count, row count, source, and how many elements use each. Rows are not included (use get_collection sampleRows). Call this before binding or proposing data changes.",
     getCollection:
-      "Reads one collection's schema (field id, key, type, label, required) and up to 5 sample rows. Use the returned collectionId and fieldId values verbatim in propose_data_change.",
+      "Reads one collection's schema (field id, key, type, label, required, plus the declared choices, number format, unit, aggregate, role and visibility, and the table's titleField) and up to 5 sample rows. Use the returned collectionId and fieldId values verbatim in propose_data_change.",
     listApiEndpoints:
       "Lists the project's API endpoints — id, name, method, url, target table, last run error. Auth values are masked as {{secret.KEY}}.",
     getApiEndpoint:
@@ -2631,6 +2632,8 @@ const catalog: TranslationKeys = {
     undo: "Undo",
   },
   datatable: {
+    bindingChoicesOf: "Rows are the choices of",
+    bindingChoicesNone: "The collection's rows",
     "batchSave.title": "Save",
     "batchSave.batch": "Save changes together",
     "batchSave.none": "None",
@@ -3261,6 +3264,10 @@ const catalog: TranslationKeys = {
     tableColumnChooserLabel: "Columns",
     tableTotalsRow: "Totals row",
     tableColumnEditable: "Editable",
+    tableColumnDisplay: "Cell display",
+    tableColumnDisplayText: "Text",
+    tableColumnDisplayStatusLight: "Status light",
+    tableColumnDisplayBadge: "Badge",
     tableColumnEditLabel: "Edit {column}",
     tableDetailRow: "Detail row",
     tableRowPinsRefused:
@@ -4252,6 +4259,65 @@ const semanticLabels: Record<string, string> = {
   "datatable.fieldNotation": "Value notation",
   "datatable.fieldNotationNone": "As the JSON value",
   "datatable.fieldKeyField": "Key field",
+  // ADR-341 — a field's meaning (choices · format · role · where it shows).
+  "datatable.types.choice": "Choice",
+  "datatable.typeHints.choice":
+    "A value from a closed list — label, grade, color",
+  "datatable.fieldSectionChoices": "Choices",
+  "datatable.fieldChoiceValue": "Value",
+  "datatable.fieldChoiceLabel": "Label",
+  "datatable.fieldChoiceTone": "Grade",
+  "datatable.fieldChoiceToneNone": "None",
+  "datatable.fieldChoiceColor": "Color",
+  "datatable.fieldChoiceColorNone": "From the grade",
+  "datatable.fieldChoiceMoveUp": "Move up",
+  "datatable.fieldChoiceMoveDown": "Move down",
+  "datatable.fieldChoiceDeactivate": "Make inactive",
+  "datatable.fieldChoiceActivate": "Make active",
+  "datatable.fieldChoiceRemove": "Remove",
+  "datatable.fieldChoiceAdd": "Add choice",
+  "datatable.fieldChoiceAmbiguous":
+    "A label is another choice's value or an active choice's label — a pasted text would name two choices.",
+  "datatable.fieldChoiceDuplicate": "Another choice has this value.",
+  "datatable.fieldChoiceNotNumber": "Not a number.",
+  "datatable.fieldChoiceToReference": "Make a reference table",
+  "datatable.fieldSectionFormat": "Format and aggregate",
+  "datatable.fieldNumberFormat": "Number format",
+  "datatable.fieldUnit": "Unit",
+  "datatable.fieldUnitNone": "None",
+  "datatable.fieldUnitText": "Fixed text",
+  "datatable.fieldUnitTextValue": "Unit text",
+  "datatable.fieldAggregate": "Default aggregate",
+  "datatable.fieldAggregateUnset": "Not set",
+  "datatable.fieldAggregate.none": "Refuse number aggregates",
+  "datatable.fieldAggregate.count": "Count",
+  "datatable.fieldAggregate.sum": "Sum",
+  "datatable.fieldAggregate.mean": "Mean",
+  "datatable.fieldAggregate.median": "Median",
+  "datatable.fieldAggregate.min": "Min",
+  "datatable.fieldAggregate.max": "Max",
+  "datatable.fieldAggregate.extent": "Extent",
+  "datatable.fieldAggregate.unique": "Unique values",
+  "datatable.fieldAggregate.uniqueCount": "Unique count",
+  "datatable.fieldAggregate.first": "First value",
+  "datatable.fieldAggregate.last": "Last value",
+  "datatable.fieldTitleField": "Title field",
+  "datatable.fieldTitleFieldAuto": "Title field · Auto",
+  "datatable.fieldObjectTitle": "Title field",
+  "datatable.fieldObjectTitleAuto": "Auto: the current order",
+  "datatable.fieldRole": "Role",
+  "datatable.fieldRoleNone": "None",
+  "datatable.fieldRoleIdentifier": "Code (identifier)",
+  "datatable.fieldRoleAudit": "Audit (written by the server)",
+  "datatable.fieldVisibility": "Show in",
+  "datatable.fieldVisibility.list": "Lists",
+  "datatable.fieldVisibility.detail": "Detail only",
+  "datatable.fieldVisibility.hidden": "Hidden",
+  "datatable.fieldVisibilityNote":
+    "Hiding is not security — the response still has the value.",
+  "datatable.fieldFilterable": "Filter candidate",
+  "datatable.fieldFilterableOn": "Yes",
+  "datatable.fieldFilterableOff": "No",
   "datatable.types.string": "String",
   "datatable.types.number": "Number",
   "datatable.types.boolean": "Boolean",
@@ -4307,6 +4373,23 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "propertiesPanel.variantFromData": (args) =>
+    `From data: ${String(args?.field ?? "")}`,
+  // ADR-341 — a field's meaning.
+  "datatable.fieldChoiceToneSuggested": (args) =>
+    `Suggested: ${String(args?.tone ?? "")}`,
+  "datatable.fieldChoiceActions": (args) =>
+    `${String(args?.label ?? "")} actions`,
+  "datatable.fieldChoiceDefault": (args) => `Option ${String(args?.n ?? 1)}`,
+  "datatable.fieldChoiceLimit": (args) =>
+    `At most ${String(args?.limit ?? 100)} choices — make a reference table for more.`,
+  "datatable.fieldChoiceTableName": (args) =>
+    `${String(args?.table ?? "")} ${String(args?.field ?? "")} codes`,
+  "datatable.fieldUnitField": (args) => `Field: ${String(args?.key ?? "")}`,
+  "datatable.fieldVisibilityAuto": (args) =>
+    `Auto: ${String(args?.value ?? "")}`,
+  "datatable.fieldFilterableAuto": (args) =>
+    `Auto: ${String(args?.value ?? "")}`,
   "propertiesPanel.bindingPageItemOf": (args) =>
     `This page's item (:${String(args?.name ?? "")})`,
   "settings.pageItemAuto": (args) => `Auto: ${String(args?.name ?? "")}`,
@@ -4493,6 +4576,8 @@ const formattedMessages: Record<
     `${String(args?.count ?? 0)} cells could not be read`,
   "datatable.intakePrecision": (args) =>
     `${String(args?.count ?? 0)} cells would lose precision`,
+  "datatable.notation.options": (args) =>
+    `Choices (${String(args?.count ?? 0)})`,
   "datatable.notation.flag": (args) =>
     `${String(args?.true ?? "")} / ${String(args?.false ?? "")}`,
   "datatable.notation.compactDate": (args) =>
@@ -4612,6 +4697,8 @@ const formattedMessages: Record<
     `${String(args?.path ?? "")} · ${String(args?.count ?? 0)} rows`,
   "datatable.importRows": (args) => `${String(args?.count ?? 0)} rows`,
   "datatable.importDone": (args) => `Imported ${String(args?.rows ?? 0)} rows.`,
+  "datatable.optionMissingValues": (args) =>
+    `${String(args?.count ?? 0)} values are not one of their field's choices — they show as they are`,
   "datatable.targetMissingRows": (args) =>
     `${String(args?.count ?? 0)} rows point at a row that is not there — its values show empty`,
   "datatable.pageMissingRows": (args) =>

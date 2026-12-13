@@ -30,6 +30,7 @@ import { normalizeCollection } from "../../../utils/data/normalizeCollection";
 import { renameRowsKey } from "../../../utils/data/schemaMigration";
 import { variableDefaultForType } from "../../../../../../packages/shared/src/catalog/runtime/variableTypeChange";
 import { ENCODING_FIELD_TYPE } from "../../../../../../packages/shared/src/collections/intake/encodingKinds";
+import { fieldMeaningProblem } from "../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
 import type {
   ApiEndpoint,
   DataField,
@@ -159,6 +160,93 @@ function inverseFieldPatch(
     prev[key] = value === undefined ? null : value;
   }
   return prev;
+}
+
+// ============================================
+// ADR-341 — 필드 의미 정의의 딸린 값
+// ============================================
+
+/** The meaning keys a type change drops when the new type does not take them (inverse restores). */
+const TYPE_BOUND_MEANING_KEYS = new Set([
+  "options",
+  "numberFormat",
+  "unit",
+  "aggregate",
+  "role",
+  "titleField",
+]);
+
+/**
+ * ADR-341 — a type change keeps a meaning property only while it fits the new type (the same check
+ * the document runs — `fieldMeaningProblem`). Returns the patch with `null` for each that does not.
+ */
+function withTypeBoundMeaning(
+  field: DataField,
+  patch: Record<string, unknown>,
+  schema: readonly DataField[],
+): Record<string, unknown> {
+  if (patch.type === undefined || patch.type === field.type) return patch;
+  let next = patch;
+  for (let pass = 0; pass < TYPE_BOUND_MEANING_KEYS.size; pass += 1) {
+    const candidate = applyFieldPatch(field, next);
+    const problem = fieldMeaningProblem(
+      candidate as unknown as Record<string, unknown>,
+      schema.map((item) =>
+        item === field ? candidate : item,
+      ) as unknown as Record<string, unknown>[],
+    );
+    if (
+      !problem ||
+      !TYPE_BOUND_MEANING_KEYS.has(problem.key) ||
+      next[problem.key] !== undefined
+    )
+      return next;
+    next = { ...next, [problem.key]: null };
+  }
+  return next;
+}
+
+/** A field a sibling's `unit` reads (`{fieldId}`) — the ones to clear when it goes or stops being text. */
+function unitReaders(
+  schema: readonly DataField[],
+  fieldId: string | undefined,
+) {
+  if (!fieldId) return [];
+  return schema.filter(
+    (item) =>
+      item.unit !== undefined &&
+      "fieldId" in item.unit &&
+      item.unit.fieldId === fieldId,
+  );
+}
+
+/** ADR-341 Decision 4 — a mock row's choice value renamed (an `array` field's each element too). */
+function renameOptionValuesIn(
+  rows: readonly Row[],
+  key: string,
+  renames: readonly { from: string | number; to: string | number }[],
+): { rows: Row[]; changed: { index: number; before: unknown }[] } {
+  const changed: { index: number; before: unknown }[] = [];
+  if (!renames.length) return { rows: rows as Row[], changed };
+  const map = new Map(renames.map((item) => [item.from, item.to]));
+  const one = (value: unknown) =>
+    (typeof value === "string" || typeof value === "number") && map.has(value)
+      ? map.get(value)
+      : value;
+  const next = rows.map((row, index) => {
+    if (!(key in row)) return row;
+    const value = row[key];
+    const renamed = Array.isArray(value) ? value.map(one) : one(value);
+    if (
+      Array.isArray(value)
+        ? (renamed as unknown[]).every((item, i) => item === value[i])
+        : renamed === value
+    )
+      return row;
+    changed.push({ index, before: value });
+    return { ...row, [key]: renamed };
+  });
+  return { rows: changed.length ? next : (rows as Row[]), changed };
 }
 
 // ============================================
@@ -631,6 +719,7 @@ function reduceOne(
         mockData: (op.rows ?? []) as Row[],
         useMockData: op.source !== "api",
         ...(op.keyField !== undefined ? { keyField: op.keyField } : {}),
+        ...(op.titleField !== undefined ? { titleField: op.titleField } : {}),
         created_at: stamp,
         updated_at: stamp,
       }).collection;
@@ -666,6 +755,9 @@ function reduceOne(
         ...(existing.keyField !== undefined
           ? { keyField: existing.keyField }
           : {}),
+        ...(existing.titleField !== undefined
+          ? { titleField: existing.titleField }
+          : {}),
       });
       return;
     }
@@ -676,6 +768,7 @@ function reduceOne(
         name?: string;
         description?: string | null;
         keyField?: string | null;
+        titleField?: string | null;
       } = {};
       if (op.patch.name !== undefined) {
         prev.name = existing.name;
@@ -690,6 +783,11 @@ function reduceOne(
         prev.keyField = existing.keyField ?? null;
         if (op.patch.keyField === null) delete next.keyField;
         else next.keyField = op.patch.keyField;
+      }
+      if (op.patch.titleField !== undefined) {
+        prev.titleField = existing.titleField ?? null;
+        if (op.patch.titleField === null) delete next.titleField;
+        else next.titleField = op.patch.titleField;
       }
       touch(next);
       out.applied.push(op);
@@ -729,13 +827,25 @@ function reduceOne(
       const index = requireFieldIndex(existing, op.fieldId, op);
       const field = existing.schema[index];
       // ADR-313 — a type change drops a value notation the new type does not take (inverse restores it).
-      const patch =
+      const typed =
         op.patch.type !== undefined &&
         op.patch.encoding === undefined &&
         field.encoding &&
         ENCODING_FIELD_TYPE[field.encoding.kind] !== op.patch.type
           ? { ...(op.patch as Record<string, unknown>), encoding: null }
           : (op.patch as Record<string, unknown>);
+      // ADR-341 — a type change drops the meaning the new type does not take; an object's title
+      //   field goes with its child (inverse restores both).
+      let patch = withTypeBoundMeaning(field, typed, existing.schema);
+      if (
+        field.titleField !== undefined &&
+        patch.titleField === undefined &&
+        patch.children !== undefined &&
+        !(patch.children as DataField[] | null)?.some(
+          (child) => child.id === field.titleField,
+        )
+      )
+        patch = { ...patch, titleField: null };
       const nextField = applyFieldPatch(field, patch);
       if (!nextField.key)
         throw new DataChangeError("필드 key 는 비울 수 없습니다", op);
@@ -744,27 +854,78 @@ function reduceOne(
         existing.schema.some((f) => f.key === nextField.key)
       )
         throw new DataChangeError(`필드 key 중복: ${nextField.key}`, op);
+      // ADR-341 — a field that stops being text stops being a unit field (its readers lose
+      //   `unit`), and one that cannot name a row stops being the title field.
+      const unitGone =
+        nextField.type !== "string"
+          ? unitReaders(existing.schema, field.id)
+          : [];
+      const titleGone =
+        existing.titleField !== undefined &&
+        existing.titleField === field.id &&
+        ["array", "object", "reference", "page"].includes(nextField.type);
       const schema = existing.schema.map((f, i) =>
-        i === index ? nextField : f,
+        i === index
+          ? nextField
+          : unitGone.includes(f)
+            ? applyFieldPatch(f, { unit: null })
+            : f,
       );
       const renamed = nextField.key !== field.key;
-      touch({
+      const renames = op.renameOptionValues ?? [];
+      const mockRows = renamed
+        ? (renameRowsKey(existing.mockData, field.key, nextField.key) ?? [])
+        : existing.mockData;
+      // (ADR-341 Decision 4 — a choice value renamed: the mock rows follow; API rows are the server's.
+      //  The inverse puts back exactly the rows it changed — a row that held the new value before
+      //  keeps it.)
+      const renamedRows = renameOptionValuesIn(
+        mockRows,
+        nextField.key,
+        renames,
+      );
+      const next: DataTable = {
         ...existing,
         schema,
-        mockData: renamed
-          ? (renameRowsKey(existing.mockData, field.key, nextField.key) ?? [])
-          : existing.mockData,
+        mockData: renamedRows.rows,
         runtimeData: renamed
           ? renameRowsKey(existing.runtimeData, field.key, nextField.key)
           : existing.runtimeData,
-      });
+      };
+      if (titleGone) delete next.titleField;
+      touch(next);
       out.applied.push({ ...op, fieldId: field.id ?? op.fieldId });
+      if (titleGone)
+        out.inverse.unshift({
+          op: "update_collection",
+          collectionId: op.collectionId,
+          patch: { titleField: existing.titleField },
+        });
+      for (const reader of unitGone)
+        out.inverse.unshift({
+          op: "update_field",
+          collectionId: op.collectionId,
+          fieldId: reader.id as string,
+          patch: { unit: reader.unit },
+        });
       out.inverse.unshift({
         op: "update_field",
         collectionId: op.collectionId,
         fieldId: field.id ?? op.fieldId,
         patch: inverseFieldPatch(field, patch),
       });
+      // (Run after the field is back — `set_cell` reads the field's key then.)
+      out.inverse.splice(
+        1,
+        0,
+        ...renamedRows.changed.map(({ index, before }): DataOp => ({
+          op: "set_cell",
+          collectionId: op.collectionId,
+          rowIndex: index,
+          fieldId: field.id ?? op.fieldId,
+          value: before,
+        })),
+      );
       return;
     }
     case "remove_field": {
@@ -774,18 +935,38 @@ function reduceOne(
       // ADR-313 — removing the key field clears the collection's key (inverse sets it back after the field).
       const wasKey =
         existing.keyField !== undefined && existing.keyField === field.id;
+      // ADR-341 — removing the title field clears the collection's title; removing a unit field
+      //   clears its readers' `unit` (inverse sets them back after the field).
+      const wasTitle =
+        existing.titleField !== undefined && existing.titleField === field.id;
+      const unitGone = unitReaders(existing.schema, field.id);
       const next: DataTable = {
         ...existing,
-        schema: existing.schema.filter((_, i) => i !== index),
+        schema: existing.schema
+          .filter((_, i) => i !== index)
+          .map((f) =>
+            unitGone.includes(f) ? applyFieldPatch(f, { unit: null }) : f,
+          ),
       };
       if (wasKey) delete next.keyField;
+      if (wasTitle) delete next.titleField;
       touch(next);
       out.applied.push({ ...op, fieldId: field.id ?? op.fieldId });
-      if (wasKey)
+      for (const reader of unitGone)
+        out.inverse.unshift({
+          op: "update_field",
+          collectionId: op.collectionId,
+          fieldId: reader.id as string,
+          patch: { unit: reader.unit },
+        });
+      if (wasKey || wasTitle)
         out.inverse.unshift({
           op: "update_collection",
           collectionId: op.collectionId,
-          patch: { keyField: existing.keyField },
+          patch: {
+            ...(wasKey ? { keyField: existing.keyField } : {}),
+            ...(wasTitle ? { titleField: existing.titleField } : {}),
+          },
         });
       out.inverse.unshift({
         op: "add_field",

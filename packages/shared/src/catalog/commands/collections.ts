@@ -3,6 +3,7 @@ import type {
   AuthoredValue,
   BreakpointName,
   CatalogReader,
+  DataCollectionId,
   NodeEntry,
   NodeId,
   Scalar,
@@ -1028,6 +1029,10 @@ export const insertGroupItem =
 export interface TableColumnSpec {
   key: string;
   label: string;
+  /** ADR-341 사용자 결정 10 — the Column starts hidden (a field shown only in the detail · an audit field). */
+  hidden?: boolean;
+  /** ADR-341 사용자 결정 6 — the cells show the field as a StatusLight · a Badge (a choice with a color · grade). */
+  display?: "statusLight" | "badge";
 }
 /** A column key as the table reads it (`key`, else its text, else its id — ADR-241). */
 function columnKey(
@@ -1724,11 +1729,38 @@ export const insertTableColumns =
     };
     /** An empty cell for a row. */
     buildCell: (rowId: string) => { entries: NodeEntry[]; rootId: NodeId };
+    /** The StatusLight · Badge node of a cell a spec's `display` names (its text and `variant` = the token). */
+    buildDisplay?: (
+      type: "StatusLight" | "Badge",
+      token: string,
+    ) => { entries: NodeEntry[]; rootId: NodeId };
     newId: NewId;
     label?: string;
   }): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
+    // (A cell a spec gives a display: the node in the cell, the text token in the node.)
+    const shown = (
+      cell: { entries: NodeEntry[]; rootId: NodeId },
+      spec: TableColumnSpec,
+    ): { entries: NodeEntry[]; rootId: NodeId } => {
+      if (!spec.display || !input.buildDisplay) return cell;
+      const node = input.buildDisplay(
+        spec.display === "statusLight" ? "StatusLight" : "Badge",
+        `{${spec.key}}`,
+      );
+      return {
+        rootId: cell.rootId,
+        entries: [
+          ...cell.entries.map((entry) =>
+            entry.id === cell.rootId
+              ? { ...entry, children: [node.rootId] }
+              : entry,
+          ),
+          ...node.entries,
+        ],
+      };
+    };
     if (positionType(draft, input.header) !== "TableHeader")
       fail("NOT_A_TABLE_HEADER", positionId(input.header));
     // The keys are read before an instance's header list becomes its own (the new column records
@@ -1771,6 +1803,9 @@ export const insertTableColumns =
                 ...entry.props,
                 key: { kind: "set" as const, value: spec.key },
                 children: { kind: "set" as const, value: spec.label },
+                ...(spec.hidden
+                  ? { defaultHidden: { kind: "set" as const, value: true } }
+                  : {}),
               },
             }
           : entry,
@@ -1817,7 +1852,10 @@ export const insertTableColumns =
             ownCells.flatMap((id) => subtree(draft, id)),
           );
           const cells = specs.map((spec) =>
-            templateCell(draft, rowId, input.buildCell(rowId), spec.key),
+            shown(
+              templateCell(draft, rowId, input.buildCell(rowId), spec.key),
+              spec,
+            ),
           );
           for (const cell of cells)
             for (const entry of cell.entries) draft.create(entry);
@@ -1840,7 +1878,10 @@ export const insertTableColumns =
         if (rows.length && aligned)
           for (const rowId of rows) {
             const cells = specs.map((spec) =>
-              templateCell(draft, rowId, input.buildCell(rowId), spec.key),
+              shown(
+                templateCell(draft, rowId, input.buildCell(rowId), spec.key),
+                spec,
+              ),
             );
             for (const cell of cells)
               for (const entry of cell.entries) draft.create(entry);
@@ -2023,7 +2064,10 @@ export const setTableDetailRow =
         : undefined;
     const built = input.buildCell();
     const entries = built.entries.map((entry) =>
-      entry.id === built.rootId && key !== undefined
+      // (A cell that arrives with its own text keeps it — a detail row of the fields shown only there.)
+      entry.id === built.rootId &&
+      key !== undefined &&
+      entry.props.children === undefined
         ? {
             ...entry,
             props: {
@@ -2223,6 +2267,134 @@ export function tableColumnEditable(
   if (!found) return undefined;
   return found.cells.every((id) => !!editableCellParts(draft, id));
 }
+
+/**
+ * ADR-341 Decision 8 — the collection and the field key a bound Table's Column shows (its key — the
+ * panel reads the field's meaning from the collection). Undefined for a Column of a Table not bound
+ * to data.
+ */
+export function tableColumnSource(
+  reader: CatalogReader,
+  column: NodeParent,
+): { collectionId: DataCollectionId; key: string } | undefined {
+  const draft = new CommandDraft(reader);
+  const found = editableColumnCells(draft, column);
+  const grid = tableColumnGrid(draft, column);
+  if (!found || !grid) return undefined;
+  const table = parentOf(draft, grid.header);
+  const tableNode =
+    table?.kind === "node"
+      ? table.id
+      : table?.kind === "descendant" && table.address.templatePath.length === 1
+        ? table.ownerId
+        : undefined;
+  const binding = tableNode ? draft.node(tableNode).binding : undefined;
+  return binding
+    ? { collectionId: binding.collectionId, key: found.key }
+    : undefined;
+}
+
+/** ADR-341 Decision 6 — how a Column's body cells show their field (「Cell display」). */
+export type TableCellDisplay = "text" | "statusLight" | "badge";
+const CELL_DISPLAY_TYPES: Readonly<Record<string, TableCellDisplay>> = {
+  StatusLight: "statusLight",
+  Badge: "badge",
+};
+
+/**
+ * ADR-341 Decision 6 — a Table Column's 「Cell display」: its body cells hold their field as text
+ * (the cell's own text), as a StatusLight or as a Badge (a node whose text and `variant` read the
+ * field — a choice's color or grade). Undefined for a Column with no data cells of its own, an
+ * editable one, or cells whose content is none of these; otherwise the display all its cells share.
+ */
+export function tableColumnDisplay(
+  reader: CatalogReader,
+  column: NodeParent,
+): TableCellDisplay | undefined {
+  const draft = new CommandDraft(reader);
+  const found = editableColumnCells(draft, column);
+  if (!found) return undefined;
+  const displays = found.cells.map((id): TableCellDisplay | undefined => {
+    if (editableCellParts(draft, id)) return undefined;
+    const cell = draft.node(id);
+    if (!cell.children.length)
+      return cell.props.children?.kind === "set" ? "text" : undefined;
+    if (cell.children.length !== 1) return undefined;
+    return CELL_DISPLAY_TYPES[
+      positionType(draft, { kind: "node", id: cell.children[0]! }) ?? ""
+    ];
+  });
+  return displays.every((display) => display && display === displays[0])
+    ? displays[0]
+    : undefined;
+}
+
+/**
+ * ADR-341 Decision 6 — set a Column's 「Cell display」: a StatusLight · Badge node (its text and its
+ * `variant` the field's token — one command, as 「Item field」 links them) or the cell's own text
+ * again. The cell's text token is kept in the node (and comes back to the cell). A no-op is refused.
+ */
+export const setTableColumnDisplay =
+  (input: {
+    column: NodeParent;
+    display: TableCellDisplay;
+    /** The StatusLight · Badge node: its text and its `variant` are the token. */
+    build: (
+      type: "StatusLight" | "Badge",
+      token: string,
+    ) => { entries: NodeEntry[]; rootId: NodeId };
+  }): CatalogCommand =>
+  (reader) => {
+    const draft = new CommandDraft(reader);
+    const found = editableColumnCells(draft, input.column);
+    if (!found) return fail("NOT_A_TABLE_VIEW", positionId(input.column));
+    let changed = 0;
+    for (const cellId of found.cells) {
+      const cell = draft.node(cellId);
+      if (editableCellParts(draft, cellId)) continue;
+      const nodeId = cell.children.length === 1 ? cell.children[0] : undefined;
+      const nodeType = nodeId
+        ? positionType(draft, { kind: "node", id: nodeId })
+        : undefined;
+      const current: TableCellDisplay | undefined = nodeId
+        ? CELL_DISPLAY_TYPES[nodeType ?? ""]
+        : cell.children.length
+          ? undefined
+          : "text";
+      if (!current || current === input.display) continue;
+      changed += 1;
+      const own = cell.props.children;
+      const node = nodeId ? draft.node(nodeId) : undefined;
+      const stored = node?.props.children;
+      const token =
+        own?.kind === "set" && typeof own.value === "string"
+          ? own.value
+          : stored?.kind === "set" && typeof stored.value === "string"
+            ? stored.value
+            : `{${found.key}}`;
+      // (The current node goes — its text comes back to the cell for `text`, into the next node else.)
+      if (nodeId) {
+        removeWithReferrers(draft, subtree(draft, nodeId));
+      }
+      const { children: _text, ...props } = cell.props;
+      if (input.display === "text") {
+        draft.write({
+          ...cell,
+          children: [],
+          props: { ...props, children: { kind: "set", value: token } },
+        });
+        continue;
+      }
+      const built = input.build(
+        input.display === "statusLight" ? "StatusLight" : "Badge",
+        token,
+      );
+      for (const entry of built.entries) draft.create(entry);
+      draft.write({ ...cell, children: [built.rootId], props });
+    }
+    if (!changed) fail("NOOP_CELL_DISPLAY", positionId(input.column));
+    return { label: "Cell display", ops: draft.ops() };
+  };
 
 /**
  * S2 체크리스트 §9.3 — a Table Column's 「Editable」 (S2 `EditableCell`, 사용자 결정 2026-11-23 「세션

@@ -246,7 +246,7 @@ describe("ColumnEditor (ADR-288 — the column head popover's body)", () => {
 
   // ── ADR-289 Decision 3 — four sections · type hints · typed defaults · create mode ──
 
-  it("ADR-289: four sections (Name · Type · Rules · Usage) and every type option carries a one-line hint", async () => {
+  it("ADR-289: the sections (Name · Type · Format and aggregate (ADR-341) · Rules · Usage) and every type option carries a one-line hint", async () => {
     const { container, getByRole } = render(
       wrap(<ColumnEditor table={table} field={age} onClose={() => {}} />),
     );
@@ -254,13 +254,13 @@ describe("ColumnEditor (ADR-288 — the column head popover's body)", () => {
       [...container.querySelectorAll(".section-title")].map(
         (el) => el.textContent,
       ),
-    ).toEqual(["Name", "Type", "Rules", "Usage"]);
+    ).toEqual(["Name", "Type", "Format and aggregate", "Rules", "Usage"]);
     fireEvent.click(within(fieldGroup("Type")).getByRole("button"));
     const listbox = await waitFor(() => getByRole("listbox"));
     const options = within(listbox).getAllByRole("option");
     // The common types (사용자 2026-10-29): string · number · boolean · date · JSON · reference —
-    // and page (ADR-337 사용자 결정 4).
-    expect(options).toHaveLength(7);
+    // and page (ADR-337 사용자 결정 4) — and 「Choice」 (ADR-341 사용자 결정 1: a field with choices).
+    expect(options).toHaveLength(8);
     expect(
       within(listbox).getByRole("option", { name: /JSON/ }).textContent,
     ).toContain("A list or a set of name · value pairs");

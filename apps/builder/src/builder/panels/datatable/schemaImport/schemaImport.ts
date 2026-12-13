@@ -5,8 +5,8 @@
  *
  * - 네트워크를 쓰지 않는다 (HC1) — `$ref` 는 문서 안 (`#/…`) 만 풀고, 외부 `$ref` 는 보고에 적는다.
  * - 받지 않는 구성 (`oneOf` · `anyOf` · `not` · `discriminator` · `patternProperties` · 스키마 값의
- *   `additionalProperties` · 외부 `$ref` · 순환) 과 저장하지 않는 제약 (`enum` · 범위 · `pattern` · 길이 …
- *   — 사용자 결정 4) 은 보고에 전부 적는다. 조용히 버리지 않는다.
+ *   `additionalProperties` · 외부 `$ref` · 순환) 과 저장하지 않는 제약 (범위 · `pattern` · 길이 · 선택지로 못 만드는 `enum` …
+ *   — 사용자 결정 4 · ADR-341 결정 9) 은 보고에 전부 적는다. 조용히 버리지 않는다.
  * - `int64` 의 기본 타입은 `number` (사용자 결정 5) — key 후보인 `int64` 열에만 큰 정수 글자 (`bigInt`) 를
  *   후보로 낸다.
  *
@@ -16,6 +16,12 @@ import type {
   DataField,
   DataFieldType,
 } from "../../../../types/builder/data.types";
+import type { FieldOption } from "../../../../../../../packages/shared/src/catalog/document/types";
+import {
+  FIELD_OPTION_LIMIT,
+  fieldOptionsAmbiguity,
+} from "../../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
+import { suggestOptionTone } from "../../../../../../../packages/shared/src/collections/optionToneWords";
 import type { DetectedColumn } from "../utils/columnDetector";
 import type { ColumnChoice } from "../utils/encodingChoices";
 
@@ -184,6 +190,59 @@ function resolveRef(
       );
   }
   return { node: current, ...(ref ? { ref } : {}) };
+}
+
+/**
+ * ADR-341 Decision 9 — 글자 · 숫자 속성의 `enum` → 선택지 목록. 값은 문서 순서 (중복은 첫 번째만), 라벨은
+ * `x-enum-descriptions` → `x-enum-varnames` 순으로 읽는다 (값과 같거나 다른 선택지와 겹치면 라벨을 두지
+ * 않는다 — 사용자 결정 13). 등급은 단어표의 제안이다. 못 만들면 (값 종류가 섞임 · 상한 초과 · 비어 있음)
+ * `undefined` — 호출한 쪽이 보고에 적는다.
+ */
+function enumOptions(
+  node: Json,
+  kind: "string" | "number",
+): FieldOption[] | undefined {
+  const raw = node.enum;
+  if (!Array.isArray(raw)) return undefined;
+  const labels = (name: string) =>
+    Array.isArray(node[name]) ? (node[name] as unknown[]) : [];
+  const descriptions = labels("x-enum-descriptions");
+  const varnames = labels("x-enum-varnames");
+  const options: FieldOption[] = [];
+  const seen = new Set<string | number>();
+  for (const [at, value] of raw.entries()) {
+    if (value === null) continue;
+    if (
+      typeof value !== kind ||
+      (typeof value === "number" && !Number.isFinite(value))
+    )
+      return undefined;
+    if (seen.has(value as string | number)) continue;
+    seen.add(value as string | number);
+    const named = [descriptions[at], varnames[at]].find(
+      (text): text is string => typeof text === "string" && text.trim() !== "",
+    );
+    const label = named && named !== String(value) ? named : undefined;
+    const option: FieldOption = {
+      value: value as string | number,
+      ...(label ? { label } : {}),
+    };
+    const tone = suggestOptionTone(option);
+    options.push(tone ? { ...option, tone } : option);
+  }
+  if (options.length === 0 || options.length > FIELD_OPTION_LIMIT)
+    return undefined;
+  // (A label that makes a pasted text name two choices is dropped — only that choice's; the value stays.)
+  for (
+    let at = fieldOptionsAmbiguity(options);
+    at !== undefined;
+    at = fieldOptionsAmbiguity(options)
+  ) {
+    const { label: _label, ...rest } = options[at];
+    if (_label === undefined) break;
+    options[at] = rest;
+  }
+  return options;
 }
 
 const CONSTRAINTS = [
@@ -399,13 +458,16 @@ export function schemaColumns(
       !isObject(node.properties) &&
       !Array.isArray(node.allOf) &&
       node.items === undefined &&
-      (node.oneOf !== undefined || node.anyOf !== undefined || node.not !== undefined)
+      (node.oneOf !== undefined ||
+        node.anyOf !== undefined ||
+        node.not !== undefined)
     )
       return undefined;
     const format = typeof node.format === "string" ? node.format : undefined;
     const candidates: ColumnChoice[] = [];
     let type: DataFieldType = "string";
     let textFormat: DataField["format"] | undefined;
+    let defaultOptions: FieldOption[] | undefined;
     let children: DataField[] | undefined;
     const isObjectNode =
       declared === "object" ||
@@ -419,28 +481,50 @@ export function schemaColumns(
         type = "date";
       else if (format === "email") textFormat = "email";
       else if (format === "uri" || format === "url") textFormat = "url";
-      // (값이 두 가지인 글자 enum — `Y` / `N` 류는 참 · 거짓 후보, 확정은 사용자.)
+      // (값이 두 가지인 글자 enum — `Y` / `N` 류는 참 · 거짓 후보가 먼저, 선택지는 그다음 후보. 그 밖의
+      // 글자 enum 은 선택지가 기본 선택이고 확정은 미리보기의 사용자 — ADR-341 결정 9.)
       if (Array.isArray(node.enum)) {
         const values = node.enum.filter((v) => v !== null);
-        if (values.length === 2 && values.every((v) => typeof v === "string")) {
+        // (A date · time text — `format: date` … — is a date field, not text to pick from: the enum is reported.)
+        const options =
+          type === "string" ? enumOptions(node, "string") : undefined;
+        let flag = false;
+        if (
+          type === "string" &&
+          values.length === 2 &&
+          values.every((v) => typeof v === "string")
+        ) {
           const [a, b] = values as string[];
           const yes = /^(y|yes|t|true|1)$/i.test(a) ? a : b;
           const no = yes === a ? b : a;
-          if (/^(y|yes|t|true|1)$/i.test(yes) && /^(n|no|f|false|0)$/i.test(no))
+          if (
+            /^(y|yes|t|true|1)$/i.test(yes) &&
+            /^(n|no|f|false|0)$/i.test(no)
+          ) {
+            flag = true;
             candidates.push({
               type: "boolean",
               encoding: { kind: "flag", true: yes, false: no },
             });
-          else push({ kind: "constraint", path, name: "enum" });
-        } else push({ kind: "constraint", path, name: "enum" });
+          }
+        }
+        if (options) {
+          candidates.push({ type: "string", options });
+          if (!flag) defaultOptions = options;
+        } else if (!flag) push({ kind: "constraint", path, name: "enum" });
       }
     } else if (declared === "integer" || declared === "number") {
       type = "number";
       // (사용자 결정 5 — int64 는 number, key 후보인 int64 만 큰 정수 글자를 제안.)
       if (format === "int64" && required && !nullable && keyLike(key))
         candidates.push({ type: "string", encoding: { kind: "bigInt" } });
-      if (Array.isArray(node.enum))
-        push({ kind: "constraint", path, name: "enum" });
+      if (Array.isArray(node.enum)) {
+        const options = enumOptions(node, "number");
+        if (options) {
+          candidates.push({ type: "number", options });
+          defaultOptions = options;
+        } else push({ kind: "constraint", path, name: "enum" });
+      }
     } else if (declared === "boolean") {
       type = "boolean";
     } else if (declared === "array" || node.items !== undefined) {
@@ -477,6 +561,7 @@ export function schemaColumns(
         label: label ?? key,
         type,
         ...(textFormat ? { format: textFormat } : {}),
+        ...(defaultOptions ? { options: defaultOptions } : {}),
         sampleValue: null,
         selected: true,
         candidates,
@@ -519,6 +604,7 @@ export function schemaColumns(
         key,
         type: made.column.type,
         ...(made.column.format ? { format: made.column.format } : {}),
+        ...(made.column.options ? { options: made.column.options } : {}),
         ...made.extra,
       });
     }

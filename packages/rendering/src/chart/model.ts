@@ -10,6 +10,7 @@
  * m4). `layout` 은 input 격자로 푼다 — 축 여백 (가장 긴 범주 라벨) 이 창 위치에 따라 변하면
  * `plot` → `fit` → 창이 서로를 다시 정하는 순환이 생긴다.
  */
+import { chartBudgetDiagnostics, chartFoldDiagnostics } from "./fieldRules";
 import { valueIncludes } from "./marks/annotations";
 import { applyGridHighlight, resolveGridHighlight } from "./highlightGrid";
 import {
@@ -248,6 +249,11 @@ export function resolveChartModel(
     metrics.seriesCount,
     rolePresentation,
   );
+  // ADR-341 Phase 4 — a cell that folds rows its field refuses to fold: the settings error (not drawn).
+  const folded = chartFoldDiagnostics(props, built, capped.rows);
+  const checked = folded.length
+    ? withRoleDiagnostics(rolePresentation, folded)
+    : rolePresentation;
   // ADR-328 Phase 2 — 레이어 입력은 presentation 에 실어 layout · 값 눈금 (`valueIncludes`) 이 같이 읽는다.
   //   base 가 쓴 번호도 받아 색을 정하지 않은 레이어가 겹치지 않게 고른다.
   const seriesCount = Math.max(1, metrics.seriesCount);
@@ -274,8 +280,8 @@ export function resolveChartModel(
     ? view.layers(gridSeriesCount(built), baseColors())
     : undefined;
   const presentation = layerModel
-    ? { ...rolePresentation, layers: layerModel }
-    : rolePresentation;
+    ? { ...checked, layers: layerModel }
+    : checked;
   // ADR-306 Phase 5 — bar · pie 의 `sort` (범주 축이 시간 · 숫자면 그 순서가 뜻이라 정렬하지 않는다).
   const sortGrid = (grid: SeriesGrid): SeriesGrid =>
     sortChartGrid(grid, props, presentation.dimension.scale);
@@ -394,6 +400,27 @@ export function resolveChartModel(
     metrics,
   });
   const { budget } = budgeted;
+  // (ADR-341 Phase 4 · 사용자 결정 12 — a field default the budget cannot take refuses the aggregate it
+  //  would apply: the Chart says so, it does not fold by another way.)
+  const budgetRefused =
+    budget.applied === "aggregate" ||
+    budget.applied === "others" ||
+    budget.windowReduced === "aggregate"
+      ? chartBudgetDiagnostics(props, input)
+      : [];
+  if (budgetRefused.length) {
+    return {
+      presentation: withRoleDiagnostics(presentation, budgetRefused),
+      input,
+      transformed: input,
+      visible: input,
+      layout: baseLayout,
+      ticks: baseLayout.ticks,
+      budget: emptyBudget(input, axisKind),
+      sourceRowCount: rows.length,
+      diagnostics: [...presentation.diagnostics, ...budgetRefused],
+    };
+  }
   // 예산이 만든 새 격자 (창 · 집계 · others) 에 같은 강조를 다시 — 그대로 넘긴 격자는 이미 적용됐다.
   //   숨김 전 시리즈 수 (`seriesTotal` — 범례 종류 · 범주색 판정) 도 다시 싣는다 (변환이 옮기지 않는다).
   const recolor = (

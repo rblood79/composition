@@ -7,6 +7,7 @@ import {
   fieldReferenceOf,
   type FieldReference,
 } from "../../collections/fieldReference";
+import { fieldVisibilityOf } from "../../collections/fieldMeaning";
 import type { CatalogEntry, NodeEntry } from "../document/types";
 import { catalogFilterBarCollection } from "./filterBar";
 
@@ -17,9 +18,11 @@ const setValue = (node: NodeEntry, key: string): unknown => {
 };
 
 /**
- * A bar's fields in its order (`fieldOrder` first, then the schema's), each marked when the author
- * hides it (`hiddenFields` — 사용자 결정 8: every field by default). The panel lists them all; the
- * running bar offers the shown ones.
+ * A bar's fields in its order (`fieldOrder` first, then the schema's), each marked when it is hidden:
+ * the author hides it (`hiddenFields`), or it is no filter candidate (a hidden or audit field —
+ * ADR-341 사용자 결정 11) and the author did not turn it on (`shownFields`). A table that declares no
+ * field meaning offers every field, as it did (사용자 결정 8). The panel lists them all; the running
+ * bar offers the shown ones.
  */
 export function catalogFilterBarFieldList(
   bar: NodeEntry,
@@ -32,6 +35,8 @@ export function catalogFilterBarFieldList(
   /** What the field points at (a 「Page」 field too) — its collection's data id and key field. */
   reference?: FieldReference;
   hidden: boolean;
+  /** ADR-341 — the field is a filter candidate by what it declares (the bar's default list). */
+  candidate: boolean;
 }[] {
   const collectionId = catalogFilterBarCollection(bar, read);
   const collection = collectionId ? read(collectionId) : undefined;
@@ -42,6 +47,7 @@ export function catalogFilterBarFieldList(
   };
   const order = list("fieldOrder");
   const hidden = new Set(list("hiddenFields"));
+  const turnedOn = new Set(list("shownFields"));
   const at = (id: string) => {
     const index = order.indexOf(id);
     return index === -1 ? order.length : index;
@@ -58,6 +64,9 @@ export function catalogFilterBarFieldList(
       ...(fieldReferenceOf(field)
         ? { reference: fieldReferenceOf(field)! }
         : {}),
-      hidden: hidden.has(field.id),
+      candidate: fieldVisibilityOf(field).filterable,
+      hidden:
+        hidden.has(field.id) ||
+        (!fieldVisibilityOf(field).filterable && !turnedOn.has(field.id)),
     }));
 }

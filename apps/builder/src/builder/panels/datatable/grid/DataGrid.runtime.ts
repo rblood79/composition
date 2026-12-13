@@ -30,6 +30,7 @@ import { ACTION_ICONS } from "../../../config/actionIcons";
 import { pagesSystemFieldOf } from "../../../../../../../packages/shared/src/catalog/document/pagesSystem";
 import { resolveCollectionSnapshot } from "../../../../../../../packages/shared/src/collections/collectionSnapshot";
 import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
+import { collectionTitleFieldOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 
 import { type CellEditorKind } from "./cellValue";
 
@@ -105,7 +106,7 @@ export function pageNameOf(
 
 /**
  * ADR-338 사용자 결정 4 — a reference cell's target rows by the key the cell holds: what names each
- * (the target's first text field beside its key — the editor's hint). `undefined` = the target has
+ * (the target's title field — ADR-341 Decision 3, `collectionTitleFieldOf`). `undefined` = the target has
  * none to name them by, or its rows are not here yet (an endpoint's): the cell shows its key.
  */
 const referenceNames = new WeakMap<
@@ -122,9 +123,9 @@ export function referenceNameOf(
   const target = reference && collections.get(reference.collectionId);
   if (!target) return shown;
   const keyField = target.schema.find((item) => item.id === reference.keyField);
-  const nameField = target.schema.find(
-    (item) => item !== keyField && item.type === "string",
-  );
+  // (ADR-341 Decision 3 · 사용자 결정 2 — the target table's title field, not its first text field:
+  //  ADR-338 사용자 결정 4 changed.)
+  const nameField = collectionTitleFieldOf(target, keyField?.id);
   const { data, status } = resolveCollectionSnapshot(target);
   if (!keyField || status !== "success") return shown;
   if (!target.useMockData && !target.runtimeData) return shown;

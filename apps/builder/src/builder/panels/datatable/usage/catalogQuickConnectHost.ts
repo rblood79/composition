@@ -19,6 +19,10 @@ import {
   catalogTargetBinding,
 } from "../../../catalogRuntime/dataBinding";
 import { presetQuickConnectRoles } from "./presetQuickConnectRoles";
+import {
+  fieldOptionsOf,
+  fieldVisibilityOf,
+} from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 import { catalogPaletteDefinitionId } from "../../../catalogRuntime/paletteInsert";
 import { catalogBindingCommand } from "../../../catalogRuntime/dataBindingCommand";
 import { catalogTargetTypeName } from "../../../catalogRuntime/interactions";
@@ -138,15 +142,49 @@ export function createCatalogQuickConnectHost(
         commands.push(
           insertTableColumns({
             header: position,
-            columns: schema.map((field) => ({
-              key: field.key,
-              label: field.label ?? field.key,
-            })),
+            // (ADR-341 사용자 결정 10 · 6 — a hidden field has no column, a detail-only · audit field a
+            //  hidden one, a choice with a color · grade a StatusLight.)
+            columns: schema.flatMap((field) => {
+              const { visibility } = fieldVisibilityOf(field);
+              if (visibility === "hidden") return [];
+              const choices = fieldOptionsOf(field);
+              return [
+                {
+                  key: field.key,
+                  label: field.label ?? field.key,
+                  ...(visibility === "detail" ? { hidden: true } : {}),
+                  ...(choices?.options.some(
+                    (option) => option.tone || option.color,
+                  )
+                    ? { display: "statusLight" as const }
+                    : {}),
+                },
+              ];
+            }),
             replace: mode === "replace",
             buildColumn: () => {
               const id = workspace.newId("node") as NodeId;
               return {
                 entries: [column(id, COLUMN_ORIGIN)],
+                rootId: id,
+              };
+            },
+            buildDisplay: (type, token) => {
+              const id = workspace.newId("node") as NodeId;
+              const set = <T>(value: T) => ({ kind: "set" as const, value });
+              return {
+                entries: [
+                  {
+                    ...column(
+                      id,
+                      catalogPaletteDefinitionId(
+                        workspace.runtime.graph.library,
+                        type,
+                      ) as NodeEntry["definitionId"],
+                    ),
+                    props: { children: set(token), variant: set(token) },
+                  },
+                ],
                 rootId: id,
               };
             },

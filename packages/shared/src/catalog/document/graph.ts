@@ -55,7 +55,10 @@ import {
 } from "./componentEvents";
 import { catalogChildKind } from "../nesting/nestingRules";
 import { pagesSystemGraphProblem } from "./pagesSystem";
-import { CATALOG_REPEAT_TYPES } from "./collectionItems";
+import {
+  CATALOG_DATA_DISABLED_TYPES,
+  CATALOG_REPEAT_TYPES,
+} from "./collectionItems";
 import { catalogInSelectValue } from "./selectValueShape";
 import { FILTER_BAR_ORIGIN_ID } from "./filterBarOrigins";
 import {
@@ -574,6 +577,13 @@ function edgesOf(entry: CatalogEntry, withOwner = true): Edge[] {
  */
 const BINDING_MAP_TYPE = "\u0000bindingMap";
 const WHOLE_TEMPLATE_BINDING = /^\{([a-zA-Z][a-zA-Z0-9_-]*)\}$/;
+/** ADR-341 Decision 5 — the types whose `variant` a row value picks (ADR-343 adds Meter). */
+const ROW_VARIANT_TYPES: ReadonlySet<string> = new Set([
+  "Badge",
+  "StatusLight",
+]);
+/** One field token — by key (`{status}`) or stored by id (`{#f-status}`), nothing around it. */
+const ROW_VARIANT_TOKEN = /^\{#?[^{}|\s]+\}$/;
 /** A prop value against its declared type — the shared rule (`catalogPropValueFits`). */
 const propValueMatches = catalogPropValueFits;
 function edgeKey(edge: Edge): string {
@@ -1788,6 +1798,14 @@ export class CatalogGraph {
             .map(([key, write]) => [key, (write as { value?: unknown }).value]),
         ),
       );
+      // ADR-341 Decision 4 — a connection to a field's choices keeps its inactive choices as disabled
+      // items (`disabledKeys`): only a list that takes them may hold it (a RadioGroup · CheckboxGroup
+      // would let a new input pick an inactive choice).
+      if (
+        entry.binding?.options !== undefined &&
+        !CATALOG_DATA_DISABLED_TYPES.has(found.name.split("/")[0]!)
+      )
+        throw new CatalogValidationError("OPTIONS_TYPE_UNSUPPORTED", entry.id);
       if (colorError)
         throw new CatalogValidationError(
           "PROP_COMBINATION_MISMATCH",
@@ -2216,6 +2234,15 @@ export class CatalogGraph {
         bound &&
         (boundType === definition.accepts[key] ||
           boundType === BINDING_MAP_TYPE)
+      )
+        continue;
+      // ADR-341 Decision 5 — a Badge · StatusLight's `variant` may be one field token: a data row's
+      //   value picks it (its choice's color · grade); outside a row the node's own variant.
+      if (
+        key === "variant" &&
+        typeof raw === "string" &&
+        ROW_VARIANT_TYPES.has(definition.name) &&
+        ROW_VARIANT_TOKEN.test(raw)
       )
         continue;
       // ADR-287 R7 — a whole text variable (「변수로 정하기」 on a choice prop): its value is known only at

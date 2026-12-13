@@ -6,6 +6,7 @@
  * (`adr339OneJudge.static.test.ts`).
  */
 import { resolveField } from "../../collections/resolveBoundCollection";
+import { collectionTitleFieldOf } from "../../collections/fieldMeaning";
 import { ownedChildren } from "./ownedChildren";
 import { catalogRouteParams } from "./routeParams";
 import { isPagesSystemCollection } from "./pagesSystem";
@@ -70,28 +71,20 @@ const ownKeyField = (collection: CollectionEntry): DataFieldId | undefined =>
   fieldRef(
     collection,
     ["id", "key", "value"]
-      .map((key) => collection.schema.find((field) => field.key === key))
+      .map((key) => resolveField(collection.schema, key))
       .find(Boolean)?.id,
   );
 
-/** `title` → `name` → `label` → the first text field that is not the key. */
+/**
+ * ADR-341 Decision 3 — the table's title field (`collectionTitleFieldOf`: declared → `title` →
+ * `name` → `label` → the first plain text field that is not the key).
+ */
 function autoTitleField(
   collection: CollectionEntry,
   keyFieldId: DataFieldId | undefined,
 ): DataFieldId | undefined {
-  const named = ["title", "name", "label"]
-    .map((key) => collection.schema.find((field) => field.key === key))
-    .find((field) => field?.id);
-  const text =
-    named ??
-    collection.schema.find(
-      (field) =>
-        field.id &&
-        (field.type ?? "string") === "string" &&
-        !field.format &&
-        fieldRef(collection, field.id) !== keyFieldId,
-    );
-  return fieldRef(collection, text?.id);
+  const key = keyFieldId?.replace(/^data:field:/, "");
+  return fieldRef(collection, collectionTitleFieldOf(collection, key)?.id);
 }
 
 const PARAM_KEY = /^\{\{\s*params\.([A-Za-z_$][\w$]*)\s*\}\}$/;

@@ -80,3 +80,15 @@
 ## 상세 페이지의 항목 제목 (ADR-339)
 
 어느 표 · 필드인지는 `catalogPageRecordOf` (`catalog/document/pageRecord.ts`) 하나가 답한다 — `PageEntry.record` 직접 읽기 금지 (`adr339OneJudge.static`). 제목 · 주소는 Breadcrumbs 의 행 사본 (`CatalogRowBinding.cells`) 에만 쓰고, 누가 어느 표를 읽는지는 `catalog/runtime/breadcrumbPageItems.ts` 가 기억한다.
+
+## 필드 의미 정의 (ADR-341)
+
+필드의 뜻 (선택지 · 숫자 형식 · 단위 · 집계 · 역할 · 표시 범위 · 표 제목 필드) 은 `collections/fieldMeaning.ts` 한 곳이 읽는다 (`adr341OneMeaning.static`). 행 읽기에 닿는 곳: 선택지 필드의 정렬 · 묶음 순서는 선택지 순서 (`fieldOptionSortOf` → `ViewSortKey.order` — 보기 평가기 하나), 열 필터 후보는 선택지 목록 (순서 · 라벨 · 비활성), `binding.options` 는 선택지를 행으로 하는 합성 collection (`optionRowsSource` — 비활성은 `fieldMap.disabled` 로 막힌 채 남는다). 집계 셀은 `catalogAggregateValue` · `catalogServedAggregateValue` (`aggregateCell.ts`) 하나 — 단위 상태 (`unitStateOf`) 가 단일이 아니면 수를 감추고 「Mixed units」 · 「Unit unknown」, 서버가 묶은 집계의 단위 쌍은 ADR-342 의 `unitStates` 가 올 때까지 「Unit unknown」. Chart 는 필드 규칙을 `dataFieldRules` 로 받아 `chart/fieldRules.ts` 한 곳에서 판정한다 (Canvas · DOM 공통). 가져오기 · AI · Code 보기: OpenAPI `enum` → 선택지 후보 (`schemaImport.ts` `enumOptions`), `get_collection` 의 `fieldMeaningOf`, Code 보기 선택지 연결은 문서의 선택지 배열 리터럴.
+
+## Pages 시스템 collection (ADR-337)
+
+다섯 규칙: 행 추가 · 삭제 · 순서 거절 · 시스템 열 이름 예약 · 시스템 칸 저장 안 함 (이름 · 경로 · 부모는 Page Settings 규칙의 `updatePage`) · 순서는 `pageIds` 하나 · 페이지 삭제가 그 행 값도 지움. 필드 타입 「Page」 (값 = 페이지 id): 지운 페이지의 행은 빼고 센다 (`missingPages`, 패널 「대상 없음」). 게이트 `adr337PagesProjection.static` · `adr337PageField`.
+
+## 필드 의미 정의 — 보이는 자리와 값 자리 (ADR-341)
+
+보이는 자리 (칸 · 라벨 · 범례) 만 라벨 · 형식을 쓰고 값 자리 (조건 · 정렬 키 · 저장 · 요청) 는 저장값이다. 선택지에 연결한 목록 (`binding.options`) 의 비활성 선택지는 `fieldMap.disabled` 로 막힌 채 남고 RadioGroup · CheckboxGroup 은 받지 않는다 (`OPTIONS_TYPE_UNSUPPORTED`). 집계는 필드의 제약이 요소 설정을 이긴다. 가져오기 · AI · Code 보기는 정의를 읽고 싣는다 — 정의를 읽고 쓰고 보이는 쪽은 AI 서비스를 import 하지 않는다 (`adr341NoAi.static`).

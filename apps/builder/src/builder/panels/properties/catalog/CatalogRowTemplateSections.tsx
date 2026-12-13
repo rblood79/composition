@@ -93,7 +93,18 @@ export const CatalogCardFieldsSection = memo(function CatalogCardFieldsSection({
           columns={columns}
           fields={fields}
           onChange={(next) => {
-            run(catalogCardFieldCommand(field, next));
+            run(
+              catalogCardFieldCommand(
+                field,
+                next,
+                collections.find(
+                  (item) =>
+                    `data:collection:${item.id}` ===
+                      read.binding.collectionId ||
+                    item.id === read.binding.collectionId,
+                )?.schema,
+              ),
+            );
           }}
         />
       ))}

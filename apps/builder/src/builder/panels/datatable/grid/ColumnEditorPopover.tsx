@@ -48,6 +48,15 @@ import type {
 import { iconSmall } from "../../../../utils/ui/uiConstants";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { Section } from "../../../components/panel/Section";
+import {
+  FieldChoicesSection,
+  FieldFormatSection,
+  FieldMeaningRules,
+  choicesFromRows,
+  referenceTableOps,
+} from "./FieldMeaningSections";
+import { FIELD_OPTION_LIMIT } from "../../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
+import { collectionTitleFieldOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
 import { PropertyInput } from "../../../components/property/PropertyInput";
 import { PropertySelect } from "../../../components/property/PropertySelect";
@@ -74,6 +83,7 @@ import {
 import {
   COMPUTED_FIELD_GLYPH,
   FIELD_FORMATS,
+  CHOICE_FIELD_TYPE,
   FIELD_TYPES,
   resolveFieldGlyph,
   shownFieldType,
@@ -258,24 +268,31 @@ function FormatSelect({
  * The type options — label + the one-line hint (사용자 결정 3). A computed column's are the
  * result types only (ADR-291 사용자 결정 7).
  */
-function useTypeOptions(dt: Dt, computed = false) {
+function useTypeOptions(dt: Dt, computed = false, choices = false) {
   return useMemo(() => {
     const types = computed
       ? FIELD_TYPES.filter((ft) => FORMULA_COLUMN_TYPES.includes(ft.value))
       : FIELD_TYPES;
+    // (ADR-341 사용자 결정 1 — 「선택지」 after text: a field with choices, not a type.)
+    const entries: { value: string; i18n: string }[] = types.map((ft) => ({
+      value: ft.value,
+      i18n: ft.i18n,
+    }));
+    if (choices && !computed)
+      entries.splice(1, 0, { value: "choice", i18n: CHOICE_FIELD_TYPE.i18n });
     return {
-      options: types.map((ft) => ({
+      options: entries.map((ft) => ({
         value: ft.value,
         label: dt(ft.i18n),
       })),
       descriptions: Object.fromEntries(
-        types.map((ft) => [
+        entries.map((ft) => [
           ft.value,
           dt(ft.i18n.replace(/^types\./, "typeHints.")),
         ]),
       ) as Record<string, string>,
     };
-  }, [computed, dt]);
+  }, [choices, computed, dt]);
 }
 
 /** ADR-291 — the formula input (over field keys), its hint · loading note and the error line. */
@@ -421,6 +438,8 @@ export function ColumnEditor({
       rows={table.mockData}
       field={field}
       keyField={table.keyField}
+      titleField={table.titleField}
+      tableName={table.name}
       usage={usage}
       dt={dt}
       write={write}
@@ -439,6 +458,9 @@ interface FieldFormProps {
   field: DataField;
   /** ADR-313 — the table's key field id. */
   keyField?: string;
+  /** ADR-341 — the table's title field id and its name (a reference table's name). */
+  titleField?: string;
+  tableName: string;
   usage: readonly FieldUsageRef[];
   dt: Dt;
   write: (ops: DataOp[], label?: string) => Promise<boolean>;
@@ -469,6 +491,8 @@ function FieldForm({
   rows,
   field,
   keyField,
+  titleField,
+  tableName,
   usage,
   dt,
   write,
@@ -505,10 +529,15 @@ function FieldForm({
     setFormulaText(shownFormula);
     setFormulaError(null);
   }
+  // (ADR-341 — 「Choice」 is offered where choices fit: a text · number · list field.)
+  const choiceFits = ["string", "number", "array"].includes(field.type);
   const { options: typeOptions, descriptions: typeHints } = useTypeOptions(
     dt,
     computedDraft,
+    choiceFits,
   );
+  // (Past the choice limit, 「Choice」 offers the reference table instead — Decision 4.)
+  const [overChoiceLimit, setOverChoiceLimit] = useState(false);
 
   const fieldId = field.id ?? field.key;
   const type = field.type;
@@ -678,19 +707,60 @@ function FieldForm({
     void patchField({ defaultValue: coerced.value });
   };
 
-  const requestTypeChange = (newType: DataFieldType) => {
+  // (ADR-341 — leaving 「Choice」 for another type drops the choices: a list field keeps text
+  //  choices the document would accept, and would still show as 「Choice」.)
+  const dropChoices = field.options?.length ? { options: null } : {};
+  const requestTypeChange = (picked: DataFieldType | "choice") => {
+    // ADR-341 사용자 결정 1 — 「선택지」 is a text (or number · list) field with choices: picking
+    //   it makes them from the rows' values (「값에서 만들기」); leaving it drops them.
+    const hasChoices = !!field.options?.length;
+    if (picked === "choice") {
+      if (hasChoices || !choiceFits) return;
+      const base =
+        field.type === "number" || field.type === "array"
+          ? field.type
+          : "string";
+      const made = choicesFromRows({ ...field, type: base }, rows);
+      if (!made) {
+        setDefaultNote(dt("fieldChoiceLimit", { limit: FIELD_OPTION_LIMIT }));
+        setOverChoiceLimit(field.type !== "array");
+        return;
+      }
+      const options = made.length
+        ? made
+        : [
+            {
+              value: base === "number" ? 1 : dt("fieldChoiceDefault", { n: 1 }),
+            },
+          ];
+      void patchField({
+        options,
+        ...(base !== field.type ? { type: base } : {}),
+        // (A closed value set is not an identifier — the document refuses both.)
+        ...(field.role === "identifier" ? { role: null } : {}),
+      });
+      return;
+    }
+    const newType = picked;
+    setOverChoiceLimit(false);
+    // (The choice limit's note goes with its offer — a type change writes its own note.)
+    setDefaultNote(null);
+    if (hasChoices && newType === shownFieldType(field.type)) {
+      void patchField({ options: null });
+      return;
+    }
     // (JSON is one choice — an `array` column picking it again changes nothing.)
     if (newType === shownFieldType(field.type)) return;
     // (A computed column's type is its result type — no stored cells to preview.)
     if (computed) {
-      void patchField({ type: newType });
+      void patchField({ type: newType, ...dropChoices });
       return;
     }
     const remap = remapDefault(field, newType);
     setDefaultNote(remap.cleared ? dt("fieldDefaultCleared") : null);
     const preview = previewTypeChange(field, newType, rows, field.key);
     if (preview.invalidCount === 0) {
-      void patchField({ type: newType, ...remap.patch });
+      void patchField({ type: newType, ...remap.patch, ...dropChoices });
       return;
     }
     setPendingType({
@@ -713,7 +783,7 @@ function FieldForm({
       fieldKey: field.key,
     }).map((op) =>
       op.op === "update_field"
-        ? { ...op, patch: { ...op.patch, ...remap.patch } }
+        ? { ...op, patch: { ...op.patch, ...remap.patch, ...dropChoices } }
         : op,
     );
     setPendingType(null);
@@ -789,12 +859,18 @@ function FieldForm({
             label={dt("fieldType")}
             icon={resolveFieldGlyph(field)}
             value={
-              computedDraft ? formulaColumnType(type) : shownFieldType(type)
+              computedDraft
+                ? formulaColumnType(type)
+                : field.options?.length
+                  ? "choice"
+                  : shownFieldType(type)
             }
             optionValueMode="literal"
             options={typeOptions}
             descriptions={typeHints}
-            onChange={(next) => requestTypeChange(next as DataFieldType)}
+            onChange={(next) =>
+              requestTypeChange(next as DataFieldType | "choice")
+            }
             afterControl={
               defaultNote ? (
                 <span slot="description" className="datatable-field-note">
@@ -804,6 +880,21 @@ function FieldForm({
             }
           />
         </div>
+        {overChoiceLimit ? (
+          <Button
+            className="control-button datatable-field-to-reference"
+            onPress={() => {
+              setOverChoiceLimit(false);
+              setDefaultNote(null);
+              void write(
+                referenceTableOps({ collectionId, tableName, field, dt, rows }),
+                dt("fieldChoiceToReference"),
+              );
+            }}
+          >
+            {dt("fieldChoiceToReference")}
+          </Button>
+        ) : null}
         {computedDraft ? (
           <FormulaInput
             dt={dt}
@@ -863,6 +954,26 @@ function FieldForm({
         )}
       </Section>
 
+      {field.options?.length && field.id ? (
+        <FieldChoicesSection
+          collectionId={collectionId}
+          tableName={tableName}
+          field={field}
+          dt={dt}
+          write={write}
+        />
+      ) : null}
+
+      {field.id && field.type !== "reference" && field.type !== "page" ? (
+        <FieldFormatSection
+          collectionId={collectionId}
+          field={field}
+          schema={schema}
+          dt={dt}
+          write={write}
+        />
+      ) : null}
+
       <Section
         id="datatable-column-rules"
         title={dt("fieldSectionRules")}
@@ -894,6 +1005,18 @@ function FieldForm({
             />
           </div>
         )}
+        {field.id ? (
+          <FieldMeaningRules
+            collectionId={collectionId}
+            field={field}
+            titleField={titleField}
+            autoTitleField={
+              collectionTitleFieldOf({ schema, keyField }, undefined)?.id
+            }
+            dt={dt}
+            write={write}
+          />
+        ) : null}
         {type === "reference" ? (
           <ReferenceTarget
             reference={field.reference}

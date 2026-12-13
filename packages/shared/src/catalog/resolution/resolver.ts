@@ -119,7 +119,20 @@ import {
   compileFieldTemplate,
   interpolateFieldTemplate,
 } from "../../collections/fieldTemplate";
-import { ROW_TEMPLATE_BINDABLE_PROP_KEYS } from "../../collections/rowTemplateBindableProps";
+import {
+  ROW_TEMPLATE_BINDABLE_PROP_KEYS,
+  ROW_TEMPLATE_PROP_PLACES,
+} from "../../collections/rowTemplateBindableProps";
+import { rowDisplayValues } from "../../collections/rowDisplay";
+import { resolveField } from "../../collections/resolveBoundCollection";
+import {
+  chartFieldRuleOf,
+  fieldsDeclareAggregateMeaning,
+  fieldNumberFormatOf,
+  fieldToneOf,
+  fieldVariantOf,
+  type FieldMeaningSource,
+} from "../../collections/fieldMeaning";
 import { resolveTableColumnKey } from "../../collections/resolveCollectionItems";
 import { classifyTableCellDisplay } from "../../collections/cellValue";
 import type { DateAxisRole } from "../../collections/dateAxisRoles";
@@ -270,6 +283,11 @@ export interface CatalogBoundRow {
   dateAxis?: Readonly<Partial<Record<DateAxisRole, unknown>>>;
   /** Source identity for a schedule edit; the binding's displayed key may differ. */
   scheduleStoreKey?: string;
+  /**
+   * ADR-341 Decision 5 — a Gantt · EventCalendar color from a choice `color` role (its Badge
+   * variant); `dateAxis.color` keeps the raw value (Timeline's status).
+   */
+  scheduleColor?: unknown;
   /** Children whose dates feed a collapsed summary, without creating Table row records. */
   scheduleChildren?: readonly CatalogBoundRow[];
   /** What the row template's `{field}` placeholders read (row fields + label/description/icon/value). */
@@ -485,6 +503,10 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
   readonly missingPages?: number;
   /** ADR-338 — the rows shown whose reference finds no target row (its cells are empty). */
   readonly missingTargets?: number;
+  /** ADR-341 사용자 결정 8 — the stored values outside their field's choices (every row read). */
+  readonly missingOptions?: number;
+  /** ADR-341 Phase 4 — the rows' schema when it declares what an aggregate reads (a Column's default · refusal · format). */
+  readonly fields?: readonly FieldMeaningSource[];
   /** The Table sort the rows are already in (the row source ordered them before its window). */
   readonly sorted?: CatalogRowSorts;
   /**
@@ -1147,7 +1169,10 @@ export function applyCalendarRow(
     props.catalogScheduleStoreKey = row.scheduleStoreKey;
   props.label = row.dateAxis?.title ?? row.values.label ?? row.key;
   for (const role of ["start", "end", "allDay", "color", "resource"] as const) {
-    const value = row.dateAxis?.[role];
+    const value =
+      role === "color" && "scheduleColor" in row
+        ? row.scheduleColor
+        : row.dateAxis?.[role];
     const template = props[role];
     if (value !== undefined) props[role] = value;
     else if (typeof template === "string" && template.includes("{"))
@@ -1214,13 +1239,21 @@ function dropLiteralContent(props: Record<string, unknown>): void {
     if (typeof props[key] === "string" && !(props[key] as string).includes("{"))
       delete props[key];
 }
-/** A row value: `{field}` templates read the row (a `{{ state }}` template is not a row field). */
-function bindRowValue(value: PropValue, row: CatalogBoundRow): PropValue {
+/**
+ * A row value: `{field}` templates read the row (a `{{ state }}` template is not a row field).
+ * ADR-341 Decision 2 — a display place (a text prop) reads the shown values (a choice's label, a
+ * formatted number, a reference's title), a value place the stored ones (HC4).
+ */
+function bindRowValue(
+  value: PropValue,
+  row: CatalogBoundRow,
+  place: "display" | "value" = "value",
+): PropValue {
   // ADR-299 — a range-formatted text reads the row in each run (a `{field}` token is never split).
   if (isRichText(value)) {
     let changed = false;
     const runs = value.runs.map((run) => {
-      const text = bindRowValue(run.text, row) as string;
+      const text = bindRowValue(run.text, row, place) as string;
       if (text === run.text) return run;
       changed = true;
       return { ...run, text: String(text) };
@@ -1230,13 +1263,100 @@ function bindRowValue(value: PropValue, row: CatalogBoundRow): PropValue {
   if (typeof value !== "string" || !value.includes("{") || value.includes("{{"))
     return value;
   const compiled = compileFieldTemplate(value);
-  return compiled
-    ? interpolateFieldTemplate(compiled, row.values as Record<string, unknown>)
-    : value;
+  if (!compiled) return value;
+  const shown = rowDisplayValues(row.values as Record<string, unknown>);
+  return interpolateFieldTemplate(
+    compiled,
+    (shown
+      ? shown[place === "display" ? "shown" : "stored"]
+      : row.values) as Record<string, unknown>,
+  );
+}
+/** ADR-341 Decision 2 — the place a row template prop is (`ROW_TEMPLATE_PROP_PLACES`). */
+const rowPlaceOf = (key: string): "display" | "value" =>
+  ROW_TEMPLATE_PROP_PLACES[key as keyof typeof ROW_TEMPLATE_PROP_PLACES] ===
+  "display"
+    ? "display"
+    : "value";
+/**
+ * ADR-341 Decision 5 — a Badge · StatusLight's `variant` that is one field token reads its row
+ * value: a choice's color → grade (`fieldToneOf`), as the target takes it (`fieldVariantOf`). A
+ * value that names none leaves the node's own variant.
+ */
+function bindRowVariant(
+  type: string,
+  props: Record<string, unknown>,
+  row: CatalogBoundRow,
+): void {
+  if (type !== "Badge" && type !== "StatusLight") return;
+  const token =
+    typeof props.variant === "string"
+      ? /^\{([^{}|]+)\}$/.exec(props.variant)?.[1]?.trim()
+      : undefined;
+  if (token === undefined) return;
+  const shown = rowDisplayValues(row.values as Record<string, unknown>);
+  // (A stored token names the field by id (`{#f-status}`), a typed one by key.)
+  const field = token.startsWith("#")
+    ? shown?.plan.fields.find((item) => item.id === token.slice(1))
+    : shown?.plan.fields.find((item) => item.key === token);
+  const key = field?.key ?? token.replace(/^#/, "");
+  const tone = fieldToneOf(field, (row.values as Record<string, unknown>)[key]);
+  const variant = tone
+    ? fieldVariantOf(type, tone.tone, tone.color)
+    : undefined;
+  if (variant) props.variant = variant;
+  else delete props.variant;
+}
+// (Meter · ProgressBar · Slider take a number `value` — a field token cannot be written there.)
+const FORMAT_FROM_FIELD_TYPES: ReadonlySet<string> = new Set([
+  "LabeledValue",
+  "NumberField",
+]);
+/**
+ * ADR-341 Decision 6 — a number element whose `value` is one field token and whose own `formatOptions`
+ * is empty takes the field's format (the element's own is the override). Before the row values bind.
+ */
+function bindRowFormat(
+  type: string,
+  props: Record<string, unknown>,
+  row: CatalogBoundRow,
+): void {
+  if (!FORMAT_FROM_FIELD_TYPES.has(type) || props.formatOptions !== undefined)
+    return;
+  const token =
+    typeof props.value === "string"
+      ? /^\{([^{}|]+)\}$/.exec(props.value)?.[1]?.trim()
+      : undefined;
+  if (token === undefined) return;
+  const shown = rowDisplayValues(row.values as Record<string, unknown>);
+  const field = token.startsWith("#")
+    ? shown?.plan.fields.find((item) => item.id === token.slice(1))
+    : shown?.plan.fields.find((item) => item.key === token);
+  const format = fieldNumberFormatOf(field).numberFormat;
+  if (format) props.formatOptions = format;
 }
 /** A data value as a Table cell's text (the list kinds joined, the rest counted). */
-function tableCellText(value: unknown): string {
-  const display = classifyTableCellDisplay(value);
+function tableCellText(
+  value: unknown,
+  row?: CatalogBoundRow,
+  key?: string,
+): string {
+  // (ADR-341 — a field that declares its shown value: the shown text, else the value's own kind.)
+  const shown =
+    row && key !== undefined
+      ? rowDisplayValues(row.values as Record<string, unknown>)
+      : undefined;
+  const display = shown?.displays.get(key!);
+  if (display) return display.text;
+  const field = shown?.plan.fields.find((item) => item.key === key);
+  return tableCellDisplayText(value, field);
+}
+/** The value-only kinds (`classifyTableCellDisplay`), an object · list by its declared title. */
+function tableCellDisplayText(
+  value: unknown,
+  field?: Parameters<typeof classifyTableCellDisplay>[1],
+): string {
+  const display = classifyTableCellDisplay(value, field);
   return display.kind === "text"
     ? display.text
     : `${display.items.join(", ")}${display.overflow ? ` +${display.overflow}` : ""}`;
@@ -3796,7 +3916,12 @@ export function resolveCatalogNode(
         : undefined;
     }
     const firstSlices = stated
-      ? tableRowSlices(headerState!, project(undefined))
+      ? tableRowSlices(
+          headerState!,
+          project(undefined),
+          undefined,
+          bindingFields(node.binding, lookupEntry),
+        )
       : undefined;
     let finished = finishTable(firstSlices);
     // (ADR-315 Phase 6 — a Table with a merged Column: its rows again, with their merge.)
@@ -3832,7 +3957,12 @@ export function resolveCatalogNode(
             tableHasTotals(finished))))
     ) {
       const bare = project(undefined);
-      const slices = tableRowSlices(headerState ?? {}, bare, nestedRows);
+      const slices = tableRowSlices(
+        headerState ?? {},
+        bare,
+        nestedRows,
+        bindingFields(node.binding, lookupEntry),
+      );
       if (nestedRows && !tableState && bare)
         canvasTreeColumn = headerColumnsOf(bare).find(
           ({ column }) => column.props.defaultHidden !== true,
@@ -4167,9 +4297,12 @@ export function resolveCatalogNode(
         ownedType === "Cell" && typeof props.children === "string"
           ? /^\{([^{}|]+)\}$/.exec(props.children)?.[1]?.trim()
           : undefined;
+      bindRowFormat(ownedType, props, ownedRow);
       // As on a row template position: only content props read the row (ADR-162 allowlist).
       for (const key of ROW_TEMPLATE_BINDABLE_PROP_KEYS)
-        if (key in props) props[key] = bindRowValue(props[key], ownedRow);
+        if (key in props)
+          props[key] = bindRowValue(props[key], ownedRow, rowPlaceOf(key));
+      bindRowVariant(ownedType, props, ownedRow);
       if (ownedRowing?.rowStart) keyRowItem(ownedType, props, ownedRow);
       const labelField = rowLabelField(ownedRowing?.rowLabel, props, ownedType);
       if (labelField)
@@ -4180,13 +4313,13 @@ export function resolveCatalogNode(
         props.children =
           // (ADR-315 Phase 5 — a group row's grouped cell: its value and its row count.)
           group
-            ? `${tableCellText(ownedRow.values[cellField])} (${
+            ? `${tableCellText(ownedRow.values[cellField], ownedRow, cellField)} (${
                 // (ADR-315 Phase 5 증분 5g — a server's group whose rows' answer is not its count.)
                 group.mismatch !== undefined
                   ? `${group.count} ≠ ${group.mismatch}`
                   : group.count
               })`
-            : tableCellText(ownedRow.values[cellField]);
+            : tableCellText(ownedRow.values[cellField], ownedRow, cellField);
         // (The Builder's Canvas: its top group's cell — the tree column's (`_treeColumn`) — draws
         //  the expand button the DOM's RAC Cell draws (`CatalogTableCell`), closed. The DOM reads
         //  RAC's render props and takes no mark.)
@@ -4392,6 +4525,10 @@ export function resolveCatalogNode(
               // (ADR-326 — a bound Cascader item is an item origin's instance: the row's level key
               //  — the collection's identity, not its value — reaches its CascaderItem record.)
               ...CASCADER_ROW_MARKS.filter((key) => props[key] !== undefined),
+              // (ADR-341 Decision 6 — the format its bound field gives reaches it too.)
+              ...(ownedRow && props.formatOptions !== undefined
+                ? ["formatOptions"]
+                : []),
               // (The rows a data field disables reach it too — S2 `disabledKeys`.)
               ...(disabledRows?.length ? ["disabledKeys"] : []),
               // (The dates its data names too — S2 `isDateUnavailable`.)
@@ -4650,6 +4787,8 @@ export function resolveCatalogNode(
     bare: ResolvedCatalogNode | undefined,
     /** ADR-315 Phase 5 증분 5d — its rows have child rows (`CatalogBoundRows.nested`). */
     nested?: boolean,
+    /** ADR-341 Phase 4 — the rows' schema (`CatalogBoundRows.fields`). */
+    fields?: readonly FieldMeaningSource[],
   ): CatalogRowSlices | undefined => {
     const typeOf = (resolved: ResolvedCatalogNode) =>
       lookupDefinition(resolved.definitionId).name;
@@ -4676,12 +4815,17 @@ export function resolveCatalogNode(
               },
             ],
       );
-    return catalogTableStateRowSlices(state, columns, {
-      ...bare?.props,
-      // (ADR-315 Phase 5 증분 5c — a totals row: a row in its footer — the 「Totals」 slot.)
-      totals: !!bare && tableHasTotals(bare),
-      nested: !!nested,
-    });
+    return catalogTableStateRowSlices(
+      state,
+      columns,
+      {
+        ...bare?.props,
+        // (ADR-315 Phase 5 증분 5c — a totals row: a row in its footer — the 「Totals」 slot.)
+        totals: !!bare && tableHasTotals(bare),
+        nested: !!nested,
+      },
+      fields,
+    );
   };
   /** ADR-315 Phase 5 증분 5c — a resolved Table has a totals row (a Row in its TableFooter). */
   const tableHasTotals = (table: ResolvedCatalogNode): boolean => {
@@ -5268,9 +5412,12 @@ export function resolveCatalogNode(
         if (layer.sizing) applyWrites(sizing, layer.sizing);
     }
     if (row) {
+      bindRowFormat(templateTypeName(templateId), props, row);
       // Only content props read the row (ADR-162 allowlist): a user's `{…}` text elsewhere stays.
       for (const key of ROW_TEMPLATE_BINDABLE_PROP_KEYS)
-        if (key in props) props[key] = bindRowValue(props[key], row);
+        if (key in props)
+          props[key] = bindRowValue(props[key], row, rowPlaceOf(key));
+      bindRowVariant(templateTypeName(templateId), props, row);
       // The row is the item: its collection key is the row's.
       if (rowing?.rowStart)
         keyRowItem(templateTypeName(templateId), props, row);
@@ -5317,6 +5464,41 @@ export function resolveCatalogNode(
       ) as unknown as PropValue;
       // (ADR-327 Decision 9 — rows not known to be the query's whole: the Chart says so.)
       if (rowing.records.notice) props.dataNotice = rowing.records.notice;
+      // (ADR-341 Phase 4 — what the data fields say of folding their values: a blocked · unit-paired ·
+      //  default-aggregate measure, for the Chart's grid cells and its budget — one model, both legs.)
+      const fields = rowing.records.fields;
+      if (fields) {
+        const measures =
+          props.dataMode === "columns"
+            ? (Array.isArray(props.valueFields)
+                ? (props.valueFields as readonly unknown[])
+                : []
+              ).filter((key): key is string => typeof key === "string")
+            : typeof props.metric === "string"
+              ? [props.metric]
+              : [];
+        // (A layer's value field is a measure too — its category's rows are summed.)
+        if (Array.isArray(props.layers))
+          for (const layer of props.layers as readonly unknown[]) {
+            const value = (layer as { value?: unknown } | null)?.value;
+            if (typeof value === "string") measures.push(value);
+          }
+        const rules = measures.flatMap((measure) => {
+          const rule = chartFieldRuleOf(
+            resolveField(fields, measure) ?? undefined,
+            fields,
+          );
+          return rule ? [rule] : [];
+        });
+        if (rules.length)
+          props.dataFieldRules = rules.map(({ aggregate: _, ...rule }) =>
+            JSON.stringify(rule),
+          ) as unknown as PropValue;
+        // (A Chart that names no aggregate takes its first measure's declared default.)
+        const declared = rules.find((rule) => rule.aggregate)?.aggregate;
+        if (declared && props.budgetAggregate === undefined)
+          props.budgetAggregate = declared;
+      }
     }
     // (ADR-278: a path patch's display state sits between the instance root layer's and the
     // template node's — the Components page opens an overlay origin's body with `open`.)
@@ -6263,6 +6445,24 @@ function viewAuthoredSort(
     | undefined;
   return collection?.kind === "collection"
     ? catalogViewAuthoredSort(views, collection.schema ?? [])
+    : undefined;
+}
+
+/**
+ * ADR-341 Phase 4 — the collection schema a binding reads when it declares what an aggregate reads
+ * (a default aggregate · format · unit · choices); read from the document, not from the rows — a
+ * Table with a state reads its rows after the slices that need it are made.
+ */
+function bindingFields(
+  binding: DataBindingRef | undefined,
+  lookupEntry: (id: string) => unknown,
+): readonly FieldMeaningSource[] | undefined {
+  if (!binding) return undefined;
+  const collection = lookupEntry(binding.collectionId) as
+    { kind?: string; schema?: readonly FieldMeaningSource[] } | undefined;
+  return collection?.kind === "collection" &&
+    fieldsDeclareAggregateMeaning(collection.schema)
+    ? collection.schema
     : undefined;
 }
 

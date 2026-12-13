@@ -70,11 +70,15 @@ export function ColumnIntakeTable({
         const base: ColumnChoice = {
           type: column.type,
           ...(column.encoding ? { encoding: column.encoding } : {}),
+          ...(column.options ? { options: column.options } : {}),
         };
         const current = choices[column.key] ?? base;
         const options = columnChoices(
           { type: column.type },
-          [...(column.encoding ? [base] : []), ...column.candidates],
+          [
+            ...(column.encoding || column.options ? [base] : []),
+            ...column.candidates,
+          ],
           current,
         );
         const suggested = new Set(column.candidates.map(choiceId));

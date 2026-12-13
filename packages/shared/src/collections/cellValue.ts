@@ -13,6 +13,7 @@
  */
 
 import { getItemLabel } from "./resolveCollectionItems";
+import { objectTitleFieldOf, type FieldMeaningSource } from "./fieldMeaning";
 
 export type TableCellDisplay =
   | { kind: "text"; text: string }
@@ -46,12 +47,30 @@ function tagItemLabel(element: unknown, index: number): string {
  * Table 셀 raw 값 → 표시 분류. throw 금지 — 모든 입력에 대해 text 또는 tags 반환.
  * 빈 배열은 칩 0개 대신 빈 텍스트 (빈 셀과 시각 동일).
  */
-export function classifyTableCellDisplay(value: unknown): TableCellDisplay {
+export function classifyTableCellDisplay(
+  value: unknown,
+  /**
+   * ADR-341 Decision 3 — the cell's field: an object · array field that declares its title child
+   * (`objectTitleFieldOf`) names each object by it; without one `getItemLabel`'s order stays.
+   */
+  field?: FieldMeaningSource,
+): TableCellDisplay {
+  const title = objectTitleFieldOf(field)?.key;
+  const objectLabel = (element: Record<string, unknown>, index: number) => {
+    const named = title !== undefined ? element[title] : undefined;
+    return named !== undefined && named !== null && named !== ""
+      ? String(named)
+      : getItemLabel(element, "", index);
+  };
   if (Array.isArray(value)) {
     if (value.length === 0) return { kind: "text", text: "" };
     const items = value
       .slice(0, TABLE_CELL_TAG_CAP)
-      .map((element, index) => tagItemLabel(element, index));
+      .map((element, index) =>
+        isRecord(element)
+          ? objectLabel(element, index)
+          : tagItemLabel(element, index),
+      );
     return {
       kind: "tags",
       items,
@@ -59,7 +78,7 @@ export function classifyTableCellDisplay(value: unknown): TableCellDisplay {
     };
   }
   if (isRecord(value)) {
-    return { kind: "text", text: getItemLabel(value, "", 0) };
+    return { kind: "text", text: objectLabel(value, 0) };
   }
   return { kind: "text", text: stringifyScalarCell(value) };
 }

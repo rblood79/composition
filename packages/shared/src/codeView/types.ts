@@ -1,3 +1,4 @@
+import type { FieldOption } from "../catalog/document/types";
 /**
  * ADR-284 Phase 6 — the code view: a page of the document as React Aria code in the reference
  * examples' shape (Decision 9 · 연구 §8.5). One generator; the 1:1 positions (slots) map an edit of
@@ -33,7 +34,11 @@ export interface CodeViewCollection {
     };
     /** ADR-291 — a computed field's formula (stored over ids). */
     readonly formula?: string;
+    /** ADR-341 Decision 4 — the field's choices (a binding to them reads these as its rows). */
+    readonly options?: readonly FieldOption[];
   }[];
+  /** ADR-341 Decision 3 — the field (its id) that names a row, when the table declares one. */
+  readonly titleField?: string;
   /** Loaded from an endpoint (`useAsyncList`); absent = local rows (`useListData` · an import). */
   readonly endpoint?: {
     readonly url: string;
@@ -141,7 +146,11 @@ export type CodeViewAnchorTarget =
    * (`codeViewAddressKey`). Its attribute · text anchors carry the position as their `nodeId`
    * (`codeViewPositionUnit`).
    */
-  | { readonly kind: "position"; readonly ownerId: string; readonly key: string }
+  | {
+      readonly kind: "position";
+      readonly ownerId: string;
+      readonly key: string;
+    }
   /** An element's text (`children` — a literal or a template). */
   | { readonly kind: "text"; readonly nodeId: string }
   /** A row template (`{item => <ListBoxItem …>}`) — the binding's field map. */

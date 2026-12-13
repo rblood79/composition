@@ -17,6 +17,7 @@ import type {
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { catalogPaletteDefinitionId } from "./paletteInsert";
+import { fieldVisibilityOf } from "../../../../../packages/shared/src/collections/fieldMeaning";
 
 /** The Table's Row template (its body's repeating row) — a node — or undefined. */
 function templateRowOf(
@@ -42,6 +43,22 @@ function templateRowOf(
   return ids
     .map((id) => reader.getEntry(id) as NodeEntry | undefined)
     .find((row) => row?.kind === "node" && row.repeat === true);
+}
+
+/**
+ * ADR-341 Decision 10 — the text a new detail row's cell holds: each field the table shows only in its
+ * detail (`visibility: "detail"` — an audit field too) as 「label: {key}」. Empty = none declared.
+ */
+function detailOnlyText(reader: CatalogReader, tableId: NodeId): string {
+  const table = reader.getEntry(tableId) as NodeEntry | undefined;
+  const collection = table?.binding
+    ? reader.getEntry(table.binding.collectionId)
+    : undefined;
+  if (collection?.kind !== "collection") return "";
+  return collection.schema
+    .filter((field) => fieldVisibilityOf(field).visibility === "detail")
+    .map((field) => `${field.label ?? field.key}: {${field.key}}`)
+    .join(" · ");
 }
 
 /** The Table has a detail row: its Row template holds a Row; undefined = no Row template. */
@@ -86,7 +103,17 @@ export function catalogTableDetailCommand(
     on,
     buildCell: () => {
       const cell = entry(catalogPaletteDefinitionId(reader.library, "Cell"));
-      return { entries: [cell], rootId: cell.id };
+      // (ADR-341 사용자 결정 10 — a table that has fields shown only in the detail: its cell starts with
+      //  them, 「label: {field}」 each.)
+      const text = detailOnlyText(reader, tableId);
+      return {
+        entries: [
+          text
+            ? { ...cell, props: { children: { kind: "set", value: text } } }
+            : cell,
+        ] as NodeEntry[],
+        rootId: cell.id,
+      };
     },
     buildRow: (cellIds) =>
       entry(catalogPaletteDefinitionId(reader.library, "Row"), [...cellIds]),
