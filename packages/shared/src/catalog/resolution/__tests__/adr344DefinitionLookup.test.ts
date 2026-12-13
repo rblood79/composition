@@ -154,6 +154,28 @@ function graphOf(
 }
 
 describe("ADR-344 해석 중 정의 조회", () => {
+  it("owner prop을 받지 않는 노드는 저작 prop 이름을 열거하지 않는다", () => {
+    const graph = graphOf();
+    const writes = new Set(
+      Array.from({ length: 120 }, (_, i) => {
+        const child = graph.getEntry(`project:node:child-${i}`);
+        if (child?.kind !== "node") throw new Error("missing child");
+        return child.props;
+      }),
+    );
+    const keys = vi.spyOn(Object, "keys");
+    let enumerations: number;
+    try {
+      expect(resolveCatalogNode(graph, ROOT).children).toHaveLength(120);
+      enumerations = keys.mock.calls.filter(([object]) =>
+        writes.has(object),
+      ).length;
+    } finally {
+      keys.mockRestore();
+    }
+    expect(enumerations).toBe(0);
+  });
+
   it("같은 해석에서 공유 정의를 노드마다 반복 읽지 않는다", () => {
     const graph = graphOf();
     const lookup = vi.spyOn(graph, "getDefinition");

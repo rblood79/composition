@@ -494,3 +494,8 @@ Canvas의 overflow 순회는 같은 root의 records Map을 공유한다. 이동�
 최종본에서 정적 Spectrum blue 모양을 모드별로 한 번만 풀고, 등록된 Tone 사다리는 호출자가 바꿔도 다른 호출에 영향을 주지 않는 사본을 돌려준다. 40번의 실제 전환 입력을 재생한 최종 색상 해시는 원본과 모두 같았다. 일반 Frame·Text에는 색상 상속 owner가 없을 때 불필요한 저작 색상 조회를 생략했다. SideNav·Tree owner의 상속 결과와 해제는 인접 회귀로 고정했다.
 
 격리된 최종 소스에서 변경된 Vitest 31파일의 291개 검사와 `codex:preflight`가 통과했다. 실제 Calendar·RangeCalendar의 Canvas·Preview·Publish 28종, 1,630개 단언이 통과했다. 런타임·필수 리소스 오류 0, Publish의 선택적 `favicon.ico` 404 한 건이었다. 전체 G3 622개에서 기존 기준선 밖의 반복 실패는 0개였다. 첫 시도에서만 실패한 Gantt는 재실행에서 통과했다. ADR319의 별도 snapshot 실패는 착수 전 `306b` 제품 원문으로 재현한 diff 604줄과 정확히 같았다. 근거는 `live/final73/results.json`, `perf/final73-{preflight,g3}.log`, `perf/adr319-baseline306b/report.json`이다.
+
+### 후속 수리 실측
+
+- 600노드에서 정의가 실제로 읽는 prop이 바뀌었을 때만 파생 스타일을 다시 해석한다. 테마 20개 각각의 변경 직후와 비동기 사다리 준비 직후에 소비 레코드 602개·geometry·레이아웃 입력·CSS 변수·색·경고를 비교한 해시 40개가 일치했다. 비동기 준비가 있는 첫 전환의 시각 정의 해석은 3,612→4회, 이후 19회는 각각 1,806→2회였다. 비교 시점을 실제 준비 상태로 맞췄다. Calendar·RangeCalendar의 Canvas·Preview·Publish 28종과 1,630개 단언이 통과했다. 근거는 `perf/renderer-prop-reads/ready-output.json`과 `live/results.json`(같은 디렉터리)이다.
+- 66페이지에서 이동 후 줌을 마치면 그릴 픽셀이 없는 단일 투명 상자도 매번 native picture를 생성했다. 빈 self paint를 기존 노드·크기 키로 보관하고 자식은 계속 그린다. 실제 CanvasKit `PictureRecorder.beginRecording` 호출과 등록 지표 모두 198→186회로 상한 196회를 충족했다. 같은 줌 중 cold 213회와 퇴거 411회, 뒤따른 drag·edit의 warm 2·10회도 확인했다. DPR 1·2에서 투명 부모와 불투명 자식의 색 변경·Undo·Redo 등 여덟 상태를 전후 대조해 달라진 픽셀은 0개였다. 근거는 `perf/warm-clear-box-cache/native-allocation-counts.json`과 `perf/warm-clear-box-cache/visual.json`이다.

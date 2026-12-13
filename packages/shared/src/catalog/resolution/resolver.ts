@@ -1530,6 +1530,7 @@ const PART_RULE_LAYOUT_FRAMES: ReadonlySet<string> = new Set([
 ]);
 /** Resolved props: scalars and structured values (string lists, item lists). */
 type Props = Record<string, PropValue>;
+type AuthoredKeys = Pick<ReadonlySet<string>, "has">;
 /** The resolving node's parent (and its parent: `via` part rules reach through one wrapper). */
 type ParentContext = {
   definitionId: DefinitionId;
@@ -1547,7 +1548,7 @@ type ParentContext = {
    * Size · Density reach its Toolbar · Table only when written (`scheduleWrittenProp`) — an
    * EventCalendar root's Size its header Toolbar too.
    */
-  authored?: ReadonlySet<string>;
+  authored?: AuthoredKeys;
 };
 /** The nearest context that is an element of its own (collapsed composite instances skipped). */
 const structuralParent = (
@@ -3456,7 +3457,7 @@ export function resolveCatalogNode(
     definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
-    authored: ReadonlySet<string>,
+    authored: AuthoredKeys,
   ): void => {
     const context = CATALOG_OWNER_CONTEXT_PROPS[definition.name];
     if (!context) return;
@@ -3481,7 +3482,7 @@ export function resolveCatalogNode(
     definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
-    authored: ReadonlySet<string>,
+    authored: AuthoredKeys,
   ): void => {
     if (!CATALOG_FORM_FIELDS.has(definition.name)) return;
     let form = structuralParent(parent);
@@ -3541,7 +3542,7 @@ export function resolveCatalogNode(
     definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
-    authored: ReadonlySet<string>,
+    authored: AuthoredKeys,
   ): void => {
     const ownerType = CATALOG_VARIANT_FROM_OWNER[definition.name];
     if (!ownerType || authored.has("variant")) return;
@@ -4251,24 +4252,16 @@ export function resolveCatalogNode(
           ...disabledRows,
         ]),
       ];
-    applyFormContext(
-      definition,
-      props,
-      parent,
-      new Set([
-        ...Object.keys(inherited?.props ?? {}),
-        ...Object.keys(node.props),
-      ]),
-    );
-    applyOwnerContext(
-      definition,
-      props,
-      parent,
-      new Set([
-        ...Object.keys(inherited?.props ?? {}),
-        ...Object.keys(node.props),
-      ]),
-    );
+    // These contexts only ask whether a specific key was authored. Retain both write
+    // layers without allocating and enumerating their keys for every record.
+    const authored: AuthoredKeys = {
+      has: (key) =>
+        Object.prototype.propertyIsEnumerable.call(node.props, key) ||
+        (inherited !== undefined &&
+          Object.prototype.propertyIsEnumerable.call(inherited.props, key)),
+    };
+    applyFormContext(definition, props, parent, authored);
+    applyOwnerContext(definition, props, parent, authored);
     applyOwnerSize(definition, props, parent);
     const ownedToolbar = scheduleToolbarRoot(definition, parent);
     if (ownedToolbar)
@@ -4280,15 +4273,7 @@ export function resolveCatalogNode(
     applyContextualHelpGlyph(definition, props, parent);
     applyOwnerEmphasis(definition, props, parent);
     applyGroupTurnsOn(definition, props, parent);
-    applyOwnerVariant(
-      definition,
-      props,
-      parent,
-      new Set([
-        ...Object.keys(inherited?.props ?? {}),
-        ...Object.keys(node.props),
-      ]),
-    );
+    applyOwnerVariant(definition, props, parent, authored);
     applyBooleanVariant(definition, props);
     applyPropVisualRules(definition, props, visual);
     applyTypedRules(
@@ -4333,12 +4318,7 @@ export function resolveCatalogNode(
       //  `scheduleWrittenProp`.)
       ...(lookupDefinition(node.definitionId).mode === "composite" ||
       CATALOG_SCHEDULE_ROOT_TYPES.has(lookupDefinition(node.definitionId).name)
-        ? {
-            authored: new Set([
-              ...Object.keys(inherited?.props ?? {}),
-              ...Object.keys(node.props),
-            ]),
-          }
+        ? { authored }
         : {}),
     };
     const sizing: Record<string, number | null> = {};

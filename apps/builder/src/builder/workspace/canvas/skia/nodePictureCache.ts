@@ -41,12 +41,16 @@ import { registerSkiaCacheDestroy } from "./disposable";
 import { registerImageEvictionListener } from "./imageCache";
 import { renderCounters } from "./renderCounters";
 
+/** The node's self paint is empty for this dataRef and size. It owns no native resources. */
+export const EMPTY_NODE_PICTURE = Symbol("empty node picture");
+export type CachedNodePicture = SkPicture | typeof EMPTY_NODE_PICTURE;
+
 interface NodePictureEntry {
   /** skiaNodeRegistry 등록 객체 identity — 내용 변경 감지 키 */
   dataRef: object;
   width: number;
   height: number;
-  picture: SkPicture;
+  picture: CachedNodePicture;
   /** record 시점에 span 이 참조한 SkImage 들 — 퇴거 역참조용 */
   imageRefs: SkImage[] | null;
   /** CanvasKit 추정 바이트 (`approximateBytesUsed`) — 보유량 상한 (ADR-266 HC5). */
@@ -177,7 +181,7 @@ export function getCachedNodePicture(
   dataRef: object,
   width: number,
   height: number,
-): SkPicture | null {
+): CachedNodePicture | null {
   const dev = process.env.NODE_ENV === "development";
   const miss = (reason: string): null => {
     if (dev) getCacheMetrics("nodePicture").recordMiss(reason);
@@ -207,7 +211,7 @@ export function storeNodePicture(
   dataRef: object,
   width: number,
   height: number,
-  picture: SkPicture,
+  picture: CachedNodePicture,
   imageRefs: SkImage[] | null,
   /** 미리 기록은 0 — 아직 아무 프레임도 쓰지 않은 entry 는 퇴거 때 가장 먼저 나간다. */
   lastUsed = ++useClock,
@@ -215,7 +219,8 @@ export function storeNodePicture(
   invalidateNodePicture(elementId); // 기존 entry 가 있으면 Picture 해제 + 역참조 정리
   if (process.env.NODE_ENV === "development") lossById.delete(elementId);
 
-  const bytes = picture.approximateBytesUsed();
+  const bytes =
+    picture === EMPTY_NODE_PICTURE ? 0 : picture.approximateBytesUsed();
   totalBytes += bytes;
   cache.set(elementId, {
     dataRef,
@@ -251,7 +256,7 @@ export function storeWarmNodePicture(
   dataRef: object,
   width: number,
   height: number,
-  picture: SkPicture,
+  picture: CachedNodePicture,
   imageRefs: SkImage[] | null,
   /** 그 기록이 글자를 그렸으면 넘쳤는가 (없으면 undefined). */
   textOverflows?: boolean,
@@ -536,7 +541,8 @@ function effectiveCapacity(): number {
 
 export function clearNodePictureCache(): void {
   for (const [id, entry] of cache) {
-    scheduleWasmDisposal(entry.picture);
+    if (entry.picture !== EMPTY_NODE_PICTURE)
+      scheduleWasmDisposal(entry.picture);
     if (process.env.NODE_ENV === "development") lossById.set(id, "cleared");
   }
   cache.clear();
@@ -616,7 +622,7 @@ function disposeEntry(elementId: string, entry: NodePictureEntry): void {
   totalBytes -= entry.bytes;
   // 즉시 delete 금지 — walk 중 LRU 퇴거/교체가 이번 프레임에 이미 그려진
   // (아직 flush 안 된) Picture 를 파괴하면 그 노드의 self-draw 가 소실된다.
-  scheduleWasmDisposal(entry.picture);
+  if (entry.picture !== EMPTY_NODE_PICTURE) scheduleWasmDisposal(entry.picture);
   if (entry.imageRefs) {
     for (const img of entry.imageRefs) {
       const ids = imageIndex.get(img);

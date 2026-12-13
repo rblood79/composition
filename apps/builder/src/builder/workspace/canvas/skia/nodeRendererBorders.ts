@@ -679,12 +679,27 @@ function paintBoxFill(
   }
 }
 
+/** A plain transparent SrcOver fill has no effect on any destination pixel. */
+export function isTransparentBoxPaint(node: SkiaNodeData): boolean {
+  const box = node.box;
+  return (
+    box?.fillColor[3] === 0 &&
+    !box.fill &&
+    !box.fillUnderlays?.length &&
+    !box.strokeColor?.[3] &&
+    !box.outlineColor?.[3] &&
+    !box.shadows?.length &&
+    !node.effects?.length &&
+    !node.arc
+  );
+}
+
 export function renderBox(
   ck: CanvasKit,
   canvas: Canvas,
   node: SkiaNodeData,
 ): void {
-  if (!node.box) return;
+  if (!node.box || isTransparentBoxPaint(node)) return;
 
   const scope = new SkiaDisposable();
   try {

@@ -13,9 +13,11 @@ import type {
 } from "../runtime/compositionRoot";
 import {
   catalogAuthoredVisual,
+  catalogDerivedConditionalVisual,
   catalogLibraryVisual,
   catalogWithoutPaintMemo,
 } from "../runtime/libraryVisual";
+import { docCounters } from "../docCounters";
 import { applyCatalogTransaction } from "../transactions/transaction";
 import { installThemeMaps } from "../runtime/themeMaps";
 import { resolveThemeSnapshot } from "../runtime/resolveThemeSnapshot";
@@ -187,6 +189,36 @@ function snapshot(hex: string) {
 afterEach(() => installThemeMaps(null));
 
 describe("ADR-344 root 내 library visual scalar 재사용", () => {
+  it("파생 값이 정의의 paint prop을 바꾸는 경우에만 시각 차이를 해석한다", () => {
+    const f = fixture("#123456", "light", false, false);
+    const base = f.record(0);
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      const unrelated = {
+        ...base,
+        derivedProps: { fontWeight: 700, size: "L" },
+      };
+      const before = docCounters.libraryVisualCalls;
+      expect(catalogDerivedConditionalVisual(f.root, unrelated)).toEqual({});
+      expect(docCounters.libraryVisualCalls - before).toBe(0);
+
+      const matching = {
+        ...base,
+        props: { size: "S", active: false },
+        derivedProps: { size: "L", active: true },
+      };
+      const diff = catalogDerivedConditionalVisual(f.root, matching);
+      expect(diff).toEqual({ borderColor: "#123456", fill: "#123456" });
+      expect(diff).toEqual(
+        catalogWithoutPaintMemo(() =>
+          catalogDerivedConditionalVisual(f.root, matching),
+        ),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("동일한 동기 visual 해석의 revision은 한 번 읽고 type은 memo 분류에만 조회한다", () => {
     const f = fixture();
     const revision = vi.spyOn(f.graph, "revision", "get");

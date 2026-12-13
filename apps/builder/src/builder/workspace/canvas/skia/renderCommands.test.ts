@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Canvas, CanvasKit } from "canvaskit-wasm";
+import type { Canvas, CanvasKit, FontMgr } from "canvaskit-wasm";
 import type { CanvasSceneNode } from "../scene/canvasSceneNodeTypes";
 import { clearSkiaRegistry, registerSkiaNode } from "./useSkiaNode";
 import { setScrollNode } from "./propertyNodes";
 import { setDragVisualOffset } from "./nodeRendererTree";
 import { setEditingElementId } from "./nodeRendererState";
 import {
+  getNodePictureBytes,
   getNodePictureCacheSize,
   setVolatileNodeIds,
 } from "./nodePictureCache";
@@ -15,6 +16,7 @@ import {
   buildDamageRenderCommandSequence,
   buildRenderCommandStream,
   executeRenderCommands,
+  warmNodePicture,
 } from "./renderCommands";
 import {
   beginPagePositionPresentation,
@@ -718,12 +720,17 @@ describe("executeRenderCommands 노드 Picture 캐시 (ADR-153 Phase 3)", () => 
   const viewport = { x: 0, y: 0, width: 800, height: 600 } as DOMRect;
 
   /** body(container) + leaf(box 타입, box 데이터 없음 → renderBox no-op) 최소 씬 */
-  function buildLeafStream() {
+  function buildLeafStream(leafData: Partial<SkiaNodeData> = {}) {
     const body = makeElement("pic-body", { type: "body" });
     const leaf = makeElement("pic-leaf", { parent_id: body.id });
 
     registerNode(body.id, { width: 800, height: 600 });
-    registerNode(leaf.id, { type: "box", width: 100, height: 100 });
+    registerNode(leaf.id, {
+      type: "box",
+      width: 100,
+      height: 100,
+      ...leafData,
+    });
 
     return buildRenderCommandStream(
       [body.id],
@@ -734,6 +741,29 @@ describe("executeRenderCommands 노드 Picture 캐시 (ADR-153 Phase 3)", () => 
       { [body.id]: { x: 0, y: 0 } },
     );
   }
+
+  it("투명한 단색 상자는 빈 self paint를 기억하고 native picture 기록과 재생을 생략한다", () => {
+    const stream = buildLeafStream({
+      box: { fillColor: Float32Array.of(1, 0, 0, 0), borderRadius: 0 },
+    });
+    const { ck, recordCount } = makePictureStubCk();
+    const { canvas, drawnPictures } = makePictureCanvas();
+    const fontMgr = {} as FontMgr;
+
+    expect(warmNodePicture(ck, stream, "pic-leaf", fontMgr)).toBe(false);
+    expect(getNodePictureCacheSize()).toBe(1);
+    expect(getNodePictureBytes()).toBe(0);
+    executeRenderCommands(
+      ck,
+      canvas,
+      stream.commands,
+      viewport,
+      undefined,
+      stream.selfSpans,
+    );
+    expect(recordCount()).toBe(0);
+    expect(drawnPictures).toHaveLength(0);
+  });
 
   it("self-draw 블록이 있는 요소만 selfSpans 에 등재된다", () => {
     const stream = buildLeafStream();

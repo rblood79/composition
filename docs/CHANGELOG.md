@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - 테마 전환 때 전체 문서를 새로 해석하면서 레이아웃 입력이 완전히 같으면 현재 geometry를 재사용한다. 레이아웃·환경 변경과 실패한 전환은 기존 재계산·롤백을 유지한다.
 - Properties의 중복 삽입·선택 조회와 빈 Data/Content 구획, 값이 있는 HTML ID의 불필요한 이름 검색을 줄였다. Layers의 RAC 선택 상태, 입력 draft와 Undo 동작은 보존한다.
 - 테마·정의·token·wrapper·locale의 반복 계산과 spacing overlay의 paint 대여를 줄이고, 같은 콘텐츠의 낮은 배율 snapshot을 기존 품질 조건 안에서 재사용한다. 새 내부 entry ID는 128bit 난수를 22자로 저장한다.
+- Canvas가 완전히 투명한 상자의 빈 그리기 결과를 재사용한다. 테마 전환에서는 같은 스타일 정의를 반복해서 해석하는 비용을 줄였다.
 - Layers에서 선택을 바꾸거나 스크롤할 때 화면에 표시되지 않는 들여쓰기 가이드의 상태 갱신을 제거했다. 들여쓰기 너비와 선택 표시의 전후 픽셀을 비교해 확인했다.
 - 스크롤바가 보일 때 같은 class를 다시 쓰지 않고, 같은 카메라와 콘텐츠에서 이미 완성된 snapshot을 다시 그리던 cleanup을 줄였다. 성능 하니스는 실제 viewport session의 마지막 입력까지 관측한다. G5의 기존 상한을 적용한 결과는 ADR-344의 검증 기록에 남겼다.
 

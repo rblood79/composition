@@ -104,6 +104,27 @@ describe("nodeRendererBorders 실제 CanvasKit 통합", () => {
     ck = await loadCanvasKit();
   });
 
+  it("투명한 단색은 그리지 않고, 같은 색상으로 지정한 상자의 하위 채움층과 외곽선은 그린다", () => {
+    const node = createNode();
+    const box = node.box!;
+    box.fillColor = Float32Array.of(1, 0, 0, 0);
+    const empty = createCanvasRecorder();
+    renderBox(ck, empty.canvas, node);
+    expect(empty.drawColors).toEqual([]);
+
+    box.fillUnderlays = [{ type: "color", rgba: [0, 1, 0, 1] }];
+    const layers = createCanvasRecorder();
+    renderBox(ck, layers.canvas, node);
+    expect(layers.drawColors).toContainEqual([0, 1, 0, 1]);
+
+    delete box.fillUnderlays;
+    box.outlineWidth = 1;
+    box.outlineColor = Float32Array.of(0, 0, 1, 1);
+    const outline = createCanvasRecorder();
+    renderBox(ck, outline.canvas, node);
+    expect(outline.drawColors).toContainEqual([0, 0, 1, 1]);
+  });
+
   it("투명한 Modal도 box-shadow가 바깥에 보이며 내부에는 칠하지 않는다", () => {
     const surface = ck.MakeSurface(160, 140)!;
     try {

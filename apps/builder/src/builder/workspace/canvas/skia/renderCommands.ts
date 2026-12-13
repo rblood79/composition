@@ -56,6 +56,7 @@ import {
   endRenderEffects,
   countEffectLayers,
 } from "./effects";
+import { isTransparentBoxPaint } from "./nodeRendererBorders";
 import { toSkiaBlendMode } from "./blendModes";
 import { getCacheMetrics } from "./cacheMetrics";
 import { addCommandCount, incrementDrawCall } from "./drawStats";
@@ -63,6 +64,8 @@ import { renderCounters, renderDebug, renderScope } from "./renderCounters";
 import { acquirePooledPaint, releasePooledPaint } from "./paints";
 import {
   ensureNodePictureFontGeneration,
+  EMPTY_NODE_PICTURE,
+  type CachedNodePicture,
   getCachedNodePicture,
   hasNodePicture,
   invalidateNodePicture,
@@ -3416,6 +3419,7 @@ function drawSelfSpanViaPicture(
     );
   }
 
+  if (picture === EMPTY_NODE_PICTURE) return true;
   canvas.drawPicture(picture);
   if (process.env.NODE_ENV === "development") {
     incrementDrawCall();
@@ -3448,7 +3452,7 @@ export function warmNodePicture(
   if (!target) return false;
   const { span, dataRef, begin } = target;
   const textPaint = (warmTextPaint = new Map());
-  let picture: SkPicture | null;
+  let picture: CachedNodePicture | null;
   try {
     picture = recordSelfSpan(ck, stream.commands, span, elementId, fontMgr);
   } finally {
@@ -3464,7 +3468,7 @@ export function warmNodePicture(
     collectSpanImageRefs(stream.commands, span),
     textPaint.get(elementId),
   );
-  return true;
+  return picture !== EMPTY_NODE_PICTURE;
 }
 
 /**
@@ -3502,7 +3506,17 @@ function recordSelfSpan(
   span: SelfSpan,
   elementId: string,
   fontMgr: FontMgr | undefined,
-): SkPicture | null {
+): CachedNodePicture | null {
+  // Cache the empty self paint by node and size. Children still run after this span.
+  if (span.end === span.start + 1) {
+    const cmd = commands[span.start];
+    if (
+      cmd?.type === CMD_DRAW &&
+      cmd.nodeType === "box" &&
+      isTransparentBoxPaint(cmd.skiaData)
+    )
+      return EMPTY_NODE_PICTURE;
+  }
   const recorder = new ck.PictureRecorder();
   try {
     const recCanvas = recorder.beginRecording(getRecordRect(ck));

@@ -105,6 +105,7 @@ type LibraryReadMemo = {
   >;
   readonly entries: WeakMap<object, LibraryEntries>;
   readonly visualSources: WeakMap<object, LibraryEntries>;
+  readonly restingPropKeys: WeakMap<object, readonly string[]>;
   readonly values: Map<
     TokenId,
     ReturnType<typeof catalogTokenValue> | undefined
@@ -131,6 +132,7 @@ function libraryReadMemo(root: CatalogCompositionRoot, read: PaintReadContext) {
       definitions: new Map(),
       entries: new WeakMap(),
       visualSources: new WeakMap(),
+      restingPropKeys: new WeakMap(),
       values: new Map(),
     };
     libraryReadMemos.set(root, memo);
@@ -196,6 +198,16 @@ function libraryVisualAt(
   }
   return values;
 }
+function libraryDefinition(
+  graph: CatalogGraph,
+  id: DefinitionId,
+  memo: LibraryReadMemo | undefined,
+) {
+  if (memo?.definitions.has(id)) return memo.definitions.get(id);
+  const definition = graph.getDefinition(id);
+  memo?.definitions.set(id, definition);
+  return definition;
+}
 function libraryVisualOf(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
@@ -206,14 +218,11 @@ function libraryVisualOf(
     docCounters.libraryVisualCalls += 1;
   const graph = read.graph;
   const memo = libraryReadMemo(root, read);
-  const definitionId = node.definitionId as DefinitionId;
-  let definition: ReturnType<CatalogGraph["getDefinition"]>;
-  if (memo?.definitions.has(definitionId)) {
-    definition = memo.definitions.get(definitionId);
-  } else {
-    definition = graph.getDefinition(definitionId);
-    memo?.definitions.set(definitionId, definition);
-  }
+  const definition = libraryDefinition(
+    graph,
+    node.definitionId as DefinitionId,
+    memo,
+  );
   const values: Record<string, unknown> = {};
   if (!definition) return values;
   // The resolver's token read (the root's color mode), so a definition value is never "authored".
@@ -303,6 +312,43 @@ function derivedConditionalVisualOf(
   derived: NonNullable<CatalogConsumerNode["derivedProps"]>,
   read: PaintReadContext,
 ): Record<string, unknown> {
+  const memo = libraryReadMemo(root, read);
+  if (memo) {
+    const definition = libraryDefinition(
+      read.graph,
+      node.definitionId as DefinitionId,
+      memo,
+    );
+    if (!definition) return {};
+    const type = node.ruleId ?? definition.name;
+    // Avatar sizing and locale typography also read outside the definition's prop selectors.
+    if (type !== "Avatar" && !COMPONENT_RULES_TABLE[type]?.localeTypography) {
+      let keys = memo.restingPropKeys.get(definition);
+      if (!keys) {
+        const selectors = new Set(
+          "propVisualRules" in definition
+            ? Object.keys(definition.propVisualRules ?? {})
+            : [],
+        );
+        if ("conditionalRules" in definition) {
+          for (const rule of definition.conditionalRules ?? [])
+            if (rule.state === undefined)
+              for (const key of Object.keys(rule.when ?? {}))
+                selectors.add(key);
+        }
+        keys = [...selectors];
+        memo.restingPropKeys.set(definition, keys);
+      }
+      if (
+        !keys.some(
+          (key) =>
+            Object.hasOwn(derived, key) &&
+            !Object.is(node.props[key], derived[key]),
+        )
+      )
+        return {};
+    }
+  }
   const own = libraryVisualAt(root, node, true, read);
   const withDerived = libraryVisualAt(
     root,
@@ -415,6 +461,7 @@ const DERIVED_VARIANT_DRAW: Readonly<
   striped: "sheet",
   cellStripe: "sheet",
 };
+const derivedVariantEntries = Object.entries(DERIVED_VARIANT_DRAW);
 /**
  * The rest values the DOM writes inline for `node`'s derived blocks (`catalogDerivedRestVisual`)
  * — its sheet-drawn ones (`DERIVED_VARIANT_DRAW` `sheet`) left out.
@@ -444,7 +491,7 @@ export function catalogTakesDerivedVariant(
 ): boolean {
   const derived = node.derivedProps;
   if (!derived) return false;
-  for (const [key, draw] of Object.entries(DERIVED_VARIANT_DRAW))
+  for (const [key, draw] of derivedVariantEntries)
     if (
       derived[key] &&
       draw !== "sheet" &&
