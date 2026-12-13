@@ -406,7 +406,7 @@ export function resolveChartModel(
     budget.applied === "aggregate" ||
     budget.applied === "others" ||
     budget.windowReduced === "aggregate"
-      ? chartBudgetDiagnostics(props, input)
+      ? chartBudgetDiagnostics(props, budgeted.visible, capped.rows)
       : [];
   if (budgetRefused.length) {
     return {

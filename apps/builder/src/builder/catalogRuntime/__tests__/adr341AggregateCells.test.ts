@@ -19,7 +19,11 @@ import { catalogBindingRef } from "../dataBinding";
 import { catalogBindingCommand } from "../dataBindingCommand";
 import { catalogBuilderBoundRows } from "../catalogDataRead";
 import { catalogTableTotalsCommand } from "../tableTotals";
-import { catalogColumnEditableCommand } from "../tableEditableCell";
+import {
+  catalogColumnEditableCommand,
+  catalogColumnEditableOn,
+  catalogColumnEditorOf,
+} from "../tableEditableCell";
 import { catalogTableDetailCommand } from "../tableDetail";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { insertTableColumns } from "../../../../../../packages/shared/src/catalog/commands";
@@ -327,6 +331,14 @@ describe("ADR-341 Phase 5 — an editable cell's input follows its field (Decisi
   };
   const typesIn = (t: Awaited<ReturnType<typeof open>>) =>
     new Set(t.records().map((record) => t.typeOf(record.definitionId)));
+
+  it("does not offer an editor or the Editable switch on an audit field", async () => {
+    const t = await open({ role: "audit" });
+    const target = t.workspace.positionOfRecord(t.column("status").id)!.target;
+    const graph = t.workspace.runtime.graph;
+    expect(catalogColumnEditorOf(graph, target)).toBeUndefined();
+    expect(catalogColumnEditableOn(graph, target)).toBeUndefined();
+  });
 
   it("a number field edits in a NumberField", async () => {
     const { t } = await edit({ kind: "number" });

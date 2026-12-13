@@ -28,13 +28,7 @@ import type {
 } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { plotLine, rowCategoryLabel } from "@composition/rendering";
-import type {
-  ChartProps,
-  ChartRow,
-  Mark,
-  Rect,
-  TextMark,
-} from "@composition/rendering";
+import type { ChartRow, Mark, Rect, TextMark } from "@composition/rendering";
 
 // ── 동기화 bus ────────────────────────────────────────────────────────────────
 
@@ -423,24 +417,35 @@ export function useChartZoom(
   rows: readonly ChartRow[],
   rowsKey: string,
   resetKey: string,
-  props: Pick<ChartProps, "dimension">,
+  props: Parameters<typeof rowCategoryLabel>[1],
 ) {
   const [zoom, setZoom] = useState<{ key: string; labels: string[] } | null>(
     null,
   );
-  const live = zoom !== null && zoom.key === resetKey ? zoom : null;
+  // A brush stores displayed category labels. A choice rename invalidates that range.
+  const rangeKey = props.dataFieldRules?.length
+    ? JSON.stringify([resetKey, props.dataFieldRules])
+    : resetKey;
+  const live = zoom !== null && zoom.key === rangeKey ? zoom : null;
   const zoomKey = live ? live.labels.join("\u0000") : "";
   const viewRows = useMemo(() => {
     if (!live) return rows;
     const keep = new Set(live.labels);
     return rows.filter((row) => keep.has(rowCategoryLabel(row, props)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowsKey, zoomKey, props.dimension]);
+  }, [
+    rowsKey,
+    zoomKey,
+    props.dimension,
+    props.dataFieldRules,
+    props.dimensionScale,
+    props.chartType,
+  ]);
   return {
     viewRows,
     zoomKey,
     zoomed: live !== null,
-    zoomTo: (labels: string[]) => setZoom({ key: resetKey, labels }),
+    zoomTo: (labels: string[]) => setZoom({ key: rangeKey, labels }),
     reset: () => setZoom(null),
   };
 }

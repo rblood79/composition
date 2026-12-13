@@ -63,8 +63,8 @@ export function chartFoldDiagnostics(
   props: ChartProps,
   grid: SeriesGrid,
   rows: readonly ChartRow[],
+  rules = chartFieldRulesOf(props),
 ): ChartDiagnostic[] {
-  const rules = chartFieldRulesOf(props);
   if (!rules.size) return [];
   const out: ChartDiagnostic[] = [];
   const said = new Set<string>();
@@ -124,8 +124,10 @@ export function chartFoldDiagnostics(
 export function chartBudgetDiagnostics(
   props: ChartProps,
   grid: SeriesGrid,
+  rows: readonly ChartRow[],
 ): ChartDiagnostic[] {
   const rules = chartFieldRulesOf(props);
+  if (!rules.size) return [];
   const out: ChartDiagnostic[] = [];
   const measures = [
     ...grid.series.map((series) => seriesField(props, series.key)),
@@ -151,5 +153,7 @@ export function chartBudgetDiagnostics(
         value: key,
       });
   }
-  return out;
+  // A bucket, widened window or "others" can combine cells that were individually valid.
+  // Their rowsAt indices still refer to the original capped rows, including each series' key.
+  return out.length ? out : chartFoldDiagnostics(props, grid, rows, rules);
 }

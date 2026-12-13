@@ -5,6 +5,7 @@
  * 행은 **버리지 않고 0 이 아니라 "없음"** 으로 둔다 (0 으로 접으면 없는 막대가
  * 바닥에 붙어 그려져 데이터에 없는 사실이 화면에 생긴다).
  */
+import { chartFieldDisplayOf } from "./fieldDisplay";
 import { monotoneTangents } from "./curves";
 import { toFiniteNumber } from "./scales";
 import { resolveFieldRef } from "../data/fieldIdIndex";
@@ -131,6 +132,7 @@ export type SeriesGridProps = Pick<
   Partial<
     Pick<
       ChartProps,
+      | "dataFieldRules"
       | "dataMode"
       | "valueFields"
       | "seriesConfig"
@@ -366,6 +368,17 @@ export function buildSeriesGrid(
     if (withExtras) extrasOf(series, ci, row);
   }
 
+  const display = chartFieldDisplayOf(props);
+  const seriesChoices = display?.series;
+  if (seriesChoices && !columns) {
+    const rank = (s: SeriesData) => seriesChoices.get(s.key)?.rank ?? Infinity;
+    orderedSeries.sort((a, b) => rank(a) - rank(b));
+    orderedSeries.forEach((s, i) => {
+      const choice = seriesChoices.get(s.key);
+      if (choice) s.label = choice.label;
+      s.seriesIndex = i % palette;
+    });
+  }
   const styled = (series: SeriesData[]) =>
     applySeriesConfig(
       series,
@@ -374,6 +387,24 @@ export function buildSeriesGrid(
       layerColorClaims(props, palette),
     );
   if (!parseDimension) {
+    const dimension = display?.dimension;
+    if (dimension) {
+      // Group by raw value before substituting labels (inactive values may share a label).
+      const sorted = sortByPosition(
+        categories,
+        categories.map((key) => dimension.get(key)?.rank ?? Infinity),
+        orderedSeries,
+        rowsAt,
+      );
+      return {
+        categories: sorted.categories.map(
+          (key) => dimension.get(key)?.label ?? key,
+        ),
+        rowsAt: sorted.rowsAt,
+        series: styled(sorted.series),
+        hasValues,
+      };
+    }
     return {
       categories,
       series: styled(orderedSeries),
@@ -481,9 +512,15 @@ export function applySeriesConfig<
  */
 export function rowCategoryLabel(
   row: ChartRow,
-  props: Pick<ChartProps, "dimension">,
+  props: Pick<
+    ChartProps,
+    "dimension" | "dataFieldRules" | "dimensionScale" | "chartType"
+  >,
 ): string {
-  return toLabel(readField(row, props.dimension));
+  const key = toLabel(readField(row, props.dimension));
+  if (props.dimensionScale === "time" || props.chartType === "scatter")
+    return key;
+  return chartFieldDisplayOf(props)?.dimension?.get(key)?.label ?? key;
 }
 
 /**

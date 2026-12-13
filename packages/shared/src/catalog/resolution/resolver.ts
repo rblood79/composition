@@ -129,6 +129,7 @@ import {
   chartFieldRuleOf,
   fieldsDeclareAggregateMeaning,
   fieldNumberFormatOf,
+  fieldOptionsOf,
   fieldToneOf,
   fieldVariantOf,
   type FieldMeaningSource,
@@ -5490,10 +5491,32 @@ export function resolveCatalogNode(
           );
           return rule ? [rule] : [];
         });
-        if (rules.length)
-          props.dataFieldRules = rules.map(({ aggregate: _, ...rule }) =>
-            JSON.stringify(rule),
-          ) as unknown as PropValue;
+        const encoded = rules.map(({ aggregate: _, ...rule }) =>
+          JSON.stringify(rule),
+        );
+        // Keep raw rows and their keys intact for selection and !item. Both scene consumers
+        // apply these defaults only to the grid's presentation.
+        const choices = (ref: unknown) =>
+          typeof ref === "string"
+            ? fieldOptionsOf(
+                resolveField(fields, ref) ?? undefined,
+              )?.options.map(({ value, label }) => [
+                String(value),
+                label ?? String(value),
+              ])
+            : undefined;
+        const dimensionChoices = choices(props.dimension);
+        const seriesChoices =
+          props.dataMode === "columns" ? undefined : choices(props.color);
+        const formatOptions = measures[0]
+          ? fieldNumberFormatOf(resolveField(fields, measures[0]) ?? undefined)
+              .numberFormat
+          : undefined;
+        if (dimensionChoices || seriesChoices || formatOptions)
+          encoded.push(
+            JSON.stringify({ dimensionChoices, seriesChoices, formatOptions }),
+          );
+        if (encoded.length) props.dataFieldRules = encoded;
         // (A Chart that names no aggregate takes its first measure's declared default.)
         const declared = rules.find((rule) => rule.aggregate)?.aggregate;
         if (declared && props.budgetAggregate === undefined)

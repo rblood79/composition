@@ -1441,6 +1441,19 @@ export class CatalogTableController {
     const place = this.rowRecordPlace(rowId);
     const collectionId = place && this.tableCollectionOf(place.tableId);
     if (!place || !collectionId) return undefined;
+    // An existing Form may predate an audit role or formula. Reject the entire
+    // submission before it can create a session edit for a read-only field.
+    const schema = this.host.collections.find(
+      (item) => item.id === collectionId,
+    )?.schema;
+    if (
+      schema &&
+      Object.keys(values).some(
+        (key) =>
+          fieldEditorOf(resolveField(schema, key) ?? undefined) === undefined,
+      )
+    )
+      return undefined;
     const result = this.host.update(collectionId, place.key, values);
     // (ADR-317 사용자 결정 8 — a value its field cannot read is kept out: `ok` with a reason.)
     if (!result.ok || result.reason)

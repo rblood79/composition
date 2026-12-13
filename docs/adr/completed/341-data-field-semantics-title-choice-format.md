@@ -6,6 +6,8 @@ Implemented — 2026-12-13 (사용자 `/execute-adr 341` — Phase 0 ~ 6, G0 ~ G
 
 - 작성: Proposed — 2026-12-12
 
+> **완료 검수 수리 (2026-12-13)** — [Round 3](../reviews/341.md) HIGH 3건과 MEDIUM 1건을 수정했다. Chart는 범주를 묶은 뒤에도 단위를 검사하고 선택지 라벨·순서와 자동 숫자 형식을 적용한다. Table은 감사 열의 편집 설정과 기존 양식 저장을 막고 로컬 검색에서 선택지 라벨을 읽는다. 실제 Builder의 Canvas와 Preview에서 범주 순서와 퍼센트 축, 혼합 단위 오류를 확인했다. Preview에서 Open 검색 결과는 해당 행 1개였고 감사 열은 편집 설정 대상에서 빠졌다. 기존 양식 저장 거절은 Preview DOM 통합 시험에서 확인했다.
+
 > **Phase 0 닫힘 (2026-12-13, G0)** — 소비자 · 편집 경로를 HEAD `306b243529` 와 다시 대조 (인용 파일 변경 0, 소비자 25 → 28 행 · 편집 경로 10 → 14 — 1.5 배 미만), 미확인 9 건 확정, 기준선 (HC2 — 선언 없는 10,000 행 p95 정렬 4.49 · 묶기 1.46 ms 이하 · HC6 — G3 ratchet 실패 106 / 기준선 104) · ADR-342 · 343 이름 대조 충돌 0. 발견: StatusLight 의 대응 다섯 (`red` → `negative` …) 은 같은 색상 계열이지만 Badge 이름 색과 같은 색이 아니다 (Phase 3 live 에서 확인) · AI data op 의 zod 가 모르는 키를 지운다 · Code 보기 역편집이 하위 필드 id 를 잃는다. 사용자 결정 1 · 4 · 5 · 13 확정 (권장안). 상세 [breakdown §10](../design/341-data-field-semantics-title-choice-format-breakdown.md).
 
 > **Phase 1 닫힘 (2026-12-13, G1 · contract 103)** — 필드 의미 정의가 저장되고 편집 · undo · 저장 · 다시 열기 · 내보내기 · 가져오기 · Code 보기를 잃지 않고 지난다. 문서 검증의 거절 표 (사용자 결정 4 · 5 · 13 포함) · 딸린 값 (제목 필드 · 단위 필드 · 객체의 하위 필드 · 타입 변경 · 선택지 값 변경이 mock 행을 고침) · 읽기 모듈 `collections/fieldMeaning.ts` (Phase 1 분) · Data 패널 편집기 (「Choice」 타입 · 선택지 · 형식 · 단위 · 집계 · 역할 · 보이는 곳 · 제목 필드 · 참조 표로 만들기). 원복 RED 8 / 8 · 판독 1 (HIGH 1 · MEDIUM 2 수리, 수리 원복 RED 4 / 4) · live (Playwright) 통과. 화면 소비자는 Phase 2 부터. 사용자 결정 2 · 3 · 8 확정 (권장안).

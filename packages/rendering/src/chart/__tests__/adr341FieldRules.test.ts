@@ -125,6 +125,76 @@ describe("ADR-341 Phase 4 — the budget fold and the layers (판독 수리)", (
       x: new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10),
       m: i,
     }));
+  const paired = props({
+    color: undefined,
+    budgetOverflow: "aggregate",
+    dataFieldRules: rule({ key: "m", unitKey: "u" }),
+  });
+  it.each([
+    ["EA", "measure.unit.mixed"],
+    [null, "measure.unit.unknown"],
+  ])("refuses a kg bucket containing %s and draws no bars", (unit, code) => {
+    const rows = many(600).map((row, i) => ({
+      ...row,
+      u: i % 2 ? "kg" : unit,
+    }));
+    expect(codes(rows, paired)).toContain(code);
+    expect(
+      computeChartScene(paired, rows, SIZE).marks.some(
+        (mark) => mark.kind === "rect",
+      ),
+    ).toBe(false);
+  });
+  it("checks each series independently in the merged bucket", () => {
+    const rows = many(600).map((row, i) => ({
+      ...row,
+      s: i % 2 ? "a" : "b",
+      u: i % 2 ? "kg" : "EA",
+    }));
+    const model = resolveChartModel(
+      rows,
+      { ...paired, color: "s" },
+      { size: SIZE, metrics: CHART_DEFAULT_METRICS },
+    );
+    expect(model.budget.applied).toBe("aggregate");
+    expect(model.presentation.ok).toBe(true);
+  });
+  it("checks mixed units in the synthetic others category", () => {
+    const rows = many(600).map((row, i) => ({
+      ...row,
+      u: i % 2 ? "kg" : "EA",
+    }));
+    expect(
+      codes(rows, { ...paired, chartType: "pie", budgetOverflow: "others" }),
+    ).toContain("measure.unit.mixed");
+  });
+  it("checks layers in a widened window only where its categories fold", () => {
+    const rows = many(600).map((row, i) => ({
+      ...row,
+      n: 1,
+      u: i < 200 || i % 2 ? "kg" : "EA",
+    }));
+    const windowModel = (start: number, end: number) =>
+      resolveChartModel(
+        rows,
+        {
+          ...paired,
+          budgetOverflow: "window",
+          layers: [{ id: "l", type: "line", value: "n" }],
+          dataFieldRules: rule({ key: "n", unitKey: "u" }),
+        },
+        {
+          size: SIZE,
+          metrics: CHART_DEFAULT_METRICS,
+          windowStart: start,
+          windowEnd: end,
+        },
+      );
+    expect(windowModel(10, 130).budget.windowReduced).toBe("aggregate");
+    expect(windowModel(300, 420).diagnostics.map((d) => d.code)).toContain(
+      "measure.unit.mixed",
+    );
+  });
   it("a blocked measure is refused when the budget folds categories, whatever the Chart names", () => {
     const p = props({
       color: undefined,

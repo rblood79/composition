@@ -46,6 +46,8 @@ import { collectionRowKeyOf } from "./cascaderLevels";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
 import { resolveCollectionSnapshot } from "../../collections/collectionSnapshot";
 import {
+  fieldDisplayOf,
+  type FieldMeaningSource,
   fieldOptionSortOf,
   fieldOptionsOf,
   fieldsDeclareAggregateMeaning,
@@ -1213,7 +1215,10 @@ function keptRowOrder(
   references?: NonNullable<ViewRunInput["references"]>,
 ): Uint32Array | undefined {
   const { search, where } = slices;
-  const typeOf = (key: string) => resolveField(schema, key)?.type;
+  const searchFields = (search?.keys ?? []).map((key) => {
+    const field = resolveField(schema, key) as FieldMeaningSource | undefined;
+    return { key, field, choices: fieldOptionsOf(field) };
+  });
   const byRole = (search?.keys ?? []).some((key) => ROW_ROLE_VALUES.has(key));
   // (ADR-320 — the scope's filter tree reads fields by their data id: the rows' fields as a view
   //  run reads them. A condition's value is the tree's own — a run-time tree holds no reference.)
@@ -1227,7 +1232,7 @@ function keptRowOrder(
       sort.direction,
       sort.empty ?? "last",
     ]),
-    (search?.keys ?? []).map(typeOf),
+    searchFields.map(({ field, choices }) => [field?.type, choices?.options]),
     // (The fields the tree reads, as the rows have them now: a type · a key changing is another run.)
     read.map((condition) =>
       condition.fields.map((path) => {
@@ -1241,15 +1246,6 @@ function keptRowOrder(
   if (!held) keptOrders.set(sourceRows, (held = new Map()));
   const before = held.get(signature);
   if (before !== undefined) return before ?? undefined;
-  const field = (key: string) => {
-    const type = typeOf(key);
-    return {
-      valueAt: rowValueOf(sourceRows, key, roles),
-      ...(type !== undefined ? { type } : {}),
-      // (A role's value depends on the binding's roles: no name to keep a search's misses by.)
-      ...(ROW_ROLE_VALUES.has(key) ? {} : { name: key }),
-    };
-  };
   // (ADR-320 Decision 3 — the tree as row tests: what applies is the evaluator's reading. A field
   //  read through a reference reads the target row; any other reads the row's own cell.)
   const filters = where
@@ -1270,7 +1266,21 @@ function keptRowOrder(
   const searchTests: ViewRowTest[] = search
     ? [
         {
-          fields: search.keys.map(field),
+          fields: searchFields.map(({ key, field, choices }) => {
+            const valueAt = rowValueOf(sourceRows, key, roles);
+            // Label edits keep the rows. Never reuse raw column search misses for a display value.
+            if (choices)
+              return {
+                valueAt: (index: number) =>
+                  fieldDisplayOf(field, valueAt(index))?.text,
+                type: "string",
+              };
+            return {
+              valueAt,
+              ...(field?.type !== undefined ? { type: field.type } : {}),
+              ...(ROW_ROLE_VALUES.has(key) ? {} : { name: key }),
+            };
+          }),
           op: "contains" as const,
           value: search.text,
           search: search.match === "fuzzy" ? "fuzzy" : "contains",

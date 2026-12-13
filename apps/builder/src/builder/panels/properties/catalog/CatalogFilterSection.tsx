@@ -409,6 +409,8 @@ function CatalogColumnEditableSwitch({ nodeId }: { nodeId: NodeId }) {
       isSelected={on}
       onChange={(selected) => {
         if (selected === on) return;
+        const editor = catalogColumnEditorOf(graph, column);
+        if (selected && !editor) return;
         run(
           catalogColumnEditableCommand(
             graph,
@@ -419,8 +421,7 @@ function CatalogColumnEditableSwitch({ nodeId }: { nodeId: NodeId }) {
               edit: (label) =>
                 t("dataView.tableColumnEditLabel", { column: label }),
             },
-            // (ADR-341 Decision 8 — the input follows the field: a choice picks, a number types one.)
-            catalogColumnEditorOf(graph, column),
+            editor,
           ),
         );
       }}

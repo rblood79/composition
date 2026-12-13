@@ -56,12 +56,13 @@ export type CatalogCellEditor =
 export function catalogColumnEditorOf(
   reader: CatalogReader,
   column: NodeParent,
-): CatalogCellEditor {
+): CatalogCellEditor | undefined {
   const source = tableColumnSource(reader, column);
   const collection = source ? reader.getEntry(source.collectionId) : undefined;
   if (!source || collection?.kind !== "collection") return { kind: "text" };
   const field = resolveField(collection.schema, source.key) ?? undefined;
   const kind = fieldEditorOf(field);
+  if (kind === undefined) return undefined;
   if (kind === "select" && field?.id && field.type !== "array")
     return {
       kind: "select",
@@ -76,7 +77,11 @@ export function catalogColumnEditableOn(
   reader: CatalogReader,
   column: NodeParent,
 ): boolean | undefined {
-  return tableColumnEditable(reader, column);
+  const on = tableColumnEditable(reader, column);
+  // Allow removal of an existing editor after a schema change.
+  return on === false && !catalogColumnEditorOf(reader, column)
+    ? undefined
+    : on;
 }
 
 /** The switch's command: on (S2 editable cells) · off (the cells as they were). */

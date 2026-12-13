@@ -207,3 +207,24 @@ describe("ADR-341 Phase 5 — a sorted group order (판독 수리)", () => {
     ).toBeUndefined();
   });
 });
+
+it("searches visible choices and invalidates misses when only the labels change", () => {
+  const search = (text: string, options = status.options, match?: "fuzzy") =>
+    catalogBoundRows(
+      { collectionId: "data:collection:parts", fieldMap: {} },
+      [{ ...(source as object), schema: [{ ...status, options }] } as never],
+      "items",
+      undefined,
+      undefined,
+      { search: { text, keys: ["status"], match } },
+    )?.map((row) => row.key);
+  expect(search("Open")).toEqual(["2"]);
+  expect(search("Working", status.options, "fuzzy")).toEqual(["5"]);
+  expect(search("X")).toEqual(["3"]);
+  expect(search("Ready")).toEqual([]);
+  const edited = status.options.map((o) =>
+    o.value === "A" ? { ...o, label: "Ready" } : o,
+  );
+  expect(search("Ready", edited)).toEqual(["2"]);
+  expect(search("Open", edited)).toEqual([]);
+});

@@ -818,13 +818,13 @@ export function chartNumberText(
   const autoDigits = tickFractionDigits(ticks);
   return {
     formatValue: (raw) =>
-      numberFormat.format === "auto"
+      numberFormat.format === "auto" && !numberFormat.fieldFormat
         ? formatTick(raw, autoDigits)
         : formatChartNumber(raw, numberFormat, "raw"),
     // expand 축만 정규화 단위다 — opt-in 형식이면 항상 퍼센트, auto 면 기존 문자열. `digits` — 값 축이 아닌
     //   숫자 축 (산점도 linear x) 이 자기 눈금의 자리를 넘긴다.
     tickText: (tick, digits = autoDigits) =>
-      numberFormat.format === "auto"
+      numberFormat.format === "auto" && !numberFormat.fieldFormat
         ? formatTick(tick, digits)
         : formatChartNumber(
             tick,

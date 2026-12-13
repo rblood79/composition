@@ -1,3 +1,4 @@
+import { chartFieldDisplayOf } from "./fieldDisplay";
 /**
  * ADR-210 — 시리즈 표시·숫자 형식 설정의 **검증·정규화·표시 문자열** (순수 모듈).
  *
@@ -191,6 +192,7 @@ export function isSupportedCurrency(code: unknown): code is string {
 // ── 정규화 결과 ─────────────────────────────────────────────────────────────
 
 export interface ResolvedNumberFormat {
+  fieldFormat?: Intl.NumberFormatOptions;
   format: ChartValueFormat;
   locale: ChartValueLocale;
   /** 명시 자릿수 (min = max). undefined 면 형식별 기본 (decimal/percent 0–2, currency Intl 기본). */
@@ -481,6 +483,7 @@ export function resolveChartPresentation(
     | "dataMode"
     | "valueFields"
     | "seriesConfig"
+    | "dataFieldRules"
     | "valueFormat"
     | "valueLocale"
     | "valueFractionDigits"
@@ -913,6 +916,9 @@ export function resolveChartPresentation(
   }
 
   const numberFormat: ResolvedNumberFormat = { format, locale };
+  const inherited =
+    format === "auto" && chartFieldDisplayOf(props)?.formatOptions;
+  if (inherited) numberFormat.fieldFormat = inherited;
   if (fractionDigits !== undefined)
     numberFormat.fractionDigits = fractionDigits;
   if (currency !== undefined) numberFormat.currency = currency;
@@ -988,7 +994,7 @@ export function formatChartNumber(
   context: ChartNumberContext,
 ): string {
   if (!Number.isFinite(value)) return "";
-  if (config.format === "auto") return formatTick(value);
+  if (config.format === "auto" && !config.fieldFormat) return formatTick(value);
 
   if (context === "normalizedPercent") {
     return numberFormatter(config.locale, {
@@ -997,6 +1003,8 @@ export function formatChartNumber(
     }).format(value / 100);
   }
 
+  if (config.fieldFormat)
+    return numberFormatter(config.locale, config.fieldFormat).format(value);
   switch (config.format) {
     case "decimal":
       return numberFormatter(
@@ -1036,6 +1044,7 @@ export const CHART_AUTO_NUMBER_FORMAT: ResolvedNumberFormat = {
 export function resolveNumberPresentation(
   props: Pick<
     ChartProps,
+    | "dataFieldRules"
     | "valueFormat"
     | "valueLocale"
     | "valueFractionDigits"
@@ -1045,6 +1054,7 @@ export function resolveNumberPresentation(
 ): ResolvedChartPresentation {
   return resolveChartPresentation(
     {
+      dataFieldRules: props.dataFieldRules,
       valueFormat: props.valueFormat,
       valueLocale: props.valueLocale,
       valueFractionDigits: props.valueFractionDigits,

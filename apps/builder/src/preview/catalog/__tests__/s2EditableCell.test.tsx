@@ -46,14 +46,21 @@ const USERS = {
   useMockData: true,
 };
 
-async function openTable() {
+async function openTable(audit = false) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const h = await openAdr280Preview(["Table"]);
   act(() => {
     h.session.receive({
       type: "CATALOG_DATA",
       version: 1,
-      collections: [USERS],
+      collections: [
+        {
+          ...USERS,
+          schema: USERS.schema.map((field) =>
+            audit && field.key === "name" ? { ...field, role: "audit" } : field,
+          ),
+        },
+      ],
       variables: [],
       apiEndpoints: [],
     } as never);
@@ -161,8 +168,9 @@ describe("S2 §9.3 EditableCell — a Column's 「Editable」", () => {
     t.h.view.unmount();
   }, 120_000);
 
-  it("edits in a popover Form: save updates the row, cancel leaves it", async () => {
-    const t = await openTable();
+  async function editInPopover(audit: boolean) {
+    const t = await openTable(audit);
+    // A saved editor may outlive the field becoming read-only.
     await t.editable("name", true);
     const editButton = () =>
       t.container.querySelector<HTMLButtonElement>(
@@ -192,7 +200,7 @@ describe("S2 §9.3 EditableCell — a Column's 「Editable」", () => {
     });
     await settle();
     expect(document.querySelector("form")).toBeNull();
-    expect(t.bodyCellTexts()[0]![0]).toBe("Bori");
+    expect(t.bodyCellTexts()[0]![0]).toBe(audit ? "Bora" : "Bori");
     // Cancel: the row keeps its value.
     const again = await open();
     act(() => {
@@ -209,7 +217,12 @@ describe("S2 §9.3 EditableCell — a Column's 「Editable」", () => {
     });
     await settle();
     expect(document.querySelector("form")).toBeNull();
-    expect(t.bodyCellTexts()[0]![0]).toBe("Bori");
+    expect(t.bodyCellTexts()[0]![0]).toBe(audit ? "Bora" : "Bori");
     t.h.view.unmount();
-  }, 120_000);
+  }
+  it.each([false, true])(
+    "popover Save and Cancel (audit=%s)",
+    editInPopover,
+    120_000,
+  );
 });
