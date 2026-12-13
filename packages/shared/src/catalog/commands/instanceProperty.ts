@@ -168,11 +168,18 @@ interface PositionMove {
  * the lifted node passes through it — the node is inserted after the owner (a lift) or taken out
  * from the middle (a lower).
  */
-function liftPath(move: PositionMove, path: readonly TemplateId[]): TemplateId[] {
+function liftPath(
+  move: PositionMove,
+  path: readonly TemplateId[],
+): TemplateId[] {
   const at = path.indexOf(move.ownerId as TemplateId);
   if (at < 0 || at + 1 >= path.length || !move.owned().has(path[at + 1]))
     return [...path];
-  return [...path.slice(0, at + 1), move.nodeId as TemplateId, ...path.slice(at + 1)];
+  return [
+    ...path.slice(0, at + 1),
+    move.nodeId as TemplateId,
+    ...path.slice(at + 1),
+  ];
 }
 function lowerPath(path: readonly TemplateId[], nodeId: NodeId): TemplateId[] {
   const at = path.indexOf(nodeId as TemplateId);
@@ -338,11 +345,12 @@ function liftPosition(
   path: readonly TemplateId[],
   shownByProperty: boolean,
 ): NodeId {
-  const direct = draft
-    .node(input.ownerId)
-    .descendantOverrides.find((item) =>
-      sameAddress(item.address, { instances: input.instances, templatePath: path }),
-    );
+  const direct = draft.node(input.ownerId).descendantOverrides.find((item) =>
+    sameAddress(item.address, {
+      instances: input.instances,
+      templatePath: path,
+    }),
+  );
   const materializer = createMaterializer(
     draft,
     input.ownerId,
@@ -652,7 +660,12 @@ export function planInstanceProperty(
     if (!nodeId) {
       let lifted: NodeId | undefined;
       run((draft) => {
-        lifted = liftPosition(draft, input, position.path, shownBy(position.target));
+        lifted = liftPosition(
+          draft,
+          input,
+          position.path,
+          shownBy(position.target),
+        );
       });
       nodeId = lifted!;
     }

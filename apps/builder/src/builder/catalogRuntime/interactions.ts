@@ -190,7 +190,11 @@ export interface CatalogTargetOption {
 }
 
 /** A page node's author DOM id (`metadata.htmlId`); none for a template node (`local`). */
-const htmlIdOf = (graph: CatalogVariableReader, ref: CatalogNodeRef, id: string) => {
+const htmlIdOf = (
+  graph: CatalogVariableReader,
+  ref: CatalogNodeRef,
+  id: string,
+) => {
   if ("local" in ref) return undefined;
   const node = graph.getEntry(id);
   return node?.kind === "node" ? node.metadata?.htmlId || undefined : undefined;
@@ -280,8 +284,7 @@ export function* catalogCapabilityTargetsOf(
     const type = catalogTargetTypeName(graph, edit);
     if (!type || !isCapabilityTarget(type)) return undefined;
     // (A place inside an instance is told apart by its instance — the template id is shared.)
-    const leaf =
-      edit.kind === "node" ? edit.id : edit.address.instances[0]!;
+    const leaf = edit.kind === "node" ? edit.id : edit.address.instances[0]!;
     const htmlId = htmlIdOf(graph, ref, leaf);
     return {
       key: JSON.stringify(ref),
@@ -399,7 +402,10 @@ export function* catalogCapabilityTargetsOf(
   }
   const page = pageId ? graph.getEntry(pageId) : undefined;
   if (page?.kind !== "page") return;
-  function* visit(id: NodeId, pageRoot: boolean): Generator<CatalogTargetOption> {
+  function* visit(
+    id: NodeId,
+    pageRoot: boolean,
+  ): Generator<CatalogTargetOption> {
     const node = graph.getEntry(id);
     if (node?.kind !== "node") return;
     const found = option(
@@ -434,7 +440,8 @@ export function catalogTargetOptionOf(
   graph: CatalogVariableReader,
   ref: CatalogNodeRef,
 ): CatalogTargetOption | undefined {
-  const steps = "address" in ref ? ref.address : "local" in ref ? ref.local : undefined;
+  const steps =
+    "address" in ref ? ref.address : "local" in ref ? ref.local : undefined;
   const edit: EditTarget | undefined =
     "nodeId" in ref
       ? { kind: "node", id: ref.nodeId }
@@ -449,14 +456,16 @@ export function catalogTargetOptionOf(
   if (!type) return undefined;
   const nameOf = (id: string) =>
     id.startsWith("lib:")
-      ? (graph.library.templates.get(id as `lib:template:${string}`) as
-          | { name?: string }
-          | undefined)?.name
+      ? (
+          graph.library.templates.get(id as `lib:template:${string}`) as
+            { name?: string } | undefined
+        )?.name
       : (() => {
           const node = graph.getEntry(id);
           return node?.kind === "node" ? node.name : undefined;
         })();
-  const leaf = edit.kind === "node" ? edit.id : edit.address.templatePath.at(-1)!;
+  const leaf =
+    edit.kind === "node" ? edit.id : edit.address.templatePath.at(-1)!;
   const name = nameOf(leaf);
   const distinct = edit.kind === "node" ? edit.id : edit.address.instances[0]!;
   const htmlId = htmlIdOf(graph, ref, distinct);
@@ -471,8 +480,25 @@ export function catalogTargetOptionOf(
                 ? compositeOf(graph, instance.definitionId)?.name
                 : undefined;
             })() ??
-            catalogTargetTypeName(graph, { kind: "node", id: ref.address.instances[0] as NodeId }),
-          ...ref.address.templatePath.slice(1).map((id) => nameOf(id) ?? catalogTargetTypeName(graph, { kind: "descendant", ownerId: ref.address.instances[0] as NodeId, address: { instances: ref.address.instances, templatePath: ref.address.templatePath.slice(0, ref.address.templatePath.indexOf(id) + 1) } as InstanceAddress })),
+            catalogTargetTypeName(graph, {
+              kind: "node",
+              id: ref.address.instances[0] as NodeId,
+            }),
+          ...ref.address.templatePath.slice(1).map(
+            (id) =>
+              nameOf(id) ??
+              catalogTargetTypeName(graph, {
+                kind: "descendant",
+                ownerId: ref.address.instances[0] as NodeId,
+                address: {
+                  instances: ref.address.instances,
+                  templatePath: ref.address.templatePath.slice(
+                    0,
+                    ref.address.templatePath.indexOf(id) + 1,
+                  ),
+                } as InstanceAddress,
+              }),
+          ),
         ]
       : "local" in ref
         ? ref.local.templatePath.map((id) => nameOf(id) ?? type)
@@ -535,15 +561,15 @@ export function catalogVisibleVariables(
     ...catalogVisibleVariableEntries(graph, ownerId)
       .filter((variable) => !variable.source)
       .map((variable) => ({
-      id: variable.id,
-      name: variable.name,
-      type: variable.valueType as CatalogVariableType,
-      group: (graph.getEntry(variable.ownerId)?.kind === "page"
-        ? "page"
-        : "element") as CatalogVisibleVariable["group"],
-      // (ADR-294 — a component's input variable: a value reads it, Set state does not write it.)
-      ...(variable.input ? { readOnly: true } : {}),
-    })),
+        id: variable.id,
+        name: variable.name,
+        type: variable.valueType as CatalogVariableType,
+        group: (graph.getEntry(variable.ownerId)?.kind === "page"
+          ? "page"
+          : "element") as CatalogVisibleVariable["group"],
+        // (ADR-294 — a component's input variable: a value reads it, Set state does not write it.)
+        ...(variable.input ? { readOnly: true } : {}),
+      })),
     ...projectVariables
       .filter((variable) =>
         ["string", "number", "boolean"].includes(variable.type),
@@ -766,7 +792,9 @@ export function catalogDefaultAction(
     choice === "removeSelectedItems"
   ) {
     const collection = context.collections?.[0];
-    return collection ? { opcode: choice, collectionId: collection.id } : undefined;
+    return collection
+      ? { opcode: choice, collectionId: collection.id }
+      : undefined;
   }
   if (choice === "capability") {
     const targets = context.firstTarget ? undefined : context.targets();
@@ -928,7 +956,12 @@ export const catalogReplaceInheritedRuleCommand =
   (reader) => {
     const position = inheritedPosition(reader as CatalogVariableReader, owner);
     if (!position) throw new Error("NOT_AN_INSTANCE_POSITION");
-    const copy = catalogNewInteraction(owner, rule.trigger, rule.actions, newId);
+    const copy = catalogNewInteraction(
+      owner,
+      rule.trigger,
+      rule.actions,
+      newId,
+    );
     const own = catalogInteractionsOf(reader as CatalogVariableReader, owner);
     const planned = catalogInteractionsCommand(
       owner,
@@ -947,4 +980,3 @@ export const catalogReplaceInheritedRuleCommand =
       ],
     };
   };
-
