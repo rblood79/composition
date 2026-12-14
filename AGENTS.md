@@ -72,7 +72,7 @@ Canvas/Skia: native refresh target, 60Hz floor (p95) · 초기 로드 < 3초 · 
 Skill/rule 정본은 `.claude/`, `.agents/skills`·`.agents/rules`의 항목은 심링크입니다 (`INDEX.md`·`goal-lifecycle.md`만 실파일).
 코드 작업 전 `.agents/skills/composition-patterns/SKILL.md` 인덱스를 확인하고 현재 작업에 필요한 도메인 rule만 엽니다 (`paths:` glob 자동 로드에 의존하지 않습니다).
 
-- **설계·수정 제안**: 대상의 실제 구조와 관련 ADR(`docs/adr/README.md`, `.claude/rules/adr-writing.md`)을 확인합니다.
+- **설계·수정 제안**: 대상의 실제 구조와 관련 ADR(`docs/adr/README.md`, `.claude/rules/adr-writing.md`)을 확인합니다. 선택지·수정안은 증상이 난 자리만 고치는 안이 아니라 원인이 있는 층(모델·계약·SSOT)을 고치는 근본안을 기본·권장으로 내고, 같은 원인의 다른 발생 지점도 범위에 넣습니다. 국소 수정은 근본안과의 차이를 밝힌 대안으로만 둡니다.
 - **컴포넌트 시각 설계·신규 등록·S2 기능 적용**: `component-design`을 따릅니다. RAC DOM·동작은 `react-aria`, Spectrum prop은 `react-spectrum`, catalog 시각 변경은 같은 상태의 Canvas·Preview에서 `cross-check`로 확인합니다.
 - **버그·렌더링 수정**: `fix`로 원인을 확인하고 회귀를 고정합니다. 렌더링 버그는 CSS/Skia 두 타겟의 catalog 정의·origin template·CSS/DOM·Skia·editor 경로를 함께 확인하고 `cross-check`로 검증합니다 (`.claude/rules/canvas-rendering.md` §0).
 - **구현**: 한 변경의 회귀 테스트와 수리는 같은 담당자가 TDD (RED-GREEN-REFACTOR)로 진행합니다 (한 줄 수정·설정 변경은 생략 가능).
