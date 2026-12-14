@@ -475,9 +475,11 @@ function buttonDefinition(
     const borderWidth = Number.parseFloat(String(border));
     if (!Number.isFinite(borderWidth))
       throw new Error("CODE_CATALOG_BUTTON_BORDER_UNSUPPORTED");
+    const sized = { ...rule.sizes[size], borderWidth };
     return {
       borderWidth,
-      paddingY: s2ControlPaddingY({ ...rule.sizes[size], borderWidth }),
+      // (ADR-345 2f: a stated length — 0 included — is the box's own; only `center` is centred)
+      paddingY: s2ControlPaddingY(sized) ?? sized.paddingY,
     };
   };
   for (const variant of Object.keys(variants))

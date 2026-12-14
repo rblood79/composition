@@ -556,7 +556,23 @@ G2 의 후보 한 벌은 Phase 2 에 내장 두 번째 한 벌이 없으므로 *
   - **원복 RED 6행** (스크립트 + trap 복원 + cmp, `RESTORED-OK`): a `TabsIndicator.css` 의 Tab 규칙 좁힘을 뺌 → 게이트 · freed 실패 / b 막대의 `pointer-events` 제거 → 덤프 차이 41 / c 세로 막대 상자 비움 → 51 / d label Text 의 `color: inherit` 제거 → 289 (`font-size: inherit` 제거는 반응 없음 — Text 가 같은 크기를 다른 길로 받아 DOM 에서는 중복. 시트와 같게 두었다) / e Canvas 막대 두께를 상수로 되돌림 → Canvas 따름 테스트 실패 / f `flexGrow` 를 Canvas 상자 키에서 뺌 → Canvas 차이 (세로 TabPanel 폭 1852 → 0).
   - **알려진 차이 (관측 밖)**: 강제 색 · 감소 모션 블록과 비-카탈로그 시트의 `::before` 는 덤프가 관측하지 않는다 — 생성 시트 (`generated/Tab.css`) 를 읽어 확인했다 (`@media (forced-colors: active)` 안 `Highlight` · `GrayText`, `@media (prefers-reduced-motion: reduce)` 안 `transition: none`).
   - **검사**: DOM 덤프 기준선 대비 차이 0 (Canvas 1 = 위 ② 의 의도한 수정) · `codex:design-system` 146 · 85 · shared tsc · builder type-check 통과 · shared `src/catalog` · `src/components` 실패 4 = 기존 · builder `catalogRuntime` 실패 2 = 기존.
-- **남은 것**: Card · SearchField (이미 거절 목록 밖) 과 2f (G2 터치 parity · live). 이 가족이 끝나 수동 시트가 칠하는 type 중 2e-2 권장 범위는 모두 나갔다.
+- **남은 것**: Card · SearchField 는 이미 거절 목록 밖이라 옮길 것이 없다. 2e-2 권장 범위 (Button 가족 · field 루트 · Checkbox · Radio · Switch · Badge · Card · Tabs) 의 이름은 모두 `MANUAL_SHEET_TYPES` 밖이다 (2f 에서 목록과 대조).
+
+**2f 기록 (2026-12-15 — 미커밋)**: G2 browser parity · live. 단위 3 (2f-1 브라우저 파일 · 2f-2 원복 RED · 2f-3 live).
+
+- **G2 파일**: `apps/builder/tests/adr248-g3/adr345DesignSystemParity.browser.test.ts` (7 테스트). 시험 한 벌은 `registerBuilderDesignSystem` (검사 · 묶음 CSS · library) 으로 등록하고 테마 칸으로 이름을 붙여 `setActiveTheme` 로 바꾼다 — Builder 와 같은 길. 한 workspace 의 같은 노드를 Canvas (layout 입력 · Skia 노드) 와 DOM (`renderCatalogDom` + `applyCatalogPreviewTheme`) 으로 잰다.
+  - 행 1: Button M 반경 참조만 `radius.full → radius.md` — Skia · DOM 9999 → 8 → 9999, 전환 뒤 문서를 다시 연 세션 (`reopenSession`) 이 전환한 세션과 같다.
+  - 행 2: `controlHeight.M` 32 → 40 — Button 여백 7 → 11 · Badge 6 → 10, 되돌리면 같다. 교체 Button 의 `center` (40 에서 11) 와 명시한 0.
+  - 행 3: `spacing.md` 12 → 20 (GridListItem 좌우) · `spacing.lg` 16 → 24 (hide · compact TabList 간격, Dialog 바닥 ButtonGroup 위 여백 — 생성 시트라 DOM 만).
+  - 터치: 터치 벌이 없는 한 벌 = 1.25 / 17 — 한 벌의 묶음 CSS 가 터치 보기 (`:root[data-catalog-touch]`) 에서 기본 한 벌과 같은 모양이고 높이는 resolver 의 터치 맵 (40) 과 같다.
+  - 활성 rule 표: Tab 선택 막대 두께 2 → 5 (TabList rule 의 막대 상자) — Skia · DOM.
+- **측정 함정**: 카탈로그 노드의 DOM 상자 · 모서리 · 여백은 record 에서 인라인으로 나온다 — 어느 묶음이 로드됐는지 못 가른다. 묶음만 읽는 측정은 카탈로그 노드가 없는 plain `react-aria-Button` (`plainButton`) 으로 한다. 처음 판은 이것 없이 묶음 교체를 끊어도 통과했다 (RED d).
+- **결함 1 수리** (G2 행 2 가 드러냄): 교체한 Button 이 `paddingY` 를 길이 (0 포함) 로 쓰면 library 가 만들어지지 않았다 — `boxAt` 이 중앙 정렬 판독 (`s2ControlPaddingY`) 의 `undefined` 를 값 없는 key 로 실어 검증이 거절. `?? sized.paddingY` 로 쓴 길이를 싣는다 (`codeCatalogLibrary.ts`). 단위 `adr345StatedPadding.test.ts` (RED → GREEN).
+- **알려진 모양 (결함 아님)**: 기본 Button rule 은 `structure.stateStyles.paddingTop · paddingBottom` 에 중앙 정렬식을 따로 갖는다 — 길이를 쓰는 교체는 이것도 빼야 묶음 CSS 가 그 길이를 쓴다 (G2 의 0 한 벌이 그렇게 한다).
+- **원복 RED** (스크립트 `red2f*.sh`, 매 행 바이트 복원 확인): 반응 8 — 해상 맵의 control height 를 기본으로 (b) · 터치 벌 기본값을 desktop 으로 (c) · DOM 묶음 교체 끊기 (d) · library 가 쓴 여백을 버림 (f, 파일이 열리지 않음) · GridList.css 에 `12px` 하드코딩 (h) · Dialog rule 에 `16px` (i) · 묶음 순서 뒤집기 (e — 단위 `adr345Css`) · 명시한 크기 기록 삭제 (g — 단위 `adr345Css`). **반응 없음 2**: 테마 설치에서 `installThemeMaps(snapshot)` 를 빼기 (a) · `setActiveDesignSystem(set)` 를 빼기 (a2) — 이 파일의 값은 한 벌의 library 와 묶음 CSS 에 이미 굳어 있고 설치 맵 없음 (null) 은 활성 한 벌의 값을 읽어서 같은 값이 나온다. 이 두 줄은 `adr345ActiveSwitch` · `adr345SessionSwap` (단위) 가 막는다 — 브라우저 파일이 보는 층이 아니다.
+- **검사**: G2 파일 7 통과 · shared `designSystem` + `adr345Replacement` + `adr345RuleReadGate` + `generated` 13 파일 73 통과 · shared tsc · builder type-check 통과 · `pnpm gate:g3-ratchet` 실행 629 · 실패 105 (기준선 104 — 105 째는 `adr295PaletteSymmetry` FilterBar@L 1건이 첫 실행만 실패하는 흔들림) · 새 실패 0.
+- **live (chrome-devtools-mcp · dev 5173 · 새 프로젝트 `g2-live` — 확인 뒤 삭제)**: Builder 개발 핸들 (`__COMPOSITION_CATALOG__.designSystem`) 로 시험 한 벌 둘을 등록하고 기존 테마에 `updateTheme` 로 이름을 붙였다. 반경 한 벌: Canvas 반경 9999 → 8 · Preview iframe (비교 모드) 의 `#catalog-design-system-components` 묶음이 들어오고 Button `border-radius` 8px → undo 로 9999 · 묶음 제거. 높이 한 벌: Canvas 높이 32 → 40 · 여백 7 → 11 · Preview 높이 40px · `padding-top` 11px → undo 로 32 · 7. Canvas 와 Preview 가 매 단계 같았다. 콘솔 오류 0 (404 자원 1건 — 어느 자원인지는 확인하지 않았다).
+- **관측 밖**: 터치 Canvas 는 제품이 그리지 않는다 (사용자 결정 7 — Canvas 는 desktop 만) — 터치 쪽은 DOM 과 resolver 맵의 대조이고 Canvas 터치 arm 은 ADR-295 하니스 (`adr295PaletteSymmetry`) 가 맡는다. Shadow 양쪽 (행 6 의 정상 대조군) 은 브라우저 파일에 넣지 않았다 — 단위 `adr345ShadowReach` 가 있다.
 
 ### Phase 3 — shadcn 계열 한 벌 · 입력 skill · 고르는 화면
 
