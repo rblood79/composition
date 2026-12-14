@@ -2274,6 +2274,25 @@ const SELECT_RULE: ComponentRule = {
   },
 };
 
+/**
+ * S2 Badge `overflowMode` — one block, two readers: the rule's `containerVariants` (the Canvas — layout
+ * measure · paint) and the DOM's `white-space` (`structure.composition.rootSelectors`, derived below, so a
+ * design system set that changes a mode changes both).
+ */
+const BADGE_OVERFLOW_MODE = {
+  truncate: {
+    styles: {
+      "white-space": "nowrap",
+      "text-overflow": "ellipsis",
+    },
+  },
+  wrap: {
+    styles: {
+      "white-space": "normal",
+    },
+  },
+} as const;
+
 export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   ActionBar: ACTION_BAR_RULE,
   SelectBoxGroup: SELECT_BOX_GROUP_RULE,
@@ -2480,19 +2499,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   `Badge.css` `[data-overflow-mode]` (Badge.tsx writes the attribute), as ColorSwatch
     //   `rounding` — structure.composition would emit it but flips the size axis box ownership.
     containerVariants: {
-      "overflow-mode": {
-        truncate: {
-          styles: {
-            "white-space": "nowrap",
-            "text-overflow": "ellipsis",
-          },
-        },
-        wrap: {
-          styles: {
-            "white-space": "normal",
-          },
-        },
-      },
+      "overflow-mode": BADGE_OVERFLOW_MODE,
     },
     // (2026-11-14, 사용자 「S2 와 같게」) S2 NotificationBadge in a static-color ActionButton: the static
     //   color's surface (`transparent-overlay-1000`) and the contrast text (`auto`) — every variant, the
@@ -3175,6 +3182,63 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       stateStyles: {
         ...FOCUS_RING_STATE,
+      },
+      // ADR-345 2e-2 — what `Badge.css` held (DOM-only values; the Canvas draws its own text box and has
+      //   no transition): the colour transition, S2 `Text`
+      //   clipping the line with the ellipsis (lines centred — the rule painter's box text; S2 starts a
+      //   wrapped badge's lines, ADR-257 후속 편차), the `overflowMode` white-space (derived from the
+      //   block above), the dot's indicator-only box, the pulse, forced colors. `@keyframes badge-pulse`
+      //   stays in the sheet (a keyframe is no `.react-aria-Badge` declaration).
+      composition: {
+        delegation: [],
+        rootSelectors: {
+          "&[data-badge]:not([data-dot])": {
+            styles: { transition: "all 200ms" },
+          },
+          "&[data-badge] > .badge-text": {
+            styles: {
+              overflow: "hidden",
+              "text-overflow": "ellipsis",
+              "text-align": "center",
+            },
+          },
+          '&[data-badge][data-overflow-mode="wrap"]': {
+            styles: {
+              "white-space": BADGE_OVERFLOW_MODE.wrap.styles["white-space"],
+            },
+          },
+          '&[data-badge][data-overflow-mode="truncate"]': {
+            styles: {
+              "white-space": BADGE_OVERFLOW_MODE.truncate.styles["white-space"],
+            },
+          },
+          "&[data-badge][data-dot]": { styles: { padding: "0" } },
+          '&[data-badge][data-dot][data-size="S"]': {
+            styles: { width: "8px", height: "8px", "min-width": "8px" },
+          },
+          '&[data-badge][data-dot][data-size="M"]': {
+            styles: { width: "10px", height: "10px", "min-width": "10px" },
+          },
+          '&[data-badge][data-dot][data-size="L"]': {
+            styles: { width: "12px", height: "12px", "min-width": "12px" },
+          },
+          "&[data-badge][data-pulsing]": {
+            styles: {
+              animation: "badge-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+            },
+          },
+          // forced colors turn the fill into the page's Canvas — the border keeps the badge visible
+          "&[data-badge]": {
+            forcedColors: {
+              border: "var(--border-width-thin) solid CanvasText",
+            },
+          },
+          '&[data-badge][data-fill-style="outline"]': {
+            forcedColors: {
+              border: "var(--border-width-thick) solid CanvasText",
+            },
+          },
+        },
       },
     },
   },
@@ -4337,6 +4401,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   4 · 4 · 5 · 5 (`CHECKBOX_RADIUS` — DOM 은 `CHECKBOX_INDICATOR_SELECTORS`).
       S: {
         fontSize: "{typography.text-xs}",
+        lineHeight: "{typography.text-sm--line-height}",
         borderRadius: "{radius.none}",
         height: 0,
         paddingX: 0,
@@ -4349,6 +4414,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       M: {
         fontSize: "{typography.text-sm}",
+        lineHeight: "{typography.text-base--line-height}",
         borderRadius: "{radius.none}",
         height: 0,
         paddingX: 0,
@@ -4361,6 +4427,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       L: {
         fontSize: "{typography.text-base}",
+        lineHeight: "{typography.text-lg--line-height}",
         borderRadius: "{radius.none}",
         height: 0,
         paddingX: 0,
@@ -4373,6 +4440,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       XL: {
         fontSize: "{typography.text-lg}",
+        lineHeight: "{typography.text-xl--line-height}",
         borderRadius: "{radius.none}",
         height: 0,
         paddingX: 0,
@@ -4402,6 +4470,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       stateStyles: {
         cursor: { isDisabled: "not-allowed" },
+        // (2e-2 — it was `Checkbox.css`: the box paints its own colours, forced colors hand them back; a
+        //  disabled field's own colour — the label's is its button's.)
+        forcedColorAdjust: { default: "none", forcedColors: "auto" },
+        color: { isDisabled: "{color.disabled-content}" },
       },
       composition: {
         staticSelectors: {
@@ -4413,7 +4485,33 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             gap: "var(--cb-button-gap)",
           },
         },
-        rootSelectors: CHECKBOX_INDICATOR_SELECTORS,
+        rootSelectors: {
+          ...CHECKBOX_INDICATOR_SELECTORS,
+          // (2e-2 — what `Checkbox.css` gave a catalog Checkbox, DOM only: the positioned one-line root, the
+          //  box's solid 2px edge · centred row · 200ms transition, the mark's stroke. The box's size and
+          //  radius are the entries above, its colours and the mark's visibility the states.)
+          "&": {
+            styles: { position: "relative", "white-space": "nowrap" },
+          },
+          "& .react-aria-CheckboxButton .checkbox": {
+            styles: {
+              display: "flex",
+              "align-items": "center",
+              "justify-content": "center",
+              "flex-shrink": "0",
+              "border-style": "solid",
+              "border-width": "var(--border-width-thick)",
+              transition: "all 0.2s ease",
+            },
+          },
+          "& .react-aria-CheckboxButton .checkbox svg": {
+            styles: {
+              fill: "none",
+              stroke: "var(--checkmark-color)",
+              transition: "all 0.2s ease",
+            },
+          },
+        },
         delegation: [
           {
             // 행 gap — 크기별 gap 을 root 에 `--cb-button-gap` 으로 (sizes 파생, `variables: "auto"`).
@@ -4483,6 +4581,34 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         layout: "flex-column",
         gap: "var(--spacing-xs)",
+        // (2e-2 — it was the manual sheet's `[data-checkbox-size] .react-aria-Checkbox`: the group's size gives its
+        //  items' text step. DOM only — the Canvas reads each item's own size.)
+        sizeSelectors: {
+          S: {
+            ".react-aria-Checkbox": {
+              "font-size": "var(--catalog-token-text-sm)",
+              "line-height": "var(--catalog-token-text-xs--line-height)",
+            },
+          },
+          M: {
+            ".react-aria-Checkbox": {
+              "font-size": "var(--catalog-token-text-base)",
+              "line-height": "var(--catalog-token-text-sm--line-height)",
+            },
+          },
+          L: {
+            ".react-aria-Checkbox": {
+              "font-size": "var(--catalog-token-text-lg)",
+              "line-height": "var(--catalog-token-text-base--line-height)",
+            },
+          },
+          XL: {
+            ".react-aria-Checkbox": {
+              "font-size": "var(--catalog-token-text-xl)",
+              "line-height": "var(--catalog-token-text-lg--line-height)",
+            },
+          },
+        },
         containerStyles: {
           color: "var(--fg)",
           "--cb-items-gap": toggleItemsGap("M"),
@@ -11740,9 +11866,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         flexDirection: "column",
         alignItems: "flex-start",
         justifyContent: "center",
+        // (2e-2 — it was `Radio.css`'s `width: fit-content`, which the Canvas box rule restated: a radio keeps
+        //  its content width inside the group's stretching items column.)
+        width: "fit-content",
       },
       stateStyles: {
         cursor: { isDisabled: "not-allowed" },
+        // (2e-2 — it was `Radio.css`: the ring paints its own colours, forced colors hand them back.)
+        forcedColorAdjust: { default: "none", forcedColors: "auto" },
       },
       composition: {
         staticSelectors: {
@@ -11754,7 +11885,28 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             gap: "var(--radio-button-gap)",
           },
         },
-        rootSelectors: RADIO_INDICATOR_SELECTORS,
+        rootSelectors: {
+          ...RADIO_INDICATOR_SELECTORS,
+          // (2e-2 — what `Radio.css` gave a catalog Radio, DOM only: the positioned root with the default
+          //  text step's line, the ring's solid 2px edge · block box · 200ms transition. The ring's size,
+          //  radius and colours are the entries above and the states.)
+          "&": {
+            styles: {
+              position: "relative",
+              "line-height": "var(--catalog-token-text-base--line-height)",
+            },
+          },
+          "& .react-aria-RadioButton .indicator": {
+            styles: {
+              display: "block",
+              "flex-shrink": "0",
+              "box-sizing": "border-box",
+              "border-style": "solid",
+              "border-width": "var(--border-width-thick)",
+              transition: "all 0.2s ease",
+            },
+          },
+        },
         delegation: [
           {
             // 행 gap — 크기별 gap 을 root 에 `--radio-button-gap` 으로 (sizes 파생, `variables: "auto"`).
@@ -11821,6 +11973,34 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         layout: "flex-column",
         gap: "var(--spacing-xs)",
+        // (2e-2 — it was the manual sheet's `[data-radio-size] .react-aria-Radio`: the group's size gives its
+        //  items' text step. DOM only — the Canvas reads each item's own size.)
+        sizeSelectors: {
+          S: {
+            ".react-aria-Radio": {
+              "font-size": "var(--catalog-token-text-sm)",
+              "line-height": "var(--catalog-token-text-sm--line-height)",
+            },
+          },
+          M: {
+            ".react-aria-Radio": {
+              "font-size": "var(--catalog-token-text-base)",
+              "line-height": "var(--catalog-token-text-base--line-height)",
+            },
+          },
+          L: {
+            ".react-aria-Radio": {
+              "font-size": "var(--catalog-token-text-lg)",
+              "line-height": "var(--catalog-token-text-lg--line-height)",
+            },
+          },
+          XL: {
+            ".react-aria-Radio": {
+              "font-size": "var(--catalog-token-text-xl)",
+              "line-height": "var(--catalog-token-text-xl--line-height)",
+            },
+          },
+        },
         containerStyles: {
           color: "var(--fg)",
           "--radio-items-gap": toggleItemsGap("M"),
@@ -13313,6 +13493,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   thumb 은 track 안쪽 4 (선택 3). DOM 은 `SWITCH_INDICATOR_SELECTORS`.
       S: {
         fontSize: "{typography.text-xs}",
+        lineHeight: "{typography.text-xs--line-height}",
         borderRadius: "{radius.full}",
         height: 0,
         paddingX: 0,
@@ -13327,6 +13508,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       M: {
         fontSize: "{typography.text-sm}",
+        lineHeight: "{typography.text-sm--line-height}",
         borderRadius: "{radius.full}",
         height: 0,
         paddingX: 0,
@@ -13341,6 +13523,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       L: {
         fontSize: "{typography.text-base}",
+        lineHeight: "{typography.text-base--line-height}",
         borderRadius: "{radius.full}",
         height: 0,
         paddingX: 0,
@@ -13355,6 +13538,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       XL: {
         fontSize: "{typography.text-lg}",
+        lineHeight: "{typography.text-lg--line-height}",
         borderRadius: "{radius.full}",
         height: 0,
         paddingX: 0,
@@ -13385,6 +13569,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       stateStyles: {
         cursor: { isDisabled: "not-allowed" },
+        // (2e-2 — it was `Switch.css`: the toggle paints its own colours, forced colors included — the
+        //  forced colors hand them back to the browser, as the archetype does.)
+        forcedColorAdjust: { default: "none", forcedColors: "auto" },
       },
       composition: {
         staticSelectors: {
@@ -13396,7 +13583,27 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             gap: "var(--sw-button-gap)",
           },
         },
-        rootSelectors: SWITCH_INDICATOR_SELECTORS,
+        rootSelectors: {
+          ...SWITCH_INDICATOR_SELECTORS,
+          // (2e-2 — what `Switch.css` gave a catalog Switch's track and thumb: the track's row · solid edge ·
+          //  200ms transition, and the thumb's pseudo box. Their sizes are the entries above.)
+          "& .react-aria-SwitchButton .indicator": {
+            styles: {
+              display: "flex",
+              "align-items": "center",
+              "border-style": "solid",
+              "border-width": "var(--border-width-thick)",
+              transition: "all 200ms",
+            },
+          },
+          "& .react-aria-SwitchButton .indicator::before": {
+            styles: {
+              content: '""',
+              display: "block",
+              transition: "all 200ms",
+            },
+          },
+        },
         delegation: [
           {
             // 행 gap — 크기별 gap 을 root 에 `--sw-button-gap` 으로 (sizes 파생, `variables: "auto"`).

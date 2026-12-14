@@ -132,4 +132,25 @@
 }
 
 
+  .react-aria-RadioGroup[data-size="S"] .react-aria-Radio {
+    font-size: var(--catalog-token-text-sm);
+    line-height: var(--catalog-token-text-sm--line-height);
+  }
+
+  .react-aria-RadioGroup[data-size="M"] .react-aria-Radio {
+    font-size: var(--catalog-token-text-base);
+    line-height: var(--catalog-token-text-base--line-height);
+  }
+
+  .react-aria-RadioGroup[data-size="L"] .react-aria-Radio {
+    font-size: var(--catalog-token-text-lg);
+    line-height: var(--catalog-token-text-lg--line-height);
+  }
+
+  .react-aria-RadioGroup[data-size="XL"] .react-aria-Radio {
+    font-size: var(--catalog-token-text-xl);
+    line-height: var(--catalog-token-text-xl--line-height);
+  }
+
+
 } /* @layer components */

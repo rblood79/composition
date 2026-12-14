@@ -132,43 +132,17 @@ const fontOf = (value: unknown, pixels: number): Scalar =>
     : pixels;
 
 /**
- * A child the owner's DOM renderer does not render: the owner draws its own `children` text in
- * that place, which inherits the owner's manual size font (`font-size: var(--text-*)` +
- * `line-height: var(--text-*--line-height)`, weight 400) instead of the child's own defaults.
- */
-const ownerTextParts = (
-  childType: string,
-  fonts: Readonly<Record<string, string>>,
-  via?: string,
-): CompiledPartRule[] =>
-  Object.entries(fonts).flatMap(([size, name]): CompiledPartRule[] => {
-    const fontSize = textPx(name);
-    const lineHeight = textPx(`${name}--line-height`);
-    return fontSize && lineHeight
-      ? [
-          {
-            childType,
-            ...(via ? { via } : {}),
-            size,
-            layout: {},
-            visual: {
-              fontSize: textFont(name),
-              lineHeight: lineHeight / fontSize,
-              fontWeight: 400,
-            },
-          },
-        ]
-      : [];
-  });
-
-/**
  * `TabsIndicator.css` `.react-aria-Tab .react-aria-Text.react-aria-Text` / `TagGroup.css`
  * `.react-aria-Tag .react-aria-Text.react-aria-Text` { font-size · font-weight · line-height:
  * inherit }: the item's label Text takes the item's own size font, not the Text rule's. A line
  * height the item rule does not declare stays inherited (no part value — the Canvas inherits up the
  * chain to the installed base line height, as the DOM's `inherit` does; ADR-345 2e — was a fixed 1.5).
  */
-const itemLabelFontParts = (itemType: string): CompiledPartRule[] => {
+const itemLabelFontParts = (
+  itemType: string,
+  childType = "Text",
+  via?: string,
+): CompiledPartRule[] => {
   const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     itemType
   ];
@@ -185,7 +159,8 @@ const itemLabelFontParts = (itemType: string): CompiledPartRule[] => {
         typeof values.fontWeight === "number" ? values.fontWeight : weight;
       return [
         {
-          childType: "Text",
+          childType,
+          ...(via ? { via } : {}),
           size,
           layout: {},
           visual: {
@@ -210,22 +185,24 @@ const itemLabelFontParts = (itemType: string): CompiledPartRule[] => {
  * reaches them through it (`via`). The item's Label offset needs no group rule: the group size
  * reaches the item (`CATALOG_SIZE_PROPAGATION`), so the item's own rule gives the same offset.
  */
-// 그룹 항목 indicator 상자 — S2 `controlSize('sm')` (ADR-295 Phase 3c-2b — `{size.height-sm.<S>}`, 항목
-//   rule 의 `size.indicator` 와 같은 토큰). 항목 행은 그 높이 이상이다.
-const GROUP_ITEM_INDICATORS: Readonly<Record<string, string>> = {
-  S: "{size.height-sm.S}",
-  M: "{size.height-sm.M}",
-  L: "{size.height-sm.L}",
-  XL: "{size.height-sm.XL}",
-};
+// 그룹 항목 indicator 상자 — S2 `controlSize('sm')` (ADR-295 Phase 3c-2b). 항목 rule 의 `size.indicator.boxSize`
+//   를 읽는다 (ADR-345 2e-2 — 코드 표가 아니라 활성 한 벌의 항목 rule: 한 벌이 상자를 바꾸면 그룹 행 최소 높이가
+//   같이 움직인다). 항목 행은 그 높이 이상이다.
 const groupItemIndicatorParts = (
   itemType: string,
   wrapperType: string,
-): CompiledPartRule[] =>
-  Object.entries(GROUP_ITEM_INDICATORS).flatMap(
-    ([size, indicator]): CompiledPartRule[] => {
-      return indicator
-        ? [
+): CompiledPartRule[] => {
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+    itemType
+  ];
+  return Object.entries(rule?.sizes ?? {}).flatMap(
+    ([size, values]): CompiledPartRule[] => {
+      const indicator = (
+        values as { indicator?: { boxSize?: string | number } }
+      ).indicator?.boxSize;
+      return indicator === undefined
+        ? []
+        : [
             {
               childType: itemType,
               via: wrapperType,
@@ -233,10 +210,10 @@ const groupItemIndicatorParts = (
               layout: {},
               visual: { minHeight: indicator },
             },
-          ]
-        : [];
+          ];
     },
   );
+};
 /** The Link sheet's default-size unitless `line-height` (a Breadcrumb crumb's text line box). */
 const linkLineHeightRatio = (): number | undefined => {
   const link = (activeComponentRulesTable() as Record<string, ComponentRule>)
@@ -960,19 +937,11 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       },
     ],
   }),
-  // The Switch's text (a Label node in its RAC SwitchButton — ADR-256 Phase 3) takes the
-  // `Switch.css` size font the old `label.react-aria-Switch` gave its own `children` text.
+  // The Switch's text (a Label node in its RAC SwitchButton — ADR-256 Phase 3) takes the Switch rule's
+  // size font (2e-2 — the sheet's `font-size` · `line-height` moved into the rule's `sizes`).
   Switch: () => ({
-    parts: ownerTextParts(
-      "Label",
-      {
-        S: "text-xs",
-        M: "text-sm",
-        L: "text-base",
-        XL: "text-lg",
-      },
-      "SwitchButton",
-    ),
+    followsRule: true,
+    parts: itemLabelFontParts("Switch", "Label", "SwitchButton"),
   }),
   // S2 `SelectBox` sets the item's `font: ui` and its label · description inherit it (`TextContext`
   // gives them no font) — the item's size font, not the Text rule's (2026-11-08 사용자 「label 의
@@ -1086,17 +1055,16 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       },
     ],
   }),
-  // `Radio.css` `.react-aria-Radio { width: fit-content }` (the generated sheet sets no width): a
-  // radio keeps its content width inside the group's stretching `.radio-items` column.
-  Radio: () => ({ visual: { width: "fit-content" } }),
   // `RadioGroup.tsx` / `CheckboxGroup.tsx` also carry `data-size` (4e-11 — the generated
   // `[data-size]` blocks apply); `TagGroup.tsx` puts the size on `data-tag-size` only. The group
   // Label is an instance of the Label origin, sized by the Label rule at the group's size
   // (ADR-253 — `CATALOG_SIZE_PROPAGATION`).
   RadioGroup: () => ({
+    followsRule: true,
     parts: [...groupItemIndicatorParts("Radio", "RadioItems")],
   }),
   CheckboxGroup: () => ({
+    followsRule: true,
     parts: [...groupItemIndicatorParts("Checkbox", "CheckboxItems")],
   }),
   // The chip wrapper (`.tag-list-wrapper`, typed TagList) takes the catalog `TagList` size gap and

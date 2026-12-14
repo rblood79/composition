@@ -15,6 +15,7 @@
     user-select: none;
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
+  width: fit-content;
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
@@ -106,6 +107,16 @@
 
 .react-aria-Radio.react-aria-Radio:where([data-disabled]) {
   cursor: not-allowed;
+}
+
+.react-aria-Radio.react-aria-Radio {
+  forced-color-adjust: none;
+}
+
+@media (forced-colors: active) {
+.react-aria-Radio.react-aria-Radio {
+  forced-color-adjust: auto;
+}
 }
 
 .react-aria-Radio.react-aria-Radio .react-aria-RadioButton {
@@ -307,6 +318,20 @@
 
   .react-aria-Radio[data-size="XL"][data-selected] .react-aria-RadioButton .indicator {
     border-width: calc((var(--catalog-token-size-height-sm-XL) - 4px) / 2);
+  }
+
+  .react-aria-Radio {
+    position: relative;
+    line-height: var(--catalog-token-text-base--line-height);
+  }
+
+  .react-aria-Radio .react-aria-RadioButton .indicator {
+    display: block;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    border-style: solid;
+    border-width: var(--border-width-thick);
+    transition: all 0.2s ease;
   }
 
 

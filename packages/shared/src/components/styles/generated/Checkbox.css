@@ -29,6 +29,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-none);
+  line-height: var(--catalog-token-text-base--line-height);
   gap: var(--catalog-token-checkbox-gap-M, calc(var(--catalog-token-text-sm) * 10 / 14));
 }
 
@@ -77,6 +78,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-xs);
   border-radius: var(--catalog-token-radius-none);
+  line-height: var(--catalog-token-text-sm--line-height);
   gap: var(--catalog-token-checkbox-gap-S, calc(var(--catalog-token-text-xs) * 10 / 14));
 }
 
@@ -85,6 +87,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-none);
+  line-height: var(--catalog-token-text-base--line-height);
   gap: var(--catalog-token-checkbox-gap-M, calc(var(--catalog-token-text-sm) * 10 / 14));
 }
 
@@ -93,6 +96,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
   border-radius: var(--catalog-token-radius-none);
+  line-height: var(--catalog-token-text-lg--line-height);
   gap: var(--catalog-token-checkbox-gap-L, calc(var(--catalog-token-text-base) * 10 / 14));
 }
 
@@ -101,11 +105,23 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-lg);
   border-radius: var(--catalog-token-radius-none);
+  line-height: var(--catalog-token-text-xl--line-height);
   gap: var(--catalog-token-checkbox-gap-XL, calc(var(--catalog-token-text-lg) * 10 / 14));
 }
 
 .react-aria-Checkbox.react-aria-Checkbox:where([data-disabled]) {
   cursor: not-allowed;
+  color: var(--fg-disabled);
+}
+
+.react-aria-Checkbox.react-aria-Checkbox {
+  forced-color-adjust: none;
+}
+
+@media (forced-colors: active) {
+.react-aria-Checkbox.react-aria-Checkbox {
+  forced-color-adjust: auto;
+}
 }
 
 .react-aria-Checkbox.react-aria-Checkbox .react-aria-CheckboxButton {
@@ -441,6 +457,27 @@
   .react-aria-Checkbox[data-size="XL"] .react-aria-CheckboxButton .checkbox svg {
     width: var(--catalog-token-size-height-sm-XL);
     height: var(--catalog-token-size-height-sm-XL);
+  }
+
+  .react-aria-Checkbox {
+    position: relative;
+    white-space: nowrap;
+  }
+
+  .react-aria-Checkbox .react-aria-CheckboxButton .checkbox {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-style: solid;
+    border-width: var(--border-width-thick);
+    transition: all 0.2s ease;
+  }
+
+  .react-aria-Checkbox .react-aria-CheckboxButton .checkbox svg {
+    fill: none;
+    stroke: var(--checkmark-color);
+    transition: all 0.2s ease;
   }
 
 

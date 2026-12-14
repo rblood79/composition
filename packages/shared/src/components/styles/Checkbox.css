@@ -16,7 +16,7 @@
   /* ADR-256 G5: the indicator always holds its svg (the reference's div.indicator > svg);
      unselected it does not show. Both structures' RAC label carries the state. */
 
-  .react-aria-Checkbox {
+  .react-aria-Checkbox:where(:not([data-catalog-id])) {
     /* Default (non-emphasized): neutral color when selected */
     --selected-color: var(--fg);
     --checkmark-color: var(--color-white);
@@ -126,23 +126,34 @@
   /* ===== Size delegation from CheckboxGroup ===== */
 
   /* Group Label font-size */
-  .react-aria-CheckboxGroup[data-checkbox-size="S"] {
+  .react-aria-CheckboxGroup:where(
+      :not([data-catalog-id])
+    )[data-checkbox-size="S"] {
     --label-font-size: var(--text-xs);
   }
 
-  .react-aria-CheckboxGroup[data-checkbox-size="M"] {
+  .react-aria-CheckboxGroup:where(
+      :not([data-catalog-id])
+    )[data-checkbox-size="M"] {
     --label-font-size: var(--text-sm);
   }
 
-  .react-aria-CheckboxGroup[data-checkbox-size="L"] {
+  .react-aria-CheckboxGroup:where(
+      :not([data-catalog-id])
+    )[data-checkbox-size="L"] {
     --label-font-size: var(--text-base);
   }
 
-  .react-aria-CheckboxGroup[data-checkbox-size="XL"] {
+  .react-aria-CheckboxGroup:where(
+      :not([data-catalog-id])
+    )[data-checkbox-size="XL"] {
     --label-font-size: var(--text-lg);
   }
 
-  .react-aria-CheckboxGroup[data-checkbox-size="S"] .react-aria-Checkbox {
+  .react-aria-CheckboxGroup:where(
+      :not([data-catalog-id])
+    )[data-checkbox-size="S"]
+    .react-aria-Checkbox:where(:not([data-catalog-id])) {
     --cb-font-size: var(--text-sm);
     --cb-box-size: 16px;
     --cb-gap: 6px;
@@ -150,7 +161,10 @@
     line-height: var(--text-xs--line-height);
   }
 
-  .react-aria-CheckboxGroup[data-checkbox-size="M"] .react-aria-Checkbox {
+  .react-aria-CheckboxGroup:where(
+      :not([data-catalog-id])
+    )[data-checkbox-size="M"]
+    .react-aria-Checkbox:where(:not([data-catalog-id])) {
     --cb-font-size: var(--text-base);
     --cb-box-size: 20px;
     --cb-gap: var(--spacing-sm);
@@ -158,7 +172,10 @@
     line-height: var(--text-sm--line-height);
   }
 
-  .react-aria-CheckboxGroup[data-checkbox-size="L"] .react-aria-Checkbox {
+  .react-aria-CheckboxGroup:where(
+      :not([data-catalog-id])
+    )[data-checkbox-size="L"]
+    .react-aria-Checkbox:where(:not([data-catalog-id])) {
     --cb-font-size: var(--text-lg);
     --cb-box-size: 24px;
     --cb-gap: 10px;
@@ -166,7 +183,10 @@
     line-height: var(--text-base--line-height);
   }
 
-  .react-aria-CheckboxGroup[data-checkbox-size="XL"] .react-aria-Checkbox {
+  .react-aria-CheckboxGroup:where(
+      :not([data-catalog-id])
+    )[data-checkbox-size="XL"]
+    .react-aria-Checkbox:where(:not([data-catalog-id])) {
     --cb-font-size: var(--text-xl);
     --cb-box-size: 30px;
     --cb-gap: var(--spacing-md);
@@ -174,7 +194,8 @@
     line-height: var(--text-lg--line-height);
   }
 
-  .react-aria-CheckboxGroup[data-checkbox-size] .react-aria-Checkbox {
+  .react-aria-CheckboxGroup:where(:not([data-catalog-id]))[data-checkbox-size]
+    .react-aria-Checkbox:where(:not([data-catalog-id])) {
     font-size: var(--cb-font-size);
 
     .checkbox {

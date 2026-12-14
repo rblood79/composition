@@ -8,7 +8,7 @@
  */
 
 @layer components {
-  .react-aria-Radio {
+  .react-aria-Radio:where(:not([data-catalog-id])) {
     /* Default (non-emphasized): neutral ring when selected — S2 1.8.0 */
     --radio-color: var(--fg);
 
@@ -50,42 +50,55 @@
 
   /* ===== Parent RadioGroup variant delegation ===== */
 
-  .react-aria-RadioGroup[data-radio-variant="secondary"] .react-aria-Radio {
+  .react-aria-RadioGroup:where(
+      :not([data-catalog-id])
+    )[data-radio-variant="secondary"]
+    .react-aria-Radio:where(:not([data-catalog-id])) {
     --radio-color: var(--bg-inset);
   }
 
-  .react-aria-RadioGroup[data-radio-variant="tertiary"] .react-aria-Radio {
+  .react-aria-RadioGroup:where(
+      :not([data-catalog-id])
+    )[data-radio-variant="tertiary"]
+    .react-aria-Radio:where(:not([data-catalog-id])) {
     --radio-color: var(--color-purple-600);
   }
 
-  .react-aria-RadioGroup[data-radio-variant="error"] .react-aria-Radio {
+  .react-aria-RadioGroup:where(
+      :not([data-catalog-id])
+    )[data-radio-variant="error"]
+    .react-aria-Radio:where(:not([data-catalog-id])) {
     --radio-color: var(--negative);
   }
 
-  .react-aria-RadioGroup[data-radio-variant="surface"] .react-aria-Radio {
+  .react-aria-RadioGroup:where(
+      :not([data-catalog-id])
+    )[data-radio-variant="surface"]
+    .react-aria-Radio:where(:not([data-catalog-id])) {
     --radio-color: var(--accent-subtle);
   }
 
   /* ===== Size delegation from RadioGroup ===== */
 
   /* Group Label font-size */
-  .react-aria-RadioGroup[data-radio-size="S"] {
+  .react-aria-RadioGroup:where(:not([data-catalog-id]))[data-radio-size="S"] {
     --label-font-size: var(--text-xs);
   }
 
-  .react-aria-RadioGroup[data-radio-size="M"] {
+  .react-aria-RadioGroup:where(:not([data-catalog-id]))[data-radio-size="M"] {
     --label-font-size: var(--text-sm);
   }
 
-  .react-aria-RadioGroup[data-radio-size="L"] {
+  .react-aria-RadioGroup:where(:not([data-catalog-id]))[data-radio-size="L"] {
     --label-font-size: var(--text-base);
   }
 
-  .react-aria-RadioGroup[data-radio-size="XL"] {
+  .react-aria-RadioGroup:where(:not([data-catalog-id]))[data-radio-size="XL"] {
     --label-font-size: var(--text-lg);
   }
 
-  .react-aria-RadioGroup[data-radio-size="S"] .react-aria-Radio {
+  .react-aria-RadioGroup:where(:not([data-catalog-id]))[data-radio-size="S"]
+    .react-aria-Radio:where(:not([data-catalog-id])) {
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     --label-font-size: var(--text-xs);
@@ -98,7 +111,8 @@
     }
   }
 
-  .react-aria-RadioGroup[data-radio-size="M"] .react-aria-Radio {
+  .react-aria-RadioGroup:where(:not([data-catalog-id]))[data-radio-size="M"]
+    .react-aria-Radio:where(:not([data-catalog-id])) {
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
     --label-font-size: var(--text-sm);
@@ -111,7 +125,8 @@
     }
   }
 
-  .react-aria-RadioGroup[data-radio-size="L"] .react-aria-Radio {
+  .react-aria-RadioGroup:where(:not([data-catalog-id]))[data-radio-size="L"]
+    .react-aria-Radio:where(:not([data-catalog-id])) {
     font-size: var(--text-lg);
     line-height: var(--text-lg--line-height);
     --label-font-size: var(--text-base);
@@ -127,7 +142,8 @@
   /* xl (2026-08-21, design-data 감사 §1-3) — catalog Radio.sizes.xl 은 기존재했으나
      본 수동 CSS xl 블록 부재로 xl 선택 시 md 기본값으로 렌더되던 결손 보수.
      Skia indicator boxSize 30 / dotSize 14 (= 30 - 2×8 border) 대칭. */
-  .react-aria-RadioGroup[data-radio-size="XL"] .react-aria-Radio {
+  .react-aria-RadioGroup:where(:not([data-catalog-id]))[data-radio-size="XL"]
+    .react-aria-Radio:where(:not([data-catalog-id])) {
     font-size: var(--text-xl);
     line-height: var(--text-xl--line-height);
     --label-font-size: var(--text-lg);

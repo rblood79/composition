@@ -640,6 +640,20 @@ describe("ADR-297 G3 (e) — & 자신의 상태 분기 = 상태 트리 (3c)", ()
         },
       ]),
     ),
+    Badge: {
+      keys: [
+        "&[data-badge]:not([data-dot])",
+        '&[data-badge][data-overflow-mode="wrap"]',
+        '&[data-badge][data-overflow-mode="truncate"]',
+        "&[data-badge][data-dot]",
+        ...["S", "M", "L"].map(
+          (size) => `&[data-badge][data-dot][data-size="${size}"]`,
+        ),
+        "&[data-badge][data-pulsing]",
+      ],
+      reason:
+        "ADR-345 2e-2 — `Badge.css` 에서 옮긴 DOM 값. `isDot` · `isPulsing` · `overflowMode` 는 상태 어휘에 없는 composition prop 이고 (Canvas 는 dot 을 `skiaPrimitive dot` 으로 그리고 pulse · 전환은 그리지 않는다), `white-space` 는 같은 `containerVariants` 블록에서 파생해 Canvas 와 한 값을 읽는다 (DOM 만 전환 · 애니메이션 — ADR-223 의 transition 과 같은 부류)",
+    },
     Rating: {
       keys: ["&:has(.rating-thumb[data-focus-visible])"],
       reason:

@@ -1,5 +1,10 @@
 /**
  * Switch Component Styles
+ *
+ * ADR-345 2e-2: every rule here reaches only the RAC parts drawn without a catalog node
+ * (`:where(:not([data-catalog-id]))`). A catalog Switch's look — the root's forced-color-adjust and line
+ * height, the track's box · border · transition, the thumb's `::before` — is the Switch rule's
+ * (`rootSelectors`, `sizes`).
  */
 
 @layer components {
@@ -12,7 +17,7 @@
      `label` itself) and the catalog Switch (ADR-256 Phase 3 — RAC `SwitchField` `div` around a
      `SwitchButton` `label`). RAC puts the pressed / focus-visible state on the label, so those
      selectors name both. */
-  .react-aria-Switch {
+  .react-aria-Switch:where(:not([data-catalog-id])) {
     /* Default (non-emphasized): neutral color when selected */
     --switch-color: var(--fg);
     --switch-thumb-color: var(--color-white);
@@ -75,7 +80,7 @@
 
   /* ===== Size Variants ===== */
 
-  .react-aria-Switch[data-size="S"] {
+  .react-aria-Switch:where(:not([data-catalog-id]))[data-size="S"] {
     font-size: var(--text-xs);
     line-height: var(--text-xs--line-height);
     --label-font-size: var(--text-xs);
@@ -95,7 +100,7 @@
     }
   }
 
-  .react-aria-Switch[data-size="M"] {
+  .react-aria-Switch:where(:not([data-catalog-id]))[data-size="M"] {
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     --label-font-size: var(--text-sm);
@@ -115,7 +120,7 @@
     }
   }
 
-  .react-aria-Switch[data-size="L"] {
+  .react-aria-Switch:where(:not([data-catalog-id]))[data-size="L"] {
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
     --label-font-size: var(--text-base);
@@ -138,7 +143,7 @@
   /* xl (2026-08-21, design-data 감사 §1-3) — catalog Switch.sizes.xl 은 기존재했으나
      본 수동 CSS xl 블록 부재로 xl 선택 시 md 기본값으로 렌더되던 결손 보수.
      track 52×30 / thumb 24 — Skia indicator {52,30,24,3} 대칭. */
-  .react-aria-Switch[data-size="XL"] {
+  .react-aria-Switch:where(:not([data-catalog-id]))[data-size="XL"] {
     font-size: var(--text-lg);
     line-height: var(--text-lg--line-height);
     --label-font-size: var(--text-lg);

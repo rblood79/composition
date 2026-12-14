@@ -47,4 +47,16 @@
       transform: translateX(0);
     }
   }
+
+  /* Badge `[data-pulsing]` (the rule's rootSelectors) — a keyframe is no `.react-aria-Badge` declaration. */
+  @keyframes badge-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+
+    50% {
+      opacity: 0.5;
+    }
+  }
 }

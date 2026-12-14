@@ -775,11 +775,71 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* ── Tier 2: Composite Delegation ── */
+
+
 @media (forced-colors: active) {
   .react-aria-Badge {
     forced-color-adjust: auto;
   }
 }
+
+
+  .react-aria-Badge[data-badge]:not([data-dot]) {
+    transition: all 200ms;
+  }
+
+  .react-aria-Badge[data-badge] > .badge-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+
+  .react-aria-Badge[data-badge][data-overflow-mode="wrap"] {
+    white-space: normal;
+  }
+
+  .react-aria-Badge[data-badge][data-overflow-mode="truncate"] {
+    white-space: nowrap;
+  }
+
+  .react-aria-Badge[data-badge][data-dot] {
+    padding: 0;
+  }
+
+  .react-aria-Badge[data-badge][data-dot][data-size="S"] {
+    width: 8px;
+    height: 8px;
+    min-width: 8px;
+  }
+
+  .react-aria-Badge[data-badge][data-dot][data-size="M"] {
+    width: 10px;
+    height: 10px;
+    min-width: 10px;
+  }
+
+  .react-aria-Badge[data-badge][data-dot][data-size="L"] {
+    width: 12px;
+    height: 12px;
+    min-width: 12px;
+  }
+
+  .react-aria-Badge[data-badge][data-pulsing] {
+    animation: badge-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  @media (forced-colors: active) {
+    .react-aria-Badge[data-badge] {
+      border: var(--border-width-thin) solid CanvasText;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .react-aria-Badge[data-badge][data-fill-style="outline"] {
+      border: var(--border-width-thick) solid CanvasText;
+    }
+  }
 
 
 } /* @layer components */

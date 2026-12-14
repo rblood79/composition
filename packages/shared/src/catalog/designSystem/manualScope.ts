@@ -17,9 +17,9 @@
  * function, so the two cannot count differently.
  */
 
-/** `.react-aria-<Type>` followed by the non-catalog scope. */
+/** `.react-aria-<Type>` followed by the non-catalog scope (a formatter may wrap the `:where()` list). */
 const NON_CATALOG_SCOPED =
-  /\.react-aria-[A-Z][A-Za-z]+:where\(:not\(\[data-catalog-id\]\)\)/g;
+  /\.react-aria-[A-Z][A-Za-z]+:where\(\s*:not\(\[data-catalog-id\]\)\s*\)/g;
 
 export interface ContainerOwnedPart {
   /** The manual sheet, as `index.css` imports it. */
@@ -58,6 +58,27 @@ export const CONTAINER_OWNED_PARTS: readonly ContainerOwnedPart[] = [
     owner: "TagGroup",
     type: "Button",
     name: /\.react-aria-Button(?=\[slot="remove"\])/g,
+  },
+  {
+    sheet: "Table.css",
+    owner: "Table",
+    type: "Checkbox",
+    // a row's selection checkbox — the colours the table gives its checkbox (`--selected-color` …)
+    name: /\.react-aria-Checkbox(?![A-Za-z])/g,
+  },
+  {
+    sheet: "GridList.css",
+    owner: "GridList",
+    type: "Checkbox",
+    // the item's selection checkbox — its grid cell
+    name: /\.react-aria-Checkbox(?![A-Za-z])/g,
+  },
+  {
+    sheet: "Tree.css",
+    owner: "Tree",
+    type: "Checkbox",
+    // the item's selection checkbox — the colours the tree gives it, no padding, no shrink
+    name: /\.react-aria-Checkbox(?![A-Za-z])/g,
   },
   {
     sheet: "CalendarCommon.css",

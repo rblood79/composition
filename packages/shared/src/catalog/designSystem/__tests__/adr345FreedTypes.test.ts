@@ -36,6 +36,12 @@ const FREED = [
   "ToggleButtonGroup",
   "TextField",
   "NumberField",
+  "Badge",
+  "Switch",
+  "Radio",
+  "RadioGroup",
+  "Checkbox",
+  "CheckboxGroup",
 ] as const;
 // (TextField · TextArea share a DOM root class — a set replaces them together, V9.)
 const WITH_PARTNERS = [...FREED, "TextArea"];
@@ -86,8 +92,16 @@ describe("ADR-345 2e-2 — freed types", () => {
     //  on the type's nodes — `manualScope.ts`; the bundle is one text, so the sheets' container-owned
     //  patterns are applied sheet by sheet over the files the bundle inlines)
     const painted = new Set<string>();
-    for (const file of fs.readdirSync(STYLES).filter((f) => f.endsWith(".css")))
-      for (const name of manualSheetPaintedNames(read(file), file))
+    // (the sheets `index.css` imports — a Builder-panel sheet outside the bundle, as `ComponentList.css`,
+    //  is no manual layer of the set)
+    const imported = [...read("index.css").matchAll(/@import\s+"([^"]+)"/g)]
+      .map((match) => match[1]!)
+      .filter((file) => !file.includes("generated/"));
+    for (const file of imported)
+      for (const name of manualSheetPaintedNames(
+        read(file),
+        path.basename(file),
+      ))
         painted.add(name);
     expect(manual.length).toBeGreaterThan(0);
     for (const type of WITH_PARTNERS)
@@ -126,5 +140,33 @@ describe("ADR-345 2e-2 — freed types", () => {
       (part) => part.size === "M",
     );
     expect(corner?.visual).toEqual({ radius: "7px" });
+  });
+  it("the Canvas follows the set — a group's item row height and a Switch's text size come from the active rule", () => {
+    type Sized = { sizes: Record<string, Record<string, unknown>> };
+    const radio = json(table.Radio) as unknown as Sized;
+    (radio.sizes.M!.indicator as { boxSize: unknown }).boxSize = 41;
+    const checkbox = json(table.Checkbox) as unknown as Sized;
+    (checkbox.sizes.M!.indicator as { boxSize: unknown }).boxSize = 43;
+    const toggle = json(table.Switch) as unknown as Sized;
+    toggle.sizes.M!.fontSize = "{typography.text-lg}";
+    const result = hydrateDesignSystem({
+      id: "toggle-follow-probe",
+      name: "Toggle follow probe",
+      tokens: json(SPECTRUM2_DESIGN_SYSTEM.tokens),
+      rules: { Radio: radio, Checkbox: checkbox, Switch: toggle },
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.rejections));
+    const part = (owner: string, child: string) =>
+      manualBoxRule(owner)?.parts?.find(
+        (entry) => entry.childType === child && entry.size === "M",
+      )?.visual;
+    expect(part("RadioGroup", "Radio")).toEqual({
+      minHeight: "{size.height-sm.M}",
+    });
+    expect(part("Switch", "Label")?.fontSize).toBe("{typography.text-sm}");
+    setActiveDesignSystem(result.set);
+    expect(part("RadioGroup", "Radio")).toEqual({ minHeight: 41 });
+    expect(part("CheckboxGroup", "Checkbox")).toEqual({ minHeight: 43 });
+    expect(part("Switch", "Label")?.fontSize).toBe("{typography.text-lg}");
   });
 });

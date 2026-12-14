@@ -30,6 +30,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-full);
+  line-height: var(--catalog-token-text-sm--line-height);
   gap: var(--catalog-token-switch-gap-M, calc(var(--catalog-token-text-sm) * 10 / 14));
 }
 
@@ -78,6 +79,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-xs);
   border-radius: var(--catalog-token-radius-full);
+  line-height: var(--catalog-token-text-xs--line-height);
   gap: var(--catalog-token-switch-gap-S, calc(var(--catalog-token-text-xs) * 10 / 14));
 }
 
@@ -86,6 +88,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-full);
+  line-height: var(--catalog-token-text-sm--line-height);
   gap: var(--catalog-token-switch-gap-M, calc(var(--catalog-token-text-sm) * 10 / 14));
 }
 
@@ -94,6 +97,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
   border-radius: var(--catalog-token-radius-full);
+  line-height: var(--catalog-token-text-base--line-height);
   gap: var(--catalog-token-switch-gap-L, calc(var(--catalog-token-text-base) * 10 / 14));
 }
 
@@ -102,11 +106,22 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-lg);
   border-radius: var(--catalog-token-radius-full);
+  line-height: var(--catalog-token-text-lg--line-height);
   gap: var(--catalog-token-switch-gap-XL, calc(var(--catalog-token-text-lg) * 10 / 14));
 }
 
 .react-aria-Switch.react-aria-Switch:where([data-disabled]) {
   cursor: not-allowed;
+}
+
+.react-aria-Switch.react-aria-Switch {
+  forced-color-adjust: none;
+}
+
+@media (forced-colors: active) {
+.react-aria-Switch.react-aria-Switch {
+  forced-color-adjust: auto;
+}
 }
 
 .react-aria-Switch.react-aria-Switch .react-aria-SwitchButton {
@@ -369,6 +384,20 @@
     width: calc(var(--catalog-token-size-height-sm-XL) - 6px);
     height: calc(var(--catalog-token-size-height-sm-XL) - 6px);
     translate: calc(calc(var(--catalog-token-text-lg) * 26 / 14) - var(--catalog-token-size-height-sm-XL) - 1px) 0;
+  }
+
+  .react-aria-Switch .react-aria-SwitchButton .indicator {
+    display: flex;
+    align-items: center;
+    border-style: solid;
+    border-width: var(--border-width-thick);
+    transition: all 200ms;
+  }
+
+  .react-aria-Switch .react-aria-SwitchButton .indicator::before {
+    content: "";
+    display: block;
+    transition: all 200ms;
   }
 
 
