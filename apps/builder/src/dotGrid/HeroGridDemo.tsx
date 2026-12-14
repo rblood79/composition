@@ -6,14 +6,15 @@ import {
   ToggleButtonGroup,
 } from "@composition/shared/components";
 import { InteractiveGrid } from "./InteractiveGrid";
+import { GRID_MODES, type GridMode } from "./gridMotion";
 
 import "./HeroGridDemo.css";
 
-const modes = [
-  { id: "dots", label: "Dots", icon: Grip },
-  { id: "lines", label: "Lines", icon: Menu },
-  { id: "mesh", label: "Mesh", icon: Grid3x3 },
-] as const;
+const MODE_META: Record<GridMode, { label: string; icon: typeof Grip }> = {
+  dots: { label: "Dots", icon: Grip },
+  lines: { label: "Lines", icon: Menu },
+  mesh: { label: "Mesh", icon: Grid3x3 },
+};
 
 export function HeroGridDemo() {
   const mode = useUiStore((s) => s.gridMode);
@@ -30,16 +31,19 @@ export function HeroGridDemo() {
           disallowEmptySelection
           selectedKeys={[mode]}
           onSelectionChange={(keys) => {
-            const selected = modes.find((item) => keys.has(item.id));
-            if (selected) setMode(selected.id);
+            const selected = GRID_MODES.find((id) => keys.has(id));
+            if (selected) setMode(selected);
           }}
         >
-          {modes.map(({ id, label, icon: Icon }) => (
-            <ToggleButton key={id} id={id}>
-              <Icon size={15} aria-hidden />
-              {label}
-            </ToggleButton>
-          ))}
+          {GRID_MODES.map((id) => {
+            const { label, icon: Icon } = MODE_META[id];
+            return (
+              <ToggleButton key={id} id={id}>
+                <Icon size={15} aria-hidden />
+                {label}
+              </ToggleButton>
+            );
+          })}
         </ToggleButtonGroup>
         <Slider
           label="Strength"

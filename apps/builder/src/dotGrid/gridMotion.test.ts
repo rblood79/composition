@@ -53,7 +53,7 @@ describe("dot grid motion in CSS pixels", () => {
     expect(strength[0]).toBeGreaterThan(strength[1]);
     expect(strength[1]).toBeGreaterThan(strength[2]);
     expect(dashboard.glowStrength).toBeLessThan(hero.glowStrength);
-    expect(builder.ambient).toBe(false);
+    expect(builder.waveStrength).toBe(0);
     expect(builder.waveStrength).toBe(0);
   });
   it.each([hero, dashboard, builder])(

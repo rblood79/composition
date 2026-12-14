@@ -3,10 +3,11 @@ import {
   projectPoint,
   gridStrength,
   GRID_PRESETS,
+  type GridMetrics,
+  type GridSettings,
   type GridVariant,
 } from "./gridMotion";
 import { paintDot } from "./InteractiveDotGrid";
-import type { GridMetrics, GridSettings } from "./InteractiveGrid";
 
 export function mountGrid(
   canvas: HTMLCanvasElement,
@@ -23,9 +24,10 @@ export function mountGrid(
   const preset = GRID_PRESETS[variant];
   const point = { x: 0, y: 0, intensity: 0 };
   let previousRow = new Float32Array(0);
-  const hero = variant === "hero";
+  const hero = preset.fullBleed;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let rect: DOMRect;
+  let scrolled = false;
   let visible = true,
     focused = true;
   let raf = 0,
@@ -61,12 +63,17 @@ export function mountGrid(
     if (width) context.clearRect(left - 1, top - 1, width + 2, height + 2);
     width = 0;
   }
-  function stop() {
-    if (!raf && !width && !active && !ambientTimer) return;
+  // 예약된 프레임과 타이머만 멈춘다. 그려 둔 패치와 모션 상태는 건드리지 않는다.
+  function halt() {
     cancelAnimationFrame(raf);
     clearTimeout(idle);
     clearTimeout(ambientTimer);
-    raf = last = amount = ambientTimer = 0;
+    raf = ambientTimer = last = 0;
+  }
+  function stop() {
+    if (!raf && !width && !active && !ambientTimer) return;
+    halt();
+    amount = 0;
     active = false;
     clear();
   }
@@ -91,11 +98,18 @@ export function mountGrid(
     surface = getComputedStyle(host).backgroundColor;
     if (hero || amount) schedule();
   }
+  let appliedDpr = 0;
   function resize() {
     rect = host.getBoundingClientRect();
+    scrolled = false;
     const dpr = Math.min(devicePixelRatio, 2);
-    canvas.width = Math.ceil(rect.width * dpr);
-    canvas.height = Math.ceil(rect.height * dpr);
+    const w = Math.ceil(rect.width * dpr);
+    const h = Math.ceil(rect.height * dpr);
+    // 같은 크기를 다시 대입해도 비트맵이 다시 할당되므로 바뀐 경우에만 쓴다.
+    if (w === canvas.width && h === canvas.height && dpr === appliedDpr) return;
+    appliedDpr = dpr;
+    canvas.width = w;
+    canvas.height = h;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     restart();
   }
@@ -130,7 +144,7 @@ export function mountGrid(
     context.fillStyle = surface;
     context.fillRect(left, top, width, height);
     const phase = now * 0.00065;
-    const wave = preset.ambient
+    const wave = preset.waveStrength
       ? preset.waveStrength * (hero ? strength : 1)
       : 0;
     const lines = mode !== "dots";
@@ -219,7 +233,7 @@ export function mountGrid(
     }
     if (amount !== (active ? 1 : 0) || x !== targetX || y !== targetY)
       schedule();
-    else if (preset.ambient && (hero || active))
+    else if (preset.waveStrength > 0 && (hero || active))
       ambientTimer = window.setTimeout(schedule, 40);
   }
 
@@ -234,6 +248,10 @@ export function mountGrid(
     if (event.pointerType !== "mouse" || grid.gap < 4 || blocked?.(event)) {
       restart();
       return;
+    }
+    if (scrolled) {
+      rect = host.getBoundingClientRect();
+      scrolled = false;
     }
     if (!allowed()) return;
     targetX = event.clientX - rect.left;
@@ -258,10 +276,7 @@ export function mountGrid(
     "pointerdown",
     () => {
       pressed = true;
-      cancelAnimationFrame(raf);
-      clearTimeout(idle);
-      clearTimeout(ambientTimer);
-      raf = ambientTimer = last = 0;
+      halt();
     },
     { ...options, capture: true },
   );
@@ -303,7 +318,7 @@ export function mountGrid(
   window.addEventListener(
     "scroll",
     () => {
-      rect = host.getBoundingClientRect();
+      scrolled = true;
     },
     options,
   );

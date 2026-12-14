@@ -1,19 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import type { GridMode, GridVariant } from "./gridMotion";
+import type { GridMetrics, GridSettings, GridVariant } from "./gridMotion";
 import type { mountGrid } from "./gridCanvas";
 import "./InteractiveDotGrid.css";
-
-export interface GridMetrics {
-  gap: number;
-  dotSize: number;
-  left: number;
-  top: number;
-}
-
-export interface GridSettings {
-  mode?: GridMode;
-  strength?: number;
-}
 
 interface GridProps extends GridSettings {
   variant: GridVariant;
@@ -24,6 +12,19 @@ interface GridProps extends GridSettings {
     blocked: (event: PointerEvent) => boolean;
     dispose: () => void;
   };
+}
+
+function get2d(canvas: HTMLCanvasElement) {
+  if (
+    typeof ResizeObserver === "undefined" ||
+    typeof matchMedia === "undefined"
+  )
+    return null;
+  try {
+    return canvas.getContext("2d");
+  } catch {
+    return null; // 2D 컨텍스트를 차단한 브라우저
+  }
 }
 
 export function InteractiveGrid({
@@ -51,19 +52,8 @@ export function InteractiveGrid({
       renderer.current?.reset(metrics);
     });
     // 정적 CSS 타일은 Canvas 초기화 여부와 무관하게 카메라를 따라간다.
-    let ctx: CanvasRenderingContext2D | null = null;
-    if (
-      typeof ResizeObserver !== "undefined" &&
-      typeof matchMedia !== "undefined"
-    ) {
-      try {
-        ctx = canvas.getContext("2d");
-      } catch {
-        /* 2D 컨텍스트를 차단한 브라우저 */
-      }
-    }
+    const context = get2d(canvas);
     let disposed = false;
-    const context = ctx;
     if (context) {
       void import("./gridCanvas").then(
         ({ mountGrid }) => {

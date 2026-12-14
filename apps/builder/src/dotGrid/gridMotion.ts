@@ -5,9 +5,9 @@ export const GRID_PRESETS = {
     sigma: 120,
     maxDisplacement: 28,
     waveStrength: 1,
+    fullBleed: true,
     glowStrength: 1,
     recoveryMs: 650,
-    ambient: true,
   },
   dashboard: {
     radius: 200,
@@ -15,9 +15,9 @@ export const GRID_PRESETS = {
     sigma: 95,
     maxDisplacement: 14,
     waveStrength: 0.3,
+    fullBleed: false,
     glowStrength: 0.6,
     recoveryMs: 450,
-    ambient: true,
   },
   builder: {
     radius: 120,
@@ -25,9 +25,9 @@ export const GRID_PRESETS = {
     sigma: 60,
     maxDisplacement: 3,
     waveStrength: 0,
+    fullBleed: false,
     glowStrength: 0.25,
     recoveryMs: 250,
-    ambient: false,
   },
 } as const;
 
@@ -72,7 +72,20 @@ export function approach(
   return Math.abs(rest) < 0.001 ? target : target + rest;
 }
 
-export type GridMode = "dots" | "lines" | "mesh";
+export const GRID_MODES = ["dots", "lines", "mesh"] as const;
+export type GridMode = (typeof GRID_MODES)[number];
+
+export interface GridMetrics {
+  gap: number;
+  dotSize: number;
+  left: number;
+  top: number;
+}
+
+export interface GridSettings {
+  mode?: GridMode;
+  strength?: number;
+}
 
 export interface GridPoint {
   x: number;
@@ -80,9 +93,13 @@ export interface GridPoint {
   intensity: number;
 }
 
-// Strength는 화면별 상한에 대한 백분율이다. Builder의 편집 한계도 유지한다.
+// Strength는 화면별 상한에 대한 백분율(0..100)이다. 유한하지 않은 값은 100으로 본다.
+export function clampGridStrength(value: number) {
+  return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 100;
+}
+
 export function gridStrength(value: number) {
-  return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) / 100 : 1;
+  return clampGridStrength(value) / 100;
 }
 
 // 모든 모드가 같은 원점과 변위를 사용한다. out은 한 프레임의 모든 꼭짓점에서 재사용한다.
@@ -104,7 +121,7 @@ export function projectPoint(
   const ripple =
     wave &&
     wave *
-      (preset === GRID_PRESETS.hero ? 1 : out.intensity) *
+      (preset.fullBleed ? 1 : out.intensity) *
       Math.sin(ox * 0.012 + oy * 0.007 + phase + Math.sin(oy * 0.018 - phase));
   const offsetX = dx * k + ripple;
   const offsetY = dy * k + ripple * 0.8;

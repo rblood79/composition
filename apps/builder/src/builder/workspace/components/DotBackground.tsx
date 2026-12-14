@@ -1,10 +1,7 @@
 import { useUiStore } from "../../../stores/uiStore";
 import { useCallback } from "react";
-import {
-  InteractiveGrid,
-  type GridMetrics,
-  type GridSettings,
-} from "../../../dotGrid/InteractiveGrid";
+import { InteractiveGrid } from "../../../dotGrid/InteractiveGrid";
+import type { GridMetrics } from "../../../dotGrid/gridMotion";
 import type { CatalogWorkspace } from "../../catalogRuntime/workspace";
 import type { CanvasGestureSession } from "../canvas/interaction/canvasGestureSession";
 import { getViewportController } from "../canvas/viewport/ViewportController";
@@ -18,19 +15,14 @@ import {
   calculateDotBackgroundMetrics,
 } from "./dotBackgroundMetrics";
 
-interface Props extends GridSettings {
+interface Props {
   gestureSession?: CanvasGestureSession;
   session?: CatalogWorkspace["session"];
 }
 
-export function DotBackground({
-  gestureSession,
-  session,
-  mode,
-  strength,
-}: Props) {
-  const sharedMode = useUiStore((s) => s.gridMode);
-  const sharedStrength = useUiStore((s) => s.gridStrength);
+export function DotBackground({ gestureSession, session }: Props) {
+  const mode = useUiStore((s) => s.gridMode);
+  const strength = useUiStore((s) => s.gridStrength);
   const connect = useCallback(
     (base: HTMLElement, update: (metrics?: GridMetrics) => void) => {
       let timer = 0;
@@ -97,8 +89,8 @@ export function DotBackground({
   return (
     <InteractiveGrid
       variant="builder"
-      mode={mode ?? sharedMode}
-      strength={strength ?? sharedStrength}
+      mode={mode}
+      strength={strength}
       connect={connect}
     />
   );

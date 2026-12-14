@@ -23,9 +23,7 @@
     height: 100%;
     border-color: var(--accent);
   }
-}
 
-@layer builder-system {
   .dot-background[data-grid-mode="lines"],
   .dot-background[data-grid-mode="mesh"] {
     --grid-stroke:

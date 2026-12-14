@@ -12,7 +12,7 @@
  * @since 2024-12-29
  */
 
-import type { GridMode } from "../dotGrid/gridMotion";
+import { clampGridStrength, type GridMode } from "../dotGrid/gridMotion";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ToastPlacement } from "../../../../packages/shared/src/components/Toast";
@@ -76,11 +76,7 @@ export const useUiStore = create<UiState>()(
 
       setGridMode: (gridMode) => set({ gridMode }),
       setGridStrength: (value) =>
-        set({
-          gridStrength: Number.isFinite(value)
-            ? Math.max(0, Math.min(100, value))
-            : 100,
-        }),
+        set({ gridStrength: clampGridStrength(value) }),
       // Actions
       setThemeMode: (mode: ThemeMode) => {
         set({ themeMode: mode });
