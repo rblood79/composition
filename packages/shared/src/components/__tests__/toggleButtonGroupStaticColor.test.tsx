@@ -11,7 +11,7 @@ import { ToggleButtonGroup } from "../ToggleButtonGroup";
  * RSP S2 ActionButtonGroup 은 staticColor 를 **자식 상속**으로 정의한다 (그룹 자체 fill 은
  * transparent). 계약:
  *   - 그룹이 자기 `data-static-color` 를 내보낸다 (indicator 모드 트랙 wash CSS 의 gate).
- *   - 자식 ToggleButton 이 그룹 값을 받아 `data-static-color` 로 emit → 수동 ToggleButton.css
+ *   - 자식 ToggleButton 이 그룹 값을 받아 `data-static-color` 로 emit → catalog rule 의
  *     흑백 스킴 적용.
  *   - 그룹이 값을 주면 그룹 값이 이긴다 — S2 1.8.2 `ToggleButton.tsx` 는 그룹 context 가 있으면
  *     `staticColor = props.staticColor` 를 context 구조 분해의 기본값으로만 쓴다 (`3ca03f661`

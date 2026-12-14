@@ -34,11 +34,6 @@ const REMAINING: Readonly<Record<string, { count: number; reason: string }>> = {
     reason:
       "앱 토스트 region (`catalog-toast*` — rule class 가 아닌 런타임 요소)",
   },
-  "ToggleButtonGroup.css": {
-    count: 2,
-    reason:
-      "indicator 의 static 비선택 글자 (`:not([data-selected])` — 트리는 「선택이면 값 없음」 을 적지 못한다)",
-  },
 };
 
 function importedSheets(): string[] {

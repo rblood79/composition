@@ -16,8 +16,7 @@ import {
   ToggleButtonGroupIndicatorContext,
   ToggleButtonGroupMembershipContext,
 } from "./ToggleButtonGroupContext";
-// CSS: styles/generated/ToggleButtonGroup.css + styles/ToggleButtonGroup.css (staticColor × indicator 조합
-// 전용 수동 — ToggleButton.css 동형). 기본(segmented) 모드는 자식 ToggleButton 의 수동 CSS 가 담당한다.
+// CSS: styles/generated/ToggleButtonGroup.css (catalog rule 에서 생성 — 수동 시트 없음, ADR-345 2e-2).
 // Preview · Publish 번들 (styles/index.css) 이 싣는다 — 빌더 문서는 싣지 않는다 (ADR-305).
 import { useComponentStrings } from "../i18n";
 
@@ -55,7 +54,7 @@ export interface ToggleButtonGroupExtendedProps extends ToggleButtonGroupProps {
   staticColor?: StaticColor;
   /**
    * S2 isJustified — 버튼들이 그룹 폭을 같은 몫으로 나눈다 (시트의 `[data-justified]` 가
-   * 각 버튼에 flex-grow 1 · flex-basis 0, ToggleButtonGroup.css).
+   * 각 버튼에 flex-grow 1 · flex-basis 0).
    * @default false
    */
   isJustified?: boolean;

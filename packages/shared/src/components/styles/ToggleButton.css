@@ -1,7 +1,0 @@
-/**
- * ToggleButton — 수동 CSS 없음 (ADR-345 Phase 2 · 2e-2).
- *
- * 이 type 의 모양은 catalog rule 이 정본이다. 옛 수동 선언은 catalog 노드에 닿지 않는 값이었다
- * (Builder 자체 칠 변수 · rule 이 이미 내는 값) — 기준선 대조에서 렌더 결과가 같음을 확인하고 지웠다.
- * 파일은 원본 삭제 승인 전까지 남는다 (index.css 의 import 도 같다).
- */

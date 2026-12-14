@@ -49,8 +49,6 @@
 @import "./generated/SegmentedControlItem.css";
 @import "./generated/SelectBoxGroup.css";
 @import "./generated/SelectBox.css";
-@import "./ToggleButton.css";
-@import "./ToggleButtonGroup.css";
 @import "./Checkbox.css";
 @import "./Radio.css";
 @import "./generated/FileTrigger.css";
