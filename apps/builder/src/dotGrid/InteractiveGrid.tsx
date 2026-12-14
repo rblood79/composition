@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useUiStore } from "../stores/uiStore";
 import type { GridMetrics, GridVariant } from "./gridMotion";
 import type { mountGrid } from "./gridCanvas";
-import "./InteractiveDotGrid.css";
+import "./InteractiveGrid.css";
 
 // 호스트(카메라)가 Grid에 넘기는 조작. 격자 간격이 바뀌면 setMetrics, 움직임만 끊으려면 cancel.
 export interface GridControls {
