@@ -27,6 +27,7 @@ import type {
 } from "../document/types";
 import type { CatalogCommand } from "./compose";
 import { CommandDraft, definitionTypeName, fail, sameAddress } from "./context";
+import { designSystemAvailability } from "../designSystem/registry";
 import { BODY_DEFINITION, isLayoutDefinition } from "../../domain/predicates";
 import type { NewId } from "./materialize";
 import { removeWithReferrers, subtree } from "./structure";
@@ -873,17 +874,50 @@ export const renameDefinition =
 
 // ── Themes and tokens ─────────────────────────────────────────────────────
 
-export const createTheme =
-  (input: {
-    theme: ThemeEntry;
-    tokens?: readonly TokenEntry[];
-    activate?: boolean;
-    label?: string;
-  }): CatalogCommand =>
+/**
+ * ADR-345 (2d): the preset a theme is written with — `designSystem` names a set this document has
+ * prepared (its checks passed · its library built), else the command is refused with the reason;
+ * the default id is not written (absent = the default set).
+ */
+function withThemeDesignSystem(preset: ThemePreset, at: string): ThemePreset {
+  if (!Object.hasOwn(preset, "designSystem")) return preset;
+  const { designSystem, ...rest } = preset;
+  const availability = designSystemAvailability(designSystem ?? undefined);
+  if (availability === "default") return rest;
+  if (availability === "missing")
+    return fail("UNKNOWN_DESIGN_SYSTEM", `${at}: ${designSystem}`);
+  if (availability !== "prepared")
+    return fail("DESIGN_SYSTEM_NOT_PREPARED", `${at}: ${designSystem}`);
+  return { ...rest, designSystem };
+}
+
+type CreateThemeInput = {
+  theme: ThemeEntry;
+  tokens?: readonly TokenEntry[];
+  activate?: boolean;
+  label?: string;
+};
+
+export const createTheme = (input: CreateThemeInput): CatalogCommand =>
+  addTheme(input, true);
+
+/**
+ * (`chooses`: the theme names its set here — a copy carries its source's `designSystem` as it is,
+ *  a set this Builder does not have included, as a color edit on that theme does.)
+ */
+const addTheme =
+  (input: CreateThemeInput, chooses: boolean): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
     for (const token of input.tokens ?? []) draft.create(token);
-    draft.create(input.theme);
+    draft.create(
+      chooses
+        ? {
+            ...input.theme,
+            preset: withThemeDesignSystem(input.theme.preset, input.theme.id),
+          }
+        : input.theme,
+    );
     const project = draft.project();
     draft.write({
       ...project,
@@ -915,17 +949,20 @@ export const duplicateTheme =
       if (token?.kind !== "token") return fail("DANGLING_TOKEN", id);
       return { ...structuredClone(token), id: input.newId("token") };
     });
-    return createTheme({
-      theme: {
-        ...structuredClone(theme),
-        id: input.newId("theme"),
-        name: input.name,
-        tokenIds: tokens.map((token) => token.id),
+    return addTheme(
+      {
+        theme: {
+          ...structuredClone(theme),
+          id: input.newId("theme"),
+          name: input.name,
+          tokenIds: tokens.map((token) => token.id),
+        },
+        tokens,
+        activate: input.activate,
+        label: input.label ?? "Duplicate theme",
       },
-      tokens,
-      activate: input.activate,
-      label: input.label ?? "Duplicate theme",
-    })(reader);
+      false,
+    )(reader);
   };
 
 export const removeTheme =
@@ -961,7 +998,12 @@ export const updateTheme =
     id: EntryId<"theme">;
     name?: string;
     /** (`colorModel` 은 생성 · 복제 때만 정해진다 — ADR-344. 값이 없어도 키가 있으면 거절한다.) */
-    preset?: Partial<Omit<ThemePreset, "colorModel">>;
+    /** (`designSystem: null` · the default id = the default set — ADR-345.) */
+    preset?: Partial<
+      Omit<ThemePreset, "colorModel" | "designSystem"> & {
+        designSystem: string | null;
+      }
+    >;
     label?: string;
   }): CatalogCommand =>
   (reader) => {
@@ -970,7 +1012,11 @@ export const updateTheme =
     if (theme?.kind !== "theme") return fail("DANGLING_THEME", input.id);
     if (input.preset && Object.hasOwn(input.preset, "colorModel"))
       return fail("THEME_COLOR_MODEL_FIXED", input.id);
-    const preset = { ...theme.preset, ...input.preset };
+    const merged = { ...theme.preset, ...input.preset };
+    const preset =
+      input.preset && Object.hasOwn(input.preset, "designSystem")
+        ? withThemeDesignSystem(merged as ThemePreset, input.id)
+        : (merged as ThemePreset);
     if (
       preset.suggestedPalette === null ||
       (input.preset?.suggestedPalette === undefined &&

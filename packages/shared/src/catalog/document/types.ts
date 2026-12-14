@@ -270,9 +270,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 103 — ADR-341 Phase 1: 데이터 필드 의미 정의 — `CollectionEntry.titleField` 와 필드의 `options` ·
  *      `numberFormat` · `unit` · `aggregate` · `role` · `visibility` · `filterable` · `titleField`
  *      (닫힌 키 목록 두 곳이 넓어진다). 옛 102 문서는 변환 없이 거절한다.
+ * 104 — ADR-345 Phase 2 (2d): 테마 preset 의 `designSystem` (디자인 시스템 한 벌의 id — 부재 = 기본
+ *      한 벌, 기본 id 는 쓰지 않는다. 문서 검증은 모양만, 모르는 id 는 명령이 거절하고 읽는 쪽은 기본으로
+ *      그린다). 옛 103 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 103 as const;
+export const LIBRARY_CONTRACT_VERSION = 104 as const;
 
 export type EntryKind =
   | "project"
@@ -512,6 +515,11 @@ export type ThemePreset = {
   suggestedPalette?: AppliedThemePalette | null;
   /** ADR-344 — 부재 = ADR-302. 생성 · 복제 때만 정해지고 patch 로 바꾸지 않는다. */
   colorModel?: ThemeColorModel;
+  /**
+   * ADR-345 — 이 테마가 그리는 디자인 시스템 한 벌의 id. 부재 = 기본 한 벌 (`spectrum2` 는 쓰지 않는다).
+   * 문서 검증은 모양만 본다 — 모르는 id 는 명령이 거절하고, 읽는 쪽은 기본 한 벌로 그린다.
+   */
+  designSystem?: string;
   tint:
     | "red"
     | "orange"

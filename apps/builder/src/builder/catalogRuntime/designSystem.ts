@@ -2,6 +2,10 @@ import { setDesignSystemBundleCss } from "../../../../../packages/shared/src/cat
 import type { DesignSystemRejection } from "../../../../../packages/shared/src/catalog/designSystem/validate";
 import { prepareDesignSystemLibrary } from "../../../../../packages/shared/src/catalog/designSystem/library";
 import { registerDesignSystem } from "../../../../../packages/shared/src/catalog/designSystem/register";
+import {
+  designSystemById,
+  markDesignSystemRefused,
+} from "../../../../../packages/shared/src/catalog/designSystem/registry";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../../../../../packages/shared/src/catalog/designSystem/spectrum2";
 import type { ActiveDesignSystem } from "../../../../../packages/shared/src/catalog/designSystem/types";
 
@@ -154,8 +158,12 @@ export function prepareBuilderDesignSystem(
     for (const listener of [...listeners]) listener(prepared);
     return prepared;
   })();
-  // (A refused set may be fixed and registered again under a new revision.)
-  running.catch(() => preparing.delete(set));
+  // (A refused set may be fixed and registered again under a new revision. A refused revision is
+  //  drawn with the default set where a document names it — 2d.)
+  running.catch((error: unknown) => {
+    preparing.delete(set);
+    if (error instanceof DesignSystemRefusedError) markDesignSystemRefused(set);
+  });
   preparing.set(set, running);
   return running;
 }
@@ -174,6 +182,23 @@ export async function registerBuilderDesignSystem(
       registered.rejections,
     );
   return (await prepareBuilderDesignSystem(registered.set, definition)).set;
+}
+
+/**
+ * ADR-345 (2d): wait for the set `id` names to settle (prepared · refused) when the Builder is
+ * preparing it — a project opens after its theme's set is ready, so its first frame is its own set
+ * (a refused or unknown id opens with the default set and a notice).
+ */
+export async function builderDesignSystemSettled(
+  id: string | undefined,
+): Promise<void> {
+  const set = id === undefined ? undefined : designSystemById(id);
+  const running = set && preparing.get(set);
+  if (running)
+    await running.then(
+      () => undefined,
+      () => undefined,
+    );
 }
 
 /** The sets prepared so far (the Preview channel sends them before a snapshot). */

@@ -746,6 +746,9 @@ const catalog: TranslationKeys = {
     pageNameEmpty: "A page needs a name",
     pageParentNotAllowed:
       "That page cannot be the parent — itself, one of its sub pages, Home's or too deep",
+    designSystemUnknown: "This Builder does not have that design system",
+    designSystemNotPrepared:
+      "That design system is not ready yet — its checks have not passed or it is still being prepared",
     bodyLocked: "This can't be done to the page body",
     systemOriginLocked:
       "Library components can't be deleted, ungrouped, or detached",
@@ -4557,6 +4560,8 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "theme.designSystemMissing": (args) =>
+    `This theme's design system "${String(args?.id ?? "")}" is not available here — it is drawn with Spectrum 2`,
   "datatable.apiQueryWarnPERIOD": (args) =>
     `This endpoint cannot carry the period condition (no time zone declared, or not the one as-of parameter): every row is loaded (up to ${String(args?.cap ?? "")}) and judged here by this device's clock`,
   "dataView.periodValid": (args) =>

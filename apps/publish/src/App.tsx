@@ -13,7 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { prepareDesignSystemLibrary } from "../../../packages/shared/src/catalog/designSystem/library";
-import { catalogDocumentDesignSystem } from "../../../packages/shared/src/catalog/runtime/theme";
+import { catalogDocumentDesignSystemId } from "../../../packages/shared/src/catalog/runtime/theme";
 import type { CatalogPreviewSession } from "../../../packages/shared/src/catalog/runtime/catalogPreviewSession";
 import { useCatalogDocumentHead } from "../../../packages/shared/src/catalog/runtime/documentHead";
 import {
@@ -223,15 +223,14 @@ export function App() {
           project.dispose();
           return;
         }
-        // ADR-345 2c — the theme's design system set before the session draws it (the session's
-        //   theme install switches the graph to that set's library).
-        await prepareDesignSystemLibrary(
-          catalogDocumentDesignSystem(project.document),
-        );
-        if (own !== lifecycle.current.generation) {
-          project.dispose();
-          return;
-        }
+        // ADR-345 2d — a published site draws the default set until a set's bundle ships with it
+        //   (Phase 4): this app registers no set, so a theme naming one is drawn with the default
+        //   (its library is the one above — no wait, no pending state).
+        const namedSet = catalogDocumentDesignSystemId(project.document);
+        if (namedSet)
+          console.warn(
+            `[publish] the theme names design system "${namedSet}" — drawn with the default set until a set ships with the site`,
+          );
         const next = createPublishedSession(project, library);
         const fontCss = project.extras.fontRegistry
           ? buildRegistryFontFaceCss(

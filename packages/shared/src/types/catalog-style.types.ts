@@ -29,6 +29,8 @@ export interface ThemeSnapshot {
   suggestedPalette?: AppliedThemePalette | null;
   /** ADR-344 — 부재 = ADR-302 (`ThemeColorModel`). */
   colorModel?: ThemeColorModel;
+  /** ADR-345 — 디자인 시스템 한 벌의 id. 부재 = 기본 한 벌. */
+  designSystem?: string;
   /** 향후 확장: per-element theme override, custom token map 등 */
   customTokens?: Record<string, string>;
 }

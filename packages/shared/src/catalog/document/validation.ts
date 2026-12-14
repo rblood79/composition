@@ -1,5 +1,6 @@
 import { isAppliedThemePalette } from "../../theme/appliedThemePalette";
 import { isThemeColorModel } from "../../types/catalog-style.types";
+import { DEFAULT_DESIGN_SYSTEM_ID } from "../designSystem/defaultId";
 import { catalogPropValueFits, scalarFitsType } from "./valueType";
 import {
   catalogFilterDoConditionFits,
@@ -2534,9 +2535,23 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
       const preset = object(item.preset, "entry.preset");
       exact(
         preset,
-        [...Object.keys(presetValues), "suggestedPalette", "colorModel"],
+        [
+          ...Object.keys(presetValues),
+          "suggestedPalette",
+          "colorModel",
+          "designSystem",
+        ],
         "entry.preset",
       );
+      // ADR-345 — 모양만 (비지 않은 글자, 기본 id 는 부재로). 모르는 id 는 명령이 거절한다: Preview 는
+      //   한 벌을 받기 전에 문서를 검증하고 Publish 는 한 벌을 받지 않는다 — 읽는 쪽은 기본으로 그린다.
+      if (
+        Object.hasOwn(preset, "designSystem") &&
+        (typeof preset.designSystem !== "string" ||
+          !preset.designSystem ||
+          preset.designSystem === DEFAULT_DESIGN_SYSTEM_ID)
+      )
+        invalid("INVALID_THEME_PRESET", "entry.preset.designSystem");
       // ADR-344 — 키가 있다면 알려진 세대의 글자만 (null · 오타 · 미지원 값을 기존 모델로 보지 않는다).
       if (
         Object.hasOwn(preset, "colorModel") &&

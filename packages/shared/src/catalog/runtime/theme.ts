@@ -29,7 +29,11 @@ import {
   installDesignSystemTheme,
 } from "./designSystemInstall";
 import { libraryDesignSystem } from "../designSystem/library";
-import { designSystemById } from "../designSystem/registry";
+import {
+  defaultDesignSystem,
+  designSystemAvailability,
+  designSystemById,
+} from "../designSystem/registry";
 import type { ActiveDesignSystem } from "../designSystem/types";
 
 /** The preset of a theme the Themes panel creates (the old default theme's). */
@@ -104,6 +108,9 @@ export function catalogThemeDefinition(
         suggestedPalette: theme.preset.suggestedPalette,
       }),
       ...(theme.preset.colorModel && { colorModel: theme.preset.colorModel }),
+      ...(theme.preset.designSystem && {
+        designSystem: theme.preset.designSystem,
+      }),
     },
     tokens: tokensOf(graph, theme.tokenIds),
   };
@@ -188,26 +195,59 @@ export interface CatalogThemeState {
    * The Builder refuses such a theme instead (`catalogBuilderThemeState`).
    */
   designSystemPending?: ActiveDesignSystem;
+  /**
+   * ADR-345 (2d): the id the theme names when this document does not have that set (not
+   * registered · refused) — the theme is drawn with the default set (the Builder tells the user).
+   */
+  designSystemMissing?: string;
+}
+
+/** ADR-345 (2d): the design system id the project's theme names (absent = the default set). */
+export function catalogThemeDesignSystemId(
+  graph: CatalogGraph,
+): string | undefined {
+  return catalogActiveTheme(graph)?.preset.designSystem;
+}
+
+/** The set a theme naming `id` is drawn with: `refused` · `missing` → the default set (never asserted). */
+function designSystemNamed(id: string | undefined): ActiveDesignSystem {
+  const availability = designSystemAvailability(id);
+  return (
+    (availability === "refused" || availability === "missing"
+      ? undefined
+      : designSystemById(id)) ?? defaultDesignSystem()
+  );
 }
 
 /**
- * ADR-345: the design system set the project's theme names. Phase 2 (2c) has no theme field yet
- * (2d) — every theme names the default set.
+ * ADR-345: the design system set the project's theme names — a set this document does not have
+ * (not registered · refused) is the default set; `catalogThemeState` says which id it stands for.
  */
 export function catalogThemeDesignSystem(
-  _graph: CatalogGraph,
+  graph: CatalogGraph,
 ): ActiveDesignSystem {
-  return designSystemById(undefined)!;
+  return designSystemNamed(catalogThemeDesignSystemId(graph));
 }
 
 /**
- * `catalogThemeDesignSystem` of a stored document before it is opened (Publish prepares the set's
- * library first — a site's first paint is its own set). Every theme names the default set until 2d.
+ * `catalogThemeDesignSystem` of a stored document before it is opened (a Preview · Publish prepares
+ * the set's library first — a site's first paint is its own set).
  */
 export function catalogDocumentDesignSystem(
-  _document: CatalogDocument,
+  document: CatalogDocument,
 ): ActiveDesignSystem {
-  return designSystemById(undefined)!;
+  return designSystemNamed(catalogDocumentDesignSystemId(document));
+}
+
+/** The design system id a stored document's theme names (absent = the default set). */
+export function catalogDocumentDesignSystemId(
+  document: CatalogDocument,
+): string | undefined {
+  const project = document.entries[document.projectId];
+  if (project?.kind !== "project") return undefined;
+  const id = project.activeThemeId ?? project.themeIds[0];
+  const theme = id ? document.entries[id] : undefined;
+  return theme?.kind === "theme" ? theme.preset.designSystem : undefined;
 }
 
 /**
@@ -222,6 +262,14 @@ export function catalogThemeState(
 ): CatalogThemeState {
   // ADR-345: a set whose library is not prepared is drawn with the graph's current set meanwhile.
   const current = libraryDesignSystem(graph.codeLibrary);
+  // (2d — a theme naming a set this document does not have is drawn with the default set, and its
+  //  key says so: the set arriving later (a Preview) changes the key.)
+  const namedId = catalogThemeDesignSystemId(graph);
+  const availability = designSystemAvailability(namedId);
+  const missing =
+    availability === "missing" || availability === "refused"
+      ? namedId
+      : undefined;
   const ready = !!designSystemLibraryFor(graph, named);
   const designSystem = ready ? named : current;
   const theme = catalogActiveTheme(graph);
@@ -259,11 +307,13 @@ export function catalogThemeState(
       laddersPending ? "ladders-pending" : "",
       `${designSystem.id}@${designSystem.revision}`,
       ready ? "" : `design-system-pending:${named.id}@${named.revision}`,
+      missing ? `design-system-missing:${missing}` : "",
     ]),
     colorMode: colorMode === "dark" ? "dark" : "light",
     install: () => installDesignSystemTheme(graph, designSystem, snapshot()),
     snapshot,
     designSystem,
     ...(ready ? {} : { designSystemPending: named }),
+    ...(missing ? { designSystemMissing: missing } : {}),
   };
 }

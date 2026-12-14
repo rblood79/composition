@@ -17,6 +17,7 @@ import type { CatalogLibrary } from "../document/types";
 import { CatalogValidationError } from "../document/validation";
 import { installedThemeSnapshot, installThemeMaps } from "../runtime/themeMaps";
 import { setActiveDesignSystem } from "./active";
+import { markDesignSystemPrepared } from "./registry";
 import { candidateSnapshot } from "./candidateTokens";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ActiveDesignSystem } from "./types";
@@ -119,6 +120,7 @@ export function prepareDesignSystemLibrary(
       }
       pending.delete(key);
       if (!prepared.has(key)) prepared.set(key, { set, library });
+      markDesignSystemPrepared(set);
       const kept = prepared.get(key)!.library;
       for (const listener of [...listeners]) listener(set);
       return kept;

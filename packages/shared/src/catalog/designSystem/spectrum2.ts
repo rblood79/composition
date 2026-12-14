@@ -22,7 +22,8 @@ import {
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 import type { ActiveDesignSystem, DesignSystemTokens } from "./types";
 
-export const DEFAULT_DESIGN_SYSTEM_ID = "spectrum2";
+import { DEFAULT_DESIGN_SYSTEM_ID } from "./defaultId";
+export { DEFAULT_DESIGN_SYSTEM_ID };
 
 const frozen = <T extends object>(value: T): Readonly<T> =>
   Object.freeze({ ...value });

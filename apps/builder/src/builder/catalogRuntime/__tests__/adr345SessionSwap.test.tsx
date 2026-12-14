@@ -8,6 +8,7 @@ import type {
   EntryId,
   NodeEntry,
   NodeId,
+  ProjectEntry,
   ThemeEntry,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import {
@@ -15,6 +16,7 @@ import {
   insertNodes,
   setActiveTheme,
   setFields,
+  updateTheme,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import {
   composeOver,
@@ -29,6 +31,7 @@ import {
   libraryDesignSystem,
   prepareDesignSystemLibrary,
 } from "../../../../../../packages/shared/src/catalog/designSystem/library";
+import { registerHydratedDesignSystem } from "../../../../../../packages/shared/src/catalog/designSystem/registry";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../../../../../../packages/shared/src/catalog/designSystem/spectrum2";
 import type { ActiveDesignSystem } from "../../../../../../packages/shared/src/catalog/designSystem/types";
 import type { ComponentRulesTable } from "../../../../../../packages/shared/src/types/catalog-style.types";
@@ -42,6 +45,8 @@ import {
 } from "../../../../../../packages/shared/src/catalog/runtime/themeMaps";
 import { loadThemeLadders } from "../../../../../../packages/shared/src/catalog/runtime/themeLadders";
 import { catalogBuilderThemeState } from "../builderTheme";
+import { notifyThemeDesignSystemMissing } from "../operationNotice";
+import { useToastStore } from "../../stores/toast";
 import { CatalogStepAbortedError } from "../controller";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
@@ -54,9 +59,10 @@ import { CatalogWorkspace, type CatalogWorkspaceOptions } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 
 /**
- * ADR-345 Phase 2 (2c) — a theme naming another design system set switches the session: the active
- * set, the token maps and the graph's code library change in one step, a failed step puts all three
- * back, and "no theme" is the default set.
+ * ADR-345 Phase 2 (2c · 2d) — a theme naming another design system set (its `designSystem` field —
+ * 2d) switches the session: the active set, the token maps and the graph's code library change in
+ * one step, a failed step puts all three back, and "no theme" is the default set. The theme command
+ * refuses a set this Builder has not prepared; a stored theme naming one opens with the default set.
  */
 const BODY = "project:node:home-body" as NodeId;
 const BUTTON = "project:node:button" as NodeId;
@@ -88,9 +94,15 @@ const probe: ActiveDesignSystem = {
   contrastPairs: [],
 };
 
-/** The probe theme names the probe set (2c has no theme field — 2d). */
-const namedSet = (graph: CatalogGraph) =>
-  catalogActiveTheme(graph)?.id === PROBE_THEME ? probe : base;
+registerHydratedDesignSystem(probe);
+
+/** 2d — the probe theme names the (prepared) probe set by its field. */
+async function nameProbe(workspace: CatalogWorkspace) {
+  await prepareDesignSystemLibrary(probe);
+  workspace.execute(
+    updateTheme({ id: PROBE_THEME, preset: { designSystem: probe.id } }),
+  );
+}
 
 const opened: CatalogWorkspace[] = [];
 afterEach(() => {
@@ -131,7 +143,7 @@ async function open(options: Partial<CatalogWorkspaceOptions> = {}) {
       engine,
       viewport: { width: 1000, height: 800 },
       autosaveSchedule: () => {},
-      theme: (graph) => catalogThemeState(graph, namedSet(graph)),
+      theme: catalogThemeState,
       ...options,
     },
   );
@@ -167,7 +179,7 @@ describe("ADR-345 2c — set switch in the session", () => {
   it("a theme naming a prepared set switches the set, the token maps and the library together; undo returns", async () => {
     const { workspace, library, box } = await open();
     const graph = workspace.runtime.graph;
-    await prepareDesignSystemLibrary(probe);
+    await nameProbe(workspace);
     const before = box();
     expect(before?.height).toBe(32);
 
@@ -195,7 +207,7 @@ describe("ADR-345 2c — set switch in the session", () => {
   it("a failed switch puts back the library, its dependents, the active set, the token maps and the root", async () => {
     const { workspace, engine, library, box } = await open();
     const graph = workspace.runtime.graph;
-    await prepareDesignSystemLibrary(probe);
+    await nameProbe(workspace);
     const exported = graph.exportDocument();
     const forked = graph.library;
     const dependents = graph.collectAffectedIds(["lib:definition:type-Button"]);
@@ -227,6 +239,101 @@ describe("ADR-345 2c — set switch in the session", () => {
     // A retry switches.
     workspace.execute(change);
     expect(activeDesignSystem()).toBe(probe);
+  });
+
+  it("the theme command refuses an unknown or unprepared set before any step", async () => {
+    const unprepared: ActiveDesignSystem = {
+      ...probe,
+      id: "probe-2d-unprepared",
+    };
+    registerHydratedDesignSystem(unprepared);
+    const { workspace } = await open({ theme: catalogBuilderThemeState });
+    const revision = workspace.runtime.graph.revision;
+    const refusal = (designSystem: string) => {
+      try {
+        workspace.execute(
+          updateTheme({ id: BASE_THEME, preset: { designSystem } }),
+        );
+      } catch (error) {
+        return (error as { code?: string }).code;
+      }
+    };
+    expect(refusal("probe-2d-nowhere")).toBe("UNKNOWN_DESIGN_SYSTEM");
+    expect(refusal(unprepared.id)).toBe("DESIGN_SYSTEM_NOT_PREPARED");
+    expect(workspace.runtime.graph.revision).toBe(revision);
+    expect(activeDesignSystem()).toBe(base);
+  });
+
+  it("a theme naming a set this Builder does not have opens with the default set, and theme edits still apply", async () => {
+    const library = await buildCodeCatalogLibrary();
+    const document = newCatalogProjectDocument({
+      projectId: "project:project:adr345-missing",
+      name: "Missing",
+    });
+    // (The new project's own theme names a set this Builder does not have — a stored document.)
+    const project = document.entries[document.projectId] as ProjectEntry;
+    const themeId = project.activeThemeId ?? project.themeIds[0]!;
+    const own = document.entries[themeId] as ThemeEntry;
+    const stored = {
+      ...document,
+      entries: {
+        ...document.entries,
+        [themeId]: {
+          ...own,
+          preset: { ...own.preset, designSystem: "probe-2d-gone" },
+        },
+      },
+    };
+    const storage = new CatalogStorage(
+      indexedDB,
+      `adr345-missing-${Math.random()}`,
+    );
+    await storage.create(stored, library);
+    const workspace = new CatalogWorkspace(
+      new CatalogGraph(stored, library),
+      storage,
+      {
+        engine: await nodeLayoutEngine(),
+        viewport: { width: 1000, height: 800 },
+        autosaveSchedule: () => {},
+        theme: catalogBuilderThemeState,
+      },
+    );
+    opened.push(workspace);
+    const graph = workspace.runtime.graph;
+    expect(activeDesignSystem()).toBe(base);
+    expect(graph.codeLibrary).toBe(library);
+    const state = catalogThemeState(graph);
+    expect(state.designSystemMissing).toBe("probe-2d-gone");
+    expect(state.designSystemPending).toBeUndefined();
+    // A tint edit is a theme step: it applies (no refusal while the field names a missing set).
+    workspace.execute(updateTheme({ id: themeId, preset: { tint: "red" } }));
+    expect(catalogActiveTheme(graph)?.preset.tint).toBe("red");
+    expect(catalogActiveTheme(graph)?.preset.designSystem).toBe(
+      "probe-2d-gone",
+    );
+    expect(activeDesignSystem()).toBe(base);
+    // The open path tells the user (a set prepared · the default set: nothing).
+    const toasts = vi.spyOn(useToastStore.getState(), "showToast");
+    notifyThemeDesignSystemMissing("probe-2d-gone");
+    notifyThemeDesignSystemMissing(undefined);
+    notifyThemeDesignSystemMissing(probe.id);
+    expect(toasts.mock.calls.map((call) => call[1])).toEqual([
+      "theme.designSystemMissing",
+    ]);
+    // The set arrives after the project opened: re-reading the theme (the Builder does it on
+    // `onDesignSystemPrepared`, as the Preview) switches to it.
+    const late: ActiveDesignSystem = { ...probe, id: "probe-2d-gone" };
+    registerHydratedDesignSystem(late);
+    await prepareDesignSystemLibrary(late);
+    workspace.refreshTheme();
+    expect(activeDesignSystem()).toBe(late);
+    expect(libraryDesignSystem(graph.codeLibrary)).toBe(late);
+    // Clearing the field returns to the default set's own key (no missing marker).
+    workspace.execute(
+      updateTheme({ id: themeId, preset: { designSystem: null } }),
+    );
+    expect(catalogThemeState(graph).designSystemMissing).toBeUndefined();
   });
 
   it("the Builder refuses a theme naming a set it has not prepared (the step rolls back)", async () => {
@@ -274,7 +381,7 @@ describe("ADR-345 2c — set switch in the session", () => {
   it("no theme is the default set: a null install is refused with another set, and returning installs S2", async () => {
     const { workspace, library } = await open();
     const graph = workspace.runtime.graph;
-    await prepareDesignSystemLibrary(probe);
+    await nameProbe(workspace);
     expect(() => installDesignSystemTheme(graph, probe, null)).toThrow(
       /no theme is the default set/,
     );

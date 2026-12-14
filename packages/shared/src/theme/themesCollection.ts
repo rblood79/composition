@@ -68,6 +68,12 @@ export function isThemePreset(value: unknown): value is ThemePreset {
     !isThemeColorModel(value.colorModel)
   )
     return false;
+  // ADR-345 — 키가 있다면 비지 않은 글자 (부재 = 기본 한 벌).
+  if (
+    Object.hasOwn(value, "designSystem") &&
+    (typeof value.designSystem !== "string" || !value.designSystem)
+  )
+    return false;
   return PRESET_KEYS.every(
     (key) =>
       typeof value[key] === "string" && (value[key] as string).length > 0,
@@ -119,6 +125,7 @@ export function readLegacyThemeSnapshot(value: unknown): ThemePreset | null {
     radiusScale: value.radiusScale,
     ...(value.suggestedPalette && { suggestedPalette: value.suggestedPalette }),
     ...(value.colorModel && { colorModel: value.colorModel }),
+    ...(value.designSystem && { designSystem: value.designSystem }),
   };
 }
 

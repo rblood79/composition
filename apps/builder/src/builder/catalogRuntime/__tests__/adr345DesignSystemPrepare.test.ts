@@ -10,6 +10,7 @@ import type {
 import {
   createTheme,
   setActiveTheme,
+  updateTheme,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import {
   activeDesignSystem,
@@ -20,7 +21,12 @@ import {
   libraryDesignSystem,
   preparedDesignSystemLibrary,
 } from "../../../../../../packages/shared/src/catalog/designSystem/library";
-import { designSystemById } from "../../../../../../packages/shared/src/catalog/designSystem/registry";
+import {
+  designSystemAvailability,
+  designSystemById,
+  registerHydratedDesignSystem,
+} from "../../../../../../packages/shared/src/catalog/designSystem/registry";
+import { registerDesignSystem } from "../../../../../../packages/shared/src/catalog/designSystem/register";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../../../../../../packages/shared/src/catalog/designSystem/spectrum2";
 import type { ActiveDesignSystem } from "../../../../../../packages/shared/src/catalog/designSystem/types";
 import type { ComponentRulesTable } from "../../../../../../packages/shared/src/types/catalog-style.types";
@@ -30,6 +36,7 @@ import { loadThemeLadders } from "../../../../../../packages/shared/src/catalog/
 import {
   DesignSystemRefusedError,
   onBuilderDesignSystemPrepared,
+  builderDesignSystemSettled,
   prepareBuilderDesignSystem,
   preparedBuilderDesignSystems,
   registerBuilderDesignSystem,
@@ -139,11 +146,7 @@ describe("ADR-345 2c — preparing a set in the Builder", () => {
         engine: await nodeLayoutEngine(),
         viewport: { width: 1000, height: 800 },
         autosaveSchedule: () => {},
-        theme: (graph) =>
-          catalogThemeState(
-            graph,
-            catalogActiveTheme(graph)?.id === PROBE_THEME ? set : base,
-          ),
+        theme: catalogThemeState,
       },
     );
     workspace.execute(
@@ -171,9 +174,49 @@ describe("ADR-345 2c — preparing a set in the Builder", () => {
     channel.onReady();
     expect(posted).toContain("CATALOG_DESIGN_SYSTEM");
 
+    // 2d — the theme's field names the prepared set.
+    workspace.execute(
+      updateTheme({ id: PROBE_THEME, preset: { designSystem: set.id } }),
+    );
     workspace.execute(setActiveTheme({ id: PROBE_THEME }));
     expect(activeDesignSystem()).toBe(set);
     workspace.dispose();
+  });
+});
+
+describe("ADR-345 2d — opening a project waits for its theme's set", () => {
+  it("settles once the set being prepared is prepared · refused (an unknown id does not wait)", async () => {
+    const definition = stored("probe-2d-settle");
+    const registered = registerDesignSystem(definition);
+    if (!registered.ok) throw new Error("probe");
+    const running = prepareBuilderDesignSystem(registered.set, definition);
+    expect(designSystemAvailability("probe-2d-settle")).toBe("preparing");
+    await builderDesignSystemSettled("probe-2d-settle");
+    expect(designSystemAvailability("probe-2d-settle")).toBe("prepared");
+    await running;
+    await builderDesignSystemSettled("probe-2d-nowhere");
+    await builderDesignSystemSettled(undefined);
+    // A refused set settles as refused — drawn with the default set where a document names it.
+    const rule = json(table.DateField);
+    rule.structure.composition = {
+      ...rule.structure.composition,
+      delegation: undefined,
+    };
+    const broken: ActiveDesignSystem = {
+      id: "probe-2d-refused",
+      revision: 0,
+      tokens: base.tokens,
+      table: { ...base.table, DateField: rule } as ComponentRulesTable,
+      replacedTypes: new Set(["DateField"]),
+      contrastPairs: [],
+    };
+    registerHydratedDesignSystem(broken);
+    const refusing = prepareBuilderDesignSystem(broken, {}).catch(
+      () => "refused",
+    );
+    await builderDesignSystemSettled("probe-2d-refused");
+    expect(await refusing).toBe("refused");
+    expect(designSystemAvailability("probe-2d-refused")).toBe("refused");
   });
 });
 
@@ -205,26 +248,32 @@ describe("ADR-345 2c — the Preview receives a set", () => {
       engine: () => new NullLayoutEngine(),
       viewport: { width: 1000, height: 800 },
       stateStorage: null,
-      // (2c has no theme field — the probe theme names the set the Preview registered.)
-      theme: (graph) =>
-        catalogThemeState(
-          graph,
-          catalogActiveTheme(graph)?.id === PROBE_THEME
-            ? (designSystemById("probe-preview") ?? base)
-            : base,
-        ),
+      theme: catalogThemeState,
       applyTheme: (state) => applied.push(state.designSystem?.id),
     });
-    // The snapshot arrives before the set: drawn with the default set meanwhile.
+    // 2d — the theme names the set by its field (the Builder sends a prepared set before the
+    //   snapshot; here the snapshot comes first: the Preview validates it without the set).
+    const document = workspace.runtime.graph.exportDocument();
+    const probeTheme = document.entries[PROBE_THEME] as ThemeEntry;
     session.receive(
       structuredClone({
         type: "CATALOG_SNAPSHOT",
         version: 1,
         projectId: workspace.runtime.graph.projectId,
         revision: workspace.runtime.graph.revision,
-        document: workspace.runtime.graph.exportDocument(),
+        document: {
+          ...document,
+          entries: {
+            ...document.entries,
+            [PROBE_THEME]: {
+              ...probeTheme,
+              preset: { ...probeTheme.preset, designSystem: "probe-preview" },
+            },
+          },
+        },
       }),
     );
+    // Not here yet: drawn with the default set, the key says which id it stands for.
     expect(applied.at(-1)).toBe("spectrum2");
     expect(
       session.receive({

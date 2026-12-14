@@ -5,6 +5,7 @@
  * of staying silent; an insert that landed in another ancestor says where (with undo).
  */
 import { CatalogValidationError } from "../../../../../packages/shared/src/catalog/document/validation";
+import { designSystemAvailability } from "../../../../../packages/shared/src/catalog/designSystem/registry";
 import {
   resolveNestingViolation,
   type NestingViolation,
@@ -71,6 +72,9 @@ const REASON_KEY: Record<string, string> = {
   ROUTE_SLASHES: "operation.routeSlashes",
   PAGE_FIELD_REQUIRED: "operation.pageNameEmpty",
   PAGE_PARENT_NOT_ALLOWED: "operation.pageParentNotAllowed",
+  // ADR-345 2d: a theme names a design system set this Builder does not have · has not prepared.
+  UNKNOWN_DESIGN_SYSTEM: "operation.designSystemUnknown",
+  DESIGN_SYSTEM_NOT_PREPARED: "operation.designSystemNotPrepared",
 };
 
 /**
@@ -142,6 +146,20 @@ export function notifyOperationRefused(error: unknown): void {
   }
   useToastStore.getState().showToast("info", "operation.notAllowed", {
     messageKey: "operation.notAllowed",
+  });
+}
+
+/**
+ * ADR-345 2d — the opened project's theme names a design system set this Builder does not have (not
+ * registered · its checks refused it): the project is drawn with the default set. Nothing when the
+ * set is the default or prepared.
+ */
+export function notifyThemeDesignSystemMissing(id: string | undefined): void {
+  const availability = designSystemAvailability(id);
+  if (availability !== "missing" && availability !== "refused") return;
+  useToastStore.getState().showToast("info", "theme.designSystemMissing", {
+    messageKey: "theme.designSystemMissing",
+    messageParams: { id: id! },
   });
 }
 

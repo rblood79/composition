@@ -740,6 +740,9 @@ const catalog: TranslationKeys = {
     pageNameEmpty: "페이지에는 이름이 있어야 한다",
     pageParentNotAllowed:
       "그 페이지는 부모가 될 수 없다 — 자기 자신 · 하위 페이지 · Home 의 부모 · 너무 깊음",
+    designSystemUnknown: "이 Builder 에는 그 디자인 시스템이 없습니다",
+    designSystemNotPrepared:
+      "그 디자인 시스템이 아직 준비되지 않았습니다 — 판정을 통과하지 못했거나 준비 중입니다",
     bodyLocked: "페이지 body 에는 이 작업을 할 수 없습니다",
     systemOriginLocked:
       "라이브러리 컴포넌트는 삭제 · 풀기 · 분리할 수 없습니다",
@@ -4536,6 +4539,8 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "theme.designSystemMissing": (args) =>
+    `이 테마가 가리키는 디자인 시스템 「${String(args?.id ?? "")}」 이 여기 없어 Spectrum 2 로 그립니다`,
   "datatable.apiQueryWarnPERIOD": (args) =>
     `기간 조건을 이 endpoint 의 요청으로 보낼 수 없다 (시간대 선언이 없거나 기준 시각 인자가 하나가 아님): 전체 행을 불러와 (${String(args?.cap ?? "")} 행까지) 이 기기의 시각 기준으로 여기서 판정한다`,
   "dataView.periodValid": (args) =>

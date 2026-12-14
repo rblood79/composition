@@ -36,7 +36,10 @@ import {
   catalogBuilderThemeState,
   subscribeSystemColorScheme,
 } from "../catalogRuntime/builderTheme";
+import { builderDesignSystemSettled } from "../catalogRuntime/designSystem";
+import { catalogThemeDesignSystemId } from "../catalogRuntime/theme";
 import { onThemeLaddersLoaded } from "../../../../../packages/shared/src/catalog/runtime/themeLadders";
+import { onDesignSystemPrepared } from "../../../../../packages/shared/src/catalog/designSystem/library";
 import { watchCatalogComponentEdits } from "../catalogRuntime/componentConfirm";
 import {
   catalogBuilderBoundRows,
@@ -96,7 +99,10 @@ import {
   formulaCollectionIds,
 } from "../catalogRuntime/rowsRefresh";
 import { onFormulaEngineLoaded } from "../../../../../packages/shared/src/collections/formula/engine";
-import { notifyEditRefusal } from "../catalogRuntime/operationNotice";
+import {
+  notifyEditRefusal,
+  notifyThemeDesignSystemMissing,
+} from "../catalogRuntime/operationNotice";
 import { useToastStore } from "../stores/toast";
 import { CatalogCanvas } from "../workspace/canvas/catalog/CatalogCanvas";
 import { CatalogCompareLayout } from "../workspace/canvas/catalog/CatalogPreviewFrame";
@@ -213,6 +219,10 @@ export function CatalogBuilderCore() {
       stage(65);
       const storage = new CatalogStorage();
       const graph = await storage.loadGraph(projectId, library);
+      // ADR-345 (2d): a theme naming a set the Builder is preparing opens once it settles (its first
+      //   frame is its own set); a set this Builder does not have opens with the default set.
+      const themeDesignSystem = catalogThemeDesignSystemId(graph);
+      await builderDesignSystemSettled(themeDesignSystem);
       stage(75);
       // A route change meanwhile: nothing for this run (the cleanup already ran — audit L2).
       if (cancelled) return;
@@ -291,6 +301,7 @@ export function CatalogBuilderCore() {
         },
       });
       performance.mark("composition:builder.boot.workspace");
+      notifyThemeDesignSystemMissing(themeDesignSystem);
       // ADR-307: the background fill waits for the Canvas's first frame (the Canvas takes this
       // gate over when it mounts — a few seconds at most if it never does).
       const fillHeldAt = performance.now();
@@ -307,6 +318,8 @@ export function CatalogBuilderCore() {
             commands:
               await import("../../../../../packages/shared/src/catalog/commands"),
             palette: await import("../catalogRuntime/paletteInsert"),
+            // ADR-345 2d live: register · prepare a probe set through the Builder's module.
+            designSystem: await import("../catalogRuntime/designSystem"),
             // ADR-270 Phase 0: the `asset:` image fixture uploads through the Fill panel's writer.
             assets: await import("../../lib/assets/assetWriter"),
             // ADR-310 G8 harness (`adr310-g8-virtual-live.mjs`): connect a list · pick its row
@@ -482,6 +495,12 @@ export function CatalogBuilderCore() {
   // ADR-302 — a non-default theme drawn before its ladder chunk loaded is the seed: apply it again.
   useEffect(
     () => workspace && onThemeLaddersLoaded(() => workspace.refreshTheme()),
+    [workspace],
+  );
+  // ADR-345 2d — a set the theme names, prepared after the project opened (drawn with the default
+  //   set meanwhile): apply the theme again, as the Preview does (`onDesignSystemPrepared`).
+  useEffect(
+    () => workspace && onDesignSystemPrepared(() => workspace.refreshTheme()),
     [workspace],
   );
   // S2의 추가 face는 실제 사용 시 받고, 도착한 뒤 측정 캐시와 Canvas를 함께 갱신한다.

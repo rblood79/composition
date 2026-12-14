@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-345 Phase 2 진행 — 테마가 디자인 시스템 한 벌을 가리킨다 (contract 104)] - 2026-12-14
+
+### Changed
+
+- **테마 preset 의 `designSystem` 칸 (ADR-345 Phase 2 · 2d)**: 테마가 디자인 시스템 한 벌의 id 를 가리킨다 — 없으면 기본 한 벌 (`spectrum2`). `updateTheme` 으로 바꾸고 Undo 로 돌아오며, Canvas 와 Preview 가 같이 그 한 벌로 바뀐다 (라이브러리 · 토큰 · 묶음 CSS 를 한 곳에서 교체 — 2c). 이 Builder 가 준비하지 않은 한 벌은 명령이 이유와 함께 거절한다 (`UNKNOWN_DESIGN_SYSTEM` · `DESIGN_SYSTEM_NOT_PREPARED`). 저장된 테마가 이 Builder 에 없는 한 벌을 가리키면 기본 한 벌로 열고 안내하며, 색 · 모드 수정과 복제는 그대로 된다. Publish 는 한 벌이 사이트와 함께 실릴 때까지 (Phase 4) 기본 한 벌로 그리고 경고를 남긴다. 고르는 화면은 Phase 3 — 지금은 사용자에게 보이는 바뀐 화면이 없다.
+  - **Why**: 문서 검증은 모양만 본다 — Preview 는 한 벌을 받기 전에 문서를 검증하고 Publish 는 한 벌을 받지 않아, 모르는 id 를 문서 단계에서 거절하면 정상 문서가 열리지 않는다.
+  - 위치: `catalog/document/{types,validation}.ts` · `commands/project.ts` `withThemeDesignSystem` · `designSystem/registry.ts` `designSystemAvailability` · `runtime/theme.ts` · `runtime/designSystemInstall.ts` · `catalogRuntime/designSystem.ts` · `main/CatalogBuilderCore.tsx` · 회귀 `adr345ThemeDesignSystemField.test.ts` · `adr345SessionSwap.test.tsx` · `adr345DesignSystemPrepare.test.ts`
+- **contract 103 → 104** — 테마 preset 의 닫힌 키 목록에 `designSystem`. 옛 103 문서는 변환 없이 거절한다 (지금 저장된 프로젝트는 열리지 않는다 — 개발 단계 정책).
+
 ## [「더 보기」 반복 요청 — 같은 쪽을 다시 묻지 않음 · 엔드포인트 편집기 안내] - 2026-12-14
 
 ### Fixed

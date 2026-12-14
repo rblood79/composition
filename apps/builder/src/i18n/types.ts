@@ -284,6 +284,8 @@ export interface TranslationKeys {
     routeSlashes: string;
     pageNameEmpty: string;
     pageParentNotAllowed: string;
+    designSystemUnknown: string;
+    designSystemNotPrepared: string;
   };
   history: {
     title: string;

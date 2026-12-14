@@ -982,7 +982,7 @@ export const THEME_COVERAGE: CodeViewCoverage<ThemeEntry> = {
   ),
   preset: at(
     "src/theme.css",
-    "--tint · --neutral · --radius · color-scheme (the preset's 4 keys; `colorModel` (ADR-344) is not in the code — a new block continues the active theme's model, the last model theme cannot be deleted)",
+    "--tint · --neutral · --radius · color-scheme (the preset's 4 keys; `colorModel` (ADR-344) is not in the code — a new block continues the active theme's model, the last model theme cannot be deleted; `designSystem` (ADR-345) is not in the code either — a code edit keeps it, a new block names the default set)",
     "updateTheme",
     4,
   ),

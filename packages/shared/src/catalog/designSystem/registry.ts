@@ -7,7 +7,8 @@
  * hydrates a stored form (`register.ts` — the validator stays out of the Preview · Publish first
  * chunk: the Preview loads it when the Builder sends a set).
  */
-import { DEFAULT_DESIGN_SYSTEM_ID, SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
+import { DEFAULT_DESIGN_SYSTEM_ID } from "./defaultId";
+import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ActiveDesignSystem } from "./types";
 
 const registered = new Map<string, ActiveDesignSystem>([
@@ -26,7 +27,43 @@ export function designSystemById(
   return registered.get(id ?? DEFAULT_DESIGN_SYSTEM_ID);
 }
 
+/** The default set (a theme without `designSystem` · a set this document does not have). */
+export function defaultDesignSystem(): ActiveDesignSystem {
+  return registered.get(DEFAULT_DESIGN_SYSTEM_ID)!;
+}
+
 /** The ids a theme may name — the default first. */
 export function registeredDesignSystemIds(): readonly string[] {
   return [...registered.keys()];
+}
+
+const keyOf = (set: ActiveDesignSystem) => `${set.id}@${set.revision}`;
+const preparedKeys = new Set<string>();
+const refusedKeys = new Set<string>();
+
+/** `set`'s library is prepared (`library.ts` — when it stores it): a theme may switch to it. */
+export function markDesignSystemPrepared(set: ActiveDesignSystem): void {
+  preparedKeys.add(keyOf(set));
+}
+
+/** `set`'s checks refused it (the Builder's prepare): it never gets a library in this document. */
+export function markDesignSystemRefused(set: ActiveDesignSystem): void {
+  refusedKeys.add(keyOf(set));
+}
+
+/**
+ * What a theme naming `id` can be drawn with (ADR-345 2d): `default` (absent · the default id),
+ * `prepared`, `preparing` (registered, its library not ready yet), `refused` (its checks refused
+ * it) or `missing` (not registered here — a Preview before the set arrives, a Publish, a project
+ * from another session). A reader draws `refused` and `missing` with the default set; a command
+ * writes only `prepared` (`UNKNOWN_DESIGN_SYSTEM` · `DESIGN_SYSTEM_NOT_PREPARED`).
+ */
+export function designSystemAvailability(
+  id: string | undefined,
+): "default" | "prepared" | "preparing" | "refused" | "missing" {
+  if (id === undefined || id === DEFAULT_DESIGN_SYSTEM_ID) return "default";
+  const set = registered.get(id);
+  if (!set) return "missing";
+  if (refusedKeys.has(keyOf(set))) return "refused";
+  return preparedKeys.has(keyOf(set)) ? "prepared" : "preparing";
 }
