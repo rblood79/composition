@@ -28,6 +28,8 @@ import {
 } from "../../../../services/ai/providers/agentProfiles";
 import {
   isPersistOptedIn,
+  keyOrigin,
+  listByokOrigins,
   setByokKey,
   setPersistOptIn,
 } from "../../../../services/ai/providers/byokKeyStore";
@@ -106,6 +108,13 @@ export function AgentProfileSettings() {
 
       {editable.map((id) => {
         const config = registry.get(id) ?? EMPTY;
+        // 키는 입력한 endpoint 의 origin 에 결속된다 — 주소를 바꾸면 다시 입력해야 한다 (ADR-346 h5)
+        const origin = keyOrigin(config.baseUrl);
+        const keyElsewhere =
+          !!config.credentialRef &&
+          !!origin &&
+          listByokOrigins(config.credentialRef).length > 0 &&
+          !listByokOrigins(config.credentialRef).includes(origin);
         return (
           <fieldset key={id} className="properties-aria ai-profile-row">
             <legend className="fieldset-legend">
@@ -178,11 +187,18 @@ export function AgentProfileSettings() {
                   placeholder={t("ai.keyValuePlaceholder")}
                   onChange={(e) => {
                     const value = e.target.value;
-                    if (!value || !config.credentialRef) return;
-                    setByokKey(config.credentialRef, value);
+                    if (!value || !config.credentialRef || !origin) return;
+                    setByokKey(config.credentialRef, origin, value);
+                    // 키 값 칸은 값을 들고 있지 않아 — 「다시 입력」 안내를 거두려면 다시 그린다
+                    setRevision((r) => r + 1);
                   }}
                 />
               </label>
+            ) : null}
+            {keyElsewhere ? (
+              <p className="ai-profile-hint" role="status">
+                {t("ai.keyOriginChanged")}
+              </p>
             ) : null}
           </fieldset>
         );

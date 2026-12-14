@@ -17,7 +17,7 @@ import {
   type AgentProfilePresetId,
   type AgentProfileRegistry,
 } from "./AgentProfileRegistry";
-import { getByokKey } from "./byokKeyStore";
+import { getByokKey, keyOrigin } from "./byokKeyStore";
 import type { LLMProvider } from "./LLMProvider";
 
 const STORAGE_KEY = "composition.ai.profiles";
@@ -71,8 +71,9 @@ export function resetAgentProfileRegistry(): void {
 }
 
 /**
- * 프로파일로 provider 를 만든다. 키는 `credentialRef` 이름으로 조회해 **호출 인자로만**
- * 넘긴다. 미구성이면 `undefined` — 호출자가 설정으로 유도한다.
+ * 프로파일로 provider 를 만든다. 키는 `credentialRef` 이름과 **endpoint 의 origin** 으로 조회해
+ * 호출 인자로만 넘긴다 — 다른 origin 에 입력한 키는 붙지 않는다 (ADR-346 리뷰 h5). 미구성이면
+ * `undefined` — 호출자가 설정으로 유도한다.
  */
 export function resolveProvider(
   id: AgentProfileId = "main",
@@ -81,9 +82,11 @@ export function resolveProvider(
   const config = profileRegistry.get(id);
   if (!isProfileConfigured(config)) return undefined;
 
-  const apiKey = config.credentialRef
-    ? getByokKey(config.credentialRef)
-    : undefined;
+  const origin = keyOrigin(config.baseUrl);
+  const apiKey =
+    config.credentialRef && origin
+      ? getByokKey(config.credentialRef, origin)
+      : undefined;
   return profileRegistry.createProvider(id, apiKey ? { apiKey } : {});
 }
 

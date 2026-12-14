@@ -299,6 +299,9 @@ export async function requestStream(
     headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
     signal,
+    // 키 · 인증 헤더가 실린 요청이 다른 주소로 재전송되지 않게 — 헤더로 비밀 여부를 가리지 않고 AI 요청
+    //   전체에 건다 (ADR-346 리뷰 h5).
+    redirect: "error",
   });
 
   if (!response.ok) {

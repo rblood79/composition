@@ -21,6 +21,8 @@ import {
   clearAllByokKeys,
   getByokKey,
   isPersistOptedIn,
+  keyOrigin,
+  listByokOrigins,
   setByokKey,
   setPersistOptIn,
 } from "./byokKeyStore";
@@ -32,6 +34,8 @@ import {
 } from "./agentProfiles";
 
 const AI_SRC = join(__dirname, "..");
+const LOCAL = "http://localhost:11434";
+const OTHER = "http://localhost:11435";
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -142,16 +146,16 @@ describe("BYOK 키 보관 정책 (D10)", () => {
   });
 
   it("기본은 메모리 — opt-in 전에는 브라우저에 남지 않는다", () => {
-    setByokKey("ANTHROPIC_API_KEY", "sk-ant-x", { persist: true });
+    setByokKey("ANTHROPIC_API_KEY", LOCAL, "sk-ant-x", { persist: true });
 
-    expect(getByokKey("ANTHROPIC_API_KEY")).toBe("sk-ant-x");
+    expect(getByokKey("ANTHROPIC_API_KEY", LOCAL)).toBe("sk-ant-x");
     expect(isPersistOptedIn()).toBe(false);
     expect(JSON.stringify(localStorage)).not.toContain("sk-ant-x");
   });
 
   it("opt-in 후에만 저장되고, 해제하면 함께 지워진다", () => {
     setPersistOptIn(true);
-    setByokKey("GATEWAY_TOKEN", "tok-1", { persist: true });
+    setByokKey("GATEWAY_TOKEN", LOCAL, "tok-1", { persist: true });
     expect(JSON.stringify(localStorage)).toContain("tok-1");
 
     setPersistOptIn(false);
@@ -161,10 +165,10 @@ describe("BYOK 키 보관 정책 (D10)", () => {
 
   it("persist 를 요청하지 않으면 opt-in 중에도 저장하지 않는다", () => {
     setPersistOptIn(true);
-    setByokKey("GATEWAY_TOKEN", "tok-2");
+    setByokKey("GATEWAY_TOKEN", LOCAL, "tok-2");
 
     expect(JSON.stringify(localStorage)).not.toContain("tok-2");
-    expect(getByokKey("GATEWAY_TOKEN")).toBe("tok-2");
+    expect(getByokKey("GATEWAY_TOKEN", LOCAL)).toBe("tok-2");
   });
 });
 
@@ -187,7 +191,7 @@ describe("프로파일 기반 provider 해석", () => {
       model: "qwen3:14b",
       credentialRef: "GATEWAY_TOKEN",
     });
-    setByokKey("GATEWAY_TOKEN", "tok-3");
+    setByokKey("GATEWAY_TOKEN", LOCAL, "tok-3");
 
     const provider = resolveProvider("main");
     expect(provider?.model).toBe("qwen3:14b");
@@ -195,5 +199,87 @@ describe("프로파일 기반 provider 해석", () => {
     expect(JSON.stringify(getAgentProfileRegistry().toJSON())).not.toContain(
       "tok-3",
     );
+  });
+});
+
+describe("키는 저장한 origin 에만 붙는다 (ADR-346 리뷰 h5)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    clearAllByokKeys();
+    resetAgentProfileRegistry();
+  });
+
+  /** main 프로파일을 baseUrl 로 구성하고 요청 한 번의 authorization · redirect 를 잡는다 */
+  async function requestOf(baseUrl: string) {
+    getAgentProfileRegistry().set("main", {
+      provider: "openai-compatible",
+      baseUrl,
+      model: "qwen3:14b",
+      credentialRef: "GATEWAY_TOKEN",
+    });
+    const calls: RequestInit[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        calls.push(init);
+        return new Response("data: [DONE]\n\n", {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      }),
+    );
+    try {
+      const provider = resolveProvider("main")!;
+      for await (const _event of provider.completeWithTools([])) {
+        // drain
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    return calls[0];
+  }
+  const authorizationOf = (init: RequestInit) =>
+    (init.headers as Record<string, string>).authorization;
+
+  it("같은 origin 의 요청에만 Bearer 가 붙는다 (대조군)", async () => {
+    setByokKey("GATEWAY_TOKEN", LOCAL, "tok-a");
+    expect(authorizationOf(await requestOf(`${LOCAL}/v1`))).toBe(
+      "Bearer tok-a",
+    );
+  });
+
+  it("endpoint 포트를 바꾸면 같은 이름의 키를 다른 주소로 보내지 않는다", async () => {
+    setByokKey("GATEWAY_TOKEN", LOCAL, "tok-a");
+    expect(authorizationOf(await requestOf(`${OTHER}/v1`))).toBeUndefined();
+  });
+
+  it("두 origin 에 각각 키를 넣어도 서로의 키를 쓰지 않는다", async () => {
+    setByokKey("GATEWAY_TOKEN", LOCAL, "tok-a");
+    setByokKey("GATEWAY_TOKEN", OTHER, "tok-b");
+    expect(authorizationOf(await requestOf(`${LOCAL}/v1`))).toBe(
+      "Bearer tok-a",
+    );
+    expect(authorizationOf(await requestOf(`${OTHER}/v1`))).toBe(
+      "Bearer tok-b",
+    );
+  });
+
+  it("origin 없이 저장돼 있던 값은 어느 주소에도 붙지 않는다 (다시 입력)", async () => {
+    setPersistOptIn(true);
+    localStorage.setItem("composition.ai.byok.GATEWAY_TOKEN", "tok-legacy");
+    expect(getByokKey("GATEWAY_TOKEN", LOCAL)).toBeUndefined();
+    expect(authorizationOf(await requestOf(`${LOCAL}/v1`))).toBeUndefined();
+  });
+
+  it("origin 을 만들 수 없는 endpoint 에는 키를 저장하지도 조회하지도 않는다", () => {
+    expect(keyOrigin("not a url")).toBeNull();
+    expect(keyOrigin("file:///tmp/x")).toBeNull();
+    expect(keyOrigin("http://localhost:11434/v1")).toBe(LOCAL);
+    expect(listByokOrigins("GATEWAY_TOKEN")).toEqual([]);
+  });
+
+  it("요청은 redirect 를 따라가지 않는다", async () => {
+    setByokKey("GATEWAY_TOKEN", LOCAL, "tok-a");
+    expect((await requestOf(`${LOCAL}/v1`)).redirect).toBe("error");
   });
 });
