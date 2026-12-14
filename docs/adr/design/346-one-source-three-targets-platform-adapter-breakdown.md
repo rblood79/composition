@@ -90,6 +90,8 @@
 | 3     | D main·preload·역할별 origin·요청 수명·키 보호·전용 폴더·Publish·패키징. 결정 2·3·6·7 적용                | G2, G3, G4, G6 desktop  |
 | 4     | 캐시 전환과 양방향 v2 교환, cross-check, push: main 빌드 job·README·CHANGELOG·첫 실행 안내                | G6 통합                 |
 
+Phase 1의 h2 (읽기와 확정 분리 · 적용 중 쓰기 차단)와 h5 중 AI 키의 origin 결속 · redirect 차단은 2026-12-15에 선행 수리됐다 (`projectDirectoryLink.ts` · `byokKeyStore.ts` · `LLMProvider.ts`). Phase 1은 나머지 (h1 소유 루트와 배타 쓰기 · endpoint 승인 기록 · 요청 어댑터 · `reopen` 로드 대기)를 다룬다.
+
 사용자 결정 1에 따라 Phase 2와 3의 순서를 바꿀 수 있다. 결정 7은 먼저 진행하는 외피에서 확정한다. 어댑터까지만 진행하면 Phase 1 뒤 Accepted에 머물고 미구현 외피의 게이트는 열어 둔다.
 
 ## 5. 파일 변경 예상
