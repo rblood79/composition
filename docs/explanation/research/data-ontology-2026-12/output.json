@@ -1,0 +1,114 @@
+{
+  "whereOnlyParent": {
+    "view": {
+      "ids": ["A"],
+      "total": 85
+    },
+    "table": {
+      "ids": ["A"],
+      "total": 0
+    }
+  },
+  "whereOnlyChild": {
+    "view": {
+      "ids": ["B"],
+      "total": 7
+    },
+    "table": {
+      "ids": ["A", "B"],
+      "total": 7
+    }
+  },
+  "suppliedValues": {
+    "full": [
+      ["W", 85, 15, "warn", 1],
+      ["S", 85, 15, "warn", 9]
+    ],
+    "lazy": [
+      ["W", 85, 15, "warn", 1],
+      ["S", 85, 8, "action", 9]
+    ]
+  },
+  "relatedSum": {
+    "same": {
+      "refusal": null,
+      "totals": [5, 0]
+    },
+    "mixed": {
+      "refusal": "mixedUnits",
+      "totals": [5, 0]
+    },
+    "missing": {
+      "refusal": "unknownUnits",
+      "totals": [5, 0]
+    },
+    "blocked": {
+      "refusal": "forbidden",
+      "totals": [5, 0]
+    }
+  },
+  "referenceKeyDuplicate": {
+    "refusal": null,
+    "totals": [5, 5],
+    "forward": ["W1", "W1"],
+    "missing": 0,
+    "keyDuplicate": 0,
+    "codeAsExplicitKey": 1
+  },
+  "limit": {
+    "complete": {
+      "level": "warn",
+      "left": 10
+    },
+    "missing": {
+      "level": "unknown",
+      "left": null
+    },
+    "loading": {
+      "level": "normal",
+      "left": 10
+    },
+    "partial": {
+      "level": "normal",
+      "left": 10
+    }
+  },
+  "comparison": {
+    "kg": {
+      "level": "normal",
+      "left": 10
+    },
+    "litre": {
+      "level": "normal",
+      "left": 10
+    }
+  },
+  "child": {
+    "full": [
+      ["W", 85, 15, "warn", 1],
+      ["S", 85, 15, "warn", 2]
+    ],
+    "lazy": [
+      ["W", 85, 15, "warn", 1],
+      ["S", 85, "(undefined)", "(undefined)", "(undefined)"]
+    ]
+  },
+  "leaves": {
+    "valid": [7, 7],
+    "cycle": [7, 2]
+  },
+  "asOf": {
+    "march": {
+      "list": 1,
+      "count": 1
+    },
+    "dec": {
+      "list": 0,
+      "count": 0
+    },
+    "selectedMarch": {
+      "list": 1,
+      "count": 0
+    }
+  }
+}
