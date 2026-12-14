@@ -4856,6 +4856,8 @@ const formattedMessages: Record<
     `${String(args?.rows ?? 0)}행 가져왔습니다.`,
   "datatable.rollupExcludedOptions": (args) =>
     `선택지에 없는 값 ${String(args?.count ?? 0)}개를 관련 행의 최소·최대 집계에서 제외했습니다.`,
+  "datatable.rollupRefusedCells": (args) =>
+    `관련 행 집계 ${String(args?.count ?? 0)}칸을 비웠습니다 — 단위가 섞였거나 확인할 수 없거나, 집계를 막은 필드입니다.`,
   "datatable.optionMissingValues": (args) =>
     `선택지에 없는 값 ${String(args?.count ?? 0)} 개 — 값 그대로 보입니다`,
   "datatable.targetMissingRows": (args) =>

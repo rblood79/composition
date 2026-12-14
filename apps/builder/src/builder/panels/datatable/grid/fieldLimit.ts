@@ -13,6 +13,10 @@ import type {
 } from "../../../../../../../packages/shared/src/catalog/document/types";
 import { CATALOG_ROLLUP_FNS } from "../../../../../../../packages/shared/src/catalog/document/types";
 import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
+import {
+  fieldAggregateRefusal,
+  type FieldMeaningSource,
+} from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 import { limitLevelOptions } from "../../../../../../../packages/shared/src/collections/limitLevel";
 import type {
   DataField,
@@ -138,11 +142,21 @@ const LIMIT_PART_FNS: Readonly<
   remaining: ["min", "max", "first", "last"],
 };
 export function rollupFnsFor(
-  input: Pick<DataField, "limitPart"> | undefined,
+  input:
+    | (Pick<DataField, "limitPart"> &
+        Partial<Pick<FieldMeaningSource, "aggregate" | "role" | "options">>)
+    | undefined,
 ): readonly CatalogRollupFn[] {
-  return input?.limitPart
+  const fns = input?.limitPart
     ? LIMIT_PART_FNS[input.limitPart.part]
     : CATALOG_ROLLUP_FNS;
+  // (ADR-341 Decision 1 — a fold the input field refuses (a blocked field · an identifier) is not
+  //  offered; the run leaves such a cell empty. A paired unit is judged per parent at run time.)
+  return input
+    ? fns.filter(
+        (fn) => !fieldAggregateRefusal(input as FieldMeaningSource, fn),
+      )
+    : fns;
 }
 
 /** The label key of a fold: a grade's `max` is 「the most urgent」, its `min` 「the least」. */

@@ -79,6 +79,7 @@ import {
 import {
   hasRollupFields,
   rollupExcludedOptions,
+  rollupRefusedCells,
   withRollupCells,
 } from "../../collections/rollupCells";
 import { catalogFilterItemsResolved } from "./filterRelativeDates";
@@ -345,32 +346,55 @@ function referenceCellsTable(
   };
 }
 /**
- * ADR-343 Decision 6 — a collection with rollup fields as its lists read it: its rows with each
- * rollup's cell written (`withRollupCells`), in the slot the rows came from. Undefined = no rollup
- * field · rows not loaded yet.
+ * ADR-343 Decision 6 — the reader of a collection's rollup cells (`withRollupCells`): the rows given
+ * (its own, or rows that arrive apart — a server's children · pinned rows) with each rollup's cell.
+ * One reader for both, so a row reads the same value whichever way it came. Undefined = no rollup
+ * field.
  */
-function rollupCellsTable(
+function rollupRowsReader(
   table: CollectionDataSource,
   sources: readonly CollectionDataSource[],
   now?: number,
-): CollectionDataSource | undefined {
+): ((rows: readonly unknown[]) => readonly unknown[]) | undefined {
   const schema = viewRunSchema(table.schema);
   if (!hasRollupFields(schema)) return undefined;
+  // (ADR-343 Phase 5 — a rollup over a child's grade · remaining · ratio reads the child's rows
+  //  with their limit cells.)
+  const targets = viewRunReferences(sources, withLimitCells);
+  // (A collection an API fills keeps the value the server gave on a row; converted sample rows
+  //  recompute — ADR-343 Decision 8 "API 값은 실행 화면도".)
+  const clock = {
+    ...(now !== undefined ? { now } : {}),
+    ...(table.useMockData ? {} : { serverFirst: true }),
+  };
+  return (rows) => withRollupCells(rows, schema, targets, clock);
+}
+
+/**
+ * ADR-343 Decision 8 — the reader of a collection's limit parts' cells (grade · remaining · ratio),
+ * after the reference and rollup cells (a value may be a rollup · a limit a field of a row it points
+ * at). A value the server put on an API row stands, as a rollup's does. Undefined = no limit part.
+ */
+function limitRowsReader(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+): ((rows: readonly unknown[]) => readonly unknown[]) | undefined {
+  const schema = viewRunSchema(table.schema);
+  if (!hasLimitParts(schema)) return undefined;
+  const targets = viewRunReferences(sources, withLimitCells);
+  const options = table.useMockData ? {} : { serverFirst: true };
+  return (rows) => withLimitCells(rows, schema, targets, options);
+}
+
+/** The collection with its rows read by `read`, in the slot they came from (undefined = not loaded). */
+function tableReadBy(
+  table: CollectionDataSource,
+  read: ((rows: readonly unknown[]) => readonly unknown[]) | undefined,
+): CollectionDataSource | undefined {
+  if (!read) return undefined;
   const snapshot = resolveCollectionSnapshot(table);
   if (snapshot.status !== "success") return undefined;
-  const rows = withRollupCells(
-    snapshot.data,
-    schema,
-    // (ADR-343 Phase 5 — a rollup over a child's grade · remaining · ratio reads the child's rows
-    //  with their limit cells.)
-    viewRunReferences(sources, withLimitCells),
-    // (A collection an API fills keeps the value the server gave on a row; converted sample rows
-    //  recompute — ADR-343 Decision 8 "API 값은 실행 화면도".)
-    {
-      ...(now !== undefined ? { now } : {}),
-      ...(table.useMockData ? {} : { serverFirst: true }),
-    },
-  );
+  const rows = read(snapshot.data);
   return {
     ...table,
     ...(table.useMockData
@@ -379,31 +403,13 @@ function rollupCellsTable(
   };
 }
 
-/**
- * ADR-343 Decision 8 — a collection with limit parts as its lists read it: the rows with each part's
- * cell (grade · remaining · ratio), after the reference and rollup cells (a value may be a rollup · a
- * limit a field of a row it points at), in the slot the rows came from. Undefined = no limit part ·
- * rows not loaded yet.
- */
-function limitCellsTable(
+/** ADR-343 Decision 6 — a collection with rollup fields as its lists read it. */
+function rollupCellsTable(
   table: CollectionDataSource,
   sources: readonly CollectionDataSource[],
+  now?: number,
 ): CollectionDataSource | undefined {
-  const schema = viewRunSchema(table.schema);
-  if (!hasLimitParts(schema)) return undefined;
-  const snapshot = resolveCollectionSnapshot(table);
-  if (snapshot.status !== "success") return undefined;
-  const rows = withLimitCells(
-    snapshot.data,
-    schema,
-    viewRunReferences(sources, withLimitCells),
-  );
-  return {
-    ...table,
-    ...(table.useMockData
-      ? { mockData: rows as never }
-      : { runtimeData: rows as never }),
-  };
+  return tableReadBy(table, rollupRowsReader(table, sources, now));
 }
 
 /**
@@ -418,22 +424,24 @@ export function catalogMissingTargets(
   targets: number;
   options: number;
   excludedOptions: number;
+  refusedRollups: number;
 } {
   const referenced = referenceCellsTable(table, sources);
   const read = referenced?.read;
-  const ordered = viewRunSchema(table.schema).some(
-    ({ rollup }) => rollup?.fn === "min" || rollup?.fn === "max",
+  // (A rollup over an input field: a least · most may skip values outside the choices, any fold may
+  //  be refused by the input's constraints — ADR-341 Decision 1.)
+  const folds = viewRunSchema(table.schema).some(
+    ({ rollup }) => !!rollup?.field,
   );
-  const rolled =
-    ordered && rollupCellsTable(referenced?.table ?? table, sources);
+  const rolled = folds && rollupCellsTable(referenced?.table ?? table, sources);
+  const rolledRows = rolled ? resolveCollectionSnapshot(rolled).data : [];
   // (ADR-341 사용자 결정 8 — the stored values outside their choices, the same count the lists hold.)
   const plan = rowDisplayPlan(table.schema, (id) =>
     sources.find((source) => source.id === id),
   );
   return {
-    excludedOptions: rolled
-      ? rollupExcludedOptions(resolveCollectionSnapshot(rolled).data)
-      : 0,
+    excludedOptions: rollupExcludedOptions(rolledRows),
+    refusedRollups: rollupRefusedCells(rolledRows),
     pages: read?.missingPages ?? 0,
     targets: read?.missingTargets ?? 0,
     options: plan
@@ -549,21 +557,23 @@ export function catalogBoundRows(
   // (ADR-343 Decision 6 — each rollup field's cell, over the rows with their reference cells: the
   //  formulas below read them, and so does every reader of these rows.)
   const withReferences = referenced?.table ?? found;
-  const rolled = rollupCellsTable(
+  const rollRows = rollupRowsReader(
     withReferences,
     referenced
       ? given.map((source) => (source === found ? withReferences : source))
       : given,
     ref.query?.now,
   );
+  const rolled = tableReadBy(withReferences, rollRows);
   const withRollups = rolled ?? withReferences;
   // (ADR-343 Decision 8 — the limit parts' cells, over the rows with their reference · rollup cells.)
-  const limited = limitCellsTable(
+  const limitRows = limitRowsReader(
     withRollups,
     referenced || rolled
       ? given.map((source) => (source === found ? withRollups : source))
       : given,
   );
+  const limited = tableReadBy(withRollups, limitRows);
   const table = limited ?? withRollups;
   const sources =
     referenced || rolled || limited
@@ -601,13 +611,16 @@ export function catalogBoundRows(
     withComputedCells(rows, schema, {
       ...(query ? { resolve: catalogRowQueryResolve(query) } : {}),
     });
-  // (Rows that arrive apart from the collection's — a server's pinned rows · a server group's: the
-  //  same cells, the same counts.)
+  // (Rows that arrive apart from the collection's — a server's pinned rows · a server group's · a
+  //  server's children by parent: the same cells by the same readers — reference · rollup · limit ·
+  //  formula — and the same counts. ADR-342 §4.3 · ADR-343 Decision 6 · 8.)
   const arrivedRows = (rows: readonly unknown[]) => {
     const read = referenced?.cells(rows);
     missing.pages += read?.missingPages ?? 0;
     missing.targets += read?.missingTargets ?? 0;
-    return computedRows(read?.rows ?? rows);
+    const withRefs = read?.rows ?? rows;
+    const withRolls = rollRows ? rollRows(withRefs) : withRefs;
+    return computedRows(limitRows ? limitRows(withRolls) : withRolls);
   };
   if (ref.query?.served) {
     // (The server answered this view: its rows are the result — never filtered again, R1.)

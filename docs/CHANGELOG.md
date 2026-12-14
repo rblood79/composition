@@ -7,6 +7,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [데이터 온톨로지 점검 후속 — 파생 값 계산 신뢰성] - 2026-12-14
+
+### Fixed
+
+- **관련 행 집계가 필드의 집계 제약을 지킨다 (ADR-341 결정 1)**: 입력 필드가 집계를 막았거나 식별자이면 합 · 평균 · 중앙값 · 최소 · 최대 칸이 비고, 행 단위 수량은 그 부모가 모은 행의 단위가 하나일 때만 접는다 (단위가 섞였거나 빈 단위가 있거나 모은 행이 없으면 빈 칸). 선택지 필드의 최소 · 최대와 개수는 그대로다. 연결 패널이 비운 칸 수를 알리고, 열 편집기는 거절되는 집계를 고를 수 없게 하며, Code 보기도 같은 규칙으로 나온다.
+  - **Why**: 관련 행 집계만 공용 집계 판정을 거치지 않아 2 kg + 3 L 이 5 로, 집계를 막은 코드 필드의 합이 숫자로 나왔다 (`docs/explanation/research/DATA_ONTOLOGY_2026-12.md` §먼저 고칠 세 가지 1). 모은 행이 없는 부모의 행 단위 수량 합도 0 대신 빈 칸이다 (단위를 판정할 재료가 없다 — Table 합계 행과 같은 규칙).
+  - 위치: `collections/rollupCells.ts` · `collections/view/evaluate.ts` `viewRunSchema` · `codeView/generate.ts` `rollupCode` · `panels/datatable/grid/fieldLimit.ts` `rollupFnsFor` · 회귀 `adr343Rollup` · `adr343CodeView` · `adr343Phase5Panel` · live `apps/builder/scripts/data-ontology-fixes-live.mjs`
+- **아직 오지 않은 한계 기준을 「정상」 으로 읽지 않는다 (ADR-343 결정 8 보강)**: 주의 · 조치 단계를 다른 표에서 읽는데 그 표가 아직 오지 않았으면 등급 칸이 비고 (초과이거나 읽은 조치 단계에 닿았으면 그 등급), 잔여 · 사용률은 그대로 계산한다. 일부만 온 표는 받은 행에 그 기준이 있으면 읽고, 없으면 「확인 불가」 다. Preview 는 API 표의 첫 응답 전을 「읽는 중」 으로 넘겨, 그동안 그 표를 읽는 참조 셀 · 관련 행 집계도 0 · 「대상 없음」 대신 빈 값이다.
+  - **Why**: 읽는 중인 대상의 단계가 「단계 없음」 과 같은 `undefined` 로 합쳐져 Canvas · 따로 읽는 목록에서 「정상」 이 나왔고, Preview 는 첫 응답 전의 API 표를 빈 표로 읽어 「확인 불가」 를 잠깐 보였다 (분석 문서 §먼저 고칠 세 가지 2).
+  - 위치: `collections/limitLevel.ts` (`LIMIT_TARGET_PENDING`) · `collections/limitCells.ts` `limitReaderOf` · `catalogPreviewSession.ts` `awaitingFirstAnswer` · 회귀 `adr343LimitPending` · `adr343LimitAwaiting` · live 같은 스크립트 f2
+- **서버가 따로 보낸 행도 파생 값을 같은 길로 읽는다 (ADR-342 §4.3 · ADR-343 결정 6 · 8)**: 부모별로 받은 자식 행 · 고정 행 · 서버 묶음 행이 표의 행과 같이 관련 행 집계 · 한계 등급 · 잔여 · 사용률을 갖는다. API 행에 서버가 준 한계 파생 값은 집계처럼 그대로 쓴다 (전체 조회 · 지연 조회 · 부모의 「가장 급한 등급」 이 같은 값).
+  - **Why**: 따로 도착한 행은 참조 · 식만 거쳐 자식 행의 파생 칸이 비었고, 한계 파생만 서버 값을 버리고 다시 계산해 조회 방식마다 값이 달랐다 (분석 문서 §먼저 고칠 세 가지 3).
+  - 위치: `catalog/runtime/dataBinding.ts` (`rollupRowsReader` · `limitRowsReader` · `arrivedRows`) · `collections/limitCells.ts` `withLimitCells` (`serverFirst`) · `collections/view/evaluate.ts` `viewRunReferences` · 회귀 `adr343ArrivedDerived` · live 같은 스크립트 f3
+
+### Known limitations
+
+- API 행의 등급 칸은 서버 값을 보여 주지만, 그 값 필드에 연결된 Meter 의 색 · 최대는 한계 선언에서 다시 계산한다 (`rowLimitReading`) — 서버 등급과 직접 계산한 등급이 다르면 Badge 와 Meter 가 다를 수 있다.
+- Preview 는 Builder 가 실행하지 않았거나 실패한 API 표를 「첫 응답 전」 과 구분하지 못한다 — 그 표를 읽는 등급 · 집계 · 참조 셀은 「확인 불가」 대신 빈 값으로 남는다 (세션이 직접 읽다 실패한 표는 그대로 「확인 불가」).
+- 관련 행 집계의 결과 단위 (단위가 하나일 때 「5 kg」) 는 아직 셀에 싣지 않는다 — 숫자만 낸다.
+
 ## [ADR-343 관계 조회 · 기간 조건 · 파생 필드 수정] - 2026-12-14
 
 ### Fixed

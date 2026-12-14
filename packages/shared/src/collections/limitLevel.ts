@@ -20,7 +20,15 @@ import type {
 
 /** A limit cell the caller could not read because the row it is read from is not there. */
 export const LIMIT_TARGET_GONE: unique symbol = Symbol("limit-target-gone");
-export type LimitCell = unknown | typeof LIMIT_TARGET_GONE;
+/**
+ * ADR-343 Decision 8 — a limit cell read through a reference whose target has not come yet (loading):
+ * not an absent step. A grade that needs it waits (empty) — it is never read as 「normal」.
+ */
+export const LIMIT_TARGET_PENDING: unique symbol = Symbol(
+  "limit-target-pending",
+);
+export type LimitCell =
+  unknown | typeof LIMIT_TARGET_GONE | typeof LIMIT_TARGET_PENDING;
 
 export interface LimitReading {
   readonly value: unknown;
@@ -74,11 +82,16 @@ export function limitOutcome(
   if (isBlank(max)) return NOTHING;
   const cells = [min, warn, action];
   if (cells.includes(LIMIT_TARGET_GONE)) return UNREADABLE;
+  // (A ceiling · a floor not here yet: nothing can be worked out — as a target not loaded always was.)
+  if (max === LIMIT_TARGET_PENDING || min === LIMIT_TARGET_PENDING)
+    return NOTHING;
+  const warnPending = warn === LIMIT_TARGET_PENDING;
+  const actionPending = action === LIMIT_TARGET_PENDING;
   const v = numberOf(value);
   const top = numberOf(max);
   const floor = isBlank(min) ? 0 : numberOf(min);
-  const warnAt = isBlank(warn) ? null : numberOf(warn);
-  const actionAt = isBlank(action) ? null : numberOf(action);
+  const warnAt = isBlank(warn) || warnPending ? null : numberOf(warn);
+  const actionAt = isBlank(action) || actionPending ? null : numberOf(action);
   if (
     v === undefined ||
     top === undefined ||
@@ -107,8 +120,12 @@ export function limitOutcome(
       : warnLine !== null && reached(warnLine)
         ? "warn"
         : "normal";
+  // (A step not here yet: the grade stands only when it does not depend on it — over, or past an
+  //  action step that was read. Remaining · ratio do not read the steps.)
+  const settled =
+    level === "over" || level === "action" || (!warnPending && !actionPending);
   return {
-    level,
+    level: settled ? level : null,
     remaining: down ? v - floor : top - v,
     ratio: down ? (top - v) / span : (v - floor) / span,
   };

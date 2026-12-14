@@ -369,6 +369,62 @@ describe("ADR-343 Phase 6 — 관련 행 집계 필드", () => {
     h.view.unmount();
   });
 
+  it("필드 제약이 거절하는 집계는 null 이고, 행 단위 수량은 모은 행의 단위가 하나일 때만 접는다 (ADR-341 결정 1)", async () => {
+    const mounts = collection(
+      "mounts",
+      "Mounts",
+      [
+        ...(MOUNTS.schema as never[]).map((field: { id: string }) =>
+          field.id === "f-mqty"
+            ? { ...field, unit: { fieldId: "f-munit" } }
+            : field,
+        ),
+        { id: "f-munit", key: "unit", type: "string" },
+        { id: "f-mcode", key: "code", type: "number", aggregate: "none" },
+      ],
+      [{ id: "m1", engine: "e1", qty: 2, unit: "kg", code: 7 }],
+    );
+    const engines = collection(
+      "engines",
+      "Engines",
+      [
+        ...(ENGINES.schema as never[]),
+        {
+          id: "f-q",
+          key: "qtySum",
+          type: "number",
+          rollup: rollup({ fn: "sum", field: "f-mqty" }),
+        },
+        {
+          id: "f-c",
+          key: "codeSum",
+          type: "number",
+          rollup: rollup({ fn: "sum", field: "f-mcode" }),
+        },
+        {
+          id: "f-cc",
+          key: "codeKinds",
+          type: "number",
+          rollup: rollup({ fn: "uniqueCount", field: "f-mcode" }),
+        },
+      ],
+      ENGINES.mockData as never,
+    );
+    const { h, code, bind } = await open([engines, mounts]);
+    const [list] = h.ids as [NodeId];
+    bind(list, "engines");
+    await settle();
+    const out = code();
+    expect(out).toContain(
+      "  qtySum: item => (rows => (units => units.size === 1 && !units.has('') ? rows.reduce((sum, child) => sum + Number(child.qty ?? 0), 0) : null)(new Set(rows.filter(child => (child.qty ?? '') !== '').map(child => child.unit ?? ''))))(mounts.filter(child => child.engine === item.id)),",
+    );
+    expect(out).toContain("  codeSum: item => null,");
+    expect(out).toContain(
+      "  codeKinds: item => new Set(mounts.filter(child => child.engine === item.id).map(child => child.code)).size,",
+    );
+    h.view.unmount();
+  });
+
   it("다른 부모의 행은 OR 두 번째 조건을 만족해도 세지 않는다", async () => {
     const where = {
       id: "w",

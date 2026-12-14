@@ -615,7 +615,13 @@ export const CollectionBinding = memo(function CollectionBinding({
     () =>
       selectedCollection
         ? catalogMissingTargets(selectedCollection, collections)
-        : { pages: 0, targets: 0, options: 0, excludedOptions: 0 },
+        : {
+            pages: 0,
+            targets: 0,
+            options: 0,
+            excludedOptions: 0,
+            refusedRollups: 0,
+          },
     [selectedCollection, collections],
   );
   const fieldOptions: readonly DataField[] = (
@@ -840,6 +846,13 @@ export const CollectionBinding = memo(function CollectionBinding({
           <div className="binding-empty" role="status">
             {t("datatable.rollupExcludedOptions", {
               count: String(missing.excludedOptions),
+            })}
+          </div>
+        )}
+        {selectedCollectionId && missing.refusedRollups > 0 && (
+          <div className="binding-empty" role="status">
+            {t("datatable.rollupRefusedCells", {
+              count: String(missing.refusedRollups),
             })}
           </div>
         )}

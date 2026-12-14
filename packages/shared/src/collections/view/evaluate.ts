@@ -12,6 +12,7 @@
  */
 import type { FieldEncoding } from "../intake/encoding";
 import type {
+  CatalogDataField,
   CatalogFieldLimit,
   CatalogFieldLimitPart,
   CatalogFieldRollup,
@@ -80,6 +81,14 @@ export interface ViewRunField {
     fn: string,
     values: readonly unknown[],
   ) => ReturnType<typeof fieldOrderedAggregate>;
+  /**
+   * ADR-341 Decision 1 — the field's aggregate constraints (a blocked field · an identifier · a
+   * paired unit, a choice field's least · most by order): a fold over related rows reads them too.
+   */
+  aggregate?: CatalogDataField["aggregate"];
+  role?: CatalogDataField["role"];
+  unit?: CatalogDataField["unit"];
+  options?: CatalogDataField["options"];
 }
 
 /** A referenced collection as the run reads it (the target of a reference field). */
@@ -195,6 +204,9 @@ export function viewRunSchema(
         limitPart?: CatalogFieldLimitPart;
         encoding?: FieldEncoding;
         options?: readonly FieldOption[];
+        aggregate?: CatalogDataField["aggregate"];
+        role?: CatalogDataField["role"];
+        unit?: CatalogDataField["unit"];
       }[]
     | undefined,
 ): readonly ViewRunField[] {
@@ -218,6 +230,10 @@ export function viewRunSchema(
             ...(field.limit ? { limit: field.limit } : {}),
             ...(field.limitPart ? { limitPart: field.limitPart } : {}),
             ...(field.encoding ? { encoding: field.encoding } : {}),
+            ...(field.aggregate ? { aggregate: field.aggregate } : {}),
+            ...(field.role ? { role: field.role } : {}),
+            ...(field.unit ? { unit: field.unit } : {}),
+            ...(field.options ? { options: field.options } : {}),
             ...orderOf(field as Parameters<typeof fieldOptionSortOf>[0]),
           },
         ]
@@ -250,6 +266,8 @@ export function viewRunReferences(
     rows: readonly unknown[],
     schema: readonly ViewRunField[],
     targets: NonNullable<ViewRunInput["references"]>,
+    /** The target is filled by an API: a value its server gave stands. */
+    options: { readonly serverFirst?: boolean },
   ) => readonly unknown[],
 ): NonNullable<ViewRunInput["references"]> {
   const read = new Map<string, ViewRunCollection | undefined>();
@@ -277,7 +295,9 @@ export function viewRunReferences(
               // (ADR-338 — with the target's own computed cells, as its own lists show them.)
               rows: computed
                 ? deriving
-                  ? derive!(computed, schema, targets)
+                  ? derive!(computed, schema, targets, {
+                      serverFirst: !source.useMockData,
+                    })
                   : computed
                 : EMPTY_REFERENCE_ROWS,
               schema,

@@ -32,6 +32,8 @@ const STORED: readonly string[] = [
   "packages/shared/src/codeView/generate.ts",
   "packages/shared/src/catalog/runtime/dataBinding.ts",
   "packages/shared/src/collections/resolveCollectionItems.ts",
+  // The run's field projection (a rollup's fold reads the input's constraints — Decision 1).
+  "packages/shared/src/collections/view/evaluate.ts",
   // The AI table spec writes the stored value (a new table's choices · format · role).
   "apps/builder/src/services/ai/data/tableSpec.ts",
 ];

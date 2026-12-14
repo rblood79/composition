@@ -24,6 +24,7 @@ import {
 } from "./formula/compute";
 import {
   LIMIT_TARGET_GONE,
+  LIMIT_TARGET_PENDING,
   limitOutcome,
   limitPartOf,
   type LimitCell,
@@ -61,6 +62,7 @@ const cache = new WeakMap<
     targets: readonly (ViewRunCollection | undefined)[];
     /** Whether the formula engine was loaded (a computed value reads empty before it is). */
     engine: boolean;
+    serverFirst: boolean;
     rows: readonly unknown[];
   }
 >();
@@ -173,9 +175,10 @@ export function limitReaderOf(
       if (key === undefined || key === null || key === "")
         return LIMIT_TARGET_GONE;
       const target = targets(reference.collectionId);
-      // (A target not here yet · not whole: no row is 「gone」 — the cell is just not read.)
-      if (!target || target.loaded === false || target.partial)
-        return undefined;
+      // (ADR-343 Decision 8 — a target not here yet: the cell is pending, not an absent step. A target
+      //  that came in part gives the rows it has; a key in none of them is not 「gone」, but its value
+      //  cannot be read either — 「unknown」.)
+      if (!target || target.loaded === false) return LIMIT_TARGET_PENDING;
       const rowOf = viewTargetRowOf(target, reference.keyField);
       if (!rowOf) return LIMIT_TARGET_GONE;
       const found = rowOf(key);
@@ -256,7 +259,10 @@ export function withLimitCells(
   rows: readonly unknown[],
   schema: readonly ViewRunField[],
   targets: LimitTargets,
+  /** Rows an API fills: a part the server put on a row stands (ADR-343 Decision 6 — as a rollup's). */
+  options: { readonly serverFirst?: boolean } = {},
 ): readonly unknown[] {
+  const serverFirst = !!options.serverFirst;
   const fields = schema.filter((field) => field.limitPart);
   if (!fields.length) return rows;
   const plans: LimitPlan[] = fields.map((field) => {
@@ -272,6 +278,7 @@ export function withLimitCells(
     held &&
     held.schema === schema &&
     held.engine === engine &&
+    held.serverFirst === serverFirst &&
     sameViewCollections(held.targets, loaded)
   )
     return held.rows;
@@ -286,6 +293,11 @@ export function withLimitCells(
       };
       const outcomes = new Map<string, LimitReading | undefined>();
       for (const plan of pass) {
+        const given = (row as Record<string, unknown>)[plan.field.key];
+        if (serverFirst && given !== undefined) {
+          next[plan.field.key] = given;
+          continue;
+        }
         const valueId = plan.value?.id;
         if (!valueId || !plan.limit) {
           next[plan.field.key] = null;
@@ -301,7 +313,7 @@ export function withLimitCells(
       return computedCopyOf(row, next);
     });
   }
-  cache.set(rows, { schema, targets: loaded, engine, rows: out });
+  cache.set(rows, { schema, targets: loaded, engine, serverFirst, rows: out });
   return out;
 }
 

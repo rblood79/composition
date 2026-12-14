@@ -574,4 +574,4 @@ interface BodyPeriod {
 
 **검증**: 원복 RED — Code 보기 11 · 표지 7 · 묶음 10 (1 생존 — 앞선 `load` · 빈 파라미터 검사와 겹치는 이중 방어) · 한계 12 (Phase 5) · 엔진 로드 캐시 (테스트가 수리 전 실패). live 24/24 + 회귀 live 338 18/18 · 338-server 9/9 · 337-g3 38/38 · 339 PASS. 상세 수치와 못 본 것: 본문 Live Exercise.
 
-**남은 후속 (ADR 밖)**: Chart 「한계에서 채우기」 · 한계 셀의 `serverFirst` · `arrivedRows` 의 집계 · 한계 · Canvas Meter live · HC3 (한계 셀 증가분) · 사용자가 고른 `sum` 의 Chart 참조 값 거절 · 필터 바 기간 필드 · 날짜 축 역할 기본값 패널 · `serverTimePath` 정정 · 수식 `today()` · `now()` 의 시계 통일 · Phase 4 의 「참고」 외 나머지 (`budgetAggregate`) · 묶음 요청의 실제 서버 확인.
+**남은 후속 (ADR 밖)** (한계 셀의 `serverFirst` · `arrivedRows` 의 집계 · 한계는 2026-12-14 닫힘): Chart 「한계에서 채우기」 · Canvas Meter live · HC3 (한계 셀 증가분) · 사용자가 고른 `sum` 의 Chart 참조 값 거절 · 필터 바 기간 필드 · 날짜 축 역할 기본값 패널 · `serverTimePath` 정정 · 수식 `today()` · `now()` 의 시계 통일 · Phase 4 의 「참고」 외 나머지 (`budgetAggregate`) · 묶음 요청의 실제 서버 확인.

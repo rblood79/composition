@@ -24,7 +24,12 @@ import {
   type CatalogPageItem,
 } from "../catalog/document/pageRecord";
 import { fieldReferenceOf } from "../collections/fieldReference";
-import { fieldOptionsOf } from "../collections/fieldMeaning";
+import {
+  fieldAggregateRefusal,
+  fieldOptionsOf,
+  unitFieldOf,
+  type FieldMeaningSource,
+} from "../collections/fieldMeaning";
 import { fieldOptionLabelText } from "../catalog/document/fieldMeaningValues";
 import { catalogValidationRulesFit } from "../catalog/document/validationRules";
 import { catalogUnavailableDatesFit } from "../catalog/document/unavailableDates";
@@ -88,6 +93,7 @@ import {
 import { layoutContentSlotPath } from "../catalog/commands/project";
 import type {
   CatalogFieldLimit,
+  CatalogFieldRollup,
   AuthoredValue,
   DescendantPatchFields,
   InstanceAddress,
@@ -2700,10 +2706,43 @@ class Generator {
           })()
         : undefined,
     ].filter(Boolean);
-    const rows = `${this.childRows(childId)}.filter(child => ${terms.join(" && ")})`;
+    const gathered = `${this.childRows(childId)}.filter(child => ${terms.join(" && ")})`;
     const input = rollup.field
       ? member("child", this.doc.fieldKey(childId, rollup.field))
       : undefined;
+    // (ADR-341 Decision 1 — the Builder's rule: a fold the input field refuses is empty, a paired
+    //  unit must be one among the gathered rows that carry a quantity.)
+    const inputField = rollup.field
+      ? (childSchema.find(
+          (item) => item.id === rollup.field!.replace(/^data:field:/, ""),
+        ) as FieldMeaningSource | undefined)
+      : undefined;
+    if (inputField && fieldAggregateRefusal(inputField, rollup.fn))
+      return "null";
+    const unitField =
+      inputField &&
+      fieldAggregateRefusal(inputField, rollup.fn, { state: "mixed" })
+        ? unitFieldOf(inputField, childSchema as readonly FieldMeaningSource[])
+        : undefined;
+    const fold = this.rollupFold(
+      rollup,
+      childId,
+      unitField ? "rows" : gathered,
+      input,
+    );
+    if (!unitField || !fold) return fold;
+    const unit = member("child", unitField.key);
+    return `(rows => (units => units.size === 1 && !units.has('') ? ${fold} : null)(new Set(rows.filter(child => (${input} ?? '') !== '').map(child => ${unit} ?? ''))))(${gathered})`;
+  }
+
+  /** A rollup's fold over its gathered rows (`rows` — the rows expression). */
+  private rollupFold(
+    rollup: CatalogFieldRollup,
+    childId: string,
+    rows: string,
+    input: string | undefined,
+  ): string | undefined {
+    const childSchema = this.schemaOf(childId);
     const values = `${rows}.map(child => ${input})`;
     switch (rollup.fn) {
       case "count":

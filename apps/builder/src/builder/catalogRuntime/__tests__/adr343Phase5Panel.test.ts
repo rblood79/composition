@@ -305,6 +305,25 @@ describe("ADR-343 Phase 5 — a rollup over a limit part folds by the closed lis
     expect(rollupFnsFor(undefined)).toHaveLength(9);
     expect(rollupFnsFor({})).toHaveLength(9);
   });
+  it("an input that blocks aggregates · an identifier offers no number fold (ADR-341 결정 1)", () => {
+    for (const input of [
+      { aggregate: "none" as const },
+      { role: "identifier" as const },
+    ])
+      expect(rollupFnsFor(input)).toEqual([
+        "count",
+        "uniqueCount",
+        "first",
+        "last",
+      ]);
+    // A choice field's least · most are by the choices' order — they stay.
+    expect(
+      rollupFnsFor({
+        aggregate: "none",
+        options: [{ value: "a", label: "A" }],
+      }),
+    ).toEqual(["count", "min", "max", "uniqueCount", "first", "last"]);
+  });
   it("a grade's max · min read as the most · least urgent", () => {
     expect(rollupFnLabelKey("max", part("level"))).toBe("rollup.fn.max.level");
     expect(rollupFnLabelKey("min", part("level"))).toBe("rollup.fn.min.level");

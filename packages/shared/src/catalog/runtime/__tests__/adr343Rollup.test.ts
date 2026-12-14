@@ -381,3 +381,117 @@ describe("ADR-343 Phase 4 — a rollup is derived like a formula: no source valu
     ).toEqual({ flag: "Y", total: true });
   });
 });
+
+describe("ADR-341 결정 1 — a rollup keeps the field's aggregate constraints", () => {
+  // Engines e1 · e2 · e3; Parts point at them with a quantity paired with its row's unit.
+  const sumOf = (fn = "sum") =>
+    engines({
+      schema: [
+        ...ENGINE_FIELDS,
+        {
+          id: "r-count",
+          key: "partCount",
+          type: "number",
+          rollup: rollup("count"),
+        },
+        {
+          id: "r",
+          key: "fold",
+          type: "number",
+          rollup: rollup(fn, { field: "p-qty" }),
+        },
+      ],
+    });
+  const parts = (
+    units: [string, string, string],
+    qty: Record<string, unknown> = {},
+  ) => {
+    const base = PARTS(ROWS.map((row, at) => ({ ...row, unit: units[at] })));
+    return {
+      ...base,
+      schema: [
+        ...base.schema.map((field) =>
+          field.id === "p-qty"
+            ? { ...field, unit: { fieldId: "p-unit" }, ...qty }
+            : field,
+        ),
+        { id: "p-unit", key: "unit", type: "string" },
+      ],
+    };
+  };
+
+  it("one unit in the bucket folds as before", () => {
+    expect(cells([sumOf(), parts(["kg", "kg", "kg"])], "fold")).toEqual([
+      5,
+      5,
+      null,
+    ]);
+  });
+  it("mixed units in a parent's bucket leave that cell empty — not 5", () => {
+    expect(cells([sumOf(), parts(["kg", "L", "kg"])], "fold")).toEqual([
+      null,
+      5,
+      null,
+    ]);
+  });
+  it("an empty unit beside a known one leaves the cell empty", () => {
+    expect(cells([sumOf(), parts(["kg", "", "kg"])], "fold")).toEqual([
+      null,
+      5,
+      null,
+    ]);
+  });
+  it.each(["sum", "mean", "median", "min", "max"])(
+    "a field that blocks aggregates refuses %s; the count stays",
+    (fn) => {
+      const sources = [
+        sumOf(fn),
+        parts(["kg", "kg", "kg"], { aggregate: "none" }),
+      ];
+      expect(cells(sources, "fold")).toEqual([null, null, null]);
+      expect(cells(sources, "partCount")).toEqual([2, 1, 0]);
+    },
+  );
+  it("an identifier field refuses a sum", () => {
+    expect(
+      cells(
+        [sumOf(), parts(["kg", "kg", "kg"], { role: "identifier" })],
+        "fold",
+      ),
+    ).toEqual([null, null, null]);
+  });
+  it("a choice field's least · most stay allowed even when it blocks aggregates", () => {
+    const parent = engines({
+      schema: [
+        ...ENGINE_FIELDS,
+        {
+          id: "r",
+          key: "fold",
+          type: "string",
+          rollup: rollup("max", { field: "p-status" }),
+        },
+      ],
+    });
+    const base = PARTS(ROWS);
+    const choices = {
+      ...base,
+      schema: base.schema.map((field) =>
+        field.id === "p-status"
+          ? {
+              ...field,
+              aggregate: "none",
+              options: ["ok", "bad"].map((value) => ({ value, label: value })),
+            }
+          : field,
+      ),
+    };
+    expect(cells([parent, choices], "fold")).toEqual(["bad", "ok", null]);
+  });
+  it("the panels count the cells a constraint left empty", () => {
+    const parent = sumOf();
+    const mixed = parts(["kg", "L", "kg"]);
+    expect(
+      catalogMissingTargets(parent as never, [parent, mixed] as never),
+    ).toMatchObject({ refusedRollups: 2 });
+  });
+});

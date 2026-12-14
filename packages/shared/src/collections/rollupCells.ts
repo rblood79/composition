@@ -17,6 +17,11 @@ import type {
   ViewQuery,
 } from "../catalog/document/types";
 import { computedCopyOf } from "./formula/compute";
+import {
+  fieldAggregateRefusal,
+  unitFieldOf,
+  unitStateOf,
+} from "./fieldMeaning";
 import { fieldReferenceOf } from "./fieldReference";
 import { resolveScheduleTimeZone } from "./scheduleTimeZone";
 import { sessionNow } from "./sessionClock";
@@ -157,6 +162,15 @@ export function rollupExcludedOptions(rows: readonly unknown[]): number {
   return outsideCounts.get(rows) ?? 0;
 }
 
+/**
+ * Cells a field's aggregate constraint left empty (ADR-341 Decision 1 — a blocked field · a mixed ·
+ * an unknown unit in the parent's bucket) across the displayed collection's rollup cells.
+ */
+const refusedCounts = new WeakMap<readonly unknown[], number>();
+export function rollupRefusedCells(rows: readonly unknown[]): number {
+  return refusedCounts.get(rows) ?? 0;
+}
+
 /** Whether the schema holds a rollup field (the read paths skip everything else when not). */
 export const hasRollupFields = (schema: readonly ViewRunField[] | undefined) =>
   !!schema?.some((field) => field.rollup);
@@ -189,6 +203,7 @@ export function withRollupCells(
     return held.rows;
   const timeZone = resolveScheduleTimeZone(clock.timeZone);
   let outside = 0;
+  let refused = 0;
   const cellOf = (plan: RollupPlan, row: unknown): unknown => {
     if (plan.blank || !plan.child || !plan.ref || !plan.parentKey)
       return undefined;
@@ -212,6 +227,22 @@ export function withRollupCells(
     } = plan;
     const cells = () =>
       input ? bucket.map((child) => viewCellOf(child, input)) : [];
+    // (ADR-341 Decision 1 — the input field's constraints are no setting a rollup can lift: a blocked
+    //  field, or a paired unit mixed · unknown among the rows this parent gathers — the cell is
+    //  empty, never a number the units do not support. A choice's least · most stay, by order.)
+    if (input) {
+      const unitState = unitFieldOf(input, plan.child.schema)
+        ? unitStateOf(
+            input,
+            plan.child.schema,
+            bucket as readonly Readonly<Record<string, unknown>>[],
+          )
+        : undefined;
+      if (fieldAggregateRefusal(input, fn, unitState)) {
+        refused += 1;
+        return null;
+      }
+    }
     if (input?.orderedAggregate && (fn === "min" || fn === "max")) {
       const result = input.orderedAggregate(fn, cells());
       if (result) {
@@ -236,6 +267,7 @@ export function withRollupCells(
     return computedCopyOf(row, next);
   });
   if (outside) outsideCounts.set(out, outside);
+  if (refused) refusedCounts.set(out, refused);
   cache.set(rows, { schema, children, clock: key, rows: out });
   return out;
 }

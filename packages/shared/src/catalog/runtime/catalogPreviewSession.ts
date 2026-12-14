@@ -1418,6 +1418,7 @@ export class CatalogPreviewSession {
       !this.mainLists.size &&
       !this.referenceLists.size &&
       !loaded?.size &&
+      !this.collections.some((item) => this.awaitingFirstAnswer(item)) &&
       ![...this.stores.values()].some(
         (store) =>
           store.changes.size ||
@@ -1454,7 +1455,13 @@ export class CatalogPreviewSession {
     source: T,
   ): T {
     const held = this.referenceLists.get(source.id);
-    if (!held || source.useMockData) return source;
+    if (source.useMockData) return source;
+    // (ADR-343 Decision 8 — an API collection whose first answer has not come is not an empty table:
+    //  a limit step · a rollup · a reference cell read through it wait, as for a list read apart.)
+    if (!held)
+      return this.awaitingFirstAnswer(source)
+        ? { ...source, referenceRows: {} }
+        : source;
     return {
       ...source,
       referenceRows: {
@@ -1464,6 +1471,27 @@ export class CatalogPreviewSession {
         ...(held.partial ? { partial: true } : {}),
       },
     };
+  }
+  /**
+   * An API collection an endpoint fills whose rows have not come yet — no answer in its store (any
+   * list: its own · a view's · a page's · a level's), none the Builder sent (`runtimeData`), not
+   * failed, and not left to a rule (`manual`).
+   */
+  private awaitingFirstAnswer(collection: CollectionDataSource): boolean {
+    return (
+      !!collection.id &&
+      !collection.useMockData &&
+      !collection.runtimeData &&
+      !this.mainLists.has(collection.id) &&
+      // (The rows the Builder sent · the author wrote sit in the store as results too: not an answer.)
+      !this.stores
+        .get(collection.id)
+        ?.answeredBesides(["builder", "authored"]) &&
+      collection.status !== "error" &&
+      this.loadingStates.get(collection.id) !== "error" &&
+      !!this.endpointFilling(collection) &&
+      executionModeOf(this.executionPolicyOf(collection.id)) !== "manual"
+    );
   }
   /** A collection's items as the Preview shows them (the rules' edits included). */
   collectionItems(collectionId: string): readonly unknown[] {

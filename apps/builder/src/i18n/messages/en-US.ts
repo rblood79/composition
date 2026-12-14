@@ -4886,6 +4886,8 @@ const formattedMessages: Record<
   "datatable.importDone": (args) => `Imported ${String(args?.rows ?? 0)} rows.`,
   "datatable.rollupExcludedOptions": (args) =>
     `Related-row minimum and maximum calculations skipped ${String(args?.count ?? 0)} ${Number(args?.count) === 1 ? "value" : "values"} outside the choices.`,
+  "datatable.rollupRefusedCells": (args) =>
+    `${String(args?.count ?? 0)} related-row ${Number(args?.count) === 1 ? "calculation was" : "calculations were"} left empty: the units are mixed or unknown, or the field blocks aggregates.`,
   "datatable.optionMissingValues": (args) =>
     `${String(args?.count ?? 0)} values are not one of their field's choices — they show as they are`,
   "datatable.targetMissingRows": (args) =>

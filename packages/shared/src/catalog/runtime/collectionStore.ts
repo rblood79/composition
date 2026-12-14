@@ -301,6 +301,12 @@ export class CollectionStore {
     return true;
   }
 
+  /** Whether a request other than `besides` has answered here (a list of its own · a view's · a page's · a level's). */
+  answeredBesides(besides: readonly RequestKey[]): boolean {
+    for (const key of this.results.keys())
+      if (!besides.includes(key)) return true;
+    return false;
+  }
   /** The list's pages: its first request only (a reload · another query starts it over). */
   startList(listKey: ListKey, first: RequestKey): void {
     this.lists.set(listKey, { pages: [first] });
