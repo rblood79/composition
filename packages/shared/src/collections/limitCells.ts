@@ -30,7 +30,7 @@ import {
   type LimitOutcome,
 } from "./limitLevel";
 import {
-  sameViewCollection,
+  sameViewCollections,
   viewCellOf,
   viewTargetRowOf,
   type ViewRunCollection,
@@ -272,8 +272,7 @@ export function withLimitCells(
     held &&
     held.schema === schema &&
     held.engine === engine &&
-    held.targets.length === loaded.length &&
-    held.targets.every((child, at) => sameViewCollection(child, loaded[at]))
+    sameViewCollections(held.targets, loaded)
   )
     return held.rows;
   const readOf = limitReaderOf(schema, targets);

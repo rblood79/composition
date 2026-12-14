@@ -23,7 +23,7 @@ import { sessionNow } from "./sessionClock";
 import {
   runViewQueries,
   viewAggregateOf,
-  sameViewCollection,
+  sameViewCollections,
   viewCellOf,
   type ViewRunCollection,
   type ViewRunField,
@@ -184,8 +184,7 @@ export function withRollupCells(
     held &&
     held.schema === schema &&
     held.clock === key &&
-    held.children.length === children.length &&
-    held.children.every((child, at) => sameViewCollection(child, children[at]))
+    sameViewCollections(held.children, children)
   )
     return held.rows;
   const timeZone = resolveScheduleTimeZone(clock.timeZone);

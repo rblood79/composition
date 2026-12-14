@@ -676,6 +676,11 @@ export function catalogFillColorOf(value: unknown): string | undefined {
 
 /** Visuals whose line ratio `finishLineHeight` set — the ratio travels with the font size to an instance's root. */
 const LINE_FINISHED = new WeakSet<object>();
+/** ADR-343 — a failed batch's `dataNotice`; the other row notices are Chart's own. */
+function failedNotice(rows: { readonly notice?: string } | undefined): boolean {
+  return rows?.notice === "failed";
+}
+
 /**
  * The library's slot pass-through (`codeCatalogLibrary` binds an origin's inner node of the same
  * type to `{slot}`) with no instance value is no slot — RAC reads an absent `slot` as its default
@@ -4484,7 +4489,7 @@ export function resolveCatalogNode(
           ? bound?.loadingState
           : runsLoadingState(node, instancePath);
         if (state) props.loadingState = state;
-        if (bound?.notice === "failed") props.dataNotice = bound.notice;
+        if (failedNotice(bound)) props.dataNotice = "failed";
       }
     }
     // S2 `disabledKeys` by a data field (부록 D.3 2단계, 2026-11-23): a bound collection's rows its
@@ -5612,7 +5617,7 @@ export function resolveCatalogNode(
       if (loading !== undefined) props.isLoading = loading;
     } else if (ownLoading && LOADING_STATE_TYPES.has(templateType)) {
       props.loadingState = ownLoading;
-      if (ownRows?.notice === "failed") props.dataNotice = ownRows.notice;
+      if (failedNotice(ownRows)) props.dataNotice = "failed";
     }
     if (rowing?.records) {
       props.data = rowing.records.map(
@@ -6101,7 +6106,7 @@ export function resolveCatalogNode(
                   ...Object.keys(root?.props ?? {}),
                   ...(rowing?.rowStart ? ["id"] : []),
                   ...(ownLoading ? ["loadingState"] : []),
-                  ...(ownRows?.notice === "failed" ? ["dataNotice"] : []),
+                  ...(failedNotice(ownRows) ? ["dataNotice"] : []),
                   // (ADR-326 판독 h2 — a bound Cascader item in a project component: the row's level
                   //  key reaches its CascaderItem record, as an owned item's does.)
                   ...CASCADER_ROW_MARKS.filter(

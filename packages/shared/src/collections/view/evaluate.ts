@@ -109,6 +109,17 @@ export function sameViewCollection(
   );
 }
 
+/** Element-wise `sameViewCollection` for a cache key made of several collections. */
+export function sameViewCollections(
+  a: readonly (ViewRunCollection | undefined)[],
+  b: readonly (ViewRunCollection | undefined)[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((collection, at) => sameViewCollection(collection, b[at]))
+  );
+}
+
 export interface ViewRunInput {
   /** The views from the source collection's to the bound one (a derived view's sources first). */
   queries: readonly ViewQuery[];

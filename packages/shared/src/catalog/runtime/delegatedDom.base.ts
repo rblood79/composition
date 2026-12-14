@@ -185,11 +185,13 @@ function CollectionLoadError(): ReactElement {
   return createElement("span", { role: "alert" }, t("loadFailed"));
 }
 
+const catalogLoadErrorEmptyState = () => createElement(CollectionLoadError);
+
 /** A failed request is not a successful search that returned no matches. */
 export function catalogLoadStateRenderer(state: unknown, notice: unknown) {
   if (state === "loading") return catalogLoadingEmptyState;
   if (state === "error" && notice === "failed")
-    return () => createElement(CollectionLoadError);
+    return catalogLoadErrorEmptyState;
   return undefined;
 }
 

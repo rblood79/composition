@@ -2890,7 +2890,7 @@ export class CatalogPreviewSession {
       read.format,
       {
         queries: view.query.queries,
-        schema: viewRunSchema(read.collection.schema),
+        schema: this.requestSchema(collectionId),
         resolve: catalogRowQueryResolve(view.query),
         ...this.requestReferences(read.format),
         ...this.requestPeriods(collectionId),
@@ -3535,7 +3535,7 @@ export class CatalogPreviewSession {
               !!item && typeof item === "object",
           );
         };
-        const schema = viewRunSchema(collection.schema);
+        const schema = this.requestSchema(collectionId);
         const complete =
           answers.every((items) => items !== undefined) &&
           answers.reduce((count, items) => count + items.length, 0) <=
