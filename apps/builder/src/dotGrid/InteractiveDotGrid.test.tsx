@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InteractiveGrid } from "./InteractiveGrid";
+import { useUiStore } from "../stores/uiStore";
 
 const frames = new Map<number, FrameRequestCallback>();
 const motion = Object.assign(new EventTarget(), { matches: false });
@@ -17,6 +18,10 @@ const context = {
   lineTo: vi.fn(),
   stroke: vi.fn(),
   fill: vi.fn(),
+  save: vi.fn(),
+  restore: vi.fn(),
+  clip: vi.fn(),
+  rect: vi.fn(),
   fillStyle: "",
   globalAlpha: 1,
 };
@@ -45,6 +50,15 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
   vi.stubGlobal("matchMedia", () => motion);
   vi.stubGlobal("devicePixelRatio", 1);
+  // 경로 조립은 context 목으로 모아 꼭짓점 좌표를 같은 방식으로 읽는다.
+  vi.stubGlobal(
+    "Path2D",
+    class {
+      moveTo = context.moveTo;
+      lineTo = context.lineTo;
+    },
+  );
+  useUiStore.setState({ gridMode: "dots", gridStrength: 100 });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -165,8 +179,8 @@ it("matches CSS tile edge coverage at 25% zoom on DPR 1", async () => {
   const { container } = render(
     <InteractiveGrid
       variant="builder"
-      connect={(_, update) => {
-        update({ gap: 4, dotSize: 0.25, left: 0, top: 0 });
+      connect={(_, { setMetrics }) => {
+        setMetrics({ gap: 4, dotSize: 0.25, left: 0, top: 0 });
         return { blocked: () => false, dispose: () => undefined };
       }}
     />,
@@ -181,14 +195,14 @@ it("matches CSS tile edge coverage at 25% zoom on DPR 1", async () => {
 });
 
 it("projects the same vertices into dots, horizontal lines and a connected mesh without remounting", async () => {
-  const { container, rerender } = render(<InteractiveGrid variant="hero" />);
+  const { container } = render(<InteractiveGrid variant="hero" />);
   await vi.dynamicImportSettled();
   move(container, 650);
   tick();
   const [x, y] = context.arc.mock.calls[0];
   const disconnects = disconnect.mock.calls.length;
   context.arc.mockClear();
-  rerender(<InteractiveGrid variant="hero" mode="lines" />);
+  act(() => useUiStore.setState({ gridMode: "lines" }));
   tick();
   expect(context.arc).not.toHaveBeenCalled();
   expect(context.lineTo).toHaveBeenCalled();
@@ -196,16 +210,16 @@ it("projects the same vertices into dots, horizontal lines and a connected mesh 
   expect(context.lineTo.mock.calls[0][0]).toBeCloseTo(x, 0);
   expect(context.lineTo.mock.calls[0][1]).toBeCloseTo(y, 0);
   context.lineTo.mockClear();
-  rerender(<InteractiveGrid variant="hero" mode="mesh" />);
+  act(() => useUiStore.setState({ gridMode: "mesh" }));
   tick();
   expect(context.lineTo.mock.calls.length).toBeGreaterThan(lineCount);
   expect(disconnect).toHaveBeenCalledTimes(disconnects);
-  rerender(<InteractiveGrid variant="hero" mode="mesh" strength={0} />);
+  act(() => useUiStore.setState({ gridStrength: 0 }));
   move(container);
   tick();
   expect(container.querySelector('[data-grid-mode="mesh"]')).toBeTruthy();
   expect(frames.size).toBe(0);
-  rerender(<InteractiveGrid variant="hero" strength={100} />);
+  act(() => useUiStore.setState({ gridMode: "dots", gridStrength: 100 }));
   tick();
   expect(context.arc).toHaveBeenCalled();
 });
@@ -221,9 +235,7 @@ it("keeps a stale renderer from starting after unmount", async () => {
 it.each(["hero", "dashboard", "builder"] as const)(
   "ignores held presses in %s, including runtime changes",
   async (variant) => {
-    const { container, rerender } = render(
-      <InteractiveGrid variant={variant} />,
-    );
+    const { container } = render(<InteractiveGrid variant={variant} />);
     await vi.dynamicImportSettled();
     move(container);
     tick();
@@ -237,7 +249,7 @@ it.each(["hero", "dashboard", "builder"] as const)(
       clientY: 160,
     });
     expect(context.clearRect).not.toHaveBeenCalled();
-    rerender(<InteractiveGrid variant={variant} strength={50} />);
+    act(() => useUiStore.setState({ gridStrength: 50 }));
     expect(frames.size).toBe(0);
     fireEvent.pointerUp(window, { pointerType: "mouse", buttons: 0 });
     expect(frames.size).toBe(0);

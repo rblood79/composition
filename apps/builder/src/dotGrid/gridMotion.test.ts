@@ -4,6 +4,7 @@ import {
   attractionScale,
   approach,
   projectPoint,
+  ripplePhase,
   gridStrength,
 } from "./gridMotion";
 
@@ -97,7 +98,7 @@ it("normalizes runtime strength and preserves preset limits", () => {
 
 it("limits the combined ripple and attraction even when both align", () => {
   const point = { x: 0, y: 0, intensity: 0 };
-  projectPoint(point, hero, 0, 0, 90, 72, 1, 1, Math.PI / 2);
+  projectPoint(point, hero, 0, 0, 90, 72, 1, 1, ripplePhase(0, Math.PI / 2));
   expect(Math.hypot(point.x, point.y)).toBeLessThanOrEqual(
     hero.maxDisplacement + 1e-8,
   );

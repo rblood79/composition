@@ -1,20 +1,20 @@
 import {
   approach,
   projectPoint,
+  ripplePhase,
   gridStrength,
   GRID_PRESETS,
   type GridMetrics,
   type GridSettings,
   type GridVariant,
 } from "./gridMotion";
-import { paintDot } from "./InteractiveDotGrid";
 
 export function mountGrid(
   canvas: HTMLCanvasElement,
   context: CanvasRenderingContext2D,
   variant: GridVariant,
   settings: Required<GridSettings>,
-  grid: GridMetrics,
+  gridRef: { current: GridMetrics },
   blocked?: (event: PointerEvent) => boolean,
 ) {
   const host = canvas.parentElement!;
@@ -43,6 +43,10 @@ export function mountGrid(
   let color = "",
     accent = "",
     surface = "";
+  // CSS 타일의 투명도 (--grid-alpha, 모드별). Canvas 패치가 타일과 같은 농도로 덮는다.
+  let gridAlpha = 0.4;
+  // 강조된 점의 (x, y, intensity). 프레임마다 재사용한다.
+  const glowDots: number[] = [];
   let left = 0,
     top = 0,
     width = 0,
@@ -77,17 +81,18 @@ export function mountGrid(
     active = false;
     clear();
   }
-  function reset(metrics?: GridMetrics) {
+  function reset() {
     stop();
-    if (metrics) grid = metrics;
   }
   function restart() {
     stop();
     if (hero) schedule();
   }
   function configure(next: Required<GridSettings>) {
+    const modeChanged = next.mode !== mode;
     mode = next.mode;
     strength = gridStrength(next.strength);
+    if (modeChanged) colors();
     if (!strength) stop();
     else if (hero || active || amount) schedule();
   }
@@ -95,6 +100,7 @@ export function mountGrid(
     const style = getComputedStyle(canvas);
     color = style.color;
     accent = style.borderTopColor;
+    gridAlpha = parseFloat(style.getPropertyValue("--grid-alpha")) || 0.4;
     surface = getComputedStyle(host).backgroundColor;
     if (hero || amount) schedule();
   }
@@ -130,6 +136,7 @@ export function mountGrid(
     clear();
     if (!hero && !amount) return;
 
+    const grid = gridRef.current;
     const { gap, dotSize } = grid;
     const { radius, glowStrength } = preset;
     // CSS 타일 경계에서만 패치를 교체한다. translate3d와 inset을 적용한 뒤
@@ -149,26 +156,36 @@ export function mountGrid(
       : 0;
     const lines = mode !== "dots";
     const mesh = mode === "mesh";
+    const path = lines ? new Path2D() : undefined;
     if (lines) {
-      context.beginPath();
       const length = Math.ceil(width / gap) * 2;
       if (mesh && previousRow.length < length)
         previousRow = new Float32Array(length);
     }
 
-    const subpixel = dotSize <= 0.5 && devicePixelRatio === 1;
+    const small = dotSize <= 0.5;
+    const subpixel = small && devicePixelRatio === 1;
     // DPR 1의 작은 점은 CSS 타일 중앙 네 픽셀의 radial-gradient 감쇠를 알파로 반영한다.
     const dotAlpha = subpixel
-      ? (0.4 * (dotSize + 0.5 - Math.SQRT1_2)) / 0.5
-      : 0.4;
+      ? (gridAlpha * (dotSize + 0.5 - Math.SQRT1_2)) / 0.5
+      : gridAlpha;
+    const dotRadius = dotSize + 0.22;
+    // 큰 점은 강조되지 않은 것을 한 경로로 모아 한 번에 채운다.
+    const batched = !lines && !small;
+    glowDots.length = 0;
     context.fillStyle = color;
+    if (batched) {
+      context.globalAlpha = dotAlpha;
+      context.beginPath();
+    }
     const endX = Math.min(left + width, rect.width + gap);
     const endY = Math.min(top + height, rect.height + gap);
     let firstRow = true;
     for (let oy = top + gap / 2; oy < endY; oy += gap) {
       if (oy < -gap) continue;
       let i = 0;
-      if (lines) context.moveTo(left, oy);
+      const rowPhase = ripplePhase(oy, phase);
+      path?.moveTo(left, oy);
       for (let ox = left + gap / 2; ox < endX; ox += gap) {
         if (ox < -gap) continue;
         projectPoint(
@@ -180,55 +197,87 @@ export function mountGrid(
           y,
           amount * strength,
           wave,
-          phase,
+          rowPhase,
         );
-        if (!lines) {
-          paintDot(
-            context,
-            point,
-            dotSize,
-            subpixel,
-            dotAlpha,
-            color,
-            accent,
-            glowStrength,
-          );
+        if (!path) {
+          if (small) {
+            const size = (subpixel ? 1 : dotRadius) + point.intensity * 0.2;
+            context.globalAlpha =
+              dotAlpha + point.intensity * glowStrength * 0.4;
+            context.fillRect(
+              point.x - size,
+              point.y - size,
+              size * 2,
+              size * 2,
+            );
+          } else if (point.intensity) {
+            glowDots.push(point.x, point.y, point.intensity);
+          } else {
+            context.moveTo(point.x + dotRadius, point.y);
+            context.arc(point.x, point.y, dotRadius, 0, 2 * Math.PI);
+          }
           continue;
         }
-        context.lineTo(point.x, point.y);
+        path.lineTo(point.x, point.y);
         if (mesh) {
           // 한 행만 캐시해 위쪽 이웃과 연결한다. 꼭짓점의 변위는 한 번만 계산한다.
-          context.moveTo(
+          path.moveTo(
             firstRow ? ox : previousRow[i],
             firstRow ? top : previousRow[i + 1],
           );
-          context.lineTo(point.x, point.y);
+          path.lineTo(point.x, point.y);
           previousRow[i++] = point.x;
           previousRow[i++] = point.y;
         }
       }
       firstRow = false;
-      if (lines) context.lineTo(left + width, oy);
+      path?.lineTo(left + width, oy);
     }
-    if (lines) {
+    if (batched) {
+      context.fill();
+      for (let i = 0; i < glowDots.length; i += 3) {
+        const glow = glowDots[i + 2] * glowStrength * 0.55;
+        context.beginPath();
+        context.arc(
+          glowDots[i],
+          glowDots[i + 1],
+          dotRadius + glow,
+          0,
+          2 * Math.PI,
+        );
+        context.fillStyle = color;
+        context.globalAlpha = dotAlpha;
+        context.fill();
+        context.fillStyle = accent;
+        context.globalAlpha = glow;
+        context.fill();
+      }
+    }
+    if (path) {
       if (mesh) {
         let i = 0;
         for (let ox = left + gap / 2; ox < endX; ox += gap) {
           if (ox < -gap) continue;
-          context.moveTo(previousRow[i++], previousRow[i++]);
-          context.lineTo(ox, top + height);
+          path.moveTo(previousRow[i++], previousRow[i++]);
+          path.lineTo(ox, top + height);
         }
       }
       context.strokeStyle = color;
-      context.globalAlpha = mesh ? 0.2 : 0.28;
-      context.stroke();
+      context.globalAlpha = gridAlpha;
+      context.stroke(path);
       if (amount) {
+        // 그라데이션은 반경 밖에서 투명하므로 그 정사각형만 다시 긋는다.
+        context.save();
+        context.beginPath();
+        context.rect(x - radius, y - radius, radius * 2, radius * 2);
+        context.clip();
         const glow = context.createRadialGradient(x, y, 0, x, y, radius);
         glow.addColorStop(0, accent);
         glow.addColorStop(1, "transparent");
         context.strokeStyle = glow;
         context.globalAlpha = amount * strength * glowStrength * 0.45;
-        context.stroke();
+        context.stroke(path);
+        context.restore();
       }
     }
     if (amount !== (active ? 1 : 0) || x !== targetX || y !== targetY)
@@ -245,7 +294,11 @@ export function mountGrid(
   function move(event: PointerEvent) {
     if (pressed || event.buttons) return;
     // 이보다 조밀하면 CSS 타일을 유지해 줌 아웃 때 연산량이 급증하지 않도록 한다.
-    if (event.pointerType !== "mouse" || grid.gap < 4 || blocked?.(event)) {
+    if (
+      event.pointerType !== "mouse" ||
+      gridRef.current.gap < 4 ||
+      blocked?.(event)
+    ) {
       restart();
       return;
     }
@@ -345,7 +398,7 @@ export function mountGrid(
   const theme = new MutationObserver(colors);
   theme.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["data-theme", "data-builder-theme"],
+    attributeFilter: ["data-builder-theme"],
   });
   resize();
   colors();

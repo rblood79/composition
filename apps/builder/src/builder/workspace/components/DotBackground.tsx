@@ -1,7 +1,8 @@
-import { useUiStore } from "../../../stores/uiStore";
 import { useCallback } from "react";
-import { InteractiveGrid } from "../../../dotGrid/InteractiveGrid";
-import type { GridMetrics } from "../../../dotGrid/gridMotion";
+import {
+  InteractiveGrid,
+  type GridControls,
+} from "../../../dotGrid/InteractiveGrid";
 import type { CatalogWorkspace } from "../../catalogRuntime/workspace";
 import type { CanvasGestureSession } from "../canvas/interaction/canvasGestureSession";
 import { getViewportController } from "../canvas/viewport/ViewportController";
@@ -21,48 +22,53 @@ interface Props {
 }
 
 export function DotBackground({ gestureSession, session }: Props) {
-  const mode = useUiStore((s) => s.gridMode);
-  const strength = useUiStore((s) => s.gridStrength);
   const connect = useCallback(
-    (base: HTMLElement, update: (metrics?: GridMetrics) => void) => {
+    (base: HTMLElement, { setMetrics, cancel }: GridControls) => {
       let timer = 0;
       const inset = DOT_BACKGROUND_INSET;
       const style = base.style;
-      style.setProperty("--dot-inset", inset + "px");
+      const written = new Map<string, number>();
+      // 팬 중에는 간격 · 점 크기가 그대로이므로 바뀐 값만 쓴다.
+      const write = (name: string, value: number) => {
+        if (written.get(name) === value) return;
+        written.set(name, value);
+        style.setProperty(name, value + "px");
+      };
+      // ADR-047: 팬이 끝나면 합성 레이어 힌트를 해제한다.
+      const release = () => {
+        style.willChange = "";
+      };
+      write("--dot-inset", inset);
       function apply() {
         const { x, y, scale } = getViewportPresentationSnapshot();
         const { gap, tx, ty, dotSize } = calculateDotBackgroundMetrics({
           panOffset: { x, y },
           zoom: scale,
         });
-        update({ gap, dotSize, left: tx - inset, top: ty - inset });
-        style.setProperty("--dot-gap", gap + "px");
-        style.setProperty("--dot-tx", tx + "px");
-        style.setProperty("--dot-ty", ty + "px");
-        style.setProperty("--dot-size", dotSize + "px");
-        // ADR-047: 팬이 끝나면 합성 레이어 힌트를 해제한다.
+        setMetrics({ gap, dotSize, left: tx - inset, top: ty - inset });
+        write("--dot-gap", gap);
+        write("--dot-tx", tx);
+        write("--dot-ty", ty);
+        write("--dot-size", dotSize);
         style.willChange = "transform";
         clearTimeout(timer);
-        timer = window.setTimeout(() => {
-          style.willChange = "";
-        }, 200);
+        timer = window.setTimeout(release, 200);
       }
-      const reset = () => update();
       const editing = () => {
         const state = session?.getSnapshot();
         return !!(state?.targetPick || state?.textEditing);
       };
       const key = (event: KeyboardEvent) => {
-        if (event.altKey || event.code === "Space") reset();
+        if (event.altKey || event.code === "Space") cancel();
       };
       apply();
       const viewport = subscribeViewportPresentation(apply);
-      const gestures = gestureSession?.subscribe(reset);
+      const gestures = gestureSession?.subscribe(cancel);
       const editor = session?.subscribe(() => {
-        if (editing()) reset();
+        if (editing()) cancel();
       });
       const host = base.parentElement!;
-      host.addEventListener("wheel", reset, { capture: true, passive: true });
+      host.addEventListener("wheel", cancel, { capture: true, passive: true });
       window.addEventListener("keydown", key, true);
       return {
         blocked: (event: PointerEvent) =>
@@ -78,7 +84,7 @@ export function DotBackground({ gestureSession, session }: Props) {
           viewport();
           gestures?.();
           editor?.();
-          host.removeEventListener("wheel", reset, true);
+          host.removeEventListener("wheel", cancel, true);
           window.removeEventListener("keydown", key, true);
         },
       };
@@ -86,12 +92,5 @@ export function DotBackground({ gestureSession, session }: Props) {
     [gestureSession, session],
   );
 
-  return (
-    <InteractiveGrid
-      variant="builder"
-      mode={mode}
-      strength={strength}
-      connect={connect}
-    />
-  );
+  return <InteractiveGrid variant="builder" connect={connect} />;
 }

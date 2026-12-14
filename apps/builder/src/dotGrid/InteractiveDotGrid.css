@@ -6,10 +6,20 @@
     inset: 0;
     color: var(--fg-disabled);
     z-index: -1;
+    /* 정적 타일과 Canvas 패치가 같이 읽는 농도 */
+    --grid-alpha: 0.4;
+  }
+
+  [data-grid-mode="lines"] {
+    --grid-alpha: 0.28;
+  }
+
+  [data-grid-mode="mesh"] {
+    --grid-alpha: 0.2;
   }
 
   .dot-background--base {
-    opacity: 0.4;
+    opacity: var(--grid-alpha);
     background-image: radial-gradient(
       circle,
       currentColor var(--dot-size, 1px),
@@ -31,13 +41,11 @@
       currentColor calc(50% - 0.5px) calc(50% + 0.5px),
       transparent calc(50% + 0.5px);
     background-image: linear-gradient(var(--grid-stroke));
-    opacity: 0.28;
   }
 
   .dot-background[data-grid-mode="mesh"] {
     background-image:
       linear-gradient(var(--grid-stroke)),
       linear-gradient(90deg, var(--grid-stroke));
-    opacity: 0.2;
   }
 }

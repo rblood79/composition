@@ -44,6 +44,7 @@ it.each(["element", "resize", "spacing", "pan"] as const)(
       clearRect: vi.fn(),
       fillRect: vi.fn(),
       beginPath: vi.fn(),
+      moveTo: vi.fn(),
       arc: vi.fn(),
       fill: vi.fn(),
     };

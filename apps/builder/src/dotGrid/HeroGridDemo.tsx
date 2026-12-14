@@ -23,7 +23,7 @@ export function HeroGridDemo() {
   const setStrength = useUiStore((s) => s.setGridStrength);
   return (
     <>
-      <InteractiveGrid variant="hero" mode={mode} strength={strength} />
+      <InteractiveGrid variant="hero" />
       <div className="hero-grid-demo">
         <ToggleButtonGroup
           aria-label="Grid mode"

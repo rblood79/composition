@@ -102,6 +102,11 @@ export function gridStrength(value: number) {
   return clampGridStrength(value) / 100;
 }
 
+// 물결 위상의 행 상수 부분. 한 행의 모든 꼭짓점이 공유하므로 행마다 한 번만 계산한다.
+export function ripplePhase(oy: number, phase: number) {
+  return oy * 0.007 + phase + Math.sin(oy * 0.018 - phase);
+}
+
 // 모든 모드가 같은 원점과 변위를 사용한다. out은 한 프레임의 모든 꼭짓점에서 재사용한다.
 export function projectPoint(
   out: GridPoint,
@@ -112,7 +117,7 @@ export function projectPoint(
   y: number,
   amount: number,
   wave: number,
-  phase: number,
+  rowPhase: number,
 ) {
   const dx = x - ox,
     dy = y - oy;
@@ -122,7 +127,7 @@ export function projectPoint(
     wave &&
     wave *
       (preset.fullBleed ? 1 : out.intensity) *
-      Math.sin(ox * 0.012 + oy * 0.007 + phase + Math.sin(oy * 0.018 - phase));
+      Math.sin(ox * 0.012 + rowPhase);
   const offsetX = dx * k + ripple;
   const offsetY = dy * k + ripple * 0.8;
   const lengthSquared = offsetX * offsetX + offsetY * offsetY;
