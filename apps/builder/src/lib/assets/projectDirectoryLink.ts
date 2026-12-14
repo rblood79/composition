@@ -220,6 +220,13 @@ export interface DirectoryLinkDeps {
 
 const links = new Map<string, DirectoryLink>();
 
+/**
+ * 폴더 세대를 문서에 적용하는 중인 프로젝트 (`beginApply` ~ `endApply`). 읽은 세대가 확정되기 전에 쓰면
+ * 거절된 폴더를 지금 문서가 덮는다 (ADR-346 리뷰 h2). 적용이 문서를 다시 열면 연결 복원이 새
+ * 연결 객체를 만드므로 표식은 객체가 아니라 프로젝트에 둔다.
+ */
+const applyingProjects = new Set<string>();
+
 /** 열린 연결 프로젝트 표시 (shared) — `granted` 는 잠금을 실제로 잡은 뒤 풀린다 (비우기와 순서 보장) */
 function holdProjectOpenLock(projectId: string): {
   granted: Promise<void>;
@@ -243,11 +250,23 @@ function holdProjectOpenLock(projectId: string): {
   return { granted, release };
 }
 
+/** `readFromDirectory` 의 결과 — 읽은 세대와 그때의 `manifest.json` 수정 시각 */
+interface DirectoryRead {
+  read: Awaited<ReturnType<typeof readV2Generation>>;
+  lastModified: number | null;
+}
+
 class DirectoryLink {
   state: DirectoryLinkState;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private writing = false;
   private dirty = false;
+  /** 폴더 세대를 문서에 적용하는 중 — 이 사이의 쓰기는 아무것도 하지 않는다 (`applyingProjects`) */
+  private get applying(): boolean {
+    return applyingProjects.has(this.record.projectId);
+  }
+  /** 실행 중인 `write` — 적용을 시작하기 전에 끝나기를 기다린다 */
+  private readonly inflight = new Set<Promise<void>>();
   /** 이 탭이 마지막으로 저장한 문서 head revision — 도장이 이 탭의 저장인지 확인한다 */
   private persistedRevision: string | null = null;
   private readonly onPersisted = (event: Event) => {
@@ -306,6 +325,7 @@ class DirectoryLink {
 
   schedule(): void {
     if (
+      this.applying ||
       this.state.status === "conflict" ||
       this.state.status === "needs-permission" ||
       this.state.status === "cleared"
@@ -341,8 +361,20 @@ class DirectoryLink {
     return granted;
   }
 
-  /** 세대 쓰기 — force 면 충돌을 무시하고 덮어쓴다 (사용자 선택) */
-  async write(force = false): Promise<void> {
+  /** 세대 쓰기 — force 면 충돌을 무시하고 덮어쓴다 (사용자 선택). 적용 중에는 쓰지 않는다 */
+  write(force = false): Promise<void> {
+    if (this.applying) return Promise.resolve();
+    const run = this.writeNow(force);
+    const settled = run.then(
+      () => {},
+      () => {},
+    );
+    this.inflight.add(settled);
+    void settled.finally(() => this.inflight.delete(settled));
+    return run;
+  }
+
+  private async writeNow(force: boolean): Promise<void> {
     if (this.writing) {
       this.dirty = true;
       return;
@@ -444,11 +476,28 @@ class DirectoryLink {
   }
 
   /**
-   * 폴더의 현재 세대를 읽어 자산을 저장소에 넣고 envelope 로 (충돌 해소 · 비운 프로젝트 복원). 비운
-   * 프로젝트는 `clearedAt` 을 여기서 풀지 않는다 — 적용이 성공한 뒤 `finishRestore` 가 푼다 (적용이
-   * 실패하면 기본 문서로 폴더를 덮지 않게 cleared 유지).
+   * 적용을 시작한다 — 예약된 쓰기를 취소하고 실행 중인 쓰기가 끝나기를 기다린 뒤 `endApply` 까지
+   * 쓰기를 막는다. 반드시 `endApply` 와 짝으로 부른다.
    */
-  async readFromDirectory() {
+  async beginApply(): Promise<void> {
+    applyingProjects.add(this.record.projectId);
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.dirty = false;
+    await Promise.all([...this.inflight]);
+  }
+
+  endApply(): void {
+    applyingProjects.delete(this.record.projectId);
+  }
+
+  /**
+   * 폴더의 현재 세대를 읽어 자산을 저장소에 넣고 envelope 로 (충돌 해소 · 비운 프로젝트 복원). 읽기만
+   * 한다 — 연결 기록 (`lastRevision`) · 상태 · `clearedAt` 은 그대로다. 문서 적용이 성공한 뒤
+   * `commitRead` 가 확정한다. 적용이 거절된 폴더를 `synced` 로 두면 다음 저장이 그 폴더를 덮는다
+   * (ADR-346 리뷰 h2).
+   */
+  async readFromDirectory(): Promise<DirectoryRead> {
     const read = await readV2Generation(directoryV2Source(this.target));
     const resolver = installIndexedDbAssetUrlResolver();
     for (const asset of read.assets.values()) {
@@ -459,23 +508,30 @@ class DirectoryLink {
       });
       resolver.register(stored.ref, stored.blob);
     }
+    return {
+      read,
+      lastModified: (await this.target.lastModified?.("manifest.json")) ?? null,
+    };
+  }
+
+  /**
+   * 읽은 세대가 문서에 적용된 뒤 — 이 세대를 기준으로 확정하고 (비운 표식도 푼다) 평소처럼 쓴다.
+   * 읽은 시점의 수정 시각을 쓴다 — 적용 중에 폴더가 바뀌었으면 다음 쓰기가 충돌로 잡는다.
+   */
+  async commitRead({ read, lastModified }: DirectoryRead): Promise<void> {
     this.record = {
       ...this.record,
       lastRevision: read.manifest.revision,
-      lastModified: (await this.target.lastModified?.("manifest.json")) ?? null,
+      lastModified,
       syncedStamp: null,
+      clearedAt: null,
     };
     await linksTx("readwrite", (store) => store.put(this.record));
-    if (!this.record.clearedAt)
-      this.publish({ status: "synced", lastRevision: read.manifest.revision });
-    return read;
-  }
-
-  /** 비운 프로젝트 복원 적용 성공 뒤 — 표식을 풀고 평소처럼 쓴다 */
-  async finishRestore(): Promise<void> {
-    this.record = { ...this.record, clearedAt: null };
-    await linksTx("readwrite", (store) => store.put(this.record));
-    this.publish({ status: "synced", lastRevision: this.record.lastRevision });
+    this.publish({
+      status: "synced",
+      lastRevision: read.manifest.revision,
+      error: undefined,
+    });
   }
 
   /** 복원 적용 실패 — cleared 유지 */
@@ -657,17 +713,24 @@ export async function runDirectoryLinkAction(
   }
   if (action === "open" || action === "restore") {
     const cleared = link.state.status === "cleared";
+    await link.beginApply();
     try {
-      const read = await link.readFromDirectory();
+      const loaded = await link.readFromDirectory();
       await applyImported({
-        version: read.manifest.formatVersion,
-        exportedAt: read.manifest.savedAt,
-        ...read.content,
+        version: loaded.read.manifest.formatVersion,
+        exportedAt: loaded.read.manifest.savedAt,
+        ...loaded.read.content,
       });
-      if (cleared) await link.finishRestore();
+      // 적용이 문서를 다시 열면 연결 복원이 새 연결 객체를 만들었을 수 있다 — 지금 연결에 확정한다.
+      //   연결이 해제됐으면 (객체 없음) 기록을 되살리지 않는다.
+      await links.get(projectId)?.commitRead(loaded);
     } catch (error) {
+      // 읽은 세대는 적용이 성공할 때만 확정한다 — 실패하면 기존 conflict · cleared 와 마지막 성공 세대가
+      //   그대로라 다음 저장이 거절된 폴더를 덮지 못한다.
       if (cleared) link.failRestore(error);
       else throw error;
+    } finally {
+      link.endApply();
     }
   }
 }
