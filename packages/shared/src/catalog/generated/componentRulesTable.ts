@@ -3872,8 +3872,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             display: "flex",
             "flex-direction": "column",
             "align-items": "stretch",
-            // User 2026-12-13: Content gap is fixed across all card sizes.
-            gap: "8px",
+            // User 2026-12-13: Content gap is fixed across all card sizes (spacing sm = 8).
+            gap: "var(--spacing-sm)",
           },
           "> .react-aria-Footer": {
             display: "flex",

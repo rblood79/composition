@@ -333,8 +333,9 @@ describe("ADR-256 Phase 10a — the S2 Card", () => {
           `\\.react-aria-Card\\[data-size="${size}"\\] \\.react-aria-Text\\[slot="title"\\] \\{\\s*font-size: ${expected.title}px;`,
         ),
       );
+      // (the sheet names the spacing step — `--spacing-sm` = 8, the value the Canvas reads above)
       expect(css).toMatch(
-        /\.react-aria-Card > \.react-aria-Content \{[^}]*gap: 8px;/,
+        /\.react-aria-Card > \.react-aria-Content \{[^}]*gap: var\(--spacing-sm\);/,
       );
     }
   });
