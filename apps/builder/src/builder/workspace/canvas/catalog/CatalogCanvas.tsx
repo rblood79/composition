@@ -2108,7 +2108,10 @@ export function CatalogCanvas({
           pointerEvents: "auto",
         }}
       />
-      <DotBackground />
+      <DotBackground
+        gestureSession={gestureSession}
+        session={workspace.session}
+      />
       <CatalogTargetPickOverlay />
       <PageHeaderLayer
         frames={headerFrames}

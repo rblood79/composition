@@ -57,51 +57,16 @@
     isolation: isolate;
   }
 
-  /* ============================================
- * Dot Background (ADR-902) — Builder workspace 전용
- * Skia canvas(z-index:2) 아래 레이어. pointer-events 무간섭.
- * P0 Skia clearFrame 투명화를 전제로 void 영역에서 노출된다.
- *
- * ADR-902 Perf 후속 (2026-04-25): 팬 동기화 background-position → transform:
- * translate3d (pan 시 paint 제거, compositor-only). --dot-inset (JS BG_INSET)
- * 오버사이즈로 translate negative offset 범위 커버. will-change 는 상시 금지
- * (ADR-047 MDN 남용 경고) — pan 중에만 JS 토글.
- * ============================================ */
-  .dot-background {
-    position: absolute;
-    /* JS 주입 --dot-inset (DotBackground.tsx BG_INSET) 이 SSOT. fallback 은 mount 전/test 환경 대비. */
+  /* ADR-902: 정적 타일만 팬에 맞춰 합성한다. Skia(z:2) 아래에서
+     움직이는 점은 화면 좌표를 쓰므로 같은 transform을 적용하지 않는다. */
+  .canvas-container > .dot-background {
     inset: calc(-1 * var(--dot-inset, 96px));
-    pointer-events: none;
-    background-image: radial-gradient(
-      circle,
-      var(--dot-color) var(--dot-size, 1px),
-      transparent calc(var(--dot-size, 1px) + 0.5px)
-    );
-    background-size: var(--dot-gap, 20px) var(--dot-gap, 20px);
     transform: translate3d(var(--dot-tx, 0), var(--dot-ty, 0), 0);
-  }
-
-  .dot-background--base {
-    --dot-color: var(--fg-disabled);
-    opacity: 0.4;
     z-index: 0;
   }
 
-  .dot-background--glow {
-    --dot-color: var(--accent);
-    opacity: 0;
+  .canvas-container > .dot-grid-motion {
     z-index: 1;
-    transition: opacity 200ms ease;
-    -webkit-mask-image: radial-gradient(
-      circle var(--glow-r, 96px) at var(--cx, -9999px) var(--cy, -9999px),
-      #000 0%,
-      transparent 100%
-    );
-    mask-image: radial-gradient(
-      circle var(--glow-r, 96px) at var(--cx, -9999px) var(--cy, -9999px),
-      #000 0%,
-      transparent 100%
-    );
   }
 
   /* ── 눈금자 오버레이 (ADR-181 축 2 = A-DOM) ──

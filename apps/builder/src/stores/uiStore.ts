@@ -12,6 +12,7 @@
  * @since 2024-12-29
  */
 
+import type { GridMode } from "../dotGrid/gridMotion";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ToastPlacement } from "../../../../packages/shared/src/components/Toast";
@@ -25,6 +26,10 @@ export type UiScale = 80 | 100 | 120;
 export type { ToastPlacement };
 
 export interface UiState {
+  gridMode: GridMode;
+  gridStrength: number;
+  setGridMode: (mode: GridMode) => void;
+  setGridStrength: (strength: number) => void;
   /** 테마 모드 (기본값: 'auto') */
   themeMode: ThemeMode;
 
@@ -52,6 +57,8 @@ export interface UiState {
 // ============================================
 
 const DEFAULT_UI_STATE = {
+  gridMode: "dots" as GridMode,
+  gridStrength: 100,
   themeMode: "auto" as ThemeMode,
   uiScale: 100 as UiScale,
   toastPlacement: "bottom" as ToastPlacement,
@@ -67,6 +74,13 @@ export const useUiStore = create<UiState>()(
       // Initial state
       ...DEFAULT_UI_STATE,
 
+      setGridMode: (gridMode) => set({ gridMode }),
+      setGridStrength: (value) =>
+        set({
+          gridStrength: Number.isFinite(value)
+            ? Math.max(0, Math.min(100, value))
+            : 100,
+        }),
       // Actions
       setThemeMode: (mode: ThemeMode) => {
         set({ themeMode: mode });

@@ -29,3 +29,21 @@ describe("calculateDotBackgroundMetrics", () => {
     );
   });
 });
+
+it.each([0.25, 0.5, 1, 2])(
+  "preserves tile radius and center at %sx",
+  (zoom) => {
+    const { gap, tx, ty, dotSize } = calculateDotBackgroundMetrics({
+      panOffset: { x: -17, y: 23 },
+      zoom,
+    });
+    expect(gap).toBe(16 * zoom);
+    expect(dotSize).toBe(zoom);
+    expect(screenPhase(tx + gap / 2, gap)).toBe(
+      positiveModulo(-17 + gap / 2, gap),
+    );
+    expect(screenPhase(ty + gap / 2, gap)).toBe(
+      positiveModulo(23 + gap / 2, gap),
+    );
+  },
+);

@@ -58,6 +58,7 @@ import {
 import { useUiStore, type ThemeMode } from "../stores/uiStore";
 import { useOptionalI18n } from "../i18n";
 import type { ProjectListItem } from "../types/dashboard.types";
+import { InteractiveGrid } from "../dotGrid/InteractiveGrid";
 import "./index.css";
 import { ACTION_ICONS } from "../builder/config/actionIcons";
 import { navigateWithTransition } from "../utils/ui/viewTransition";
@@ -392,6 +393,8 @@ function Dashboard() {
   const [newProjectName, setNewProjectName] = useState("");
 
   // 빌더와 같은 테마 설정을 쓴다 (`stores/uiStore` — localStorage 영속).
+  const gridMode = useUiStore((s) => s.gridMode);
+  const gridStrength = useUiStore((s) => s.gridStrength);
   const themeMode = useUiStore((state) => state.themeMode);
   const setThemeMode = useUiStore((state) => state.setThemeMode);
 
@@ -619,6 +622,11 @@ function Dashboard() {
     // `data-context="builder"` — 대시보드는 빌더 chrome 이다. 이 속성이 없으면
     // builder-system 토큰이 안 걸리고 preview-system 의 tint 팔레트로 렌더된다.
     <div className="dashboard" data-context="builder">
+      <InteractiveGrid
+        variant="dashboard"
+        mode={gridMode}
+        strength={gridStrength}
+      />
       <header className="dashboard-header">
         <div className="dashboard-brand">
           <span className="dashboard-logo">

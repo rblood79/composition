@@ -8,6 +8,9 @@
 }
 
 .welcome-wrapper {
+  position: relative;
+  isolation: isolate;
+  background: inherit;
   height: 100svh;
   overflow: hidden;
   display: flex;

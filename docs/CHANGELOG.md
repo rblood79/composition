@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Interactive Grid] - 2026-12-15
+
+### Fixed
+
+- InteractiveGrid는 누르거나 드래그하는 동안 현재 모양을 유지하며 정지하고, 버튼을 놓은 뒤 일반 마우스 이동에서 다시 반응합니다.
+
+- Hero가 Dashboard·Builder와 같은 사용자 테마 설정을 읽고 Light/Dark/Auto 변경을 따라갑니다.
+
+### Added
+
+- 홈 Hero에서 Dots, Lines, Mesh를 선택하고 Strength를 0~100으로 조절할 수 있습니다. 모드·강도는 사용자 설정으로 저장되어 Dashboard와 Builder에도 적용됩니다. 세 화면의 배경은 같은 좌표 변형과 복원 계산을 사용합니다. Builder는 팬·줌과 정밀 편집 중에 기존 정적 격자를 유지합니다. 모션 감소 설정을 켜면 선택한 패턴이 움직이지 않습니다.
+
 ## [ADR-345 Phase 2 · 2e (1) — 한 벌의 그림자 · 모서리 · 행간 · 탭 간격이 두 화면에 닿는다] - 2026-12-14
 
 ### Changed

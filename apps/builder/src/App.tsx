@@ -1,25 +1,19 @@
 // src/App.tsx
-import { useEffect } from "react";
+import { lazy, Suspense } from "react";
 import { useNavigate } from "react-router";
 import "./App.css";
 import "./hero.css";
 import { Button } from "@composition/shared/components";
+import { useBuilderChromeTheme } from "./builder/hooks/useBuilderChromeTheme";
 import { readValidAuth } from "./auth/license/localAuth";
+
+const HeroGridDemo = lazy(() =>
+  import("./dotGrid/HeroGridDemo").then((m) => ({ default: m.HeroGridDemo })),
+);
 
 function App() {
   const navigate = useNavigate();
-  // 테마는 저장된 값 → 시스템 설정 순으로 정한다 (토글 없음). 랜딩은 빌더 chrome 팔레트
-  //   (`data-context="builder"`) 를 쓴다 — `preview-system.css` 는 테마 색을 계산하지 않는다 (ADR-293).
-  useEffect(() => {
-    const saved = localStorage.getItem("theme");
-    const isDark = saved
-      ? saved === "dark"
-      : window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const theme = isDark ? "dark" : "light";
-    document.documentElement.setAttribute("data-theme", theme);
-    document.documentElement.setAttribute("data-builder-theme", theme);
-    return () => document.documentElement.removeAttribute("data-builder-theme");
-  }, []);
+  useBuilderChromeTheme();
 
   return (
     <main className="main" data-context="builder">
@@ -48,6 +42,9 @@ function App() {
             </Button>
           </div>
         </div>
+        <Suspense fallback={null}>
+          <HeroGridDemo />
+        </Suspense>
       </section>
     </main>
   );
