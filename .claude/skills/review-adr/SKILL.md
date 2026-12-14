@@ -34,6 +34,8 @@ ADR 의 phase 가 구현된 뒤의 판독도 이 skill 입니다 — 범위는 �
 대조 대상은 ADR Decision · Gate · breakdown 의 완료 기준입니다. phase 당 판독 1회 + 수리 검증
 1회가 상한이며, 수리 검증에서 HIGH 0 이면 실행자가 닫습니다. 반례는 실행 (transaction ·
 SSR · 원복 RED) 으로 보이고, 실행하지 못한 근거는 UNVERIFIED 로 적습니다.
+phase 판독은 코드 리뷰이므로 변경 경로에 해당하는
+[계약 체크리스트](../review/references/contracts.md) 항목도 대조합니다.
 
 ## 결과와 기록
 
@@ -44,5 +46,6 @@ SSR · 원복 RED) 으로 보이고, 실행하지 못한 근거는 UNVERIFIED �
 `docs/adr/reviews/NNN.md` 에 기록하고 성공 여부를 확인합니다 — 설계 리뷰와 phase 구현 판독,
 수리 검증 모두 같은 파일의 다음 round 입니다. 사용자가 붙여 넣은 판독이나 Codex 의 판독은
 실행자가 코드로 확인한 뒤 `reviewer: human` / `codex` 로 기록하고, 반영 결과를 ADR 본문
-Status 의 인용 블록에 적습니다. 승인 가능한 round 는 pending 0 으로 종결합니다.
+Status 의 인용 블록에 적습니다. 승인 가능한 round 는 pending 0 으로 종결합니다 — 앞 round 의
+pending 은 writer 의 `resolve` 로 닫습니다. writer 가 상한 경고 (`⚠`) 를 내면 보고합니다.
 persistence.md 는 실제 기록을 작성할 때만 읽습니다.

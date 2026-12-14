@@ -30,7 +30,7 @@
     "codex:css-boundary": "bash scripts/codex/css-boundary-gate.sh",
     "codex:chart-contract": "bash scripts/codex/chart-contract-gate.sh",
     "codex:self-import": "bash scripts/codex/self-import-gate.sh",
-    "codex:preflight": "pnpm run codex:guard && pnpm run codex:format:check && pnpm run codex:typecheck && pnpm run codex:registration && pnpm run codex:css-boundary && pnpm run codex:chart-contract && pnpm run codex:self-import && pnpm run codex:agent-catalog && pnpm run codex:skills:gate && pnpm run docs:rule-size",
+    "codex:preflight": "pnpm run codex:guard && pnpm run codex:format:check && pnpm run codex:typecheck && pnpm run codex:registration && pnpm run codex:css-boundary && pnpm run codex:chart-contract && pnpm run codex:self-import && pnpm run codex:agent-catalog && pnpm run codex:skills:gate && pnpm run codex:adr-reviews && pnpm run docs:rule-size",
     "codex:harness": "bash scripts/codex/harness.sh",
     "codex:route": "bash scripts/codex/route-prompt.sh",
     "codex:snapshot": "bash scripts/codex/context-snapshot.sh",
@@ -62,6 +62,7 @@
     "codex:skills:test": "node --test scripts/codex/skills.test.mjs",
     "codex:skills:compare": "python3 -I scripts/codex/compare-skills.py",
     "codex:skills:gate": "bash scripts/codex/skills-gate.sh",
+    "codex:adr-reviews": "node --test .claude/scripts/adr-review/*.test.mjs && node .claude/scripts/adr-review/validate.mjs",
     "codex:workflow:test": "node --test .codex/tests/*.test.mjs",
     "skills:adobe-refresh": "node scripts/adobe-skills-refresh.mjs"
   },
