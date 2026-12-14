@@ -226,9 +226,10 @@ describe("ADR-291 G4 — a computed field keeps the view here", () => {
     const texts = [
       ...(h.element(h.list)?.querySelectorAll('[role="option"]') ?? []),
     ].map((item) => item.textContent);
-    // (The one option left is the list's empty state — RAC `renderEmptyState`.)
+    // (The one option left is the list's empty state — RAC `renderEmptyState` — which says the
+    //  view could not be read, not "No results".)
     expect(
-      texts.filter((text) => !/No results/.test(text ?? "")),
+      texts.filter((text) => text !== "Couldn't load the data"),
       JSON.stringify(texts),
     ).toHaveLength(0);
     h.view.unmount();

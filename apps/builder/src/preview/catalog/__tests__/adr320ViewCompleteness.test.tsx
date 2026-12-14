@@ -161,7 +161,7 @@ async function preview(endpoint: Record<string, unknown>, view: ViewQuery) {
   const shown = () =>
     [...(h.element(list)?.querySelectorAll('[role="option"]') ?? [])]
       .map((item) => item.textContent ?? "")
-      .filter((text) => !/No results/.test(text));
+      .filter((text) => !/No results|Couldn't load the data/.test(text));
   return { ...h, list, loaded, shown };
 }
 

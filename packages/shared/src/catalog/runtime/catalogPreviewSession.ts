@@ -3265,7 +3265,7 @@ export class CatalogPreviewSession {
               `[CatalogPreview] ${collectionId} 의 보기 조회를 읽지 못했다:`,
               error,
             );
-            next.failed = "view";
+            next.failed = true;
             const errors =
               this.currentRoot?.refreshRows(
                 new Set([`data:collection:${collectionId}`]),
@@ -3591,7 +3591,7 @@ export class CatalogPreviewSession {
           `[CatalogPreview] ${collectionId} 의 묶음 조회를 읽지 못했다:`,
           error,
         );
-        for (const m of live) listOf.get(m)!.failed = "batch";
+        for (const m of live) listOf.get(m)!.failed = true;
         refresh();
       } finally {
         this.endRequest(at);
@@ -5108,8 +5108,9 @@ export class CatalogPreviewSession {
           loadingState: split.failed
             ? ("error" as const)
             : ("loading" as const),
-          // Chart pages and a failed group of related lists need an explicit notice.
-          ...(kind === "records" || split.failed === "batch"
+          // A failed request says so (not a search with no matches); a Chart's first page also
+          // says it is still coming.
+          ...(split.failed || kind === "records"
             ? {
                 notice: split.failed
                   ? ("failed" as const)
@@ -5343,7 +5344,15 @@ export class CatalogPreviewSession {
         }) as CatalogBoundRows;
       if (notice) Object.assign(rows, { notice });
     }
-    return marked(Object.assign(rows, { loadingState }));
+    // (A reload that failed — an empty list says so, not "No results" — as a view's failure does.)
+    return marked(
+      Object.assign(
+        rows,
+        loadingState === "error" && kind !== "records"
+          ? { loadingState, notice: "failed" as const }
+          : { loadingState },
+      ),
+    );
   }
   /**
    * ADR-325 Decision 8 (사용자 결정 3) — a list the server answered for a view, as a binding reads
@@ -7590,7 +7599,7 @@ interface CatalogViewList {
   /** Its next page is in flight (`loadMoreView`). */
   loadingMore?: boolean;
   /** Its first request failed (the list shows the error, not a load). */
-  failed?: "view" | "batch";
+  failed?: boolean;
   /**
    * ADR-327 Decision 9 — a Chart reads it: every page was asked for (`whole`), and whether that
    * was refused (past the cap · not going on). A refusal is the Charts' — the list keeps its first

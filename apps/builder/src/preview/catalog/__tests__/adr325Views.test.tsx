@@ -354,11 +354,12 @@ describe("ADR-325 G3 — views of other conditions", () => {
       "/users?gender=female",
       "/users?age_lt=25",
     ]);
-    // (No rows: the empty state shows — not a load that never ends.)
+    // (No rows: the failure shows — not "No results", and not a load that never ends.)
     expect(h.names(h.a).filter(Boolean)).toEqual([]);
-    expect(
-      h.element(h.a)?.querySelector(".react-aria-IllustratedMessage"),
-    ).not.toBeNull();
+    expect(h.element(h.a)?.querySelector('[role="alert"]')?.textContent).toBe(
+      "Couldn't load the data",
+    );
+    expect(h.element(h.a)?.textContent).not.toContain("No results");
     expect(h.element(h.a)?.querySelector('[role="progressbar"]')).toBeNull();
     expect(h.names(h.b)).toEqual(["Park", "Lee"]);
     h.view.unmount();

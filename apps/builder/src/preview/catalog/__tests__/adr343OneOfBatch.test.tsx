@@ -282,6 +282,16 @@ describe("ADR-343 Phase 2 follow-up — one request for the repeated rows", () =
     h.view.unmount();
   });
 
+  it('a failed single-row view says so, not "No results"', async () => {
+    const h = await open({ engines: ["e1"], fail: () => true });
+    expect(h.urls).toEqual(["/parts?engine=e1"]);
+    expect(h.view.container.textContent).not.toContain("No results");
+    const alerts = h.view.container.querySelectorAll('[role="alert"]');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.textContent).toBe("Couldn't load the data");
+    h.view.unmount();
+  });
+
   it("a short batch part cannot publish a per-row retry before a sibling fails", async () => {
     const h = await open({
       cap: 2,

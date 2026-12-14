@@ -60,7 +60,10 @@ async function boundPreview(types: readonly string[] = ["Skeleton"]) {
       records: h.workspace.root.domInputs,
       selection: () => h.workspace.session.getSnapshot().selection,
       itemOfRecord: (identity) => h.workspace.itemOfRecord(identity),
-      pageContent: () => ({ kind: "node", id: "project:node:home-body" as NodeId }),
+      pageContent: () => ({
+        kind: "node",
+        id: "project:node:home-body" as NodeId,
+      }),
       newId: h.workspace.newId,
     },
     "Table",
@@ -121,7 +124,15 @@ async function boundPreview(types: readonly string[] = ["Skeleton"]) {
     )?.props.isLoading === true;
   const skeletonShown = () => loadingOf(skeleton);
   const contentShown = () => h.element(table) !== null;
-  return { ...h, skeleton, table, progress, skeletonShown, contentShown, loadingOf };
+  return {
+    ...h,
+    skeleton,
+    table,
+    progress,
+    skeletonShown,
+    contentShown,
+    loadingOf,
+  };
 }
 
 describe("loadingState — a bound component follows its collection's load", () => {
@@ -167,6 +178,27 @@ describe("loadingState — a bound component follows its collection's load", () 
     await settle();
     expect(h.skeletonShown()).toBe(false);
     expect(h.progress()).toBe(0);
+    h.view.unmount();
+  });
+
+  it('a failed reload shows the failure in the empty Table body, not "No results"', async () => {
+    const answers = pendingServer();
+    const h = await boundPreview();
+    let done: Promise<void> | undefined;
+    act(() => {
+      done = h.session.reload("users");
+    });
+    await settle();
+    await act(async () => {
+      answers[0]!(new Error("offline"));
+      await done?.catch(() => {});
+    });
+    await settle();
+    const table = h.element(h.table)!;
+    expect(table.textContent).not.toContain("No results");
+    expect(table.querySelector('[role="alert"]')?.textContent).toBe(
+      "Couldn't load the data",
+    );
     h.view.unmount();
   });
 
