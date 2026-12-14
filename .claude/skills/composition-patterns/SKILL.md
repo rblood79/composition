@@ -23,7 +23,7 @@ Codex에서는 Claude의 glob 규칙 자동 로드를 전제하지 않습니다.
 | 트리 구조 변경의 소비자                           | [구조 변경 감사](rules/domain-structure-change-audit.md)                                        |
 | 패널 구조·클래스·섹션                             | [패널 구조](../../rules/panel-structure.md) · [Section 계약](rules/domain-section-component.md) |
 | Preview 동기화                                    | [origin](rules/postmessage-origin-verify.md), [ready 버퍼](rules/postmessage-buffer-ready.md)   |
-| 웹 UI 감사·접근성 리뷰                            | [웹 UI 기준](../../rules/web-interface-guidelines.md) (일반 기준선 — 충돌 시 위 정본이 우선)    |
+| 웹 UI 감사·접근성 리뷰·CSS 플랫폼 기능 선택       | [웹 UI 기준](../../rules/web-interface-guidelines.md) (일반 기준선 — 충돌 시 위 정본이 우선)    |
 | 성능 측정·게이트 수치                             | [측정 무결성](../../rules/measurement-validity.md) · [perf 체크리스트](rules/perf-checklist.md) |
 
 핵심 구분: DOM·접근성은 RAC, Props/API는 Spectrum 참조와 custom 계약,

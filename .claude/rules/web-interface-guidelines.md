@@ -9,6 +9,8 @@ paths:
   - "apps/**/index.html"
   - "packages/shared/src/components/**/*.tsx"
   - "packages/shared/src/components/**/*.css"
+  - "packages/rendering/src/renderers/CSSGenerator.ts"
+  - "packages/rendering/scripts/generate-css.ts"
 ---
 
 # Web Interface Guidelines
@@ -53,7 +55,7 @@ paths:
 
 전역 `modern-web-guidance` skill 은 자동 실행하지 않고 아래 범위에서만 조회한다 (사용자 결정 2026-12-13).
 
-- **조회**: 빌더 chrome CSS 의 플랫폼 기능 선택, Preview · Publish 결과물의 로드 성능, HTML sanitize, 날짜 · 시간대.
+- **조회**: 빌더 chrome · 사용자 컴포넌트 CSS 의 플랫폼 기능 선택, Preview · Publish 결과물의 로드 성능, HTML sanitize, 날짜 · 시간대.
 - **제외**: 사용자 컴포넌트의 DOM · 접근성 (D1 — 가이드가 native `<dialog>` · popover 를 권해도 RAC 를 바꾸지 않는다), 시각 값 (D3), Canvas/Skia.
 - **브라우저**: Chrome + WebKit. Baseline Widely available 은 fallback 없이, 그보다 새 기능은 가이드의 fallback 을 따른다.
 - 충돌 시 위 경계의 정본이 우선한다. 조회했으면 적용한 가이드 id 를 응답 끝에 밝힌다.
