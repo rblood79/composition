@@ -29,6 +29,10 @@ Accepted — 2026-12-14 (사용자 `/execute-adr 345` 착수 요청 · 설계 �
 
   > 기본 한 벌 `spectrum2` 와 활성 한 벌 (`catalog/designSystem/`) — 실행 시점 rule 표 읽기 21 파일과 모듈 로드 때 굳던 4 곳이 활성 한 벌을 거친다. `{spacing.*}` 를 테마 설치 경로 (Canvas 맵 · snapshot · DOM rem 변수) 에 넣고, snapshot 의 치수 seed 를 한 벌의 `tokens` 에서 시작한다 (radius preset 이 기본값 사본을 키우던 결함 수리). 수동 시트가 이기는 spacing 자리 (GridListItem · TreeItem · Calendar 칸) 는 Canvas 도 같은 토큰을 읽는다. 생성기 입력을 표 인자로 분리하고, 우회 읽기 다섯 부류 · 공유 루트 · 토큰 대응표 · 조건 소비자 게이트를 `codex:design-system` 으로 preflight 에 연결했다. 변경 전 덤프 (테마 4) · 생성 CSS 162 장 바이트 동일 (`--spacing-*` 추가만), G3 새 실패 0, live 에서 Canvas · DOM 값 동일. 판독 HIGH 0. radius · 행간 자리 · 그림자 · 라이브러리 한 벌 인자는 Phase 2. 근거 [breakdown §5 Phase 1 기록](design/345-design-system-set-d3-values-and-shape-breakdown.md#phase-1--기본-한-벌에-이름-붙이기-동작-변경-0).
 
+- **Phase 2 (G2) 닫힘 — 2026-12-15** (커밋 `986da74d3f` ~ `a224c55a02` · 단위 2a ~ 2f · contract 104):
+
+  > 시험 한 벌을 등록 (`registerBuilderDesignSystem` — 검사 · 묶음 CSS · library) → 테마 칸 `designSystem` 으로 이름 → `setActiveTheme` 로 세션 안에서 바꾸고 Undo 로 돌리는 경로가 Canvas 와 Preview 에 같이 닿는다. 생성기는 Preview · Publish 번들에 없다 (`design-system-bundle-gate`). 교체 type 의 수동 CSS 선언을 rule 로 옮겼다 (Button 가족 · field 루트 · Checkbox · Radio · Switch · Badge · Tabs 가족 — 수동 시트는 `:where(:not([data-catalog-id]))` 범위만 칠한다) · Canvas 값 복사를 활성 rule 읽기로 바꿨다. G2 `adr345DesignSystemParity.browser.test.ts` 7 · 원복 RED 8행 반응 (반응 없던 2행은 단위 테스트가 막는다) · `gate:g3-ratchet` 새 실패 0 · live (Builder · Preview 비교 모드) 반경 · 높이 한 벌 전환과 Undo 에서 Canvas 와 Preview 가 같았다. 수리한 기존 결함: 교체 Button 이 `paddingY` 를 길이로 쓰면 library 가 만들어지지 않던 것 · rule `containerStyles.flexGrow` 를 Canvas 가 버리던 것 · 비활성 선택 Tab 글자색이 Canvas 에서만 달랐던 것. 판독 1회 (독립 reviewer — 머지를 막는 문제 0 · 수리가 없어 수리 검증은 해당 없음, 닫힘은 실행자 선언). 다음 Phase 3 (shadcn 계열 한 벌 · 입력 skill · 고르는 화면). 근거 [breakdown Phase 2 기록](design/345-design-system-set-d3-values-and-shape-breakdown.md).
+
 ## Context
 
 ### 도메인

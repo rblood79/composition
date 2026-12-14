@@ -574,6 +574,14 @@ G2 의 후보 한 벌은 Phase 2 에 내장 두 번째 한 벌이 없으므로 *
 - **live (chrome-devtools-mcp · dev 5173 · 새 프로젝트 `g2-live` — 확인 뒤 삭제)**: Builder 개발 핸들 (`__COMPOSITION_CATALOG__.designSystem`) 로 시험 한 벌 둘을 등록하고 기존 테마에 `updateTheme` 로 이름을 붙였다. 반경 한 벌: Canvas 반경 9999 → 8 · Preview iframe (비교 모드) 의 `#catalog-design-system-components` 묶음이 들어오고 Button `border-radius` 8px → undo 로 9999 · 묶음 제거. 높이 한 벌: Canvas 높이 32 → 40 · 여백 7 → 11 · Preview 높이 40px · `padding-top` 11px → undo 로 32 · 7. Canvas 와 Preview 가 매 단계 같았다. 콘솔 오류 0 (404 자원 1건 — 어느 자원인지는 확인하지 않았다).
 - **관측 밖**: 터치 Canvas 는 제품이 그리지 않는다 (사용자 결정 7 — Canvas 는 desktop 만) — 터치 쪽은 DOM 과 resolver 맵의 대조이고 Canvas 터치 arm 은 ADR-295 하니스 (`adr295PaletteSymmetry`) 가 맡는다. Shadow 양쪽 (행 6 의 정상 대조군) 은 브라우저 파일에 넣지 않았다 — 단위 `adr345ShadowReach` 가 있다.
 
+**Phase 2 닫힘 판독 (2026-12-15 — 판독 1, 수리 없음)**: 독립 reviewer 가 `7931b7825..a224c55a02` 를 읽었다 — shared `designSystem` · `adr345*` 101 · builder `adr345*` 18 통과 · `design-system-bundle-gate` 생성기 0 · `generate-css --check` 162 입력이 디스크와 같음 · 세션 교체 rollback (`onRollback` 이 `install` 보다 먼저 등록) · 두 consumer 도달 · V1 거절 목록과 실제 시트 일치 · 마이그레이션 코드 0. **머지를 막는 문제 0**. 확인하지 못한 것 (재현 시나리오 없음 → LOW deferred):
+
+- `CONTAINER_OWNED_PARTS` 의 Tree 안 slot 없는 Button · Table · GridList · Tree 안 Checkbox 가 한 벌 교체 뒤에도 수동 시트 값을 유지한다 — 기존 비대칭이 남는 자리 (Checkbox 의 `--checkmark-color` 는 Table · Tree 가 자기 값을 설정하는 같은 부류, 일반 Checkbox 는 생성 시트가 설정).
+- 운영 빌드에서 Vite 가 Preview 정적 시트에 다른 CSS 를 합치면 `applyDesignSystemCss` 가 그것까지 끈다 (dev 는 `index.css` 한 장) · Publish 의 자기 규칙도 같다 — 한 벌을 바꾸는 Publish 는 Phase 4.
+- `library.ts` identity 대조가 성공 handler 안에서 throw 하면 `pending` 이 남는다 · 준비가 끝나기 전 테마 고침이 `DesignSystemNotPreparedError` 를 낸다 · 같은 id 새 revision 이 준비된 이전 revision 을 가린다 — 모두 Phase 3 · 4 의 등록 경로가 생길 때의 문제.
+- §6 Q2 의 불리한 조합 (Table 안 Button · Dialog 안 field) 이 G2 행에 없다.
+- 보강 판별 조건: V1 게이트는 직접 `@import` 와 `.react-aria-<Type>` 이름만 센다 — 「수동 층이 교체 type 을 칠하는가」는 시트의 비-scope 선택자 · 생성 시트가 읽는 변수의 설정처 · container-owned 정규식에 걸리는 노드 셋으로 판정한다.
+
 ### Phase 3 — shadcn 계열 한 벌 · 입력 skill · 고르는 화면
 
 - 한 벌 데이터 `catalog/designSystem/shadcn/{tokens,rules}.ts` + 출처 fixture + 대조 게이트 (사용자 결정 4 · 5).

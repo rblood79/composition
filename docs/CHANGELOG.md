@@ -19,6 +19,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - 홈 Hero에서 Dots, Lines, Mesh를 선택하고 Strength를 0~100으로 조절할 수 있습니다. 모드·강도는 사용자 설정으로 저장되어 Dashboard와 Builder에도 적용됩니다. 세 화면의 배경은 같은 좌표 변형과 복원 계산을 사용합니다. Builder는 팬·줌과 정밀 편집 중에 기존 정적 격자를 유지합니다. 모션 감소 설정을 켜면 선택한 패턴이 움직이지 않습니다.
 
+## [ADR-345 Phase 2 닫힘 — 디자인 시스템 한 벌을 세션 안에서 바꾼다 · 수동 CSS 를 rule 로] - 2026-12-15
+
+### Changed
+
+- **디자인 시스템 한 벌 전환이 Canvas 와 Preview 에 같이 닿는다 (ADR-345 Phase 2 · 2a ~ 2f)**: 한 벌을 등록하면 (검사 · 묶음 CSS · library) 테마 `designSystem` 칸 → 세션 안 교체 · Undo 로 오가고, 교체 type 의 수동 CSS 선언은 rule 로 옮겼다 (Button 가족 · field 루트 · Checkbox · Radio · Switch · Badge · Tabs 가족). 수동 시트는 카탈로그 노드가 없는 곳만 칠한다. Canvas 의 값 복사 (Tab 막대 두께 · 모서리 · 선택 글자색 등) 는 활성 rule 읽기로 바뀌었다. 기본 한 벌의 화면은 같다 (DOM 덤프 차이 0).
+  - 위치: `catalog/designSystem/` · `runtime/designSystem{Install,Css.dom}.ts` · `components/styles/*.css` (범위 좁힘) · `document/manualBoxRules.ts` · 회귀 `adr345DesignSystemParity.browser.test.ts` · `adr345FreedTypes.test.ts` · `adr345Css.test.ts`
+
+### Fixed
+
+- **교체한 Button 이 `paddingY` 를 길이 (0 포함) 로 쓰면 library 가 만들어지지 않던 것**: 중앙 정렬 판독이 답하지 않는 자리를 값 없는 key 로 실어 검증이 거절했다. 쓴 길이를 그대로 싣는다 (`codeCatalogLibrary.ts` · `adr345StatedPadding.test.ts`).
+- **rule 의 `containerStyles.flexGrow` 를 Canvas 가 버리던 것**: Canvas 상자 키 목록에 없어 세로 Tabs 의 TabPanel 폭이 0 으로 접힐 수 있었다 (`resolveCatalogRuleCanvasBox.ts`).
+- **비활성이면서 선택된 Tab 의 글자색이 Canvas 에서만 달랐던 것**: 선택 색 복사가 비활성 색을 덮었다 — DOM 과 같다.
+
 ## [ADR-345 Phase 2 · 2e (1) — 한 벌의 그림자 · 모서리 · 행간 · 탭 간격이 두 화면에 닿는다] - 2026-12-14
 
 ### Changed
