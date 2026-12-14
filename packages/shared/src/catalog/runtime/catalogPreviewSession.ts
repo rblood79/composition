@@ -73,6 +73,8 @@ import { definitionTypeName } from "../commands/context";
 import {
   catalogPreviewSnapshotView,
   parseCatalogPreviewData,
+  parseCatalogPreviewDesignSystem,
+  type CatalogPreviewDesignSystemMessage,
   parseCatalogPreviewView,
   type CatalogPreviewSnapshotRequest,
 } from "../preview/protocol";
@@ -119,6 +121,11 @@ import {
 import { isDerivedField } from "../../collections/derivedField";
 import { onFormulaEngineLoaded } from "../../collections/formula/engine";
 import { onThemeLaddersLoaded } from "./themeLadders";
+import { setDesignSystemBundleCss } from "../designSystem/bundleCss";
+import {
+  onDesignSystemPrepared,
+  prepareDesignSystemLibrary,
+} from "../designSystem/library";
 import { onSystemColorSchemeChange } from "./theme";
 import {
   endpointUrlKeys,
@@ -851,6 +858,8 @@ export class CatalogPreviewSession {
     };
     this.stopRuntimeSubscriptions.push(
       onThemeLaddersLoaded(reapplyTheme),
+      // (ADR-345 2c — a set the theme names was prepared after the theme was read.)
+      onDesignSystemPrepared(reapplyTheme),
       // (A `system` theme follows the OS switching appearance while the page is open.)
       onSystemColorSchemeChange(reapplyTheme),
     );
@@ -975,6 +984,14 @@ export class CatalogPreviewSession {
    * payload (`ignored` for anything else).
    */
   receive(value: unknown): CatalogPreviewReceipt {
+    // ADR-345 2c — a set the Builder prepared: hydrate it, keep its bundle CSS, build its library
+    //   (a theme naming it is drawn with the current set until then — `onDesignSystemPrepared`).
+    //   The validator loads with the first set (`register.ts` — not in the first chunk).
+    const designSystem = parseCatalogPreviewDesignSystem(value);
+    if (designSystem) {
+      void this.receiveDesignSystem(designSystem);
+      return { kind: "ignored" };
+    }
     const view = parseCatalogPreviewView(value);
     if (view) {
       const breakpoint = view.breakpoint ?? "desktop";
@@ -1040,6 +1057,29 @@ export class CatalogPreviewSession {
       this.breakpoint = opening.breakpoint ?? "desktop";
     }
     return this.receiver.receive(value);
+  }
+  /**
+   * ADR-345 2c — hydrate a set the Builder sent, keep its bundle, build its library (resolves when
+   * it is prepared; a refused stored form is logged and nothing is registered).
+   */
+  async receiveDesignSystem(
+    message: CatalogPreviewDesignSystemMessage,
+  ): Promise<void> {
+    try {
+      const { registerDesignSystem } = await import("../designSystem/register");
+      const registered = registerDesignSystem(message.definition);
+      if (!registered.ok) {
+        console.error(
+          "[CatalogPreview] design system refused:",
+          registered.rejections,
+        );
+        return;
+      }
+      setDesignSystemBundleCss(registered.set, message.css);
+      await prepareDesignSystemLibrary(registered.set);
+    } catch (error) {
+      console.error("[CatalogPreview] design system:", error);
+    }
   }
   /** Ask for a snapshot (the Preview document just loaded). */
   request(): void {
@@ -7132,9 +7172,11 @@ export class CatalogPreviewSession {
     const state = this.options.theme?.(this.runtime!.graph);
     if (!state || (!force && state.key === this.themeKey)) return false;
     const changed = state.key !== this.themeKey;
+    // (ADR-345 2c — install can throw (a set switch): the key is the installed theme's, so a
+    //  failed install is tried again on the next read.)
+    state.install();
     this.themeKey = state.key;
     this.colorMode = state.colorMode;
-    state.install();
     this.options.applyTheme?.(state);
     return changed;
   }

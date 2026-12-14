@@ -7,6 +7,8 @@ import {
 import type { NeutralPreset } from "../../utils/theme/neutralToSkiaColors";
 import type { ResolvedThemeSnapshot } from "../../utils/theme/resolveThemeSnapshot";
 import type { TintPreset } from "../../utils/theme/tintToSkiaColors";
+import { DesignSystemNotPreparedError } from "../../../../../packages/shared/src/catalog/runtime/designSystemInstall";
+import type { ActiveDesignSystem } from "../../../../../packages/shared/src/catalog/designSystem/types";
 import { catalogThemeState, type CatalogThemeState } from "./theme";
 
 /**
@@ -25,14 +27,24 @@ function publishThemeConfig(snapshot: ResolvedThemeSnapshot): void {
   });
 }
 
-/** `catalogThemeState` for the Builder workspace: its install also updates the panels' theme. */
+/**
+ * `catalogThemeState` for the Builder workspace: its install also updates the panels' theme. A
+ * theme naming a design system set the Builder has not prepared (checks · library · CSS — ADR-345
+ * 2c) is refused: the install throws, so the step that names it rolls back.
+ */
 export function catalogBuilderThemeState(
   graph: CatalogGraph,
+  named?: ActiveDesignSystem,
 ): CatalogThemeState {
-  const state = catalogThemeState(graph);
+  const state = catalogThemeState(graph, named);
   return {
     ...state,
     install: () => {
+      const pending = state.designSystemPending;
+      if (pending)
+        throw new DesignSystemNotPreparedError(
+          `${pending.id}@${pending.revision}`,
+        );
       state.install();
       publishThemeConfig(state.snapshot());
     },

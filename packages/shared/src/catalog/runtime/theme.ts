@@ -5,6 +5,7 @@ import type {
 } from "../../types/catalog-style.types";
 import type { CatalogGraph } from "../document/graph";
 import type {
+  CatalogDocument,
   EntryId,
   ProjectEntry,
   ThemeEntry,
@@ -22,8 +23,14 @@ import {
   themeLadderModule,
   themeNeedsLadders,
 } from "./themeLadders";
-import { installThemeMaps } from "./themeMaps";
 import { DEFAULT_BASE_TYPOGRAPHY } from "./fontDefaults";
+import {
+  designSystemLibraryFor,
+  installDesignSystemTheme,
+} from "./designSystemInstall";
+import { libraryDesignSystem } from "../designSystem/library";
+import { designSystemById } from "../designSystem/registry";
+import type { ActiveDesignSystem } from "../designSystem/types";
 
 /** The preset of a theme the Themes panel creates (the old default theme's). */
 export const CATALOG_DEFAULT_THEME_PRESET: ThemePreset = {
@@ -165,10 +172,42 @@ export interface CatalogThemeState {
   /** Changes when anything the theme reads changes (active theme, its preset and tokens). */
   key: string;
   colorMode: "light" | "dark";
-  /** Install the theme into the token maps the Canvas and library tokens read. */
+  /**
+   * Install the theme into the token maps the Canvas and library tokens read — with its design
+   * system set (ADR-345): the active set and, when the graph reads another set's library, the
+   * graph's code library change in the same call (`installDesignSystemTheme`).
+   */
   install: () => void;
   /** The resolved theme (the DOM's CSS variables · base typography), computed once. */
   snapshot: () => ResolvedThemeSnapshot;
+  /** ADR-345: the design system set the theme is drawn with (absent = the default set). */
+  designSystem?: ActiveDesignSystem;
+  /**
+   * ADR-345: the set the theme names when its library is not prepared yet — the theme is drawn with
+   * the graph's current set (`designSystem`) until it is (`onDesignSystemPrepared` → apply again).
+   * The Builder refuses such a theme instead (`catalogBuilderThemeState`).
+   */
+  designSystemPending?: ActiveDesignSystem;
+}
+
+/**
+ * ADR-345: the design system set the project's theme names. Phase 2 (2c) has no theme field yet
+ * (2d) — every theme names the default set.
+ */
+export function catalogThemeDesignSystem(
+  _graph: CatalogGraph,
+): ActiveDesignSystem {
+  return designSystemById(undefined)!;
+}
+
+/**
+ * `catalogThemeDesignSystem` of a stored document before it is opened (Publish prepares the set's
+ * library first — a site's first paint is its own set). Every theme names the default set until 2d.
+ */
+export function catalogDocumentDesignSystem(
+  _document: CatalogDocument,
+): ActiveDesignSystem {
+  return designSystemById(undefined)!;
 }
 
 /**
@@ -177,7 +216,14 @@ export interface CatalogThemeState {
  * theme tokens resolved into the specs token maps (Skia paint, rule executor and library token
  * reads), and its color mode (`system` read now) for the composition root.
  */
-export function catalogThemeState(graph: CatalogGraph): CatalogThemeState {
+export function catalogThemeState(
+  graph: CatalogGraph,
+  named: ActiveDesignSystem = catalogThemeDesignSystem(graph),
+): CatalogThemeState {
+  // ADR-345: a set whose library is not prepared is drawn with the graph's current set meanwhile.
+  const current = libraryDesignSystem(graph.codeLibrary);
+  const ready = !!designSystemLibraryFor(graph, named);
+  const designSystem = ready ? named : current;
   const theme = catalogActiveTheme(graph);
   const definition = theme
     ? catalogThemeDefinition(graph, theme)
@@ -191,6 +237,7 @@ export function catalogThemeState(graph: CatalogGraph): CatalogThemeState {
     (resolved ??= resolveThemeSnapshot(definition, {
       rootTokens,
       baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY,
+      designSystem,
     }));
   // ADR-302 — 비기본 preset 의 사다리는 lazy chunk. 로드 전 상태는 seed 로 그리고 key 에 「대기」 를 담아,
   //   로드 뒤 세션 (`onThemeLaddersLoaded` 구독) 이 다시 읽으면 key 가 바뀌어 테마를 다시 적용한다.
@@ -210,9 +257,13 @@ export function catalogThemeState(graph: CatalogGraph): CatalogThemeState {
       rootTokens,
       colorMode,
       laddersPending ? "ladders-pending" : "",
+      `${designSystem.id}@${designSystem.revision}`,
+      ready ? "" : `design-system-pending:${named.id}@${named.revision}`,
     ]),
     colorMode: colorMode === "dark" ? "dark" : "light",
-    install: () => installThemeMaps(snapshot()),
+    install: () => installDesignSystemTheme(graph, designSystem, snapshot()),
     snapshot,
+    designSystem,
+    ...(ready ? {} : { designSystemPending: named }),
   };
 }

@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { buildCodeCatalogLibrary } from "../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import { prepareDesignSystemLibrary } from "../../../../../packages/shared/src/catalog/designSystem/library";
 import {
   applyCatalogPreviewTheme,
   catalogPreviewLinkClick,
@@ -66,7 +66,9 @@ async function startCatalogPreview(): Promise<void> {
     new URLSearchParams(location.search).get("compare") === "1"
   )
     document.documentElement.setAttribute("data-catalog-compare", "");
-  const library = await buildCodeCatalogLibrary();
+  // (ADR-345 2c — the default set's prepared library: another set's arrives with the Builder's
+  //  `CATALOG_DESIGN_SYSTEM` and the theme install switches to it.)
+  const library = await prepareDesignSystemLibrary();
   const origin = window.location.origin;
   const session = new CatalogPreviewSession(library, {
     requestSnapshot: (request) => window.parent.postMessage(request, origin),

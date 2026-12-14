@@ -178,3 +178,28 @@ export function parseCatalogPreviewData(
     ? (value as unknown as CatalogPreviewDataMessage)
     : null;
 }
+
+/**
+ * ADR-345 Phase 2 (2c) — Builder → Preview: a design system set the Builder prepared (its checks
+ * passed): the stored form (the Preview hydrates it — `registerDesignSystem`) and its components
+ * bundle CSS (the Builder generates it; the Preview never runs the generator). Sent before any
+ * snapshot or delta whose theme names the set.
+ */
+export interface CatalogPreviewDesignSystemMessage {
+  readonly type: "CATALOG_DESIGN_SYSTEM";
+  readonly version: typeof CATALOG_PREVIEW_PAYLOAD_VERSION;
+  readonly definition: Readonly<Record<string, unknown>>;
+  readonly css: string;
+}
+
+export function parseCatalogPreviewDesignSystem(
+  value: unknown,
+): CatalogPreviewDesignSystemMessage | null {
+  return isRecord(value) &&
+    value.type === "CATALOG_DESIGN_SYSTEM" &&
+    value.version === CATALOG_PREVIEW_PAYLOAD_VERSION &&
+    isRecord(value.definition) &&
+    typeof value.css === "string"
+    ? (value as unknown as CatalogPreviewDesignSystemMessage)
+    : null;
+}

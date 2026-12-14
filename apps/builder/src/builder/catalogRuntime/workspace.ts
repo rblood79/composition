@@ -1,3 +1,7 @@
+import {
+  onBuilderDesignSystemPrepared,
+  preparedBuilderDesignSystems,
+} from "./designSystem";
 import { CATALOG_ROW_ITEM_TYPES } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import { newCatalogEntryId } from "../../../../../packages/shared/src/catalog/document/entryId";
 import { docCounters } from "./docCounters";
@@ -1349,7 +1353,14 @@ export class CatalogWorkspace {
   /** Attach the Builder's Preview iframe (one at a time); returns its channel. */
   attachPreview(options: CatalogPreviewChannelOptions): CatalogPreviewChannel {
     this.preview?.dispose();
-    this.preview = new CatalogPreviewChannel(this.runtime, options);
+    this.preview = new CatalogPreviewChannel(this.runtime, {
+      // (ADR-345 2c — the sets this Builder prepared reach the Preview before its snapshot.)
+      designSystems: {
+        prepared: preparedBuilderDesignSystems,
+        subscribe: onBuilderDesignSystemPrepared,
+      },
+      ...options,
+    });
     return this.preview;
   }
   detachPreview(): void {

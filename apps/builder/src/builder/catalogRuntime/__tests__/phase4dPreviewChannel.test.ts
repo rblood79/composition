@@ -80,7 +80,11 @@ async function open(
   // Both ends call each other only after construction (onReady, a request).
   const channel: CatalogPreviewChannel = new CatalogPreviewChannel(runtime, {
     post: (message) => {
-      if (message.type === "CATALOG_VIEW") return;
+      if (
+        message.type === "CATALOG_VIEW" ||
+        message.type === "CATALOG_DESIGN_SYSTEM"
+      )
+        return;
       sent.push(message);
       if (options.drop?.(message)) return;
       receipts.push(receiver.receive(structuredClone(message)).kind);
@@ -315,7 +319,10 @@ describe("ADR-248 Phase 4d Preview payload", () => {
    */
   it("a node made and removed within one delta is applied, not refused", async () => {
     const { runtime, channel, sent, flushes, run, same, receipts } = await open(
-      [node("frame", "lib:definition:type-frame", { children: [id("a")] }), text("a", "A")],
+      [
+        node("frame", "lib:definition:type-frame", { children: [id("a")] }),
+        text("a", "A"),
+      ],
       ["frame"],
       { deferFlush: true },
     );
@@ -340,7 +347,10 @@ describe("ADR-248 Phase 4d Preview payload", () => {
     expect(delta.type).toBe("CATALOG_DELTA");
     expect(delta.removedIds).toContain(id("b"));
     expect(receipts).toEqual(["snapshot", "delta"]);
-    expect(sent.map((m) => m.type)).toEqual(["CATALOG_SNAPSHOT", "CATALOG_DELTA"]);
+    expect(sent.map((m) => m.type)).toEqual([
+      "CATALOG_SNAPSHOT",
+      "CATALOG_DELTA",
+    ]);
     same();
   });
 });

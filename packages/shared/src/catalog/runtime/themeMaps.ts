@@ -115,8 +115,18 @@ export function installedThemeMapsRevision(): number {
   return installedMapsRevision;
 }
 
+let installedSnapshot: ResolvedThemeSnapshot | null = null;
+/**
+ * The snapshot installed last (`null` = the code catalog's values) — ADR-345: a set's library is
+ * built under that set's values and the installed theme is put back after.
+ */
+export function installedThemeSnapshot(): ResolvedThemeSnapshot | null {
+  return installedSnapshot;
+}
+
 /** Install a resolved theme into the specs maps, or the code catalog's values for `null`. */
 export function installThemeMaps(snapshot: ResolvedThemeSnapshot | null): void {
+  installedSnapshot = snapshot;
   explicitTypography = snapshot?.explicitTypography ?? {};
   touchTypography = snapshot?.device.touch.typography;
   focusVars =

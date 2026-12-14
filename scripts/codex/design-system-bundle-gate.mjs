@@ -41,6 +41,10 @@ const GENERATOR_FUNCTIONS = [
   "designSystemComponentsCss",
   "designSystemOutputIssues",
   "designSystemContrastIssues",
+  // ADR-345 Phase 2 · 2c — the Builder's preparation (bundle + autoprefixer · checks): the Preview
+  //   receives the result over `CATALOG_DESIGN_SYSTEM`, it never prepares a set itself.
+  "designSystemBundleFor",
+  "prepareBuilderDesignSystem",
 ];
 
 let failed = false;

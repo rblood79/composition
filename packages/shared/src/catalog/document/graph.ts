@@ -43,7 +43,11 @@ import {
   migrateCatalogEntriesS2,
   migrateCatalogTableColumns,
 } from "./s2PropAlignment";
-import { assertCatalogLibrary, instanceContract } from "./library";
+import {
+  assertCatalogLibrary,
+  catalogLibraryIdentityChange,
+  instanceContract,
+} from "./library";
 import { docCounters } from "../docCounters";
 import { componentPropertiesOf } from "./componentProperties";
 import {
@@ -786,8 +790,14 @@ export class CatalogGraph {
     transactionIndexEdgesUpdated: 0,
   };
   readonly projectId: EntryId<"project">;
-  /** The code library (no document's forks). */
-  readonly codeLibrary: CatalogLibrary;
+  /**
+   * The code library (no document's forks). ADR-345: a theme naming another design system set
+   * replaces it (`replaceCodeLibrary` — inside the theme step's install, undone by its rollback).
+   */
+  get codeLibrary(): CatalogLibrary {
+    return this.currentCodeLibrary;
+  }
+  private currentCodeLibrary: CatalogLibrary;
   private forkedLibrary: CatalogLibrary | undefined;
 
   constructor(
@@ -809,7 +819,7 @@ export class CatalogGraph {
         "document.libraryContractVersion",
       );
     this.projectId = document.projectId;
-    this.codeLibrary = library;
+    this.currentCodeLibrary = library;
     this.currentRevision = document.revision;
     const records: CatalogEntry[] = [];
     for (const entry of Object.values(document.entries)) {
@@ -826,6 +836,11 @@ export class CatalogGraph {
         this.overrideTarget.set(entry.id, entry.targetId);
       }
     }
+    this.indexLibraryDependents(library);
+  }
+
+  /** Which definitions draw each library definition's template (a definition → its dependents). */
+  private indexLibraryDependents(library: CatalogLibrary): void {
     for (const definition of library.definitions.values()) {
       if (!definition.templateRootId) continue;
       const stack = [definition.templateRootId];
@@ -842,6 +857,35 @@ export class CatalogGraph {
     }
   }
 
+  /**
+   * ADR-345 Phase 2 — read the document against another code library: the same design system
+   * vocabulary drawn with another set's values. The library must keep the contract version and
+   * every id the document can name (definitions · templates · bindings) — a set changes values,
+   * not identity. Returns the library it replaced (the caller's rollback puts it back).
+   */
+  replaceCodeLibrary(library: CatalogLibrary): CatalogLibrary {
+    const previous = this.currentCodeLibrary;
+    library = catalogBaseLibrary(library);
+    if (library === previous) return previous;
+    assertCatalogLibrary(library);
+    if (library.contractVersion !== previous.contractVersion)
+      throw new CatalogValidationError(
+        "UNSUPPORTED_LIBRARY_CONTRACT",
+        "library.contractVersion",
+      );
+    const changed = catalogLibraryIdentityChange(previous, library);
+    if (changed)
+      throw new CatalogValidationError(
+        "LIBRARY_IDENTITY_CHANGED",
+        `library.${changed}`,
+      );
+    this.currentCodeLibrary = library;
+    this.forkedLibrary = undefined;
+    this.libraryDependents.clear();
+    this.indexLibraryDependents(library);
+    return previous;
+  }
+
   get revision(): number {
     return this.currentRevision;
   }
@@ -851,14 +895,14 @@ export class CatalogGraph {
    */
   get library(): CatalogLibrary {
     return (this.forkedLibrary ??= forkedCatalogLibrary(
-      this.codeLibrary,
+      this.currentCodeLibrary,
       originForksOf((id) => this.table.get(id), this.projectId),
     ));
   }
   /** The library as `get` reads the document (a staged transaction's view — ADR-282). */
   libraryFor(get: (id: string) => CatalogEntry | undefined): CatalogLibrary {
     return forkedCatalogLibrary(
-      this.codeLibrary,
+      this.currentCodeLibrary,
       originForksOf(get, this.projectId),
     );
   }

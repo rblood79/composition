@@ -11,11 +11,8 @@ import { createThemeDefinition } from "../../../theme/themesCollection";
 import { resolveComponentRule } from "../../resolvers/resolveComponentRule";
 import { setActiveDesignSystem } from "../active";
 import { hydrateDesignSystem } from "../hydrate";
-import {
-  designSystemById,
-  registerDesignSystem,
-  registeredDesignSystemIds,
-} from "../registry";
+import { registerDesignSystem } from "../register";
+import { designSystemById, registeredDesignSystemIds } from "../registry";
 import { replacementRefusal } from "../replacement";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
 

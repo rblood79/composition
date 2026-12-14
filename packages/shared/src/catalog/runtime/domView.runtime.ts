@@ -14,6 +14,7 @@ import type { CatalogCompositionRoot } from "./compositionRoot";
 import type { CatalogThemeState } from "./theme";
 
 import { catalogThemeVarsCss } from "./themeVarsCss";
+import { applyDesignSystemCss } from "./designSystemCss.dom";
 import {
   CATALOG_FONT_FEATURE_SETTINGS,
   catalogCssFontFamily,
@@ -22,6 +23,9 @@ import {
 
 /** The theme as the DOM reads it: CSS variables (light + dark blocks), color mode, base type. */
 export function applyCatalogPreviewTheme(state: CatalogThemeState): void {
+  // ADR-345 2c — the components bundle of the theme's set, with its variables (one handler, before
+  //   the new root renders).
+  applyDesignSystemCss(state.designSystem);
   const snapshot = state.snapshot();
   let style = document.getElementById(
     "runtime-theme-vars",

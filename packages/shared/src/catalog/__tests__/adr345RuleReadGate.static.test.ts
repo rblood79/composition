@@ -159,6 +159,15 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "packages/shared/src/catalog/rule/ganttBarColors.ts": 1,
       // The install seed of `{spacing.*}` (before any theme).
       "packages/shared/src/catalog/runtime/themeMaps.ts": 1,
+      // (2c) the default set's identity in the session switch: a library made elsewhere (a fixture)
+      //   is the default set's, the default set's values are "no theme" (null install), its library
+      //   is the session's (`prepareDesignSystemLibrary()`), its bundle is the static sheet, and the
+      //   Builder prepares only other sets; another set's library is checked against the default's
+      //   ids (a set changes values, not identity).
+      "packages/shared/src/catalog/designSystem/library.ts": 4,
+      "packages/shared/src/catalog/runtime/designSystemInstall.ts": 1,
+      "packages/shared/src/catalog/runtime/designSystemCss.dom.ts": 1,
+      "apps/builder/src/builder/catalogRuntime/designSystem.ts": 1,
       // (the table's own module — its entries refer to each other)
       "packages/shared/src/catalog/generated/componentRulesTable.ts": 19,
     });

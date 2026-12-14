@@ -654,3 +654,25 @@ export function buildCatalogLibrary(
   certifiedLibraries.add(library);
   return library;
 }
+
+/**
+ * ADR-345 — whether `next` names what `previous` names (definitions · templates · bindings): a
+ * design system set changes values, not identity. `undefined` = same; else the first difference.
+ */
+export function catalogLibraryIdentityChange(
+  previous: CatalogLibrary,
+  next: CatalogLibrary,
+): string | undefined {
+  const differs = (a: Iterable<string>, b: Iterable<string>) => {
+    const left = new Set(a);
+    const right = new Set(b);
+    return left.size !== right.size || [...left].some((id) => !right.has(id));
+  };
+  if (differs(previous.definitions.keys(), next.definitions.keys()))
+    return "definitions";
+  if (differs(previous.templates.keys(), next.templates.keys()))
+    return "templates";
+  if (differs(previous.execution.bindingIds, next.execution.bindingIds))
+    return "bindingIds";
+  return undefined;
+}

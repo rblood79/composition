@@ -6,6 +6,7 @@ import type {
 import {
   CATALOG_PREVIEW_PAYLOAD_VERSION,
   isCatalogPreviewSnapshotRequest,
+  type CatalogPreviewDesignSystemMessage,
   type CatalogPreviewMessage,
   type CatalogPreviewViewMessage,
 } from "../../../../../packages/shared/src/catalog/preview/protocol";
@@ -25,9 +26,31 @@ import type { CatalogRuntime } from "./controller";
  */
 export interface CatalogPreviewChannelOptions {
   /** Deliver a message to the Preview (e.g. `iframe.contentWindow.postMessage(m, origin)`). */
-  post: (message: CatalogPreviewMessage | CatalogPreviewViewMessage) => void;
+  post: (
+    message:
+      | CatalogPreviewMessage
+      | CatalogPreviewViewMessage
+      | CatalogPreviewDesignSystemMessage,
+  ) => void;
   /** Run the flush later (coalescing the steps in between); default: at once. */
   schedule?: (flush: () => void) => void;
+  /**
+   * ADR-345 2c — the design system sets the Builder prepared: each goes to the Preview once per
+   * Preview document, before any snapshot (or as soon as it is prepared).
+   */
+  designSystems?: CatalogPreviewDesignSystemFeed;
+}
+
+/** A prepared set as the Preview receives it (`CATALOG_DESIGN_SYSTEM`). */
+export interface CatalogPreviewDesignSystemSource {
+  readonly definition: Readonly<Record<string, unknown>>;
+  readonly css: string;
+}
+export interface CatalogPreviewDesignSystemFeed {
+  prepared(): readonly CatalogPreviewDesignSystemSource[];
+  subscribe(
+    listener: (prepared: CatalogPreviewDesignSystemSource) => void,
+  ): () => void;
 }
 
 export class CatalogPreviewChannel {
@@ -43,12 +66,34 @@ export class CatalogPreviewChannel {
   private unsubscribe: () => void;
   private readonly schedule: (flush: () => void) => void;
 
+  /** The sets the current Preview document holds (sent since its `PREVIEW_READY`). */
+  private readonly sentDesignSystems =
+    new Set<CatalogPreviewDesignSystemSource>();
+  private readonly stopDesignSystems: () => void;
+
   constructor(
     private readonly runtime: CatalogRuntime,
     private readonly options: CatalogPreviewChannelOptions,
   ) {
     this.schedule = options.schedule ?? ((flush) => flush());
     this.unsubscribe = this.listen();
+    this.stopDesignSystems =
+      options.designSystems?.subscribe(() => {
+        if (this.ready) this.sendDesignSystems();
+      }) ?? (() => {});
+  }
+
+  private sendDesignSystems(): void {
+    for (const source of this.options.designSystems?.prepared() ?? []) {
+      if (this.sentDesignSystems.has(source)) continue;
+      this.sentDesignSystems.add(source);
+      this.options.post({
+        type: "CATALOG_DESIGN_SYSTEM",
+        version: CATALOG_PREVIEW_PAYLOAD_VERSION,
+        definition: source.definition,
+        css: source.css,
+      });
+    }
   }
 
   private listen(): () => void {
@@ -64,6 +109,7 @@ export class CatalogPreviewChannel {
 
   dispose(): void {
     this.unsubscribe();
+    this.stopDesignSystems();
     this.pendingIds.clear();
     this.ready = false;
   }
@@ -71,6 +117,8 @@ export class CatalogPreviewChannel {
   /** The Preview said it is ready (a new iframe document): it holds nothing yet. */
   onReady(): void {
     this.ready = true;
+    // (A new Preview document holds no set yet.)
+    this.sentDesignSystems.clear();
     this.sendSnapshot();
   }
   /** A message from the Preview; returns whether it was a catalog snapshot request. */
@@ -132,8 +180,7 @@ export class CatalogPreviewChannel {
       const entry = graph.storedEntry(id);
       if (entry) {
         if (!members.has(id)) changed.push(withoutComponentPageIds(entry));
-      } else if (!this.componentMembers.has(id))
-        removedIds.push(id as EntryId);
+      } else if (!this.componentMembers.has(id)) removedIds.push(id as EntryId);
     }
     this.componentMembers = members;
     this.pendingIds.clear();
@@ -152,6 +199,7 @@ export class CatalogPreviewChannel {
   }
 
   private sendSnapshot(): void {
+    this.sendDesignSystems();
     const graph = this.runtime.graph;
     this.pendingIds.clear();
     this.sentRevision = graph.revision;

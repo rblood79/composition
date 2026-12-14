@@ -12,7 +12,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { buildCodeCatalogLibrary } from "../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import { prepareDesignSystemLibrary } from "../../../packages/shared/src/catalog/designSystem/library";
+import { catalogDocumentDesignSystem } from "../../../packages/shared/src/catalog/runtime/theme";
 import type { CatalogPreviewSession } from "../../../packages/shared/src/catalog/runtime/catalogPreviewSession";
 import { useCatalogDocumentHead } from "../../../packages/shared/src/catalog/runtime/documentHead";
 import {
@@ -208,7 +209,7 @@ export function App() {
       try {
         // ADR-302 — the theme ladder chunk with the library: a non-default theme's first paint is its own colors.
         const [library] = await Promise.all([
-          buildCodeCatalogLibrary(),
+          prepareDesignSystemLibrary(),
           loadThemeLadders(),
         ]);
         if (own !== lifecycle.current.generation) return;
@@ -218,6 +219,15 @@ export function App() {
           typeof source === "string"
             ? await loadCatalogProjectUrl(source, library)
             : await loadCatalogProjectFile(source, library);
+        if (own !== lifecycle.current.generation) {
+          project.dispose();
+          return;
+        }
+        // ADR-345 2c — the theme's design system set before the session draws it (the session's
+        //   theme install switches the graph to that set's library).
+        await prepareDesignSystemLibrary(
+          catalogDocumentDesignSystem(project.document),
+        );
         if (own !== lifecycle.current.generation) {
           project.dispose();
           return;

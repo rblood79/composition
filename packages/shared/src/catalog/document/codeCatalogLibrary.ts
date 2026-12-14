@@ -1081,6 +1081,28 @@ function handOrRuleDefinition(type: string): LibraryDefinition {
 export async function buildCodeCatalogLibrary(
   theme: "light" | "dark" = "light",
 ): Promise<CatalogLibrary> {
+  return catalogLibraryFromInputs(codeCatalogLibraryInputs(theme));
+}
+
+/** What the code library is made of — read synchronously from the active set and installed maps. */
+export interface CodeCatalogLibraryInputs {
+  readonly theme: "light" | "dark";
+  readonly sourceDefinitions: LibraryDefinition[];
+  readonly templates: ReturnType<typeof selectionItemTemplates>;
+  readonly tokens: Map<LibraryTokenId, LibraryToken>;
+  readonly bindingIds: string[];
+  readonly execution: ReturnType<typeof codeExecutionVocabulary>;
+  readonly rules: Record<string, ComponentRule>;
+}
+
+/**
+ * The synchronous part of `buildCodeCatalogLibrary` (ADR-345): every read of the rule table and of
+ * the token maps happens here, so a set's library can be read under that set's values in one turn
+ * (`designSystem/library.ts` — nothing else runs between the switch and its restore).
+ */
+export function codeCatalogLibraryInputs(
+  theme: "light" | "dark" = "light",
+): CodeCatalogLibraryInputs {
   let templates = selectionItemTemplates(REUSABLE_ORIGIN_TEMPLATES);
   const tokens = new Map<LibraryTokenId, LibraryToken>();
   const textDefinitions = CODE_CATALOG_SUPPORTED_TYPES.map((type) =>
@@ -1194,6 +1216,30 @@ export async function buildCodeCatalogLibrary(
   // ADR-298 D2: the theme-agnostic scale node values reference (after the rule tokens).
   addLibraryTokenScale(tokens, theme);
   const execution = codeExecutionVocabulary();
+  return {
+    theme,
+    sourceDefinitions,
+    templates,
+    tokens,
+    bindingIds,
+    execution,
+    rules,
+  };
+}
+
+/** The library of `inputs` — its revision is the digest of what it holds. */
+export async function catalogLibraryFromInputs(
+  inputs: CodeCatalogLibraryInputs,
+): Promise<CatalogLibrary> {
+  const {
+    theme,
+    sourceDefinitions,
+    templates,
+    tokens,
+    bindingIds,
+    execution,
+    rules,
+  } = inputs;
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(
