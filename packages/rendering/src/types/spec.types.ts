@@ -862,6 +862,21 @@ export interface SizeSpec {
   /** 세로 패딩 (px) */
   paddingY: number;
 
+  /**
+   * ADR-345 §3.1 — how a design system set's replaced rule stated this size's paddingY: `center` (the
+   * line centred in the control height — `s2ControlPaddingY`) or `explicit` (the length as written,
+   * even when the box has the control shape). Absent = the default set's inference (a number paddingY
+   * in the control shape centres).
+   */
+  controlPaddingY?: "center" | "explicit";
+
+  /**
+   * ADR-345 §4.2 — the keys the rule's size block declares (a replaced rule's — the default set's
+   * sizes leave it out and keep their bytes). With it an explicit 0 is written (`gap: 0px`), not
+   * skipped.
+   */
+  declared?: ReadonlySet<string>;
+
   /** 폰트 크기 (토큰 참조) */
   fontSize: TokenRef;
 

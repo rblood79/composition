@@ -855,7 +855,9 @@ export function sizeLengthCss(
 function controlPaddingBlock(size: SizeSpec): string | undefined {
   const desktop = s2ControlPaddingY(size);
   if (desktop === undefined) return undefined;
-  if (desktop !== size.paddingY)
+  // (ADR-345 §3.1 — a design system set's sizes state `center` (`controlPaddingY`): the formula is the
+  //   value, and their number is not compared — only the default set's inferred number is.)
+  if (size.controlPaddingY === undefined && desktop !== size.paddingY)
     throw new Error(
       `ADR-295 control padding drift: ${size.minHeight} paddingY ${size.paddingY} ≠ ${desktop} (height − line − border×2) / 2`,
     );
@@ -906,7 +908,11 @@ function generateSizeStyles(
       size.paddingRight !== undefined
         ? `${size.paddingRight}px`
         : sizeLengthCss(size, "paddingX", options?.lengthPin);
-    lines.push(`  padding: ${size.paddingY}px ${pr} ${size.paddingY}px ${pl};`);
+    // (ADR-345 §3.1 — a set's stated centring takes this path too; the default set keeps its numbers.)
+    const y =
+      (size.controlPaddingY === "center" && controlPaddingBlock(size)) ||
+      `${size.paddingY}px`;
+    lines.push(`  padding: ${y} ${pr} ${y} ${pl};`);
   } else {
     const block = controlPaddingBlock(size);
     lines.push(
@@ -977,7 +983,8 @@ function generateSizeStyles(
   }
 
   // gap — ADR-071: containerStyles.gap 존재 시 skip (이중 emit 방지)
-  if (size.gap && !options?.skipGap) {
+  // (ADR-345 §4.2 — a declared 0 is written for a set's replaced rule; the default set skips it.)
+  if ((size.gap || size.declared?.has("gap")) && !options?.skipGap) {
     lines.push(`  gap: ${sizeLengthCss(size, "gap", options?.lengthPin)};`);
   }
 

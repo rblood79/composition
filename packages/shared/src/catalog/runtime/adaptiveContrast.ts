@@ -103,3 +103,35 @@ export function adaptiveContrastWarnings(
   }
   return warnings;
 }
+
+/**
+ * ADR-345 V5 — a design system set's (glyph · face) pairs (`ActiveDesignSystem.contrastPairs`) in the
+ * final maps: text 4.5. An opaque 6-digit HEX is measured; any other value is reported, not assumed.
+ */
+export function designSystemContrastWarnings(
+  pairs: readonly {
+    type: string;
+    state: string;
+    foreground: string;
+    background: string;
+  }[],
+  colors: Readonly<Record<"light" | "dark", Readonly<Record<string, string>>>>,
+): string[] {
+  const warnings: string[] = [];
+  for (const mode of ["light", "dark"] as const)
+    for (const pair of pairs) {
+      const fg = colors[mode][pair.foreground];
+      const bg = colors[mode][pair.background];
+      const a = fg ? relativeLuminance(fg) : Number.NaN;
+      const b = bg ? relativeLuminance(bg) : Number.NaN;
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const context = `ADR-345 ${mode} ${pair.type} ${pair.state}: ${pair.foreground} on ${pair.background}`;
+      if (!Number.isFinite(ratio))
+        warnings.push(
+          `${context} — 판정 불가 (${fg ?? "미존재"} · ${bg ?? "미존재"})`,
+        );
+      else if (ratio < 4.5)
+        warnings.push(`${context} — ${ratio.toFixed(2)} < 4.5`);
+    }
+  return warnings;
+}

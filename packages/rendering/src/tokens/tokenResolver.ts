@@ -103,14 +103,16 @@ export function resolveToken(
 export function resolveBorderWidthPx(
   value: unknown,
   fallback?: number,
+  /** ADR-345 — the token reader (a candidate set's for the validator); the installed maps by default. */
+  resolve: (ref: TokenRef) => unknown = resolveToken,
 ): number {
-  const dflt = fallback ?? (resolveToken(DEFAULT_BORDER_WIDTH_TOKEN) as number);
+  const dflt = fallback ?? (resolve(DEFAULT_BORDER_WIDTH_TOKEN) as number);
   if (value === undefined || value === null) return dflt;
   if (typeof value === "number") return Number.isFinite(value) ? value : dflt;
   if (typeof value !== "string") return dflt;
   const trimmed = value.trim();
   if (trimmed.startsWith("{")) {
-    const resolved = resolveToken(trimmed as TokenRef);
+    const resolved = resolve(trimmed as TokenRef);
     return typeof resolved === "number" ? resolved : dflt;
   }
   const px = /^(-?\d*\.?\d+)(px)?$/.exec(trimmed);

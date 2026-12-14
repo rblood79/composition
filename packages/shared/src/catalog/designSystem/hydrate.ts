@@ -14,11 +14,13 @@ import {
   em,
   ofHeight,
   resolveToken,
+  s2ControlPaddingY,
   scaled,
   type RuleLengthForm,
   type TokenRef,
 } from "@composition/rendering";
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
+import { ruleContrastPairs, tableContrastPairs } from "./contrastPairs";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type {
   ActiveDesignSystem,
@@ -33,6 +35,17 @@ export type HydrateResult =
       readonly ok: false;
       readonly rejections: readonly DesignSystemRejection[];
     };
+
+let defaultPairs: ReadonlySet<string> | undefined;
+/** The (glyph role | face role) pairs of the default table — a set keeps only the new ones (V5). */
+function defaultPairKeys(): ReadonlySet<string> {
+  defaultPairs ??= new Set(
+    tableContrastPairs(SPECTRUM2_DESIGN_SYSTEM.table).map(
+      (pair) => `${pair.foreground}|${pair.background}`,
+    ),
+  );
+  return defaultPairs;
+}
 
 const hydrated = new Map<string, { json: string; set: ActiveDesignSystem }>();
 
@@ -58,6 +71,46 @@ function restore(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(record).map(([key, item]) => [key, restore(item)]),
   );
+}
+
+/**
+ * ADR-345 §3.1 — a replaced rule's sizes state their control padding (`controlPaddingY`), so neither
+ * consumer infers it from a number again: the stored `"center"` (a getter of the centring over the
+ * installed maps — the readers that take a number), a number equal to the default rule's at a size
+ * the default set centres (the same choice), else a stated length. A missing paddingY stays missing
+ * (`validateDesignSystem` refuses it in the control shape).
+ */
+function stateControlPadding(
+  type: string,
+  sizes: Record<string, object> | undefined,
+): void {
+  const defaults = (
+    SPECTRUM2_DESIGN_SYSTEM.table as unknown as Record<
+      string,
+      { sizes?: Record<string, Record<string, unknown>> }
+    >
+  )[type]?.sizes;
+  for (const [name, block] of Object.entries(sizes ?? {})) {
+    const size = block as Record<string, unknown>;
+    if (!("paddingY" in size)) continue;
+    const base = defaults?.[name];
+    const centred =
+      size.paddingY === "center" ||
+      (base !== undefined &&
+        s2ControlPaddingY(size) !== undefined &&
+        s2ControlPaddingY(base) !== undefined &&
+        size.paddingY === base.paddingY);
+    if (!centred) {
+      size.controlPaddingY = "explicit";
+      continue;
+    }
+    size.controlPaddingY = "center";
+    Object.defineProperty(size, "paddingY", {
+      enumerable: true,
+      configurable: false,
+      get: () => s2ControlPaddingY(size) ?? 0,
+    });
+  }
 }
 
 function deepFreeze<T>(value: T): T {
@@ -98,6 +151,8 @@ export function hydrateDesignSystem(
   >;
   // (the getters read the installed maps — the active set's tokens after the theme install)
   defineRuleLengthForms(replaced, (ref: TokenRef) => resolveToken(ref));
+  for (const [type, rule] of Object.entries(replaced))
+    stateControlPadding(type, rule.sizes);
   const table = Object.freeze({
     ...SPECTRUM2_DESIGN_SYSTEM.table,
     ...replaced,
@@ -111,8 +166,22 @@ export function hydrateDesignSystem(
       JSON.parse(JSON.stringify(stored.tokens)),
     ) as DesignSystemTokens,
     table,
-    // (V5 — the contrast pairs come with the generator-side checks, 2b)
-    contrastPairs: Object.freeze([]),
+    replacedTypes: Object.freeze(
+      new Set(Object.keys(replaced)),
+    ) as ReadonlySet<string>,
+    // (V5 — the replaced rules' (glyph · face) pairs: the theme resolver warns on them in the final
+    //   maps, the generator side judges them in every color model's palette — `contrastChecks.ts`)
+    contrastPairs: Object.freeze(
+      Object.entries(replaced).flatMap(([type, rule]) =>
+        ruleContrastPairs(type, rule as never)
+          // (a pair the default table has is the default set's — judged by `adr302HubRules`)
+          .filter(
+            (pair) =>
+              !defaultPairKeys().has(`${pair.foreground}|${pair.background}`),
+          )
+          .map((pair) => Object.freeze(pair)),
+      ),
+    ),
   });
   hydrated.set(key, { json, set });
   return { ok: true, set };

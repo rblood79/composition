@@ -76,5 +76,7 @@ export interface ActiveDesignSystem {
   readonly tokens: DesignSystemTokens;
   /** The final table: the default set plus the replacements (relative lengths stay getters). */
   readonly table: Readonly<ComponentRulesTable>;
+  /** The types the set replaced (empty for the default set) — the generator writes their declared zeros. */
+  readonly replacedTypes: ReadonlySet<string>;
   readonly contrastPairs: readonly ContrastPair[];
 }

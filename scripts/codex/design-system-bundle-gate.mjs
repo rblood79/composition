@@ -35,6 +35,12 @@ const GENERATOR_FUNCTIONS = [
   "catalogCssInputs",
   "activeCatalogCssInputs",
   "compileConditionTree",
+  // ADR-345 Phase 2 · 2b — the set's bundle and the generator-side checks (`designSystem/css.ts` ·
+  //   `outputChecks.ts` · `contrastChecks.ts` — Builder and tests only).
+  "designSystemGeneratedSheets",
+  "designSystemComponentsCss",
+  "designSystemOutputIssues",
+  "designSystemContrastIssues",
 ];
 
 let failed = false;

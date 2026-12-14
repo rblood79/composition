@@ -10,6 +10,7 @@ import {
   isArchetypeId,
   resolveFocusRingToken,
   ruleLengthCss,
+  s2ControlPaddingY,
   ruleSizeLengthRef,
   ruleSizeLengthRefs,
   tokenToCSSVar,
@@ -49,8 +50,14 @@ const PAINT_CSS_PROPERTIES = {
 export type CatalogPaintCssProperty = keyof typeof PAINT_CSS_PROPERTIES;
 
 export interface CatalogCssInputs {
-  /** One virtual spec per rule with `structure` (the generated sheet's input). */
-  buildVirtualSpecs(): ComponentSpec<unknown>[];
+  /**
+   * One virtual spec per rule with `structure` (the generated sheet's input). `sharedRoots` also makes
+   * the specs of the types whose DOM root another type's sheet paints (TextArea → TextField) — no sheet
+   * is written from them; V9 compares their root output with the owner's (`outputChecks.ts`).
+   */
+  buildVirtualSpecs(options?: {
+    sharedRoots?: boolean;
+  }): ComponentSpec<unknown>[];
   variantPaintCssFor(
     specName: string,
     only?: ReadonlySet<CatalogPaintCssProperty>,
@@ -60,12 +67,28 @@ export interface CatalogCssInputs {
   stateOnlySheets(): { name: string; css: string }[];
 }
 
+/**
+ * ADR-345 §3.1 · §4.2 — a design system set other than the default: every size states its control
+ * padding (`controlPaddingY` — the default set's inference made explicit, read before the missing
+ * numbers are filled with 0) so the generator writes the centring formula without comparing the
+ * default set's desktop number, and a replaced type's sizes carry the keys they declare (`declared` —
+ * an explicit 0 is written).
+ */
+export interface CatalogCssSetOptions {
+  readonly replacedTypes: ReadonlySet<string>;
+}
+
 /** The CSS inputs of a final rule table (a design system set's — `ActiveDesignSystem.table`). */
 export function catalogCssInputs(
   table: Readonly<ComponentRulesTable>,
-  options: { log?: (message: string) => void } = {},
+  options: {
+    log?: (message: string) => void;
+    /** Absent = the default set (its bytes and its control padding check). */
+    set?: CatalogCssSetOptions;
+  } = {},
 ): CatalogCssInputs {
   const log = options.log ?? (() => {});
+  const set = options.set;
   /** catalog `structure.archetype` 은 string("default" 포함). spec 에 없는 값은 미지정과 같다. */
   function toArchetypeId(value: string): ArchetypeId | undefined {
     return isArchetypeId(value) ? value : undefined;
@@ -430,8 +453,20 @@ export function catalogCssInputs(
     s: Record<string, unknown>,
     paddingX = 0,
     paddingY = 0,
+    /** ADR-345 — the rule's type when a set other than the default is generated. */
+    setType?: string,
   ): SizeSpec {
+    const stated: Partial<SizeSpec> = {};
+    if (set && setType !== undefined) {
+      // (judged on the rule's own block — before the 0 fill below makes a missing paddingY a number)
+      stated.controlPaddingY =
+        (s.controlPaddingY as SizeSpec["controlPaddingY"]) ??
+        (s2ControlPaddingY(s) !== undefined ? "center" : "explicit");
+      if (set.replacedTypes.has(setType))
+        stated.declared = new Set(Object.keys(s));
+    }
     return {
+      ...stated,
       height: (s.height as number) ?? 0,
       paddingX: (s.paddingX as number) ?? paddingX,
       paddingY: (s.paddingY as number) ?? paddingY,
@@ -576,7 +611,9 @@ export function catalogCssInputs(
     } as ComponentSpec<unknown>["composition"];
   }
 
-  function buildVirtualSpecs(): ComponentSpec<unknown>[] {
+  function buildVirtualSpecs(
+    options: { sharedRoots?: boolean } = {},
+  ): ComponentSpec<unknown>[] {
     const result: ComponentSpec<unknown>[] = [];
 
     // ADR-912 Phase 2 (2026-06-19): STRUCTURE_META Map 삭제 → rule table 순회 기반 전환.
@@ -599,7 +636,7 @@ export function catalogCssInputs(
       //   컴포넌트 이름 목록이 아니라 binding 에서 파생 — 향후 같은 형태가 생겨도 자동 적용.
       //   (lowercase key — body — 는 아래에서 PascalCase 로 복원하므로 대소문자만 다른 경우는 제외.)
       const rootOwner = catalogSharedRootOwner(key);
-      if (rootOwner) {
+      if (rootOwner && !options.sharedRoots) {
         log(
           `  ⏭  Skipped CSS emit: ${key} (DOM class = .react-aria-${rootOwner} — selector unmatchable)`,
         );
@@ -620,6 +657,9 @@ export function catalogCssInputs(
       for (const [sizeName, ruleSize] of Object.entries(rule.sizes)) {
         sizes[sizeName] = ruleSizeToSizeSpec(
           ruleSize as Record<string, unknown>,
+          0,
+          0,
+          key,
         );
       }
 

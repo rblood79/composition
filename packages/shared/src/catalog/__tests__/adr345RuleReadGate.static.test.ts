@@ -146,9 +146,15 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "packages/shared/src/catalog/designSystem/spectrum2.ts": 2,
       // Every other set is the default plus its replaced types (Phase 2): the final table's base,
       // the registry's first entry, the validator's shape oracle (rules · tokens).
-      "packages/shared/src/catalog/designSystem/hydrate.ts": 1,
+      // (2b: + the default rule's centring at the same size · the default table's contrast pairs)
+      "packages/shared/src/catalog/designSystem/hydrate.ts": 3,
       "packages/shared/src/catalog/designSystem/registry.ts": 1,
       "packages/shared/src/catalog/designSystem/validate.ts": 2,
+      // (2b) the candidate tokens' stand-in set takes the default table (only its seed is read), the
+      //   generator-side checks compare a set with the default's sheets and pairs (unchanged = pass).
+      "packages/shared/src/catalog/designSystem/candidateTokens.ts": 1,
+      "packages/shared/src/catalog/designSystem/contrastChecks.ts": 1,
+      "packages/shared/src/catalog/designSystem/outputChecks.ts": 1,
       // The Badge color names are D2 choices — the same in every set (V6).
       "packages/shared/src/catalog/rule/ganttBarColors.ts": 1,
       // The install seed of `{spacing.*}` (before any theme).
@@ -219,6 +225,8 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       ],
       skeletonLook: [
         "apps/builder/src/builder/catalogRuntime/canvasBinding.ts",
+        // (2b — a set's generated sheets include the Skeleton sheet, as the build script's did)
+        "packages/shared/src/catalog/designSystem/css.ts",
         "packages/shared/src/catalog/runtime/domBinding.runtime.ts",
         "packages/shared/src/catalog/runtime/imageBox.components.tsx",
         "packages/shared/src/catalog/runtime/skeletonAnimation.ts",
@@ -265,6 +273,11 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "packages/rendering/src/primitives/device.ts": 5,
       "packages/rendering/src/renderers/CSSGenerator.ts": 1,
       "packages/rendering/src/renderers/utils/controlPadding.ts": 1,
+      // (2b — §3.1 the centring judged on the rule's own block, stated on a set's sizes (`center` ·
+      //   `explicit`), checked in the candidate's tokens — the same function, never a second formula)
+      "packages/shared/src/catalog/designSystem/cssInputs.ts": 1,
+      "packages/shared/src/catalog/designSystem/hydrate.ts": 3,
+      "packages/shared/src/catalog/designSystem/validate.ts": 1,
       "packages/shared/src/catalog/document/codeCatalogLibrary.ts": 2,
       "packages/shared/src/catalog/resolvers/resolveCatalogRuleCanvasBox.ts": 2,
       "packages/shared/src/catalog/runtime/fieldPrefix.ts": 1,

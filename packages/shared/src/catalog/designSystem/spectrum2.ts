@@ -52,5 +52,6 @@ export const SPECTRUM2_DESIGN_SYSTEM: ActiveDesignSystem = Object.freeze({
   revision: 0,
   tokens: SPECTRUM2_TOKENS,
   table: COMPONENT_RULES_TABLE,
+  replacedTypes: new Set<string>(),
   contrastPairs: Object.freeze([]),
 });

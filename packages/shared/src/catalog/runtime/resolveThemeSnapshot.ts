@@ -52,7 +52,10 @@ import {
   type BaseTypography,
 } from "./fontDefaults";
 import { adaptiveAccentHex } from "./accentPresets";
-import { adaptiveContrastWarnings } from "./adaptiveContrast";
+import {
+  adaptiveContrastWarnings,
+  designSystemContrastWarnings,
+} from "./adaptiveContrast";
 import { ADAPTIVE_DEFAULT_SEED } from "./adaptiveDefaultSeed.generated";
 import { hexToOklch, normalizeThemeRgbHex } from "./oklchToHex";
 import type { NeutralPreset } from "./neutralToSkiaColors";
@@ -608,6 +611,12 @@ export function resolveThemeSnapshot(
     warnings.push(
       ...adaptiveContrastWarnings({ light, dark }, explicitColorKeys),
     );
+
+  // ADR-345 V5: a design system set's own (glyph · face) pairs (`contrastPairs` — its replaced rules'),
+  //   judged in the final maps like the role pairs above, so a theme delta (a user accent) is warned on.
+  warnings.push(
+    ...designSystemContrastWarnings(set.contrastPairs, { light, dark }),
+  );
 
   // ── 테마 색 전체 → DOM (ADR-293): 최종 맵에서 ──
   for (const [map, isDark] of [

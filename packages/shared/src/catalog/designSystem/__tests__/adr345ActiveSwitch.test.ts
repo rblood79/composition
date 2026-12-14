@@ -35,6 +35,7 @@ function probeSet(
     revision: 0,
     tokens: { ...base.tokens, ...tokens },
     table,
+    replacedTypes: new Set(),
     contrastPairs: [],
   };
 }

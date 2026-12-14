@@ -67,7 +67,18 @@ describe("ADR-345 hydrateDesignSystem", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.set.table[sized as never]).not.toBe(table[sized]);
-    expect(result.set.table[sized as never]).toEqual(rule);
+    // (2b: hydrate states each size's control padding — `controlPaddingY` — beside the stored keys)
+    const { sizes, ...rest } = result.set.table[sized as never] as Record<
+      string,
+      any
+    >;
+    const { sizes: storedSizes, ...storedRest } = rule as Record<string, any>;
+    expect(rest).toEqual(storedRest);
+    for (const [name, size] of Object.entries(sizes ?? {})) {
+      const { controlPaddingY, ...keys } = size as Record<string, unknown>;
+      expect(keys).toEqual(storedSizes[name]);
+      expect(controlPaddingY === undefined || "paddingY" in keys).toBe(true);
+    }
     const other = Object.keys(table).find((t) => t !== sized)!;
     expect(result.set.table[other as never]).toBe(table[other]);
   });
