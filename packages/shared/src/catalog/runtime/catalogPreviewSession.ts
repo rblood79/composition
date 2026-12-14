@@ -3290,8 +3290,11 @@ export class CatalogPreviewSession {
           if (errors.length)
             console.error("[CatalogPreview] views:", ...errors);
           this.changed();
-          // (A hierarchy's top level as a view list: its open parents' children are asked now.)
+          // (A hierarchy's top level as a view list: its open parents' children are asked now; a
+          //  Table's groups as one: its open groups' rows.)
           if (view.tree) void this.syncChildRows(collectionId);
+          else if (view.query.queries.at(-1)?.groupBy)
+            void this.syncGroupRows(collectionId);
         } catch (error) {
           if (current() && !next.controller.signal.aborted) {
             console.warn(
@@ -4673,6 +4676,9 @@ export class CatalogPreviewSession {
       entry.cursor = page.cursor === cursor ? undefined : page.cursor;
       if (page.total !== undefined) entry.total = page.total;
       entry.count = (entry.count ?? 0) + items.length;
+      // (ADR-315 Phase 5 증분 5g — a Table's next group rows: the open ones' rows, as `loadMore`.)
+      if (entry.query.queries.at(-1)?.groupBy)
+        void this.syncGroupRows(collectionId);
       // (ADR-327 수리 검증 2 — a Chart's view list whose whole read failed on a page that came now:
       //  the failure is over — the list is read whole again (its rows stay meanwhile, the Chart
       //  says 「loading」). A refusal by count stays.)
@@ -5188,6 +5194,11 @@ export class CatalogPreviewSession {
       //  the collection — user decision 2026-12-14): the children a server answered, under their parents.)
       if (servedTree && ownerId !== undefined)
         slices = this.withServedChildren(id, ownerId, asked, slices!);
+      // (ADR-315 Phase 5 증분 5g — the Table's state as its own view list (another binding reads
+      //  the collection): its open groups' and its pinned rows' answers, as when it reads alone.)
+      if (slices?.groups && stated?.queries.at(-1)?.groupBy)
+        slices = this.withServedGroups(id, ownerId, asked, slices);
+      if (servedPins) slices = this.withServedPins(id, ownerId!, slices!);
       servedList = this.servedListOf(
         id,
         split.listKey,
@@ -5226,20 +5237,8 @@ export class CatalogPreviewSession {
           },
         };
         // (ADR-315 Phase 5 증분 5g — a server's groups: an open group's rows are its answers.)
-        if (slices?.groups && stated?.queries.at(-1)?.groupBy) {
-          const queryKey = catalogRowQueryKey(asked);
-          const owner = ownerId;
-          slices = {
-            ...slices,
-            groups: {
-              ...slices.groups,
-              served: (path) =>
-                owner === undefined
-                  ? undefined
-                  : this.groupAnswerOf(id, owner, path, queryKey),
-            },
-          };
-        }
+        if (slices?.groups && stated?.queries.at(-1)?.groupBy)
+          slices = this.withServedGroups(id, ownerId, asked, slices);
         // (ADR-342 Decision 8 — the top rows loaded are another hierarchy's: not shown as this one's
         //  until its own top level answers.)
         if (
@@ -5253,18 +5252,7 @@ export class CatalogPreviewSession {
         // (ADR-342 §4.3 — the children a server answered by parent, under their parents.)
         if (servedTree && ownerId !== undefined)
           slices = this.withServedChildren(id, ownerId, asked, slices!);
-        if (servedPins)
-          slices = {
-            ...slices!,
-            pins: {
-              ...slices!.pins!,
-              rows: this.answerRows(
-                id,
-                this.pinAnswers.get(pinAnswerKey(ownerId!, slices!.pins!))
-                  ?.list,
-              ),
-            },
-          };
+        if (servedPins) slices = this.withServedPins(id, ownerId!, slices!);
       } else if (
         view?.mode === "aggregate" &&
         slices?.groups &&
@@ -5833,7 +5821,11 @@ export class CatalogPreviewSession {
       if (!groups || !main?.queries.at(-1)?.groupBy) continue;
       const loaded = this.loadedViewQueries.get(collectionId);
       const queryKey = catalogRowQueryKey(main);
-      if (!loaded || catalogRowQueryKey(loaded) !== queryKey) continue;
+      // (The group rows are the collection's own load (one view), or — another binding reads the
+      //  collection — the Table's own view list (ADR-325 Decision 6).)
+      const own = !!loaded && catalogRowQueryKey(loaded) === queryKey;
+      const split = own ? undefined : this.viewListOf(collectionId, main);
+      if (!own && !split?.listKey) continue;
       const open = (key: string) =>
         groups.expanded === "all" || groups.expanded.includes(key);
       let changed = false;
@@ -5932,7 +5924,9 @@ export class CatalogPreviewSession {
         );
       };
       await walk(
-        this.collectionItems(collectionId) as Record<string, unknown>[],
+        split
+          ? this.answerRows(collectionId, split.listKey)
+          : (this.collectionItems(collectionId) as Record<string, unknown>[]),
         0,
         [],
       );
@@ -6854,6 +6848,42 @@ export class CatalogPreviewSession {
           ownerId,
           catalogRowQueryKey(asked),
           this.tables.nodeParentField(ownerId) ?? "",
+        ),
+      },
+    };
+  }
+  /** ADR-315 Phase 5 증분 5g — a server's groups: an open group's rows are its answers. */
+  private withServedGroups(
+    collectionId: string,
+    ownerId: string | undefined,
+    asked: CatalogRowQuery,
+    slices: CatalogRowSlices,
+  ): CatalogRowSlices {
+    const queryKey = catalogRowQueryKey(asked);
+    return {
+      ...slices,
+      groups: {
+        ...slices.groups!,
+        served: (path) =>
+          ownerId === undefined
+            ? undefined
+            : this.groupAnswerOf(collectionId, ownerId, path, queryKey),
+      },
+    };
+  }
+  /** ADR-315 Phase 5 증분 5g — a server's pinned rows: their own request's answer. */
+  private withServedPins(
+    collectionId: string,
+    ownerId: string,
+    slices: CatalogRowSlices,
+  ): CatalogRowSlices {
+    return {
+      ...slices,
+      pins: {
+        ...slices.pins!,
+        rows: this.answerRows(
+          collectionId,
+          this.pinAnswers.get(pinAnswerKey(ownerId, slices.pins!))?.list,
         ),
       },
     };

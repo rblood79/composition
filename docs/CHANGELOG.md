@@ -54,6 +54,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **같은 API 표를 다른 요소도 읽어도 계층 Tree · Table 이 부모별로 묻는다 (ADR-342 §4.3 · ADR-325 결정 6, 사용자 결정 2026-12-14)**: 서버가 부모별 자식을 주는 표를 일반 목록 · 다른 계층의 Tree 가 함께 읽으면, 계층의 맨 위 요청은 그 Tree · Table 의 보기 목록이 되고 펼친 부모의 자식도 그대로 받는다. 다른 목록은 표의 자기 로드를 읽고, 그 로드가 모든 행을 다 받으면 계층은 그 행으로 여기서 만든다. 한 표의 두 계층 Tree 도 각자 자기 맨 위를 묻는다.
   - **Why**: 다른 바인딩이 있으면 계층을 전량 로드로 돌렸는데, 「전체 행 수」 를 주지 않는 API 에서는 그 로드가 거절돼 Tree 와 같은 표의 목록이 둘 다 「Couldn't load the data」 였고, Builder 가 읽는 endpoint 에서는 세션이 요청하지 않아 Tree 가 맨 위 행만으로 계층을 만들어 펼침 버튼이 없었다.
   - 위치: `catalog/runtime/tableStateQuery.ts` `treeSliceServable` (`treeSharedCollection` 제거) · `catalogTableController.ts` · `catalogPreviewSession.ts` (`withServedChildren` · `viewListOf` 계층 필드 비교) · 회귀 `adr342TreeBesideList` · live 같은 스크립트 f5
+- **같은 API 표를 다른 목록도 읽어도 Table 의 고정 행 · 서버 묶음이 보인다 (ADR-315 Phase 5 증분 5g · ADR-325 결정 6)**: 서버가 고정 행과 묶음을 답하는 표를 GridList 같은 다른 목록이 함께 읽어도, Table 은 고정한 행을 맨 위 · 아래에 두고, 서버가 준 묶음 행과 펼친 묶음의 행을 보인다. 묶음의 다음 쪽이 오면 그 안의 펼친 묶음 행도 요청한다.
+  - **Why**: 다른 목록이 있으면 Table 의 표 상태는 자기 보기 목록으로 따로 요청되는데, 고정 행 답과 묶음 답은 Table 혼자일 때만 붙었다. 그래서 고정한 행이 표에서 사라지고, 서버의 묶음 행이 일반 행으로 그려졌으며, 펼친 묶음의 행은 요청되지 않았다.
+  - 위치: `catalogPreviewSession.ts` (`withServedGroups` · `withServedPins` · `syncGroupRows` 가 보기 목록의 묶음 행을 읽음 · `loadMoreView`) · 회귀 `adr315ServedBesideList` · live `apps/builder/scripts/served-beside-list-live.mjs`
 
 ### Known limitations
 
