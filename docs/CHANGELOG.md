@@ -20,10 +20,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **서버가 따로 보낸 행도 파생 값을 같은 길로 읽는다 (ADR-342 §4.3 · ADR-343 결정 6 · 8)**: 부모별로 받은 자식 행 · 고정 행 · 서버 묶음 행이 표의 행과 같이 관련 행 집계 · 한계 등급 · 잔여 · 사용률을 갖는다. API 행에 서버가 준 한계 파생 값은 집계처럼 그대로 쓴다 (전체 조회 · 지연 조회 · 부모의 「가장 급한 등급」 이 같은 값).
   - **Why**: 따로 도착한 행은 참조 · 식만 거쳐 자식 행의 파생 칸이 비었고, 한계 파생만 서버 값을 버리고 다시 계산해 조회 방식마다 값이 달랐다 (분석 문서 §먼저 고칠 세 가지 3).
   - 위치: `catalog/runtime/dataBinding.ts` (`rollupRowsReader` · `limitRowsReader` · `arrivedRows`) · `collections/limitCells.ts` `withLimitCells` (`serverFirst`) · `collections/view/evaluate.ts` `viewRunReferences` · 회귀 `adr343ArrivedDerived` · live 같은 스크립트 f3
+- **Meter 색이 행의 등급 칸을 따른다 (ADR-343 결정 8)**: 값 필드에 연결된 Meter 의 색은 그 행의 등급 칸 값 — API 행이면 서버가 준 등급, 아니면 여기서 계산한 등급 — 에서 온다. 서버 등급이 빈 값 · 「확인 불가」 면 정의에서 색을 주지 않는다 (요소 자신의 값). 최소 · 최대는 그대로 한계 선언에서 읽는다.
+  - **Why**: 등급 칸은 서버 값을 쓰는데 Meter 는 한계를 다시 계산해, 서버 등급 action 인 행이 칸은 「조치」, Meter 는 notice 색으로 갈렸다.
+  - 위치: `collections/limitElements.ts` `limitDerivedProps` · `limitPropsOf` · 회귀 `adr343MeterServedGrade` · live 같은 스크립트 f4
 
 ### Known limitations
 
-- API 행의 등급 칸은 서버 값을 보여 주지만, 그 값 필드에 연결된 Meter 의 색 · 최대는 한계 선언에서 다시 계산한다 (`rowLimitReading`) — 서버 등급과 직접 계산한 등급이 다르면 Badge 와 Meter 가 다를 수 있다.
 - Preview 는 Builder 가 실행하지 않았거나 실패한 API 표를 「첫 응답 전」 과 구분하지 못한다 — 그 표를 읽는 등급 · 집계 · 참조 셀은 「확인 불가」 대신 빈 값으로 남는다 (세션이 직접 읽다 실패한 표는 그대로 「확인 불가」).
 - 관련 행 집계의 결과 단위 (단위가 하나일 때 「5 kg」) 는 아직 셀에 싣지 않는다 — 숫자만 낸다.
 

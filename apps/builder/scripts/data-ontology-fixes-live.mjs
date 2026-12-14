@@ -15,6 +15,9 @@
 //    gave its remaining · grade · count). A Tree's row label is a formula over those cells:
 //   f3.children — opening W asks `parentOf=W`; S reads 15 · warn · 2 (computed), T 8 · action · 9 (the
 //                 server's) — as W, read from the top answer, reads 15 · warn · 1
+// 4. A Meter on an API row takes its colour from the row's grade cell — the server's (ADR-343 Decision 8):
+//   f4.meter    — a Gauges list's Meter for G (85 of 100, caution at 80 %, server grade action) is negative,
+//                 not notice
 //   page errors 0.
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/data-ontology-fixes-live.mjs [out-dir] [--headed]
@@ -61,6 +64,9 @@ const server = createServer(async (req, res) => {
   if (url.pathname === "/policies") {
     await policiesHeld;
     items = [{ id: "P", warn: 80 }];
+  } else if (url.pathname === "/gauges") {
+    // (The grade is the server's: action — worked out here it would be warn.)
+    items = [{ id: "G", qty: 85, level: "action" }];
   } else if (url.pathname === "/locations") {
     const of = url.searchParams.get("parentOf");
     items = LOCATIONS.filter((row) => (row.parent ?? null) === (of ?? null));
@@ -413,6 +419,31 @@ try {
               mockData: [],
               useMockData: false,
             },
+            {
+              kind: "collection",
+              id: "data:collection:gauges",
+              name: "Gauges",
+              keyField: "f-gid",
+              schema: [
+                { id: "f-gid", key: "id", type: "string" },
+                {
+                  id: "f-gqty",
+                  key: "qty",
+                  type: "number",
+                  limit: { max: 100, warn: { at: 80, as: "percent" } },
+                },
+                {
+                  id: "f-glevel",
+                  key: "level",
+                  type: "string",
+                  options: levelOptions,
+                  limitPart: { of: "f-gqty", part: "level" },
+                },
+              ],
+              mockData: [],
+              useMockData: false,
+            },
+            endpoint("gauges", "/gauges", "gauges"),
             endpoint("locations", "/locations", "locations", {
               responseMapping: {
                 dataPath: "items",
@@ -556,6 +587,59 @@ try {
           ws.newId,
         ),
       );
+      // Gauges: a list whose row holds a Meter of the value field.
+      ws.execute(
+        C.insertNodes({
+          parent: { kind: "node", id: home.children[0] },
+          entries: [
+            {
+              kind: "node",
+              id: "project:node:loc-list",
+              definitionId: h.palette.catalogPaletteDefinitionId(
+                g().library,
+                "GridList",
+              ),
+              children: [],
+              props: {},
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+              binding: {
+                collectionId: "data:collection:gauges",
+                fieldMap: { value: "data:field:f-gid" },
+              },
+            },
+          ],
+          rootIds: ["project:node:loc-list"],
+          newId: ws.newId,
+        }),
+      );
+      const locItem = g()
+        .getEntry("project:node:loc-list")
+        .descendantOverrides.find((o) => o.kind === "fillSlot")
+        .childIds.find((id) => g().getEntry(id).repeat === true);
+      ws.execute(
+        C.insertNodes({
+          parent: { kind: "node", id: locItem },
+          entries: [
+            {
+              kind: "node",
+              id: "project:node:loc-meter",
+              definitionId: h.palette.catalogPaletteDefinitionId(
+                g().library,
+                "Meter",
+              ),
+              children: [],
+              props: { value: { kind: "set", value: "{#f-gqty}" } },
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+            },
+          ],
+          rootIds: ["project:node:loc-meter"],
+          newId: ws.newId,
+        }),
+      );
       return { table };
     },
     { remote: REMOTE },
@@ -635,10 +719,37 @@ try {
   const of = (key) => rows.find((row) => row[0] === key)?.[1] ?? "";
   check(
     "f3.children",
-    of("S") === "S 15 warn 2" && of("T") === "T 8 action 9",
+    of("W") === "W 15 warn 1" &&
+      of("S") === "S 15 warn 2" &&
+      of("T") === "T 8 action 9",
     { S: of("S"), T: of("T"), rows, asked },
   );
   await page.screenshot({ path: `${OUT}/f2-f3-compare.png` });
+
+  const meters = await frame.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        '[data-catalog-id*="project:node:loc-meter"]',
+      ),
+    ]
+      .map((el) =>
+        el.matches('[role="meter"]') ? el : el.querySelector('[role="meter"]'),
+      )
+      .filter(Boolean)
+      .map((m) => ({
+        now: m.getAttribute("aria-valuenow"),
+        max: m.getAttribute("aria-valuemax"),
+        variant: (/data-variant="([^"]*)"/.exec(m.outerHTML) ?? [])[1] ?? null,
+      })),
+  );
+  check(
+    "f4.meter",
+    meters.length === 1 &&
+      meters[0].now === "85" &&
+      meters[0].max === "100" &&
+      meters[0].variant === "negative",
+    meters,
+  );
 } catch (error) {
   check("run", false, String(error?.stack ?? error));
 } finally {

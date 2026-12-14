@@ -63,14 +63,22 @@ export function limitFieldOf(
   return found?.limit ? found : undefined;
 }
 
-/** What a reading gives an element (a pure step — the panel and the tests read it too). */
+/**
+ * What a reading gives an element (a pure step — the panel and the tests read it too). `grade` = the
+ * row's grade cell when it has one (the server's on an API row, else the one worked out here): the
+ * colour follows what the row shows (ADR-343 Decision 8 「서버 값이 먼저다」); the bounds stay the
+ * reading's.
+ */
 export function limitPropsOf(
   type: LimitElementType,
   reading: LimitReading,
   value: unknown,
+  grade?: unknown,
 ): LimitDerivedProps | undefined {
   const { outcome } = reading;
-  if (outcome.level === null) return undefined;
+  const level = grade === undefined ? outcome.level : grade;
+  if (outcome.level === null && (level === null || level === undefined))
+    return undefined;
   const out: LimitDerivedProps = {};
   const number = typeof value === "number" ? value : Number(value);
   if (value !== "" && value !== null && Number.isFinite(number))
@@ -79,8 +87,11 @@ export function limitPropsOf(
     out.minValue = reading.min;
     out.maxValue = reading.max;
   }
-  if (type === "Meter" && outcome.level !== "unknown")
-    out.variant = LIMIT_METER_VARIANTS[outcome.level];
+  const variant =
+    typeof level === "string" && level !== "unknown"
+      ? LIMIT_METER_VARIANTS[level as keyof typeof LIMIT_METER_VARIANTS]
+      : undefined;
+  if (type === "Meter" && variant) out.variant = variant;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -100,10 +111,19 @@ export function limitDerivedProps(
   if (!field) return undefined;
   const read = rowLimitReading(values, { id: field.id });
   if (!read) return undefined;
+  // (The row's grade cell for this value field, when the row carries one: the colour the row shows.)
+  const gradeField = rowLimitFields(values)?.find(
+    (item) =>
+      item.limitPart?.part === "level" &&
+      item.limitPart.of.replace(/^data:field:/, "") === field.id,
+  );
   const derived = limitPropsOf(
     type,
     read.reading,
     (values as Record<string, unknown>)[field.key],
+    gradeField
+      ? (values as Record<string, unknown>)[gradeField.key]
+      : undefined,
   );
   if (!derived) return undefined;
   const kept = Object.fromEntries(
