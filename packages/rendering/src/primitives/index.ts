@@ -55,6 +55,7 @@ export type {
 // Spacing
 export {
   spacing,
+  S2_SPACING_TOKENS,
   S2_SPACING_SCALE,
   getSpacingToken,
   normalizeBreadcrumbRspSizeKey,
@@ -98,6 +99,7 @@ export {
 // Radius
 export {
   radius,
+  S2_RADIUS_TOKENS,
   getRadiusToken,
   CONTROL_RADIUS_KEYS,
   CONTROL_RADIUS_STEPS,
@@ -128,6 +130,7 @@ export type { S2Device } from "./device";
 // Border width (ADR-227 Phase 3)
 export {
   borderWidth,
+  S2_BORDER_WIDTH_TOKENS,
   DEFAULT_BORDER_WIDTH_TOKEN,
   getBorderWidthToken,
   setBorderSnapRatio,
@@ -139,6 +142,8 @@ export {
 export {
   lightShadows,
   darkShadows,
+  S2_LIGHT_SHADOWS,
+  S2_DARK_SHADOWS,
   getShadowToken,
   parseShadow,
 } from "./shadows";

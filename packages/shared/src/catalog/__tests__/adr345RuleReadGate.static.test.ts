@@ -144,6 +144,11 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "packages/shared/src/catalog/designSystem/active.ts": 1,
       // The default set — defined here, its table is the build-time table.
       "packages/shared/src/catalog/designSystem/spectrum2.ts": 2,
+      // Every other set is the default plus its replaced types (Phase 2): the final table's base,
+      // the registry's first entry, the validator's shape oracle (rules · tokens).
+      "packages/shared/src/catalog/designSystem/hydrate.ts": 1,
+      "packages/shared/src/catalog/designSystem/registry.ts": 1,
+      "packages/shared/src/catalog/designSystem/validate.ts": 2,
       // The Badge color names are D2 choices — the same in every set (V6).
       "packages/shared/src/catalog/rule/ganttBarColors.ts": 1,
       // The install seed of `{spacing.*}` (before any theme).
@@ -304,8 +309,7 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       if (n) counts[file] = n;
     }
     expect(sorted(counts)).toEqual({
-      // The default set's base tokens (one copy, before any install).
-      "packages/shared/src/catalog/designSystem/spectrum2.ts": 5,
+      // (the default set reads the frozen S2 originals — `S2_*_TOKENS`, not these maps — since Phase 2)
       // The Loupe's drop shadow (`parseShadow(lightShadows.md)`) — not themed.
       "packages/shared/src/catalog/runtime/colorHandleDom.runtime.ts": 1,
       // The theme seeds (G0 check 3: three seeds — `RADIUS_BASE_PX` · `SEED_*` · `CODE_VALUES`).

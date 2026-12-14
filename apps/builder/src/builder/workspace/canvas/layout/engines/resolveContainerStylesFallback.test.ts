@@ -404,7 +404,7 @@ describe("resolveContainerStylesFallback (ADR-080 G1 + ADR-083 Phase 0)", () => 
   });
 
   // ADR-912 Phase 3-A-3c (2026-06-20): LOWERCASE_COMPONENT_RULE_CONTAINER map 삭제.
-  //   경로 A(top-level rule.containerStyles 보유 type)의 map 조회를 LOWERCASE_TO_PASCAL_RULE_KEY
+  //   경로 A(top-level rule.containerStyles 보유 type)의 map 조회를 lowercaseToPascalRuleKey
   //   역매핑 + resolveComponentRule(pascalKey).containerStyles 직접 조회로 대체 → map dead → 삭제.
   //   경로 A 로직/출력은 byte 불변(top-level containerStyles 만 읽는 동일 동작).
   //

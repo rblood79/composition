@@ -9,12 +9,13 @@ import {
   CATALOG_PAINT_CONDITION_INPUTS,
   DEFAULT_SET_DOM_ONLY_PAINT_BRANCHES,
   DOM_CONDITION_CLASSES,
+  paintDomOnlyBranches,
+  ruleConditionIssues,
 } from "../designSystem/conditionConsumers";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../designSystem/spectrum2";
 import { catalogPaintConditions } from "../resolvers/paintConditions";
 import {
   CONDITIONS,
-  conditionTreeKeys,
   DOM_CONDITIONS,
   VALUE_CONDITIONS,
 } from "../rule/conditionTree";
@@ -44,15 +45,20 @@ describe("ADR-345 condition consumers", () => {
   });
 
   it("the default set's paint branches the Canvas passes as false are a closed list", () => {
-    const inputs = new Set(CATALOG_PAINT_CONDITION_INPUTS);
-    const values = new Set<string>(VALUE_CONDITIONS);
-    const found = new Set<string>();
-    for (const [type, rule] of Object.entries(SPECTRUM2_DESIGN_SYSTEM.table))
-      for (const variant of Object.values(rule.variants ?? {}))
-        for (const [property, tree] of Object.entries(variant.paint ?? {}))
-          for (const key of conditionTreeKeys(tree as never))
-            if (key !== "default" && !inputs.has(key) && !values.has(key))
-              found.add(`${type}.${property}:${key}`);
-    expect([...found].sort()).toEqual([...DEFAULT_SET_DOM_ONLY_PAINT_BRANCHES]);
+    // (the validator's own judgement — `paintDomOnlyBranches`, V3)
+    const found = Object.entries(SPECTRUM2_DESIGN_SYSTEM.table).flatMap(
+      ([type, rule]) => paintDomOnlyBranches(type, rule),
+    );
+    expect(found.sort()).toEqual([...DEFAULT_SET_DOM_ONLY_PAINT_BRANCHES]);
+  });
+
+  it("no default rule has a condition a replacing rule is refused for (V3 on the default table)", () => {
+    const issues = Object.entries(SPECTRUM2_DESIGN_SYSTEM.table).flatMap(
+      ([type, rule]) =>
+        ruleConditionIssues(type, rule as never, rule as never).map(
+          (issue) => `${type}.${issue.path}:${issue.condition}`,
+        ),
+    );
+    expect(issues).toEqual([]);
   });
 });

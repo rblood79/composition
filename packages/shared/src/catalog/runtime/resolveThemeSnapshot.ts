@@ -93,6 +93,11 @@ export interface ResolvedDeviceTokens {
   typography: Record<string, number | string>;
   /** S2 component-height 5단 × scale — Skia 맵 `size` 의 `height.<S>` (`{size.height.XS…XL}`, Phase 3). */
   controlHeight: Record<string, number>;
+  /**
+   * ADR-345 — the whole Skia `size` map of this device set (`s2SizeTokens` from the snapshot's design
+   * system set). `touchThemeSnapshot` reads it, so it never takes another set's sizes.
+   */
+  size: Record<string, number>;
 }
 
 /** 팔레트 상수 — 테마 색 변수로 싣지 않는다 (`--color-white` · `--color-black` 은 팔레트 CSS 소유). */
@@ -529,6 +534,7 @@ export function resolveThemeSnapshot(
         seed.device.desktop.scale,
         seed.sizeBase?.controlHeight,
       ),
+      size: s2SizeTokens(seed.device.desktop.scale, seed.sizeBase),
     },
     touch: {
       ...seed.device.touch,
@@ -537,6 +543,7 @@ export function resolveThemeSnapshot(
         seed.device.touch.scale,
         seed.sizeBase?.controlHeight,
       ),
+      size: s2SizeTokens(seed.device.touch.scale, seed.sizeBase),
     },
   } satisfies Record<S2Device, ResolvedDeviceTokens>;
   for (const [key, px] of Object.entries(radius))
@@ -557,9 +564,7 @@ export function resolveThemeSnapshot(
     // ADR-295 Phase 3b · 3c-2: the rest of the size map (`{size.icon.<S>}` · `{size.height-sm.<S>}` ·
     //   `{size.field-button.<S>}` · `{size.bar.min-width}`) — `tokenToCSSVar`'s name for each key.
     //   (Phase 3c-3: `{size.device.touch}` is a unitless flag — a relative length's coefficient factor.)
-    for (const [key, px] of Object.entries(
-      s2SizeTokens(tokens.scale, seed.sizeBase),
-    ))
+    for (const [key, px] of Object.entries(tokens.size))
       if (!key.startsWith("height."))
         emit(
           `--catalog-token-size-${key.replace(/\./g, "-")}`,
@@ -627,7 +632,7 @@ export function resolveThemeSnapshot(
     border,
     shadows: { light: lightShadow, dark: darkShadow },
     base,
-    size: s2SizeTokens(seed.device.desktop.scale, seed.sizeBase),
+    size: device.desktop.size,
     device,
     touchCssVars,
     cssVars,
@@ -732,10 +737,8 @@ export function touchThemeSnapshot(
   return {
     ...snapshot,
     typography: snapshot.device.touch.typography,
-    size: s2SizeTokens(
-      snapshot.device.touch.scale,
-      designSystemSeed(activeDesignSystem()).sizeBase,
-    ),
+    // (the snapshot's own set — not the active one: ADR-345 Phase 1 deferred LOW)
+    size: snapshot.device.touch.size,
   };
 }
 

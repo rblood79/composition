@@ -16,14 +16,18 @@
 
 import type { BorderWidthTokens, TokenRef } from "../types/token.types";
 
-export const borderWidth: BorderWidthTokens = {
-  none: 0,
-  thin: 1,
-  thick: 2,
-  // The RAC reference theme's 0.5px dividers (`ListBox.css` — the list, its item lines, a section
-  // header — 2026-10-13).
-  hairline: 0.5,
-};
+/** ADR-345 — S2 의 원본 값 (고정). 아래 `borderWidth` 맵은 테마 설치가 덮는 사본이고, 기본 디자인 시스템 한 벌은 이것을 읽는다. */
+export const S2_BORDER_WIDTH_TOKENS: Readonly<BorderWidthTokens> =
+  Object.freeze({
+    none: 0,
+    thin: 1,
+    thick: 2,
+    // The RAC reference theme's 0.5px dividers (`ListBox.css` — the list, its item lines, a section
+    // header — 2026-10-13).
+    hairline: 0.5,
+  });
+
+export const borderWidth: BorderWidthTokens = { ...S2_BORDER_WIDTH_TOKENS };
 
 /** rule 이 `borderWidth` 를 생략했을 때 두 leg 가 같이 쓰는 기본 폭 토큰 (종전 리터럴 `?? 1`). */
 export const DEFAULT_BORDER_WIDTH_TOKEN: TokenRef = "{border.width.thin}";

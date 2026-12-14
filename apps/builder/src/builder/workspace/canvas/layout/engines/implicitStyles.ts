@@ -4,7 +4,7 @@ import {
 } from "@composition/rendering";
 import type { ShadowTokens } from "@composition/rendering";
 import {
-  getComponentRulesTable,
+  derivedFromActiveSet,
   resolveCatalogRuleCanvasBox,
   resolveComponentRule,
 } from "@composition/shared";
@@ -13,22 +13,21 @@ import {
 //   2개 소비처(resolveContainerStylesFallback containerStyles 보강 / resolveActiveContainerVariants
 //   variant 어댑터)가 각각 resolveComponentRule 직접 조회 / resolveCatalogContainerVariants(catalog
 //   단일 resolver, 3-A-3a 전환)로 대체되어 dead → 정의 제거. casing 역매핑은 아래
-//   LOWERCASE_TO_PASCAL_RULE_KEY 가 단일 담당.
+//   lowercaseToPascalRuleKey 가 단일 담당.
 
 /**
  * ADR-912 Phase 3-A-3a: lowercase containerTag → catalog table PascalCase key 역매핑.
  *
  * wrapper 는 `containerEl.type.toLowerCase()`("textfield") 를 받지만 `resolveCatalogContainerBase`
  * 는 `COMPONENT_RULES_TABLE[type]` (PascalCase "TextField") 를 조회한다. casing 미스 시 `{}` 반환
- * → catalog base 영구 미도달. table 키로 1회 역인덱스 빌드.
+ * → catalog base 영구 미도달. 활성 디자인 시스템 한 벌의 table 키로 역인덱스를 만든다 (ADR-345 — 한 벌이
+ * 바뀌면 다시 만든다).
  */
-const LOWERCASE_TO_PASCAL_RULE_KEY: ReadonlyMap<string, string> = (() => {
+const lowercaseToPascalRuleKey = derivedFromActiveSet((table) => {
   const m = new Map<string, string>();
-  for (const k of Object.keys(getComponentRulesTable())) {
-    m.set(k.toLowerCase(), k);
-  }
-  return m;
-})();
+  for (const k of Object.keys(table)) m.set(k.toLowerCase(), k);
+  return m as ReadonlyMap<string, string>;
+});
 
 /** Catalog의 기본 레이아웃. 명시한 스타일은 기본값보다 우선한다. */
 export function resolveContainerStylesFallback(
@@ -36,7 +35,7 @@ export function resolveContainerStylesFallback(
   parentStyle: Record<string, unknown>,
   sizeName?: string,
 ): Record<string, unknown> {
-  const key = LOWERCASE_TO_PASCAL_RULE_KEY.get(type);
+  const key = lowercaseToPascalRuleKey().get(type);
   return key
     ? resolveCatalogRuleCanvasBox(
         key,
@@ -68,7 +67,7 @@ const catalogOverflowByType = new Map<string, string | undefined>();
  * sub-part overflow 는 root clip 이 아니므로 제외한다(spec shapes 렌더가 별도 담당).
  */
 function catalogRootOverflow(lowerType: string): string | undefined {
-  const pascal = LOWERCASE_TO_PASCAL_RULE_KEY.get(lowerType);
+  const pascal = lowercaseToPascalRuleKey().get(lowerType);
   if (!pascal) return undefined;
   const rule = resolveComponentRule(pascal) as
     | {
@@ -111,7 +110,7 @@ export function resolveEffectiveOverflow(
 const catalogBoxShadowByType = new Map<string, string | undefined>();
 
 function catalogRootBoxShadow(lowerType: string): string | undefined {
-  const pascal = LOWERCASE_TO_PASCAL_RULE_KEY.get(lowerType);
+  const pascal = lowercaseToPascalRuleKey().get(lowerType);
   if (!pascal) return undefined;
   const rule = resolveComponentRule(pascal) as
     | {

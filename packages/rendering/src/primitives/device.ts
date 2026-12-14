@@ -150,11 +150,16 @@ export function s2SizeTokens(
     //   `--catalog-token-size-toast-padding-end` · `--catalog-token-size-toast-padding-start-icon`.
     [
       "toast.padding-end",
-      S2_TOAST_EDGE.end + S2_TOAST_EDGE.closeGap + s2ControlHeights(scale).M,
+      // (the set's control M — the close button is a control: ADR-345 Phase 1 deferred LOW)
+      S2_TOAST_EDGE.end +
+        S2_TOAST_EDGE.closeGap +
+        s2ControlHeights(scale, base.controlHeight).M,
     ],
     [
       "toast.padding-start-icon",
-      S2_TOAST_EDGE.start + S2_ICON_SIZE.M * scale + S2_TOAST_EDGE.iconGap,
+      S2_TOAST_EDGE.start +
+        (base.iconSize ?? S2_ICON_SIZE).M * scale +
+        S2_TOAST_EDGE.iconGap,
     ],
     // ADR-295 Phase 3c-3: `{size.device.touch}` — 1 in the touch set (the scale above desktop's), the flag
     //   a relative length's touch coefficient reads (S2 `text-to-visual` 8/17 em). DOM

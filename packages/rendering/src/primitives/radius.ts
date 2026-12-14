@@ -69,7 +69,8 @@ export const CONTROL_RADIUS_KEYS: readonly string[] = (
   CONTROL_RADIUS_KINDS[kind].map((size) => controlRadiusKey(size, kind)),
 );
 
-export const radius: RadiusTokens = {
+/** ADR-345 — S2 의 원본 값 (고정). 아래 `radius` 맵은 테마 설치가 덮는 사본이고, 기본 디자인 시스템 한 벌은 이것을 읽는다. */
+export const S2_RADIUS_TOKENS: Readonly<RadiusTokens> = Object.freeze({
   none: 0,
   xs: 2,
   sm: 4,
@@ -86,7 +87,9 @@ export const radius: RadiusTokens = {
       ]),
     ),
   ) as unknown as ControlRadiusTokens),
-};
+});
+
+export const radius: RadiusTokens = { ...S2_RADIUS_TOKENS };
 
 /**
  * 둥근 모서리 토큰 값 반환

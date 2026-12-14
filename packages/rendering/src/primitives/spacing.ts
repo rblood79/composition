@@ -17,7 +17,8 @@ import type { SpacingTokens } from "../types/token.types";
  * 같았지만 Library 의 Spacing 카드가 이 표를 그려 패널 preset (CSS 값) 과 달랐다. CSS 만 있는 `--spacing-3xs`
  * (1px, chrome 시트 전용 — S2 단 밖) 은 여기 두지 않는다. 대조: `d3S2Alignment` 「spacing 한 표」.
  */
-export const spacing: SpacingTokens = {
+/** ADR-345 — S2 의 원본 값 (고정). 아래 `spacing` 맵은 테마 설치가 덮는 사본이고, 기본 디자인 시스템 한 벌은 이것을 읽는다. */
+export const S2_SPACING_TOKENS: Readonly<SpacingTokens> = Object.freeze({
   "2xs": 2, // ← ADR-071 신설. --spacing-2xs: 0.125rem = 2px 정합
   xs: 4,
   sm: 8,
@@ -27,7 +28,9 @@ export const spacing: SpacingTokens = {
   "2xl": 32,
   "3xl": 40,
   "4xl": 48,
-};
+});
+
+export const spacing: SpacingTokens = { ...S2_SPACING_TOKENS };
 
 /**
  * ADR-295 Phase 3c-3b ③ — S2 의 spacing 단 (`spectrum-theme.ts` `generateSpacing` 의 px 목록). S2 는 고정 여백 ·

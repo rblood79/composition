@@ -46,7 +46,8 @@ import type { ShadowTokens } from "../types/token.types";
 /**
  * 그림자 토큰 — light theme
  */
-export const lightShadows: ShadowTokens = {
+/** ADR-345 — S2 의 원본 값 (고정). 아래 `lightShadows` 맵은 테마 설치가 덮는 사본이고, 기본 디자인 시스템 한 벌은 이것을 읽는다. */
+export const S2_LIGHT_SHADOWS: Readonly<ShadowTokens> = Object.freeze({
   /** 그림자 없음 */
   none: "none",
 
@@ -64,14 +65,17 @@ export const lightShadows: ShadowTokens = {
    * 값은 종전 유지, dark 만 같은 ×3 규칙 적용.
    */
   inset: "inset 0 2px 8px 0 rgba(0, 0, 0, 0.16)",
-};
+});
+
+export const lightShadows: ShadowTokens = { ...S2_LIGHT_SHADOWS };
 
 /**
  * 그림자 토큰 — dark theme
  *
  * light 대비 전 레이어 alpha ×3 (Spectrum 규칙). offset·blur 는 동일.
  */
-export const darkShadows: ShadowTokens = {
+/** ADR-345 — S2 의 원본 값 (고정). 아래 `darkShadows` 맵은 테마 설치가 덮는 사본이고, 기본 디자인 시스템 한 벌은 이것을 읽는다. */
+export const S2_DARK_SHADOWS: Readonly<ShadowTokens> = Object.freeze({
   none: "none",
 
   sm: "0 2px 8px rgba(0, 0, 0, 0.24), 0 1px 4px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.24)",
@@ -81,7 +85,9 @@ export const darkShadows: ShadowTokens = {
   lg: "0 12px 16px rgba(0, 0, 0, 0.24), 0 6px 8px rgba(0, 0, 0, 0.12), 0 0 6px rgba(0, 0, 0, 0.48)",
 
   inset: "inset 0 2px 8px 0 rgba(0, 0, 0, 0.48)",
-};
+});
+
+export const darkShadows: ShadowTokens = { ...S2_DARK_SHADOWS };
 
 /*
  * `shadows` (light 별칭) 는 제거됐다 (2026-07-25).
