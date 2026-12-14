@@ -7,6 +7,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-345 디자인 시스템 한 벌 — Phase 1 기본 한 벌에 이름 붙이기] - 2026-12-14
+
+### Changed
+
+- **기본 디자인 시스템 한 벌 `spectrum2` · 활성 한 벌 읽기 (ADR-345 Phase 1 — 화면 변화 없음)**: 실행 중 rule 표를 읽는 21 파일과 모듈을 불러올 때 값을 굳혀 두던 4 곳이 활성 한 벌 (`activeComponentRulesTable()`) 을 거친다. spacing 이 테마 설치 경로에 들어가고 (Canvas 토큰 맵 · DOM `--spacing-*`), 테마의 치수 출발값이 한 벌의 토큰 표에서 나온다. 생성 CSS 입력은 표를 인자로 받는다.
+  - **Why**: 두 번째 한 벌 (Phase 2) 을 받으려면 rule · 토큰을 읽는 모든 곳이 한 곳을 거쳐야 한다. 직접 읽거나 미리 복사해 둔 값은 한 벌을 바꿔도 기본값으로 남는다.
+  - 위치: `packages/shared/src/catalog/designSystem/` · `runtime/{themeMaps,resolveThemeSnapshot,radiusScaleToSkia}.ts` · `document/manualBoxRules.ts` · `packages/rendering/scripts/generate-css.ts` · 게이트 `codex:design-system` (`adr345RuleReadGate` · `adr345SharedRoot` · `adr345TokenDependencies` · `adr345ConditionConsumers`)
+
+### Fixed
+
+- **radius preset 이 디자인 시스템 한 벌의 모서리 표를 키운다 (ADR-345 Phase 1)**: preset 배율이 한 벌의 radius 가 아니라 코드의 기본값 사본을 키우고 있었다. 지금 화면에는 차이가 없고 (기본 한 벌의 값이 같다), 다른 한 벌의 모서리가 덮이던 길을 막는다.
+  - **Why**: 테마 seed 가 세 곳 (`CODE_VALUES` · `SEED_*` · `RADIUS_BASE_PX`) 에 따로 있었다 (G0 확인 3).
+  - 위치: `runtime/radiusScaleToSkia.ts` `resolveRadiusTokens(scale, base)` · 회귀 `adr345TokenDependencies.static.test.ts`
+
+## [ADR-345 디자인 시스템 한 벌 — Phase 0 목록 · 측정] - 2026-12-14
+
+### Changed
+
+- **ADR-345 Accepted · Phase 0 (G0) 닫힘**: 기본 (S2) 외의 디자인 시스템 한 벌을 받기 전에, 지금 D3 값이 두 소비자에게 닿는 길을 재고 목록으로 만들었다. 코드 변경은 없다 (문서만).
+  - **Why**: 한 벌을 바꾸면 rule 표 · 토큰 · 수동 CSS · Canvas 의 숫자가 함께 바뀌어야 한다. 어디가 굳어 있고 어디가 따로 움직이는지 모르면 Phase 1 의 「동작 변경 0」 을 판정할 수 없다.
+  - 측정 (headless Chrome · DPR 1 · CPU 1× / 4×): 브라우저 CSS 생성 162 type 8.7 / 31.7 ms · 라이브러리 구성 43 / 164 ms · 600 노드 테마 전환 render span p95 1× 14 ~ 19 / 4× 57 ~ 72 ms (G5 대조군).
+  - 확인: CSS 우선순위는 import 순서 (생성 · 수동 sheet 가 같은 layer) · 세션 라이브러리 교체 경로 있음 · Canvas 하드코딩 71 건 · spacing 은 Canvas 와 DOM 모두 토큰 설치 경로 없음 · 수동 CSS 대응표 필수 6 쌍 · 조건 검사 키 623.
+  - 위치: [ADR-345](adr/345-design-system-set-d3-values-and-shape.md) Status · [breakdown §2.12](adr/design/345-design-system-set-d3-values-and-shape-breakdown.md#212-g0-결과-2026-12-14)
+
+### Known limitations
+
+- 지금도 Canvas 와 Preview 가 갈릴 수 있는 경로를 찾았다 (코드 판정). 테마 base font size 를 바꾸면 DOM spacing 만 변하고 (S2 처럼 rem 인 DOM 이 맞는 쪽 — Canvas 수리는 따로), radius preset 이 `md` 가 아니거나 `base-line-height` 델타가 있으면 Canvas 의 고정 숫자가 DOM 과 갈린다 (Phase 1 에서 맞춘다). 의심했던 GridList 루트 모서리는 화면에서 둘 다 10 으로 확인돼 비대칭이 아니었다.
+
 ## [데이터 온톨로지 점검 후속 — 파생 값 계산 신뢰성] - 2026-12-14
 
 ### Fixed

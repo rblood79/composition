@@ -24,7 +24,7 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import { componentCatalog } from "../componentCatalog";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import {
   catalogTextAreaInputHeight,
   resolveCatalogRuleCanvasBox,
@@ -335,7 +335,7 @@ function childTypeOf(
     if (tokens.includes(token)) return reached(childType);
   if (SHARED_TOKENS[token]) return { childType: SHARED_TOKENS[token] };
   const rac = /^\.react-aria-([A-Z]\w*)$/.exec(token)?.[1];
-  if (!rac || !(rac in COMPONENT_RULES_TABLE)) return undefined;
+  if (!rac || !(rac in activeComponentRulesTable())) return undefined;
   // A token the owner maps to another child is not this type's own element.
   if (Object.values(own).some((tokens) => tokens.includes(token)))
     return undefined;
@@ -343,21 +343,25 @@ function childTypeOf(
 }
 
 /**
- * The DOM spacing scale (`theme/shared-tokens.css` `--spacing-*`, rem @ 16px): the `{spacing.*}` table
- * (one table — ADR-295 Phase 3d) plus the CSS-only names (`--spacing-0` · the `--spacing` unit · the chrome's
- * 1px `--spacing-3xs`, outside the S2 scale).
+ * The DOM spacing scale (`--spacing-*`, rem @ 16px) is the `{spacing.*}` table (one table — ADR-295 Phase 3d)
+ * plus these CSS-only names (`--spacing-0` · the `--spacing` unit · the chrome's 1px `--spacing-3xs`, outside
+ * the S2 scale) — not design system tokens, the same in every set.
  */
-const CSS_SPACING_PX: Readonly<Record<string, number>> = {
+const CSS_ONLY_SPACING_PX: Readonly<Record<string, number>> = {
   "--spacing-0": 0,
   "--spacing": 4,
   "--spacing-3xs": 1,
-  ...Object.fromEntries(
-    Object.entries(SPACING_TOKENS).map(([name, px]) => [
-      `--spacing-${name}`,
-      px,
-    ]),
-  ),
 };
+/** px of a `--spacing-*` name — the installed `{spacing.*}` table at call time (ADR-345 Phase 1). */
+function cssSpacingPx(name: string): number | undefined {
+  const own = CSS_ONLY_SPACING_PX[name];
+  if (own !== undefined) return own;
+  if (!name.startsWith("--spacing-")) return undefined;
+  const px = (SPACING_TOKENS as unknown as Readonly<Record<string, number>>)[
+    name.slice("--spacing-".length)
+  ];
+  return typeof px === "number" ? px : undefined;
+}
 
 /** px number of a resolved length (`0`, `Npx`, a spacing/typography token var). */
 /** Root font size of the Preview document (`rem`): the UA default, which the Preview reset keeps. */
@@ -394,8 +398,8 @@ function lengthPx(value: string): number | undefined {
   const rem = /^(-?\d+(?:\.\d+)?)rem$/.exec(text);
   if (rem) return Number(rem[1]) * ROOT_FONT_PX;
   const spacingVar = /^var\((--spacing(?:-[\w]+)?)\)$/.exec(text)?.[1];
-  if (spacingVar && CSS_SPACING_PX[spacingVar] !== undefined)
-    return CSS_SPACING_PX[spacingVar];
+  const spacingPx = spacingVar ? cssSpacingPx(spacingVar) : undefined;
+  if (spacingPx !== undefined) return spacingPx;
   if (text === "0") return 0;
   const px = /^(-?\d+(?:\.\d+)?)px$/.exec(text);
   if (px) return Number(px[1]);
@@ -462,10 +466,7 @@ function substitute(
         if (next === undefined) unresolved = true;
         return next ?? whole;
       }
-      if (
-        CSS_SPACING_PX[name] !== undefined ||
-        cssVarToTokenRef(`var(${name})`)
-      )
+      if (cssSpacingPx(name) !== undefined || cssVarToTokenRef(`var(${name})`))
         return `var(${name})`;
       if (fallback !== undefined) return fallback.trim();
       unresolved = true;
@@ -861,7 +862,7 @@ function withPartRadius(
  * takes the property. Lower precedence than the delegation blocks (a direct declaration wins).
  */
 function ownerVariablePartRules(parentType: string): CompiledPartRule[] {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     domStyleRuleType(parentType)
   ];
   const composition = rule?.structure?.composition as
@@ -920,7 +921,7 @@ function domStyleRuleType(type: string): string {
     registration.binding.source.kind === "rac"
       ? registration.binding.source.component
       : undefined;
-  const table = COMPONENT_RULES_TABLE as Record<string, ComponentRule>;
+  const table = activeComponentRulesTable() as Record<string, ComponentRule>;
   return source &&
     source.toLowerCase() !== type.toLowerCase() &&
     table[source]?.structure
@@ -934,7 +935,7 @@ function domStyleRuleType(type: string): string {
  * The typed thumb sits under the SliderTrack sub-part (`via`).
  */
 function sliderThumbPartRules(parentType: string): CompiledPartRule[] {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   if (
@@ -979,7 +980,7 @@ export function catalogListItemFlexShrink(
   itemType: string,
 ): number | undefined {
   const composition = (
-    COMPONENT_RULES_TABLE as Record<
+    activeComponentRulesTable() as Record<
       string,
       { structure?: { composition?: unknown } }
     >
@@ -1015,7 +1016,7 @@ export function catalogListSectionHeaderSticky():
     }
   | undefined {
   const composition = (
-    COMPONENT_RULES_TABLE as Record<
+    activeComponentRulesTable() as Record<
       string,
       { structure?: { composition?: unknown } }
     >
@@ -1065,7 +1066,7 @@ export function catalogListSectionHeaderSticky():
  * carry it on both sides, literals do not (`[data-type="literal"] { padding: 0 }`).
  */
 export function catalogDateSegmentPaddingX(): number {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
     .DateInput;
   const delegation = (
     rule?.structure?.composition as
@@ -1095,7 +1096,7 @@ export function catalogDateSegmentPlaceholderPaint(): {
   opacity?: number;
   fontStyle?: string;
 } {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
     .DateInput;
   const delegation = (
     rule?.structure?.composition as
@@ -1132,7 +1133,8 @@ export function catalogDateSegmentPlaceholderPaint(): {
 export function catalogSelectPlaceholderColor(
   mode: "light" | "dark",
 ): string | undefined {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>).Select;
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+    .Select;
   const state = (
     rule?.structure?.composition as
       | {
@@ -1175,7 +1177,9 @@ export function catalogToggleIndicatorBox(
   type: string,
   sizeName: string | undefined,
 ): { width: number; height: number } | undefined {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[type];
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+    type
+  ];
   if (rule?.structure?.archetype !== "toggle-indicator") return undefined;
   const size =
     rule.sizes?.[sizeName ?? ""] ??
@@ -1252,7 +1256,7 @@ export function catalogToggleIndicatorMetrics(
 }
 
 function toggleIndicatorPartRules(parentType: string): CompiledPartRule[] {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   if (rule?.structure?.archetype !== "toggle-indicator") return [];
@@ -1292,7 +1296,7 @@ function fieldValuePartRules(parentType: string): CompiledPartRule[] {
 const TEXT_AREA_ROWS = Array.from({ length: 12 }, (_, index) => index + 1);
 function textAreaPartRules(parentType: string): CompiledPartRule[] {
   if (parentType !== "TextArea") return [];
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   return sizeNames(rule).flatMap((size) =>
@@ -1391,9 +1395,9 @@ function tokenRuleBasePartRules(parentType: string): CompiledPartRule[] {
       tokens.flatMap((token): CompiledPartRule[] => {
         const other = /^\.react-aria-([A-Z]\w*)$/.exec(token)?.[1];
         if (!other || other === childType) return [];
-        const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
-          other
-        ];
+        const rule = (
+          activeComponentRulesTable() as Record<string, ComponentRule>
+        )[other];
         if (!rule?.structure) return [];
         const size = rule.defaultSize
           ? rule.sizes[rule.defaultSize]
@@ -1438,7 +1442,7 @@ const PANEL_LINE = "{typography.text-base--line-height}";
 
 function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
   if (parentType !== "Disclosure") return [];
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   const trigger = (
@@ -1453,7 +1457,7 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
       | undefined
   )?.staticSelectors?.[".react-aria-Button[slot='trigger']"];
   if (!trigger) return [];
-  const button = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
+  const button = (activeComponentRulesTable() as Record<string, ComponentRule>)
     .Button;
   const buttonSize = button?.defaultSize
     ? button.sizes[button.defaultSize]
@@ -1608,7 +1612,7 @@ const FIELD_PREFIX_RULE_TYPES: ReadonlySet<string> = new Set([
 ]);
 function fieldPrefixPartRules(parentType: string): CompiledPartRule[] {
   if (!FIELD_PREFIX_RULE_TYPES.has(parentType)) return [];
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   const composition = rule?.structure?.composition as
@@ -1926,7 +1930,7 @@ export function catalogContainerVariantRootRules(type: string): Array<{
   visual: Record<string, Scalar>;
   layoutRefs?: Record<string, string>;
 }> {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     domStyleRuleType(type)
   ];
   const variants = rule ? containerVariantsOf(rule) : undefined;
@@ -2015,7 +2019,7 @@ function compoundRootWhen(
  * from its nearest Form at any depth (the variable's inheritance — `formOwnerOf`).
  */
 function formFieldLabelPartRules(parentType: string): CompiledPartRule[] {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     domStyleRuleType(parentType)
   ];
   const variants = rule ? containerVariantsOf(rule) : undefined;
@@ -2030,7 +2034,7 @@ function formFieldLabelPartRules(parentType: string): CompiledPartRule[] {
       if (!names.length) continue;
       for (const fieldType of CATALOG_FORM_FIELDS) {
         const fieldRule = (
-          COMPONENT_RULES_TABLE as Record<string, ComponentRule>
+          activeComponentRulesTable() as Record<string, ComponentRule>
         )[domStyleRuleType(fieldType)];
         const fieldVariants = fieldRule
           ? containerVariantsOf(fieldRule)
@@ -2242,7 +2246,7 @@ function containerVariantPartRules(
  */
 /** Portal의 externalStyles도 같은 catalog tree의 자식·손자 part 규칙으로 소비한다. */
 function overlayExternalPartRules(parentType: string): CompiledPartRule[] {
-  const table = COMPONENT_RULES_TABLE as Record<string, ComponentRule>;
+  const table = activeComponentRulesTable() as Record<string, ComponentRule>;
   const source = ["MenuTrigger", "SubmenuTrigger"].includes(parentType)
     ? "Menu"
     : parentType;
@@ -2319,7 +2323,7 @@ export function catalogSelectBoxContentBlocks(orientation: string): Array<{
   target?: string;
   styles: Readonly<Record<string, string>>;
 }> {
-  const block = containerVariantsOf(COMPONENT_RULES_TABLE.SelectBox)
+  const block = containerVariantsOf(activeComponentRulesTable().SelectBox)
     ?.orientation?.[orientation];
   return (block?.nested ?? []).flatMap((entry) => {
     const match =
@@ -2348,7 +2352,7 @@ export function catalogSelectBoxOrientationStyles(
   orientation: string,
 ): Readonly<Record<string, string>> {
   return (
-    containerVariantsOf(COMPONENT_RULES_TABLE.SelectBox)?.orientation?.[
+    containerVariantsOf(activeComponentRulesTable().SelectBox)?.orientation?.[
       orientation
     ]?.styles ?? {}
   );
@@ -2360,7 +2364,7 @@ export function catalogSelectBoxOrientationStyles(
  */
 function selectBoxPartRules(parentType: string): CompiledPartRule[] {
   if (parentType !== "SelectBoxGroup") return [];
-  const variants = containerVariantsOf(COMPONENT_RULES_TABLE.SelectBox);
+  const variants = containerVariantsOf(activeComponentRulesTable().SelectBox);
   return Object.entries(variants?.orientation ?? {}).flatMap(
     ([orientation, block]): CompiledPartRule[] => [
       {
@@ -2402,7 +2406,7 @@ export function compileRulePartRules(
   choicesOf: (childType: string, prop: string) => readonly string[] | undefined,
 ): CompiledPartRule[] {
   // Selectors come from the rule whose generated sheet styles the DOM element.
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     domStyleRuleType(parentType)
   ];
   const composition = rule?.structure?.composition as
@@ -2504,7 +2508,7 @@ export function compileRulePartRules(
     ...menuEmptyStatePartRules(parentType),
     ...selectBoxPartRules(parentType),
     ...(parentType === "LabeledValue"
-      ? Object.entries(COMPONENT_RULES_TABLE.LabeledValue.sizes).flatMap(
+      ? Object.entries(activeComponentRulesTable().LabeledValue.sizes).flatMap(
           ([size, values]): CompiledPartRule[] => [
             {
               childType: "Text",
@@ -2531,7 +2535,8 @@ export function compileRulePartRules(
               // (Its default width — contain + intrinsic width — is the rule's `sizeSelectors`.)
               layout: {},
               visual: {
-                minWidth: COMPONENT_RULES_TABLE.Input.sizes[size].height ?? 0,
+                minWidth:
+                  activeComponentRulesTable().Input.sizes[size].height ?? 0,
               },
             },
             {
@@ -2542,7 +2547,7 @@ export function compileRulePartRules(
               layout: { contain: "inline-size" },
               visual: {
                 paddingBottom:
-                  COMPONENT_RULES_TABLE.TextField.sizes[size].gap ?? 0,
+                  activeComponentRulesTable().TextField.sizes[size].gap ?? 0,
               },
             },
             {
@@ -2757,7 +2762,7 @@ const ITEMS_WRAPPERS: Readonly<
  */
 function itemsWrapperPartRules(parentType: string): CompiledPartRule[] {
   const wrapper = ITEMS_WRAPPERS[parentType];
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   if (!wrapper || !rule) return [];

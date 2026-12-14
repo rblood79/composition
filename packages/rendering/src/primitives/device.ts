@@ -95,10 +95,19 @@ export const S2_TOAST_EDGE = {
 /** S2 막대 (ProgressBar · Meter) 의 최소 폭 — `bar-utils.ts` `minWidth: 48` (rem × `--s2-scale`). */
 export const S2_BAR_MIN_WIDTH = 48;
 
-export function s2ControlHeights(scale: number): Record<string, number> {
+export function s2ControlHeights(
+  scale: number,
+  heights: Readonly<Record<string, number>> = S2_CONTROL_HEIGHT,
+): Record<string, number> {
   return Object.fromEntries(
-    Object.entries(S2_CONTROL_HEIGHT).map(([size, px]) => [size, px * scale]),
+    Object.entries(heights).map(([size, px]) => [size, px * scale]),
   );
+}
+
+/** ADR-345 — the control height · icon steps of a design system set (default = S2's). */
+export interface S2SizeBase {
+  readonly controlHeight?: Readonly<Record<string, number>>;
+  readonly iconSize?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -106,14 +115,16 @@ export function s2ControlHeights(scale: number): Record<string, number> {
  * 벌이고, 테마 설치 (`installThemeMaps`) 가 snapshot 의 `size` 로 바꾼다 (G2 하니스의 터치 arm 은 터치 벌).
  * DOM 은 같은 토큰을 `--catalog-token-size-height-<S>` 로 읽는다 (Preview · Publish = 기기 미디어 두 벌).
  */
-export function s2SizeTokens(scale: number): Record<string, number> {
+export function s2SizeTokens(
+  scale: number,
+  base: S2SizeBase = {},
+): Record<string, number> {
   return Object.fromEntries([
-    ...Object.entries(s2ControlHeights(scale)).map(([size, px]) => [
-      `height.${size}`,
-      px,
-    ]),
+    ...Object.entries(s2ControlHeights(scale, base.controlHeight)).map(
+      ([size, px]) => [`height.${size}`, px],
+    ),
     // ADR-295 Phase 3b: `{size.icon.<S>}` — DOM `--catalog-token-size-icon-<S>`.
-    ...Object.entries(S2_ICON_SIZE).map(([size, px]) => [
+    ...Object.entries(base.iconSize ?? S2_ICON_SIZE).map(([size, px]) => [
       `icon.${size}`,
       px * scale,
     ]),

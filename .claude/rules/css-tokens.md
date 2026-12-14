@@ -169,6 +169,8 @@ Dark: `bg(zinc-900) → raised(zinc-850) → overlay(zinc-800) → muted(zinc-70
 
 **이 2티어는 빌더 chrome 의 크기다 — 사용자 컴포넌트의 크기와 무관하다 (ADR-295 Decision 8 · ADR-305).** 사용자 컴포넌트의 control 높이는 catalog 토큰 `{size.height.*}` (S2 값 — desktop S 24 · M 32 · L 40 · XL 48, 터치 기기 × 1.25) 이고 생성 CSS 는 그것을 `--catalog-token-*` 변수로 읽는다. **빌더 문서는 사용자 컴포넌트 시트 (생성 · 공유 수동) 를 싣지 않는다** (ADR-305) — 빌더 위젯 (CompactSelect · PropertySelect · Data RowForm · 토글 그룹 …) 은 `apps/builder/src/builder/styles/widgets/` 의 사본 (분리 직전 빌더 화면에 맞던 규칙 · catalog 토큰은 고정값으로 풀림 · 범위 `:where([data-document="builder"], …)`) 을 읽는다. 빌더 위젯 모양은 그 사본에서 고친다 — 사용자 시트와 서로 따라가지 않는다. 게이트: `styles/__tests__/chromeWidgetSheets.static.test.ts` (`pnpm test:css-boundary` — preflight · pre-push).
 
+**사용자 컴포넌트 치수 토큰 = 디자인 시스템 한 벌에서 (ADR-345)**: 활성 한 벌의 `tokens` (기본 S2) 를 테마 snapshot 이 DOM (`--catalog-token-*` · `--spacing-*` rem) 과 Canvas 맵에 같이 낸다 — 대응표 `designSystem/tokenDependencies.ts`.
+
 - **Why (2026-11-09, Data 표 선택 checkbox)**: 위젯 사본은 스냅샷에 찍힌 빌더 화면에서 쓰인 규칙만 옮겼다. 행 있는 Data 표 화면이 빠져 있어서 공용 Checkbox 의 상자 규칙 24 가 통째로 빠졌고, 선택 열에는 check 아이콘만 그려졌다. 같은 이유로 행 편집 Dialog · 표 메뉴의 규칙 13 도 빠져 있었다. 빌더에 새 화면 · 위젯을 들이면 `adr305-builder-snapshot.mjs` 화면 목록에도 넣는다. 게이트 (e) 는 빌더가 import 하는 공용 컴포넌트마다 위젯 시트에 `.react-aria-<Name>` 규칙이 있는지 본다.
 
 - ❌ chrome CSS 에서 `var(--catalog-token-*)` 읽기 · 빌더 문서에 사용자 컴포넌트 시트 import (생성 시트 · `styles/index.css` 묶음) · `styles/widgets/` 에 기기 미디어 쿼리 (폭 · pointer — 사용자 선호 `forced-colors` · `prefers-reduced-motion` 만 허용)

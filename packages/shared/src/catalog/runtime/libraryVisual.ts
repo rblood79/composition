@@ -5,7 +5,7 @@ import { manualBoxRule } from "../document/manualBoxRules";
 import { catalogTokenValue } from "../document/themedToken";
 import type { CatalogGraph } from "../document/graph";
 import { installedThemeMapsRevision } from "./themeMaps";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import {
   catalogLocaleLineHeight,
   catalogTypographyLocale,
@@ -77,7 +77,8 @@ function paintMemoOf(
   let memos = paintMemos.get(root);
   if (!memos) paintMemos.set(root, (memos = new WeakMap()));
   const { graph, revision, themeRevision } = read;
-  const locale = COMPONENT_RULES_TABLE[root.typeOf(node)]?.localeTypography
+  const locale = activeComponentRulesTable()[root.typeOf(node)]
+    ?.localeTypography
     ? typographyLocaleOf(root, node)
     : undefined;
   let memo = memos.get(node);
@@ -274,7 +275,7 @@ function libraryVisualOf(
     values.width = catalogAvatarCssSize(node.props.size);
     values.height = catalogAvatarCssSize(node.props.size);
   }
-  const typographyRule = COMPONENT_RULES_TABLE[type];
+  const typographyRule = activeComponentRulesTable()[type];
   if (typographyRule?.localeTypography) {
     const lineHeight = catalogLocaleLineHeight(
       typographyRule,
@@ -322,7 +323,10 @@ function derivedConditionalVisualOf(
     if (!definition) return {};
     const type = node.ruleId ?? definition.name;
     // Avatar sizing and locale typography also read outside the definition's prop selectors.
-    if (type !== "Avatar" && !COMPONENT_RULES_TABLE[type]?.localeTypography) {
+    if (
+      type !== "Avatar" &&
+      !activeComponentRulesTable()[type]?.localeTypography
+    ) {
       let keys = memo.restingPropKeys.get(definition);
       if (!keys) {
         const selectors = new Set(

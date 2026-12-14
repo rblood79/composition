@@ -2,7 +2,7 @@ import {
   isGanttPart,
   timelineOwner,
 } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
-import { COMPONENT_RULES_TABLE } from "../../../../../packages/shared/src/catalog/generated/componentRulesTable";
+import { activeComponentRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { specShapesToSkia } from "../workspace/canvas/skia/specShapeConverter";
 import { catalogEmptyDropSpot } from "../../../../../packages/shared/src/catalog/runtime/elementless";
@@ -1429,7 +1429,7 @@ function pickerNodeData(
     node.derivedProps?._pickerTrigger === true ? "Button" : "SelectValue";
   const input: CatalogRuleShapeInput = {
     node: { ...node, props: { ...node.props, ...node.derivedProps } },
-    rule: COMPONENT_RULES_TABLE[type],
+    rule: activeComponentRulesTable()[type],
     type,
     rect,
     authoredVisual: catalogAuthoredVisual(root, original),

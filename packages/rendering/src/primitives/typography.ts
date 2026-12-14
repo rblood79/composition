@@ -25,8 +25,9 @@ export const S2_FONT_RATIO = 1.125;
 export function s2FontSize(
   step: number,
   base: number = S2_FONT_SIZE_BASE,
+  ratio: number = S2_FONT_RATIO,
 ): number {
-  return Math.round(base * S2_FONT_RATIO ** step);
+  return Math.round(base * ratio ** step);
 }
 
 /** CSS `round(…, 2px)` (nearest — 반은 +∞ 쪽) 과 같은 2px 반올림. */
@@ -60,13 +61,18 @@ export const TYPOGRAPHY_STEPS = {
   "text-heading-3xl": 12,
 } as const;
 
-/** 글자 · 행간 맵 — `base` 를 바꾸면 같은 단계 표로 다른 벌 (touch 17 — ADR-295 Phase 2). */
+/**
+ * 글자 · 행간 맵 — `base` 를 바꾸면 같은 단계 표로 다른 벌 (touch 17 — ADR-295 Phase 2). ADR-345: `ratio` ·
+ * `steps` 는 디자인 시스템 한 벌의 `tokens.typography` (기본 = S2 의 1.125 · 위 단계 표).
+ */
 export function s2TypographyTokens(
   base: number = S2_FONT_SIZE_BASE,
+  ratio: number = S2_FONT_RATIO,
+  steps: Readonly<Record<string, number>> = TYPOGRAPHY_STEPS,
 ): TypographyTokens {
   const out: Record<string, number> = {};
-  for (const [key, step] of Object.entries(TYPOGRAPHY_STEPS)) {
-    const fontSize = s2FontSize(step, base);
+  for (const [key, step] of Object.entries(steps)) {
+    const fontSize = s2FontSize(step, base, ratio);
     out[key] = fontSize;
     if (key !== "text-md") out[`${key}--line-height`] = s2LineHeight(fontSize);
   }

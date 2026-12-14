@@ -158,6 +158,114 @@ JSON `rules` 로 이 함수를 바꿀 수 없다 — 교체 금지 목록 (사�
 - 저장형 `paddingY` 의 `"center"` (글줄을 control 높이의 가운데에) 와 길이 식 `$length.center` (`centerPadding` — field 의 라벨 간격) 는 뜻이 다르다. 구현에서 이름을 구분한다.
 - §3.1 대응표의 크기는 G0 확인 4 가 정한다. 수동 CSS 의 토큰 변수 사용은 spacing 161 · radius 55 · 글자 185 곳 (20 파일이 spacing 사용) 이고, Canvas 가 같은 칸을 숫자로 가진 곳만 대응 대상이다 — Phase 1 추정 (신규 12 · 변경 44) 은 그 수를 반영하기 전 값이다. 기본 한 벌의 rule 리터럴과 생성 CSS 바이트는 대응표와 무관하게 그대로다 (GridListItem 의 `padding: 8px 12px`).
 
+### 2.12 G0 결과 (2026-12-14)
+
+HEAD `fda3dffd7f` (작업 트리 변경 = 이 ADR 문서뿐). 측정 2건은 headless Chrome 158 · DPR 1 · `visibilityState` visible · CPU 1× · 4× (`Emulation.setCPUThrottlingRate`) 에서 잰 것이고, 확인 5건은 코드 읽기 (확인 3 · 4 · 5 는 하위 조사에 맡기고 실행자가 핵심 근거를 다시 읽어 대조) 다. 소스 변경 0 — 임시 측정 파일은 실행 뒤 지웠다. 측정 산출물은 `.agent/runs/adr345-phase0/` (로컬 전용).
+
+**측정 1 — 브라우저 CSS 생성 시간** (vitest browser · prettier 제외 · 7 회 중앙값):
+
+| 단계                                   |        CPU 1× |            CPU 4× |
+| -------------------------------------- | ------------: | ----------------: |
+| `buildVirtualSpecs`                    |        0.6 ms |            2.2 ms |
+| 162 type 전체 생성 (886,443 B)         |        8.7 ms |           31.7 ms |
+| 가장 무거운 type                       | Button 1.3 ms | LinkButton 6.4 ms |
+| `buildCodeCatalogLibrary` (라이브러리) |       43.2 ms |          164.4 ms |
+
+한 벌 전환의 비용은 생성보다 라이브러리 재구성이 크다 (4× 에서 164 ms) — 아래 확인 2 의 「한 벌 id + revision 단위 사전 구성 · 캐시」 근거다.
+
+**측정 2 — 테마 전환 기준선** (합성 600 노드 · 테마 20 회 전환 · 조건마다 새 context 3 개 · 오류 0. Q1: 규모 측정 전용. 지표는 ADR-344 하니스와 같은 `setActiveTheme` 명령 시간 · render span — ADR-344 의 수치는 다른 세션이라 재사용하지 않는다):
+
+| 조건       | `setActiveTheme` p50 | 명령 p95  | render span p95 (3 context) |
+| ---------- | -------------------: | --------- | --------------------------- |
+| 1× 첫 전환 |         12.0–12.5 ms | 18.7–20.1 | 18.5 / 17.2 / 16.8          |
+| 1× 편집 뒤 |         12.1–12.7 ms | 15.0–15.8 | 14.8 / 14.7 / 14.3          |
+| 4× 첫 전환 |         47.5–49.6 ms | 69.9–73.3 | 71.5 / 71.6 / 71.8          |
+| 4× 편집 뒤 |         48.4–54.0 ms | 62.0–68.7 | 64.6 / 59.0 / 57.3          |
+
+G5 의 대조군이다 — 한 벌 전환은 같은 하니스 · 같은 조건에서 이 표와 나란히 잰다 (2 배 초과 시 수리).
+
+**확인 1 — CSS 순서와 교체 위치**: `styles/index.css` (291 줄) 는 생성 import 138 과 수동 import 38 이 섞여 있고, 생성 sheet 전부와 수동 42 파일이 같은 `@layer components` 라 **우선순위는 import 순서**다. 생성 sheet 를 뒤에 덧붙이면 순서가 깨진다. 교체 단위는 「같은 순서를 따르는 components 묶음 전체 — 한 벌의 생성 경로로만 바꿔 끼운 것」 이고, 순서 목록은 `styles/index.css` 에서 파생한다 (손으로 적지 않는다). `runtime-theme-vars` style 요소 (`domView.runtime.ts` `applyCatalogPreviewTheme`) 도 같은 전환에서 바꾼다. → Phase 2 `designSystem/css.ts`.
+
+**확인 2 — 세션 라이브러리 교체**: 교체 경로가 있다. 지연 계산 대안은 쓰지 않는다. 필요한 것:
+
+- `graph.ts` 의 `codeLibrary` 를 바꾸는 API — `readonly` 해제 · `forkedLibrary` 캐시 무효화 (지금은 override 변경 때만 비운다, `:1139` · `:1148`) · 생성자에서 한 번 계산하는 `libraryDependents` 재계산 · 계약 버전 확인.
+- 교체는 테마 `consumeStep` (`workspace.ts:348–386`) 안에서 `state.install()` · `createThemedRoot` 와 함께, 실패 시 같은 rollback.
+- 라이브러리 구성이 비동기이고 무거우므로 (측정 1) 한 벌 id + revision 단위로 미리 만들고 캐시한다.
+- Preview (`catalogPreviewApp.ts:69`) · Publish (`App.tsx:211`) 는 문서를 읽기 전에 라이브러리를 만든다 → 활성 테마의 한 벌을 먼저 읽고 만든다 (Phase 2).
+- 토큰 값은 이미 테마를 따른다 (`resolver.ts:2738` → `catalogTokenValue` 가 `ref` 로 설치된 값을 다시 읽음). 굳는 것은 rule 참조와 `sourcePixels` 의 px (`codeCatalogLibrary.ts:161–173`) 다.
+
+**확인 3 — Canvas 하드코딩 · 토큰 복사본**:
+
+| 분류                                          | 건수 |
+| --------------------------------------------- | ---: |
+| a1 지금 값이 갈림 (토큰을 바꾸면 한쪽만 변함) |   32 |
+| a2 rule 교체가 닿지 않음                      |   28 |
+| a3 양쪽 리터럴                                |    7 |
+| a-seed 한 벌 `tokens` 가 대신할 기본값 복사   |    4 |
+| c 생성기 · 렌더러 기본값                      |   23 |
+| b 한 벌과 무관 (개별 기재분)                  |   21 |
+
+- `manualBoxRules.ts` 가 a 71 건 중 43 건이다. 수동 CSS 는 토큰 변수, Canvas 는 숫자.
+- **spacing 이 유일한 미설치 축**이다 — `themeMaps.ts:25–34` 의 맵 8 개에 없고 Canvas 는 정적 객체와 모듈 로드 복사 `CSS_SPACING_PX` (`rulePartRules.ts:350–360`, rule 사용 82 곳) 로 읽는다. a1 32 건 중 24 건이 spacing. 설치 맵에 넣어도 `manualBoxRules` · `EVENT_CALENDAR_LIST` 의 숫자는 따로 바꿔야 한다.
+- seed 가 세 곳 — `themeMaps.ts` `CODE_VALUES` · `resolveThemeSnapshot.ts` `SEED_*` · `radiusScaleToSkia.ts` `RADIUS_BASE_PX` (radius 는 뒤가 앞을 덮는다). `{size.*}` 는 seed 없이 S2 상수 (`device.ts`) 에서 매번 계산해 Toast · field-button · `height-sm` · bar `min-width` 같은 파생 토큰이 한 벌의 `controlHeight` 를 받을 길이 없다.
+- TabList · Tab 이 `TYPE_CONTAINER_VARIANT_AXES` (`rulePartRules.ts:1713–1735`) 에 없어 `manualBoxRules.ts:971–1008` 이 gap 24 / 16 · margin 12 · Tab `minHeight` 32 / 48 을 다시 적었다 (터치 배율도 잃는다). 축을 등록하면 지울 수 있다.
+- 모듈 로드 · 지연 memo 로 rule 을 굳힌 곳: `ganttBarColors` · `sideNav` `ROW_PARTS` · `containerLayer` · `implicitStyles` (overflow · boxShadow memo). Toast `S2_TOAST_EDGE` 가 rule 리터럴을 다시 적었다.
+
+**확인 4 — 수동 CSS 의 토큰 도달 경로**:
+
+- 48 파일 중 사용자 번들에 실리는 것 40 (묶음 진입 3 포함). 화면 밖 8 = 고아 3 (`PerformanceDashboard.css` · `styles/Icon.css` · `components/theme.css` — importer 0) + 빌더 전용 5 (`ComponentList.css` → `CatalogComponentsPanel` · `builder-listbox-section.css` · `ColorArea.css` · `ColorSlider.css` · `ColorWheel.css` → `widgets/index.css` → `main.tsx:45`). **§2.6 정정**: `CollectionErrorState.css` 는 번들에 실린다 (`styles/index.css:60`). 그 class 를 내는 곳이 `ListBox.tsx:313–330` 의 `enableVirtualization` 분기뿐이고 catalog 는 그 prop 을 넘기지 않아 「실리지만 죽은 선택자」 다.
+- 수동 선언 대부분은 지금 화면에 닿지 않는다 — primitive binding 요소는 `catalogDomStyle` (`domBinding.runtime.ts:1211`) 이, structure 없는 rule (Cell · Column · Tag · TagList · TagGroup · Tree · GridList · ColorPicker · Image) 은 record 전체를 inline 으로 내고 (`authoredStyle`), 부모 part rule 값도 작성값으로 inline 이다 (`libraryVisual.ts:522–541`). 사용자 화면 쪽 토큰 선언 340 의 판정: DEAD 81 · 생성 sheet 에 짐 83 · inline 에 짐 102 · 자식 inline 글자에 가려짐 34 · 소비 선언 없음 8 · **수동 CSS 가 이김 32**.
+- **§3.1 대응표 필수 (B)**: 선언 4 · (토큰 × 칸) 6 쌍 · type 3 · Canvas 숫자 자리 약 11 곳. 모두 spacing 이다.
+
+  | #   | 수동 CSS                                        | Canvas                                             |
+  | --- | ----------------------------------------------- | -------------------------------------------------- |
+  | B1  | `GridList.css:103` spacing-sm · spacing-md      | `manualBoxRules.ts:455–458` (8 · 12) — round 2 h14 |
+  | B2  | `Tree.css:57` spacing-2xs (gap)                 | `manualBoxRules.ts:879` · `:906` (2)               |
+  | B3  | `Tree.css:61` spacing-xs · spacing-sm (padding) | `manualBoxRules.ts:881–882` · `:907–911` (4 · 8)   |
+  | B4  | `CalendarCommon.css:172` td spacing-2xs         | `skiaPrimitives.ts:2077` `CELL_PAD = 2`            |
+
+  후보 D 10 선언 (확인 필요) 을 모두 넣으면 최대 약 16 쌍, 양쪽 숫자라 지금은 대칭인 B′ 9 자리까지 넣으면 약 25 자리다. 위 수는 기본 root 글자 크기 16 (`fontDefaults.ts:106–110`) 전제다.
+
+- **spacing 은 DOM 에도 토큰 설치 경로가 없다**: `--spacing-*` 는 정적 sheet 의 rem (`shared-tokens.css:79` `--spacing-sm: 0.5rem`) 이고 snapshot (`resolveThemeSnapshot.ts`) 은 spacing 을 내지 않는다. 그래서 DOM spacing 은 테마 base font size (`domView.runtime.ts:48`) 를 따라 움직이고 Canvas 는 `ROOT_FONT_PX = 16` (`rulePartRules.ts:364`) 으로 고정이다 — 지금도 base font size 를 바꾸면 DOM spacing 만 움직이는 경로가 있다. Phase 1 은 snapshot 이 `--spacing-*` 를 한 벌의 표에서 rem runtime 변수로 낸다 (아래 「Phase 1 계약」).
+- radius · 글자 · 테두리 폭은 runtime 테마 변수로 양쪽에 닿는다 (`resolveThemeSnapshot.ts:343–348` · `:464–470`). shadow 는 명시 델타일 때만 나간다.
+- 한 벌 형식에 이름이 없는 CSS 전용 spacing: `--spacing` (`Link.css:9`) · `--spacing-3xs` · `--spacing-0`. `Field.css:23` 의 `--spacing-2` 는 정의가 없는 변수다.
+- 생성기 파생식 (`s2ControlPaddingY` · `ofHeight` · `scaled` · `em` · `centerPadding`) 과 빌드 때 숫자로 굳는 행간 비율은 한 벌을 바꾼 뒤 라이브러리를 다시 만드는 경로 (확인 2) 가 필요하다.
+
+**확인 5 — 루트 · 별칭 · 크기 선언 · 조건 소비자**:
+
+- binding 196 · RAC 36 · 이름이 다른 것은 TextArea → TextField 하나 (round 2 h11 과 같다). TextArea 와 TextField 의 루트 출력은 height 하나만 다르다 (none 대 0 → 둘 다 auto). `classAliases` 는 Input 의 `["TextArea", "FieldBox"]` 하나뿐 (`componentRulesTable.ts:8333`).
+- 크기 블록이 칸이 없으면 생략하는 선언: font-size · line-height · font-weight · letter-spacing · border-width · width · min/max 폭 · min-height · column-gap · `--icon-size` · `--icon-gap`. gap 은 0 이면 생략. `border-radius: ;` 빈 선언이 생성 sheet 5 장에 있다 (무효 선언이라 무해).
+- 지금 표에서 기본 크기 값이 다른 크기로 새는 칸은 1 곳 — Accordion XL 의 `fontSize` (`componentRulesTable.ts:6861` 블록). 생성 CSS 는 M 의 `text-sm` 이 남고 Canvas 는 부모에서 상속한다. 자식이 글자를 상속할 때만 보인다 (LOW).
+- 어휘: `CONDITIONS` 17 · `DOM_CONDITIONS` 16 (§4.1 의 6 + 10, 합집합 16 · 교집합 0) · `VALUE_CONDITIONS` 5. 조건 트리 815 개 (paint 360 · stateStyles 268 · partStateStyles 187) → 검사 키 623 — Canvas 평가 함수가 있는 252 · 없는 371.
+- `touch` · `domOnly` 중첩 · 중첩 variant 사용 0. `compileConditionTree` 호출 4 곳 모두 `touchMedia` 없음.
+- `conditionTree.ts:41` 의 주석 (DOM 조건은 Canvas 조건 집합에 들어가지 않는다) 은 사실과 다르다 — `paintConditions.ts:19,21` 이 `isFocused` · `inPopover` 를 넘기고 `isFocusWithin` · `isToday` 도 Canvas 입력에 있다. §4.1 의 「이름이 아니라 실제 입력으로 판정」 근거다.
+- `rootSelectors[*].forcedColors` (17 곳) 는 조건의 두 번째 형식이다 — V3 · V7 이 함께 다룬다.
+- Checkbox `isIndeterminate` 는 Canvas 에서 `isSelected` 로 바뀐다 (`rulePaint.ts:325–336`) — 교체 rule 이 두 상태를 다르게 칠하면 갈린다 (V3 등록 대상). quiet picker trigger 는 코드 리터럴로 그린다 (`ruleShapes.ts:914–927` · `boxModel.ts:246–252`).
+- 소비자 목록 초안 (623 행) 은 grep 으로 만든 것이라 G1 게이트용으로는 평가 함수의 export 에서 다시 만든다.
+
+**지금도 갈리는 후보 (ADR-345 와 무관 · GridList 루트만 화면 확인)**:
+
+| 후보                                                                          | 근거                                                                                                                                                                                                                                                                                                                                                                                                                     | 처리                                                                                            |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| ~~GridList 루트 모서리 DOM 10 · Canvas 8~~ — **반증**                         | 화면 확인 (2026-12-14, dev Builder · 새 프로젝트에 GridList 하나 · Preview 창): DOM 루트는 inline `border-radius: 10px` (rule `{radius.lg}` → record) 로 `GridList.css:20` 을 이긴다. Canvas 가 읽는 record visual 도 `radius: 10` 이다. `manualBoxRules.ts:322` 의 8 은 record 까지 오지 않는 죽은 숫자다 (확인 3 의 판정은 이 덮어쓰기를 보지 못했다). 둘 다 10 이라 대칭이고, S2 ListView 의 8 과 다른 것은 값 문제다 | 비대칭 아님. S2 와의 값 차이 (10 대 8) 와 죽은 숫자 정리는 Phase 1 의 우회 읽기 게이트가 다룬다 |
+| GridList 묶음 머리 · EventCalendar 목록 머리 모서리                           | `manualBoxRules.ts:362` 의 part `radius: 8` (part 는 `rulePartRules.ts:2422,2456` 이 실제로 읽는다) · `GridList.css:84` `var(--radius-lg)`                                                                                                                                                                                                                                                                               | G2 브라우저 대조 (묶음이 있는 GridList · EventCalendar 목록 보기)                               |
+| Radius preset 이 `md` 가 아니거나 radius 델타가 있는 프로젝트의 모서리 a1     | snapshot 이 `--radius-*` 를 배율로 내고 (`resolveThemeSnapshot.ts:305–308`) Canvas 는 8 · 4 고정                                                                                                                                                                                                                                                                                                                         | 아래 「Phase 1 계약」                                                                           |
+| `base-line-height` 델타가 있는 테마의 줄 높이 (C9 · C12 · C16)                | DOM 은 root `snapshot.base.lineHeight` 상속 (`domView.runtime.ts:49`), Canvas 1.5                                                                                                                                                                                                                                                                                                                                        | 아래 「Phase 1 계약」                                                                           |
+| base font size 를 바꾼 테마의 spacing                                         | 위 확인 4                                                                                                                                                                                                                                                                                                                                                                                                                | 아래 「Phase 1 계약」                                                                           |
+| `Link.css:9` gap · `Tree.css:63` 행 모서리 `radius-sm` (rule `{radius.none}`) | 확인 4 의 D                                                                                                                                                                                                                                                                                                                                                                                                              | G2 브라우저 대조                                                                                |
+| Accordion XL `fontSize` 누락                                                  | 확인 5                                                                                                                                                                                                                                                                                                                                                                                                                   | LOW — 칸을 채우면 기본 CSS 바이트가 바뀌므로 Phase 1 밖                                         |
+
+확인 4 의 B (6 쌍) · D (10 선언) 수는 cascade 스크립트의 1 차 판정을 코드로 다시 읽은 값이고, LOSES 83 중 일부는 스크립트 판정을 그대로 받았다. Phase 1 의 대응표 게이트는 이 수에서 시작하지 않고 실제 참조 (사용자 화면 쪽 토큰 선언 전부 + Canvas 숫자 자리) 에서 만든다 — 최종 수는 G2 가 확인한다.
+
+**Phase 1 계약 — 「동작 변경 0」 의 범위 (실행자 판정 2026-12-14)**:
+
+- S2 설치본은 spacing 과 radius 를 `pxToRem` 으로 낸다 (`@react-spectrum/s2` 1.8.2 `style/spectrum-theme.ts:361` · `:525–528`) — S2 의 값은 root 글자 크기를 따라 커진다. 지금 DOM spacing 이 rem 인 것은 S2 의 형과 맞고, base font size 가 16 이 아닐 때 고정 16 으로 계산하는 Canvas 가 어긋난 쪽이다. radius 는 snapshot 이 px 로 내 base font size 와 무관하다 (양쪽 같음).
+- 그래서 Phase 1 은 spacing 을 **rem 그대로** 낸다 — 한 벌의 `tokens.spacing` (px) 을 snapshot 이 `px / 16` rem 변수로 내고, Canvas 는 같은 표를 설치 맵에서 읽는다. root 16 에서 두 값은 지금과 같고, base font size 를 바꾼 테마의 DOM 도 지금과 같다. Canvas 가 root 글자 크기를 따라가게 하는 수리는 **Phase 1 밖의 별도 fix** 다 (spacing 만이 아니라 rem 으로 정의된 다른 생성 CSS 값도 함께 봐야 한다).
+- G1 의 「바이트 · 값 동일」 은 **기본 테마 + 기본 preset (`md`) + base font size 16** 과 fixture 셋 (radius preset `lg` · `base-line-height` 델타 · base font size 18) 에서 판정한다 — 갈리는 입력을 쓰지 않으면 G1 은 공허하게 통과한다 (measurement-validity Q5). **실행 결과 (2026-12-14)**: Phase 1 은 spacing 자리만 토큰 읽기로 바꿨고 (테마가 spacing 을 바꾸는 경로가 없어 라이브러리 구성 때 읽어도 값이 같다), radius · 행간의 a1 자리는 그대로 두었다 — 라이브러리 구성 때 읽으면 테마 전환 뒤 낡으므로 설치된 토큰을 그릴 때 읽는 참조가 필요하다 (Phase 2 의 세션 교체와 함께). 그래서 네 입력 모두에서 Canvas · DOM 출력이 변경 전과 같고 (`--spacing-*` 변수 추가만), CHANGELOG `Fixed` 항목은 없다.
+- G1 의 oracle 은 리팩터와 무관한 변경 전 덤프다 — `generate:css --check` · `componentRulesTable.static` · `d3S2Alignment` 와 함께, 모든 type × 크기의 Canvas 해석값 (`resolveComponentRule` · 라이브러리 정의의 visual · `manualBoxRules` 상자) 과 snapshot 변수를 기본 입력과 위 두 fixture 에서 Node 로 떠 두고 단계마다 대조한다.
+
+**Phase 1 추정 갱신**: 확인 3 · 4 에서 Phase 1 표에 없던 Canvas 파일이 더해진다 — `eventCalendarShapes.ts` · `rule/eventCalendarMetrics.ts` · `libraryTokenScale.ts` · `radiusScaleToSkia.ts` · `rendering/.../device.ts` · `tokenResolver.ts` · `skiaPrimitives.ts` · `implicitStyles.ts` · `conditionTree.ts` (주석) 약 9 개. 신규는 그대로 12 (소비자 목록 재생성은 `conditionConsumers` 안). 변경 44 → 약 53, 합계 56 → 약 65 (1.16 배) 로 1.5 배 기준 안이다. 대응표 필수 쌍이 6 (최대 16) 이라 §3.1 의 대응은 표 하나로 닫힌다.
+
 ## 3. 데이터 형식
 
 교체 데이터는 저장형이 정본이고 실행형은 저장형에서 만든다 (round 1 h2). 아래는 저장형의 주요 필드와 실행형의 개요다.
@@ -184,7 +292,7 @@ interface DesignSystemTokens {
   spacing: Record<string, number>; // 설치 경로에 넣는다 (§5 Phase 1)
   borderWidth: Record<string, number>;
   shadows: { light: Record<string, string>; dark: Record<string, string> };
-  devices?: { touch?: { scale: number; fontBase: number } }; // 생략 시 desktop 값을 쓰는 안은 사용자 결정 2에서 확인한다.
+  devices?: { touch?: { scale: number; fontBase: number } }; // 생략 시 S2 의 터치 벌 (scale 1.25 · 글자 기준 17) — 사용자 결정 2 (2026-12-14).
 }
 
 /** 실행형 — `hydrateDesignSystem(definition)` 이 만든다. 직렬화하지 않는다. */
@@ -266,6 +374,7 @@ interface ActiveDesignSystem {
 
 - §2.9의 측정 2건과 확인 5건을 마치고 토큰·소비자·선택 대상 목록의 기준선을 확정한다.
 - 산출: 이 문서 §2 갱신. 코드 변경 없음.
+- **닫힘 (2026-12-14)**: 측정 2건 · 확인 5건 완료 — [§2.12](#212-g0-결과-2026-12-14). 라이브러리 교체 경로가 있어 지연 계산 대안은 쓰지 않는다. Hard 제약과 충돌한 것 없음 → 사용자 확인 없이 Phase 1 로 간다.
 
 ### Phase 1 — 기본 한 벌에 이름 붙이기 (동작 변경 0)
 
@@ -284,7 +393,17 @@ interface ActiveDesignSystem {
 | 토큰 대응표와 속성별 소비자 목록을 정의한다. 실제 참조·호출부와 대조해 미등록 경로, DOM 조건의 누락·중복을 실패시킨다.              | 신규 `catalog/designSystem/{tokenDependencies,conditionConsumers}.ts` · `catalog/__tests__/{adr345TokenDependencies,adr345ConditionConsumers}.static.test.ts`       |
 | `adr345*` · `d3S2Alignment` · `componentRulesTable.static`을 preflight에 연결하고 기본 한 벌의 계약을 명시한다.                     | `package.json` · `scripts/codex/` · `ssot-hierarchy.md` · `css-tokens.md` · `component-design` · `d3S2Alignment`                                                    |
 
-Phase 1 추정은 신규 약 8개에서 **12개**, 변경 약 42개에서 **44개**로 늘었다. 대응표·소비자 목록과 정적 검사 2개를 신설하고, 기존 생성 입력 분리에 더해 `controlPadding.ts`와 `CSSGenerator.ts`를 수정한다. G0에서 실제 경로의 중복을 제거해 다시 센다. 수동 CSS 처리 방식과 첫 내장 한 벌의 대상이 미확정이므로 Phase 2 이후의 총 파일 수는 확정하지 않는다.
+Phase 1 추정은 신규 약 8개에서 **12개**, 변경 약 42개에서 **44개**로 늘었다. 대응표·소비자 목록과 정적 검사 2개를 신설하고, 기존 생성 입력 분리에 더해 `controlPadding.ts`와 `CSSGenerator.ts`를 수정한다. G0 결과로 변경을 약 53개로 다시 셌다 (§2.12 끝 — 1.16배, 1.5배 기준 안). 수동 CSS 처리 방식과 첫 내장 한 벌의 대상이 미확정이므로 Phase 2 이후의 총 파일 수는 확정하지 않는다.
+
+**구현 · 검증 (2026-12-14) — 기록** (G1 의 perf ratchet 만 커밋 뒤 측정 대기 — 통과 조건: HEAD `9c43693bd` 실행 (등급 A 초과 14) 을 대조군으로 새 초과 키 0 · 기존 14 악화 0):
+
+- **한 일**: `catalog/designSystem/` — `types.ts` (저장형 · 실행형) · `spectrum2.ts` (기본 한 벌 = 생성 표 + S2 토큰 사본 한 벌) · `active.ts` (`activeComponentRulesTable()` · `derivedFromActiveSet`) · `cssInputs.ts` (생성기 입력 — rendering `scripts/` 에서 옮김, 표를 인자로) · `sharedRoot.ts` · `tokenDependencies.ts` · `conditionConsumers.ts`. 실행 시점 표 읽기 21 파일을 활성 한 벌로, 모듈 로드 때 굳던 4 곳 (`ganttBarColors` · `containerLayer` · `sideNav` × 2) 과 `LOWERCASE_RULE_KEY` 를 지연 계산으로. `{spacing.*}` 를 설치 맵 · snapshot · DOM `--spacing-*` (16px root rem) 에. snapshot 의 치수 seed (글자 · radius · 테두리 · 그림자 · 기기 · 크기) 를 한 벌의 `tokens` 에서. `manualBoxRules` 의 spacing 21 자리 · `skiaPrimitives` `CELL_PAD` 를 설치된 `{spacing.*}` 읽기로 (B1 ~ B4). 정적 게이트 4 (`adr345RuleReadGate` · `adr345SharedRoot` · `adr345TokenDependencies` · `adr345ConditionConsumers`) 를 `codex:design-system` 으로 preflight 에. `conditionTree.ts` 의 틀린 주석 정정. 규칙 문서 (`ssot-hierarchy.md` · `css-tokens.md` · `component-design`) 에 기본 한 벌 계약.
+- **결함 수리 1**: radius preset 배율이 한 벌의 radius 가 아니라 모듈 상수 `RADIUS_BASE_PX` 를 키웠다 (G0 확인 3 의 seed 셋) — 다른 한 벌의 radius 가 덮였다. `resolveRadiusTokens(scale, base)` 로 한 벌의 표를 키운다 (기본 한 벌은 같은 값 · RED 2).
+- **G1 판정**: 변경 전 덤프 (테마 4 — 기본 · radius `lg` · 행간 1.7 · 글자 18, 라이브러리 light · dark · rule · 수동 상자 · snapshot · 테마 변수) 와 단계마다 바이트 대조 — `--spacing-*` 추가 (정적 시트와 같은 값) 밖 차이 0. `generate:css --check` 162 장 sha 동일. shared · rendering · builder 전체: 실패는 HEAD 판 파일로도 실패하는 것뿐 (builder 4 파일은 단독 재실행 통과 — 부하). G3 ratchet 새 실패 0 (622 · 기준선 104). ADR-344 기준선은 `cssVarsSha` 줄만 다시 썼다 (spacing 반복문을 빼면 통과함을 확인). live: Builder + Preview 에서 GridListItem `8px 12px` · Tree 행 `4px 8px` 가 Canvas record 와 같고, radius preset `lg` 에서 GridList 모서리 Canvas · DOM 모두 15px, 콘솔 오류 0.
+- **성능**: perf ratchet 은 push 대상 커밋 (`9c43693bd`) 을 잰다 — 미커밋 변경은 재지 못하고, HEAD 자체가 등급 A 14 초과로 막혀 있다 (다른 세션의 커밋 — 이 변경 무관, 커밋 뒤 다시 잰다). 대신 G0 의 테마 전환 하니스로 교대 3 쌍 A/B — CPU 1× · 4× 모두 범위가 겹쳐 노이즈를 넘는 방향 없음 (대조군 dist 와 사이에 ADR-342 · 343 커밋이 끼어 있다).
+- **판독 (1 회)**: HIGH 0. 고친 LOW 3 — `containerLayer` memo 키를 scan 성공 뒤에 · 게이트 1 이 별칭 import 와 `SPECTRUM2_DESIGN_SYSTEM` 직접 읽기도 센다 (RED 확인) · 게이트 4 가 모듈 로드 때 즉시 실행되는 함수 본문을 지연으로 보지 않는다. Phase 2 로 넘긴 LOW — `touchThemeSnapshot` 이 snapshot 을 만든 한 벌이 아니라 활성 한 벌의 크기 표를 읽는다 · Toast 여백 (`device.ts`) 이 `base.controlHeight` 를 무시한다 · dev HMR 에서 `spectrum2.ts` 가 다시 실행되면 설치된 맵을 복사할 수 있다.
+- **Phase 2 로 넘긴 범위**: radius · 행간 a1 자리 (그릴 때 읽는 토큰 참조 — 라이브러리 구성 때 읽으면 테마 전환 뒤 낡는다) · 그림자를 snapshot 이 낸다 · `buildCodeCatalogLibrary` 의 한 벌 인자 (세션 교체와 함께) · 생성기의 중앙 여백 판정 · 크기별 선언 존재 보존 (다른 한 벌에서만 결과가 갈린다) · TabList 축 등록 (a2) · 파생 크기 (`height-sm` · `field-button` · Toast) 를 `controlHeight` 에서 낼지. 새로 확인한 기존 비대칭: Tree 행 모서리 DOM 4px · Canvas 0 (G2).
+- **규모**: 신규 14 (모듈 7 · 테스트 6 · gate script 1) · 변경 약 35 (+ 문서) — 추정 (신규 12 · 변경 53) 의 1.5 배 안. sub-group 분할 없음.
 
 ### Phase 2 — 두 번째 한 벌을 받는 경로
 
@@ -352,6 +471,8 @@ G1에서 `DOM_CONDITIONS`와 §4.1 두 집합의 합집합이 같고 교집합�
 - 내장 한 벌마다 생성 sheet 한 묶음이 추가된다. DOM 변경이 필요한 모양은 표현하지 못한다. 색 역할 파생을 공유하는 권장안을 택하면 다른 색 체계는 역할 이름이 대응하는 범위에서 옮긴다.
 
 ## 8. 사용자 결정 (본문 표의 부연)
+
+- **확정 2026-12-14 (Phase 2)**: 결정 1 권장안 · 결정 2 「생략 시 S2 터치 배율」 (`tokens.devices.touch` 가 없으면 `S2_DEVICE.touch` — Phase 1 의 `designSystemSeed` fallback 이 이미 이 동작이고, §3 의 `devices?` 주석과 V8 을 이 뜻으로 고친다) · 결정 3 권장안 (공유).
 
 - **1 수동 CSS**: 대상 type 의 수동 선언이 생성기로 표현 가능하면 rule 로 옮기고 (기본 한 벌의 생성 CSS 바이트는 달라지므로 G1 이후 Phase 2 에서), `::before` content 처럼 못 내는 것은 `:where(:not([data-design-system]))` 류 scope 로 기본 한 벌에만 건다.
 - **5 shadcn 출처**: registry (`https://ui.shadcn.com/r/…`) JSON 과 `create` 의 style 정의를 스냅샷 fixture 로 두고, 한 벌의 토큰 값 · 대표 치수가 그 fixture 와 같은지 대조한다. 어느 style (Vega 등) 을 기준으로 할지 포함.

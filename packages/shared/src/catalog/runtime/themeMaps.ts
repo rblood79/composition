@@ -15,8 +15,10 @@ import {
   lightShadows,
   radius,
   size,
+  spacing,
   typography,
 } from "@composition/rendering";
+import { SPECTRUM2_DESIGN_SYSTEM } from "../designSystem/spectrum2";
 import { DEFAULT_BASE_TYPOGRAPHY } from "./fontDefaults";
 import type { ResolvedThemeSnapshot } from "./resolveThemeSnapshot";
 
@@ -29,14 +31,20 @@ const MAPS = {
   radius: radius as unknown as TokenMap,
   borderWidth: borderWidth as unknown as TokenMap,
   size: size as unknown as TokenMap,
+  // ADR-345 Phase 1: `{spacing.*}` — installed like the other tables (it used to be outside the maps).
+  spacing: spacing as unknown as TokenMap,
   lightShadows: lightShadows as unknown as TokenMap,
   darkShadows: darkShadows as unknown as TokenMap,
 };
 type MapName = keyof typeof MAPS;
 
-const CODE_VALUES = Object.fromEntries(
-  Object.entries(MAPS).map(([name, map]) => [name, { ...map }]),
-) as Record<MapName, Readonly<TokenMap>>;
+const CODE_VALUES = {
+  ...Object.fromEntries(
+    Object.entries(MAPS).map(([name, map]) => [name, { ...map }]),
+  ),
+  // The default design system set's spacing is the seed (ADR-345 — one seed, not a second copy).
+  spacing: SPECTRUM2_DESIGN_SYSTEM.tokens.spacing,
+} as Record<MapName, Readonly<TokenMap>>;
 
 function replace(name: MapName, source: Readonly<TokenMap> = {}): void {
   const target = MAPS[name];
@@ -130,6 +138,7 @@ export function installThemeMaps(snapshot: ResolvedThemeSnapshot | null): void {
   replace("radius", snapshot?.radius);
   replace("borderWidth", snapshot?.border);
   replace("size", snapshot?.size);
+  replace("spacing", snapshot?.spacing);
   replace("lightShadows", snapshot?.shadows.light);
   replace("darkShadows", snapshot?.shadows.dark);
   installedMapsRevision += 1;

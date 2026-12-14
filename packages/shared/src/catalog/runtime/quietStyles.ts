@@ -1,4 +1,4 @@
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type { StateName } from "../document/types";
 import {
@@ -100,8 +100,8 @@ export function catalogQuietStyles(
   const box = owner ? QUIET_OWNER_BOX_TOKENS[owner] : undefined;
   if (!owner || !box) return undefined;
   const nested = (
-    (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[owner]?.structure
-      ?.composition as
+    (activeComponentRulesTable() as Record<string, ComponentRule>)[owner]
+      ?.structure?.composition as
       | {
           containerVariants?: {
             quiet?: {

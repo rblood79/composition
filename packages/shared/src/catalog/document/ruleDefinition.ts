@@ -30,7 +30,7 @@ import {
   catalogContainerVariantRootRules,
 } from "./rulePartRules";
 import { RULE_TYPE_PROP_CONTRACTS } from "./itemLinks";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import { paintAt } from "../rule/rulePaintTree";
 import type { InspectorFieldKind } from "../types";
@@ -498,7 +498,9 @@ export function ruleTypeDefinition(
   const registration = componentCatalog.find(
     (entry) => entry.type === type && entry.kind === "primitive",
   );
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[type];
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+    type
+  ];
   const accepts: Record<string, ValueType> = {};
   const defaults: Record<string, AuthoredValue> = {};
   if (registration?.kind === "primitive")
@@ -931,7 +933,7 @@ export function applyManualBox(
 
 /** Every registered type with a primitive registration or a D3 rule. */
 export function registeredCatalogTypes(): string[] {
-  const types = new Set<string>(Object.keys(COMPONENT_RULES_TABLE));
+  const types = new Set<string>(Object.keys(activeComponentRulesTable()));
   for (const entry of componentCatalog)
     if (entry.kind === "primitive") types.add(entry.type);
   return [...types].sort();

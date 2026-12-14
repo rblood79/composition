@@ -9,6 +9,7 @@
 // CSS Generator
 export {
   generateCSS,
+  isArchetypeId,
   CATALOG_TOKEN_VAR_PREFIX,
   catalogTokenVarName,
   withCatalogTokenVars,
@@ -55,6 +56,7 @@ export {
   borderWidthToCSS,
   resolveColor,
   tokenToCSSVar,
+  resolveFocusRingToken,
   tokenToCSSLength,
   ICON_SIZE_TOKEN_REF,
   colorTokenCssValue,

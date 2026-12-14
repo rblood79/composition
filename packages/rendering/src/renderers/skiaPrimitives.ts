@@ -2074,7 +2074,8 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
   // ADR-151 B1/B2 (2026-07-16): DOM 셀 박스 모델 정렬 — table `td { padding: 2px }`
   //   (CalendarCommon.css --spacing-2xs) → 셀 pitch = cellSize + 4, inter-cell gap 없음.
   //   구 코드의 sizes.gap(컨테이너 세로 gap 값) 오용은 셀 간격 6px 로 DOM(4px)과 발산.
-  const CELL_PAD = 2;
+  // ADR-345 Phase 1: the installed `{spacing.2xs}` — the active design system set's step.
+  const CELL_PAD = Number(resolveToken("{spacing.2xs}" as TokenRef)) || 0;
   const cellBox = cellSize + CELL_PAD * 2;
   const fontSize = resolveSpecFontSize(size.fontSize as string | number, 14);
   const ff =

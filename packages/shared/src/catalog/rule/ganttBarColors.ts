@@ -1,17 +1,27 @@
 import type { TokenRef } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import type { ComponentRulesTable } from "../../types/catalog-style.types";
+import { derivedFromActiveSet } from "../designSystem/active";
+import { SPECTRUM2_DESIGN_SYSTEM } from "../designSystem/spectrum2";
 import { evaluateConditionTree } from "./conditionTree";
 
 /** Read the Badge's bold fill, including semantic variants and theme-specific named hues. */
-const badgeColors = new Map<string, TokenRef>();
-for (const [name, variant] of Object.entries(
-  COMPONENT_RULES_TABLE.Badge!.variants,
-)) {
-  const fill = evaluateConditionTree(variant.paint.backgroundColor, {});
-  if (typeof fill === "string" && fill.startsWith("{color."))
-    badgeColors.set(name, fill as TokenRef);
+function readBadgeColors(
+  table: Readonly<ComponentRulesTable>,
+): ReadonlyMap<string, TokenRef> {
+  const colors = new Map<string, TokenRef>();
+  for (const [name, variant] of Object.entries(table.Badge!.variants)) {
+    const fill = evaluateConditionTree(variant.paint.backgroundColor, {});
+    if (typeof fill === "string" && fill.startsWith("{color."))
+      colors.set(name, fill as TokenRef);
+  }
+  return colors;
 }
-export const ganttBadgeColors = [...badgeColors.keys()];
+/** The active set's Badge fills (ADR-345 — a set may change the fill, not the variant names). */
+const badgeColors = derivedFromActiveSet(readBadgeColors);
+/** The Badge's color names — D2 variant choices, the same in every set (V6). */
+export const ganttBadgeColors = [
+  ...readBadgeColors(SPECTRUM2_DESIGN_SYSTEM.table).keys(),
+];
 export const GANTT_DEFAULT_COLOR = "gray";
 export const GANTT_BAR_OPACITY = {
   base: 0.2,
@@ -26,7 +36,7 @@ export function ganttBarColor(
   resolve: (ref: TokenRef) => string,
 ) {
   const name = value || GANTT_DEFAULT_COLOR;
-  const token = badgeColors.get(name);
+  const token = badgeColors().get(name);
   // Collections can already contain literal CSS colors such as #cc0055.
   return token ? resolve(token) : name;
 }

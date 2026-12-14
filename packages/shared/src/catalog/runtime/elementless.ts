@@ -1,5 +1,5 @@
 import { componentTypeSet } from "../../domain/componentTraits";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 
 /**
  * Whether a type is a node RAC renders without an element of its own — MenuTrigger · DialogTrigger ·
@@ -59,7 +59,7 @@ export function catalogElementlessType(
   if (!type) return false;
   if (DOM_ELEMENTLESS_TYPES.has(type)) return true;
   const rule = (
-    COMPONENT_RULES_TABLE as Readonly<
+    activeComponentRulesTable() as Readonly<
       Record<
         string,
         { structure?: { containerStyles?: { display?: unknown } } } | undefined

@@ -28,7 +28,7 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import { componentCatalog } from "../componentCatalog";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { codeExecutionVocabulary } from "./executionVocabulary";
 import { buildCatalogLibrary } from "./library";
 import {
@@ -205,7 +205,7 @@ function textDefinition(
     (type === "Text" && props.elementType?.kind !== "enum")
   )
     throw new Error(`CODE_CATALOG_BINDING_UNSUPPORTED:${type}`);
-  const rule = COMPONENT_RULES_TABLE[type];
+  const rule = activeComponentRulesTable()[type];
   if (!rule || rule.defaultVariant !== "default" || rule.defaultSize !== "M")
     throw new Error(`CODE_CATALOG_RULE_UNSUPPORTED:${type}`);
   const variant = rule.variants.default;
@@ -293,7 +293,7 @@ function buttonDefinition(
         registration.binding.source.component !== "Button"))
   )
     throw new Error("CODE_CATALOG_BUTTON_BINDING_UNSUPPORTED");
-  const rule = COMPONENT_RULES_TABLE[type];
+  const rule = activeComponentRulesTable()[type];
   const accepts: Record<string, ValueType> = {};
   for (const [key, contract] of Object.entries(
     registration.binding.props.accepts,
@@ -618,7 +618,7 @@ function glyphDefinition(
     registration.binding.skiaPrimitive !== "icon_font"
   )
     throw new Error(`CODE_CATALOG_GLYPH_BINDING_UNSUPPORTED:${type}`);
-  const rule = COMPONENT_RULES_TABLE[type];
+  const rule = activeComponentRulesTable()[type];
   const color = paintAt(rule.variants.default?.paint.color);
   if (!color) throw new Error(`CODE_CATALOG_GLYPH_COLOR_MISSING:${type}`);
   const sizes: Record<string, VisualValues> = {};
@@ -672,7 +672,7 @@ function selectValueDefinition(
     registration.binding.source.renderer !== "selectvalue"
   )
     throw new Error("CODE_CATALOG_SELECT_VALUE_BINDING_UNSUPPORTED");
-  const rule = COMPONENT_RULES_TABLE.SelectValue;
+  const rule = activeComponentRulesTable().SelectValue;
   const text = paintAt(rule.variants.default?.paint.color);
   if (!text) throw new Error("CODE_CATALOG_SELECT_VALUE_COLOR_MISSING");
   const sizes: Record<string, VisualValues> = {};
@@ -738,7 +738,7 @@ function withRuleBox(
   tokens: Map<LibraryTokenId, LibraryToken> = new Map(),
 ): LibraryDefinition {
   const definition = withSlotContract(input);
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     definition.name
   ];
   if (!rule || definition.mode === "composite") return definition;
@@ -811,7 +811,7 @@ function withRuleParts(
         ? definition.name
         : undefined);
     if (definition.mode === "composite" || !ruleId) return definition;
-    const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+    const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
       ruleId
     ];
     const sized = !!definition.propChoices?.size;
@@ -1189,7 +1189,7 @@ export async function buildCodeCatalogLibrary(
   for (const definition of sourceDefinitions)
     if (definition.ruleId)
       rules[definition.ruleId] = (
-        COMPONENT_RULES_TABLE as Record<string, ComponentRule>
+        activeComponentRulesTable() as Record<string, ComponentRule>
       )[definition.ruleId];
   // ADR-298 D2: the theme-agnostic scale node values reference (after the rule tokens).
   addLibraryTokenScale(tokens, theme);

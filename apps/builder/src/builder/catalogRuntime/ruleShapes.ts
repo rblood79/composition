@@ -1,6 +1,6 @@
 import { isGanttPart } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
-import { COMPONENT_RULES_TABLE } from "../../../../../packages/shared/src/catalog/generated/componentRulesTable";
+import { activeComponentRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
 import {
   catalogResizableGripRect,
   catalogResizablePillRect,
@@ -1237,9 +1237,12 @@ export function catalogCalendarGridPaintProps(
   node: CatalogConsumerNode,
 ): Record<string, unknown> | undefined {
   const states = (type: string) =>
-    ((COMPONENT_RULES_TABLE as Record<string, { partStateStyles?: unknown }>)[
-      type
-    ]?.partStateStyles ?? {}) as Record<string, Record<string, unknown>>;
+    ((
+      activeComponentRulesTable() as Record<
+        string,
+        { partStateStyles?: unknown }
+      >
+    )[type]?.partStateStyles ?? {}) as Record<string, Record<string, unknown>>;
   // (The rule's state tree at those conditions — the generated sheet's cascade, `rulePaint`'s read.)
   const at = (tree: unknown, conditions: ConditionSet) =>
     evaluateConditionTree(tree as ConditionalValue<unknown>, conditions);

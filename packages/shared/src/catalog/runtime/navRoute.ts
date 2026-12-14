@@ -4,7 +4,7 @@
  * as derived values (`presence.ts`), the DOM as RAC `aria-current` (`navRoute.components.tsx`); the weight
  * is the Link rule's `isCurrent` state value, one place for both.
  */
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import { catalogSideNavRoute, type CatalogSideNavShownRoute } from "./sideNav";
@@ -42,7 +42,8 @@ export function catalogNavLinks(
 /** The Link rule's current weight (its `isCurrent` state value — S2 SideNav's bold current row). */
 export function catalogNavCurrentWeight(): number | undefined {
   const weight = evaluateConditionTree(
-    COMPONENT_RULES_TABLE.Link?.structure?.stateStyles?.fontWeight as never,
+    activeComponentRulesTable().Link?.structure?.stateStyles
+      ?.fontWeight as never,
     { isCurrent: true },
   );
   return weight === undefined ? undefined : Number(weight);

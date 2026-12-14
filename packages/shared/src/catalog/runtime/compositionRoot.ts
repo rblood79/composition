@@ -117,7 +117,7 @@ import {
   catalogLinkOutCardEndInset,
   catalogLinkOutPaddingRight,
 } from "../document/itemLinks";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { SEGMENTED_INDICATOR_BORDER } from "../rule/segmentedControl";
 import { inlineTextContent } from "./inlineText";
 import type { ComponentRule } from "../../types/catalog-style.types";
@@ -1778,7 +1778,7 @@ function segmentRuns(
 /** Rust `NodeStyle` input. It has no `padding`/`gap` shorthand (serde drops unknown keys). */
 /** The width before a StatusLight's label: its dot (rule `indicator.dotSize`) and the row gap. */
 function catalogStatusLightLead(node: CatalogConsumerNode): number {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
     .StatusLight;
   const size =
     rule?.sizes[String(node.props.size ?? rule.defaultSize)] ??
@@ -3913,7 +3913,7 @@ export class CatalogCompositionRoot {
     pageId: EntryId<"page"> | undefined,
   ): CatalogConsumerNode {
     record = this.withSegmentedIndicatorBorder(record, get);
-    const typographyRule = COMPONENT_RULES_TABLE[this.typeOf(record)];
+    const typographyRule = activeComponentRulesTable()[this.typeOf(record)];
     if (typographyRule?.localeTypography) {
       const localeLine = catalogLocaleLineHeight(
         typographyRule,
@@ -5583,7 +5583,7 @@ export class CatalogCompositionRoot {
           if (typeof label.visual.color === "string")
             values.color = label.visual.color;
         } else if (labelPart.field.props.isDisabled === true) {
-          const rule = COMPONENT_RULES_TABLE.Label;
+          const rule = activeComponentRulesTable().Label;
           const color =
             rule &&
             catalogRuleTextColor({
@@ -5766,7 +5766,7 @@ export class CatalogCompositionRoot {
     ) {
       const color = catalogRuleTextColor({
         node: { ...record, derivedProps: derived },
-        rule: COMPONENT_RULES_TABLE.Icon,
+        rule: activeComponentRulesTable().Icon,
         type: "Icon",
         authoredVisual: {},
         theme: this.colorMode,
@@ -5825,9 +5825,9 @@ export class CatalogCompositionRoot {
       return derived;
     const rule =
       inheritedColorOwner || ruleByType
-        ? COMPONENT_RULES_TABLE[this.typeOf(item)]
+        ? activeComponentRulesTable()[this.typeOf(item)]
         : pickerPartOwner
-          ? COMPONENT_RULES_TABLE.Button
+          ? activeComponentRulesTable().Button
           : this.runtime.graph.library.rules.get(item.ruleId!);
     if (!rule) return derived;
     const ownItemDerived = catalogDerivedProps(
@@ -6917,8 +6917,9 @@ export class CatalogCompositionRoot {
     // font the size's control font, as the Tag chip's (S2 Tag `control()`), so those come from the
     // chip's resolved box; the side padding is the control's `edge-to-text` (height × 3/8).
     const size = String(tag.props.size ?? list.props.size ?? "M");
-    const action = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
-      .ActionButton!;
+    const action = (
+      activeComponentRulesTable() as Record<string, ComponentRule>
+    ).ActionButton!;
     const actionSize = action.sizes[size] ?? action.sizes[action.defaultSize!];
     const fontSize = num(tag.visual.fontSize, 14);
     const lineHeight = num(tag.visual.lineHeight, 1.4285714285714286);

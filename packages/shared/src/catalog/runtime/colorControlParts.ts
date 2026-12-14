@@ -5,7 +5,7 @@ import {
   resolveToken,
   type TokenRef,
 } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import {
@@ -123,7 +123,9 @@ export function catalogRacColor(value: unknown): string | undefined {
 
 type RootSelectors = Record<string, { styles?: Record<string, string> }>;
 function rootSelectors(type: string): RootSelectors {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, unknown>)[type] as
+  const rule = (activeComponentRulesTable() as Record<string, unknown>)[
+    type
+  ] as
     | { structure?: { composition?: { rootSelectors?: RootSelectors } } }
     | undefined;
   return rule?.structure?.composition?.rootSelectors ?? {};
@@ -137,8 +139,9 @@ function disabledStyles(
   if (!partClass) {
     // (the control's own box — its state tree, ADR-297 Phase 3c)
     const background = evaluateConditionTree(
-      (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[controlType]
-        ?.structure?.stateStyles?.background,
+      (activeComponentRulesTable() as Record<string, ComponentRule>)[
+        controlType
+      ]?.structure?.stateStyles?.background,
       { isDisabled: true },
     );
     return background === undefined
@@ -170,7 +173,7 @@ function disabledColor(
 function sliderTrackDisabledOpacity(): number | undefined {
   const opacity = Number(
     evaluateConditionTree(
-      (COMPONENT_RULES_TABLE as Record<string, ComponentRule>).SliderTrack
+      (activeComponentRulesTable() as Record<string, ComponentRule>).SliderTrack
         ?.structure?.stateStyles?.opacity,
       { isDisabled: true },
     ),
@@ -374,7 +377,7 @@ export function catalogColorThumbRing(): Omit<
   size: number;
 } {
   const styles = (
-    (COMPONENT_RULES_TABLE as Record<string, unknown>).ColorThumb as {
+    (activeComponentRulesTable() as Record<string, unknown>).ColorThumb as {
       structure?: {
         composition?: { containerStyles?: Record<string, string> };
       };

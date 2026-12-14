@@ -8,11 +8,12 @@
  */
 import { resolveToken, type TokenRef } from "@composition/rendering";
 import { catalogTokenSegments } from "../document/tokenFieldValue";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
+import type { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import { catalogLengthPx } from "./lengthPx";
 
-type TokenSize = keyof typeof COMPONENT_RULES_TABLE.Token.sizes;
+type TokenSize = keyof (typeof COMPONENT_RULES_TABLE)["Token"]["sizes"];
 
 /** The `[start, end)` ranges of a TokenInput text's tokens (the segments RAC renders as `Token`). */
 export function catalogTokenRanges(
@@ -29,10 +30,10 @@ export function catalogTokenRanges(
 }
 
 function sizeOf(size: unknown) {
-  const sizes = COMPONENT_RULES_TABLE.Token.sizes;
+  const sizes = activeComponentRulesTable().Token.sizes;
   return (
     sizes[(typeof size === "string" ? size : "") as TokenSize] ??
-    sizes[COMPONENT_RULES_TABLE.Token.defaultSize as TokenSize]
+    sizes[activeComponentRulesTable().Token.defaultSize as TokenSize]
   );
 }
 
@@ -73,7 +74,7 @@ export function catalogTokenChip(
   theme: "light" | "dark",
 ): CatalogTokenChip {
   const step = sizeOf(size);
-  const rule = COMPONENT_RULES_TABLE.Token;
+  const rule = activeComponentRulesTable().Token;
   const paint = rule.variants.default.paint;
   const conditions = {
     isDisabled: state.isDisabled === true,

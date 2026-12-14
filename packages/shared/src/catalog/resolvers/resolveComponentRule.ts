@@ -13,7 +13,10 @@ import type {
   ComponentRule,
   ComponentRulesTable,
 } from "../../types/catalog-style.types";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import {
+  activeComponentRulesTable,
+  derivedFromActiveSet,
+} from "../designSystem/active";
 
 /**
  * 컴포넌트 type → 시각 규칙. 문서 override(doc.componentRules) 우선, build-time 기본 fallback.
@@ -23,15 +26,15 @@ export function resolveComponentRule(
   type: string,
   doc?: { componentRules?: ComponentRulesTable } | null,
 ): ComponentRule | undefined {
-  return doc?.componentRules?.[type] ?? COMPONENT_RULES_TABLE[type];
+  return doc?.componentRules?.[type] ?? activeComponentRulesTable()[type];
 }
 
-/** lowercase type → PascalCase table key 역인덱스. */
-const LOWERCASE_RULE_KEY: ReadonlyMap<string, string> = (() => {
+/** lowercase type → PascalCase table key 역인덱스 (활성 한 벌의 표 — ADR-345). */
+const lowercaseRuleKey = derivedFromActiveSet((table) => {
   const m = new Map<string, string>();
-  for (const k of Object.keys(COMPONENT_RULES_TABLE)) m.set(k.toLowerCase(), k);
-  return m;
-})();
+  for (const k of Object.keys(table)) m.set(k.toLowerCase(), k);
+  return m as ReadonlyMap<string, string>;
+});
 
 /**
  * ADR-923 r22m1 — lowercase 태그(`element.type.toLowerCase()`)도 받는 rule 조회.
@@ -47,13 +50,13 @@ export function resolveComponentRuleByTag(
 ): ComponentRule | undefined {
   const direct = resolveComponentRule(typeOrTag, doc);
   if (direct !== undefined) return direct;
-  const key = LOWERCASE_RULE_KEY.get(typeOrTag.toLowerCase());
+  const key = lowercaseRuleKey().get(typeOrTag.toLowerCase());
   return key === undefined ? undefined : resolveComponentRule(key, doc);
 }
 
-/** build-time 생성 테이블 직접 노출 (테스트 / 전수 검증용). */
+/** 활성 한 벌의 rule 표 (테스트 / 전수 검증용 — ADR-345 Phase 1 은 기본 한 벌의 생성 표 그대로). */
 export function getComponentRulesTable(): ComponentRulesTable {
-  return COMPONENT_RULES_TABLE;
+  return activeComponentRulesTable();
 }
 
 /**
@@ -66,7 +69,7 @@ export function getComponentRulesTable(): ComponentRulesTable {
  * 신규 button-base 컴포넌트는 테이블 선언 1곳으로 세 소비자에 동시 반영된다.
  */
 export function usesButtonBaseUtility(type: string): boolean {
-  const structure = COMPONENT_RULES_TABLE[type]?.structure;
+  const structure = activeComponentRulesTable()[type]?.structure;
   return structure?.buttonBase === true;
 }
 
@@ -83,5 +86,5 @@ export function usesButtonBaseUtility(type: string): boolean {
 export function resolveStaticComponentRule(
   type: string,
 ): ComponentRule | undefined {
-  return COMPONENT_RULES_TABLE[type];
+  return activeComponentRulesTable()[type];
 }

@@ -204,7 +204,7 @@ import {
 } from "./sideNav";
 import { CATALOG_INHERITED_RECEIVERS } from "./providerContexts";
 import { RAC_SLOT_PROVIDERS } from "../generated/racSlotProviders";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import { catalogBoxModel } from "./boxModel";
 import {
@@ -722,7 +722,8 @@ function catalogCardCheckboxCard(
  * quiet card (S2 `--card-padding-x/y`).
  */
 function catalogCardSpacing(card: CatalogConsumerNode): number | undefined {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>).Card;
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+    .Card;
   const size = String(card.props.size ?? "M");
   const density = String(card.props.density ?? "regular");
   const variants = (
@@ -821,8 +822,8 @@ export function catalogCardSection(
     // (S2 quiet: the card does not clip — the preview takes the card's corner, its size's radius.)
     if (card.props.variant === "quiet") {
       const radius = (
-        (COMPONENT_RULES_TABLE as Record<string, ComponentRule>).Card?.sizes as
-          Record<string, { borderRadius?: unknown }> | undefined
+        (activeComponentRulesTable() as Record<string, ComponentRule>).Card
+          ?.sizes as Record<string, { borderRadius?: unknown }> | undefined
       )?.[String(card.props.size ?? "M")]?.borderRadius;
       const name = /^\{radius\.([a-z]+)\}$/.exec(String(radius))?.[1];
       if (name) return { ...out, cardRadius: name };
@@ -849,8 +850,9 @@ function catalogCardThumbnailSize(card: CatalogConsumerNode): {
   px: number;
   ref?: string;
 } {
-  const composition = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
-    .Card?.structure?.composition as
+  const composition = (
+    activeComponentRulesTable() as Record<string, ComponentRule>
+  ).Card?.structure?.composition as
     | { sizeSelectors?: Record<string, Record<string, Record<string, string>>> }
     | undefined;
   const side =
@@ -2260,7 +2262,8 @@ export function catalogTreeChevronBox(level: number): {
 const treeChevronIcon = (): number =>
   Number(
     resolveToken(
-      COMPONENT_RULES_TABLE.Button!.sizes.S!.iconSize as unknown as TokenRef,
+      activeComponentRulesTable().Button!.sizes.S!
+        .iconSize as unknown as TokenRef,
     ),
   );
 
@@ -5817,7 +5820,7 @@ export function catalogFieldLabelRowColor(
   //  `FieldLabel isDisabled` — keeps it: `catalogToggleButtonGlyphOwner`, 2026-11-18.)
   if (catalogToggleButtonGlyphOwner(node, get, typeOf)) return undefined;
   const color = (
-    COMPONENT_RULES_TABLE.FieldLabel?.structure?.composition as
+    activeComponentRulesTable().FieldLabel?.structure?.composition as
       { staticSelectors?: Record<string, Record<string, string>> } | undefined
   )?.staticSelectors?.[".react-aria-Label"]?.color;
   return color ? (cssVarToTokenRef(color) ?? color) : undefined;
@@ -5836,7 +5839,7 @@ export function catalogListBoxDescriptionColor(
   disabled = false,
 ): string | undefined {
   const scopes = (
-    COMPONENT_RULES_TABLE.ListBox?.structure?.composition as
+    activeComponentRulesTable().ListBox?.structure?.composition as
       | {
           rootSelectors?: Record<
             string,

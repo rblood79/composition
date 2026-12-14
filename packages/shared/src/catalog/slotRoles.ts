@@ -20,7 +20,7 @@
 
 import { resolveToken } from "@composition/rendering";
 
-import { COMPONENT_RULES_TABLE } from "./generated/componentRulesTable";
+import { activeComponentRulesTable } from "./designSystem/active";
 
 /** slot 이름 공용 vocabulary — additive string union (확장 비용 상수 1줄, ADR-148 R5). */
 export const SLOT_ROLES = [
@@ -121,8 +121,7 @@ function resolveSlotChildSizeFontSize(child: unknown): number | undefined {
   if (typeof type !== "string" || !isRecord(props)) return undefined;
   const size = props.size;
   if (typeof size !== "string") return undefined;
-  const rule =
-    COMPONENT_RULES_TABLE[type as keyof typeof COMPONENT_RULES_TABLE];
+  const rule = activeComponentRulesTable()[type];
   const sizes = isRecord(rule) ? rule.sizes : undefined;
   const sizeEntry = isRecord(sizes) ? sizes[size] : undefined;
   const fontSize = isRecord(sizeEntry) ? sizeEntry.fontSize : undefined;
@@ -334,7 +333,7 @@ export function resolveItemTemplateRowBoxStyle(
   sizeName: string | undefined,
 ): Record<string, unknown> {
   const sizes = (
-    COMPONENT_RULES_TABLE as unknown as Record<
+    activeComponentRulesTable() as unknown as Record<
       string,
       { defaultSize?: string; sizes?: Record<string, { height?: unknown }> }
     >

@@ -4,7 +4,7 @@ import {
   s2ControlPaddingY,
   type TokenRef,
 } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { PICKER_INVALID_ICON } from "../document/pickerTrigger";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type { CatalogConsumerNode } from "./compositionRoot";
@@ -132,7 +132,8 @@ const px = (value: unknown, theme: "light" | "dark" = "light"): number => {
 
 /** The Input rule's box values at a size (its sheet's `.react-aria-FieldBox[data-size]` too). */
 function inputBox(size: unknown) {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>).Input;
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+    .Input;
   const sizes = rule.sizes as Record<string, Record<string, unknown>>;
   const spec = sizes[String(size)] ?? sizes[rule.defaultSize ?? "M"] ?? {};
   const fontSize = px(spec.fontSize);

@@ -1,5 +1,8 @@
 import { resolveToken, type TokenRef } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import {
+  activeComponentRulesTable,
+  derivedFromActiveSet,
+} from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import { resolveStaticItemKey } from "../slotRoles";
 import type { CatalogConsumerNode } from "./compositionRoot";
@@ -319,16 +322,17 @@ export function catalogSideNavDerived(
 }
 
 /** The S2 SideNav rules the Canvas reads (`structure` · state trees). */
-const RULES = COMPONENT_RULES_TABLE as unknown as Record<
-  string,
-  | {
-      structure?: {
-        containerStyles?: Record<string, unknown>;
-        stateStyles?: Record<string, unknown>;
-      };
-    }
-  | undefined
->;
+const rules = () =>
+  activeComponentRulesTable() as unknown as Record<
+    string,
+    | {
+        structure?: {
+          containerStyles?: Record<string, unknown>;
+          stateStyles?: Record<string, unknown>;
+        };
+      }
+    | undefined
+  >;
 
 /**
  * The Canvas layout a SideNav part takes from its place (the DOM's inline style · selectors): a
@@ -347,7 +351,7 @@ export function catalogSideNavPartLayout(
       ? {
           width: `${length(
             evaluateConditionTree(
-              RULES.SideNavPanel?.structure?.stateStyles?.width as never,
+              rules().SideNavPanel?.structure?.stateStyles?.width as never,
               { isCollapsed: true },
             ),
           )}px`,
@@ -356,8 +360,10 @@ export function catalogSideNavPartLayout(
   if (type === "SideNavItemContent") {
     const item = get(node.parentId);
     if (!item || typeOf(item) !== ITEM) return undefined;
-    const row = RULES.SideNavItemContent?.structure;
-    const indent = length(RULES.SideNav?.structure?.containerStyles?.["--indent"]);
+    const row = rules().SideNavItemContent?.structure;
+    const indent = length(
+      rules().SideNav?.structure?.containerStyles?.["--indent"],
+    );
     const level = catalogSideNavItemLevel(item, get, typeOf);
     return {
       paddingLeft: `${length(row?.containerStyles?.paddingLeft) + (level - 1) * indent}px`,
@@ -381,7 +387,7 @@ export function catalogSideNavPartLayout(
       !/^-?\d*\.?\d+px$/.test(String(written).trim())
     )
       return undefined;
-    const nav = RULES.SideNav as
+    const nav = rules().SideNav as
       | {
           structure?: {
             containerStyles?: Record<string, unknown>;
@@ -405,7 +411,7 @@ export function catalogSideNavPartLayout(
   // The row's nodes (S2 `treeIcon` · `treeContent` · `expandButton`): the DOM row's declarations
   //  (`SideNavItem` rule — RAC's gridcell is `display: contents`), the Canvas row being the content.
   const rowPart = (selector: string) =>
-    rowItemOf(node, get, typeOf) && engineStyle(ROW_PARTS[selector]);
+    rowItemOf(node, get, typeOf) && engineStyle(rowParts()[selector]);
   if (type === "Button" && node.props.slot === "chevron")
     return rowPart(CHEVRON) || undefined;
   if (type === "Icon" && !catalogSideNavChevronGlyphItem(node, get, typeOf)) {
@@ -443,22 +449,25 @@ function length(value: unknown): number {
 /** A collapsed panel's value for a part (the SideNavPanel rule's `partStateStyles` — the DOM's too). */
 function collapsedPart(selector: string, key: string): string {
   const states = (
-    COMPONENT_RULES_TABLE.SideNavPanel as unknown as {
+    activeComponentRulesTable().SideNavPanel as unknown as {
       partStateStyles: Record<string, Record<string, unknown>>;
     }
   ).partStateStyles[selector]?.[key];
   return String(evaluateConditionTree(states as never, { isCollapsed: true }));
 }
-/** The SideNavItem rule's row-part declarations (its DOM `rootSelectors`). */
-const ROW_PARTS = (
-  COMPONENT_RULES_TABLE.SideNavItem as unknown as {
-    structure: {
-      composition: {
-        rootSelectors: Record<string, { styles: Record<string, string> }>;
-      };
-    };
-  }
-).structure.composition.rootSelectors;
+/** The SideNavItem rule's row-part declarations (its DOM `rootSelectors`) — the active set's. */
+const rowParts = derivedFromActiveSet(
+  (table) =>
+    (
+      table.SideNavItem as unknown as {
+        structure: {
+          composition: {
+            rootSelectors: Record<string, { styles: Record<string, string> }>;
+          };
+        };
+      }
+    ).structure.composition.rootSelectors,
+);
 /** CSS declarations as engine layout keys (a row part's box — `margin-inline-end` is ltr's right). */
 function engineStyle(
   block: { styles: Record<string, string> } | undefined,
@@ -506,7 +515,7 @@ const ENGINE_KEYS = new Set([
 /** A current row's weight (the SideNavItem rule's `isCurrent` weight — S2 bold). */
 export function catalogSideNavCurrentWeight(): number | undefined {
   const weight = evaluateConditionTree(
-    RULES.SideNavItem?.structure?.stateStyles?.fontWeight as never,
+    rules().SideNavItem?.structure?.stateStyles?.fontWeight as never,
     { isCurrent: true },
   );
   return weight === undefined ? undefined : Number(weight);
@@ -596,7 +605,7 @@ export function catalogSideNavIndicator(
 ): { x: number; width: number; height: number; color: string } | undefined {
   const derived = row.derivedProps;
   if (derived?._sideNavCurrent !== true) return undefined;
-  const rule = COMPONENT_RULES_TABLE.SideNavItem as unknown as {
+  const rule = activeComponentRulesTable().SideNavItem as unknown as {
     structure: {
       composition: {
         rootSelectors: Record<string, { styles: Record<string, string> }>;
@@ -613,7 +622,9 @@ export function catalogSideNavIndicator(
     box["inset-inline-start"] ?? "",
   );
   // (S2 sizing numbers — length refs: their desktop numbers, as the row's.)
-  const indent = length(RULES.SideNav?.structure?.containerStyles?.["--indent"]);
+  const indent = length(
+    rules().SideNav?.structure?.containerStyles?.["--indent"],
+  );
   const level = Number(derived._sideNavLevel ?? 1);
   return {
     x: (level - 1) * indent + px(start?.[1]),

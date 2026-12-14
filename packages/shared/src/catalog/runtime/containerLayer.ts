@@ -12,7 +12,10 @@
  * 자식의 `var(--container-bg, …)` 가 CSS 상속으로 읽는다.
  */
 import { tokenToCSSVar, type TokenRef } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import {
+  activeComponentRulesTable,
+  activeDesignSystemKey,
+} from "../designSystem/active";
 import { evaluatePaint } from "../rule/rulePaintTree";
 import {
   catalogPaintConditions,
@@ -44,7 +47,9 @@ const LAYER_OF_REF: ReadonlyMap<string, CatalogLayerRole> = new Map(
 type ContainerNode = Pick<CatalogConsumerNode, "props" | "fills" | "ruleId"> &
   Partial<Pick<CatalogConsumerNode, "derivedProps">>;
 
-const RULES = COMPONENT_RULES_TABLE as Readonly<Record<string, ComponentRule>>;
+/** The active set's rules (ADR-345 — read at call time, not module load). */
+const rules = (): Readonly<Record<string, ComponentRule>> =>
+  activeComponentRulesTable() as Readonly<Record<string, ComponentRule>>;
 
 /**
  * The background layer a node gives its children, else undefined (not a container — its children
@@ -64,7 +69,7 @@ export function catalogContainerLayerOf(
     return ref ? LAYER_OF_REF.get(ref) : undefined;
   }
   if (!node.ruleId || !catalogLayerRules().has(node.ruleId)) return undefined;
-  const rule = RULES[node.ruleId];
+  const rule = rules()[node.ruleId];
   // (its resting paint — the same conditions as `resolveCatalogPaint`: a selected Card's
   //  accent-subtle · an emphasized ActionBar's neutral is no layer)
   const props = node.derivedProps
@@ -108,15 +113,17 @@ const mentions =
   };
 
 let layerRules: ReadonlySet<string> | undefined;
+let layerRulesKey: string | undefined;
 /** Rules whose some variant's background tree names a layer token — the only rule-backed containers. */
 function catalogLayerRules(): ReadonlySet<string> {
-  if (!layerRules) {
+  const key = activeDesignSystemKey();
+  if (!layerRules || layerRulesKey !== key) {
     // Rule data is stable during this synchronous scan. A failed scan keeps no partial memo.
     const mentionsLayer = mentions(
       (value) => typeof value === "string" && LAYER_OF_REF.has(value),
     );
     layerRules = new Set(
-      Object.entries(RULES)
+      Object.entries(rules())
         .filter(([, rule]) =>
           Object.values(rule.variants ?? {}).some((variant) =>
             mentionsLayer(variant?.paint?.backgroundColor),
@@ -124,22 +131,26 @@ function catalogLayerRules(): ReadonlySet<string> {
         )
         .map(([type]) => type),
     );
+    layerRulesKey = key;
   }
   return layerRules;
 }
 
 let readers: ReadonlySet<string> | undefined;
+let readersKey: string | undefined;
 /** Rules that read `{color.container}` — the records the Canvas derives `_containerLayer` for. */
 export function catalogContainerReaders(): ReadonlySet<string> {
-  if (!readers) {
+  const key = activeDesignSystemKey();
+  if (!readers || readersKey !== key) {
     const mentionsContainer = mentions(
       (value) => value === CATALOG_CONTAINER_TOKEN,
     );
     readers = new Set(
-      Object.entries(RULES)
+      Object.entries(rules())
         .filter(([, rule]) => mentionsContainer(rule))
         .map(([type]) => type),
     );
+    readersKey = key;
   }
   return readers;
 }

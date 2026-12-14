@@ -41,12 +41,18 @@ export function radiusScaleFactor(scale: string): number {
   return SCALE_FACTORS[scale as RadiusScale] ?? 1;
 }
 
-export function resolveRadiusTokens(scale: string): Record<string, number> {
+/**
+ * ADR-345 Phase 1: `base` = the design system set's radius table (the snapshot passes
+ * `tokens.radius`) — the preset scales the set's values, not a second copy of the default's.
+ */
+export function resolveRadiusTokens(
+  scale: string,
+  base: Readonly<Record<string, number>> = RADIUS_BASE_PX,
+): Record<string, number> {
   const factor = radiusScaleFactor(scale);
   const out: Record<string, number> = {};
-  for (const [key, base] of Object.entries(RADIUS_BASE_PX)) {
-    out[key] =
-      key === "none" || key === "full" ? base : Math.round(base * factor);
+  for (const [key, px] of Object.entries(base)) {
+    out[key] = key === "none" || key === "full" ? px : Math.round(px * factor);
   }
   return out;
 }

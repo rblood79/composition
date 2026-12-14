@@ -36,18 +36,13 @@ import { BASE_TYPOGRAPHY_TOKEN_KEYS } from "../../theme/themesCollection";
 import {
   catalogTokenVarName,
   colorTokenCssValue,
-  borderWidth as borderWidthSeed,
   darkColors,
-  darkShadows,
   lightColors,
-  lightShadows,
-  radius as radiusSeed,
   S2_DEVICE,
   SPECTRUM_DEFAULT_LADDERS,
   s2ControlHeights,
   s2SizeTokens,
   s2TypographyTokens,
-  typography as typographySeed,
   type S2Device,
   STATIC_OVERLAY_TOKEN_KEYS,
 } from "@composition/rendering";
@@ -61,6 +56,8 @@ import { adaptiveContrastWarnings } from "./adaptiveContrast";
 import { ADAPTIVE_DEFAULT_SEED } from "./adaptiveDefaultSeed.generated";
 import { hexToOklch, normalizeThemeRgbHex } from "./oklchToHex";
 import type { NeutralPreset } from "./neutralToSkiaColors";
+import { activeDesignSystem } from "../designSystem/active";
+import type { ActiveDesignSystem } from "../designSystem/types";
 import { resolveRadiusTokens } from "./radiusScaleToSkia";
 import {
   THEME_LADDERS_PENDING,
@@ -121,6 +118,11 @@ export interface ResolvedThemeSnapshot {
   colors: { light: Record<string, string>; dark: Record<string, string> };
   typography: Record<string, number | string>;
   radius: Record<string, number>;
+  /**
+   * ADR-345 Phase 1 — `{spacing.*}` (px) from the design system set. The DOM writes it as rem at a 16px
+   * root (`--spacing-*`) like S2 (`pxToRem`), so a theme's base font size scales it there.
+   */
+  spacing: Record<string, number>;
   /** Seed와 같은 명시 값도 locale 기본값보다 우선하도록 provenance를 보존한다. */
   explicitTypography: Readonly<Record<string, number | string>>;
   /** ADR-227 Phase 3 — border 폭 (px): `{border.width.none|thin|thick}` 의 값. Skia 맵 · DOM `--border-width-*`. */
@@ -154,21 +156,53 @@ const SEED_LIGHT_COLORS: Readonly<Record<string, string>> = {
 const SEED_DARK_COLORS: Readonly<Record<string, string>> = {
   ...(darkColors as unknown as Record<string, string>),
 };
-const SEED_TYPOGRAPHY: Readonly<Record<string, number | string>> = {
-  ...(typographySeed as unknown as Record<string, number | string>),
-};
-const SEED_RADIUS: Readonly<Record<string, number>> = {
-  ...(radiusSeed as unknown as Record<string, number>),
-};
-const SEED_BORDER: Readonly<Record<string, number>> = {
-  ...(borderWidthSeed as unknown as Record<string, number>),
-};
-const SEED_LIGHT_SHADOWS: Readonly<Record<string, string>> = {
-  ...(lightShadows as unknown as Record<string, string>),
-};
-const SEED_DARK_SHADOWS: Readonly<Record<string, string>> = {
-  ...(darkShadows as unknown as Record<string, string>),
-};
+/**
+ * ADR-345 Phase 1 — the theme seed's dimension tables come from the design system set's `tokens`
+ * (the default set = the S2 values the code holds). Colors stay the theme's (accent · tone).
+ */
+interface DesignSystemSeed {
+  typography: Readonly<Record<string, number | string>>;
+  radius: Readonly<Record<string, number>>;
+  border: Readonly<Record<string, number>>;
+  lightShadows: Readonly<Record<string, string>>;
+  darkShadows: Readonly<Record<string, string>>;
+  device: Record<
+    S2Device,
+    { readonly scale: number; readonly fontBase: number }
+  >;
+  sizeBase: Parameters<typeof s2SizeTokens>[1];
+  typographyScale: { ratio: number; steps: Readonly<Record<string, number>> };
+}
+const designSystemSeeds = new WeakMap<ActiveDesignSystem, DesignSystemSeed>();
+function designSystemSeed(set: ActiveDesignSystem): DesignSystemSeed {
+  let seed = designSystemSeeds.get(set);
+  if (!seed) {
+    const { tokens } = set;
+    const { base, ratio, steps } = tokens.typography;
+    seed = {
+      typography: s2TypographyTokens(base, ratio, steps) as unknown as Record<
+        string,
+        number
+      >,
+      radius: tokens.radius,
+      border: tokens.borderWidth,
+      lightShadows: tokens.shadows.light,
+      darkShadows: tokens.shadows.dark,
+      device: {
+        desktop: { scale: S2_DEVICE.desktop.scale, fontBase: base },
+        // (a set without a touch set takes S2's — ADR-345 user decision 2, 2026-12-14)
+        touch: tokens.devices?.touch ?? S2_DEVICE.touch,
+      },
+      sizeBase: {
+        controlHeight: tokens.controlHeight,
+        iconSize: tokens.iconSize,
+      },
+      typographyScale: { ratio, steps },
+    };
+    designSystemSeeds.set(set, seed);
+  }
+  return seed;
+}
 
 /** focus 축 — DOM 변수와 ActionButton·ToggleButton Canvas outline이 함께 읽는다. */
 const FOCUS_TOKEN_TO_VAR: Readonly<
@@ -237,9 +271,16 @@ function toPxOrRatio(
 
 export function resolveThemeSnapshot(
   theme: ThemeDefinition,
-  options: { rootTokens?: TokensSnapshot; baseTypographySeed: BaseTypography },
+  options: {
+    rootTokens?: TokensSnapshot;
+    baseTypographySeed: BaseTypography;
+    /** ADR-345 — the design system set the seed starts from (default: the active set). */
+    designSystem?: ActiveDesignSystem;
+  },
 ): ResolvedThemeSnapshot {
   const warnings: string[] = [];
+  const set = options.designSystem ?? activeDesignSystem();
+  const seed = designSystemSeed(set);
   const preset = theme.preset;
   // root user-defined 는 테마 무관 fallback — 테마 델타가 같은 키를 덮는다.
   const delta: TokensSnapshot = {
@@ -301,14 +342,17 @@ export function resolveThemeSnapshot(
     ...SEED_DARK_COLORS,
     ...generated?.dark,
   };
-  const typography: Record<string, number | string> = { ...SEED_TYPOGRAPHY };
+  const typography: Record<string, number | string> = { ...seed.typography };
   const radius: Record<string, number> = {
-    ...SEED_RADIUS,
-    ...resolveRadiusTokens(preset.radiusScale),
+    ...seed.radius,
+    ...resolveRadiusTokens(preset.radiusScale, seed.radius),
   };
-  const border: Record<string, number> = { ...SEED_BORDER };
-  const lightShadow: Record<string, string> = { ...SEED_LIGHT_SHADOWS };
-  const darkShadow: Record<string, string> = { ...SEED_DARK_SHADOWS };
+  const border: Record<string, number> = { ...seed.border };
+  const spacing: Record<string, number> = {
+    ...set.tokens.spacing,
+  };
+  const lightShadow: Record<string, string> = { ...seed.lightShadows };
+  const darkShadow: Record<string, string> = { ...seed.darkShadows };
   const base: BaseTypography = { ...options.baseTypographySeed };
 
   // ── DOM 한 벌 (seed) ──
@@ -346,6 +390,9 @@ export function resolveThemeSnapshot(
   }
   for (const [key, px] of Object.entries(border))
     both(`--border-width-${key}`, `${px}px`);
+  // ADR-345 Phase 1: rem at a 16px root — the same values `theme/shared-tokens.css` states.
+  for (const [key, px] of Object.entries(spacing))
+    both(`--spacing-${key}`, px === 0 ? "0" : `${px / 16}rem`);
 
   // ── 명시 델타 ──
   const explicitColorKeys = new Set<string>();
@@ -476,14 +523,20 @@ export function resolveThemeSnapshot(
   //   터치 벌에 같이 싣는다 — Preview · Publish root 의 그 이름은 사용자 컴포넌트 값이다 (Decision 8).
   const device = {
     desktop: {
-      ...S2_DEVICE.desktop,
+      ...seed.device.desktop,
       typography,
-      controlHeight: s2ControlHeights(S2_DEVICE.desktop.scale),
+      controlHeight: s2ControlHeights(
+        seed.device.desktop.scale,
+        seed.sizeBase?.controlHeight,
+      ),
     },
     touch: {
-      ...S2_DEVICE.touch,
-      typography: touchTypography({ ...explicitTypography, sans }),
-      controlHeight: s2ControlHeights(S2_DEVICE.touch.scale),
+      ...seed.device.touch,
+      typography: touchTypography(seed, { ...explicitTypography, sans }),
+      controlHeight: s2ControlHeights(
+        seed.device.touch.scale,
+        seed.sizeBase?.controlHeight,
+      ),
     },
   } satisfies Record<S2Device, ResolvedDeviceTokens>;
   for (const [key, px] of Object.entries(radius))
@@ -504,7 +557,9 @@ export function resolveThemeSnapshot(
     // ADR-295 Phase 3b · 3c-2: the rest of the size map (`{size.icon.<S>}` · `{size.height-sm.<S>}` ·
     //   `{size.field-button.<S>}` · `{size.bar.min-width}`) — `tokenToCSSVar`'s name for each key.
     //   (Phase 3c-3: `{size.device.touch}` is a unitless flag — a relative length's coefficient factor.)
-    for (const [key, px] of Object.entries(s2SizeTokens(tokens.scale)))
+    for (const [key, px] of Object.entries(
+      s2SizeTokens(tokens.scale, seed.sizeBase),
+    ))
       if (!key.startsWith("height."))
         emit(
           `--catalog-token-size-${key.replace(/\./g, "-")}`,
@@ -567,11 +622,12 @@ export function resolveThemeSnapshot(
     colors: { light, dark },
     typography,
     radius,
+    spacing,
     explicitTypography,
     border,
     shadows: { light: lightShadow, dark: darkShadow },
     base,
-    size: s2SizeTokens(S2_DEVICE.desktop.scale),
+    size: s2SizeTokens(seed.device.desktop.scale, seed.sizeBase),
     device,
     touchCssVars,
     cssVars,
@@ -644,17 +700,20 @@ function explicitAdaptiveInputs(
  * 단계 관계를 유지 — 명시 14 가 터치에서 그대로면 seed 의 base 18 보다 작아진다), 명시 행간 · 글꼴은 그대로.
  */
 function touchTypography(
+  seed: DesignSystemSeed,
   explicit: Readonly<Record<string, number | string>>,
 ): Record<string, number | string> {
+  const { ratio: stepRatio, steps } = seed.typographyScale;
   const out: Record<string, number | string> = {
-    ...(s2TypographyTokens(S2_DEVICE.touch.fontBase) as unknown as Record<
-      string,
-      number
-    >),
+    ...(s2TypographyTokens(
+      seed.device.touch.fontBase,
+      stepRatio,
+      steps,
+    ) as unknown as Record<string, number>),
   };
-  for (const key of Object.keys(SEED_TYPOGRAPHY))
-    if (!(key in out)) out[key] = SEED_TYPOGRAPHY[key]!;
-  const ratio = S2_DEVICE.touch.fontBase / S2_DEVICE.desktop.fontBase;
+  for (const key of Object.keys(seed.typography))
+    if (!(key in out)) out[key] = seed.typography[key]!;
+  const ratio = seed.device.touch.fontBase / seed.device.desktop.fontBase;
   for (const [key, value] of Object.entries(explicit))
     out[key] =
       typeof value === "number" && !key.endsWith("--line-height")
@@ -673,7 +732,10 @@ export function touchThemeSnapshot(
   return {
     ...snapshot,
     typography: snapshot.device.touch.typography,
-    size: s2SizeTokens(S2_DEVICE.touch.scale),
+    size: s2SizeTokens(
+      snapshot.device.touch.scale,
+      designSystemSeed(activeDesignSystem()).sizeBase,
+    ),
   };
 }
 

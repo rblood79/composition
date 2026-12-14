@@ -21,7 +21,7 @@ import {
   scaledLengthRef,
   type TokenRef,
 } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { paintAt } from "../rule/rulePaintTree";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type { CompiledPartRule } from "./rulePartRules";
@@ -47,10 +47,11 @@ export interface ManualBoxRule {
 /** `TabsIndicator.css` `.react-aria-Tab .react-aria-SelectionIndicator` thickness (every size). */
 const TAB_INDICATOR = 2;
 /** `TagGroup.css` `.react-aria-Tag[data-allows-removing] { padding-right: var(--spacing-xs) }`. */
-const TAG_REMOVE_PADDING_RIGHT = 4;
+const tagRemovePaddingRight = () => space("xs");
 
 const sizesOf = (type: string) =>
-  (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[type]?.sizes ?? {};
+  (activeComponentRulesTable() as Record<string, ComponentRule>)[type]?.sizes ??
+  {};
 
 /**
  * ADR-256 Phase 9 — a calendar header's nav Button side · heading font (`CalendarCommon.css`). The
@@ -67,7 +68,7 @@ const CALENDAR_HEADER = { nav: 30, font: "text-sm", triggerInset: 8 } as const;
  */
 const calendarMonthWidth = (): number | undefined => {
   const icon = px(sizesOf("CalendarGrid").M?.iconSize);
-  return icon === undefined ? undefined : 7 * (icon + 4 + 4);
+  return icon === undefined ? undefined : 7 * (icon + 4 + 2 * space("2xs"));
 };
 
 /** RAC reference header gap (Calendar.md 「Month and year pickers」 `gap: 4`) — `CalendarCommon.css`. */
@@ -104,6 +105,16 @@ const px = (value: unknown): number | undefined => {
 const textPx = (name: string): number | undefined => {
   const resolved = resolveToken(`{typography.${name}}` as TokenRef);
   return typeof resolved === "number" ? resolved : undefined;
+};
+/**
+ * ADR-345 Phase 1 — a `{spacing.*}` step in px, read when the library is built (the installed table —
+ * the active design system set's). The manual sheets state the same step as `var(--spacing-*)`.
+ */
+const space = (name: string): number => {
+  const resolved = resolveToken(`{spacing.${name}}` as TokenRef);
+  if (typeof resolved !== "number")
+    throw new Error(`manualBoxRules: no {spacing.${name}}`);
+  return resolved;
 };
 /**
  * ADR-295 Phase 2 — a part's font size as written: the typography token ref (the library makes it a
@@ -153,7 +164,7 @@ const ownerTextParts = (
  * height the item rule does not declare is the root's inherited 1.5 (`:root { line-height: 1.5 }`).
  */
 const itemLabelFontParts = (itemType: string): CompiledPartRule[] => {
-  const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)[
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     itemType
   ];
   const weight =
@@ -223,7 +234,8 @@ const groupItemIndicatorParts = (
   );
 /** The Link sheet's default-size unitless `line-height` (a Breadcrumb crumb's text line box). */
 const linkLineHeightRatio = (): number | undefined => {
-  const link = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>).Link;
+  const link = (activeComponentRulesTable() as Record<string, ComponentRule>)
+    .Link;
   const size = link?.defaultSize ? link.sizes[link.defaultSize] : undefined;
   const fontSize = px(size?.fontSize);
   const lineHeight = px(size?.lineHeight);
@@ -281,7 +293,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     // The typed root becomes the DOM inline box; retain its catalog intrinsic height.
     visual: {
       height:
-        COMPONENT_RULES_TABLE.ButtonGroup.structure!.containerStyles!.height!,
+        activeComponentRulesTable().ButtonGroup.structure!.containerStyles!
+          .height!,
     },
     layout: {
       display: "flex",
@@ -357,8 +370,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
           fontSize: textFont("text-base"),
           fontWeight: 500,
           lineHeight: 1.5,
-          paddingX: 16,
-          paddingY: 4,
+          paddingX: space("lg"),
+          paddingY: space("xs"),
           radius: 8,
           fill: "var(--bg-overlay)",
           color: "{color.neutral}",
@@ -397,8 +410,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
                 fontSize: textFont("text-xs"),
                 fontWeight: 600,
                 lineHeight: 1.5,
-                paddingX: 16,
-                paddingY: 4,
+                paddingX: space("lg"),
+                paddingY: space("xs"),
                 fill: "var(--bg-overlay)",
                 color: "{color.neutral}",
               } as CompiledPartRule["visual"],
@@ -439,7 +452,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       gridColumnStart: "1",
       gridRowStart: "1",
       gridRowEnd: "3",
-      marginRight: "8px",
+      marginRight: `${space("sm")}px`,
     };
     return {
       layout: {
@@ -452,10 +465,10 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       visual: {
         width: "100%",
         minHeight: 40,
-        paddingTop: 8,
-        paddingBottom: 8,
-        paddingLeft: 12,
-        paddingRight: 12,
+        paddingTop: space("sm"),
+        paddingBottom: space("sm"),
+        paddingLeft: space("md"),
+        paddingRight: space("md"),
         borderStyle: "solid",
         borderColor: "var(--border)",
         borderTopWidth: 0,
@@ -665,8 +678,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         const gap = typeof crumb?.gap === "number" ? crumb.gap : 0;
         const iconSize = px(crumb?.iconSize) ?? 10;
         const crumbText = paintAt(
-          (COMPONENT_RULES_TABLE as Record<string, ComponentRule>).Breadcrumb
-            ?.variants.default?.paint.color,
+          (activeComponentRulesTable() as Record<string, ComponentRule>)
+            .Breadcrumb?.variants.default?.paint.color,
         );
         return [
           {
@@ -737,7 +750,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // `data-size`); inside Breadcrumbs the owner's per-size parts (above, applied after these) take over.
   Breadcrumb: () => {
     const ratio = linkLineHeightRatio();
-    const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
+    const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
       .Breadcrumb;
     const base = rule?.defaultSize ? rule.sizes[rule.defaultSize] : undefined;
     const gap = typeof base?.gap === "number" ? base.gap : 0;
@@ -835,7 +848,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // bold (the name's own Text default was a step above, the header 43 tall). The name is the Column's
   // Text, or the Text in its sortable name Group (`.column-header`).
   Column: () => {
-    const rule = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
+    const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
       .Column;
     const base = rule?.defaultSize ? rule.sizes[rule.defaultSize] : undefined;
     const font = px(base?.fontSize);
@@ -876,10 +889,10 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     layout: { display: "flex", flexDirection: "row", alignItems: "center" },
     visual: {
       width: "100%",
-      gap: 2,
+      gap: space("2xs"),
       minHeight: TREE_ROW_HEIGHT,
-      paddingY: 4,
-      paddingX: 8,
+      paddingY: space("xs"),
+      paddingX: space("sm"),
     },
     parts: [
       // ADR-256 Phase 5h: the row content (RAC `TreeItemContent` — no element: its children sit in
@@ -903,12 +916,12 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
             alignItems: "center",
           },
           visual: {
-            gap: 2,
+            gap: space("2xs"),
             paddingY: Math.max(
-              4,
+              space("xs"),
               ((px(TREE_ROW_HEIGHT) ?? 40) - (px(line) ?? 24)) / 2,
             ),
-            paddingX: 8,
+            paddingX: space("sm"),
           },
         }),
       ),
@@ -972,17 +985,17 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     conditional: [
       {
         when: { labelBehavior: "hide", density: "regular" },
-        visual: { gap: 24 },
+        visual: { gap: space("xl") },
       },
       {
         when: { labelBehavior: "hide", density: "compact" },
-        visual: { gap: 16 },
+        visual: { gap: space("lg") },
       },
       {
         when: { orientation: "vertical" },
         layout: {
           flexDirection: "column",
-          marginLeft: "12px",
+          marginLeft: `${space("md")}px`,
           marginRight: "20px",
         },
         visual: { gap: 0 },
@@ -1065,8 +1078,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
           size,
           layout: {
             flexShrink: "0",
-            marginLeft: "2px",
-            marginRight: `${TAG_REMOVE_PADDING_RIGHT - (px(values.paddingX) ?? 0)}px`,
+            marginLeft: `${space("2xs")}px`,
+            marginRight: `${tagRemovePaddingRight() - (px(values.paddingX) ?? 0)}px`,
           },
           visual: {
             width: 18,
@@ -1074,8 +1087,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
             // (not the Button rule's S2 control minimums — `{size.height.*}` would grow the chip)
             minWidth: 0,
             minHeight: 0,
-            paddingX: 2,
-            paddingY: 2,
+            paddingX: space("2xs"),
+            paddingY: space("2xs"),
             borderWidth: 0,
             radius: 9,
             fill: "transparent",

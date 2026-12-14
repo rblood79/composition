@@ -39,8 +39,10 @@ export const CONDITIONS = [
 export type Condition = (typeof CONDITIONS)[number];
 
 /**
- * DOM 만 지원하는 상태 (리뷰 round 2 h3) — 트리 안 보통 조건과 같은 자리에 적고, Canvas 조건 집합에는 절대
- * 들어가지 않는다 (그래서 evaluator 는 거짓 가지로 지나간다).
+ * DOM 이 판정하는 상태 (리뷰 round 2 h3) — 트리 안 보통 조건과 같은 자리에 적는다. Canvas 가 넘기지 않는 조건은
+ * evaluator 가 거짓 가지로 지나가지만, 일부는 Canvas 입력에도 있다 (paint 의 `isFocused` · `inPopover`, 부품의
+ * `isFocusWithin` · `isToday` — ADR-345 G0). 이름이 아니라 실제 입력으로 판정한다: 두 분류와 Canvas paint 입력
+ * 목록은 `designSystem/conditionConsumers.ts`.
  */
 export const DOM_CONDITIONS = [
   "isFocused",

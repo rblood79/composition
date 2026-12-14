@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-12-14
+Accepted — 2026-12-14 (사용자 `/execute-adr 345` 착수 요청 · 설계 리뷰 [reviews/345.md](reviews/345.md) round 2 pending 0 · HIGH 15건 전부 fixed)
 
 - 사용자 요청: `/create-adr` (2026-12-14) — 방향 원문 「프로젝트의 빌더의 컴퍼넌트 시스템(패턴) 은 D1,D2,D3 로 단계별로 구분되어있다」 → 「#문제점, 웹빌더 이기에 다양한 디자인 시스템을 지원해야 하지만 theme마다 일관된 디자인 패턴을위해 token 이 적용되어있다. 문제점은 현재 D3규칙이 RAC(커스텀) 디자인에 고정되어서 외부 디자인 스킬을 설치 하려고해도 규칙위반에 걸리게된다」.
 - 사용자가 이미 답한 것 (2026-12-14, 같은 대화의 선택 질문 — `/execute-adr` 는 다시 묻지 않는다):
@@ -20,6 +20,14 @@ Proposed — 2026-12-14
 - 설계 수리 검증 round 2 (2026-12-14, codex — [리뷰 기록](reviews/345.md))에서 round 1의 9건은 fixed, 새 HIGH 6건 (h10 ~ h15) 이 나왔다. 설계에 반영했고 (codex, 같은 날), 실행자가 여섯 건의 근거 코드와 수리된 절을 대조해 설계상 닫힌 것으로 판정했다 (2026-12-14) — 설계 리뷰는 여기서 닫는다. 판정 근거와 구현으로 넘긴 주의점 2 는 [breakdown §2.11](design/345-design-system-set-d3-values-and-shape-breakdown.md#211-수리-검증-round-2-사실-대조표).
 
   > h10 · h14는 교체하지 않은 type까지 토큰 의존 경로를 추적하고, h11 · h12 · h15는 실제 DOM 루트와 필수 별칭을 보존하며 크기별 0과 생략을 구분한다. h13은 조건을 읽는 속성별로 허용 목록을 만들고 DOM 조건 16개를 분류한다. [breakdown §2.11](design/345-design-system-set-d3-values-and-shape-breakdown.md#211-수리-검증-round-2-사실-대조표)에서 근거를 확인할 수 있다.
+
+- **Phase 0 (G0) 닫힘 — 2026-12-14** (HEAD `fda3dffd7f` · 코드 변경 0):
+
+  > 측정 2건 — 브라우저 CSS 생성 (162 type 8.7 / 31.7 ms, CPU 1× / 4×) 보다 라이브러리 구성 (43 / 164 ms) 이 커서 한 벌 id + revision 단위로 미리 만들고 캐시한다 · 600 노드 테마 전환 render span p95 1× 14 ~ 19 / 4× 57 ~ 72 ms 를 G5 대조군으로 둔다. 확인 5건 — 생성 sheet 와 수동 CSS 가 같은 layer 라 import 순서가 우선순위이므로 components 묶음 전체를 같은 순서로 교체한다 · 세션 라이브러리는 graph API 와 테마 `consumeStep` 안에서 교체할 수 있어 지연 계산 대안은 쓰지 않는다 · Canvas 하드코딩 a 71 건 (`manualBoxRules` 43 · spacing 이 Canvas 와 DOM 모두 토큰 설치 경로가 없는 유일한 축) · §3.1 대응표 필수 6 쌍 (최대 16) · 조건 검사 키 623. 지금도 갈리는 경로는 이 ADR 과 무관하게 기록했다 — 의심했던 GridList 루트 모서리는 화면 확인 (Preview inline · Canvas record 모두 10) 으로 반증. S2 가 spacing 을 rem 으로 내므로 (`pxToRem`) Phase 1 은 spacing 을 rem 그대로 두고, 「동작 변경 0」 은 기본 테마 · radius `md` · base font size 16 에서 판정한다. 비 `md` preset · `base-line-height` 델타는 fixture 로 고치는 변화를 잰다 (breakdown §2.12 「Phase 1 계약」). Hard 제약과 충돌 없음. Phase 1 추정 1.16 배 (1.5 배 기준 안). 근거 [breakdown §2.12](design/345-design-system-set-d3-values-and-shape-breakdown.md#212-g0-결과-2026-12-14).
+
+- **Phase 1 (G1) 구현 · 검증 — 2026-12-14** (미커밋 · 동작 변경 0 · G1 의 perf ratchet 은 커밋 뒤 측정 대기 — ratchet 은 push 대상 커밋만 잰다):
+
+  > 기본 한 벌 `spectrum2` 와 활성 한 벌 (`catalog/designSystem/`) — 실행 시점 rule 표 읽기 21 파일과 모듈 로드 때 굳던 4 곳이 활성 한 벌을 거친다. `{spacing.*}` 를 테마 설치 경로 (Canvas 맵 · snapshot · DOM rem 변수) 에 넣고, snapshot 의 치수 seed 를 한 벌의 `tokens` 에서 시작한다 (radius preset 이 기본값 사본을 키우던 결함 수리). 수동 시트가 이기는 spacing 자리 (GridListItem · TreeItem · Calendar 칸) 는 Canvas 도 같은 토큰을 읽는다. 생성기 입력을 표 인자로 분리하고, 우회 읽기 다섯 부류 · 공유 루트 · 토큰 대응표 · 조건 소비자 게이트를 `codex:design-system` 으로 preflight 에 연결했다. 변경 전 덤프 (테마 4) · 생성 CSS 162 장 바이트 동일 (`--spacing-*` 추가만), G3 새 실패 0, live 에서 Canvas · DOM 값 동일. 판독 HIGH 0. radius · 행간 자리 · 그림자 · 라이브러리 한 벌 인자는 Phase 2. 근거 [breakdown §5 Phase 1 기록](design/345-design-system-set-d3-values-and-shape-breakdown.md#phase-1--기본-한-벌에-이름-붙이기-동작-변경-0).
 
 ## Context
 
@@ -69,7 +77,7 @@ Proposed — 2026-12-14
 - **Hard — 기본 한 벌에서 동작 변경 0**: 한 벌을 고르지 않은 문서의 생성 CSS 는 바이트 동일 (`generate:css --check`), 기본 테마 snapshot 동일, `d3S2Alignment` · `componentRulesTable.static` 그대로 통과, `pnpm gate:g3-ratchet` 새 실패 0.
 - **Hard — 대칭**: 모든 한 벌에서 같은 노드 · 상태의 Canvas 와 Preview 가 같은 모양이다. 한 벌의 값이 한 소비자에만 닿는 경로를 만들지 않는다.
 - **Hard — D1 · D2 불변**: 한 벌 데이터는 DOM 요소 · ARIA · prop 이름 · 선택지를 바꾸는 칸을 가질 수 없다 (검증기가 거절).
-- **Hard — 성능**: 기본 한 벌일 때 편집 프레임 (p95 16.67 ms) · 초기 로드 (< 3초) 에 추가 비용 0 — `pnpm gate:perf-ratchet` 새 실패 0. 한 벌 전환은 테마 전환과 같은 경로이며 그 비용을 같은 문서의 테마 전환과 나란히 기록한다 (ADR-344 G5 가 600 노드 테마 전환에서 열려 있다 — render span p95 28 ~ 31 ms).
+- **Hard — 성능**: 기본 한 벌일 때 편집 프레임 (p95 16.67 ms) · 초기 로드 (< 3초) 에 추가 비용 0 — `pnpm gate:perf-ratchet` 새 실패 0. 한 벌 전환은 테마 전환과 같은 경로이며 그 비용을 같은 문서의 테마 전환과 나란히 기록한다 (ADR-344 G5 가 600 노드 테마 전환에서 열려 있다 — render span p95 28 ~ 31 ms). 이 ADR 의 대조군은 G0 에서 같은 하니스로 다시 잰 값이다 (breakdown §2.12 측정 2).
 - **Hard — Preview · Publish 에 생성기를 싣지 않는다**: 번들 판정 대상은 퍼블리시 결과물이다 (사용자 결정 2026-12-04). 다른 한 벌의 CSS 는 빌드 시 (내장) 또는 Builder · publish 단계 (프로젝트 저장형) 에서 만들고, Preview · Publish 는 결과 CSS 만 받는다.
 - **Hard — 신뢰 경계**: 프로젝트에 저장된 한 벌은 외부에서 들어올 수 있는 데이터이고 그 값이 CSS 글자로 나간다. 값 문법을 닫아 CSS 주입 (`}` · `url(` · `@import` · `expression`) 을 막는다.
 - **Hard — 마이그레이션 코드 0**: 테마에 한 벌 지정이 없으면 기본 한 벌. 문서 계약 버전이 오르면 옛 문서는 지금처럼 거절한다 (지금 103).
@@ -151,6 +159,8 @@ HIGH 가 없는 대안 (A · B) 이 있으므로 루프 조건 (전 대안 HIGH)
 > 구현 상세: [345-design-system-set-d3-values-and-shape-breakdown.md](design/345-design-system-set-d3-values-and-shape-breakdown.md)
 
 ### 사용자 결정 9건 (`/execute-adr` 가 해당 Phase 에서 묻는다 — 권장안 병기)
+
+> **확정 (2026-12-14, Phase 2 착수 질문)**: 1 = 권장안 (교체 type 의 수동 선언만 rule 로, 생성기가 못 내는 것은 scope) · 2 = **생략 시 S2 터치 배율 적용** (권장안 아님 — 한 벌에 터치 벌이 없으면 S2 의 `scale` 1.25 · 글자 기준 17 을 쓴다. desktop 값을 그대로 쓰지 않는다) · 3 = 권장안 (static 색 overlay · 터치 media query 는 모든 한 벌이 공유).
 
 | #   | 결정                                                                                              | 권장                                                                                                           | Phase |
 | --- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | :---: |

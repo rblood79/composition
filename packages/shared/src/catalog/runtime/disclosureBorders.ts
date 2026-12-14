@@ -1,4 +1,4 @@
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
 
 /**
@@ -21,7 +21,7 @@ export function catalogDisclosureBorders(state: {
   readonly inGroup: boolean;
   readonly last: boolean;
 }): CatalogDisclosureBorders | undefined {
-  const composition = COMPONENT_RULES_TABLE.Disclosure.structure
+  const composition = activeComponentRulesTable().Disclosure.structure
     ?.composition as
     | {
         containerStyles?: Record<string, string>;
@@ -40,7 +40,7 @@ export function catalogDisclosureBorders(state: {
   const widths = { top: top?.width ?? 0, bottom: bottom?.width ?? 0 };
   // ADR-297 Phase 3c — the rule's state tree (`structure.stateStyles` — quiet · `inGroup` = an item of a
   //   group that is not its last, the DOM's `[data-in-group]:not(:last-child)`).
-  const trees = COMPONENT_RULES_TABLE.Disclosure.structure?.stateStyles;
+  const trees = activeComponentRulesTable().Disclosure.structure?.stateStyles;
   const conditions = {
     isQuiet: state.quiet,
     inGroup: state.inGroup && !state.last,

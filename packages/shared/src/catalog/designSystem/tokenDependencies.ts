@@ -1,0 +1,98 @@
+/**
+ * ADR-345 §3.1 — the token dependency table: for each base token family of a design system set,
+ * where the Canvas reads it (`resolveToken` of a token ref, through the installed maps) and where
+ * the DOM reads it (the snapshot's CSS variable). A set's token reaches both consumers through the
+ * theme install — the gate `adr345TokenDependencies.static.test.ts` changes every family in a
+ * candidate set and reads both sides.
+ *
+ * Reaches beyond the families (G0 check 3 · 4 — breakdown §2.12): the manual sheets that win with a
+ * `var(--spacing-*)` (GridListItem · TreeItem · Calendar cell — `manualBoxRules.ts` ·
+ * `skiaPrimitives.ts` read the same step), and the derived sizes (`{size.height-sm.*}` ·
+ * `{size.field-button.*}` · `{size.bar.min-width}`) that stay S2's in every set — a set does not
+ * name them (Phase 2 decides whether they derive from `controlHeight`).
+ */
+import type { DesignSystemTokens } from "./types";
+
+export interface TokenDependency {
+  /** The `DesignSystemTokens` field. */
+  readonly family: keyof DesignSystemTokens;
+  /** A key of the family, its token ref, and how the two consumers write it. */
+  readonly sample: {
+    readonly key: string;
+    readonly ref: string;
+    /** The DOM variable (Preview · Publish root) and its value for a px `value`. */
+    readonly domVar: string;
+    readonly domValue: (px: number) => string;
+  };
+}
+
+export const DESIGN_SYSTEM_TOKEN_DEPENDENCIES: readonly TokenDependency[] = [
+  {
+    family: "spacing",
+    sample: {
+      key: "md",
+      ref: "{spacing.md}",
+      domVar: "--spacing-md",
+      domValue: (px) => `${px / 16}rem`,
+    },
+  },
+  {
+    family: "radius",
+    sample: {
+      key: "md",
+      ref: "{radius.md}",
+      domVar: "--catalog-token-radius-md",
+      domValue: (px) => `${px}px`,
+    },
+  },
+  {
+    family: "controlHeight",
+    sample: {
+      key: "M",
+      ref: "{size.height.M}",
+      domVar: "--catalog-token-size-height-M",
+      domValue: (px) => `${px}px`,
+    },
+  },
+  {
+    family: "iconSize",
+    sample: {
+      key: "M",
+      ref: "{size.icon.M}",
+      domVar: "--catalog-token-size-icon-M",
+      domValue: (px) => `${px}px`,
+    },
+  },
+  {
+    // (step 0 = `base` itself — `round(base × ratio^0)`)
+    family: "typography",
+    sample: {
+      key: "base",
+      ref: "{typography.text-sm}",
+      domVar: "--catalog-token-text-sm",
+      domValue: (px) => `${px}px`,
+    },
+  },
+  {
+    family: "borderWidth",
+    sample: {
+      key: "thin",
+      ref: "{border.width.thin}",
+      domVar: "--border-width-thin",
+      domValue: (px) => `${px}px`,
+    },
+  },
+];
+
+/**
+ * Families a set names whose change does not reach both consumers yet — each with the reason and the
+ * Phase that closes it. The gate fails on a family in neither list.
+ */
+export const DESIGN_SYSTEM_TOKENS_NOT_REACHING: Readonly<
+  Partial<Record<keyof DesignSystemTokens, string>>
+> = {
+  shadows:
+    "DOM --shadow-* come from the static preview-system sheet (`var(--box-shadow-*, <S2 value>)`), not the snapshot (only a theme delta writes them) — Phase 2 writes the set's shadows",
+  devices:
+    "the touch set is read through the device tokens (`--catalog-token-scale` · touch font base); a set without one takes S2's (user decision 2, 2026-12-14) — Phase 2 checks a set's own touch values on both consumers",
+};
