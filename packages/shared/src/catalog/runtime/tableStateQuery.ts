@@ -321,12 +321,6 @@ export interface CatalogTableRowService {
     readonly grouped?: boolean;
     /** The grouping's group queries the endpoint answers (`catalogTableSliceServable` grouping `whole`). */
     readonly groupingServed?: boolean;
-    /**
-     * Another binding reads the same collection: one request cannot be both this tree's top level
-     * and the rows those readers need (their views are other requests — a top-level-only answer
-     * would stand as the whole).
-     */
-    readonly sharedCollection?: boolean;
   };
 }
 
@@ -402,8 +396,7 @@ export type CatalogTableSliceAccepts =
         | "treeHierarchyUnmapped"
         | "treeNoChildFlag"
         | "treeComputed"
-        | "treeNoFilter"
-        | "treeSharedCollection";
+        | "treeNoFilter";
     };
 
 /**
@@ -564,7 +557,9 @@ function treeSliceServable(
     (body && format.childRows === true) ||
     (suffix && (Object.keys(params).length > 0 || template));
   if (!declared) return loaded("treeIndex");
-  if (facts.sharedCollection) return loaded("treeSharedCollection");
+  // (Another binding reading the same collection does not stop it: this tree's top level is a
+  //  request of its own — a view list beside the collection's own load (ADR-325 Decision 6, user
+  //  decision 2026-12-14) — so a top-level-only answer never stands as the others' whole.)
   const mapped = body
     ? true
     : params[field] !== undefined || format.childTemplateField === field;

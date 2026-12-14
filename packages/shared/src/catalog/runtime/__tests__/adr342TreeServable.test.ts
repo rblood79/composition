@@ -233,11 +233,8 @@ describe("ADR-342 §4.4 tree slice judgment", () => {
     ).toEqual({ accepts: "whole" });
   });
 
-  it("another binding reads the same collection → loaded whole (treeSharedCollection): one request cannot be both the top level and every row", () => {
-    expect(judge(bodyService({}, { sharedCollection: true }))).toEqual({
-      accepts: "loaded",
-      reason: "treeSharedCollection",
-    });
+  it("another binding reading the same collection does not stop it (user decision 2026-12-14): the tree's top level is its own view list", () => {
+    expect(judge(bodyService({}, {}))).toEqual({ accepts: "whole" });
   });
 
   it("childTopParam wins over childTopValue — a single childTopParam value for two hierarchies is the same top request", () => {

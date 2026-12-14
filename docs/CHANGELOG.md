@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Meter 색이 행의 등급 칸을 따른다 (ADR-343 결정 8)**: 값 필드에 연결된 Meter 의 색은 그 행의 등급 칸 값 — API 행이면 서버가 준 등급, 아니면 여기서 계산한 등급 — 에서 온다. 서버 등급이 빈 값 · 「확인 불가」 면 정의에서 색을 주지 않는다 (요소 자신의 값). 최소 · 최대는 그대로 한계 선언에서 읽는다.
   - **Why**: 등급 칸은 서버 값을 쓰는데 Meter 는 한계를 다시 계산해, 서버 등급 action 인 행이 칸은 「조치」, Meter 는 notice 색으로 갈렸다.
   - 위치: `collections/limitElements.ts` `limitDerivedProps` · `limitPropsOf` · 회귀 `adr343MeterServedGrade` · live 같은 스크립트 f4
+- **같은 API 표를 다른 요소도 읽어도 계층 Tree · Table 이 부모별로 묻는다 (ADR-342 §4.3 · ADR-325 결정 6, 사용자 결정 2026-12-14)**: 서버가 부모별 자식을 주는 표를 일반 목록 · 다른 계층의 Tree 가 함께 읽으면, 계층의 맨 위 요청은 그 Tree · Table 의 보기 목록이 되고 펼친 부모의 자식도 그대로 받는다. 다른 목록은 표의 자기 로드를 읽고, 그 로드가 모든 행을 다 받으면 계층은 그 행으로 여기서 만든다. 한 표의 두 계층 Tree 도 각자 자기 맨 위를 묻는다.
+  - **Why**: 다른 바인딩이 있으면 계층을 전량 로드로 돌렸는데, 「전체 행 수」 를 주지 않는 API 에서는 그 로드가 거절돼 Tree 와 같은 표의 목록이 둘 다 「Couldn't load the data」 였고, Builder 가 읽는 endpoint 에서는 세션이 요청하지 않아 Tree 가 맨 위 행만으로 계층을 만들어 펼침 버튼이 없었다.
+  - 위치: `catalog/runtime/tableStateQuery.ts` `treeSliceServable` (`treeSharedCollection` 제거) · `catalogTableController.ts` · `catalogPreviewSession.ts` (`withServedChildren` · `viewListOf` 계층 필드 비교) · 회귀 `adr342TreeBesideList` · live 같은 스크립트 f5
 
 ### Known limitations
 

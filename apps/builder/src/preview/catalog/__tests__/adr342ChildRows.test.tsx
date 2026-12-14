@@ -50,6 +50,8 @@ function stubServer(
   treeCount: number | undefined = rows.length,
   /** A server that reads `parentOf=root` as the top level (the reserved value — `childTopValue`). */
   rootIsTop = false,
+  /** A plain request (no parent asked) answers every row, as a contract-following server does. */
+  plainIsAll = false,
 ) {
   const seen: Seen[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -72,7 +74,9 @@ function stubServer(
       params.get("level") === "top" ||
       !named ||
       (rootIsTop && named === "root");
+    const plain = plainIsAll && !named && params.get("level") !== "top";
     const pool = rows.filter((row) => {
+      if (plain) return true;
       const value = row.parent;
       const none = value === null || value === undefined || value === "";
       return top ? none : String(value) === named;
@@ -586,17 +590,11 @@ describe("ADR-342 — a server answering a parent's children", () => {
     t.h.view.unmount();
   }, 120_000);
 
-  it("another list reads the same collection: the Table is not served by parent (it would show the top level as the whole) — every row is collected and counted", async () => {
-    const seen = stubServer();
-    const t = await openTable(
-      bodyEndpoint(undefined, "POST", undefined, {
-        treeCountPath: "treeCount",
-      }),
-      undefined,
-      true,
-    );
+  it("another list reads the same collection and its plain load brings every row: the tree is built here from them — no whole-tree walk, no `treeCountPath` needed (ADR-325 Decision 6, user decision 2026-12-14)", async () => {
+    const seen = stubServer(ROWS, undefined, false, true);
+    const t = await openTable(bodyEndpoint(), undefined, true);
     expect(t.h.session.tables.tableSliceServable(t.table().id, "tree")).toEqual(
-      { accepts: "loaded", reason: "treeSharedCollection" },
+      { accepts: "whole" },
     );
     await t.set({ expandedKeys: ["E", "M1"] });
     expect(t.rows().map((row) => `${row[0]}:${row[2]}`)).toEqual([
@@ -606,8 +604,10 @@ describe("ADR-342 — a server answering a parent's children", () => {
       "2:Mid2",
       "1:Xtra",
     ]);
+    expect(
+      seen.some((request) => request.body?.childrenOf?.parent !== undefined),
+    ).toBe(false);
     expect(t.h.session.viewFailures.get("parts")).toBeUndefined();
-    expect(seen.length).toBeGreaterThan(0);
     t.h.view.unmount();
   }, 120_000);
 });

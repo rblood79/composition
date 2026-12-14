@@ -2447,21 +2447,6 @@ export class CatalogTableController {
             "grouping",
             this.tableAggregates(tableId),
           ).accepts === "whole",
-        // (Another binding reads the collection too: its view is another request.)
-        sharedCollection:
-          // (A Table record besides this one reads it — another node · the same node drawn twice —
-          //  or another binding node does: each view is a request of its own, counted by record.)
-          this.host
-            .boundTableRecords(collectionId ?? "")
-            .some((record) => record.recordId !== tableId) ||
-          [
-            ...(this.host.graph?.bindingsOf(
-              `data:collection:${collectionId}`,
-            ) ?? []),
-          ].some(
-            (id) =>
-              id !== this.host.currentRoot?.domInputs.get(tableId)?.sourceId,
-          ),
       },
     };
   }

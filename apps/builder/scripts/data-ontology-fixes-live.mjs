@@ -18,6 +18,9 @@
 // 4. A Meter on an API row takes its colour from the row's grade cell — the server's (ADR-343 Decision 8):
 //   f4.meter    — a Gauges list's Meter for G (85 of 100, caution at 80 %, server grade action) is negative,
 //                 not notice
+// 5. The same Locations read by a plain list beside the Tree (ADR-342 · ADR-325 Decision 6, user
+//    decision 2026-12-14): the list shows every row (its own load), the Tree still asks by parent:
+//   f5.shared   — the list reads W · S · T; the Tree's W is expandable and opening it asks parentOf=W
 //   page errors 0.
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/data-ontology-fixes-live.mjs [out-dir] [--headed]
@@ -68,8 +71,13 @@ const server = createServer(async (req, res) => {
     // (The grade is the server's: action — worked out here it would be warn.)
     items = [{ id: "G", qty: 85, level: "action" }];
   } else if (url.pathname === "/locations") {
+    // (A plain request: every row. The top level · a parent's children: by parent.)
     const of = url.searchParams.get("parentOf");
-    items = LOCATIONS.filter((row) => (row.parent ?? null) === (of ?? null));
+    const top = url.searchParams.get("level") === "top";
+    items =
+      of || top
+        ? LOCATIONS.filter((row) => (row.parent ?? null) === (of ?? null))
+        : LOCATIONS;
   }
   res.writeHead(200, { "content-type": "application/json", ...cors });
   res.end(JSON.stringify({ items, total: items.length }));
@@ -640,6 +648,36 @@ try {
           newId: ws.newId,
         }),
       );
+      // Locations again: a plain list beside the Tree (the collection's own load).
+      ws.execute(
+        C.insertNodes({
+          parent: { kind: "node", id: home.children[0] },
+          entries: [
+            {
+              kind: "node",
+              id: "project:node:loc-plain",
+              definitionId: h.palette.catalogPaletteDefinitionId(
+                g().library,
+                "GridList",
+              ),
+              children: [],
+              props: {},
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+              binding: {
+                collectionId: "data:collection:locations",
+                fieldMap: {
+                  value: "data:field:f-lid",
+                  label: "data:field:f-lid",
+                },
+              },
+            },
+          ],
+          rootIds: ["project:node:loc-plain"],
+          newId: ws.newId,
+        }),
+      );
       return { table };
     },
     { remote: REMOTE },
@@ -717,6 +755,22 @@ try {
   await page.waitForTimeout(2000);
   const rows = await tableRows();
   const of = (key) => rows.find((row) => row[0] === key)?.[1] ?? "";
+  const plain = await frame.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        '[data-catalog-id*="project:node:loc-plain"] [role="row"]',
+      ),
+    ].map((row) => row.textContent.trim()),
+  );
+  check(
+    "f5.shared",
+    // (A row's text is its title — the formula field `label`: its first word is the id.)
+    JSON.stringify(plain.map((text) => text.split(" ")[0])) ===
+      JSON.stringify(["W", "S", "T"]) &&
+      asked.includes("/locations?parentOf=W&_page=1&_limit=50") &&
+      rows.length === 3,
+    { plain, rows: rows.map((row) => row[0]) },
+  );
   check(
     "f3.children",
     of("W") === "W 15 warn 1" &&

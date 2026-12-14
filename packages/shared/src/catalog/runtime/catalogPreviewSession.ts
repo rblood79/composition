@@ -2994,6 +2994,7 @@ export class CatalogPreviewSession {
           query: CatalogRowQuery;
           serialized: SerializedViewQuery;
           nodeId: string;
+          tree?: { field: string };
           schedule?: boolean;
           chart?: boolean;
           others?: boolean;
@@ -3008,6 +3009,7 @@ export class CatalogPreviewSession {
         {
           query: view.query,
           nodeId: view.nodeId,
+          ...(view.tree ? { tree: view.tree } : {}),
           schedule: view.schedule,
           chart: view.chart,
           others: view.others,
@@ -3174,6 +3176,7 @@ export class CatalogPreviewSession {
       entry?.controller.abort();
       const next: CatalogViewList = {
         key,
+        ...(view.tree ? { tree: view.tree.field } : {}),
         requestKey,
         // (수리 검증 M2 — the whole read starts now: a sync meanwhile does not ask again.)
         ...(view.chart ? { whole: true, completing: true } : {}),
@@ -3287,6 +3290,8 @@ export class CatalogPreviewSession {
           if (errors.length)
             console.error("[CatalogPreview] views:", ...errors);
           this.changed();
+          // (A hierarchy's top level as a view list: its open parents' children are asked now.)
+          if (view.tree) void this.syncChildRows(collectionId);
         } catch (error) {
           if (current() && !next.controller.signal.aborted) {
             console.warn(
@@ -3633,10 +3638,13 @@ export class CatalogPreviewSession {
   private viewListOf(
     collectionId: string,
     asked: CatalogRowQuery,
+    /** ADR-342 §4.3 — the hierarchy whose top level the reader asks (none = a plain view). */
+    tree?: string,
   ): CatalogViewList | undefined {
     for (const entry of this.viewLists.get(collectionId)?.values() ?? []) {
       const depth = entry.query.queries.length;
       if (
+        (entry.tree ?? "") === (tree ?? "") &&
         catalogRowQueryKey(entry.query) === catalogRowQueryKey(asked, depth) &&
         asked.queries.slice(depth).every(catalogCountOnlyView)
       )
@@ -5112,11 +5120,14 @@ export class CatalogPreviewSession {
       ownerId !== undefined &&
       !pinsRefused &&
       this.collectionRowService(id).remote;
-    // (ADR-342 §4.3 — a hierarchy its server answers by parent: the page is its top level.)
+    // (ADR-342 §4.3 — a hierarchy its server answers by parent: the page is its top level. Every
+    //  row here already (another reader's plain load came to its end — ADR-325 Decision 6): the
+    //  tree is built here from them, as a view of other conditions runs on them.)
     const servedTree =
       !!slices?.tree &&
       ownerId !== undefined &&
-      this.tables.nodeTreeRequest(ownerId) !== undefined;
+      this.tables.nodeTreeRequest(ownerId) !== undefined &&
+      !this.wholeComplete(id);
     const asked =
       stated ??
       authored.query ??
@@ -5127,7 +5138,13 @@ export class CatalogPreviewSession {
       catalogViewReadsOuterRow(asked.queries)
     )
       this.rememberRowQuery(id, ownerId, asked);
-    const split = asked ? this.viewListOf(id, asked) : undefined;
+    const split = asked
+      ? this.viewListOf(
+          id,
+          asked,
+          servedTree ? this.tables.nodeTreeRequest(ownerId!)?.field : undefined,
+        )
+      : undefined;
     let servedList: ({ collectionId: string } & CatalogServedList) | undefined;
     if (asked && split) {
       // (ADR-325 Decision 6 — a view of other conditions: its own request's rows, not filtered again.)
@@ -5163,10 +5180,14 @@ export class CatalogPreviewSession {
             warnings: split.warnings,
             ...(depth < asked.queries.length ? { depth } : {}),
             mode: split.mode,
-            ...(stated ? { state: true as const } : {}),
+            ...(stated || servedTree ? { state: true as const } : {}),
           },
         },
       };
+      // (ADR-342 §4.3 — a hierarchy's top level asked as its own view list (another binding reads
+      //  the collection — user decision 2026-12-14): the children a server answered, under their parents.)
+      if (servedTree && ownerId !== undefined)
+        slices = this.withServedChildren(id, ownerId, asked, slices!);
       servedList = this.servedListOf(
         id,
         split.listKey,
@@ -5231,18 +5252,7 @@ export class CatalogPreviewSession {
           }) as CatalogBoundRows;
         // (ADR-342 §4.3 — the children a server answered by parent, under their parents.)
         if (servedTree && ownerId !== undefined)
-          slices = {
-            ...slices!,
-            tree: {
-              ...slices!.tree!,
-              served: this.childAnswersOf(
-                id,
-                ownerId,
-                catalogRowQueryKey(asked),
-                this.tables.nodeParentField(ownerId) ?? "",
-              ),
-            },
-          };
+          slices = this.withServedChildren(id, ownerId, asked, slices!);
         if (servedPins)
           slices = {
             ...slices!,
@@ -5956,7 +5966,13 @@ export class CatalogPreviewSession {
         this.stateRowQuery(collectionId, authored, slices, 0) ?? authored;
       const loaded = this.loadedViewQueries.get(collectionId);
       const queryKey = catalogRowQueryKey(main);
-      if (!loaded || catalogRowQueryKey(loaded) !== queryKey) continue;
+      // (The top level is the collection's own load (one view), or — another binding reads the
+      //  collection — this hierarchy's own view list (ADR-325 Decision 6, user decision 2026-12-14).)
+      const own = !!loaded && catalogRowQueryKey(loaded) === queryKey;
+      const split = own
+        ? undefined
+        : this.viewListOf(collectionId, main, tree.field);
+      if (!own && !split?.listKey) continue;
       // (A row whose key is the reserved top value: the top and its children are one request.)
       const reserved = this.treeReservedTop(collectionId);
       const collides = (rows: readonly Record<string, unknown>[]) =>
@@ -5965,10 +5981,9 @@ export class CatalogPreviewSession {
           const key = dataKey(row);
           return key !== undefined && String(key) === reserved;
         });
-      const roots = this.collectionItems(collectionId) as Record<
-        string,
-        unknown
-      >[];
+      const roots = split
+        ? this.answerRows(collectionId, split.listKey)
+        : (this.collectionItems(collectionId) as Record<string, unknown>[]);
       if (collides(roots)) {
         this.failView(collectionId, "treeTopCollision");
         return;
@@ -6448,6 +6463,14 @@ export class CatalogPreviewSession {
         //  whole rows are here — or on their way: a load of the collection's own in flight asks
         //  again when it ends.)
         if (this.endpointFilling(collection)) this.syncViewLists(collection.id);
+        // (A hierarchy asked as its own view list: a parent opened since asks its children — the
+        //  collection's own load may be the Builder's, which never comes here.)
+        if (
+          [...(this.viewLists.get(collection.id)?.values() ?? [])].some(
+            (entry) => entry.tree !== undefined && entry.listKey,
+          )
+        )
+          void this.syncChildRows(collection.id);
         this.syncReferenceList(collection.id);
       }
     }
@@ -6815,6 +6838,26 @@ export class CatalogPreviewSession {
     );
   }
   /** How a collection's rows are served (`CatalogTableRowService`). */
+  /** ADR-342 §4.3 — a served hierarchy's slices with the children its server answered by parent. */
+  private withServedChildren(
+    collectionId: string,
+    ownerId: string,
+    asked: CatalogRowQuery,
+    slices: CatalogRowSlices,
+  ): CatalogRowSlices {
+    return {
+      ...slices,
+      tree: {
+        ...slices.tree!,
+        served: this.childAnswersOf(
+          collectionId,
+          ownerId,
+          catalogRowQueryKey(asked),
+          this.tables.nodeParentField(ownerId) ?? "",
+        ),
+      },
+    };
+  }
   private collectionRowService(
     collectionId: string | undefined,
   ): CatalogTableRowService {
@@ -7593,6 +7636,8 @@ interface CatalogSplitView {
   query: CatalogRowQuery;
   serialized: SerializedViewQuery;
   nodeId: string;
+  /** ADR-342 §4.3 — the parent field of the hierarchy whose top level it asks. */
+  tree?: { field: string };
   schedule?: boolean;
   chart?: boolean;
   others?: boolean;
@@ -7613,6 +7658,8 @@ interface RowBatchMember {
 interface CatalogViewList {
   /** The view's key (`bindingViews`). */
   key: string;
+  /** ADR-342 §4.3 — the hierarchy whose top level it holds (none = a plain view's rows). */
+  tree?: string;
   requestKey: RequestKey;
   query: CatalogRowQuery;
   mode: "rows" | "aggregate";
