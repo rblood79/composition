@@ -37,7 +37,7 @@
 }
 
 .landing-header {
-  margin: 32px var(--spacing-xl) 64px;
+  padding-bottom: var(--spacing-xl);
   position: relative;
 
   .landing-header-title {
