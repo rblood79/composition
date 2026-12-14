@@ -21,20 +21,32 @@ export interface FormulaRuntime {
   readonly computeCells: typeof computeCellsWith;
   readonly definitionError: typeof formulaDefinitionError;
   readonly cycleError: typeof formulaCycleError;
+  /** ADR-343 — the field ids a formula reads (its root references; a refused expression: none). */
+  readonly rootsOf: (engine: FormulaEngine, expression: string) => string[];
 }
 
 export const formulaRuntimeLoader = createLazyModule<FormulaRuntime>(
   async () => {
-    const [instance, cells, validate] = await Promise.all([
+    const [instance, cells, validate, scope] = await Promise.all([
       import("./instance"),
       import("./computeCells"),
       import("./validate"),
+      import("./scope"),
     ]);
     return {
       engine: await instance.createFormulaEngine(),
       computeCells: cells.computeCellsWith,
       definitionError: validate.formulaDefinitionError,
       cycleError: validate.formulaCycleError,
+      rootsOf: (engine, expression) => {
+        try {
+          return scope
+            .formulaScope(engine, expression)
+            .roots.map((root) => root.name);
+        } catch {
+          return [];
+        }
+      },
     };
   },
 );

@@ -403,13 +403,18 @@ describe("catalogViewAuthoredSort (증분 6 — a bound Table's authored sort)",
   const field = (id: string) => [id] as never;
   const read = (views: ViewQuery[]) =>
     catalogTableAuthoredSort({
-      [CATALOG_TABLE_AUTHORED_SORT_PROP]: catalogViewAuthoredSort(views, schema),
+      [CATALOG_TABLE_AUTHORED_SORT_PROP]: catalogViewAuthoredSort(
+        views,
+        schema,
+      ),
     });
 
   it("the last view that sorts, each field as its key (either id form)", () => {
     expect(
       read([
-        view({ sort: [{ field: field("data:field:f-name"), direction: "ascending" }] }),
+        view({
+          sort: [{ field: field("data:field:f-name"), direction: "ascending" }],
+        }),
         view({
           sort: [
             { field: field("data:field:f-type"), direction: "ascending" },
@@ -451,7 +456,10 @@ describe("catalogViewAuthoredSort (증분 6 — a bound Table's authored sort)",
         view({
           sort: [
             { field: field("f-type"), direction: "ascending" },
-            { field: ["data:field:f-team", "data:field:f-org"] as never, direction: "ascending" },
+            {
+              field: ["data:field:f-team", "data:field:f-org"] as never,
+              direction: "ascending",
+            },
             { field: field("f-name"), direction: "ascending" },
           ],
         }),
@@ -468,5 +476,111 @@ describe("catalogViewAuthoredSort (증분 6 — a bound Table's authored sort)",
         }),
       ]),
     ).toEqual([{ column: "type", direction: "ascending" }]);
+  });
+});
+
+describe("ADR-343 Decision 8 — the 「참고」 mark on a Column header (the projection)", () => {
+  // The header a Column draws is its subtree — Column > frame > Text — not its own `children`.
+  const labelled = (props: Record<string, unknown>, text?: string) =>
+    column(props, [
+      node("frame", {}, [
+        ...(text !== undefined ? [node("Text", { children: text })] : []),
+        node("Icon", {}),
+      ]),
+    ]);
+  const marked = (
+    marks: readonly string[] | undefined,
+    language?: string,
+    state?: CatalogTableColumnState,
+    columns?: Node[],
+  ) =>
+    catalogProjectTableColumns(
+      table(
+        undefined,
+        columns ?? [
+          column({}, [selectionBox()]),
+          labelled({ children: "Cost" }, "Cost"),
+          labelled({ children: "Name" }, "Name"),
+          labelled({ key: "load", children: "Load" }, "Load"),
+          column({}),
+        ],
+      ),
+      typeOf,
+      state,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      marks,
+      language,
+    );
+  /** What the header shows: each Column's key and its first Text's text (the drawn one). */
+  const header = (projected: Node) =>
+    projected.children[0]!.children.map((item, index) => {
+      const visible = (nodes: Node[]): unknown => {
+        for (const child of nodes) {
+          if (child.type === "Text") return child.props.children;
+          const deeper = visible(child.children);
+          if (deeper !== undefined) return deeper;
+        }
+        return undefined;
+      };
+      return {
+        key: resolveTableColumnKey(item.props, index),
+        text: visible(item.children),
+      };
+    });
+
+  it("suffixes the visible Text of the marked Columns and holds their keys (an authored key stays)", () => {
+    expect(header(marked(["cost", "load"]))).toEqual([
+      { key: "column1", text: undefined },
+      { key: "cost", text: "Cost ref." },
+      { key: "name", text: "Name" },
+      { key: "load", text: "Load ref." },
+      { key: "column5", text: undefined },
+    ]);
+  });
+  it("the Column's own `children` is left as it is (it is not what is drawn)", () => {
+    const projected = marked(["cost"]);
+    expect(projected.children[0]!.children[1]!.props.children).toBe("Cost");
+  });
+  it("the mark follows the site language", () => {
+    expect(header(marked(["cost"], "ko-KR"))[1]).toEqual({
+      key: "cost",
+      text: "Cost 참고",
+    });
+  });
+  it("no marks · none matching: the header is as authored", () => {
+    expect(header(marked(undefined))[1]).toEqual({ key: "cost", text: "Cost" });
+    expect(header(marked(["other"]))[1]).toEqual({ key: "cost", text: "Cost" });
+  });
+  it("a marked Column whose Text is empty shows the mark alone", () => {
+    const projected = marked(["load"], "en", undefined, [
+      column({}, [selectionBox()]),
+      labelled({ key: "load" }, ""),
+      labelled({ children: "Name" }, "Name"),
+    ]);
+    expect(header(projected).map((item) => item.text)).toEqual([
+      undefined,
+      "ref.",
+      "Name",
+    ]);
+  });
+  it("a Column with no Text keeps its header (nothing visible to mark)", () => {
+    const projected = marked(["load"], "en", undefined, [
+      column({}, [selectionBox()]),
+      labelled({ key: "load" }),
+      labelled({ children: "Name" }, "Name"),
+    ]);
+    expect(header(projected).map((item) => item.text)).toEqual([
+      undefined,
+      undefined,
+      "Name",
+    ]);
+  });
+  it("the Table's column list (what a chooser shows) keeps the unmarked label", () => {
+    const projected = marked(["cost"]);
+    const entries = catalogTableColumnEntries(projected.props as never);
+    expect(entries?.find((entry) => entry.key === "cost")?.label).toBe("Cost");
   });
 });

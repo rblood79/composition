@@ -1,3 +1,4 @@
+import { isDerivedField } from "../../collections/derivedField";
 import { ROW_KEY_FIELDS } from "./cascaderLevels";
 import { catalogBindingValue } from "./dataBinding";
 import { resolveDateAxisRoles } from "../../collections/dateAxisRoles";
@@ -101,7 +102,12 @@ export function scheduleFieldAccess(
   binding: NonNullable<ReturnType<typeof catalogBindingValue>>,
   collection:
     | {
-        schema?: readonly { id?: string; key: string; formula?: unknown }[];
+        schema?: readonly {
+          id?: string;
+          key: string;
+          formula?: unknown;
+          rollup?: unknown;
+        }[];
         keyField?: string;
       }
     | undefined,
@@ -120,7 +126,7 @@ export function scheduleFieldAccess(
     return (
       !!collection &&
       (!collection.schema?.length || !!field) &&
-      !field?.formula &&
+      !isDerivedField(field) &&
       !(ROW_KEY_FIELDS as readonly string[]).includes(key) &&
       key !== binding.fieldMap?.value &&
       !(field?.id && field.id === binding.fieldMap?.value) &&

@@ -78,7 +78,11 @@ export function codeViewDataOf(
           ...(field.reference ? { reference: field.reference } : {}),
           ...(field.formula ? { formula: field.formula } : {}),
           ...(field.options?.length ? { options: field.options } : {}),
+          ...(field.rollup ? { rollup: field.rollup } : {}),
+          ...(field.limit ? { limit: field.limit } : {}),
+          ...(field.limitPart ? { limitPart: field.limitPart } : {}),
         })),
+        ...(table.periods?.length ? { periods: table.periods } : {}),
         ...(table.titleField ? { titleField: table.titleField } : {}),
         ...(endpoint
           ? {

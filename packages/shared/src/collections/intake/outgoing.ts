@@ -3,6 +3,7 @@
  * 지금처럼 그대로 나간다. JSON body 의 `bigInt` 는 `rawJsonNumber` 로 — `stringifyJsonLossless` 가 따옴표 없이
  * 쓴다. 의존 0 · 순수 함수.
  */
+import { isDerivedField } from "../derivedField";
 import {
   readEncodedText,
   writeEncoded,
@@ -17,7 +18,8 @@ function encodedFields(
 ): Map<string, FieldEncoding> {
   const out = new Map<string, FieldEncoding>();
   for (const field of fields ?? [])
-    if (field.encoding && !field.formula) out.set(field.key, field.encoding);
+    if (field.encoding && !isDerivedField(field))
+      out.set(field.key, field.encoding);
   return out;
 }
 
@@ -58,9 +60,13 @@ export function outgoingRecord(
 }
 
 /** 나가는 값 하나의 정규 값 — 글자 (변수 · 입력의 값) 는 선언의 표기 → 열 타입으로 읽는다. */
-function canonicalOf(field: IntakeField & { encoding: FieldEncoding }, value: unknown): unknown {
+function canonicalOf(
+  field: IntakeField & { encoding: FieldEncoding },
+  value: unknown,
+): unknown {
   if (typeof value !== "string") return value;
-  const read = readEncodedText(field.encoding, value) ?? readTextCell(field.type, value);
+  const read =
+    readEncodedText(field.encoding, value) ?? readTextCell(field.type, value);
   return read.ok ? read.value : value;
 }
 
@@ -73,8 +79,11 @@ export function outgoingFieldValue(
   value: unknown,
   as: "json" | "text",
 ): unknown {
-  if (!field?.encoding || value === null || value === undefined) return undefined;
+  if (!field?.encoding || value === null || value === undefined)
+    return undefined;
   const declared = field as IntakeField & { encoding: FieldEncoding };
   const canonical = canonicalOf(declared, value);
-  return as === "text" ? writeEncodedText(declared.encoding, canonical) : writeEncoded(declared.encoding, canonical);
+  return as === "text"
+    ? writeEncodedText(declared.encoding, canonical)
+    : writeEncoded(declared.encoding, canonical);
 }

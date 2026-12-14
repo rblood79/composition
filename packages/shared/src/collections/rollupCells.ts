@@ -1,0 +1,239 @@
+/**
+ * ADR-343 Decision 6 — related-rows aggregate cells (`CatalogDataField.rollup`): where a collection's
+ * rows are read for a list, each rollup field's value is written on copies of the rows — the rows of
+ * another collection that point at the row (through its reference field), kept by `where` and
+ * `period`, folded by `fn` over `field`. One step, never stored: a computed cell's twin (same
+ * `computedCopyOf` copy — the store · the saves read the source rows), made before the formulas read
+ * the rows (a formula over a rollup sees its value).
+ *
+ * The child rows are grouped by their reference value once per rows array (`childIndex` — one scan,
+ * however many parent rows ask: the HC3 control). A child collection that is not whole here (not
+ * loaded · a partial answer) leaves the cell empty — a count of the rows that came is not the count.
+ */
+import { formulaEngineSync } from "./formula/engine";
+import type {
+  CatalogFieldRollup,
+  ViewConditionGroup,
+  ViewQuery,
+} from "../catalog/document/types";
+import { computedCopyOf } from "./formula/compute";
+import { fieldReferenceOf } from "./fieldReference";
+import { resolveScheduleTimeZone } from "./scheduleTimeZone";
+import { sessionNow } from "./sessionClock";
+import {
+  runViewQueries,
+  viewAggregateOf,
+  viewCellOf,
+  type ViewRunCollection,
+  type ViewRunField,
+} from "./view/evaluate";
+
+export type RollupTargets = (
+  collectionId: string,
+) => ViewRunCollection | undefined;
+
+const fieldId = (id: string) =>
+  id.replace(/^data:field:/, "").replace(/^data:collection:/, "");
+
+/** A rollup cell that cannot be read: why (the panels say it), the cell is empty. */
+export type RollupBlank = "child-missing" | "child-partial" | "definition";
+
+interface RollupPlan {
+  readonly field: ViewRunField;
+  readonly rollup: CatalogFieldRollup;
+  readonly child: ViewRunCollection | undefined;
+  /** The child's reference field and the parent's key field it matches. */
+  readonly ref?: ViewRunField;
+  readonly parentKey?: ViewRunField;
+  readonly input?: ViewRunField;
+  readonly blank?: RollupBlank;
+  /** The where · period · order the child rows run through; undefined = every row of the bucket. */
+  readonly query?: ViewQuery;
+}
+
+const WHOLE: ViewConditionGroup = { id: "rollup", op: "and", items: [] };
+
+function planOf(
+  schema: readonly ViewRunField[],
+  field: ViewRunField,
+  targets: RollupTargets,
+): RollupPlan {
+  const rollup = field.rollup!;
+  const child = targets(fieldId(rollup.from.collectionId));
+  const blank = (reason: RollupBlank): RollupPlan => ({
+    field,
+    rollup,
+    child,
+    blank: reason,
+  });
+  if (!child) return blank("child-missing");
+  if (child.loaded === false) return blank("child-missing");
+  if (child.partial) return blank("child-partial");
+  const ref = child.schema.find(
+    (item) => item.id === fieldId(rollup.from.field),
+  );
+  const keyId = fieldReferenceOf(ref)?.keyField;
+  const parentKey = keyId
+    ? schema.find((item) => item.id === fieldId(keyId))
+    : undefined;
+  const input = rollup.field
+    ? child.schema.find((item) => item.id === fieldId(rollup.field!))
+    : undefined;
+  if (!ref || !parentKey || (rollup.fn !== "count" && !input))
+    return blank("definition");
+  const items: ViewConditionGroup["items"] = [
+    ...(rollup.where?.items ?? []),
+    ...(rollup.period
+      ? [
+          {
+            id: "rollup-period",
+            fields: [],
+            period: rollup.period,
+            op: "validAt" as const,
+          },
+        ]
+      : []),
+  ];
+  const order = rollup.orderBy
+    ? [
+        {
+          field: [`data:field:${fieldId(rollup.orderBy.field)}`],
+          direction: rollup.orderBy.direction,
+        },
+      ]
+    : undefined;
+  const query: ViewQuery | undefined =
+    items.length || order
+      ? {
+          where: { ...WHOLE, items },
+          ...(order ? { sort: order as never } : {}),
+        }
+      : undefined;
+  return { field, rollup, child, ref, parentKey, input, query };
+}
+
+/** A child's rows grouped by one field's value (one scan per rows array and field). */
+const childIndexes = new WeakMap<
+  readonly unknown[],
+  Map<string, Map<string, unknown[]>>
+>();
+function childIndex(
+  rows: readonly unknown[],
+  ref: ViewRunField,
+): Map<string, unknown[]> {
+  let byField = childIndexes.get(rows);
+  if (!byField) childIndexes.set(rows, (byField = new Map()));
+  let index = byField.get(ref.id);
+  if (!index) {
+    index = new Map();
+    for (const row of rows) {
+      const value = viewCellOf(row, ref);
+      if (value === undefined || value === null || value === "") continue;
+      const key = String(value);
+      const held = index.get(key);
+      if (held) held.push(row);
+      else index.set(key, [row]);
+    }
+    byField.set(ref.id, index);
+  }
+  return index;
+}
+
+/** The cached copies of a rows array (kept while its children's rows and the clock stay). */
+const cache = new WeakMap<
+  readonly unknown[],
+  {
+    schema: readonly ViewRunField[];
+    children: readonly (readonly unknown[] | undefined)[];
+    clock: string;
+    rows: readonly unknown[];
+  }
+>();
+
+/** Whether the schema holds a rollup field (the read paths skip everything else when not). */
+export const hasRollupFields = (schema: readonly ViewRunField[] | undefined) =>
+  !!schema?.some((field) => field.rollup);
+
+/**
+ * The rows with their rollup cells. `clock` = the grain the period reads (`@<ms>` · ``): a row set
+ * read again at the same instant is the same array. `now` = the reference instant.
+ */
+export function withRollupCells(
+  rows: readonly unknown[],
+  schema: readonly ViewRunField[],
+  targets: RollupTargets,
+  clock: { now?: number; timeZone?: string; serverFirst?: boolean } = {},
+): readonly unknown[] {
+  const fields = schema.filter((field) => field.rollup);
+  if (!fields.length) return rows;
+  const plans = fields.map((field) => planOf(schema, field, targets));
+  const now = clock.now ?? sessionNow();
+  const reads = plans.some((plan) => plan.rollup.period);
+  // (ADR-343 — rows an API gave: a value the server put on a row stands, the cell is read only where it is not.)
+  const key = `${reads ? `@${now}` : ""}${clock.serverFirst ? "|server" : ""}${formulaEngineSync() ? "|engine" : ""}`;
+  const held = cache.get(rows);
+  const children = plans.map((plan) => plan.child?.rows);
+  if (
+    held &&
+    held.schema === schema &&
+    held.clock === key &&
+    held.children.length === children.length &&
+    held.children.every((child, at) => child === children[at])
+  )
+    return held.rows;
+  const timeZone = resolveScheduleTimeZone(clock.timeZone);
+  const cellOf = (plan: RollupPlan, row: unknown): unknown => {
+    if (plan.blank || !plan.child || !plan.ref || !plan.parentKey)
+      return undefined;
+    const parent = viewCellOf(row, plan.parentKey);
+    let bucket: readonly unknown[] =
+      parent === undefined || parent === null || parent === ""
+        ? []
+        : (childIndex(plan.child.rows, plan.ref).get(String(parent)) ?? []);
+    if (plan.query && bucket.length)
+      bucket = runViewQueries(bucket, {
+        queries: [plan.query],
+        schema: plan.child.schema,
+        resolve: (value) => ({ value }),
+        ...(plan.child.periods ? { periods: plan.child.periods } : {}),
+        now,
+        timeZone,
+      }).rows;
+    const input = plan.input;
+    return viewAggregateOf(
+      plan.rollup.fn,
+      () => (input ? bucket.map((child) => viewCellOf(child, input)) : []),
+      bucket.length,
+      0,
+      // (A choice field's least · most are by its choices' order — a grade 「over」 is above 「warn」.)
+      input?.order
+        ? (a, b) => input.order!.rank(a) - input.order!.rank(b)
+        : undefined,
+    );
+  };
+  const out = rows.map((row) => {
+    if (row === null || typeof row !== "object") return row;
+    const next: Record<string, unknown> = {
+      ...(row as Record<string, unknown>),
+    };
+    for (const plan of plans) {
+      const given = (row as Record<string, unknown>)[plan.field.key];
+      next[plan.field.key] =
+        clock.serverFirst && given !== undefined
+          ? given
+          : (cellOf(plan, row) ?? null);
+    }
+    return computedCopyOf(row, next);
+  });
+  cache.set(rows, { schema, children, clock: key, rows: out });
+  return out;
+}
+
+/** Why a rollup field's cells are empty (undefined = they are read). */
+export function rollupBlankOf(
+  schema: readonly ViewRunField[],
+  field: ViewRunField,
+  targets: RollupTargets,
+): RollupBlank | undefined {
+  return field.rollup ? planOf(schema, field, targets).blank : undefined;
+}

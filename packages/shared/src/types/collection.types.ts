@@ -371,6 +371,13 @@ export interface PropertyDataBinding {
    * document's binding never stores it (`catalogBindingRef`).
    */
   rowTemplateMode?: "template" | "keep";
+  /**
+   * ADR-343 Decision 2 — a command input like `rowTemplateMode`: connect as the related list of the
+   * item around the list — the referencing collection's reference field `fieldId` equals the outer
+   * item's field `rowFieldId` (`!row.<rowFieldId>`). The binding stores the condition as its view,
+   * never this.
+   */
+  related?: { fieldId: string; rowFieldId: string };
   name: string;
   /**
    * v2 (ADR-152): 역할별 컬럼 매핑 — 값은 `fieldId` (v2.1, `resolveField` 가 key

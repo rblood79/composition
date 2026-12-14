@@ -66,6 +66,8 @@ export interface DispatchDeps {
     variableId: string;
     instanceKeyFor?: (ownerElementId: string) => string;
   }) => { value: unknown } | undefined;
+  /** ADR-343 — the shown route's params (`!params.<name>` in a rule value); absent = no route. */
+  readParams?: () => Readonly<Record<string, string>>;
   /**
    * ADR-280 Decision 8 — the target's current RAC state for a prop: the runtime override, else
    * what it starts with (a collection's Selected items …) — the Preview render reads the same
@@ -284,9 +286,10 @@ export interface DispatchContext {
 function resolveEventValue(
   value: unknown,
   context: DispatchContext | undefined,
-  deps?: Pick<DispatchDeps, "readState">,
+  deps?: Pick<DispatchDeps, "readState" | "readParams">,
 ): { ok: true; value: unknown } | { ok: false; reason: string } {
   return resolveRuleValue(value, {
+    ...(deps?.readParams ? { params: deps.readParams() } : {}),
     ...(context?.event ? { event: context.event } : {}),
     ...(context?.itemsOf ? { itemsOf: context.itemsOf } : {}),
     ...(context?.itemReferences

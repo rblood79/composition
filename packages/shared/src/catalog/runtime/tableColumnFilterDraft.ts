@@ -6,6 +6,7 @@
  */
 import type { Scalar, ViewComparison, ViewCondition } from "../document/types";
 import type { ViewFieldKind } from "../../collections/view/comparison";
+import { isRelativeDateOp } from "../../collections/view/comparison";
 import type { CatalogColumnFilterView } from "./tableColumnMenu";
 import { catalogFilterValueless } from "./tableColumnMenu";
 
@@ -99,7 +100,7 @@ export function catalogColumnFilterCondition(
   // (An empty end is open — `viewCompare`'s `between`; both empty skip.)
   if (op === "between")
     return { op, value: [valueOf(kind, draft.text), valueOf(kind, draft.to)] };
-  if (op === "withinLast")
+  if (isRelativeDateOp(op))
     return { op, value: valueOf("number", draft.text), unit: draft.unit };
   return { op, value: valueOf(kind, draft.text) };
 }

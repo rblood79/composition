@@ -7,6 +7,7 @@
  * NFC on both sides, an empty search matches): a condition is a pure function so it cannot call the
  * hook, it builds the same collator. Dates compare by day; a time-only date by its time.
  */
+import { sessionNow } from "../sessionClock";
 import type {
   ViewComparison,
   ViewCondition,
@@ -71,11 +72,16 @@ export const VIEW_COMPARISONS_BY_KIND: Readonly<
     "after",
     "between",
     "withinLast",
+    "withinNext",
     "exists",
     "notExists",
   ],
   list: ["containsAny", "containsAll", "exists", "notExists"],
 };
+
+/** The relative-date comparisons (`withinLast` · `withinNext`): a count of units from today. */
+export const isRelativeDateOp = (op: string): boolean =>
+  op === "withinLast" || op === "withinNext";
 
 /** Whether the value is empty — the default skip (no value · `""` · an empty list). */
 export function viewValueIsEmpty(value: unknown): boolean {
@@ -490,6 +496,50 @@ function same(a: unknown, b: unknown, options: ViewCompareOptions): boolean {
   return order(a, b, options) === 0;
 }
 
+/**
+ * ADR-343 Decision 2 — a text column indexed for 「rows equal to this value」: the same rows
+ * `equals` keeps (`same`: both non-empty, the search collator at the default sensitivity finds them
+ * equal), without comparing every row. A related list asks it once per outer item over the same
+ * child rows — the column is read once, a question costs the distinct values (not the rows).
+ * `undefined` = the column holds a list cell (`equals` reads each element) — judge row by row.
+ */
+export interface ViewTextIndex {
+  /** Indexes into the column, ascending. */
+  rowsEqualTo(value: unknown): readonly number[];
+}
+export function viewTextIndex(
+  cells: readonly unknown[],
+  options: Pick<ViewCompareOptions, "locale" | "sensitivity">,
+): ViewTextIndex | undefined {
+  const byText = new Map<string, number[]>();
+  for (let index = 0; index < cells.length; index += 1) {
+    const cell = cells[index];
+    if (Array.isArray(cell)) return undefined;
+    if (viewValueIsEmpty(cell)) continue;
+    const key = text(cell);
+    const held = byText.get(key);
+    if (held) held.push(index);
+    else byText.set(key, [index]);
+  }
+  const distinct = [...byText.keys()];
+  const collator = collatorOf(options.locale, options.sensitivity ?? "base");
+  return {
+    rowsEqualTo(value) {
+      if (viewValueIsEmpty(value)) return [];
+      const needle = text(value);
+      const hits: number[][] = [];
+      const exact = byText.get(needle);
+      if (exact) hits.push(exact);
+      // (Other spellings the collator holds equal — `A` · `a` at the default sensitivity.)
+      for (const key of distinct)
+        if (key !== needle && collator.compare(key, needle) === 0)
+          hits.push(byText.get(key)!);
+      if (hits.length <= 1) return hits[0] ?? [];
+      return hits.flat().sort((left, right) => left - right);
+    },
+  };
+}
+
 /** The key of every empty value (`viewEqualityKeys`). */
 export const VIEW_EMPTY_KEY = "\0empty";
 
@@ -548,7 +598,31 @@ export function viewEqualityKeys(
   return keys;
 }
 
-const UNIT_DAYS = { day: 1, week: 7, month: 30, year: 365 } as const;
+/**
+ * ADR-343 Decision 5 — `today` moved by `amount` units on the calendar (`YYYY-MM-DD`): days and
+ * weeks by count, months and years by the calendar with the day clamped to the month's last
+ * (Jan 31 + 1 month = Feb 28 · Feb 29 + 1 year = Feb 28).
+ */
+export function viewShiftDay(
+  today: string,
+  unit: "day" | "week" | "month" | "year",
+  amount: number,
+): string {
+  const at = new Date(`${today}T00:00:00Z`);
+  if (unit === "day" || unit === "week") {
+    at.setUTCDate(at.getUTCDate() + amount * (unit === "week" ? 7 : 1));
+    return at.toISOString().slice(0, 10);
+  }
+  const months = unit === "year" ? amount * 12 : amount;
+  const day = at.getUTCDate();
+  at.setUTCDate(1);
+  at.setUTCMonth(at.getUTCMonth() + months);
+  const last = new Date(
+    Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  at.setUTCDate(Math.min(day, last));
+  return at.toISOString().slice(0, 10);
+}
 
 /**
  * Whether a row's cell passes a comparison with the value (already resolved — a reference read,
@@ -644,16 +718,16 @@ export function viewCompare(
         above !== undefined && below !== undefined && above >= 0 && below <= 0
       );
     }
-    case "withinLast": {
+    case "withinLast":
+    case "withinNext": {
       const day = viewDay(cell);
       const amount = numberOf(value);
-      const today = options.today ?? viewDay(new Date())!;
+      const today = options.today ?? viewDay(new Date(sessionNow()))!;
       if (!day || amount === undefined) return false;
-      const from = new Date(`${today}T00:00:00Z`);
-      from.setUTCDate(
-        from.getUTCDate() - amount * UNIT_DAYS[options.unit ?? "day"],
-      );
-      return day >= from.toISOString().slice(0, 10) && day <= today;
+      const unit = options.unit ?? "day";
+      if (op === "withinLast")
+        return day >= viewShiftDay(today, unit, -amount) && day <= today;
+      return day >= today && day <= viewShiftDay(today, unit, amount);
     }
     default:
       return false;

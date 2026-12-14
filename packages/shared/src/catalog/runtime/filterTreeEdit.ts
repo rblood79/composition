@@ -6,6 +6,7 @@
  * capped on screen (Decision 3 — three levels of groups): an edit that would nest deeper is not
  * offered (`catalogFilterDepthTaken`). No React here.
  */
+import { isRelativeDateOp } from "../../collections/view/comparison";
 import type { ViewCondition, ViewConditionGroup } from "../document/types";
 import {
   catalogFilterProbeValue,
@@ -259,7 +260,7 @@ export function catalogFilterGroupsTaken(
     fields: [[...field.path]],
     op,
     ...(value !== undefined ? { value } : {}),
-    ...(op === "withinLast" ? { unit: "day" as const } : {}),
+    ...(isRelativeDateOp(op) ? { unit: "day" as const } : {}),
   });
   return takes({
     id: tree?.id ?? "filter-scope",

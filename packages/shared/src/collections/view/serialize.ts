@@ -24,10 +24,12 @@
  * format cannot carry a grouping either: its conditions are sent and the rows are loaded whole
  * (`GROUP` · `load: "all"`), the grouping runs here.
  */
+import { isDerivedField } from "../derivedField";
 import { outgoingFieldValue } from "../intake/outgoing";
 import { resolveField } from "../resolveBoundCollection";
 import {
   VIEW_EXTENDED_AGGREGATES,
+  type CollectionPeriod,
   type DataFieldPath,
   type ViewAggregate,
   type ViewComparison,
@@ -36,8 +38,10 @@ import {
   type ViewQuery,
 } from "../../catalog/document/types";
 import { viewDay } from "./comparison";
+import { readScheduleInstant, scheduleWallOf } from "../scheduleSpan";
 import { DEFAULT_QUERY_SUFFIXES } from "./querySuffixes";
 import {
+  readPeriodCondition,
   readViewCondition,
   VIEW_SEARCH_CONDITION,
   viewFieldOf,
@@ -296,7 +300,14 @@ export type SerializationWarningCode =
    */
   | "ONE_OF_LIMIT"
   /** ADR-342 Decision 6 — a sort the endpoint's `sortStyle: none` does not carry: not sent. */
-  | "SORT_UNSENT";
+  | "SORT_UNSENT"
+  /**
+   * ADR-343 Decision 4 — a period condition the request cannot carry (the endpoint declares no
+   * `periodTimeZone` for a `body`, no as-of parameter · another period's · a second one for the
+   * `suffix`, a value its notation cannot write): it is not sent — the view's rows are loaded and
+   * judged here (past the cap the view is refused).
+   */
+  | "PERIOD";
 
 export interface SerializationWarning {
   code: SerializationWarningCode;
@@ -374,6 +385,65 @@ function dateLike(value: unknown): unknown {
     : value;
 }
 
+/**
+ * ADR-343 Decision 4 — the one `validAt` a `suffix` as-of parameter can carry: the only top-level
+ * 「and」 `validAt` over the `asOfServer` period in the whole chain (a second, another period's, or
+ * one under an 「or」 is not sent — `PERIOD`). Its condition id, if there is exactly one.
+ */
+function asOfConditionOf(
+  queries: readonly ViewQuery[],
+  periods: readonly CollectionPeriod[] | undefined,
+): string | undefined {
+  const found: string[] = [];
+  for (const query of queries)
+    if (query.where.op === "and")
+      for (const item of query.where.items)
+        if (
+          !("items" in item) &&
+          item.period !== undefined &&
+          item.op === "validAt" &&
+          periods?.find((period) => period.id === item.period)?.asOfServer
+        )
+          found.push(item.id);
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/** The viewer's day of an instant (`YYYY-MM-DD`). */
+const localDay = (instant: number, timeZone: string): string =>
+  new Date(scheduleWallOf(instant, timeZone)).toISOString().slice(0, 10);
+
+/**
+ * ADR-343 Decision 4 — the as-of argument in the endpoint's notation (`asOfEncoding`): a day or an
+ * instant. Undefined = the notation cannot write it (a day-only notation for an instant, an offset-less
+ * one for an absolute moment, a number notation for a day, any other).
+ */
+function asOfArgument(
+  encoding: string | undefined,
+  what: { day: string } | { instant: number },
+): string | undefined {
+  if (encoding === undefined || encoding === "iso")
+    return "day" in what ? what.day : new Date(what.instant).toISOString();
+  if (encoding === "compactDate")
+    return "day" in what ? what.day.replace(/-/g, "") : undefined;
+  if (encoding === "epochMs")
+    return "instant" in what ? String(what.instant) : undefined;
+  if (encoding === "epochSec")
+    return "instant" in what
+      ? String(Math.floor(what.instant / 1000))
+      : undefined;
+  return undefined;
+}
+
+/** A period condition's asked value as the body writes it: a date as its day, a time as a `Z` instant. */
+function periodBodyValue(value: unknown, timeZone: string): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  const read = readScheduleInstant(value, timeZone);
+  if (!read) return null;
+  return read.dateOnly
+    ? localDay(read.instant, timeZone)
+    : new Date(read.instant).toISOString();
+}
+
 /** A list condition's values (a `Set` · an array · one value). */
 function listValues(value: unknown): unknown[] {
   return value instanceof Set
@@ -396,7 +466,7 @@ export function computedViewUses(
   const warnings: SerializationWarning[] = [];
   const computedOf = (path: DataFieldPath): ViewRunField | undefined => {
     const field = viewFieldOf(path, input.schema);
-    return field?.formula ? field : undefined;
+    return isDerivedField(field) ? field : undefined;
   };
   const visit = (item: ViewCondition | ViewConditionGroup) => {
     if ("items" in item) {
@@ -439,7 +509,7 @@ export function computedViewUses(
           column !== undefined
             ? input.schema.find(
                 (item) =>
-                  item.formula &&
+                  isDerivedField(item) &&
                   (item.id === column.replace(/^data:field:/, "") ||
                     item.key === column),
               )
@@ -473,7 +543,7 @@ function keyFieldValue(field: ViewRunField | undefined, key: string): unknown {
 export function serializeViewQueries(
   serialization: EndpointQuerySerialization,
   input: Pick<ViewRunInput, "queries" | "schema" | "resolve"> &
-    Partial<Pick<ViewRunInput, "references">>,
+    Partial<Pick<ViewRunInput, "references" | "periods" | "now" | "timeZone">>,
   method = "GET",
   page?: { cursor?: string },
   /**
@@ -519,8 +589,43 @@ export function serializeViewQueries(
     return true;
   };
 
+  /**
+   * ADR-343 Decision 4 — a period condition as a body item (the server knows no period id: the two
+   * fields' keys). Only an endpoint that declares `periodTimeZone` receives it, with the viewer's
+   * zone (the server resolves a date and `endIncluded`'s next day 0:00 in it); else it is `PERIOD`.
+   */
+  const periodBody = (condition: ViewCondition): unknown => {
+    const read = readPeriodCondition(condition, readInput);
+    if (read.skip) {
+      if (read.broken)
+        warnings.push({ code: "BROKEN", conditionId: condition.id });
+      return undefined;
+    }
+    if (serialization.periodTimeZone !== true) {
+      warnings.push({ code: "PERIOD", conditionId: condition.id });
+      return undefined;
+    }
+    const value =
+      condition.op === "overlaps"
+        ? [
+            periodBodyValue(read.asked.range?.[0], read.timeZone),
+            periodBodyValue(read.asked.range?.[1], read.timeZone),
+          ]
+        : periodBodyValue(read.asked.value, read.timeZone);
+    return {
+      period: {
+        start: read.start.key,
+        end: read.end.key,
+        ...(read.endIncluded ? { endIncluded: true } : {}),
+      },
+      op: condition.op,
+      ...(value !== null ? { value } : {}),
+      timeZone: read.timeZone,
+    };
+  };
   /** A condition's JSON for the body format, or undefined when it is skipped. */
   const bodyCondition = (condition: ViewCondition): unknown => {
+    if (condition.period !== undefined) return periodBody(condition);
     const read = readViewCondition(condition, readInput);
     if (read.skip) {
       if (read.broken)
@@ -560,8 +665,51 @@ export function serializeViewQueries(
     return items.length ? { op: group.op, items } : undefined;
   };
 
+  const asOfCondition = asOfConditionOf(input.queries, input.periods);
+  const periodSuffix = (condition: ViewCondition) => {
+    const read = readPeriodCondition(condition, readInput);
+    if (read.skip) {
+      if (read.broken)
+        warnings.push({ code: "BROKEN", conditionId: condition.id });
+      return;
+    }
+    const unsent = () =>
+      warnings.push({ code: "PERIOD", conditionId: condition.id });
+    if (
+      condition.id !== asOfCondition ||
+      !serialization.asOfParam ||
+      items?.asOf !== undefined
+    )
+      return unsent();
+    const { timeZone } = read;
+    const asked = read.asked.value;
+    let argument: string | undefined;
+    if (read.period.dateOnly) {
+      // (A date-only period: the viewer's local day — the asked day, or today.)
+      argument = asOfArgument(serialization.asOfEncoding, {
+        day: localDay(read.window.start, timeZone),
+      });
+    } else if (asked === undefined || asked === null || asked === "") {
+      // (「now」: the server's own spelling when the endpoint declares one, else this session's instant.)
+      argument =
+        serialization.asOfNowValue ??
+        asOfArgument(serialization.asOfEncoding, { instant: read.now });
+    } else {
+      const at = readScheduleInstant(asked, timeZone);
+      // (A date asked of an instant period has no one moment — not sent.)
+      argument =
+        at && !at.dateOnly
+          ? asOfArgument(serialization.asOfEncoding, { instant: at.instant })
+          : undefined;
+    }
+    if (argument === undefined) return unsent();
+    if (!takes(condition, [serialization.asOfParam])) return;
+    params.push([serialization.asOfParam, argument]);
+  };
+
   /** A condition's parameters for the suffix format. */
   const suffixCondition = (condition: ViewCondition) => {
+    if (condition.period !== undefined) return periodSuffix(condition);
     const read = readViewCondition(condition, readInput);
     if (read.skip) {
       if (read.broken)
@@ -644,7 +792,11 @@ export function serializeViewQueries(
   /** A group in the suffix format: `and` flattens; an `or` of two or more applied items cannot. */
   const suffixGroup = (group: ViewConditionGroup) => {
     const applied = group.items.filter((item) =>
-      "items" in item ? true : !readViewCondition(item, input).skip,
+      "items" in item
+        ? true
+        : item.period !== undefined
+          ? !readPeriodCondition(item, input).skip
+          : !readViewCondition(item, input).skip,
     );
     if (group.op === "or" && applied.length > 1) {
       warnings.push({ code: "OR_GROUP", conditionId: group.id });
@@ -707,7 +859,9 @@ export function serializeViewQueries(
               : {}),
           }
         : undefined;
-    if (warnings.some(({ code }) => code === "ONE_OF_LIMIT"))
+    if (
+      warnings.some(({ code }) => code === "ONE_OF_LIMIT" || code === "PERIOD")
+    )
       return {
         params,
         warnings,
@@ -974,6 +1128,7 @@ export function serializeViewQueries(
     warnings.some(
       ({ code }) =>
         code === "ONE_OF_LIMIT" ||
+        code === "PERIOD" ||
         (code === "COMPARISON" && serialization.suffixes !== undefined),
     )
   )
@@ -1084,7 +1239,7 @@ export function endpointUrlKeys(endpoint: {
 export function viewQueryLimits(
   serialization: EndpointQuerySerialization,
   input: Pick<ViewRunInput, "queries" | "schema"> &
-    Partial<Pick<ViewRunInput, "references">>,
+    Partial<Pick<ViewRunInput, "references" | "periods">>,
   method = "GET",
   /** ADR-320 Decision 4 — the parameter keys the endpoint's own URL already has. */
   taken?: Iterable<string>,
@@ -1096,6 +1251,7 @@ export function viewQueryLimits(
   const computed = computedViewUses(input);
   if (computed.length) return computed;
   const suffixes = serialization.suffixes ?? DEFAULT_QUERY_SUFFIXES;
+  const asOfCondition = asOfConditionOf(input.queries, input.periods);
   const visit = (item: ViewCondition | ViewConditionGroup) => {
     if ("items" in item) {
       if (
@@ -1107,6 +1263,19 @@ export function viewQueryLimits(
         return;
       }
       item.items.forEach(visit);
+      return;
+    }
+    // (ADR-343 — a period condition: a `body` endpoint takes it with `periodTimeZone`; a `suffix`
+    //  endpoint only the as-of parameter's one `validAt`.)
+    if (item.period !== undefined) {
+      if (!input.periods?.some((period) => period.id === item.period))
+        warnings.push({ code: "BROKEN", conditionId: item.id });
+      else if (
+        serialization.kind === "suffix"
+          ? !(serialization.asOfParam && item.id === asOfCondition)
+          : serialization.periodTimeZone !== true
+      )
+        warnings.push({ code: "PERIOD", conditionId: item.id });
       return;
     }
     // (A path through a reference is not a parameter, nor a body key — unless the endpoint says

@@ -48,8 +48,14 @@ describe("ADR-284 — one view evaluator for every consumer", () => {
       .filter((file) => /runViewQueries\(/.test(read(file)))
       .map((file) => relative(ROOT, file))
       .filter((file) => !file.endsWith("collections/view/evaluate.ts"));
+    // (ADR-343 Phase 2 후속 — the answer of one request for many repeated rows is split back to each
+    //  row's list by the same evaluator, `rowBatch.ts`.)
+    // (ADR-343 Phase 4 — a rollup's `where` · `period` · order run the child rows through the same
+    //  evaluator, inside the row source's own pipeline (`rollupCellsTable`).)
     expect(callers).toEqual([
       "packages/shared/src/catalog/runtime/dataBinding.ts",
+      "packages/shared/src/collections/rollupCells.ts",
+      "packages/shared/src/collections/view/rowBatch.ts",
     ]);
     expect(read(join(ROOT, "apps/publish/src/catalogSession.ts"))).toMatch(
       /packages\/shared\/src\/catalog\/runtime\/catalogPreviewSession/,

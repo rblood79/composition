@@ -12,6 +12,8 @@ export type CatalogQueryPage = {
 
 /** The query is past the cap (the other errors: a page that did not go on · fewer rows than the total). */
 export class CatalogPagesOverCapError extends Error {}
+/** The answer ended with fewer rows than its own total said (no next page named). */
+export class CatalogPagesIncompleteError extends Error {}
 
 export async function catalogCompletePages(
   first: CatalogQueryPage,
@@ -53,7 +55,9 @@ export async function catalogCompletePages(
     rows.push(...items);
     if (page.cursor === undefined) {
       if (total !== undefined && rows.length < total)
-        throw new Error(`${what}가 모든 행을 반환하지 않았습니다.`);
+        throw new CatalogPagesIncompleteError(
+          `${what}가 모든 행을 반환하지 않았습니다.`,
+        );
       return { items: rows, total };
     }
     if (!items.length && cursors.size > 0)

@@ -267,6 +267,12 @@ export interface TranslationKeys {
     filterTargetTaken: string;
     filterTargetCollection: string;
     itemKeyTaken: string;
+    limitNotAboveFloor: string;
+    limitPathInvalid: string;
+    limitInvalid: string;
+    rollupLimitFn: string;
+    derivedCycle: string;
+    rollupOfRollup: string;
     pagesRows: string;
     pagesSystemCell: string;
     pagesColumnReserved: string;
@@ -641,6 +647,8 @@ export interface TranslationKeys {
     valueGroupEvent: string;
     valueGroupItem: string;
     valueGroupVariable: string;
+    valueGroupParams: string;
+    valueGroupRow: string;
     valueItemWhole: string;
     valueClear: string;
     valueTypeMismatch: string;
@@ -828,6 +836,7 @@ export interface TranslationKeys {
   propertiesPanel: {
     selectedCount: string;
     overrideCleared: string;
+    limitFromData: string;
     itemsForkedLabel: string;
     itemsForkedHint: string;
     heightFillBlockParent: string;
@@ -905,6 +914,8 @@ export interface TranslationKeys {
     confirmDeleteSelection: string;
     dataBinding: string;
     bindingDataSource: string;
+    bindingCollectionsGroup: string;
+    bindingRelatedGroup: string;
     collection: string;
     collectionPlaceholder: string;
     collectionEmpty: string;

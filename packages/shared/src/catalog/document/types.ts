@@ -905,6 +905,11 @@ export type ViewComparison =
   | "before"
   | "after"
   | "withinLast"
+  /** ADR-343 — the date is within the next N units from today (「30 일 안에 도래」). */
+  | "withinNext"
+  /** ADR-343 — period conditions only (`ViewCondition.period`). */
+  | "validAt"
+  | "overlaps"
   | "exists"
   | "notExists";
 export const VIEW_COMPARISONS: readonly ViewComparison[] = [
@@ -927,6 +932,9 @@ export const VIEW_COMPARISONS: readonly ViewComparison[] = [
   "before",
   "after",
   "withinLast",
+  "withinNext",
+  "validAt",
+  "overlaps",
   "exists",
   "notExists",
 ];
@@ -952,14 +960,37 @@ export interface ViewCondition {
   enabled?: Scalar;
   /** Text comparisons — `Intl.Collator` sensitivity (default `base`, as `useFilter`). */
   sensitivity?: "base" | "accent" | "case" | "variant";
-  /** `withinLast` — the value counts these units back from today. */
+  /** `withinLast` · `withinNext` — the value counts these units back (forward) from today. */
   unit?: "day" | "week" | "month" | "year";
+  /**
+   * ADR-343 Decision 4 — a period condition: the collection's `periods[].id` (`op` is `validAt` ·
+   * `overlaps`, `fields` is empty). One condition over two fields, stored and run like any other:
+   * `validAt` — the row's span holds a moment (no value = now, the session clock; a date = that day;
+   * a variable · route value · outer row's field is read like any value); `overlaps` — the span meets
+   * `[from, to)` (an empty end is open).
+   */
+  period?: string;
 }
 /** ADR-284 — conditions joined by `and` · `or`; a group whose items all skip is skipped. */
 export interface ViewConditionGroup {
   id: string;
   op: "and" | "or";
   items: readonly (ViewCondition | ViewConditionGroup)[];
+}
+/**
+ * ADR-343 Decision 4 — a collection's period: two of its fields (ids) read as one span. Half-open
+ * `[start, end)` — `endIncluded` for data whose end day is the last valid day. `asOfServer` — the
+ * period whose `validAt` the server's as-of parameter carries (at most one); `dateOnly` — the two
+ * fields hold dates only (the as-of parameter then carries the viewer's local date).
+ */
+export interface CollectionPeriod {
+  id: string;
+  start: string;
+  end: string;
+  endIncluded?: true;
+  asOfServer?: true;
+  dateOnly?: true;
+  label?: string;
 }
 /**
  * ADR-284 Decision 3 — aggregate names shared with Chart `budgetAggregate` (+ `count`), and
@@ -1870,7 +1901,34 @@ export interface CatalogDataField {
   required?: boolean;
   defaultValue?: unknown;
   children?: readonly CatalogDataField[];
-  reference?: { collectionId: string; keyField: string };
+  /**
+   * `inverseLabel` (ADR-343 Decision 2) — the target's name for the other side of this reference
+   * (an engine's 「부품」 for a part's 「장착 엔진」); absent = the referencing collection's name.
+   */
+  reference?: { collectionId: string; keyField: string; inverseLabel?: string };
+  /**
+   * ADR-343 Decision 6 — a derived field: the rows of another collection that point at this one,
+   * folded to one value (count · sum · mean … over a field of theirs). Never stored — read like a
+   * computed cell (`formula`: one derived kind per field).
+   */
+  rollup?: CatalogFieldRollup;
+  /**
+   * ADR-343 Decision 8 — the limits this (value) field is read against: the ceiling (`max`), the
+   * floor, the warn · action steps and the direction. Meter · ProgressBar read it, and so does a
+   * `limitPart` field. Not a derived field: the value is stored · computed · aggregated as before.
+   */
+  limit?: CatalogFieldLimit;
+  /**
+   * ADR-343 Decision 8 — a derived field: one part (level · remaining · ratio) of the value field
+   * `of` read against that field's `limit`. Computed when the rows are read, never stored.
+   */
+  limitPart?: CatalogFieldLimitPart;
+  /**
+   * ADR-343 Decision 8 — the 「참고」 mark on a value this builder computes (a `rollup` · `limitPart`
+   * field) over rows an API filled: shown on the running screen unless this is `false`. The
+   * authoring surfaces always show it. Only on those two kinds.
+   */
+  referenceMark?: false;
   /**
    * ADR-291 Decision 2 — a computed field: a json-formula expression over the row's field **ids**
    * (`'f-price' * 'f-qty'`, a variable as `$var_<id>`), shown with keys; `type` is its result type
@@ -1907,6 +1965,81 @@ export interface CatalogDataField {
    */
   titleField?: string;
 }
+/**
+ * ADR-343 Decision 6 — a related-rows aggregate. `from` = the referencing collection and the id of
+ * its reference field (whose target is the collection holding this field); `fn` over `field` (its
+ * field id; none for `count`); `where` over its fields (literal values, no reference paths);
+ * `period` (an id of its `periods`) keeps the rows valid now; `orderBy` orders `first` · `last`.
+ */
+export interface CatalogFieldRollup {
+  from: { collectionId: string; field: string };
+  fn: CatalogRollupFn;
+  field?: string;
+  orderBy?: { field: string; direction: "ascending" | "descending" };
+  where?: ViewConditionGroup;
+  period?: string;
+}
+export type CatalogRollupFn =
+  | "count"
+  | "sum"
+  | "mean"
+  | "median"
+  | "min"
+  | "max"
+  | "uniqueCount"
+  | "first"
+  | "last";
+export const CATALOG_ROLLUP_FNS: readonly CatalogRollupFn[] = [
+  "count",
+  "sum",
+  "mean",
+  "median",
+  "min",
+  "max",
+  "uniqueCount",
+  "first",
+  "last",
+];
+/**
+ * ADR-343 Decision 8 — a limit's value: a number written in the declaration, or a path read from
+ * the row — `[field id]` (this table's own field) or `[reference field id, target field id]` (one
+ * reference step: the target row's field).
+ */
+export type CatalogLimitValue = number | string[];
+export interface CatalogLimitStep {
+  at: CatalogLimitValue;
+  /** `percent` = a share of the floor ~ ceiling span (of what is used up, either direction). */
+  as?: "value" | "percent";
+}
+export interface CatalogFieldLimit {
+  max: CatalogLimitValue;
+  /** Default 0. */
+  min?: CatalogLimitValue;
+  warn?: CatalogLimitStep;
+  action?: CatalogLimitStep;
+  /** `up` (default) = accumulating toward `max` · `down` = what is left, toward `min`. */
+  direction?: "up" | "down";
+}
+export type CatalogLimitPart = "level" | "remaining" | "ratio";
+export interface CatalogFieldLimitPart {
+  /** The id of the value field whose `limit` is read. */
+  of: string;
+  part: CatalogLimitPart;
+}
+export const CATALOG_LIMIT_PARTS: readonly CatalogLimitPart[] = [
+  "level",
+  "remaining",
+  "ratio",
+];
+/** The five grades of a `level` field, in the order of its choices (the last is the most urgent). */
+export const CATALOG_LIMIT_LEVELS = [
+  "normal",
+  "warn",
+  "action",
+  "unknown",
+  "over",
+] as const;
+export type CatalogLimitLevel = (typeof CATALOG_LIMIT_LEVELS)[number];
 /** ADR-341 Decision 4 — the semantic grade S2 StatusLight and Badge both take (`accent` is not a state). */
 export type FieldOptionTone =
   "neutral" | "informative" | "positive" | "notice" | "negative";
@@ -1966,6 +2099,8 @@ export interface CollectionEntry {
    * titles · breadcrumbs read it. Absent = `collectionTitleFieldOf`'s guess.
    */
   titleField?: string;
+  /** ADR-343 Decision 4 — the periods the rows carry (start · end fields) a view can ask 「valid at」. */
+  periods?: readonly CollectionPeriod[];
   executionPolicy?: {
     mode: "auto" | "manual" | "interval";
     intervalSec?: number;

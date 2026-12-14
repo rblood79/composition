@@ -45,11 +45,19 @@ import type { PanelDateEmptyType } from "../../components/property/PanelDatePick
 import type { StoredDateFormat } from "../properties/generic/DateValueFields";
 import "./ValueField.css";
 
-const GROUPS: readonly CatalogValueGroup[] = ["event", "item", "variable"];
+const GROUPS: readonly CatalogValueGroup[] = [
+  "event",
+  "item",
+  "variable",
+  "params",
+  "row",
+];
 const GROUP_LABEL = {
   event: "interactions.valueGroupEvent",
   item: "interactions.valueGroupItem",
   variable: "interactions.valueGroupVariable",
+  params: "interactions.valueGroupParams",
+  row: "interactions.valueGroupRow",
 } as const;
 
 interface ValueFieldProps {

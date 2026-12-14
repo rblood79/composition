@@ -80,9 +80,13 @@ export const CHOICE_FIELD_TYPE: FieldTypeEntry = {
 };
 
 export function resolveFieldGlyph(
-  field: Pick<DataField, "type" | "format" | "formula" | "options">,
+  field: Pick<
+    DataField,
+    "type" | "format" | "formula" | "rollup" | "limitPart" | "options"
+  >,
 ): LucideIcon {
-  if (field.formula) return COMPUTED_FIELD_GLYPH;
+  if (field.formula || field.rollup || field.limitPart)
+    return COMPUTED_FIELD_GLYPH;
   if (fieldOptionsOf(field)) return CHOICE_FIELD_TYPE.icon;
   if (field.type === "string" && field.format) {
     const format = FIELD_FORMATS.find((entry) => entry.value === field.format);

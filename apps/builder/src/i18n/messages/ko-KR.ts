@@ -782,6 +782,18 @@ const catalog: TranslationKeys = {
       "그 이름을 이미 읽는 자리가 있어 다른 변수의 값을 가로채게 됩니다 — 다른 이름을 쓰세요",
     itemKeyTaken:
       "같은 목록의 다른 항목이 이미 그 ID 를 씁니다 — 다른 값을 쓰세요",
+    limitNotAboveFloor:
+      "한계는 바닥보다 커야 합니다 — 바닥 값을 낮추거나 한계를 올리세요",
+    limitPathInvalid:
+      "한계가 읽는 필드를 찾을 수 없습니다 — 같은 표의 숫자 필드나 참조 대상 표의 숫자 필드를 고르세요",
+    limitInvalid:
+      "이 한계 값은 쓸 수 없습니다 — 한계 · 단계 · 방향 값을 확인하세요",
+    rollupLimitFn:
+      "등급 · 사용률 · 잔여는 합계 · 평균 · 중앙값으로 모을 수 없습니다 — 가장 급한 값 · 첫 값 같은 방식을 고르세요",
+    derivedCycle:
+      "계산 필드 · 관련 행 집계 · 한계가 서로를 돌아 읽습니다 — 한쪽 읽기를 끊으세요",
+    rollupOfRollup:
+      "집계한 값을 다시 집계할 수 없습니다 — 읽는 값이 다른 집계에서 오지 않게 하세요",
   },
   history: {
     title: "작업 내역",
@@ -1149,6 +1161,8 @@ const catalog: TranslationKeys = {
     valueGroupEvent: "이번 이벤트",
     valueGroupItem: "선택한 항목",
     valueGroupVariable: "변수",
+    valueGroupParams: "경로 값",
+    valueGroupRow: "이 항목의 필드",
     valueItemWhole: "항목 전체",
     valueClear: "값 지우기",
     valueTypeMismatch: "값의 type 이 변수와 맞지 않습니다",
@@ -1516,6 +1530,7 @@ const catalog: TranslationKeys = {
     // (A select that takes several — S2 Picker `picker.selectedCount`, shown from 2 picked items.)
     selectedCount: "{count}개 항목 선택됨",
     overrideCleared: "'{label}' override 해제됨",
+    limitFromData: "데이터의 한계에서 온 값",
     itemsForkedLabel: "항목 (분기됨)",
     itemsForkedHint:
       "이 인스턴스의 items 가 origin 과 분리(fork)되었습니다 — origin items 변경이 반영되지 않습니다. Reset 시 origin 에 다시 연결됩니다.",
@@ -1600,6 +1615,8 @@ const catalog: TranslationKeys = {
     confirmDeleteSelection: "{count}개 요소를 모두 삭제하시겠습니까?",
     dataBinding: "데이터 바인딩",
     bindingDataSource: "데이터 소스",
+    bindingCollectionsGroup: "테이블",
+    bindingRelatedGroup: "관련 항목",
     collection: "컬렉션",
     collectionPlaceholder: "테이블 선택…",
     collectionEmpty: "등록된 테이블이 없습니다.",
@@ -2635,6 +2652,74 @@ const catalog: TranslationKeys = {
   datatable: {
     bindingChoicesOf: "행 = 선택지 필드",
     bindingChoicesNone: "표의 행",
+    "rollup.title": "관련 행 집계",
+    "rollup.on": "다른 표의 관련 행을 모은 값",
+    "rollup.from": "모을 행",
+    "rollup.fn": "관련 행을 모으는 방식",
+    "rollup.field": "값 필드",
+    "rollup.validOnly": "현재 유효만",
+    "rollup.fn.count": "개수",
+    "rollup.fn.sum": "합계",
+    "rollup.fn.mean": "평균",
+    "rollup.fn.median": "중앙값",
+    "rollup.fn.min": "최소",
+    "rollup.fn.max": "최대",
+    "rollup.fn.uniqueCount": "서로 다른 값 수",
+    "rollup.fn.first": "첫 값",
+    "rollup.fn.last": "마지막 값",
+    "rollup.fn.max.level": "가장 급한 등급",
+    "rollup.fn.min.level": "가장 낮은 등급",
+    "rollup.orderBy": "순서 기준",
+    "rollup.orderBy.none": "순서 없음",
+    "rollup.orderDirection": "순서 방향",
+    "rollup.ascending": "오름차순",
+    "rollup.descending": "내림차순",
+    "rollup.where": "조건 필드",
+    "rollup.where.none": "모든 관련 행",
+    "rollup.where.value": "같은 값",
+    "rollup.whereAuthored":
+      "문서에서 작성한 조건이 걸려 있습니다 — 이 화면은 하나의 같음 조건만 편집합니다.",
+    "rollup.whereClear": "조건 지우기",
+    mark: "참고",
+    "mark.hint": "여기서 계산한 값 — 서버가 준 값이 아님",
+    "mark.switch": "API 가 채운 표에서 「참고」 표시",
+    "limit.title": "한계",
+    "limit.on": "값을 한계와 견주어 읽기",
+    "limit.max": "한계 (위쪽 끝)",
+    "limit.min": "바닥 값",
+    "limit.direction": "방향",
+    "limit.direction.up": "누적",
+    "limit.direction.down": "잔여",
+    "limit.warn": "주의 단계",
+    "limit.warn.at": "주의가 되는 값",
+    "limit.action": "조치 단계",
+    "limit.action.at": "조치가 되는 값",
+    "limit.as": "단계 값의 뜻",
+    "limit.as.value": "값",
+    "limit.as.percent": "범위 비율",
+    "limit.part.remaining": "잔여 필드도 만들기",
+    "limit.part.ratio": "사용률 필드도 만들기",
+    "limit.createParts": "등급 필드 만들기",
+    "limit.createdLabel": "한계에서 파생 필드 만들기",
+    "limit.hint":
+      "Meter · ProgressBar 에 이 필드를 연결하면 한계가 최댓값 · 최솟값 · 색으로 따라옵니다.",
+    "limit.level.normal": "정상",
+    "limit.level.warn": "주의",
+    "limit.level.action": "조치",
+    "limit.level.unknown": "확인 불가",
+    "limit.level.over": "초과",
+    "periods.title": "기간",
+    "periods.add": "기간 추가",
+    "periods.remove": "기간 지우기",
+    "periods.start": "시작 필드",
+    "periods.end": "종료 필드",
+    "periods.endIncluded": "종료일 포함",
+    "periods.dateOnly": "시작 · 종료가 날짜만",
+    "periods.asOfServer": "서버 기준일로 보냄",
+    "periods.none": "고르지 않음",
+    "periods.hint":
+      "시작 · 종료 두 필드를 한 기간으로 읽는다 — 목록의 「현재 유효만」 이 이 선언을 쓴다.",
+    "periods.name": "이름",
     "batchSave.title": "저장",
     "batchSave.batch": "변경을 모아서 저장",
     "batchSave.none": "없음",
@@ -3000,6 +3085,8 @@ const catalog: TranslationKeys = {
       "{aggregate} — 이 endpoint 는 그 집계를 계산하지 않는다: 전체 행을 불러와 ({cap} 행까지) 여기서 묶는다",
     apiQueryWarnCOMPUTED:
       "{field} 은(는) 계산 열 — 서버에 그 셀이 없다: 이 보기는 서버로 보낼 수 없고 전체 행을 불러와 ({cap} 행까지) 여기서 돌린다",
+    apiQueryWarnPERIOD:
+      "기간 조건을 이 endpoint 의 요청으로 보낼 수 없다 (시간대 선언이 없거나 기준 시각 인자가 하나가 아님): 전체 행을 불러와 ({cap} 행까지) 이 기기의 시각 기준으로 여기서 판정한다",
     apiUploadLive: "미리보기에서 실제 업로드",
     apiUploadLiveHint:
       "미리보기의 File Upload 가 이 endpoint 로 실제 청크를 보낸다 (TUS). 게시본은 항상 실제 전송.",
@@ -3407,6 +3494,13 @@ const catalog: TranslationKeys = {
     op_withinLast: "최근 기간",
     kind_static: "고정 값 (컨트롤 없음)",
     fixedValue: "값",
+    valueSource: "값 출처",
+    valueSourceLiteral: "직접 입력",
+    periodValidOnly: "현재 유효만",
+    periodValid: "유효한 것만 · {period}",
+    periodAsOf: "기준일",
+    periodAsOfDate: "기준일 (날짜)",
+    periodNow: "지금",
     follow_title: "변수로 정하기",
     follow_add: "변수로 정할 속성 추가",
     follow_prop: "속성",
@@ -4410,6 +4504,9 @@ const semanticLabels: Record<string, string> = {
   "datatable.fieldReferenceCollection": "컬렉션",
   "datatable.fieldReferenceKey": "맞출 필드",
   "datatable.fieldReferenceNone": "고르지 않음",
+  "datatable.fieldReferenceInverse": "반대쪽 이름",
+  "datatable.fieldReferenceInversePlaceholder":
+    "비우면 이 필드를 가진 표의 이름",
   "datatable.scope.global": "전역",
   "datatable.scope.page": "페이지",
   "datatable.fields.queryParameters": "쿼리 파라미터",
@@ -4434,6 +4531,10 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "datatable.apiQueryWarnPERIOD": (args) =>
+    `기간 조건을 이 endpoint 의 요청으로 보낼 수 없다 (시간대 선언이 없거나 기준 시각 인자가 하나가 아님): 전체 행을 불러와 (${String(args?.cap ?? "")} 행까지) 이 기기의 시각 기준으로 여기서 판정한다`,
+  "dataView.periodValid": (args) =>
+    `유효한 것만 · ${String(args?.period ?? "")}`,
   "datatable.apiQueryWarnONE_OF_LIMIT": (args) =>
     `"${String(args?.condition ?? "")}" 이 서버의 목록 상한보다 길다 — 보내지 않고 모든 행 (최대 ${String(args?.cap ?? "")}) 을 불러와 여기서 거른다`,
   "datatable.schemaServerKind": (args) =>

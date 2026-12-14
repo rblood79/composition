@@ -1,4 +1,4 @@
-import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
+import { relatedCollectionsOf } from "../../../../../../../packages/shared/src/collections/relatedCollections";
 import { referenceCellFields } from "../../../../../../../packages/shared/src/collections/referenceCells";
 import { viewRunReferences } from "../../../../../../../packages/shared/src/collections/view/evaluate";
 import { ActionButton } from "../../../components/ui/ActionButton";
@@ -33,7 +33,12 @@ import {
 } from "../../../../../../../packages/shared/src/collections/view/comparison";
 import { definitionTypeName } from "../../../../../../../packages/shared/src/catalog/commands/context";
 import { useCatalogWorkspace } from "../../../catalogRuntime/react.runtime";
-import { catalogNodePage } from "../../../catalogRuntime/stateVariables";
+import {
+  catalogNodePage,
+  catalogVisibleVariableEntries,
+} from "../../../catalogRuntime/stateVariables";
+import { catalogViewValueSources } from "../../../catalogRuntime/viewValueSources";
+import { formatRuleValueRef } from "../../../../../../../packages/shared/src/interactions/valueRef";
 import {
   CATALOG_FILTER_CONTROLS,
   catalogFilterControl,
@@ -53,6 +58,8 @@ import {
   catalogReferenceCountCommand,
   catalogReferenceValueCommand,
   catalogResultCountCommand,
+  catalogPeriodConditionCommand,
+  catalogPeriodConditions,
   catalogRemoveFilterCondition,
   catalogRemoveTableSearchCommand,
   catalogTableSearchCommand,
@@ -688,6 +695,22 @@ function ConnectionRow({
   //  edited here — plants' search over the common and the scientific name.)
   const viewFields = useViewFields(table);
   const fieldValue = (condition.fields[0] ?? []).join("|");
+  // ADR-343 — a value may name the shown route's `:name` or a field of the item around the list.
+  const valueSources = useMemo(
+    () => catalogViewValueSources(graph, listId),
+    [graph, listId],
+  );
+  const valueSourceOptions = [
+    { value: "", label: t("dataView.valueSourceLiteral") },
+    ...valueSources.routeParams.map((name) => ({
+      value: formatRuleValueRef({ from: "params", name, path: [] }),
+      label: `${t("interactions.valueGroupParams")} › ${name}`,
+    })),
+    ...valueSources.rowFields.map((field) => ({
+      value: formatRuleValueRef({ from: "row", field: field.id, path: [] }),
+      label: `${t("interactions.valueGroupRow")} › ${field.name}`,
+    })),
+  ];
   const controls = connection.controls.map((control) =>
     typeName(control.nodeId),
   );
@@ -802,6 +825,24 @@ function ConnectionRow({
               }
             />
           ) : null}
+          {!connection.variable &&
+          condition.op !== "exists" &&
+          condition.op !== "notExists" &&
+          !Array.isArray(condition.value) &&
+          (valueSources.routeParams.length || valueSources.rowFields.length) ? (
+            <PropertySelect
+              label={t("dataView.valueSource")}
+              value={
+                typeof condition.value === "string" &&
+                valueSourceOptions.some((o) => o.value === condition.value)
+                  ? condition.value
+                  : ""
+              }
+              options={valueSourceOptions}
+              translateOptions={false}
+              onChange={(value) => edit({ value: value === "" ? "" : value })}
+            />
+          ) : null}
           {condition.enabled === undefined && connection.variable ? (
             <PropertyInput
               label={t("dataView.skip")}
@@ -901,6 +942,154 @@ function AddForm({
   );
 }
 
+/**
+ * ADR-343 Decision 4 — 「현재 유효만」: a period of the list's collection asked about a moment. No
+ * value = now (the session's clock); the 「기준일」 choice reads a date · a variable · the route's value ·
+ * the item around the list instead. A condition is one row: its period, its reference day, remove.
+ */
+function PeriodConditions({
+  listId,
+  table,
+}: {
+  listId: NodeId;
+  table: DataTable | undefined;
+}) {
+  const { t } = useI18n();
+  const workspace = useCatalogWorkspace();
+  const run = useCatalogCommandRunner();
+  const revision = useGraphRevision();
+  const graph = workspace.runtime.graph;
+  const periods = table?.periods ?? [];
+  const conditions = useMemo(() => {
+    void revision;
+    return catalogPeriodConditions(graph, listId);
+  }, [graph, listId, revision]);
+  const sources = useMemo(
+    () => catalogViewValueSources(graph, listId),
+    [graph, listId, revision],
+  );
+  const variables = useMemo(() => {
+    void revision;
+    return catalogVisibleVariableEntries(graph, listId).filter(
+      (variable) => variable.valueType === "string",
+    );
+  }, [graph, listId, revision]);
+  if (!periods.length && !conditions.length) return null;
+  const labelOf = (id: string) => {
+    const period = periods.find((item) => item.id === id);
+    return period?.label ?? period?.id ?? id;
+  };
+  const sourceOptions = [
+    { value: "", label: t("dataView.periodNow") },
+    ...variables.map((variable) => ({
+      value: formatRuleValueRef({
+        from: "var",
+        variableId: variable.id,
+        path: [],
+      }),
+      label: `${t("interactions.valueGroupVariable")} › ${variable.name}`,
+    })),
+    ...sources.routeParams.map((name) => ({
+      value: formatRuleValueRef({ from: "params", name, path: [] }),
+      label: `${t("interactions.valueGroupParams")} › ${name}`,
+    })),
+    ...sources.rowFields.map((field) => ({
+      value: formatRuleValueRef({ from: "row", field: field.id, path: [] }),
+      label: `${t("interactions.valueGroupRow")} › ${field.name}`,
+    })),
+  ];
+  const addable = periods.filter(
+    (period) =>
+      !conditions.some(
+        (condition) =>
+          condition.period === period.id && condition.op === "validAt",
+      ),
+  );
+  return (
+    <div className="data-view-periods">
+      {conditions.map((condition) => {
+        const value =
+          typeof condition.value === "string" ? condition.value : "";
+        const known = sourceOptions.some((option) => option.value === value);
+        return (
+          <div key={condition.id} className="data-view-connection">
+            <div className="data-view-connection-row">
+              <span className="data-view-connection-summary">
+                {t("dataView.periodValid", {
+                  period: labelOf(condition.period ?? ""),
+                })}
+              </span>
+              <Button
+                className="control-button"
+                onPress={() =>
+                  run(catalogRemoveFilterCondition(graph, listId, condition.id))
+                }
+              >
+                {t("dataView.unlink")}
+              </Button>
+            </div>
+            <PropertySelect
+              label={t("dataView.periodAsOf")}
+              value={known ? value : "literal"}
+              translateOptions={false}
+              optionValueMode="literal"
+              options={[
+                ...sourceOptions,
+                { value: "literal", label: t("dataView.valueSourceLiteral") },
+              ]}
+              onChange={(next) =>
+                next === "literal"
+                  ? undefined
+                  : run(
+                      catalogEditFilterCondition(graph, listId, condition.id, {
+                        ...(next ? { value: next } : { value: undefined }),
+                      }),
+                    )
+              }
+            />
+            {!known && (
+              <PropertyInput
+                label={t("dataView.periodAsOfDate")}
+                value={value}
+                onChange={(next) =>
+                  run(
+                    catalogEditFilterCondition(graph, listId, condition.id, {
+                      ...(next.trim()
+                        ? { value: next.trim() }
+                        : { value: undefined }),
+                    }),
+                  )
+                }
+              />
+            )}
+          </div>
+        );
+      })}
+      {addable.length > 0 && (
+        <Button
+          className="control-button"
+          data-variant="add"
+          onPress={() =>
+            run(
+              catalogPeriodConditionCommand(
+                graph,
+                {
+                  listId,
+                  period: addable[0]!.id,
+                  label: t("dataView.periodValidOnly"),
+                },
+                workspace.newId,
+              ).command,
+            )
+          }
+        >
+          {t("dataView.periodValidOnly")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** A bound list's 「검색 · 필터」 (the end of its Collection section). */
 export function CatalogListFilterSection({ listId }: { listId: NodeId }) {
   const { t } = useI18n();
@@ -990,6 +1179,7 @@ export function CatalogListFilterSection({ listId }: { listId: NodeId }) {
       {/* (ADR-320 — the list's filter bar: add one, or the one that filters it.) */}
       <CatalogListFilterBarRow listId={listId} />
       <SharedView listId={listId} />
+      <PeriodConditions listId={listId} table={table} />
       {connections.map((connection) => (
         <ConnectionRow
           key={connection.condition.id}
@@ -1189,20 +1379,7 @@ function DerivedViews({
   const pathFields = fields.filter(
     (field) => field.path && cellKeys.has(field.key),
   );
-  const referring = collections.flatMap((other) =>
-    other.id === table?.id
-      ? []
-      : other.schema.flatMap((field) =>
-          field.id &&
-          !!table &&
-          fieldReferenceOf(field)?.collectionId === table.id &&
-          table.schema.some(
-            (key) => key.id === fieldReferenceOf(field)!.keyField,
-          )
-            ? [{ collection: other, field }]
-            : [],
-        ),
-  );
+  const referring = table ? relatedCollectionsOf(collections, table) : [];
   const options =
     grouping === "value"
       ? pathFields.map((field) => ({
@@ -1210,9 +1387,9 @@ function DerivedViews({
           label: field.key.replace(".", " › "),
         }))
       : grouping === "count"
-        ? referring.map(({ collection, field }) => ({
-            value: `${collection.id}|${field.id}`,
-            label: `${collection.name}.${field.key}`,
+        ? referring.map((related) => ({
+            value: `${related.collectionId}|${related.field.id}`,
+            label: `${related.collectionName}.${related.field.key}`,
           }))
         : fields.map((field) => ({ value: field.id, label: field.key }));
   const chosen =
@@ -1243,20 +1420,18 @@ function DerivedViews({
     }
     if (grouping === "count") {
       const hit = referring.find(
-        ({ collection, field }) => `${collection.id}|${field.id}` === chosen,
+        (related) => `${related.collectionId}|${related.field.id}` === chosen,
       );
-      const key = table?.schema.find(
-        (item) => item.id === fieldReferenceOf(hit?.field)?.keyField,
-      );
+      const key = table?.schema.find((item) => item.id === hit?.keyFieldId);
       if (!hit || !key?.id) return;
       const { command } = catalogReferenceCountCommand(
         graph,
         {
           listId,
           from: {
-            collectionId: hit.collection.id,
-            collectionName: hit.collection.name,
-            field: { id: hit.field.id!, key: hit.field.key, type: "reference" },
+            collectionId: hit.collectionId,
+            collectionName: hit.collectionName,
+            field: { id: hit.field.id, key: hit.field.key, type: "reference" },
           },
           keyField: { id: key.id, key: key.key },
           text: t("dataView.countText"),

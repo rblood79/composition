@@ -787,6 +787,18 @@ const catalog: TranslationKeys = {
       "Something already reads that name and would start reading this variable — choose another name",
     itemKeyTaken:
       "Another item in this list already uses that ID — choose another value",
+    limitNotAboveFloor:
+      "The limit must be above the floor — lower the floor or raise the limit",
+    limitPathInvalid:
+      "The field the limit reads cannot be found — pick a number field of this table or of the table a reference points at",
+    limitInvalid:
+      "That limit value cannot be used — check the limit, steps and direction",
+    rollupLimitFn:
+      "A grade, ratio or remaining cannot be summed, averaged or taken as a median — pick a fold such as the most urgent or the first",
+    derivedCycle:
+      "Computed fields, related-row aggregates and limits read each other in a loop — cut one of the reads",
+    rollupOfRollup:
+      "An aggregated value cannot be aggregated again — make sure the value it reads does not come from another aggregate",
   },
   history: {
     title: "History",
@@ -1153,6 +1165,8 @@ const catalog: TranslationKeys = {
     valueGroupEvent: "This event",
     valueGroupItem: "Selected item",
     valueGroupVariable: "Variables",
+    valueGroupParams: "Route values",
+    valueGroupRow: "This item's field",
     valueItemWhole: "Whole item",
     valueClear: "Clear value",
     valueTypeMismatch: "The value's type doesn't fit the variable",
@@ -1520,6 +1534,7 @@ const catalog: TranslationKeys = {
     // (A select that takes several — S2 Picker `picker.selectedCount`, shown from 2 picked items.)
     selectedCount: "{count} items selected",
     overrideCleared: "'{label}' override cleared",
+    limitFromData: "From the field's limit",
     itemsForkedLabel: "items (forked)",
     itemsForkedHint:
       "This instance's items are forked from the origin — origin changes no longer flow in. Reset reconnects it to the origin.",
@@ -1604,6 +1619,8 @@ const catalog: TranslationKeys = {
     confirmDeleteSelection: "Delete all {count} selected elements?",
     dataBinding: "Data binding",
     bindingDataSource: "Data source",
+    bindingCollectionsGroup: "Tables",
+    bindingRelatedGroup: "Related items",
     collection: "Collection",
     collectionPlaceholder: "Choose a table…",
     collectionEmpty: "No tables available.",
@@ -2644,6 +2661,74 @@ const catalog: TranslationKeys = {
   datatable: {
     bindingChoicesOf: "Rows are the choices of",
     bindingChoicesNone: "The collection's rows",
+    "rollup.title": "Related rows",
+    "rollup.on": "Aggregate the related rows of another table",
+    "rollup.from": "Rows to gather",
+    "rollup.fn": "Fold related rows by",
+    "rollup.field": "Value field",
+    "rollup.validOnly": "Valid now only",
+    "rollup.fn.count": "Count",
+    "rollup.fn.sum": "Sum",
+    "rollup.fn.mean": "Mean",
+    "rollup.fn.median": "Median",
+    "rollup.fn.min": "Min",
+    "rollup.fn.max": "Max",
+    "rollup.fn.uniqueCount": "Distinct count",
+    "rollup.fn.first": "First",
+    "rollup.fn.last": "Last",
+    "rollup.fn.max.level": "Most urgent grade",
+    "rollup.fn.min.level": "Least urgent grade",
+    "rollup.orderBy": "Order by",
+    "rollup.orderBy.none": "No order",
+    "rollup.orderDirection": "Order direction",
+    "rollup.ascending": "Ascending",
+    "rollup.descending": "Descending",
+    "rollup.where": "Condition field",
+    "rollup.where.none": "All related rows",
+    "rollup.where.value": "Equal value",
+    "rollup.whereAuthored":
+      "A condition written in the document applies — this form edits one equals condition only.",
+    "rollup.whereClear": "Clear the condition",
+    mark: "Ref.",
+    "mark.hint": "Worked out here, not given by a server",
+    "mark.switch": "Show the Ref. mark when an API fills the table",
+    "limit.title": "Limit",
+    "limit.on": "Read the value against a limit",
+    "limit.max": "Limit (upper end)",
+    "limit.min": "Floor value",
+    "limit.direction": "Direction",
+    "limit.direction.up": "Accumulating",
+    "limit.direction.down": "Remaining",
+    "limit.warn": "Warning step",
+    "limit.warn.at": "Warning at",
+    "limit.action": "Action step",
+    "limit.action.at": "Action at",
+    "limit.as": "Step value is",
+    "limit.as.value": "A value",
+    "limit.as.percent": "Share of the span",
+    "limit.part.remaining": "Also create a remaining field",
+    "limit.part.ratio": "Also create a usage field",
+    "limit.createParts": "Create grade field",
+    "limit.createdLabel": "Create fields from the limit",
+    "limit.hint":
+      "Connect this field to a Meter or ProgressBar and the limit follows as its maximum, minimum and colour.",
+    "limit.level.normal": "Normal",
+    "limit.level.warn": "Caution",
+    "limit.level.action": "Action needed",
+    "limit.level.unknown": "Unknown",
+    "limit.level.over": "Over limit",
+    "periods.title": "Valid periods",
+    "periods.add": "Add period",
+    "periods.remove": "Remove period",
+    "periods.start": "Start field",
+    "periods.end": "End field",
+    "periods.endIncluded": "End date included",
+    "periods.dateOnly": "Start · end are dates only",
+    "periods.asOfServer": "Send as the server's as-of date",
+    "periods.none": "Not chosen",
+    "periods.hint":
+      "Two fields read as one period — a list's 「Valid now」 reads this declaration.",
+    "periods.name": "Name",
     "batchSave.title": "Save",
     "batchSave.batch": "Save changes together",
     "batchSave.none": "None",
@@ -3021,6 +3106,8 @@ const catalog: TranslationKeys = {
       "{aggregate} — this endpoint does not run that aggregate: every row is loaded (up to {cap}) and grouped here",
     apiQueryWarnCOMPUTED:
       "{field} is a computed column — the server has no such cell: nothing of this view is sent, every row is loaded (up to {cap}) and the view runs here",
+    apiQueryWarnPERIOD:
+      "This endpoint cannot carry the period condition (no time zone declared, or not the one as-of parameter): every row is loaded (up to {cap}) and judged here by this device's clock",
     apiUploadLive: "Real upload in preview",
     apiUploadLiveHint:
       "The preview's File Upload sends real chunks to this endpoint (TUS). Published apps always send.",
@@ -3429,6 +3516,13 @@ const catalog: TranslationKeys = {
     op_withinLast: "Within the last",
     kind_static: "Fixed value (no control)",
     fixedValue: "Value",
+    valueSource: "Value source",
+    valueSourceLiteral: "Typed value",
+    periodValidOnly: "Valid now only",
+    periodValid: "Valid only · {period}",
+    periodAsOf: "As of",
+    periodAsOfDate: "As of (date)",
+    periodNow: "Now",
     follow_title: "Set by variable",
     follow_add: "Add a property set by a variable",
     follow_prop: "Property",
@@ -4431,6 +4525,9 @@ const semanticLabels: Record<string, string> = {
   "datatable.fieldReferenceCollection": "Collection",
   "datatable.fieldReferenceKey": "Matching field",
   "datatable.fieldReferenceNone": "Not chosen",
+  "datatable.fieldReferenceInverse": "Name from the other side",
+  "datatable.fieldReferenceInversePlaceholder":
+    "Empty = the name of the table that holds this field",
   "datatable.scope.global": "Global",
   "datatable.scope.page": "Page",
   "datatable.fields.queryParameters": "Query parameters",
@@ -4455,6 +4552,10 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "datatable.apiQueryWarnPERIOD": (args) =>
+    `This endpoint cannot carry the period condition (no time zone declared, or not the one as-of parameter): every row is loaded (up to ${String(args?.cap ?? "")}) and judged here by this device's clock`,
+  "dataView.periodValid": (args) =>
+    `Valid only · ${String(args?.period ?? "")}`,
   "datatable.apiQueryWarnONE_OF_LIMIT": (args) =>
     `"${String(args?.condition ?? "")}" a list longer than this endpoint's limit — not sent, every row is loaded (up to ${String(args?.cap ?? "")}) and filtered here`,
   "datatable.schemaServerKind": (args) =>

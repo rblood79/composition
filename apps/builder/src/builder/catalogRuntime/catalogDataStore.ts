@@ -91,6 +91,7 @@ export function toCollectionEntry(
     useMockData: table.useMockData,
     ...(table.keyField !== undefined ? { keyField: table.keyField } : {}),
     ...(table.titleField !== undefined ? { titleField: table.titleField } : {}),
+    ...(table.periods?.length ? { periods: table.periods } : {}),
     ...(table.executionPolicy
       ? { executionPolicy: table.executionPolicy }
       : {}),

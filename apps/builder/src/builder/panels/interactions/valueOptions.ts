@@ -3,7 +3,8 @@
  * its When's RAC arguments (`eventArgs`), the items its key argument names in the owner's bound
  * collection (`useListData.getItem` — the schema's fields), and the variables in reach. Nothing is
  * listed by hand per component: a `keys` · `key` argument on a bound owner gives its items.
- * Stored as a whole-value reference (`valueRef.ts` — `!event` · `!item` · `!var`).
+ * Stored as a whole-value reference (`valueRef.ts` — `!event` · `!item` · `!var` · `!params` ·
+ * `!row` — ADR-343: a route's `:name` and the item around a list, which a view's value may name).
  */
 import {
   formatRuleValueRef,
@@ -14,12 +15,7 @@ import {
 
 /** A value's shape as the Value field tells it (the variable model's types). */
 export type CatalogValueType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "date"
-  | "object"
-  | "array";
+  "string" | "number" | "boolean" | "date" | "object" | "array";
 
 /** What a rule's value can name here. */
 export interface CatalogValueSources {
@@ -31,9 +27,14 @@ export interface CatalogValueSources {
     single: boolean;
   };
   variables: readonly { id: string; name: string; type: string }[];
+  /** ADR-343 — the `:name`s of the shown page's route (`!params.<name>`). */
+  routeParams?: readonly string[];
+  /** ADR-343 — the fields of the item around the list (`!row.<fieldId>`), a view's value only. */
+  rowFields?: readonly { id: string; name: string; type: string }[];
 }
 
-export type CatalogValueGroup = "event" | "item" | "variable";
+export type CatalogValueGroup =
+  "event" | "item" | "variable" | "params" | "row";
 
 export interface CatalogValueOption {
   /** The rule value it stores. */
@@ -126,6 +127,20 @@ export function catalogValueOptions(
       name: variable.name,
       type: variable.type as CatalogValueType,
     });
+  for (const name of sources.routeParams ?? [])
+    options.push({
+      value: formatRuleValueRef({ from: "params", name, path: [] }),
+      group: "params",
+      name,
+      type: "string",
+    });
+  for (const field of sources.rowFields ?? [])
+    options.push({
+      value: formatRuleValueRef({ from: "row", field: field.id, path: [] }),
+      group: "row",
+      name: field.name,
+      type: fieldType(field.type),
+    });
   return options;
 }
 
@@ -146,7 +161,12 @@ export function catalogValueOptionOf(
           ?.name ?? ref.variableId.split(":").pop()!)
       : ref.from === "event"
         ? ref.arg
-        : "";
+        : ref.from === "params"
+          ? ref.name
+          : ref.from === "row"
+            ? (sources.rowFields?.find((field) => field.id === ref.field)
+                ?.name ?? ref.field)
+            : "";
   return {
     value: String(value),
     group: ref.from === "var" ? "variable" : ref.from,

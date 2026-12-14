@@ -345,7 +345,13 @@ import {
   catalogStateProps,
   type CatalogStateSource,
 } from "./stateTemplate";
-import { catalogBindingQuery } from "./viewQuery";
+import {
+  catalogBindingQuery,
+  catalogBindingViews,
+  catalogViewReadsOuterRow,
+  catalogViewReferences,
+} from "./viewQuery";
+import { catalogDetailPageRow, catalogSampleParams } from "./viewRouteSample";
 import {
   COLLECTION_ROW_PROJECTION_WINDOW_LIMIT,
   resolveTableColumnKey,
@@ -2782,6 +2788,19 @@ export class CatalogCompositionRoot {
           // Preview · Publish, defaults on the Canvas) — the row source runs it before the window.
           // (ADR-294 R6: an origin's input variable reads the instance on the node's path — each
           // instance its own rows; a view reading none is the same query for every instance.)
+          // ADR-343: the item around the list (`!row`) — the nearest repeated row the resolver passed,
+          // else the detail page's item; the route's `!params` — the Canvas reads the sample item's.
+          const views = catalogBindingViews(this.runtime.graph, authored);
+          const refs = views ? catalogViewReferences(views) : [];
+          const outerRow = refs.some((ref) => ref.startsWith("!row."))
+            ? (authored.outerRow ??
+              catalogDetailPageRow(
+                this.runtime.graph,
+                ownerId,
+                this.viewStateSource(),
+                rows,
+              ))
+            : undefined;
           const query = catalogBindingQuery(
             this.runtime.graph,
             authored,
@@ -2789,12 +2808,23 @@ export class CatalogCompositionRoot {
             this.viewStateSource(),
             (columnKey) => this.tableColumnField(columnKey),
             instancePath,
+            outerRow,
+            refs.some((ref) => ref.startsWith("!params."))
+              ? () => catalogSampleParams(this.runtime.graph, ownerId, rows)
+              : undefined,
           );
-          const binding = query ? { ...authored, query } : authored;
+          const { outerRow: _around, ...plain } = authored;
+          const binding = query ? { ...plain, query } : plain;
           if (binding.key === undefined) {
             // (A window move reads nothing again — `moveRowWindow`: the rows are the ones its
             //  records were resolved from. Reading 10,000 rows took 2.6 ms of each move, live.)
-            const read = `${ownerId}|${kind}|${instancePath?.join("/")}`;
+            // (A view reading the item around the list holds its resolved values in the key: two
+            //  repeated rows read two lists.)
+            const read = `${ownerId}|${kind}|${instancePath?.join("/")}${
+              query && catalogViewReadsOuterRow(query.queries)
+                ? `|${JSON.stringify(query.values)}`
+                : ""
+            }`;
             const held =
               (this.rowsKept && this.rowRefresh === "window") ||
               this.rowRefresh === "columns"

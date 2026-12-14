@@ -7,6 +7,9 @@
  * - `!item.<arg>[.<path>]` — the item the key argument names in the owner's bound collection
  *   (`useListData.getItem(key)`): one item for `key` or a single selection, else the items
  * - `!var.<variableId>[.<path>]` — a variable's current value
+ * - `!params.<name>[.<path>]` — a shown route's `:name` value (ADR-343 — a rule and a view read it)
+ * - `!row.<fieldId>[.<targetFieldId>]` — a field of the item around a list (ADR-343 — a view's
+ *   condition value only: a rule has no such item, the reference stays unresolved there)
  *
  * An item's path may go on past a reference field's value (`!item.key.team.name` — ADR-338): the
  * target row's field. An item itself is always the stored row — no reference cell is in it.
@@ -16,28 +19,51 @@
 export type RuleValueRef =
   | { from: "event"; arg: string; path: readonly string[] }
   | { from: "item"; arg: string; path: readonly string[] }
-  | { from: "var"; variableId: string; path: readonly string[] };
+  | { from: "var"; variableId: string; path: readonly string[] }
+  | { from: "params"; name: string; path: readonly string[] }
+  | { from: "row"; field: string; path: readonly string[] };
 
-const PREFIXES = { event: "!event.", item: "!item.", var: "!var." } as const;
+const PREFIXES = {
+  event: "!event.",
+  item: "!item.",
+  var: "!var.",
+  params: "!params.",
+  row: "!row.",
+} as const;
+
+/** The kinds a view's condition value may hold (a view runs outside any event). */
+export const VIEW_VALUE_REF_KINDS: ReadonlySet<RuleValueRef["from"]> = new Set([
+  "var",
+  "params",
+  "row",
+]);
 
 /** The reference a rule value stores, or undefined for a literal. */
 export function parseRuleValueRef(value: unknown): RuleValueRef | undefined {
   if (typeof value !== "string") return undefined;
-  for (const from of ["event", "item", "var"] as const) {
+  for (const from of ["event", "item", "var", "params", "row"] as const) {
     const prefix = PREFIXES[from];
     if (!value.startsWith(prefix)) continue;
     const [head, ...path] = value.slice(prefix.length).split(".");
     if (!head) return undefined;
-    return from === "var"
-      ? { from, variableId: head, path }
-      : { from, arg: head, path };
+    if (from === "var") return { from, variableId: head, path };
+    if (from === "params") return { from, name: head, path };
+    if (from === "row") return { from, field: head, path };
+    return { from, arg: head, path };
   }
   return undefined;
 }
 
 /** A reference as the rule value it is stored as. */
 export function formatRuleValueRef(ref: RuleValueRef): string {
-  const head = ref.from === "var" ? ref.variableId : ref.arg;
+  const head =
+    ref.from === "var"
+      ? ref.variableId
+      : ref.from === "params"
+        ? ref.name
+        : ref.from === "row"
+          ? ref.field
+          : ref.arg;
   return [`${PREFIXES[ref.from]}${head}`, ...ref.path].join(".");
 }
 
@@ -75,6 +101,8 @@ export interface RuleValueEnv {
   singleSelection?: boolean;
   /** A variable's current value; undefined = no such variable. */
   readVariable?: (variableId: string) => { value: unknown } | undefined;
+  /** ADR-343 — the shown route's params (`!params.<name>`); undefined = no route (the Canvas). */
+  params?: Readonly<Record<string, string>>;
 }
 
 export type RuleValueResult =
@@ -144,6 +172,18 @@ export function resolveRuleValue(
     if (!read) return { ok: false, reason: `변수 없음: ${ref.variableId}` };
     return { ok: true, value: readPath(read.value, ref.path) };
   }
+  if (ref.from === "params") {
+    const params = env?.params;
+    if (!params || !(ref.name in params))
+      return { ok: false, reason: `경로 값 없음: ${ref.name}` };
+    return { ok: true, value: readPath(params[ref.name], ref.path) };
+  }
+  // (`!row` is the item around a list — a view's, not a rule's: there is no such item here.)
+  if (ref.from === "row")
+    return {
+      ok: false,
+      reason: `규칙에서 읽을 수 없는 참조: ${String(value)}`,
+    };
   const event = env?.event;
   if (!event || !(ref.arg in event))
     return { ok: false, reason: `이벤트 인자 없음: ${String(value)}` };

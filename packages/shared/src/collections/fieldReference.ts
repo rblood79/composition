@@ -14,6 +14,8 @@ export interface FieldReference {
   readonly collectionId: string;
   /** The target's field whose value the cell holds (its id — no `data:field:`). */
   readonly keyField: string;
+  /** ADR-343 — the target's name for the other side of the reference (absent = none given). */
+  readonly inverseLabel?: string;
 }
 
 interface ReferenceFieldLike {
@@ -22,6 +24,7 @@ interface ReferenceFieldLike {
   readonly reference?: {
     readonly collectionId: string;
     readonly keyField: string;
+    readonly inverseLabel?: string;
   };
 }
 
@@ -42,6 +45,9 @@ export function fieldReferenceOf(
       (reference = Object.freeze({
         collectionId: stored.collectionId.replace(/^data:collection:/, ""),
         keyField: stored.keyField.replace(/^data:field:/, ""),
+        ...((stored as { inverseLabel?: string }).inverseLabel
+          ? { inverseLabel: (stored as { inverseLabel?: string }).inverseLabel }
+          : {}),
       })),
     );
   return reference;

@@ -92,3 +92,7 @@
 ## 필드 의미 정의 — 보이는 자리와 값 자리 (ADR-341)
 
 보이는 자리 (칸 · 라벨 · 범례) 만 라벨 · 형식을 쓰고 값 자리 (조건 · 정렬 키 · 저장 · 요청) 는 저장값이다. 선택지에 연결한 목록 (`binding.options`) 의 비활성 선택지는 `fieldMap.disabled` 로 막힌 채 남고 RadioGroup · CheckboxGroup 은 받지 않는다 (`OPTIONS_TYPE_UNSUPPORTED`). 집계는 필드의 제약이 요소 설정을 이긴다. 가져오기 · AI · Code 보기는 정의를 읽고 싣는다 — 정의를 읽고 쓰고 보이는 쪽은 AI 서비스를 import 하지 않는다 (`adr341NoAi.static`).
+
+## 관계 읽기 · 파생 필드 · 한계 (ADR-343)
+
+보기 조건 값은 `!params.<이름>` (보이는 경로) · `!row.<필드 id>` (목록을 감싸는 항목) 을 읽고, 표 연결의 「관련 항목」 은 참조 필드의 반대쪽 (`reference.inverseLabel`) 이다. 기간 (`CollectionEntry.periods` · `validAt` · `overlaps` · `withinNext`) 은 보기 평가기 하나가 세션의 시계 하나로 판정한다. 파생 필드는 `collections/derivedField.ts` `isDerivedField` 한 판정 (수식 · `rollup` · `limitPart`) 이고 셀은 읽는 순서 **참조 → 집계 (`withRollupCells`) → 한계 (`withLimitCells`) → 수식** 으로 행 사본에 쓰인다 — 저장 · 가져오기 · 내보내기 · 편집 대상이 아니다. 집계가 참조를 건넌 값의 합 · 평균 · 중앙값은 비우고, 필드끼리 읽는 순환은 (컬렉션, 필드 id) 그래프 하나로 거절한다 (`DERIVED_CYCLE`). 한계 (`limit` · `limitPart`) 의 등급 · 사용률 · 잔여는 `limitLevel.ts` 한 곳이 정하고 Meter · ProgressBar 는 `limitElements.ts` 로 같은 읽기를 쓴다 (노드가 직접 쓴 값이 이김). API 가 채운 컬렉션의 계산 값은 열 머리글에 「참고」 표지가 붙는다 (`referenceMark: false` 로 끔). API 표의 반복 행 관련 목록은 바깥 행들의 key 를 `oneOf` 한 요청으로 묶고 (`rowBatch.ts`, 조각 하나라도 실패하면 값 없음) 못 싣는 형식은 전체 불러오기로 돌아간다.

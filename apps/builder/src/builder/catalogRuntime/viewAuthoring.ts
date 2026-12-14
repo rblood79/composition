@@ -1168,6 +1168,63 @@ export function catalogStaticConditionCommand(
   };
 }
 
+/**
+ * ADR-343 Decision 4 — 「현재 유효만」: a period condition on the list's view (`validAt`, no value =
+ * now; the author sets a date · a variable · a route value · an outer row's field next). One step,
+ * the condition joins the root group (`and`).
+ */
+export function catalogPeriodConditionCommand(
+  reader: CatalogReader,
+  plan: {
+    readonly listId: NodeId;
+    readonly period: string;
+    readonly op?: "validAt" | "overlaps";
+    readonly value?: ViewCondition["value"];
+    readonly label?: string;
+  },
+  newId: NewId,
+): { command: CatalogCommand; created: { conditionId: string } } {
+  const conditionId = `period-${String(newId("stateVariable")).slice(-8)}`;
+  const op = plan.op ?? "validAt";
+  const condition: ViewCondition = {
+    id: conditionId,
+    fields: [],
+    period: plan.period,
+    op,
+    ...(plan.value !== undefined
+      ? { value: plan.value }
+      : op === "overlaps"
+        ? { value: ["", ""] }
+        : {}),
+  };
+  return {
+    command: sequence(plan.label ?? "Add filter", [
+      (stage) =>
+        writeView(stage, plan.listId, (query) =>
+          withItems(query, [...query.where.items, condition]),
+        ),
+    ]),
+    created: { conditionId },
+  };
+}
+
+/** The list's period conditions (the 「현재 유효만」 rows) — the view's own or its shared view's. */
+export function catalogPeriodConditions(
+  reader: CatalogReader,
+  listId: NodeId,
+): ViewCondition[] {
+  const list = reader.getEntry(listId);
+  const binding = list?.kind === "node" ? list.binding : undefined;
+  if (!binding) return [];
+  const out: ViewCondition[] = [];
+  const visit = (item: ViewCondition | ViewConditionGroup) => {
+    if ("items" in item) item.items.forEach(visit);
+    else if (item.period !== undefined) out.push(item);
+  };
+  visit(viewOf(reader, binding).query.where);
+  return out;
+}
+
 /** One filter connection: a condition, the variable it reads, the controls that set the variable. */
 export interface CatalogFilterConnection {
   readonly listId: NodeId;
@@ -1211,6 +1268,8 @@ export function catalogFilterConnections(
       item.items.forEach(visit);
       return;
     }
+    // (ADR-343 — a period condition has no field · control: `catalogPeriodConditions` lists it.)
+    if (item.period !== undefined) return;
     let variable: StateVariableEntry | undefined;
     const controls: { nodeId: NodeId; ruleId: EntryId<"interaction"> }[] = [];
     for (const variableId of conditionVariables(item)) {

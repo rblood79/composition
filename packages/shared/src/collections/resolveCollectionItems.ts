@@ -1,5 +1,11 @@
 import type { FieldEncoding } from "./intake/encoding";
-import type { CatalogDataField } from "../catalog/document/types";
+import type {
+  CatalogDataField,
+  CatalogFieldLimit,
+  CatalogFieldLimitPart,
+  CatalogFieldRollup,
+  CollectionPeriod,
+} from "../catalog/document/types";
 import {
   registerFieldIds,
   resolveFieldRef,
@@ -146,6 +152,10 @@ export type CollectionDataSource = {
     reference?: { collectionId: string; keyField: string };
     /** ADR-291 — a computed field's formula (over field ids). */
     formula?: string;
+    /** ADR-343 — a related-rows aggregate (derived like a formula). */
+    rollup?: CatalogFieldRollup;
+    limit?: CatalogFieldLimit;
+    limitPart?: CatalogFieldLimitPart;
     /** ADR-313 — how the source carries the field in JSON. */
     encoding?: FieldEncoding;
   } & CatalogFieldMeaning)[];
@@ -161,6 +171,8 @@ export type CollectionDataSource = {
   keyField?: string;
   /** ADR-341 Decision 3 — the field (its id) that names a row. */
   titleField?: string;
+  /** ADR-343 Decision 4 — the periods (a view's period condition names one). */
+  periods?: readonly CollectionPeriod[];
 };
 /** ADR-341 — the meaning keys a schema field carries (`CatalogDataField`). */
 type CatalogFieldMeaning = Pick<

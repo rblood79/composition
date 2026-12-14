@@ -30,6 +30,17 @@ const REASON_KEY: Record<string, string> = {
   VARIABLE_NAME_SHADOWS: "operation.variableNameShadows",
   // ADR-310 Phase 1: an item's key (`id` · a group Radio's `value`) is one per collection.
   ITEM_KEY_TAKEN: "operation.itemKeyTaken",
+  // ADR-343: a limit (Phase 5) and the derived fields that read each other (Phase 4 · 5).
+  LIMIT_NOT_ABOVE_FLOOR: "operation.limitNotAboveFloor",
+  LIMIT_PATH_INVALID: "operation.limitPathInvalid",
+  LIMIT_VALUE: "operation.limitInvalid",
+  LIMIT_MAX_REQUIRED: "operation.limitInvalid",
+  LIMIT_STEP_AS: "operation.limitInvalid",
+  LIMIT_STEP_PERCENT: "operation.limitInvalid",
+  LIMIT_DIRECTION: "operation.limitInvalid",
+  ROLLUP_LIMIT_FN: "operation.rollupLimitFn",
+  DERIVED_CYCLE: "operation.derivedCycle",
+  ROLLUP_OF_ROLLUP: "operation.rollupOfRollup",
   // ADR-324: 「모아서 저장」 and the rules · connections it cannot have.
   IMMEDIATE_SAVE_RULE: "operation.immediateSaveRule",
   SAVE_NOT_ENABLED: "operation.saveNotEnabled",

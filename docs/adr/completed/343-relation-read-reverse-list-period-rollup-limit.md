@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed — 2026-12-12
+Implemented — 2026-12-14 (Accepted 2026-12-13 · 사용자 `/execute-adr 343` — Phase 0 ~ 6, G0 ~ G6 · 사용자 결정 12 건 중 11 건 권장안 (10 은 구현 없음) + Phase 2 후속 「API 묶음 요청」 은 사용자가 이번에 넣기로 함 · contract 103 그대로 (새 필드는 모두 선택 키 — 올리기로 한 계획은 하지 않았다) · 승격은 이 실행 범위의 종결) · [리뷰 Round 2](../reviews/343.md) pending 0 · HIGH 전부 fixed — 판독은 phase 당 1 + 수리 검증 1 로 닫음, 실행자 선언). 선행 ADR-341 · 342 는 Implemented (`5877927b94` · `f142de26cd`) — 이름 대조 (`compareOptionOrder` · `asOfParam` · `asOfNowValue` · `periodTimeZone` · `serverTimePath` · `oneOfLimit` · `arrivedRows`) 전부 코드에 있음.
+
+작성: Proposed — 2026-12-12
 
 - 사용자 요청: ADR 작성 (2026-12-12) — 원문 「멀티agent로 모든 ADR부터 동시 작성해」
 - 방향을 정한 사용자 원문 (같은 날):
@@ -12,9 +14,9 @@ Proposed — 2026-12-12
   - 「그런기준이라면 table 컴퍼넌트도 수정이 같이 되어야하지않나」
 - 분리 confirm: 메인이 「A (필드 정의) · B (계층과 대량 조회) · C (관계) 를 각각 ADR 하나씩, D (가져오기 추론 · 표 단위 동작) 는 방향만, 권한 · 인증은 별도 주제」 구성을 제안했고 사용자가 위 요청으로 답했다. 이 요청이 분리 (결정 지점 1번) 의 confirm 이다. 이 문서는 C 다. A = ADR-341 (데이터 필드 의미 정의), B = ADR-342 (계층과 대량 조회 계약) 는 같은 날 따로 작성되며, 여기서는 그 둘의 소유 항목을 이름으로만 인용한다.
 - fork 점검 4 질문:
-  1. **base / 응용**: [ADR-341](completed/341-data-field-semantics-title-choice-format.md) 이 base (필드 정의 schema) 이고 이 ADR 은 응용이다 — 341 의 `tone` · `options` · `numberFormat` · `aggregate` · `titleField` 를 읽기만 한다. 코드 쪽 base 는 [ADR-284](completed/284-data-view-filter-sort-group-query.md) Decision 4 (참조 필드와 필드 id 경로) · [ADR-338](completed/338-reference-field-path-read.md) (참조 한 단계 읽기) · [ADR-291](completed/291-data-query-vocabulary-computed-fields.md) (id 있는 읽기 전용 파생 필드) 다.
-  2. **schema 직교성**: [ADR-342](completed/342-hierarchy-totals-lazy-children-spring-query-presets.md) (표 상태 · endpoint 선언) 와 직교다 — 이 ADR 은 collection 의 관계 · 파생 필드와 보기 조건 값만 바꾼다. ADR-341 과는 같은 타입 (`CatalogDataField` · `CollectionEntry`) 의 다른 키를 쓴다 (341: `titleField` · `options` · `numberFormat` · `aggregate` · `role` · `visibility` / 343: `reference.inverseLabel` · `rollup` · `limit` · `limitPart` · `periods`). 겹치는 키 0.
-  3. **선행 전제 reverse 검증**: 의존 방향은 343 → 341 (읽기) · 343 → 342 (필요한 요청 항목만 선언, 형식은 342 소유) 이고 반전이 없다. 코드에서도 보기는 이미 규칙 값 어휘에 의존한다 (`catalog/runtime/viewQuery.ts:15` 가 `interactions/valueRef` 를 import). 선행 ADR 의 결정 가운데 **유지** 하는 것: 338 「범위 밖 — 다중 참조 · 계산 식에서 참조 읽기」, 291 Decision 2 (계산 식은 같은 행), 284 Decision 10 (자유 식 · DSL 배제), 보기에서 `!event` · `!item` 은 깨진 조건. **넓히거나 뒤집는** 것은 넷이다 — 참조 열 합계 (338 live 가 확인한 동작) 의 합 · 평균 막기 (사용자 결정 7), 비교 어휘 (284 Decision 2 · [ADR-320](completed/320-filter-bar-runtime-condition-builder.md) HC5) 에 `withinNext` 추가와 `withinLast` 의 달 · 해 계산 (사용자 결정 5), 상대 날짜 토큰이 풀리는 자리 (320 사용자 결정 7 — 지금은 필터 트리뿐) 를 바인딩 보기로 넓힘. 마지막 것은 토큰의 뜻 (값의 닫힌 목록) 을 바꾸지 않는다.
+  1. **base / 응용**: [ADR-341](341-data-field-semantics-title-choice-format.md) 이 base (필드 정의 schema) 이고 이 ADR 은 응용이다 — 341 의 `tone` · `options` · `numberFormat` · `aggregate` · `titleField` 를 읽기만 한다. 코드 쪽 base 는 [ADR-284](284-data-view-filter-sort-group-query.md) Decision 4 (참조 필드와 필드 id 경로) · [ADR-338](338-reference-field-path-read.md) (참조 한 단계 읽기) · [ADR-291](291-data-query-vocabulary-computed-fields.md) (id 있는 읽기 전용 파생 필드) 다.
+  2. **schema 직교성**: [ADR-342](342-hierarchy-totals-lazy-children-spring-query-presets.md) (표 상태 · endpoint 선언) 와 직교다 — 이 ADR 은 collection 의 관계 · 파생 필드와 보기 조건 값만 바꾼다. ADR-341 과는 같은 타입 (`CatalogDataField` · `CollectionEntry`) 의 다른 키를 쓴다 (341: `titleField` · `options` · `numberFormat` · `aggregate` · `role` · `visibility` / 343: `reference.inverseLabel` · `rollup` · `limit` · `limitPart` · `periods`). 겹치는 키 0.
+  3. **선행 전제 reverse 검증**: 의존 방향은 343 → 341 (읽기) · 343 → 342 (필요한 요청 항목만 선언, 형식은 342 소유) 이고 반전이 없다. 코드에서도 보기는 이미 규칙 값 어휘에 의존한다 (`catalog/runtime/viewQuery.ts:15` 가 `interactions/valueRef` 를 import). 선행 ADR 의 결정 가운데 **유지** 하는 것: 338 「범위 밖 — 다중 참조 · 계산 식에서 참조 읽기」, 291 Decision 2 (계산 식은 같은 행), 284 Decision 10 (자유 식 · DSL 배제), 보기에서 `!event` · `!item` 은 깨진 조건. **넓히거나 뒤집는** 것은 넷이다 — 참조 열 합계 (338 live 가 확인한 동작) 의 합 · 평균 막기 (사용자 결정 7), 비교 어휘 (284 Decision 2 · [ADR-320](320-filter-bar-runtime-condition-builder.md) HC5) 에 `withinNext` 추가와 `withinLast` 의 달 · 해 계산 (사용자 결정 5), 상대 날짜 토큰이 풀리는 자리 (320 사용자 결정 7 — 지금은 필터 트리뿐) 를 바인딩 보기로 넓힘. 마지막 것은 토큰의 뜻 (값의 닫힌 목록) 을 바꾸지 않는다.
   4. 위 세 답을 이 절에 적은 뒤 리뷰에 들어간다.
 
 > Round 1 판독 (codex, 2026-12-12) 반영 — HIGH 3 · MEDIUM 1 수리:
@@ -25,12 +27,26 @@ Proposed — 2026-12-12
 > - m4 한계 = 바닥: 상수 한계 ≤ 바닥 거절, 행에서 읽은 한계가 계산 불가면 등급 「확인 불가」 와 사유 칸 — 결정 8 · 사용자 결정 11, breakdown §3.2.
 > - 342 h5 짝 수리: `periods[].asOfServer` 기간의 맨 위 「그리고」 `validAt` 하나만 `suffix` 기준 시각 인자를 채우고, 나머지 기간 조건은 미전송 경고 `PERIOD` · 전량 로드 · 로컬 판정 · 상한 초과 거절. `body` 항목 모양을 이 ADR 이 정한다 — 결정 4 · 사용자 결정 12.
 >
-> [Round 2 판독](reviews/343.md) (codex, 2026-12-12) 반영 — HIGH 2 수리:
+> [Round 2 판독](../reviews/343.md) (codex, 2026-12-12) 반영 — HIGH 2 수리:
 >
 > - h1 참조를 지나는 집계 순환: 순환 검사를 (collection, 필드 id) 노드의 그래프 하나로 넓혀 참조 경계에서 멈추지 않는다 — 경로 한계가 읽는 대상의 계산 필드 정의까지 따라간다. 「참조 한 단계에서 끊긴다」 를 지웠다. 평가 순서도 같은 그래프 — 결정 6 · 9, breakdown §3.2 · Phase 4 · 5, G4 · G5 반례.
 > - h2 `body` 기간 조회의 시간대: 기간 항목에 `timeZone` (세션 시간대 — 로컬 판정과 같은 값), endpoint 선언 `periodTimeZone` 이 있을 때만 `body` 로 보낸다. `suffix` 인자는 시간대 없이 뜻이 하나인 값만 — 기간 선언 `dateOnly` 면 보는 사람의 지역 날짜, 아니면 「현재」 · 시각 (절대 순간) 만. 그 밖은 `PERIOD` + 로컬 — 결정 4 · 5 · 사용자 결정 12, breakdown §3 · §3.1 · Phase 3 · §7, G3 반례.
 >
-> 수리 검증 대기.
+> 수리 검증: Round 2 의 두 HIGH 는 fixed, pending 0 — 실행자가 닫음 (2026-12-13).
+>
+> **Phase 0 닫힘 (2026-12-13, `/execute-adr 343`)**: 목록 대조 (§2a ~ §2f — 정정은 breakdown §9) · 지금 사실 F9 · F10 · F17 을 `it.fails` 로 고정 (`adr343Phase0Facts.test.ts`) · HC3 대조군 (`adr343Rollup.bench.test.ts` — 부모 1,000 × 자식 10,000, 부모 행 교체 p95 0.139 ms). 설계를 바꾼 사실은 둘이다 — 바깥 항목은 스택이 없고 가장 가까운 한 단계 (`ownedRow`) 이며 `breadcrumbPageItems.ts` 는 쓰지 않는다 · 보기 조건 값의 문서 검증은 `!` 접두를 종류 구별 없이 통과시킨다 (`validation.ts:1003 · 1712 · 1740`). 다음: Phase 1.
+>
+> **Phase 1 닫힘 (2026-12-13)**: 보기 조건 값이 `!params.<이름>` (경로 값 — Preview 는 세션 경로, Canvas 는 상세 페이지의 표본 항목) 과 `!row.<필드 id>` (가장 가까운 반복 행 · 없으면 상세 페이지 항목) 를 읽는다 — 사용자 결정 2 = 권장안. 규칙 값은 `!params` 를 풀고 `!row` 는 읽지 않는다. 단위 7 · 원복 RED 2 · live 5/5 (`apps/builder/scripts/adr343-live.mjs`). 상세: breakdown §9. 다음: Phase 2.
+>
+> **Phase 2 닫힘 (2026-12-13)**: 「관련 항목」 — 표 연결 선택지에 「관련 항목」 묶음이 나오고 (바깥 항목의 collection 을 가리키는 참조 필드마다 한 줄, 역방향 이름 = `reference.inverseLabel` → 참조하는 표 이름 → 「표 이름 · 필드 라벨」), 하나를 고르면 연결과 조건 `<참조 필드> = !row.<key 필드>` 가 한 명령 (Undo 한 번) 으로 걸린다 — 사용자 결정 1 = 권장안 (관계 행을 건너 읽고 배열은 조건으로). 반복 행의 관련 목록은 자식 표를 참조 값 색인으로 한 번 읽는다 (100 행 × 1,000 부품: 판정 100,000 → 3,000 미만). 참조는 한 칸 한 값 — 중첩 필드의 참조는 `REFERENCE_NESTED` 로 거절. 단위 10 (builder 5 · shared 5) · 원복 RED 3 · live 9/9 (Phase 1 + 2). **미구현 (Phase 2 후속)**: API collection 위의 반복 행 관련 목록은 행마다 자기 요청이다 — `oneOf` key 묶음 한 번 요청 (breakdown Phase 2 의 `catalogPreviewSession` 항목) 은 만들지 않았다. 상세: breakdown §9.
+>
+> **Phase 3 닫힘 (2026-12-13)**: 기간 — 컬렉션에 `periods` (시작 · 종료 두 필드 = 한 기간 `[시작, 종료)`, `endIncluded` · `dateOnly` · `asOfServer`) 를 선언하고, 목록의 「현재 유효만」 (`validAt` · 기준일을 날짜 · 변수 · 경로 값 · 바깥 항목 필드로) 과 `overlaps` 를 조건으로 건다. 두 조건은 한 판정 (`scheduleSpanOverlaps`) 이다. `withinNext` 를 넣고 달 · 해는 달력으로 센다 (`withinLast` 도 같음 — 달 · 해에서 결과가 며칠 달라진다). 보기는 한 시계 (세션 기준 시각 — 진입 · 다시 읽기 · 날짜 넘김) 를 쓰고 결과 키에 읽는 단위 (날짜 · 기준 순간) 가 들어가 Phase 0 의 F9 (`@today` 글자 비교) · F10 (날짜가 넘어가도 같은 결과) 이 고쳐졌다. 서버로는 `body` 에 기간 항목 + `timeZone` (endpoint 의 `periodTimeZone` 선언이 있을 때만), `suffix` 에 `asOfServer` 기간의 맨 위 `validAt` 하나만 기준 시각 인자로 — 나머지는 `PERIOD` 경고 + 전량 로드 + 여기서 판정. 사용자 결정 3 · 4 · 5 · 12 = 권장안. 단위 (shared 42 · builder 8) · 원복 RED 7 · live 15/15. **미구현 (Phase 3 후속)**: 필터 바의 기간 필드 · 일정 요소 역할 기본값 패널 · 서버 시각 보정 (`serverTimePath`) · 수식 `today()` 의 세션 기준 시각 (`computeCells.ts` · `instance.ts` 는 지금처럼 기기 시계). 상세: breakdown §9.
+>
+> **Phase 4 닫힘 (2026-12-13)**: 관련 행 집계 — 필드에 `rollup` (`from` = 자식 표의 참조 필드, `fn` = 개수 · 합계 · 평균 · 중앙값 · 최소 · 최대 · 서로 다른 값 수 · 첫 값 · 마지막 값, 선택 `field` · `orderBy` · `where` · `period`) 를 선언하면 셀이 행을 읽는 단계에서 계산된다 (`withRollupCells` — 저장 · 가져오기 · 내보내기 · 편집 대상이 아님, 수식과 같은 「파생 필드」 한 판정 `isDerivedField`). 자식 행은 참조 값으로 한 번 묶고 (표당 한 번 훑음) 조건 · 기간은 보기 평가기, 접기는 `viewAggregateOf` 를 쓴다. 자식 표가 아직 다 오지 않았으면 센 척하지 않고 칸을 비운다. 참조를 건너 읽은 값의 합 · 평균 · 중앙값은 계산하지 않고 비운다 (사용자 결정 7, 참조 셀 = `crossed` 거절) · 수식이 참조 너머를 읽는 것은 열지 않는다 (결정 6). 커밋 때 대상 · 참조 · 필드 · 기간 · 집계 속 집계 (`ROLLUP_OF_ROLLUP`) 를 검사한다 (`validateDerivedFields`). Data 패널 열 편집기에 「관련 행」 구획 (켜기 · 어느 표의 어느 참조 · 집계 · 입력 필드 · 현재 유효만). 사용자 결정 6 · 7 · 8 = 권장안. 단위 (shared 19 · builder 10) · 원복 RED 4 · HC3 증가분 p95 1.34 / 1.40 ms (게이트 16 ms) · live 18/18. **미구현 (Phase 4 후속)**: 열 편집기의 `where` · 정렬 입력 (문서 · 명령은 받음) · 결정 8 의 「참고」 표지 · 서버가 준 행 (`arrivedRows`) 에 집계 적용 · Chart `budgetAggregate` 의 참조 값 합 · 표를 넘는 `DERIVED_CYCLE` 그래프 (집계 속 집계를 거절하므로 지금 닿는 순환이 없음 — Phase 5 의 한계 간선에서 만듦). 상세: breakdown §9.
+>
+> **Phase 5 닫힘 (2026-12-13)**: 한계 — 숫자 필드에 `limit` (`max` · 선택 `min` · `warn` · `action` 단계 (값 또는 구간 비율) · `direction` 누적 / 잔여) 를 선언하면 그 필드를 읽는 Meter · ProgressBar 가 최대 · 최소 (Meter 는 색까지) 를 데이터에서 읽는다. 한계 값은 숫자이거나 필드 id 경로 (`[자기 필드]` · `[참조 필드, 대상 필드]` — 모델마다 다른 수명). 등급 · 잔여 · 사용률은 `limitPart` 파생 필드 (`isDerivedField` 한 판정에 합류 — 저장 · 가져오기 · 내보내기 · 편집 대상 아님) 이고 등급은 다섯 값 (`normal · warn · action · unknown · over`, 사용자 결정 11 = 「확인 불가」 등급) 의 선택지를 필드가 직접 갖는다 (`limitLevelOptions`). 읽을 수 없거나 천장이 바닥 이하면 정상으로 보이지 않고 `unknown`. 셀 순서 = 참조 → 집계 → 한계 → 수식, 집계는 자식의 등급 · 사용률 · 잔여를 닫힌 표로만 접는다 (등급: 최소 · 최대 · 서로 다른 값 수 · 첫 값 · 마지막 값, 선택지 순서로 판정 — [warn, over] → over). 값 → 한계 · 집계 입력 · 정렬 · 조건 · 기간의 간선으로 (컬렉션, 필드 id) 그래프를 세워 `DERIVED_CYCLE` (경로 표시) · `LIMIT_PATH_INVALID` · `ROLLUP_LIMIT_FN` · `ROLLUP_OF_ROLLUP` 을 거절한다. Data 패널 열 편집기에 「Limit」 구획 (켜기 · 천장 · 바닥 · 방향 · 주의 · 조치 단계 · 「등급 필드 만들기」 = 등급 + 선택한 잔여 · 사용률 필드를 명령 한 번에) 과 집계 편집기의 닫힌 접기 표 · `where` 한 줄 · 정렬. 사용자 결정 9 (Meter 막대에 단계 눈금을 그리지 않음) · 11 = 권장안. 단위 (shared 66 + 2 · builder 19) · 원복 RED 12 (핵심 8 + 요소 4) · live Chrome 23/23 (패널에서 한계 켜기 → 등급 · 사용률 필드 만들기 → Preview 의 목록 셀 `level=Caution` · `level=Action needed` · Meter `max=120` · 색 notice / negative). **기록할 차이**: 중단점 `tones` 키는 만들지 않았다 (선택지가 톤을 가짐) · 수식 간선은 식 엔진이 로드된 뒤에만 그래프에 들어간다 (미로드 수식은 잎) · 집계의 `serverFirst` (API 가 채운 컬렉션은 서버 값이 이긴다) 는 집계만 연결 — 한계 셀 · `arrivedRows` 는 후속. **미구현 (Phase 5 후속)**: Chart 「한계에서 채우기」 (`bands` 의 gauge 구간 의미를 먼저 정해야 함) · Chart 의 참조 값 합 거절은 단위로만 (사용자가 직접 고른 `sum` 은 허용) · Canvas 의 Meter 는 live 미확인 (같은 resolver 를 읽음) · HC3 미측정. 상세: breakdown §9.
+>
+> **Phase 6 닫힘 · Implemented (2026-12-14)**: Code 보기 — 경로 값 (`!params` → `useParams()`) · 바깥 항목 값 (`!row` → 항목을 받는 보기 함수) · 기간 (`validAt` · `overlaps`) · 상대 날짜 (`withinNext` · `withinLast` — 단위 포함) · 집계 필드 (`derived` 열 — 아홉 접기 · `where` · `period` · `orderBy`, 선택지 필드의 최소 · 최대는 선택지 순서 `byOrder`) · 한계 파생 (`limitOf(...).level · remaining · ratio`) · Meter · ProgressBar 는 한계에서 최소 · 최대 · 색을 받는 spread (`meterLimit` · `progressLimit` — 직접 쓴 prop 이 이김) 가 Builder 와 같은 값으로 생성된다 (셀 단계 순서 = 집계 · 한계 → 수식). 이 형태를 읽는 inverse 는 없어 고쳐 적용하면 `outsideVocabulary` 로 거절되고 `fieldCoverage` 의 네 키는 `notInCode` 에서 실제 자리로 바뀌었다 (새 도우미 이름은 기존 `filter` · `token` 처럼 가상 모듈 `@composition/code`). 결정 8 의 「참고」 표지 — 저작 표면에는 항상 (Data 패널 열 머리글 · 필드 피커 항목), API 컬렉션 (`useMockData: false`) 의 집계 · 한계 파생 값은 실행 화면의 Table 열 머리글 글자에 「참고」 (`referenceMark: false` 로 끔, 열 편집기 스위치). Phase 2 후속 「API 묶음 요청」 (사용자 결정): API 표의 반복 행 관련 목록이 바깥 행들의 key 를 `<필드> oneOf [key…]` 한 요청으로 묶고 (`oneOfLimit` 크기로 잘라 병렬, 조각 하나라도 실패하면 모든 목록이 값 없음 · 쪽 · 합계를 선언하지 않은 endpoint 와 못 싣는 형식은 행마다 요청으로) 응답은 각 행 보기 조건으로 다시 걸러 나눈다. 판독 1 + 수리 검증: HIGH 2 (한계 셀 캐시가 식 엔진 로드 전 답을 유지 · 쪽을 선언하지 않은 endpoint 의 묶음 응답이 잘림) · MEDIUM 2 (자정 뒤 as-of 응답 재요청 · Code 보기 선택지 순서 / 셀 단계 순서) · LOW 1 (배열 셀 분배) 모두 실패 테스트부터 수리. 원복 RED 합계 — 한계 12 · 표지 7 · Code 보기 11 · 묶음 10 (살아남은 1 은 앞선 검사와 겹치는 이중 방어). 상세: breakdown §9.
 
 ## Context
 
@@ -337,7 +353,7 @@ Soft constraints: 사용자는 비개발자이고 기능 단위로 생각한다 
 - **B 기각**: 서버가 정본인 데이터에서 역방향 열은 여기서 만든 파생 값인데, 그것을 행에 저장하면 편집 · 전송 경로에 섞인다 (HC2). mock 에서는 쓰기 하나가 두 표를 고쳐 히스토리 · 실행 저장소가 모두 그것을 알아야 한다.
 - **C 기각**: 새 질의 언어다. 평가기 · 직렬화 · Code 보기를 다시 쓰고, 부풀림을 사용자가 스스로 피해야 하며, 닫힌 어휘 결정 (ADR-284 Decision 10) 을 뒤집는다.
 
-> 구현 상세: [343-relation-read-reverse-list-period-rollup-limit-breakdown.md](design/343-relation-read-reverse-list-period-rollup-limit-breakdown.md)
+> 구현 상세: [343-relation-read-reverse-list-period-rollup-limit-breakdown.md](../design/343-relation-read-reverse-list-period-rollup-limit-breakdown.md)
 
 ### 사용자 결정 12 건 (execute-adr 가 해당 Phase 에서 묻는다)
 
@@ -393,7 +409,16 @@ Soft constraints: 사용자는 비개발자이고 기능 단위로 생각한다 
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+2026-12-14 · 실제 Builder (Chrome · Playwright, 새 프로젝트, `apps/builder/scripts/adr343-live.mjs`) **24/24** · 페이지 오류 0. 엔진 · 부품 · 장착 이력 표를 명령으로 만들고 나머지는 화면을 거쳤다.
+
+- **Phase 1 · 2 (경로 · 바깥 항목 · 관련 목록)**: 엔진 상세 `/engines/:id` 의 부품 목록이 Canvas 에서는 표본 항목 (e1) 을, Preview 에서는 경로를 따라 /engines/e2 → p3, /engines/e1 → p1 · p2 (목록이 떠 있는 채 경로 변경도). 엔진 목록의 행마다 자기 부품 목록 (`!row`). 표 연결 선택지에 「관련 항목」 (장착 이력이 가리키는 쪽 이름) 이 나오고 고르면 연결과 조건이 한 번에 걸리며 Undo 한 번으로 모두 돌아간다. 행의 관련 목록은 참조 셀로 부품 열을 읽는다.
+- **Phase 3 (기간)**: 표 설정 「Valid periods」 에서 기간을 추가해 시작 · 끝 필드를 고르면 `periods` 가 쓰이고, 목록의 「현재 유효만」 이 유효한 행만 남기며 (Canvas · Preview) Undo 가 되돌린다.
+- **Phase 4 (집계)**: Engines 의 집계 열 (개수 · 첫 값) 이 Data 패널에서 파생 열 (`data-computed`) 로 보이고 열 편집기에 「Related rows」 구획이 켜진 채 있으며, Preview 의 엔진 행이 `n=2 first=m1` · `n=1 first=m3`.
+- **Phase 5 (한계)**: 숫자 열 `used` (75 · 95) 의 열 편집기에서 「Read the value against a limit」 를 켜면 `limit.max = 100` 이 문서에 쓰이고, 「Create grade field」 가 등급 필드 (다섯 선택지 순서대로) 와 사용률 필드를 한 번에 만든다. 주의 70 · 조치 90 · 천장 120 으로 바꾸면 Preview 목록이 `level=Caution` · `level=Action needed` (사용률 0.625 · 0.79…) 이고 값이 필드인 Meter 가 `aria-valuemax=120` · 색 notice / negative. 격자의 파생 열 넷 (집계 둘 · 등급 · 사용률) 머리글에 「Ref.」 표시.
+- **회귀 live**: `adr338-live` 18/18 · `adr338-server-live` 9/9 · `adr337-g3-live` 38/38 · `adr339-live` 전부 PASS (page error 0).
+- **Preview DOM (jsdom 하니스)**: API 컬렉션의 한계 파생 열 머리글에 「ref.」 표지 (샘플 컬렉션엔 없음).
+- **브라우저에서 확인하지 못한 것**: API 묶음 요청 (`oneOf`) 은 `fetch` 대역을 쓴 단위 · 통합 테스트로만 확인 (실제 서버 · 브라우저 0) · 실행 화면의 「참고」 머리글 표지의 live (jsdom 까지) · Canvas 의 Meter 표시 · Chart 「한계에서 채우기」 (만들지 않음) · Code 보기 출력의 브라우저 확인 (생성기 단위 테스트까지).
+- **단위 · 회귀**: shared 4,442 중 실패 5 — 이전과 같은 목록 (`componentRulesTable.static` · `adr344HelperDefinitions` 2 · `adr336ScheduleBaseline` 는 Phase 1 때 HEAD 와 같음을 확인, `rangeCalendarSelection.static` 은 이 변경이 건드리지 않는 CSS). builder 15,580 중 실패 11 — `adr319PreviewCost` · `s2C1EnumValues` · `panelStepReading.static` (`CatalogAccessibilitySection.tsx`) · `actionIcons.static` (`fieldEditor.ts`) 는 가리키는 파일이 이 변경에 없고 HEAD 와 같다고 본다, browser chart 3 · parity 2 (글꼴 이름), `interactionWhenReach` Chart 2 는 단독 실행 시 통과 (전체 실행에서만). type-check shared · builder PASS. `pnpm docs:stale-symbols` 통과.
 
 ## Consequences
 

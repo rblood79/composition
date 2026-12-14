@@ -10,6 +10,7 @@ import type {
   ViewConditionGroup,
 } from "../document/types";
 import type { ViewFieldKind } from "../../collections/view/comparison";
+import { isRelativeDateOp } from "../../collections/view/comparison";
 
 export type CatalogFilterUnit = NonNullable<ViewCondition["unit"]>;
 
@@ -68,6 +69,9 @@ export const CATALOG_FILTER_WORDS: Readonly<
       before: "Before",
       after: "After",
       withinLast: "Within the last",
+      withinNext: "Within the next",
+      validAt: "Valid at",
+      overlaps: "Overlaps",
       exists: "Has a value",
       notExists: "Has no value",
     },
@@ -101,6 +105,9 @@ export const CATALOG_FILTER_WORDS: Readonly<
       before: "이전",
       after: "이후",
       withinLast: "최근 기간",
+      withinNext: "앞으로 기간",
+      validAt: "기준일에 유효",
+      overlaps: "기간이 겹침",
       exists: "값 있음",
       notExists: "값 없음",
     },
@@ -204,7 +211,7 @@ export function catalogFilterValueText(
       at === undefined || at === "" ? "" : scalarText(at, words, kind);
     return `${end(min)} – ${end(max)}`;
   }
-  if (op === "withinLast")
+  if (isRelativeDateOp(op))
     return `${scalarText(value, words)} ${words.units[condition.unit ?? "day"]}`;
   if (Array.isArray(value))
     return value.map((item) => scalarText(item, words, kind)).join(", ");

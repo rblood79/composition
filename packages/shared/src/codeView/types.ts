@@ -1,4 +1,10 @@
-import type { FieldOption } from "../catalog/document/types";
+import type {
+  CatalogFieldLimit,
+  CatalogFieldLimitPart,
+  CatalogFieldRollup,
+  CollectionPeriod,
+  FieldOption,
+} from "../catalog/document/types";
 /**
  * ADR-284 Phase 6 — the code view: a page of the document as React Aria code in the reference
  * examples' shape (Decision 9 · 연구 §8.5). One generator; the 1:1 positions (slots) map an edit of
@@ -36,7 +42,15 @@ export interface CodeViewCollection {
     readonly formula?: string;
     /** ADR-341 Decision 4 — the field's choices (a binding to them reads these as its rows). */
     readonly options?: readonly FieldOption[];
+    /** ADR-343 Decision 6 — a related-rows aggregate (a derived field). */
+    readonly rollup?: CatalogFieldRollup;
+    /** ADR-343 Decision 8 — the limit a value field is read against. */
+    readonly limit?: CatalogFieldLimit;
+    /** ADR-343 Decision 8 — a grade · remaining · ratio of a value field against its limit. */
+    readonly limitPart?: CatalogFieldLimitPart;
   }[];
+  /** ADR-343 Decision 4 — the periods the rows carry (start · end fields read as one span). */
+  readonly periods?: readonly CollectionPeriod[];
   /** ADR-341 Decision 3 — the field (its id) that names a row, when the table declares one. */
   readonly titleField?: string;
   /** Loaded from an endpoint (`useAsyncList`); absent = local rows (`useListData` · an import). */

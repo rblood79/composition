@@ -50,7 +50,7 @@ function fieldSchema(field: DataField, order: number): Json {
     out.items = { type: "object", ...objectSchema(field.children) };
   if (field.defaultValue !== undefined && field.defaultValue !== null)
     out.default = field.defaultValue;
-  if (field.formula) out.readOnly = true;
+  if (field.formula || field.rollup || field.limitPart) out.readOnly = true;
   if (field.id) out["x-composition-id"] = field.id;
   out["x-composition-order"] = order;
   if (field.type === "date") out["x-composition-type"] = "date";
@@ -58,6 +58,9 @@ function fieldSchema(field: DataField, order: number): Json {
   if (field.encoding) out["x-composition-encoding"] = field.encoding;
   if (field.reference) out["x-composition-reference"] = field.reference;
   if (field.formula) out["x-composition-formula"] = field.formula;
+  if (field.rollup) out["x-composition-rollup"] = field.rollup;
+  if (field.limit) out["x-composition-limit"] = field.limit;
+  if (field.limitPart) out["x-composition-limit-part"] = field.limitPart;
   return out;
 }
 
@@ -82,7 +85,9 @@ export function fieldsToJsonSchema(
     // (§2.2 — the key field cannot be empty: it is required in the export.)
     ...objectSchema(
       table.schema.map((field) =>
-        table.keyField && field.id === table.keyField ? { ...field, required: true } : field,
+        table.keyField && field.id === table.keyField
+          ? { ...field, required: true }
+          : field,
       ),
     ),
     ...(table.keyField ? { "x-composition-key": table.keyField } : {}),

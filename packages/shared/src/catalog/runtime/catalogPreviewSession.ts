@@ -9,7 +9,11 @@ import {
   PAGES_ROWS_REFUSED,
   pagesSystemFieldOf,
 } from "../document/pagesSystem";
-import { CatalogPagesOverCapError, catalogCompletePages } from "./wholePages";
+import {
+  CatalogPagesIncompleteError,
+  CatalogPagesOverCapError,
+  catalogCompletePages,
+} from "./wholePages";
 import type { ScheduleRuntimeReader } from "./eventCalendarQuery";
 import type { DataBindingRef } from "../document/types";
 import { RESIZABLE_PANEL_TYPE } from "./resizablePanels";
@@ -90,18 +94,29 @@ import {
 } from "./dataBinding";
 import {
   catalogEndpointDeclaresPages,
+  catalogEndpointDeclaresTotal,
   catalogEndpointInfersNextPage,
 } from "./endpointEnd";
 import { COLLECTION_ROW_PROJECTION_WINDOW_LIMIT } from "../../collections/resolveCollectionItems";
+import {
+  rowBatchValueIsPlain,
+  splitRowBatch,
+} from "../../collections/view/rowBatch";
 import { executionModeOf } from "../../collections/executionPolicy";
 import {
   catalogBindingQuery,
   catalogCountOnlyView,
   catalogCountlessViews,
+  catalogRowBatchOf,
+  catalogRowBatchQuery,
   catalogRowQueryResolve,
   catalogRowQueryKey,
+  catalogViewReadsOuterRow,
+  catalogViewReferences,
+  type CatalogRowBatch,
   type CatalogRowQuery,
 } from "./viewQuery";
+import { isDerivedField } from "../../collections/derivedField";
 import { onFormulaEngineLoaded } from "../../collections/formula/engine";
 import { onThemeLaddersLoaded } from "./themeLadders";
 import { onSystemColorSchemeChange } from "./theme";
@@ -128,6 +143,14 @@ import type {
   CatalogViewResultMeta,
 } from "../resolution/resolver";
 import { type CollectionDataSource } from "../../collections/resolveCollectionItems";
+import { resolveScheduleTimeZone } from "../../collections/scheduleTimeZone";
+import {
+  SCHEDULE_DAY_MS,
+  scheduleWallDay,
+  scheduleWallDayStart,
+  scheduleWallOf,
+} from "../../collections/scheduleSpan";
+import { sessionNow } from "../../collections/sessionClock";
 import { type DispatchDeps } from "../../interactions/dispatcher";
 import {
   createRuntimeState,
@@ -727,10 +750,24 @@ export class CatalogPreviewSession {
   >();
   /** ADR-284 — a variable write that a text condition reads loads again after a pause. */
   private viewReloadTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * ADR-343 Decision 5 — the session's reference instant (ms) the date reads of its views take: set
+   * at the entry, again at each re-read of the data (`loadRouted`) and when the local day turns
+   * (`startDayClock`). It holds still in between, so a view's result is the same until one of those.
+   */
+  private clockNow = sessionNow();
+  private dayClockTimer: ReturnType<typeof setTimeout> | undefined;
   /** Collections the session loads only for the view their request carries. */
   private readonly viewLoaded = new Set<string>();
   /** The resolved view the accepted API rows answer (never the next request's view). */
   private readonly loadedViewQueries = new Map<string, CatalogRowQuery>();
+  /**
+   * ADR-343 — the queries lists inside repeated rows were read with (`!row` resolved to the item's
+   * value), by bound node: each is one view of its collection (`bindingViews`). Kept in the order
+   * they were last read — the most recent as many as the node has records are the ones drawn.
+   */
+  private readonly rowQueries = new Map<string, Map<string, CatalogRowQuery>>();
+  private readonly rowSyncQueued = new Set<string>();
   /**
    * ADR-342 Decision 8 — the hierarchy (parent field) the rows loaded for a collection are the top
    * level of: another hierarchy's rows are not the top of this one (`childrenOf`).
@@ -794,6 +831,7 @@ export class CatalogPreviewSession {
     private readonly options: CatalogPreviewSessionOptions,
   ) {
     this.tables = new CatalogTableController(this.tableHost());
+    this.startDayClock();
     this.receiver = new CatalogPreviewReceiver(
       library,
       options.requestSnapshot,
@@ -1599,7 +1637,7 @@ export class CatalogPreviewSession {
     for (const [key, field] of Object.entries(value)) {
       const declared = byKey.get(key);
       if (schema.length && !declared) refused[key] = "unknown";
-      else if (declared?.formula) refused[key] = "computed";
+      else if (isDerivedField(declared)) refused[key] = "computed";
       // ADR-337 rule 3 — a Pages row's own columns are the page's: no edit here changes them.
       else if (pages && declared && pagesSystemFieldOf(declared))
         refused[key] = "system";
@@ -2642,6 +2680,55 @@ export class CatalogPreviewSession {
    * format — what the request carries of it and what it cannot (`warnings` · `load`).
    */
   /**
+   * ADR-343 — a list inside a repeated row was read with its item's value: remember the query (its
+   * own view — `bindingViews`), and ask the collection's views again when it is a new one.
+   */
+  private rememberRowQuery(
+    collectionId: string,
+    ownerId: string,
+    query: CatalogRowQuery,
+  ): void {
+    const collection = this.collections.find(
+      (item) => item.id === collectionId,
+    );
+    if (
+      !collection ||
+      collection.useMockData ||
+      !this.endpointFilling(collection)
+    )
+      return;
+    // (A `!row` reference with no value is not read around an item — the view skips its condition.)
+    const unresolved = catalogViewReferences(query.queries).some(
+      (ref) =>
+        parseRuleValueRef(ref)?.from === "row" &&
+        !Object.prototype.hasOwnProperty.call(query.values, ref),
+    );
+    if (unresolved) return;
+    const key = catalogRowQueryKey(query);
+    let held = this.rowQueries.get(ownerId);
+    if (!held) this.rowQueries.set(ownerId, (held = new Map()));
+    const known = held.has(key);
+    held.delete(key);
+    held.set(key, query);
+    if (known || this.rowSyncQueued.has(collectionId)) return;
+    this.rowSyncQueued.add(collectionId);
+    queueMicrotask(() => {
+      this.rowSyncQueued.delete(collectionId);
+      this.syncViewLists(collectionId);
+    });
+  }
+  /** The queries of a node's drawn lists (`live` of them — the latest read), in the order read. */
+  private rowQueriesOf(
+    ownerId: string,
+    live: number,
+  ): readonly CatalogRowQuery[] {
+    const held = this.rowQueries.get(ownerId);
+    if (!held?.size) return [];
+    while (held.size > Math.max(live, 1))
+      held.delete(held.keys().next().value!);
+    return [...held.values()];
+  }
+  /**
    * The views (by their definition and values — the record's instance path resolved) the bindings
    * of a collection read, when its query endpoint names a query format. Undefined = none.
    */
@@ -2690,6 +2777,7 @@ export class CatalogPreviewSession {
       }
     >();
     let plain = false;
+    const aroundDone = new Set<string>();
     for (const nodeId of graph.bindingsOf(`data:collection:${collectionId}`)) {
       const entry = graph.getEntry(nodeId as never);
       const binding = entry?.kind === "node" ? entry.binding : undefined;
@@ -2717,7 +2805,7 @@ export class CatalogPreviewSession {
           plain = true;
           continue;
         }
-        const query = viewed
+        const authoredQuery = viewed
           ? catalogBindingQuery(
               graph,
               binding,
@@ -2727,35 +2815,45 @@ export class CatalogPreviewSession {
               componentInstancePath(record, nodeId),
             )
           : CATALOG_NO_VIEW_QUERY;
-        if (!query) continue;
-        const stated = this.stateRowQuery(collectionId, query, slices);
-        if (!viewed && !stated && !pinRequest && !treeRequest) {
-          plain = true;
-          continue;
+        if (!authoredQuery) continue;
+        // (ADR-343 — a list inside a repeated row reads the item around it: each row's list is its
+        //  own view, the queries the rows were read with — until one is read, the view as authored.)
+        const readAround = viewed
+          ? this.rowQueriesOf(nodeId, records.length)
+          : [];
+        // (Every repeated row's record reads the same set of queries: once a node.)
+        if (readAround.length && aroundDone.has(nodeId)) continue;
+        if (readAround.length) aroundDone.add(nodeId);
+        for (const query of readAround.length ? readAround : [authoredQuery]) {
+          const stated = this.stateRowQuery(collectionId, query, slices);
+          if (!viewed && !stated && !pinRequest && !treeRequest) {
+            plain = true;
+            continue;
+          }
+          const base = {
+            ...(stated ?? query),
+            queries: catalogCountlessViews((stated ?? query).queries),
+          };
+          const except = pinRequest
+            ? { field: pinRequest.field, except: pinRequest.keys }
+            : undefined;
+          const key = `${catalogRowQueryKey(base)}\u0000${JSON.stringify(except)}\u0000${treeRequest?.field ?? ""}`;
+          views.set(key, {
+            query: base,
+            nodeId,
+            ...(except ? { keys: except } : {}),
+            ...(treeRequest ? { tree: { field: treeRequest.field } } : {}),
+            ...(period?.request === "send" || views.get(key)?.schedule
+              ? { schedule: true }
+              : {}),
+            ...(this.ownerTypeName(nodeId) === "Chart" || views.get(key)?.chart
+              ? { chart: true }
+              : {}),
+            ...(this.ownerTypeName(nodeId) !== "Chart" || views.get(key)?.others
+              ? { others: true }
+              : {}),
+          });
         }
-        const base = {
-          ...(stated ?? query),
-          queries: catalogCountlessViews((stated ?? query).queries),
-        };
-        const except = pinRequest
-          ? { field: pinRequest.field, except: pinRequest.keys }
-          : undefined;
-        const key = `${catalogRowQueryKey(base)}\u0000${JSON.stringify(except)}\u0000${treeRequest?.field ?? ""}`;
-        views.set(key, {
-          query: base,
-          nodeId,
-          ...(except ? { keys: except } : {}),
-          ...(treeRequest ? { tree: { field: treeRequest.field } } : {}),
-          ...(period?.request === "send" || views.get(key)?.schedule
-            ? { schedule: true }
-            : {}),
-          ...(this.ownerTypeName(nodeId) === "Chart" || views.get(key)?.chart
-            ? { chart: true }
-            : {}),
-          ...(this.ownerTypeName(nodeId) !== "Chart" || views.get(key)?.others
-            ? { others: true }
-            : {}),
-        });
       }
     }
     return views.size
@@ -2770,6 +2868,16 @@ export class CatalogPreviewSession {
     return format.referencePaths === "dot"
       ? { references: viewRunReferences(this.itemSources()) }
       : {};
+  }
+  /** ADR-343 — a request's period conditions read the collection's periods at the session's instant. */
+  private requestPeriods(collectionId: string) {
+    const periods = this.collections.find(
+      (item) => item.id === collectionId,
+    )?.periods;
+    return {
+      ...(periods?.length ? { periods } : {}),
+      now: this.clockNow,
+    };
   }
   /** A view in its endpoint's query format — what the request carries of it and what it cannot. */
   private serializedView(
@@ -2802,6 +2910,7 @@ export class CatalogPreviewSession {
         ),
         resolve: catalogRowQueryResolve(view.query),
         ...this.requestReferences(read.format),
+        ...this.requestPeriods(collectionId),
       },
       read.endpoint.method,
       page,
@@ -3042,29 +3151,15 @@ export class CatalogPreviewSession {
     this.viewLists.set(collectionId, held);
     const endpoint = this.queryEndpoint(collectionId);
     let rowsShown = false;
-    for (const [key, view] of split) {
-      if (view.serialized.load === "all") continue;
-      const { params, body } = view.serialized;
-      const extra =
-        params.length || body
-          ? { query: params, ...(body ? { body } : {}) }
-          : undefined;
-      const resolve = this.endpointTemplateFor(collectionId);
-      const requestKey = endpointRequestKey(
-        endpoint,
-        resolve,
-        undefined,
-        extra,
-      );
-      if (!requestKey) continue;
-      const entry = held.get(key);
-      // (ADR-327 — a list another reader asked for page by page: a Chart reading it now needs all.)
-      if (
-        !again &&
-        entry?.requestKey === requestKey &&
-        (!view.chart || entry.whole)
-      )
-        continue;
+    /** One view's own request and list (`ADR-325` Decision 6). */
+    const start = (
+      key: string,
+      view: CatalogSplitView,
+      requestKey: RequestKey,
+      extra: CatalogViewExtra,
+      resolve: ReturnType<CatalogPreviewSession["endpointTemplateFor"]>,
+      entry: CatalogViewList | undefined,
+    ): void => {
       entry?.controller.abort();
       const next: CatalogViewList = {
         key,
@@ -3200,7 +3295,43 @@ export class CatalogPreviewSession {
           this.endRequest(at);
         }
       });
+    };
+    /** Views of the rows of a repeated list that one request can ask together (`startRowBatches`). */
+    const members: RowBatchMember[] = [];
+    for (const [key, view] of split) {
+      if (view.serialized.load === "all") continue;
+      const { params, body } = view.serialized;
+      const extra =
+        params.length || body
+          ? { query: params, ...(body ? { body } : {}) }
+          : undefined;
+      const resolve = this.endpointTemplateFor(collectionId);
+      const requestKey = endpointRequestKey(
+        endpoint,
+        resolve,
+        undefined,
+        extra,
+      );
+      if (!requestKey) continue;
+      const entry = held.get(key);
+      // (ADR-327 — a list another reader asked for page by page: a Chart reading it now needs all.)
+      if (
+        !again &&
+        entry?.requestKey === requestKey &&
+        (!view.chart || entry.whole)
+      )
+        continue;
+      const batch =
+        !view.chart && !view.schedule
+          ? catalogRowBatchOf(view.query)
+          : undefined;
+      if (batch && view.serialized.load !== "all") {
+        members.push({ key, view, requestKey, extra, resolve, entry, batch });
+        continue;
+      }
+      start(key, view, requestKey, extra, resolve, entry);
     }
+    this.startRowBatches(collectionId, held, members, start);
     if (rowsShown)
       queueMicrotask(() => {
         if (this.viewLists.get(collectionId) !== held) return;
@@ -3211,6 +3342,263 @@ export class CatalogPreviewSession {
         if (errors.length) console.error("[CatalogPreview] views:", ...errors);
         this.changed();
       });
+  }
+  /**
+   * ADR-343 Phase 2 후속 — the views of the repeated rows of one list (same view, another item's
+   * value) are asked in one request per `oneOfLimit` values (`<field> oneOf [values]`) when the
+   * endpoint's format carries it, and the answer is split back to each item (`splitRowBatch`).
+   * Every part must come before any list shows rows (HC1): one that fails fails them all; an
+   * answer past the cap goes back to a request each. Views that cannot be asked together (one
+   * item · a format that cannot carry the list) are asked as before.
+   */
+  private startRowBatches(
+    collectionId: string,
+    held: Map<string, CatalogViewList>,
+    members: readonly RowBatchMember[],
+    start: (
+      key: string,
+      view: CatalogSplitView,
+      requestKey: RequestKey,
+      extra: CatalogViewExtra,
+      resolve: ReturnType<CatalogPreviewSession["endpointTemplateFor"]>,
+      entry: CatalogViewList | undefined,
+    ) => void,
+  ): void {
+    const shapes = new Map<string, RowBatchMember[]>();
+    for (const member of members) {
+      const group = shapes.get(member.batch.shape);
+      if (group) group.push(member);
+      else shapes.set(member.batch.shape, [member]);
+    }
+    const each = (group: readonly RowBatchMember[]) => {
+      for (const m of group)
+        start(m.key, m.view, m.requestKey, m.extra, m.resolve, m.entry);
+    };
+    for (const group of shapes.values())
+      if (
+        group.length < 2 ||
+        !this.runRowBatch(collectionId, held, group, each)
+      )
+        each(group);
+  }
+  /** One shape's views asked together — whether they were (false = ask them one by one). */
+  private runRowBatch(
+    collectionId: string,
+    held: Map<string, CatalogViewList>,
+    group: readonly RowBatchMember[],
+    fallback: (group: readonly RowBatchMember[]) => void,
+  ): boolean {
+    const read = this.bindingViews(collectionId);
+    const collection = read?.collection;
+    if (!read || !collection) return false;
+    const rep = group[0]!;
+    // (The field compared: a plain text · number field — an answer is split back by its value.)
+    const fieldId = rep.batch.field.replace(/^data:field:/, "");
+    const field = (collection.schema ?? []).find((item) => item.id === fieldId);
+    if (
+      !field?.key ||
+      !["string", "reference", "number"].includes(field.type ?? "string")
+    )
+      return false;
+    const usable = group.filter((m) => rowBatchValueIsPlain(m.batch.value));
+    if (usable.length < 2) return false;
+    const rest = group.filter((m) => !usable.includes(m));
+    const byValue = new Map<string, RowBatchMember[]>();
+    for (const m of usable) {
+      const at = `${typeof m.batch.value}:${m.batch.value}`;
+      const same = byValue.get(at);
+      if (same) same.push(m);
+      else byValue.set(at, [m]);
+    }
+    if (byValue.size < 2) return false;
+    const values = [...byValue.values()].map((same) => same[0]!.batch.value);
+    const limit = read.format.oneOfLimit;
+    const size = limit !== undefined && limit > 0 ? limit : values.length;
+    const plans: { query: CatalogRowQuery; serialized: SerializedViewQuery }[] =
+      [];
+    for (let at = 0; at < values.length; at += size) {
+      const query = catalogRowBatchQuery(
+        rep.view.query,
+        rep.batch,
+        values.slice(at, at + size),
+      );
+      const serialized = this.serializedView(collectionId, read, { query });
+      // (A request that cannot carry the list — `ONE_OF_LIMIT` · another unsent condition · a view
+      //  read whole — is no request for many items.)
+      if (
+        serialized.load === "all" ||
+        serialized.warnings.length > rep.view.serialized.warnings.length ||
+        (!serialized.params.length && !serialized.body)
+      )
+        return false;
+      plans.push({ query, serialized });
+    }
+    const extraOf = (serialized: SerializedViewQuery): CatalogViewExtra =>
+      serialized.params.length || serialized.body
+        ? {
+            query: serialized.params,
+            ...(serialized.body ? { body: serialized.body } : {}),
+          }
+        : undefined;
+    const endpoint = read.endpoint;
+    // (An answer that names neither a next page nor a total may be cut at the server's default
+    //  size: its rows split by item would show a short list as whole — ask each item alone.)
+    if (
+      !catalogEndpointDeclaresPages(endpoint) &&
+      !catalogEndpointDeclaresTotal(endpoint)
+    )
+      return false;
+    const store = this.storeOf(collectionId);
+    // (Each view's list stands from now: its readers show 「loading」 till the answer.)
+    const listOf = new Map<RowBatchMember, CatalogViewList>();
+    const batch = new AbortController();
+    for (const m of usable) {
+      m.entry?.controller.abort();
+      const next: CatalogViewList = {
+        key: m.key,
+        requestKey: m.requestKey,
+        query: m.view.query,
+        mode: "rows",
+        warnings: m.view.serialized.warnings.length,
+        controller: new AbortController(),
+        ...(m.entry?.listKey ? { listKey: m.entry.listKey } : {}),
+      };
+      held.set(m.key, next);
+      listOf.set(m, next);
+      // (The request goes on while any list wants it.)
+      next.controller.signal.addEventListener("abort", () => {
+        if (
+          [...listOf.values()].every((list) => list.controller.signal.aborted)
+        )
+          batch.abort();
+      });
+    }
+    const current = (m: RowBatchMember) =>
+      this.viewLists.get(collectionId) === held &&
+      held.get(m.key) === listOf.get(m);
+    const refresh = () => {
+      const errors =
+        this.currentRoot?.refreshRows(
+          new Set([`data:collection:${collectionId}`]),
+        ) ?? [];
+      if (errors.length) console.error("[CatalogPreview] views:", ...errors);
+      this.changed();
+    };
+    void (async () => {
+      const at = this.startRequest();
+      try {
+        await Promise.allSettled([...this.pendingSubmits]);
+        const resolve = this.endpointTemplateFor(collectionId);
+        const answers = await Promise.all(
+          plans.map((plan) =>
+            this.viewRequests(async () => {
+              if (batch.signal.aborted) throw new Error("aborted");
+              const first = await loadCollectionEndpoint(
+                endpoint,
+                batch.signal,
+                resolve,
+                undefined,
+                extraOf(plan.serialized),
+              );
+              return catalogCompletePages(
+                first,
+                VIEW_LOCAL_LOAD_CAP,
+                (cursor) =>
+                  loadCollectionEndpoint(
+                    endpoint,
+                    batch.signal,
+                    this.endpointTemplateFor(collectionId, cursor),
+                    cursor,
+                    extraOf(
+                      this.serializedView(
+                        collectionId,
+                        read,
+                        { query: plan.query },
+                        { cursor },
+                      ),
+                    ),
+                  ),
+                { inferredNextPage: catalogEndpointInfersNextPage(endpoint) },
+              );
+            }),
+          ),
+        );
+        const live = usable.filter(current);
+        if (!live.length) return;
+        const raw = answers.flatMap((page) =>
+          Array.isArray(page.items) ? page.items : [],
+        );
+        if (raw.length > VIEW_LOCAL_LOAD_CAP)
+          throw new CatalogPagesOverCapError(
+            `${collectionId} 의 묶음 조회가 ${VIEW_LOCAL_LOAD_CAP}행을 초과했습니다.`,
+          );
+        const intake = intakeQueryItems(raw, collection);
+        const items = (Array.isArray(intake) ? intake : [intake]).filter(
+          (item): item is Record<string, unknown> =>
+            !!item && typeof item === "object",
+        );
+        const dataKey = this.dataKeyOf(collectionId);
+        const schema = viewRunSchema(collection.schema);
+        const rows = splitRowBatch(
+          items,
+          field.key!,
+          live.map((m) => ({
+            value: m.batch.value as string | number,
+            input: {
+              queries: m.view.query.queries,
+              schema,
+              resolve: catalogRowQueryResolve(m.view.query),
+              ...this.requestPeriods(collectionId),
+            },
+          })),
+        );
+        live.forEach((m, index) => {
+          const next = listOf.get(m)!;
+          const own = rows[index]! as readonly Record<string, unknown>[];
+          store.accept(m.requestKey, own, {
+            at,
+            keyOf: (row) => {
+              const key = dataKey(row);
+              return key === undefined ? undefined : String(key);
+            },
+            keyless: "answer",
+            total: own.length,
+          });
+          const listKey: ListKey = `view\u0000${m.key}`;
+          if (next.listKey && next.listKey !== listKey)
+            this.dropStoreList(collectionId, next.listKey);
+          store.startList(listKey, m.requestKey);
+          next.listKey = listKey;
+          next.cursor = undefined;
+          next.total = own.length;
+          next.count = own.length;
+        });
+        refresh();
+      } catch (error) {
+        if (batch.signal.aborted) return;
+        const live = usable.filter(current);
+        if (!live.length) return;
+        if (
+          error instanceof CatalogPagesOverCapError ||
+          error instanceof CatalogPagesIncompleteError
+        ) {
+          // (Too many rows for one answer: each item asks for its own — as it did before.)
+          fallback(live);
+          return;
+        }
+        console.warn(
+          `[CatalogPreview] ${collectionId} 의 묶음 조회를 읽지 못했다:`,
+          error,
+        );
+        for (const m of live) listOf.get(m)!.failed = true;
+        refresh();
+      } finally {
+        this.endRequest(at);
+      }
+    })();
+    // (The views that could not be asked together go on as they did.)
+    fallback(rest);
+    return true;
   }
   /** The view list (`syncViewLists`) that answers a binding's query, else undefined. */
   private viewListOf(
@@ -4704,6 +5092,12 @@ export class CatalogPreviewSession {
       stated ??
       authored.query ??
       (servedPins || servedTree ? CATALOG_NO_VIEW_QUERY : undefined);
+    if (
+      asked &&
+      ownerId !== undefined &&
+      catalogViewReadsOuterRow(asked.queries)
+    )
+      this.rememberRowQuery(id, ownerId, asked);
     const split = asked ? this.viewListOf(id, asked) : undefined;
     let servedList: ({ collectionId: string } & CatalogServedList) | undefined;
     if (asked && split) {
@@ -5297,6 +5691,7 @@ export class CatalogPreviewSession {
           schema: this.requestSchema(collectionId),
           resolve: catalogRowQueryResolve(query),
           ...this.requestReferences(format),
+          ...this.requestPeriods(collectionId),
         },
         endpoint.method,
         undefined,
@@ -5350,6 +5745,7 @@ export class CatalogPreviewSession {
         schema: this.requestSchema(collectionId),
         resolve: catalogRowQueryResolve(query),
         ...this.requestReferences(format),
+        ...this.requestPeriods(collectionId),
       },
       endpoint.method,
       page,
@@ -5949,10 +6345,40 @@ export class CatalogPreviewSession {
     for (const [id, seconds] of wanted)
       if (!this.intervalLoads.has(id)) schedule(id, seconds);
   }
+  /**
+   * ADR-343 Decision 5 — when the viewer's day turns, the reference instant moves and every bound
+   * list reads its rows again (a day-grained view's key is the date; an instant-grained one reads
+   * the new instant). One timer to the next local midnight, then again.
+   */
+  private startDayClock(): void {
+    if (this.disposed) return;
+    const timeZone = resolveScheduleTimeZone(undefined);
+    const now = sessionNow();
+    const nextDay = scheduleWallDayStart(
+      scheduleWallDay(scheduleWallOf(now, timeZone)) + SCHEDULE_DAY_MS,
+      timeZone,
+    );
+    clearTimeout(this.dayClockTimer);
+    this.dayClockTimer = setTimeout(
+      () => {
+        if (this.disposed) return;
+        this.clockNow = sessionNow();
+        // (A request that carries the time — an as-of parameter, a period in a body — is another
+        //  request now: what the server answered for yesterday is asked again.)
+        this.loadRouted("filtering");
+        const errors = this.currentRoot?.refreshRows() ?? [];
+        if (errors.length) console.error("[CatalogPreview] clock:", ...errors);
+        this.changed();
+        this.startDayClock();
+      },
+      Math.max(1000, nextDay - now + 500),
+    );
+  }
   /** Let the session go: its timers stop (a published app replaced by another project). */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    clearTimeout(this.dayClockTimer);
     for (const stop of this.stopRuntimeSubscriptions.splice(0)) stop();
     for (const load of this.intervalLoads.values()) clearTimeout(load.timer);
     this.intervalLoads.clear();
@@ -5964,6 +6390,7 @@ export class CatalogPreviewSession {
    * last load — once per URL; a template that does not resolve (another page) loads nothing.
    */
   private loadRouted(state: CatalogLoadingState = "loading"): void {
+    this.clockNow = sessionNow();
     this.syncIntervalLoads();
     this.sweepStores();
     for (const collection of this.collections) {
@@ -6339,6 +6766,7 @@ export class CatalogPreviewSession {
           schema,
           resolve: catalogRowQueryResolve(base),
           ...this.requestReferences(format),
+          ...this.requestPeriods(collectionId),
         },
         endpoint.method,
         undefined,
@@ -6356,6 +6784,7 @@ export class CatalogPreviewSession {
         )!,
         schema,
         ...this.requestReferences(format),
+        ...this.requestPeriods(collectionId),
       },
       endpoint.method,
       taken,
@@ -7105,6 +7534,8 @@ export class CatalogPreviewSession {
       projectVariables: () => this.variables,
       read: (variableId, scope) => this.readState(variableId, scope),
       params: () => this.params,
+      // ADR-343 — the one reference instant of the session's date reads.
+      now: () => this.clockNow,
       // ADR-324 — `{{ changes.<id> }}` · `!var.changes:<id>` (the save bar).
       changes: (collectionId) => this.saver.changes(collectionId),
     };
@@ -7131,6 +7562,27 @@ interface CatalogServedList {
   /** The view's key — the shown rows are remembered by it. */
   readonly key: string;
   readonly admit: (row: Readonly<Record<string, unknown>>) => boolean;
+}
+
+/** A view of a collection in its endpoint's query format (`splitViews`). */
+interface CatalogSplitView {
+  query: CatalogRowQuery;
+  serialized: SerializedViewQuery;
+  nodeId: string;
+  schedule?: boolean;
+  chart?: boolean;
+  others?: boolean;
+}
+type CatalogViewExtra = Parameters<typeof loadCollectionEndpoint>[4];
+/** ADR-343 — a view of a repeated row waiting to be asked with its sibling rows' (`startRowBatches`). */
+interface RowBatchMember {
+  key: string;
+  view: CatalogSplitView;
+  requestKey: RequestKey;
+  extra: CatalogViewExtra;
+  resolve: ReturnType<CatalogPreviewSession["endpointTemplateFor"]>;
+  entry: CatalogViewList | undefined;
+  batch: CatalogRowBatch;
 }
 
 /** ADR-325 Decision 6 — a view's own request and list (`syncViewLists`). */

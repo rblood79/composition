@@ -67,10 +67,13 @@ export interface DataFieldReference {
   collectionId: string;
   /** The target collection's field id the key is compared with (its `id` field, usually). */
   keyField: string;
+  /** ADR-343 — the target's name for the other side of the reference (the related list's name). */
+  inverseLabel?: string;
 }
 const DataFieldReferenceSchema = z.object({
   collectionId: z.string(),
   keyField: z.string(),
+  inverseLabel: z.string().optional(),
 });
 
 /**
@@ -98,6 +101,54 @@ export const FieldEncodingSchema: z.ZodType<FieldEncoding> =
     z.object({ kind: z.literal("bigInt") }),
   ]);
 
+/** ADR-343 Decision 8 — a limit value: a number or a path of one or two field ids. */
+const LimitValueSchema = z.union([
+  z.number().finite(),
+  z.array(z.string().min(1)).min(1).max(2),
+]);
+const LimitStepSchema = z.object({
+  at: LimitValueSchema,
+  as: z.enum(["value", "percent"]).optional(),
+});
+/** ADR-343 Decision 8 — the limits a value field is read against (the document validation checks them). */
+const FieldLimitSchema = z.object({
+  max: LimitValueSchema,
+  min: LimitValueSchema.optional(),
+  warn: LimitStepSchema.optional(),
+  action: LimitStepSchema.optional(),
+  direction: z.enum(["up", "down"]).optional(),
+});
+/** ADR-343 Decision 8 — a derived part of a value field's limit. */
+const FieldLimitPartSchema = z.object({
+  of: z.string().min(1),
+  part: z.enum(["level", "remaining", "ratio"]),
+});
+
+/** ADR-343 Decision 6 — a related-rows aggregate (the document validation checks the references). */
+const FieldRollupSchema = z.object({
+  from: z.object({ collectionId: z.string().min(1), field: z.string().min(1) }),
+  fn: z.enum([
+    "count",
+    "sum",
+    "mean",
+    "median",
+    "min",
+    "max",
+    "uniqueCount",
+    "first",
+    "last",
+  ]),
+  field: z.string().min(1).optional(),
+  orderBy: z
+    .object({
+      field: z.string().min(1),
+      direction: z.enum(["ascending", "descending"]),
+    })
+    .optional(),
+  where: z.unknown().optional(),
+  period: z.string().min(1).optional(),
+});
+
 export interface DataFieldShape {
   id?: string;
   key: string;
@@ -109,6 +160,13 @@ export interface DataFieldShape {
   defaultValue?: unknown;
   children?: DataFieldShape[];
   reference?: DataFieldReference;
+  /** ADR-343 — a related-rows aggregate (`FieldRollupSchema`). */
+  rollup?: z.infer<typeof FieldRollupSchema>;
+  /** ADR-343 Decision 8 — the limits of a value field · the part of them a derived field gives. */
+  limit?: z.infer<typeof FieldLimitSchema>;
+  limitPart?: z.infer<typeof FieldLimitPartSchema>;
+  /** ADR-343 Decision 8 — `false` = no 「참고」 mark on the running screen. */
+  referenceMark?: false;
   /** ADR-313 — how the source carries the field (`FieldEncodingSchema`). */
   encoding?: FieldEncoding;
   /** ADR-341 — the field's meaning (`catalog/document/fieldMeaningValues.ts` checks it). */
@@ -163,6 +221,10 @@ export const DataFieldSchema: z.ZodType<DataFieldShape> = z.object({
     return z.array(DataFieldSchema).optional();
   },
   reference: DataFieldReferenceSchema.optional(),
+  rollup: FieldRollupSchema.optional(),
+  limit: FieldLimitSchema.optional(),
+  limitPart: FieldLimitPartSchema.optional(),
+  referenceMark: z.literal(false).optional(),
   encoding: FieldEncodingSchema.optional(),
   options: z.array(FieldOptionSchema).optional(),
   numberFormat: NumberFormatSchema.optional() as z.ZodType<
@@ -191,6 +253,10 @@ export const DataFieldPatchSchema = z.object({
     return z.array(DataFieldSchema).nullable().optional();
   },
   reference: DataFieldReferenceSchema.nullable().optional(),
+  rollup: FieldRollupSchema.nullable().optional(),
+  limit: FieldLimitSchema.nullable().optional(),
+  limitPart: FieldLimitPartSchema.nullable().optional(),
+  referenceMark: z.literal(false).nullable().optional(),
   encoding: FieldEncodingSchema.nullable().optional(),
   options: z.array(FieldOptionSchema).nullable().optional(),
   numberFormat: NumberFormatSchema.nullable().optional(),
@@ -200,6 +266,17 @@ export const DataFieldPatchSchema = z.object({
   visibility: FieldVisibilitySchema.nullable().optional(),
   filterable: z.boolean().nullable().optional(),
   titleField: z.string().min(1).nullable().optional(),
+});
+
+/** ADR-343 Decision 4 — a collection's period (the document validation checks the fields · flags). */
+const CollectionPeriodSchema = z.object({
+  id: z.string().min(1),
+  start: z.string().min(1),
+  end: z.string().min(1),
+  endIncluded: z.literal(true).optional(),
+  asOfServer: z.literal(true).optional(),
+  dateOnly: z.literal(true).optional(),
+  label: z.string().optional(),
 });
 
 const RowSchema = z.record(z.string(), z.unknown());
@@ -355,6 +432,8 @@ export const DataOpSchema = z.discriminatedUnion("op", [
     keyField: z.string().min(1).optional(),
     /** ADR-341 Decision 3 — the title field's id. */
     titleField: z.string().min(1).optional(),
+    /** ADR-343 Decision 4 — the periods. */
+    periods: z.array(CollectionPeriodSchema).optional(),
   }),
   z.object({ op: z.literal("delete_collection"), ...collectionRef }),
   z.object({
@@ -367,6 +446,8 @@ export const DataOpSchema = z.discriminatedUnion("op", [
       keyField: z.string().min(1).nullable().optional(),
       /** ADR-341 Decision 3 — the title field's id (`null` = the guess). */
       titleField: z.string().min(1).nullable().optional(),
+      /** ADR-343 Decision 4 — the periods (`null` clears them). */
+      periods: z.array(CollectionPeriodSchema).nullable().optional(),
     }),
   }),
   z.object({

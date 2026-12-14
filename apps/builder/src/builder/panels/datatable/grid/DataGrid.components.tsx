@@ -20,6 +20,7 @@
  * - 붙여넣기 (⌘V, 셀 포커스): `planGridPaste` → 넘치는 열은 `ConfirmDialog` "새 필드로 추가?".
  *   파싱 실패 셀은 null + `data-invalid` (0 으로 바꾸지 않음).
  */
+import { isDerivedField } from "../../../../../../../packages/shared/src/collections/derivedField";
 import { fieldsToJsonSchema } from "../utils/fieldsToJsonSchema";
 import type { IntakeSource } from "../../../../../../../packages/shared/src/collections/intake/normalizeRows";
 import { useTableNavigationLock } from "../../../hooks/useTableNavigationLock";
@@ -1601,7 +1602,7 @@ function ColumnHead({
       ref={headRef}
       className="datagrid-column-head"
       data-field-type={field.type}
-      data-computed={field.formula ? "true" : undefined}
+      data-computed={isDerivedField(field) ? "true" : undefined}
       title={formulaText ? `${t("fieldFormula")}: ${formulaText}` : undefined}
       data-renaming={String(renaming)}
       data-editor-open={editor ? "true" : undefined}
@@ -1644,6 +1645,12 @@ function ColumnHead({
           {field.key}
         </Button>
       )}
+      {field.rollup || field.limitPart ? (
+        // (ADR-343 Decision 8 — a value worked out here is a reference value: always marked here.)
+        <span className="datagrid-column-mark" title={t("mark.hint")}>
+          {t("mark")}
+        </span>
+      ) : null}
       {SortGlyph && (
         <SortGlyph
           className="datagrid-column-sort"

@@ -1,3 +1,4 @@
+import { isDerivedField } from "../../collections/derivedField";
 import { storeKeyOf } from "./collectionStoreKeys";
 import {
   fieldOptionsOf,
@@ -200,7 +201,7 @@ export function bindLocalCalendar(
     ref.key !== undefined ||
     ref.fieldMap.parentId ||
     ref.fieldMap.children ||
-    collection.schema?.some((f) => f.formula);
+    collection.schema?.some((f) => isDerivedField(f));
   if (!projected && old?.items === items && old.signature === signature)
     return true;
   const previous = old?.signature === signature ? old.entries : undefined;

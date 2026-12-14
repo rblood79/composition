@@ -5,6 +5,7 @@
  * after its release), new ids, the tree read, a field by path, a value kept across a comparison
  * change, a new condition and the field menu's items. No component here.
  */
+import { isRelativeDateOp } from "../../collections/view/comparison";
 import { catalogOwnedPartName } from "../document/originFork";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import { createContext, useSyncExternalStore } from "react";
@@ -213,13 +214,13 @@ export function valueFor(
   const { value, unit } = condition;
   if (op === "exists" || op === "notExists" || value === undefined) return {};
   const shape = (at: ViewComparison) =>
-    at === "between" || at === "withinLast"
+    at === "between" || isRelativeDateOp(at)
       ? at
       : catalogFilterPicksMany(at)
         ? "many"
         : "one";
   if (shape(op) !== shape(condition.op)) return {};
-  return { value, ...(op === "withinLast" && unit ? { unit } : {}) };
+  return { value, ...(isRelativeDateOp(op) && unit ? { unit } : {}) };
 }
 
 /** A new condition on `field` (its start comparison — §5.5); `undefined`: the scope takes none. */

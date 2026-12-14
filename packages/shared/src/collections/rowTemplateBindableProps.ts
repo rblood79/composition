@@ -73,6 +73,29 @@ const ROW_TEMPLATE_BINDABLE_PROPS_BY_TYPE: Readonly<
   Image: ["src", "alt"],
 };
 
+/**
+ * ADR-343 Phase 5 — a number prop that takes one field token (`{hours}` · `{#f-hours}`) where its
+ * node sits in a bound row: a Meter · ProgressBar's `value` (the row's number, and the limit its
+ * field declares — `limitElements.ts`). Every other number prop stays a number.
+ */
+const ROW_TOKEN_NUMBER_PROPS: Readonly<Record<string, readonly string[]>> = {
+  Meter: ["value"],
+  ProgressBar: ["value"],
+};
+const ROW_FIELD_TOKEN = /^\{#?[^{}|]+\}$/;
+/** Whether `value` is one field token written in the number prop `key` of a `type` node. */
+export function isRowTokenNumberProp(
+  type: string,
+  key: string,
+  value: unknown,
+): boolean {
+  return (
+    typeof value === "string" &&
+    ROW_FIELD_TOKEN.test(value) &&
+    (ROW_TOKEN_NUMBER_PROPS[type]?.includes(key) ?? false)
+  );
+}
+
 /** 한 노드에서 행 데이터로 연결할 수 있는 prop 키 (허용표 안). */
 export function rowTemplateBindableKeysFor(
   type: string,

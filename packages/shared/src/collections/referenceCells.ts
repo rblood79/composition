@@ -48,8 +48,10 @@ interface CellSource {
 interface CellPlan {
   readonly sources: readonly CellSource[];
   readonly fields: readonly ReferenceCellField[];
-  /** The schema with the cells among its fields (they have no `id`). */
-  readonly schema: readonly SchemaField[];
+  /** The schema with the cells among its fields (they have no `id`; each knows its path). */
+  readonly schema: readonly (SchemaField & {
+    readonly path?: readonly string[];
+  })[];
   readonly signature: string;
 }
 const plans = new WeakMap<
@@ -85,7 +87,11 @@ function cellPlanOf(
       .filter((step) =>
         page
           ? (PAGE_FIELD_VALUES as readonly string[]).includes(step.key)
-          : !fieldReferenceOf(step) && step.id !== reference.keyField,
+          : !fieldReferenceOf(step) &&
+            step.id !== reference.keyField &&
+            // (ADR-343 — a target's rollup is read from its own rows, not through a reference.)
+            !step.rollup &&
+            !step.limitPart,
       )
       .map((step) => ({ key: `${field.key}.${step.key}`, field: step }));
     for (const cell of cells)
@@ -104,9 +110,11 @@ function cellPlanOf(
         fields,
         schema: [
           ...schema,
-          ...fields.map(({ key, type }) => ({
+          // (ADR-343 Decision 7 — a cell knows it is read through a reference: its sum repeats a target.)
+          ...fields.map(({ key, type, path }) => ({
             key,
             ...(type ? { type } : {}),
+            path,
           })),
         ],
         signature: JSON.stringify(
@@ -147,8 +155,9 @@ export function registerReferenceCells(
 export const withReferenceCellFields = (
   schema: readonly SchemaField[] | undefined,
   targets: ReferenceTargets,
-): readonly SchemaField[] | undefined =>
-  cellPlanOf(schema, targets)?.schema ?? schema;
+):
+  | readonly (SchemaField & { readonly path?: readonly string[] })[]
+  | undefined => cellPlanOf(schema, targets)?.schema ?? schema;
 
 export interface ReferenceCells {
   /** The rows with their reference cells (the rows whose page is gone left out). */

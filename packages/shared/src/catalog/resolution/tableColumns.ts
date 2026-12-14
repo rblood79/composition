@@ -339,6 +339,24 @@ export function catalogTableColumnsNow(
   };
 }
 
+/** The 「참고」 mark's words by language (English otherwise). */
+const REFERENCE_MARK_TEXT: Readonly<Record<string, string>> = {
+  en: "ref.",
+  ko: "참고",
+};
+export function catalogReferenceMarkText(language?: string): string {
+  return (
+    REFERENCE_MARK_TEXT[(language ?? "en").split("-")[0] ?? "en"] ??
+    REFERENCE_MARK_TEXT.en!
+  );
+}
+/** The header text with the mark. */
+function catalogReferenceMarkedText(text: string, language?: string): string {
+  return text !== ""
+    ? `${text} ${catalogReferenceMarkText(language)}`
+    : catalogReferenceMarkText(language);
+}
+
 /** A bound Gantt's axis by the rows it reads (`catalogProjectTableColumns` — the window's moves). */
 const TIMELINE_SOURCES = new WeakMap<
   object,
@@ -373,6 +391,14 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
    * a timeline Column outside a Gantt draws as a text column).
    */
   ganttAxis?: Readonly<Record<string, unknown>>,
+  /**
+   * ADR-343 Decision 8 — the Columns whose field is computed here over API rows (their keys): the
+   * visible header text (the first Text under the Column) carries the 「참고」 mark. The Column's
+   * own props are untouched — its key (read from its `children`) and the chooser's label stay.
+   */
+  referenceMarks?: readonly string[],
+  /** The site's language (the mark's words). */
+  language?: string,
 ): T {
   /**
    * A node's layers: itself, then its collapsed template roots (each the first child of the one
@@ -805,48 +831,80 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     edges.has(beforeAxis) &&
     sideOf.get(beforeAxis) === "start";
 
+  // (ADR-343 Decision 8 — a Column of a value computed here over API rows: the header's visible
+  //  text — the first Text under the Column — carries the 「참고」 mark. The Column's own `children`
+  //  is not what is drawn (Column > frame > Text), and the column chooser keeps its label.)
+  const marked = (place: number) =>
+    !!referenceMarks?.length &&
+    !selection[place] &&
+    referenceMarks.includes(keys[place]!);
+  const markedKids = (held: readonly T[]): readonly T[] => {
+    let done = false;
+    const visit = (nodes: readonly T[]): T[] =>
+      nodes.map((child) => {
+        if (done) return child;
+        if (!child.rowKept && typeOf(child) === "Text") {
+          const text = inner(child).props.children;
+          if (typeof text === "string") {
+            done = true;
+            return rebuilt(child, {
+              children: catalogReferenceMarkedText(text, language),
+            });
+          }
+        }
+        const kids = kidsOf(child);
+        if (!kids.length) return child;
+        const next = visit(kids);
+        return done ? rebuilt(child, undefined, () => next) : child;
+      });
+    return visit(held);
+  };
   const nextHeader = rebuilt(header, undefined, () =>
     (moved ? places : columns.map((_, index) => index)).map((place) =>
-      rebuilt(columns[place]!, {
-        [CATALOG_COLUMN_PLACE_PROP]: place,
-        ...(axis && place !== axisPlace && !selection[place]
-          ? { catalogGanttListHeader: true }
-          : {}),
-        // (The Gantt root's 「List width」: the task Column's width — where its resize (RAC
-        //  `ColumnResizer`, the Column's `allowsResizing`) starts; the width a resize leaves is
-        //  the Table state's `columnWidths`, as any Table's.)
-        ...(axis &&
-        keys[place] === "task" &&
-        typeof ganttAxis!.defaultTreeWidth === "number" &&
-        ganttAxis!.defaultTreeWidth > 0
-          ? { width: ganttAxis!.defaultTreeWidth }
-          : {}),
-        ...(place === axisPlace
-          ? {
-              catalogTimelinePart: "header",
-              ...(axisAfterEdge ? { catalogGanttAxisAfterEdge: true } : {}),
-              ...(dayColumnMin
-                ? {
-                    minWidth: Math.max(
-                      dayColumnMin,
-                      Number(propsOf(columns[place]!).minWidth) || 0,
-                    ),
-                  }
-                : {}),
-            }
-          : {}),
-        // (ADR-315 Phase 5 — the outer grouped Column (a tree's first shown Column — 5d): RAC's
-        //  `treeColumn`, its cells hold the rows' expand button.)
-        ...(!selection[place] &&
-        treeKey !== undefined &&
-        keys[place] === treeKey
-          ? { [CATALOG_TREE_COLUMN_PROP]: true }
-          : {}),
-        ...pinProps(place),
-        ...(aligned && keptPlaces.has(place)
-          ? { [CATALOG_COLUMN_HIDDEN_PROP]: true }
-          : {}),
-      }),
+      rebuilt(
+        columns[place]!,
+        {
+          [CATALOG_COLUMN_PLACE_PROP]: place,
+          ...(axis && place !== axisPlace && !selection[place]
+            ? { catalogGanttListHeader: true }
+            : {}),
+          // (The Gantt root's 「List width」: the task Column's width — where its resize (RAC
+          //  `ColumnResizer`, the Column's `allowsResizing`) starts; the width a resize leaves is
+          //  the Table state's `columnWidths`, as any Table's.)
+          ...(axis &&
+          keys[place] === "task" &&
+          typeof ganttAxis!.defaultTreeWidth === "number" &&
+          ganttAxis!.defaultTreeWidth > 0
+            ? { width: ganttAxis!.defaultTreeWidth }
+            : {}),
+          ...(place === axisPlace
+            ? {
+                catalogTimelinePart: "header",
+                ...(axisAfterEdge ? { catalogGanttAxisAfterEdge: true } : {}),
+                ...(dayColumnMin
+                  ? {
+                      minWidth: Math.max(
+                        dayColumnMin,
+                        Number(propsOf(columns[place]!).minWidth) || 0,
+                      ),
+                    }
+                  : {}),
+              }
+            : {}),
+          // (ADR-315 Phase 5 — the outer grouped Column (a tree's first shown Column — 5d): RAC's
+          //  `treeColumn`, its cells hold the rows' expand button.)
+          ...(!selection[place] &&
+          treeKey !== undefined &&
+          keys[place] === treeKey
+            ? { [CATALOG_TREE_COLUMN_PROP]: true }
+            : {}),
+          ...pinProps(place),
+          ...(aligned && keptPlaces.has(place)
+            ? { [CATALOG_COLUMN_HIDDEN_PROP]: true }
+            : {}),
+        },
+        marked(place) ? (held) => markedKids(held) : undefined,
+      ),
     ),
   );
   // (ADR-315 Phase 5 증분 5e — a detail row's one cell spans every column drawn: the shown ones,

@@ -87,6 +87,7 @@ import {
 } from "./files/overrides";
 import { layoutContentSlotPath } from "../catalog/commands/project";
 import type {
+  CatalogFieldLimit,
   AuthoredValue,
   DescendantPatchFields,
   InstanceAddress,
@@ -147,6 +148,7 @@ import {
   loadFormulaEngine,
 } from "../collections/formula/engine";
 import { hasFormula } from "../collections/formula/compute";
+import { isLimitElementType, limitTokenOf } from "../collections/limitElements";
 import { formulaShown } from "../collections/formula/names";
 import { catalogInSelectValue } from "../catalog/document/selectValueShape";
 import type {
@@ -191,6 +193,7 @@ const NOT_SENT: Record<SerializationWarningCode, string> = {
   COMPUTED: "a computed field",
   ONE_OF_LIMIT: "a list longer than the endpoint's limit",
   SORT_UNSENT: "a sort the endpoint does not take",
+  PERIOD: "a period condition the request cannot carry",
 };
 const FOREIGN_DROPS = new Set(["onInsert", "onRootDrop", "onItemDrop"]);
 const DRAG_EVENTS = new Set([
@@ -477,6 +480,8 @@ interface ViewCode {
   collectionId: string;
   /** The rows of each group (a grouping view) — a count reads them. */
   grouped: boolean;
+  /** ADR-343 — the view reads the item around the list (`!row.<field id>`): a function of it. */
+  byRow?: boolean;
 }
 
 export function generateCodeView(input: CodeViewInput): CodeViewResult {
@@ -931,6 +936,9 @@ class Generator {
         owner: { viewId: view.id },
         collectionId,
         grouped: !!view.groupBy,
+        ...(this.queryReads(view, "!row.") || source?.byRow
+          ? { byRow: true }
+          : {}),
       };
       this.views.set(viewId, code);
       return code;
@@ -946,9 +954,18 @@ class Generator {
           owner: { nodeId: node.id },
           collectionId: binding.collectionId,
           grouped: !!binding.view.groupBy,
+          ...(this.queryReads(binding.view, "!row.") ? { byRow: true } : {}),
         });
       }
     }
+    // ADR-343 — a rollup reads the rows it gathers, a limit path the row it points at: row sources too.
+    const queue = [...this.rowSources.keys()];
+    for (let at = 0; at < queue.length; at += 1)
+      for (const dependency of this.derivedDependencies(queue[at]!))
+        if (!this.rowSources.has(dependency)) {
+          addRowSource(dependency);
+          queue.push(dependency);
+        }
     this.collectServed();
     // A named selection of a list a rule writes is the list's own (`useListData` selection).
     for (const variable of this.variables.values()) {
@@ -1298,8 +1315,28 @@ class Generator {
       : undefined;
   }
 
+  /** ADR-343 — whether a view's conditions read a value of the given reference (`!params.` · `!row.`). */
+  private queryReads(query: ViewQuery, prefix: string): boolean {
+    const reads = (value: unknown): boolean =>
+      typeof value === "string"
+        ? value.startsWith(prefix)
+        : Array.isArray(value) && value.some(reads);
+    const visit = (item: ViewCondition | ViewConditionGroup): boolean =>
+      "items" in item
+        ? item.items.some(visit)
+        : reads(item.value) || reads(item.enabled);
+    return visit(query.where);
+  }
+
   private readsParams(): boolean {
     if (this.itemTitle) return true;
+    for (const view of this.views.values()) {
+      const query =
+        "viewId" in view.owner
+          ? this.doc.view(view.owner.viewId)
+          : this.doc.node(view.owner.nodeId)?.binding?.view;
+      if (query && this.queryReads(query, "!params.")) return true;
+    }
     const reads = (value: unknown) =>
       typeof value === "string" && /\{\{\s*params\./.test(value);
     return this.nodes.some(
@@ -1387,14 +1424,21 @@ class Generator {
   /* ── collections ── */
 
   private writeCollections(out: CodeWriter): void {
-    for (const code of this.rowSources.values()) {
+    for (const code of this.orderedRowSources()) {
       const file = `./data/${identifier(code.collection?.name ?? code.name, "rows")}`;
       const key = resolveField(code.collection?.schema, "id")?.key ?? "id";
       const fields = this.writeComputedFields(out, code);
-      const computed = (rows: string) =>
-        fields ? `${rows}.map(item => computed(item, ${fields}))` : rows;
+      const derivedFields = this.writeDerivedFields(out, code, fields);
+      const computed = (rows: string) => {
+        // (reference → rollup · limit → formula, as the Builder reads a row.)
+        let mapped = derivedFields
+          ? `${rows}.map(item => derived(item, ${derivedFields}))`
+          : rows;
+        if (fields) mapped = `${mapped}.map(item => computed(item, ${fields}))`;
+        return mapped;
+      };
       if (code.hook === "rows") {
-        if (!fields) {
+        if (!fields && !derivedFields) {
           this.dataImports.push(`import ${code.name} from '${file}';`);
           continue;
         }
@@ -1930,7 +1974,8 @@ class Generator {
         query = view;
         if ("viewId" in view.source) {
           write(view.source.viewId);
-          source = this.views.get(view.source.viewId)!.name;
+          const from = this.views.get(view.source.viewId)!;
+          source = from.byRow ? `${from.name}(row)` : from.name;
         } else source = this.rowsOf(view.source.collectionId);
       } else {
         query = this.doc.node(code.owner.nodeId)!.binding!.view!;
@@ -1980,7 +2025,9 @@ class Generator {
     const filtered = grouped
       ? this.names.take(`${code.name}Rows`, "rows")
       : code.name;
-    out.start().write(`let ${filtered} = ${source}`);
+    out
+      .start()
+      .write(`let ${filtered} = ${code.byRow ? "(row) => " : ""}${source}`);
     const terms = this.fragmentOfGroup(query.where, code, true);
     out.in();
     if (terms)
@@ -2242,7 +2289,36 @@ class Generator {
   private conditionValue(value: unknown): {
     code: string;
     variable?: VariableCode;
+    /** ADR-343 — the terms that skip the condition (an empty route · item value). */
+    skip?: string[];
   } {
+    // ADR-343 Phase 1 — a route's value (`params.id`) · the item around the list (`row.<key>`).
+    if (typeof value === "string" && value.startsWith("!params.")) {
+      const code = value
+        .slice(8)
+        .split(".")
+        .reduce((read, key) => member(read, key), "params");
+      return { code, skip: [`!${code}`] };
+    }
+    if (typeof value === "string" && value.startsWith("!row.")) {
+      const [id, ...path] = value.slice(5).split(".");
+      const code = [this.rowFieldKey(id!), ...path].reduce(
+        (read, key) => member(read, key),
+        "row",
+      );
+      return { code, skip: [`${code} == null`, `${code} === ''`] };
+    }
+    if (
+      Array.isArray(value) &&
+      value.some(
+        (cell) =>
+          typeof cell === "string" &&
+          (cell.startsWith("!params.") || cell.startsWith("!row.")),
+      )
+    )
+      return {
+        code: `[${value.map((cell) => this.conditionValue(cell).code).join(", ")}]`,
+      };
     if (typeof value === "string" && value.startsWith("!var.")) {
       const [id, ...path] = value.slice(5).split(".");
       const variable = this.variables.get(id!);
@@ -2264,7 +2340,7 @@ class Generator {
     // 적용 여부: a literal false never applies; a variable · `true` wraps the term.
     if (condition.enabled === false) return undefined;
     const value = this.conditionValue(condition.value);
-    const reads = condition.fields.map((path) => ({
+    const reads = (condition.period ? [] : condition.fields).map((path) => ({
       read: this.fieldRead(view.collectionId, path),
       list:
         resolveField(
@@ -2273,9 +2349,20 @@ class Generator {
         )?.type === "array",
     }));
     const termOf = (read: string, list: boolean) =>
-      this.comparison(condition.op, read, value, list, condition.sensitivity);
+      this.comparison(
+        condition.op,
+        read,
+        value,
+        list,
+        condition.sensitivity,
+        condition.unit,
+      );
     const term = reads.map(({ read, list }) => termOf(read, list));
-    const inner = term.length > 1 ? `(${term.join(" || ")})` : term[0]!;
+    const inner = condition.period
+      ? this.periodTerm(condition, view.collectionId, value.code)
+      : term.length > 1
+        ? `(${term.join(" || ")})`
+        : term[0]!;
     const out = new CodeWriter();
     const skip = this.skipOf(condition, value);
     const enabled =
@@ -2304,8 +2391,10 @@ class Generator {
   /** The value that skips the condition, as `v === …` terms (useFilter: an empty search matches). */
   private skipOf(
     condition: ViewCondition,
-    value: { code: string; variable?: VariableCode },
+    value: { code: string; variable?: VariableCode; skip?: string[] },
   ): string[] {
+    if (value.skip && condition.op !== "exists" && condition.op !== "notExists")
+      return value.skip;
     if (!value.variable) return [];
     const v = value.code;
     const skip = condition.skip ?? "empty";
@@ -2346,6 +2435,7 @@ class Generator {
     value: { code: string; variable?: VariableCode },
     list: boolean,
     sensitivity?: string,
+    unit?: string,
   ): string {
     const v = value.code;
     const textOp = (name: "contains" | "startsWith" | "endsWith") => {
@@ -2393,13 +2483,352 @@ class Generator {
         return `String(${read}).slice(0, 10) < String(${v})`;
       case "after":
         return `String(${read}).slice(0, 10) > String(${v})`;
+      // (ADR-343 — a count of units back · ahead from today: the helper keeps the calendar's months.)
       case "withinLast":
-        return `daysSince(${read}) <= ${v}`;
+      case "withinNext":
+        this.import(CODE_VIEW_HELPERS_MODULE, op);
+        return `${op}(${read}, ${v}, ${literal(unit ?? "day")})`;
+      // (A period condition reads two fields — `fragmentOfCondition` leaves it to the document.)
+      case "validAt":
+      case "overlaps":
+        return "true";
       case "exists":
         return `(${read} != null && ${read} !== '')`;
       case "notExists":
         return `(${read} == null || ${read} === '')`;
     }
+  }
+
+  /* ── ADR-343 — periods · rollups · limits ── */
+
+  /** The key of a field (by its id) in whichever collection holds it — what `!row.<id>` reads. */
+  private rowFieldKey(id: string): string {
+    const bare = id.startsWith(FIELD) ? id.slice(FIELD.length) : id;
+    for (const collection of this.doc.input.collections) {
+      const field = resolveField(collection.schema, bare);
+      if (field) return field.key;
+    }
+    return bare;
+  }
+
+  private fullCollectionId(id: string): string {
+    return id.startsWith(COLLECTION) ? id : `${COLLECTION}${id}`;
+  }
+
+  /** A collection's fields: the document's definition when it holds one, else the data store's. */
+  private schemaOf(collectionId: string): CodeViewCollection["schema"] {
+    const entry = this.doc.get(collectionId);
+    return entry?.kind === "collection"
+      ? (entry.schema as CodeViewCollection["schema"])
+      : (this.doc.collection(collectionId)?.schema ?? []);
+  }
+
+  private periodOf(collectionId: string, id: string | undefined) {
+    const entry = this.doc.get(collectionId);
+    const periods =
+      entry?.kind === "collection" && entry.periods
+        ? entry.periods
+        : this.doc.collection(collectionId)?.periods;
+    return periods?.find((period) => period.id === id);
+  }
+
+  /**
+   * ADR-343 Decision 4 — a period condition: `validAt(start, end, {endIncluded, at})` · `overlaps(start,
+   * end, [from, to], {endIncluded})` over the period's two fields (an empty value reads the helper's
+   * own rule: now · an open end).
+   */
+  private periodTerm(
+    condition: ViewCondition,
+    collectionId: string,
+    valueCode: string,
+    row = "item",
+  ): string {
+    const period = this.periodOf(collectionId, condition.period);
+    if (!period) return "true";
+    const start = this.fieldRead(collectionId, [period.start], row);
+    const end = this.fieldRead(collectionId, [period.end], row);
+    const blank = (value: unknown) =>
+      value === undefined || value === null || value === "";
+    if (condition.op === "overlaps") {
+      this.import(CODE_VIEW_HELPERS_MODULE, "overlaps");
+      return `overlaps(${start}, ${end}, ${valueCode}${period.endIncluded ? ", {endIncluded: true}" : ""})`;
+    }
+    this.import(CODE_VIEW_HELPERS_MODULE, "validAt");
+    const options = [
+      period.endIncluded ? "endIncluded: true" : undefined,
+      blank(condition.value) ? undefined : `at: ${valueCode}`,
+    ].filter(Boolean);
+    return `validAt(${start}, ${end}${options.length ? `, {${options.join(", ")}}` : ""})`;
+  }
+
+  /** The collections a collection's derived fields read: the rows a rollup gathers · a limit path's target. */
+  private derivedDependencies(collectionId: string): string[] {
+    const out: string[] = [];
+    const schema = this.schemaOf(collectionId);
+    for (const field of schema) {
+      if (field.rollup)
+        out.push(this.fullCollectionId(field.rollup.from.collectionId));
+      for (const value of field.limit
+        ? [
+            field.limit.max,
+            field.limit.min,
+            field.limit.warn?.at,
+            field.limit.action?.at,
+          ]
+        : [])
+        if (Array.isArray(value) && value.length > 1) {
+          const through = schema.find(
+            (item) =>
+              item.id === value[0]!.replace(/^data:field:/, "") ||
+              item.key === value[0],
+          );
+          const reference = fieldReferenceOf(through);
+          if (reference)
+            out.push(this.fullCollectionId(reference.collectionId));
+        }
+    }
+    return out;
+  }
+
+  /** A limit value: a number, or the row's field (a path of field ids — one reference step). */
+  private limitValueCode(
+    collectionId: string,
+    value: unknown,
+    row: string,
+  ): string {
+    return Array.isArray(value)
+      ? this.fieldRead(collectionId, value as string[], row)
+      : literal(value);
+  }
+
+  /** `{max, min, warn: {at, as}, action: {at, as}, direction}` as the code reads the row's limit. */
+  private limitCode(
+    collectionId: string,
+    limit: CatalogFieldLimit,
+    row: string,
+  ): string {
+    const value = (cell: unknown) =>
+      this.limitValueCode(collectionId, cell, row);
+    const step = (item: CatalogFieldLimit["warn"]) =>
+      `{at: ${value(item!.at)}${item!.as === "percent" ? ", as: 'percent'" : ""}}`;
+    const parts = [
+      `max: ${value(limit.max)}`,
+      limit.min !== undefined ? `min: ${value(limit.min)}` : undefined,
+      limit.warn ? `warn: ${step(limit.warn)}` : undefined,
+      limit.action ? `action: ${step(limit.action)}` : undefined,
+      limit.direction === "down" ? "direction: 'down'" : undefined,
+    ].filter(Boolean);
+    return `{${parts.join(", ")}}`;
+  }
+
+  /** A Meter · ProgressBar whose `value` is a field with a limit: its bounds (and colour) from the limit. */
+  private limitSpread(node: NodeEntry, type: string): string | undefined {
+    if (!isLimitElementType(type)) return undefined;
+    const write = node.props.value;
+    const token = write?.kind === "set" ? limitTokenOf(write.value) : undefined;
+    const frame = this.rowFrames.at(-1);
+    if (!token || !frame?.collectionId) return undefined;
+    const field = this.schemaOf(frame.collectionId).find((item) =>
+      token.id !== undefined ? item.id === token.id : item.key === token.key,
+    );
+    if (!field?.limit) return undefined;
+    const row = frame.row ?? "item";
+    const helper = type === "Meter" ? "meterLimit" : "progressLimit";
+    this.import(CODE_VIEW_HELPERS_MODULE, helper);
+    return `{...${helper}(${member(row, field.key)}, ${this.limitCode(frame.collectionId, field.limit, row)})}`;
+  }
+
+  /** The rows a rollup gathers, as the code holds them. */
+  private childRows(collectionId: string): string {
+    const code = this.rowSources.get(this.fullCollectionId(collectionId));
+    if (!code) return "[]";
+    return code.hook === "rows" ? code.name : `${code.name}.items`;
+  }
+
+  /** A rollup's `where` tree over the child's fields (`child.<key>` — literal values). */
+  private rollupTerms(
+    group: ViewConditionGroup,
+    collectionId: string,
+  ): string | undefined {
+    const terms = group.items
+      .map((item) => {
+        if ("items" in item) {
+          const inner = this.rollupTerms(item, collectionId);
+          return inner && item.items.length > 1 ? `(${inner})` : inner;
+        }
+        if (item.enabled === false) return undefined;
+        const value = this.conditionValue(item.value);
+        if (item.period)
+          return this.periodTerm(item, collectionId, value.code, "child");
+        const terms = item.fields.map((path) =>
+          this.comparison(
+            item.op,
+            this.fieldRead(collectionId, path, "child"),
+            value,
+            false,
+            item.sensitivity,
+            item.unit,
+          ),
+        );
+        return terms.length > 1 ? `(${terms.join(" || ")})` : terms[0];
+      })
+      .filter((term): term is string => !!term);
+    return terms.length
+      ? terms.join(group.op === "and" ? " && " : " || ")
+      : undefined;
+  }
+
+  /** One rollup field as `item => <the rows it gathers, folded>`. */
+  private rollupCode(
+    collectionId: string,
+    field: CodeViewCollection["schema"][number],
+  ): string | undefined {
+    const rollup = field.rollup!;
+    const childId = this.fullCollectionId(rollup.from.collectionId);
+    const childSchema = this.schemaOf(childId);
+    const reference = fieldReferenceOf(
+      childSchema.find(
+        (item) => item.id === rollup.from.field.replace(/^data:field:/, ""),
+      ),
+    );
+    if (!reference) return undefined;
+    const link = member("child", this.doc.fieldKey(childId, rollup.from.field));
+    const parentKey = member(
+      "item",
+      this.doc.fieldKey(collectionId, reference.keyField),
+    );
+    const terms = [
+      `${link} === ${parentKey}`,
+      rollup.where ? this.rollupTerms(rollup.where, childId) : undefined,
+      rollup.period
+        ? (() => {
+            const period = this.periodOf(childId, rollup.period);
+            if (!period) return undefined;
+            this.import(CODE_VIEW_HELPERS_MODULE, "validAt");
+            return `validAt(${this.fieldRead(childId, [period.start], "child")}, ${this.fieldRead(childId, [period.end], "child")}${period.endIncluded ? ", {endIncluded: true}" : ""})`;
+          })()
+        : undefined,
+    ].filter(Boolean);
+    const rows = `${this.childRows(childId)}.filter(child => ${terms.join(" && ")})`;
+    const input = rollup.field
+      ? member("child", this.doc.fieldKey(childId, rollup.field))
+      : undefined;
+    const values = `${rows}.map(child => ${input})`;
+    switch (rollup.fn) {
+      case "count":
+        return `${rows}.length`;
+      case "sum":
+        return `${rows}.reduce((sum, child) => sum + Number(${input} ?? 0), 0)`;
+      case "mean":
+      case "median":
+        this.import(CODE_VIEW_HELPERS_MODULE, rollup.fn);
+        return `${rollup.fn}(${values})`;
+      case "min":
+      case "max": {
+        // (A choice field is ordered by its choices — a grade `over` is above `warn`, not by letters.)
+        const choices = fieldOptionsOf(
+          childSchema.find(
+            (item) => item.id === rollup.field!.replace(/^data:field:/, ""),
+          ),
+        )?.options;
+        let sorted: string;
+        if (choices) {
+          this.import(CODE_VIEW_HELPERS_MODULE, "byOrder");
+          sorted = `toSorted(byOrder(${literal(choices.map((choice) => choice.value))}))`;
+        } else {
+          this.import(CODE_VIEW_HELPERS_MODULE, "compare");
+          sorted = "toSorted(compare)";
+        }
+        return `${values}.${sorted}${rollup.fn === "min" ? "[0]" : ".at(-1)"} ?? null`;
+      }
+      case "uniqueCount":
+        return `new Set(${values}).size`;
+      case "first":
+      case "last": {
+        const order = rollup.orderBy
+          ? (() => {
+              this.import(CODE_VIEW_HELPERS_MODULE, "compare");
+              const by = member(
+                "%",
+                this.doc.fieldKey(childId, rollup.orderBy.field),
+              );
+              const [a, b] =
+                rollup.orderBy.direction === "descending"
+                  ? ["b", "a"]
+                  : ["a", "b"];
+              return `.toSorted((a, b) => compare(${by.replace("%", a)}, ${by.replace("%", b)}))`;
+            })()
+          : "";
+        return `${rows}${order}${rollup.fn === "first" ? "[0]" : ".at(-1)"}?.${this.doc.fieldKey(childId, rollup.field!)} ?? null`;
+      }
+    }
+  }
+
+  /**
+   * ADR-343 — a collection's derived columns (related-rows aggregates · grade / remaining / usage of
+   * a limit) as `let <rows>Derived = {<key>: item => …}`; the rows are mapped through it once, as
+   * the computed columns are. Returns the block's name; undefined when there is none.
+   */
+  private writeDerivedFields(
+    out: CodeWriter,
+    code: CollectionCode,
+    fields: string | undefined,
+  ): string | undefined {
+    const schema = this.schemaOf(code.id);
+    // (The Builder's order: reference → rollup → limit → formula. The block's keys are read in order —
+    //  a limit part sees the rollups before it; a formula value a limit reads is computed first.)
+    const rollups: string[] = [];
+    const parts: string[] = [];
+    const formulaKeys = new Set(schema.filter(hasFormula).map((f) => f.key));
+    for (const field of schema) {
+      let expression: string | undefined;
+      if (field.rollup) expression = this.rollupCode(code.id, field);
+      else if (field.limitPart) {
+        const value = schema.find(
+          (item) => item.id === field.limitPart!.of.replace(/^data:field:/, ""),
+        );
+        if (value?.limit) {
+          this.import(CODE_VIEW_HELPERS_MODULE, "limitOf");
+          const row =
+            fields && formulaKeys.has(value.key)
+              ? `computed(item, ${fields})`
+              : "item";
+          expression = `limitOf(${member(row, value.key)}, ${this.limitCode(code.id, value.limit, "item")}).${field.limitPart.part}`;
+        }
+      }
+      if (expression)
+        (field.rollup ? rollups : parts).push(
+          `${property(field.key)}: item => ${expression},`,
+        );
+    }
+    const lines = [...rollups, ...parts];
+    if (!lines.length) return undefined;
+    this.import(CODE_VIEW_HELPERS_MODULE, "derived");
+    const name = `${code.name}Derived`;
+    const from = out.length;
+    out.line(`let ${name} = {`);
+    out.in();
+    for (const line of lines) out.line(line);
+    out.out();
+    out.line("};").anchor(from, { kind: "derived", key: `derived:${code.id}` });
+    return name;
+  }
+
+  /** The row sources with what they read first (a rollup's child before its parent). */
+  private orderedRowSources(): CollectionCode[] {
+    const ordered: CollectionCode[] = [];
+    const seen = new Set<string>();
+    const visit = (code: CollectionCode) => {
+      if (seen.has(code.id)) return;
+      seen.add(code.id);
+      for (const dependency of this.derivedDependencies(code.id)) {
+        const needed = this.rowSources.get(dependency);
+        if (needed) visit(needed);
+      }
+      ordered.push(code);
+    };
+    for (const code of this.rowSources.values()) visit(code);
+    return ordered;
   }
 
   /* ── value condition (a prop) ── */
@@ -3681,6 +4110,13 @@ class Generator {
       if (code !== undefined)
         attribute(property ? componentPropertyCodeName(property) : prop, code);
     }
+    // ADR-343 Decision 8 — a Meter · ProgressBar over a field with a limit reads its bounds from it.
+    const limitSpread = this.limitSpread(node, type);
+    if (limitSpread)
+      attributes.unshift({
+        part: new CodeWriter().write(limitSpread),
+        target: { kind: "derived", key: `limit:${node.id}` },
+      });
     // ADR-310 Phase 6 — a repeated item's key reads its row (`id={item.id}` · a Radio's `value`).
     const rowTemplate = this.rowTemplate;
     if (rowTemplate?.nodeId === node.id) {
@@ -4507,7 +4943,9 @@ class Generator {
       : binding.view
         ? this.views.get(node.id)
         : undefined;
-    const rows = view?.name ?? this.rowsOf(binding.collectionId);
+    const rows = view?.byRow
+      ? `${view.name}(${this.rowFrames.at(-1)?.row ?? "{}"})`
+      : (view?.name ?? this.rowsOf(binding.collectionId));
     if (binding.key === undefined) return rows;
     const key = /^\{\{\s*([A-Za-z_$][\w$]*)\s*\}\}$/.exec(binding.key);
     const variable = key

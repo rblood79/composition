@@ -1,3 +1,4 @@
+import { isRelativeDateOp } from "../../collections/view/comparison";
 import {
   catalogDialogActions,
   patchCatalogElement as patch,
@@ -317,7 +318,7 @@ export function FilterValueOrigin({
         case "to":
           return op === "between" ? el : null;
         case "unit":
-          return op === "withinLast"
+          return isRelativeDateOp(op)
             ? patch(el, {
                 value: draft.unit,
                 onChange: (unit: typeof draft.unit) => set({ unit }),

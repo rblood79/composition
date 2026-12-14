@@ -34,6 +34,7 @@ import {
   viewRunReferences,
   viewRunSchema,
   type ViewRunCollection,
+  type ViewRunField,
   type ViewRunInput,
   type ViewRunResult,
 } from "../../collections/view/evaluate";
@@ -68,6 +69,18 @@ import {
 } from "../../collections/referenceCells";
 import { fieldReferenceOf } from "../../collections/fieldReference";
 import { catalogRowQueryResolve, type CatalogRowQuery } from "./viewQuery";
+import { catalogViewClock } from "./viewClock";
+import {
+  hasLimitParts,
+  limitReaderOf,
+  registerRowLimits,
+  withLimitCells,
+} from "../../collections/limitCells";
+import {
+  hasRollupFields,
+  withRollupCells,
+} from "../../collections/rollupCells";
+import { catalogFilterItemsResolved } from "./filterRelativeDates";
 import { viewSortOrder } from "../../collections/view/sortOrder";
 import {
   resolveDateAxisRoles,
@@ -108,6 +121,7 @@ import type {
   EditTarget,
   FieldOption,
   NodeId,
+  ViewQuery,
 } from "../document/types";
 
 /**
@@ -144,6 +158,14 @@ export function catalogBindingRef(
     fieldMap[role] = `${FIELD}${fieldId}` as DataFieldId;
   }
   if (value.options !== undefined && !REF_ID.test(value.options)) return null;
+  if (
+    value.related &&
+    !(
+      REF_ID.test(value.related.fieldId) &&
+      REF_ID.test(value.related.rowFieldId)
+    )
+  )
+    return null;
   return {
     collectionId: catalogCollectionId(value.collectionId),
     fieldMap,
@@ -153,6 +175,24 @@ export function catalogBindingRef(
     ...(value.options !== undefined &&
     !(typeof value.key === "string" && value.key.trim())
       ? { options: `${FIELD}${value.options}` as DataFieldId }
+      : {}),
+    ...(value.related
+      ? {
+          view: {
+            where: {
+              id: "where",
+              op: "and" as const,
+              items: [
+                {
+                  id: "related",
+                  fields: [[`${FIELD}${value.related.fieldId}` as DataFieldId]],
+                  op: "equals" as const,
+                  value: `!row.${value.related.rowFieldId}`,
+                },
+              ],
+            },
+          },
+        }
       : {}),
   };
 }
@@ -304,6 +344,72 @@ function referenceCellsTable(
   };
 }
 /**
+ * ADR-343 Decision 6 — a collection with rollup fields as its lists read it: its rows with each
+ * rollup's cell written (`withRollupCells`), in the slot the rows came from. Undefined = no rollup
+ * field · rows not loaded yet.
+ */
+function rollupCellsTable(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+  now?: number,
+): CollectionDataSource | undefined {
+  const schema = viewRunSchema(table.schema);
+  if (!hasRollupFields(schema)) return undefined;
+  const snapshot = resolveCollectionSnapshot(table);
+  if (snapshot.status !== "success") return undefined;
+  const rows = withRollupCells(
+    snapshot.data,
+    schema,
+    // (ADR-343 Phase 5 — a rollup over a child's grade · remaining · ratio reads the child's rows
+    //  with their limit cells.)
+    viewRunReferences(sources, (rows, childSchema, targets) =>
+      hasLimitParts(childSchema)
+        ? withLimitCells(rows, childSchema, targets)
+        : rows,
+    ),
+    // (A collection an API fills keeps the value the server gave on a row; converted sample rows
+    //  recompute — ADR-343 Decision 8 "API 값은 실행 화면도".)
+    {
+      ...(now !== undefined ? { now } : {}),
+      ...(table.useMockData ? {} : { serverFirst: true }),
+    },
+  );
+  return {
+    ...table,
+    ...(table.useMockData
+      ? { mockData: rows as never }
+      : { runtimeData: rows as never }),
+  };
+}
+
+/**
+ * ADR-343 Decision 8 — a collection with limit parts as its lists read it: the rows with each part's
+ * cell (grade · remaining · ratio), after the reference and rollup cells (a value may be a rollup · a
+ * limit a field of a row it points at), in the slot the rows came from. Undefined = no limit part ·
+ * rows not loaded yet.
+ */
+function limitCellsTable(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+): CollectionDataSource | undefined {
+  const schema = viewRunSchema(table.schema);
+  if (!hasLimitParts(schema)) return undefined;
+  const snapshot = resolveCollectionSnapshot(table);
+  if (snapshot.status !== "success") return undefined;
+  const rows = withLimitCells(
+    snapshot.data,
+    schema,
+    viewRunReferences(sources),
+  );
+  return {
+    ...table,
+    ...(table.useMockData
+      ? { mockData: rows as never }
+      : { runtimeData: rows as never }),
+  };
+}
+
+/**
  * ADR-338 Decision 4 — the rows of `table` whose reference finds no target (the panels' counts):
  * `pages` left out of a list (their page is gone), `targets` shown with empty values.
  */
@@ -429,10 +535,29 @@ export function catalogBoundRows(
     given,
     resolveFieldRoles(dataBinding, found.schema, found.keyField)?.children,
   );
-  const table = referenced?.table ?? found;
-  const sources = referenced
-    ? given.map((source) => (source === found ? referenced.table : source))
-    : given;
+  // (ADR-343 Decision 6 — each rollup field's cell, over the rows with their reference cells: the
+  //  formulas below read them, and so does every reader of these rows.)
+  const withReferences = referenced?.table ?? found;
+  const rolled = rollupCellsTable(
+    withReferences,
+    referenced
+      ? given.map((source) => (source === found ? withReferences : source))
+      : given,
+    ref.query?.now,
+  );
+  const withRollups = rolled ?? withReferences;
+  // (ADR-343 Decision 8 — the limit parts' cells, over the rows with their reference · rollup cells.)
+  const limited = limitCellsTable(
+    withRollups,
+    referenced || rolled
+      ? given.map((source) => (source === found ? withRollups : source))
+      : given,
+  );
+  const table = limited ?? withRollups;
+  const sources =
+    referenced || rolled || limited
+      ? given.map((source) => (source === found ? table : source))
+      : given;
   const missing = {
     pages: referenced?.read?.missingPages ?? 0,
     targets: referenced?.read?.missingTargets ?? 0,
@@ -718,6 +843,39 @@ export function catalogBoundRows(
     const missingOptions = rowMissingOptionsOf(read, display);
     if (missingOptions) Object.assign(shown, { missingOptions });
   }
+  // (ADR-343 Phase 5 — the rows given carry the reader of their collection's limits: a Meter ·
+  //  ProgressBar bound to a value field reads its floor · ceiling · grade from the row.)
+  const limitSchema = viewRunSchema(table.schema);
+  if (shown && limitSchema.some((field) => field.limit)) {
+    const limitRead = limitReaderOf(limitSchema, viewRunReferences(sources));
+    const markLimits = (rows: readonly CatalogBoundRow[]) => {
+      for (const row of rows) {
+        const item = rowSourceItems.get(row.values);
+        if (item !== undefined)
+          registerRowLimits(row.values, item, limitSchema, limitRead);
+        if (row.children) markLimits(row.children);
+      }
+    };
+    markLimits(shown);
+  }
+  // (ADR-343 Decision 8 — rollup · limit-part values computed here over rows an API filled carry a
+  //  「참고」 mark on the running screen: the fields' keys, unless the field turned it off.)
+  if (shown && table.useMockData === false) {
+    const marked = (
+      (table.schema ?? []) as readonly {
+        key: string;
+        rollup?: unknown;
+        limitPart?: unknown;
+        referenceMark?: false;
+      }[]
+    )
+      .filter(
+        (field) =>
+          (field.rollup || field.limitPart) && field.referenceMark !== false,
+      )
+      .map((field) => field.key);
+    if (marked.length) Object.assign(shown, { referenceMarks: marked });
+  }
   // (ADR-341 Phase 4 — a schema that declares what an aggregate reads rides with the rows.)
   if (shown && fieldsDeclareAggregateMeaning(found.schema))
     Object.assign(shown, { fields: found.schema });
@@ -959,6 +1117,25 @@ function referenceSnapshot(
     : undefined;
 }
 
+/**
+ * ADR-343 Decision 5 — a view whose conditions name relative-date tokens (`@today` …) with the
+ * tokens as days, as the filter tree's one resolution does (`catalogFilterItemsResolved`): a token
+ * on a date field only. A view with no token is the same object.
+ */
+function withTokensAsDays(
+  view: ViewQuery,
+  schema: readonly ViewRunField[],
+  today: string,
+): ViewQuery {
+  const items = catalogFilterItemsResolved(view.where.items, {
+    today,
+    isDate: (path) => viewFieldOf(path, schema)?.type === "date",
+  });
+  return items.every((item, at) => item === view.where.items[at])
+    ? view
+    : { ...view, where: { ...view.where, items } };
+}
+
 function runBindingView(
   rows: readonly unknown[],
   table: CollectionDataSource,
@@ -971,11 +1148,17 @@ function runBindingView(
   const schema = viewRunSchema(table.schema);
   const pending =
     (table.schema ?? []).some(hasFormula) && !formulaRuntimeSync();
+  // (ADR-343 Decision 5 — the clock the view reads, at the grain it reads: a day-grained view runs
+  //  again when the day turns, an instant-grained one when the reference instant moves.)
+  const resolve = catalogRowQueryResolve(query);
+  const clock = catalogViewClock(query.queries, resolve, query.now);
   const signature = JSON.stringify([
     query.queries,
     query.values,
     schema,
     pending,
+    clock.key,
+    table.periods,
   ]);
   let runs = viewRuns.get(rows);
   if (!runs) viewRuns.set(rows, (runs = new Map()));
@@ -994,9 +1177,15 @@ function runBindingView(
     return cached.result;
   const dependencies = new Map<string, ViewReferenceSnapshot | undefined>();
   const result = runViewQueries(rows, {
-    queries: query.queries,
+    queries: clock.key
+      ? query.queries.map((view) => withTokensAsDays(view, schema, clock.today))
+      : query.queries,
     schema,
-    resolve: catalogRowQueryResolve(query),
+    resolve,
+    now: clock.now,
+    today: clock.today,
+    timeZone: clock.timeZone,
+    ...(table.periods?.length ? { periods: table.periods } : {}),
     references: (id) => {
       const target = references(id);
       dependencies.set(id, referenceSnapshot(target));

@@ -41,6 +41,9 @@ import {
   type TokenType,
   type ValueType,
   VIEW_AGGREGATE_FNS,
+  CATALOG_ROLLUP_FNS,
+  CATALOG_LIMIT_PARTS,
+  CATALOG_LIMIT_LEVELS,
   VIEW_COMPARISONS,
   type ViewAggregateFn,
   type VisualField,
@@ -639,6 +642,127 @@ function jsonValue(value: unknown, at: string, depth = 0): void {
   invalid("JSON_VALUE_REQUIRED", at);
 }
 /** ADR-286 — a collection's fields (the Data panel's columns). */
+/**
+ * ADR-343 Decision 6 — a rollup's own shape (the part one entry can check): the fold, its input,
+ * the order of `first` · `last`, and a `where` of this shape only — fields of the other collection
+ * (no reference path), literal values (no `!` reference: the aggregate is the same for every viewer),
+ * no period condition (`period` names the validity). The other collection's side is checked where
+ * both are in hand (`derivedFieldProblem`).
+ */
+function rollupShape(raw: unknown, at: string): void {
+  const rollup = object(raw, at);
+  exact(rollup, ["from", "fn", "field", "orderBy", "where", "period"], at);
+  const from = object(rollup.from, `${at}.from`);
+  exact(from, ["collectionId", "field"], `${at}.from`);
+  string(from.collectionId, `${at}.from.collectionId`);
+  string(from.field, `${at}.from.field`);
+  if (!CATALOG_ROLLUP_FNS.includes(rollup.fn as never))
+    invalid("ROLLUP_FN", `${at}.fn`);
+  if (rollup.fn === "count") {
+    if (rollup.field !== undefined)
+      invalid("ROLLUP_FIELD_NOT_ALLOWED", `${at}.field`);
+  } else string(rollup.field, `${at}.field`);
+  if (rollup.orderBy !== undefined) {
+    if (rollup.fn !== "first" && rollup.fn !== "last")
+      invalid("ROLLUP_ORDER_NOT_ALLOWED", `${at}.orderBy`);
+    const order = object(rollup.orderBy, `${at}.orderBy`);
+    exact(order, ["field", "direction"], `${at}.orderBy`);
+    string(order.field, `${at}.orderBy.field`);
+    if (order.direction !== "ascending" && order.direction !== "descending")
+      invalid("ROLLUP_ORDER_DIRECTION", `${at}.orderBy.direction`);
+  }
+  if (rollup.period !== undefined) string(rollup.period, `${at}.period`);
+  if (rollup.where !== undefined) {
+    viewQuery({ where: rollup.where }, `${at}`, ["where"]);
+    const visit = (node: unknown, path: string): void => {
+      const item = node as Record<string, unknown>;
+      if (Array.isArray(item.items)) {
+        item.items.forEach((child, index) =>
+          visit(child, `${path}.items[${index}]`),
+        );
+        return;
+      }
+      if (item.period !== undefined)
+        invalid("ROLLUP_WHERE_PERIOD", `${path}.period`);
+      (item.fields as unknown[]).forEach((fieldPath, index) => {
+        if ((fieldPath as unknown[]).length !== 1)
+          invalid("ROLLUP_WHERE_PATH", `${path}.fields[${index}]`);
+      });
+      const values = Array.isArray(item.value) ? item.value : [item.value];
+      for (const value of values)
+        if (typeof value === "string" && value.startsWith("!"))
+          invalid("ROLLUP_WHERE_VALUE", `${path}.value`);
+      if (typeof item.enabled === "string")
+        invalid("ROLLUP_WHERE_VALUE", `${path}.enabled`);
+    };
+    visit(rollup.where, `${at}.where`);
+  }
+}
+
+/**
+ * ADR-343 Decision 8 — a limit value: a finite number or a path of one step (an own field's id) or
+ * two (a reference field's id, then the target field's id).
+ */
+function limitValueShape(raw: unknown, at: string): void {
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw)) invalid("LIMIT_VALUE", at);
+    return;
+  }
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 2)
+    invalid("LIMIT_VALUE", at);
+  raw.forEach((step, index) => string(step, `${at}[${index}]`));
+}
+/** A limit declaration's own shape (what one entry can check: the numbers' order · the steps). */
+function limitShape(raw: unknown, at: string): void {
+  const limit = object(raw, at);
+  exact(limit, ["max", "min", "warn", "action", "direction"], at);
+  if (limit.max === undefined) invalid("LIMIT_MAX_REQUIRED", `${at}.max`);
+  limitValueShape(limit.max, `${at}.max`);
+  if (limit.min !== undefined) limitValueShape(limit.min, `${at}.min`);
+  for (const step of ["warn", "action"] as const) {
+    if (limit[step] === undefined) continue;
+    const given = object(limit[step], `${at}.${step}`);
+    exact(given, ["at", "as"], `${at}.${step}`);
+    if (given.at === undefined) invalid("LIMIT_VALUE", `${at}.${step}.at`);
+    limitValueShape(given.at, `${at}.${step}.at`);
+    if (
+      given.as !== undefined &&
+      given.as !== "value" &&
+      given.as !== "percent"
+    )
+      invalid("LIMIT_STEP_AS", `${at}.${step}.as`);
+    // (A share is of the floor ~ ceiling span: 0 ~ 100.)
+    if (
+      given.as === "percent" &&
+      (typeof given.at !== "number" || given.at < 0 || given.at > 100)
+    )
+      invalid("LIMIT_STEP_PERCENT", `${at}.${step}.at`);
+  }
+  if (
+    limit.direction !== undefined &&
+    limit.direction !== "up" &&
+    limit.direction !== "down"
+  )
+    invalid("LIMIT_DIRECTION", `${at}.direction`);
+  // (Numbers written in the declaration: the ceiling is above the floor. A path is read per row —
+  //  a value that is not above the floor there is the grade 「unknown」, not a definition error.)
+  const floor = limit.min === undefined ? 0 : limit.min;
+  if (
+    typeof limit.max === "number" &&
+    typeof floor === "number" &&
+    limit.max <= floor
+  )
+    invalid("LIMIT_NOT_ABOVE_FLOOR", `${at}.max`);
+}
+/** A limit part's own shape; the value field it names is checked among the siblings. */
+function limitPartShape(raw: unknown, at: string): void {
+  const part = object(raw, at);
+  exact(part, ["of", "part"], at);
+  string(part.of, `${at}.of`);
+  if (!CATALOG_LIMIT_PARTS.includes(part.part as never))
+    invalid("LIMIT_PART", `${at}.part`);
+}
+
 function dataFields(value: unknown, at: string, depth = 0): void {
   if (!Array.isArray(value)) invalid("ARRAY_REQUIRED", at);
   if (depth > 8) invalid("VALUE_TOO_DEEP", at);
@@ -658,6 +782,10 @@ function dataFields(value: unknown, at: string, depth = 0): void {
         "children",
         "reference",
         "formula",
+        "rollup",
+        "limit",
+        "limitPart",
+        "referenceMark",
         "encoding",
         // ADR-341 — the field's meaning (breakdown §4.1).
         "options",
@@ -688,6 +816,60 @@ function dataFields(value: unknown, at: string, depth = 0): void {
     }
     if (field.format !== undefined) string(field.format, `${here}.format`);
     if (field.id !== undefined) string(field.id, `${here}.id`);
+    // ADR-343 Decision 6 — a related-rows aggregate: its shape (the other collection's side — the
+    //   target's references, input rules, cycles — is the entry-to-entry check, `derivedFieldProblem`).
+    if (field.rollup !== undefined) {
+      if (field.formula !== undefined)
+        invalid("DERIVED_ONE_KIND", `${here}.rollup`);
+      if (depth > 0) invalid("ROLLUP_NESTED", `${here}.rollup`);
+      rollupShape(field.rollup, `${here}.rollup`);
+    }
+    // ADR-343 Decision 8 — a value field's limits (it stays what it is: stored · computed ·
+    //   aggregated) and a limit part (a derived field — one kind only).
+    if (field.limit !== undefined) {
+      if (depth > 0) invalid("LIMIT_NESTED", `${here}.limit`);
+      if (field.limitPart !== undefined)
+        invalid("DERIVED_ONE_KIND", `${here}.limit`);
+      if (field.type !== "number")
+        invalid("LIMIT_VALUE_NUMBER", `${here}.limit`);
+      limitShape(field.limit, `${here}.limit`);
+    }
+    if (field.limitPart !== undefined) {
+      if (depth > 0) invalid("LIMIT_NESTED", `${here}.limitPart`);
+      if (field.formula !== undefined || field.rollup !== undefined)
+        invalid("DERIVED_ONE_KIND", `${here}.limitPart`);
+      limitPartShape(field.limitPart, `${here}.limitPart`);
+      const part = (field.limitPart as { part: string }).part;
+      if (field.type !== (part === "level" ? "string" : "number"))
+        invalid("LIMIT_PART_TYPE", `${here}.type`);
+      // (A grade is read as ADR-341's choices: the five, in the order of urgency.)
+      if (part === "level") {
+        const options = field.options as
+          readonly { value?: unknown }[] | undefined;
+        if (
+          !Array.isArray(options) ||
+          options.length !== CATALOG_LIMIT_LEVELS.length ||
+          options.some(
+            (option, at) => option?.value !== CATALOG_LIMIT_LEVELS[at],
+          )
+        )
+          invalid("LIMIT_LEVEL_OPTIONS", `${here}.options`);
+      }
+      const of = (field.limitPart as { of: string }).of;
+      const sibling = (value as readonly Record<string, unknown>[]).find(
+        (item) => item.id === of,
+      );
+      if (!sibling || sibling.limit === undefined)
+        invalid("LIMIT_PART_TARGET", `${here}.limitPart.of`);
+    }
+    if (field.referenceMark !== undefined) {
+      // ADR-343 Decision 8 — only `false`, and only on a value this builder computes.
+      if (
+        field.referenceMark !== false ||
+        (field.rollup === undefined && field.limitPart === undefined)
+      )
+        invalid("REFERENCE_MARK_TARGET", `${here}.referenceMark`);
+    }
     if (field.formula !== undefined) {
       // ADR-291 — a computed field: its definition is checked when the engine is loaded (the
       // data sink loads it before writing one); a read before that keeps the shape check.
@@ -716,9 +898,18 @@ function dataFields(value: unknown, at: string, depth = 0): void {
       invalid("PAGE_FIELD_REFERENCE", `${here}.reference`);
     if (field.reference !== undefined) {
       const reference = object(field.reference, `${here}.reference`);
-      exact(reference, ["collectionId", "keyField"], `${here}.reference`);
+      exact(
+        reference,
+        ["collectionId", "keyField", "inverseLabel"],
+        `${here}.reference`,
+      );
       string(reference.collectionId, `${here}.reference.collectionId`);
       string(reference.keyField, `${here}.reference.keyField`);
+      if (reference.inverseLabel !== undefined)
+        text(reference.inverseLabel, `${here}.reference.inverseLabel`);
+      // (ADR-343 Decision 1 — a reference holds one value per cell: a nested field (an array's
+      //  child) holds many, so it is never one.)
+      if (depth > 0) invalid("REFERENCE_NESTED", `${here}.reference`);
     }
   });
   const runtime = formulaRuntimeSync();
@@ -1697,18 +1888,61 @@ function viewQuery(
     const node = object(raw, path);
     exact(
       node,
-      ["id", "fields", "op", "value", "skip", "enabled", "sensitivity", "unit"],
+      [
+        "id",
+        "fields",
+        "op",
+        "value",
+        "skip",
+        "enabled",
+        "sensitivity",
+        "unit",
+        "period",
+      ],
       path,
     );
     unique(node.id, `${path}.id`);
+    const op = node.op as string;
+    if (!VIEW_COMPARISONS.includes(op as never))
+      invalid("UNKNOWN_COMPARISON", `${path}.op`);
+    // ADR-343 Decision 4 — a period condition names a period of the collection and reads two of its
+    //   fields as one span: `validAt` (a moment · no value = now) · `overlaps` (`[from, to)`).
+    if (node.period !== undefined || op === "validAt" || op === "overlaps") {
+      if (typeof node.period !== "string" || node.period === "")
+        invalid("PERIOD_REQUIRED", `${path}.period`);
+      if (op !== "validAt" && op !== "overlaps")
+        invalid("PERIOD_COMPARISON", `${path}.op`);
+      if (!Array.isArray(node.fields) || node.fields.length !== 0)
+        invalid("PERIOD_FIELDS_NOT_ALLOWED", `${path}.fields`);
+      if (node.unit !== undefined || node.sensitivity !== undefined)
+        invalid("COMPARISON_UNIT_NOT_ALLOWED", `${path}.unit`);
+      const asked = node.value;
+      const isRef = typeof asked === "string" && asked.startsWith("!");
+      if (op === "overlaps") {
+        if (!isRef && (!Array.isArray(asked) || asked.length !== 2))
+          invalid("COMPARISON_RANGE_REQUIRED", `${path}.value`);
+        conditionValue(asked, `${path}.value`);
+      } else if (asked !== undefined) {
+        if (Array.isArray(asked)) invalid("SCALAR_REQUIRED", `${path}.value`);
+        scalar(asked, `${path}.value`);
+      }
+      if (node.skip !== undefined)
+        invalid("COMPARISON_UNIT_NOT_ALLOWED", `${path}.skip`);
+      if (node.enabled !== undefined) {
+        scalar(node.enabled, `${path}.enabled`);
+        if (
+          typeof node.enabled !== "boolean" &&
+          !(typeof node.enabled === "string" && node.enabled.startsWith("!"))
+        )
+          invalid("CONDITION_ENABLED_BOOLEAN", `${path}.enabled`);
+      }
+      return;
+    }
     if (!Array.isArray(node.fields) || node.fields.length === 0)
       invalid("FIELDS_REQUIRED", `${path}.fields`);
     node.fields.forEach((field, index) =>
       dataFieldPath(field, `${path}.fields[${index}]`),
     );
-    const op = node.op as string;
-    if (!VIEW_COMPARISONS.includes(op as never))
-      invalid("UNKNOWN_COMPARISON", `${path}.op`);
     const isRef = typeof node.value === "string" && node.value.startsWith("!");
     if (VIEW_NO_VALUE_COMPARISONS.has(op)) {
       if (node.value !== undefined)
@@ -1726,7 +1960,7 @@ function viewQuery(
     } else if (Array.isArray(node.value))
       invalid("SCALAR_REQUIRED", `${path}.value`);
     else scalar(node.value, `${path}.value`);
-    if (op === "withinLast") {
+    if (op === "withinLast" || op === "withinNext") {
       if (!["day", "week", "month", "year"].includes(node.unit as string))
         invalid("COMPARISON_UNIT_REQUIRED", `${path}.unit`);
     } else if (node.unit !== undefined)
@@ -2691,6 +2925,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "useMockData",
           "keyField",
           "titleField",
+          "periods",
           "executionPolicy",
           "save",
           "system",
@@ -2726,7 +2961,12 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         const keyField = (
           item.schema as readonly Record<string, unknown>[]
         ).find((field) => field.id === item.keyField);
-        if (!keyField || keyField.formula !== undefined)
+        if (
+          !keyField ||
+          keyField.formula !== undefined ||
+          keyField.rollup !== undefined ||
+          keyField.limitPart !== undefined
+        )
           invalid("KEY_FIELD_MISSING", "entry.keyField");
       }
       // ADR-341 Decision 3 — the title field is one of the collection's own top fields (by id), a
@@ -2741,6 +2981,55 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           fieldTypeCannotName(titleField.type)
         )
           invalid("COLLECTION_TITLE_FIELD_INVALID", "entry.titleField");
+      }
+      // ADR-343 Decision 4 — periods: unique ids, two of the collection's own top fields (by id),
+      //   at most one `asOfServer` (the one the server's as-of parameter is filled from).
+      if (item.periods !== undefined) {
+        if (!Array.isArray(item.periods))
+          invalid("ARRAY_REQUIRED", "entry.periods");
+        const fieldIds = new Set(
+          (item.schema as readonly Record<string, unknown>[]).map(
+            (field) => field.id,
+          ),
+        );
+        const periodIds = new Set<string>();
+        let asOfServer = 0;
+        item.periods.forEach((raw: unknown, index: number) => {
+          const at = `entry.periods[${index}]`;
+          const period = object(raw, at);
+          exact(
+            period,
+            [
+              "id",
+              "start",
+              "end",
+              "endIncluded",
+              "asOfServer",
+              "dateOnly",
+              "label",
+            ],
+            at,
+          );
+          const periodId = string(period.id, `${at}.id`);
+          if (periodIds.has(periodId))
+            invalid("PERIOD_ID_DUPLICATE", `${at}.id`);
+          periodIds.add(periodId);
+          for (const key of ["start", "end"] as const) {
+            const fieldId = string(period[key], `${at}.${key}`).replace(
+              /^data:field:/,
+              "",
+            );
+            if (!fieldIds.has(fieldId))
+              invalid("PERIOD_FIELD_MISSING", `${at}.${key}`);
+          }
+          for (const key of ["endIncluded", "asOfServer", "dateOnly"] as const)
+            if (period[key] !== undefined && period[key] !== true)
+              invalid("PERIOD_FLAG_TRUE", `${at}.${key}`);
+          if (period.label !== undefined) text(period.label, `${at}.label`);
+          if (period.asOfServer === true) asOfServer += 1;
+        });
+        if (asOfServer > 1)
+          invalid("PERIOD_AS_OF_SERVER_DUPLICATE", "entry.periods");
       }
       if (item.executionPolicy !== undefined) {
         const policy = object(item.executionPolicy, "entry.executionPolicy");

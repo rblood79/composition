@@ -1,4 +1,5 @@
 import { isRichText, RICH_TEXT_HOST_TYPES } from "./textRuns";
+import { isRowTokenNumberProp } from "../../collections/rowTemplateBindableProps";
 import { ownedChildren } from "./ownedChildren";
 import { catalogPageRecordProblem } from "./pageRecordCheck";
 import { catalogColorControlPropsError } from "./colorValue";
@@ -21,6 +22,7 @@ import type {
   DataCollectionId,
   CatalogEntry,
   CatalogLibrary,
+  CollectionEntry,
   DefinitionEntry,
   DefinitionId,
   EntryId,
@@ -55,6 +57,7 @@ import {
 } from "./componentEvents";
 import { catalogChildKind } from "../nesting/nestingRules";
 import { pagesSystemGraphProblem } from "./pagesSystem";
+import { derivedFieldProblem } from "../../collections/derivedField";
 import {
   CATALOG_DATA_DISABLED_TYPES,
   CATALOG_REPEAT_TYPES,
@@ -196,6 +199,39 @@ function validatePagesSystem(
     }
   if (!touched) return;
   const problem = pagesSystemGraphProblem(root, get);
+  if (problem) throw new CatalogValidationError(problem.code, problem.at);
+}
+/**
+ * ADR-343 Decision 6 — a rollup field's definition across collections (`derivedFieldProblem`): the
+ * other collection exists and is read through a reference to this one, the input rules hold. Checked
+ * when a step changes a collection, and only while some collection has a rollup.
+ */
+function validateDerivedFields(
+  root: ProjectEntry,
+  staged: ReadonlyMap<string, CatalogEntry | null>,
+  get: (id: string) => CatalogEntry | undefined,
+): void {
+  let touched = false;
+  for (const entry of staged.values())
+    if (entry !== null && entry.kind === "collection") {
+      touched = true;
+      break;
+    }
+  if (!touched) return;
+  const collections: CollectionEntry[] = [];
+  for (const id of root.collectionIds ?? []) {
+    const entry = get(id);
+    if (entry?.kind === "collection") collections.push(entry);
+  }
+  if (
+    !collections.some((item) =>
+      item.schema.some(
+        (field) => field.rollup || field.limit || field.limitPart,
+      ),
+    )
+  )
+    return;
+  const problem = derivedFieldProblem(collections);
   if (problem) throw new CatalogValidationError(problem.code, problem.at);
 }
 /**
@@ -1233,6 +1269,7 @@ export class CatalogGraph {
     }
     validateBatchSave(root, staged, get, (id) => this.ownerOf(id));
     validatePagesSystem(root, staged, get);
+    validateDerivedFields(root, staged, get);
     this.validateFilterScopeDelta(staged, get);
     const isListed = (id: string): boolean => (listed ??= listedIds()).has(id);
     // Claims after the change: staged owners claim their owned children; an unstaged owner
@@ -1784,6 +1821,7 @@ export class CatalogGraph {
         () => forkOriginAccepts(entry.id),
         stateProps,
         RICH_TEXT_HOST_TYPES.has(found.name.split("/")[0]),
+        found.name.split("/")[0],
       );
       this.validatePropChoices(entry.props, definition, get, entry.id, () =>
         forkOriginAccepts(entry.id),
@@ -1852,6 +1890,7 @@ export class CatalogGraph {
               undefined,
               undefined,
               RICH_TEXT_HOST_TYPES.has(foundTarget.name.split("/")[0]),
+              foundTarget.name.split("/")[0],
             );
           if (override.props)
             this.validatePropChoices(override.props, targetDef, get, entry.id);
@@ -2178,6 +2217,8 @@ export class CatalogGraph {
     stateProps?: ReadonlySet<string>,
     /** ADR-299 — the written node is a text node (`RICH_TEXT_HOST_TYPES`): its `children` may be runs. */
     richTextHost = false,
+    /** ADR-343 Phase 5 — the written node's type: a Meter · ProgressBar `value` may be one field token. */
+    typeName?: string,
   ): void {
     for (const [key, write] of Object.entries(props)) {
       const type = Object.hasOwn(accepts, key) ? accepts[key] : undefined;
@@ -2209,6 +2250,12 @@ export class CatalogGraph {
             : null;
         const boundType = bound ? bindingAccepts?.()?.[bound[1]] : undefined;
         if (boundType === type || boundType === BINDING_MAP_TYPE) continue;
+        if (
+          type === "number" &&
+          typeName !== undefined &&
+          isRowTokenNumberProp(typeName, key, write.value)
+        )
+          continue;
         throw new CatalogValidationError("PROP_TYPE_MISMATCH", `${at}.${key}`);
       }
     }

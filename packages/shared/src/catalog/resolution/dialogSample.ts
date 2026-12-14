@@ -68,6 +68,7 @@ import { catalogReferenceTargets } from "../runtime/referenceTargets";
 import {
   VIEW_COMPARISONS_BY_KIND,
   viewFieldKind,
+  isRelativeDateOp,
 } from "../../collections/view/comparison";
 import type { CatalogTableState } from "../runtime/tableState";
 import { CATALOG_COLUMN_HIDDEN_PROP } from "../runtime/tableTracks";
@@ -300,7 +301,7 @@ function columnSample(
         op: { value: draft.op },
         date: visible(relative),
         "range-fields": visible(direct),
-        unit: visible(draft.op === "withinLast"),
+        unit: visible(isRelativeDateOp(draft.op)),
         range: {
           ...visible(ranged),
           ...(ranged

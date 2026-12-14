@@ -100,6 +100,7 @@ export function fromCollectionEntry(
     useMockData: entry.useMockData,
     ...(entry.keyField !== undefined ? { keyField: entry.keyField } : {}),
     ...(entry.titleField !== undefined ? { titleField: entry.titleField } : {}),
+    ...(entry.periods?.length ? { periods: [...entry.periods] } : {}),
     ...(entry.executionPolicy
       ? { executionPolicy: { ...entry.executionPolicy } }
       : {}),

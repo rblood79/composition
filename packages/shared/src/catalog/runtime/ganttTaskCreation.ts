@@ -1,3 +1,4 @@
+import { isDerivedField } from "../../collections/derivedField";
 import { getItemKey } from "../../collections/resolveCollectionItems";
 import { catalogTableExpandedKeys } from "../resolution/tableColumns";
 import type { TimelineTask } from "../resolution/tableTimelineSource";
@@ -152,7 +153,7 @@ export function addGanttTask(
   );
   if (
     identity?.type === "string" &&
-    !identity.formula &&
+    !isDerivedField(identity) &&
     identity.key !== "id" &&
     identity.key !== titleField
   )

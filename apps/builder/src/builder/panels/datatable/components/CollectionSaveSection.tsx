@@ -35,6 +35,7 @@ import type {
   DataTable,
 } from "../../../../types/builder/data.types";
 import { translateKey, useOptionalI18n } from "../../../../i18n";
+import { isDerivedField } from "../../../../../../../packages/shared/src/collections/derivedField";
 
 const endpointId = (raw: string) => `data:endpoint:${raw}` as DataEndpointId;
 const rawId = (id: string) => id.slice(id.indexOf(":", 5) + 1);
@@ -91,7 +92,9 @@ function SaveSection({
 }) {
   const i18n = useOptionalI18n();
   const t = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.batchSave.${key}`, fallback) : fallback;
+    i18n
+      ? translateKey(i18n.t, `datatable.batchSave.${key}`, fallback)
+      : fallback;
   const collectionId = `data:collection:${table.id}` as DataCollectionId;
   const save = table.save;
   // (The rules that save this collection's edits at once — read over each step.)
@@ -163,7 +166,7 @@ function SaveSection({
       label: `${endpoint.name} (${endpoint.method})`,
     }));
   const fields = (table.schema ?? []).filter(
-    (field) => field.id && !field.formula,
+    (field) => field.id && !isDerivedField(field),
   );
 
   const guarantee = (settings: CollectionSaveSettings): string => {
@@ -547,4 +550,3 @@ function SaveSection({
     </Section>
   );
 }
-

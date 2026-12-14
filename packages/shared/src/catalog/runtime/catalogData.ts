@@ -105,6 +105,7 @@ function collectionOf(
     ...(entry.keyField !== undefined ? { keyField: entry.keyField } : {}),
     // (ADR-341 — the field that names a row.)
     ...(entry.titleField !== undefined ? { titleField: entry.titleField } : {}),
+    ...(entry.periods?.length ? { periods: [...entry.periods] } : {}),
   };
   collectionCache.set(entry, { rows, samples, authored, source });
   return source;

@@ -12,6 +12,7 @@
  *
  * 한계 (Phase 1): `object` · `array` 필드의 `children` 안은 내려가지 않는다 — 값 표현은 최상위 필드에만 둔다.
  */
+import { isDerivedField } from "../derivedField";
 import {
   readEncoded,
   readEncodedText,
@@ -31,6 +32,8 @@ export interface IntakeField {
   encoding?: FieldEncoding;
   /** 계산 필드는 진입 값이 없다 — 건너뛴다. */
   formula?: string;
+  /** ADR-343 — a related-rows aggregate: derived like a formula (never read from a source). */
+  rollup?: unknown;
 }
 
 /** 열마다 센 수 (field key → 셀 수). 0 인 열은 싣지 않는다. */
@@ -201,7 +204,7 @@ export function normalizeRows<Row extends Readonly<Record<string, unknown>>>(
   const precision: Record<string, number> = {};
   const typeMismatch: Record<string, number> = {};
   const counts = { unread, precision, typeMismatch };
-  const active = fields.filter((field) => !field.formula);
+  const active = fields.filter((field) => !isDerivedField(field));
   const keyName = options.keyField
     ? active.find((field) => field.id === options.keyField)?.key
     : undefined;

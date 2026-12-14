@@ -1,0 +1,297 @@
+/**
+ * ADR-343 Decision 9 — what makes a field derived, in one place: a field whose cells are computed
+ * when the rows are read and never stored — a computed field (`formula`, ADR-291) or a related-rows
+ * aggregate (`rollup`). A reader that asks 「may this value be written · sent · imported · edited」
+ * asks this, not `field.formula` (which missed every kind after the first). Reading the formula text
+ * itself (the engine · the Code view's expression) stays `field.formula`.
+ */
+import { fieldReferenceOf } from "./fieldReference";
+import { formulaRuntimeSync } from "./formula/engine";
+
+export interface DerivedFieldLike {
+  readonly formula?: unknown;
+  readonly rollup?: unknown;
+  readonly limitPart?: unknown;
+}
+
+export const isRollupField = (
+  field: DerivedFieldLike | null | undefined,
+): boolean => !!field?.rollup;
+
+export const isLimitPartField = (
+  field: DerivedFieldLike | null | undefined,
+): boolean => !!field?.limitPart;
+
+export const isDerivedField = (
+  field: DerivedFieldLike | null | undefined,
+): boolean =>
+  !!field && (!!field.formula || !!field.rollup || !!field.limitPart);
+
+/** What the cross-collection check reads of a collection (a document entry or a data table). */
+interface DefinitionCollection {
+  readonly id: string;
+  readonly schema?: readonly {
+    readonly id?: string;
+    readonly key: string;
+    readonly rollup?: {
+      readonly from: { readonly collectionId: string; readonly field: string };
+      readonly fn: string;
+      readonly field?: string;
+      readonly orderBy?: { readonly field: string };
+      readonly where?: unknown;
+      readonly period?: string;
+    };
+    readonly formula?: unknown;
+    readonly reference?: {
+      readonly collectionId: string;
+      readonly keyField: string;
+    };
+    readonly limit?: LimitLike;
+    readonly limitPart?: { readonly of: string; readonly part: string };
+  }[];
+  readonly periods?: readonly { readonly id: string }[];
+}
+
+/** A limit declaration as the check reads it (values: a number or a path of field ids). */
+interface LimitLike {
+  readonly max: number | readonly string[];
+  readonly min?: number | readonly string[];
+  readonly warn?: { readonly at: number | readonly string[] };
+  readonly action?: { readonly at: number | readonly string[] };
+}
+
+export interface DerivedFieldRefusal {
+  readonly code: string;
+  readonly at: string;
+}
+
+const raw = (id: string) =>
+  id.replace(/^data:collection:/, "").replace(/^data:field:/, "");
+
+/** The `where` condition fields (one step — the shape check made sure) a rollup names. */
+function whereFields(node: unknown, out: string[] = []): string[] {
+  const item = node as { items?: unknown[]; fields?: unknown[][] } | undefined;
+  if (!item) return out;
+  if (Array.isArray(item.items))
+    item.items.forEach((child) => whereFields(child, out));
+  else
+    for (const path of item.fields ?? [])
+      if (path[0]) out.push(raw(String(path[0])));
+  return out;
+}
+
+/**
+ * ADR-343 Decision 6 — the part of a rollup's definition that needs the other collection: it exists,
+ * its `from.field` is a reference to the collection holding this field, its input · order · `where`
+ * fields exist and are plain (never a rollup — 「집계의 집계」 is refused, and a path never reaches
+ * here: the fields are ids), its `period` is one of its `periods`. Cycles (`DERIVED_CYCLE`): with a
+ * rollup's input never derived by a rollup, no cycle runs through rollups; the graph a limit field
+ * (Phase 5) opens is that phase's.
+ */
+export function derivedFieldProblem(
+  collections: readonly DefinitionCollection[],
+): DerivedFieldRefusal | undefined {
+  const byId = new Map(collections.map((item) => [raw(item.id), item]));
+  for (const parent of collections) {
+    for (const field of parent.schema ?? []) {
+      const rollup = field.rollup;
+      if (!rollup) continue;
+      const at = `${parent.id}.${field.key}.rollup`;
+      const child = byId.get(raw(rollup.from.collectionId));
+      if (!child) return { code: "ROLLUP_TARGET_MISSING", at };
+      const ref = child.schema?.find(
+        (item) => item.id === raw(rollup.from.field),
+      );
+      const target = fieldReferenceOf(ref);
+      if (!target || raw(target.collectionId) !== raw(parent.id))
+        return { code: "ROLLUP_REFERENCE_INVALID", at };
+      const named: [string, string | undefined][] = [
+        ["field", rollup.field],
+        ["orderBy", rollup.orderBy?.field],
+        ...whereFields(rollup.where).map((id): [string, string] => [
+          "where",
+          id,
+        ]),
+      ];
+      for (const [role, id] of named) {
+        if (id === undefined) continue;
+        const input = child.schema?.find((item) => item.id === raw(id));
+        if (!input)
+          return { code: "ROLLUP_FIELD_MISSING", at: `${at}.${role}` };
+        if (input.rollup)
+          return { code: "ROLLUP_OF_ROLLUP", at: `${at}.${role}` };
+      }
+      if (
+        rollup.period !== undefined &&
+        !child.periods?.some((period) => period.id === rollup.period)
+      )
+        return { code: "ROLLUP_PERIOD_MISSING", at: `${at}.period` };
+    }
+  }
+  return limitAndGraphProblem(collections, byId);
+}
+
+// ── limits and the graph of derived fields (ADR-343 Phase 5 · Decision 6 · 8) ──────────────────
+
+type DefinitionField = NonNullable<DefinitionCollection["schema"]>[number];
+const nodeOf = (collection: string, field: string) =>
+  `${raw(collection)}\u0000${field}`;
+const labelOf = (node: string) => node.replace("\u0000", ".");
+
+/** What the part (grade · remaining · ratio) a rollup reads can be folded by — the closed table. */
+const LIMIT_PART_FNS: Readonly<Record<string, readonly string[]>> = {
+  level: ["min", "max", "uniqueCount", "first", "last"],
+  ratio: ["min", "max", "first", "last"],
+  remaining: ["min", "max", "first", "last"],
+};
+
+/** The limit values a declaration names (numbers are not nodes). */
+function limitPaths(limit: LimitLike): (readonly string[])[] {
+  return [limit.max, limit.min, limit.warn?.at, limit.action?.at].filter(
+    (value): value is readonly string[] => Array.isArray(value),
+  );
+}
+
+/**
+ * ADR-343 Decision 6 · 8 — what the whole set of definitions says that no entry can: a limit's path
+ * names fields that are there (its reference step a reference), and the derived fields — formulas ·
+ * rollups · limit parts, across the collections they read — make no loop (`DERIVED_CYCLE`) and a
+ * rollup's input does not read a rollup however far its dependencies unfold (a grade of a limit that
+ * reads a rollup, summed again, is an aggregate of an aggregate: `ROLLUP_OF_ROLLUP`).
+ *
+ * A formula's reads are the engine's (`rootsOf`): until it is loaded a formula is a leaf — its loop
+ * shows when the engine is there (the run's order still ends: the stages are fixed).
+ */
+function limitAndGraphProblem(
+  collections: readonly DefinitionCollection[],
+  byId: ReadonlyMap<string, DefinitionCollection>,
+): DerivedFieldRefusal | undefined {
+  const fieldOf = (
+    collection: string,
+    id: string,
+  ): DefinitionField | undefined =>
+    byId.get(raw(collection))?.schema?.find((field) => field.id === id);
+  // 1 · the paths of a limit
+  for (const parent of collections)
+    for (const field of parent.schema ?? []) {
+      if (!field.limit) continue;
+      const at = `${parent.id}.${field.key}.limit`;
+      for (const path of limitPaths(field.limit)) {
+        const first = parent.schema?.find((item) => item.id === path[0]);
+        if (!first) return { code: "LIMIT_PATH_INVALID", at };
+        if (path.length === 1) continue;
+        const reference = fieldReferenceOf(first);
+        if (!reference || !fieldOf(reference.collectionId, path[1]!))
+          return { code: "LIMIT_PATH_INVALID", at };
+      }
+    }
+  // 2 · the graph
+  const runtime = formulaRuntimeSync();
+  const edges = new Map<string, string[]>();
+  const kind = new Map<string, "formula" | "rollup" | "limitPart">();
+  for (const parent of collections)
+    for (const field of parent.schema ?? []) {
+      if (!field.id) continue;
+      const node = nodeOf(parent.id, field.id);
+      const out: string[] = [];
+      if (field.rollup) {
+        kind.set(node, "rollup");
+        const child = field.rollup.from.collectionId;
+        for (const id of [
+          field.rollup.field,
+          field.rollup.orderBy?.field,
+          ...whereFields(field.rollup.where),
+        ])
+          if (id !== undefined) out.push(nodeOf(child, raw(id)));
+        const period = byId
+          .get(raw(child))
+          ?.periods?.find((item) => item.id === field.rollup!.period) as
+          { start?: string; end?: string } | undefined;
+        for (const id of [period?.start, period?.end])
+          if (id) out.push(nodeOf(child, id));
+      } else if (field.limitPart) {
+        kind.set(node, "limitPart");
+        out.push(nodeOf(parent.id, field.limitPart.of));
+        const value = parent.schema?.find(
+          (item) => item.id === field.limitPart!.of,
+        );
+        for (const path of value?.limit ? limitPaths(value.limit) : []) {
+          out.push(nodeOf(parent.id, path[0]!));
+          if (path.length === 2) {
+            const reference = fieldReferenceOf(
+              parent.schema?.find((item) => item.id === path[0]),
+            );
+            if (reference) out.push(nodeOf(reference.collectionId, path[1]!));
+          }
+        }
+      } else if (typeof field.formula === "string" && runtime) {
+        kind.set(node, "formula");
+        for (const id of runtime.rootsOf(runtime.engine, field.formula))
+          out.push(nodeOf(parent.id, id));
+      }
+      if (out.length) edges.set(node, out);
+    }
+  // (the value field of a limit part is read through its own edges — a rollup · a formula value.)
+  const state = new Map<string, "visiting" | "done">();
+  const walk = (node: string, path: string[]): string[] | undefined => {
+    if (state.get(node) === "done") return undefined;
+    if (state.get(node) === "visiting") return [...path, node];
+    state.set(node, "visiting");
+    for (const next of edges.get(node) ?? []) {
+      const loop = walk(next, [...path, node]);
+      if (loop) return loop;
+    }
+    state.set(node, "done");
+    return undefined;
+  };
+  for (const node of edges.keys()) {
+    const loop = walk(node, []);
+    if (loop)
+      return {
+        code: "DERIVED_CYCLE",
+        at: loop.map(labelOf).join(" → "),
+      };
+  }
+  // 3 · a rollup's input: a limit part folds by the closed table, and nothing it reads unfolds to a rollup
+  const unfoldsToRollup = (start: string): boolean => {
+    const seen = new Set<string>();
+    const visit = (node: string): boolean => {
+      if (seen.has(node)) return false;
+      seen.add(node);
+      if (kind.get(node) === "rollup") return true;
+      return (edges.get(node) ?? []).some(visit);
+    };
+    return (edges.get(start) ?? []).some(visit);
+  };
+  for (const parent of collections)
+    for (const field of parent.schema ?? []) {
+      const rollup = field.rollup;
+      if (!rollup) continue;
+      const at = `${parent.id}.${field.key}.rollup`;
+      const child = rollup.from.collectionId;
+      const roles: [string, string | undefined][] = [
+        ["field", rollup.field],
+        ["orderBy", rollup.orderBy?.field],
+        ...whereFields(rollup.where).map((id): [string, string] => [
+          "where",
+          id,
+        ]),
+      ];
+      for (const [role, id] of roles) {
+        if (id === undefined) continue;
+        const input = fieldOf(child, raw(id));
+        if (!input) continue;
+        if (input.limitPart && role === "field") {
+          const allowed = LIMIT_PART_FNS[input.limitPart.part] ?? [];
+          if (!allowed.includes(rollup.fn))
+            return { code: "ROLLUP_LIMIT_FN", at: `${at}.fn` };
+        }
+        if (
+          (input.limitPart || typeof input.formula === "string") &&
+          unfoldsToRollup(nodeOf(child, raw(id)))
+        )
+          return { code: "ROLLUP_OF_ROLLUP", at: `${at}.${role}` };
+      }
+    }
+  return undefined;
+}

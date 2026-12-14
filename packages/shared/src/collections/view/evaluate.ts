@@ -12,6 +12,10 @@
  */
 import type { FieldEncoding } from "../intake/encoding";
 import type {
+  CatalogFieldLimit,
+  CatalogFieldLimitPart,
+  CatalogFieldRollup,
+  CollectionPeriod,
   DataFieldPath,
   ViewAggregate,
   ViewCondition,
@@ -24,10 +28,22 @@ import {
   viewConditionSkips,
   viewEqualityKeys,
   viewFieldKind,
+  viewTextIndex,
   viewValueIsEmpty,
   type ViewFieldKind,
+  type ViewTextIndex,
 } from "./comparison";
 import { viewSortOrder } from "./sortOrder";
+import {
+  PERIOD_EMPTY,
+  PERIOD_UNREADABLE,
+  periodRangeOf,
+  periodSpanOf,
+  periodValidAt,
+  periodWindowOf,
+} from "../period";
+import { sessionNow } from "../sessionClock";
+import { resolveScheduleTimeZone } from "../scheduleTimeZone";
 import { fieldReferenceOf } from "../fieldReference";
 import { fieldOptionSortOf } from "../fieldMeaning";
 import type { FieldOption } from "../../catalog/document/types";
@@ -50,6 +66,11 @@ export interface ViewRunField {
    * (`'f-price' * 'f-qty'`), written onto the rows before the views read them (`withComputedCells`).
    */
   formula?: string;
+  /** ADR-343 Decision 6 — a related-rows aggregate: derived (never sent · stored), read as a cell. */
+  rollup?: CatalogFieldRollup;
+  /** ADR-343 Decision 8 — the limits a value field is read against · the part a derived field gives. */
+  limit?: CatalogFieldLimit;
+  limitPart?: CatalogFieldLimitPart;
   /** ADR-313 — how the source carries the field: a value sent to the server is written back with it. */
   encoding?: FieldEncoding;
   /** ADR-341 — a choice field's order (a sort · a group follow the choices, not the texts). */
@@ -64,6 +85,8 @@ export interface ViewRunCollection {
   loaded?: boolean;
   /** Not every row came: a key found in none of them is not a gone one. */
   partial?: boolean;
+  /** ADR-343 — the collection's periods (a rollup's `period` over its rows names one). */
+  periods?: readonly CollectionPeriod[];
 }
 
 export interface ViewRunInput {
@@ -80,6 +103,15 @@ export interface ViewRunInput {
   today?: string;
   /** The collections reference fields point at (a path through one reads its rows). */
   references?: (collectionId: string) => ViewRunCollection | undefined;
+  /** ADR-343 — the source collection's periods (the ids a period condition names). */
+  periods?: readonly CollectionPeriod[];
+  /**
+   * ADR-343 Decision 5 — the session's reference instant (ms): a value-less `validAt` reads it and
+   * so does `today` when it is absent; absent = the clock's (`sessionClock.ts`).
+   */
+  now?: number;
+  /** The viewer's IANA zone periods read in; absent = the device's. */
+  timeZone?: string;
 }
 
 export interface ViewRunResult {
@@ -121,6 +153,9 @@ export function viewRunSchema(
         type?: string;
         reference?: { collectionId: string; keyField: string };
         formula?: string;
+        rollup?: CatalogFieldRollup;
+        limit?: CatalogFieldLimit;
+        limitPart?: CatalogFieldLimitPart;
         encoding?: FieldEncoding;
         options?: readonly FieldOption[];
       }[]
@@ -142,6 +177,9 @@ export function viewRunSchema(
               ? { reference: fieldReferenceOf(field)! }
               : {}),
             ...(field.formula ? { formula: field.formula } : {}),
+            ...(field.rollup ? { rollup: field.rollup } : {}),
+            ...(field.limit ? { limit: field.limit } : {}),
+            ...(field.limitPart ? { limitPart: field.limitPart } : {}),
             ...(field.encoding ? { encoding: field.encoding } : {}),
             ...orderOf(field as Parameters<typeof fieldOptionSortOf>[0]),
           },
@@ -164,10 +202,22 @@ export function viewRunReferences(
     useMockData?: boolean;
     status?: CollectionState["status"];
     referenceRows?: { rows?: readonly unknown[]; partial?: boolean };
+    periods?: readonly CollectionPeriod[];
   }[],
+  /**
+   * ADR-343 Phase 5 — what more a target's rows carry when a run reads them (a limit part's cells:
+   * a rollup over a child's grade reads the child's rows with them). Gets the rows with their
+   * computed cells, the schema, and the same reader for the targets of the target.
+   */
+  derive?: (
+    rows: readonly unknown[],
+    schema: readonly ViewRunField[],
+    targets: NonNullable<ViewRunInput["references"]>,
+  ) => readonly unknown[],
 ): NonNullable<ViewRunInput["references"]> {
   const read = new Map<string, ViewRunCollection | undefined>();
-  return (collectionId) => {
+  const building = new Set<string>();
+  const targets: NonNullable<ViewRunInput["references"]> = (collectionId) => {
     const id = collectionId.replace(/^data:collection:/, "");
     if (!read.has(id)) {
       const source = collections.find((item) => item.id === id);
@@ -176,23 +226,35 @@ export function viewRunReferences(
       const rows = whole?.rows ?? snapshot?.data;
       const loaded = whole ? !!whole.rows : snapshot?.status === "success";
       const schema = viewRunSchema(source?.schema);
+      // (A target that reads the one asking — two tables' limits reading each other — stops here: its
+      //  derived cells are empty rather than endless.)
+      const deriving = !!derive && !building.has(id);
+      if (deriving) building.add(id);
+      const computed = rows?.length
+        ? withComputedCells(rows, schema)
+        : undefined;
       read.set(
         id,
         source
           ? {
               // (ADR-338 — with the target's own computed cells, as its own lists show them.)
-              rows: rows?.length
-                ? withComputedCells(rows, schema)
+              rows: computed
+                ? deriving
+                  ? derive!(computed, schema, targets)
+                  : computed
                 : EMPTY_REFERENCE_ROWS,
               schema,
               ...(loaded ? {} : { loaded: false }),
               ...(whole?.partial ? { partial: true } : {}),
+              ...(source.periods?.length ? { periods: source.periods } : {}),
             }
           : undefined,
       );
+      if (deriving) building.delete(id);
     }
     return read.get(id);
   };
+  return targets;
 }
 
 /** The steps of a path in its field's id (a grouped row's field by a path). */
@@ -337,6 +399,14 @@ interface PreparedCondition {
   fields: { field: ViewRunField; kind: ViewFieldKind }[];
   condition: ViewCondition;
   value: unknown;
+  /** ADR-343 — a period condition: the span's two fields and the window it asks at. */
+  period?: {
+    start: ViewRunField;
+    end: ViewRunField;
+    endIncluded: boolean;
+    timeZone: string;
+    window: { start: number; end: number };
+  };
 }
 interface PreparedGroup {
   kind: "group";
@@ -408,11 +478,118 @@ export function readViewCondition(
   return { skip: false, fields: fields as ViewRunField[], value };
 }
 
+/**
+ * ADR-343 Decision 4 — a period condition as a run reads it once: the period's two fields, the
+ * viewer's zone, and the window it asks at (`validAt` — no value = now · a date = that day · a time;
+ * `overlaps` — `[from, to)`, an empty end open). Both ends empty skip. `broken` = a period or field
+ * that does not resolve, a reference that does not, or a value that is no date.
+ */
+export function readPeriodCondition(
+  condition: ViewCondition,
+  input: Pick<
+    ViewRunInput,
+    "schema" | "resolve" | "periods" | "now" | "timeZone"
+  >,
+):
+  | { skip: true; broken: boolean }
+  | {
+      skip: false;
+      start: ViewRunField;
+      end: ViewRunField;
+      endIncluded: boolean;
+      timeZone: string;
+      window: { start: number; end: number };
+      /** The period's flags (`dateOnly` · `asOfServer`) and the values as read (an empty one = open · now). */
+      period: CollectionPeriod;
+      asked: { value?: unknown; range?: readonly [unknown, unknown] };
+      now: number;
+    } {
+  const period = input.periods?.find((item) => item.id === condition.period);
+  const start = period
+    ? input.schema.find((field) => field.id === fieldId(period.start))
+    : undefined;
+  const end = period
+    ? input.schema.find((field) => field.id === fieldId(period.end))
+    : undefined;
+  if (!period || !start || !end) return { skip: true, broken: true };
+  if (condition.enabled !== undefined) {
+    const enabled = input.resolve(condition.enabled);
+    if (!enabled) return { skip: true, broken: true };
+    if (enabled.value !== true && enabled.value !== "true")
+      return { skip: true, broken: false };
+  }
+  const timeZone = resolveScheduleTimeZone(input.timeZone);
+  const now = input.now ?? sessionNow();
+  const raw = condition.value;
+  let window: { start: number; end: number } | undefined;
+  let asked: { value?: unknown; range?: readonly [unknown, unknown] } = {};
+  if (condition.op === "overlaps") {
+    const list = Array.isArray(raw) ? raw : [raw, undefined];
+    const read = list.map((cell) =>
+      viewValueIsEmpty(cell) ? { value: undefined } : input.resolve(cell),
+    );
+    if (read.some((cell) => !cell)) return { skip: true, broken: true };
+    const [from, to] = read.map((cell) => cell!.value);
+    if (viewValueIsEmpty(from) && viewValueIsEmpty(to))
+      return { skip: true, broken: false };
+    window = periodRangeOf(from, to, timeZone);
+    asked = { range: [from, to] };
+  } else {
+    const read = viewValueIsEmpty(raw)
+      ? { value: undefined }
+      : input.resolve(raw);
+    if (!read) return { skip: true, broken: true };
+    window = periodWindowOf(read.value, now, timeZone);
+    asked = { value: read.value };
+  }
+  if (!window) return { skip: true, broken: true };
+  return {
+    skip: false,
+    start,
+    end,
+    endIncluded: !!period.endIncluded,
+    timeZone,
+    window,
+    period,
+    asked,
+    now,
+  };
+}
+
 function prepareCondition(
   condition: ViewCondition,
   input: ViewRunInput,
   broken: string[],
 ): PreparedCondition {
+  if (condition.period !== undefined) {
+    const read = readPeriodCondition(condition, input);
+    if (read.skip) {
+      if (read.broken) broken.push(condition.id);
+      return {
+        kind: "condition",
+        id: condition.id,
+        skip: true,
+        fields: [],
+        condition,
+        value: undefined,
+      };
+    }
+    return {
+      kind: "condition",
+      id: condition.id,
+      skip: false,
+      fields: [],
+      condition,
+      value: undefined,
+      period: {
+        start: read.start,
+        end: read.end,
+        endIncluded: read.endIncluded,
+        timeZone: read.timeZone,
+        window: read.window,
+      },
+    };
+  }
   const read = readViewCondition(condition, input);
   if (read.skip) {
     if (read.broken) broken.push(condition.id);
@@ -445,6 +622,21 @@ function judge(
 ): ViewVerdict {
   if (item.kind === "condition") {
     if (item.skip) return "skip";
+    if (item.period) {
+      const span = periodSpanOf(
+        cellOf(row, item.period.start),
+        cellOf(row, item.period.end),
+        {
+          endIncluded: item.period.endIncluded,
+          timeZone: item.period.timeZone,
+        },
+      );
+      return span !== PERIOD_EMPTY &&
+        span !== PERIOD_UNREADABLE &&
+        periodValidAt(span, item.period.window)
+        ? "match"
+        : "miss";
+    }
     const { condition } = item;
     // (Several fields: any field matching is a match — `name` OR `scientific` contains the search.)
     return item.fields.some(({ field, kind }) =>
@@ -734,13 +926,17 @@ const AGGREGATES_KEEPING_TYPE: ReadonlySet<ViewAggregate["fn"]> = new Set([
 ]);
 
 /** The least and the greatest of non-empty cells (`cellCompare`), or undefined for none. */
-function cellExtent(cells: readonly unknown[]): [unknown, unknown] | undefined {
+function cellExtent(
+  cells: readonly unknown[],
+  order?: (a: unknown, b: unknown) => number,
+): [unknown, unknown] | undefined {
   if (!cells.length) return undefined;
+  const compare = order ?? cellCompare;
   let low = cells[0];
   let high = cells[0];
   for (const cell of cells) {
-    if (cellCompare(cell, low) < 0) low = cell;
-    if (cellCompare(cell, high) > 0) high = cell;
+    if (compare(cell, low) < 0) low = cell;
+    if (compare(cell, high) > 0) high = cell;
   }
   return [low, high];
 }
@@ -757,6 +953,8 @@ export function viewAggregateOf(
   cellsOf: () => readonly unknown[],
   rowCount: number,
   sourceApplied = 0,
+  /** ADR-343 Phase 5 — a choice field's order (ADR-341): its least · most are by it, not by the text. */
+  order?: (a: unknown, b: unknown) => number,
 ): unknown {
   if (fn === "count") return rowCount;
   if (fn === "applied") return sourceApplied;
@@ -766,7 +964,7 @@ export function viewAggregateOf(
   const cells = all.filter((cell) => !viewValueIsEmpty(cell));
   if (fn === "valueCount") return cells.length;
   if (fn === "min" || fn === "max") {
-    const extent = cellExtent(cells);
+    const extent = cellExtent(cells, order);
     return extent ? extent[fn === "min" ? 0 : 1] : null;
   }
   if (fn === "extent") return cellExtent(cells) ?? null;
@@ -826,6 +1024,10 @@ function decimalsOf(value: number): number {
   return Math.max(0, fraction - Number(exponent ?? 0));
 }
 
+/** The folds a reference path may not feed (ADR-343 Decision 7). */
+export const viewAggregateCrossed = (fn: ViewAggregate["fn"]): boolean =>
+  fn === "sum" || fn === "mean" || fn === "median";
+
 function aggregateOf(
   aggregate: ViewAggregate,
   field: ViewRunField | undefined,
@@ -835,6 +1037,9 @@ function aggregateOf(
   if (aggregate.fn === "count" || aggregate.fn === "applied")
     return viewAggregateOf(aggregate.fn, () => [], rows.length, sourceApplied);
   if (!field) return null;
+  // (ADR-343 Decision 7 — a value read through a reference is repeated once for each row pointing at
+  //  its target: its sum · mean · median is not the target's — blank, never a wrong number.)
+  if (field.read && viewAggregateCrossed(aggregate.fn)) return null;
   return viewAggregateOf(
     aggregate.fn,
     () => rows.map((row) => cellOf(row, field)),
@@ -906,6 +1111,51 @@ function groupRows(
 }
 
 /** One view over rows: its conditions, its group · aggregates, then its sort (stable). */
+/**
+ * ADR-343 Decision 2 — the rows a view's `equals` on a text field can keep, from an index of that
+ * column (one per rows array and field — a related list asks the same child rows once per outer
+ * item): a superset the full conditions then judge, so the answer is the one the row-by-row run
+ * gives. `undefined` = no such condition (or too few rows to be worth it) — judge every row.
+ */
+const EQUALS_INDEX_MIN_ROWS = 64;
+const equalsIndexes = new WeakMap<object, Map<string, ViewTextIndex | null>>();
+function equalsCandidates(
+  where: PreparedGroup,
+  rows: readonly unknown[],
+  input: ViewRunInput,
+): readonly unknown[] | undefined {
+  if (where.op !== "and" || rows.length < EQUALS_INDEX_MIN_ROWS)
+    return undefined;
+  const item = where.items.find(
+    (entry): entry is PreparedCondition =>
+      entry.kind === "condition" &&
+      !entry.skip &&
+      entry.condition.op === "equals" &&
+      entry.fields.length === 1 &&
+      entry.fields[0]!.kind === "text" &&
+      !entry.fields[0]!.field.read,
+  );
+  if (!item) return undefined;
+  const { field } = item.fields[0]!;
+  const sensitivity = item.condition.sensitivity;
+  const name = `${field.id}|${field.key}|${input.locale ?? ""}|${sensitivity ?? ""}`;
+  let byField = equalsIndexes.get(rows);
+  if (!byField) equalsIndexes.set(rows, (byField = new Map()));
+  let index = byField.get(name);
+  if (index === undefined) {
+    index =
+      viewTextIndex(
+        rows.map((row) => cellOf(row, field)),
+        {
+          ...(input.locale ? { locale: input.locale } : {}),
+          ...(sensitivity ? { sensitivity } : {}),
+        },
+      ) ?? null;
+    byField.set(name, index);
+  }
+  return index?.rowsEqualTo(item.value).map((at) => rows[at]);
+}
+
 function runQuery(
   query: ViewQuery,
   rows: readonly unknown[],
@@ -924,7 +1174,9 @@ function runQuery(
   const where = prepare(query.where, stage, broken);
   const applied = countApplied(where);
   let out = applied
-    ? rows.filter((row) => judge(where, row, stage) !== "miss")
+    ? (equalsCandidates(where, rows, stage) ?? rows).filter(
+        (row) => judge(where, row, stage) !== "miss",
+      )
     : rows;
   const resultSchema = viewResultSchema(query, schema, input.references);
   if (query.groupBy || query.aggregates)

@@ -237,6 +237,16 @@ section- 는 건드리지 않는다 — 전부 datagrid- 고유 클래스.
     text-overflow: ellipsis;
   }
 
+  .datagrid-column-mark {
+    flex: none;
+    padding: 0 var(--spacing-xs);
+    border-radius: var(--radius-sm);
+    background: var(--bg-muted);
+    color: var(--fg-muted);
+    font-size: var(--text-2xs);
+    line-height: 16px;
+  }
+
   .datagrid-column-label[data-hovered] {
     text-decoration: underline;
   }

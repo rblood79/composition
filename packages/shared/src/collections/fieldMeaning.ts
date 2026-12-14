@@ -44,7 +44,14 @@ export type FieldMeaningSource = Pick<
   | "visibility"
   | "filterable"
   | "titleField"
->;
+> & {
+  /**
+   * ADR-343 Decision 7 — a reference cell's path (`[reference field id, target field id]`): its
+   * values belong to the rows the reference points at, one per row here — a sum of them counts a
+   * target once for each row pointing at it.
+   */
+  readonly path?: readonly string[];
+};
 
 // ── choices ────────────────────────────────────────────────────────────────
 
@@ -416,7 +423,12 @@ export function aggregateReadsUnit(
   );
 }
 
-export type FieldAggregateRefusal = "forbidden" | "mixedUnits" | "unknownUnits";
+export type FieldAggregateRefusal =
+  | "forbidden"
+  | "mixedUnits"
+  | "unknownUnits"
+  /** ADR-343 Decision 7 — a sum · mean · median of values read through a reference. */
+  | "crossed";
 
 /**
  * Decision 6 · 사용자 결정 7 — whether a field refuses an aggregate (the field's constraint wins
@@ -430,6 +442,14 @@ export function fieldAggregateRefusal(
   unitState?: UnitState,
 ): FieldAggregateRefusal | undefined {
   if (!field || !FOLDING_AGGREGATES.has(fn)) return undefined;
+  // (ADR-343 Decision 7 — a value read through a reference repeats once for each row pointing at its
+  //  target: a sum · mean · median of them is not the target's. Blank, never a wrong number.)
+  if (
+    field.path &&
+    field.path.length > 1 &&
+    (fn === "sum" || fn === "mean" || fn === "median")
+  )
+    return "crossed";
   const ordered = (fn === "min" || fn === "max") && !!fieldOptionsOf(field);
   if (!ordered && (field.aggregate === "none" || field.role === "identifier"))
     return "forbidden";
@@ -445,6 +465,8 @@ export const FIELD_AGGREGATE_REFUSAL_TEXT: Readonly<
   forbidden: "Blocked by field",
   mixedUnits: "Mixed units",
   unknownUnits: "Unit unknown",
+  // (Decision 7 — the cell stays blank; the panels say why.)
+  crossed: "",
 };
 
 /**
@@ -862,12 +884,21 @@ export function chartFieldRuleOf(
   const blocked = chart && "forbidden" in chart;
   const budget = chart && "unsupported" in chart;
   const aggregate = chart && "aggregate" in chart ? chart.aggregate : undefined;
-  if (!blocked && !budget && !aggregate && !unitKey) return undefined;
+  // (ADR-343 Decision 7 — a measure read through a reference repeats once for each row pointing at its
+  //  target: Chart's default `sum` of it is not the target's. Like a default the budget cannot take: refused
+  //  when the Chart names no aggregate and really folds; a declared least · most of it is fine.)
+  const crossed =
+    !!field.path &&
+    field.path.length > 1 &&
+    aggregate !== "min" &&
+    aggregate !== "max";
+  if (!blocked && !budget && !crossed && !aggregate && !unitKey)
+    return undefined;
   return {
     key: field.key,
     ...(blocked ? { blocked: true as const } : {}),
     ...(unitKey ? { unitKey } : {}),
-    ...(budget ? { budget: true as const } : {}),
+    ...(budget || crossed ? { budget: true as const } : {}),
     ...(aggregate ? { aggregate } : {}),
   };
 }

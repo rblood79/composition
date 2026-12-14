@@ -43,6 +43,12 @@ export interface CatalogStateSource {
    */
   params?(): Readonly<Record<string, string>>;
   /**
+   * ADR-343 Decision 5 — the session's reference instant (ms) a view reads time from (a value-less
+   * `validAt` · `withinLast` · `withinNext` · relative-date tokens). Absent (the Canvas) = the
+   * device clock at each read.
+   */
+  now?(): number;
+  /**
    * The record an element variable's value lives under (`RuntimeScope` element `instanceKey`) for
    * a reader at this resolution path: the record drawing the variable's owner there. Absent = the
    * owner's id (no runtime value — its default).

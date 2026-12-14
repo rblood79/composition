@@ -92,6 +92,7 @@ export function catalogPreviewRuntime(
     showToast: (message, options) => toast.show(message, options),
     writeState: session.writeState,
     readState: session.readVariable,
+    readParams: () => session.params,
     itemsByKeys: (collectionId, keys) =>
       session.itemsByKeys(collectionId, keys),
     itemReferences: (collectionId) => session.itemReferences(collectionId),

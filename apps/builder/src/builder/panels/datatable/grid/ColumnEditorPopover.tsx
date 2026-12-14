@@ -57,6 +57,9 @@ import {
 } from "./FieldMeaningSections";
 import { FIELD_OPTION_LIMIT } from "../../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
 import { collectionTitleFieldOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
+import { FieldRollupSection } from "./FieldRollupSection";
+import { FieldLimitSection } from "./FieldLimitSection";
+import { notifyKnownRefusal } from "../../../catalogRuntime/operationNotice";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
 import { PropertyInput } from "../../../components/property/PropertyInput";
 import { PropertySelect } from "../../../components/property/PropertySelect";
@@ -204,6 +207,8 @@ function useWrite() {
         });
         return true;
       } catch (error) {
+        // (A rule the edit met — a limit not above its floor · a loop of derived fields — says why.)
+        if (notifyKnownRefusal(error)) return false;
         globalToast.error(
           error instanceof Error ? error.message : String(error),
         );
@@ -1026,6 +1031,37 @@ function FieldForm({
           />
         ) : null}
       </Section>
+      {/* ADR-343 — a related-rows aggregate (a derived column — never stored). */}
+      {field.id && !computed ? (
+        <FieldRollupSection
+          collectionId={collectionId}
+          field={field}
+          dt={dt}
+          patchField={patchField}
+        />
+      ) : null}
+      {/* ADR-343 Decision 8 — the 「참고」 mark of a value worked out here (always on this surface; the switch is for the running screen). */}
+      {field.id && (field.rollup || field.limitPart) ? (
+        <div className="fieldset-row" data-wide>
+          <PropertySwitch
+            label={dt("mark.switch")}
+            isSelected={field.referenceMark !== false}
+            onChange={(on) =>
+              void patchField({ referenceMark: on ? null : false })
+            }
+          />
+        </div>
+      ) : null}
+      {/* ADR-343 Decision 8 — a number field's limits (Meter · ProgressBar · grade fields read them). */}
+      {field.id ? (
+        <FieldLimitSection
+          collectionId={collectionId}
+          field={field}
+          dt={dt}
+          patchField={patchField}
+          write={write}
+        />
+      ) : null}
 
       <Section
         id="datatable-column-usage"
@@ -1143,7 +1179,7 @@ export function ColumnCreator({
   const [defaultError, setDefaultError] = useState<string | null>(null);
   const [required, setRequired] = useState(false);
   const [reference, setReference] = useState<
-    { collectionId: string; keyField: string } | undefined
+    DataField["reference"] | undefined
   >(undefined);
   const [createMore, setCreateMore] = useState(false);
   // The key input takes focus when the popover opens (one primary input — autofocus on desktop).
@@ -1362,7 +1398,11 @@ function ReferenceTarget({
   reference: DataField["reference"];
   collectionId: string;
   dt: (key: string) => string;
-  onChange: (reference: { collectionId: string; keyField: string }) => void;
+  onChange: (reference: {
+    collectionId: string;
+    keyField: string;
+    inverseLabel?: string;
+  }) => void;
 }) {
   const collections = useDataStore((state) => state.collections);
   const targetId = reference?.collectionId;
@@ -1390,7 +1430,15 @@ function ReferenceTarget({
           if (!next) return;
           // (The target's `id` field when it has one — what a row key usually is.)
           const key = resolveField(next.schema, "id") ?? next.schema[0];
-          if (key?.id) onChange({ collectionId: next.id, keyField: key.id });
+          if (key?.id)
+            onChange({
+              collectionId: next.id,
+              keyField: key.id,
+              // (ADR-343 — the name from the other side follows the field, not the target.)
+              ...(reference?.inverseLabel
+                ? { inverseLabel: reference.inverseLabel }
+                : {}),
+            });
         }}
       />
       {target ? (
@@ -1403,8 +1451,31 @@ function ReferenceTarget({
             label: item.key,
           }))}
           onChange={(value) =>
-            onChange({ collectionId: target.id, keyField: value })
+            onChange({
+              collectionId: target.id,
+              keyField: value,
+              ...(reference?.inverseLabel
+                ? { inverseLabel: reference.inverseLabel }
+                : {}),
+            })
           }
+        />
+      ) : null}
+      {target && reference ? (
+        <PropertyInput
+          className="datatable-field-inverse-label"
+          label={dt("fieldReferenceInverse")}
+          placeholder={dt("fieldReferenceInversePlaceholder")}
+          value={reference.inverseLabel ?? ""}
+          onChange={(next) => {
+            const label = next.trim();
+            if (label === (reference.inverseLabel ?? "")) return;
+            onChange({
+              collectionId: reference.collectionId,
+              keyField: reference.keyField,
+              ...(label ? { inverseLabel: label } : {}),
+            });
+          }}
         />
       ) : null}
     </div>

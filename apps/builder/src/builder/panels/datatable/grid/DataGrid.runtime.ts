@@ -21,6 +21,7 @@
  *   파싱 실패 셀은 null + `data-invalid` (0 으로 바꾸지 않음).
  */
 
+import { isDerivedField } from "../../../../../../../packages/shared/src/collections/derivedField";
 import type {
   DataField,
   DataTable,
@@ -78,7 +79,7 @@ export function resolveScroller(
 export function isReadonlyField(field: DataField): boolean {
   return (
     field.key === "id" ||
-    !!field.formula ||
+    isDerivedField(field) ||
     pagesSystemFieldOf(field) === "readonly"
   );
 }

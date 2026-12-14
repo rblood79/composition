@@ -212,6 +212,17 @@ export function collectionUpdateToOps(
       collectionId,
       patch: { titleField: updates.titleField ?? null },
     });
+  // ADR-343 — the periods (`null` / empty = none).
+  if (
+    "periods" in updates &&
+    JSON.stringify(updates.periods ?? null) !==
+      JSON.stringify(existing.periods ?? null)
+  )
+    ops.push({
+      op: "update_collection",
+      collectionId,
+      patch: { periods: updates.periods ?? null },
+    });
   if (
     updates.useMockData !== undefined &&
     updates.useMockData !== existing.useMockData

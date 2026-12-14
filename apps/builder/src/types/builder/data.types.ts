@@ -1,4 +1,10 @@
 import type {
+  CatalogFieldLimit,
+  CatalogFieldLimitPart,
+  CatalogFieldRollup,
+  CollectionPeriod,
+} from "../../../../../packages/shared/src/catalog/document/types";
+import type {
   DataChange,
   DataOp,
   ExecutionPolicy,
@@ -84,7 +90,14 @@ export interface DataField {
   children?: DataField[];
 
   /** ADR-284 — `type: "reference"`: the target collection and the field its key matches. */
-  reference?: { collectionId: string; keyField: string };
+  reference?: { collectionId: string; keyField: string; inverseLabel?: string };
+  /** ADR-343 — a related-rows aggregate (derived: never stored, read as a cell). */
+  rollup?: CatalogFieldRollup;
+  /** ADR-343 Decision 8 — the limits of a value field · the part of them a derived field gives. */
+  limit?: CatalogFieldLimit;
+  limitPart?: CatalogFieldLimitPart;
+  /** ADR-343 Decision 8 — `false` = no 「참고」 mark on the running screen. */
+  referenceMark?: false;
 
   /** ADR-313 — how the source carries this field in JSON (rows keep the type's canonical value). */
   encoding?: FieldEncoding;
@@ -132,6 +145,9 @@ export interface DataTable {
   /** ADR-341 — the field (its id) that names a row. */
   titleField?: string;
 
+  /** ADR-343 — the periods the rows carry (start · end fields read as one span). */
+  periods?: CollectionPeriod[];
+
   /** ADR-218 — 실행 정책. 미설정 = manual (BC read 호환). */
   executionPolicy?: ExecutionPolicy;
 
@@ -162,6 +178,8 @@ export type DataTableCreate = Pick<DataTable, "name" | "project_id"> & {
   keyField?: string;
   /** ADR-341 — the title field's id (a field of `schema`). */
   titleField?: string;
+  /** ADR-343 — the periods. */
+  periods?: CollectionPeriod[];
 };
 
 /**
@@ -180,6 +198,8 @@ export type DataTableUpdate = Partial<
 > & {
   /** ADR-341 — the title field's id; `null` = back to the guess. */
   titleField?: string | null;
+  /** ADR-343 — the periods; `null` clears them. */
+  periods?: CollectionPeriod[] | null;
 };
 
 // ============================================

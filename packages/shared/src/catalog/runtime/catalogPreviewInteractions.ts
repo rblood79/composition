@@ -460,6 +460,7 @@ export interface CatalogPreviewInteractionsOptions {
   writeState?: DispatchDeps["writeState"];
   /** A variable's current value (`!var.<id>` in a rule value). */
   readState?: DispatchDeps["readState"];
+  readParams?: DispatchDeps["readParams"];
   /** `useListData.getItem` for keys in a collection (`!item.<arg>` — the session's items). */
   itemsByKeys?: (
     collectionId: string,
@@ -1190,6 +1191,7 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
       showToast: options.showToast,
       ...(options.writeState ? { writeState: options.writeState } : {}),
       ...(options.readState ? { readState: options.readState } : {}),
+      ...(options.readParams ? { readParams: options.readParams } : {}),
       emit: (request) => this.emit(request),
     };
     this.refresh();

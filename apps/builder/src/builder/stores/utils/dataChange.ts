@@ -14,6 +14,7 @@
  * 고정). undo 로 되살아난 collection · 필드는 **같은 id** 를 갖는다 — canonical 문서의
  * `collectionId` · `{#id}` 참조가 끊기지 않게.
  */
+import type { CollectionPeriod } from "../../../../../../packages/shared/src/catalog/document/types";
 import type { StateCreator } from "zustand";
 import {
   resolveField,
@@ -749,6 +750,7 @@ function reduceOne(
         useMockData: op.source !== "api",
         ...(op.keyField !== undefined ? { keyField: op.keyField } : {}),
         ...(op.titleField !== undefined ? { titleField: op.titleField } : {}),
+        ...(op.periods !== undefined ? { periods: op.periods } : {}),
         created_at: stamp,
         updated_at: stamp,
       }).collection;
@@ -787,6 +789,9 @@ function reduceOne(
         ...(existing.titleField !== undefined
           ? { titleField: existing.titleField }
           : {}),
+        ...(existing.periods !== undefined
+          ? { periods: existing.periods }
+          : {}),
       });
       return;
     }
@@ -798,6 +803,7 @@ function reduceOne(
         description?: string | null;
         keyField?: string | null;
         titleField?: string | null;
+        periods?: CollectionPeriod[] | null;
       } = {};
       if (op.patch.name !== undefined) {
         prev.name = existing.name;
@@ -817,6 +823,12 @@ function reduceOne(
         prev.titleField = existing.titleField ?? null;
         if (op.patch.titleField === null) delete next.titleField;
         else next.titleField = op.patch.titleField;
+      }
+      if (op.patch.periods !== undefined) {
+        prev.periods = existing.periods ?? null;
+        if (op.patch.periods === null || op.patch.periods.length === 0)
+          delete next.periods;
+        else next.periods = op.patch.periods;
       }
       touch(next);
       out.applied.push(op);

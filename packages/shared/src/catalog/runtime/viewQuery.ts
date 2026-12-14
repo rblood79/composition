@@ -12,8 +12,13 @@ import type {
   ViewConditionGroup,
   ViewQuery,
 } from "../document/types";
+import { resolveFieldRef } from "@composition/rendering";
 import { parseRuleValueRef } from "../../interactions/valueRef";
-import { catalogVariableValue, type CatalogStateSource } from "./stateTemplate";
+import {
+  CATALOG_PARAMS_ROOT,
+  catalogVariableValue,
+  type CatalogStateSource,
+} from "./stateTemplate";
 import { catalogTableSortOf } from "./tableSort";
 
 /** A binding's view as the row source runs it. */
@@ -23,6 +28,11 @@ export interface CatalogRowQuery {
   values: Readonly<Record<string, unknown>>;
   /** The variable names the queries read (a write to one of them shows the rows again). */
   names: readonly string[];
+  /**
+   * ADR-343 Decision 5 — the session's reference instant (ms) the run reads time from (a value-less
+   * `validAt` · `withinLast` · `withinNext` · relative-date tokens); absent = the device clock.
+   */
+  now?: number;
   /**
    * ADR-284 Decision 6 — set by the Preview · Publish session when the rows are the server's answer
    * to this view (the request carried it): the view does not run on them again. `complete` = no
@@ -47,6 +57,11 @@ export interface CatalogRowQuery {
      */
     state?: true;
   };
+  /**
+   * ADR-343 사용자 결정 2 — the Canvas (no route): `!params` references the view did not read from a
+   * route — `read` = the page's sample item stood for them, otherwise skipped (「표본」 shown).
+   */
+  sampled?: { read: readonly string[]; skipped: readonly string[] };
   /** The session's load of an API collection the view runs on locally: `complete` = no further page. */
   loaded?: { complete: boolean };
   /**
@@ -165,6 +180,36 @@ export function catalogRowQueryKey(
   ]);
 }
 
+/**
+ * ADR-343 Decision 1 — the item around a list, as a view's `!row.<fieldId>[.<targetFieldId>]` reads
+ * it: the row's values by field key (a reference field's target values sit beside it as
+ * `<key>.<targetKey>` — ADR-338's cells). A field id the index does not know reads as a key.
+ */
+export interface CatalogOuterRow {
+  readonly values: Readonly<Record<string, unknown>>;
+}
+
+/** What `!row.<field>[.<target>]` reads in the outer row (undefined = it holds no such field). */
+export function catalogOuterRowValue(
+  row: CatalogOuterRow,
+  field: string,
+  path: readonly string[],
+): unknown {
+  const id = (name: string) => name.replace(/^data:field:/, "");
+  const first = resolveFieldRef(`#${id(field)}`) ?? id(field);
+  if (!path.length) return row.values[first];
+  const flat =
+    resolveFieldRef(`#${id(field)}.#${id(path[0]!)}`) ??
+    `${first}.${id(path[0]!)}`;
+  return row.values[flat];
+}
+
+/** Whether a view chain reads the item around the list (`!row`) — its rows depend on that item. */
+export const catalogViewReadsOuterRow = (queries: readonly ViewQuery[]) =>
+  catalogViewReferences(queries).some(
+    (ref) => parseRuleValueRef(ref)?.from === "row",
+  );
+
 /** A binding's view with its references read for `ownerId`; undefined = the binding has none. */
 export function catalogBindingQuery(
   graph: CatalogGraph,
@@ -175,14 +220,45 @@ export function catalogBindingQuery(
   columnField?: (columnKey: string) => string | undefined,
   /** ADR-294 — the bound node's instance path (an origin's input variable reads its instance). */
   instancePath?: readonly string[],
+  /** ADR-343 — the item around the list (`!row`): the nearest repeated row · a one-item binding's item. */
+  outerRow?: CatalogOuterRow,
+  /** ADR-343 — the Canvas's sample route params (a detail page's first item), read only when needed. */
+  sampleParams?: () => Readonly<Record<string, string>> | undefined,
 ): CatalogRowQuery | undefined {
   const queries = catalogBindingViews(graph, binding);
   if (!queries) return undefined;
   const values: Record<string, unknown> = {};
   const names = new Set<string>();
+  const sampledRead: string[] = [];
+  const sampledSkipped: string[] = [];
   for (const ref of catalogViewReferences(queries)) {
-    // (A view runs outside any event: only variables resolve — `!event` · `!item` stay broken.)
+    // (A view runs outside any event: variables · route params · the item around the list resolve —
+    //  `!event` · `!item` stay broken.)
     const parsed = parseRuleValueRef(ref);
+    if (parsed?.from === "params") {
+      // (The Canvas has no route — the ref stays absent from `values`: the view skips it.)
+      const routed = source?.params?.();
+      const params = routed ?? sampleParams?.();
+      if (!params || !(parsed.name in params)) {
+        if (!routed && sampleParams) sampledSkipped.push(ref);
+        continue;
+      }
+      if (!routed) sampledRead.push(ref);
+      names.add(CATALOG_PARAMS_ROOT);
+      let value: unknown = params[parsed.name];
+      for (const segment of parsed.path)
+        value =
+          value !== null && typeof value === "object"
+            ? (value as Record<string, unknown>)[segment]
+            : undefined;
+      values[ref] = value;
+      continue;
+    }
+    if (parsed?.from === "row") {
+      if (!outerRow) continue;
+      values[ref] = catalogOuterRowValue(outerRow, parsed.field, parsed.path);
+      continue;
+    }
     if (parsed?.from !== "var") continue;
     const variable = catalogVariableValue(
       graph,
@@ -217,7 +293,16 @@ export function catalogBindingQuery(
         direction: raw.direction,
       };
     }
-  return { queries, values, names: [...names], ...(sort ? { sort } : {}) };
+  return {
+    queries,
+    values,
+    names: [...names],
+    ...(source?.now ? { now: source.now() } : {}),
+    ...(sort ? { sort } : {}),
+    ...(sampledRead.length || sampledSkipped.length
+      ? { sampled: { read: sampledRead, skipped: sampledSkipped } }
+      : {}),
+  };
 }
 
 /** The run's reader of a query's values: a reference to its value, a literal to itself. */
@@ -230,4 +315,107 @@ export function catalogRowQueryResolve(
         ? { value: query.values[value as string] }
         : undefined
       : { value };
+}
+
+/**
+ * ADR-343 Phase 2 후속 — a view that reads the item around its list by one `equals` condition
+ * (`<field> equals !row.<field>`), as a request for many items at once: the views of the repeated
+ * rows differ only in that value, so the server can be asked `<field> oneOf [the values]` once.
+ * Only a view whose answer splits back exactly by that field: one `!row` reference held by one
+ * condition under `and` groups only (an `or` · a skip · an `enabled` change what a row's list is),
+ * and no grouping · aggregate that merges rows across items.
+ */
+export interface CatalogRowBatch {
+  /** The view with the item's value left out — views of one shape are one request. */
+  readonly shape: string;
+  /** The `!row.<field>` reference · the condition that reads it · the field it compares. */
+  readonly ref: string;
+  readonly conditionId: string;
+  readonly field: string;
+  /** The item's value (a text or a number — what the condition compares). */
+  readonly value: string | number;
+}
+
+export function catalogRowBatchOf(
+  query: CatalogRowQuery,
+): CatalogRowBatch | undefined {
+  const rowRefs = catalogViewReferences(query.queries).filter(
+    (ref) => parseRuleValueRef(ref)?.from === "row",
+  );
+  if (rowRefs.length !== 1) return undefined;
+  const ref = rowRefs[0]!;
+  if (!Object.prototype.hasOwnProperty.call(query.values, ref))
+    return undefined;
+  const value = query.values[ref];
+  if (
+    !(typeof value === "string" && value !== "") &&
+    !(typeof value === "number" && Number.isFinite(value))
+  )
+    return undefined;
+  let found: ViewCondition | undefined;
+  let reads = 0;
+  const visit = (item: ViewCondition | ViewConditionGroup, safe: boolean) => {
+    if ("items" in item) {
+      for (const child of item.items) visit(child, safe && item.op === "and");
+      return;
+    }
+    if (item.value === ref || item.enabled === ref) {
+      reads += 1;
+      if (
+        safe &&
+        item.value === ref &&
+        item.op === "equals" &&
+        item.enabled === undefined &&
+        item.skip === undefined &&
+        item.fields.length === 1 &&
+        item.fields[0]!.length === 1
+      )
+        found = item;
+    }
+  };
+  for (const stage of query.queries) {
+    if (
+      stage.groupBy?.length ||
+      stage.aggregates?.length ||
+      stage.facet ||
+      stage.emptyGroups
+    )
+      return undefined;
+    visit(stage.where, true);
+  }
+  if (!found || reads !== 1) return undefined;
+  return {
+    shape: catalogRowQueryKey({
+      ...query,
+      values: { ...query.values, [ref]: "\u0000batch" },
+    }),
+    ref,
+    conditionId: found.id,
+    field: String(found.fields[0]![0]),
+    value,
+  };
+}
+
+/** The shape's request for several items at once: that one condition reads the list of their values. */
+export function catalogRowBatchQuery(
+  query: CatalogRowQuery,
+  batch: CatalogRowBatch,
+  values: readonly (string | number)[],
+): CatalogRowQuery {
+  const rewrite = (
+    item: ViewCondition | ViewConditionGroup,
+  ): ViewCondition | ViewConditionGroup =>
+    "items" in item
+      ? { ...item, items: item.items.map(rewrite) }
+      : item.id === batch.conditionId
+        ? { ...item, op: "oneOf" }
+        : item;
+  return {
+    ...query,
+    queries: query.queries.map((stage) => ({
+      ...stage,
+      where: rewrite(stage.where) as ViewConditionGroup,
+    })),
+    values: { ...query.values, [batch.ref]: [...values] },
+  };
 }

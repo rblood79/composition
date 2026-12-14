@@ -1,3 +1,4 @@
+import { isRelativeDateOp } from "../../collections/view/comparison";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "react-aria-components/I18nProvider";
 import type { CatalogColumnFilterAccess } from "./tableOperationsDom.runtime";
@@ -176,7 +177,7 @@ export function useColumnFilterDraft(access: CatalogColumnFilterAccess) {
   const set = (patch: Partial<CatalogColumnFilterDraft>) =>
     setDraft({ ...draft, ...patch });
   const inputType: "number" | "date" | "text" =
-    view.kind === "number" || op === "withinLast"
+    view.kind === "number" || (!!op && isRelativeDateOp(op))
       ? "number"
       : view.kind === "date"
         ? "date"

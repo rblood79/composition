@@ -75,7 +75,7 @@ import {
   layeredOverride,
   overridesAt,
 } from "./templateOwners";
-import type { CatalogRowQuery } from "../runtime/viewQuery";
+import type { CatalogOuterRow, CatalogRowQuery } from "../runtime/viewQuery";
 import type { DialogProjection } from "./dialogProjection";
 import { CatalogGraph } from "../document/graph";
 import {
@@ -124,6 +124,7 @@ import {
   ROW_TEMPLATE_BINDABLE_PROP_KEYS,
   ROW_TEMPLATE_PROP_PLACES,
 } from "../../collections/rowTemplateBindableProps";
+import { limitDerivedProps } from "../../collections/limitElements";
 import { rowDisplayValues } from "../../collections/rowDisplay";
 import { resolveField } from "../../collections/resolveBoundCollection";
 import {
@@ -416,11 +417,25 @@ export type CatalogRowBinding = DataBindingRef & {
    */
   only?: readonly string[];
   /**
+   * ADR-343 Decision 1 — the item around the list (the nearest repeated row · a one-item binding's
+   * item) that a view's `!row.<field>` conditions read. Set by the resolver where a row is around
+   * and the binding has a view; never stored.
+   */
+  outerRow?: CatalogOuterRow;
+  /**
    * ADR-339 — values written over the rows' own copies, by row key then field key (the title of the
    * item a detail page shows, on a Breadcrumbs' Pages rows). Never stored.
    */
   cells?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 };
+/** A binding as a list reads its rows inside a data row: that row travels along for `!row` (ADR-343). */
+const withOuterRow = <B extends NonNullable<NodeEntry["binding"]>>(
+  binding: B | undefined,
+  row: CatalogBoundRow | undefined,
+): B | (B & { outerRow: CatalogOuterRow }) | undefined =>
+  binding && row && (binding.view || binding.viewId)
+    ? { ...binding, outerRow: row }
+    : binding;
 export type CatalogRowSource = ((
   binding: CatalogRowBinding,
   kind?: "items" | "records",
@@ -527,6 +542,11 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
   readonly missingOptions?: number;
   /** ADR-341 Phase 4 — the rows' schema when it declares what an aggregate reads (a Column's default · refusal · format). */
   readonly fields?: readonly FieldMeaningSource[];
+  /**
+   * ADR-343 Decision 8 — the keys of the fields whose values are computed here (rollup · limit part)
+   * over rows an API filled: a Table shows the 「참고」 mark in their Column headers.
+   */
+  readonly referenceMarks?: readonly string[];
   /** The Table sort the rows are already in (the row source ordered them before its window). */
   readonly sorted?: CatalogRowSorts;
   /**
@@ -1353,7 +1373,28 @@ function bindRowVariant(
   if (variant) props.variant = variant;
   else delete props.variant;
 }
-// (Meter · ProgressBar · Slider take a number `value` — a field token cannot be written there.)
+/**
+ * ADR-343 Phase 5 — a Meter · ProgressBar whose `value` is one field token reads the field's limit
+ * (`limitDerivedProps`): its `value` as a number, the floor · ceiling as `minValue` · `maxValue`, a
+ * Meter's grade as `variant`. A key the node writes itself is the override. Before the row values
+ * bind (the token is still in `value`).
+ */
+function bindRowLimit(
+  type: string,
+  props: Record<string, unknown>,
+  row: CatalogBoundRow,
+  authored: (key: string) => boolean,
+): string[] {
+  const derived = limitDerivedProps(type, props, row.values, authored);
+  if (derived) Object.assign(props, derived);
+  return derived ? Object.keys(derived) : [];
+}
+/** Whether a layer of prop writes (`{ kind: "set" }` records) wrote `key`. */
+const wroteKey = (
+  layer: Readonly<Record<string, { kind: string }>> | undefined,
+  key: string,
+) => layer?.[key]?.kind === "set";
+// (Slider takes a number `value` — a field token cannot be written there.)
 const FORMAT_FROM_FIELD_TYPES: ReadonlySet<string> = new Set([
   "LabeledValue",
   "NumberField",
@@ -4117,6 +4158,9 @@ export function resolveCatalogNode(
                 }
               : undefined,
             ganttAxis,
+            // (ADR-343 Decision 8 — 「참고」 on the Columns of values computed here over API rows.)
+            (rowSet as CatalogBoundRows | undefined)?.referenceMarks,
+            siteLanguage,
           )
         : finished;
     return {
@@ -4195,8 +4239,10 @@ export function resolveCatalogNode(
     // grouped by user, the reverse count); its own item wins over the row it sits in.
     // (ADR-310 ①: an item repeated over its own binding shows one of those rows — the binding is
     //  the repetition's, not a list it holds.)
-    const nodeBinding =
-      node.repeat && ownedRowing?.rowStart ? undefined : node.binding;
+    const nodeBinding = withOuterRow(
+      node.repeat && ownedRowing?.rowStart ? undefined : node.binding,
+      ownedRowing?.row,
+    );
     const rowKey =
       node.binding?.key !== undefined && ownedRowing?.row
         ? bindRowValue(node.binding.key, ownedRowing.row)
@@ -4356,6 +4402,8 @@ export function resolveCatalogNode(
       )
         props[CATALOG_PAGINATION_SLOT_PROP] = `page-${key}`;
     }
+    // (ADR-343 Phase 5 — the keys a bound Meter · ProgressBar's limit gave: they reach its root.)
+    let limitKeys: readonly string[] = [];
     if (ownedRow) {
       // ADR-310 Phase 4: a Cell that shows one field (`{status}`) shows it as a Table's data cell
       // does (`classifyTableCellDisplay` — a list joined, the rest counted).
@@ -4364,6 +4412,9 @@ export function resolveCatalogNode(
           ? /^\{([^{}|]+)\}$/.exec(props.children)?.[1]?.trim()
           : undefined;
       bindRowFormat(ownedType, props, ownedRow);
+      limitKeys = bindRowLimit(ownedType, props, ownedRow, (key) =>
+        wroteKey(node.props, key),
+      );
       // As on a row template position: only content props read the row (ADR-162 allowlist).
       for (const key of ROW_TEMPLATE_BINDABLE_PROP_KEYS)
         if (key in props)
@@ -4602,6 +4653,8 @@ export function resolveCatalogNode(
               ...(ownedRow && props.formatOptions !== undefined
                 ? ["formatOptions"]
                 : []),
+              // (ADR-343 Phase 5 — the floor · ceiling · grade its row's limit gives reach it too.)
+              ...limitKeys,
               // (The rows a data field disables reach it too — S2 `disabledKeys`.)
               ...(disabledRows?.length ? ["disabledKeys"] : []),
               // (The dates its data names too — S2 `isDateUnavailable`.)
@@ -5230,14 +5283,16 @@ export function resolveCatalogNode(
     // instance's own binding (`rowing` on its template root) wins. A composite position's rows go
     // to the root it collapses into (as an owned instance's do); another node's to its children.
     // (ADR-310 ①: a position repeated over its own binding shows one of those rows.)
-    const ownBinding =
+    const ownBinding = withOuterRow(
       "kind" in template &&
-      rows &&
-      !rowing?.rowSet &&
-      !rowing?.records &&
-      !(rowing?.rowStart && template.repeat)
+        rows &&
+        !rowing?.rowSet &&
+        !rowing?.records &&
+        !(rowing?.rowStart && template.repeat)
         ? template.binding
-        : undefined;
+        : undefined,
+      rowing?.row,
+    );
     const charted = !!ownBinding && templateTypeName(templateId) === "Chart";
     // A Table at a project template position (a page layout · a Local component) goes through the
     // owned Table's pipeline: its rows are read there, after the Table state.
@@ -5498,6 +5553,19 @@ export function resolveCatalogNode(
     }
     if (row) {
       bindRowFormat(templateTypeName(templateId), props, row);
+      // (Authored = the node's own writes — an instance's, a path patch's, a component property's;
+      //  what the origin template holds — a Meter's `maxValue` 100 — is its default, not the node's.)
+      bindRowLimit(
+        templateTypeName(templateId),
+        props,
+        row,
+        (key) =>
+          (root
+            ? key in root.props
+            : "kind" in template && wroteKey(template.props, key)) ||
+          wroteKey(patch?.props, key) ||
+          (propertyWrite?.props ? key in propertyWrite.props : false),
+      );
       // Only content props read the row (ADR-162 allowlist): a user's `{…}` text elsewhere stays.
       for (const key of ROW_TEMPLATE_BINDABLE_PROP_KEYS)
         if (key in props)

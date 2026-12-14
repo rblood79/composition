@@ -1067,6 +1067,12 @@ export const VIEW_COVERAGE: CodeViewCoverage<ViewEntry> = {
 export const COLLECTION_COVERAGE: CodeViewCoverage<CollectionEntry> = {
   kind: KIND,
   id: IDENTITY,
+  periods: at(
+    "src/pages/<Page>.tsx",
+    "validAt(item.<start>, item.<end>, {endIncluded, at}) · overlaps(…) — where a view condition or a rollup names the period (ADR-343)",
+    "— (read only: the period is set in the Data panel — no code reader)",
+    3,
+  ),
   system: {
     notInCode:
       "ADR-337 — the Pages system collection's mark: its rows are the pages (the data file shows them read, never written back)",
@@ -1127,6 +1133,28 @@ export const COLLECTION_COVERAGE: CodeViewCoverage<CollectionEntry> = {
 
 export const DATA_FIELD_COVERAGE: CodeViewCoverage<CatalogDataField> = {
   id: IDENTITY,
+  rollup: at(
+    "src/pages/<Page>.tsx",
+    "let <rows>Derived = {<key>: item => <child rows>.filter(child => …).<fold>} (ADR-343 — never stored)",
+    "— (read only: edited in the Data panel — no code reader)",
+    3,
+  ),
+  limit: at(
+    "src/pages/<Page>.tsx",
+    "limitOf(item.<value>, {max, min, warn: {at, as}, action: {at, as}, direction}) in the grade columns · meterLimit(…) · progressLimit(…) on a Meter · ProgressBar over the field (ADR-343 — shown where something reads it)",
+    "— (read only: edited in the Data panel — no code reader)",
+    3,
+  ),
+  referenceMark: {
+    notInCode:
+      "ADR-343 Decision 8 — the running screen's 「참고」 mark switch on a value computed here: no code form",
+  },
+  limitPart: at(
+    "src/pages/<Page>.tsx",
+    "let <rows>Derived = {<key>: item => limitOf(item.<value>, {…}).level | .remaining | .ratio} (ADR-343 — never stored)",
+    "— (read only: edited in the Data panel — no code reader)",
+    3,
+  ),
   key: at("src/data/<collection>.ts", "<key>: <type>", "updateCollection", 3),
   type: at("src/data/<collection>.ts", "the TS type", "updateCollection", 3),
   format: at(

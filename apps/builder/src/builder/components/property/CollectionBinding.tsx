@@ -37,7 +37,9 @@ import React, {
   useCallback,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { Header, ListBoxSection } from "react-aria-components/ListBox";
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup";
 import { SelectValue } from "react-aria-components/Select";
 import type { DataField } from "../../../types/builder/data.types";
@@ -52,6 +54,8 @@ import {
 import type { CatalogWorkspace } from "../../catalogRuntime/workspace";
 import { catalogStaticItemCount } from "../../../../../../packages/shared/src/catalog/commands";
 import { cascaderTableOf } from "../../../../../../packages/shared/src/catalog/runtime/cascader";
+import { relatedCollectionsOf } from "../../../../../../packages/shared/src/collections/relatedCollections";
+import { catalogViewValueSources } from "../../catalogRuntime/viewValueSources";
 import { catalogMissingTargets } from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import {
   ActionIconButton,
@@ -272,7 +276,11 @@ function FieldMapSelect({
             key={field.id}
             id={field.id as string}
             label={field.key}
-            detail={field.type}
+            detail={
+              field.rollup || field.limitPart
+                ? `${field.type} · ${t("datatable.mark")}`
+                : field.type
+            }
           />
         ))}
       </PanelSelect>
@@ -407,9 +415,35 @@ function RowTemplateModeChoice({
   );
 }
 
+/** The data source select's 「관련 항목」 entry prefix (`related|<collection id>|<field id>`). */
+const RELATED_KEY = "related|";
+
 /** ADR-310 Phase 7 — the row display choice (its own chunk: a bound list's panel only). */
 const RowDisplayChoice = lazy(() => import("./RowDisplayChoice"));
 const TreeFieldsChoice = lazy(() => import("./TreeFieldsChoice"));
+
+/**
+ * ADR-343 Decision 2 — the collection of the item around the element (the nearest bound ancestor's,
+ * else the detail page's; `""` = none): the related lists the data source offers hang off it.
+ */
+function useOuterCollectionId(
+  workspace: CatalogWorkspace | null | undefined,
+  elementId: string | undefined,
+): string {
+  const subscribe = useCallback(
+    (notify: () => void) =>
+      workspace ? workspace.runtime.subscribeSteps(() => notify()) : () => {},
+    [workspace],
+  );
+  return useSyncExternalStore(subscribe, () => {
+    if (!workspace || !elementId) return "";
+    const position = workspace.positionOfRecord(elementId);
+    return position?.target.kind === "node"
+      ? (catalogViewValueSources(workspace.runtime.graph, position.target.id)
+          .outerCollectionId ?? "")
+      : "";
+  });
+}
 
 export const CollectionBinding = memo(function CollectionBinding({
   label,
@@ -493,6 +527,11 @@ export const CollectionBinding = memo(function CollectionBinding({
   );
   // Data Store에서 collection 목록 가져오기 (dataTable 단일 소스 — ADR-159 P4b)
   const collections = useCollections();
+  const outerCollectionId = useOuterCollectionId(workspace, elementId);
+  const related = useMemo(() => {
+    const outer = collections.find((dt) => dt.id === outerCollectionId);
+    return outer ? relatedCollectionsOf(collections, outer) : [];
+  }, [collections, outerCollectionId]);
 
   // 직접 prop 값 사용 (fully controlled)
   const source = value?.source || "";
@@ -515,9 +554,23 @@ export const CollectionBinding = memo(function CollectionBinding({
   // collection 선택 — 신규 기록은 source:"dataTable" 고정 (ADR-159 P4b) + collectionId (ADR-152)
   const handleNameChange = useCallback(
     (key: React.Key | null) => {
-      const target = collections.find((dt) => dt.id === key);
+      // (ADR-343 — a 「관련 항목」 entry is `related|<collection>|<reference field>`: the collection
+      //  connects with the condition 「that field = the item around the list」 in the same step.)
+      const link =
+        typeof key === "string" && key.startsWith(RELATED_KEY)
+          ? related.find(
+              (item) =>
+                `${RELATED_KEY}${item.collectionId}|${item.field.id}` === key,
+            )
+          : undefined;
+      const target = collections.find((dt) =>
+        link ? dt.id === link.collectionId : dt.id === key,
+      );
       if (!target) return;
       onChange({
+        ...(link
+          ? { related: { fieldId: link.field.id, rowFieldId: link.keyFieldId } }
+          : {}),
         source: "dataTable",
         collectionId: target.id,
         name: target.name,
@@ -544,6 +597,7 @@ export const CollectionBinding = memo(function CollectionBinding({
       value?.refreshInterval,
       onChange,
       rowTemplateMode,
+      related,
     ],
   );
 
@@ -635,14 +689,43 @@ export const CollectionBinding = memo(function CollectionBinding({
                 </SelectValue>
               }
             >
-              {nameOptions.map((option) => (
-                <PanelSelectItem
-                  key={option.value}
-                  id={option.value}
-                  label={option.label}
-                  detail={option.description}
-                />
-              ))}
+              {related.length > 0 ? (
+                <>
+                  <ListBoxSection className="react-aria-ListBoxSection">
+                    <Header>{t("propertiesPanel.bindingRelatedGroup")}</Header>
+                    {related.map((item) => (
+                      <PanelSelectItem
+                        key={`${item.collectionId}|${item.field.id}`}
+                        id={`${RELATED_KEY}${item.collectionId}|${item.field.id}`}
+                        label={item.name}
+                        detail={`${item.collectionName}.${item.field.key}`}
+                      />
+                    ))}
+                  </ListBoxSection>
+                  <ListBoxSection className="react-aria-ListBoxSection">
+                    <Header>
+                      {t("propertiesPanel.bindingCollectionsGroup")}
+                    </Header>
+                    {nameOptions.map((option) => (
+                      <PanelSelectItem
+                        key={option.value}
+                        id={option.value}
+                        label={option.label}
+                        detail={option.description}
+                      />
+                    ))}
+                  </ListBoxSection>
+                </>
+              ) : (
+                nameOptions.map((option) => (
+                  <PanelSelectItem
+                    key={option.value}
+                    id={option.value}
+                    label={option.label}
+                    detail={option.description}
+                  />
+                ))
+              )}
             </PanelSelect>
           ) : (
             <div className="binding-empty">

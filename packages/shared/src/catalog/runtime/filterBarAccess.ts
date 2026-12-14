@@ -9,6 +9,7 @@ import { catalogFilterMapItems } from "./filterScope";
 import {
   VIEW_COMPARISONS_BY_KIND,
   type ViewFieldKind,
+  isRelativeDateOp,
 } from "../../collections/view/comparison";
 import type {
   DataFieldId,
@@ -69,7 +70,7 @@ export function catalogFilterProbeValue(
           ? "2026-01-01"
           : "a";
   if (op === "between") return [one, one] as never;
-  if (op === "withinLast") return 1;
+  if (isRelativeDateOp(op)) return 1;
   if (op === "oneOf" || op === "containsAny" || op === "containsAll")
     return [one] as never;
   return one;
@@ -93,7 +94,7 @@ export function catalogFilterBarFieldOps(
       fields: [[...path]],
       op,
       ...(value !== undefined ? { value } : {}),
-      ...(op === "withinLast" ? { unit: "day" as const } : {}),
+      ...(isRelativeDateOp(op) ? { unit: "day" as const } : {}),
     };
     return takes({
       id: tree?.id ?? "filter-scope",

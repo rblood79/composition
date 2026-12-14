@@ -27,6 +27,7 @@ import { PropertySelect } from "../../../components/property/PropertySelect";
 import { Section } from "../../../components/panel/Section";
 import { findLinkedApi } from "../utils/collectionBadgeStatus";
 import { CollectionSaveSection } from "./CollectionSaveSection";
+import { CollectionPeriodsSection } from "./CollectionPeriodsSection";
 import {
   executionModeOf,
   executionPolicyOfChoice,
@@ -142,19 +143,21 @@ export function TableSettings({ table }: { table: DataTable }) {
 
   return (
     <>
-    <SettingsEditor
-      name={table.name}
-      useMockData={table.useMockData}
-      executionPolicy={table.executionPolicy}
-      endpoints={endpoints}
-      linkedEndpointId={findLinkedApi(table, endpoints)?.id ?? ""}
-      onNameChange={handleNameChange}
-      onUseMockDataChange={handleUseMockDataToggle}
-      onEndpointChange={handleEndpointChange}
-      onPolicyChange={handlePolicyChange}
-    />
-    {/* ADR-324 — 「모아서 저장」 (the document's `save` — one command with its rules · save bars). */}
-    <CollectionSaveSection table={table} endpoints={endpoints} />
+      <SettingsEditor
+        name={table.name}
+        useMockData={table.useMockData}
+        executionPolicy={table.executionPolicy}
+        endpoints={endpoints}
+        linkedEndpointId={findLinkedApi(table, endpoints)?.id ?? ""}
+        onNameChange={handleNameChange}
+        onUseMockDataChange={handleUseMockDataToggle}
+        onEndpointChange={handleEndpointChange}
+        onPolicyChange={handlePolicyChange}
+      />
+      {/* ADR-324 — 「모아서 저장」 (the document's `save` — one command with its rules · save bars). */}
+      <CollectionSaveSection table={table} endpoints={endpoints} />
+      {/* ADR-343 — the periods (start · end fields read as one span). */}
+      <CollectionPeriodsSection table={table} />
     </>
   );
 }
