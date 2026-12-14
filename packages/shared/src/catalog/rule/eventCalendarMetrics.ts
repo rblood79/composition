@@ -1,3 +1,4 @@
+import { resolveToken, type TokenRef } from "@composition/rendering";
 
 /** 월 셀과 일정 목록의 글자 행 높이. DOM과 Canvas가 같은 크기 단계를 읽는다. */
 export const EVENT_CALENDAR_METRICS = {
@@ -30,33 +31,51 @@ export const EVENT_CALENDAR_OFF_DAY_OPACITY = 0.25;
 export const EVENT_CALENDAR_HEAD_WEIGHT = 700;
 
 /**
- * 일정 목록 = GridList 의 행 · 구역 머리 (`GridList.css` — S2 ListView 행: 8 · 12 여백, 이름 위 설명,
- * 최소 40, 아래 선). 행 앞 표시 자리 (grid 첫 열, 글자 앞 8) 에 일정 색 점을 둔다. Canvas 가 같은
- * 값으로 그린다 (parity 테스트가 DOM 과 대조).
+ * 일정 목록 = GridList 의 행 · 구역 머리 (`GridList.css` — S2 ListView 행: `--spacing-sm` · `--spacing-md`
+ * 여백, 이름 위 설명, 최소 40, 아래 선). 행 앞 표시 자리 (grid 첫 열, 글자 앞 `--spacing-sm`) 에 일정 색
+ * 점을 둔다. DOM (inline) 과 Canvas 가 같은 값으로 그린다 (parity 테스트가 DOM 과 대조).
+ *
+ * ADR-345 2e: 그릴 때 설치된 토큰을 읽는다 — 한 벌 · 테마의 spacing · radius · 테두리 · 글자 단계가 목록에
+ * 닿는다 (전에는 숫자 표 — 머리 모서리 8 은 DOM `--radius-lg` (기본 10) 와 갈렸다). 머리의 줄 높이는
+ * 상속값 (문서 기본 행간 × 글자 — 호출자가 설치된 기본 행간을 준다). EventCalendar 는 코드가 모양을
+ * 정하는 type 이라 rule 교체는 막혀 있지만 공통 토큰은 닿아야 한다 (breakdown §7).
  */
-export const EVENT_CALENDAR_LIST = {
-  head: {
-    font: 16,
-    line: 24,
-    weight: 500,
-    padX: 16,
-    padY: 4,
-    border: 0.5,
-    radius: 8,
-  },
-  row: {
-    padX: 12,
-    padY: 8,
-    font: 14,
-    // GridListItem rule 의 글자 단계 (`{typography.text-sm}` — 14 · 행 18).
-    line: 18,
-    gap: 2,
-    minHeight: 40,
-    border: 1,
-  },
-  description: { font: 12, line: 16 },
-  dot: { size: 8, gap: 8 },
-} as const;
+export function eventCalendarList(baseLineHeight: number) {
+  const px = (ref: string): number => {
+    const value = Number(resolveToken(ref as TokenRef));
+    if (!Number.isFinite(value))
+      throw new Error(`eventCalendarList: no ${ref}`);
+    return value;
+  };
+  const headFont = px("{typography.text-base}");
+  return {
+    head: {
+      font: headFont,
+      line: headFont * baseLineHeight,
+      weight: 500,
+      padX: px("{spacing.lg}"),
+      padY: px("{spacing.xs}"),
+      border: px("{border.width.hairline}"),
+      radius: px("{radius.lg}"),
+    },
+    row: {
+      padX: px("{spacing.md}"),
+      padY: px("{spacing.sm}"),
+      // GridListItem rule 의 글자 단계 (`{typography.text-sm}`).
+      font: px("{typography.text-sm}"),
+      line: px("{typography.text-sm--line-height}"),
+      // (`GridList.css` `row-gap: 2px` · `min-height: 40px` · 아래 선 1px — 시트의 리터럴)
+      gap: 2,
+      minHeight: 40,
+      border: 1,
+    },
+    description: {
+      font: px("{typography.text-xs}"),
+      line: px("{typography.text-xs--line-height}"),
+    },
+    dot: { size: 8, gap: px("{spacing.sm}") },
+  };
+}
 
 /** 한 크기 단계의 격자 치수 — 두 consumer 가 이 함수 하나를 읽는다. */
 export function eventCalendarLayout(metrics: { font: number; line: number }) {

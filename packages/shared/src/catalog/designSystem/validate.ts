@@ -36,7 +36,6 @@ import { ruleConditionIssues } from "./conditionConsumers";
 import { replacementRefusal } from "./replacement";
 import { catalogSharedRootOwner } from "./sharedRoot";
 import { DEFAULT_DESIGN_SYSTEM_ID, SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
-import { DESIGN_SYSTEM_TOKENS_NOT_REACHING } from "./tokenDependencies";
 import type { DesignSystemTokens } from "./types";
 
 export type DesignSystemCheck =
@@ -823,16 +822,6 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
         DEFAULT_TOKENS.shadows[mode],
         (item) => typeof item === "string" && SHADOW_TEXT.test(item),
       );
-      // (V11 — a set's shadows do not reach the DOM yet: `DESIGN_SYSTEM_TOKENS_NOT_REACHING`)
-      if (
-        DESIGN_SYSTEM_TOKENS_NOT_REACHING.shadows &&
-        !sameJson(shadows[mode], DEFAULT_TOKENS.shadows[mode])
-      )
-        out.push({
-          check: "V11",
-          path: `tokens.shadows.${mode}`,
-          message: "a set's own shadows do not reach the DOM yet",
-        });
     }
   const devices = tokens.devices;
   if (devices !== undefined) {

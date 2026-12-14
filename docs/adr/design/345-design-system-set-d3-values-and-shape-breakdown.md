@@ -483,6 +483,22 @@ G2 의 후보 한 벌은 Phase 2 에 내장 두 번째 한 벌이 없으므로 *
 - **확인**: 새 테스트 shared 11 · builder 3 (2c 테스트를 실제 칸으로 바꾼 두 파일 합 15 통과), `codex:design-system` 128 + 85 (read gate count 그대로 — 기본 한 벌은 등록 표에서 읽는다), type-check (builder · publish · shared), shared 전체 실패 4 = 2c 와 같은 기존 실패, builder catalogRuntime · preview · i18n · themes 실패 3 = 기존 2 (`adr319PreviewCost` · `s2C1EnumValues`) + 부하 흔들림 1 (`adr315CellSelection` — 단독 4/4 통과), publish 22.
 - **LOW**: 세션 중에 이미 있는 테마로 바꿔 그 테마가 없는 한 벌을 가리키는 경우 (`setActiveTheme`) 는 안내 없이 기본 한 벌로 그린다 — 여는 경로만 안내한다. 고르는 화면 (Phase 3) 이 준비된 한 벌만 보이게 할 때 같이 본다.
 
+**2e 단계 분할 (2026-12-14 — 사용자 확정: 결정 4 권장 범위를 2e 로 당긴다)**: 사용자 결정 1 의 이관 대상 = Button 가족 (Button · ToggleButton · ToggleButtonGroup · ActionButton · ButtonGroup) · field 가족의 루트 (TextField · TextArea 한 묶음 · NumberField · SearchField) · Checkbox · Radio · Switch · Badge · Card · Tabs (TabList · Tab). Input · Label · FieldError 같은 공용 부품은 대상 밖 (여러 type 이 쓰는 시트라 root type 만). 규모: 수동 시트 선언 대상 약 450 (Button 123 · Checkbox 103 · Switch 75 · Radio 55 · Tab 41 …) — 추정 1.5 배를 넘고 sub-group 이 셋 이상이라 둘로 나눈다.
+
+| 단위 | 내용                                                                                                                                                                                                                   |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2e-1 | 그림자 snapshot · radius · 행간 a1 자리 · TabList 축 — 이관과 독립인 작은 항목 (아래 기록, 커밋 가능)                                                                                                                  |
+| 2e-2 | type 이관 — 기준선 덤프 (DOM computed style × 크기 · 변형 · 상태, Canvas 상자) 를 시트 편집 전에 먼저 뜬다. 이관 판정의 oracle 은 생성 CSS 바이트가 아니라 그려진 결과 (기본 한 벌의 생성 CSS 는 달라진다 — §8 결정 1) |
+
+**2e-1 기록 (2026-12-14 — 미커밋)**:
+
+- **그림자**: snapshot 이 한 벌의 그림자를 기본 한 벌 (S2 원본) 과 다른 키만 `--shadow-<key>` 로 모드별로 낸다 (정적 `preview-system.css` 가 기본 값의 자리, 테마 델타가 이기는 순서 그대로). 검증기 V11 (그림자) 과 `DESIGN_SYSTEM_TOKENS_NOT_REACHING.shadows` 를 지우고 대응표에 `shadows` 를 더했다 (`{shadow.md}` ↔ `--shadow-md`). live: 한 벌의 그림자를 등록 → 테마가 가리키면 Canvas `{shadow.md}` 가 한 벌 light · dark 값, Preview `runtime-theme-vars` 가 `--shadow-md` 두 줄을 내고 루트 computed 가 한 벌 값 — 기본으로 돌리면 정적 기본값 (줄 사라짐).
+- **radius · 행간 a1 (check 3 의 C9 · C10 · C12 · C15 · C16 · C26 · E1 · E2 · E13)**: part visual 의 `{radius.*}` · `{border.width.*}` 문자열은 라이브러리가 토큰 값으로 바꿔 그릴 때 읽는다 — GridList 구역 머리 (`{radius.lg}` · hairline), GridListItem 이미지 (`{radius.sm}`). 줄 높이 고정 1.5 (C9 · C12 · C16) 는 값을 빼고 상속에 맡긴다 (Canvas 의 상속 사슬이 설치된 기본 행간에서 끝난다). **C15 는 기본 테마에서 보이는 Canvas 변화** — 구역 머리 모서리 8 → 10 (DOM 은 `--radius-lg` 10). C10 (GridList 루트 8) 은 record 가 먼저 닿는 죽은 숫자라 그대로 (게이트 5 의 한 줄). E13: `EVENT_CALENDAR_LIST` 상수를 `eventCalendarList(baseLineHeight)` 함수로 — DOM · Canvas 가 그릴 때 설치된 토큰 (spacing · radius · 테두리 · 글자 단계) 을 읽는다. E1 · E2: `|| 2` 가 토큰 값 0 을 2 로 바꾸던 것을 유한성 판정으로. EventCalendar 의 browser parity 11 통과 (DOM 박스와 Canvas 도형 직접 대조).
+- **TabList · Tab 축 (a2)**: `TYPE_CONTAINER_VARIANT_AXES` 에 TabList (label-behavior · density · orientation) 와 Tab (label-behavior 추가) 를 등록하고 `manualBoxRules` 의 TabList 전체와 Tab 의 조건 셋 · 숨은 Text 부품을 지웠다. rule 의 `padding-inline` (Tab 라벨 숨김) 을 Canvas 컴파일러가 두 변으로 받는다. 기본 테마에서 값 동일 (덤프 대조: 정의 차이는 의도한 조건 순서뿐), 바뀌는 것은 터치 배율 (`scaledLengthRef` 가 Canvas 에도 닿는다) 과 한 벌의 spacing. live: Tabs 에 라벨 숨김 · 조밀 · 세로를 차례로 켜 Canvas 값이 전과 같다 (gap 24 · 16 · 0, 세로 마진 12 · 20, Tab 높이 32 · 48 · 최소 32, 가로 여백 6).
+- **게이트 5 (`adr345RuleReadGate`)**: 수동 상자의 spacing · radius 숫자 목록이 줄었다 (8 · 4 · TabList `20px` 세 줄 삭제).
+- **검사**: 새 테스트 12 (그림자 4 · 모서리 · 행간 · Tab 축 8) · shared 전체 실패 3 = 기존 (`adr344HelperDefinitions` ×2 · `adr336ScheduleBaseline`) · `codex:design-system` 통과 · builder type-check · G3 ratchet 새 실패 0 · tabsS2 parity 33 · EventCalendar parity 11 · 원복 RED 5 (그림자 미작성 · TabList 축 제거 · 머리 모서리 숫자 · 목록 상수 · padding-inline 미컴파일 — 전부 실패 후 복원 cmp 동일). 기준선 덤프 (`.agent/runs/adr345-phase1/e2` — 4 테마 × 라이브러리 light · dark · 수동 상자 · snapshot): 정의 차이는 위 의도한 세 곳 + Tab 축뿐.
+- **LOW**: `borderTokenPx` (Step · Timeline 표식) 의 값 0 입력은 한 벌이 thick 를 0 으로 줄 때만 생기고 지금 그런 한 벌이 없어 원복 행이 없다.
+
 ### Phase 3 — shadcn 계열 한 벌 · 입력 skill · 고르는 화면
 
 - 한 벌 데이터 `catalog/designSystem/shadcn/{tokens,rules}.ts` + 출처 fixture + 대조 게이트 (사용자 결정 4 · 5).

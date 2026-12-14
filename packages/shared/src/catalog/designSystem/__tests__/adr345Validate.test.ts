@@ -114,7 +114,7 @@ describe("ADR-345 validateDesignSystem", () => {
     expect(found).toContain(`V4 rules.${type}.textDecoration`);
   });
 
-  it("V8 · V2 · V11 — tokens out of range, a missing name, a set's own shadows", () => {
+  it("V8 · V2 — tokens out of range, a missing name (a set's own shadows pass — 2e)", () => {
     const tokens = json(TOKENS) as unknown as Record<string, any>;
     tokens.controlHeight.M = 0;
     tokens.typography.ratio = 3;
@@ -122,7 +122,6 @@ describe("ADR-345 validateDesignSystem", () => {
     tokens.shadows.light.md = "0 0 1px rgba(0, 0, 0, 0.5)";
     expect(checks(validateDesignSystem(definition({}, tokens))).sort()).toEqual(
       [
-        "V11 tokens.shadows.light",
         "V2 tokens.spacing.md",
         "V8 tokens.controlHeight.M",
         "V8 tokens.typography.ratio",

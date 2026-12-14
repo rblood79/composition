@@ -734,6 +734,28 @@ function compileDeclarations(
         visual.paddingBottom = b;
         visual.paddingLeft = l;
       }
+    } else if (key === "padding-inline" || key === "padding-block") {
+      // (ADR-345 2e: the logical pair — `start [end]` — as the two physical sides, a length ref kept:
+      //  S2 Tab `paddingX` for a hidden label, `padding-inline: scaled(6)`. RTL is not a target.)
+      const [start, end = start] = value.trim().split(/\s+/);
+      const side = (part: string | undefined) =>
+        part === undefined
+          ? undefined
+          : /^\{length\.[^{}]+\}$/.test(part)
+            ? lengthPx(part) !== undefined
+              ? part
+              : undefined
+            : lengthPx(part);
+      const first = side(start);
+      const second = side(end);
+      if (first !== undefined && second !== undefined) {
+        const [a, b] =
+          key === "padding-inline"
+            ? (["paddingLeft", "paddingRight"] as const)
+            : (["paddingTop", "paddingBottom"] as const);
+        visual[a] = first;
+        visual[b] = second;
+      }
     } else if (key === "padding-inline-start" || key === "padding-inline-end") {
       const px = lengthPx(value);
       if (px !== undefined)
@@ -1745,7 +1767,20 @@ const TYPE_CONTAINER_VARIANT_AXES: Readonly<
   Disclosure: { density: "density", quiet: "isQuiet" },
   // ADR-295 Phase 3c-3c ②c: S2 Tab height per density (32 · 48).
   Tabs: { orientation: "orientation" },
-  Tab: { density: "density", orientation: "orientation" },
+  // ADR-345 2e (G0 check 3 a2): the TabList's gap per label behavior × density and its vertical
+  //   margins, the Tab's hidden-label padding — the rule's blocks reach the Canvas (they were
+  //   restated as numbers in `manualBoxRules`, without the touch scale). `label-behavior` before
+  //   `orientation`: a vertical list's gap 0 is the later rule, as the manual conditionals were.
+  TabList: {
+    "label-behavior": "labelBehavior",
+    density: "density",
+    orientation: "orientation",
+  },
+  Tab: {
+    density: "density",
+    orientation: "orientation",
+    "label-behavior": "labelBehavior",
+  },
   // ADR-257 Phase 3: S2 Column `align` · Cell `align` · `showDivider`, and the Table's
   // `overflowMode` (carried to its Columns · Cells — `CATALOG_OVERFLOW_MODE_OWNERS`).
   Column: {

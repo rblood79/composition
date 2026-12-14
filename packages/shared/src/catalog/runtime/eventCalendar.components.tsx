@@ -47,14 +47,15 @@ import {
   eventCalendarScene,
   type EventCalendarScene,
 } from "./eventCalendarScene";
+import { installedBaseText } from "./themeMaps";
 import {
   EventCalendarTimeGrid,
   scheduleColorStyle,
 } from "./eventCalendarTimeGrid.components";
 import {
   EVENT_CALENDAR_CHIP as chip,
-  EVENT_CALENDAR_LIST as list,
   eventCalendarCellMin,
+  eventCalendarList,
 } from "../rule/eventCalendarMetrics";
 import {
   editScheduleTarget,
@@ -468,7 +469,8 @@ function EventList({
     ? scene.agenda.filter((day) => day.date === picked)
     : scene.agenda;
   // 목록은 GridList 의 행 · 구역 머리 모양 그대로다 (`GridList.css` · GridListItem rule) — 일정 색은
-  // 행 앞 표시 자리의 점, 시각은 설명 줄. Canvas 가 같은 값 (`EVENT_CALENDAR_LIST`) 으로 그린다.
+  // 행 앞 표시 자리의 점, 시각은 설명 줄. Canvas 가 같은 값 (`eventCalendarList` — 설치된 토큰) 으로 그린다.
+  const list = eventCalendarList(installedBaseText().lineHeight);
   const clipped: CSSProperties = { overflow: "hidden", whiteSpace: "nowrap" };
   const props = {
     "aria-label": picked ? scene.dayTitle(picked) : text.calendar,

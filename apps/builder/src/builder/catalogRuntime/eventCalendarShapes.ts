@@ -13,10 +13,11 @@ import type { EventCalendarSource } from "../../../../../packages/shared/src/cat
 import {
   EVENT_CALENDAR_CHIP as chip,
   EVENT_CALENDAR_HEAD_WEIGHT,
-  EVENT_CALENDAR_LIST as list,
   EVENT_CALENDAR_OFF_DAY_OPACITY,
   eventCalendarBlockText,
+  eventCalendarList,
 } from "../../../../../packages/shared/src/catalog/rule/eventCalendarMetrics";
+import { installedBaseText } from "../../../../../packages/shared/src/catalog/runtime/themeMaps";
 import { scheduleEventColor } from "../../../../../packages/shared/src/catalog/rule/eventCalendarColors";
 import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule/themeRadius";
 import type { CatalogRuleShapeInput } from "./rulePaint";
@@ -161,9 +162,14 @@ export function eventCalendarShapes(
         h: bar,
       });
   }
-  /** 일정 목록 — GridList 의 구역 머리 · 행 (`EVENT_CALENDAR_LIST`). */
+  /** 일정 목록 — GridList 의 구역 머리 · 행 (`eventCalendarList` — 설치된 토큰). */
   function drawAgenda(left: number, agendaWidth: number) {
-    const { head: title, row, description, dot: mark } = list;
+    const {
+      head: title,
+      row,
+      description,
+      dot: mark,
+    } = eventCalendarList(installedBaseText().lineHeight);
     // hairline 은 기기 픽셀에 맞춘다 (DPR 1 에서 1px — Preview 와 같다).
     const edge = snapBorderWidth(title.border);
     const titleHeight = title.line + 2 * (title.padY + edge);

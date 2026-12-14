@@ -38,7 +38,9 @@ import {
   colorTokenCssValue,
   darkColors,
   lightColors,
+  S2_DARK_SHADOWS,
   S2_DEVICE,
+  S2_LIGHT_SHADOWS,
   SPECTRUM_DEFAULT_LADDERS,
   s2ControlHeights,
   s2SizeTokens,
@@ -401,6 +403,15 @@ export function resolveThemeSnapshot(
   // ADR-345 Phase 1: rem at a 16px root — the same values `theme/shared-tokens.css` states.
   for (const [key, px] of Object.entries(spacing))
     both(`--spacing-${key}`, px === 0 ? "0" : `${px / 16}rem`);
+  // ADR-345 Phase 2 (2e): a set's own shadows. The static `preview-system.css` states the default set's
+  //   (S2) values, so only the keys a set changes are written — per mode, before the deltas (which win).
+  for (const [map, original, isDark] of [
+    [lightShadow, S2_LIGHT_SHADOWS, false],
+    [darkShadow, S2_DARK_SHADOWS, true],
+  ] as const)
+    for (const [key, value] of Object.entries(map))
+      if (value !== (original as Readonly<Record<string, string>>)[key])
+        put(`--shadow-${key}`, value, isDark);
 
   // ── 명시 델타 ──
   const explicitColorKeys = new Set<string>();

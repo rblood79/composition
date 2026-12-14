@@ -25,22 +25,36 @@ import {
 
 const base = SPECTRUM2_DESIGN_SYSTEM.tokens;
 /** Every sample key of the families moved off the default value. */
-const CANDIDATE_VALUES: Record<string, number> = {
+const CANDIDATE_VALUES: Record<string, number | string> = {
   spacing: 20,
   radius: 6,
   controlHeight: 40,
   iconSize: 24,
   typography: 15,
   borderWidth: 2,
+  shadows: "0 1px 2px rgba(0, 0, 0, 0.1)",
 };
 const candidateTokens: DesignSystemTokens = {
   ...base,
-  spacing: { ...base.spacing, md: CANDIDATE_VALUES.spacing! },
-  radius: { ...base.radius, md: CANDIDATE_VALUES.radius! },
-  controlHeight: { ...base.controlHeight, M: CANDIDATE_VALUES.controlHeight! },
-  iconSize: { ...base.iconSize, M: CANDIDATE_VALUES.iconSize! },
-  typography: { ...base.typography, base: CANDIDATE_VALUES.typography! },
-  borderWidth: { ...base.borderWidth, thin: CANDIDATE_VALUES.borderWidth! },
+  spacing: { ...base.spacing, md: CANDIDATE_VALUES.spacing as number },
+  radius: { ...base.radius, md: CANDIDATE_VALUES.radius as number },
+  controlHeight: {
+    ...base.controlHeight,
+    M: CANDIDATE_VALUES.controlHeight as number,
+  },
+  iconSize: { ...base.iconSize, M: CANDIDATE_VALUES.iconSize as number },
+  typography: {
+    ...base.typography,
+    base: CANDIDATE_VALUES.typography as number,
+  },
+  borderWidth: {
+    ...base.borderWidth,
+    thin: CANDIDATE_VALUES.borderWidth as number,
+  },
+  shadows: {
+    ...base.shadows,
+    light: { ...base.shadows.light, md: CANDIDATE_VALUES.shadows as string },
+  },
 };
 const CANDIDATE: ActiveDesignSystem = {
   ...SPECTRUM2_DESIGN_SYSTEM,
@@ -64,6 +78,9 @@ describe("ADR-345 token dependency table", () => {
     it(`${entry.family}: a candidate's value reaches the DOM variable and the Canvas token`, () => {
       const px = CANDIDATE_VALUES[entry.family]!;
       expect(px).toBeDefined();
+      const domValue = entry.sample.domValue as (
+        value: number | string,
+      ) => string;
       // (radius at the default preset `md` — factor 1)
       const theme = createThemeDefinition("t", "t", DEFAULT_THEME_PRESET);
       const snapshot = resolveThemeSnapshot(theme, {
@@ -75,7 +92,7 @@ describe("ADR-345 token dependency table", () => {
       );
       expect([entry.sample.domVar, dom?.value]).toEqual([
         entry.sample.domVar,
-        entry.sample.domValue(px),
+        domValue(px),
       ]);
       installThemeMaps(snapshot);
       expect([
@@ -93,7 +110,9 @@ describe("ADR-345 token dependency table", () => {
       baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY,
       designSystem: CANDIDATE,
     });
-    expect(snapshot.radius.md).toBe(Math.round(CANDIDATE_VALUES.radius! * 1.5));
+    expect(snapshot.radius.md).toBe(
+      Math.round((CANDIDATE_VALUES.radius as number) * 1.5),
+    );
   });
 
   it("the touch set starts from the set's typography base and steps", () => {

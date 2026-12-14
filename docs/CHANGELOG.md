@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-345 Phase 2 · 2e (1) — 한 벌의 그림자 · 모서리 · 행간 · 탭 간격이 두 화면에 닿는다] - 2026-12-14
+
+### Changed
+
+- **한 벌의 그림자가 Preview 에 닿는다 (ADR-345 Phase 2 · 2e)**: 한 벌이 자기 그림자 (`tokens.shadows`) 를 가지면 테마 snapshot 이 `--shadow-*` 를 모드별로 내고 (기본 한 벌과 다른 키만 — 정적 시트가 기본 값을 갖는다), Canvas 는 같은 값을 `{shadow.*}` 로 읽는다. 검증기가 한 벌의 그림자를 더는 거절하지 않는다 (V11 해제). 한 벌을 기본으로 돌리면 정적 기본값으로 돌아온다 (live: Preview 루트 `--shadow-md` 가 한 벌 값 ↔ 기본값).
+  - 위치: `runtime/resolveThemeSnapshot.ts` · `designSystem/{tokenDependencies,validate}.ts` · 회귀 `adr345ShadowReach.test.ts` · `adr345TokenDependencies.static.test.ts`
+
+### Fixed
+
+- **Canvas 가 DOM 이 읽는 모서리 · 행간 토큰을 그릴 때 읽는다**: GridList 구역 머리의 모서리 · 테두리 (`{radius.lg}` · `{border.width.hairline}`) 와 GridListItem 이미지 모서리 (`{radius.sm}`) 가 숫자 8 · 0.5 · 4 로 굳어 있어, 테마 Radius 배율이 DOM 에만 닿았고 기본 테마에서도 구역 머리 모서리가 DOM 10 · Canvas 8 이었다. 항목 · 구역 머리의 줄 높이 고정 1.5 는 상속 (`line-height: inherit`) 으로 — 테마 기본 행간 변경이 두 화면에 같이 닿는다. EventCalendar 목록 보기는 숫자 표 대신 설치된 토큰을 그릴 때 읽는다. Step · Timeline 표식 테두리의 `|| 2` 는 토큰 값 0 을 2 로 바꾸던 것을 고쳤다.
+- **TabList · Tab 의 간격 · 높이가 rule 한 곳을 읽는다**: Canvas 가 라벨 숨김 · 밀도 · 세로 방향의 간격 · 여백 · 최소 높이를 숫자로 다시 적고 있었다 (터치 배율을 놓침). 축을 등록해 rule 의 `containerVariants` 를 읽는다 — 값은 기본 테마에서 같고, 터치 기기와 한 벌의 spacing 변경이 Canvas 에도 닿는다.
+  - 위치: `document/{manualBoxRules,rulePartRules}.ts` (`padding-inline` 컴파일 추가) · `rule/eventCalendarMetrics.ts` `eventCalendarList` · `catalogRuntime/{eventCalendarShapes,ruleShapes}.ts` · 회귀 `adr345RadiusLineReach.test.ts`
+
 ## [ADR-345 Phase 2 진행 — 테마가 디자인 시스템 한 벌을 가리킨다 (contract 104)] - 2026-12-14
 
 ### Changed

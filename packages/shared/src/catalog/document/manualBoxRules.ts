@@ -161,7 +161,8 @@ const ownerTextParts = (
  * `TabsIndicator.css` `.react-aria-Tab .react-aria-Text.react-aria-Text` / `TagGroup.css`
  * `.react-aria-Tag .react-aria-Text.react-aria-Text` { font-size · font-weight · line-height:
  * inherit }: the item's label Text takes the item's own size font, not the Text rule's. A line
- * height the item rule does not declare is the root's inherited 1.5 (`:root { line-height: 1.5 }`).
+ * height the item rule does not declare stays inherited (no part value — the Canvas inherits up the
+ * chain to the installed base line height, as the DOM's `inherit` does; ADR-345 2e — was a fixed 1.5).
  */
 const itemLabelFontParts = (itemType: string): CompiledPartRule[] => {
   const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
@@ -185,7 +186,7 @@ const itemLabelFontParts = (itemType: string): CompiledPartRule[] => {
           layout: {},
           visual: {
             fontSize: fontOf(values.fontSize, fontSize),
-            lineHeight: lineHeight ? lineHeight / fontSize : 1.5,
+            ...(lineHeight ? { lineHeight: lineHeight / fontSize } : {}),
             ...(fontWeight !== undefined ? { fontWeight } : {}),
           },
         },
@@ -361,7 +362,10 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       },
       // `.react-aria-GridListHeader` (RAC `GridListHeader` — no Header sheet reaches it): across the
       // section's columns, `--text-base` 500, `padding: 4 16`, the overlay surface in a hairline
-      // border, radius 8 (line-height inherited from the Preview body, 1.5).
+      // border, `--radius-lg` (`GridList.css`). Its line height is inherited (no own value — the
+      // Canvas inherits up the chain to the installed base, as the DOM does). ADR-345 2e: the corner
+      // and the border are token values read when drawn, so a theme's Radius scale and border axis
+      // reach them (they were 8 · 0.5 fixed — the DOM's `--radius-lg` is 10 at the default preset).
       {
         childType: "Header",
         via: "GridListSection",
@@ -369,17 +373,14 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         visual: {
           fontSize: textFont("text-base"),
           fontWeight: 500,
-          lineHeight: 1.5,
           paddingX: space("lg"),
           paddingY: space("xs"),
-          radius: 8,
+          radius: "{radius.lg}",
           fill: "var(--bg-overlay)",
           color: "{color.neutral}",
           borderStyle: "solid",
           borderColor: "var(--border)",
-          borderWidth: Number(
-            resolveToken("{border.width.hairline}" as TokenRef),
-          ),
+          borderWidth: "{border.width.hairline}",
         } as CompiledPartRule["visual"],
       },
     ],
@@ -387,8 +388,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // 2026-10-13 (사용자 「listbox 를 RAC 레퍼런스 테마 기준으로」) — the ListBox rule's item
   // selectors (`rootSelectors["&:not(.react-aria-Popover *)"]`, the reference `ListBox.css`) over
   // the generated Header · Text sheets:
-  // - a section header: sticky, `--text-xs` 600, `padding: 4 16`, the overlay surface (line-height
-  //   inherited from the Preview body, 1.5) — no lines since 2026-11-22: S2's Divider after a section
+  // - a section header: sticky, `--text-xs` 600, `padding: 4 16`, the overlay surface (its line
+  //   height inherited — no own value) — no lines since 2026-11-22: S2's Divider after a section
   //   separates them (the ListBox rule's `.react-aria-Separator` place);
   // - the label: weight 500 in the item's color (`MANUAL_ITEM_LABEL_COLORS`); the label · description
   //   text steps the ListBoxItem rule's `sizeSelectors`, the description's color
@@ -409,7 +410,6 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
               visual: {
                 fontSize: textFont("text-xs"),
                 fontWeight: 600,
-                lineHeight: 1.5,
                 paddingX: space("lg"),
                 paddingY: space("xs"),
                 fill: "var(--bg-overlay)",
@@ -480,7 +480,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         {
           childType: "Image",
           layout: leading,
-          visual: { width: 32, height: 32, radius: 4 },
+          // (`GridList.css` `var(--radius-sm)` — a token value, read when drawn: ADR-345 2e)
+          visual: { width: 32, height: 32, radius: "{radius.sm}" },
         },
         { childType: "Icon", layout: leading, visual: {} },
         {
@@ -979,57 +980,17 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       },
     ],
   }),
-  // S2 Tabs: horizontal gaps depend on density and label behavior; vertical lists have no gap.
+  // S2 Tabs: the TabList's gaps (label behavior × density) and vertical margins are its rule's
+  // `containerVariants` — the Canvas reads them (ADR-345 2e).
   TabPanel: () => ({ layout: { flexGrow: "1" } }),
-  TabList: (): ManualBoxRule => ({
-    conditional: [
-      {
-        when: { labelBehavior: "hide", density: "regular" },
-        visual: { gap: space("xl") },
-      },
-      {
-        when: { labelBehavior: "hide", density: "compact" },
-        visual: { gap: space("lg") },
-      },
-      {
-        when: { orientation: "vertical" },
-        layout: {
-          flexDirection: "column",
-          marginLeft: `${space("md")}px`,
-          marginRight: "20px",
-        },
-        visual: { gap: 0 },
-      },
-    ],
-  }),
+  // (The vertical min height per density and the hidden-label padding are the Tab rule's
+  //  `containerVariants` — the Canvas reads them, ADR-345 2e.)
   Tab: (): ManualBoxRule => ({
     layout: { position: "relative" },
-    conditional: [
-      {
-        when: { orientation: "vertical", density: "compact" },
-        visual: { height: "auto", minHeight: 32 },
-      },
-      {
-        when: { orientation: "vertical", density: "regular" },
-        visual: { height: "auto", minHeight: 48 },
-      },
-      {
-        when: { labelBehavior: "hide" },
-        // (S2 `paddingX: { labelBehavior: { hide: size(6) } }` — the Tab rule's `label-behavior` block.)
-        visual: {
-          paddingLeft: scaledLengthRef(6),
-          paddingRight: scaledLengthRef(6),
-        },
-      },
-    ],
     parts: [
+      // (The hidden label — `> .react-aria-Text { display: none }` — is the rule's `label-behavior`
+      //  block, read with the axis: ADR-345 2e.)
       ...itemLabelFontParts("Tab"),
-      {
-        childType: "Text",
-        ownerProps: { labelBehavior: "hide" },
-        layout: { display: "none" },
-        visual: {},
-      },
       {
         childType: "SelectionIndicator",
         layout: {

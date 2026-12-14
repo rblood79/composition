@@ -271,6 +271,16 @@ function invalidBorder(input: CatalogRuleShapeInput, shapes: Shape[]): Shape[] {
 }
 
 /** Shapes for one rule-backed node (before conversion; exposed for shape-level checks). */
+
+/**
+ * A border width token in px. ADR-345 2e: a set's width of 0 is a width (`|| 2` turned it into 2 —
+ * the DOM wrote 0); only an unresolved token falls back.
+ */
+function borderTokenPx(ref: string, theme: "light" | "dark"): number {
+  const px = Number(resolveToken(ref as TokenRef, theme));
+  return Number.isFinite(px) ? px : 2;
+}
+
 export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
   const base = ruleShapes(input);
   if (input.node.props.catalogGanttListHeader) {
@@ -626,8 +636,7 @@ export function catalogStepChromeShapes(
       ...(colors.visualBorder
         ? {
             stroke: color(colors.visualBorder),
-            strokeWidth:
-              Number(resolveToken(STEP_VISUAL_BORDER as TokenRef, theme)) || 2,
+            strokeWidth: borderTokenPx(STEP_VISUAL_BORDER, theme),
           }
         : {}),
     } as Shape,
@@ -744,7 +753,7 @@ export function catalogTimelineChromeShapes(
       fill: color(colors.connector),
     } as Shape);
   const border = colors.markerBorder
-    ? Number(resolveToken(TIMELINE_MARKER_BORDER as TokenRef, theme)) || 2
+    ? borderTokenPx(TIMELINE_MARKER_BORDER, theme)
     : 0;
   // (A circle is a rounded box whose stroke is a border inside it — the DOM's `border-box` ring.)
   const radius = marker.width / 2;

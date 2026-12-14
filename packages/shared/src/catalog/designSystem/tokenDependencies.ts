@@ -13,18 +13,25 @@
  */
 import type { DesignSystemTokens } from "./types";
 
-export interface TokenDependency {
-  /** The `DesignSystemTokens` field. */
-  readonly family: keyof DesignSystemTokens;
-  /** A key of the family, its token ref, and how the two consumers write it. */
-  readonly sample: {
-    readonly key: string;
-    readonly ref: string;
-    /** The DOM variable (Preview · Publish root) and its value for a px `value`. */
-    readonly domVar: string;
-    readonly domValue: (px: number) => string;
-  };
+/** A key of a family, its token ref, and how the two consumers write it. */
+interface TokenSample<Value> {
+  readonly key: string;
+  readonly ref: string;
+  /** The DOM variable (Preview · Publish root) and its value for the token's `value`. */
+  readonly domVar: string;
+  readonly domValue: (value: Value) => string;
 }
+
+/** A family the snapshot writes as a length (px), or the shadow family (CSS text — ADR-345 2e). */
+export type TokenDependency =
+  | {
+      readonly family: Exclude<keyof DesignSystemTokens, "shadows">;
+      readonly sample: TokenSample<number>;
+    }
+  | {
+      readonly family: "shadows";
+      readonly sample: TokenSample<string>;
+    };
 
 export const DESIGN_SYSTEM_TOKEN_DEPENDENCIES: readonly TokenDependency[] = [
   {
@@ -82,6 +89,17 @@ export const DESIGN_SYSTEM_TOKEN_DEPENDENCIES: readonly TokenDependency[] = [
       domValue: (px) => `${px}px`,
     },
   },
+  {
+    // (the light map — the dark one is written beside it; only keys a set changes, the static sheet
+    //  holding the default set's)
+    family: "shadows",
+    sample: {
+      key: "md",
+      ref: "{shadow.md}",
+      domVar: "--shadow-md",
+      domValue: (text) => text,
+    },
+  },
 ];
 
 /**
@@ -91,8 +109,6 @@ export const DESIGN_SYSTEM_TOKEN_DEPENDENCIES: readonly TokenDependency[] = [
 export const DESIGN_SYSTEM_TOKENS_NOT_REACHING: Readonly<
   Partial<Record<keyof DesignSystemTokens, string>>
 > = {
-  shadows:
-    "DOM --shadow-* come from the static preview-system sheet (`var(--box-shadow-*, <S2 value>)`), not the snapshot (only a theme delta writes them) — Phase 2 writes the set's shadows",
   devices:
     "the touch set is read through the device tokens (`--catalog-token-scale` · touch font base); a set without one takes S2's (user decision 2, 2026-12-14) — Phase 2 checks a set's own touch values on both consumers",
 };

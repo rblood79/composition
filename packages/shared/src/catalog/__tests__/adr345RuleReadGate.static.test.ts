@@ -365,16 +365,12 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       found.push(`${node.name.text}: ${value.getText()} @${line}`);
     });
     expect(found.map((entry) => entry.replace(/ @\d+$/, ""))).toEqual([
-      // GridList root · section header corner — 8 (the DOM's `--radius-lg` 10 reaches the root
-      // record first: G0 live — both 10; the header is a G2 check).
-      "radius: 8",
+      // GridList root corner — 8, dead: the DOM's `--radius-lg` 10 reaches the root record first
+      // (G0 live — both 10). The section header and the item image read `{radius.lg}` · `{radius.sm}`
+      // when drawn (ADR-345 2e).
       "radius: 8",
       // GridListItem rowGap — `GridList.css` `2px` (a literal on both sides).
       'rowGap: "2px"',
-      // GridListItem > Image corner — `var(--radius-sm)` (radius follows the theme; Phase 1 keeps it).
-      "radius: 4",
-      // TabList vertical end margin — the rule's own `20px` literal.
-      'marginRight: "20px"',
       // Tab > SelectionIndicator — `9999px` on both sides.
       "radius: 9999",
       // Tag remove Button — a circle on its 18 box.
