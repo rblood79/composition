@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,10 +28,12 @@ describe("CSSGenerator fillStyle", () => {
   });
 
   it("Badge의 variant/fill/size 선택자는 generated CSS만 소유한다", () => {
-    const manualCss = readFileSync(
-      resolve(here, "../../../../shared/src/components/styles/Badge.css"),
-      "utf8",
-    );
+    // ADR-345 2e-2 — 수동 Badge.css 는 삭제됐다 (선택자 소유자는 생성 시트 하나).
+    expect(
+      existsSync(
+        resolve(here, "../../../../shared/src/components/styles/Badge.css"),
+      ),
+    ).toBe(false);
 
     const generatedCss = readFileSync(
       resolve(
@@ -42,9 +44,6 @@ describe("CSSGenerator fillStyle", () => {
     );
     const normalizedGeneratedCss = generatedCss.replace(/\s+/g, " ");
 
-    expect(manualCss).not.toMatch(
-      /\.react-aria-Badge\[data-(?:variant|fill-style|size)/,
-    );
     for (const { variant, boldBackground, subtleBackground, boldText, hue } of [
       {
         variant: "accent",
