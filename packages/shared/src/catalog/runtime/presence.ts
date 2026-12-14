@@ -212,7 +212,10 @@ import {
   catalogContainerLayerOf,
   catalogDerivesContainerLayer,
 } from "./containerLayer";
-import { MANUAL_ITEM_LABEL_COLORS } from "../document/manualBoxRules";
+import {
+  catalogTabIndicatorStyles,
+  MANUAL_ITEM_LABEL_COLORS,
+} from "../document/manualBoxRules";
 import { catalogBreadcrumbSeparatorIcon } from "../resolvers/resolveCatalogRuleCanvasBox";
 import {
   catalogListItemFlexShrink,
@@ -5637,16 +5640,20 @@ export function catalogSelectionIndicatorLayout(
   const spacing = node.derivedProps?._cardSpacing;
   if (typeof spacing === "number")
     return { insetTop: `${spacing}px`, insetLeft: `${spacing}px` };
-  return node.bindingId === "selectionindicator" &&
-    node.derivedProps?.orientation === "vertical"
-    ? {
-        width: "2px",
-        height: "100%",
-        insetLeft: "-12px",
-        insetRight: "auto",
-        insetTop: "0px",
-      }
-    : undefined;
+  if (
+    node.bindingId !== "selectionindicator" ||
+    node.derivedProps?.orientation !== "vertical"
+  )
+    return undefined;
+  // (The active Tab rule's bar — ADR-345 2e-2: `catalogTabIndicatorStyles`.)
+  const bar = catalogTabIndicatorStyles("vertical");
+  return {
+    ...(bar.width ? { width: bar.width } : {}),
+    ...(bar.height ? { height: bar.height } : {}),
+    ...(bar.left ? { insetLeft: bar.left } : {}),
+    insetRight: "auto",
+    ...(bar.top ? { insetTop: bar.top } : {}),
+  };
 }
 
 /**

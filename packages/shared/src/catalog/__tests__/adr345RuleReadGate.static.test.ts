@@ -371,8 +371,6 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "radius: 8",
       // GridListItem rowGap — `GridList.css` `2px` (a literal on both sides).
       'rowGap: "2px"',
-      // Tab > SelectionIndicator — `9999px` on both sides.
-      "radius: 9999",
       // Tag remove Button — a circle on its 18 box.
       "radius: 9",
     ]);

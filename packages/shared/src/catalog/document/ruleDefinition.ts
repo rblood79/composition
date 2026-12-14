@@ -201,6 +201,7 @@ const BOX_LAYOUT_KEYS: ReadonlySet<string> = new Set<LayoutField>([
   "contain",
   "containIntrinsicWidth",
   "display",
+  "flexGrow",
   "flexShrink",
   "flexDirection",
   "alignItems",

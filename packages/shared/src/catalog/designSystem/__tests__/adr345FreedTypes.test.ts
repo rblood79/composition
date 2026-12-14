@@ -6,6 +6,7 @@ import { setActiveDesignSystem } from "../active";
 import { designSystemComponentsCss, designSystemGeneratedSheets } from "../css";
 import {
   catalogButtonGroupGap,
+  catalogTabIndicatorStyles,
   manualBoxRule,
 } from "../../document/manualBoxRules";
 import { hydrateDesignSystem } from "../hydrate";
@@ -42,6 +43,11 @@ const FREED = [
   "RadioGroup",
   "Checkbox",
   "CheckboxGroup",
+  "Tab",
+  "Tabs",
+  "TabList",
+  "TabPanel",
+  "SelectionIndicator",
 ] as const;
 // (TextField · TextArea share a DOM root class — a set replaces them together, V9.)
 const WITH_PARTNERS = [...FREED, "TextArea"];
@@ -168,5 +174,38 @@ describe("ADR-345 2e-2 — freed types", () => {
     expect(part("RadioGroup", "Radio")).toEqual({ minHeight: 41 });
     expect(part("CheckboxGroup", "Checkbox")).toEqual({ minHeight: 43 });
     expect(part("Switch", "Label")?.fontSize).toBe("{typography.text-lg}");
+  });
+  it("the Canvas follows the set — the selected Tab's bar (thickness, vertical box, corner) comes from the active rules", () => {
+    type Selectors = Record<string, { styles: Record<string, string> }>;
+    const rootSelectors = (rule: unknown) =>
+      (rule as { structure: { composition: { rootSelectors: Selectors } } })
+        .structure.composition.rootSelectors;
+    const tab = json(table.Tab);
+    const list = json(table.TabList);
+    rootSelectors(list)[
+      '&[data-orientation="horizontal"] .react-aria-Tab .react-aria-SelectionIndicator'
+    ]!.styles.height = "5px";
+    rootSelectors(list)[
+      '&[data-orientation="vertical"] .react-aria-Tab .react-aria-SelectionIndicator'
+    ]!.styles.width = "6px";
+    rootSelectors(tab)["& .react-aria-SelectionIndicator"]!.styles[
+      "border-radius"
+    ] = "3px";
+    const result = hydrateDesignSystem({
+      id: "tab-bar-probe",
+      name: "Tab bar probe",
+      tokens: json(SPECTRUM2_DESIGN_SYSTEM.tokens),
+      rules: { Tab: tab, TabList: list },
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.rejections));
+    const bar = () =>
+      manualBoxRule("Tab")?.parts?.find(
+        (part) => part.childType === "SelectionIndicator",
+      )?.visual;
+    expect(bar()).toEqual({ width: "100%", height: 2, radius: 9999 });
+    expect(catalogTabIndicatorStyles("vertical").width).toBe("2px");
+    setActiveDesignSystem(result.set);
+    expect(bar()).toEqual({ width: "100%", height: 5, radius: 3 });
+    expect(catalogTabIndicatorStyles("vertical").width).toBe("6px");
   });
 });

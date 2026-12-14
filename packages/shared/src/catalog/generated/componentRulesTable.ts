@@ -2293,6 +2293,25 @@ const BADGE_OVERFLOW_MODE = {
   },
 } as const;
 
+/**
+ * S2 Tabs — the selected Tab's bar (`SelectionIndicator`): 2px along the Tab's edge, a vertical list's bar
+ * 12px before the Tab. One block, two readers: the Tab rule's `rootSelectors` (the base) and the TabList rule's
+ * (the orientation boxes) — the DOM's `.react-aria-Tab .react-aria-SelectionIndicator` — and the Canvas
+ * (`manualBoxRules` Tab · `catalogSelectionIndicatorLayout` read the same entries from the active rules, so a
+ * design system set that changes the bar changes both).
+ */
+const TAB_INDICATOR_BOX = {
+  base: {
+    position: "absolute",
+    "border-radius": "var(--radius-full)",
+    "pointer-events": "none",
+    transition:
+      "translate 200ms cubic-bezier(0.16, 1, 0.3, 1), width 200ms cubic-bezier(0.16, 1, 0.3, 1), height 200ms cubic-bezier(0.16, 1, 0.3, 1)",
+  },
+  horizontal: { left: "0px", bottom: "0px", width: "100%", height: "2px" },
+  vertical: { top: "0px", left: "-12px", width: "2px", height: "100%" },
+} as const;
+
 export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   ActionBar: ACTION_BAR_RULE,
   SelectBoxGroup: SELECT_BOX_GROUP_RULE,
@@ -13759,6 +13778,30 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "background 0.15s ease, border-color 0.15s ease, transform 0.15s ease",
             },
           },
+          // ADR-345 2e-2 — what `TabsIndicator.css` held for a catalog Tab (DOM; the Canvas reads the bar's
+          //   box from `TAB_INDICATOR_BOX` through the same entries). The selectors keep the sheet's specificity
+          //   class for class: `.react-aria-Tab .react-aria-SelectionIndicator`.
+          "& .react-aria-SelectionIndicator": {
+            styles: { ...TAB_INDICATOR_BOX.base },
+            forcedColors: {
+              "forced-color-adjust": "none",
+              background: "Highlight",
+            },
+            reducedMotion: { transition: "none" },
+          },
+          "&[data-disabled] .react-aria-SelectionIndicator": {
+            forcedColors: { background: "GrayText" },
+          },
+          // ADR-234 Phase 3c — the label Text takes the Tab's own font and color (`.react-aria-Text` declares
+          //   its own, which cuts the inheritance); the doubled class beats `.react-aria-Text[data-size]`.
+          "& .react-aria-Text.react-aria-Text": {
+            styles: {
+              "font-size": "inherit",
+              "font-weight": "inherit",
+              "line-height": "inherit",
+              color: "inherit",
+            },
+          },
         },
         delegation: [],
       },
@@ -13829,6 +13872,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
             },
           },
+        },
+        // ADR-345 2e-2 — the bar's box by the list's orientation (`TabsIndicator.css`: the TabList carries
+        //   `data-orientation`, a RAC Tab does not). The Canvas reads these entries (`catalogTabIndicatorStyles`).
+        rootSelectors: {
+          '&[data-orientation="horizontal"] .react-aria-Tab .react-aria-SelectionIndicator':
+            { styles: { ...TAB_INDICATOR_BOX.horizontal } },
+          '&[data-orientation="vertical"] .react-aria-Tab .react-aria-SelectionIndicator':
+            { styles: { ...TAB_INDICATOR_BOX.vertical } },
         },
         delegation: [],
       },

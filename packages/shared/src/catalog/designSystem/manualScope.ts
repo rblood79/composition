@@ -17,9 +17,13 @@
  * function, so the two cannot count differently.
  */
 
-/** `.react-aria-<Type>` followed by the non-catalog scope (a formatter may wrap the `:where()` list). */
+/**
+ * `.react-aria-<Type>` followed by the non-catalog scope (a formatter may wrap the `:where()` list). The scope
+ * is `:not([data-catalog-id])`, or `:not([data-catalog-id], [data-catalog-id] *)` when the part must also
+ * stay clear of a catalog node's descendants (the Tab family).
+ */
 const NON_CATALOG_SCOPED =
-  /\.react-aria-[A-Z][A-Za-z]+:where\(\s*:not\(\[data-catalog-id\]\)\s*\)/g;
+  /\.react-aria-[A-Z][A-Za-z]+:where\(\s*:not\(\[data-catalog-id\](?:\s*,\s*\[data-catalog-id\]\s*\*)?\s*\)\s*\)/g;
 
 export interface ContainerOwnedPart {
   /** The manual sheet, as `index.css` imports it. */

@@ -50,8 +50,34 @@ export interface ManualBoxRule {
   parts?: CompiledPartRule[];
 }
 
-/** `TabsIndicator.css` `.react-aria-Tab .react-aria-SelectionIndicator` thickness (every size). */
-const TAB_INDICATOR = 2;
+/**
+ * The selected Tab's bar (`SelectionIndicator`) as the active rules declare it — the Tab rule's
+ * `rootSelectors` entry `& .react-aria-SelectionIndicator` (base) and the TabList rule's
+ * `&[data-orientation="…"] .react-aria-Tab .react-aria-SelectionIndicator` (box by orientation), the block
+ * the DOM's stylesheet is generated from (ADR-345 2e-2: the Canvas reads it here, so a design system set
+ * that changes the bar changes both).
+ */
+export function catalogTabIndicatorStyles(
+  orientation: "horizontal" | "vertical",
+): Readonly<Record<string, string>> {
+  const table = activeComponentRulesTable() as Record<string, ComponentRule>;
+  const selectors = (type: string) =>
+    table[type]?.structure?.composition?.rootSelectors as
+      Record<string, { styles?: Record<string, string> }> | undefined;
+  return {
+    ...selectors("Tab")?.["& .react-aria-SelectionIndicator"]?.styles,
+    ...selectors("TabList")?.[
+      `&[data-orientation="${orientation}"] .react-aria-Tab .react-aria-SelectionIndicator`
+    ]?.styles,
+  };
+}
+/** A rule's CSS length in px: `12px`, or a `var(--radius-*)` step (the theme's value). */
+const cssLength = (value: string | undefined): number | undefined => {
+  const step = /^var\(--radius-([\w-]+)\)$/.exec(value ?? "");
+  if (step) return px(`{radius.${step[1]}}`);
+  const match = /^(-?\d+(?:\.\d+)?)px$/.exec(value ?? "");
+  return match ? Number(match[1]) : undefined;
+};
 /** `TagGroup.css` `.react-aria-Tag[data-allows-removing] { padding-right: var(--spacing-xs) }`. */
 const tagRemovePaddingRight = () => space("xs");
 
@@ -958,30 +984,35 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   }),
   // S2 Tabs: the TabList's gaps (label behavior × density) and vertical margins are its rule's
   // `containerVariants` — the Canvas reads them (ADR-345 2e).
-  TabPanel: () => ({ layout: { flexGrow: "1" } }),
-  // (The vertical min height per density and the hidden-label padding are the Tab rule's
-  //  `containerVariants` — the Canvas reads them, ADR-345 2e.)
-  Tab: (): ManualBoxRule => ({
-    layout: { position: "relative" },
-    parts: [
-      // (The hidden label — `> .react-aria-Text { display: none }` — is the rule's `label-behavior`
-      //  block, read with the axis: ADR-345 2e.)
-      ...itemLabelFontParts("Tab"),
-      {
-        childType: "SelectionIndicator",
-        layout: {
-          position: "absolute",
-          insetLeft: "0px",
-          insetBottom: "0px",
+  // (The TabPanel's `flex-grow: 1` and the Tab's `position: relative` are the rules' `containerStyles` —
+  //  the Canvas reads them, ADR-345 2e-2. The vertical min height per density and the hidden-label padding
+  //  are the Tab rule's `containerVariants`, ADR-345 2e.)
+  Tab: (): ManualBoxRule => {
+    const bar = catalogTabIndicatorStyles("horizontal");
+    const height = cssLength(bar.height);
+    const radius = cssLength(bar["border-radius"]);
+    return {
+      followsRule: true,
+      parts: [
+        // (The hidden label — `> .react-aria-Text { display: none }` — is the rule's `label-behavior`
+        //  block, read with the axis: ADR-345 2e.)
+        ...itemLabelFontParts("Tab"),
+        {
+          childType: "SelectionIndicator",
+          layout: {
+            ...(bar.position ? { position: bar.position } : {}),
+            ...(bar.left ? { insetLeft: bar.left } : {}),
+            ...(bar.bottom ? { insetBottom: bar.bottom } : {}),
+          },
+          visual: {
+            ...(bar.width ? { width: bar.width } : {}),
+            ...(height !== undefined ? { height } : {}),
+            ...(radius !== undefined ? { radius } : {}),
+          },
         },
-        visual: {
-          width: "100%",
-          height: TAB_INDICATOR,
-          radius: 9999,
-        },
-      },
-    ],
-  }),
+      ],
+    };
+  },
   // `TagGroup.css` `.react-aria-Tag > .react-aria-Icon[slot=icon]` (14px) and
   // `> .react-aria-Avatar[slot=avatar]` (16px, no shrink); the label gap is the Tag's flex gap
   // (catalog leading gap 4). The Preview marks the slots in a TagGroup and in a standalone Tag's
@@ -1183,7 +1214,8 @@ export const MANUAL_ITEM_LABEL_COLORS: Readonly<
     }
   >
 > = {
-  Tab: { selectedText: "{color.neutral}" },
+  // (A selected Tab's text color is the Tab rule's paint tree — `isSelected` — as in the DOM: ADR-345 2e-2.)
+  Tab: {},
   Tag: {},
   // The reference ListBox item's label · description inherit its color (the selected white), and so
   // does its icon (S2 `Menu.tsx` `icon` — `currentColor`); its check mark stays accent (`checkmark`).

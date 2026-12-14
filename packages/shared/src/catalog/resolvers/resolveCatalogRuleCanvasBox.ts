@@ -34,6 +34,9 @@ export const CATALOG_CANVAS_BOX_KEYS = [
   "flex",
   // A root that does not shrink in a flex parent (ProgressCircle — its DOM adapter's `flex-shrink: 0`).
   "flexShrink",
+  // A root that grows into its parent's free space (TabPanel — S2 `flexGrow: 1`; ADR-345 2e-2 moved it from
+  // the Canvas box rule table into the rule).
+  "flexGrow",
   "flexDirection",
   "flexWrap",
   "alignItems",
