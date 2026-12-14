@@ -123,34 +123,6 @@
       overflow: auto;
       background: var(--bg-inset);
     }
-
-    .color-picker-content {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-
-      .react-aria-ColorField {
-        width: 100%;
-
-        .react-aria-Input {
-          width: 100%;
-          padding: var(--spacing-sm) var(--spacing);
-          font-size: var(--text-sm);
-          font-family: var(--font-mono);
-          background: var(--bg-overlay);
-          border: 1px solid var(--border);
-          border-radius: var(--radius-sm);
-          color: var(--fg);
-          text-align: center;
-
-          &:focus {
-            outline: 2px solid var(--accent);
-            outline-offset: -2px;
-            border-color: var(--accent);
-          }
-        }
-      }
-    }
   }
 
   /* ===== Color Swatch Button ===== */

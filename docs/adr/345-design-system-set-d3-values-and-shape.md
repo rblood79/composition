@@ -33,6 +33,10 @@ Accepted — 2026-12-14 (사용자 `/execute-adr 345` 착수 요청 · 설계 �
 
   > 시험 한 벌을 등록 (`registerBuilderDesignSystem` — 검사 · 묶음 CSS · library) → 테마 칸 `designSystem` 으로 이름 → `setActiveTheme` 로 세션 안에서 바꾸고 Undo 로 돌리는 경로가 Canvas 와 Preview 에 같이 닿는다. 생성기는 Preview · Publish 번들에 없다 (`design-system-bundle-gate`). 교체 type 의 수동 CSS 선언을 rule 로 옮겼다 (Button 가족 · field 루트 · Checkbox · Radio · Switch · Badge · Tabs 가족 — 수동 시트는 `:where(:not([data-catalog-id]))` 범위만 칠한다) · Canvas 값 복사를 활성 rule 읽기로 바꿨다. G2 `adr345DesignSystemParity.browser.test.ts` 7 · 원복 RED 8행 반응 (반응 없던 2행은 단위 테스트가 막는다) · `gate:g3-ratchet` 새 실패 0 · live (Builder · Preview 비교 모드) 반경 · 높이 한 벌 전환과 Undo 에서 Canvas 와 Preview 가 같았다. 수리한 기존 결함: 교체 Button 이 `paddingY` 를 길이로 쓰면 library 가 만들어지지 않던 것 · rule `containerStyles.flexGrow` 를 Canvas 가 버리던 것 · 비활성 선택 Tab 글자색이 Canvas 에서만 달랐던 것. 판독 1회 (독립 reviewer — 머지를 막는 문제 0 · 수리가 없어 수리 검증은 해당 없음, 닫힘은 실행자 선언). 다음 Phase 3 (shadcn 계열 한 벌 · 입력 skill · 고르는 화면). 근거 [breakdown Phase 2 기록](design/345-design-system-set-d3-values-and-shape-breakdown.md).
 
+- **Phase 3 (G3) 닫힘 — 2026-12-15** (단위 3a ~ 3e · 커밋 대기):
+
+  > 첫 내장 한 벌 shadcn/ui (Vega · React Aria 기반 registry) 를 넣었다 — 출처 fixture (registry 원본 14 항목 · 갱신은 생성기 하나) 와 한 벌의 대조 게이트, 입력칸 (`Input`) 을 교체 가능하게 풀기 (유일한 근거였던 `ColorPicker.css` 의 죽은 규칙 삭제), 교체 type 12 (Button 가족 · Input · Badge · Card · Switch · Tab · TabList — Checkbox · Radio 는 토큰만으로 같다), Themes 패널 「스타일」 절 (내장 한 벌은 처음 쓸 때 등록 · 준비), skill `design-system` 과 skill 절차만으로 만든 3 type 표본. 색은 테마의 것 (사용자 결정 6) · 행간은 저장소 S2 값 · Tabs 의 pill 구조는 옮기지 않았다 (수용한 한계). 확인 — shared 한 벌 167 · builder 85 · browser G3 5 (Canvas = DOM = 출처) · 원복 RED 반응 (browser · 정적 · 호스트 · workspace — 행별 반응 위치는 breakdown) · `gate:g3-ratchet` 새 실패 0 · live (Builder 에서 Button · Badge · Card · Switch · TextField 등 Canvas = Preview, 한 벌 전환 · Undo · Redo · 다시 열기 · 다른 테마 활성화 · Components 페이지의 Canvas 값). live 와 판독에서 수리한 결함 5 (Switch 표시기 크기가 Preview 에 안 닿던 것 · 행간 계산 차이 · Switch 트랙 테두리 Canvas 만 상수 · 열 때 활성이 아닌 테마의 한 벌이 준비 안 되던 것 · Style 선택의 늦은 응답). 판독 1회 (독립 reviewer — 막는 문제 3, 모두 수리 · 수리 검증은 실행자) · 닫힘은 실행자 선언. 다음 Phase 4 (프로젝트에 저장되는 한 벌 — 결정 8 · 9). 근거 [breakdown Phase 3 기록](design/345-design-system-set-d3-values-and-shape-breakdown.md).
+
 ## Context
 
 ### 도메인
@@ -165,6 +169,8 @@ HIGH 가 없는 대안 (A · B) 이 있으므로 루프 조건 (전 대안 HIGH)
 ### 사용자 결정 9건 (`/execute-adr` 가 해당 Phase 에서 묻는다 — 권장안 병기)
 
 > **확정 (2026-12-14, Phase 2 착수 질문)**: 1 = 권장안 (교체 type 의 수동 선언만 rule 로, 생성기가 못 내는 것은 scope) · 2 = **생략 시 S2 터치 배율 적용** (권장안 아님 — 한 벌에 터치 벌이 없으면 S2 의 `scale` 1.25 · 글자 기준 17 을 쓴다. desktop 값을 그대로 쓰지 않는다) · 3 = 권장안 (static 색 overlay · 터치 media query 는 모든 한 벌이 공유).
+
+> **확정 (2026-12-15, Phase 3 착수 질문)**: 5 = 권장안 (registry JSON 스냅샷 fixture + 대조 게이트) · 기준 style = **Vega** — base 는 registry 의 `aria-vega` (React Aria 기반 — `radix-vega` 와 클래스는 같고 상태가 RAC 속성) · 6 = 권장안 (색 역할 파생은 모든 한 벌이 공유 — shadcn 한 벌은 모양만 바꾸고 대조 게이트는 색을 비교하지 않는다) · 7 = 권장안 (Themes 패널 「Style」 — accent · tone 위) · 결정 4 의 「field 가족」 에 입력칸 (`Input` type) 을 포함한다 (교체 불가 목록에서 풀고, 수동 선언은 rule 로 옮긴다).
 
 | #   | 결정                                                                                              | 권장                                                                                                           | Phase |
 | --- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | :---: |

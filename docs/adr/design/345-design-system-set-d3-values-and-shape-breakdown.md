@@ -481,7 +481,7 @@ G2 의 후보 한 벌은 Phase 2 에 내장 두 번째 한 벌이 없으므로 *
 - **원복 RED 8 행 (전부 실패 → 복원 cmp 동일)**: a 검증의 모양 확인 제거 · b 명령의 준비 확인 제거 (shared · builder 둘 다) · c `refused` 를 기본으로 그리지 않음 · d 옛 모양이 칸을 버림 · e 열기 대기 없음 · f 판정 거절 표시 없음 · g 라이브러리 저장이 준비 표시 안 함 · h 복제가 칸을 확인함.
 - **live (chrome-devtools-mcp, dev 5173 · Publish dev 5181)**: 새 프로젝트에 Button → 한 벌 (control M 40) 을 Builder 모듈로 등록 · 준비 (771 ms) → 모르는 id 의 `updateTheme` 은 `UNKNOWN_DESIGN_SYSTEM` → 실제 칸 설정으로 Canvas Button 32 → 40 · Undo 32 · Redo 40 → 비교 모드 Preview 도 40 (런타임 묶음 켜짐 · 정적 sheet 꺼짐), Undo 32 (런타임 묶음 없음 · 정적 켜짐) · Redo 40. 다시 열기 → 칸은 남고 (`live-2d`) 기본 한 벌 (32) 로 열리며 안내 toast 1 건, 색 수정 (tint red) 이 그대로 적용. 늦게 준비: 칸이 남은 프로젝트를 다시 열어 32 → 같은 한 벌을 등록 · 준비 → 테마 수정 없이 (revision 그대로) 40. Publish 에 같은 칸의 104 문서 → dark · red · Button 32 · 정적 묶음 · 경고 1 건. 콘솔 오류 0. 확인용 프로젝트는 대시보드에서 삭제.
 - **확인**: 새 테스트 shared 11 · builder 3 (2c 테스트를 실제 칸으로 바꾼 두 파일 합 15 통과), `codex:design-system` 128 + 85 (read gate count 그대로 — 기본 한 벌은 등록 표에서 읽는다), type-check (builder · publish · shared), shared 전체 실패 4 = 2c 와 같은 기존 실패, builder catalogRuntime · preview · i18n · themes 실패 3 = 기존 2 (`adr319PreviewCost` · `s2C1EnumValues`) + 부하 흔들림 1 (`adr315CellSelection` — 단독 4/4 통과), publish 22.
-- **LOW**: 세션 중에 이미 있는 테마로 바꿔 그 테마가 없는 한 벌을 가리키는 경우 (`setActiveTheme`) 는 안내 없이 기본 한 벌로 그린다 — 여는 경로만 안내한다. 고르는 화면 (Phase 3) 이 준비된 한 벌만 보이게 할 때 같이 본다.
+- **LOW**: 세션 중에 이미 있는 테마로 바꿔 그 테마가 없는 한 벌을 가리키는 경우 (`setActiveTheme`) 는 안내 없이 기본 한 벌로 그린다 — 여는 경로만 안내한다. 고르는 화면 (Phase 3) 이 준비된 한 벌만 보이게 할 때 같이 본다. → Phase 3 에서 패널의 테마 활성화 경로를 닫았다 (아래 Phase 3 기록 M-2).
 
 **2e 단계 분할 (2026-12-14 — 사용자 확정: 결정 4 권장 범위를 2e 로 당긴다)**: 사용자 결정 1 의 이관 대상 = Button 가족 (Button · ToggleButton · ToggleButtonGroup · ActionButton · ButtonGroup) · field 가족의 루트 (TextField · TextArea 한 묶음 · NumberField · SearchField) · Checkbox · Radio · Switch · Badge · Card · Tabs (TabList · Tab). Input · Label · FieldError 같은 공용 부품은 대상 밖 (여러 type 이 쓰는 시트라 root type 만). 규모: 수동 시트 선언 대상 약 450 (Button 123 · Checkbox 103 · Switch 75 · Radio 55 · Tab 41 …) — 추정 1.5 배를 넘고 sub-group 이 셋 이상이라 둘로 나눈다.
 
@@ -584,10 +584,69 @@ G2 의 후보 한 벌은 Phase 2 에 내장 두 번째 한 벌이 없으므로 *
 
 ### Phase 3 — shadcn 계열 한 벌 · 입력 skill · 고르는 화면
 
+**확정 (2026-12-15)**: 5 = registry 스냅샷 fixture + 대조 게이트 · 기준 = Vega (`aria-vega` base — React Aria 기반 registry 항목 존재를 확인했다) · 6 = 색 공유 · 7 = 「Style」 · `Input` 을 field 가족에 포함 (§8).
+
+**실행자 판정 — 단계 분할 (2026-12-15, 승인 범위 안의 구현 단위)**:
+
+| 단계 | 내용                                                                                                                                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3a   | 출처 fixture (registry 원본 JSON 그대로 + URL · 받은 날 · 갱신 생성기) · Tailwind 환산 표 · 추출기 (클래스 → px) · 대조 게이트 (한 벌이 없는 상태에서 RED)                                                                 |
+| 3b-0 | `Input` 을 교체 가능하게 — `ColorPicker.css` 의 중첩 `.react-aria-Input` 선언을 rule 로 옮기고 V1 목록에서 뺀다 (`adr345FreedTypes`)                                                                                       |
+| 3b   | 한 벌 `catalog/designSystem/shadcn/{tokens,rules}.ts` — 저장형 (`$length`, `json(TABLE)` 복사 금지). Button 을 등록 · Canvas · Preview 끝까지 먼저 닿게 한 뒤 field 가족 · Checkbox · Radio · Switch · Badge · Card · Tabs |
+| 3c   | skill `.claude/skills/design-system/SKILL.md` + 두 번째 표본 (skill 절차만으로 만든 작은 한 벌, type 3 개 이상) 검증                                                                                                       |
+| 3d   | Themes 패널 「Style」 축 · 준비된 한 벌만 보이게 · Components 페이지 다시 그리기                                                                                                                                           |
+| 3e   | G3 browser (`adr345ShadcnParity`) · 원복 RED · live (Builder · Preview 비교 모드) · 판독 1 · 닫기 문서                                                                                                                     |
+
+- shadcn variant (`default · outline · secondary · ghost · destructive · link`) · size (`xs · sm · default · lg`) 를 S2 이름 (`variant` × `fillStyle` · XS ~ XL) 에 옮기는 **대응표를 한 곳** (한 벌 데이터의 머리말 + skill) 에 적는다 — D2 는 바뀌지 않는다. 출처가 없는 칸 (XL 크기 · S2 에만 있는 variant) 은 「출처 없음」 분류 목록으로 게이트가 구분한다 (`componentRulesTable.static.test.ts` 의 의도적 리터럴 목록과 같은 방식).
+- 한 벌 데이터 · 출처 fixture 는 Builder 쪽에서만 등록한다 (검증기를 Preview · Publish 첫 chunk 에 넣지 않는다 — `design-system-bundle-gate` 재실행).
+
+**Phase 3 원 계획 (그대로 유지)**:
+
 - 한 벌 데이터 `catalog/designSystem/shadcn/{tokens,rules}.ts` + 출처 fixture + 대조 게이트 (사용자 결정 4 · 5).
 - 저장소 skill `.claude/skills/design-system/SKILL.md` (`.agents/skills` 심링크 · `INDEX.md`) — 절차: 원본 토큰 → 저장소 토큰 이름 대응표 → 모양 차이를 type 단위 rule 로 → `validateDesignSystem` → Components 페이지에서 `cross-check`. 금지: CSS · `:root` 토큰 직접 작성.
 - Themes 패널의 축 (사용자 결정 7) · Components 페이지 다시 그리기.
 - G3 의 「두 번째 표본」 = skill 절차만으로 만든 작은 한 벌 (type 3 개 이상) 이 검증기를 통과하는지.
+
+### Phase 3 기록 (2026-12-15)
+
+**한 일 (3a ~ 3e)**
+
+- **3a 출처 fixture**: `catalog/designSystem/shadcn/source/` — registry `aria-vega` 항목 14 (button · toggle · toggle-group · button-group · input · input-group · textarea · label · checkbox · radio-group · switch · badge · card · tabs) 원본 JSON 그대로 + `manifest.json` (URL · 받은 날 2026-12-14). 갱신은 `scripts/design-system/refresh-shadcn-source.mjs` 하나만 네트워크를 읽는다 (`.prettierignore` — 원본 보존). `tailwind.ts` 가 클래스를 px 로 읽는다 (`--spacing` 4 · `--radius` 0.625rem × 0.6 · 0.8 · 1 · 1.4 · 1.8 — docs/theming 에서 고정). 게이트 `adr345ShadcnSource.test.ts`.
+- **3b-0 `Input` 해제**: 교체 불가 목록의 유일한 근거는 `ColorPicker.css` 의 중첩 `.color-picker-content .react-aria-Input` 블록이었고 그 class 는 어느 TSX 에도 없다 (죽은 규칙 — 삭제). `replacement.ts` 에서 `Input` 을 뺐다.
+- **3b 한 벌** `shadcn/{tokens,rules,index}.ts` + `authoring.ts` (`derive` · `px` · `unpatchedLengthForms` — 기본 rule 복사 + 상대 길이가 굳으면 던짐). 교체 type 12 — Button · ToggleButton · ActionButton (크기 · 모서리 · 여백 · gap · 아이콘, 세로 여백은 `"center"`) · Input (TextArea 는 별칭으로 같이) · Badge · Card · Switch · Tab · TabList. Checkbox · Radio 는 토큰 (`control-sm-*` 4 · `height-sm` 16) 만으로 같다. 값 대조 게이트 `adr345ShadcnSet.test.ts` — 모든 크기가 출처와 비교되거나 `NOT_SOURCED` 목록 (XL · 출처 없는 크기) 에 있어야 한다.
+- **3c skill** `.claude/skills/design-system/SKILL.md` (+ `.agents` 심링크 · 두 INDEX) · 표본 `adr345SkillSample.test.ts` (skill 절차만으로 만든 3 type 한 벌 — 검증기 · 출력 · 대비 검사 통과).
+- **3d** Themes 패널 「스타일」 절 (`Design system` 선택 — 사용자 결정 7), host `useActiveDesignSystem` · `setActiveThemeDesignSystem`, 내장 한 벌은 처음 쓸 때 등록 · 준비 (`ensureBuiltInDesignSystem`) — 프로젝트를 열 때 테마가 가리키면 그때 준비하고 (`CatalogBuilderCore`), 패널에서 고르거나 다른 테마를 활성화할 때도 준비한다.
+- **3e G3 browser** `adr345ShadcnParity.browser.test.ts` 5 — 높이 · 모서리 · 여백 (Button XS ~ L · Toggle · Action · Badge · field 상자 · Card · Switch) Canvas = DOM = 출처, 기본 한 벌로 되돌리기 · 다시 열기, 묶음 CSS 가 사라짐, 터치 (× 1.25). 원복 RED — 반응한 행: 높이 토큰 · Badge 모서리 · Card 모서리 · Switch 선택자 · 트랙 테두리 (DOM · Canvas 노드 stroke) · 호스트 순번 · 호스트의 열 때 준비 호출 (생성 · Switch 선택자 · 판독 수리 3행) ; `control-m` 모서리 토큰 행은 브라우저 파일이 아니라 정적 대조가 막는다 (교체 type 이 `control-*` 를 읽지 않는다) ; 한 벌이 거절돼 suite 가 열리지 않는 행 (선택자 키 변경 · 일반 숫자 여백 · 등록 생략) 은 측정이 아니라 검증기 · `derive` 가 막는다.
+
+**수리한 결함 (live · 판독에서 나온 것)**
+
+- Switch 표시기 크기가 Preview 에 안 닿던 것 — `rootSelectors` 상수 (S2 치수) 가 sizes 와 이중이었다. 한 벌이 두 곳을 같이 쓴다.
+- 세로 여백을 Tailwind 행간 (20) 으로 계산해 TextField 가 Canvas 61 · DOM 63 으로 갈리던 것 — 저장소 행간은 S2 값 (`text-sm` 18) 이라 `paddingY: "center"` 로 한 벌이 계산하게 했다.
+- **판독 M-1**: Switch 트랙 테두리를 DOM 만 1px 로 바꾸고 Skia `switch_toggle` 은 상수 2 를 그리던 것 + L · XL 의 thumb 간격이 테두리 변경으로 1px 어긋나던 것 → rule `indicator.trackBorderWidth` (토큰) 하나를 Skia primitive (`catalogToggleIndicatorMetrics`) 와 생성 CSS 가 읽는다. 기본 한 벌 값은 `{border.width.thick}` (변화 0), 한 벌은 S · M 크기 선택자에만 건다. 게이트 `skiaPrimitives.switchTrackBorder.test.ts` · G3 · `adr345ShadcnSet.test.ts`.
+- **판독 M-2**: 프로젝트를 열 때 활성이 아닌 테마가 내장 한 벌을 가리키면, 그 테마를 활성화해도 준비가 안 돼 안내 없이 기본 한 벌로 그려지던 것 (Phase 2 기록 LOW 의 「세션 중 이미 있는 테마로 바꿔 그 테마가 없는 한 벌을 가리키는 경우」) → 테마를 적용하는 한 곳 (`workspace.applyTheme` — 모든 step · 활성화 · 삭제 뒤 활성 · Undo 가 지난다) 이 「테마가 가리키는 한 벌이 이 세션에 등록되지 않았다」 를 보고 `prepareDesignSystem` 옵션으로 준비한 뒤 테마를 다시 읽는다 (id 당 한 번 — `adr345ThemeActivatePrepare.test.tsx`, 원복 RED 반응. live: 새로 연 페이지에서 테마 B 활성화 Button 32 → 36).
+- **판독 M-3**: Style 선택이 준비를 기다리는 동안 다른 선택 · 다른 테마 활성화가 오면 늦은 응답이 덮어쓰던 것 → 요청 순번 + 선택 당시 활성 테마 확인 (`adr345ThemesHost.test.tsx`, 원복 RED 반응).
+
+**한 벌이 바꾸지 않는 것 (수용한 한계 — 사용자 결정 6 · D2 불변)**
+
+- 색 — shadcn 한 벌의 `accent` Button 은 테마의 accent 색이다 (Vega 의 무채색 primary 가 아니다). 대조 게이트는 색을 비교하지 않는다.
+- 행간 — 저장소의 글자 행간 식 (S2) 을 쓴다 (Tailwind `text-sm` 20 이 아니라 18).
+- **Tabs** — Vega 의 선택 탭은 「muted 트랙 안 채워진 pill」 이라 S2 의 밑줄 구조 (rule 슬롯) 와 달라 구조를 옮기지 않았다. Tab · TabList 의 모서리 · 가로 여백 · gap 만 출처 값이다 (G3 에는 Tab 측정이 없다 — 아래 LOW).
+- variant 의 칠 · focus ring (`ring-3`) · press 의 `translate-y-px` · 그림자 단 (`shadow-xs` 가 저장소 토큰에 대응 이름이 없다) · Card 의 `ring-1` — paint 는 한 벌의 범위가 아니다 (결정 6).
+- 출처에 없는 크기 (Button XL · Toggle XS · XL · Input XS · S · L · XL · Badge XS · S · L · XL · Card XS · L · XL · Switch L · XL) 는 이웃 크기에서 한 단 옮긴 값 (`NOT_SOURCED` 목록).
+
+**판독 (독립 reviewer 1회 + 수리 검증)**: 판독 1 — 머지를 막는 문제 3 (위 M-1 ~ M-3, 모두 재현 가능한 코드 경로) · 수리 뒤 원복 RED (browser · 정적 · 호스트 · workspace) + live 로 확인했다. 수리 검증 — 실행자가 수리 diff (M-1 ~ M-3) 를 좁은 범위로 다시 판독했다 (아래). 닫힘은 실행자 선언.
+
+**수리 검증 (실행자 · 독립 reviewer 에게 수리 diff 만 좁게 다시 맡김)**: 머지를 막는 문제 0. M-1 — 기본 한 벌의 Canvas · DOM 이 이전과 같고 (기본 `{border.width.thick}` = 2 — 오히려 Canvas 가 테마의 thick 을 따르게 됨) L · XL 은 기본 selector · thumb 간격 그대로, 새 키가 검증기 · 생성기 · `borderWidthLiteral` ratchet 을 깨지 않는다. M-2 — id 당 한 번 묻고 실패하면 다시 시도할 수 있으며 dispose 뒤 `refreshTheme` 는 호출되지 않고 옵션 없는 workspace 는 영향 0. M-3 — 순번은 같은 값 조기 반환 전에 올라간다.
+
+**LOW deferred · 확인하지 못한 것**
+
+- (수리 검증이 낸 기존 부채) `SWITCH_INDICATOR_SELECTORS` 의 thumb margin 이 `SWITCH_THUMB_INSET - 2` 로 박혀 있어 테마의 `thick` 이 2 가 아니면 DOM thumb 시작점이 Canvas 와 1px 어긋난다 (이 Phase 전부터 — 한 벌이 S · M 에서는 자기 margin 을 쓴다).
+- Tab · TabList 의 Canvas ↔ DOM 측정이 G3 에 없다 (Tab `paddingX` 8 일 때 SelectionIndicator 와 Canvas 표시선의 일치 — UNVERIFIED). live 에서 Tabs 상자 (390 × 52) 는 같았다.
+- Switch 트랙 높이는 px 리터럴 (14 · 18.4) 이라 터치에서 폭만 글자를 따라 커진다 (DOM 한정 비율 변화 — 결정 2 와 어긋날 수 있다. 터치는 Canvas 가 desktop 만이라 영향이 DOM 에 한정).
+- 준비에 실패하면 Style 선택은 `false` 만 돌려주고 사용자 안내가 없다.
+- Themes 패널의 Select 들이 페이지를 다시 연 직후 「—」 로 보이는 일이 있었다 (반경 · 글자 크기 · 줄 높이 · Style 모두 같이 — Style 만의 문제가 아니라 같은 `PanelSelect` 의 닫힌 항목이 열자마자 한동안 안 채워지는 것으로 보이며, 이 Phase 가 건드리지 않은 칸도 같다. 원인은 확인하지 못했다 — HEAD 대조는 하지 않았다).
+- `design-system-bundle-gate` 의 함수 목록에 `derive` · `unpatchedLengthForms` 같은 shadcn 정의 이름이 없다 (새는 곳은 없다 — Preview · Publish 의 생성기 · 검증기 · 한 벌 정의 import 0).
+- 기존 실패 (이 Phase 와 무관): `adr344HelperDefinitions` · `adr336ScheduleBaseline` (HEAD 의 table 에서도 같은 3 실패 — 다른 세션 몫) · `adr319PreviewCost` · `s2C1EnumValues` (설치된 react-aria 파일 `useColorAreaGradient.mjs` 가 없다 — 환경). 이 Phase 가 낮춘 목록: `adr297ManualStateRatchet` 의 `ColorPicker.css` 2 → 1 (죽은 입력칸 규칙을 지웠다).
 
 ### Phase 4 — 프로젝트에 저장되는 한 벌
 

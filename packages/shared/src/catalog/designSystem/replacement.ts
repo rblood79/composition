@@ -54,7 +54,6 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "Heading",
   "Icon",
   "Image",
-  "Input",
   "Label",
   "Link",
   "ListBox",

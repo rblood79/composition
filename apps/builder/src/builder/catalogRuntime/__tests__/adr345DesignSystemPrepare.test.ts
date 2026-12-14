@@ -367,3 +367,18 @@ describe("ADR-345 2c — a failed install is tried again", () => {
     workspace.dispose();
   });
 });
+
+describe("ADR-345 Phase 3 — the built-in shadcn set", () => {
+  it("is prepared once (checks · bundle CSS · library) and the default set and unknown ids are not built in", async () => {
+    const { ensureBuiltInDesignSystem } = await import("../designSystem");
+    expect(await ensureBuiltInDesignSystem(undefined)).toBeUndefined();
+    expect(await ensureBuiltInDesignSystem("spectrum2")).toBeUndefined();
+    expect(await ensureBuiltInDesignSystem("no-such-set")).toBeUndefined();
+    const set = await ensureBuiltInDesignSystem("shadcn");
+    expect(set?.id).toBe("shadcn");
+    expect(await ensureBuiltInDesignSystem("shadcn")).toBe(set);
+    expect(designSystemAvailability("shadcn")).toBe("prepared");
+    expect(designSystemBundleCss(set!)).toBeTypeOf("string"); // (the CSS text itself: G3 browser file — vitest drops raw CSS)
+    expect(preparedDesignSystemLibrary(set!)).toBeDefined();
+  }, 60_000);
+});

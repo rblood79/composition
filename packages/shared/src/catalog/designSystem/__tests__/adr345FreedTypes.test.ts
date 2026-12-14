@@ -48,6 +48,8 @@ const FREED = [
   "TabList",
   "TabPanel",
   "SelectionIndicator",
+  // 3b-0 — the input box (its one manual declaration, a dead nested block of `ColorPicker.css`, was deleted)
+  "Input",
 ] as const;
 // (TextField · TextArea share a DOM root class — a set replaces them together, V9.)
 const WITH_PARTNERS = [...FREED, "TextArea"];

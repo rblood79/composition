@@ -20,9 +20,9 @@ const STATE = /data-selected|data-focus-visible|data-focused|:focus/;
 const REMAINING: Readonly<Record<string, { count: number; reason: string }>> = {
   // ADR-305 Phase 5: Builder 전용 sheet (ActionList · Chat · Event 계열) 는 Preview 번들에서 빠졌다.
   "ColorPicker.css": {
-    count: 2,
+    count: 1,
     reason:
-      "portal 된 팝오버 안 입력칸 (rule 루트 아래 선택자로 못 잡는다) · Builder 색 버튼 (`.color-swatch-button`)",
+      "Builder 색 버튼 (`.color-swatch-button`) — 팝오버 안 입력칸 규칙은 어느 DOM 도 만들지 않는 죽은 선언이라 ADR-345 Phase 3 에서 지웠다",
   },
   "Table.css": {
     count: 9,

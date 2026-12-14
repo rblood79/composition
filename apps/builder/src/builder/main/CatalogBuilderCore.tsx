@@ -36,7 +36,10 @@ import {
   catalogBuilderThemeState,
   subscribeSystemColorScheme,
 } from "../catalogRuntime/builderTheme";
-import { builderDesignSystemSettled } from "../catalogRuntime/designSystem";
+import {
+  builderDesignSystemSettled,
+  ensureBuiltInDesignSystem,
+} from "../catalogRuntime/designSystem";
 import { catalogThemeDesignSystemId } from "../catalogRuntime/theme";
 import { onThemeLaddersLoaded } from "../../../../../packages/shared/src/catalog/runtime/themeLadders";
 import { onDesignSystemPrepared } from "../../../../../packages/shared/src/catalog/designSystem/library";
@@ -222,6 +225,8 @@ export function CatalogBuilderCore() {
       // ADR-345 (2d): a theme naming a set the Builder is preparing opens once it settles (its first
       //   frame is its own set); a set this Builder does not have opens with the default set.
       const themeDesignSystem = catalogThemeDesignSystemId(graph);
+      //   A built-in set (shadcn …) is registered and prepared here, on first use.
+      await ensureBuiltInDesignSystem(themeDesignSystem).catch(() => undefined);
       await builderDesignSystemSettled(themeDesignSystem);
       stage(75);
       // A route change meanwhile: nothing for this run (the cleanup already ran — audit L2).
@@ -245,6 +250,8 @@ export function CatalogBuilderCore() {
         textMeasure: catalogTextMeasure,
         locale: navigator.language,
         theme: catalogBuilderThemeState,
+        // ADR-345 Phase 3: a built-in set the theme names but this session has not used is prepared on demand.
+        prepareDesignSystem: ensureBuiltInDesignSystem,
         // (ADR-307 measurement: a harness build reads the fill task budget from storage.)
         ...(import.meta.env.VITE_COMPOSITION_HARNESS === "1" &&
         Number(localStorage.getItem("composition:fill-budget")) > 0

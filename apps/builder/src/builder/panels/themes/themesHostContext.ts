@@ -40,6 +40,16 @@ export interface ThemesHost {
   setActiveThemePalette(palette: AppliedThemePalette | null): boolean;
   setActiveThemePreset(patch: Partial<ThemePreset>): boolean;
   /**
+   * ADR-345 Phase 3 — the active theme's design system set (`spectrum2` = the default). Reads the
+   * theme's id; a missing or refused set shows as the default.
+   */
+  useActiveDesignSystem(): string;
+  /**
+   * Prepare the set (built-in sets register on first use) and name it in the active theme — one history
+   * step. Resolves `false` when nothing changed or the set could not be prepared.
+   */
+  setActiveThemeDesignSystem(id: string): Promise<boolean>;
+  /**
    * The active theme's accent — a tint preset or a custom color (`color.accent` hex, which replaces
    * the tint — ADR-302). Picking a preset drops the custom color; one history step either way.
    */

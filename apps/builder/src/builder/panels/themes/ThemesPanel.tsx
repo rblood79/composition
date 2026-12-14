@@ -25,6 +25,7 @@ import { hexToOklch, oklchToHex } from "../../../utils/theme/oklchToHex";
 import { PanelHeader } from "../../components/panel/PanelHeader";
 import { Section as PropertySection } from "../../components/panel/Section";
 import { PropertySelect } from "../../components/property/PropertySelect";
+import { BUILT_IN_DESIGN_SYSTEMS } from "../../catalogRuntime/designSystem";
 import { PanelContents } from "../../components/panel/PanelContents";
 import { ActionTooltipTrigger } from "../../components/ui/ActionTooltip";
 import { recommendTone } from "./recommendedTone";
@@ -276,6 +277,12 @@ const RADIUS_OPTIONS = [
   { value: "xl", label: "Extra large" },
 ];
 
+/** ADR-345 Phase 3 (user decision 7) — the design system sets a theme can name. */
+const STYLE_OPTIONS = BUILT_IN_DESIGN_SYSTEMS.map((set) => ({
+  value: set.id,
+  label: set.name,
+}));
+
 const BASE_FONT_SIZE_OPTIONS = [
   { value: "14", label: "14px (Small)" },
   { value: "16", label: "16px (Default)" },
@@ -304,6 +311,13 @@ function ThemesContent() {
   const toneHex = toneLadders[neutral]?.[NEUTRAL_SWATCH_STEP];
   const radiusScale = preset.radiusScale;
   const baseTypography = host.useBaseTypography();
+  const designSystem = host.useActiveDesignSystem();
+  const handleDesignSystemChange = useCallback(
+    (id: string) => {
+      void host.setActiveThemeDesignSystem(id);
+    },
+    [host],
+  );
 
   const isDark = darkMode === "dark";
 
@@ -431,6 +445,15 @@ function ThemesContent() {
       <PanelContents>
         {/* ADR-227 Phase 4 — 문서 테마 컬렉션 목록 (추가 = 활성 복제 · 활성 · 이름 · 삭제) */}
         <ThemeListSection />
+
+        <PropertySection title="Style" id="theme-style">
+          <PropertySelect
+            label="Design system"
+            value={designSystem}
+            onChange={handleDesignSystemChange}
+            options={STYLE_OPTIONS}
+          />
+        </PropertySection>
 
         <PropertySection title="Colors" id="theme-colors">
           {/* 프리셋은 필드 너비에 맞춰 배치하고 사용자 색은 행 끝 액션 칸 (28) — Font Family 옆 색 칸과 같은 자리

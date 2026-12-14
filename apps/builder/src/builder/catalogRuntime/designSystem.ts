@@ -185,6 +185,51 @@ export async function registerBuilderDesignSystem(
 }
 
 /**
+ * ADR-345 Phase 3 — the built-in sets (stored forms the repository ships). A built-in set is
+ * registered and prepared on first use — a project whose theme names it, a theme step that picks it —
+ * so a project on the default set pays nothing. The definitions load lazily (no first-chunk weight).
+ */
+const BUILT_IN: Readonly<
+  Record<string, () => Promise<Readonly<Record<string, unknown>>>>
+> = {
+  shadcn: async () =>
+    (
+      await import("../../../../../packages/shared/src/catalog/designSystem/shadcn")
+    ).SHADCN_DESIGN_SYSTEM as unknown as Readonly<Record<string, unknown>>,
+};
+
+/** The picker's list: id · name of the default set and of every built-in set (no definition is loaded). */
+export const BUILT_IN_DESIGN_SYSTEMS: readonly {
+  readonly id: string;
+  readonly name: string;
+}[] = [
+  { id: "spectrum2", name: "Spectrum 2" },
+  { id: "shadcn", name: "shadcn/ui" },
+];
+
+const builtInPreparing = new Map<string, Promise<ActiveDesignSystem>>();
+
+/**
+ * Register and prepare the built-in set `id` once; resolves to `undefined` for the default set and for an
+ * id that is not built in (a project-stored set arrives through its own path). Rejects when refused.
+ */
+export function ensureBuiltInDesignSystem(
+  id: string | undefined,
+): Promise<ActiveDesignSystem | undefined> {
+  const load = id === undefined ? undefined : BUILT_IN[id];
+  if (!id || !load) return Promise.resolve(undefined);
+  let running = builtInPreparing.get(id);
+  if (!running) {
+    running = load().then((definition) =>
+      registerBuilderDesignSystem(definition),
+    );
+    running.catch(() => builtInPreparing.delete(id));
+    builtInPreparing.set(id, running);
+  }
+  return running;
+}
+
+/**
  * ADR-345 (2d): wait for the set `id` names to settle (prepared · refused) when the Builder is
  * preparing it — a project opens after its theme's set is ready, so its first frame is its own set
  * (a refused or unknown id opens with the default set and a notice).

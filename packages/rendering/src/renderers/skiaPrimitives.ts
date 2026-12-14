@@ -1212,7 +1212,7 @@ const switchToggle: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     shapes.push({
       type: "border",
       target: "track",
-      borderWidth: 2,
+      borderWidth: size.indicator?.trackBorderWidth ?? 2,
       color: paint.borderColor ?? ("{color.border-hover}" as TokenRef),
       radius: trackRadius,
     });

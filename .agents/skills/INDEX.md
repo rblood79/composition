@@ -8,6 +8,7 @@ Codex에는 각 skill의 이름과 description이 제공됩니다. 이 파일은
 - [composition-patterns](composition-patterns/SKILL.md): catalog runtime 상태·레이아웃·렌더링 계약
 - [component-design](component-design/SKILL.md): 새 컴포넌트·기존 부품의 시각 설계·승인 시안 구현·S2 기능 적용
 - [cross-check](cross-check/SKILL.md): Canvas·Preview 시각 정합성
+- [design-system](design-system/SKILL.md): 디자인 시스템 한 벌 (ADR-345) 만들기 — 출처 fixture → 토큰 이름 → type 단위 rule → 검증기 → 대조
 - [react-aria](react-aria/SKILL.md): 설치된 RAC API
 - [react-spectrum](react-spectrum/SKILL.md): Spectrum Props 참조
 - [fix](fix/SKILL.md): 버그 원인 분석과 수리

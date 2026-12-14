@@ -1,0 +1,22 @@
+{
+  "base": "aria-vega",
+  "style": "vega",
+  "origin": "https://ui.shadcn.com/r/styles/aria-vega/{name}.json",
+  "fetchedAt": "2026-12-14",
+  "items": [
+    "badge",
+    "button",
+    "button-group",
+    "card",
+    "checkbox",
+    "input",
+    "input-group",
+    "label",
+    "radio-group",
+    "switch",
+    "tabs",
+    "textarea",
+    "toggle",
+    "toggle-group"
+  ]
+}

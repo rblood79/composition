@@ -121,6 +121,12 @@ export interface CatalogWorkspaceOptions {
    */
   theme?: (graph: CatalogGraph) => CatalogThemeState;
   /**
+   * ADR-345 Phase 3 — a theme names a design system set this session has not registered (a built-in set
+   * not used yet): the Builder prepares it and returns it, and the workspace draws the theme again. Asked
+   * once per id, from the one place a theme is applied (any step — a theme activated · removed · undone).
+   */
+  prepareDesignSystem?: (id: string) => Promise<unknown>;
+  /**
    * ADR-307: when a background fill task runs (`root.stagedLoad` roots only) — returns its cancel.
    * Default: an idle callback.
    */
@@ -336,11 +342,25 @@ export class CatalogWorkspace {
       },
     );
   }
+  private readonly designSystemsAsked = new Set<string>();
+  /** A theme naming a set this session does not have is drawn with the default set until it is prepared. */
+  private settleMissingDesignSystem(state: CatalogThemeState | undefined) {
+    const id = state?.designSystemMissing;
+    const prepare = this.options.prepareDesignSystem;
+    if (!id || !prepare || this.designSystemsAsked.has(id)) return;
+    this.designSystemsAsked.add(id);
+    void Promise.resolve(prepare(id))
+      .then((set) => {
+        if (set && !this.disposed) this.refreshTheme();
+      })
+      .catch(() => this.designSystemsAsked.delete(id));
+  }
   /** Install the graph's theme when it changed; true = the root must be rebuilt. */
   private applyTheme(): boolean {
     if (process.env.NODE_ENV === "development" && this.options.theme)
       docCounters.themeStateComputed += 1;
     const state = this.options.theme?.(this.runtime.graph);
+    this.settleMissingDesignSystem(state);
     if (!state || state.key === this.themeKey) return false;
     state.install();
     this.themeKey = state.key;

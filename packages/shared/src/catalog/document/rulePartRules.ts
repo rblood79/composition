@@ -1227,6 +1227,7 @@ type ToggleIndicatorMetrics = {
   thumbOffset?: number;
   thumbSizeSelected?: number;
   thumbOffsetSelected?: number;
+  trackBorderWidth?: number;
 };
 
 /**
@@ -1263,6 +1264,8 @@ export function catalogToggleIndicatorMetrics(
       ? font * indicator.trackWidthEm
       : indicator.trackWidth;
   if (trackWidth !== undefined) out.trackWidth = trackWidth;
+  const trackBorderWidth = length(indicator.trackBorderWidth);
+  if (trackBorderWidth !== undefined) out.trackBorderWidth = trackBorderWidth;
   if (trackHeight !== undefined && indicator.thumbInset !== undefined) {
     out.thumbSize = trackHeight - 2 * indicator.thumbInset;
     out.thumbOffset = indicator.thumbInset;

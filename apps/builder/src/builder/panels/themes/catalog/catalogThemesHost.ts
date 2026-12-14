@@ -28,11 +28,14 @@ import type {
 import {
   CATALOG_DEFAULT_THEME_PRESET,
   CATALOG_VIRTUAL_THEME_ID,
+  catalogThemeDesignSystemId,
   catalogThemeState,
   catalogThemesView,
   catalogRootTokens,
 } from "../../../catalogRuntime/theme";
 import { runCatalogCommand } from "../../../catalogRuntime/commandRunner";
+import { ensureBuiltInDesignSystem } from "../../../catalogRuntime/designSystem";
+import { DEFAULT_DESIGN_SYSTEM_ID } from "../../../../../../../packages/shared/src/catalog/designSystem/defaultId";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
 import {
   DEFAULT_BASE_TYPOGRAPHY,
@@ -96,6 +99,8 @@ export function createCatalogThemesHost(
       }),
     );
   const isVirtual = (id: string) => id === CATALOG_VIRTUAL_THEME_ID;
+  /** The Style select's latest pick (an earlier one still preparing is dropped when it settles). */
+  let designSystemRequest = 0;
   const run = (command: CatalogCommand): boolean => {
     const before = graph().revision;
     return runCatalogCommand(workspace, command) && graph().revision !== before;
@@ -201,6 +206,46 @@ export function createCatalogThemesHost(
         return { light: colors.light, dark: colors.dark, warnings };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- key 가 state 의 입력 전부를 담는다
       }, [key, loaded]);
+    },
+    useActiveDesignSystem() {
+      const subscribe = useCallback(
+        (notify: () => void) => workspace.runtime.subscribeSteps(notify),
+        [],
+      );
+      return useSyncExternalStore(
+        subscribe,
+        () => catalogThemeDesignSystemId(graph()) ?? DEFAULT_DESIGN_SYSTEM_ID,
+      );
+    },
+    async setActiveThemeDesignSystem(id) {
+      // (the latest pick wins: a set still preparing when another is picked is dropped, and a pick
+      //  writes the theme that was active when it was made)
+      const request = ++designSystemRequest;
+      const themeId = view().active;
+      const current =
+        catalogThemeDesignSystemId(graph()) ?? DEFAULT_DESIGN_SYSTEM_ID;
+      if (id === current) return false;
+      // (a built-in set is prepared before a theme may name it — the command refuses an unprepared one)
+      try {
+        await ensureBuiltInDesignSystem(id);
+      } catch {
+        return false;
+      }
+      const themes = view();
+      if (request !== designSystemRequest || themes.active !== themeId)
+        return false;
+      const active = themes.items[themes.active];
+      if (!active) return false;
+      const preset = { designSystem: id } as Partial<ThemePreset>;
+      if (isVirtual(active.id))
+        return run(
+          createTheme({
+            theme: newTheme(active.name, preset),
+            activate: true,
+            label: "Edit theme",
+          }),
+        );
+      return run(updateTheme({ id: active.id as EntryId<"theme">, preset }));
     },
     useActivePreset() {
       const themes = host.useThemes() as ThemesCollection;

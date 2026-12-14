@@ -360,6 +360,11 @@ export interface ComponentRuleSize {
     /** 선택된 Switch 의 그 간격. */
     thumbInsetSelected?: number;
     /**
+     * 선택 안 된 Switch track 의 테두리 굵기 (`{border.width.<k>}` 토큰). 생성 CSS 는 같은 값을 rule 의
+     * `rootSelectors` 에서 읽으므로 한 벌이 이 값을 바꾸면 두 곳을 같이 쓴다 (ADR-345 Phase 3).
+     */
+    trackBorderWidth?: number | string;
+    /**
      * ProgressCircle 선 굵기 (S2 `ProgressCircle.tsx` `strokeWidth` — `pxToRem` 고정, `--s2-scale`
      * 을 타지 않아 터치에서도 같다).
      */

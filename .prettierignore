@@ -6,3 +6,6 @@ packages/rendering/src/icons/lucideIconData.generated.ts
 # Adobe 공식 Agent Skill 스냅샷 — 원문 형식 보존. pnpm skills:adobe-refresh 로 갱신한다.
 .claude/skills/react-aria/references/
 .claude/skills/react-spectrum/references/
+
+# ADR-345 Phase 3 — the shadcn registry files, verbatim (refresh-shadcn-source.mjs writes them)
+packages/shared/src/catalog/designSystem/shadcn/source/items/

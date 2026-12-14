@@ -19,6 +19,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - 홈 Hero에서 Dots, Lines, Mesh를 선택하고 Strength를 0~100으로 조절할 수 있습니다. 모드·강도는 사용자 설정으로 저장되어 Dashboard와 Builder에도 적용됩니다. 세 화면의 배경은 같은 좌표 변형과 복원 계산을 사용합니다. Builder는 팬·줌과 정밀 편집 중에 기존 정적 격자를 유지합니다. 모션 감소 설정을 켜면 선택한 패턴이 움직이지 않습니다.
 
+## [ADR-345 Phase 3 닫힘 — shadcn/ui 한 벌과 Themes 「스타일」 선택] - 2026-12-15
+
+### Added
+
+- **첫 내장 디자인 시스템 한 벌 shadcn/ui (ADR-345 Phase 3)**: 테마 패널 「스타일」 에서 「Design system」 으로 고르면 Button 가족 · 입력칸 · Badge · Card · Switch · Tab 의 크기 · 모서리 · 여백 · 테두리가 shadcn/ui (Vega) 값으로 바뀌고 Canvas 와 Preview 가 같은 모양이다. 색은 그대로 테마의 accent · tone 이다. 다른 테마를 활성화하거나 프로젝트를 다시 열어도 그 한 벌이 따라온다 (처음 쓸 때 준비).
+  - 값의 출처는 shadcn registry 원본 파일을 저장소에 그대로 둔 fixture 이고, 한 벌이 그 값과 같은지 게이트 (`adr345ShadcnSet.test.ts`) 가 대조한다. fixture 갱신은 `scripts/design-system/refresh-shadcn-source.mjs` 하나.
+  - 새 한 벌을 만드는 절차는 skill `design-system` (출처 fixture → 토큰 이름 → type 단위 rule → 검증기 → Components 페이지 대조), 이 절차만으로 만든 3 type 표본이 검증기를 통과한다.
+  - 위치: `catalog/designSystem/shadcn/` · `catalog/designSystem/authoring.ts` · `catalogRuntime/designSystem.ts` (`ensureBuiltInDesignSystem`) · `panels/themes/` · 회귀 `adr345ShadcnParity.browser.test.ts` · `adr345ShadcnSet.test.ts` · `adr345ThemesHost.test.tsx`
+
+### Changed
+
+- 입력칸 (`Input`) 을 한 벌이 교체할 수 있게 했다 — 막고 있던 `ColorPicker.css` 의 쓰이지 않는 중첩 규칙을 지웠다 (화면 변화 없음).
+- Switch 의 트랙 테두리 굵기를 rule (`indicator.trackBorderWidth`) 이 정한다. 기본 한 벌은 그대로 (두꺼운 테두리 · 화면 변화 0), Canvas 와 생성 CSS 가 같은 값을 읽는다.
+
+### Fixed
+
+- **한 벌의 Switch 표시기 크기가 Preview 에 반영되지 않던 것**과 **테두리가 Canvas 와 Preview 에서 달랐던 것** (rule 의 크기 상수와 sizes 가 따로 있었다).
+- **내장 한 벌을 가리키는 테마를 새로 연 세션에서 활성화하면 한 벌이 적용되지 않던 것**, 그리고 한 벌 선택을 기다리는 동안 다른 선택이 오면 늦은 응답이 덮어쓰던 것.
+
 ## [ADR-345 Phase 2 닫힘 — 디자인 시스템 한 벌을 세션 안에서 바꾼다 · 수동 CSS 를 rule 로] - 2026-12-15
 
 ### Changed

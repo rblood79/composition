@@ -226,6 +226,8 @@ const RADIO_DOT = 4;
 const SWITCH_TRACK_EM = 26 / 14;
 const SWITCH_THUMB_INSET = 4;
 const SWITCH_THUMB_INSET_SELECTED = 3;
+// (S2's unselected track edge — the sheet's `border-width: var(--border-width-thick)`; a set may state another, ADR-345 Phase 3)
+const SWITCH_TRACK_BORDER = "{border.width.thick}";
 const togglePerSize = (
   make: (size: ToggleSize) => Record<string, Record<string, string>>,
 ): Record<string, { styles: Record<string, string> }> =>
@@ -13523,6 +13525,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           trackWidthEm: SWITCH_TRACK_EM,
           thumbInset: SWITCH_THUMB_INSET,
           thumbInsetSelected: SWITCH_THUMB_INSET_SELECTED,
+          trackBorderWidth: SWITCH_TRACK_BORDER,
         },
       },
       M: {
@@ -13538,6 +13541,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           trackWidthEm: SWITCH_TRACK_EM,
           thumbInset: SWITCH_THUMB_INSET,
           thumbInsetSelected: SWITCH_THUMB_INSET_SELECTED,
+          trackBorderWidth: SWITCH_TRACK_BORDER,
         },
       },
       L: {
@@ -13553,6 +13557,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           trackWidthEm: SWITCH_TRACK_EM,
           thumbInset: SWITCH_THUMB_INSET,
           thumbInsetSelected: SWITCH_THUMB_INSET_SELECTED,
+          trackBorderWidth: SWITCH_TRACK_BORDER,
         },
       },
       XL: {
@@ -13568,6 +13573,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           trackWidthEm: SWITCH_TRACK_EM,
           thumbInset: SWITCH_THUMB_INSET,
           thumbInsetSelected: SWITCH_THUMB_INSET_SELECTED,
+          trackBorderWidth: SWITCH_TRACK_BORDER,
         },
       },
     },
