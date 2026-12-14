@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogBoundRows } from "../dataBinding";
+import { catalogBoundRows, catalogMissingTargets } from "../dataBinding";
 import { isDerivedField } from "../../../collections/derivedField";
 import { catalogAggregateValue } from "../aggregateCell";
 
@@ -184,6 +184,85 @@ describe("ADR-343 Phase 4 — the nine folds over the related rows", () => {
       PARTS(ROWS, { status: "loading", useMockData: false, mockData: [] }),
     ];
     expect(cells(partial, "partCount")).toEqual([null, null, null]);
+  });
+});
+
+describe("ADR-343 Round 3 — related rows stay within the parent's bucket", () => {
+  const parentWith = (fn: string, extra = {}) =>
+    engines({
+      schema: [
+        ...ENGINE_FIELDS,
+        {
+          id: "r",
+          key: "fold",
+          type: fn === "count" ? "number" : "string",
+          rollup: rollup(fn, extra),
+        },
+      ],
+    });
+
+  it("preserves the outer OR and combines the whole group with the period", () => {
+    const where = {
+      id: "w",
+      op: "or",
+      items: ["ok", "bad"].map((value) => ({
+        id: value,
+        fields: [["data:field:p-status"]],
+        op: "equals",
+        value,
+      })),
+    };
+    const parts = PARTS(ROWS);
+    expect(cells([parentWith("count", { where }), parts], "fold")).toEqual([
+      2, 1, 0,
+    ]);
+    expect(
+      cells([parentWith("count", { where, period: "life" }), parts], "fold"),
+    ).toEqual([1, 0, 0]);
+  });
+
+  it.each(["min", "max"])(
+    "%s excludes values outside the choices and reports the omissions",
+    (fn) => {
+      const parent = parentWith(fn, { field: "p-status" });
+      const parts = PARTS([...ROWS, { id: "p4", engine: "e3", status: "bad" }]);
+      const choices = (values: string[]) => ({
+        ...parts,
+        schema: parts.schema.map((field) =>
+          field.id === "p-status"
+            ? {
+                ...field,
+                options: values.map((value) => ({ value, label: value })),
+              }
+            : field,
+        ),
+      });
+      const onlyOk = choices(["ok"]);
+      expect(cells([parent, onlyOk], "fold")).toEqual(["ok", "ok", null]);
+      expect(
+        catalogMissingTargets(parent as never, [parent, onlyOk] as never),
+      ).toMatchObject({ excludedOptions: 2 });
+      // A schema edit can change the choice set without changing either rows array.
+      expect(cells([parent, choices(["ok", "bad"])], "fold")).toEqual([
+        fn === "min" ? "ok" : "bad",
+        "ok",
+        "bad",
+      ]);
+    },
+  );
+
+  it("a successful empty response after loading counts zero, a partial response is blank", () => {
+    const parent = parentWith("count");
+    const parts = PARTS([], { useMockData: false, status: "loading" });
+    const ready = { ...parts, status: "success", runtimeData: [] };
+    expect(cells([parent, parts], "fold")).toEqual([null, null, null]);
+    expect(cells([parent, ready], "fold")).toEqual([0, 0, 0]);
+    expect(
+      cells(
+        [parent, { ...ready, referenceRows: { rows: [], partial: true } }],
+        "fold",
+      ),
+    ).toEqual([null, null, null]);
   });
 });
 

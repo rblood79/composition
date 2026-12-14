@@ -110,6 +110,7 @@ import type {
 } from "../catalog/document/types";
 import { isPropVar, isPropWhen } from "../catalog/document/valueType";
 import { resolveField } from "../collections/resolveBoundCollection";
+import { viewRunSchema } from "../collections/view/evaluate";
 import { ROW_TEMPLATE_BINDABLE_PROP_KEYS } from "../collections/rowTemplateBindableProps";
 import type { PropWrites } from "../catalog/document/types";
 import {
@@ -469,6 +470,7 @@ interface CollectionCode {
 }
 /** A collection whose endpoint carries its lists' one view (the session's `serverView`). */
 interface ServedView {
+  limits: ReturnType<typeof viewQueryLimits>;
   format: EndpointQuerySerialization;
   method: string;
   /** The view chain, sources first (trailing count-only views left out — not a request). */
@@ -1485,7 +1487,7 @@ class Generator {
       const from = out.length;
       out.line(`let ${code.name} = useAsyncList({`);
       out.in().line("async load({signal, cursor}) {").in();
-      if (served) this.writeRequest(out, code, served, url);
+      if (served) this.writeRequest(out, served, url);
       else {
         if (this.multiView.has(code.id))
           out.line(
@@ -1643,44 +1645,32 @@ class Generator {
       const [chain] = [...chains.values()];
       if (chain!.some((item) => item.query.groupBy || item.query.aggregates))
         continue;
-      this.served.set(code.id, {
+      const method = (endpoint!.method ?? "GET").toUpperCase();
+      const limits = viewQueryLimits(
         format,
-        method: (endpoint!.method ?? "GET").toUpperCase(),
-        chain: chain!,
-      });
+        {
+          queries: chain!.map((item) => item.query),
+          schema: viewRunSchema(code.collection?.schema),
+          periods: code.collection?.periods,
+        },
+        method,
+      );
+      // A local-only view must keep its filter over the derived items.
+      if (
+        limits.some(
+          (warning) => warning.code === "COMPUTED" || warning.code === "PERIOD",
+        )
+      )
+        continue;
+      this.served.set(code.id, { format, method, chain: chain!, limits });
     }
   }
 
   /** The view a served collection's request carries: parameters (`suffix`) or a JSON body. */
-  private writeRequest(
-    out: CodeWriter,
-    code: CollectionCode,
-    served: ServedView,
-    url: string,
-  ): void {
-    const collection = code.collection!;
+  private writeRequest(out: CodeWriter, served: ServedView, url: string): void {
     const queries = served.chain.map((item) => item.query);
-    const limits = viewQueryLimits(
-      served.format,
-      {
-        queries,
-        schema: collection.schema.flatMap((field) =>
-          field.id
-            ? [
-                {
-                  id: field.id,
-                  key: field.key,
-                  type: field.type,
-                  ...(field.formula ? { formula: field.formula } : {}),
-                },
-              ]
-            : [],
-        ),
-      },
-      served.method,
-    );
     const notSent = new Map<string, SerializationWarningCode>();
-    for (const warning of limits)
+    for (const warning of served.limits)
       if (warning.conditionId) notSent.set(warning.conditionId, warning.code);
     const owner = served.chain.at(-1)!;
     const view = this.views.get(owner.key)!;
@@ -2697,9 +2687,10 @@ class Generator {
       "item",
       this.doc.fieldKey(collectionId, reference.keyField),
     );
+    const where = rollup.where && this.rollupTerms(rollup.where, childId);
     const terms = [
       `${link} === ${parentKey}`,
-      rollup.where ? this.rollupTerms(rollup.where, childId) : undefined,
+      where && rollup.where?.op === "or" ? `(${where})` : where,
       rollup.period
         ? (() => {
             const period = this.periodOf(childId, rollup.period);
@@ -2734,7 +2725,8 @@ class Generator {
         let sorted: string;
         if (choices) {
           this.import(CODE_VIEW_HELPERS_MODULE, "byOrder");
-          sorted = `toSorted(byOrder(${literal(choices.map((choice) => choice.value))}))`;
+          const allowed = literal(choices.map((choice) => choice.value));
+          sorted = `filter(value => ${allowed}.includes(value)).toSorted(byOrder(${allowed}))`;
         } else {
           this.import(CODE_VIEW_HELPERS_MODULE, "compare");
           sorted = "toSorted(compare)";

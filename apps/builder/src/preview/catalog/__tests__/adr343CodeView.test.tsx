@@ -369,6 +369,40 @@ describe("ADR-343 Phase 6 — 관련 행 집계 필드", () => {
     h.view.unmount();
   });
 
+  it("다른 부모의 행은 OR 두 번째 조건을 만족해도 세지 않는다", async () => {
+    const where = {
+      id: "w",
+      op: "or",
+      items: ["ok", "bad"].map((value) => ({
+        id: value,
+        fields: [["data:field:f-mstatus"]],
+        op: "equals",
+        value,
+      })),
+    };
+    const engines = collection(
+      "engines",
+      "Engines",
+      [
+        ...(ENGINES.schema as never[]),
+        {
+          id: "f-n",
+          key: "n",
+          type: "number",
+          rollup: rollup({ fn: "count", where }),
+        },
+      ],
+      ENGINES.mockData as never,
+    );
+    const { h, code, bind } = await open([engines, MOUNTS]);
+    bind(h.ids[0] as NodeId, "engines");
+    await settle();
+    expect(code()).toContain(
+      "n: item => mounts.filter(child => child.engine === item.id && (child.status === 'ok' || child.status === 'bad')).length,",
+    );
+    h.view.unmount();
+  });
+
   it("기간이 있는 집계는 현재 유효한 행만 모은다", async () => {
     const mounts = collection(
       "mounts",
@@ -460,10 +494,10 @@ describe("ADR-343 Phase 6 — 집계의 순서와 계산 단계", () => {
     const out = code();
     const order = "['normal', 'warn', 'action', 'unknown', 'over']";
     expect(out).toContain(
-      `  worst: item => mounts.filter(child => child.engine === item.id).map(child => child.level).toSorted(byOrder(${order})).at(-1) ?? null,`,
+      `  worst: item => mounts.filter(child => child.engine === item.id).map(child => child.level).filter(value => ${order}.includes(value)).toSorted(byOrder(${order})).at(-1) ?? null,`,
     );
     expect(out).toContain(
-      `  best: item => mounts.filter(child => child.engine === item.id).map(child => child.level).toSorted(byOrder(${order}))[0] ?? null,`,
+      `  best: item => mounts.filter(child => child.engine === item.id).map(child => child.level).filter(value => ${order}.includes(value)).toSorted(byOrder(${order}))[0] ?? null,`,
     );
     // (A plain field keeps the plain comparison.)
     expect(out).toContain(

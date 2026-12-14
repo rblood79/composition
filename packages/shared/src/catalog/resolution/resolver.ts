@@ -2,7 +2,6 @@ import { presentWithGiven } from "./positions";
 import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
 
 import { GANTT_TASK_TEMPLATE } from "../document/ganttOrigins";
-import { fieldOptionLabelText } from "../document/fieldMeaningValues";
 import {
   EVENT_DAY_LIST_DEFINITION,
   EVENT_EDITOR_DEFINITION,
@@ -126,12 +125,10 @@ import {
 } from "../../collections/rowTemplateBindableProps";
 import { limitDerivedProps } from "../../collections/limitElements";
 import { rowDisplayValues } from "../../collections/rowDisplay";
-import { resolveField } from "../../collections/resolveBoundCollection";
 import {
   chartFieldMeaningProps,
   fieldsDeclareAggregateMeaning,
   fieldNumberFormatOf,
-  fieldOptionsOf,
   fieldVariantFor,
   isFieldVariantTarget,
   type FieldMeaningSource,
@@ -527,6 +524,7 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
    * (past the row cap — no rows, as a Table), `failed` (a page did not come · did not go on — no
    * rows), `loading` (the next pages are coming — the rows so far, marked), `incomplete` (an
    * answer with no total and no pages declared — the rows that came, marked as maybe part).
+   * ADR-343 — a failed batch gives every related list a `failed` notice.
    */
   readonly notice?: "refused" | "failed" | "loading" | "incomplete";
   /** ADR-284 — the binding's view result (absent = no view). */
@@ -4479,10 +4477,14 @@ export function resolveCatalogNode(
         const loading = skeletonContentLoading(node.id);
         if (loading !== undefined) props.isLoading = loading;
       } else {
+        const bound = nodeBinding
+          ? (keyedRows ?? rows!(nodeBinding, "items", node.id))
+          : undefined;
         const state = nodeBinding
-          ? (keyedRows ?? rows!(nodeBinding, "items", node.id))?.loadingState
+          ? bound?.loadingState
           : runsLoadingState(node, instancePath);
         if (state) props.loadingState = state;
+        if (bound?.notice === "failed") props.dataNotice = bound.notice;
       }
     }
     // S2 `disabledKeys` by a data field (부록 D.3 2단계, 2026-11-23): a bound collection's rows its
@@ -4646,6 +4648,7 @@ export function resolveCatalogNode(
               ...(ownedRowing?.rowStart ? ["id"] : []),
               // (The collection's load reaches the template root — the Table record.)
               ...(props.loadingState !== undefined ? ["loadingState"] : []),
+              ...(props.dataNotice === "failed" ? ["dataNotice"] : []),
               // (ADR-326 — a bound Cascader item is an item origin's instance: the row's level key
               //  — the collection's identity, not its value — reaches its CascaderItem record.)
               ...CASCADER_ROW_MARKS.filter((key) => props[key] !== undefined),
@@ -5512,6 +5515,8 @@ export function resolveCatalogNode(
         if (
           key in definition.accepts ||
           definition.mode === "composite" ||
+          // (ADR-343 — a related list's load notice is derived at runtime.)
+          (key === "dataNotice" && "loadingState" in definition.accepts) ||
           // (ADR-342 — the resolver's own mark: a tree row's load issue.)
           key === CATALOG_TREE_ISSUE_PROP ||
           // (ADR-315 Phase 5 — the resolver's own mark, no authored prop: a group's tree cell.)
@@ -5605,8 +5610,10 @@ export function resolveCatalogNode(
     if (templateType === "Skeleton") {
       const loading = skeletonContentLoading(template.id);
       if (loading !== undefined) props.isLoading = loading;
-    } else if (ownLoading && LOADING_STATE_TYPES.has(templateType))
+    } else if (ownLoading && LOADING_STATE_TYPES.has(templateType)) {
       props.loadingState = ownLoading;
+      if (ownRows?.notice === "failed") props.dataNotice = ownRows.notice;
+    }
     if (rowing?.records) {
       props.data = rowing.records.map(
         (record) => record.values,
@@ -6093,6 +6100,8 @@ export function resolveCatalogNode(
                   // component's instance set Orientation and its group stayed vertical).
                   ...Object.keys(root?.props ?? {}),
                   ...(rowing?.rowStart ? ["id"] : []),
+                  ...(ownLoading ? ["loadingState"] : []),
+                  ...(ownRows?.notice === "failed" ? ["dataNotice"] : []),
                   // (ADR-326 판독 h2 — a bound Cascader item in a project component: the row's level
                   //  key reaches its CascaderItem record, as an owned item's does.)
                   ...CASCADER_ROW_MARKS.filter(

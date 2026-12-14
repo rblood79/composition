@@ -45,7 +45,7 @@ import {
 import { sessionNow } from "../sessionClock";
 import { resolveScheduleTimeZone } from "../scheduleTimeZone";
 import { fieldReferenceOf } from "../fieldReference";
-import { fieldOptionSortOf } from "../fieldMeaning";
+import { fieldOptionSortOf, fieldOrderedAggregate } from "../fieldMeaning";
 import type { FieldOption } from "../../catalog/document/types";
 import { VIEW_SEARCH_CONDITION_ID, viewReadsShownCell } from "./cellReading";
 import { withComputedCells } from "../formula/compute";
@@ -75,6 +75,11 @@ export interface ViewRunField {
   encoding?: FieldEncoding;
   /** ADR-341 — a choice field's order (a sort · a group follow the choices, not the texts). */
   order?: { key: string; rank: (value: unknown) => number };
+  /** A choice aggregate ignores unlisted values even though a sort keeps them at the end. */
+  orderedAggregate?: (
+    fn: string,
+    values: readonly unknown[],
+  ) => ReturnType<typeof fieldOrderedAggregate>;
 }
 
 /** A referenced collection as the run reads it (the target of a reference field). */
@@ -87,6 +92,21 @@ export interface ViewRunCollection {
   partial?: boolean;
   /** ADR-343 — the collection's periods (a rollup's `period` over its rows names one). */
   periods?: readonly CollectionPeriod[];
+}
+
+/** The same rows may acquire a schema edit or transition from loading to complete. */
+export function sameViewCollection(
+  a: ViewRunCollection | undefined,
+  b: ViewRunCollection | undefined,
+): boolean {
+  return (
+    a === b ||
+    (a?.rows === b?.rows &&
+      a?.schema === b?.schema &&
+      a?.periods === b?.periods &&
+      a?.loaded === b?.loaded &&
+      a?.partial === b?.partial)
+  );
 }
 
 export interface ViewRunInput {
@@ -142,7 +162,13 @@ const runSchemas = new WeakMap<object, readonly ViewRunField[]>();
 /** A choice field's order for a sort (ADR-341 — none for a field without choices). */
 function orderOf(field: Parameters<typeof fieldOptionSortOf>[0]) {
   const order = fieldOptionSortOf(field);
-  return order ? { order } : {};
+  return order
+    ? {
+        order,
+        orderedAggregate: (fn: string, values: readonly unknown[]) =>
+          fieldOrderedAggregate(field, fn, values),
+      }
+    : {};
 }
 
 export function viewRunSchema(
@@ -522,7 +548,7 @@ export function readPeriodCondition(
   const now = input.now ?? sessionNow();
   const raw = condition.value;
   let window: { start: number; end: number } | undefined;
-  let asked: { value?: unknown; range?: readonly [unknown, unknown] } = {};
+  let asked: { value?: unknown; range?: readonly [unknown, unknown] };
   if (condition.op === "overlaps") {
     const list = Array.isArray(raw) ? raw : [raw, undefined];
     const read = list.map((cell) =>
@@ -926,17 +952,13 @@ const AGGREGATES_KEEPING_TYPE: ReadonlySet<ViewAggregate["fn"]> = new Set([
 ]);
 
 /** The least and the greatest of non-empty cells (`cellCompare`), or undefined for none. */
-function cellExtent(
-  cells: readonly unknown[],
-  order?: (a: unknown, b: unknown) => number,
-): [unknown, unknown] | undefined {
+function cellExtent(cells: readonly unknown[]): [unknown, unknown] | undefined {
   if (!cells.length) return undefined;
-  const compare = order ?? cellCompare;
   let low = cells[0];
   let high = cells[0];
   for (const cell of cells) {
-    if (compare(cell, low) < 0) low = cell;
-    if (compare(cell, high) > 0) high = cell;
+    if (cellCompare(cell, low) < 0) low = cell;
+    if (cellCompare(cell, high) > 0) high = cell;
   }
   return [low, high];
 }
@@ -953,8 +975,6 @@ export function viewAggregateOf(
   cellsOf: () => readonly unknown[],
   rowCount: number,
   sourceApplied = 0,
-  /** ADR-343 Phase 5 — a choice field's order (ADR-341): its least · most are by it, not by the text. */
-  order?: (a: unknown, b: unknown) => number,
 ): unknown {
   if (fn === "count") return rowCount;
   if (fn === "applied") return sourceApplied;
@@ -964,7 +984,7 @@ export function viewAggregateOf(
   const cells = all.filter((cell) => !viewValueIsEmpty(cell));
   if (fn === "valueCount") return cells.length;
   if (fn === "min" || fn === "max") {
-    const extent = cellExtent(cells, order);
+    const extent = cellExtent(cells);
     return extent ? extent[fn === "min" ? 0 : 1] : null;
   }
   if (fn === "extent") return cellExtent(cells) ?? null;

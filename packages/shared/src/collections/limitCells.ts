@@ -14,8 +14,9 @@ import type {
   CatalogFieldLimit,
   CatalogLimitValue,
 } from "../catalog/document/types";
+import { limitPaths } from "./derivedField";
 import { fieldReferenceOf } from "./fieldReference";
-import { formulaEngineSync } from "./formula/engine";
+import { formulaRuntimeSync } from "./formula/engine";
 import {
   computedCopyOf,
   hasFormula,
@@ -29,6 +30,7 @@ import {
   type LimitOutcome,
 } from "./limitLevel";
 import {
+  sameViewCollection,
   viewCellOf,
   viewTargetRowOf,
   type ViewRunCollection,
@@ -56,18 +58,54 @@ const cache = new WeakMap<
   readonly unknown[],
   {
     schema: readonly ViewRunField[];
-    targets: readonly (readonly unknown[] | undefined)[];
+    targets: readonly (ViewRunCollection | undefined)[];
     /** Whether the formula engine was loaded (a computed value reads empty before it is). */
     engine: boolean;
     rows: readonly unknown[];
   }
 >();
 
-/** The limit values a declaration names, in one list (the cache key reads their targets). */
-function limitValues(limit: CatalogFieldLimit): CatalogLimitValue[] {
-  return [limit.max, limit.min, limit.warn?.at, limit.action?.at].filter(
-    (value): value is CatalogLimitValue => value !== undefined,
+/**
+ * A part follows the parts its value and bounds read, regardless of column order. A formula
+ * between two parts needs a new formula pass over the preceding parts. Direct dependencies can
+ * share a single pass over the rows. The document check rejects cycles.
+ */
+function orderedLimitPasses(
+  plans: readonly LimitPlan[],
+  schema: readonly ViewRunField[],
+): LimitPlan[][] {
+  if (plans.length < 2) return [[...plans]];
+  const byId = new Map(plans.map((plan) => [plan.field.id, plan]));
+  const formulas = new Map(
+    schema.filter(hasFormula).map((field) => [field.id, field.formula]),
   );
+  const runtime = formulaRuntimeSync();
+  const passes: LimitPlan[][] = [];
+  const visited = new Map<string, number>();
+  // The first pass in which a consumer may read this field.
+  function visit(id: string): number {
+    const seen = visited.get(id);
+    if (seen !== undefined) return seen;
+    visited.set(id, 0);
+    const plan = byId.get(id);
+    let pass = 0;
+    if (plan) {
+      if (plan.value) pass = visit(plan.value.id);
+      if (plan.limit)
+        for (const path of limitPaths(plan.limit))
+          pass = Math.max(pass, visit(fieldId(path[0]!)));
+      (passes[pass] ??= []).push(plan);
+    } else {
+      const expression = formulas.get(id);
+      if (expression && runtime)
+        for (const root of runtime.rootsOf(runtime.engine, expression))
+          pass = Math.max(pass, visit(root) + (byId.has(root) ? 1 : 0));
+    }
+    visited.set(id, pass);
+    return pass;
+  }
+  for (const plan of plans) visit(plan.field.id);
+  return passes;
 }
 
 /** The target collections a schema's limit paths read (a path of two steps). */
@@ -79,8 +117,8 @@ function pathTargets(
   const seen = new Set<string>();
   const out: (ViewRunCollection | undefined)[] = [];
   for (const plan of plans)
-    for (const value of plan.limit ? limitValues(plan.limit) : []) {
-      if (typeof value === "number" || value.length !== 2) continue;
+    for (const value of plan.limit ? limitPaths(plan.limit) : []) {
+      if (value.length !== 2) continue;
       const reference = schema.find(
         (field) => field.id === fieldId(value[0]!),
       )?.reference;
@@ -131,8 +169,9 @@ export function limitReaderOf(
       if (at.length === 1) return viewCellOf(from, first);
       const reference = fieldReferenceOf(first);
       const key = viewCellOf(from, first);
-      if (!reference || key === undefined || key === null || key === "")
-        return undefined;
+      if (!reference) return undefined;
+      if (key === undefined || key === null || key === "")
+        return LIMIT_TARGET_GONE;
       const target = targets(reference.collectionId);
       // (A target not here yet · not whole: no row is 「gone」 — the cell is just not read.)
       if (!target || target.loaded === false || target.partial)
@@ -228,44 +267,42 @@ export function withLimitCells(
   });
   const loaded = pathTargets(schema, plans, targets);
   const held = cache.get(rows);
-  const targetRows = loaded.map((target) => target?.rows);
-  const engine = formulaEngineSync() !== undefined;
+  const engine = formulaRuntimeSync() !== undefined;
   if (
     held &&
     held.schema === schema &&
     held.engine === engine &&
-    held.targets.length === targetRows.length &&
-    held.targets.every((at, index) => at === targetRows[index])
+    held.targets.length === loaded.length &&
+    held.targets.every((child, at) => sameViewCollection(child, loaded[at]))
   )
     return held.rows;
-  // (A computed value · a computed limit field is read from the rows with their computed cells.)
-  const reads = schema.some(hasFormula)
-    ? withComputedCells(rows, schema)
-    : rows;
   const readOf = limitReaderOf(schema, targets);
-  const out = rows.map((row, at) => {
-    if (row === null || typeof row !== "object") return row;
-    const source = reads[at] ?? row;
-    const next: Record<string, unknown> = {
-      ...(row as Record<string, unknown>),
-    };
-    const outcomes = new Map<string, LimitReading | undefined>();
-    for (const plan of plans) {
-      const valueId = plan.value?.id;
-      if (!valueId || !plan.limit) {
-        next[plan.field.key] = null;
-        continue;
+  let out = rows;
+  for (const pass of orderedLimitPasses(plans, schema)) {
+    const reads = withComputedCells(out, schema);
+    out = reads.map((row) => {
+      if (row === null || typeof row !== "object") return row;
+      const next: Record<string, unknown> = {
+        ...(row as Record<string, unknown>),
+      };
+      const outcomes = new Map<string, LimitReading | undefined>();
+      for (const plan of pass) {
+        const valueId = plan.value?.id;
+        if (!valueId || !plan.limit) {
+          next[plan.field.key] = null;
+          continue;
+        }
+        if (!outcomes.has(valueId))
+          outcomes.set(valueId, readOf(next, plan.value!));
+        const read = outcomes.get(valueId);
+        next[plan.field.key] = read
+          ? limitPartOf(read.outcome, plan.field.limitPart!.part)
+          : null;
       }
-      if (!outcomes.has(valueId))
-        outcomes.set(valueId, readOf(source, plan.value!));
-      const read = outcomes.get(valueId);
-      next[plan.field.key] = read
-        ? limitPartOf(read.outcome, plan.field.limitPart!.part)
-        : null;
-    }
-    return computedCopyOf(row, next);
-  });
-  cache.set(rows, { schema, targets: targetRows, engine, rows: out });
+      return computedCopyOf(row, next);
+    });
+  }
+  cache.set(rows, { schema, targets: loaded, engine, rows: out });
   return out;
 }
 

@@ -78,6 +78,7 @@ import {
 } from "../../collections/limitCells";
 import {
   hasRollupFields,
+  rollupExcludedOptions,
   withRollupCells,
 } from "../../collections/rollupCells";
 import { catalogFilterItemsResolved } from "./filterRelativeDates";
@@ -362,11 +363,7 @@ function rollupCellsTable(
     schema,
     // (ADR-343 Phase 5 — a rollup over a child's grade · remaining · ratio reads the child's rows
     //  with their limit cells.)
-    viewRunReferences(sources, (rows, childSchema, targets) =>
-      hasLimitParts(childSchema)
-        ? withLimitCells(rows, childSchema, targets)
-        : rows,
-    ),
+    viewRunReferences(sources, withLimitCells),
     // (A collection an API fills keeps the value the server gave on a row; converted sample rows
     //  recompute — ADR-343 Decision 8 "API 값은 실행 화면도".)
     {
@@ -399,7 +396,7 @@ function limitCellsTable(
   const rows = withLimitCells(
     snapshot.data,
     schema,
-    viewRunReferences(sources),
+    viewRunReferences(sources, withLimitCells),
   );
   return {
     ...table,
@@ -416,13 +413,27 @@ function limitCellsTable(
 export function catalogMissingTargets(
   table: CollectionDataSource,
   sources: readonly CollectionDataSource[],
-): { pages: number; targets: number; options: number } {
-  const read = referenceCellsTable(table, sources)?.read;
+): {
+  pages: number;
+  targets: number;
+  options: number;
+  excludedOptions: number;
+} {
+  const referenced = referenceCellsTable(table, sources);
+  const read = referenced?.read;
+  const ordered = viewRunSchema(table.schema).some(
+    ({ rollup }) => rollup?.fn === "min" || rollup?.fn === "max",
+  );
+  const rolled =
+    ordered && rollupCellsTable(referenced?.table ?? table, sources);
   // (ADR-341 사용자 결정 8 — the stored values outside their choices, the same count the lists hold.)
   const plan = rowDisplayPlan(table.schema, (id) =>
     sources.find((source) => source.id === id),
   );
   return {
+    excludedOptions: rolled
+      ? rollupExcludedOptions(resolveCollectionSnapshot(rolled).data)
+      : 0,
     pages: read?.missingPages ?? 0,
     targets: read?.missingTargets ?? 0,
     options: plan
@@ -847,7 +858,10 @@ export function catalogBoundRows(
   //  ProgressBar bound to a value field reads its floor · ceiling · grade from the row.)
   const limitSchema = viewRunSchema(table.schema);
   if (shown && limitSchema.some((field) => field.limit)) {
-    const limitRead = limitReaderOf(limitSchema, viewRunReferences(sources));
+    const limitRead = limitReaderOf(
+      limitSchema,
+      viewRunReferences(sources, withLimitCells),
+    );
     const markLimits = (rows: readonly CatalogBoundRow[]) => {
       for (const row of rows) {
         const item = rowSourceItems.get(row.values);

@@ -17,7 +17,7 @@ export {
   CATALOG_PICKER_RANGE_CALENDAR_PROPS,
   CATALOG_DELEGATED_DOM,
   catalogLoadMoreItem,
-  catalogLoadingEmptyState,
+  catalogLoadStateRenderer,
 } from "./delegatedDom.runtime";
 export type {
   DelegatedDomInput,

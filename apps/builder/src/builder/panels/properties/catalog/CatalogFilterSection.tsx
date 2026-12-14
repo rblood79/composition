@@ -42,7 +42,6 @@ import { formatRuleValueRef } from "../../../../../../../packages/shared/src/int
 import {
   CATALOG_FILTER_CONTROLS,
   catalogFilterControl,
-  catalogFilterControlsOfType,
   catalogFilterControlsOnPage,
   catalogEditFilterCondition,
   catalogFieldPath,
@@ -274,13 +273,12 @@ function CatalogTableSearchSwitch({ listId }: { listId: NodeId }) {
     void revision;
     const node = graph.getEntry(listId);
     if (node?.kind !== "node") return undefined;
-    let type = "";
     try {
-      type = definitionTypeName(graph, node.definitionId);
+      if (definitionTypeName(graph, node.definitionId) !== "Table")
+        return undefined;
     } catch {
       return undefined;
     }
-    if (type !== "Table") return undefined;
     const match = node.props.searchMatch as { value?: unknown } | undefined;
     return {
       on: catalogTableSearchRules(graph, listId).length > 0,
@@ -942,6 +940,50 @@ function AddForm({
   );
 }
 
+/** Picking a literal opens a draft. Only the committed date is a document edit. */
+function PeriodAsOf({
+  value,
+  sources,
+  onChange,
+}: {
+  value: string;
+  sources: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  const { t } = useI18n();
+  const [typing, setTyping] = useState(false);
+  const known = sources.some((option) => option.value === value);
+  const literal = typing || !known;
+  const commit = (next: string) => {
+    setTyping(false);
+    if (next !== value) onChange(next);
+  };
+  return (
+    <>
+      <PropertySelect
+        label={t("dataView.periodAsOf")}
+        value={literal ? "literal" : value}
+        translateOptions={false}
+        optionValueMode="literal"
+        options={[
+          ...sources,
+          { value: "literal", label: t("dataView.valueSourceLiteral") },
+        ]}
+        onChange={(next) =>
+          next === "literal" ? setTyping(true) : commit(next)
+        }
+      />
+      {literal && (
+        <PropertyInput
+          label={t("dataView.periodAsOfDate")}
+          value={known ? "" : value}
+          onChange={(next) => commit(next.trim())}
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * ADR-343 Decision 4 — 「현재 유효만」: a period of the list's collection asked about a moment. No
  * value = now (the session's clock); the 「기준일」 choice reads a date · a variable · the route's value ·
@@ -964,10 +1006,10 @@ function PeriodConditions({
     void revision;
     return catalogPeriodConditions(graph, listId);
   }, [graph, listId, revision]);
-  const sources = useMemo(
-    () => catalogViewValueSources(graph, listId),
-    [graph, listId, revision],
-  );
+  const sources = useMemo(() => {
+    void revision;
+    return catalogViewValueSources(graph, listId);
+  }, [graph, listId, revision]);
   const variables = useMemo(() => {
     void revision;
     return catalogVisibleVariableEntries(graph, listId).filter(
@@ -1010,7 +1052,6 @@ function PeriodConditions({
       {conditions.map((condition) => {
         const value =
           typeof condition.value === "string" ? condition.value : "";
-        const known = sourceOptions.some((option) => option.value === value);
         return (
           <div key={condition.id} className="data-view-connection">
             <div className="data-view-connection-row">
@@ -1028,40 +1069,18 @@ function PeriodConditions({
                 {t("dataView.unlink")}
               </Button>
             </div>
-            <PropertySelect
-              label={t("dataView.periodAsOf")}
-              value={known ? value : "literal"}
-              translateOptions={false}
-              optionValueMode="literal"
-              options={[
-                ...sourceOptions,
-                { value: "literal", label: t("dataView.valueSourceLiteral") },
-              ]}
+            <PeriodAsOf
+              key={`${listId}:${value}`}
+              value={value}
+              sources={sourceOptions}
               onChange={(next) =>
-                next === "literal"
-                  ? undefined
-                  : run(
-                      catalogEditFilterCondition(graph, listId, condition.id, {
-                        ...(next ? { value: next } : { value: undefined }),
-                      }),
-                    )
+                run(
+                  catalogEditFilterCondition(graph, listId, condition.id, {
+                    value: next || undefined,
+                  }),
+                )
               }
             />
-            {!known && (
-              <PropertyInput
-                label={t("dataView.periodAsOfDate")}
-                value={value}
-                onChange={(next) =>
-                  run(
-                    catalogEditFilterCondition(graph, listId, condition.id, {
-                      ...(next.trim()
-                        ? { value: next.trim() }
-                        : { value: undefined }),
-                    }),
-                  )
-                }
-              />
-            )}
           </div>
         );
       })}

@@ -401,7 +401,6 @@ import {
   ToggleIndicatorPart,
 } from "./delegatedDom.components";
 import { catalogValueTemplateOf } from "./valueBindings";
-import { catalogLocalized } from "./localizedStrings";
 import {
   type DelegatedDomInput,
   catalogEmptyState,
@@ -428,7 +427,7 @@ export {
 export {
   type CatalogFieldControl,
   type DelegatedDomInput,
-  catalogLoadingEmptyState,
+  catalogLoadStateRenderer,
   catalogEmptyState,
   catalogTypeName,
   catalogOwnerDrawnPart,
@@ -1319,7 +1318,9 @@ function treeItemElement(
     const children = others.map((kid) => input.renderChild(kid.id));
     const treeIssue = item.props[CATALOG_TREE_ISSUE_PROP];
     if (treeIssue)
-      children.push(createElement(TreeIssue, { key: "issue", issue: treeIssue }));
+      children.push(
+        createElement(TreeIssue, { key: "issue", issue: treeIssue }),
+      );
     return createElement(TreeItem as ElementType, {
       key: id === item.id ? item.id : `${item.id}#${id}`,
       "data-catalog-id": item.id,

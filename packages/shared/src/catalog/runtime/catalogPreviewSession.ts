@@ -184,11 +184,7 @@ import {
   loadCollectionFacet,
   type IntakeCollections,
 } from "../../collections/executeCollectionEndpoint";
-import {
-  getItemKey,
-  parentRowsToTree,
-  toItemProjectionRow,
-} from "../../collections/resolveCollectionItems";
+import { getItemKey } from "../../collections/resolveCollectionItems";
 
 import {
   type CatalogTableSortItem,
@@ -2894,20 +2890,7 @@ export class CatalogPreviewSession {
       read.format,
       {
         queries: view.query.queries,
-        schema: (read.collection.schema ?? []).flatMap((field) =>
-          field.id && field.key
-            ? [
-                {
-                  id: field.id,
-                  key: field.key,
-                  type: field.type,
-                  ...(field.formula ? { formula: field.formula } : {}),
-                  // (ADR-313 — a value sent is written back with the field's notation.)
-                  ...(field.encoding ? { encoding: field.encoding } : {}),
-                },
-              ]
-            : [],
-        ),
+        schema: viewRunSchema(read.collection.schema),
         resolve: catalogRowQueryResolve(view.query),
         ...this.requestReferences(read.format),
         ...this.requestPeriods(collectionId),
@@ -3282,7 +3265,7 @@ export class CatalogPreviewSession {
               `[CatalogPreview] ${collectionId} 의 보기 조회를 읽지 못했다:`,
               error,
             );
-            next.failed = true;
+            next.failed = "view";
             const errors =
               this.currentRoot?.refreshRows(
                 new Set([`data:collection:${collectionId}`]),
@@ -3489,70 +3472,96 @@ export class CatalogPreviewSession {
       try {
         await Promise.allSettled([...this.pendingSubmits]);
         const resolve = this.endpointTemplateFor(collectionId);
-        const answers = await Promise.all(
-          plans.map((plan) =>
-            this.viewRequests(async () => {
-              if (batch.signal.aborted) throw new Error("aborted");
-              const first = await loadCollectionEndpoint(
-                endpoint,
-                batch.signal,
-                resolve,
-                undefined,
-                extraOf(plan.serialized),
+        const load = (plan: (typeof plans)[number]) =>
+          this.viewRequests(async () => {
+            if (batch.signal.aborted) throw new Error("aborted");
+            const first = await loadCollectionEndpoint(
+              endpoint,
+              batch.signal,
+              resolve,
+              undefined,
+              extraOf(plan.serialized),
+            );
+            // A total-only endpoint must actually supply the count for this query.
+            if (
+              !catalogEndpointDeclaresPages(endpoint) &&
+              first.total === undefined
+            )
+              throw new CatalogPagesIncompleteError(
+                "조회 응답에 전체 행 수가 없습니다.",
               );
-              return catalogCompletePages(
-                first,
-                VIEW_LOCAL_LOAD_CAP,
-                (cursor) =>
-                  loadCollectionEndpoint(
-                    endpoint,
-                    batch.signal,
-                    this.endpointTemplateFor(collectionId, cursor),
-                    cursor,
-                    extraOf(
-                      this.serializedView(
-                        collectionId,
-                        read,
-                        { query: plan.query },
-                        { cursor },
-                      ),
+            const page = await catalogCompletePages(
+              first,
+              VIEW_LOCAL_LOAD_CAP,
+              (cursor) =>
+                loadCollectionEndpoint(
+                  endpoint,
+                  batch.signal,
+                  this.endpointTemplateFor(collectionId, cursor),
+                  cursor,
+                  extraOf(
+                    this.serializedView(
+                      collectionId,
+                      read,
+                      { query: plan.query },
+                      { cursor },
                     ),
                   ),
-                { inferredNextPage: catalogEndpointInfersNextPage(endpoint) },
-              );
+                ),
+              { inferredNextPage: catalogEndpointInfersNextPage(endpoint) },
+            );
+            return Array.isArray(page.items) ? page.items : [];
+          });
+        // A short answer is retriable only once every sibling has succeeded or
+        // also proved short. A hard failure always fails the entire group.
+        const answers = await Promise.all(
+          plans.map((plan) =>
+            load(plan).catch((error: unknown) => {
+              if (
+                error instanceof CatalogPagesOverCapError ||
+                error instanceof CatalogPagesIncompleteError
+              )
+                return undefined;
+              throw error;
             }),
           ),
         );
         const live = usable.filter(current);
         if (!live.length) return;
-        const raw = answers.flatMap((page) =>
-          Array.isArray(page.items) ? page.items : [],
-        );
-        if (raw.length > VIEW_LOCAL_LOAD_CAP)
-          throw new CatalogPagesOverCapError(
-            `${collectionId} 의 묶음 조회가 ${VIEW_LOCAL_LOAD_CAP}행을 초과했습니다.`,
+        const intakeRows = (raw: unknown[]) => {
+          const intake = intakeQueryItems(raw, collection);
+          return (Array.isArray(intake) ? intake : [intake]).filter(
+            (item): item is Record<string, unknown> =>
+              !!item && typeof item === "object",
           );
-        const intake = intakeQueryItems(raw, collection);
-        const items = (Array.isArray(intake) ? intake : [intake]).filter(
-          (item): item is Record<string, unknown> =>
-            !!item && typeof item === "object",
-        );
-        const dataKey = this.dataKeyOf(collectionId);
+        };
         const schema = viewRunSchema(collection.schema);
-        const rows = splitRowBatch(
-          items,
-          field.key!,
-          live.map((m) => ({
-            value: m.batch.value as string | number,
-            input: {
-              queries: m.view.query.queries,
-              schema,
-              resolve: catalogRowQueryResolve(m.view.query),
-              ...this.requestPeriods(collectionId),
-            },
-          })),
-        );
+        const complete =
+          answers.every((items) => items !== undefined) &&
+          answers.reduce((count, items) => count + items.length, 0) <=
+            VIEW_LOCAL_LOAD_CAP;
+        // Re-ask per item under the same publication barrier. Starting separate
+        // lists here would expose partial results if one of the retries failed.
+        const rows = complete
+          ? splitRowBatch(
+              intakeRows(answers.flat()),
+              fieldId,
+              live.map((m) => ({
+                value: m.batch.value,
+                input: {
+                  queries: m.view.query.queries,
+                  schema,
+                  resolve: catalogRowQueryResolve(m.view.query),
+                  ...this.requestPeriods(collectionId),
+                },
+              })),
+            )
+          : await Promise.all(
+              live.map(async (m) => intakeRows(await load(m.view))),
+            );
+        const dataKey = this.dataKeyOf(collectionId);
         live.forEach((m, index) => {
+          if (!current(m)) return;
           const next = listOf.get(m)!;
           const own = rows[index]! as readonly Record<string, unknown>[];
           store.accept(m.requestKey, own, {
@@ -3578,19 +3587,11 @@ export class CatalogPreviewSession {
         if (batch.signal.aborted) return;
         const live = usable.filter(current);
         if (!live.length) return;
-        if (
-          error instanceof CatalogPagesOverCapError ||
-          error instanceof CatalogPagesIncompleteError
-        ) {
-          // (Too many rows for one answer: each item asks for its own — as it did before.)
-          fallback(live);
-          return;
-        }
         console.warn(
           `[CatalogPreview] ${collectionId} 의 묶음 조회를 읽지 못했다:`,
           error,
         );
-        for (const m of live) listOf.get(m)!.failed = true;
+        for (const m of live) listOf.get(m)!.failed = "batch";
         refresh();
       } finally {
         this.endRequest(at);
@@ -5107,9 +5108,8 @@ export class CatalogPreviewSession {
           loadingState: split.failed
             ? ("error" as const)
             : ("loading" as const),
-          // (ADR-327 사용자 결정 2 — a Chart's view whose pages did not all come: refused, said so.)
-          // (ADR-327 — a Chart's view list not here yet: its pages are coming · did not come.)
-          ...(kind === "records"
+          // Chart pages and a failed group of related lists need an explicit notice.
+          ...(kind === "records" || split.failed === "batch"
             ? {
                 notice: split.failed
                   ? ("failed" as const)
@@ -6110,23 +6110,10 @@ export class CatalogPreviewSession {
       }
     }
   }
-  /** A collection's fields as a request names them (with their notation · formula). */
+  /** Requests and local queries must agree on derived fields and source encodings. */
   private requestSchema(collectionId: string) {
-    return (
-      this.collections.find((item) => item.id === collectionId)?.schema ?? []
-    ).flatMap((field) =>
-      field.id && field.key
-        ? [
-            {
-              id: field.id,
-              key: field.key,
-              type: field.type,
-              ...(field.formula ? { formula: field.formula } : {}),
-              // (ADR-313 — a value sent is written back with the field's notation.)
-              ...(field.encoding ? { encoding: field.encoding } : {}),
-            },
-          ]
-        : [],
+    return viewRunSchema(
+      this.collections.find((item) => item.id === collectionId)?.schema,
     );
   }
   /**
@@ -7603,7 +7590,7 @@ interface CatalogViewList {
   /** Its next page is in flight (`loadMoreView`). */
   loadingMore?: boolean;
   /** Its first request failed (the list shows the error, not a load). */
-  failed?: boolean;
+  failed?: "view" | "batch";
   /**
    * ADR-327 Decision 9 — a Chart reads it: every page was asked for (`whole`), and whether that
    * was refused (past the cap · not going on). A refusal is the Charts' — the list keeps its first

@@ -75,6 +75,21 @@ describe("the reference instant — 같은 날 만료", () => {
   });
 });
 
+describe("overlaps — empty windows", () => {
+  const sources = sourceOf([{ id: "open", from: "2000-01-01", to: "" }]);
+  const matches = (from: string, to: string) =>
+    ids(binding([{ ...validNow, op: "overlaps", value: [from, to] }]), sources);
+  it("matches no rows at equal ends", () => {
+    expect(matches("2001-01-01", "2001-01-01")).toEqual([]);
+  });
+  it("matches no rows with inverted ends", () => {
+    expect(matches("2002-01-01", "2001-01-01")).toEqual([]);
+  });
+  it("keeps an open-ended range", () => {
+    expect(matches("2002-01-01", "")).toEqual(["open"]);
+  });
+});
+
 describe("the reference day can be a variable (a DatePicker's value)", () => {
   const sources = sourceOf(
     rowsOf([

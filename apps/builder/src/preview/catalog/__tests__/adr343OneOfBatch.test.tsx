@@ -38,15 +38,23 @@ const PARTS: Part[] = [
 const ENGINES = ["e1", "e2", "e3"];
 
 /** A json-server-like stub: `engine=<k>` repeated = any of them; `kind=` filters. */
-function serve(
-  options: { fail?: (url: string) => boolean; cap?: number } = {},
-) {
+interface ResponseOptions {
+  fail?: (url: string) => boolean;
+  cap?: number;
+  missingBatchTotal?: boolean;
+}
+
+function serve(options: ResponseOptions) {
   const urls: string[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = new URL(String(input));
     const text = `${url.pathname}${url.search}`;
     urls.push(text);
-    if (options.fail?.(text)) return new Response("refused", { status: 500 });
+    if (options.fail?.(text)) {
+      // Another batch part may finish and signal an incomplete answer first.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return new Response("refused", { status: 500 });
+    }
     let list = PARTS;
     const engines = url.searchParams.getAll("engine");
     if (engines.length) list = list.filter((p) => engines.includes(p.engine));
@@ -54,7 +62,9 @@ function serve(
     if (kinds.length) list = list.filter((p) => kinds.includes(p.kind));
     // (`cap`: a server that cuts every answer at its default size — its total says how many there are.)
     const shown = options.cap ? list.slice(0, options.cap) : list;
-    return new Response(JSON.stringify({ items: shown, total: list.length }), {
+    const total =
+      options.missingBatchTotal && engines.length > 1 ? undefined : list.length;
+    return new Response(JSON.stringify({ items: shown, total }), {
       headers: { "content-type": "application/json" },
     });
   });
@@ -78,11 +88,11 @@ const rowEquals = (extra: ViewConditionGroup["items"] = []) => ({
 });
 
 async function open(
-  options: {
+  options: ResponseOptions & {
+    reference?: boolean;
+    innerType?: "GridList" | "Table";
     engines?: string[];
     format?: Record<string, unknown>;
-    fail?: (url: string) => boolean;
-    cap?: number;
     /** The endpoint's `responseMapping` (default: rows + `total`). */
     mapping?: Record<string, unknown>;
     extra?: ViewConditionGroup["items"];
@@ -92,7 +102,7 @@ async function open(
 ) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  const urls = serve({ fail: options.fail, cap: options.cap });
+  const urls = serve(options);
   const h = await openAdr280Preview(["GridList"]);
   const [outer] = h.ids as [NodeId];
   act(() => {
@@ -118,7 +128,16 @@ async function open(
           name: "Parts",
           schema: [
             { id: "f-pid", key: "id", type: "string" },
-            { id: "f-pengine", key: "engine", type: "string" },
+            {
+              id: "f-pengine",
+              key: "engine",
+              ...(options.reference
+                ? {
+                    type: "reference",
+                    reference: { collectionId: "engines", keyField: "f-eid" },
+                  }
+                : { type: "string" }),
+            },
             { id: "f-pkind", key: "kind", type: "string" },
           ],
           mockData: [],
@@ -170,7 +189,10 @@ async function open(
         {
           kind: "node",
           id: inner,
-          definitionId: catalogPaletteDefinitionId(library, "GridList"),
+          definitionId: catalogPaletteDefinitionId(
+            library,
+            options.innerType ?? "GridList",
+          ),
           children: [],
           props: {},
           visual: {},
@@ -227,7 +249,11 @@ async function open(
     ].map((list) =>
       [...list.querySelectorAll('[role="row"], [role="option"]')]
         .map((r) => (r.textContent ?? "").trim())
-        .filter((text) => !text.startsWith("No results")),
+        .filter(
+          (text) =>
+            !text.startsWith("No results") &&
+            !text.startsWith("Couldn't load the data"),
+        ),
     );
   return { ...h, urls, lists };
 }
@@ -242,6 +268,46 @@ const KIND_A: ViewConditionGroup["items"] = [
 ];
 
 describe("ADR-343 Phase 2 follow-up — one request for the repeated rows", () => {
+  it("keeps reference keys distinct even when a text comparison folds their case", async () => {
+    const h = await open({ reference: true, engines: ["e1", "E1"] });
+    expect(h.urls).toEqual(["/parts?engine=e1&engine=E1"]);
+    expect(h.lists()).toEqual([["p1", "p2"], []]);
+    h.view.unmount();
+  });
+
+  it("a failed batch marks each related table body as failed", async () => {
+    const h = await open({ innerType: "Table", fail: () => true });
+    expect(h.urls).toEqual(["/parts?engine=e1&engine=e2&engine=e3"]);
+    expect(h.view.container.querySelectorAll('[role="alert"]')).toHaveLength(3);
+    h.view.unmount();
+  });
+
+  it("a short batch part cannot publish a per-row retry before a sibling fails", async () => {
+    const h = await open({
+      cap: 2,
+      format: { kind: "suffix", oneOfLimit: 2 },
+      fail: (url) => url.includes("engine=e3"),
+    });
+    expect(h.lists().flat()).toEqual([]);
+    expect(h.urls).toHaveLength(2);
+    h.view.unmount();
+  });
+
+  it("a failed per-row retry leaves even the successful lists empty", async () => {
+    const h = await open({ cap: 2, fail: (url) => url === "/parts?engine=e3" });
+    expect(h.urls).toHaveLength(4);
+    expect(h.lists().flat()).toEqual([]);
+    expect(h.view.container.querySelectorAll('[role="alert"]')).toHaveLength(3);
+    h.view.unmount();
+  });
+
+  it("the declared total is absent from a cut answer — fetch each row before publishing", async () => {
+    const h = await open({ cap: 2, missingBatchTotal: true });
+    expect(h.lists()).toEqual([["p1", "p2"], ["p3"], ["p4"]]);
+    expect(h.urls).toHaveLength(4);
+    h.view.unmount();
+  });
+
   it("three rows → one request `engine oneOf [e1 e2 e3]`, each list gets its own parts", async () => {
     const h = await open();
     expect(h.urls).toEqual(["/parts?engine=e1&engine=e2&engine=e3"]);
@@ -272,6 +338,10 @@ describe("ADR-343 Phase 2 follow-up — one request for the repeated rows", () =
     });
     expect(h.urls.length).toBe(2);
     expect(h.lists().flat()).toEqual([]);
+    expect(h.view.container.textContent).not.toContain("No results");
+    const alerts = h.view.container.querySelectorAll('[role="alert"]');
+    expect(alerts).toHaveLength(3);
+    expect(alerts[0]?.textContent).toBe("Couldn't load the data");
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining("묶음 조회를 읽지 못했다"),
       expect.anything(),

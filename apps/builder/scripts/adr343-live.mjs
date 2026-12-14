@@ -572,6 +572,23 @@ try {
     { validRows, cond },
   );
   await page.screenshot({ path: `${OUT}/p3-valid-now.png` });
+  // Changing the editor mode is local. Only committing the date adds one undo step.
+  const asOf = page.getByRole("button", { name: /Now As of/ });
+  await asOf.click({ timeout: 5000 });
+  await page
+    .getByRole("option", { name: "Typed value" })
+    .click({ timeout: 5000 });
+  const date = page.locator(".data-view-periods input");
+  await date.fill("2000-07-01", { timeout: 4000 });
+  await date.press("Enter");
+  await page.waitForTimeout(600);
+  const datedRows = await fitRows();
+  check("p3.valid.typed", datedRows.join() === "f-now,f-ended", datedRows);
+  await page.screenshot({ path: `${OUT}/p3-valid-typed.png` });
+  await page.evaluate(() => window.__COMPOSITION_CATALOG__.workspace.undo());
+  await asOf.waitFor({ timeout: 5000 });
+  const restoredRows = await fitRows();
+  check("p3.valid.typed.undo", restoredRows.join() === "f-now", restoredRows);
   await page.evaluate(() => window.__COMPOSITION_CATALOG__.workspace.undo());
   await page.waitForTimeout(600);
   check("p3.valid.undo", (await fitRows()).length === 3, await fitRows());

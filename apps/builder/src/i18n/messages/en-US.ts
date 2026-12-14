@@ -4884,6 +4884,8 @@ const formattedMessages: Record<
     `${String(args?.path ?? "")} · ${String(args?.count ?? 0)} rows`,
   "datatable.importRows": (args) => `${String(args?.count ?? 0)} rows`,
   "datatable.importDone": (args) => `Imported ${String(args?.rows ?? 0)} rows.`,
+  "datatable.rollupExcludedOptions": (args) =>
+    `Related-row minimum and maximum calculations skipped ${String(args?.count ?? 0)} ${Number(args?.count) === 1 ? "value" : "values"} outside the choices.`,
   "datatable.optionMissingValues": (args) =>
     `${String(args?.count ?? 0)} values are not one of their field's choices — they show as they are`,
   "datatable.targetMissingRows": (args) =>

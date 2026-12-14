@@ -85,11 +85,11 @@ export function periodWindowOf(
     : { start: read.instant, end: read.instant + 1 };
 }
 
-/** `validAt` — the span meets the asked window. */
+/** An empty or inverted query is an active condition that matches no rows. */
 export const periodValidAt = (
   span: PeriodSpan,
   window: { start: number; end: number },
-): boolean => scheduleSpanOverlaps(span, window);
+): boolean => window.end > window.start && scheduleSpanOverlaps(span, window);
 
 /**
  * `overlaps` — the window `[from, to)` of two values (an empty end is open: −∞ · +∞) as instants.

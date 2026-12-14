@@ -23,6 +23,7 @@ import { sessionNow } from "./sessionClock";
 import {
   runViewQueries,
   viewAggregateOf,
+  sameViewCollection,
   viewCellOf,
   type ViewRunCollection,
   type ViewRunField,
@@ -82,7 +83,7 @@ function planOf(
   if (!ref || !parentKey || (rollup.fn !== "count" && !input))
     return blank("definition");
   const items: ViewConditionGroup["items"] = [
-    ...(rollup.where?.items ?? []),
+    ...(rollup.where?.items.length ? [rollup.where] : []),
     ...(rollup.period
       ? [
           {
@@ -123,7 +124,7 @@ function childIndex(
 ): Map<string, unknown[]> {
   let byField = childIndexes.get(rows);
   if (!byField) childIndexes.set(rows, (byField = new Map()));
-  let index = byField.get(ref.id);
+  let index = byField.get(ref.key);
   if (!index) {
     index = new Map();
     for (const row of rows) {
@@ -134,7 +135,7 @@ function childIndex(
       if (held) held.push(row);
       else index.set(key, [row]);
     }
-    byField.set(ref.id, index);
+    byField.set(ref.key, index);
   }
   return index;
 }
@@ -144,11 +145,17 @@ const cache = new WeakMap<
   readonly unknown[],
   {
     schema: readonly ViewRunField[];
-    children: readonly (readonly unknown[] | undefined)[];
+    children: readonly (ViewRunCollection | undefined)[];
     clock: string;
     rows: readonly unknown[];
   }
 >();
+
+/** Excluded choice values across the displayed collection's min/max cells. */
+const outsideCounts = new WeakMap<readonly unknown[], number>();
+export function rollupExcludedOptions(rows: readonly unknown[]): number {
+  return outsideCounts.get(rows) ?? 0;
+}
 
 /** Whether the schema holds a rollup field (the read paths skip everything else when not). */
 export const hasRollupFields = (schema: readonly ViewRunField[] | undefined) =>
@@ -172,16 +179,17 @@ export function withRollupCells(
   // (ADR-343 — rows an API gave: a value the server put on a row stands, the cell is read only where it is not.)
   const key = `${reads ? `@${now}` : ""}${clock.serverFirst ? "|server" : ""}${formulaEngineSync() ? "|engine" : ""}`;
   const held = cache.get(rows);
-  const children = plans.map((plan) => plan.child?.rows);
+  const children = plans.map((plan) => plan.child);
   if (
     held &&
     held.schema === schema &&
     held.clock === key &&
     held.children.length === children.length &&
-    held.children.every((child, at) => child === children[at])
+    held.children.every((child, at) => sameViewCollection(child, children[at]))
   )
     return held.rows;
   const timeZone = resolveScheduleTimeZone(clock.timeZone);
+  let outside = 0;
   const cellOf = (plan: RollupPlan, row: unknown): unknown => {
     if (plan.blank || !plan.child || !plan.ref || !plan.parentKey)
       return undefined;
@@ -199,17 +207,20 @@ export function withRollupCells(
         now,
         timeZone,
       }).rows;
-    const input = plan.input;
-    return viewAggregateOf(
-      plan.rollup.fn,
-      () => (input ? bucket.map((child) => viewCellOf(child, input)) : []),
-      bucket.length,
-      0,
-      // (A choice field's least · most are by its choices' order — a grade 「over」 is above 「warn」.)
-      input?.order
-        ? (a, b) => input.order!.rank(a) - input.order!.rank(b)
-        : undefined,
-    );
+    const {
+      input,
+      rollup: { fn },
+    } = plan;
+    const cells = () =>
+      input ? bucket.map((child) => viewCellOf(child, input)) : [];
+    if (input?.orderedAggregate && (fn === "min" || fn === "max")) {
+      const result = input.orderedAggregate(fn, cells());
+      if (result) {
+        outside += result.outside;
+        return result.value;
+      }
+    }
+    return viewAggregateOf(fn, cells, bucket.length);
   };
   const out = rows.map((row) => {
     if (row === null || typeof row !== "object") return row;
@@ -225,6 +236,7 @@ export function withRollupCells(
     }
     return computedCopyOf(row, next);
   });
+  if (outside) outsideCounts.set(out, outside);
   cache.set(rows, { schema, children, clock: key, rows: out });
   return out;
 }

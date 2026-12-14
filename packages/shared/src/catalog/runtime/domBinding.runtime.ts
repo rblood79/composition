@@ -260,7 +260,7 @@ import {
   CATALOG_INPUT_NODE_FIELDS,
   catalogCollectionSelectedKeys,
   catalogLoadMoreItem,
-  catalogLoadingEmptyState,
+  catalogLoadStateRenderer,
   catalogDomPartParent,
   catalogOwnerDrawnPart,
   catalogPartField,
@@ -3826,7 +3826,10 @@ function ruleDom(
       ? catalogGroupSelection(node, domGet, domType)
       : undefined;
   if (sectionSelected !== undefined) rest.defaultSelectedKeys = sectionSelected;
-  if (lower === "table") delete rest.loadingState;
+  if (lower === "table") {
+    delete rest.loadingState;
+    delete rest.dataNotice;
+  }
   // S2 TableView `loadingState: "loading"` — an empty body draws the progress circle (S2
   // `TableBody`'s `renderEmptyState`; rows keep showing while they reload).
   // S2 TableView `TableBody` `renderEmptyState` (S2 체크리스트 부록 D.3 2단계, 2026-11-23): the
@@ -3853,11 +3856,14 @@ function ruleDom(
     : undefined;
   const ownEmptyStateId =
     lower === "table" ? tableEmptyStateId(node) : undefined;
-  if (
-    lower === "tablebody" &&
-    root.domInputs.get(node.parentId)?.props.loadingState === "loading"
-  )
-    rest.renderEmptyState = catalogLoadingEmptyState;
+  const tableProps =
+    lower === "tablebody"
+      ? root.domInputs.get(node.parentId)?.props
+      : undefined;
+  const loadStateRenderer = tableProps
+    ? catalogLoadStateRenderer(tableProps.loadingState, tableProps.dataNotice)
+    : undefined;
+  if (loadStateRenderer) rest.renderEmptyState = loadStateRenderer;
   else if (bodyEmptyState) rest.renderEmptyState = () => bodyEmptyState;
   // A resizable Column's document width is where its drag starts (S2 `width` is controlled — the
   // widths a drag leaves are the Preview's, 사용자 결정 5).

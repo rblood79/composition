@@ -5,6 +5,7 @@ import type {
 } from "../../catalog/document/types";
 import {
   serializeViewQueries,
+  viewQueryLimits,
   type EndpointQuerySerialization,
 } from "../view/serialize";
 
@@ -19,6 +20,7 @@ const SCHEMA = [
   { id: "f-e", key: "removed", type: "string" },
   { id: "f-ws", key: "warrantyFrom", type: "string" },
   { id: "f-we", key: "warrantyTo", type: "string" },
+  { id: "f-due", key: "due", type: "date" },
 ];
 const PERIODS: CollectionPeriod[] = [
   { id: "mount", start: "f-s", end: "f-e", asOfServer: true },
@@ -122,6 +124,16 @@ describe("body — the period item carries the viewer's zone, only where declare
     expect(result.load).toBe("all");
     expect(JSON.stringify(result.body ?? {})).not.toContain("installed");
   });
+  it("keeps inverted and zero-length ranges local even with a declared server timezone", () => {
+    for (const end of ["2026-12-11", "2026-12-12"]) {
+      const result = serialize(body, [
+        period("mount", { op: "overlaps", value: ["2026-12-12", end] }),
+      ]);
+      expect(codes(result)).toContain("PERIOD");
+      expect(result.load).toBe("all");
+      expect(result.body?.where).toBeUndefined();
+    }
+  });
 });
 
 describe("suffix — the as-of parameter carries one validAt of the asOfServer period", () => {
@@ -210,7 +222,7 @@ describe("suffix — the as-of parameter carries one validAt of the asOfServer p
       expect(result.load).toBe("all");
     }
   });
-  it("two periods under an `or` is the existing OR_GROUP: nothing of it is sent", () => {
+  it("loads whole when the flat format omits the periods inside an OR", () => {
     const result = serialize(
       suffix,
       [period("mount"), period("warranty", { value: "2026-12-12" })],
@@ -218,6 +230,57 @@ describe("suffix — the as-of parameter carries one validAt of the asOfServer p
       "or",
     );
     expect(result.params).toEqual([]);
+    expect(codes(result)).toContain("OR_GROUP");
+    expect(codes(result)).toContain("PERIOD");
+    expect(result.load).toBe("all");
+  });
+  it("ignores a disabled period in an OR", () => {
+    const result = serialize(
+      suffix,
+      [
+        period("mount", { enabled: false }),
+        { id: "f1", fields: [["data:field:f-s"]], op: "equals", value: "a" },
+        { id: "f2", fields: [["data:field:f-e"]], op: "equals", value: "b" },
+      ],
+      {},
+      "or",
+    );
     expect(codes(result)).toEqual(["OR_GROUP"]);
+  });
+  it("withinNext is local even if the endpoint declares a custom suffix for it", () => {
+    const due: ViewCondition = {
+      id: "due",
+      fields: [["data:field:f-due"]],
+      op: "withinNext",
+      value: 3,
+      unit: "day",
+    };
+    for (const format of [
+      { ...suffix, pageSize: 1 },
+      { ...suffix, pageSize: 1, suffixes: { withinNext: "_next" } },
+    ]) {
+      const result = serialize(format, [due]);
+      expect(codes(result)).toEqual(["PERIOD"]);
+      expect(result.params).toEqual([
+        ["_page", "1"],
+        ["_limit", "1"],
+      ]);
+      expect(result.load).toBe("all");
+    }
+    const warnings = viewQueryLimits(suffix, {
+      schema: SCHEMA,
+      periods: PERIODS,
+      queries: [
+        {
+          where: {
+            id: "outer",
+            op: "or",
+            items: [period("mount"), { id: "inner", op: "and", items: [due] }],
+          },
+        },
+      ],
+    });
+    expect(warnings).toContainEqual({ code: "PERIOD", conditionId: "due" });
+    expect(warnings).toContainEqual({ code: "PERIOD", conditionId: "c-mount" });
   });
 });

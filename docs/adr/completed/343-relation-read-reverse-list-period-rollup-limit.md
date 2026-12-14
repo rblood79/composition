@@ -48,6 +48,8 @@ Implemented — 2026-12-14 (Accepted 2026-12-13 · 사용자 `/execute-adr 343` 
 >
 > **Phase 6 닫힘 · Implemented (2026-12-14)**: Code 보기 — 경로 값 (`!params` → `useParams()`) · 바깥 항목 값 (`!row` → 항목을 받는 보기 함수) · 기간 (`validAt` · `overlaps`) · 상대 날짜 (`withinNext` · `withinLast` — 단위 포함) · 집계 필드 (`derived` 열 — 아홉 접기 · `where` · `period` · `orderBy`, 선택지 필드의 최소 · 최대는 선택지 순서 `byOrder`) · 한계 파생 (`limitOf(...).level · remaining · ratio`) · Meter · ProgressBar 는 한계에서 최소 · 최대 · 색을 받는 spread (`meterLimit` · `progressLimit` — 직접 쓴 prop 이 이김) 가 Builder 와 같은 값으로 생성된다 (셀 단계 순서 = 집계 · 한계 → 수식). 이 형태를 읽는 inverse 는 없어 고쳐 적용하면 `outsideVocabulary` 로 거절되고 `fieldCoverage` 의 네 키는 `notInCode` 에서 실제 자리로 바뀌었다 (새 도우미 이름은 기존 `filter` · `token` 처럼 가상 모듈 `@composition/code`). 결정 8 의 「참고」 표지 — 저작 표면에는 항상 (Data 패널 열 머리글 · 필드 피커 항목), API 컬렉션 (`useMockData: false`) 의 집계 · 한계 파생 값은 실행 화면의 Table 열 머리글 글자에 「참고」 (`referenceMark: false` 로 끔, 열 편집기 스위치). Phase 2 후속 「API 묶음 요청」 (사용자 결정): API 표의 반복 행 관련 목록이 바깥 행들의 key 를 `<필드> oneOf [key…]` 한 요청으로 묶고 (`oneOfLimit` 크기로 잘라 병렬, 조각 하나라도 실패하면 모든 목록이 값 없음 · 쪽 · 합계를 선언하지 않은 endpoint 와 못 싣는 형식은 행마다 요청으로) 응답은 각 행 보기 조건으로 다시 걸러 나눈다. 판독 1 + 수리 검증: HIGH 2 (한계 셀 캐시가 식 엔진 로드 전 답을 유지 · 쪽을 선언하지 않은 endpoint 의 묶음 응답이 잘림) · MEDIUM 2 (자정 뒤 as-of 응답 재요청 · Code 보기 선택지 순서 / 셀 단계 순서) · LOW 1 (배열 셀 분배) 모두 실패 테스트부터 수리. 원복 RED 합계 — 한계 12 · 표지 7 · Code 보기 11 · 묶음 10 (살아남은 1 은 앞선 검사와 겹치는 이중 방어). 상세: breakdown §9.
 
+> **Round 3 수리 검증 (2026-12-14)** — [Round 4](../reviews/343.md)에서 HIGH 9건 · MEDIUM 5건의 반례를 재확인했다. 참조 키 분리와 묶음 응답의 일괄 표시, 기간 조건 입력·전량 조회, 집계 조건·선택지·캐시, 파생 한계 계산 순서, 요청과 Code 보기의 파생 필드 판정을 수리했다. pending 0.
+
 ## Context
 
 ### 도메인
@@ -417,8 +419,14 @@ Soft constraints: 사용자는 비개발자이고 기능 단위로 생각한다 
 - **Phase 5 (한계)**: 숫자 열 `used` (75 · 95) 의 열 편집기에서 「Read the value against a limit」 를 켜면 `limit.max = 100` 이 문서에 쓰이고, 「Create grade field」 가 등급 필드 (다섯 선택지 순서대로) 와 사용률 필드를 한 번에 만든다. 주의 70 · 조치 90 · 천장 120 으로 바꾸면 Preview 목록이 `level=Caution` · `level=Action needed` (사용률 0.625 · 0.79…) 이고 값이 필드인 Meter 가 `aria-valuemax=120` · 색 notice / negative. 격자의 파생 열 넷 (집계 둘 · 등급 · 사용률) 머리글에 「Ref.」 표시.
 - **회귀 live**: `adr338-live` 18/18 · `adr338-server-live` 9/9 · `adr337-g3-live` 38/38 · `adr339-live` 전부 PASS (page error 0).
 - **Preview DOM (jsdom 하니스)**: API 컬렉션의 한계 파생 열 머리글에 「ref.」 표지 (샘플 컬렉션엔 없음).
-- **브라우저에서 확인하지 못한 것**: API 묶음 요청 (`oneOf`) 은 `fetch` 대역을 쓴 단위 · 통합 테스트로만 확인 (실제 서버 · 브라우저 0) · 실행 화면의 「참고」 머리글 표지의 live (jsdom 까지) · Canvas 의 Meter 표시 · Chart 「한계에서 채우기」 (만들지 않음) · Code 보기 출력의 브라우저 확인 (생성기 단위 테스트까지).
+- **최초 승격 당시 브라우저에서 확인하지 못한 것**: API 묶음 요청 (`oneOf`) 은 `fetch` 대역을 쓴 단위 · 통합 테스트로만 확인 (실제 서버 · 브라우저 0) · 실행 화면의 「참고」 머리글 표지의 live (jsdom 까지) · Canvas 의 Meter 표시 · Chart 「한계에서 채우기」 (만들지 않음) · Code 보기 출력의 브라우저 확인 (생성기 단위 테스트까지).
 - **단위 · 회귀**: shared 4,442 중 실패 5 — 이전과 같은 목록 (`componentRulesTable.static` · `adr344HelperDefinitions` 2 · `adr336ScheduleBaseline` 는 Phase 1 때 HEAD 와 같음을 확인, `rangeCalendarSelection.static` 은 이 변경이 건드리지 않는 CSS). builder 15,580 중 실패 11 — `adr319PreviewCost` · `s2C1EnumValues` · `panelStepReading.static` (`CatalogAccessibilitySection.tsx`) · `actionIcons.static` (`fieldEditor.ts`) 는 가리키는 파일이 이 변경에 없고 HEAD 와 같다고 본다, browser chart 3 · parity 2 (글꼴 이름), `interactionWhenReach` Chart 2 는 단독 실행 시 통과 (전체 실행에서만). type-check shared · builder PASS. `pnpm docs:stale-symbols` 통과.
+
+#### Round 4 수리 검증 (2026-12-14)
+
+- Chrome Playwright `adr343-live.mjs` 26/26. 기준일에 `2000-07-01`을 입력하면 2행이 보이고 Undo 두 번으로 현재 유효한 1행, 전체 3행이 차례로 복원된다.
+- 같은 하니스의 로컬 확장 실행 28/28. Canvas와 Preview에서 두 부모의 OR 집계가 2건과 1건, 선택지 최대가 각각 `a`, 앞선 잔여를 한계로 읽은 사용률이 각각 0.5였다. 연결 패널의 미등록 값 1개 제외 안내와 Meter의 주황·빨강 표시를 확인했다.
+- 로컬 HTTP 서버를 연결한 실제 Preview에서 `e1`과 `E1`의 행을 구분했다. 한 조각이 잘린 뒤 다른 조각이 HTTP 500으로 실패하자 네 목록 모두 오류를 표시했다. `total` 누락 시 개별 재조회로 복원했다. 세 시나리오 모두 페이지 오류 0건. Publish 화면과 외부 운영 서버는 이번 검증 범위에 포함하지 않았다.
 
 ## Consequences
 

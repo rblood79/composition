@@ -146,7 +146,7 @@ const LIMIT_PART_FNS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** The limit values a declaration names (numbers are not nodes). */
-function limitPaths(limit: LimitLike): (readonly string[])[] {
+export function limitPaths(limit: LimitLike): (readonly string[])[] {
   return [limit.max, limit.min, limit.warn?.at, limit.action?.at].filter(
     (value): value is readonly string[] => Array.isArray(value),
   );

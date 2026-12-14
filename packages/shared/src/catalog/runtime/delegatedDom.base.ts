@@ -38,6 +38,7 @@ import {
   type ReactNode,
 } from "react";
 import { type Key } from "react-aria-components/Collection";
+import { useComponentStrings } from "../../i18n/componentStrings";
 import { ProgressCircle } from "../../components/ProgressCircle";
 import { type TagRowsState } from "../../components/TagGroup";
 import type { DefinitionId } from "../document/types";
@@ -159,7 +160,7 @@ export interface DelegatedDomInput {
 }
 
 /** S2's first-load spinner in an empty collection (`loadingState: "loading"` — S2 `centeredWrapper`). */
-export function catalogLoadingEmptyState(): ReactElement {
+function catalogLoadingEmptyState(): ReactElement {
   return createElement(
     "div",
     // (The Canvas loads nothing, so it has no counterpart.)
@@ -179,6 +180,19 @@ export function catalogLoadingEmptyState(): ReactElement {
   );
 }
 
+function CollectionLoadError(): ReactElement {
+  const t = useComponentStrings();
+  return createElement("span", { role: "alert" }, t("loadFailed"));
+}
+
+/** A failed request is not a successful search that returned no matches. */
+export function catalogLoadStateRenderer(state: unknown, notice: unknown) {
+  if (state === "loading") return catalogLoadingEmptyState;
+  if (state === "error" && notice === "failed")
+    return () => createElement(CollectionLoadError);
+  return undefined;
+}
+
 /**
  * A collection's RAC `renderEmptyState` (2026-10-23 사용자 결정): its IllustratedMessage child —
  * RAC draws it while the collection has no items, as the Canvas does (`catalogHiddenAtRest`). While
@@ -188,8 +202,11 @@ export function catalogEmptyState(
   input: DelegatedDomInput,
   loadingState: unknown = input.node.props.loadingState,
 ): { renderEmptyState?: () => ReactNode } {
-  if (loadingState === "loading")
-    return { renderEmptyState: catalogLoadingEmptyState };
+  const renderEmptyState = catalogLoadStateRenderer(
+    loadingState,
+    input.node.props.dataNotice,
+  );
+  if (renderEmptyState) return { renderEmptyState };
   const emptyType = catalogEmptyStateType(
     catalogTypeName(input.root, input.node),
   );

@@ -21,7 +21,6 @@
  */
 import { FIELD_ID_PATH_JOIN } from "@composition/rendering";
 import { fieldReferenceOf } from "../../../../../packages/shared/src/collections/fieldReference";
-import type { FieldEncoding } from "../../../../../packages/shared/src/collections/intake/encoding";
 import { catalogGroupSelectionStoreProp } from "../../../../../packages/shared/src/catalog/runtime/groupSelection";
 import { catalogActionsDeep } from "../../../../../packages/shared/src/catalog/document/interactionActions";
 import { registerCodeViewActions } from "./codeViewActions";
@@ -83,6 +82,7 @@ import {
   viewFieldOf,
   viewRunReferences,
   viewRunSchema,
+  type ViewRunField,
 } from "../../../../../packages/shared/src/collections/view/evaluate";
 import { parseRuleValueRef } from "../../../../../packages/shared/src/interactions/valueRef";
 import {
@@ -300,7 +300,10 @@ export function catalogFilterKindOfType(
 }
 
 /** A schema field as the planner reads it. */
-export interface CatalogFilterField {
+export interface CatalogFilterField extends Pick<
+  ViewRunField,
+  "formula" | "rollup" | "limitPart" | "encoding"
+> {
   readonly id: string;
   readonly key: string;
   readonly type?: string;
@@ -308,8 +311,6 @@ export interface CatalogFilterField {
   readonly path?: readonly string[];
   /** A path's value of a row (the target row's field — `viewFieldOf`'s reader). */
   readonly read?: (row: unknown) => unknown;
-  /** ADR-291 — a computed field's formula (the view cannot go to the server through it). */
-  readonly formula?: string;
 }
 
 /** A grouped view's field of a group by `field` (a path's result field id joins its steps). */
@@ -328,18 +329,7 @@ export const catalogFieldPath = (
  * a grouping on the Teams row a Users row points at).
  */
 export function catalogViewFields(
-  table:
-    | {
-        schema?: readonly {
-          id?: string;
-          key: string;
-          type?: string;
-          reference?: { collectionId: string; keyField: string };
-          formula?: string;
-          encoding?: FieldEncoding;
-        }[];
-      }
-    | undefined,
+  table: { schema?: Parameters<typeof viewRunSchema>[0] } | undefined,
   collections: readonly {
     id: string;
     schema?: readonly { id?: string; key: string; type?: string }[];
@@ -350,15 +340,8 @@ export function catalogViewFields(
 ): CatalogFilterField[] {
   const schema = viewRunSchema(table?.schema);
   const references = viewRunReferences(collections as never);
-  const out: CatalogFilterField[] = schema.map(
-    ({ id, key, type, formula, encoding }) => ({
-      id,
-      key,
-      ...(type ? { type } : {}),
-      ...(formula ? { formula } : {}),
-      ...(encoding ? { encoding } : {}),
-    }),
-  );
+  // The panel's request preview must see the same derived fields as the session.
+  const out: CatalogFilterField[] = [...schema];
   for (const field of schema) {
     const reference = fieldReferenceOf(field);
     const target = reference && references(reference.collectionId);
@@ -629,7 +612,7 @@ function replaceItems(
           : []),
         ...values.map((value) => ({ key: value, label: value })),
       ];
-      for (const { key, label, selected } of entries) {
+      for (const { key, label } of entries) {
         const id = newId("node") as NodeId;
         const lib = shape.startsWith("lib:");
         const props = (initial: Record<string, unknown>) =>

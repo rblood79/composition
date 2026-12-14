@@ -408,6 +408,22 @@ function asOfConditionOf(
   return found.length === 1 ? found[0] : undefined;
 }
 
+/** A discarded OR can contain a period that requires the complete result for local evaluation. */
+function warnOmittedPeriods(
+  group: ViewConditionGroup,
+  warnings: SerializationWarning[],
+  active?: (condition: ViewCondition) => boolean,
+): void {
+  for (const item of group.items) {
+    if ("items" in item) warnOmittedPeriods(item, warnings, active);
+    else if (
+      (item.period !== undefined || item.op === "withinNext") &&
+      (!active || active(item))
+    )
+      warnings.push({ code: "PERIOD", conditionId: item.id });
+  }
+}
+
 /** The viewer's day of an instant (`YYYY-MM-DD`). */
 const localDay = (instant: number, timeZone: string): string =>
   new Date(scheduleWallOf(instant, timeZone)).toISOString().slice(0, 10);
@@ -601,7 +617,10 @@ export function serializeViewQueries(
         warnings.push({ code: "BROKEN", conditionId: condition.id });
       return undefined;
     }
-    if (serialization.periodTimeZone !== true) {
+    if (
+      serialization.periodTimeZone !== true ||
+      read.window.end <= read.window.start
+    ) {
       warnings.push({ code: "PERIOD", conditionId: condition.id });
       return undefined;
     }
@@ -716,6 +735,10 @@ export function serializeViewQueries(
         warnings.push({ code: "BROKEN", conditionId: condition.id });
       return;
     }
+    if (condition.op === "withinNext") {
+      warnings.push({ code: "PERIOD", conditionId: condition.id });
+      return;
+    }
     // (ADR-315 Phase 3 — a Table's search: the endpoint's search parameter carries the text.)
     if (condition.id === VIEW_SEARCH_CONDITION && serialization.searchParam) {
       // (The text as typed: it is no field's value — no field notation writes it back.)
@@ -789,17 +812,18 @@ export function serializeViewQueries(
       for (const value of values)
         params.push([`${key}${suffix}`, fieldText(read.fields[0], value)]);
   };
+  const active = (item: ViewCondition) =>
+    item.period !== undefined
+      ? !readPeriodCondition(item, input).skip
+      : !readViewCondition(item, input).skip;
   /** A group in the suffix format: `and` flattens; an `or` of two or more applied items cannot. */
   const suffixGroup = (group: ViewConditionGroup) => {
-    const applied = group.items.filter((item) =>
-      "items" in item
-        ? true
-        : item.period !== undefined
-          ? !readPeriodCondition(item, input).skip
-          : !readViewCondition(item, input).skip,
+    const applied = group.items.filter(
+      (item) => "items" in item || active(item),
     );
     if (group.op === "or" && applied.length > 1) {
       warnings.push({ code: "OR_GROUP", conditionId: group.id });
+      warnOmittedPeriods(group, warnings, active);
       return;
     }
     for (const item of group.items)
@@ -1260,6 +1284,7 @@ export function viewQueryLimits(
         item.items.length > 1
       ) {
         warnings.push({ code: "OR_GROUP", conditionId: item.id });
+        warnOmittedPeriods(item, warnings);
         return;
       }
       item.items.forEach(visit);
@@ -1276,6 +1301,10 @@ export function viewQueryLimits(
           : serialization.periodTimeZone !== true
       )
         warnings.push({ code: "PERIOD", conditionId: item.id });
+      return;
+    }
+    if (serialization.kind === "suffix" && item.op === "withinNext") {
+      warnings.push({ code: "PERIOD", conditionId: item.id });
       return;
     }
     // (A path through a reference is not a parameter, nor a body key — unless the endpoint says

@@ -5,13 +5,15 @@
  * anywhere — a condition the server did not carry is judged here, so the list is never wider than
  * the item's own request would have answered).
  */
+import { resolveField } from "../resolveBoundCollection";
+import { fieldReferenceOf } from "../fieldReference";
 import { runViewQueries, type ViewRunInput } from "./evaluate";
 
 /** A value a text compare keeps apart from every other: plain id-like text, or a number. */
 export function rowBatchValueIsPlain(value: unknown): value is string | number {
   return typeof value === "number"
     ? Number.isFinite(value)
-    : typeof value === "string" && /^[A-Za-z0-9_.:\-]+$/.test(value);
+    : typeof value === "string" && /^[A-Za-z0-9_.:-]+$/.test(value);
 }
 
 /**
@@ -37,15 +39,20 @@ export interface RowBatchMember {
 }
 
 /**
- * One list of rows per member, in the answer's order: the rows whose `fieldKey` can equal its value
+ * One list of rows per member, in the answer's order: the rows whose field can equal its value
  * (an index by value — not a pass over every row for every item), then judged by its view's
  * conditions (the sort is not run again — the server's order stays).
  */
 export function splitRowBatch(
   rows: readonly unknown[],
-  fieldKey: string,
+  fieldRef: string,
   members: readonly RowBatchMember[],
 ): (readonly unknown[])[] {
+  // A reference joins by its stored key (viewTargetRowOf). Text comparison folds
+  // distinct keys such as e1/E1 or 1/01 into the same bucket.
+  const field = resolveField(members[0]?.input.schema, fieldRef);
+  const fieldKey = field?.key ?? fieldRef;
+  const keyOf = fieldReferenceOf(field) ? String : bucketKey;
   const index = new Map<string, unknown[]>();
   for (const row of rows) {
     if (row === null || typeof row !== "object") continue;
@@ -54,7 +61,7 @@ export function splitRowBatch(
     const keys = new Set(
       (Array.isArray(cell) ? cell : [cell])
         .filter((one) => one !== undefined && one !== null && one !== "")
-        .map(bucketKey),
+        .map(keyOf),
     );
     for (const key of keys) {
       const held = index.get(key);
@@ -63,7 +70,7 @@ export function splitRowBatch(
     }
   }
   return members.map((member) => {
-    const candidates = index.get(bucketKey(member.value)) ?? [];
+    const candidates = index.get(keyOf(member.value)) ?? [];
     if (!candidates.length) return candidates;
     return runViewQueries(candidates, {
       ...member.input,

@@ -11,6 +11,9 @@ import { answerBody } from "../../../../scripts/mock-query-server.mjs";
 import { addView } from "../../../../../../packages/shared/src/catalog/commands";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
+import { catalogCodeViewData } from "../../../builder/catalogRuntime/codeView";
+import { catalogViewFields } from "../../../builder/catalogRuntime/viewAuthoring";
+import { generateCodeView } from "../../../../../../packages/shared/src/codeView/generate";
 import { openAdr280Preview } from "./support/adr280Harness";
 
 /**
@@ -94,7 +97,7 @@ function stubServer(size: number, total?: number) {
   return { requests };
 }
 
-async function preview(view: ViewQuery) {
+async function preview(view: ViewQuery, schema: readonly object[] = SCHEMA) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   const h = await openAdr280Preview(["ListBox"]);
@@ -105,9 +108,27 @@ async function preview(view: ViewQuery) {
       version: 1,
       collections: [
         {
+          id: "parts",
+          name: "Parts",
+          useMockData: true,
+          schema: [
+            { id: "p-id", key: "id", type: "string" },
+            {
+              id: "p-owner",
+              key: "owner",
+              type: "reference",
+              reference: { collectionId: "orders", keyField: "f-id" },
+            },
+          ],
+          mockData: [
+            { id: "p1", owner: "o5" },
+            { id: "p2", owner: "o5" },
+          ],
+        },
+        {
           id: "orders",
           name: "Orders",
-          schema: SCHEMA.map((field) => ({ ...field })),
+          schema: schema.map((field) => ({ ...field })),
           mockData: [],
           runtimeData: ROWS,
           useMockData: false,
@@ -206,7 +227,10 @@ describe("ADR-291 G4 — a computed field keeps the view here", () => {
       ...(h.element(h.list)?.querySelectorAll('[role="option"]') ?? []),
     ].map((item) => item.textContent);
     // (The one option left is the list's empty state — RAC `renderEmptyState`.)
-    expect(texts.filter((text) => !/No results/.test(text ?? "")), JSON.stringify(texts)).toHaveLength(0);
+    expect(
+      texts.filter((text) => !/No results/.test(text ?? "")),
+      JSON.stringify(texts),
+    ).toHaveLength(0);
     h.view.unmount();
   });
 
@@ -224,4 +248,74 @@ describe("ADR-291 G4 — a computed field keeps the view here", () => {
     expect(h.options()).toBe(2);
     h.view.unmount();
   });
+});
+
+describe("ADR-343 — local rollup and limit conditions on paged collections", () => {
+  it.each([
+    {
+      key: "partCount",
+      definition: {
+        rollup: {
+          fn: "count",
+          from: { collectionId: "parts", field: "p-owner" },
+        },
+      },
+    },
+    {
+      key: "remaining",
+      definition: { limitPart: { of: "f-price", part: "remaining" } },
+    },
+  ])(
+    "keeps $key out of the request and reads every page",
+    async ({ key, definition }) => {
+      const server = stubServer(2);
+      const h = await preview(
+        {
+          where: {
+            id: "w",
+            op: "and",
+            items: [
+              {
+                id: "match",
+                fields: [f("f-local")],
+                op: "equals",
+                value: key === "remaining" ? 9 : 2,
+              },
+            ],
+          },
+        },
+        [
+          ...SCHEMA.map((field) =>
+            field.id === "f-price" ? { ...field, limit: { max: 10 } } : field,
+          ),
+          { id: "f-local", key, type: "number", ...definition },
+        ],
+      );
+      expect(server.requests.map((r) => r.body?.where).filter(Boolean)).toEqual(
+        [],
+      );
+      expect(
+        server.requests.slice(-2).map((r) => r.url.searchParams.get("page")),
+      ).toEqual(["2", "3"]);
+      // Only the last page has the order with two parts and price = 1.
+      expect(h.session.viewResult(h.list)).toMatchObject({ matched: 1 });
+      const reader = h.workspace.runtime.graph;
+      const data = catalogCodeViewData(reader);
+      const orders = data.collections.find((item) => item.name === "Orders")!;
+      expect
+        .soft(
+          catalogViewFields(orders, data.collections).find(
+            (field) => field.key === key,
+          ),
+        )
+        .toMatchObject(definition);
+      const { code } = generateCodeView({
+        reader,
+        pageId: "project:page:home" as never,
+        ...data,
+      });
+      expect(code).toContain(`item.${key} === ${key === "remaining" ? 9 : 2}`);
+      h.view.unmount();
+    },
+  );
 });
