@@ -545,3 +545,91 @@ describe("ADR-284 — the query format (Params tab)", () => {
     ).toBe(true);
   });
 });
+
+// 2026-12-14 — the Preview request storm: a next cursor (`cursorPath`) the request has no place to
+// send asks the first page again. The editor says so where the cursor path is, and adds the place.
+describe("a next cursor the request has no place for (cursorPath)", () => {
+  const paged = (rest: Record<string, unknown> = {}) =>
+    ({
+      ...endpoint,
+      responseMapping: { dataPath: "items", cursorPath: "next" },
+      ...rest,
+    }) as unknown as ApiEndpoint;
+  const notice = () =>
+    screen.queryByText(/The request has no place for the cursor/);
+  const press = (button: HTMLElement) => {
+    fireEvent.pointerDown(button, { button: 0 });
+    fireEvent.pointerUp(button, { button: 0 });
+    fireEvent.click(button);
+  };
+
+  it("says so and adds `cursor={{ cursor }}` to the query", async () => {
+    const { getByRole } = render(
+      wrap(<ApiEndpointEditor endpoint={paged()} onClose={() => {}} />),
+    );
+    expect(notice()).not.toBeNull();
+    press(getByRole("button", { name: "Add cursor parameter" }));
+    await waitFor(() => expect(applyDataChange).toHaveBeenCalled());
+    const op = lastOps()?.[0] as unknown as {
+      endpoint: { queryParams: { key: string; value: string }[] };
+    };
+    expect(op.endpoint.queryParams).toEqual([
+      expect.objectContaining({ key: "cursor", value: "{{ cursor }}" }),
+    ]);
+  });
+
+  it("says nothing where the query reads {{ cursor }}, a numbered page format carries the page, or no cursor path is named", () => {
+    for (const shape of [
+      paged({ queryParams: [{ key: "page", value: "{{ cursor }}" }] }),
+      paged({ querySerialization: { kind: "suffix", pageSize: 20 } }),
+      endpoint,
+    ]) {
+      render(wrap(<ApiEndpointEditor endpoint={shape} onClose={() => {}} />));
+      expect(notice()).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Add cursor parameter" }),
+      ).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("a `body` format on POST: only a list with no view stops — says so", () => {
+    render(
+      wrap(
+        <ApiEndpointEditor
+          endpoint={paged({
+            method: "POST",
+            querySerialization: { kind: "body" },
+          })}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    expect(notice()).toBeNull();
+    expect(
+      screen.queryByText(/A list with no view has no place for the cursor/),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Add cursor parameter" }),
+    ).not.toBeNull();
+  });
+
+  it("says nothing where the last Send's next cursor is an address (followed as is)", () => {
+    apiRuns.set("ep1", {
+      ok: true,
+      response: {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        bodyPreview: JSON.stringify({
+          items: [],
+          next: "https://api.test/orders?page=2",
+        }),
+        bodyTruncated: false,
+        bodyBytes: 60,
+      },
+    });
+    render(wrap(<ApiEndpointEditor endpoint={paged()} onClose={() => {}} />));
+    expect(notice()).toBeNull();
+  });
+});

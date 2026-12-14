@@ -13,6 +13,7 @@ import type { ColumnChoice } from "../utils/encodingChoices";
 import { intakeRows } from "../utils/intakeRows";
 import { newFieldId } from "../../../../utils/data/normalizeCollection";
 import { parseJsonLossless } from "../../../../../../../packages/shared/src/collections/intake/parseJsonLossless";
+import { endpointCursorUnplaced } from "../../../../../../../packages/shared/src/collections/executeCollectionEndpoint";
 import {
   useCallback,
   useEffect,
@@ -307,6 +308,7 @@ export function ApiEndpointEditor({
               dt={dt}
               field="cursorPath"
               placeholder="next"
+              run={run}
             />
             <ResponsePathRow
               endpoint={endpoint}
@@ -432,10 +434,13 @@ function ResponsePathRow({
   dt,
   field,
   placeholder,
+  run,
 }: {
   endpoint: ApiEndpoint;
   save: SaveFn;
   dt: DtFn;
+  /** The last Send — its next cursor, when an address, needs no place in the request. */
+  run?: ApiRunRecord | null;
   field:
     | "cursorPath"
     | "selectedKeysPath"
@@ -477,6 +482,29 @@ function ResponsePathRow({
       responseMapping: path ? { ...mapping, [field]: path } : mapping,
     });
   };
+  // (2026-12-14 — a next cursor the request has no place for: every next page is the first.)
+  const unplaced =
+    field === "cursorPath" &&
+    endpointCursorUnplaced(endpoint) &&
+    !answeredAddress(run, saved);
+  const addCursorParam = () => {
+    const params = endpoint.queryParams ?? [];
+    const at = params.findIndex((param) => param.key === "cursor");
+    const cursor: ApiParam = {
+      key: "cursor",
+      value: "{{ cursor }}",
+      type: "string",
+      required: false,
+    };
+    void save({
+      queryParams:
+        at < 0
+          ? [...params, cursor]
+          : params.map((param, i) =>
+              i === at ? { ...param, value: cursor.value } : param,
+            ),
+    });
+  };
   return (
     <>
       <PropertyInput
@@ -484,10 +512,45 @@ function ResponsePathRow({
         value={saved}
         placeholder={placeholder}
         onChange={commit}
+        afterControl={
+          unplaced ? (
+            <span
+              slot="description"
+              className="property-field__status"
+              data-tone="notice"
+              role="status"
+            >
+              {dt(
+                // (A `body` format on a method that sends one carries a view's page — only the
+                //  lists with no view stop.)
+                endpoint.querySerialization?.kind === "body" &&
+                  !["GET", "HEAD"].includes(endpoint.method.toUpperCase())
+                  ? "apiCursorNoPlaceViewless"
+                  : "apiCursorNoPlace",
+              )}
+            </span>
+          ) : undefined
+        }
       />
+      {unplaced && (
+        <Button className="control-button" onPress={addCursorParam}>
+          {dt("apiAddCursorParam")}
+        </Button>
+      )}
       <p className="datatable-api-hint">{dt(`${label}Hint`)}</p>
     </>
   );
+}
+/** Whether the last Send's answer named its next cursor as an address (a URL to follow as is). */
+function answeredAddress(run: ApiRunRecord | null | undefined, path: string) {
+  const body = run?.response?.bodyPreview;
+  if (!body || !path) return false;
+  try {
+    const cursor = readPath(parseJsonLossless(body), path);
+    return typeof cursor === "string" && /^(https?:)?\//.test(cursor);
+  } catch {
+    return false;
+  }
 }
 /**
  * ADR-322 Phase 6 (사용자 결정 4) — the endpoint declares item keys unique across the hierarchy

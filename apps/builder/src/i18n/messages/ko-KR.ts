@@ -2961,6 +2961,11 @@ const catalog: TranslationKeys = {
     apiCursorPath: "다음 페이지 cursor 경로",
     apiCursorPathHint:
       "응답에서 다음 cursor 가 있는 곳 (예: next · meta.nextCursor). 쿼리에 {{ cursor }} 를 쓰면 그 값이 들어가고, cursor 가 URL 이면 그대로 읽는다 (useAsyncList.loadMore). load 인자 {{ filterText }} · {{ sortDescriptor.column }} · {{ sortDescriptor.direction }} 도 쓸 수 있다.",
+    apiCursorNoPlace:
+      "요청에 cursor 를 보낼 자리가 없습니다. 응답의 cursor 가 다음 쪽 주소 (URL) 가 아니면 Preview 의 목록은 첫 쪽에서 멈춥니다 — 쿼리에 {{ cursor }} 를 넣으세요.",
+    apiCursorNoPlaceViewless:
+      "보기 없는 목록의 요청에는 cursor 를 보낼 자리가 없습니다 (보기의 요청은 body 의 page 로 보냅니다). 응답의 cursor 가 다음 쪽 주소 (URL) 가 아니면 그 목록은 Preview 에서 첫 쪽에서 멈춥니다 — 쿼리에 {{ cursor }} 를 넣으세요.",
+    apiAddCursorParam: "cursor 파라미터 추가",
     apiSelectedKeysPath: "선택 key 경로",
     apiSelectedKeysPathHint:
       '응답에서 선택할 항목 key 가 있는 곳 (예: selected — key 배열 또는 "all"). 이 collection 을 보이는 컴포넌트가 그 항목을 선택한다. 더 불러오기의 key 는 기존 선택에 더한다 (useAsyncList load 의 selectedKeys).',

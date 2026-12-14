@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [「더 보기」 반복 요청 — 같은 쪽을 다시 묻지 않음 · 엔드포인트 편집기 안내] - 2026-12-14
+
+### Fixed
+
+- **Preview 목록의 「더 보기」 가 같은 쪽을 끝없이 다시 요청하지 않는다**: 응답의 다음 cursor 경로 (`cursorPath`) 는 있는데 요청에 그 cursor 를 실을 자리가 없는 GET 엔드포인트에서, 목록 끝이 보일 때마다 첫 쪽 요청이 다시 나갔다 (live 실측 4초에 239회). 이제 그 자리가 없거나 서버가 이미 받은 cursor 를 다시 주면 「더 보기」 가 멈추고 콘솔에 이유를 한 번 남긴다. 목록이 첫 쪽만 갖고 있다는 사실은 그대로라, 전체 행이 필요한 보기는 첫 쪽을 전체로 읽지 않고 실패 사유 (`cursorUnsendable`) 를 남긴다. 보기마다 따로 읽는 목록 (ADR-325 결정 6) 도 같다 — 서버가 cursor 를 돌려 쓰면 (2 → 3 → 2) 한 번씩만 묻는다.
+  - **Why**: 세션은 응답이 준 cursor 를 「다음 쪽이 있다」 로 들고 있었는데, 그 cursor 가 요청에 들어가는지는 보지 않았다 (요청 키의 `#cursor` 표시는 실제로 보내는 요청과 다르다). 서버가 같은 cursor 를 되돌리는 경우도 Chart 전체 읽기만 막고 있었다.
+  - 위치: `catalogPreviewSession.ts` `loadMore` · `loadMoreView` · `cursorUnsendable` (`cursorHasPlace` — 실제로 보내는 쿼리 · body 를 cursor 있을 때와 없을 때 비교) · 회귀 `loadMoreSameRequest.test.tsx` · live `apps/builder/scripts/load-more-same-request-live.mjs`
+
+### Added
+
+- **엔드포인트 편집기가 cursor 를 보낼 자리가 없음을 알린다**: Params 탭의 「Next page cursor path」 아래에 안내와 「Add cursor parameter」 (쿼리에 `cursor={{ cursor }}`) 가 나온다. 쿼리가 `{{ cursor }}` 를 읽거나, 쪽 번호 형식 (`suffix` + `pageSize`) 이거나, 마지막 Send 의 다음 cursor 가 주소 (URL) 이면 나오지 않는다. body 를 보내는 method 의 `body` 형식은 보기의 요청이 body 로 쪽을 실으므로 「보기 없는 목록」 만 멈춘다고 알린다.
+  - **Why**: Preview 에서 멈추기만 하면 목록이 조용히 첫 쪽에서 끝난다. 정의의 모순은 정의하는 곳에서 고칠 수 있어야 한다.
+  - 위치: `ApiEndpointEditor.tsx` `ResponsePathRow` · shared `endpointCursorUnplaced` (`executeCollectionEndpoint.ts`) · 회귀 `ApiEndpointEditor.test.tsx`
+
 ## [ADR-345 디자인 시스템 한 벌 — Phase 1 기본 한 벌에 이름 붙이기] - 2026-12-14
 
 ### Changed

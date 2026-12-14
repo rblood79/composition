@@ -88,6 +88,26 @@ export function endpointReadsTemplate(
 }
 
 /**
+ * 2026-12-14 — an endpoint that names where its answer holds the next cursor (`cursorPath`) but
+ * has no place to send one: its path · query read no `{{ cursor }}` and no format carries a page
+ * number (a `suffix` format's `pageSize`). Unless the server's cursor is an address to follow,
+ * every next page asks the first page again (the Preview stops 「Load more」 there).
+ */
+export function endpointCursorUnplaced(
+  endpoint: Pick<
+    ApiEndpointDefinition,
+    "path" | "queryParams" | "responseMapping" | "querySerialization"
+  >,
+): boolean {
+  const format = endpoint.querySerialization;
+  return (
+    !!endpoint.responseMapping?.cursorPath &&
+    !endpointReadsTemplate(endpoint as ApiEndpointDefinition, "cursor") &&
+    !(format?.kind === "suffix" && format.pageSize !== undefined)
+  );
+}
+
+/**
  * An endpoint's path and query with their templates resolved. A template nothing resolves (the
  * Builder has no route) is refused — the request would carry `{{ … }}` literally.
  */

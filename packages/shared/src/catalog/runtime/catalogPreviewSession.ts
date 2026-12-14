@@ -4283,9 +4283,10 @@ export class CatalogPreviewSession {
     this.changed();
   }
   /**
-   * ADR-320 Decision 4 — whether a next page's cursor has no way into the request: the endpoint's
-   * format carries it in the body (`pageBody`), its method sends no body, its address reads no
-   * `{{ cursor }}` and the cursor is not an address to follow.
+   * ADR-320 Decision 4 — whether a next page's cursor has no way into the request: its address
+   * reads no `{{ cursor }}`, the cursor is not an address to follow, and the parts a view · a page
+   * format add carry nothing of it (the same as the first page's — a view-less load sends the
+   * endpoint as authored; a `body` format's page on a method that sends no body).
    */
   private cursorUnsendable(
     collectionId: string,
@@ -4295,15 +4296,38 @@ export class CatalogPreviewSession {
       (item) => item.id === collectionId,
     );
     const endpoint = collection ? this.endpointFilling(collection) : undefined;
-    const format = endpoint?.querySerialization;
-    if (!endpoint || !format || cursor === undefined) return false;
-    if (format.kind === "suffix" || format.kind === "none") return false;
-    const method = (endpoint.method ?? "GET").toUpperCase();
-    return (
-      (method === "GET" || method === "HEAD") &&
-      !endpointReadsTemplate(endpoint, "cursor") &&
-      !/^(https?:)?\//.test(cursor)
+    if (!endpoint || cursor === undefined) return false;
+    return !cursorHasPlace(endpoint, cursor, (at) =>
+      this.viewRequest(collectionId, { cursor: at }),
     );
+  }
+  /**
+   * 「더 보기」 that would ask the same page again (2026-12-14 — the request storm): the cursor has
+   * no place in the request, or the server named a cursor this list already went through. The list
+   * stops there — its cursor stays (the rows are not known to be whole) — and says so once.
+   */
+  private pagingStopped(
+    collectionId: string,
+    reason: "unsendable" | "repeated",
+    warn: boolean,
+  ): false {
+    if (warn)
+      console.warn(
+        `[CatalogPreview] ${collectionId}: 「Load more」 stops — ${
+          reason === "unsendable"
+            ? "the next page's cursor has no place in the request (no {{ cursor }} in the endpoint's address, the cursor is not an address, and no query format carries the page)"
+            : "the server named a cursor this list already asked with (it goes round)"
+        }.`,
+      );
+    return false;
+  }
+  /** The collections 「더 보기」 stopped on (`pagingStopped`) — warned once until a first page. */
+  private readonly pagingStops = new Set<string>();
+  /** A collection's first stop of 「더 보기」 since its first page (the one to warn of). */
+  private firstPagingStop(collectionId: string): boolean {
+    if (this.pagingStops.has(collectionId)) return false;
+    this.pagingStops.add(collectionId);
+    return true;
   }
   /**
    * ADR-320 Decision 4 — a view that runs here whose rows are not known to be whole: no rows and
@@ -4318,7 +4342,7 @@ export class CatalogPreviewSession {
     console.warn(
       `[CatalogPreview] ${collectionId}: the view runs here and needs every row — ${
         reason === "cursorUnsendable"
-          ? "the next page's cursor has no place in the request (a body format on a method that sends no body)"
+          ? "the next page's cursor has no place in the request (no {{ cursor }}, not an address, no format that carries the page — or a body format on a method that sends no body)"
           : reason === "noProgress"
             ? "the next page did not advance (the same cursor · the same rows again)"
             : reason === "treeRequestCap"
@@ -4403,6 +4427,7 @@ export class CatalogPreviewSession {
     if (!join) {
       // (A first page: the cursors gone through start over.)
       this.cursorsVisited.delete(collectionId);
+      this.pagingStops.delete(collectionId);
       if (page.viewless) this.viewlessLoads.add(collectionId);
       else this.viewlessLoads.delete(collectionId);
       // (ADR-322 Phase 6 — the first level again: the levels opened before are asked again.)
@@ -4516,6 +4541,23 @@ export class CatalogPreviewSession {
    * cursor (the last page, or no `cursorPath`) = nothing to load.
    */
   async loadMore(collectionId: string): Promise<void> {
+    // (2026-12-14 — never the same page again: a cursor the request cannot carry asks the first
+    //  page, and one already gone through asks a page already here. `loadAll` keeps its own checks
+    //  — it records why the rows are not whole.)
+    const cursor = this.loadArguments.get(collectionId)?.cursor;
+    if (cursor !== undefined) {
+      const reason = this.cursorUnsendable(collectionId, cursor)
+        ? "unsendable"
+        : this.visitedCursors(collectionId).has(cursor)
+          ? "repeated"
+          : undefined;
+      if (reason)
+        return void this.pagingStopped(
+          collectionId,
+          reason,
+          this.firstPagingStop(collectionId),
+        );
+    }
     await this.loadMorePage(collectionId);
   }
   /** `loadMore` — whether a page came (none: no next page, a load in flight, a request replaced). */
@@ -4625,6 +4667,26 @@ export class CatalogPreviewSession {
     const read = this.bindingViews(collectionId);
     const view = read?.views.get(entry.key);
     if (!read || !view) return false;
+    // (2026-12-14 — as `loadMore`: never the same page again.)
+    const extraOf = (at?: string) => {
+      const { params, body } = this.serializedView(
+        collectionId,
+        read,
+        view,
+        at === undefined ? undefined : { cursor: at },
+      );
+      return { query: params, ...(body ? { body } : {}) };
+    };
+    const stop = !cursorHasPlace(read.endpoint, cursor, extraOf)
+      ? "unsendable"
+      : entry.visited?.has(cursor)
+        ? "repeated"
+        : undefined;
+    if (stop) {
+      const warn = !entry.stopped;
+      entry.stopped = true;
+      return this.pagingStopped(collectionId, stop, warn);
+    }
     const serialized = this.serializedView(collectionId, read, view, {
       cursor,
     });
@@ -4657,6 +4719,7 @@ export class CatalogPreviewSession {
       );
       if (this.viewLists.get(collectionId)?.get(entry.key) !== entry)
         return false;
+      (entry.visited ??= new Set()).add(cursor);
       const intake = intakeQueryItems(page.items, read.collection);
       const items = (Array.isArray(intake) ? intake : [intake]).filter(
         (item): item is Record<string, unknown> =>
@@ -7684,6 +7747,29 @@ interface RowBatchMember {
   batch: CatalogRowBatch;
 }
 
+/**
+ * Whether a next page's request carries its cursor (2026-12-14): the endpoint's address reads
+ * `{{ cursor }}`, the cursor is an address to follow, or the parts a view · a page format add for
+ * it differ from the first page's (a body only where the method sends one).
+ */
+function cursorHasPlace(
+  endpoint: ApiEndpointDefinition,
+  cursor: string,
+  extraAt: (
+    cursor?: string,
+  ) =>
+    | { query?: readonly (readonly [string, string])[]; body?: unknown }
+    | undefined,
+): boolean {
+  if (endpointReadsTemplate(endpoint, "cursor") || /^(https?:)?\//.test(cursor))
+    return true;
+  const sendsBody = !["GET", "HEAD"].includes(
+    (endpoint.method ?? "GET").toUpperCase(),
+  );
+  const sent = (extra: ReturnType<typeof extraAt>) =>
+    JSON.stringify([extra?.query ?? [], sendsBody ? extra?.body : undefined]);
+  return sent(extraAt(cursor)) !== sent(extraAt(undefined));
+}
 /** ADR-325 Decision 6 — a view's own request and list (`syncViewLists`). */
 interface CatalogViewList {
   /** The view's key (`bindingViews`). */
@@ -7703,6 +7789,10 @@ interface CatalogViewList {
   totals?: Readonly<Record<string, unknown>>;
   /** Its next page is in flight (`loadMoreView`). */
   loadingMore?: boolean;
+  /** The cursors its next pages were answered for — one named again is the server going round. */
+  visited?: Set<string>;
+  /** Its 「더 보기」 stopped (`pagingStopped` — warned once). */
+  stopped?: boolean;
   /** Its first request failed (the list shows the error, not a load). */
   failed?: boolean;
   /**

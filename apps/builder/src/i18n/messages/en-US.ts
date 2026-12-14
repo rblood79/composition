@@ -2976,6 +2976,11 @@ const catalog: TranslationKeys = {
     apiCursorPath: "Next page cursor path",
     apiCursorPathHint:
       "Where the response holds the next cursor (e.g. next · meta.nextCursor). {{ cursor }} in the query takes it; a URL cursor is fetched as is (useAsyncList.loadMore). The load arguments {{ filterText }} · {{ sortDescriptor.column }} · {{ sortDescriptor.direction }} work too.",
+    apiCursorNoPlace:
+      "The request has no place for the cursor. Unless the response's cursor is the next page's address (a URL), lists in Preview stop at the first page — put {{ cursor }} in the query.",
+    apiCursorNoPlaceViewless:
+      "A list with no view has no place for the cursor in its request (a view's request carries its page in the body). Unless the response's cursor is the next page's address (a URL), such a list stops at the first page in Preview — put {{ cursor }} in the query.",
+    apiAddCursorParam: "Add cursor parameter",
     apiSelectedKeysPath: "Selected keys path",
     apiSelectedKeysPathHint:
       'Where the response holds the item keys to select (e.g. selected — an array of keys or "all"). The components showing this collection select them; a load-more\'s keys join the selection (useAsyncList load selectedKeys).',
