@@ -34,8 +34,9 @@ describe("ADR-345 V1 replacement refusals", () => {
       const css = readFileSync(sheet, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
       for (const match of css.matchAll(/\.react-aria-([A-Z][A-Za-z]+)/g))
         if (types.has(match[1]!)) painted.add(match[1]!);
+      // (A sheet named after a type paints it — unless 2e-2 emptied it: no rule left.)
       const named = path.basename(sheet, ".css");
-      if (types.has(named)) painted.add(named);
+      if (types.has(named) && css.includes("{")) painted.add(named);
     }
     expect([...MANUAL_SHEET_TYPES].sort()).toEqual([...painted].sort());
   });
