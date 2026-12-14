@@ -30,6 +30,12 @@ import type { Scalar } from "./types";
 import { catalogActionBadgeCornerParts } from "../rule/actionBadge";
 
 export interface ManualBoxRule {
+  /**
+   * The entry reads the active rule (a size's gap, a part's corner) rather than restating a value: a
+   * design system set that replaces the type moves the Canvas with the DOM — it does not make the type
+   * `canvas-box` (`replacementRefusal`, ADR-345 V1).
+   */
+  followsRule?: boolean;
   replace?: boolean;
   omit?: readonly string[];
   rootSizeAttribute?: string | null;
@@ -78,17 +84,15 @@ const CALENDAR_HEADER_GAP = 4;
 const CALENDAR_ROW_GAP = 24;
 
 /**
- * S2 ButtonGroup gap (`ButtonGroup.tsx` `buttongroup` — S 8 · M · L · XL 12; XS, not in S2, takes S's,
- * 2026-11-18 — was 4 · 6 · 8 · 10 · 12). The Canvas reads it here (the size's conditional visual), the
- * DOM `buttongroup` renderer the same table (`delegatedDom.runtime.ts`).
+ * The gap between a ButtonGroup's buttons at a size — the active rule's `sizes[size].gap` (S2
+ * `ButtonGroup.tsx` `buttongroup`: S 8 · M · L · XL 12; XS, not in S2, takes S's — 2026-11-18). The Canvas
+ * reads it here (the size's conditional visual), the DOM `buttongroup` renderer the same rule
+ * (`delegatedDom.runtime.ts`), so a design system set that changes it moves both.
  */
-export const CATALOG_BUTTON_GROUP_GAP: Readonly<Record<string, number>> = {
-  XS: 8,
-  S: 8,
-  M: 12,
-  L: 12,
-  XL: 12,
-};
+export function catalogButtonGroupGap(size: string): number {
+  const gap = activeComponentRulesTable().ButtonGroup.sizes?.[size]?.gap;
+  return typeof gap === "number" ? gap : 0;
+}
 const BUTTON_GROUP_JUSTIFY: Readonly<Record<string, string>> = {
   start: "flex-start",
   center: "center",
@@ -290,6 +294,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   }),
   // The renderer's div has no rule class: its inline flex box is the whole DOM box.
   ButtonGroup: () => ({
+    followsRule: true,
     replace: true,
     // The typed root becomes the DOM inline box; retain its catalog intrinsic height.
     visual: {
@@ -303,10 +308,12 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       justifyContent: "flex-end",
     },
     conditional: [
-      ...Object.entries(CATALOG_BUTTON_GROUP_GAP).map(([size, gap]) => ({
-        when: { size },
-        visual: { gap },
-      })),
+      ...Object.keys(activeComponentRulesTable().ButtonGroup.sizes ?? {}).map(
+        (size) => ({
+          when: { size },
+          visual: { gap: catalogButtonGroupGap(size) },
+        }),
+      ),
       ...Object.entries(BUTTON_GROUP_JUSTIFY).map(([align, justify]) => ({
         when: { align },
         layout: { justifyContent: justify },
@@ -1012,7 +1019,21 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // TagGroup host (4e-11).
   // (2026-11-14) An ActionButton's count badge: a pill (`rule/actionBadge.ts` — the sheet's
   //   `border-radius`, paint the part-rule compiler leaves).
-  ActionButton: () => ({ parts: catalogActionBadgeCornerParts() }),
+  ActionButton: () => ({
+    followsRule: true,
+    parts: catalogActionBadgeCornerParts(
+      (
+        activeComponentRulesTable().ActionButton.structure?.composition as
+          | {
+              sizeSelectors?: Record<
+                string,
+                Record<string, Record<string, string>>
+              >;
+            }
+          | undefined
+      )?.sizeSelectors,
+    ),
+  }),
   Tag: () => ({
     parts: [
       ...itemLabelFontParts("Tag"),

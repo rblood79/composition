@@ -30,7 +30,7 @@
      배경 위에서 묻힌다(2026-06-27 발견 — Button 은 2026-06-26 에 해결, ToggleButton 누락).
      Skia 는 resolveButtonChildColor(ToggleButton 포함)로 동일 상속 → CSS↔Skia 대칭.
      standalone leaf 는 button-base 컨텍스트 한정이라 무영향. */
-  :is(.react-aria-Button).button-base
+  :is(.react-aria-Button:where(:not([data-catalog-id]))).button-base
     > :is(.react-aria-Icon, .react-aria-Text, .react-aria-Label) {
     color: inherit;
   }
@@ -44,7 +44,7 @@
      group span 도입 commit 195d20d0a 의 부수효과). Skia 는 parent_id 기반(span 은 DOM-only,
      store 트리에 없음)이라 정상 → CSS↔Skia 비대칭. span 경유 경로를 명시해 inherit 복원
      (specificity 0-3-1, generated 0-2-0 을 확정적으로 이김). */
-  :is(.react-aria-Button).button-base
+  :is(.react-aria-Button:where(:not([data-catalog-id]))).button-base
     > span
     > :is(.react-aria-Icon, .react-aria-Text, .react-aria-Label) {
     color: inherit;

@@ -32,7 +32,6 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "Badge",
   "Breadcrumb",
   "Breadcrumbs",
-  "Button",
   "Calendar",
   "CascaderItem",
   "CalendarGrid",
@@ -107,6 +106,7 @@ export function replacementRefusal(
 ): ReplacementRefusal | undefined {
   if (CODE_SHAPED.has(type)) return "code-shaped";
   if (MANUAL_SHEET.has(type)) return "manual-sheet";
-  if (manualBoxRule(type) !== undefined) return "canvas-box";
+  const box = manualBoxRule(type);
+  if (box !== undefined && box.followsRule !== true) return "canvas-box";
   return undefined;
 }

@@ -1,5 +1,8 @@
 @layer components {
-  .react-aria-Button {
+  /* 이 시트는 catalog 노드가 아닌 Button (RAC 가 안쪽에 그리는 것) 만 칠한다 — catalog 노드의 모양은
+     rule 이 정본이다 (ADR-345 2e-2: border-style · 눌림 그림자는 Button rule 로 옮겼다). `:where` 라
+     특이도는 그대로다. */
+  .react-aria-Button:where(:not([data-catalog-id])) {
     /* Structure — immutable */
     appearance: none;
     align-items: center;

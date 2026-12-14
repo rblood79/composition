@@ -71,14 +71,14 @@ describe("ADR-345 validateDesignSystem", () => {
         definition({
           Nope: {},
           Gantt: json(table.Gantt),
-          Button: json(table.Button),
+          Select: json(table.Select),
         }),
       ),
     );
     expect(found).toEqual([
       "V1 rules.Nope",
       "V1 rules.Gantt",
-      "V1 rules.Button",
+      "V1 rules.Select",
     ]);
   });
 

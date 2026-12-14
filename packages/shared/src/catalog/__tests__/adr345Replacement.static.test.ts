@@ -12,6 +12,10 @@ import {
   MANUAL_SHEET_TYPES,
   replacementRefusal,
 } from "../designSystem/replacement";
+import {
+  CONTAINER_OWNED_PARTS,
+  manualSheetPaintedNames,
+} from "../designSystem/manualScope";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../designSystem/spectrum2";
 
 const STYLES = path.resolve(
@@ -31,14 +35,32 @@ describe("ADR-345 V1 replacement refusals", () => {
     const painted = new Set<string>();
     for (const sheet of sheets) {
       expect(existsSync(sheet), sheet).toBe(true);
-      const css = readFileSync(sheet, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-      for (const match of css.matchAll(/\.react-aria-([A-Z][A-Za-z]+)/g))
-        if (types.has(match[1]!)) painted.add(match[1]!);
-      // (A sheet named after a type paints it — unless 2e-2 emptied it: no rule left.)
+      const text = readFileSync(sheet, "utf8");
+      const css = text.replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const name of manualSheetPaintedNames(text, path.basename(sheet)))
+        if (types.has(name)) painted.add(name);
+      // (A sheet named after a type paints it — unless 2e-2 emptied it (no rule left) or scoped it to the
+      //  parts without a catalog node: `.react-aria-<Type>:where(:not([data-catalog-id]))`.)
       const named = path.basename(sheet, ".css");
-      if (types.has(named) && css.includes("{")) painted.add(named);
+      const scoped = css.includes(
+        `.react-aria-${named}:where(:not([data-catalog-id]))`,
+      );
+      if (types.has(named) && css.includes("{") && !scoped) painted.add(named);
     }
     expect([...MANUAL_SHEET_TYPES].sort()).toEqual([...painted].sort());
+  });
+
+  it("each container-owned part still has its names in its sheet", () => {
+    for (const part of CONTAINER_OWNED_PARTS) {
+      const css = readFileSync(path.join(STYLES, part.sheet), "utf8").replace(
+        /\/\*[\s\S]*?\*\//g,
+        "",
+      );
+      expect(
+        css.match(part.name)?.length ?? 0,
+        `${part.sheet} ${part.owner}`,
+      ).toBeGreaterThan(0);
+    }
   });
 
   it("the code-shaped types are in the table, and each is refused", () => {

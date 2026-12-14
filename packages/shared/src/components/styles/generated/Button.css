@@ -4049,6 +4049,14 @@
   box-shadow: none;
 }
 
+.react-aria-Button.react-aria-Button:where([data-pressed]) {
+  box-shadow: var(--inset-shadow-sm);
+}
+
+.react-aria-Button.react-aria-Button {
+  border-style: solid;
+}
+
 .react-aria-Button.react-aria-Button {
   --catalog-button-border-width: 0px;
 }

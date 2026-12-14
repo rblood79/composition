@@ -24,6 +24,7 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
   border-radius: var(--catalog-token-radius-md);
+  gap: 12px;
 }
 
 .react-aria-ButtonGroup:where([data-variant="default"]) {
@@ -44,30 +45,35 @@
   padding: 0px 0px;
   font-size: var(--catalog-token-text-xs);
   border-radius: var(--catalog-token-radius-sm);
+  gap: 8px;
 }
 
 .react-aria-ButtonGroup[data-size="S"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-md);
+  gap: 8px;
 }
 
 .react-aria-ButtonGroup[data-size="M"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
   border-radius: var(--catalog-token-radius-md);
+  gap: 12px;
 }
 
 .react-aria-ButtonGroup[data-size="L"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-lg);
   border-radius: var(--catalog-token-radius-lg);
+  gap: 12px;
 }
 
 .react-aria-ButtonGroup[data-size="XL"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-xl);
   border-radius: var(--catalog-token-radius-xl);
+  gap: 12px;
 }
 
 .react-aria-ButtonGroup.react-aria-ButtonGroup:where([data-disabled]) {

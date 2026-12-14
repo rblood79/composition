@@ -40,13 +40,19 @@ const utilitiesCss = readFileSync(
 /** 공백/줄바꿈을 정규화해 selector 매칭을 안정화. */
 const normalized = utilitiesCss.replace(/\s+/g, " ");
 
-describe(".button-base 자식 color 상속 (Button + ToggleButton 공통)", () => {
-  it("utilities.css 에 Button + ToggleButton 둘 다 커버하는 inherit 규칙 존재", () => {
-    expect(normalized).toMatch(/\.react-aria-Button/);
-    expect(normalized).toMatch(/\.react-aria-ToggleButton/);
-    // 한 규칙(:is(...)) 으로 Button/ToggleButton 을 함께 커버하는지
+// ADR-345 2e-2 — 이 규칙은 catalog 노드가 아닌 Button 만 건다 (`:where(:not([data-catalog-id]))`). catalog 의
+// Button · ToggleButton 은 rule 이 정본이고 안쪽 Icon · Text 의 `color: inherit` 은 DOM binding 이 inline 으로
+// 쓴다 (`css-tokens.md` — 복합 버튼의 Text 글꼴 상속). ToggleButton 의 수동 규칙은 2e-2 에서 없어졌다.
+const SCOPED = ".react-aria-Button:where(:not([data-catalog-id]))";
+
+describe(".button-base 자식 color 상속 (catalog 노드 밖 Button)", () => {
+  it("utilities.css 에 catalog 노드 밖 Button 의 inherit 규칙 존재", () => {
     expect(normalized).toMatch(
-      /:is\([^)]*\.react-aria-Button[^)]*\.react-aria-ToggleButton[^)]*\)\.button-base\s*>\s*:is\([^)]*\.react-aria-Icon[^)]*\.react-aria-Text[^)]*\.react-aria-Label[^)]*\)\s*\{\s*color:\s*inherit/,
+      /:is\(\.react-aria-Button:where\(:not\(\[data-catalog-id\]\)\)\)\.button-base\s*>\s*:is\([^)]*\.react-aria-Icon[^)]*\.react-aria-Text[^)]*\.react-aria-Label[^)]*\)\s*\{\s*color:\s*inherit/,
+    );
+    // (a rule, not the comments' prose — ToggleButton has no manual rule left)
+    expect(normalized.replace(/\/\*.*?\*\//g, "")).not.toMatch(
+      /\.react-aria-ToggleButton/,
     );
   });
 
@@ -61,9 +67,8 @@ describe(".button-base 자식 color 상속 (Button + ToggleButton 공통)", () =
     expect(inner).toContain(".react-aria-Label");
   });
 
-  it("group span 경유(`> span > Icon/Text/Label`) inherit 규칙 존재 — group ToggleButton 자식 black 방지", () => {
-    // group member ToggleButton 은 children 을 <span> 으로 감싸 Icon/Text 가 직계가 아니게 된다.
-    // 직계 규칙(`> :is(...)`) 은 span 을 건너뛰지 못하므로 `> span > :is(...)` 경로가 필요.
+  it("`> span >` 경유 inherit 규칙도 같은 범위 (group 의 span 이 직계를 끊는다)", () => {
+    expect(normalized).toContain(SCOPED);
     expect(normalized).toMatch(
       /\.button-base\s*>\s*span\s*>\s*:is\([^)]*\.react-aria-Icon[^)]*\.react-aria-Text[^)]*\.react-aria-Label[^)]*\)\s*\{\s*color:\s*inherit/,
     );

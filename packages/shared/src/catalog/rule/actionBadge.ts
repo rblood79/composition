@@ -109,21 +109,34 @@ export function catalogActionBadgeSizeSelectors(): Record<
   );
 }
 
-/** The Canvas side of the badge corner (`border-radius` is paint — the part-rule compiler leaves it). */
-export function catalogActionBadgeCornerParts(): Array<{
+/**
+ * The Canvas side of the badge corner (`border-radius` is paint — the part-rule compiler leaves it): read
+ * from the rule's own `sizeSelectors` (`selectors` — the active ActionButton rule's), so a design system
+ * set that changes the corner moves the Canvas with the sheet.
+ * (A pill — half the badge height, as its length ref: the Canvas reads the desktop number, the DOM's
+ * inline corner the device formula — `catalogDeviceControlCss`.)
+ */
+export function catalogActionBadgeCornerParts(
+  selectors:
+    | Readonly<
+        Record<
+          string,
+          Readonly<Record<string, Readonly<Record<string, string>>>>
+        >
+      >
+    | undefined,
+): Array<{
   childType: string;
   size: string;
   layout: Record<string, string>;
   visual: Record<string, string>;
 }> {
-  // (A pill — half the badge height, as its length ref: the Canvas reads the desktop number, the DOM's
-  //  inline corner the device formula — `catalogDeviceControlCss`.)
-  return (Object.keys(BADGE) as ButtonSize[]).map((size) => ({
-    childType: "Badge",
-    size,
-    layout: {},
-    visual: { radius: badgeLength(size, 1, 2) },
-  }));
+  return Object.entries(selectors ?? {}).flatMap(([size, blocks]) => {
+    const radius = blocks[".react-aria-Badge"]?.["border-radius"];
+    return radius === undefined
+      ? []
+      : [{ childType: "Badge", size, layout: {}, visual: { radius } }];
+  });
 }
 
 /**
@@ -247,7 +260,8 @@ export function catalogActionBadgeLineCss(
   const size = sizeOf(derived._actionBadgeSize);
   // (Only a line as tall as the badge — the rule's; the caller keeps a line the document records.)
   const line = Number(visual.lineHeight) * Number(visual.fontSize);
-  if (!(Math.abs(line - catalogActionBadgeHeight(size)) < 1e-3)) return undefined;
+  if (!(Math.abs(line - catalogActionBadgeHeight(size)) < 1e-3))
+    return undefined;
   const css = ruleLengthCss(badgeLength(size));
   return css ? { lineHeight: css } : undefined;
 }
@@ -260,7 +274,12 @@ export function catalogActionBadgeLineCss(
 export function catalogBadgeStaticVariants<
   T extends Record<
     string,
-    { paint: { backgroundColor: object; color: object } & Record<string, unknown> }
+    {
+      paint: { backgroundColor: object; color: object } & Record<
+        string,
+        unknown
+      >;
+    }
   >,
 >(variants: T): T {
   return Object.fromEntries(

@@ -3446,6 +3446,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       containerStyles: BUTTON_INLINE_ROOT_BOX,
       stateStyles: {
         ...FIELD_BUTTON_CORNER_STATE,
+        // (A pressed Button sinks: the inset shadow — the last branch, so it wins over a picker's ring
+        //  as the sheet's `[data-pressed]` rule did. 2e-2: it was `Button.css`.)
         boxShadow: {
           isPicker: {
             default: "none",
@@ -3456,7 +3458,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
             isDisabled: "none",
           },
+          isPressed: "var(--inset-shadow-sm)",
         },
+        // (The border's width is the paint's; a Button draws it solid — 2e-2: it was `Button.css`.)
+        borderStyle: "solid",
         // (S2 `Picker.tsx` `inputButton` — `borderStyle.forcedColors: 'solid'`: a picker's trigger has
         //  no border but its fill, which forced colors take away; there it draws its edge. The padding
         //  keeps reading the fill's width — the edge is forced colors' only.)
@@ -3495,31 +3500,39 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     defaultVariant: "default",
     defaultSize: "M",
     variants: UNPAINTED_TRANSPARENT_BORDER_VARIANTS,
+    // The gap between the buttons is S2's (`ButtonGroup.tsx` `buttongroup` — S 8 · M · L · XL 12; XS, not in
+    //   S2, takes S's): the renderer's inline flex box and the Canvas both read it from here
+    //   (`catalogButtonGroupGap`, 2e-2 — it was a code table `CATALOG_BUTTON_GROUP_GAP`).
     sizes: {
       XS: {
         fontSize: "{typography.text-xs}",
         borderRadius: "{radius.sm}",
         height: 0,
+        gap: 8,
       },
       S: {
         fontSize: "{typography.text-sm}",
         borderRadius: "{radius.md}",
         height: 0,
+        gap: 8,
       },
       M: {
         fontSize: "{typography.text-base}",
         borderRadius: "{radius.md}",
         height: 0,
+        gap: 12,
       },
       L: {
         fontSize: "{typography.text-lg}",
         borderRadius: "{radius.lg}",
         height: 0,
+        gap: 12,
       },
       XL: {
         fontSize: "{typography.text-xl}",
         borderRadius: "{radius.xl}",
         height: 0,
+        gap: 12,
       },
     },
     structure: {
@@ -17350,8 +17363,8 @@ COMPONENT_RULES_TABLE.LabeledValue = {
 
 // LinkButton uses the same editable Button visual contract, rendered as a RAC Link.
 // Preserve every shared Button selector when resetting the native anchor decoration.
-const linkButtonSelectors =
-  COMPONENT_RULES_TABLE.Button.structure?.composition?.rootSelectors;
+const buttonStructure = COMPONENT_RULES_TABLE.Button.structure!;
+const linkButtonSelectors = buttonStructure.composition?.rootSelectors;
 const sharedButtonSelectors =
   linkButtonSelectors && typeof linkButtonSelectors === "object"
     ? Object.fromEntries(Object.entries(linkButtonSelectors))
@@ -17366,11 +17379,18 @@ const sharedButtonStyleBlock =
   sharedButtonRootStyles && typeof sharedButtonRootStyles === "object"
     ? Object.fromEntries(Object.entries(sharedButtonRootStyles))
     : {};
+// (The Button's own border style and pressed shadow were its manual sheet's, which
+//  never named a LinkButton: the anchor keeps its look as it was.)
+const { borderStyle: _buttonBorderStyle, ...linkButtonStateStyles } =
+  buttonStructure.stateStyles!;
+const { isPressed: _buttonPressed, ...linkButtonBoxShadow } =
+  linkButtonStateStyles.boxShadow as Record<string, unknown>;
 COMPONENT_RULES_TABLE.LinkButton = {
   ...COMPONENT_RULES_TABLE.Button,
   structure: {
     ...COMPONENT_RULES_TABLE.Button.structure!,
     element: "a",
+    stateStyles: { ...linkButtonStateStyles, boxShadow: linkButtonBoxShadow },
     composition: {
       ...COMPONENT_RULES_TABLE.Button.structure?.composition,
       rootSelectors: {

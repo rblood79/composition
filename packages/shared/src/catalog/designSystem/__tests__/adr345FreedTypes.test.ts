@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { installThemeMaps } from "../../runtime/themeMaps";
 import { setActiveDesignSystem } from "../active";
 import { designSystemComponentsCss, designSystemGeneratedSheets } from "../css";
+import {
+  catalogButtonGroupGap,
+  manualBoxRule,
+} from "../../document/manualBoxRules";
 import { hydrateDesignSystem } from "../hydrate";
+import { manualSheetPaintedNames } from "../manualScope";
 import { replacementRefusal } from "../replacement";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
 
@@ -24,6 +29,9 @@ const table = SPECTRUM2_DESIGN_SYSTEM.table as unknown as Record<
 
 /** The types 2e-2 moved out of the manual layer (grows with each batch). */
 const FREED = [
+  "Button",
+  "ActionButton",
+  "ButtonGroup",
   "ToggleButton",
   "ToggleButtonGroup",
   "TextField",
@@ -73,10 +81,50 @@ describe("ADR-345 2e-2 — freed types", () => {
     const manual = designSystemComponentsCss(result.set, read, {
       sheets: new Map(),
       themeSeed: "",
-    }).replace(/\/\*[\s\S]*?\*\//g, "");
+    });
+    // (a name scoped to the parts without a catalog node, or a container's own part, is not a declaration
+    //  on the type's nodes — `manualScope.ts`; the bundle is one text, so the sheets' container-owned
+    //  patterns are applied sheet by sheet over the files the bundle inlines)
+    const painted = new Set<string>();
+    for (const file of fs.readdirSync(STYLES).filter((f) => f.endsWith(".css")))
+      for (const name of manualSheetPaintedNames(read(file), file))
+        painted.add(name);
+    expect(manual.length).toBeGreaterThan(0);
     for (const type of WITH_PARTNERS)
-      expect(manual, type).not.toMatch(
-        new RegExp(`\\.react-aria-${type}(?![A-Za-z])`),
-      );
+      expect(painted.has(type), type).toBe(false);
+  });
+  it("the Canvas follows the set — a ButtonGroup's gap and an ActionButton badge's corner come from the active rule", () => {
+    const group = json(table.ButtonGroup) as ProbeRule & {
+      sizes: Record<string, { gap?: number }>;
+    };
+    group.sizes.M!.gap = 33;
+    const action = json(table.ActionButton) as unknown as {
+      structure: {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      };
+    };
+    action.structure.composition.sizeSelectors.M![".react-aria-Badge"]![
+      "border-radius"
+    ] = "7px";
+    const result = hydrateDesignSystem({
+      id: "canvas-follow-probe",
+      name: "Canvas follow probe",
+      tokens: json(SPECTRUM2_DESIGN_SYSTEM.tokens),
+      rules: { ButtonGroup: group, ActionButton: action },
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.rejections));
+    expect(catalogButtonGroupGap("M")).toBe(12);
+    setActiveDesignSystem(result.set);
+    expect(catalogButtonGroupGap("M")).toBe(33);
+    const gaps = manualBoxRule("ButtonGroup")?.conditional?.filter(
+      (entry) => entry.when.size === "M" && entry.visual?.gap !== undefined,
+    );
+    expect(gaps?.map((entry) => entry.visual?.gap)).toEqual([33]);
+    const corner = manualBoxRule("ActionButton")?.parts?.find(
+      (part) => part.size === "M",
+    );
+    expect(corner?.visual).toEqual({ radius: "7px" });
   });
 });

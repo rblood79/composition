@@ -157,7 +157,7 @@ import {
   CatalogLinkedActionBar,
 } from "./actionBarHost.components";
 import { mergeProps } from "react-aria/mergeProps";
-import { CATALOG_BUTTON_GROUP_GAP } from "../document/manualBoxRules";
+import { catalogButtonGroupGap } from "../document/manualBoxRules";
 
 import {
   DEFAULT_SLOT,
@@ -4130,9 +4130,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         center: "center",
         end: "flex-end",
       };
-      // S2 ButtonGroup gap — the Canvas's table (`manualBoxRules.ts`); an authored gap is in
+      // S2 ButtonGroup gap — the rule's, as the Canvas reads it (`manualBoxRules.ts`); an authored gap is in
       //   `input.style` below and wins.
-      const gap = CATALOG_BUTTON_GROUP_GAP[str(props.size || "M")] ?? 12;
+      const gap = catalogButtonGroupGap(str(props.size || "M"));
       return createElement(
         "div",
         {
