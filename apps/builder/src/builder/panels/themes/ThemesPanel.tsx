@@ -5,7 +5,7 @@
  * 기존 PropertySection/PanelHeader 패턴 준수. preset/서체 절은 활성 테마에 쓴다.
  */
 
-import { memo, useCallback } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { SwatchBook, Sun, Moon } from "lucide-react";
 import { Button } from "react-aria-components/Button";
 import { DialogTrigger } from "react-aria-components/Dialog";
@@ -32,6 +32,7 @@ import { recommendTone } from "./recommendedTone";
 import { useToneLadders } from "./useToneLadders";
 import { ThemePaletteSuggestions } from "./ThemePaletteSuggestions";
 import { ThemeListSection } from "./ThemeListSection";
+import { ThemeDesignSystemsSection } from "./ThemeDesignSystemsSection";
 import { ThemeTokensSection } from "./ThemeTokensSection";
 import { useI18n } from "../../../i18n";
 import { adaptiveAccentHex } from "../../../../../../packages/shared/src/catalog/runtime/accentPresets";
@@ -278,7 +279,7 @@ const RADIUS_OPTIONS = [
 ];
 
 /** ADR-345 Phase 3 (user decision 7) — the design system sets a theme can name. */
-const STYLE_OPTIONS = BUILT_IN_DESIGN_SYSTEMS.map((set) => ({
+const BUILT_IN_STYLE_OPTIONS = BUILT_IN_DESIGN_SYSTEMS.map((set) => ({
   value: set.id,
   label: set.name,
 }));
@@ -312,6 +313,15 @@ function ThemesContent() {
   const radiusScale = preset.radiusScale;
   const baseTypography = host.useBaseTypography();
   const designSystem = host.useActiveDesignSystem();
+  // (ADR-345 Phase 4 — the project's own sets follow the built-in ones)
+  const storedSets = host.useStoredDesignSystems();
+  const styleOptions = useMemo(
+    () => [
+      ...BUILT_IN_STYLE_OPTIONS,
+      ...storedSets.map((set) => ({ value: set.setId, label: set.name })),
+    ],
+    [storedSets],
+  );
   const handleDesignSystemChange = useCallback(
     (id: string) => {
       void host.setActiveThemeDesignSystem(id);
@@ -451,9 +461,11 @@ function ThemesContent() {
             label="Design system"
             value={designSystem}
             onChange={handleDesignSystemChange}
-            options={STYLE_OPTIONS}
+            options={styleOptions}
           />
         </PropertySection>
+
+        <ThemeDesignSystemsSection />
 
         <PropertySection title="Colors" id="theme-colors">
           {/* 프리셋은 필드 너비에 맞춰 배치하고 사용자 색은 행 끝 액션 칸 (28) — Font Family 옆 색 칸과 같은 자리

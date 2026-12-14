@@ -28,6 +28,7 @@ import type {
   ProjectVariableEntry,
   StateVariableEntry,
   ThemeEntry,
+  DesignSystemEntry,
   TokenEntry,
   ViewEntry,
 } from "../catalog/document/types";
@@ -119,6 +120,10 @@ export const PROJECT_COVERAGE: CodeViewCoverage<ProjectEntry> = {
     "createTheme · removeTheme",
     4,
   ),
+  designSystemIds: {
+    notInCode:
+      "the project-stored design system sets (ADR-345 Phase 4) — a set is values and shapes for the generated CSS, not code the author writes; its commands are the Themes panel's and the agent's",
+  },
   tokenIds: at("src/theme.css", ":root { --<token>: … }", "setThemeToken", 4),
   stateVariableIds: at(
     "src/pages/<Page>.tsx",
@@ -988,6 +993,15 @@ export const THEME_COVERAGE: CodeViewCoverage<ThemeEntry> = {
   ),
 };
 
+export const DESIGN_SYSTEM_COVERAGE: CodeViewCoverage<DesignSystemEntry> = {
+  kind: KIND,
+  id: IDENTITY,
+  definition: {
+    notInCode:
+      "a stored design system set's values and shapes (ADR-345 Phase 4) — JSON the Themes panel and the agent edit; the generated CSS is a build product, not project code",
+  },
+};
+
 export const TOKEN_COVERAGE: CodeViewCoverage<TokenEntry> = {
   kind: KIND,
   id: IDENTITY,
@@ -1384,6 +1398,7 @@ export const CODE_VIEW_COVERAGE = {
   InteractionEntry: INTERACTION_COVERAGE,
   InteractionAction: ACTION_COVERAGE,
   ThemeEntry: THEME_COVERAGE,
+  DesignSystemEntry: DESIGN_SYSTEM_COVERAGE,
   TokenEntry: TOKEN_COVERAGE,
   AssetEntry: ASSET_COVERAGE,
   ViewEntry: VIEW_COVERAGE,

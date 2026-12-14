@@ -14,11 +14,12 @@
 import type { ShortcutId } from "../../builder/config/keyboardShortcuts";
 import type { CommandMeta } from "../../builder/config/commandMeta";
 import type { DataAgentCommandId } from "../../builder/config/dataCommandMeta";
+import type { DesignSystemAgentCommandId } from "../../builder/config/designSystemCommandMeta";
 import type { AgentHost } from "../../builder/stores/agentCommandLog";
 
 /** ADR-213 — 데이터 proposal (`"data.propose"`) 과 `data.*` 명령은 단축키 id 축 밖. */
 export type AgentConfirmationId =
-  ShortcutId | DataAgentCommandId | "data.propose";
+  ShortcutId | DataAgentCommandId | DesignSystemAgentCommandId | "data.propose";
 
 export interface AgentCommandConfirmationRequest {
   id: AgentConfirmationId;

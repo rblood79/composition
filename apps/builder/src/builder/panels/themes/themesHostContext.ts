@@ -5,7 +5,20 @@ import type {
   ThemesCollection,
   TokensSnapshotEntry,
 } from "@composition/shared";
+import type { StoredDesignSystemSource } from "../../catalogRuntime/storedDesignSystemOps";
 import type { BaseTypography } from "../../fonts/customFonts";
+import type { DesignSystemTokens } from "../../../../../../packages/shared/src/catalog/designSystem/types";
+import type { DesignSystemTokenPath } from "../../catalogRuntime/storedDesignSystems";
+
+/** ADR-345 Phase 4 — a project-stored design system set as the panel lists it. */
+export interface StoredDesignSystemView {
+  /** The document entry's id (commands name it). */
+  readonly entryId: string;
+  /** The set's id — what a theme's `designSystem` names. */
+  readonly setId: string;
+  readonly name: string;
+  readonly tokens: DesignSystemTokens;
+}
 
 /** `useActiveThemeResolved` 의 값 — 해석된 역할 색 두 벌과 snapshot 경고. */
 export interface ResolvedThemeColors {
@@ -49,6 +62,24 @@ export interface ThemesHost {
    * step. Resolves `false` when nothing changed or the set could not be prepared.
    */
   setActiveThemeDesignSystem(id: string): Promise<boolean>;
+  /** ADR-345 Phase 4 — the sets this project stores (name · token values). */
+  useStoredDesignSystems(): readonly StoredDesignSystemView[];
+  /**
+   * Add a stored set that starts as a copy of `source` — prepared first (the Builder's checks), then
+   * one history step. Resolves `false` when it was refused (the notice says why).
+   */
+  addStoredDesignSystem(source: StoredDesignSystemSource): Promise<boolean>;
+  /** Add a set from a JSON file's text (checked like any set before it is stored). */
+  importStoredDesignSystem(text: string): Promise<boolean>;
+  renameStoredDesignSystem(entryId: string, name: string): Promise<boolean>;
+  /** Change one token value of a stored set — prepared first, then one history step. */
+  setStoredDesignSystemToken(
+    entryId: string,
+    path: DesignSystemTokenPath,
+    value: number,
+  ): Promise<boolean>;
+  /** Delete a stored set; the themes that named it go back to the default set (one step). */
+  removeStoredDesignSystem(entryId: string): boolean;
   /**
    * The active theme's accent — a tint preset or a custom color (`color.accent` hex, which replaces
    * the tint — ADR-302). Picking a preset drops the custom color; one history step either way.

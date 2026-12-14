@@ -10,6 +10,8 @@ import type { TintPreset } from "../../utils/theme/tintToSkiaColors";
 import { DesignSystemNotPreparedError } from "../../../../../packages/shared/src/catalog/runtime/designSystemInstall";
 import type { ActiveDesignSystem } from "../../../../../packages/shared/src/catalog/designSystem/types";
 import { catalogThemeState, type CatalogThemeState } from "./theme";
+import { syncStoredDesignSystems } from "./designSystem";
+import { notifyStoredDesignSystemFailed } from "./operationNotice";
 
 /**
  * The installed theme as the Builder panels read it (ADR-248 4e-8): the theme config store's
@@ -36,6 +38,12 @@ export function catalogBuilderThemeState(
   graph: CatalogGraph,
   named?: ActiveDesignSystem,
 ): CatalogThemeState {
+  // (ADR-345 Phase 4 — the project's stored sets are registered before the theme is read, so a
+  //  theme naming one sees it; their checks · bundle · library run on, a set that fails is told.)
+  void syncStoredDesignSystems(graph).then((failures) => {
+    for (const failure of failures)
+      notifyStoredDesignSystemFailed(failure.setId, failure.reason);
+  });
   const state = catalogThemeState(graph, named);
   return {
     ...state,

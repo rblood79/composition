@@ -34,7 +34,13 @@ import {
   catalogRootTokens,
 } from "../../../catalogRuntime/theme";
 import { runCatalogCommand } from "../../../catalogRuntime/commandRunner";
-import { ensureBuiltInDesignSystem } from "../../../catalogRuntime/designSystem";
+import {
+  builderDesignSystemSettled,
+  ensureBuiltInDesignSystem,
+  syncStoredDesignSystems,
+} from "../../../catalogRuntime/designSystem";
+import { useCatalogStepReading } from "../../../catalogRuntime/react.runtime";
+import { createStoredDesignSystemOps } from "../../../catalogRuntime/storedDesignSystemOps";
 import { DEFAULT_DESIGN_SYSTEM_ID } from "../../../../../../../packages/shared/src/catalog/designSystem/defaultId";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
 import {
@@ -101,6 +107,8 @@ export function createCatalogThemesHost(
   const isVirtual = (id: string) => id === CATALOG_VIRTUAL_THEME_ID;
   /** The Style select's latest pick (an earlier one still preparing is dropped when it settles). */
   let designSystemRequest = 0;
+  /** ADR-345 Phase 4 — the stored sets' writes (the panel and the agent command share them). */
+  const stored = createStoredDesignSystemOps(workspace);
   const run = (command: CatalogCommand): boolean => {
     const before = graph().revision;
     return runCatalogCommand(workspace, command) && graph().revision !== before;
@@ -228,6 +236,9 @@ export function createCatalogThemesHost(
       // (a built-in set is prepared before a theme may name it — the command refuses an unprepared one)
       try {
         await ensureBuiltInDesignSystem(id);
+        // (a stored set is registered and prepared as the document opens — wait for it to settle)
+        await syncStoredDesignSystems(graph());
+        await builderDesignSystemSettled(id);
       } catch {
         return false;
       }
@@ -247,6 +258,22 @@ export function createCatalogThemesHost(
         );
       return run(updateTheme({ id: active.id as EntryId<"theme">, preset }));
     },
+    useStoredDesignSystems() {
+      return useCatalogStepReading(workspace, () =>
+        stored.entries().map((entry) => ({
+          entryId: entry.id,
+          setId: entry.definition.id,
+          name: entry.definition.name,
+          tokens: entry.definition.tokens,
+        })),
+      );
+    },
+    addStoredDesignSystem: (source) => stored.add(source),
+    importStoredDesignSystem: (text) => stored.importText(text),
+    renameStoredDesignSystem: (entryId, name) => stored.rename(entryId, name),
+    setStoredDesignSystemToken: (entryId, path, value) =>
+      stored.setToken(entryId, path, value),
+    removeStoredDesignSystem: (entryId) => stored.remove(entryId),
     useActivePreset() {
       const themes = host.useThemes() as ThemesCollection;
       return themes.items[themes.active]!.preset;

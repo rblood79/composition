@@ -45,6 +45,10 @@ const GENERATOR_FUNCTIONS = [
   //   receives the result over `CATALOG_DESIGN_SYSTEM`, it never prepares a set itself.
   "designSystemBundleFor",
   "prepareBuilderDesignSystem",
+  // ADR-345 Phase 4 — the project-stored sets' registration and the publish step's bundle: Builder only
+  //   (Publish receives `{definition, revision, css}` in the project file — `ProjectContentV2.designSystem`).
+  "syncStoredDesignSystems",
+  "publishedDesignSystemFor",
 ];
 
 let failed = false;

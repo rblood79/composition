@@ -44,6 +44,8 @@ export interface CatalogPreviewChannelOptions {
 /** A prepared set as the Preview receives it (`CATALOG_DESIGN_SYSTEM`). */
 export interface CatalogPreviewDesignSystemSource {
   readonly definition: Readonly<Record<string, unknown>>;
+  /** The set's revision (a stored set's content hash; absent = a built-in set's 0). */
+  readonly revision?: number;
   readonly css: string;
 }
 export interface CatalogPreviewDesignSystemFeed {
@@ -91,6 +93,7 @@ export class CatalogPreviewChannel {
         type: "CATALOG_DESIGN_SYSTEM",
         version: CATALOG_PREVIEW_PAYLOAD_VERSION,
         definition: source.definition,
+        revision: source.revision,
         css: source.css,
       });
     }

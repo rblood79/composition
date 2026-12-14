@@ -1,8 +1,13 @@
 import { setDesignSystemBundleCss } from "../../../../../packages/shared/src/catalog/designSystem/bundleCss";
 import type { DesignSystemRejection } from "../../../../../packages/shared/src/catalog/designSystem/validate";
 import { prepareDesignSystemLibrary } from "../../../../../packages/shared/src/catalog/designSystem/library";
+import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
+import { designSystemRevision } from "../../../../../packages/shared/src/catalog/designSystem/revision";
+import { catalogThemeDesignSystemId } from "./theme";
+import { hydrateDesignSystem } from "../../../../../packages/shared/src/catalog/designSystem/hydrate";
 import { registerDesignSystem } from "../../../../../packages/shared/src/catalog/designSystem/register";
 import {
+  designSystemAvailability,
   designSystemById,
   markDesignSystemRefused,
 } from "../../../../../packages/shared/src/catalog/designSystem/registry";
@@ -107,11 +112,28 @@ export interface PreparedDesignSystem {
   /** The stored form the Preview hydrates. */
   readonly definition: Readonly<Record<string, unknown>>;
   readonly css: string;
+  /** `set.revision` — the Preview registers the stored form under it. */
+  readonly revision: number;
 }
 
 const preparing = new Map<ActiveDesignSystem, Promise<PreparedDesignSystem>>();
-const ready: PreparedDesignSystem[] = [];
+/** The prepared set each set id currently names (a stored set's newer content replaces its older). */
+const ready = new Map<string, PreparedDesignSystem>();
 const listeners = new Set<(prepared: PreparedDesignSystem) => void>();
+
+/**
+ * `prepared` is the current set of its id. A set prepared before (an undo brought its content back)
+ * is announced again as a new object — the Preview channel sends by object, and the Preview's
+ * theme reads the latest it received.
+ */
+function announce(prepared: PreparedDesignSystem): PreparedDesignSystem {
+  const current = ready.get(prepared.set.id);
+  if (current?.set === prepared.set) return current;
+  const next: PreparedDesignSystem = { ...prepared };
+  ready.set(prepared.set.id, next);
+  for (const listener of [...listeners]) listener(next);
+  return next;
+}
 
 /** Prepare `set` (once): checks, then its bundle CSS, then its library. Rejects when refused. */
 export function prepareBuilderDesignSystem(
@@ -123,7 +145,7 @@ export function prepareBuilderDesignSystem(
       new Error("[designSystem] the default set is the session's own"),
     );
   let running = preparing.get(set);
-  if (running) return running;
+  if (running) return running.then(announce);
   running = (async () => {
     const [{ designSystemOutputIssues }, { designSystemContrastIssues }] =
       await Promise.all([
@@ -153,10 +175,7 @@ export function prepareBuilderDesignSystem(
         },
       ]);
     }
-    const prepared: PreparedDesignSystem = { set, definition, css };
-    ready.push(prepared);
-    for (const listener of [...listeners]) listener(prepared);
-    return prepared;
+    return announce({ set, definition, css, revision: set.revision });
   })();
   // (A refused set may be fixed and registered again under a new revision. A refused revision is
   //  drawn with the default set where a document names it — 2d.)
@@ -174,14 +193,34 @@ export function prepareBuilderDesignSystem(
  */
 export async function registerBuilderDesignSystem(
   definition: Readonly<Record<string, unknown>>,
+  options: { revision?: number } = {},
 ): Promise<ActiveDesignSystem> {
-  const registered = registerDesignSystem(definition);
+  const registered = registerDesignSystem(definition, options);
   if (!registered.ok)
     throw new DesignSystemRefusedError(
       String(definition.id ?? "?"),
       registered.rejections,
     );
   return (await prepareBuilderDesignSystem(registered.set, definition)).set;
+}
+
+/**
+ * ADR-345 Phase 4 — prepare a candidate stored set WITHOUT making it the set its id names: the
+ * registry holds only what the document can point at, so a step that runs while the candidate is
+ * still preparing reads the document's own set. The write that stores it registers it
+ * (`syncStoredDesignSystems` — the hydrated object is the same, already prepared).
+ */
+export async function prepareCandidateDesignSystem(
+  definition: Readonly<Record<string, unknown>>,
+  options: { revision?: number } = {},
+): Promise<ActiveDesignSystem> {
+  const hydrated = hydrateDesignSystem(definition, options);
+  if (!hydrated.ok)
+    throw new DesignSystemRefusedError(
+      String(definition.id ?? "?"),
+      hydrated.rejections,
+    );
+  return (await prepareBuilderDesignSystem(hydrated.set, definition)).set;
 }
 
 /**
@@ -229,6 +268,74 @@ export function ensureBuiltInDesignSystem(
   return running;
 }
 
+/** A stored set that did not become usable: refused by the validator, the checks or the library build. */
+export interface StoredDesignSystemFailure {
+  readonly setId: string;
+  readonly reason: string;
+}
+
+/**
+ * The stored form each set id was last made current from, and how that settled (entries are
+ * immutable — a changed set is another object). An undo brings an older entry object back: the set
+ * id's current content is then not the one this map holds, so it is made current again.
+ */
+const storedCurrent = new Map<
+  string,
+  {
+    readonly definition: object;
+    readonly settled: Promise<StoredDesignSystemFailure | undefined>;
+  }
+>();
+
+/**
+ * ADR-345 Phase 4 — register the project's stored sets and start preparing them. The registration is
+ * synchronous (the theme read that follows already sees the set, drawn with the previous one while
+ * its checks · bundle · library run); the returned promise resolves when every set settled — one
+ * already current included — with the ones that failed. A set whose content came back (an undo) is
+ * found hydrated and prepared — it is announced again as the current one. `force` makes the
+ * document's content the current set again (after a candidate that was not stored).
+ */
+export function syncStoredDesignSystems(
+  graph: CatalogGraph,
+  options: { force?: boolean } = {},
+): Promise<readonly StoredDesignSystemFailure[]> {
+  const root = graph.getEntry(graph.projectId);
+  const settled: Promise<StoredDesignSystemFailure | undefined>[] = [];
+  if (root?.kind === "project")
+    for (const entryId of root.designSystemIds ?? []) {
+      const entry = graph.getEntry(entryId);
+      if (entry?.kind !== "designSystem") continue;
+      const known = storedCurrent.get(entry.definition.id);
+      if (known?.definition === entry.definition && !options.force) {
+        settled.push(known.settled);
+        continue;
+      }
+      const definition = entry.definition as unknown as Readonly<
+        Record<string, unknown>
+      >;
+      const running = registerBuilderDesignSystem(definition, {
+        revision: designSystemRevision(definition),
+      }).then(
+        (): StoredDesignSystemFailure | undefined => undefined,
+        (error: unknown): StoredDesignSystemFailure => ({
+          setId: entry.definition.id,
+          reason:
+            error instanceof DesignSystemRefusedError
+              ? error.message
+              : String((error as Error)?.message ?? error),
+        }),
+      );
+      storedCurrent.set(entry.definition.id, {
+        definition: entry.definition,
+        settled: running,
+      });
+      settled.push(running);
+    }
+  return Promise.all(settled).then((results) =>
+    results.filter((item): item is StoredDesignSystemFailure => !!item),
+  );
+}
+
 /**
  * ADR-345 (2d): wait for the set `id` names to settle (prepared · refused) when the Builder is
  * preparing it — a project opens after its theme's set is ready, so its first frame is its own set
@@ -246,9 +353,39 @@ export async function builderDesignSystemSettled(
     );
 }
 
+/** The one set a published site draws with — what `ProjectContentV2.designSystem` carries. */
+export interface PublishedDesignSystem {
+  readonly definition: Readonly<Record<string, unknown>>;
+  readonly revision: number;
+  readonly css: string;
+}
+
+/**
+ * ADR-345 Phase 4 — the set the active theme names, prepared, for the publish step to ship (the
+ * Publish app has no generator: it receives the stored form and its generated CSS). `undefined` =
+ * the default set, or a set this Builder could not prepare (the site draws the default set).
+ */
+export async function publishedDesignSystemFor(
+  graph: CatalogGraph,
+): Promise<PublishedDesignSystem | undefined> {
+  const id = catalogThemeDesignSystemId(graph);
+  if (!id) return undefined;
+  await ensureBuiltInDesignSystem(id).catch(() => undefined);
+  await syncStoredDesignSystems(graph);
+  await builderDesignSystemSettled(id);
+  const prepared = ready.get(id);
+  if (!prepared || designSystemAvailability(id) !== "prepared")
+    return undefined;
+  return {
+    definition: prepared.definition,
+    revision: prepared.revision,
+    css: prepared.css,
+  };
+}
+
 /** The sets prepared so far (the Preview channel sends them before a snapshot). */
 export function preparedBuilderDesignSystems(): readonly PreparedDesignSystem[] {
-  return ready;
+  return [...ready.values()];
 }
 
 /** Calls `listener` for each set prepared from now on. */

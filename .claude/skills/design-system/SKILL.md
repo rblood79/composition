@@ -32,8 +32,12 @@ description: 디자인 시스템 한 벌 (ADR-345 — 값 · 모양을 가진 �
 - **border 가 높이 안에 있는가** — 출처의 `h-5` 는 테두리 포함이다. 크기 블록의 `borderWidth` 를 켜면 세로 여백이 그만큼 준다 (Badge · Input).
 - 출처 단계에 없는 크기 (shadcn 의 XL 등) 는 이웃 단계에서 한 칸 옮긴 값을 쓰고 대조 게이트의 `NOT_SOURCED` 목록에 적는다 — 목록 밖 단계가 비교도 목록도 없이 남으면 게이트가 실패한다.
 
+## 만든 한 벌을 프로젝트에 넣기 (Phase 4)
+
+한 벌 JSON (`{id, name, tokens, rules}`) 은 프로젝트 문서의 `designSystem` 항목으로 저장된다 — 내장 목록에 올리는 것은 저장소 코드 변경이다. 넣는 길은 둘이다: Themes 패널 「Design systems」 의 「Import JSON…」, 또는 에이전트 명령 `designSystem.import` (`{text}` = JSON 글자, 승인 뒤 실행). 둘 다 `storedDesignSystemOps.ts` 하나를 지난다 — 후보를 Builder 가 먼저 준비하고 (검증기 · 출력 · 대비 검사 · bundle · library) 통과한 것만 `createDesignSystem` 한 단계로 저장한다. 한 벌 id 는 프로젝트 안에서 유일하고 내장 id (`spectrum2` · `shadcn`) 는 쓸 수 없다 (겹치면 빈 id 로 바뀐다). 값 칸 (radius · 높이 · 아이콘 · 간격 · 테두리 · 글자 단계) 은 패널에서 고치고, rule 은 파일 · 에이전트로만 바꾼다. 테마가 그 한 벌을 가리키려면 Style 에서 고른다.
+
 ## 게이트 · 명령
 
 - `pnpm test:design-system` (shared · builder 의 한 벌 묶음) · `pnpm codex:design-system` · `pnpm gate:g3-ratchet` (browser 시각 비교).
-- 정적 대조: `adr345ShadcnSource.test.ts` (fixture · 환산기) · `adr345ShadcnSet.test.ts` (한 벌 대 출처). browser: `adr345ShadcnParity.browser.test.ts`.
+- 정적 대조: `adr345ShadcnSource.test.ts` (fixture · 환산기) · `adr345ShadcnSet.test.ts` (한 벌 대 출처). browser: `adr345ShadcnParity.browser.test.ts` · 프로젝트에 저장된 한 벌: `adr345StoredParity.browser.test.ts` · `adr345StoredDesignSystem.test.ts` · `adr345StoredFiles.test.ts`.
 - 번들 경계: 검증기 · 생성기는 Preview · Publish 번들에 들어가지 않는다 (`design-system-bundle-gate`). 한 벌은 빌더가 등록하고 Preview 로 보낸다.

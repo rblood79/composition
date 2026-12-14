@@ -379,6 +379,24 @@ function validateToastShape(
   )
     throw new CatalogValidationError("DANGLING_DEFINITION", root.toastShapeId);
 }
+/** ADR-345 Phase 4 — a stored set's id (`definition.id`) is one in the project: a theme names it. */
+function validateDesignSystemIds(
+  root: ProjectEntry,
+  get: (id: string) => CatalogEntry | undefined,
+): void {
+  const seen = new Set<string>();
+  for (const id of root.designSystemIds ?? []) {
+    const entry = get(id);
+    if (entry?.kind !== "designSystem")
+      throw new CatalogValidationError("DANGLING_PROJECT_ENTRY", id);
+    if (seen.has(entry.definition.id))
+      throw new CatalogValidationError(
+        "DUPLICATE_DESIGN_SYSTEM_ID",
+        entry.definition.id,
+      );
+    seen.add(entry.definition.id);
+  }
+}
 export function referencedIds(entry: CatalogEntry): string[] {
   const ids: string[] = [];
   const address = (value: {
@@ -1260,6 +1278,7 @@ export class CatalogGraph {
         root.definitionIds,
         root.overrideIds,
         root.themeIds,
+        root.designSystemIds ?? [],
         root.tokenIds,
         root.stateVariableIds,
         root.interactionIds,
@@ -1287,6 +1306,7 @@ export class CatalogGraph {
       if (root.activeThemeId && !root.themeIds.includes(root.activeThemeId))
         throw new CatalogValidationError("DANGLING_THEME", root.activeThemeId);
       validateToastShape(root, get);
+      validateDesignSystemIds(root, get);
       validateDataReferences(root, get);
       // (An entry the project listed and still holds stays listed — only the entries this step
       //   changes are checked below, so a project put that drops one would leave it unowned.)
@@ -1298,6 +1318,7 @@ export class CatalogGraph {
           before.definitionIds,
           before.overrideIds,
           before.themeIds,
+          before.designSystemIds ?? [],
           before.tokenIds,
           before.stateVariableIds,
           before.interactionIds,
@@ -1609,6 +1630,7 @@ export class CatalogGraph {
       root.definitionIds,
       root.overrideIds,
       root.themeIds,
+      root.designSystemIds ?? [],
       root.tokenIds,
       root.stateVariableIds,
       root.interactionIds,
@@ -1631,6 +1653,7 @@ export class CatalogGraph {
     if (root.activeThemeId && !root.themeIds.includes(root.activeThemeId))
       throw new CatalogValidationError("DANGLING_THEME", root.activeThemeId);
     validateToastShape(root, get);
+    validateDesignSystemIds(root, get);
     validateDataReferences(root, get);
     validateFilterScopes(
       entries,

@@ -146,7 +146,9 @@ function touchesTheme(
       if (
         id === projectId ||
         id.startsWith("project:theme:") ||
-        id.startsWith("project:token:")
+        id.startsWith("project:token:") ||
+        // (ADR-345 Phase 4 — a stored design system set changed: an edit · an undo · a redo · an import)
+        id.startsWith("project:designSystem:")
       )
         return true;
   return false;

@@ -1,6 +1,10 @@
 import { isAppliedThemePalette } from "../../theme/appliedThemePalette";
 import { isThemeColorModel } from "../../types/catalog-style.types";
-import { DEFAULT_DESIGN_SYSTEM_ID } from "../designSystem/defaultId";
+import {
+  DEFAULT_DESIGN_SYSTEM_ID,
+  DESIGN_SYSTEM_ID_PATTERN,
+  RESERVED_DESIGN_SYSTEM_IDS,
+} from "../designSystem/defaultId";
 import { catalogPropValueFits, scalarFitsType } from "./valueType";
 import {
   catalogFilterDoConditionFits,
@@ -84,6 +88,7 @@ const entryKinds = new Set<EntryKind>([
   "definitionOverride",
   "node",
   "theme",
+  "designSystem",
   "token",
   "stateVariable",
   "interaction",
@@ -379,7 +384,7 @@ const placementFields = new Set([
   "gridRowEnd",
 ]);
 const idPattern =
-  /^(project:(project|page|definition|definitionOverride|node|theme|token|stateVariable|interaction|asset|view):[A-Za-z0-9][A-Za-z0-9_-]*|lib:(definition|template|token):[A-Za-z0-9][A-Za-z0-9_-]*|data:(collection|field|endpoint|variable):[A-Za-z0-9][A-Za-z0-9_-]*)$/;
+  /^(project:(project|page|definition|definitionOverride|node|theme|designSystem|token|stateVariable|interaction|asset|view):[A-Za-z0-9][A-Za-z0-9_-]*|lib:(definition|template|token):[A-Za-z0-9][A-Za-z0-9_-]*|data:(collection|field|endpoint|variable):[A-Za-z0-9][A-Za-z0-9_-]*)$/;
 
 /** A list's row display (ADR-310 Phase 7 — a node's, or a template position's: ADR-334). */
 function rowDisplay(value: unknown, at: string): void {
@@ -2173,6 +2178,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "definitionIds",
           "overrideIds",
           "themeIds",
+          "designSystemIds",
           "tokenIds",
           "stateVariableIds",
           "interactionIds",
@@ -2205,6 +2211,12 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         list(item[key], prefix, `entry.${key}`);
       if (item.viewIds !== undefined)
         list(item.viewIds, "project:view:", "entry.viewIds");
+      if (item.designSystemIds !== undefined)
+        list(
+          item.designSystemIds,
+          "project:designSystem:",
+          "entry.designSystemIds",
+        );
       for (const [key, prefix] of [
         ["collectionIds", "data:collection:"],
         ["endpointIds", "data:endpoint:"],
@@ -2566,6 +2578,23 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
       for (const [key, allowed] of Object.entries(presetValues))
         if (!allowed.has(preset[key] as never))
           invalid("INVALID_THEME_PRESET", `entry.preset.${key}`);
+      break;
+    }
+    case "designSystem": {
+      // ADR-345 Phase 4 — 모양만: 닫힌 키 · 한 벌 id 의 글자 · 내장 id 예약. 값 검사 (`validateDesignSystem`)
+      //   는 명령과 가져오기가 한다 — Preview · Publish 가 검증기를 첫 묶음에 싣지 않는다.
+      exact(item, ["kind", "id", "definition"], "entry");
+      const definition = object(item.definition, "entry.definition");
+      if (
+        typeof definition.id !== "string" ||
+        !DESIGN_SYSTEM_ID_PATTERN.test(definition.id) ||
+        RESERVED_DESIGN_SYSTEM_IDS.has(definition.id)
+      )
+        invalid("INVALID_DESIGN_SYSTEM_ID", "entry.definition.id");
+      string(definition.name, "entry.definition.name");
+      object(definition.tokens, "entry.definition.tokens");
+      object(definition.rules, "entry.definition.rules");
+      jsonValue(item.definition, "entry.definition");
       break;
     }
     case "token":

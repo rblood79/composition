@@ -36,7 +36,11 @@ export interface V2AssetEntry {
 }
 
 /** ADR-286: the data definitions are document entries — no part of their own. */
-export type V2PartKey = "document" | "fonts";
+/**
+ * ADR-345 Phase 4: `designSystem` — the one design system set a published site draws with (the
+ * stored form + its generated CSS); only the publish step writes it, the Builder never reads it back.
+ */
+export type V2PartKey = "document" | "fonts" | "designSystem";
 
 export interface ManifestV2 {
   formatVersion: typeof FORMAT_V2_VERSION;
@@ -55,6 +59,8 @@ export interface ProjectContentV2 {
   project: { id: string; name: string };
   document: unknown;
   fontRegistry?: unknown;
+  /** ADR-345 Phase 4 — the published site's set: `{definition, revision, css}` (publish only). */
+  designSystem?: unknown;
   currentPageId?: string | null;
   metadata?: unknown;
 }
@@ -148,7 +154,10 @@ export async function buildV2Generation(
     parts.document.path,
     encoder.encode(JSON.stringify(content.document)),
   );
-  const optional: [V2PartKey, unknown][] = [["fonts", content.fontRegistry]];
+  const optional: [V2PartKey, unknown][] = [
+    ["fonts", content.fontRegistry],
+    ["designSystem", content.designSystem],
+  ];
   for (const [key, value] of optional) {
     if (value === undefined) continue;
     const built = await part(value);
@@ -237,6 +246,9 @@ async function readGeneration(
       project: manifest.project,
       document: values.document,
       ...(values.fonts !== undefined ? { fontRegistry: values.fonts } : {}),
+      ...(values.designSystem !== undefined
+        ? { designSystem: values.designSystem }
+        : {}),
       currentPageId: manifest.editor?.currentPageId ?? null,
       ...(manifest.metadata !== undefined
         ? { metadata: manifest.metadata }

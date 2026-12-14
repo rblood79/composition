@@ -260,6 +260,33 @@ export async function readCatalogProjectJson(text: string): Promise<{
 }
 
 /**
+ * ADR-345 Phase 4 — the sets a project file stores are checked as a command would check them
+ * (`validateDesignSystem`) before the file replaces the open project: the document's own validation
+ * sees only their shape. The checks that need the generator (output · contrast) run when the
+ * Builder opens the project (`syncStoredDesignSystems`) — a set that fails there is told and unused.
+ * The file's published bundle (`extras.designSystem`) is never read back: the Builder generates its own.
+ */
+async function refuseInvalidStoredDesignSystems(
+  document: CatalogDocument,
+): Promise<void> {
+  const root = document.entries[document.projectId];
+  if (root?.kind !== "project" || !root.designSystemIds?.length) return;
+  const { validateDesignSystem } = await import("../designSystem/validate");
+  for (const id of root.designSystemIds) {
+    const entry = document.entries[id];
+    if (entry?.kind !== "designSystem") continue;
+    const rejections = validateDesignSystem(entry.definition);
+    if (rejections.length)
+      throw new Error(
+        `INVALID_DESIGN_SYSTEM:${entry.definition.id}:${rejections
+          .slice(0, 3)
+          .map((item) => `${item.check} ${item.path}`)
+          .join(", ")}`,
+      );
+  }
+}
+
+/**
  * Import a project file's content into the open project (the old import's rule — the open project
  * keeps its identity, the file's document replaces its document): the document part is checked
  * first, then the document, re-homed, replaces the stored one (the open project's name kept). Its
@@ -284,6 +311,7 @@ export async function importCatalogProjectContent(options: {
     options.content,
     options.library,
   );
+  await refuseInvalidStoredDesignSystems(read);
   const remapped = rehomeCatalogDocument(read, options.projectId);
   const project: ProjectEntry = {
     ...(remapped.entries[remapped.projectId] as ProjectEntry),

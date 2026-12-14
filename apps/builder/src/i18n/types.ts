@@ -352,6 +352,9 @@ export interface TranslationKeys {
       editTheme: string;
       switchTheme: string;
       editToken: string;
+      addDesignSystem: string;
+      editDesignSystem: string;
+      deleteDesignSystem: string;
       addView: string;
       editView: string;
       deleteView: string;
@@ -592,6 +595,7 @@ export interface TranslationKeys {
     keyNamePlaceholder: string;
     keyValue: string;
     keyValuePlaceholder: string;
+    keyOriginChanged: string;
     keyStorageLegend: string;
     keyStorageToggle: string;
     keyStorageHint: string;

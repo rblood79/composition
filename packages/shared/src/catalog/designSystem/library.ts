@@ -57,6 +57,15 @@ export function onDesignSystemPrepared(
 }
 
 /**
+ * Tell the waiting themes `set` is the one to draw (again): its library was prepared before, so the
+ * prepare listener does not fire — a stored set whose older content came back (an undo) is current
+ * again.
+ */
+export function notifyDesignSystemCurrent(set: ActiveDesignSystem): void {
+  for (const listener of [...listeners]) listener(set);
+}
+
+/**
  * Read `read` under `set`'s values: the set is active and its tokens are installed (no theme),
  * then the active set and the installed theme are put back. `read` must be synchronous — nothing
  * else may run while another set's values are installed.

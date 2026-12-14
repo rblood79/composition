@@ -215,16 +215,16 @@ describe("ADR-345 2d — 읽기", () => {
   });
 });
 
-describe("ADR-345 2d — contract 104", () => {
-  it("103 문서는 변환 없이 거절된다", () => {
-    expect(LIBRARY_CONTRACT_VERSION).toBe(104);
+describe("ADR-345 4a — contract 105", () => {
+  it("104 문서는 변환 없이 거절된다", () => {
+    expect(LIBRARY_CONTRACT_VERSION).toBe(105);
     const { document } = createG1Fixture();
     let failure: unknown;
     try {
       new CatalogGraph(
         {
           ...document,
-          libraryContractVersion: 103,
+          libraryContractVersion: 104,
         } as unknown as CatalogDocument,
         library(),
       );

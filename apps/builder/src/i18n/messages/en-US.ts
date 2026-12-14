@@ -868,6 +868,9 @@ const catalog: TranslationKeys = {
       editTheme: "Edit theme",
       switchTheme: "Switch theme",
       editToken: "Edit token",
+      addDesignSystem: "Add design system",
+      editDesignSystem: "Edit design system",
+      deleteDesignSystem: "Delete design system",
       addView: "Add view",
       editView: "Edit view",
       deleteView: "Delete view",
@@ -1117,6 +1120,8 @@ const catalog: TranslationKeys = {
     keyNamePlaceholder: "Leave empty for local endpoints",
     keyValue: "Key value",
     keyValuePlaceholder: "This field clears after you enter it",
+    keyOriginChanged:
+      "This key was entered for a different endpoint address, so it is not sent to this one. Enter the key value again.",
     keyStorageLegend: "Key storage",
     keyStorageToggle: "Store the key in this browser",
     keyStorageHint:
@@ -4560,6 +4565,8 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "designSystem.storedRefused": (args) =>
+    `The stored design system "${String(args?.id ?? "")}" cannot be used — ${String(args?.reason ?? "")}`,
   "theme.designSystemMissing": (args) =>
     `This theme's design system "${String(args?.id ?? "")}" is not available here — it is drawn with Spectrum 2`,
   "datatable.apiQueryWarnPERIOD": (args) =>

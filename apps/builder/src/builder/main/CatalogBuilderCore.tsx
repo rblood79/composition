@@ -39,6 +39,7 @@ import {
 import {
   builderDesignSystemSettled,
   ensureBuiltInDesignSystem,
+  syncStoredDesignSystems,
 } from "../catalogRuntime/designSystem";
 import { catalogThemeDesignSystemId } from "../catalogRuntime/theme";
 import { onThemeLaddersLoaded } from "../../../../../packages/shared/src/catalog/runtime/themeLadders";
@@ -104,6 +105,7 @@ import {
 import { onFormulaEngineLoaded } from "../../../../../packages/shared/src/collections/formula/engine";
 import {
   notifyEditRefusal,
+  notifyStoredDesignSystemFailed,
   notifyThemeDesignSystemMissing,
 } from "../catalogRuntime/operationNotice";
 import { useToastStore } from "../stores/toast";
@@ -227,6 +229,10 @@ export function CatalogBuilderCore() {
       const themeDesignSystem = catalogThemeDesignSystemId(graph);
       //   A built-in set (shadcn …) is registered and prepared here, on first use.
       await ensureBuiltInDesignSystem(themeDesignSystem).catch(() => undefined);
+      // ADR-345 Phase 4: the project's own sets (stored in the document) — a set that fails is told
+      //   and the theme naming it opens with the default set.
+      for (const failure of await syncStoredDesignSystems(graph))
+        notifyStoredDesignSystemFailed(failure.setId, failure.reason);
       await builderDesignSystemSettled(themeDesignSystem);
       stage(75);
       // A route change meanwhile: nothing for this run (the cleanup already ran — audit L2).

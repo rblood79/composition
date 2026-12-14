@@ -123,6 +123,7 @@ import { onFormulaEngineLoaded } from "../../collections/formula/engine";
 import { onThemeLaddersLoaded } from "./themeLadders";
 import { setDesignSystemBundleCss } from "../designSystem/bundleCss";
 import {
+  notifyDesignSystemCurrent,
   onDesignSystemPrepared,
   prepareDesignSystemLibrary,
 } from "../designSystem/library";
@@ -1067,7 +1068,9 @@ export class CatalogPreviewSession {
   ): Promise<void> {
     try {
       const { registerDesignSystem } = await import("../designSystem/register");
-      const registered = registerDesignSystem(message.definition);
+      const registered = registerDesignSystem(message.definition, {
+        revision: message.revision,
+      });
       if (!registered.ok) {
         console.error(
           "[CatalogPreview] design system refused:",
@@ -1077,6 +1080,8 @@ export class CatalogPreviewSession {
       }
       setDesignSystemBundleCss(registered.set, message.css);
       await prepareDesignSystemLibrary(registered.set);
+      // (a set prepared before — an older content that came back — fires no prepare event)
+      notifyDesignSystemCurrent(registered.set);
     } catch (error) {
       console.error("[CatalogPreview] design system:", error);
     }

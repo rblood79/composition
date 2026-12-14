@@ -91,6 +91,11 @@ export {
   unlockOrigins,
 } from "./originFork";
 export {
+  createDesignSystem,
+  removeDesignSystem,
+  updateDesignSystem,
+} from "./designSystems";
+export {
   catalogHomePageId,
   addRecord,
   applyLayout,

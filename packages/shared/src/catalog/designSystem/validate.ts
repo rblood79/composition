@@ -33,6 +33,7 @@ import {
   type CandidateTokenResolver,
 } from "./candidateTokens";
 import { ruleConditionIssues } from "./conditionConsumers";
+import { DESIGN_SYSTEM_ID_PATTERN } from "./defaultId";
 import { replacementRefusal } from "./replacement";
 import { catalogSharedRootOwner } from "./sharedRoot";
 import { DEFAULT_DESIGN_SYSTEM_ID, SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
@@ -865,7 +866,7 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
 
 // ── entry ────────────────────────────────────────────────────────────────────────────────────────
 
-const SET_ID = /^[a-z][a-z0-9-]{0,63}$/;
+const SET_ID = DESIGN_SYSTEM_ID_PATTERN;
 
 /**
  * The reasons `definition` is refused — empty = accepted (as far as this module judges; V5 · V12 are

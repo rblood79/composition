@@ -141,7 +141,18 @@ export function useCatalogProjectFiles(options: {
     if (unset > 0)
       toast("warning", t("interactions.publishTargetsUnset", { count: unset }));
     try {
-      await openCatalogPublish(content, readStoredAsset);
+      // ADR-345 Phase 4 — the site draws with the active theme's set: it ships with the site (the
+      //   Publish app has no generator). The default set ships nothing.
+      const open = workspaceRef.current;
+      const { publishedDesignSystemFor } =
+        await import("../catalogRuntime/designSystem");
+      const designSystem = open
+        ? await publishedDesignSystemFor(open.runtime.graph)
+        : undefined;
+      await openCatalogPublish(
+        designSystem ? { ...content, designSystem } : content,
+        readStoredAsset,
+      );
     } catch (error) {
       exportFailed(error);
     }

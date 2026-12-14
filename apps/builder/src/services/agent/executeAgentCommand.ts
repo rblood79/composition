@@ -34,6 +34,13 @@ import {
   type DataAgentReadModel,
   type DataCommandArgs,
 } from "../../builder/config/dataCommandMeta";
+import {
+  DESIGN_SYSTEM_AGENT_COMMAND_IDS,
+  DESIGN_SYSTEM_COMMAND_META,
+  isDesignSystemAgentCommandId,
+  type DesignSystemAgentCommandId,
+  type DesignSystemCommandArgs,
+} from "../../builder/config/designSystemCommandMeta";
 import { useDataStore } from "../../builder/stores/data";
 import {
   useAgentCommandLogStore,
@@ -50,9 +57,11 @@ import { buildAgentReadModel } from "./agentReadModel";
 
 export { buildAgentReadModel };
 import { DATA_AGENT_COMMANDS } from "./dataAgentCommands";
+import { DESIGN_SYSTEM_AGENT_COMMANDS } from "./designSystemAgentCommands";
 
 /** agent 명령 id — 단축키 allowlist (ADR-196) + `data.*` (ADR-213). */
-export type AgentCommandId = ShortcutId | DataAgentCommandId;
+export type AgentCommandId =
+  ShortcutId | DataAgentCommandId | DesignSystemAgentCommandId;
 
 export interface AgentConfirmRequest {
   id: AgentCommandId;
@@ -129,7 +138,21 @@ export function listAgentCommands(): AgentCommandDescriptor[] {
       args: meta.args,
     };
   });
-  return [...shortcuts, ...data];
+  // (ADR-345 Phase 4 — `designSystem.import`)
+  const designSystem = DESIGN_SYSTEM_AGENT_COMMAND_IDS.map(
+    (id): AgentCommandDescriptor => {
+      const meta = DESIGN_SYSTEM_COMMAND_META[id];
+      return {
+        id,
+        description: meta.description,
+        mutation: meta.mutation,
+        undo: meta.undo,
+        confirm: meta.confirm,
+        args: meta.args,
+      };
+    },
+  );
+  return [...shortcuts, ...data, ...designSystem];
 }
 
 /** `data.*` precondition 이 읽는 모델 — 패널 handler 와 같은 데이터 store. */
@@ -221,6 +244,16 @@ export async function executeAgentCommand(
     });
     return { status, id, reason, durationMs };
   };
+
+  if (isDesignSystemAgentCommandId(id)) {
+    return executeDesignSystemAgentCommand(
+      id,
+      asArgs(args),
+      ctx,
+      started,
+      finishDenied,
+    );
+  }
 
   if (isDataAgentCommandId(id)) {
     return executeDataAgentCommand(
@@ -402,6 +435,77 @@ async function executeDataAgentCommand(
     id,
     undoable,
     ...(historyIndex !== undefined ? { historyIndex } : {}),
+    durationMs,
+  };
+}
+
+/**
+ * ADR-345 Phase 4 — `designSystem.import`: the same gate (allowlist → precondition → confirm →
+ * adapter → one record); the history step is the host's `createDesignSystem` command.
+ */
+async function executeDesignSystemAgentCommand(
+  id: DesignSystemAgentCommandId,
+  args: DesignSystemCommandArgs,
+  ctx: AgentExecutionContext,
+  started: number,
+  finishDenied: (
+    status: Exclude<AgentCommandStatus, "ok">,
+    reason: string,
+    mutation: AgentCommandLogEntry["mutation"],
+  ) => AgentExecutionResult,
+): Promise<AgentExecutionResult> {
+  const meta = DESIGN_SYSTEM_COMMAND_META[id];
+  const adapter = DESIGN_SYSTEM_AGENT_COMMANDS[id];
+  if (!adapter) return finishDenied("denied", "adapter-missing", meta.mutation);
+  const check = meta.precondition(
+    { projectOpen: !!getAgentCommandHost()?.importDesignSystem },
+    args,
+  );
+  if (!check.ok)
+    return finishDenied("precondition-failed", check.reason, meta.mutation);
+  if (meta.confirm) {
+    const approved = await ctx.requestConfirm({
+      id,
+      summary: meta.description,
+      meta: { mutation: meta.mutation, undo: meta.undo, confirm: true },
+      args,
+    });
+    if (!approved)
+      return finishDenied("declined", "user-declined", meta.mutation);
+  }
+  let outcome: Awaited<ReturnType<typeof adapter>>;
+  try {
+    outcome = await adapter(args);
+  } catch (error) {
+    return finishDenied(
+      "error",
+      error instanceof Error ? error.message : String(error),
+      meta.mutation,
+    );
+  }
+  if (!outcome.ok)
+    return finishDenied(outcome.status, outcome.reason, meta.mutation);
+  const durationMs = now() - started;
+  const undoable = meta.undo === "history";
+  record({
+    host: ctx.host,
+    id,
+    args,
+    status: "ok",
+    mutation: meta.mutation,
+    undoable,
+    ...(outcome.historyIndex !== undefined
+      ? { historyIndex: outcome.historyIndex }
+      : {}),
+    durationMs,
+  });
+  return {
+    status: "ok",
+    id,
+    undoable,
+    ...(outcome.historyIndex !== undefined
+      ? { historyIndex: outcome.historyIndex }
+      : {}),
     durationMs,
   };
 }

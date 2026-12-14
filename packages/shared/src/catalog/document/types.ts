@@ -3,6 +3,7 @@ import type {
   ComponentRule,
   ThemeColorModel,
 } from "../../types/catalog-style.types";
+import type { DesignSystemDefinition } from "../designSystem/types";
 import type { CatalogNumberRange } from "./numberRangeValue";
 import type { FieldEncoding } from "../../collections/intake/encodingKinds";
 /** ADR-248 Phase 1. This module has no Builder or persistence dependency. */
@@ -273,9 +274,13 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 104 — ADR-345 Phase 2 (2d): 테마 preset 의 `designSystem` (디자인 시스템 한 벌의 id — 부재 = 기본
  *      한 벌, 기본 id 는 쓰지 않는다. 문서 검증은 모양만, 모르는 id 는 명령이 거절하고 읽는 쪽은 기본으로
  *      그린다). 옛 103 문서는 변환 없이 거절한다.
+ * 105 — ADR-345 Phase 4: 프로젝트에 저장되는 한 벌 — 항목 종류 `designSystem` (`{kind, id, definition}` —
+ *      한 벌의 저장형 JSON, 한 벌 id 는 `definition.id`) 과 `ProjectEntry.designSystemIds?`. 문서 검증은
+ *      모양 · 닫힌 키 · id 유일 · 내장 id 예약만 보고 값 검사 (`validateDesignSystem`) 는 명령과 가져오기가
+ *      한다. 옛 104 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 104 as const;
+export const LIBRARY_CONTRACT_VERSION = 105 as const;
 
 export type EntryKind =
   | "project"
@@ -284,6 +289,7 @@ export type EntryKind =
   | "definitionOverride"
   | "node"
   | "theme"
+  | "designSystem"
   | "token"
   | "stateVariable"
   | "interaction"
@@ -1133,6 +1139,8 @@ export interface ProjectEntry {
   definitionIds: readonly EntryId<"definition">[];
   overrideIds: readonly EntryId<"definitionOverride">[];
   themeIds: readonly EntryId<"theme">[];
+  /** ADR-345 Phase 4 — the project-stored design system sets (absent = none). */
+  designSystemIds?: readonly EntryId<"designSystem">[];
   tokenIds: readonly EntryId<"token">[];
   stateVariableIds: readonly EntryId<"stateVariable">[];
   interactionIds: readonly EntryId<"interaction">[];
@@ -1648,6 +1656,16 @@ export interface ThemeEntry {
   name: string;
   tokenIds: readonly EntryId<"token">[];
   preset: ThemePreset;
+}
+/**
+ * ADR-345 Phase 4 — a project-stored design system set. `definition` is the stored form
+ * (`DesignSystemDefinition`); the set's id is `definition.id` (unique in the project, never a
+ * built-in id) and is what a theme preset's `designSystem` names — it is not the entry id.
+ */
+export interface DesignSystemEntry {
+  kind: "designSystem";
+  id: EntryId<"designSystem">;
+  definition: DesignSystemDefinition;
 }
 export interface TokenEntry {
   kind: "token";
@@ -2219,6 +2237,7 @@ export type CatalogEntry =
   | DefinitionOverrideEntry
   | NodeEntry
   | ThemeEntry
+  | DesignSystemEntry
   | TokenEntry
   | StateVariableEntry
   | InteractionEntry

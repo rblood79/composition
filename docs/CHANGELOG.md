@@ -7,6 +7,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [폴더 가져오기 거절 뒤 덮어쓰기 · AI 키 주소 결속 — ADR-346 설계 리뷰 h2 · h5 선행 수리] - 2026-12-15
+
+### Fixed
+
+- 「폴더 내용으로 열기」가 거절돼도 다음 자동 저장이 그 폴더 세대를 덮던 것 — 읽기만으로 연결 기록을 `synced`로 확정해, 적용이 `UNSUPPORTED_PROJECT_FORMAT` 등으로 실패한 뒤에도 일반 저장이 폴더의 원본 세대를 지웠다. 이제 폴더 읽기는 연결 기록을 바꾸지 않고, 문서 적용이 성공한 뒤에만 그 세대를 확정한다. 적용 중에는 자동 저장 · 「덮어쓰기」도 멈춘다. 실패하면 기존 충돌 · 비움 상태와 폴더 바이트가 그대로다 (`projectDirectoryLink.ts` `beginApply` · `commitRead`).
+- AI 키가 endpoint 주소를 바꿔도 그대로 따라가던 것 — 키를 키 이름만으로 찾아, 포트만 바꿔도 같은 `Bearer` 가 새 주소로 갔다. 키는 입력한 endpoint 의 origin (스킴 · 호스트 · 포트) 에 결속되고, 다른 origin 에는 붙지 않는다. AI 요청은 redirect 를 따라가지 않는다 (`redirect: "error"`).
+
+### Changed
+
+- 이미 입력해 둔 AI 키는 한 번 다시 입력해야 한다 — origin 없이 저장된 옛 값 (브라우저 저장 opt-in 포함) 은 어느 주소에도 붙지 않는다 (개발 단계 — 변환 코드 없음). endpoint 주소를 바꾸면 설정 패널이 「키를 다시 입력」 안내를 보인다.
+- `byokKeyStore` 의 `setByokKey` · `getByokKey` 가 origin 을 필수 인자로 받는다 (`keyOrigin(baseUrl)`).
+
+## [ADR-345 Phase 4 닫힘 — 프로젝트에 저장되는 디자인 시스템 한 벌] - 2026-12-15
+
+### Added
+
+- **프로젝트에 저장되는 디자인 시스템 한 벌 (ADR-345 Phase 4, contract 105)**: 테마 패널 「Design systems」 에서 내장 한 벌 (Spectrum 2 · shadcn/ui) 을 프로젝트로 가져와 이름을 붙이고 토큰 값 (모서리 · 높이 · 아이콘 · 여백 · 테두리 · 글자 단계 — 42칸) 을 고칠 수 있다. 「Style」 에서 그 한 벌을 고르면 Canvas 와 Preview 가 같은 모양이 된다. 추가 · 값 편집 · 삭제는 각각 Undo 한 단계이고 (삭제하면 그 한 벌을 쓰던 테마는 같은 단계에서 기본으로), 프로젝트를 다시 열면 한 벌이 따라온다. 다른 곳에서 만든 한 벌은 JSON 가져오기 또는 에이전트 명령 `designSystem.import` (실행 전 확인) 로 넣는다 — 값 검사 (대비 · 출력 · 필수 별칭) 를 통과하지 못하면 아무것도 저장하지 않고 이유를 안내한다.
+  - 프로젝트 파일 (v2) 이 활성 테마의 한 벌 (`designSystem`: 저장형 + revision + 생성 CSS) 을 싣고, Publish 가 읽어 같은 모양으로 그린다. Preview · Publish 번들에는 생성기가 없다. 프로젝트 가져오기는 저장된 한 벌을 값 검사한다 (거절 시 `INVALID_DESIGN_SYSTEM`).
+  - 위치: `catalog/commands/designSystems.ts` · `catalog/designSystem/revision.ts` · `catalogRuntime/storedDesignSystemOps.ts` · `catalogRuntime/designSystem.ts` (`syncStoredDesignSystems` · `prepareCandidateDesignSystem` · `publishedDesignSystemFor`) · `panels/themes/ThemeDesignSystemsSection.tsx` · `services/agent/designSystemAgentCommands.ts` · 회귀 `designSystems.test.ts` · `adr345Stored*.test.ts` · `adr345StoredParity.browser.test.ts`
+
+### Changed
+
+- 문서 계약 버전 104 → 105 (`designSystem` entry · `ProjectEntry.designSystemIds`). 옛 문서는 열리지 않는다 (개발 단계 — 마이그레이션 코드 없음).
+
+### Fixed
+
+- 저장된 한 벌의 값을 고친 뒤 Undo · Redo · 삭제를 해도 Canvas 와 Preview 가 그대로이던 것 (테마 재평가 대상에 한 벌 항목이 빠져 있었다).
+- 값 편집을 준비하는 동안 다른 편집이 들어오면 그 편집이 되돌려질 수 있던 것 — 후보는 등록소 밖에서 준비하고, 저장 직전에 문서 내용이 그대로인지 다시 본다 (그 사이 Undo · 삭제가 있었으면 쓰지 않는다).
+
 ## [Interactive Grid] - 2026-12-15
 
 ### Fixed

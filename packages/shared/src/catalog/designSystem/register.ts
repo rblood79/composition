@@ -6,8 +6,11 @@
 import { hydrateDesignSystem, type HydrateResult } from "./hydrate";
 import { registerHydratedDesignSystem } from "./registry";
 
-export function registerDesignSystem(definition: unknown): HydrateResult {
-  const result = hydrateDesignSystem(definition);
+export function registerDesignSystem(
+  definition: unknown,
+  options: { revision?: number } = {},
+): HydrateResult {
+  const result = hydrateDesignSystem(definition, options);
   if (result.ok) registerHydratedDesignSystem(result.set);
   return result;
 }

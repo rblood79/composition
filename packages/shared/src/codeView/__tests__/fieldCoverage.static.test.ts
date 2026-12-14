@@ -15,6 +15,7 @@ const ENTRY_TABLES = {
   definitionOverride: "DefinitionOverrideEntry",
   node: "NodeEntry",
   theme: "ThemeEntry",
+  designSystem: "DesignSystemEntry",
   token: "TokenEntry",
   stateVariable: "StateVariableEntry",
   interaction: "InteractionEntry",
@@ -35,8 +36,8 @@ const places = Object.entries(CODE_VIEW_COVERAGE).flatMap(([type, table]) =>
 );
 
 describe("ADR-296 — every document field has a place in the code (G0)", () => {
-  it("every entry kind has its table (14 — the document's 11 + the data 3)", () => {
-    expect(Object.keys(ENTRY_TABLES)).toHaveLength(14);
+  it("every entry kind has its table (15 — the document's 12 + the data 3)", () => {
+    expect(Object.keys(ENTRY_TABLES)).toHaveLength(15);
     for (const table of Object.values(ENTRY_TABLES))
       expect(CODE_VIEW_COVERAGE[table]).toBeDefined();
   });

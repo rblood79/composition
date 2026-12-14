@@ -189,6 +189,8 @@ export interface CatalogPreviewDesignSystemMessage {
   readonly type: "CATALOG_DESIGN_SYSTEM";
   readonly version: typeof CATALOG_PREVIEW_PAYLOAD_VERSION;
   readonly definition: Readonly<Record<string, unknown>>;
+  /** The set's revision (a stored set's content hash — `designSystemRevision`; built-in sets 0). */
+  readonly revision?: number;
   readonly css: string;
 }
 
@@ -199,7 +201,11 @@ export function parseCatalogPreviewDesignSystem(
     value.type === "CATALOG_DESIGN_SYSTEM" &&
     value.version === CATALOG_PREVIEW_PAYLOAD_VERSION &&
     isRecord(value.definition) &&
-    typeof value.css === "string"
+    typeof value.css === "string" &&
+    (value.revision === undefined ||
+      (typeof value.revision === "number" &&
+        Number.isSafeInteger(value.revision) &&
+        value.revision >= 0))
     ? (value as unknown as CatalogPreviewDesignSystemMessage)
     : null;
 }

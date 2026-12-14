@@ -171,6 +171,7 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "packages/shared/src/catalog/runtime/designSystemInstall.ts": 1,
       "packages/shared/src/catalog/runtime/designSystemCss.dom.ts": 1,
       "apps/builder/src/builder/catalogRuntime/designSystem.ts": 1,
+      "apps/builder/src/builder/catalogRuntime/storedDesignSystemOps.ts": 1,
       // (the table's own module — its entries refer to each other)
       "packages/shared/src/catalog/generated/componentRulesTable.ts": 19,
     });

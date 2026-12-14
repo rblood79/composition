@@ -864,6 +864,9 @@ const catalog: TranslationKeys = {
       editTheme: "테마 편집",
       switchTheme: "테마 전환",
       editToken: "토큰 편집",
+      addDesignSystem: "디자인 시스템 추가",
+      editDesignSystem: "디자인 시스템 편집",
+      deleteDesignSystem: "디자인 시스템 삭제",
       addView: "보기 추가",
       editView: "보기 편집",
       deleteView: "보기 삭제",
@@ -1111,6 +1114,8 @@ const catalog: TranslationKeys = {
     keyNamePlaceholder: "로컬 endpoint 는 비워 둡니다",
     keyValue: "키 값",
     keyValuePlaceholder: "입력 후 이 칸은 비워집니다",
+    keyOriginChanged:
+      "이 키는 다른 endpoint 주소에 입력한 것이라 이 주소로는 보내지 않습니다. 키 값을 다시 입력하세요.",
     keyStorageLegend: "키 보관",
     keyStorageToggle: "이 브라우저에 키를 저장합니다",
     keyStorageHint:
@@ -4539,6 +4544,8 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "designSystem.storedRefused": (args) =>
+    `저장된 디자인 시스템 「${String(args?.id ?? "")}」 을 쓸 수 없습니다 — ${String(args?.reason ?? "")}`,
   "theme.designSystemMissing": (args) =>
     `이 테마가 가리키는 디자인 시스템 「${String(args?.id ?? "")}」 이 여기 없어 Spectrum 2 로 그립니다`,
   "datatable.apiQueryWarnPERIOD": (args) =>

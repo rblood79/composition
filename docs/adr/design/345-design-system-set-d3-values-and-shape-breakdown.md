@@ -650,11 +650,58 @@ G2 의 후보 한 벌은 Phase 2 에 내장 두 번째 한 벌이 없으므로 *
 
 ### Phase 4 — 프로젝트에 저장되는 한 벌
 
-- 문서 `designSystems` 묶음 (`themes` 옆, **저장형** — §3) · 명령 `createDesignSystem` · `removeDesignSystem` · 가져오기 (사용자 결정 8) · 계약 버전 +1. 로드 때 `hydrateDesignSystem` 으로 실행형을 만든다.
+> **확정 (2026-12-15, Phase 4 착수 질문)**: 결정 8 = **패널에서 값 편집 포함** (권장안 「가져오기 · 에이전트 명령만」 이 아니라 사용자 선택 — Themes 패널에서 저장된 한 벌의 토큰 값을 고치는 화면을 더한다. rule 단위 편집은 가져오기 · 에이전트 명령으로만) · 결정 9 = 옮기지 않음 (범위 밖 유지).
+
+**조사로 바로잡은 전제 (2026-12-15)**: 문서에 `themes` 같은 최상위 묶음은 없다 — `CatalogDocument` 는 `entries` 평탄 표 하나이고 테마는 `ThemeEntry` + `ProjectEntry.themeIds` 다. 그래서 「`designSystems` 묶음」 은 새 `EntryKind` `designSystem` 과 `ProjectEntry.designSystemIds?` (옛 `viewIds` 처럼 선택 칸) 로 둔다. 항목은 `{kind, id, definition}` — `definition` 이 저장형 (`DesignSystemDefinition`) 이고 한 벌 id 는 `definition.id` (`/^[a-z][a-z0-9-]{0,63}$/`) 다. 항목 id (`project:designSystem:…`) 와 한 벌 id 는 다른 값이다. 한 벌 id 는 프로젝트 안에서 유일하고 내장 id (`spectrum2` · `shadcn`) 와 겹칠 수 없다. revision 은 저장하지 않고 **저장형 내용의 해시** 로 둔다 (같은 내용 = 같은 revision — Undo 로 옛 내용이 돌아와도 `id@revision` 충돌이 없고 Preview 가 같은 값을 계산한다).
+
+| 단위 | 내용                                                                                                                                                                                                                                                            |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4a   | 모델 — `EntryKind` · 항목 · `ProjectEntry.designSystemIds?` · 모양 검증 (닫힌 키 · 한 벌 id 유일 · 예약 id) · graph 의 소유 목록 3곳 · code view 필드 표 · 계약 104 → 105 (테스트 고정값 · CHANGELOG 같은 커밋)                                                 |
+| 4b   | 명령 — `createDesignSystem` · `updateDesignSystem` · `removeDesignSystem` (쓰고 있는 테마는 같은 transaction 에서 기본으로) · `validateDesignSystem` 으로 후보 검사 · History 라벨 · i18n                                                                       |
+| 4c   | 실행 — 저장형을 열 때 · 명령 뒤에 Builder 가 등록 · 준비 (내용 해시 revision) · 같은 id 의 옛 묶음 교체 · 테마가 저장형 id 를 가리킬 때 `prepareDesignSystem` 이 문서에서 찾기                                                                                  |
+| 4d   | Preview · Publish — 메시지에 revision · Publish 는 프로젝트 파일에 고른 한 벌의 `{definition, css}` 하나를 싣고 읽는 쪽이 등록 · 번들 게이트 이름 목록 · 가져오기 (`importCatalogProjectContent`) 가 `validateDesignSystem` 으로 검사 · `security.md` 신뢰 경계 |
+| 4e   | 사용자 표면 — Themes 패널 (저장된 한 벌 목록 · 내장 복제 · 이름 · 토큰 값 편집 · 삭제 · 가져오기) · 에이전트 명령 (`data.*` 축 선례)                                                                                                                            |
+| 4f   | G4 browser (저장 왕복 · 다시 열기 · Preview · Publish · 거절 입력) · 원복 RED · live · 판독 1 + 수리 검증 1 · 문서                                                                                                                                              |
+
+- 문서 `designSystems` 묶음은 위 항목 · 목록으로 대신한다 · 명령 `createDesignSystem` · `removeDesignSystem` · 가져오기 · 계약 버전 +1. 로드 때 `hydrateDesignSystem` 으로 실행형을 만든다.
 - CSS: Builder 가 실행 시 최종 표 전체의 sheet 를 생성해 Preview 로 전달 (기존 `postMessage` 경로 · origin 검증), publish 단계가 결과물에 그 한 묶음을 싣는다. Preview · Publish 번들에 생성기 없음.
 - G4에서 §6.1의 높이·터치 계수·크기별 0·필수 별칭을 저장 전후에 대조한다. 입력·가져오기·로드에서 필수 대상 삭제, 임의 선택자와 속성 키, CSS 주입을 거절한다. 명령 성공은 History 한 단계이며 실패하면 기존 문서·sheet를 유지한다.
-- 프로젝트 가져오기 (`runtime/exchange.ts`) 가 한 벌을 `validateDesignSystem` 으로 검사 · `security-audit` skill 의 신뢰 경계 목록에 추가.
-- AI 도구: 한 벌 넣기 명령을 `agentHost` 표면에 (기존 명령 표면 규칙을 따른다).
+- 프로젝트 가져오기 (`runtime/exchange.ts`) 가 한 벌을 `validateDesignSystem` 으로 검사 · `security-audit` 의 신뢰 경계 목록 (`.claude/agents/security.md`) 에 추가.
+- AI 도구: 한 벌 넣기 명령을 에이전트 표면에 (기존 명령 표면 규칙을 따른다 — `data.*` 축 선례).
+
+### Phase 4 기록 (2026-12-15)
+
+**한 일 (4a ~ 4f)**
+
+- **4a 모델**: `EntryKind` `designSystem` (`DesignSystemEntry`) · `ProjectEntry.designSystemIds?` · 모양 검증 (닫힌 키 · 한 벌 id `^[a-z][a-z0-9-]{0,63}$` · 예약 id · JSON 값 — 값 검사는 명령 · 가져오기 몫) · graph 의 소유 목록 3곳 + 한 벌 id 중복 거절 (`DUPLICATE_DESIGN_SYSTEM_ID` — 구조 · view 두 검증) · code view 필드 표 (entry 종류 15 · 필드 258) · `LIBRARY_CONTRACT_VERSION` 104 → 105 (테스트 고정값 약 36 곳). revision = 저장형 내용의 FNV-1a 해시 (`designSystemRevision`, 1 ~ 2^31−1, 내장 한 벌은 0).
+- **4b 명령** `commands/designSystems.ts` — `createDesignSystem` (예약 · 사용 중 id · 잘못된 값 거절) · `updateDesignSystem` (id 변경 거절) · `removeDesignSystem` (쓰던 테마를 같은 transaction 에서 기본으로 — History 한 단계). 코드: `DESIGN_SYSTEM_ID_RESERVED` · `DESIGN_SYSTEM_ID_TAKEN` · `INVALID_DESIGN_SYSTEM` · `DESIGN_SYSTEM_ID_FIXED` · `DANGLING_DESIGN_SYSTEM`.
+- **4c 실행** `catalogRuntime/designSystem.ts` — `ready` 가 한 벌 id → 준비된 한 벌 (새 내용이 옛 내용을 교체 · 같은 내용이 돌아오면 새 객체로 다시 알림) · `syncStoredDesignSystems` (문서를 열 때 · 테마를 읽을 때 동기 등록, 이미 현재인 내용은 건너뛰되 진행 중 약속은 기다린다) · `prepareCandidateDesignSystem` (후보를 **등록소 밖에서** 검사 · 묶음 · 라이브러리 준비 — 판독 수리) · `workspace.touchesTheme` 이 한 벌 항목을 포함 (live 수리). 쓰기 경로 `storedDesignSystemOps.ts` — 큐 하나 · 후보 준비 → 거절이면 안내하고 아무것도 쓰지 않음 → 쓰기 직전 문서 내용이 후보를 만든 때와 같은지 확인 → 명령 하나 → 동기화.
+- **4d Preview · Publish**: 메시지 `revision` · `ProjectContentV2.designSystem` (v2 선택 부분 — `publishedDesignSystemFor` 가 활성 테마의 한 벌 `{definition, revision, css}` 하나를 만든다) · `apps/publish/src/App.tsx` 가 읽어 등록 (없으면 기본 한 벌과 경고) · 번들 게이트 이름 목록에 `syncStoredDesignSystems` · `publishedDesignSystemFor` · 가져오기 `refuseInvalidStoredDesignSystems` (`INVALID_DESIGN_SYSTEM:<id>:…`) · `security.md` 신뢰 경계 1 · 4 · 6.
+- **4e 표면**: Themes 패널 「Design systems」 (`ThemeDesignSystemsSection.tsx` — 목록 · 복제 · 값 편집 42칸 · 삭제 · 「Add from Spectrum 2 / shadcn/ui」 · 「Import JSON…」) · Style 선택에 저장된 한 벌 · 에이전트 `designSystem.import` (`data.*` 축 선례 — 확인 필요 · Undo `history` · 목록 45개).
+- **4f 확인** — 단위: shared 한 벌 180 · builder 108 (`test:design-system`) · browser G4 `adr345StoredParity.browser.test.ts` 5 (Button M 36 = Canvas = DOM = 출처 · 패널 편집 + Undo · 문서에서 다시 열기 · 터치 ×1.25 = 45 · 삭제하면 32 와 묶음 시트 사라짐). 문서 계약 · 타입 검사 · `codex:skills:gate` 36 / 0.
+
+**원복 RED** (행마다 원복 스크립트 · 바이트 복원 확인): 예약 id · 값 검사 (create · import) · 테마 초기화 (remove) · 한 벌 id 중복 (graph) · 채널 revision · Preview revision · 동기화 진행 중 대기 · 같은 한 벌 재알림 · 프로젝트 파일 한 벌 · v2 부분 · 에이전트 확인 · 브라우저 `touchesTheme` (Undo 뒤 DOM 44 대 36) · 판독 수리 (`prepareCandidateDesignSystem` 이 등록하면 단위 행 실패) — 모두 반응했다.
+
+**수리한 결함**
+
+- **live**: 패널에서 값을 고친 뒤 Undo 가 문서만 되돌리고 Canvas · Preview 는 그대로이던 것 (`touchesTheme` 이 한 벌 항목을 보지 않았다) → `workspace.ts`.
+- 이미 현재인 한 벌을 건너뛰며 진행 중 준비를 기다리지 않던 것 → 진행 중 약속을 추적.
+- 활성 한 벌의 새 내용을 준비 없이 쓰면 `install` 이 `DesignSystemNotPreparedError` 로 단계를 되돌리던 것 → 호스트가 후보를 먼저 준비한다.
+- **판독 M-1 (독립 reviewer 1회 — 코드 추적, 실행 재현 없음)**: 후보를 준비하는 동안 전역 등록소가 아직 쓰지 않은 후보를 그 id 의 한 벌로 가리켜, 그 사이 프로젝트 항목을 쓰는 다른 step (페이지 추가 · 테마 편집 · Undo) 이 `DesignSystemNotPreparedError` 로 되돌려지고, Undo 가 끼면 옛 내용이 되살아날 수 있던 것. 수리: 후보는 `prepareCandidateDesignSystem` (hydrate + 준비, **등록 없음**) 으로 등록소 밖에서 준비하고 문서에 쓰는 step 의 동기화가 등록한다 · 쓰기 직전 `entry.definition === 후보를 만든 때의 내용` 을 비교해 다르면 쓰지 않는다. 확인: 단위 2 (준비 중 등록소 불변 · 거절 후보는 등록 안 됨) + 원복 RED + browser G4 5 재실행 + live (패널 편집 50 → Undo 40 → Redo 50, 콘솔 오류 0). 수리 검증은 실행자 (수리 diff 2 파일 · 단위 · 브라우저로 확인) — 닫힘은 실행자 선언.
+
+**live (Chrome · 시험 프로젝트 — 끝나고 대시보드 메뉴로 삭제)**: 「Add from shadcn/ui」 로 한 벌 하나가 History 한 단계로 생김 · Style 선택에 나타남 · 고르면 Canvas Button M / S = 36 / 32 = Preview DOM 36 / 32 · 값 편집 · Undo · Redo · 삭제 (기본으로, 묶음 시트 사라짐) · 삭제 Undo (36 · 시트 복귀) · 다시 열기 (문서에서 한 벌 복원) · 에이전트 `designSystem.import` (확인 창 → 실행 → 한 단계 · Undo 가능) · 「미리보기」 로 연 Publish 탭이 같은 한 벌 (Button M 36 · radius 8 · 묶음 시트 약 1.1 MB · 정적 시트 꺼짐). 수리 뒤 재확인: 값 편집 → Undo → Redo 일관 (문서 · 화면).
+
+**수용한 한계 · LOW deferred**
+
+- 등록소 (`registered` · `ready`) 는 모듈 전역이라 프로젝트 사이로 범위가 나뉘지 않는다 — 삭제 · Undo 한 한 벌이 「준비됨」 으로 남는다 (패널 선택 목록은 문서에 있는 것만 보여 사용자 경로로는 닿지 않는다).
+- Publish 앱이 `designSystem` 을 읽는 경로의 자동 테스트는 없다 (live 확인만). v2 zip · 폴더 파일은 publish 단계가 쓴 경우에만 한 벌을 싣는다.
+- Spectrum 2 복사본은 기본 토큰 + 빈 rule (기본 한 벌과 같은 모양 — 값 편집용 출발점).
+- 패널 편집 · 이름 변경마다 묶음 CSS 를 다시 만든다 (수 초).
+- 검증기가 token 표 키를 `in` 으로 검사해 `__proto__` · `constructor` 같은 이름이 통과한다 (값은 숫자 범위 검사를 거치고 CSS 주입 · 오염은 일어나지 않음 — 판독이 probe 로 확인) · `rules` 의 `__proto__` 키는 거절 목록 대신 TypeError (호출처가 모두 실패로 처리 — 문구가 날 메시지) → `Object.hasOwn` 으로 바꾸면 됨.
+- 가져오기는 값 검사 (validator) 만 돌리므로 대비 · 출력 검사에서 거절될 한 벌이 문서에 들어올 수 있고, 그러면 테마를 다시 읽을 때마다 같은 실패 안내가 반복될 수 있다 (손으로 만든 파일에서만).
+- Themes 패널 Select 의 「—」 표시 (Phase 3 기록 · 원인 미확인) · Tabs 의 pill 구조 비재현 (Phase 3).
+- **ratchet**: `gate:g3-ratchet` 새 실패 1 — `adr295PaletteSymmetry` `FilterBar@L` (Canvas 514 ↔ DOM 328). 이 Phase 의 변경이 아니다: 같은 파일을 임시 HEAD worktree 에서 돌리면 새 실패 없이 43 건 (기준선 쪽) · 그 worktree 에 이 Phase 의 diff 를 얹어도 43 건 (두 번 다) · 이 작업 트리에서만 전체 파일 실행이 44 건 (FilterBar@L 포함, 단독 실행은 통과). 환경 의존 (작업 트리 · 빌드 산출물 상태) 으로 보고 원인은 확인하지 못했다 — 기준선 밖의 새 실패이므로 다음에 이 파일이 다시 실패하면 따로 조사한다.
+- 기존 실패 (이 Phase 와 무관 — HEAD 와 같음): `adr344HelperDefinitions` · `adr336ScheduleBaseline` · `rangeCalendarSelection.static` · `adr319PreviewCost` · `s2C1EnumValues` · `actionIcons` · `domainPredicateRatchet` · `panelStepReading` (앞의 셋은 CSS · 설치 파일 등 이 Phase 가 건드리지 않은 곳).
 
 ## 6. 게이트의 측정 조건
 

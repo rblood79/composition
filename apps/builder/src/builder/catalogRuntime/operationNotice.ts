@@ -163,6 +163,20 @@ export function notifyThemeDesignSystemMissing(id: string | undefined): void {
   });
 }
 
+/**
+ * ADR-345 Phase 4 — a design system set stored in the project was refused (its form · the checks ·
+ * its library): it is not used, and a theme naming it is drawn with the default set.
+ */
+export function notifyStoredDesignSystemFailed(
+  id: string,
+  reason: string,
+): void {
+  useToastStore.getState().showToast("error", "designSystem.storedRefused", {
+    messageKey: "designSystem.storedRefused",
+    messageParams: { id, reason },
+  });
+}
+
 /** ADR-306 — a Chart family's chunk did not load, so the new chart was not inserted. */
 export function notifyChartFamilyLoadFailed(error: unknown): void {
   if (process.env.NODE_ENV === "development") console.warn(error);

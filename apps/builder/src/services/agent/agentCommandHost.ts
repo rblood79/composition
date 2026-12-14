@@ -22,6 +22,16 @@ export interface AgentCommandHost {
    * `undefined` = the definition's label or the old semantic action table.
    */
   labelKey?(id: ShortcutId): string | undefined;
+  /**
+   * ADR-345 Phase 4 — `designSystem.import`: the set's JSON text, checked and stored as one history
+   * step (the Themes panel's import). Absent = this host has no project to import into.
+   */
+  importDesignSystem?(
+    text: string,
+  ): Promise<
+    | { ok: true; historyIndex?: number }
+    | { ok: false; status: "declined" | "error"; reason: string }
+  >;
 }
 
 let current: AgentCommandHost | null = null;

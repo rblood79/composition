@@ -8,6 +8,7 @@ import {
   planCatalogShortcut,
   type CatalogShortcutId,
 } from "./shortcuts";
+import { createStoredDesignSystemOps } from "./storedDesignSystemOps";
 import type { CatalogWorkspace } from "./workspace";
 
 /** The document / selection commands the catalog workspace runs (the keyboard's set). */
@@ -69,7 +70,14 @@ export function createCatalogAgentCommandHost(
   workspace: CatalogWorkspace,
   onError: (error: unknown) => void = () => {},
 ): AgentCommandHost {
+  // (ADR-345 Phase 4 — `designSystem.import`: one writer per host, so imports run one at a time)
+  const designSystems = createStoredDesignSystemOps(workspace);
   return {
+    async importDesignSystem(text) {
+      return (await designSystems.importText(text))
+        ? { ok: true, historyIndex: workspace.runtime.historyDepth.undo }
+        : { ok: false, status: "error", reason: "design-system-refused" };
+    },
     plan(id) {
       if (CATALOG_COMMANDS.has(id)) {
         // A `confirm: true` command was confirmed by the executor (one dialog, not two).
