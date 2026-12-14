@@ -6,7 +6,7 @@
 
 세 ADR로 업무 객체의 속성, 계층, 기간이 있는 관계, 파생 값을 기존 컬렉션 안에서 표현하고 읽을 수 있다. 가장 큰 위험은 사용자가 한 번 정의한 의미가 집계와 조회 방식에 따라 달라지는 것이다. 먼저 그 차이를 없애고, 다음으로 프로젝트 전역에서 같은 업무 개념과 동작을 다시 쓸 수 있게 하는 편이 효과적이다.
 
-[ADR-341의 원칙](../../adr/completed/341-data-field-semantics-title-choice-format.md#L150)을 유지했다. 폐쇄망에서 AI 없이 작동하고, 비개발자가 데이터 패널의 업무 용어로 설정하며, 문서의 `CollectionEntry`와 `CatalogDataField`가 정의를 소유한다. 아래 표준은 비교 기준으로 사용했다. 특정 표준의 구현이나 인증을 평가한 결과는 아니다.
+[ADR-341의 원칙](../../adr/completed/341-data-field-semantics-title-choice-format.md#L141)을 유지했다. 폐쇄망에서 AI 없이 작동하고, [비개발자가 데이터 패널의 업무 용어로 설정](../../adr/completed/341-data-field-semantics-title-choice-format.md#L150)하며, 문서의 `CollectionEntry`와 `CatalogDataField`가 정의를 소유한다. 아래 표준은 비교 기준으로 사용했다. 특정 표준의 구현이나 인증을 평가한 결과는 아니다.
 
 ### 점검 요약
 
@@ -44,9 +44,9 @@
 
 ### 2. 아직 읽지 못한 주의 기준을 단계 미설정으로 해석한다
 
-적재량 90, 상한 100, 별도 정책 표의 주의 기준 80을 사용했다. 전체 응답은 `warn`, 응답 완료 후 대상 없음은 `unknown`이었다. **로딩 중과 부분 응답은 모두 `normal`**이었다. 부분 응답에 기준 80인 행을 넣어도 같았다.
+사용량 90, 상한 100, 별도 정책 표의 주의 기준 80을 사용했다. 전체 응답은 `warn`, 응답 완료 후 대상 없음은 `unknown`이었다. **로딩 중과 부분 응답은 모두 `normal`**이었다. 부분 응답에 기준 80인 행을 넣어도 같았다.
 
-[세션은 조회가 완료되지 않았음을 표시](../../../packages/shared/src/catalog/runtime/catalogPreviewSession.ts#L3721)한다. [한계 읽기](../../../packages/shared/src/collections/limitCells.ts#L175)는 해당 경로를 `undefined`로 전달한다. [한계 판정](../../../packages/shared/src/collections/limitLevel.ts#L79)은 빈 주의·조치 단계가 설정되지 않은 것으로 처리한다. [343 결정 8](../../adr/completed/343-relation-read-reverse-list-period-rollup-limit.md#L308)이 정한 의도적 빈값과 미수신 상태가 이 지점에서 합쳐진다.
+[세션은 조회가 완료되지 않았음을 표시](../../../packages/shared/src/catalog/runtime/catalogPreviewSession.ts#L3726)한다. [한계 읽기](../../../packages/shared/src/collections/limitCells.ts#L175)는 해당 경로를 `undefined`로 전달한다. [한계 판정](../../../packages/shared/src/collections/limitLevel.ts#L79)은 빈 주의·조치 단계가 설정되지 않은 것으로 처리한다. [343 결정 8](../../adr/completed/343-relation-read-reverse-list-period-rollup-limit.md#L308)이 정한 의도적 빈값과 미수신 상태가 이 지점에서 합쳐진다.
 
 **권고** — 사용자가 단계를 지정하지 않았거나 전체 조회 결과가 의도적으로 공란인 경우는 현행을 유지한다. 지정한 참조가 미수신이면 로딩 또는 확인 불가로 전달하고, 등급·부모의 최고 등급·Meter가 같은 판단을 읽게 한다. 남아 있는 데이터로 독립적으로 확정할 수 있는 초과 판정은 별도 검증한다.
 
