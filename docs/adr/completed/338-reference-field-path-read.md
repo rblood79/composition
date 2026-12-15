@@ -4,7 +4,7 @@
 
 Implemented — 2026-12-10 (Phase 0 ~ 5 · G0 ~ G4 통과 · 사용자 승인 — 아래 `### Live Exercise`). Accepted — 2026-12-10 (Proposed 2026-12-10 → Accepted 2026-12-10: 사용자 착수 요청 `/execute-adr 338`, 최신 리뷰 Round 3 종결 — pending 0 · HIGH 전부 fixed · LOW deferred 1)
 
-> **[ADR-347](../347-reference-key-uniqueness-limit-unit-compatibility.md) 이 결정 2 를 바꿨다 (2026-12-16)** — 같은 key 의 대상 행이 둘 이상이면 첫 행이 아니라 「모호」 다: 참조 칸 · 보기 경로 · 규칙 값 · 한계가 그 key 를 어느 행에도 귀속하지 않는다 (`viewTargetMatch` — `viewTargetRowOf` 를 대체).
+> **[ADR-347](347-reference-key-uniqueness-limit-unit-compatibility.md) 이 결정 2 를 바꿨다 (2026-12-16)** — 같은 key 의 대상 행이 둘 이상이면 첫 행이 아니라 「모호」 다: 참조 칸 · 보기 경로 · 규칙 값 · 한계가 그 key 를 어느 행에도 귀속하지 않는다 (`viewTargetMatch` — `viewTargetRowOf` 를 대체).
 
 > **Phase 0 ~ 5 구현 끝 (2026-12-10)**: G0 ~ G4 의 실행 결과는 아래 `### Live Exercise` 와 [breakdown §8](../design/338-reference-field-path-read-breakdown.md). 사용자 결정 5 건은 모두 권장안이다 (대상 행 없음 = 타입별로 지금 그대로 · 한 단계 · 이미 만든 key 연결 Text 는 그대로 · 격자의 참조 칸 = 대상 행 이름 · 참조된 API 표도 함께 불러옴).
 >

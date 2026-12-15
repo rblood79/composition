@@ -2,13 +2,13 @@
 
 ## Status
 
-Accepted — 2026-12-16 (Proposed 2026-12-15)
+Implemented — 2026-12-16 (Accepted 2026-12-16 · Proposed 2026-12-15 · 사용자 `/execute-adr 347` — Phase 0 ~ 4, G0 ~ G4 · 사용자 결정 7 건 전부 권장안 · 문서 스키마 변경 0 (contract 105 그대로) · main 통합 `c7c923baed` · 본문 이동은 사용자 「옮겨」)
 
-> **Accepted (2026-12-16)** — 사용자 `/execute-adr 347`. 근거: [설계 리뷰](reviews/347.md) 최신 Round 2 가 pending 0 · HIGH 전부 fixed, 사용자 결정 7건 확정 (아래). Phase 0 부터 진행한다.
+> **Accepted (2026-12-16)** — 사용자 `/execute-adr 347`. 근거: [설계 리뷰](../reviews/347.md) 최신 Round 2 가 pending 0 · HIGH 전부 fixed, 사용자 결정 7건 확정 (아래). Phase 0 부터 진행한다.
 >
-> **Phase 0 ~ 4 구현 끝 (2026-12-16, worktree `adr-347` — 미커밋)**: G0 ~ G4 통과 — G1 같은 key 둘 fixture 의 참조 칸 · 집계 · 관련 목록 · 참조하는 행 수 · 한계 · 규칙 값 · Code 보기 같은 답 (편집 없이 연 저장 모양 · 보기가 W2 를 숨긴 경우 포함) · 정적 게이트, G2 bench 1.2 배 이내 (부하 없는 측정 — 대조군 = 기준값), G3 판정표 칸 · 문서 검증, G4 live 6/6 + evaluator 독립 확인 6/6, `codex:preflight` 13/13. 원복 RED 14 행 모두 실패. 구현 판독 Round 3 (독립 reviewer — HIGH 1 · MEDIUM 1 고침) · 수리 검증 Round 4 HIGH 0 — Phase 0 ~ 4 닫힘. 기록: [breakdown §5](design/347-reference-key-uniqueness-limit-unit-compatibility-breakdown.md). Implemented 승격은 main 통합 (커밋) 뒤.
+> **Phase 0 ~ 4 구현 끝 (2026-12-16, 커밋 `c7c923baed`)**: G0 ~ G4 통과 — G1 같은 key 둘 fixture 의 참조 칸 · 집계 · 관련 목록 · 참조하는 행 수 · 한계 · 규칙 값 · Code 보기 같은 답 (편집 없이 연 저장 모양 · 보기가 W2 를 숨긴 경우 포함) · 정적 게이트, G2 bench 1.2 배 이내 (부하 없는 측정 — 대조군 = 기준값), G3 판정표 칸 · 문서 검증, G4 live 6/6 + evaluator 독립 확인 6/6, `codex:preflight` 13/13. 원복 RED 14 행 모두 실패. 구현 판독 Round 3 (독립 reviewer — HIGH 1 · MEDIUM 1 고침) · 수리 검증 Round 4 HIGH 0 — Phase 0 ~ 4 닫힘. 기록: [breakdown §5](../design/347-reference-key-uniqueness-limit-unit-compatibility-breakdown.md). main 통합 `c7c923baed` 뒤 Implemented.
 
-> **리뷰 Round 1 (codex, 2026-12-15)** — [기록](reviews/347.md): HIGH 3, 실행자가 셋 모두 코드로 확인하고 반영했다. **Round 2 수리 검증 (codex, 2026-12-15) — HIGH 0 · pending 0, 설계 리뷰 닫힘** (실행자 선언).
+> **리뷰 Round 1 (codex, 2026-12-15)** — [기록](../reviews/347.md): HIGH 3, 실행자가 셋 모두 코드로 확인하고 반영했다. **Round 2 수리 검증 (codex, 2026-12-15) — HIGH 0 · pending 0, 설계 리뷰 닫힘** (실행자 선언).
 >
 > **사용자 결정 7건 확정 (2026-12-15)** — 사용자 답 「권장안대로」: 아래 「사용자 결정 7 건」 표의 권장 칸 전부를 채택했다. 반대 칸은 기각 기록으로 남긴다.
 >
@@ -18,11 +18,11 @@ Accepted — 2026-12-16 (Proposed 2026-12-15)
 
 - 사용자 요청: `/create-adr` (2026-12-15) — 원문 「2번 ADR 작성」
 - 방향을 정한 사용자 원문과 맥락:
-  - 데이터 온톨로지 점검 ([`DATA_ONTOLOGY_2026-12.md`](../explanation/research/DATA_ONTOLOGY_2026-12.md)) 뒤 사용자가 붙여 넣은 순서표의 2번 행 — 「참조 대상 키 유일성 · 단위 호환성 — 필요 — 분석 문서가 「우선 보완」으로 표시한 둘입니다. ADR-338 의 「같은 키면 첫 행」 결정을 바꾸고, 한계 기준에 단위 검사를 새로 넣습니다. 둘 다 사용자 결정이 필요합니다.」 · 사용자 원문 「였지않나」 (그 순서를 확인).
+  - 데이터 온톨로지 점검 ([`DATA_ONTOLOGY_2026-12.md`](../../explanation/research/DATA_ONTOLOGY_2026-12.md)) 뒤 사용자가 붙여 넣은 순서표의 2번 행 — 「참조 대상 키 유일성 · 단위 호환성 — 필요 — 분석 문서가 「우선 보완」으로 표시한 둘입니다. ADR-338 의 「같은 키면 첫 행」 결정을 바꾸고, 한계 기준에 단위 검사를 새로 넣습니다. 둘 다 사용자 결정이 필요합니다.」 · 사용자 원문 「였지않나」 (그 순서를 확인).
   - 순서표의 1번 (Meter 와 등급 칸) 은 `2aaec4f803` 로 끝났고, 이 ADR 이 2번이다.
 - 범위: 2번 하나 — 참조 key 고유성과 단위 호환을 **한 ADR** 로 둔다 (사용자 요청이 묶음으로 지시). 3번 (계층 순환 · 필터의 계층 범위 · 기준일 조회) 은 넣지 않는다 — 묶을지 여부는 사용자에게 묻겠다고 한 항목이고 답이 없다 (결정 지점 1번). 4번 (공유 정의 · 관계 제약 · 업무 동작) 도 밖이다.
 - 선행 ADR 과의 관계 (fork 점검 4 질문 — 사용자가 이번 요청으로 지시한 작성):
-  1. **base / 응용**: [ADR-338](completed/338-reference-field-path-read.md) Decision 2 (대상 행을 찾는 규칙 하나) 와 [ADR-341](completed/341-data-field-semantics-title-choice-format.md) 의 단위 정의 (`unit` · 세 상태) 가 base 다. [ADR-343](completed/343-relation-read-reverse-list-period-rollup-limit.md) 의 역방향 집계 (결정 6) · 한계 (결정 8) 가 그 위의 응용이다. 이 ADR 은 base 의 규칙 하나 (338 결정 2 의 「같은 key 면 첫 행」) 를 바꾸고, 응용 둘 (343 결정 6 · 8) 에 판정을 더한다. 어느 것도 대체하지 않는다 (Superseded 아님) — 구현 때 338 · 343 본문에 이 ADR 을 가리키는 한 줄을 둔다.
+  1. **base / 응용**: [ADR-338](338-reference-field-path-read.md) Decision 2 (대상 행을 찾는 규칙 하나) 와 [ADR-341](341-data-field-semantics-title-choice-format.md) 의 단위 정의 (`unit` · 세 상태) 가 base 다. [ADR-343](343-relation-read-reverse-list-period-rollup-limit.md) 의 역방향 집계 (결정 6) · 한계 (결정 8) 가 그 위의 응용이다. 이 ADR 은 base 의 규칙 하나 (338 결정 2 의 「같은 key 면 첫 행」) 를 바꾸고, 응용 둘 (343 결정 6 · 8) 에 판정을 더한다. 어느 것도 대체하지 않는다 (Superseded 아님) — 구현 때 338 · 343 본문에 이 ADR 을 가리키는 한 줄을 둔다.
   2. **schema 직교성**: 새 저장 필드가 없다 (Decision 6). 대상 collection 의 선언 key (`CollectionEntry.keyField` — ADR-313 Decision 6) 와 필드 단위 (`CatalogDataField.unit` · `numberFormat` 의 단위) 는 이미 있는 필드다.
   3. **선행 전제 reverse 검증**: 338 은 343 · 341 에 의존하지 않고, 343 은 338 의 대상 찾기 (`viewTargetRowOf`) 를 그대로 부른다 (`limitCells.ts:172-187` · `referenceCells.ts:198`). 바뀌는 쪽이 base 의 규칙 하나라 의존 방향은 그대로다 — 응용이 base 의 새 답 (「모호」) 을 받는다.
   4. 위 세 답을 이 절에 적고 리뷰에 들어간다.
@@ -233,7 +233,7 @@ Accepted — 2026-12-16 (Proposed 2026-12-15)
 - **C 기각**: API 데이터의 중복을 빌더가 거절할 수 없고, 환산은 서버 몫이라는 두 기존 결정 (341 HC8 · 343) 과 충돌한다. 새 저장 필드 둘로 contract 가 오른다.
 - **D 기각**: 참조 셀의 「칸 하나 = 값 하나」 (338 결정 3) 를 깨고, 343 이 같은 이유로 배열 참조를 기각했다.
 
-> 구현 상세: [347-reference-key-uniqueness-limit-unit-compatibility-breakdown.md](design/347-reference-key-uniqueness-limit-unit-compatibility-breakdown.md)
+> 구현 상세: [347-reference-key-uniqueness-limit-unit-compatibility-breakdown.md](../design/347-reference-key-uniqueness-limit-unit-compatibility-breakdown.md)
 
 ### 사용자 결정 7 건 — 확정 2026-12-15 (사용자 답 「권장안대로」 · 권장 칸 채택)
 

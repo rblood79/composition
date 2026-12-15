@@ -1,6 +1,6 @@
 # ADR-347 design breakdown — 참조 대상 key 의 고유성과 한계 비교의 단위 호환
 
-> 본문: [ADR-347](../347-reference-key-uniqueness-limit-unit-compatibility.md). 이 문서는 구현 단위 · 파일 · 목록을 든다. 결정은 본문에 있다.
+> 본문: [ADR-347](../completed/347-reference-key-uniqueness-limit-unit-compatibility.md). 이 문서는 구현 단위 · 파일 · 목록을 든다. 결정은 본문에 있다.
 > 조사 기준: 2026-12-15, HEAD `c50e0b3a4d`. 경로는 `packages/shared/src/` 기준 (다른 패키지는 전체 경로). 줄 번호는 Phase 0 에서 다시 맞춘다.
 
 ## 1. 범위와 fork 점검
@@ -159,3 +159,7 @@
   - m1 — 빈 바닥 · 단계도 단위를 비교했다 → 셀이 빈 단계는 비교에서 뺀다. 테스트 `adr347LimitUnits` 「a step the row leaves empty」.
   - LOW deferred 3: key 이름으로 저장된 `keyField` 는 검증을 지나고 실행에서 빈 참조 (원래 동작) · 관계 모양 판정이 바깥 행의 collection 을 보지 않음 (필드 id 가 겹칠 때만) · Code 보기 `all` 이 한 쪽만 봄.
   - 원복 RED 2 행 더 (m · n) — 전체 14 행.
+
+### 종결 — Implemented (2026-12-16)
+
+- main 통합 `c7c923baed` (rebase 뒤 `codex:preflight` 13/13 · shared · builder type-check 통과). 본문을 `completed/` 로 옮김 (사용자 「옮겨」).
