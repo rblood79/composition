@@ -29,7 +29,7 @@ const lib = (name: string) =>
  * when no value shape is written. **Why**: it was hatched and boxed 160 × 40 over the placeholder.
  */
 describe("Library card — a slot with fallback content is not hatched", () => {
-  it("draws a Select origin's placeholder without a slot box or hatch; a Tabs origin stays hatched", async () => {
+  it("draws a Select origin's placeholder without a slot box or hatch; a Tabs origin draws its contents", async () => {
     const library = await buildCodeCatalogLibrary();
     const workspace = new CatalogWorkspace(
       new CatalogGraph(
@@ -77,8 +77,9 @@ describe("Library card — a slot with fallback content is not hatched", () => {
     // (No 160 × 40 slot box: the box is the placeholder's.)
     expect(inputOf(value).visual.width).toBeUndefined();
     expect(inputOf(value).visual.minHeight).toBeUndefined();
-    // (A slot with no content of its own is still hatched — the control.)
-    expect(marked.has(sampleRecord("tabs"))).toBe(true);
+    // (A slot that holds contents draws them — a Tabs origin is not hatched, locked or not;
+    //  2026-12-15.)
+    expect(marked.has(sampleRecord("tabs"))).toBe(false);
     workspace.dispose();
   }, 60_000);
 

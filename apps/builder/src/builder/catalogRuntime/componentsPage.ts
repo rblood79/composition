@@ -1094,12 +1094,10 @@ export function catalogComponentsPageEntries(
       ? (WIDER_CELL[origin.name] ?? COMPOSED_CELL_WIDTH)
       : undefined;
     // The origin's own sample: its fields = the project's override (read on each read). Its
-    // declared slots show empty (the pen.dev design-system page: a component's master shows its
-    // slots hatched, the instance beside it what fills them — the instance is what a page uses):
-    // what each slot holds is laid out but not drawn, so the slot keeps the size its contents
-    // take (a ToggleButtonGroup's is its buttons' height, not a fixed box) and the chrome
-    // hatches it (`catalogSlotMarks`). A slot the origin leaves empty (a Table's columns) has no
-    // such size: it takes a box of its own. A root slot holding repeated items lays out **one of
+    // declared slots show what they hold (2026-12-15 — they were hatched as empty, the pen.dev
+    // master look, but the card has no filled instance beside it). A slot the origin leaves empty
+    // (a Table's columns) has no contents to give it a size: it takes a box of its own and is
+    // hatched (`catalogSlotMarks`). A root slot holding repeated items lays out **one of
     // each** (a ListBox's first item, a Toolbar's first button and its separator): the box is an
     // item's size, not the whole list's. **Why (2026-10-21)**: a GridList's and a CardView's
     // hatched box was the three stacked items' ~500px (user: 「slot 빗금 상자 높이」).
@@ -1119,7 +1117,11 @@ export function catalogComponentsPageEntries(
               visual: SLOT_BOX,
             },
           ]),
-      ...slot.contents.map((templatePath, index) => {
+      // What a slot holds is drawn — locked or unlocked, the card shows the component as it looks
+      // (user 2026-12-15 「잠금 · 해제에 차이를 둘 필요가 있나」: the Library card has no filled
+      // instance beside it, so hatched empty boxes showed nothing of the component). Only a
+      // repeated item is left out: one of each kind.
+      ...slot.contents.flatMap((templatePath, index) => {
         const definitionOf = (path: LibraryTemplateId[]) =>
           code.templates.get(path[path.length - 1]!)?.definitionId;
         const repeat =
@@ -1127,11 +1129,15 @@ export function catalogComponentsPageEntries(
           slot.contents.findIndex(
             (other) => definitionOf(other) === definitionOf(templatePath),
           ) < index;
-        return {
-          kind: "patch" as const,
-          address: address([sampleId], templatePath),
-          ...(repeat ? { enabled: false } : { visual: { opacity: set(0) } }),
-        };
+        return repeat
+          ? [
+              {
+                kind: "patch" as const,
+                address: address([sampleId], templatePath),
+                enabled: false,
+              },
+            ]
+          : [];
       }),
     ]);
     // ADR-278: an overlay origin's body (its root's Modal · Popover · Tooltip child) is drawn

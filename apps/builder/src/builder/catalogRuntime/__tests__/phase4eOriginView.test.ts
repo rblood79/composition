@@ -1282,69 +1282,56 @@ describe("ADR-248 4e library origin view", () => {
         return rect ? [[record, rect] as const] : [];
       }),
     );
-    // Declared slots (pen.dev's design-system page: a component's master shows its slots
-    // hatched): a Tabs card's origin keeps its tab list and panels laid out but not drawn — each
-    // slot hatched at that size; a Table's origin holds no columns or rows: its slots take a
-    // box of their own.
+    // Declared slots (2026-12-15 「잠금 · 해제에 차이를 둘 필요가 있나」): a Library origin's sample
+    // draws what its slots hold — locked or unlocked, no filled instance sits beside it — and only
+    // a slot that holds nothing is hatched.
     const slotMarks = catalogSlotMarks(workspace, bounds, bounds);
     const marksUnder = (record: string) =>
       slotMarks.filter((mark) =>
         inputOf(record).children.includes(mark.identity),
       );
     // (ADR-310 Phase 2 `02eb776c5`: the Tabs' items are nodes in its root slot — the origin root is
-    //   the slot, hatched once, its TabList · TabPanels laid out but not drawn, like a ListBox's.)
+    //   the slot; its TabList · TabPanels are drawn, so the slot is not marked.)
     const tabsOrigin = recordOf(originSampleId(lib("tabs")));
-    const tabsMarks = slotMarks.filter((mark) => mark.identity === tabsOrigin);
-    expect(tabsMarks.map((mark) => [mark.empty, mark.role])).toEqual([
-      [true, "origin"],
-    ]);
-    expect(
-      tabsMarks.every((mark) => mark.box.width > 0 && mark.box.height > 0),
-    ).toBe(true);
+    expect(slotMarks.filter((mark) => mark.identity === tabsOrigin)).toEqual(
+      [],
+    );
+    expect(inputOf(tabsOrigin).children.length).toBeGreaterThan(0);
     expect(
       inputOf(tabsOrigin).children.map(
         (child) => inputOf(child).visual.opacity,
       ),
-    ).toEqual(inputOf(tabsOrigin).children.map(() => 0));
+    ).not.toContain(0);
     // A slot that has a box is hatched at that box at every zoom (a zoomed-out Components page
     // must not grow it over the row below); only one of no height gets the visible band, which
     // never exceeds 48 scene px.
-    for (const mark of tabsMarks)
+    for (const mark of slotMarks)
       for (const zoom of [0.1, 0.25, 1, 4])
-        expect(catalogSlotBand(mark.box.height, zoom)).toBe(mark.box.height);
+        if (mark.box.height > 0)
+          expect(catalogSlotBand(mark.box.height, zoom)).toBe(mark.box.height);
     expect([0.25, 1, 4].map((zoom) => catalogSlotBand(0, zoom))).toEqual([
       48, 48, 12,
     ]);
+    // ADR-277: the Table origin's header · body hold the starter (3 Columns · a Row) — drawn, so
+    // only its slot that holds nothing (the footer — ADR-315 Phase 5) is hatched.
     const tableMarks = marksUnder(recordOf(originSampleId(lib("table"))));
-    // (ADR-315 Phase 5 `e266201f6`: + the TableFooter slot.)
     expect(tableMarks.map((mark) => [mark.empty, mark.role])).toEqual([
       [true, "origin"],
-      [true, "origin"],
-      [true, "origin"],
     ]);
-    // ADR-277: the Table origin's header · body hold the starter (3 Columns · a Row) — laid out
-    // but not drawn, so each slot keeps its contents' size (no 40px box of its own any more).
     expect(tableMarks.every((mark) => mark.box.height > 0)).toBe(true);
     expect(tableMarks.every((mark) => mark.box.width > 0)).toBe(true);
-    // A collection whose root holds its items is itself the slot: the origin's root is hatched
-    // as empty — what it holds is laid out but not drawn; the instance beside it is not marked.
+    // A collection whose root holds its items is itself the slot: what it holds is drawn, so the
+    // origin's root is not hatched either.
     const listOrigin = recordOf(originSampleId(lib("listbox")));
     expect(inputOf(listOrigin).children.length).toBeGreaterThan(0);
     expect(
       inputOf(listOrigin).children.map(
         (child) => inputOf(child).visual.opacity,
       ),
-    ).toEqual(inputOf(listOrigin).children.map(() => 0));
-    expect(
-      slotMarks
-        .filter((mark) => mark.identity === listOrigin)
-        .map((mark) => [
-          mark.empty,
-          mark.role,
-          mark.box.width > 0,
-          mark.box.height > 0,
-        ]),
-    ).toEqual([[true, "origin", true, true]]);
+    ).not.toContain(0);
+    expect(slotMarks.filter((mark) => mark.identity === listOrigin)).toEqual(
+      [],
+    );
     // The slot is the size its contents take (a ToggleButtonGroup's is its buttons' height, not
     // a fixed box) — one of each (2026-10-21: a root slot's repeated items lay out the first
     // only): the origin's box is an item's, not a fixed or a whole list's (no filled instance
@@ -1363,14 +1350,10 @@ describe("ADR-248 4e library origin view", () => {
       ]);
     }
     // A Card's regions are its slots (S2 Card — ADR-256 Phase 10: preview, content, footer): the
-    // origin hatches all three.
+    // origin draws what they hold, so none of the three is hatched.
     const slotNames = (record: string) =>
       marksUnder(record).map((mark) => inputOf(mark.identity).slot?.name);
-    expect(slotNames(recordOf(originSampleId(lib("card"))))).toEqual([
-      "Preview",
-      "Content",
-      "Footer",
-    ]);
+    expect(slotNames(recordOf(originSampleId(lib("card"))))).toEqual([]);
     // No Slots row: the origin shows them.
     const entryOf = (id: string) =>
       graphOf(workspace).getEntry(id) as NodeEntry;
