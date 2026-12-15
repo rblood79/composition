@@ -151,6 +151,30 @@ export function referenceNameOf(
 }
 
 /**
+ * ADR-347 — how many rows hold each key of a field (an empty key is no row's — counted apart). The
+ * key state, the key choices and the reference picker count through this.
+ */
+export function keyCountsOf(
+  rows: readonly Record<string, unknown>[],
+  key: string,
+): { empty: number; counts: Map<string, number> } {
+  let empty = 0;
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const value = row[key];
+    if (value === undefined || value === null || value === "") empty += 1;
+    else counts.set(String(value), (counts.get(String(value)) ?? 0) + 1);
+  }
+  return { empty, counts };
+}
+
+const sharedKeys = (counts: ReadonlyMap<string, number>): number => {
+  let shared = 0;
+  for (const count of counts.values()) if (count > 1) shared += 1;
+  return shared;
+};
+
+/**
  * ADR-347 Decision 4 — the declared key field's state over the rows received (the key a reference's
  * target is found by): the rows with an empty key, and the keys more than one row holds. Undefined =
  * no declared key field, or no rows here.
@@ -163,15 +187,8 @@ export function collectionKeyState(
     : undefined;
   const { data, status } = resolveCollectionSnapshot(table);
   if (!key || status !== "success" || !data.length) return undefined;
-  let empty = 0;
-  const seen = new Map<string, number>();
-  for (const row of data) {
-    const value = row[key.key];
-    if (value === undefined || value === null || value === "") empty += 1;
-    else seen.set(String(value), (seen.get(String(value)) ?? 0) + 1);
-  }
-  let shared = 0;
-  for (const count of seen.values()) if (count > 1) shared += 1;
+  const { empty, counts } = keyCountsOf(data, key.key);
+  const shared = sharedKeys(counts);
   // (An API's rows are the ones received — the server's whole table is not proven by them.)
   return { empty, shared, received: !table.useMockData };
 }
@@ -193,32 +210,31 @@ export function referenceKeyChoices(target: DataTable): {
 } {
   const { data, status } = resolveCollectionSnapshot(target);
   const rows = status === "success" ? data : [];
-  const plain = target.schema.filter(
+  const plain = plainKeyFields(target);
+  const choices = plain
+    .map((field) => ({
+      id: field.id!,
+      key: field.key,
+      declared: field.id === target.keyField,
+      shared: sharedKeys(keyCountsOf(rows, field.key).counts),
+    }))
+    .sort((a, b) => Number(b.declared) - Number(a.declared));
+  return { initial: referenceKeyInitial(target), choices };
+}
+
+const plainKeyFields = (target: DataTable) =>
+  target.schema.filter(
     (field) => !!field.id && !isDerivedField(field) && !fieldReferenceOf(field),
   );
-  const choices = plain
-    .map((field) => {
-      const seen = new Map<string, number>();
-      for (const row of rows) {
-        const value = row[field.key];
-        if (value === undefined || value === null || value === "") continue;
-        seen.set(String(value), (seen.get(String(value)) ?? 0) + 1);
-      }
-      let shared = 0;
-      for (const count of seen.values()) if (count > 1) shared += 1;
-      return {
-        id: field.id!,
-        key: field.key,
-        declared: field.id === target.keyField,
-        shared,
-      };
-    })
-    .sort((a, b) => Number(b.declared) - Number(a.declared));
-  const initial =
-    choices.find((choice) => choice.declared)?.id ??
-    choices.find((choice) => choice.key === "id")?.id ??
-    choices[0]?.id;
-  return { initial, choices };
+
+/** The field a new reference to `target` takes (`referenceKeyChoices` `initial`) — the schema alone. */
+export function referenceKeyInitial(target: DataTable): string | undefined {
+  const plain = plainKeyFields(target);
+  return (
+    plain.find((field) => field.id === target.keyField)?.id ??
+    plain.find((field) => field.key === "id")?.id ??
+    plain[0]?.id
+  );
 }
 
 export interface CellCoord {

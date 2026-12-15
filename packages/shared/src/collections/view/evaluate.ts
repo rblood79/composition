@@ -164,11 +164,6 @@ export interface ViewRunResult {
   broken: readonly string[];
   /** Conditions that applied (not skipped) over the whole chain — 「적용 조건 수」. */
   applied: number;
-  /**
-   * ADR-347 Decision 2 — relation conditions (`viewRelationReadOf`) whose outer key more than one
-   * target row holds: they pass no row (the list is empty and says why). Absent = none.
-   */
-  ambiguous?: readonly string[];
 }
 
 /**
@@ -685,17 +680,15 @@ export function viewRelationReadOf(
     : undefined;
 }
 
-/** Relation conditions judged ambiguous during one run (keyed by the run's broken list). */
-const ambiguousRuns = new WeakMap<string[], string[]>();
-
 /**
  * ADR-347 Decision 2 — whether a relation condition's outer key is one more than one row of its
- * target holds (the same rule a reference cell reads — the target's received rows).
+ * target holds (the same rule a reference cell reads — the target's received rows). The view run
+ * and a served list (`dataBinding.ts`) both judge through this.
  */
-function relationAmbiguous(
+export function viewRelationAmbiguous(
   condition: ViewCondition,
   value: unknown,
-  input: ViewRunInput,
+  input: Pick<ViewRunInput, "schema" | "references">,
 ): boolean {
   const relation = viewRelationReadOf(condition, input.schema);
   const target = relation && input.references?.(relation.collectionId);
@@ -751,12 +744,7 @@ function prepareCondition(
       value: undefined,
     };
   }
-  const ambiguous = relationAmbiguous(condition, read.value, input);
-  if (ambiguous) {
-    const held = ambiguousRuns.get(broken);
-    if (held) held.push(condition.id);
-    else ambiguousRuns.set(broken, [condition.id]);
-  }
+  const ambiguous = viewRelationAmbiguous(condition, read.value, input);
   return {
     kind: "condition",
     id: condition.id,
@@ -1380,14 +1368,7 @@ export function runViewQueries(
     schema = result.schema;
     sourceApplied += result.applied;
   }
-  const ambiguous = ambiguousRuns.get(broken);
-  return {
-    rows: out,
-    schema,
-    broken,
-    applied: sourceApplied,
-    ...(ambiguous ? { ambiguous } : {}),
-  };
+  return { rows: out, schema, broken, applied: sourceApplied };
 }
 
 /** The fields the view at `queryIndex` reads: its source's result fields. */

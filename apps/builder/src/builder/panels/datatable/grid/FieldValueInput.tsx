@@ -40,6 +40,7 @@ import { iconProps, iconSmall } from "../../../../utils/ui/uiConstants";
 import { PropertySelect } from "../../../components/property/PropertySelect";
 import { useDataStore } from "../../../stores/data";
 import { FieldGlyph } from "../utils/FieldGlyph";
+import { keyCountsOf } from "./DataGrid.runtime";
 import { resolveFieldGlyph } from "../utils/fieldTypes";
 import { BUILDER_POPUP_LIST_CLASS } from "../../../styles/modules/builderPopupList";
 import { TextArea } from "react-aria-components/TextArea";
@@ -366,13 +367,8 @@ function ReferenceComboBox({
     // (ADR-341 Decision 3 — the target table's title field names each row.)
     const hintField = collectionTitleFieldOf(target, keyField.id);
     const rows = resolveCollectionSnapshot(target).data;
-    const held = new Map<string, number>();
-    for (const row of rows) {
-      const key = row[keyField.key];
-      // (An empty key is no row's — the lists read it as none.)
-      if (key === null || key === undefined || key === "") continue;
-      held.set(String(key), (held.get(String(key)) ?? 0) + 1);
-    }
+    // (An empty key is no row's — the lists read it as none.)
+    const held = keyCountsOf(rows, keyField.key).counts;
     const out: ReferenceItem[] = [];
     rows.forEach((row, at) => {
       const key = row[keyField.key];

@@ -105,7 +105,7 @@ import {
 import { coerceCellValue, formatCellValue } from "./cellValue";
 import { FieldValueInput } from "./FieldValueInput";
 import { resolveFieldDefault } from "./fieldDefault";
-import { referenceKeyChoices } from "./DataGrid.runtime";
+import { referenceKeyChoices, referenceKeyInitial } from "./DataGrid.runtime";
 import { TextArea } from "react-aria-components/TextArea";
 import "./ColumnEditorPopover.css";
 
@@ -1432,7 +1432,10 @@ function ReferenceTarget({
   const target = targetId ? collections.get(targetId) : undefined;
   // (ADR-347 Decision 3 — plain fields only, the declared key first; a stored key that is no longer
   //  one of them stays shown so the value is not silently another.)
-  const keyChoices = target ? referenceKeyChoices(target).choices : [];
+  const keyChoices = useMemo(
+    () => (target ? referenceKeyChoices(target).choices : []),
+    [target],
+  );
   const storedKey = reference?.keyField;
   const keyOptions = [
     ...keyChoices.map((choice) => ({
@@ -1464,7 +1467,7 @@ function ReferenceTarget({
           if (!next) return;
           // (ADR-347 Decision 3 — the target's declared key, else its `id` field, else its first
           //  plain field.)
-          const key = referenceKeyChoices(next).initial;
+          const key = referenceKeyInitial(next);
           if (key)
             onChange({
               ...reference,

@@ -33,7 +33,7 @@ import {
   viewResultSchema,
   viewFieldOf,
   viewRunReferences,
-  viewRelationReadOf,
+  viewRelationAmbiguous,
   viewRunSchema,
   viewTargetMatch,
   type ViewRunCollection,
@@ -128,8 +128,6 @@ import type {
   EditTarget,
   FieldOption,
   NodeId,
-  ViewCondition,
-  ViewConditionGroup,
   ViewQuery,
 } from "../document/types";
 
@@ -317,30 +315,21 @@ export function catalogFieldUsageElements(
  */
 function relationListAmbiguous(
   ref: CatalogRowBinding,
-  schema: readonly unknown[] | undefined,
-  given: readonly CollectionDataSource[],
+  schema: readonly ViewRunField[],
+  references: NonNullable<ViewRunInput["references"]>,
 ): boolean {
   const query = ref.query;
   if (!query?.queries.length) return false;
-  const fields = viewRunSchema(schema as never);
   const resolve = catalogRowQueryResolve(query);
-  let targets: ReturnType<typeof viewRunReferences> | undefined;
-  const ambiguous = (item: ViewCondition | ViewConditionGroup): boolean => {
-    if ("items" in item) return item.items.some(ambiguous);
-    const relation = viewRelationReadOf(item, fields);
-    if (!relation) return false;
-    const value = resolve(item.value)?.value;
-    const target = (targets ??= viewRunReferences(given))(
-      relation.collectionId,
-    );
-    return (
-      !!target &&
-      viewTargetMatch(target, relation.keyField)?.(value).kind === "ambiguous"
-    );
-  };
+  const input = { schema, references };
   // (The views until one groups read the collection's own fields — a related condition is one of them.)
   for (const view of query.queries) {
-    if (view.where && ambiguous(view.where)) return true;
+    if (
+      catalogFilterTreeConditions(view.where).some((item) =>
+        viewRelationAmbiguous(item, resolve(item.value)?.value, input),
+      )
+    )
+      return true;
     if (view.groupBy || view.aggregates) break;
   }
   return false;
@@ -354,17 +343,17 @@ function relationListAmbiguous(
  */
 function relationCountAmbiguous(
   ref: CatalogRowBinding,
-  schema: readonly unknown[] | undefined,
-  given: readonly CollectionDataSource[],
+  schema: readonly ViewRunField[],
+  references: NonNullable<ViewRunInput["references"]>,
 ): boolean {
   const template = ref.keyTemplate;
   const grouped = ref.query?.queries.at(-1)?.groupBy;
   if (!template || grouped?.length !== 1 || grouped[0]!.length !== 1)
     return false;
   const step = grouped[0]![0]!.replace(/^data:field:/, "");
-  const field = viewRunSchema(schema as never).find((item) => item.id === step);
+  const field = schema.find((item) => item.id === step);
   const reference = fieldReferenceOf(field);
-  const target = reference && viewRunReferences(given)(reference.collectionId);
+  const target = reference && references(reference.collectionId);
   const key =
     target &&
     target.schema.find(
@@ -651,9 +640,18 @@ export function catalogBoundRows(
   //  no one row's: an empty list · an empty count, whether the rows are read here or a server
   //  answered the request (a server's list of children by A is the client's to give a parent — the
   //  server-first rule is for values it put on the parent row).)
-  if (relationListAmbiguous(ref, found.schema, given)) return [];
-  if (ref.key !== undefined && relationCountAmbiguous(ref, found.schema, given))
-    return [{ key: ref.key, values: {} }];
+  if (ref.query?.queries.length || ref.keyTemplate) {
+    const fields = viewRunSchema(found.schema as never);
+    let targets: ReturnType<typeof viewRunReferences> | undefined;
+    const references = (id: string) =>
+      (targets ??= viewRunReferences(given))(id);
+    if (relationListAmbiguous(ref, fields, references)) return [];
+    if (
+      ref.key !== undefined &&
+      relationCountAmbiguous(ref, fields, references)
+    )
+      return [{ key: ref.key, values: {} }];
+  }
   // (ADR-338 Decision 3 — each reference field's target values beside it, the rows whose page is
   //  gone left out: every reader below — a view, the items, the trees — reads these rows.)
   const referenced = referenceCellsTable(

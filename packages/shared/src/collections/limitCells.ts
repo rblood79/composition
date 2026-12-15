@@ -15,7 +15,7 @@ import type {
   CatalogFieldLimit,
   CatalogLimitValue,
 } from "../catalog/document/types";
-import { limitPaths } from "./derivedField";
+import { limitPaths, limitUnitSteps } from "./derivedField";
 import { fieldReferenceOf } from "./fieldReference";
 import {
   fieldUnitSource,
@@ -171,7 +171,19 @@ export function limitReaderOf(
     if (!limit) return undefined;
     // (ADR-347 Decision 6 — each step read gives its unit too: the unit of the field it was read
     //  from on the row it was read from. A number written in the declaration has none of its own —
-    //  it is in the value's unit.)
+    //  it is in the value's unit. A value with no unit checks nothing: the steps' units are not read.)
+    const valueUnit = rowUnitOf(fieldUnitSource(valueField, sources), row);
+    const unitOf = (
+      field: ViewRunField,
+      fields: readonly ViewRunField[],
+      on: unknown,
+    ) =>
+      valueUnit === undefined
+        ? undefined
+        : rowUnitOf(
+            fieldUnitSource(field, fields as readonly FieldMeaningSource[]),
+            on,
+          );
     const stepOf = (
       at: CatalogLimitValue | undefined,
       from: unknown,
@@ -183,7 +195,7 @@ export function limitReaderOf(
       if (at.length === 1)
         return {
           cell: viewCellOf(from, first),
-          unit: rowUnitOf(fieldUnitSource(first, sources), from),
+          unit: unitOf(first, schema, from),
         };
       const reference = fieldReferenceOf(first);
       const key = viewCellOf(from, first);
@@ -206,31 +218,25 @@ export function limitReaderOf(
       if (!read) return { cell: LIMIT_TARGET_GONE };
       return {
         cell: viewCellOf(found.row, read),
-        unit: rowUnitOf(
-          fieldUnitSource(read, target.schema as readonly FieldMeaningSource[]),
-          found.row,
-        ),
+        unit: unitOf(read, target.schema, found.row),
       };
     };
-    const max = stepOf(limit.max, row);
-    const min = stepOf(limit.min, row);
-    const warn = stepOf(limit.warn?.at, row);
-    const action = stepOf(limit.action?.at, row);
-    // (A percent step is a ratio of the span — it has no unit. A step this row leaves empty compares
-    //  nothing: no floor is 0, no step is none, whatever unit its field declares.)
-    const compared = [
-      max,
-      min,
-      ...(limit.warn?.as === "percent" ? [] : [warn]),
-      ...(limit.action?.as === "percent" ? [] : [action]),
-    ].filter(
-      (step) =>
-        step.cell !== undefined && step.cell !== null && step.cell !== "",
-    );
-    const valueUnit = rowUnitOf(fieldUnitSource(valueField, sources), row);
+    const steps = {
+      max: stepOf(limit.max, row),
+      min: stepOf(limit.min, row),
+      warn: stepOf(limit.warn?.at, row),
+      action: stepOf(limit.action?.at, row),
+    };
+    const { max, min, warn, action } = steps;
     let unitMismatch: readonly [string, string] | undefined;
     if (valueUnit !== undefined)
-      for (const step of compared) {
+      // (A percent step is a ratio of the span — it has no unit (`limitUnitSteps`). A step this row
+      //  leaves empty compares nothing: no floor is 0, no step is none, whatever unit its field
+      //  declares.)
+      for (const [name] of limitUnitSteps(limit)) {
+        const step = steps[name];
+        if (step.cell === undefined || step.cell === null || step.cell === "")
+          continue;
         if (step.unit === undefined) continue;
         if (
           valueUnit === null ||

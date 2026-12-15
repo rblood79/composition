@@ -24,6 +24,7 @@ import {
   type CatalogPageItem,
 } from "../catalog/document/pageRecord";
 import { fieldReferenceOf } from "../collections/fieldReference";
+import { limitUnitSteps } from "../collections/derivedField";
 import {
   fieldAggregateRefusal,
   fieldOptionsOf,
@@ -2680,19 +2681,9 @@ class Generator {
         (id) => this.fieldRead(collectionId, [path[0]!, id], row),
       );
     };
-    const steps: [string, string | undefined][] = [
-      ["max", stepUnit(limit.max)],
-      ["min", stepUnit(limit.min)],
-      [
-        "warn",
-        limit.warn?.as === "percent" ? undefined : stepUnit(limit.warn?.at),
-      ],
-      [
-        "action",
-        limit.action?.as === "percent" ? undefined : stepUnit(limit.action?.at),
-      ],
-    ];
-    const compared = steps.filter(([, unit]) => unit !== undefined);
+    const compared = limitUnitSteps(limit)
+      .map(([name, at]) => [name, stepUnit(at)] as const)
+      .filter(([, unit]) => unit !== undefined);
     if (!compared.length) return undefined;
     return `units: {value: ${own}, ${compared.map(([name, unit]) => `${name}: ${unit}`).join(", ")}}`;
   }

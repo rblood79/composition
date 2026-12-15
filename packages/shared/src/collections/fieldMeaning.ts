@@ -458,7 +458,7 @@ export function fieldUnitSource(
     return text ? { kind: "fixed", unit: text } : NO_UNIT;
   }
   if (unit && "fieldId" in unit) {
-    const paired = fields.find((item) => item.id === unit.fieldId);
+    const paired = unitFieldOf(field, fields);
     return paired ? { kind: "paired", field: paired } : NO_UNIT;
   }
   const format = field.numberFormat;

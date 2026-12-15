@@ -191,6 +191,28 @@ export function limitPaths(limit: LimitLike): (readonly string[])[] {
   );
 }
 
+/** A limit's steps by name. */
+export type LimitStepName = "max" | "min" | "warn" | "action";
+
+/**
+ * ADR-347 Decision 6 — the steps whose unit is compared with the value's, and where each reads: a
+ * percent step is a ratio of the span (no unit of its own). The document check, the row verdict and
+ * the Code view read this one list.
+ */
+export function limitUnitSteps(
+  limit: LimitLike,
+): readonly (readonly [
+  LimitStepName,
+  number | readonly string[] | undefined,
+])[] {
+  return [
+    ["max", limit.max],
+    ["min", limit.min],
+    ["warn", limit.warn?.as === "percent" ? undefined : limit.warn?.at],
+    ["action", limit.action?.as === "percent" ? undefined : limit.action?.at],
+  ];
+}
+
 /**
  * ADR-343 Decision 6 · 8 — what the whole set of definitions says that no entry can: a limit's path
  * names fields that are there (its reference step a reference), and the derived fields — formulas ·
@@ -242,21 +264,7 @@ function limitAndGraphProblem(
       const units = parent.schema as readonly FieldMeaningSource[];
       const value = fieldUnitSource(field as FieldMeaningSource, units);
       if (value.kind !== "fixed") continue;
-      const steps: [string, number | readonly string[] | undefined][] = [
-        ["max", field.limit.max],
-        ["min", field.limit.min],
-        [
-          "warn",
-          field.limit.warn?.as === "percent" ? undefined : field.limit.warn?.at,
-        ],
-        [
-          "action",
-          field.limit.action?.as === "percent"
-            ? undefined
-            : field.limit.action?.at,
-        ],
-      ];
-      for (const [step, path] of steps) {
+      for (const [step, path] of limitUnitSteps(field.limit)) {
         if (path === undefined || typeof path === "number") continue;
         const first = parent.schema?.find((item) => item.id === path[0]);
         const reference =
