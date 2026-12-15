@@ -1976,6 +1976,10 @@ export interface TranslationKeys {
     /** 테마 패널 헤더의 라이트 · 다크 미리보기 토글 (aria-label). */
     switchToLight: string;
     switchToDark: string;
+    /** 테마 패널 헤더 Shuffle — Style · Accent · Tone · Radius 를 한 번에 섞는다 (버튼 라벨 · 풍선). */
+    shuffle: string;
+    /** 테마 패널 헤더 — Components 페이지 (Library) 를 샘플 화면으로 연다 (버튼 라벨 · 풍선). */
+    openComponentsPage: string;
     recommendedTone: string;
   };
   /** 아이콘 피커 (Icon prop 선택 popover). */

@@ -62,6 +62,18 @@ export interface ThemesHost {
    * step. Resolves `false` when nothing changed or the set could not be prepared.
    */
   setActiveThemeDesignSystem(id: string): Promise<boolean>;
+  /**
+   * Shuffle the active theme's Style · Accent · Tone · Radius to a new combination — the set is prepared
+   * first, then everything is written as one history step (one Undo). Resolves `false` when nothing was
+   * written (the set could not be prepared, or the theme changed meanwhile). `random` is for tests.
+   */
+  shuffleActiveTheme(random?: () => number): Promise<boolean>;
+  /**
+   * Open the Components page (the Library — every built-in component's original on one page, drawn
+   * with the active theme and Style) — the same view as the Navigator's Components entry. It is the
+   * sample screen to look at while picking a Style or shuffling.
+   */
+  openComponentsPage(): void;
   /** ADR-345 Phase 4 — the sets this project stores (name · token values). */
   useStoredDesignSystems(): readonly StoredDesignSystemView[];
   /**

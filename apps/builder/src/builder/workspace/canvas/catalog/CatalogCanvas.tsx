@@ -175,7 +175,11 @@ import {
   bindCatalogCamera,
   openCatalogCameraMemory,
 } from "./catalogViewMemory";
-import { catalogUnionRect, fitCatalogPageFrame } from "./catalogViewport";
+import {
+  catalogUnionRect,
+  fitCatalogPageFrame,
+  fitCatalogPageWidth,
+} from "./catalogViewport";
 
 /**
  * Page header frames (ADR-221): each page's laid-out frame and name — in the definition edit view,
@@ -946,8 +950,11 @@ export function CatalogCanvas({
         getViewportController().setPosition(saved.x, saved.y, saved.scale),
       fit: (containerSize) => {
         const [firstPage] = workspace.root.pageFrameRects().values();
+        // The Components page is a tall strip of cards: its width fills the Canvas, from its top.
+        if (firstPage && isComponentsView(workspace.root.definitionView))
+          fitCatalogPageWidth(firstPage, containerSize);
         // The definition edit view opens a small component at 100 % (a layout still fits).
-        if (firstPage)
+        else if (firstPage)
           fitCatalogPageFrame(
             firstPage,
             containerSize,

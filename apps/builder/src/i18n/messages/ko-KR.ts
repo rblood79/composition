@@ -2528,6 +2528,8 @@ const catalog: TranslationKeys = {
     catFocus: "포커스",
     switchToLight: "라이트 모드로",
     switchToDark: "다크 모드로",
+    shuffle: "스타일 · 색 · 모서리 섞기",
+    openComponentsPage: "Components 페이지에서 보기",
     recommendedTone: "{tone} · {accent}에 추천하는 Tone",
   },
   iconPicker: {

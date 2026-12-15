@@ -1,6 +1,7 @@
 import type { BoundingBox } from "../selection/types";
 import { getViewportController } from "../viewport/ViewportController";
 import {
+  clampViewportZoom,
   computeCenteredViewport,
   computeFillViewport,
   computeFitViewport,
@@ -30,6 +31,38 @@ export function fitCatalogPageFrame(
     fitted.scale,
     "discrete",
   );
+}
+
+/** The space kept around a frame fitted by width (px, each side). */
+const WIDTH_FIT_MARGIN = 16;
+
+/**
+ * A frame's width fills the container (the Components page: a tall strip of cards, read by scrolling
+ * down — fitting its height would shrink it to the zoom floor), and the view starts at its top.
+ * A frame narrower than the container is shown at 100 % and centered.
+ */
+export function computeWidthFitViewport(
+  frame: { x: number; y: number; width: number; height: number },
+  containerSize: { width: number; height: number },
+): { x: number; y: number; scale: number } {
+  const scale = clampViewportZoom(
+    Math.min(1, (containerSize.width - 2 * WIDTH_FIT_MARGIN) / frame.width),
+  );
+  return {
+    scale,
+    x: (containerSize.width - frame.width * scale) / 2 - frame.x * scale,
+    y: WIDTH_FIT_MARGIN - frame.y * scale,
+  };
+}
+
+/** Fit a frame by width and show its top (see `computeWidthFitViewport`). */
+export function fitCatalogPageWidth(
+  frame: { x: number; y: number; width: number; height: number },
+  containerSize: { width: number; height: number },
+): void {
+  if (!containerSize.width || !containerSize.height) return;
+  const view = computeWidthFitViewport(frame, containerSize);
+  getViewportController().setPosition(view.x, view.y, view.scale, "discrete");
 }
 
 /** Fill the container with a page frame (the zoom menu's Fill — the frame may overflow). */

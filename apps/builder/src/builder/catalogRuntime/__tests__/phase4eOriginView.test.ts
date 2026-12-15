@@ -419,7 +419,9 @@ describe("ADR-248 4e library origin view", () => {
     );
     // No Typography · Spacing card (user 2026-11-27 「typo, spacing 은 빼도 되지 않을까」).
     expect(
-      graph.getEntry(pageNode(workspace, `${ORIGIN_VIEW_NODE}/theme/spacing/card`)),
+      graph.getEntry(
+        pageNode(workspace, `${ORIGIN_VIEW_NODE}/theme/spacing/card`),
+      ),
     ).toBeUndefined();
     expect(
       graph.getEntry(
@@ -849,9 +851,37 @@ describe("ADR-248 4e library origin view", () => {
       }),
     ).toEqual([]);
     const boxes = body.children.map((id) => rectOf(id));
-    expect(new Set(boxes.slice(0, 4).map((box) => box.x)).size).toBe(4);
-    expect(boxes[4]!.x).toBe(boxes[0]!.x);
-    expect(boxes[4]!.y).toBeGreaterThan(boxes[0]!.y);
+    // Cards differ in size (user 2026-12-15 「컴퍼넌트마다 크기가 달라서 다양한 셀크기」): a card spans
+    // the columns its contents want (`LIBRARY_CARD_SPAN`), so a card is k equal columns plus the gaps
+    // between them (k = 1, 2 or 4), and its `gridColumnEnd` says which.
+    const share = (CANVAS_VIEWPORT.desktop.width - 2 * 16 - 3 * 16) / 4;
+    const spanOfCard = (id: NodeId) => {
+      const end = (nodeOf(id).layout as Record<string, { value?: string }>)
+        .gridColumnEnd?.value;
+      return end ? Number(end.replace("span ", "")) : 1;
+    };
+    const spans = body.children.map(spanOfCard);
+    expect(new Set(spans)).toEqual(new Set([1, 2, 4]));
+    expect(
+      body.children.every(
+        (id, at) =>
+          Math.abs(
+            boxes[at]!.width - (spans[at]! * share + (spans[at]! - 1) * 16),
+          ) < 1,
+      ),
+    ).toBe(true);
+    // … and the rows are filled: every row but the last holds four columns of cards.
+    const rowTotals = new Map<number, number>();
+    boxes.forEach((box, at) =>
+      rowTotals.set(
+        Math.round(box.y),
+        (rowTotals.get(Math.round(box.y)) ?? 0) + spans[at]!,
+      ),
+    );
+    const rowSpans = [...rowTotals.entries()].sort((x, y) => x[0] - y[0]);
+    expect(rowSpans.slice(0, -1).every(([, total]) => total === 4)).toBe(true);
+    expect(boxes[0]!.x).toBe(16);
+    expect(Math.max(...rowSpans.map(([y]) => y))).toBeGreaterThan(boxes[0]!.y);
     expect(rectOf(ORIGIN_VIEW_NODE).width).toBe(CANVAS_VIEWPORT.desktop.width);
     const lastCard = boxes.at(-1)!;
     expect(rectOf(ORIGIN_VIEW_NODE).height).toBeCloseTo(
@@ -859,16 +889,13 @@ describe("ADR-248 4e library origin view", () => {
       0,
     );
     expect(lastCard.y).toBeGreaterThan(CANVAS_VIEWPORT.desktop.height);
-    // Four columns on desktop, two on tablet, one on mobile (the body's breakpoint layers).
+    // Two columns on tablet (a card spans at most both), one on mobile (a card spans none).
     for (const [breakpoint, columns] of [
-      ["desktop", 4],
       ["tablet", 2],
       ["mobile", 1],
     ] as const) {
       workspace.setBreakpoint(breakpoint);
       const xs = body.children.map((id) => rectOf(id).x);
-      // (Equal columns — user 2026-10-25 「5:5, 3:3:3」: the page's width less its padding and
-      // gaps, shared.)
       const share =
         (CANVAS_VIEWPORT[breakpoint].width - 2 * 16 - (columns - 1) * 16) /
         columns;
@@ -876,14 +903,16 @@ describe("ADR-248 4e library origin view", () => {
         breakpoint,
         rectOf(ORIGIN_VIEW_NODE).width,
         new Set(xs).size,
-        xs[columns],
-        [...new Set(body.children.map((id) => Math.round(rectOf(id).width)))],
+        [
+          ...new Set(body.children.map((id) => Math.round(rectOf(id).width))),
+        ].sort((x, y) => x - y),
       ]).toEqual([
         breakpoint,
         CANVAS_VIEWPORT[breakpoint].width,
         columns,
-        xs[0],
-        [Math.round(share)],
+        columns === 1
+          ? [Math.round(share)]
+          : [Math.round(share), Math.round(2 * share + 16)],
       ]);
     }
     // On mobile the Chart no longer widens the one column past the page (user 2026-10-25: its

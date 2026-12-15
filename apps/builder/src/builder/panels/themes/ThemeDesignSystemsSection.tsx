@@ -1,18 +1,22 @@
 /**
- * ThemeDesignSystemsSection — the design system sets this project stores (ADR-345 Phase 4, user
- * decision 8: the panel edits their values; rules come from an imported file or the agent).
+ * ThemeDesignSystemsSection — the panel's one Style section: the active theme's design system pick
+ * (ADR-345 Phase 3) and, under it, the sets this project stores (Phase 4, user decision 8: the panel
+ * edits their values; rules come from an imported file or the agent). A set is part of making a theme,
+ * not a separate thing to manage, so there is no separate "Design systems" section.
  *
- * Rows are the shared `.list-row` of the theme list: [name] [edit values · delete]. A set starts as
- * a copy of Spectrum 2, shadcn/ui or another stored set, or comes from a JSON file; each token value
- * is committed on its own (the Builder checks the candidate set before it is stored — one history
- * step per edit). A theme names a set in the Style section above.
+ * Stored-set rows are the shared `.list-row` of the theme list: [name] [duplicate · edit values · delete].
+ * A set starts as a copy of another stored set or comes from a JSON file; each
+ * token value is committed on its own (the Builder checks the candidate set before it is stored — one
+ * history step per edit).
  */
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { Minus, Pencil } from "lucide-react";
 import { Button } from "react-aria-components/Button";
 import { FileTrigger } from "react-aria-components/FileTrigger";
 import { Section as PropertySection } from "../../components/panel/Section";
 import { PropertyInput } from "../../components/property/PropertyInput";
+import { PropertySelect } from "../../components/property/PropertySelect";
+import { BUILT_IN_DESIGN_SYSTEMS } from "../../catalogRuntime/designSystem";
 import { ACTION_ICONS } from "../../config/actionIcons";
 import { useThemesHost } from "./themesHost";
 import type { StoredDesignSystemView } from "./themesHostContext";
@@ -176,14 +180,32 @@ const SetRow = memo(function SetRow({
   );
 });
 
+/** The built-in sets a theme can name (ADR-345 Phase 3 — the project's own sets follow them). */
+const BUILT_IN_STYLE_OPTIONS = BUILT_IN_DESIGN_SYSTEMS.map((set) => ({
+  value: set.id,
+  label: set.name,
+}));
+
 export function ThemeDesignSystemsSection() {
   const host = useThemesHost();
   const sets = host.useStoredDesignSystems();
+  const designSystem = host.useActiveDesignSystem();
   const [editingId, setEditingId] = useState<string | null>(null);
   const toggleEdit = useCallback(
     (entryId: string) =>
       setEditingId((cur) => (cur === entryId ? null : entryId)),
     [],
+  );
+  const styleOptions = useMemo(
+    () => [
+      ...BUILT_IN_STYLE_OPTIONS,
+      ...sets.map((set) => ({ value: set.setId, label: set.name })),
+    ],
+    [sets],
+  );
+  const pickStyle = useCallback(
+    (id: string) => void host.setActiveThemeDesignSystem(id),
+    [host],
   );
   const importFile = useCallback(
     async (files: FileList | null) => {
@@ -193,7 +215,13 @@ export function ThemeDesignSystemsSection() {
     [host],
   );
   return (
-    <PropertySection title="Design systems" id="theme-design-systems">
+    <PropertySection title="Style" id="theme-style">
+      <PropertySelect
+        label="Style"
+        value={designSystem}
+        onChange={pickStyle}
+        options={styleOptions}
+      />
       {sets.length > 0 && (
         <div className="theme-list">
           {sets.map((view) => (
@@ -206,22 +234,6 @@ export function ThemeDesignSystemsSection() {
           ))}
         </div>
       )}
-      <div className="fieldset-row" data-wide="true">
-        <Button
-          className="control-button"
-          onPress={() =>
-            void host.addStoredDesignSystem({ builtIn: "spectrum2" })
-          }
-        >
-          Add from Spectrum 2
-        </Button>
-        <Button
-          className="control-button"
-          onPress={() => void host.addStoredDesignSystem({ builtIn: "shadcn" })}
-        >
-          Add from shadcn/ui
-        </Button>
-      </div>
       <div className="fieldset-row" data-wide="true">
         <FileTrigger
           acceptedFileTypes={["application/json", ".json"]}

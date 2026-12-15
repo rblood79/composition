@@ -21,6 +21,8 @@ describe("ADR-345 — 디자인 시스템 이름 편집", () => {
     const rename = vi.fn().mockResolvedValue(true);
     const host = {
       useStoredDesignSystems: () => [entry],
+      useActiveDesignSystem: () => "spectrum2",
+      setActiveThemeDesignSystem: vi.fn().mockResolvedValue(true),
       renameStoredDesignSystem: rename,
     } as unknown as ThemesHost;
     const panel = () => (
@@ -54,5 +56,30 @@ describe("ADR-345 — 디자인 시스템 이름 편집", () => {
       fireEvent.blur(input);
     }
     expect(rename).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Themes 패널 — 한 Style 절", () => {
+  it("한 절 「Style」 안에서 고르기와 저장형 관리 (추가 · 가져오기) 가 같이 있고 「Design systems」 절은 없다", () => {
+    const addStored = vi.fn().mockResolvedValue(true);
+    const pick = vi.fn().mockResolvedValue(true);
+    const host = {
+      useStoredDesignSystems: () => [],
+      useActiveDesignSystem: () => "spectrum2",
+      setActiveThemeDesignSystem: pick,
+      addStoredDesignSystem: addStored,
+    } as unknown as ThemesHost;
+    render(
+      <ThemesHostContext.Provider value={host}>
+        <ThemeDesignSystemsSection />
+      </ThemesHostContext.Provider>,
+    );
+    expect(screen.getAllByRole("heading", { name: /Style/ })).toHaveLength(1);
+    expect(screen.queryByText("Design systems")).toBeNull();
+    const section = document.querySelector('[data-section-id="theme-style"]')!;
+    expect(section).toBeTruthy();
+    expect(section.textContent).not.toContain("Design system");
+    expect(screen.queryByRole("button", { name: /^Add from/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Import JSON…" })).toBeTruthy();
   });
 });

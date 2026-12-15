@@ -34,7 +34,10 @@ import {
   catalogRootTokens,
 } from "../../../catalogRuntime/theme";
 import { runCatalogCommand } from "../../../catalogRuntime/commandRunner";
+import { COMPONENTS_VIEW } from "../../../catalogRuntime/originView";
+import { openCatalogDefinition } from "../../../catalogRuntime/openView";
 import {
+  BUILT_IN_DESIGN_SYSTEMS,
   builderDesignSystemSettled,
   ensureBuiltInDesignSystem,
   syncStoredDesignSystems,
@@ -57,6 +60,9 @@ import {
   themeLadderModule,
 } from "../../../../../../../packages/shared/src/catalog/runtime/themeLadders";
 import { adaptiveAccentHex } from "../../../../../../../packages/shared/src/catalog/runtime/accentPresets";
+import { TINT_PRESETS } from "../../../../utils/theme/tintToSkiaColors";
+import { NEUTRAL_PRESETS } from "../../../../utils/theme/neutralToSkiaColors";
+import { THEME_RADIUS_SCALES, pickShuffle } from "../themeShuffle";
 
 /** The panel's preset patch (old `radiusScale`) as the catalog preset's (`radius`). */
 function presetPatch(patch: Partial<StoreThemePreset>): Partial<ThemePreset> {
@@ -257,6 +263,110 @@ export function createCatalogThemesHost(
           }),
         );
       return run(updateTheme({ id: active.id as EntryId<"theme">, preset }));
+    },
+    openComponentsPage() {
+      openCatalogDefinition(workspace, COMPONENTS_VIEW);
+    },
+    async shuffleActiveTheme(random = Math.random) {
+      // (shares the Style select's request counter: the latest of a pick or a shuffle wins)
+      const request = ++designSystemRequest;
+      const themeId = view().active;
+      const before = view().items[themeId];
+      if (!before) return false;
+      const currentSet =
+        catalogThemeDesignSystemId(graph()) ?? DEFAULT_DESIGN_SYSTEM_ID;
+      const choice = pickShuffle(
+        {
+          designSystem: currentSet,
+          tint: before.preset.tint,
+          neutral: before.preset.neutral,
+          radiusScale: before.preset.radiusScale,
+        },
+        {
+          designSystems: [
+            ...BUILT_IN_DESIGN_SYSTEMS.map((set) => set.id),
+            ...stored.entries().map((entry) => entry.definition.id),
+          ],
+          tints: Object.keys(TINT_PRESETS),
+          neutrals: NEUTRAL_PRESETS,
+          radii: THEME_RADIUS_SCALES,
+        },
+        random,
+      );
+      const setChanged = choice.designSystem !== currentSet;
+      if (setChanged) {
+        // (prepared before anything is written — a refused set leaves the theme as it was)
+        try {
+          await ensureBuiltInDesignSystem(choice.designSystem);
+          await syncStoredDesignSystems(graph());
+          await builderDesignSystemSettled(choice.designSystem);
+        } catch {
+          return false;
+        }
+      }
+      const themes = view();
+      if (request !== designSystemRequest || themes.active !== themeId)
+        return false;
+      const active = themes.items[themes.active];
+      if (!active) return false;
+      const preset = {
+        ...presetPatch({
+          tint: choice.tint,
+          neutral: choice.neutral,
+          radiusScale: choice.radiusScale,
+        }),
+        ...(setChanged ? { designSystem: choice.designSystem } : {}),
+      } as Partial<ThemePreset>;
+      // A preset accent replaces a custom one (ADR-302); under a pinned root accent (ADR-344) the
+      // preset's own color is written as this theme's Custom — the same rule as picking a tint.
+      const pinned =
+        isAdaptiveColorModel(active.preset) &&
+        themeAccentHex(catalogRootTokens(graph())) !== undefined;
+      const pinnedHex = pinned ? adaptiveAccentHex(choice.tint) : undefined;
+      const hasLocalAccent = active.tokens[THEME_ACCENT_TOKEN] !== undefined;
+      if (isVirtual(active.id)) {
+        const accentToken = pinnedHex
+          ? [
+              newToken(THEME_ACCENT_TOKEN, {
+                type: "color",
+                value: pinnedHex,
+                source: "user-defined",
+              }),
+            ]
+          : [];
+        return run(
+          createTheme({
+            theme: newTheme(
+              active.name,
+              preset,
+              accentToken.map((token) => token.id),
+            ),
+            tokens: accentToken,
+            activate: true,
+            label: "Shuffle theme",
+          }),
+        );
+      }
+      const id = active.id as EntryId<"theme">;
+      return runAll("Shuffle theme", [
+        updateTheme({ id, preset }),
+        ...(pinnedHex || hasLocalAccent
+          ? [
+              setThemeToken({
+                themeId: id,
+                name: THEME_ACCENT_TOKEN,
+                value: pinnedHex
+                  ? tokenValue({
+                      type: "color",
+                      value: pinnedHex,
+                      source: "user-defined",
+                    })
+                  : null,
+                newId: workspace.newId,
+              }),
+            ]
+          : []),
+      ]);
     },
     useStoredDesignSystems() {
       return useCatalogStepReading(workspace, () =>

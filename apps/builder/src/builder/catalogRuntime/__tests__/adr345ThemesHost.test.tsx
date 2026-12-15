@@ -16,6 +16,7 @@ import {
   catalogThemeDesignSystemId,
 } from "../theme";
 import { catalogBuilderThemeState } from "../builderTheme";
+import { COMPONENTS_VIEW } from "../originView";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 
@@ -102,6 +103,82 @@ describe("ADR-345 Phase 3 — Style select", () => {
       expect(await pick).toBe(false);
       expect(themeNamed(workspace, "project:theme:a")).toBeUndefined();
       expect(themeNamed(workspace, "project:theme:b")).toBeUndefined();
+    } finally {
+      workspace.dispose();
+    }
+  });
+});
+
+describe("Themes Shuffle — shuffleActiveTheme", () => {
+  /** [Style, Accent, Tone, Radius] 순서로 고르는 random — 0.5 · 0.99 · 0 · 0.99 = shadcn · pink · slate · xl */
+  const picks = () => {
+    const values = [0.99, 0.99, 0, 0.99];
+    let index = 0;
+    return () => values[index++ % values.length]!;
+  };
+  const preset = (workspace: CatalogWorkspace) =>
+    (
+      workspace.runtime.graph.getEntry(
+        "project:theme:a" as EntryId<"theme">,
+      ) as ThemeEntry
+    ).preset;
+
+  it("Style · Accent · Tone · Radius 를 한 단계로 쓰고 Undo 한 번에 전부 돌린다", async () => {
+    const { workspace, host } = await open();
+    try {
+      const before = { ...preset(workspace) };
+      expect(await host.shuffleActiveTheme(picks())).toBe(true);
+      const after = preset(workspace);
+      expect(after.designSystem).toBe("shadcn");
+      expect(after.tint).not.toBe(before.tint);
+      expect(after.radius).toBe("xl");
+      expect(workspace.undo()).toBeTruthy();
+      expect({ ...preset(workspace) }).toEqual(before);
+    } finally {
+      workspace.dispose();
+    }
+  });
+
+  it("지금과 같은 조합은 만들지 않는다", async () => {
+    const { workspace, host } = await open();
+    try {
+      for (let step = 0; step < 6; step++) {
+        const before = JSON.stringify(preset(workspace));
+        const beforeSet = named(workspace);
+        expect(await host.shuffleActiveTheme(() => 0)).toBe(true);
+        expect(
+          JSON.stringify(preset(workspace)) !== before ||
+            named(workspace) !== beforeSet,
+        ).toBe(true);
+      }
+    } finally {
+      workspace.dispose();
+    }
+  });
+
+  it("뒤에 고른 것이 이긴다 — 준비 중인 Shuffle 은 다른 테마로 옮겨 가면 쓰지 않는다", async () => {
+    const { workspace, host } = await open();
+    try {
+      const before = JSON.stringify(preset(workspace));
+      const shuffle = host.shuffleActiveTheme(picks());
+      host.setActiveTheme("project:theme:b");
+      expect(await shuffle).toBe(false);
+      expect(JSON.stringify(preset(workspace))).toBe(before);
+    } finally {
+      workspace.dispose();
+    }
+  });
+});
+
+describe("Themes 패널 — Components 페이지에서 보기", () => {
+  it("openComponentsPage 는 탐색기의 Components 항목과 같은 보기로 연다", async () => {
+    const { workspace, host } = await open();
+    try {
+      expect(workspace.session.getSnapshot().definitionView).toBeUndefined();
+      host.openComponentsPage();
+      expect(workspace.session.getSnapshot().definitionView).toBe(
+        COMPONENTS_VIEW,
+      );
     } finally {
       workspace.dispose();
     }

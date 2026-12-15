@@ -2537,6 +2537,8 @@ const catalog: TranslationKeys = {
     catFocus: "Focus",
     switchToLight: "Switch to light mode",
     switchToDark: "Switch to dark mode",
+    shuffle: "Shuffle style, colors and radius",
+    openComponentsPage: "View on Components page",
     recommendedTone: "{tone} · Recommended tone for {accent}",
   },
   iconPicker: {

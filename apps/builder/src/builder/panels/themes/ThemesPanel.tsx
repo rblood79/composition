@@ -5,8 +5,8 @@
  * 기존 PropertySection/PanelHeader 패턴 준수. preset/서체 절은 활성 테마에 쓴다.
  */
 
-import { memo, useCallback, useMemo } from "react";
-import { SwatchBook, Sun, Moon } from "lucide-react";
+import { memo, useCallback } from "react";
+import { SwatchBook, Sun, Moon, Shuffle, LayoutGrid } from "lucide-react";
 import { Button } from "react-aria-components/Button";
 import { DialogTrigger } from "react-aria-components/Dialog";
 import { isAdaptiveColorModel } from "@composition/shared";
@@ -25,7 +25,6 @@ import { hexToOklch, oklchToHex } from "../../../utils/theme/oklchToHex";
 import { PanelHeader } from "../../components/panel/PanelHeader";
 import { Section as PropertySection } from "../../components/panel/Section";
 import { PropertySelect } from "../../components/property/PropertySelect";
-import { BUILT_IN_DESIGN_SYSTEMS } from "../../catalogRuntime/designSystem";
 import { PanelContents } from "../../components/panel/PanelContents";
 import { ActionTooltipTrigger } from "../../components/ui/ActionTooltip";
 import { recommendTone } from "./recommendedTone";
@@ -278,12 +277,6 @@ const RADIUS_OPTIONS = [
   { value: "xl", label: "Extra large" },
 ];
 
-/** ADR-345 Phase 3 (user decision 7) — the design system sets a theme can name. */
-const BUILT_IN_STYLE_OPTIONS = BUILT_IN_DESIGN_SYSTEMS.map((set) => ({
-  value: set.id,
-  label: set.name,
-}));
-
 const BASE_FONT_SIZE_OPTIONS = [
   { value: "14", label: "14px (Small)" },
   { value: "16", label: "16px (Default)" },
@@ -312,22 +305,12 @@ function ThemesContent() {
   const toneHex = toneLadders[neutral]?.[NEUTRAL_SWATCH_STEP];
   const radiusScale = preset.radiusScale;
   const baseTypography = host.useBaseTypography();
-  const designSystem = host.useActiveDesignSystem();
-  // (ADR-345 Phase 4 — the project's own sets follow the built-in ones)
-  const storedSets = host.useStoredDesignSystems();
-  const styleOptions = useMemo(
-    () => [
-      ...BUILT_IN_STYLE_OPTIONS,
-      ...storedSets.map((set) => ({ value: set.setId, label: set.name })),
-    ],
-    [storedSets],
-  );
-  const handleDesignSystemChange = useCallback(
-    (id: string) => {
-      void host.setActiveThemeDesignSystem(id);
-    },
-    [host],
-  );
+  const handleOpenComponentsPage = useCallback(() => {
+    host.openComponentsPage();
+  }, [host]);
+  const handleShuffle = useCallback(() => {
+    void host.shuffleActiveTheme();
+  }, [host]);
 
   const isDark = darkMode === "dark";
 
@@ -435,20 +418,52 @@ function ThemesContent() {
         title={t("themes.title")}
         panelId="theme"
         actions={
-          <RAToggleButton
-            className="iconButton"
-            aria-label={
-              isDark ? t("themes.switchToLight") : t("themes.switchToDark")
-            }
-            isSelected={isDark}
-            onChange={handleDarkModeToggle}
-          >
-            {isDark ? (
-              <Sun size={iconProps.size} strokeWidth={iconProps.strokeWidth} />
-            ) : (
-              <Moon size={iconProps.size} strokeWidth={iconProps.strokeWidth} />
-            )}
-          </RAToggleButton>
+          <>
+            <ActionTooltipTrigger tooltip={t("themes.openComponentsPage")}>
+              <Button
+                className="iconButton"
+                aria-label={t("themes.openComponentsPage")}
+                onPress={handleOpenComponentsPage}
+              >
+                <LayoutGrid
+                  size={iconProps.size}
+                  strokeWidth={iconProps.strokeWidth}
+                />
+              </Button>
+            </ActionTooltipTrigger>
+            <ActionTooltipTrigger tooltip={t("themes.shuffle")}>
+              <Button
+                className="iconButton"
+                aria-label={t("themes.shuffle")}
+                onPress={handleShuffle}
+              >
+                <Shuffle
+                  size={iconProps.size}
+                  strokeWidth={iconProps.strokeWidth}
+                />
+              </Button>
+            </ActionTooltipTrigger>
+            <RAToggleButton
+              className="iconButton"
+              aria-label={
+                isDark ? t("themes.switchToLight") : t("themes.switchToDark")
+              }
+              isSelected={isDark}
+              onChange={handleDarkModeToggle}
+            >
+              {isDark ? (
+                <Sun
+                  size={iconProps.size}
+                  strokeWidth={iconProps.strokeWidth}
+                />
+              ) : (
+                <Moon
+                  size={iconProps.size}
+                  strokeWidth={iconProps.strokeWidth}
+                />
+              )}
+            </RAToggleButton>
+          </>
         }
       />
 
@@ -456,15 +471,7 @@ function ThemesContent() {
         {/* ADR-227 Phase 4 — 문서 테마 컬렉션 목록 (추가 = 활성 복제 · 활성 · 이름 · 삭제) */}
         <ThemeListSection />
 
-        <PropertySection title="Style" id="theme-style">
-          <PropertySelect
-            label="Design system"
-            value={designSystem}
-            onChange={handleDesignSystemChange}
-            options={styleOptions}
-          />
-        </PropertySection>
-
+        {/* ADR-345 — 한 벌 고르기 + 프로젝트 저장형 관리는 한 「Style」 절 (테마를 만드는 한 축) */}
         <ThemeDesignSystemsSection />
 
         <PropertySection title="Colors" id="theme-colors">

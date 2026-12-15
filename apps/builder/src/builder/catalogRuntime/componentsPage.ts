@@ -87,6 +87,84 @@ const LIBRARY_DESKTOP_COLUMNS = 4;
  * column). The Layout panel's own count preset (`gridTracks.ts`).
  */
 const equalTracks = (count: number) => `repeat(${count}, minmax(0, 1fr))`;
+/**
+ * The columns a Library card spans (of `LIBRARY_DESKTOP_COLUMNS`; one when absent) — a card is as
+ * wide as what it draws: a table or a chart takes the row, an overlay (its body drawn open beside the
+ * trigger), a menu, a tab strip or a list takes two. (User 2026-12-15 「컴퍼넌트마다 크기가 달라서
+ * 다양한 셀크기를 적용」 — every card was one column.) The tablet page spans at most its two columns,
+ * the mobile page's one holds every card whole.
+ */
+export const LIBRARY_CARD_SPAN: Readonly<Record<string, number>> = {
+  // a row of its own
+  Table: 4,
+  Gantt: 4,
+  EventCalendar: 4,
+  Timeline: 4,
+  Chart: 4,
+  FilterBar: 4,
+  // two columns
+  RangeCalendar: 2,
+  DateRangePicker: 2,
+  Dialog: 2,
+  AlertDialog: 2,
+  CustomDialog: 2,
+  FullscreenDialog: 2,
+  Sheet: 2,
+  Popover: 2,
+  PreviewTrigger: 2,
+  ContextualHelp: 2,
+  Menu: 2,
+  Tabs: 2,
+  Breadcrumbs: 2,
+  Stepper: 2,
+  Pagination: 2,
+  Nav: 2,
+  SideNavPanel: 2,
+  ActionBar: 2,
+  Accordion: 2,
+  ListBox: 2,
+  GridList: 2,
+  Tree: 2,
+  TagGroup: 2,
+  CardView: 2,
+  ResizablePanelGroup: 2,
+  Form: 2,
+  DropZone: 2,
+  FileUpload: 2,
+  SelectBoxGroup: 2,
+  InlineAlert: 2,
+  Toast: 2,
+  Colors: 2,
+};
+
+/** How far ahead a row looks for a card that fits its free columns (keeps the palette order readable). */
+const PACK_LOOKAHEAD = 8;
+
+/**
+ * The cards in palette order, each row filled: the row's first card is the next one, and its free
+ * columns take the first of the next few cards that fit — so a wide card does not leave a hole.
+ */
+export function packCards<T>(
+  items: readonly T[],
+  spanOf: (item: T) => number,
+  columns: number,
+): T[] {
+  const rest = [...items];
+  const packed: T[] = [];
+  while (rest.length) {
+    const first = rest.shift()!;
+    packed.push(first);
+    let free = columns - Math.min(spanOf(first), columns);
+    for (let at = 0; free > 0 && at < Math.min(rest.length, PACK_LOOKAHEAD);) {
+      const span = Math.min(spanOf(rest[at]!), columns);
+      if (span <= free) {
+        packed.push(rest.splice(at, 1)[0]!);
+        free -= span;
+      } else at += 1;
+    }
+  }
+  return packed;
+}
 const GAP = 16;
 const PAGE_PADDING = 16;
 const CARD_PADDING = 24;
@@ -605,12 +683,14 @@ function pageKit(
     name: string,
     children: NodeId[],
     style: Record<string, unknown>,
+    extra: Partial<NodeEntry> = {},
   ) =>
     fixed(
       node(id, FRAME, {
         name,
         children,
         ...catalogCreationStyle({ style: { display: "flex", ...style } }),
+        ...extra,
       }),
     );
   /** A cell's caption (`at` > 0: a muted second line). */
@@ -713,7 +793,25 @@ function pageKit(
     return ids;
   };
 
+  /** A card's columns on the tablet page (at most its two) and the mobile page (its one: no span). */
+  const spanLayers = (span: number): Partial<NodeEntry> => ({
+    responsive: {
+      tablet: {
+        layout: catalogCreationStyle({
+          style: {
+            gridColumnEnd: `span ${Math.min(span, BODY_COLUMNS.tablet)}`,
+          },
+        }).layout!,
+      },
+      mobile: {
+        layout: catalogCreationStyle({ style: { gridColumnEnd: "auto" } })
+          .layout!,
+      },
+    },
+  });
   const cards: NodeId[] = [];
+  /** The columns each Library card spans (read when the body packs its rows). */
+  const cardSpans = new Map<NodeId, number>();
   /** A card (in the order the cards are made): its title, then its lines. */
   const card = (
     cardId: NodeId,
@@ -723,6 +821,8 @@ function pageKit(
     caption: string = name,
     /** The width its contents fill (a field's ◆ — a `%` width of an auto track is nothing). */
     contentWidth?: number,
+    /** The grid columns a Library card spans (`LIBRARY_CARD_SPAN`). */
+    span = 1,
   ) => {
     const title = text(
       titleId,
@@ -735,19 +835,30 @@ function pageKit(
       // 「Library page 에 body 아래 자식의 width 는 100%」 · 「minWidth, maxWidth, minHeight,
       // maxHeight 는 auto」; a Local card as wide as its contents — 「fit-content 로」 — at least
       // its wide origin's.)
-      frame(cardId, name, [title, ...lines], {
-        width: cardWidth,
-        ...(contentWidth && cardWidth === "fit-content"
-          ? { minWidth: contentWidth + 2 * CARD_PADDING }
-          : {}),
-        flexDirection: "column",
-        alignItems: "flex-start",
-        gap: 12,
-        padding: CARD_PADDING,
-        backgroundColor: color("base"),
-        borderRadius: 12,
-      }),
+      frame(
+        cardId,
+        name,
+        [title, ...lines],
+        {
+          width: cardWidth,
+          // (A Library card spans the columns its contents want; the tablet page has two, the mobile page one.)
+          ...(cardWidth === "100%" && span > 1
+            ? { gridColumnEnd: `span ${span}` }
+            : {}),
+          ...(contentWidth && cardWidth === "fit-content"
+            ? { minWidth: contentWidth + 2 * CARD_PADDING }
+            : {}),
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: 12,
+          padding: CARD_PADDING,
+          backgroundColor: color("base"),
+          borderRadius: 12,
+        },
+        span > 1 && cardWidth === "100%" ? spanLayers(span) : {},
+      ),
     );
+    cardSpans.set(cardId, cardWidth === "100%" ? span : 1);
   };
 
   /**
@@ -765,7 +876,15 @@ function pageKit(
     });
     fixed(
       node(rootId, BODY_DEFINITION, {
-        children: cards,
+        // (A Library page's rows are filled: a card that spans columns leaves no hole.)
+        children:
+          cardWidth === "100%"
+            ? packCards(
+                cards,
+                (id) => cardSpans.get(id) ?? 1,
+                LIBRARY_DESKTOP_COLUMNS,
+              )
+            : cards,
         responsive: { tablet: columns("tablet"), mobile: columns("mobile") },
         ...catalogCreationStyle({
           style: {
@@ -898,28 +1017,36 @@ export function catalogComponentsPageEntries(
         }),
         `${mark} ${label}`,
       );
-    card(theme("colors", "card"), theme("colors", "title"), "Colors", [
-      ...origins(
-        "colors",
-        heads.map((name) => swatch(name, ORIGIN_MARK)),
-      ),
-      ...[...groups].flatMap(([group, list]) =>
-        line(
-          theme("colors", "line", group),
-          titleCase(group),
-          list.map((name) =>
-            swatch(
-              name,
-              INSTANCE_MARK,
-              // `accent-hover` under Accent reads `hover`; `on-accent` keeps its name.
-              name.startsWith(`${group}-`)
-                ? name.slice(group.length + 1)
-                : name,
+    card(
+      theme("colors", "card"),
+      theme("colors", "title"),
+      "Colors",
+      [
+        ...origins(
+          "colors",
+          heads.map((name) => swatch(name, ORIGIN_MARK)),
+        ),
+        ...[...groups].flatMap(([group, list]) =>
+          line(
+            theme("colors", "line", group),
+            titleCase(group),
+            list.map((name) =>
+              swatch(
+                name,
+                INSTANCE_MARK,
+                // `accent-hover` under Accent reads `hover`; `on-accent` keeps its name.
+                name.startsWith(`${group}-`)
+                  ? name.slice(group.length + 1)
+                  : name,
+              ),
             ),
           ),
         ),
-      ),
-    ]);
+      ],
+      undefined,
+      undefined,
+      LIBRARY_CARD_SPAN.Colors,
+    );
   }
   // (No Typography · Spacing cards — user 2026-11-27 「typo, spacing 은 빼도 되지 않을까」: they
   //  took a card row; the type scale is edited in the Themes panel.)
@@ -1368,6 +1495,7 @@ export function catalogComponentsPageEntries(
       // (An unlocked origin's card says so — its template is the project's copy, ADR-282 R6.)
       `${origin.category === "parts" ? `${origin.name} · part` : origin.name}${forkRoot ? " · unlocked" : ""}`,
       cellWidth,
+      LIBRARY_CARD_SPAN[origin.name],
     );
     // (Read on each read: a reset — or an undo of the unlock — removes the copy before the page
     // is laid out again; the holder draws the sample until then, as a Local card's cell does.)
