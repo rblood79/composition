@@ -286,6 +286,7 @@ claude_session() {
     --append-system-prompt-file "$PROMPT_FILE" \
     --disallowedTools AskUserQuestion "Bash(git push *)" \
     --mcp-config "$MCP_CONFIG" \
+    --strict-mcp-config \
     --name "autorun ADR-$ADR $label" \
     >"$out" 2>"$out.stderr" || true
 
@@ -457,7 +458,9 @@ mkdir -p "$RUN_DIR"
 PUSHED_HEAD=$(git rev-parse origin/main)
 trap 'finish blocked "중단됨 (signal)"' INT TERM
 
-# 세션마다 따로 띄우는 chrome-devtools MCP — headless · 격리 프로필 (병렬 실행이 프로필을 같이 쓰지 않게)
+# 세션마다 따로 띄우는 chrome-devtools MCP — headless · 격리 프로필 (병렬 실행이 프로필을 같이 쓰지 않게).
+# 세션은 --strict-mcp-config 로 이 서버만 쓴다 (2026-12-15): 답할 사람이 없는 세션에 사용자 MCP · 커넥터
+# (메일 전송 · 파일 공유 같은 외부 쓰기) 가 붙으면 주입된 지시를 막는 것이 판정 모델 하나뿐이다.
 MCP_CONFIG="$RUN_DIR/mcp.json"
 printf '%s\n' '{"mcpServers":{"chrome-autorun":{"command":"npx","args":["-y","chrome-devtools-mcp@1.11.0","--headless","--isolated"]}}}' >"$MCP_CONFIG"
 

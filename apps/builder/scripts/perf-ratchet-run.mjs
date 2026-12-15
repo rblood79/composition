@@ -334,7 +334,9 @@ export async function measureOnce({
   seeds = Object.keys(ratchet.runs),
   concurrency = 1,
   say = () => {},
+  keepDir = null,
 }) {
+  if (keepDir) mkdirSync(keepDir, { recursive: true });
   const measured = {};
   const durations = {};
   const measureSeed = async (seed) => {
@@ -353,6 +355,12 @@ export async function measureOnce({
           root,
         });
         measured[seed] = countsByClass(report);
+        // 기준 다시 잡기 (--collect) 는 보고서 원본이 필요하다 — `--rebaseline` 이 조건 · head 를 대조한다
+        if (keepDir)
+          writeFileSync(
+            join(keepDir, `${reportFileName(seed)}.json`),
+            JSON.stringify(report),
+          );
         durations[seed] = Math.round((Date.now() - t0) / 1000);
         say(
           `  · ${seed} ${Math.round((Date.now() - t0) / 1000)}초${attempt > 1 ? ` (재시도 ${attempt - 1})` : ""}`,
@@ -377,6 +385,90 @@ export async function measureOnce({
   );
   writeDurations(durations);
   return measured;
+}
+
+/** run 이름 (`60:app-pages@zoom0.1`) → 파일 이름. */
+export const reportFileName = (seed) => seed.replace(/[^\w.@-]/g, "_");
+
+/**
+ * 기준 다시 잡기 입력 모으기 (2026-12-15) — 모든 run 을 `--times` 번 (기본 5) 재고 보고서를
+ * `<dir>/pass<N>/<run>.json` 에 남긴다. 판정하지 않는다. 끝에 `--rebaseline` 에 넘길 인자를
+ * `<dir>/rebaseline-args.txt` 로 적는다.
+ *
+ * Why: 등급 A 는 「반복 실행에서 값이 같았던 지표」 인데 실행 2회의 일치로 정하면 같은 코드에서
+ * 63 · 64 로 갈리는 키가 A 에 남아 여유 0 인 상한이 push 를 막는다 (10-24 에 push 자동 실행을 끈 사유).
+ * 시점을 띄운 여러 번의 관측으로 등급을 나눈다 — 한 번이라도 달랐던 키는 B (band 여유).
+ *
+ * 메인 워킹트리가 HEAD 와 같을 때만 잰다 (런타임 tracked 변경 0) — 보고서의 head 가 기준에 기록된다.
+ */
+export async function runCollect(argv) {
+  const say = (s) => process.stdout.write(`${s}\n`);
+  const opt = (name, fallback) => {
+    const at = argv.indexOf(name);
+    return at >= 0 ? argv[at + 1] : fallback;
+  };
+  const dir = argv[0] && !argv[0].startsWith("--") ? argv[0] : null;
+  const times = Number(opt("--times", 5));
+  const gapSeconds = Number(opt("--gap-seconds", 60));
+  const concurrency = Number(
+    opt("--concurrency", process.env.PERF_RATCHET_CONCURRENCY ?? 3),
+  );
+  if (!dir || !(times >= 2)) {
+    say(
+      "사용: --collect <dir> [--times N(≥2, 기본 5)] [--gap-seconds S(기본 60)] [--concurrency C]",
+    );
+    return 2;
+  }
+  const ratchet = JSON.parse(readFileSync(RATCHET_PATH, "utf8"));
+  const problems = revisionProblems(git("rev-parse", "HEAD"));
+  if (problems.length) {
+    say("[ADR-246] 모을 수 없다 — 메인 워킹트리가 HEAD 와 다르다:");
+    for (const p of problems) say(`  · ${p.split("\n")[0]}`);
+    return 1;
+  }
+  let server;
+  try {
+    server = await acquireServer({ port: 5179, root: REPO_ROOT });
+  } catch (e) {
+    say(`[ADR-246] 측정 서버를 확보하지 못했다: ${e.message}`);
+    return 1;
+  }
+  try {
+    const storageState = storageStateFor(server.url);
+    const runs = Object.keys(ratchet.runs);
+    say(
+      `[ADR-246] 기준 입력 모으기 — ${times}회 · run ${runs.length} · 서버 ${server.url} · 간격 ${gapSeconds}초 → ${dir}`,
+    );
+    for (let pass = 1; pass <= times; pass += 1) {
+      const t0 = Date.now();
+      await measureOnce({
+        ratchet,
+        url: server.url,
+        storageState,
+        concurrency,
+        keepDir: join(dir, `pass${pass}`),
+      });
+      say(
+        `  pass ${pass}/${times} — ${Math.round((Date.now() - t0) / 1000)}초`,
+      );
+      if (pass < times)
+        await new Promise((r) => setTimeout(r, gapSeconds * 1000));
+    }
+    const args = runs.map(
+      (run) =>
+        `${run}=${Array.from({ length: times }, (_, i) => join(dir, `pass${i + 1}`, `${reportFileName(run)}.json`)).join(",")}`,
+    );
+    writeFileSync(join(dir, "rebaseline-args.txt"), `${args.join("\n")}\n`);
+    say(
+      `[ADR-246] 끝 — 다시 잡기: perf-ratchet-gate.mjs --rebaseline $(cat ${join(dir, "rebaseline-args.txt")}) --approved-by <이름> --reason <사유>`,
+    );
+    return 0;
+  } catch (e) {
+    say(`[ADR-246] 측정 실패: ${e.message}`);
+    return 1;
+  } finally {
+    server.stop();
+  }
 }
 
 /**

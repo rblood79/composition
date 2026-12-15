@@ -124,7 +124,7 @@ Chrome 은 페이지를 **두 노드**로 처리한다.
 
 ### 잔존 1건
 
-- **projection collection 행은 owner 폭에 의존**: 투영된 행(`projection:gridlist-row:*`)은 레이아웃 자식이 없어 shrink-to-fit 에서 폭을 못 만든다(실측 GridList 34). 별개 축이다 — memory `feedback-projection-width-dependent-fold-belongs-in-render-not-projection`.
+- **projection collection 행은 owner 폭에 의존**: 투영된 행(`projection:gridlist-row:*`)은 레이아웃 자식이 없어 shrink-to-fit 에서 폭을 못 만든다(실측 GridList 34). 별개 축이다 — 폭이 변하는 projection 의 접힘 (TagGroup `maxRows`) 은 추정 wrap 공식이 아니라 엔진이 배치한 chip 의 실측 행 y 로 판정하고, 높이는 남긴 chip 의 `max(y + height)` 로 잡는다 (2026-07-02 당시 Taffy 경로의 기록, 커밋 `4d20d713d` → `f279c105d` → `a03d653df`). 추정으로는 폭 310 대 실제 배치 폭 350, 15 item 에서 추정 4줄 132 대 실측 5줄 166 으로 갈렸다. 자식을 뺀 뒤에도 컨테이너 auto height 는 옛 값 (132) 에 머물러 자식 좌표를 읽어야 했고, 명시 height 가 강제된 side-label 컨테이너는 자식 교정만으로 줄지 않아 (98 → 64) 부모의 명시 height 를 지웠다.
 
 구 잔존 ①(`%` 가 확정 크기로 재해소되지 않음)은 2026-07-28 해소 — 아래 §shrink-to-fit 은 크기를 정한 **뒤** 한 번 더 돈다.
 

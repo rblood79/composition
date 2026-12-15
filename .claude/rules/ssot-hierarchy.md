@@ -114,7 +114,7 @@ D3 SSOT(catalog)가 어디까지 관여하는지의 판정:
 ## 8. 참조
 
 - D3 SSOT 재정의 (컴포넌트당 spec → catalog, 2026-07-08 본 문서 반영 · 2026-10-04 Frame/Group/Slot 통합과 specs 패키지 제거): [ADR-142](../../docs/adr/completed/142-starter-spec-component-system-cutover.md), [ADR-036 Superseded 안내](../../docs/adr/completed/036-spec-first-single-source.md)
-- 역사적 맥락 확장: 메모리 `ssot-chain-definition`
+- 역사적 맥락 확장: ssot-history.md §0 · §5 (머리말의 링크)
 - ADR 현황: [docs/adr/README.md](../../docs/adr/README.md)
 - composition 패턴: [SKILL.md](../skills/composition-patterns/SKILL.md)
 - 대칭 검증 skill: [cross-check](../skills/cross-check/SKILL.md)

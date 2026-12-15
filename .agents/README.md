@@ -82,8 +82,27 @@ Markdown 링크·reference 정의의 로컬 대상 존재를 검사합니다. �
 과제와 두 입력에서는 커밋 메시지·수리 주석·정답을 제거합니다. 공통 과제에 후보 지침이
 추가한 행동을 요구하면 두 지침의 차이를 측정하기 어렵습니다.
 
+체크인된 사례는 `scripts/codex/skill-cases/`에 있습니다.
+
+| 사례                     | 종류                          | 원천                                                              |
+| ------------------------ | ----------------------------- | ----------------------------------------------------------------- |
+| `stop-resubmit`          | 상태 — 요청 소유권            | AI 패널 Stop 뒤 재전송 · `a68f415eb`                              |
+| `list-revision-reuse`    | 상태 — 조회 결과와 표시 기억  | ADR-325 리뷰 round 3 h9 · `843b5146b`                             |
+| `fielderror-style-patch` | 상태 전파 — 부모 → 자식 props | ADR-923 FieldError 후속 round 3 fe2m1 · `3ba137b1a`               |
+| `cascader-sample-leaf`   | Builder ↔ Preview 판정 일치   | ADR-326 리뷰 round 2 h1 · `bea55a323` 시제품에서 표식을 뺀 결함본 |
+| `gradient-paint-order`   | Canvas ↔ DOM 그리기 순서      | ADR-297 리뷰 round 4 h4 · `cfd814aba2`                            |
+| `page-next-signal`       | 데이터 조회 — 쪽 나눔         | ADR-342 리뷰 round 3 h9 · `f3a789bc97`                            |
+| `rollup-where-group`     | 데이터 — 집계 조건            | ADR-343 리뷰 round 3 h4 · `bf6ea02583`                            |
+
+새 사례는 `docs/adr/reviews/*.md`의 구현 판독에서 HIGH로 잡혀 `fixed`가 된 이슈 가운데
+수리 커밋이 특정되는 것에서 뽑습니다. `git show <수리 커밋>^:<파일>`이 결함본,
+`git show <수리 커밋>:<파일>`이 수리본입니다. 발췌만으로 읽히고 oracle이 두 버전을
+기계적으로 가르는 이슈만 고르며, 뒤 round에서야 잡힌 이슈를 우선합니다. 모든 지침이 맞히는
+사례만으로는 동률만 나옵니다. oracle 머리 주석에 원천(ADR·round·커밋)과 줄인 범위를 적고,
+`.codex/tests/skill-comparison.test.mjs`가 사례마다 네 파일과 oracle 실행을 확인합니다.
+
 아래 예시는 HEAD의 지침과 작업 트리에서 수정한 지침을 Stop 직후 재전송 사례에 적용합니다.
-다른 사례 폴더도 마지막 인자로 함께 전달할 수 있습니다.
+다른 사례 폴더도 마지막 인자로 함께 전달할 수 있습니다 (전부: `scripts/codex/skill-cases/*/`).
 
 ```bash
 old_skill=$(mktemp)
@@ -97,6 +116,9 @@ node "$run_dir/cases/stop-resubmit/oracle.mjs" > "$run_dir/evidence/stop-resubmi
 `prepare`는 입력과 호출 수를 고정합니다. `run`을 실행하면 로그인된 로컬 Claude CLI가
 사례당 4회 호출됩니다. 같은 모델·effort를 지정한 새 세션마다 같은 과제와 해당 소스를 전달하며
 도구는 끕니다. 중단 후에는 같은 run 경로로 재개합니다. 모델은 `prepare --model <모델>`로 지정합니다.
+기본 조건은 모델 `sonnet`, effort `medium`(고정), 도구 없음, 빈 임시 폴더이고 지침 전문이
+system prompt의 전부입니다. 실제 작업은 더 큰 모델·높은 effort에서 저장소와 도구를 쓰므로,
+이 비교의 동률이나 우세를 실제 작업 조건의 결과로 옮겨 읽지 않습니다.
 
 `private.json`은 정답 키입니다. 채점자는 `answers/`의 익명 응답을 읽고 그 응답이 제시한
 조작과 예측을 `cases/`의 **두 버전 모두**에서 확인합니다. 예제 oracle은 알려진 결함의

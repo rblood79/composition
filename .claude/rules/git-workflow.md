@@ -24,16 +24,19 @@ git push origin main
 
 PR 은 「안전」 이 아니라 사용자 워크플로우 강제 차단이다: push → PR URL → 브라우저 머지 → main pull 로 사용자 개입이 3-4회 생기고, fix #1 → fix #2 → closure 같은 연쇄 커밋이 매 단계 머지 대기로 끊기며, 그동안 다음 단계를 못 해 세션 컨텍스트를 다시 불러야 한다. `gh` 가 있어도 PR 생성에 쓰지 않는다. 2026-04 한 달에 8회 재발한 뒤 절대 정책이 됐다.
 
-## 3. worktree 작업 통합 (PR 불필요)
+## 3. 병렬 세션 = 세션당 worktree (PR 불필요)
 
-worktree 의 격리 가치 = 작업 중 main 오염 방지. main 통합은 일반 merge:
+main checkout 에서 직접 일하는 세션은 한 번에 하나다 (사용자 결정 2026-12-15). 두 번째 세션부터는 `claude --worktree <이름>` (Codex `codex --worktree`) 로 시작하고, 이미 연 세션은 파일을 고치기 전에 EnterWorktree 로 옮긴다 — 세션 시작 경고에 「다른 세션이 이 checkout 의 파일을 고쳤다」 가 뜨면 사용자에게 알리고 옮긴다. Why: working tree · index 를 같이 쓰면 남의 WIP 를 stage 하거나 덮는다 (7회 + hook 도입 뒤 2건).
+
+통합은 worktree 에서 main 으로 바로 올린다:
 
 ```bash
-cd <worktree-path> && git add -- <paths> && git commit -m "..."   # 1) worktree branch 에 커밋
-cd /Users/admin/work/composition
-git merge <worktree-branch> && git push origin main        # 2) main 에 직접 merge + push
-git worktree remove <worktree-path>                        # 3) 정리 — branch 삭제는 명시 승인 후
+git fetch origin && git rebase origin/main   # 충돌이면 멈추고 보고
+pnpm run codex:preflight                     # rebase 뒤 상태에서
+git push origin HEAD:main                    # 거절되면 fetch 부터 다시
 ```
+
+준비 (의존성 · dev 포트) · 정리 · sandbox 주의는 `commit-push` 스킬 §6. branch 삭제는 명시 승인 후.
 
 ## 4. main push 차단 시 대응
 
@@ -47,4 +50,4 @@ PR/push 정책 의문은 settings 4 파일 (`.claude/settings.json` · `.claude/
 
 「PR 생성해줘」 · 「원격에 push 해」 · 「branch push 해라」 · 「feature branch 로 분리」 처럼 명시한 경우에만 분기 · branch push · PR 생성을 한다 (`protect-branch-pr.sh` 가 최근 사용자 메시지에 이런 표현이 없으면 막는다). 그 외는 모두 main 직접.
 
-관련: 메모리 `feedback-pr-vs-direct-push.md` (사건별 기록 · 사용자 지적 원문) · `feedback-settings-precedence-over-stale-memory.md` · `feedback-git-add-all-swallows-parallel-session-wip` · AGENTS.md §Git · CHANGELOG · 보호 파일 · 참조.
+관련: AGENTS.md §Git · CHANGELOG · 보호 파일 · 참조.

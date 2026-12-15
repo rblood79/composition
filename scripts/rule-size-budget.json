@@ -1,8 +1,12 @@
 {
-  "_comment": "rule 파일 바이트 상한 (ratchet — 내리기만 한다). 목록에 없는 rule 은 defaultBytes. lineLimited 는 Claude Code 문서의 로드 한계 (CLAUDE.md 200줄 권장 · MEMORY.md 200줄/25KB 뒤 잘림). 상시 로드 파일 (frontmatter 없는 rule · CLAUDE.md · CLAUDE.md 가 @ 로 불러오는 AGENTS.md — 2026-12-09 추가) 은 모든 세션 · 매 턴 컨텍스트에 들어가므로 따로 낮게 잡는다 (2026-12-03 58KB → 41KB 축소 뒤).",
+  "_comment": "rule 파일 바이트 상한 (ratchet — 내리기만 한다). 목록에 없는 rule 은 defaultBytes. lineLimited 는 Claude Code 문서의 로드 한계 (CLAUDE.md 200줄 권장 · MEMORY.md 200줄/25KB 뒤 잘림). 상시 로드 파일 (frontmatter 없는 rule · CLAUDE.md · CLAUDE.md 가 @ 로 불러오는 AGENTS.md — 2026-12-09 추가) 은 모든 세션 · 매 턴 컨텍스트에 들어가므로 따로 낮게 잡는다 (2026-12-03 58KB → 41KB 축소 뒤). matchedSum 은 git 이 추적하는 소스 파일 (roots) 하나를 읽을 때 같이 로드되는 경로 rule 바이트 합의 상한이다 (2026-12-15 추가 — 그날 최대 190,090 → 184,132 B, packages/shared/src/catalog/runtime/compositionRoot.ts 의 rule 7개. 역시 내리기만 한다).",
   "defaultBytes": 24000,
+  "matchedSum": {
+    "roots": ["apps", "packages"],
+    "bytes": 186000
+  },
   "files": {
-    ".claude/rules/canvas-rendering.md": 53754,
+    ".claude/rules/canvas-rendering.md": 47275,
     ".claude/rules/catalog-subparts.md": 33936,
     ".claude/rules/css-tokens.md": 39599,
     ".claude/rules/data-interaction.md": 53210,

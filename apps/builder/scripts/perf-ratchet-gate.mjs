@@ -26,6 +26,7 @@
  *   node apps/builder/scripts/perf-ratchet-gate.mjs --add-keys <seed>=<frame.json>,<frame.json> --keys <k1,k2|접두.*> [--accept-recorder] [--required]
  *     (--required: 키를 그 부류의 필수 키로도 둔다 — 결과에 없으면 「측정 누락」 차단, ADR-330 R7)
  *   node apps/builder/scripts/perf-ratchet-gate.mjs --add-run <seed>[:<fixture>]=<frame.json>,<frame.json>,… [--required-keys k1,k2]
+ *   node apps/builder/scripts/perf-ratchet-gate.mjs --collect <dir> [--times 5] [--gap-seconds 60]   # 모든 run 을 여러 번 재서 보고서를 남긴다 (기준 다시 잡기 입력)
  *   node apps/builder/scripts/perf-ratchet-gate.mjs --rebaseline <run>=<a.json>,<b.json> …(모든 run) --approved-by <이름> --reason <사유> [--required-keys k1,k2]
  *   node apps/builder/scripts/perf-ratchet-gate.mjs --raise <path> --to <n> --approved-by <who> --reason <why> --expires <YYYY-MM-DD>
  */
@@ -771,6 +772,10 @@ async function cliMain(argv) {
   if (cmd === "--run") {
     const { runGate } = await import("./perf-ratchet-run.mjs");
     process.exit(await runGate(rest));
+  }
+  if (cmd === "--collect") {
+    const { runCollect } = await import("./perf-ratchet-run.mjs");
+    process.exit(await runCollect(rest));
   }
   const { RECORDER_SCRIPT } = await import("./perf-baseline.mjs");
   const recorderSha = recorderSha256(RECORDER_SCRIPT);

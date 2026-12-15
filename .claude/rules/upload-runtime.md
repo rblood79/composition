@@ -51,4 +51,4 @@ paths:
 
 - 참조 서버: `JAVA_HOME=/opt/homebrew/opt/openjdk@17 mvn -q cargo:run -Dupload.storage.dir=<웹루트 밖> -Dupload.cors.allowedOrigins=http://localhost:5173` (dev-login 은 cargo 프로파일이 켠다). 끝나면 `pkill -f cargo:run`.
 - G5 live: `node apps/builder/scripts/adr201-g5-live.mjs` (preview, 1GB `/tmp/adr201-g5/g5-1g.zip`) · `adr201-g5-jsp-live.mjs` (JSP). 번들: before/after 를 같은 revision 으로 `adr209-bundle-closure.mjs` → `adr201-bundle-gate.mjs`.
-- 메모리: `project-adr201-file-upload-execution-2026-09`.
+- 실행 기록 (병렬 worktree 통합 함정 · 실측 수치): [harness-incidents.md](../skills/composition-patterns/reference/harness-incidents.md) §3.

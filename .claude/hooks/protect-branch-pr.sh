@@ -59,8 +59,10 @@ if echo "$COMMAND" | grep -qE '\bgit[[:space:]]+(checkout[[:space:]]+-b|switch[[
 fi
 
 if echo "$COMMAND" | grep -qE '\bgit[[:space:]]+push[[:space:]]+(-u[[:space:]]+)?origin[[:space:]]+'; then
-  # origin main / master push 는 통과 (default 흐름)
-  if echo "$COMMAND" | grep -qE '\bpush[[:space:]]+(-u[[:space:]]+)?origin[[:space:]]+(main|master)\b'; then
+  # origin main / master push 는 통과 (default 흐름). 목적지가 main 인 refspec (`HEAD:main` ·
+  # `<branch>:main`) 도 통과 — worktree 세션이 main checkout 을 거치지 않고 통합하는 경로다
+  # (git-workflow.md §3, 2026-12-15). 출발만 main 인 refspec (`main:feature/x`) 은 branch push 라 막는다.
+  if echo "$COMMAND" | grep -qE '\bpush[[:space:]]+(-u[[:space:]]+)?origin[[:space:]]+([^[:space:]:]+:)?(main|master)([[:space:];&|]|$)'; then
     exit 0
   fi
   # branch 명시 없는 단순 push 도 통과

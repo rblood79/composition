@@ -1,12 +1,12 @@
 ---
 description: catalog 컴포넌트별 부품 노드 · 소유 축 · 노드 트리 구현 사실 (ADR-251 이후) — D3 경계 판정 정본은 ssot-hierarchy.md, 이 파일은 catalog · catalogRuntime · Canvas catalog 작업 시 자동 로드되는 참조표
 paths:
-  - "packages/shared/src/catalog/bindings/**"
-  - "packages/shared/src/catalog/rule/**"
+  - "packages/shared/src/catalog/bindings/*.ts*"
+  - "packages/shared/src/catalog/rule/*.ts*"
   - "packages/shared/src/catalog/generated/**"
-  - "packages/shared/src/catalog/nesting/**"
-  - "packages/shared/src/catalog/runtime/**"
-  - "packages/shared/src/catalog/resolution/**"
+  - "packages/shared/src/catalog/nesting/*.ts*"
+  - "packages/shared/src/catalog/runtime/*.ts*"
+  - "packages/shared/src/catalog/resolution/*.ts*"
   - "packages/shared/src/catalog/document/*[Oo]rigin*.ts"
   - "packages/shared/src/catalog/document/*[Tt]emplate*.ts"
   - "packages/shared/src/catalog/document/*[Pp]art*.ts"
@@ -14,9 +14,8 @@ paths:
   - "packages/shared/src/catalog/commands/*[Oo]rigin*.ts"
   - "packages/shared/src/catalog/commands/materialize.ts"
   - "packages/shared/src/catalog/commands/structure.ts"
-  - "apps/builder/src/builder/catalogRuntime/**"
-  - "apps/builder/src/builder/workspace/canvas/catalog/**"
-  - "apps/builder/src/preview/catalog/**"
+  - "apps/builder/src/builder/catalogRuntime/*.ts*"
+  - "apps/builder/src/builder/workspace/canvas/catalog/*.ts*"
 ---
 
 - **열린 대화상자 부품 (ADR-332)**. Gantt·EventCalendar 편집기, 표 열·행 메뉴와 열 필터, 셀 편집기, FilterBar의 필드·조건은 Library template에 둔다. DOM 제어는 record의 값·이벤트·표시 여부를 전달하고 Canvas는 같은 원본에 현재 대상의 값을 투영한다. 반복 항목은 한 원본을 안정적인 행 키로 구분한다. Cascader의 하위 단계 컨테이너와 RAC context·드래그·가상화는 실행 구조로 유지한다.

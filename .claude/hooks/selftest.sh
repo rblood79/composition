@@ -142,6 +142,14 @@ case_start "git push origin feature/x + 요청 없음 → deny"
 run_hook protect-branch-pr.sh "$(tool_json Bash '{"command":"git push -u origin feature/x"}' "$T_NO")"; assert_decision deny
 case_start "git checkout main (기존 branch 전환) → 통과"
 run_hook protect-branch-pr.sh "$(tool_json Bash '{"command":"git checkout main"}' "$T_NO")"; assert_allow
+case_start "git push origin HEAD:main (worktree 에서 main 으로 바로 통합) → 통과"
+run_hook protect-branch-pr.sh "$(tool_json Bash '{"command":"git push origin HEAD:main"}' "$T_NO")"; assert_allow
+case_start "git push origin worktree-x:main (목적지가 main) → 통과"
+run_hook protect-branch-pr.sh "$(tool_json Bash '{"command":"git fetch origin && git rebase origin/main && git push origin worktree-x:main"}' "$T_NO")"; assert_allow
+case_start "git push origin main:feature/x (출발이 main 이어도 목적지가 branch) → deny"
+run_hook protect-branch-pr.sh "$(tool_json Bash '{"command":"git push origin main:feature/x"}' "$T_NO")"; assert_decision deny
+case_start "git push origin HEAD:feature/x → deny"
+run_hook protect-branch-pr.sh "$(tool_json Bash '{"command":"git push origin HEAD:feature/x"}' "$T_NO")"; assert_decision deny
 
 # ---------- protect-commit-vocabulary.sh (PreToolUse Bash) ----------
 printf '\n== protect-commit-vocabulary.sh ==\n'
@@ -194,6 +202,15 @@ run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains 
 case_start "session-start → 방금 연 run 은 경고 없음"
 printf '{"id":"20200101-000000-old-run","startedAt":"%s","understoodAs":"지금 작업"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$TMP/proj/.agent/runs/20200101-000000-old-run/run.json"
 run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_allow
+rm -rf "$TMP/proj/.agent"
+case_start "session-start (startup) → 다른 세션이 방금 이 checkout 을 고쳤으면 worktree 안내"
+mkdir -p "$TMP/proj/.agent/session-edits"; printf 'src/a.ts\n' > "$TMP/proj/.agent/session-edits/other-session.txt"
+run_hook session-start.sh '{"hook_event_name":"SessionStart","source":"startup","session_id":"me"}'; assert_contains 'worktree'
+case_start "session-start (clear · compact) → 같은 상태여도 안내 없음 (자기 이전 기록일 수 있다)"
+run_hook session-start.sh '{"hook_event_name":"SessionStart","source":"clear","session_id":"me"}'; assert_allow
+case_start "session-start (startup) → 자기 세션 기록뿐이면 안내 없음"
+mv "$TMP/proj/.agent/session-edits/other-session.txt" "$TMP/proj/.agent/session-edits/me.txt"
+run_hook session-start.sh '{"hook_event_name":"SessionStart","source":"startup","session_id":"me"}'; assert_allow
 rm -rf "$TMP/proj/.agent"
 case_start "precompact-snapshot (SessionStart compact) → 스냅샷 헤더 출력"
 run_hook precompact-snapshot.sh '{"hook_event_name":"SessionStart","source":"compact"}'; assert_contains '=== Compact Context Snapshot ==='

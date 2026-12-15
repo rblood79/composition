@@ -113,7 +113,7 @@ ADR의 목적은 **미래의 개발자가 "왜 이렇게 결정했는가"를 이
 
 - 선택된 대안에 HIGH 위험이 남아있으면 Gate 테이블 필수
 - HIGH 위험이 없으면 "잔존 HIGH 위험 없음" 명시
-- 집행 수단은 저장소 git 정책과 양립해야 한다 — 로컬 pre-push 게이트 또는 `push: main` 워크플로. `PR` / `pull request` / `status check` 는 이 저장소에 존재하지 않는 수단이라 그 Gate 는 vacuous 다 (ADR-198 G5 사례, 메모리 `feedback-adr-gate-wording-must-match-no-pr-policy`)
+- 집행 수단은 저장소 git 정책과 양립해야 한다 — 로컬 pre-push 게이트 또는 `push: main` 워크플로. `PR` / `pull request` / `status check` 는 이 저장소에 존재하지 않는 수단이라 그 Gate 는 vacuous 다 (ADR-198 G5 사례, 2026-08-30 — 외부 생성 초안의 G5 가 「required path-scoped PR check」 였는데 당시 workflow 는 `push: main` 의 `deploy.yml` 하나 · pre-push hook 0 이었다. 「required」 는 로컬 pre-push 게이트 + `deploy.yml` 이 `needs:` 로 기다리는 `push: main` job 두 지점이 있어야 성립한다)
 - Gate 테이블 형식:
 
 | Gate | 시점 | 통과 조건 | 실패 시 대안 |

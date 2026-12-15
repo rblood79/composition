@@ -24,6 +24,49 @@ test("Stop 원복·수리 fixture가 재전송과 중복 차단을 모두 재현
   );
 });
 
+test("체크인된 사례마다 네 파일이 있고 oracle이 두 버전을 가른다", () => {
+  const root = path.join(repo, "scripts/codex/skill-cases");
+  const names = fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  assert.ok(names.includes("stop-resubmit"));
+  for (const name of names) {
+    const folder = path.join(root, name);
+    const part = (prefix) => {
+      const found = fs
+        .readdirSync(folder)
+        .filter((file) => file.startsWith(prefix + "."));
+      assert.equal(found.length, 1, `${name}: ${prefix}.* 파일 하나`);
+      return fs.readFileSync(path.join(folder, found[0]), "utf8");
+    };
+    const [task, before, after, oracle] = [
+      "task",
+      "before",
+      "after",
+      "oracle",
+    ].map(part);
+    assert.notEqual(before, after, name);
+    // oracle 머리 주석의 커밋·ADR 번호는 정답 쪽 정보다: 판독 입력에 섞이면 안 된다.
+    const answers = oracle.match(/\b[0-9a-f]{9,40}\b|ADR-\d+/g) ?? [];
+    for (const input of [task, before, after])
+      for (const answer of answers)
+        assert.ok(!input.includes(answer), `${name}: 입력에 ${answer}`);
+    const run = spawnSync(process.execPath, [path.join(folder, "oracle.mjs")], {
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0, `${name}: ${run.stderr}`);
+    assert.deepEqual(
+      run.stdout
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line).version),
+      ["before", "after"],
+      name,
+    );
+  }
+});
+
 test("블라인드 수집을 재개하고 증거 있는 채점만 공개한다", (t) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "composition-skill-ab-"));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));

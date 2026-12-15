@@ -48,7 +48,7 @@ paths:
 - `.section-content` 는 **항상 1열 세로 스택** (flex column + gap). 가로 배치는 `.fieldset-row` 한 겹 아래에서만 — `.section-content` 자체를 grid 로 잡는 패턴은 신규 금지.
 - **section header 에 아이콘 금지** — 아이콘은 패널 식별 장치(`.panel-icon`, 좌측 rail 아이콘과 짝)이고, 섹션 타이틀은 한 패널 안에서 이미 유일해 변별력이 없다. 두 층에 다 달면 계층 신호가 무너진다. `Section` 은 `icon` prop 자체를 갖지 않으며 `sectionHeaderIcon.static.test.ts` 가 집행한다.
   - **왜 "빼는" 통일인가 (실측 2026-08-30)**: 아이콘 사용 섹션은 54개 중 9개(17%)뿐이었고, 나머지 45개의 큰 몫이 catalog 파생 섹션(`GenericFieldRenderer`/`CatalogInspectorFields` 가 `field.section` 문자열로 생성)이라 **아이콘을 넘길 채널이 없다** — 채우는 통일은 catalog 계약에 icon 축 신설(D2/D3 확장)이 전제다. 같은 Properties 패널 한 화면에 아이콘 섹션(Component/Attributes)과 무아이콘 섹션(Content/Appearance/State)이 함께 뜨던 것이 제거 동기.
-- 라벨 있는 필드 그룹은 `fieldset.properties-aria.{고유클래스}` + `legend.fieldset-legend` (memory: feedback-panel-field-group-fieldset-legend-pattern).
+- 라벨 있는 필드 그룹은 `fieldset.properties-aria.{고유클래스}` + `legend.fieldset-legend` (Why: [rule-why/panel-structure.md](../skills/composition-patterns/reference/rule-why/panel-structure.md) §1).
 - 컨트롤 묶음 시각(inset 배경)은 `.react-aria-Group` 조합.
 - **패널 id 는 저장 키다 — 패널을 합쳐도 id 는 남긴다** (Events → Interactions · Properties + Styles → Design, ADR-252). 합친 패널의 id 에 묶인 CSS 는 그 패널이 원래 그리던 본문 (탭) 으로 범위를 좁힌다 (`.panel-wrapper[data-panel="properties"] .design-property-contents …`) — 그대로 두면 새로 들어온 탭의 섹션 배치를 덮는다. **반대 경우 — 패널을 없앨 때는 id 를 지워도 된다** (ADR-288, 2026-10-28: `datatableEditor` · `datatableField` 가 `datatable` 하나로): 저장 레이아웃의 V4 정규화 (`normalizePanelWorkspaceLayoutV4`) 가 등록에 없는 id 를 rail · visibility · row 에서 버리므로 무시 경로가 따로 없다 (`panelWorkspaceLayoutV4.unknownPanel.test.ts`). 레이아웃 fixture 가 그 id 를 generic 패널로 쓰고 있었으면 다른 id 로 바꾼다.
 - **본문 안 양식 자리 — 격자 옆 두 번째 열, 좁으면 격자 대신** (ADR-289, 2026-10-29): 격자를 보며 채우는 레코드 양식 (데이터 격자의 Insert row · Update row) 은 팝오버 · 모달이 아니라 본문의 두 번째 열 (360 px, RAC 비모달 `Dialog`) 이다. 본문이 양식 + 본문 하한보다 좁으면 (`DATA_SURFACE_BODY_MIN` 320 + 360 = 680) CSS 컨테이너 쿼리로 양식이 격자 자리를 대신하고 헤더 ✕ 가 격자로 돌아온다 — ADR-288 의 좁은 폭 번갈아 보기와 같은 어법 (JS 측정 없음). 양식 안은 `Section` + `fieldset.properties-aria` 표준이고, 「비워 두면 기본값」 같은 모드 설명은 별도 문단이 아니라 절 제목에 둔다. 생성 Dialog sheet (overlay archetype) 가 모든 `.react-aria-Dialog` 에 닿으므로 본문 열 Dialog 는 모서리 · 폭 · 여백을 되돌린다 (`grid/RowForm.css`).
@@ -174,4 +174,4 @@ Design 패널 (id `properties`) 의 Property 탭은 `CatalogPropertiesBody`, Lay
 - ADR-163 본문 / design breakdown
 - 정적 가드: `apps/builder/src/builder/components/styles/{panel-system,reservedPrefix}.static.test.ts`
 - 공용 부품: `apps/builder/src/builder/components/panel/{Section,PanelHeader,PanelContents,PanelIconTabList,SectionSplitStack}.tsx`
-- memory: feedback-panel-field-group-fieldset-legend-pattern · project-properties-aria-nested-selector-dead
+- 사건 기록: [rule-why/panel-structure.md](../skills/composition-patterns/reference/rule-why/panel-structure.md) §1 (fieldset + legend 패턴 · 죽어 있던 `.properties-aria` 중첩 선택자)

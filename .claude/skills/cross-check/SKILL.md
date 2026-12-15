@@ -46,7 +46,8 @@ Canvas(Skia)와 Preview(DOM/CSS)는 catalog + theme/tokens의 대등한 소비�
   비교합니다. 경계를 요소 위에 두면 두 결과가 맞닿아 보입니다. 한쪽 전체 픽셀은 손잡이를 끝으로
   (`Home` = Canvas · `End` = CSS) 옮겨 잽니다.
 - G3 승인 쌍은 변경이 쓸고 간 영역만 귀속합니다. old∪new 상자 전체를 귀속하면 상자 안의 칠 변화가
-  PASS 로 가려집니다. 판정기를 바꿨으면 원복 RED 로 판정기 자체를 확인합니다.
+  PASS 로 가려집니다. 판정기를 바꿨으면 원복 RED 로 판정기 자체를 확인합니다
+  ([fix](../fix/SKILL.md) 의 `red-check.sh`).
 
 한쪽을 잴 수 없었으면 (hidden 탭 · Skia 픽셀을 읽지 못함 · Preview iframe 교체로 참조가 죽음) 그 행은
 불일치가 아니라 BLOCKED 입니다 — 막힌 이유를 적고, 일치 · 불일치 어느 쪽으로도 세지 않습니다.

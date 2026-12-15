@@ -1,18 +1,20 @@
 ---
 description: 편집 상태 (catalog runtime 문서 · 명령 · 히스토리 · 저장 · 선택) 와 남은 Zustand store 작업 시 적용
 paths:
-  - "**/stores/**"
+  - "**/stores/*.ts*"
+  - "**/stores/utils/*.ts*"
   - "apps/builder/src/builder/components/panel/useSectionCollapse.ts"
   - "apps/builder/src/builder/panels/ai/aiComposerDraft.ts"
   - "apps/builder/src/builder/panels/design/designPanelView.ts"
   - "apps/builder/src/builder/panels/properties/state/stateSectionFocus.ts"
   - "apps/builder/src/builder/panels/styles/hooks/useFillValues.ts"
-  - "apps/builder/src/builder/catalogRuntime/**"
-  - "packages/shared/src/catalog/runtime/**"
-  - "packages/shared/src/catalog/document/**"
-  - "packages/shared/src/catalog/resolution/**"
-  - "packages/shared/src/catalog/transactions/**"
-  - "packages/shared/src/catalog/commands/**"
+  - "apps/builder/src/builder/catalogRuntime/*.ts*"
+  - "packages/shared/src/catalog/runtime/*.ts*"
+  - "packages/shared/src/catalog/document/*.ts*"
+  - "packages/shared/src/catalog/document/generated/*.ts*"
+  - "packages/shared/src/catalog/resolution/*.ts*"
+  - "packages/shared/src/catalog/transactions/*.ts*"
+  - "packages/shared/src/catalog/commands/*.ts*"
 ---
 
 # 상태 관리 규칙

@@ -22,7 +22,7 @@
 | 동작 변경                        | 전량                      | 관련 스위트 전량   | 필수    | evidence · README · CHANGELOG |
 | 동작 변경 0 (테스트·리팩터·문서) | 새 게이트가 반응하는 행만 | 해당 패키지 스위트 | 생략 가 | evidence 한 절                |
 
-동작 변경 0 인 커밋에 원복 매트릭스 전량 재측정을 돌리지 않는다.
+동작 변경 0 인 커밋에 원복 매트릭스 전량 재측정을 돌리지 않는다. 원복 RED 실행은 `.claude/skills/fix/scripts/red-check.sh` (fix 스킬).
 
 ## 4. 판독 프롬프트 필수 문구
 
@@ -40,4 +40,4 @@
 - ADR-923 (2026-08-31 ~ 09-03): 34 라운드. 8~~12 는 HIGH correctness 5 (엔진 결함, 값어치 있음). 13~~28 은 16 라운드가 HIGH 0, ledger 가 R14~R20 을 "종결 round 재시도" 로 7번 연속 표기. 카테고리 합계 evidence-missing 31 vs correctness 11. 커밋 93 중 docs 50 > fix 29.
 - FieldError 후속 (2026-09-03): 5 라운드. 결함은 round 3 (`3ba137b1a`) 종결, round 4·5 (`4c4fc41f3` · `80e28940f`) 는 동작 변경 0. round 5 원복 (l) 이 판독 반례가 동작 무변경임을 실증.
 - 단서: 커버리지 지적을 채우다 실제 결함이 나온 경우도 있다 (R21 빈 상자 sweep 5 + live 전용 Table binding 누락). 그래서 §2 는 "무시" 가 아니라 "가설 + 반증 1건" 이다.
-- 메모리: `feedback-review-loop-coverage-findings-unbounded`.
+- 빠진 패턴 셋 · 첫 라운드 조사 범위: composition-patterns `reference/harness-incidents.md` §2.

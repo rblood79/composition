@@ -23,7 +23,8 @@ codex_instruction_checks() {
   if printf '%s\n' "$files" | grep -qE '^(scripts/codex/(validate-skills\.mjs|skills\.test\.mjs|skills-gate\.sh|validation-scope\.sh|route-prompt\.sh|agent-catalog-gate\.sh)$|\.codex/hooks\.json$|package\.json$|\.claude/rules/review-loop-closure\.md$|\.claude/skills/(review|review-adr)/SKILL\.md$|scripts/agent/adr-autorun\.sh$)'; then
     echo skills-test
   fi
-  if printf '%s\n' "$files" | grep -qE '^(scripts/(codex|agent)/|\.codex/(hooks/|tests/|hooks\.json$)|\.prettierignore$|package\.json$)'; then
+  # 스킬에 번들한 실행 스크립트 (`.claude/skills/<이름>/scripts/`) 의 테스트도 .codex/tests 에 있다
+  if printf '%s\n' "$files" | grep -qE '^(scripts/(codex|agent)/|\.claude/skills/[^/]+/scripts/|\.codex/(hooks/|tests/|hooks\.json$)|\.prettierignore$|package\.json$)'; then
     echo workflow-test
   fi
   return 0

@@ -2,6 +2,11 @@
 # SessionStart hook — CHANGELOG drift · MEMORY.md 비대화 · 인수인계 상태 경고 (상시 컨텍스트가 계산 못 하는 시점 신호만)
 set -euo pipefail
 
+# hook 입력 (source · session_id) — 터미널에서 직접 실행하면 stdin 이 tty 라 읽지 않는다
+HOOK_INPUT=""
+if [ ! -t 0 ]; then HOOK_INPUT=$(cat 2>/dev/null || true); fi
+hook_field() { printf '%s' "$HOOK_INPUT" | jq -r "$1 // empty" 2>/dev/null || true; }
+
 # CHANGELOG drift 자동 감시 (rules/changelog.md §2 명시 — 14일/100 commit 초과 시 catch-up 권고)
 drift_block=""
 CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
@@ -33,19 +38,20 @@ DRIFT_EOF
 fi
 
 # MEMORY.md 비대화 감시 (harness 가 인덱스 로드 시 ~24KB 초과분을 truncate → 뒷부분 항목 소실)
-#   임계 30KB 초과 시 세션 시작에 1회 경고. 비차단 — 압축 권고만.
+#   임계 22KB 초과 시 세션 시작에 1회 경고 (잘리기 전에 알린다 — 2026-12-15 전에는 30KB 라 잘린 뒤에야 떴다).
+#   비차단 — 압축 권고만.
 memory_block=""
 # 프로젝트 경로에서 memory 폴더 이름을 만든다 (경로의 / 를 - 로) — 다른 checkout · worktree 에서도 맞는다
 MEMORY_PATH="$HOME/.claude/projects/$(printf '%s' "$CLAUDE_PROJECT_DIR" | tr '/' '-')/memory/MEMORY.md"
 if [ -f "$MEMORY_PATH" ]; then
   mem_bytes=$(wc -c < "$MEMORY_PATH" 2>/dev/null | tr -d ' ' || echo 0)
-  if [ "$mem_bytes" -gt 30000 ]; then
+  if [ "$mem_bytes" -gt 22000 ]; then
     mem_kb=$(( mem_bytes / 1024 ))
     memory_block=$(cat <<MEMORY_EOF
 
 ## ⚠️ MEMORY.md 비대화 감지
 
-- 현재 크기: ${mem_kb}KB (임계 30KB 초과) — harness 인덱스 로드 한도(~24KB) 넘으면 뒷부분 항목 truncate
+- 현재 크기: ${mem_kb}KB (임계 22KB 초과) — harness 인덱스 로드 한도(~24KB) 넘으면 뒷부분 항목 truncate
 - 권고: 항목당 \`[제목](파일) — 한 줄 hook\` 형태 유지 (상세는 topic .md 본문에). 한 줄 200자 이내
 - 절차: 비대 줄은 hook 만 남기고 압축(정보는 topic 파일에 보존), stale/완료 entry 는 archive 포인터로 통합
 MEMORY_EOF
@@ -58,7 +64,9 @@ fi
 handoff_block=""
 HANDOFF_CHECK="$(cd "$(dirname "$0")/../.." && pwd)/scripts/agent/handoff-check.sh"
 if [ -f "$HANDOFF_CHECK" ]; then
-  handoff_lines=$(bash "$HANDOFF_CHECK" "$CLAUDE_PROJECT_DIR" 2>/dev/null || true)
+  handoff_startup=0; [ "$(hook_field .source)" = startup ] && handoff_startup=1
+  handoff_lines=$(HANDOFF_STARTUP="$handoff_startup" HANDOFF_SESSION_ID="$(hook_field .session_id)" \
+    bash "$HANDOFF_CHECK" "$CLAUDE_PROJECT_DIR" 2>/dev/null || true)
   if [ -n "$handoff_lines" ]; then
     handoff_block=$(cat <<HANDOFF_EOF
 
