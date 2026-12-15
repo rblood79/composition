@@ -1,6 +1,6 @@
 # ADR-345 breakdown — 디자인 시스템 한 벌
 
-> 본문: [ADR-345](../345-design-system-set-d3-values-and-shape.md). 이 문서는 구현 상세 · 실측 · 조사의 정본이다.
+> 본문: [ADR-345](../completed/345-design-system-set-d3-values-and-shape.md). 이 문서는 구현 상세 · 실측 · 조사의 정본이다.
 
 ## 1. 선행 ADR 과의 관계 (4 질문)
 
@@ -690,6 +690,21 @@ G2 의 후보 한 벌은 Phase 2 에 내장 두 번째 한 벌이 없으므로 *
 - **판독 M-1 (독립 reviewer 1회 — 코드 추적, 실행 재현 없음)**: 후보를 준비하는 동안 전역 등록소가 아직 쓰지 않은 후보를 그 id 의 한 벌로 가리켜, 그 사이 프로젝트 항목을 쓰는 다른 step (페이지 추가 · 테마 편집 · Undo) 이 `DesignSystemNotPreparedError` 로 되돌려지고, Undo 가 끼면 옛 내용이 되살아날 수 있던 것. 수리: 후보는 `prepareCandidateDesignSystem` (hydrate + 준비, **등록 없음**) 으로 등록소 밖에서 준비하고 문서에 쓰는 step 의 동기화가 등록한다 · 쓰기 직전 `entry.definition === 후보를 만든 때의 내용` 을 비교해 다르면 쓰지 않는다. 확인: 단위 2 (준비 중 등록소 불변 · 거절 후보는 등록 안 됨) + 원복 RED + browser G4 5 재실행 + live (패널 편집 50 → Undo 40 → Redo 50, 콘솔 오류 0). 수리 검증은 실행자 (수리 diff 2 파일 · 단위 · 브라우저로 확인) — 닫힘은 실행자 선언.
 
 **live (Chrome · 시험 프로젝트 — 끝나고 대시보드 메뉴로 삭제)**: 「Add from shadcn/ui」 로 한 벌 하나가 History 한 단계로 생김 · Style 선택에 나타남 · 고르면 Canvas Button M / S = 36 / 32 = Preview DOM 36 / 32 · 값 편집 · Undo · Redo · 삭제 (기본으로, 묶음 시트 사라짐) · 삭제 Undo (36 · 시트 복귀) · 다시 열기 (문서에서 한 벌 복원) · 에이전트 `designSystem.import` (확인 창 → 실행 → 한 단계 · Undo 가능) · 「미리보기」 로 연 Publish 탭이 같은 한 벌 (Button M 36 · radius 8 · 묶음 시트 약 1.1 MB · 정적 시트 꺼짐). 수리 뒤 재확인: 값 편집 → Undo → Redo 일관 (문서 · 화면).
+
+**G5 (2026-12-15)** — production harness dist (`perf:build-dist`, HEAD `2fdb914650`) · headless Chrome · DPR 1 · `visibilityState` visible · 합성 600 노드 (규모 전용) · 20 테마 전환 · 조건마다 새 context 3개 · CPU 1× / 4×. 하니스는 G0 측정 2 와 같다 (`m2-theme-switch.mjs` 에서 복사 — 두 arm: 테마 전환 대조군 · 한 벌 전환 = 테마가 `spectrum2` · `shadcn` · 저장한 사본 `shadcn-copy` 를 돌아가며 가리킴, 둘 다 준비한 뒤). 결과 (라운드 3 개 범위, ms):
+
+| 조건       | 지표                 | 테마 전환 | 한 벌 전환 | 비 (대략) |
+| ---------- | -------------------- | --------: | ---------: | --------: |
+| 1× 첫 전환 | `setActiveTheme` p50 | 11.7–12.5 |  13.8–14.0 |      1.15 |
+| 1× 첫 전환 | render span p95      | 17.1–18.6 |  18.8–19.3 |       1.1 |
+| 1× 편집 뒤 | render span p95      | 15.1–16.1 |  15.0–16.3 |       1.0 |
+| 4× 첫 전환 | `setActiveTheme` p50 | 47.2–48.7 |  55.1–55.8 |      1.15 |
+| 4× 첫 전환 | render span p95      | 68.3–74.3 |  77.8–78.9 |       1.1 |
+| 4× 편집 뒤 | render span p95      | 57.5–59.3 |  62.7–66.2 |       1.1 |
+
+한 벌 전환은 테마 전환의 1.0 ~ 1.2 배 — 기준 2 배를 넘지 않는다 (Q3 대조군 = 같은 하니스 · 같은 조건의 테마 전환, Q2 불리 입력 = 한 벌이 매번 바뀌는 전환 · 편집 직후). p99 도 같은 모양 (4× 첫 전환 render p99 78.7–80.4 대 74.9–77.7). 오류 · 리소스 실패 0. 샘플 `preset.designSystem` 이 `undefined · shadcn · shadcn-copy` 순으로 돌았다 (한 벌 arm 이 실제로 바꿨다). 한계: 이 전환은 `setActiveTheme` 명령 시간 + 렌더러 render span 이고 GPU 스캔아웃은 아니다. 두 arm 모두 `theme-ladders-pending` 경고가 있다 (하니스에서 사다리를 아직 안 읽은 상태 — 같은 조건). 초기 로드 `composition:builder.boot.workspace` 1× 268–277 ms · 4× 879–895 ms (기본 한 벌 — 생성기 · 한 벌 정의 import 없음). 산출물 `.agent/runs/adr345-phase4/` (로컬 전용).
+
+**perf ratchet (G5 앞 조건)** — HEAD 에서 `pnpm gate:perf-ratchet` 는 block (등급 A 16): `graph.ts` `ownerOf` 2910 → 3345 · `getEntry` 6278 → 6531 (select 시드) · pan 프레임 179 → 180 · skia flush · overlay 150 대 안팎. 같은 게이트를 Phase 3 커밋 `56e700ead5` 의 worktree 에서 돌린 결과와 키 · 값이 같다 (한 키 쌍만 152 대 153 — 프레임 수 한 칸) — Phase 4 가 올린 것이 아니고, Phase 1 기록의 「HEAD 자체가 막힌다 (다른 세션 커밋)」 와 같은 목록이다. 이 게이트를 풀려면 그 커밋들의 몫으로 `--raise` · 수리가 필요하다 (이 ADR 범위 밖).
 
 **수용한 한계 · LOW deferred**
 

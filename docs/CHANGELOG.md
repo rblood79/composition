@@ -19,6 +19,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - 이미 입력해 둔 AI 키는 한 번 다시 입력해야 한다 — origin 없이 저장된 옛 값 (브라우저 저장 opt-in 포함) 은 어느 주소에도 붙지 않는다 (개발 단계 — 변환 코드 없음). endpoint 주소를 바꾸면 설정 패널이 「키를 다시 입력」 안내를 보인다.
 - `byokKeyStore` 의 `setByokKey` · `getByokKey` 가 origin 을 필수 인자로 받는다 (`keyOrigin(baseUrl)`).
 
+## [ADR-345 Implemented — 디자인 시스템 한 벌] - 2026-12-15
+
+### Added
+
+- **디자인 시스템 한 벌 (ADR-345, Implemented)**: 테마가 기본 Spectrum 2 외의 한 벌 (토큰 표 + type 단위 rule) 을 가리키면 크기 · 모서리 · 여백 · 테두리가 그 한 벌 값으로 바뀌고 Canvas · Preview · Publish 가 같은 모양이다. 내장 shadcn/ui, 프로젝트에 저장하는 한 벌 (패널 편집 · JSON 가져오기 · 에이전트 명령), 다른 디자인 시스템을 같은 형식으로 옮기는 skill `design-system` 이 들어왔다. 색은 테마의 accent · tone, DOM 구조 (D1) 와 prop 이름 (D2) 은 그대로다. 생성기는 Preview · Publish 번들에 없고, 기본 한 벌만 쓰는 프로젝트는 처음 로드 비용이 늘지 않는다.
+  - 한 벌 전환의 비용은 같은 문서 · 조건의 테마 전환의 1.0 ~ 1.2 배 (600 노드 · CPU 4× 에서 render p95 78 대 68 ~ 74 ms).
+  - 단계별 변경은 위 Phase 1 ~ 4 항목, 설계 · 근거는 [ADR-345](adr/completed/345-design-system-set-d3-values-and-shape.md).
+
 ## [ADR-345 Phase 4 닫힘 — 프로젝트에 저장되는 디자인 시스템 한 벌] - 2026-12-15
 
 ### Added

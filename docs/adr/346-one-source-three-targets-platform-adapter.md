@@ -9,7 +9,7 @@ Proposed — 2026-12-13
 > 2026-12-15 리뷰 h2 (폴더 가져오기 거절 뒤 덮어쓰기)와 h5 (AI 키의 origin 결속 · redirect 차단)는 현재 웹 코드에서도 재현돼 이 ADR 착수와 분리해 먼저 수리했다 ([CHANGELOG](../CHANGELOG.md)). 이 ADR에는 h1 (폴더 소유 루트 · 배타 쓰기), endpoint 비밀의 승인 기록, desktop main 대행, `reopen` 로드 완료 대기가 남는다.
 
 - 사용자 요청: /create-adr (2026-12-13)
-- 번호: 작성 때는 345 였다. 같은 시기 다른 세션의 [ADR-345](345-design-system-set-d3-values-and-shape.md) (디자인 시스템 한 벌) 가 먼저 main 에 올라 2026-12-14 에 346 으로 옮겼다 — 내용은 그대로이고 코드 인용만 HEAD `7c51b25` 로 다시 맞췄다.
+- 번호: 작성 때는 345 였다. 같은 시기 다른 세션의 [ADR-345](completed/345-design-system-set-d3-values-and-shape.md) (디자인 시스템 한 벌) 가 먼저 main 에 올라 2026-12-14 에 346 으로 옮겼다 — 내용은 그대로이고 코드 인용만 HEAD `7c51b25` 로 다시 맞췄다.
 - 방향을 정한 사용자 원문 — 「현재 최신 리포지토리 기준으로 standalone버전도 병행 가능 한지 분석해줘」 (2026-09-23), 「web브라우저 버전과 electron버전 같이 하나의 소스코드로 사용가능한가」, 「chrome 확장프로그램도 가능 할까」, 「모두 one source로 관리가 가능 한것이지」 (2026-12-13)
 - 사용자가 이미 답한 확인
   - 범위 — 「세 형태 전부 1개 ADR」 (AskUserQuestion 2026-12-13): platform 어댑터 · 빌드 대상이 base Phase, Chrome 확장 · Electron 이 같은 ADR 의 응용 Phase.
@@ -46,7 +46,7 @@ composition 은 서버 없이 도는 local-first 빌더이고 지금 배포 형�
 
 ### SSOT 3-Domain 판정
 
-배포 · 실행 환경 결정이며 D1 (DOM/접근성) · D2 (Props/API) · D3 (시각 스타일) 의 소속을 바꾸지 않는다. D3 와 닿는 조건 하나: 세 형태가 Chromium에서 같은 렌더링 코드를 사용하므로 Canvas ↔ Preview 대칭 검증 (`apps/builder/tests/parity/` · `tests/adr248-g3/`) 이 그대로 유효해야 한다 — 형태별 시각 분기를 만들지 않는다. [ADR-345](345-design-system-set-d3-values-and-shape.md) 의 디자인 시스템 한 벌도 세 형태가 같은 것을 싣는다 (한 벌의 정본은 저장형 JSON 데이터라 HC6 의 원격 코드 금지와 닿지 않는다).
+배포 · 실행 환경 결정이며 D1 (DOM/접근성) · D2 (Props/API) · D3 (시각 스타일) 의 소속을 바꾸지 않는다. D3 와 닿는 조건 하나: 세 형태가 Chromium에서 같은 렌더링 코드를 사용하므로 Canvas ↔ Preview 대칭 검증 (`apps/builder/tests/parity/` · `tests/adr248-g3/`) 이 그대로 유효해야 한다 — 형태별 시각 분기를 만들지 않는다. [ADR-345](completed/345-design-system-set-d3-values-and-shape.md) 의 디자인 시스템 한 벌도 세 형태가 같은 것을 싣는다 (한 벌의 정본은 저장형 JSON 데이터라 HC6 의 원격 코드 금지와 닿지 않는다).
 
 ### Hard constraints
 
