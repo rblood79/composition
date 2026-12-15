@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
 import { validateDesignSystem } from "../validate";
 import type { ConditionalValue } from "../../rule/conditionTree";
-import { CATALOG_SHADOW_CONDITION_INPUTS } from "../conditionConsumers";
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -37,23 +35,6 @@ function issues(
 }
 
 describe("ADR-345 state trees require a consumer for their property and branch", () => {
-  it("keeps the shadow allowance equal to the actual Canvas evaluator inputs", () => {
-    const source = readFileSync(
-      new URL("../../runtime/rulePaint.ts", import.meta.url),
-      "utf8",
-    );
-    const body = source
-      .split("export function catalogStateBoxShadow(")[1]!
-      .split("\n}")[0]!;
-    const inputs = body
-      .split("evaluateConditionTree(tree, {")[1]!
-      .split("\n  });")[0]!;
-    const keys = [...inputs.matchAll(/^    ([A-Za-z]+):/gm)].map(
-      (match) => match[1],
-    );
-    expect([...CATALOG_SHADOW_CONDITION_INPUTS].sort()).toEqual(keys.sort());
-  });
-
   it.each([
     ["borderRadius", { isDisabled: 0 }],
     ["borderRadius", { default: 0 }],

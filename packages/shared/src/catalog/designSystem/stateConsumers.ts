@@ -4,6 +4,10 @@
  * press transforms). Changing only the CSS copy would split the two consumers.
  */
 import { tokenToCSSVar, type TokenRef } from "@composition/rendering";
+import {
+  CATALOG_OUTLINE_CONDITION_INPUTS,
+  catalogToggleIndicatorSelector,
+} from "../runtime/rulePaint";
 
 type RecordValue = Readonly<Record<string, unknown>>;
 const record = (value: unknown): RecordValue =>
@@ -17,8 +21,8 @@ export const atStateRoute = (
 
 function togglePaintSources(type: string) {
   if (!["Checkbox", "Radio", "Switch"].includes(type)) return [];
+  const indicator = catalogToggleIndicatorSelector(type);
   const root = `& .react-aria-${type}Button%`;
-  const indicator = `${root} ${type === "Checkbox" ? ".checkbox" : ".indicator"}`;
   return [
     {
       path: `partStateStyles.${indicator}.background`,
@@ -116,11 +120,11 @@ export function stateValueIsConsumed(
   const outlineTarget = root
     ? !toggle
     : path.startsWith(
-        `partStateStyles.& .react-aria-${type}Button% ${type === "Checkbox" ? ".checkbox" : ".indicator"}.`,
+        `partStateStyles.${catalogToggleIndicatorSelector(type)}.`,
       );
   if (outlineTarget && ["outline", "outlineOffset"].includes(property))
     return (
-      only(route, ["isFocusVisible", "isSearchFieldPart", "staticColor"]) &&
+      only(route, CATALOG_OUTLINE_CONDITION_INPUTS) &&
       // catalogStateOutline resolves the focus-width variable, then reads only a px solid stroke.
       // `none` (and a removed branch) produces no outline in either consumer.
       (property !== "outline" ||
@@ -190,10 +194,10 @@ export function stateValueIsConsumed(
   if (
     (type === "Checkbox" &&
       path ===
-        "partStateStyles.& .react-aria-CheckboxButton% .checkbox.--checkmark-color") ||
+        `partStateStyles.${catalogToggleIndicatorSelector("Checkbox")}.--checkmark-color`) ||
     (type === "Switch" &&
       path ===
-        "partStateStyles.& .react-aria-SwitchButton% .indicator::before.background")
+        `partStateStyles.${catalogToggleIndicatorSelector("Switch", { beforeGlyph: true })}.background`)
   )
     return only(route, [
       "isSelected",

@@ -7,6 +7,7 @@
  * `inPopover` though both are `DOM_CONDITIONS` (`resolvers/paintConditions.ts`).
  */
 import type { ComponentRule } from "../../types/catalog-style.types";
+import { CATALOG_SHADOW_CONDITION_INPUTS } from "../runtime/rulePaint";
 import {
   atStateRoute,
   stateDerivedValueMatches,
@@ -167,17 +168,10 @@ function conditionTrees(
  * `catalogStateBoxShadow` is the general state-tree consumer. Root shadows and the owner-part
  * selector read by `catalogOwnerPartShadowTree` can add only the inputs it actually supplies.
  */
-export const CATALOG_SHADOW_CONDITION_INPUTS: readonly string[] = [
-  "variant",
-  "isSelected",
-  "isDisabled",
-  "isQuiet",
-  "isInvalid",
-  "isHovered",
-  "isPressed",
-  "isFocusVisible",
-];
-const SHADOW_INPUTS = new Set(CATALOG_SHADOW_CONDITION_INPUTS);
+export { CATALOG_SHADOW_CONDITION_INPUTS };
+const SHADOW_INPUTS: ReadonlySet<string> = new Set(
+  CATALOG_SHADOW_CONDITION_INPUTS,
+);
 
 function stateLeafRoutes(tree: unknown, route: string[] = []): string[][] {
   if (!isConditionNode(tree)) return [route];

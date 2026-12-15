@@ -420,14 +420,26 @@ export function catalogContainerOutline(rule: Readonly<ComponentRule>) {
     : undefined;
 }
 
+/**
+ * A toggle's indicator box in its `partStateStyles` (`& .react-aria-<Type>Button% <part>`) — the one
+ * spelling the Canvas readers here and the design system set's state checks share.
+ */
+export function catalogToggleIndicatorSelector(
+  type: string,
+  options: { beforeGlyph?: boolean } = {},
+): string {
+  const part = type === "Checkbox" ? ".checkbox" : ".indicator";
+  return `& .react-aria-${type}Button% ${part}${options.beforeGlyph ? "::before" : ""}`;
+}
+
 /** Toggle 부품의 내용색도 생성 CSS와 같은 상태 트리에서 읽는다. */
 export function catalogToggleContentColor(input: CatalogRuleShapeInput) {
   const selector =
-    input.type === "Checkbox"
-      ? "& .react-aria-CheckboxButton% .checkbox"
-      : input.type === "Switch"
-        ? "& .react-aria-SwitchButton% .indicator::before"
-        : undefined;
+    input.type === "Checkbox" || input.type === "Switch"
+      ? catalogToggleIndicatorSelector(input.type, {
+          beforeGlyph: input.type === "Switch",
+        })
+      : undefined;
   if (!selector) return undefined;
   const { props } = catalogRulePaint(input);
   const styles = input.rule.partStateStyles?.[selector];
@@ -466,9 +478,29 @@ export function catalogStateBoxShadow(
     isHovered: input.state === "hover" || input.state === "selectedHover",
     isPressed: input.state === "pressed" || input.state === "selectedPressed",
     isFocusVisible: input.state === "focusVisible",
-  });
+  } satisfies Record<
+    (typeof CATALOG_SHADOW_CONDITION_INPUTS)[number],
+    unknown
+  >);
   return value === undefined ? undefined : String(value);
 }
+
+/**
+ * The conditions `catalogStateBoxShadow` evaluates a state tree with — the design system set's
+ * state checks (`designSystem/conditionConsumers.ts`) read this list. The `satisfies` above refuses
+ * both a key the list lacks and a listed key the evaluator does not set (the compiler holds the two
+ * equal — no source scraping).
+ */
+export const CATALOG_SHADOW_CONDITION_INPUTS = [
+  "variant",
+  "isSelected",
+  "isDisabled",
+  "isQuiet",
+  "isInvalid",
+  "isHovered",
+  "isPressed",
+  "isFocusVisible",
+] as const;
 
 /**
  * ADR-303 (리뷰 round 3 m1) — the state shadow an owner's rule gives a descendant part: the
@@ -506,6 +538,13 @@ export function catalogOwnerPartShadowTypes(
   return types;
 }
 
+/** The conditions `catalogStateOutline` evaluates a state tree's outline with. */
+export const CATALOG_OUTLINE_CONDITION_INPUTS = [
+  "isFocusVisible",
+  "isSearchFieldPart",
+  "staticColor",
+] as const;
+
 /** 상태 트리의 outline을 Canvas도 같은 조건과 설치된 focus 변수로 해석한다. */
 export function catalogStateOutline(input: CatalogRuleShapeInput) {
   const conditions = {
@@ -516,13 +555,13 @@ export function catalogStateOutline(input: CatalogRuleShapeInput) {
         input.node.props.staticColor ??
         "auto",
     ),
-  };
-  const part = input.type === "Checkbox" ? ".checkbox" : ".indicator";
+  } satisfies Record<
+    (typeof CATALOG_OUTLINE_CONDITION_INPUTS)[number],
+    unknown
+  >;
   const styles =
     input.rule.structure?.archetype === "toggle-indicator"
-      ? input.rule.partStateStyles?.[
-          `& .react-aria-${input.type}Button% ${part}`
-        ]
+      ? input.rule.partStateStyles?.[catalogToggleIndicatorSelector(input.type)]
       : input.rule.structure?.stateStyles;
   const resolveFocus = (value: unknown) =>
     String(value ?? "").replace(
