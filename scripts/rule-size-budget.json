@@ -3,7 +3,7 @@
   "defaultBytes": 24000,
   "matchedSum": {
     "roots": ["apps", "packages"],
-    "bytes": 161077
+    "bytes": 161058
   },
   "files": {
     ".claude/rules/canvas-rendering.md": 24115,

@@ -2,7 +2,6 @@
 description: Style SSOT — catalog typed field 저장 모델 (shorthand 분해 · gap 축) · 체크리스트 · 금지 패턴 (ADR-909 → ADR-248 catalog runtime)
 paths:
   - "apps/builder/src/builder/panels/styles/**"
-  - "apps/builder/src/builder/panels/properties/**"
   - "apps/builder/src/builder/panels/design/**"
   - "apps/builder/src/builder/components/property/**"
   - "apps/builder/src/builder/catalogRuntime/styleFields.ts"

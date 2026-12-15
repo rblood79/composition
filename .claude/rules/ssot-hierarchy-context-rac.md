@@ -1,7 +1,6 @@
 ---
 description: ssot-hierarchy-context.md §9 사례 — RAC Group ↔ canonical frame (frame 의 HTML 요소) · Select 다중 선택
 paths:
-  - "docs/adr/**"
   - "packages/shared/src/catalog/document/**"
   - "packages/shared/src/catalog/runtime/**"
   - "packages/shared/src/catalog/bindings/**"

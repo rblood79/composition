@@ -1,7 +1,6 @@
 ---
 description: ssot-hierarchy-context.md §9 사례 — 생성 CSS (Publish layer 밖 선택자 · 생성기가 버린 rule 값 · archetype 중립 상자)
 paths:
-  - "docs/adr/**"
   - "packages/rendering/src/renderers/*.ts*"
   - "packages/rendering/scripts/**"
   - "packages/shared/src/catalog/generated/**"

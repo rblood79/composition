@@ -19,7 +19,7 @@ paths:
 
 > 상시 로드 비용을 줄이려고 정본에서 옮겼다. 원문 그대로 — 정본의 §4 · §7 은 여기를 가리킨다.
 
-> **사례 분할 (2026-12-15)** — 사례는 그 코드 파일을 읽을 때 자동 로드된다 (ADR 문서에서는 모두 로드).
+> **사례 분할 (2026-12-15)** — 사례는 그 코드 파일을 읽을 때 자동 로드된다 (ADR 문서에는 이 파일만 붙는다 — 사례가 필요하면 링크를 연다).
 >
 > - D3 — 사고 기록 · 생성 CSS archetype 미지정 = 중립 상자 → [ssot-hierarchy-context-css.md](ssot-hierarchy-context-css.md)
 > - D1 ↔ D3 분리 사례 — RAC Group ↔ canonical frame · Select 다중 선택 Why → [ssot-hierarchy-context-rac.md](ssot-hierarchy-context-rac.md)
