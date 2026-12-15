@@ -1,8 +1,8 @@
 import "fake-indexeddb/auto";
+import { panelTokenUse } from "../panelTokens";
 import { beforeAll, describe, expect, it } from "vitest";
 import { preloadChartFamilies } from "./support/chartFamilies";
-import { CHART_DESCRIPTORS } from "@composition/rendering";
-import { resolveToken } from "@composition/rendering";
+import { CHART_DESCRIPTORS, tokenToCSSVar } from "@composition/rendering";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -370,7 +370,9 @@ describe("ADR-248 4e library origin view", () => {
     expect(themeNode("colors/accent/sample").visual).toMatchObject({
       backgroundColor: {
         kind: "set",
-        value: resolveToken("{color.accent}", "light"),
+        // The `{color.accent}` token, not the hex it resolves to — the page is stored, so the swatch
+        // follows the theme when its accent changes (user 2026-12-15).
+        value: panelTokenUse(tokenToCSSVar("{color.accent}")),
       },
     });
     // A swatch is a 24 × 24 cell over its name alone — no hex line (user 2026-11-27 「견본 격자,

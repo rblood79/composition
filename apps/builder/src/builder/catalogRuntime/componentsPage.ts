@@ -1,4 +1,8 @@
-import { lightColors, resolveToken } from "@composition/rendering";
+import {
+  lightColors,
+  tokenToCSSVar,
+  type TokenRef,
+} from "@composition/rendering";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import { originForksOf } from "../../../../../packages/shared/src/catalog/document/originFork";
 import {
@@ -654,8 +658,12 @@ function pageKit(
   cardWidth: "100%" | "fit-content" = "fit-content",
 ) {
   const library = graph.library;
-  // The page's own colors are the theme's (read in the workspace's color mode).
-  const color = (name: string) => String(resolveToken(`{color.${name}}`, mode));
+  // The page's own colors are the theme's, kept as token refs — the page is stored in the document
+  // the first time it opens, so a resolved hex would freeze the theme it was made under (user
+  // 2026-12-15 「accent 를 바꿔도 Colors 에 반영이 안된다」).
+  // The value is the token's CSS variable (`tokenToCSSVar` — the panel's form, which
+  // `catalogStyleWrites` stores as the `{color.*}` token; hand-written `{color.x}` text is a literal).
+  const color = (name: string) => tokenToCSSVar(`{color.${name}}` as TokenRef);
   const MUTED_COLOR = color("neutral-subdued");
   const entries = new Map<NodeId, () => NodeEntry>();
   const fixed = (entry: NodeEntry) => {
