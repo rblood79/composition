@@ -138,6 +138,7 @@ function readSourceRows(
  * row 데이터 출처. ListBox/GridList/Table 공통.
  */
 export type CollectionDataSource = {
+  actions?: readonly import("./businessAction").BusinessAction[];
   status?: "idle" | "loading" | "success" | "error";
   error?: string | null;
   id?: string;
@@ -536,7 +537,12 @@ export function toItemProjectionRow(
 export interface CollectionTreeRow {
   row: CollectionProjectionRow;
   children: CollectionTreeRow[];
+  /** This row belongs to a component whose parent chain contains a cycle. */
+  cyclic?: true;
 }
+export type CollectionTreeRows = CollectionTreeRow[] & {
+  readonly cycles?: readonly (readonly string[])[];
+};
 
 /**
  * Flat adjacency-list rows → tree rows for both the catalog projector and the direct Tree wrapper.
@@ -545,7 +551,7 @@ export interface CollectionTreeRow {
 export function parentRowsToTree(
   rows: readonly CollectionProjectionRow[],
   parentField: string,
-): CollectionTreeRow[] {
+): CollectionTreeRows {
   const nodes: CollectionTreeRow[] = rows.map((row) => ({ row, children: [] }));
   const counts = new Map<string, number>();
   for (const row of rows)
@@ -563,10 +569,11 @@ export function parentRowsToTree(
     const key = String(value);
     if (!key) continue;
     const parent = byKey.get(key);
-    if (parent && parent !== node) parentOf.set(node, parent);
+    if (parent) parentOf.set(node, parent);
   }
 
   // Break one edge per cycle. Walk parent chains iteratively so deep trees stay stack-safe.
+  const cycles: string[][] = [];
   const settled = new Set<CollectionTreeRow>();
   for (const node of nodes) {
     if (settled.has(node)) continue;
@@ -578,7 +585,18 @@ export function parentRowsToTree(
       path.push(current);
       current = parentOf.get(current);
     }
-    if (current && position.has(current)) parentOf.delete(current);
+    if (current && position.has(current)) {
+      const cycle = path.slice(position.get(current)!);
+      cycles.push([...cycle, current].map((node) => node.row.itemKey));
+      path.forEach((node) => {
+        node.cyclic = true;
+      });
+      parentOf.delete(current);
+    } else if (current?.cyclic) {
+      path.forEach((node) => {
+        node.cyclic = true;
+      });
+    }
     path.forEach((item) => settled.add(item));
   }
 
@@ -588,7 +606,7 @@ export function parentRowsToTree(
     if (parent) parent.children.push(node);
     else roots.push(node);
   }
-  return roots;
+  return cycles.length ? Object.assign(roots, { cycles }) : roots;
 }
 
 /**

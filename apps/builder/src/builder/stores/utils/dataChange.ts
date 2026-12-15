@@ -751,6 +751,7 @@ function reduceOne(
         ...(op.keyField !== undefined ? { keyField: op.keyField } : {}),
         ...(op.titleField !== undefined ? { titleField: op.titleField } : {}),
         ...(op.periods !== undefined ? { periods: op.periods } : {}),
+        ...(op.actions !== undefined ? { actions: op.actions } : {}),
         created_at: stamp,
         updated_at: stamp,
       }).collection;
@@ -780,6 +781,9 @@ function reduceOne(
         ...(existing.description !== undefined
           ? { description: existing.description }
           : {}),
+        ...(existing.actions !== undefined
+          ? { actions: existing.actions }
+          : {}),
         schema: existing.schema,
         rows: existing.mockData,
         source: existing.useMockData ? "manual" : "api",
@@ -804,6 +808,7 @@ function reduceOne(
         keyField?: string | null;
         titleField?: string | null;
         periods?: CollectionPeriod[] | null;
+        actions?: DataTable["actions"] | null;
       } = {};
       if (op.patch.name !== undefined) {
         prev.name = existing.name;
@@ -823,6 +828,11 @@ function reduceOne(
         prev.titleField = existing.titleField ?? null;
         if (op.patch.titleField === null) delete next.titleField;
         else next.titleField = op.patch.titleField;
+      }
+      if (op.patch.actions !== undefined) {
+        prev.actions = existing.actions ?? null;
+        if (op.patch.actions === null) delete next.actions;
+        else next.actions = op.patch.actions;
       }
       if (op.patch.periods !== undefined) {
         prev.periods = existing.periods ?? null;

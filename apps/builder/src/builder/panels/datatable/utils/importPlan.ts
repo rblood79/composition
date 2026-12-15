@@ -8,11 +8,15 @@
  * (열 타입과 다르면 셈만), 글자 원본 (CSV · 탭) 은 대상 열 타입으로 읽는다. 실패는 null. 순수 함수.
  */
 import type { DataOp } from "@composition/shared";
-import type { DataField, DataFieldType } from "../../../../types/builder/data.types";
+import type {
+  DataField,
+  DataFieldType,
+} from "../../../../types/builder/data.types";
 import type {
   IntakeReport,
   IntakeSource,
 } from "../../../../../../../packages/shared/src/collections/intake/normalizeRows";
+import type { ImportSuggestion } from "./importSuggestions";
 import { detectColumns } from "./columnDetector";
 import { intakeRows } from "./intakeRows";
 
@@ -20,6 +24,7 @@ export type ImportColumnAction = "existing" | "new" | "ignore";
 
 export interface ImportColumn {
   sourceKey: string;
+  fieldId?: string;
   action: ImportColumnAction;
   targetKey: string;
   type: DataFieldType;
@@ -49,6 +54,7 @@ export function planImport(
     return existing
       ? {
           sourceKey: col.key,
+          fieldId: existing.id ?? existing.key,
           action: "existing",
           targetKey: existing.key,
           type: existing.type,
@@ -70,15 +76,29 @@ export interface ImportOpsOptions {
   mode: "replace" | "append";
   /** append 위치 (기본 = 끝, 호출자가 rowCount 전달) */
   at?: number;
+  suggestions?: readonly ImportSuggestion[];
 }
 
 export function importPlanToOps(
   plan: ImportPlan,
-  { collectionId, mode, at }: ImportOpsOptions,
+  { collectionId, mode, at, suggestions = [] }: ImportOpsOptions,
 ): DataOp[] {
   const active = plan.columns.filter((c) => c.action !== "ignore");
   const ops: DataOp[] = [];
   for (const col of active) {
+    const patch = Object.assign(
+      {},
+      ...suggestions
+        .filter((item) => item.sourceKey === col.sourceKey)
+        .map((item) => item.patch),
+    );
+    if (col.action === "existing" && col.fieldId && Object.keys(patch).length)
+      ops.push({
+        op: "update_field",
+        collectionId,
+        fieldId: col.fieldId,
+        patch,
+      });
     if (col.action === "new") {
       ops.push({
         op: "add_field",
@@ -86,6 +106,7 @@ export function importPlanToOps(
         field: {
           key: col.targetKey,
           type: col.type,
+          ...patch,
           ...(col.format ? { format: col.format } : {}),
         },
       });
@@ -99,7 +120,12 @@ export function importPlanToOps(
   if (mode === "replace") {
     ops.push({ op: "replace_rows", collectionId, rows });
   } else {
-    ops.push({ op: "insert_rows", collectionId, rows, ...(at !== undefined ? { at } : {}) });
+    ops.push({
+      op: "insert_rows",
+      collectionId,
+      rows,
+      ...(at !== undefined ? { at } : {}),
+    });
   }
   return ops;
 }

@@ -1365,6 +1365,7 @@ const catalog: TranslationKeys = {
     summaryEmit: "{when} → {name} 보내기",
     emitHint:
       "이 컴포넌트를 쓰는 화면에 값을 넘기려면 컴포넌트 속성에 이벤트를 만들고 「컴포넌트 이벤트 보내기」 를 쓴다",
+    actionInvokeCollectionAction: "공용 업무 동작 실행",
     actionCallEndpoint: "endpoint 호출",
     endpoint: "엔드포인트",
     endpointBody: "본문",
@@ -2671,6 +2672,8 @@ const catalog: TranslationKeys = {
     "rollup.from": "모을 행",
     "rollup.fn": "관련 행을 모으는 방식",
     "rollup.field": "값 필드",
+    "rollup.period": "유효 기간",
+    "rollup.validAt": "기준일에 유효한 행만",
     "rollup.validOnly": "현재 유효만",
     "rollup.fn.count": "개수",
     "rollup.fn.sum": "합계",
@@ -3159,6 +3162,11 @@ const catalog: TranslationKeys = {
     apiCorsWarning:
       "프로덕션에서는 브라우저 CORS 로 외부 호출이 막힐 수 있습니다 — 개발 프록시는 여기서만 동작합니다.",
     apiCurlPasted: "cURL 을 요청으로 채웠습니다.",
+    schemaNoSamples: "행 표본 없음",
+    importSuggestion: "데이터 의미 제안",
+    importSuggestionNone: "제안 적용 안 함",
+    importSuggestionOptions: "코드와 이름을 선택지로",
+    importSuggestionAudit: "감사 필드로",
     importTitle: "가져오기 미리보기",
     importRows: "{count}행",
     importColumn: "열",
@@ -4124,6 +4132,10 @@ const semanticLabels: Record<string, string> = {
   "properties.tableFillHandle": "채우기 손잡이",
   "properties.tableEditMarks": "편집 표시",
   "properties.tableStripedRows": "줄무늬 행",
+  "propertiesPanel.treeFilterScopeHint":
+    "연결한 보기의 결과를 기준으로 계층을 만듭니다. 표의 검색·열 필터는 이 계층을 유지하고 조건에 맞는 행만 합산합니다. 따라서 보기 조건과 표 필터는 합계 범위가 다를 수 있습니다.",
+  "propertiesPanel.treeCycleHint":
+    "상하 관계가 순환합니다. 연결을 수정할 때까지 맨 아래·맨 위 합계는 확인할 수 없습니다.",
   "properties.treeTotals": "합계 대상",
   "properties.treeTotalsLeaves": "맨 아래 단계만",
   "properties.treeTotalsTop": "맨 위 단계만",

@@ -83,6 +83,7 @@ export function codeViewDataOf(
           ...(field.limitPart ? { limitPart: field.limitPart } : {}),
         })),
         ...(table.periods?.length ? { periods: table.periods } : {}),
+        ...(table.actions?.length ? { actions: [...table.actions] } : {}),
         ...(table.titleField ? { titleField: table.titleField } : {}),
         ...(endpoint
           ? {

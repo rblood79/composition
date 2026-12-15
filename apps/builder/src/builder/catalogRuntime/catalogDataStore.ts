@@ -92,6 +92,7 @@ export function toCollectionEntry(
     ...(table.keyField !== undefined ? { keyField: table.keyField } : {}),
     ...(table.titleField !== undefined ? { titleField: table.titleField } : {}),
     ...(table.periods?.length ? { periods: table.periods } : {}),
+    ...(table.actions?.length ? { actions: [...table.actions] } : {}),
     ...(table.executionPolicy
       ? { executionPolicy: table.executionPolicy }
       : {}),

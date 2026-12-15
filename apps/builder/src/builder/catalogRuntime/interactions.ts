@@ -687,6 +687,7 @@ export function catalogReceivedEvents(
 }
 
 export interface CatalogCollectionOption {
+  actions?: readonly { id: string; name: string }[];
   id: DataCollectionId;
   name: string;
   /** Its schema fields (an `update` of one field names it — ADR-284 Phase 5). */
@@ -762,6 +763,19 @@ export function catalogDefaultAction(
     const variable = context.variables.find((option) => !option.readOnly);
     return variable
       ? catalogSetStateAction(variable, catalogStateOps(variable.type)[0]!)
+      : undefined;
+  }
+  if (choice === "invokeCollectionAction") {
+    const collection = context.collections?.find(
+      (item) => item.actions?.length,
+    );
+    return collection
+      ? {
+          opcode: "invokeCollectionAction",
+          collectionId: collection.id,
+          actionId: collection.actions![0]!.id,
+          value: "!event.formData",
+        }
       : undefined;
   }
   if (choice === "callEndpoint") {

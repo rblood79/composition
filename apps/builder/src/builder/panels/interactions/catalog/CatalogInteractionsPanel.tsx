@@ -216,6 +216,7 @@ function CatalogRules({
       collections: [...collections.values()].map((collection) => ({
         id: `data:collection:${collection.id}` as const,
         name: collection.name,
+        actions: collection.actions,
         fields: (collection.schema ?? []).flatMap((field) =>
           field.id ? [{ id: field.id, key: field.key }] : [],
         ),

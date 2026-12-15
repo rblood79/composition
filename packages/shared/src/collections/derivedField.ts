@@ -47,11 +47,13 @@ interface DefinitionCollection {
       readonly orderBy?: { readonly field: string };
       readonly where?: unknown;
       readonly period?: string;
+      readonly asOf?: string | { readonly field: string };
     };
     readonly formula?: unknown;
     readonly reference?: {
       readonly collectionId: string;
       readonly keyField: string;
+      readonly constraints?: { readonly noOverlap?: string };
     };
     readonly limit?: LimitLike;
     readonly limitPart?: { readonly of: string; readonly part: string };
@@ -110,9 +112,30 @@ export function derivedFieldProblem(
   const byId = new Map(collections.map((item) => [raw(item.id), item]));
   for (const parent of collections) {
     for (const field of parent.schema ?? []) {
+      const overlapPeriod = fieldReferenceOf(field)?.constraints?.noOverlap;
+      if (
+        overlapPeriod &&
+        !parent.periods?.some((period) => period.id === overlapPeriod)
+      )
+        return {
+          code: "RELATION_PERIOD_MISSING",
+          at: `${parent.id}.${field.key}.reference.constraints.noOverlap`,
+        };
       const rollup = field.rollup;
       if (!rollup) continue;
       const at = `${parent.id}.${field.key}.rollup`;
+      if (
+        typeof rollup.asOf === "object" &&
+        !parent.schema?.some(
+          (candidate) =>
+            raw(candidate.id ?? candidate.key) ===
+              raw((rollup.asOf as { field: string }).field) &&
+            candidate.type === "date" &&
+            !candidate.rollup &&
+            !candidate.limitPart,
+        )
+      )
+        return { code: "ROLLUP_ASOF_FIELD", at };
       const child = byId.get(raw(rollup.from.collectionId));
       if (!child) return { code: "ROLLUP_TARGET_MISSING", at };
       const ref = child.schema?.find(
@@ -341,6 +364,18 @@ function limitAndGraphProblem(
       const rollup = field.rollup;
       if (!rollup) continue;
       const at = `${parent.id}.${field.key}.rollup`;
+      if (
+        typeof rollup.asOf === "object" &&
+        !parent.schema?.some(
+          (candidate) =>
+            raw(candidate.id ?? candidate.key) ===
+              raw((rollup.asOf as { field: string }).field) &&
+            candidate.type === "date" &&
+            !candidate.rollup &&
+            !candidate.limitPart,
+        )
+      )
+        return { code: "ROLLUP_ASOF_FIELD", at };
       const child = rollup.from.collectionId;
       const roles: [string, string | undefined][] = [
         ["field", rollup.field],

@@ -41,9 +41,7 @@ export function catalogAggregateValue(
 ): unknown {
   const { field, fields, fn } = spec;
   if (!field || !fields) return viewAggregateOf(fn, cellsOf, rowCount);
-  const unitState = unitFieldOf(field, fields)
-    ? unitStateOf(field, fields, recordsOf())
-    : undefined;
+  const unitState = unitStateOf(field, fields, recordsOf());
   const refusal = fieldAggregateRefusal(field, fn, unitState);
   if (refusal) return FIELD_AGGREGATE_REFUSAL_TEXT[refusal];
   // (Only a least / most can order by choices — the others need no cells here.)

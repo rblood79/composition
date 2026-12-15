@@ -210,6 +210,12 @@ export interface EmitAction {
 }
 
 export type InteractionAction =
+  | {
+      kind: "invokeCollectionAction";
+      collectionId: string;
+      actionId: string;
+      value?: unknown;
+    }
   | NavigateAction
   | EmitAction
   | ToastAction

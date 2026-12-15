@@ -21,6 +21,8 @@ import {
   type ImportColumnAction,
 } from "../utils/importPlan";
 import "./ImportPreview.css";
+import { useDataStore } from "../../../stores/data";
+import { importSuggestions } from "../utils/importSuggestions";
 
 export interface ImportPreviewProps {
   rows: Record<string, unknown>[];
@@ -70,6 +72,18 @@ export function ImportPreview({
       .join(" · ");
   const [mode, setMode] = useState<"replace" | "append">("replace");
   const [busy, setBusy] = useState(false);
+  const collections = useDataStore((state) => state.collections);
+  const suggestions = useMemo(
+    () =>
+      importSuggestions(
+        base,
+        [...collections.values()].filter(
+          (item) => item.id !== collectionId && item.system !== "pages",
+        ),
+      ),
+    [base, collections, collectionId],
+  );
+  const [selected, setSelected] = useState<Record<string, string>>({});
 
   const apply = async () => {
     setBusy(true);
@@ -82,6 +96,9 @@ export function ImportPreview({
     };
     const ops = importPlanToOps(plan, {
       collectionId,
+      suggestions: suggestions.filter(
+        (item) => selected[item.sourceKey] === item.id,
+      ),
       mode,
       ...(mode === "append" ? { at: rowCount } : {}),
     });
@@ -110,6 +127,29 @@ export function ImportPreview({
               <span className="datatable-import-col-counts">
                 {countsOf(col.sourceKey)}
               </span>
+            ) : null}
+            {suggestions.some((item) => item.sourceKey === col.sourceKey) ? (
+              <CompactSelect
+                aria-label={`${col.sourceKey} ${dt("importSuggestion")}`}
+                value={selected[col.sourceKey] ?? ""}
+                onChange={(id) =>
+                  setSelected((prev) => ({ ...prev, [col.sourceKey]: id }))
+                }
+                options={[
+                  { value: "", label: dt("importSuggestionNone") },
+                  ...suggestions
+                    .filter((item) => item.sourceKey === col.sourceKey)
+                    .map((item) => ({
+                      value: item.id,
+                      label:
+                        item.kind === "reference"
+                          ? `${item.target} 참조 · 일치 ${item.matched} (${Math.round((100 * (item.matched ?? 0)) / Math.max(1, (item.matched ?? 0) + (item.missing ?? 0)))}%) · 누락 ${item.missing} · 중복 ${item.duplicates}${item.sampled ? " · 표본" : ""}`
+                          : item.kind === "options"
+                            ? dt("importSuggestionOptions")
+                            : dt("importSuggestionAudit"),
+                    })),
+                ]}
+              />
             ) : null}
             <CompactSelect
               value={actions[col.sourceKey] ?? col.action}

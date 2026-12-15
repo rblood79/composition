@@ -1,3 +1,5 @@
+import { CellProvenanceExplanation } from "./cellProvenance.components";
+import type { CellProvenance } from "../../collections/cellProvenance";
 import { TreeIssue } from "./treeIssue.components";
 import type { CatalogRowEditStatusValue } from "./tableCellMerge";
 import type { ReactElement, ReactNode, Ref, RefCallback } from "react";
@@ -348,6 +350,7 @@ export function CatalogTableCell({
   rowEdit,
   rowEditNote,
   treeIssue,
+  cellProvenance,
   ...props
 }: Record<string, unknown> & {
   children?: ReactNode;
@@ -359,6 +362,7 @@ export function CatalogTableCell({
   rowEdit?: CatalogRowEditStatusValue;
   /** ADR-324 — a save status's words (the server's values · the fields' messages). */
   rowEditNote?: string;
+  cellProvenance?: CellProvenance;
 }): ReactElement {
   const { locale } = useLocale();
   const cellRef = useRef<HTMLElement | null>(null);
@@ -398,6 +402,14 @@ export function CatalogTableCell({
           : null,
       )
     : content;
+  const explained = cellProvenance
+    ? createElement(
+        Fragment,
+        null,
+        own,
+        createElement(CellProvenanceExplanation, { value: cellProvenance }),
+      )
+    : own;
   // (ADR-315 Phase 6 — a Cell of a Table 「Cell selection」: its `aria-selected` follows the ranges
   //  from when RAC puts its element in the DOM — RAC renders this in its collection, the element
   //  apart, so the ref is where the two meet.)
@@ -410,7 +422,7 @@ export function CatalogTableCell({
       ? createElement(
           Fragment,
           null,
-          own,
+          explained,
           measuresRowPin
             ? createElement(CatalogTableRowPinMeasure, { key: "pin-measure" })
             : null,
@@ -418,7 +430,7 @@ export function CatalogTableCell({
             ? createElement(CatalogRowPinMenu, { key: "pin-menu", pin: rowPin })
             : null,
         )
-      : own;
+      : explained;
   return createElement(RacCell, {
     ...(props as CellProps),
     ...(editableCell && editing ? { "data-editing": true } : {}),

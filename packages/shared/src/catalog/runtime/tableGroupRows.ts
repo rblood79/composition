@@ -144,6 +144,14 @@ export function catalogGroupBoundRows(
       for (const aggregate of groups.aggregates) {
         // (ADR-342 Decision 1 · 3 — a hierarchy's group: the aggregate's scope of its rows. The
         //  group row's count stays every row of the group, whatever the level.)
+        if (
+          aggregate.tree &&
+          aggregate.tree !== "all" &&
+          leaves.some((row) => row.treePlace?.cyclic)
+        ) {
+          values[aggregate.key] = null;
+          continue;
+        }
         const read = aggregate.tree
           ? leaves.filter(
               (row) =>

@@ -1,3 +1,5 @@
+import { executeBusinessAction } from "../../collections/businessAction";
+import type { CollectionEntry } from "../document/types";
 import { scheduleToday } from "../../collections/scheduleTimeZone";
 import type { CatalogListPage } from "./listPage";
 import {
@@ -218,6 +220,13 @@ function actionOf(
           }
         : undefined;
     }
+    case "invokeCollectionAction":
+      return {
+        kind: "invokeCollectionAction",
+        collectionId: action.collectionId,
+        actionId: action.actionId,
+        value: action.value,
+      };
     case "callEndpoint":
       return {
         kind: "callEndpoint",
@@ -799,6 +808,49 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
         };
       },
       updateElementProps: (id, patch) => this.setRuntimeProps(id, patch),
+      invokeCollectionAction: (collectionId, actionId, value) => {
+        const collection = options.graph()?.getEntry(collectionId as never) as
+          CollectionEntry | undefined;
+        const action = collection?.actions?.find(
+          (item) => item.id === actionId,
+        );
+        if (!action || !options.submitEndpoint)
+          return { ok: false, reason: "업무 동작 또는 API 실행 경로 없음" };
+        const rows = Array.isArray(value) ? value : [value];
+        if (
+          !rows.length ||
+          rows.some(
+            (row) => !row || typeof row !== "object" || Array.isArray(row),
+          )
+        )
+          return { ok: false, reason: "실행할 행이 필요합니다" };
+        const settled = executeBusinessAction(action, rows, {
+          confirm: async (message) => globalThis.confirm(message),
+          submit: async (endpoint, row) => {
+            await options.submitEndpoint!(
+              endpoint.replace(/^data:endpoint:/, ""),
+              row,
+            );
+          },
+          reload: async (id) => {
+            if (!options.reloadCollection)
+              throw new Error("새로 읽기 실행 경로 없음");
+            await options.reloadCollection(id.replace(/^data:collection:/, ""));
+          },
+        }).then(
+          (results) => {
+            const failed = results.filter((row) => !row.ok);
+            const reason = failed.map((row) => row.reason).join(" · ");
+            if (failed.length) options.showToast(reason, FAILURE_TOAST);
+            return { ok: !failed.length, reason };
+          },
+          (error: unknown) => ({
+            ok: false,
+            reason: error instanceof Error ? error.message : String(error),
+          }),
+        );
+        return { ok: true, settled };
+      },
       callEndpoint: (endpointId, body, elementId) => {
         const submit = options.submitEndpoint;
         if (!submit) return { ok: false, reason: "endpoint 제출 서비스 없음" };

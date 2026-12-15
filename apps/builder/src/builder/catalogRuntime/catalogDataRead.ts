@@ -101,6 +101,7 @@ export function fromCollectionEntry(
     ...(entry.keyField !== undefined ? { keyField: entry.keyField } : {}),
     ...(entry.titleField !== undefined ? { titleField: entry.titleField } : {}),
     ...(entry.periods?.length ? { periods: [...entry.periods] } : {}),
+    ...(entry.actions?.length ? { actions: [...entry.actions] } : {}),
     ...(entry.executionPolicy
       ? { executionPolicy: { ...entry.executionPolicy } }
       : {}),

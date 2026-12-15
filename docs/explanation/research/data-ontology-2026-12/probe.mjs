@@ -309,7 +309,7 @@ function filtered(variant, target) {
     rows.flatMap((row) => [row.values.id, ...flat(row.children ?? [])]);
   return { ids: flat(out), total: out.totals.qty };
 }
-function atDate(day, clock) {
+function atDate(day, clock, align = false) {
   const store = source(
     "store",
     [
@@ -319,6 +319,7 @@ function atDate(day, clock) {
           from: { collectionId: "leases", field: "storeId" },
           fn: "count",
           period: "valid",
+          ...(align ? { asOf: day } : {}),
         },
       }),
     ],
@@ -383,7 +384,18 @@ const report = {
       thresholds(mode),
     ]),
   ),
-  comparison: { kg: dimension("kg"), litre: dimension("L") },
+  comparison: {
+    kg: dimension("kg"),
+    litre: (() => {
+      try {
+        return dimension("L");
+      } catch (error) {
+        const issue = JSON.parse(error.message);
+        if (issue.code !== "LIMIT_UNIT_MISMATCH") throw error;
+        return { rejected: issue.code };
+      }
+    })(),
+  },
   child: { full: lazy(false), lazy: lazy(true) },
   leaves: {
     valid: [hierarchy(false, false), hierarchy(false, true)],
@@ -393,6 +405,7 @@ const report = {
     march: atDate(march, march),
     dec: atDate(dec, dec),
     selectedMarch: atDate(march, dec),
+    alignedMarch: atDate(march, dec, true),
   },
 };
 console.log(

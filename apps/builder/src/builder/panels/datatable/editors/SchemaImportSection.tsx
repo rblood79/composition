@@ -12,6 +12,8 @@ import { isFileDropItem } from "react-aria-components/useDrop";
 import { FileTrigger } from "react-aria-components/FileTrigger";
 import { TextArea } from "react-aria-components/TextArea";
 import { FileUp } from "lucide-react";
+import { useDataStore } from "../../../stores/data";
+import { importSuggestions } from "../utils/importSuggestions";
 import { Section } from "../../../components/panel/Section";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
 import { PropertySelect } from "../../../components/property/PropertySelect";
@@ -76,6 +78,26 @@ export function SchemaImportSection({
     () => (module && doc && rows ? module.schemaColumns(doc, rows.item) : null),
     [module, doc, rows],
   );
+  const collections = useDataStore((state) => state.collections);
+  const [accepted, setAccepted] = useState<Record<string, string>>({});
+  const suggestions = useMemo(
+    () =>
+      importSuggestions(
+        {
+          columns: (columns?.columns ?? []).map(({ key, type }) => ({
+            sourceKey: key,
+            targetKey: key,
+            type,
+            action: "new" as const,
+          })),
+          rows: [],
+          rowCount: 0,
+          source: "json",
+        },
+        [...collections.values()].filter((target) => target.system !== "pages"),
+      ),
+    [columns, collections],
+  );
   const [choices, setChoices] = useState<Record<string, ColumnChoice>>({});
   const [keyColumn, setKeyColumn] = useState<string | null>(null);
   const [withEndpoint, setWithEndpoint] = useState(true);
@@ -86,6 +108,7 @@ export function SchemaImportSection({
   if (choicesOf !== columns) {
     setChoicesOf(columns);
     setChoices({});
+    setAccepted({});
     // (ADR-347 Decision 3 — the key our export declared, else the first name-like candidate.)
     setKeyColumn(
       columns?.declaredKey ??
@@ -101,7 +124,25 @@ export function SchemaImportSection({
       columns.columns.map((column) =>
         applyColumnChoice(column, choices[column.key]),
       ),
-    ).map((field) => ({ ...field, ...columns.extras[field.key] }));
+    ).map((field) => {
+      const candidate = suggestions.find(
+        (item) =>
+          item.sourceKey === field.key && item.id === accepted[field.key],
+      );
+      const original = { ...field, ...columns.extras[field.key] };
+      if (!candidate) return original;
+      if (candidate.kind === "reference") {
+        if (
+          original.options ||
+          original.encoding ||
+          original.format ||
+          !["number", "string"].includes(field.type)
+        )
+          return original;
+        return { ...original, ...candidate.patch };
+      }
+      return { ...original, ...candidate.patch };
+    });
     const endpoint = withEndpoint
       ? module.endpointDraftOf(
           doc,
@@ -121,6 +162,8 @@ export function SchemaImportSection({
     rows,
     columns,
     choices,
+    suggestions,
+    accepted,
     keyColumn,
     withEndpoint,
     takeServerKind,
@@ -244,6 +287,42 @@ export function SchemaImportSection({
           title={dt("schemaPreview", { fields: columns.columns.length })}
           collapsible={false}
         >
+          {columns.columns.map((column) => {
+            const field = applyColumnChoice(column, choices[column.key]);
+            const candidates = suggestions.filter(
+              (item) =>
+                item.sourceKey === column.key &&
+                (item.kind !== "reference" ||
+                  (!(
+                    columns.extras[column.key] as Partial<DataField> | undefined
+                  )?.options &&
+                    !field.encoding &&
+                    !field.format &&
+                    ["number", "string"].includes(field.type))),
+            );
+            if (!candidates.length) return null;
+            return (
+              <PropertySelect
+                key={column.key}
+                label={column.key + " · " + dt("importSuggestion")}
+                value={accepted[column.key] ?? ""}
+                optionValueMode="literal"
+                translateOptions={false}
+                options={[
+                  { value: "", label: dt("importSuggestionNone") },
+                  ...candidates.map((item) => ({
+                    value: item.id,
+                    label: item.target
+                      ? item.target + " · " + dt("schemaNoSamples")
+                      : dt("importSuggestionAudit"),
+                  })),
+                ]}
+                onChange={(id) =>
+                  setAccepted((old) => ({ ...old, [column.key]: id }))
+                }
+              />
+            );
+          })}
           <ColumnIntakeTable
             detected={columns.columns}
             choices={choices}

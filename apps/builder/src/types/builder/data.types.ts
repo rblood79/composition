@@ -61,6 +61,8 @@ export type DataFieldFormat = "email" | "url" | "image";
  * 데이터 필드 정의
  */
 export interface DataField {
+  semantic?: { name: string; version?: string; source?: string };
+  sharedDefinition?: { collectionId: string; fieldId: string };
   /**
    * v2.1 (ADR-152): 안정 참조 — `{#id}` 템플릿 저장형 · fieldMap · 차트 시리즈가
    * 참조. store 진입 경계 (`normalizeCollection`) 가 부여하고 id 없던 collection 은
@@ -90,7 +92,12 @@ export interface DataField {
   children?: DataField[];
 
   /** ADR-284 — `type: "reference"`: the target collection and the field its key matches. */
-  reference?: { collectionId: string; keyField: string; inverseLabel?: string };
+  reference?: {
+    collectionId: string;
+    keyField: string;
+    inverseLabel?: string;
+    constraints?: import("../../../../../packages/shared/src/collections/relationConstraints").RelationConstraints;
+  };
   /** ADR-343 — a related-rows aggregate (derived: never stored, read as a cell). */
   rollup?: CatalogFieldRollup;
   /** ADR-343 Decision 8 — the limits of a value field · the part of them a derived field gives. */
@@ -147,6 +154,7 @@ export interface DataTable {
 
   /** ADR-343 — the periods the rows carry (start · end fields read as one span). */
   periods?: CollectionPeriod[];
+  actions?: import("../../../../../packages/shared/src/collections/businessAction").BusinessAction[];
 
   /** ADR-218 — 실행 정책. 미설정 = manual (BC read 호환). */
   executionPolicy?: ExecutionPolicy;
@@ -180,6 +188,7 @@ export type DataTableCreate = Pick<DataTable, "name" | "project_id"> & {
   titleField?: string;
   /** ADR-343 — the periods. */
   periods?: CollectionPeriod[];
+  actions?: import("../../../../../packages/shared/src/collections/businessAction").BusinessAction[];
 };
 
 /**
@@ -200,6 +209,9 @@ export type DataTableUpdate = Partial<
   titleField?: string | null;
   /** ADR-343 — the periods; `null` clears them. */
   periods?: CollectionPeriod[] | null;
+  actions?:
+    | import("../../../../../packages/shared/src/collections/businessAction").BusinessAction[]
+    | null;
 };
 
 // ============================================

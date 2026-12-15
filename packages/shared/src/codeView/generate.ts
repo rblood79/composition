@@ -2646,11 +2646,13 @@ class Generator {
       source: ReturnType<typeof fieldUnitSource>,
       read: (fieldId: string) => string,
     ) =>
-      source.kind === "fixed"
-        ? literal(source.unit)
-        : source.kind === "paired" && source.field.id
-          ? read(source.field.id)
-          : undefined;
+      source.kind === "derived"
+        ? this.rollupUnitCode(collectionId, source.key, row)
+        : source.kind === "fixed"
+          ? literal(source.unit)
+          : source.kind === "paired" && source.field.id
+            ? read(source.field.id)
+            : undefined;
     const own = of(
       fieldUnitSource(valueField as FieldMeaningSource, schema),
       (id) => this.fieldRead(collectionId, [id], row),
@@ -2753,9 +2755,47 @@ class Generator {
   }
 
   /** One rollup field as `item => <the rows it gathers, folded>`. */
+  /** Use the same relation, period and condition as the numeric fold. */
+  private rollupUnitCode(
+    collectionId: string,
+    key: string,
+    row: string,
+  ): string | undefined {
+    const field = this.schemaOf(collectionId).find(
+      (entry) => entry.key === key,
+    );
+    const rollup = field?.rollup;
+    if (!field || !rollup?.field) return undefined;
+    const childId = this.fullCollectionId(rollup.from.collectionId);
+    const schema = this.schemaOf(childId);
+    const input = schema.find(
+      (entry) => entry.id === rollup.field!.replace(/^data:field:/, ""),
+    );
+    const source = fieldUnitSource(
+      input as FieldMeaningSource | undefined,
+      schema as readonly FieldMeaningSource[],
+    );
+    if (source.kind === "fixed") return literal(source.unit);
+    if (source.kind !== "paired" || !input) return undefined;
+    const gathered = this.rollupCode(collectionId, field, true);
+    if (!gathered) return undefined;
+    if ((rollup.fn === "first" || rollup.fn === "last") && source.field.id) {
+      const selected = this.rollupFold(
+        { ...rollup, field: source.field.id },
+        childId,
+        gathered,
+        member("child", source.field.key),
+      );
+      return selected ? `(item => ${selected})(${row})` : undefined;
+    }
+    const unit = member("child", source.field.key);
+    return `(item => (units => units.size === 1 && !units.has('') ? [...units][0] : null)(new Set(${gathered}.filter(child => (${member("child", input.key)} ?? '') !== '').map(child => String(${unit} ?? '').trim()))))(${row})`;
+  }
+
   private rollupCode(
     collectionId: string,
     field: CodeViewCollection["schema"][number],
+    rowsOnly = false,
   ): string | undefined {
     const rollup = field.rollup!;
     const childId = this.fullCollectionId(rollup.from.collectionId);
@@ -2780,11 +2820,20 @@ class Generator {
             const period = this.periodOf(childId, rollup.period);
             if (!period) return undefined;
             this.import(CODE_VIEW_HELPERS_MODULE, "validAt");
-            return `validAt(${this.fieldRead(childId, [period.start], "child")}, ${this.fieldRead(childId, [period.end], "child")}${period.endIncluded ? ", {endIncluded: true}" : ""})`;
+            const options = [
+              ...(period.endIncluded ? ["endIncluded: true"] : []),
+              ...(rollup.asOf
+                ? [
+                    `at: ${typeof rollup.asOf === "string" ? literal(rollup.asOf) : `${this.fieldRead(collectionId, [rollup.asOf.field], "item")} ?? "invalid-date"`}`,
+                  ]
+                : []),
+            ];
+            return `validAt(${this.fieldRead(childId, [period.start], "child")}, ${this.fieldRead(childId, [period.end], "child")}${options.length ? `, {${options.join(", ")}}` : ""})`;
           })()
         : undefined,
     ].filter(Boolean);
     const gathered = `${this.childRows(childId)}.filter(child => ${terms.join(" && ")})`;
+    if (rowsOnly) return gathered;
     const input = rollup.field
       ? member("child", this.doc.fieldKey(childId, rollup.field))
       : undefined;
@@ -3304,7 +3353,11 @@ class Generator {
         const nested = action.onAction ?? [];
         if (!nested.length)
           return void out.line(`queue.add({${fields.join(", ")}}${options});`);
-        const isAsync = nested.some((item) => item.opcode === "callEndpoint");
+        const isAsync = nested.some(
+          (item) =>
+            item.opcode === "callEndpoint" ||
+            item.opcode === "invokeCollectionAction",
+        );
         out
           .line(
             `queue.add({${fields.join(", ")}, onAction: ${isAsync ? "async " : ""}() => {`,
@@ -3319,6 +3372,69 @@ class Generator {
         return void out.line(
           `navigate(${literal(page?.kind === "page" ? page.route : "/")});`,
         );
+      }
+      case "invokeCollectionAction": {
+        const collection = this.doc.get(action.collectionId);
+        const definition =
+          collection?.kind === "collection"
+            ? collection.actions?.find((item) => item.id === action.actionId)
+            : undefined;
+        if (!definition)
+          return this.keepDo(out, action, "Business action definition missing");
+        this.import(CODE_VIEW_HELPERS_MODULE, "businessActionRefusal");
+        out.line("{").in();
+        out.line(`const actionInput = ${value(action.value)};`);
+        out.line(
+          "const actionRows = Array.isArray(actionInput) ? actionInput : [actionInput];",
+        );
+        out.line(`const actionDefinition = ${literal(definition)};`);
+        out.line(
+          "if (!actionRows.length || actionRows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Expected rows');",
+        );
+        out.line(
+          "const refusals = actionRows.map(row => businessActionRefusal(actionDefinition, row));",
+        );
+        if (definition.partial)
+          out.line(
+            "if (refusals.every(Boolean)) throw new Error(refusals.join(' · '));",
+          );
+        if (!definition.partial)
+          out.line(
+            "if (refusals.some(Boolean)) throw new Error(refusals.filter(Boolean).join(' · '));",
+          );
+        if (definition.confirmation)
+          out.line(
+            `if (!window.confirm(${literal(definition.confirmation)})) return;`,
+          );
+        out.line("const failures = [];");
+        out
+          .line("for (let index = 0; index < actionRows.length; index++) {")
+          .in();
+        out.line(
+          "if (refusals[index]) { failures.push(refusals[index]); continue; }",
+        );
+        out.line("try {").in();
+        const endpointId = `data:endpoint:${definition.endpointId.replace(/^data:endpoint:/, "")}`;
+        const endpoint = this.doc.get(endpointId);
+        if (endpoint?.kind === "endpoint") {
+          const name = identifier(endpoint.name, "endpoint");
+          const line = `import ${name} from './api/${name}';`;
+          if (!this.dataImports.includes(line)) this.dataImports.push(line);
+          out.line(`await ${name}({body: actionRows[index]});`);
+        } else out.line("throw new Error('Business action endpoint missing');");
+        out.out().line("} catch (error) { failures.push(String(error)); }");
+        out.out().line("}");
+        for (const id of definition.refresh ?? [])
+          this.writeAction(
+            out,
+            {
+              opcode: "reload",
+              collectionId: `data:collection:${id.replace(/^data:collection:/, "")}`,
+            },
+            context,
+          );
+        out.line("if (failures.length) throw new Error(failures.join(' · '));");
+        return void out.out().line("}");
       }
       case "callEndpoint": {
         // ADR-296 E11 — the endpoint by its name (its file `api/<name>.ts`).
@@ -3671,7 +3787,9 @@ class Generator {
       ? "e"
       : args.map((arg) => identifier(arg, "value")).join(", ");
     const isAsync = rule.actions.some(
-      (action) => action.opcode === "callEndpoint",
+      (action) =>
+        action.opcode === "callEndpoint" ||
+        action.opcode === "invokeCollectionAction",
     );
     return `${isAsync ? "async " : ""}(${params}) => {\n${body.done().code}${indent}}`;
   }
@@ -5283,7 +5401,9 @@ class Generator {
       for (const action of rule.actions)
         this.writeAction(body, action, { node, trigger, fields, args });
       const isAsync = rule.actions.some(
-        (action) => action.opcode === "callEndpoint",
+        (action) =>
+          action.opcode === "callEndpoint" ||
+          action.opcode === "invokeCollectionAction",
       );
       this.handlerFns.push({
         name,
@@ -5351,7 +5471,11 @@ class Generator {
       : args.length
         ? args.map((arg) => identifier(arg, "value")).join(", ")
         : "";
-    const isAsync = actions.some((action) => action.opcode === "callEndpoint");
+    const isAsync = actions.some(
+      (action) =>
+        action.opcode === "callEndpoint" ||
+        action.opcode === "invokeCollectionAction",
+    );
     const text = body.done().code;
     return `${isAsync ? "async " : ""}(${params}) => {\n${text}${"  ".repeat(depth)}}`;
   }

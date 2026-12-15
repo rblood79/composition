@@ -1,3 +1,7 @@
+import {
+  sharedDefinitionProblem,
+  sharedDefinitionSources,
+} from "../../collections/sharedDefinitions";
 import { isRichText, RICH_TEXT_HOST_TYPES } from "./textRuns";
 import { isRowTokenNumberProp } from "../../collections/rowTemplateBindableProps";
 import { ownedChildren } from "./ownedChildren";
@@ -223,7 +227,7 @@ function validateDerivedFields(
       touched = true;
       break;
     }
-  if (!touched) return;
+  if (!touched && ![...staged.values()].some((entry) => entry === null)) return;
   const collections: CollectionEntry[] = [];
   for (const id of root.collectionIds ?? []) {
     const entry = get(id);
@@ -233,6 +237,7 @@ function validateDerivedFields(
     !collections.some((item) =>
       item.schema.some(
         (field) =>
+          field.sharedDefinition ||
           field.rollup ||
           field.limit ||
           field.limitPart ||
@@ -241,7 +246,9 @@ function validateDerivedFields(
     )
   )
     return;
-  const problem = derivedFieldProblem(collections);
+  const problem =
+    sharedDefinitionProblem(collections) ??
+    derivedFieldProblem(sharedDefinitionSources(collections));
   if (problem) throw new CatalogValidationError(problem.code, problem.at);
 }
 /**

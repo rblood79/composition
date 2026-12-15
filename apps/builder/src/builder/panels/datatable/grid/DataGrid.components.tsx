@@ -1,3 +1,9 @@
+import {
+  catalogBoundRows,
+  catalogRowSource,
+} from "../../../../../../../packages/shared/src/catalog/runtime/dataBinding";
+import { CellProvenanceExplanation } from "../../../../../../../packages/shared/src/catalog/runtime/cellProvenance.components";
+import { cellProvenanceOf } from "../../../../../../../packages/shared/src/collections/cellProvenance";
 /**
  * DataGrid — ADR-212 Phase 2 (게이트 G1). 테이블 편집기의 행 격자.
  *
@@ -112,6 +118,7 @@ import { DateValueInput } from "../../../components/inputs/DateValueInput";
 import {
   formulaCellErrors,
   withComputedCells,
+  computedRowSource,
 } from "../../../../../../../packages/shared/src/collections/formula/compute";
 import { formulaShown } from "../../../../../../../packages/shared/src/collections/formula/names";
 import {
@@ -215,13 +222,41 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
   // computed cells (copies — the writes · the row form read `rows`, the document's). The engine
   // is wanted only when a column has a formula; the grid renders again when it loads.
   const formulaEngine = useFormulaEngine(schemaHasFormula(schema));
+  const sourceCollections = useDataStore((state) => state.collections);
   const shownRows = useMemo(() => {
     void formulaEngine;
+    if (schema.some((field) => field.rollup || field.limitPart)) {
+      const own = { ...table, useMockData: true };
+      const sources = [...sourceCollections.values()].map((source) =>
+        source.id === table.id ? own : source,
+      );
+      const bound = catalogBoundRows(
+        {
+          collectionId: `data:collection:${table.id.replace(/^data:collection:/, "")}`,
+          fieldMap: {},
+        },
+        sources,
+        "items",
+        rows.length,
+        0,
+      );
+      if (bound) {
+        const calculated = new Map(
+          bound.map((row) => {
+            const source = catalogRowSource(row.values) ?? row.values;
+            return [computedRowSource(source), source] as const;
+          }),
+        );
+        return rows.map(
+          (row) => (calculated.get(row) ?? row) as Record<string, unknown>,
+        );
+      }
+    }
     return withComputedCells(rows, schema) as readonly Record<
       string,
       unknown
     >[];
-  }, [formulaEngine, rows, schema]);
+  }, [formulaEngine, rows, schema, sourceCollections, table]);
   const gridId = useId();
 
   const [editing, setEditing] = useState<EditingState | null>(null);
@@ -1093,6 +1128,7 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
                 <DataGridCell
                   rowIndex={item.index}
                   field={column.field!}
+                  provenance={cellProvenanceOf(item.row, column.field!.key)}
                   cellValue={item.row[column.field!.key]}
                   headerId={`${gridId}-h-${column.field!.key}`}
                   editing={
@@ -1909,6 +1945,7 @@ function ReferenceCellLabel({
 }
 
 const DataGridCell = memo(function DataGridCell({
+  provenance,
   rowIndex,
   field,
   cellValue,
@@ -1995,6 +2032,7 @@ const DataGridCell = memo(function DataGridCell({
           )}
         </span>
       )}
+      {provenance && <CellProvenanceExplanation value={provenance} />}
       {editing?.kind === "popover" && (
         <PopoverCellEditor
           coord={coord}

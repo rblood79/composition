@@ -1725,6 +1725,12 @@ export interface InteractionEntry {
 /** One Do of a rule (ADR-284 — a rule holds a list of them). */
 export type InteractionAction =
   | {
+      opcode: "invokeCollectionAction";
+      collectionId: DataCollectionId;
+      actionId: string;
+      value?: Scalar;
+    }
+  | {
       opcode: "setState";
       variableId: EntryId<"stateVariable"> | ProjectVariableId;
       op: "set" | "toggle" | "increment" | "reset";
@@ -1920,6 +1926,8 @@ export interface AssetEntry {
 }
 /** ADR-286 — a data field (the Data panel's column): `id` is the stable reference (`{#id}`). */
 export interface CatalogDataField {
+  semantic?: { name: string; version?: string; source?: string };
+  sharedDefinition?: { collectionId: string; fieldId: string };
   id?: string;
   key: string;
   type?: string;
@@ -1933,7 +1941,12 @@ export interface CatalogDataField {
    * `inverseLabel` (ADR-343 Decision 2) — the target's name for the other side of this reference
    * (an engine's 「부품」 for a part's 「장착 엔진」); absent = the referencing collection's name.
    */
-  reference?: { collectionId: string; keyField: string; inverseLabel?: string };
+  reference?: {
+    collectionId: string;
+    keyField: string;
+    inverseLabel?: string;
+    constraints?: import("../../collections/relationConstraints").RelationConstraints;
+  };
   /**
    * ADR-343 Decision 6 — a derived field: the rows of another collection that point at this one,
    * folded to one value (count · sum · mean … over a field of theirs). Never stored — read like a
@@ -2006,6 +2019,8 @@ export interface CatalogFieldRollup {
   orderBy?: { field: string; direction: "ascending" | "descending" };
   where?: ViewConditionGroup;
   period?: string;
+  /** Omitted = now; otherwise a fixed ISO date or a parent row date field. */
+  asOf?: string | { field: string };
 }
 export type CatalogRollupFn =
   | "count"
@@ -2109,6 +2124,7 @@ export type FieldRole = "identifier" | "audit";
 export type FieldVisibility = "list" | "detail" | "hidden";
 /** ADR-286 Decision 1 — a collection's definition: its schema and the rows the author wrote. */
 export interface CollectionEntry {
+  actions?: readonly import("../../collections/businessAction").BusinessAction[];
   kind: "collection";
   id: DataCollectionId;
   name: string;

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import {
   addComponentOutputProperty,
   addRecord,
@@ -59,6 +59,8 @@ import {
  * form lives in a later phase's file (`file`) waits for that phase.
  */
 afterEach(() => vi.restoreAllMocks());
+// Drain the palette imports started by the preview before Vitest closes its module runner.
+afterAll(() => vi.dynamicImportSettled());
 
 type Case = {
   /** Builds the document; returns what `edit` · `check` read. */

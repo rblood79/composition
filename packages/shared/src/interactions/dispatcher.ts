@@ -137,6 +137,15 @@ export interface DispatchDeps {
    * response's failure is the caller's to report (report + toast — it settles later). Absent = the
    * rule fails (never a silent no-op).
    */
+  invokeCollectionAction?: (
+    collectionId: string,
+    actionId: string,
+    value: unknown,
+  ) => {
+    ok: boolean;
+    reason?: string;
+    settled?: Promise<{ ok: boolean; reason?: string }>;
+  };
   callEndpoint?: (
     endpointId: string,
     body: unknown,
@@ -571,6 +580,7 @@ export type DispatchOutcome =
         | "capability"
         | "setState"
         | "callEndpoint"
+        | "invokeCollectionAction"
         | "append"
         | "update"
         | "remove"
@@ -789,6 +799,32 @@ function executeInteractionAction(
       : { ok: false, reason: result.reason ?? "setState 실패" };
   }
 
+  if (action.kind === "invokeCollectionAction") {
+    if (!deps.invokeCollectionAction)
+      return { ok: false, reason: "업무 동작 실행 경로 없음" };
+    const value = resolveEventValue(action.value, context, deps);
+    if (!value.ok) return value;
+    const result = deps.invokeCollectionAction(
+      action.collectionId,
+      action.actionId,
+      value.value,
+    );
+    if (!result.ok)
+      return { ok: false, reason: result.reason ?? "업무 동작 실패" };
+    return {
+      ok: true,
+      kind: "invokeCollectionAction",
+      ...(result.settled
+        ? {
+            settled: result.settled.then((done): DispatchOutcome =>
+              done.ok
+                ? { ok: true, kind: "invokeCollectionAction" }
+                : { ok: false, reason: done.reason ?? "업무 동작 실패" },
+            ),
+          }
+        : {}),
+    };
+  }
   if (action.kind === "callEndpoint") {
     if (!deps.callEndpoint)
       return {

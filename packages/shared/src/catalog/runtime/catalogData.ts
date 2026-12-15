@@ -1,3 +1,4 @@
+import { sharedDefinitionSources } from "../../collections/sharedDefinitions";
 /**
  * ADR-286 — what Preview · publish read of the data definitions: the document's entries
  * (collections · API endpoints · project variables) in the runtime shapes their sessions take, with
@@ -106,6 +107,7 @@ function collectionOf(
     // (ADR-341 — the field that names a row.)
     ...(entry.titleField !== undefined ? { titleField: entry.titleField } : {}),
     ...(entry.periods?.length ? { periods: [...entry.periods] } : {}),
+    ...(entry.actions?.length ? { actions: [...entry.actions] } : {}),
   };
   collectionCache.set(entry, { rows, samples, authored, source });
   return source;
@@ -195,12 +197,14 @@ export function catalogRuntimeData(
     ? catalogApiFilledCollectionIds(collections, endpoints)
     : undefined;
   const data: CatalogRuntimeData = {
-    collections: collections.map((entry) =>
-      collectionOf(
-        reader,
-        entry,
-        runtimeRows?.get(raw(entry.id, COLLECTION)),
-        !apiFilled?.has(entry.id),
+    collections: sharedDefinitionSources(
+      collections.map((entry) =>
+        collectionOf(
+          reader,
+          entry,
+          runtimeRows?.get(raw(entry.id, COLLECTION)),
+          !apiFilled?.has(entry.id),
+        ),
       ),
     ),
     apiEndpoints: endpoints.map((entry) =>

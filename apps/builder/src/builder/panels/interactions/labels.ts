@@ -57,6 +57,7 @@ export const ACTION_CHOICE_LABEL_KEYS = {
   toast: "interactions.actionToast",
   setState: "interactions.actionSetState",
   capability: "interactions.actionCapability",
+  invokeCollectionAction: "interactions.actionInvokeCollectionAction",
   callEndpoint: "interactions.actionCallEndpoint",
   append: "interactions.actionAppend",
   update: "interactions.actionUpdate",
@@ -96,6 +97,7 @@ export function capabilityChoices(
   const contract = getPrimitiveBinding(type)?.props.accepts[def.prop];
   if (!contract) return [];
   return (
-    deriveOptions(contract, resolveComponentRule(type), { type }, def.prop) ?? []
+    deriveOptions(contract, resolveComponentRule(type), { type }, def.prop) ??
+    []
   ).map((option) => ({ value: option.value, label: option.label }));
 }

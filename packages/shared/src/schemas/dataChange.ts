@@ -69,11 +69,21 @@ export interface DataFieldReference {
   keyField: string;
   /** ADR-343 — the target's name for the other side of the reference (the related list's name). */
   inverseLabel?: string;
+  constraints?: import("../collections/relationConstraints").RelationConstraints;
 }
 const DataFieldReferenceSchema = z.object({
   collectionId: z.string(),
   keyField: z.string(),
   inverseLabel: z.string().optional(),
+  constraints: z
+    .object({
+      required: z.boolean().optional(),
+      min: z.number().int().nonnegative().optional(),
+      max: z.number().int().nonnegative().optional(),
+      serverUnique: z.boolean().optional(),
+      noOverlap: z.string().min(1).optional(),
+    })
+    .optional(),
 });
 
 /**
@@ -147,9 +157,14 @@ const FieldRollupSchema = z.object({
     .optional(),
   where: z.unknown().optional(),
   period: z.string().min(1).optional(),
+  asOf: z
+    .union([z.string().min(1), z.object({ field: z.string().min(1) })])
+    .optional(),
 });
 
 export interface DataFieldShape {
+  semantic?: { name: string; version?: string; source?: string };
+  sharedDefinition?: { collectionId: string; fieldId: string };
   id?: string;
   key: string;
   type: (typeof DATA_FIELD_TYPES)[number];
@@ -209,7 +224,19 @@ const FieldVisibilitySchema = z.enum(
 );
 const NumberFormatSchema = z.record(z.string(), z.unknown());
 
+const SemanticSchema = z.object({
+  name: z.string().min(1),
+  version: z.string().optional(),
+  source: z.string().optional(),
+});
+const SharedDefinitionSchema = z.object({
+  collectionId: z.string().min(1),
+  fieldId: z.string().min(1),
+});
+
 export const DataFieldSchema: z.ZodType<DataFieldShape> = z.object({
+  semantic: SemanticSchema.optional(),
+  sharedDefinition: SharedDefinitionSchema.optional(),
   id: z.string().optional(),
   key: z.string(),
   type: z.enum(DATA_FIELD_TYPES),
@@ -243,6 +270,8 @@ export const DataFieldSchema: z.ZodType<DataFieldShape> = z.object({
  * 되살리기 위해; `undefined` 는 JSON 에서 사라진다). `id` 는 바꿀 수 없다.
  */
 export const DataFieldPatchSchema = z.object({
+  semantic: SemanticSchema.nullable().optional(),
+  sharedDefinition: SharedDefinitionSchema.nullable().optional(),
   key: z.string().optional(),
   type: z.enum(DATA_FIELD_TYPES).optional(),
   format: z.enum(DATA_FIELD_FORMATS).nullable().optional(),
@@ -269,6 +298,22 @@ export const DataFieldPatchSchema = z.object({
 });
 
 /** ADR-343 Decision 4 — a collection's period (the document validation checks the fields · flags). */
+export const BusinessActionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  endpointId: z.string().min(1),
+  required: z.array(z.string().min(1)).optional(),
+  allowed: z
+    .object({
+      field: z.string().min(1),
+      values: z.array(z.union([z.string(), z.number(), z.boolean()])).min(1),
+    })
+    .optional(),
+  refusal: z.string().optional(),
+  confirmation: z.string().optional(),
+  partial: z.boolean().optional(),
+  refresh: z.array(z.string().min(1)).optional(),
+});
 const CollectionPeriodSchema = z.object({
   id: z.string().min(1),
   start: z.string().min(1),
@@ -434,6 +479,7 @@ export const DataOpSchema = z.discriminatedUnion("op", [
     titleField: z.string().min(1).optional(),
     /** ADR-343 Decision 4 — the periods. */
     periods: z.array(CollectionPeriodSchema).optional(),
+    actions: z.array(BusinessActionSchema).optional(),
   }),
   z.object({ op: z.literal("delete_collection"), ...collectionRef }),
   z.object({
@@ -448,6 +494,7 @@ export const DataOpSchema = z.discriminatedUnion("op", [
       titleField: z.string().min(1).nullable().optional(),
       /** ADR-343 Decision 4 — the periods (`null` clears them). */
       periods: z.array(CollectionPeriodSchema).nullable().optional(),
+      actions: z.array(BusinessActionSchema).nullable().optional(),
     }),
   }),
   z.object({

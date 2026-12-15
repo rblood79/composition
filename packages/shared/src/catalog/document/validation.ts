@@ -1,3 +1,4 @@
+import { BusinessActionSchema } from "../../schemas/dataChange";
 import { isAppliedThemePalette } from "../../theme/appliedThemePalette";
 import { isThemeColorModel } from "../../types/catalog-style.types";
 import {
@@ -658,7 +659,11 @@ function jsonValue(value: unknown, at: string, depth = 0): void {
  */
 function rollupShape(raw: unknown, at: string): void {
   const rollup = object(raw, at);
-  exact(rollup, ["from", "fn", "field", "orderBy", "where", "period"], at);
+  exact(
+    rollup,
+    ["from", "fn", "field", "orderBy", "where", "period", "asOf"],
+    at,
+  );
   const from = object(rollup.from, `${at}.from`);
   exact(from, ["collectionId", "field"], `${at}.from`);
   string(from.collectionId, `${at}.from.collectionId`);
@@ -679,6 +684,20 @@ function rollupShape(raw: unknown, at: string): void {
       invalid("ROLLUP_ORDER_DIRECTION", `${at}.orderBy.direction`);
   }
   if (rollup.period !== undefined) string(rollup.period, `${at}.period`);
+  if (rollup.asOf !== undefined) {
+    if (!rollup.period) invalid("ROLLUP_ASOF_PERIOD", at);
+    if (typeof rollup.asOf === "string") {
+      if (
+        !/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(rollup.asOf) ||
+        !Number.isFinite(Date.parse(rollup.asOf))
+      )
+        invalid("ROLLUP_ASOF_DATE", at);
+    } else {
+      const source = object(rollup.asOf, `${at}.asOf`);
+      exact(source, ["field"], at);
+      string(source.field, `${at}.asOf.field`);
+    }
+  }
   if (rollup.where !== undefined) {
     viewQuery({ where: rollup.where }, `${at}`, ["where"]);
     const visit = (node: unknown, path: string): void => {
@@ -793,6 +812,8 @@ function dataFields(value: unknown, at: string, depth = 0): void {
         "limit",
         "limitPart",
         "referenceMark",
+        "semantic",
+        "sharedDefinition",
         "encoding",
         // ADR-341 — the field's meaning (breakdown §4.1).
         "options",
@@ -869,6 +890,21 @@ function dataFields(value: unknown, at: string, depth = 0): void {
       if (!sibling || sibling.limit === undefined)
         invalid("LIMIT_PART_TARGET", `${here}.limitPart.of`);
     }
+    if (field.semantic !== undefined) {
+      const semantic = object(field.semantic, `${here}.semantic`);
+      exact(semantic, ["name", "version", "source"], `${here}.semantic`);
+      string(semantic.name, `${here}.semantic.name`);
+      if (semantic.version !== undefined)
+        text(semantic.version, `${here}.semantic.version`);
+      if (semantic.source !== undefined)
+        text(semantic.source, `${here}.semantic.source`);
+    }
+    if (field.sharedDefinition !== undefined) {
+      const shared = object(field.sharedDefinition, `${here}.sharedDefinition`);
+      exact(shared, ["collectionId", "fieldId"], `${here}.sharedDefinition`);
+      string(shared.collectionId, `${here}.sharedDefinition.collectionId`);
+      string(shared.fieldId, `${here}.sharedDefinition.fieldId`);
+    }
     if (field.referenceMark !== undefined) {
       // ADR-343 Decision 8 — only `false`, and only on a value this builder computes.
       if (
@@ -907,13 +943,47 @@ function dataFields(value: unknown, at: string, depth = 0): void {
       const reference = object(field.reference, `${here}.reference`);
       exact(
         reference,
-        ["collectionId", "keyField", "inverseLabel"],
+        ["collectionId", "keyField", "inverseLabel", "constraints"],
         `${here}.reference`,
       );
       string(reference.collectionId, `${here}.reference.collectionId`);
       string(reference.keyField, `${here}.reference.keyField`);
       if (reference.inverseLabel !== undefined)
         text(reference.inverseLabel, `${here}.reference.inverseLabel`);
+      if (reference.constraints !== undefined) {
+        const rules = object(
+          reference.constraints,
+          `${here}.reference.constraints`,
+        );
+        exact(
+          rules,
+          ["required", "min", "max", "noOverlap", "serverUnique"],
+          here,
+        );
+        if (
+          rules.serverUnique !== undefined &&
+          typeof rules.serverUnique !== "boolean"
+        )
+          invalid("RELATION_CONSTRAINT", here);
+        if (rules.required !== undefined && typeof rules.required !== "boolean")
+          invalid("RELATION_CONSTRAINT", here);
+        for (const key of ["min", "max"]) {
+          if (
+            rules[key] !== undefined &&
+            (typeof rules[key] !== "number" ||
+              !Number.isSafeInteger(rules[key]) ||
+              (rules[key] as number) < 0)
+          )
+            invalid("RELATION_CONSTRAINT", here);
+        }
+        if (
+          typeof rules.min === "number" &&
+          typeof rules.max === "number" &&
+          rules.min > rules.max
+        )
+          invalid("RELATION_CONSTRAINT", here);
+        if (rules.noOverlap !== undefined) string(rules.noOverlap, here);
+      }
       // (ADR-343 Decision 1 — a reference holds one value per cell: a nested field (an array's
       //  child) holds many, so it is never one.)
       if (depth > 0) invalid("REFERENCE_NESTED", `${here}.reference`);
@@ -2756,6 +2826,11 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         } else if (action.opcode === "navigate") {
           exact(action, ["opcode", "pageId"], `${at}`);
           id(action.pageId, "project:page:", `${at}.pageId`);
+        } else if (action.opcode === "invokeCollectionAction") {
+          exact(action, ["opcode", "collectionId", "actionId", "value"], at);
+          id(action.collectionId, "data:collection:", `${at}.collectionId`);
+          string(action.actionId, `${at}.actionId`);
+          if (action.value !== undefined) scalar(action.value, `${at}.value`);
         } else if (action.opcode === "callEndpoint") {
           exact(action, ["opcode", "endpointId", "body"], `${at}`);
           id(action.endpointId, "data:endpoint:", `${at}.endpointId`);
@@ -2971,6 +3046,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "keyField",
           "titleField",
           "periods",
+          "actions",
           "executionPolicy",
           "save",
           "system",
@@ -3026,6 +3102,21 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           fieldTypeCannotName(titleField.type)
         )
           invalid("COLLECTION_TITLE_FIELD_INVALID", "entry.titleField");
+      }
+      if (item.actions !== undefined) {
+        if (!Array.isArray(item.actions))
+          invalid("ARRAY_REQUIRED", "entry.actions");
+        const ids = new Set<string>();
+        for (const action of item.actions) {
+          const parsed = BusinessActionSchema.safeParse(action);
+          if (!parsed.success)
+            invalid("BUSINESS_ACTION_INVALID", "entry.actions");
+          if (parsed.success) {
+            if (ids.has(parsed.data.id))
+              invalid("BUSINESS_ACTION_DUPLICATE", "entry.actions");
+            ids.add(parsed.data.id);
+          }
+        }
       }
       // ADR-343 Decision 4 — periods: unique ids, two of the collection's own top fields (by id),
       //   at most one `asOfServer` (the one the server's as-of parameter is filled from).

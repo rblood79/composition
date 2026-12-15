@@ -32,7 +32,19 @@ const entry: CollectionEntry = {
   id: "data:collection:parts",
   name: "parts",
   schema: [
-    { id: "f-name", key: "name", type: "string", visibility: "list" },
+    {
+      id: "f-name",
+      key: "name",
+      type: "string",
+      visibility: "list",
+      semantic: { name: "업무 이름", version: "1", source: "내부 표준" },
+    },
+    {
+      id: "f-alias",
+      key: "alias",
+      type: "string",
+      sharedDefinition: { collectionId: "parts", fieldId: "f-name" },
+    },
     {
       id: "f-status",
       key: "status",

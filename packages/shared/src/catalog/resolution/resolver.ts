@@ -1,3 +1,4 @@
+import { cellProvenanceOf } from "../../collections/cellProvenance";
 import { presentWithGiven } from "./positions";
 import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
 
@@ -176,7 +177,7 @@ import {
   catalogMergeEdges,
   catalogMergedRows,
 } from "../runtime/tableCellMerge";
-import { catalogRowListMeta } from "../runtime/dataBinding";
+import { catalogRowSource, catalogRowListMeta } from "../runtime/dataBinding";
 import { cascaderStartKeys } from "../runtime/cascader";
 import {
   CATALOG_ROW_STRIPED_PROP,
@@ -355,7 +356,11 @@ export interface CatalogBoundRow {
    * ADR-342 Decision 3 — under a grouping of a hierarchy's rows: the row's place in the original
    * hierarchy (no parent · no child), which the group rows' aggregates read for their scope.
    */
-  treePlace?: { readonly top: boolean; readonly leaf: boolean };
+  treePlace?: {
+    readonly top: boolean;
+    readonly leaf: boolean;
+    readonly cyclic?: true;
+  };
   /**
    * ADR-315 Phase 5 증분 5e — a data row's detail row (its open row's child — `catalogDetailRows`):
    * the Row template's detail Row, reading the row's values.
@@ -505,6 +510,8 @@ export type CatalogLoadingState =
  * `loadingState` = its load (the Preview session's — the Canvas loads nothing and sends none).
  */
 export type CatalogBoundRows = readonly CatalogBoundRow[] & {
+  /** Parent-key cycles, including the closing key; displayed rows remain available. */
+  readonly treeCycles?: readonly (readonly string[])[];
   readonly total?: number;
   readonly loadingState?: CatalogLoadingState;
   /**
@@ -4439,6 +4446,11 @@ export function resolveCatalogNode(
       if (labelField)
         props.children = String(ownedRow.values[labelField] ?? "");
       if (cellField !== undefined && cellField in ownedRow.values) {
+        const explanation = cellProvenanceOf(
+          catalogRowSource(ownedRow.values),
+          cellField,
+        );
+        if (explanation) props.cellProvenance = explanation;
         const group =
           ownedRow.group?.column === cellField ? ownedRow.group : undefined;
         props.children =

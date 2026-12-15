@@ -1,3 +1,4 @@
+import { setDataEntries } from "../../../../../../packages/shared/src/catalog/commands/data";
 import { act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -272,4 +273,53 @@ describe("reload — useAsyncList.reload", () => {
     expect(h.toastOptions).toEqual([{ variant: "negative" }]);
     h.view.unmount();
   });
+});
+
+it("공용 업무 동작은 허용된 제출만 보내고 완료 후 목록을 갱신한다", async () => {
+  const calls = stubServer([{ id: "u1", name: "Kim" }]);
+  const h = await reloadPreview();
+  try {
+    h.workspace.execute(
+      setDataEntries({
+        puts: [
+          {
+            kind: "collection",
+            id: USERS,
+            name: "Users",
+            useMockData: false,
+            mockData: [],
+            schema: [
+              { id: "f-id", key: "id", type: "string" },
+              { id: "f-name", key: "name", type: "string" },
+            ],
+            actions: [
+              {
+                id: "save",
+                name: "저장",
+                endpointId: "create",
+                allowed: { field: "name", values: ["Lee"] },
+                refresh: ["users"],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    h.flush();
+    h.rule(h.form, "onSubmit", {
+      opcode: "invokeCollectionAction",
+      collectionId: USERS,
+      actionId: "save",
+      value: "!event.formData",
+    });
+    h.save("Denied");
+    await settle();
+    expect(calls).toEqual([]);
+    h.save("Lee");
+    await settle();
+    expect(calls).toEqual(["POST", "GET"]);
+    expect(h.options()).toContainEqual(expect.stringContaining("Lee"));
+  } finally {
+    h.view.unmount();
+  }
 });

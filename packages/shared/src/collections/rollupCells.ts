@@ -1,3 +1,5 @@
+import { periodWindowOf } from "./period";
+import { cellProvenanceOf, setCellProvenance } from "./cellProvenance";
 /**
  * ADR-343 Decision 6 — related-rows aggregate cells (`CatalogDataField.rollup`): where a collection's
  * rows are read for a list, each rollup field's value is written on copies of the rows — the rows of
@@ -19,9 +21,12 @@ import type {
 import { computedCopyOf } from "./formula/compute";
 import {
   fieldAggregateRefusal,
+  fieldUnitSource,
+  rowUnitOf,
   unitFieldOf,
   unitStateOf,
 } from "./fieldMeaning";
+import { setDerivedCellUnit } from "./derivedCellUnits";
 import { fieldReferenceOf } from "./fieldReference";
 import { resolveScheduleTimeZone } from "./scheduleTimeZone";
 import { sessionNow } from "./sessionClock";
@@ -212,7 +217,8 @@ export function withRollupCells(
   const now = clock.now ?? sessionNow();
   const reads = plans.some((plan) => plan.rollup.period);
   // (ADR-343 — rows an API gave: a value the server put on a row stands, the cell is read only where it is not.)
-  const key = `${reads ? `@${now}` : ""}${clock.serverFirst ? "|server" : ""}${formulaEngineSync() ? "|engine" : ""}`;
+  const timeZone = resolveScheduleTimeZone(clock.timeZone);
+  const key = `${reads ? `@${now}:${timeZone}` : ""}${clock.serverFirst ? "|server" : ""}${formulaEngineSync() ? "|engine" : ""}`;
   const held = cache.get(rows);
   const children = plans.map((plan) => plan.child);
   const parents = clock.parents ?? rows;
@@ -231,7 +237,7 @@ export function withRollupCells(
       ? viewTargetMatch({ rows: parents, schema }, plan.parentKey.id)
       : undefined,
   );
-  const timeZone = resolveScheduleTimeZone(clock.timeZone);
+
   let outside = 0;
   let refused = 0;
   let ambiguous = 0;
@@ -239,11 +245,30 @@ export function withRollupCells(
     plan: RollupPlan,
     row: unknown,
     parentMatch: ReturnType<typeof viewTargetMatch>,
+    output: object,
   ): unknown => {
+    setCellProvenance(output, plan.field.key, {
+      source: "local",
+      operation: plan.rollup.fn,
+      collectionId: plan.rollup.from.collectionId,
+      field: plan.rollup.field,
+      period: plan.rollup.period,
+      ...(plan.rollup.asOf ? {} : { at: now }),
+      timeZone,
+      completeness: plan.blank ? "unknown" : "complete",
+      ...(plan.blank ? { reason: plan.blank } : {}),
+    });
     if (plan.blank || !plan.child || !plan.ref || !plan.parentKey)
       return undefined;
     const parent = viewCellOf(row, plan.parentKey);
     if (parentMatch?.(parent).kind === "ambiguous") {
+      setCellProvenance(output, plan.field.key, {
+        source: "local",
+        operation: plan.rollup.fn,
+        collectionId: plan.rollup.from.collectionId,
+        completeness: "unknown",
+        reason: "ambiguous",
+      });
       ambiguous += 1;
       return undefined;
     }
@@ -251,15 +276,74 @@ export function withRollupCells(
       parent === undefined || parent === null || parent === ""
         ? []
         : (childIndex(plan.child.rows, plan.ref).get(String(parent)) ?? []);
-    if (plan.query && bucket.length)
+    const asOf = plan.rollup.asOf;
+    const dateField =
+      typeof asOf === "object"
+        ? schema.find((field) => field.id === fieldId(asOf.field))
+        : undefined;
+    const at =
+      typeof asOf === "string"
+        ? asOf
+        : dateField
+          ? viewCellOf(row, dateField)
+          : undefined;
+    if (
+      asOf &&
+      (typeof at !== "string" ||
+        !at.trim() ||
+        !periodWindowOf(at, now, timeZone))
+    ) {
+      setCellProvenance(output, plan.field.key, {
+        source: "local",
+        operation: plan.rollup.fn,
+        completeness: "unknown",
+        reason: "invalid-as-of",
+      });
+      return null;
+    }
+    const query =
+      plan.query && asOf
+        ? {
+            ...plan.query,
+            where: {
+              ...plan.query.where!,
+              items: plan.query.where!.items.map((item) =>
+                item.id === "rollup-period"
+                  ? {
+                      ...item,
+                      value:
+                        typeof at === "string" && at.trim()
+                          ? at
+                          : "invalid-date",
+                    }
+                  : item,
+              ),
+            },
+          }
+        : plan.query;
+    const before = bucket.length;
+    if (query && bucket.length)
       bucket = runViewQueries(bucket, {
-        queries: [plan.query],
+        queries: [query],
         schema: plan.child.schema,
         resolve: (value) => ({ value }),
         ...(plan.child.periods ? { periods: plan.child.periods } : {}),
         now,
         timeZone,
       }).rows;
+    setCellProvenance(output, plan.field.key, {
+      source: "local",
+      operation: plan.rollup.fn,
+      collectionId: plan.rollup.from.collectionId,
+      field: plan.rollup.field,
+      period: plan.rollup.period,
+      ...(plan.rollup.asOf ? {} : { at: now }),
+      timeZone,
+      ...(typeof at === "string" ? { asOf: at } : {}),
+      included: bucket.length,
+      excluded: before - bucket.length,
+      completeness: "complete",
+    });
     const {
       input,
       rollup: { fn },
@@ -270,16 +354,55 @@ export function withRollupCells(
     //  field, or a paired unit mixed · unknown among the rows this parent gathers — the cell is
     //  empty, never a number the units do not support. A choice's least · most stay, by order.)
     if (input) {
-      const unitState = unitFieldOf(input, plan.child.schema)
-        ? unitStateOf(
-            input,
-            plan.child.schema,
-            bucket as readonly Readonly<Record<string, unknown>>[],
-          )
-        : undefined;
-      if (fieldAggregateRefusal(input, fn, unitState)) {
+      const unitState =
+        unitFieldOf(input, plan.child.schema) ||
+        fieldUnitSource(input, plan.child.schema).kind === "derived"
+          ? unitStateOf(
+              input,
+              plan.child.schema,
+              bucket as readonly Readonly<Record<string, unknown>>[],
+            )
+          : undefined;
+      const refusal = fieldAggregateRefusal(input, fn, unitState);
+      if (refusal) {
+        setCellProvenance(output, plan.field.key, {
+          source: "local",
+          operation: fn,
+          collectionId: plan.rollup.from.collectionId,
+          field: plan.rollup.field,
+          completeness: "complete",
+          reason: refusal,
+          included: bucket.length,
+          excluded: before - bucket.length,
+          period: plan.rollup.period,
+          ...(plan.rollup.asOf ? {} : { at: now }),
+          timeZone,
+        });
         refused += 1;
         return null;
+      }
+      if (fn !== "count" && fn !== "uniqueCount") {
+        const source = fieldUnitSource(input, plan.child.schema);
+        const quantityRows = bucket.filter((child) => {
+          const value = viewCellOf(child, input);
+          return value !== undefined && value !== null && value !== "";
+        });
+        const units = quantityRows.map((child) => rowUnitOf(source, child));
+        const resultUnit =
+          fn === "first" || fn === "last"
+            ? rowUnitOf(source, fn === "first" ? bucket[0] : bucket.at(-1))
+            : source.kind === "fixed"
+              ? source.unit
+              : units.length && units.every((unit) => unit === units[0])
+                ? units[0]
+                : null;
+        setDerivedCellUnit(output, plan.field.key, resultUnit);
+        const provenance = cellProvenanceOf(output, plan.field.key);
+        if (provenance && typeof resultUnit === "string")
+          setCellProvenance(output, plan.field.key, {
+            ...provenance,
+            unit: resultUnit,
+          });
       }
     }
     if (input?.orderedAggregate && (fn === "min" || fn === "max")) {
@@ -298,10 +421,16 @@ export function withRollupCells(
     };
     plans.forEach((plan, index) => {
       const given = (row as Record<string, unknown>)[plan.field.key];
+      if (clock.serverFirst && given !== undefined)
+        setCellProvenance(next, plan.field.key, {
+          source: "server",
+          operation: plan.rollup.fn,
+          completeness: "unknown",
+        });
       next[plan.field.key] =
         clock.serverFirst && given !== undefined
           ? given
-          : (cellOf(plan, row, parentMatches[index]) ?? null);
+          : (cellOf(plan, row, parentMatches[index], next) ?? null);
     });
     return computedCopyOf(row, next);
   });

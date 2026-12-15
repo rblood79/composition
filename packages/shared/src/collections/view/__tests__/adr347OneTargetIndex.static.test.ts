@@ -15,6 +15,7 @@ const ROOT = join(__dirname, "../../../../../..");
 const CALLS_THE_RULE: readonly string[] = [
   "packages/shared/src/collections/view/evaluate.ts",
   "packages/shared/src/collections/referenceCells.ts",
+  "packages/shared/src/collections/relationConstraints.ts",
   "packages/shared/src/collections/limitCells.ts",
   "packages/shared/src/catalog/runtime/catalogPreviewSession.ts",
   // (「참조하는 행 수」 — the stored shape's key judged by the rule.)

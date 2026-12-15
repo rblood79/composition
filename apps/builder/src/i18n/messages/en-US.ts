@@ -1370,6 +1370,7 @@ const catalog: TranslationKeys = {
     summaryEmit: "{when} → send {name}",
     emitHint:
       "To pass a value to the screen that uses this component, add an event to its component properties and use Send component event",
+    actionInvokeCollectionAction: "Run shared business action",
     actionCallEndpoint: "Call an endpoint",
     actionAppend: "Append to a collection",
     actionUpdate: "Update a collection item",
@@ -2680,6 +2681,8 @@ const catalog: TranslationKeys = {
     "rollup.from": "Rows to gather",
     "rollup.fn": "Fold related rows by",
     "rollup.field": "Value field",
+    "rollup.period": "Validity period",
+    "rollup.validAt": "Valid on the reference date",
     "rollup.validOnly": "Valid now only",
     "rollup.fn.count": "Count",
     "rollup.fn.sum": "Sum",
@@ -3180,6 +3183,11 @@ const catalog: TranslationKeys = {
     apiCorsWarning:
       "In production the browser may block this call (CORS) — the dev proxy only works here.",
     apiCurlPasted: "Filled the request from cURL.",
+    schemaNoSamples: "No sample rows",
+    importSuggestion: "Data meaning suggestions",
+    importSuggestionNone: "Do not apply suggestions",
+    importSuggestionOptions: "Use codes and names as choices",
+    importSuggestionAudit: "Use as audit field",
     importTitle: "Import preview",
     importRows: "{count} rows",
     importColumn: "Source column",
@@ -4141,6 +4149,10 @@ const semanticLabels: Record<string, string> = {
   "properties.tableFillHandle": "Fill handle",
   "properties.tableEditMarks": "Edit marks",
   "properties.tableStripedRows": "Striped rows",
+  "propertiesPanel.treeFilterScopeHint":
+    "The bound view defines the hierarchy. Table search and column filters preserve that hierarchy and total matching rows only. View conditions and table filters can therefore produce different totals.",
+  "propertiesPanel.treeCycleHint":
+    "The hierarchy contains a cycle. Bottom and top totals are unavailable until its links are corrected.",
   "properties.treeTotals": "Total over",
   "properties.treeTotalsLeaves": "Bottom rows only",
   "properties.treeTotalsTop": "Top rows only",

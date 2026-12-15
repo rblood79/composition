@@ -46,10 +46,24 @@ export function createCatalogDataUsageSource(
         if (!collection || !field) return [];
         const current = graph();
         return resolveFieldUsage(
-          catalogFieldUsageElements(current, collection.id).map((element) => ({
-            ...element,
-            componentType: componentTypeOf(current, element.type),
-          })),
+          catalogFieldUsageElements(current, collection.id).map((element) => {
+            const node = current.getEntry(element.id);
+            let id = node?.kind === "node" ? node.binding?.viewId : undefined;
+            const seen = new Set<string>();
+            const viewQueries: unknown[] = [];
+            while (id && !seen.has(id)) {
+              seen.add(id);
+              const view = current.getEntry(id);
+              if (view?.kind !== "view") break;
+              viewQueries.push(view);
+              id = "viewId" in view.source ? view.source.viewId : undefined;
+            }
+            return {
+              ...element,
+              viewQueries,
+              componentType: componentTypeOf(current, element.type),
+            };
+          }),
           collection,
           field,
         );

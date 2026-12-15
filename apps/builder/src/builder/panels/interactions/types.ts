@@ -19,6 +19,7 @@ export type ActionChoice =
   | "capability"
   // ADR-281 Decision 5 — a Form's submit to an API endpoint.
   | "callEndpoint"
+  | "invokeCollectionAction"
   // ADR-281 user decision 3, second step — a Form's submit appends to a collection (`useListData.append`).
   | "append"
   // `useListData.update` · `remove`.

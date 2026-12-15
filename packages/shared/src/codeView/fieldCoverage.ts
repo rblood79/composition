@@ -855,6 +855,12 @@ export const ACTION_COVERAGE: Readonly<
     "setNodeInteractions",
     0,
   ),
+  invokeCollectionAction: at(
+    "src/pages/<Page>.tsx",
+    "executeBusinessAction(definition, rows, services)",
+    "Data panel action definition",
+    3,
+  ),
   callEndpoint: at(
     "src/pages/<Page>.tsx",
     "await <endpoint>({body}) — by name (E11, 3; until then the URL, ambiguous refused — 1)",
@@ -1079,6 +1085,10 @@ export const VIEW_COVERAGE: CodeViewCoverage<ViewEntry> = {
 /* ─── data ────────────────────────────────────────────────────────────────────────────── */
 
 export const COLLECTION_COVERAGE: CodeViewCoverage<CollectionEntry> = {
+  actions: {
+    notInCode:
+      "Shared business action definitions are authored in the Data panel; runtime calls resolve the document definition.",
+  },
   kind: KIND,
   id: IDENTITY,
   periods: at(
@@ -1146,6 +1156,18 @@ export const COLLECTION_COVERAGE: CodeViewCoverage<CollectionEntry> = {
 };
 
 export const DATA_FIELD_COVERAGE: CodeViewCoverage<CatalogDataField> = {
+  semantic: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.semantic = {name, version, source}",
+    "updateCollection",
+    3,
+  ),
+  sharedDefinition: at(
+    "src/data/<collection>.ts",
+    "fields.<key>.sharedDefinition = {collectionId, fieldId}",
+    "updateCollection",
+    3,
+  ),
   id: IDENTITY,
   rollup: at(
     "src/pages/<Page>.tsx",

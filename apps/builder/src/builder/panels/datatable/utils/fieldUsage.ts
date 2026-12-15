@@ -30,10 +30,11 @@ export interface UsageBearingElement {
   componentType?: string;
   props?: unknown;
   dataBinding?: unknown;
+  viewQueries?: readonly unknown[];
 }
 
 export type FieldUsageReason =
-  "fieldMap" | "columnMapping" | "template" | "chartRole";
+  "fieldMap" | "columnMapping" | "template" | "chartRole" | "filter";
 
 export interface FieldUsageRef {
   id: string;
@@ -48,6 +49,31 @@ function readBinding(element: UsageBearingElement): unknown {
     if (fromProps) return fromProps;
   }
   return element.dataBinding;
+}
+
+/** 보기 조건의 필드 경로만 읽는다. 같은 문자열인 리터럴 값은 사용처가 아니다. */
+function filterUsesField(value: unknown, field: DataField): boolean {
+  if (!value || typeof value !== "object") return false;
+  if (Array.isArray(value))
+    return value.some((item) => filterUsesField(item, field));
+  const entry = value as Record<string, unknown>;
+  if (
+    Array.isArray(entry.fields) &&
+    entry.fields.some(
+      (path) =>
+        Array.isArray(path) &&
+        path.some(
+          (id) =>
+            id === field.id ||
+            id === `data:field:${field.id}` ||
+            id === field.key,
+        ),
+    )
+  )
+    return true;
+  return Object.entries(entry).some(
+    ([key, item]) => key !== "value" && filterUsesField(item, field),
+  );
 }
 
 /** fieldMap 의 어느 role 값이 field.id / field.key 와 같은가. */
@@ -135,7 +161,13 @@ export function resolveFieldUsage(
     if (boundElsewhere) continue;
 
     let reason: FieldUsageReason | null = null;
-    if (boundHere && usesInFieldMap(binding, field)) reason = "fieldMap";
+    if (
+      boundHere &&
+      (filterUsesField(binding, field) ||
+        filterUsesField(element.viewQueries, field))
+    )
+      reason = "filter";
+    else if (boundHere && usesInFieldMap(binding, field)) reason = "fieldMap";
     else if (usesInColumnMapping(element.props, field))
       reason = "columnMapping";
     else if (anyTemplateUsesField(element.props, field)) reason = "template";
@@ -147,7 +179,11 @@ export function resolveFieldUsage(
       reason = "chartRole";
 
     if (reason)
-      out.push({ id: element.id, type: element.type ?? null, reason });
+      out.push({
+        id: element.id,
+        type: element.type ?? null,
+        reason,
+      });
   }
   return out;
 }

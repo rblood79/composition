@@ -242,6 +242,7 @@ export function buildCatalogLibrary(
         "setState",
         "navigate",
         "callEndpoint",
+        "invokeCollectionAction",
         "append",
         "update",
         "remove",

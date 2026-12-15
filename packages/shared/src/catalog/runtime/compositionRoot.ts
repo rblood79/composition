@@ -3040,12 +3040,16 @@ export class CatalogCompositionRoot {
       const entry = graph.getEntry(id);
       if (entry?.kind !== "collection") continue;
       for (const field of entry.schema) {
-        const ref = fieldReferenceOf(field)?.collectionId;
-        if (!ref) continue;
-        const target = catalogCollectionId(ref);
-        const list = readers.get(target) ?? [];
-        list.push(id);
-        readers.set(target, list);
+        for (const ref of [
+          fieldReferenceOf(field)?.collectionId,
+          field.sharedDefinition?.collectionId,
+        ]) {
+          if (!ref) continue;
+          const target = catalogCollectionId(ref);
+          const list = readers.get(target) ?? [];
+          list.push(id);
+          readers.set(target, list);
+        }
       }
     }
     const queue = [...collections];

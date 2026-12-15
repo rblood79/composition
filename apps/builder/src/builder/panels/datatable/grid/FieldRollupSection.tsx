@@ -1,3 +1,4 @@
+import { scheduleToday } from "../../../../../../../packages/shared/src/collections/scheduleTimeZone";
 /**
  * ADR-343 Decision 6 — a field's 「관련 행 집계」 (the column editor of an existing column): the rows of
  * another collection that point at this one, folded to one value — a count · a sum · a mean … over
@@ -346,13 +347,94 @@ export function FieldRollupSection({
               ) : null}
             </>
           )}
+          {rollup.period ? (
+            <>
+              {periods.length > 1 && (
+                <PropertySelect
+                  label={dt("rollup.period")}
+                  value={rollup.period}
+                  optionValueMode="literal"
+                  translateOptions={false}
+                  options={periods.map((period) => ({
+                    value: period.id,
+                    label: period.label ?? period.id,
+                  }))}
+                  onChange={(period) => void write({ ...rollup, period })}
+                />
+              )}
+              <div className="fieldset-row" data-wide>
+                <PropertySelect
+                  label="조회 기준일"
+                  optionValueMode="literal"
+                  translateOptions={false}
+                  value={
+                    typeof rollup.asOf === "object"
+                      ? rollup.asOf.field
+                      : typeof rollup.asOf === "string"
+                        ? "@date"
+                        : ""
+                  }
+                  options={[
+                    { value: "", label: "현재" },
+                    { value: "@date", label: "지정일" },
+                    ...(table?.schema ?? [])
+                      .filter(
+                        (f) =>
+                          f.type === "date" &&
+                          f.id &&
+                          !f.rollup &&
+                          !f.limitPart,
+                      )
+                      .map((f) => ({ value: f.id!, label: f.label ?? f.key })),
+                  ]}
+                  onChange={(value) => {
+                    const { asOf: _old, ...rest } = rollup;
+                    void _old;
+                    void write(
+                      value
+                        ? {
+                            ...rest,
+                            asOf:
+                              value === "@date"
+                                ? scheduleToday(undefined)
+                                : { field: value },
+                          }
+                        : rest,
+                    );
+                  }}
+                />
+              </div>
+              {typeof rollup.asOf === "string" ? (
+                <div className="fieldset-row" data-wide>
+                  <PropertyInput
+                    label="기준 날짜"
+                    value={rollup.asOf}
+                    onChange={(value) => {
+                      if (
+                        /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+                        Number.isFinite(Date.parse(value))
+                      )
+                        void write({ ...rollup, asOf: value });
+                    }}
+                  />
+                </div>
+              ) : null}
+              <p className="datatable-field-hint">
+                관련 목록도 같은 기준 날짜로 설정하세요. 현재 기준 집계는
+                화면에서 선택한 날짜를 자동으로 따르지 않습니다.
+              </p>
+            </>
+          ) : null}
           {periods.length ? (
             <div className="fieldset-row" data-wide>
               <PropertySwitch
-                label={dt("rollup.validOnly")}
+                label={
+                  rollup.asOf ? dt("rollup.validAt") : dt("rollup.validOnly")
+                }
                 isSelected={!!rollup.period}
                 onChange={(on) => {
-                  const { period: _off, ...rest } = rollup;
+                  const { period: _off, asOf: _asOf, ...rest } = rollup;
+                  void _asOf;
                   void write(on ? { ...rest, period: periods[0]!.id } : rest);
                 }}
               />

@@ -294,6 +294,8 @@ export const CatalogEventRow = memo(function CatalogEventRow({
         name: variable?.name ?? action.variableId,
       });
     }
+    if (action.opcode === "invokeCollectionAction")
+      return `${when} → ${context.collections?.find((item) => item.id === action.collectionId)?.actions?.find((item) => item.id === action.actionId)?.name ?? action.actionId}`;
     if (action.opcode === "callEndpoint") {
       const endpoint = context.endpoints?.find(
         (option) => option.id === action.endpointId,
@@ -742,6 +744,39 @@ export const CatalogEventRow = memo(function CatalogEventRow({
             </div>
           )}
 
+          {action.opcode === "invokeCollectionAction" && (
+            <>
+              <PropertySelect
+                label={t("interactions.actionInvokeCollectionAction")}
+                value={`${action.collectionId}/${action.actionId}`}
+                translateOptions={false}
+                options={(context.collections ?? []).flatMap((collection) =>
+                  (collection.actions ?? []).map((item) => ({
+                    value: `${collection.id}/${item.id}`,
+                    label: `${collection.name} · ${item.name}`,
+                  })),
+                )}
+                onChange={(value) => {
+                  const [collectionId, actionId] = value.split("/");
+                  if (collectionId && actionId)
+                    setAction({
+                      ...action,
+                      collectionId: collectionId as typeof action.collectionId,
+                      actionId,
+                    });
+                }}
+              />
+              <ValueField
+                label={t("interactions.endpointBody")}
+                kind="text"
+                value={action.value}
+                sources={valueSources}
+                onChange={(value) =>
+                  setAction({ ...action, value: value as Scalar })
+                }
+              />
+            </>
+          )}
           {action.opcode === "callEndpoint" && (
             <>
               <PropertySelect

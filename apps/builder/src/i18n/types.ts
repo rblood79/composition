@@ -666,6 +666,7 @@ export interface TranslationKeys {
     triggerGroup: Record<string, string>;
     actionNavigate: string;
     actionCallEndpoint: string;
+    actionInvokeCollectionAction: string;
     endpoint: string;
     endpointBody: string;
     actionAppend: string;

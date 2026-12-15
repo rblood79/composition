@@ -19,8 +19,20 @@ describe("planImport", () => {
   it("기존 key 는 existing, 새 key 는 new, 타입 감지", () => {
     const plan = planImport(rows, schema);
     expect(plan.columns).toEqual([
-      { sourceKey: "id", action: "existing", targetKey: "id", type: "number" },
-      { sourceKey: "name", action: "existing", targetKey: "name", type: "string" },
+      {
+        sourceKey: "id",
+        fieldId: "f-id",
+        action: "existing",
+        targetKey: "id",
+        type: "number",
+      },
+      {
+        sourceKey: "name",
+        fieldId: "f-name",
+        action: "existing",
+        targetKey: "name",
+        type: "string",
+      },
       { sourceKey: "city", action: "new", targetKey: "city", type: "string" },
     ]);
     expect(plan.rowCount).toBe(2);
@@ -36,7 +48,11 @@ describe("importPlanToOps", () => {
       mode: "replace",
     });
     expect(ops).toEqual([
-      { op: "add_field", collectionId: "c1", field: { key: "city", type: "string" } },
+      {
+        op: "add_field",
+        collectionId: "c1",
+        field: { key: "city", type: "string" },
+      },
       {
         op: "replace_rows",
         collectionId: "c1",
@@ -49,9 +65,18 @@ describe("importPlanToOps", () => {
   });
   it("append → insert_rows (끝에)", () => {
     const plan = planImport([{ id: "3", name: "Cy" }], schema, "text");
-    const ops = importPlanToOps(plan, { collectionId: "c1", mode: "append", at: 5 });
+    const ops = importPlanToOps(plan, {
+      collectionId: "c1",
+      mode: "append",
+      at: 5,
+    });
     expect(ops).toEqual([
-      { op: "insert_rows", collectionId: "c1", rows: [{ id: 3, name: "Cy" }], at: 5 },
+      {
+        op: "insert_rows",
+        collectionId: "c1",
+        rows: [{ id: 3, name: "Cy" }],
+        at: 5,
+      },
     ]);
   });
   it("ignore 한 열은 add_field·행에서 빠진다", () => {
@@ -59,19 +84,25 @@ describe("importPlanToOps", () => {
     plan.columns[2].action = "ignore"; // city 무시
     const ops = importPlanToOps(plan, { collectionId: "c1", mode: "replace" });
     expect(ops.some((o) => o.op === "add_field")).toBe(false);
-    const replace = ops.find((o) => o.op === "replace_rows") as { rows: Record<string, unknown>[] };
+    const replace = ops.find((o) => o.op === "replace_rows") as {
+      rows: Record<string, unknown>[];
+    };
     expect(replace.rows[0]).toEqual({ id: 1, name: "Ann" });
   });
   it("강제 실패 셀은 null (0 아님)", () => {
     const plan = planImport([{ id: "x", name: "Ann" }], schema, "text");
     const ops = importPlanToOps(plan, { collectionId: "c1", mode: "replace" });
-    const replace = ops.find((o) => o.op === "replace_rows") as { rows: Record<string, unknown>[] };
+    const replace = ops.find((o) => o.op === "replace_rows") as {
+      rows: Record<string, unknown>[];
+    };
     expect(replace.rows[0]).toEqual({ id: null, name: "Ann" });
   });
   it("ADR-313 — JSON 원본은 선언 없는 값을 그대로 둔다 (전후 표 2 행)", () => {
     const plan = planImport([{ id: "3", name: "Cy" }], schema);
     const ops = importPlanToOps(plan, { collectionId: "c1", mode: "replace" });
-    const replace = ops.find((o) => o.op === "replace_rows") as { rows: Record<string, unknown>[] };
+    const replace = ops.find((o) => o.op === "replace_rows") as {
+      rows: Record<string, unknown>[];
+    };
     expect(replace.rows[0]).toEqual({ id: "3", name: "Cy" });
   });
 });

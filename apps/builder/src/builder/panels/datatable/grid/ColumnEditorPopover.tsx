@@ -1,3 +1,6 @@
+import { resolveScheduleTimeZone } from "../../../../../../../packages/shared/src/collections/scheduleSpan";
+import { relationDiagnostics } from "../../../../../../../packages/shared/src/collections/relationConstraints";
+import { FieldSharedDefinitionSection } from "./FieldSharedDefinitionSection";
 /**
  * ColumnEditorPopover — ADR-288 Decision 2: a column's editor opens under its header (the old
  * `DataTableFieldPanel` body, ADR-212 Phase 3, moved as is). The header's label · chevron open it,
@@ -960,6 +963,12 @@ function FieldForm({
         )}
       </Section>
 
+      <FieldSharedDefinitionSection
+        collectionId={collectionId}
+        field={field}
+        write={write}
+      />
+
       {field.options?.length && field.id ? (
         <FieldChoicesSection
           collectionId={collectionId}
@@ -1025,6 +1034,7 @@ function FieldForm({
         ) : null}
         {type === "reference" ? (
           <ReferenceTarget
+            fieldId={field.id ?? field.key}
             reference={field.reference}
             collectionId={collectionId}
             dt={dt}
@@ -1391,21 +1401,28 @@ export function ColumnCreator({
  * 결정 4); a column that points at it already keeps showing it.
  */
 function ReferenceTarget({
+  fieldId,
   reference,
   collectionId,
   dt,
   onChange,
 }: {
+  fieldId?: string;
   reference: DataField["reference"];
   collectionId: string;
   dt: (key: string) => string;
-  onChange: (reference: {
-    collectionId: string;
-    keyField: string;
-    inverseLabel?: string;
-  }) => void;
+  onChange: (reference: NonNullable<DataField["reference"]>) => void;
 }) {
   const collections = useDataStore((state) => state.collections);
+  const owner = collections.get(collectionId);
+  const diagnostics =
+    owner && fieldId
+      ? relationDiagnostics(
+          owner,
+          [...collections.values()],
+          resolveScheduleTimeZone(undefined),
+        ).filter((item) => item.field === fieldId)
+      : [];
   const targetId = reference?.collectionId;
   const targets = [...collections.values()].filter(
     (table) =>
@@ -1450,6 +1467,15 @@ function ReferenceTarget({
           const key = referenceKeyChoices(next).initial;
           if (key)
             onChange({
+              ...reference,
+              ...(reference?.constraints
+                ? {
+                    constraints: {
+                      ...reference.constraints,
+                      serverUnique: false,
+                    },
+                  }
+                : {}),
               collectionId: next.id,
               keyField: key,
               // (ADR-343 — the name from the other side follows the field, not the target.)
@@ -1467,7 +1493,16 @@ function ReferenceTarget({
           options={keyOptions}
           onChange={(value) =>
             onChange({
+              ...reference,
               collectionId: target.id,
+              ...(reference?.constraints
+                ? {
+                    constraints: {
+                      ...reference.constraints,
+                      serverUnique: false,
+                    },
+                  }
+                : {}),
               keyField: value,
               ...(reference?.inverseLabel
                 ? { inverseLabel: reference.inverseLabel }
@@ -1485,13 +1520,102 @@ function ReferenceTarget({
           onChange={(next) => {
             const label = next.trim();
             if (label === (reference.inverseLabel ?? "")) return;
-            onChange({
-              collectionId: reference.collectionId,
-              keyField: reference.keyField,
-              ...(label ? { inverseLabel: label } : {}),
-            });
+            const { inverseLabel: _previous, ...rest } = reference;
+            onChange(label ? { ...rest, inverseLabel: label } : rest);
           }}
         />
+      ) : null}
+      {reference ? (
+        <>
+          {target && !target.useMockData ? (
+            <PropertySwitch
+              label="서버가 대상 키의 유일성을 보장함"
+              isSelected={!!reference.constraints?.serverUnique}
+              onChange={(serverUnique) =>
+                onChange({
+                  ...reference,
+                  constraints: { ...reference.constraints, serverUnique },
+                })
+              }
+            />
+          ) : null}
+          <PropertySwitch
+            label="참조 필수"
+            isSelected={!!reference.constraints?.required}
+            onChange={(required) =>
+              onChange({
+                ...reference,
+                constraints: { ...reference.constraints, required },
+              })
+            }
+          />
+          {(["min", "max"] as const).map((key) => (
+            <PropertyInput
+              key={key}
+              label={key === "min" ? "대상별 최소 개수" : "대상별 최대 개수"}
+              value={String(reference.constraints?.[key] ?? "")}
+              onChange={(value) => {
+                if (
+                  value !== "" &&
+                  (!Number.isSafeInteger(Number(value)) || Number(value) < 0)
+                )
+                  return;
+                const constraints = { ...reference.constraints };
+                if (value === "") delete constraints[key];
+                else constraints[key] = Number(value);
+                onChange({ ...reference, constraints });
+              }}
+            />
+          ))}
+          <PropertySelect
+            label="기간 중복 금지"
+            value={reference.constraints?.noOverlap ?? ""}
+            optionValueMode="literal"
+            translateOptions={false}
+            options={[
+              { value: "", label: "검사 안 함" },
+              ...(collections.get(collectionId)?.periods ?? []).map((p) => ({
+                value: p.id,
+                label: p.label ?? p.id,
+              })),
+            ]}
+            onChange={(value) => {
+              const constraints = { ...reference.constraints };
+              if (value) constraints.noOverlap = value;
+              else delete constraints.noOverlap;
+              onChange({ ...reference, constraints });
+            }}
+          />
+          <ul aria-label="관계 점검">
+            {diagnostics.map((item, index) => (
+              <li key={index}>
+                {item.field} · {item.row || "전체"} ·{" "}
+                {item.status === "valid"
+                  ? "정상"
+                  : item.status === "unknown"
+                    ? "미확인"
+                    : "위반"}{" "}
+                ·{" "}
+                {
+                  {
+                    required: "필수 참조 누락",
+                    missing: "참조 대상 없음",
+                    ambiguous: "참조 대상 중복",
+                    minimum: "최소 개수 미달",
+                    maximum: "최대 개수 초과",
+                    overlap: "기간 중복",
+                    period: "기간 확인 불가",
+                    complete: "조회 범위",
+                  }[item.code]
+                }
+              </li>
+            ))}
+          </ul>
+          <p className="datatable-field-hint">
+            받은 데이터에서 관계를 점검합니다. 일부만 조회한 경우 전체 정상
+            여부는 확정하지 않습니다.
+          </p>
+        </>
       ) : null}
     </div>
   );

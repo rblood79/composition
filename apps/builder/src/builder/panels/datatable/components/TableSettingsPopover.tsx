@@ -27,6 +27,7 @@ import { PropertySelect } from "../../../components/property/PropertySelect";
 import { Section } from "../../../components/panel/Section";
 import { findLinkedApi } from "../utils/collectionBadgeStatus";
 import { CollectionSaveSection } from "./CollectionSaveSection";
+import { CollectionActionsSection } from "./CollectionActionsSection";
 import { CollectionPeriodsSection } from "./CollectionPeriodsSection";
 import {
   executionModeOf,
@@ -158,6 +159,7 @@ export function TableSettings({ table }: { table: DataTable }) {
       <CollectionSaveSection table={table} endpoints={endpoints} />
       {/* ADR-343 — the periods (start · end fields read as one span). */}
       <CollectionPeriodsSection table={table} />
+      <CollectionActionsSection table={table} />
     </>
   );
 }

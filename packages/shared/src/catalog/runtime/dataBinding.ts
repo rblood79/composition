@@ -1,3 +1,4 @@
+import { sharedDefinitionSources } from "../../collections/sharedDefinitions";
 import { catalogGanttTableOf, catalogIsGantt } from "../document/ganttIdentity";
 import { fieldOptionLabelText } from "../document/fieldMeaningValues";
 import { buildCollectionRowTemplateItem } from "../../collections/fieldTemplate";
@@ -621,6 +622,7 @@ export function catalogBoundRows(
   slices?: CatalogRowSlices,
   remoteLevels = false,
 ): CatalogBoundRows | undefined {
+  given = sharedDefinitionSources(given);
   // (ADR-341 Decision 4 — a connection to a field's choices: its rows are those choices.)
   if (ref.options) {
     const source = optionRowsSource(ref, given);
@@ -1363,6 +1365,10 @@ export function catalogRowMatchesQuery(
  * field itself (a status field named `value` is not the row's `fieldMap.value` key).
  */
 const rowSourceItems = new WeakMap<object, unknown>();
+/** The calculated source copy, including runtime-only cell explanations. */
+export function catalogRowSource(values: object): unknown {
+  return rowSourceItems.get(values);
+}
 /** A row's template values (`buildCollectionRowTemplateItem`), its source item kept beside them. */
 function rowTemplateValues(
   row: Parameters<typeof buildCollectionRowTemplateItem>[0],
@@ -1491,25 +1497,27 @@ function catalogRowTotals(
   /** ADR-342 — over a hierarchy: the rows one aggregate reads (its scope · the rows that passed). */
   rowsOf?: (
     aggregate: NonNullable<CatalogRowSlices["totals"]>[number],
-  ) => ArrayLike<number>,
+  ) => ArrayLike<number> | null,
 ): Record<string, unknown> {
   // (Each Column's cells read off the rows — `rowValueOf`, as the filters' — not a template row
   //  made of every kept row first: 10,000 rows, 2 objects a row on every sort · keystroke.)
   const out: Record<string, unknown> = {};
   for (const aggregate of aggregates) {
     const rows = rowsOf ? rowsOf(aggregate) : kept;
-    out[aggregate.key] = aggregate.fn
-      ? catalogAggregateValue(
-          { ...aggregate, fn: aggregate.fn },
-          () => Array.from(rows, rowValueOf(sourceRows, aggregate.key, roles)),
-          rows.length,
-          () =>
-            Array.from(
-              rows,
-              (index) => (sourceRows[index] ?? {}) as Record<string, unknown>,
-            ),
-        )
-      : null;
+    out[aggregate.key] =
+      aggregate.fn && rows
+        ? catalogAggregateValue(
+            { ...aggregate, fn: aggregate.fn },
+            () =>
+              Array.from(rows, rowValueOf(sourceRows, aggregate.key, roles)),
+            rows.length,
+            () =>
+              Array.from(
+                rows,
+                (index) => (sourceRows[index] ?? {}) as Record<string, unknown>,
+              ),
+          )
+        : null;
   }
   return out;
 }
@@ -1674,6 +1682,8 @@ function keptRowOrder(
  * by its place in the list — the same under every sort · search · expansion).
  */
 interface CatalogRowTreeIndex {
+  readonly cycles?: readonly (readonly string[])[];
+  readonly cyclic: ReadonlySet<number>;
   readonly items: readonly unknown[];
   readonly roots: readonly number[];
   readonly children: readonly (readonly number[] | undefined)[];
@@ -1699,6 +1709,8 @@ function catalogRowTreeIndex(
   let items: readonly unknown[];
   let roots: number[];
   const children: (number[] | undefined)[] = [];
+  const cyclic = new Set<number>();
+  let cycles: readonly (readonly string[])[] | undefined;
   if (roles.parentId) {
     // (A parent ID field: the source rows indexed by their keys — `parentRowsToTree`, a row whose
     //  parent is missing · itself · in a cycle stands at the top.)
@@ -1707,10 +1719,12 @@ function catalogRowTreeIndex(
       sourceRows.map((item, index) => toItemProjectionRow(item, index, roles)),
       roles.parentId,
     );
+    cycles = nodes.cycles;
     roots = nodes.map((node) => node.row.rowIndex);
     const stack = [...nodes];
     while (stack.length) {
       const node = stack.pop()!;
+      if (node.cyclic) cyclic.add(node.row.rowIndex);
       if (node.children.length) {
         children[node.row.rowIndex] = node.children.map(
           (child) => child.row.rowIndex,
@@ -1745,7 +1759,14 @@ function catalogRowTreeIndex(
     }
     return `${key}~${index}`;
   });
-  const index: CatalogRowTreeIndex = { items, roots, children, keys };
+  const index: CatalogRowTreeIndex = {
+    items,
+    roots,
+    children,
+    keys,
+    cyclic,
+    ...(cycles ? { cycles } : {}),
+  };
   if (held.size >= 4) held.delete(held.keys().next().value!);
   held.set(signature, index);
   return index;
@@ -1781,7 +1802,7 @@ function treeBoundRows(
       start,
       slices,
     );
-  const { items, roots, children, keys } = catalogRowTreeIndex(
+  const { items, roots, children, keys, cyclic, cycles } = catalogRowTreeIndex(
     sourceRows,
     roles,
   );
@@ -1869,6 +1890,10 @@ function treeBoundRows(
     if (parentAggregates && children[index])
       for (const aggregate of parentAggregates) {
         if (!emptyCell(values[aggregate.key])) continue;
+        if (cyclic.has(index)) {
+          (values as Record<string, unknown>)[aggregate.key] = null;
+          continue;
+        }
         const rows = catalogTreeAggregateRows(
           shape,
           items.length,
@@ -1906,7 +1931,10 @@ function treeBoundRows(
   const out: CatalogBoundRow[] = top
     .slice(Math.min(start, end), end)
     .map((index) => rowOf(index, 0));
-  const meta: Record<string, unknown> = { nested: true };
+  const meta: Record<string, unknown> = {
+    nested: true,
+    ...(cycles ? { treeCycles: cycles } : {}),
+  };
   if (start > 0 || top.length > end) meta.total = top.length;
   if (slices.totals) {
     meta.totals = catalogRowTotals(
@@ -1914,7 +1942,10 @@ function treeBoundRows(
       [],
       slices.totals,
       roles,
-      (aggregate) => scopeRows(aggregate.tree ?? "all"),
+      (aggregate) =>
+        cycles && aggregate.tree && aggregate.tree !== "all"
+          ? null
+          : scopeRows(aggregate.tree ?? "all"),
     );
   }
   if (sort) meta.sorted = sort;
@@ -2321,6 +2352,12 @@ function boundRowsOf(
           unfolded
             ? // (ADR-342 — a grouped hierarchy's totals: each aggregate's scope of the rows kept.)
               (aggregate) => {
+                if (
+                  unfolded.cycles &&
+                  aggregate.tree &&
+                  aggregate.tree !== "all"
+                )
+                  return null;
                 const held = order && new Set(order);
                 return catalogTreeAggregateRows(
                   unfolded,
@@ -2380,6 +2417,9 @@ function boundRowsOf(
               treePlace: {
                 top: rootSet!.has(index),
                 leaf: !unfolded.children[index],
+                ...(unfolded.cyclic.has(index)
+                  ? { cyclic: true as const }
+                  : {}),
               },
             }
           : {}),
@@ -2398,6 +2438,7 @@ function boundRowsOf(
           ? Object.assign(cut, { total: top.length })
           : cut;
     if (totals) Object.assign(out, { totals });
+    if (unfolded?.cycles) Object.assign(out, { treeCycles: unfolded.cycles });
     return sort && sortOrder ? Object.assign(out, { sorted: sort }) : out;
   }
   // (ADR-315 Phase 5 증분 5f — the pinned rows out of the others: the rest is cut — a page · the

@@ -11,6 +11,7 @@ export function createPencilFixtureLibrary() {
       "setState",
       "navigate",
       "callEndpoint",
+      "invokeCollectionAction",
       "append",
       "update",
       "remove",

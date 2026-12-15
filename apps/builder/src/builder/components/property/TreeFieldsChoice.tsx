@@ -1,6 +1,10 @@
+import { catalogRuntimeData } from "../../../../../../packages/shared/src/catalog/runtime/catalogData";
 import { useI18n } from "@/i18n";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
-import { dataCollectionIdOf } from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
+import {
+  catalogBoundRows,
+  dataCollectionIdOf,
+} from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import { runCatalogCommand } from "../../catalogRuntime/commandRunner";
 import { useCatalogStepReading } from "../../catalogRuntime/react.runtime";
 import type { CatalogWorkspace } from "../../catalogRuntime/workspace";
@@ -44,8 +48,28 @@ export default function TreeFieldsChoice({
       `data:collection:${dataCollectionIdOf(node.binding.collectionId)}` as never,
     ) as { schema?: { id?: string; key: string; type?: string }[] } | undefined;
     const list = record?.props.treeFields;
+    const bound = catalogBoundRows(
+      {
+        ...node.binding,
+        fieldMap: {
+          ...node.binding.fieldMap,
+          ...(typeof record?.props.treeBy === "string"
+            ? {
+                parentId:
+                  `data:field:${record.props.treeBy.replace(/^data:field:/, "")}` as const,
+              }
+            : {}),
+        },
+      },
+      catalogRuntimeData(workspace.runtime.graph).collections,
+      "items",
+      1,
+      0,
+      { tree: { expanded: "all" } },
+    );
     return {
       target,
+      cycles: bound?.treeCycles,
       own: node.binding.fieldMap.parentId?.replace(/^data:field:/, ""),
       schema: (collection?.schema ?? []).filter(
         (field) => typeof field.id === "string" && field.id,
@@ -118,6 +142,14 @@ export default function TreeFieldsChoice({
           />
         </ActionIconButton>
       </div>
+      {state.cycles?.length ? (
+        <div role="status" className="binding-empty">
+          {t("propertiesPanel.treeCycleHint")}
+          {state.cycles.map((cycle, index) => (
+            <p key={index}>{cycle.join(" → ")}</p>
+          ))}
+        </div>
+      ) : null}
       {state.entries.map((entry, index) => (
         <div
           key={index}
@@ -203,6 +235,7 @@ export default function TreeFieldsChoice({
       )}
       <div className="binding-empty" role="note">
         {t("propertiesPanel.treeFieldComputedHint")}
+        <p>{t("propertiesPanel.treeFilterScopeHint")}</p>
       </div>
     </div>
   );

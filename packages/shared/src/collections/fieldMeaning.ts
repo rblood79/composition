@@ -21,6 +21,7 @@ import type {
   NumberFormatValue,
 } from "../catalog/document/types";
 import { resolveField } from "./resolveBoundCollection";
+import { derivedCellUnit } from "./derivedCellUnits";
 import {
   FIELD_NUMERIC_AGGREGATES,
   FIELD_OPTION_COLORS,
@@ -35,6 +36,7 @@ export type FieldMeaningSource = Pick<
   | "key"
   | "type"
   | "formula"
+  | "rollup"
   | "children"
   | "options"
   | "numberFormat"
@@ -335,21 +337,34 @@ export function unitStateOf(
   rows: readonly Readonly<Record<string, unknown>>[],
 ): UnitState | undefined {
   const unitField = unitFieldOf(field, fields);
-  if (!field || !unitField) return undefined;
+  const derived = field && fieldUnitSource(field, fields).kind === "derived";
+  if (!field || (!unitField && !derived)) return undefined;
+  if (
+    derived &&
+    !rows.some((row) => derivedCellUnit(row, field.key) !== undefined)
+  )
+    return undefined;
   const units = new Set<unknown>();
   let empty = false;
   let counted = 0;
   for (const row of rows) {
     if (isBlank(row[field.key])) continue;
     counted += 1;
-    const unit = row[unitField.key];
+    const unit = unitField
+      ? row[unitField.key]
+      : derivedCellUnit(row, field.key);
     if (isBlank(unit)) empty = true;
     else units.add(unit);
   }
   if (!counted) return UNKNOWN_UNIT;
   if (units.size >= 2) return { state: "mixed" };
   if (units.size === 1 && !empty)
-    return { state: "single", unit: unitLabelOf(unitField, [...units][0]) };
+    return {
+      state: "single",
+      unit: unitField
+        ? unitLabelOf(unitField, [...units][0])
+        : String([...units][0]),
+    };
   return UNKNOWN_UNIT;
 }
 
@@ -422,11 +437,12 @@ export function intlUnitSymbol(id: string): string {
  * ADR-347 Decision 5 — where a field's unit comes from: `fixed` (one text — `unit.text`, or the
  * `numberFormat` Intl unit by the fixed table), `paired` (the same row's unit field), `none` (no
  * declaration). The written declaration comes first, a derived field's too (a computed · rollup ·
- * limit-part field may declare its unit); a derived result's unit is never inferred from its inputs.
+ * limit-part field may declare its unit). A locally calculated rollup carries its proven result unit.
  */
 export type FieldUnitSource =
   | { readonly kind: "fixed"; readonly unit: string }
   | { readonly kind: "paired"; readonly field: FieldMeaningSource }
+  | { readonly kind: "derived"; readonly key: string }
   | { readonly kind: "none" };
 
 const NO_UNIT: FieldUnitSource = { kind: "none" };
@@ -448,6 +464,12 @@ export function fieldUnitSource(
   const format = field.numberFormat;
   if (format?.style === "unit" && format.unit)
     return { kind: "fixed", unit: intlUnitSymbol(format.unit) };
+  if (
+    field.rollup &&
+    field.rollup.fn !== "count" &&
+    field.rollup.fn !== "uniqueCount"
+  )
+    return { kind: "derived", key: field.key };
   return NO_UNIT;
 }
 
@@ -468,6 +490,7 @@ export function rowUnitOf(
 ): string | null | undefined {
   if (source.kind === "none") return undefined;
   if (source.kind === "fixed") return source.unit;
+  if (source.kind === "derived") return derivedCellUnit(row, source.key);
   const value =
     row && typeof row === "object"
       ? (row as Record<string, unknown>)[source.field.key]
@@ -917,7 +940,10 @@ export function fieldDisplayOf(
           : String(value)
         : String(env.referenceTitle),
     };
-  if (field.type === "number" && (field.numberFormat || field.unit)) {
+  if (
+    field.type === "number" &&
+    (field.numberFormat || field.unit || derivedCellUnit(env.row, field.key))
+  ) {
     if (typeof value !== "number" || !Number.isFinite(value))
       return { kind: "number", text: isBlank(value) ? "" : String(value) };
     const number = numberFormatOf(field.numberFormat).format(value);
@@ -930,7 +956,7 @@ export function fieldDisplayOf(
 /** A number field's unit as text: the fixed text, or the same row's unit field (its choice label). */
 function unitTextOf(field: FieldMeaningSource, env: FieldDisplayEnv): string {
   const unit = field.unit;
-  if (!unit) return "";
+  if (!unit) return derivedCellUnit(env.row, field.key) ?? "";
   if ("text" in unit) return unit.text;
   const unitField = env.fields?.find((item) => item.id === unit.fieldId);
   if (!unitField) return "";
@@ -975,7 +1001,8 @@ export function fieldHasDisplay(field: FieldMeaningSource): boolean {
   return (
     !!fieldOptionsOf(field) ||
     field.role === "identifier" ||
-    (field.type === "number" && (!!field.numberFormat || !!field.unit)) ||
+    (field.type === "number" &&
+      (!!field.numberFormat || !!field.unit || !!field.rollup)) ||
     field.type === "reference" ||
     // (An object · list field's declared title — a Table cell names each object by it.)
     !!objectTitleFieldOf(field)

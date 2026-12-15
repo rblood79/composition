@@ -212,6 +212,12 @@ export function collectionUpdateToOps(
       collectionId,
       patch: { titleField: updates.titleField ?? null },
     });
+  if (updates.actions !== undefined)
+    ops.push({
+      op: "update_collection",
+      collectionId,
+      patch: { actions: updates.actions ?? null },
+    });
   // ADR-343 — the periods (`null` / empty = none).
   if (
     "periods" in updates &&

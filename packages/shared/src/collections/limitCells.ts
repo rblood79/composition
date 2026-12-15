@@ -1,3 +1,4 @@
+import { setCellProvenance } from "./cellProvenance";
 /**
  * ADR-343 Decision 8 — the cells of `limitPart` fields: a value field read against its `limit`, one
  * part (grade · remaining · ratio) per field. Where the rows are read for a list (after the
@@ -349,6 +350,12 @@ export function withLimitCells(
       const outcomes = new Map<string, LimitReading | undefined>();
       for (const plan of pass) {
         const given = (row as Record<string, unknown>)[plan.field.key];
+        setCellProvenance(next, plan.field.key, {
+          source: serverFirst && given !== undefined ? "server" : "local",
+          operation: `limit.${plan.field.limitPart!.part}`,
+          field: plan.field.limitPart!.of,
+          completeness: "unknown",
+        });
         if (serverFirst && given !== undefined) {
           next[plan.field.key] = given;
           continue;
@@ -361,6 +368,18 @@ export function withLimitCells(
         if (!outcomes.has(valueId))
           outcomes.set(valueId, readOf(next, plan.value!));
         const read = outcomes.get(valueId);
+        setCellProvenance(next, plan.field.key, {
+          source: "local",
+          operation: `limit.${plan.field.limitPart!.part}`,
+          field: plan.field.limitPart!.of,
+          completeness:
+            read &&
+            read.outcome.level !== null &&
+            read.outcome.level !== "unknown"
+              ? "complete"
+              : "unknown",
+          ...(read?.outcome.reason ? { reason: read.outcome.reason } : {}),
+        });
         next[plan.field.key] = read
           ? limitPartOf(read.outcome, plan.field.limitPart!.part)
           : null;

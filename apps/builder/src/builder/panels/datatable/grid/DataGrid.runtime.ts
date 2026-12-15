@@ -312,6 +312,7 @@ export interface ColumnRenameInputProps {
 // ============================================
 
 export interface DataGridCellProps {
+  provenance?: import("../../../../../../../packages/shared/src/collections/cellProvenance").CellProvenance;
   rowIndex: number;
   field: DataField;
   /** `value` 라는 이름은 못 쓴다 — RAC Collection 이 렌더한 요소에 `value={item}` 을 덮어쓴다 */
