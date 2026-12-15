@@ -16,13 +16,11 @@ import { catalogLibraryIdentityChange } from "../document/library";
 import type { CatalogLibrary } from "../document/types";
 import { CatalogValidationError } from "../document/validation";
 import { installedThemeSnapshot, installThemeMaps } from "../runtime/themeMaps";
-import { setActiveDesignSystem } from "./active";
+import { designSystemKey, setActiveDesignSystem } from "./active";
 import { markDesignSystemPrepared } from "./registry";
 import { candidateSnapshot } from "./candidateTokens";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ActiveDesignSystem } from "./types";
-
-const keyOf = (set: ActiveDesignSystem) => `${set.id}@${set.revision}`;
 
 /** The set each library was read from — a library made elsewhere (a fixture) is the default set's. */
 const builtFrom = new WeakMap<CatalogLibrary, ActiveDesignSystem>();
@@ -44,7 +42,7 @@ const listeners = new Set<(set: ActiveDesignSystem) => void>();
 export function preparedDesignSystemLibrary(
   set: ActiveDesignSystem,
 ): CatalogLibrary | undefined {
-  const entry = prepared.get(keyOf(set));
+  const entry = prepared.get(designSystemKey(set));
   return entry?.set === set ? entry.library : undefined;
 }
 
@@ -109,7 +107,7 @@ export function prepareDesignSystemLibrary(
 ): Promise<CatalogLibrary> {
   const ready = preparedDesignSystemLibrary(set);
   if (ready) return Promise.resolve(ready);
-  const key = keyOf(set);
+  const key = designSystemKey(set);
   const running = pending.get(key);
   if (running) return running;
   const build = buildDesignSystemLibrary(set).then(

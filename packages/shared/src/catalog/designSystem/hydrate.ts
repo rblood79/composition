@@ -20,7 +20,8 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
-import { ruleContrastPairs, tableContrastPairs } from "./contrastPairs";
+import { designSystemKey } from "./active";
+import { defaultPairKeys, pairKey, ruleContrastPairs } from "./contrastPairs";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type {
   ActiveDesignSystem,
@@ -35,17 +36,6 @@ export type HydrateResult =
       readonly ok: false;
       readonly rejections: readonly DesignSystemRejection[];
     };
-
-let defaultPairs: ReadonlySet<string> | undefined;
-/** The (glyph role | face role) pairs of the default table — a set keeps only the new ones (V5). */
-function defaultPairKeys(): ReadonlySet<string> {
-  defaultPairs ??= new Set(
-    tableContrastPairs(SPECTRUM2_DESIGN_SYSTEM.table).map(
-      (pair) => `${pair.foreground}|${pair.background}`,
-    ),
-  );
-  return defaultPairs;
-}
 
 const hydrated = new Map<string, { json: string; set: ActiveDesignSystem }>();
 
@@ -129,7 +119,7 @@ export function hydrateDesignSystem(
   if (rejections.length > 0) return { ok: false, rejections };
   const stored = definition as DesignSystemDefinition;
   const revision = options.revision ?? 0;
-  const key = `${stored.id}@${revision}`;
+  const key = designSystemKey({ id: stored.id, revision });
   const json = JSON.stringify(stored);
   const cached = hydrated.get(key);
   if (cached) {
@@ -175,10 +165,7 @@ export function hydrateDesignSystem(
       Object.entries(replaced).flatMap(([type, rule]) =>
         ruleContrastPairs(type, rule as never)
           // (a pair the default table has is the default set's — judged by `adr302HubRules`)
-          .filter(
-            (pair) =>
-              !defaultPairKeys().has(`${pair.foreground}|${pair.background}`),
-          )
+          .filter((pair) => !defaultPairKeys().has(pairKey(pair)))
           .map((pair) => Object.freeze(pair)),
       ),
     ),

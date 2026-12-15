@@ -36,10 +36,16 @@ import {
 import {
   compileConditionTree,
   isConditionNode,
+  isValueCondition,
   type ConditionalValue,
 } from "../rule/conditionTree";
 import { activeComponentRulesTable } from "./active";
 import { catalogSharedRootOwner } from "./sharedRoot";
+
+/** The generator's PascalCase sheet name of a rule key (`body` → `Body`). */
+export function catalogSheetName(key: string): string {
+  return key[0]!.toUpperCase() + key.slice(1);
+}
 
 const PAINT_CSS_PROPERTIES = {
   backgroundColor: "background",
@@ -116,21 +122,16 @@ export function catalogCssInputs(
     const out: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(tree as Record<string, unknown>))
       if (!drop.has(key))
-        out[key] =
-          key === "variant" ||
-          key === "size" ||
-          key === "fillStyle" ||
-          key === "staticColor" ||
-          key === "fieldButton"
-            ? Object.fromEntries(
-                Object.entries(child as Record<string, unknown>).map(
-                  ([value, branch]) => [
-                    value,
-                    withoutConditions(branch as ConditionalValue<T>, drop),
-                  ],
-                ),
-              )
-            : withoutConditions(child as ConditionalValue<T>, drop);
+        out[key] = isValueCondition(key)
+          ? Object.fromEntries(
+              Object.entries(child as Record<string, unknown>).map(
+                ([value, branch]) => [
+                  value,
+                  withoutConditions(branch as ConditionalValue<T>, drop),
+                ],
+              ),
+            )
+          : withoutConditions(child as ConditionalValue<T>, drop);
     return out as ConditionalValue<T>;
   }
 
@@ -415,7 +416,7 @@ export function catalogCssInputs(
     const out: { name: string; css: string }[] = [];
     for (const [key, rule] of Object.entries(table)) {
       if (rule.structure || !rule.partStateStyles) continue;
-      const name = key[0].toUpperCase() + key.slice(1);
+      const name = catalogSheetName(key);
       const css = generateCSS(
         {
           name,
@@ -647,10 +648,7 @@ export function catalogCssInputs(
       //   canonical element.type 정합 위해 lowercase key 로 등재(componentRulesTable.body).
       //   CSS 파일명/selector 는 PascalCase 여야 하므로 lowercase key 는 capitalize 복원
       //   (현재 lowercase 이면서 structure 보유 = body 하나뿐 → "Body").
-      const name =
-        key[0] === key[0].toLowerCase()
-          ? key[0].toUpperCase() + key.slice(1)
-          : key;
+      const name = catalogSheetName(key);
 
       // sizes: rule.sizes 의 각 entry 를 SizeSpec 으로 변환
       const sizes: Record<string, SizeSpec> = {};

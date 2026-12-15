@@ -8,18 +8,9 @@
  */
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
 
-/** A relative length kept as its expression in the stored form (`ruleLength.ts` forms). */
-export interface StoredLengthForm {
-  readonly form: "ofHeight" | "scaled" | "center" | "em";
-  readonly [key: string]: unknown;
-}
-
-/** A length slot of a stored rule — a px number or a relative length expression. */
-export type StoredLength = number | { readonly $length: StoredLengthForm };
-
 /**
  * A component rule in the stored form. Its slots are those of `ComponentRule` with lengths as
- * `StoredLength`; `validateDesignSystem` (Phase 2) walks the declared slots and rejects any other.
+ * `RuleLengthForm` (`ruleLength.ts`); `validateDesignSystem` (Phase 2) walks the declared slots and rejects any other.
  */
 export type StoredComponentRule = Readonly<Record<string, unknown>>;
 

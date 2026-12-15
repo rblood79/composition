@@ -14,9 +14,10 @@ import { CATALOG_LAYER_ROLES } from "../runtime/containerLayer";
 import {
   evaluateConditionTree,
   isConditionNode,
-  VALUE_CONDITIONS,
+  isValueCondition,
   type ConditionSet,
 } from "../rule/conditionTree";
+import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ContrastPair } from "./types";
 
 /**
@@ -54,7 +55,7 @@ function collect(
       if (key === "default") collect(child, flags, values);
       continue;
     }
-    if ((VALUE_CONDITIONS as readonly string[]).includes(key)) {
+    if (isValueCondition(key)) {
       if (SKIP_VALUES.has(key) || !isConditionNode(child)) continue;
       const set = values.get(key) ?? new Set<string>();
       for (const [value, sub] of Object.entries(child)) {
@@ -125,7 +126,7 @@ export function ruleContrastPairs(
       if (!fg || !bg || bg === "transparent") continue;
       // ADR-303: `{color.container}` is whichever layer holds it — the pair stands on each layer.
       for (const face of bg === "container" ? CONTAINER_LAYERS : [bg]) {
-        const key = `${fg}|${face}`;
+        const key = pairKey({ foreground: fg, background: face });
         if (!out.has(key))
           out.set(key, {
             type,
@@ -149,9 +150,23 @@ export function tableContrastPairs(
     const rule = table[type];
     if (!rule) continue;
     for (const pair of ruleContrastPairs(type, rule)) {
-      const key = `${pair.foreground}|${pair.background}`;
+      const key = pairKey(pair);
       if (!out.has(key)) out.set(key, pair);
     }
   }
   return [...out.values()];
+}
+
+/** One (glyph role | face role) pair's identity. */
+export function pairKey(pair: Pick<ContrastPair, "foreground" | "background">) {
+  return `${pair.foreground}|${pair.background}`;
+}
+
+let defaultPairs: ReadonlySet<string> | undefined;
+/** The pairs of the default table — a set keeps only the new ones (V5 · hydrate). */
+export function defaultPairKeys(): ReadonlySet<string> {
+  defaultPairs ??= new Set(
+    tableContrastPairs(SPECTRUM2_DESIGN_SYSTEM.table).map(pairKey),
+  );
+  return defaultPairs;
 }

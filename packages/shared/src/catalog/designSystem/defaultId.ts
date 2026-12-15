@@ -4,6 +4,9 @@
  */
 export const DEFAULT_DESIGN_SYSTEM_ID = "spectrum2";
 
+/** The built-in shadcn/ui set's id (`shadcn/index.ts`). */
+export const SHADCN_DESIGN_SYSTEM_ID = "shadcn";
+
 /** ADR-345 Phase 4 — the shape of a set id (a stored set's `definition.id`). */
 export const DESIGN_SYSTEM_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
 
@@ -15,5 +18,5 @@ export const DESIGN_SYSTEM_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
  */
 export const RESERVED_DESIGN_SYSTEM_IDS: ReadonlySet<string> = new Set([
   DEFAULT_DESIGN_SYSTEM_ID,
-  "shadcn",
+  SHADCN_DESIGN_SYSTEM_ID,
 ]);

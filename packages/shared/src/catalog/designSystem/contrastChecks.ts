@@ -19,8 +19,7 @@ import { DEFAULT_BASE_TYPOGRAPHY } from "../runtime/fontDefaults";
 import { resolveThemeSnapshot } from "../runtime/resolveThemeSnapshot";
 import { loadThemeLadders } from "../runtime/themeLadders";
 import { TINT_PRESETS } from "../runtime/tintToSkiaColors";
-import { tableContrastPairs } from "./contrastPairs";
-import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
+import { defaultPairKeys, pairKey } from "./contrastPairs";
 import type { ActiveDesignSystem } from "./types";
 import type { DesignSystemRejection } from "./validate";
 
@@ -30,7 +29,6 @@ interface Palette {
 }
 
 let palettes: readonly Palette[] | undefined;
-let defaultPairs: ReadonlySet<string> | undefined;
 
 /** Every (model × tint × tone × mode) final color map — made once (after the ladders load). */
 function allPalettes(): readonly Palette[] {
@@ -60,14 +58,8 @@ const opaque = (value: string | undefined) =>
 export async function designSystemContrastIssues(
   set: ActiveDesignSystem,
 ): Promise<DesignSystemRejection[]> {
-  defaultPairs ??= new Set(
-    tableContrastPairs(SPECTRUM2_DESIGN_SYSTEM.table).map(
-      (pair) => `${pair.foreground}|${pair.background}`,
-    ),
-  );
-  const fresh = set.contrastPairs.filter(
-    (pair) => !defaultPairs!.has(`${pair.foreground}|${pair.background}`),
-  );
+  const known = defaultPairKeys();
+  const fresh = set.contrastPairs.filter((pair) => !known.has(pairKey(pair)));
   if (fresh.length === 0) return [];
   await loadThemeLadders();
   const out: DesignSystemRejection[] = [];

@@ -11,15 +11,12 @@
  *   sizes, the member's state blocks under the owner's class. The default set passes (gate).
  */
 import { generateCSS, type ComponentSpec } from "@composition/rendering";
+import { catalogSheetName } from "./cssInputs";
 import { designSystemCssInputs, designSystemGeneratedSheets } from "./css";
 import { catalogSharedRootOwner } from "./sharedRoot";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ActiveDesignSystem } from "./types";
 import type { DesignSystemRejection } from "./validate";
-
-/** The sheet name of a rule key (`body` → `Body` — the generator's PascalCase file name). */
-const sheetName = (key: string) =>
-  key[0] === key[0]!.toLowerCase() ? key[0]!.toUpperCase() + key.slice(1) : key;
 
 const CLASS = /\.react-aria-([A-Za-z0-9_-]+)/g;
 const classNames = (css: string) =>
@@ -114,7 +111,7 @@ export function designSystemOutputIssues(
   defaultSheets ??= designSystemGeneratedSheets(SPECTRUM2_DESIGN_SYSTEM);
   const out: DesignSystemRejection[] = [];
   for (const type of set.replacedTypes) {
-    const name = sheetName(type);
+    const name = catalogSheetName(type);
     const before = defaultSheets.get(name);
     const after = sheets.get(name);
     if (before === undefined) continue;

@@ -103,6 +103,11 @@ const BOOLEAN_KEYS: ReadonlySet<string> = new Set([
 ]);
 const VALUE_KEYS: ReadonlySet<string> = new Set(VALUE_CONDITIONS);
 
+/** 값 조건 (`variant` · `size` …) 의 키인가. */
+export function isValueCondition(key: string): boolean {
+  return VALUE_KEYS.has(key);
+}
+
 /** 트리 노드인가 (값 leaf 가 아니라 조건 객체). 값 leaf 는 문자열 · 숫자 · boolean · 배열. */
 export function isConditionNode(
   value: unknown,

@@ -27,6 +27,7 @@ import {
   CONDITIONS,
   DOM_CONDITIONS,
   VALUE_CONDITIONS,
+  isValueCondition,
 } from "../rule/conditionTree";
 import {
   candidateTokenResolver,
@@ -97,7 +98,6 @@ const CONDITION_KEYS: ReadonlySet<string> = new Set<string>([
   "default",
   "domOnly",
 ]);
-const VALUE_KEYS: ReadonlySet<string> = new Set<string>(VALUE_CONDITIONS);
 
 const child = (place: string, key: string) =>
   NAME_MAPS.has(place)
@@ -425,16 +425,16 @@ function checkControlPadding(
   out: DesignSystemRejection[],
 ): void {
   // (`"center"` is a size block's paddingY only — anywhere else a consumer would take the string)
-  const misplaced = (value: unknown, path: string, inSize: boolean): void => {
+  const misplaced = (value: unknown, path: string): void => {
     if (!isRecord(value)) return;
     for (const [key, item] of Object.entries(value)) {
-      if (key === "paddingY" && item === "center" && !inSize)
+      if (key === "paddingY" && item === "center")
         out.push({
           check: "V10",
           path: `${path}.${key}`,
           message: "center stands only as a size block's paddingY",
         });
-      misplaced(item, `${path}.${key}`, false);
+      misplaced(item, `${path}.${key}`);
     }
   };
   for (const [key, item] of Object.entries(rule))
@@ -442,9 +442,9 @@ function checkControlPadding(
       for (const [name, block] of Object.entries(item)) {
         if (!isRecord(block)) continue;
         for (const [k, v] of Object.entries(block))
-          misplaced(v, `rules.${type}.sizes.${name}.${k}`, false);
+          misplaced(v, `rules.${type}.sizes.${name}.${k}`);
       }
-    else misplaced({ [key]: item }, `rules.${type}`, false);
+    else misplaced({ [key]: item }, `rules.${type}`);
   if (!isRecord(rule.sizes)) return;
   for (const [name, block] of Object.entries(rule.sizes)) {
     if (!isRecord(block)) continue;
@@ -627,7 +627,7 @@ function walkTree(
         });
       continue;
     }
-    if (VALUE_KEYS.has(key)) {
+    if (isValueCondition(key)) {
       if (!isRecord(branch)) {
         out.push({
           check: "V3",
@@ -866,8 +866,6 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
 
 // ── entry ────────────────────────────────────────────────────────────────────────────────────────
 
-const SET_ID = DESIGN_SYSTEM_ID_PATTERN;
-
 /**
  * The reasons `definition` is refused — empty = accepted (as far as this module judges; V5 · V12 are
  * the generator side's). Never throws on any input.
@@ -881,7 +879,10 @@ export function validateDesignSystem(
   for (const key of Object.keys(definition))
     if (!["id", "name", "tokens", "rules"].includes(key))
       out.push({ check: "V7", path: key, message: "no such field" });
-  if (typeof definition.id !== "string" || !SET_ID.test(definition.id))
+  if (
+    typeof definition.id !== "string" ||
+    !DESIGN_SYSTEM_ID_PATTERN.test(definition.id)
+  )
     out.push({
       check: "shape",
       path: "id",

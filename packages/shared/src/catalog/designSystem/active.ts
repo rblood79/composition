@@ -13,11 +13,15 @@ import type { ActiveDesignSystem } from "./types";
 
 let active: ActiveDesignSystem = SPECTRUM2_DESIGN_SYSTEM;
 // (made once per set — readers on the frame path call `activeDesignSystemKey()` every time)
-let activeKey = keyOf(active);
+let activeKey = designSystemKey(active);
 /** Which set object owns each key — two different sets under one key would share stale memos. */
 const keyOwners = new Map<string, ActiveDesignSystem>([[activeKey, active]]);
 
-function keyOf(set: ActiveDesignSystem): string {
+/** `<id>@<revision>` — the identity every set memo (active · registry · library · hydrate) is keyed on. */
+export function designSystemKey(set: {
+  readonly id: string;
+  readonly revision: number;
+}): string {
   return `${set.id}@${set.revision}`;
 }
 
@@ -32,7 +36,7 @@ function keyOf(set: ActiveDesignSystem): string {
 export function setActiveDesignSystem(
   set: ActiveDesignSystem,
 ): ActiveDesignSystem {
-  const key = keyOf(set);
+  const key = designSystemKey(set);
   const owner = keyOwners.get(key);
   if (owner && owner !== set)
     throw new Error(

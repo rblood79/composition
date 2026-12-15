@@ -7,6 +7,7 @@
  * hydrates a stored form (`register.ts` — the validator stays out of the Preview · Publish first
  * chunk: the Preview loads it when the Builder sends a set).
  */
+import { designSystemKey } from "./active";
 import { DEFAULT_DESIGN_SYSTEM_ID } from "./defaultId";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ActiveDesignSystem } from "./types";
@@ -37,18 +38,17 @@ export function registeredDesignSystemIds(): readonly string[] {
   return [...registered.keys()];
 }
 
-const keyOf = (set: ActiveDesignSystem) => `${set.id}@${set.revision}`;
 const preparedKeys = new Set<string>();
 const refusedKeys = new Set<string>();
 
 /** `set`'s library is prepared (`library.ts` — when it stores it): a theme may switch to it. */
 export function markDesignSystemPrepared(set: ActiveDesignSystem): void {
-  preparedKeys.add(keyOf(set));
+  preparedKeys.add(designSystemKey(set));
 }
 
 /** `set`'s checks refused it (the Builder's prepare): it never gets a library in this document. */
 export function markDesignSystemRefused(set: ActiveDesignSystem): void {
-  refusedKeys.add(keyOf(set));
+  refusedKeys.add(designSystemKey(set));
 }
 
 /**
@@ -64,6 +64,6 @@ export function designSystemAvailability(
   if (id === undefined || id === DEFAULT_DESIGN_SYSTEM_ID) return "default";
   const set = registered.get(id);
   if (!set) return "missing";
-  if (refusedKeys.has(keyOf(set))) return "refused";
-  return preparedKeys.has(keyOf(set)) ? "prepared" : "preparing";
+  if (refusedKeys.has(designSystemKey(set))) return "refused";
+  return preparedKeys.has(designSystemKey(set)) ? "prepared" : "preparing";
 }

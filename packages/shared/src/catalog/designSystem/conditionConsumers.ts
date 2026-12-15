@@ -15,7 +15,8 @@ import {
 } from "./stateConsumers";
 import {
   conditionTreeKeys,
-  VALUE_CONDITIONS,
+  isConditionNode,
+  isValueCondition,
   type ConditionalValue,
   type DomCondition,
 } from "../rule/conditionTree";
@@ -102,7 +103,6 @@ export const DEFAULT_SET_DOM_ONLY_PAINT_BRANCHES: readonly string[] = [
 const CANVAS_PAINT_INPUTS: ReadonlySet<string> = new Set(
   CATALOG_PAINT_CONDITION_INPUTS,
 );
-const VALUE_KEYS: ReadonlySet<string> = new Set(VALUE_CONDITIONS);
 
 /**
  * A rule's variant paint branches on a condition the Canvas paint input never sets
@@ -120,7 +120,7 @@ export function paintDomOnlyBranches(
         if (
           key !== "default" &&
           !CANVAS_PAINT_INPUTS.has(key) &&
-          !VALUE_KEYS.has(key)
+          !isValueCondition(key)
         )
           found.add(`${type}.${property}:${key}`);
   return [...found].sort();
@@ -180,8 +180,7 @@ export const CATALOG_SHADOW_CONDITION_INPUTS: readonly string[] = [
 const SHADOW_INPUTS = new Set(CATALOG_SHADOW_CONDITION_INPUTS);
 
 function stateLeafRoutes(tree: unknown, route: string[] = []): string[][] {
-  if (tree === null || typeof tree !== "object" || Array.isArray(tree))
-    return [route];
+  if (!isConditionNode(tree)) return [route];
   return Object.entries(tree).flatMap(([key, branch]) =>
     stateLeafRoutes(branch, [...route, key]),
   );
