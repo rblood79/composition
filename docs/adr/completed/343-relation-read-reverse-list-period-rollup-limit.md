@@ -4,6 +4,8 @@
 
 Implemented — 2026-12-14 (Accepted 2026-12-13 · 사용자 `/execute-adr 343` — Phase 0 ~ 6, G0 ~ G6 · 사용자 결정 12 건 중 11 건 권장안 (10 은 구현 없음) + Phase 2 후속 「API 묶음 요청」 은 사용자가 이번에 넣기로 함 · contract 103 그대로 (새 필드는 모두 선택 키 — 올리기로 한 계획은 하지 않았다) · 승격은 이 실행 범위의 종결) · [리뷰 Round 2](../reviews/343.md) pending 0 · HIGH 전부 fixed — 판독은 phase 당 1 + 수리 검증 1 로 닫음, 실행자 선언). 선행 ADR-341 · 342 는 Implemented (`5877927b94` · `f142de26cd`) — 이름 대조 (`compareOptionOrder` · `asOfParam` · `asOfNowValue` · `periodTimeZone` · `serverTimePath` · `oneOfLimit` · `arrivedRows`) 전부 코드에 있음.
 
+> **[ADR-347](../347-reference-key-uniqueness-limit-unit-compatibility.md) 이 결정 6 · 8 에 판정을 더했다 (2026-12-16)** — 부모 key 가 그 표의 받은 행 둘 이상의 것이면 관련 행 집계 · 관련 목록 · 참조하는 행 수를 비운다 (어느 부모에도 세지 않는다). 한계는 값과 비교 단계의 단위가 다르면 (고정 · 짝 단위 — 환산 없음) 등급 「확인 불가」 다.
+
 작성: Proposed — 2026-12-12
 
 - 사용자 요청: ADR 작성 (2026-12-12) — 원문 「멀티agent로 모든 ADR부터 동시 작성해」

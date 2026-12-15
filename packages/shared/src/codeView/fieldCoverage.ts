@@ -1149,13 +1149,13 @@ export const DATA_FIELD_COVERAGE: CodeViewCoverage<CatalogDataField> = {
   id: IDENTITY,
   rollup: at(
     "src/pages/<Page>.tsx",
-    "let <rows>Derived = {<key>: item => <child rows>.filter(child => …).<fold>} (ADR-343 — never stored)",
+    "let <rows>Derived = {<key>: (item, all) => keyHeldOnce(all, <key>, item.<key>) ? <child rows>.filter(child => …).<fold> : null} · rows.map((item, _, all) => derived(item, <rows>Derived, all)) (ADR-343 — never stored · ADR-347: a key two rows hold gathers none)",
     "— (read only: edited in the Data panel — no code reader)",
     3,
   ),
   limit: at(
     "src/pages/<Page>.tsx",
-    "limitOf(item.<value>, {max, min, warn: {at, as}, action: {at, as}, direction}) in the grade columns · meterLimit(…) · progressLimit(…) on a Meter · ProgressBar over the field (ADR-343 — shown where something reads it)",
+    "limitOf(item.<value>, {max, min, warn: {at, as}, action: {at, as}, direction, units: {value, max, …}}) in the grade columns · meterLimit(…) · progressLimit(…) on a Meter · ProgressBar over the field (ADR-343 — shown where something reads it)",
     "— (read only: edited in the Data panel — no code reader)",
     3,
   ),
@@ -1203,7 +1203,7 @@ export const DATA_FIELD_COVERAGE: CodeViewCoverage<CatalogDataField> = {
   ),
   reference: at(
     "src/data/<collection>.ts",
-    "/** @ref <collection>.<key> */",
+    "/** @ref <collection>.<key> */ · targetRow(<rows>, <key>, value) where a path reads past it (ADR-347 — the one row holding the key)",
     "updateCollection",
     3,
   ),

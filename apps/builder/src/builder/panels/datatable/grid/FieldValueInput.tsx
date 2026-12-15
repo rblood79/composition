@@ -16,6 +16,8 @@
  */
 import { resolveField } from "@composition/shared";
 import { collectionTitleFieldOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
+import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
+import { resolveCollectionSnapshot } from "../../../../../../../packages/shared/src/collections/collectionSnapshot";
 import { DateValueInput } from "../../../components/inputs/DateValueInput";
 import {
   useCallback,
@@ -256,6 +258,7 @@ export function FieldValueInput({
         autoFocus={autoFocus}
         invalid={Boolean(error)}
         errorId={error ? errorId : undefined}
+        ambiguousLabel={t("targetAmbiguous")}
       />
     );
   } else {
@@ -309,11 +312,20 @@ export function FieldValueInput({
 }
 
 interface ReferenceItem {
+  /** The list's key (RAC's item id) — the value, with the row's place when more than one row holds it. */
   id: string;
+  /** The value the cell takes. */
+  value: string;
   hint: string;
+  /** ADR-347 — the rows holding this value when more than one does (0 = one row). */
+  twins: number;
 }
 
-/** The target table's rows as options — key field value · the first text column beside it. */
+/**
+ * The target table's rows as options — key field value · the title field beside it. ADR-347 Decision 2
+ * — every row holding a value is shown (not the first of equal keys), the shared ones marked: picking
+ * such a value leaves the reference 「모호」 (사용자 결정 1).
+ */
 function ReferenceComboBox({
   field,
   label,
@@ -326,7 +338,9 @@ function ReferenceComboBox({
   autoFocus,
   invalid,
   errorId,
+  ambiguousLabel,
 }: {
+  ambiguousLabel: string;
   field: DataField;
   label: string;
   text: string;
@@ -340,32 +354,41 @@ function ReferenceComboBox({
   errorId?: string;
 }) {
   const collections = useDataStore((state) => state.collections);
-  const reference = field.reference;
+  // (The one reader of what a field points at — ADR-338 Decision 1.)
+  const reference = fieldReferenceOf(field);
   const target = reference
     ? collections.get(reference.collectionId)
     : undefined;
   const items = useMemo<ReferenceItem[]>(() => {
-    if (!target || !field.reference) return [];
-    const keyField = resolveField(target.schema, field.reference.keyField);
+    if (!target || !reference) return [];
+    const keyField = resolveField(target.schema, reference.keyField);
     if (!keyField) return [];
     // (ADR-341 Decision 3 — the target table's title field names each row.)
     const hintField = collectionTitleFieldOf(target, keyField.id);
-    const out: ReferenceItem[] = [];
-    const seen = new Set<string>();
-    for (const row of target.mockData) {
+    const rows = resolveCollectionSnapshot(target).data;
+    const held = new Map<string, number>();
+    for (const row of rows) {
       const key = row[keyField.key];
-      if (key === null || key === undefined) continue;
+      // (An empty key is no row's — the lists read it as none.)
+      if (key === null || key === undefined || key === "") continue;
+      held.set(String(key), (held.get(String(key)) ?? 0) + 1);
+    }
+    const out: ReferenceItem[] = [];
+    rows.forEach((row, at) => {
+      const key = row[keyField.key];
+      if (key === null || key === undefined || key === "") return;
       const id = String(key);
-      if (seen.has(id)) continue;
-      seen.add(id);
+      const twins = held.get(id)! > 1 ? held.get(id)! : 0;
       const hint = hintField ? row[hintField.key] : undefined;
       out.push({
-        id,
+        id: twins ? `${id}\u0000${at}` : id,
+        value: id,
         hint: hint === null || hint === undefined ? "" : String(hint),
+        twins,
       });
-    }
+    });
     return out;
-  }, [target, field.reference]);
+  }, [target, reference?.collectionId, reference?.keyField]);
   const deferred = useDeferredValue(text);
   const matches = useMemo(() => {
     const q = deferred.trim().toLowerCase();
@@ -373,7 +396,7 @@ function ReferenceComboBox({
     for (const item of items) {
       if (
         q === "" ||
-        item.id.toLowerCase().includes(q) ||
+        item.value.toLowerCase().includes(q) ||
         item.hint.toLowerCase().includes(q)
       ) {
         out.push(item);
@@ -398,7 +421,9 @@ function ReferenceComboBox({
         setOpen(open);
       }}
       onSelectionChange={(key) => {
-        if (key !== null && key !== undefined) onChange(String(key));
+        if (key === null || key === undefined) return;
+        const picked = items.find((item) => item.id === String(key));
+        onChange(picked ? picked.value : String(key));
       }}
       isInvalid={invalid}
     >
@@ -433,11 +458,16 @@ function ReferenceComboBox({
             <ListBoxItem
               id={item.id}
               className="react-aria-ListBoxItem"
-              textValue={item.id}
+              textValue={item.value}
             >
-              <span className="datatable-reference-key">{item.id}</span>
+              <span className="datatable-reference-key">{item.value}</span>
               {item.hint && (
                 <span className="datatable-reference-hint">{item.hint}</span>
+              )}
+              {item.twins > 0 && (
+                <span className="datatable-reference-twins">
+                  {ambiguousLabel} · {item.twins}
+                </span>
               )}
             </ListBoxItem>
           )}

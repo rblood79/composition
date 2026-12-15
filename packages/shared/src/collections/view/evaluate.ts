@@ -88,6 +88,8 @@ export interface ViewRunField {
   aggregate?: CatalogDataField["aggregate"];
   role?: CatalogDataField["role"];
   unit?: CatalogDataField["unit"];
+  /** ADR-347 Decision 5 — a number's Intl unit (`style: "unit"`) is a fixed unit too. */
+  numberFormat?: CatalogDataField["numberFormat"];
   options?: CatalogDataField["options"];
 }
 
@@ -162,6 +164,11 @@ export interface ViewRunResult {
   broken: readonly string[];
   /** Conditions that applied (not skipped) over the whole chain — 「적용 조건 수」. */
   applied: number;
+  /**
+   * ADR-347 Decision 2 — relation conditions (`viewRelationReadOf`) whose outer key more than one
+   * target row holds: they pass no row (the list is empty and says why). Absent = none.
+   */
+  ambiguous?: readonly string[];
 }
 
 /**
@@ -207,6 +214,7 @@ export function viewRunSchema(
         aggregate?: CatalogDataField["aggregate"];
         role?: CatalogDataField["role"];
         unit?: CatalogDataField["unit"];
+        numberFormat?: CatalogDataField["numberFormat"];
       }[]
     | undefined,
 ): readonly ViewRunField[] {
@@ -233,6 +241,7 @@ export function viewRunSchema(
             ...(field.aggregate ? { aggregate: field.aggregate } : {}),
             ...(field.role ? { role: field.role } : {}),
             ...(field.unit ? { unit: field.unit } : {}),
+            ...(field.numberFormat ? { numberFormat: field.numberFormat } : {}),
             ...(field.options ? { options: field.options } : {}),
             ...orderOf(field as Parameters<typeof fieldOptionSortOf>[0]),
           },
@@ -317,12 +326,32 @@ export function viewRunReferences(
 /** The steps of a path in its field's id (a grouped row's field by a path). */
 export const VIEW_PATH_JOIN = "__";
 
-/** A target's rows by their key field's value (`find` — one index per rows and key field). */
-const keyIndexes = new WeakMap<object, Map<string, Map<string, unknown>>>();
+/**
+ * ADR-347 Decision 1 — what a reference's value finds among a target's rows: the one row holding that
+ * key, none (`missing` — an empty value too), the target not here yet (`pending`), or more than one
+ * row holding it (`ambiguous` — not the first of them: ADR-338 Decision 2 changed, 사용자 결정 1).
+ */
+export type ViewTargetMatch =
+  | { readonly kind: "row"; readonly row: unknown }
+  | { readonly kind: "missing" }
+  | { readonly kind: "pending" }
+  | { readonly kind: "ambiguous"; readonly rows: number };
+
+const MISSING: ViewTargetMatch = Object.freeze({ kind: "missing" });
+const PENDING: ViewTargetMatch = Object.freeze({ kind: "pending" });
+
+/**
+ * A target's rows by their key field's value (one index per rows and key field): a key met once holds
+ * its row, a key met again holds the ambiguity — the match objects are made here, a lookup makes none.
+ */
+const keyIndexes = new WeakMap<
+  object,
+  Map<string, Map<string, ViewTargetMatch>>
+>();
 function keyIndex(
   rows: readonly unknown[],
   key: ViewRunField,
-): Map<string, unknown> {
+): Map<string, ViewTargetMatch> {
   let byField = keyIndexes.get(rows);
   if (!byField) keyIndexes.set(rows, (byField = new Map()));
   let index = byField.get(key.key);
@@ -331,8 +360,17 @@ function keyIndex(
     for (const row of rows) {
       const value = cellOf(row, key);
       if (value === undefined || value === null || value === "") continue;
-      // (The first row with a key wins — `items.find`.)
-      if (!index.has(String(value))) index.set(String(value), row);
+      const text = String(value);
+      const held = index.get(text);
+      index.set(
+        text,
+        held === undefined
+          ? { kind: "row", row }
+          : {
+              kind: "ambiguous",
+              rows: held.kind === "ambiguous" ? held.rows + 1 : 2,
+            },
+      );
     }
     byField.set(key.key, index);
   }
@@ -357,39 +395,48 @@ export function viewFieldOf(
   const reference = fieldReferenceOf(first);
   const target = reference && references?.(reference.collectionId);
   if (!target) return undefined;
-  const rowOf = viewTargetRowOf(target, reference.keyField);
+  const matchOf = viewTargetMatch(target, reference.keyField);
   const rest = viewFieldOf(path.slice(1), target.schema, references);
-  if (!rowOf || !rest) return undefined;
+  if (!matchOf || !rest) return undefined;
   return {
     // (A grouped view's field id of a path — `__` joins the steps: a data id has no dot.)
     id: path.map(fieldId).join(VIEW_PATH_JOIN),
     key: `${first.key}.${rest.key}`,
     ...(rest.type ? { type: rest.type } : {}),
+    // (ADR-347 Decision 2 — a key more than one target row holds reads as no target value.)
     read: (row) => {
-      const hit = rowOf(cellOf(row, first));
+      const hit = viewMatchedRow(matchOf(cellOf(row, first)));
       return hit === undefined ? undefined : cellOf(hit, rest);
     },
   };
 }
 
 /**
- * ADR-338 Decision 2 — the target row a reference's value points at: the row whose key field holds
- * that value (the first of equal ones; an empty value points at none). The one rule of a view's
- * path, a reference cell and a rule's value. Undefined = the target has no such key field.
+ * ADR-347 Decision 1 (ADR-338 Decision 2 changed) — the one rule of what a reference's value finds:
+ * the row whose key field holds that value when exactly one row does (`String` comparison; an empty
+ * value finds none). A view's path, a reference cell, a rule's value, a limit's step and a rollup's
+ * parent read it. Undefined = the target has no such key field. A target not loaded yet is `pending`;
+ * one that came in part (`partial`) answers from the rows it has — a caller does not count its
+ * `missing` as gone.
  */
-export function viewTargetRowOf(
+export function viewTargetMatch(
   target: ViewRunCollection,
   keyField: string,
-): ((value: unknown) => unknown) | undefined {
+): ((value: unknown) => ViewTargetMatch) | undefined {
   const keyId = fieldId(keyField);
   const key = target.schema.find((field) => field.id === keyId);
   if (!key) return undefined;
-  let index: Map<string, unknown> | undefined;
+  if (target.loaded === false) return () => PENDING;
+  let index: Map<string, ViewTargetMatch> | undefined;
   return (value) =>
     value === undefined || value === null || value === ""
-      ? undefined
-      : (index ??= keyIndex(target.rows, key)).get(String(value));
+      ? MISSING
+      : ((index ??= keyIndex(target.rows, key)).get(String(value)) ?? MISSING);
 }
+
+/** The row a match found (undefined = none · not here · more than one). */
+export const viewMatchedRow = (match: ViewTargetMatch): unknown =>
+  match.kind === "row" ? match.row : undefined;
 
 /**
  * ADR-338 Decision 3 — the field as a run-time reader `id` compares it: a Table's column menu · its
@@ -464,6 +511,8 @@ interface PreparedCondition {
     timeZone: string;
     window: { start: number; end: number };
   };
+  /** ADR-347 — a relation condition whose outer key more than one target row holds: no row passes. */
+  ambiguous?: true;
 }
 interface PreparedGroup {
   kind: "group";
@@ -613,6 +662,49 @@ export function readPeriodCondition(
   };
 }
 
+/**
+ * ADR-347 Decision 2 (리뷰 Round 1 h1) — a stored relation read: an `equals` on one reference field F
+ * whose value is the outer row's key field — `!row.<K>` with K = F's target key field (what 「Related
+ * list」 stores, `dataBinding.ts` `related`). The answer names F's target and key field; undefined =
+ * any other condition (a user's filter is no relation).
+ */
+export function viewRelationReadOf(
+  condition: Pick<ViewCondition, "op" | "fields" | "value">,
+  schema: readonly ViewRunField[],
+): { collectionId: string; keyField: string } | undefined {
+  if (condition.op !== "equals" || condition.fields.length !== 1)
+    return undefined;
+  const [path] = condition.fields;
+  if (path?.length !== 1 || typeof condition.value !== "string")
+    return undefined;
+  const outer = /^!row\.(.+)$/.exec(condition.value)?.[1];
+  const field = schema.find((item) => item.id === fieldId(path[0]!));
+  const reference = fieldReferenceOf(field);
+  return outer && reference && fieldId(outer) === fieldId(reference.keyField)
+    ? reference
+    : undefined;
+}
+
+/** Relation conditions judged ambiguous during one run (keyed by the run's broken list). */
+const ambiguousRuns = new WeakMap<string[], string[]>();
+
+/**
+ * ADR-347 Decision 2 — whether a relation condition's outer key is one more than one row of its
+ * target holds (the same rule a reference cell reads — the target's received rows).
+ */
+function relationAmbiguous(
+  condition: ViewCondition,
+  value: unknown,
+  input: ViewRunInput,
+): boolean {
+  const relation = viewRelationReadOf(condition, input.schema);
+  const target = relation && input.references?.(relation.collectionId);
+  if (!relation || !target) return false;
+  return (
+    viewTargetMatch(target, relation.keyField)?.(value).kind === "ambiguous"
+  );
+}
+
 function prepareCondition(
   condition: ViewCondition,
   input: ViewRunInput,
@@ -659,6 +751,12 @@ function prepareCondition(
       value: undefined,
     };
   }
+  const ambiguous = relationAmbiguous(condition, read.value, input);
+  if (ambiguous) {
+    const held = ambiguousRuns.get(broken);
+    if (held) held.push(condition.id);
+    else ambiguousRuns.set(broken, [condition.id]);
+  }
   return {
     kind: "condition",
     id: condition.id,
@@ -669,6 +767,7 @@ function prepareCondition(
     })),
     condition,
     value: read.value,
+    ...(ambiguous ? { ambiguous: true as const } : {}),
   };
 }
 
@@ -694,6 +793,8 @@ function judge(
         ? "match"
         : "miss";
     }
+    // (ADR-347 — the outer key is no one target row's: no child is that row's.)
+    if (item.ambiguous) return "miss";
     const { condition } = item;
     // (Several fields: any field matching is a match — `name` OR `scientific` contains the search.)
     return item.fields.some(({ field, kind }) =>
@@ -1279,7 +1380,14 @@ export function runViewQueries(
     schema = result.schema;
     sourceApplied += result.applied;
   }
-  return { rows: out, schema, broken, applied: sourceApplied };
+  const ambiguous = ambiguousRuns.get(broken);
+  return {
+    rows: out,
+    schema,
+    broken,
+    applied: sourceApplied,
+    ...(ambiguous ? { ambiguous } : {}),
+  };
 }
 
 /** The fields the view at `queryIndex` reads: its source's result fields. */

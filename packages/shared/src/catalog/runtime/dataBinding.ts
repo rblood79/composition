@@ -32,7 +32,9 @@ import {
   viewResultSchema,
   viewFieldOf,
   viewRunReferences,
+  viewRelationReadOf,
   viewRunSchema,
+  viewTargetMatch,
   type ViewRunCollection,
   type ViewRunField,
   type ViewRunInput,
@@ -65,6 +67,7 @@ import {
   registerReferenceCells,
   withReferenceCellFields,
   withReferenceCells,
+  type ReferenceAmbiguousKey,
   type ReferenceCells,
 } from "../../collections/referenceCells";
 import { fieldReferenceOf } from "../../collections/fieldReference";
@@ -78,6 +81,7 @@ import {
 } from "../../collections/limitCells";
 import {
   hasRollupFields,
+  rollupAmbiguousCells,
   rollupExcludedOptions,
   rollupRefusedCells,
   withRollupCells,
@@ -123,6 +127,8 @@ import type {
   EditTarget,
   FieldOption,
   NodeId,
+  ViewCondition,
+  ViewConditionGroup,
   ViewQuery,
 } from "../document/types";
 
@@ -304,6 +310,77 @@ export function catalogFieldUsageElements(
 }
 
 /**
+ * ADR-347 Decision 2 (리뷰 Round 1 h1) — a stored related list: a view condition of the relation shape
+ * (`viewRelationReadOf` — `equals` on one reference field, value `!row.<its key field>`) whose outer
+ * key resolves to one more than one target row holds. Read before a served answer is taken.
+ */
+function relationListAmbiguous(
+  ref: CatalogRowBinding,
+  schema: readonly unknown[] | undefined,
+  given: readonly CollectionDataSource[],
+): boolean {
+  const query = ref.query;
+  if (!query?.queries.length) return false;
+  const fields = viewRunSchema(schema as never);
+  const resolve = catalogRowQueryResolve(query);
+  let targets: ReturnType<typeof viewRunReferences> | undefined;
+  const ambiguous = (item: ViewCondition | ViewConditionGroup): boolean => {
+    if ("items" in item) return item.items.some(ambiguous);
+    const relation = viewRelationReadOf(item, fields);
+    if (!relation) return false;
+    const value = resolve(item.value)?.value;
+    const target = (targets ??= viewRunReferences(given))(
+      relation.collectionId,
+    );
+    return (
+      !!target &&
+      viewTargetMatch(target, relation.keyField)?.(value).kind === "ambiguous"
+    );
+  };
+  // (The views until one groups read the collection's own fields — a related condition is one of them.)
+  for (const view of query.queries) {
+    if (view.where && ambiguous(view.where)) return true;
+    if (view.groupBy || view.aggregates) break;
+  }
+  return false;
+}
+
+/**
+ * ADR-347 Decision 2 (리뷰 Round 1 h1) — a stored 「Referencing rows' count」: a one-item binding whose
+ * view groups by one reference field F, read by key `{K}` — K the field of F's target the reference
+ * matches (what `catalogReferenceCountCommand` stores). True when the key it resolved is one more
+ * than one target row holds. Any other keyed binding reads as before.
+ */
+function relationCountAmbiguous(
+  ref: CatalogRowBinding,
+  schema: readonly unknown[] | undefined,
+  given: readonly CollectionDataSource[],
+): boolean {
+  const template = ref.keyTemplate;
+  const grouped = ref.query?.queries.at(-1)?.groupBy;
+  if (!template || grouped?.length !== 1 || grouped[0]!.length !== 1)
+    return false;
+  const step = grouped[0]![0]!.replace(/^data:field:/, "");
+  const field = viewRunSchema(schema as never).find((item) => item.id === step);
+  const reference = fieldReferenceOf(field);
+  const target = reference && viewRunReferences(given)(reference.collectionId);
+  const key =
+    target &&
+    target.schema.find(
+      (item) => item.id === reference.keyField.replace(/^data:field:/, ""),
+    );
+  if (
+    !target ||
+    !key ||
+    (template !== `{${key.key}}` && template !== `{${key.id}}`)
+  )
+    return false;
+  return (
+    viewTargetMatch(target, reference.keyField)?.(ref.key).kind === "ambiguous"
+  );
+}
+
+/**
  * ADR-338 Decision 3 — a collection with reference fields (a 「Page」 field is one) as its lists read
  * it: its rows with each reference's target values beside it (`withReferenceCells`), and those cells
  * among its fields (no `id` — a Column · a sort finds one by its key, an id index and a view do not
@@ -367,7 +444,19 @@ function rollupRowsReader(
     ...(now !== undefined ? { now } : {}),
     ...(table.useMockData ? {} : { serverFirst: true }),
   };
-  return (rows) => withRollupCells(rows, schema, targets, clock);
+  // (ADR-347 Decision 2 — a parent key is judged one row's or more among the rows the forward side
+  //  finds target rows in (`viewRunReferences`: the collection's whole reference read when the
+  //  session holds one — every page, unfiltered — else its received rows): both directions read
+  //  one index. Rows that arrive apart have no siblings of their own.)
+  const own = resolveCollectionSnapshot(table);
+  const parents =
+    table.referenceRows?.rows ??
+    (own.status === "success" ? own.data : undefined);
+  return (rows) =>
+    withRollupCells(rows, schema, targets, {
+      ...clock,
+      ...(parents ? { parents } : {}),
+    });
 }
 
 /**
@@ -414,7 +503,10 @@ function rollupCellsTable(
 
 /**
  * ADR-338 Decision 4 — the rows of `table` whose reference finds no target (the panels' counts):
- * `pages` left out of a list (their page is gone), `targets` shown with empty values.
+ * `pages` left out of a list (their page is gone), `targets` shown with empty values. ADR-347
+ * Decision 4 — `ambiguous` = the rows whose reference value more than one target row holds (with
+ * the first such keys), `ambiguousRollups` = the rollup cells left empty because the row's own key
+ * is more than one row's.
  */
 export function catalogMissingTargets(
   table: CollectionDataSource,
@@ -422,6 +514,9 @@ export function catalogMissingTargets(
 ): {
   pages: number;
   targets: number;
+  ambiguous: number;
+  ambiguousKeys: readonly ReferenceAmbiguousKey[];
+  ambiguousRollups: number;
   options: number;
   excludedOptions: number;
   refusedRollups: number;
@@ -429,11 +524,11 @@ export function catalogMissingTargets(
   const referenced = referenceCellsTable(table, sources);
   const read = referenced?.read;
   // (A rollup over an input field: a least · most may skip values outside the choices, any fold may
-  //  be refused by the input's constraints — ADR-341 Decision 1.)
-  const folds = viewRunSchema(table.schema).some(
-    ({ rollup }) => !!rollup?.field,
-  );
-  const rolled = folds && rollupCellsTable(referenced?.table ?? table, sources);
+  //  be refused by the input's constraints — ADR-341 Decision 1. ADR-347 — any rollup may be left
+  //  empty by a key two rows hold.)
+  const rolled =
+    hasRollupFields(viewRunSchema(table.schema)) &&
+    rollupCellsTable(referenced?.table ?? table, sources);
   const rolledRows = rolled ? resolveCollectionSnapshot(rolled).data : [];
   // (ADR-341 사용자 결정 8 — the stored values outside their choices, the same count the lists hold.)
   const plan = rowDisplayPlan(table.schema, (id) =>
@@ -442,8 +537,11 @@ export function catalogMissingTargets(
   return {
     excludedOptions: rollupExcludedOptions(rolledRows),
     refusedRollups: rollupRefusedCells(rolledRows),
+    ambiguousRollups: rollupAmbiguousCells(rolledRows),
     pages: read?.missingPages ?? 0,
     targets: read?.missingTargets ?? 0,
+    ambiguous: read?.ambiguousTargets ?? 0,
+    ambiguousKeys: read?.ambiguousKeys ?? [],
     options: plan
       ? rowMissingOptionsOf(
           read?.rows ?? resolveCollectionSnapshot(table).data,
@@ -547,6 +645,13 @@ export function catalogBoundRows(
   const dataBinding = catalogBindingValue(ref);
   const found = dataBinding && resolveBoundCollection(dataBinding, given);
   if (!dataBinding || !found) return undefined;
+  // (ADR-347 Decision 2 — a stored relation read whose outer key more than one target row holds is
+  //  no one row's: an empty list · an empty count, whether the rows are read here or a server
+  //  answered the request (a server's list of children by A is the client's to give a parent — the
+  //  server-first rule is for values it put on the parent row).)
+  if (relationListAmbiguous(ref, found.schema, given)) return [];
+  if (ref.key !== undefined && relationCountAmbiguous(ref, found.schema, given))
+    return [{ key: ref.key, values: {} }];
   // (ADR-338 Decision 3 — each reference field's target values beside it, the rows whose page is
   //  gone left out: every reader below — a view, the items, the trees — reads these rows.)
   const referenced = referenceCellsTable(

@@ -2,7 +2,11 @@
 
 ## Status
 
-Proposed — 2026-12-15
+Accepted — 2026-12-16 (Proposed 2026-12-15)
+
+> **Accepted (2026-12-16)** — 사용자 `/execute-adr 347`. 근거: [설계 리뷰](reviews/347.md) 최신 Round 2 가 pending 0 · HIGH 전부 fixed, 사용자 결정 7건 확정 (아래). Phase 0 부터 진행한다.
+>
+> **Phase 0 ~ 4 구현 끝 (2026-12-16, worktree `adr-347` — 미커밋)**: G0 ~ G4 통과 — G1 같은 key 둘 fixture 의 참조 칸 · 집계 · 관련 목록 · 참조하는 행 수 · 한계 · 규칙 값 · Code 보기 같은 답 (편집 없이 연 저장 모양 · 보기가 W2 를 숨긴 경우 포함) · 정적 게이트, G2 bench 1.2 배 이내 (부하 없는 측정 — 대조군 = 기준값), G3 판정표 칸 · 문서 검증, G4 live 6/6 + evaluator 독립 확인 6/6, `codex:preflight` 13/13. 원복 RED 14 행 모두 실패. 구현 판독 Round 3 (독립 reviewer — HIGH 1 · MEDIUM 1 고침) · 수리 검증 Round 4 HIGH 0 — Phase 0 ~ 4 닫힘. 기록: [breakdown §5](design/347-reference-key-uniqueness-limit-unit-compatibility-breakdown.md). Implemented 승격은 main 통합 (커밋) 뒤.
 
 > **리뷰 Round 1 (codex, 2026-12-15)** — [기록](reviews/347.md): HIGH 3, 실행자가 셋 모두 코드로 확인하고 반영했다. **Round 2 수리 검증 (codex, 2026-12-15) — HIGH 0 · pending 0, 설계 리뷰 닫힘** (실행자 선언).
 >
@@ -266,7 +270,11 @@ Proposed — 2026-12-15
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+2026-12-16 · worktree Builder (`localhost:5174`) · Playwright Chrome (sandbox 밖) · 두 번 따로:
+
+- **구현자 스크립트** `apps/builder/scripts/adr347-key-unit-live.mjs` 6/6 — 같은 code A 의 창고 둘 (North · South) · B (Bay), 입고 R1 ~ R3 → A · R4 → B: Canvas 와 Preview 가 같은 글자 (「North sum= n=」 · 「South sum= n=」 · 「Bay sum=4 n=1」 · R1 ~ R3 창고 이름 빈 값 · 등급 unknown · R4 「Bay · normal」), 입고 목록의 Design 패널 안내 「Keys more than one row holds: A (2 rows) — 3 rows pointing at them show empty values」, kg 수량의 한계를 L 필드로 옮기는 명령이 `LIMIT_UNIT_MISMATCH` 로 거절되고 문서 그대로, Tanks 의 Meter 가 K1 (kg) positive · K2 (행 단위 L) 등급 색 없음 (노드 기본 informative), page errors 0.
+- **evaluator 독립 확인** (다른 에이전트, 새 프로젝트, 같은 데이터 · UI 클릭) 6/6 — Data 격자의 `wh` 칸 R1 ~ R3 「Ambiguous」 (title 「A — more than one row holds this key」) · R4 「Bay」, `qty` 열 편집기의 Limit 피커가 `wh › cap (kg)` 만 내고 `litres (L)` 는 빼며 「Fields in another unit, not offered: litres (L) — units are not converted」, `wh` 열 편집기의 Matching field 가 일반 필드만 (`code · shared values 1` …, 집계 필드 없음), Compare mode 의 Canvas · Preview 글자 · Meter 색 같음, Design 패널 안내, page · console 오류 0. 인접 동작: W2 의 code 를 C 로 고치면 R1 ~ R3 이 North 로 · 안내가 사라짐, Undo · Redo · 새로고침 뒤 같음.
+- 확인하지 않은 것: 행 양식 (Insert · Update row) 의 참조 값 피커가 같은 key 의 행을 모두 보이는 화면 (단위 테스트 없음 — 코드 경로 `FieldValueInput.tsx` `ReferenceComboBox`).
 
 ## Consequences
 

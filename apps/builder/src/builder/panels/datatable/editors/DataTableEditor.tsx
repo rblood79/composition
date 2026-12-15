@@ -13,6 +13,7 @@ import { useDataStore } from "../../../stores/data";
 import type { DataTable } from "../../../../types/builder/data.types";
 import { DataGrid } from "../grid/DataGrid";
 import { findLinkedApi } from "../utils/collectionBadgeStatus";
+import { collectionKeyState } from "../grid/DataGrid.runtime";
 import "./DataTableEditor.css";
 import { useOptionalI18n } from "../../../../i18n";
 
@@ -63,6 +64,9 @@ export function DataTableEditor({ dataTable, onClose }: DataTableEditorProps) {
 
   const localizeStatus = (key: string) =>
     rootI18nT ? rootI18nT(`datatable.${key}`) : key;
+  // ADR-347 Decision 4 — the declared key's empty · shared values (what a reference finds rows by).
+  const keyState = useMemo(() => collectionKeyState(dataTable), [dataTable]);
+  const keyProblem = keyState && (keyState.empty > 0 || keyState.shared > 0);
 
   return (
     <>
@@ -80,6 +84,25 @@ export function DataTableEditor({ dataTable, onClose }: DataTableEditorProps) {
       {noKey && (
         <div className="datatable-editor-status" data-tone="empty">
           {localizeStatus("editorNoKey")}
+        </div>
+      )}
+      {keyProblem && (
+        <div
+          className="datatable-editor-status"
+          data-tone="empty"
+          role="status"
+        >
+          {shellI18n
+            ? shellI18n.t(
+                keyState.received
+                  ? "datatable.editorKeyStateReceived"
+                  : "datatable.editorKeyState",
+                {
+                  empty: String(keyState.empty),
+                  shared: String(keyState.shared),
+                },
+              )
+            : "editorKeyState"}
         </div>
       )}
       <DataGrid table={dataTable} />

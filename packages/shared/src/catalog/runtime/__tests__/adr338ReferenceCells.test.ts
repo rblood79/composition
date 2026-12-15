@@ -46,7 +46,8 @@ const TEAMS = {
   mockData: [
     { code: "a", name: "Alpha", due: "2026-01-01T00:30:00+02:00", boss: "1" },
     { code: "b", name: "Beta", due: "2025-12-31T23:00:00Z", boss: "2" },
-    { code: "a", name: "Alpha again" },
+    // (ADR-347 — a key two rows hold is 「모호」: this row's own code keeps team `a` one row's.)
+    { code: "c", name: "Alpha again" },
     { code: "", name: "No key" },
   ],
 };
@@ -124,10 +125,19 @@ describe("Decision 1 · 2 — what a field points at, which row it finds", () =>
     expect(fieldReferenceOf(undefined)).toBeUndefined();
   });
 
-  it("the first of equal keys; an empty cell points at none (a target with an empty key is not it)", () => {
-    const rows = read([users(), TEAMS]);
-    expect(values(rows, "team.name")).toEqual([
+  it("a key two target rows hold finds none (ADR-347 사용자 결정 1 — was the first); an empty cell points at none (a target with an empty key is not it)", () => {
+    expect(values(read([users(), TEAMS]), "team.name")).toEqual([
       "Alpha",
+      "Beta",
+      undefined,
+      undefined,
+    ]);
+    const twins = {
+      ...TEAMS,
+      mockData: [...TEAMS.mockData, { code: "a", name: "Alpha twin" }],
+    };
+    expect(values(read([users(), twins]), "team.name")).toEqual([
+      undefined,
       "Beta",
       undefined,
       undefined,

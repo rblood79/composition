@@ -410,6 +410,11 @@ export interface SchemaColumns {
   report: ImportReportItem[];
   /** 정수형 이름의 속성 (JS 가 순서를 바꾼다 — 보고에 경고). */
   numericNames: string[];
+  /**
+   * ADR-347 Decision 3 — the key field our export declares (`x-composition-key` — a property name of
+   * the row): the imported table's declared key when that column is made. Absent = none declared.
+   */
+  declaredKey?: string;
 }
 
 /** 고른 행 스키마 → 열 · 보고 (§2.4). */
@@ -640,7 +645,21 @@ export function schemaColumns(
       extras[key] = made.extra;
     }
   }
-  return { columns, extras, report, numericNames };
+  const declared = isObject(top.node)
+    ? top.node["x-composition-key"]
+    : undefined;
+  const declaredKey =
+    typeof declared === "string" &&
+    columns.some((column) => column.key === declared)
+      ? declared
+      : undefined;
+  return {
+    columns,
+    extras,
+    report,
+    numericNames,
+    ...(declaredKey ? { declaredKey } : {}),
+  };
 }
 
 /** 사용자 결정 2 — 표와 함께 만들 endpoint 정의의 초안 (정의만 — 실행하지 않는다). */

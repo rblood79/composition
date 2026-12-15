@@ -32,6 +32,11 @@ import { pagesSystemFieldOf } from "../../../../../../../packages/shared/src/cat
 import { resolveCollectionSnapshot } from "../../../../../../../packages/shared/src/collections/collectionSnapshot";
 import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
 import { collectionTitleFieldOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
+import { resolveField } from "../../../../../../../packages/shared/src/collections/resolveBoundCollection";
+import {
+  viewRunSchema,
+  viewTargetMatch,
+} from "../../../../../../../packages/shared/src/collections/view/evaluate";
 
 import { type CellEditorKind } from "./cellValue";
 
@@ -106,50 +111,114 @@ export function pageNameOf(
 }
 
 /**
- * ADR-338 사용자 결정 4 — a reference cell's target rows by the key the cell holds: what names each
- * (the target's title field — ADR-341 Decision 3, `collectionTitleFieldOf`). `undefined` = the target has
- * none to name them by, or its rows are not here yet (an endpoint's): the cell shows its key.
+ * ADR-338 사용자 결정 4 — a reference cell's target row by the key the cell holds, found by the one rule
+ * the lists read (ADR-347 — `viewTargetMatch`): what names it (the target's title field — ADR-341
+ * Decision 3, `collectionTitleFieldOf`), `missing` when no row holds the key, `ambiguous` = the rows
+ * holding it when more than one does (the cell names none of them). The target has no title field,
+ * or its rows are not here yet (an endpoint's): the cell shows its key.
  */
-const referenceNames = new WeakMap<
-  object,
-  Map<string, ReadonlyMap<string, unknown>>
->();
 export function referenceNameOf(
   collections: ReadonlyMap<string, DataTable>,
   field: DataField,
   key: string,
-): { name: string; missing: boolean } {
-  const shown = { name: key, missing: false };
+): { name: string; missing: boolean; ambiguous: number } {
+  const shown = { name: key, missing: false, ambiguous: 0 };
   const reference = fieldReferenceOf(field);
   const target = reference && collections.get(reference.collectionId);
   if (!target) return shown;
-  const keyField = target.schema.find((item) => item.id === reference.keyField);
   // (ADR-341 Decision 3 · 사용자 결정 2 — the target table's title field, not its first text field:
   //  ADR-338 사용자 결정 4 changed.)
+  const keyField = resolveField(target.schema, reference.keyField);
   const nameField = collectionTitleFieldOf(target, keyField?.id);
   const { data, status } = resolveCollectionSnapshot(target);
   if (!keyField || status !== "success") return shown;
   if (!target.useMockData && !target.runtimeData) return shown;
-  let held = referenceNames.get(data);
-  if (!held) referenceNames.set(data, (held = new Map()));
-  const signature = JSON.stringify([keyField.key, nameField?.key]);
-  let names = held.get(signature);
-  if (!names) {
-    const made = new Map<string, unknown>();
-    for (const row of data) {
-      const id = row[keyField.key];
-      // (The first of equal keys — the row a list reads.)
-      if (id === null || id === undefined || id === "") continue;
-      if (!made.has(String(id)))
-        made.set(String(id), nameField ? row[nameField.key] : undefined);
-    }
-    held.set(signature, (names = made));
-  }
-  if (!names.has(key)) return { name: key, missing: true };
-  const name = names.get(key);
+  const match = viewTargetMatch(
+    { rows: data, schema: viewRunSchema(target.schema) },
+    keyField.id ?? reference.keyField,
+  )?.(key);
+  if (!match || match.kind === "missing")
+    return { name: key, missing: true, ambiguous: 0 };
+  if (match.kind === "ambiguous")
+    return { name: key, missing: false, ambiguous: match.rows };
+  if (match.kind !== "row") return shown;
+  const name = nameField
+    ? (match.row as Record<string, unknown>)[nameField.key]
+    : undefined;
   return name === null || name === undefined || name === ""
     ? shown
-    : { name: String(name), missing: false };
+    : { name: String(name), missing: false, ambiguous: 0 };
+}
+
+/**
+ * ADR-347 Decision 4 — the declared key field's state over the rows received (the key a reference's
+ * target is found by): the rows with an empty key, and the keys more than one row holds. Undefined =
+ * no declared key field, or no rows here.
+ */
+export function collectionKeyState(
+  table: DataTable,
+): { empty: number; shared: number; received: boolean } | undefined {
+  const key = table.keyField
+    ? table.schema.find((field) => field.id === table.keyField)
+    : undefined;
+  const { data, status } = resolveCollectionSnapshot(table);
+  if (!key || status !== "success" || !data.length) return undefined;
+  let empty = 0;
+  const seen = new Map<string, number>();
+  for (const row of data) {
+    const value = row[key.key];
+    if (value === undefined || value === null || value === "") empty += 1;
+    else seen.set(String(value), (seen.get(String(value)) ?? 0) + 1);
+  }
+  let shared = 0;
+  for (const count of seen.values()) if (count > 1) shared += 1;
+  // (An API's rows are the ones received — the server's whole table is not proven by them.)
+  return { empty, shared, received: !table.useMockData };
+}
+
+/**
+ * ADR-347 Decision 3 — the fields a reference may find its target's rows by: the target's plain
+ * fields (no computed · rollup · limit field, no reference field), the declared key first marked
+ * `declared`, each with the values more than one received row holds (`shared`). `initial` = the
+ * field a new reference takes: the declared key, else `id`, else the first choice.
+ */
+export function referenceKeyChoices(target: DataTable): {
+  readonly initial: string | undefined;
+  readonly choices: readonly {
+    readonly id: string;
+    readonly key: string;
+    readonly declared: boolean;
+    readonly shared: number;
+  }[];
+} {
+  const { data, status } = resolveCollectionSnapshot(target);
+  const rows = status === "success" ? data : [];
+  const plain = target.schema.filter(
+    (field) => !!field.id && !isDerivedField(field) && !fieldReferenceOf(field),
+  );
+  const choices = plain
+    .map((field) => {
+      const seen = new Map<string, number>();
+      for (const row of rows) {
+        const value = row[field.key];
+        if (value === undefined || value === null || value === "") continue;
+        seen.set(String(value), (seen.get(String(value)) ?? 0) + 1);
+      }
+      let shared = 0;
+      for (const count of seen.values()) if (count > 1) shared += 1;
+      return {
+        id: field.id!,
+        key: field.key,
+        declared: field.id === target.keyField,
+        shared,
+      };
+    })
+    .sort((a, b) => Number(b.declared) - Number(a.declared));
+  const initial =
+    choices.find((choice) => choice.declared)?.id ??
+    choices.find((choice) => choice.key === "id")?.id ??
+    choices[0]?.id;
+  return { initial, choices };
 }
 
 export interface CellCoord {

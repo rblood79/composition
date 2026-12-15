@@ -35,7 +35,7 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { resolveField, type DataOp } from "@composition/shared";
+import { type DataOp } from "@composition/shared";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { Popover } from "react-aria-components/Popover";
@@ -102,6 +102,7 @@ import {
 import { coerceCellValue, formatCellValue } from "./cellValue";
 import { FieldValueInput } from "./FieldValueInput";
 import { resolveFieldDefault } from "./fieldDefault";
+import { referenceKeyChoices } from "./DataGrid.runtime";
 import { TextArea } from "react-aria-components/TextArea";
 import "./ColumnEditorPopover.css";
 
@@ -1412,7 +1413,23 @@ function ReferenceTarget({
       (table.system !== "pages" || table.id === targetId),
   );
   const target = targetId ? collections.get(targetId) : undefined;
-  const keyFields = (target?.schema ?? []).filter((item) => item.id);
+  // (ADR-347 Decision 3 — plain fields only, the declared key first; a stored key that is no longer
+  //  one of them stays shown so the value is not silently another.)
+  const keyChoices = target ? referenceKeyChoices(target).choices : [];
+  const storedKey = reference?.keyField;
+  const keyOptions = [
+    ...keyChoices.map((choice) => ({
+      value: choice.id,
+      label: choice.declared
+        ? `${choice.key} · ${dt("fieldReferenceKeyDeclared")}`
+        : choice.shared
+          ? `${choice.key} · ${dt("fieldReferenceKeyShared")} ${choice.shared}`
+          : choice.key,
+    })),
+    ...(storedKey && !keyChoices.some((choice) => choice.id === storedKey)
+      ? [{ value: storedKey, label: storedKey }]
+      : []),
+  ];
   return (
     <div className="fieldset-row datatable-field-reference">
       <PropertySelect
@@ -1428,12 +1445,13 @@ function ReferenceTarget({
         onChange={(collectionId) => {
           const next = collections.get(collectionId);
           if (!next) return;
-          // (The target's `id` field when it has one — what a row key usually is.)
-          const key = resolveField(next.schema, "id") ?? next.schema[0];
-          if (key?.id)
+          // (ADR-347 Decision 3 — the target's declared key, else its `id` field, else its first
+          //  plain field.)
+          const key = referenceKeyChoices(next).initial;
+          if (key)
             onChange({
               collectionId: next.id,
-              keyField: key.id,
+              keyField: key,
               // (ADR-343 — the name from the other side follows the field, not the target.)
               ...(reference?.inverseLabel
                 ? { inverseLabel: reference.inverseLabel }
@@ -1446,10 +1464,7 @@ function ReferenceTarget({
           label={dt("fieldReferenceKey")}
           value={reference?.keyField ?? ""}
           optionValueMode="literal"
-          options={keyFields.map((item) => ({
-            value: item.id!,
-            label: item.key,
-          }))}
+          options={keyOptions}
           onChange={(value) =>
             onChange({
               collectionId: target.id,

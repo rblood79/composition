@@ -40,6 +40,9 @@ const REASON_KEY: Record<string, string> = {
   LIMIT_STEP_PERCENT: "operation.limitInvalid",
   LIMIT_DIRECTION: "operation.limitInvalid",
   ROLLUP_LIMIT_FN: "operation.rollupLimitFn",
+  // ADR-347: a limit compared in another fixed unit · a reference's key field that is not a plain field.
+  LIMIT_UNIT_MISMATCH: "operation.limitUnitMismatch",
+  REFERENCE_KEY_FIELD: "operation.referenceKeyField",
   DERIVED_CYCLE: "operation.derivedCycle",
   ROLLUP_OF_ROLLUP: "operation.rollupOfRollup",
   // ADR-324: 「모아서 저장」 and the rules · connections it cannot have.
@@ -85,9 +88,34 @@ export function notifyKnownRefusal(error: unknown): boolean {
   if (!(error instanceof CatalogValidationError)) return false;
   const key = REASON_KEY[error.code];
   if (!key) return false;
-  useToastStore.getState().showToast("info", key, { messageKey: key });
+  const messageParams = refusalParams(error);
+  useToastStore.getState().showToast("info", key, {
+    messageKey: key,
+    ...(messageParams ? { messageParams } : {}),
+  });
   return true;
 }
+
+/**
+ * ADR-347 R2 — the field a refusal names, and the two units (`<collection>.<field>.limit.<step> ·
+ * <value unit> · <step unit>` · `<collection>.<field>.reference`): the notice says which.
+ */
+function refusalParams(
+  error: CatalogValidationError,
+): Record<string, string> | undefined {
+  const at = error.message.split(": ").at(-1) ?? error.message;
+  if (error.code === "LIMIT_UNIT_MISMATCH") {
+    const [where = "", value = "", limit = ""] = at.split(" · ");
+    return { field: fieldOfPlace(where), value, limit };
+  }
+  if (error.code === "REFERENCE_KEY_FIELD") return { field: fieldOfPlace(at) };
+  return undefined;
+}
+/** `data:collection:tanks.qty.limit.max` → `tanks.qty`. */
+const fieldOfPlace = (place: string) =>
+  place
+    .replace(/^data:collection:/, "")
+    .replace(/\.(limit|reference)(\..*)?$/, "");
 
 /**
  * The nesting violation behind a refusal (`fail("NESTING_NOT_ALLOWED", "Parent>Child")`),

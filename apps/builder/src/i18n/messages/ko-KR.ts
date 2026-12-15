@@ -789,6 +789,10 @@ const catalog: TranslationKeys = {
       "한계는 바닥보다 커야 합니다 — 바닥 값을 낮추거나 한계를 올리세요",
     limitPathInvalid:
       "한계가 읽는 필드를 찾을 수 없습니다 — 같은 표의 숫자 필드나 참조 대상 표의 숫자 필드를 고르세요",
+    limitUnitMismatch:
+      "{field} 의 한계가 다른 단위의 값을 읽습니다 ({value} · {limit}) — 같은 단위의 필드를 고르세요. 단위는 바꿔 비교하지 않습니다",
+    referenceKeyField:
+      "{field} 가 찾는 key 필드가 대상 표에 없거나 계산 · 집계 · 한계 필드입니다 — 대상 표의 일반 필드를 key 로 고르세요",
     limitInvalid:
       "이 한계 값은 쓸 수 없습니다 — 한계 · 단계 · 방향 값을 확인하세요",
     rollupLimitFn:
@@ -2693,6 +2697,8 @@ const catalog: TranslationKeys = {
     mark: "참고",
     "mark.hint": "여기서 계산한 값 — 서버가 준 값이 아님",
     "mark.switch": "API 가 채운 표에서 「참고」 표시",
+    "limit.unitRefused":
+      "단위가 달라 고를 수 없는 필드: {fields} — 단위는 바꿔 비교하지 않는다",
     "limit.title": "한계",
     "limit.on": "값을 한계와 견주어 읽기",
     "limit.max": "한계 (위쪽 끝)",
@@ -3178,6 +3184,17 @@ const catalog: TranslationKeys = {
     targetMissingRows:
       "참조하는 행이 없는 행 {count} 개는 그 값이 빈 값으로 보인다",
     targetMissing: "대상 없음",
+    targetAmbiguousRows:
+      "key 가 겹치는 대상: {keys} — 그 key 를 가리키는 행 {count} 개는 값이 빈 값으로 보인다",
+    targetAmbiguousKey: "{key} ({rows} 행)",
+    rollupAmbiguousCells:
+      "key 가 다른 행과 겹쳐 집계를 비운 칸 {count} 개 — 자식 행을 어느 쪽에도 세지 않는다",
+    targetAmbiguous: "모호",
+    targetAmbiguousTitle: "{key} — 이 key 를 가진 행이 여러 개다",
+    editorKeyState:
+      "key 필드 — 빈 값 {empty} 행 · 여러 행이 가진 값 {shared} 개. 이 key 를 가리키는 참조 · 집계는 그 행들에서 비어 보인다",
+    editorKeyStateReceived:
+      "key 필드 (받은 행 기준) — 빈 값 {empty} 행 · 여러 행이 가진 값 {shared} 개. 이 key 를 가리키는 참조 · 집계는 그 행들에서 비어 보인다",
     editorNoKey:
       "key 필드가 없음 — 실행 중인 앱에서 고친 값이 다시 불러오면 사라진다. 열 설정에서 「key 필드」 를 켜면 남는다.",
     confirmDelete: "정말 삭제하시겠습니까?",
@@ -4518,6 +4535,8 @@ const semanticLabels: Record<string, string> = {
   "datatable.fieldReference": "참조 대상",
   "datatable.fieldReferenceCollection": "컬렉션",
   "datatable.fieldReferenceKey": "맞출 필드",
+  "datatable.fieldReferenceKeyDeclared": "key",
+  "datatable.fieldReferenceKeyShared": "겹치는 값",
   "datatable.fieldReferenceNone": "고르지 않음",
   "datatable.fieldReferenceInverse": "반대쪽 이름",
   "datatable.fieldReferenceInversePlaceholder":
@@ -4879,6 +4898,24 @@ const formattedMessages: Record<
     `관련 행 집계 ${String(args?.count ?? 0)}칸을 비웠습니다 — 단위가 섞였거나 확인할 수 없거나, 집계를 막은 필드입니다.`,
   "datatable.optionMissingValues": (args) =>
     `선택지에 없는 값 ${String(args?.count ?? 0)} 개 — 값 그대로 보입니다`,
+  "datatable.targetAmbiguousTitle": (args) =>
+    `${String(args?.key ?? "")} — 이 key 를 가진 행이 여러 개다`,
+  "datatable.targetAmbiguousRows": (args) =>
+    `key 가 겹치는 대상: ${String(args?.keys ?? "")} — 그 key 를 가리키는 행 ${String(args?.count ?? 0)} 개는 값이 빈 값으로 보인다`,
+  "datatable.targetAmbiguousKey": (args) =>
+    `${String(args?.key ?? "")} (${String(args?.rows ?? 0)} 행)`,
+  "datatable.rollupAmbiguousCells": (args) =>
+    `key 가 다른 행과 겹쳐 집계를 비운 칸 ${String(args?.count ?? 0)} 개 — 자식 행을 어느 쪽에도 세지 않는다`,
+  "datatable.editorKeyState": (args) =>
+    `key 필드 — 빈 값 ${String(args?.empty ?? 0)} 행 · 여러 행이 가진 값 ${String(args?.shared ?? 0)} 개. 이 key 를 가리키는 참조 · 집계는 그 행들에서 비어 보인다`,
+  "datatable.editorKeyStateReceived": (args) =>
+    `key 필드 (받은 행 기준) — 빈 값 ${String(args?.empty ?? 0)} 행 · 여러 행이 가진 값 ${String(args?.shared ?? 0)} 개. 이 key 를 가리키는 참조 · 집계는 그 행들에서 비어 보인다`,
+  "operation.limitUnitMismatch": (args) =>
+    `${String(args?.field ?? "")} 의 한계가 다른 단위의 값을 읽습니다 (${String(args?.value ?? "")} · ${String(args?.limit ?? "")}) — 같은 단위의 필드를 고르세요. 단위는 바꿔 비교하지 않습니다`,
+  "operation.referenceKeyField": (args) =>
+    `${String(args?.field ?? "")} 가 찾는 key 필드가 대상 표에 없거나 계산 · 집계 · 한계 필드입니다 — 대상 표의 일반 필드를 key 로 고르세요`,
+  "datatable.limit.unitRefused": (args) =>
+    `단위가 달라 고를 수 없는 필드: ${String(args?.fields ?? "")} — 단위는 바꿔 비교하지 않는다`,
   "datatable.targetMissingRows": (args) =>
     `참조하는 행이 없는 행 ${String(args?.count ?? 0)} 개는 그 값이 빈 값으로 보인다`,
   "datatable.pageMissingRows": (args) =>

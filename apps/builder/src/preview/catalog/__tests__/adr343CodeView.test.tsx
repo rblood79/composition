@@ -348,22 +348,22 @@ describe("ADR-343 Phase 6 — 관련 행 집계 필드", () => {
     const out = code();
     expect(out).toContain("let enginesDerived = {");
     expect(out).toContain(
-      "  mountCount: item => mounts.filter(child => child.engine === item.id).length,",
+      "  mountCount: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id).length : null",
     );
     expect(out).toContain(
-      "  qtySum: item => mounts.filter(child => child.engine === item.id).reduce((sum, child) => sum + Number(child.qty ?? 0), 0),",
+      "  qtySum: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id).reduce((sum, child) => sum + Number(child.qty ?? 0), 0) : null",
     );
     expect(out).toContain(
-      "  okCount: item => mounts.filter(child => child.engine === item.id && child.status === 'ok').length,",
+      "  okCount: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id && child.status === 'ok').length : null",
     );
     expect(out).toContain(
-      "  firstMount: item => mounts.filter(child => child.engine === item.id).toSorted((a, b) => compare(b.id, a.id))[0]?.id ?? null,",
+      "  firstMount: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id).toSorted((a, b) => compare(b.id, a.id))[0]?.id ?? null : null",
     );
     expect(out).toContain(
-      "let engines = enginesData.map(item => derived(item, enginesDerived));",
+      "let engines = enginesData.map((item, _, all) => derived(item, enginesDerived, all));",
     );
     expect(out).toContain(
-      "import {compare, derived} from '@composition/code';",
+      "import {compare, derived, keyHeldOnce} from '@composition/code';",
     );
     expect(out).toContain("import mounts from './data/mounts';");
     h.view.unmount();
@@ -416,11 +416,11 @@ describe("ADR-343 Phase 6 — 관련 행 집계 필드", () => {
     await settle();
     const out = code();
     expect(out).toContain(
-      "  qtySum: item => (rows => (units => units.size === 1 && !units.has('') ? rows.reduce((sum, child) => sum + Number(child.qty ?? 0), 0) : null)(new Set(rows.filter(child => (child.qty ?? '') !== '').map(child => child.unit ?? ''))))(mounts.filter(child => child.engine === item.id)),",
+      "  qtySum: (item, all) => keyHeldOnce(all, 'id', item.id) ? (rows => (units => units.size === 1 && !units.has('') ? rows.reduce((sum, child) => sum + Number(child.qty ?? 0), 0) : null)(new Set(rows.filter(child => (child.qty ?? '') !== '').map(child => child.unit ?? ''))))(mounts.filter(child => child.engine === item.id)) : null",
     );
     expect(out).toContain("  codeSum: item => null,");
     expect(out).toContain(
-      "  codeKinds: item => new Set(mounts.filter(child => child.engine === item.id).map(child => child.code)).size,",
+      "  codeKinds: (item, all) => keyHeldOnce(all, 'id', item.id) ? new Set(mounts.filter(child => child.engine === item.id).map(child => child.code)).size : null",
     );
     h.view.unmount();
   });
@@ -454,7 +454,7 @@ describe("ADR-343 Phase 6 — 관련 행 집계 필드", () => {
     bind(h.ids[0] as NodeId, "engines");
     await settle();
     expect(code()).toContain(
-      "n: item => mounts.filter(child => child.engine === item.id && (child.status === 'ok' || child.status === 'bad')).length,",
+      "n: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id && (child.status === 'ok' || child.status === 'bad')).length : null",
     );
     h.view.unmount();
   });
@@ -490,7 +490,7 @@ describe("ADR-343 Phase 6 — 관련 행 집계 필드", () => {
     bind(list, "engines");
     await settle();
     expect(code()).toContain(
-      "  liveCount: item => mounts.filter(child => child.engine === item.id && validAt(child.from, child.to)).length,",
+      "  liveCount: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id && validAt(child.from, child.to)).length : null",
     );
     h.view.unmount();
   });
@@ -550,17 +550,17 @@ describe("ADR-343 Phase 6 — 집계의 순서와 계산 단계", () => {
     const out = code();
     const order = "['normal', 'warn', 'action', 'unknown', 'over']";
     expect(out).toContain(
-      `  worst: item => mounts.filter(child => child.engine === item.id).map(child => child.level).filter(value => ${order}.includes(value)).toSorted(byOrder(${order})).at(-1) ?? null,`,
+      `  worst: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id).map(child => child.level).filter(value => ${order}.includes(value)).toSorted(byOrder(${order})).at(-1) ?? null : null`,
     );
     expect(out).toContain(
-      `  best: item => mounts.filter(child => child.engine === item.id).map(child => child.level).filter(value => ${order}.includes(value)).toSorted(byOrder(${order}))[0] ?? null,`,
+      `  best: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id).map(child => child.level).filter(value => ${order}.includes(value)).toSorted(byOrder(${order}))[0] ?? null : null`,
     );
     // (A plain field keeps the plain comparison.)
     expect(out).toContain(
-      "  qtyMin: item => mounts.filter(child => child.engine === item.id).map(child => child.qty).toSorted(compare)[0] ?? null,",
+      "  qtyMin: (item, all) => keyHeldOnce(all, 'id', item.id) ? mounts.filter(child => child.engine === item.id).map(child => child.qty).toSorted(compare)[0] ?? null : null",
     );
     expect(out).toContain(
-      "import {byOrder, compare, derived} from '@composition/code';",
+      "import {byOrder, compare, derived, keyHeldOnce} from '@composition/code';",
     );
     h.view.unmount();
   });
@@ -591,7 +591,7 @@ describe("ADR-343 Phase 6 — 집계의 순서와 계산 단계", () => {
     bind(list, "engines");
     await settle();
     expect(code()).toContain(
-      "let engines = enginesData.map(item => derived(item, enginesDerived)).map(item => computed(item, enginesFields));",
+      "let engines = enginesData.map((item, _, all) => derived(item, enginesDerived, all)).map(item => computed(item, enginesFields));",
     );
     h.view.unmount();
   });
@@ -807,8 +807,64 @@ describe("ADR-343 Phase 6 — 한계", () => {
     bind(list, "units");
     await settle();
     expect(code()).toContain(
-      "  hoursLevel: item => limitOf(item.hours, {max: models.find(row => row.id === item.model)?.life, min: 0}).level,",
+      "  hoursLevel: item => limitOf(item.hours, {max: targetRow(models, 'id', item.model)?.life, min: 0}).level,",
     );
     h.view.unmount();
+  });
+});
+
+describe("ADR-347 Decision 6 — the units a limit compares", () => {
+  const LEVEL_PART = {
+    id: "t-level",
+    key: "qtyLevel",
+    type: "string",
+    options: [
+      { value: "normal", tone: "positive" },
+      { value: "warn", tone: "notice" },
+      { value: "action", tone: "negative" },
+      { value: "unknown", tone: "notice" },
+      { value: "over", tone: "negative" },
+    ],
+  };
+  const tanks = (value: object) =>
+    collection(
+      "tanks",
+      "Tanks",
+      [
+        { id: "t-id", key: "id", type: "string" },
+        { id: "t-unit", key: "unit", type: "string" },
+        // (kg against L is refused by the document check — the paired unit is read per row.)
+        { id: "t-cap", key: "cap", type: "number", unit: { text: "kg" } },
+        {
+          id: "t-qty",
+          key: "qty",
+          type: "number",
+          ...value,
+          limit: { max: ["t-cap"] },
+        },
+        { ...LEVEL_PART, limitPart: { of: "t-qty", part: "level" } },
+      ],
+      [{ id: "k1", unit: "kg", cap: 100, qty: 90 }],
+    );
+
+  it("a fixed or paired value unit goes with each compared step's unit; no declared unit, no units", async () => {
+    for (const [value, written] of [
+      [
+        { unit: { text: "kg" } },
+        "  qtyLevel: item => limitOf(item.qty, {max: item.cap, units: {value: 'kg', max: 'kg'}}).level,",
+      ],
+      [
+        { unit: { fieldId: "t-unit" } },
+        "  qtyLevel: item => limitOf(item.qty, {max: item.cap, units: {value: item.unit, max: 'kg'}}).level,",
+      ],
+      [{}, "  qtyLevel: item => limitOf(item.qty, {max: item.cap}).level,"],
+    ] as const) {
+      const { h, code, bind } = await open([tanks(value)]);
+      const [list] = h.ids as [NodeId];
+      bind(list, "tanks");
+      await settle();
+      expect(code()).toContain(written);
+      h.view.unmount();
+    }
   });
 });

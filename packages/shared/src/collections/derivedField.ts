@@ -6,6 +6,13 @@
  * itself (the engine · the Code view's expression) stays `field.formula`.
  */
 import { fieldReferenceOf } from "./fieldReference";
+import type { CatalogDataField } from "../catalog/document/types";
+import {
+  fieldUnitSource,
+  sameUnit,
+  type FieldMeaningSource,
+} from "./fieldMeaning";
+import { resolveField } from "./resolveBoundCollection";
 import { formulaRuntimeSync } from "./formula/engine";
 
 export interface DerivedFieldLike {
@@ -48,6 +55,9 @@ interface DefinitionCollection {
     };
     readonly limit?: LimitLike;
     readonly limitPart?: { readonly of: string; readonly part: string };
+    readonly type?: string;
+    readonly unit?: CatalogDataField["unit"];
+    readonly numberFormat?: CatalogDataField["numberFormat"];
   }[];
   readonly periods?: readonly { readonly id: string }[];
 }
@@ -56,8 +66,14 @@ interface DefinitionCollection {
 interface LimitLike {
   readonly max: number | readonly string[];
   readonly min?: number | readonly string[];
-  readonly warn?: { readonly at: number | readonly string[] };
-  readonly action?: { readonly at: number | readonly string[] };
+  readonly warn?: {
+    readonly at: number | readonly string[];
+    readonly as?: string;
+  };
+  readonly action?: {
+    readonly at: number | readonly string[];
+    readonly as?: string;
+  };
 }
 
 export interface DerivedFieldRefusal {
@@ -171,6 +187,20 @@ function limitAndGraphProblem(
     id: string,
   ): DefinitionField | undefined =>
     byId.get(raw(collection))?.schema?.find((field) => field.id === id);
+  // 0 · ADR-347 Decision 3 — a reference's key field is a plain field of its target (사용자 결정 7)
+  for (const parent of collections)
+    for (const field of parent.schema ?? []) {
+      const reference = fieldReferenceOf(field);
+      const target = reference && byId.get(raw(reference.collectionId));
+      if (!reference || !target) continue;
+      // (Found the way the run reads it — the prefix stripped, then by id, then by key.)
+      const key = resolveField(target.schema, reference.keyField);
+      if (!key || isDerivedField(key))
+        return {
+          code: "REFERENCE_KEY_FIELD",
+          at: `${parent.id}.${field.key}.reference`,
+        };
+    }
   // 1 · the paths of a limit
   for (const parent of collections)
     for (const field of parent.schema ?? []) {
@@ -183,6 +213,49 @@ function limitAndGraphProblem(
         const reference = fieldReferenceOf(first);
         if (!reference || !fieldOf(reference.collectionId, path[1]!))
           return { code: "LIMIT_PATH_INVALID", at };
+      }
+      // (ADR-347 Decision 6 · 사용자 결정 6 — a fixed unit against a fixed unit of another name is
+      //  refused here; the row verdict reads 「unknown」 whatever was checked.)
+      const units = parent.schema as readonly FieldMeaningSource[];
+      const value = fieldUnitSource(field as FieldMeaningSource, units);
+      if (value.kind !== "fixed") continue;
+      const steps: [string, number | readonly string[] | undefined][] = [
+        ["max", field.limit.max],
+        ["min", field.limit.min],
+        [
+          "warn",
+          field.limit.warn?.as === "percent" ? undefined : field.limit.warn?.at,
+        ],
+        [
+          "action",
+          field.limit.action?.as === "percent"
+            ? undefined
+            : field.limit.action?.at,
+        ],
+      ];
+      for (const [step, path] of steps) {
+        if (path === undefined || typeof path === "number") continue;
+        const first = parent.schema?.find((item) => item.id === path[0]);
+        const reference =
+          path.length === 2 ? fieldReferenceOf(first) : undefined;
+        const read =
+          path.length === 1
+            ? first
+            : reference && fieldOf(reference.collectionId, path[1]!);
+        const readUnits = (
+          path.length === 1
+            ? parent.schema
+            : reference && byId.get(raw(reference.collectionId))?.schema
+        ) as readonly FieldMeaningSource[] | undefined;
+        const unit = fieldUnitSource(
+          read as FieldMeaningSource | undefined,
+          readUnits ?? [],
+        );
+        if (unit.kind === "fixed" && !sameUnit(value.unit, unit.unit))
+          return {
+            code: "LIMIT_UNIT_MISMATCH",
+            at: `${at}.${step} · ${value.unit} · ${unit.unit}`,
+          };
       }
     }
   // 2 · the graph

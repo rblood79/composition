@@ -142,7 +142,7 @@ import {
   viewRunReferences,
   viewRunSchema,
   viewSchemaAt,
-  viewTargetRowOf,
+  viewTargetMatch,
 } from "../../collections/view/evaluate";
 
 import type { CatalogTableSort } from "./tableSort";
@@ -1566,7 +1566,7 @@ export class CatalogPreviewSession {
   }
   /**
    * ADR-338 Decision 5 — a collection's reference fields as a rule's item path reads past them: the
-   * target rows as the Preview shows them, found by the one rule (`viewTargetRowOf`). The items
+   * target rows as the Preview shows them, found by the one rule (`viewTargetMatch`). The items
    * themselves (`itemsByKeys`) stay the stored rows — they go out in a request whole.
    */
   itemReferences(collectionId: string): RuleItemReferences | undefined {
@@ -1582,10 +1582,10 @@ export class CatalogPreviewSession {
         const reference = fieldReferenceOf(field);
         if (!field || !reference) return undefined;
         const target = targets(reference.collectionId);
-        const rowOf = target && viewTargetRowOf(target, reference.keyField);
+        const matchOf = target && viewTargetMatch(target, reference.keyField);
         return {
           over: isPageField(field),
-          rowOf: (value) => rowOf?.(value),
+          matchOf: (value) => matchOf?.(value) ?? { kind: "missing" },
         };
       },
       ...(childrenKey ? { childrenKey } : {}),

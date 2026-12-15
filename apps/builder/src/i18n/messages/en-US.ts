@@ -794,6 +794,10 @@ const catalog: TranslationKeys = {
       "The limit must be above the floor — lower the floor or raise the limit",
     limitPathInvalid:
       "The field the limit reads cannot be found — pick a number field of this table or of the table a reference points at",
+    limitUnitMismatch:
+      "The limit of {field} reads a value in another unit ({value} · {limit}) — pick a field in the same unit. Units are not converted",
+    referenceKeyField:
+      "The key field {field} finds rows by is missing from the target table or is a computed, aggregate or limit field — pick a plain field of the target table",
     limitInvalid:
       "That limit value cannot be used — check the limit, steps and direction",
     rollupLimitFn:
@@ -2702,6 +2706,8 @@ const catalog: TranslationKeys = {
     mark: "Ref.",
     "mark.hint": "Worked out here, not given by a server",
     "mark.switch": "Show the Ref. mark when an API fills the table",
+    "limit.unitRefused":
+      "Fields in another unit, not offered: {fields} — units are not converted",
     "limit.title": "Limit",
     "limit.on": "Read the value against a limit",
     "limit.max": "Limit (upper end)",
@@ -3198,8 +3204,19 @@ const catalog: TranslationKeys = {
     targetMissingRows:
       "{count} rows point at a row that is not there — its values show empty",
     targetMissing: "Missing row",
+    targetAmbiguousRows:
+      "Keys more than one row holds: {keys} — {count} rows pointing at them show empty values",
+    targetAmbiguousKey: "{key} ({rows} rows)",
+    rollupAmbiguousCells:
+      "{count} aggregate cells are empty because their key is another row's too — the child rows count for neither",
+    targetAmbiguous: "Ambiguous",
+    targetAmbiguousTitle: "{key} — more than one row holds this key",
     pageMissingRows:
       "{count} rows point at a deleted page and are left out of the list",
+    editorKeyState:
+      "Key field — {empty} rows with no value · {shared} values more than one row holds. References and aggregates through these keys show empty",
+    editorKeyStateReceived:
+      "Key field (rows received) — {empty} rows with no value · {shared} values more than one row holds. References and aggregates through these keys show empty",
     editorNoKey:
       "No key field — edits made in the running app are lost when it loads again. Turn on 「Key field」 in a column's settings to keep them.",
     confirmDelete: "Are you sure you want to delete this?",
@@ -4539,6 +4556,8 @@ const semanticLabels: Record<string, string> = {
   "datatable.fieldReference": "Refers to",
   "datatable.fieldReferenceCollection": "Collection",
   "datatable.fieldReferenceKey": "Matching field",
+  "datatable.fieldReferenceKeyDeclared": "key",
+  "datatable.fieldReferenceKeyShared": "shared values",
   "datatable.fieldReferenceNone": "Not chosen",
   "datatable.fieldReferenceInverse": "Name from the other side",
   "datatable.fieldReferenceInversePlaceholder":
@@ -4909,6 +4928,24 @@ const formattedMessages: Record<
     `${String(args?.count ?? 0)} related-row ${Number(args?.count) === 1 ? "calculation was" : "calculations were"} left empty: the units are mixed or unknown, or the field blocks aggregates.`,
   "datatable.optionMissingValues": (args) =>
     `${String(args?.count ?? 0)} values are not one of their field's choices — they show as they are`,
+  "datatable.targetAmbiguousTitle": (args) =>
+    `${String(args?.key ?? "")} — more than one row holds this key`,
+  "datatable.targetAmbiguousRows": (args) =>
+    `Keys more than one row holds: ${String(args?.keys ?? "")} — ${String(args?.count ?? 0)} rows pointing at them show empty values`,
+  "datatable.targetAmbiguousKey": (args) =>
+    `${String(args?.key ?? "")} (${String(args?.rows ?? 0)} rows)`,
+  "datatable.rollupAmbiguousCells": (args) =>
+    `${String(args?.count ?? 0)} aggregate cells are empty because their key is another row's too — the child rows count for neither`,
+  "datatable.editorKeyState": (args) =>
+    `Key field — ${String(args?.empty ?? 0)} rows with no value · ${String(args?.shared ?? 0)} values more than one row holds. References and aggregates through these keys show empty`,
+  "datatable.editorKeyStateReceived": (args) =>
+    `Key field (rows received) — ${String(args?.empty ?? 0)} rows with no value · ${String(args?.shared ?? 0)} values more than one row holds. References and aggregates through these keys show empty`,
+  "operation.limitUnitMismatch": (args) =>
+    `The limit of ${String(args?.field ?? "")} reads a value in another unit (${String(args?.value ?? "")} · ${String(args?.limit ?? "")}) — pick a field in the same unit. Units are not converted`,
+  "operation.referenceKeyField": (args) =>
+    `The key field ${String(args?.field ?? "")} finds rows by is missing from the target table or is a computed, aggregate or limit field — pick a plain field of the target table`,
+  "datatable.limit.unitRefused": (args) =>
+    `Fields in another unit, not offered: ${String(args?.fields ?? "")} — units are not converted`,
   "datatable.targetMissingRows": (args) =>
     `${String(args?.count ?? 0)} rows point at a row that is not there — its values show empty`,
   "datatable.pageMissingRows": (args) =>

@@ -169,6 +169,13 @@
     align-items: baseline;
   }
 
+  .datatable-reference-twins {
+    margin-inline-start: auto;
+    flex-shrink: 0;
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+  }
+
   .datatable-reference-hint {
     min-width: 0;
     overflow: hidden;

@@ -420,6 +420,11 @@ export type CatalogRowBinding = DataBindingRef & {
    */
   outerRow?: CatalogOuterRow;
   /**
+   * ADR-347 Decision 2 — the stored key a one-item binding's `key` was read from (`{code}` — the row
+   * wrapper resolves `key`): 「Referencing rows' count」 is told by this shape. Never stored.
+   */
+  keyTemplate?: string;
+  /**
    * ADR-339 — values written over the rows' own copies, by row key then field key (the title of the
    * item a detail page shows, on a Breadcrumbs' Pages rows). Never stored.
    */
@@ -4255,7 +4260,12 @@ export function resolveCatalogNode(
         ? rows(
             rowKey === node.binding.key
               ? node.binding
-              : { ...node.binding, key: String(rowKey) },
+              : // (ADR-347 — the stored key goes along: 「참조하는 행 수」 is told by its `{id}`.)
+                {
+                  ...node.binding,
+                  key: String(rowKey),
+                  keyTemplate: node.binding.key,
+                },
             "items",
             node.id,
             instancePath,

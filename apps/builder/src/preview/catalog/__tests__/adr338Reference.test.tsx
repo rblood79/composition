@@ -234,14 +234,14 @@ describe("ADR-338 — a running list reads past its reference", () => {
     h.view.unmount();
   });
 
-  it("the code reads the target with `find` by its key field, the stored ids as field names — and reads back", async () => {
+  it("the code reads the target with `targetRow` by its key field (ADR-347 — one row holding it), the stored ids as field names — and reads back", async () => {
     const h = await open();
     const graph = h.workspace.runtime.graph;
     const data = codeViewDataOf(h.collections as never, [] as never);
     const session = catalogCodeViewSession(graph, HOME, data)!;
     const { code } = session.baseline;
     expect(code).toContain(
-      "${teams.find(row => row.code === item?.team)?.name ?? ''}",
+      "${targetRow(teams, 'code', item?.team)?.name ?? ''}",
     );
     expect(code).toContain("import teams from './data/teams'");
     expect(code).not.toContain("5b1c2d3e");
