@@ -118,6 +118,7 @@ const LAYOUT_TEXT = new Set<string>([
   "marginLeft",
   "gridTemplateColumns",
   "gridTemplateRows",
+  "gridAutoRows",
   "gridTemplateAreas",
   "gridColumnStart",
   "gridColumnEnd",

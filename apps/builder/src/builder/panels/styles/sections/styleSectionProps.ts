@@ -60,6 +60,7 @@ export const LAYOUT_PROPS = [
   "columnGap",
   "gridTemplateColumns",
   "gridTemplateRows",
+  "gridAutoRows",
   "gridColumnEnd",
   "gridRowEnd",
   "padding",

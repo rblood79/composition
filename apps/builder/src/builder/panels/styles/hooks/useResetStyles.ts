@@ -70,6 +70,7 @@ export const PANEL_STYLE_PROPS: readonly string[] = [
   "columnGap",
   "gridTemplateColumns",
   "gridTemplateRows",
+  "gridAutoRows",
   "gridColumnEnd",
   "gridRowEnd",
   "padding",

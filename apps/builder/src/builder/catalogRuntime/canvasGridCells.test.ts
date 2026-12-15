@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { gridCells, gridLayout, gridPlacement, lengthPx } from "./canvasGridCells";
+import {
+  gridCells,
+  gridLayout,
+  gridPlacement,
+  lengthPx,
+} from "./canvasGridCells";
 
 const content = { x: 40, y: 40, width: 330, height: 400 };
 
@@ -139,10 +144,18 @@ describe("gridCells — the cells a grid drag outlines (Figma)", () => {
       fallbackHeight: 0,
       appendRow: false,
     });
-    expect(cells.map((cell) => [cell.x, cell.y, cell.width, cell.height])).toEqual([
-      [0, 0, 100, 100], [100, 0, 100, 100], [200, 0, 100, 100],
-      [0, 100, 100, 100], [100, 100, 100, 100], [200, 100, 100, 100],
-      [0, 200, 100, 100], [100, 200, 100, 100], [200, 200, 100, 100],
+    expect(
+      cells.map((cell) => [cell.x, cell.y, cell.width, cell.height]),
+    ).toEqual([
+      [0, 0, 100, 100],
+      [100, 0, 100, 100],
+      [200, 0, 100, 100],
+      [0, 100, 100, 100],
+      [100, 100, 100, 100],
+      [200, 100, 100, 100],
+      [0, 200, 100, 100],
+      [100, 200, 100, 100],
+      [200, 200, 100, 100],
     ]);
     // Auto rows (no row template) with 2 items in 2 columns and a 3rd row: equal shares.
     const auto = gridCells({
@@ -178,11 +191,13 @@ describe("gridCells — the cells a grid drag outlines (Figma)", () => {
         appendRow: false,
       }).tracks.columns.map((track) => track.size);
     // 3 even shares are 100 — a 160 minimum keeps 160, the others share the rest (70 · 70).
-    expect(columns("minmax(160px, 1fr) minmax(0, 1fr) minmax(0, 1fr)")).toEqual([
-      160, 70, 70,
-    ]);
+    expect(columns("minmax(160px, 1fr) minmax(0, 1fr) minmax(0, 1fr)")).toEqual(
+      [160, 70, 70],
+    );
     // Hug minimum 120 over a 40 item, beside a fixed 100: 120 + the stretch of the free 80 → 200.
-    expect(columns("minmax(120px, auto) 100px", [{ width: 40 }])).toEqual([200, 100]);
+    expect(columns("minmax(120px, auto) 100px", [{ width: 40 }])).toEqual([
+      200, 100,
+    ]);
     // fit-content(60px) over a 90 item: 60, and the free space goes to the auto track only.
     expect(
       columns("fit-content(60px) auto", [{ width: 90 }, { width: 20 }]),
@@ -206,7 +221,12 @@ describe("gridPlacement — CSS grid placement of pinned, auto and spanning item
 
   it("pinned items first; auto items fill around them in order (sparse)", () => {
     const { cells } = gridPlacement(
-      [undefined, { column: "3", row: "3" }, undefined, { column: "1", row: "1" }],
+      [
+        undefined,
+        { column: "3", row: "3" },
+        undefined,
+        { column: "1", row: "1" },
+      ],
       3,
     );
     // The first auto item skips the pinned first cell; the pinned one stays in the corner.
@@ -284,7 +304,12 @@ describe("gridLayout — occupancy", () => {
       appendRow: false,
     });
     expect(layout.occupant).toEqual([0, 0, -1, 1, -1, -1]);
-    expect(layout.cells[4]).toEqual({ x: 100, y: 100, width: 100, height: 100 });
+    expect(layout.cells[4]).toEqual({
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 100,
+    });
   });
 });
 
@@ -302,5 +327,33 @@ describe("gridCells — minmax(0, 1fr) tracks keep the grid size", () => {
     });
     expect(cells.map((cell) => cell.width)).toEqual(new Array(9).fill(120));
     expect(cells.map((cell) => cell.height)).toEqual(new Array(9).fill(100));
+  });
+});
+
+describe("gridLayout — the implicit rows (`grid-auto-rows`)", () => {
+  it("every row the template does not list is the auto row size, whatever the items in it (the body's guides)", () => {
+    const layout = gridLayout({
+      content: { x: 0, y: 0, width: 300, height: 400 },
+      columns: "repeat(3, 1fr)",
+      columnGap: 0,
+      rowGap: 16,
+      // A one-row card (60 high), a card of two rows (304) and a row only a tall card passes through.
+      items: [
+        { x: 0, y: 0, width: 100, height: 144 },
+        { x: 100, y: 0, width: 100, height: 304 },
+        { x: 0, y: 320, width: 100, height: 144 },
+      ],
+      lines: [
+        { column: "1", row: "1" },
+        { column: "2", row: "1", rowEnd: "span 2" },
+        { column: "1", row: "3" },
+      ],
+      fallbackHeight: 0,
+      autoRows: "144px",
+      appendRow: false,
+    });
+    expect(layout.tracks.rows.map(({ size }) => size)).toEqual([144, 144, 144]);
+    expect(layout.tracks.rows.map(({ start }) => start)).toEqual([0, 160, 320]);
+    expect(layout.tracks.rows.every((row) => row.definite)).toBe(true);
   });
 });

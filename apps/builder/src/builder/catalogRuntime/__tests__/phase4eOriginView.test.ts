@@ -864,21 +864,19 @@ describe("ADR-248 4e library origin view", () => {
         boxes.slice(at + 1).some((other) => overlap(box, other)),
       ),
     ).toBe(false);
-    // The rows are fixed (144 each — user 2026-12-16 「rows 를 auto 로 하게되니 빈칸들과 높이가 안맞게된다」):
-    // a card's top is its row line's, a card is its rows' height, and a row nothing starts in is as
-    // tall as the rest.
-    const rowCount = Math.max(
-      ...body.children.map(
-        (id) =>
-          Number(lineOf(id, "gridRowStart")) -
-          1 +
-          Number(lineOf(id, "gridRowEnd")!.replace("span ", "")),
-      ),
-    );
+    // The rows are Auto — no row template, `grid-auto-rows` is one unit at least (user 2026-12-16
+    // 「rows 69 를 auto 로」): a card's top is its row line's, a card is its rows' height, and a row
+    // nothing starts in is as tall as the rest.
+    const bodyLayout = body.layout as Record<string, { value?: string }>;
+    expect(bodyLayout.gridTemplateRows).toBeUndefined();
+    expect(bodyLayout.gridAutoRows?.value).toBe("144px");
     expect(
-      (body.layout as Record<string, { value?: string }>).gridTemplateRows
-        ?.value,
-    ).toBe(`repeat(${rowCount}, 144px)`);
+      body.children.every((id) => {
+        const height = (nodeOf(id).sizing as Record<string, { value?: string }>)
+          .height?.value;
+        return height === "100%" || height === undefined;
+      }),
+    ).toBe(true);
     expect(
       body.children.every((id, at) => {
         const rowStart = Number(lineOf(id, "gridRowStart"));

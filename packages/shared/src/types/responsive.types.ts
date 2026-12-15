@@ -141,6 +141,7 @@ export const SECTION_EDITABLE_RESPONSIVE_PROPS: ReadonlySet<string> = new Set([
   "columnGap",
   "gridTemplateColumns",
   "gridTemplateRows",
+  "gridAutoRows",
   "gridColumnEnd",
   "gridRowEnd",
   "padding",

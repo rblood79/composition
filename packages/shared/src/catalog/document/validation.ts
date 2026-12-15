@@ -286,6 +286,7 @@ const layoutValueChoices: Readonly<
   containIntrinsicWidth: (value) => /^(?:0|\d+(?:\.\d+)?px)$/.test(value),
   gridTemplateColumns: gridTracks,
   gridTemplateRows: gridTracks,
+  gridAutoRows: gridTracks,
   gridTemplateAreas: (value) => /^("[\w. ]+"\s*)+$/.test(value.trim()),
   order: (value) => /^-?\d+$/.test(value),
   // (S2 Modal: at most 90vw · 90% — viewport units the engine resolves. S2 SelectBox: `min(100%, 480px)`

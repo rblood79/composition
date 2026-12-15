@@ -344,6 +344,8 @@ export function gridLayout(input: {
   fallbackHeight: number;
   /** The row template: its tracks are cells even without items. */
   rows?: string;
+  /** The size of the rows the template does not list (CSS `grid-auto-rows`, repeated in turn). */
+  autoRows?: string;
   /** One more row for an append (a drag) — off for showing the grid as it is (selection). */
   appendRow?: boolean;
 }): GridLayout {
@@ -426,8 +428,14 @@ export function gridLayout(input: {
         .map((box) => box.height),
     ),
   );
+  const autoTokens = expandTracks(input.autoRows) ?? [];
   const rowKinds = Array.from({ length: rowCount }, (_, row) =>
-    trackKind(rowTokens[row], content.height),
+    trackKind(
+      row < rowTokens.length || !autoTokens.length
+        ? rowTokens[row]
+        : autoTokens[(row - rowTokens.length) % autoTokens.length],
+      content.height,
+    ),
   );
   const rows = sizeTracks(rowKinds, heights, content.height, rowGap).map(
     (track) => ({ start: content.y + track.start, size: track.size }),

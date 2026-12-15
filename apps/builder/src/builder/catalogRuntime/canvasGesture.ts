@@ -2790,6 +2790,7 @@ export class CatalogCanvasGestures {
       lines: entries.map(({ id }) => this.gridLines(id)),
       fallbackHeight,
       rows: container.layout.gridTemplateRows as string | undefined,
+      autoRows: container.layout.gridAutoRows as string | undefined,
       appendRow,
     });
   }

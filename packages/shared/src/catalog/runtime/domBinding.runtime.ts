@@ -852,6 +852,7 @@ const NODE_ITEM_LAYOUT_KEYS = [
   "insetBottom",
   "gridTemplateColumns",
   "gridTemplateRows",
+  "gridAutoRows",
   "gridTemplateAreas",
   "maxWidth",
   "maxHeight",

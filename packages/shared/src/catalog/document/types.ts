@@ -642,6 +642,8 @@ export type LayoutField =
   // Container tracks and limits of a rule's Canvas box (`resolveCatalogRuleCanvasBox`).
   | "gridTemplateColumns"
   | "gridTemplateRows"
+  // The rows an explicit template does not name (CSS `grid-auto-rows`): a Rows 「Auto」 grid's implicit rows.
+  | "gridAutoRows"
   | "gridTemplateAreas"
   | "maxWidth"
   | "maxHeight"

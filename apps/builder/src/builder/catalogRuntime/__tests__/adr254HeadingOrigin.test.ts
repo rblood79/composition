@@ -159,6 +159,8 @@ describe("ADR-254 Phase 1 — the Heading origin", () => {
       0,
       { kind: "css", name: "gridTemplateColumns", origin: "style" } as never,
       { kind: "css", name: "gridTemplateRows", origin: "style" } as never,
+      // (Plus `gridAutoRows`, 2026-12-16 — the Rows 「Auto」 grid's row size, after `gridTemplateRows`.)
+      { kind: "css", name: "gridAutoRows", origin: "style" } as never,
       { kind: "css", name: "gridColumnEnd", origin: "style" } as never,
       { kind: "css", name: "gridRowEnd", origin: "style" } as never,
     );

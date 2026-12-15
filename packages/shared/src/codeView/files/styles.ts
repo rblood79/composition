@@ -157,6 +157,7 @@ export const CODE_VIEW_LAYOUT_CSS: Readonly<Record<LayoutField, string>> = {
   containIntrinsicWidth: "contain-intrinsic-width",
   gridTemplateColumns: "grid-template-columns",
   gridTemplateRows: "grid-template-rows",
+  gridAutoRows: "grid-auto-rows",
   gridTemplateAreas: "grid-template-areas",
   maxWidth: "max-width",
   maxHeight: "max-height",

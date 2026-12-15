@@ -2228,7 +2228,11 @@ function containerTracks(
   measure: CatalogTextMeasure | undefined,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const key of ["gridTemplateColumns", "gridTemplateRows"] as const) {
+  for (const key of [
+    "gridTemplateColumns",
+    "gridTemplateRows",
+    "gridAutoRows",
+  ] as const) {
     const value = node.layout[key];
     if (value !== undefined) out[key] = parseGridTemplate(value);
   }

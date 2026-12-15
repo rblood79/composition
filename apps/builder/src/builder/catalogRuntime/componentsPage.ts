@@ -89,12 +89,10 @@ const LIBRARY_DESKTOP_COLUMNS = 12;
 const equalTracks = (count: number) => `repeat(${count}, minmax(0, 1fr))`;
 /**
  * A Library row on the desktop page: about one column's width (the page is 1920 wide: a column is
- * 142.7px), so a `1 × 1` card is nearly square. A card `rows` high is `rows` of them and the gaps
- * between (`libraryCardHeight`).
+ * 142.7px), so a `1 × 1` card is nearly square. The body's rows are this high at least; a card
+ * is `100%` of its area, so its `rows` decide its height (1 row 144px, 2 rows 304px).
  */
 const LIBRARY_ROW_UNIT = 144;
-const libraryCardHeight = (rows: number) =>
-  rows * LIBRARY_ROW_UNIT + (rows - 1) * 16;
 /**
  * The area a Library card takes on the desktop page — `[columns, rows]` of its 12-column grid (user
  * 2026-12-16 「각 컴퍼넌트 마다 영역을 다시 잡아 … 1*1, 2*1, 2*2, 1*2, 4*1, 6*1, 4*4」), each as large
@@ -969,8 +967,8 @@ function pageKit(
       layout: catalogCreationStyle({
         style: {
           gridTemplateColumns: equalTracks(BODY_COLUMNS[breakpoint]),
-          // (The desktop's fixed rows go: a card is as tall as its contents.)
-          ...(cardWidth === "100%" ? { gridTemplateRows: "auto" } : {}),
+          // (The desktop's implicit rows go: a card is as tall as its contents.)
+          ...(cardWidth === "100%" ? { gridAutoRows: "auto" } : {}),
         },
       }).layout!,
     });
@@ -992,10 +990,9 @@ function pageKit(
             gridColumnEnd: `span ${place.columns}`,
             gridRowStart: String(place.row + 1),
             gridRowEnd: `span ${place.rows}`,
-            // (No rows of its own: as tall as its contents, not stretched to its row.)
-            ...(rows
-              ? { height: libraryCardHeight(place.rows) }
-              : { alignSelf: "flex-start" }),
+            // (A card with rows fills its grid area — 100%, the spans decide the size: one row 144px,
+            // two 304px. One with none is as tall as its contents, not stretched to its row.)
+            ...(rows ? { height: "100%" } : { alignSelf: "flex-start" }),
           },
         });
         entries.set(id, () => ({
@@ -1019,12 +1016,11 @@ function pageKit(
                 ? LIBRARY_DESKTOP_COLUMNS
                 : BODY_COLUMNS.desktop,
             ),
-            // (Fixed rows: a row nothing starts in keeps its height, and every card's rows add up
-            // to its height — auto rows left the holes and the cards out of step.)
+            // (Rows 「Auto」 — no row template, so no row count: every row is one unit high, so a
+            // card's rows add up to its area. `1fr` rows all grew to the tallest card's need, and
+            // rows of their contents' height left the holes and the cards out of step.)
             ...(libraryRows > 0
-              ? {
-                  gridTemplateRows: `repeat(${libraryRows}, ${LIBRARY_ROW_UNIT}px)`,
-                }
+              ? { gridAutoRows: `${LIBRARY_ROW_UNIT}px` }
               : {}),
             gap: GAP,
             padding: PAGE_PADDING,

@@ -39,7 +39,7 @@ const at = (column: string, row: string) => ({
   gridRowStart: { kind: "set" as const, value: row },
 });
 
-async function open(rows?: string) {
+async function open(rows?: string, autoRows?: string) {
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
       newCatalogProjectDocument({
@@ -68,6 +68,9 @@ async function open(rows?: string) {
               value: "repeat(2, minmax(0, 1fr))",
             },
             ...(rows ? { gridTemplateRows: { kind: "set", value: rows } } : {}),
+            ...(autoRows
+              ? { gridAutoRows: { kind: "set", value: autoRows } }
+              : {}),
           },
         }),
         frame(id("a"), { layout: at("1", "1") }),
@@ -83,7 +86,11 @@ async function open(rows?: string) {
       (workspace.runtime.graph.getEntry(id(name)) as NodeEntry).layout
         ?.gridRowStart as { value?: string } | undefined
     )?.value;
-  return { workspace, rowOf };
+  const heightOf = (name: string) => {
+    const [record] = workspace.root.recordsOfSource(id(name));
+    return workspace.root.getGeometry([record!]).get(record!)!.height;
+  };
+  return { workspace, rowOf, heightOf };
 }
 
 describe("Rows Auto closes the empty rows (Figma)", () => {
@@ -125,5 +132,32 @@ describe("Rows Auto closes the empty rows (Figma)", () => {
       removeTargets({ targets: [{ kind: "node", id: id("b") }] }),
     );
     expect(rowOf("c")).toBe("3");
+  });
+
+  it("`gridAutoRows` is the height of the rows (user 2026-12-16): an Auto-rows grid keeps closing empty rows", async () => {
+    const { workspace, rowOf, heightOf } = await open(
+      undefined,
+      "minmax(100px, 1fr)",
+    );
+    // Empty frames: with no row size of their own, each row is the 100px minimum.
+    expect([heightOf("a"), heightOf("b"), heightOf("c")]).toEqual([
+      100, 100, 100,
+    ]);
+    workspace.execute(
+      removeTargets({ targets: [{ kind: "node", id: id("b") }] }),
+    );
+    expect(rowOf("c")).toBe("2");
+  });
+
+  it("a row size that is not a track list is refused", async () => {
+    const { workspace } = await open();
+    expect(() =>
+      workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: id("grid") }],
+          layout: { gridAutoRows: { kind: "set", value: "red; color: blue" } },
+        }),
+      ),
+    ).toThrow();
   });
 });
