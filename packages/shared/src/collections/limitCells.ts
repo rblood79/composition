@@ -16,6 +16,12 @@ import type {
 } from "../catalog/document/types";
 import { limitPaths } from "./derivedField";
 import { fieldReferenceOf } from "./fieldReference";
+import {
+  fieldUnitSource,
+  rowUnitOf,
+  sameUnit,
+  type FieldMeaningSource,
+} from "./fieldMeaning";
 import { formulaRuntimeSync } from "./formula/engine";
 import {
   computedCopyOf,
@@ -23,6 +29,7 @@ import {
   withComputedCells,
 } from "./formula/compute";
 import {
+  LIMIT_TARGET_AMBIGUOUS,
   LIMIT_TARGET_GONE,
   LIMIT_TARGET_PENDING,
   limitOutcome,
@@ -33,7 +40,7 @@ import {
 import {
   sameViewCollections,
   viewCellOf,
-  viewTargetRowOf,
+  viewTargetMatch,
   type ViewRunCollection,
   type ViewRunField,
 } from "./view/evaluate";
@@ -157,41 +164,89 @@ export function limitReaderOf(
   schema: readonly ViewRunField[],
   targets: LimitTargets,
 ): (row: unknown, value: ViewRunField) => LimitReading | undefined {
+  const sources = schema as readonly FieldMeaningSource[];
   return (row, valueField) => {
     const limit = valueField.limit;
     if (!limit) return undefined;
-    const cellOf = (
+    // (ADR-347 Decision 6 — each step read gives its unit too: the unit of the field it was read
+    //  from on the row it was read from. A number written in the declaration has none of its own —
+    //  it is in the value's unit.)
+    const stepOf = (
       at: CatalogLimitValue | undefined,
       from: unknown,
-    ): LimitCell => {
-      if (at === undefined) return undefined;
-      if (typeof at === "number") return at;
+    ): { cell: LimitCell; unit?: string | null } => {
+      if (at === undefined) return { cell: undefined };
+      if (typeof at === "number") return { cell: at };
       const first = schema.find((field) => field.id === fieldId(at[0]!));
-      if (!first) return undefined;
-      if (at.length === 1) return viewCellOf(from, first);
+      if (!first) return { cell: undefined };
+      if (at.length === 1)
+        return {
+          cell: viewCellOf(from, first),
+          unit: rowUnitOf(fieldUnitSource(first, sources), from),
+        };
       const reference = fieldReferenceOf(first);
       const key = viewCellOf(from, first);
-      if (!reference) return undefined;
+      if (!reference) return { cell: undefined };
       if (key === undefined || key === null || key === "")
-        return LIMIT_TARGET_GONE;
+        return { cell: LIMIT_TARGET_GONE };
       const target = targets(reference.collectionId);
       // (ADR-343 Decision 8 — a target not here yet: the cell is pending, not an absent step. A target
       //  that came in part gives the rows it has; a key in none of them is not 「gone」, but its value
       //  cannot be read either — 「unknown」.)
-      if (!target || target.loaded === false) return LIMIT_TARGET_PENDING;
-      const rowOf = viewTargetRowOf(target, reference.keyField);
-      if (!rowOf) return LIMIT_TARGET_GONE;
-      const found = rowOf(key);
-      if (found === undefined) return LIMIT_TARGET_GONE;
+      if (!target || target.loaded === false)
+        return { cell: LIMIT_TARGET_PENDING };
+      const matchOf = viewTargetMatch(target, reference.keyField);
+      if (!matchOf) return { cell: LIMIT_TARGET_GONE };
+      const found = matchOf(key);
+      // (ADR-347 Decision 2 — a key more than one target row holds: none of them is the limit's.)
+      if (found.kind === "ambiguous") return { cell: LIMIT_TARGET_AMBIGUOUS };
+      if (found.kind !== "row") return { cell: LIMIT_TARGET_GONE };
       const read = target.schema.find((field) => field.id === fieldId(at[1]!));
-      return read ? viewCellOf(found, read) : LIMIT_TARGET_GONE;
+      if (!read) return { cell: LIMIT_TARGET_GONE };
+      return {
+        cell: viewCellOf(found.row, read),
+        unit: rowUnitOf(
+          fieldUnitSource(read, target.schema as readonly FieldMeaningSource[]),
+          found.row,
+        ),
+      };
     };
+    const max = stepOf(limit.max, row);
+    const min = stepOf(limit.min, row);
+    const warn = stepOf(limit.warn?.at, row);
+    const action = stepOf(limit.action?.at, row);
+    // (A percent step is a ratio of the span — it has no unit. A step this row leaves empty compares
+    //  nothing: no floor is 0, no step is none, whatever unit its field declares.)
+    const compared = [
+      max,
+      min,
+      ...(limit.warn?.as === "percent" ? [] : [warn]),
+      ...(limit.action?.as === "percent" ? [] : [action]),
+    ].filter(
+      (step) =>
+        step.cell !== undefined && step.cell !== null && step.cell !== "",
+    );
+    const valueUnit = rowUnitOf(fieldUnitSource(valueField, sources), row);
+    let unitMismatch: readonly [string, string] | undefined;
+    if (valueUnit !== undefined)
+      for (const step of compared) {
+        if (step.unit === undefined) continue;
+        if (
+          valueUnit === null ||
+          step.unit === null ||
+          !sameUnit(valueUnit, step.unit)
+        ) {
+          unitMismatch = [valueUnit ?? "", step.unit ?? ""];
+          break;
+        }
+      }
     const reading = {
       value: viewCellOf(row, valueField),
-      max: cellOf(limit.max, row),
-      min: cellOf(limit.min, row),
-      warn: cellOf(limit.warn?.at, row),
-      action: cellOf(limit.action?.at, row),
+      max: max.cell,
+      min: min.cell,
+      warn: warn.cell,
+      action: action.cell,
+      ...(unitMismatch ? { unitMismatch } : {}),
     };
     const outcome = limitOutcome(reading, {
       ...(limit.direction ? { direction: limit.direction } : {}),

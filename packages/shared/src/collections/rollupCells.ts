@@ -32,6 +32,7 @@ import {
   viewCellOf,
   type ViewRunCollection,
   type ViewRunField,
+  viewTargetMatch,
 } from "./view/evaluate";
 
 export type RollupTargets = (
@@ -152,9 +153,19 @@ const cache = new WeakMap<
     schema: readonly ViewRunField[];
     children: readonly (ViewRunCollection | undefined)[];
     clock: string;
+    parents: readonly unknown[];
     rows: readonly unknown[];
   }
 >();
+
+/**
+ * ADR-347 Decision 2 — cells left empty because the parent's key more than one of its collection's
+ * rows holds: the children are no one parent's (not every such parent's).
+ */
+const ambiguousCounts = new WeakMap<readonly unknown[], number>();
+export function rollupAmbiguousCells(rows: readonly unknown[]): number {
+  return ambiguousCounts.get(rows) ?? 0;
+}
 
 /** Excluded choice values across the displayed collection's min/max cells. */
 const outsideCounts = new WeakMap<readonly unknown[], number>();
@@ -183,7 +194,17 @@ export function withRollupCells(
   rows: readonly unknown[],
   schema: readonly ViewRunField[],
   targets: RollupTargets,
-  clock: { now?: number; timeZone?: string; serverFirst?: boolean } = {},
+  clock: {
+    now?: number;
+    timeZone?: string;
+    serverFirst?: boolean;
+    /**
+     * ADR-347 Decision 2 — the collection's received rows, where a parent's key is judged one row's
+     * or more (rows that arrive apart — a server's pinned · grouped rows — have no siblings in
+     * `rows`). Default `rows` (its own rows, whole).
+     */
+    parents?: readonly unknown[];
+  } = {},
 ): readonly unknown[] {
   const fields = schema.filter((field) => field.rollup);
   if (!fields.length) return rows;
@@ -194,20 +215,38 @@ export function withRollupCells(
   const key = `${reads ? `@${now}` : ""}${clock.serverFirst ? "|server" : ""}${formulaEngineSync() ? "|engine" : ""}`;
   const held = cache.get(rows);
   const children = plans.map((plan) => plan.child);
+  const parents = clock.parents ?? rows;
   if (
     held &&
     held.schema === schema &&
     held.clock === key &&
+    held.parents === parents &&
     sameViewCollections(held.children, children)
   )
     return held.rows;
+  // (ADR-347 — the one rule: a parent key more than one row holds gathers no child for any of them.
+  //  The rows judged are the collection's received rows, whatever a view shows of them.)
+  const parentMatches = plans.map((plan) =>
+    plan.parentKey
+      ? viewTargetMatch({ rows: parents, schema }, plan.parentKey.id)
+      : undefined,
+  );
   const timeZone = resolveScheduleTimeZone(clock.timeZone);
   let outside = 0;
   let refused = 0;
-  const cellOf = (plan: RollupPlan, row: unknown): unknown => {
+  let ambiguous = 0;
+  const cellOf = (
+    plan: RollupPlan,
+    row: unknown,
+    parentMatch: ReturnType<typeof viewTargetMatch>,
+  ): unknown => {
     if (plan.blank || !plan.child || !plan.ref || !plan.parentKey)
       return undefined;
     const parent = viewCellOf(row, plan.parentKey);
+    if (parentMatch?.(parent).kind === "ambiguous") {
+      ambiguous += 1;
+      return undefined;
+    }
     let bucket: readonly unknown[] =
       parent === undefined || parent === null || parent === ""
         ? []
@@ -257,18 +296,19 @@ export function withRollupCells(
     const next: Record<string, unknown> = {
       ...(row as Record<string, unknown>),
     };
-    for (const plan of plans) {
+    plans.forEach((plan, index) => {
       const given = (row as Record<string, unknown>)[plan.field.key];
       next[plan.field.key] =
         clock.serverFirst && given !== undefined
           ? given
-          : (cellOf(plan, row) ?? null);
-    }
+          : (cellOf(plan, row, parentMatches[index]) ?? null);
+    });
     return computedCopyOf(row, next);
   });
   if (outside) outsideCounts.set(out, outside);
   if (refused) refusedCounts.set(out, refused);
-  cache.set(rows, { schema, children, clock: key, rows: out });
+  if (ambiguous) ambiguousCounts.set(out, ambiguous);
+  cache.set(rows, { schema, children, clock: key, parents, rows: out });
   return out;
 }
 

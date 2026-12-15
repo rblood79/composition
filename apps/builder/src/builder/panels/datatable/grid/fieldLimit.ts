@@ -15,6 +15,8 @@ import { CATALOG_ROLLUP_FNS } from "../../../../../../../packages/shared/src/cat
 import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
 import {
   fieldAggregateRefusal,
+  fieldUnitSource,
+  sameUnit,
   type FieldMeaningSource,
 } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 import { limitLevelOptions } from "../../../../../../../packages/shared/src/collections/limitLevel";
@@ -28,6 +30,13 @@ export interface LimitPathOption {
   readonly path: string[];
   /** Field names as the author sees them (`model › life`). */
   readonly steps: readonly string[];
+  /** ADR-347 Decision 6 — the field's fixed unit (shown beside it); absent = paired or none. */
+  readonly fixedUnit?: string;
+  /**
+   * ADR-347 사용자 결정 6 — a fixed unit other than the value's fixed unit: not offered (the
+   * document check refuses it), shown with the reason.
+   */
+  readonly unitConflict?: true;
 }
 
 export const limitPathKey = (path: readonly string[]) => path.join("|");
@@ -47,15 +56,41 @@ export function limitPathOptions(
   self: DataField,
 ): LimitPathOption[] {
   const out: LimitPathOption[] = [];
+  const own = fieldUnitSource(
+    self as FieldMeaningSource,
+    table.schema as readonly FieldMeaningSource[],
+  );
+  // (The same unit rule as the document check and the row verdict — `fieldUnitSource` · `sameUnit`.)
+  const unitOf = (field: DataField, schema: readonly DataField[]) => {
+    const source = fieldUnitSource(
+      field as FieldMeaningSource,
+      schema as readonly FieldMeaningSource[],
+    );
+    if (source.kind !== "fixed") return {};
+    return {
+      fixedUnit: source.unit,
+      ...(own.kind === "fixed" && !sameUnit(own.unit, source.unit)
+        ? { unitConflict: true as const }
+        : {}),
+    };
+  };
   for (const field of table.schema) {
     if (field.id && field.id !== self.id && readable(field))
-      out.push({ path: [field.id], steps: [field.key] });
+      out.push({
+        path: [field.id],
+        steps: [field.key],
+        ...unitOf(field, table.schema),
+      });
     const reference = fieldReferenceOf(field);
     if (!field.id || !reference) continue;
     const target = tables.get(reference.collectionId);
     for (const item of target?.schema ?? [])
       if (readable(item) && !item.rollup)
-        out.push({ path: [field.id, item.id!], steps: [field.key, item.key] });
+        out.push({
+          path: [field.id, item.id!],
+          steps: [field.key, item.key],
+          ...unitOf(item, target!.schema),
+        });
   }
   return out;
 }

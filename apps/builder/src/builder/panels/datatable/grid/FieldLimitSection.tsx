@@ -43,6 +43,7 @@ function LimitValueInput({
   options,
   allowField = true,
   onChange,
+  dt,
 }: {
   label: string;
   value: CatalogLimitValue | undefined;
@@ -52,10 +53,19 @@ function LimitValueInput({
   dt: Dt;
 }) {
   const isPath = Array.isArray(value);
+  // (ADR-347 사용자 결정 6 — a field in another fixed unit is not offered; one already chosen stays
+  //  shown with the reason, its row verdict 「unknown」 meanwhile.)
+  const chosen = isPath ? limitPathKey(value) : undefined;
+  const offered = options.filter(
+    (option) => !option.unitConflict || limitPathKey(option.path) === chosen,
+  );
+  const refused = options.filter((option) => option.unitConflict);
+  const named = (option: LimitPathOption) =>
+    `${option.steps.join(" › ")}${option.fixedUnit ? ` (${option.fixedUnit})` : ""}`;
   return (
     <>
       <div className="fieldset-row" data-wide>
-        {isPath || (allowField && options.length) ? (
+        {isPath || (allowField && offered.length) ? (
           <PropertySelect
             label={label}
             value={isPath ? limitPathKey(value) : "number"}
@@ -63,11 +73,22 @@ function LimitValueInput({
             translateOptions={false}
             options={[
               { value: "number", label: "#" },
-              ...options.map((option) => ({
+              ...offered.map((option) => ({
                 value: limitPathKey(option.path),
-                label: option.steps.join(" › "),
+                label: named(option),
               })),
             ]}
+            {...(refused.length
+              ? {
+                  afterControl: (
+                    <span slot="description">
+                      {dt("limit.unitRefused", {
+                        fields: refused.map(named).join(", "),
+                      })}
+                    </span>
+                  ),
+                }
+              : {})}
             onChange={(key) => {
               if (key === "number") onChange(0);
               else

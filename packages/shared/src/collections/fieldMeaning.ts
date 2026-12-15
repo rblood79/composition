@@ -353,6 +353,128 @@ export function unitStateOf(
   return UNKNOWN_UNIT;
 }
 
+// ── unit source · unit equality (ADR-347 Decision 5 · 사용자 결정 3) ─────────
+
+/**
+ * The symbols of the Intl unit ids (ECMA-402 sanctioned units) — kept here, never read from the run
+ * environment's `Intl.NumberFormat`: CLDR versions give other symbols (`hour` → `hr`), and the
+ * Builder's check, the Preview's row verdict and the exported code must say the same (사용자 결정 3 —
+ * `hour` = `h`). A compound `<a>-per-<b>` is `<a>/<b>`; an id not here equals only itself.
+ */
+export const INTL_UNIT_SYMBOLS: Readonly<Record<string, string>> = {
+  acre: "ac",
+  bit: "bit",
+  byte: "B",
+  celsius: "°C",
+  centimeter: "cm",
+  day: "d",
+  degree: "°",
+  fahrenheit: "°F",
+  "fluid-ounce": "fl oz",
+  foot: "ft",
+  gallon: "gal",
+  gigabit: "Gb",
+  gigabyte: "GB",
+  gram: "g",
+  hectare: "ha",
+  hour: "h",
+  inch: "in",
+  kelvin: "K",
+  kilobit: "kb",
+  kilobyte: "kB",
+  kilogram: "kg",
+  kilometer: "km",
+  liter: "L",
+  megabit: "Mb",
+  megabyte: "MB",
+  meter: "m",
+  microsecond: "μs",
+  mile: "mi",
+  "mile-scandinavian": "mil",
+  milliliter: "mL",
+  millimeter: "mm",
+  millisecond: "ms",
+  minute: "min",
+  month: "mo",
+  nanosecond: "ns",
+  ounce: "oz",
+  percent: "%",
+  petabyte: "PB",
+  pound: "lb",
+  second: "s",
+  stone: "st",
+  terabit: "Tb",
+  terabyte: "TB",
+  week: "wk",
+  yard: "yd",
+  year: "yr",
+};
+
+/** An Intl unit id's symbol by the fixed table (a compound by its parts; an unknown id as it is). */
+export function intlUnitSymbol(id: string): string {
+  const parts = id.split("-per-");
+  if (parts.length === 2 && parts.every((part) => part in INTL_UNIT_SYMBOLS))
+    return `${INTL_UNIT_SYMBOLS[parts[0]!]}/${INTL_UNIT_SYMBOLS[parts[1]!]}`;
+  return INTL_UNIT_SYMBOLS[id] ?? id;
+}
+
+/**
+ * ADR-347 Decision 5 — where a field's unit comes from: `fixed` (one text — `unit.text`, or the
+ * `numberFormat` Intl unit by the fixed table), `paired` (the same row's unit field), `none` (no
+ * declaration). The written declaration comes first, a derived field's too (a computed · rollup ·
+ * limit-part field may declare its unit); a derived result's unit is never inferred from its inputs.
+ */
+export type FieldUnitSource =
+  | { readonly kind: "fixed"; readonly unit: string }
+  | { readonly kind: "paired"; readonly field: FieldMeaningSource }
+  | { readonly kind: "none" };
+
+const NO_UNIT: FieldUnitSource = { kind: "none" };
+
+export function fieldUnitSource(
+  field: FieldMeaningSource | undefined,
+  fields: readonly FieldMeaningSource[],
+): FieldUnitSource {
+  if (!field || field.type !== "number") return NO_UNIT;
+  const unit = field.unit;
+  if (unit && "text" in unit) {
+    const text = unit.text.trim();
+    return text ? { kind: "fixed", unit: text } : NO_UNIT;
+  }
+  if (unit && "fieldId" in unit) {
+    const paired = fields.find((item) => item.id === unit.fieldId);
+    return paired ? { kind: "paired", field: paired } : NO_UNIT;
+  }
+  const format = field.numberFormat;
+  if (format?.style === "unit" && format.unit)
+    return { kind: "fixed", unit: intlUnitSymbol(format.unit) };
+  return NO_UNIT;
+}
+
+/**
+ * 사용자 결정 3 — two units are one when their texts are the same after trimming (case kept: `mg` ≠
+ * `Mg`). No conversion (HC2): `kg` and `g` are two units.
+ */
+export const sameUnit = (a: string, b: string): boolean =>
+  a.trim() === b.trim();
+
+/**
+ * The unit a row's value is in by its source: the fixed text, the row's unit cell (`null` = empty),
+ * or `undefined` when the field declares none (사용자 결정 4 — no check then).
+ */
+export function rowUnitOf(
+  source: FieldUnitSource,
+  row: unknown,
+): string | null | undefined {
+  if (source.kind === "none") return undefined;
+  if (source.kind === "fixed") return source.unit;
+  const value =
+    row && typeof row === "object"
+      ? (row as Record<string, unknown>)[source.field.key]
+      : undefined;
+  return isBlank(value) ? null : String(value).trim();
+}
+
 /**
  * A server group's unit state from its companion aggregates (`unitStates` — `unitCount` · `unitMin`
  * · `unitValues`, and the group's row count of the same range): `single` only when one unit is

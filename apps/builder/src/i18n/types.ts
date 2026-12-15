@@ -269,6 +269,8 @@ export interface TranslationKeys {
     itemKeyTaken: string;
     limitNotAboveFloor: string;
     limitPathInvalid: string;
+    limitUnitMismatch: string;
+    referenceKeyField: string;
     limitInvalid: string;
     rollupLimitFn: string;
     derivedCycle: string;

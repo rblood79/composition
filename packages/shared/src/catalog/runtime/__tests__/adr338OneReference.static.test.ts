@@ -15,9 +15,9 @@ const STORED: readonly string[] = [
   "packages/shared/src/collections/fieldReference.ts",
   // The document's check of the stored value.
   "packages/shared/src/catalog/document/validation.ts",
-  // The column editor · its value input (they write it) and the grid (a stored reference's label).
+  // The column editor (it writes it) and the grid (a stored reference's label). The value input
+  // reads it through the function (ADR-347).
   "apps/builder/src/builder/panels/datatable/grid/ColumnEditorPopover.tsx",
-  "apps/builder/src/builder/panels/datatable/grid/FieldValueInput.tsx",
   "apps/builder/src/builder/panels/datatable/grid/DataGrid.components.tsx",
   // The stored value carried on as it is.
   "apps/builder/src/builder/catalogRuntime/codeView.ts",

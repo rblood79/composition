@@ -2859,7 +2859,15 @@ export class CatalogCompositionRoot {
             this.stateSource,
           );
           if (key !== undefined)
-            return rows({ ...binding, key }, kind, ownerId);
+            return rows(
+              {
+                ...binding,
+                key,
+                keyTemplate: binding.keyTemplate ?? binding.key,
+              },
+              kind,
+              ownerId,
+            );
           const { key: _template, ...every } = binding;
           return rows(every, kind, ownerId)?.slice(0, 1);
         },

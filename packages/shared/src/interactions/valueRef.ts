@@ -16,6 +16,10 @@
  *
  * Anything else is itself (a literal). A path reads into an object; on a list it reads each item.
  */
+import {
+  viewMatchedRow,
+  type ViewTargetMatch,
+} from "../collections/view/evaluate";
 export type RuleValueRef =
   | { from: "event"; arg: string; path: readonly string[] }
   | { from: "item"; arg: string; path: readonly string[] }
@@ -76,12 +80,14 @@ export const itemRefIsSingle = (arg: string, singleSelection: boolean) =>
 
 export interface RuleItemReferences {
   /**
-   * The row a reference field's value points at (undefined = none). `over` = the target's value
-   * stands over the item's own flat one (a 「Page」 field). Undefined = not a reference field.
+   * What a reference field's value finds among the target's rows (ADR-347 — the one rule,
+   * `viewTargetMatch`). `over` = the target's value stands over the item's own flat one (a 「Page」
+   * field). Undefined = not a reference field.
    */
   targetOf(
     field: string,
-  ): { over: boolean; rowOf: (value: unknown) => unknown } | undefined;
+  ):
+    { over: boolean; matchOf: (value: unknown) => ViewTargetMatch } | undefined;
   /** The field holding an item's child items (they are rows of the same collection). */
   readonly childrenKey?: string;
 }
@@ -144,8 +150,12 @@ function readItemPath(
   const reference = references.targetOf(segment!);
   const flat = path.join(".");
   if (flat in record && !reference?.over) return record[flat];
-  if (reference && (value === null || typeof value !== "object"))
-    return readPath(reference.rowOf(value), rest);
+  if (reference && (value === null || typeof value !== "object")) {
+    const match = reference.matchOf(value);
+    // (ADR-347 Decision 2 — a key more than one target row holds: the Do stops with the reason.)
+    if (match.kind === "ambiguous") throw new AmbiguousItemKey(String(value));
+    return readPath(viewMatchedRow(match), rest);
+  }
   return segment === references.childrenKey
     ? readItemPath(value, rest, references)
     : readPath(value, rest);
@@ -198,10 +208,23 @@ export function resolveRuleValue(
   const picked = itemRefIsSingle(ref.arg, env?.singleSelection ?? false)
     ? (items[0] ?? null)
     : items;
-  return {
-    ok: true,
-    value: env?.itemReferences
-      ? readItemPath(picked, ref.path, env.itemReferences)
-      : readPath(picked, ref.path),
-  };
+  if (!env?.itemReferences)
+    return { ok: true, value: readPath(picked, ref.path) };
+  try {
+    return {
+      ok: true,
+      value: readItemPath(picked, ref.path, env.itemReferences),
+    };
+  } catch (error) {
+    if (!(error instanceof AmbiguousItemKey)) throw error;
+    // (The Cascader's refusal has the same shape — 「여러 항목이 가진 key」.)
+    return { ok: false, reason: `여러 행이 가진 key: ${error.key}` };
+  }
+}
+
+/** ADR-347 — an item path past a reference whose value more than one target row holds. */
+class AmbiguousItemKey extends Error {
+  constructor(readonly key: string) {
+    super(`ambiguous reference key: ${key}`);
+  }
 }

@@ -28,6 +28,7 @@ import {
   fieldAggregateRefusal,
   fieldOptionsOf,
   unitFieldOf,
+  fieldUnitSource,
   type FieldMeaningSource,
 } from "../collections/fieldMeaning";
 import { fieldOptionLabelText } from "../catalog/document/fieldMeaningValues";
@@ -576,6 +577,8 @@ class Generator {
   private readonly nodeIds = new Set<string>();
   private readonly variables = new Map<string, VariableCode>();
   private readonly rowSources = new Map<string, CollectionCode>();
+  /** ADR-347 — the derived blocks whose rollups read the collection's rows (`derived(item, f, all)`). */
+  private readonly derivedReadsRows = new Set<string>();
   private readonly views = new Map<string, ViewCode>();
   private readonly served = new Map<string, ServedView>();
   /** Collections several different views read — none goes in the request (`MULTI_VIEW`). */
@@ -1440,7 +1443,9 @@ class Generator {
       const computed = (rows: string) => {
         // (reference → rollup · limit → formula, as the Builder reads a row.)
         let mapped = derivedFields
-          ? `${rows}.map(item => derived(item, ${derivedFields}))`
+          ? this.derivedReadsRows.has(derivedFields)
+            ? `${rows}.map((item, _, all) => derived(item, ${derivedFields}, all))`
+            : `${rows}.map(item => derived(item, ${derivedFields}))`
           : rows;
         if (fields) mapped = `${mapped}.map(item => computed(item, ${fields}))`;
         return mapped;
@@ -2211,7 +2216,10 @@ class Generator {
     return keys.join(".");
   }
 
-  /** A field path read from `item` (a reference path → `rows.find(…)?.field`). */
+  /**
+   * A field path read from `item` (a reference path → `targetRow(rows, key, value)?.field` — ADR-347:
+   * the one row holding that key, none when more than one does — the run's rule).
+   */
   private fieldRead(
     collectionId: string,
     path: readonly string[],
@@ -2243,7 +2251,8 @@ class Generator {
           );
         }
         const rows = this.rowsOf(target);
-        read = `${rows}.find(row => ${member("row", this.doc.fieldKey(target, reference.keyField))} === ${read})?`;
+        this.import(CODE_VIEW_HELPERS_MODULE, "targetRow");
+        read = `targetRow(${rows}, ${literal(this.doc.fieldKey(target, reference.keyField))}, ${read})?`;
         current = target;
       }
     });
@@ -2602,19 +2611,88 @@ class Generator {
     collectionId: string,
     limit: CatalogFieldLimit,
     row: string,
+    valueField?: CodeViewCollection["schema"][number],
   ): string {
     const value = (cell: unknown) =>
       this.limitValueCode(collectionId, cell, row);
     const step = (item: CatalogFieldLimit["warn"]) =>
       `{at: ${value(item!.at)}${item!.as === "percent" ? ", as: 'percent'" : ""}}`;
+    const units =
+      valueField && this.limitUnitsCode(collectionId, limit, row, valueField);
     const parts = [
       `max: ${value(limit.max)}`,
       limit.min !== undefined ? `min: ${value(limit.min)}` : undefined,
       limit.warn ? `warn: ${step(limit.warn)}` : undefined,
       limit.action ? `action: ${step(limit.action)}` : undefined,
       limit.direction === "down" ? "direction: 'down'" : undefined,
+      units,
     ].filter(Boolean);
     return `{${parts.join(", ")}}`;
+  }
+
+  /**
+   * ADR-347 Decision 6 — the units a limit compares (`units: {value, max, …}`): a fixed unit as text,
+   * a paired one as the row's unit cell (through the reference for a target's field). Undefined =
+   * the value declares no unit, or no compared step does (사용자 결정 4 — nothing to compare).
+   */
+  private limitUnitsCode(
+    collectionId: string,
+    limit: CatalogFieldLimit,
+    row: string,
+    valueField: CodeViewCollection["schema"][number],
+  ): string | undefined {
+    const schema = this.schemaOf(collectionId) as readonly FieldMeaningSource[];
+    const of = (
+      source: ReturnType<typeof fieldUnitSource>,
+      read: (fieldId: string) => string,
+    ) =>
+      source.kind === "fixed"
+        ? literal(source.unit)
+        : source.kind === "paired" && source.field.id
+          ? read(source.field.id)
+          : undefined;
+    const own = of(
+      fieldUnitSource(valueField as FieldMeaningSource, schema),
+      (id) => this.fieldRead(collectionId, [id], row),
+    );
+    if (!own) return undefined;
+    const stepUnit = (at: unknown): string | undefined => {
+      if (!Array.isArray(at)) return undefined;
+      const path = at.map((id: string) => id.replace(/^data:field:/, ""));
+      const first = schema.find((item) => item.id === path[0]);
+      if (path.length === 1)
+        return of(fieldUnitSource(first, schema), (id) =>
+          this.fieldRead(collectionId, [id], row),
+        );
+      const reference = fieldReferenceOf(first);
+      if (!reference) return undefined;
+      const targetId = `${COLLECTION}${reference.collectionId}`;
+      const targetSchema = this.schemaOf(
+        targetId,
+      ) as readonly FieldMeaningSource[];
+      return of(
+        fieldUnitSource(
+          targetSchema.find((item) => item.id === path[1]),
+          targetSchema,
+        ),
+        (id) => this.fieldRead(collectionId, [path[0]!, id], row),
+      );
+    };
+    const steps: [string, string | undefined][] = [
+      ["max", stepUnit(limit.max)],
+      ["min", stepUnit(limit.min)],
+      [
+        "warn",
+        limit.warn?.as === "percent" ? undefined : stepUnit(limit.warn?.at),
+      ],
+      [
+        "action",
+        limit.action?.as === "percent" ? undefined : stepUnit(limit.action?.at),
+      ],
+    ];
+    const compared = steps.filter(([, unit]) => unit !== undefined);
+    if (!compared.length) return undefined;
+    return `units: {value: ${own}, ${compared.map(([name, unit]) => `${name}: ${unit}`).join(", ")}}`;
   }
 
   /** A Meter · ProgressBar whose `value` is a field with a limit: its bounds (and colour) from the limit. */
@@ -2631,7 +2709,7 @@ class Generator {
     const row = frame.row ?? "item";
     const helper = type === "Meter" ? "meterLimit" : "progressLimit";
     this.import(CODE_VIEW_HELPERS_MODULE, helper);
-    return `{...${helper}(${member(row, field.key)}, ${this.limitCode(frame.collectionId, field.limit, row)})}`;
+    return `{...${helper}(${member(row, field.key)}, ${this.limitCode(frame.collectionId, field.limit, row, field)})}`;
   }
 
   /** The rows a rollup gathers, as the code holds them. */
@@ -2730,9 +2808,14 @@ class Generator {
       unitField ? "rows" : gathered,
       input,
     );
-    if (!unitField || !fold) return fold;
+    if (!fold) return fold;
+    // (ADR-347 Decision 2 — a parent key more than one of its collection's rows holds gathers no
+    //  child: the run's rule, `keyHeldOnce`.)
+    this.import(CODE_VIEW_HELPERS_MODULE, "keyHeldOnce");
+    const once = `keyHeldOnce(all, ${literal(this.doc.fieldKey(collectionId, reference.keyField))}, ${parentKey})`;
+    if (!unitField) return `${once} ? ${fold} : null`;
     const unit = member("child", unitField.key);
-    return `(rows => (units => units.size === 1 && !units.has('') ? ${fold} : null)(new Set(rows.filter(child => (${input} ?? '') !== '').map(child => ${unit} ?? ''))))(${gathered})`;
+    return `${once} ? (rows => (units => units.size === 1 && !units.has('') ? ${fold} : null)(new Set(rows.filter(child => (${input} ?? '') !== '').map(child => ${unit} ?? ''))))(${gathered}) : null`;
   }
 
   /** A rollup's fold over its gathered rows (`rows` — the rows expression). */
@@ -2810,6 +2893,7 @@ class Generator {
     //  a limit part sees the rollups before it; a formula value a limit reads is computed first.)
     const rollups: string[] = [];
     const parts: string[] = [];
+    let readingRows = false;
     const formulaKeys = new Set(schema.filter(hasFormula).map((f) => f.key));
     for (const field of schema) {
       let expression: string | undefined;
@@ -2824,18 +2908,23 @@ class Generator {
             fields && formulaKeys.has(value.key)
               ? `computed(item, ${fields})`
               : "item";
-          expression = `limitOf(${member(row, value.key)}, ${this.limitCode(code.id, value.limit, "item")}).${field.limitPart.part}`;
+          expression = `limitOf(${member(row, value.key)}, ${this.limitCode(code.id, value.limit, "item", value)}).${field.limitPart.part}`;
         }
       }
+      // (ADR-347 — a rollup reads the collection's rows (`all`): its key must be one row's. A refused
+      //  fold is `null` — it reads nothing.)
+      const readsRows = !!field.rollup && expression !== "null";
       if (expression)
         (field.rollup ? rollups : parts).push(
-          `${property(field.key)}: item => ${expression},`,
+          `${property(field.key)}: ${readsRows ? "(item, all)" : "item"} => ${expression},`,
         );
+      if (readsRows) readingRows = true;
     }
     const lines = [...rollups, ...parts];
     if (!lines.length) return undefined;
     this.import(CODE_VIEW_HELPERS_MODULE, "derived");
     const name = `${code.name}Derived`;
+    if (readingRows) this.derivedReadsRows.add(name);
     const from = out.length;
     out.line(`let ${name} = {`);
     out.in();

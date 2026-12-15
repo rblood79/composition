@@ -618,6 +618,9 @@ export const CollectionBinding = memo(function CollectionBinding({
         : {
             pages: 0,
             targets: 0,
+            ambiguous: 0,
+            ambiguousKeys: [],
+            ambiguousRollups: 0,
             options: 0,
             excludedOptions: 0,
             refusedRollups: 0,
@@ -803,6 +806,29 @@ export const CollectionBinding = memo(function CollectionBinding({
           <div className="binding-empty" role="status">
             {t("datatable.targetMissingRows", {
               count: String(missing.targets),
+            })}
+          </div>
+        )}
+        {/* ADR-347 Decision 4 — the keys more than one target row holds: the rows' values are empty. */}
+        {selectedCollectionId && missing.ambiguous > 0 && (
+          <div className="binding-empty" role="status">
+            {t("datatable.targetAmbiguousRows", {
+              count: String(missing.ambiguous),
+              keys: missing.ambiguousKeys
+                .map((at) =>
+                  t("datatable.targetAmbiguousKey", {
+                    key: at.key,
+                    rows: String(at.rows),
+                  }),
+                )
+                .join(" · "),
+            })}
+          </div>
+        )}
+        {selectedCollectionId && missing.ambiguousRollups > 0 && (
+          <div className="binding-empty" role="status">
+            {t("datatable.rollupAmbiguousCells", {
+              count: String(missing.ambiguousRollups),
             })}
           </div>
         )}

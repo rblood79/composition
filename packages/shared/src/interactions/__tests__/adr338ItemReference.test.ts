@@ -10,9 +10,20 @@ const references: RuleItemReferences = {
   childrenKey: "kids",
   targetOf: (field) =>
     field === "team"
-      ? { over: false, rowOf: (value) => (value === "a" ? TEAM : undefined) }
+      ? {
+          over: false,
+          matchOf: (value) =>
+            value === "a"
+              ? { kind: "row", row: TEAM }
+              : value === "twin"
+                ? { kind: "ambiguous", rows: 2 }
+                : { kind: "missing" },
+        }
       : field === "page"
-        ? { over: true, rowOf: () => ({ name: "Home" }) }
+        ? {
+            over: true,
+            matchOf: () => ({ kind: "row", row: { name: "Home" } }),
+          }
         : undefined,
 };
 const kids = [{ id: "2", team: "a" }, { id: "3" }];
@@ -72,6 +83,20 @@ describe("ADR-338 — `!item` past a reference", () => {
     expect(read("!var.v.team.name", [])).toEqual({
       ok: true,
       value: undefined,
+    });
+  });
+});
+
+describe("ADR-347 Decision 2 — `!item` past a key more than one target row holds", () => {
+  it("stops the Do with the key, not the first row's value", () => {
+    expect(read("!item.key.team.name", [{ id: "1", team: "twin" }])).toEqual({
+      ok: false,
+      reason: "여러 행이 가진 key: twin",
+    });
+    // (The reference's own value is the item's field — no target is read.)
+    expect(read("!item.key.team", [{ id: "1", team: "twin" }])).toEqual({
+      ok: true,
+      value: "twin",
     });
   });
 });

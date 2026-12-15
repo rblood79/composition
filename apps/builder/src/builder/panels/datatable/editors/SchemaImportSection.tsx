@@ -86,7 +86,12 @@ export function SchemaImportSection({
   if (choicesOf !== columns) {
     setChoicesOf(columns);
     setChoices({});
-    setKeyColumn(columns?.columns.find((c) => c.keyCandidate)?.key ?? null);
+    // (ADR-347 Decision 3 — the key our export declared, else the first name-like candidate.)
+    setKeyColumn(
+      columns?.declaredKey ??
+        columns?.columns.find((c) => c.keyCandidate)?.key ??
+        null,
+    );
   }
 
   const draft = useMemo((): SchemaImportDraft | null => {

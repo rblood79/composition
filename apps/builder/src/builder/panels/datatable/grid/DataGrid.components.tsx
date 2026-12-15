@@ -1869,15 +1869,22 @@ function PageCellLabel({ id, missing }: { id: string; missing: string }) {
   );
 }
 
-/** ADR-338 사용자 결정 4 — a reference cell shows its target row's name (its key on hover). */
+/**
+ * ADR-338 사용자 결정 4 — a reference cell shows its target row's name (its key on hover). ADR-347 —
+ * a key more than one target row holds names none of them: 「모호」.
+ */
 function ReferenceCellLabel({
   field,
   id,
   missing,
+  ambiguous,
+  ambiguousTitle,
 }: {
   field: DataField;
   id: string;
   missing: string;
+  ambiguous: string;
+  ambiguousTitle: string;
 }) {
   const name = useDataStore(
     (state) => referenceNameOf(state.collections, field, id).name,
@@ -1885,7 +1892,14 @@ function ReferenceCellLabel({
   const gone = useDataStore(
     (state) => referenceNameOf(state.collections, field, id).missing,
   );
-  return gone ? (
+  const twins = useDataStore(
+    (state) => referenceNameOf(state.collections, field, id).ambiguous,
+  );
+  return twins ? (
+    <span data-missing="ambiguous" title={ambiguousTitle}>
+      {ambiguous}
+    </span>
+  ) : gone ? (
     <span data-missing="reference" title={id}>
       {missing}
     </span>
@@ -1973,6 +1987,8 @@ const DataGridCell = memo(function DataGridCell({
               field={field}
               id={text}
               missing={hint("targetMissing")}
+              ambiguous={hint("targetAmbiguous")}
+              ambiguousTitle={hint("targetAmbiguousTitle", { key: text })}
             />
           ) : (
             text

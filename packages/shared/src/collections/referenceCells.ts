@@ -17,7 +17,7 @@ import { isPageField, PAGE_FIELD_VALUES } from "./pageField";
 import {
   viewCellOf,
   viewRunSchema,
-  viewTargetRowOf,
+  viewTargetMatch,
   type ViewRunCollection,
   type ViewRunField,
 } from "./view/evaluate";
@@ -166,7 +166,28 @@ export interface ReferenceCells {
   readonly missingPages: number;
   /** The rows kept whose reference finds no target row (their cells are empty). */
   readonly missingTargets: number;
+  /**
+   * ADR-347 Decision 2 — the rows kept whose reference value more than one target row holds (their
+   * cells are empty: the value is attributed to none of them — not to the first).
+   */
+  readonly ambiguousTargets: number;
+  /** The first few such keys (Decision 4 — the panel's one line): target · key · rows holding it. */
+  readonly ambiguousKeys: readonly ReferenceAmbiguousKey[];
 }
+
+/** ADR-347 Decision 4 — a key more than one target row holds. */
+export interface ReferenceAmbiguousKey {
+  readonly collectionId: string;
+  readonly key: string;
+  readonly rows: number;
+}
+/** How many ambiguous keys a reading names (the count stands for the rest). */
+const AMBIGUOUS_KEYS_SHOWN = 5;
+
+/** A value's cells, none (its target row is gone), or the rows that hold it when more than one does. */
+const AMBIGUOUS: unique symbol = Symbol("ambiguous");
+type CellsRead =
+  Record<string, unknown> | { readonly [AMBIGUOUS]: number } | undefined;
 
 const isEmpty = (value: unknown) =>
   value === undefined || value === null || value === "";
@@ -195,13 +216,13 @@ export function withReferenceCells(
   const sources = plan.sources.flatMap((source) => {
     const { reference } = source;
     const target = targets(reference.collectionId);
-    const rowOf = target && viewTargetRowOf(target, reference.keyField);
-    return source.page || (rowOf && target.loaded !== false)
+    const matchOf = target && viewTargetMatch(target, reference.keyField);
+    return source.page || (matchOf && target.loaded !== false)
       ? [
           {
             ...source,
             rows: target?.rows ?? NO_ROWS,
-            rowOf,
+            matchOf,
             partial: target?.partial === true,
           },
         ]
@@ -215,28 +236,40 @@ export function withReferenceCells(
     return before.result;
 
   // (A target row's cells are made once — many rows point at one — under this field's keys.)
-  const readers = sources.map(({ key, page, cells, rowOf, partial }) => {
-    const made = new Map<unknown, Record<string, unknown> | undefined>();
-    return {
-      key,
-      page,
-      partial,
-      cellsOf(value: unknown): Record<string, unknown> | undefined {
-        if (made.has(value)) return made.get(value);
-        const row = rowOf?.(value);
-        const out =
-          row === undefined
-            ? undefined
-            : Object.fromEntries(
-                cells.map((cell) => [cell.key, viewCellOf(row, cell.field)]),
-              );
-        made.set(value, out);
-        return out;
-      },
-    };
-  });
+  // (ADR-347 — a key more than one target row holds gives no cells and is told apart from a gone one.)
+  const readers = sources.map(
+    ({ key, page, cells, matchOf, partial, reference }) => {
+      const made = new Map<unknown, CellsRead>();
+      return {
+        key,
+        page,
+        partial,
+        collectionId: reference.collectionId,
+        cellsOf(value: unknown): CellsRead {
+          if (made.has(value)) return made.get(value);
+          const match = matchOf?.(value);
+          const out: CellsRead =
+            match?.kind === "row"
+              ? Object.fromEntries(
+                  cells.map((cell) => [
+                    cell.key,
+                    viewCellOf(match.row, cell.field),
+                  ]),
+                )
+              : match?.kind === "ambiguous"
+                ? { [AMBIGUOUS]: match.rows }
+                : undefined;
+          made.set(value, out);
+          return out;
+        },
+      };
+    },
+  );
   let missingPages = 0;
   let missingTargets = 0;
+  let ambiguousTargets = 0;
+  const ambiguousKeys: ReferenceAmbiguousKey[] = [];
+  const named = new Set<string>();
   const visit = (list: readonly unknown[]): unknown[] => {
     const out: unknown[] = [];
     for (const row of list) {
@@ -249,10 +282,25 @@ export function withReferenceCells(
       let pageCells: Record<string, unknown> | undefined;
       let gonePage = false;
       let goneTarget = false;
+      let ambiguous = false;
       for (const reader of readers) {
         const value = record[reader.key];
         if (isEmpty(value)) continue;
-        const cells = reader.cellsOf(value);
+        const read = reader.cellsOf(value);
+        if (read && AMBIGUOUS in read) {
+          ambiguous = true;
+          const name = `${reader.collectionId}\u0000${String(value)}`;
+          if (ambiguousKeys.length < AMBIGUOUS_KEYS_SHOWN && !named.has(name)) {
+            named.add(name);
+            ambiguousKeys.push({
+              collectionId: reader.collectionId,
+              key: String(value),
+              rows: read[AMBIGUOUS],
+            });
+          }
+          continue;
+        }
+        const cells = read;
         if (!cells) {
           if (reader.page) {
             gonePage = true;
@@ -268,6 +316,7 @@ export function withReferenceCells(
         continue;
       }
       if (goneTarget) missingTargets += 1;
+      if (ambiguous) ambiguousTargets += 1;
       // (Spreads, not writes key by key: a third of the time on 10,000 rows. The row stands over the
       //  cells — its own value of a name stays, an empty one too — and a page's cells over the row.)
       let copy: Record<string, unknown> | undefined =
@@ -288,7 +337,13 @@ export function withReferenceCells(
     return out;
   };
   const read = visit(rows);
-  const result: ReferenceCells = { rows: read, missingPages, missingTargets };
+  const result: ReferenceCells = {
+    rows: read,
+    missingPages,
+    missingTargets,
+    ambiguousTargets,
+    ambiguousKeys,
+  };
   if (!runs) held.set(rows, (runs = new Map()));
   if (runs.size >= 4) runs.delete(runs.keys().next().value!);
   runs.set(signature, {

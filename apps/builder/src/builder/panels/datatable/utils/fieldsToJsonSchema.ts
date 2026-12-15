@@ -74,10 +74,16 @@ function objectSchema(fields: readonly DataField[]): Json {
   return { properties, ...(required.length ? { required } : {}) };
 }
 
-/** 한 행의 JSON Schema (`$schema` 2020-12 · 제목 = 표 이름 · key 필드 = `x-composition-key`). */
+/**
+ * 한 행의 JSON Schema (`$schema` 2020-12 · 제목 = 표 이름 · key 필드 = `x-composition-key` — 그 필드의
+ * 속성 이름, ADR-347: 가져오기가 같은 이름의 열을 선언 key 로 고른다).
+ */
 export function fieldsToJsonSchema(
   table: Pick<DataTable, "name" | "schema" | "keyField">,
 ): Json {
+  const keyName = table.keyField
+    ? table.schema.find((field) => field.id === table.keyField)?.key
+    : undefined;
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     title: table.name,
@@ -90,6 +96,6 @@ export function fieldsToJsonSchema(
           : field,
       ),
     ),
-    ...(table.keyField ? { "x-composition-key": table.keyField } : {}),
+    ...(keyName ? { "x-composition-key": keyName } : {}),
   };
 }

@@ -62,6 +62,7 @@ import {
 import { catalogChildKind } from "../nesting/nestingRules";
 import { pagesSystemGraphProblem } from "./pagesSystem";
 import { derivedFieldProblem } from "../../collections/derivedField";
+import { fieldReferenceOf } from "../../collections/fieldReference";
 import {
   CATALOG_DATA_DISABLED_TYPES,
   CATALOG_REPEAT_TYPES,
@@ -208,7 +209,8 @@ function validatePagesSystem(
 /**
  * ADR-343 Decision 6 — a rollup field's definition across collections (`derivedFieldProblem`): the
  * other collection exists and is read through a reference to this one, the input rules hold. Checked
- * when a step changes a collection, and only while some collection has a rollup.
+ * when a step changes a collection, and only while some collection has a rollup, a limit or (ADR-347
+ * Decision 3 — the key field a reference finds rows by) a reference.
  */
 function validateDerivedFields(
   root: ProjectEntry,
@@ -230,7 +232,11 @@ function validateDerivedFields(
   if (
     !collections.some((item) =>
       item.schema.some(
-        (field) => field.rollup || field.limit || field.limitPart,
+        (field) =>
+          field.rollup ||
+          field.limit ||
+          field.limitPart ||
+          fieldReferenceOf(field),
       ),
     )
   )

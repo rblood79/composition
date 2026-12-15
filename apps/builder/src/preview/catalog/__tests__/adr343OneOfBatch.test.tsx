@@ -434,3 +434,21 @@ describe("ADR-343 Phase 2 follow-up — one request for the repeated rows", () =
     h.view.unmount();
   });
 });
+
+describe("ADR-347 Decision 2 — a served related list whose item key two rows hold", () => {
+  it("one request for the rows: neither e1 row gets e1's parts (was p1 p2 each); e2's list stands", async () => {
+    const h = await open({ reference: true, engines: ["e1", "e1", "e2"] });
+    expect(h.lists()).toEqual([[], [], ["p3"]]);
+    h.view.unmount();
+  });
+
+  it("a request each (a format that cannot carry the list): the same", async () => {
+    const h = await open({
+      reference: true,
+      engines: ["e1", "e1", "e2"],
+      format: { kind: "suffix", suffixes: { equals: "" } },
+    });
+    expect(h.lists()).toEqual([[], [], ["p3"]]);
+    h.view.unmount();
+  });
+});

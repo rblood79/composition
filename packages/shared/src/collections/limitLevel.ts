@@ -27,8 +27,18 @@ export const LIMIT_TARGET_GONE: unique symbol = Symbol("limit-target-gone");
 export const LIMIT_TARGET_PENDING: unique symbol = Symbol(
   "limit-target-pending",
 );
+/**
+ * ADR-347 Decision 2 — a limit cell read through a reference whose value more than one target row
+ * holds: no row is the limit's (not the first of them). The grade is 「unknown」, as a gone row's.
+ */
+export const LIMIT_TARGET_AMBIGUOUS: unique symbol = Symbol(
+  "limit-target-ambiguous",
+);
 export type LimitCell =
-  unknown | typeof LIMIT_TARGET_GONE | typeof LIMIT_TARGET_PENDING;
+  | unknown
+  | typeof LIMIT_TARGET_GONE
+  | typeof LIMIT_TARGET_PENDING
+  | typeof LIMIT_TARGET_AMBIGUOUS;
 
 export interface LimitReading {
   readonly value: unknown;
@@ -36,6 +46,12 @@ export interface LimitReading {
   readonly min?: LimitCell;
   readonly warn?: LimitCell;
   readonly action?: LimitCell;
+  /**
+   * ADR-347 Decision 6 — the value's unit and a compared step's when they are not one (an empty unit
+   * on either side counts as not one): the grade is 「unknown」. Absent = one unit, or no declared unit
+   * on a side (사용자 결정 4).
+   */
+  readonly unitMismatch?: readonly [string, string];
 }
 export interface LimitShape {
   readonly direction?: "up" | "down";
@@ -47,8 +63,14 @@ export interface LimitOutcome {
   readonly level: CatalogLimitLevel | null;
   readonly remaining: number | null;
   readonly ratio: number | null;
-  /** Why remaining · ratio are empty while the grade is `unknown`. */
-  readonly reason?: "unreadable";
+  /**
+   * Why remaining · ratio are empty while the grade is `unknown`: a cell not readable as a number ·
+   * a target row gone (`unreadable`), a reference key more than one target row holds (`ambiguous` —
+   * ADR-347).
+   */
+  readonly reason?: "unreadable" | "ambiguous" | "unit";
+  /** `unit` — the value's unit, then the step's (`["kg", "L"]` — 「단위가 다름: kg · L」). */
+  readonly units?: readonly [string, string];
 }
 
 const NOTHING: LimitOutcome = { level: null, remaining: null, ratio: null };
@@ -57,6 +79,13 @@ const UNREADABLE: LimitOutcome = {
   remaining: null,
   ratio: null,
   reason: "unreadable",
+};
+
+const AMBIGUOUS: LimitOutcome = {
+  level: "unknown",
+  remaining: null,
+  ratio: null,
+  reason: "ambiguous",
 };
 
 const isBlank = (cell: unknown) =>
@@ -77,11 +106,23 @@ export function limitOutcome(
 ): LimitOutcome {
   const { value, max, min, warn, action } = reading;
   if (isBlank(value)) return NOTHING;
+  // (ADR-347 — a step whose reference key more than one row holds: no row is the limit's.)
+  if ([max, min, warn, action].includes(LIMIT_TARGET_AMBIGUOUS))
+    return AMBIGUOUS;
   // (A ceiling cell that is empty: the part has no limit — nothing; its row gone: unreadable.)
   if (max === LIMIT_TARGET_GONE) return UNREADABLE;
   if (isBlank(max)) return NOTHING;
   const cells = [min, warn, action];
   if (cells.includes(LIMIT_TARGET_GONE)) return UNREADABLE;
+  // (ADR-347 Decision 6 — a value and a step in two units are never compared: no conversion.)
+  if (reading.unitMismatch)
+    return {
+      level: "unknown",
+      remaining: null,
+      ratio: null,
+      reason: "unit",
+      units: reading.unitMismatch,
+    };
   // (A ceiling · a floor not here yet: nothing can be worked out — as a target not loaded always was.)
   if (max === LIMIT_TARGET_PENDING || min === LIMIT_TARGET_PENDING)
     return NOTHING;
