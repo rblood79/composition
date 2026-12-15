@@ -2,11 +2,13 @@
 
 ## Status
 
-Proposed — 2026-12-13
+Accepted — 2026-12-15
 
 > 2026-12-14 [설계 리뷰](reviews/346.md) Round 1의 HIGH 7건·MEDIUM 4건을 반영했다. 폴더 소유권과 가져오기 확정, 창과 비밀의 권한 경계, 배포별 진입점과 검증 기준을 개정했다. Round 2는 설계 수리 검증이며 11건 모두 fixed, pending 0이다. 사용자 결정 8건과 구현 게이트는 남아 있다.
 
 > 2026-12-15 리뷰 h2 (폴더 가져오기 거절 뒤 덮어쓰기)와 h5 (AI 키의 origin 결속 · redirect 차단)는 현재 웹 코드에서도 재현돼 이 ADR 착수와 분리해 먼저 수리했다 ([CHANGELOG](../CHANGELOG.md)). 이 ADR에는 h1 (폴더 소유 루트 · 배타 쓰기), endpoint 비밀의 승인 기록, desktop main 대행, `reopen` 로드 완료 대기가 남는다.
+
+> 2026-12-15 Accepted — 사용자 요청 「Accepted로 올리고 커밋 push 까지만」. 설계 리뷰 Round 2 pending 0 · HIGH 전부 fixed, 사용자 결정 1 (어댑터 → 확장 → Electron) 과 결정 8 (appId 도메인만 열림 — Phase 3 패키징 전) 확정. Phase 0 은 아직 시작하지 않았다.
 
 - 사용자 요청: /create-adr (2026-12-13)
 - 번호: 작성 때는 345 였다. 같은 시기 다른 세션의 [ADR-345](completed/345-design-system-set-d3-values-and-shape.md) (디자인 시스템 한 벌) 가 먼저 main 에 올라 2026-12-14 에 346 으로 옮겼다 — 내용은 그대로이고 코드 인용만 HEAD `7c51b25` 로 다시 맞췄다.
@@ -133,14 +135,19 @@ HIGH 없는 대안 (B) 이 있어 추가 루프는 필요 없다.
 
 **사용자 결정 8건** (execute-adr 가 해당 Phase 에 닿을 때 묻는다)
 
-1. 착수 순서 — 어댑터 → 확장 → Electron (권장) / 어댑터 → Electron → 확장 / 어댑터만 먼저 종결.
+1. 착수 순서 — **확정 (사용자 2026-12-15): 어댑터 → 확장 → Electron.** 대안은 어댑터 → Electron → 확장 · 어댑터만 먼저 종결이었다.
 2. Electron 대상 OS 와 서명 · 공증 — macOS · Windows · Linux 중 어디까지, 인증서로 서명할지 서명 없이 내부 배포만 할지.
 3. Electron 업데이트 방식 — 자동 업데이트 (배포 저장소 필요) / 수동 내려받기.
 4. Chrome 확장 배포 — Web Store 공개 / 비공개 링크 / 압축 해제 로드만.
 5. 확장 host 권한 — endpoint 등록 때 그 origin 만 요청 (권장) / 설치 때 전체 요청.
 6. Electron 새 프로젝트의 기본 저장 위치 — 문서 폴더 아래 고정 (권장) / 만들 때마다 묻기 / 폴더 없이 IndexedDB 만.
 7. 라이선스 토큰 — 세 형태가 같은 토큰 파일을 싣는지, 형태별로 발급하는지 (`apps/builder/public/license` 는 보호 파일).
-8. 고정값 — 앱 이름 · 아이콘 · 확장 ID (manifest `key`) · Electron의 역할별 origin과 Builder 저장 partition. HC3 로 채택 뒤 변경 불가.
+8. 고정값 — 앱 이름 · 아이콘 · 확장 ID (manifest `key`) · Electron의 역할별 origin과 Builder 저장 partition. HC3 로 채택 뒤 변경 불가. **확정 (사용자 2026-12-15)**:
+   - 표시 이름 `composition`. 아이콘 원본 `apps/builder/public/appIcon.svg` (확장 PNG · desktop `.icns`/`.ico` 는 빌드 때 이 SVG 에서 생성).
+   - Electron 프로토콜 `composition` (standard · secure 등록, OS 기본 처리기로는 등록하지 않는다). 역할별 origin `composition://builder` · `composition://preview` · `composition://publish`.
+   - 저장 partition — Builder 만 `persist:composition-builder`, Preview 는 비영속, Publish 는 창마다 비영속. IndexedDB 이름은 기존 `composition` 그대로.
+   - 확장 ID — Phase 2 시작 때 키쌍을 한 번 만들어 공개키를 manifest `key` 로 고정하고 계산된 ID 를 이 항목에 기록한다 (개인키는 저장소 밖).
+   - **열림 — 역방향 도메인 appId** (macOS 번들 ID · Windows 앱 ID): 사용자가 소유한 도메인이 아직 없다. 첫 배포 뒤에는 바꿀 수 없으므로 Phase 3 패키징 착수 전에 정한다. 그 전까지 Phase 0~2 · G0 는 이 항목 없이 진행한다.
 
 > 구현 상세: [346-one-source-three-targets-platform-adapter-breakdown.md](design/346-one-source-three-targets-platform-adapter-breakdown.md)
 

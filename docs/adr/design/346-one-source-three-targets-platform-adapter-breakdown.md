@@ -92,7 +92,7 @@
 
 Phase 1의 h2 (읽기와 확정 분리 · 적용 중 쓰기 차단)와 h5 중 AI 키의 origin 결속 · redirect 차단은 2026-12-15에 선행 수리됐다 (`projectDirectoryLink.ts` · `byokKeyStore.ts` · `LLMProvider.ts`). Phase 1은 나머지 (h1 소유 루트와 배타 쓰기 · endpoint 승인 기록 · 요청 어댑터 · `reopen` 로드 대기)를 다룬다.
 
-사용자 결정 1에 따라 Phase 2와 3의 순서를 바꿀 수 있다. 결정 7은 먼저 진행하는 외피에서 확정한다. 어댑터까지만 진행하면 Phase 1 뒤 Accepted에 머물고 미구현 외피의 게이트는 열어 둔다.
+사용자 결정 1은 어댑터 → 확장 → Electron으로 확정됐다 (2026-12-15). 결정 8의 appId 도메인만 열려 있고 Phase 3 패키징 착수 전에 정한다. 결정 7은 먼저 진행하는 외피에서 확정한다. 어댑터까지만 진행하면 Phase 1 뒤 Accepted에 머물고 미구현 외피의 게이트는 열어 둔다.
 
 ## 5. 파일 변경 예상
 
