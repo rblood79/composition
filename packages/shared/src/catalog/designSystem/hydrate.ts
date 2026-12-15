@@ -129,7 +129,8 @@ export function hydrateDesignSystem(
   const id = (definition as { id?: unknown } | null)?.id;
   if (typeof id === "string") {
     const hit = hydrated.get(designSystemKey({ id, revision }));
-    if (hit && hit.json === jsonOf(definition)) return { ok: true, set: hit.set };
+    if (hit && hit.json === jsonOf(definition))
+      return { ok: true, set: hit.set };
   }
   const rejections = validateDesignSystem(definition);
   if (rejections.length > 0) return { ok: false, rejections };
