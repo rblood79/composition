@@ -98,7 +98,7 @@ paths:
 - ❌ BREAKING CHANGE 를 일반 `### Added` / `### Changed` 에 섞어 기록 (별도 `### Breaking Changes` 필수)
 - ❌ 커밋 SHA / 커밋 메시지를 그대로 복붙 — 사용자 관점 요약으로 재작성
 - ❌ `v1.0.0` 같은 버전 헤더 (SemVer 미적용 프로젝트)
-- ❌ 14일 이상 drift 를 무시하고 새 엔트리만 추가 — 반드시 catch-up 블록 먼저
+- ❌ 14일 이상 drift 를 무시하고 새 엔트리만 추가 — catch-up 작성을 먼저 제안하고 사용자 동의 뒤 작성 (§2)
 - ❌ 지난달 엔트리를 보관 파일 (`CHANGELOG-*-archived.md` 류) 로 옮기기 — 지운다 (§4)
 - ❌ `### Breaking Changes` 를 최상단이 아닌 곳에 두기 (나머지 섹션 순서는 권장일 뿐 강제 아님)
 - ❌ 변경 이유 ("Why:") 없는 버그 수정 항목
@@ -113,5 +113,4 @@ paths:
 ## 관련 파일
 
 - `docs/CHANGELOG.md` — 현재 엔트리
-- `AGENTS.md` §Git·문서·보호 파일 — Codex 엔트리포인트 요약
-- `CLAUDE.md` §CHANGELOG 관리 — Claude 엔트리포인트 요약
+- `AGENTS.md` §Git · CHANGELOG · 보호 파일 · 참조 — 모든 하니스의 엔트리포인트 요약 (`CLAUDE.md` 가 import)

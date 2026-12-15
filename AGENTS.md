@@ -99,7 +99,7 @@ unit-test / type-check / `codex:preflight`는 코드의 자기 정합만 봅니�
 ## Git · CHANGELOG · 보호 파일 · 참조
 
 - **Git**: branch 분기 · web PR은 사용자가 명시적으로 요청했을 때만 사용합니다. 기본 흐름은 명시한 파일·hunk만 stage하고 `type: summary`로 커밋한 뒤 `git push origin main`으로 진행합니다 (`.agents/rules/git-workflow.md`).
-- **CHANGELOG**: `docs/CHANGELOG.md`는 사용자-가시 변경의 SSOT입니다. 트리거(ADR Implemented 승격 · 사용자-가시 버그 수정 · 신규 컴포넌트/prop/public API · 3+ 파일 아키텍처 변경 · Breaking · 성능 회귀 수정 · Phase 다단계 완결) 시 같은 커밋 또는 바로 다음 커밋에 반영합니다. 면제: typo · 주석 · 내부 리팩터 · 테스트만 · hook 튜닝. 첫 커밋 전 최근 엔트리 날짜가 14일 또는 100 커밋 초과면 catch-up 블록부터 작성합니다 (`.agents/rules/changelog.md`).
+- **CHANGELOG**: `docs/CHANGELOG.md`는 사용자-가시 변경의 SSOT입니다. 트리거(ADR Implemented 승격 · 사용자-가시 버그 수정 · 신규 컴포넌트/prop/public API · 3+ 파일 아키텍처 변경 · Breaking · 성능 회귀 수정 · Phase 다단계 완결) 시 같은 커밋 또는 바로 다음 커밋에 반영합니다. 면제: typo · 주석 · 내부 리팩터 · 테스트만 · hook 튜닝. 첫 커밋 전 최근 엔트리 날짜가 14일 또는 100 커밋 초과면 catch-up 엔트리 작성을 먼저 제안하고 사용자 동의 뒤 작성합니다 (`.agents/rules/changelog.md`).
 - **보호 파일·생성물**: `.env*`, credentials, 라이선스 개인키·토큰(`apps/builder/public/license`, `apps/builder/scripts/.auth-session*.json`)은 승인 없이 수정하지 않습니다. `dist/`와 생성물은 직접 편집하지 않고 생성 명령을 사용합니다.
 - **자동 품질 게이트 (Hooks)**: 보호 파일·Git 가드·자동 포맷·Stop 검사는 `.claude/settings.json` (Claude Code), `.codex/hooks.json` (Codex CLI), `.agents/hooks.json` (Antigravity)로 각 하니스에 연결합니다. 검증: `pnpm run codex:agent-catalog` · `pnpm run hooks:selftest` · `pnpm run agent:run`.
 

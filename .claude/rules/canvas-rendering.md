@@ -186,7 +186,7 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 - CanvasKit `heightMultiplier`에 `halfLeading: true` 필수. **Why**: CSS line-height 상하 균등 분배
 - fontFamilies: 측정기와 렌더러가 **동일한 배열** 사용. CSS 체인 전체를 `split(",")` → `resolveFamily()` 매핑. **Why**: font 설정 불일치 → 텍스트 줄바꿈 위치 어긋남
 - strutStyle: 렌더러는 `heightMultiplier > 0` 이고 run 이 없을 때 `forceStrutHeight` (run 이 있으면 끈다 — ADR-299). 레이아웃 측정기는 strut 을 강제하지 않고 높이를 직접 낸다 — run 이 없으면 줄 수 × 줄 높이, 있으면 paragraph 높이 (`catalogRuntime/textMeasure.ts`)
-- 측정 font: 텍스트 leaf 의 text · font 는 `textLeaf` (`compositionRoot.ts`) 가 catalog resolved record (`node.visual` · `catalogTextTypography`) 에서 읽는다 — 렌더와 같은 값. 옛 `extractSpecTextStyle` 은 2026-10-05 삭제
+- 측정 font: 텍스트 leaf 의 text · font 는 `textLeaf` (`compositionRoot.ts`) 가 catalog resolved record (`node.visual` · `catalogTextTypography`) 에서 읽는다 — 렌더와 같은 값
 - Paragraph API: 콘텐츠 폭=`getLongestLine()`, max-content=`getMaxIntrinsicWidth()`. `getMaxWidth()` 사용 금지
 - 측정 경로의 WASM Paragraph 는 **크기 미리보기 한 번 동안 leaf 마다 한 문단만** 보유한다 (ADR-319 Decision 3 — `textMeasure.ts` `holdMeasureParagraphs`): 보유는 크기 · 여백 · 간격을 바꾸는 미리보기의 호출자가 연다 (`workspace.holdMeasureParagraphs` — Canvas 크기 · 여백 손잡이, Styles 크기 · 여백 · 간격 칸 · 글자 편집 · 글꼴 크기는 열지 않는다), 같은 leaf 의 글자 · 서체 · run 이 바뀌면 이전 문단을 그 자리에서 지운다, 닫는 곳 = commit · 취소 · root 교체 · 글꼴 모음 변경 · Canvas teardown (진행 중 끌기 `cancel`) · `workspace.dispose`, 폐기는 즉시 `.delete()` (측정 문단은 그리기 호출에 넘기지 않는다), 결과 = 새 문단의 결과. 보유 키에 폭은 없고 폭마다 `layout(width)` 를 다시 부른다 — 폭이 든 수치 결과 캐시 (`textMeasureCache`) 는 그대로. 이 밖의 측정 경로 보유 (전역 LRU · 미리보기 밖) 는 금지 — 결과값만 (Canvas 2D 세그먼트 캐시는 결과값 폭만 보관). 렌더 측 paragraph 는 **텍스트 노드 소유 retained + deferred 폐기** (ADR-174 — 전역 content-키 LRU/상한 재도입 금지: 상한→퇴거→프레임 중 폐기가 텍스트 소실의 병인. paragraph 생성은 `MakeFromFontCollection` + 공유 FontCollection 경유만 — per-call `ParagraphBuilder.Make` 는 paragraph 마다 ~5.78MB variable font 인스턴스를 복제 보유시킨다, 정적 가드 `nodeRendererText.static.test.ts`)
 - **Layout 보정 금지**: 측정 경로 (`catalogTextMeasure` · `utils.ts` 측정 함수) 에 `+2/+4px` 경험 보정 사용 금지. **Why**: 측정은 CanvasKit paragraph (준비 전 Canvas 2D) 의 값 그대로 엔진에 넘긴다. 남는 sub-pixel 차이는 **렌더링 단**(nodeRendererText.ts)에서 post-layout `getMaxIntrinsicWidth()` 교정으로 처리.
@@ -200,7 +200,7 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 - Switch 의 thumb 치수 · 이동은 `SWITCH_INDICATOR_SELECTORS` (`componentRulesTable.ts`) 가 정본이다 (S2 치수). 옛 Switch 세 줄의 Why 는 [canvas-details.md](../skills/composition-patterns/reference/canvas-details.md) §옛 규칙 기록.
 - Label은 catalog `COMPONENT_RULES_TABLE.Label` 경로 하나로 렌더링한다. **Why**: 중복 등록 시 이중 렌더링
 - Label 기본 크기: fit-content (rule + 레이아웃 엔진)
-- Label size delegation: catalog `COMPONENT_RULES_TABLE.Label` 의 size 블록 + `CATALOG_SIZE_PROPAGATION` (부모 size → Label). 옛 레이아웃 경로의 `LABEL_SIZE_STYLE` DFS 주입은 2026-10-05 삭제
+- Label size delegation: catalog `COMPONENT_RULES_TABLE.Label` 의 size 블록 + `CATALOG_SIZE_PROPAGATION` (부모 size → Label)
 
 ## 5. 토큰/테마 정합성
 
@@ -216,7 +216,7 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 - Size Delegation: 부모 size → 자식 투영은 `CATALOG_SIZE_PROPAGATION` (`packages/shared/src/catalog/document/sizePropagation.ts`, catalog resolver 가 읽는다) 하나가 정본 — 옛 `propagationRegistry` 는 2026-10-05 삭제. catalog Canvas 대응: `rulePaint.ts` `SHELL_ONLY_TYPES` · `CHILD_PROP_MERGE_TYPES`, `ruleShapes.ts` `BOX_SIZE_TYPES`
 - Calendar 계열 (CalendarGrid/CalendarHeader): catalog 경로 렌더 — CalendarHeader 는 `BOX_SIZE_TYPES`, Calendar/RangeCalendar 는 Shell-only. 상세: canvas-details.md
 - 닫힌 overlay 본체 (picker 의 Popover · 달력 포함) 는 `catalogHiddenAtRest` (`presence.ts`) 가 숨기고, 숨긴 record 는 레이아웃에 참여하지 않는다 (`layoutParticipation.ts`)
-- Collection Item Font: catalog rule (GridListItem/ListBoxItem) 하나가 레이아웃 측정과 Skia 렌더에 같이 쓰인다 (옛 `injectCollectionItemFontStyles` 는 2026-10-05 삭제)
+- Collection Item Font: catalog rule (GridListItem/ListBoxItem) 하나가 레이아웃 측정과 Skia 렌더에 같이 쓰인다
 - Arc Shape: `type: "box"` + `arc` 데이터로 변환. 트랙도 arc(360°)로 렌더링. **Why**: renderSolidBorder inset 차이
 - Pointer → Move: 이동 대상은 `CatalogSession` 의 selection (`canvasGesture.ts` `beginMove`) — 판정은 현재 맥락 깊이로 정규화된 `picking.target` (`CatalogCanvas.tsx`). 히트한 원시 id 를 직접 넘기지 않는다. **Why**: 내부 자식 의도치 않은 이동
 

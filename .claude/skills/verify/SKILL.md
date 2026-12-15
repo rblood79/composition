@@ -13,7 +13,7 @@ argument-hint: [검증 범위 — 생략 시 staged + dirty 변경]
 목적은 CLAUDE.md §완료 기준과 같습니다 — test · type-check 는 코드가 자기 자신과 정합한지만 보고
 live behavior 는 보지 않습니다. 이 skill 은 **변경이 닿는 사용자-가시 동작을 실제 builder 에서 1회 exercise** 합니다.
 Stop hook 의 `type-check-gate.sh` 는 응답이 끝난 뒤 type-check 를 돌려 실패하면 모델을 다시 부릅니다 — 응답을 막지는 않고,
-추적 중인 `.ts` · `.tsx` 변경만 봅니다 (새로 만든 미추적 파일뿐이면 돌지 않습니다). 이 skill 은 그 위의 live 층입니다.
+이 세션이 고친 `.ts` · `.tsx` 가 작업 트리에 남아 있거나 agent 에 위임한 턴에 돌고, 새로 만든 미추적 파일도 봅니다. 이 skill 은 그 위의 live 층입니다.
 
 ## 1. 범위
 

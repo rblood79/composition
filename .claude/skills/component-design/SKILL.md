@@ -28,8 +28,8 @@ description: Composition의 새 컴포넌트, 기존 컴포넌트의 시각 설�
   RAC·S2·catalog와 다르면 그쪽을 따릅니다.
 - RAC는 unstyled이며 시각 정본은 catalog입니다. Frame/Group/Slot도 같은 경로이며
   새 spec 파일이나 TAG_SPEC_MAP 경로를 추가하지 않습니다.
-- 새 의존성은 현재 ADR의 bundle 계약과 승인된 예외를 확인합니다. 오래된 500KB 예시를
-  최신 승인 상한이나 만료 기록 대신 사용하지 않습니다.
+- 새 의존성을 더해도 Builder · Preview 번들 크기에 상한은 없습니다. 퍼블리시 결과물 크기만
+  기록합니다 (AGENTS.md §성능 기준).
 
 등록이 바뀌면 등록 테스트를, 키보드·focus 동작이 바뀌면 실제 조작을 확인합니다.
 시각 구현은 승인 기준과 맞는지 확인합니다. 문서 컴포넌트는 [cross-check](../cross-check/SKILL.md)로 Canvas·Preview를 같은 상태에서 대조하고, Builder 패널은 변경한 화면에서 확인합니다.

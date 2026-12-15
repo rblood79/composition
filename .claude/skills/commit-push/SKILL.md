@@ -25,7 +25,7 @@ cat .agent/session-edits/${CLAUDE_SESSION_ID}.txt 2>/dev/null   # track-session-
 - `.ts` · `.tsx` 가 있으면 `pnpm type-check` (이 턴에 이미 PASS 면 생략).
 - 소스 동작 변경이면 `/verify` 절차 (영향 영역 live 1회). docs · tests · `.claude/**` 만이면 생략.
 - 실패가 보이면 HEAD 에서도 실패하는지 대조한 뒤 원인을 판정한다 — 내 변경 탓이면 커밋하지 않고 보고.
-- CHANGELOG 트리거 (CLAUDE.md §CHANGELOG 관리) 에 해당하면 `docs/CHANGELOG.md` 를 같은 커밋에 넣는다.
+- CHANGELOG 트리거 (`.claude/rules/changelog.md` §1) 에 해당하면 `docs/CHANGELOG.md` 를 같은 커밋에 넣는다.
 
 ## 3. 스테이징 · 커밋
 
@@ -51,7 +51,7 @@ Co-Authored-By: ..." -- "${files[@]}"
 git fetch origin && git log --oneline HEAD..origin/main
 ```
 
-- origin/main 에 새 커밋이 있으면 그 커밋이 같은 contract 버전 · ADR 번호 · 번들 상한 값을 올렸는지 본다. 겹치면 내 번호를 다음 값으로 고친 뒤 커밋을 고친다.
+- origin/main 에 새 커밋이 있으면 그 커밋이 같은 contract 버전 · ADR 번호를 올렸는지 본다. 겹치면 내 번호를 다음 값으로 고친 뒤 커밋을 고친다.
 - origin 이 앞서 있으면 합친 뒤 `git push origin main`. 합치는 방법은 작업 트리 상태로 고른다 (사용자 결정 2026-11-25):
   - `git status --porcelain` 이 비어 있으면 `git pull --rebase origin main` (이력이 한 줄).
   - 다른 세션의 미커밋 변경이 있으면 `git pull --no-rebase --ff origin main` (merge 커밋 — 이 저장소 설정 `pull.ff=only` 를 `--ff` 가 이 명령에서만 푼다). `--autostash` · `git stash` 는 쓰지 않는다 — 남의 WIP 를 stash 에 넣었다 되돌리다 충돌하면 작업 트리에서 사라진다 (2026-11-22 stash 사고). merge 는 origin 이 바꾼 파일이 로컬 미커밋 파일과 겹치면 시작 전에 거부하니, 그때는 멈추고 사용자에게 보고한다.

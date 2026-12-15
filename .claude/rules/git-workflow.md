@@ -47,4 +47,4 @@ PR/push 정책 의문은 settings 4 파일 (`.claude/settings.json` · `.claude/
 
 「PR 생성해줘」 · 「원격에 push 해」 · 「branch push 해라」 · 「feature branch 로 분리」 처럼 명시한 경우에만 분기 · branch push · PR 생성을 한다 (`protect-branch-pr.sh` 가 최근 사용자 메시지에 이런 표현이 없으면 막는다). 그 외는 모두 main 직접.
 
-관련: 메모리 `feedback-pr-vs-direct-push.md` (사건별 기록 · 사용자 지적 원문) · `feedback-settings-precedence-over-stale-memory.md` · `feedback-git-add-all-swallows-parallel-session-wip` · AGENTS.md §Git·문서·보호 파일.
+관련: 메모리 `feedback-pr-vs-direct-push.md` (사건별 기록 · 사용자 지적 원문) · `feedback-settings-precedence-over-stale-memory.md` · `feedback-git-add-all-swallows-parallel-session-wip` · AGENTS.md §Git · CHANGELOG · 보호 파일 · 참조.
