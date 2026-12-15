@@ -49,7 +49,7 @@ host.updateStyle(property, value);
 ## 관련 규칙
 
 - 부모와 자식을 같이 바꿀 때: 여러 명령을 `composeCommands` 하나로 묶습니다 (entry 하나).
-- PropertyUnitInput 의 commit 조건은 `lastSavedValueRef` 기준 단독이고, value 동기화 `useEffect` 는 같은 요소에 focus 중이면 건너뜁니다 — [state-management.md §7](../../../rules/state-management.md) · [style-ssot.md §5](../../../rules/style-ssot.md).
+- PropertyUnitInput 의 commit 조건은 `lastSavedValueRef` 기준 단독이고, value 동기화 `useEffect` 는 같은 요소에 focus 중이면 건너뜁니다 — [state-management-panel-input.md §7](../../../rules/state-management-panel-input.md) · [style-ssot-unit-input.md §5](../../../rules/style-ssot-unit-input.md).
 - CSS 키 → typed field 매핑 (padding · margin 분해, `gap` 은 `visual.gap` 단일 field) 은 `catalogStyleWrites` (`catalogRuntime/styleFields.ts`) — [style-ssot.md §1](../../../rules/style-ssot.md).
 
 ## 참조 파일

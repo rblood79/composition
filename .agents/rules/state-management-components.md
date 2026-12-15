@@ -1,0 +1,1 @@
+../../.claude/rules/state-management-components.md

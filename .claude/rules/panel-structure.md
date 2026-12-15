@@ -3,8 +3,10 @@ description: 빌더 좌우 패널의 표준 DOM/클래스/CSS 구조 규칙 (ADR
 paths:
   - "apps/builder/src/builder/components/styles/**"
   - "apps/builder/src/builder/components/panel/**"
-  - "apps/builder/src/builder/panels/**"
-  - "apps/builder/src/builder/layout/**"
+  - "apps/builder/src/builder/panels/**/*.tsx"
+  - "apps/builder/src/builder/panels/**/*.css"
+  - "apps/builder/src/builder/layout/**/*.tsx"
+  - "apps/builder/src/builder/layout/**/*.css"
 ---
 
 # 빌더 패널 표준 구조 규칙 (ADR-163)
@@ -50,7 +52,7 @@ paths:
   - **왜 "빼는" 통일인가 (실측 2026-08-30)**: 아이콘 사용 섹션은 54개 중 9개(17%)뿐이었고, 나머지 45개의 큰 몫이 catalog 파생 섹션(`GenericFieldRenderer`/`CatalogInspectorFields` 가 `field.section` 문자열로 생성)이라 **아이콘을 넘길 채널이 없다** — 채우는 통일은 catalog 계약에 icon 축 신설(D2/D3 확장)이 전제다. 같은 Properties 패널 한 화면에 아이콘 섹션(Component/Attributes)과 무아이콘 섹션(Content/Appearance/State)이 함께 뜨던 것이 제거 동기.
 - 라벨 있는 필드 그룹은 `fieldset.properties-aria.{고유클래스}` + `legend.fieldset-legend` (Why: [rule-why/panel-structure.md](../skills/composition-patterns/reference/rule-why/panel-structure.md) §1).
 - 컨트롤 묶음 시각(inset 배경)은 `.react-aria-Group` 조합.
-- **패널 id 는 저장 키다 — 패널을 합쳐도 id 는 남긴다** (Events → Interactions · Properties + Styles → Design, ADR-252). 합친 패널의 id 에 묶인 CSS 는 그 패널이 원래 그리던 본문 (탭) 으로 범위를 좁힌다 (`.panel-wrapper[data-panel="properties"] .design-property-contents …`) — 그대로 두면 새로 들어온 탭의 섹션 배치를 덮는다. **반대 경우 — 패널을 없앨 때는 id 를 지워도 된다** (ADR-288, 2026-10-28: `datatableEditor` · `datatableField` 가 `datatable` 하나로): 저장 레이아웃의 V4 정규화 (`normalizePanelWorkspaceLayoutV4`) 가 등록에 없는 id 를 rail · visibility · row 에서 버리므로 무시 경로가 따로 없다 (`panelWorkspaceLayoutV4.unknownPanel.test.ts`). 레이아웃 fixture 가 그 id 를 generic 패널로 쓰고 있었으면 다른 id 로 바꾼다.
+- 「패널 id 는 저장 키」 · 지연 로드 컨트롤의 import (§1) · 신규 `data-panel` id (§2) · §아이콘 → [panel-structure-ts.md](panel-structure-ts.md)
 - **본문 안 양식 자리 — 격자 옆 두 번째 열, 좁으면 격자 대신** (ADR-289, 2026-10-29): 격자를 보며 채우는 레코드 양식 (데이터 격자의 Insert row · Update row) 은 팝오버 · 모달이 아니라 본문의 두 번째 열 (360 px, RAC 비모달 `Dialog`) 이다. 본문이 양식 + 본문 하한보다 좁으면 (`DATA_SURFACE_BODY_MIN` 320 + 360 = 680) CSS 컨테이너 쿼리로 양식이 격자 자리를 대신하고 헤더 ✕ 가 격자로 돌아온다 — ADR-288 의 좁은 폭 번갈아 보기와 같은 어법 (JS 측정 없음). 양식 안은 `Section` + `fieldset.properties-aria` 표준이고, 「비워 두면 기본값」 같은 모드 설명은 별도 문단이 아니라 절 제목에 둔다. 생성 Dialog sheet (overlay archetype) 가 모든 `.react-aria-Dialog` 에 닿으므로 본문 열 Dialog 는 모서리 · 폭 · 여백을 되돌린다 (`grid/RowForm.css`).
 - **패널 탭은 단일 패턴** — 마크업·클래스 조합이 하나다:
   `Tabs.panel-tabs` > `div.panel-header.panel-tabrow` > `TabList.panel-tablist` > `Tab.panel-tab` > `span.panel-tab-label`, 구현은 RAC `Tabs`/`TabList`/`Tab`.
@@ -74,8 +76,7 @@ paths:
 - **목록 행의 보조 액션 2개 이상은 `PropertyRowMenu`** (`components/property/`) — `.fieldset-row` 의 `.fieldset-actions` 칸에 `⋮` 트리거 하나 + RAC Menu (Move Up / Move Down / Reset / Remove …). 인스펙터 행 템플릿의 아이콘 칸은 `--control-size` 하나라 버튼을 나란히 두면 필드가 폭을 잃는다 (233px 패널 실측: 필드 2 + 아이콘 3 = 필드당 49px). 유니코드 화살표·`×` 를 버튼 라벨로 쓰지 않는다 (Chart 시리즈·값 필드 행, 2026-09-11).
 - **입력 앞 표시는 Figma 방식** (사용자 결정 2026-11-10) — 숫자 칸은 칸 안에 표시, 셀렉트 · 스위치 앞에는 아이콘을 두지 않는다. 집행: `components/property/fieldPrefixIcon.static.test.ts`.
 - **필드 상태 문구는 필드 안 `slot="description"`** (`PropertySelect.afterControl`) — 값·데이터에 반응하는 메시지 (disabled 사유 · 초과 · 누락) 만. 정적 설명 문단 (`<p class="…-hint">`) 은 섹션에 두지 않는다 — legend 뒤 help 어포던스는 후속 (i18n 키는 유지).
-- **지연 로드하는 패널 컨트롤은 첫 화면 모듈을 import 하지 않는다** — 그 모듈의 함수는 props 로 받는다 (`ChartLayerControls` 의 `moveItem` · `evaluateVisibility`), 이미 따로 나뉜 chunk (공용 위젯 · i18n · 아이콘) 만 import 한다. **Why (2026-12-03, ADR-328 Phase 5)**: 지연 chunk 가 첫 화면 모듈 둘 (`chartPresentationPatch` · `generic/evaluateVisibility`) 을 import 하자 번들러가 그 모듈을 공유 chunk 로 떼어 Builder initial 이 gzip +930 B (상한 초과) 였다 — 옮긴 코드가 아니라 chunk 경계의 압축 손실이다. 값 계산을 지연 쪽으로 옮겨도 그 계산이 첫 화면 모듈을 부르면 같다. 확인은 `adr209-bundle-closure.mjs --compare`.
-- Design 패널 전용 항목 2개 (catalog 파생 섹션에 비-catalog 컨트롤을 넣는 채널 · 칸은 그 대상이 읽는 prop 만) 는 [panel-structure-design-panel.md](panel-structure-design-panel.md) §1 에 있다 — `panels/properties` · `panels/styles` · `panels/design` 파일을 읽을 때 로드된다.
+- Design 패널 전용 항목 2개 (catalog 파생 섹션에 비-catalog 컨트롤을 넣는 채널 · 칸은 그 대상이 읽는 prop 만) 는 [panel-structure-design-panel.md](panel-structure-design-panel.md) §1 에 있다 — `panels/properties` · `panels/styles` · `panels/design` 의 `.ts` · `.tsx` 를 읽을 때 로드된다.
 
 ## 1-1. Design 패널의 두 본문 — Properties · Styles → [panel-structure-design-panel.md](panel-structure-design-panel.md)
 
@@ -99,7 +100,6 @@ paths:
 
 - 패널 고유 클래스는 `{도메인}-{역할}` kebab-case (`themes-panel`, `datatable-surface` 형태). camelCase 금지 (기존 `.iconButton`/`elementItem*` 는 rename 기각 — 참조 churn 대비 이득 없음, 예약어로 의미 고정).
 - **state 표현은 data-attribute 우선** (`data-active`/`data-status`/`data-drag-over` — RAC 관례 정합). 접두 없는 bare modifier 클래스 (`.add`/`.warning`/`.sm`) 신규 금지 — modifier 필요 시 `{고유클래스}--{state}` 또는 data-attr. **기존 compound**(`.list-item.selected` 등 20종, base 정의 0건)는 owner 종속 state 패턴이라 존치 — 소급 전환 안 함(ADR-163 Phase 4-c 판정).
-- 신규 `data-panel` id 는 kebab-case (기존 id 는 persist key 라 rename 안 함).
 - `properties-aria` 는 이름이 부정확해도 **rename 기각 확정** — 참조 48 파일 churn 대비 이득 없음. 본 예약표의 의미 고정으로 갈음(재론 시 별도 ADR).
 - 테스트 쿼리는 role 우선 (`getByRole("group", { name })` — getByLabelText 는 fieldset/legend 미인식, @testing-library/dom 10.4.1).
 
@@ -128,20 +128,7 @@ paths:
 - **navigator**: 확정 예외 (사용자 지정 2026-07-24). 섹션 본문이 fieldset 이 아닌 가상화 트리라 §1 의 필드 계층을 따르지 않는다 (`Section` · `PanelIconTabList` · `panelContents()` 는 쓴다). 단 시맨틱 토큰(`--editing-semantics-*`)은 공유, "구조 클래스 재정의 금지" 는 적용 (`elementItem*` camelCase 존치 허용).
 - 예외/보류 패널도 §2 예약표 (구조 클래스 재정의 금지) 는 적용.
 
-## 아이콘 — 여러 화면에 나오는 액션은 정본에서 고른다 (2026-08-16)
-
-빌더 크롬 아이콘은 106개 파일이 `lucide-react` 를 각자 import 한다 (고유 220심볼 / import 지점 537). **대부분은 그대로 두는 것이 맞다** — 1회성 아이콘을 모으면 조회 비용만 늘고 막아 주는 것이 없다. 정본이 필요한 것은 **같은 액션이 여러 화면에 나오는 항목**뿐이고, 거기서만 한쪽을 바꿔도 아무것도 안 막히는 문제가 생긴다 (실측 발산 3건: 삭제 `Trash2`↔`Trash`, 눈금자 `RulerDimensionLine`↔`Ruler`, 추가 `Plus`↔`CirclePlus`).
-
-- 정본: `apps/builder/src/builder/config/actionIcons.ts` 의 `ACTION_ICONS` (+ 파생 `ALIGNMENT_ICONS` / `DISTRIBUTION_ICONS`).
-- 등재 기준 — ① 같은 사용자 액션이 **2개 이상 surface** 에 노출 ② 그 액션이 **한 벌로 읽히는 묶음**이면 묶음 전체 (정렬 8종처럼 낱개만 등재하면 나머지가 다시 갈린다). 기준 미달이면 등재하지 않는다.
-- **치수·색은 정본이 소유하지 않는다**: 같은 삭제라도 컨텍스트 메뉴 14px / 툴바 16px 이고 그게 맞다 (surface 밀도). registry 는 "무엇을" 만, 호출부가 "얼마나 크게 / 무슨 색".
-- **"추가" 어포던스는 `Plus` 하나** — 아이콘 단독 버튼이든 텍스트 동반 버튼이든 같다. 예외는 **같은 화면에서 두 종류를 더할 때의 구분 변종**뿐 (묶음 추가 `FolderPlus` ↔ 항목 추가 `Plus` — 2026-11-12 `ItemsManager` 의 묶음 추가를 걷어내 지금 쓰는 곳은 없다). 구분할 상대가 없으면 변종을 쓰지 않는다.
-- **같은 화면 그룹 안에서 두 항목이 같은 그림이면 그 열은 정보가 0이다** — 한 토글 그룹 / 한 탭 줄 / 한 섹션의 필드들은 서로 다른 그림이어야 한다. 뜻이 맞아도 변별이 없으면 부적합이다 (2026-08-30 전수조사 실측: Typography 4필드 전부 `Type`, justify 3옵션 중 2개가 `AlignHorizontalSpaceAround`, API 탭 body/response 둘 다 `FileJson`, radial gradient 4필드가 `MoveHorizontal`/`MoveVertical` 2개). 반대로 **상호 배타적인 분기**(linear/radial gradient, 접힘/펼침 모드)나 **같은 뜻의 반복**(메모리 지표 4장)은 같은 그림이 맞다.
-- **패널 정체 아이콘은 rail ↔ 패널 헤더가 같아야 하고, 그 패널 안의 행 아이콘과 달라야 한다** — 옆 패널의 모든 행에 깔린 그림을 rail 에 쓰면 식별 장치가 아니다 (같은 실측: Navigator rail `File` = LayerTree 잎 노드, Components rail `Box` = LayerTree 요소 노드). 다른 패널의 정체 아이콘을 빌려 쓰는 것도 같은 이유로 금지 — 삭제된 Monitor 패널 시절 헤더 메뉴의 Monitor 항목이 `Monitor`(같은 헤더의 desktop breakpoint), Monitor 패널의 History 카드가 `Activity`(패널 자신) 였다.
-
-- 판정 기준은 **"같은 그림" 이 아니라 "같은 액션"**. 심볼만 겹치는 것은 `INTENTIONAL_DIVERGENCE` 에 사유와 함께 등재한다 — TypographySection 의 정렬 6종은 `textAlign` **스타일 값**, `PropertyNumberInput` 의 `Plus` 는 `Minus` 와 짝인 **스테퍼 증가**, 랜딩(`App.tsx`)의 아이콘은 액션 없는 장식.
-
-집행: `actionIcons.static.test.ts` 3조항 — ① 등재 심볼의 registry 밖 직접 import 0건 ② 등재 항목별 소비처 ≥1 ③ **금지 변종 0건** (`Trash`/`Ruler`/`CirclePlus`/`PlusCircle` — 정본이 다른 그림을 쓰는 액션의 대체 심볼. ①은 registry 가 import 하는 심볼만 보므로 고쳐 놓은 발산의 **재도입**은 ③이 맡는다).
+## 아이콘 → [panel-structure-ts.md](panel-structure-ts.md)
 
 ## 금지 패턴 요약
 
@@ -157,11 +144,6 @@ paths:
 - ❌ camelCase 고유 클래스 신규 (`{도메인}-{역할}` kebab-case)
 - ❌ Tailwind 인라인 클래스 (기존 CRITICAL 규칙 — style-no-inline-tailwind)
 - ❌ 미정의 토큰 사용 (`--spacing-{1..6}`, `--text-md`, `--font-size-*`) — 선언이 통째로 무효화된다
-- ❌ `ACTION_ICONS` 등재 액션의 아이콘을 `lucide-react` 에서 직접 import (`actionIcons.static.test.ts` FAIL)
-- ❌ 금지 변종 사용 — `Trash`(→`delete`) / `Ruler`(→`toggleRulers`) / `CirclePlus`·`PlusCircle`(→`add`)
-- ❌ "추가" 버튼이 아이콘 단독이라고 원형 변종 사용 — 구분할 상대가 있을 때만 변종
-- ❌ 1회성 아이콘을 `ACTION_ICONS` 에 등재 (소비처 ≥1 조항은 통과해도 등재 기준 미달)
-- ❌ `ACTION_ICONS` 에 치수·색 필드 추가 — surface 밀도 분기를 registry 가 흡수하게 된다
 
 ## 관련
 

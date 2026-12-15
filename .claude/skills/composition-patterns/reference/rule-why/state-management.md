@@ -1,6 +1,6 @@
 # state-management.md — 사건 · 실측 기록 (Why)
 
-> [state-management.md](../../../../rules/state-management.md) 의 규칙 항목에서 옮긴 사건 기록 (2026-12-03, 경로별 rule 자동 로드 크기 축소). 규칙 문장은 rule 에 그대로 있고, 각 항목 앞의 인용이 그 규칙의 첫머리다. 같은 증상을 디버깅할 때 · 규칙을 바꾸거나 예외를 판단할 때 읽는다.
+> [state-management.md](../../../../rules/state-management.md) 의 규칙 항목에서 옮긴 사건 기록 (2026-12-03, 경로별 rule 자동 로드 크기 축소). 규칙 문장은 rule 에 그대로 있고 (2026-12-15 부터 Components 탭 · 원본 항목은 `state-management-components.md`, 글자 편집 · 패널 입력 항목은 `state-management-panel-input.md`), 각 항목 앞의 인용이 그 규칙의 첫머리다. 같은 증상을 디버깅할 때 · 규칙을 바꾸거나 예외를 판단할 때 읽는다.
 
 ## 1. 무엇이 어디에 있나
 

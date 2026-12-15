@@ -1,9 +1,9 @@
 ---
 description: Design 패널 (id `properties`) 전용 패널 규칙 — Property 탭의 섹션 채널 · 칸 조건, Properties · Styles 두 본문의 차이. 패널 공통 골격 · 네이밍 · CSS 는 panel-structure.md
 paths:
-  - "apps/builder/src/builder/panels/properties/**"
-  - "apps/builder/src/builder/panels/styles/**"
-  - "apps/builder/src/builder/panels/design/**"
+  - "apps/builder/src/builder/panels/properties/**/*.ts*"
+  - "apps/builder/src/builder/panels/styles/**/*.ts*"
+  - "apps/builder/src/builder/panels/design/**/*.ts*"
 ---
 
 # 빌더 패널 표준 구조 규칙 — Design 패널 (Property · Styles 본문)

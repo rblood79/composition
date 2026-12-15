@@ -50,7 +50,7 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 
 - CSS 값 해석은 `packages/rendering/src/primitives/cssValueParser.ts`의 `parsePxValue` ·
   `parsePadding4Way` · `parseGapValue` · `parseBorderWidth`를 사용한다.
-- shape 가 컨테이너 간격을 읽을 때는 `catalogBoxModel` ([style-ssot.md](style-ssot.md) §3) 을 거친다.
+- shape 가 컨테이너 간격을 읽을 때는 `catalogBoxModel` ([style-ssot-consumer-read.md](style-ssot-consumer-read.md) §3) 을 거친다.
   root 간격과 item 내부 간격을 같은 속성으로 섞지 않는다.
 - 신규 binding은 노드 style을 자기 DOM 요소에 전달한다. RAC가 요소를 만들지 않거나
   부모가 소유하는 부품은 해당 계약에 따라 처리하고, 별도 상자를 임의 생성하지 않는다.

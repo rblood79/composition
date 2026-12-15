@@ -25,7 +25,7 @@ ADR-248 Phase 4 이전의 Zustand store · spec 경로 항목은 걷어냈습니
   적용합니다. 넣을 수 있는 자식 (children 종류) 판정과 DOM 구조/시각 검증을 구분합니다.
 - Builder 아이콘 버튼은 `ActionIconButton`, 패널 섹션은 기존 `Section` (`.claude/rules/panel-structure.md`).
 
-## 상태·동기화 (`.claude/rules/state-management.md`)
+## 상태·동기화 (`.claude/rules/state-management.md` · 데이터 편집은 `state-management-stores.md`)
 
 - 문서를 바꾸는 길은 `CatalogCommand` → `workspace.execute` 하나입니다. graph 직접 수정 ·
   손으로 만든 op 를 `runtime` 에 넣는 코드 · 요소 Zustand store 신설 (`elementsMap` ·

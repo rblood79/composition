@@ -7,7 +7,7 @@ tags: [domain, history, undo-redo]
 
 사용자 편집은 모두 히스토리에 남습니다. 기록은 호출자가 아니라 runtime step 이 합니다 — 호출자는 명령을 올바른 단위로 만들기만 합니다.
 
-> **정본**: [state-management.md §3 핵심 규칙](../../../rules/state-management.md) (히스토리 의도 필수 · 프로젝트당 한 스택 · 데이터 편집도 문서 명령 하나). 옛 이름 (ADR-248 Phase 4 삭제) 은 [\_sections.md §ADR-248 이전 이름](_sections.md).
+> **정본**: [state-management.md §3 핵심 규칙](../../../rules/state-management.md) (히스토리 의도 필수 · 프로젝트당 한 스택) · [state-management-stores.md](../../../rules/state-management-stores.md) (데이터 편집도 문서 명령 하나). 옛 이름 (ADR-248 Phase 4 삭제) 은 [\_sections.md §ADR-248 이전 이름](_sections.md).
 
 ## 구조
 
@@ -23,7 +23,7 @@ tags: [domain, history, undo-redo]
 3. **AI 묶음**: 여러 step 을 낸 AI 작업은 `workspace.mergeHistory(count, label)` 로 한 entry 로 합칩니다 (`aiHost.ts`). 바깥 효과가 섞인 entry 는 합치지 않습니다.
 4. **데이터 편집도 문서 명령 하나 (ADR-286)**: `useDataStore.applyDataChange` 가 reduce 결과를 sink (`setDataDefinitionSink` — `bindCatalogDataStore`, `catalogRuntime/catalogDataStore.ts`) 로 넘기고, sink 가 `setDataEntries` (+ 바인딩 · 문서 명령) 를 `workspace.execute` 한 step 으로 실행합니다 — 문서 편집과 같은 스택의 entry 하나입니다. store 의 정의 Map 은 문서의 투영이라 직접 set 하지 않습니다. `recordExternal` (`CatalogExternalEffect`) 은 runtime 에 남아 있지만 지금 테스트 밖 호출처가 없습니다.
 5. **값이 같으면 기록하지 않는다**: Properties 는 `catalogSemanticPatchCommand` 가 바뀐 키만 남깁니다.
-6. **`componentPageIds` 는 undo · redo 가 지금 값으로 둡니다** (`withCurrentComponentPages` — state-management.md §3 의 Components 탭 항목이 정본). **Why (2026-10-27)**: Library 를 처음 열기 전에 기록된 step 의 undo 가 프로젝트 옛 사본으로 목록을 지워, 재열기 · Publish 가 `UNOWNED_ENTRY` 로 실패했다 (283 live 관찰).
+6. **`componentPageIds` 는 undo · redo 가 지금 값으로 둡니다** (`withCurrentComponentPages` — state-management-components.md 의 Components 탭 항목이 정본). **Why (2026-10-27)**: Library 를 처음 열기 전에 기록된 step 의 undo 가 프로젝트 옛 사본으로 목록을 지워, 재열기 · Publish 가 `UNOWNED_ENTRY` 로 실패했다 (283 live 관찰).
 
 ## Incorrect
 
