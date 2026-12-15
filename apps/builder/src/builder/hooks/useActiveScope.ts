@@ -106,15 +106,13 @@ function isTextInputElement(element: Element | null): boolean {
  * 모달이 열려있는지 확인
  */
 function isModalOpen(): boolean {
-  // React Aria의 모달은 role="dialog" aria-modal="true" 속성 사용
-  const modal = document.querySelector('[role="dialog"][aria-modal="true"]');
-  if (modal) return true;
-
-  // data-overlay-container 확인 (React Aria OverlayContainer)
-  const overlay = document.querySelector('[data-overlay-container="true"]');
-  if (overlay && overlay.childElementCount > 0) return true;
-
-  return false;
+  // OverlayContainer는 Tooltip도 사용하며 RAC Dialog는 aria-modal을 생략한다.
+  // Builder 모달 경계와 명시된 표준 모달 의미만 읽는다.
+  return (
+    document.querySelector(
+      '[data-shortcut-modal="true"], [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
+    ) !== null
+  );
 }
 
 /**
@@ -362,7 +360,7 @@ export function useActiveScopeState(): ActiveScopeState {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["aria-modal", "data-overlay-container"],
+      attributeFilter: ["role", "aria-modal", "data-shortcut-modal"],
     });
 
     return () => {

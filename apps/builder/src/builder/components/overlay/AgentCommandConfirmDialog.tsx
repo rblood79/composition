@@ -16,7 +16,8 @@ import { formatShortcut } from "../../hooks/useKeyboardShortcutsRegistry";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { Heading } from "react-aria-components/Heading";
-import { Modal, ModalOverlay } from "react-aria-components/Modal";
+import { Modal } from "react-aria-components/Modal";
+import { BuilderModalOverlay as ModalOverlay } from "./BuilderModalOverlay";
 import { ShieldAlert } from "lucide-react";
 import {
   resolveAgentCommandConfirmation,

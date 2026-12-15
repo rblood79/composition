@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { Heading } from "react-aria-components/Heading";
-import { Modal, ModalOverlay } from "react-aria-components/Modal";
+import { Modal } from "react-aria-components/Modal";
+import { BuilderModalOverlay as ModalOverlay } from "./BuilderModalOverlay";
 import { AlertTriangle } from "lucide-react";
 import {
   resolveEditingSemanticsImpactConfirmation,
@@ -36,14 +37,17 @@ export function EditingSemanticsImpactDialogHost() {
   const isDetachRequest = request?.kind === "detach-instance";
   const resetRequest = request?.kind === "origin-reset" ? request : undefined;
   const impactRequest =
-    request && request.kind !== "origin-reset" && request.kind !== "detach-instance"
+    request &&
+    request.kind !== "origin-reset" &&
+    request.kind !== "detach-instance"
       ? request
       : undefined;
   const instanceCount = isDetachRequest ? 1 : (request?.instanceCount ?? 0);
   const instanceLabel =
     instanceCount === 1 ? "1 instance" : `${instanceCount} instances`;
-  const previewInstanceIds =
-    impactRequest ? impactRequest.impactedInstanceIds.slice(0, 5) : [];
+  const previewInstanceIds = impactRequest
+    ? impactRequest.impactedInstanceIds.slice(0, 5)
+    : [];
   const hiddenInstanceCount = Math.max(
     0,
     instanceCount - previewInstanceIds.length,

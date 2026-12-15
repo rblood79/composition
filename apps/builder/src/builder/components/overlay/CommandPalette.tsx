@@ -22,7 +22,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Autocomplete } from "react-aria-components/Autocomplete";
-import { Modal, ModalOverlay } from "react-aria-components/Modal";
+import { Modal } from "react-aria-components/Modal";
+import { BuilderModalOverlay as ModalOverlay } from "./BuilderModalOverlay";
 import { Dialog } from "react-aria-components/Dialog";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 import { Command, SearchX, X } from "lucide-react";

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { useActiveScope } from "./useActiveScope";
 
@@ -27,6 +27,36 @@ afterEach(() => {
 });
 
 describe("useActiveScope — data-shortcut-scope 선언", () => {
+  it("비모달 dialog는 자신이 선언한 단축키 범위를 유지한다", () => {
+    const { hook } = mount(
+      `<div role="dialog" data-shortcut-scope="global"><button id="t">Menu</button></div>`,
+      "#t",
+    );
+    expect(hook.result.current).toBe("global");
+  });
+
+  it("alertdialog의 모달 의미 변경을 따라 Canvas 단축키를 차단하고 복원한다", async () => {
+    const { hook, host } = mount(
+      `<div class="canvas-container" tabindex="-1" id="t"></div>
+       <div id="dialog" role="alertdialog" aria-modal="true"></div>`,
+      "#t",
+    );
+    expect(hook.result.current).toBe("modal");
+    const dialog = host.querySelector("#dialog")!;
+    await act(async () => {
+      dialog.setAttribute("aria-modal", "false");
+    });
+    await waitFor(() => expect(hook.result.current).toBe("canvas-focused"));
+    await act(async () => {
+      dialog.setAttribute("aria-modal", "true");
+    });
+    await waitFor(() => expect(hook.result.current).toBe("modal"));
+    await act(async () => {
+      dialog.setAttribute("role", "tooltip");
+    });
+    await waitFor(() => expect(hook.result.current).toBe("canvas-focused"));
+  });
+
   it("캔버스 컨테이너 안의 포커스는 canvas-focused", () => {
     const { hook } = mount(
       `<div class="canvas-container" tabindex="-1"><button id="t">x</button></div>`,

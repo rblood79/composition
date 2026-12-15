@@ -13,7 +13,8 @@
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { Heading } from "react-aria-components/Heading";
-import { Modal, ModalOverlay } from "react-aria-components/Modal";
+import { Modal } from "react-aria-components/Modal";
+import { BuilderModalOverlay as ModalOverlay } from "../../components/overlay/BuilderModalOverlay";
 import { X } from "lucide-react";
 import { FONT_LIMITS } from "@composition/shared";
 import { iconProps } from "../../../utils/ui/uiConstants";

@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { Heading } from "react-aria-components/Heading";
-import { Modal, ModalOverlay } from "react-aria-components/Modal";
+import { Modal } from "react-aria-components/Modal";
+import { BuilderModalOverlay as ModalOverlay } from "./BuilderModalOverlay";
 import { useI18n } from "@/i18n";
 import {
   resolveComponentNameRequest,
