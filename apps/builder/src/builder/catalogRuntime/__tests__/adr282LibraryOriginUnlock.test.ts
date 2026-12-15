@@ -404,9 +404,11 @@ describe("ADR-282 Phase 2 — the Library page's lock", () => {
     ]);
     // The card draws the origin's sample right after its title (no Origin line — user
     // 2026-10-25); the document keeps its other children.
-    const cell = componentPageNodeId(originCardId(BUTTON));
+    const cell = componentPageNodeId(
+      `${originCardId(BUTTON).slice(0, -"/card".length)}/origin/stage` as NodeId,
+    );
     const sample = originSampleId(BUTTON);
-    expect((graph.getEntry(cell) as NodeEntry).children[1]).toBe(sample);
+    expect((graph.getEntry(cell) as NodeEntry).children[0]).toBe(sample);
     expect((graph.storedEntry(cell) as NodeEntry).children).not.toContain(
       sample,
     );
@@ -424,7 +426,7 @@ describe("ADR-282 Phase 2 — the Library page's lock", () => {
     // redo — none of them stores the drawn origin (the copy root, once unlocked).
     workspace.setLibraryUnlocked(true);
     const copyRoot = graph.getDefinitionOverride(BUTTON)!.templateRootId!;
-    expect((graph.getEntry(cell) as NodeEntry).children[1]).toBe(copyRoot);
+    expect((graph.getEntry(cell) as NodeEntry).children[0]).toBe(copyRoot);
     workspace.execute(
       setFields({
         targets: [{ kind: "node", id: cell }],

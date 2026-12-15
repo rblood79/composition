@@ -1,8 +1,4 @@
-import {
-  lightColors,
-  tokenToCSSVar,
-  type TokenRef,
-} from "@composition/rendering";
+import { tokenToCSSVar, type TokenRef } from "@composition/rendering";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import { originForksOf } from "../../../../../packages/shared/src/catalog/document/originFork";
 import {
@@ -56,10 +52,7 @@ import {
   themeSampleId,
   catalogSlotDrawsOwnContent,
 } from "./originView";
-import {
-  chartLayerPresetSamples,
-  completeChartCreationPropsSync,
-} from "@composition/rendering";
+import { completeChartCreationPropsSync } from "@composition/rendering";
 import {
   catalogCreationProps,
   catalogCreationStyle,
@@ -83,8 +76,11 @@ import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predi
  * 3*auto, tablet 2*auto, mobile 1*auto」) — the base and the tablet · mobile layers.
  */
 const BODY_COLUMNS = { desktop: 3, tablet: 2, mobile: 1 } as const;
-/** The Library page's desktop columns (user 2026-10-25 「library - desktop 일 때 column 3 → 4」). */
-const LIBRARY_DESKTOP_COLUMNS = 4;
+/**
+ * The Library page's desktop columns (user 2026-12-16 「12 column 으로 변경」 — 2 · 3 · 4 · 6 divide it,
+ * so a card is a quarter, a third, a half or the whole row wide; before: 4 columns, 2026-10-25).
+ */
+const LIBRARY_DESKTOP_COLUMNS = 12;
 /**
  * The body's columns: equal shares of its width (user 2026-10-25 「2 행일 때 5:5, 3:3:3」) that no
  * card widens (an unlocked origin's copy keeps its own width — a Dialog's 400 widened the mobile
@@ -92,82 +88,180 @@ const LIBRARY_DESKTOP_COLUMNS = 4;
  */
 const equalTracks = (count: number) => `repeat(${count}, minmax(0, 1fr))`;
 /**
- * The columns a Library card spans (of `LIBRARY_DESKTOP_COLUMNS`; one when absent) — a card is as
- * wide as what it draws: a table or a chart takes the row, an overlay (its body drawn open beside the
- * trigger), a menu, a tab strip or a list takes two. (User 2026-12-15 「컴퍼넌트마다 크기가 달라서
- * 다양한 셀크기를 적용」 — every card was one column.) The tablet page spans at most its two columns,
- * the mobile page's one holds every card whole.
+ * A Library row on the desktop page: about one column's width (the page is 1920 wide: a column is
+ * 142.7px), so a `1 × 1` card is nearly square. A card `rows` high is `rows` of them and the gaps
+ * between (`libraryCardHeight`).
  */
-export const LIBRARY_CARD_SPAN: Readonly<Record<string, number>> = {
-  // a row of its own
-  Table: 4,
-  Gantt: 4,
-  EventCalendar: 4,
-  Timeline: 4,
-  Chart: 4,
-  FilterBar: 4,
-  // two columns
-  RangeCalendar: 2,
-  DateRangePicker: 2,
-  Dialog: 2,
-  AlertDialog: 2,
-  CustomDialog: 2,
-  FullscreenDialog: 2,
-  Sheet: 2,
-  Popover: 2,
-  PreviewTrigger: 2,
-  ContextualHelp: 2,
-  Menu: 2,
-  Tabs: 2,
-  Breadcrumbs: 2,
-  Stepper: 2,
-  Pagination: 2,
-  Nav: 2,
-  SideNavPanel: 2,
-  ActionBar: 2,
-  Accordion: 2,
-  ListBox: 2,
-  GridList: 2,
-  Tree: 2,
-  TagGroup: 2,
-  CardView: 2,
-  ResizablePanelGroup: 2,
-  Form: 2,
-  DropZone: 2,
-  FileUpload: 2,
-  SelectBoxGroup: 2,
-  InlineAlert: 2,
-  Toast: 2,
-  Colors: 2,
+const LIBRARY_ROW_UNIT = 144;
+const libraryCardHeight = (rows: number) =>
+  rows * LIBRARY_ROW_UNIT + (rows - 1) * 16;
+/**
+ * The area a Library card takes on the desktop page — `[columns, rows]` of its 12-column grid (user
+ * 2026-12-16 「각 컴퍼넌트 마다 영역을 다시 잡아 … 1*1, 2*1, 2*2, 1*2, 4*1, 6*1, 4*4」), each as large
+ * as what it draws (`libraryCardFit.test.ts` measures that every card's contents stay inside it). A
+ * card with no entry takes `DEFAULT_CARD_AREA`: its height is its contents'. The tablet page spans a
+ * half of its two columns (a card wider than six columns takes both), the mobile page's one holds
+ * every card whole — at their contents' height.
+ */
+export type LibraryCardArea = readonly [columns: number, rows?: number];
+export const LIBRARY_CARD_AREA: Readonly<Record<string, LibraryCardArea>> = {
+  // 1 × 1 — a short name over a small control
+  Badge: [1, 1],
+  Avatar: [1, 1],
+  Link: [2, 2],
+  Label: [1, 1],
+  Switch: [1, 1],
+  Checkbox: [1, 1],
+  Heading: [1, 1],
+  ColorSwatch: [1, 1],
+  // 2 × 1
+  AvatarGroup: [2, 1],
+  LabeledValue: [2, 1],
+  StatusLight: [2, 1],
+  ProgressCircle: [2, 1],
+  Skeleton: [2, 1],
+  ImageCoordinator: [2, 1],
+  Description: [2, 1],
+  FieldError: [2, 1],
+  Tooltip: [2, 1],
+  FieldButton: [2, 1],
+  ActionButton: [2, 1],
+  ToggleButton: [2, 1],
+  FileTrigger: [2, 1],
+  PreviewTrigger: [2, 2],
+  // 3 × 1 — a field, a slider
+  ProgressBar: [3, 1],
+  Meter: [3, 1],
+  TextField: [3, 1],
+  NumberField: [3, 1],
+  SearchField: [3, 1],
+  ColorField: [3, 1],
+  Select: [3, 1],
+  ComboBox: [3, 1],
+  Cascader: [3, 1],
+  DatePicker: [3, 1],
+  DateField: [3, 1],
+  TimeField: [3, 1],
+  TokenField: [3, 1],
+  Input: [3, 1],
+  DateInput: [3, 1],
+  Slider: [3, 1],
+  RangeSlider: [3, 1],
+  SegmentedControl: [3, 1],
+  ColorSlider: [3, 1],
+  ColorSwatchPicker: [3, 1],
+  Disclosure: [3, 2],
+  CheckboxGroup: [3, 2],
+  RadioGroup: [3, 2],
+  SelectBox: [3, 2],
+  // 4 × 1 — a row of controls
+  DateRangePicker: [4, 1],
+  Stepper: [4, 2],
+  StepList: [4, 1],
+  Breadcrumbs: [4, 2],
+  Pagination: [4, 1],
+  Nav: [4, 1],
+  Accordion: [4, 2],
+  ActionBar: [4, 1],
+  InlineAlert: [4, 2],
+  ButtonGroup: [4, 1],
+  ActionButtonGroup: [4, 1],
+  ToggleButtonGroup: [4, 1],
+  Toolbar: [4, 1],
+  // 8 × 1 · 12 × 1 — a bar across the page
+  FilterBar: [8, 1],
+  Timeline: [12, 1],
+  // 3 × 2
+  ActionMenu: [3, 2],
+  IllustratedMessage: [3, 2],
+  UserCard: [3, 3],
+  ProductCard: [3, 3],
+  ColorArea: [3, 2],
+  ColorWheel: [3, 2],
+  // 4 × 2 — a list, a menu, a panel
+  Button: [4, 2],
+  LinkButton: [4, 2],
+  Autocomplete: [4, 2],
+  TextArea: [4, 2],
+  Form: [4, 2],
+  Tabs: [4, 2],
+  Menu: [4, 2],
+  Popover: [4, 2],
+  ContextualHelp: [4, 2],
+  CustomDialog: [4, 2],
+  SideNavPanel: [4, 2],
+  SideNav: [4, 2],
+  Tree: [4, 2],
+  GridList: [4, 2],
+  ListBox: [4, 2],
+  TagGroup: [4, 2],
+  DropZone: [4, 2],
+  SelectBoxGroup: [4, 2],
+  // 6 × 2 — an open body beside its trigger
+  Colors: [6, 2],
+  Toast: [6, 3],
+  Dialog: [6, 3],
+  AlertDialog: [6, 3],
+  FullscreenDialog: [6, 3],
+  Sheet: [6, 3],
+  ResizablePanelGroup: [6, 2],
+  // 3 × 3 — a card, a month
+  AssetCard: [3, 3],
+  CollectionCard: [3, 3],
+  Calendar: [3, 3],
+  // 4 × 3
+  Card: [4, 3],
+  FileUpload: [4, 3],
+  // 6 × 3
+  CardView: [6, 3],
+  RangeCalendar: [6, 3],
+  // 6 × 4 — a chart
+  Chart: [6, 4],
+  // 12 × 4 — a table, a timeline chart
+  Table: [12, 4],
+  Gantt: [12, 4],
+  // 12 × 6
+  EventCalendar: [12, 6],
 };
+const DEFAULT_CARD_AREA: LibraryCardArea = [3, 2];
 
-/** How far ahead a row looks for a card that fits its free columns (keeps the palette order readable). */
-const PACK_LOOKAHEAD = 8;
+/** How many rows above the lowest card placed so far a later card may still fill a hole. */
+const PLACE_LOOKBACK = 10;
 
 /**
- * The cards in palette order, each row filled: the row's first card is the next one, and its free
- * columns take the first of the next few cards that fit — so a wide card does not leave a hole.
+ * Where each card goes on the 12-column grid, in palette order: the first free place within
+ * `PLACE_LOOKBACK` rows of the lowest card placed — a tall card leaves its neighbours beside it and
+ * a small card fills the hole a wide one left, while the palette order stays readable. A card with
+ * no height of its own counts as one row.
  */
-export function packCards<T>(
+export function placeCards<T>(
   items: readonly T[],
-  spanOf: (item: T) => number,
+  areaOf: (item: T) => LibraryCardArea,
   columns: number,
-): T[] {
-  const rest = [...items];
-  const packed: T[] = [];
-  while (rest.length) {
-    const first = rest.shift()!;
-    packed.push(first);
-    let free = columns - Math.min(spanOf(first), columns);
-    for (let at = 0; free > 0 && at < Math.min(rest.length, PACK_LOOKAHEAD);) {
-      const span = Math.min(spanOf(rest[at]!), columns);
-      if (span <= free) {
-        packed.push(rest.splice(at, 1)[0]!);
-        free -= span;
-      } else at += 1;
-    }
-  }
-  return packed;
+): { item: T; column: number; row: number; columns: number; rows: number }[] {
+  const taken: boolean[][] = [];
+  const free = (row: number, column: number, width: number, height: number) => {
+    for (let y = row; y < row + height; y += 1)
+      for (let x = column; x < column + width; x += 1)
+        if (taken[y]?.[x]) return false;
+    return true;
+  };
+  let lowest = 0;
+  return items.map((item) => {
+    const [wanted, high = 1] = areaOf(item);
+    const width = Math.max(1, Math.min(wanted, columns));
+    const height = Math.max(1, high);
+    for (let row = Math.max(0, lowest - PLACE_LOOKBACK); ; row += 1)
+      for (let column = 0; column + width <= columns; column += 1) {
+        if (!free(row, column, width, height)) continue;
+        for (let y = row; y < row + height; y += 1) {
+          taken[y] ??= [];
+          for (let x = column; x < column + width; x += 1) taken[y]![x] = true;
+        }
+        lowest = Math.max(lowest, row);
+        return { item, column, row, columns: width, rows: height };
+      }
+  });
 }
 const GAP = 16;
 const PAGE_PADDING = 16;
@@ -225,8 +319,6 @@ const NO_ITEMS_LINE: ReadonlySet<string> = new Set([
   //  Menu card.)
   "ActionMenu",
 ]);
-/** Origins whose card draws no States line (user 2026-10-25 「DISCLOSURE - States … 삭제」). */
-const NO_STATES_LINE: ReadonlySet<string> = new Set(["Disclosure"]);
 /**
  * Variant lines a card leaves out (user 2026-10-25 「checkbox · switch - Emphasized,
  * Emphasized(instance) 자식들 모두 삭제」).
@@ -235,6 +327,11 @@ const SKIPPED_VARIANT_LINES: Readonly<Record<string, ReadonlySet<string>>> = {
   Checkbox: new Set(["emphasized"]),
   Switch: new Set(["emphasized"]),
 };
+/**
+ * Origins whose card draws no Types line — the origin alone (a Chart's chart types and layer presets
+ * are palette creations, not what the Library shows: user 2026-12-15 「차트도 library 에서는 1개만」).
+ */
+const NO_TYPES_LINE: ReadonlySet<string> = new Set(["Chart"]);
 /** Origins whose card draws no Variants line (user 2026-10-25 「… - Variants 제거」). */
 const NO_VARIANTS_LINE: ReadonlySet<string> = new Set([
   "CardView",
@@ -283,19 +380,6 @@ const sampleLayout = (values?: Readonly<Record<string, string | number>>) => {
 const CLOSED_OVERLAY_TYPES: ReadonlySet<string> = new Set(
   [...OVERLAY_BODY_TYPES].map((type) => `lib:definition:type-${type}`),
 );
-const COLOR_FAMILIES = ["accent", "neutral", "negative", "border"];
-const COLOR_SURFACES = [
-  "base",
-  "pasteboard",
-  "layer-1",
-  "layer-2",
-  "elevated",
-  "disabled",
-  "transparent",
-  "white",
-  "black",
-];
-
 const node = (
   id: NodeId,
   definitionId: NodeEntry["definitionId"],
@@ -323,8 +407,6 @@ const titleCase = (value: string) =>
 
 const set = <T>(value: T) => ({ kind: "set" as const, value });
 /** The marks of an origin and of an instance (the Layers rows' dots, in a caption). */
-const ORIGIN_MARK = "◆";
-const INSTANCE_MARK = "◇";
 
 /** What a card shows of one origin: its variants and state variants. */
 interface OriginFacets {
@@ -801,25 +883,40 @@ function pageKit(
     return ids;
   };
 
-  /** A card's columns on the tablet page (at most its two) and the mobile page (its one: no span). */
-  const spanLayers = (span: number): Partial<NodeEntry> => ({
-    responsive: {
-      tablet: {
-        layout: catalogCreationStyle({
-          style: {
-            gridColumnEnd: `span ${Math.min(span, BODY_COLUMNS.tablet)}`,
-          },
-        }).layout!,
+  /**
+   * A Library card's place on the tablet page (both its columns when it is wider than six of the
+   * desktop's twelve, else one) and the mobile page (its one): the desktop's lines and fixed height
+   * go — the grid places the card and it is as tall as its contents.
+   */
+  const placementLayers = (
+    columns: number,
+    fixedHeight: boolean,
+  ): Partial<NodeEntry> => {
+    const layer = (end: string) => {
+      const written = catalogCreationStyle({
+        style: {
+          gridColumnStart: "auto",
+          gridColumnEnd: end,
+          gridRowStart: "auto",
+          gridRowEnd: "auto",
+          ...(fixedHeight ? { height: "auto" } : {}),
+        },
+      });
+      return {
+        layout: written.layout!,
+        ...(fixedHeight ? { sizing: written.sizing } : {}),
+      };
+    };
+    return {
+      responsive: {
+        tablet: layer(columns > 6 ? "span 2" : "auto"),
+        mobile: layer("auto"),
       },
-      mobile: {
-        layout: catalogCreationStyle({ style: { gridColumnEnd: "auto" } })
-          .layout!,
-      },
-    },
-  });
+    };
+  };
   const cards: NodeId[] = [];
-  /** The columns each Library card spans (read when the body packs its rows). */
-  const cardSpans = new Map<NodeId, number>();
+  /** The area each Library card wants (placed when the body is finished). */
+  const cardAreas = new Map<NodeId, LibraryCardArea>();
   /** A card (in the order the cards are made): its title, then its lines. */
   const card = (
     cardId: NodeId,
@@ -829,8 +926,8 @@ function pageKit(
     caption: string = name,
     /** The width its contents fill (a field's ◆ — a `%` width of an auto track is nothing). */
     contentWidth?: number,
-    /** The grid columns a Library card spans (`LIBRARY_CARD_SPAN`). */
-    span = 1,
+    /** The area a Library card takes on the desktop page (`LIBRARY_CARD_AREA`). */
+    area: LibraryCardArea = DEFAULT_CARD_AREA,
   ) => {
     const title = text(
       titleId,
@@ -839,60 +936,80 @@ function pageKit(
       { fontSize: 12, fontWeight: 700 },
     );
     cards.push(
-      // (A Library card is its grid column's width, its min · max sizes auto — user 2026-10-25
+      // (A Library card is its grid area's width, its min · max sizes auto — user 2026-10-25
       // 「Library page 에 body 아래 자식의 width 는 100%」 · 「minWidth, maxWidth, minHeight,
       // maxHeight 는 auto」; a Local card as wide as its contents — 「fit-content 로」 — at least
-      // its wide origin's.)
-      frame(
-        cardId,
-        name,
-        [title, ...lines],
-        {
-          width: cardWidth,
-          // (A Library card spans the columns its contents want; the tablet page has two, the mobile page one.)
-          ...(cardWidth === "100%" && span > 1
-            ? { gridColumnEnd: `span ${span}` }
-            : {}),
-          ...(contentWidth && cardWidth === "fit-content"
-            ? { minWidth: contentWidth + 2 * CARD_PADDING }
-            : {}),
-          flexDirection: "column",
-          alignItems: "flex-start",
-          gap: 12,
-          padding: CARD_PADDING,
-          backgroundColor: color("base"),
-          borderRadius: 12,
-        },
-        span > 1 && cardWidth === "100%" ? spanLayers(span) : {},
-      ),
+      // its wide origin's. Its place on the grid is set when the body is finished.)
+      frame(cardId, name, [title, ...lines], {
+        width: cardWidth,
+        ...(contentWidth && cardWidth === "fit-content"
+          ? { minWidth: contentWidth + 2 * CARD_PADDING }
+          : {}),
+        flexDirection: "column",
+        alignItems: "flex-start",
+        gap: 12,
+        padding: CARD_PADDING,
+        backgroundColor: color("base"),
+        borderRadius: 12,
+      }),
     );
-    cardSpans.set(cardId, cardWidth === "100%" ? span : 1);
+    if (cardWidth === "100%") cardAreas.set(cardId, area);
   };
 
   /**
    * The cards in their order under the root — a body, named by its type in Layers as a
    * page's body is (user 2026-10-14) — on a grid of equal columns, three on
-   * desktop (the Library page's four), two on tablet, one on mobile (user 2026-10-25: no column frames). Its width is the
-   * breakpoint's page width, as a page body's (the composition root's page frame); its height
-   * the body rule's `100%` (user 2026-10-25).
+   * desktop (the Library page's twelve), two on tablet, one on mobile (user 2026-10-25: no column
+   * frames). Its width is the breakpoint's page width, as a page body's (the composition root's page
+   * frame); its height the body rule's `100%` (user 2026-10-25). A Library card is placed on the
+   * twelve columns by its area (`placeCards`) and, with rows of its own, as high as they are.
    */
   const finish = (rootId: NodeId) => {
     const columns = (breakpoint: "tablet" | "mobile") => ({
       layout: catalogCreationStyle({
-        style: { gridTemplateColumns: equalTracks(BODY_COLUMNS[breakpoint]) },
+        style: {
+          gridTemplateColumns: equalTracks(BODY_COLUMNS[breakpoint]),
+          // (The desktop's fixed rows go: a card is as tall as its contents.)
+          ...(cardWidth === "100%" ? { gridTemplateRows: "auto" } : {}),
+        },
       }).layout!,
     });
+    let libraryRows = 0;
+    if (cardWidth === "100%") {
+      const placed = placeCards(
+        cards,
+        (id) => cardAreas.get(id) ?? DEFAULT_CARD_AREA,
+        LIBRARY_DESKTOP_COLUMNS,
+      );
+      for (const place of placed) {
+        libraryRows = Math.max(libraryRows, place.row + place.rows);
+        const id = place.item;
+        const entry = entries.get(id)!();
+        const [, rows] = cardAreas.get(id) ?? DEFAULT_CARD_AREA;
+        const written = catalogCreationStyle({
+          style: {
+            gridColumnStart: String(place.column + 1),
+            gridColumnEnd: `span ${place.columns}`,
+            gridRowStart: String(place.row + 1),
+            gridRowEnd: `span ${place.rows}`,
+            // (No rows of its own: as tall as its contents, not stretched to its row.)
+            ...(rows
+              ? { height: libraryCardHeight(place.rows) }
+              : { alignSelf: "flex-start" }),
+          },
+        });
+        entries.set(id, () => ({
+          ...entry,
+          layout: { ...entry.layout, ...written.layout },
+          sizing: { ...entry.sizing, ...written.sizing },
+          ...placementLayers(place.columns, rows !== undefined),
+        }));
+      }
+    }
     fixed(
       node(rootId, BODY_DEFINITION, {
-        // (A Library page's rows are filled: a card that spans columns leaves no hole.)
-        children:
-          cardWidth === "100%"
-            ? packCards(
-                cards,
-                (id) => cardSpans.get(id) ?? 1,
-                LIBRARY_DESKTOP_COLUMNS,
-              )
-            : cards,
+        // (The palette's order — the cards place themselves by their own lines.)
+        children: cards,
         responsive: { tablet: columns("tablet"), mobile: columns("mobile") },
         ...catalogCreationStyle({
           style: {
@@ -902,6 +1019,13 @@ function pageKit(
                 ? LIBRARY_DESKTOP_COLUMNS
                 : BODY_COLUMNS.desktop,
             ),
+            // (Fixed rows: a row nothing starts in keeps its height, and every card's rows add up
+            // to its height — auto rows left the holes and the cards out of step.)
+            ...(libraryRows > 0
+              ? {
+                  gridTemplateRows: `repeat(${libraryRows}, ${LIBRARY_ROW_UNIT}px)`,
+                }
+              : {}),
             gap: GAP,
             padding: PAGE_PADDING,
             backgroundColor: color("neutral-subtle"),
@@ -973,87 +1097,80 @@ export function catalogComponentsPageEntries(
   // The theme first: its colors (no Icons card — user 2026-10-25 「03.icon 카드 전체 제거」) —
   // the values every component below is drawn with.
   const theme = (...path: string[]) => part("theme", ...path);
-  /** A theme value over its caption lines (the first names it with its mark). */
-  const captioned = (
-    key: string,
-    name: string,
-    sample: NodeId,
-    ...lines: string[]
-  ): PageCell => ({
-    sample,
-    captions: lines.map((value, at) =>
-      caption(theme(key, name, "caption", String(at)), value, at),
-    ),
-  });
-  // Each theme card follows the component cards: the base value as its origin (◆), the values
-  // derived from it as instances (◇) — a grouping for reading, not a document relation.
-  const origins = (key: string, cells: PageCell[]) =>
-    line(theme(key, "line", "origin"), "Origin", cells);
+  // Each theme card follows the component cards: a color a theme axis sets as an origin (◆), the
+  // values derived from it as instances (◇) — a grouping for reading, not a document relation.
   {
-    // A family's head (`accent`) is the origin; `accent-hover`, `on-accent` derive from it.
-    // Surfaces derive from `base`. The raw palette the tint and neutral pick from is left out —
-    // the card shows the semantic colors components are drawn with.
-    const names = Object.keys(lightColors);
-    const groups = new Map<string, string[]>(
-      [...COLOR_FAMILIES, "surface"].map((key) => [key, []]),
-    );
-    const heads: string[] = [];
-    for (const name of names) {
-      const family = name.replace(/^on-/, "").split("-")[0]!;
-      const semantic = COLOR_FAMILIES.includes(family);
-      if ((semantic && name === family) || name === "base") heads.push(name);
-      else if (semantic) groups.get(family)!.push(name);
-      else if (COLOR_SURFACES.includes(name)) groups.get("surface")!.push(name);
-    }
-    for (const [key, list] of groups) if (!list.length) groups.delete(key);
+    // The colors components are drawn with, as one flat grid of twelve in the order of shadcn
+    // `/create`'s preview (background · foreground · primary · secondary · muted · accent · border ·
+    // chart 1 – 5), named by that role and set by the theme's accent and tone (user 2026-12-15).
+    // The full table reads in the Design panel and the Themes panel.
+    const SWATCHES: readonly (readonly [token: string, role: string])[] = [
+      ["base", "background"],
+      ["neutral", "foreground"],
+      ["accent", "primary"],
+      ["neutral-subtle", "secondary"],
+      ["layer-1", "muted"],
+      ["accent-subtle", "accent"],
+      ["border", "border"],
+      ["chart-accent-1", "chart-1"],
+      ["chart-accent-2", "chart-2"],
+      ["chart-accent-3", "chart-3"],
+      ["chart-accent-4", "chart-4"],
+      ["chart-accent-5", "chart-5"],
+    ];
     // A 24 × 24 swatch over its name — no hex line (user 2026-11-27 「견본 격자, hex 빼기, 크기도
     // 24*24」: 44px swatches over two caption lines made the card 1440px tall). The value reads in
     // the Design panel when the swatch is selected.
-    const swatch = (name: string, mark: string, label = name) =>
-      captioned(
-        "colors",
-        name,
-        frame(themeSampleId("colors", name), name, [], {
-          width: 24,
-          height: 24,
-          flexShrink: 0,
-          backgroundColor: color(name),
-          borderRadius: 4,
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: color("border"),
-        }),
-        `${mark} ${label}`,
+    const swatch = (token: string, role: string) =>
+      frame(
+        theme("colors", "cell", token),
+        role,
+        [
+          frame(themeSampleId("colors", token), token, [], {
+            width: 24,
+            height: 24,
+            flexShrink: 0,
+            backgroundColor: color(token),
+            borderRadius: 4,
+            borderWidth: 1,
+            borderStyle: "solid",
+            borderColor: color("border"),
+          }),
+          caption(theme("colors", token, "caption", "0"), role),
+        ],
+        { flexDirection: "column", alignItems: "flex-start", gap: 6 },
       );
+    // The preview's grid: six columns, two rows — three columns on the mobile page, where the role
+    // names (`background`) would not fit six.
+    const grid = frame(
+      theme("colors", "line", "swatches"),
+      "Swatches",
+      SWATCHES.map(([token, role]) => swatch(token, role)),
+      {
+        display: "grid",
+        gridTemplateColumns: equalTracks(6),
+        width: "100%",
+        columnGap: 8,
+        rowGap: 14,
+      },
+      {
+        responsive: {
+          mobile: {
+            layout: catalogCreationStyle({
+              style: { gridTemplateColumns: equalTracks(3) },
+            }).layout!,
+          },
+        },
+      },
+    );
     card(
       theme("colors", "card"),
       theme("colors", "title"),
       "Colors",
-      [
-        ...origins(
-          "colors",
-          heads.map((name) => swatch(name, ORIGIN_MARK)),
-        ),
-        ...[...groups].flatMap(([group, list]) =>
-          line(
-            theme("colors", "line", group),
-            titleCase(group),
-            list.map((name) =>
-              swatch(
-                name,
-                INSTANCE_MARK,
-                // `accent-hover` under Accent reads `hover`; `on-accent` keeps its name.
-                name.startsWith(`${group}-`)
-                  ? name.slice(group.length + 1)
-                  : name,
-              ),
-            ),
-          ),
-        ),
-      ],
+      [grid],
       undefined,
       undefined,
-      LIBRARY_CARD_SPAN.Colors,
+      LIBRARY_CARD_AREA.Colors,
     );
   }
   // (No Typography · Spacing cards — user 2026-11-27 「typo, spacing 은 빼도 되지 않을까」: they
@@ -1233,47 +1350,45 @@ export function catalogComponentsPageEntries(
         ),
       );
     };
-    /** The instances of one variant's line: at rest, then each state. */
-    const stateCells = (variant: string | undefined) => {
-      const key = variant ?? "default";
-      const props: NodeEntry["props"] =
-        variant === undefined ? {} : variantProps(variant);
-      return [
-        instance(`${key}/default`, "Default", origin.id, props),
-        ...facets.states.map((state) =>
-          instance(`${key}/${state.name}`, state.name, state.id, props),
-        ),
-      ];
-    };
     // ADR-278 (user decision 2): the open body stands right of the trigger (a Dialog's · a Popover's under it) — a line of its own
     // (the trigger node draws no box of its own, `display: contents`). The frame is layout only
     // (not a Layers row on a derived page).
     // (A Dialog's and a Popover's body stand under their trigger — user 2026-10-25 「dialog -
     // body line 의 row → column」 · 「popover 아래 body line - column」; a Dialog's line fills the
     // card — 「width:100%」.)
-    const bodyLine = overlayId
-      ? frame(base("origin", "body-line"), "Body line", [sampleId], {
-          flexDirection:
-            origin.name === "Dialog" ||
-            origin.name === "Popover" ||
-            origin.name === "Sheet"
-              ? "column"
-              : "row",
-          ...(fullBody ? { width: "100%" } : {}),
-          gap: 12,
-          alignItems: "flex-start",
-        })
-      : undefined;
+    // Every card is a frame: its title, then a stage frame (content centered both ways — user
+    // 2026-12-15 「Frame - title - frame: alignment center center - component」) holding the
+    // origin's sample, then its other lines. An overlay's stage is its body line (its id stays).
+    const stage = frame(
+      overlayId ? base("origin", "body-line") : base("origin", "stage"),
+      overlayId ? "Body line" : "Stage",
+      [sampleId],
+      {
+        flexDirection:
+          origin.name === "Dialog" ||
+          origin.name === "Popover" ||
+          origin.name === "Sheet"
+            ? "column"
+            : "row",
+        width: "100%",
+        // (A card with a height of its own: the stage takes what its title and lines leave.)
+        flexGrow: 1,
+        gap: 12,
+        alignItems: "center",
+        justifyContent: "center",
+      },
+    );
     // The origin alone — no filled instance beside it (user 2026-10-25 「instance 객체 삭제」 card
     // by card, 2026-11-27 for every card: a list of names let origins added later draw it again).
     const originCells: PageCell[] = [
       {
-        sample: bodyLine ?? sampleId,
+        sample: stage,
         captions: [],
       },
     ];
     // The card's other lines (variants, states, items, types) — the Origin line goes first.
     const lines: NodeId[] = [];
+    let linesName = "Types";
     const items = originItems(graph, origin.id, stateIds, cardOrigins);
     if (items && NO_ITEMS_LINE.has(origin.name)) {
       // (Its origin alone.)
@@ -1281,7 +1396,8 @@ export function catalogComponentsPageEntries(
       // A collection: the states are its item origin's (the collection's own variant only tints
       // its hover) — the item at rest and in each state, drawn on its own so its display state
       // shows (inside the collection the collection's selection decides).
-      const states = [items.origin, ...(stateIds.get(items.origin) ?? [])];
+      const states = [items.origin];
+      linesName = "Item";
       // The item origin itself first (◆ — its editable sample, as a card's origin: its props and
       // styles are the project's override of the item origin; user 2026-10-13 「Item 줄 맨 앞에 ◆
       // 원본 칸」), its parts filled in as the instances beside it — unless it has a card of its
@@ -1372,53 +1488,41 @@ export function catalogComponentsPageEntries(
       // (Read on each read, as the card's Origin line — ADR-282.)
       if (itemOriginCell && itemFork)
         drawCopy(base("line", "items", "1"), itemSampleId, itemFork);
-    } else if (facets.states.length > 0 && facets.variants.length > 1) {
-      // Variants × states: a line per variant.
-      for (const variant of facets.variants.filter(
+    } else {
+      // The variants side by side, each at rest — no state instances (Disabled · Hover · Pressed ·
+      // Focus Visible; user 2026-12-15 「library 에 불필요한 instance 는 제거」 — the states are the
+      // rule's paint, read in the Design panel). A single variant is the origin itself: no line.
+      const variants = facets.variants.filter(
         (variant) => !SKIPPED_VARIANT_LINES[origin.name]?.has(variant),
-      ))
+      );
+      if (variants.length > 1 && !NO_VARIANTS_LINE.has(origin.name)) {
+        linesName = "Variants";
         lines.push(
           ...line(
-            base("line", variant),
-            titleCase(variant),
-            stateCells(variant),
-            {
-              track: cellWidth,
-            },
+            base("line", "variants"),
+            "Variants",
+            variants.map((variant) =>
+              instance(
+                variant,
+                titleCase(variant),
+                origin.id,
+                variantProps(variant),
+              ),
+            ),
+            { track: cellWidth },
           ),
         );
-    } else if (
-      facets.variants.length > 1 &&
-      !NO_VARIANTS_LINE.has(origin.name)
-    ) {
-      // No states: the variants side by side.
-      lines.push(
-        ...line(
-          base("line", "variants"),
-          "Variants",
-          facets.variants.map((variant) =>
-            instance(
-              variant,
-              titleCase(variant),
-              origin.id,
-              variantProps(variant),
-            ),
-          ),
-          { track: cellWidth },
-        ),
-      );
-    } else if (facets.states.length > 0 && !NO_STATES_LINE.has(origin.name)) {
-      lines.push(
-        ...line(base("line", "states"), "States", stateCells(undefined), {
-          track: cellWidth,
-        }),
-      );
+      }
     }
     // The palette's creation variants of the origin (a Chart's chart types — user 2026-10-06):
     // an instance of each, with the props the palette creates it with, two to a line — two `1fr`
     // columns, each instance its column's width (user 2026-10-25: fixed 248px columns widened
     // the mobile page's one column to 512) — the ◆ sample's page size (`SAMPLE_VISUAL`).
-    if (origin.kinds && origin.kinds.length > 1) {
+    if (
+      origin.kinds &&
+      origin.kinds.length > 1 &&
+      !NO_TYPES_LINE.has(origin.name)
+    ) {
       lines.push(
         ...line(
           base("line", "types"),
@@ -1461,55 +1565,33 @@ export function catalogComponentsPageEntries(
         ),
       );
     }
-    // ADR-328 Decision 15 — a Chart's layer presets (「Bar + Line」 · 「Radial HUD」): an instance of each —
-    // the type's new chart with the preset picked (its layers read the sample's value field).
-    if (origin.name === "Chart") {
-      const presets = chartLayerPresetSamples();
-      if (presets.length > 0)
-        lines.push(
-          ...line(
-            base("line", "layer-presets"),
-            "Layer presets",
-            presets.map((preset) => ({
-              sample: fixed(
-                node(
-                  originInstanceId(origin.id, `preset/${preset.key}`),
-                  origin.id,
-                  {
-                    name: `${origin.name} / ${preset.label}`,
-                    props: catalogCreationProps(
-                      graph,
-                      origin.id,
-                      origin.name,
-                      preset.props,
-                    ),
-                    ...sampleFields(
-                      SAMPLE_VISUAL[origin.name] ?? { width: "100%" },
-                    ),
-                  },
-                ),
-              ),
-              captions: [],
-            })),
-            { perLine: 2, fill: true },
-          ),
-        );
-    }
-    // The card holds its origin's cells itself, right under its title — no Origin line name, no
-    // Origin line frame (user 2026-10-25 「Origin(Text) · Origin(그룹) 제거, 원본 자식은 타이틀
-    // 아래 바로」): the card draws the ◆ after its title (`registerDrawnOrigins`), its other lines
-    // follow.
-    const holder = bodyLine ?? base("card");
+    // The card's stage frame holds the origin's cells, right under its title (user 2026-10-25 「원본 자식은 타이틀
+    // 아래 바로」): the stage draws the ◆ (`registerDrawnOrigins`), its other lines follow.
+    const holder = stage;
     // (A base part's card is titled as one: the Parts section closes the page — 2026-10-21.)
     card(
       base("card"),
       base("title"),
       origin.name,
-      [...originCells.map((cell) => cell.sample), ...lines],
+      [
+        ...originCells.map((cell) => cell.sample),
+        // The card's third frame: its Variants or Item line (user 2026-12-15 「Frame - title - frame
+        // (center) - frame (Variants or Item)」).
+        ...(lines.length > 0
+          ? [
+              frame(base("lines"), linesName, lines, {
+                flexDirection: "column",
+                alignItems: "flex-start",
+                width: "100%",
+                gap: 12,
+              }),
+            ]
+          : []),
+      ],
       // (An unlocked origin's card says so — its template is the project's copy, ADR-282 R6.)
       `${origin.category === "parts" ? `${origin.name} · part` : origin.name}${forkRoot ? " · unlocked" : ""}`,
       cellWidth,
-      LIBRARY_CARD_SPAN[origin.name],
+      LIBRARY_CARD_AREA[origin.name],
     );
     // (Read on each read: a reset — or an undo of the unlock — removes the copy before the page
     // is laid out again; the holder draws the sample until then, as a Local card's cell does.)

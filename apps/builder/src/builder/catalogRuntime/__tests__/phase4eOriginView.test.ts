@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { panelTokenUse } from "../panelTokens";
 import { beforeAll, describe, expect, it } from "vitest";
 import { preloadChartFamilies } from "./support/chartFamilies";
-import { CHART_DESCRIPTORS, tokenToCSSVar } from "@composition/rendering";
+import { tokenToCSSVar } from "@composition/rendering";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -113,13 +113,29 @@ const isLineFrame = (child: NodeEntry | undefined) =>
   (child.layout?.gridTemplateColumns !== undefined ||
     child.layout?.flexWrap !== undefined);
 /**
+ * What a card holds after its title, its stage and lines frames opened up (user 2026-12-15 「Frame -
+ * title - frame (center) - component - frame (Variants or Item)」): the stage frame stays one node
+ * (its sample inside), the lines frame gives its lines.
+ */
+/** The names of a card's lines frame (its third frame — not a line's own cells frame). */
+const LINES_FRAMES = new Set(["Variants", "Item", "Types"]);
+const cardBody = (card: NodeEntry, nodeOf: (id: string) => NodeEntry) =>
+  card.children
+    .slice(1)
+    .map(nodeOf)
+    .flatMap((child) =>
+      LINES_FRAMES.has(child.name ?? "") && !isLineFrame(child)
+        ? child.children.map(nodeOf)
+        : [child],
+    );
+/**
  * A card's lines (user 2026-10-25 — no frame per line or per cell): after the title, each line's
  * name (a Text) and its grids (frames named as the line) — a grid's first row the samples, the
  * rows under it their captions.
  */
 const cardLines = (card: NodeEntry, nodeOf: (id: string) => NodeEntry) => {
   const lines: { name: string; grids: NodeEntry[] }[] = [];
-  for (const child of card.children.slice(1).map(nodeOf)) {
+  for (const child of cardBody(card, nodeOf)) {
     if (!isLineFrame(child)) continue;
     const last = lines.at(-1);
     if (last && last.name === child.name) last.grids.push(child);
@@ -156,7 +172,7 @@ const lineCells = (
  * (ADR-278: the body to the right of its trigger).
  */
 const aloneCells = (card: NodeEntry, nodeOf: (id: string) => NodeEntry) => {
-  const children = card.children.slice(1).map(nodeOf);
+  const children = cardBody(card, nodeOf);
   // (A line: its name — a Text named as the grid after it — then its grids.)
   const grid = isLineFrame;
   const first = children.findIndex(
@@ -167,7 +183,9 @@ const aloneCells = (card: NodeEntry, nodeOf: (id: string) => NodeEntry) => {
   return children
     .slice(0, first < 0 ? undefined : first)
     .map((cell) =>
-      cell.name === "Body line" ? nodeOf(cell.children[0]!) : cell,
+      cell.name === "Body line" || cell.name === "Stage"
+        ? nodeOf(cell.children[0]!)
+        : cell,
     )
     .map((sample) => ({ sample, name: sample.name }));
 };
@@ -260,7 +278,7 @@ describe("ADR-248 4e library origin view", () => {
     };
     const sampleRecord = workspace.itemsOfNode(sampleId, 1)[0]!.identity;
     const hoverRecord = workspace.itemsOfNode(
-      pageNode(workspace, originInstanceId(button.id, "primary/Hover")),
+      pageNode(workspace, originInstanceId(button.id, "primary")),
       1,
     )[0]!.identity;
     expandTo(sampleRecord, hoverRecord);
@@ -282,12 +300,9 @@ describe("ADR-248 4e library origin view", () => {
     expect(names.filter(Boolean)).not.toContain("Origin");
     expect(names.filter(Boolean)[0]).toBe("Button");
     expect(catalogComponentRole(graphOf(workspace), sampleId)).toBe("origin");
-    const hover = pageNode(
-      workspace,
-      originInstanceId(button.id, "primary/Hover"),
-    );
+    const hover = pageNode(workspace, originInstanceId(button.id, "primary"));
     expect(catalogComponentRole(graphOf(workspace), hover)).toBe("instance");
-    // Every drawn node has a position (selection, panels): the Button origin and its states.
+    // Every drawn node has a position (selection, panels): the Button origin and a variant.
     for (const id of [sampleId, hover]) {
       const [item] = workspace.itemsOfNode(id, 1);
       expect(workspace.positionOfRecord(item!.identity)).toBeDefined();
@@ -300,7 +315,7 @@ describe("ADR-248 4e library origin view", () => {
       (record) =>
         record.sourceId ===
         componentPageNodeId(
-          `${ORIGIN_VIEW_NODE}/origin/${button.id}/line/primary/label`,
+          `${ORIGIN_VIEW_NODE}/origin/${button.id}/line/variants/label`,
         ),
     )!;
     expect(resolveCatalogClickRecord(records, label.id, undefined)).toBe(
@@ -397,28 +412,50 @@ describe("ADR-248 4e library origin view", () => {
         ),
       ),
     ).toBeUndefined();
-    // Colors lists the semantic colors only — no row of the raw palette they pick from.
+    // Colors is one flat grid of twelve in shadcn `/create`'s order (user 2026-12-15): background ·
+    // foreground · primary · secondary · muted · accent · border · chart 1 – 5, two rows of six —
+    // not the whole table, no raw palette, no line per family.
     const linesOf = (name: string) =>
       cardLines(
         cards.find((candidate) => candidate.name === name)!,
         nodeOf,
       );
     const cellsOf = (line: { grids: NodeEntry[] }) => lineCells(line, nodeOf);
-    expect(linesOf("Colors").map((line) => line.name)).toEqual([
-      "Origin",
-      "Accent",
-      "Neutral",
-      "Negative",
-      "Border",
-      "Surface",
-    ]);
     const colorRows = linesOf("Colors");
-    expect(cellsOf(colorRows[0]!).map((cell) => cell.name)).toEqual(
-      expect.arrayContaining(["◆ accent", "◆ neutral", "◆ base"]),
-    );
-    expect(cellsOf(colorRows[1]!).map((cell) => cell.name)).toEqual(
-      expect.arrayContaining(["◇ hover", "◇ on-accent"]),
-    );
+    expect(colorRows).toHaveLength(1);
+    // One grid of twelve cells (a swatch over its role), six columns — three on the mobile page.
+    const [swatchGrid] = colorRows[0]!.grids;
+    expect(colorRows[0]!.grids).toHaveLength(1);
+    expect(swatchGrid!.children).toHaveLength(12);
+    expect(
+      String(
+        (swatchGrid!.layout?.gridTemplateColumns as { value: string }).value,
+      ),
+    ).toBe("repeat(6, minmax(0, 1fr))");
+    expect(
+      String(
+        (
+          swatchGrid!.responsive?.mobile?.layout?.gridTemplateColumns as {
+            value: string;
+          }
+        ).value,
+      ),
+    ).toBe("repeat(3, minmax(0, 1fr))");
+    const roleOf = (cell: NodeEntry) => nodeOf(cell.children[1]!).name;
+    expect(swatchGrid!.children.map(nodeOf).map(roleOf)).toEqual([
+      "background",
+      "foreground",
+      "primary",
+      "secondary",
+      "muted",
+      "accent",
+      "border",
+      "chart-1",
+      "chart-2",
+      "chart-3",
+      "chart-4",
+      "chart-5",
+    ]);
     // No Typography · Spacing card (user 2026-11-27 「typo, spacing 은 빼도 되지 않을까」).
     expect(
       graph.getEntry(
@@ -437,14 +474,8 @@ describe("ADR-248 4e library origin view", () => {
     // The origin under the title (no Origin line — user 2026-10-25), then its instances: a line
     // per variant (no line of sizes — a size is a prop of every instance, and the line took most
     // of a card).
-    expect(rows.map((row) => row.name)).toEqual([
-      "Accent",
-      "Primary",
-      "Secondary",
-      "Negative",
-      "Premium",
-      "Genai",
-    ]);
+    // (one line of the variants, each at rest — no state instances; user 2026-12-15)
+    expect(rows.map((row) => row.name)).toEqual(["Variants"]);
     const sampleOf = (cell: { sample: NodeEntry }) => cell.sample;
     const origin = "lib:definition:origin-component-button";
     // The origin's cell holds its one editable sample — no caption under it (user 2026-10-25
@@ -452,22 +483,21 @@ describe("ADR-248 4e library origin view", () => {
     const [originCell] = aloneCells(card, nodeOf);
     expect(originCell!.name).toBe("Button");
     expect(sampleOf(originCell!).id).toBe(originSampleId(origin));
-    // A variant's line: instances of the origin at rest, then of its state variants — one grid,
-    // named by their instances.
-    expect(rows[1]!.grids).toHaveLength(1);
-    const primary = cellsOf(rows[1]!);
-    expect(primary.map((cell) => cell.name)).toEqual([
-      "Button / Primary / Default",
-      "Button / Primary / Disabled",
-      "Button / Primary / Hover",
-      "Button / Primary / Pressed",
-      "Button / Primary / Focus Visible",
+    // The Variants line: an instance of the origin per variant, at rest — one grid, named by their
+    // instances; no Disabled · Hover · Pressed · Focus Visible instance.
+    expect(rows[0]!.grids).toHaveLength(1);
+    const variantCells = cellsOf(rows[0]!);
+    expect(variantCells.map((cell) => cell.name)).toEqual([
+      "Button / Accent",
+      "Button / Primary",
+      "Button / Secondary",
+      "Button / Negative",
+      "Button / Premium",
+      "Button / Genai",
     ]);
-    expect(primary.map((cell) => sampleOf(cell).definitionId)).toEqual(
-      ["", "--disabled", "--hover", "--pressed", "--focus-visible"].map(
-        (state) => `${origin}${state}`,
-      ),
-    );
+    expect(
+      variantCells.every((cell) => sampleOf(cell).definitionId === origin),
+    ).toBe(true);
     // A card has no Parts row (it drew the origin once more; what a collection holds is its
     // Item row).
     expect(linesOf("TextField").map((row) => row.name)).not.toContain("Parts");
@@ -499,7 +529,8 @@ describe("ADR-248 4e library origin view", () => {
         ),
         cell.name,
       ).toBe(true);
-    expect(linesOf("SideNavPanel").map((row) => row.name)).toEqual(["States"]);
+    // (No States line — a state is not drawn as an instance, user 2026-12-15.)
+    expect(linesOf("SideNavPanel").map((row) => row.name)).toEqual([]);
     // A field with a control Group (ADR-256 Phase 6b — a ComboBox's list items sit in its ListBox
     // part) is not a collection: no Item line.
     expect(linesOf("ComboBox").map((row) => row.name)).not.toContain("Item");
@@ -511,7 +542,7 @@ describe("ADR-248 4e library origin view", () => {
       ).map((cell) => cell.name),
     ).toEqual(["GridList"]);
     // The Item row opens with the item origin itself (its editable sample; user 2026-10-13
-    // 「Item 줄 맨 앞에 ◆ 원본 칸」), then its instances at rest and in each state.
+    // 「Item 줄 맨 앞에 ◆ 원본 칸」), then its instance at rest.
     const ITEM_ORIGIN =
       "lib:definition:origin-component-gridlist-item-default" as LibraryDefinitionId;
     const [itemOriginCell, ...itemCells] = cellsOf(gridRows[0]!);
@@ -569,31 +600,19 @@ describe("ADR-248 4e library origin view", () => {
         }),
       ),
     ).toThrow(new CatalogOriginEditError("LIBRARY_LOCKED"));
-    expect(itemCells.map((cell) => sampleOf(cell).definitionId)).toEqual(
-      [
-        "",
-        "--unselected",
-        "--disabled",
-        "--hover",
-        "--pressed",
-        "--focus-visible",
-      ].map(
-        (state) =>
-          `lib:definition:origin-component-gridlist-item-default${state}`,
-      ),
-    );
-    const hoverItem = sampleOf(itemCells[3]!);
-    expect(catalogComponentRole(graph, hoverItem.id)).toBe("instance");
+    // The item at rest only — no state instance (user 2026-12-15).
+    expect(itemCells.map((cell) => sampleOf(cell).definitionId)).toEqual([
+      "lib:definition:origin-component-gridlist-item-default",
+    ]);
+    const restItem = sampleOf(itemCells[0]!);
+    expect(catalogComponentRole(graph, restItem.id)).toBe("instance");
     expect(
-      hoverItem.descendantOverrides.find(
+      restItem.descendantOverrides.find(
         (item) => item.kind === "patch" && item.props,
       ),
     ).toMatchObject({
       address: {
-        instances: [
-          hoverItem.id,
-          "lib:template:component-gridlist-item-default--hover",
-        ],
+        instances: [restItem.id],
         templatePath: [
           "lib:template:component-gridlist-item-default",
           "lib:template:component-gridlist-item-default__label",
@@ -601,20 +620,18 @@ describe("ADR-248 4e library origin view", () => {
       },
       props: { children: { kind: "set", value: "Item" } },
     });
-    const accentHover = sampleOf(cellsOf(rows[0]!)[2]!);
-    expect(accentHover.definitionId).toBe(`${origin}--hover`);
-    expect(accentHover.props).toEqual({
+    const accentCell = sampleOf(cellsOf(rows[0]!)[0]!);
+    expect(accentCell.definitionId).toBe(origin);
+    expect(accentCell.props).toEqual({
       variant: { kind: "set", value: "accent" },
     });
-    expect(catalogComponentRole(graph, accentHover.id)).toBe("instance");
+    expect(catalogComponentRole(graph, accentCell.id)).toBe("instance");
     // No instance of a card sets a size.
     expect(
       rows.flatMap((row) =>
         cellsOf(row).map((cell) => sampleOf(cell).props.size),
       ),
     ).toEqual(rows.flatMap((row) => cellsOf(row).map(() => undefined)));
-    // A Chart card draws an instance per chart type — the palette's creation variants of the
-    // origin, each with the props the palette creates it with.
     const cardOf = (name: string) =>
       cards.find((candidate) => candidate.name === name)!;
     // Dialog · Popover · ContextualHelp (their body open), CardView and the collections · groups ·
@@ -663,7 +680,10 @@ describe("ADR-248 4e library origin view", () => {
     expect(aloneCells(meter, nodeOf).map((cell) => cell.name)).toEqual([
       "Meter",
     ]);
-    expect(nodeOf(meter.children[1]!).id).toBe(
+    // (The card's stage frame draws the ◆ — and holds its origin reference.)
+    const stage = nodeOf(meter.children[1]!);
+    expect(stage.name).toBe("Stage");
+    expect(nodeOf(stage.children[0]!).id).toBe(
       originSampleId(
         "lib:definition:origin-component-meter" as LibraryDefinitionId,
       ),
@@ -673,71 +693,28 @@ describe("ADR-248 4e library origin view", () => {
         graph.storedEntry(
           pageNode(
             workspace,
-            originCardId(
+            `${originCardId(
               "lib:definition:origin-component-meter" as LibraryDefinitionId,
-            ),
+            ).slice(0, -"/card".length)}/origin/stage` as NodeId,
           ),
         ) as NodeEntry
       ).originOf,
     ).toBe("lib:definition:origin-component-meter");
-    const chartRows = linesOf("Chart");
-    // (No Variants row — the Chart has no variant axis, 2026-10-12. ADR-328 Decision 15: its
-    //  layer presets are a second two-column line.)
-    expect(chartRows.map((row) => row.name)).toEqual([
-      "Types",
-      "Layer presets",
-    ]);
-    const chartTypes = cellsOf(chartRows[0]!);
-    // Every palette chart type, in palette order (ADR-306 — the families' types join the 7 series
-    //   types as their Phase lands: kpi 3 · category 12).
-    expect(chartTypes.map((cell) => cell.name)).toEqual(
-      CHART_DESCRIPTORS.map((d) => `Chart / ${d.label}`),
-    );
-    // ADR-306 Phase 5 — the series rows with the donut · bubble preset rows beside their types.
-    expect(chartTypes.slice(0, 9).map((cell) => cell.name)).toEqual(
-      [
-        "Area",
-        "Bar",
-        "Line",
-        "Pie",
-        "Donut",
-        "Radar",
-        "Radial",
-        "Scatter",
-        "Bubble",
-      ].map((name) => `Chart / ${name} Chart`),
-    );
-    // (2026-11-16: a sample writes only what differs from the origin — the bar origin's kind is
-    // its own.)
-    expect(chartTypes.map((cell) => sampleOf(cell).props.chartType)).toEqual(
-      CHART_DESCRIPTORS.map((d) =>
-        d.chartType === "bar" ? undefined : { kind: "set", value: d.chartType },
-      ),
-    );
-    expect(sampleOf(chartTypes[0]!).definitionId).toBe(
-      "lib:definition:origin-component-chart",
-    );
-    expect(catalogComponentRole(graph, sampleOf(chartTypes[0]!).id)).toBe(
-      "instance",
-    );
+    // A Chart card is its origin alone (user 2026-12-15 「차트도 library 에서는 1개만」): no Types line
+    // of the palette's chart types, no layer presets (ADR-328 Decision 15 — palette creations).
+    expect(linesOf("Chart")).toEqual([]);
     const rectOf = (id: string) => {
       const [record] = workspace.root.recordsOfSource(id);
       return workspace.root.getGeometry([record!]).get(record!)!;
     };
-    // The chart types are drawn two to a line (each half the card's inner width — two `1fr`
-    // columns, user 2026-10-25), the ◆ the card's inner width.
-    const chartRects = chartTypes.map((cell) => rectOf(sampleOf(cell).id));
+    // The ◆ is the card's inner width.
     const chart =
       "lib:definition:origin-component-chart" as LibraryDefinitionId;
     const chartInner =
       rectOf(pageNode(workspace, originCardId(chart))).width - 2 * 24;
-    expect(chartRects.map((rect) => Math.round(rect.width))).toEqual(
-      chartTypes.map(() => Math.round((chartInner - 16) / 2)),
-    );
     expect(rectOf(pageNode(workspace, originSampleId(chart))).width).toBe(
       chartInner,
     );
-    expect(chartRects.every((rect) => rect.height > 0)).toBe(true);
     // A ColorSlider's and a DropZone's ◆ fill their card (no 300px cap · the DropZone's height its
     // content's — the page's values, the rule's stay the origin's and its instances'), a
     // ColorField's Input its field (the rule's per-size `ch` cap is gone) — user 2026-10-25.
@@ -810,7 +787,7 @@ describe("ADR-248 4e library origin view", () => {
         workspace,
         originInstanceId(
           "lib:definition:origin-component-button" as LibraryDefinitionId,
-          "primary/default",
+          "primary",
         ),
       ),
     );
@@ -820,16 +797,16 @@ describe("ADR-248 4e library origin view", () => {
     ]);
     expect(menuRect.width).toBeGreaterThan(buttonRect.width);
     expect(menuRect.height).toBeGreaterThan(buttonRect.height);
-    // The body is a grid of four equal columns on desktop (user 2026-10-25 「3:3:3」 · 「library -
-    // desktop 일 때 column 3 → 4」), the cards
-    // directly in it in their numbered order, row by row; it is the breakpoint's page wide (a
-    // page body's width — desktop, tablet, mobile) and as tall as its cards (`height: 100%`).
+    // The body is a grid of twelve equal columns on desktop (user 2026-12-16 「12 column」; 4 until
+    // then), the cards directly in it in their numbered order, row by row; it is the breakpoint's
+    // page wide (a page body's width — desktop, tablet, mobile) and as tall as its cards
+    // (`height: 100%`).
     const body = nodeOf(ORIGIN_VIEW_NODE);
     expect(body.layout).toMatchObject({
       display: { kind: "set", value: "grid" },
       gridTemplateColumns: {
         kind: "set",
-        value: "repeat(4, minmax(0, 1fr))",
+        value: "repeat(12, minmax(0, 1fr))",
       },
     });
     expect(body.children.every((id) => isPageCard(id))).toBe(true);
@@ -853,37 +830,66 @@ describe("ADR-248 4e library origin view", () => {
       }),
     ).toEqual([]);
     const boxes = body.children.map((id) => rectOf(id));
-    // Cards differ in size (user 2026-12-15 「컴퍼넌트마다 크기가 달라서 다양한 셀크기」): a card spans
-    // the columns its contents want (`LIBRARY_CARD_SPAN`), so a card is k equal columns plus the gaps
-    // between them (k = 1, 2 or 4), and its `gridColumnEnd` says which.
-    const share = (CANVAS_VIEWPORT.desktop.width - 2 * 16 - 3 * 16) / 4;
-    const spanOfCard = (id: NodeId) => {
-      const end = (nodeOf(id).layout as Record<string, { value?: string }>)
-        .gridColumnEnd?.value;
-      return end ? Number(end.replace("span ", "")) : 1;
-    };
+    // Cards differ in size (user 2026-12-16 「각 컴퍼넌트 마다 영역」): a card takes `columns × rows`
+    // of the grid (`LIBRARY_CARD_AREA`), placed by its own lines — k columns plus the gaps between
+    // them, and, with rows, rows of 144 plus the gaps. (`libraryCardFit.test.ts` holds every card
+    // to its area.)
+    const share = (CANVAS_VIEWPORT.desktop.width - 2 * 16 - 11 * 16) / 12;
+    const lineOf = (id: NodeId, key: string) =>
+      (nodeOf(id).layout as Record<string, { value?: string }>)[key]?.value;
+    const spanOfCard = (id: NodeId) =>
+      Number(lineOf(id, "gridColumnEnd")!.replace("span ", ""));
     const spans = body.children.map(spanOfCard);
-    expect(new Set(spans)).toEqual(new Set([1, 2, 4]));
+    expect(new Set(spans).size).toBeGreaterThan(4);
     expect(
       body.children.every(
         (id, at) =>
           Math.abs(
             boxes[at]!.width - (spans[at]! * share + (spans[at]! - 1) * 16),
+          ) < 1 &&
+          Math.abs(
+            boxes[at]!.x -
+              (16 + (Number(lineOf(id, "gridColumnStart")) - 1) * (share + 16)),
           ) < 1,
       ),
     ).toBe(true);
-    // … and the rows are filled: every row but the last holds four columns of cards.
-    const rowTotals = new Map<number, number>();
-    boxes.forEach((box, at) =>
-      rowTotals.set(
-        Math.round(box.y),
-        (rowTotals.get(Math.round(box.y)) ?? 0) + spans[at]!,
+    // … no two cards overlap.
+    const overlap = (a: (typeof boxes)[number], b: (typeof boxes)[number]) =>
+      a.x < b.x + b.width - 1 &&
+      b.x < a.x + a.width - 1 &&
+      a.y < b.y + b.height - 1 &&
+      b.y < a.y + a.height - 1;
+    expect(
+      boxes.some((box, at) =>
+        boxes.slice(at + 1).some((other) => overlap(box, other)),
+      ),
+    ).toBe(false);
+    // The rows are fixed (144 each — user 2026-12-16 「rows 를 auto 로 하게되니 빈칸들과 높이가 안맞게된다」):
+    // a card's top is its row line's, a card is its rows' height, and a row nothing starts in is as
+    // tall as the rest.
+    const rowCount = Math.max(
+      ...body.children.map(
+        (id) =>
+          Number(lineOf(id, "gridRowStart")) -
+          1 +
+          Number(lineOf(id, "gridRowEnd")!.replace("span ", "")),
       ),
     );
-    const rowSpans = [...rowTotals.entries()].sort((x, y) => x[0] - y[0]);
-    expect(rowSpans.slice(0, -1).every(([, total]) => total === 4)).toBe(true);
+    expect(
+      (body.layout as Record<string, { value?: string }>).gridTemplateRows
+        ?.value,
+    ).toBe(`repeat(${rowCount}, 144px)`);
+    expect(
+      body.children.every((id, at) => {
+        const rowStart = Number(lineOf(id, "gridRowStart"));
+        const rows = Number(lineOf(id, "gridRowEnd")!.replace("span ", ""));
+        return (
+          Math.abs(boxes[at]!.y - (16 + (rowStart - 1) * 160)) < 1 &&
+          Math.abs(boxes[at]!.height - (rows * 144 + (rows - 1) * 16)) < 1
+        );
+      }),
+    ).toBe(true);
     expect(boxes[0]!.x).toBe(16);
-    expect(Math.max(...rowSpans.map(([y]) => y))).toBeGreaterThan(boxes[0]!.y);
     expect(rectOf(ORIGIN_VIEW_NODE).width).toBe(CANVAS_VIEWPORT.desktop.width);
     const lastCard = boxes.at(-1)!;
     expect(rectOf(ORIGIN_VIEW_NODE).height).toBeCloseTo(
@@ -891,7 +897,7 @@ describe("ADR-248 4e library origin view", () => {
       0,
     );
     expect(lastCard.y).toBeGreaterThan(CANVAS_VIEWPORT.desktop.height);
-    // Two columns on tablet (a card spans at most both), one on mobile (a card spans none).
+    // Two columns on tablet (a card wider than six of the twelve spans both), one on mobile (none).
     for (const [breakpoint, columns] of [
       ["tablet", 2],
       ["mobile", 1],
@@ -934,12 +940,12 @@ describe("ADR-248 4e library origin view", () => {
     // `auto` columns of states made every mobile card 525 wide live); a theme card's captioned
     // cells and a Chart's types (two `1fr` columns) stay grids.
     const lineFrames = body.children
-      .flatMap((id) => nodeOf(id).children.map(nodeOf))
+      .flatMap((id) => cardBody(nodeOf(id), nodeOf))
       .filter(isLineFrame);
     const wrapping = lineFrames.filter(
       (line) => line.layout?.flexWrap !== undefined,
     );
-    expect(wrapping.length).toBeGreaterThan(15);
+    expect(wrapping.length).toBeGreaterThan(10);
     expect(
       new Set(
         wrapping.map((line) =>
@@ -960,8 +966,9 @@ describe("ADR-248 4e library origin view", () => {
         .every(
           (line) =>
             captioned(line.children.map(nodeOf)) ||
-            line.name === "Types" ||
-            line.name === "Layer presets",
+            // (The Colors card's swatch grid.)
+            line.name === "Swatches" ||
+            line.name === "Types",
         ),
     ).toBe(true);
     workspace.setBreakpoint("desktop");
@@ -1036,7 +1043,7 @@ describe("ADR-248 4e library origin view", () => {
     // The stored page's own nodes take edits as a page's do (user 2026-10-25 — library-body is a
     // page's body) — once the Library is unlocked; locked, they take none.
     const pageNodes = [
-      pageNode(workspace, originInstanceId(button.id, "primary/Hover")),
+      pageNode(workspace, originInstanceId(button.id, "primary")),
       ORIGIN_VIEW_NODE,
     ];
     for (const id of pageNodes)
@@ -1381,9 +1388,10 @@ describe("ADR-248 4e library origin view", () => {
       return card;
     };
     const rowsOf = (name: string) =>
-      cardOf(name)
-        .children.slice(1)
-        .map(nodeOf)
+      cardBody(cardOf(name), nodeOf)
+        .flatMap((row) =>
+          row.name === "Stage" ? row.children.map(nodeOf) : [row],
+        )
         .map((row) => row.name);
     // A picker's or an overlay's trigger is a Button held once, outside any slot: a part. Its
     // items (a Menu's, a Select's) are in a popup — no Item line (the Button card has the
@@ -1420,15 +1428,15 @@ describe("ADR-248 4e library origin view", () => {
       "ButtonGroup",
     ])
       expect([name, rowsOf(name)]).toEqual([name, [name]]);
-    // A Disclosure's card draws no States line, a Checkbox's and a Switch's no Emphasized line
-    // (user 2026-10-25).
+    // No card draws a States line (user 2026-12-15), a Checkbox's and a Switch's no Emphasized line
+    // (user 2026-10-25) — with Emphasized left out they hold one variant: the origin alone.
     expect(rowsOf("Disclosure")).not.toContain("States");
     for (const name of ["Checkbox", "Switch"])
       expect([name, rowsOf(name)]).toEqual([
         name,
         expect.not.arrayContaining(["Emphasized"]),
       ]);
-    expect(rowsOf("Checkbox")).toContain("Default");
+    expect(rowsOf("Checkbox")).not.toContain("Default");
     expect(
       cards
         .filter((card) =>

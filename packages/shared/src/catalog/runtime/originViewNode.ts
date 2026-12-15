@@ -17,8 +17,7 @@ export const COMPONENTS_VIEW = "view:components";
  */
 export const PROJECT_COMPONENTS_VIEW = "view:project-components";
 export type CatalogComponentsViewId =
-  | typeof COMPONENTS_VIEW
-  | typeof PROJECT_COMPONENTS_VIEW;
+  typeof COMPONENTS_VIEW | typeof PROJECT_COMPONENTS_VIEW;
 /** Either derived components page (the built-in origins, or the project's components). */
 export const isComponentsView = (
   id: string | undefined,
@@ -155,8 +154,7 @@ export const originCardId = (originId: LibraryDefinitionId): NodeId =>
 /** A card of the page: a component's (`originCardId`) or a theme's. */
 export const isPageCard = (id: string | undefined): boolean =>
   !!id &&
-  ((isPageViewNode(id) && id.endsWith("/card")) ||
-    storedRole(id) === "card");
+  ((isPageViewNode(id) && id.endsWith("/card")) || storedRole(id) === "card");
 
 const PROJECT_CARD_PREFIX = `${PROJECT_ORIGIN_VIEW_NODE}/component/`;
 /** A project component's card on the project components page. */
@@ -165,21 +163,20 @@ export const projectComponentCardId = (definitionId: string): NodeId =>
 /** The cell that holds a component's origin node on the project components page. */
 export const projectComponentOriginCellId = (definitionId: string): NodeId =>
   `${PROJECT_CARD_PREFIX}${definitionId}/origin` as NodeId;
-export const isProjectComponentOriginCell = (
-  id: string | undefined,
-): boolean =>
+export const isProjectComponentOriginCell = (id: string | undefined): boolean =>
   !!id &&
   ((id.startsWith(PROJECT_CARD_PREFIX) && id.endsWith("/origin")) ||
     storedRole(id) === "local");
 /**
- * ADR-282: the Library page nodes other than a card that hold an origin's ◆ (an overlay's body
- * line, a collection card's Item line) — an unlocked origin's copy root stands there. (A card
- * holds its origin's ◆ itself, under its title — user 2026-10-25.)
+ * ADR-282: the Library page nodes other than a card that hold an origin's ◆ (a card's stage
+ * frame — an overlay's is its body line — and a collection card's Item line) — an unlocked
+ * origin's copy root stands there. (The stage is centered under the card's title — user 2026-12-15.)
  */
 export const isLibraryOriginCell = (id: string | undefined): boolean =>
   !!id &&
   ((id.startsWith(`${ORIGIN_VIEW_NODE}/origin/`) &&
-    (id.endsWith("/origin/body-line") ||
+    (id.endsWith("/origin/stage") ||
+      id.endsWith("/origin/body-line") ||
       id.endsWith("/line/items/1"))) ||
     storedRole(id) === "origin");
 
