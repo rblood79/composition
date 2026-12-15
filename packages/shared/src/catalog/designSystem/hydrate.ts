@@ -111,14 +111,29 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
+function jsonOf(value: unknown): string | undefined {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return undefined;
+  }
+}
+
 export function hydrateDesignSystem(
   definition: unknown,
   options: { revision?: number } = {},
 ): HydrateResult {
+  const revision = options.revision ?? 0;
+  // (the same content under the same key passed the checks once — an edit · an undo · a Preview
+  //   message that brings it again does not walk the rules again)
+  const id = (definition as { id?: unknown } | null)?.id;
+  if (typeof id === "string") {
+    const hit = hydrated.get(designSystemKey({ id, revision }));
+    if (hit && hit.json === jsonOf(definition)) return { ok: true, set: hit.set };
+  }
   const rejections = validateDesignSystem(definition);
   if (rejections.length > 0) return { ok: false, rejections };
   const stored = definition as DesignSystemDefinition;
-  const revision = options.revision ?? 0;
   const key = designSystemKey({ id: stored.id, revision });
   const json = JSON.stringify(stored);
   const cached = hydrated.get(key);

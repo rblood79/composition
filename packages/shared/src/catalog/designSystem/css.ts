@@ -55,17 +55,26 @@ export function componentsBundleOrder(
   });
 }
 
+// (a set is frozen and one object per `<id>@<revision>` — the output checks · the bundle · the
+//   Builder's preparation of one edit all ask for the same inputs and sheets)
+const inputsOf = new WeakMap<ActiveDesignSystem, CatalogCssInputs>();
+const sheetsOf = new WeakMap<ActiveDesignSystem, ReadonlyMap<string, string>>();
+
 /** The generator's inputs for `set` (the default set's checks and bytes when it is the default). */
 export function designSystemCssInputs(
   set: ActiveDesignSystem,
   options: { log?: (message: string) => void } = {},
 ): CatalogCssInputs {
-  return catalogCssInputs(set.table, {
+  const cached = options.log ? undefined : inputsOf.get(set);
+  if (cached) return cached;
+  const inputs = catalogCssInputs(set.table, {
     log: options.log,
     ...(set.id === DEFAULT_DESIGN_SYSTEM_ID
       ? {}
       : { set: { replacedTypes: set.replacedTypes } }),
   });
+  if (!options.log) inputsOf.set(set, inputs);
+  return inputs;
 }
 
 /**
@@ -78,6 +87,8 @@ export function designSystemGeneratedSheets(
   set: ActiveDesignSystem,
   options: { log?: (message: string) => void } = {},
 ): Map<string, string> {
+  const cached = options.log ? undefined : sheetsOf.get(set);
+  if (cached) return new Map(cached);
   const inputs = designSystemCssInputs(set, options);
   const sheets = new Map<string, string>([
     ["CatalogStates", catalogStateStylesheet()],
@@ -94,6 +105,7 @@ export function designSystemGeneratedSheets(
     );
     if (css !== null) sheets.set(spec.name, css);
   }
+  if (!options.log) sheetsOf.set(set, new Map(sheets));
   return sheets;
 }
 

@@ -51,9 +51,13 @@ const GENERATOR_FUNCTIONS = [
   "publishedDesignSystemFor",
 ];
 
-let failed = false;
-for (const entry of ENTRIES) {
-  let text;
+const GENERATOR_PATTERN = new RegExp(
+  `function (${GENERATOR_FUNCTIONS.join("|")})\\d*\\(`,
+  "g",
+);
+
+/** One entry's bundle text — a build failure ends the gate (exit 2). */
+async function bundleText(entry) {
   try {
     const result = await esbuild.build({
       entryPoints: [path.join(ROOT, entry)],
@@ -77,8 +81,9 @@ for (const entry of ENTRIES) {
       external: ["*?url", "*?raw", "*?worker", "virtual:*", "*?inline"],
       define: { "import.meta.env": "{}" },
     });
-    text =
-      result.outputFiles.find((file) => file.path.endsWith(".js"))?.text ?? "";
+    return (
+      result.outputFiles.find((file) => file.path.endsWith(".js"))?.text ?? ""
+    );
   } catch (error) {
     console.error(
       `[design-system-bundle] ${entry}: 번들 실패`,
@@ -86,9 +91,15 @@ for (const entry of ENTRIES) {
     );
     process.exit(2);
   }
-  const found = GENERATOR_FUNCTIONS.filter((name) =>
-    new RegExp(`function ${name}\\d*\\(`).test(text),
-  );
+}
+
+// (the entries are independent builds — they run together, the report keeps the entry order)
+const texts = await Promise.all(ENTRIES.map(bundleText));
+let failed = false;
+ENTRIES.forEach((entry, index) => {
+  const found = [
+    ...new Set([...texts[index].matchAll(GENERATOR_PATTERN)].map((m) => m[1])),
+  ];
   if (found.length > 0) {
     failed = true;
     console.error(
@@ -97,5 +108,5 @@ for (const entry of ENTRIES) {
   } else {
     console.log(`[design-system-bundle] ${entry}: 생성기 0`);
   }
-}
+});
 process.exit(failed ? 1 : 0);

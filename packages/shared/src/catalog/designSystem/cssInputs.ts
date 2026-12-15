@@ -84,6 +84,213 @@ export interface CatalogCssSetOptions {
   readonly replacedTypes: ReadonlySet<string>;
 }
 
+/** catalog `structure.archetype` 은 string("default" 포함). spec 에 없는 값은 미지정과 같다. */
+function toArchetypeId(value: string): ArchetypeId | undefined {
+  return isArchetypeId(value) ? value : undefined;
+}
+
+/**
+ * A `null` leaf — no catalog paint in that state: Canvas draws no fill · no border and leaves the
+ * glyph color to the owner. (`revert-layer` would also roll back the rule's own base block in the same
+ * layer — a selected ColorSwatch drew a currentColor border the Canvas does not draw.)
+ */
+const NO_CATALOG_VALUE = {
+  backgroundColor: "transparent",
+  color: "inherit",
+  borderColor: "transparent",
+} as const;
+
+/** A tree without the branches under `drop` conditions (a toggle-indicator's container paints no selected box). */
+function withoutConditions<T>(
+  tree: ConditionalValue<T>,
+  drop: ReadonlySet<string>,
+): ConditionalValue<T> {
+  if (!isConditionNode(tree)) return tree;
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(tree as Record<string, unknown>))
+    if (!drop.has(key))
+      out[key] = isValueCondition(key)
+        ? Object.fromEntries(
+            Object.entries(child as Record<string, unknown>).map(
+              ([value, branch]) => [
+                value,
+                withoutConditions(branch as ConditionalValue<T>, drop),
+              ],
+            ),
+          )
+        : withoutConditions(child as ConditionalValue<T>, drop);
+  return out as ConditionalValue<T>;
+}
+
+interface CssBlock {
+  readonly selector: string;
+  readonly media?: string;
+  readonly line: string;
+}
+
+/**
+ * Compiled blocks → sheet lines. Blocks are grouped by selector when that keeps every property's own
+ * block order (the cascade only orders blocks that set the same property); otherwise each block stands
+ * alone, in order.
+ */
+function groupedCss(blocks: readonly CssBlock[]): string[] {
+  const groups = new Map<
+    string,
+    { selector: string; media?: string; lines: string[] }
+  >();
+  const order = new Map<string, number>();
+  const lastIndex = new Map<string, number>();
+  let grouped = true;
+  for (const block of blocks) {
+    const key = `${block.media ?? ""}|${block.selector}`;
+    if (!order.has(key)) order.set(key, order.size);
+    const property = block.line.slice(0, block.line.indexOf(":"));
+    const at = order.get(key)!;
+    if ((lastIndex.get(property) ?? -1) > at) grouped = false;
+    lastIndex.set(property, at);
+    const group = groups.get(key);
+    if (group) group.lines.push(block.line);
+    else
+      groups.set(key, {
+        selector: block.selector,
+        ...(block.media ? { media: block.media } : {}),
+        lines: [block.line],
+      });
+  }
+  const runs = grouped
+    ? [...groups.values()]
+    : blocks.map((block) => ({
+        selector: block.selector,
+        ...(block.media ? { media: block.media } : {}),
+        lines: [block.line],
+      }));
+  const lines: string[] = [];
+  for (const group of runs) {
+    const body = group.lines.map((line) => `  ${line}`);
+    if (group.media)
+      lines.push(
+        `${group.media} {`,
+        `${group.selector} {`,
+        ...body,
+        "}",
+        "}",
+        "",
+      );
+    else lines.push(`${group.selector} {`, ...body, "}", "");
+  }
+  return lines;
+}
+
+const kebab = (property: string) =>
+  property.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/** A state-style leaf as CSS declarations — `focusRing` is a ring token (outline + offset). */
+function stateStyleDeclarations(
+  property: string,
+  value: string | number,
+): string[] {
+  if (property === "focusRing") {
+    if (value === "none") return ["outline: none;"];
+    const ring = resolveFocusRingToken(value as TokenRef);
+    return [
+      `outline: ${ring.outline};`,
+      `outline-offset: ${ring.outlineOffset};`,
+    ];
+  }
+  const css =
+    typeof value === "string" && value.startsWith("{shadow.")
+      ? `var(--shadow-${value.slice(8, -1)})`
+      : // (a length ref — `{length.…}` — is resolved by the sheet's length pass, like a rootSelectors string)
+        typeof value === "string" &&
+          value.startsWith("{") &&
+          !value.startsWith("{length.")
+        ? tokenToCSSVar(value as TokenRef)
+        : String(value);
+  return [`${kebab(property)}: ${css};`];
+}
+
+/**
+ * A variant's rest paint — the `default` leaves of its condition trees (ADR-297 Phase 3i). The generated base block
+ * paints the default variant with it (no `data-variant` match needed); every state is `variantPaintCssFor`.
+ */
+function variantRestPaint(v: ComponentRuleVariant): VariantRestPaint {
+  const border = paintAt(v.paint.borderColor);
+  return {
+    background: paintAt(v.paint.backgroundColor) as TokenRef | undefined,
+    text: (paintAt(v.paint.color) ?? "{color.neutral}") as TokenRef,
+    ...(border !== undefined ? { border: border as TokenRef } : {}),
+    // (The Canvas reads the variant's line — `buildCatalogShapes` `visual.borderStyle`; the sheet
+    //  wrote `solid` for every rule, so a DropZone was dashed on the Canvas only — 2026-11-18.)
+    ...(v.borderStyle ? { borderStyle: v.borderStyle } : {}),
+  };
+}
+
+/**
+ * `rule.densities` → `composition.containerVariants.density` 합성 (2026-08-21).
+ *
+ * density 는 Spectrum 규칙상 폰트를 건드리지 않고 간격/수직 padding 만 바꾸므로 size 축과
+ * 분리된 `densities` 에 산다. CSS 는 이미 containerVariants 를 `[data-{attr}="{value}"]` 로
+ * emit 하므로, 별도 emit 경로를 만들지 않고 여기서 합성해 재사용한다.
+ * 기존 containerVariants 가 있으면 보존하고 `density` 키만 얹는다.
+ *
+ * **수동 `containerVariants.density` 와 병합한다 (2026-08-21)**: 간격(gap/paddingY)만으로
+ * 표현되지 않는 density 차이가 있다 — ToggleButtonGroup 의 compact 는 Spectrum 규칙상
+ * 버튼이 **연결**되므로(양끝만 radius + `-1px` 겹침) nested selector 가 필요하다. 그건
+ * `densities` 스키마로 표현할 수 없어 catalog 에 직접 쓰는데, 여기서 통째로 덮어쓰면
+ * 그 nested 가 사라진다. 그래서 density 이름별로 `styles` 만 얹고 `nested` 는 보존한다.
+ */
+function mergeDensityVariants(
+  composition: ComponentSpec<unknown>["composition"] | undefined,
+  densities:
+    | Record<string, { gap?: number; paddingY?: number; minHeight?: number }>
+    | undefined,
+): ComponentSpec<unknown>["composition"] {
+  if (!densities || Object.keys(densities).length === 0) {
+    return composition as ComponentSpec<unknown>["composition"];
+  }
+
+  const existing = (composition?.containerVariants?.density ?? {}) as Record<
+    string,
+    { styles?: Record<string, string>; nested?: unknown }
+  >;
+  const densityVariants: Record<string, unknown> = { ...existing };
+
+  for (const [densityName, spacing] of Object.entries(densities)) {
+    const styles: Record<string, string> = {};
+    if (spacing.gap !== undefined) styles.gap = `${spacing.gap}px`;
+    if (spacing.paddingY !== undefined) {
+      styles["padding-top"] = `${spacing.paddingY}px`;
+      styles["padding-bottom"] = `${spacing.paddingY}px`;
+    }
+    // (ADR-295 후속: an S2 cell minimum — `scaled(n)` — is its device formula.)
+    if (spacing.minHeight !== undefined) {
+      const ref = ruleSizeLengthRef(spacing, "minHeight");
+      styles["min-height"] =
+        (ref && ruleLengthCss(ref)) ?? `${spacing.minHeight}px`;
+    }
+    if (Object.keys(styles).length === 0) continue;
+    // 수동 정의(주로 `nested`)를 보존하고 `styles` 만 얹는다 — 같은 속성이면 densities 우선
+    //   (`densities` 가 간격의 SSOT 이고 수동 쪽은 표현 불가한 규칙만 담는다).
+    const prev = existing[densityName];
+    densityVariants[densityName] = {
+      ...prev,
+      styles: { ...prev?.styles, ...styles },
+    };
+  }
+
+  if (Object.keys(densityVariants).length === 0) {
+    return composition as ComponentSpec<unknown>["composition"];
+  }
+
+  return {
+    ...(composition ?? {}),
+    containerVariants: {
+      ...(composition?.containerVariants ?? {}),
+      density: densityVariants,
+    },
+  } as ComponentSpec<unknown>["composition"];
+}
+
 /** The CSS inputs of a final rule table (a design system set's — `ActiveDesignSystem.table`). */
 export function catalogCssInputs(
   table: Readonly<ComponentRulesTable>,
@@ -95,46 +302,6 @@ export function catalogCssInputs(
 ): CatalogCssInputs {
   const log = options.log ?? (() => {});
   const set = options.set;
-  /** catalog `structure.archetype` 은 string("default" 포함). spec 에 없는 값은 미지정과 같다. */
-  function toArchetypeId(value: string): ArchetypeId | undefined {
-    return isArchetypeId(value) ? value : undefined;
-  }
-
-  /** ADR-297 Phase 3 — the paint properties a variant's condition tree carries, as CSS properties. */
-
-  /**
-   * A `null` leaf — no catalog paint in that state: Canvas draws no fill · no border and leaves the
-   * glyph color to the owner. (`revert-layer` would also roll back the rule's own base block in the same
-   * layer — a selected ColorSwatch drew a currentColor border the Canvas does not draw.)
-   */
-  const NO_CATALOG_VALUE = {
-    backgroundColor: "transparent",
-    color: "inherit",
-    borderColor: "transparent",
-  } as const;
-
-  /** A tree without the branches under `drop` conditions (a toggle-indicator's container paints no selected box). */
-  function withoutConditions<T>(
-    tree: ConditionalValue<T>,
-    drop: ReadonlySet<string>,
-  ): ConditionalValue<T> {
-    if (!isConditionNode(tree)) return tree;
-    const out: Record<string, unknown> = {};
-    for (const [key, child] of Object.entries(tree as Record<string, unknown>))
-      if (!drop.has(key))
-        out[key] = isValueCondition(key)
-          ? Object.fromEntries(
-              Object.entries(child as Record<string, unknown>).map(
-                ([value, branch]) => [
-                  value,
-                  withoutConditions(branch as ConditionalValue<T>, drop),
-                ],
-              ),
-            )
-          : withoutConditions(child as ConditionalValue<T>, drop);
-    return out as ConditionalValue<T>;
-  }
-
   /**
    * ADR-297 Phase 3 — a rule's variant paint as CSS: each variant's condition tree under its
    * `[data-variant]` value, compiled by `compileConditionTree` (every condition inside `:where()`, so
@@ -262,93 +429,6 @@ export function catalogCssInputs(
     return groupedCss(blocks);
   }
 
-  interface CssBlock {
-    readonly selector: string;
-    readonly media?: string;
-    readonly line: string;
-  }
-
-  /**
-   * Compiled blocks → sheet lines. Blocks are grouped by selector when that keeps every property's own
-   * block order (the cascade only orders blocks that set the same property); otherwise each block stands
-   * alone, in order.
-   */
-  function groupedCss(blocks: readonly CssBlock[]): string[] {
-    const groups = new Map<
-      string,
-      { selector: string; media?: string; lines: string[] }
-    >();
-    const order = new Map<string, number>();
-    const lastIndex = new Map<string, number>();
-    let grouped = true;
-    for (const block of blocks) {
-      const key = `${block.media ?? ""}|${block.selector}`;
-      if (!order.has(key)) order.set(key, order.size);
-      const property = block.line.slice(0, block.line.indexOf(":"));
-      const at = order.get(key)!;
-      if ((lastIndex.get(property) ?? -1) > at) grouped = false;
-      lastIndex.set(property, at);
-      const group = groups.get(key);
-      if (group) group.lines.push(block.line);
-      else
-        groups.set(key, {
-          selector: block.selector,
-          ...(block.media ? { media: block.media } : {}),
-          lines: [block.line],
-        });
-    }
-    const runs = grouped
-      ? [...groups.values()]
-      : blocks.map((block) => ({
-          selector: block.selector,
-          ...(block.media ? { media: block.media } : {}),
-          lines: [block.line],
-        }));
-    const lines: string[] = [];
-    for (const group of runs) {
-      const body = group.lines.map((line) => `  ${line}`);
-      if (group.media)
-        lines.push(
-          `${group.media} {`,
-          `${group.selector} {`,
-          ...body,
-          "}",
-          "}",
-          "",
-        );
-      else lines.push(`${group.selector} {`, ...body, "}", "");
-    }
-    return lines;
-  }
-
-  const kebab = (property: string) =>
-    property.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-
-  /** A state-style leaf as CSS declarations — `focusRing` is a ring token (outline + offset). */
-  function stateStyleDeclarations(
-    property: string,
-    value: string | number,
-  ): string[] {
-    if (property === "focusRing") {
-      if (value === "none") return ["outline: none;"];
-      const ring = resolveFocusRingToken(value as TokenRef);
-      return [
-        `outline: ${ring.outline};`,
-        `outline-offset: ${ring.outlineOffset};`,
-      ];
-    }
-    const css =
-      typeof value === "string" && value.startsWith("{shadow.")
-        ? `var(--shadow-${value.slice(8, -1)})`
-        : // (a length ref — `{length.…}` — is resolved by the sheet's length pass, like a rootSelectors string)
-          typeof value === "string" &&
-            value.startsWith("{") &&
-            !value.startsWith("{length.")
-          ? tokenToCSSVar(value as TokenRef)
-          : String(value);
-    return [`${kebab(property)}: ${css};`];
-  }
-
   /**
    * ADR-297 Phase 3b — a rule's root state styles (`structure.stateStyles`) as CSS: each property's
    * condition tree compiled by `compileConditionTree` (conditions inside `:where()` — every block has
@@ -452,8 +532,6 @@ export function catalogCssInputs(
    */
   function ruleSizeToSizeSpec(
     s: Record<string, unknown>,
-    paddingX = 0,
-    paddingY = 0,
     /** ADR-345 — the rule's type when a set other than the default is generated. */
     setType?: string,
   ): SizeSpec {
@@ -466,11 +544,12 @@ export function catalogCssInputs(
       if (set.replacedTypes.has(setType))
         stated.declared = new Set(Object.keys(s));
     }
+    const lengthRefs = ruleSizeLengthRefs(s);
     return {
       ...stated,
       height: (s.height as number) ?? 0,
-      paddingX: (s.paddingX as number) ?? paddingX,
-      paddingY: (s.paddingY as number) ?? paddingY,
+      paddingX: (s.paddingX as number) ?? 0,
+      paddingY: (s.paddingY as number) ?? 0,
       fontSize:
         (s.fontSize as SizeSpec["fontSize"]) ?? ("" as SizeSpec["fontSize"]),
       borderRadius:
@@ -521,24 +600,8 @@ export function catalogCssInputs(
         : {}),
       // ADR-295 Phase 3c-3: the block's relative lengths (`ofHeight` · `em`) — the copy above holds their
       //   desktop px, the generator writes the formula.
-      ...(ruleSizeLengthRefs(s) ? { lengthRefs: ruleSizeLengthRefs(s) } : {}),
+      ...(lengthRefs ? { lengthRefs } : {}),
     } as SizeSpec;
-  }
-
-  /**
-   * A variant's rest paint — the `default` leaves of its condition trees (ADR-297 Phase 3i). The generated base block
-   * paints the default variant with it (no `data-variant` match needed); every state is `variantPaintCssFor`.
-   */
-  function variantRestPaint(v: ComponentRuleVariant): VariantRestPaint {
-    const border = paintAt(v.paint.borderColor);
-    return {
-      background: paintAt(v.paint.backgroundColor) as TokenRef | undefined,
-      text: (paintAt(v.paint.color) ?? "{color.neutral}") as TokenRef,
-      ...(border !== undefined ? { border: border as TokenRef } : {}),
-      // (The Canvas reads the variant's line — `buildCatalogShapes` `visual.borderStyle`; the sheet
-      //  wrote `solid` for every rule, so a DropZone was dashed on the Canvas only — 2026-11-18.)
-      ...(v.borderStyle ? { borderStyle: v.borderStyle } : {}),
-    };
   }
 
   /**
@@ -546,72 +609,6 @@ export function catalogCssInputs(
    * ComponentSpec 배열로 합성. spec 파일 존재 여부와 무관 — virtual emit 집합은 `rule.structure`
    * 보유 여부가 정한다 (ADR-912 Phase 2 — generator-local STRUCTURE_META Map 삭제).
    */
-  /**
-   * `rule.densities` → `composition.containerVariants.density` 합성 (2026-08-21).
-   *
-   * density 는 Spectrum 규칙상 폰트를 건드리지 않고 간격/수직 padding 만 바꾸므로 size 축과
-   * 분리된 `densities` 에 산다. CSS 는 이미 containerVariants 를 `[data-{attr}="{value}"]` 로
-   * emit 하므로, 별도 emit 경로를 만들지 않고 여기서 합성해 재사용한다.
-   * 기존 containerVariants 가 있으면 보존하고 `density` 키만 얹는다.
-   *
-   * **수동 `containerVariants.density` 와 병합한다 (2026-08-21)**: 간격(gap/paddingY)만으로
-   * 표현되지 않는 density 차이가 있다 — ToggleButtonGroup 의 compact 는 Spectrum 규칙상
-   * 버튼이 **연결**되므로(양끝만 radius + `-1px` 겹침) nested selector 가 필요하다. 그건
-   * `densities` 스키마로 표현할 수 없어 catalog 에 직접 쓰는데, 여기서 통째로 덮어쓰면
-   * 그 nested 가 사라진다. 그래서 density 이름별로 `styles` 만 얹고 `nested` 는 보존한다.
-   */
-  function mergeDensityVariants(
-    composition: ComponentSpec<unknown>["composition"] | undefined,
-    densities:
-      | Record<string, { gap?: number; paddingY?: number; minHeight?: number }>
-      | undefined,
-  ): ComponentSpec<unknown>["composition"] {
-    if (!densities || Object.keys(densities).length === 0) {
-      return composition as ComponentSpec<unknown>["composition"];
-    }
-
-    const existing = (composition?.containerVariants?.density ?? {}) as Record<
-      string,
-      { styles?: Record<string, string>; nested?: unknown }
-    >;
-    const densityVariants: Record<string, unknown> = { ...existing };
-
-    for (const [densityName, spacing] of Object.entries(densities)) {
-      const styles: Record<string, string> = {};
-      if (spacing.gap !== undefined) styles.gap = `${spacing.gap}px`;
-      if (spacing.paddingY !== undefined) {
-        styles["padding-top"] = `${spacing.paddingY}px`;
-        styles["padding-bottom"] = `${spacing.paddingY}px`;
-      }
-      // (ADR-295 후속: an S2 cell minimum — `scaled(n)` — is its device formula.)
-      if (spacing.minHeight !== undefined) {
-        const ref = ruleSizeLengthRef(spacing, "minHeight");
-        styles["min-height"] =
-          (ref && ruleLengthCss(ref)) ?? `${spacing.minHeight}px`;
-      }
-      if (Object.keys(styles).length === 0) continue;
-      // 수동 정의(주로 `nested`)를 보존하고 `styles` 만 얹는다 — 같은 속성이면 densities 우선
-      //   (`densities` 가 간격의 SSOT 이고 수동 쪽은 표현 불가한 규칙만 담는다).
-      const prev = existing[densityName];
-      densityVariants[densityName] = {
-        ...prev,
-        styles: { ...prev?.styles, ...styles },
-      };
-    }
-
-    if (Object.keys(densityVariants).length === 0) {
-      return composition as ComponentSpec<unknown>["composition"];
-    }
-
-    return {
-      ...(composition ?? {}),
-      containerVariants: {
-        ...(composition?.containerVariants ?? {}),
-        density: densityVariants,
-      },
-    } as ComponentSpec<unknown>["composition"];
-  }
-
   function buildVirtualSpecs(
     options: { sharedRoots?: boolean } = {},
   ): ComponentSpec<unknown>[] {
@@ -655,8 +652,6 @@ export function catalogCssInputs(
       for (const [sizeName, ruleSize] of Object.entries(rule.sizes)) {
         sizes[sizeName] = ruleSizeToSizeSpec(
           ruleSize as Record<string, unknown>,
-          0,
-          0,
           key,
         );
       }

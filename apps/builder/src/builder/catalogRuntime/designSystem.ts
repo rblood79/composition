@@ -147,6 +147,12 @@ export function prepareBuilderDesignSystem(
   let running = preparing.get(set);
   if (running) return running.then(announce);
   running = (async () => {
+    // (the bundle's inputs load while the checks run — a refused set only wastes the reads)
+    const reading = styleSourceReader();
+    reading.catch(() => undefined);
+    void Promise.all([import("postcss"), import("autoprefixer")]).catch(
+      () => undefined,
+    );
     const [{ designSystemOutputIssues }, { designSystemContrastIssues }] =
       await Promise.all([
         import("../../../../../packages/shared/src/catalog/designSystem/outputChecks"),
@@ -161,7 +167,7 @@ export function prepareBuilderDesignSystem(
         `${set.id}@${set.revision}`,
         rejections,
       );
-    const css = await designSystemBundleFor(set);
+    const css = await designSystemBundleFor(set, await reading);
     // (The CSS before the library: once the library is prepared a theme may name the set.)
     setDesignSystemBundleCss(set, css);
     try {
