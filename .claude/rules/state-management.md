@@ -105,12 +105,12 @@ paths:
 
 ## 4. 데이터 — Collections · 5. 상태 변수 · 6. Interaction → [data-interaction.md](data-interaction.md)
 
-세 절은 [data-interaction.md](data-interaction.md) 에 있다 (절 번호 §4 · §5 · §6 유지). 그 파일은 데이터 · 변수 · interaction · Preview 세션 · resolver · 명령 · 문서 파일을 읽을 때 로드된다. 아래 경우는 `paths` 에 걸리지 않아도 **먼저 그 파일을 읽는다**:
+§4 는 [data-interaction.md](data-interaction.md), §5 · §6 은 거기서 가른 `data-interaction-variables.md` (§5) · `-rules.md` · `-session.md` · `-repeat.md` (§6) 에 있다 (절 번호 유지). 각 파일은 그 주제의 데이터 · 변수 · interaction · Preview 세션 · resolver · 명령 · 문서 파일을 읽을 때 로드된다. 아래 경우는 `paths` 에 걸리지 않아도 **먼저 그 파일을 읽는다**:
 
-- `compositionRoot.ts` 의 행 감싸개 (`catalogBindingKey` · `catalogBindingQuery` · `dataReaderRoots` · `planBindingOwners` · `refreshRows` · `refreshState`) 를 고칠 때 — §4 · §6
-- Canvas · DOM 에서 바운드 행 (`catalogBoundRows` · `repeat` 항목 · `rowIndex` · 표시 창) 을 읽거나 그리는 코드를 고칠 때 — §4 · §6 「반복 표시」
-- `{{ }}` 템플릿 · 입력 변수 · 날짜 값을 읽는 새 소비처를 만들 때 — §5
-- When · Do · capability · open 소유 · controlled 상태 prop 을 건드릴 때 — §6
+- `compositionRoot.ts` 의 행 감싸개 (`catalogBindingKey` · `catalogBindingQuery` · `dataReaderRoots` · `planBindingOwners` · `refreshRows` · `refreshState`) 를 고칠 때 — §4 · §6 (`-session`)
+- Canvas · DOM 에서 바운드 행 (`catalogBoundRows` · `repeat` 항목 · `rowIndex` · 표시 창) 을 읽거나 그리는 코드를 고칠 때 — §4 · §6 「반복 표시」 (`-repeat`) · 표시 창 (`-session`)
+- `{{ }}` 템플릿 · 입력 변수 · 날짜 값을 읽는 새 소비처를 만들 때 — §5 (`-variables`)
+- When · Do · capability · open 소유 · controlled 상태 prop 을 건드릴 때 — §6 (`-rules`)
 
 ## 7. Styles · Properties 패널 입력
 
@@ -127,7 +127,7 @@ paths:
 - 구조 편집으로 template 부품이 owned node가 된 field의 Content 패널은 실제 부품 값을 읽고,
   부모의 의미 속성 편집·Reset과 부품 쓰기를 한 명령으로 적용한다. 부품 직접 편집과 Undo도 패널 구독 대상에 포함한다.
 
-- 놓은 원본 instance 의 slot 기본 내용은 놓는 순간 소유 노드 (`fillSlot`) 다 — `insertNodes` · 컬렉션 "+" 가 `ownSlotContents` (`commands/materialize.ts`) 를 부른다. 선언된 slot 외에 항목을 담은 자리 (Menu) 와 중첩 원본 slot 의 항목 채움 (Select · ComboBox 의 ListBox) 도 같다. 연결된 목록은 `repeat` 표시가 붙은 소유 항목을 행마다 반복하고 나머지 항목은 고정 항목으로 그 자리에 둔다 (ADR-310 Phase 3 — [data-interaction.md](data-interaction.md) §6 「반복 표시」), `{prop}` 에 묶인 slot 만 템플릿 자리로 둔다. 한 주소의 override 는 하나라서 `fillSlot` 이 그 자리의 prop · style 쓰기 (`DescendantPatchFields`) 도 담는다 — patch 를 읽는 곳은 `descendantPatchOf` 로 읽는다. 조상 타입은 원본 이름이 아니라 루트 타입으로 읽는다 (`ancestorTypes`).
+- 놓은 원본 instance 의 slot 기본 내용은 놓는 순간 소유 노드 (`fillSlot`) 다 — `insertNodes` · 컬렉션 "+" 가 `ownSlotContents` (`commands/materialize.ts`) 를 부른다. 선언된 slot 외에 항목을 담은 자리 (Menu) 와 중첩 원본 slot 의 항목 채움 (Select · ComboBox 의 ListBox) 도 같다. 연결된 목록은 `repeat` 표시가 붙은 소유 항목을 행마다 반복하고 나머지 항목은 고정 항목으로 그 자리에 둔다 (ADR-310 Phase 3 — [data-interaction-repeat.md](data-interaction-repeat.md) §6 「반복 표시」), `{prop}` 에 묶인 slot 만 템플릿 자리로 둔다. 한 주소의 override 는 하나라서 `fillSlot` 이 그 자리의 prop · style 쓰기 (`DescendantPatchFields`) 도 담는다 — patch 를 읽는 곳은 `descendantPatchOf` 로 읽는다. 조상 타입은 원본 이름이 아니라 루트 타입으로 읽는다 (`ancestorTypes`).
 
 - 렌더 중 ref 를 갱신하지 않는다 — 렌더가 소비하는 입력·헤더 스냅샷은 state 또는 외부 구독으로 읽고, 최신 이벤트 콜백은 commit 에서 연결한다. 이전 consumer의 cleanup은 새 consumer를 끊지 않아야 한다.
 

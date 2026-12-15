@@ -152,7 +152,8 @@ Any      → Superseded  : 후속 ADR이 이 결정을 대체. 본문 상단에 
 
 - 착수 시 첫 미완료 단계의 선행 조건을 확인한다. 변경 전 기준선은 그 단계에서 요구할 때 측정하고, 구현 결과를 판정하는 Gate는 해당 단계의 변경 후 실행한다.
 - Superseded 시 **후속 ADR 링크 필수** — 체인이 끊기면 히스토리 추적 불가
-- Status 변경 시 `docs/adr/README.md` 테이블도 동시 갱신
+- Status 변경 시 `docs/adr/README.md` 테이블 (「지금 열려 있는 것」 항목 · 권장 착수 순서 · 완료 표) 도 동시 갱신
+- 상태 메모 (Proposed 추가 · Accepted · Phase 닫힘 · Implemented …) 는 README 맨 위가 아니라 `docs/adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md` 에 메모당 파일 하나로 쓴다 (2026-12-15 — 형식 `docs/adr/log/README.md`). **Why**: README 제목 아래에 메모를 끼워 넣는 구조라 병렬 세션의 rebase 가 같은 줄에서 충돌했다. README 에 이미 있는 메모는 보관본이다
 
 ## 템플릿
 
@@ -241,4 +242,4 @@ ADR 작성 후 아래를 자가 검증한다. 하나라도 실패하면 해당 �
 - 기각된 대안에 기각 사유 없음
 - 구현 상세를 ADR 본문에 장문으로 포함 (Phase 목록, 파일 변경표, 체크리스트, 코드 예시 포함)
 - Superseded 시 후속 ADR 링크 누락
-- Status 변경 시 README.md 미갱신
+- Status 변경 시 README.md 미갱신 · 상태 메모를 README 맨 위에 끼워 넣기 (`docs/adr/log/` 에 파일로)

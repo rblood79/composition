@@ -71,7 +71,7 @@ COMPONENT_RULES_TABLE
 ```
 
 - 칠은 variant `paint` 조건 트리 하나 (ADR-297) — Canvas 는 평가 (`resolveCatalogPaint`), 생성 CSS 는 compile (`compileConditionTree`) 로 같은 트리를 읽는다. consumer 는 해석된 `paint` 만 읽고 상태 분기를 따로 두지 않는다 (`.claude/rules/canvas-rendering.md` §2.5.5)
-- TokenRef 는 S2 체계만 사용 (`{color.accent}` / `{color.neutral}` 등) — 매핑 정본: `.claude/rules/css-tokens.md`
+- TokenRef 는 S2 체계만 사용 (`{color.accent}` / `{color.neutral}` 등) — 매핑 정본: `.claude/rules/css-tokens-theme.md`
 
 ## 컴포넌트당 spec 파일 — 0개 (ADR-248 으로 패키지 삭제)
 

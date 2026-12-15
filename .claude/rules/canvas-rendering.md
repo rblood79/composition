@@ -17,42 +17,11 @@ paths:
 
 > 항목에서 뺀 사건 · 실측 기록 (Why) 일부는 [rule-why/canvas-rendering.md](../skills/composition-patterns/reference/rule-why/canvas-rendering.md) 에 있다 — 같은 증상을 디버깅하거나 규칙을 바꿀 때 읽는다.
 
-- Skeleton 로딩 글자의 Canvas 막대는 DOM 로딩 span 의 줄 상자를 따른다 — 높이 = span 자기 서체 content area (`measureFontBox`, 줄 baseline 기준), `pre` · `pre-wrap` 은 줄 끝 공백 포함, 말줄임은 host padding box 끝 (`skeletonLines.ts`). host 장식선은 시트가 투명으로 지운다.
-
-- DOM pass 의 노드 props 에는 RAC context 가 합쳐져 있다 — 「작성값」 (`catalogAuthoredVisual`) 은 문서 record (`root.domInputs.get(id)`) 로 판정하고, 상위가 비활성화하는 Button (ButtonGroup · field) 의 글자 · 아이콘은 그 Button 의 상태 칠을 따른다 (`catalogToggleButtonGlyphOwner`).
-
-- 글자 모양 입력 (OpenType 기능 · 가변 축) 은 서체 이름으로 가르지 않고 CSS 규칙 하나로 두 consumer 에 준다 — 기능은 `CATALOG_FONT_FEATURES` 를 Canvas paragraph 와 문서 root (`applyCatalogPreviewTheme`) 가 읽고, 축은 `cssFontVariations` (`wght` · `wdth` · `opsz` = 글자 크기) 를 측정 · 그리기가 쓴다. **Why (2026-11-09):** Publish 에 기능이 없어 Pretendard 14px 문장이 Canvas 343.35 / DOM 341.80 으로 Label 줄 나눔이 갈렸고, Canvas 가 `opsz` 를 빼 Inter 16px 이 531.26 / 525.86 이었다 (`wdth` 는 Adobe Clean 에만 넘기는 분기였다). 게이트 `documentFontFeatures` · `variableFontAxes` (내장 서체 전부).
-
-- rule 텍스트 leaf가 part rule의 `whiteSpace`를 받으면 지원 판정과 실제 text shape 전달을 함께 연결한다.
-
-- DOM 콘텐츠 래퍼를 Canvas 레이아웃 part로 표현하면 최소 폭도 같은 catalog selector에서 읽는다.
-
-- Preview 전역 reset의 font smoothing은 실제 Publish stylesheet와 같은 값을 상속한다.
-
-- inline fragment의 baseline과 폭은 엔진 출력에서 paint까지 보존한다. CSS line-box 메트릭은 같은 typography의 실제 측정값을 캐시하며, 메트릭 없는 측정기의 firstBaseline을 임의 비율로 덮지 않는다.
-
-- Design의 typography 표시와 px 줄 높이 쓰기는 renderer와 같은 `derivedProps` 우선순위를 사용한다.
-
-- FontMgr용 내부 family alias는 Paragraph 등록에만 사용한다. Typeface 저장소의 font box는 등록된 family와 weight/style로 조회한다.
-
-- `currentColor` 테두리는 색상 파서 전에 해당 노드의 최종 글자색으로 해석한다.
-
-- Canvas는 OS 글꼴을 읽지 못한다. 글리프가 없는 글자는 `fontFamilies` 목록의 다음 등록 서체로만 대체되므로, 문서 기본 서체 (Pretendard) 를 `catalogFontFamilies` 와 `catalogCssFontFamily` 양쪽 목록 끝에 둔다. **Why (2026-11-07):** 영문 전용 서체의 한글이 DOM은 시스템 글꼴, Canvas는 ☒ 로 갈렸다. `enableFontFallback` 은 등록 서체를 자동 탐색하지 않는다 (CanvasKit 실측).
-- CSS normal 서체 폭을 Canvas의 variable font 축에도 명시한다.
-- CJK의 동일 face·subset과 사이트 locale을 측정·페인트에 함께 전달한다. **Why (2026-11-06):** 같은 한국어 font bytes라도 DOM `lang=ko-KR`의 OpenType `locl`이 Canvas에서 빠지면 공백 advance가 달라졌다. 새 글자 subset은 같은 variant를 교체하고 FontCollection·측정 캐시를 함께 갱신한다.
-
-- Picker 메뉴의 기본 폭은 owner context에서 계산하고 Popover의 명시적 저작 폭을 우선한다. Group의 저작 스타일도 DOM 제어 상자에 전달한다.
-
-- RAC SelectValue가 목록 Text를 재사용하면 선택값 context에서 typography를 상속하고 목록 context의 inline 크기를 그대로 가져오지 않는다.
-
-- fixed 상자 (Portal · Sheet · 저작 fixed) 는 top layer 목록에 들어도 명령은 자기 페이지 자식 안에 페이지 기준 좌표로 기록된다 — 명령을 잘라 실행하는 경로 (viewport · damage sequence) 는 drag top layer (`topLayerSubtree`) 만 조상 없이 실행한다. **Why (2026-11-12):** sequence 가 fixed 상자를 root 로 잘라 페이지 이동이 빠져, Page 2 에서 연 Sheet 가 장면 원점의 Home 위에 그려졌다 (선택 테두리는 Page 2). 원점의 페이지에서는 드러나지 않아 두 번째 페이지로 시험한다 (`viewportExecution.test.ts`).
-
-- Portal·Sheet는 일반 fixed와 구분해 페이지 마지막에 그리며 hit-test도 같은 stream 순서를 쓴다. 모달 배경막의 pointer 영역과 본체 선택 테두리는 분리한다.
-
-- 열린 overlay owner의 선택·hover·측정·눈금자는 본체의 최종 scene 경계를 읽고, 문서 선택 identity와 분리한다. resize는 표시 본체의 override에 쓰며 portal 표시를 끌어 흐름의 트리거를 이동시키지 않는다. **Why (2026-11-04)**: DialogTrigger 선택 테두리 310×176이 화면 상단에 남고 Modal 본체만 중앙에 그려졌다. Sheet·Popover·Menu·PreviewTrigger도 같은 경계 소비 누락이었다. 전체 페이지 순회 대신 선택 owner의 조립 경로만 해석한다.
-
-- catalog 색상 토큰은 hex뿐 아니라 CSS `rgba()`도 전달한다. shape 변환은 기존 공용 색상 파서로 채널과 alpha를 보존하고 fillAlpha는 한 번만 곱한다.
-- catalog 기본 `boxShadow`도 Canvas 효과 변환에 전달하고 저작 값(`none` 포함)을 우선한다. CSS box-shadow는 border box 외곽에 그리며 filter drop-shadow와 구분한다.
+> **주제별 분할 (2026-12-15)** — 절 번호는 그대로다. 아래 절 · 항목은 그 주제의 코드 파일을 읽을 때 자동 로드된다.
+>
+> - §2 Component Spec · §2.5 `_hasChildren` · §2.6 Container style pipeline · §4 Spec-CSS 경계 · §5 토큰/테마 · §6 레이아웃 통합 · 상자 · 칠 항목 → [canvas-rendering-shapes.md](canvas-rendering-shapes.md)
+> - §8 Overflow Scroll · 「대량 페이지 작업 범위」 · top layer · overlay 그리기 순서 → [canvas-rendering-scene.md](canvas-rendering-scene.md)
+> - 글자 · 서체 대칭 항목 (측정 동기화는 이 파일 §3) → [canvas-rendering-text.md](canvas-rendering-text.md)
 
 > **SSOT 체인 연계**: Skia 렌더는 [ssot-hierarchy.md](ssot-hierarchy.md) **D3(시각 스타일)의 direct consumer**. CSS/DOM consumer와 **대등(symmetric)** — 한쪽이 다른 쪽 기준 아님. 대칭 = "시각 결과의 동일성" (구현 방법 자유). catalog 가 D1(DOM) 침범 금지.
 >
@@ -92,16 +61,6 @@ paths:
 - Skia 가 화면을 그리고, 포인터 판정은 같은 command stream 의 맵을 읽는다 (`CatalogCanvas.tsx` 핸들러 · `canvasPick.ts`). 엔진 계산 결과 (x/y/w/h) 로 직접 배치한다. 다른 렌더러 · 레이아웃 층을 끼우지 않는다.
 - 부분 갱신 영역은 device pixel 정수 경계로 바깥 정렬하고, clear·재렌더·standby 복사에 같은 AA 없는 clip을 쓴다. contributor 조회도 정렬된 영역을 scene 좌표로 역변환한다.
 
-## 2. Component Spec 규칙
-
-- TokenRef 숫자 연산 시 `resolveToken()` 변환 필수. **Why**: 미변환 시 NaN 전파
-- `_hasChildren` 체크: 배경 shapes 직후, standalone shapes 직전 배치. **Why**: 자식 유무에 따라 shapes 분기
-- 신규 컴포넌트 (child 포함) 추가 → catalog 등록만 (`catalog/bindings/{Name}.binding.ts` + `componentCatalog.ts` entry + `COMPONENT_RULES_TABLE` rule + `pnpm generate:css`). spec 파일 · `TAG_SPEC_MAP` · `packages/specs` 는 ADR-248 (`ddc5fc603`) 에서 삭제됐다 — 어떤 컴포넌트에도 spec 경로를 새로 만들지 않는다 (Frame/Group/Slot 도 catalog 입력)
-- 글자 크기 우선순위: 작성값 (`style.fontSize` — rule 실행기는 작성값만 싣는다) 다음 size 블록 `fontSize` (`buildCatalogShapes.ts`). **Why**: Propagation은 size prop만 변경, style.fontSize 미갱신
-- Spec Container Dimension Injection: `_containerWidth`/`_containerHeight` props 주입 (`catalogRuntime/ruleShapes.ts`). `BOX_SIZE_TYPES` Set 등록 필수 (옛 `buildSpecNodeData.ts` `CONTAINER_DIMENSION_TAGS` — Phase 4e-9-8 삭제). **Why**: Spec shapes가 레이아웃 엔진 결과를 모르면 우측/중앙 배치 불가
-
-- **칠 메모 (ADR-319)**: `catalogLibraryVisual` · `catalogAuthoredVisual` · `catalogDerivedConditionalVisual` 결과는 root 마다 record 객체 단위로 기억한다 (`libraryVisual.ts` — 키 = 그래프 revision + locale typography rule 이면 해석된 locale, 색 모드는 root 상수). 이 세 함수에 record 밖 입력 (조상 · 형제 record, rect, 이미지 캐시, root 상태) 을 새로 읽게 하면 그 값을 메모 키에 넣는다. 독립 oracle 은 `catalogCanvasNodeData` (`catalogWithoutPaintMemo` — 메모 우회) 다. Why → canvas-details §사건 기록.
-
 ## 2.5.5. 칠 계약 — variant 조건 트리 하나 (ADR-297, 2026-11-02 3i)
 
 variant 의 칠 (배경 · 글자 · 테두리와 그 상태 — hover · pressed · selected · emphasized · quiet · fillStyle · staticColor · disabled) 은 rule 의 `ComponentRuleVariant.paint` 조건 트리 하나가 정본이다. 우선순위 = 키 순서 (`default` 다음 키 순, 마지막에 맞는 가지가 이긴다).
@@ -118,62 +77,6 @@ variant 의 칠 (배경 · 글자 · 테두리와 그 상태 — hover · presse
 - ❌ 한 consumer 에만 상태 분기 추가 (Canvas 사슬 · 수동 CSS 상태 블록) — 두 consumer 가 같은 트리를 읽는다
 - ❌ 상태 칠을 color-mix · opacity 같은 두 번째 파생식으로 (옛 `.button-base` ramp · disabled opacity) — S2 값을 트리 leaf 로
 
-## 2.6. Container style pipeline (ADR-907 Implemented)
-
-컨테이너의 padding·gap·border·font 값은 catalog rule과 노드의 typed field에서 읽는다.
-DOM은 `packages/shared/src/catalog/runtime/domBinding.runtime.ts`의 `catalogDomStyle`, Canvas의
-shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`, 레이아웃 입력은 shared `runtime/compositionRoot.ts`의
-`styleOf`에서 해당 값을 소비한다. `props.style`은 consumer가 구성한 입력일 수 있지만
-저작·저장 정본이 아니다 ([style-ssot.md](style-ssot.md)).
-
-- CSS 값 해석은 `packages/rendering/src/primitives/cssValueParser.ts`의 `parsePxValue` ·
-  `parsePadding4Way` · `parseGapValue` · `parseBorderWidth`를 사용한다.
-- shape 가 컨테이너 간격을 읽을 때는 `catalogBoxModel` ([style-ssot.md](style-ssot.md) §3) 을 거친다.
-  root 간격과 item 내부 간격을 같은 속성으로 섞지 않는다.
-- 신규 binding은 노드 style을 자기 DOM 요소에 전달한다. RAC가 요소를 만들지 않거나
-  부모가 소유하는 부품은 해당 계약에 따라 처리하고, 별도 상자를 임의 생성하지 않는다.
-- TextArea의 Prefix는 공통 FieldBox에서 첫 입력 줄에 정렬하고, Side Label 선택자는 Prefix Group 안의 입력도 인식한다.
-- Canvas 텍스트의 line-height는 자기 visual 다음 inheritedText를 읽고, 부모 변경 때 상속 leaf를 다시 계획한다. Canvas 검증은 상자 좌표와 글자 내부 여백을 함께 본다.
-- Canvas 글자 binding (`canvasBinding.ts` `bindings.text` — `textInset`) 의 글자 inset · 폭은 `catalogBoxModel` 의 변 padding + border 로 잡는다 — rule 의 `visual.paddingX` 를 직접 읽거나 inset 0 으로 두지 않는다. **ADR-276 (2026-10-20)**: Button · ToggleButton 은 자체 글자를 그리지 않는다 — 글자는 template 의 Text{label} 자식 (`Button > Icon{icon} + Text{label}`, 옛 IconButton template) 이고 Layout 정렬을 따른다. `bindings.button` 은 상자 (+ pending 원) 만.
-- 노드 트리의 자식 배치는 엔진이 계산한다. 삭제된 `calculateContentHeight` 분기나
-  컴포넌트별 spec·옛 renderer 등록표를 재생성하지 않는다.
-- 검증은 변경된 spacing/typed field를 기본값과 다르게 설정해 DOM·Canvas·레이아웃에
-  도달하는지 확인한다. 인접 runtime/spacing 검사와 `/cross-check`를 사용한다.
-- Canvas 증분 갱신은 엔진에 적용된 입력 snapshot (`getAppliedLayoutInput`) 전체를 비교한다. 형제 배치·줄바꿈 범위의 display/position 판정도 같은 입력을 읽는다. 자신의 크기가 그대로여도 margin·grid placement는 형제를 이동시키므로 부모 배치를 검사한다. 입력 snapshot은 엔진의 기존 직렬화 결과를 재사용해 텍스트 재측정 없이 읽는다.
-
-- Button · ToggleButton 에는 익명 글자 part 가 없다 — `partsFor` 는 그룹 ToggleButton 의 content span wrapper part 만 둔다 (ADR-276).
-  **Why (2026-10-14)**: ToggleButton에 Icon을 추가하면 Label이 사라졌고, 고정 폭 버튼의 Label 편집은 Icon 좌표를 남겼다. 부품 입력도 증분 비교하며, 텍스트 부품은 자기 폭으로 줄바꿈하고 autoCenter로 부모 폭을 덮지 않는다.
-- 자기 타이포그래피를 Reset할 때도 현재 부모 체인에서 inheritedText를 다시 해석한다.
-- 상속 Reset 검증은 해당 DOM 요소가 상속하는 키와 자체 CSS 기본값을 구분한다.
-- Icon DOM wrapper의 기본 width·height는 공통 glyph 크기를 쓰되 저작 치수를 보존한다.
-  **Why (2026-10-14)**: fontSize만 전달하면 SVG는 XS 16px·XL 48px인데 wrapper는 24px로 남았다. 특정 부모의 height:auto 선택자로 우회하지 않는다.
-
-## 2.5. `_hasChildren` 컨벤션 (ADR-072)
-
-컨테이너 rule 은 shared `catalog/runtime/rulePaint.ts` 의 **3-branch 로직** (Builder `catalogRuntime/rulePaint.ts` 는 재수출 소비자) 에 따라 `_hasChildren` 주입을 받는다 (옛 `buildSpecNodeData.ts` 의 같은 로직이 이름만 바뀌어 옮겨졌다 — `TreeItem`은 Plain에서도 제외). 신규 컨테이너 추가 시 아래 판정 절차를 따른다.
-
-### 3분류 정의
-
-| 분류                | Set                      | `_hasChildren=true` 주입 | 예시                                                                                                    |
-| ------------------- | ------------------------ | :----------------------: | ------------------------------------------------------------------------------------------------------- |
-| **Shell-only**      | `SHELL_ONLY_TYPES`       |  **자식 수 무관 항상**   | 현재 멤버는 shared `rulePaint.ts`에서 확인                                                              |
-| **Synthetic-merge** | `CHILD_PROP_MERGE_TYPES` |         **차단**         | 현재 멤버는 같은 파일에서 확인                                                                          |
-| **Plain**           | (양쪽 다 미포함)         |      자식 있을 때만      | TabPanel, TabPanels (shapes=[]), Frame (ADR-130 — canonical layout container) 및 대부분의 일반 컨테이너 |
-
-### 판정 알고리즘 (신규 컨테이너 추가 시)
-
-1. 현재 rule/primitive가 자식 props를 합쳐 그리는 경우 기존 `CHILD_PROP_MERGE_TYPES` 계약을 확인한다. 새 RAC 조립 부품을 부모 shapes에 다시 합치는 기본 절차로 사용하지 않는다.
-2. origin template의 자식 노드가 내용을 그리며, 자식이 없어도 부모 standalone 내용이 돌아오면 안 되면 **Shell-only**다.
-3. 그 외 자식 유무에 따라 standalone과 shell을 전환하면 **Plain**이다. 부모가 계속 그려야 하는 부분은 실제 binding/primitive에서 확인한다.
-4. 멤버십과 예외는 `packages/shared/src/catalog/runtime/rulePaint.ts`가 정본이다. 등록만 바꾸지 말고 DOM·Canvas의 자식 소유와 함께 대조한다.
-
-### 금지 패턴
-
-- ❌ template/binding의 자식 렌더가 없는 타입을 Shell-only로 옮겨 기본 UI를 없앰
-- ❌ 부모 shapes와 독립 자식 노드에서 같은 내용을 두 번 그림
-- ❌ 자식 개수만으로 모든 타입을 처리해 Shell-only가 자식 0개일 때 standalone으로 복귀함
-- ❌ factory/spec 파일을 새로 만들어 판정 근거로 삼음 — 현재 origin template·rule·binding을 읽는다
-
 ## 3. 텍스트 측정 동기화
 
 측정은 두 곳이다 (2026-10-04 개정). **레이아웃 측정** (엔진에 주는 텍스트 크기) 은 `catalogRuntime/textMeasure.ts` `catalogTextMeasure` — CanvasKit 이 준비되면 페인트와 같은 paragraph 로 재고 (기본 font feature 가 advance 를 바꾸므로), 준비 전에만 Canvas 2D (`utils/textMeasure.ts`) 로 잰다. **페인트 줄바꿈 hint** 는 `nodeRendererText.ts` 가 Canvas 2D 로 정한 줄바꿈을 `\n` 으로 넣어 CanvasKit 렌더에 강제한다 (ADR-051) — `needsFallback` (`utils/canvas2dSegmentCache.ts` — `ctx.letterSpacing` 미지원 브라우저의 letterSpacing · wordSpacing · `nowrap` / `pre` 등) 은 Canvas 2D hint 대신 CanvasKit 쪽 줄바꿈 전처리로 간다. 두 기준이 다르므로 줄 수 발산은 둘을 나란히 대조한다. ParagraphStyle 변경 시 **동시 업데이트**: nodeRendererText.ts · `catalogRuntime/textMeasure.ts` · specShapeConverter.ts · TextMeasureStyle 인터페이스.
@@ -188,33 +91,6 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 - **Layout 보정 금지**: 측정 경로 (`catalogTextMeasure` · `utils.ts` 측정 함수) 에 `+2/+4px` 경험 보정 사용 금지. **Why**: 측정은 CanvasKit paragraph (준비 전 Canvas 2D) 의 값 그대로 엔진에 넘긴다. 남는 sub-pixel 차이는 **렌더링 단**(nodeRendererText.ts)에서 post-layout `getMaxIntrinsicWidth()` 교정으로 처리.
 - **min/max-content 스칼라 경로 (ADR-165)**: 텍스트 leaf 폭 intrinsic 은 `styleOf` (`compositionRoot.ts`) 가 `catalogTextMeasure` (`catalogRuntime/textMeasure.ts`) 로 `contentMinWidth`(최장 단어)/`contentMaxWidth`(단일줄) 스칼라 2종을 측정해 엔진 NodeStyle 로 공급 — 엔진이 fit/min/max-content 공식과 §4.5 floor 를 소유. min-content 측정은 max-content 와 **동일 font 체인** (inline style 우선 fontFamily/fontWeight/fontSize) 필수 — 불일치 시 floor 가 다른 폰트 기준으로 어긋남. CanvasKit 준비 뒤에는 렌더와 같은 paragraph 로 재고, 준비 전에는 Canvas 2D (`utils.ts` `calculateMinContentWidth` · `calculateMaxContentWidth`) 로 잰다.
 - **CanvasKit 오발 줄바꿈 교정**: nodeRendererText.ts에서 `paragraph.layout()` 후 `\n` 없는 단일줄 텍스트가 줄바꿈되면 `getMaxIntrinsicWidth() + 1`로 재layout. **Why**: Canvas 2D↔CanvasKit 엔진 차이로 같은 텍스트가 다른 폭으로 측정됨. CanvasKit 자체 측정 기반 교정이므로 경험적 tolerance 불필요.
-
-## 4. Spec-CSS 경계
-
-- 컴포넌트의 CSS 는 catalog rule → `packages/rendering/scripts/generate-css.ts` 가 `renderers/CSSGenerator.ts` 로 만든다. rule 의 `structure.skipCSSGeneration` 이 켜진 것 (Label · frame · Group · trigger 류 등 — `componentRulesTable.ts` 에서 확인) 은 수동 sheet 가 DOM 시각을 갖고 생성기는 상태 블록만 낸다
-- Generated CSS는 `@layer components { ... }` 래핑 필수. **Why**: unlayered 시 수동 CSS override 실패
-- Switch 의 thumb 치수 · 이동은 `SWITCH_INDICATOR_SELECTORS` (`componentRulesTable.ts`) 가 정본이다 (S2 치수). 옛 Switch 세 줄의 Why 는 [canvas-details.md](../skills/composition-patterns/reference/canvas-details.md) §옛 규칙 기록.
-- Label은 catalog `COMPONENT_RULES_TABLE.Label` 경로 하나로 렌더링한다. **Why**: 중복 등록 시 이중 렌더링
-- Label 기본 크기: fit-content (rule + 레이아웃 엔진)
-- Label size delegation: catalog `COMPONENT_RULES_TABLE.Label` 의 size 블록 + `CATALOG_SIZE_PROPAGATION` (부모 size → Label)
-
-## 5. 토큰/테마 정합성
-
-- Select/ComboBox/SearchField 의 root gap 은 크기별 `centerPadding` (rule `sizes[*].gap`), 값 ↔ chevron 간격만 4px
-- Dark Mode Token: adaptive 배경(`{color.neutral}`) → 텍스트에 `{color.base}` (not `{color.white}`). **Why**: dark mode에서 반전
-- 노드에 저장된 그림자 preset 리터럴은 두 consumer 가 같은 판정 (`matchShadowPreset`) 으로 색 모드를 따른다 — Canvas `normalizeShadowForTheme(…, root.colorMode)` (`applyCatalogAuthoredPaint`) · DOM `shadowLiteralToCssVar` → `var(--shadow-*)` (`catalogAuthoredDomStyle`). Canvas 입력 (`catalogAuthoredPaintCss`) 에는 `var()` 를 넣지 않는다 (Skia 파서가 못 읽어 그림자가 사라진다). **Why (2026-11-01, ADR-298 결정 7)**: ADR-248 catalog DOM 경로가 옛 DOM 경로 (`fillAdapter.ts`, 호출 0 이라 298 Phase 5 에서 삭제) 의 변환 호출을 옮기지 않아 dark 에서 Canvas 알파 0.24 · Preview 0.08 (live 재현). 298 뒤 패널 preset 은 `{shadow.*}` 토큰을 저장해 이 판정을 거치지 않는다 — 판정은 298 전 리터럴 · 손으로 친 preset 리터럴 몫으로 남긴다 (inset 판은 토큰 · 변수가 없어 light 고정).
-- Necessity Indicator: CSS `renderNecessityIndicator` 와 catalog Canvas (`styleOf` 측정 `labelSuffix` · Skia 렌더) 가 같은 표시를 그린다
-- ToggleButton의 기본 Icon은 owner 텍스트 색상을 상속하고, owner 변경의 derived dependents에 포함한다. 명시한 Icon 색상은 보존한다.
-  **Why (2026-10-14)**: 강조된 선택 버튼의 글자는 흰색인데 Icon은 기본 fg로 남았다. DOM Icon의 자체 fg보다 color:inherit를 우선하고 SVG는 currentColor를 쓴다. Canvas는 같은 catalog owner paint를 읽으며, 기본값과 같은 명시 색상도 저작 선택으로 판정한다.
-
-## 6. 레이아웃 통합
-
-- Size Delegation: 부모 size → 자식 투영은 `CATALOG_SIZE_PROPAGATION` (`packages/shared/src/catalog/document/sizePropagation.ts`, catalog resolver 가 읽는다) 하나가 정본 — 옛 `propagationRegistry` 는 2026-10-05 삭제. catalog Canvas 대응: `rulePaint.ts` `SHELL_ONLY_TYPES` · `CHILD_PROP_MERGE_TYPES`, `ruleShapes.ts` `BOX_SIZE_TYPES`
-- Calendar 계열 (CalendarGrid/CalendarHeader): catalog 경로 렌더 — CalendarHeader 는 `BOX_SIZE_TYPES`, Calendar/RangeCalendar 는 Shell-only. 상세: canvas-details.md
-- 닫힌 overlay 본체 (picker 의 Popover · 달력 포함) 는 `catalogHiddenAtRest` (`presence.ts`) 가 숨기고, 숨긴 record 는 레이아웃에 참여하지 않는다 (`layoutParticipation.ts`)
-- Collection Item Font: catalog rule (GridListItem/ListBoxItem) 하나가 레이아웃 측정과 Skia 렌더에 같이 쓰인다
-- Arc Shape: `type: "box"` + `arc` 데이터로 변환. 트랙도 arc(360°)로 렌더링. **Why**: renderSolidBorder inset 차이
-- Pointer → Move: 이동 대상은 `CatalogSession` 의 selection (`canvasGesture.ts` `beginMove`) — 판정은 현재 맥락 깊이로 정규화된 `picking.target` (`CatalogCanvas.tsx`). 히트한 원시 id 를 직접 넘기지 않는다. **Why**: 내부 자식 의도치 않은 이동
 
 ## 6.5 Drag-and-Drop 원칙
 
@@ -235,15 +111,6 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 - ❌ 히트한 원시 id 를 이동 대상으로 직접 전달 (session selection · 정규화된 `picking.target` 사용)
 - ❌ 텍스트 leaf 에 width/minWidth 주입 재도입 (ADR-165 스칼라 계약과 이중 적용 — `contentMinWidth`/`contentMaxWidth` 공급이 정본.)
 - ❌ overflow 기준 flexShrink 주입 보정 (구 Step 5.7) TS 재도입 (automatic minimum size 는 엔진 소속 — `flex.rs` §4.5, ADR-164. layout-engine.md §"TS 잔존 계약" 참조)
-
-## 8. Overflow Scroll 가이드라인 동기화
-
-렌더/bounds 산출은 Command Stream 단일 경로다.
-
-- `catalogScrollRange`는 overflow 표시와 같은 0.5px 허용 오차 이하를 0으로 정규화한다. **Why**: Side label grid의 f32 끝점이 390px에서 390.00002px가 되어 불필요한 가로 스크롤바를 생성했다. 표시만 숨기지 않고 휠 이동과 scrollbar가 소비하는 공통 범위를 정규화한다 (2026-10-31).
-
-- 스크롤 위치는 **property node** (`skia/propertyNodes.ts` `scrollNodeOf` — ADR-269) 하나가 정본이다. 명령 (`CHILDREN_BEGIN` 은 `ownerId` 만) · node data 에 굽지 않는다. `visitElement` 는 자식 boundsMap 좌표에서 부모의 테이블 위치를 뺀다 (`scrollOffsetOf`). **Why**: boundsMap은 절대 좌표 → 렌더링의 `canvas.translate`와 동기화 필요. 스크롤은 `canvasBinding.ts` `placeScroll` 이 테이블 갱신 + 자손 맵 Δ (`applyScrollDelta`) 로 끝내고 `update()` 의 `propertyChanged` 로 발행한다 — 소유자 서브트리를 다시 기록하지 않는다 (sticky 머리를 담은 자식만 예외)
-- `executeRenderCommands` AABB 컬링 (`translateStack`): `CMD_CHILDREN_BEGIN` 의 scroll translate 를 컬링 절대좌표 스택에도 반영 필수 — BEGIN 이 연 것 (clip · scroll) 을 `childrenFrameStack` 에 남기고 `CMD_CHILDREN_END` 는 그것만 닫는다 (짝이 어긋나면 production 밖에서 throw). scrollbar 는 END 가 테이블의 `bar` 로 그린다. **Why**: 미반영 시 스크롤로 뷰포트에 들어온 자식이 스크롤 전 좌표로 판정되어 오컬링 — hover outline (boundsMap 경로) 만 보이고 본체 미렌더 (2026-07-16 수정). END 가 기록 시점 값으로 닫으면 기록 뒤 스크롤에서 save/restore 가 ±1 어긋난다 (ADR-269 r1 H1)
 
 ## 8.5–8.8 인터랙션 규칙 → [canvas-interaction.md](canvas-interaction.md)
 
@@ -277,21 +144,6 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 - 소비자 0건이 된 게이트는 **삭제**한다 — 전환 계획·완료 사실은 ADR/CHANGELOG 가 기록. 의도적 보존은 `INTENT_PRESERVED` allowlist 에 사유와 함께 등재
 - **Why**: ADR-900 잔재 게이트 9개가 소비자 0건인 채 "토글할 수 있는 것" 으로 잘못 읽히며 수개월 잔존했고, 발견 수단이 수동 전수 스윕뿐이었다 (스윕 기록: [rule-why/canvas-rendering.md](../skills/composition-patterns/reference/rule-why/canvas-rendering.md) §10). 가드는 발견 시점을 커밋 시점으로 앞당긴다
 
-## 대량 페이지 작업 범위
-
-> 항목별 실측 Why 는 [canvas-details.md](../skills/composition-patterns/reference/canvas-details.md) §사건 기록.
-
-- chrome은 scene revision의 공간 인덱스로 화면 및 실제 paint 영역과 겹치는 페이지를 조회한다. 0-height slot band·고정 크기 글자·stroke 여유는 원래 상자 밖까지 포함한다.
-- page root 필터는 geometry·Skia 등록·구독에 같은 reachable 집합을 사용한다. portal·fixed·숨긴 자손은 소유 관계를 유지한다.
-- 데이터는 graph의 binding 인덱스에서 owner와 연쇄 참조 reader를 찾아 기존 region resolver로 갱신한다. 같은 record를 재사용하고 transaction rollback을 유지한다.
-- 드래그의 top-layer 변경은 기존 binding에서 명령을 다시 구성한다. 문서 구조·미지원 patch의 full rebind는 별도 판단한다.
-- page root 의 상자가 바뀌면 (프레임 = 내용만큼) 그 page 가 patch 영역이다 — `geometryRegion` 은 scene root 에서 멈추고, 밀린 page 는 `movePageRoots` 가 page 원점만 옮긴다 (`planPageMove`, page 당 O(1)). 장면 기하 네 맵은 page 원점 기준 저장 (`PageLocalMap` — 읽기 · 쓰기는 장면 값, page root 의 문맥 · clip 은 원점 밖), 공간 색인은 page 마다 grid (`spatialIndex.ts`). fixed · overlay 는 page 기준 기록이라 같이 옮겨진다. drag top layer 요소를 가진 page 만 새 자리에서 다시 기록 (`recordSubtree` pageLayer). 새 기하 맵은 `PageLocalMap` 으로, splice 는 page 를 먼저 정한 뒤 쓴다 (`adoptSubtreeEntries`).
-- 부모가 옮기거나 clip 을 바꾼 seed (바뀐 record) 는 그 새 문맥으로 자기 서브트리만 다시 기록한다 (`placeRegion` → `patchSubtree(id, context)` · `placementOnlyChange` — 부모 · 그리기 순서 · 스크롤 소유자 · layer 가 같을 때, `applyCommitSubtreeCommandPatch` `placedContext`). 가까운 조상으로 물러나지 않는다. page 를 옮기지 않은 프레임 크기 변화 (`pageGridChanged` 가 `unchanged`) 는 화면 전체를 다시 그리지 않는다 — patch 의 damage 가 프레임의 전 · 후 상자를 덮는다. 옮겨진 서브트리에 hit bounds 밖 paint (넘친 글자) 가 있으면 full 은 그대로다 (ADR-263 H1).
-- idle 준비도 기록과 같은 예산을 확인한다. JS 수집·거리 계산·선택·정렬을 작은 묶음으로 중단하고 revision/camera 변경 시 취소한다. native 공간 질의·단일 Skia 호출까지 선점 가능하다고 간주하지 않는다.
-
 ## 상세 레퍼런스
 
 - [Canvas 렌더링 구현 상세](../skills/composition-patterns/reference/canvas-details.md)
-
-- Canvas의 상속 가시성 판정은 bind/update 한 번 안에서 공유하되 다음 갱신으로 캐시를 넘기지 않는다. 부모 숨김·재부모화의 자손 갱신과 fixed/portal 구조는 유지한다.
-  **Why (2026-11-04):** 626 records·깊이 20 fixture의 중복 가시성 검사 6,978회가 갱신 단위 memo로 620회가 됐다. 닫힌 portal을 구조에서 제거하면 재오픈·warmup의 span 경계가 깨질 수 있다.

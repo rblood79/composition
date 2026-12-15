@@ -1,0 +1,40 @@
+---
+description: catalog-subparts.md 「field 가족의 부품 노드」 — field · picker · date field 의 부품 노드 · 소유 축
+paths:
+  - "packages/shared/src/catalog/**/generated/**"
+  - "packages/shared/src/catalog/document/*[Pp]art*.ts"
+  - "packages/shared/src/catalog/resolution/resolver.ts"
+  - "packages/shared/src/catalog/runtime/presence.ts"
+  - "packages/shared/src/catalog/runtime/compositionRoot.ts"
+  - "packages/shared/src/catalog/runtime/partTree.ts"
+  - "packages/shared/src/catalog/runtime/domBinding*.ts*"
+  - "packages/shared/src/catalog/runtime/delegatedDom*.ts*"
+  - "apps/builder/src/builder/catalogRuntime/canvasBinding.ts"
+  - "apps/builder/src/builder/catalogRuntime/ruleShapes.ts"
+  - "packages/shared/src/catalog/runtime/field*.ts"
+  - "packages/shared/src/catalog/runtime/calendar*.ts"
+  - "packages/shared/src/catalog/runtime/quietStyles.ts"
+  - "apps/builder/src/builder/catalogRuntime/subpart.ts"
+  - "apps/builder/src/builder/catalogRuntime/drawnBoxModel.ts"
+---
+
+# field 가족의 부품 노드 (ADR-253 Phase 3)
+
+> [catalog-subparts.md](catalog-subparts.md) 에서 분리한 절 (2026-12-15) — 머리말 · Why · 상세 링크는 원래 파일.
+
+- field · 그룹의 Label · Description · FieldError · Input · DateInput · Button (NumberField 증감 · FieldButton · Select 의 trigger) 은 **부품 원본의 instance** 다. Preview/publish DOM 은 그 노드를 RAC 컴포넌트로 부모의 RAC context 안에서 직접 그리고 (`catalog/runtime/domBinding.runtime.ts` · `delegatedDom.runtime.ts`), 모양은 **부품 자신의 rule** 이 정본이다. 부모 rule 의 delegation 은 배치 (폭 · flex · margin · 버튼 자리) 만 선언한다 — 게이트 `adr253PartShapeOwner.static.test.ts`.
+- **편집 축**: style 은 부품 노드 자신이 정본이다 (Styles 패널이 그대로 편집, Canvas 와 DOM 이 같은 record). **글자 축만** 부모 소유인 부품은 `TEXT_ONLY_SUBPART_PARENTS` (Label · Description · FieldError · Input · Select 의 SelectValue — 글자는 부모의 `label` · `description` · `errorMessage` · `placeholder` prop 이 정본. SelectValue 에 자식 노드를 작성하면 그 노드가 값 모양이다 — S2 `renderValue` · [data-interaction-repeat.md](data-interaction-repeat.md) 「Select 값 모양」). 술어: `resolveDelegatedSubpartOwnerType` (글자 축 · 전체 — Properties 패널) · `resolveSubpartStyleOwnerType` (style 축 — Styles 패널 · AI style 편집) · catalog record 는 `catalogSubpartOwnerType` (`catalogRuntime/subpart.ts`). 두 축 모두 부모 소유는 owner 가 그리는 part (`OWNER_DRAWN_PART_OWNERS` — 아래 toggle indicator) 뿐이고, style 축만 부모 소유인 부품은 없다 (`STYLE_ONLY_SUBPART_PARENTS` 비어 있음).
+- **field 의 control `Group` 은 자기 style 의 주인이다 (사용자 보고 2026-11-13)**: `FIELD_CONTROL_GROUP_HOSTS` (`componentTraits.ts`) 의 field 바로 아래 RAC `Group` 노드 (ADR-256 Phase 6b). 기본 모양 · 배치는 field rule 의 delegation 이 주고 Group 에 작성한 값이 두 consumer 에서 이긴다 — DOM `nodeTreeControlGroup` 이 작성 style 을 inline 으로, Canvas 는 record 의 작성값 (상자 Group 은 `fieldBoxLayout` 이 작성한 키를 비운다). `ownsSubpartDirect` 는 control Group 을 부모 소유로 세지 않는다 (게이트 `drawnBoxModel.test.ts` 「a field's control Group is edited directly」). field 의 size 는 Group 을 건너 부품에 닿는다.
+  - 노드를 RAC `Group` 으로 그리는 field: NumberField · ComboBox (`.combobox-container` — RAC picker 가 그 Group 을 Popover 기준으로 삼는다) · DatePicker · DateRangePicker · SearchField. SearchField 는 S2 대로 `SearchField > Label + Group(Icon + Input + Button) + Description + FieldError` 이고, RAC SearchField 가 `GroupContext` 를 주지 않아 Group 이 field 의 disabled · invalid · read-only 를 직접 받는다. 지우기 버튼의 글리프 크기는 Group 을 건너 field rule 에서 (`CATALOG_PART_RULE_PASS_HOSTS.Group`).
+  - NumberField 의 Group 은 S2 `FieldGroup` 상자 자체다 (`CATALOG_BOXED_FIELDS`). 패널 실효값은 상자 레이아웃 입력을 읽고, radius · 칠 · Min H 는 그리는 값 (`catalogDrawnFieldBoxVisual` · `catalogFieldBoxRole` → Styles context `drawnPaint`): Group = Input rule 의 크기별 radius · 테두리 · 바탕, 안의 Input · DateInput = radius 0 · 투명 · min-height 0 (`CATALOG_FIELD_BOX_INPUT_STYLE`). 작성값이 이긴다.
+- **picker · 달력 · Menu (ADR-253·256·326)**: Select·ComboBox 항목은 Popover 안 ListBox의 slot 채움이다. 날짜 필드는 `Popover > Dialog > 달력`, Menu는 `MenuTrigger > ActionButton + Popover > Menu` 구조를 쓴다. Canvas는 닫힌 목록을 숨기고 Cascader Open은 첫 화면을 그린다. 요소 없는 노드의 Layout·Style·Text 탭은 안내만 표시한다. [가족별 구조·소유자·표시 조건](../skills/composition-patterns/reference/catalog-subparts-details.md)
+- **quiet (`isQuiet`)**: field 의 상자 부품 (Input · DateInput) 이 자기 상태로 그린다 — 부품 rule 의 `&[data-quiet]` 한 정의, 요소의 `data-quiet` 는 quiet field 의 부품에 파생 값 (`presence.ts` `derivedProps.isQuiet`) 으로 실린다. Canvas 도 같은 rootSelectors 를 `quietStyles.ts` 에서 읽어 배경 · 모서리 · 밑줄을 그린다. 부모의 invalid/disabled 는 부품 파생 값으로 전달한다. Select (상자 = trigger Button) 는 Button rule 의 `isPicker` · `isQuiet` 조건 가지가 정본 (S2 Picker quiet: 테두리 · 여백 0, focus 는 밑줄 inset shadow) — trigger 에 `_quietOwner` 파생 값, quiet trigger 는 `.button-base` 칠을 끈다. DateRangePicker 는 `isQuiet` 를 받지 않는다 (S2 에 없음).
+- **라벨 행 · 앞 글자 · 도움말 (ADR-259)**:
+  - 라벨 행 = `FieldLabel` (S2 `FieldLabel` 의 `div`, 사용자 prop 0). 라벨을 가진 모든 원본이 늘 갖고 (사용자 결정 2026-11-18 「노드로 늘 둠」), 라벨 글자가 비면 행도 없다 (`catalogFieldLabelRowAbsent`). 안 Label 의 색은 S2 `fieldLabel()` `neutral-subdued` (FieldLabel rule 의 `.react-aria-Label` — 글자가 자기 것인 Meter · ProgressBar · LabeledValue 라벨은 파생 `catalogFieldLabelRowColor`). field 레이아웃에서 행이 Label 의 자리를 이어받는다 — 별칭 하나 (`CATALOG_FIELD_LABEL_PART_ALIASES`) 를 생성 CSS (`partAliases` → `:is(.react-aria-Label, .react-aria-FieldLabel)`) 와 Canvas part rule (글자 값 제외) 이 같이 읽는다. 부품 조회는 행을 건너서 (`PART_FRAME_TYPES`) 행 안 Label 이 field 의 라벨로 남는다.
+  - 도움말 = 행 안 Label 뒤의 `ContextualHelp` 원본 instance (`ContextualHelp > ActionButton (quiet · icon-only) > Icon + Popover (여백 0) > frame (268 · 24) > Heading[slot=title] + Content + Footer` — S2 `ContextualHelpPopover`). 버튼은 S2 처럼 quiet ActionButton `slot={null}` (field ButtonContext 차단 — 크기 · 칠은 ActionButton rule 의 icon-only 정사각), 이름 · Popover 이름 · 글리프는 ContextualHelp 의 `variant` 와 제목에서 파생된다 (D1 = S2 oracle).
+  - 앞 글자 = control Group 맨 앞의 Text · Icon (`slot=prefix`). 앞 글자가 든 Group 이 Input rule 상자를 그린다 (S2 `FieldGroup` — DOM `FieldBox` 별칭 · Canvas 같은 rule, 안 Input 은 상자를 내려놓는다). prefix 를 지워도 Group 은 남는다.
+  - `CATALOG_BOXED_FIELDS` 의 field 는 앞 글자 없이도 Group 이 늘 상자다 (S2 는 버튼을 `FieldGroup` 안에 둔다): 버튼은 상자 안 S2 `inputButton` 정사각 (`{size.field-button.<S>}` — field rule delegation), S2 간격은 자식 margin 이 아니라 객체의 layout 기본값 (`fieldPrefix.ts` `boxEnd`). TextField · TextArea · ColorField · DateField · TimeField 도 같다 (S2 `FieldGroup` `control()`: 시작 · 끝 padding `edge-to-text`, 안 Input · DateInput 은 padding 0, DateField · TimeField 의 크기별 최소 폭은 Group 에). 작성 값이 이긴다 (Canvas `fieldBoxLayout` · DOM 둘 다). 버튼 글리프 크기 · field 별 끝 padding · gap · Input padding 값: details 「field 상자의 크기별 값」.
+  - DOM: DateField · TimeField 의 RAC `GroupContext` (field props · ref) 는 안 DateInput 의 것이라 상자 Group 은 받지 않는다 (`DATE_BOX_GROUP_BINDINGS` — id · role · 키 처리가 한 요소에).
+- **invalid 아이콘 = S2 `FieldErrorIcon`**: invalid · enabled 인 field (`fieldPrefix.ts` `CATALOG_FIELD_ERROR_ICON_FIELDS`) 는 상자 안 마지막 입력 뒤에 `triangle-alert` 를 그린다 — 노드가 아니다 (Select 의 `pickerTrigger.ts` 글리프와 같은 방식). 입력이 끝 padding 으로 자리 (`1lh` + `fontRelative(6)` + `fontRelative(-2)`) 를 비우고 (`catalogFieldErrorIcon` → `catalogFieldBoxInputEnd`), Canvas 는 입력 record 의 파생 `_fieldErrorIcon` 으로 그 자리에 그리고, DOM 은 입력 뒤 글리프 요소를 그물 폭 0 margin 으로 겹친다 (`withFieldErrorIcon`). 필수 표시는 DOM 이 NBSP + 표시를 `nowrap` `span` 으로 묶는다 (`necessityGrouped` — 노드 · 배치 무변경).
+- **date field 값 · 달력 선택 (ADR-309)**: DateInput 은 owner (field · picker) 의 값을 파생 값 (`presence.ts` `_dateValue` · `_forceLeadingZeros` · `_hideTimeZone`) 으로 받아 `racDateSegmentParts` 의 값 경로 (RAC `getFormatOptions`) 로 그린다 — DateRangePicker 의 `slot=start` · `end` DateInput 은 범위의 그 끝. 달력 격자 모델 (`calendarModel.ts`) 은 선택 칸 (`selected` · 범위 `start` · `end` · `middle`) 과 보이는 달 (혼자 선 달력 `defaultFocusedValue` → 값 → 오늘, picker 안 달력 값 → Placeholder → 오늘) 을 내고, Skia `calendar_month_grid` 가 선택 원 · 범위 띠를 Calendar · RangeCalendar rule 의 CalendarCell 선택 상태 값으로 그린다 (`ruleShapes.ts` `catalogCalendarGridPaintProps`).
+- **date field 상자 = TextField 와 같은 S2 `FieldGroup`**: DateInput (DateField · TimeField · DatePicker 의 상자) 과 DateRangePicker 의 range Group 은 Input rule 의 칠 · 테두리 2 · 상태 트리 (focus within = 진한 테두리, accent outline 없음) 를 쓴다. range Group 도 공용 field 상자다 (`CATALOG_BOXED_FIELDS` — Input rule 의 `FieldBox` 시트 · Canvas `fieldBoxShapeInput`). part rule 로 칠 사본을 두지 않는다 — part rule 값은 DOM inline 에 작성값처럼 새어 시트의 상태 테두리를 덮는다.

@@ -1,6 +1,6 @@
 # css-tokens.md — 사건 · 실측 기록 (Why)
 
-> [css-tokens.md](../../../../rules/css-tokens.md) 의 규칙 항목에서 옮긴 사건 기록 (2026-12-03, 경로별 rule 자동 로드 크기 축소). 규칙 문장은 rule 에 그대로 있고, 각 항목 앞의 인용이 그 규칙의 첫머리다. 같은 증상을 디버깅할 때 · 규칙을 바꾸거나 예외를 판단할 때 읽는다.
+> [css-tokens.md](../../../../rules/css-tokens.md) 의 규칙 항목에서 옮긴 사건 기록 (2026-12-03, 경로별 rule 자동 로드 크기 축소 — 2026-12-15 분할 뒤 §Chrome island 는 [css-tokens-builder-chrome.md](../../../../rules/css-tokens-builder-chrome.md), §Dark Mode 는 [css-tokens-theme.md](../../../../rules/css-tokens-theme.md)). 규칙 문장은 rule 에 그대로 있고, 각 항목 앞의 인용이 그 규칙의 첫머리다. 같은 증상을 디버깅할 때 · 규칙을 바꾸거나 예외를 판단할 때 읽는다.
 
 ## CSS 토큰 규칙 — S2 + React Aria Hybrid Naming (ADR-022)
 

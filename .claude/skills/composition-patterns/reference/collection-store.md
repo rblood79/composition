@@ -1,6 +1,6 @@
 # Collection 실행 저장소 — 행 · 조회 결과 · 미저장 변경 (ADR-325)
 
-> 정본 결정: [ADR-325](../../../../docs/adr/completed/325-collection-runtime-store-three-layers.md) · 상세 설계 [breakdown](../../../../docs/adr/design/325-collection-runtime-store-three-layers-breakdown.md). 규칙 요약은 [data-interaction.md](../../../rules/data-interaction.md) §6 「실행 저장소 세 층」. Preview · Publish 세션 (`catalogPreviewSession.ts`) 의 행 · 편집 · 조회를 고치기 전에 읽는다.
+> 정본 결정: [ADR-325](../../../../docs/adr/completed/325-collection-runtime-store-three-layers.md) · 상세 설계 [breakdown](../../../../docs/adr/design/325-collection-runtime-store-three-layers-breakdown.md). 규칙 요약은 [data-interaction-session.md](../../../rules/data-interaction-session.md) §6 「실행 저장소 세 층」. Preview · Publish 세션 (`catalogPreviewSession.ts`) 의 행 · 편집 · 조회를 고치기 전에 읽는다.
 
 ## 1. 세 층
 

@@ -220,6 +220,63 @@ case "$CMD" in
     ls -1 "$RUNS_DIR" 2>/dev/null | grep -v '^current$' || true
     ;;
 
+  prune)
+    # 보존 기한이 없어 .agent/runs 가 458 폴더 · 7.3 GB 까지 쌓였다 (2026-12-15). 기본은 목록만 내고 --apply 때 지운다.
+    #   (a) 마지막 수정이 --days 일 넘은 폴더 → 폴더째
+    #   (b) 그보다 새 폴더 중 run.json 없는 옛 형식 → 다시 만들 수 있는 빌드 산출물 폴더 + --big-mb MB 이상 파일 (기록 · 로그는 남긴다)
+    # 열려 있는 run (current · run.json 에 endedAt 없음) 은 건드리지 않는다.
+    DAYS=30; BIG_MB=50; APPLY=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --days) DAYS="$2"; shift 2 ;;
+        --big-mb) BIG_MB="$2"; shift 2 ;;
+        --apply) APPLY=1; shift ;;
+        *) echo "[agent:run] prune: 알 수 없는 인자 $1" >&2; exit 2 ;;
+      esac
+    done
+    case "$DAYS$BIG_MB" in *[!0-9]*|"") echo "[agent:run] prune: --days · --big-mb 는 0 이상 정수" >&2; exit 2 ;; esac
+    CUR=$(current_id)
+    N_DIR=0; N_BUILD=0; N_FILE=0; KB=0
+    BUILD_LIST=$(mktemp); BIG_LIST=$(mktemp); trap 'rm -f "$BUILD_LIST" "$BIG_LIST"' EXIT
+    for d in "$RUNS_DIR"/*/; do
+      [ -d "$d" ] || continue
+      d="${d%/}"; id=$(basename "$d")
+      [ "$id" = "$CUR" ] && continue
+      if [ -f "$d/run.json" ] && ! grep -q '"endedAt": *"' "$d/run.json"; then continue; fi
+      if [ -z "$(find "$d" -type f -mtime "-$DAYS" -print 2>/dev/null | head -1)" ]; then
+        k=$(du -sk "$d" | awk '{print $1}'); KB=$((KB + k)); N_DIR=$((N_DIR + 1))
+        printf '폴더  %8s KB  %s\n' "$k" "$id"
+        if [ "$APPLY" = 1 ]; then rm -rf -- "$d"; fi
+      elif [ ! -f "$d/run.json" ]; then
+        # 다시 만들 수 있는 빌드 산출물 (vite dist = index.html + assets/ · node_modules) 은 폴더째, 그 밖은 큰 파일만.
+        : > "$BUILD_LIST"
+        find "$d" -type d -name node_modules -prune -print 2>/dev/null >> "$BUILD_LIST"
+        find "$d" -type d -name node_modules -prune -o -type f -name index.html -print 2>/dev/null | while IFS= read -r h; do
+          if [ -d "$(dirname "$h")/assets" ]; then dirname "$h"; fi
+        done >> "$BUILD_LIST"
+        while IFS= read -r b; do
+          [ -n "$b" ] && [ -d "$b" ] || continue
+          k=$(du -sk "$b" | awk '{print $1}'); KB=$((KB + k)); N_BUILD=$((N_BUILD + 1))
+          printf '빌드  %8s KB  %s\n' "$k" "${b#"$RUNS_DIR"/}"
+          if [ "$APPLY" = 1 ]; then rm -rf -- "$b"; fi
+        done < "$BUILD_LIST"
+        find "$d" -type f -size "+${BIG_MB}M" -print 2>/dev/null | while IFS= read -r f; do
+          inside=0
+          while IFS= read -r b; do case "$f" in "$b"/*) inside=1 ;; esac; done < "$BUILD_LIST"
+          if [ "$inside" = 0 ]; then printf '%s\n' "$f"; fi
+        done > "$BIG_LIST"
+        while IFS= read -r f; do
+          [ -n "$f" ] || continue
+          k=$(du -sk "$f" | awk '{print $1}'); KB=$((KB + k)); N_FILE=$((N_FILE + 1))
+          printf '파일  %8s KB  %s\n' "$k" "${f#"$RUNS_DIR"/}"
+          if [ "$APPLY" = 1 ]; then rm -f -- "$f"; fi
+        done < "$BIG_LIST"
+      fi
+    done
+    if [ "$APPLY" = 1 ]; then VERB="지웠다"; else VERB="지울 대상 (지우려면 --apply)"; fi
+    echo "[agent:run] prune — 폴더 ${N_DIR}개 · 빌드 산출물 ${N_BUILD}개 · 큰 파일 ${N_FILE}개 · $((KB / 1024)) MB $VERB (기준: ${DAYS}일 · ${BIG_MB} MB)"
+    ;;
+
   has-live)
     # exit 0 ↔ 최신 PASS와 현재 HEAD·검증 범위 내용이 일치함 (hook 용)
     D=$(run_dir)
@@ -243,6 +300,9 @@ agent run ledger (local-only, .agent/runs/):
   pnpm agent:run -- phase <name> <started|verified|done|blocked>
   pnpm agent:run -- note uncertainty|risk "<text>"
   pnpm agent:run -- status | report | close ["<result>"] | list | has-live
+  pnpm agent:run -- prune [--days 30] [--big-mb 50] [--apply]
+        오래된 run 정리 — 기본은 대상 목록만. --days 넘게 안 바뀐 폴더는 폴더째, 그보다 새 옛 형식
+        (run.json 없음) 폴더는 빌드 산출물 (dist · node_modules) 과 --big-mb 이상 파일만. 열려 있는 run 은 제외.
 
 evidence 는 기록한 run id 를 한 줄로 낸다 — 지금 작업의 run 이 아니면 close 하고 새로 start 한다.
 run 이 없으면 직접 부른 evidence 는 exit 2 (기록 안 함). hook · 게이트는 AGENT_EVIDENCE_SOURCE 를 넘겨

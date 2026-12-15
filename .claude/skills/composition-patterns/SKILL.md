@@ -12,16 +12,29 @@ Codex에서는 Claude의 glob 규칙 자동 로드를 전제하지 않습니다.
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | 시각·DOM·Props 권위                               | [SSOT](../../rules/ssot-hierarchy.md) · [D1 예외 목록](../../rules/ssot-d1-exceptions.md)       |
 | catalog runtime·명령·selection·history            | [상태 관리](../../rules/state-management.md)                                                    |
-| CanvasKit·Skia 캐시·렌더 루프                     | [Canvas](../../rules/canvas-rendering.md)                                                       |
+| CanvasKit·Skia 캐시·렌더 루프                     | [Canvas](../../rules/canvas-rendering.md) · [장면·캐시](../../rules/canvas-rendering-scene.md)  |
+| Canvas shape·상자·칠 / 글자·서체                  | [shape](../../rules/canvas-rendering-shapes.md) · [글자](../../rules/canvas-rendering-text.md)  |
 | Canvas 포인터·선택·hover·드래그                   | [Canvas 인터랙션](../../rules/canvas-interaction.md)                                            |
-| Rust 엔진·layout invalidation·grid/flex           | [레이아웃](../../rules/layout-engine.md)                                                        |
-| CSS·token·variant                                 | [스타일](../../rules/css-tokens.md)                                                             |
+| layout invalidation·styleOf 직렬화·엔진 소속 배치 | [레이아웃](../../rules/layout-engine.md) · [엔진 배치](../../rules/layout-engine-placement.md)  |
+| Rust 엔진 grid/flex 알고리즘·CSS 정합 색인        | [엔진 정합](../../rules/layout-engine-css-parity.md)                                            |
+| parity 격자가 못 여는 축                          | [parity 격자](../../rules/layout-engine-parity-grid.md)                                         |
+| CSS 시맨틱 변수·빌더 chrome 표면                  | [스타일](../../rules/css-tokens.md) · [빌더 chrome](../../rules/css-tokens-builder-chrome.md)   |
+| TokenRef·테마 색·variant 칠 토큰                  | [TokenRef·테마](../../rules/css-tokens-theme.md)                                                |
 | Styles 값 저장·읽기 (typed field·shorthand·dirty) | [Style SSOT](../../rules/style-ssot.md)                                                         |
 | 컴포넌트 부품·소유 축 또는 글자 상속              | [부품](../../rules/catalog-subparts.md) · [Text·Heading](../../rules/text-font.md)              |
-| 데이터 바인딩·Interaction / 대용량 업로드         | [데이터·동작](../../rules/data-interaction.md) · [업로드](../../rules/upload-runtime.md)        |
+| 부품 — field 가족                                 | [field](../../rules/catalog-subparts-field.md)                                                  |
+| 부품 — 오버레이·컬렉션·감싸개                     | [오버레이·컬렉션](../../rules/catalog-subparts-overlay-collection.md)                           |
+| 부품 — 제목·설명·글자                             | [제목·글자](../../rules/catalog-subparts-title-text.md)                                         |
+| 부품 — 묶음·indicator·조작기                      | [조작기](../../rules/catalog-subparts-controls.md)                                              |
+| 데이터 Collections / 대용량 업로드                | [데이터](../../rules/data-interaction.md) · [업로드](../../rules/upload-runtime.md)             |
+| 상태 변수                                         | [변수](../../rules/data-interaction-variables.md)                                               |
+| Interaction 규칙·실행                             | [규칙](../../rules/data-interaction-rules.md)                                                   |
+| Preview 세션의 collection 실행                    | [세션](../../rules/data-interaction-session.md)                                                 |
+| 반복 표시·항목 노드                               | [반복](../../rules/data-interaction-repeat.md)                                                  |
 | children·RAC slot·조건부 표시·값 바인딩           | [RAC 조립 계약](rules/domain-rac-composition.md)                                                |
 | 트리 구조 변경의 소비자                           | [구조 변경 감사](rules/domain-structure-change-audit.md)                                        |
 | 패널 구조·클래스·섹션                             | [패널 구조](../../rules/panel-structure.md) · [Section 계약](rules/domain-section-component.md) |
+| Design 패널 Property 탭 항목                      | [Design 패널](../../rules/panel-structure-design-panel.md)                                      |
 | Preview 동기화                                    | [origin](rules/postmessage-origin-verify.md), [ready 버퍼](rules/postmessage-buffer-ready.md)   |
 | 웹 UI 감사·접근성 리뷰·CSS 플랫폼 기능 선택       | [웹 UI 기준](../../rules/web-interface-guidelines.md) (일반 기준선 — 충돌 시 위 정본이 우선)    |
 | 성능 측정·게이트 수치                             | [측정 무결성](../../rules/measurement-validity.md) · [perf 체크리스트](rules/perf-checklist.md) |

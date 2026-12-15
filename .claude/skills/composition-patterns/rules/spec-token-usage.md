@@ -94,12 +94,12 @@ tokenToCSSVar("{shadow.md}"); // → "var(--shadow-md)"
 ## 주의사항
 
 - Shape 의 `fill`, `fontSize`, `radius` 등은 TokenRef(`"{category.name}"`) 또는 직접 값(string/number)일 수 있음 — 변환기(`specShapeConverter.ts`)가 자동 분기. 생성기 단계에서 TokenRef 를 number 로 강제 캐스팅 게이트 금지
-- `resolveToken()` 없이 TokenRef 를 숫자 연산에 직접 사용 금지 — 문자열 연결로 NaN 전파 (`.claude/rules/canvas-rendering.md` §2)
+- `resolveToken()` 없이 TokenRef 를 숫자 연산에 직접 사용 금지 — 문자열 연결로 NaN 전파 (`.claude/rules/canvas-rendering-shapes.md` §2)
 - 칠 토큰은 variant `paint` 조건 트리의 leaf 로만 선언 (ADR-297) — `background*` 개별 필드 · 옛 `fill` · `colors` 칸 금지 → [spec-shape-rendering](spec-shape-rendering.md) §4
 
 ## 참조
 
-- `.claude/rules/css-tokens.md` — S2 TokenRef ↔ CSS 변수 매핑 정본 (금지 M3 토큰 목록 포함)
+- `.claude/rules/css-tokens-theme.md` — S2 TokenRef ↔ CSS 변수 매핑 정본 (금지 M3 토큰 목록은 `.claude/rules/css-tokens.md`)
 - `packages/rendering/src/primitives/colors.ts` — lightColors/darkColors 정의
 - `packages/rendering/src/primitives/typography.ts` / `radius.ts` / `shadows.ts` — 수치 토큰 정의
 - `packages/rendering/src/tokens/tokenResolver.ts` — resolveToken / resolveColor / tokenToCSSVar / cssVarToTokenRef

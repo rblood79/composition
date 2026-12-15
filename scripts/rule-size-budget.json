@@ -3,22 +3,22 @@
   "defaultBytes": 24000,
   "matchedSum": {
     "roots": ["apps", "packages"],
-    "bytes": 186000
+    "bytes": 175003
   },
   "files": {
-    ".claude/rules/canvas-rendering.md": 47275,
-    ".claude/rules/catalog-subparts.md": 33936,
-    ".claude/rules/css-tokens.md": 39599,
-    ".claude/rules/data-interaction.md": 53210,
+    ".claude/rules/canvas-rendering.md": 24115,
+    ".claude/rules/catalog-subparts.md": 24000,
+    ".claude/rules/css-tokens.md": 24000,
+    ".claude/rules/data-interaction.md": 24000,
     ".claude/rules/git-workflow.md": 5100,
-    ".claude/rules/layout-engine.md": 40292,
-    ".claude/rules/panel-structure.md": 39546,
+    ".claude/rules/layout-engine.md": 24000,
+    ".claude/rules/panel-structure.md": 34949,
     ".claude/rules/premise-decision-points.md": 2950,
     ".claude/rules/review-loop-closure.md": 4300,
     ".claude/rules/ssot-d1-exceptions.md": 10200,
     ".claude/rules/ssot-hierarchy.md": 16800,
     ".claude/rules/state-management.md": 28393,
-    ".claude/rules/style-ssot.md": 24894,
+    ".claude/rules/style-ssot.md": 24882,
     ".claude/rules/web-interface-guidelines.md": 4360
   },
   "lineLimited": {

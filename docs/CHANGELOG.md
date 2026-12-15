@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+> **새 항목은 [`docs/changelog/`](changelog/README.md) 에 파일로 쓴다** (항목당 `YYYY-MM-DD-<slug>.md` 하나 — 읽기 `pnpm docs:changelog`). 이 파일은 2026-12-15 까지의 보관본이다 — 여기에는 더 쓰지 않는다.
+
 ## [폴더 가져오기 거절 뒤 덮어쓰기 · AI 키 주소 결속 — ADR-346 설계 리뷰 h2 · h5 선행 수리] - 2026-12-15
 
 ### Fixed

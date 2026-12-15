@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stop Hook: ADR Implemented 승격 시 README.md / CHANGELOG.md 동시 갱신 + Live Exercise 근거 검증
+# Stop Hook: ADR Implemented 승격 시 README.md / CHANGELOG 조각 동시 갱신 + Live Exercise 근거 검증
 #
 # Why: 지난 30일 113건 Implemented 승격 중 README 동시 갱신 7건 (6.2%) / CHANGELOG 5건 (4.4%).
 #      `feedback-adr-closure-5-step.md` 5단계가 checklist 일 뿐 enforcement 없음.
@@ -11,7 +11,8 @@
 #   1. git diff HEAD 로 docs/adr/**.md 변경 파일 추출
 #   2. 각 파일의 working tree Status vs HEAD Status 비교 → "Implemented" 신규 승격 식별
 #   3. 승격 감지 시
-#      a. docs/adr/README.md / docs/CHANGELOG.md 동시 변경 여부 (escape hatch 로 분리 commit 허용)
+#      a. docs/adr/README.md 변경 + docs/changelog/ 의 새 조각 (YYYY-MM-DD-<slug>.md) 여부 (escape hatch 로 분리 commit 허용)
+#         — 2026-12-15 부터 변경 기록은 항목당 파일 하나다. 보관본 docs/CHANGELOG.md 편집은 세지 않는다.
 #      b. Live Exercise 근거 — 다음 중 하나 (escape hatch 로 우회 불가):
 #         - ADR 본문에 `### Live Exercise` 절 (heading 에 "Live Exercise") 또는 `live-exercise:` 표기
 #         - docs/adr/evidence/NNN-*live*.md 파일 존재
@@ -52,9 +53,9 @@ if [ -f "$SPLIT_FLAG" ]; then
   SPLIT_OK=1
 fi
 
-# 변경된 ADR 본문 파일 (design/, reviews/ 제외)
+# 변경된 ADR 본문 파일 (design/, reviews/, 상태 메모 조각 log/ 제외)
 ADR_FILES=$(git diff --name-only HEAD -- 'docs/adr/*.md' 'docs/adr/completed/*.md' 2>/dev/null \
-  | grep -vE '/(design|reviews)/' || true)
+  | grep -vE '/(design|reviews|log)/' || true)
 
 if [ -z "$ADR_FILES" ]; then
   exit 0
@@ -93,9 +94,12 @@ fi
 MISSING=()
 if [ "$SPLIT_OK" != 1 ]; then
   README_CHANGED=$(git diff --name-only HEAD -- docs/adr/README.md 2>/dev/null || true)
-  CHANGELOG_CHANGED=$(git diff --name-only HEAD -- docs/CHANGELOG.md 2>/dev/null || true)
+  # 새 조각은 untracked 라 git diff 에 안 나온다 — status 로 본다 (README.md 는 형식 설명이라 이름 패턴에서 빠진다)
+  CHANGELOG_CHANGED=$({ git status --porcelain --untracked-files=all -- docs/changelog 2>/dev/null || true; } \
+    | { grep -vE '^(D.| D) ' || true; } \
+    | { grep -E '/[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+\.md"?$' || true; })
   [ -z "$README_CHANGED" ] && MISSING+=("docs/adr/README.md")
-  [ -z "$CHANGELOG_CHANGED" ] && MISSING+=("docs/CHANGELOG.md")
+  [ -z "$CHANGELOG_CHANGED" ] && MISSING+=("docs/changelog/YYYY-MM-DD-<slug>.md (새 조각 — docs/CHANGELOG.md 는 보관본)")
 fi
 
 # b. Live Exercise 근거 (escape hatch 무관)
@@ -140,8 +144,9 @@ $( [ -n "$MISSING_LIST" ] && printf '동시 갱신 미반영 파일:\n%s\n' "$MI
 $( [ -n "$LIVE_LIST" ] && printf 'Live Exercise 근거 없음 (CLAUDE.md §완료 기준 — test/type-check PASS 단독 종결 금지):\n%s\n' "$LIVE_LIST" )
 [필수 후속 작업]
 1. docs/adr/README.md — Implemented 섹션 행 이동 + 카운트 갱신
-2. docs/CHANGELOG.md — 새 엔트리 추가 (Section/Title/Why/Files 포맷)
-   - 헤더 형식: ## [한글 제목 — 기술 요약] - YYYY-MM-DD
+   - 상태 메모는 README 맨 위가 아니라 docs/adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md 에 파일 하나로
+2. docs/changelog/YYYY-MM-DD-<slug>.md — 새 조각 파일 (항목당 파일 하나 · Section/Title/Why/Files 포맷 · docs/CHANGELOG.md 는 보관본이라 쓰지 않는다)
+   - 첫 줄 헤더: ## [한글 제목 — 기술 요약] - YYYY-MM-DD (날짜 = 파일 이름 날짜 · 검사 pnpm docs:changelog --check)
    - 서브섹션 이름: Added / Changed / Removed / Fixed / Performance / Tests / Documentation / Infrastructure (Breaking Changes 는 있으면 최상단)
    - 'Why:' 한 줄 포함 (단순 'X가 Y로 변경됨' 금지)
 3. Live Exercise — 다음 중 하나로 실제 builder 에서 무엇을 exercise 했는지 기록:

@@ -185,6 +185,20 @@ run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_allow
 case_start "session-start → CHANGELOG drift 경고 (BSD · GNU date 둘 다)"
 printf '# CHANGELOG\n\n## [old] - 2020-01-01\n' > "$TMP/proj/docs/CHANGELOG.md"
 run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains 'CHANGELOG DRIFT'
+# 2026-12-15 부터 새 항목은 docs/changelog/YYYY-MM-DD-<slug>.md 조각 — 최근 항목 날짜는 보관본과 조각 중 늦은 쪽
+case_start "session-start → 보관본이 오래돼도 오늘 조각이 있으면 drift 경고 없음"
+mkdir -p "$TMP/proj/docs/changelog"
+printf '# 형식 설명\n' > "$TMP/proj/docs/changelog/README.md"
+printf '## [new] - %s\n' "$(date +%Y-%m-%d)" > "$TMP/proj/docs/changelog/$(date +%Y-%m-%d)-selftest.md"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_allow
+rm -f "$TMP/proj/docs/changelog/$(date +%Y-%m-%d)-selftest.md"
+case_start "session-start → 조각 폴더에 README.md 뿐이면 보관본 날짜로 경고 (README 는 조각이 아니다)"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains '2020-01-01'
+case_start "session-start → 보관본 없이 오래된 조각만 있으면 조각 날짜로 경고"
+rm -f "$TMP/proj/docs/CHANGELOG.md"
+printf '## [old] - 2020-02-02\n' > "$TMP/proj/docs/changelog/2020-02-02-old.md"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains '2020-02-02'
+rm -rf "$TMP/proj/docs/changelog"
 rm -f "$TMP/proj/docs/CHANGELOG.md"
 case_start "session-start → task-state 가 guard · stop · next 뿐이면 출력 없음"
 mkdir -p "$TMP/proj/.agent/runs"
@@ -298,8 +312,10 @@ run_in_repo() {  # run_in_repo <stdin> [ENV=VAL...]
 }
 adr_body() { printf '# ADR-100\n\n## Status\n\n%s\n' "$1" > "$REPO/docs/adr/100-x.md"; }
 LIVE_SEC=$'Implemented\n\n### Live Exercise\n\n- 2026-08-28 builder 5173 팔레트 실행 12건 확인 (Chrome MCP)'
-sync_docs() { printf '# README\n- 100\n' > "$REPO/docs/adr/README.md"; printf '# CHANGELOG\n- 100\n' > "$REPO/docs/CHANGELOG.md"; }
-reset_docs() { printf '# README\n' > "$REPO/docs/adr/README.md"; printf '# CHANGELOG\n' > "$REPO/docs/CHANGELOG.md"; }
+# 변경 기록은 항목당 조각 파일 (docs/changelog/YYYY-MM-DD-<slug>.md, 2026-12-15) — 새 조각은 untracked 다
+FRAGMENT="$REPO/docs/changelog/2026-12-16-adr-100.md"
+sync_docs() { printf '# README\n- 100\n' > "$REPO/docs/adr/README.md"; mkdir -p "$REPO/docs/changelog"; printf '## [ADR-100] - 2026-12-16\n' > "$FRAGMENT"; }
+reset_docs() { printf '# README\n' > "$REPO/docs/adr/README.md"; printf '# CHANGELOG\n' > "$REPO/docs/CHANGELOG.md"; rm -rf "$REPO/docs/changelog"; }
 LEDGER="$ROOT_DIR/scripts/agent/run-ledger.sh"
 # live-exercise pass 의 증거는 run 폴더 artifacts/ 안의 비어 있지 않은 파일이어야 한다.
 # Claude 세션 (CLAUDECODE=1) 은 그 파일을 Read 한 기록까지 요구한다 — 기본은 꺼 두고 해당 케이스에서만 켠다.
@@ -328,6 +344,20 @@ run_in_repo '{"hook_event_name":"Stop"}'; assert_allow
 case_start "  (통과 시) ledger 에 adr-sync pass 기록"
 if grep -q '"kind":"adr-sync","status":"pass"' "$RUNS/$(cat "$RUNS/current")/evidence.jsonl"; then pass; else fail "adr-sync pass 미기록"; fi
 AGENT_RUNS_DIR="$RUNS" bash "$LEDGER" close >/dev/null 2>&1
+case_start "승격 + README 갱신 + 보관본 docs/CHANGELOG.md 만 고침 + Live 절 → block (조각이 필요)"
+reset_docs; printf '# README\n- 100\n' > "$REPO/docs/adr/README.md"; printf '# CHANGELOG\n- 100\n' > "$REPO/docs/CHANGELOG.md"
+adr_body "$LIVE_SEC"; run_in_repo '{"hook_event_name":"Stop"}'; assert_block
+case_start "  block 사유에 docs/changelog/ 조각 안내"
+if printf '%s' "$OUT" | jq -r '.reason' 2>/dev/null | grep -q 'docs/changelog/YYYY-MM-DD-<slug>.md'; then pass; else fail "사유에 조각 경로 없음"; fi
+case_start "승격 + README 갱신 + docs/changelog/README.md 만 있음 + Live 절 → block (README 는 조각이 아니다)"
+mkdir -p "$REPO/docs/changelog"; printf '# 형식 설명\n' > "$REPO/docs/changelog/README.md"
+run_in_repo '{"hook_event_name":"Stop"}'; assert_block
+case_start "상태 메모 조각 (docs/adr/log/) 은 ADR 본문으로 세지 않는다 → 통과"
+(cd "$REPO" && git checkout -q -- docs/adr/100-x.md)
+mkdir -p "$REPO/docs/adr/log"; printf '**2026-12-16 ADR-100 Implemented**\n\n## Status\n\nImplemented\n' > "$REPO/docs/adr/log/2026-12-16-100-implemented.md"
+(cd "$REPO" && git add docs/adr/log) >/dev/null 2>&1
+run_in_repo '{"hook_event_name":"Stop"}'; assert_allow
+(cd "$REPO" && git rm -q --cached -r docs/adr/log) >/dev/null 2>&1; rm -rf "$REPO/docs/adr/log"
 case_start "escape ADR_SPLIT_COMMIT=1 + Live 절 → 통과 (README/CHANGELOG 미갱신)"
 reset_docs; adr_body "$LIVE_SEC"; run_in_repo '{"hook_event_name":"Stop"}' ADR_SPLIT_COMMIT=1; assert_allow
 case_start "escape ADR_SPLIT_COMMIT=1 + Live 없음 → block (live 는 우회 불가)"

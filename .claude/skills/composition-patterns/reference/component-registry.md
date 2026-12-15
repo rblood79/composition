@@ -1,7 +1,7 @@
 # Component Registry & Type Sets — 구현 상세
 
 > **정본 분리**: `_hasChildren` 3분류 원칙·판정 알고리즘·금지 패턴 정본은
-> [.claude/rules/canvas-rendering.md](../../../rules/canvas-rendering.md) §2.5. 본 문서는
+> [.claude/rules/canvas-rendering-shapes.md](../../../rules/canvas-rendering-shapes.md) §2.5. 본 문서는
 > **어떤 Set/registry 가 어디 있고 무엇을 제어하는지**의 위치 지도와 신규 등록 점검 순서만 담는다.
 >
 > **공식 결정 계보**: ADR-072 (`_hasChildren` 3분류) → ADR-142 (componentCatalog 단일 등록 SSOT) → ADR-912 (spec 삭제·catalog 전환) → ADR-248 (catalog 문서 · library 정의, 2026-10-03 Phase 4 — factory · Entry Universe · `buildSpecNodeData` · `StoreRenderBridge` 삭제). 본 문서 기준일: 2026-10-04.
@@ -85,7 +85,7 @@ Canvas 게이트: `canvasBinding.ts` — `bindingKey(node)` 가 bindings 표에 
 
 ## 4. 신규 컴포넌트 등록 점검 순서
 
-정본 판정 (3분류 알고리즘·금지 패턴) 은 canvas-rendering.md §2.5/§2.6.
+정본 판정 (3분류 알고리즘·금지 패턴) 은 canvas-rendering-shapes.md §2.5/§2.6.
 
 1. **catalog entry** — `catalog/bindings/{Type}.binding.ts` + `componentCatalog.ts` entry (kind / family / cutover / panel meta). family 의 `cutover` 상태와 일치 (불변식 D).
 2. **시각 규칙** — `componentRulesTable.ts` 직접 편집 (variant 칠은 `ComponentRuleVariant.paint` 조건 트리 — 정본 canvas-rendering.md §2.5.5).

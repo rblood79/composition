@@ -1,0 +1,1 @@
+../../.claude/rules/canvas-rendering-scene.md

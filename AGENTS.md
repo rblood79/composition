@@ -87,6 +87,7 @@ unit-test / type-check / `codex:preflight`는 코드의 자기 정합만 봅니�
 
 - 변경 모듈의 인접 Vitest와 TS 검사(`pnpm run codex:typecheck` 또는 범위별 검사)를 통과합니다.
 - 사용자-가시 동작(registration / resolved-tree wiring / schema / 렌더)을 **실제 Builder에서** 1회 exercise 합니다. 브라우저 도구는 실행 환경의 기본 도구(Codex `iab`, Antigravity/Claude `chrome-devtools-mcp`)를 우선 쓰고, 사용자 로그인·Chrome 상태가 필요하면 실행 중인 Chrome에 연결하며, 둘 다 없으면 Playwright를 사용합니다 ([evaluate](.agents/skills/evaluate/SKILL.md)). 문서·테스트만 바뀌면 브라우저 검증은 생략합니다.
+- 동작이 바뀐 작업은 완료 보고 전 구현자와 다른 에이전트(`evaluator`)가 Builder에서 1회 따로 확인합니다 (`verify` §5).
 - 완료 보고에는 **무엇을 실제로 exercise 했는지** 적고(test 개수만 나열 금지), 테스트 실패는 내 변경 탓으로 돌리기 전에 HEAD(다단계 ADR은 시작 전 커밋)에서도 실패하는지 대조합니다.
 - Implemented 승격 시 ADR 본문 `### Live Exercise` 절(또는 `docs/adr/evidence/NNN-*live*.md` · `pnpm run agent:run` ledger의 `live-exercise pass`)이 필수입니다.
 - 완료 전 기본 게이트는 `pnpm run codex:preflight`입니다(포맷은 검사만 수행). 동시 변경이 있으면 `pnpm run agent:work -- verify --files …`로 이번 작업의 파일을 지정합니다. 이미 같은 변경·동작에서 통과한 검증 결과는 재사용하고 새 근거 없이 반복하지 않습니다.
@@ -99,7 +100,7 @@ unit-test / type-check / `codex:preflight`는 코드의 자기 정합만 봅니�
 ## Git · CHANGELOG · 보호 파일 · 참조
 
 - **Git**: branch 분기 · web PR은 사용자가 명시적으로 요청했을 때만 사용합니다. 기본 흐름은 명시한 파일·hunk만 stage하고 `type: summary`로 커밋한 뒤 `git push origin main`으로 진행합니다. 병렬 세션은 세션마다 worktree에서 일하고 `git push origin HEAD:main`으로 통합합니다 (`.agents/rules/git-workflow.md` §3).
-- **CHANGELOG**: `docs/CHANGELOG.md`는 사용자-가시 변경의 SSOT입니다. 트리거(ADR Implemented 승격 · 사용자-가시 버그 수정 · 신규 컴포넌트/prop/public API · 3+ 파일 아키텍처 변경 · Breaking · 성능 회귀 수정 · Phase 다단계 완결) 시 같은 커밋 또는 바로 다음 커밋에 반영합니다. 면제: typo · 주석 · 내부 리팩터 · 테스트만 · hook 튜닝. 첫 커밋 전 최근 엔트리 날짜가 14일 또는 100 커밋 초과면 catch-up 엔트리 작성을 먼저 제안하고 사용자 동의 뒤 작성합니다 (`.agents/rules/changelog.md`).
+- **CHANGELOG**: 사용자-가시 변경 SSOT는 `docs/changelog/`의 항목당 파일 `YYYY-MM-DD-<slug>.md`입니다 (`docs/CHANGELOG.md`는 보관본). 트리거(ADR Implemented 승격 · 사용자-가시 버그 수정 · 신규 컴포넌트/prop/public API · 3+ 파일 아키텍처 변경 · Breaking · 성능 회귀 수정 · Phase 다단계 완결) 시 같은 또는 다음 커밋에 씁니다. 면제: typo · 주석 · 내부 리팩터 · 테스트만 · hook 튜닝. 최근 항목이 14일 또는 100 커밋을 넘으면 catch-up을 먼저 제안하고 동의 뒤 씁니다 (`.agents/rules/changelog.md`).
 - **보호 파일·생성물**: `.env*`, credentials, 라이선스 개인키·토큰(`apps/builder/public/license`, `apps/builder/scripts/.auth-session*.json`)은 승인 없이 수정하지 않습니다. `dist/`와 생성물은 직접 편집하지 않고 생성 명령을 사용합니다.
 - **자동 품질 게이트 (Hooks)**: 보호 파일·Git 가드·자동 포맷·Stop 검사는 `.claude/settings.json` (Claude Code), `.codex/hooks.json` (Codex CLI), `.agents/hooks.json` (Antigravity)로 각 하니스에 연결합니다. 검증: `pnpm run codex:agent-catalog` · `pnpm run hooks:selftest` · `pnpm run agent:run`.
 

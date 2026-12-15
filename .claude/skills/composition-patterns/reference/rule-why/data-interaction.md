@@ -1,6 +1,6 @@
 # data-interaction.md — 사건 · 실측 기록 (Why)
 
-> [data-interaction.md](../../../../rules/data-interaction.md) 의 규칙 항목에서 옮긴 사건 기록 (2026-12-03, 경로별 rule 자동 로드 크기 축소). 규칙 문장은 rule 에 그대로 있고, 각 항목 앞의 인용이 그 규칙 문장 바로 앞까지다. 같은 증상을 디버깅할 때 · 규칙을 바꾸거나 예외를 판단할 때 읽는다.
+> [data-interaction.md](../../../../rules/data-interaction.md) 의 규칙 항목에서 옮긴 사건 기록 (2026-12-03, 경로별 rule 자동 로드 크기 축소). 규칙 문장은 rule 에 그대로 있고, 각 항목 앞의 인용이 그 규칙 문장 바로 앞까지다. 같은 증상을 디버깅할 때 · 규칙을 바꾸거나 예외를 판단할 때 읽는다. 2026-12-15 부터 §5 의 규칙 문장은 [data-interaction-variables.md](../../../../rules/data-interaction-variables.md), §6 은 [data-interaction-rules.md](../../../../rules/data-interaction-rules.md) (open · 조상 상속 · capability 대상 · 규칙 값 · drag & drop) 와 [data-interaction-session.md](../../../../rules/data-interaction-session.md) (입력 변수의 occurrence 값) 에 있다 — §4 만 data-interaction.md.
 
 ## 4. 데이터 — Collections (ADR-132 · ADR-152 v2)
 

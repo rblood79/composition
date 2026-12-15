@@ -1,0 +1,1 @@
+../../.claude/rules/catalog-subparts-overlay-collection.md

@@ -1,0 +1,1 @@
+../../.claude/rules/canvas-rendering-shapes.md

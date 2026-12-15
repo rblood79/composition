@@ -19,7 +19,7 @@ set +e
 codex_activate_env
 cd "$ROOT_DIR"
 
-GATES="codex:guard codex:format:check codex:typecheck codex:registration codex:css-boundary codex:chart-contract codex:design-system codex:self-import codex:agent-catalog codex:skills:gate codex:adr-reviews docs:rule-size"
+GATES="codex:guard codex:format:check codex:typecheck codex:registration codex:css-boundary codex:chart-contract codex:design-system codex:self-import codex:agent-catalog codex:skills:gate codex:adr-reviews docs:rule-size docs:changelog:check"
 
 LOG_REL=".agent/logs/preflight"
 mkdir -p "$ROOT_DIR/$LOG_REL"

@@ -25,7 +25,7 @@ cat .agent/session-edits/${CLAUDE_SESSION_ID}.txt 2>/dev/null   # track-session-
 - `.ts` · `.tsx` 가 있으면 `pnpm type-check` (이 턴에 이미 PASS 면 생략).
 - 소스 동작 변경이면 `/verify` 절차 (영향 영역 live 1회). docs · tests · `.claude/**` 만이면 생략.
 - 실패가 보이면 HEAD 에서도 실패하는지 대조한 뒤 원인을 판정한다 — 내 변경 탓이면 커밋하지 않고 보고.
-- CHANGELOG 트리거 (`.claude/rules/changelog.md` §1) 에 해당하면 `docs/CHANGELOG.md` 를 같은 커밋에 넣는다.
+- CHANGELOG 트리거 (`.claude/rules/changelog.md` §1) 에 해당하면 조각 `docs/changelog/YYYY-MM-DD-<slug>.md` 를 같은 커밋에 넣는다 (`docs/CHANGELOG.md` 는 보관본 — 쓰지 않는다). 조각을 넣었으면 `pnpm docs:changelog --check`.
 
 ## 3. 스테이징 · 커밋
 
@@ -70,6 +70,8 @@ git fetch origin && git log --oneline HEAD..origin/main
 
 - **준비**: `.worktreeinclude` 의 파일 (env · 라이선스 · 엔진 wasm) 은 Claude 가 복사한다. 의존성은 worktree 에서 `pnpm install --frozen-lockfile`. dev 서버는 `pnpm -F @composition/builder exec vite --port 5174 --strictPort` 와 하니스 `BUILDER_URL` (업로드 live 는 5173 만 — main checkout 에서 확인).
 - **통합 뒤**: main checkout 은 `git pull --ff-only` 로 따라온다. rebase 충돌이 나면 멈추고 보고한다 — 커밋은 worktree branch 에 남아 있다.
+- **충돌을 줄이는 자리**: 변경 기록은 `docs/changelog/` 조각, ADR 상태 메모는 `docs/adr/log/` 조각에 쓴다 (세션마다 파일이 달라 rebase 가 겹치지 않는다). `docs/CHANGELOG.md` · `docs/adr/README.md` 맨 위에 끼워 넣지 않는다.
 - **정리**: 세션이 끝나면 ExitWorktree 또는 `git worktree remove <worktree-path>`. branch 삭제는 명시 승인 후.
-- **sandbox**: `git worktree add` · `remove` 는 `.git/worktrees` 를 쓰므로 sandbox 밖에서 실행해야 한다 (EnterWorktree · `--worktree` 는 해당 없음).
+- **sandbox**: `git worktree add` · `remove` 는 `.git/worktrees` 를 쓰므로 sandbox 밖에서 실행해야 한다 (EnterWorktree · `--worktree` 는 해당 없음). `tsx` 로 도는 스크립트 (`pnpm install` 의 postinstall · `prepare:specs` · `generate:css`) 는 임시 폴더에 unix socket 을 열어서, sandbox 안에서 `listen EPERM … .pipe` 로 실패하면 `TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)"` 를 앞에 붙여 다시 실행한다.
+- **worktree 를 지운 뒤**: 그 worktree 에서 `pnpm install` 을 돌린 적이 있으면 main 의 `node_modules/.bin` shim 과 `node_modules/.pnpm/node_modules` 링크가 지운 경로를 가리킬 수 있다 (2026-12-15 — shim 37 · 링크 433). `grep -l '<worktree 이름>' node_modules/.bin/*` 로 확인하고, 있으면 `pnpm install --frozen-lockfile --offline --force` 로 shim 을, 링크는 같은 `.pnpm/<패키지>` 로 다시 걸어 고친다.
 - 이 정책 전의 사고 기록: 남의 WIP 를 삼킨 커밋 (2026-07-25 `3045fd979` · 08-30 `47636a999` 등 7회), `protect-git-add-all.sh` 도입 (11-15) 뒤 공유 index 경합의 복구 커밋 `4152e26086` (11-26) · `b811d687a6` (11-27).

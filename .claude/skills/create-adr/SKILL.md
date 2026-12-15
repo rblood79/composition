@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # ADR 작성
 
-요청한 결정을 현재 코드와 근거에 맞게 문서화하고 `docs/adr/README.md`를 함께 갱신합니다.
+요청한 결정을 현재 코드와 근거에 맞게 문서화하고 `docs/adr/README.md` · `docs/adr/log/` 를 함께 갱신합니다.
 [ADR 작성 규칙](../../rules/adr-writing.md)의 구조·상태·번호 계약을 사용합니다.
 
 - 일반 번호는 `docs/adr/`와 `docs/adr/completed/` 양쪽의 900 미만 최대 번호 + 1.
@@ -27,8 +27,10 @@ disable-model-invocation: true
   요청으로 지시한 분리만 그 요청을 confirm 으로 보고 진행합니다. 요청에 없던 분리·새로운
   저장 스키마·범위 변경은 사용자에게 묻습니다.
 
-README 갱신 범위 — 현황 공지 한 문단 (실측 · 채택 대안 · 사용자 결정 지점 · 열림/합계 수),
-「지금 열려 있는 것」 항목 (상태 · 규모 · breakdown 링크), 권장 착수 순서 표.
+갱신 범위 — 상태 메모 한 문단 (실측 · 채택 대안 · 사용자 결정 지점 · 열림/합계 수) 은
+`docs/adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md` 에 파일 하나로 쓰고 (README 맨 위에 끼워 넣지
+않습니다 — 형식 `docs/adr/log/README.md`), README 에는 「지금 열려 있는 것」 항목 (상태 · 규모 ·
+breakdown 링크) 과 권장 착수 순서 표를 고칩니다.
 문서·링크·인덱스 정합성까지 확인합니다.
 
 작성 요청이 리뷰·구현·commit/push 권한을 뜻하지는 않습니다. 리뷰는 사용자가 요청하면

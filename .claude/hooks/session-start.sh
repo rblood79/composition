@@ -11,28 +11,41 @@ hook_field() { printf '%s' "$HOOK_INPUT" | jq -r "$1 // empty" 2>/dev/null || tr
 drift_block=""
 CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 CHANGELOG_PATH="$CLAUDE_PROJECT_DIR/docs/CHANGELOG.md"
+CHANGELOG_FRAGMENTS="$CLAUDE_PROJECT_DIR/docs/changelog"
+# 최근 항목 날짜 = 보관본 (docs/CHANGELOG.md — 2026-12-15 까지) 의 첫 헤더와 조각
+#   (docs/changelog/YYYY-MM-DD-<slug>.md — 그 뒤의 새 항목) 파일 이름 중 늦은 쪽.
+#   보관본만 보면 조각을 꾸준히 써도 12-15 에서 멈춘 것으로 보여 거짓 drift 경고가 난다.
+last_date=""
 if [ -f "$CHANGELOG_PATH" ]; then
   last_date=$(grep -m1 -oE '^## \[.*\] - [0-9]{4}-[0-9]{2}-[0-9]{2}' "$CHANGELOG_PATH" 2>/dev/null \
               | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1 || true)
-  if [ -n "$last_date" ]; then
-    today_epoch=$(date +%s)
-    # BSD (macOS) `date -j -f` 와 GNU (Linux · 클라우드 세션) `date -d` 둘 다 — 한쪽만 쓰면 다른 OS 에서 검사가 조용히 꺼진다
-    last_epoch=$(date -j -f "%Y-%m-%d" "$last_date" +%s 2>/dev/null || date -d "$last_date" +%s 2>/dev/null || echo 0)
-    if [ "$last_epoch" -gt 0 ]; then
-      days_diff=$(( (today_epoch - last_epoch) / 86400 ))
-      commits_since=$({ git -C "$CLAUDE_PROJECT_DIR" log --since="$last_date" --oneline 2>/dev/null || true; } | wc -l | tr -d ' ')
-      if [ "$days_diff" -gt 14 ] || [ "$commits_since" -gt 100 ]; then
-        drift_block=$(cat <<DRIFT_EOF
+fi
+if [ -d "$CHANGELOG_FRAGMENTS" ]; then
+  fragment_date=$({ ls "$CHANGELOG_FRAGMENTS" 2>/dev/null || true; } \
+                  | { grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+\.md$' || true; } \
+                  | sort | tail -1 | cut -c1-10)
+  if [ -n "$fragment_date" ] && [[ "$fragment_date" > "$last_date" ]]; then
+    last_date="$fragment_date"
+  fi
+fi
+if [ -n "$last_date" ]; then
+  today_epoch=$(date +%s)
+  # BSD (macOS) `date -j -f` 와 GNU (Linux · 클라우드 세션) `date -d` 둘 다 — 한쪽만 쓰면 다른 OS 에서 검사가 조용히 꺼진다
+  last_epoch=$(date -j -f "%Y-%m-%d" "$last_date" +%s 2>/dev/null || date -d "$last_date" +%s 2>/dev/null || echo 0)
+  if [ "$last_epoch" -gt 0 ]; then
+    days_diff=$(( (today_epoch - last_epoch) / 86400 ))
+    commits_since=$({ git -C "$CLAUDE_PROJECT_DIR" log --since="$last_date" --oneline 2>/dev/null || true; } | wc -l | tr -d ' ')
+    if [ "$days_diff" -gt 14 ] || [ "$commits_since" -gt 100 ]; then
+      drift_block=$(cat <<DRIFT_EOF
 
 ## ⚠️ CHANGELOG DRIFT 감지
 
 - 마지막 엔트리: $last_date (${days_diff}일 전, 그 이후 ${commits_since} 커밋)
 - 기준 초과: ${days_diff}일 > 14일 OR ${commits_since}개 > 100
-- 권고: 새 엔트리 추가 전 \`## [Catch-up YYYY-MM-DD ~ YYYY-MM-DD]\` catch-up 블록 먼저 작성
+- 권고: 새 엔트리 추가 전 catch-up 조각 (\`docs/changelog/YYYY-MM-DD-catch-up.md\` — 헤더 \`## [Catch-up YYYY-MM-DD ~ YYYY-MM-DD] - YYYY-MM-DD\`) 먼저 작성
 - 절차: rules/changelog.md §5 참조 (ADR/주제별 bundle, 개별 커밋 나열 금지)
 DRIFT_EOF
 )
-      fi
     fi
   fi
 fi

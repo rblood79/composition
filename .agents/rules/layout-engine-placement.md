@@ -1,0 +1,1 @@
+../../.claude/rules/layout-engine-placement.md

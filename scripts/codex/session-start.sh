@@ -41,10 +41,18 @@ if [ -n "$handoff_lines" ]; then
 fi
 
 print_section "Recent Changelog Header"
-if [ -f "docs/CHANGELOG.md" ]; then
+# 새 항목은 docs/changelog/YYYY-MM-DD-<slug>.md 조각 (2026-12-15 부터) — 가장 늦은 조각의 첫 줄을 낸다.
+# 조각이 아직 없으면 보관본 docs/CHANGELOG.md 의 첫 헤더.
+latest_fragment="$({ ls docs/changelog 2>/dev/null || true; } \
+  | { grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+\.md$' || true; } | sort | tail -1)"
+if [ -n "$latest_fragment" ]; then
+  head -1 "docs/changelog/$latest_fragment" || true
+  echo "(docs/changelog/$latest_fragment — 전체: pnpm docs:changelog -n 5)"
+elif [ -f "docs/CHANGELOG.md" ]; then
   awk '/^## \[/{print; exit}' docs/CHANGELOG.md || true
+  echo "(보관본 docs/CHANGELOG.md — 새 항목은 docs/changelog/ 에 파일로)"
 else
-  echo "docs/CHANGELOG.md 없음"
+  echo "docs/changelog/ 조각 · docs/CHANGELOG.md 없음"
 fi
 
 print_section "Quality Gates"

@@ -1,6 +1,6 @@
 # Compositional Architecture — 합성 컴포넌트 구성 (현행)
 
-> **정본 분리**: 원칙은 `.claude/rules/` 가 정본이다 — 3-Domain 분할은 [ssot-hierarchy.md](../../../rules/ssot-hierarchy.md), `_hasChildren` 3-branch / container pipeline 은 [canvas-rendering.md](../../../rules/canvas-rendering.md) §2.5/§2.6, 문서 · 명령 · 편집 파이프라인은 [state-management.md](../../../rules/state-management.md). 본 문서는 **구현 상세와 파일 경로**만 다룬다.
+> **정본 분리**: 원칙은 `.claude/rules/` 가 정본이다 — 3-Domain 분할은 [ssot-hierarchy.md](../../../rules/ssot-hierarchy.md), `_hasChildren` 3-branch / container pipeline 은 [canvas-rendering-shapes.md](../../../rules/canvas-rendering-shapes.md) §2.5/§2.6, 문서 · 명령 · 편집 파이프라인은 [state-management.md](../../../rules/state-management.md). 본 문서는 **구현 상세와 파일 경로**만 다룬다.
 >
 > **역사적 맥락**: 컴포넌트별 `*.spec.ts` + ElementSprite/PixiJS 체계는 ADR-100 · ADR-912 로 소멸했다. ADR-248 Phase 4 (2026-10-03) 에서 factory 계층 (`factories/definitions/*.ts` · `ComponentFactory.ts` · `useElementCreator` · `entryUniverse.ts`) 과 Skia 진입점 `buildSpecNodeData.ts` 도 삭제됐다. `factories/` 에는 `constants.ts` 만 남았다.
 
@@ -104,7 +104,7 @@ trigger가 RAC 열림 상태와 anchor context를 제공한다. trigger 없는 o
 | owner 파생 값    | `catalogDerivedProps` (`catalogRuntime/presence.ts`)                                                                                     | collection item `_isSelected` 등 owner 상태                                                                                                                                                       |
 | part rules       | `document/rulePartRules.ts` (`catalogToggleIndicatorBox` · `catalogSubpartDomSelectors` 등) + composition root `partRuleChildren` 재계획 | Checkbox/Radio/Switch 의 `*Indicator` 노드 상자 = toggle rule `sizes[size].indicator` (2026-10-04 부터 indicator 는 문서 노드 — 옛 `catalogIndicatorInset` 의 Label 여백 방식은 `ef1ff8c04` 삭제) |
 
-- 컨테이너 치수 주입: `BOX_SIZE_TYPES` (`catalogRuntime/ruleShapes.ts`) 등록 타입에 `_containerWidth` / `_containerHeight` — 원칙은 canvas-rendering.md §2.
+- 컨테이너 치수 주입: `BOX_SIZE_TYPES` (`catalogRuntime/ruleShapes.ts`) 등록 타입에 `_containerWidth` / `_containerHeight` — 원칙은 canvas-rendering-shapes.md §2.
 - 옛 메커니즘 (`implicitStyles.ts` indicator marginLeft · `SYNTHETIC_LABEL_TAGS` · `applyParentPropagationProps` · `resolveParentDelegatedSize`) 은 2026-10-05 옛 TS 레이아웃 파이프라인 (`fullTreeLayout.ts` · `propagationRegistry.ts`) 과 함께 삭제됐다 ([layout-engine.md](../../../rules/layout-engine.md)).
 
 ## 5. 신규 합성 컴포넌트 추가 시 개요 체크리스트
@@ -112,7 +112,7 @@ trigger가 RAC 열림 상태와 anchor context를 제공한다. trigger 없는 o
 1. **catalog**: `COMPONENT_RULES_TABLE` entry (variants/sizes/structure) + `bindings/{Name}.binding.ts` (accepts D2 계약) + `componentCatalog.ts` 등록.
 2. **템플릿**: reusable origin 정의 · 템플릿 (`reusableOriginLibrary.ts` — 아래 원본 편집 절차) + 팔레트 노출이면 `PALETTE_REUSABLE_ORIGIN_TYPES`.
 3. **조립 계약**: `catalogChildKind` · RAC slot · 필수 부품 · 상태 주체는 [RAC 조립 계약](../rules/domain-rac-composition.md).
-4. **3-branch 판정**: shell-only / child-prop-merge / plain — 판정 알고리즘은 canvas-rendering.md §2.5, 구현 상세는 [child-composition.md](child-composition.md).
+4. **3-branch 판정**: shell-only / child-prop-merge / plain — 판정 알고리즘은 canvas-rendering-shapes.md §2.5, 구현 상세는 [child-composition.md](child-composition.md).
 5. **값 전달**: 원본 prop은 §4, RAC 상태·값은 공통 조립 계약의 경로를 사용한다.
 6. **등록 계약**: `pnpm test:registration-contract` (루트) (`phase4ePalette.test.ts` + `phase3G3Census.test.tsx`).
 7. 검증: `pnpm run codex:typecheck` + 공통 조립 계약의 DOM 구조·저장 검증 + `/cross-check` (Canvas↔Preview 시각 대칭).

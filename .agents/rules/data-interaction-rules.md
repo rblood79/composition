@@ -1,0 +1,1 @@
+../../.claude/rules/data-interaction-rules.md

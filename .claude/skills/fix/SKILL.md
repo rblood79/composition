@@ -64,5 +64,5 @@ bash .claude/skills/fix/scripts/red-check.sh --row a --swap <대상> <변이본>
 
 실패를 고정한 테스트가 있으면 그 입력을 근거로 씁니다. 다음 진단에도 쓸 관측값과 적용 조건은 공용 프로젝트 메모리 기준에 따라 남깁니다.
 
-사용자-가시 수정은 `docs/CHANGELOG.md` Fixed 엔트리를 같은 커밋 또는
-바로 다음 커밋에 둡니다 ([CHANGELOG 규칙](../../rules/changelog.md)).
+사용자-가시 수정은 Fixed 엔트리 조각 (`docs/changelog/YYYY-MM-DD-<slug>.md` — 항목당 파일 하나)
+을 같은 커밋 또는 바로 다음 커밋에 둡니다 ([CHANGELOG 규칙](../../rules/changelog.md)).

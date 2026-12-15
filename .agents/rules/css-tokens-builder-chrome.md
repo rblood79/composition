@@ -1,0 +1,1 @@
+../../.claude/rules/css-tokens-builder-chrome.md

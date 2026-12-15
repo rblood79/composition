@@ -31,7 +31,8 @@ TS 변경은 typecheck, catalog rule 의 CSS 반영 값 변경은 `pnpm generate
 바뀌면 `pnpm build:specs`), 렌더링 변경은 `cross-check`, 사용자-가시 흐름은 `evaluate`,
 성능 경로는 `pnpm gate:perf-ratchet`, 심볼 삭제·개명 뒤는 `pnpm docs:stale-symbols` 로 확인합니다.
 registration·resolved-tree wiring·schema 변경은 unit PASS뿐 아니라 실제 Builder 경로를
-exercise합니다. 검증 실패는 승인 범위에서 원인을 해결하고 영향받은 검사만 재실행합니다.
+exercise합니다. 사용자-가시 동작이 바뀐 phase 는 닫기 전 `evaluator` 의 독립 확인을 1회 거칩니다
+([verify](../verify/SKILL.md) §5). 검증 실패는 승인 범위에서 원인을 해결하고 영향받은 검사만 재실행합니다.
 
 판독은 phase 당 1회 + 수리 검증 1회가 상한입니다. 수리 검증에서 HIGH 0 이면 실행자가 닫힘을
 선언하고, production 재현이 없는 커버리지 지적은 LOW deferred 로 둡니다
@@ -42,9 +43,11 @@ exercise합니다. 검증 실패는 승인 범위에서 원인을 해결하고 �
 절과 breakdown 에 둡니다. 실행·closure 명령은 `.agents/README.md`, 상태 전이는
 [ADR 작성 규칙](../../rules/adr-writing.md)을 참조합니다.
 
-Phase 가 닫히면 네 곳을 갱신합니다 — ADR 본문 Status 의 Phase 인용 블록, breakdown §기록,
-`docs/adr/README.md` (현황 공지 · 열려 있는 것 항목 · 권장 착수 순서 표), `docs/CHANGELOG.md`
-(Phase 단위 엔트리). 그 뒤 다음 승인된 Phase로 갑니다.
+Phase 가 닫히면 다섯 곳을 갱신합니다 — ADR 본문 Status 의 Phase 인용 블록, breakdown §기록,
+상태 메모 조각 `docs/adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md` (README 맨 위에 쓰던 현황 공지 —
+메모당 파일 하나, 형식 `docs/adr/log/README.md`), `docs/adr/README.md` (열려 있는 것 항목 ·
+권장 착수 순서 표), 변경 기록 조각 `docs/changelog/YYYY-MM-DD-<slug>.md` (Phase 단위 엔트리 —
+`docs/CHANGELOG.md` 는 보관본). 그 뒤 다음 승인된 Phase로 갑니다.
 전체 종결 시 Implemented 로 올리고 본문을 `git mv` 로 `docs/adr/completed/` 에 옮긴 뒤 README
 완료 표 · 열림/합계 수 · 링크를 맞춥니다. Phase 0 go/no-go 의 no-go 로 Deprecated 하거나
 측정 기록으로 종결하는 것도 정상 종결입니다.

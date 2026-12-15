@@ -1,0 +1,1 @@
+../../.claude/rules/catalog-subparts-title-text.md

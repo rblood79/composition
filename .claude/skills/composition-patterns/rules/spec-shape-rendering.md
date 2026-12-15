@@ -82,7 +82,7 @@ const dot: SkiaPrimitiveDrawFn = ({ props }) =>
 
 Frame · Group · Slot 의 spec 파일과 `packages/specs` 는 ADR-248 (`ddc5fc603`) 에서 삭제됐다. `frame` · `group` · `slot` 은 `catalogRuntime/canvasBinding.ts` 의 `containerWithAuthoredPaint` binding 이 authored paint 로 그리고, 값은 catalog `COMPONENT_RULES_TABLE` 의 `frame` · `Group` · `Slot` 키가 정본이다.
 
-- 자식이 있는 컨테이너는 자기 상자 외의 shape 를 그리지 않는다 (Child Composition) — 3-branch 주입 규칙: `.claude/rules/canvas-rendering.md` §2.5
+- 자식이 있는 컨테이너는 자기 상자 외의 shape 를 그리지 않는다 (Child Composition) — 3-branch 주입 규칙: `.claude/rules/canvas-rendering-shapes.md` §2.5
 - Frame = D3 layout container (ARIA role 없음) / Group = RAC ARIA semantic (D1) — Group 에 시각 책임 추가 금지 (ADR-130)
 - **어떤 컴포넌트에도 `render.shapes()` spec 을 신설하지 않는다** — catalog 등록 (binding + `COMPONENT_RULES_TABLE` rule) 이 유일한 경로
 
@@ -129,5 +129,5 @@ buildCatalogShapes(visual, paint, props, sizeSpec, textDecoration, type);
 - `packages/rendering/src/renderers/buildCatalogShapes.ts` / `skiaPrimitives.ts` / `composeCatalogShapes.ts`
 - `apps/builder/src/builder/catalogRuntime/canvasBinding.ts` — dispatch (binding / rule) · `ruleShapes.ts` · `rulePaint.ts` — rule 경로 shapes · props 주입
 - `apps/builder/src/builder/workspace/canvas/skia/specShapeConverter.ts` — Shape[] → SkiaNodeData
-- `.claude/rules/canvas-rendering.md` — `_hasChildren` 3-branch / Fill Spec Schema SSOT
+- `.claude/rules/canvas-rendering-shapes.md` — `_hasChildren` 3-branch / `.claude/rules/canvas-rendering.md` — Fill Spec Schema SSOT
 - `docs/adr/completed/900-unified-skia-rendering-engine.md` — Unified Skia Engine

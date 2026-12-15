@@ -58,7 +58,8 @@ docs/
 ├── pencil-copy/                # Pencil 호환성 dossier (md 8 = README 1 + 문서 7) + fixtures/ JSON 1
 ├── pencil-extracted/           # Pencil Desktop 번들 역공학 추출물 (gitignore, 390 파일)
 │
-├── CHANGELOG.md                    # 이번 달 변경 이력
+├── changelog/                      # 변경 이력 조각 — 항목당 YYYY-MM-DD-<slug>.md 하나 (2026-12-15 부터) + README
+├── CHANGELOG.md                    # 변경 이력 보관본 (2026-12-15 까지)
 └── README.md                       # 문서 메인 인덱스
 ```
 
@@ -141,9 +142,10 @@ docs/
 
 ## 📜 CHANGELOG 구조 — 이번 달만
 
-정본 규칙: [`.claude/rules/changelog.md`](../../.claude/rules/changelog.md) §4.
+정본 규칙: [`.claude/rules/changelog.md`](../../.claude/rules/changelog.md) §0 · §4.
 
-- `docs/CHANGELOG.md` 에는 이번 달 엔트리만 둡니다. 달이 바뀌면 지난달 엔트리를 지웁니다 (git 이력에 남음). 월 중간을 쪼개지 않습니다
+- 새 항목은 `docs/changelog/YYYY-MM-DD-<slug>.md` 에 항목당 파일 하나로 씁니다 (2026-12-15 부터 — 읽기 `pnpm docs:changelog`, 형식 검사 `--check`). `docs/CHANGELOG.md` 는 그날까지의 보관본이라 더 쓰지 않습니다. ADR 상태 메모도 같은 방식으로 `docs/adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md` 에 씁니다
+- 이번 달 엔트리만 둡니다. 달이 바뀌면 지난달 엔트리 (조각 파일 · 보관본) 를 지웁니다 (git 이력에 남음). 월 중간을 쪼개지 않습니다
 - 보관 파일 (`CHANGELOG-*-archived.md`) 은 2026-12-03 에 지웠습니다
 
 ---
@@ -173,7 +175,8 @@ reference/components/*.md (참조 문서)
 adr/*.md → adr/completed/ (이동)
 adr/design/*-breakdown.md → adr/design/completed/ (이동)
 reference/components/*.md → features/completed/ (이동)
-docs/CHANGELOG.md (Implemented 승격 엔트리 반영)
+docs/changelog/YYYY-MM-DD-<slug>.md (Implemented 승격 엔트리 — 항목당 파일 하나)
+adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md (상태 메모 — 메모당 파일 하나)
 ```
 
 ---
@@ -184,7 +187,7 @@ docs/CHANGELOG.md (Implemented 승격 엔트리 반영)
 
 - ✅ 완료된 문서는 `completed/` 디렉토리로 이동
 - ✅ ADR 과 breakdown 은 항상 쌍으로 관리
-- ✅ 상태 변경 시 인덱스 문서 업데이트 (docs/README.md, adr/README.md, CHANGELOG.md)
+- ✅ 상태 변경 시 인덱스 문서 업데이트 (docs/README.md, adr/README.md) 와 조각 작성 (`docs/changelog/` · `adr/log/`)
 - ✅ 문서 간 상호 참조는 상대 경로 사용
 - ✅ 개수를 적을 때는 실제로 세고, 센 날짜를 함께 적기
 

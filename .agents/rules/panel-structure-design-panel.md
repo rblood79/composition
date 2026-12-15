@@ -1,0 +1,1 @@
+../../.claude/rules/panel-structure-design-panel.md

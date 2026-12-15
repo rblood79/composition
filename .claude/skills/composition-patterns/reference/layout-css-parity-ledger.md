@@ -1,6 +1,6 @@
 # Layout Engine — CSS 정합 실측 기록 (엔진 ↔ Chrome 대조, 2026-07-25 ~ 07-28)
 
-> 정본 규칙: [.claude/rules/layout-engine.md](../../../rules/layout-engine.md) §"엔진 CSS 정합 규칙 색인" 의 각 행이 이 문서의 절 하나에 대응한다. 이 문서는 절별로 **규칙 · 거처(Rust/TS 심볼) · Chrome 실측 표 · fixture 민감도 · 금지 패턴** 전문을 담는다. `packages/engine/**` 또는 `fullTreeLayout.ts` 의 배치 알고리즘을 바꾸기 전에 해당 절의 금지 패턴을 읽는다.
+> 정본 규칙: [.claude/rules/layout-engine-css-parity.md](../../../rules/layout-engine-css-parity.md) §"엔진 CSS 정합 규칙 색인" 의 각 행이 이 문서의 절 하나에 대응한다. 이 문서는 절별로 **규칙 · 거처(Rust/TS 심볼) · Chrome 실측 표 · fixture 민감도 · 금지 패턴** 전문을 담는다. `packages/engine/**` 또는 `fullTreeLayout.ts` 의 배치 알고리즘을 바꾸기 전에 해당 절의 금지 패턴을 읽는다.
 >
 > 2026-08-31 `.claude/rules/layout-engine.md` 에서 원문 그대로 이관 — rule 이 path 매칭 시 116KB 전량 주입되던 것을 분리 (절 제목·본문 무변경). 새 실측 절은 여기에 추가하고 rule 색인에 한 줄만 등재한다.
 

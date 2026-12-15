@@ -1,6 +1,6 @@
 # Child Composition — 자식 합성 구현 상세 (현행)
 
-> **정본 분리**: `_hasChildren` 3-branch 원칙·판정 알고리즘·금지 패턴은 [canvas-rendering.md](../../../rules/canvas-rendering.md) §2.5 정본. 텍스트 측정 원칙 (3곳 동기화, Layout 보정 금지) 은 같은 파일 §3 정본. 본 문서는 **코드 레벨 부연**만 담는다.
+> **정본 분리**: `_hasChildren` 3-branch 원칙·판정 알고리즘·금지 패턴은 [canvas-rendering-shapes.md](../../../rules/canvas-rendering-shapes.md) §2.5 정본. 텍스트 측정 원칙 (3곳 동기화, Layout 보정 금지) 은 [canvas-rendering.md](../../../rules/canvas-rendering.md) §3 정본. 본 문서는 **코드 레벨 부연**만 담는다.
 >
 > **역사적 맥락**: "Child Spec 등록 표" · per-child `TAG_SPEC_MAP` 등록은 ADR-912 로, `useSyncChildProp` 훅은 그 전에 소멸했다. ADR-248 Phase 4 (2026-10-03) 에서 factory 자식 생성 · `buildSpecNodeData.ts` · `StoreRenderBridge.ts` · `entryUniverse.ts` · `PropertiesPanel.tsx` 의 `updateSelectedPropertiesWithChildren` 경로가 삭제됐다. 구 문서의 "`Math.ceil()+2` 텍스트 폭 보정 필수" 는 Layout 보정 금지 원칙과 모순이었고 코드에서도 제거됐다 — 교정은 렌더링 단 post-layout 에서 한다 (§4).
 
@@ -94,7 +94,7 @@ layout 경로에 보정치를 넣지 않는다. 교정은 `nodeRendererText.ts` 
 
 1. **catalog**: `COMPONENT_RULES_TABLE` entry + `bindings/{Name}.binding.ts` (box+text 로 부족하면 `skiaPrimitive` escape 키, draw module 은 `skiaPrimitives.ts`)
 2. **템플릿**: 부모 origin 템플릿 (`reusableOriginLibrary.ts`) 에 자식 노드 추가 + 중첩 규칙 (`nesting/nestingRules.ts`)
-3. **3-branch 재판정**: 부모가 자식 props 를 shapes 에 통합하면 `CHILD_PROP_MERGE_TYPES` (placeholder 포함 text 이중 렌더 주의), 템플릿이 시각을 자식으로 전부 대체하면 `SHELL_ONLY_TYPES`. 판정 절차는 canvas-rendering.md §2.5
+3. **3-branch 재판정**: 부모가 자식 props 를 shapes 에 통합하면 `CHILD_PROP_MERGE_TYPES` (placeholder 포함 text 이중 렌더 주의), 템플릿이 시각을 자식으로 전부 대체하면 `SHELL_ONLY_TYPES`. 판정 절차는 canvas-rendering-shapes.md §2.5
 4. **값 전달**: §3의 원본 prop 전달과 공통 조립 계약의 RAC 상태·값 바인딩을 구분
 5. **컨테이너 폭 의존 shape**: 우측/중앙 좌표가 상자 폭에 의존하면 `BOX_SIZE_TYPES` (`ruleShapes.ts`) 등록
 6. 검증: `pnpm type-check` + `/cross-check` + 자식 전체 삭제 시 shell 유지 (shell-only) / standalone 복귀 (plain) 의도 확인

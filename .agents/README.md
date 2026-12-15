@@ -24,6 +24,9 @@
 | 전체 기본 검증               | `pnpm run codex:preflight`                                    |
 | 작업 범위별 검증·evidence    | `pnpm run agent:work -- verify`                               |
 | Evidence 조회                | `pnpm run agent:dashboard`                                    |
+| 변경 기록 조각 읽기·검사     | `pnpm docs:changelog`, `pnpm docs:changelog --check`          |
+
+변경 기록은 `docs/changelog/YYYY-MM-DD-<slug>.md` (항목당 파일 하나), ADR 상태 메모는 `docs/adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md` (메모당 파일 하나) 에 씁니다. `docs/CHANGELOG.md` 와 `docs/adr/README.md` 맨 위의 메모는 2026-12-15 까지의 보관본입니다 — 병렬 세션의 rebase 가 같은 줄에서 충돌하지 않게 파일을 나눴습니다. 조각 형식 검사는 `codex:preflight` 에 들어 있습니다.
 
 `codex:preflight`는 dirty 파일의 포맷을 검사하며 파일을 수정하지 않습니다. 게이트마다 한 줄만 내고
 출력은 `.agent/logs/preflight/<게이트>.log`에 둡니다. 실패한 게이트는 끝 30줄과 로그 경로를 내며 뒤 게이트도 끝까지 실행합니다.
@@ -44,6 +47,8 @@ ADR의 여러 Phase를 진행하거나 인수인계 근거가 필요하면
 증거 파일은 run 폴더 `artifacts/` 안에 두고, 같은 파일은 pass 한 번에만 씁니다
 (Claude 세션은 그 파일을 Read 한 기록까지 요구합니다 — Codex 는 해당 없음). `report`와 `close`는 기록된 근거를 사용합니다.
 단순 편집에 별도 run을 만들 필요는 없습니다.
+쌓인 run 폴더는 `pnpm run agent:run -- prune`으로 대상을 보고 `--apply`로 지웁니다 (30일 넘은 폴더와
+옛 형식 폴더의 빌드 산출물 — 삭제 실행은 사용자가 합니다).
 
 현재 인수인계는 `.agent/task-state.json` (`guard`·`stop`·열린 `next`만),
 작업별 결과와 검증은 `.agent/runs/`에 둡니다. `.agent/archives/`는 지난 인수인계 보관입니다. 종료된 오래된 기록은 정리하되 미해결 항목과

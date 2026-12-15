@@ -26,7 +26,8 @@ docs/
 ├── design/                 # /design 캔버스 (canvas.json + *.dc.html) — 주제별 디렉토리
 ├── migrations/             # 마이그레이션 기록 · frame-performance/ 분석 노트
 ├── pencil-copy/            # Pencil 호환성 dossier (clean-room)
-└── CHANGELOG.md            # 변경 이력 (이번 달)
+├── changelog/              # 변경 이력 — 항목당 파일 하나 (YYYY-MM-DD-<slug>.md, 2026-12-15 부터)
+└── CHANGELOG.md            # 변경 이력 보관본 (2026-12-15 까지)
 ```
 
 `pencil-extracted/` 는 gitignore 대상 로컬 분석 덤프이므로 저장소 문서가 아닙니다.
@@ -170,4 +171,4 @@ Properties Panel · ToggleButtonGroup
 
 ## 변경 이력
 
-[CHANGELOG.md](CHANGELOG.md) — 이번 달 엔트리만 둡니다. 지난 기록은 git 이력에 있습니다.
+새 항목은 [changelog/](changelog/README.md) 에 항목당 파일 하나로 씁니다 (읽기 `pnpm docs:changelog`). [CHANGELOG.md](CHANGELOG.md) 는 2026-12-15 까지의 보관본입니다. 이번 달 것만 두며 지난 기록은 git 이력에 있습니다.
