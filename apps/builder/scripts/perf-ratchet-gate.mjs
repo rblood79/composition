@@ -44,7 +44,29 @@ const ALWAYS_B = [
   /^reactRenderMeasures$/,
   /^cdp\./,
   /^domMutations\.childList$/,
+  // 2026-12-15 기준 다시 잡기 (사용자 승인): 함수별 호출 수는 전체 목록 (`fullAppCounts`) 으로 바뀌어
+  // 한 부류에 수천 키다. A (여유 0) 로 두면 기존 함수를 한 번 더 부르기만 해도 막힌다.
+  /^v8\.fn\./,
 ];
+
+/**
+ * 프레임 수를 세는 지표 — 제스처가 몇 프레임 걸렸나라서 일이 아니라 시간이다 (같은 코드에서 pan 179 ↔ 180,
+ * 2026-12-03 ↔ 12-15). 0 이 아닐 때만 B 로 둔다: pan 이 없는 부류의 0 은 「pan 없음」 불변식이라 A 로 남는다.
+ * 0 이어야 하는 이상 프레임 (`panDeviceGt128` · `cameraJumpFrames` · `grCacheNearLimitFrames`) 은 여기 없다.
+ * 시간으로 도는 제스처 부류에만 적용한다 — select · edit 같은 부류의 flush 횟수는 다시 그린 작업량이라 A 다.
+ */
+const FRAME_COUNT_B = [
+  /^render\.panFrames$/,
+  /^render\.panDeviceLe\d+$/,
+  /^perfLabels\.render\.skia\.(flush\.main|overlay)$/,
+];
+const GESTURE_CLASSES = new Set([
+  "pan",
+  "zoom",
+  "load-zoom",
+  "page-jump",
+  "page-jump-zoom",
+]);
 
 /** 판정에서 뺀다 — 카운트가 아니거나 (게이지 · 진단) run 마다 의미가 달라지는 값. */
 const EXCLUDED = [
@@ -134,7 +156,7 @@ export function countsByClass(report) {
 
 /**
  * 같은 조건 N 회 결과로 초기 상한을 만든다. 모든 run 에서 같은 값이면 A, 아니면 B (값 = 최댓값).
- * ALWAYS_B 는 같아도 B.
+ * ALWAYS_B 는 같아도 B, FRAME_COUNT_B 는 제스처 부류에서 0 이 아니면 B.
  */
 export function buildSeedCeilings(runs) {
   const classes = new Set(runs.flatMap((r) => Object.keys(r)));
@@ -147,7 +169,12 @@ export function buildSeedCeilings(runs) {
       const values = runs.map((r) => r[cls]?.[key] ?? 0);
       const max = Math.max(...values);
       const stable = values.every((v) => v === values[0]);
-      if (stable && !ALWAYS_B.some((re) => re.test(key))) A[key] = max;
+      const graded =
+        ALWAYS_B.some((re) => re.test(key)) ||
+        (max > 0 &&
+          GESTURE_CLASSES.has(cls) &&
+          FRAME_COUNT_B.some((re) => re.test(key)));
+      if (stable && !graded) A[key] = max;
       else B[key] = max;
     }
     seed[cls] = { A, B };
@@ -646,7 +673,25 @@ export function applyRebaseline(
     for (const o of verdict.overA) risen.push([o.path, o.ceiling, o.value]);
     next.seeds[key] = buildSeedCeilings(measured);
     for (const [cls, grades] of Object.entries(next.seeds[key])) {
-      const keys = required.filter((k) => measured.some((r) => r[cls]));
+      // 옛 A 의 함수 호출 수 키는 반복 값이 같으면 A 로 남긴다 (사용자 결정 2026-12-15). ALWAYS_B 가
+      // 전체 목록 키를 B 로 보내지만, 성능 작업이 상한을 내려 고정한 키까지 경고로 바꾸면 측정 규칙 §5 의
+      // 원복 RED 가 함수 호출 수에서 막지 못한다 — 그리고 `--add-keys` 는 v8.fn 을 받지 않아 되돌릴 길도 없다.
+      for (const k of Object.keys(ratchet.seeds[key]?.[cls]?.A ?? {})) {
+        if (!k.startsWith("v8.fn.") || !(k in grades.B)) continue;
+        const values = measured.map((r) => r[cls]?.[k]);
+        if (values.some((v) => v === undefined || v !== values[0])) continue;
+        grades.A[k] = grades.B[k];
+        delete grades.B[k];
+      }
+      // 부류마다 있던 필수 키는 이어받는다 — `--add-keys` · `--add-run` 으로 부류별로 넣은 키를 한 목록 인자로
+      // 다시 적을 수 없어, 이어받지 않으면 기준을 다시 잡을 때 조용히 사라진다 (2026-12-15).
+      const carried = ratchet.seeds[key]?.[cls]?.required ?? [];
+      const keys = [
+        ...new Set([
+          ...carried,
+          ...required.filter((k) => measured.some((r) => r[cls])),
+        ]),
+      ];
       for (const k of keys) {
         if (measured.some((r) => !(k in (r[cls] ?? {}))))
           throw new Error(`필수 키가 보고에 없다: seeds.${key}.${cls}.${k}`);

@@ -251,6 +251,54 @@ test("초기화 — 반복 실행에서 같은 값만 A, 흔들린 값과 ALWAYS
   });
 });
 
+test("초기화 — 함수 호출 수는 늘 B, 제스처 부류의 프레임 수는 0 이 아닐 때만 B, 0 불변식 · 작업량은 A", () => {
+  const run = {
+    pan: {
+      "v8.fn.src/catalog/document/graph.ts#ownerOf": 2910,
+      "v8.fn.src/catalog/document/graph.ts#never": 0,
+      "render.panFrames": 180,
+      "render.panDeviceLe32": 180,
+      "render.panDeviceLe128": 0,
+      "perfLabels.render.skia.flush.main": 180,
+      "perfLabels.render.skia.overlay": 180,
+      "render.panDeviceGt128": 0,
+      "render.cameraJumpFrames": 0,
+      "render.grCacheNearLimitFrames": 0,
+      "perfLabels.render.skia.flush.content": 9,
+    },
+    select: {
+      "render.panFrames": 0,
+      "render.panDeviceLe16": 0,
+      "perfLabels.render.skia.flush.main": 31,
+    },
+  };
+  const seed = buildSeedCeilings([run, structuredClone(run)]);
+  assert.deepEqual(seed.pan.B, {
+    "perfLabels.render.skia.flush.main": 180,
+    "perfLabels.render.skia.overlay": 180,
+    "render.panDeviceLe32": 180,
+    "render.panFrames": 180,
+    "v8.fn.src/catalog/document/graph.ts#never": 0,
+    "v8.fn.src/catalog/document/graph.ts#ownerOf": 2910,
+  });
+  assert.deepEqual(seed.pan.A, {
+    "perfLabels.render.skia.flush.content": 9,
+    "render.cameraJumpFrames": 0,
+    "render.grCacheNearLimitFrames": 0,
+    // 제스처 부류라도 0 인 프레임 bucket 은 「큰 이동 없음」 불변식 — A
+    "render.panDeviceGt128": 0,
+    "render.panDeviceLe128": 0,
+  });
+  // pan 이 없는 부류의 프레임 0 은 「pan 없음」 불변식 — A 로 남아 1 프레임도 막는다.
+  // 제스처가 아닌 부류의 flush 횟수는 시간이 아니라 다시 그린 작업량이라 A 다.
+  assert.deepEqual(seed.select.A, {
+    "perfLabels.render.skia.flush.main": 31,
+    "render.panDeviceLe16": 0,
+    "render.panFrames": 0,
+  });
+  assert.deepEqual(seed.select.B, {});
+});
+
 test("flattenCounts — v8 상위 함수는 file#fn 키, 합계·게이지는 제외", () => {
   const flat = flattenCounts({
     perfLabels: { "render.frame": 3 },
@@ -1045,6 +1093,98 @@ test("ADR-330 필수 키 등록 — 보고에 없는 키 · production 빌드 �
         designTab: "styles",
       }),
     /진단 옵션/,
+  );
+});
+
+test("기준 다시 잡기는 옛 A 의 함수 호출 수 키를 반복 값이 같을 때 A 로 유지한다 — 새 함수 키 · 흔들린 키는 B", () => {
+  const base = keysBase();
+  base.seeds[60].select.A["v8.fn.src/a.ts#kept"] = 10;
+  base.seeds[60].select.A["v8.fn.src/a.ts#shaky"] = 10;
+  base.seeds[60].select.A["cdp.LayoutCount"] = 5;
+  const rep = (shaky) =>
+    addReport(["select"], {
+      select: {
+        perfLabels: { "render.frame": 60 },
+        caches: { commandStream: { misses: 0 } },
+        reactRenderMeasures: 5900,
+        cdp: { LayoutCount: 5 },
+        v8: {
+          fullAppCounts: [
+            { file: "src/a.ts", fn: "kept", n: 12 },
+            { file: "src/a.ts", fn: "shaky", n: shaky },
+            { file: "src/a.ts", fn: "fresh", n: 7 },
+          ],
+        },
+      },
+    });
+  const next = applyRebaseline(
+    base,
+    { 60: [rep(11), rep(13)] },
+    { approvedBy: "u", reason: "x" },
+  );
+  const { A, B } = next.seeds[60].select;
+  assert.equal(A["v8.fn.src/a.ts#kept"], 12);
+  assert.equal(B["v8.fn.src/a.ts#kept"], undefined);
+  assert.equal(B["v8.fn.src/a.ts#shaky"], 13);
+  assert.equal(B["v8.fn.src/a.ts#fresh"], 7);
+  assert.equal(A["v8.fn.src/a.ts#fresh"], undefined);
+  // 함수 호출 수만 유지한다 — 옛 A 였어도 다른 늘-B 지표는 B
+  assert.equal(B["cdp.LayoutCount"], 5);
+  assert.equal(A["cdp.LayoutCount"], undefined);
+  // 유지한 키는 다시 차단한다 — 13 이 되면 A 초과
+  const over = judge(next, { 60: countsByClass(rep(11)) });
+  assert.equal(over.overA.length, 0);
+  const bumped = addReport(["select"], {
+    select: {
+      perfLabels: { "render.frame": 60 },
+      caches: { commandStream: { misses: 0 } },
+      reactRenderMeasures: 5900,
+      v8: { fullAppCounts: [{ file: "src/a.ts", fn: "kept", n: 13 }] },
+    },
+  });
+  assert.deepEqual(
+    judge(next, { 60: countsByClass(bumped) }).overA.map((o) => o.path),
+    ["seeds.60.select.A.v8.fn.src/a.ts#kept"],
+  );
+});
+
+test("기준 다시 잡기는 부류마다 있던 필수 키를 이어받는다 — 인자에 없어도 지우지 않고 · 보고에 없으면 거부", () => {
+  const base = keysBase();
+  base.seeds[60].select.required = ["doc.panelSectionMounts"];
+  const rep = (doc) =>
+    addReport(["select"], {
+      select: {
+        perfLabels: { "render.frame": 60 },
+        caches: { commandStream: { misses: 0 } },
+        reactRenderMeasures: 5900,
+        doc,
+      },
+    });
+  const doc = { panelSectionMounts: 165, layersPanelRenders: 3 };
+  const next = applyRebaseline(
+    base,
+    { 60: [rep(doc), rep(doc)] },
+    { approvedBy: "u", reason: "x" },
+  );
+  assert.deepEqual(next.seeds[60].select.required, ["doc.panelSectionMounts"]);
+  // 인자로 준 키는 이어받은 키에 더한다
+  const more = applyRebaseline(
+    base,
+    { 60: [rep(doc), rep(doc)] },
+    { approvedBy: "u", reason: "x", required: ["doc.layersPanelRenders"] },
+  );
+  assert.deepEqual(more.seeds[60].select.required, [
+    "doc.layersPanelRenders",
+    "doc.panelSectionMounts",
+  ]);
+  assert.throws(
+    () =>
+      applyRebaseline(
+        base,
+        { 60: [rep(undefined), rep(undefined)] },
+        { approvedBy: "u", reason: "x" },
+      ),
+    /필수 키가 보고에 없다/,
   );
 });
 
