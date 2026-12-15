@@ -67,10 +67,8 @@ const SetEditor = memo(function SetEditor({
   view: StoredDesignSystemView;
 }) {
   const host = useThemesHost();
-  const [name, setName] = useState(view.name);
   const commitName = useCallback(
     (value: string) => {
-      setName(value);
       const next = value.trim();
       if (next && next !== view.name)
         void host.renameStoredDesignSystem(view.entryId, next);
@@ -80,7 +78,7 @@ const SetEditor = memo(function SetEditor({
   return (
     <div className="list-row__fields theme-row-editor">
       <div className="fieldset-row" data-wide="true">
-        <PropertyInput label="Name" value={name} onChange={commitName} />
+        <PropertyInput label="Name" value={view.name} onChange={commitName} />
       </div>
       {DESIGN_SYSTEM_TOKEN_GROUPS.map((group) => (
         <fieldset

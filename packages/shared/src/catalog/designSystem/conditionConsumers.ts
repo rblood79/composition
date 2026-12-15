@@ -8,6 +8,12 @@
  */
 import type { ComponentRule } from "../../types/catalog-style.types";
 import {
+  atStateRoute,
+  stateDerivedValueMatches,
+  stateMirrorIssues,
+  stateValueIsConsumed,
+} from "./stateConsumers";
+import {
   conditionTreeKeys,
   VALUE_CONDITIONS,
   type ConditionalValue,
@@ -153,6 +159,109 @@ function conditionTrees(
 }
 
 /**
+ * State trees do not use the paint evaluator. Most have a specific reader (disabled opacity,
+ * in-popover radius, field quiet geometry, Button border, SideNav parts). Keep their existing
+ * branch routes instead of granting every paint condition to every CSS property. A route includes
+ * nesting and value names: moving `isDisabled` below `isSelected` also needs a new consumer.
+ *
+ * `catalogStateBoxShadow` is the general state-tree consumer. Root shadows and the owner-part
+ * selector read by `catalogOwnerPartShadowTree` can add only the inputs it actually supplies.
+ */
+export const CATALOG_SHADOW_CONDITION_INPUTS: readonly string[] = [
+  "variant",
+  "isSelected",
+  "isDisabled",
+  "isQuiet",
+  "isInvalid",
+  "isHovered",
+  "isPressed",
+  "isFocusVisible",
+];
+const SHADOW_INPUTS = new Set(CATALOG_SHADOW_CONDITION_INPUTS);
+
+function stateLeafRoutes(tree: unknown, route: string[] = []): string[][] {
+  if (tree === null || typeof tree !== "object" || Array.isArray(tree))
+    return [route];
+  return Object.entries(tree).flatMap(([key, branch]) =>
+    stateLeafRoutes(branch, [...route, key]),
+  );
+}
+
+function stateConsumerIssues(
+  type: string,
+  path: string,
+  tree: unknown,
+  base: unknown,
+  rule: ConditionTreesRule,
+): RuleConditionIssue[] {
+  const existing = new Set(
+    stateLeafRoutes(base).map((route) => route.join(".")),
+  );
+  // An absent tree is not an unconditional default branch.
+  if (base === undefined) existing.clear();
+  const shadow =
+    path === "structure.stateStyles.boxShadow" ||
+    /^partStateStyles\.&% \.react-aria-[A-Za-z0-9]+\.boxShadow$/.test(path);
+  const supportedShadowRoute = (route: readonly string[]) =>
+    shadow &&
+    route.every((key, index) =>
+      index > 0 && route[index - 1] === "variant"
+        ? true
+        : key === "default" || SHADOW_INPUTS.has(key),
+    );
+  const actual = new Map(
+    (tree === undefined ? [] : stateLeafRoutes(tree)).map((route) => [
+      route.join("."),
+      route,
+    ]),
+  );
+  const routes = new Map(
+    [...existing].map((key) => [key, key ? key.split(".") : []]),
+  );
+  for (const [key, route] of actual) routes.set(key, route);
+  return [...routes.values()]
+    .filter((route) => {
+      const key = route.join(".");
+      const value = atStateRoute(tree, route);
+      const before = atStateRoute(base, route);
+      if (!actual.has(key)) {
+        // Explicit per-size padding needs no redundant centring state block.
+        if (
+          ["Button", "LinkButton"].includes(type) &&
+          /^structure\.stateStyles\.padding(Top|Bottom)$/.test(path)
+        )
+          return false;
+        const derived = stateDerivedValueMatches(
+          type,
+          path,
+          route,
+          value,
+          rule,
+        );
+        if (derived !== undefined) return !derived;
+        return (
+          !supportedShadowRoute(route) &&
+          !stateValueIsConsumed(type, path, route, rule, true)
+        );
+      }
+      const derived = stateDerivedValueMatches(type, path, route, value, rule);
+      if (derived !== undefined) return !derived;
+      if (existing.has(key) && JSON.stringify(value) === JSON.stringify(before))
+        return false;
+      return (
+        !supportedShadowRoute(route) &&
+        !stateValueIsConsumed(type, path, route, rule, existing.has(key), value)
+      );
+    })
+    .map((route) => ({
+      path,
+      condition: route.join(".") || "default",
+      reason:
+        "this state property's Canvas consumer does not read this branch/value; retain the baseline value or match its shared source",
+    }));
+}
+
+/**
  * The trees of a replacing rule against their consumers (§4.1 · §6.1 row 6):
  * - a variant's paint is picked by the outer variant — an inner `variant` branch has no consumer;
  * - `isCatalogNode` (a document node, not a Builder widget) is no state of a drawn record: a paint or a
@@ -170,6 +279,17 @@ export function ruleConditionIssues(
   defaultRule?: ConditionTreesRule,
 ): RuleConditionIssue[] {
   const issues: RuleConditionIssue[] = [];
+  for (const path of stateMirrorIssues(type, rule))
+    issues.push({
+      path,
+      condition: "shared paint",
+      reason: "toggle part paint must equal every variant's Canvas paint",
+    });
+  const defaultTrees = new Map(
+    defaultRule
+      ? conditionTrees(defaultRule).map(([path, tree]) => [path, tree])
+      : [],
+  );
   const defaultCatalogNodePaths = new Set(
     (defaultRule ? conditionTrees(defaultRule) : [])
       .filter(([, tree]) =>
@@ -179,7 +299,17 @@ export function ruleConditionIssues(
       )
       .map(([path]) => path),
   );
-  for (const [path, tree, kind] of conditionTrees(rule)) {
+  const trees = conditionTrees(rule);
+  const present = new Set(trees.map(([path]) => path));
+  if (defaultRule)
+    for (const [path, , kind] of conditionTrees(defaultRule))
+      if (kind === "state" && !present.has(path))
+        trees.push([path, undefined, kind]);
+  for (const [path, tree, kind] of trees) {
+    if (kind === "state")
+      issues.push(
+        ...stateConsumerIssues(type, path, tree, defaultTrees.get(path), rule),
+      );
     const keys = conditionTreeKeys(tree as ConditionalValue<unknown>);
     if (kind === "paint" && keys.has("variant"))
       issues.push({
