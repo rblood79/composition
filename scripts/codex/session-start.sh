@@ -34,6 +34,12 @@ do
   fi
 done
 
+handoff_lines="$(bash scripts/agent/handoff-check.sh "$ROOT_DIR" 2>/dev/null || true)"
+if [ -n "$handoff_lines" ]; then
+  print_section "인수인계 상태 (정리 필요)"
+  printf '%s\n' "$handoff_lines"
+fi
+
 print_section "Recent Changelog Header"
 if [ -f "docs/CHANGELOG.md" ]; then
   awk '/^## \[/{print; exit}' docs/CHANGELOG.md || true

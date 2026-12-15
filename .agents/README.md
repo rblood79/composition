@@ -25,7 +25,8 @@
 | 작업 범위별 검증·evidence    | `pnpm run agent:work -- verify`                               |
 | Evidence 조회                | `pnpm run agent:dashboard`                                    |
 
-`codex:preflight`는 dirty 파일의 포맷을 검사하며 파일을 수정하지 않습니다.
+`codex:preflight`는 dirty 파일의 포맷을 검사하며 파일을 수정하지 않습니다. 게이트마다 한 줄만 내고
+출력은 `.agent/logs/preflight/<게이트>.log`에 둡니다. 실패한 게이트는 끝 30줄과 로그 경로를 내며 뒤 게이트도 끝까지 실행합니다.
 명시적 포맷과 자동 hook은 `.prettierignore`를 공유하며 typed 원본 라이브러리와 생성 CSS를
 제외합니다. 원본은 변경 노드의 기존 표기를 유지하고 CSS는 생성 명령으로 갱신합니다.
 다른 작업자의 변경이 있으면 자신의 파일만 `codex:format -- <파일들>`로 처리하고, guard 및 변경에 해당하는
@@ -38,12 +39,14 @@ catalog·공용 렌더링 경로는 Canvas·Preview 비교도 실행합니다. �
 ADR의 여러 Phase를 진행하거나 인수인계 근거가 필요하면
 `pnpm run agent:run -- start --understood-as "<범위>"`로 run을 열고,
 실측을 `pnpm run agent:run -- evidence live-exercise pass --detail "<시나리오·결과>" --artifact artifacts/<증거 파일>`
-형식으로 기록합니다. 증거 파일은 run 폴더 `artifacts/` 안에 두고, 같은 파일은 pass 한 번에만 씁니다
+형식으로 기록합니다. `evidence`는 기록한 run id를 한 줄로 내고, run이 없으면 직접 호출은 exit 2로 끝납니다 —
+다른 작업의 run이 열려 있으면 `close` 뒤 새로 시작합니다 (세션 시작 때 하루 넘게 열린 run을 알립니다).
+증거 파일은 run 폴더 `artifacts/` 안에 두고, 같은 파일은 pass 한 번에만 씁니다
 (Claude 세션은 그 파일을 Read 한 기록까지 요구합니다 — Codex 는 해당 없음). `report`와 `close`는 기록된 근거를 사용합니다.
 단순 편집에 별도 run을 만들 필요는 없습니다.
 
-현재 인수인계는 `.agent/task-state.json`, 월별 보관은 `.agent/archives/`,
-작업별 검증은 `.agent/runs/`에 둡니다. 종료된 오래된 기록은 정리하되 미해결 항목과
+현재 인수인계는 `.agent/task-state.json` (`guard`·`stop`·열린 `next`만),
+작업별 결과와 검증은 `.agent/runs/`에 둡니다. `.agent/archives/`는 지난 인수인계 보관입니다. 종료된 오래된 기록은 정리하되 미해결 항목과
 문서가 직접 참조하는 검증 근거는 보존합니다. 날짜만으로 작업 완료를 판정하지 않습니다.
 
 `cross-check`·`live-exercise`는 최신 결과가 PASS이고 기록 당시 HEAD·파일 목록·내용이

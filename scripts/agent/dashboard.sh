@@ -48,7 +48,8 @@ command -v jq >/dev/null 2>&1 || { echo "[agent:dashboard] jq 필요" >&2; exit 
 
 # ---------- 수집 ----------
 CURRENT=""; [ -f "$RUNS_DIR/current" ] && CURRENT=$(cat "$RUNS_DIR/current")
-RUN_IDS=$(ls -1 "$RUNS_DIR" 2>/dev/null | grep -v '^current$' | sort -r | head -"$N" || true)
+# ledger run 만 — 같은 폴더에 run.json 없는 산출물 폴더가 섞여 있어 이름순으로 자르면 그쪽이 N 을 채운다
+RUN_IDS=$(for d in "$RUNS_DIR"/*/; do if [ -f "${d}run.json" ]; then basename "$d"; fi; done 2>/dev/null | sort -r | head -"$N" || true)
 
 # 모든 evidence (최근 N run) 를 run id 붙여 한 스트림으로
 all_evidence() {

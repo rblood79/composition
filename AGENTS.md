@@ -39,10 +39,10 @@ pnpm gate:perf-ratchet                              # 성능 작업 때 수동 �
   사용자가 단독 진행을 지정하면 그 지시를 따릅니다.
 - 다른 작업자의 dirty 파일은 보존합니다. 변경 범위를 분리할 수 있으면
   dirty worktree에서도 진행하고, 무관한 파일을 포맷·stash·되돌리지 않습니다.
-- `.agent/task-state.json`은 로컬 공용 인수인계입니다. 관련 작업의 시작·단계 전환·
-  검증 완료 때 갱신하되 `goal`, `guard`, `stop`은 사용자 승인 없이 바꾸지 않습니다.
-  `next`는 현재 작업의 체크리스트이며 완료 시 `.agent/archives/task-state-YYYY-MM.json`으로 옮깁니다.
-  작업별 실행·검증 기록은 `.agent/runs/<run-id>/`에 보관합니다. 모두 로컬 전용이며 커밋하지 않습니다.
+- `.agent/task-state.json`은 로컬 공용 인수인계이며 `guard`, `stop`, `next`만 둡니다.
+  `guard`, `stop`은 사용자 승인 없이 바꾸지 않습니다. `next`에는 아직 끝나지 않은 항목만 적고
+  (어느 작업인지와 이어받을 근거 — breakdown 기록·run id), 끝난 항목은 지웁니다.
+  작업별 결과와 실행·검증 기록은 `.agent/runs/<run-id>/`에 보관합니다. 모두 로컬 전용이며 커밋하지 않습니다.
 
 ## 프로젝트 메모리
 

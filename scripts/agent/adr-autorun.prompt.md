@@ -5,7 +5,7 @@
 ## 범위
 
 - 이번 세션은 사용자 메시지가 지정한 일 **하나만** 한다 — ADR 의 다음 미완료 Phase 하나, 또는 판독 지적 수리.
-- 실행 범위는 이번 호출이 지정한 ADR과 Phase다. `.agent/task-state.json`에 다른 작업의 `goal`이 있어도 보존하고 이 ADR의 기록만 갱신한다. 공용 `guard`·`stop`은 따른다.
+- 실행 범위는 이번 호출이 지정한 ADR과 Phase다. `.agent/task-state.json`의 `next`에 있는 다른 작업의 항목은 보존하고 이 ADR의 항목만 갱신한다 (끝난 항목은 지운다). 공용 `guard`·`stop`은 따른다.
 
 ## 결정 지점 — 묻지 말고 멈춘다
 

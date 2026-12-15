@@ -24,6 +24,19 @@ ledger() { [ -x "$LEDGER" ] && AGENT_EVIDENCE_SOURCE=type-check-gate.sh bash "$L
 
 TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty' 2>/dev/null || true)
 
+# 실패 보고 (2026-12-15): 끝 30줄 + 전체 로그 파일 경로. 끝 30줄에 원인이 없을 때 (여러 패키지 오류 ·
+# 긴 빌드 출력) 모델이 같은 명령을 다시 돌리지 않고 파일을 읽는다 — scripts/agent/work.sh run_step 과 같은 형식.
+LOG_DIR="$PWD/.agent/logs"
+report_failure() {  # report_failure <로그 이름> <안내 문장> <출력>
+  local log="$LOG_DIR/stop-$1.log"
+  if ! { mkdir -p "$LOG_DIR" && printf '%s\n' "$3" > "$log"; } 2>/dev/null; then log=""; fi
+  echo "$2
+
+$(printf '%s\n' "$3" | tail -30)"
+  if [ -n "$log" ]; then printf '\n전체 로그: %s\n' "$log"; fi
+  return 0
+}
+
 # flag 소유 가드 (2026-11-27): 아래 두 flag 는 checkout 공용 파일이라 어느 세션이 만들었는지 모른다.
 # 이 세션이 그 영역 파일을 Edit/Write 했거나 agent 위임 (하위 편집은 transcript 에 안 잡힘) 을 했을 때만
 # 실행하고, 아니면 flag 를 주인 세션 몫으로 남겨 둔다. transcript/jq 가 없으면 실행 (보수적 유지).
@@ -42,9 +55,7 @@ SPEC_FLAG="${CLAUDE_PROJECT_DIR:-.}/.claude/.spec-rebuild-pending"
 if [ -f "$SPEC_FLAG" ] && session_owns_flag '/packages/rendering/(src|scripts)/'; then
   if ! BUILD_OUTPUT=$(pnpm build:specs 2>&1); then
     # asyncRewake: exit 2 로 모델 재호출 (stdout 이 system-reminder 로 전달)
-    echo "build:specs 실패. spec 빌드 에러를 수정하세요:
-
-$(echo "$BUILD_OUTPUT" | tail -30)"
+    report_failure build-specs "build:specs 실패. spec 빌드 에러를 수정하세요:" "$BUILD_OUTPUT"
     exit 2
   fi
   rm -f "$SPEC_FLAG"
@@ -59,9 +70,7 @@ CSS_FLAG="${CLAUDE_PROJECT_DIR:-.}/.claude/.css-regen-pending"
 if [ -f "$CSS_FLAG" ] && session_owns_flag '/packages/shared/src/catalog/'; then
   GENERATED_DIR="packages/shared/src/components/styles/generated"
   if ! CSS_OUTPUT=$(pnpm generate:css 2>&1); then
-    echo "generate:css 실패. catalog rule table 변경 후 CSS 재생성 에러를 수정하세요:
-
-$(echo "$CSS_OUTPUT" | tail -30)"
+    report_failure generate-css "generate:css 실패. catalog rule table 변경 후 CSS 재생성 에러를 수정하세요:" "$CSS_OUTPUT"
     exit 2
   fi
   # validate:sync — Skia 런타임 직독 ↔ generated CSS 동기 검증 (실패해도 차단 안 함, 알림만)
@@ -128,9 +137,7 @@ fi
 # type-check 실행
 if ! TYPE_CHECK_OUTPUT=$(pnpm type-check 2>&1); then
   # asyncRewake: exit 2 로 모델 재호출 (stderr 비어 있으므로 stdout 이 system-reminder 로 전달)
-  echo "type-check 실패. 아래 에러를 수정하세요:
-
-$(echo "$TYPE_CHECK_OUTPUT" | tail -30)"
+  report_failure type-check "type-check 실패. 아래 에러를 수정하세요:" "$TYPE_CHECK_OUTPUT"
   ledger typecheck fail --cmd "pnpm type-check" --exit 2
   exit 2
 fi

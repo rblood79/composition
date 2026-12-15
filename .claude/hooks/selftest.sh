@@ -178,6 +178,23 @@ case_start "session-start → CHANGELOG drift 경고 (BSD · GNU date 둘 다)"
 printf '# CHANGELOG\n\n## [old] - 2020-01-01\n' > "$TMP/proj/docs/CHANGELOG.md"
 run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains 'CHANGELOG DRIFT'
 rm -f "$TMP/proj/docs/CHANGELOG.md"
+case_start "session-start → task-state 가 guard · stop · next 뿐이면 출력 없음"
+mkdir -p "$TMP/proj/.agent/runs"
+printf '{"guard":"g","stop":"s","next":["a"],"updatedAt":"2026-12-15T00:00:00Z"}\n' > "$TMP/proj/.agent/task-state.json"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_allow
+case_start "session-start → task-state 에 결과 키가 쌓이면 경고 (키 이름 표시)"
+printf '{"guard":"g","stop":"s","next":[],"adr999Review":"완료"}\n' > "$TMP/proj/.agent/task-state.json"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains 'adr999Review'
+rm -f "$TMP/proj/.agent/task-state.json"
+case_start "session-start → 하루 넘게 열린 run 경고 (run id 표시)"
+mkdir -p "$TMP/proj/.agent/runs/20200101-000000-old-run"
+printf '{"id":"20200101-000000-old-run","startedAt":"2020-01-01T00:00:00Z","understoodAs":"옛 작업"}\n' > "$TMP/proj/.agent/runs/20200101-000000-old-run/run.json"
+printf '20200101-000000-old-run' > "$TMP/proj/.agent/runs/current"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains '20200101-000000-old-run'
+case_start "session-start → 방금 연 run 은 경고 없음"
+printf '{"id":"20200101-000000-old-run","startedAt":"%s","understoodAs":"지금 작업"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$TMP/proj/.agent/runs/20200101-000000-old-run/run.json"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_allow
+rm -rf "$TMP/proj/.agent"
 case_start "precompact-snapshot (SessionStart compact) → 스냅샷 헤더 출력"
 run_hook precompact-snapshot.sh '{"hook_event_name":"SessionStart","source":"compact"}'; assert_contains '=== Compact Context Snapshot ==='
 
@@ -208,6 +225,9 @@ printf 'export const a = 2;\n' > "$GATE/src/a.ts"
 run_gate "$T_EDIT_A"; assert_contains 'type-check 실패'
 case_start "  stub type-check 가 실제로 호출됨"
 assert_contains 'STUB-TYPE-CHECK'
+case_start "  실패 출력에 전체 로그 파일 경로 (읽을 수 있는 파일)"
+LOGP=$(printf '%s' "$OUT" | sed -n 's/^전체 로그: //p' | head -1)
+if [ -n "$LOGP" ] && grep -q 'STUB-TYPE-CHECK' "$LOGP" 2>/dev/null; then pass; else fail "로그 경로 없음 또는 내용 불일치: '$LOGP'"; fi
 case_start "agent 위임 세션 + 남의 dirty .ts → 보수적으로 검사 진행"
 git -C "$GATE" checkout -q -- src/a.ts
 run_gate "$T_AGENT"; assert_contains 'type-check 실패'
@@ -303,8 +323,10 @@ run_in_repo '{"hook_event_name":"Stop"}'; assert_allow
 printf '\n== run-ledger.sh (pnpm agent:run) ==\n'
 RUNS2="$TMP/runs2"; mkdir -p "$RUNS2"
 led() { OUT=$(AGENT_RUNS_DIR="$RUNS2" bash "$LEDGER" "$@" 2>&1); RC=$?; }
-case_start "run 없이 evidence → 조용한 no-op (exit 0)"
-led evidence typecheck pass; assert_allow
+case_start "hook 이 부른 evidence (AGENT_EVIDENCE_SOURCE 지정) → run 없으면 조용한 no-op (exit 0)"
+OUT=$(AGENT_EVIDENCE_SOURCE=selftest-hook AGENT_RUNS_DIR="$RUNS2" bash "$LEDGER" evidence typecheck pass 2>&1); RC=$?; assert_allow
+case_start "직접 부른 evidence → run 없으면 exit 2 + 「기록 안 함」 안내"
+led evidence typecheck pass; if [ "$RC" -eq 2 ] && printf '%s' "$OUT" | grep -q '기록 안 함'; then pass; else fail "rc=$RC 출력=$(printf '%s' "$OUT" | head -c 120)"; fi
 case_start "start 에 --understood-as 없음 → exit 2"
 led start; if [ "$RC" -eq 2 ]; then pass; else fail "rc=$RC"; fi
 case_start "start → run.json + 'understood as:' 출력"
@@ -350,6 +372,8 @@ if [ "$RC" -eq 0 ] && jq -e 'select(.detail == "터미널 기록" and .artifactR
 case_start "live-exercise block 은 artifact 없이 기록"
 led evidence live-exercise block --detail "hidden 탭 — 관찰 못 함"; R1=$RC; proof_in "$RUNS2"; led evidence live-exercise pass --detail "재관찰" --artifact "$PROOF"
 if [ "$R1" -eq 0 ] && [ "$RC" -eq 0 ]; then pass; else fail "block rc=$R1 pass rc=$RC"; fi
+case_start "evidence 성공 → 기록한 run · kind · status 한 줄"
+led evidence vitest pass --detail "selftest"; assert_contains "evidence vitest pass → $RID"
 case_start "evidence 잘못된 status → exit 2"
 led evidence typecheck maybe; if [ "$RC" -eq 2 ]; then pass; else fail "rc=$RC"; fi
 case_start "status 에 evidence 집계"
@@ -412,6 +436,9 @@ AGENT_RUNS_DIR="$RUNS4" bash "$LEDGER" evidence live-exercise block --detail "x"
 dsh; if [ "$RC" -eq 0 ] && printf '%s' "$OUT" | grep -q 'understood as: dashboard selftest' && printf '%s' "$OUT" | grep -q 'FAIL 0 · WARN 2'; then pass; else fail "rc=$RC"; fi
 case_start "  미해결 block 이 run 행에 표시"
 if printf '%s' "$OUT" | grep -q 'live-exercise$'; then pass; else fail "open block 미표시"; fi
+case_start "run.json 없는 산출물 폴더가 이름순 앞을 채워도 ledger run 을 읽는다"
+for i in 1 2 3 4 5 6; do mkdir -p "$RUNS4/worst-case-$i"; done
+dsh; if [ "$RC" -eq 0 ] && printf '%s' "$OUT" | grep -q 'FAIL 0 · WARN 2' && ! printf '%s' "$OUT" | grep -q 'worst-case'; then pass; else fail "rc=$RC"; fi
 case_start "--json → 5 키 객체"
 dsh --json; if [ "$RC" -eq 0 ] && [ "$(printf '%s' "$OUT" | jq 'keys | length' 2>/dev/null)" = 5 ] && [ "$(printf '%s' "$OUT" | jq '.catalogDrift.warn')" = 2 ]; then pass; else fail "rc=$RC"; fi
 AGENT_RUNS_DIR="$RUNS4" bash "$LEDGER" close >/dev/null 2>&1

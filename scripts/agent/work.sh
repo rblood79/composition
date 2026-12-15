@@ -25,7 +25,7 @@
 #      (CLAUDE.md §완료 기준 — test/type-check PASS 단독 종결 금지. ADR-144: 34 commit revert)
 #
 # exit: 0 = 통과 · 1 = fail 있음 · 2 = 사용 오류 · 3 = 사람이 해야 할 block 남음 (cross-check / live)
-# macOS bash 3.2 호환. `.agent/task-state.json` 의 goal/guard/stop 은 읽지도 바꾸지도 않는다.
+# macOS bash 3.2 호환. `.agent/task-state.json` 의 guard/stop 은 읽지도 바꾸지도 않는다.
 
 set -euo pipefail
 

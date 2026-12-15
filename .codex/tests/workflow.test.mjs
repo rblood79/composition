@@ -542,6 +542,36 @@ test("preflight 진입점이 관련 스킬 gate까지 실행한다", (t) => {
   assert.equal(f.run(["bash", "-c", script]).status, 0);
   assert.match(commands(), /run codex:skills:gate/);
 });
+test("preflight 는 게이트 출력을 로그 파일로 보내고 게이트마다 한 줄, 실패는 끝부분과 로그 경로를 낸다", (t) => {
+  const f = fixture(t);
+  const bin = path.join(f.dir, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(
+    path.join(bin, "pnpm"),
+    '#!/bin/bash\nfor i in 1 2 3 4 5; do echo "NOISE $* $i"; done\ncase "$*" in\n  "run codex:registration") echo "REGISTRATION-BROKE"; exit 7 ;;\n  *) echo "[stub] 통과" ;;\nesac\n',
+    { mode: 0o755 },
+  );
+  f.env.PATH = `${bin}:${f.env.PATH}`;
+  const script = JSON.parse(fs.readFileSync(path.join(f.dir, "package.json")))
+    .scripts["codex:preflight"];
+  const r = f.run(["bash", "-c", script]);
+  assert.equal(r.status, 1);
+  // 통과한 게이트의 출력은 화면에 없고 상태 줄 하나만 남는다
+  assert.doesNotMatch(r.stdout, /NOISE run codex:guard/);
+  assert.match(r.stdout, /codex:guard\s+pass.*\[stub\] 통과/);
+  // 실패한 게이트는 끝부분과 로그 경로를 낸다
+  assert.match(r.stdout, /codex:registration\s+fail/);
+  assert.match(r.stdout, /REGISTRATION-BROKE/);
+  const log = r.stdout.match(/로그: (\S+codex-registration\.log)/);
+  assert.ok(log, r.stdout);
+  assert.match(
+    fs.readFileSync(path.resolve(f.dir, log[1]), "utf8"),
+    /NOISE run codex:registration 1/,
+  );
+  // 실패 뒤의 게이트도 실행해 전체 실패 목록을 한 번에 낸다
+  assert.match(r.stdout, /docs:rule-size\s+pass/);
+  assert.match(r.stdout, /실패 1/);
+});
 test("스킬 gate는 선택된 검사만 실행하고 validator 실패를 전파한다", (t) => {
   const f = fixture(t),
     commands = fakePnpm(f);

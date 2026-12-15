@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SessionStart hook — CHANGELOG drift · MEMORY.md 비대화 경고 (상시 컨텍스트가 계산 못 하는 시점 신호만)
+# SessionStart hook — CHANGELOG drift · MEMORY.md 비대화 · 인수인계 상태 경고 (상시 컨텍스트가 계산 못 하는 시점 신호만)
 set -euo pipefail
 
 # CHANGELOG drift 자동 감시 (rules/changelog.md §2 명시 — 14일/100 commit 초과 시 catch-up 권고)
@@ -53,13 +53,30 @@ MEMORY_EOF
   fi
 fi
 
+# 인수인계 상태 (2026-12-15) — task-state 에 쌓인 결과 키 · 하루 넘게 열린 run. 판정은 Codex 세션 시작과
+#   같은 스크립트 (scripts/agent/handoff-check.sh) 가 한다 — 이 파일 위치 기준으로 찾는다.
+handoff_block=""
+HANDOFF_CHECK="$(cd "$(dirname "$0")/../.." && pwd)/scripts/agent/handoff-check.sh"
+if [ -f "$HANDOFF_CHECK" ]; then
+  handoff_lines=$(bash "$HANDOFF_CHECK" "$CLAUDE_PROJECT_DIR" 2>/dev/null || true)
+  if [ -n "$handoff_lines" ]; then
+    handoff_block=$(cat <<HANDOFF_EOF
+
+## ⚠️ 인수인계 상태
+
+$handoff_lines
+HANDOFF_EOF
+)
+  fi
+fi
+
 # 로스터 (skill 목록) 는 2026-09-09 제거 — 시스템 프롬프트의 skill description · CLAUDE.md §작업 워크플로 와
-# 같은 정보였다 (PROMPT_AUDIT_2026-09 A1, 세션당 ~1k tok). 상시 컨텍스트가 계산하지 못하는 두 경고만 낸다.
+# 같은 정보였다 (PROMPT_AUDIT_2026-09 A1, 세션당 ~1k tok). 상시 컨텍스트가 계산하지 못하는 경고만 낸다.
 # 경고가 없으면 아무것도 내지 않는다 — 빈 태그도 매 세션 컨텍스트에 들어간다
-[ -z "${drift_block}${memory_block}" ] && exit 0
+[ -z "${drift_block}${memory_block}${handoff_block}" ] && exit 0
 cat <<EOF
 <composition-session-warnings>
-${drift_block}${memory_block}
+${drift_block}${memory_block}${handoff_block}
 </composition-session-warnings>
 EOF
 

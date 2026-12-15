@@ -7,7 +7,8 @@
 #   .agent/runs/<run-id>/run.json        — manifest (understoodAs / scope / skill·role / phase / gates / live scenario / uncertainty)
 #   .agent/runs/<run-id>/evidence.jsonl  — append-only 사실 기록 (command · exit · target · artifact · pass/fail/skip+reason)
 #   .agent/runs/<run-id>/artifacts/      — 스크린샷·로그 등
-#   .agent/runs/current                  — 현재 run id (없으면 evidence 는 조용히 no-op → hook 에 노이즈 없음)
+#   .agent/runs/current                  — 현재 run id (없으면 hook · 게이트의 evidence 는 조용히 no-op,
+#                                           직접 부른 evidence 는 기록되지 않았다고 알리고 exit 2)
 #
 # Why (2026-08-27 paperthin·polysona 분석 병합 순서 ③ — Codex P1 스키마 + Claude P5):
 #   ADR-144 (test/type-check PASS 로 Implemented 승격 → live 에서 미동작 → 34 commit revert) 와
@@ -15,7 +16,7 @@
 #   아니라 산문이었다. 완료 보고는 이 ledger 에서 나와야 한다. workflow runner (Codex P2) 는 이
 #   최소형의 효용을 확인한 뒤 판단 (보류).
 #
-# 계약: `.agent/task-state.json` 의 goal/guard/stop 은 복제·자동 변경하지 않는다 — manifest 는 경로 +
+# 계약: `.agent/task-state.json` 의 guard/stop 은 복제·자동 변경하지 않는다 — manifest 는 경로 +
 #   sha256 만 참조 (read-only snapshot). macOS bash 3.2 호환.
 
 set -euo pipefail
@@ -85,7 +86,7 @@ case "$CMD" in
         gates: { required: ($gates | split(",") | map(select(. != ""))) },
         liveScenario: (if $live == "" then null else $live end),
         uncertainty: [], residualRisk: [],
-        contractRef: { path: $cpath, sha256: (if $csha == "" then null else $csha end), note: "read-only snapshot — goal/guard/stop 은 복제·자동 변경하지 않는다" },
+        contractRef: { path: $cpath, sha256: (if $csha == "" then null else $csha end), note: "read-only snapshot — guard/stop 은 복제·자동 변경하지 않는다" },
         result: null
       }' > "$D/run.json"
     : > "$D/evidence.jsonl"
@@ -96,7 +97,8 @@ case "$CMD" in
 
   evidence)
     # evidence <kind> <status> [--detail t] [--cmd c] [--exit n] [--target t] [--artifact p] [--skip-reason r] [--gate-added g]
-    # run 이 없으면 no-op (hook 노이즈 방지). --require 로 강제.
+    # run 이 없을 때: hook · 게이트 (AGENT_EVIDENCE_SOURCE 를 넘긴다) 는 조용한 no-op, 직접 호출은 exit 2.
+    # 기록했으면 어느 run 에 들어갔는지 한 줄로 낸다 — 닫지 않은 다른 작업의 run 에 쌓이는 것을 호출자가 본다.
     KIND="${1:-}"; STATUS="${2:-}"; shift 2 2>/dev/null || { echo "[agent:run] evidence <kind> <pass|fail|skip|block|info> ..." >&2; exit 2; }
     DETAIL=""; ECMD=""; EXIT=""; TARGET=""; ARTIFACT=""; SKIP=""; GATE=""; FILES=""; REQUIRE=0
     while [ "$#" -gt 0 ]; do
@@ -116,7 +118,9 @@ case "$CMD" in
     case "$STATUS" in pass|fail|skip|block|info) ;; *) echo "[agent:run] status 는 pass|fail|skip|block|info" >&2; exit 2 ;; esac
     D=$(run_dir)
     if [ -z "$D" ] || [ ! -f "$D/run.json" ]; then
-      [ "$REQUIRE" = 1 ] && { echo "[agent:run] 진행 중인 run 없음" >&2; exit 2; }
+      if [ "$REQUIRE" = 1 ] || [ -z "${AGENT_EVIDENCE_SOURCE:-}" ]; then
+        echo "[agent:run] 진행 중인 run 없음 — 기록 안 함. 먼저 'pnpm agent:run -- start --understood-as \"...\"'" >&2; exit 2
+      fi
       exit 0
     fi
     need_jq
@@ -155,6 +159,7 @@ case "$CMD" in
         artifactSha: (if $asha == "" then null else $asha end), artifactRead: $aread,
         skipReason: (if $skip == "" then null else $skip end),
         gateAdded: (if $gate == "" then null else $gate end), snapshot: $snapshot}' >> "$D/evidence.jsonl"
+    echo "[agent:run] evidence $KIND $STATUS → $(basename "$D")"
     ;;
 
   phase)
@@ -239,7 +244,9 @@ agent run ledger (local-only, .agent/runs/):
   pnpm agent:run -- note uncertainty|risk "<text>"
   pnpm agent:run -- status | report | close ["<result>"] | list | has-live
 
-run 이 없으면 evidence 는 조용히 no-op — hook 은 항상 호출해도 된다.
+evidence 는 기록한 run id 를 한 줄로 낸다 — 지금 작업의 run 이 아니면 close 하고 새로 start 한다.
+run 이 없으면 직접 부른 evidence 는 exit 2 (기록 안 함). hook · 게이트는 AGENT_EVIDENCE_SOURCE 를 넘겨
+조용히 no-op 이므로 항상 호출해도 된다.
 EOF
     ;;
   *)

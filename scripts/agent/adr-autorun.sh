@@ -169,15 +169,15 @@ setup_worktree() {
     cp -R "$ROOT_DIR/$e" "$WT_PATH/$e"
   done < <(cat "$ROOT_DIR/.worktreeinclude" 2>/dev/null || true)
 
-  # task-state — goal = 이 ADR (사용자가 `--worktree NNN` 으로 지정). 있으면 (재실행) 그대로 둔다
+  # task-state — next = 이 ADR (사용자가 `--worktree NNN` 으로 지정). 있으면 (재실행) 그대로 둔다
   if [ ! -f "$WT_PATH/.agent/task-state.json" ]; then
     guard=$(jq -r '.guard // ""' "$ROOT_DIR/.agent/task-state.json" 2>/dev/null || true)
     stop=$(jq -r '.stop // ""' "$ROOT_DIR/.agent/task-state.json" 2>/dev/null || true)
     mkdir -p "$WT_PATH/.agent"
-    jq -n --arg goal "ADR-$ADR 자동 실행 (adr-autorun --worktree, 사용자 실행 $(date +%F))" \
+    jq -n --arg item "ADR-$ADR 자동 실행 (adr-autorun --worktree, 사용자 실행 $(date +%F)) — 진행은 breakdown 기록" \
       --arg guard "${guard:-자기 파일만 커밋 (pathspec) · live 확인 전 완료 보고 금지 · 마이그레이션 코드 0}" \
       --arg stop "${stop:-type-check 실패 커밋 금지 · 원본 파일 삭제 · scope 변경은 사용자 확인}" \
-      '{goal: $goal, phase: "시작 전", next: [], guard: $guard, stop: $stop, updatedAt: (now | todate)}' \
+      '{guard: $guard, stop: $stop, next: [$item], updatedAt: (now | todate)}' \
       >"$WT_PATH/.agent/task-state.json"
   fi
 
