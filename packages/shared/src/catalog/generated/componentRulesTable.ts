@@ -17579,7 +17579,7 @@ COMPONENT_RULES_TABLE.LabeledValue = {
     element: "div",
     containerStyles: {
       display: "grid",
-      gridTemplateColumns: "1fr",
+      gridTemplateColumns: "minmax(0, 1fr)",
       alignItems: "baseline",
       height: "fit-content",
     },
@@ -17614,11 +17614,11 @@ COMPONENT_RULES_TABLE.LabeledValue = {
         "label-position": {
           side: {
             styles: {
-              "grid-template-columns": "auto 1fr",
+              "grid-template-columns": "auto minmax(0, 1fr)",
               "column-gap": "var(--spacing-md)",
             },
           },
-          top: { styles: { "grid-template-columns": "1fr" } },
+          top: { styles: { "grid-template-columns": "minmax(0, 1fr)" } },
         },
       },
     },

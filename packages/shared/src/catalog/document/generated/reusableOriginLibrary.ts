@@ -11328,7 +11328,9 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
         "item-2"
       ]
     },
-    "visual": {},
+    "visual": {
+      "height": "100%"
+    },
     "slot": {
       "name": "Items",
       "required": false
@@ -12655,7 +12657,9 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "slot": "value",
     "children": "{formattedValue}"
   },
-  "visual": {}
+  "visual": {
+    "width": "100%"
+  }
 },
   ...RANGE_SEGMENT_TEMPLATES
 ];

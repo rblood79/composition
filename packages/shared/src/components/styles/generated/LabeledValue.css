@@ -16,7 +16,7 @@
   height: fit-content;
   display: grid;
   align-items: baseline;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 
   /* Default size */
   font-size: var(--catalog-token-text-sm);
@@ -60,12 +60,12 @@
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-LabeledValue[data-label-position="side"] {
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--spacing-md);
 }
 
 .react-aria-LabeledValue[data-label-position="top"] {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 

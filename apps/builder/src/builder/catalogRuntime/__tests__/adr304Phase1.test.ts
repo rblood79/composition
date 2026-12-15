@@ -159,6 +159,9 @@ describe("ADR-304 Phase 1 — preset model", () => {
       [
         "display",
         "flexDirection",
+        // (`gridAutoRows` — a responsive-eligible Layout key since 2026-12-16, so a preset's responsive
+        // cleaning owns it as it owns the template tracks.)
+        "gridAutoRows",
         "gridTemplateAreas",
         "gridTemplateColumns",
         "gridTemplateRows",

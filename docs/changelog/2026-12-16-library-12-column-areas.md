@@ -10,3 +10,5 @@
   - **Why:** 4열에서는 카드 폭이 1/4 · 1/2 · 전체뿐이었고 세로는 내용을 따라 제각각이라, 작은 컴포넌트와 큰 컴포넌트가 섞이는 구성을 만들 수 없었습니다.
   - **참고:** Library 페이지는 프로젝트마다 처음 열 때 문서에 저장됩니다. 이미 열어 본 프로젝트는 이전 격자가 그대로 남고 새 프로젝트부터 적용됩니다 (개발 단계라 변환 코드는 두지 않았습니다). 영역은 글자를 한 글자 0.56em · 줄 높이 1.3 으로 가정한 측정 (`proportionalTextMeasure`) 에서 내용 높이에 5% 여유를 둬 정했습니다. 브라우저 글꼴과는 조금 다를 수 있습니다.
   - 위치: `apps/builder/src/builder/catalogRuntime/componentsPage.ts` (`LIBRARY_CARD_AREA` · `placeCards`), 검증은 `libraryCardFit.test.ts` · `libraryCardSpans.test.ts`
+  - 카드 영역을 다시 정했습니다 (사용자 지정): Card 계열 5개 3 × 3, LabeledValue · StatusLight · Link · ActionButton · ToggleButton 1 × 1, GridList 4 × 3, Table 6 × 4, EventCalendar 6 × 6 등. Link 카드는 Variants 줄이 없습니다.
+  - LabeledValue 가 1 × 1 카드 안에 들어오도록 샘플 폭을 100% 로 두었습니다. 값 글자 원본 (`component-labeledvalue__value`) 의 폭이 100% 이고, 규칙의 grid 열이 `1fr` 에서 `minmax(0, 1fr)` 이 되어 (생성 CSS 도 같이) 값의 기본 폭 208px 이 열을 밀어내지 않습니다. SideNav 원본은 높이 100% 입니다.
