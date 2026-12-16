@@ -85,6 +85,25 @@ describe("usePageHeaderPlacement — 게이트 · drag 추종 · settle 배치",
     resetCanvasFramePresentation();
   });
 
+  it.each(["Components", "Layouts"])(
+    "%s에서 활성 프레임을 바꾸면 헤더도 하나씩 교체된다",
+    (tab) => {
+      const pages = frames.slice(0, 2).map((frame) => ({
+        ...frame,
+        isPage: true,
+        componentPage: tab === "Components",
+      }));
+      const layer = (id: string) => (
+        <PageHeaderLayer frames={pages} activePageId={id} hasSelection={true} />
+      );
+      const { container, rerender } = render(layer("p1"));
+      expect(order(container)).toEqual(["p1"]);
+      rerender(layer("p2"));
+      expect(order(container)).toEqual(["p2"]);
+      expect(headerOf(container, "p2").dataset.highlighted).toBe("true");
+    },
+  );
+
   it("Local 제목은 축소한 첫 컴포넌트의 편집 헤더와 겹치지 않는다", () => {
     const { container } = render(
       <PageHeaderLayer
@@ -94,6 +113,7 @@ describe("usePageHeaderPlacement — 게이트 · drag 추종 · settle 배치",
           {
             id: "local",
             title: "Local",
+            isPage: true,
             componentPage: true,
             x: 0,
             y: 0,

@@ -208,6 +208,7 @@ function catalogHeaderFrames(
         id,
         title: catalogComponentPageTitle(id),
         ...rect,
+        isPage: true,
         componentPage: true,
       });
       continue;
@@ -218,7 +219,7 @@ function catalogHeaderFrames(
         id,
         title: entry.name,
         ...rect,
-        isPage: entry.kind === "page",
+        isPage: entry.kind === "page" || entry.usage === "layout",
       });
     else if (isLibraryOrigin(id))
       frames.push({ id, title: catalogDefinitionTitle(graph, id), ...rect });

@@ -37,7 +37,7 @@ export type PageHeaderFrame = Pick<
   PageFrame,
   "id" | "title" | "x" | "y" | "width" | "height"
 > & {
-  /** 문서 페이지의 frame (Components 원본 · 정의 frame 이 아님) — `activePageHeaderFrames`. */
+  /** Pages · Components · Layouts 탭에서 활성 항목만 헤더를 표시하는 최상위 프레임. */
   isPage?: boolean;
   /** Library and Local have fixed titles above the component cards. */
   componentPage?: boolean;
@@ -48,7 +48,7 @@ export type PageHeaderFrame = Pick<
 /**
  * 그릴 헤더 — 페이지 헤더는 활성 페이지 하나만 (사용자 지시 2026-10-18 「헤더는 선택된 page에서만
  * 헤더를 나타나도록」 — 헤더가 화면 고정 높이라 gap 이 작으면 위 페이지에 겹친다). 페이지가 아닌
- * frame (Components 의 원본 · 정의 편집 view 의 정의) 의 헤더는 그대로 둔다.
+ * frame (Local의 개별 컴포넌트 카드 등)의 헤더는 그대로 둔다.
  */
 export function activePageHeaderFrames(
   frames: readonly PageHeaderFrame[],
