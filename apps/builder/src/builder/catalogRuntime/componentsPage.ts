@@ -134,18 +134,18 @@ const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
     Tooltip: [2, 1],
     IllustratedMessage: [2, 2],
     InlineAlert: [4, 2],
-    Toast: [6, 3],
+    Toast: [3, 2],
     ProgressBar: [3, 1],
     Meter: [3, 1],
   },
   // 버튼과 도구 모음
   {
     Button: [3, 2],
-    LinkButton: [3, 2],
+    LinkButton: [2, 1],
     ActionButton: [1, 1],
     ActionButtonGroup: [4, 1],
-    ToggleButton: [1, 1],
-    ToggleButtonGroup: [4, 1],
+    ToggleButton: [2, 1],
+    ToggleButtonGroup: [2, 1],
     SegmentedControl: [2, 1],
     ButtonGroup: [3, 1],
     Toolbar: [3, 1],
@@ -225,7 +225,7 @@ const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
     DateField: [3, 1],
     TimeField: [3, 1],
     DatePicker: [3, 1],
-    DateRangePicker: [4, 1],
+    DateRangePicker: [3, 1],
   },
   // 데이터 표시와 기본 부품
   {
@@ -293,7 +293,10 @@ export function placeCards<T>(
 }
 /** A small control can fill an earlier gap only in its own group. New origins
  * without a group still appear in their palette order after the known cards. */
-function placeLibraryCards(cards: ReadonlyMap<NodeId, string>) {
+export function placeLibraryCards(
+  cards: ReadonlyMap<NodeId, string>,
+  areas = LIBRARY_CARD_AREA,
+) {
   const groups = Array.from(
     { length: LIBRARY_GROUPS.length + 1 },
     () => new Array<NodeId>(),
@@ -301,8 +304,7 @@ function placeLibraryCards(cards: ReadonlyMap<NodeId, string>) {
   const orderOf = (id: NodeId) => LIBRARY_ORDER.get(cards.get(id)!);
   for (const id of cards.keys())
     groups[orderOf(id)?.index ?? LIBRARY_GROUPS.length]!.push(id);
-  const areaOf = (id: NodeId) =>
-    LIBRARY_CARD_AREA[cards.get(id)!] ?? DEFAULT_CARD_AREA;
+  const areaOf = (id: NodeId) => areas[cards.get(id)!] ?? DEFAULT_CARD_AREA;
   let start = 0;
   return groups.flatMap((ids) => {
     ids.sort((a, b) => (orderOf(a)?.rank ?? 0) - (orderOf(b)?.rank ?? 0));
@@ -1388,7 +1390,7 @@ export function catalogComponentsPageEntries(
       stageChildren,
       {
         flexDirection:
-          toggleRoot ||
+          (toggleRoot && origin.name !== "ToggleButton") ||
           origin.name === "Dialog" ||
           origin.name === "Popover" ||
           origin.name === "Sheet"
@@ -1397,8 +1399,7 @@ export function catalogComponentsPageEntries(
         width: "100%",
         // (A card with a height of its own: the stage takes what its title and lines leave.)
         flexGrow: 1,
-        // Two 32px buttons share the 66px stage of a 1 × 1 card.
-        gap: origin.name === "ToggleButton" ? 2 : 12,
+        gap: origin.name === "ToggleButton" ? 8 : 12,
         alignItems: "center",
         justifyContent: "center",
       },
@@ -2154,32 +2155,56 @@ function regroupAutomaticGrid(
     root.layout.gridTemplateColumns.value !==
       equalTracks(LIBRARY_DESKTOP_COLUMNS) ||
     root.children.length !== origins.length + 1 ||
-    root.children[0] !== componentPageNodeId(part("theme", "colors", "card")) ||
-    origins.some(
-      (id, index) =>
-        root.children[index + 1] !== componentPageNodeId(originCardId(id)),
-    )
+    root.children[0] !== componentPageNodeId(part("theme", "colors", "card"))
   )
     return [];
+  const paletteOrder = origins.every(
+    (id, index) =>
+      root.children[index + 1] === componentPageNodeId(originCardId(id)),
+  );
+  // Identify the previous grid by its changed spans. The full layout check below
+  // still rejects every custom position, order or size before moving any card.
+  const storedColumnEnd = (name: string) => {
+    const origin = catalogPaletteDefinitionId(graph.library, name);
+    if (!isLibraryOrigin(origin)) return;
+    const frame = graph.storedEntry(componentPageNodeId(originCardId(origin)));
+    const end =
+      frame?.kind === "node" ? frame.layout?.gridColumnEnd : undefined;
+    return end?.kind === "set" ? end.value : undefined;
+  };
+  const oldVariants = storedColumnEnd("Toast") === "span 6";
+  const oldToggles = storedColumnEnd("ToggleButton") === "span 1";
+  if (!paletteOrder && !oldVariants && !oldToggles) return [];
+  const areas: typeof LIBRARY_CARD_AREA = {
+    ...LIBRARY_CARD_AREA,
+    ...(oldVariants && { Toast: [6, 3], LinkButton: [3, 2] }),
+    ...(oldToggles && {
+      ToggleButton: [1, 1],
+      ToggleButtonGroup: [4, 1],
+      DateRangePicker: [4, 1],
+    }),
+  };
   const cards = new Map<NodeId, string>();
-  const frames: NodeEntry[] = [];
   for (const id of root.children) {
     const frame = graph.storedEntry(id);
     if (frame?.kind !== "node" || !frame.name || !LIBRARY_ORDER.has(frame.name))
       return [];
     cards.set(id, frame.name);
-    frames.push(frame);
   }
-  const auto = placeCards(
-    frames,
-    (frame) => LIBRARY_CARD_AREA[frame.name!]!,
-    LIBRARY_DESKTOP_COLUMNS,
-  );
-  for (const { item, column, row, columns, rows } of auto) {
+  const auto = paletteOrder
+    ? placeCards(
+        root.children,
+        (id) => areas[cards.get(id)!]!,
+        LIBRARY_DESKTOP_COLUMNS,
+      )
+    : placeLibraryCards(cards, areas);
+  for (const [index, { item, column, row, columns, rows }] of auto.entries()) {
+    if (root.children[index] !== item) return [];
+    const frame = graph.storedEntry(item) as NodeEntry;
     const value = (
       key: "gridColumnStart" | "gridRowStart" | "gridColumnEnd" | "gridRowEnd",
     ) => {
-      const field = item.layout?.[key];
+      const field = frame.layout?.[key];
       return field?.kind === "set" ? field.value : undefined;
     };
     if (
@@ -2192,7 +2217,7 @@ function regroupAutomaticGrid(
   }
   const placed = placeLibraryCards(cards);
   const ops: CatalogOperation[] = [];
-  for (const { item, column, row } of placed) {
+  for (const { item, column, row, columns, rows } of placed) {
     const frame = graph.storedEntry(item) as NodeEntry;
     ops.push({
       kind: "put",
@@ -2201,7 +2226,9 @@ function regroupAutomaticGrid(
         layout: {
           ...frame.layout,
           gridColumnStart: set(String(column + 1)),
+          gridColumnEnd: set(`span ${columns}`),
           gridRowStart: set(String(row + 1)),
+          gridRowEnd: set(`span ${rows}`),
         },
       },
     });
@@ -2276,24 +2303,31 @@ export function catalogLibraryPageSync(
     stage.apply(cardUpdates);
     cardUpdates.push(...removeTargets({ targets: retired })(stage).ops);
   }
-  // Only extend the original single-control row. A paired stage is a column,
-  // so deleting its extra instance later is respected.
+  // Older single-control rows used gap 12. A ToggleButton pair now uses a row
+  // with gap 8, so opening the page after deleting its example must not restore it.
   const toggleRows = [...TOGGLE_EXAMPLES].flatMap((name) => {
     const origin = catalogPaletteDefinitionId(graph.library, name);
     if (!isLibraryOrigin(origin)) return [];
     const stageId = part("origin", origin, "origin", "stage");
     const stage = graph.storedEntry(componentPageNodeId(stageId));
+    if (stage?.kind !== "node" || stage.originOf !== origin) return [];
     const selected = originInstanceId(origin, "selected");
-    const direction = stage?.kind === "node" && stage.layout?.flexDirection;
-    return stage?.kind === "node" &&
-      stage.originOf === origin &&
-      !stage.children.length &&
-      direction &&
-      direction.kind === "set" &&
+    const selectedId = componentPageNodeId(selected);
+    const direction = stage.layout?.flexDirection;
+    const gap = stage.visual.gap;
+    if (direction?.kind !== "set" || gap?.kind !== "set") return [];
+    const single =
       direction.value === "row" &&
-      !graph.storedEntry(componentPageNodeId(selected))
-      ? [{ stageId, stage, selected }]
-      : [];
+      gap.value === 12 &&
+      !stage.children.length &&
+      !graph.storedEntry(selectedId);
+    const oldPair =
+      name === "ToggleButton" &&
+      direction.value === "column" &&
+      gap.value === 2 &&
+      stage.children.length === 1 &&
+      stage.children[0] === selectedId;
+    return single || oldPair ? [{ stageId, stage, selected, single }] : [];
   });
   if (
     given &&
@@ -2320,20 +2354,23 @@ export function catalogLibraryPageSync(
       compute().children.forEach(take);
     };
     added.forEach(take);
-    for (const { selected } of toggleRows) take(selected);
+    for (const { selected, single } of toggleRows) if (single) take(selected);
     if (extendGrid) cells.forEach(take);
     const ops: CatalogOperation[] = storedPageNodes(reader, entries, (id) =>
       taken.has(id),
     ).map((entry) => ({ kind: "put", entry }));
     ops.push(...cardUpdates);
-    for (const { stageId, stage, selected } of toggleRows) {
+    for (const { stageId, stage, selected, single } of toggleRows) {
       const defaults = entries.get(stageId)!();
       ops.push({
         kind: "put",
         entry: {
           ...stage,
-          children: [componentPageNodeId(selected)],
-          layout: { ...stage.layout, flexDirection: set("column") },
+          children: single ? [componentPageNodeId(selected)] : stage.children,
+          layout: {
+            ...stage.layout,
+            flexDirection: defaults.layout!.flexDirection,
+          },
           visual: { ...stage.visual, gap: defaults.visual.gap },
         },
       });

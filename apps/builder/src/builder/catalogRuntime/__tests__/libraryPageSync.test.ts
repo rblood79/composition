@@ -23,6 +23,7 @@ import type { CatalogOperation } from "../../../../../../packages/shared/src/cat
 import {
   LIBRARY_CARD_AREA,
   placeCards,
+  placeLibraryCards,
   catalogComponentPageId,
   catalogComponentsPageCards,
 } from "../componentsPage";
@@ -299,42 +300,77 @@ describe("stored Library page follows the built-in origins", () => {
     workspace.dispose();
   });
 
-  it("adds the selected toggle once to a saved single-control stage and respects later deletion", async () => {
+  it.each(["Checkbox", "ToggleButton"])(
+    "adds the selected %s once to a saved single-control stage and respects later deletion",
+    async (name) => {
+      const { workspace, graph, origin } = await stored();
+      const control = origin(name);
+      const id = componentPageNodeId(originInstanceId(control, "selected"));
+      const card = graph.storedEntry(
+        componentPageNodeId(originCardId(control)),
+      ) as NodeEntry;
+      const stage = () => graph.storedEntry(card.children[1]!) as NodeEntry;
+      expect(stage().children).toEqual([id]);
+      workspace.runtime.load("Previous single toggle", [
+        { kind: "remove", id },
+        {
+          kind: "put",
+          entry: {
+            ...stage(),
+            children: [],
+            visual: { ...stage().visual, gap: { kind: "set", value: 12 } },
+            layout: {
+              ...stage().layout,
+              flexDirection: { kind: "set", value: "row" },
+            },
+          },
+        },
+      ]);
+      workspace.showDefinition(COMPONENTS_VIEW);
+      expect(stage().children).toEqual([id]);
+      expect(stage().layout?.flexDirection).toEqual({
+        kind: "set",
+        value: name === "ToggleButton" ? "row" : "column",
+      });
+      expect(workspace.itemsOfNode(id)).toHaveLength(1);
+      workspace.setLibraryUnlocked(true);
+      workspace.execute(removeTargets({ targets: [{ kind: "node", id }] }));
+      workspace.setLibraryUnlocked(false);
+      workspace.showDefinition(undefined);
+      workspace.showDefinition(COMPONENTS_VIEW);
+      expect(workspace.itemsOfNode(id)).toHaveLength(0);
+      workspace.dispose();
+    },
+  );
+
+  it("updates the old paired ToggleButton stage to a row without replacing its selected instance", async () => {
     const { workspace, graph, origin } = await stored();
-    const checkbox = origin("Checkbox");
-    const id = componentPageNodeId(originInstanceId(checkbox, "selected"));
+    const toggle = origin("ToggleButton");
     const card = graph.storedEntry(
-      componentPageNodeId(originCardId(checkbox)),
+      componentPageNodeId(originCardId(toggle)),
     ) as NodeEntry;
     const stage = () => graph.storedEntry(card.children[1]!) as NodeEntry;
-    expect(stage().children).toEqual([id]);
-    workspace.runtime.load("Previous single toggle", [
-      { kind: "remove", id },
+    const selected = stage().children;
+    workspace.runtime.load("Previous paired toggle", [
       {
         kind: "put",
         entry: {
           ...stage(),
-          children: [],
           layout: {
             ...stage().layout,
-            flexDirection: { kind: "set", value: "row" },
+            flexDirection: { kind: "set", value: "column" },
           },
+          visual: { ...stage().visual, gap: { kind: "set", value: 2 } },
         },
       },
     ]);
     workspace.showDefinition(COMPONENTS_VIEW);
-    expect(stage().children).toEqual([id]);
+    expect(stage().children).toEqual(selected);
     expect(stage().layout?.flexDirection).toEqual({
       kind: "set",
-      value: "column",
+      value: "row",
     });
-    expect(workspace.itemsOfNode(id)).toHaveLength(1);
-    workspace.setLibraryUnlocked(true);
-    workspace.execute(removeTargets({ targets: [{ kind: "node", id }] }));
-    workspace.setLibraryUnlocked(false);
-    workspace.showDefinition(undefined);
-    workspace.showDefinition(COMPONENTS_VIEW);
-    expect(workspace.itemsOfNode(id)).toHaveLength(0);
+    expect(stage().visual.gap).toEqual({ kind: "set", value: 8 });
     workspace.dispose();
   });
 
@@ -441,9 +477,16 @@ describe("stored Library page follows the built-in origins", () => {
     workspace.dispose();
   });
 
-  it.each([false, true])(
-    "regroups a saved automatic grid once and keeps a custom layout (moved: %s)",
-    async (moved) => {
+  it.each([
+    { paletteOrder: true, previousSpans: "current", moved: false },
+    { paletteOrder: true, previousSpans: "all", moved: false },
+    { paletteOrder: true, previousSpans: "current", moved: true },
+    { paletteOrder: false, previousSpans: "all", moved: false },
+    { paletteOrder: false, previousSpans: "toggles", moved: false },
+    { paletteOrder: false, previousSpans: "all", moved: true },
+  ])(
+    "updates an automatic grid once and preserves manual placement ($paletteOrder, $previousSpans, $moved)",
+    async ({ paletteOrder, previousSpans, moved }) => {
       const { workspace, graph, body, page } = await stored();
       const frame = (id: NodeId) => graph.storedEntry(id) as NodeEntry;
       const original = body();
@@ -451,36 +494,52 @@ describe("stored Library page follows the built-in origins", () => {
         original[0]!,
         ...page().originIds!.map((id) => componentPageNodeId(originCardId(id))),
       ];
-      const placements = placeCards(
-        palette,
-        (id) => LIBRARY_CARD_AREA[frame(id).name!]!,
-        12,
-      );
+      const areas: typeof LIBRARY_CARD_AREA =
+        previousSpans !== "current"
+          ? {
+              ...LIBRARY_CARD_AREA,
+              ToggleButton: [1, 1],
+              ToggleButtonGroup: [4, 1],
+              DateRangePicker: [4, 1],
+              ...(previousSpans === "all"
+                ? { Toast: [6, 3] as const, LinkButton: [3, 2] as const }
+                : {}),
+            }
+          : LIBRARY_CARD_AREA;
+      const placements = paletteOrder
+        ? placeCards(palette, (id) => areas[frame(id).name!]!, 12)
+        : placeLibraryCards(
+            new Map(original.map((id) => [id, frame(id).name!])),
+            areas,
+          );
       const coords = (ids: readonly NodeId[]) =>
-        ids.map((id) => [
-          id,
-          frame(id).layout?.gridColumnStart,
-          frame(id).layout?.gridRowStart,
-        ]);
+        ids.map((id) => [id, frame(id).layout]);
       const grouped = coords(original);
       workspace.runtime.load("Saved automatic grid", [
-        ...placements.map(({ item, column, row }, i): CatalogOperation => ({
-          kind: "put",
-          entry: {
-            ...frame(item),
-            layout: {
-              ...frame(item).layout,
-              gridColumnStart: { kind: "set", value: String(column + 1) },
-              gridRowStart: {
-                kind: "set",
-                value: String(moved && i === 1 ? 80 : row + 1),
+        ...placements.map(
+          ({ item, column, row, columns, rows }, i): CatalogOperation => ({
+            kind: "put",
+            entry: {
+              ...frame(item),
+              layout: {
+                ...frame(item).layout,
+                gridColumnStart: { kind: "set", value: String(column + 1) },
+                gridColumnEnd: { kind: "set", value: `span ${columns}` },
+                gridRowEnd: { kind: "set", value: `span ${rows}` },
+                gridRowStart: {
+                  kind: "set",
+                  value: String(moved && i === 1 ? 80 : row + 1),
+                },
               },
             },
-          },
-        })),
+          }),
+        ),
         {
           kind: "put",
-          entry: { ...frame(ORIGIN_VIEW_NODE), children: palette },
+          entry: {
+            ...frame(ORIGIN_VIEW_NODE),
+            children: paletteOrder ? palette : original,
+          },
         },
       ]);
       const saved = coords(body());

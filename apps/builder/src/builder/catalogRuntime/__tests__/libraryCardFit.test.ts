@@ -153,6 +153,11 @@ describe("Library card areas", () => {
     }
     expect(problems).toEqual([]);
     expect(LIBRARY_CARD_AREA).toMatchObject({
+      Toast: [3, 2],
+      LinkButton: [2, 1],
+      ToggleButton: [2, 1],
+      ToggleButtonGroup: [2, 1],
+      DateRangePicker: [3, 1],
       Tabs: [2, 1],
       Breadcrumbs: [2, 1],
       SideNav: [2, 2],
@@ -180,6 +185,13 @@ describe("Library card areas", () => {
       for (const type of ["Checkbox", "Switch", "ToggleButton"]) {
         const pair = stageItems(type);
         expect(pair.map(typeOf), type).toEqual([type, type]);
+        if (type === "ToggleButton") {
+          const geometry = root.getGeometry(pair.map((item) => item.id));
+          const first = geometry.get(pair[0]!.id)!;
+          const second = geometry.get(pair[1]!.id)!;
+          expect(second.y).toBeCloseTo(first.y);
+          expect(second.x - first.x - first.width).toBeCloseTo(8);
+        }
         const [origin, instance] = pair.map((n) =>
           catalogComponentState(
             graph,
