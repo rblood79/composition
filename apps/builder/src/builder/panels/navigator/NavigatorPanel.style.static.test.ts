@@ -33,8 +33,8 @@ describe("NavigatorPanel shared panel style contract", () => {
     expect(panelSource).toContain('panelId="navigator"');
     // 헤더 close 앞의 전체 접기/펼치기 — 고른 탭의 목록 · Layers Section id 를 읽는다
     expect(panelSource).toContain("<SectionGroupToggleButton");
-    expect(panelSource).toContain(
-      "sectionIds={[TAB_LIST_SECTION[tab], NAVIGATOR_SECTION_IDS.layers]}",
+    expect(panelSource.replace(/\s/g, "")).toMatch(
+      /sectionIds=\{\[NAVIGATOR_SECTION_IDS\[tab\],NAVIGATOR_SECTION_IDS\.layers,?\]\}/,
     );
     // 구조 클래스는 공용 단일 이름 (panelTabs.static.test.ts 가 twin 재도입을 막는다).
     // 탭 줄은 Design 과 같은 공통 아이콘 탭 (선택 탭만 라벨 — 2026-11-10)
@@ -122,8 +122,8 @@ describe("NavigatorPanel shared panel style contract", () => {
       resolve(__dirname, "NavigatorPanel.css"),
       "utf-8",
     );
-    const layerTreeSource = await readFile(
-      resolve(__dirname, "catalog/CatalogLayersSection.tsx"),
+    const virtualizerSource = await readFile(
+      resolve(__dirname, "catalog/NavigatorTreeVirtualizer.tsx"),
       "utf-8",
     );
     const layerVirtualizationSource = await readFile(
@@ -148,7 +148,7 @@ describe("NavigatorPanel shared panel style contract", () => {
     expect(css).not.toMatch(
       /\.elementItemActions \.iconButton \{[^}]*(width|height): var\(--text-xl\);/s,
     );
-    expect(layerTreeSource).toContain(
+    expect(virtualizerSource).toContain(
       "layoutOptions={LAYER_TREE_LAYOUT_OPTIONS}",
     );
     expect(layerVirtualizationSource).toContain(

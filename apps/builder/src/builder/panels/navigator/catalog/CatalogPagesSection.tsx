@@ -1,7 +1,10 @@
+import {
+  CatalogNavigatorTree,
+  NavigatorAddButton,
+} from "./CatalogNavigatorTree";
 import { memo, useCallback, useMemo, useState } from "react";
 import type { Key } from "react-stately";
 import { Search } from "lucide-react";
-import { ListLayout, Virtualizer } from "react-aria-components/Virtualizer";
 import {
   catalogHomePageId,
   removePage,
@@ -23,45 +26,34 @@ import {
   useCatalogSession,
   useCatalogWorkspace,
 } from "../../../catalogRuntime/react";
-import { ActionIconButton } from "../../../components/ui/ActionIconButton";
 import { Section } from "../../../components/panel/Section";
 import { ActionIconToggleButton } from "../../../components/ui/ActionIconButton";
 import { SearchField } from "../../../components/ui/SearchField";
-import { ACTION_ICONS } from "../../../config/actionIcons";
 import { openDesignPanel } from "../../design/designPanelView";
 import { filterPagesByQuery } from "../filterPagesByQuery";
 import { NAVIGATOR_SECTION_IDS } from "../navigatorSectionIds";
-import { TreeBase } from "../tree/TreeBase";
 import type { TreeItemState } from "../tree/TreeBase/types";
 import { buildPageTree } from "../tree/PageTree/buildPageTree";
 import { PageTreeItemContent } from "../tree/PageTree/PageTreeItemContent";
 import type { PageTreeNode } from "../tree/PageTree/types";
 import { isValidPageDrop } from "../tree/PageTree/validation";
-import { LAYER_TREE_LAYOUT_OPTIONS } from "../tree/LayerTree/virtualization";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import { useLatestCallbacks } from "../../../components/property/latestCallbacks";
 import { useStateSectionFocus } from "../../properties/state/stateSectionFocus";
 import { catalogRouteFollowEdit } from "../../../catalogRuntime/pageSettings";
 import { useToastStore } from "../../../stores/toast";
 
-const AddIcon = ACTION_ICONS.add;
-
 const notifyRouteTaken = () =>
   useToastStore.getState().showToast("error", "properties.routeTaken", {
     messageKey: "properties.routeTaken",
   });
 type Node = PageTreeNode<CatalogTreePage>;
-// Rows are drawn only where they are seen (as Layers): every row re-rendered when the open page
-// changed and every row mounted when the Navigator opened (CANVAS_PERF_SCALING_2026-11 B6).
-// Stable item accessors: a new function each render made `TreeBase` re-index every row.
-const pageKey = (node: Node) => node.id;
 const ROW_CALLBACK_KEYS = [
   "onDelete",
   "onSettings",
   "onReselect",
   "onRename",
 ] as const;
-const pageText = (node: Node) => node.name;
 
 /**
  * ADR-248 Phase 4e-4: the Pages tree of the open project — the project's pages (read model),
@@ -90,16 +82,14 @@ export const CatalogPagesSection = memo(function CatalogPagesSection() {
         : new Set<Key>([...expandedKeys, ...query.expandIds]),
     [expandedKeys, query.expandIds],
   );
-  const homePageId = catalogHomePageId(entries.map((entry) => entry.id));
+  const homePageId = useMemo(
+    () => catalogHomePageId(entries.map((page) => page.id)),
+    [entries],
+  );
   const { treeNodes, nodeMap } = useMemo(
     () => buildPageTree(query.pages, homePageId ?? null),
     [query.pages, homePageId],
   );
-  const selectedKeys = useMemo(
-    () => new Set<Key>(pageId ? [pageId] : []),
-    [pageId],
-  );
-
   const closeSearch = useCallback(() => {
     setIsSearchOpen(false);
     setPageQuery("");
@@ -150,14 +140,12 @@ export const CatalogPagesSection = memo(function CatalogPagesSection() {
     [selectPage],
   );
 
-  const handleSelectionChange = useCallback(
-    (keys: Set<Key>) => {
-      const key = [...keys][0];
-      if (key === undefined || key === pageId) return;
-      const node = nodeMap.get(String(key));
+  const openRow = useCallback(
+    (id: string) => {
+      const node = nodeMap.get(id);
       if (node) selectPage(node.page);
     },
-    [nodeMap, pageId, selectPage],
+    [nodeMap, selectPage],
   );
   const getItem = useCallback(
     (key: Key | string) => {
@@ -262,17 +250,10 @@ export const CatalogPagesSection = memo(function CatalogPagesSection() {
               />
             </ActionIconToggleButton>
           )}
-          <ActionIconButton
-            aria-label={t("navigator.addPage")}
-            tooltip={t("navigator.addPage")}
+          <NavigatorAddButton
+            label={t("navigator.addPage")}
             onPress={handleAddPage}
-          >
-            <AddIcon
-              color={iconProps.color}
-              strokeWidth={iconProps.strokeWidth}
-              size={iconProps.size}
-            />
-          </ActionIconButton>
+          />
         </>
       }
     >
@@ -298,30 +279,22 @@ export const CatalogPagesSection = memo(function CatalogPagesSection() {
           {t("navigator.noPagesMatch")}
         </div>
       ) : (
-        <Virtualizer
-          layout={ListLayout}
-          layoutOptions={LAYER_TREE_LAYOUT_OPTIONS}
-        >
-          <TreeBase<Node>
-            aria-label={t("navigator.pages")}
-            items={treeNodes}
-            getKey={pageKey}
-            getTextValue={pageText}
-            renderContent={renderContent}
-            selectedKeys={selectedKeys}
-            expandedKeys={treeExpandedKeys}
-            onSelectionChange={handleSelectionChange}
-            onExpandedChange={setExpandedKeys}
-            dnd={{
-              canDrag: (node) => node.isDraggable,
-              isValidDrop,
-              onMove: handleMove,
-              dragType: "application/x-page-tree-item",
-            }}
-            className="page-tree page-tree--rac-virtualized"
-            dropIndicatorClassName="layer-drop-indicator"
-          />
-        </Virtualizer>
+        <CatalogNavigatorTree<Node>
+          aria-label={t("navigator.pages")}
+          items={treeNodes}
+          renderContent={renderContent}
+          activeId={pageId}
+          expandedKeys={treeExpandedKeys}
+          onOpen={openRow}
+          onExpandedChange={setExpandedKeys}
+          dnd={{
+            getNode: (key) => nodeMap.get(String(key)),
+            canDrag: (node) => node.isDraggable,
+            isValidDrop,
+            onMove: handleMove,
+            dragType: "application/x-page-tree-item",
+          }}
+        />
       )}
     </Section>
   );

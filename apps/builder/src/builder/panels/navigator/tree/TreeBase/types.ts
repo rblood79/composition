@@ -45,6 +45,8 @@ export interface TreeItemState {
  * DnD 설정
  */
 export interface TreeBaseDndConfig<TNode extends BaseTreeNode> {
+  /** 이미 생성된 트리 인덱스를 재사용한다. */
+  getNode: (key: Key) => TNode | undefined;
   /** 드래그 가능 여부 */
   canDrag: (node: TNode) => boolean;
   /** Drop 유효성 검사 */

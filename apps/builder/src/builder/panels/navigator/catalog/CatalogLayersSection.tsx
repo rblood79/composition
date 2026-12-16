@@ -1,17 +1,15 @@
 import {
   createContext,
   memo,
-  type ReactNode,
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
 import type { Key } from "react-stately";
-import { ListLayout, Virtualizer } from "react-aria-components/Virtualizer";
+import { NavigatorTreeVirtualizer } from "./NavigatorTreeVirtualizer";
 import { Minimize } from "lucide-react";
 import { removeTargets } from "../../../../../../../packages/shared/src/catalog/commands";
 import type { EntryId } from "../../../../../../../packages/shared/src/catalog/document/types";
@@ -33,7 +31,6 @@ import { Section } from "../../../components/panel/Section";
 import { NAVIGATOR_SECTION_IDS } from "../navigatorSectionIds";
 import { TreeBase } from "../tree/TreeBase";
 import type { TreeItemState } from "../tree/TreeBase/types";
-import { LAYER_TREE_LAYOUT_OPTIONS } from "../tree/LayerTree/virtualization";
 import { CatalogLayerItem } from "./CatalogLayerItem";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import { catalogCanvasMenuItems } from "../../../catalogRuntime/canvasMenu";
@@ -49,7 +46,7 @@ import { useToastStore } from "../../../stores/toast";
 import { usePanelCommitCount } from "../../../catalogRuntime/panelCounters";
 import { resolveCommand } from "../../../stores/commandRegistry";
 
-// Stable item accessors (ADR-265): a new function each render made `TreeBase` re-index every row.
+// Stable item accessors for the RAC collection.
 const layerKey = (node: CatalogLayerNode) => node.id;
 const layerText = (node: CatalogLayerNode) => node.name;
 
@@ -117,46 +114,6 @@ function expandedRegionTail(tree: CatalogLayerTreeStore, id: string) {
   return node.id;
 }
 
-function LayerTreeVirtualizer({
-  tree,
-  selectedId,
-  children,
-}: {
-  tree: CatalogLayerTreeStore;
-  selectedId: string | undefined;
-  children: ReactNode;
-}) {
-  const [layout] = useState(() => new ListLayout());
-  useLayoutEffect(() => {
-    if (!selectedId) return;
-    // Ancestor expansion updates the collection in a layout effect. Read its committed
-    // row bounds even when the selected row is too far away to have a DOM element.
-    const frame = requestAnimationFrame(() => {
-      const virtualizer = layout.virtualizer;
-      if (!virtualizer?.collection.getItem(selectedId)) return;
-      const row = layout.getLayoutInfo(selectedId)?.rect;
-      const view = virtualizer.visibleRect;
-      if (!row || !view.height) return;
-      const tailId = expandedRegionTail(tree, selectedId);
-      const tail = tailId ? layout.getLayoutInfo(tailId)?.rect : undefined;
-      // Keep the whole expanded group in view, or start at its parent if it cannot fit.
-      const bottom = tail?.maxY ?? row.maxY;
-      const y = Math.min(row.y, Math.max(view.y, bottom - view.height));
-      if (y === view.y) return;
-      const next = view.copy();
-      next.y = y;
-      virtualizer.delegate.setVisibleRect(next);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [layout, selectedId, tree]);
-
-  return (
-    <Virtualizer layout={layout} layoutOptions={LAYER_TREE_LAYOUT_OPTIONS}>
-      {children}
-    </Virtualizer>
-  );
-}
-
 /**
  * ADR-248 Phase 4e-4: the Layers tree of the open page — rows from the read model (keys = the
  * Canvas records, so the tree and the Canvas share one selection), expanded rows read one level
@@ -206,6 +163,10 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
     [workspace, ownerId],
   );
   useEffect(() => tree.connect(), [tree]);
+  const getTail = useCallback(
+    (id: string) => expandedRegionTail(tree, id),
+    [tree],
+  );
 
   // Expanded rows = user toggles + every selection's ancestors (+ a single selection itself) −
   // rows the user closed.
@@ -293,7 +254,7 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
       if (context) workspace.session.enterContext(context);
       else workspace.session.exitContext();
     },
-    [tree, workspace],
+    [workspace],
   );
 
   const handleZoomToNode = useCallback(
@@ -462,8 +423,8 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
       }
     >
       <LayerRowSelection.Provider value={rowSelection}>
-        <LayerTreeVirtualizer
-          tree={tree}
+        <NavigatorTreeVirtualizer
+          getTail={getTail}
           selectedId={selectedIds.length === 1 ? selectedIds[0] : undefined}
         >
           <TreeBase<CatalogLayerNode>
@@ -479,6 +440,7 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
             onSelectionChange={handleSelectionChange}
             onExpandedChange={handleExpandedChange}
             dnd={{
+              getNode: (key) => tree.node(String(key)),
               canDrag: (node) =>
                 !node.body && node.position.target.kind === "node",
               isValidDrop,
@@ -496,7 +458,7 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
             className="layer-tree layer-tree--rac-virtualized"
             dropIndicatorClassName="layer-drop-indicator"
           />
-        </LayerTreeVirtualizer>
+        </NavigatorTreeVirtualizer>
       </LayerRowSelection.Provider>
       <ContextMenuOverlay
         isOpen={!!menu}

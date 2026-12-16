@@ -266,6 +266,33 @@ describe("ADR-248 4e Navigator tabs", () => {
     workspace.dispose();
   });
 
+  it("Components uses its two fixed rows and follows Library override changes without reading layouts", async () => {
+    const { workspace } = await open();
+    const readLayouts = vi.spyOn(workspace.readModel, "layouts");
+    const view = render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogNavigatorPanel />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    try {
+      fireEvent.click(screen.getByRole("tab", { name: "Components" }));
+      const reset = () =>
+        screen.getByLabelText("Reset origins (all)") as HTMLButtonElement;
+      expect(reset().disabled).toBe(true);
+      fireEvent.click(screen.getByLabelText("Unlock Library — edit"));
+      expect(reset().disabled).toBe(false);
+      fireEvent.click(screen.getByLabelText("Lock library"));
+      expect(reset().disabled).toBe(true);
+      expect(readLayouts).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      readLayouts.mockRestore();
+      workspace.dispose();
+    }
+  });
+
   it("choosing a page selects its body (Layers row · Canvas page frame)", async () => {
     const { workspace } = await open();
     render(

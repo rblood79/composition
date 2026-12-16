@@ -76,9 +76,13 @@ describe("ADR-248 4e Navigator layouts", () => {
         newId: workspace.newId,
       }),
     );
-    expect(catalogNextLayoutName(graph, "Layout")).toBe("Layout");
+    expect(catalogNextLayoutName(workspace.readModel.layouts(), "Layout")).toBe(
+      "Layout",
+    );
     workspace.execute(catalogNewLayoutCommand("Layout", workspace.newId));
-    expect(catalogNextLayoutName(graph, "Layout")).toBe("Layout 2");
+    expect(catalogNextLayoutName(workspace.readModel.layouts(), "Layout")).toBe(
+      "Layout 2",
+    );
     const [layout] = catalogDefinitionList(graph);
     expect(layout).toMatchObject({ name: "Layout", usage: "layout" });
 

@@ -103,7 +103,6 @@ import {
 } from "./session";
 import type { SlotChromeContext } from "./slotChrome";
 import type { CatalogStorage } from "./storage";
-import { catalogDefinitionList } from "./layouts";
 import { openCatalogPage } from "./openView";
 import type { CatalogComponentsViewId } from "./originViewNode";
 import type { CatalogThemeState } from "./theme";
@@ -504,7 +503,7 @@ export class CatalogWorkspace {
       viewed?.kind !== "definition"
     ) {
       const next = this.root.layoutView
-        ? catalogDefinitionList(this.runtime.graph, "layout")[0]?.id
+        ? this.readModel.layouts()[0]?.id
         : undefined;
       if (next) openCatalogPage(this, next);
       else this.showDefinition(undefined);

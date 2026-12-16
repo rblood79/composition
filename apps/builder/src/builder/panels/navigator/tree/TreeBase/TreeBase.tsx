@@ -1,10 +1,4 @@
-import React, {
-  useState,
-  useRef,
-  useCallback,
-  useMemo,
-  useEffect,
-} from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import { Tree } from "react-aria-components/Tree";
 import {
   DropIndicator,
@@ -63,21 +57,6 @@ export function TreeBase<TNode extends BaseTreeNode>({
     }
   }, [focusedKey]);
 
-  // 노드 맵 구축 (빠른 조회용)
-  const nodeMap = useMemo(() => {
-    const map = new Map<Key, TNode>();
-    const stack = [...items];
-    while (stack.length > 0) {
-      const node = stack.shift();
-      if (!node) continue;
-      map.set(getKey(node), node);
-      if (node.children && node.children.length > 0) {
-        stack.unshift(...(node.children as TNode[]));
-      }
-    }
-    return map;
-  }, [items, getKey]);
-
   // Selection 핸들러 ("all" 무시)
   const handleSelectionChange = useCallback(
     (keys: "all" | Set<Key>) => {
@@ -105,7 +84,7 @@ export function TreeBase<TNode extends BaseTreeNode>({
       if (!dnd) return [];
 
       return [...keys].flatMap((key) => {
-        const node = nodeMap.get(key);
+        const node = dnd.getNode(key);
         if (!node || !dnd.canDrag(node)) return [];
         return [
           {
@@ -134,7 +113,7 @@ export function TreeBase<TNode extends BaseTreeNode>({
         }
       }
 
-      const targetNode = nodeMap.get(target.key);
+      const targetNode = dnd.getNode(target.key);
 
       if (targetNode) {
         dnd.onMove({

@@ -40,26 +40,18 @@ export function catalogDefinitionList(
 ): CatalogDefinitionItem[] {
   const project = graph.getEntry(graph.projectId);
   if (project?.kind !== "project") return [];
-  const items = project.definitionIds.flatMap((id) => {
-    const definition = graph.getEntry(id);
-    return definition?.kind === "definition" && definition.templateRootId
-      ? [
-          {
-            id,
-            name: definition.name,
-            usage:
-              definition.usage === "layout"
-                ? ("layout" as const)
-                : ("component" as const),
-          },
-        ]
-      : [];
-  });
-  if (usage) return items.filter((item) => item.usage === usage);
-  return [
-    ...items.filter((item) => item.usage === "layout"),
-    ...items.filter((item) => item.usage === "component"),
-  ];
+  const layouts: CatalogDefinitionItem[] = [];
+  const components: CatalogDefinitionItem[] = [];
+  for (const id of project.definitionIds) {
+    const entry = graph.getEntry(id);
+    if (entry?.kind !== "definition" || !entry.templateRootId) continue;
+    const kind = entry.usage === "layout" ? "layout" : "component";
+    if (usage && kind !== usage) continue;
+    const group = kind === "layout" ? layouts : components;
+    group.push({ id, name: entry.name, usage: kind });
+  }
+  if (usage) return usage === "layout" ? layouts : components;
+  return layouts.concat(components);
 }
 
 /** A built-in component origin the Components tab lists (its edit view shows a derived sample). */
@@ -144,14 +136,10 @@ export function catalogNavigatorTabOf(
 
 /** `Layout`, `Layout 2`, … — the first name no layout uses yet. */
 export function catalogNextLayoutName(
-  graph: CatalogReader,
+  layouts: readonly Pick<CatalogDefinitionItem, "name">[],
   base: string,
 ): string {
-  const taken = new Set(
-    catalogDefinitionList(graph)
-      .filter((item) => item.usage === "layout")
-      .map((item) => item.name),
-  );
+  const taken = new Set(layouts.map((item) => item.name));
   if (!taken.has(base)) return base;
   for (let n = 2; ; n += 1)
     if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
@@ -162,6 +150,10 @@ export function catalogNewLayoutCommand(
   name: string,
   newId: NewId,
 ): CatalogCommand {
+  return catalogNewLayoutPlan(name, newId).command;
+}
+
+export function catalogNewLayoutPlan(name: string, newId: NewId) {
   const rootId = newId("node") as NodeId;
   const single = catalogSingleLayout(newId);
   const entries: NodeEntry[] = [
@@ -177,5 +169,14 @@ export function catalogNewLayoutCommand(
     },
     ...single.entries,
   ];
-  return createLayout({ name, entries, rootId, newId, label: "Add layout" });
+  return {
+    rootId,
+    command: createLayout({
+      name,
+      entries,
+      rootId,
+      newId,
+      label: "Add layout",
+    }),
+  };
 }

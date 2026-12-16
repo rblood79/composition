@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useState } from "react";
 import type { Key } from "react-stately";
 import { Box, FileText, LayoutTemplate, ListTree } from "lucide-react";
 import { TabPanel, Tabs } from "react-aria-components/Tabs";
@@ -6,7 +6,6 @@ import "../NavigatorPanel.css";
 import { useI18n } from "../../../../i18n";
 import { iconProps } from "../../../../utils/ui/uiConstants";
 import {
-  catalogDefinitionList,
   catalogNavigatorTabOf,
   type CatalogNavigatorTab,
 } from "../../../catalogRuntime/layouts";
@@ -40,13 +39,6 @@ import { CatalogLayersSection } from "./CatalogLayersSection";
 import { CatalogDefinitionsSection } from "./CatalogDefinitionsSection";
 import { CatalogPagesSection } from "./CatalogPagesSection";
 
-/** Each tab's list section (the header toggle folds it with Layers). */
-const TAB_LIST_SECTION: Record<CatalogNavigatorTab, string> = {
-  pages: NAVIGATOR_SECTION_IDS.pages,
-  components: NAVIGATOR_SECTION_IDS.components,
-  layouts: NAVIGATOR_SECTION_IDS.layouts,
-};
-
 /**
  * ADR-248 Phase 4e-4: the Navigator of the open catalog project — tabs Pages / Components /
  * Layouts, each its list over the Layers of what the Canvas shows (the session page, or the
@@ -68,28 +60,22 @@ export function CatalogNavigatorPanel() {
 function NavigatorPanelContent() {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
-  const definitionView = useSyncExternalStore(
-    workspace.session.subscribe,
-    () => workspace.session.getSnapshot().definitionView,
-  );
+  const definitionView = useCatalogSession((state) => state.definitionView);
   const viewTab = catalogNavigatorTabOf(
     workspace.runtime.graph,
     definitionView,
   );
-  // The chosen tab, reset when the edit view changes (adjusted while rendering — no stale frame).
-  const [chosen, setChosen] = useState<{
+  // Only the empty Layouts list can be open without a corresponding canvas.
+  const [emptyLayouts, setEmptyLayouts] = useState<{
     view: typeof definitionView;
-    tab: CatalogNavigatorTab;
-  }>({ view: definitionView, tab: viewTab ?? "pages" });
-  let tab = chosen.tab;
-  if (chosen.view !== definitionView) {
-    tab = viewTab ?? "pages";
-    setChosen({ view: definitionView, tab });
-  }
+  }>();
+  const showingEmpty = emptyLayouts && emptyLayouts.view === definitionView;
+  if (emptyLayouts && !showingEmpty) setEmptyLayouts(undefined);
+  const tab = showingEmpty ? "layouts" : (viewTab ?? "pages");
   const handleTabChange = useCallback(
     (key: Key) => {
       const next = String(key) as CatalogNavigatorTab;
-      setChosen({ view: definitionView, tab: next });
+      if (emptyLayouts) setEmptyLayouts(undefined);
       if (next === "pages") {
         if (definitionView) workspace.showDefinition(undefined);
         const { pageId, selection } = workspace.session.getSnapshot();
@@ -103,11 +89,12 @@ function NavigatorPanelContent() {
         const { pageId } = workspace.session.getSnapshot();
         const id =
           (pageId && catalogPageLayoutId(graph, pageId)) ??
-          catalogDefinitionList(graph, "layout")[0]?.id;
+          workspace.readModel.layouts()[0]?.id;
         if (id) openCatalogDefinition(workspace, id);
+        else setEmptyLayouts({ view: definitionView });
       }
     },
-    [definitionView, viewTab, workspace],
+    [definitionView, viewTab, workspace, emptyLayouts],
   );
   const tabs: PanelIconTab<CatalogNavigatorTab>[] = [
     { id: "pages", label: t("navigator.pages"), Icon: FileText },
@@ -132,7 +119,10 @@ function NavigatorPanelContent() {
         panelId="navigator"
         actions={
           <SectionGroupToggleButton
-            sectionIds={[TAB_LIST_SECTION[tab], NAVIGATOR_SECTION_IDS.layers]}
+            sectionIds={[
+              NAVIGATOR_SECTION_IDS[tab],
+              NAVIGATOR_SECTION_IDS.layers,
+            ]}
           />
         }
       />
@@ -178,7 +168,7 @@ function NavigatorSections({ tab }: { tab: CatalogNavigatorTab }) {
   return (
     <SectionSplitStack
       storageKey={NAVIGATOR_SPLIT_STORAGE_KEYS[tab]}
-      topId={TAB_LIST_SECTION[tab]}
+      topId={NAVIGATOR_SECTION_IDS[tab]}
       bottomId={NAVIGATOR_SECTION_IDS.layers}
       label={t("navigator.resizeSections")}
       top={

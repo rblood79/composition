@@ -5,7 +5,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { Key } from "react-stately";
 import { Button } from "react-aria-components/Button";
 import { File, LayoutTemplate, Lock, LockOpen } from "lucide-react";
 import {
@@ -13,52 +12,46 @@ import {
   renameDefinition,
 } from "../../../../../../../packages/shared/src/catalog/commands";
 import { useI18n } from "../../../../i18n";
-import { iconProps } from "../../../../utils/ui/uiConstants";
 import {
-  catalogDefinitionList,
-  catalogNewLayoutCommand,
+  catalogNewLayoutPlan,
   catalogNextLayoutName,
   type CatalogDefinitionItem,
 } from "../../../catalogRuntime/layouts";
+import {
+  CatalogNavigatorTree,
+  NavigatorAddButton,
+} from "./CatalogNavigatorTree";
+import { useCatalogLayouts } from "../../../catalogRuntime/useCatalogLayouts";
 import { openCatalogPage } from "../../../catalogRuntime/openView";
 import {
   useCatalogSession,
-  useCatalogStepReading,
   useCatalogWorkspace,
 } from "../../../catalogRuntime/react";
 import {
   COMPONENTS_VIEW,
   PROJECT_COMPONENTS_VIEW,
 } from "../../../catalogRuntime/originView";
-import {
-  catalogOverriddenOrigins,
-  confirmCatalogOriginReset,
-} from "../../../catalogRuntime/originUnlock";
+import { confirmCatalogOriginReset } from "../../../catalogRuntime/originUnlock";
 import { useToastStore } from "../../../stores/toast";
 import type { CatalogDefinitionViewId } from "../../../catalogRuntime/session";
-import { ActionIconButton } from "../../../components/ui/ActionIconButton";
 import { Section } from "../../../components/panel/Section";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { NAVIGATOR_SECTION_IDS } from "../navigatorSectionIds";
 import { ICON_EDIT_PROPS } from "../tree/helpers";
 import { InlineRenameInput } from "../tree/InlineRenameInput";
-import { TreeBase } from "../tree/TreeBase";
 import type { TreeItemState } from "../tree/TreeBase/types";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 
-/** A listed definition: a project one, or the Components page (`page` — the built-in origins). */
+/** A layout or one of the two fixed Components pages. */
 type DefinitionNode = Omit<CatalogDefinitionItem, "id"> & {
   id: CatalogDefinitionViewId;
-  page?: true;
   parentId: null;
   depth: 0;
   hasChildren: false;
 };
 
-const ComponentIcon = ACTION_ICONS.component;
 const DeleteIcon = ACTION_ICONS.delete;
 const ResetIcon = ACTION_ICONS.reset;
-const AddIcon = ACTION_ICONS.add;
 
 /**
  * ADR-248 4e: the project's layouts or components (the Navigator's Layouts / Components tab).
@@ -77,170 +70,143 @@ export const CatalogDefinitionsSection = memo(
   }: {
     usage: CatalogDefinitionItem["usage"];
   }) {
-    const { t } = useI18n();
-    const workspace = useCatalogWorkspace();
-    const run = useCatalogCommandRunner();
-    const graph = workspace.runtime.graph;
-    const list = useCatalogStepReading(workspace, (): CatalogDefinitionItem[] =>
-      catalogDefinitionList(graph, usage),
-    );
-    const items = useMemo(
-      () =>
-        list.map((item): DefinitionNode => ({
-          ...item,
-          parentId: null,
-          depth: 0,
-          hasChildren: false,
-        })),
-      [list],
-    );
-    const componentsPage = useMemo(
-      (): DefinitionNode[] => [
-        {
-          id: COMPONENTS_VIEW,
-          name: t("navigator.builtinComponents"),
-          usage: "component",
-          page: true,
-          parentId: null,
-          depth: 0,
-          hasChildren: false,
-        },
-        // The components made with Create component, on one page (user 2026-10-14).
-        {
-          id: PROJECT_COMPONENTS_VIEW,
-          name: t("navigator.userComponents"),
-          usage: "component",
-          page: true,
-          parentId: null,
-          depth: 0,
-          hasChildren: false,
-        },
-      ],
-      [t],
-    );
-    const definitionView = useCatalogSession((state) => state.definitionView);
-    const selectedKeys = useMemo(
-      () => new Set<Key>(definitionView ? [definitionView] : []),
-      [definitionView],
-    );
-
-    const openDefinition = useCallback(
-      (id: CatalogDefinitionViewId) => openCatalogPage(workspace, id),
-      [workspace],
-    );
-    const addLayout = useCallback(() => {
-      const plan = run(
-        catalogNewLayoutCommand(
-          catalogNextLayoutName(graph, t("navigator.layoutDefaultName")),
-          workspace.newId,
-        ),
-      );
-      const created = catalogDefinitionList(graph, "layout").find(
-        (item) => !items.some((known) => known.id === item.id),
-      );
-      if (plan !== undefined && created) openDefinition(created.id);
-    }, [graph, items, openDefinition, run, t, workspace.newId]);
-    const renameLayout = useCallback(
-      (item: DefinitionNode, typed: string) => {
-        const name = typed.trim();
-        if (!name || name === item.name) return;
-        run(
-          renameDefinition({
-            id: item.id as CatalogDefinitionItem["id"],
-            name,
-            label: "Rename layout",
-          }),
-        );
-      },
-      [run],
-    );
-    const removeLayout = useCallback(
-      (item: DefinitionNode) =>
-        run(
-          deleteLayout({
-            definitionId: item.id as CatalogDefinitionItem["id"],
-          }),
-        ),
-      [run],
-    );
-    const handleSelectionChange = useCallback(
-      (keys: Set<Key>) => {
-        const [key] = keys;
-        if (key) openDefinition(String(key) as CatalogDefinitionViewId);
-      },
-      [openDefinition],
-    );
-    const renderContent = useCallback(
-      (item: DefinitionNode, state: TreeItemState) => (
-        <DefinitionRowContent
-          item={item}
-          state={state}
-          onReselect={openDefinition}
-          onRename={renameLayout}
-          onDelete={removeLayout}
-        />
-      ),
-      [openDefinition, removeLayout, renameLayout],
-    );
-
-    const title =
-      usage === "layout" ? t("navigator.layouts") : t("navigator.components");
-    return (
-      <Section
-        id={
-          usage === "layout"
-            ? NAVIGATOR_SECTION_IDS.layouts
-            : NAVIGATOR_SECTION_IDS.components
-        }
-        className="node-tree-section"
-        title={title}
-        actions={
-          usage === "layout" ? (
-            <ActionIconButton
-              aria-label={t("navigator.addLayout")}
-              tooltip={t("navigator.addLayout")}
-              onPress={addLayout}
-            >
-              <AddIcon
-                color={iconProps.color}
-                strokeWidth={iconProps.strokeWidth}
-                size={iconProps.size}
-              />
-            </ActionIconButton>
-          ) : undefined
-        }
-      >
-        {usage === "component" ? (
-          <TreeBase<DefinitionNode>
-            aria-label={title}
-            items={componentsPage}
-            getKey={(item) => item.id}
-            getTextValue={(item) => item.name}
-            renderContent={renderContent}
-            selectedKeys={selectedKeys}
-            onSelectionChange={handleSelectionChange}
-            className="page-tree"
-          />
-        ) : items.length === 0 ? (
-          <div className="page-search-empty" role="status">
-            {t("navigator.noLayouts")}
-          </div>
-        ) : (
-          <TreeBase<DefinitionNode>
-            aria-label={title}
-            items={items}
-            getKey={(item) => item.id}
-            getTextValue={(item) => item.name}
-            renderContent={renderContent}
-            selectedKeys={selectedKeys}
-            onSelectionChange={handleSelectionChange}
-            className="page-tree"
-          />
-        )}
-      </Section>
-    );
+    return usage === "layout" ? <LayoutsList /> : <ComponentsList />;
   },
 );
+
+const flatRow = { parentId: null, depth: 0, hasChildren: false } as const;
+
+function ComponentsList() {
+  const { t } = useI18n();
+  const items = useMemo<DefinitionNode[]>(
+    () => [
+      {
+        ...flatRow,
+        id: COMPONENTS_VIEW,
+        name: t("navigator.builtinComponents"),
+        usage: "component",
+      },
+      {
+        ...flatRow,
+        id: PROJECT_COMPONENTS_VIEW,
+        name: t("navigator.userComponents"),
+        usage: "component",
+      },
+    ],
+    [t],
+  );
+  return <DefinitionList items={items} />;
+}
+
+function LayoutsList() {
+  const { t } = useI18n();
+  const workspace = useCatalogWorkspace();
+  const run = useCatalogCommandRunner();
+  const list = useCatalogLayouts(workspace);
+  const items = useMemo(
+    () => list.map((item) => ({ ...item, ...flatRow })),
+    [list],
+  );
+  const addLayout = () => {
+    const { rootId, command } = catalogNewLayoutPlan(
+      catalogNextLayoutName(list, t("navigator.layoutDefaultName")),
+      workspace.newId,
+    );
+    if (!run(command)) return;
+    const graph = workspace.runtime.graph;
+    const owner = graph.ownerOf(rootId);
+    const created = owner && graph.getEntry(owner);
+    if (created && created.kind === "definition")
+      openCatalogPage(workspace, created.id);
+  };
+  return <DefinitionList items={items} onAdd={addLayout} />;
+}
+
+function DefinitionList({
+  items,
+  onAdd,
+}: {
+  items: DefinitionNode[];
+  onAdd?: () => void;
+}) {
+  const { t } = useI18n();
+  const workspace = useCatalogWorkspace();
+  const run = useCatalogCommandRunner();
+  const definitionView = useCatalogSession((state) => state.definitionView);
+  const openDefinition = useCallback(
+    (id: string) => openCatalogPage(workspace, id as CatalogDefinitionViewId),
+    [workspace],
+  );
+  const renameLayout = useCallback(
+    (item: DefinitionNode, typed: string) => {
+      const name = typed.trim();
+      if (!name || name === item.name) return;
+      run(
+        renameDefinition({
+          id: item.id as CatalogDefinitionItem["id"],
+          name,
+          label: "Rename layout",
+        }),
+      );
+    },
+    [run],
+  );
+  const removeLayout = useCallback(
+    (item: DefinitionNode) =>
+      run(
+        deleteLayout({
+          definitionId: item.id as CatalogDefinitionItem["id"],
+        }),
+      ),
+    [run],
+  );
+  const renderContent = useCallback(
+    (item: DefinitionNode, state: TreeItemState) => (
+      <DefinitionRowContent
+        item={item}
+        state={state}
+        onReselect={openDefinition}
+        onRename={renameLayout}
+        onDelete={removeLayout}
+      />
+    ),
+    [openDefinition, removeLayout, renameLayout],
+  );
+
+  const title = onAdd ? t("navigator.layouts") : t("navigator.components");
+  return (
+    <Section
+      id={
+        onAdd ? NAVIGATOR_SECTION_IDS.layouts : NAVIGATOR_SECTION_IDS.components
+      }
+      className="node-tree-section"
+      title={title}
+      actions={
+        onAdd && (
+          <NavigatorAddButton
+            label={t("navigator.addLayout")}
+            onPress={onAdd}
+          />
+        )
+      }
+    >
+      {items.length === 0 ? (
+        <div className="page-search-empty" role="status">
+          {t("navigator.noLayouts")}
+        </div>
+      ) : (
+        <CatalogNavigatorTree
+          aria-label={title}
+          items={items}
+          renderContent={renderContent}
+          activeId={definitionView}
+          onOpen={openDefinition}
+          virtualized={!!onAdd}
+        />
+      )}
+    </Section>
+  );
+}
 
 /**
  * A Layouts / Components row. The rename field's state lives here, not in the section: the RAC
@@ -262,7 +228,8 @@ function DefinitionRowContent({
 }) {
   const { t } = useI18n();
   const [isRenaming, setIsRenaming] = useState(false);
-  const isLayout = item.usage === "layout" && !item.page;
+  const isLayout = item.usage === "layout";
+  const Icon = isLayout ? LayoutTemplate : File;
   return (
     <div
       className={`elementItem ${state.isSelected ? "active" : ""}`}
@@ -285,25 +252,11 @@ function DefinitionRowContent({
     >
       <div className="elementItemIndent" />
       <div className="elementItemIcon">
-        {item.page ? (
-          <File
-            color={ICON_EDIT_PROPS.color}
-            strokeWidth={ICON_EDIT_PROPS.stroke}
-            size={ICON_EDIT_PROPS.size}
-          />
-        ) : item.usage === "layout" ? (
-          <LayoutTemplate
-            color={ICON_EDIT_PROPS.color}
-            strokeWidth={ICON_EDIT_PROPS.stroke}
-            size={ICON_EDIT_PROPS.size}
-          />
-        ) : (
-          <ComponentIcon
-            color={ICON_EDIT_PROPS.color}
-            strokeWidth={ICON_EDIT_PROPS.stroke}
-            size={ICON_EDIT_PROPS.size}
-          />
-        )}
+        <Icon
+          color={ICON_EDIT_PROPS.color}
+          strokeWidth={ICON_EDIT_PROPS.stroke}
+          size={ICON_EDIT_PROPS.size}
+        />
       </div>
       <div className="elementItemLabel">
         {isRenaming ? (
@@ -321,7 +274,7 @@ function DefinitionRowContent({
       </div>
       <div className="elementItemActions">
         {item.id === COMPONENTS_VIEW && <LibraryOriginActions />}
-        {item.usage === "layout" && (
+        {isLayout && (
           <Button
             className="iconButton"
             aria-label={`${t("navigator.deleteLayout")} ${item.name}`}
@@ -358,9 +311,20 @@ function LibraryOriginActions() {
     ),
     () => workspace.isLibraryUnlocked,
   );
-  const overridden = useCatalogStepReading(
-    workspace,
-    () => catalogOverriddenOrigins(graph).length,
+  const hasOverrides = useSyncExternalStore(
+    useCallback(
+      (notify: () => void) =>
+        workspace.runtime.subscribeEntryField(
+          graph.projectId,
+          "overrideIds.length",
+          notify,
+        ),
+      [workspace, graph],
+    ),
+    () => {
+      const project = graph.getEntry(graph.projectId);
+      return project?.kind === "project" && project.overrideIds.length > 0;
+    },
   );
   const LockIcon = unlocked ? LockOpen : Lock;
   const lockLabel = unlocked
@@ -371,7 +335,7 @@ function LibraryOriginActions() {
       <Button
         className="iconButton"
         aria-label={t("navigator.resetOrigins")}
-        isDisabled={overridden === 0}
+        isDisabled={!hasOverrides}
         onPress={() => void confirmCatalogOriginReset(graph, run)}
       >
         <ResetIcon

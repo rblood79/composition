@@ -15,7 +15,9 @@ vi.mock("../../../catalogRuntime/react", () => ({
   useCatalogWorkspace: () => workspace,
   useCatalogSession: (select: (state: { definitionView: string }) => string) =>
     select({ definitionView: "layout-1" }),
-  useCatalogStepReading: () => [
+}));
+vi.mock("../../../catalogRuntime/useCatalogLayouts", () => ({
+  useCatalogLayouts: () => [
     { id: "layout-1", name: "Layout", usage: "layout" },
   ],
 }));

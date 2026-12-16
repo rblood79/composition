@@ -421,10 +421,13 @@
     overflow-y: auto;
   }
 
-  /* Pages 트리도 RAC Virtualizer — 트리가 스크롤 상자다 (검색 칸은 위에 고정). 위 pane 은 내용 맞춤이라
+  /* Pages · Layouts 트리도 RAC Virtualizer — 트리가 스크롤 상자다 (검색 칸은 위에 고정). 위 pane 은 내용 맞춤이라
    height 100% 대신 flex 로 줄어든다. */
   .navigator-panel-content
-    .section[data-section-id="navigator-pages"]
+    .section:is(
+      [data-section-id="navigator-pages"],
+      [data-section-id="navigator-layouts"]
+    )
     > .section-content {
     overflow: hidden;
   }

@@ -30,6 +30,7 @@ import {
   isComponentsView,
   isPageInstance,
 } from "./originView";
+import { catalogDefinitionList, type CatalogDefinitionItem } from "./layouts";
 import type { CatalogDefinitionViewId } from "./session";
 import type { CatalogRuntime, CatalogStepContext } from "./controller";
 import type { DataBindingValue } from "@composition/shared";
@@ -431,6 +432,21 @@ export class CatalogReadModel {
   /** Nodes bound to a data collection (the graph's collection index, no scan). */
   collectionUsage(collectionId: string): readonly NodeId[] {
     return [...this.runtime.graph.bindingsOf(collectionId)] as NodeId[];
+  }
+
+  /** Project order and definition metadata determine the list, not the nodes in each layout. */
+  private readonly layoutsCompute = () => {
+    const deps = new Set<string>();
+    const reader = recording(this.runtime.graph, deps);
+    return { value: catalogDefinitionList(reader, "layout"), deps };
+  };
+  layouts(): readonly CatalogDefinitionItem[] {
+    return this.read("layouts", this.layoutsCompute).value;
+  }
+  subscribeLayouts(
+    listener: Listener<readonly CatalogDefinitionItem[]>,
+  ): () => void {
+    return this.subscribeRead("layouts", this.layoutsCompute, listener);
   }
 
   private pagesCompute(): CachedRead<readonly PageEntry[]>["compute"] {
