@@ -1,5 +1,6 @@
-import { useCallback, useMemo } from "react";
+import { type ReactNode, useCallback, useMemo } from "react";
 import type { Key } from "react-stately";
+import { useCatalogSession } from "../../../catalogRuntime/react";
 import { NavigatorTreeVirtualizer } from "./NavigatorTreeVirtualizer";
 import { iconProps } from "../../../../utils/ui/uiConstants";
 import { ACTION_ICONS } from "../../../config/actionIcons";
@@ -43,14 +44,14 @@ type Props<T extends Row> = Pick<
 > & {
   activeId: string | undefined;
   onOpen: (id: string) => void;
-  virtualized?: boolean;
+  scroll: "selection" | "active" | "none";
 };
 
 /** Rows handle reselect (including after Esc). RAC handles changes by pointer or keyboard. */
 export function CatalogNavigatorTree<T extends Row>({
   activeId,
   onOpen,
-  virtualized = true,
+  scroll,
   ...tree
 }: Props<T>) {
   const selectedKeys = useMemo(
@@ -72,16 +73,30 @@ export function CatalogNavigatorTree<T extends Row>({
       selectedKeys={selectedKeys}
       onSelectionChange={onSelectionChange}
       className={
-        virtualized ? "page-tree page-tree--rac-virtualized" : "page-tree"
+        scroll === "none" ? "page-tree" : "page-tree page-tree--rac-virtualized"
       }
       dropIndicatorClassName="layer-drop-indicator"
     />
   );
-  return virtualized ? (
+  if (scroll === "none") return content;
+  if (scroll === "selection")
+    return <SelectedPageList>{content}</SelectedPageList>;
+  return (
     <NavigatorTreeVirtualizer selectedId={activeId}>
       {content}
     </NavigatorTreeVirtualizer>
-  ) : (
-    content
+  );
+}
+
+// Page activation alone updates the row highlight. Only an explicit selection
+// moves the list. Keep that subscription below the page tree and its data reads.
+function SelectedPageList({ children }: { children: ReactNode }) {
+  const selectedId = useCatalogSession((state) =>
+    state.selection.length ? state.pageId : undefined,
+  );
+  return (
+    <NavigatorTreeVirtualizer selectedId={selectedId}>
+      {children}
+    </NavigatorTreeVirtualizer>
   );
 }

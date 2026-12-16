@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { ListLayout } from "react-aria-components/Virtualizer";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
@@ -289,6 +290,50 @@ describe("ADR-248 4e Navigator tabs", () => {
     } finally {
       view.unmount();
       readLayouts.mockRestore();
+      workspace.dispose();
+    }
+  });
+
+  it("keeps the list still on page activation and follows an explicit selection", async () => {
+    const { workspace } = await open();
+    const view = render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogNavigatorPanel />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    try {
+      fireEvent.click(screen.getByLabelText("Add page"));
+      const home = "project:page:home" as EntryId<"page">;
+      const reads = vi.spyOn(ListLayout.prototype, "getLayoutInfo");
+      try {
+        act(() => workspace.session.setPage(home));
+        const header = screen.getByRole("treegrid", { name: "Pages" });
+        expect(
+          within(header)
+            .getByText("Home")
+            .closest('[role="row"]')
+            ?.getAttribute("aria-selected"),
+        ).toBe("true");
+        reads.mockClear();
+        await act(async () => {
+          await new Promise(requestAnimationFrame);
+        });
+        expect(reads.mock.calls.filter(([id]) => id === home)).toHaveLength(0);
+        act(() =>
+          workspace.selectRecords(workspace.root.recordsOfSource(BODY)),
+        );
+        reads.mockClear();
+        await act(async () => {
+          await new Promise(requestAnimationFrame);
+        });
+        expect(reads).toHaveBeenCalledWith(home);
+      } finally {
+        reads.mockRestore();
+      }
+    } finally {
+      view.unmount();
       workspace.dispose();
     }
   });

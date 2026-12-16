@@ -20,6 +20,7 @@ import {
   useCatalogSession,
   useCatalogWorkspace,
 } from "../../../catalogRuntime/react";
+import type { CatalogDefinitionViewId } from "../../../catalogRuntime/session";
 import { EmptyState } from "../../../components/feedback/EmptyState";
 import { PanelHeader } from "../../../components/panel/PanelHeader";
 import {
@@ -141,7 +142,10 @@ function NavigatorPanelContent() {
             id={id}
             className={panelContents("navigator-panel-content")}
           >
-            <NavigatorSections tab={id} />
+            <NavigatorSections
+              tab={id}
+              definitionOwner={viewTab === id ? definitionView : undefined}
+            />
           </TabPanel>
         ))}
       </Tabs>
@@ -149,19 +153,17 @@ function NavigatorPanelContent() {
   );
 }
 
-function NavigatorSections({ tab }: { tab: CatalogNavigatorTab }) {
+function NavigatorSections({
+  tab,
+  definitionOwner,
+}: {
+  tab: CatalogNavigatorTab;
+  definitionOwner: CatalogDefinitionViewId | undefined;
+}) {
   const { t } = useI18n();
-  const workspace = useCatalogWorkspace();
+  // The panel already tracks the definition view. Empty Layouts has no owner.
   const pageId = useCatalogSession((state) => state.pageId);
-  const definitionView = useCatalogSession((state) => state.definitionView);
-  // Layers lists what the tab is about: the page on Pages, the opened definition's template on
-  // its own tab — Components / Layouts with nothing opened list nothing (not the page).
-  const owner =
-    tab === "pages"
-      ? pageId
-      : catalogNavigatorTabOf(workspace.runtime.graph, definitionView) === tab
-        ? definitionView
-        : undefined;
+  const owner = tab === "pages" ? pageId : definitionOwner;
   // (Components always has an owner: choosing the tab opens Library.)
   const hint =
     tab === "pages" ? t("navigator.selectPage") : t("navigator.selectLayout");
@@ -173,7 +175,7 @@ function NavigatorSections({ tab }: { tab: CatalogNavigatorTab }) {
       label={t("navigator.resizeSections")}
       top={
         tab === "pages" ? (
-          <CatalogPagesSection />
+          <CatalogPagesSection pageId={pageId} />
         ) : (
           <CatalogDefinitionsSection
             usage={tab === "layouts" ? "layout" : "component"}

@@ -23,7 +23,6 @@ import {
 } from "../../../catalogRuntime/pageTree";
 import {
   useCatalogPages,
-  useCatalogSession,
   useCatalogWorkspace,
 } from "../../../catalogRuntime/react";
 import { Section } from "../../../components/panel/Section";
@@ -60,12 +59,15 @@ const ROW_CALLBACK_KEYS = [
  * selecting one opens it (session page) and brings its frame into view; add · rename · delete ·
  * drag (order and parent) are one command each (one history step).
  */
-export const CatalogPagesSection = memo(function CatalogPagesSection() {
+export const CatalogPagesSection = memo(function CatalogPagesSection({
+  pageId,
+}: {
+  pageId: EntryId<"page"> | undefined;
+}) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
   const entries = useCatalogPages();
-  const pageId = useCatalogSession((state) => state.pageId);
   const pages = useMemo(() => catalogTreePages(entries), [entries]);
   const [expandedKeys, setExpandedKeys] = useState<Set<Key>>(new Set());
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -284,6 +286,7 @@ export const CatalogPagesSection = memo(function CatalogPagesSection() {
           items={treeNodes}
           renderContent={renderContent}
           activeId={pageId}
+          scroll="selection"
           expandedKeys={treeExpandedKeys}
           onOpen={openRow}
           onExpandedChange={setExpandedKeys}

@@ -201,7 +201,7 @@ function DefinitionList({
           renderContent={renderContent}
           activeId={definitionView}
           onOpen={openDefinition}
-          virtualized={!!onAdd}
+          scroll={onAdd ? "active" : "none"}
         />
       )}
     </Section>
