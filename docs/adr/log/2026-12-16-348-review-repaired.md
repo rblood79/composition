@@ -1,0 +1,1 @@
+**2026-12-16 ADR-348 설계 리뷰 수리 반영** (round 1 HIGH 6 · round 2 HIGH 2 — 모두 fixed, pending 0). [Proposed 메모](2026-12-16-348-proposed.md)의 초안에서 Canvas 소비처를 정정한다. `boxAt`도 사본 C를 읽는다. 2-A는 표 조립 시 명시한 식의 기준 조회 → 변환 → 상속 참조 연결 순서로 실행한다. 3-A는 저작형에서 사본을 제외하고 CSS와 Canvas가 함께 읽는 실행형 표에서 파생한다. [리뷰 기록](../reviews/348.md)
