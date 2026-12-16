@@ -10,6 +10,7 @@ import { replacementRefusal } from "../replacement";
 import { catalogSharedRootOwner } from "../sharedRoot";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
 import type { ActiveDesignSystem } from "../types";
+import { storedRuleOf } from "../authoring";
 
 // ADR-345 §4 (Phase 2 · 2b) — the generator-side checks: V12 (every sheet generates · targets kept ·
 // sizes written), V9 (shared-root output), V5 (contrast in every color model's palette). The oracle is
@@ -54,7 +55,7 @@ describe("ADR-345 V12 · V9 — the generated output", () => {
       name: "O",
       tokens: json(SPECTRUM2_DESIGN_SYSTEM.tokens),
       rules: Object.fromEntries(
-        replaceable.map((type) => [type, json(table[type])]),
+        replaceable.map((type) => [type, storedRuleOf(type)]),
       ),
     });
     expect(result.ok).toBe(true);
@@ -63,7 +64,7 @@ describe("ADR-345 V12 · V9 — the generated output", () => {
   });
 
   it("refuses a table whose CSS does not generate", () => {
-    const rule = json(table.DateField);
+    const rule = storedRuleOf("DateField");
     rule.structure.composition = {
       ...rule.structure.composition,
       delegation: undefined,
@@ -79,7 +80,7 @@ describe("ADR-345 V12 · V9 — the generated output", () => {
       ...table.Input,
       structure: { ...table.Input.structure, classAliases: [] },
     };
-    const field = json(table.DateField);
+    const field = storedRuleOf("DateField");
     delete field.sizes.S.gap;
     const found = checks(
       designSystemOutputIssues(
@@ -91,11 +92,11 @@ describe("ADR-345 V12 · V9 — the generated output", () => {
   });
 
   it("refuses a shared-root member whose common size writes other than the owner's", () => {
-    const area = json(table.TextArea);
+    const area = storedRuleOf("TextArea");
     area.sizes.M.fontSize = "{typography.text-xl}";
     const found = designSystemOutputIssues(
       rawSet("output-shared", {
-        TextField: json(table.TextField),
+        TextField: storedRuleOf("TextField"),
         TextArea: area,
       }),
     );
@@ -105,7 +106,7 @@ describe("ADR-345 V12 · V9 — the generated output", () => {
 
 describe("ADR-345 V5 — contrast in every color model's palette", () => {
   const linkButton = (color: string, background: string) => {
-    const rule = json(table.LinkButton);
+    const rule = storedRuleOf("LinkButton");
     rule.variants.accent.paint.color = color;
     rule.variants.accent.paint.backgroundColor = background;
     return rule;
@@ -116,7 +117,7 @@ describe("ADR-345 V5 — contrast in every color model's palette", () => {
       id: "contrast-same",
       name: "C",
       tokens: json(SPECTRUM2_DESIGN_SYSTEM.tokens),
-      rules: { LinkButton: json(table.LinkButton) },
+      rules: { LinkButton: storedRuleOf("LinkButton") },
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;

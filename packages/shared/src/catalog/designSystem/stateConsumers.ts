@@ -3,7 +3,6 @@
  * some are copies of paint/geometry consumed elsewhere (toggle tracks, field-button corners,
  * press transforms). Changing only the CSS copy would split the two consumers.
  */
-import { tokenToCSSVar, type TokenRef } from "@composition/rendering";
 import {
   CATALOG_OUTLINE_CONDITION_INPUTS,
   catalogToggleIndicatorSelector,
@@ -18,52 +17,6 @@ export const atStateRoute = (
   value: unknown,
   route: readonly string[],
 ): unknown => route.reduce((at, key) => record(at)[key], value);
-
-function togglePaintSources(type: string) {
-  if (!["Checkbox", "Radio", "Switch"].includes(type)) return [];
-  const indicator = catalogToggleIndicatorSelector(type);
-  const root = `& .react-aria-${type}Button%`;
-  return [
-    {
-      path: `partStateStyles.${indicator}.background`,
-      selector: indicator,
-      property: "background",
-      paint: "backgroundColor",
-    },
-    {
-      path: `partStateStyles.${indicator}.borderColor`,
-      selector: indicator,
-      property: "borderColor",
-      paint: "borderColor",
-    },
-    {
-      path: `partStateStyles.${root}.color`,
-      selector: root,
-      property: "color",
-      paint: "color",
-    },
-  ];
-}
-
-/** CSS skips toggle variant background/border; its parts must equal every Canvas variant.
- * Compare both directions, including missing trees: JSON does not preserve the shared objects.
- */
-export function stateMirrorIssues(type: string, rule: unknown): string[] {
-  const input = record(rule);
-  return togglePaintSources(type)
-    .filter(({ selector, property, paint }) => {
-      const tree = record(record(input.partStateStyles)[selector])[property];
-      return (
-        tree === undefined ||
-        Object.values(record(input.variants)).some(
-          (variant) =>
-            JSON.stringify(record(record(variant).paint)[paint]) !==
-            JSON.stringify(tree),
-        )
-      );
-    })
-    .map(({ path }) => path);
-}
 
 const only = (route: readonly string[], keys: readonly string[]) =>
   route.every((key, index) =>
@@ -213,73 +166,4 @@ export function stateValueIsConsumed(
   )
     return only(route, ["variant", "fillStyle", "size"]);
   return false;
-}
-
-/** A duplicated CSS declaration must still equal the actual Canvas source, not its former value. */
-export function stateDerivedValueMatches(
-  type: string,
-  path: string,
-  route: readonly string[],
-  value: unknown,
-  rule: unknown,
-): boolean | undefined {
-  const mirrored = togglePaintSources(type).find(
-    (source) => source.path === path,
-  );
-  if (mirrored)
-    return Object.values(record(record(rule).variants)).every(
-      (variant) =>
-        JSON.stringify(
-          atStateRoute(record(record(variant).paint)[mirrored.paint], route),
-        ) === JSON.stringify(value),
-    );
-  if (!["Button", "LinkButton"].includes(type)) return undefined;
-  const input = record(rule);
-  const states = record(record(input.structure).stateStyles);
-  if (path === "structure.stateStyles.--catalog-button-border-width")
-    return value === atStateRoute(states.borderWidth, route);
-  if (
-    (path === "structure.stateStyles.borderRadius" ||
-      path === "structure.stateStyles.borderWidth") &&
-    route[0] === "fieldButton"
-  ) {
-    const blocks = record(record(input.containerVariants)["field-button"]);
-    const style = record(record(blocks[route[1]!]).styles);
-    return (
-      value ===
-        style[
-          path.endsWith("borderRadius") ? "border-radius" : "border-width"
-        ] ||
-      (path.endsWith("borderWidth") &&
-        Number.parseFloat(String(value)) ===
-          Number.parseFloat(String(style["border-width"])))
-    );
-  }
-  if (
-    [
-      "structure.stateStyles.paddingTop",
-      "structure.stateStyles.paddingBottom",
-    ].includes(path)
-  ) {
-    const size =
-      route[0] === "size" && route.length === 2
-        ? route[1]
-        : route.length === 1 && route[0] === "default"
-          ? String(input.defaultSize)
-          : undefined;
-    if (!size) return false;
-    const block = record(record(input.sizes)[size]);
-    if (
-      ![block.minHeight, block.fontSize, block.lineHeight].every(
-        (token) => typeof token === "string" && token.startsWith("{"),
-      )
-    )
-      return undefined;
-    const css = (token: unknown) => tokenToCSSVar(token as TokenRef);
-    return (
-      value ===
-      `calc((${css(block.minHeight)} - ${css(block.fontSize)} * ${css(block.lineHeight)} - 2 * var(--catalog-button-border-width)) / 2)`
-    );
-  }
-  return undefined;
 }

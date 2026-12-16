@@ -256,6 +256,8 @@ export {
   CATALOG_TOKEN_VAR_PREFIX,
   catalogTokenVarName,
   withCatalogTokenVars,
+  controlPaddingCss,
+  isCenteredControlSize,
   s2ControlPaddingY,
   ofHeight,
   scaled,

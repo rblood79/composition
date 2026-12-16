@@ -1,4 +1,5 @@
 import { FILTER_BAR_RULE, FILTER_CHIP_RULE } from "../rule/filterBar";
+import { deriveTableCopies } from "../rule/ruleCopies";
 import {
   AVATAR_SIZE_PRESETS,
   AVATAR_GROUP_SIZES,
@@ -196,16 +197,6 @@ const FIELD_BUTTON_CORNER_VARIANTS = Object.fromEntries(
     { styles: { "border-radius": corner, "border-width": "0" } },
   ]),
 );
-/** ADR-297 Phase 3c — the field-button corners as the Button's state tree (value condition `fieldButton` —
- *  the DOM's `data-field-button`; the Canvas reads `containerVariants["field-button"]` of the same table). */
-const FIELD_BUTTON_CORNER_STATE = {
-  borderRadius: { fieldButton: { ...FIELD_BUTTON_KIND_CORNERS } },
-  borderWidth: {
-    fieldButton: Object.fromEntries(
-      Object.keys(FIELD_BUTTON_KIND_CORNERS).map((size) => [size, "0"]),
-    ),
-  },
-} as const;
 
 // Button and ToggleButton have one root box for CSS generation and Canvas typed definitions.
 // Keeping separate copies dropped fit-content in Canvas when the parent became a flex column.
@@ -330,6 +321,16 @@ const TOGGLE_NEGATIVE = toggleActive(
   "selection-negative",
   "selection-negative-hover",
 );
+/**
+ * A toggle's indicator part without the fill and the edge: those are the variants' paint (the part's
+ * `background` · `borderColor` are derived from it — `rule/ruleCopies.ts`), the rest is the part's own.
+ */
+const toggleBoxPart = <T extends object>(state: T) =>
+  Object.fromEntries(
+    Object.entries(state).filter(
+      ([key]) => key !== "background" && key !== "borderColor",
+    ),
+  ) as Omit<T, "background" | "borderColor">;
 const TOGGLE_LABEL = {
   ...toggleActive("neutral-content", "neutral-content-hover"),
   isDisabled: "{color.disabled-content}",
@@ -1028,9 +1029,6 @@ function buttonBoxValue<T extends string | number>(fill: T, outline: T) {
     default: fill,
     fillStyle: { outline },
     variant: { premium: fill, genai: fill },
-    fieldButton: Object.fromEntries(
-      Object.keys(FIELD_BUTTON_KIND_CORNERS).map((size) => [size, fill]),
-    ),
   };
 }
 const BUTTON_BORDER_WIDTH = buttonBoxValue("0px", "2px");
@@ -1106,16 +1104,6 @@ const BUTTON_SIZES = {
     iconGap: TEXT_TO_VISUAL,
   },
 } as const;
-// CSS and the typed definition use the same border tree to preserve the control height.
-const BUTTON_PADDING_BLOCK = (() => {
-  const sizes = Object.fromEntries(
-    Object.entries(BUTTON_SIZES).map(([name, size]) => [
-      name,
-      `calc((${tokenToCSSVar(size.minHeight)} - ${tokenToCSSVar(size.fontSize)} * ${tokenToCSSVar(size.lineHeight)} - 2 * var(--catalog-button-border-width)) / 2)`,
-    ]),
-  );
-  return { default: sizes.M, size: sizes };
-})();
 
 const ACTION_CONTROL_SIZES = {
   XS: {
@@ -3530,7 +3518,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       element: "button",
       containerStyles: BUTTON_INLINE_ROOT_BOX,
       stateStyles: {
-        ...FIELD_BUTTON_CORNER_STATE,
+        // (S2 `Picker.tsx` `inputButton` — `borderStyle.forcedColors: 'solid'`: a picker's trigger has
+        //  no border but its fill, which forced colors take away; there it draws its edge. The padding
+        //  keeps reading the fill's width — the edge is forced colors' only.)
+        borderWidth: {
+          ...BUTTON_BORDER_WIDTH,
+          forcedColors: { isPicker: "2px" },
+        },
         // (A pressed Button sinks: the inset shadow — the last branch, so it wins over a picker's ring
         //  as the sheet's `[data-pressed]` rule did. 2e-2: it was `Button.css`.)
         boxShadow: {
@@ -3547,19 +3541,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         // (The border's width is the paint's; a Button draws it solid — 2e-2: it was `Button.css`.)
         borderStyle: "solid",
-        // (S2 `Picker.tsx` `inputButton` — `borderStyle.forcedColors: 'solid'`: a picker's trigger has
-        //  no border but its fill, which forced colors take away; there it draws its edge. The padding
-        //  keeps reading the fill's width — the edge is forced colors' only.)
-        borderWidth: {
-          ...BUTTON_BORDER_WIDTH,
-          forcedColors: { isPicker: "2px" },
-        },
-        "--catalog-button-border-width": BUTTON_BORDER_WIDTH,
         forcedColorAdjust: BUTTON_FORCED_COLOR_ADJUST,
         // (S2 `Button.tsx` `outlineColor.forcedColors` — the focus ring in forced colors.)
         outlineColor: { forcedColors: "Highlight" },
-        paddingTop: BUTTON_PADDING_BLOCK,
-        paddingBottom: BUTTON_PADDING_BLOCK,
         ...FOCUS_RING_STATE,
         ...BUTTON_DISABLED_STATE,
         outline: {
@@ -4342,8 +4326,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   selected < invalid < disabled < pressed < selected·pressed < invalid·pressed). RAC 는 상태를 CheckboxButton
     //   (`label`) 에 싣는다. 선택 색은 root 의 `--selected-color` (emphasized 가 정한다 — 수동 sheet).
     partStateStyles: {
-      "& .react-aria-CheckboxButton%": { color: TOGGLE_LABEL },
-      "& .react-aria-CheckboxButton% .checkbox": CHECKBOX_BOX_STATE,
+      "& .react-aria-CheckboxButton% .checkbox":
+        toggleBoxPart(CHECKBOX_BOX_STATE),
       "& .react-aria-CheckboxButton% .checkbox svg": {
         strokeDashoffset: { isSelected: 44, isIndeterminate: 44 },
         visibility: {
@@ -11778,8 +11762,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     contrastFace: "container",
     // ADR-297 Phase 3g — the ring's states (옛 수동 `Radio.css`); 선택 고리 두께는 위 size 선택자.
     partStateStyles: {
-      "& .react-aria-RadioButton%": { color: TOGGLE_LABEL },
-      "& .react-aria-RadioButton% .indicator": RADIO_RING_STATE,
+      "& .react-aria-RadioButton% .indicator": toggleBoxPart(RADIO_RING_STATE),
     },
     defaultVariant: "default",
     defaultSize: "M",
@@ -13453,8 +13436,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     contrastFace: "container",
     // ADR-297 Phase 3g — the track's and thumb's states (옛 수동 `Switch.css`); 선택 thumb 자리는 위 size 선택자.
     partStateStyles: {
-      "& .react-aria-SwitchButton%": { color: TOGGLE_LABEL },
-      "& .react-aria-SwitchButton% .indicator": SWITCH_TRACK_STATE,
+      "& .react-aria-SwitchButton% .indicator":
+        toggleBoxPart(SWITCH_TRACK_STATE),
       "& .react-aria-SwitchButton% .indicator::before": SWITCH_THUMB_STATE,
     },
     defaultVariant: "default",
@@ -17784,3 +17767,6 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
 
 // ADR-295 Phase 3c-3: the size blocks' relative forms (`ofHeight` · `em`) → numbers in the installed maps.
 defineRuleLengthForms(COMPONENT_RULES_TABLE, (ref) => resolveToken(ref));
+// ADR-348 — the copies of a value another value already says (toggle part paint · button border · field button
+//   corner · centring padding): built here from their sources, not written in the rules above.
+deriveTableCopies(COMPONENT_RULES_TABLE);

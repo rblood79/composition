@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
+import { storedRuleOf } from "../authoring";
 import { validateDesignSystem } from "../validate";
 import type { ConditionalValue } from "../../rule/conditionTree";
+import type { ComponentRule } from "../../../types/catalog-style.types";
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -11,7 +13,7 @@ function issues(
   options: { type?: string; selector?: string } = {},
 ) {
   const type = options.type ?? "Button";
-  const rule = copy(SPECTRUM2_DESIGN_SYSTEM.table[type]!);
+  const rule = storedRuleOf(type) as ReturnType<typeof copy<ComponentRule>>;
   if (options.selector) {
     rule.partStateStyles = {
       ...rule.partStateStyles,
@@ -39,7 +41,6 @@ describe("ADR-345 state trees require a consumer for their property and branch",
     ["borderRadius", { isDisabled: 0 }],
     ["borderRadius", { default: 0 }],
     ["opacity", { isSelected: 0.5 }],
-    ["paddingTop", { isDisabled: "20px" }],
     ["outline", { isSelected: "2px solid var(--focus-ring)" }],
     ["boxShadow", { isCurrent: "{shadow.md}" }],
   ])("refuses a root %s branch the Canvas does not evaluate", (key, tree) => {
@@ -93,32 +94,58 @@ describe("ADR-345 state trees require a consumer for their property and branch",
     );
   });
 
-  it.each(["part", "paint", "missing"])(
-    "rejects a one-sided toggle track edit (%s)",
-    (side) => {
-      const rule = copy(SPECTRUM2_DESIGN_SYSTEM.table.Switch!);
-      const track =
-        rule.partStateStyles!["& .react-aria-SwitchButton% .indicator"]!;
-      if (side === "missing")
-        delete (track as Record<string, unknown>).background;
-      else if (side === "part")
-        (track.background as Record<string, unknown>).default =
-          "{color.negative}";
-      else
-        (
-          rule.variants.default!.paint!.backgroundColor as Record<
-            string,
-            unknown
-          >
-        ).default = "{color.negative}";
+  it("rejects a toggle whose variants paint the track differently (the part is derived from them)", () => {
+    const rule = storedRuleOf("Switch");
+    (
+      rule.variants.default.paint.backgroundColor as Record<string, unknown>
+    ).default = "{color.negative}";
+    expect(
+      validateDesignSystem({
+        id: "track-probe",
+        name: "Track probe",
+        tokens: SPECTRUM2_DESIGN_SYSTEM.tokens,
+        rules: { Switch: rule },
+      }),
+    ).toContainEqual(
+      expect.objectContaining({
+        check: "V3",
+        path: "rules.Switch.variants.emphasized.paint.backgroundColor",
+      }),
+    );
+  });
+
+  it.each([
+    [
+      "Switch",
+      "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+    ],
+    [
+      "Checkbox",
+      "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+    ],
+    ["Radio", "partStateStyles.& .react-aria-RadioButton%.color"],
+  ])(
+    "refuses a stored %s part paint — the table derives it, the message names the key",
+    (type, key) => {
+      const rule = storedRuleOf(type);
+      const [selector, property] = [
+        key.slice("partStateStyles.".length, key.lastIndexOf(".")),
+        key.slice(key.lastIndexOf(".") + 1),
+      ];
+      rule.partStateStyles[selector] = {
+        ...rule.partStateStyles[selector],
+        [property]: "{color.negative}",
+      };
       expect(
         validateDesignSystem({
-          id: "track-probe",
-          name: "Track probe",
+          id: "part-copy",
+          name: "Part copy",
           tokens: SPECTRUM2_DESIGN_SYSTEM.tokens,
-          rules: { Switch: rule },
+          rules: { [type]: rule },
         }),
-      ).toContainEqual(expect.objectContaining({ check: "V3" }));
+      ).toContainEqual(
+        expect.objectContaining({ check: "V7", path: `rules.${type}.${key}` }),
+      );
     },
   );
 
@@ -133,13 +160,10 @@ describe("ADR-345 state trees require a consumer for their property and branch",
   });
 
   it.each(["Checkbox", "Radio", "Switch"])(
-    "allows %s track values when both consumers' trees change together",
+    "allows %s track values written once, in the variants",
     (type) => {
-      const rule = copy(SPECTRUM2_DESIGN_SYSTEM.table[type]!);
-      const selector = `& .react-aria-${type}Button% ${type === "Checkbox" ? ".checkbox" : ".indicator"}`;
-      (rule.partStateStyles![selector] as Record<string, unknown>).background =
-        "{color.base}";
-      for (const variant of Object.values(rule.variants))
+      const rule = storedRuleOf(type);
+      for (const variant of Object.values<any>(rule.variants))
         (variant.paint as Record<string, unknown>).backgroundColor =
           "{color.base}";
       expect(
@@ -153,11 +177,35 @@ describe("ADR-345 state trees require a consumer for their property and branch",
     },
   );
 
-  it("rejects a Button padding expression that no longer matches its size metrics", () => {
-    expect(issues("paddingTop", { default: "100px" })).toContainEqual(
-      expect.objectContaining({ check: "V3" }),
-    );
-  });
+  it.each([
+    "borderRadius.fieldButton",
+    "borderWidth.fieldButton",
+    "--catalog-button-border-width",
+    "paddingTop",
+    "paddingBottom",
+  ])(
+    "refuses a stored Button %s — the table derives it, the message names the key",
+    (key) => {
+      const rule = storedRuleOf("Button");
+      const [head, ...rest] = key.split(".");
+      const state = rule.structure.stateStyles;
+      if (rest.length === 0) state[head!] = { default: "100px" };
+      else state[head!] = { ...state[head!], [rest[0]!]: { M: "0px" } };
+      expect(
+        validateDesignSystem({
+          id: "button-copy",
+          name: "Button copy",
+          tokens: SPECTRUM2_DESIGN_SYSTEM.tokens,
+          rules: { Button: rule },
+        }),
+      ).toContainEqual(
+        expect.objectContaining({
+          check: "V7",
+          path: `rules.Button.structure.stateStyles.${key}`,
+        }),
+      );
+    },
+  );
 
   it("continues accepting changed values that the Canvas really reads", () => {
     expect(issues("opacity", { isDisabled: 0.5 }, { type: "Card" })).toEqual(

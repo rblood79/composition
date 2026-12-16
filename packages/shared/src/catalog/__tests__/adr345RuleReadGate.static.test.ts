@@ -172,8 +172,9 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "packages/shared/src/catalog/runtime/designSystemCss.dom.ts": 1,
       "apps/builder/src/builder/catalogRuntime/designSystem.ts": 1,
       "apps/builder/src/builder/catalogRuntime/storedDesignSystemOps.ts": 1,
-      // (the table's own module — its entries refer to each other)
-      "packages/shared/src/catalog/generated/componentRulesTable.ts": 19,
+      // (the table's own module — its entries refer to each other, and ADR-348's derivation of the copies
+      //   runs over it once its lengths are defined)
+      "packages/shared/src/catalog/generated/componentRulesTable.ts": 20,
     });
   });
 
@@ -289,7 +290,8 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       // (2b — §3.1 the centring judged on the rule's own block, stated on a set's sizes (`center` ·
       //   `explicit`), checked in the candidate's tokens — the same function, never a second formula)
       "packages/shared/src/catalog/designSystem/cssInputs.ts": 1,
-      "packages/shared/src/catalog/designSystem/hydrate.ts": 3,
+      // (the stated control padding — the default size's choice first, ADR-348 — reads the same function)
+      "packages/shared/src/catalog/designSystem/hydrate.ts": 4,
       "packages/shared/src/catalog/designSystem/validate.ts": 1,
       "packages/shared/src/catalog/document/codeCatalogLibrary.ts": 2,
       "packages/shared/src/catalog/resolvers/resolveCatalogRuleCanvasBox.ts": 2,

@@ -8,7 +8,46 @@
  * the rule keeps the desktop result as its number paddingY (checked against this at generation).
  */
 import type { TokenRef } from "../../types/token.types";
+import { tokenToCSSVar } from "../../tokens/tokenResolver";
 import { resolveBorderWidthPx, resolveToken } from "./tokenResolver";
+
+type ControlSizeInput = {
+  minHeight?: unknown;
+  fontSize?: unknown;
+  lineHeight?: unknown;
+  paddingY?: unknown;
+  controlPaddingY?: unknown;
+};
+
+/**
+ * Whether a size block centres its line in the control height (the structure, not the number — no token
+ * is read): the S2 height token as the minimum, token font size and line height, and a stated `center`
+ * (`controlPaddingY`) or an inferred one (a number `paddingY`). ADR-348 — the default table's and a
+ * replaced rule's state padding (`structure.stateStyles.paddingTop` · `paddingBottom`) is derived for the
+ * sizes that do.
+ */
+export function isCenteredControlSize(size: ControlSizeInput): boolean {
+  return (
+    size.controlPaddingY !== "explicit" &&
+    typeof size.minHeight === "string" &&
+    /^\{size\.height\.[A-Z]+\}$/.test(size.minHeight) &&
+    (size.controlPaddingY === "center" || typeof size.paddingY === "number") &&
+    typeof size.fontSize === "string" &&
+    typeof size.lineHeight === "string"
+  );
+}
+
+/**
+ * The centring formula as CSS, over the size's own height · font size · line height tokens and the
+ * border's CSS value — one place for the generated size block (`controlPaddingBlock`) and for the derived
+ * state padding (`ruleCopies.ts`); `s2ControlPaddingY` is the same value as a number for the Canvas.
+ */
+export function controlPaddingCss(
+  size: { minHeight?: unknown; fontSize?: unknown; lineHeight?: unknown },
+  borderCss: string,
+): string {
+  return `calc((${tokenToCSSVar(size.minHeight as TokenRef)} - ${tokenToCSSVar(size.fontSize as TokenRef)} * ${tokenToCSSVar(size.lineHeight as TokenRef)} - 2 * ${borderCss}) / 2)`;
+}
 
 export function s2ControlPaddingY(
   size: {
@@ -26,15 +65,7 @@ export function s2ControlPaddingY(
    */
   resolve: (ref: TokenRef) => unknown = resolveToken,
 ): number | undefined {
-  if (size.controlPaddingY === "explicit") return undefined;
-  if (
-    typeof size.minHeight !== "string" ||
-    !/^\{size\.height\.[A-Z]+\}$/.test(size.minHeight) ||
-    (size.controlPaddingY !== "center" && typeof size.paddingY !== "number") ||
-    typeof size.fontSize !== "string" ||
-    typeof size.lineHeight !== "string"
-  )
-    return undefined;
+  if (!isCenteredControlSize(size)) return undefined;
   const height = resolve(size.minHeight as TokenRef);
   const line = resolve(size.lineHeight as TokenRef);
   if (typeof height !== "number" || typeof line !== "number") return undefined;

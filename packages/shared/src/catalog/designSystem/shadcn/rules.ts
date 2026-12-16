@@ -53,30 +53,14 @@ function writeControlSizes(rule: Rule, slots: { iconGap?: boolean }): void {
   }
 }
 
-/** The state block's one-line centring formula, over the set's own font step per size. */
-function buttonPaddingBlock(): Record<string, unknown> {
-  const sizes = Object.fromEntries(
-    STEPS.map((step) => {
-      const font = SHADCN_BUTTON_SIZES[step].font;
-      return [
-        step,
-        `calc((var(--catalog-token-size-height-${step}) - var(--text-${font}) * var(--text-${font}--line-height) - 2 * var(--catalog-button-border-width)) / 2)`,
-      ];
-    }),
-  );
-  return { default: sizes.M, size: sizes };
-}
-
 const BUTTON = derive("Button", (rule) => {
   writeControlSizes(rule, { iconGap: true });
   const state = rule.structure.stateStyles as Rule;
-  state.paddingTop = buttonPaddingBlock();
-  state.paddingBottom = buttonPaddingBlock();
   // Vega's outline button is a 1px edge (`border border-border`); a fill's edge is transparent
   const outline = (tree: Rule) => {
     tree.fillStyle = { outline: "1px" };
   };
-  outline(state["--catalog-button-border-width"]);
+  // (the border variable the padding reads is derived from this tree — `rule/ruleCopies.ts`)
   outline(state.borderWidth);
 });
 

@@ -14,7 +14,11 @@ export {
   catalogTokenVarName,
   withCatalogTokenVars,
 } from "./CSSGenerator";
-export { s2ControlPaddingY } from "./utils/controlPadding";
+export {
+  controlPaddingCss,
+  isCenteredControlSize,
+  s2ControlPaddingY,
+} from "./utils/controlPadding";
 export {
   ofHeight,
   scaled,

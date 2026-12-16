@@ -3,6 +3,7 @@ import { replacementRefusal } from "../replacement";
 import { catalogSharedRootOwner } from "../sharedRoot";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
 import { validateDesignSystem, type DesignSystemRejection } from "../validate";
+import { storedRuleOf } from "../authoring";
 
 // ADR-345 §4 (Phase 2 · 2a) — the validator's generator-free checks (V1–V4 · V6–V11). The oracle for the
 // allowlist is the default table itself: every rule a set may replace passes as its own replacement.
@@ -36,7 +37,7 @@ describe("ADR-345 validateDesignSystem", () => {
   it("accepts every replaceable default rule as its own replacement (the allowlist oracle)", () => {
     expect(replaceable.length).toBeGreaterThan(40);
     const rules = Object.fromEntries(
-      replaceable.map((type) => [type, json(table[type])]),
+      replaceable.map((type) => [type, storedRuleOf(type)]),
     );
     expect(checks(validateDesignSystem(definition(rules)))).toEqual([]);
   });
@@ -70,8 +71,8 @@ describe("ADR-345 validateDesignSystem", () => {
       validateDesignSystem(
         definition({
           Nope: {},
-          Gantt: json(table.Gantt),
-          Select: json(table.Select),
+          Gantt: storedRuleOf("Gantt"),
+          Select: storedRuleOf("Select"),
         }),
       ),
     );
@@ -83,7 +84,7 @@ describe("ADR-345 validateDesignSystem", () => {
   });
 
   const type = replaceable[0]!;
-  const rule = () => json(table[type]) as Record<string, unknown>;
+  const rule = () => storedRuleOf(type) as Record<string, unknown>;
 
   it("V6 — D1 · D2 stay the same (element · default size · option values)", () => {
     const changed = rule();
@@ -140,7 +141,7 @@ describe("ADR-345 validateDesignSystem — V3 conditions", () => {
   })!;
 
   it(`refuses an inner variant · isCatalogNode · touch in ${withPaint}'s paint`, () => {
-    const changed = json(table[withPaint]) as Record<string, any>;
+    const changed = storedRuleOf(withPaint) as Record<string, any>;
     const [name, variant] = Object.entries(changed.variants)[0] as [
       string,
       any,
@@ -163,7 +164,7 @@ describe("ADR-345 validateDesignSystem — V3 conditions", () => {
   });
 
   it("refuses a key that is no condition", () => {
-    const changed = json(table[withPaint]) as Record<string, any>;
+    const changed = storedRuleOf(withPaint) as Record<string, any>;
     const variant = Object.values(changed.variants)[0] as any;
     variant.paint.backgroundColor = {
       default: "{color.accent}",
@@ -189,7 +190,7 @@ describe("ADR-345 validateDesignSystem — V10 lengths", () => {
   })!;
 
   it(`accepts ofHeight in ${sized}'s size block and refuses it elsewhere · malformed`, () => {
-    const changed = json(table[sized]) as Record<string, any>;
+    const changed = storedRuleOf(sized) as Record<string, any>;
     const [sizeName, block] = Object.entries(changed.sizes).find(
       ([, b]: [string, any]) => heightToken(b),
     ) as [string, any];

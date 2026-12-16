@@ -10,6 +10,7 @@
  * The same judgement serves the gates: the default set's own replaceable rules pass every check here
  * (`adr345Validate.test.ts`), and V1 · V3 · V9 read the functions the static gates read.
  */
+import { ruleCopyKeys, toggleVariantPaintIssues } from "../rule/ruleCopies";
 import {
   borderWidth,
   lightColors,
@@ -957,6 +958,19 @@ export function validateDesignSystem(
           message: `shares its DOM root with ${member} — replace both`,
         });
     checkD1D2(type, rule, base, out);
+    // (ADR-348 — a value the table derives from another is never written: the key to delete is named)
+    for (const copy of ruleCopyKeys(type, rule))
+      out.push({
+        check: "V7",
+        path: `${at}.${copy.path}`,
+        message: `derived from ${copy.source} — delete this key, the table builds it`,
+      });
+    for (const issue of toggleVariantPaintIssues(type, rule))
+      out.push({
+        check: "V3",
+        path: `${at}.${issue.path}`,
+        message: `the toggle's part ${issue.property} is derived from its variants — every variant paints the same`,
+      });
     const before = out.length;
     walkRule(type, rule, base, "", at, out);
     checkForeground(type, rule, out);

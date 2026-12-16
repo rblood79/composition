@@ -22,7 +22,7 @@ import {
   tokenToCSSLength,
   borderWidthToCSS,
 } from "./utils/tokenResolver";
-import { s2ControlPaddingY } from "./utils/controlPadding";
+import { controlPaddingCss, s2ControlPaddingY } from "./utils/controlPadding";
 import {
   lengthPinVar,
   ruleLengthCss,
@@ -861,7 +861,7 @@ function controlPaddingBlock(size: SizeSpec): string | undefined {
     throw new Error(
       `ADR-295 control padding drift: ${size.minHeight} paddingY ${size.paddingY} ≠ ${desktop} (height − line − border×2) / 2`,
     );
-  return `calc((${tokenToCSSVar(size.minHeight as TokenRef)} - ${tokenToCSSVar(size.fontSize as TokenRef)} * ${tokenToCSSVar(size.lineHeight as TokenRef)} - 2 * ${borderWidthToCSS(size.borderWidth)}) / 2)`;
+  return controlPaddingCss(size, borderWidthToCSS(size.borderWidth));
 }
 
 function generateSizeStyles(

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hydrateDesignSystem } from "../hydrate";
 import { buildDesignSystemLibrary } from "../library";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
+import { storedRuleOf } from "../authoring";
 
 // ADR-345 Phase 2 (2f · G2 row 2) — a replaced Button's stated vertical padding (a length, 0 included)
 // builds its library: the Button's box conditions carry the stated length, not a key with no value
@@ -10,7 +11,7 @@ const json = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const base = SPECTRUM2_DESIGN_SYSTEM;
 
 const buttonWith = (paddingY: unknown) => {
-  const rule = json(base.table.Button) as Record<string, any>;
+  const rule = storedRuleOf("Button") as Record<string, any>;
   rule.sizes.M.paddingY = paddingY;
   const result = hydrateDesignSystem({
     id: `stated-${String(paddingY)}`,

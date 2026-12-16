@@ -21,6 +21,7 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
+import { deriveRuleCopies } from "../rule/ruleCopies";
 import { designSystemKey } from "./active";
 import { defaultPairKeys, pairKey, ruleContrastPairs } from "./contrastPairs";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
@@ -183,8 +184,11 @@ export function hydrateDesignSystem(
   >;
   // (the getters read the installed maps — the active set's tokens after the theme install)
   defineRuleLengthForms(replaced, (ref: TokenRef) => resolveToken(ref));
-  for (const [type, rule] of Object.entries(replaced))
+  for (const [type, rule] of Object.entries(replaced)) {
     stateControlPadding(type, rule.sizes, rule.defaultSize);
+    // (ADR-348 — the values another value says, built where the table is: both consumers read them)
+    deriveRuleCopies(type, rule as Record<string, unknown>);
+  }
   const table = Object.freeze({
     ...SPECTRUM2_DESIGN_SYSTEM.table,
     ...replaced,

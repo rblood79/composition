@@ -8,12 +8,8 @@
  */
 import type { ComponentRule } from "../../types/catalog-style.types";
 import { CATALOG_SHADOW_CONDITION_INPUTS } from "../runtime/rulePaint";
-import {
-  atStateRoute,
-  stateDerivedValueMatches,
-  stateMirrorIssues,
-  stateValueIsConsumed,
-} from "./stateConsumers";
+import { atStateRoute, stateValueIsConsumed } from "./stateConsumers";
+import { stripRuleCopies } from "../rule/ruleCopies";
 import {
   conditionTreeKeys,
   isConditionNode,
@@ -218,27 +214,11 @@ function stateConsumerIssues(
       const value = atStateRoute(tree, route);
       const before = atStateRoute(base, route);
       if (!actual.has(key)) {
-        // Explicit per-size padding needs no redundant centring state block.
-        if (
-          ["Button", "LinkButton"].includes(type) &&
-          /^structure\.stateStyles\.padding(Top|Bottom)$/.test(path)
-        )
-          return false;
-        const derived = stateDerivedValueMatches(
-          type,
-          path,
-          route,
-          value,
-          rule,
-        );
-        if (derived !== undefined) return !derived;
         return (
           !supportedShadowRoute(route) &&
           !stateValueIsConsumed(type, path, route, rule, true)
         );
       }
-      const derived = stateDerivedValueMatches(type, path, route, value, rule);
-      if (derived !== undefined) return !derived;
       if (existing.has(key) && JSON.stringify(value) === JSON.stringify(before))
         return false;
       return (
@@ -272,12 +252,9 @@ export function ruleConditionIssues(
   defaultRule?: ConditionTreesRule,
 ): RuleConditionIssue[] {
   const issues: RuleConditionIssue[] = [];
-  for (const path of stateMirrorIssues(type, rule))
-    issues.push({
-      path,
-      condition: "shared paint",
-      reason: "toggle part paint must equal every variant's Canvas paint",
-    });
+  // (ADR-348 — the trees are judged without the values the table derives: they are no author's key)
+  rule = stripRuleCopies(type, rule);
+  defaultRule = defaultRule && stripRuleCopies(type, defaultRule);
   const defaultTrees = new Map(
     defaultRule
       ? conditionTrees(defaultRule).map(([path, tree]) => [path, tree])

@@ -13,6 +13,7 @@ import { hydrateDesignSystem } from "../hydrate";
 import { manualSheetPaintedNames } from "../manualScope";
 import { replacementRefusal } from "../replacement";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
+import { storedRuleOf } from "../authoring";
 
 // ADR-345 Phase 2 · 2e-2 — the types whose manual sheet declarations are gone (user decision 1): a set may
 // replace them, and its bundle paints them from the set's rule alone (no manual rule names them).
@@ -69,8 +70,8 @@ describe("ADR-345 2e-2 — freed types", () => {
     const rules: Record<string, ProbeRule> = {};
     const changed: Array<{ type: string; value: number }> = [];
     for (const type of WITH_PARTNERS) {
-      const rule = json(table[type]);
-      const size = Object.values(rule.sizes ?? {}).find(
+      const rule = storedRuleOf(type);
+      const size = Object.values<any>(rule.sizes ?? {}).find(
         (block) => typeof block.fontWeight === "number",
       );
       if (size && FREED.includes(type as (typeof FREED)[number])) {
@@ -116,11 +117,11 @@ describe("ADR-345 2e-2 — freed types", () => {
       expect(painted.has(type), type).toBe(false);
   });
   it("the Canvas follows the set — a ButtonGroup's gap and an ActionButton badge's corner come from the active rule", () => {
-    const group = json(table.ButtonGroup) as ProbeRule & {
+    const group = storedRuleOf("ButtonGroup") as ProbeRule & {
       sizes: Record<string, { gap?: number }>;
     };
     group.sizes.M!.gap = 33;
-    const action = json(table.ActionButton) as unknown as {
+    const action = storedRuleOf("ActionButton") as unknown as {
       structure: {
         composition: {
           sizeSelectors: Record<string, Record<string, Record<string, string>>>;
@@ -151,11 +152,11 @@ describe("ADR-345 2e-2 — freed types", () => {
   });
   it("the Canvas follows the set — a group's item row height and a Switch's text size come from the active rule", () => {
     type Sized = { sizes: Record<string, Record<string, unknown>> };
-    const radio = json(table.Radio) as unknown as Sized;
+    const radio = storedRuleOf("Radio") as unknown as Sized;
     (radio.sizes.M!.indicator as { boxSize: unknown }).boxSize = 41;
-    const checkbox = json(table.Checkbox) as unknown as Sized;
+    const checkbox = storedRuleOf("Checkbox") as unknown as Sized;
     (checkbox.sizes.M!.indicator as { boxSize: unknown }).boxSize = 43;
-    const toggle = json(table.Switch) as unknown as Sized;
+    const toggle = storedRuleOf("Switch") as unknown as Sized;
     toggle.sizes.M!.fontSize = "{typography.text-lg}";
     const result = hydrateDesignSystem({
       id: "toggle-follow-probe",
@@ -182,8 +183,8 @@ describe("ADR-345 2e-2 — freed types", () => {
     const rootSelectors = (rule: unknown) =>
       (rule as { structure: { composition: { rootSelectors: Selectors } } })
         .structure.composition.rootSelectors;
-    const tab = json(table.Tab);
-    const list = json(table.TabList);
+    const tab = storedRuleOf("Tab");
+    const list = storedRuleOf("TabList");
     rootSelectors(list)[
       '&[data-orientation="horizontal"] .react-aria-Tab .react-aria-SelectionIndicator'
     ]!.styles.height = "5px";

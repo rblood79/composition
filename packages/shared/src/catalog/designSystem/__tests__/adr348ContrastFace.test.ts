@@ -15,6 +15,7 @@ import { hydrateDesignSystem } from "../hydrate";
 import { SHADCN_DESIGN_SYSTEM } from "../shadcn";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
 import { validateDesignSystem } from "../validate";
+import { storedRuleOf } from "../authoring";
 
 // ADR-348 Phase 1 · G1 — where a rule's glyph color stands is the rule's own data (`contrastFace`), so
 // the V5 pairs of Checkbox · Radio · Switch · StatusLight (a label beside its face) are judged against
@@ -36,9 +37,9 @@ const NONE = [
   "Separator",
 ];
 
-/** `rule` with every glyph-color leaf equal to one of `from` replaced by `to` (variants · part state). */
-function relabel(rule: any, from: string[], to: string): any {
-  const copy = json(rule);
+/** `type`'s stored rule with every glyph-color leaf equal to one of `from` replaced by `to` (the variants' paint — the part state is derived from it). */
+function relabel(type: string, from: string[], to: string): any {
+  const copy = storedRuleOf(type);
   const swap = (value: unknown): unknown => {
     if (typeof value === "string") return from.includes(value) ? to : value;
     if (Array.isArray(value)) return value.map(swap);
@@ -50,14 +51,6 @@ function relabel(rule: any, from: string[], to: string): any {
   };
   for (const spec of Object.values<any>(copy.variants))
     if (spec.paint?.color) spec.paint.color = swap(spec.paint.color);
-  for (const [selector, state] of Object.entries<any>(
-    copy.partStateStyles ?? {},
-  ))
-    if (
-      /CheckboxButton%$|RadioButton%$|SwitchButton%$/.test(selector) &&
-      state.color
-    )
-      state.color = swap(state.color);
   return copy;
 }
 
@@ -97,7 +90,7 @@ describe("ADR-348 the declaration", () => {
       ["LinkButton", "none"],
       ["LinkButton", "container"],
     ] as const) {
-      const rule = json(table[type]);
+      const rule = storedRuleOf(type);
       rule.contrastFace = face;
       expect(
         checks(
@@ -112,7 +105,7 @@ describe("ADR-348 the declaration", () => {
       ).toContain(`V6 rules.${type}.contrastFace`);
     }
     // (leaving it out is a move too)
-    const rule = json(table.Checkbox);
+    const rule = storedRuleOf("Checkbox");
     delete rule.contrastFace;
     expect(
       checks(
@@ -179,7 +172,7 @@ describe("ADR-348 the pairs", () => {
 describe("ADR-348 the refuted inputs (before: all three passed hydrate with no contrast issue)", () => {
   it("a label color that reads under 4.5 on every layer is refused", async () => {
     const result = set({
-      Checkbox: relabel(table.Checkbox, NEUTRAL, "{color.neutral-subtle}"),
+      Checkbox: relabel("Checkbox", NEUTRAL, "{color.neutral-subtle}"),
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -194,7 +187,7 @@ describe("ADR-348 the refuted inputs (before: all three passed hydrate with no c
 
   it("a label color that is no token is refused when the set is read", () => {
     for (const value of ["transparent", "gray", "currentColor"]) {
-      const rule = relabel(table.Checkbox, NEUTRAL, value);
+      const rule = relabel("Checkbox", NEUTRAL, value);
       const found = validateDesignSystem({
         id: "nontoken",
         name: "N",
@@ -212,7 +205,7 @@ describe("ADR-348 the refuted inputs (before: all three passed hydrate with no c
   });
 
   it("the contrast of a glyph on its own face is still judged (control: LinkButton)", async () => {
-    const rule = json(table.LinkButton);
+    const rule = storedRuleOf("LinkButton");
     rule.variants.accent.paint.color = "{color.layer-1}";
     rule.variants.accent.paint.backgroundColor = "{color.layer-2}";
     const result = set({ LinkButton: rule });

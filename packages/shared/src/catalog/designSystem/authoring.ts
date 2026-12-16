@@ -2,12 +2,13 @@
  * ADR-345 Phase 3 — authoring helpers for a stored-form design system set (the skill
  * `.claude/skills/design-system/SKILL.md` names them; the shadcn set and the skill's sample use them).
  *
- * A replaced rule is a copy of the default set's rule with the slots a set changes written over it. A copy
+ * A replaced rule is a copy of the default set's rule (without the values the table derives — `rule/ruleCopies.ts`) with the slots a set changes written over it. A copy
  * through JSON freezes the default rule's relative lengths (`ofHeight` · `em` · `centerPadding` getters)
  * into px — `derive` refuses a copy that still has one outside the slots the edit rewrote. Paint (the
  * colour roles) stays the default's: a set changes values and shapes, not the role derivation.
  */
 import { isFilledSizeKey } from "@composition/rendering";
+import { stripRuleCopies } from "../rule/ruleCopies";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { StoredComponentRule } from "./types";
 
@@ -48,7 +49,10 @@ export function derive(
   type: string,
   edit: (rule: Rule) => void,
 ): StoredComponentRule {
-  const rule = JSON.parse(JSON.stringify(TABLE[type])) as Rule;
+  // (the authoring form: the copies the table derives are not part of what a set writes — ADR-348)
+  const rule = JSON.parse(
+    JSON.stringify(stripRuleCopies(type, TABLE[type])),
+  ) as Rule;
   edit(rule);
   const stale = unpatchedLengthForms(type, rule);
   if (stale.length > 0)
@@ -57,3 +61,7 @@ export function derive(
     );
   return rule;
 }
+
+/** `type`'s default rule as a stored-form copy without the values the table derives (ADR-348) — no edit. */
+export const storedRuleOf = (type: string): Rule =>
+  JSON.parse(JSON.stringify(stripRuleCopies(type, TABLE[type]))) as Rule;

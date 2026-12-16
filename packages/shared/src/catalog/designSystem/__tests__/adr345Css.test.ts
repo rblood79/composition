@@ -22,6 +22,7 @@ import { hydrateDesignSystem } from "../hydrate";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
 import type { ActiveDesignSystem } from "../types";
 import { validateDesignSystem } from "../validate";
+import { storedRuleOf } from "../authoring";
 
 // ADR-345 Phase 2 · 2b — a set's components bundle CSS (order from `index.css`, sheets from the set's
 // table), the stated control padding (§3.1) and the declared sizes (§4.2). Every check reads the
@@ -137,7 +138,7 @@ describe("ADR-345 components bundle CSS", () => {
   });
 
   it("writes a replaced rule's declared 0 and keeps the default set's skip", () => {
-    const rule = json(table.DateField);
+    const rule = storedRuleOf("DateField");
     rule.sizes.S.gap = 0;
     const set = hydrate({ DateField: rule });
     const s = block(
@@ -155,7 +156,7 @@ describe("ADR-345 components bundle CSS", () => {
 
 describe("ADR-345 stated control padding (§3.1)", () => {
   it('centres "center" in the set\'s tokens and writes a stated length as it is', () => {
-    const rule = json(table.LinkButton);
+    const rule = storedRuleOf("LinkButton");
     rule.sizes.M.paddingY = "center";
     rule.sizes.L.paddingY = 3;
     const set = hydrate({ LinkButton: rule });
@@ -171,7 +172,7 @@ describe("ADR-345 stated control padding (§3.1)", () => {
   });
 
   it("the Canvas box reads the stated choice — a stated length is not centred again", () => {
-    const rule = json(table.LinkButton);
+    const rule = storedRuleOf("LinkButton");
     rule.sizes.M.paddingY = "center";
     rule.sizes.L.paddingY = 3;
     const set = hydrate({ LinkButton: rule }, (t) => {
@@ -205,7 +206,7 @@ describe("ADR-345 stated control padding (§3.1)", () => {
       }
       return padding;
     };
-    const set = hydrate({ LinkButton: json(table.LinkButton) });
+    const set = hydrate({ LinkButton: storedRuleOf("LinkButton") });
     const sheet = designSystemGeneratedSheets(set).get("LinkButton")!;
     for (const size of ["S", "M", "L", "XL"]) {
       const selector = `.react-aria-LinkButton[data-size="${size}"]`;
@@ -224,10 +225,10 @@ describe("ADR-345 stated control padding (§3.1)", () => {
       string,
       any
     >;
-    const off = json(table.LinkButton);
+    const off = storedRuleOf("LinkButton");
     off.sizes.M.paddingY = "center";
     off.sizes.M.minHeight = 32;
-    const missing = json(table.LinkButton);
+    const missing = storedRuleOf("LinkButton");
     delete missing.sizes.L.paddingY;
     const checks = validateDesignSystem({
       id: "padding-probe",
@@ -245,7 +246,7 @@ describe("ADR-345 stated control padding (§3.1)", () => {
     expect(checks.map((r) => `${r.check} ${r.path}`)).toEqual([
       "V10 rules.LinkButton.sizes.M.paddingY",
     ]);
-    const dense = json(table.LinkButton);
+    const dense = storedRuleOf("LinkButton");
     dense.densities = { compact: { paddingY: "center" } };
     expect(
       validateDesignSystem({
@@ -259,7 +260,7 @@ describe("ADR-345 stated control padding (§3.1)", () => {
     ).toEqual(["rules.LinkButton.densities.compact.paddingY"]);
     const low = json(tokens);
     low.controlHeight.M = 10;
-    const centred = json(table.LinkButton);
+    const centred = storedRuleOf("LinkButton");
     centred.sizes.M.paddingY = "center";
     expect(
       validateDesignSystem({
