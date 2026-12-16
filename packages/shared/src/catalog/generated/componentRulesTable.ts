@@ -4299,7 +4299,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               nested: [
                 { selector: '&[data-size="XS"]', styles: { gap: "6px" } },
                 {
-    contrastFace: "container",
                   selector: '&[data-size="S"]',
                   styles: { gap: "var(--spacing-sm)" },
                 },
@@ -4338,6 +4337,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   Checkbox: {
+    contrastFace: "container",
     // ADR-297 Phase 3g — the indicator box's states (옛 수동 `Checkbox.css` — specificity 순서를 트리 순서로:
     //   selected < invalid < disabled < pressed < selected·pressed < invalid·pressed). RAC 는 상태를 CheckboxButton
     //   (`label`) 에 싣는다. 선택 색은 root 의 `--selected-color` (emphasized 가 정한다 — 수동 sheet).
@@ -6975,8 +6975,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     defaultSize: "M",
     variants: {},
     sizes: NO_BOX_SIZES,
-        // (ADR-348 사용자 결정 2 — S2 Disclosure 제목 XL = title-xl; 비어 있을 때 DOM 은 M 의 text-sm 을 상속했다)
-        fontSize: "{typography.text-xl}",
     structure: {
       archetype: "container",
       element: "div",
@@ -7015,6 +7013,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         height: 0,
       },
       XL: {
+        // (ADR-348 사용자 결정 2 — S2 Disclosure 제목 XL = title-xl; 비어 있을 때 DOM 은 M 의 text-sm 을 상속했다)
+        fontSize: "{typography.text-xl}",
         borderRadius: "{radius.lg}",
         borderWidth: "{border.width.none}",
         height: 0,
@@ -10184,7 +10184,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
             ".value": {
               "font-size": "var(--text-xs)",
-    contrastFace: "none",
             },
           },
           M: {
@@ -10223,6 +10222,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   (`catalogDerivedProps`); its color is the owner's DOM `--fill-color` (Meter `composition`
   //   variant block — informative · positive · notice · negative).
   MeterFill: {
+    contrastFace: "none",
     defaultVariant: "informative",
     defaultSize: "M",
     variants: {
@@ -11562,7 +11562,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 isPressed: "{color.black}",
               },
               white: {
-    contrastFace: "none",
                 default: "{color.white}",
                 isHovered: "{color.white}",
                 isPressed: "{color.white}",
@@ -11601,6 +11600,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   `composition` variant block) — default · accent: accent, neutral: neutral-subdued. Its box
   //   (radius · height) is the ProgressBar sheet's `.fill` (part rule), its width `{percentage}%`.
   ProgressBarFill: {
+    contrastFace: "none",
     defaultVariant: "default",
     defaultSize: "M",
     variants: {
@@ -11737,7 +11737,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
             },
           },
-    contrastFace: "container",
         },
       },
     },
@@ -11776,6 +11775,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   Radio: {
+    contrastFace: "container",
     // ADR-297 Phase 3g — the ring's states (옛 수동 `Radio.css`); 선택 고리 두께는 위 size 선택자.
     partStateStyles: {
       "& .react-aria-RadioButton%": { color: TOGGLE_LABEL },
@@ -12453,7 +12453,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         height: 14,
       },
       S: {
-    contrastFace: "none",
         fontSize: "{typography.text-xs}",
         borderRadius: "{radius.none}",
         height: 16,
@@ -12492,6 +12491,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     structure: { archetype: "default", element: "div" },
   },
   Separator: {
+    contrastFace: "none",
     defaultVariant: "default",
     defaultSize: "M",
     variants: {
@@ -12717,7 +12717,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         containerVariants: {
           // S2 `field()` side: label column `auto`, the field input `1fr`, centered (S2 `slider`
           //   `alignItems: { labelPosition: { side: 'center' } }`). The label container aligns the
-    contrastFace: "none",
           //   label at `--form-label-align` (S2 `labelContainer` `textAlign`).
           "label-position": {
             side: {
@@ -12756,6 +12755,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   emphasized (the variant is derived from the Slider — `presence.ts`), `disabled` while disabled
   //   (no dimming); the bar's corner (thin lg — a pill at 4 · thick sm 4, the derived `trackStyle`).
   SliderFill: {
+    contrastFace: "none",
     defaultVariant: "default",
     defaultSize: "M",
     containerVariants: SLIDER_THICK_TRACK_VARIANTS,
@@ -12827,7 +12827,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   // S2 1.8.2 `Slider.tsx` (2026-11-18): the value text takes the Slider's `color` — `neutral-subdued`,
-    contrastFace: "none",
   //   `disabled` while disabled (no dimming).
   SliderOutput: {
     defaultVariant: "default",
@@ -12866,6 +12865,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   (no emphasized look — S2's thumb has none). The DOM paints the same values from the slider
   //   archetype sheet (`CSSGenerator.ts` — RAC's `data-hovered` · `data-dragging` · `data-disabled`).
   SliderThumb: {
+    contrastFace: "none",
     defaultVariant: "default",
     defaultSize: "M",
     variants: {
@@ -13131,7 +13131,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       archetype: "container",
       element: "div",
       containerStyles: {
-    contrastFace: "container",
         display: "block",
       },
       composition: {
@@ -13170,6 +13169,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   StatusLight: {
+    contrastFace: "container",
     defaultVariant: "neutral",
     defaultSize: "M",
     variants: {
@@ -13412,7 +13412,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         lineHeight: "{typography.text-xs--line-height}",
         borderRadius: "{radius.none}",
         height: 0,
-    contrastFace: "container",
         gap: em(6, 14, [8, 17]),
         indicator: { dotSize: scaled(8) },
       },
@@ -13451,6 +13450,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   Switch: {
+    contrastFace: "container",
     // ADR-297 Phase 3g — the track's and thumb's states (옛 수동 `Switch.css`); 선택 thumb 자리는 위 size 선택자.
     partStateStyles: {
       "& .react-aria-SwitchButton%": { color: TOGGLE_LABEL },
