@@ -144,8 +144,8 @@ describe("ADR-318 — Panel · Handle derived values", () => {
     expect(t.derived("h1")).toEqual({
       orientation: "horizontal",
       _resizableHandleAxis: "row",
-      // (Its look — the Group's `handleVariant` · `withHandle`, none written: a line, no grip.)
-      _resizableHandleVariant: "line",
+      // (Its look — the Group's `handleVariant` · `withHandle`, none written: a pill, no grip.)
+      _resizableHandleVariant: "pill",
       _resizableWithHandle: false,
     });
     expect(catalogResizableLayout(t.derived("h1"))).toEqual({ width: "1px" });
@@ -171,8 +171,8 @@ describe("ADR-318 — Panel · Handle derived values", () => {
     expect(t.derived("h1")).toEqual({
       orientation: "vertical",
       _resizableHandleAxis: "column",
-      // (Its look — the Group's `handleVariant` · `withHandle`, none written: a line, no grip.)
-      _resizableHandleVariant: "line",
+      // (Its look — the Group's `handleVariant` · `withHandle`, none written: a pill, no grip.)
+      _resizableHandleVariant: "pill",
       _resizableWithHandle: false,
     });
     expect(catalogResizableLayout(t.derived("h1"))).toEqual({ height: "1px" });

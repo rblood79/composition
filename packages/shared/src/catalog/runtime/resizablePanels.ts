@@ -15,6 +15,7 @@
 export const RESIZABLE_GROUP_TYPE = "ResizablePanelGroup";
 export const RESIZABLE_PANEL_TYPE = "ResizablePanel";
 export const RESIZABLE_HANDLE_TYPE = "ResizableHandle";
+export const DEFAULT_RESIZABLE_HANDLE_VARIANT = "pill";
 
 export type ResizableOrientation = "horizontal" | "vertical";
 
@@ -190,7 +191,7 @@ export function catalogResizableHandleDerived(
   /** Its Group is inside another Group's Panel (its grab area goes under the outer line's). */
   nested = false,
   /**
-   * Its look (2026-12-06, 사용자 「Group 에 두기」): its Group's `handleVariant`, else a line —
+   * Its look (2026-12-06, 사용자 「Group 에 두기」): its Group's `handleVariant`, else a pill —
    * `_resizableHandleVariant` · `_resizableWithHandle` (no grip from the document), the value the
    * Canvas's shapes read (`catalogResizableHandleLookOf`).
    */
@@ -208,7 +209,7 @@ export function catalogResizableHandleDerived(
 
 /**
  * The one rule of a Handle's look: a rule's runtime values on the Handle first, then its Group's
- * `handleVariant` (a Line when none; no grip). The derived value (document values — the Canvas), the
+ * `handleVariant` (a Pill when none; no grip). The derived value (document values — the Canvas), the
  * running DOM and a rule's current state (with the Do writes on the Handle · its Group) all read it.
  */
 export function catalogResizableHandleLookOf(
@@ -216,11 +217,13 @@ export function catalogResizableHandleLookOf(
   /** The Handle's runtime values (a rule's Do on it): a choice — they win, even `line` · off. */
   explicit?: Readonly<Record<string, unknown>>,
 ): { readonly variant: "line" | "pill"; readonly withHandle: boolean } {
-  // (The Group decides — its 「Handle: Line | Pill」, a Line when it names none. A Handle's own
+  // (The Group decides — its 「Handle: Line | Pill」, a Pill when it names none. A Handle's own
   //  written `variant` · `withHandle` are out of the panel, unseen and uncleared there, so they are not
   //  drawn (사용자 2026-12-06 「기본에서 둘 다 Pill」); only a rule's runtime values on it count.)
   const variant =
-    explicit && "variant" in explicit ? explicit.variant : group?.handleVariant;
+    explicit && "variant" in explicit
+      ? explicit.variant
+      : (group?.handleVariant ?? DEFAULT_RESIZABLE_HANDLE_VARIANT);
   const withHandle =
     explicit && "withHandle" in explicit ? explicit.withHandle : false;
   return {

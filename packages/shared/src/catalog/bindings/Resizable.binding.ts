@@ -1,3 +1,4 @@
+import { DEFAULT_RESIZABLE_HANDLE_VARIANT } from "../runtime/resizablePanels";
 import type { PrimitiveBinding } from "../types";
 
 /**
@@ -37,7 +38,7 @@ export const resizablePanelGroupBinding: PrimitiveBinding = {
         kind: "enum",
         label: "Handle style",
         section: "appearance",
-        default: "line",
+        default: DEFAULT_RESIZABLE_HANDLE_VARIANT,
         options: [
           { value: "line", label: "Line handle" },
           { value: "pill", label: "Pill" },

@@ -358,6 +358,15 @@ const CatalogFields = memo(function CatalogFields({
           field.origin === "semantic" && !ownerDecided?.keys.has(field.key),
       )
       .map((field) => {
+        // "Line handle" is displayed as "Line" (선), so it fits beside Orientation.
+        if (
+          contract.type === "ResizablePanelGroup" &&
+          field.key === "handleVariant"
+        )
+          return {
+            ...field,
+            editorHint: { type: "seg", span: "half" } as const,
+          };
         const group = groupFields.find((item) => item.key === field.key);
         if (!group) return field;
         // (`disabledKeys` — its items as the check list's rows, the authored keys shown.)

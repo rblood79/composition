@@ -449,7 +449,10 @@ export const CatalogSlotSection = memo(function CatalogSlotSection({
     <>
       {/* The restore is the field row's icon action (an instance swap property's reset) — there
           only once the slot's content is the instance's own. */}
-      <div className="fieldset-row slot-fill-row">
+      <div
+        className="fieldset-row slot-fill-row"
+        data-wide={type === "ResizablePanelGroup" || undefined}
+      >
         <SlotInsertField
           label={t("propertiesPanel.slotFill")}
           legend={position.slot.name}

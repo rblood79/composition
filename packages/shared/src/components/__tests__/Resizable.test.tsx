@@ -75,6 +75,7 @@ const key = (target: HTMLElement, name: string) =>
 describe("ADR-335 — Resizable without the catalog runtime", () => {
   it("Group · Panels · the Handle's separator: classes, layout from the shares, the value and its Panel (en · ko)", async () => {
     const en = await mount(split());
+    expect(en.separator().getAttribute("data-variant")).toBe("pill");
     const group = en.host.querySelector<HTMLElement>(
       ".react-aria-ResizablePanelGroup",
     )!;
@@ -89,7 +90,11 @@ describe("ADR-335 — Resizable without the catalog runtime", () => {
     expect(separator.getAttribute("aria-controls")).toBe(en.panels()[0]!.id);
     expect(separator.tabIndex).toBe(0);
     en.unmount();
-    const ko = await mount(split({ orientation: "vertical" }), "ko-KR");
+    const ko = await mount(
+      split({ orientation: "vertical", handleVariant: "line" }),
+      "ko-KR",
+    );
+    expect(ko.separator().getAttribute("data-variant")).toBe("line");
     expect(ko.separator().getAttribute("aria-label")).toBe("패널 크기 조절");
     expect(ko.separator().getAttribute("aria-orientation")).toBe("horizontal");
     ko.unmount();

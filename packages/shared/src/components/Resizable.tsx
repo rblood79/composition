@@ -43,6 +43,7 @@ import {
   type RenderProps,
 } from "react-aria-components/useRenderProps";
 import {
+  DEFAULT_RESIZABLE_HANDLE_VARIANT,
   catalogRegisterResizablePanelEvents,
   catalogResizableCollapsedSize,
   catalogResizableDisplay,
@@ -76,7 +77,7 @@ export interface ResizablePanelGroupProps
   orientation?: ResizableOrientation;
   /** None of its Handles moves. */
   isDisabled?: boolean;
-  /** Its Handles' look — a line, or a line with a pill. @default "line" */
+  /** Its Handles' look — a line, or a line with a pill. @default "pill" */
   handleVariant?: HandleVariant;
   /**
    * Its Panels' sizes · collapses are kept in this browser (`localStorage`) and given back on the
@@ -270,7 +271,7 @@ export function useResizablePanelsState(props: {
   }, [inputs, kept, orientation, base]);
   const isDisabled = props.isDisabled === true;
   const handleVariant: HandleVariant =
-    props.handleVariant === "pill" ? "pill" : "line";
+    props.handleVariant ?? DEFAULT_RESIZABLE_HANDLE_VARIANT;
   // (One value while what it reads stays — the Panels and Handles under the context do not draw
   //  again.)
   return useMemo<ResizablePanelsState>(

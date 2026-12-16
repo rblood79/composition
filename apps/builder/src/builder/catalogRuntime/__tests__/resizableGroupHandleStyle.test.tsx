@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * (2026-12-06, 사용자 「Group 에 두기」 · 「Line | Pill 하나로」) Resizable 손잡이 모양을 Group 에서 고른다: Group
- * 의 `handleVariant` (`line` 기본 · `pill`) 이 그 Group 의 모든 Handle 의 모양이다 (grip 은 Group 칸 없음 — pill
+ * 의 `handleVariant` (`pill` 기본 · `line`) 이 그 Group 의 모든 Handle 의 모양이다 (grip 은 Group 칸 없음 — pill
  * 이 그 막대). Handle 자신의 `variant` · `withHandle` 은 패널에 없고 문서에 남은 값은 그리지 않는다 (볼 수도
  * 지울 수도 없어 Group 의 선택을 가렸다 — 사용자 「기본에서 둘 다 Pill」). 규칙 Do 가 Handle 에 쓴 실행 값만
  * 그 Handle 에서 이긴다 (`line` 도). 실제 composition root 에서 Canvas
@@ -132,6 +132,7 @@ describe("Resizable — 손잡이 모양은 Group 에서", () => {
   it("binding: Group 에 handleVariant 만, Handle 의 둘은 패널에 없다", () => {
     const group = resizablePanelGroupBinding.props.accepts;
     expect(group.handleVariant).toMatchObject({
+      default: "pill",
       kind: "enum",
       options: [
         { value: "line", label: "Line handle" },
@@ -162,42 +163,30 @@ describe("Resizable — 손잡이 모양은 Group 에서", () => {
     ).toBeUndefined();
   });
 
-  it("기본: 선만 (pill · grip 없음)", async () => {
+  const pill = { canvas: ["4x24"], variant: "pill", grip: false };
+  const line = { canvas: [], variant: "line", grip: false };
+
+  it("기본 손잡이는 Canvas와 DOM 모두 Pill이며 grip은 없다", async () => {
     const t = await place();
-    expect(await drawn(t)).toEqual({
-      canvas: [],
-      variant: "line",
-      grip: false,
-    });
+    expect(await drawn(t)).toEqual(pill);
   });
 
-  it("Group 의 값이 Handle 에 닿고, 되돌리면 돌아온다", async () => {
+  it("Group에서 Line을 선택하고 되돌리면 기본 Pill로 복구된다", async () => {
     const t = await place();
-    t.write("group", { handleVariant: "pill" });
-    // (pill 4 × 24 — the Canvas's shape, the DOM's pill variant; no grip.)
-    const pill = { canvas: ["4x24"], variant: "pill", grip: false };
-    expect(await drawn(t)).toEqual(pill);
-    // (A Handle's own written grip — an older document's — does not show: the Group decides.)
+    t.write("group", { handleVariant: "line" });
+    expect(await drawn(t)).toEqual(line);
     t.write("handle", { withHandle: true });
-    expect(await drawn(t)).toEqual(pill);
+    expect(await drawn(t)).toEqual(line);
+    t.workspace.undo();
+    expect(await drawn(t)).toEqual(line);
     t.workspace.undo();
     expect(await drawn(t)).toEqual(pill);
-    t.workspace.undo();
-    expect(await drawn(t)).toEqual({
-      canvas: [],
-      variant: "line",
-      grip: false,
-    });
   });
 
-  it("Handle 에 쓴 pill · grip 은 그리지 않는다 — 모양은 Group 이 정한다 (기본 Line)", async () => {
+  it("Handle에 남은 옛 Line과 grip은 기본 Pill을 바꾸지 않는다", async () => {
     const t = await place();
-    t.write("handle", { variant: "pill", withHandle: true });
-    expect(await drawn(t)).toEqual({
-      canvas: [],
-      variant: "line",
-      grip: false,
-    });
+    t.write("handle", { variant: "line", withHandle: true });
+    expect(await drawn(t)).toEqual(pill);
   });
 
   it("Preview 의 Do (실행 값): Handle 자신 · Group 의 값이 바뀌면 손잡이가 다시 그려진다", async () => {
@@ -239,8 +228,10 @@ describe("Resizable — 손잡이 모양은 Group 에서", () => {
       variant: handle().getAttribute("data-variant"),
       grip: !!handle().querySelector(".resizable-grip"),
     });
-    expect(look()).toEqual({ variant: "line", grip: false });
+    expect(look()).toEqual({ variant: "pill", grip: false });
     // (A rule's Do on the Group — its Handles follow.)
+    await set(t.group().id, { handleVariant: "line" });
+    expect(look()).toEqual({ variant: "line", grip: false });
     await set(t.group().id, { handleVariant: "pill" });
     expect(look()).toEqual({ variant: "pill", grip: false });
     // (A rule's Do on the Handle itself — its grip on, its variant `line` over the Group's pill.)
@@ -253,6 +244,7 @@ describe("Resizable — 손잡이 모양은 Group 에서", () => {
   it("Preview 의 Do: Handle 자신의 pill 은 Group 이 line 이어도", async () => {
     const t = await place();
     const overrides = new Map<string, Record<string, unknown>>([
+      [t.group().id, { handleVariant: "line" }],
       [t.handle().id, { variant: "pill", withHandle: true }],
     ]);
     const runtime = {
@@ -337,7 +329,7 @@ describe("Resizable — 손잡이 모양은 Group 에서", () => {
     });
   });
 
-  it("Do 토글의 현재 값 = 그려진 값 — Handle 에 남은 grip 은 꺼진 것 (첫 토글이 켠다), Group 값이 없어도 Line", async () => {
+  it("Do 토글의 현재 값 = 그려진 값 — Handle 에 남은 grip 은 꺼진 것 (첫 토글이 켠다), Group 값이 없으면 Pill", async () => {
     const t = await place();
     t.write("handle", { variant: "pill", withHandle: true });
     const handle = t.root.domInputs.get(t.handle().id)!;
@@ -350,17 +342,15 @@ describe("Resizable — 손잡이 모양은 Group 에서", () => {
         prop,
         (id) => runtime.get(id),
       );
-    expect([state("withHandle"), state("variant")]).toEqual([false, "line"]);
-    // (The Group's runtime pill — the drawn variant.)
-    runtime.set(t.group().id, { handleVariant: "pill" });
-    expect(state("variant")).toBe("pill");
-    // (No `handleVariant` at all on the Group — a Line, the Handle's own written pill not drawn.)
+    expect([state("withHandle"), state("variant")]).toEqual([false, "pill"]);
+    runtime.set(t.group().id, { handleVariant: "line" });
+    expect(state("variant")).toBe("line");
     expect(
       catalogResizableHandleStateProps(
         { id: handle.id, parentId: "g" },
         () => ({ props: {} }),
         () => undefined,
       ),
-    ).toEqual({ variant: "line", withHandle: false });
+    ).toEqual({ variant: "pill", withHandle: false });
   });
 });

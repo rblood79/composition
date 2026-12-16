@@ -125,6 +125,28 @@ async function open() {
 beforeEach(() => useDesignPanelView.setState({ view: "property" }));
 
 describe("ADR-248 Phase 4e-4 Properties sections", () => {
+  it("keeps Panels wide and pairs Orientation with Handle for ResizablePanelGroup", async () => {
+    const { workspace } = await open();
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries: [
+          node("split", "lib:definition:origin-component-resizablepanelgroup"),
+        ],
+        rootIds: [id("split")],
+        newId: workspace.newId,
+      }),
+    );
+    workspace.session.select(workspace.itemsOfNode(id("split"), 1));
+    const { container } = renderDesignPanel(workspace);
+    const row = (label: string) =>
+      within(container).getByText(label).closest(".fieldset-row");
+    expect(row("Panels")?.getAttribute("data-wide")).toBe("true");
+    expect(row("Orientation")).not.toBeNull();
+    expect(row("Handle")).toBe(row("Orientation"));
+    workspace.dispose();
+  });
+
   it("an author DOM id stays unique; the check assigns the next free base_N", async () => {
     const { workspace } = await open();
     const graph = workspace.runtime.graph;

@@ -3,7 +3,7 @@
 //   1. pill 휴지 4 × 24 · hover 4 × 40 · 누름 (움직이기 전부터 — 2026-12-06) · 끌기 중 6 × 48 (::before 의 크기 × transform) · 색 = 상태 토큰
 //   2. 비활성 손잡이는 hover 에도 휴지 모양
 //   3. keyboard focus → focus ring (outline)
-//   4. Group Line (기본) — Handle 에 남은 pill · grip 은 그리지 않음 (2026-12-06 — 모양은 Group 의 「Handle: Line | Pill」, grip 은 규칙 Do 만 · 단위 resizableHandlePressGrip)
+//   4. Group Line (명시) — Handle 에 남은 pill · grip 은 그리지 않음 (2026-12-06 — 모양은 Group 의 「Handle: Line | Pill」, grip 은 규칙 Do 만 · 단위 resizableHandlePressGrip)
 //   5. Canvas 스크린샷 (pill · grip) 과 Publish 스크린샷 — 눈 대조용 · page error 0
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/adr318-g4-live.mjs <out-dir>
@@ -198,8 +198,8 @@ try {
   const hA = a.kids[1].id;
   const hB = b.kids[1].id;
   // (2026-12-06 — the look is the Group's 「Handle: Line | Pill」; B's Handle keeps an older document's
-  //  own pill · grip, which the Group's default Line hides.)
-  await write(a.id, { handleVariant: "pill" });
+  //  own pill · grip, which the Group's explicit Line hides.)
+  await write(b.id, { handleVariant: "line" });
   await write(hB, { variant: "pill", withHandle: true });
   await page.waitForTimeout(800);
   await page.evaluate(() =>
@@ -258,7 +258,7 @@ try {
       released.pill.h === 40,
     { rest, hover, pressedStill, pressed, released, colors },
   );
-  // 4. B: the Group's default Line — its Handle's own written pill · grip do not show.
+  // 4. B: the Group's explicit Line — its Handle's own written pill · grip do not show.
   const lineB = await pub
     .locator(`[data-catalog-id="${hB}"]`)
     .evaluate((el) => ({
