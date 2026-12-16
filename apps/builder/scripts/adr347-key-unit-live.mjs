@@ -48,7 +48,8 @@ const check = (id, ok, detail) => {
 };
 const squash = (text) => text.replace(/\s+/g, " ").trim();
 
-const WAREHOUSE_TEXTS = ["North sum= n=", "South sum= n=", "Bay sum=4 n=1"];
+// (A sum carries its result unit since 72b968e97d — the receipts' kg.)
+const WAREHOUSE_TEXTS = ["North sum= n=", "South sum= n=", "Bay sum=4 kg n=1"];
 const RECEIPT_TEXTS = [
   "R1 at= lv=unknown",
   "R2 at= lv=unknown",

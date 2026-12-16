@@ -122,7 +122,7 @@
 
 - **R1 집계**: `withRollupCells` 가 부모 key 를 `viewTargetMatch` 로 판정 — 판정하는 행은 `clock.parents` (collection 의 받은 행 전체, 기본 = `rows`). `rollupRowsReader` 가 그 collection 의 snapshot 을 넘겨 따로 온 행 (고정 · 묶음) 도 같은 답. 모호한 부모의 칸은 비우고 `rollupAmbiguousCells` 로 센다. 서버가 채운 값은 그대로 (`serverFirst`).
 - **R3 관련 목록**: 저장 모양 판정 `viewRelationReadOf` (`evaluate.ts` — 참조 열 하나의 `equals` · 값 `!row.<그 참조의 key 필드>`) 를 평가기 하나 (`prepareCondition`) 에 두었다 — Canvas · Preview · Publish 가 같은 평가기를 지난다. 바깥 key 가 「모호」 면 그 조건은 어느 행도 통과시키지 않고 결과에 `ambiguous` (조건 id) 를 싣는다. 사용자가 쓴 같은 열의 일반 `equals` (리터럴 값) 는 그대로.
-- **R4 참조하는 행 수**: 저장 모양 = 참조 열 하나로 묶은 보기 + key 연결 `{K}`. key 를 푸는 두 자리 (resolver 의 행 값 `bindRowValue` · composition root 의 `catalogBindingKey`) 가 저장된 key 글자를 `keyTemplate` 으로 넘기고 (`CatalogRowBinding` — 저장 안 됨), `catalogBoundRows` 의 `relationCountAmbiguous` 가 그 모양 + 모호한 key 면 빈 값. 리터럴 key 연결은 그대로 (`adr347Baseline` 「generic key link」).
+- **R4 참조하는 행 수**: 저장 모양 = 참조 열 하나로 묶은 보기 + key 연결 `{K}`. resolver 가 key 를 바깥 행의 필드 하나에서 읽을 때 (`bindRowValue`) 그 필드를 `keyFromRow` (`CatalogRowBinding` — 행 values 의 key, `{code}` · `{#w-code}` → `code`, 저장 안 됨 · `fieldTemplateRowKey`) 로 넘기고, `catalogBoundRows` 의 `relationCountAmbiguous` 가 그 필드 = 묶은 참조의 key 필드 + 모호한 key 면 빈 값 (2026-12-16 정리 — 처음에는 key 글자 `keyTemplate` 을 실어 모양을 다시 대조했다). 리터럴 key 연결은 그대로 (`adr347Baseline` 「generic key link」).
 - **R5 행 묶음 · 서버가 답한 관련 목록 (구현 마무리 중 고침)**: 처음에는 「서버 답은 서버 값이 먼저」 로 판정하지 않았다 — 그 규칙은 서버가 부모 행에 채운 값의 것이고, 「engine = A 인 자식」 목록을 어느 부모에 줄지는 여기서 정한다 (Decision 2 의 뜻 그대로). 그래서 `catalogBoundRows` 가 서버 답을 받기 전 (`served` 길보다 앞) 에 두 저장 모양을 판정한다 (`relationListAmbiguous` · `relationCountAmbiguous`) — 묶음 요청을 가른 목록 · 행마다 따로 간 요청 모두 이 함수로 읽힌다. Preview 테스트 `adr343OneOfBatch` 「ADR-347」 2 (같은 key 의 엔진 둘 · 묶음 / 행마다 요청 → 두 목록 모두 빈 목록, e2 는 p3) · 원복 RED 1 행 (판정 한 줄을 빼면 두 테스트가 p1 p2 를 각자 보인다 — 실제로 새던 길이었다).
 - **F8 · R2 Code 보기**: 경로 읽기 `targetRow(<rows>, <key>, value)?.field` (helper — 그 key 의 행이 하나일 때만), 집계 `(item, all) => keyHeldOnce(all, <key>, item.<key>) ? … : null` 과 `rows.map((item, _, all) => derived(item, <rows>Derived, all))` (집계가 받은 행 전체를 읽는다 — 파생 블록 안에서 `<rows>` 를 읽으면 그 변수가 아직 만들어지는 중이다). 거절된 집계 (`null`) 는 행을 읽지 않는다. 역변환 (`adr338Reference` 의 read-back) 통과. 기대 문자열을 고친 테스트: `adr343CodeView` 6 건 · `adr338Reference` 1 건 (결정 변경).
 - **진단 (Decision 4)**: `catalogMissingTargets` 가 `ambiguous` · `ambiguousKeys` · `ambiguousRollups` 를 낸다 → Design 패널 연결 절의 안내 두 줄 (「key 가 겹치는 대상: A (2 행) …」 · 「key 가 겹쳐 집계를 비운 칸 N」). Data 패널 표 편집기 머리 안내 — 선언 key 의 빈 값 행 · 여러 행이 가진 값 수 (`collectionKeyState`, API 행이면 「받은 행 기준」).
@@ -163,3 +163,9 @@
 ### 종결 — Implemented (2026-12-16)
 
 - main 통합 `c7c923baed` (rebase 뒤 `codex:preflight` 13/13 · shared · builder type-check 통과). 본문을 `completed/` 로 옮김 (사용자 「옮겨」).
+
+### 종결 뒤 정리 (2026-12-16, 사용자 「건너뛴 것 -- 시작해」 · 「근본 수정안으로」)
+
+- 동작 변경 0: 거절 안내가 검증이 실은 params 를 읽음 (오류 글자 분해 삭제) · 한계 단계가 대상 찾기의 `pending` 을 읽음 · 격자 참조 칸 답을 collections 당 한 번 · Design 패널의 집계 진단이 개수만 세는 집계는 부모 key 가 겹칠 때만 전부 읽음 (`rollupParentKeysShared`).
+- 「참조하는 행 수」 판정: key 글자 대조 (`keyTemplate`) → resolver 가 기록한 출처 필드 (`keyFromRow`). 직접 적은 key · 변수 key 는 그대로 (범위 확대 아님 — 사용자 선택). 저장형 `{#id}` key 도 같은 필드로 읽힌다.
+- 원복 RED 4 행 (출처 미기록 · 판정이 출처 무시 · `{#id}` 미해석 · 집계 진단 판정) 모두 실패 · 바이트 복원. live `adr347-key-unit-live.mjs` 6/6 (기대값 `Bay sum=4 kg` — 72b968e97d 부터 합계가 결과 단위를 보임, HEAD 도 같음).

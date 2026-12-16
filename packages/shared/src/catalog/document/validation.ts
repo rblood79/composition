@@ -76,6 +76,8 @@ export class CatalogValidationError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** What a notice names (a refusal's field · units — ADR-347), apart from the message text. */
+    readonly params?: Readonly<Record<string, string>>,
   ) {
     super(message);
     this.name = "CatalogValidationError";

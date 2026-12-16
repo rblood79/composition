@@ -81,6 +81,8 @@ interface LimitLike {
 export interface DerivedFieldRefusal {
   readonly code: string;
   readonly at: string;
+  /** What the notice names (ADR-347 — the field `<collection>.<key>` and the two units). */
+  readonly params?: Readonly<Record<string, string>>;
 }
 
 const raw = (id: string) =>
@@ -244,6 +246,7 @@ function limitAndGraphProblem(
         return {
           code: "REFERENCE_KEY_FIELD",
           at: `${parent.id}.${field.key}.reference`,
+          params: { field: `${raw(parent.id)}.${field.key}` },
         };
     }
   // 1 · the paths of a limit
@@ -286,6 +289,11 @@ function limitAndGraphProblem(
           return {
             code: "LIMIT_UNIT_MISMATCH",
             at: `${at}.${step} · ${value.unit} · ${unit.unit}`,
+            params: {
+              field: `${raw(parent.id)}.${field.key}`,
+              value: value.unit,
+              limit: unit.unit,
+            },
           };
       }
     }

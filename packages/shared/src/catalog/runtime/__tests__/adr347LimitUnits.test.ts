@@ -261,6 +261,7 @@ describe("ADR-347 사용자 결정 6 · 7 — the document check", () => {
     expect(check(tanks(KG, { max: ["t-l"] }))).toEqual({
       code: "LIMIT_UNIT_MISMATCH",
       at: "data:collection:tanks.qty.limit.max · kg · L",
+      params: { field: "tanks.qty", value: "kg", limit: "L" },
     });
     expect(check(tanks(KG, { max: ["t-wh", "w-litres"] }))?.code).toBe(
       "LIMIT_UNIT_MISMATCH",
@@ -268,6 +269,7 @@ describe("ADR-347 사용자 결정 6 · 7 — the document check", () => {
     expect(check(tanks(KG, { max: ["t-kg"], warn: { at: ["t-l"] } }))).toEqual({
       code: "LIMIT_UNIT_MISMATCH",
       at: "data:collection:tanks.qty.limit.warn · kg · L",
+      params: { field: "tanks.qty", value: "kg", limit: "L" },
     });
   });
 
@@ -299,6 +301,7 @@ describe("ADR-347 사용자 결정 6 · 7 — the document check", () => {
     expect(check(pointing("w-gone"))).toEqual({
       code: "REFERENCE_KEY_FIELD",
       at: "data:collection:tanks.wh.reference",
+      params: { field: "tanks.wh" },
     });
     const derivedKey = {
       id: "data:collection:warehouses",

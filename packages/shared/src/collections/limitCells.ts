@@ -206,11 +206,12 @@ export function limitReaderOf(
       // (ADR-343 Decision 8 — a target not here yet: the cell is pending, not an absent step. A target
       //  that came in part gives the rows it has; a key in none of them is not 「gone」, but its value
       //  cannot be read either — 「unknown」.)
-      if (!target || target.loaded === false)
-        return { cell: LIMIT_TARGET_PENDING };
+      if (!target) return { cell: LIMIT_TARGET_PENDING };
+      // (A key field the target lacks is refused when saved — `REFERENCE_KEY_FIELD`.)
       const matchOf = viewTargetMatch(target, reference.keyField);
       if (!matchOf) return { cell: LIMIT_TARGET_GONE };
       const found = matchOf(key);
+      if (found.kind === "pending") return { cell: LIMIT_TARGET_PENDING };
       // (ADR-347 Decision 2 — a key more than one target row holds: none of them is the limit's.)
       if (found.kind === "ambiguous") return { cell: LIMIT_TARGET_AMBIGUOUS };
       if (found.kind !== "row") return { cell: LIMIT_TARGET_GONE };

@@ -117,11 +117,34 @@ export function pageNameOf(
  * holding it when more than one does (the cell names none of them). The target has no title field,
  * or its rows are not here yet (an endpoint's): the cell shows its key.
  */
+type ReferenceName = { name: string; missing: boolean; ambiguous: number };
+
+/** One answer per collections · field · key: a cell's selectors (name · missing · ambiguous) read it once per store update. */
+const referenceNames = new WeakMap<
+  ReadonlyMap<string, DataTable>,
+  WeakMap<DataField, Map<string, ReferenceName>>
+>();
+
 export function referenceNameOf(
   collections: ReadonlyMap<string, DataTable>,
   field: DataField,
   key: string,
-): { name: string; missing: boolean; ambiguous: number } {
+): ReferenceName {
+  let byField = referenceNames.get(collections);
+  if (!byField) referenceNames.set(collections, (byField = new WeakMap()));
+  let byKey = byField.get(field);
+  if (!byKey) byField.set(field, (byKey = new Map()));
+  let answer = byKey.get(key);
+  if (!answer)
+    byKey.set(key, (answer = readReferenceName(collections, field, key)));
+  return answer;
+}
+
+function readReferenceName(
+  collections: ReadonlyMap<string, DataTable>,
+  field: DataField,
+  key: string,
+): ReferenceName {
   const shown = { name: key, missing: false, ambiguous: 0 };
   const reference = fieldReferenceOf(field);
   const target = reference && collections.get(reference.collectionId);

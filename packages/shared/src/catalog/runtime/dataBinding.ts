@@ -83,6 +83,7 @@ import {
 import {
   hasRollupFields,
   rollupAmbiguousCells,
+  rollupParentKeysShared,
   rollupExcludedOptions,
   rollupRefusedCells,
   withRollupCells,
@@ -336,35 +337,29 @@ function relationListAmbiguous(
 }
 
 /**
- * ADR-347 Decision 2 (리뷰 Round 1 h1) — a stored 「Referencing rows' count」: a one-item binding whose
- * view groups by one reference field F, read by key `{K}` — K the field of F's target the reference
- * matches (what `catalogReferenceCountCommand` stores). True when the key it resolved is one more
- * than one target row holds. Any other keyed binding reads as before.
+ * ADR-347 Decision 2 (리뷰 Round 1 h1) — a 「Referencing rows' count」 read for the row around it: a
+ * one-item binding whose view groups by one reference field F, its key read from that row's field K
+ * (`keyFromRow` — the resolver records it), K the field of F's target the reference matches (what
+ * `catalogReferenceCountCommand` stores — `{K}`). True when the key is one more than one target row
+ * holds. A key written as it is or read from a variable is no row's: it reads as before.
  */
 function relationCountAmbiguous(
   ref: CatalogRowBinding,
   schema: readonly ViewRunField[],
   references: NonNullable<ViewRunInput["references"]>,
 ): boolean {
-  const template = ref.keyTemplate;
   const grouped = ref.query?.queries.at(-1)?.groupBy;
-  if (!template || grouped?.length !== 1 || grouped[0]!.length !== 1)
+  if (!ref.keyFromRow || grouped?.length !== 1 || grouped[0]!.length !== 1)
     return false;
   const step = grouped[0]![0]!.replace(/^data:field:/, "");
-  const field = schema.find((item) => item.id === step);
-  const reference = fieldReferenceOf(field);
+  const reference = fieldReferenceOf(schema.find((item) => item.id === step));
   const target = reference && references(reference.collectionId);
   const key =
     target &&
     target.schema.find(
       (item) => item.id === reference.keyField.replace(/^data:field:/, ""),
     );
-  if (
-    !target ||
-    !key ||
-    (template !== `{${key.key}}` && template !== `{${key.id}}`)
-  )
-    return false;
+  if (!key || key.key !== ref.keyFromRow) return false;
   return (
     viewTargetMatch(target, reference.keyField)?.(ref.key).kind === "ambiguous"
   );
@@ -418,11 +413,11 @@ function referenceCellsTable(
  * One reader for both, so a row reads the same value whichever way it came. Undefined = no rollup
  * field.
  */
-function rollupRowsReader(
+function rollupInputsOf(
   table: CollectionDataSource,
   sources: readonly CollectionDataSource[],
   now?: number,
-): ((rows: readonly unknown[]) => readonly unknown[]) | undefined {
+) {
   const schema = viewRunSchema(table.schema);
   if (!hasRollupFields(schema)) return undefined;
   // (ADR-343 Phase 5 — a rollup over a child's grade · remaining · ratio reads the child's rows
@@ -442,6 +437,17 @@ function rollupRowsReader(
   const parents =
     table.referenceRows?.rows ??
     (own.status === "success" ? own.data : undefined);
+  return { schema, targets, clock, parents };
+}
+
+function rollupRowsReader(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+  now?: number,
+): ((rows: readonly unknown[]) => readonly unknown[]) | undefined {
+  const inputs = rollupInputsOf(table, sources, now);
+  if (!inputs) return undefined;
+  const { schema, targets, clock, parents } = inputs;
   return (rows) =>
     withRollupCells(rows, schema, targets, {
       ...clock,
@@ -515,10 +521,19 @@ export function catalogMissingTargets(
   const read = referenced?.read;
   // (A rollup over an input field: a least · most may skip values outside the choices, any fold may
   //  be refused by the input's constraints — ADR-341 Decision 1. ADR-347 — any rollup may be left
-  //  empty by a key two rows hold.)
+  //  empty by a parent key two rows hold: a count-only rollup is read only then.)
+  const rolling = referenced?.table ?? table;
+  const inputs = rollupInputsOf(rolling, sources);
   const rolled =
-    hasRollupFields(viewRunSchema(table.schema)) &&
-    rollupCellsTable(referenced?.table ?? table, sources);
+    !!inputs &&
+    (inputs.schema.some(({ rollup }) => !!rollup?.field) ||
+      (!!inputs.parents &&
+        rollupParentKeysShared(
+          inputs.schema,
+          inputs.targets,
+          inputs.parents,
+        ))) &&
+    rollupCellsTable(rolling, sources);
   const rolledRows = rolled ? resolveCollectionSnapshot(rolled).data : [];
   // (ADR-341 사용자 결정 8 — the stored values outside their choices, the same count the lists hold.)
   const plan = rowDisplayPlan(table.schema, (id) =>
@@ -640,7 +655,7 @@ export function catalogBoundRows(
   //  no one row's: an empty list · an empty count, whether the rows are read here or a server
   //  answered the request (a server's list of children by A is the client's to give a parent — the
   //  server-first rule is for values it put on the parent row).)
-  if (ref.query?.queries.length || ref.keyTemplate) {
+  if (ref.query?.queries.length) {
     const fields = viewRunSchema(found.schema as never);
     let targets: ReturnType<typeof viewRunReferences> | undefined;
     const references = (id: string) =>

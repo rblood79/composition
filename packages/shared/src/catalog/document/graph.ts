@@ -249,7 +249,12 @@ function validateDerivedFields(
   const problem =
     sharedDefinitionProblem(collections) ??
     derivedFieldProblem(sharedDefinitionSources(collections));
-  if (problem) throw new CatalogValidationError(problem.code, problem.at);
+  if (problem)
+    throw new CatalogValidationError(
+      problem.code,
+      problem.at,
+      "params" in problem ? problem.params : undefined,
+    );
 }
 /**
  * ADR-324 Decision 1 · 3 — a 「모아서 저장」 collection's connections resolve (write endpoints are

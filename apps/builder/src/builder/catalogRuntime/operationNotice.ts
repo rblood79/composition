@@ -88,34 +88,14 @@ export function notifyKnownRefusal(error: unknown): boolean {
   if (!(error instanceof CatalogValidationError)) return false;
   const key = REASON_KEY[error.code];
   if (!key) return false;
-  const messageParams = refusalParams(error);
+  // (ADR-347 — a refusal that names its field · units carries them as params.)
+  const messageParams = error.params;
   useToastStore.getState().showToast("info", key, {
     messageKey: key,
     ...(messageParams ? { messageParams } : {}),
   });
   return true;
 }
-
-/**
- * ADR-347 R2 — the field a refusal names, and the two units (`<collection>.<field>.limit.<step> ·
- * <value unit> · <step unit>` · `<collection>.<field>.reference`): the notice says which.
- */
-function refusalParams(
-  error: CatalogValidationError,
-): Record<string, string> | undefined {
-  const at = error.message.split(": ").at(-1) ?? error.message;
-  if (error.code === "LIMIT_UNIT_MISMATCH") {
-    const [where = "", value = "", limit = ""] = at.split(" · ");
-    return { field: fieldOfPlace(where), value, limit };
-  }
-  if (error.code === "REFERENCE_KEY_FIELD") return { field: fieldOfPlace(at) };
-  return undefined;
-}
-/** `data:collection:tanks.qty.limit.max` → `tanks.qty`. */
-const fieldOfPlace = (place: string) =>
-  place
-    .replace(/^data:collection:/, "")
-    .replace(/\.(limit|reference)(\..*)?$/, "");
 
 /**
  * The nesting violation behind a refusal (`fail("NESTING_NOT_ALLOWED", "Parent>Child")`),

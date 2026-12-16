@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { catalogBoundRows } from "../dataBinding";
+import { catalogBoundRows, catalogMissingTargets } from "../dataBinding";
 import { limitReaderOf } from "../../../collections/limitCells";
+import { fieldTemplateRowKey } from "../../../collections/fieldTemplate";
+import { registerFieldIds } from "@composition/rendering";
 import {
   viewRunReferences,
   viewRunSchema,
@@ -186,14 +188,14 @@ describe("ADR-347 Decision 2 — a limit step through an ambiguous key", () => {
   });
 });
 
-describe("ADR-347 Decision 2 — 「참조하는 행 수」 is told by its stored shape", () => {
-  const counted = (key: string, keyTemplate: string) =>
+describe("ADR-347 Decision 2 — 「참조하는 행 수」 is judged when its key is the row's own", () => {
+  const counted = (key: string, keyFromRow?: string) =>
     catalogBoundRows(
       {
         collectionId: "data:collection:receipts",
         fieldMap: { value: "data:field:r-wh" },
         key,
-        keyTemplate,
+        ...(keyFromRow !== undefined ? { keyFromRow } : {}),
         query: {
           values: {},
           names: [],
@@ -212,13 +214,23 @@ describe("ADR-347 Decision 2 — 「참조하는 행 수」 is told by its store
       0,
     )!.map((row) => row.values.count);
 
-  it("a key read from the row's `{code}` that two warehouses hold counts nothing", () => {
-    expect(counted("A", "{code}")).toEqual([undefined]);
-    expect(counted("A", "{w-code}")).toEqual([undefined]);
+  it("a key read from the row's code field that two warehouses hold counts nothing", () => {
+    expect(counted("A", "code")).toEqual([undefined]);
   });
 
-  it("a key written as it is reads its group as before (a generic key link)", () => {
-    expect(counted("A", "A")).toEqual([3]);
+  it("a key written as it is · read from another field reads its group as before (a generic key link)", () => {
+    expect(counted("A")).toEqual([3]);
+    expect(counted("A", "name")).toEqual([3]);
+  });
+
+  it("the row field a key template reads — the name form and the stored id form; anything else is none", () => {
+    registerFieldIds([{ id: "w-code", key: "code" }]);
+    expect(fieldTemplateRowKey("{code}")).toBe("code");
+    expect(fieldTemplateRowKey("{#w-code}")).toBe("code");
+    expect(fieldTemplateRowKey("A")).toBeUndefined();
+    expect(fieldTemplateRowKey("x-{code}")).toBeUndefined();
+    expect(fieldTemplateRowKey("{code}{name}")).toBeUndefined();
+    expect(fieldTemplateRowKey("{{ code }}")).toBeUndefined();
   });
 });
 
@@ -255,5 +267,43 @@ describe("ADR-347 Decision 2 — both directions read one index (구현 판독 h
     ]);
     // (Was 5 — every receipt counted for W1, while no receipt named it.)
     expect(of("warehouses").map((row) => row.received)).toEqual([null]);
+  });
+});
+
+describe("ADR-347 Decision 4 — the panel's count of rollup cells a shared key empties", () => {
+  const counting = (codes: readonly string[]) => {
+    const warehouses = {
+      ...WAREHOUSES,
+      schema: [
+        ...WAREHOUSES.schema.filter((field) => field.id !== "w-sum"),
+        {
+          id: "w-count",
+          key: "receipts",
+          type: "number",
+          rollup: {
+            from: { collectionId: "receipts", field: "r-wh" },
+            fn: "count",
+          },
+        },
+      ],
+      mockData: codes.map((code, at) => ({
+        id: `W${at + 1}`,
+        code,
+        name: `W${at + 1}`,
+        cap: 100,
+      })),
+    };
+    return catalogMissingTargets(
+      warehouses as never,
+      [warehouses, RECEIPTS] as never,
+    ).ambiguousRollups;
+  };
+
+  it("a count-only rollup over code A held twice: both cells counted", () => {
+    expect(counting(["A", "A"])).toBe(2);
+  });
+
+  it("each code once: none", () => {
+    expect(counting(["A", "B"])).toBe(0);
   });
 });

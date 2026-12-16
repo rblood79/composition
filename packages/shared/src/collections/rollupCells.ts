@@ -192,6 +192,32 @@ export const hasRollupFields = (schema: readonly ViewRunField[] | undefined) =>
   !!schema?.some((field) => field.rollup);
 
 /**
+ * ADR-347 Decision 2 — whether some rollup of `schema` reads a parent key more than one of `parents`
+ * holds (that parent's cells are left empty — `rollupAmbiguousCells` counts them). A panel asks this
+ * before it reads every rollup only to count them.
+ */
+export function rollupParentKeysShared(
+  schema: readonly ViewRunField[],
+  targets: RollupTargets,
+  parents: readonly unknown[],
+): boolean {
+  for (const field of schema) {
+    if (!field.rollup) continue;
+    const { parentKey, blank } = planOf(schema, field, targets);
+    if (blank || !parentKey) continue;
+    const matchOf = viewTargetMatch({ rows: parents, schema }, parentKey.id);
+    if (
+      matchOf &&
+      parents.some(
+        (row) => matchOf(viewCellOf(row, parentKey)).kind === "ambiguous",
+      )
+    )
+      return true;
+  }
+  return false;
+}
+
+/**
  * The rows with their rollup cells. `clock` = the grain the period reads (`@<ms>` · ``): a row set
  * read again at the same instant is the same array. `now` = the reference instant.
  */

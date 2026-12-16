@@ -118,6 +118,7 @@ import {
 } from "../document/themedToken";
 import {
   compileFieldTemplate,
+  fieldTemplateRowKey,
   interpolateFieldTemplate,
 } from "../../collections/fieldTemplate";
 import {
@@ -425,10 +426,11 @@ export type CatalogRowBinding = DataBindingRef & {
    */
   outerRow?: CatalogOuterRow;
   /**
-   * ADR-347 Decision 2 — the stored key a one-item binding's `key` was read from (`{code}` — the row
-   * wrapper resolves `key`): 「Referencing rows' count」 is told by this shape. Never stored.
+   * ADR-347 Decision 2 — the field of the row around it that a one-item binding's `key` was read from
+   * (its values' key — `{code}` · `{#w-code}` → `code`): 「Referencing rows' count」 judges the key as
+   * that row's own. Set by the resolver where it reads the key from the row; never stored.
    */
-  keyTemplate?: string;
+  keyFromRow?: string;
   /**
    * ADR-339 — values written over the rows' own copies, by row key then field key (the title of the
    * item a detail page shows, on a Breadcrumbs' Pages rows). Never stored.
@@ -4267,12 +4269,15 @@ export function resolveCatalogNode(
         ? rows(
             rowKey === node.binding.key
               ? node.binding
-              : // (ADR-347 — the stored key goes along: 「참조하는 행 수」 is told by its `{id}`.)
-                {
-                  ...node.binding,
-                  key: String(rowKey),
-                  keyTemplate: node.binding.key,
-                },
+              : // (ADR-347 — where the key came from goes along: 「참조하는 행 수」 judges it as the row's.)
+                (() => {
+                  const keyFromRow = fieldTemplateRowKey(node.binding.key);
+                  return {
+                    ...node.binding,
+                    key: String(rowKey),
+                    ...(keyFromRow !== undefined ? { keyFromRow } : {}),
+                  };
+                })(),
             "items",
             node.id,
             instancePath,

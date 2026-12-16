@@ -358,6 +358,26 @@ function resolveFieldPathValue(
  * P5: 경로 해석(resolveFieldPathValue) + 포맷(FIELD_TEMPLATE_FORMATTERS — 실패 시
  * 미포맷 fallback) 적용.
  */
+/**
+ * ADR-347 Decision 2 — the row field a template reads when it is that field alone (`{code}` ·
+ * `{#w-code}` → `code`, the row values' key): a one-item binding's key read from the row around it.
+ * Undefined = anything else (literal text · several tokens · a path · a format · an id not indexed).
+ */
+export function fieldTemplateRowKey(text: string): string | undefined {
+  const compiled = compileFieldTemplate(text);
+  const [part] = compiled?.parts ?? [];
+  if (compiled?.parts.length !== 1 || part?.kind !== "field") return undefined;
+  if (part.format !== undefined || part.targetId !== undefined)
+    return undefined;
+  if (part.fieldId !== undefined)
+    return part.path.length
+      ? undefined
+      : (resolveFieldRef(`#${part.fieldId}`) ?? undefined);
+  return part.path.length === 1 && typeof part.path[0] === "string"
+    ? part.path[0]
+    : undefined;
+}
+
 export function interpolateFieldTemplate(
   compiled: CompiledTemplate,
   rowItem: unknown,
