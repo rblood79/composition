@@ -52,6 +52,7 @@ import { isComponentsView } from "../../../catalogRuntime/originView";
 
 export interface CatalogOverlayInputs {
   session: () => CatalogSessionState;
+  layoutView?: () => boolean;
   /** Scene-coordinate boxes of the drawn records (the bound stream's `boundsMap`). */
   bounds: () => ReadonlyMap<string, BoundingBox>;
   /** 열린 overlay owner는 본체의 최종 scene 경계로 선택·측정한다. */
@@ -385,7 +386,9 @@ export function catalogOverlayNode(
         return rects;
       };
       const pages =
-        !state.definitionView || isComponentsView(state.definitionView)
+        !state.definitionView ||
+        isComponentsView(state.definitionView) ||
+        inputs.layoutView?.()
           ? inputs.pageBorders?.()
           : undefined;
       if (pages && pageBorderPaint) {
@@ -409,7 +412,7 @@ export function catalogOverlayNode(
             },
           );
       }
-      // Only route pages have a viewport fold. The component catalog just shares their outline.
+      // Only route pages have a viewport fold. Layouts and Components share their outline.
       if (
         !state.definitionView &&
         pages?.fold !== undefined &&

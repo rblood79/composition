@@ -77,6 +77,37 @@ async function open() {
 const set = (value: unknown) => ({ kind: "set", value });
 
 describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
+  it("creates the same body and main slot as applying Single, in one step", async () => {
+    const { workspace, rootId, node, apply, slots } = await open();
+    try {
+      const snapshot = () => {
+        const { visual, layout, sizing } = node(rootId);
+        const main = node(slots()[0]!.nodeId);
+        return {
+          visual,
+          layout,
+          sizing,
+          main: {
+            ...main,
+            id: undefined,
+            metadata: { ...main.metadata, htmlId: undefined },
+          },
+        };
+      };
+      const initial = snapshot();
+      expect(catalogAppliedPreset(slots())).toBe("content-single");
+      expect(initial.main.slot).toEqual({ name: "main", required: true });
+      workspace.undo();
+      expect(workspace.runtime.graph.getEntry(rootId)).toBeUndefined();
+      workspace.redo();
+      expect(snapshot()).toEqual(initial);
+      apply("content-single");
+      expect(snapshot()).toEqual(initial);
+    } finally {
+      workspace.dispose();
+    }
+  });
+
   it("replace: the body takes the container layout and one declared frame per slot", async () => {
     const { workspace, rootId, node, apply, slots } = await open();
     // The new layout's Content slot holds an element: replace removes it with the slot.

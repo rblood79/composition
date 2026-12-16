@@ -30,7 +30,7 @@ import {
   type OverlayPlacement,
 } from "./overlayLayout";
 import { catalogSheetPartLayout, catalogSheetViewport } from "./sheetLayout";
-import { catalogCollectionId, dataCollectionIdOf } from "./dataBinding";
+import { catalogCollectionId } from "./dataBinding";
 import {
   PAGES_SYSTEM_COLLECTION_ID,
   pagesSystemNodePage,
@@ -1384,8 +1384,8 @@ export interface CatalogRootOptions {
    */
   state?: CatalogStateSource;
   /**
-   * The definition edit view (ADR-248 4e) draws one definition's template. Either Components
-   * view opens the same grid of Library and Local; the session tracks the active page.
+   * The session selects one definition. Layouts share a grid, as do Library and Local.
+   * Other component templates open in isolation.
    */
   definitionView?: CatalogDefinitionViewId;
 }
@@ -2616,6 +2616,8 @@ export class CatalogCompositionRoot {
   private readonly stateSource?: CatalogStateSource;
   /** The definition or Components view this root opened (`CatalogRootOptions.definitionView`). */
   readonly definitionView?: CatalogDefinitionViewId;
+  /** Stays true if the layout that opened this grid is later deleted. */
+  readonly layoutView: boolean;
   /** Page of each page root node (`pageRoots`). */
   private readonly rootPage = new Map<NodeId, EntryId<"page">>();
   private readonly records = new Map<string, CatalogConsumerNode>();
@@ -2901,6 +2903,11 @@ export class CatalogCompositionRoot {
     this.onRowSampleStale = options.onRowSampleStale;
     this.stateSource = options.state;
     this.definitionView = options.definitionView;
+    const viewed = this.definitionView
+      ? runtime.graph.getEntry(this.definitionView)
+      : undefined;
+    this.layoutView =
+      viewed?.kind === "definition" && viewed.usage === "layout";
     this.stagedLoad = options.stagedLoad;
     this.devicePixelRatio = options.devicePixelRatio;
     this.layout = new PersistentLayoutTree(engine, {
@@ -5115,7 +5122,7 @@ export class CatalogCompositionRoot {
   }
 
   private pageRoots(): NodeId[] {
-    if (this.definitionView) {
+    if (this.definitionView && !this.layoutView) {
       if (isComponentsView(this.definitionView))
         return COMPONENT_PAGE_VIEWS.map(componentsViewRoot).filter((root) =>
           this.runtime.graph.getEntry(root),
@@ -5128,6 +5135,18 @@ export class CatalogCompositionRoot {
     const project = this.runtime.graph.getEntry(this.runtime.graph.projectId);
     if (project?.kind !== "project") throw new Error("PROJECT_ROOT_REQUIRED");
     const ids: NodeId[] = [];
+    if (this.layoutView) {
+      for (const id of project.definitionIds) {
+        const definition = this.runtime.graph.getEntry(id);
+        if (
+          definition?.kind === "definition" &&
+          definition.usage === "layout" &&
+          definition.templateRootId
+        )
+          ids.push(definition.templateRootId);
+      }
+      return ids;
+    }
     for (const pageId of project.pageIds) {
       const page = this.runtime.graph.getEntry(pageId);
       if (page?.kind !== "page") throw new Error("PAGE_REQUIRED");
@@ -8188,7 +8207,11 @@ export class CatalogCompositionRoot {
   }
 
   private singleDefinitionView(): boolean {
-    return !!this.definitionView && !isComponentsView(this.definitionView);
+    return (
+      !!this.definitionView &&
+      !isComponentsView(this.definitionView) &&
+      !this.layoutView
+    );
   }
   /**
    * The container of the page roots. Test assemblies: one viewport-size flex box. Product
@@ -8226,7 +8249,7 @@ export class CatalogCompositionRoot {
     if (
       !this.pageFrames ||
       record.parentId !== "catalog:root" ||
-      (this.singleDefinitionView() && !this.layoutDefinitionView())
+      this.singleDefinitionView()
     )
       return undefined;
     return {
@@ -8238,13 +8261,6 @@ export class CatalogCompositionRoot {
       ),
     };
   }
-  /** The definition view is a layout (drawn at the page size it frames). */
-  private layoutDefinitionView(): boolean {
-    const definition = this.definitionView
-      ? this.runtime.graph.getEntry(this.definitionView)
-      : undefined;
-    return definition?.kind === "definition" && definition.usage === "layout";
-  }
   /**
    * A page root's frame on the page grid: the breakpoint's page size unless the root authored its
    * own width/height (`resolvePageFrameSize`), plus the page's placement at this breakpoint.
@@ -8254,18 +8270,7 @@ export class CatalogCompositionRoot {
   ): Record<string, unknown> | undefined {
     if (!this.pageFrames || record.parentId !== "catalog:root")
       return undefined;
-    if (this.singleDefinitionView()) {
-      // A layout is drawn at the page size it frames; a component at its own size.
-      if (!this.layoutDefinitionView()) return undefined;
-      const tier = CANVAS_VIEWPORT[this.breakpoint];
-      const height = catalogPageFrameHeight(record, tier.height);
-      return {
-        ...(record.sizing.width == null && record.visual.width == null
-          ? { width: `${tier.width}px` }
-          : {}),
-        ...(height !== undefined ? { height } : {}),
-      };
-    }
+    if (this.singleDefinitionView()) return undefined;
     const pageId = this.rootPage.get(record.sourceId as NodeId);
     const page = pageId ? this.runtime.graph.getEntry(pageId) : undefined;
     const tier = CANVAS_VIEWPORT[this.breakpoint];
@@ -8465,7 +8470,9 @@ export class CatalogCompositionRoot {
         const frameId =
           this.rootPage.get(rootId) ??
           componentsViewOfRoot(rootId) ??
-          this.definitionView;
+          (this.layoutView
+            ? this.runtime.graph.ownerOf(rootId)
+            : this.definitionView);
         if (member && frameId) members.set(member, frameId);
       }
       const geometry = this.getGeometry(members.keys());
@@ -10685,7 +10692,9 @@ export class CatalogCompositionRoot {
           return (
             entry?.kind === "page" ||
             entry?.kind === "project" ||
-            id === this.definitionView
+            (this.layoutView
+              ? id.startsWith("project:definition:")
+              : id === this.definitionView)
           );
         },
         // The Components page's samples follow the project overrides: redraw its root.

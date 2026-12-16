@@ -324,12 +324,42 @@ describe("ADR-248 4e Navigator tabs", () => {
     );
     expect(selected()).toHaveLength(1);
 
+    const root = workspace.root;
+    const revealed: string[] = [];
+    workspace.subscribeReveal((id) => revealed.push(id));
     fireEvent.click(screen.getByLabelText("Add layout"));
     const added = workspace.session.getSnapshot().definitionView!;
     expect(added).not.toBe(layout.id);
+    expect(workspace.root === root).toBe(true);
+    expect([...root.pageFrameRects().keys()]).toEqual([layout.id, added]);
+    expect(revealed.at(-1)).toBe(added);
     expect(selected()).toEqual(
       workspace.itemsOfNode(bodyOf(added)!, 1).map((item) => item.identity),
     );
+    const addedBody = selected()[0]!;
+    const [shell] = workspace.itemsOfNode(bodyOf(layout.id)!, 1);
+    act(() => workspace.selectRecords([shell!.identity]));
+    expect(workspace.session.getSnapshot().definitionView).toBe(layout.id);
+    expect(selected()).toEqual([shell!.identity]);
+    act(() => workspace.selectRecords([addedBody], { additive: true }));
+    expect(workspace.session.getSnapshot().definitionView).toBe(added);
+    expect(selected()).toEqual([addedBody]);
+    fireEvent.click(within(screen.getByRole("tabpanel")).getByText("Shell"));
+    expect(revealed.at(-1)).toBe(layout.id);
+    expect(workspace.root === root).toBe(true);
+    act(() => {
+      workspace.execute(deleteLayout({ definitionId: layout.id }));
+    });
+    expect(workspace.session.getSnapshot().definitionView).toBe(added);
+    expect([...workspace.root.pageFrameRects().keys()]).toEqual([added]);
+    expect(selected()).toEqual([addedBody]);
+    act(() => {
+      workspace.undo();
+    });
+    expect([...workspace.root.pageFrameRects().keys()]).toEqual([
+      layout.id,
+      added,
+    ]);
     workspace.dispose();
   });
 

@@ -56,6 +56,7 @@ export function computeWidthFitViewport(
   containerSize: { width: number; height: number },
   hasCardHeaders = false,
   obstacles: readonly BoundingBox[] = [],
+  fit: "width" | "grid" = "width",
 ): { x: number; y: number; scale: number } {
   // Keep both titles clear of the docked panels on entry. The camera still uses the full canvas.
   let left = 0;
@@ -70,8 +71,16 @@ export function computeWidthFitViewport(
     if (box.x + box.width <= center) left = Math.max(left, box.x + box.width);
     if (box.x >= center) right = Math.min(right, box.x);
   }
+  // Layouts fits every row. The tall Library keeps its width fit and scrolls.
+  const maxScale =
+    fit === "grid"
+      ? Math.min(
+          1,
+          computeFitViewport({ canvasSize: frame, containerSize }).scale,
+        )
+      : 1;
   const scale = clampViewportZoom(
-    Math.min(1, (right - left - 2 * WIDTH_FIT_MARGIN) / frame.width),
+    Math.min(maxScale, (right - left - 2 * WIDTH_FIT_MARGIN) / frame.width),
   );
   return {
     scale,
@@ -81,12 +90,40 @@ export function computeWidthFitViewport(
   };
 }
 
+/** A Layouts list click needs no pan if the frame and its header are already visible. */
+export function catalogLayoutVisible(
+  frame: BoundingBox,
+  container: { width: number; height: number },
+  view: { x: number; y: number; scale: number },
+  obstacles: readonly BoundingBox[],
+): boolean {
+  const left = view.x + frame.x * view.scale;
+  const right = left + frame.width * view.scale;
+  const top =
+    view.y + frame.y * view.scale - PAGE_HEADER_HEIGHT - PAGE_HEADER_GAP;
+  const bottom = view.y + (frame.y + frame.height) * view.scale;
+  return (
+    left >= 0 &&
+    right <= container.width &&
+    top >= 0 &&
+    bottom <= container.height &&
+    !obstacles.some(
+      (box) =>
+        box.x < right &&
+        box.x + box.width > left &&
+        box.y < bottom &&
+        box.y + box.height > top,
+    )
+  );
+}
+
 /** Fit a frame by width and show its top (see `computeWidthFitViewport`). */
 export function fitCatalogPageWidth(
   frame: { x: number; y: number; width: number; height: number },
   containerSize: { width: number; height: number },
   hasCardHeaders = false,
   obstacles: readonly BoundingBox[] = [],
+  fit: "width" | "grid" = "width",
 ): void {
   if (!containerSize.width || !containerSize.height) return;
   const view = computeWidthFitViewport(
@@ -94,6 +131,7 @@ export function fitCatalogPageWidth(
     containerSize,
     hasCardHeaders,
     obstacles,
+    fit,
   );
   getViewportController().setPosition(view.x, view.y, view.scale, "discrete");
 }

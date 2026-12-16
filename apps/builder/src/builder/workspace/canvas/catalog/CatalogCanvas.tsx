@@ -184,6 +184,7 @@ import {
   openCatalogCameraMemory,
 } from "./catalogViewMemory";
 import {
+  catalogLayoutVisible,
   catalogUnionRect,
   componentPageTop,
   fitCatalogPageFrame,
@@ -445,7 +446,7 @@ export function CatalogCanvas({
       ),
     );
     // Compare Mode with "current page only": the Canvas draws the page the CSS side shows (the old
-    // Canvas's `visiblePageIdsOverride`); a definition view has one frame and is not filtered.
+    // Canvas's `visiblePageIdsOverride`); definition views are not filtered.
     const compareOnlyPage = (): string | undefined => {
       const { isCompareMode, filterCurrentPage } =
         useCompareModeStore.getState();
@@ -458,7 +459,12 @@ export function CatalogCanvas({
     /** The active page's body record: drawn on top of an overlapping page (pagePaintOrder.ts). */
     const activePageRoot = (): string | undefined => {
       const { definitionView, pageId } = workspace.session.getSnapshot();
-      if (definitionView && !isComponentsView(definitionView)) return undefined;
+      if (
+        definitionView &&
+        !isComponentsView(definitionView) &&
+        !workspace.root.layoutView
+      )
+        return undefined;
       return catalogViewBodyRecord(workspace, definitionView ?? pageId);
     };
     let scene: CatalogCanvasScene;
@@ -648,6 +654,7 @@ export function CatalogCanvas({
       selectionBounds: (id) => scene.selectionBounds(id),
       selectionHitBounds: (id) => scene.selectionHitBounds(id),
       viewport: sceneViewport,
+      layoutView: () => sceneRoot.layoutView,
       pageBorders: (area) => ({
         roots: chrome.pages().rootsWithin(area ?? chromeArea()),
         color: pageBorderColor,
@@ -705,7 +712,7 @@ export function CatalogCanvas({
           ? (catalogComponentRole(
               workspace.runtime.graph,
               target,
-              workspace.root.definitionView,
+              workspace.session.getSnapshot().definitionView,
             ) ?? null)
           : null;
       },
@@ -896,7 +903,7 @@ export function CatalogCanvas({
         catalogDropRestoredWrites(workspace.root, items, command),
       newId: workspace.newId,
       movablePageOf: (record) => {
-        if (isComponentsView(workspace.root.definitionView)) return undefined;
+        if (workspace.root.definitionView) return undefined;
         const graph = workspace.runtime.graph;
         const project = graph.getEntry(graph.projectId);
         const source = workspace.root.domInputs.get(record)?.sourceId;
@@ -956,10 +963,13 @@ export function CatalogCanvas({
     const camera = bindCatalogCamera({
       memory: openCatalogCameraMemory(workspace.runtime.graph.projectId),
       breakpoint: () => workspace.root.breakpoint,
-      view: () =>
-        isComponentsView(workspace.root.definitionView)
+      view: () => {
+        const { definitionView, layoutView } = workspace.root;
+        if (layoutView) return "layouts";
+        return isComponentsView(definitionView)
           ? COMPONENTS_VIEW
-          : workspace.root.definitionView,
+          : definitionView;
+      },
       camera: () => ({
         x: viewportState.x,
         y: viewportState.y,
@@ -969,8 +979,9 @@ export function CatalogCanvas({
         getViewportController().setPosition(saved.x, saved.y, saved.scale),
       fit: (containerSize) => {
         const frames = workspace.root.pageFrameRects();
-        if (isComponentsView(workspace.root.definitionView)) {
-          // Fit the two page columns together. Library can be many screens tall.
+        const { definitionView, layoutView } = workspace.root;
+        if (layoutView || isComponentsView(definitionView)) {
+          // Each Navigator tab has one camera shared by its frames.
           const bounds = catalogUnionRect([...frames.values()]);
           if (bounds)
             fitCatalogPageWidth(
@@ -978,16 +989,17 @@ export function CatalogCanvas({
               containerSize,
               publishedFrames.some((frame) => frame.closable),
               measureActionBarObstacles(containerEl),
+              layoutView ? "grid" : "width",
             );
           return;
         }
         const [firstPage] = frames.values();
-        // The definition edit view opens a small component at 100 % (a layout still fits).
+        // The definition edit view opens a small component at 100 %.
         if (firstPage)
           fitCatalogPageFrame(
             firstPage,
             containerSize,
-            workspace.root.definitionView ? 1 : Infinity,
+            definitionView ? 1 : Infinity,
           );
       },
     });
@@ -1421,9 +1433,31 @@ export function CatalogCanvas({
     // Pages tree select: glide that page frame to the center at the current zoom (the old
     // `panToPage` — 300 ms ease-out; a wheel or drag stops it where it is).
     const unsubscribeReveal = workspace.subscribeReveal((pageId) => {
-      const frame = workspace.root.pageFrameRects().get(pageId);
+      const frames = workspace.root.pageFrameRects();
+      const frame = frames.get(pageId);
       if (!frame) return;
-      const { width, height } = containerEl.getBoundingClientRect();
+      const size = containerEl.getBoundingClientRect();
+      const { width, height } = size;
+      if (workspace.root.layoutView) {
+        cancelPanAnimation();
+        const obstacles = measureActionBarObstacles(containerEl);
+        // A newly inserted layout is in the graph before the next scene publishes its header.
+        if (!publishedFrames.some((header) => header.id === pageId)) {
+          const bounds = catalogUnionRect([...frames.values()]);
+          if (bounds)
+            fitCatalogPageWidth(bounds, size, false, obstacles, "grid");
+          return;
+        }
+        if (
+          catalogLayoutVisible(
+            frame,
+            size,
+            getViewportController().getState(),
+            obstacles,
+          )
+        )
+          return;
+      }
       const zoom = zoomNow();
       animatePanTo(
         width / 2 - (frame.x + frame.width / 2) * zoom,

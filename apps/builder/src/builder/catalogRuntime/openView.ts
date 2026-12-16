@@ -3,11 +3,7 @@ import type {
   EntryId,
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import {
-  componentsViewRoot,
-  isComponentsView,
-  type CatalogComponentsViewId,
-} from "./originViewNode";
+import { componentsViewRoot, isComponentsView } from "./originViewNode";
 import type { CatalogDefinitionViewId } from "./session";
 import type { CatalogWorkspace } from "./workspace";
 
@@ -46,7 +42,7 @@ export function selectCatalogViewBody(
 /** Page lists pan within their canvas at the current zoom and select the frame's body. */
 export function openCatalogPage(
   workspace: CatalogWorkspace,
-  id: EntryId<"page"> | CatalogComponentsViewId,
+  id: EntryId<"page"> | CatalogDefinitionViewId,
 ): void {
   workspace.revealPage(id);
   selectCatalogViewBody(workspace, id);

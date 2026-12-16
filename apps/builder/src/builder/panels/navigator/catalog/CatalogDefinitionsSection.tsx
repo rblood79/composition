@@ -20,10 +20,7 @@ import {
   catalogNextLayoutName,
   type CatalogDefinitionItem,
 } from "../../../catalogRuntime/layouts";
-import {
-  openCatalogDefinition,
-  openCatalogPage,
-} from "../../../catalogRuntime/openView";
+import { openCatalogPage } from "../../../catalogRuntime/openView";
 import {
   useCatalogSession,
   useCatalogStepReading,
@@ -31,7 +28,6 @@ import {
 } from "../../../catalogRuntime/react";
 import {
   COMPONENTS_VIEW,
-  isComponentsView,
   PROJECT_COMPONENTS_VIEW,
 } from "../../../catalogRuntime/originView";
 import {
@@ -129,10 +125,7 @@ export const CatalogDefinitionsSection = memo(
     );
 
     const openDefinition = useCallback(
-      (id: CatalogDefinitionViewId) =>
-        isComponentsView(id)
-          ? openCatalogPage(workspace, id)
-          : openCatalogDefinition(workspace, id),
+      (id: CatalogDefinitionViewId) => openCatalogPage(workspace, id),
       [workspace],
     );
     const addLayout = useCallback(() => {
@@ -146,7 +139,7 @@ export const CatalogDefinitionsSection = memo(
         (item) => !items.some((known) => known.id === item.id),
       );
       if (plan !== undefined && created) openDefinition(created.id);
-    }, [graph, items, openDefinition, run, t]);
+    }, [graph, items, openDefinition, run, t, workspace.newId]);
     const renameLayout = useCallback(
       (item: DefinitionNode, typed: string) => {
         const name = typed.trim();

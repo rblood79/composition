@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { catalogUnionRect, computeWidthFitViewport } from "./catalogViewport";
+import {
+  catalogLayoutVisible,
+  catalogUnionRect,
+  computeWidthFitViewport,
+} from "./catalogViewport";
 
 /** ADR-248 Phase 4e-5 zoom to selection: the fitted rect is the union of the selected boxes. */
 describe("catalogUnionRect", () => {
@@ -56,6 +60,15 @@ describe("computeWidthFitViewport", () => {
     expect(view.x + view.scale * (pair.x + pair.width)).toBeCloseTo(1064);
   });
 
+  it("fits a multi-row Layouts grid below the toolbar and above the bottom edge", () => {
+    const row = { ...frame, height: 1760 };
+    const pair = catalogUnionRect([row, { ...row, y: 2040 }])!;
+    const size = { width: 1440, height: 900 };
+    const view = computeWidthFitViewport(pair, size, false, [], "grid");
+    expect(view.y + pair.y * view.scale).toBeCloseTo(92);
+    expect(view.y + (pair.y + pair.height) * view.scale).toBeCloseTo(808);
+  });
+
   it("does not blow a narrow frame up past 100 %", () => {
     const view = computeWidthFitViewport(
       { x: 0, y: 0, width: 300, height: 400 },
@@ -65,4 +78,18 @@ describe("computeWidthFitViewport", () => {
     // (centered across the container when it is narrower than the container)
     expect(view.x).toBeCloseTo((1000 - 300) / 2, 5);
   });
+});
+
+it("keeps a visible layout in place but reveals a frame hidden by a panel or zoom", () => {
+  const frame = { x: 100, y: 200, width: 600, height: 300 };
+  const size = { width: 1000, height: 700 };
+  const panels = [{ x: 0, y: 45, width: 220, height: 600 }];
+  const view = computeWidthFitViewport(frame, size, false, panels, "grid");
+  expect(catalogLayoutVisible(frame, size, view, panels)).toBe(true);
+  expect(catalogLayoutVisible(frame, size, { ...view, x: 80 }, panels)).toBe(
+    false,
+  );
+  expect(catalogLayoutVisible(frame, size, { ...view, scale: 2 }, panels)).toBe(
+    false,
+  );
 });

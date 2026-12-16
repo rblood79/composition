@@ -9,12 +9,14 @@ import type {
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import {
   createPage,
+  deleteLayout,
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import {
   catalogPageLayoutCommand,
   catalogPageLayoutView,
 } from "../pageLayoutSettings";
+import { catalogDefinitionList, catalogNewLayoutCommand } from "../layouts";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
@@ -99,6 +101,44 @@ async function open(screenWidth?: number) {
 }
 
 describe("ADR-248 4e page grid settings", () => {
+  it("lays all layouts out in document order on the Pages grid across edits and undo", async () => {
+    const { workspace, edit } = await open(1920);
+    try {
+      const add = (name: string) =>
+        workspace.execute(catalogNewLayoutCommand(name, workspace.newId));
+      const ids = () =>
+        catalogDefinitionList(workspace.runtime.graph, "layout").map(
+          (item) => item.id,
+        );
+      add("First");
+      add("Second");
+      const [first, second] = ids();
+      workspace.showDefinition(second!);
+      const frames = () => workspace.root.pageFrameRects();
+      expect([...frames().keys()]).toEqual([first, second]);
+      expect(frames().get(first!)).toMatchObject({
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+      });
+      expect(frames().get(second!)).toMatchObject({ x: 2000, y: 0 });
+      add("Third");
+      const third = ids()[2]!;
+      expect(frames().get(third)).toMatchObject({ x: 0, y: 1160 });
+      edit("desktop", { kind: "direction", direction: "vertical" });
+      expect(frames().get(third)).toMatchObject({ x: 0, y: 2320 });
+      workspace.execute(deleteLayout({ definitionId: first! }));
+      expect([...frames().keys()]).toEqual([second, third]);
+      expect(frames().get(second!)).toMatchObject({ x: 0, y: 0 });
+      workspace.undo();
+      expect([...frames().keys()]).toEqual([first, second, third]);
+      expect(frames().get(third)).toMatchObject({ x: 0, y: 2320 });
+    } finally {
+      workspace.dispose();
+    }
+  });
+
   it("lays Library and Local out together on the Pages grid, with independent heights", async () => {
     const { workspace, edit } = await open(1920);
     edit("desktop", { kind: "gap", gap: 112 });

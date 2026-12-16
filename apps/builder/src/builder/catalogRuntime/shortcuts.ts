@@ -65,8 +65,7 @@ export function catalogMenuHost(
       openDesignPanel("property");
       requestCatalogSwap(id);
     },
-    // (The root knows the view — no session snapshot per menu build, ADR-246 ratchet.)
-    definitionView: () => root.definitionView,
+    definitionView: () => workspace.session.getSnapshot().definitionView,
     pointIn: (identity, point) => {
       const record = workspace.root.domInputs.get(identity);
       const rect = workspace.root.getGeometry([identity]).get(identity);

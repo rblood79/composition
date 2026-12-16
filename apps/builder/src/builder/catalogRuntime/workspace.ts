@@ -103,6 +103,8 @@ import {
 } from "./session";
 import type { SlotChromeContext } from "./slotChrome";
 import type { CatalogStorage } from "./storage";
+import { catalogDefinitionList } from "./layouts";
+import { openCatalogPage } from "./openView";
 import type { CatalogComponentsViewId } from "./originViewNode";
 import type { CatalogThemeState } from "./theme";
 import { createCatalogTextMeasureCache } from "./textMeasureCache";
@@ -197,7 +199,9 @@ function rowOf(
 const isElementRecord = (sourceId: string) =>
   sourceId.startsWith("project:node:") || sourceId.startsWith("lib:template:");
 
-type CanvasPageId = EntryId<"page"> | CatalogComponentsViewId;
+type CanvasPageId = EntryId<"page"> | CatalogDefinitionViewId;
+const isDefinitionId = (id: string | undefined): id is EntryId<"definition"> =>
+  !!id?.startsWith("project:definition:");
 
 /** The unlocked library origins and their copy roots (the Library page's ◆ cells — ADR-282). */
 function libraryForksKey(graph: CatalogGraph): string {
@@ -489,7 +493,7 @@ export class CatalogWorkspace {
     // It can end the fill too: the last shell page removed.)
     this.fillScheduler?.restart();
     this.filled();
-    // The viewed definition is gone (an undo of its creation, a dissolve): back to the pages.
+    // Keep the layout canvas open while it still has a frame.
     const viewed =
       this.definitionView && !isComponentsView(this.definitionView)
         ? this.runtime.graph.getEntry(this.definitionView)
@@ -499,7 +503,11 @@ export class CatalogWorkspace {
       !isComponentsView(this.definitionView) &&
       viewed?.kind !== "definition"
     ) {
-      this.showDefinition(undefined);
+      const next = this.root.layoutView
+        ? catalogDefinitionList(this.runtime.graph, "layout")[0]?.id
+        : undefined;
+      if (next) openCatalogPage(this, next);
+      else this.showDefinition(undefined);
       return;
     }
     if (touchesTheme(result, this.projectId) && this.applyTheme())
@@ -652,10 +660,8 @@ export class CatalogWorkspace {
     );
   }
   /**
-   * The definition edit view (ADR-248 4e): a new root that draws this project definition's
-   * template instead of the pages (`undefined` = back to the pages). Its template nodes are owned
-   * nodes, so selection, the panels and every edit command work on them as on a page; the
-   * instances elsewhere follow each step.
+   * Layouts and Components each share one canvas. Switching frames within either
+   * keeps its composition root. Undefined returns to route pages.
    */
   showDefinition(
     definitionId: CatalogDefinitionViewId | LibraryDefinitionId | undefined,
@@ -705,7 +711,11 @@ export class CatalogWorkspace {
     )
       throw new Error(`CATALOG_DEFINITION_NOT_FOUND:${definitionId}`);
     const sharedCanvas =
-      isComponentsView(this.definitionView) && isComponentsView(definitionId);
+      (isComponentsView(this.definitionView) &&
+        isComponentsView(definitionId)) ||
+      (this.root.layoutView &&
+        viewed?.kind === "definition" &&
+        viewed.usage === "layout");
     this.definitionView = definitionId;
     this.session.setDefinitionView(definitionId);
     if (sharedCanvas) return;
@@ -1097,9 +1107,9 @@ export class CatalogWorkspace {
   }
 
   private readonly revealListeners = new Set<(id: CanvasPageId) => void>();
-  /** The two Navigator lists use the same pan request, in their respective canvas. */
+  /** Each Navigator list pans within its own canvas. */
   revealPage(id: CanvasPageId): void {
-    if (isComponentsView(id)) this.showDefinition(id);
+    if (isComponentsView(id) || isDefinitionId(id)) this.showDefinition(id);
     else {
       this.session.setPage(id);
       this.showDefinition(undefined);
@@ -1297,7 +1307,8 @@ export class CatalogWorkspace {
     const kind = owner ? this.runtime.graph.getEntry(owner)?.kind : undefined;
     return kind === "page"
       ? (owner as EntryId<"page">)
-      : kind === "definition" && owner === this.definitionView
+      : kind === "definition" &&
+          (this.root.layoutView || owner === this.definitionView)
         ? (owner as EntryId<"definition">)
         : undefined;
   }
@@ -1312,8 +1323,8 @@ export class CatalogWorkspace {
     const owner = this.ownerOfRecord(recordId);
     if (!chain.length || !owner) return undefined;
     let rows =
-      owner.startsWith("project:definition:") || isComponentsView(owner)
-        ? this.readModel.definitionRows(owner as CatalogDefinitionViewId)
+      isDefinitionId(owner) || isComponentsView(owner)
+        ? this.readModel.definitionRows(owner)
         : this.readModel.pageRows(owner as EntryId<"page">);
     let position: CatalogPosition | undefined;
     for (const id of chain) {
@@ -1332,7 +1343,10 @@ export class CatalogWorkspace {
     options?: { additive?: boolean },
   ): void {
     const owner = items[0] && this.ownerOfRecord(items[0].identity);
-    if (isComponentsView(owner) && owner !== this.definitionView) {
+    if (
+      (isComponentsView(owner) || isDefinitionId(owner)) &&
+      owner !== this.definitionView
+    ) {
       this.definitionView = owner;
       this.session.setDefinitionView(owner, items);
       return;

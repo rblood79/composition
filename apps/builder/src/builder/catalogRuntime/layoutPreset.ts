@@ -22,7 +22,6 @@ import type { NewId } from "../../../../../packages/shared/src/catalog/commands/
 import type {
   CatalogReader,
   DataBindingRef,
-  EntryId,
   InteractionEntry,
   NodeEntry,
   NodeId,
@@ -314,6 +313,82 @@ function slotTitle(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+function presetContainer(preset: LayoutPreset) {
+  return presetCss(normalizeFramePresetContainerStyle(preset.containerStyle));
+}
+
+function presetNodes(slots: LayoutPreset["slots"], newId: NewId) {
+  // 슬롯 Frame 안에 처음부터 들어가는 노드 (`SlotDefinition.content`) — `슬롯.key` 로 `wires` 가 가리킨다.
+  const contentIds = new Map<string, NodeId>();
+  const contentEntries: NodeEntry[] = [];
+  const entries: NodeEntry[] = slots.map((slot) => {
+    const layers = Object.fromEntries(
+      BREAKPOINTS.flatMap((breakpoint) => {
+        const styles = presetCss(slot.responsiveStyle?.[breakpoint]);
+        return Object.keys(styles).length
+          ? [[breakpoint, layerOf(catalogStyleWritesOf(styles))]]
+          : [];
+      }),
+    );
+    const children = (slot.instanceOf ? [] : (slot.content ?? [])).map(
+      (content) => {
+        const id = newId("node") as NodeId;
+        contentIds.set(`${slot.name}.${content.key}`, id);
+        contentEntries.push({
+          kind: "node",
+          id,
+          name: slotTitle(content.key),
+          definitionId: content.definitionId,
+          children: [],
+          props: Object.fromEntries(
+            Object.entries(content.props ?? {}).map(([key, value]) => [
+              key,
+              { kind: "set", value },
+            ]),
+          ),
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+          ...(content.ariaLabel
+            ? { metadata: { ariaLabel: content.ariaLabel } }
+            : {}),
+        } as unknown as NodeEntry);
+        return id;
+      },
+    );
+    return {
+      kind: "node",
+      id: newId("node") as NodeId,
+      name: slotTitle(slot.name),
+      definitionId: slot.instanceOf ?? FRAME_DEFINITION,
+      children,
+      // A preset Frame slot is named after the HTML element it is (an origin instance has its own —
+      // an App header is a frame, so its element is said here too, where the code view reads it).
+      props:
+        !slot.instanceOf || isAppHeader(slot.instanceOf)
+          ? { elementType: { kind: "set", value: slot.element ?? slot.name } }
+          : {},
+      ...layerOf(catalogStyleWritesOf(presetCss(slot.defaultStyle))),
+      descendantOverrides: [],
+      slot: { name: slot.name, required: slot.required },
+      ...(slot.ariaLabel ? { metadata: { ariaLabel: slot.ariaLabel } } : {}),
+      ...(Object.keys(layers).length ? { responsive: layers } : {}),
+    } as NodeEntry;
+  });
+  return { entries, contentEntries, contentIds };
+}
+
+/** Seed the same Single preset as Properties before the layout enters the graph. */
+export function catalogSingleLayout(newId: NewId) {
+  const preset = LAYOUT_PRESETS["content-single"]!;
+  const { entries, contentEntries } = presetNodes(preset.slots, newId);
+  return {
+    body: layerOf(catalogStyleWritesOf(presetContainer(preset))),
+    children: entries.map((entry) => entry.id),
+    entries: [...entries, ...contentEntries],
+  };
+}
+
 export function catalogLayoutPresetCommand(
   graph: CatalogGraph,
   input: {
@@ -344,9 +419,7 @@ export function catalogLayoutPresetCommand(
   const root = { kind: "node" as const, id: input.rootId };
   const commands: CatalogCommand[] = [];
 
-  const container = presetCss(
-    normalizeFramePresetContainerStyle(preset.containerStyle),
-  );
+  const container = presetContainer(preset);
   const rootNode = graph.getEntry(input.rootId);
   if (rootNode?.kind !== "node") return undefined;
   commands.push(
@@ -386,63 +459,10 @@ export function catalogLayoutPresetCommand(
     );
   }
 
-  // 슬롯 Frame 안에 처음부터 들어가는 노드 (`SlotDefinition.content`) — `슬롯.key` 로 `wires` 가 가리킨다.
-  const contentIds = new Map<string, NodeId>();
-  const contentEntries: NodeEntry[] = [];
-  const entries: NodeEntry[] = slots.map((slot) => {
-    const layers = Object.fromEntries(
-      BREAKPOINTS.flatMap((breakpoint) => {
-        const styles = presetCss(slot.responsiveStyle?.[breakpoint]);
-        return Object.keys(styles).length
-          ? [[breakpoint, layerOf(catalogStyleWritesOf(styles))]]
-          : [];
-      }),
-    );
-    const children = (slot.instanceOf ? [] : (slot.content ?? [])).map(
-      (content) => {
-        const id = input.newId("node") as NodeId;
-        contentIds.set(`${slot.name}.${content.key}`, id);
-        contentEntries.push({
-          kind: "node",
-          id,
-          name: slotTitle(content.key),
-          definitionId: content.definitionId,
-          children: [],
-          props: Object.fromEntries(
-            Object.entries(content.props ?? {}).map(([key, value]) => [
-              key,
-              { kind: "set", value },
-            ]),
-          ),
-          visual: {},
-          sizing: {},
-          descendantOverrides: [],
-          ...(content.ariaLabel
-            ? { metadata: { ariaLabel: content.ariaLabel } }
-            : {}),
-        } as unknown as NodeEntry);
-        return id;
-      },
-    );
-    return {
-      kind: "node",
-      id: input.newId("node") as NodeId,
-      name: slotTitle(slot.name),
-      definitionId: slot.instanceOf ?? FRAME_DEFINITION,
-      children,
-      // A preset Frame slot is named after the HTML element it is (an origin instance has its own —
-      // an App header is a frame, so its element is said here too, where the code view reads it).
-      props:
-        !slot.instanceOf || isAppHeader(slot.instanceOf)
-          ? { elementType: { kind: "set", value: slot.element ?? slot.name } }
-          : {},
-      ...layerOf(catalogStyleWritesOf(presetCss(slot.defaultStyle))),
-      descendantOverrides: [],
-      slot: { name: slot.name, required: slot.required },
-      ...(slot.ariaLabel ? { metadata: { ariaLabel: slot.ariaLabel } } : {}),
-      ...(Object.keys(layers).length ? { responsive: layers } : {}),
-    } as NodeEntry;
-  });
+  const { entries, contentEntries, contentIds } = presetNodes(
+    slots,
+    input.newId,
+  );
   // 프리셋이 걸어 두는 이벤트 — 두 끝이 모두 이번 적용에서 만들어질 때만 (merge 로 한쪽이 없으면 생략).
   const related: InteractionEntry[] = [];
   for (const wire of preset.wires ?? []) {

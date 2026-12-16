@@ -17,6 +17,7 @@ import { getPaletteItems } from "../panels/components/paletteItems";
 import { isComponentsView, isLibraryOrigin } from "./originView";
 import { catalogPaletteDefinitionId } from "./paletteInsert";
 import type { CatalogDefinitionViewId } from "./session";
+import { catalogSingleLayout } from "./layoutPreset";
 import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
 /** A project definition the Navigator lists (the definition edit view opens it). */
@@ -156,44 +157,25 @@ export function catalogNextLayoutName(
     if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
-/**
- * A new layout, as the old Layouts tab made one: a page body whose content is one slot
- * ("main", a frame that declares it) — applying it to a page puts the page's content there.
- */
+/** Create the body and its Single preset in one history step. */
 export function catalogNewLayoutCommand(
   name: string,
   newId: NewId,
 ): CatalogCommand {
   const rootId = newId("node") as NodeId;
-  const slotId = newId("node") as NodeId;
-  // The slot is named after the HTML element its frame is.
-  const slotName = "main";
+  const single = catalogSingleLayout(newId);
   const entries: NodeEntry[] = [
     {
       kind: "node",
       id: rootId,
       name: "Body",
       definitionId: BODY_DEFINITION,
-      children: [slotId],
+      children: single.children,
       props: {},
-      visual: {},
-      sizing: {},
+      ...single.body,
       descendantOverrides: [],
     },
-    {
-      kind: "node",
-      id: slotId,
-      name: "Main",
-      // A slot is any node with a slot declaration (the product library has no Slot element).
-      definitionId: "lib:definition:type-frame",
-      children: [],
-      props: { elementType: { kind: "set", value: slotName } },
-      // The content area spans the page (an applied page's content lays out in it).
-      visual: { width: { kind: "set", value: "100%" } },
-      sizing: {},
-      descendantOverrides: [],
-      slot: { name: slotName, required: false },
-    },
+    ...single.entries,
   ];
   return createLayout({ name, entries, rootId, newId, label: "Add layout" });
 }

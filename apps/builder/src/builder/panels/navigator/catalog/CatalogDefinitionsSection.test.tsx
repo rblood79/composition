@@ -23,7 +23,7 @@ vi.mock("../../../catalogRuntime/commandRunner", () => ({
   useCatalogCommandRunner: () => vi.fn(),
 }));
 vi.mock("../../../catalogRuntime/openView", () => ({
-  openCatalogDefinition: openDefinition,
+  openCatalogPage: openDefinition,
 }));
 
 afterEach(cleanup);

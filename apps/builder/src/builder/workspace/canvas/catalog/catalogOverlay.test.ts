@@ -224,6 +224,22 @@ describe("Builder 전용 Page 기본 테두리", () => {
     node.dispose();
   });
 
+  it("Layouts의 모든 프레임에 페이지와 같은 외곽선을 그리고 viewport fold는 생략한다", () => {
+    const input = inputs();
+    input.session = () => ({
+      ...inputs().session(),
+      definitionView: "project:definition:layout",
+    });
+    input.layoutView = () => true;
+    input.pageBorders = () => ({ roots: ["a", "b"], color, fold: 6 });
+    const { ck, canvas, paint } = surface();
+    const node = catalogOverlayNode(ck, input);
+    node.renderSkia(canvas, viewport);
+    expect(canvas.drawRect).toHaveBeenCalledTimes(2);
+    expect(paint.setStrokeWidth).toHaveBeenCalledWith(0.5);
+    node.dispose();
+  });
+
   it.each(COMPONENT_PAGE_VIEWS)(
     "%s 활성 시 두 페이지의 외곽선만 1px로 그린다",
     (definitionView) => {

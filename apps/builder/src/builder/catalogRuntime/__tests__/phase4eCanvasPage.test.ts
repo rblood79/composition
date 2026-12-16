@@ -9,6 +9,7 @@ import type {
 import { createPage } from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogCanvasGestures } from "../canvasGesture";
 import { catalogPageAlignCommand, catalogPageDropCommand } from "../canvasPage";
+import { catalogDefinitionList, catalogNewLayoutCommand } from "../layouts";
 import { COMPONENTS_VIEW } from "../originViewNode";
 import { runCatalogShortcut } from "../shortcuts";
 import { pickTopmostRecord } from "../canvasPick";
@@ -110,17 +111,21 @@ describe("ADR-248 Phase 4e-3b page frame drag", () => {
     expect(frame(SECOND)).toMatchObject({ x: second.x, y: second.y });
   });
 
-  it("keeps Components grid actions separate from route page placement", async () => {
+  it("keeps Components and Layouts grid actions separate from route page placement", async () => {
     const { workspace, placement } = await open();
     workspace.execute(
       catalogPageDropCommand(workspace.root, SECOND, { x: 40, y: -3000 })!,
     );
-    workspace.showDefinition(COMPONENTS_VIEW);
-    expect(catalogPageAlignCommand(workspace.root)).toBeUndefined();
-    expect(
-      catalogPageDropCommand(workspace.root, SECOND, { x: 300, y: 900 }),
-    ).toBeUndefined();
-    expect(placement()?.base.left).toBe(40);
+    workspace.execute(catalogNewLayoutCommand("Shell", workspace.newId));
+    const [layout] = catalogDefinitionList(workspace.runtime.graph, "layout");
+    for (const view of [COMPONENTS_VIEW, layout!.id] as const) {
+      workspace.showDefinition(view);
+      expect(catalogPageAlignCommand(workspace.root)).toBeUndefined();
+      expect(
+        catalogPageDropCommand(workspace.root, SECOND, { x: 300, y: 900 }),
+      ).toBeUndefined();
+      expect(placement()?.base.left).toBe(40);
+    }
     workspace.dispose();
   });
 
