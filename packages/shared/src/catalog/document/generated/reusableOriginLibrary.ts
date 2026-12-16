@@ -2357,7 +2357,8 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:type-ActionButtonGroup",
     "children": [
       "lib:template:component-actionbuttongroup__1",
-      "lib:template:component-actionbuttongroup__2"
+      "lib:template:component-actionbuttongroup__2",
+      "lib:template:component-actionbuttongroup__3"
     ],
     "props": {
       "size": "M",
@@ -2378,8 +2379,8 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:origin-component-actionbutton",
     "children": [],
     "props": {
-      "label": "Copy",
-      "icon": "copy"
+      "label": "Cut",
+      "icon": "scissors"
     },
     "visual": {}
   },
@@ -2388,8 +2389,18 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:origin-component-actionbutton",
     "children": [],
     "props": {
-      "label": "Edit",
-      "icon": "pencil"
+      "label": "Copy",
+      "icon": "clipboard-copy"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-actionbuttongroup__3",
+    "definitionId": "lib:definition:origin-component-actionbutton",
+    "children": [],
+    "props": {
+      "label": "Paste",
+      "icon": "clipboard-paste"
     },
     "visual": {}
   },
@@ -3008,8 +3019,11 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "children": [
       "lib:template:component-toolbar__button-1",
       "lib:template:component-toolbar__button-2",
+      "lib:template:component-toolbar__button-3",
       "lib:template:component-toolbar__separator",
-      "lib:template:component-toolbar__button-3"
+      "lib:template:component-toolbar__button-4",
+      "lib:template:component-toolbar__button-5",
+      "lib:template:component-toolbar__button-6"
     ],
     "props": {},
     "visual": {}
@@ -3019,7 +3033,9 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:origin-component-actionbutton",
     "children": [],
     "props": {
-      "label": "Action 1"
+      "label": "",
+      "icon": "bold",
+      "aria-label": "Bold"
     },
     "visual": {}
   },
@@ -3028,7 +3044,20 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:origin-component-actionbutton",
     "children": [],
     "props": {
-      "label": "Action 2"
+      "label": "",
+      "icon": "italic",
+      "aria-label": "Italic"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-toolbar__button-3",
+    "definitionId": "lib:definition:origin-component-actionbutton",
+    "children": [],
+    "props": {
+      "label": "",
+      "icon": "underline",
+      "aria-label": "Underline"
     },
     "visual": {}
   },
@@ -3042,11 +3071,35 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "visual": {}
   },
   {
-    "id": "lib:template:component-toolbar__button-3",
+    "id": "lib:template:component-toolbar__button-4",
     "definitionId": "lib:definition:origin-component-actionbutton",
     "children": [],
     "props": {
-      "label": "Action 3"
+      "label": "",
+      "icon": "clipboard-copy",
+      "aria-label": "Copy"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-toolbar__button-5",
+    "definitionId": "lib:definition:origin-component-actionbutton",
+    "children": [],
+    "props": {
+      "label": "",
+      "icon": "scissors",
+      "aria-label": "Cut"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-toolbar__button-6",
+    "definitionId": "lib:definition:origin-component-actionbutton",
+    "children": [],
+    "props": {
+      "label": "",
+      "icon": "clipboard-paste",
+      "aria-label": "Paste"
     },
     "visual": {}
   },

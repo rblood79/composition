@@ -44,7 +44,10 @@ import { getPaletteItems } from "../panels/components/paletteItems";
 import { catalogRacSlotLinkedTypes } from "../../../../../packages/shared/src/catalog/runtime/racSlot";
 import { catalogBuiltinOrigins } from "./layouts";
 import { catalogPaletteDefinitionId } from "./paletteInsert";
-import { catalogTemplateNodeAt as templateNodeAt } from "./insertParent";
+import {
+  catalogItemsSlotTarget,
+  catalogTemplateNodeAt as templateNodeAt,
+} from "./insertParent";
 
 /** The graph reads the slot section needs (`CatalogGraph` is one). */
 export interface CatalogSlotReader extends CatalogReader {
@@ -82,7 +85,7 @@ export interface CatalogSlotPosition {
 }
 
 /**
- * The slot position an edit target stands for: a descendant position as is; an instance node whose
+ * A descendant stands for its own position or a nested items wrapper’s root slot. An instance whose
  * component's root template node declares a slot (a ListBox · Toolbar · Form … origin — ADR-256
  * F4) stands for that root position, so the instance fills it from its own selection.
  */
@@ -90,7 +93,8 @@ export function catalogSlotTarget(
   graph: CatalogReader,
   target: EditTarget,
 ): Extract<EditTarget, { kind: "descendant" }> | undefined {
-  if (target.kind === "descendant") return target;
+  if (target.kind === "descendant")
+    return catalogItemsSlotTarget(graph, target);
   if (target.kind !== "node") return undefined;
   const node = graph.getEntry(target.id);
   if (node?.kind !== "node") return undefined;

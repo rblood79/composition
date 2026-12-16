@@ -125,32 +125,24 @@ export const SELECTION_COMPOSITE_DEFINITIONS: readonly LibraryDefinition[] = [
   },
 ];
 
+const actionBarButtons = [
+  "lib:template:component-actionbar__action1",
+  "lib:template:component-actionbar__action2",
+] as const;
+
 export const SELECTION_COMPOSITE_TEMPLATES: readonly LibraryTemplateNode[] = [
   {
     id: "lib:template:component-actionbar",
     definitionId: "lib:definition:type-ActionBar",
-    // S2 `ActionBar.tsx`: the actions' box first in the DOM (their Tab stop first), the clear ·
-    // count box second — shown at the start edge (S2 `order`; the root's `row-reverse` here, the
-    // engine has no `order`).
+    // Keep Layers, keyboard focus and visual order together.
     children: [
-      "lib:template:component-actionbar__actions-box",
       "lib:template:component-actionbar__summary",
+      "lib:template:component-actionbar__actions",
     ],
     props: {
       selectedItemCount: 1,
     },
     visual: {},
-  },
-  {
-    // S2's `div` around the ActionButtonGroup (`order: 1, marginStart: 'auto'`).
-    id: "lib:template:component-actionbar__actions-box",
-    definitionId: "lib:definition:type-frame",
-    children: ["lib:template:component-actionbar__actions"],
-    props: {},
-    visual: {},
-    layout: {
-      marginLeft: "auto",
-    },
   },
   {
     id: "lib:template:component-actionbar__summary",
@@ -192,11 +184,13 @@ export const SELECTION_COMPOSITE_TEMPLATES: readonly LibraryTemplateNode[] = [
   },
   {
     id: "lib:template:component-actionbar__actions",
-    definitionId: "lib:definition:type-ActionButtonGroup",
-    slot: { name: "Actions", required: false },
-    children: [
-      "lib:template:component-actionbar__action1",
-      "lib:template:component-actionbar__action2",
+    definitionId: "lib:definition:origin-component-actionbuttongroup",
+    children: actionBarButtons,
+    slotFills: [
+      {
+        templatePath: ["lib:template:component-actionbuttongroup"],
+        childIds: actionBarButtons,
+      },
     ],
     props: {
       isQuiet: true,
@@ -208,7 +202,9 @@ export const SELECTION_COMPOSITE_TEMPLATES: readonly LibraryTemplateNode[] = [
     definitionId: "lib:definition:origin-component-actionbutton",
     children: [],
     props: {
-      label: "Edit",
+      label: "",
+      icon: "pencil",
+      "aria-label": "Edit",
       isQuiet: true,
     },
     visual: {},
@@ -218,7 +214,9 @@ export const SELECTION_COMPOSITE_TEMPLATES: readonly LibraryTemplateNode[] = [
     definitionId: "lib:definition:origin-component-actionbutton",
     children: [],
     props: {
-      label: "Delete",
+      label: "",
+      icon: "trash-2",
+      "aria-label": "Delete",
       isQuiet: true,
     },
     visual: {},

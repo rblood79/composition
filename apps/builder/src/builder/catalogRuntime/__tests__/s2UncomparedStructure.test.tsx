@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 /**
  * S2 마이그레이션 체크리스트 §5 「구조 미대조 9종」 (2026-11-18) — 설치된 S2 1.8.2 와 대조해 남은 구조:
- * - ActionBar (`ActionBar.tsx`): DOM 순서 = 동작 묶음 (`div` > ActionButtonGroup `aria-label="Actions"`)
- *   먼저, 지우기 · 개수 묶음 뒤 — 화면은 지우기 · 개수가 왼쪽 (S2 `order`; 엔진에 `order` 가 없어 root
- *   `row-reverse`). 지우기 버튼 이름 · 묶음 이름은 S2 intl.
+ * - ActionBar: 선택 요약과 ActionButtonGroup을 화면 순서로 배치하고 S2의 접근성 이름을 유지한다.
  * - SegmentedControl (`SegmentedControl.tsx`): 기본 선택 = 첫 항목 (비활성이어도), 글자 없는 항목은 Text 없음.
  * - Avatar (`Avatar.tsx`): `alt` 기본 `''` (장식).
  * - Image (`Image.tsx`): 늘 `div > img`.
@@ -29,6 +27,7 @@ import type {
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { catalogAbsentByValue } from "../../../../../../packages/shared/src/catalog/runtime/presence";
 import { catalogGroupSelection } from "../../../../../../packages/shared/src/catalog/runtime/groupSelection";
+import { ActionBar } from "../../../../../../packages/shared/src/components/ActionBar";
 import { renderCatalogDom } from "../domBinding";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
@@ -127,19 +126,39 @@ async function open(type: string, props: Record<string, unknown> = {}) {
 }
 
 describe("S2 §5 — ActionBar", () => {
-  it("DOM: the actions come first (S2 order), named by S2's strings; the clear button after", async () => {
-    const { render } = await open("ActionBar");
-    const host = await render();
-    const buttons = [...host.querySelectorAll("button")];
-    expect(
-      buttons.map((b) => b.textContent || b.getAttribute("aria-label")),
-    ).toEqual(["Edit", "Delete", "Clear selection"]);
-    const group = host.querySelector(".react-aria-ActionButtonGroup")!;
+  function checkBar(host: HTMLElement) {
+    const bar = host.querySelector(".react-aria-ActionBar")!;
+    const group = bar.querySelector(":scope > .react-aria-ActionButtonGroup")!;
+    expect(bar.children).toHaveLength(2);
+    expect(bar.lastElementChild).toBe(group);
+    expect(group.getAttribute("role")).toBe("toolbar");
     expect(group.getAttribute("aria-label")).toBe("Actions");
-    // S2: the group sits in its own `div` (order 1, margin-start auto).
-    expect(group.parentElement).not.toBe(
-      host.querySelector(".react-aria-ActionBar"),
-    );
+    expect(group.hasAttribute("data-quiet")).toBe(true);
+    expect(group.textContent).toBe("");
+    expect(group.querySelectorAll("button svg")).toHaveLength(2);
+    expect(
+      [...bar.querySelectorAll("button")].map(
+        (b) => b.textContent || b.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Clear selection", "Edit", "Delete"]);
+  }
+
+  it("DOM: clear first, followed by the reusable Actions toolbar", async () => {
+    const { render } = await open("ActionBar");
+    checkBar(await render());
+  });
+
+  it("the public ActionBar has the same default children", async () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(createElement(ActionBar, { selectedItemCount: 1 })),
+      );
+      checkBar(host);
+    } finally {
+      await act(async () => root.unmount());
+    }
   });
 
   it("DOM: the names follow the locale (S2 intl ko-KR)", async () => {
@@ -150,9 +169,9 @@ describe("S2 §5 — ActionBar", () => {
         .querySelector(".react-aria-ActionButtonGroup")!
         .getAttribute("aria-label"),
     ).toBe("액션");
-    expect(
-      [...host.querySelectorAll("button")].at(-1)!.getAttribute("aria-label"),
-    ).toBe("선택 항목 지우기");
+    expect(host.querySelector("button")!.getAttribute("aria-label")).toBe(
+      "선택 항목 지우기",
+    );
   });
 
   it("Canvas: the clear · count group at the start edge, the actions at the end edge", async () => {
@@ -160,6 +179,13 @@ describe("S2 §5 — ActionBar", () => {
     const bar = ofType("ActionBar")[0]!;
     const group = ofType("ActionButtonGroup")[0]!;
     const clear = records().find((r) => r.props.slot === "clear")!;
+    expect(bar.children).toEqual([clear.parentId, group.id]);
+    expect(group.layout.marginLeft).toBeUndefined();
+    expect(
+      root.runtime.graph.library.templates.get(
+        "lib:template:component-actionbar__actions",
+      )?.definitionId,
+    ).toBe("lib:definition:origin-component-actionbuttongroup");
     // (Geometry is parent-relative — sum the chain.)
     const abs = (id: string) => {
       let x = 0;

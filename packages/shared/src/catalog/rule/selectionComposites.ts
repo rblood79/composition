@@ -7,9 +7,8 @@ const clearPaint = {
 };
 const actionBarBox = {
   display: "flex",
-  // S2 shows its second DOM box (clear · count) first with `order`; the engine has no `order`, so
-  // the row runs reversed — same picture, same DOM (actions first) as S2 (2026-11-18).
-  flexDirection: "row-reverse",
+  flexDirection: "row",
+  justifyContent: "space-between",
   alignItems: "center",
   width: "100%",
   height: "fit-content",
@@ -153,7 +152,9 @@ export const SELECT_BOX_RULE: ComponentRule = {
         isSelected: "{shadow.md}",
         isDisabled: "none",
       },
-      outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+      outline: {
+        isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+      },
       outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
     },
     composition: {

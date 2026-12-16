@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
 /**
  * S2 TableView 구조 (사용자 2026-11-19 「table 도 S2 (TableView) 와 같은 구조로」) — 설치된 S2 1.8.2
- * - ActionBar (`ActionBar.tsx`): DOM 순서 = 동작 묶음 (`div` > ActionButtonGroup `aria-label="Actions"`)
- *   먼저, 지우기 · 개수 묶음 뒤 — 화면은 지우기 · 개수가 왼쪽 (S2 `order`; 엔진에 `order` 가 없어 root
- *   `row-reverse`). 지우기 버튼 이름 · 묶음 이름은 S2 intl.
  * - SegmentedControl (`SegmentedControl.tsx`): 기본 선택 = 첫 항목 (비활성이어도), 글자 없는 항목은 Text 없음.
  * - Avatar (`Avatar.tsx`): `alt` 기본 `''` (장식).
  * - Image (`Image.tsx`): 늘 `div > img`.

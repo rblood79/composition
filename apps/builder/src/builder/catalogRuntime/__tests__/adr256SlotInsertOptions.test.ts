@@ -215,10 +215,10 @@ describe("ADR-256 G1 — slot insert list = children kind", () => {
         workspace.newId,
       ),
     );
-    // The first fill makes the template's 4 actions the instance's own, then appends the Button.
+    // The first fill makes the template's 6 icons and divider the instance's own, then appends the Button.
     const fill = catalogSlotPosition(graph, toolbar)?.fillIds ?? [];
-    expect(fill).toHaveLength(5);
-    const added = graph.getEntry(fill[4]);
+    expect(fill).toHaveLength(8);
+    const added = graph.getEntry(fill[7]);
     expect(
       added?.kind === "node" && definitionTypeName(graph, added.definitionId),
     ).toBe("Button");

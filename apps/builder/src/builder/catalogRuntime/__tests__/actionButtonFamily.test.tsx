@@ -128,8 +128,12 @@ it.each(["ActionButtonGroup", "ToggleButtonGroup"])(
         overflow: "hidden",
       });
       const boxes = h.of(itemType).map((node) => h.box(node.id));
-      expect(boxes.map((box) => box.width)).toEqual([106, 106]);
-      expect(boxes.map((box) => box.height)).toEqual([32, 32]);
+      expect(boxes.map((box) => box.width)).toEqual(
+        type === "ActionButtonGroup" ? [68, 68, 68] : [106, 106],
+      );
+      expect(boxes.map((box) => box.height)).toEqual(
+        type === "ActionButtonGroup" ? [32, 32, 32] : [32, 32],
+      );
       expect(h.box(label().id).width).toBeLessThanOrEqual(82);
       canvas = bindCatalogCanvas(h.root, h.root.pageRootRecords());
       expect(getSkiaNode(label().id)?.text).toMatchObject({
@@ -165,19 +169,29 @@ it.each(["ActionButtonGroup", "ToggleButtonGroup"])(
 describe("ActionButton family catalog consumers", () => {
   it("propagates group size and spacing on initial load, edits, Undo and reload", async () => {
     const h = await open();
-    expect(h.of("ActionButton")).toHaveLength(2);
+    expect(h.of("ActionButton")).toHaveLength(3);
+    expect(h.of("Icon").map((n) => n.props.iconName)).toEqual([
+      "scissors",
+      "clipboard-copy",
+      "clipboard-paste",
+    ]);
     expect(h.box(h.of("ActionButton")[0]!.id).height).toBe(32);
     h.write(h.group().id, {
       size: "XL",
       density: "compact",
       orientation: "vertical",
     });
-    expect(h.of("ActionButton").map((n) => n.props.size)).toEqual(["XL", "XL"]);
+    expect(h.of("ActionButton").map((n) => n.props.size)).toEqual([
+      "XL",
+      "XL",
+      "XL",
+    ]);
     const [first, second] = h.of("ActionButton").map((n) => h.box(n.id));
     expect(first!.height).toBe(48);
     expect(second!.y - first!.y - first!.height).toBeCloseTo(2);
     expect(h.paint().map((box) => box?.borderRadius)).toEqual([
       [10, 10, 0, 0],
+      [0, 0, 0, 0],
       [0, 0, 10, 10],
     ]);
     const document = h.workspace.runtime.graph.exportDocument();
@@ -195,12 +209,12 @@ describe("ActionButton family catalog consumers", () => {
     h.workspace.execute(
       setFields({
         targets: [h.workspace.positionOfRecord(h.group().id)!.target],
-        sizing: { width: { kind: "set", value: 300 } },
+        sizing: { width: { kind: "set", value: 301 } },
       }),
     );
     const [first, second] = h.of("ActionButton").map((n) => h.box(n.id));
-    expect(first!.width).toBe(146);
-    expect(second!.width).toBe(146);
+    expect(first!.width).toBe(95);
+    expect(second!.width).toBe(95);
     expect(second!.x - first!.x - first!.width).toBe(8);
     h.workspace.dispose();
   });
@@ -243,12 +257,17 @@ describe("ActionButton family catalog consumers", () => {
       );
       expect(host.querySelector('[role="toolbar"]')).not.toBeNull();
       const buttons = host.querySelectorAll("button");
-      expect(buttons).toHaveLength(2);
+      expect(buttons).toHaveLength(3);
       expect(buttons[0]!.disabled).toBe(false);
       expect(buttons[1]!.disabled).toBe(true);
       expect(buttons[0]!.dataset.quiet).toBe("true");
       expect(buttons[0]!.dataset.staticColor).toBe("white");
-      expect(buttons[0]!.textContent).toBe("Copy");
+      expect([...buttons].map((b) => b.textContent)).toEqual([
+        "Cut",
+        "Copy",
+        "Paste",
+      ]);
+      expect([...buttons].every((b) => b.querySelector("svg"))).toBe(true);
     } finally {
       await act(async () => reactRoot.unmount());
       host.remove();

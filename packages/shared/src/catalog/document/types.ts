@@ -278,9 +278,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      한 벌의 저장형 JSON, 한 벌 id 는 `definition.id`) 과 `ProjectEntry.designSystemIds?`. 문서 검증은
  *      모양 · 닫힌 키 · id 유일 · 내장 id 예약만 보고 값 검사 (`validateDesignSystem`) 는 명령과 가져오기가
  *      한다. 옛 104 문서는 변환 없이 거절한다.
+ * 106 — ActionBar의 작업 버튼은 중간 Frame 없이 ActionButtonGroup 인스턴스의 슬롯을 채운다.
+ *      ActionButtonGroup은 버튼 3개, Toolbar는 아이콘 버튼 6개와 구분선으로 구성한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 105 as const;
+export const LIBRARY_CONTRACT_VERSION = 106 as const;
 
 export type EntryKind =
   | "project"

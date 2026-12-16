@@ -31,8 +31,8 @@ describe("ActionButton origin Property contract", () => {
         ["avatar", "string"],
         ["badge", "number"],
       ]);
-      const initialLabel = grouped ? "Copy" : "Action";
-      const initialIcon = grouped ? "copy" : undefined;
+      const initialLabel = grouped ? "Cut" : "Action";
+      const initialIcon = grouped ? "scissors" : undefined;
       expect(content[0]!.currentValue).toBe(initialLabel);
       expect(content[1]!.currentValue).toBe(initialIcon);
       const patch = (values: Record<string, string | undefined>) => {

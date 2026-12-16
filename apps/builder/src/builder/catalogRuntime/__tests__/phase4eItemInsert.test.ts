@@ -14,6 +14,7 @@ import type {
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import {
   insertNodes,
+  removeTargets,
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import type { CatalogConsumerNode } from "../compositionRoot";
@@ -24,6 +25,7 @@ import {
   GROUP_ITEMS_WRAPPER,
 } from "../../../../../../packages/shared/src/catalog/commands/collections";
 import { catalogItemInsertChoices } from "../itemInsert";
+import { catalogInsertParent } from "../insertParent";
 import { catalogChildKind } from "../../../../../../packages/shared/src/catalog/nesting/nestingRules";
 import { getPaletteItems } from "../../panels/components/paletteItems";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
@@ -211,6 +213,50 @@ describe("ADR-248 4e item insert ('+')", () => {
         ),
       );
       expect(childTypes(workspace, hostType)).toEqual(before);
+    } finally {
+      workspace.dispose();
+    }
+  });
+
+  it("ActionBar와 내부 Actions가 같은 ActionButtonGroup 슬롯을 편집하고 복원한다", async () => {
+    const workspace = await open("ActionBar");
+    try {
+      const { graph } = workspace.runtime;
+      const group = () => recordOf(workspace, "ActionButtonGroup");
+      const target = workspace.positionOfRecord(group().id)!.target;
+      const slot = catalogSlotTarget(graph, target)!;
+      expect(slot.address).toEqual({
+        instances: [HOST, "lib:template:component-actionbar__actions"],
+        templatePath: ["lib:template:component-actionbuttongroup"],
+      });
+      expect(catalogInsertParent(graph, target)).toEqual(slot);
+      const actions = () => catalogSlotPosition(graph, target)!.fillIds!;
+      const icons = () =>
+        actions().map((id) => (graph.getEntry(id) as NodeEntry).props.icon);
+      const initial = ["pencil", "trash-2"].map((value) => ({
+        kind: "set",
+        value,
+      }));
+      expect(icons()).toEqual(initial);
+      add(workspace, "ActionBar", "ActionButton");
+      expect(actions()).toHaveLength(3);
+      const [button] = catalogSlotInsertOptions(graph, target);
+      expect(button?.type).toBe("ActionButton");
+      workspace.execute(
+        catalogSlotCommands.fill(slot, button!.definitionId, workspace.newId),
+      );
+      expect(actions()).toHaveLength(4);
+      expect(group().children).toHaveLength(4);
+      workspace.execute(
+        removeTargets({ targets: [{ kind: "node", id: actions()[0]! }] }),
+      );
+      expect(group().children).toHaveLength(3);
+      workspace.undo();
+      expect(group().children).toHaveLength(4);
+      expect(icons().slice(0, 2)).toEqual(initial);
+      workspace.execute(catalogSlotCommands.restore(slot, workspace.newId));
+      expect(icons()).toEqual(initial);
+      expect(group().children).toHaveLength(2);
     } finally {
       workspace.dispose();
     }

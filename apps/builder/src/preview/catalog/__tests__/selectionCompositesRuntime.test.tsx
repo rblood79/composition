@@ -195,20 +195,19 @@ it("ActionBar emphasis re-evaluates button static color and direct count without
     [...h.workspace.root.canvasInputs.values()].filter(
       (node) => h.workspace.root.typeOf(node) === "Text",
     );
-  const actionTextColors = texts()
-    .filter((node) => ["Edit", "Delete"].includes(String(node.props.children)))
-    .map((node) => node.derivedProps?.color);
-  expect(actionTextColors).toEqual([
-    expectedStatic === "white" ? "#ffffff" : "#000000",
-    expectedStatic === "white" ? "#ffffff" : "#000000",
-  ]);
-  const clearIcon = [...h.workspace.root.canvasInputs.values()].find(
-    (node) =>
-      h.workspace.root.typeOf(node) === "Icon" && node.props.iconName === "x",
-  )!;
-  expect(clearIcon.derivedProps?.color).toBe(
-    expectedStatic === "white" ? "#ffffff" : "#000000",
+  const icons = [...h.workspace.root.canvasInputs.values()].filter(
+    (node) => h.workspace.root.typeOf(node) === "Icon",
   );
+  expect(icons.map((node) => node.props.iconName).sort()).toEqual([
+    "pencil",
+    "trash-2",
+    "x",
+  ]);
+  for (const icon of icons) {
+    expect(icon.derivedProps?.color).toBe(
+      expectedStatic === "white" ? "#ffffff" : "#000000",
+    );
+  }
   expect(
     texts().some(
       (node) =>

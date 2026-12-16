@@ -203,8 +203,11 @@ it("folded Code View wrappers render the same origin defaults without explicit c
   try {
     const bar = h.host.querySelector(".react-aria-ActionBar")!;
     expect(bar.textContent).toContain("1 selected");
-    expect(bar.textContent).toContain("Edit");
-    expect(bar.textContent).toContain("Delete");
+    for (const name of ["Edit", "Delete"]) {
+      const button = bar.querySelector(`button[aria-label="${name}"]`);
+      expect(button?.textContent).toBe("");
+      expect(button?.querySelector("svg")).toBeTruthy();
+    }
     expect(bar.querySelector('button[slot="clear"]')).not.toBeNull();
     const options = [
       ...h.host.querySelectorAll<HTMLElement>('[role="option"]'),

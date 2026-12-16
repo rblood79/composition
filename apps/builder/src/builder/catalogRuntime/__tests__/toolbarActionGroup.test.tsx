@@ -106,8 +106,18 @@ describe("Toolbar = S2 action group", () => {
   it("its origin holds ActionButtons and an unsized divider", async () => {
     const h = await open();
     try {
-      expect(h.of("ActionButton")).toHaveLength(3);
+      expect(h.of("ActionButton")).toHaveLength(6);
       expect(h.of("Button")).toHaveLength(0);
+      const toolbar = h.of("Toolbar")[0]!;
+      expect(toolbar.children[3]).toBe(h.of("Separator")[0]!.id);
+      expect(h.of("Icon").map((node) => node.props.iconName)).toEqual([
+        "bold",
+        "italic",
+        "underline",
+        "clipboard-copy",
+        "scissors",
+        "clipboard-paste",
+      ]);
       const separator = h.of("Separator")[0]!;
       // (S2 Divider in a row: `alignSelf: stretch`, its thickness the rule's — no authored 1 × 20.)
       expect(separator.sizing.width).toBeUndefined();
@@ -132,11 +142,9 @@ describe("Toolbar = S2 action group", () => {
         isDisabled: true,
       });
       const buttons = h.of("ActionButton");
-      expect(buttons.map((node) => node.props.size)).toEqual([
-        "XL",
-        "XL",
-        "XL",
-      ]);
+      expect(buttons.map((node) => node.props.size)).toEqual(
+        Array(6).fill("XL"),
+      );
       expect(h.box(buttons[0]!.id).height).toBe(48);
       expect(
         buttons.map((node) => [
@@ -147,7 +155,7 @@ describe("Toolbar = S2 action group", () => {
           node.derivedProps?.isDisabled,
         ]),
       ).toEqual(
-        Array.from({ length: 3 }, () => [true, true, "white", "compact", true]),
+        Array.from({ length: 6 }, () => [true, true, "white", "compact", true]),
       );
       // (compact: the buttons sit 2 apart — S2 `gap: 2`.)
       const [first, second] = buttons.map((node) => h.box(node.id));
@@ -160,8 +168,21 @@ describe("Toolbar = S2 action group", () => {
       expect(element.classList.contains("react-aria-Toolbar")).toBe(true);
       expect(element.getAttribute("data-density")).toBe("compact");
       const dom = [...host.querySelectorAll("button")];
-      expect(dom).toHaveLength(3);
-      expect(dom.map((button) => button.disabled)).toEqual([true, true, true]);
+      expect(dom).toHaveLength(6);
+      expect(dom.every((button) => button.disabled)).toBe(true);
+      expect(dom.map((button) => button.getAttribute("aria-label"))).toEqual([
+        "Bold",
+        "Italic",
+        "Underline",
+        "Copy",
+        "Cut",
+        "Paste",
+      ]);
+      expect(
+        dom.every(
+          (button) => !button.textContent && button.querySelector("svg"),
+        ),
+      ).toBe(true);
       expect(dom[0]!.dataset.quiet).toBe("true");
       expect(dom[0]!.dataset.staticColor).toBe("white");
       expect(dom[0]!.dataset.size).toBe("XL");

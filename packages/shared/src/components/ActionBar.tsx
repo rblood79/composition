@@ -56,7 +56,13 @@ export const ActionBar = forwardRef<HTMLDivElement, ActionBarProps>(
           children ??
             selectionCompositesDefaultChildren(
               "ActionBar",
-              { frame: "div", Text, Icon, ActionButton, ActionButtonGroup },
+              {
+                frame: "div",
+                Text,
+                Icon,
+                ActionButton,
+                actionbuttongroup: ActionButtonGroup,
+              },
               {
                 selectedCountText: catalogSelectionCountText(
                   selectedItemCount,

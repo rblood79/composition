@@ -6,6 +6,32 @@ import type {
   NodeId,
   NodeParent,
 } from "../../../../../packages/shared/src/catalog/document/types";
+import {
+  CommandDraft,
+  listParent,
+} from "../../../../../packages/shared/src/catalog/commands/context";
+import { GROUP_ITEMS_WRAPPER } from "../../../../../packages/shared/src/domain/componentTraits";
+
+const itemWrappers = new Set(Object.values(GROUP_ITEMS_WRAPPER));
+
+/** An items wrapper instantiated by a template (ActionBar's Actions) stores its
+ * buttons on the nested group's root slot, the same address used by listParent. */
+export function catalogItemsSlotTarget(
+  graph: CatalogReader,
+  target: Extract<EditTarget, { kind: "descendant" }>,
+) {
+  const id = target.address.templatePath.at(-1);
+  if (!id?.startsWith("lib:")) return target;
+  const template = graph.library.templates.get(id as `lib:template:${string}`);
+  if (!template?.slotFills?.length) return target;
+  const definition = graph.library.definitions.get(
+    template.definitionId as `lib:definition:${string}`,
+  );
+  if (definition?.mode !== "composite" || !itemWrappers.has(definition.name))
+    return target;
+  const parent = listParent(new CommandDraft(graph), target);
+  return parent.kind === "descendant" ? parent : target;
+}
 
 /** The template node at an instance address (a library template or a project template node). */
 export function catalogTemplateNodeAt(
@@ -51,8 +77,9 @@ export function catalogInsertParent(
       ? { kind: "descendant", ownerId: target.id, address }
       : undefined;
   }
-  return catalogTemplateNodeAt(graph, target.address)?.slot
-    ? { kind: "descendant", ownerId: target.ownerId, address: target.address }
+  const slotTarget = catalogItemsSlotTarget(graph, target);
+  return catalogTemplateNodeAt(graph, slotTarget.address)?.slot
+    ? slotTarget
     : undefined;
 }
 

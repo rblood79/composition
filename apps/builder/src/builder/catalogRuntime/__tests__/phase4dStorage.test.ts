@@ -257,36 +257,42 @@ describe("ADR-248 Phase 4d storage connection", () => {
     });
   });
 
-  it("old formats fail visibly: an old IDB head, the old app's JSON, and publish", async () => {
-    const { name, storage } = await setup();
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open(name, 1);
-      request.onsuccess = () => {
-        const transaction = request.result.transaction("heads", "readwrite");
-        transaction.objectStore("heads").put({
-          projectId: "project:project:old",
-          format: "composition-canonical",
-          schemaVersion: 1,
-          libraryContractVersion: 105,
-          rootId: "project:project:old",
-          revision: 3,
-        });
-        transaction.oncomplete = () => {
-          request.result.close();
-          resolve();
+  it.each([
+    ["composition-canonical", 106],
+    ["composition-catalog", 105],
+  ])(
+    "refuses an old IDB head (%s, contract %i)",
+    async (format, libraryContractVersion) => {
+      const { name, storage } = await setup();
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open(name, 1);
+        request.onsuccess = () => {
+          const transaction = request.result.transaction("heads", "readwrite");
+          transaction.objectStore("heads").put({
+            projectId: "project:project:old",
+            format,
+            schemaVersion: 1,
+            libraryContractVersion,
+            rootId: "project:project:old",
+            revision: 3,
+          });
+          transaction.oncomplete = () => {
+            request.result.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
         };
-        transaction.onerror = () => reject(transaction.error);
-      };
-    });
-    expect(
-      (await storage.list()).find(
-        (item) => item.projectId === "project:project:old",
-      ),
-    ).toMatchObject({ supported: false, name: undefined });
-    await expect(
-      storage.load("project:project:old" as EntryId<"project">, library!),
-    ).rejects.toThrow("UNSUPPORTED_PROJECT_FORMAT");
-  });
+      });
+      expect(
+        (await storage.list()).find(
+          (item) => item.projectId === "project:project:old",
+        ),
+      ).toMatchObject({ supported: false, name: undefined });
+      await expect(
+        storage.load("project:project:old" as EntryId<"project">, library!),
+      ).rejects.toThrow("UNSUPPORTED_PROJECT_FORMAT");
+    },
+  );
 
   const OLD_EXPORT = join(
     __dirname,
