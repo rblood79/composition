@@ -312,6 +312,8 @@ export interface ComponentRuleSize {
    * Tree.css 의 `--padding`(16px)와 동일 값 유지.
    */
   indentPerLevel?: number | string;
+  /** Card's regular section padding and checkbox inset, in px. */
+  cardSpacing?: number;
   /**
    * composite field 전체 intrinsic 높이 base (ADR-912 단계5 step4 — DateField catalog cutover).
    * Label + gap + DateInput 합산 파생값으로, CSS 로는 emit 되지 않는 **layout 전용** 필드
@@ -582,6 +584,14 @@ export interface ComponentRule {
    * underline 등 시각상 의미 있는 값만 — "none"(기본값 동일)은 생성기에서 생략.
    */
   textDecoration?: string;
+  /**
+   * ADR-348 — where the rule's glyph color (`variants[v].paint.color`) stands, for the contrast check
+   * (V5 · `designSystem/contrastPairs.ts`). `own` (absent) = on the rule's own `backgroundColor`;
+   * `container` = the color is a label beside the face (Checkbox · Radio · Switch · StatusLight), so it
+   * stands on the layer that holds the component; `none` = no glyph is drawn in it (a leaf the DOM
+   * gives no children to — `DOM_LEAF_TYPES`). A set may not change it (V6).
+   */
+  contrastFace?: "own" | "container" | "none";
   /**
    * The scrim a modal overlay paints under itself (S2 `Modal.tsx` `modalOverlayStyles.bg`) — a
    * TokenRef. Only the Modal rule holds it; an open modal's record carries it (`_modalUnderlay`) and

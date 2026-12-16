@@ -12,6 +12,7 @@ import {
   centerPadding,
   defineRuleLengthForms,
   em,
+  isFilledSizeKey,
   ofHeight,
   resolveToken,
   s2ControlPaddingY,
@@ -73,6 +74,7 @@ function restore(value: unknown): unknown {
 function stateControlPadding(
   type: string,
   sizes: Record<string, object> | undefined,
+  defaultSize: string | undefined,
 ): void {
   const defaults = (
     SPECTRUM2_DESIGN_SYSTEM.table as unknown as Record<
@@ -80,9 +82,33 @@ function stateControlPadding(
       { sizes?: Record<string, Record<string, unknown>> }
     >
   )[type]?.sizes;
-  for (const [name, block] of Object.entries(sizes ?? {})) {
+  const rootName = defaultSize ?? "M";
+  // (the default size first — a size that leaves paddingY out takes its choice, ADR-348)
+  const names = Object.keys(sizes ?? {}).sort(
+    (a, b) => Number(b === rootName) - Number(a === rootName),
+  );
+  const rootBlock = sizes?.[rootName] as Record<string, unknown> | undefined;
+  const centre = (size: Record<string, unknown>) =>
+    Object.defineProperty(size, "paddingY", {
+      enumerable: true,
+      configurable: false,
+      get: () => s2ControlPaddingY(size) ?? 0,
+    });
+  for (const name of names) {
+    const block = sizes![name]!;
     const size = block as Record<string, unknown>;
     if (!("paddingY" in size)) continue;
+    if (isFilledSizeKey(block, "paddingY")) {
+      // (left out: the default size's choice — a centring is this size's own, over its own height; a
+      //  length is the default size's number)
+      size.controlPaddingY =
+        rootBlock?.controlPaddingY === "center" &&
+        s2ControlPaddingY({ ...size, controlPaddingY: "center" }) !== undefined
+          ? "center"
+          : "explicit";
+      if (size.controlPaddingY === "center") centre(size);
+      continue;
+    }
     const base = defaults?.[name];
     const centred =
       size.paddingY === "center" ||
@@ -95,11 +121,7 @@ function stateControlPadding(
       continue;
     }
     size.controlPaddingY = "center";
-    Object.defineProperty(size, "paddingY", {
-      enumerable: true,
-      configurable: false,
-      get: () => s2ControlPaddingY(size) ?? 0,
-    });
+    centre(size);
   }
 }
 
@@ -153,12 +175,16 @@ export function hydrateDesignSystem(
   }
   const replaced = restore(stored.rules) as Record<
     string,
-    { sizes?: Record<string, object>; densities?: Record<string, object> }
+    {
+      sizes?: Record<string, object>;
+      densities?: Record<string, object>;
+      defaultSize?: string;
+    }
   >;
   // (the getters read the installed maps — the active set's tokens after the theme install)
   defineRuleLengthForms(replaced, (ref: TokenRef) => resolveToken(ref));
   for (const [type, rule] of Object.entries(replaced))
-    stateControlPadding(type, rule.sizes);
+    stateControlPadding(type, rule.sizes, rule.defaultSize);
   const table = Object.freeze({
     ...SPECTRUM2_DESIGN_SYSTEM.table,
     ...replaced,

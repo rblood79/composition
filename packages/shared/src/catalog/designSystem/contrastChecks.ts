@@ -20,7 +20,7 @@ import { resolveThemeSnapshot } from "../runtime/resolveThemeSnapshot";
 import { loadThemeLadders } from "../runtime/themeLadders";
 import { TINT_PRESETS } from "../runtime/tintToSkiaColors";
 import { defaultPairKeys, pairKey } from "./contrastPairs";
-import type { ActiveDesignSystem } from "./types";
+import type { ActiveDesignSystem, ContrastPair } from "./types";
 import type { DesignSystemRejection } from "./validate";
 
 interface Palette {
@@ -59,11 +59,22 @@ export async function designSystemContrastIssues(
   set: ActiveDesignSystem,
 ): Promise<DesignSystemRejection[]> {
   const known = defaultPairKeys();
-  const fresh = set.contrastPairs.filter((pair) => !known.has(pairKey(pair)));
-  if (fresh.length === 0) return [];
+  return contrastPairIssues(
+    set.contrastPairs.filter((pair) => !known.has(pairKey(pair))),
+  );
+}
+
+/**
+ * The pairs of `pairs` under 4.5 in some palette — every pair, none taken as known (the default table's
+ * own pairs are judged here by `adr348ContrastFace`, which `adr302HubRules` once covered in part).
+ */
+export async function contrastPairIssues(
+  pairs: readonly ContrastPair[],
+): Promise<DesignSystemRejection[]> {
+  if (pairs.length === 0) return [];
   await loadThemeLadders();
   const out: DesignSystemRejection[] = [];
-  for (const pair of fresh) {
+  for (const pair of pairs) {
     const failing = allPalettes().filter(({ colors }) => {
       const fg = colors[pair.foreground];
       const bg = colors[pair.background];

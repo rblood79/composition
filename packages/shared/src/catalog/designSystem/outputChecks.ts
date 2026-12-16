@@ -131,7 +131,7 @@ export function designSystemOutputIssues(
           path: `rules.${type}`,
           message: `.react-aria-${target} is no longer painted — a set keeps the default's targets`,
         });
-    // a property the sheet writes at one size is written at every size of the rule
+    // a property the sheet writes at one size is written at every other size of the rule
     const blocks = sizeBlocks(after, name);
     const written = new Set(
       [...blocks.values()].flat().flatMap((line) => property(line) ?? []),
@@ -141,7 +141,11 @@ export function designSystemOutputIssues(
     const props = (lines: readonly string[] | undefined) =>
       new Set((lines ?? []).flatMap((line) => property(line) ?? []));
     const defaultBlocks = sizeBlocks(before, name);
+    // (ADR-348 — a key a size leaves out reads the default size's, so only the default size can be bare:
+    //  nothing shows through there, and a bare default size is the same bare box on both consumers)
+    const defaultSize = set.table[type]?.defaultSize ?? "M";
     for (const size of sizes) {
+      if (size === defaultSize) continue;
       const here = props(blocks.get(size));
       // (a property the default sheet also leaves out at this size is the default set's own shape)
       const defaultHere = defaultBlocks.has(size)

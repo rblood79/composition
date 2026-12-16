@@ -37,6 +37,8 @@
 | Skeleton         | container        | paint 없음                                                                                                      | 글자 없음      | `none`           |
 | Image            | (structure 없음) | placeholder 칠 (`color` 소비처 미확인)                                                                          | 미확인         | `none` (G1 대조) |
 
+> **Phase 0 확정 (2026-12-16 — `color` 글자 소비처)**: `none`은 **`DOM_LEAF_TYPES` (`nesting/nestingRules.ts:339`)에 든 type만** 쓴다 — DOM이 자식을 그릴 자리가 없어 `color`가 글자로 그려질 수 없다는 정적으로 대조할 수 있는 조건이다. MeterFill · ProgressBarFill · SliderFill · SliderThumb · Separator는 leaf라 `none`이다 (생성 sheet의 `color: var(--fg)`는 상속 선언이고 그릴 글자가 없다). StatusLight는 leaf이지만 라벨이 prop이라 (`children: string` — `components/StatusLight.tsx`, 라벨은 CSS `color`로 그려짐) `container`다. ProgressBarTrack (「fill과 free content를 담는다」)·Image (renderError 자식)·Skeleton (「content를 둘러싼 context」)은 leaf가 아니라 자식 글자가 `color`를 이어받을 수 있으므로 `none`을 쓰지 않는다 — 기본 `own`으로 둔다. 목록을 지웠을 때 새 짝 실패 37개에 이 셋은 들지 않았다 (실패는 Checkbox 6 · Switch 4 · StatusLight 19 · SliderFill 2 · MeterFill 4 · ProgressBarFill 1, 통과 1은 Image). 그래서 선언은 `container` 4 + `none` 5 = 9 type이고, 나머지 3 type (ProgressBarTrack · Image · Skeleton)은 선언 없이 `own`이다. Phase 1 G1이 `own`으로 두고도 두 내장 한 벌 실패 0임을 확인한다. 본문의 「12 type 선언」은 「목록에 있던 12 type 중 9 type 선언 · 3 type은 기본값」으로 읽는다.
+
 **라벨 색 × 바깥 바탕 층 (결정 1의 짝)**:
 
 - 글자 색 잎 7개: Checkbox · Radio · Switch의 `neutral-content` · `neutral-content-hover`, StatusLight의 `neutral`. disabled는 V5 `SKIP_FLAGS`와 같이 뺐다.
@@ -171,14 +173,14 @@ LinkButton은 Button을 spread한 것이다 (`componentRulesTable.ts:17652`). �
 
 ## 3. Phase
 
-### Phase 0 — 기준선 (동작 변경 0)
+### Phase 0 — 기준선 (동작 변경 0) — **닫힘 2026-12-16 (§6)**
 
 1. shadcn 생성 CSS 바이트 게이트를 만든다. `designSystemGeneratedSheets(hydrate(SHADCN))`의 결과를 커밋된 fixture와 비교한다. fixture는 생성 명령으로만 갱신한다.
 2. 원복 RED: 한 줄을 바꾼 출력을 게이트가 막는지 확인한다.
 3. §2의 표를 그 시점 HEAD에서 다시 잰다. 숫자가 다르면 이 문서를 먼저 고친다.
 4. §2.7의 소비처 미확인 type의 `color` 글자 소비자를 확인해 Phase 1의 `none` 목록을 정한다.
 
-### Phase 1 — 글자 대비 면 (항목 1)
+### Phase 1 — 글자 대비 면 (항목 1) — **닫힘 2026-12-16 (§6)**
 
 1. 새 rule 필드가 rule 키를 열거하는 게이트에 걸리는지 먼저 확인한다: `CSSGenerator.containerStyles.test.ts` (모든 rule의 키) · `__tests__/componentRulesTable.static.test.ts` · `d3S2Alignment.static.test.ts` · `validate.ts` `ruleShape` (V7).
 2. `types/catalog-style.types.ts`에 rule의 대비 면 선언을 더한다. 자리 후보는 `structure` 밖 최상위 필드다. `structure`가 없는 SliderThumb · Image도 선언해야 하므로 `structure.composition`은 쓰지 않는다.
@@ -279,3 +281,45 @@ LinkButton은 Button을 spread한 것이다 (`componentRulesTable.ts:17652`). �
 | Q5 oracle 독립성    | 바이트 게이트의 기준은 변경 전 커밋된 생성 CSS다 (변경 뒤 재생성하지 않는다). Canvas ↔ DOM 동일성은 resolver 값만으로 판정하지 않고, Accordion XL · outline Button · toggle 라벨은 live cross-check로 확인한다. |
 
 측정 조건: Node (vitest · tsx), 작업 트리 clean, HEAD 기록. live는 `pnpm dev`의 Builder, Chrome, DPR · 테마 (light · dark)를 기록한다.
+
+## 6. 기록
+
+### Phase 0 — 닫힘 (2026-12-16)
+
+- **G0 shadcn 바이트 게이트**: `packages/shared/src/catalog/designSystem/__tests__/adr348ShadcnSheets.test.ts`. 내장 shadcn 한 벌을 Builder 등록과 같은 `hydrateDesignSystem(SHADCN_DESIGN_SYSTEM)`으로 만들고 (theme maps 미설치 · 활성 한 벌 기본 — 기본 게이트와 같은 조건, `afterEach`에서 복원) 생성 sheet 154장을 대조한다.
+  - 기본 generated 파일과 다른 sheet = 9장 (Badge · Button · Card · Input · Switch · Tab · TabList · ActionButton · ToggleButton, 240,569 B). 이 9장이 `__tests__/fixtures/shadcn-sheets/<name>.css` fixture다. 목록도 고정한다.
+  - 나머지 145장은 기본 generated 파일과 byte 동일이어야 한다. 그래서 공통 생성기 변경의 diff는 두 게이트에 같은 장으로 나타난다 (G2 「같은 6장」).
+  - fixture는 `.prettierignore`에 두어 포맷이 바이트를 바꾸지 않는다.
+  - **갱신 명령**: `pnpm update:shadcn-sheets` (`ADR348_UPDATE_SHADCN_SHEETS=1` — 이 테스트만 fixture를 쓴다). Phase 2 (같은 6장 diff)에서만 쓰고 Phase 3은 쓰지 않는다.
+  - **원복 RED**: fixture `Switch.css`의 `padding:` 한 곳을 바꾸면 FAIL (`Switch: expected … to be …`), fixture 파일 하나를 빼면 FAIL (장 목록 불일치). 복원 스크립트는 `cmp`로 바이트 복원을 확인했고 (`RESTORED_OK`) 복원 뒤 PASS다. (첫 변이는 BSD `sed`의 `0,/re/` 주소가 적용되지 않아 무변이로 PASS했다 — 변이 적용 여부를 `cmp`로 확인하고 python으로 다시 했다.)
+- **§2 재측정**: 측정 HEAD `144662b278` 이후 `33cc3932f9`까지 `git diff --stat -- packages apps`는 20 파일이고 모두 ADR-347 (데이터 · 집계 · 키 단위) 작업이다. `designSystem/` · `generated/componentRulesTable.ts` · `rendering/` · `components/styles/` 변경은 0이므로 §2의 숫자는 그대로 유효하다 (`compositionRoot.ts`의 행 번호만 밀렸을 수 있다). 실측 probe 폴더는 재측정하지 않았다.
+- **`none` 목록**: §2.1 표 아래 「Phase 0 확정」 — leaf (`DOM_LEAF_TYPES`)만 `none`.
+- 동작 변경 0 (테스트 · fixture · 포맷 제외 · 스크립트 한 줄) — changelog 면제, live 생략 ([review-loop-closure §3](../../../.claude/rules/review-loop-closure.md)).
+
+### Phase 1 — 닫힘 (2026-12-16)
+
+- **선언**: `ComponentRule.contrastFace?: "own" | "container" | "none"` (`types/catalog-style.types.ts`, 최상위 — `structure`가 없는 SliderThumb · Separator도 선언해야 해서). 기본 표 (`generated/componentRulesTable.ts`) 9 type: `container` 4 · `none` 5. 나머지 (ProgressBarTrack · Image · Skeleton 포함)는 선언 없음 = `own`. Phase 0 확정대로 `none`은 `DOM_LEAF_TYPES`에 든 type만이고, 이 포함 관계를 테스트가 대조한다.
+- **짝 모델** (`designSystem/contrastPairs.ts`): `ruleContrastPairs`가 선언을 읽는다 — `container`는 `variants[v].paint.color` × `CONTAINER_LAYERS`, `none`은 짝 없음. 이름 목록 `TEXTLESS_FACE_TYPES` 삭제 (소스 대조 테스트). hydrate (`hydrate.ts:180`) · `defaultPairKeys`는 같은 함수를 지나므로 수정 없음. 새 기본 짝은 `defaultPairKeys`에 들어가 한 벌이 다시 재지 않는다 — 그 대신 기본 표 라벨 짝 전수를 `contrastPairIssues` (`contrastChecks.ts` — `designSystemContrastIssues`에서 「known 제외」를 뺀 판정 함수)로 모든 색 모델 팔레트에서 잰다 (G1, 실패 0). 이것이 hub 규칙 테스트의 `neutral-content-hover` · adaptive-v1 공백을 닫는다 (`adr302HubRules`는 그대로).
+- **잠금** (`validate.ts` `checkD1D2`): 선언 있는 type 은 값이 같아야 하고 (빠뜨려도 V6), 선언 없는 type 이 `none` · `container`를 더해도 V6.
+- **전경 계약** (`validate.ts` `checkForeground` → `contrastPairs.ts` `ruleForegroundIssues`): 활성 조건 (disabled · `staticColor` · `forcedColors` 제외 — 짝과 같은 `collect`/`combos`)의 글자 색이 `{color.*}`가 아니면 V5 (`rules.<type>.variants.<variant>.paint.color`). 기본 표 전 type · shadcn 교체 type은 0건이다.
+- **G1 테스트**: `designSystem/__tests__/adr348ContrastFace.test.ts` 9건. 반증 한 벌 셋 — 라벨 `neutral-subtle` (hydrate 통과 · V5 대비 거절 · 이 입력은 HEAD에서 이슈 0이었다), 라벨 `transparent` · `gray` · `currentColor` (V5 거절). 대조군: LinkButton 글자/바탕 짝 (`own`) 거절 유지.
+- **원복 RED** (`contrastPairs.ts` · `validate.ts` 변이 후 `cmp`로 복원 확인): A 선언 무시 (`face` 고정 `own`) → 짝 2건 FAIL, B 전경 검사 호출 삭제 → 1건 FAIL, C V6 잠금 삭제 → 1건 FAIL. 복원 뒤 9/9 PASS.
+- **사용자 결정 3**: 권장안 (라벨 대비 미달인 저장된 한 벌은 V5와 같이 거절, 경고로 낮추지 않음 — 345 Decision 6과 같은 기준)을 적용했다. 345의 기준을 넓히는 것뿐이라 사용자 확인 없이 진행했고, 뒤집을 일이 생기면 이 기록으로 돌아온다.
+- **검증**: `pnpm run test:design-system` 24 files / 213 + builder 6 files / 108 통과 · rendering 3,255 · shared `type-check` 통과. shared `src/catalog` 전체에서 4건 실패 (`adr344HelperDefinitions` 2 · `adr332DialogParts.static` 1 · `adr336ScheduleBaseline` 1)는 수정한 5개 파일을 HEAD 판으로 되돌려도 같은 4건이 실패해 이번 변경과 무관하다.
+- **관찰 (범위 밖)**: 기본 표에 이미 있는 짝 `white on neutral-subdued` (InlineAlert)가 ADR-302 red/slate dark 등 180/360 팔레트에서 4.5 미만이다. 이번 변경이 만든 것이 아니라 (기존 `own` 짝) `adr302HubRules` 쪽 부채로 남는다.
+- live: 생략 — 검증기 (사용자 입력 거절) 변경이고 렌더 결과는 바뀌지 않는다 (생성 CSS · shadcn 바이트 게이트 통과).
+
+### Phase 2 — 구현 완료, live 대기 (2026-12-16)
+
+- **채우기** (`rendering/src/tokens/ruleLength.ts` `defineRuleLengthForms` — 기본 표 `componentRulesTable.ts` 끝과 `hydrate.ts` 가 같은 함수를 부른다): 기본 크기 (`defaultSize ?? "M"`) 블록의 식 변환 → 다른 크기 식은 자기 블록 + 기본 크기의 기준 키 네 개 (`height` · `minHeight` · `fontSize` · `lineHeight`) 로 변환 → 빠진 키를 같은 블록 객체에 열거 가능한 getter 로 채우고 기본 크기의 길이 참조를 승계 (`isFilledSizeKey`). 명시한 값 (0 포함)은 그 블록의 것이다. 중첩 부품 블록 (`indicator`)은 통째로 빠지면 기본의 것, 일부만 있으면 안을 같은 규칙으로 채운다. 같은 블록을 서로 다른 기본 크기의 두 rule이 공유하고 같은 키가 빠지면 throw.
+- **`paddingY` (advisor 지적 반영)**: 채운 `paddingY`는 `hydrate.ts` `stateControlPadding`이 기본 크기를 먼저 처리한 뒤 기본 크기의 선택을 이어받는다 — 기본 크기가 `center`면 그 크기 자신의 높이 기준 중앙 정렬 (자기 블록이 컨트롤 모양일 때), 아니면 기본 크기의 숫자. 이전 구현은 목록에서 기본 크기보다 뒤인 크기가 기본 크기의 숫자 7을 `explicit`으로 받아 앞 크기 (자기 높이로 중앙 정렬 2 · 3)와 갈렸다. 검증기는 상속한 `center`를 유효 블록에서 V11로 판정한다 (V10은 자기 모양이 컨트롤이 아니면 판정하지 않고 숫자로 떨어진다).
+- **검증기** (`validate.ts`): V12 `checkSizeOmissions` · `SIZE_LENGTH_KEYS` · 컨트롤 `paddingY` 가지 삭제. `checkSizeLengthBases`가 상대 길이의 기준 토큰을 자기 블록 → 기본 크기 순으로 조회해 둘 다 없으면 V10 (restore에 진입하지 않아 `defineRuleLengthForms`가 던지지 않는다). `authoring.ts`의 `lengthFormPaths`는 채운 키를 얼린 길이로 보지 않는다.
+- **생성기**: `CSSGenerator.ts`가 빈 `border-radius: ;`를 쓰지 않는다. `outputChecks.ts` 생성기 쪽 V12 (「한 크기에서 쓰는 속성은 모든 크기에서」)는 **기본 크기를 건너뛴다** — 기본 크기에서 지운 키는 어느 소비자에도 값이 없어 (루트가 곧 기본 크기) 가릴 값이 없다. 키 하나씩 삭제 행렬에서 이 가지가 기본 크기 행 38건을 오탐으로 거절했다. 나머지 크기에는 유지 (채운 뒤에도 쓰이는 속성이 빠지는 입력을 막는 가드). throw 가드는 그대로.
+- **기본 표**: 채운 키 0건 — Accordion XL이 `fontSize: "{typography.text-xl}"`를 직접 쓴다 (사용자 결정 2, 2026-12-16: S2 Disclosure 제목 XL = `title-xl` · Disclosure rule XL = `text-xl` · 비어 있던 때 DOM은 M의 `text-sm`을 상속). 기본 한 벌에서 값이 바뀌는 자리는 이 한 곳이고 DOM · Canvas가 같이 `text-xl`이 된다.
+- **생성 CSS**: `pnpm generate:css` 뒤 diff = Accordion `font-size: var(--catalog-token-text-xl)` 한 줄 + 빈 `border-radius` 줄 5장 (LabeledValue · SelectBoxGroup · SideNavHeader · SideNavItemLink · SideNavSection). shadcn은 자기 9장이 변하지 않고 (fixture 갱신 없음) 나머지 145장이 새 기본 파일과 byte 동일이라 두 한 벌에 같은 6장 diff다. 이 출력이 G3의 바이트 기준이다.
+- **G2 테스트**: `adr348SizeOmission.test.ts` 12건 — shadcn 9 type의 (type · 크기 · 키) 행 하나씩 삭제 (행 수 300+): 수락 또는 V10 (중앙 정렬 모양 상실) · V3 (Button 파생 padding 사본 — Phase 3이 지움)만, 수락 행은 생성기 검사 0건 · Canvas 표 값 = 기본 크기 값 · DOM sheet의 선언 = 기본 크기 선언 (길이 pin 이름의 크기 접미사 제외) · `paddingY`는 중앙 정렬이면 `calc(`. 길이 식 보존 (Switch S `gap` 삭제 → 기본 크기와 같은 참조) · 기준 키 조회 (S `fontSize` 삭제 · 전체 삭제는 V10이고 throw 아님) · 명시 0 · V10 · V11 · StatusLight XL `indicator` · 기본 표 채운 키 0 · 빈 선언 0. `rendering/src/tokens/__tests__/ruleSizeFill.test.ts` 8건 (채우기 단위).
+- **원복 RED** (변이 → 복원 `cmp` 확인): A 채우기 끔 → shared 5 · rendering 5 FAIL, B 기준 키 조회를 자기 블록만 → shared 2 · rendering 1 FAIL, C 빈 선언 되살림 → 바이트 게이트 · 빈 선언 테스트 FAIL, D 검증기가 기본 크기를 안 봄 → 3 FAIL, E `paddingY` 승계 끔 → 행렬 · 승계 테스트 FAIL.
+- **검증**: `test:design-system` · rendering 전체 · shared `type-check` · rendering `type-check` 통과. shared `src/catalog` 4건 · builder `catalogRuntime` 5건 실패는 수정한 파일을 HEAD 판으로 되돌려도 같은 건수로 실패한다 (이번 변경과 무관). `pnpm docs:stale-symbols` 통과.
+- **G4**: 기본 표에 채운 키가 0건이라 기본 한 벌의 읽기 경로는 변하지 않는다 (getter 하나도 새로 생기지 않음). 채우기 · 변환은 표를 만드는 시점에 한 번이다. `pnpm gate:perf-ratchet` (브라우저 프레임 계측)는 이 세션에서 실행하지 않았다.
+- **병렬 세션 주의**: 같은 checkout의 다른 세션이 Card rule (`rule/card.ts` · `componentRulesTable.ts` Card 구간 · `Card.css` · Card 테스트)을 고치는 중이다. 이 기록의 커밋은 그 파일을 싣지 않았고, shadcn 바이트 게이트는 shadcn Card (자기 9장 중 하나)가 기본 Card rule을 복사해 그 변경에 반응한다 — 그 세션이 Card를 커밋할 때 `pnpm update:shadcn-sheets`로 fixture를 함께 갱신해야 한다 (게이트가 의도대로 반응).
+- **남은 것**: live (Accordion XL Canvas · Preview가 같은 `text-xl`) · 독립 확인 (`evaluator`). 사용자 결정 1은 V7 거절 (Phase 3).

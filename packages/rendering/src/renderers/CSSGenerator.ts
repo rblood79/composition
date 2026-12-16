@@ -932,7 +932,11 @@ function generateSizeStyles(
       typeof size.borderRadius === "number" && size.borderRadius !== 0
         ? `${size.borderRadius}px`
         : tokenToCSSVar(size.borderRadius);
-    lines.push(`  border-radius: ${radiusValue === "0" ? "0" : radiusValue};`);
+    // (ADR-348 — a size that states none writes no empty `border-radius: ;`, a declaration the browser drops)
+    if (radiusValue)
+      lines.push(
+        `  border-radius: ${radiusValue === "0" ? "0" : radiusValue};`,
+      );
   }
 
   // ─── Phase 2a Level 1 확장 필드 ───

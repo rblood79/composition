@@ -45,6 +45,7 @@
 }
 
 .react-aria-Accordion[data-size="XL"] {
+  font-size: var(--catalog-token-text-xl);
   border-radius: var(--catalog-token-radius-lg);
   border-width: var(--border-width-none);
 }

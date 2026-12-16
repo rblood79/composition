@@ -34,6 +34,7 @@ import {
   type CandidateTokenResolver,
 } from "./candidateTokens";
 import { ruleConditionIssues } from "./conditionConsumers";
+import { ruleForegroundIssues } from "./contrastPairs";
 import { DESIGN_SYSTEM_ID_PATTERN } from "./defaultId";
 import { replacementRefusal } from "./replacement";
 import { catalogSharedRootOwner } from "./sharedRoot";
@@ -388,7 +389,8 @@ function walkRule(
     }
     walkRule(type, item, baseRecord?.[key], next, at, out);
   }
-  if (isLengthBlock(place)) {
+  // (a size block's own forms are judged with the default size behind them — `checkSizeLengthBases`)
+  if (isLengthBlock(place) && !/^sizes\.\*$/.test(place)) {
     // (a $length's base tokens are its own block's — `ruleLengthRef` judges the form against the block)
     for (const [key, item] of Object.entries(value))
       if (
@@ -405,6 +407,78 @@ function walkRule(
             message: (error as Error).message,
           });
         }
+  }
+}
+
+// ── size blocks left out of a key (ADR-348) ──────────────────────────────────────────────────────
+
+/**
+ * The block a size really is once the rule's default size is behind it (`defineRuleLengthForms` — a key
+ * left out reads the default size's). `paddingY` is the block's own: a centring is judged on the block
+ * that states it. The default size itself, and a rule with none, are the block as written.
+ */
+function withDefaultSize(rule: Json, name: string, block: Json): Json {
+  const sizes = isRecord(rule.sizes) ? rule.sizes : {};
+  const root =
+    sizes[typeof rule.defaultSize === "string" ? rule.defaultSize : "M"];
+  if (!isRecord(root) || root === block) return block;
+  const { paddingY: _paddingY, controlPaddingY: _state, ...inherited } = root;
+  return { ...inherited, ...block };
+}
+
+/**
+ * V10 — a relative length (`ofHeight` · `em` · `center`) of a size block reads its base token from the
+ * block, else from the rule's default size. Neither has it = refused here, so `defineRuleLengthForms`
+ * (which throws on it) never meets it.
+ */
+function checkSizeLengthBases(
+  type: string,
+  rule: Json,
+  out: DesignSystemRejection[],
+): void {
+  if (!isRecord(rule.sizes)) return;
+  for (const [name, block] of Object.entries(rule.sizes)) {
+    if (!isRecord(block)) continue;
+    const effective = withDefaultSize(rule, name, block);
+    for (const [key, item] of Object.entries(block))
+      if (
+        isRecord(item) &&
+        "$length" in item &&
+        !lengthFormProblem(item.$length)
+      )
+        try {
+          ruleLengthRef(item.$length as RuleLengthForm, effective);
+        } catch (error) {
+          out.push({
+            check: "V10",
+            path: `rules.${type}.sizes.${name}.${key}`,
+            message: (error as Error).message,
+          });
+        }
+  }
+}
+
+// ── glyph colors (V5 — the part that needs no palette) ───────────────────────────────────────────
+
+/**
+ * ADR-348 — an active glyph color must be a `{color.*}` token: the contrast pairs name roles, so a
+ * `transparent` · `currentColor` · named color would pass V5 unjudged (the palette part of V5 —
+ * `contrastChecks.ts` — judges the tokens).
+ */
+function checkForeground(
+  type: string,
+  rule: Json,
+  out: DesignSystemRejection[],
+): void {
+  try {
+    for (const issue of ruleForegroundIssues(rule as never))
+      out.push({
+        check: "V5",
+        path: `rules.${type}.variants.${issue.variant}.paint.color`,
+        message: `${issue.value} is no {color.*} token — a glyph color names its role so the contrast can be judged (${issue.state})`,
+      });
+  } catch {
+    // (a malformed tree is refused by the walk — V3 · V7)
   }
 }
 
@@ -449,12 +523,27 @@ function checkControlPadding(
   for (const [name, block] of Object.entries(rule.sizes)) {
     if (!isRecord(block)) continue;
     const path = `rules.${type}.sizes.${name}.paddingY`;
+    // (ADR-348 — a size left out of a key reads the rule's default size: judge the block it will be)
+    const effective = withDefaultSize(rule, name, block);
     const shape =
-      typeof block.minHeight === "string" &&
-      CONTROL_HEIGHT.test(block.minHeight) &&
-      typeof block.fontSize === "string" &&
-      typeof block.lineHeight === "string";
-    if (block.paddingY === "center") {
+      typeof effective.minHeight === "string" &&
+      CONTROL_HEIGHT.test(effective.minHeight) &&
+      typeof effective.fontSize === "string" &&
+      typeof effective.lineHeight === "string";
+    // (ADR-348 — a size that leaves paddingY out takes the default size's choice: a centring is the
+    //  size's own, over its own height — judged here when the block has the control shape)
+    const root = isRecord(rule.sizes)
+      ? rule.sizes[
+          typeof rule.defaultSize === "string" ? rule.defaultSize : "M"
+        ]
+      : undefined;
+    const inherited =
+      block.paddingY === undefined &&
+      isRecord(root) &&
+      root !== block &&
+      root.paddingY === "center" &&
+      shape;
+    if (block.paddingY === "center" || inherited) {
       if (!shape) {
         out.push({
           check: "V10",
@@ -467,7 +556,7 @@ function checkControlPadding(
       const resolve = read();
       if (!resolve) continue;
       const px = s2ControlPaddingY(
-        { ...block, controlPaddingY: "center" },
+        { ...effective, controlPaddingY: "center" },
         resolve,
       );
       if (px === undefined || !Number.isFinite(px) || px < 0)
@@ -475,92 +564,6 @@ function checkControlPadding(
           check: "V11",
           path,
           message: `center gives ${px} with this set's tokens — the line is taller than the control`,
-        });
-    } else if (shape && !("paddingY" in block))
-      out.push({
-        check: "V12",
-        path,
-        message:
-          'a control box states its paddingY — "center" or a length (0 included); the two consumers read a missing one differently',
-      });
-  }
-}
-
-// ── size omissions (§4.2 — V12) ──────────────────────────────────────────────────────────────────
-
-/** The size keys whose absence the consumers read differently (a 0 written is a value — §4.2). */
-const SIZE_LENGTH_KEYS = [
-  "gap",
-  "columnGap",
-  "paddingX",
-  "height",
-  "minHeight",
-  "minWidth",
-  "width",
-  "maxWidth",
-  "fontSize",
-  "lineHeight",
-  "borderWidth",
-  "borderRadius",
-  "iconSize",
-  "iconGap",
-] as const;
-
-/**
- * §4.2 — a key a replaced rule leaves out of a size is refused where the two consumers fall back
- * differently: (a) the default rule declares it at that size and the replacement still declares it at
- * another size or keeps a root value (`structure.containerStyles` · `composition` gap — the Canvas reads
- * it, h14's TextField 4px), (b) the replacement's default size declares it — the generated root block
- * carries the default size's value into this size on the DOM only (h12). Gone from every size with no
- * root value = both consumers 0 — allowed. Write 0 to clear a value.
- */
-function checkSizeOmissions(
-  type: string,
-  rule: Json,
-  base: Json,
-  out: DesignSystemRejection[],
-): void {
-  if (!isRecord(rule.sizes)) return;
-  const sizes = rule.sizes as Record<string, Json>;
-  const baseSizes = (isRecord(base.sizes) ? base.sizes : {}) as Record<
-    string,
-    Json
-  >;
-  const structure = isRecord(rule.structure) ? rule.structure : {};
-  const rootValue = (key: string) =>
-    key === "gap" &&
-    ((isRecord(structure.containerStyles) &&
-      structure.containerStyles.gap !== undefined) ||
-      (isRecord(structure.composition) &&
-        structure.composition.gap !== undefined));
-  const fallback =
-    typeof rule.defaultSize === "string"
-      ? rule.defaultSize
-      : typeof base.defaultSize === "string"
-        ? base.defaultSize
-        : "M";
-  for (const [name, block] of Object.entries(sizes)) {
-    if (!isRecord(block)) continue;
-    for (const key of SIZE_LENGTH_KEYS) {
-      if (key in block) continue;
-      const elsewhere =
-        rootValue(key) ||
-        Object.values(sizes).some((other) => isRecord(other) && key in other);
-      const declaredByDefault =
-        isRecord(baseSizes[name]) && key in baseSizes[name];
-      // (the default rule's own omission at this size is the default set's — not a new one)
-      const carriedFromRoot =
-        name !== fallback &&
-        isRecord(sizes[fallback]) &&
-        key in sizes[fallback] &&
-        !(isRecord(baseSizes[name]) && !(key in baseSizes[name]));
-      if ((declaredByDefault && elsewhere) || carriedFromRoot)
-        out.push({
-          check: "V12",
-          path: `rules.${type}.sizes.${name}.${key}`,
-          message: carriedFromRoot
-            ? `left out while the default size ${fallback} declares it — the generated root carries ${fallback}'s value into ${name} on the DOM only; write 0 to clear it`
-            : "left out while the rule keeps it elsewhere — the consumers fall back differently; write 0 to clear it",
         });
     }
   }
@@ -682,6 +685,13 @@ function checkD1D2(
         path: `${at}.${key}`,
         message: "the D2 option values — the same in every set",
       });
+  // (ADR-348 — where the glyph stands is the contrast check's input: a set that moves it moves what V5 judges)
+  if (!sameJson(rule.contrastFace, base.contrastFace))
+    out.push({
+      check: "V6",
+      path: `${at}.contrastFace`,
+      message: "the face the glyph color stands on — the same in every set",
+    });
   const structure = isRecord(rule.structure) ? rule.structure : undefined;
   const baseStructure = isRecord(base.structure) ? base.structure : undefined;
   if (Boolean(structure) !== Boolean(baseStructure)) {
@@ -949,8 +959,9 @@ export function validateDesignSystem(
     checkD1D2(type, rule, base, out);
     const before = out.length;
     walkRule(type, rule, base, "", at, out);
+    checkForeground(type, rule, out);
+    checkSizeLengthBases(type, rule, out);
     checkControlPadding(type, rule, read, out);
-    checkSizeOmissions(type, rule, base as Json, out);
     // (a key that is no condition stops the tree walk below — already refused above)
     if (out.slice(before).some((r) => r.check === "V3")) continue;
     for (const issue of ruleConditionIssues(

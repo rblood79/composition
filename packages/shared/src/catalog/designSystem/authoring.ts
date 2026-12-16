@@ -7,6 +7,7 @@
  * into px — `derive` refuses a copy that still has one outside the slots the edit rewrote. Paint (the
  * colour roles) stays the default's: a set changes values and shapes, not the role derivation.
  */
+import { isFilledSizeKey } from "@composition/rendering";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { StoredComponentRule } from "./types";
 
@@ -25,6 +26,8 @@ function lengthFormPaths(
   if (typeof value !== "object" || value === null) return out;
   for (const key of Object.keys(value)) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+    // (a key the size block reads from the rule's default size — ADR-348 — is not a frozen length)
+    if (descriptor.get && isFilledSizeKey(value, key)) continue;
     if (descriptor.get) out.push([...path, key].join("."));
     else lengthFormPaths(descriptor.value, [...path, key], out);
   }

@@ -212,9 +212,92 @@ export function ruleSizeLengthRefs(
   return LENGTH_REFS.get(block);
 }
 
+/** The keys a form reads its base token from (`ruleLengthRef`). */
+const BASE_KEYS = ["height", "minHeight", "fontSize", "lineHeight"] as const;
+
+/** `block` with the base keys it leaves out taken from `behind` (the default size) — a view, not a copy of values. */
+function withBases(
+  block: Record<string, unknown>,
+  behind: object,
+): Record<string, unknown> {
+  const from = behind as Record<string, unknown>;
+  const view: Record<string, unknown> = { ...block };
+  for (const key of BASE_KEYS)
+    if (!(key in view) && key in from) view[key] = from[key];
+  return view;
+}
+
+/** The keys a size block was given from the rule's default size (ADR-348 — `fillRuleSizeOmissions`). */
+const FILLED = new WeakMap<object, Map<string, object>>();
+
+/** True when `key` of `block` is not the author's own — it reads the rule's default size (ADR-348). */
+export function isFilledSizeKey(block: object, key: string): boolean {
+  return FILLED.get(block)?.has(key) ?? false;
+}
+
+const isPlainBlock = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  !isForm(value);
+
+/** The rule's default size — the size a size left out of a key reads it from (`defaultSize`, else M). */
+const defaultSizeOf = (rule: { defaultSize?: string }) =>
+  rule.defaultSize ?? "M";
+
 /**
- * The size blocks' forms → getters reading the installed maps (`resolve` = `resolveToken`). Run once on
- * the rule table after it is built; a block shared by several rules is converted once.
+ * ADR-348 — a size block that leaves out a key the rule's default size has reads the default size's value
+ * (the cascade the generated sheet writes: the root block holds the default size, a size block overrides
+ * it). The same block object gets a getter, so every reader of the table (a direct `sizes[S].gap`, the
+ * CSS generator, the Canvas resolvers) reads it, and the default size's length ref carries over (the
+ * formula stays the default size's — a size does not rescale an inherited `em`). A key the block states
+ * (0 included) is its own. A part block (`indicator`) left out whole is the default's; a part block
+ * stated in part is filled the same way inside. A block shared by two rules whose default sizes differ
+ * and that is missing the same key throws — one block, one source.
+ */
+function fillOmissions(root: object, block: object): void {
+  const from = root as Record<string, unknown>;
+  const into = block as Record<string, unknown>;
+  for (const key of Object.keys(from)) {
+    if (key === "controlPaddingY") continue;
+    const filled = FILLED.get(block)?.get(key);
+    if (Object.prototype.hasOwnProperty.call(into, key)) {
+      if (filled !== undefined && filled !== root)
+        throw new Error(
+          `ADR-348 a size block shared by two rules is left out of "${key}" while their default sizes differ`,
+        );
+      if (
+        filled === undefined &&
+        isPlainBlock(into[key]) &&
+        isPlainBlock(from[key])
+      )
+        fillOmissions(from[key] as object, into[key] as object);
+      continue;
+    }
+    Object.defineProperty(into, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => from[key],
+    });
+    const marks = FILLED.get(block) ?? new Map<string, object>();
+    marks.set(key, root);
+    FILLED.set(block, marks);
+    const ref = LENGTH_REFS.get(root)?.[key];
+    if (ref) LENGTH_REFS.set(block, { ...LENGTH_REFS.get(block), [key]: ref });
+  }
+}
+
+/**
+ * The size blocks' forms → getters reading the installed maps (`resolve` = `resolveToken`), then the keys
+ * a size leaves out → the rule's default size's (ADR-348). Run once on the rule table after it is built
+ * (the default table) and on a set's replaced rules (`hydrateDesignSystem`); a block shared by several
+ * rules is converted once.
+ *
+ * Order, so a form's base is the one the block really has: (1) the default size's forms are converted
+ * against its own keys, (2) every other size's forms against its own keys with the default size's behind
+ * them — a form on a size that leaves out `fontSize` reads the default size's text step — (3) the keys a
+ * size left out are given getters (the forms are refs by then, and a given key keeps the default size's
+ * ref).
  */
 export function defineRuleLengthForms(
   rules: Readonly<
@@ -223,6 +306,7 @@ export function defineRuleLengthForms(
       {
         sizes?: Readonly<Record<string, object>>;
         densities?: Readonly<Record<string, object>>;
+        defaultSize?: string;
       }
     >
   >,
@@ -239,25 +323,40 @@ export function defineRuleLengthForms(
         !isForm(value),
     ),
   ];
-  for (const rule of Object.values(rules))
-    for (const block of [
-      ...Object.values(rule.sizes ?? {}),
-      // (ADR-295 후속: a density block's S2 minimum — `scaled(n)`.)
-      ...Object.values(rule.densities ?? {}),
-    ].flatMap(blocks)) {
-      const record = block as Record<string, unknown>;
-      for (const [key, value] of Object.entries(record)) {
-        if (!isForm(value)) continue;
-        const ref = ruleLengthRef(value, record);
-        LENGTH_REFS.set(block, { ...LENGTH_REFS.get(block), [key]: ref });
-        Object.defineProperty(record, key, {
-          enumerable: true,
-          configurable: true,
-          get: () => {
-            const px = resolve(ref);
-            return typeof px === "number" ? px : 0;
-          },
-        });
-      }
+  const convert = (block: object, behind?: object): void => {
+    const record = block as Record<string, unknown>;
+    // (the keys a form reads its base from — the block's own, else the default size's)
+    const view = behind ? withBases(record, behind) : record;
+    for (const [key, value] of Object.entries(record)) {
+      if (!isForm(value)) continue;
+      const ref = ruleLengthRef(value, view);
+      LENGTH_REFS.set(block, { ...LENGTH_REFS.get(block), [key]: ref });
+      Object.defineProperty(record, key, {
+        enumerable: true,
+        configurable: true,
+        get: () => {
+          const px = resolve(ref);
+          return typeof px === "number" ? px : 0;
+        },
+      });
     }
+  };
+  for (const rule of Object.values(rules)) {
+    const sizes = rule.sizes ?? {};
+    const name = defaultSizeOf(rule);
+    const root = sizes[name];
+    if (root) blocks(root).forEach((block) => convert(block));
+    for (const [other, block] of Object.entries(sizes))
+      if (other !== name) {
+        const [top, ...nested] = blocks(block);
+        convert(top!, root);
+        nested.forEach((part) => convert(part));
+      }
+    // (ADR-295 후속: a density block's S2 minimum — `scaled(n)`.)
+    for (const block of Object.values(rule.densities ?? {}))
+      blocks(block).forEach((part) => convert(part));
+    if (root)
+      for (const [other, block] of Object.entries(sizes))
+        if (other !== name) fillOmissions(root, block);
+  }
 }

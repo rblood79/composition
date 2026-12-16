@@ -219,7 +219,7 @@ describe("ADR-345 stated control padding (§3.1)", () => {
     }
   });
 
-  it("refuses centring off the control shape, a negative centring and a missing paddingY", () => {
+  it("refuses centring off the control shape and a negative centring — a missing paddingY is the default size's (ADR-348)", () => {
     const tokens = json(SPECTRUM2_DESIGN_SYSTEM.tokens) as unknown as Record<
       string,
       any
@@ -244,7 +244,6 @@ describe("ADR-345 stated control padding (§3.1)", () => {
     );
     expect(checks.map((r) => `${r.check} ${r.path}`)).toEqual([
       "V10 rules.LinkButton.sizes.M.paddingY",
-      "V12 rules.LinkButton.sizes.L.paddingY",
     ]);
     const dense = json(table.LinkButton);
     dense.densities = { compact: { paddingY: "center" } };

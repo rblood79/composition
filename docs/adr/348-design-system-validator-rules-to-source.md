@@ -2,7 +2,15 @@
 
 ## Status
 
-Proposed — 2026-12-16
+Accepted — 2026-12-16
+
+> **Accepted 근거 (2026-12-16)**: 사용자 `/execute-adr 348` 착수 요청 + 설계 [리뷰](reviews/348.md) round 2 수리 검증 종결 (pending 0 · CRITICAL/HIGH 전부 fixed). 선행 전제는 종결 계약 1 로 확정이다.
+>
+> **Phase 0 닫힘 (2026-12-16)**: shadcn 생성 CSS 바이트 게이트 (`adr348ShadcnSheets.test.ts` — 기본 파일과 다른 9장 fixture + 나머지 145장은 기본 파일과 byte 동일 + 목록 고정) · 원복 RED 확인 · §2 실측은 코드 diff 0 이라 재사용 · `none` 후보의 `color` 소비처는 leaf 타입만 `none` (breakdown §2.1 · §6). 다음은 Phase 1 (사용자 결정 3 확인).
+>
+> **Phase 1 닫힘 (2026-12-16 — 사용자 확인: 결정 3 = 거절 유지)**: rule 최상위 `contrastFace` (`own` · `container` · `none`) 를 기본 표 9 type 에 선언 (`container` Checkbox · Radio · Switch · StatusLight / `none` MeterFill · ProgressBarFill · SliderFill · SliderThumb · Separator — ProgressBarTrack · Image · Skeleton 은 leaf 가 아니라 `own`) · V5 짝 모델이 선언을 읽고 `TEXTLESS_FACE_TYPES` 삭제 · V6 잠금 · 활성 글자 전경이 `{color.*}` 토큰이 아니면 V5 로 거절 · 사용자 결정 3 은 권장안 (거절 유지 — 345 Decision 6 과 같은 기준) 으로 적용. G1: 반증 셋 거절 · 원복 RED 3종 · 내장 두 한 벌 거절 0 · 라벨 짝 전수 4.5 이상. 다음은 Phase 2.
+>
+> **Phase 2 구현 완료 (2026-12-16 · live 확인 대기)**: `defineRuleLengthForms` 가 기본 크기 기준으로 (1) 기본 크기 식 변환 → (2) 다른 크기 식은 자기 블록 + 기본 크기 기준 키로 변환 → (3) 빠진 키를 같은 블록 객체의 getter 로 채움 (길이 참조 승계 · 중첩 `indicator` · 공유 블록 충돌은 throw). 검증기 V12 (`checkSizeOmissions` · `SIZE_LENGTH_KEYS` · 컨트롤 `paddingY` 가지) 삭제 · V10 · V11 은 채운 블록으로 판정 · 빈 `border-radius: ;` 삭제 · 생성기 쪽 V12 는 기본 크기를 건너뜀. 사용자 결정 2: Accordion XL = `text-xl` (S2 Disclosure 제목 XL = title-xl). 기본 CSS 바이트 변경 = Accordion XL `font-size` 한 줄 + 빈 `border-radius` 5장 (shadcn 의 자기 9장은 그대로). 키 하나씩 삭제 행렬 · 채우기 단위 테스트 · 원복 RED 4종 + paddingY 1종. 남은 것: live (Accordion XL Canvas · Preview) · 독립 확인.
 
 - 사용자 요청: `/create-adr` (2026-12-16). 이 요청 전에 `/simplify adr-345`의 Altitude 지적 4건 가운데 항목 1의 일부를 커밋했다 (`144662b278`). 남은 항목 2 · 3 · 4에 대해 선택지 「A. 항목 2·3·4를 별도 ADR(Proposed)로 설계합니다」를 제시했고, 사용자는 그 직후 `/create-adr`를 실행했다. 이 실행을 A안의 선택으로 기록한다. 세 항목을 한 ADR에 담는 것도 A안의 문구 그대로다.
 - 방향을 정한 사용자 원문: 「보류했던 Altitude 4건도 시작해」 (항목 1 일부 진행 뒤 항목 2 · 3 · 4는 설계가 먼저라고 보고) → 「권장 안은 어떻게 되지?」 → 권장 C (항목 1 일부 커밋 · 나머지는 ADR) 커밋 → `/create-adr`.

@@ -9,3 +9,6 @@ packages/rendering/src/icons/lucideIconData.generated.ts
 
 # ADR-345 Phase 3 — the shadcn registry files, verbatim (refresh-shadcn-source.mjs writes them)
 packages/shared/src/catalog/designSystem/shadcn/source/items/
+
+# ADR-348 G0 — the shadcn set's generated sheets, byte for byte (pnpm update:shadcn-sheets writes them)
+packages/shared/src/catalog/designSystem/__tests__/fixtures/shadcn-sheets/

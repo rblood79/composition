@@ -20,7 +20,6 @@
 
   /* Default size */
   font-size: var(--catalog-token-text-sm);
-  border-radius: ;
   line-height: var(--catalog-token-text-sm--line-height);
 }
 
@@ -34,25 +33,21 @@
 
 .react-aria-LabeledValue[data-size="S"] {
   font-size: var(--catalog-token-text-xs);
-  border-radius: ;
   line-height: var(--catalog-token-text-xs--line-height);
 }
 
 .react-aria-LabeledValue[data-size="M"] {
   font-size: var(--catalog-token-text-sm);
-  border-radius: ;
   line-height: var(--catalog-token-text-sm--line-height);
 }
 
 .react-aria-LabeledValue[data-size="L"] {
   font-size: var(--catalog-token-text-base);
-  border-radius: ;
   line-height: var(--catalog-token-text-base--line-height);
 }
 
 .react-aria-LabeledValue[data-size="XL"] {
   font-size: var(--catalog-token-text-lg);
-  border-radius: ;
   line-height: var(--catalog-token-text-lg--line-height);
 }
 

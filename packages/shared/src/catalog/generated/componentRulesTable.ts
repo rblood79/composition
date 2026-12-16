@@ -4332,6 +4332,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               nested: [
                 { selector: '&[data-size="XS"]', styles: { gap: "6px" } },
                 {
+    contrastFace: "container",
                   selector: '&[data-size="S"]',
                   styles: { gap: "var(--spacing-sm)" },
                 },
@@ -7007,6 +7008,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     defaultSize: "M",
     variants: {},
     sizes: NO_BOX_SIZES,
+        // (ADR-348 사용자 결정 2 — S2 Disclosure 제목 XL = title-xl; 비어 있을 때 DOM 은 M 의 text-sm 을 상속했다)
+        fontSize: "{typography.text-xl}",
     structure: {
       archetype: "container",
       element: "div",
@@ -10214,6 +10217,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
             ".value": {
               "font-size": "var(--text-xs)",
+    contrastFace: "none",
             },
           },
           M: {
@@ -11591,6 +11595,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 isPressed: "{color.black}",
               },
               white: {
+    contrastFace: "none",
                 default: "{color.white}",
                 isHovered: "{color.white}",
                 isPressed: "{color.white}",
@@ -11765,6 +11770,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
             },
           },
+    contrastFace: "container",
         },
       },
     },
@@ -12480,6 +12486,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         height: 14,
       },
       S: {
+    contrastFace: "none",
         fontSize: "{typography.text-xs}",
         borderRadius: "{radius.none}",
         height: 16,
@@ -12743,6 +12750,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         containerVariants: {
           // S2 `field()` side: label column `auto`, the field input `1fr`, centered (S2 `slider`
           //   `alignItems: { labelPosition: { side: 'center' } }`). The label container aligns the
+    contrastFace: "none",
           //   label at `--form-label-align` (S2 `labelContainer` `textAlign`).
           "label-position": {
             side: {
@@ -12852,6 +12860,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   // S2 1.8.2 `Slider.tsx` (2026-11-18): the value text takes the Slider's `color` — `neutral-subdued`,
+    contrastFace: "none",
   //   `disabled` while disabled (no dimming).
   SliderOutput: {
     defaultVariant: "default",
@@ -13155,6 +13164,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       archetype: "container",
       element: "div",
       containerStyles: {
+    contrastFace: "container",
         display: "block",
       },
       composition: {
@@ -13435,6 +13445,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         lineHeight: "{typography.text-xs--line-height}",
         borderRadius: "{radius.none}",
         height: 0,
+    contrastFace: "container",
         gap: em(6, 14, [8, 17]),
         indicator: { dotSize: scaled(8) },
       },

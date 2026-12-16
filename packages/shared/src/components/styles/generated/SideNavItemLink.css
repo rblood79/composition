@@ -25,7 +25,6 @@
   /* Default size */
   height: auto;
   padding: 0px 0px;
-  border-radius: ;
 }
 
 .react-aria-SideNavItemLink.react-aria-SideNavItemLink:where([data-disabled]) {

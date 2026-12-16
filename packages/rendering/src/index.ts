@@ -269,6 +269,7 @@ export {
   ruleLengthCss,
   ruleSizeLengthRef,
   ruleSizeLengthRefs,
+  isFilledSizeKey,
   defineRuleLengthForms,
   DEVICE_TOUCH_REF,
   resolveContainerVariants,
