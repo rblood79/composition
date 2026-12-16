@@ -7,7 +7,11 @@ import {
   LIBRARY_COMPONENT_PAGE,
   LOCAL_COMPONENT_PAGE,
 } from "../../../../../packages/shared/src/catalog/document/componentPages";
-import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
+import {
+  stageOver,
+  type CatalogCommand,
+} from "../../../../../packages/shared/src/catalog/commands/compose";
+import { removeTargets } from "../../../../../packages/shared/src/catalog/commands/structure";
 import type { CatalogOperation } from "../../../../../packages/shared/src/catalog/transactions/transaction";
 import type {
   CatalogReader,
@@ -382,8 +386,10 @@ const SKIPPED_VARIANT_LINES: Readonly<Record<string, ReadonlySet<string>>> = {
  * are palette creations, not what the Library shows: user 2026-12-15 「차트도 library 에서는 1개만」).
  */
 const NO_TYPES_LINE: ReadonlySet<string> = new Set(["Chart"]);
+const RETIRED_VARIANT_LINES = ["Toast", "LinkButton"] as const;
 /** Origins whose card draws no Variants line (user 2026-10-25 「… - Variants 제거」). */
 const NO_VARIANTS_LINE: ReadonlySet<string> = new Set([
+  ...RETIRED_VARIANT_LINES,
   "CardView",
   "Badge",
   "Meter",
@@ -2246,9 +2252,30 @@ export function catalogLibraryPageSync(
     grid?.kind === "node" &&
     grid.children.length === 12 &&
     cells.every((id) => !graph.storedEntry(componentPageNodeId(id)));
-  const regroup = !fresh.length
+  const cardUpdates = !fresh.length
     ? regroupAutomaticGrid(graph, root, origins)
     : [];
+  // Only remove the generated Variants frame still attached to its original card.
+  // Plan after regrouping so both edits to a stored card survive the same load.
+  const retired = RETIRED_VARIANT_LINES.flatMap((name) => {
+    const origin = catalogPaletteDefinitionId(graph.library, name);
+    if (!isLibraryOrigin(origin)) return [];
+    const card = graph.storedEntry(componentPageNodeId(originCardId(origin)));
+    const id = componentPageNodeId(part("origin", origin, "lines"));
+    const frame = graph.storedEntry(id);
+    return card?.kind === "node" &&
+      card.children.includes(id) &&
+      frame?.kind === "node" &&
+      frame.definitionId === FRAME &&
+      frame.name === "Variants"
+      ? [{ kind: "node" as const, id }]
+      : [];
+  });
+  if (retired.length) {
+    const stage = stageOver(graph.commandReader);
+    stage.apply(cardUpdates);
+    cardUpdates.push(...removeTargets({ targets: retired })(stage).ops);
+  }
   // Only extend the original single-control row. A paired stage is a column,
   // so deleting its extra instance later is respected.
   const toggleRows = [...TOGGLE_EXAMPLES].flatMap((name) => {
@@ -2275,8 +2302,8 @@ export function catalogLibraryPageSync(
     !toggleRows.length &&
     !updateBackground
   )
-    return regroup.length
-      ? () => ({ label: "Sync components page", ops: regroup })
+    return cardUpdates.length
+      ? () => ({ label: "Sync components page", ops: cardUpdates })
       : undefined;
   const added = fresh
     .map((id) => originCardId(id))
@@ -2298,7 +2325,7 @@ export function catalogLibraryPageSync(
     const ops: CatalogOperation[] = storedPageNodes(reader, entries, (id) =>
       taken.has(id),
     ).map((entry) => ({ kind: "put", entry }));
-    ops.push(...regroup);
+    ops.push(...cardUpdates);
     for (const { stageId, stage, selected } of toggleRows) {
       const defaults = entries.get(stageId)!();
       ops.push({

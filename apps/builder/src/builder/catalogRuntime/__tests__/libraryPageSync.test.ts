@@ -242,6 +242,63 @@ it("removes the old Local placeholder and generated grid defaults, preserving ot
 });
 
 describe("stored Library page follows the built-in origins", () => {
+  it("removes only the old Toast and LinkButton Variants frames on reopen", async () => {
+    const { workspace, graph, origin } = await stored();
+    const get = (id: NodeId) => graph.storedEntry(id) as NodeEntry;
+    const card = (name: string) =>
+      get(componentPageNodeId(originCardId(origin(name))));
+    const button = card("Button");
+    const removed: NodeId[] = [];
+    for (const name of ["Toast", "LinkButton"]) {
+      const host = card(name);
+      expect(host.children).toHaveLength(2);
+      const frame = componentPageNodeId(
+        `${ORIGIN_VIEW_NODE}/origin/${origin(name)}/lines`,
+      );
+      const sample = componentPageNodeId(
+        originInstanceId(origin(name), "negative"),
+      );
+      removed.push(frame, sample);
+      workspace.runtime.load("Old Variants frame", [
+        {
+          kind: "put",
+          entry: { ...host, children: [...host.children, frame] },
+        },
+        {
+          kind: "put",
+          entry: { ...get(button.children[2]!), id: frame, children: [sample] },
+        },
+        {
+          kind: "put",
+          entry: {
+            kind: "node",
+            id: sample,
+            definitionId: origin(name),
+            children: [],
+            props: {},
+            visual: {},
+            sizing: {},
+            descendantOverrides: [],
+          },
+        },
+      ]);
+    }
+    workspace.showDefinition(COMPONENTS_VIEW);
+    for (const id of removed) expect(graph.storedEntry(id)).toBeUndefined();
+    for (const name of ["Toast", "LinkButton"]) {
+      const children = card(name).children;
+      expect(children).toHaveLength(2);
+      expect(get(children[1]!).originOf).toBe(origin(name));
+    }
+    expect(card("Button")).toEqual(button);
+    expect(workspace.runtime.historyDepth.undo).toBe(0);
+    const revision = graph.revision;
+    workspace.showDefinition(undefined);
+    workspace.showDefinition(COMPONENTS_VIEW);
+    expect(graph.revision).toBe(revision);
+    workspace.dispose();
+  });
+
   it("adds the selected toggle once to a saved single-control stage and respects later deletion", async () => {
     const { workspace, graph, origin } = await stored();
     const checkbox = origin("Checkbox");

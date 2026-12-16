@@ -775,6 +775,8 @@ describe("ADR-248 4e library origin view", () => {
       "Meter",
       "StatusLight",
       "InlineAlert",
+      "Toast",
+      "LinkButton",
       "Card",
     ])
       expect([name, linesOf(name).length]).toEqual([name, 0]);
@@ -1044,11 +1046,7 @@ describe("ADR-248 4e library origin view", () => {
     const wrapping = lineFrames.filter(
       (line) => line.layout?.flexWrap !== undefined,
     );
-    expect(wrapping.map((line) => line.name)).toEqual([
-      "Variants",
-      "Variants",
-      "Variants",
-    ]);
+    expect(wrapping.map((line) => line.name)).toEqual(["Variants"]);
     expect(
       new Set(
         wrapping.map((line) =>
