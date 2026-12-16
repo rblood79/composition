@@ -41,6 +41,7 @@ import {
   COMPONENTS_VIEW,
   componentsViewRoot,
   isComponentsViewRoot,
+  isLibraryOrigin,
   isPageCard,
   isProjectComponentsView,
   PROJECT_ORIGIN_VIEW_NODE,
@@ -70,7 +71,7 @@ import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predi
 
 /**
  * The Components page (user 2026-10-05, sample `docs/design/components.PNG`): one derived page
- * that draws every built-in component origin as a numbered card, in palette order over a few
+ * that draws the built-in component origins as cards grouped by function over a few
  * columns, after the theme's Colors card (read from the theme token table in the workspace's color
  * mode — no Icons, Typography or Spacing card). A card shows the origin (◆ — its one editable sample: its props and styles are the
  * project's override of that origin, `originView` holds the edit rules) with its slots empty, a collection's item, then its instances (◇): variants × states (a line per variant when
@@ -109,133 +110,154 @@ const LIBRARY_ROW_UNIT = 144;
  * every card whole — at their contents' height.
  */
 export type LibraryCardArea = readonly [columns: number, rows?: number];
-export const LIBRARY_CARD_AREA: Readonly<Record<string, LibraryCardArea>> = {
-  // 1 × 1 — a short name over a small control
-  Badge: [1, 1],
-  Avatar: [1, 1],
-  Link: [1, 1],
-  Label: [1, 1],
-  Switch: [1, 1],
-  Checkbox: [1, 1],
-  Heading: [1, 1],
-  ColorSwatch: [1, 1],
-  // 2 × 1
-  AvatarGroup: [2, 1],
-  LabeledValue: [1, 1],
-  StatusLight: [1, 1],
-  ProgressCircle: [2, 1],
-  Skeleton: [2, 1],
-  ImageCoordinator: [2, 1],
-  Description: [2, 1],
-  FieldError: [2, 1],
-  Tooltip: [2, 1],
-  FieldButton: [2, 1],
-  ActionButton: [1, 1],
-  ToggleButton: [1, 1],
-  FileTrigger: [2, 1],
-  PreviewTrigger: [2, 2],
-  // 3 × 1 — a field, a slider
-  ProgressBar: [3, 1],
-  Meter: [3, 1],
-  TextField: [3, 1],
-  NumberField: [3, 1],
-  SearchField: [3, 1],
-  ColorField: [3, 1],
-  Select: [3, 1],
-  ComboBox: [3, 1],
-  Cascader: [3, 1],
-  DatePicker: [3, 1],
-  DateField: [3, 1],
-  TimeField: [3, 1],
-  TokenField: [3, 1],
-  Input: [3, 1],
-  DateInput: [3, 1],
-  Slider: [3, 1],
-  RangeSlider: [3, 1],
-  SegmentedControl: [2, 1],
-  ColorSlider: [3, 1],
-  ColorSwatchPicker: [3, 1],
-  Disclosure: [3, 2],
-  CheckboxGroup: [2, 2],
-  RadioGroup: [2, 2],
-  SelectBox: [3, 2],
-  // 4 × 1 — a row of controls
-  DateRangePicker: [4, 1],
-  Stepper: [3, 1],
-  StepList: [2, 1],
-  Breadcrumbs: [2, 1],
-  Pagination: [3, 1],
-  Nav: [4, 1],
-  Accordion: [3, 2],
-  ActionBar: [3, 1],
-  InlineAlert: [4, 2],
-  ButtonGroup: [3, 1],
-  ActionButtonGroup: [4, 1],
-  ToggleButtonGroup: [4, 1],
-  Toolbar: [3, 1],
-  // 8 × 1 · 12 × 1 — a bar across the page
-  FilterBar: [6, 1],
-  Timeline: [2, 2],
-  // 3 × 2
-  ActionMenu: [3, 2],
-  IllustratedMessage: [2, 2],
-  UserCard: [3, 3],
-  ProductCard: [3, 3],
-  ColorArea: [3, 2],
-  ColorWheel: [3, 2],
-  // 4 × 2 — a list, a menu, a panel
-  Button: [3, 2],
-  LinkButton: [3, 2],
-  Autocomplete: [4, 2],
-  TextArea: [3, 2],
-  Form: [4, 2],
-  Tabs: [2, 1],
-  Menu: [2, 2],
-  Popover: [4, 2],
-  ContextualHelp: [4, 2],
-  CustomDialog: [4, 2],
-  SideNavPanel: [2, 4],
-  SideNav: [2, 2],
-  Tree: [4, 2],
-  GridList: [4, 2],
-  ListBox: [4, 2],
-  TagGroup: [4, 1],
-  DropZone: [4, 2],
-  SelectBoxGroup: [4, 2],
-  // 6 × 2 — an open body beside its trigger
-  Colors: [6, 2],
-  Toast: [6, 3],
-  Dialog: [6, 3],
-  AlertDialog: [6, 3],
-  FullscreenDialog: [6, 3],
-  Sheet: [6, 3],
-  ResizablePanelGroup: [6, 2],
-  // 3 × 3 — a card, a month
-  AssetCard: [3, 3],
-  CollectionCard: [3, 3],
-  Calendar: [2, 3],
-  // 4 × 3
-  Card: [3, 3],
-  FileUpload: [4, 3],
-  CardView: [4, 5],
-  RangeCalendar: [2, 3],
-  // 6 × 4 — a chart
-  Chart: [6, 4],
-  // 12 × 4 — a table, a timeline chart
-  Table: [6, 4],
-  Gantt: [12, 4],
-  // 12 × 6
-  EventCalendar: [6, 6],
-};
+// Each group starts a fresh row. Its key order is also the Layers and narrow-screen order.
+const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
+  // 색상과 상태 표시
+  {
+    Colors: [6, 2],
+    ColorArea: [3, 2],
+    ColorWheel: [3, 2],
+    ColorField: [3, 1],
+    ColorSlider: [3, 1],
+    ColorSwatchPicker: [3, 1],
+    ColorSwatch: [1, 1],
+    Badge: [1, 1],
+    StatusLight: [1, 1],
+    Avatar: [1, 1],
+    AvatarGroup: [2, 1],
+    ImageCoordinator: [2, 1],
+    Skeleton: [2, 1],
+    LabeledValue: [1, 1],
+    ProgressCircle: [2, 1],
+    Tooltip: [2, 1],
+    IllustratedMessage: [2, 2],
+    InlineAlert: [4, 2],
+    Toast: [6, 3],
+    ProgressBar: [3, 1],
+    Meter: [3, 1],
+  },
+  // 버튼과 도구 모음
+  {
+    Button: [3, 2],
+    LinkButton: [3, 2],
+    ActionButton: [1, 1],
+    ActionButtonGroup: [4, 1],
+    ToggleButton: [1, 1],
+    ToggleButtonGroup: [4, 1],
+    SegmentedControl: [2, 1],
+    ButtonGroup: [3, 1],
+    Toolbar: [3, 1],
+    ActionBar: [3, 1],
+    Stepper: [3, 1],
+  },
+  // 탐색과 레이아웃
+  {
+    Nav: [4, 1],
+    Link: [1, 1],
+    Breadcrumbs: [2, 1],
+    Tabs: [2, 1],
+    Pagination: [3, 1],
+    SideNavPanel: [2, 4],
+    SideNav: [2, 2],
+    Menu: [2, 2],
+    ActionMenu: [3, 2],
+    Accordion: [3, 2],
+    ResizablePanelGroup: [6, 2],
+    Form: [4, 2],
+    StepList: [2, 1],
+    Disclosure: [3, 2],
+  },
+  // 카드와 목록, 파일 업로드
+  {
+    Card: [3, 3],
+    UserCard: [3, 3],
+    ProductCard: [3, 3],
+    AssetCard: [3, 3],
+    CardView: [4, 5],
+    GridList: [4, 2],
+    CollectionCard: [3, 3],
+    ListBox: [4, 2],
+    TagGroup: [4, 1],
+    Autocomplete: [4, 2],
+    Tree: [4, 2],
+    FileUpload: [4, 3],
+    DropZone: [4, 2],
+    PreviewTrigger: [2, 2],
+    FileTrigger: [2, 1],
+  },
+  // 입력과 선택
+  {
+    TextField: [3, 1],
+    NumberField: [3, 1],
+    SearchField: [3, 1],
+    TokenField: [3, 1],
+    TextArea: [3, 2],
+    Select: [3, 1],
+    ComboBox: [3, 1],
+    Cascader: [3, 1],
+    Slider: [3, 1],
+    RangeSlider: [3, 1],
+    SelectBox: [3, 2],
+    SelectBoxGroup: [4, 2],
+    CheckboxGroup: [2, 2],
+    RadioGroup: [2, 2],
+    Checkbox: [1, 1],
+    Switch: [1, 1],
+  },
+  // 다이얼로그와 팝오버
+  {
+    Dialog: [6, 3],
+    AlertDialog: [6, 3],
+    FullscreenDialog: [6, 3],
+    Sheet: [6, 3],
+    CustomDialog: [4, 2],
+    Popover: [4, 2],
+    ContextualHelp: [4, 2],
+  },
+  // 날짜와 일정
+  {
+    EventCalendar: [6, 6],
+    Calendar: [2, 3],
+    RangeCalendar: [2, 3],
+    Timeline: [2, 2],
+    DateField: [3, 1],
+    TimeField: [3, 1],
+    DatePicker: [3, 1],
+    DateRangePicker: [4, 1],
+  },
+  // 데이터 표시와 기본 부품
+  {
+    Gantt: [12, 4],
+    Table: [6, 4],
+    Chart: [6, 4],
+    FilterBar: [6, 1],
+    Heading: [1, 1],
+    Label: [1, 1],
+    Input: [3, 1],
+    DateInput: [3, 1],
+    FieldButton: [2, 1],
+    Description: [2, 1],
+    FieldError: [2, 1],
+  },
+];
+export const LIBRARY_CARD_AREA: Readonly<Record<string, LibraryCardArea>> =
+  Object.fromEntries(LIBRARY_GROUPS.flatMap((group) => Object.entries(group)));
+const LIBRARY_ORDER = new Map(
+  LIBRARY_GROUPS.flatMap((group, index) =>
+    Object.keys(group).map((name, rank) => [name, { index, rank }] as const),
+  ),
+);
+// Standalone binary controls share one card with their selected instance.
+const TOGGLE_EXAMPLES = new Set(["Checkbox", "Switch", "ToggleButton"]);
 const DEFAULT_CARD_AREA: LibraryCardArea = [3, 2];
 
 /** How many rows above the lowest card placed so far a later card may still fill a hole. */
 const PLACE_LOOKBACK = 10;
 
 /**
- * Where each card goes on the 12-column grid, in palette order: the first free place within
+ * Where each card goes within its group, in the given order: the first free place within
  * `PLACE_LOOKBACK` rows of the lowest card placed — a tall card leaves its neighbours beside it and
- * a small card fills the hole a wide one left, while the palette order stays readable. A card with
+ * a small card fills the hole a wide one left, while the group order stays readable. A card with
  * no height of its own counts as one row.
  */
 export function placeCards<T>(
@@ -265,6 +287,29 @@ export function placeCards<T>(
         lowest = Math.max(lowest, row);
         return { item, column, row, columns: width, rows: height };
       }
+  });
+}
+/** A small control can fill an earlier gap only in its own group. New origins
+ * without a group still appear in their palette order after the known cards. */
+function placeLibraryCards(cards: ReadonlyMap<NodeId, string>) {
+  const groups = Array.from(
+    { length: LIBRARY_GROUPS.length + 1 },
+    () => new Array<NodeId>(),
+  );
+  const orderOf = (id: NodeId) => LIBRARY_ORDER.get(cards.get(id)!);
+  for (const id of cards.keys())
+    groups[orderOf(id)?.index ?? LIBRARY_GROUPS.length]!.push(id);
+  const areaOf = (id: NodeId) =>
+    LIBRARY_CARD_AREA[cards.get(id)!] ?? DEFAULT_CARD_AREA;
+  let start = 0;
+  return groups.flatMap((ids) => {
+    ids.sort((a, b) => (orderOf(a)?.rank ?? 0) - (orderOf(b)?.rank ?? 0));
+    const offset = start;
+    return placeCards(ids, areaOf, LIBRARY_DESKTOP_COLUMNS).map((place) => {
+      const row = offset + place.row;
+      start = Math.max(start, row + place.rows);
+      return { ...place, row };
+    });
   });
 }
 const GAP = 16;
@@ -696,21 +741,9 @@ function readPageRows(
       .sort((a, b) => order.get(a.sourceId)! - order.get(b.sourceId)!);
   }
   if (isPageRoot) {
-    // The cards in their order (the columns hold them in drawn order).
+    // Follow the same order as the Library grid and the mobile layout.
     walk(position, isPageCard);
-    const order = new Map<string, number>(
-      catalogBuiltinOrigins(reader.library).map((item, index) => [
-        originCardId(item.id),
-        index,
-      ]),
-    );
-    const theme = found.filter((card) => !order.has(card.sourceId));
-    return [
-      ...theme,
-      ...found
-        .filter((card) => order.has(card.sourceId))
-        .sort((a, b) => order.get(a.sourceId)! - order.get(b.sourceId)!),
-    ];
+    return found;
   }
   // A card: the origin and its instances (a theme card: its values; a Local card: its ◆), side
   // by side.
@@ -917,8 +950,7 @@ function pageKit(
     };
   };
   const cards: NodeId[] = [];
-  /** The area each Library card wants (placed when the body is finished). */
-  const cardAreas = new Map<NodeId, LibraryCardArea>();
+  const cardNames = new Map<NodeId, string>();
   /** A card (in the order the cards are made): its title, then its lines. */
   const card = (
     cardId: NodeId,
@@ -928,8 +960,6 @@ function pageKit(
     caption: string = name,
     /** The width its contents fill (a field's ◆ — a `%` width of an auto track is nothing). */
     contentWidth?: number,
-    /** The area a Library card takes on the desktop page (`LIBRARY_CARD_AREA`). */
-    area: LibraryCardArea = DEFAULT_CARD_AREA,
   ) => {
     const title = text(
       titleId,
@@ -955,7 +985,7 @@ function pageKit(
         borderRadius: 12,
       }),
     );
-    if (cardWidth === "100%") cardAreas.set(cardId, area);
+    if (cardWidth === "100%") cardNames.set(cardId, name);
   };
 
   /**
@@ -978,16 +1008,14 @@ function pageKit(
     });
     let libraryRows = 0;
     if (cardWidth === "100%") {
-      const placed = placeCards(
-        cards,
-        (id) => cardAreas.get(id) ?? DEFAULT_CARD_AREA,
-        LIBRARY_DESKTOP_COLUMNS,
-      );
+      const placed = placeLibraryCards(cardNames);
+      cards.splice(0, cards.length, ...placed.map(({ item }) => item));
       for (const place of placed) {
         libraryRows = Math.max(libraryRows, place.row + place.rows);
         const id = place.item;
         const entry = entries.get(id)!();
-        const [, rows] = cardAreas.get(id) ?? DEFAULT_CARD_AREA;
+        const [, rows] =
+          LIBRARY_CARD_AREA[cardNames.get(id)!] ?? DEFAULT_CARD_AREA;
         const written = catalogCreationStyle({
           style: {
             gridColumnStart: String(place.column + 1),
@@ -1009,7 +1037,6 @@ function pageKit(
     }
     fixed(
       node(rootId, BODY_DEFINITION, {
-        // (The palette's order — the cards place themselves by their own lines.)
         children: cards,
         responsive: { tablet: columns("tablet"), mobile: columns("mobile") },
         ...catalogCreationStyle({
@@ -1168,15 +1195,7 @@ export function catalogComponentsPageEntries(
         },
       },
     );
-    card(
-      theme("colors", "card"),
-      theme("colors", "title"),
-      "Colors",
-      [grid],
-      undefined,
-      undefined,
-      LIBRARY_CARD_AREA.Colors,
-    );
+    card(theme("colors", "card"), theme("colors", "title"), "Colors", [grid]);
   }
   // (No Typography · Spacing cards — user 2026-11-27 「typo, spacing 은 빼도 되지 않을까」: they
   //  took a card row; the type scale is edited in the Themes panel.)
@@ -1248,7 +1267,17 @@ export function catalogComponentsPageEntries(
       ? [originRootId!, overlayId as LibraryTemplateId]
       : undefined;
     const FULL_WIDTH = { width: set("100%") };
+    const toggleRoot = TOGGLE_EXAMPLES.has(origin.name) && originRootId;
     const samplePatches = [
+      ...(toggleRoot
+        ? [
+            {
+              kind: "patch" as const,
+              address: address([sampleId], [toggleRoot]),
+              displayState: "unselected" as const,
+            },
+          ]
+        : []),
       ...slotPatches,
       ...(nested?.holderSelection
         ? [
@@ -1344,12 +1373,31 @@ export function catalogComponentsPageEntries(
     // Every card is a frame: its title, then a stage frame (content centered both ways — user
     // 2026-12-15 「Frame - title - frame: alignment center center - component」) holding the
     // origin's sample, then its other lines. An overlay's stage is its body line (its id stays).
+    const stageChildren = [sampleId];
+    if (toggleRoot) {
+      const id = originInstanceId(origin.id, "selected");
+      stageChildren.push(
+        fixed(
+          node(id, origin.id, {
+            name: `${origin.name} / Selected`,
+            descendantOverrides: [
+              {
+                kind: "patch",
+                address: address([id], [toggleRoot]),
+                props: { isSelected: set(true) },
+              },
+            ],
+          }),
+        ),
+      );
+    }
     const stage = frame(
       overlayId ? base("origin", "body-line") : base("origin", "stage"),
       overlayId ? "Body line" : "Stage",
-      [sampleId],
+      stageChildren,
       {
         flexDirection:
+          toggleRoot ||
           origin.name === "Dialog" ||
           origin.name === "Popover" ||
           origin.name === "Sheet"
@@ -1358,13 +1406,13 @@ export function catalogComponentsPageEntries(
         width: "100%",
         // (A card with a height of its own: the stage takes what its title and lines leave.)
         flexGrow: 1,
-        gap: 12,
+        // Two 32px buttons share the 66px stage of a 1 × 1 card.
+        gap: origin.name === "ToggleButton" ? 2 : 12,
         alignItems: "center",
         justifyContent: "center",
       },
     );
-    // The origin alone — no filled instance beside it (user 2026-10-25 「instance 객체 삭제」 card
-    // by card, 2026-11-27 for every card: a list of names let origins added later draw it again).
+    // Selection examples share the stage, without adding an Item or States line.
     const originCells: PageCell[] = [
       {
         sample: stage,
@@ -1591,14 +1639,13 @@ export function catalogComponentsPageEntries(
       // (An unlocked origin's card says so — its template is the project's copy, ADR-282 R6.)
       `${origin.category === "parts" ? `${origin.name} · part` : origin.name}${forkRoot ? " · unlocked" : ""}`,
       cellWidth,
-      LIBRARY_CARD_AREA[origin.name],
     );
     // (Read on each read: a reset — or an undo of the unlock — removes the copy before the page
     // is laid out again; the holder draws the sample until then, as a Local card's cell does.)
     if (forkRoot) drawCopy(holder, sampleId, forkRoot);
   });
 
-  // Palette order, row by row.
+  // The Library grid groups the cards independently of the insertion palette.
   return finish(ORIGIN_VIEW_NODE);
 }
 
@@ -2045,11 +2092,83 @@ export function catalogLocalPageSync(
   };
 }
 
+/** Regroup an automatic Library grid only while all its cards are still at
+ * their generated positions. A custom order, moved frame or resized area owns
+ * the whole arrangement, since moving its neighbours could cause overlaps. */
+function regroupAutomaticGrid(
+  graph: CatalogGraph,
+  root: NodeEntry,
+  origins: readonly LibraryDefinitionId[],
+): CatalogOperation[] {
+  if (
+    root.layout?.gridTemplateColumns?.kind !== "set" ||
+    root.layout.gridTemplateColumns.value !==
+      equalTracks(LIBRARY_DESKTOP_COLUMNS) ||
+    root.children.length !== origins.length + 1 ||
+    root.children[0] !== componentPageNodeId(part("theme", "colors", "card")) ||
+    origins.some(
+      (id, index) =>
+        root.children[index + 1] !== componentPageNodeId(originCardId(id)),
+    )
+  )
+    return [];
+  const cards = new Map<NodeId, string>();
+  const frames: NodeEntry[] = [];
+  for (const id of root.children) {
+    const frame = graph.storedEntry(id);
+    if (frame?.kind !== "node" || !frame.name || !LIBRARY_ORDER.has(frame.name))
+      return [];
+    cards.set(id, frame.name);
+    frames.push(frame);
+  }
+  const auto = placeCards(
+    frames,
+    (frame) => LIBRARY_CARD_AREA[frame.name!]!,
+    LIBRARY_DESKTOP_COLUMNS,
+  );
+  for (const { item, column, row, columns, rows } of auto) {
+    const value = (
+      key: "gridColumnStart" | "gridRowStart" | "gridColumnEnd" | "gridRowEnd",
+    ) => {
+      const field = item.layout?.[key];
+      return field?.kind === "set" ? field.value : undefined;
+    };
+    if (
+      value("gridColumnStart") !== String(column + 1) ||
+      value("gridRowStart") !== String(row + 1) ||
+      value("gridColumnEnd") !== `span ${columns}` ||
+      value("gridRowEnd") !== `span ${rows}`
+    )
+      return [];
+  }
+  const placed = placeLibraryCards(cards);
+  const ops: CatalogOperation[] = [];
+  for (const { item, column, row } of placed) {
+    const frame = graph.storedEntry(item) as NodeEntry;
+    ops.push({
+      kind: "put",
+      entry: {
+        ...frame,
+        layout: {
+          ...frame.layout,
+          gridColumnStart: set(String(column + 1)),
+          gridRowStart: set(String(row + 1)),
+        },
+      },
+    });
+  }
+  ops.push({
+    kind: "put",
+    entry: { ...root, children: placed.map(({ item }) => item) },
+  });
+  return ops;
+}
+
 /**
  * The stored Library page follows the built-in origins (user 2026-10-31 「toast 원본이 library 에
  * 없다」 — a page stored before an origin joined the palette never drew its card): a card for each
  * origin the page has not given one yet (`PageEntry.originIds`), placed after the card of the
- * origin before it in palette order (the derived page's order — else before the next one's, else
+ * origin before it in Library order (the derived page's order — else before the next one's, else
  * last). A card the user deleted is not given again (user 2026-10-31 「Library 에서 지운 카드는
  * 다시 넣지 마라」); a page stored before the list gives every missing card once, then keeps it.
  * Its other content — moved cards, edited frames — stays the user's. `undefined` = nothing to do.
@@ -2075,7 +2194,32 @@ export function catalogLibraryPageSync(
     grid?.kind === "node" &&
     grid.children.length === 12 &&
     cells.every((id) => !graph.storedEntry(componentPageNodeId(id)));
-  if (given && !fresh.length && !extendGrid) return undefined;
+  const regroup = !fresh.length
+    ? regroupAutomaticGrid(graph, root, origins)
+    : [];
+  // Only extend the original single-control row. A paired stage is a column,
+  // so deleting its extra instance later is respected.
+  const toggleRows = [...TOGGLE_EXAMPLES].flatMap((name) => {
+    const origin = catalogPaletteDefinitionId(graph.library, name);
+    if (!isLibraryOrigin(origin)) return [];
+    const stageId = part("origin", origin, "origin", "stage");
+    const stage = graph.storedEntry(componentPageNodeId(stageId));
+    const selected = originInstanceId(origin, "selected");
+    const direction = stage?.kind === "node" && stage.layout?.flexDirection;
+    return stage?.kind === "node" &&
+      stage.originOf === origin &&
+      !stage.children.length &&
+      direction &&
+      direction.kind === "set" &&
+      direction.value === "row" &&
+      !graph.storedEntry(componentPageNodeId(selected))
+      ? [{ stageId, stage, selected }]
+      : [];
+  });
+  if (given && !fresh.length && !extendGrid && !toggleRows.length)
+    return regroup.length
+      ? () => ({ label: "Sync components page", ops: regroup })
+      : undefined;
   const added = fresh
     .map((id) => originCardId(id))
     .filter((card) => !graph.storedEntry(componentPageNodeId(card)));
@@ -2091,10 +2235,24 @@ export function catalogLibraryPageSync(
       compute().children.forEach(take);
     };
     added.forEach(take);
+    for (const { selected } of toggleRows) take(selected);
     if (extendGrid) cells.forEach(take);
     const ops: CatalogOperation[] = storedPageNodes(reader, entries, (id) =>
       taken.has(id),
     ).map((entry) => ({ kind: "put", entry }));
+    ops.push(...regroup);
+    for (const { stageId, stage, selected } of toggleRows) {
+      const defaults = entries.get(stageId)!();
+      ops.push({
+        kind: "put",
+        entry: {
+          ...stage,
+          children: [componentPageNodeId(selected)],
+          layout: { ...stage.layout, flexDirection: set("column") },
+          visual: { ...stage.visual, gap: defaults.visual.gap },
+        },
+      });
+    }
     if (extendGrid)
       ops.push({
         kind: "put",
@@ -2103,7 +2261,7 @@ export function catalogLibraryPageSync(
           children: [...grid.children, ...cells.map(componentPageNodeId)],
         },
       });
-    // The derived body's order (theme cards, then the origins' in palette order).
+    // The derived body's order (Library groups).
     const order = entries.get(ORIGIN_VIEW_NODE)?.().children ?? [];
     const body = reader.getEntry(ORIGIN_VIEW_NODE);
     if (added.length && body?.kind === "node") {

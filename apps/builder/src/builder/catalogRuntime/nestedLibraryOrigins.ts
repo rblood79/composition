@@ -167,6 +167,16 @@ function exampleSelection(
       second.children[0] && graph.codeLibrary.templates.get(second.children[0]);
     return link?.props.href ? writes({ selectedRoute: link.props.href }) : {};
   }
+  if (host === "colorswatchpicker") {
+    const color = second.props.color;
+    return typeof color === "string" ? writes({ defaultValue: color }) : {};
+  }
+  if (host === "checkboxgroup" || host === "radiogroup") {
+    const value = second.props.value;
+    return typeof value === "string"
+      ? writes({ value: host === "checkboxgroup" ? [value] : value })
+      : {};
+  }
   const key = second.props.id;
   if (typeof key !== "string") return {};
   return writes(
@@ -174,11 +184,34 @@ function exampleSelection(
       ? { selectedKey: key }
       : {
           selectedKeys: [key],
-          ...((host === "gridlist" || host === "menu") && {
+          ...((host === "gridlist" ||
+            host === "menu" ||
+            host === "cardview") && {
             selectionMode: "single",
           }),
         },
   );
+}
+
+// Preserve authored selection on edited origins. RadioGroup starts with an
+// empty value, which still leaves room for the Library example.
+function withSelection(node: NodeEntry, selection?: PropWrites): PropWrites {
+  const props = node.props;
+  if (
+    !selection ||
+    props.selectedKey ||
+    props.defaultSelectedKey ||
+    props.selectedKeys ||
+    props.defaultSelectedKeys ||
+    props.selectedRoute
+  )
+    return props;
+  if (selection.value || selection.defaultValue) {
+    const current = props.value ?? props.defaultValue;
+    if (current && !(current.kind === "set" && current.value === ""))
+      return props;
+  }
+  return { ...props, ...selection };
 }
 
 /** Draw the real copy in the Library only. Commands, saved templates and palette
@@ -198,6 +231,29 @@ export function libraryViewNodes(
     if (entry?.kind === "node" && entry.name === "Item") hidden.add(line);
   };
   for (const name of noItemLine) hideItemLine(origin(name.toLowerCase()));
+  // Some groups already contain all examples as instances. Select one without
+  // changing the reusable origin or any component placed from the palette.
+  for (const host of [
+    "togglebuttongroup",
+    "checkboxgroup",
+    "radiogroup",
+    "cardview",
+    "colorswatchpicker",
+  ]) {
+    const id = origin(host);
+    const root = code.templates.get(
+      code.definitions.get(id)?.templateRootId as LibraryTemplateId,
+    );
+    if (!root) continue;
+    const options = root.children
+      .map((child) => code.templates.get(child))
+      .find((child) => child?.slot?.name === "Options");
+    const selection = exampleSelection(graph, host, options ?? root);
+    views.set(librarySample(graph, id), (node) => ({
+      ...node,
+      props: withSelection(node, selection),
+    }));
+  }
   for (const { host } of pairs) {
     const hostId = origin(host);
     const nested = nestedLibraryOrigin(graph, hostId);
@@ -208,15 +264,6 @@ export function libraryViewNodes(
     const parent = fork?.templateRootId;
     const hostSample = parent ?? originSampleId(hostId);
     const container = pair.list ? fork?.templateMap?.[holder.id] : parent;
-    const withSelection = (node: NodeEntry, selection?: PropWrites) =>
-      !selection ||
-      node.props.selectedKey ||
-      node.props.defaultSelectedKey ||
-      node.props.selectedKeys ||
-      node.props.defaultSelectedKeys ||
-      node.props.selectedRoute
-        ? node.props
-        : { ...node.props, ...selection };
     const replaceFirst = (node: NodeEntry) => {
       const at = node.children.findIndex((id) => {
         const entry = graph.storedEntry(id);

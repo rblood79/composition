@@ -2,6 +2,8 @@ import "fake-indexeddb/auto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { preloadChartFamilies } from "./support/chartFamilies";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
+import { catalogStateValue } from "../../../../../../packages/shared/src/catalog/runtime/presence";
+import { catalogComponentState } from "../componentActions";
 import { catalogItemSelected } from "../../../../../../packages/shared/src/catalog/runtime/groupSelection";
 import { resolveCatalogClickRecord } from "../canvasPick";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
@@ -74,6 +76,35 @@ describe("Library card areas", () => {
       );
     };
     const locked = visibleContents();
+    const names = [...locked.keys()];
+    expect(names.slice(0, 7)).toEqual([
+      "Colors",
+      "ColorArea",
+      "ColorWheel",
+      "ColorField",
+      "ColorSlider",
+      "ColorSwatchPicker",
+      "ColorSwatch",
+    ]);
+    const top = (name: string) => {
+      const id = catalogComponentsPageCards(graph)[names.indexOf(name)]!;
+      const [record] = workspace.root.recordsOfSource(id);
+      return workspace.root.getGeometry([record!]).get(record!)!.y;
+    };
+    for (const family of [
+      ["Card", "UserCard", "ProductCard", "AssetCard"],
+      ["TextField", "NumberField", "SearchField", "TokenField"],
+      ["Menu", "ActionMenu", "SideNav", "SideNavPanel"],
+      ["Calendar", "RangeCalendar", "EventCalendar"],
+      ["Dialog", "AlertDialog"],
+      ["Table", "Chart"],
+    ]) {
+      expect(new Set(family.map(top)).size, family.join(", ")).toBe(1);
+    }
+    expect(names.indexOf("CardView")).toBe(names.indexOf("AssetCard") + 1);
+    expect(names.indexOf("ColorWheel")).toBeLessThan(names.indexOf("Button"));
+    expect(top("CardView")).toBeLessThan(top("TextField"));
+    expect(top("TextField")).toBeLessThan(top("Dialog"));
     const origins = catalogBuiltinOrigins(library).map((origin) => origin.name);
     // No origin relies on the default area.
     expect(origins.filter((name) => !LIBRARY_CARD_AREA[name])).toEqual([]);
@@ -139,6 +170,70 @@ describe("Library card areas", () => {
       const get = (id: string) => root.canvasInputs.get(id);
       const typeOf = (node: Parameters<typeof root.typeOf>[0]) =>
         root.typeOf(node);
+      const stageItems = (name: string) => {
+        const card = catalogComponentsPageCards(graph).find(
+          (id) => (graph.getEntry(id) as NodeEntry).name === name,
+        )!;
+        const frame = get(root.recordsOfSource(card)[0]!)!;
+        return get(frame.children[1]!)!.children.map((id) => get(id)!);
+      };
+      for (const type of ["Checkbox", "Switch", "ToggleButton"]) {
+        const pair = stageItems(type);
+        expect(pair.map(typeOf), type).toEqual([type, type]);
+        const [origin, instance] = pair.map((n) =>
+          catalogComponentState(
+            graph,
+            workspace.itemOfRecord(n.id)!.target,
+            COMPONENTS_VIEW,
+          ),
+        );
+        expect(origin!.originOf?.definitionId).toBe(
+          `lib:definition:origin-component-${type.toLowerCase()}`,
+        );
+        expect(instance!.instanceOf?.definitionId).toBe(
+          origin!.originOf!.definitionId,
+        );
+        expect(
+          pair.map((n) => catalogStateValue(n, "isSelected", get, typeOf)),
+          type,
+        ).toEqual([false, true]);
+        expect(
+          pair.every((n) => !n.props.isDisabled && !n.hidden),
+          type,
+        ).toBe(true);
+        expect(
+          resolveCatalogClickRecord(root.domInputs, pair[1]!.id, undefined),
+        ).toBe(pair[1]!.id);
+      }
+      for (const [host, part] of [
+        ["ToggleButtonGroup", "ToggleButton"],
+        ["CheckboxGroup", "Checkbox"],
+        ["RadioGroup", "Radio"],
+        ["CardView", "Card"],
+      ] as const) {
+        const group = stageItems(host)[0]!;
+        const items = group.children
+          .flatMap((id) => {
+            const node = get(id)!;
+            return typeOf(node).endsWith("Items")
+              ? node.children.map((child) => get(child)!)
+              : [node];
+          })
+          .filter((n) => typeOf(n) === part);
+        expect(items.length, host).toBeGreaterThan(1);
+        expect(
+          items.map((n) => catalogItemSelected(n, get, typeOf)),
+          host,
+        ).toEqual(items.map((_, i) => i === 1));
+      }
+      const swatches = stageItems("ColorSwatchPicker")[0]!.children.map((id) =>
+        get(get(id)!.children[0]!)!,
+      );
+      expect(
+        swatches
+          .filter((n) => n.derivedProps?._swatchSelected === 1)
+          .map((n) => n.id),
+      ).toEqual([swatches[1]!.id]);
       for (const [host, part, selected] of [
         ["Tabs", "Tab", "tab-2"],
         ["ListBox", "ListBoxItem", "starred"],

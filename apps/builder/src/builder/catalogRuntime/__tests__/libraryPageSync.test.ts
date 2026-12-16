@@ -2,7 +2,7 @@
  * User 2026-10-31 「toast 컴퍼넌트 origin 이 library 에 없다」 — the Library page is stored the first
  * time it opens (ADR-282 Phase 3), so an origin that joined the palette later (Toast — 295 후속 C9)
  * never got a card there. The stored Library page records the origins it has given a card
- * (`PageEntry.originIds`): an origin not listed gets its card on open, in palette order, with no
+ * (`PageEntry.originIds`): an origin not listed gets its card on open, in Library order, with no
  * history entry; a card the user deleted is not given again (user 2026-10-31 「Library 에서 지운
  * 카드는 다시 넣지 마라」); a page stored before the list gives every missing card once.
  */
@@ -20,6 +20,8 @@ import type {
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogOperation } from "../../../../../../packages/shared/src/catalog/transactions/transaction";
 import {
+  LIBRARY_CARD_AREA,
+  placeCards,
   catalogComponentPageId,
   catalogComponentsPageCards,
 } from "../componentsPage";
@@ -28,6 +30,7 @@ import {
   componentPageNodeId,
   ORIGIN_VIEW_NODE,
   originCardId,
+  originInstanceId,
   originSampleId,
 } from "../originView";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
@@ -126,6 +129,45 @@ async function stored() {
 beforeAll(preloadChartFamilies);
 
 describe("stored Library page follows the built-in origins", () => {
+  it("adds the selected toggle once to a saved single-control stage and respects later deletion", async () => {
+    const { workspace, graph, origin } = await stored();
+    const checkbox = origin("Checkbox");
+    const id = componentPageNodeId(originInstanceId(checkbox, "selected"));
+    const card = graph.storedEntry(
+      componentPageNodeId(originCardId(checkbox)),
+    ) as NodeEntry;
+    const stage = () => graph.storedEntry(card.children[1]!) as NodeEntry;
+    expect(stage().children).toEqual([id]);
+    workspace.runtime.load("Previous single toggle", [
+      { kind: "remove", id },
+      {
+        kind: "put",
+        entry: {
+          ...stage(),
+          children: [],
+          layout: {
+            ...stage().layout,
+            flexDirection: { kind: "set", value: "row" },
+          },
+        },
+      },
+    ]);
+    workspace.showDefinition(COMPONENTS_VIEW);
+    expect(stage().children).toEqual([id]);
+    expect(stage().layout?.flexDirection).toEqual({
+      kind: "set",
+      value: "column",
+    });
+    expect(workspace.itemsOfNode(id)).toHaveLength(1);
+    workspace.setLibraryUnlocked(true);
+    workspace.execute(removeTargets({ targets: [{ kind: "node", id }] }));
+    workspace.setLibraryUnlocked(false);
+    workspace.showDefinition(undefined);
+    workspace.showDefinition(COMPONENTS_VIEW);
+    expect(workspace.itemsOfNode(id)).toHaveLength(0);
+    workspace.dispose();
+  });
+
   it.each(["GridList", "Menu"])(
     "hides a saved %s Item line without deleting its frame or saving the sample selection",
     async (host) => {
@@ -228,6 +270,61 @@ describe("stored Library page follows the built-in origins", () => {
     expect(graph.revision).toBe(revision);
     workspace.dispose();
   });
+
+  it.each([false, true])(
+    "regroups a saved automatic grid once and keeps a custom layout (moved: %s)",
+    async (moved) => {
+      const { workspace, graph, body, page } = await stored();
+      const frame = (id: NodeId) => graph.storedEntry(id) as NodeEntry;
+      const original = body();
+      const palette = [
+        original[0]!,
+        ...page().originIds!.map((id) => componentPageNodeId(originCardId(id))),
+      ];
+      const placements = placeCards(
+        palette,
+        (id) => LIBRARY_CARD_AREA[frame(id).name!]!,
+        12,
+      );
+      const coords = (ids: readonly NodeId[]) =>
+        ids.map((id) => [
+          id,
+          frame(id).layout?.gridColumnStart,
+          frame(id).layout?.gridRowStart,
+        ]);
+      const grouped = coords(original);
+      workspace.runtime.load("Saved automatic grid", [
+        ...placements.map(({ item, column, row }, i): CatalogOperation => ({
+          kind: "put",
+          entry: {
+            ...frame(item),
+            layout: {
+              ...frame(item).layout,
+              gridColumnStart: { kind: "set", value: String(column + 1) },
+              gridRowStart: {
+                kind: "set",
+                value: String(moved && i === 1 ? 80 : row + 1),
+              },
+            },
+          },
+        })),
+        {
+          kind: "put",
+          entry: { ...frame(ORIGIN_VIEW_NODE), children: palette },
+        },
+      ]);
+      const saved = coords(body());
+      expect(saved).not.toEqual(grouped);
+      workspace.showDefinition(COMPONENTS_VIEW);
+      expect(coords(body())).toEqual(moved ? saved : grouped);
+      const revision = graph.revision;
+      workspace.showDefinition(undefined);
+      workspace.showDefinition(COMPONENTS_VIEW);
+      expect(graph.revision).toBe(revision);
+      expect(workspace.history.getSnapshot().labels).toEqual([]);
+      workspace.dispose();
+    },
+  );
 
   it("a new Library page records the origins it gave a card", async () => {
     const { workspace, page, origin, body, alertCard, toastCard } =

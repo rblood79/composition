@@ -1511,15 +1511,10 @@ describe("ADR-248 4e library origin view", () => {
       "ButtonGroup",
     ])
       expect([name, rowsOf(name)]).toEqual([name, [name]]);
-    // No card draws a States line (user 2026-12-15), a Checkbox's and a Switch's no Emphasized line
-    // (user 2026-10-25) — with Emphasized left out they hold one variant: the origin alone.
+    // Both states share one stage without a separate States or Emphasized line.
     expect(cards.some((card) => card.name === "Disclosure")).toBe(false);
-    for (const name of ["Checkbox", "Switch"])
-      expect([name, rowsOf(name)]).toEqual([
-        name,
-        expect.not.arrayContaining(["Emphasized"]),
-      ]);
-    expect(rowsOf("Checkbox")).not.toContain("Default");
+    for (const name of ["Checkbox", "Switch", "ToggleButton"])
+      expect(rowsOf(name)).toEqual([name, `${name} / Selected`]);
     expect(
       cards
         .filter((card) =>
