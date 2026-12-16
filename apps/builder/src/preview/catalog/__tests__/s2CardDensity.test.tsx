@@ -5,14 +5,8 @@ import { detachInstances } from "../../../../../../packages/shared/src/catalog/c
 import { catalogCanvasNodeData } from "../../../builder/catalogRuntime/canvasBinding";
 import { openAdr280Preview } from "./support/adr280Harness";
 
-/**
- * S2 체크리스트 §9.3 (6-7) — S2 Card `density` and its card spacing (사용자 결정 2026-11-24 「포함」 ·
- * 「S2 크기별 폭」): the padding is `--card-spacing` (density × size — regular XS 8 · S 12 · M 16 ·
- * L 20 · XL 24, compact − 4 · spacious + 4, XS compact 6), 0 on a quiet card; the CardPreview
- * stays inside the card padding without margins; Content has fixed 16px top/bottom padding before a Footer; the Footer adds no top padding; a standalone card is its size's width (M 240), a
- * CardView's fills its cell. The Canvas (records · geometry) and the DOM (generated sheet · inline)
- * read the same values.
- */
+import { catalogBoxModel } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
+
 afterEach(() => vi.restoreAllMocks());
 
 async function openCard() {
@@ -41,38 +35,18 @@ async function openCard() {
 }
 
 describe("S2 §9.3 Card density — the card spacing", () => {
-  it("pads the card by its density × size, the preview within its padding, the sections spaced", async () => {
+  it("keeps the preview inside only the border and preserves size and quiet corners", async () => {
     const t = await openCard();
-    // Regular M: padding 16 (the generated sheet), width 240.
-    expect(t.record("Card").visual.paddingX).toBe(16);
     expect(t.box("Card").width).toBe(240);
     expect(t.card().dataset.density).toBe("regular");
-    // Preview respects the card padding; Content starts 16 below it.
-    expect(t.box("CardPreview")).toMatchObject({ x: 17, y: 17, width: 206 });
-    expect(t.part("react-aria-CardPreview").style.marginLeft).toBe("");
-    expect(t.part("react-aria-CardPreview").style.marginTop).toBe("");
-    expect(t.part("react-aria-CardPreview").style.marginBottom).toBe("");
-    expect(t.part("react-aria-Content").style.paddingTop).toBe("16px");
-    expect(t.part("react-aria-Content").style.paddingBottom).toBe("16px");
-    expect(t.part("react-aria-Footer").style.paddingTop).toBe("");
-    expect(t.box("Content").x).toBe(17);
-    // Compact M → 12; spacious XL → 28 (and XL's width 400).
+    expect(t.box("CardPreview")).toMatchObject({ x: 1, y: 1, width: 238 });
+    expect(t.box("Content").x).toBe(1);
     t.h.declare(t.id, { density: "compact" });
-    expect(t.record("Card").visual.paddingX).toBe(12);
     expect(t.card().dataset.density).toBe("compact");
-    expect(t.part("react-aria-CardPreview").style.marginLeft).toBe("");
-    expect(t.part("react-aria-Content").style.paddingBottom).toBe("16px");
-    expect(t.box("Content").x).toBe(13);
-    // Regular L → S2's 20 (the size block — no longer 24).
     t.h.declare(t.id, { density: "regular", size: "L" });
-    expect(t.record("Card").visual.paddingX).toBe(20);
     expect(t.box("Card").width).toBe(320);
     t.h.declare(t.id, { density: "spacious", size: "XL" });
-    expect(t.record("Card").visual.paddingX).toBe(28);
     expect(t.box("Card").width).toBe(400);
-    expect(t.part("react-aria-Footer").style.paddingTop).toBe("");
-    // Quiet: no padding, no clip — the spacing still places the sections; the preview takes the
-    // card's corner.
     t.h.declare(t.id, { variant: "quiet", size: "M", density: "regular" });
     expect(t.record("Card").visual.paddingX).toBe(0);
     expect(t.record("Card").visual.overflow).toBe("visible");
@@ -93,33 +67,44 @@ describe("S2 §9.3 Card density — the card spacing", () => {
       detachInstances({ ids: [t.id], newId: t.h.workspace.newId }),
     );
     t.h.flush();
-    expect(t.record("Content").derivedProps?._cardPadTop).toBe(16);
+    expect(t.part("react-aria-Content").style.paddingTop).toBe("16px");
     t.h.declare(t.id, { density: "compact" });
-    expect(t.record("Content").derivedProps?._cardPadTop).toBe(16);
+
     expect(t.record("CardPreview").fillLayout).toMatchObject({
       width: "auto",
       alignSelf: "stretch",
     });
-    expect(t.part("react-aria-Content").style.paddingTop).toBe("16px");
-    expect(t.record("Footer").derivedProps?._cardPadTop).toBeUndefined();
-    expect(t.part("react-aria-Footer").style.paddingTop).toBe("");
+    expect(t.part("react-aria-Content").style.paddingTop).toBe("12px");
+    expect(t.part("react-aria-Footer").style.paddingTop).toBe("0px");
     t.h.view.unmount();
   }, 120_000);
 
-  it("keeps every Preview margin-free across card sizes and densities", async () => {
+  it("moves size and density padding to both sections, leaving Preview margin-free", async () => {
     const t = await openCard();
-    for (const size of ["XS", "S", "M", "L", "XL"]) {
-      for (const density of ["compact", "regular", "spacious"]) {
+    for (const [density, values] of Object.entries({
+      compact: [6, 8, 12, 16, 20],
+      regular: [8, 12, 16, 20, 24],
+      spacious: [12, 16, 20, 24, 28],
+    })) {
+      for (const [index, size] of ["XS", "S", "M", "L", "XL"].entries()) {
         t.h.declare(t.id, { size, density });
+        const pad = values[index];
+        expect(t.box("CardPreview").x).toBe(1);
         expect(t.record("Content").visual.gap).toBe(8);
-        expect(t.record("Content").derivedProps).toMatchObject({
-          _cardPadTop: 16,
-          _cardPadBottom: 16,
-        });
-        expect(t.part("react-aria-Content").style.paddingTop).toBe("16px");
-        expect(t.part("react-aria-Content").style.paddingBottom).toBe("16px");
-        expect(t.record("Footer").derivedProps?._cardPadTop).toBeUndefined();
-        expect(t.part("react-aria-Footer").style.paddingTop).toBe("");
+        for (const type of ["Content", "Footer"]) {
+          const expected = {
+            top: type === "Footer" ? 0 : pad,
+            right: pad,
+            bottom: pad,
+            left: pad,
+          };
+          expect(catalogBoxModel(t.record(type)).padding).toEqual(expected);
+          const section = t.part("react-aria-" + type).style;
+          for (const [edge, value] of Object.entries(expected))
+            expect(section.getPropertyValue("padding-" + edge)).toBe(
+              value + "px",
+            );
+        }
         const preview = t.record("CardPreview");
         expect(
           Object.keys(preview.fillLayout ?? {}).filter((key) =>

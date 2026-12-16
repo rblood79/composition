@@ -312,6 +312,8 @@ export interface ComponentRuleSize {
    * Tree.css 의 `--padding`(16px)와 동일 값 유지.
    */
   indentPerLevel?: number | string;
+  /** Card's regular section padding and checkbox inset, in px. */
+  cardSpacing?: number;
   /**
    * composite field 전체 intrinsic 높이 base (ADR-912 단계5 step4 — DateField catalog cutover).
    * Label + gap + DateInput 합산 파생값으로, CSS 로는 emit 되지 않는 **layout 전용** 필드

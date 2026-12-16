@@ -221,7 +221,7 @@ describe("ADR-248 Phase 4e-3 Canvas picking", () => {
               ...node("component", definition),
               sizing: {
                 width: { kind: "set", value: 400 },
-                height: { kind: "set", value: 300 },
+                height: { kind: "set", value: 600 },
               },
             },
           ],
@@ -232,8 +232,7 @@ describe("ADR-248 Phase 4e-3 Canvas picking", () => {
       scene.sync();
       const record = workspace.root.recordsOfSource(id("component"))[0];
       const box = scene.stream.boundsMap.get(record)!;
-      // (The card's bottom-end corner — its padding: S2's CardPreview reaches the card's top and
-      //  side edges, S2 체크리스트 §9.3 6-7.)
+      // Extra height leaves empty space below the stack. Footer owns its padding.
       const x = box.x + box.width - 2;
       const y = box.y + box.height - 2;
       expect(picking.pick(x, y)).toBe(record);

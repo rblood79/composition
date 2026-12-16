@@ -8,8 +8,7 @@ import type { PrimitiveBinding } from "../types";
  * **ADR-256 Phase 10 (2026-10-11, 사용자 결정 — 범용 Content · Footer)**: the Card's CardFooter
  *   became this shared type. As S2's `FooterContext`, the owner arranges it — the Card rule's
  *   `staticSelectors` give its row alignment and gap (`COMPONENT_RULES_TABLE.Card`); its own rule
- *   is a neutral row. (The top padding stays the Card template's inline value: the generated sheet
- *   of every size block writes `padding: 0` at the owner selector's specificity.)
+ *   is a neutral row. Card sets the section padding through `catalogCardSection`.
  *
  * **DOM = `CATALOG_DELEGATED_DOM.footer` (delegatedDom.tsx)**: `div.react-aria-Footer` around its
  *   child nodes in order.

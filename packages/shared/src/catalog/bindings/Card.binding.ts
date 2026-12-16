@@ -71,8 +71,7 @@ export const cardBinding: PrimitiveBinding = {
         section: "appearance",
         default: "M",
       },
-      // S2 체크리스트 §9.3 (6-7): S2 Card `density` — the card's spacing (its padding, the preview's
-      //   reach to the edges, its sections' spacing — the rule's `containerVariants.density`).
+      // Card size and density set the direct sections' padding and selection checkbox inset.
       density: {
         kind: "enum",
         label: "Density",
