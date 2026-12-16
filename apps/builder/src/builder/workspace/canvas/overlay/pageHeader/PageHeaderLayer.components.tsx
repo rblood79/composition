@@ -71,16 +71,17 @@ export function PageHeaderLayer({
   // Only the active page shows its header (pages' headers would sit over the page above at a
   // small gap); a component sample's or definition's frame keeps its own. (The frames carry
   // whether they are pages: no graph read on a page switch.)
-  const ordered = useMemo(
-    () =>
-      orderPagesForPaint(
-        activePageHeaderFrames(settled.frames, currentPageId).filter((frame) =>
-          Boolean(frame.title),
-        ),
-        currentPageId,
-      ),
-    [settled.frames, currentPageId],
-  );
+  const ordered = useMemo(() => {
+    const visible = activePageHeaderFrames(
+      settled.frames,
+      currentPageId,
+    ).filter((frame) => Boolean(frame.title));
+    // Local's frame contains its cards. Keep the parent behind their headers
+    // even when it is the active view, or its body occludes them.
+    return visible[0]?.componentPage
+      ? visible
+      : orderPagesForPaint(visible, currentPageId);
+  }, [settled.frames, currentPageId]);
 
   usePageHeaderPlacement({
     layerNode,
@@ -122,6 +123,11 @@ export function PageHeaderLayer({
     const onDoubleClick = (event: MouseEvent): void => {
       const pageId = resolveHeaderHit(event);
       if (!pageId) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-component-page]")
+      )
+        return;
       const { canRenamePage, onBeginRename } = handlersRef.current;
       if (canRenamePage && !canRenamePage(pageId)) return;
       event.preventDefault();
@@ -170,6 +176,7 @@ export function PageHeaderLayer({
             id={frame.id}
             title={frame.title ?? ""}
             active={active}
+            componentPage={frame.componentPage}
             highlighted={active && hasSelection}
             editing={editing}
             // 티어 입력은 settle 스냅샷 (frames · zoom) 뿐 — 제스처 중 전환 0. 편집 중은
@@ -253,6 +260,7 @@ const PageHeaderItem = memo(function PageHeaderItem({
   title,
   active,
   highlighted,
+  componentPage,
   editing,
   lod,
   onRenameCommit,
@@ -268,6 +276,7 @@ const PageHeaderItem = memo(function PageHeaderItem({
       data-page-header=""
       data-page-id={id}
       data-active={active || undefined}
+      data-component-page={componentPage || undefined}
       data-highlighted={highlighted || undefined}
       data-editing={editing || undefined}
       data-lod={lod}

@@ -85,6 +85,47 @@ describe("usePageHeaderPlacement — 게이트 · drag 추종 · settle 배치",
     resetCanvasFramePresentation();
   });
 
+  it("Local 제목은 축소한 첫 컴포넌트의 편집 헤더와 겹치지 않는다", () => {
+    const { container } = render(
+      <PageHeaderLayer
+        activePageId="local"
+        hasSelection={true}
+        frames={[
+          {
+            id: "local",
+            title: "Local",
+            componentPage: true,
+            x: 0,
+            y: 0,
+            width: 1200,
+            height: 800,
+          },
+          {
+            id: "card",
+            title: "Card",
+            closable: true,
+            x: 16,
+            y: 16,
+            width: 300,
+            height: 200,
+          },
+        ]}
+      />,
+    );
+    act(() => publishCanvasFramePresentation(camera(0.5, 0, 100), idle));
+    const header = headerOf(container, "local");
+    expect(header.dataset.highlighted).toBe("true");
+    expect(order(container)).toEqual(["local", "card"]);
+    expect(header.style.transform).toBe("translate3d(0px, 36px, 0)");
+    expect(header.style.clipPath).toBe("");
+    expect(headerOf(container, "card").style.transform).toBe(
+      "translate3d(8px, 72px, 0)",
+    );
+    expect(
+      headerOf(container, "card").querySelector('[aria-label="Delete Card"]'),
+    ).not.toBeNull();
+  });
+
   it("마운트 시 1회 배치 — transform · width · 뷰포트 밖 컬링", () => {
     const { container } = render(
       <PageHeaderLayer

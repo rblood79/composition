@@ -72,6 +72,40 @@ describe("PageHeaderLayer — DOM 순서 · 활성 표시", () => {
   });
   afterEach(cleanup);
 
+  it.each(["Library", "Local"])(
+    "%s 헤더는 Pages와 같은 버튼과 제목 순서를 사용하고 이름은 고정한다",
+    (title) => {
+      const onHeaderPointerDown = vi.fn();
+      const onBeginRename = vi.fn();
+      const onToggleCode = vi.fn();
+      const { container } = render(
+        <PageHeaderLayer
+          frames={[{ ...frames[0]!, title, componentPage: true }]}
+          onToggleCode={onToggleCode}
+          onHeaderPointerDown={onHeaderPointerDown}
+          onBeginRename={onBeginRename}
+        />,
+      );
+      const header = headerOf(container, "p1");
+      expect(header.textContent).toBe(title);
+      const parts = [
+        ...header.querySelectorAll(".page-header__action, .page-header__title"),
+      ];
+      expect(
+        parts.map(
+          (part) => part.getAttribute("aria-label") ?? part.textContent,
+        ),
+      ).toEqual([`Play ${title}`, title, `Code ${title}`, `Close ${title}`]);
+      fireEvent.click(parts[2]!);
+      expect(onToggleCode).toHaveBeenCalledWith("p1");
+      fireEvent.pointerDown(header, { button: 0, pointerId: 7 });
+      expect(onHeaderPointerDown).toHaveBeenCalledOnce();
+      fireEvent.doubleClick(header.querySelector(".page-header__title")!);
+      expect(onBeginRename).not.toHaveBeenCalled();
+      expect(header.querySelector("input")).toBeNull();
+    },
+  );
+
   it("DOM 순서 = orderPagesForPaint (활성 페이지 마지막), 제목 없는 페이지는 제외", () => {
     const { container } = render(<PageHeaderLayer frames={frames} />);
     const layer = container.firstElementChild as HTMLElement;

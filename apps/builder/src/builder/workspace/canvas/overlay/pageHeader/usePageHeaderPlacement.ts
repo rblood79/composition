@@ -29,6 +29,7 @@ import {
 import { useViewportSyncStore } from "../../stores";
 import { getViewportPresentationSnapshot } from "../../viewport/viewportPresentation";
 import {
+  PAGE_HEADER_GAP,
   headerClipPath,
   headerTransform,
   headerWidthStyle,
@@ -124,6 +125,15 @@ export function placePageHeaders(
     const node = nodes.get(frame.id);
     if (!node) continue;
     const header = pageHeaderScreenRect(positions[index], frame, camera);
+    // Local card titles are fixed-height overlays; their scene inset shrinks on zoom.
+    if (frame.componentPage) {
+      for (let i = index + 1; i < frames.length; i++)
+        if (frames[i].closable)
+          header.top = Math.min(
+            header.top,
+            occluders[i].top - PAGE_HEADER_GAP - header.height,
+          );
+    }
     if (cull && !isRectInViewport(header, viewport)) {
       writeDisplay(node, true);
       continue;

@@ -1,5 +1,14 @@
+import type { CatalogSessionState } from "../../../catalogRuntime/session";
 import type { PageHeaderFrame } from "../overlay/pageHeader/pageHeaderGeometry";
 import type { BoundingBox } from "../selection/types";
+
+/** The session keeps pageId as the return destination while editing a definition. */
+export function catalogActiveHeaderId({
+  definitionView,
+  pageId,
+}: Pick<CatalogSessionState, "definitionView" | "pageId">): string | null {
+  return definitionView ?? pageId ?? null;
+}
 
 /** Scene-produced values; React subscribes to frames and events query current bounds. */
 export class CatalogCanvasViewState {

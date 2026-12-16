@@ -153,6 +153,7 @@ export interface PageHeaderItemProps {
   title: string;
   active: boolean;
   highlighted: boolean;
+  componentPage?: boolean;
   editing: boolean;
   /** ADR-226 폭 티어 — compact 는 액션 버튼을 렌더하지 않는다 (CSS 숨김 아님, 노드 8 → 2). */
   lod: PageHeaderLod;

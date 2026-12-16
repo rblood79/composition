@@ -1,3 +1,7 @@
+import {
+  PAGE_HEADER_GAP,
+  PAGE_HEADER_HEIGHT,
+} from "../overlay/pageHeader/pageHeaderGeometry";
 import type { BoundingBox } from "../selection/types";
 import { getViewportController } from "../viewport/ViewportController";
 import {
@@ -35,6 +39,8 @@ export function fitCatalogPageFrame(
 
 /** The space kept around a frame fitted by width (px, each side). */
 const WIDTH_FIT_MARGIN = 16;
+// Start the title below the floating Canvas toolbar, as in the regular page fit.
+const HEADER_TOP = 56;
 
 /**
  * A frame's width fills the container (the Components page: a tall strip of cards, read by scrolling
@@ -44,6 +50,7 @@ const WIDTH_FIT_MARGIN = 16;
 export function computeWidthFitViewport(
   frame: { x: number; y: number; width: number; height: number },
   containerSize: { width: number; height: number },
+  hasCardHeaders = false,
 ): { x: number; y: number; scale: number } {
   const scale = clampViewportZoom(
     Math.min(1, (containerSize.width - 2 * WIDTH_FIT_MARGIN) / frame.width),
@@ -51,7 +58,11 @@ export function computeWidthFitViewport(
   return {
     scale,
     x: (containerSize.width - frame.width * scale) / 2 - frame.x * scale,
-    y: WIDTH_FIT_MARGIN - frame.y * scale,
+    // Local keeps the individual component headers below its own title.
+    y:
+      HEADER_TOP +
+      (hasCardHeaders ? 2 : 1) * (PAGE_HEADER_HEIGHT + PAGE_HEADER_GAP) -
+      frame.y * scale,
   };
 }
 
@@ -59,9 +70,10 @@ export function computeWidthFitViewport(
 export function fitCatalogPageWidth(
   frame: { x: number; y: number; width: number; height: number },
   containerSize: { width: number; height: number },
+  hasCardHeaders = false,
 ): void {
   if (!containerSize.width || !containerSize.height) return;
-  const view = computeWidthFitViewport(frame, containerSize);
+  const view = computeWidthFitViewport(frame, containerSize, hasCardHeaders);
   getViewportController().setPosition(view.x, view.y, view.scale, "discrete");
 }
 

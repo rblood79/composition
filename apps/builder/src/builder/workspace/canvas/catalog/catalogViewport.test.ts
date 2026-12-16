@@ -27,9 +27,17 @@ describe("computeWidthFitViewport", () => {
     const view = computeWidthFitViewport(frame, { width: 1000, height: 700 });
     // (the margin is 16 px on each side — the zoom is what makes the frame's width fill the rest)
     expect(view.scale).toBeCloseTo((1000 - 32) / 1280, 5);
-    // frame.x lands at the left margin and frame.y at the top margin of the container
+    // The title sits below the toolbar, 28px high and 8px above the body.
     expect(frame.x * view.scale + view.x).toBeCloseTo(16, 5);
-    expect(frame.y * view.scale + view.y).toBeCloseTo(16, 5);
+    expect(frame.y * view.scale + view.y).toBeCloseTo(92, 5);
+  });
+
+  it("leaves a second header row for Local component cards without changing zoom", () => {
+    const size = { width: 1000, height: 700 };
+    const plain = computeWidthFitViewport(frame, size);
+    const local = computeWidthFitViewport(frame, size, true);
+    expect(local.scale).toBe(plain.scale);
+    expect(local.y - plain.y).toBeCloseTo(36, 5);
   });
 
   it("does not blow a narrow frame up past 100 %", () => {

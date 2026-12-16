@@ -175,11 +175,12 @@ export const CatalogDefinitionsSection = memo(
         <DefinitionRowContent
           item={item}
           state={state}
+          onReselect={openDefinition}
           onRename={renameLayout}
           onDelete={removeLayout}
         />
       ),
-      [removeLayout, renameLayout],
+      [openDefinition, removeLayout, renameLayout],
     );
 
     const title =
@@ -249,11 +250,13 @@ export const CatalogDefinitionsSection = memo(
 function DefinitionRowContent({
   item,
   state,
+  onReselect,
   onRename,
   onDelete,
 }: {
   item: DefinitionNode;
   state: TreeItemState;
+  onReselect: (id: CatalogDefinitionViewId) => void;
   onRename: (item: DefinitionNode, name: string) => void;
   onDelete: (item: DefinitionNode) => void;
 }) {
@@ -263,6 +266,14 @@ function DefinitionRowContent({
   return (
     <div
       className={`elementItem ${state.isSelected ? "active" : ""}`}
+      onClick={(event) => {
+        // Esc clears the canvas selection while the open layout stays selected in the tree.
+        if (!isLayout || !state.isSelected) return;
+        const target = event.target;
+        if (target instanceof Element && target.closest("button, input"))
+          return;
+        onReselect(item.id);
+      }}
       onDoubleClick={(event) => {
         if (!isLayout) return;
         const target = event.target;

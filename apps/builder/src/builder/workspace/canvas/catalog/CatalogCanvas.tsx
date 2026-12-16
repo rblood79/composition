@@ -28,7 +28,10 @@ import {
 import { catalogCanvasMenuItems } from "../../../catalogRuntime/canvasMenu";
 import { catalogComponentCommands } from "../../../catalogRuntime/componentActions";
 import { confirmCatalogDissolve } from "../../../catalogRuntime/componentConfirm";
-import { catalogProjectComponentCardFrames } from "../../../catalogRuntime/componentsPage";
+import {
+  catalogComponentPageTitle,
+  catalogProjectComponentCardFrames,
+} from "../../../catalogRuntime/componentsPage";
 import type { CatalogOverflowTree } from "../../../catalogRuntime/canvasOverflow";
 import { catalogPageDropCommand } from "../../../catalogRuntime/canvasPage";
 import {
@@ -44,6 +47,7 @@ import { catalogHasOwnText } from "../../../catalogRuntime/textBinding";
 import { catalogComponentRole } from "../../../catalogRuntime/componentActions";
 import {
   catalogDefinitionTitle,
+  componentsViewRoot,
   isComponentsView,
   isLibraryOrigin,
   isPageCard,
@@ -152,7 +156,10 @@ import { hitTestPoint } from "../wasm-bindings/spatialIndex";
 import { catalogViewBodyRecord } from "../../../catalogRuntime/openView";
 import { CatalogActionBar } from "./CatalogActionBar";
 import { catalogBadgeAt, createCatalogBadges } from "./catalogBadges";
-import { CatalogCanvasViewState } from "./catalogCanvasViewState";
+import {
+  catalogActiveHeaderId,
+  CatalogCanvasViewState,
+} from "./catalogCanvasViewState";
 import { catalogLeafRecords, catalogSlotMarks } from "./catalogChrome";
 import { bindCatalogGuides, type CatalogGuideBinding } from "./catalogGuides";
 import { catalogMenuView } from "./catalogMenuView";
@@ -193,6 +200,15 @@ function catalogHeaderFrames(
   const frames: PageHeaderFrame[] = [];
   for (const [id, rect] of workspace.root.pageFrameRects()) {
     if (onlyPage && id !== onlyPage) continue;
+    if (isComponentsView(id)) {
+      frames.push({
+        id,
+        title: catalogComponentPageTitle(id),
+        ...rect,
+        componentPage: true,
+      });
+      continue;
+    }
     const entry = graph.getEntry(id);
     if (entry?.kind === "page" || entry?.kind === "definition")
       frames.push({
@@ -345,9 +361,8 @@ export function CatalogCanvas({
     (identity: string) => viewState.boundsOf(identity),
     [viewState],
   );
-  const activePageId = useSyncExternalStore(
-    workspace.session.subscribe,
-    () => workspace.session.getSnapshot().pageId ?? null,
+  const activeHeaderId = useSyncExternalStore(workspace.session.subscribe, () =>
+    catalogActiveHeaderId(workspace.session.getSnapshot()),
   );
   const hasSelection = useSyncExternalStore(
     workspace.session.subscribe,
@@ -952,7 +967,11 @@ export function CatalogCanvas({
         const [firstPage] = workspace.root.pageFrameRects().values();
         // The Components page is a tall strip of cards: its width fills the Canvas, from its top.
         if (firstPage && isComponentsView(workspace.root.definitionView))
-          fitCatalogPageWidth(firstPage, containerSize);
+          fitCatalogPageWidth(
+            firstPage,
+            containerSize,
+            publishedFrames.some((frame) => frame.closable),
+          );
         // The definition edit view opens a small component at 100 % (a layout still fits).
         else if (firstPage)
           fitCatalogPageFrame(
@@ -1382,11 +1401,11 @@ export function CatalogCanvas({
         callbacks.current.onError?.(error);
         return;
       }
-      // A theme change builds a new root too; only a breakpoint switch moves the camera.
+      // Fit the arriving view with its own headers, including Local's card titles.
+      publishHeaders();
       camera.rootReplaced(containerEl.getBoundingClientRect());
       renderer.invalidateContent();
       invalidateOverlay();
-      publishHeaders();
     });
 
     // Pages tree select: glide that page frame to the center at the current zoom (the old
@@ -1645,7 +1664,9 @@ export function CatalogCanvas({
     // Canvas's own page drag (the home page stays).
     headerPressRef.current = (pageId, event) => {
       if (gestureSession.blocksPointerDown(event.pointerId)) return;
-      const record = catalogViewBodyRecord(workspace, pageId);
+      const record = isComponentsView(pageId)
+        ? workspace.root.recordsOfSource(componentsViewRoot(pageId))[0]
+        : catalogViewBodyRecord(workspace, pageId);
       if (!record) return;
       if (
         gestureSession.beginPointer(event.pointerId, event.button) !== "element"
@@ -1663,11 +1684,13 @@ export function CatalogCanvas({
             .selection.some((item) => item.identity === record)
         )
           workspace.selectRecords([record]);
-        syncScene();
-        const { x, y } = scenePoint(event);
-        pressPointer = event.pointerId;
-        deferredSelect = undefined;
-        gestures.beginPageDrag(x, y, record);
+        if (!isComponentsView(pageId)) {
+          syncScene();
+          const { x, y } = scenePoint(event);
+          pressPointer = event.pointerId;
+          deferredSelect = undefined;
+          gestures.beginPageDrag(x, y, record);
+        }
       }
       invalidateOverlay();
     };
@@ -2122,12 +2145,11 @@ export function CatalogCanvas({
       <CatalogTargetPickOverlay />
       <PageHeaderLayer
         frames={headerFrames}
-        activePageId={activePageId}
+        activePageId={activeHeaderId}
         hasSelection={hasSelection}
         onHeaderPointerDown={(pageId, event) =>
           headerPressRef.current(pageId, event)
         }
-        canRenamePage={() => true}
         onBeginRename={(pageId) => {
           if (workspace.runtime.graph.getEntry(pageId)?.kind === "page")
             workspace.session.setPage(pageId as EntryId<"page">);

@@ -1,7 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
-import { CatalogCanvasViewState } from "./catalogCanvasViewState";
+import {
+  CatalogCanvasViewState,
+  catalogActiveHeaderId,
+} from "./catalogCanvasViewState";
 
 describe("Canvas scene view ownership", () => {
+  it("tracks the open layout while the session keeps its return page", () => {
+    const pageId = "project:page:home";
+    const definitionView = "project:definition:layout";
+    expect(catalogActiveHeaderId({ pageId, definitionView })).toBe(
+      definitionView,
+    );
+    expect(
+      catalogActiveHeaderId({ pageId, definitionView: "view:components" }),
+    ).toBe("view:components");
+    expect(catalogActiveHeaderId({ pageId })).toBe(pageId);
+  });
+
   it("publishes a new frame snapshot once and releases React consumers", () => {
     const source = new CatalogCanvasViewState();
     const notify = vi.fn();

@@ -1815,6 +1815,10 @@ export const catalogComponentPageId = (
 ): EntryId<"page"> =>
   isProjectComponentsView(view) ? LOCAL_COMPONENT_PAGE : LIBRARY_COMPONENT_PAGE;
 
+/** The frame also needs a title while the Library is still being created. */
+export const catalogComponentPageTitle = (view: CatalogComponentsViewId) =>
+  isProjectComponentsView(view) ? "Local" : "Library";
+
 /** Whether the project stores this Components tab page (made the first time it opened). */
 export function catalogComponentPageStored(
   graph: CatalogReader,
@@ -1899,7 +1903,7 @@ export function catalogComponentPageCreation(
           kind: "page",
           id: pageId,
           route: isProjectComponentsView(view) ? "/local" : "/library",
-          name: isProjectComponentsView(view) ? "Local" : "Library",
+          name: catalogComponentPageTitle(view),
           children: [componentsViewRoot(view)],
           // (The Library's cards — a card deleted later is not given again.)
           ...(isProjectComponentsView(view)
