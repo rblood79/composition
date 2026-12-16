@@ -3,7 +3,7 @@
  * ADR-298 Phase 2 — the Design panel writes theme tokens (D3 · D4): a preset is the node's
  * `TokenUse`, the field shows the step's chip + the active value, a typed number is a literal
  * (D9), Border Width is a token field (사용자 결정 3), Blur is a unit input and the Size ·
- * Position status text sits in its field (결정 6 — 감사 C4 · E2). Oracle = the document field.
+ * Position controls show the active placement. Oracle = the document field.
  */
 import "fake-indexeddb/auto";
 import { resolveToken } from "@composition/rendering";
@@ -358,8 +358,8 @@ describe("ADR-298 Phase 2 — Layout Gap", () => {
   });
 });
 
-describe("ADR-298 Phase 2 — Position status in its field (감사 E2)", () => {
-  it("the summary is the Position field's description, not a paragraph under the section", async () => {
+describe("ADR-298 Phase 2 — Position controls", () => {
+  it("shows placement in the toggle and grid without a summary", async () => {
     const { view } = await renderWith(PositionSection);
     // The Position section starts folded (static element) — open it.
     const header = view
@@ -373,6 +373,9 @@ describe("ADR-298 Phase 2 — Position status in its field (감사 E2)", () => {
     const status = view.container.querySelector(
       "fieldset.position-mode > [slot='description']",
     );
-    expect(status?.textContent).toContain("In the flow");
+    expect(status).toBeNull();
+    expect(
+      view.container.querySelectorAll(".position-grid input"),
+    ).toHaveLength(4);
   });
 });

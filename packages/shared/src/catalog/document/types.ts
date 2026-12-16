@@ -2299,6 +2299,8 @@ export function catalogRowDisplaySize(
 }
 
 export interface CatalogReader {
+  /** The open component page can draw an owned node differently from its template instances. */
+  readonly viewNodes?: ReadonlyMap<NodeId, (node: NodeEntry) => NodeEntry>;
   readonly projectId: EntryId<"project">;
   readonly revision: number;
   readonly library: CatalogLibrary;

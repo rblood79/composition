@@ -159,6 +159,35 @@ export function catalogBaseLibrary(library: CatalogLibrary): CatalogLibrary {
   return (library as { [BASE]?: CatalogLibrary })[BASE] ?? library;
 }
 
+/** The root's Label control and a child's {label} edit the same composite default.
+ * A Button has only the composite field. A DropZone has no child bound to label. */
+export function boundLabelOrigin(
+  library: CatalogLibrary,
+  id: string | undefined,
+): id is LibraryDefinitionId {
+  if (!id?.startsWith("lib:definition:origin-")) return false;
+  const base = catalogBaseLibrary(library);
+  const definition = base.definitions.get(id as LibraryDefinitionId);
+  if (definition?.accepts.label !== "string" || !definition.templateRootId)
+    return false;
+  const root = base.templates.get(
+    definition.templateRootId as LibraryTemplateId,
+  );
+  if (
+    !root ||
+    base.definitions.get(root.definitionId as LibraryDefinitionId)?.accepts
+      .label !== "string"
+  )
+    return false;
+  const bindsLabel = (child: LibraryTemplateId): boolean => {
+    const node = base.templates.get(child);
+    return (
+      node?.props.children === "{label}" || !!node?.children.some(bindsLabel)
+    );
+  };
+  return root.children.some(bindsLabel);
+}
+
 /**
  * ADR-282 Decision 2 — the library as a document with unlocked origins reads it: an unlocked
  * origin's definition has its copy's root as `templateRootId`, and a library template node's

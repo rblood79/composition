@@ -7630,15 +7630,16 @@ function catalogCardSectionStyle(
   node: CatalogConsumerNode,
 ): CSSProperties {
   const derived = node.derivedProps;
-  // (S2 ProductCard's thumbnail over the preview: up half its side — `calc(self(height) / -2)` — over the
-  //  device set; the record's `fillLayout` px is the desktop number the engine lays out. An authored
-  //  margin wins.)
+  // The thumbnail and the clearance below it scale together on touch.
+  const out: CSSProperties = {};
   if (
     typeof derived?._cardOverlapRef === "string" &&
+    typeof derived._cardMarginTop === "number" &&
     node.layout.marginTop === undefined
   ) {
     const side = ruleLengthCss(derived._cardOverlapRef);
-    return side ? { marginTop: `calc(${side} / -2)` } : {};
+    if (side)
+      out.marginTop = `calc(${side} / ${derived._cardMarginTop < 0 ? -2 : 2})`;
   }
   // (A quiet Card's preview: the card's corner — the CardPreview rule's derived `card-radius`
   //  block, the rest value the Canvas paints, `catalogDerivedRestVisual`.)
@@ -7646,11 +7647,10 @@ function catalogCardSectionStyle(
     const radius = catalogDerivedRestVisual(root, node).radius;
     return typeof radius === "number" ? { borderRadius: `${radius}px` } : {};
   }
-  if (typeof derived?._cardPadding !== "number") return {};
+  if (typeof derived?._cardPadding !== "number") return out;
   const authored = catalogAuthoredVisual(root, node);
-  if (authored.padding !== undefined) return {};
+  if (authored.padding !== undefined) return out;
   const padding = catalogBoxModel(node, authored).padding;
-  const out: CSSProperties = {};
   if (authored.paddingY === undefined) {
     if (authored.paddingTop === undefined)
       out.paddingTop = cssLength(padding?.top ?? 0);

@@ -26,7 +26,7 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  * IllustratedMessage.tsx`) is `IllustratedMessage > Illustration + Heading + Content` — no padding,
  * no box. Vertical: centred, illustration → heading 12 (L 8), heading → content 4, max width 380.
  * Horizontal: the illustration left of the heading and content (gap 12), max width 528. The
- * illustration is M (96) for S · M and L (160) for L; the heading `title` 16 · `title-xl` 20 ·
+ * origin fixes the illustration at 48px; the heading `title` 16 · `title-xl` 20 ·
  * `title-2xl` 22 (the Heading's 16 · 20 · 24); the content `body-xs` 12 · `body-sm` 14 · 14.
  *
  * S2 마이그레이션 (2026-11-18 — 글자 감싸기 층): the content is S2's `Content` (a div holding the
@@ -115,9 +115,9 @@ describe("IllustratedMessage — the S2 node tree", () => {
   });
 
   it.each([
-    ["S", 96, 16, 12, 12],
-    ["M", 96, 20, 14, 12],
-    ["L", 160, 22, 14, 8], // heading text-2xl — ADR-295 (S2 단계 4)
+    ["S", 48, 16, 12, 12],
+    ["M", 48, 20, 14, 12],
+    ["L", 48, 22, 14, 8], // heading text-2xl — ADR-295 (S2 단계 4)
   ])(
     "vertical %s: illustration %i · heading %ipx · content %ipx, centred, gaps %i / 4",
     async (size, picture, heading, content, gap) => {
@@ -153,8 +153,8 @@ describe("IllustratedMessage — the S2 node tree", () => {
     const title = rect(child("Heading").id);
     const description = rect(child("Content").id);
     expect(box.width).toBe(528);
-    // The picture spans both `1fr` rows: (96 − 4) / 2 each — the box is the picture's height.
-    expect([box.height, illustration.y]).toEqual([96, box.y]);
+    expect([illustration.width, illustration.height]).toEqual([48, 48]);
+    expect(illustration.y + 24).toBeCloseTo(box.y + box.height / 2, 0);
     expect(illustration.x).toBe(box.x);
     expect(title.x).toBeGreaterThanOrEqual(
       illustration.x + illustration.width + 12,
@@ -177,7 +177,7 @@ describe("IllustratedMessage — the S2 node tree", () => {
       const heading = getSkiaNode(child("Heading").id);
       const description = getSkiaNode(words().id);
       binding.dispose();
-      expect(picture).toBeDefined();
+      expect(picture?.iconPath?.size).toBe(48);
       const align = orientation === "vertical" ? "center" : undefined;
       expect(heading?.text?.align).toBe(align);
       expect(description?.text?.align).toBe(align);
@@ -201,11 +201,9 @@ describe("IllustratedMessage — the S2 node tree", () => {
     expect(el.dataset.orientation).toBe("horizontal");
     const [picture, heading, description] = [...el.children] as HTMLElement[];
     expect(picture.classList.contains("react-aria-Illustration")).toBe(true);
-    // (ADR-295 후속: the picture box is `scaled(96)` — the svg is its glyph square.)
-    expect(picture.style.height).toBe(
-      "calc(var(--catalog-token-size-unit) * 96 / 1)",
-    );
-    expect(picture.querySelector("svg")?.getAttribute("width")).toBe("1em");
+    expect(picture.style.fontSize).toBe("48px");
+    expect(picture.style.height).toBe("48px");
+    expect(picture.querySelector("svg")?.getAttribute("width")).toBe("48");
     expect(heading.textContent).toBe("No results");
     expect(heading.style.textAlign).toBe("start");
     expect(description.className).toBe("react-aria-Content");

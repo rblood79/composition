@@ -275,9 +275,7 @@ describe("TransformSection sizing controls", () => {
     ).toBeNull();
   });
 
-  // ADR-275 사용자 결정 3 — in flow (Relative) Left · Top are offsets and Right · Bottom are off;
-  // insets a static box keeps (inert) are not shown as offsets.
-  it("in flow, Left · Top are offsets and Right · Bottom are off, without exposing stored coordinates", async () => {
+  it("locks every Relative field and hides inert coordinates", async () => {
     await setTestElements([
       {
         id: "button-1",
@@ -302,9 +300,7 @@ describe("TransformSection sizing controls", () => {
 
     const left = screen.getByRole("combobox", { name: "Left" });
     const top = screen.getByRole("combobox", { name: "Top" });
-    expect((left as HTMLInputElement).disabled).toBe(false);
-    expect((top as HTMLInputElement).disabled).toBe(false);
-    for (const name of ["Right", "Bottom"])
+    for (const name of ["Top", "Right", "Bottom", "Left"])
       expect(
         (screen.getByRole("combobox", { name }) as HTMLInputElement).disabled,
       ).toBe(true);
@@ -315,7 +311,7 @@ describe("TransformSection sizing controls", () => {
   });
 
   // ADR-275 Phase 6 (사용자 결정 2026-10-20) — Sticky is offered (Fixed is not): each side is its own
-  // stick distance (empty = auto), the pins are off, and the line says where it sticks.
+  // stick distance (empty = auto), the pins are off, and the inputs show where it sticks.
   it("Sticky: offered, four sides on their own, pins off", async () => {
     await setTestElements([
       {
@@ -352,7 +348,9 @@ describe("TransformSection sizing controls", () => {
       (screen.getByRole("combobox", { name: "Bottom" }) as HTMLInputElement)
         .placeholder,
     ).toBe("auto");
-    expect(screen.getByText(/Sticks when scrolled — Top 0px/)).not.toBeNull();
+    expect(
+      document.querySelector(".position-controls .property-field__status"),
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Fill — all sides 0" }),
     ).toBeNull();
@@ -374,7 +372,7 @@ describe("TransformSection sizing controls", () => {
   });
 
   // ADR-275 Phase 7 (사용자 결정 6) — Fixed is offered: Absolute's pins and fields, in the screen.
-  it("Fixed: offered, pins and fields as Absolute, the line says the screen", async () => {
+  it("Fixed: offered, pins and fields as Absolute, the toggle reflects the mode", async () => {
     await setTestElements([
       {
         id: "button-1",
@@ -405,8 +403,9 @@ describe("TransformSection sizing controls", () => {
         .value,
     ).toBe("16");
     expect(
-      screen.getByText(/^In the screen — Right 16px · Bottom 16px$/),
-    ).not.toBeNull();
+      (screen.getByRole("combobox", { name: "Bottom" }) as HTMLInputElement)
+        .value,
+    ).toBe("16");
     const applyPosition = vi.spyOn(fixture.host, "applyPosition");
     fireEvent.click(screen.getByRole("button", { name: "Fill — all sides 0" }));
     expect(applyPosition).toHaveBeenCalledWith(fixture.recordOf("button-1"), {
@@ -520,7 +519,9 @@ describe("TransformSection sizing controls", () => {
 
       const group = screen.getByRole("group", { name: label });
       // Min · Max take the Size modes, Reset first like every value menu (2026-11-13).
-      within(group).getByRole("button", { name: /Size mode$/ }).click();
+      within(group)
+        .getByRole("button", { name: /Size mode$/ })
+        .click();
 
       const listbox = await screen.findByRole("listbox");
       expect(within(listbox).queryByRole("option", { name: "rem" })).toBeNull();
@@ -572,6 +573,171 @@ describe("TransformSection sizing controls", () => {
 
     expect(updateSelectedStyle).toHaveBeenCalledWith("maxWidth", "300px");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["ProductCard", "frame", false],
+    ["Tabs", "SelectionIndicator", true],
+  ])("locks only rule-placed %s parts", async (type, part, managed) => {
+    fixture = await openStylesFixture([{ id: "owner", type }]);
+    const id = fixture.descendantRecord("owner", part);
+    fixture.workspace.selectRecords([id]);
+    renderSection();
+    const mode = screen.getByRole("radio", { name: "Absolute" });
+    expect(mode.getAttribute("aria-checked")).toBe("true");
+    expect((mode as HTMLButtonElement).disabled).toBe(managed);
+    expect(
+      document.querySelector(".position-controls .property-field__status"),
+    ).toBeNull();
+    expect(!!screen.queryByRole("button", { name: /Fill —/ })).toBe(!managed);
+    if (type === "ProductCard") {
+      for (const name of ["Top", "Left"]) {
+        const field = screen.getByRole("combobox", {
+          name,
+        }) as HTMLInputElement;
+        expect(field.value).toBe("20");
+        expect(field.disabled).toBe(false);
+      }
+      await act(async () => {
+        const field = screen.getByRole("combobox", { name: "Right" });
+        fireEvent.change(field, { target: { value: "15" } });
+        fireEvent.keyDown(field, { key: "Enter" });
+      });
+      const frame = fixture.workspace.root.canvasInputs.get(id)!;
+      expect(frame.fillLayout?.insetLeft).toBeUndefined();
+      expect(frame.layout.insetRight).toBe("15px");
+      expect(frame.fillLayout?.insetTop).toBe("20px");
+    }
+  });
+
+  it.each([
+    ["ProductCard", "Image", "Absolute", "28", ""],
+    ["UserCard", "Avatar", "Absolute", "48", ""],
+    ["AssetCard", "ActionButton", "Relative", "-12", "-12"],
+  ])(
+    "shows %s placement directly in the mode and grid",
+    async (type, part, mode, top, bottom) => {
+      fixture = await openStylesFixture([{ id: "card", type }]);
+      fixture.workspace.selectRecords([fixture.descendantRecord("card", part)]);
+      const { container } = renderSection();
+      expect(
+        screen.getByRole("radio", { name: mode }).getAttribute("aria-checked"),
+      ).toBe("true");
+      const value = (side: string) =>
+        container.querySelector<HTMLInputElement>(
+          `.position-grid .position-field--${side} input`,
+        )!.value;
+      expect(value("top")).toBe(top);
+      expect(value("bottom")).toBe(bottom);
+      expect(
+        container.querySelector(".position-controls .property-field__status"),
+      ).toBeNull();
+      expect(fixture.host.readSelectedTarget().style.marginTop).toBeUndefined();
+      await act(async () => fixture.select("card"));
+      expect(value("top")).not.toBe(top);
+    },
+  );
+
+  it.each([
+    ["ProductCard", "Image", "28"],
+    ["UserCard", "Avatar", "48"],
+  ])(
+    "%s edits all four inherited absolute insets and locks them in Relative",
+    async (type, part, top) => {
+      fixture = await openStylesFixture([{ id: "card", type }]);
+      const id = fixture.descendantRecord("card", part);
+      const w = fixture.workspace;
+      w.selectRecords([id]);
+      const { container } = renderSection();
+      const field = (side: string) =>
+        container.querySelector<HTMLInputElement>(
+          `.position-field--${side} input`,
+        )!;
+      const record = () => w.root.canvasInputs.get(id)!;
+      const checkMode = (name: string) => {
+        expect(
+          screen.getByRole("radio", { name }).getAttribute("aria-checked"),
+        ).toBe("true");
+        for (const side of ["top", "right", "bottom", "left"])
+          expect(field(side).disabled, side).toBe(name === "Relative");
+      };
+      const set = async (side: string, n: string) => {
+        await act(async () => {
+          fireEvent.change(field(side), { target: { value: n } });
+          fireEvent.keyDown(field(side), { key: "Enter" });
+        });
+        expect(field(side).value).toBe(n);
+        expect(screen.queryByRole("alert")).toBeNull();
+      };
+      checkMode("Absolute");
+      expect(field("top").value).toBe(top);
+      expect(field("left").value).toBe("16");
+      await set("left", "9");
+      expect(record().fillLayout?.marginLeft).toBeUndefined();
+      expect(record().layout.insetLeft).toBe("9px");
+      expect(field("top").value).toBe(top);
+      await set("right", "11");
+      expect(record().layout.insetRight).toBe("11px");
+      expect(record().layout.insetLeft).toBeUndefined();
+      await set("top", "13");
+      expect(record().layout.insetTop).toBe("13px");
+      expect(record().fillLayout?.marginTop).toBeUndefined();
+      await set("bottom", "17");
+      expect(record().layout.insetBottom).toBe("17px");
+      expect(record().layout.insetTop).toBeUndefined();
+      await act(async () => {
+        w.undo();
+      });
+      expect(field("top").value).toBe("13");
+      await act(async () => {
+        fireEvent.click(screen.getByRole("radio", { name: "Relative" }));
+      });
+      checkMode("Relative");
+      await act(async () => {
+        fireEvent.click(screen.getByRole("radio", { name: "Absolute" }));
+      });
+      checkMode("Absolute");
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
+
+  it("shows all four pinned Absolute insets in their matching grid fields", async () => {
+    fixture = await openStylesFixture(
+      [
+        {
+          id: "box",
+          style: {
+            position: "absolute",
+            top: "12px",
+            right: "23px",
+            bottom: "34px",
+            left: "45px",
+          },
+        },
+      ],
+      { select: "box" },
+    );
+    const { container } = renderSection();
+    expect(
+      screen
+        .getByRole("radio", { name: "Absolute" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    for (const [side, value] of Object.entries({
+      top: "12",
+      right: "23",
+      bottom: "34",
+      left: "45",
+    })) {
+      expect(
+        container.querySelector<HTMLInputElement>(
+          `.position-grid .position-field--${side} input`,
+        )!.value,
+      ).toBe(value);
+    }
+    expect(
+      container.querySelector(".position-controls .property-field__status"),
+    ).toBeNull();
   });
 
   it("shows the command error when the store rejects the activation", async () => {

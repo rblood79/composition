@@ -106,7 +106,7 @@ export function catalogPlacementFrame(
  * at the current breakpoint — a fill axis becomes its measured px (a placed box does not take part
  * in the parent's flow), and it moves to the front of its siblings. Off: its `position` goes at the
  * current breakpoint (removed on desktop, masked on a breakpoint layer) and its insets stay. One
- * step for the selection; a template position is refused. `position: "fixed"` (Phase 7) places it in
+ * step for the selection; instance positions use path overrides. `position: "fixed"` (Phase 7) places it in
  * the page viewport the same way (`catalogPlacementFrame`).
  */
 export function catalogAbsoluteCommand(input: {
@@ -122,15 +122,15 @@ export function catalogAbsoluteCommand(input: {
   const commands: CatalogCommand[] = [];
   const responsive = input.breakpoint !== "desktop";
   for (const { target, identity } of input.items) {
-    if (target.kind !== "node") return "target-missing";
     if (!input.on) {
       // The box goes back to the flow; its offsets stay (inert in flow — they come back with the
       // toggle, and a Relative box reads Left · Top). A Center axis' `unsafe center` goes: in flow
       // it would align the box as a flex · grid item.
       const record = input.root.domInputs.get(identity);
-      const clear = responsive
-        ? ({ kind: "mask" } as const)
-        : ({ kind: "remove" } as const);
+      const clear =
+        responsive || target.kind === "descendant"
+          ? ({ kind: "mask" } as const)
+          : ({ kind: "remove" } as const);
       commands.push(
         setFields({
           targets: [target],
@@ -162,6 +162,7 @@ export function catalogAbsoluteCommand(input: {
           ...catalogPositionLayoutWrites({
             layout: record.layout,
             constraint: catalogReadPositionConstraint(record.layout),
+            inherited: target.kind === "descendant",
             box: frame.box,
             cb: frame.cb,
             breakpoint: input.breakpoint,
@@ -180,6 +181,8 @@ export function catalogAbsoluteCommand(input: {
         }),
       );
     }
+    // A template part stays in its origin. Its instance only owns the placement patch.
+    if (target.kind !== "node") continue;
     const owner = input.graph.ownerOf(target.id);
     const ownerEntry = owner ? input.graph.getEntry(owner) : undefined;
     if (
@@ -216,7 +219,6 @@ export function catalogAbsoluteCommand(input: {
  *   the axis moves to that side (the opposite side is let go — 사용자 결정 「Right 로 바꾸는 쪽」).
  *   On a Center axis the start field is the offset. An empty value lets a Left+Right side go.
  * - `fill`: all four sides 0, both sizes auto.
- * - `relative`: a Relative box's Left · Top offset (`position: relative`).
  * - `sticky` (Phase 6 — 사용자 결정 2026-10-20): the box goes (back) to the flow and sticks at Top 0
  *   in its scroll container; the insets of its past (absolute offsets) and a Center axis' `unsafe
  *   center` go. `stickyInset`: one side's stick distance — each side on its own, empty = auto (that
@@ -227,7 +229,6 @@ export type CatalogPositionChange =
   | { kind: "constraint"; axis: "x" | "y"; constraint: CatalogAxisConstraint }
   | { kind: "inset"; side: "left" | "right" | "top" | "bottom"; value: string }
   | { kind: "fill" }
-  | { kind: "relative"; side: "left" | "top"; value: string }
   | { kind: "sticky" }
   | {
       kind: "stickyInset";
@@ -292,14 +293,15 @@ export function catalogPositionChangeCommand(input: {
   root: CatalogCompositionRoot;
 }): CatalogCommand | RatioEditError | null {
   const { change, breakpoint } = input;
-  const clear: WriteValue<string> =
-    breakpoint === "desktop" ? { kind: "remove" } : { kind: "mask" };
   const commands: CatalogCommand[] = [];
   for (const { target, identity } of input.items) {
-    if (target.kind !== "node") return "target-missing";
     const record = input.root.domInputs.get(identity);
     if (!record) return "target-missing";
     const layout = record.layout;
+    const clear: WriteValue<string> =
+      breakpoint === "desktop" && target.kind === "node"
+        ? { kind: "remove" }
+        : { kind: "mask" };
     if (change.kind === "sticky") {
       if (layout.position === "sticky") continue;
       const writes: Partial<Record<LayoutField, WriteValue<string>>> = {
@@ -327,38 +329,6 @@ export function catalogPositionChangeCommand(input: {
           targets: [target],
           breakpoint,
           layout: { [key]: value ? { kind: "set", value } : clear },
-        }),
-      );
-      continue;
-    }
-    if (change.kind === "relative") {
-      const value =
-        change.value.trim() === "" ? "0px" : insetValue(change.value);
-      if (!value) throw new CatalogStyleValueError(change.side, change.value);
-      // Entering Relative: the insets a flow box kept from an absolute past would come back as
-      // offsets — only the typed side is an offset.
-      const entering = layout.position !== "relative";
-      const stale = entering
-        ? Object.fromEntries(
-            (["insetLeft", "insetTop", "insetRight", "insetBottom"] as const)
-              .filter(
-                (key) =>
-                  key !== SIDE[change.side].key && layout[key] !== undefined,
-              )
-              .map((key) => [key, clear]),
-          )
-        : {};
-      commands.push(
-        setFields({
-          targets: [target],
-          breakpoint,
-          layout: {
-            ...stale,
-            ...(entering
-              ? { position: { kind: "set", value: "relative" } }
-              : {}),
-            [SIDE[change.side].key]: { kind: "set", value },
-          },
         }),
       );
       continue;
@@ -423,6 +393,13 @@ export function catalogPositionChangeCommand(input: {
       catalogPositionLayoutWrites({
         layout,
         constraint: next,
+        inherited: target.kind === "descendant",
+        axis:
+          change.kind === "inset"
+            ? SIDE[change.side].axis
+            : change.kind === "constraint"
+              ? change.axis
+              : undefined,
         box,
         cb,
         breakpoint,

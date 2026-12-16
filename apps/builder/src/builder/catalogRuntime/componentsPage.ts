@@ -27,6 +27,13 @@ import { OVERLAY_BODY_TYPES } from "../../../../../packages/shared/src/catalog/r
 import { catalogChildKind } from "../../../../../packages/shared/src/catalog/nesting/nestingRules";
 import { CATALOG_S2_PROP_MIGRATIONS } from "../../../../../packages/shared/src/catalog/document/s2PropAlignment";
 import { catalogBuiltinOrigins } from "./layouts";
+import {
+  libraryCardOwner,
+  libraryItemSample,
+  librarySample,
+  libraryViewNodes,
+  nestedLibraryOrigin,
+} from "./nestedLibraryOrigins";
 import type { CatalogComponentsViewId } from "./originViewNode";
 import {
   catalogDefinitionTitle,
@@ -156,7 +163,7 @@ export const LIBRARY_CARD_AREA: Readonly<Record<string, LibraryCardArea>> = {
   DateRangePicker: [4, 1],
   Stepper: [3, 1],
   StepList: [2, 1],
-  Breadcrumbs: [2, 2],
+  Breadcrumbs: [2, 1],
   Pagination: [3, 1],
   Nav: [4, 1],
   Accordion: [3, 2],
@@ -182,17 +189,17 @@ export const LIBRARY_CARD_AREA: Readonly<Record<string, LibraryCardArea>> = {
   Autocomplete: [4, 2],
   TextArea: [3, 2],
   Form: [4, 2],
-  Tabs: [2, 2],
-  Menu: [4, 2],
+  Tabs: [2, 1],
+  Menu: [2, 2],
   Popover: [4, 2],
   ContextualHelp: [4, 2],
   CustomDialog: [4, 2],
   SideNavPanel: [2, 4],
-  SideNav: [2, 4],
+  SideNav: [2, 2],
   Tree: [4, 2],
-  GridList: [4, 3],
+  GridList: [4, 2],
   ListBox: [4, 2],
-  TagGroup: [4, 2],
+  TagGroup: [4, 1],
   DropZone: [4, 2],
   SelectBoxGroup: [4, 2],
   // 6 × 2 — an open body beside its trigger
@@ -210,8 +217,7 @@ export const LIBRARY_CARD_AREA: Readonly<Record<string, LibraryCardArea>> = {
   // 4 × 3
   Card: [3, 3],
   FileUpload: [4, 3],
-  // 6 × 3
-  CardView: [6, 3],
+  CardView: [4, 5],
   RangeCalendar: [2, 3],
   // 6 × 4 — a chart
   Chart: [6, 4],
@@ -313,6 +319,9 @@ const NO_ITEMS_LINE: ReadonlySet<string> = new Set([
   "ToggleButtonGroup",
   "Toolbar",
   "ButtonGroup",
+  "EventCalendar",
+  "FullscreenDialog",
+  "AlertDialog",
   // (S2 체크리스트 §9.3: an ActionMenu's items are the Menu's — the MenuItem origin draws in the
   //  Menu card.)
   "ActionMenu",
@@ -356,8 +365,6 @@ const SAMPLE_VISUAL: Readonly<
   Chart: { width: "100%", minWidth: 0 },
   ColorSlider: { width: "100%", maxWidth: "none" },
   DropZone: { width: "100%", height: "auto" },
-  // (A 1 × 1 card is narrower than the value's default width, 208: the sample is its stage's.)
-  LabeledValue: { width: "100%" },
 };
 /** A page size as node fields: a max size other than px is a `layout` field, the rest `visual`. */
 const sampleFields = (
@@ -398,6 +405,16 @@ const node = (
 });
 const part = (...path: string[]) =>
   `${ORIGIN_VIEW_NODE}/${path.join("/")}` as NodeId;
+const SWATCH_GRID = part("theme", "colors", "line", "swatches");
+const SEMANTIC_COLORS = [
+  "neutral",
+  "notice",
+  "informative",
+  "positive",
+  "negative",
+] as const;
+// The foreground swatch already owns the neutral token's original node ids.
+const semanticKey = (token: string) => `semantic-${token}`;
 const FRAME = "lib:definition:type-frame";
 const titleCase = (value: string) =>
   value.replace(
@@ -584,42 +601,26 @@ function originItems(
   return { origin, parts };
 }
 
-/**
- * An origin's declared slots (its template nodes with `slot`, root first): each slot's path from
- * the template root and the paths of what it holds (switched off to show the slot empty).
- */
-function originSlots(graph: CatalogGraph, originId: LibraryDefinitionId) {
+/** Only empty slots need a placeholder. Keep all template children, including repeats. */
+function emptySlotPaths(graph: CatalogGraph, originId: LibraryDefinitionId) {
   const library = graph.codeLibrary;
-  const origin = library.definitions.get(originId);
-  const rootId =
-    origin && "templateRootId" in origin
-      ? (origin.templateRootId as LibraryTemplateId | undefined)
-      : undefined;
-  const slots: {
-    name: string;
-    /** It draws its own content while empty (`catalogSlotDrawsOwnContent`): no slot box. */
-    ownContent: boolean;
-    path: LibraryTemplateId[];
-    contents: LibraryTemplateId[][];
-  }[] = [];
+  const rootId = library.definitions.get(originId)?.templateRootId as
+    LibraryTemplateId | undefined;
+  const paths: LibraryTemplateId[][] = [];
   const visit = (path: LibraryTemplateId[]) => {
     const node = library.templates.get(path[path.length - 1]!);
     if (!node) return;
-    if (node.slot)
-      slots.push({
-        name: node.slot.name,
-        ownContent: catalogSlotDrawsOwnContent(node.props),
-        path,
-        contents: node.children.map((child) => [
-          ...path,
-          child as LibraryTemplateId,
-        ]),
-      });
-    for (const child of node.children)
-      visit([...path, child as LibraryTemplateId]);
+    if (
+      node.slot &&
+      path.length > 1 &&
+      !node.children.length &&
+      !catalogSlotDrawsOwnContent(node.props)
+    )
+      paths.push(path);
+    for (const child of node.children) visit([...path, child]);
   };
   if (rootId) visit([rootId]);
-  return slots;
+  return paths;
 }
 
 /**
@@ -1099,7 +1100,7 @@ export function catalogComponentsPageEntries(
   // Each theme card follows the component cards: a color a theme axis sets as an origin (◆), the
   // values derived from it as instances (◇) — a grouping for reading, not a document relation.
   {
-    // The colors components are drawn with, as one flat grid of twelve in the order of shadcn
+    // The first two rows of colors follow the order of shadcn
     // `/create`'s preview (background · foreground · primary · secondary · muted · accent · border ·
     // chart 1 – 5), named by that role and set by the theme's accent and tone (user 2026-12-15).
     // The full table reads in the Design panel and the Themes panel.
@@ -1120,12 +1121,12 @@ export function catalogComponentsPageEntries(
     // A 24 × 24 swatch over its name — no hex line (user 2026-11-27 「견본 격자, hex 빼기, 크기도
     // 24*24」: 44px swatches over two caption lines made the card 1440px tall). The value reads in
     // the Design panel when the swatch is selected.
-    const swatch = (token: string, role: string) =>
+    const swatch = (token: string, role: string, key = token) =>
       frame(
-        theme("colors", "cell", token),
+        theme("colors", "cell", key),
         role,
         [
-          frame(themeSampleId("colors", token), token, [], {
+          frame(themeSampleId("colors", key), token, [], {
             width: 24,
             height: 24,
             flexShrink: 0,
@@ -1135,16 +1136,21 @@ export function catalogComponentsPageEntries(
             borderStyle: "solid",
             borderColor: color("border"),
           }),
-          caption(theme("colors", token, "caption", "0"), role),
+          caption(theme("colors", key, "caption", "0"), role),
         ],
         { flexDirection: "column", alignItems: "flex-start", gap: 6 },
       );
-    // The preview's grid: six columns, two rows — three columns on the mobile page, where the role
+    // Six columns, three rows — three columns on the mobile page, where the role
     // names (`background`) would not fit six.
     const grid = frame(
-      theme("colors", "line", "swatches"),
+      SWATCH_GRID,
       "Swatches",
-      SWATCHES.map(([token, role]) => swatch(token, role)),
+      [
+        ...SWATCHES.map(([token, role]) => swatch(token, role)),
+        ...SEMANTIC_COLORS.map((token) =>
+          swatch(token, token, semanticKey(token)),
+        ),
+      ],
       {
         display: "grid",
         gridTemplateColumns: equalTracks(6),
@@ -1189,10 +1195,11 @@ export function catalogComponentsPageEntries(
       ),
     }));
   };
-  const cardOrigins = new Set<string>(
-    catalogBuiltinOrigins(library).map((origin) => origin.id),
-  );
-  catalogBuiltinOrigins(library).forEach((origin) => {
+  const origins = catalogBuiltinOrigins(library);
+  const cardOrigins = new Set<string>(origins.map((origin) => origin.id));
+  origins.forEach((origin) => {
+    const nested = nestedLibraryOrigin(graph, origin.id);
+    const inside = libraryCardOwner(origin.id) !== origin.id;
     const facets = originFacets(
       graph,
       origin.id,
@@ -1209,53 +1216,13 @@ export function catalogComponentsPageEntries(
     const cellWidth = wide
       ? (WIDER_CELL[origin.name] ?? COMPOSED_CELL_WIDTH)
       : undefined;
-    // The origin's own sample: its fields = the project's override (read on each read). Its
-    // declared slots show what they hold (2026-12-15 — they were hatched as empty, the pen.dev
-    // master look, but the card has no filled instance beside it). A slot the origin leaves empty
-    // (a Table's columns) has no contents to give it a size: it takes a box of its own and is
-    // hatched (`catalogSlotMarks`). A root slot holding repeated items lays out **one of
-    // each** (a ListBox's first item, a Toolbar's first button and its separator): the box is an
-    // item's size, not the whole list's. **Why (2026-10-21)**: a GridList's and a CardView's
-    // hatched box was the three stacked items' ~500px (user: 「slot 빗금 상자 높이」).
     const sampleId = originSampleId(origin.id);
-    const slots = originSlots(graph, origin.id);
-    // (A fit-content origin's slot takes a width of its own: a `%` of fit-content is nothing.)
-    const SLOT_BOX = { width: set(wide ? "100%" : 160), minHeight: set(40) };
-    const unfilled = (slot: (typeof slots)[number]) =>
-      slot.contents.length === 0;
-    const slotPatches = slots.flatMap((slot) => [
-      ...(slot.path.length === 1 || !unfilled(slot) || slot.ownContent
-        ? []
-        : [
-            {
-              kind: "patch" as const,
-              address: address([sampleId], slot.path),
-              visual: SLOT_BOX,
-            },
-          ]),
-      // What a slot holds is drawn — locked or unlocked, the card shows the component as it looks
-      // (user 2026-12-15 「잠금 · 해제에 차이를 둘 필요가 있나」: the Library card has no filled
-      // instance beside it, so hatched empty boxes showed nothing of the component). Only a
-      // repeated item is left out: one of each kind.
-      ...slot.contents.flatMap((templatePath, index) => {
-        const definitionOf = (path: LibraryTemplateId[]) =>
-          code.templates.get(path[path.length - 1]!)?.definitionId;
-        const repeat =
-          slot.path.length === 1 &&
-          slot.contents.findIndex(
-            (other) => definitionOf(other) === definitionOf(templatePath),
-          ) < index;
-        return repeat
-          ? [
-              {
-                kind: "patch" as const,
-                address: address([sampleId], templatePath),
-                enabled: false,
-              },
-            ]
-          : [];
-      }),
-    ]);
+    // Both modes draw the whole template. Only an empty slot needs a hatched box.
+    const slotPatches = emptySlotPaths(graph, origin.id).map((path) => ({
+      kind: "patch" as const,
+      address: address([sampleId], path),
+      visual: { width: set(wide ? "100%" : 160), minHeight: set(40) },
+    }));
     // ADR-278: an overlay origin's body (its root's Modal · Popover · Tooltip child) is drawn
     // open beside the trigger — a display state at that position; the page's instances and the
     // page canvas keep it closed.
@@ -1283,6 +1250,24 @@ export function catalogComponentsPageEntries(
     const FULL_WIDTH = { width: set("100%") };
     const samplePatches = [
       ...slotPatches,
+      ...(nested?.holderSelection
+        ? [
+            {
+              kind: "patch" as const,
+              address: address([sampleId], nested.path.slice(0, -1)),
+              props: nested.holderSelection,
+            },
+          ]
+        : []),
+      ...(nested
+        ? [
+            {
+              kind: "replace" as const,
+              address: address([sampleId], nested.path),
+              replacementId: librarySample(graph, nested.partId),
+            },
+          ]
+        : []),
       ...(bodyPath
         ? [
             {
@@ -1321,6 +1306,7 @@ export function catalogComponentsPageEntries(
           : {}),
       });
     });
+    if (inside) return;
     /** An instance of the origin (or of one of its state variants) over its caption. */
     const instance = (
       key: string,
@@ -1385,11 +1371,26 @@ export function catalogComponentsPageEntries(
         captions: [],
       },
     ];
-    // The card's other lines (variants, states, items, types) — the Origin line goes first.
+    // Collections that host an editable item keep all their siblings on the stage.
     const lines: NodeId[] = [];
     let linesName = "Types";
-    const items = originItems(graph, origin.id, stateIds, cardOrigins);
-    if (items && NO_ITEMS_LINE.has(origin.name)) {
+    const items = nested?.pair.item
+      ? undefined
+      : originItems(graph, origin.id, stateIds, cardOrigins);
+    if (nested?.pair.item) {
+      const { first, partId } = nested;
+      const id = originSampleId(partId);
+      entries.set(id, () => {
+        const sample = libraryItemSample(graph, id, first);
+        const override = catalogOriginOverride(graph, partId);
+        return {
+          ...sample,
+          name: catalogDefinitionTitle(graph, partId).split("/")[0],
+          props: { ...sample.props, ...override?.defaults },
+          visual: override?.visual ?? {},
+        };
+      });
+    } else if (items && NO_ITEMS_LINE.has(origin.name)) {
       // (Its origin alone.)
     } else if (items) {
       // A collection: the states are its item origin's (the collection's own variant only tints
@@ -1756,7 +1757,9 @@ export function catalogComponentsPageCards(
   view: CatalogComponentsViewId = COMPONENTS_VIEW,
 ): NodeId[] {
   const root = graph.getEntry(componentsViewRoot(view));
-  return root?.kind === "node" ? [...root.children] : [];
+  return root?.kind === "node"
+    ? [...(graph.viewNodes?.get(root.id)?.(root) ?? root).children]
+    : [];
 }
 
 /** ADR-282 Phase 3: the document page a Components tab page is stored as. */
@@ -1815,6 +1818,11 @@ export function catalogComponentPageBaseline(
   return cached.nodes.get(id);
 }
 
+const libraryCardOrigins = (graph: CatalogGraph) =>
+  catalogBuiltinOrigins(graph.library)
+    .map(({ id }) => id)
+    .filter((id) => libraryCardOwner(id) === id);
+
 /**
  * ADR-282 Phase 3 (user 2026-10-25 「library-body = home-body」): the page as document entries,
  * made the first time the tab opens it — its derived entries stored under short document ids
@@ -1850,9 +1858,7 @@ export function catalogComponentPageCreation(
           ...(isProjectComponentsView(view)
             ? {}
             : {
-                originIds: catalogBuiltinOrigins(graph.library).map(
-                  (origin) => origin.id,
-                ),
+                originIds: libraryCardOrigins(graph),
               }),
         },
       },
@@ -2056,12 +2062,20 @@ export function catalogLibraryPageSync(
   const root = graph.storedEntry(ORIGIN_VIEW_NODE);
   const page = graph.storedEntry(catalogComponentPageId(COMPONENTS_VIEW));
   if (root?.kind !== "node" || page?.kind !== "page") return undefined;
-  const origins = catalogBuiltinOrigins(graph.library).map(
-    (origin) => origin.id,
-  );
+  const origins = libraryCardOrigins(graph);
   const given = page.originIds ? new Set<string>(page.originIds) : undefined;
   const fresh = given ? origins.filter((id) => !given.has(id)) : origins;
-  if (given && !fresh.length) return undefined;
+  const grid = graph.storedEntry(componentPageNodeId(SWATCH_GRID));
+  const cells = SEMANTIC_COLORS.map((token) =>
+    part("theme", "colors", "cell", semanticKey(token)),
+  );
+  // Append the semantic row once to a stored twelve-swatch grid. Keep authored
+  // frames, order and colors, including any edits to an existing semantic row.
+  const extendGrid =
+    grid?.kind === "node" &&
+    grid.children.length === 12 &&
+    cells.every((id) => !graph.storedEntry(componentPageNodeId(id)));
+  if (given && !fresh.length && !extendGrid) return undefined;
   const added = fresh
     .map((id) => originCardId(id))
     .filter((card) => !graph.storedEntry(componentPageNodeId(card)));
@@ -2077,9 +2091,18 @@ export function catalogLibraryPageSync(
       compute().children.forEach(take);
     };
     added.forEach(take);
+    if (extendGrid) cells.forEach(take);
     const ops: CatalogOperation[] = storedPageNodes(reader, entries, (id) =>
       taken.has(id),
     ).map((entry) => ({ kind: "put", entry }));
+    if (extendGrid)
+      ops.push({
+        kind: "put",
+        entry: {
+          ...grid,
+          children: [...grid.children, ...cells.map(componentPageNodeId)],
+        },
+      });
     // The derived body's order (theme cards, then the origins' in palette order).
     const order = entries.get(ORIGIN_VIEW_NODE)?.().children ?? [];
     const body = reader.getEntry(ORIGIN_VIEW_NODE);
@@ -2180,11 +2203,48 @@ export function setCatalogComponentsView(
   drawnCells.delete(graph);
   const display = new Map<string, Readonly<Record<string, string>>>();
   graph.setOriginDisplayBindings(display);
+  const views =
+    view === COMPONENTS_VIEW
+      ? libraryViewNodes(graph, NO_ITEMS_LINE)
+      : undefined;
+  graph.viewNodes = views;
   if (!view) return;
   const stored = catalogComponentPageStored(graph, view);
   for (const [id, compute] of isProjectComponentsView(view)
     ? catalogProjectComponentsPageEntries(graph, mode)
-    : catalogComponentsPageEntries(graph, mode, display))
-    if (!stored || originOfSample(id)) graph.setViewEntry(id, compute);
+    : catalogComponentsPageEntries(graph, mode, display)) {
+    const origin = originOfSample(id);
+    if (!stored || origin) graph.setViewEntry(id, compute);
+    if (!views || !origin) continue;
+    const fork = graph.getDefinitionOverride(origin);
+    if (!fork?.templateRootId) continue;
+    // Keep the card's presentation on the editable copy. Authored values win
+    // and the display defaults never become part of the saved template.
+    const sample = compute();
+    const decorate = (
+      target: NodeId,
+      defaults: Pick<NodeEntry, "visual" | "layout" | "name">,
+    ) => {
+      const prior = views.get(target);
+      views.set(target, (entry) => {
+        const node = prior?.(entry) ?? entry;
+        return {
+          ...node,
+          name: node.name ?? defaults.name,
+          visual: { ...defaults.visual, ...node.visual },
+          ...(defaults.layout && {
+            layout: { ...defaults.layout, ...node.layout },
+          }),
+        };
+      });
+    };
+    decorate(fork.templateRootId, sample);
+    for (const patch of sample.descendantOverrides) {
+      if (patch.kind !== "patch" || !patch.visual) continue;
+      const target = patch.address.templatePath.at(-1);
+      if (target?.startsWith("project:node:"))
+        decorate(target as NodeId, { visual: patch.visual });
+    }
+  }
   if (stored) registerDrawnOrigins(graph, catalogComponentPageId(view));
 }

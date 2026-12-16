@@ -87,9 +87,14 @@ import {
   originCardId,
   componentPageNodeId,
   PROJECT_COMPONENTS_VIEW,
-  originSampleId,
+  originOfSample,
 } from "./originView";
 import { holdsLibraryOrigin } from "./originViewNode";
+import {
+  isNestedLibrarySample,
+  libraryCardOwner,
+  librarySample,
+} from "./nestedLibraryOrigins";
 import {
   CatalogSession,
   type CatalogDefinitionViewId,
@@ -557,8 +562,10 @@ export class CatalogWorkspace {
       if ((error as { code?: string }).code !== "ORIGINS_UNLOCKED") throw error;
     }
     if (plan?.ops.length) {
+      const selected = this.selectedLibraryOrigin();
       const executed = this.root.execute(() => plan!);
       this.afterStep(executed.result);
+      if (selected) this.selectLibraryOrigin(selected);
     }
     this.setLibraryMode(unlocked);
   }
@@ -593,14 +600,18 @@ export class CatalogWorkspace {
       this.pendingChartFamilies().length > 0
     ) {
       setCatalogComponentsView(graph, view, this.colorMode);
-      this.replaceRoot(this.currentRoot.breakpoint);
       this.readModel.viewEntriesChanged();
+      this.replaceRoot(this.currentRoot.breakpoint);
       void Promise.allSettled(
         this.pendingChartFamilies().map((id) => loadChartFamily(id)),
       ).then(() => {
         if (this.disposed || this.definitionView !== view) return;
         if (catalogComponentPageStored(this.runtime.graph, view)) return;
+        // First storage changes the card and stage ids. Follow the current selection, even
+        // if the user moved to a different origin while the chart families loaded.
+        const selected = this.selectedLibraryOrigin();
         this.openComponentsView(view, true);
+        if (selected) this.selectLibraryOrigin(selected);
       });
       return;
     }
@@ -625,10 +636,9 @@ export class CatalogWorkspace {
       this.runtime.load(plan.label, plan.ops);
     }
     setCatalogComponentsView(graph, view, this.colorMode);
-    this.replaceRoot(this.currentRoot.breakpoint);
-    // (Laid out again after a step — the Library's ◆ cells hold the copy roots or the samples:
-    // Layers and the Canvas pick read the new rows.)
+    // Refresh the origin children before replaceRoot notifies the mounted Layers tree.
     this.readModel.viewEntriesChanged();
+    this.replaceRoot(this.currentRoot.breakpoint);
   }
   /** ADR-306 — chart families this build has whose chunk is not loaded yet. */
   private pendingChartFamilies(): ChartFamilyId[] {
@@ -642,6 +652,21 @@ export class CatalogWorkspace {
     return this.runtime.graph.storedEntry(stored) ? stored : viewId;
   }
   private definitionView: CatalogDefinitionViewId | undefined;
+  private selectedLibraryOrigin(): LibraryDefinitionId | undefined {
+    if (this.definitionView !== COMPONENTS_VIEW) return undefined;
+    const selection = this.session.getSnapshot().selection;
+    const target = selection.length === 1 && selection[0]?.target;
+    if (!target || target.kind !== "node") return undefined;
+    const id =
+      originOfSample(target.id) ??
+      this.runtime.graph.definitionOfTemplateRoot(target.id);
+    return isLibraryOrigin(id) ? id : undefined;
+  }
+  private selectLibraryOrigin(id: LibraryDefinitionId): void {
+    this.session.select(
+      this.selectableItemsOf(librarySample(this.runtime.graph, id)),
+    );
+  }
   /**
    * The definition edit view (ADR-248 4e): a new root that draws this project definition's
    * template instead of the pages (`undefined` = back to the pages). Its template nodes are owned
@@ -656,17 +681,10 @@ export class CatalogWorkspace {
       if (!this.runtime.graph.library.definitions.has(definitionId))
         throw new Error(`CATALOG_DEFINITION_NOT_FOUND:${definitionId}`);
       this.showDefinition(COMPONENTS_VIEW);
-      // (An unlocked origin's ◆ is its copy's root — ADR-282.)
-      const copyRoot =
-        this.runtime.graph.getDefinitionOverride(definitionId)?.templateRootId;
-      this.session.select(
-        copyRoot
-          ? this.libraryOriginItems(copyRoot)
-          : this.itemsOfNode(originSampleId(definitionId), 1),
-      );
+      this.selectLibraryOrigin(definitionId);
       // Bring that component's card into view (the page is far larger than the Canvas).
       const [card] = this.itemsOfNode(
-        this.componentPageNode(originCardId(definitionId)),
+        this.componentPageNode(originCardId(libraryCardOwner(definitionId))),
         1,
       );
       if (card)
@@ -1228,9 +1246,11 @@ export class CatalogWorkspace {
       .filter(({ identity }) => {
         const record = records.get(identity);
         // (Its own record — not another ◆ whose root is an instance of it, a FieldButton's.)
+        if (record?.sourceId !== id) return false;
+        const parent = records.get(record.parentId);
         return (
-          record?.sourceId === id &&
-          holdsLibraryOrigin(records.get(record.parentId)?.sourceId)
+          holdsLibraryOrigin(parent?.sourceId) ||
+          isNestedLibrarySample(record, records)
         );
       })
       .slice(0, 1);

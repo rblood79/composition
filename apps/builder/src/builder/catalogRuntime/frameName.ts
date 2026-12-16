@@ -39,6 +39,8 @@ export function catalogDeclaredAt(
   const node = id.startsWith("lib:")
     ? graph.library.templates.get(id as `lib:template:${string}`)
     : graph.getEntry(id);
+  if (target.kind === "node" && node && "kind" in node && node.kind === "node")
+    return graph.viewNodes?.get(node.id)?.(node) ?? node;
   return node && "children" in node
     ? (node as { name?: string; slot?: { name: string } })
     : undefined;

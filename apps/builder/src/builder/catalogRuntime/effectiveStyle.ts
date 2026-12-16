@@ -40,8 +40,20 @@ export function catalogEffectiveStyle(
   if (glyph !== undefined) visual.fontSize = glyph;
   const fontSize =
     typeof visual.fontSize === "number" ? visual.fontSize : undefined;
+  // Read projected placement without exposing fill sizing as an authored layout.
+  const layout = { ...record.layout };
+  if (record.fillLayout) {
+    for (const [key, value] of Object.entries(record.fillLayout)) {
+      if (
+        key === "position" ||
+        key.startsWith("inset") ||
+        key.startsWith("margin")
+      )
+        layout[key] = typeof value === "number" ? `${value}px` : value;
+    }
+  }
   const style = catalogStyleView(
-    { visual, layout: record.layout, sizing: record.sizing },
+    { visual, layout, sizing: record.sizing },
     { fontSize },
   );
   const box = catalogBoxModel(record);

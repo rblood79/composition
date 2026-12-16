@@ -43,6 +43,7 @@ import {
   CatalogInstanceVariableRows,
 } from "./CatalogInstancePropertiesSection";
 import { catalogOriginOverride } from "../../../catalogRuntime/originView";
+import { boundLabelOrigin } from "../../../../../../../packages/shared/src/catalog/document/originFork";
 import { setLibraryDefault } from "../../../../../../../packages/shared/src/catalog/commands";
 
 const ComponentIcon = ACTION_ICONS.component;
@@ -377,7 +378,11 @@ function CatalogOriginDefaultsRows({
     const definition = graph.library.definitions.get(definitionId);
     const written = catalogOriginOverride(graph, definitionId)?.defaults ?? {};
     return Object.entries(definition?.accepts ?? {})
-      .filter(([, type]) => type === "string")
+      .filter(
+        ([prop, type]) =>
+          type === "string" &&
+          !(prop === "label" && boundLabelOrigin(graph.library, definitionId)),
+      )
       .map(([prop]): [string, string] => {
         const write = written[prop];
         const value =

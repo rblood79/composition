@@ -999,6 +999,7 @@ export class CatalogGraph {
   get commandReader(): CatalogGraph {
     return (this.commandView ??= new Proxy(this, {
       get: (target, key) => {
+        if (key === "viewNodes") return undefined;
         if (key === "getEntry")
           return (id: string) =>
             target.table.get(id) ?? target.viewEntries.get(id)?.();
@@ -1014,8 +1015,10 @@ export class CatalogGraph {
   }
   /** The stored nodes a view adds children to (their rows follow the view's relayout). */
   viewChildNodeIds(): readonly string[] {
-    return [...this.viewChildren.keys()];
+    return [...this.viewChildren.keys(), ...(this.viewNodes?.keys() ?? [])];
   }
+  /** Library samples only. A template read or a command must still see the original children. */
+  viewNodes?: ReadonlyMap<NodeId, (node: NodeEntry) => NodeEntry>;
   /** The view children `getEntry` adds to a stored node (none = `undefined`). */
   viewChildIds(id: string): readonly NodeId[] | undefined {
     return this.viewChildren.get(id)?.compute();

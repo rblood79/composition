@@ -111,6 +111,13 @@ export const originOfSample = (
     : undefined;
 };
 
+/** A part of the original Library sample, before crossing into an instance it holds.
+ * Unlocking turns precisely these positions into the editable template's own nodes. */
+export const isLibrarySamplePart = (
+  ownerId: string,
+  instances: readonly string[],
+) => instances.at(-1) === ownerId && !!originOfSample(ownerId);
+
 const INSTANCE_PREFIX = `${ORIGIN_VIEW_NODE}/instance/`;
 /**
  * An instance the page draws beside an origin's sample (a variant, a state, a size); `key` names

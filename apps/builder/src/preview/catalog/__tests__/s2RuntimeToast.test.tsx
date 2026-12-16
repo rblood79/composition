@@ -391,7 +391,7 @@ describe("S2 toast action button (295 후속 C8)", () => {
     h.view.unmount();
   });
 
-  it("the region draws S2's action Button (the document Button sheet: secondary · outline · static white); pressing runs onAction, then closes when asked", async () => {
+  it("the region draws S2's action Button (the document Button sheet: secondary · fill · static white); pressing runs onAction, then closes when asked", async () => {
     const onAction = vi.fn();
     const h = await show([
       {
@@ -406,7 +406,7 @@ describe("S2 toast action button (295 후속 C8)", () => {
     expect(action.className).toContain("button-base");
     expect(action.dataset).toMatchObject({
       variant: "secondary",
-      fillStyle: "outline",
+      fillStyle: "fill",
       staticColor: "white",
       size: "M",
     });

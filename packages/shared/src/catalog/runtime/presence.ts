@@ -1,5 +1,9 @@
 import { today } from "@internationalized/date";
-import { CARD_DENSITY_SPACING } from "../rule/card";
+import {
+  CARD_DENSITY_SPACING,
+  CARD_M_IMAGE_MARGINS,
+  CARD_M_PRESET_PADDING,
+} from "../rule/card";
 import {
   scheduleGanttOf,
   scheduleHeaderOwnerOf,
@@ -751,6 +755,7 @@ export function catalogCardSection(
   node: CatalogConsumerNode,
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
+  partSource: (id: string) => string = (id) => id,
 ): Record<string, number | string> | undefined {
   const type = typeOf(node);
   // (S2 `isCardView: 'full'`: a Card in a CardView fills its cell — not its size's width.)
@@ -761,33 +766,8 @@ export function catalogCardSection(
   if (!CARD_SECTION_TYPES.has(type)) return undefined;
   const card = get(node.parentId);
   if (!card || typeOf(card) !== "Card") return undefined;
-  if (type === "Avatar" || type === "Image") {
-    const flow = catalogCardFlowChildren(card, get, typeOf);
-    // (S2 UserCard's Avatar · ProductCard's thumbnail right after the preview: up half its height
-    //  over it — `:is([slot=preview] + *)` `marginTop: calc(var(--size) / -2)` · `calc(self(height)
-    //  / -2)`; a positioned box so it draws over the preview.)
-    const index = flow.findIndex((child) => child.id === node.id);
-    const before = index > 0 ? flow[index - 1] : undefined;
-    if (!before || typeOf(before) !== "CardPreview") return undefined;
-    const thumbnail =
-      type === "Image" && node.props.slot === "thumbnail"
-        ? catalogCardThumbnailSize(card)
-        : undefined;
-    const height =
-      type === "Avatar"
-        ? node.props.isOverBackground === true
-          ? Number(node.props.size)
-          : Number.NaN
-        : (thumbnail?.px ?? Number.NaN);
-    // (The thumbnail's side is an S2 sizing number — its length ref goes with the overlap, so the DOM
-    //  writes `calc(<side> / -2)` over the device set: touch × 1.25.)
-    return Number.isFinite(height) && height > 0
-      ? {
-          _cardOverlap: height / 2,
-          ...(thumbnail?.ref ? { _cardOverlapRef: thumbnail.ref } : {}),
-        }
-      : undefined;
-  }
+  if (type === "Avatar" || type === "Image")
+    return catalogCardOverlaySpacing(node, card, get, typeOf);
   if (type === "CardPreview") {
     const out: Record<string, number | string> = { _cardPreview: 1 };
     // (S2 quiet: the card does not clip — the preview takes the card's corner, its size's radius.)
@@ -801,12 +781,84 @@ export function catalogCardSection(
     }
     return out;
   }
-  const padding = catalogCardSpacing(card);
+  // Identify the preset even in a project's unlocked copy. Keep the checkbox
+  // inset and other card sizes on the normal density ladder.
+  const mediumPreset =
+    (card.props.size ?? "M") === "M"
+      ? [card.sourceId, ...(card.collapsedSourceIds ?? [])]
+          .map(partSource)
+          .find(
+            (origin) =>
+              origin === "lib:template:component-card" ||
+              origin === "lib:template:component-usercard" ||
+              origin === "lib:template:component-productcard",
+          )
+      : undefined;
+  const padding = mediumPreset
+    ? CARD_M_PRESET_PADDING
+    : catalogCardSpacing(card);
   if (padding === undefined) return undefined;
-  // Content already provides the space above the action row.
+  // Only the image presets already leave space below the preview.
+  const omitTop = mediumPreset
+    ? type === "Content" && mediumPreset !== "lib:template:component-card"
+    : type === "Footer";
   return {
+    ...(type === "Content"
+      ? catalogCardOverlaySpacing(node, card, get, typeOf)
+      : undefined),
     _cardPadding: padding,
-    _cardPaddingTop: type === "Footer" ? 0 : padding,
+    _cardPaddingTop: omitTop ? 0 : padding,
+    _cardPaddingBottom: mediumPreset && type === "Content" ? 0 : padding,
+  };
+}
+
+/**
+ * A block stack places an absolute child with automatic vertical insets at
+ * the previous section's end. Straddle that edge and leave the lower half
+ * clear for Content. Moving the layer must not move the text underneath.
+ */
+function catalogCardOverlaySpacing(
+  node: CatalogConsumerNode,
+  card: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): Record<string, number | string> | undefined {
+  const sections = catalogCardFlowChildren(card, get, typeOf);
+  const content = typeOf(node) === "Content";
+  const index =
+    sections.findIndex((child) => child.id === node.id) - (content ? 1 : 0);
+  const layer = sections[index];
+  if (
+    !layer ||
+    index < 1 ||
+    typeOf(sections[index - 1]) !== "CardPreview" ||
+    layer.layout.position !== "absolute"
+  )
+    return undefined;
+  const thumbnail =
+    typeOf(layer) === "Image" && layer.props.slot === "thumbnail"
+      ? catalogCardThumbnailSize(card)
+      : undefined;
+  const side =
+    typeOf(layer) === "Avatar" && layer.props.isOverBackground === true
+      ? Number(layer.props.size)
+      : thumbnail?.px;
+  if (!side || !Number.isFinite(side) || side <= 0) return undefined;
+  if (!content && (card.props.size ?? "M") === "M") {
+    const margins = thumbnail
+      ? CARD_M_IMAGE_MARGINS.Thumbnail
+      : CARD_M_IMAGE_MARGINS.Avatar;
+    return { _cardImageTop: margins.top, _cardImageLeft: margins.left };
+  }
+  if (
+    !content &&
+    (layer.layout.insetTop !== undefined ||
+      layer.layout.insetBottom !== undefined)
+  )
+    return undefined;
+  return {
+    _cardMarginTop: (content ? side : -side) / 2,
+    ...(thumbnail?.ref ? { _cardOverlapRef: thumbnail.ref } : {}),
   };
 }
 
@@ -850,13 +902,44 @@ export function catalogCardPreviewLayout(
   const derived = node.derivedProps;
   if (derived?._inCardView === 1)
     return node.sizing.width === undefined ? { width: "100%" } : undefined;
-  if (typeof derived?._cardOverlap === "number")
-    return {
-      position: "relative",
-      ...(node.layout.marginTop === undefined
-        ? { marginTop: `${-derived._cardOverlap}px` }
-        : {}),
-    };
+  // Each edited axis replaces just its own default. The zero insets anchor the
+  // positive margins at the card, not at the static position below the banner.
+  if (
+    typeof derived?._cardImageTop === "number" &&
+    typeof derived._cardImageLeft === "number"
+  ) {
+    const {
+      insetTop,
+      insetBottom,
+      insetLeft,
+      insetRight,
+      marginTop,
+      marginLeft,
+    } = node.layout;
+    const layout: Record<string, string> = {};
+    if (
+      insetTop === undefined &&
+      insetBottom === undefined &&
+      marginTop === undefined
+    ) {
+      layout.insetTop = "0px";
+      layout.marginTop = `${derived._cardImageTop}px`;
+    }
+    if (
+      insetLeft === undefined &&
+      insetRight === undefined &&
+      marginLeft === undefined
+    ) {
+      layout.insetLeft = "0px";
+      layout.marginLeft = `${derived._cardImageLeft}px`;
+    }
+    return Object.keys(layout).length ? layout : undefined;
+  }
+  if (
+    typeof derived?._cardMarginTop === "number" &&
+    node.layout.marginTop === undefined
+  )
+    return { marginTop: `${derived._cardMarginTop}px` };
   return derived?._cardPreview === 1
     ? { width: "auto", alignSelf: "stretch" }
     : undefined;
@@ -2954,8 +3037,8 @@ export function catalogInlineAlertBoldText(
 }
 
 /**
- * 295 후속 C9 — S2 Toast's start · end padding (`S2_TOAST_EDGE` — 16 + icon M + 8, neutral 16 · 8 +
- * close + 16), the device tokens' px (`{size.toast.*}`). `catalogBoxModel` reads them under an
+ * 295 후속 C9 — S2 Toast's start · end padding (`S2_TOAST_EDGE` — 16 + icon M + 8, neutral 16 ·
+ * end 48), the device tokens' px (`{size.toast.*}`). `catalogBoxModel` reads them under an
  * authored padding.
  */
 export function catalogToastEdges(props: Readonly<Record<string, unknown>>): {
@@ -2970,7 +3053,10 @@ export function catalogToastEdges(props: Readonly<Record<string, unknown>>): {
     _toastPaddingLeft: catalogToastIcon(props)
       ? px("{size.toast.padding-start-icon}", 42)
       : S2_TOAST_EDGE.start,
-    _toastPaddingRight: px("{size.toast.padding-end}", 56),
+    _toastPaddingRight: px(
+      "{size.toast.padding-end}",
+      S2_TOAST_EDGE.paddingEnd,
+    ),
   };
 }
 
@@ -3373,7 +3459,7 @@ function derivedPropsBeforeSkeleton(
   const cardSpacing = checkboxCard
     ? catalogCardSpacing(checkboxCard)
     : undefined;
-  const cardSection = catalogCardSection(node, get, typeOf);
+  const cardSection = catalogCardSection(node, get, typeOf, partSource);
   const marked =
     cardSpacing !== undefined
       ? { ...checkboxMarked, _cardSpacing: cardSpacing }
@@ -5608,8 +5694,17 @@ export function catalogSelectionIndicatorLayout(
 ): Record<string, string> | undefined {
   // (A Card's selection Checkbox at the card's spacing from its corner — `_cardSpacing`.)
   const spacing = node.derivedProps?._cardSpacing;
-  if (typeof spacing === "number")
-    return { insetTop: `${spacing}px`, insetLeft: `${spacing}px` };
+  if (typeof spacing === "number" && node.layout.position === "absolute") {
+    const { insetTop, insetBottom, insetLeft, insetRight } = node.layout;
+    return {
+      ...(insetTop === undefined && insetBottom === undefined
+        ? { insetTop: `${spacing}px` }
+        : {}),
+      ...(insetLeft === undefined && insetRight === undefined
+        ? { insetLeft: `${spacing}px` }
+        : {}),
+    };
+  }
   if (
     node.bindingId !== "selectionindicator" ||
     node.derivedProps?.orientation !== "vertical"

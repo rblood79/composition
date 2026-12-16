@@ -21,6 +21,11 @@ import { resolveCatalogNode } from "../../../../../../packages/shared/src/catalo
 import { resolveCatalogClickRecord } from "../canvasPick";
 import { CatalogLayerTreeStore } from "../layerTree";
 import { catalogComponentState } from "../componentActions";
+import { catalogNamedAt } from "../frameName";
+import {
+  catalogEditContract,
+  catalogPropertiesPatchCommand,
+} from "../editContract";
 import {
   CatalogOriginEditError,
   componentPageNodeId,
@@ -130,6 +135,170 @@ const texts = (workspace: CatalogWorkspace, id: NodeId): string[] => {
 beforeAll(preloadChartFamilies);
 
 describe("ADR-282 Phase 2 — the Library page's lock", () => {
+  it("Property Label edits the unlocked origin's bound label and only instances following it", async () => {
+    const { workspace, reopen } = await open();
+    const graph = workspace.runtime.graph;
+    const definitionId = "lib:definition:origin-component-labeledvalue";
+    const ids: NodeId[] = ["project:node:following", "project:node:custom"];
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries: ids.map((id): NodeEntry => ({
+          kind: "node",
+          id,
+          definitionId,
+          children: [],
+          props:
+            id === ids[1] ? { label: { kind: "set", value: "Custom" } } : {},
+          sizing: {},
+          visual: {},
+          descendantOverrides: [],
+        })),
+        rootIds: ids,
+        newId: workspace.newId,
+      }),
+    );
+    workspace.showDefinition(definitionId);
+    workspace.setLibraryUnlocked(true);
+    const id = graph.getDefinitionOverride(definitionId)!.templateRootId!;
+    const target = { kind: "node", id } as const;
+    const field = () =>
+      catalogEditContract(graph, workspace.readModel, target).fields.find(
+        (f) => f.key === "label",
+      )!;
+    const patch = (label: string | undefined) =>
+      workspace.execute(
+        catalogPropertiesPatchCommand(
+          graph,
+          [target],
+          { label },
+          (key) => workspace.readModel.propSource(target, key).value,
+          new Set(),
+          workspace.newId,
+        )!,
+      );
+    const check = (label: string) => {
+      expect(texts(workspace, id)).toContain(label);
+      expect(texts(workspace, ids[0]!)).toContain(label);
+      expect(texts(workspace, ids[1]!)).toContain("Custom");
+      expect(field().currentValue).toBe(label);
+      const { root } = workspace;
+      const record = root.canvasInputs.get(
+        workspace.libraryOriginItems(id)[0]!.identity,
+      )!;
+      const row = root.canvasInputs.get(record.children[0]!)!;
+      expect(record.props.label).toBe(label);
+      expect(root.canvasInputs.get(row.children[0]!)!.props.children).toBe(
+        label,
+      );
+    };
+    patch("Total");
+    check("Total");
+    workspace.undo();
+    check("Label");
+    workspace.redo();
+    check("Total");
+    patch(undefined);
+    check("Label");
+    expect(field().isOverridden).toBe(false);
+    patch("Amount");
+    workspace.setLibraryUnlocked(false);
+    await workspace.runtime.save();
+    workspace.dispose();
+    const again = await reopen();
+    expect(texts(again, ids[0]!)).toContain("Amount");
+    expect(texts(again, ids[1]!)).toContain("Custom");
+    again.dispose();
+  }, 30000);
+
+  it("opens and edits the first StepList and Disclosure as origins inside their parent cards", async () => {
+    const { workspace, reopen } = await open();
+    const origin = (name: string): LibraryDefinitionId =>
+      `lib:definition:origin-component-${name}`;
+    const pairs = [
+      ["stepper", "steplist"],
+      ["accordion", "disclosure"],
+    ] as const;
+    const check = (ws: CatalogWorkspace, forked: boolean) => {
+      const graph = ws.runtime.graph;
+      const drawn = (name: string) =>
+        forked
+          ? graph.getDefinitionOverride(origin(name))!.templateRootId!
+          : originSampleId(origin(name));
+      for (const [parent, child] of pairs) {
+        const revealed: string[] = [];
+        const stop = ws.subscribeRevealRecord((id) => revealed.push(id));
+        ws.showDefinition(origin(child));
+        stop();
+        const card = componentPageNodeId(originCardId(origin(parent)));
+        expect(revealed).toEqual([ws.itemsOfNode(card)[0]!.identity]);
+        expect(
+          graph.storedEntry(componentPageNodeId(originCardId(origin(child)))),
+        ).toBeUndefined();
+        const parentRecord = ws.itemsOfNode(drawn(parent))[0]!.identity;
+        const records = ws.root.canvasInputs;
+        const children = records.get(parentRecord)!.children;
+        const first = records.get(children[0]!)!;
+        expect(first.sourceId).toBe(drawn(child));
+        expect(catalogNamedAt(graph, ws.itemOfRecord(first.id)!.target)).toBe(
+          child === "steplist" ? "StepList" : "Disclosure",
+        );
+        expect(ws.session.getSnapshot().selection).toEqual([
+          ws.itemOfRecord(first.id),
+        ]);
+        expect(
+          catalogComponentState(
+            graph,
+            ws.itemOfRecord(first.id)!.target,
+            COMPONENTS_VIEW,
+          ).originOf?.definitionId,
+        ).toBe(origin(child));
+        expect(
+          resolveCatalogClickRecord(ws.root.domInputs, first.id, undefined),
+        ).toBe(first.id);
+        if (child === "disclosure") {
+          expect(children).toHaveLength(2);
+          const next = ws.itemOfRecord(children[1]!)!;
+          expect(
+            catalogComponentState(graph, next.target, COMPONENTS_VIEW)
+              .instanceOf?.definitionId,
+          ).toBe(origin(child));
+        } else {
+          expect(first.children).toHaveLength(3);
+          expect(children).toHaveLength(4);
+        }
+      }
+    };
+    check(workspace, false);
+    workspace.setLibraryUnlocked(true);
+    check(workspace, true);
+    const graph = workspace.runtime.graph;
+    for (const [, child] of pairs) {
+      const id = graph.getDefinitionOverride(origin(child))!.templateRootId!;
+      workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id }],
+          visual: { paddingLeft: { kind: "set", value: 7 } },
+        }),
+      );
+      expect(
+        (graph.storedEntry(id) as NodeEntry).visual.paddingLeft,
+      ).toMatchObject({ value: 7 });
+    }
+    workspace.setLibraryUnlocked(false);
+    await workspace.runtime.save();
+    workspace.dispose();
+    const again = await reopen();
+    check(again, false);
+    for (const [, child] of pairs) {
+      const record = again.itemsOfNode(originSampleId(origin(child)))[0]!;
+      expect(
+        again.root.canvasInputs.get(record.identity)?.visual.paddingLeft,
+      ).toBe(7);
+    }
+    again.dispose();
+  }, 60000);
+
   it("RED-1 · G3: locked, a ◆ refuses a child; unlocked, every ◆ is its copy root and a child reaches the instances; locked again, the edited copy stays and takes no edit", async () => {
     const { workspace } = await open();
     const graph = workspace.runtime.graph;
@@ -180,12 +349,11 @@ describe("ADR-282 Phase 2 — the Library page's lock", () => {
     );
     // The card's ◆ draws the copy root with the origin's defaults bound (not 「{label}」).
     expect(texts(workspace, root)).toEqual(["Button"]);
-    // An item ◆ (the Menu card's MenuItem — its label is its holder's prop) shows its sample's
-    // 「Item」, not 「{label}」.
+    // The editable MenuItem keeps the text of the first row in the open Menu.
     const itemRoot = graph.getDefinitionOverride(MENU_ITEM)!.templateRootId!;
     expect(workspace.libraryOriginItems(itemRoot)).toHaveLength(1);
     // (`{shortcut}` · `{description}` are empty — `presentWhen: nonEmptyText` drops them.)
-    expect(texts(workspace, itemRoot).filter(Boolean)).toEqual(["Item"]);
+    expect(texts(workspace, itemRoot).filter(Boolean)).toEqual(["Menu Item 1"]);
     // A Canvas click on the ◆ (its label text) picks the copy root, as it picked the sample.
     const records = workspace.root.domInputs;
     const rootRecord = workspace.libraryOriginItems(root)[0]!.identity;

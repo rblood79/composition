@@ -25,7 +25,11 @@ import {
   pagePositions,
   type CatalogPosition,
 } from "../../../../../packages/shared/src/catalog/resolution/positions";
-import { componentsViewRoot, isComponentsView } from "./originView";
+import {
+  componentsViewRoot,
+  isComponentsView,
+  isPageInstance,
+} from "./originView";
 import type { CatalogDefinitionViewId } from "./session";
 import type { CatalogRuntime, CatalogStepContext } from "./controller";
 import type { DataBindingValue } from "@composition/shared";
@@ -101,6 +105,7 @@ function recording(
   return {
     projectId: graph.projectId,
     revision: graph.revision,
+    viewNodes: graph.viewNodes,
     library: graph.library,
     getEntry: (id) => {
       deps.add(id);
@@ -498,7 +503,8 @@ export class CatalogReadModel {
                   definitionId: definition.id,
                   name: definition.name,
                   templateRootId: definition.templateRootId,
-                  instanceCount: projectInstancesOf(reader, definition.id).length,
+                  instanceCount: projectInstancesOf(reader, definition.id)
+                    .length,
                 },
               ];
             })
@@ -597,6 +603,10 @@ export class CatalogReadModel {
   viewEntriesChanged(): void {
     const stale = new Set<string>();
     this.staleViewReads(stale);
+    // Variant nodes keep their ids on unlock, but their template children change
+    // from library paths to copy paths. Refresh the cached first level too.
+    for (const [id, keys] of this.byParent)
+      if (isPageInstance(id)) for (const key of keys) stale.add(key);
     this.recompute(stale, process.env.NODE_ENV === "development");
   }
 

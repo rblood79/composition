@@ -336,11 +336,8 @@ export function catalogBoxModel(
       ? undefined
       : (length(node.derivedProps?.[`_stepPad${edge}`]) ??
         length(node.derivedProps?.[`_timelinePad${edge}`]) ??
-        length(
-          edge === "Top"
-            ? node.derivedProps?._cardPaddingTop
-            : node.derivedProps?._cardPadding,
-        ));
+        length(node.derivedProps?.[`_cardPadding${edge}`]) ??
+        length(node.derivedProps?._cardPadding));
   const padding = {
     top:
       center("paddingTop") ?? side("paddingTop", derivedPad("Top") ?? paddingY),

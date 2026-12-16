@@ -92,12 +92,17 @@ describe("S2 §9.3 Card density — the card spacing", () => {
         expect(t.box("CardPreview").x).toBe(1);
         expect(t.record("Content").visual.gap).toBe(8);
         for (const type of ["Content", "Footer"]) {
-          const expected = {
-            top: type === "Footer" ? 0 : pad,
-            right: pad,
-            bottom: pad,
-            left: pad,
-          };
+          const expected =
+            size === "M"
+              ? type === "Content"
+                ? { top: 16, right: 16, bottom: 0, left: 16 }
+                : { top: 16, right: 16, bottom: 16, left: 16 }
+              : {
+                  top: type === "Footer" ? 0 : pad,
+                  right: pad,
+                  bottom: pad,
+                  left: pad,
+                };
           expect(catalogBoxModel(t.record(type)).padding).toEqual(expected);
           const section = t.part("react-aria-" + type).style;
           for (const [edge, value] of Object.entries(expected))

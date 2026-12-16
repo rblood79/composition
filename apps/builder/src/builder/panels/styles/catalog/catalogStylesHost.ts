@@ -1057,12 +1057,10 @@ export function createCatalogStylesHost(
               }
             : undefined;
         // ADR-318 후속: a Resizable Panel's size fields on its Group's axis are its share props.
-        const panel = resizablePanelView(
-          workspace,
-          id ? workspace.root.domInputs.get(id) : undefined,
-          props,
-        );
+        const record = id ? workspace.root.domInputs.get(id) : undefined;
+        const panel = resizablePanelView(workspace, record, props);
         return {
+          authoredPosition: record?.authoredLayout?.position,
           style: panel && style ? { ...style, ...panel.style } : style,
           effective:
             panel?.effective && effective

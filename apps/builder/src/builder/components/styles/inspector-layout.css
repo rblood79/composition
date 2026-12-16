@@ -3,9 +3,9 @@
      portal 산물은 `#root` 밖 body 자식뿐이라 theme/builder-system.css 토큰 범위와 같은 구조 선택자로 잡는다.
      팝오버가 이 규칙을 복사해 가지 않는다. */
   :is(
-      [data-context="builder"],
-      [data-builder-theme] body:not([data-preview="true"]) > :not(#root)
-    ) {
+    [data-context="builder"],
+    [data-builder-theme] body:not([data-preview="true"]) > :not(#root)
+  ) {
     .react-aria-ToggleButtonGroup[data-indicator="true"] {
       .react-aria-ToggleButton {
         --button-color: var(--bg-overlay);
@@ -347,8 +347,7 @@
           min-width: 0;
         }
 
-        /* 도식 줄은 아이콘 칸까지 쓴다 — 상자 (한 열 폭) 양옆 칸이 「auto PX」 를 담는 폭.
-           Fill 은 모드 줄의 아이콘 칸 */
+        /* 도식과 양쪽 입력칸은 전체 폭을 쓰고, Fill은 모드 줄의 아이콘 칸에 둔다. */
         > .position-grid {
           grid-column: 1 / -1;
         }
@@ -360,12 +359,10 @@
       }
 
       .position-grid {
-        /* 상자 열 = 행 템플릿의 한 열 폭 (= Alignment 판 폭) — 이 줄은 3 열 전체 폭 */
-        --position-pin: calc(
-          (100% - var(--control-size) - 2 * var(--spacing-sm)) / 2
-        );
+        /* 네 방향 모두 단위와 단계 밖 표시를 포함한 숫자를 읽을 수 있는 폭을 확보한다. */
+        --btn-gap: var(--spacing-2xs);
         display: grid;
-        grid-template-columns: minmax(0, 1fr) var(--position-pin) minmax(0, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         grid-template-areas:
           ". top ."
           "left pin right"

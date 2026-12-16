@@ -3,9 +3,9 @@
  * 295 후속 C9 (사용자 「Toast 컴포넌트가 컴포넌트 패널에 없다 · S2 원본대로」) — the palette 「toast」 is one
  * S2 1.8.1 Toast (`Toast.tsx` `toastStyle`):
  * - the Components panel offers it in Content, after InlineAlert; its origin is Text + the S2 action
- *   Button (`variant="secondary" fillStyle="outline" staticColor="white"`);
+ *   Button (`variant="secondary" fillStyle="fill" staticColor="white"`);
  * - the box: variant solid color, no border, min height 56, start padding 16 + icon M + 8 (neutral 16 —
- *   no icon), end padding 8 + close (control M) + 16, 24 between the text and the button;
+ *   no icon), end padding 48, 24 between the text and the button;
  * - the Toast draws its variant icon and its close cross itself (Canvas glyphs · DOM `toast-variant-icon` ·
  *   `toast-close-button`); its text is white, the action Button's text is its own rule's.
  */
@@ -180,7 +180,7 @@ describe("S2 Toast node (palette 「toast」)", () => {
     expect(text.props.size).toBe("S");
     expect(button.props).toMatchObject({
       variant: "secondary",
-      fillStyle: "outline",
+      fillStyle: "fill",
       staticColor: "white",
     });
     // (The text is white — S2 `color: 'white'`; the button's text is the Button rule's, not forced.)
@@ -191,14 +191,14 @@ describe("S2 Toast node (palette 「toast」)", () => {
     if (buttonText) expect(buttonText.derivedProps?.color).not.toBe("#ffffff");
   });
 
-  it("the box: min height 56, start 16 + icon 18 + 8 = 42, end 8 + close 32 + 16 = 56, 24 to the button", async () => {
+  it("the box: min height 56, start 16 + icon 18 + 8 = 42, end 48, 24 to the button", async () => {
     const { toast, child, offset } = await open();
     const text = offset(child("Text").id);
     const button = offset(child("Button").id);
     expect(text.box.height).toBe(56);
     expect(text.x).toBe(42);
     expect(button.x - (text.x + text.own.width)).toBe(24);
-    expect(text.box.width - (button.x + button.own.width)).toBe(56);
+    expect(text.box.width - (button.x + button.own.width)).toBe(48);
     expect(toast().visual?.borderWidth ?? 0).toBe(0);
   });
 
@@ -245,7 +245,7 @@ describe("S2 Toast node (palette 「toast」)", () => {
     );
   });
 
-  it("Canvas: the action Button is S2 static white outline — white border · text (the DOM `[data-static-color]` sheet)", async () => {
+  it("Canvas: the action Button is static white fill — white surface · text (the DOM `[data-static-color]` sheet)", async () => {
     const { root, child } = await open();
     const canvas = bindCatalogCanvas(root, root.pageRootRecords());
     const rgb = (color?: ArrayLike<number>) =>
@@ -260,7 +260,7 @@ describe("S2 Toast node (palette 「toast」)", () => {
     )!;
     const box = (
       getSkiaNode(button.id) as unknown as {
-        box: { strokeColor?: ArrayLike<number> };
+        box: { fillColor?: ArrayLike<number> };
       }
     ).box;
     const text = (
@@ -287,7 +287,8 @@ describe("S2 Toast node (palette 「toast」)", () => {
       [toastNode.width - 24, 28, [255, 255, 255]],
     ]);
     canvas.dispose();
-    expect(rgb(box.strokeColor)).toEqual([255, 255, 255]);
+    expect(rgb(box.fillColor)).toEqual([255, 255, 255]);
+    expect(box.fillColor?.[3]).toBeGreaterThan(0);
     expect(rgb(text.color)).toEqual([255, 255, 255]);
   });
 });

@@ -1,3 +1,4 @@
+import { isLibrarySamplePart, originOfSample } from "../runtime/originViewNode";
 import { cellProvenanceOf } from "../../collections/cellProvenance";
 import { presentWithGiven } from "./positions";
 import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
@@ -27,6 +28,7 @@ import {
 import { CATALOG_UNAVAILABLE_DATA_PROP } from "../runtime/unavailableDates";
 import { catalogAvatarCssSize } from "../document/avatarSizeValue";
 import { bindTemplateValue } from "../document/templateBindingValue";
+import { boundLabelOrigin } from "../document/originFork";
 import {
   catalogCopyProps,
   catalogDefinitionDefaults,
@@ -4182,7 +4184,10 @@ export function resolveCatalogNode(
         : finished;
     return {
       body:
-        projectedBody && dialogProjection
+        // The Library origin lists all template parts, including closed filter contents.
+        projectedBody &&
+        dialogProjection &&
+        !(bodyType === "Table" && originOfSample(node.id))
           ? // (The projection keeps a body that holds no dialog — a Table · EventCalendar · Gantt,
             //  or the Gantt's add-task trigger's parent, ADR-334.)
             dialogProjection(
@@ -4203,6 +4208,8 @@ export function resolveCatalogNode(
   const resolveOwned = (
     ...args: Parameters<typeof resolveOwnedNode>
   ): ResolvedCatalogNode | undefined => {
+    const draw = graph.viewNodes?.get(args[0].id);
+    if (draw) args[0] = draw(args[0]);
     const origin = graph.definitionOfTemplateRoot(args[0].id);
     if (!origin?.startsWith("lib:")) {
       const resolved = resolveOwnedNode(...args);
@@ -4326,6 +4333,11 @@ export function resolveCatalogNode(
         if (key in props)
           props[key] = bindTemplateValue(props[key], ownedForkBindings);
       withoutUnboundSlot(props, ownedForkBindings);
+      if (
+        ownedForkBindings.label !== undefined &&
+        boundLabelOrigin(library, graph.definitionOfTemplateRoot(node.id))
+      )
+        props.label = ownedForkBindings.label;
     }
     // ADR-310 Phase 7 — a connected Pagination's number group: the window it shows (its first ·
     // last page and gaps read it — `catalogPaginationPartHidden`), the shown page `aria-current`
@@ -5329,10 +5341,10 @@ export function resolveCatalogNode(
       rowing?.row,
     );
     const charted = !!ownBinding && templateTypeName(templateId) === "Chart";
-    // A Table at a project template position (a page layout · a Local component) goes through the
-    // owned Table's pipeline: its rows are read there, after the Table state.
+    // A project template and a Library sample both project nested Table columns
+    // as owned nodes do. This also supplies the time axis of a Gantt sample.
     const tableRootId =
-      "kind" in template &&
+      ("kind" in template || isLibrarySamplePart(owner.id, instancePath)) &&
       ownBinding?.key === undefined &&
       !rowing?.row &&
       !rowing?.rowSet
@@ -5450,7 +5462,9 @@ export function resolveCatalogNode(
     //  owner's fill — stands by the bindings of the composite whose fill it sits in.)
     const presence =
       bindings ?? ("kind" in template ? ownedPresence : undefined);
-    if (template.presentWith) {
+    // The Library displays the origin's full template in either lock mode.
+    // Instances inside it still evaluate their own optional parts.
+    if (template.presentWith && !isLibrarySamplePart(owner.id, instancePath)) {
       // 표 아래 도구의 메뉴 항목은 행 데이터가 아니라 작성한 항목을 반복한다.
       if (tableChildren) rowing = undefined;
       const key = template.presentWith;
@@ -6192,7 +6206,7 @@ export function resolveCatalogNode(
           children,
           tableRootId
             ? resolveCompositeBody({
-                node: template as NodeEntry,
+                node: "kind" in template ? template : owner,
                 templateRootId: tableRootId,
                 instancePath,
                 parent,

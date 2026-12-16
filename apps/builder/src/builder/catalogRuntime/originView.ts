@@ -6,6 +6,7 @@ import {
 import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
+import { boundLabelOrigin } from "../../../../../packages/shared/src/catalog/document/originFork";
 import type {
   CatalogReader,
   LibraryDefinitionId,
@@ -200,16 +201,21 @@ export function catalogOriginEditCommand(
       )
     )
       throw new CatalogOriginEditError("LIBRARY_LOCKED");
-    if (!planned.ops.some((op) => pageNodeOf(graph, op))) return planned;
     const writes: CatalogCommand[] = [];
     const rest: CatalogOperation[] = [];
     for (const op of planned.ops) {
       const pageNode = pageNodeOf(graph, op);
-      if (!pageNode) {
+      const fork =
+        op.kind === "patchNodeProp" && op.key === "label"
+          ? reader.definitionOfTemplateRoot(op.id)
+          : undefined;
+      const definitionId = boundLabelOrigin(reader.library, fork)
+        ? fork
+        : originOfEditableSample(pageNode);
+      if (!pageNode && !definitionId) {
         rest.push(op);
         continue;
       }
-      const definitionId = originOfEditableSample(pageNode);
       if (!definitionId) throw new CatalogOriginEditError();
       if (op.kind === "patchNodeProp")
         writes.push(
@@ -233,6 +239,7 @@ export function catalogOriginEditCommand(
         );
       else throw new CatalogOriginEditError("ORIGIN_ROOT_ONLY");
     }
+    if (!writes.length) return planned;
     // One transaction: each default write reads the override the previous one created.
     return composeCommands(graph, planned.label, [
       ...(rest.length ? [() => ({ label: planned.label, ops: rest })] : []),

@@ -196,7 +196,7 @@ export interface ToastRegionSkin {
   iconStyle?: CSSProperties;
   closeStyle?: CSSProperties;
   expandStyle?: CSSProperties;
-  /** S2 `Button variant="secondary" fillStyle="outline" staticColor="white"` — whose sheet paints it. */
+  /** S2 `Button variant="secondary" fillStyle="fill" staticColor="white"` — whose sheet paints it. */
   action: { className?: string; data?: Readonly<Record<string, string>> };
   /** 「Show all」 · 「Clear all」 · 「Collapse」 (absent = en · ko by the RAC locale). */
   messages?: ToastMessages;
@@ -336,11 +336,7 @@ export function ToastRegion({
       <FocusScope contain={expanded}>
         <StackContext.Provider value={stack}>
           {expanded && (
-            <div
-              className={`${p}-backdrop`}
-              aria-hidden
-              onClick={collapse}
-            />
+            <div className={`${p}-backdrop`} aria-hidden onClick={collapse} />
           )}
           <RACToastList<ToastValue>
             ref={list}
@@ -405,7 +401,7 @@ export const CATALOG_TOAST_SKIN: ToastRegionSkin = {
     className: "react-aria-Button button-base",
     data: {
       "data-variant": "secondary",
-      "data-fill-style": "outline",
+      "data-fill-style": "fill",
       "data-static-color": "white",
       "data-size": "M",
     },
@@ -573,7 +569,7 @@ function ToastItem({ toast }: { toast: QueuedToast<ToastValue> }) {
           </Button>
         )}
         {toast.content.actionLabel && (
-          // S2 `<Button variant="secondary" fillStyle="outline" staticColor="white">` — the skin's sheet
+          // S2 `<Button variant="secondary" fillStyle="fill" staticColor="white">` — the skin's sheet
           // paints it (the app: the document Button's generated sheet, as a Button node with those props).
           <Button
             className={[

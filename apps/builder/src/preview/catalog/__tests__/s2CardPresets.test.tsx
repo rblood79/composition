@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { catalogBoxModel } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
+import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
 import { openAdr280Preview } from "./support/adr280Harness";
 
@@ -66,15 +68,39 @@ describe("S2 §9.3 Card presets — AssetCard · UserCard · ProductCard · Coll
       for (const [index, size] of ["XS", "S", "M", "L", "XL"].entries()) {
         t.h.declare(t.id, { size });
         const pad =
-          (t.card().props.density === "spacious" ? 12 : 8) + 4 * index;
+          size === "M"
+            ? 16
+            : (t.card().props.density === "spacious" ? 12 : 8) + 4 * index;
         const content = t
           .dom()
           .querySelector<HTMLElement>(":scope > .react-aria-Content")!;
         expect(t.child("Content").visual.gap).toBe(8);
         expect(content.style.rowGap || content.style.gap).toBe("8px");
         expect(content.style.columnGap || content.style.gap).toBe("8px");
-        expect(content.style.paddingTop).toBe(`${pad}px`);
-        expect(content.style.paddingBottom).toBe(`${pad}px`);
+        for (const part of type === "UserCard" || type === "ProductCard"
+          ? ["Content", "Footer"]
+          : ["Content"]) {
+          const mediumOverlayCard =
+            size === "M" && (type === "UserCard" || type === "ProductCard");
+          const expected = mediumOverlayCard
+            ? part === "Content"
+              ? { top: 0, right: 16, bottom: 0, left: 16 }
+              : { top: 16, right: 16, bottom: 16, left: 16 }
+            : {
+                top: part === "Footer" ? 0 : pad,
+                right: pad,
+                bottom: pad,
+                left: pad,
+              };
+          expect(catalogBoxModel(t.child(part)).padding).toEqual(expected);
+          const section = t
+            .dom()
+            .querySelector<HTMLElement>(`:scope > .react-aria-${part}`)!;
+          for (const [edge, value] of Object.entries(expected))
+            expect(section.style.getPropertyValue("padding-" + edge)).toBe(
+              value + "px",
+            );
+        }
       }
       t.h.view.unmount();
     },
@@ -103,6 +129,46 @@ describe("S2 §9.3 Card presets — AssetCard · UserCard · ProductCard · Coll
     t.h.view.unmount();
   }, 120_000);
 
+  it.each([
+    ["UserCard", "Avatar"],
+    ["ProductCard", "Image"],
+  ])(
+    "%s starts with an absolute layer across the banner edge",
+    async (type, part) => {
+      const t = await open(type);
+      for (const size of ["XS", "S", "M", "L", "XL"]) {
+        t.h.declare(t.id, { size });
+        const node = t.child(part);
+        const layer = t.box(node);
+        const preview = t.box(t.child("CardPreview"));
+        const content = t.box(t.child("Content"));
+        expect(node.layout.position).toBe("absolute");
+        expect(node.fillLayout?.position).toBeUndefined();
+        expect((t.dom().children[1] as HTMLElement).style.position).toBe(
+          "absolute",
+        );
+        if (size === "M") {
+          const top = type === "UserCard" ? 48 : 28;
+          const style = (t.dom().children[1] as HTMLElement).style;
+          expect(style.marginTop).toBe(`${top}px`);
+          expect(style.marginLeft).toBe("16px");
+          expect(layer).toMatchObject({ x: 17, y: 1 + top });
+        } else {
+          expect(layer.x).toBe(1);
+          expect(layer.y + layer.height / 2).toBeCloseTo(
+            preview.y + preview.height,
+            1,
+          );
+        }
+        expect(content.y).toBeCloseTo(
+          preview.y + preview.height + layer.height / 2,
+          1,
+        );
+      }
+      t.h.view.unmount();
+    },
+  );
+
   it("UserCard: a spacious card, the Avatar over the banner's edge at the card's size", async () => {
     const t = await open("UserCard");
     expect(t.card().props).toMatchObject({ density: "spacious" });
@@ -110,14 +176,6 @@ describe("S2 §9.3 Card presets — AssetCard · UserCard · ProductCard · Coll
     const preview = t.child("CardPreview");
     expect(avatar.props.size).toBe(64);
     expect(t.box(preview).width / t.box(preview).height).toBeCloseTo(3, 1);
-    expect(t.box(avatar).y).toBeCloseTo(
-      t.box(preview).y + t.box(preview).height - 32,
-      1,
-    );
-    // (The Avatar's element is its own `div` — the card's second child, after the preview.)
-    const domAvatar = t.dom().children[1] as HTMLElement;
-    expect(domAvatar.style.marginTop).toBe("-32px");
-    expect(domAvatar.style.position).toBe("relative");
     t.h.declare(t.id, { size: "XL" });
     expect(t.child("Avatar").props.size).toBe(80);
     expect(t.box(t.child("Avatar")).y).toBeCloseTo(
@@ -129,23 +187,46 @@ describe("S2 §9.3 Card presets — AssetCard · UserCard · ProductCard · Coll
     t.h.view.unmount();
   }, 120_000);
 
+  it.each([
+    ["ProductCard", "Image"],
+    ["UserCard", "Avatar"],
+  ])(
+    "%s respects absolute placement immediately after the preview",
+    async (type, part) => {
+      const t = await open(type);
+      const target = t.h.workspace.itemOfRecord(t.child(part).id)!.target;
+      const contentY = t.box(t.child("Content")).y;
+      t.h.workspace.execute(
+        setFields({
+          targets: [target],
+          layout: {
+            position: { kind: "set", value: "absolute" },
+            insetTop: { kind: "set", value: "13px" },
+            insetLeft: { kind: "set", value: "7px" },
+          },
+        }),
+      );
+      t.h.flush();
+      const node = t.child(part);
+      expect(node.layout.position).toBe("absolute");
+      expect(node.fillLayout?.position).toBeUndefined();
+      expect(t.box(node)).toMatchObject({ x: 8, y: 14 });
+      expect(t.box(t.child("Content")).y).toBeCloseTo(contentY, 1);
+      const dom = t.dom().children[1] as HTMLElement;
+      expect(dom.style.position).toBe("absolute");
+      expect(dom.style.marginTop).toBe("");
+      expect(dom.style.marginLeft).toBe("");
+      t.h.view.unmount();
+    },
+  );
+
   it("ProductCard: the thumbnail over the 5:1 banner, the Button at the card's size", async () => {
     const t = await open("ProductCard");
     const thumbnail = t.child("Image", (props) => props.slot === "thumbnail");
-    const preview = t.child("CardPreview");
     expect(t.box(thumbnail)).toMatchObject({ width: 40, height: 40 });
-    expect(t.box(thumbnail).y).toBeCloseTo(
-      t.box(preview).y + t.box(preview).height - 20,
-      1,
-    );
     const domThumb = t
       .dom()
       .querySelector<HTMLElement>(":scope > .react-aria-Image")!;
-    // (D3 3단계 2026-12-06: the thumbnail's S2 `size` is a sizing number — the DOM moves it up half its
-    //  side over the device set (touch × 1.25); the engine's `fillLayout` keeps the desktop −20.)
-    expect(domThumb.style.marginTop).toBe(
-      "calc(calc(var(--catalog-token-size-unit) * 40 / 1) / -2)",
-    );
     expect(domThumb.style.width).not.toBe("40px");
     // (S2 `borderRadius: default` — the Card's part rule.)
     expect(domThumb.style.borderRadius).toBe("8px");

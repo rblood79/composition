@@ -497,7 +497,9 @@ const TransformSectionContent = memo(function TransformSectionContent({
       <PositionControls
         effective={sizeContext.effective}
         authored={sizeContext.style}
-        authoredPosition={bundle?.position.inline}
+        authoredPosition={
+          sizeContext.authoredPosition ?? bundle?.position.inline
+        }
         onMode={(mode) =>
           mode === "sticky"
             ? setSizingError(host.applyPosition(selectedId, { kind: "sticky" }))
@@ -766,11 +768,11 @@ const sidePinned = (constraint: CatalogAxisConstraint, end: boolean) =>
 /**
  * ADR-275 Decision 3 — the Position section: Figma rules (pins on four sides, a centre crosshair per
  * axis, an axis is never empty) with Framer's fields (T · R · B · L beside the pin box's sides). An
- * unpinned field shows `auto` (dashed) and typing in it moves the axis to that side. Relative: Left ·
- * Top are offsets; Right · Bottom and the pins are off (사용자 결정 3). Sticky (Phase 6 — 사용자 결정
+ * unpinned field shows `auto` (dashed) and typing in it moves the axis to that side. Relative
+ * displays flow offsets with all four fields locked. Sticky (Phase 6 — 사용자 결정
  * 2026-10-20): each field is its own stick distance, empty = auto; the pins are off. Fixed (Phase 7 —
  * 사용자 결정 6): Absolute's pins and fields in the page viewport (the breakpoint's screen at scroll
- * 0). The line under the fields says what the box does.
+ * 0).
  */
 const PositionControls = memo(function PositionControls({
   effective,
@@ -798,12 +800,13 @@ const PositionControls = memo(function PositionControls({
     return value === undefined || value === "" ? undefined : String(value);
   };
   // Absolute and Fixed share the pins and fields (Fixed's containing block is the viewport).
-  const fixed = authoredPosition === "fixed";
-  const absolute = authoredPosition === "absolute" || fixed;
-  // A box its component's rule places (a ListBoxItem icon) is not the author's to move (Decision 1).
-  const rulePlaced = !absolute && view("position") === "absolute";
-  const relative = view("position") === "relative";
-  const sticky = !absolute && view("position") === "sticky";
+  const position = view("position") ?? authoredPosition;
+  const fixed = position === "fixed";
+  const absolute = position === "absolute" || fixed;
+  // Display resolved placement even when only the owner may edit it (ADR-275 Decision 1).
+  const rulePlaced = absolute && authoredPosition !== position;
+  const relative = position === "relative";
+  const sticky = position === "sticky";
   const constraint = catalogReadPositionConstraint({
     insetLeft: view("left"),
     insetRight: view("right"),
@@ -819,14 +822,27 @@ const PositionControls = memo(function PositionControls({
       : sticky
         ? view(side) !== undefined && view(side) !== "auto"
         : !end && relative;
-    const disabled = rulePlaced || (!absolute && !sticky && end);
+    // The default overlap is used only until this axis has an explicit inset.
+    const inset = view(side);
+    const margin =
+      !sticky &&
+      (absolute
+        ? pinned &&
+          (inset === undefined ||
+            (inset === "0px" && authored?.[side] === undefined))
+        : !pinned || inset === undefined)
+        ? view(`margin${label}`)
+        : undefined;
+    const showMargin =
+      margin !== undefined && margin !== "auto" && !/^0(?:px|%)?$/.test(margin);
+    const disabled = rulePlaced || (!absolute && !sticky);
     // A spacing token the side was written with shows as its chip with the token's px. The ▾ menu
     //   lists the Spacing steps then the units (ADR-298 Phase 4 — `%` stays reachable); a Center
     //   offset is a distance from the centre, written in px (no steps).
     const own = authored?.[side];
     const token =
       typeof own === "string" && isTokenValue(own) ? own : undefined;
-    const value = pinned ? (token ?? view(side) ?? "0px") : "";
+    const value = showMargin ? margin : pinned ? (token ?? inset ?? "0px") : "";
     const centerOffset = absolute && constraint[axis] === "center" && !end;
     return (
       <PropertyUnitInput
@@ -834,32 +850,27 @@ const PositionControls = memo(function PositionControls({
         // No legend: the side is where the field sits around the pin box (the name stays the
         // field's accessible name).
         labelMode="icon"
-        className={`position-field position-field--${side}${pinned ? "" : " position-field--auto"}`}
+        className={`position-field position-field--${side}${pinned || showMargin ? "" : " position-field--auto"}`}
         value={value}
         units={["px", "%"]}
-        presets={centerOffset ? undefined : POSITION_STEP_PRESETS}
+        presets={centerOffset || disabled ? undefined : POSITION_STEP_PRESETS}
         presetUnits
         preserveEmptyValueOnUnitChange
         allowEmptyReset
         isDisabled={disabled}
         placeholder="auto"
-        onChange={(next) =>
-          onChange(
-            absolute
-              ? { kind: "inset", side, value: next }
-              : sticky
-                ? { kind: "stickyInset", side, value: next }
-                : {
-                    kind: "relative",
-                    side: side as "left" | "top",
-                    value: next,
-                  },
-          )
-        }
+        onChange={(next) => {
+          if (!disabled)
+            onChange({
+              kind: sticky ? "stickyInset" : "inset",
+              side,
+              value: next,
+            });
+        }}
         onDragCancel={onCancelPreview}
         onDrag={(next) => {
           // Live only where the drag edits one side as is (a Center offset moves both).
-          if (pinned && !centerOffset) onPreview(side, next);
+          if (!disabled && pinned && !centerOffset) onPreview(side, next);
         }}
         min={-9999}
         max={9999}
@@ -881,36 +892,6 @@ const PositionControls = memo(function PositionControls({
     if (next !== constraint[axis])
       onChange({ kind: "constraint", axis, constraint: next });
   };
-  const describe = (axis: "x" | "y") => {
-    const [start, end] =
-      axis === "x"
-        ? (["left", "right"] as const)
-        : (["top", "bottom"] as const);
-    const kind = constraint[axis];
-    const value = (side: Side) => view(side) ?? "0px";
-    const name = (side: Side) => localize(SIDE_AXIS[side].label);
-    if (kind === "center")
-      return `${localize(axis === "x" ? "Center X" : "Center Y")} ${value(start)}`;
-    if (kind === "both")
-      return `${name(start)} ${value(start)} ↔ ${name(end)} ${value(end)}`;
-    return kind === "end"
-      ? `${name(end)} ${value(end)}`
-      : `${name(start)} ${value(start)}`;
-  };
-  const stickySides = (["top", "right", "bottom", "left"] as const).filter(
-    (side) => view(side) !== undefined && view(side) !== "auto",
-  );
-  const summary = rulePlaced
-    ? localize("Placed by its component")
-    : absolute
-      ? `${fixed ? `${localize("In the screen")} — ` : ""}${describe("x")} · ${describe("y")}`
-      : sticky
-        ? stickySides.length
-          ? `${localize("Sticks when scrolled")} — ${stickySides
-              .map((side) => `${localize(SIDE_AXIS[side].label)} ${view(side)}`)
-              .join(" · ")}`
-          : localize("No side set — it scrolls away")
-        : localize("In the flow — Left · Top move it from its place");
   const mode = fixed
     ? "fixed"
     : absolute
@@ -929,27 +910,12 @@ const PositionControls = memo(function PositionControls({
           rulePlaced ? ["relative", "absolute", "sticky", "fixed"] : []
         }
         disabledHint="Not allowed yet"
-        // 위치 요약 · 오류 = 이 필드의 상태 문구 (panel-structure §1 · 감사 E2 — 종전 절 아래 문단)
         afterControl={
-          <>
-            <span
-              slot="description"
-              className="property-field__status"
-              aria-live="polite"
-            >
-              {summary}
+          error ? (
+            <span role="alert" data-tone="error">
+              {error}
             </span>
-            {error && (
-              <span
-                slot="description"
-                className="property-field__status"
-                data-tone="error"
-                role="alert"
-              >
-                {error}
-              </span>
-            )}
-          </>
+          ) : undefined
         }
         onChange={(next) => {
           if (
@@ -966,7 +932,7 @@ const PositionControls = memo(function PositionControls({
         {field("left")}
         <PositionPinBox
           constraint={constraint}
-          isDisabled={!absolute}
+          isDisabled={!absolute || rulePlaced}
           onPress={press}
         />
         {field("right")}
@@ -975,7 +941,7 @@ const PositionControls = memo(function PositionControls({
       {/* The action column (Layout · Spacing): Fill = the four sides at 0. Center is the pin box's
           crosshair. */}
       <div className="fieldset-actions actions-position-fill">
-        {absolute && (
+        {absolute && !rulePlaced && (
           <SwatchIconButton
             aria-label={localize("Fill — all sides 0")}
             onPress={() => onChange({ kind: "fill" })}
@@ -1020,12 +986,11 @@ export const PositionSection = memo(function PositionSection() {
   const resetStyles = useResetStyles();
   const hasPositionDirty = useHasDirtyStyles(POSITION_PROPS);
   const selectedId = useStylesSelectedId();
-  // 접힘 판정은 inline position 만 — layout 실측 구독 0
+  // 실제 배치 모드로 접힘을 판정한다. layout 실측 구독 0
   const bundle = useTransformValues(selectedId, "none");
+  const position = bundle?.position.specDefault ?? bundle?.position.inline;
   const isAbsolute =
-    bundle?.position.inline === "absolute" ||
-    bundle?.position.inline === "sticky" ||
-    bundle?.position.inline === "fixed";
+    position === "absolute" || position === "sticky" || position === "fixed";
   const expandSections = useSectionCollapse((s) => s.expandSections);
   const positionCollapsed = useSectionCollapse((s) =>
     isSectionCollapsedInState(s, POSITION_SECTION_ID),

@@ -140,13 +140,14 @@ describe("ADR-345 the theme seed follows the active set", () => {
     );
   });
 
-  it("makes the Toast's close-button edge from the set's control height", () => {
+  it("keeps Toast end padding at 48px on desktop and touch", () => {
     setActiveDesignSystem(
       probeSet("probe-toast", {
         controlHeight: { ...base.tokens.controlHeight, M: 40 },
       }),
     );
-    // S2: end 8 + gap 16 + close button (control M)
-    expect(resolve().size["toast.padding-end"]).toBe(8 + 16 + 40);
+    const snapshot = resolve();
+    expect(snapshot.size["toast.padding-end"]).toBe(48);
+    expect(touchThemeSnapshot(snapshot).size["toast.padding-end"]).toBe(48);
   });
 });

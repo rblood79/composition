@@ -68,16 +68,40 @@ describe("GenericFieldRenderer — 행 reset 액션", () => {
     cleanup();
   });
 
+  it("LabeledValue의 타입과 값은 같은 세로 그룹을 쓰고 초기화는 행 끝에 둔다", async () => {
+    await seed({ value: "Updated" });
+    const { container } = renderFields([
+      field("value", "Value", "Value", {
+        kind: "labeled-value",
+        section: "value",
+        currentValue: "Updated",
+        options: undefined,
+      }),
+    ]);
+    const row = container.querySelector(".fieldset-row[data-wide]")!;
+    expect(
+      [
+        ...row.querySelectorAll(":scope > .property-group > fieldset > legend"),
+      ].map((legend) => legend.textContent),
+    ).toEqual(["Value type", "Value"]);
+    expect(row.querySelector(":scope > .actions-reset")).toBeTruthy();
+  });
+
   it("값이 기본값과 같으면 액션이 없다", async () => {
     await seed({ variant: "primary" });
-    const { container } = renderFields([field("variant", "Variant", "primary")]);
+    const { container } = renderFields([
+      field("variant", "Variant", "primary"),
+    ]);
     expect(container.querySelector(".actions-reset")).toBeNull();
   });
 
   it("기본값이 없는 필드는 값이 있어도 대상이 아니다", async () => {
     await seed({ children: "Hello" });
     const { container } = renderFields([
-      field("children", "Text", undefined, { kind: "string", options: undefined }),
+      field("children", "Text", undefined, {
+        kind: "string",
+        options: undefined,
+      }),
     ]);
     expect(container.querySelector(".actions-reset")).toBeNull();
   });

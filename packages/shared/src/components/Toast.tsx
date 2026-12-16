@@ -16,7 +16,7 @@
  * max width 336 · the close button) go inline as the device formula; the color · font come from the
  * theme tokens (`colorTokenToCss` · the `ui` font = `{typography.text-sm}`). The action button (S2
  * `actionLabel` · `onAction` · `shouldCloseOnAction`) is S2's `Button variant="secondary"
- * fillStyle="outline" staticColor="white"` — the document Button's sheet paints it.
+ * fillStyle="fill" staticColor="white"` — the document Button's sheet paints it.
  */
 import {
   createContext,

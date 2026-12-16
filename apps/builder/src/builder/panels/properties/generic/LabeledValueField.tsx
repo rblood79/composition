@@ -154,7 +154,7 @@ export function LabeledValueField(props: Props) {
         ? String(value.value)
         : "";
   return (
-    <>
+    <div className="property-group">
       <PropertySelect
         label="Value type"
         value={kind}
@@ -212,6 +212,6 @@ export function LabeledValueField(props: Props) {
           }
         />
       )}
-    </>
+    </div>
   );
 }

@@ -297,6 +297,7 @@ export const SELECTION_COMPOSITE_TEMPLATES: readonly LibraryTemplateNode[] = [
     props: {
       slot: "illustration",
       iconName: "{icon}",
+      strokeWidth: 1,
     },
     // S2 `IllustrationContext` size S (`illustrationStyles` 48, `minSize: 48`) — the glyph size, its
     // box follows (`glyphSize.ts`). A box alone (width · height 48) left the glyph at the Icon's

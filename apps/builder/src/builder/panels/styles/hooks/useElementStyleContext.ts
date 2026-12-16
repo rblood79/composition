@@ -10,6 +10,8 @@ export interface ElementStyleContext {
    * shows its fallback, not a resolved value).
    */
   effective: Record<string, string | number> | undefined;
+  /** Placement written by the template or the instance, excluding rule-only parts. */
+  authoredPosition?: string;
   /**
    * The paint the record draws where it is not its own rule's — a field box's control Group draws the
    * Input rule's background · border, the Input laid into it none (`catalogFieldBoxRole`). The color

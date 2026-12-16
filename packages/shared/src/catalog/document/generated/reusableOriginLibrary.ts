@@ -3213,7 +3213,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "props": {
       "label": "Action",
       "variant": "secondary",
-      "fillStyle": "outline",
+      "fillStyle": "fill",
       "staticColor": "white"
     },
     "visual": {},
@@ -3302,7 +3302,9 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "props": {
       "iconName": "image"
     },
-    "visual": {}
+    "visual": {
+      "fontSize": 48
+    }
   },
   {
     "id": "lib:template:component-illustratedmessage__title",
@@ -3693,6 +3695,9 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "size": "M",
       "density": "spacious"
     },
+    "layout": {
+      "display": "block"
+    },
     "visual": {}
   },
   {
@@ -3730,9 +3735,11 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "isOverBackground": true
     },
     "layout": {
-      "alignSelf": "flex-start"
+      "position": "absolute"
     },
-    "visual": {}
+    "visual": {
+      "zIndex": 1
+    }
   },
   {
     "id": "lib:template:component-usercard__content",
@@ -3879,6 +3886,9 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "size": "M",
       "density": "spacious"
     },
+    "layout": {
+      "display": "block"
+    },
     "visual": {}
   },
   {
@@ -3917,9 +3927,11 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "slot": "thumbnail"
     },
     "layout": {
-      "alignSelf": "flex-start"
+      "position": "absolute"
     },
-    "visual": {}
+    "visual": {
+      "zIndex": 1
+    }
   },
   {
     "id": "lib:template:component-productcard__content",
@@ -12627,7 +12639,9 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "labelPosition": "top",
     "labelAlign": "start"
   },
-  "visual": {}
+  "visual": {
+    "width": "100%"
+  }
 },
 {
   "id": "lib:template:component-labeledvalue__label-row",

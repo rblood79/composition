@@ -2,6 +2,8 @@ import "fake-indexeddb/auto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { preloadChartFamilies } from "./support/chartFamilies";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
+import { catalogItemSelected } from "../../../../../../packages/shared/src/catalog/runtime/groupSelection";
+import { resolveCatalogClickRecord } from "../canvasPick";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
   EntryId,
@@ -49,6 +51,29 @@ describe("Library card areas", () => {
     );
     workspace.showDefinition(COMPONENTS_VIEW);
     const graph = workspace.runtime.graph;
+    // Each Library card shows its full sample in both modes, including repeated instances.
+    const visibleContents = () => {
+      const root = workspace.root;
+      const inputs = root.canvasInputs;
+      const bounds = root.getGeometry([...inputs.keys()]);
+      const visit = (id: string): string[] => {
+        const row = inputs.get(id)!;
+        const box = bounds.get(id);
+        if (row.hidden || !box?.width || !box.height) return [];
+        const rect = [box.x, box.y, box.width, box.height].map(Math.round);
+        return [
+          `${root.typeOf(row)} ${rect.join(",")}`,
+          ...row.children.flatMap(visit),
+        ];
+      };
+      return new Map(
+        catalogComponentsPageCards(graph).map((id) => {
+          const node = graph.getEntry(componentPageNodeId(id)) as NodeEntry;
+          return [node.name, visit(root.recordsOfSource(node.id)[0]!)];
+        }),
+      );
+    };
+    const locked = visibleContents();
     const origins = catalogBuiltinOrigins(library).map((origin) => origin.name);
     // No origin relies on the default area.
     expect(origins.filter((name) => !LIBRARY_CARD_AREA[name])).toEqual([]);
@@ -96,6 +121,93 @@ describe("Library card areas", () => {
         problems.push(`${entry.name}: leaves the card`);
     }
     expect(problems).toEqual([]);
+    expect(LIBRARY_CARD_AREA).toMatchObject({
+      Tabs: [2, 1],
+      Breadcrumbs: [2, 1],
+      SideNav: [2, 2],
+      Tree: [4, 2],
+      ListBox: [4, 2],
+      GridList: [4, 2],
+      Menu: [2, 2],
+      TagGroup: [4, 1],
+    });
+    // LabeledValue's intrinsic value width (208px at M) is wider than its one-column stage.
+    // Both the locked sample and the editable template must follow that stage.
+    for (const unlocked of [false, true]) {
+      if (unlocked) workspace.setLibraryUnlocked(true);
+      const { root } = workspace;
+      const get = (id: string) => root.canvasInputs.get(id);
+      const typeOf = (node: Parameters<typeof root.typeOf>[0]) =>
+        root.typeOf(node);
+      for (const [host, part, selected] of [
+        ["Tabs", "Tab", "tab-2"],
+        ["ListBox", "ListBoxItem", "starred"],
+        ["Tree", "TreeItem", "item-2"],
+        ["GridList", "GridListItem", "images"],
+        ["TagGroup", "Tag", "mint"],
+        ["Breadcrumbs", "Breadcrumb", ""],
+        ["SideNav", "SideNavItem", ""],
+      ] as const) {
+        const group = [...root.canvasInputs.values()].find(
+          (n) =>
+            typeOf(n) === host &&
+            (n.sourceId.includes("/sample/") ||
+              graph.definitionOfTemplateRoot(n.sourceId)?.startsWith("lib:")),
+        )!;
+        const children = group.children.map((id) => get(id)!);
+        const holder =
+          children.find((n) => ["TabList", "TagList"].includes(typeOf(n))) ??
+          group;
+        const items = holder.children
+          .map((id) => get(id)!)
+          .filter((n) => typeOf(n) === part);
+        expect(items.length, host).toBeGreaterThan(1);
+        const first = items[0]!;
+        expect(
+          resolveCatalogClickRecord(root.domInputs, first.id, undefined),
+          host,
+        ).toBe(first.id);
+        if (selected)
+          expect(
+            items
+              .filter((n) => catalogItemSelected(n, get, typeOf))
+              .map((n) => n.props.id),
+            host,
+          ).toEqual([selected]);
+        if (host === "Tabs")
+          expect(
+            children
+              .filter((n) => typeOf(n) === "TabPanel" && !n.hidden)
+              .map((n) => n.props.itemId),
+          ).toEqual(["tab-2"]);
+        if (host === "Tree")
+          expect(
+            first.children.some((id) => get(id)?.props.id === "item-1-1"),
+          ).toBe(true);
+        if (host === "SideNav")
+          expect(
+            items.some((n) =>
+              n.children.some((id) => get(id)?.derivedProps?._sideNavCurrent),
+            ),
+          ).toBe(true);
+      }
+      const value = [...root.canvasInputs.values()].find(
+        (node) => root.typeOf(node) === "LabeledValue",
+      )!;
+      const boxes = root.getGeometry([value.id, value.parentId]);
+      const stageWidth = boxes.get(value.parentId)!.width;
+      expect(stageWidth).toBeGreaterThan(0);
+      expect(stageWidth).toBeLessThan(208);
+      expect(
+        boxes.get(value.id)!.width,
+        unlocked ? "unlocked" : "locked",
+      ).toBeCloseTo(stageWidth);
+      expect(value.visual.width).toBe("100%");
+    }
+    const unlocked = visibleContents();
+    expect(unlocked.size).toBe(locked.size);
+    for (const [name, sample] of locked)
+      expect(unlocked.get(name), name).toEqual(sample);
     workspace.dispose();
   }, 120000);
 });

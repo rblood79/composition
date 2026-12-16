@@ -1,3 +1,4 @@
+import { isLibrarySamplePart } from "../runtime/originViewNode";
 import { tableHasEditingForm } from "./tableEditorPresence";
 import { catalogColumnHasMenu } from "./tableColumns";
 import type {
@@ -542,6 +543,7 @@ function templatePosition(
   if (!enabled && !options.includeDisabled) return undefined;
   if (
     template.presentWith &&
+    !isLibrarySamplePart(owner.id, instancePath) &&
     !presentWithGiven(
       reader,
       owner,
@@ -623,7 +625,8 @@ export function childPositions(
 ): CatalogPosition[] {
   const { instancePath } = position;
   if (!position.scope) {
-    const node = readNode(reader, position.sourceId);
+    const owned = readNode(reader, position.sourceId);
+    const node = reader.viewNodes?.get(owned.id)?.(owned) ?? owned;
     const rootId = templateRootOf(reader, node.definitionId);
     return [
       ...(rootId

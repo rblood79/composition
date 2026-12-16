@@ -14,16 +14,21 @@ import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/docu
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
   LibraryDefinitionId,
+  NodeEntry,
   NodeId,
   PageEntry,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogOperation } from "../../../../../../packages/shared/src/catalog/transactions/transaction";
-import { catalogComponentPageId } from "../componentsPage";
+import {
+  catalogComponentPageId,
+  catalogComponentsPageCards,
+} from "../componentsPage";
 import {
   COMPONENTS_VIEW,
   componentPageNodeId,
   ORIGIN_VIEW_NODE,
   originCardId,
+  originSampleId,
 } from "../originView";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
@@ -121,6 +126,109 @@ async function stored() {
 beforeAll(preloadChartFamilies);
 
 describe("stored Library page follows the built-in origins", () => {
+  it.each(["GridList", "Menu"])(
+    "hides a saved %s Item line without deleting its frame or saving the sample selection",
+    async (host) => {
+      const { workspace, graph, origin } = await stored();
+      const group = origin(host);
+      const item: LibraryDefinitionId = `lib:definition:origin-component-${host.toLowerCase()}-item-default`;
+      const card = graph.storedEntry(
+        componentPageNodeId(originCardId(group)),
+      ) as NodeEntry;
+      const line = componentPageNodeId(
+        `${ORIGIN_VIEW_NODE}/origin/${group}/lines`,
+      );
+      const cell = componentPageNodeId(
+        `${ORIGIN_VIEW_NODE}/origin/${group}/line/items/1`,
+      );
+      workspace.runtime.load("Earlier collection card", [
+        {
+          kind: "put",
+          entry: {
+            ...card,
+            id: cell,
+            name: "Item",
+            children: [],
+            originOf: item,
+          },
+        },
+        {
+          kind: "put",
+          entry: { ...card, id: line, name: "Item", children: [cell] },
+        },
+        { kind: "put", entry: { ...card, children: [...card.children, line] } },
+      ]);
+      const before = graph.exportDocument();
+      workspace.showDefinition(COMPONENTS_VIEW);
+      expect(workspace.itemsOfNode(line)).toHaveLength(0);
+      expect(workspace.itemsOfNode(originSampleId(item))).toHaveLength(1);
+      expect(graph.exportDocument()).toEqual(before);
+      workspace.setLibraryUnlocked(true);
+      const fork = graph.getDefinitionOverride(group)!;
+      const copy =
+        host === "Menu"
+          ? fork.templateMap!["lib:template:component-menu__menu"]!
+          : fork.templateRootId!;
+      const template = graph.storedEntry(copy) as NodeEntry;
+      expect(template.props.selectionMode).toEqual({
+        kind: "set",
+        value: host === "Menu" ? "{selectionMode}" : "none",
+      });
+      expect(template.props.selectedKeys).toBeUndefined();
+      expect(workspace.itemsOfNode(line)).toHaveLength(0);
+      expect(
+        workspace.libraryOriginItems(
+          graph.getDefinitionOverride(item)!.templateRootId!,
+        ),
+      ).toHaveLength(1);
+      workspace.showDefinition(undefined);
+      expect(graph.storedEntry(line)).toBeDefined();
+      workspace.dispose();
+    },
+  );
+
+  it("shows one origin on a saved page that still owns the two older cards without rewriting its frames", async () => {
+    const { workspace, graph, origin, body, toastCard, page } = await stored();
+    const parts = ["StepList", "Disclosure"].map(origin);
+    const cards = parts.map((id) => componentPageNodeId(originCardId(id)));
+    const frame = graph.storedEntry(toastCard) as NodeEntry;
+    const root = graph.storedEntry(ORIGIN_VIEW_NODE) as NodeEntry;
+    workspace.runtime.load("Earlier Library", [
+      ...cards.map((id, i): CatalogOperation => ({
+        kind: "put",
+        entry: {
+          ...frame,
+          id,
+          children: [],
+          originOf: parts[i],
+          name: "Custom title",
+        },
+      })),
+      {
+        kind: "put",
+        entry: { ...root, children: [...root.children, ...cards] },
+      },
+      {
+        kind: "put",
+        entry: { ...page(), originIds: [...page().originIds!, ...parts] },
+      },
+    ]);
+    const revision = graph.revision;
+    for (let i = 0; i < 2; i++) {
+      workspace.showDefinition(COMPONENTS_VIEW);
+      for (const card of cards) {
+        expect(catalogComponentsPageCards(graph)).not.toContain(card);
+        expect(workspace.itemsOfNode(card)).toHaveLength(0);
+        expect(body()).toContain(card);
+      }
+      for (const part of parts)
+        expect(workspace.itemsOfNode(originSampleId(part))).toHaveLength(1);
+      workspace.showDefinition(undefined);
+    }
+    expect(graph.revision).toBe(revision);
+    workspace.dispose();
+  });
+
   it("a new Library page records the origins it gave a card", async () => {
     const { workspace, page, origin, body, alertCard, toastCard } =
       await stored();

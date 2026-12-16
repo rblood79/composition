@@ -1,3 +1,4 @@
+import { isLibrarySamplePart } from "./originViewNode";
 import { catalogFixedPart } from "../../../../../packages/shared/src/catalog/document/originFork";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { isBodyType } from "@composition/shared";
@@ -31,6 +32,7 @@ import type { NewId } from "../../../../../packages/shared/src/catalog/commands/
 import type {
   CatalogReader,
   EntryId,
+  LibraryTemplateId,
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogPosition } from "../../../../../packages/shared/src/catalog/resolution/positions";
@@ -150,8 +152,16 @@ const typeNameOf = (graph: CatalogReader, position: CatalogPosition) => {
     return position.definitionId;
   }
 };
-const slotOf = (graph: CatalogReader, position: CatalogPosition) =>
-  catalogDeclaredAt(graph, position.target)?.slot?.name;
+const slotOf = (graph: CatalogReader, position: CatalogPosition) => {
+  // A locked sample collapses its template root. The root still supplies its slot badge.
+  const sample = originOfEditableSample(position.sourceId);
+  if (sample) {
+    const root = graph.library.definitions.get(sample)?.templateRootId;
+    if (root?.startsWith("lib:"))
+      return graph.library.templates.get(root as LibraryTemplateId)?.slot?.name;
+  }
+  return catalogDeclaredAt(graph, position.target)?.slot?.name;
+};
 /**
  * A row's name: the node's own name, a slot's role (`catalogNamedAt`), a collection's empty state
  * (its IllustratedMessage — RAC `renderEmptyState`, 2026-10-23), else its type. A frame's name is
@@ -378,13 +388,12 @@ export class CatalogLayerTreeStore {
     });
     const unsubscribeBoundRows =
       host.subscribeBoundRows?.(() => this.rebuild()) ?? (() => {});
-    // The step's listeners run before the workspace lays the project components page out again
-    // (`afterStep`): the rows are read once more from the new page (user 2026-10-21). A root
-    // built for leaving the page (its view entries gone) is not: the panel switches owner next.
+    // Unlock and relock can replace an already expanded subtree after the step.
+    // Read the new rows even when the Navigator keeps the same expansion keys.
     const unsubscribeRoot =
       host.subscribeRoot?.(() => {
         if (
-          isProjectComponentsView(this.ownerId) &&
+          isComponentsView(this.ownerId) &&
           host.graph.getEntry(
             componentsViewRoot(this.ownerId as CatalogComponentsViewId),
           )
@@ -469,12 +478,17 @@ export class CatalogLayerTreeStore {
     }[] = [];
     const columnGated: { position: CatalogPosition; hidden: boolean }[] = [];
     const wanted = new Set<string>(["page"]);
-    // A template part absent by its parent's empty prop has no row (owned nodes stay listed).
+    // An origin's own template becomes owned nodes on unlock. Keep those rows
+    // listed in both modes. A nested instance still filters its own empty parts.
     const listed = (rows: readonly CatalogPosition[]) => {
       const absentByValue = this.host.absentByValue;
       if (!absentByValue) return rows;
       return rows.filter((row) => {
         if (row.target.kind === "node") return true;
+        if (
+          isLibrarySamplePart(row.target.ownerId, row.target.address.instances)
+        )
+          return true;
         const absent = absentByValue(row);
         valueGated.push({ position: row, absent });
         return !absent;

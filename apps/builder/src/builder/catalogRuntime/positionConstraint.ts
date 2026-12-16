@@ -118,14 +118,19 @@ export function catalogPositionLayoutWrites(input: {
   box: CatalogPositionBox;
   cb: { width: number; height: number };
   breakpoint?: BreakpointName;
+  /** A side edit must not freeze the other axis at its current measured position. */
+  axis?: "x" | "y";
+  /** Removing an instance override would reveal the template's opposite inset. */
+  inherited?: boolean;
 }): LayoutWrites {
   const { layout, constraint, box, cb } = input;
   const clear: WriteValue<string> =
-    input.breakpoint && input.breakpoint !== "desktop"
+    input.inherited || (input.breakpoint && input.breakpoint !== "desktop")
       ? { kind: "mask" }
       : { kind: "remove" };
   const writes: Record<string, WriteValue<string>> = {};
   for (const axis of ["x", "y"] as const) {
+    if (input.axis && axis !== input.axis) continue;
     const keys = AXES[axis];
     const size = axis === "x" ? cb.width : cb.height;
     const pos = axis === "x" ? box.x : box.y;
@@ -189,9 +194,7 @@ export function catalogClearPositionCommands(
   own: OwnFields,
   target: EditTarget,
 ): CatalogCommand[] {
-  const removals = (
-    layout: DocumentLayoutWrites | undefined,
-  ) => {
+  const removals = (layout: DocumentLayoutWrites | undefined) => {
     const out: LayoutWrites = {};
     if (!layout) return out;
     for (const key of POSITION_KEYS)

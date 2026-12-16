@@ -10,6 +10,7 @@ import {
   originOfSample,
 } from "./originViewNode";
 import type { CatalogSelectionItem, CatalogSession } from "./session";
+import { isNestedLibrarySample } from "./nestedLibraryOrigins";
 
 /** The record fields picking reads (a composition root record). */
 export interface CatalogPickRecord {
@@ -97,6 +98,7 @@ export function resolveCatalogClickRecord(
       // card, line and cell frames are layout only).
       if (
         originOfSample(record.sourceId) ||
+        isNestedLibrarySample(record, records) ||
         isPageInstance(record.sourceId) ||
         isThemeSample(record.sourceId) ||
         // The project components page: a component's origin node.
@@ -237,12 +239,7 @@ export class CatalogCanvasPicking {
   constructor(private readonly host: CatalogCanvasPickHost) {}
 
   pick(x: number, y: number): string | undefined {
-    return pickTopmostRecord(
-      this.host.stream,
-      x,
-      y,
-      this.host.query(x, y),
-    );
+    return pickTopmostRecord(this.host.stream, x, y, this.host.query(x, y));
   }
 
   /** The record a click at the point selects in the current context (and the context it needs). */

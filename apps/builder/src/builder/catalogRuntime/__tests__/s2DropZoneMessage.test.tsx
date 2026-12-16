@@ -152,18 +152,14 @@ describe("S2 DropZone — its content is an S2 IllustratedMessage", () => {
     expect(tree().text.hidden).toBe(true);
   });
 
-  it.each([
-    ["S", 96],
-    ["M", 96],
-    ["L", 160],
-  ] as const)(
-    "size %s reaches the message (S2 `IllustratedMessageContext`) — a %ipx picture, the DOM's data-size",
-    async (size, picture) => {
+  it.each(["S", "M", "L"] as const)(
+    "size %s reaches the message and DOM while the origin keeps its 48px illustration",
+    async (size) => {
       const { tree, root, render } = await open({ size });
       const { message, illustration } = tree();
       expect(message.props.size).toBe(size);
       const box = root.getGeometry([illustration.id]).get(illustration.id)!;
-      expect([box.width, box.height]).toEqual([picture, picture]);
+      expect([box.width, box.height]).toEqual([48, 48]);
       const el = await render();
       expect(el.getAttribute("data-size")).toBe(size);
     },

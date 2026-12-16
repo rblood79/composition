@@ -12,6 +12,7 @@ import type {
   WriteValue,
 } from "../document/types";
 import { descendantPatchOf } from "../document/types";
+import { boundLabelOrigin } from "../document/originFork";
 import {
   catalogCopyLibraryTexts,
   catalogCopyProps,
@@ -437,6 +438,15 @@ function propLayers(
     const node = reader.getEntry(target.id);
     if (node?.kind !== "node")
       throw new CatalogValidationError("NODE_REQUIRED", target.id);
+    if (key === "label") {
+      const origin = reader.definitionOfTemplateRoot(node.id);
+      if (boundLabelOrigin(reader.library, origin))
+        return defaultLayers(reader, origin, key).map((layer) =>
+          layer.source === "project-default"
+            ? { ...layer, source: "own" }
+            : layer,
+        );
+    }
     const own = node.props[key];
     // (An owned copy of an origin position · an unlocked origin's copy node leaves its library texts
     // unwritten: they are its template's value, in the site's language — not the user's — and what

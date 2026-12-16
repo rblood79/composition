@@ -26,7 +26,7 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 
 const OWNER = "project:node:message" as NodeId;
 
-async function open() {
+async function open(type = "IllustratedMessage") {
   const library = await buildCodeCatalogLibrary();
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
@@ -50,10 +50,7 @@ async function open() {
         {
           kind: "node",
           id: OWNER,
-          definitionId: catalogPaletteDefinitionId(
-            library,
-            "IllustratedMessage",
-          ),
+          definitionId: catalogPaletteDefinitionId(library, type),
           children: [],
           props: {},
           visual: {},
@@ -68,7 +65,9 @@ async function open() {
   const root = workspace.root;
   const read = () => {
     const record = [...root.canvasInputs.values()].find(
-      (item) => root.typeOf(item) === "Illustration",
+      (item) =>
+        root.typeOf(item) === "Illustration" ||
+        (root.typeOf(item) === "Icon" && item.props.slot === "illustration"),
     )!;
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(renderCatalogDom(root, record.id));
@@ -83,14 +82,17 @@ async function open() {
 }
 
 describe("Illustration stroke width", () => {
-  it("draws a 1 line by default in the Canvas glyph and the DOM svg", async () => {
-    const { workspace, read } = await open();
-    try {
-      expect(read()).toMatchObject({ canvas: 1, dom: "1" });
-    } finally {
-      workspace.dispose();
-    }
-  });
+  it.each(["IllustratedMessage", "SelectBoxGroup"])(
+    "%s draws a 1 line in the Canvas glyph and DOM svg",
+    async (type) => {
+      const { workspace, read } = await open(type);
+      try {
+        expect(read()).toMatchObject({ canvas: 1, dom: "1" });
+      } finally {
+        workspace.dispose();
+      }
+    },
+  );
 
   it("an authored strokeWidth wins in both", async () => {
     const { workspace, read } = await open();
