@@ -1,0 +1,1 @@
+function e(e){return typeof e==`object`&&!!e&&!Array.isArray(e)}function t(e){return typeof e==`number`&&Number.isFinite(e)}function n(e){return typeof e==`string`&&e.length>0}export{n,e as r,t};

@@ -1,0 +1,1 @@
+function e(e,t){return e.length===0?0:e[Math.min(e.length-1,Math.floor(e.length*t))]}export{e as t};

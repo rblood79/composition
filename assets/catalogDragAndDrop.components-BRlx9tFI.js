@@ -1,1 +1,0 @@
-export{n as catalogDragAndDropOptions,t as default}from"./catalogDragAndDrop.components-5UNo5hX2.js";

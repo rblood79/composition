@@ -1,0 +1,1 @@
+var e=e=>e===`object`||e===`array`,t=e=>e.slice(5).split(`.`)[0]??``;export{t as n,e as t};

@@ -1,0 +1,1 @@
+function e(e){return new Promise((t,n)=>{e.onsuccess=()=>t(e.result),e.onerror=()=>n(e.error)})}export{e as t};

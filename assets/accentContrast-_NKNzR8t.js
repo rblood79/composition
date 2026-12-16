@@ -1,1 +1,0 @@
-function e(e){let t=/^#([0-9a-f]{6})$/i.exec(e.trim());if(!t)return NaN;let n=parseInt(t[1],16),r=e=>{let t=e/255;return t<=.04045?t/12.92:((t+.055)/1.055)**2.4};return .2126*r(n>>16&255)+.7152*r(n>>8&255)+.0722*r(n&255)}function t(t,n){let r=e(t),i=e(n);return(Math.max(r,i)+.05)/(Math.min(r,i)+.05)}export{e as n,t};
