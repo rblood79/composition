@@ -6,7 +6,7 @@ import {
 } from "../catalog/catalogChromeSpatial";
 import { intersectBoxes, type BoundingBox } from "../selection/types";
 import { SkiaDisposable } from "./disposable";
-import { HATCH_ALPHA, drawDiagonalHatch } from "./hatchPattern";
+import { drawSlotHatch } from "./slotHatch";
 import { acquireScopedPaint } from "./paints";
 import { getSemanticOverlayColor } from "./semanticOverlayColors";
 import { acquireOverlayFont, measureGlyphRunWidth } from "./selectionRenderer";
@@ -32,16 +32,7 @@ export function renderSlotHatchPattern(
       bounds.y + bounds.height,
     );
 
-    if (showHatch) {
-      // 사선 패턴은 padding·gap hover · overflow 와 한 정본 (`hatchPattern.ts`) — 색 (role) 만 여기서.
-      drawDiagonalHatch(
-        ck,
-        canvas,
-        bounds,
-        getSemanticOverlayColor(ck, role, HATCH_ALPHA),
-        zoom,
-      );
-    }
+    if (showHatch) drawSlotHatch(ck, canvas, bounds, zoom, role);
 
     const borderPaint = acquireScopedPaint(scope, ck);
     borderPaint.setAntiAlias(true);

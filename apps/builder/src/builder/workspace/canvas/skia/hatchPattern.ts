@@ -22,6 +22,13 @@ export const HATCH_ALPHA = 0.35;
 /** 큰 영역의 GPU 상한 — 넘으면 간격을 늘려 줄 수를 고정한다 */
 export const HATCH_MAX_LINES = 400;
 
+export function hatchStep(rect: BoundingBox, zoom: number): number {
+  return Math.max(
+    HATCH_SPACING_PX / zoom,
+    (rect.width + rect.height) / HATCH_MAX_LINES,
+  );
+}
+
 /**
  * `rect` (scene 좌표) 안에 우하향 (\) 45° 사선을 채운다. clip 은 rect ∩ 현재 clip — 호출부가
  * 더 좁은 clip (가시 영역 · Difference) 을 먼저 걸어도 된다. 색은 `Float32Array` Color4f (alpha 포함).
@@ -47,10 +54,7 @@ export function drawDiagonalHatch(
     paint.setStyle(ck.PaintStyle.Stroke);
     paint.setStrokeWidth(HATCH_STROKE_PX / zoom);
     paint.setColor(color);
-    const spacing = HATCH_SPACING_PX / zoom;
-    const span = rect.width + rect.height;
-    const step =
-      span / spacing > HATCH_MAX_LINES ? span / HATCH_MAX_LINES : spacing;
+    const step = hatchStep(rect, zoom);
     const path = scope.track(
       buildPath(ck, (sink) => {
         for (let d = -rect.height; d < rect.width; d += step) {
