@@ -1,6 +1,6 @@
 # ADR-348 breakdown — 디자인 시스템 한 벌 검증기의 보정 규칙을 원천으로
 
-> 본문: [ADR-348](../348-design-system-validator-rules-to-source.md). 경로는 따로 적지 않으면 `packages/shared/src/catalog/` 아래, `rendering/`은 `packages/rendering/` 아래다.
+> 본문: [ADR-348](../completed/348-design-system-validator-rules-to-source.md). 경로는 따로 적지 않으면 `packages/shared/src/catalog/` 아래, `rendering/`은 `packages/rendering/` 아래다.
 
 ## 1. 범위
 
@@ -324,7 +324,7 @@ LinkButton은 Button을 spread한 것이다 (`componentRulesTable.ts:17652`). �
 - **병렬 세션 주의**: 같은 checkout의 다른 세션이 Card rule (`rule/card.ts` · `componentRulesTable.ts` Card 구간 · `Card.css` · Card 테스트)을 고치는 중이다. 이 기록의 커밋은 그 파일을 싣지 않았고, shadcn 바이트 게이트는 shadcn Card (자기 9장 중 하나)가 기본 Card rule을 복사해 그 변경에 반응한다 — 그 세션이 Card를 커밋할 때 `pnpm update:shadcn-sheets`로 fixture를 함께 갱신해야 한다 (게이트가 의도대로 반응).
 - **live (Phase 3과 함께 `evaluator` 독립 확인, 2026-12-16 — 아래 Phase 3 기록)**: Accordion S · M · L · XL을 놓고 제목 글자 크기를 Canvas · DOM에서 비교 — 14 · 16 · 18 · **20** px가 양쪽에서 같다 (XL 루트 20 · 제목 20). 크기 전환 XL → L → XL · 새로고침 뒤에도 Canvas record 20/20, Publish DOM `data-size=XL` 20px. 사용자 결정 1은 V7 거절 (Phase 3).
 
-### Phase 3 — 구현 완료 (2026-12-16 · 커밋 · G4 대기)
+### Phase 3 — 닫힘 (2026-12-16 · `f916d6067c`)
 
 - **정의** (`packages/shared/src/catalog/rule/ruleCopies.ts`): `ruleCopyPaths(type)`가 type · 부품 선택자 · 경로 · 원천 이름을 한 곳에 둔다. A = Checkbox · Radio · Switch의 `partStateStyles[<root>].color` · `[<indicator>].background` · `.borderColor`, B · C · D = Button · LinkButton의 `structure.stateStyles` 아래 `--catalog-button-border-width` · `borderRadius.fieldButton` · `borderWidth.fieldButton` · `paddingTop` · `paddingBottom`. `stripRuleCopies`(저작형 — 경로를 따라 새 객체 · 나머지는 공유 · 사본이 전부였던 부품 · 트리는 제거)와 `deriveRuleCopies`(실행형)가 짝이다.
 - **파생 순서와 키 위치**: C(모서리 · 두께, `containerVariants["field-button"]`의 `border-radius` · `border-width` — 단위 없는 숫자는 `px`) → B(`borderWidth`에서 `forcedColors` 제외, `forcedColorAdjust` 앞) → D(`outlineColor` 뒤, 모든 크기가 `isCenteredControlSize`일 때만) → A(루트 부품 `color`는 맨 앞, indicator는 `borderColor` · `background`가 맨 앞). 소스에서는 `borderWidth` 정의를 `stateStyles` 둘째 자리로 옮겨 키 순서를 보존했다. 호출 자리: 기본 표 끝 (`defineRuleLengthForms` 뒤, `deriveTableCopies`) · `hydrate.ts` (`stateControlPadding` 뒤 — D가 상태 · 명시 padding을 본다).
@@ -338,4 +338,10 @@ LinkButton은 Button을 spread한 것이다 (`componentRulesTable.ts:17652`). �
 - **live (2026-12-16 — `evaluator` 독립 확인, headed Playwright: chrome-devtools-mcp 가 붙지 못해 대안으로)**: 기본 한 벌 · 새 프로젝트 · 팔레트 삽입 명령 · Properties와 같은 `setFields`. Canvas는 Skia 픽셀, Preview는 Builder 「Preview」 창 (1920 폭), 같은 상태의 두 화면을 잘라 pixelmatch(0.1)로 비교하고 픽셀 · computed · record 값을 대조. ① **Button**: S · M · L · XL의 높이 24 · 32 · 40 · 48이 fill · outline 같고 두 화면 같다 · 위아래 padding은 outline이 fill보다 정확히 2 작다 (M 7 / 5, L 10 / 8, XL 13 / 11, S 4 / 2) · 두 화면의 값 같음 · 글자 위치는 한 화면 안에서 같고 (Canvas ↔ DOM ±1px는 래스터 차이) · disabled 크기 같음 · hover · pressed 크기 불변 (S2 press scale transform만). ② **필드 안 버튼** (NumberField 증감 · ComboBox · Select trigger): 모서리 4 · 5 · 8 · 9px · 테두리 0px · 크기 Canvas = DOM, Select 왼쪽 모서리의 행별 첫 칠 위치 같음. ③ **Checkbox · Radio · Switch**: unselected · selected · disabled · invalid (Checkbox · Radio) · emphasized 상태의 indicator 칠 · 테두리 · 라벨 색이 두 화면에서 같다 (Checkbox · Radio 샘플 차이 0, Switch 2 ~ 7은 thumb antialias) · focus-visible 링 `2px --focus-ring`. ④ 콘솔: Builder 오류 0, Publish `favicon.ico` 404 한 건 (무관). 증거 `.agent/runs/adr348-live/artifacts/` (로컬 전용). 하지 않은 것: **Switch invalid** (S2에는 없는데 binding states에 있음), **HEAD 서버와의 직접 대조** (diff 와 값으로 판단), 첫 탐색 프로젝트는 브라우저를 닫을 때 같이 버려져 삭제 명령으로 지우지 못함 (남은 데이터 없음). 범위 밖 관찰: 같은 page 줄의 Checkbox 7개 세로 위치가 Canvas 838 · DOM 835 (3px), Switch 끔 2개는 DOM이 1px 아래 — 칠이 아닌 배치이고 이번 변경 경로 (칠 · 테두리 · padding 파생) 밖으로 보이나 HEAD 대조는 하지 않았다.
 - **G4**: `pnpm gate:perf-ratchet`은 푸시 대상 sha를 전용 worktree에서 재므로 미커밋 변경 (19개 경로)이 있으면 시작하지 않는다 (이 세션의 실행: `git checkout --detach` 단계에서 중단, exit 2 — 측정 값 없음). 기본 한 벌의 읽기 경로에는 새 getter · 비용이 없고 (파생은 모듈 로드 시 한 번 — 기본 표 type 5개) 교체 한 벌의 하이드레이트에 같은 파생이 한 번 붙는다. 커밋 뒤 `PERF_RATCHET=1 git push`에서 판정한다.
 - **병렬 세션**: Card를 고치던 세션이 `db7628bc49`로 커밋했고, 이 세션이 5fe60f0f29에 `git apply --cached --unidiff-zero`로 stage한 `componentRulesTable.ts`의 `contrastFace` 9곳과 Accordion XL `fontSize`가 그 병합 뒤 엉뚱한 줄 (중첩 객체 · 주석 사이)로 옮겨진 채 HEAD에 있었다 (타입 검사 통과). `7951e0572d`로 복구했다.
-- **남은 것**: G4 (push 시점) · Switch invalid 한 건 · Implemented 승격 (본문 `### Live Exercise` 절이 필요 — 위 live 기록을 옮김). `.claude/skills/design-system/`의 안내 (사본 키 · 크기 키 생략 · 라벨 대비)는 에이전트 쓰기 금지 경로라 사용자가 직접 갱신해야 한다.
+
+### 종결 검증 (2026-12-16)
+
+- 독립 평가자가 Chrome에서 기본 밝은 테마와 DPR 1로 새 프로젝트에 M Switch를 넣고 켜짐과 꺼짐 각각에서 `isInvalid` 생략과 `true`를 비교했다. Preview의 라벨에 `data-invalid`, 입력에 `aria-invalid="true"`가 반영됐다. Switch는 invalid 전용 칠이 없어 두 화면 모두 꺼짐은 흰 바탕과 #292929 테두리, 켜짐은 #292929 바탕과 투명 테두리였다. 라벨은 #292929로 유지됐고 대조군 Checkbox는 #d73220으로 바뀌었다. 꺼진 Switch가 DOM에서 1px 아래에 보이는 차이는 일반 상태에서도 같았다. thumb 가장자리의 안티앨리어싱 차이가 있어 픽셀 전체 일치를 주장하지 않는다.
+- 기본 한 벌로 만든 새 프로젝트를 production 하니스에서 다시 열어 탐색 시작부터 `composition:builder.boot.workspace`까지 측정했다. Headless Chrome에서 매번 새 context를 사용했다. CPU 1×에서 260·257·255ms, 4× 감속에서 812·811·814ms로 6회 모두 3초 미만이었다. 오류는 없었다. 브라우저 캐시를 비운 첫 방문 시간은 측정하지 않았다.
+- G4의 새 실패는 0건이다. `f916d6067c`와 변경 전 `db7628bc49`에서 각각 15개 시나리오를 실행하고 초과 항목을 재측정했다. 두 커밋 모두 `boxModel.ts#length` 5건과 `warmCandidatesScanned` 1건이 같은 값으로 차단됐다. 전체 성능 게이트는 여전히 실패한다. 사용자 승인으로 해당 푸시에서만 생략했고 기준선은 유지했다.
+- 로컬 근거는 `.agent/runs/` 아래 `adr348-switch/artifacts/run1/`, `adr348-push/{origin,push}.log`, `20261216-135721-adr-348-g4-switch/artifacts/`에 있다. 배포용 하니스 빌드 시 작업 트리는 깨끗했다.

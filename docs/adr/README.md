@@ -1102,12 +1102,9 @@
 
 ## 지금 열려 있는 것
 
+2026-12-16 기준으로 열린 ADR은 5건이다. 완료 표 365건과 별도 보관한 254·255·910·911·921을 합쳐 전체 375건이다.
+
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
-
-#### [348](348-design-system-validator-rules-to-source.md) — 디자인 시스템 한 벌 검증기의 보정 규칙을 원천으로 — 글자 대비 면 · 크기 키 생략 · 파생 사본
-
-- **상태**: Accepted 2026-12-16 (사용자 `/execute-adr 348` — Phase 0 · 1 · 2 닫힘, Phase 3 구현 완료 (G4 대기): shadcn 바이트 게이트 · 글자 대비 면 · 크기 키 생략 · 파생 사본). 제안은 `/create-adr` (ADR-345 Altitude 지적 항목 2 · 3 · 4). [리뷰 2회 수리 반영](reviews/348.md). 선행 ADR-345 Implemented (의존 방향 345 → 348).
-- **규모**: rule 대비 면 선언 (12 type · V6 잠금) · 기본 크기 상속 후 상대 길이 변환 · 저작형에서 제외한 사본 4종을 실행형 표에서 파생 (두 내장 세트의 공통 6장 변경 후 바이트 고정). D3만 변경. Phase 0 ~ 3, G0 ~ G4. 사용자 결정 3. [breakdown](design/348-design-system-validator-rules-to-source-breakdown.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 하나의 소스로 세 배포 형태 — platform 어댑터 · 빌드 대상 (웹 · Chrome 확장 · Electron)
 
@@ -1150,7 +1147,7 @@
 
 > **참고**: ADR-029에 동일 번호의 [Text Edit Overlay UX 개선](completed/029-text-edit-overlay-improvements.md) 문서가 존재하며, ADR-027의 후속 개선으로 Phase 1-2 모두 구현 완료 (Accepted).
 
-### 권장 착수 순서 — 2026-12-15 갱신
+### 권장 착수 순서 — 2026-12-16 갱신
 
 > **완료 이력** (execute-adr): 915(2026-07-16) → 151(07-17) → 148(07-17) → 149(07-19) → 150-A1(07-19, 이후 07-20 철회) → 154(07-19) → 153(07-27~~28, P4 는 G4 미달 미도입 종결) → 이후 155~~193 순차 종결 → 117(2026-08-28, Phase 0~~4 / G0~~G5 종결) → 195(2026-08-27) → 196(2026-08-28, Phase 0~~4 / G0~~G4 종결) → 206(09-07) → 194(09-08) → 209·210(09-10) → 211·215(09-11) → 212·213·216·217(09-12) → 218(09-13) → 214·219(09-14) → 202(09-16) → 013(09-17, Phase 0~~3 / G0~~G3 종결) → 221(09-17, Phase 0~~4) → 201(09-17, worktree 3 병렬 Phase 0~~4 / G0~~G5 종결 + 후속 2 같은 날) → 222(09-17, Phase 0~~3 / G0~~G5 종결 같은 날) → 223(09-18, Phase 0~~3 / G0~~G5 종결 같은 날) → 225(09-19, Phase 0~~4 / G0~~G6 종결 같은 날) → 224(09-19, G5 소유자 확인으로 종결) → 226(09-19, Phase 0~~3 / G0~~G4 종결 같은 날 + ADR-221 잔존 gesture session 결함 수리) → 228(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 3 수리: chartType canonical diff · scene origin props · ref resolve O(n²); codex round 3 같은 날 — Button 안 Button · origin 재정렬 보존 · parity 56 pair Skia 픽셀 · scene.build 계측) → 229(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 9 + 사용자 지적 3 수리).
 >
@@ -1162,14 +1159,13 @@
 |  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                 | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
 |  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
 |  5   | [346](346-one-source-three-targets-platform-adapter.md)                                        | Accepted 2026-12-15 · 설계 Round 2 pending 0 · 문서 스키마·저장 형식 변경 0               | 선행 235 Implemented · 결정 1 · 8 확정 (appId 도메인만 Phase 3 전) · 남은 결정 6 · Phase 0 조사 7항목 · 다른 열린 ADR과 선후 없음                                                                                                        |
-|  6   | [348](348-design-system-validator-rules-to-source.md)                                          | Accepted 2026-12-16 · Phase 0 ~ 2 닫힘 · Phase 3 구현 완료 (G4 대기) · D3만 변경          | [리뷰](reviews/348.md) pending 0 · 선행 345 Implemented · 사용자 결정 2 · 3 중 3 은 권장안 적용 · 다른 열린 ADR과 선후 없음                                                                                                              |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                        | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
 
 ---
 
-## 완료 ADR (363)
+## 완료 ADR (365)
 
 > 상세는 각 본문이 정본이다. 구 README 의 **비고** 열 서술 (최장 셀 14KB — ADR-912 행이 표
 > 전체를 그 폭으로 채워 3.2MB 를 만들었다) 은
@@ -1536,6 +1532,7 @@
 | [340](completed/340-app-frame-preset-header-content-area-mobile-nav.md) | App frame preset 완성 — 헤더 원본 · 콘텐츠 카드 배치 넷 · mobile 내비게이션 · 랜드마크 이동 | Implemented | 2026-12-11 |
 | [344](completed/344-theme-accent-tone-contrast.md) | 새 프로젝트의 Accent 원색과 Tone별 역할 대비 — `colorModel: "adaptive-v1"` 프리셋 필드 (새 프로젝트만 · 기존 테마 유지) · 원색 보존 · 역할별 명도 보정 · 흑백 채움 전경 `on-accent-fill` · 승인 10색 · 달력 선택 칸은 버튼 계열 역할 | Implemented | 2026-12-13 |
 | [345](completed/345-design-system-set-d3-values-and-shape.md) | 디자인 시스템 한 벌 — D3 의 값 · 모양을 기본 (S2) 외 여러 벌로 (토큰 표 + type 단위 rule · 데이터 한 형식) · 테마 `designSystem` 칸 · 내장 shadcn/ui · 프로젝트에 저장 (contract 105) · Themes 패널 · 에이전트 명령 | Implemented | 2026-12-15 |
+| [348](completed/348-design-system-validator-rules-to-source.md) | 디자인 시스템 검증 규칙을 원천으로 옮김 — 라벨 대비, 기본 크기 상속, 버튼과 토글의 사본 파생 | Implemented | 2026-12-16 |
 | [347](completed/347-reference-key-uniqueness-limit-unit-compatibility.md) | 참조 대상 key 의 고유성과 한계 비교의 단위 호환 — 같은 key 의 대상 행이 둘 이상이면 어느 방향에서도 한 행에 귀속하지 않고 「모호」 (참조 칸 · 보기 경로 · 규칙 값 · 집계 · 관련 목록 · 참조하는 행 수 · 한계) · 한계는 값과 같은 단위로만 비교 (다르면 「확인 불가」 · 고정 단위끼리는 저장 거절) · 피커 선언 key 기본 · 진단 안내 · Code 보기 | Implemented | 2026-12-16 |
 | [341](completed/341-data-field-semantics-title-choice-format.md) | 데이터 필드 의미 정의 — 선택지 · 숫자 형식 · 단위 · 기본 집계 · 역할 · 표시 범위 · 표의 제목 필드를 데이터에 한 번 정하고 읽는 함수 한 모듈 (`collections/fieldMeaning.ts`) 로 Table · 목록 · Chart · 필터 · 상세 페이지 · 편집 칸 · Code 보기 · AI 도구가 같은 답 (보이는 자리만 · 선언 없는 표는 그대로) | Implemented | 2026-12-13 |
 | [343](completed/343-relation-read-reverse-list-period-rollup-limit.md) | 관계 읽기 — 관련 항목 목록 · 기간 있는 관계 · 관련 행 집계 · 한계 표시 — 보기 조건 값 `!params` · `!row` · 역방향 관련 목록 · 기간과 「현재 유효만」 · 집계 필드 · 한계 등급 (Meter · ProgressBar) · 「참고」 표지 · Code 보기 · API key 묶음 요청 | Implemented | 2026-12-14 |

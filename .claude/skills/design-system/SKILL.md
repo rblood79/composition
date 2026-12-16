@@ -28,7 +28,9 @@ description: 디자인 시스템 한 벌 (ADR-345 — 값 · 모양을 가진 �
 
 - **저장소의 행간은 S2 것이다** — `text-sm` 행간은 Tailwind 20 이 아니라 18 (`{typography.text-sm--line-height}`). 컨트롤 안 세로 여백은 숫자로 적지 말고 `paddingY: "center"` (크기의 높이 토큰과 그 크기의 행간으로 한 벌이 계산) 로 둔다. 숫자를 적으면 Canvas 상자와 DOM `min-height` 가 갈린다 (TextField 61 대 63).
 - **크기 값이 rule 상수에도 있다** — Switch 의 track · thumb 는 `sizes.*.indicator` (Canvas) 와 `composition.rootSelectors` 의 상수 (Preview · Publish) 둘이다. 한쪽만 고치면 한 consumer 만 바뀐다. 모양을 고치면 두 곳을 같이 쓴다 (`shadcn/rules.ts` Switch).
-- **Button 이 padding 을 길이로 쓰면** 기본 rule 의 `structure.stateStyles.paddingTop · paddingBottom` (중앙 맞춤 식) 이 크기 블록을 덮는다 — 식을 한 벌의 글자 단계로 다시 쓰거나 (shadcn) 두 키를 지운다 (sample).
+- **사본 키를 저장하지 않는다 (ADR-348)** — `derive`가 사본을 뺀다. Checkbox · Radio · Switch의 라벨과 표시기 칠은 모든 variant의 paint에 같은 값으로 적는다. Button · LinkButton의 테두리 변수, 필드 버튼 모서리와 두께, 중앙 정렬용 `paddingTop` · `paddingBottom`은 실행형 표가 만든다. V7이 알려 준 사본 키는 지우고 원천을 고친다. 크기 중 하나라도 명시적 여백을 쓰면 중앙 정렬 식은 생기지 않는다.
+- **크기 키 생략** — 빠진 값은 기본 크기 (`defaultSize ?? "M"`)에서 가져온다. 명시한 0은 유지된다. 상대 길이의 기준 키가 자기 크기와 기본 크기에 모두 없으면 V10이다.
+- **라벨 대비** — Checkbox · Radio · Switch · StatusLight는 컨테이너 바탕에 대해 라벨 색을 검사한다. 활성 라벨은 `{color.*}` 토큰을 쓰고 대비 4.5 이상을 확보한다 (V5). 기본 rule의 `contrastFace`는 변경할 수 없다 (V6).
 - **border 가 높이 안에 있는가** — 출처의 `h-5` 는 테두리 포함이다. 크기 블록의 `borderWidth` 를 켜면 세로 여백이 그만큼 준다 (Badge · Input).
 - 출처 단계에 없는 크기 (shadcn 의 XL 등) 는 이웃 단계에서 한 칸 옮긴 값을 쓰고 대조 게이트의 `NOT_SOURCED` 목록에 적는다 — 목록 밖 단계가 비교도 목록도 없이 남으면 게이트가 실패한다.
 

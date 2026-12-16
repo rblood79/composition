@@ -2,35 +2,35 @@
 
 ## Status
 
-Accepted — 2026-12-16
+Implemented — 2026-12-16
 
-> **Accepted 근거 (2026-12-16)**: 사용자 `/execute-adr 348` 착수 요청 + 설계 [리뷰](reviews/348.md) round 2 수리 검증 종결 (pending 0 · CRITICAL/HIGH 전부 fixed). 선행 전제는 종결 계약 1 로 확정이다.
+> **Accepted 근거 (2026-12-16)**: 사용자 `/execute-adr 348` 착수 요청 + 설계 [리뷰](../reviews/348.md) round 2 수리 검증 종결 (pending 0 · CRITICAL/HIGH 전부 fixed). 선행 전제는 종결 계약 1 로 확정이다.
 >
 > **Phase 0 닫힘 (2026-12-16)**: shadcn 생성 CSS 바이트 게이트 (`adr348ShadcnSheets.test.ts` — 기본 파일과 다른 9장 fixture + 나머지 145장은 기본 파일과 byte 동일 + 목록 고정) · 원복 RED 확인 · §2 실측은 코드 diff 0 이라 재사용 · `none` 후보의 `color` 소비처는 leaf 타입만 `none` (breakdown §2.1 · §6). 다음은 Phase 1 (사용자 결정 3 확인).
 >
-> **Phase 1 닫힘 (2026-12-16 — 사용자 확인: 결정 3 = 거절 유지)**: rule 최상위 `contrastFace` (`own` · `container` · `none`) 를 기본 표 9 type 에 선언 (`container` Checkbox · Radio · Switch · StatusLight / `none` MeterFill · ProgressBarFill · SliderFill · SliderThumb · Separator — ProgressBarTrack · Image · Skeleton 은 leaf 가 아니라 `own`) · V5 짝 모델이 선언을 읽고 `TEXTLESS_FACE_TYPES` 삭제 · V6 잠금 · 활성 글자 전경이 `{color.*}` 토큰이 아니면 V5 로 거절 · 사용자 결정 3 은 권장안 (거절 유지 — 345 Decision 6 과 같은 기준) 으로 적용. G1: 반증 셋 거절 · 원복 RED 3종 · 내장 두 한 벌 거절 0 · 라벨 짝 전수 4.5 이상. 다음은 Phase 2.
+> **Phase 1 닫힘 (2026-12-16 — 결정 3 권장안 적용)**: rule 최상위 `contrastFace` (`own` · `container` · `none`) 를 기본 표 9 type 에 선언 (`container` Checkbox · Radio · Switch · StatusLight / `none` MeterFill · ProgressBarFill · SliderFill · SliderThumb · Separator — ProgressBarTrack · Image · Skeleton 은 leaf 가 아니라 `own`) · V5 짝 모델이 선언을 읽고 `TEXTLESS_FACE_TYPES` 삭제 · V6 잠금 · 활성 글자 전경이 `{color.*}` 토큰이 아니면 V5 로 거절 · 사용자 결정 3 은 권장안 (거절 유지 — 345 Decision 6 과 같은 기준) 으로 적용. G1: 반증 셋 거절 · 원복 RED 3종 · 내장 두 한 벌 거절 0 · 라벨 짝 전수 4.5 이상. 다음은 Phase 2.
 >
 > **Phase 2 닫힘 (2026-12-16 · live: `evaluator` 독립 확인 PASS)**: `defineRuleLengthForms` 가 기본 크기 기준으로 (1) 기본 크기 식 변환 → (2) 다른 크기 식은 자기 블록 + 기본 크기 기준 키로 변환 → (3) 빠진 키를 같은 블록 객체의 getter 로 채움 (길이 참조 승계 · 중첩 `indicator` · 공유 블록 충돌은 throw). 검증기 V12 (`checkSizeOmissions` · `SIZE_LENGTH_KEYS` · 컨트롤 `paddingY` 가지) 삭제 · V10 · V11 은 채운 블록으로 판정 · 빈 `border-radius: ;` 삭제 · 생성기 쪽 V12 는 기본 크기를 건너뜀. 사용자 결정 2: Accordion XL = `text-xl` (S2 Disclosure 제목 XL = title-xl). 기본 CSS 바이트 변경 = Accordion XL `font-size` 한 줄 + 빈 `border-radius` 5장 (shadcn 의 자기 9장은 그대로). 키 하나씩 삭제 행렬 · 채우기 단위 테스트 · 원복 RED 4종 + paddingY 1종. live: Accordion XL 제목 20px 이 Canvas · DOM 에서 같음 (S · M · L · XL 비교).
 >
-> **Phase 3 구현 완료 (2026-12-16 · 커밋 대기 · G4 push 시점)**: 파생 사본 A ~ D 를 `rule/ruleCopies.ts` 한 곳에 정의하고 (type · 부품 선택자 · 경로), 표를 만드는 지점 (기본 표 끝 · `hydrate.ts` 의 `stateControlPadding` 뒤) 이 원천에서 같은 키 위치로 파생한다 — A toggle 부품 칠 ← variants paint, B `--catalog-button-border-width` ← `borderWidth` (forcedColors 제외), C fieldButton 모서리 · 두께 ← `containerVariants["field-button"]`, D padding 중앙 정렬 ← 크기 블록 (명시 padding 의 크기가 있으면 없음). 기본 표 · `shadcn/rules.ts` 의 사본 키를 지우고 `authoring.ts` 의 `derive` 는 저작형 (사본 제거) 에서 복사한다. 검증기의 `stateMirrorIssues` · `stateDerivedValueMatches` · `togglePaintSources` · Button padding 예외를 삭제하고, 저장형이 사본 키를 쓰면 V7 로 거절하며 지울 키를 안내한다 (사용자 결정 1) · toggle variant 칠이 서로 다르면 V3. 중앙 정렬 식은 `controlPaddingCss` · `isCenteredControlSize` (`controlPadding.ts`) 한 곳을 생성기와 파생이 부른다. 파생 전 · 후 기본 표 · shadcn 표 182 type 의 `JSON` 이 키 순서까지 같고 생성 CSS 바이트 게이트 (기본 · shadcn) 가 그대로 통과한다. live: `evaluator` 독립 확인 PASS (outline · fill Button 높이 · padding · 필드 안 버튼 · toggle 상태별 칠 · 라벨 색, Switch invalid 만 미확인). 남은 것: G4 (`pnpm gate:perf-ratchet` 은 커밋된 sha 만 재므로 커밋 뒤 push 에서) · Implemented 승격.
+> **Phase 3 닫힘 (2026-12-16 · `f916d6067c`)**: 파생 사본 A ~ D 를 `rule/ruleCopies.ts` 한 곳에 정의하고 (type · 부품 선택자 · 경로), 표를 만드는 지점 (기본 표 끝 · `hydrate.ts` 의 `stateControlPadding` 뒤) 이 원천에서 같은 키 위치로 파생한다 — A toggle 부품 칠 ← variants paint, B `--catalog-button-border-width` ← `borderWidth` (forcedColors 제외), C fieldButton 모서리 · 두께 ← `containerVariants["field-button"]`, D padding 중앙 정렬 ← 크기 블록 (명시 padding 의 크기가 있으면 없음). 기본 표 · `shadcn/rules.ts` 의 사본 키를 지우고 `authoring.ts` 의 `derive` 는 저작형 (사본 제거) 에서 복사한다. 검증기의 `stateMirrorIssues` · `stateDerivedValueMatches` · `togglePaintSources` · Button padding 예외를 삭제하고, 저장형이 사본 키를 쓰면 V7 로 거절하며 지울 키를 안내한다 (사용자 결정 1) · toggle variant 칠이 서로 다르면 V3. 중앙 정렬 식은 `controlPaddingCss` · `isCenteredControlSize` (`controlPadding.ts`) 한 곳을 생성기와 파생이 부른다. 파생 전 · 후 기본 표 · shadcn 표 182 type 의 `JSON` 이 키 순서까지 같고 생성 CSS 바이트 게이트 (기본 · shadcn) 가 그대로 통과한다. 독립 평가와 G4 결과는 Live Exercise에 기록했다.
 
 - 사용자 요청: `/create-adr` (2026-12-16). 이 요청 전에 `/simplify adr-345`의 Altitude 지적 4건 가운데 항목 1의 일부를 커밋했다 (`144662b278`). 남은 항목 2 · 3 · 4에 대해 선택지 「A. 항목 2·3·4를 별도 ADR(Proposed)로 설계합니다」를 제시했고, 사용자는 그 직후 `/create-adr`를 실행했다. 이 실행을 A안의 선택으로 기록한다. 세 항목을 한 ADR에 담는 것도 A안의 문구 그대로다.
 - 방향을 정한 사용자 원문: 「보류했던 Altitude 4건도 시작해」 (항목 1 일부 진행 뒤 항목 2 · 3 · 4는 설계가 먼저라고 보고) → 「권장 안은 어떻게 되지?」 → 권장 C (항목 1 일부 커밋 · 나머지는 ADR) 커밋 → `/create-adr`.
 - 사용자가 이미 답한 것 (2026-12-16, 초안 뒤 같은 대화): 「새로운 테마를 생성하더라도 없는 것은 기본테마의 것을 사용하기로 되었던것 아닌가?」 → 기본으로 돌아가는 단위는 type이라는 설명 (ADR-345 Decision 4 · `designSystem/hydrate.ts:162`) 뒤, 「교체한 type 안의 빠진 키를 기본 (S2) rule에서 이어받기」 대신 이 ADR의 2-A (빠진 크기 키 = 같은 rule의 기본 크기 값)를 유지하는 권장안을 사용자가 골랐다 (「권장으로」). ADR-345 Decision 4는 바꾸지 않는다.
-- 선행 ADR과의 관계 (ADR 분리 4 질문 — [adr-writing.md](../../.claude/rules/adr-writing.md)):
-  1. **base / 응용**: [ADR-345](completed/345-design-system-set-d3-values-and-shape.md) (Implemented 2026-12-15)가 base다. 한 벌이라는 추상, 저장형, 검증기 V1 ~ V12를 정했다. 이 ADR은 그 검증기와 생성 경로의 응용 수리다. 의존 방향은 345 → 348이다. 345는 이 ADR에 의존하지 않는다.
+- 선행 ADR과의 관계 (ADR 분리 4 질문 — [adr-writing.md](../../../.claude/rules/adr-writing.md)):
+  1. **base / 응용**: [ADR-345](345-design-system-set-d3-values-and-shape.md) (Implemented 2026-12-15)가 base다. 한 벌이라는 추상, 저장형, 검증기 V1 ~ V12를 정했다. 이 ADR은 그 검증기와 생성 경로의 응용 수리다. 의존 방향은 345 → 348이다. 345는 이 ADR에 의존하지 않는다.
   2. **schema 직교성**: 345의 저장형을 좁힌다 (파생 사본 키 삭제 — 결정 3). 대비 면 선언 하나를 rule에 더한다 (결정 1). 둘 다 345 형식의 specialization이다.
   3. **선행 전제 reverse 검증**: 345 Decision 5 「생략한 속성은 두 소비자의 최종값이 같아야 한다. 출력할 수 없는 차이는 입력 단계에서 거절한다」와 Decision 6 「대비는 모든 색 모델의 최종 팔레트로 판정한다」를 그대로 이어받는다. 이 ADR은 그 계약을 지키는 수단만 바꾼다. 거절 목록 대신 한 곳의 해석 (표를 만드는 지점)으로 지키고, 대비 판정에서 빠지는 type이 없게 한다. 전제를 뒤집지 않는다.
   4. 판독에 전제 검증을 미루지 않는다. 위 세 답은 아래 실측을 근거로 한다.
 - SSOT 경계: D3 안의 변경이다. 결정 지점 3에 해당하지 않는다 (아래 Context §도메인).
-- 조사 (2026-12-16, HEAD `144662b278`): 코드 읽기와 스크래치 vitest · tsx probe 4건이다. 저장소 파일은 고치지 않았다. 판정 근거는 생성 CSS 텍스트와 Canvas resolver 반환값이다. 브라우저 렌더 확인은 없다. 결론과 명령은 [breakdown §2](design/348-design-system-validator-rules-to-source-breakdown.md#2-실측-2026-12-16).
-- 설계 리뷰 [round 1](reviews/348.md) (codex, 2026-12-16 — 승인 보류, HIGH 6) 반영. 여섯 건 모두 실행자가 코드로 다시 확인했다.
+- 조사 (2026-12-16, HEAD `144662b278`): 코드 읽기와 스크래치 vitest · tsx probe 4건이다. 저장소 파일은 고치지 않았다. 판정 근거는 생성 CSS 텍스트와 Canvas resolver 반환값이다. 브라우저 렌더 확인은 없다. 결론과 명령은 [breakdown §2](../design/348-design-system-validator-rules-to-source-breakdown.md#2-실측-2026-12-16).
+- 설계 리뷰 [round 1](../reviews/348.md) (codex, 2026-12-16 — 승인 보류, HIGH 6) 반영. 여섯 건 모두 실행자가 코드로 다시 확인했다.
 
   > h1 토큰 밖 라벨 색 (`transparent` · 이름 색)이 V5를 우회 → 결정 1에 「활성 글자 전경은 `{color.*}` 토큰만」 계약을 더함. h2 크기 블록 spread가 길이 식 (`LENGTH_REFS` WeakMap · getter)을 잃음 · h4 크기 블록을 직접 읽는 소비자가 약 20 파일 (StatusLight DOM · Canvas 폭 계산 포함) → 2-A를 「reader 함수」에서 「표를 만드는 지점에서 한 번 채우기」로 바꿈 (기본 표 `componentRulesTable.ts:17808` · 교체 rule `hydrate.ts:159` — 길이 식을 정의하는 같은 자리, 같은 객체에 getter · 길이 참조 승계). h3 V10 · V11을 채운 뒤의 크기 블록으로 판정. h5 공통 생성기 변경은 두 내장 한 벌에 같은 6장 diff → G2에서 둘 다 같은 diff를 검증하고 G3 기준으로 고정. h6 fieldButton 사본 C를 지우면 Canvas `boxAt`이 기본 테두리 1px로 덮음 → 3-A의 파생을 CSS 입력이 아니라 표를 만드는 같은 지점으로 옮겨 CSS와 Canvas가 같은 파생 트리를 읽게 함. 수리 검증은 round 2.
 
-- [Round 2](reviews/348.md) 수리 반영 (2026-12-16).
+- [Round 2](../reviews/348.md) 수리 반영 (2026-12-16).
 
-  > h1은 상대 길이의 기준 키를 변환 전에 조회하고 상속 식의 참조를 변환 후 연결하도록 수정했다. h2는 저작 도우미와 V7이 같은 사본 경로를 사용하도록 수정했다. [breakdown §2.6](design/348-design-system-validator-rules-to-source-breakdown.md)과 G2 · G3에 판정 입력을 적었다. 구현과 정책 결정 3건은 남아 있다.
+  > h1은 상대 길이의 기준 키를 변환 전에 조회하고 상속 식의 참조를 변환 후 연결하도록 수정했다. h2는 저작 도우미와 V7이 같은 사본 경로를 사용하도록 수정했다. [breakdown §2.6](../design/348-design-system-validator-rules-to-source-breakdown.md)과 G2 · G3에 판정 입력을 적었다. 구현과 정책 결정 3건은 남아 있다.
 
 ## Context
 
@@ -275,15 +275,15 @@ Accepted — 2026-12-16
 - **두 소비자가 `ruleSizeAt` reader 하나로 읽는 안 (초안의 2-A — 리뷰 round 1에서 바꿈)**: spread 병합이 길이 참조 · getter를 잃고 (h2), 크기 블록을 직접 읽는 약 20 파일 (h4)을 모두 옮겨야 한다. 표 단계 채우기는 객체를 그대로 두어 두 문제가 생기지 않는다.
 - **사본을 생성 CSS 입력에서만 만드는 안 (초안의 3-A — 리뷰 round 1에서 바꿈)**: Canvas `boxAt`이 원천 트리를 따로 평가해 기본 테두리로 덮는다 (h6).
 
-> 구현 상세: [348-design-system-validator-rules-to-source-breakdown.md](design/348-design-system-validator-rules-to-source-breakdown.md)
+> 구현 상세: [348-design-system-validator-rules-to-source-breakdown.md](../design/348-design-system-validator-rules-to-source-breakdown.md)
 
-### 사용자 결정 3건 (`/execute-adr`가 해당 Phase에서 묻는다 — 권장안 병기)
+### 결정 3건과 적용 결과
 
-| #   | 결정                                                               | 권장                                                                                                                                    | Phase |
-| --- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | :---: |
-| 1   | 사본 키 (A ~ D)를 가진 저장된 한 벌 (프로젝트 · 라이브러리)의 처리 | V7로 거절하고 문구가 지울 키를 알려 준다 (마이그레이션 코드 없음 — 개발 단계 결정과 같은 방향)                                          |   3   |
-| 2   | 기본 표 Accordion XL `fontSize` 누락 — 의도인가                    | 결함으로 본다. 2-A 적용으로 Canvas가 DOM과 같은 `text-sm`을 읽는다. L (`text-lg`)보다 작아지므로 XL 값을 S2 표에서 따로 확인할지 묻는다 |   2   |
-| 3   | 라벨 대비 미달인 저장된 사용자 한 벌                               | V5와 같이 거절 (경고로 낮추지 않는다 — 345 Decision 6과 같은 기준)                                                                      |   1   |
+| #   | 결정                          | 적용 결과                                   | Phase |
+| --- | ----------------------------- | ------------------------------------------- | :---: |
+| 1   | 저장된 사본 키 A ~ D          | V7로 거절하고 제거할 키와 원천을 안내한다.  |   3   |
+| 2   | Accordion XL 글자 크기        | S2 제목 단계를 확인해 `text-xl`을 명시했다. |   2   |
+| 3   | 저장된 한 벌의 라벨 대비 미달 | 기존 V5 거절 기준을 적용했다.               |   1   |
 
 ## Risks
 
@@ -303,7 +303,7 @@ Accepted — 2026-12-16
 
 ## Gates
 
-집행 수단: vitest를 명령으로 실행한다 (`pnpm -F @composition/shared exec vitest run …`). 게이트 묶음은 `pnpm codex:design-system`이고, `pnpm run codex:preflight`에 연결돼 있다. 측정 조건 (대상 · 불리한 경우 · 대조군 · oracle 독립성)은 [breakdown §5](design/348-design-system-validator-rules-to-source-breakdown.md#5-게이트의-측정-조건)에 있다.
+집행 수단: vitest를 명령으로 실행한다 (`pnpm -F @composition/shared exec vitest run …`). 게이트 묶음은 `pnpm codex:design-system`이고, `pnpm run codex:preflight`에 연결돼 있다. 측정 조건 (대상 · 불리한 경우 · 대조군 · oracle 독립성)은 [breakdown §5](../design/348-design-system-validator-rules-to-source-breakdown.md#5-게이트의-측정-조건)에 있다.
 
 | Gate | 시점     | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 실패 시 대안                                                     |
 | ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -315,7 +315,11 @@ Accepted — 2026-12-16
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+- Builder와 Preview에서 Accordion 제목은 S·M·L·XL 순으로 14·16·18·20px였다. XL → L → XL 전환과 새로고침 뒤에도 XL은 20px였다.
+- Button의 fill과 outline은 양쪽에서 높이가 24·32·40·48px였고 outline의 위아래 여백은 각각 2px 작았다. NumberField·ComboBox·Select의 필드 버튼은 테두리 0px와 크기별 반경이 일치했다. Checkbox·Radio·Switch의 선택 및 비활성 상태에서 라벨과 표시기 색을 비교했다.
+- 독립 평가자가 Chrome에서 기본 밝은 테마와 DPR 1로 새 프로젝트에 M Switch를 넣고 켜짐과 꺼짐 각각에서 `isInvalid` 생략과 `true`를 비교했다. Preview의 라벨에 `data-invalid`, 입력에 `aria-invalid="true"`가 반영됐다. Switch는 invalid 전용 칠이 없어 두 화면 모두 꺼짐은 흰 바탕과 #292929 테두리, 켜짐은 #292929 바탕과 투명 테두리였다. 라벨은 #292929로 유지됐고 대조군 Checkbox는 #d73220으로 바뀌었다. 꺼진 Switch가 DOM에서 1px 아래에 보이는 차이는 일반 상태에서도 같았다. thumb 가장자리의 안티앨리어싱 차이가 있어 픽셀 전체 일치를 주장하지 않는다.
+- 기본 한 벌로 만든 새 프로젝트를 production 하니스에서 다시 열어 탐색 시작부터 `composition:builder.boot.workspace`까지 측정했다. Headless Chrome에서 매번 새 context를 사용했다. CPU 1×에서 260·257·255ms, 4× 감속에서 812·811·814ms로 6회 모두 3초 미만이었다. 오류는 없었다. 브라우저 캐시를 비운 첫 방문 시간은 측정하지 않았다.
+- G4의 새 실패는 0건이다. `f916d6067c`와 변경 전 `db7628bc49`에서 각각 15개 시나리오를 실행하고 초과 항목을 재측정했다. 두 커밋 모두 `boxModel.ts#length` 5건과 `warmCandidatesScanned` 1건이 같은 값으로 차단됐다. 전체 성능 게이트는 여전히 실패한다. 사용자 승인으로 해당 푸시에서만 생략했고 기준선은 유지했다.
 
 ## Consequences
 
@@ -330,5 +334,5 @@ Accepted — 2026-12-16
 ### Negative
 
 - 저장형이 좁아진다. 사본 키를 가진 저장된 한 벌은 다시 만들어야 한다 (사용자 결정 1).
-- rule에 대비 면 선언 하나가 더해진다 (기본 표 12 type).
+- rule에 대비 면 선언 하나가 더해진다 (기본 표 9 type 명시, 나머지는 `own`).
 - 실행형 표를 조립할 때 CSS 키 순서를 보존해야 한다. 저작 도우미와 검증기도 동일한 사본 경로 정의를 따라야 한다.
