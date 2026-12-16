@@ -14,7 +14,6 @@ import {
 import "./EditingSemanticsImpactDialog.css";
 
 export function EditingSemanticsImpactDialogHost() {
-  const { t } = useI18n();
   const [request, setRequest] =
     useState<EditingSemanticsConfirmationRequest | null>(null);
 
@@ -22,8 +21,17 @@ export function EditingSemanticsImpactDialogHost() {
     return subscribeEditingSemanticsImpactConfirmation(setRequest);
   }, []);
 
+  return request ? <ImpactDialog request={request} /> : null;
+}
+
+function ImpactDialog({
+  request,
+}: {
+  request: EditingSemanticsConfirmationRequest;
+}) {
+  const { t } = useI18n();
   const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen && request) {
+    if (!isOpen) {
       resolveEditingSemanticsImpactConfirmation(false);
     }
   };
@@ -36,14 +44,11 @@ export function EditingSemanticsImpactDialogHost() {
     resolveEditingSemanticsImpactConfirmation(true);
   };
 
-  const isDetachRequest = request?.kind === "detach-instance";
-  const resetRequest = request?.kind === "origin-reset" ? request : undefined;
+  const isDetachRequest = request.kind === "detach-instance";
+  const resetRequest = request.kind === "origin-reset" ? request : undefined;
   const impactRequest =
-    request && !isDetachRequest && request.kind !== "origin-reset"
-      ? request
-      : undefined;
-  const instanceCount = isDetachRequest ? 1 : (request?.instanceCount ?? 0);
-  const instanceLabel = t("impact.instances", { count: instanceCount });
+    !isDetachRequest && request.kind !== "origin-reset" ? request : undefined;
+  const instanceCount = isDetachRequest ? 1 : request.instanceCount;
   const previewInstanceIds = impactRequest
     ? impactRequest.impactedInstanceIds.slice(0, 5)
     : [];
@@ -56,7 +61,7 @@ export function EditingSemanticsImpactDialogHost() {
     : resetRequest
       ? t("history.labels.resetOrigins")
       : t("impact.title");
-  const body = !request ? null : isDetachRequest ? (
+  const body = isDetachRequest ? (
     <p>
       {t("impact.detach")} <strong>{request.instanceLabel}</strong>{" "}
       {t("impact.detachHint")}
@@ -67,7 +72,7 @@ export function EditingSemanticsImpactDialogHost() {
         {request.kind === "origin-reset"
           ? t("impact.reset", { count: request.originCount })
           : t("impact.edit", { name: request.originLabel })}{" "}
-        <strong>{instanceLabel}</strong>
+        <strong>{t("impact.instances", { count: instanceCount })}</strong>
         {t("impact.ending")}
       </p>
       {resetRequest && resetRequest.lostNodeCount > 0 && (
@@ -92,7 +97,7 @@ export function EditingSemanticsImpactDialogHost() {
     <ModalOverlay
       className="editing-impact-overlay"
       isDismissable
-      isOpen={Boolean(request)}
+      isOpen
       onOpenChange={handleOpenChange}
     >
       <Modal className="editing-impact-modal">

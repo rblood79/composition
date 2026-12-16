@@ -1,4 +1,4 @@
-import { I18nProvider } from "../../../../i18n";
+import { I18nProvider, useI18n } from "../../../../i18n";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Tree, TreeItem, TreeItemContent } from "react-aria-components/Tree";
@@ -33,6 +33,7 @@ const nodes = Object.fromEntries(
 );
 const rendered = new Map<string, boolean>();
 function Item({ id }: { id: string }) {
+  const { t } = useI18n();
   return (
     <TreeItem id={id} textValue={id} hasChildItems={id === "parent"}>
       <TreeItemContent>
@@ -40,6 +41,7 @@ function Item({ id }: { id: string }) {
           rendered.set(id, isSelected);
           return (
             <CatalogLayerItem
+              t={t}
               node={nodes[id]}
               isExpanded={isExpanded}
               isFocusVisible={isFocusVisible}

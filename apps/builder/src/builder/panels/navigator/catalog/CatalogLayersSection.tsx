@@ -13,7 +13,7 @@ import { NavigatorTreeVirtualizer } from "./NavigatorTreeVirtualizer";
 import { Minimize } from "lucide-react";
 import { removeTargets } from "../../../../../../../packages/shared/src/catalog/commands";
 import type { EntryId } from "../../../../../../../packages/shared/src/catalog/document/types";
-import { useI18n } from "../../../../i18n";
+import { useI18n, type I18nContextValue } from "../../../../i18n";
 import { iconProps } from "../../../../utils/ui/uiConstants";
 import { resolveCatalogTreeContext } from "../../../catalogRuntime/canvasPick";
 import type { CatalogDefinitionViewId } from "../../../catalogRuntime/session";
@@ -54,6 +54,7 @@ const layerText = (node: CatalogLayerNode) => node.name;
  * Rows use context to stay current when RAC reuses a row's render closure after selection changes.
  */
 const LayerRowSelection = createContext<{
+  t: I18nContextValue["t"];
   tree: CatalogLayerTreeStore;
   selectedKeys: ReadonlySet<Key>;
   regionTails: ReadonlySet<string>;
@@ -73,27 +74,29 @@ function CatalogLayerRow({
   onZoomToNode: (node: CatalogLayerNode) => void;
 }) {
   const selection = useContext(LayerRowSelection);
-  const tree = selection?.tree;
+  if (!selection) throw new Error("CatalogLayerRow requires LayerRowSelection");
+  const tree = selection.tree;
   let underSelection = false;
   for (
-    let parent = node.parentId && tree?.node(node.parentId);
+    let parent = node.parentId && tree.node(node.parentId);
     parent;
-    parent = parent.parentId ? tree?.node(parent.parentId) : undefined
+    parent = parent.parentId ? tree.node(parent.parentId) : undefined
   ) {
-    if (selection?.selectedKeys.has(parent.id)) {
+    if (selection.selectedKeys.has(parent.id)) {
       underSelection = true;
       break;
     }
   }
   return (
     <CatalogLayerItem
+      t={selection.t}
       node={node}
       isExpanded={state.isExpanded}
       isFocusVisible={state.isFocusVisible}
       selectionRegion={
-        selection?.regionTails.has(node.id)
+        selection.regionTails.has(node.id)
           ? "tail"
-          : state.isSelected && (tree?.node(node.id) ?? node).children?.length
+          : state.isSelected && (tree.node(node.id) ?? node).children?.length
             ? "head"
             : underSelection
               ? "body"
@@ -128,6 +131,13 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
 }) {
   usePanelCommitCount("layersPanelRenders"); // ADR-330 하니스 카운터
   const { t } = useI18n();
+  const labels = useMemo(
+    () => ({
+      layers: t("navigator.layers"),
+      collapse: t("navigator.collapseTree"),
+    }),
+    [t],
+  );
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
   const selection = useCatalogSession((state) => state.selection);
@@ -387,8 +397,8 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
     return tails;
   }, [items, selectedIds, tree]);
   const rowSelection = useMemo(
-    () => ({ tree, selectedKeys, regionTails }),
-    [tree, selectedKeys, regionTails],
+    () => ({ tree, selectedKeys, regionTails, t }),
+    [tree, selectedKeys, regionTails, t],
   );
   const renderContent = useCallback(
     (node: CatalogLayerNode, state: TreeItemState) => (
@@ -407,11 +417,11 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
     <Section
       id={NAVIGATOR_SECTION_IDS.layers}
       className="node-tree-section"
-      title={t("navigator.layers")}
+      title={labels.layers}
       actions={
         <ActionIconButton
-          aria-label={t("navigator.collapseTree")}
-          tooltip={t("navigator.collapseTree")}
+          aria-label={labels.collapse}
+          tooltip={labels.collapse}
           onPress={handleCollapseAll}
         >
           <Minimize
@@ -428,7 +438,7 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
           selectedId={selectedIds.length === 1 ? selectedIds[0] : undefined}
         >
           <TreeBase<CatalogLayerNode>
-            aria-label={t("navigator.layers")}
+            aria-label={labels.layers}
             items={items as CatalogLayerNode[]}
             getKey={layerKey}
             getTextValue={layerText}

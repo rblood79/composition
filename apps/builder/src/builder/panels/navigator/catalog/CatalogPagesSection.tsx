@@ -65,6 +65,14 @@ export const CatalogPagesSection = memo(function CatalogPagesSection({
   pageId: EntryId<"page"> | undefined;
 }) {
   const { t } = useI18n();
+  const labels = useMemo(
+    () => ({
+      pages: t("navigator.pages"),
+      searchPages: t("navigator.searchPages"),
+      addPage: t("navigator.addPage"),
+    }),
+    [t],
+  );
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
   const entries = useCatalogPages();
@@ -218,6 +226,7 @@ export const CatalogPagesSection = memo(function CatalogPagesSection({
   const renderContent = useCallback(
     (node: Node, state: TreeItemState) => (
       <PageTreeItemContent<CatalogTreePage>
+        t={t}
         node={node}
         state={state}
         onDelete={onDelete}
@@ -226,7 +235,7 @@ export const CatalogPagesSection = memo(function CatalogPagesSection({
         onRename={onRename}
       />
     ),
-    [onDelete, onSettings, onReselect, onRename],
+    [onDelete, onSettings, onReselect, onRename, t],
   );
 
   const canSearch = pages.length > 1;
@@ -234,13 +243,13 @@ export const CatalogPagesSection = memo(function CatalogPagesSection({
     <Section
       id={NAVIGATOR_SECTION_IDS.pages}
       className="node-tree-section"
-      title={t("navigator.pages")}
+      title={labels.pages}
       actions={
         <>
           {canSearch && (
             <ActionIconToggleButton
-              aria-label={t("navigator.searchPages")}
-              tooltip={t("navigator.searchPages")}
+              aria-label={labels.searchPages}
+              tooltip={labels.searchPages}
               isSelected={isSearchOpen}
               onChange={(selected) =>
                 selected ? setIsSearchOpen(true) : closeSearch()
@@ -253,10 +262,7 @@ export const CatalogPagesSection = memo(function CatalogPagesSection({
               />
             </ActionIconToggleButton>
           )}
-          <NavigatorAddButton
-            label={t("navigator.addPage")}
-            onPress={handleAddPage}
-          />
+          <NavigatorAddButton label={labels.addPage} onPress={handleAddPage} />
         </>
       }
     >
@@ -267,8 +273,8 @@ export const CatalogPagesSection = memo(function CatalogPagesSection({
           autoFocus
           value={pageQuery}
           onChange={setPageQuery}
-          placeholder={t("navigator.searchPages")}
-          aria-label={t("navigator.searchPages")}
+          placeholder={labels.searchPages}
+          aria-label={labels.searchPages}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -283,7 +289,7 @@ export const CatalogPagesSection = memo(function CatalogPagesSection({
         </div>
       ) : (
         <CatalogNavigatorTree<Node>
-          aria-label={t("navigator.pages")}
+          aria-label={labels.pages}
           items={treeNodes}
           renderContent={renderContent}
           activeId={pageId}

@@ -1,4 +1,4 @@
-import { useI18n } from "../../../../i18n";
+import type { I18nContextValue } from "../../../../i18n";
 import { memo } from "react";
 import { OWNER_DRAWN_PART_OWNERS } from "@composition/shared";
 import { Button } from "react-aria-components/Button";
@@ -27,6 +27,7 @@ const DeleteIcon = ACTION_ICONS.delete;
 export const CatalogLayerItem = memo(CatalogLayerItemBody);
 
 function CatalogLayerItemBody({
+  t,
   node,
   isExpanded,
   isFocusVisible,
@@ -35,6 +36,7 @@ function CatalogLayerItemBody({
   onContextMenu,
   onZoomToNode,
 }: {
+  t: I18nContextValue["t"];
   node: CatalogLayerNode;
   isExpanded: boolean;
   isFocusVisible: boolean;
@@ -48,7 +50,6 @@ function CatalogLayerItemBody({
   onContextMenu?: (node: CatalogLayerNode, event: React.MouseEvent) => void;
   onZoomToNode: (node: CatalogLayerNode) => void;
 }) {
-  const { t } = useI18n();
   const { depth, hasChildren, name, body } = node;
   // A node of the Components page (derived: its frames, samples and state variants) is neither
   // draggable nor deletable.
@@ -175,7 +176,7 @@ function CatalogLayerItemBody({
           className={`iconButton layer-drag-handle${
             fixed ? " layer-drag-handle--hidden" : ""
           }`}
-          aria-label={t("navigator.dragRow", { name })}
+          aria-label={fixed ? undefined : t("navigator.dragRow", { name })}
           aria-hidden={fixed}
           isDisabled={fixed}
         >

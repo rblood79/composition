@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import React from "react";
-import { I18nProvider } from "../../../../../i18n";
+import { I18nContext } from "../../../../../i18n/I18nContext";
+import { I18nProvider, useI18n } from "../../../../../i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import type { Key } from "react-stately";
@@ -44,11 +45,16 @@ const nodes: Node[] = Array.from({ length: 30 }, (_, index) => {
 const pageKey = (node: Node) => node.id;
 const pageText = (node: Node) => node.name;
 const callbacks = { onDelete: () => {}, onReselect: () => {} };
-const renderContent = (node: Node, state: TreeItemState) => (
-  <PageTreeItemContent<PageTreePage> node={node} state={state} {...callbacks} />
-);
-
 function Pages({ selected }: { selected: string }) {
+  const { t } = useI18n();
+  const renderContent = (node: Node, state: TreeItemState) => (
+    <PageTreeItemContent<PageTreePage>
+      t={t}
+      node={node}
+      state={state}
+      {...callbacks}
+    />
+  );
   return (
     <TreeBase<Node>
       aria-label="Pages"
@@ -64,6 +70,30 @@ function Pages({ selected }: { selected: string }) {
 
 describe("Pages tree rows (CANVAS_PERF_SCALING_2026-11 B6)", () => {
   afterEach(() => cleanup());
+
+  it("does not format the same action labels again for a selection change", () => {
+    const translate = vi.fn((key: string) => key);
+    function CountingProvider({ children }: { children: React.ReactNode }) {
+      const base = useI18n();
+      return (
+        <I18nContext.Provider value={{ ...base, t: translate }}>
+          {children}
+        </I18nContext.Provider>
+      );
+    }
+    const renderPages = (selected: string) => (
+      <I18nProvider>
+        <CountingProvider>
+          <Pages selected={selected} />
+        </CountingProvider>
+      </I18nProvider>
+    );
+    const view = render(renderPages("page-3"));
+    expect(translate).toHaveBeenCalled();
+    translate.mockClear();
+    view.rerender(renderPages("page-7"));
+    expect(translate).not.toHaveBeenCalled();
+  });
 
   it("opening another page re-renders only the two rows whose selection changed", () => {
     const view = render(<Pages selected="page-3" />, { wrapper: I18nProvider });

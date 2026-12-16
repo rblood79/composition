@@ -25,6 +25,11 @@ describe("EditingSemanticsImpactDialogHost", () => {
     cleanup();
   });
 
+  it("keeps the host idle without a translation subscription until asked", () => {
+    const { container } = render(<EditingSemanticsImpactDialogHost />);
+    expect(container.childElementCount).toBe(0);
+  });
+
   it("shows the affected instance count and cancellation action in Korean", async () => {
     render(
       <I18nProvider initialLocale="ko-KR">

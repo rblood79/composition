@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "../../../../../i18n";
+import { I18nProvider, useI18n } from "../../../../../i18n";
 import {
   cleanup,
   fireEvent,
@@ -9,8 +9,15 @@ import {
   screen,
 } from "@testing-library/react";
 import type { Page } from "../../../../../types/builder/unified.types";
-import { PageTreeItemContent } from "./PageTreeItemContent";
+import { PageTreeItemContent as Row } from "./PageTreeItemContent";
 import type { PageTreeNode } from "./types";
+
+function PageTreeItemContent(
+  props: Omit<React.ComponentProps<typeof Row<Page>>, "t">,
+) {
+  const { t } = useI18n();
+  return <Row {...props} t={t} />;
+}
 
 function render(element: React.ReactElement) {
   return mount(element, { wrapper: I18nProvider });

@@ -1,5 +1,5 @@
-import { useI18n } from "../../../../../i18n";
-import { memo, useState } from "react";
+import type { I18nContextValue } from "../../../../../i18n";
+import { memo, useMemo, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import {
   ChevronRight,
@@ -18,6 +18,7 @@ import { ACTION_ICONS } from "../../../../config/actionIcons";
 const DeleteIcon = ACTION_ICONS.delete;
 
 interface PageTreeItemContentProps<P extends PageTreePage> {
+  t: I18nContextValue["t"];
   node: PageTreeNode<P>;
   state: TreeItemState;
   onDelete: (page: P) => Promise<void> | void;
@@ -37,6 +38,7 @@ interface PageTreeItemContentProps<P extends PageTreePage> {
 export const PageTreeItemContent = memo(
   PageTreeItemContentRow,
   (previous, next) =>
+    previous.t === next.t &&
     previous.node === next.node &&
     previous.state.isSelected === next.state.isSelected &&
     previous.state.isExpanded === next.state.isExpanded &&
@@ -49,6 +51,7 @@ export const PageTreeItemContent = memo(
 ) as typeof PageTreeItemContentRow;
 
 function PageTreeItemContentRow<P extends PageTreePage>({
+  t,
   node,
   state,
   onDelete,
@@ -56,10 +59,17 @@ function PageTreeItemContentRow<P extends PageTreePage>({
   onReselect,
   onRename,
 }: PageTreeItemContentProps<P>) {
-  const { t } = useI18n();
   const { depth, hasChildren, isRoot, isSystemPage, page, name } = node;
   const { isSelected, isExpanded, isFocusVisible } = state;
   const isImmutablePage = isRoot || isSystemPage;
+  const labels = useMemo(
+    () => ({
+      drag: isImmutablePage ? undefined : t("navigator.dragRow", { name }),
+      settings: isSystemPage ? undefined : t("navigator.rowSettings", { name }),
+      remove: isImmutablePage ? undefined : t("navigator.deleteRow", { name }),
+    }),
+    [t, name, isImmutablePage, isSystemPage],
+  );
   const [isRenaming, setIsRenaming] = useState(false);
 
   const beginRename = () => {
@@ -148,9 +158,7 @@ function PageTreeItemContentRow<P extends PageTreePage>({
           className={`iconButton layer-drag-handle${
             isImmutablePage ? " layer-drag-handle--hidden" : ""
           }`}
-          aria-label={
-            isImmutablePage ? undefined : t("navigator.dragRow", { name })
-          }
+          aria-label={labels.drag}
           aria-hidden={isImmutablePage}
           isDisabled={isImmutablePage}
         >
@@ -164,7 +172,7 @@ function PageTreeItemContentRow<P extends PageTreePage>({
         {!isSystemPage && (
           <Button
             className="iconButton"
-            aria-label={t("navigator.rowSettings", { name })}
+            aria-label={labels.settings}
             onPress={() => onSettings?.(page)}
           >
             <Settings2
@@ -177,7 +185,7 @@ function PageTreeItemContentRow<P extends PageTreePage>({
         {!isImmutablePage && (
           <Button
             className="iconButton"
-            aria-label={t("navigator.deleteRow", { name })}
+            aria-label={labels.remove}
             onPress={() => onDelete(page)}
           >
             <DeleteIcon

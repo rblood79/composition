@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useMemo, useCallback, useState } from "react";
 import type { Key } from "react-stately";
 import { Box, FileText, LayoutTemplate, ListTree } from "lucide-react";
 import { TabPanel, Tabs } from "react-aria-components/Tabs";
@@ -165,14 +165,13 @@ function NavigatorSections({
   const pageId = useCatalogSession((state) => state.pageId);
   const owner = tab === "pages" ? pageId : definitionOwner;
   // (Components always has an owner: choosing the tab opens Library.)
-  const hint =
-    tab === "pages" ? t("navigator.selectPage") : t("navigator.selectLayout");
+  const resizeLabel = useMemo(() => t("navigator.resizeSections"), [t]);
   return (
     <SectionSplitStack
       storageKey={NAVIGATOR_SPLIT_STORAGE_KEYS[tab]}
       topId={NAVIGATOR_SECTION_IDS[tab]}
       bottomId={NAVIGATOR_SECTION_IDS.layers}
-      label={t("navigator.resizeSections")}
+      label={resizeLabel}
       top={
         tab === "pages" ? (
           <CatalogPagesSection pageId={pageId} />
@@ -191,7 +190,14 @@ function NavigatorSections({
             className="node-tree-section"
             title={t("navigator.layers")}
           >
-            <EmptyState icon={<Box size={32} />} message={hint} />
+            <EmptyState
+              icon={<Box size={32} />}
+              message={t(
+                tab === "pages"
+                  ? "navigator.selectPage"
+                  : "navigator.selectLayout",
+              )}
+            />
           </Section>
         )
       }

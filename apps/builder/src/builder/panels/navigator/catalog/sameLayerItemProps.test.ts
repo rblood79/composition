@@ -45,6 +45,7 @@ describe("Layers 행 들여쓰기", () => {
     };
     const props = {
       node,
+      t: (key: string) => key,
       isExpanded: false,
       isFocusVisible: false,
       onDelete: vi.fn(),
