@@ -47,7 +47,7 @@ import { catalogHasOwnText } from "../../../catalogRuntime/textBinding";
 import { catalogComponentRole } from "../../../catalogRuntime/componentActions";
 import {
   catalogDefinitionTitle,
-  componentsViewRoot,
+  COMPONENTS_VIEW,
   isComponentsView,
   isLibraryOrigin,
   isPageCard,
@@ -153,6 +153,7 @@ import { setNodePictureWarmupHold } from "../skia/nodePictureWarmup";
 import { commandBufferSegmentCount } from "../skia/renderCommands";
 import { translateKey, useOptionalI18n } from "../../../../i18n";
 import { hitTestPoint } from "../wasm-bindings/spatialIndex";
+import { measureActionBarObstacles } from "../../../components/overlay/actionBar/actionBarObstacles";
 import { catalogViewBodyRecord } from "../../../catalogRuntime/openView";
 import { CatalogActionBar } from "./CatalogActionBar";
 import { catalogBadgeAt, createCatalogBadges } from "./catalogBadges";
@@ -184,6 +185,7 @@ import {
 } from "./catalogViewMemory";
 import {
   catalogUnionRect,
+  componentPageTop,
   fitCatalogPageFrame,
   fitCatalogPageWidth,
 } from "./catalogViewport";
@@ -454,13 +456,11 @@ export function CatalogCanvas({
     const compareOnlyRoot = (): string | undefined =>
       catalogViewBodyRecord(workspace, compareOnlyPage());
     /** The active page's body record: drawn on top of an overlapping page (pagePaintOrder.ts). */
-    const activePageRoot = (): string | undefined =>
-      workspace.root.definitionView
-        ? undefined
-        : catalogViewBodyRecord(
-            workspace,
-            workspace.session.getSnapshot().pageId,
-          );
+    const activePageRoot = (): string | undefined => {
+      const { definitionView, pageId } = workspace.session.getSnapshot();
+      if (definitionView && !isComponentsView(definitionView)) return undefined;
+      return catalogViewBodyRecord(workspace, definitionView ?? pageId);
+    };
     let scene: CatalogCanvasScene;
     // The root the scene draws (kept for the overlay's grid lookup — no extra `workspace.root`).
     let sceneRoot = workspace.root;
@@ -896,6 +896,7 @@ export function CatalogCanvas({
         catalogDropRestoredWrites(workspace.root, items, command),
       newId: workspace.newId,
       movablePageOf: (record) => {
+        if (isComponentsView(workspace.root.definitionView)) return undefined;
         const graph = workspace.runtime.graph;
         const project = graph.getEntry(graph.projectId);
         const source = workspace.root.domInputs.get(record)?.sourceId;
@@ -955,7 +956,10 @@ export function CatalogCanvas({
     const camera = bindCatalogCamera({
       memory: openCatalogCameraMemory(workspace.runtime.graph.projectId),
       breakpoint: () => workspace.root.breakpoint,
-      view: () => workspace.root.definitionView,
+      view: () =>
+        isComponentsView(workspace.root.definitionView)
+          ? COMPONENTS_VIEW
+          : workspace.root.definitionView,
       camera: () => ({
         x: viewportState.x,
         y: viewportState.y,
@@ -964,16 +968,22 @@ export function CatalogCanvas({
       setCamera: (saved) =>
         getViewportController().setPosition(saved.x, saved.y, saved.scale),
       fit: (containerSize) => {
-        const [firstPage] = workspace.root.pageFrameRects().values();
-        // The Components page is a tall strip of cards: its width fills the Canvas, from its top.
-        if (firstPage && isComponentsView(workspace.root.definitionView))
-          fitCatalogPageWidth(
-            firstPage,
-            containerSize,
-            publishedFrames.some((frame) => frame.closable),
-          );
+        const frames = workspace.root.pageFrameRects();
+        if (isComponentsView(workspace.root.definitionView)) {
+          // Fit the two page columns together. Library can be many screens tall.
+          const bounds = catalogUnionRect([...frames.values()]);
+          if (bounds)
+            fitCatalogPageWidth(
+              bounds,
+              containerSize,
+              publishedFrames.some((frame) => frame.closable),
+              measureActionBarObstacles(containerEl),
+            );
+          return;
+        }
+        const [firstPage] = frames.values();
         // The definition edit view opens a small component at 100 % (a layout still fits).
-        else if (firstPage)
+        if (firstPage)
           fitCatalogPageFrame(
             firstPage,
             containerSize,
@@ -1277,7 +1287,7 @@ export function CatalogCanvas({
     };
     // Another active page may paint on top (where pages overlap): the scene checks its roots.
     // Only a page switch counts — a selection or hover change leaves the order alone.
-    let paintedPage = workspace.session.getSnapshot().pageId;
+    let paintedPage = catalogActiveHeaderId(workspace.session.getSnapshot());
     // The order is checked in the next frame, with the scene sync (one redraw for both).
     const followActivePage = (pageId: typeof paintedPage) => {
       if (pageId === paintedPage) return;
@@ -1311,7 +1321,7 @@ export function CatalogCanvas({
     const unsubscribeSession = workspace.session.subscribe(() => {
       followCompareFilter();
       const snapshot = workspace.session.getSnapshot();
-      followActivePage(snapshot.pageId);
+      followActivePage(catalogActiveHeaderId(snapshot));
       // Another selection closes the inline spacing input (its blur no longer applies).
       const input = spacingInputRef.current;
       const selection = snapshot.selection;
@@ -1417,7 +1427,12 @@ export function CatalogCanvas({
       const zoom = zoomNow();
       animatePanTo(
         width / 2 - (frame.x + frame.width / 2) * zoom,
-        height / 2 - (frame.y + frame.height / 2) * zoom,
+        isComponentsView(pageId) && frame.height * zoom > height
+          ? componentPageTop(
+              publishedFrames.some((header) => header.closable),
+            ) -
+              frame.y * zoom
+          : height / 2 - (frame.y + frame.height / 2) * zoom,
       );
     });
 
@@ -1664,9 +1679,7 @@ export function CatalogCanvas({
     // Canvas's own page drag (the home page stays).
     headerPressRef.current = (pageId, event) => {
       if (gestureSession.blocksPointerDown(event.pointerId)) return;
-      const record = isComponentsView(pageId)
-        ? workspace.root.recordsOfSource(componentsViewRoot(pageId))[0]
-        : catalogViewBodyRecord(workspace, pageId);
+      const record = catalogViewBodyRecord(workspace, pageId);
       if (!record) return;
       if (
         gestureSession.beginPointer(event.pointerId, event.button) !== "element"
@@ -1684,13 +1697,11 @@ export function CatalogCanvas({
             .selection.some((item) => item.identity === record)
         )
           workspace.selectRecords([record]);
-        if (!isComponentsView(pageId)) {
-          syncScene();
-          const { x, y } = scenePoint(event);
-          pressPointer = event.pointerId;
-          deferredSelect = undefined;
-          gestures.beginPageDrag(x, y, record);
-        }
+        syncScene();
+        const { x, y } = scenePoint(event);
+        pressPointer = event.pointerId;
+        deferredSelect = undefined;
+        gestures.beginPageDrag(x, y, record);
       }
       invalidateOverlay();
     };

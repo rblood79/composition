@@ -41,6 +41,7 @@ import {
 import { notifyEditRefusal, notifyOperationRefused } from "../operationNotice";
 import {
   LIBRARY_COMPONENT_PAGE,
+  LOCAL_COMPONENT_PAGE,
   projectInstancesOf,
   withoutComponentPages,
 } from "../../../../../../packages/shared/src/catalog/document/componentPages";
@@ -564,8 +565,12 @@ describe("ADR-282 Phase 2 — the Library page's lock", () => {
     workspace.showDefinition(BUTTON);
     // Made on the first open: a component page, not a route; no history entry.
     const project = graph.getEntry(graph.projectId) as ProjectEntry;
-    expect(project.componentPageIds).toEqual([LIBRARY_COMPONENT_PAGE]);
+    expect(project.componentPageIds).toEqual([
+      LIBRARY_COMPONENT_PAGE,
+      LOCAL_COMPONENT_PAGE,
+    ]);
     expect(project.pageIds).not.toContain(LIBRARY_COMPONENT_PAGE);
+    expect(project.pageIds).not.toContain(LOCAL_COMPONENT_PAGE);
     expect(workspace.history.getSnapshot().labels).toEqual([
       "Insert",
       "Insert",
@@ -620,6 +625,7 @@ describe("ADR-282 Phase 2 — the Library page's lock", () => {
     expect(snapshots.length).toBeGreaterThan(0);
     for (const post of snapshots) {
       expect(post.document!.entries[LIBRARY_COMPONENT_PAGE]).toBeUndefined();
+      expect(post.document!.entries[LOCAL_COMPONENT_PAGE]).toBeUndefined();
       expect(post.document!.entries[cell]).toBeUndefined();
     }
     const deltas = posts.filter((post) => post.type === "CATALOG_DELTA");
@@ -627,6 +633,7 @@ describe("ADR-282 Phase 2 — the Library page's lock", () => {
       for (const entry of post.changed!) {
         expect(entry.id).not.toBe(cell);
         expect(entry.id).not.toBe(LIBRARY_COMPONENT_PAGE);
+        expect(entry.id).not.toBe(LOCAL_COMPONENT_PAGE);
         if (entry.id === graph.projectId)
           expect(
             (entry as unknown as ProjectEntry).componentPageIds,
@@ -750,7 +757,7 @@ describe("ADR-282 Phase 3 — the component pages outlive an undo", () => {
     workspace.showDefinition(BUTTON);
     const listed = () =>
       (graph.getEntry(graph.projectId) as ProjectEntry).componentPageIds;
-    expect(listed()).toEqual([LIBRARY_COMPONENT_PAGE]);
+    expect(listed()).toEqual([LIBRARY_COMPONENT_PAGE, LOCAL_COMPONENT_PAGE]);
     // (The whole document validates — what a reopen and Publish do.)
     const whole = () => {
       const document = graph.exportDocument();
@@ -759,11 +766,11 @@ describe("ADR-282 Phase 3 — the component pages outlive an undo", () => {
     };
     workspace.undo();
     expect(graph.getEntry(DETAIL)).toBeUndefined();
-    expect(listed()).toEqual([LIBRARY_COMPONENT_PAGE]);
+    expect(listed()).toEqual([LIBRARY_COMPONENT_PAGE, LOCAL_COMPONENT_PAGE]);
     expect(whole).not.toThrow();
     workspace.redo();
     expect(graph.getEntry(DETAIL)).toBeDefined();
-    expect(listed()).toEqual([LIBRARY_COMPONENT_PAGE]);
+    expect(listed()).toEqual([LIBRARY_COMPONENT_PAGE, LOCAL_COMPONENT_PAGE]);
     expect(whole).not.toThrow();
   });
 
@@ -788,6 +795,6 @@ describe("ADR-282 Phase 3 — the component pages outlive an undo", () => {
     });
     expect(
       (graph.getEntry(graph.projectId) as ProjectEntry).componentPageIds,
-    ).toEqual([LIBRARY_COMPONENT_PAGE]);
+    ).toEqual([LIBRARY_COMPONENT_PAGE, LOCAL_COMPONENT_PAGE]);
   });
 });

@@ -10,7 +10,7 @@ import type {
   NodeId,
   PageEntry,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
+import { newCatalogPageBody } from "./pageBody";
 
 /** A catalog page as the Pages tree reads it (the tree's page shape). */
 export interface CatalogTreePage {
@@ -65,19 +65,7 @@ export function catalogNewPageCommand(
         name: `Page ${n}`,
         children: [bodyId],
       },
-      entries: [
-        {
-          kind: "node",
-          id: bodyId,
-          definitionId: BODY_DEFINITION,
-          name: "Body",
-          children: [],
-          props: {},
-          visual: {},
-          sizing: {},
-          descendantOverrides: [],
-        },
-      ],
+      entries: [newCatalogPageBody(bodyId)],
     }),
   };
 }

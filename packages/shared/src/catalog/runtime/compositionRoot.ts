@@ -190,6 +190,8 @@ import {
 } from "./rulePaint";
 import { resolveComponentRule } from "../resolvers/resolveComponentRule";
 import {
+  COMPONENT_PAGE_VIEWS,
+  componentsViewOfRoot,
   componentsViewRoot,
   isComponentsView,
   type CatalogComponentsViewId,
@@ -1382,9 +1384,8 @@ export interface CatalogRootOptions {
    */
   state?: CatalogStateSource;
   /**
-   * The definition edit view (ADR-248 4e): the Canvas draws one project definition's template
-   * instead of the pages — its template nodes are ordinary owned nodes, so every edit is the same
-   * command as on a page. A layout keeps the breakpoint's page size; a component its own size.
+   * The definition edit view (ADR-248 4e) draws one definition's template. Either Components
+   * view opens the same grid of Library and Local; the session tracks the active page.
    */
   definitionView?: CatalogDefinitionViewId;
 }
@@ -2613,7 +2614,7 @@ export class CatalogCompositionRoot {
   private readonly rowSample?: boolean;
   private readonly keepHidden?: boolean;
   private readonly stateSource?: CatalogStateSource;
-  /** The definition drawn instead of the pages (`CatalogRootOptions.definitionView`). */
+  /** The definition or Components view this root opened (`CatalogRootOptions.definitionView`). */
   readonly definitionView?: CatalogDefinitionViewId;
   /** Page of each page root node (`pageRoots`). */
   private readonly rootPage = new Map<NodeId, EntryId<"page">>();
@@ -5115,12 +5116,10 @@ export class CatalogCompositionRoot {
 
   private pageRoots(): NodeId[] {
     if (this.definitionView) {
-      // The Components page: its body — the page the project stores (ADR-282 Phase 3), else the
-      // derived root frame the workspace put in the graph's view.
-      if (isComponentsView(this.definitionView)) {
-        const root = componentsViewRoot(this.definitionView);
-        return this.runtime.graph.getEntry(root) ? [root] : [];
-      }
+      if (isComponentsView(this.definitionView))
+        return COMPONENT_PAGE_VIEWS.map(componentsViewRoot).filter((root) =>
+          this.runtime.graph.getEntry(root),
+        );
       const definition = this.runtime.graph.getEntry(this.definitionView);
       return definition?.kind === "definition" && definition.templateRootId
         ? [definition.templateRootId]
@@ -8188,6 +8187,9 @@ export class CatalogCompositionRoot {
     ];
   }
 
+  private singleDefinitionView(): boolean {
+    return !!this.definitionView && !isComponentsView(this.definitionView);
+  }
   /**
    * The container of the page roots. Test assemblies: one viewport-size flex box. Product
    * (`pageFrames`): the ADR-232 page container grid (`buildContainerStyle` — the old app's
@@ -8195,7 +8197,7 @@ export class CatalogCompositionRoot {
    */
   private rootStyle(): Record<string, unknown> {
     // The definition view: its one frame at its own size (no page grid track stretches it).
-    if (this.definitionView)
+    if (this.singleDefinitionView())
       return { display: "flex", alignItems: "flex-start" };
     if (!this.pageFrames)
       return {
@@ -8216,16 +8218,15 @@ export class CatalogCompositionRoot {
     );
   }
   /**
-   * A page body (a page root with a frame on the page grid, a layout definition's frame — not the
-   * Components page): two engine boxes, the frame and its content (`pageBodySplit`) — a vertical
+   * A page body (a Pages or Components grid frame, or a layout definition's frame):
+   * two engine boxes, the frame and its content (`pageBodySplit`) — a vertical
    * flex body taller than its page does not squeeze its children (user 2026-11-13).
    */
   private pageBody(record: CatalogConsumerNode): PageBodyShape | undefined {
     if (
       !this.pageFrames ||
       record.parentId !== "catalog:root" ||
-      isComponentsView(this.definitionView) ||
-      (this.definitionView && !this.layoutDefinitionView())
+      (this.singleDefinitionView() && !this.layoutDefinitionView())
     )
       return undefined;
     return {
@@ -8253,25 +8254,7 @@ export class CatalogCompositionRoot {
   ): Record<string, unknown> | undefined {
     if (!this.pageFrames || record.parentId !== "catalog:root")
       return undefined;
-    if (isComponentsView(this.definitionView)) {
-      // A Components page's body is a page's (user 2026-10-25): the breakpoint's page width —
-      // its `%` width (the body rule's 100%) of that width, as a page root's; its height its own
-      // (the body rule's 100% of the view's root: as tall as its cards). It keeps that width in
-      // the view's root, a flex box the viewport wide.
-      const tier = CANVAS_VIEWPORT[this.breakpoint];
-      const width = record.sizing.width ?? record.visual.width;
-      const percent =
-        width == null ? undefined : viewportPercentWidth(width, tier.width);
-      return {
-        ...(width == null
-          ? { width: `${tier.width}px` }
-          : percent !== undefined
-            ? { width: percent }
-            : {}),
-        flexShrink: 0,
-      };
-    }
-    if (this.definitionView) {
+    if (this.singleDefinitionView()) {
       // A layout is drawn at the page size it frames; a component at its own size.
       if (!this.layoutDefinitionView()) return undefined;
       const tier = CANVAS_VIEWPORT[this.breakpoint];
@@ -8479,8 +8462,10 @@ export class CatalogCompositionRoot {
         const member = this.recordsOfSource(rootId).find(
           (id) => this.records.get(id)?.parentId === "catalog:root",
         );
-        // The definition view's one frame is keyed by the definition.
-        const frameId = this.rootPage.get(rootId) ?? this.definitionView;
+        const frameId =
+          this.rootPage.get(rootId) ??
+          componentsViewOfRoot(rootId) ??
+          this.definitionView;
         if (member && frameId) members.set(member, frameId);
       }
       const geometry = this.getGeometry(members.keys());

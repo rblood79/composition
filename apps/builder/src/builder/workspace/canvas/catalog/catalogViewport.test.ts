@@ -40,6 +40,22 @@ describe("computeWidthFitViewport", () => {
     expect(local.y - plain.y).toBeCloseTo(36, 5);
   });
 
+  it("fits both component frames between the open side panels", () => {
+    const pair = catalogUnionRect([frame, { ...frame, x: 1460 }])!;
+    const view = computeWidthFitViewport(
+      pair,
+      { width: 1400, height: 900 },
+      false,
+      [
+        { x: 48, y: 48, width: 228, height: 800 },
+        { x: 1080, y: 48, width: 272, height: 800 },
+        { x: 0, y: 0, width: 1400, height: 48 },
+      ],
+    );
+    expect(view.x + view.scale * pair.x).toBeCloseTo(292);
+    expect(view.x + view.scale * (pair.x + pair.width)).toBeCloseTo(1064);
+  });
+
   it("does not blow a narrow frame up past 100 %", () => {
     const view = computeWidthFitViewport(
       { x: 0, y: 0, width: 300, height: 400 },

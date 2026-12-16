@@ -10,7 +10,7 @@ import {
 import type { EntryId } from "../../../../../../../packages/shared/src/catalog/document/types";
 import { useI18n } from "../../../../i18n";
 import { iconProps } from "../../../../utils/ui/uiConstants";
-import { selectCatalogViewBody } from "../../../catalogRuntime/openView";
+import { openCatalogPage } from "../../../catalogRuntime/openView";
 import {
   catalogNewPageCommand,
   catalogPageAfterDelete,
@@ -108,11 +108,7 @@ export const CatalogPagesSection = memo(function CatalogPagesSection() {
   // Opening a page selects its body — the page's selection (Layers row · Canvas page frame), as a
   // page header press does. After the reveal: leaving a definition view replaces the root.
   const openPage = useCallback(
-    (id: EntryId<"page">) => {
-      workspace.session.setPage(id);
-      workspace.revealPage(id);
-      selectCatalogViewBody(workspace, id);
-    },
+    (id: EntryId<"page">) => openCatalogPage(workspace, id),
     [workspace],
   );
   const selectPage = useCallback(

@@ -81,7 +81,8 @@ import {
   catalogOriginEditCommand,
   COMPONENTS_VIEW,
   isComponentsView,
-  isComponentsViewRoot,
+  componentsViewOfRoot,
+  COMPONENT_PAGE_VIEWS,
   isLibraryOrigin,
   isProjectComponentsView,
   originCardId,
@@ -196,12 +197,8 @@ function rowOf(
 const isElementRecord = (sourceId: string) =>
   sourceId.startsWith("project:node:") || sourceId.startsWith("lib:template:");
 
-/**
- * ADR-248 Phase 4e: one open project in the Builder — its runtime (history, saves), composition
- * root (Canvas and DOM records), session (selection, page), read model (panels), autosave and,
- * when a Preview is attached, its channel. Every edit goes through `execute` / `undo` / `redo`,
- * so the root's consumers take each step before it is published and the session follows it.
- */
+type CanvasPageId = EntryId<"page"> | CatalogComponentsViewId;
+
 /** The unlocked library origins and their copy roots (the Library page's ◆ cells — ADR-282). */
 function libraryForksKey(graph: CatalogGraph): string {
   return JSON.stringify(
@@ -211,6 +208,12 @@ function libraryForksKey(graph: CatalogGraph): string {
   );
 }
 
+/**
+ * ADR-248 Phase 4e: one open project in the Builder — its runtime (history, saves), composition
+ * root (Canvas and DOM records), session (selection, page), read model (panels), autosave and,
+ * when a Preview is attached, its channel. Every edit goes through `execute` / `undo` / `redo`,
+ * so the root's consumers take each step before it is published and the session follows it.
+ */
 export class CatalogWorkspace {
   readonly runtime: CatalogRuntime;
   private currentRoot: CatalogCompositionRoot;
@@ -503,20 +506,17 @@ export class CatalogWorkspace {
       this.rebuildThemed();
     // The project components page lists the project's components: one made, renamed, dissolved
     // or deleted (an undo too) lays the page out again.
-    else if (isProjectComponentsView(this.definitionView)) {
+    else if (isComponentsView(this.definitionView)) {
       const key = JSON.stringify(catalogProjectComponents(this.runtime.graph));
       if (process.env.NODE_ENV === "development")
         docCounters.componentsKeyBytes += key.length;
-      if (this.projectComponentsKey !== key)
+      // Both frames are live. An origin change refreshes its card even on the inactive page.
+      if (
+        this.projectComponentsKey !== key ||
+        this.libraryForksKey !== libraryForksKey(this.runtime.graph)
+      )
         this.openComponentsView(this.definitionView);
     }
-    // ADR-282: an origin unlocked or reset (an undo too) — its card's ◆ is its copy's root or
-    // its sample again: the Library page is laid out again.
-    else if (
-      this.definitionView === COMPONENTS_VIEW &&
-      this.libraryForksKey !== libraryForksKey(this.runtime.graph)
-    )
-      this.openComponentsView(this.definitionView);
     // (No copy left — an undo of the unlock, a reset: the Library is locked again.)
     if (
       this.libraryUnlocked &&
@@ -573,72 +573,56 @@ export class CatalogWorkspace {
   private projectComponentsKey: string | undefined;
   /** The unlocked origins the Library page was laid out with (ADR-282). */
   private libraryForksKey: string | undefined;
-  /**
-   * Lay a derived components page out (its view entries, a new root), then again with the cards'
-   * drawn heights so its columns are balanced.
-   */
+  /** Library and Local share one canvas. Only their active selection changes on navigation. */
   private openComponentsView(
     view: CatalogComponentsViewId,
     familiesWaited = false,
   ): void {
     const graph = this.runtime.graph;
-    // (Set before the wait below too — `afterStep` compares them, and a step while the families
-    // load would otherwise open the page again.)
-    this.projectComponentsKey = isProjectComponentsView(view)
-      ? JSON.stringify(catalogProjectComponents(graph))
-      : undefined;
-    this.libraryForksKey =
-      view === COMPONENTS_VIEW ? libraryForksKey(graph) : undefined;
-    // ADR-306 — the Library stores its Chart type cards the first time it opens, their rows from
-    //   the family chunks (`completeChartCreationPropsSync`). A family not loaded yet would store an
-    //   empty card: lay the page out as view entries for now and store it once the families are in
-    //   (once — a family that failed to load stores its card empty rather than wait again).
-    if (
-      !familiesWaited &&
-      view === COMPONENTS_VIEW &&
-      !catalogComponentPageStored(graph, view) &&
-      this.pendingChartFamilies().length > 0
-    ) {
-      setCatalogComponentsView(graph, view, this.colorMode);
-      this.readModel.viewEntriesChanged();
-      this.replaceRoot(this.currentRoot.breakpoint);
-      void Promise.allSettled(
-        this.pendingChartFamilies().map((id) => loadChartFamily(id)),
-      ).then(() => {
-        if (this.disposed || this.definitionView !== view) return;
-        if (catalogComponentPageStored(this.runtime.graph, view)) return;
-        // First storage changes the card and stage ids. Follow the current selection, even
-        // if the user moved to a different origin while the chart families loaded.
-        const selected = this.selectedLibraryOrigin();
-        this.openComponentsView(view, true);
-        if (selected) this.selectLibraryOrigin(selected);
-      });
-      return;
-    }
-    // ADR-282 Phase 3: a page the project stores is the document's (its layout is the user's);
-    // the first open stores it (user 2026-10-25 — library-body is a page's body, the Local page
-    // too), the Local page follows the project's components and the Library the built-in
-    // origins (a card for an origin added after it was stored). Either is a step the project
-    // takes, not the user's: saved, no history entry.
-    const plan = catalogComponentPageStored(graph, view)
-      ? (isProjectComponentsView(view)
-          ? catalogLocalPageSync(graph, this.colorMode)
-          : catalogLibraryPageSync(graph, this.colorMode))?.(
-          graph.commandReader,
-        )
-      : catalogComponentPageCreation(
-          graph,
-          view,
-          this.colorMode,
-        )(graph.commandReader);
-    if (plan) {
-      setCatalogComponentsView(graph, undefined);
-      this.runtime.load(plan.label, plan.ops);
+    this.projectComponentsKey = JSON.stringify(catalogProjectComponents(graph));
+    this.libraryForksKey = libraryForksKey(graph);
+    // ADR-306: defer Library storage until chart family defaults are ready. Local is
+    // immediately editable and Library has a derived frame during the wait.
+    const pending =
+      !familiesWaited && !catalogComponentPageStored(graph, COMPONENTS_VIEW)
+        ? this.pendingChartFamilies()
+        : [];
+    for (const page of COMPONENT_PAGE_VIEWS) {
+      if (page === COMPONENTS_VIEW && pending.length) continue;
+      const plan = catalogComponentPageStored(graph, page)
+        ? (isProjectComponentsView(page)
+            ? catalogLocalPageSync(graph, this.colorMode)
+            : catalogLibraryPageSync(graph, this.colorMode))?.(
+            graph.commandReader,
+          )
+        : catalogComponentPageCreation(
+            graph,
+            page,
+            this.colorMode,
+          )(graph.commandReader);
+      if (plan) {
+        setCatalogComponentsView(graph, undefined);
+        this.runtime.load(plan.label, plan.ops);
+      }
     }
     setCatalogComponentsView(graph, view, this.colorMode);
-    // Refresh the origin children before replaceRoot notifies the mounted Layers tree.
     this.readModel.viewEntriesChanged();
     this.replaceRoot(this.currentRoot.breakpoint);
+    if (!pending.length) return;
+    void Promise.allSettled(pending.map((id) => loadChartFamily(id))).then(
+      () => {
+        if (
+          this.disposed ||
+          !isComponentsView(this.definitionView) ||
+          catalogComponentPageStored(graph, COMPONENTS_VIEW)
+        )
+          return;
+        // First storage changes card ids. Follow the current selection, including a switch to Local.
+        const selected = this.selectedLibraryOrigin();
+        this.openComponentsView(this.definitionView, true);
+        if (selected) this.selectLibraryOrigin(selected);
+      },
+    );
   }
   /** ADR-306 — chart families this build has whose chunk is not loaded yet. */
   private pendingChartFamilies(): ChartFamilyId[] {
@@ -720,10 +704,11 @@ export class CatalogWorkspace {
       graph.getEntry(definitionId)?.kind !== "definition"
     )
       throw new Error(`CATALOG_DEFINITION_NOT_FOUND:${definitionId}`);
-    // A components page is derived view entries (never saved); a project definition is its
-    // template.
+    const sharedCanvas =
+      isComponentsView(this.definitionView) && isComponentsView(definitionId);
     this.definitionView = definitionId;
     this.session.setDefinitionView(definitionId);
+    if (sharedCanvas) return;
     if (isComponentsView(definitionId)) {
       this.openComponentsView(definitionId);
       return;
@@ -1111,16 +1096,17 @@ export class CatalogWorkspace {
     };
   }
 
-  private readonly revealListeners = new Set<
-    (pageId: EntryId<"page">) => void
-  >();
-  /** Ask the Canvas to bring a page frame into view (the Pages tree's page select). */
-  revealPage(pageId: EntryId<"page">): void {
-    // A page chosen in the Pages tree leaves the definition edit view.
-    this.showDefinition(undefined);
-    for (const listener of [...this.revealListeners]) listener(pageId);
+  private readonly revealListeners = new Set<(id: CanvasPageId) => void>();
+  /** The two Navigator lists use the same pan request, in their respective canvas. */
+  revealPage(id: CanvasPageId): void {
+    if (isComponentsView(id)) this.showDefinition(id);
+    else {
+      this.session.setPage(id);
+      this.showDefinition(undefined);
+    }
+    for (const listener of [...this.revealListeners]) listener(id);
   }
-  subscribeReveal(listener: (pageId: EntryId<"page">) => void): () => void {
+  subscribeReveal(listener: (id: CanvasPageId) => void): () => void {
     this.revealListeners.add(listener);
     return () => this.revealListeners.delete(listener);
   }
@@ -1176,7 +1162,7 @@ export class CatalogWorkspace {
                 command,
                 this.newId,
                 // (A locked Library: its copies take no edit — ADR-282.)
-                view === COMPONENTS_VIEW && !this.libraryUnlocked,
+                !this.libraryUnlocked,
               )
             : command,
         ),
@@ -1305,7 +1291,8 @@ export class CatalogWorkspace {
   ): EntryId<"page"> | CatalogDefinitionViewId | undefined {
     const [top] = this.recordChain(recordId);
     const source = top && this.root.domInputs.get(top)?.sourceId;
-    if (isComponentsViewRoot(source)) return this.definitionView;
+    const componentPage = componentsViewOfRoot(source);
+    if (componentPage) return componentPage;
     const owner = source && this.runtime.graph.ownerOf(source);
     const kind = owner ? this.runtime.graph.getEntry(owner)?.kind : undefined;
     return kind === "page"
@@ -1344,9 +1331,17 @@ export class CatalogWorkspace {
     items: readonly CatalogSelectionItem[],
     options?: { additive?: boolean },
   ): void {
-    const pageId = items[0] && this.pageOfRecord(items[0].identity);
-    if (pageId && pageId !== this.session.getSnapshot().pageId) {
-      this.session.setPage(pageId, items);
+    const owner = items[0] && this.ownerOfRecord(items[0].identity);
+    if (isComponentsView(owner) && owner !== this.definitionView) {
+      this.definitionView = owner;
+      this.session.setDefinitionView(owner, items);
+      return;
+    }
+    if (
+      owner?.startsWith("project:page:") &&
+      owner !== this.session.getSnapshot().pageId
+    ) {
+      this.session.setPage(owner as EntryId<"page">, items);
       return;
     }
     this.session.select(items, options);

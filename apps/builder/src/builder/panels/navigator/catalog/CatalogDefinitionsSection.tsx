@@ -20,7 +20,10 @@ import {
   catalogNextLayoutName,
   type CatalogDefinitionItem,
 } from "../../../catalogRuntime/layouts";
-import { openCatalogDefinition } from "../../../catalogRuntime/openView";
+import {
+  openCatalogDefinition,
+  openCatalogPage,
+} from "../../../catalogRuntime/openView";
 import {
   useCatalogSession,
   useCatalogStepReading,
@@ -28,6 +31,7 @@ import {
 } from "../../../catalogRuntime/react";
 import {
   COMPONENTS_VIEW,
+  isComponentsView,
   PROJECT_COMPONENTS_VIEW,
 } from "../../../catalogRuntime/originView";
 import {
@@ -125,7 +129,10 @@ export const CatalogDefinitionsSection = memo(
     );
 
     const openDefinition = useCallback(
-      (id: CatalogDefinitionViewId) => openCatalogDefinition(workspace, id),
+      (id: CatalogDefinitionViewId) =>
+        isComponentsView(id)
+          ? openCatalogPage(workspace, id)
+          : openCatalogDefinition(workspace, id),
       [workspace],
     );
     const addLayout = useCallback(() => {
@@ -267,8 +274,8 @@ function DefinitionRowContent({
     <div
       className={`elementItem ${state.isSelected ? "active" : ""}`}
       onClick={(event) => {
-        // Esc clears the canvas selection while the open layout stays selected in the tree.
-        if (!isLayout || !state.isSelected) return;
+        // Esc clears the canvas selection while the open row stays selected in the tree.
+        if (!state.isSelected) return;
         const target = event.target;
         if (target instanceof Element && target.closest("button, input"))
           return;

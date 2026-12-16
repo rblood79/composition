@@ -14,6 +14,7 @@ import type {
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import {
   LIBRARY_COMPONENT_PAGE,
+  LOCAL_COMPONENT_PAGE,
   projectInstancesOf,
   withoutComponentPages,
 } from "../../../../../../packages/shared/src/catalog/document/componentPages";
@@ -41,6 +42,7 @@ import {
   CatalogOriginEditError,
   COMPONENTS_VIEW,
   ORIGIN_VIEW_NODE,
+  PROJECT_ORIGIN_VIEW_NODE,
   originCardId,
   originInstanceId,
   originSampleId,
@@ -238,7 +240,10 @@ describe("ADR-248 4e library origin view", () => {
     const roots = [...workspace.root.domInputs.values()].filter(
       (record) => record.parentId === "catalog:root",
     );
-    expect(roots.map((record) => record.sourceId)).toEqual([ORIGIN_VIEW_NODE]);
+    expect(roots.map((record) => record.sourceId)).toEqual([
+      ORIGIN_VIEW_NODE,
+      PROJECT_ORIGIN_VIEW_NODE,
+    ]);
     // Layers: the stored page is a page (user 2026-10-25) — body > cards > lines; the Origin
     // line's first row is the origin (its sample), the other lines' the instances.
     const store = new CatalogLayerTreeStore(
@@ -336,8 +341,12 @@ describe("ADR-248 4e library origin view", () => {
       children: [ORIGIN_VIEW_NODE],
     });
     const project = exported.entries[graph.projectId] as ProjectEntry;
-    expect(project.componentPageIds).toEqual([LIBRARY_COMPONENT_PAGE]);
+    expect(project.componentPageIds).toEqual([
+      LIBRARY_COMPONENT_PAGE,
+      LOCAL_COMPONENT_PAGE,
+    ]);
     expect(project.pageIds).not.toContain(LIBRARY_COMPONENT_PAGE);
+    expect(project.pageIds).not.toContain(LOCAL_COMPONENT_PAGE);
     expect(
       withoutComponentPages(exported).entries[ORIGIN_VIEW_NODE],
     ).toBeUndefined();

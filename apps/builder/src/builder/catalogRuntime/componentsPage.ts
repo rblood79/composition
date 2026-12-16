@@ -1,5 +1,6 @@
 import { tokenToCSSVar, type TokenRef } from "@composition/rendering";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
+import { libraryTokenId } from "../../../../../packages/shared/src/catalog/document/libraryTokenScale";
 import { originForksOf } from "../../../../../packages/shared/src/catalog/document/originFork";
 import {
   componentPageMembers,
@@ -44,6 +45,7 @@ import {
   isLibraryOrigin,
   isPageCard,
   isProjectComponentsView,
+  PROJECT_COMPONENTS_VIEW,
   PROJECT_ORIGIN_VIEW_NODE,
   projectComponentCardId,
   projectComponentOriginCellId,
@@ -67,23 +69,19 @@ import {
   catalogPaletteDefinitionId,
   catalogPaletteItemDefinition,
 } from "./paletteInsert";
+import { newCatalogPageBody } from "./pageBody";
 import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
 /**
- * The Components page (user 2026-10-05, sample `docs/design/components.PNG`): one derived page
- * that draws the built-in component origins as cards grouped by function over a few
- * columns, after the theme's Colors card (read from the theme token table in the workspace's color
- * mode — no Icons, Typography or Spacing card). A card shows the origin (◆ — its one editable sample: its props and styles are the
- * project's override of that origin, `originView` holds the edit rules) with its slots empty, a collection's item, then its instances (◇): variants × states (a line per variant when
- * it has state variants — `<origin>--<state>`, instances of the origin — else its variants side
- * by side); a card draws no line of sizes (user 2026-10-06: it took most of a card). All of it is graph view entries (never saved, exported or indexed). The
- * Layers tree lists the page as card → origin and instances (`catalogComponentsPageRows`).
+ * Library and Local are the two stored pages of the Components canvas. Library
+ * groups built-in origins and their examples after the theme colors. Local
+ * draws project-owned templates. The origins are projected on their cards
+ * only while the canvas is open (ADR-282).
  */
 /**
- * The body's grid columns per breakpoint, each as wide as its cards (user 2026-10-25 「desktop
- * 3*auto, tablet 2*auto, mobile 1*auto」) — the base and the tablet · mobile layers.
+ * Library grid columns on smaller screens. Local used the same overrides before it adopted Body defaults.
  */
-const BODY_COLUMNS = { desktop: 3, tablet: 2, mobile: 1 } as const;
+const BODY_COLUMNS = { tablet: 2, mobile: 1 } as const;
 /**
  * The Library page's desktop columns (user 2026-12-16 「12 column 으로 변경」 — 2 · 3 · 4 · 6 divide it,
  * so a card is a quarter, a third, a half or the whole row wide; before: 4 columns, 2026-10-25).
@@ -688,10 +686,12 @@ export function catalogComponentsPageRows(
   reader: CatalogReader,
   position: CatalogPosition,
 ): CatalogPosition[] | undefined {
-  // (One derived page is shown at a time.)
-  const page =
-    reader.getEntry(ORIGIN_VIEW_NODE) ??
-    reader.getEntry(PROJECT_ORIGIN_VIEW_NODE);
+  // The derived card ids carry their page prefix. Cache against that page's root.
+  const page = reader.getEntry(
+    position.sourceId.startsWith(PROJECT_ORIGIN_VIEW_NODE)
+      ? PROJECT_ORIGIN_VIEW_NODE
+      : ORIGIN_VIEW_NODE,
+  );
   if (!page) return undefined;
   let rows = pageRows.get(page);
   if (!rows) pageRows.set(page, (rows = new Map()));
@@ -735,7 +735,6 @@ function readPageRows(
         index,
       ]),
     );
-    // (The 「No components」 card of an empty page is a note, not a component: no row.)
     return found
       .filter((card) => order.has(card.sourceId))
       .sort((a, b) => order.get(a.sourceId)! - order.get(b.sourceId)!);
@@ -988,52 +987,45 @@ function pageKit(
     if (cardWidth === "100%") cardNames.set(cardId, name);
   };
 
-  /**
-   * The cards in their order under the root — a body, named by its type in Layers as a
-   * page's body is (user 2026-10-14) — on a grid of equal columns, three on
-   * desktop (the Library page's twelve), two on tablet, one on mobile (user 2026-10-25: no column
-   * frames). Its width is the breakpoint's page width, as a page body's (the composition root's page
-   * frame); its height the body rule's `100%` (user 2026-10-25). A Library card is placed on the
-   * twelve columns by its area (`placeCards`) and, with rows of its own, as high as they are.
-   */
+  /** Only Library authors a grid. Local uses the same Body as a new page. */
   const finish = (rootId: NodeId) => {
+    if (rootId === PROJECT_ORIGIN_VIEW_NODE) {
+      fixed(newCatalogPageBody(rootId, cards));
+      return entries;
+    }
     const columns = (breakpoint: "tablet" | "mobile") => ({
       layout: catalogCreationStyle({
         style: {
           gridTemplateColumns: equalTracks(BODY_COLUMNS[breakpoint]),
           // (The desktop's implicit rows go: a card is as tall as its contents.)
-          ...(cardWidth === "100%" ? { gridAutoRows: "auto" } : {}),
+          gridAutoRows: "auto",
         },
       }).layout!,
     });
-    let libraryRows = 0;
-    if (cardWidth === "100%") {
-      const placed = placeLibraryCards(cardNames);
-      cards.splice(0, cards.length, ...placed.map(({ item }) => item));
-      for (const place of placed) {
-        libraryRows = Math.max(libraryRows, place.row + place.rows);
-        const id = place.item;
-        const entry = entries.get(id)!();
-        const [, rows] =
-          LIBRARY_CARD_AREA[cardNames.get(id)!] ?? DEFAULT_CARD_AREA;
-        const written = catalogCreationStyle({
-          style: {
-            gridColumnStart: String(place.column + 1),
-            gridColumnEnd: `span ${place.columns}`,
-            gridRowStart: String(place.row + 1),
-            gridRowEnd: `span ${place.rows}`,
-            // (A card with rows fills its grid area — 100%, the spans decide the size: one row 144px,
-            // two 304px. One with none is as tall as its contents, not stretched to its row.)
-            ...(rows ? { height: "100%" } : { alignSelf: "flex-start" }),
-          },
-        });
-        entries.set(id, () => ({
-          ...entry,
-          layout: { ...entry.layout, ...written.layout },
-          sizing: { ...entry.sizing, ...written.sizing },
-          ...placementLayers(place.columns, rows !== undefined),
-        }));
-      }
+    const placed = placeLibraryCards(cardNames);
+    cards.splice(0, cards.length, ...placed.map(({ item }) => item));
+    for (const place of placed) {
+      const id = place.item;
+      const entry = entries.get(id)!();
+      const [, rows] =
+        LIBRARY_CARD_AREA[cardNames.get(id)!] ?? DEFAULT_CARD_AREA;
+      const written = catalogCreationStyle({
+        style: {
+          gridColumnStart: String(place.column + 1),
+          gridColumnEnd: `span ${place.columns}`,
+          gridRowStart: String(place.row + 1),
+          gridRowEnd: `span ${place.rows}`,
+          // (A card with rows fills its grid area — 100%, the spans decide the size: one row 144px,
+          // two 304px. One with none is as tall as its contents, not stretched to its row.)
+          ...(rows ? { height: "100%" } : { alignSelf: "flex-start" }),
+        },
+      });
+      entries.set(id, () => ({
+        ...entry,
+        layout: { ...entry.layout, ...written.layout },
+        sizing: { ...entry.sizing, ...written.sizing },
+        ...placementLayers(place.columns, rows !== undefined),
+      }));
     }
     fixed(
       node(rootId, BODY_DEFINITION, {
@@ -1042,20 +1034,14 @@ function pageKit(
         ...catalogCreationStyle({
           style: {
             display: "grid",
-            gridTemplateColumns: equalTracks(
-              cardWidth === "100%"
-                ? LIBRARY_DESKTOP_COLUMNS
-                : BODY_COLUMNS.desktop,
-            ),
+            gridTemplateColumns: equalTracks(LIBRARY_DESKTOP_COLUMNS),
             // (Rows 「Auto」 — no row template, so no row count: every row is one unit high, so a
             // card's rows add up to its area. `1fr` rows all grew to the tallest card's need, and
             // rows of their contents' height left the holes and the cards out of step.)
-            ...(libraryRows > 0
-              ? { gridAutoRows: `${LIBRARY_ROW_UNIT}px` }
-              : {}),
+            gridAutoRows: `${LIBRARY_ROW_UNIT}px`,
             gap: GAP,
             padding: PAGE_PADDING,
-            backgroundColor: color("neutral-subtle"),
+            backgroundColor: color("pasteboard"),
           },
         }),
       }),
@@ -1065,7 +1051,6 @@ function pageKit(
   return {
     library,
     color,
-    MUTED_COLOR,
     entries,
     fixed,
     text,
@@ -1661,7 +1646,7 @@ export function catalogProjectComponentsPageEntries(
   graph: CatalogGraph,
   mode: "light" | "dark" = "light",
 ): Map<NodeId, () => NodeEntry> {
-  const { MUTED_COLOR, entries, text, card, finish } = pageKit(graph, mode);
+  const { entries, card, finish } = pageKit(graph, mode);
   const components = catalogProjectComponents(graph);
   for (const component of components) {
     const base = (...path: string[]) =>
@@ -1689,20 +1674,6 @@ export function catalogProjectComponentsPageEntries(
       originCell,
     ]);
   }
-  // An empty page says what fills it.
-  if (components.length === 0)
-    card(
-      `${PROJECT_ORIGIN_VIEW_NODE}/empty/card` as NodeId,
-      `${PROJECT_ORIGIN_VIEW_NODE}/empty/title` as NodeId,
-      "No components",
-      [
-        text(
-          `${PROJECT_ORIGIN_VIEW_NODE}/empty/text` as NodeId,
-          "Select a node and choose Create component.",
-          { fontSize: 12, color: MUTED_COLOR },
-        ),
-      ],
-    );
   return finish(PROJECT_ORIGIN_VIEW_NODE);
 }
 
@@ -1917,7 +1888,10 @@ export function catalogComponentPageCreation(
         kind: "put",
         entry: {
           ...project,
-          componentPageIds: [...(project.componentPageIds ?? []), pageId],
+          // Chart loading can defer Library creation until after Local.
+          componentPageIds: isProjectComponentsView(view)
+            ? [...(project.componentPageIds ?? []), pageId]
+            : [pageId, ...(project.componentPageIds ?? [])],
         },
       },
     );
@@ -1986,6 +1960,54 @@ function storedPageNodes(
   return nodes;
 }
 
+/** Old Local bodies were unnamed grids. Strip only the former generated values once. */
+function migrateLocalBody(root: NodeEntry): NodeEntry {
+  if (root.name !== undefined) return root;
+  const body = { ...root, name: newCatalogPageBody(root.id).name };
+  const legacy = catalogCreationStyle({
+    style: {
+      display: "grid",
+      gridTemplateColumns: equalTracks(3),
+      gridAutoRows: "max-content",
+      padding: 16,
+      gap: 16,
+      backgroundColor: tokenToCSSVar("{color.neutral-subtle}"),
+    },
+  });
+  const withoutDefaults = <T extends object>(fields: T, defaults: T) => {
+    const kept = { ...fields };
+    for (const key in defaults)
+      if (JSON.stringify(kept[key]) === JSON.stringify(defaults[key]))
+        delete kept[key];
+    return kept;
+  };
+  body.visual = withoutDefaults(root.visual, legacy.visual);
+  if (root.layout) {
+    body.layout = withoutDefaults(root.layout, legacy.layout!);
+    if (!Object.keys(body.layout).length) delete body.layout;
+  }
+  if (root.responsive) {
+    body.responsive = { ...root.responsive };
+    for (const tier of ["tablet", "mobile"] as const) {
+      const layer = body.responsive[tier];
+      if (!layer?.layout) continue;
+      const { gridTemplateColumns: columns, ...layout } = layer.layout;
+      if (
+        columns?.kind !== "set" ||
+        columns.value !== equalTracks(BODY_COLUMNS[tier])
+      )
+        continue;
+      const next = { ...layer };
+      if (Object.keys(layout).length) next.layout = layout;
+      else delete next.layout;
+      if (Object.keys(next).length) body.responsive[tier] = next;
+      else delete body.responsive[tier];
+    }
+    if (!Object.keys(body.responsive).length) delete body.responsive;
+  }
+  return body;
+}
+
 /**
  * ADR-282 Phase 3 — the stored Local page follows the project's components: a card for each
  * component it has none for (after the body's last card), none for a component that is gone (its
@@ -2017,7 +2039,16 @@ export function catalogLocalPageSync(
   const gone = [...cells].filter(([origin]) => !wanted.has(origin as never));
   const added = [...wanted].filter((id) => !cells.has(id));
   const empty = componentPageNodeId(`${PROJECT_ORIGIN_VIEW_NODE}/empty/card`);
-  const emptyGone = added.length > 0 && !!graph.storedEntry(empty);
+  const placeholder = graph.storedEntry(empty);
+  const emptyGone =
+    placeholder?.kind === "node" &&
+    placeholder.name === "No components" &&
+    root.children.includes(empty) &&
+    placeholder.children.every(
+      (id) =>
+        id === componentPageNodeId(`${PROJECT_ORIGIN_VIEW_NODE}/empty/title`) ||
+        id === componentPageNodeId(`${PROJECT_ORIGIN_VIEW_NODE}/empty/text`),
+    );
   const entries = catalogProjectComponentsPageEntries(graph, mode);
   // A card's title follows its component's name (a rename) while it is still the page's own —
   // its text still the node's name, as the page wrote both — a title the user wrote stays.
@@ -2043,11 +2074,19 @@ export function catalogLocalPageSync(
         props: { ...stored.props, children: fresh.props.children! },
       });
   }
-  if (!gone.length && !added.length && !emptyGone && !titles.length)
+  const migrated = migrateLocalBody(root);
+  if (
+    !gone.length &&
+    !added.length &&
+    !emptyGone &&
+    !titles.length &&
+    migrated === root
+  )
     return undefined;
   return (reader) => {
     const ops: CatalogOperation[] = [];
     const parents = new Map<string, NodeEntry>();
+    if (migrated !== root) parents.set(root.id, migrated);
     const parentOf = (id: string) => {
       const owner = reader.ownerOf(id);
       const entry = owner
@@ -2185,6 +2224,15 @@ export function catalogLibraryPageSync(
   const root = graph.storedEntry(ORIGIN_VIEW_NODE);
   const page = graph.storedEntry(catalogComponentPageId(COMPONENTS_VIEW));
   if (root?.kind !== "node" || page?.kind !== "page") return undefined;
+  // A stored Library keeps its own Body. Migrate the previous token, never a matching hex.
+  const background = root.visual.backgroundColor;
+  const updateBackground =
+    background?.kind === "set" &&
+    typeof background.value === "object" &&
+    background.value !== null &&
+    "kind" in background.value &&
+    background.value.kind === "token" &&
+    background.value.tokenId === libraryTokenId("{color.neutral-subtle}");
   const origins = libraryCardOrigins(graph);
   const given = page.originIds ? new Set<string>(page.originIds) : undefined;
   const fresh = given ? origins.filter((id) => !given.has(id)) : origins;
@@ -2220,7 +2268,13 @@ export function catalogLibraryPageSync(
       ? [{ stageId, stage, selected }]
       : [];
   });
-  if (given && !fresh.length && !extendGrid && !toggleRows.length)
+  if (
+    given &&
+    !fresh.length &&
+    !extendGrid &&
+    !toggleRows.length &&
+    !updateBackground
+  )
     return regroup.length
       ? () => ({ label: "Sync components page", ops: regroup })
       : undefined;
@@ -2266,9 +2320,10 @@ export function catalogLibraryPageSync(
         },
       });
     // The derived body's order (Library groups).
-    const order = entries.get(ORIGIN_VIEW_NODE)?.().children ?? [];
+    const defaults = entries.get(ORIGIN_VIEW_NODE)!();
+    const order = defaults.children;
     const body = reader.getEntry(ORIGIN_VIEW_NODE);
-    if (added.length && body?.kind === "node") {
+    if ((added.length || updateBackground) && body?.kind === "node") {
       const children = [...body.children];
       for (const card of added) {
         const at = order.indexOf(card);
@@ -2288,7 +2343,10 @@ export function catalogLibraryPageSync(
           children.splice(children.indexOf(after), 0, stored);
         else children.push(stored);
       }
-      ops.push({ kind: "put", entry: { ...body, children } });
+      const visual = updateBackground
+        ? { ...body.visual, backgroundColor: defaults.visual.backgroundColor }
+        : body.visual;
+      ops.push({ kind: "put", entry: { ...body, children, visual } });
     }
     const current = reader.getEntry(page.id);
     if (current?.kind === "page")
@@ -2303,8 +2361,8 @@ const drawnCells = new WeakMap<CatalogGraph, Set<NodeId>>();
  * ADR-282 Phase 3: a stored page's ◆ cells draw their origin first — an unlocked or project
  * origin's template root (its owner's), else a library origin's sample (a view entry).
  */
-function registerDrawnOrigins(graph: CatalogGraph, pageId: EntryId<"page">) {
-  const cells = drawnCells.get(graph) ?? new Set<NodeId>();
+function registerDrawnOrigins(graph: CatalogGraph) {
+  const cells = new Set<NodeId>();
   drawnCells.set(graph, cells);
   for (const id of componentPageMembers(
     (entryId) => graph.storedEntry(entryId),
@@ -2313,7 +2371,6 @@ function registerDrawnOrigins(graph: CatalogGraph, pageId: EntryId<"page">) {
     const entry = graph.storedEntry(id);
     if (entry?.kind !== "node" || !entry.originOf) continue;
     const origin = entry.originOf;
-    if (!componentPageOwns(graph, pageId, id)) continue;
     cells.add(entry.id);
     // (A card that holds its ◆ draws it after its title — user 2026-10-25.)
     graph.setViewChildren(entry.id, isPageCard(entry.id) ? 1 : 0, () => {
@@ -2332,26 +2389,11 @@ function registerDrawnOrigins(graph: CatalogGraph, pageId: EntryId<"page">) {
     });
   }
 }
-/** Whether a stored node is under a component page (its owner chain reaches `pageId`). */
-function componentPageOwns(
-  graph: CatalogGraph,
-  pageId: string,
-  id: string,
-): boolean {
-  for (
-    let cursor: string | undefined = id;
-    cursor;
-    cursor = graph.ownerOf(cursor)
-  )
-    if (cursor === pageId) return true;
-  return false;
-}
 
 /**
- * Show a components page — the built-in origins' (`COMPONENTS_VIEW`) or the project's components
- * (`PROJECT_COMPONENTS_VIEW`) — or stop showing one (`undefined`). A page the project stores
- * (ADR-282 Phase 3) is the document's: the view adds only its samples and the origins its ◆
- * cells draw. Otherwise the page is derived view entries.
+ * Both component pages share one scene. Stored pages only need their drawn origins;
+ * before first storage (e.g. while charts load), the page itself is a view too.
+ * Leaving Components clears both pages' temporary entries and children.
  */
 export function setCatalogComponentsView(
   graph: CatalogGraph,
@@ -2365,19 +2407,25 @@ export function setCatalogComponentsView(
   drawnCells.delete(graph);
   const display = new Map<string, Readonly<Record<string, string>>>();
   graph.setOriginDisplayBindings(display);
-  const views =
-    view === COMPONENTS_VIEW
-      ? libraryViewNodes(graph, NO_ITEMS_LINE)
-      : undefined;
+  const views = view ? libraryViewNodes(graph, NO_ITEMS_LINE) : undefined;
   graph.viewNodes = views;
-  if (!view) return;
-  const stored = catalogComponentPageStored(graph, view);
-  for (const [id, compute] of isProjectComponentsView(view)
-    ? catalogProjectComponentsPageEntries(graph, mode)
-    : catalogComponentsPageEntries(graph, mode, display)) {
+  if (!views) return;
+  if (!catalogComponentPageStored(graph, PROJECT_COMPONENTS_VIEW))
+    for (const [id, compute] of catalogProjectComponentsPageEntries(
+      graph,
+      mode,
+    ))
+      graph.setViewEntry(id, compute);
+
+  const stored = catalogComponentPageStored(graph, COMPONENTS_VIEW);
+  for (const [id, compute] of catalogComponentsPageEntries(
+    graph,
+    mode,
+    display,
+  )) {
     const origin = originOfSample(id);
     if (!stored || origin) graph.setViewEntry(id, compute);
-    if (!views || !origin) continue;
+    if (!origin) continue;
     const fork = graph.getDefinitionOverride(origin);
     if (!fork?.templateRootId) continue;
     // Keep the card's presentation on the editable copy. Authored values win
@@ -2408,5 +2456,5 @@ export function setCatalogComponentsView(
         decorate(target as NodeId, { visual: patch.visual });
     }
   }
-  if (stored) registerDrawnOrigins(graph, catalogComponentPageId(view));
+  registerDrawnOrigins(graph);
 }

@@ -3,7 +3,6 @@ import type {
   CatalogDocument,
   CatalogLibrary,
   EntryId,
-  NodeEntry,
   NodeId,
   PageEntry,
   ProjectEntry,
@@ -13,7 +12,7 @@ import type {
 import { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import { newCatalogEntryId } from "../../../../../packages/shared/src/catalog/document/entryId";
 import { CatalogStorage } from "./storage";
-import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
+import { newCatalogPageBody } from "./pageBody";
 
 const PROJECT_PREFIX = "project:project:";
 
@@ -61,17 +60,7 @@ export function newCatalogProjectDocument(options: {
 }): CatalogDocument {
   const pageId = "project:page:home" as EntryId<"page">;
   const bodyId = "project:node:home-body" as NodeId;
-  const body: NodeEntry = {
-    kind: "node",
-    id: bodyId,
-    definitionId: BODY_DEFINITION,
-    name: "Body",
-    children: [],
-    props: {},
-    visual: {},
-    sizing: {},
-    descendantOverrides: [],
-  };
+  const body = newCatalogPageBody(bodyId);
   // ADR-344: a new project starts with a real Default theme on the `adaptive-v1` color model (not
   // a History edit — revision 0). A project without themes (an older document) keeps ADR-302.
   const theme: ThemeEntry = {

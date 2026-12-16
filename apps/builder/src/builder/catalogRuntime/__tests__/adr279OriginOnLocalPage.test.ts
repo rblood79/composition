@@ -31,7 +31,9 @@ import { catalogProjectComponentCardFrames } from "../componentsPage";
 import { catalogCanvasMenuItems } from "../canvasMenu";
 import { CatalogLayerTreeStore } from "../layerTree";
 import {
+  CatalogOriginEditError,
   COMPONENTS_VIEW,
+  ORIGIN_VIEW_NODE,
   PROJECT_COMPONENTS_VIEW,
   projectComponentCardId,
   componentPageNodeId,
@@ -360,11 +362,14 @@ type CatalogLayerNodeLike = ReturnType<
 >[number];
 
 describe("ADR-279 Decision 3b · 6 · 7 — the Local page card: header, rename, delete, duplicate", () => {
-  it("the Local page's cards have header frames (the component's name) and the Library page none", async () => {
+  it("Local card headers and both drawn origins stay in the scene when focusing Library", async () => {
     const { workspace, graph, definitionId } = await open();
     const frames = catalogProjectComponentCardFrames(graph, workspace.root);
     expect(frames).toHaveLength(1);
     expect(frames[0]).toMatchObject({ id: definitionId, title: "Card" });
+    const local = workspace.root.pageFrameRects().get(PROJECT_COMPONENTS_VIEW)!;
+    expect(frames[0]!.x).toBeGreaterThanOrEqual(local.x);
+    expect(frames[0]!.y).toBeGreaterThanOrEqual(local.y);
     expect(frames[0]!.width).toBeGreaterThan(0);
     expect(frames[0]!.height).toBeGreaterThan(0);
     // The ◆ root is the origin, its instance an instance (Canvas chrome · Layers).
@@ -391,11 +396,24 @@ describe("ADR-279 Decision 3b · 6 · 7 — the Local page card: header, rename,
       id("card"),
     );
     expect((graph.storedEntry(cell) as NodeEntry).originOf).toBe(definitionId);
+    expect(graph.getEntry(ORIGIN_VIEW_NODE)).toBeDefined();
+    expect(() =>
+      workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: ORIGIN_VIEW_NODE }],
+          visual: { paddingLeft: set(12) },
+        }),
+      ),
+    ).toThrow(new CatalogOriginEditError("LIBRARY_LOCKED"));
     workspace.showDefinition(COMPONENTS_VIEW);
     expect(catalogProjectComponentCardFrames(graph, workspace.root)).toEqual(
-      [],
+      frames,
     );
+    expect((graph.getEntry(cell) as NodeEntry).children[0]).toBe(id("card"));
     workspace.showDefinition(undefined);
+    expect((graph.getEntry(cell) as NodeEntry).children).not.toContain(
+      id("card"),
+    );
     expect(catalogProjectComponentCardFrames(graph, workspace.root)).toEqual(
       [],
     );

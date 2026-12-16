@@ -9,6 +9,7 @@ import type {
   PagePlacementDeclaration,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import type { PagePlacement } from "@composition/shared";
+import { isComponentsView } from "./originViewNode";
 import { resolvePlacementForDrop } from "../workspace/canvas/scene/pagePlacementEdit";
 import {
   catalogPagePlacement,
@@ -48,6 +49,7 @@ function placementDeclaration(
 export function catalogPageAlignCommand(
   root: CatalogCompositionRoot,
 ): CatalogCommand | undefined {
+  if (isComponentsView(root.definitionView)) return undefined;
   const graph = root.runtime.graph;
   const project = graph.getEntry(graph.projectId);
   if (project?.kind !== "project") return undefined;
@@ -78,6 +80,7 @@ export function catalogPageDropCommand(
     dropped: { x: number; y: number };
   }[] = [],
 ): CatalogCommand | undefined {
+  if (isComponentsView(root.definitionView)) return undefined;
   const graph = root.runtime.graph;
   const project = graph.getEntry(graph.projectId);
   if (project?.kind !== "project") return undefined;

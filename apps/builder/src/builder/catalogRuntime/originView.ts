@@ -24,9 +24,11 @@ import { LIBRARY_COMPONENT_PAGE } from "../../../../../packages/shared/src/catal
  * sizing, layout, breakpoint layers, fills, the instances beside it, the page's own frames — is refused.
  */
 import {
+  COMPONENT_PAGE_VIEWS,
   COMPONENTS_VIEW,
   PROJECT_COMPONENTS_VIEW,
   PROJECT_ORIGIN_VIEW_NODE,
+  componentsViewOfRoot,
   componentsViewRoot,
   isComponentsViewRoot,
   isProjectComponentsView,
@@ -50,9 +52,11 @@ import {
 } from "./originViewNode";
 
 export {
+  COMPONENT_PAGE_VIEWS,
   COMPONENTS_VIEW,
   PROJECT_COMPONENTS_VIEW,
   PROJECT_ORIGIN_VIEW_NODE,
+  componentsViewOfRoot,
   componentsViewRoot,
   isComponentsViewRoot,
   isProjectComponentsView,

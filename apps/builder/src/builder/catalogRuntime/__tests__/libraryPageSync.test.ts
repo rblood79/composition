@@ -7,6 +7,7 @@
  * 카드는 다시 넣지 마라」); a page stored before the list gives every missing card once.
  */
 import "fake-indexeddb/auto";
+import { tokenToCSSVar } from "@composition/rendering";
 import { beforeAll, describe, expect, it } from "vitest";
 import { preloadChartFamilies } from "./support/chartFamilies";
 import { removeTargets } from "../../../../../../packages/shared/src/catalog/commands";
@@ -29,11 +30,15 @@ import {
   COMPONENTS_VIEW,
   componentPageNodeId,
   ORIGIN_VIEW_NODE,
+  PROJECT_ORIGIN_VIEW_NODE,
   originCardId,
   originInstanceId,
   originSampleId,
 } from "../originView";
-import { catalogPaletteDefinitionId } from "../paletteInsert";
+import {
+  catalogCreationStyle,
+  catalogPaletteDefinitionId,
+} from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
@@ -127,6 +132,114 @@ async function stored() {
 
 // ADR-306 — the Library page stores its Chart type cards once the families are loaded.
 beforeAll(preloadChartFamilies);
+
+it("uses Surface pasteboard for the Library body and updates only the old default", async () => {
+  const { workspace, graph } = await stored();
+  const library = () => graph.storedEntry(ORIGIN_VIEW_NODE) as NodeEntry;
+  const background = (name: string) =>
+    catalogCreationStyle({
+      style: { backgroundColor: tokenToCSSVar(`{color.${name}}`) },
+    }).visual.backgroundColor;
+  const pasteboard = {
+    kind: "set",
+    value: { kind: "token", tokenId: "lib:token:color_pasteboard" },
+  };
+  expect(library().visual.backgroundColor).toEqual(pasteboard);
+  const reopenWith = (name: string) => {
+    const root = library();
+    workspace.runtime.load("Stored Library background", [
+      {
+        kind: "put",
+        entry: {
+          ...root,
+          visual: { ...root.visual, backgroundColor: background(name) },
+        },
+      },
+    ]);
+    workspace.showDefinition(COMPONENTS_VIEW);
+    workspace.showDefinition(undefined);
+  };
+  reopenWith("neutral-subtle");
+  expect(library().visual.backgroundColor).toEqual(pasteboard);
+  reopenWith("accent");
+  expect(library().visual.backgroundColor).toEqual(background("accent"));
+  workspace.dispose();
+});
+
+it("creates an empty Local body with the same defaults as a route page", async () => {
+  const { workspace, graph } = await stored();
+  const home = graph.storedEntry("project:node:home-body") as NodeEntry;
+  expect(graph.storedEntry(PROJECT_ORIGIN_VIEW_NODE)).toEqual({
+    ...home,
+    id: PROJECT_ORIGIN_VIEW_NODE,
+  });
+  workspace.dispose();
+});
+
+it("removes the old Local placeholder and generated grid defaults, preserving other frames and authored fields", async () => {
+  const { workspace, graph } = await stored();
+  const local = () => graph.storedEntry(PROJECT_ORIGIN_VIEW_NODE) as NodeEntry;
+  const empty = componentPageNodeId(PROJECT_ORIGIN_VIEW_NODE + "/empty/card");
+  const other = "project:node:own-frame" as NodeId;
+  const frame = (id: NodeId, name: string): NodeEntry => ({
+    kind: "node",
+    id,
+    name,
+    definitionId: "lib:definition:type-frame",
+    children: [],
+    props: {},
+    visual: {},
+    sizing: {},
+    descendantOverrides: [],
+  });
+  const old = catalogCreationStyle({
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+      gridAutoRows: "max-content",
+      padding: 16,
+      gap: 16,
+      paddingLeft: 30,
+      backgroundColor: tokenToCSSVar("{color.neutral-subtle}"),
+    },
+  });
+  const custom = catalogCreationStyle({
+    style: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
+  }).layout!;
+  const { name: _, ...body } = local();
+  workspace.runtime.load("Legacy Local", [
+    { kind: "put", entry: frame(empty, "No components") },
+    { kind: "put", entry: frame(other, "Frame") },
+    {
+      kind: "put",
+      entry: {
+        ...body,
+        ...old,
+        children: [empty, other],
+        responsive: {
+          tablet: { layout: custom },
+          mobile: {
+            layout: catalogCreationStyle({
+              style: { gridTemplateColumns: "repeat(1, minmax(0, 1fr))" },
+            }).layout!,
+          },
+        },
+      },
+    },
+  ]);
+  workspace.showDefinition(COMPONENTS_VIEW);
+  expect(graph.storedEntry(empty)).toBeUndefined();
+  expect(local().children).toEqual([other]);
+  expect(local().name).toBe("Body");
+  expect(local().layout).toBeUndefined();
+  expect(local().visual).toEqual({ paddingLeft: { kind: "set", value: 30 } });
+  expect(local().responsive).toEqual({ tablet: { layout: custom } });
+  const revision = graph.revision;
+  workspace.showDefinition(undefined);
+  workspace.showDefinition(COMPONENTS_VIEW);
+  expect(graph.revision).toBe(revision);
+  workspace.dispose();
+});
 
 describe("stored Library page follows the built-in origins", () => {
   it("adds the selected toggle once to a saved single-control stage and respects later deletion", async () => {

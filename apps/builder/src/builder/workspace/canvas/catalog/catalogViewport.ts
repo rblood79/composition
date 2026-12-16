@@ -42,6 +42,10 @@ const WIDTH_FIT_MARGIN = 16;
 // Start the title below the floating Canvas toolbar, as in the regular page fit.
 const HEADER_TOP = 56;
 
+export const componentPageTop = (hasCardHeaders: boolean) =>
+  HEADER_TOP +
+  (hasCardHeaders ? 2 : 1) * (PAGE_HEADER_HEIGHT + PAGE_HEADER_GAP);
+
 /**
  * A frame's width fills the container (the Components page: a tall strip of cards, read by scrolling
  * down — fitting its height would shrink it to the zoom floor), and the view starts at its top.
@@ -51,18 +55,29 @@ export function computeWidthFitViewport(
   frame: { x: number; y: number; width: number; height: number },
   containerSize: { width: number; height: number },
   hasCardHeaders = false,
+  obstacles: readonly BoundingBox[] = [],
 ): { x: number; y: number; scale: number } {
+  // Keep both titles clear of the docked panels on entry. The camera still uses the full canvas.
+  let left = 0;
+  let right = containerSize.width;
+  const center = containerSize.width / 2;
+  for (const box of obstacles) {
+    if (
+      box.y + box.height <= HEADER_TOP ||
+      box.y > HEADER_TOP + PAGE_HEADER_HEIGHT
+    )
+      continue;
+    if (box.x + box.width <= center) left = Math.max(left, box.x + box.width);
+    if (box.x >= center) right = Math.min(right, box.x);
+  }
   const scale = clampViewportZoom(
-    Math.min(1, (containerSize.width - 2 * WIDTH_FIT_MARGIN) / frame.width),
+    Math.min(1, (right - left - 2 * WIDTH_FIT_MARGIN) / frame.width),
   );
   return {
     scale,
-    x: (containerSize.width - frame.width * scale) / 2 - frame.x * scale,
+    x: (left + right - frame.width * scale) / 2 - frame.x * scale,
     // Local keeps the individual component headers below its own title.
-    y:
-      HEADER_TOP +
-      (hasCardHeaders ? 2 : 1) * (PAGE_HEADER_HEIGHT + PAGE_HEADER_GAP) -
-      frame.y * scale,
+    y: componentPageTop(hasCardHeaders) - frame.y * scale,
   };
 }
 
@@ -71,9 +86,15 @@ export function fitCatalogPageWidth(
   frame: { x: number; y: number; width: number; height: number },
   containerSize: { width: number; height: number },
   hasCardHeaders = false,
+  obstacles: readonly BoundingBox[] = [],
 ): void {
   if (!containerSize.width || !containerSize.height) return;
-  const view = computeWidthFitViewport(frame, containerSize, hasCardHeaders);
+  const view = computeWidthFitViewport(
+    frame,
+    containerSize,
+    hasCardHeaders,
+    obstacles,
+  );
   getViewportController().setPosition(view.x, view.y, view.scale, "discrete");
 }
 

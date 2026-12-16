@@ -47,8 +47,7 @@ export interface CatalogSessionState {
   readonly targetPick?: { readonly ruleId: EntryId<"interaction"> };
 }
 /**
- * What the edit view shows instead of the pages: a project definition, or the Components page
- * (every built-in component origin).
+ * An open definition, or the active page of the two-frame Components canvas.
  */
 export type CatalogDefinitionViewId =
   EntryId<"definition"> | CatalogComponentsViewId;
@@ -139,12 +138,15 @@ export class CatalogSession {
   setBreakpoint(breakpoint: BreakpointName): void {
     this.set({ breakpoint });
   }
-  /** Enter (a definition id) or leave (`undefined`) the definition edit view; clears the selection. */
-  setDefinitionView(definitionId: CatalogDefinitionViewId | undefined): void {
+  /** Change the edit view and publish its selection together when picking across frames. */
+  setDefinitionView(
+    definitionId: CatalogDefinitionViewId | undefined,
+    selection: readonly CatalogSelectionItem[] = [],
+  ): void {
     if (definitionId === this.state.definitionView) return;
     this.set({
       definitionView: definitionId,
-      selection: [],
+      selection: this.distinct(selection.filter(this.shown)),
       hover: undefined,
       editingContext: undefined,
       textEditing: undefined,

@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Canvas, CanvasKit } from "canvaskit-wasm";
 import type { CatalogSelectionItem } from "../../../catalogRuntime/session";
+import { COMPONENT_PAGE_VIEWS } from "../../../catalogRuntime/originViewNode";
 import {
   catalogAiEffectBounds,
   catalogMeasureGuides,
@@ -223,38 +224,57 @@ describe("Builder 전용 Page 기본 테두리", () => {
     node.dispose();
   });
 
-  it("hover·선택이 기본 테두리를 대체하고 해제하면 기본 색으로 돌아온다", () => {
-    const input = inputs();
-    const base = input.session();
-    const { ck, canvas } = surface();
-    const node = catalogOverlayNode(ck, input);
-    input.session = () => ({
-      ...base,
-      hover: item("a"),
-      selection: [item("b")],
-    });
-    node.renderSkia(canvas, viewport);
-    expect(canvas.drawRect).not.toHaveBeenCalled();
-    expect(renderHoverHighlight).toHaveBeenCalledTimes(1);
-    expect(renderSelectionBox).toHaveBeenCalledTimes(1);
+  it.each(COMPONENT_PAGE_VIEWS)(
+    "%s 활성 시 두 페이지의 외곽선만 1px로 그린다",
+    (definitionView) => {
+      const input = inputs();
+      input.session = () => ({ ...inputs().session(), definitionView });
+      input.pageBorders = () => ({ roots: ["a", "b"], color, fold: 6 });
+      const { ck, canvas, paint } = surface();
+      const node = catalogOverlayNode(ck, input);
+      node.renderSkia(canvas, viewport);
+      expect(canvas.drawRect).toHaveBeenCalledTimes(2);
+      expect(paint.setStrokeWidth).toHaveBeenCalledWith(0.5);
+      expect(paint.setColor).toHaveBeenCalledWith(color);
+      node.dispose();
+    },
+  );
 
-    vi.clearAllMocks();
-    input.session = () => ({
-      ...base,
-      hover: item("a"),
-      selection: [item("a")],
-    });
-    node.renderSkia(canvas, viewport);
-    expect(renderHoverHighlight).not.toHaveBeenCalled();
-    expect(renderSelectionBox).toHaveBeenCalledTimes(1);
-    expect(canvas.drawRect).toHaveBeenCalledTimes(1);
+  it.each([undefined, ...COMPONENT_PAGE_VIEWS])(
+    "%s에서 hover·선택이 기본 테두리를 대체하고 해제하면 기본 색으로 돌아온다",
+    (definitionView) => {
+      const input = inputs();
+      const base = { ...input.session(), definitionView };
+      const { ck, canvas } = surface();
+      const node = catalogOverlayNode(ck, input);
+      input.session = () => ({
+        ...base,
+        hover: item("a"),
+        selection: [item("b")],
+      });
+      node.renderSkia(canvas, viewport);
+      expect(canvas.drawRect).not.toHaveBeenCalled();
+      expect(renderHoverHighlight).toHaveBeenCalledTimes(1);
+      expect(renderSelectionBox).toHaveBeenCalledTimes(1);
 
-    vi.clearAllMocks();
-    input.session = () => base;
-    node.renderSkia(canvas, viewport);
-    expect(canvas.drawRect).toHaveBeenCalledTimes(2);
-    node.dispose();
-  });
+      vi.clearAllMocks();
+      input.session = () => ({
+        ...base,
+        hover: item("a"),
+        selection: [item("a")],
+      });
+      node.renderSkia(canvas, viewport);
+      expect(renderHoverHighlight).not.toHaveBeenCalled();
+      expect(renderSelectionBox).toHaveBeenCalledTimes(1);
+      expect(canvas.drawRect).toHaveBeenCalledTimes(1);
+
+      vi.clearAllMocks();
+      input.session = () => base;
+      node.renderSkia(canvas, viewport);
+      expect(canvas.drawRect).toHaveBeenCalledTimes(2);
+      node.dispose();
+    },
+  );
 
   it("뒤 Page의 기본 선은 앞 Page에 가려진다", () => {
     const input = inputs();

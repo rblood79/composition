@@ -384,7 +384,10 @@ export function catalogOverlayNode(
         }
         return rects;
       };
-      const pages = !state.definitionView ? inputs.pageBorders?.() : undefined;
+      const pages =
+        !state.definitionView || isComponentsView(state.definitionView)
+          ? inputs.pageBorders?.()
+          : undefined;
       if (pages && pageBorderPaint) {
         pageBorderPaint.setColor(pages.color);
         pageBorderPaint.setStrokeWidth(1 / zoom);
@@ -406,8 +409,12 @@ export function catalogOverlayNode(
             },
           );
       }
-      // The fold: where the breakpoint's screen ends in a taller frame (selected or not).
-      if (pages?.fold !== undefined && pageBorderPaint) {
+      // Only route pages have a viewport fold. The component catalog just shares their outline.
+      if (
+        !state.definitionView &&
+        pages?.fold !== undefined &&
+        pageBorderPaint
+      ) {
         for (const id of pages.roots) {
           const box = bounds.get(id);
           if (!box || pages.fold >= box.height - 0.5) continue;

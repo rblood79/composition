@@ -20,7 +20,11 @@ import {
   catalogNavigatorTabOf,
   catalogNewLayoutCommand,
 } from "../layouts";
-import { COMPONENTS_VIEW } from "../originView";
+import {
+  COMPONENTS_VIEW,
+  PROJECT_COMPONENTS_VIEW,
+  componentsViewRoot,
+} from "../originView";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogWorkspaceProvider } from "../react";
 import { CatalogStorage } from "../storage";
@@ -208,6 +212,57 @@ describe("ADR-248 4e Navigator tabs", () => {
     fireEvent.click(tab("Pages"));
     expect(workspace.session.getSnapshot().definitionView).toBe(undefined);
     expect(tab("Pages").getAttribute("aria-selected")).toBe("true");
+    workspace.dispose();
+  });
+
+  it("keeps both component pages on one canvas and follows tree and canvas selection", async () => {
+    const { workspace } = await open();
+    const session = workspace.session;
+    const home = session.getSnapshot().pageId;
+    const reveal = vi.fn();
+    workspace.subscribeReveal(reveal);
+    render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogNavigatorPanel />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Components" }));
+    const root = workspace.root;
+    const library = componentsViewRoot(COMPONENTS_VIEW);
+    const local = componentsViewRoot(PROJECT_COMPONENTS_VIEW);
+    const selected = () => session.getSnapshot().selection[0]?.target;
+    expect(selected()).toEqual({ kind: "node", id: library });
+    expect(
+      root.pageRootRecords().map((id) => root.domInputs.get(id)?.sourceId),
+    ).toEqual([library, local]);
+    const tree = () =>
+      within(screen.getByRole("treegrid", { name: "Components" }));
+    fireEvent.click(tree().getByText("Local"));
+    expect(workspace.root === root).toBe(true);
+    expect(selected()).toEqual({ kind: "node", id: local });
+    expect(reveal).toHaveBeenLastCalledWith(PROJECT_COMPONENTS_VIEW);
+    act(() => session.clearSelection());
+    fireEvent.click(tree().getByText("Local"));
+    expect(selected()).toEqual({ kind: "node", id: local });
+    act(() => workspace.selectRecords(root.recordsOfSource(library)));
+    expect(session.getSnapshot().definitionView).toBe(COMPONENTS_VIEW);
+    expect(
+      tree()
+        .getByText("Library")
+        .closest('[role="row"]')
+        ?.getAttribute("aria-selected"),
+    ).toBe("true");
+    act(() => workspace.selectRecords(root.recordsOfSource(local)));
+    expect(session.getSnapshot().definitionView).toBe(PROJECT_COMPONENTS_VIEW);
+    expect(session.getSnapshot().pageId).toBe(home);
+    fireEvent.click(tree().getByText("Library"));
+    expect(reveal).toHaveBeenLastCalledWith(COMPONENTS_VIEW);
+    expect(workspace.root === root).toBe(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Pages" }));
+    expect(session.getSnapshot().pageId).toBe(home);
+    expect(workspace.root.pageRootRecords()).toHaveLength(1);
     workspace.dispose();
   });
 

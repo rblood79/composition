@@ -18,6 +18,7 @@ import {
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
+import { COMPONENTS_VIEW, PROJECT_COMPONENTS_VIEW } from "../originView";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 
 /**
@@ -98,6 +99,36 @@ async function open(screenWidth?: number) {
 }
 
 describe("ADR-248 4e page grid settings", () => {
+  it("lays Library and Local out together on the Pages grid, with independent heights", async () => {
+    const { workspace, edit } = await open(1920);
+    edit("desktop", { kind: "gap", gap: 112 });
+    workspace.showDefinition(PROJECT_COMPONENTS_VIEW);
+    const frames = workspace.root.pageFrameRects();
+    expect([...frames.keys()]).toEqual([
+      COMPONENTS_VIEW,
+      PROJECT_COMPONENTS_VIEW,
+    ]);
+    const library = frames.get(COMPONENTS_VIEW)!;
+    expect(library).toMatchObject({ x: 0, y: 0, width: 1920 });
+    expect(library.height).toBeGreaterThan(1080);
+    expect(frames.get(PROJECT_COMPONENTS_VIEW)).toMatchObject({
+      x: 1920 + 112,
+      y: 0,
+      width: 1920,
+      height: 1080,
+    });
+    const [, localBody] = workspace.root.pageRootRecords();
+    expect(workspace.root.domInputs.get(localBody!)!.children).toEqual([]);
+    edit("desktop", { kind: "direction", direction: "vertical" });
+    expect(
+      workspace.root.pageFrameRects().get(PROJECT_COMPONENTS_VIEW),
+    ).toMatchObject({
+      x: 0,
+      y: library.height + 112,
+    });
+    workspace.dispose();
+  });
+
   it("gap, columns, direction and a tier override write the project's pageLayout", async () => {
     const { workspace, layout, edit } = await open();
     expect(catalogPageLayoutView(undefined, "desktop")).toMatchObject({

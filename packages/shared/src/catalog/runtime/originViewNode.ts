@@ -16,8 +16,12 @@ export const COMPONENTS_VIEW = "view:components";
  * edit there is an edit of the origin) and an instance beside it.
  */
 export const PROJECT_COMPONENTS_VIEW = "view:project-components";
-export type CatalogComponentsViewId =
-  typeof COMPONENTS_VIEW | typeof PROJECT_COMPONENTS_VIEW;
+/** Fixed order on the Components grid, independent of which page is active. */
+export const COMPONENT_PAGE_VIEWS = [
+  COMPONENTS_VIEW,
+  PROJECT_COMPONENTS_VIEW,
+] as const;
+export type CatalogComponentsViewId = (typeof COMPONENT_PAGE_VIEWS)[number];
 /** Either derived components page (the built-in origins, or the project's components). */
 export const isComponentsView = (
   id: string | undefined,
@@ -39,9 +43,18 @@ export const PROJECT_ORIGIN_VIEW_NODE =
 /** The root frame a derived components page draws. */
 export const componentsViewRoot = (view: CatalogComponentsViewId): NodeId =>
   isProjectComponentsView(view) ? PROJECT_ORIGIN_VIEW_NODE : ORIGIN_VIEW_NODE;
+export const componentsViewOfRoot = (
+  id: string | undefined,
+): CatalogComponentsViewId | undefined =>
+  id === ORIGIN_VIEW_NODE
+    ? COMPONENTS_VIEW
+    : id === PROJECT_ORIGIN_VIEW_NODE
+      ? PROJECT_COMPONENTS_VIEW
+      : undefined;
+
 /** A derived components page's root frame. */
 export const isComponentsViewRoot = (id: string | undefined): boolean =>
-  id === ORIGIN_VIEW_NODE || id === PROJECT_ORIGIN_VIEW_NODE;
+  componentsViewOfRoot(id) !== undefined;
 
 /**
  * ADR-282 Phase 3 — a Components page node stored in the document (the page made the first time
