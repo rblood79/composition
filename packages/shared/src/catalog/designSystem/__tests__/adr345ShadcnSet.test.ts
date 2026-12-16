@@ -82,6 +82,7 @@ const read = (type: string, size: string) => {
   const block = rules[type].sizes[size];
   const out: Record<string, number> = {};
   for (const slot of [
+    "cardSpacing",
     "paddingX",
     "paddingY",
     "gap",
@@ -272,13 +273,23 @@ describe("shadcn set vs the source fixture", () => {
     compare(
       "Card",
       "M",
-      { borderRadius: d.radius, paddingX: spacing[0], paddingY: spacing[0] },
+      {
+        borderRadius: d.radius,
+        paddingX: 0,
+        paddingY: 0,
+        cardSpacing: spacing[0],
+      },
       read("Card", "M"),
     );
     compare(
       "Card",
       "S",
-      { borderRadius: d.radius, paddingX: spacing[1], paddingY: spacing[1] },
+      {
+        borderRadius: d.radius,
+        paddingX: 0,
+        paddingY: 0,
+        cardSpacing: spacing[1],
+      },
       read("Card", "S"),
     );
   });

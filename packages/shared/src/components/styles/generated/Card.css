@@ -26,7 +26,7 @@
 
   /* Default size */
   height: auto;
-  padding: 16px 16px;
+  padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
   border-radius: var(--catalog-token-radius-lg);
   border-width: var(--border-width-thin);
@@ -94,7 +94,7 @@
 
 .react-aria-Card[data-size="XS"] {
   height: auto;
-  padding: 8px 8px;
+  padding: 0px 0px;
   font-size: var(--catalog-token-text-xs);
   border-radius: var(--catalog-token-radius-sm);
   border-width: var(--border-width-thin);
@@ -102,7 +102,7 @@
 
 .react-aria-Card[data-size="S"] {
   height: auto;
-  padding: 12px 12px;
+  padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-md);
   border-width: var(--border-width-thin);
@@ -110,7 +110,7 @@
 
 .react-aria-Card[data-size="M"] {
   height: auto;
-  padding: 16px 16px;
+  padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
   border-radius: var(--catalog-token-radius-lg);
   border-width: var(--border-width-thin);
@@ -118,7 +118,7 @@
 
 .react-aria-Card[data-size="L"] {
   height: auto;
-  padding: 20px 20px;
+  padding: 0px 0px;
   font-size: var(--catalog-token-text-lg);
   border-radius: var(--catalog-token-radius-xl);
   border-width: var(--border-width-thin);
@@ -126,7 +126,7 @@
 
 .react-aria-Card[data-size="XL"] {
   height: auto;
-  padding: 24px 24px;
+  padding: 0px 0px;
   font-size: var(--catalog-token-text-lg);
   border-radius: var(--catalog-token-radius-xl);
   border-width: var(--border-width-thin);
@@ -243,57 +243,8 @@
   width: calc(var(--catalog-token-size-unit) * 400 / 1);
 }
 
-.react-aria-Card[data-density="compact"][data-size="XS"] {
-  padding: 6px;
-}
-
-.react-aria-Card[data-density="compact"][data-size="S"] {
-  padding: 8px;
-}
-
-.react-aria-Card[data-density="compact"][data-size="M"] {
-  padding: 12px;
-}
-
-.react-aria-Card[data-density="compact"][data-size="L"] {
-  padding: 16px;
-}
-
-.react-aria-Card[data-density="compact"][data-size="XL"] {
-  padding: 20px;
-}
-
-.react-aria-Card[data-density="spacious"][data-size="XS"] {
-  padding: 12px;
-}
-
-.react-aria-Card[data-density="spacious"][data-size="S"] {
-  padding: 16px;
-}
-
-.react-aria-Card[data-density="spacious"][data-size="M"] {
-  padding: 20px;
-}
-
-.react-aria-Card[data-density="spacious"][data-size="L"] {
-  padding: 24px;
-}
-
-.react-aria-Card[data-density="spacious"][data-size="XL"] {
-  padding: 28px;
-}
-
 .react-aria-Card[data-variant="quiet"] {
-  padding: 0px;
   overflow: visible;
-}
-
-.react-aria-Card[data-variant="quiet"][data-density="compact"] {
-  padding: 0px;
-}
-
-.react-aria-Card[data-variant="quiet"][data-density="spacious"] {
-  padding: 0px;
 }
 
 

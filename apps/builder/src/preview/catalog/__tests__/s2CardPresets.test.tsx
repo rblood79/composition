@@ -59,29 +59,22 @@ describe("S2 §9.3 Card presets — AssetCard · UserCard · ProductCard · Coll
     120_000,
   );
 
-  it.each([
-    ["AssetCard", 0],
-    ["CollectionCard", 0],
-    ["UserCard", 16],
-    ["ProductCard", 16],
-  ])(
-    "%s: Content has fixed top/bottom spacing",
-    async (type, bottom) => {
-      const t = await open(type as string);
-      for (const size of ["XS", "S", "M", "L", "XL"]) {
+  it.each(["AssetCard", "CollectionCard", "UserCard", "ProductCard"])(
+    "%s: Content uses the card spacing even without a footer",
+    async (type) => {
+      const t = await open(type);
+      for (const [index, size] of ["XS", "S", "M", "L", "XL"].entries()) {
         t.h.declare(t.id, { size });
-        expect(t.child("Content").derivedProps).toMatchObject({
-          _cardPadTop: 16,
-          _cardPadBottom: bottom,
-        });
+        const pad =
+          (t.card().props.density === "spacious" ? 12 : 8) + 4 * index;
         const content = t
           .dom()
           .querySelector<HTMLElement>(":scope > .react-aria-Content")!;
         expect(t.child("Content").visual.gap).toBe(8);
         expect(content.style.rowGap || content.style.gap).toBe("8px");
         expect(content.style.columnGap || content.style.gap).toBe("8px");
-        expect(content.style.paddingTop).toBe("16px");
-        expect(content.style.paddingBottom).toBe(`${bottom}px`);
+        expect(content.style.paddingTop).toBe(`${pad}px`);
+        expect(content.style.paddingBottom).toBe(`${pad}px`);
       }
       t.h.view.unmount();
     },

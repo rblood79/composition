@@ -327,7 +327,7 @@ export function catalogBoxModel(
   //  `catalogTimelineItemDerived`'s pads.)
   // (An authored padding on that edge — its side, its axis or the shorthand — wins over them as in
   //  the DOM, where the inline authored style comes after the derived one: 판독 F6.)
-  const stepPad = (edge: "Top" | "Right" | "Bottom" | "Left") =>
+  const derivedPad = (edge: "Top" | "Right" | "Bottom" | "Left") =>
     [
       `padding${edge}`,
       edge === "Top" || edge === "Bottom" ? "paddingY" : "paddingX",
@@ -335,16 +335,15 @@ export function catalogBoxModel(
     ].some((key) => authoredVisual[key] !== undefined)
       ? undefined
       : (length(node.derivedProps?.[`_stepPad${edge}`]) ??
-        length(node.derivedProps?.[`_timelinePad${edge}`]));
+        length(node.derivedProps?.[`_timelinePad${edge}`]) ??
+        length(
+          edge === "Top"
+            ? node.derivedProps?._cardPaddingTop
+            : node.derivedProps?._cardPadding,
+        ));
   const padding = {
-    // (S2 Card's Content · Footer: their spacing in the card — `catalogCardSection`'s `_cardPadTop` ·
-    //  `_cardPadBottom`; an authored padding wins.)
     top:
-      center("paddingTop") ??
-      side(
-        "paddingTop",
-        stepPad("Top") ?? paddingY ?? length(node.derivedProps?._cardPadTop),
-      ),
+      center("paddingTop") ?? side("paddingTop", derivedPad("Top") ?? paddingY),
     // ADR-295 후속 C7 — S2's checkbox column (`TableView.tsx` `selectAllCheckboxColumn` ·
     //   `checkboxCellStyle` — `paddingStart: 16`, `paddingEnd: 8`): the Column · Cell holding the
     //   selection checkbox ends 8 in (`_tableSelectionPart`, `presence.ts`); an authored end wins.
@@ -353,19 +352,14 @@ export function catalogBoxModel(
       (node.derivedProps?._tableSelectionPart === true
         ? CATALOG_SELECTION_PART_PADDING_END
         : (length(node.derivedProps?._toastPaddingRight) ??
-          stepPad("Right") ??
+          derivedPad("Right") ??
           paddingX)),
     // (S2 `renderActionBar`: while a CardView's · Table's · Tree's action bar shows, its bottom
     //  padding is the bar's room — `catalogActionBarSpace`, S2's inline `paddingBottom`.)
     bottom:
       length(node.derivedProps?._actionBarSpace) ??
       center("paddingBottom") ??
-      side(
-        "paddingBottom",
-        stepPad("Bottom") ??
-          paddingY ??
-          length(node.derivedProps?._cardPadBottom),
-      ),
+      side("paddingBottom", derivedPad("Bottom") ?? paddingY),
     // (295 후속 C9: S2 Toast's start · end hold its icon · close — `catalogToastEdges`.
     //  ADR-315 Phase 5: a group's tree cell keeps its expand button's room after its start —
     //  `catalogTreeCellGlyph`.)
@@ -374,7 +368,7 @@ export function catalogBoxModel(
       side(
         "paddingLeft",
         length(node.derivedProps?._toastPaddingLeft) ??
-          stepPad("Left") ??
+          derivedPad("Left") ??
           paddingX,
       ),
     ),

@@ -165,8 +165,7 @@ const CARD = derive("Card", (rule) => {
   for (const step of ["S", "M"] as const) {
     const block = rule.sizes[step] as Rule;
     block.borderRadius = "{radius.xl}";
-    block.paddingX = px(SHADCN_CARD_SIZES[step]);
-    block.paddingY = px(SHADCN_CARD_SIZES[step]);
+    block.cardSpacing = SHADCN_CARD_SIZES[step];
   }
 });
 

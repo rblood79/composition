@@ -3866,16 +3866,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
     },
     sizes: {
-      // S2 체크리스트 §9.3 (6-7, 사용자 결정 2026-11-24 「포함」): the padding is S2's `--card-spacing` at
-      //   `density: regular` (`Card.tsx` — XS 8 · S 12 · M 16 · L 20 · XL 24); compact · spacious are
-      //   `structure.composition.containerVariants.density`. No gap — S2 spaces the sections by their
-      //   own padding (Content, `catalogCardSection`). Footer adds no top padding. Preview stays within the card padding
-      //   without margins (user 2026-12-13 — `catalogCardPreviewLayout`).
+      // Direct Content and Footer own the spacing. Preview fills the inner border.
       XS: {
         fontSize: "{typography.text-xs}",
         borderRadius: "{radius.sm}",
-        paddingX: 8,
-        paddingY: 8,
+        cardSpacing: 8,
+        paddingX: 0,
+        paddingY: 0,
         gap: 0,
         borderWidth: "{border.width.thin}",
         height: 0,
@@ -3883,8 +3880,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       S: {
         fontSize: "{typography.text-sm}",
         borderRadius: "{radius.md}",
-        paddingX: 12,
-        paddingY: 12,
+        cardSpacing: 12,
+        paddingX: 0,
+        paddingY: 0,
         gap: 0,
         borderWidth: "{border.width.thin}",
         height: 0,
@@ -3892,8 +3890,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       M: {
         fontSize: "{typography.text-base}",
         borderRadius: "{radius.lg}",
-        paddingX: 16,
-        paddingY: 16,
+        cardSpacing: 16,
+        paddingX: 0,
+        paddingY: 0,
         gap: 0,
         borderWidth: "{border.width.thin}",
         height: 0,
@@ -3901,8 +3900,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       L: {
         fontSize: "{typography.text-lg}",
         borderRadius: "{radius.xl}",
-        paddingX: 20,
-        paddingY: 20,
+        cardSpacing: 20,
+        paddingX: 0,
+        paddingY: 0,
         gap: 0,
         borderWidth: "{border.width.thin}",
         height: 0,
@@ -3910,8 +3910,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       XL: {
         fontSize: "{typography.text-lg}",
         borderRadius: "{radius.xl}",
-        paddingX: 24,
-        paddingY: 24,
+        cardSpacing: 24,
+        paddingX: 0,
+        paddingY: 0,
         gap: 0,
         borderWidth: "{border.width.thin}",
         height: 0,
@@ -4052,40 +4053,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             L: { styles: { width: scaledLengthRef(320) } },
             XL: { styles: { width: scaledLengthRef(400) } },
           },
-          density: {
-            compact: {
-              nested: [
-                { selector: '&[data-size="XS"]', styles: { padding: "6px" } },
-                { selector: '&[data-size="S"]', styles: { padding: "8px" } },
-                { selector: '&[data-size="M"]', styles: { padding: "12px" } },
-                { selector: '&[data-size="L"]', styles: { padding: "16px" } },
-                { selector: '&[data-size="XL"]', styles: { padding: "20px" } },
-              ],
-            },
-            spacious: {
-              nested: [
-                { selector: '&[data-size="XS"]', styles: { padding: "12px" } },
-                { selector: '&[data-size="S"]', styles: { padding: "16px" } },
-                { selector: '&[data-size="M"]', styles: { padding: "20px" } },
-                { selector: '&[data-size="L"]', styles: { padding: "24px" } },
-                { selector: '&[data-size="XL"]', styles: { padding: "28px" } },
-              ],
-            },
-          },
           variant: {
-            quiet: {
-              styles: { padding: "0px", overflow: "visible" },
-              nested: [
-                {
-                  selector: '&[data-density="compact"]',
-                  styles: { padding: "0px" },
-                },
-                {
-                  selector: '&[data-density="spacious"]',
-                  styles: { padding: "0px" },
-                },
-              ],
-            },
+            quiet: { styles: { overflow: "visible" } },
           },
         },
       },
@@ -4174,9 +4143,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         flexDirection: "row",
         alignItems: "center",
         width: "100%",
-        // (ADR-256 Phase 10: its alignment and gap are its owner's — the Card rule's
-        //   `staticSelectors`. A Card's footer has no top padding of its own — the template's inline
-        //   `paddingTop: 8px` was removed, user 2026-10-25 「footer 에 paddingtop:8px 기본값 제거」.)
+        // Card owns alignment, gap and section padding.
       },
       stateStyles: {
         ...FOCUS_RING_STATE,

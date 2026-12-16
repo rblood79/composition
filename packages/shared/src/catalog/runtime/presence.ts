@@ -1,5 +1,5 @@
 import { today } from "@internationalized/date";
-import { CARD_CONTENT_PADDING } from "../rule/card";
+import { CARD_DENSITY_SPACING } from "../rule/card";
 import {
   scheduleGanttOf,
   scheduleHeaderOwnerOf,
@@ -718,42 +718,15 @@ function catalogCardCheckboxCard(
     : undefined;
 }
 
-/**
- * S2 `--card-spacing` (`Card.tsx`): the card's spacing at its size and `density` — the Card rule's
- * size block (regular) or its `containerVariants.density` block's `&[data-size]` compound. The
- * spacing places the sections and the checkbox; the card's padding is the same value but 0 on a
- * quiet card (S2 `--card-padding-x/y`).
- */
 function catalogCardSpacing(card: CatalogConsumerNode): number | undefined {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
-    .Card;
-  const size = String(card.props.size ?? "M");
   const density = String(card.props.density ?? "regular");
-  const variants = (
-    rule?.structure?.composition as
-      | {
-          containerVariants?: Record<
-            string,
-            Record<
-              string,
-              {
-                nested?: ReadonlyArray<{
-                  selector: string;
-                  styles: Record<string, string>;
-                }>;
-              }
-            >
-          >;
-        }
-      | undefined
-  )?.containerVariants;
-  const compound = variants?.density?.[density]?.nested?.find(
-    (nested) => nested.selector === `&[data-size="${size}"]`,
-  )?.styles.padding;
-  if (compound !== undefined) return Number.parseFloat(compound);
-  const value = (rule?.sizes as Record<string, { paddingX?: unknown }>)?.[size]
-    ?.paddingX;
-  return typeof value === "number" ? value : undefined;
+  const size = String(card.props.size ?? "M");
+  const sizes = activeComponentRulesTable().Card.sizes;
+  return (
+    CARD_DENSITY_SPACING[density]?.[size] ??
+    sizes[size]?.cardSpacing ??
+    sizes.M.cardSpacing
+  );
 }
 
 /** A Card's sections in its flow — not its absolute selection indicator · checkbox plate. */
@@ -773,11 +746,7 @@ function catalogCardFlowChildren(
     );
 }
 
-/**
- * Card sections: Preview stays inside the card padding without margins. Content has fixed 16px
- * top/bottom padding; a final Content (AssetCard/CollectionCard) keeps its bottom padding zero.
- * Footer adds no top padding (user 2026-12-13). Undefined for other nodes.
- */
+/** Only direct sections inherit their Card's spacing. */
 export function catalogCardSection(
   node: CatalogConsumerNode,
   get: CatalogRecordLookup,
@@ -792,8 +761,8 @@ export function catalogCardSection(
   if (!CARD_SECTION_TYPES.has(type)) return undefined;
   const card = get(node.parentId);
   if (!card || typeOf(card) !== "Card") return undefined;
-  const flow = catalogCardFlowChildren(card, get, typeOf);
   if (type === "Avatar" || type === "Image") {
+    const flow = catalogCardFlowChildren(card, get, typeOf);
     // (S2 UserCard's Avatar · ProductCard's thumbnail right after the preview: up half its height
     //  over it — `:is([slot=preview] + *)` `marginTop: calc(var(--size) / -2)` · `calc(self(height)
     //  / -2)`; a positioned box so it draws over the preview.)
@@ -819,7 +788,6 @@ export function catalogCardSection(
         }
       : undefined;
   }
-  const last = flow[flow.length - 1]?.id === node.id;
   if (type === "CardPreview") {
     const out: Record<string, number | string> = { _cardPreview: 1 };
     // (S2 quiet: the card does not clip — the preview takes the card's corner, its size's radius.)
@@ -833,10 +801,12 @@ export function catalogCardSection(
     }
     return out;
   }
-  if (type === "Footer") return undefined;
+  const padding = catalogCardSpacing(card);
+  if (padding === undefined) return undefined;
+  // Content already provides the space above the action row.
   return {
-    _cardPadTop: CARD_CONTENT_PADDING,
-    _cardPadBottom: last ? 0 : CARD_CONTENT_PADDING,
+    _cardPadding: padding,
+    _cardPaddingTop: type === "Footer" ? 0 : padding,
   };
 }
 
@@ -3398,7 +3368,7 @@ function derivedPropsBeforeSkeleton(
     ? { ...withSelection, isIndeterminate: true }
     : withSelection;
   // (A Card's selection Checkbox plate sits at the card's spacing from its corner — S2
-  //  `CardCheckbox` `top` · `insetStart: '--card-spacing'`: the card's padding at its size.)
+  //  `CardCheckbox` `top` · `insetStart: '--card-spacing'`: the card's section spacing.)
   const checkboxCard = catalogCardCheckboxCard(node, get, typeOf);
   const cardSpacing = checkboxCard
     ? catalogCardSpacing(checkboxCard)

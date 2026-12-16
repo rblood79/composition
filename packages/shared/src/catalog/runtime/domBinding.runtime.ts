@@ -7625,10 +7625,6 @@ export function useCatalogDomInput(
   return useSyncExternalStore(subscribe, read, read);
 }
 
-/**
- * An S2 Card section's inline values: a Content's spacing (`_cardPadTop` ·
- * `_cardPadBottom`) as its padding, a quiet card's preview corner (`cardRadius`).
- */
 function catalogCardSectionStyle(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
@@ -7650,26 +7646,23 @@ function catalogCardSectionStyle(
     const radius = catalogDerivedRestVisual(root, node).radius;
     return typeof radius === "number" ? { borderRadius: `${radius}px` } : {};
   }
-  if (
-    typeof derived?._cardPadTop !== "number" &&
-    typeof derived?._cardPadBottom !== "number"
-  )
-    return {};
+  if (typeof derived?._cardPadding !== "number") return {};
   const authored = catalogAuthoredVisual(root, node);
-  if (authored.padding !== undefined || authored.paddingY !== undefined)
-    return {};
-  const padding = catalogBoxModel(node).padding;
+  if (authored.padding !== undefined) return {};
+  const padding = catalogBoxModel(node, authored).padding;
   const out: CSSProperties = {};
-  if (
-    typeof derived._cardPadTop === "number" &&
-    authored.paddingTop === undefined
-  )
-    out.paddingTop = cssLength(padding?.top ?? 0);
-  if (
-    typeof derived._cardPadBottom === "number" &&
-    authored.paddingBottom === undefined
-  )
-    out.paddingBottom = cssLength(padding?.bottom ?? 0);
+  if (authored.paddingY === undefined) {
+    if (authored.paddingTop === undefined)
+      out.paddingTop = cssLength(padding?.top ?? 0);
+    if (authored.paddingBottom === undefined)
+      out.paddingBottom = cssLength(padding?.bottom ?? 0);
+  }
+  if (authored.paddingX === undefined) {
+    if (authored.paddingLeft === undefined)
+      out.paddingLeft = cssLength(padding?.left ?? 0);
+    if (authored.paddingRight === undefined)
+      out.paddingRight = cssLength(padding?.right ?? 0);
+  }
   return out;
 }
 
