@@ -4,8 +4,6 @@
  * Defines types for AI integration and natural language processing
  */
 
-import type { ChatMessage } from "./chat.types";
-
 // ─── 신규 타입 (Tool Calling + Agent Loop) ───
 
 /**

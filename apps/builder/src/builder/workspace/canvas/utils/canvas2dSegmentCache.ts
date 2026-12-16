@@ -450,7 +450,11 @@ let sharedCtx:
 
 let fontsReady = false;
 
-function notifyFontsReady(): void {
+function onFontsReady(): void {
+  fontsReady = true;
+  // 새 폰트 로드 시 fallback 측정 결과만 제거한다. 이모지 개수는 폰트와 무관하다.
+  segmentCaches.clear();
+  emojiCorrectionCache.clear();
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent("composition:fonts-ready"));
 }
@@ -461,12 +465,7 @@ function queueFontLoad(fontString: string, sampleText: string): void {
 
   const loadPromise = document.fonts
     .load(fontString, sampleText)
-    .then(() => {
-      fontsReady = true;
-      segmentCaches.clear();
-      emojiCorrectionCache.clear();
-      notifyFontsReady();
-    })
+    .then(onFontsReady)
     .catch(() => {
       // 브라우저가 로드를 거부하거나 폰트가 없으면 다음 측정에서 다시 시도한다.
     })
@@ -479,19 +478,8 @@ function queueFontLoad(fontString: string, sampleText: string): void {
 
 // 폰트 로딩 상태 추적
 if (typeof document !== "undefined" && document.fonts) {
-  document.fonts.ready.then(() => {
-    fontsReady = true;
-    segmentCaches.clear();
-    emojiCorrectionCache.clear();
-    notifyFontsReady();
-  });
-  document.fonts.addEventListener("loadingdone", () => {
-    // 새 폰트 로드 시 기존 캐시 무효화 (fallback 폰트 결과 제거)
-    segmentCaches.clear();
-    emojiCorrectionCache.clear();
-    fontsReady = true;
-    notifyFontsReady();
-  });
+  document.fonts.ready.then(onFontsReady);
+  document.fonts.addEventListener("loadingdone", onFontsReady);
 }
 
 function getCtx():
@@ -1002,9 +990,5 @@ function measureWithCanvas2DInner(
 // ============================================
 
 if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    segmentCaches.clear();
-    emojiCorrectionCache.clear();
-    emojiCountCache.clear();
-  });
+  import.meta.hot.dispose(clearSegmentCaches);
 }

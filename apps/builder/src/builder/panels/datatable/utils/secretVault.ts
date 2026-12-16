@@ -1,3 +1,4 @@
+import { translateStored } from "../../../../i18n/loadMessages";
 /**
  * 프로젝트 로컬 secret vault — ADR-212 Phase 4 P4 (HC6).
  *
@@ -184,7 +185,10 @@ export async function assertSecretOrigins(
   const refused = used.find((row) => !origin || row.origin !== origin);
   if (refused)
     throw new Error(
-      `비밀 ${refused.name} 은 ${refused.origin || "(주소 없음)"} 에 저장했습니다 — 다른 주소에 쓰려면 Auth 탭에서 값을 다시 저장하세요`,
+      translateStored("dataError.secretOrigin", {
+        name: refused.name,
+        origin: refused.origin ?? "",
+      }),
     );
   return used.length > 0;
 }

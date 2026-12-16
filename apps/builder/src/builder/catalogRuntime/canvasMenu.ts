@@ -1,3 +1,4 @@
+import { isNodeSource } from "./canvasRecord";
 import { CATALOG_ROW_ITEM_TYPES } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { catalogInSelectValue } from "../../../../../packages/shared/src/catalog/document/selectValueShape";
@@ -64,7 +65,6 @@ import {
 import type { CatalogDefinitionViewId, CatalogSelectionItem } from "./session";
 
 const PAGE_GRID = "catalog:root";
-const isNodeSource = (id: string) => id.startsWith("project:node:");
 
 /** What the Canvas context menu reads and runs (the open `CatalogWorkspace`). */
 export interface CatalogMenuHost {
@@ -539,7 +539,7 @@ export function catalogCanvasMenuItems(
   // where the command plans — the item sits in a bound list and is not its template already).
   if (ids.length === 1) {
     const entry = host.graph.getEntry(ids[0]!);
-    let type = "";
+    let type: string;
     try {
       type =
         entry?.kind === "node"

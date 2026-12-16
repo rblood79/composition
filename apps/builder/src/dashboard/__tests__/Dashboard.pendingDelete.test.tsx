@@ -51,6 +51,7 @@ vi.mock("../../builder/catalogRuntime/storage", async (importOriginal) => ({
   },
 }));
 
+import { I18nProvider } from "../../i18n";
 import Dashboard from "../index";
 
 // 빌더 헤더 "프로젝트 삭제" — 확인은 빌더가 받고, 삭제는 빌더 언마운트 뒤 대시보드가 한다.
@@ -82,7 +83,9 @@ describe("Dashboard — 빌더가 넘긴 삭제 요청", () => {
 
     render(
       <React.StrictMode>
-        <Dashboard />
+        <I18nProvider initialLocale="en-US">
+          <Dashboard />
+        </I18nProvider>
       </React.StrictMode>,
     );
 
@@ -103,7 +106,11 @@ describe("Dashboard — 빌더가 넘긴 삭제 요청", () => {
   });
 
   it("삭제 요청이 없으면 아무것도 지우지 않는다", async () => {
-    render(<Dashboard />);
+    render(
+      <I18nProvider initialLocale="en-US">
+        <Dashboard />
+      </I18nProvider>,
+    );
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mocks.removeProject).not.toHaveBeenCalled();
     expect(mocks.navigate).not.toHaveBeenCalled();

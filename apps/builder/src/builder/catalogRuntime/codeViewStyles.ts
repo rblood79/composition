@@ -1,3 +1,4 @@
+import { set } from "./fieldWrite";
 /**
  * ADR-296 Phase 4 (G3 · R3) — the style files read back: `src/pages/<Page>.css` and
  * `src/theme.css`. A declaration that changed is the Design panel's write — the Styles panel's CSS
@@ -36,7 +37,6 @@ import type {
   TokenEntry,
   TokenType,
   VisualField,
-  WriteValue,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogReader } from "../../../../../packages/shared/src/catalog/transactions/transaction";
 import {
@@ -78,6 +78,7 @@ import {
   catalogStyleKeySupported,
   catalogStyleWrites,
   type CatalogStyleFieldWrites,
+  mergeStyleWrites,
 } from "./styleFields";
 
 /* ── a CSS file's rules (the closed grammar the generators write) ── */
@@ -331,7 +332,6 @@ function blocksOf(
   return out;
 }
 
-const SET = <T>(value: T): WriteValue<T> => ({ kind: "set", value });
 const REMOVE = { kind: "remove" } as const;
 const MASK = { kind: "mask" } as const;
 
@@ -397,18 +397,18 @@ function fieldWrites(
     const removedOwn = value === "";
     const px = /^(-?\d+(?:\.\d+)?)px$/.exec(value);
     const number = /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
-    const set =
+    const write =
       own[1] === "layout"
-        ? SET(value)
+        ? set(value)
         : own[1] === "sizing"
           ? px || number !== undefined
-            ? SET(px ? Number(px[1]) : number!)
+            ? set(px ? Number(px[1]) : number!)
             : undefined
-          : SET(PX_FIELDS.has(field) && px ? Number(px[1]) : (number ?? value));
-    if (!removedOwn && !set) return undefined;
+          : set(PX_FIELDS.has(field) && px ? Number(px[1]) : (number ?? value));
+    if (!removedOwn && !write) return undefined;
     return {
       [own[1]!]: {
-        [field]: removedOwn ? REMOVE : value === "unset" ? MASK : set,
+        [field]: removedOwn ? REMOVE : value === "unset" ? MASK : write,
       },
     } as CatalogStyleFieldWrites;
   }
@@ -425,7 +425,7 @@ function fieldWrites(
   if (token && visual)
     return {
       visual: {
-        [visual]: SET({ kind: "token", tokenId: token } as AuthoredValue),
+        [visual]: set({ kind: "token", tokenId: token } as AuthoredValue),
       },
     };
   const key = camel(property);
@@ -443,24 +443,15 @@ function fieldWrites(
     const number = /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
     return {
       visual: {
-        [visual]: SET(
+        [visual]: set(
           PX_FIELDS.has(visual) && px ? Number(px[1]) : (number ?? value),
         ),
       },
     };
   }
-  if (layout) return { layout: { [layout]: removed ? REMOVE : SET(value) } };
+  if (layout) return { layout: { [layout]: removed ? REMOVE : set(value) } };
   return undefined;
 }
-
-const mergeWrites = (
-  into: CatalogStyleFieldWrites,
-  from: CatalogStyleFieldWrites,
-): CatalogStyleFieldWrites => ({
-  visual: { ...into.visual, ...from.visual },
-  layout: { ...into.layout, ...from.layout },
-  sizing: { ...into.sizing, ...from.sizing },
-});
 
 /** Class → node: the baseline's classes, then the stage's for a node the baseline did not name. */
 function classMap(
@@ -667,7 +658,7 @@ export function planCodeViewPageStyle(input: {
               tokens,
             },
           );
-          if (write) fields = mergeWrites(fields, write);
+          if (write) fields = mergeStyleWrites(fields, write);
         }
         continue;
       }
@@ -676,7 +667,7 @@ export function planCodeViewPageStyle(input: {
         reject(from, "outsideVocabulary", `${property}: ${value}`);
         continue;
       }
-      fields = mergeWrites(fields, write);
+      fields = mergeStyleWrites(fields, write);
     }
     if (theme) {
       const mode = is?.values.get(CODE_VIEW_THEME_MODE_CSS)?.value.trim();
@@ -704,7 +695,7 @@ export function planCodeViewPageStyle(input: {
     ) {
       const place = `${id}\u0000${breakpoint}`;
       targets.set(place, target);
-      writes.set(place, mergeWrites(writes.get(place) ?? {}, fields));
+      writes.set(place, mergeStyleWrites(writes.get(place) ?? {}, fields));
     }
   }
   for (const [place, fields] of writes) {

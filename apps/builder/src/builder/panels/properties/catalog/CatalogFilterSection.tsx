@@ -718,8 +718,8 @@ function ConnectionRow({
     control: controls.join(", ") || t("dataView.noControl"),
   });
   const ops = VIEW_COMPARISONS_BY_KIND[viewFieldKind(field?.type)];
-  const edit = (patch: Parameters<typeof catalogEditFilterCondition>[3]) =>
-    run(catalogEditFilterCondition(graph, listId, condition.id, patch));
+  const edit = (patch: Parameters<typeof catalogEditFilterCondition>[2]) =>
+    run(catalogEditFilterCondition(listId, condition.id, patch));
   const skip =
     condition.skip === undefined || condition.skip === "empty"
       ? ""
@@ -748,14 +748,13 @@ function ConnectionRow({
               if (id === "or")
                 run(
                   catalogOrFilterCondition(
-                    graph,
                     listId,
                     condition.id,
                     `${condition.id}-or-${crypto.randomUUID().slice(0, 4)}`,
                   ),
                 );
               if (id === "unlink")
-                run(catalogRemoveFilterCondition(graph, listId, condition.id));
+                run(catalogRemoveFilterCondition(listId, condition.id));
             }}
           />
         </div>
@@ -1063,7 +1062,7 @@ function PeriodConditions({
               <Button
                 className="control-button"
                 onPress={() =>
-                  run(catalogRemoveFilterCondition(graph, listId, condition.id))
+                  run(catalogRemoveFilterCondition(listId, condition.id))
                 }
               >
                 {t("dataView.unlink")}
@@ -1075,7 +1074,7 @@ function PeriodConditions({
               sources={sourceOptions}
               onChange={(next) =>
                 run(
-                  catalogEditFilterCondition(graph, listId, condition.id, {
+                  catalogEditFilterCondition(listId, condition.id, {
                     value: next || undefined,
                   }),
                 )
@@ -1091,7 +1090,6 @@ function PeriodConditions({
           onPress={() =>
             run(
               catalogPeriodConditionCommand(
-                graph,
                 {
                   listId,
                   period: addable[0]!.id,
@@ -1151,7 +1149,6 @@ export function CatalogListFilterSection({ listId }: { listId: NodeId }) {
     const placed = parseExisting(kind);
     if (kind === STATIC) {
       const { command, created } = catalogStaticConditionCommand(
-        workspace.runtime.graph,
         { listId, field, label: t("dataView.add") },
         workspace.newId,
       );
@@ -1335,7 +1332,6 @@ function SortFollow({ listId }: { listId: NodeId }) {
           data-variant="primary"
           onPress={() => {
             const { command } = catalogSortFollowCommand(
-              graph,
               info.isTable
                 ? {
                     tableId: listId,
@@ -1426,7 +1422,6 @@ function DerivedViews({
       const field = pathFields.find((item) => item.id === chosen);
       if (!field) return;
       const { command } = catalogReferenceValueCommand(
-        graph,
         {
           listId,
           field,
@@ -1444,7 +1439,6 @@ function DerivedViews({
       const key = table?.schema.find((item) => item.id === hit?.keyFieldId);
       if (!hit || !key?.id) return;
       const { command } = catalogReferenceCountCommand(
-        graph,
         {
           listId,
           from: {
@@ -1743,7 +1737,6 @@ function SharedView({ listId }: { listId: NodeId }) {
             if (
               run(
                 catalogShareView(
-                  graph,
                   {
                     listId,
                     name: name.trim(),

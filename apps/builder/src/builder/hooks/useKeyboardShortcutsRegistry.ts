@@ -446,32 +446,6 @@ export function useKeyboardShortcutsRegistry(
 }
 
 /**
- * 디버깅용: 등록된 단축키 목록 출력
- */
-export function logShortcuts(shortcuts: KeyboardShortcut[]): void {
-  console.group("🎹 Registered Keyboard Shortcuts");
-  shortcuts
-    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
-    .forEach((shortcut) => {
-      // 표기는 `formatShortcut` 하나에서 나온다. 종전엔 여기에 두 번째 심볼 표가
-      // 있었고 ctrl 계열이 Mac 에서도 "Ctrl" 로 굳어 있었다.
-      const keyLabel = formatShortcut(shortcut);
-      const priorityLabel = shortcut.priority ? `[P:${shortcut.priority}]` : "";
-      const flags = [
-        shortcut.disabled ? "❌disabled" : "",
-        shortcut.allowInInput ? "📝allowInInput" : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-
-      console.log(
-        `${keyLabel.padEnd(20)} ${priorityLabel.padEnd(8)} ${shortcut.description || "(no description)"} ${flags}`,
-      );
-    });
-  console.groupEnd();
-}
-
-/**
  * macOS 수식키 글리프 — 표기의 단일 소스. Builder 단축키 표기 (`formatShortcut`) 와 MenuItem 단축키
  * 글자 칸 (`catalogRuntime/shortcutText.ts`) 이 같이 읽는다.
  */

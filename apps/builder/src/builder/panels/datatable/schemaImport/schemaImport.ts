@@ -12,6 +12,7 @@
  *
  * 생성 창이 이 모듈을 lazy 로 읽는다. 순수 함수.
  */
+import { isRecord } from "../../../utils/valueGuards";
 import type {
   DataField,
   DataFieldType,
@@ -33,9 +34,6 @@ import type { DetectedColumn } from "../utils/columnDetector";
 import type { ColumnChoice } from "../utils/encodingChoices";
 
 type Json = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Json =>
-  !!value && typeof value === "object" && !Array.isArray(value);
 
 /** 깊이 한도 — 문서 검증 `dataFields` 와 같다. */
 const MAX_DEPTH = 8;
@@ -81,27 +79,27 @@ export function readSchemaDocument(
   } catch {
     return { error: "not-json" };
   }
-  if (!isObject(root)) return { error: "not-schema" };
+  if (!isRecord(root)) return { error: "not-schema" };
   if (typeof root.openapi === "string") {
     const kind = root.openapi.startsWith("3.1") ? "openapi-3.1" : "openapi-3.0";
     const choices: SchemaChoice[] = [];
     // 성공 응답의 스키마 (`paths`) — endpoint 초안을 만들 수 있다.
-    const paths = isObject(root.paths) ? root.paths : {};
+    const paths = isRecord(root.paths) ? root.paths : {};
     for (const [path, item] of Object.entries(paths)) {
-      if (!isObject(item)) continue;
+      if (!isRecord(item)) continue;
       for (const [method, op] of Object.entries(item)) {
-        if (!isObject(op) || !/^(get|post|put|patch|delete)$/.test(method))
+        if (!isRecord(op) || !/^(get|post|put|patch|delete)$/.test(method))
           continue;
-        const responses = isObject(op.responses) ? op.responses : {};
+        const responses = isRecord(op.responses) ? op.responses : {};
         const success = Object.entries(responses).find(([code]) =>
           /^2\d\d$/.test(code),
         )?.[1];
         const content =
-          isObject(success) && isObject(success.content) ? success.content : {};
+          isRecord(success) && isRecord(success.content) ? success.content : {};
         const media = Object.entries(content).find(([type]) =>
           /json|\*\/\*/.test(type),
         )?.[1];
-        if (!isObject(media) || media.schema === undefined) continue;
+        if (!isRecord(media) || media.schema === undefined) continue;
         const params = [
           ...(Array.isArray(item.parameters) ? item.parameters : []),
           ...(Array.isArray(op.parameters) ? op.parameters : []),
@@ -109,7 +107,7 @@ export function readSchemaDocument(
           .map((p) => resolveRef(root as Json, p).node)
           .filter(
             (p): p is Json =>
-              isObject(p) && p.in === "query" && typeof p.name === "string",
+              isRecord(p) && p.in === "query" && typeof p.name === "string",
           )
           .map((p) => p.name as string);
         choices.push({
@@ -125,14 +123,14 @@ export function readSchemaDocument(
       }
     }
     const components =
-      isObject(root.components) && isObject(root.components.schemas)
+      isRecord(root.components) && isRecord(root.components.schemas)
         ? root.components.schemas
         : {};
     for (const [name, node] of Object.entries(components))
       if (looksLikeObject(root, node))
         choices.push({ id: `#/components/schemas/${name}`, label: name, node });
     const server =
-      Array.isArray(root.servers) && isObject(root.servers[0])
+      Array.isArray(root.servers) && isRecord(root.servers[0])
         ? root.servers[0].url
         : undefined;
     return {
@@ -151,7 +149,7 @@ export function readSchemaDocument(
       node: root,
     });
   for (const bag of ["$defs", "definitions"] as const) {
-    const defs = isObject(root[bag]) ? (root[bag] as Json) : {};
+    const defs = isRecord(root[bag]) ? (root[bag] as Json) : {};
     for (const [name, node] of Object.entries(defs))
       if (looksLikeObject(root, node))
         choices.push({ id: `#/${bag}/${name}`, label: name, node });
@@ -162,9 +160,9 @@ export function readSchemaDocument(
 
 function looksLikeObject(root: Json, node: unknown): boolean {
   const { node: resolved } = resolveRef(root, node);
-  if (!isObject(resolved)) return false;
+  if (!isRecord(resolved)) return false;
   return (
-    isObject(resolved.properties) ||
+    isRecord(resolved.properties) ||
     Array.isArray(resolved.allOf) ||
     resolved.type === "object"
   );
@@ -179,7 +177,7 @@ function resolveRef(
   let current = node;
   let ref: string | undefined;
   const visited = new Set(seen);
-  while (isObject(current) && typeof current.$ref === "string") {
+  while (isRecord(current) && typeof current.$ref === "string") {
     const target = current.$ref;
     if (!target.startsWith("#")) return { node: undefined, external: target };
     if (visited.has(target))
@@ -192,7 +190,7 @@ function resolveRef(
       .filter(Boolean)
       .map((part) => part.replace(/~1/g, "/").replace(/~0/g, "~"))
       .reduce<unknown>(
-        (value, key) => (isObject(value) ? value[key] : undefined),
+        (value, key) => (isRecord(value) ? value[key] : undefined),
         root,
       );
   }
@@ -304,7 +302,7 @@ export function rowPathChoices(
   ) => {
     if (depth > 4) return;
     const { node: resolved, ref } = resolveRef(doc.root, value, seen);
-    if (!isObject(resolved)) return;
+    if (!isRecord(resolved)) return;
     const nextSeen = ref ? new Set([...seen, ref]) : seen;
     if (resolved.type === "array" || resolved.items !== undefined) {
       out.push({ path, item: resolved.items });
@@ -342,7 +340,7 @@ function mergedObject(
   const order: string[] = [];
   const required = new Set<string>();
   const add = (part: Json) => {
-    if (isObject(part.properties))
+    if (isRecord(part.properties))
       for (const [key, value] of Object.entries(part.properties)) {
         if (!(key in properties)) order.push(key);
         properties[key] = value;
@@ -362,7 +360,7 @@ function mergedObject(
         });
       else if (resolved.cycle)
         report?.({ kind: "construct", path, name: `cycle ${resolved.ref}` });
-      else if (isObject(resolved.node)) {
+      else if (isRecord(resolved.node)) {
         const inner = mergedObject(
           root,
           resolved.node,
@@ -454,12 +452,12 @@ export function schemaColumns(
       push({ kind: "construct", path, name: `cycle ${resolved.ref}` });
       return undefined;
     }
-    if (!isObject(resolved.node)) return undefined;
+    if (!isRecord(resolved.node)) return undefined;
     const nextSeen = resolved.ref ? new Set([...seen, resolved.ref]) : seen;
     const node = resolved.node;
     for (const name of CONSTRUCTS)
       if (node[name] !== undefined) push({ kind: "construct", path, name });
-    if (isObject(node.additionalProperties))
+    if (isRecord(node.additionalProperties))
       push({ kind: "construct", path, name: "additionalProperties" });
     for (const name of CONSTRAINTS)
       if (node[name] !== undefined) push({ kind: "constraint", path, name });
@@ -467,7 +465,7 @@ export function schemaColumns(
     // (모양이 `oneOf` · `anyOf` · `not` 뿐인 속성은 열로 만들지 않는다 — 보고에 적었다.)
     if (
       !declared &&
-      !isObject(node.properties) &&
+      !isRecord(node.properties) &&
       !Array.isArray(node.allOf) &&
       node.items === undefined &&
       (node.oneOf !== undefined ||
@@ -481,13 +479,13 @@ export function schemaColumns(
     let textFormat: DataField["format"] | undefined;
     let defaultOptions: FieldOption[] | undefined;
     let children: DataField[] | undefined;
-    const isObjectNode =
+    const isRecordNode =
       declared === "object" ||
-      isObject(node.properties) ||
+      isRecord(node.properties) ||
       Array.isArray(node.allOf);
     if (
       declared === "string" ||
-      (!declared && !isObjectNode && node.items === undefined)
+      (!declared && !isRecordNode && node.items === undefined)
     ) {
       if (format === "date" || format === "date-time" || format === "time")
         type = "date";
@@ -543,8 +541,8 @@ export function schemaColumns(
       type = "array";
       const items = resolveRef(doc.root, node.items, nextSeen);
       if (
-        isObject(items.node) &&
-        (isObject(items.node.properties) || Array.isArray(items.node.allOf))
+        isRecord(items.node) &&
+        (isRecord(items.node.properties) || Array.isArray(items.node.allOf))
       )
         children =
           depth < MAX_DEPTH
@@ -555,7 +553,7 @@ export function schemaColumns(
                 items.ref ? new Set([...nextSeen, items.ref]) : nextSeen,
               )
             : undefined;
-    } else if (isObjectNode) {
+    } else if (isRecordNode) {
       type = "object";
       if (depth < MAX_DEPTH)
         children = childFields(node, path, depth + 1, nextSeen);
@@ -625,7 +623,7 @@ export function schemaColumns(
 
   const top = resolveRef(doc.root, node);
   const columns: DetectedColumn[] = [];
-  if (isObject(top.node)) {
+  if (isRecord(top.node)) {
     const seen = top.ref ? new Set([top.ref]) : new Set<string>();
     for (const name of CONSTRUCTS)
       if (top.node[name] !== undefined)
@@ -645,7 +643,7 @@ export function schemaColumns(
       extras[key] = made.extra;
     }
   }
-  const declared = isObject(top.node)
+  const declared = isRecord(top.node)
     ? top.node["x-composition-key"]
     : undefined;
   const declaredKey =
@@ -684,8 +682,8 @@ export interface EndpointDraftInput {
 /** The top-level keys of a response schema (`content` · `totalElements` …) — through `$ref` · `allOf`. */
 function responseKeysOf(root: Json, node: unknown, depth = 0): string[] {
   const resolved = resolveRef(root, node).node;
-  if (!isObject(resolved) || depth > 4) return [];
-  const keys = isObject(resolved.properties)
+  if (!isRecord(resolved) || depth > 4) return [];
+  const keys = isRecord(resolved.properties)
     ? Object.keys(resolved.properties)
     : [];
   const merged = Array.isArray(resolved.allOf)

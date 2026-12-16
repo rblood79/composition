@@ -54,7 +54,7 @@ interface NormalizeOptions {
   minBandPx?: number;
 }
 
-function clampPercent(value: number): number {
+export function clampPercent(value: number): number {
   return Math.min(100, Math.max(0, value));
 }
 

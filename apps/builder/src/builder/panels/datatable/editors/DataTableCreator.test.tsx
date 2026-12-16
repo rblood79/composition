@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const {
+  collections,
   createDataTable,
   applyDataChange,
   createAndBindDataTable,
@@ -16,6 +17,7 @@ const {
   setVisibility,
   quickConnect,
 } = vi.hoisted(() => ({
+  collections: new Map(),
   applyDataChange: vi.fn(async (_change: unknown) => ({ collectionIds: [] })),
   createDataTable: vi.fn(async (input: { name: string }) => ({
     id: "new-1",
@@ -38,7 +40,7 @@ const {
 
 vi.mock("../../../stores/data", () => ({
   useDataStore: (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({ createDataTable, applyDataChange }),
+    selector({ collections, createDataTable, applyDataChange }),
 }));
 vi.mock("../stores/dataTableEditorStore", () => ({
   useDataTableEditorStore: (
@@ -151,7 +153,9 @@ describe("DataTableCreator (ADR-212 Phase 1)", () => {
     });
     // (열 표 — key 필드 칸과 열마다의 타입 · 값 표현 칸.)
     expect(getAllByText("Key field").length).toBeGreaterThan(0);
-    expect(container.querySelectorAll(".datatable-intake-column")).toHaveLength(2);
+    expect(container.querySelectorAll(".datatable-intake-column")).toHaveLength(
+      2,
+    );
     press([...container.querySelectorAll(".creator-footer button")].at(-1)!);
     await vi.waitFor(() => expect(createDataTable).toHaveBeenCalled());
     const input = createDataTable.mock.calls.at(-1)![0] as unknown as {
@@ -178,22 +182,49 @@ describe("DataTableCreator (ADR-212 Phase 1)", () => {
       wrap(<DataTableCreator projectId="p" onClose={() => {}} />),
     );
     fireEvent.click(getByLabelText("Schema"));
-    fireEvent.change(await vi.waitFor(() => getByLabelText("Or paste the JSON")), {
-      target: { value: JSON.stringify(SPRING_OPENAPI_30) },
-    });
+    fireEvent.change(
+      await vi.waitFor(() => getByLabelText("Or paste the JSON")),
+      {
+        target: { value: JSON.stringify(SPRING_OPENAPI_30) },
+      },
+    );
     await findByText(/Columns — 10 fields/);
-    expect(container.querySelectorAll(".datatable-intake-column")).toHaveLength(10);
+    expect(container.querySelectorAll(".datatable-intake-column")).toHaveLength(
+      10,
+    );
     press([...container.querySelectorAll(".creator-footer button")].at(-1)!);
     await vi.waitFor(() => expect(applyDataChange).toHaveBeenCalled());
-    const change = applyDataChange.mock.calls.at(-1)![0] as unknown as { ops: Record<string, unknown>[] };
-    expect(change.ops.map((op) => op.op)).toEqual(["create_collection", "set_source", "define_endpoint"]);
-    const created = change.ops[0] as { schema: { key: string; id: string; required?: boolean }[]; keyField?: string };
+    const change = applyDataChange.mock.calls.at(-1)![0] as unknown as {
+      ops: Record<string, unknown>[];
+    };
+    expect(change.ops.map((op) => op.op)).toEqual([
+      "create_collection",
+      "set_source",
+      "define_endpoint",
+    ]);
+    const created = change.ops[0] as {
+      schema: { key: string; id: string; required?: boolean }[];
+      keyField?: string;
+    };
     expect(created.schema.map((f) => f.key)).toEqual([
-      "REG_DTM", "createdAt", "USER_ID", "USER_NM", "USE_YN", "SALARY_AMT", "JOIN_DT", "ZIP_CD", "email", "DEPT_ID",
+      "REG_DTM",
+      "createdAt",
+      "USER_ID",
+      "USER_NM",
+      "USE_YN",
+      "SALARY_AMT",
+      "JOIN_DT",
+      "ZIP_CD",
+      "email",
+      "DEPT_ID",
     ]);
     // (key 후보 USER_ID 가 key 필드 기본 — 필수 · 이름 · int64.)
-    expect(created.keyField).toBe(created.schema.find((f) => f.key === "USER_ID")!.id);
-    expect((change.ops[2] as { endpoint: Record<string, unknown> }).endpoint).toMatchObject({
+    expect(created.keyField).toBe(
+      created.schema.find((f) => f.key === "USER_ID")!.id,
+    );
+    expect(
+      (change.ops[2] as { endpoint: Record<string, unknown> }).endpoint,
+    ).toMatchObject({
       method: "GET",
       path: "/api/users",
       dataPath: "content",
@@ -407,4 +438,26 @@ it("keeps the current locale for file errors without changing the table name", a
     expect(error).toHaveBeenCalledWith("파일에서 행을 읽지 못했습니다."),
   );
   error.mockRestore();
+});
+
+it("changes preset labels and field counts without changing the selection", async () => {
+  const view = render(
+    wrap(
+      <>
+        <LocaleSwitch />
+        <DataTableCreator projectId="p" onClose={() => {}} />
+      </>,
+    ),
+  );
+  const card = view.getByText("Users").closest("button")!;
+  const count = card
+    .querySelector(".list-item-meta")!
+    .textContent!.split(" ")[0];
+  expect(view.getByRole("group", { name: "Users & Auth" })).toBeTruthy();
+  press(card);
+  fireEvent.click(view.getByText("한국어"));
+  await view.findByRole("group", { name: "사용자 및 인증" });
+  expect(card.textContent).toContain("사용자");
+  expect(card.textContent).toContain("필드 " + count + "개");
+  expect(card.getAttribute("aria-pressed")).toBe("true");
 });

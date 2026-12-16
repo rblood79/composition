@@ -1,4 +1,3 @@
-import React from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   act,
@@ -25,7 +24,9 @@ describe("SectionGroupToggleButton", () => {
   it("flips between collapse and expand as the group state changes", () => {
     render(<SectionGroupToggleButton sectionIds={IDS} />);
 
-    const button = screen.getByRole("button", { name: "Collapse all sections" });
+    const button = screen.getByRole("button", {
+      name: "Collapse all sections",
+    });
     expect(button.getAttribute("data-section-group-collapsed")).toBe("false");
 
     fireEvent.click(button);

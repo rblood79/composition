@@ -1,6 +1,11 @@
-import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { Section } from "./Section";
 import { SectionSplitStack } from "./SectionSplitStack";
 import { readSplitCap, resolveSplitLayout } from "./sectionSplitLayout";
@@ -81,10 +86,18 @@ describe("resolveSplitLayout", () => {
   it("hides the divider and lifts the cap while either section is collapsed or unmeasured", () => {
     const base = { containerHeight: 600, userCap: 300 };
     expect(
-      resolveSplitLayout({ ...base, topCollapsed: true, bottomCollapsed: false }),
+      resolveSplitLayout({
+        ...base,
+        topCollapsed: true,
+        bottomCollapsed: false,
+      }),
     ).toMatchObject({ showDivider: false, topMaxHeight: null });
     expect(
-      resolveSplitLayout({ ...base, topCollapsed: false, bottomCollapsed: true }),
+      resolveSplitLayout({
+        ...base,
+        topCollapsed: false,
+        bottomCollapsed: true,
+      }),
     ).toMatchObject({ showDivider: false, topMaxHeight: null });
     expect(
       resolveSplitLayout({
@@ -100,9 +113,15 @@ describe("resolveSplitLayout", () => {
     const open = { topCollapsed: false, bottomCollapsed: false };
     expect(
       resolveSplitLayout({ containerHeight: 600, userCap: null, ...open }),
-    ).toMatchObject({ showDivider: true, value: 300, minValue: 96, maxValue: 504 });
+    ).toMatchObject({
+      showDivider: true,
+      value: 300,
+      minValue: 96,
+      maxValue: 504,
+    });
     expect(
-      resolveSplitLayout({ containerHeight: 600, userCap: 5000, ...open }).value,
+      resolveSplitLayout({ containerHeight: 600, userCap: 5000, ...open })
+        .value,
     ).toBe(504);
     expect(
       resolveSplitLayout({ containerHeight: 600, userCap: 10, ...open }).value,
@@ -125,13 +144,17 @@ describe("SectionSplitStack", () => {
   it("renders a separator bound to the top pane with the default cap applied", () => {
     renderStack();
 
-    const separator = screen.getByRole("separator", { name: "Resize sections" });
+    const separator = screen.getByRole("separator", {
+      name: "Resize sections",
+    });
     const topPane = document.getElementById(`${STORAGE_KEY}-top`)!;
     expect(separator.getAttribute("aria-controls")).toBe(topPane.id);
     expect(separator.getAttribute("aria-valuemin")).toBe("96");
     expect(separator.getAttribute("aria-valuemax")).toBe("504");
     expect(topPane.style.maxHeight).toBe("300px");
-    expect(topPane.closest(".split-stack")?.getAttribute("data-user-cap")).toBe("default");
+    expect(topPane.closest(".split-stack")?.getAttribute("data-user-cap")).toBe(
+      "default",
+    );
   });
 
   it("hides the separator while a section is collapsed and brings it back on expand", () => {
@@ -139,7 +162,9 @@ describe("SectionSplitStack", () => {
 
     act(() => useSectionCollapse.getState().toggleSection("split-bottom"));
     expect(screen.queryByRole("separator")).toBeNull();
-    expect(document.getElementById(`${STORAGE_KEY}-top`)!.style.maxHeight).toBe("");
+    expect(document.getElementById(`${STORAGE_KEY}-top`)!.style.maxHeight).toBe(
+      "",
+    );
 
     act(() => useSectionCollapse.getState().toggleSection("split-bottom"));
     expect(screen.getByRole("separator")).toBeTruthy();
@@ -152,19 +177,27 @@ describe("SectionSplitStack", () => {
     fireEvent.keyDown(separator, { key: "End" });
 
     expect(readSplitCap(STORAGE_KEY)).toBe(504);
-    expect(document.getElementById(`${STORAGE_KEY}-top`)!.style.maxHeight).toBe("504px");
-    expect(separator.closest(".split-stack")?.getAttribute("data-user-cap")).toBe("custom");
+    expect(document.getElementById(`${STORAGE_KEY}-top`)!.style.maxHeight).toBe(
+      "504px",
+    );
+    expect(
+      separator.closest(".split-stack")?.getAttribute("data-user-cap"),
+    ).toBe("custom");
 
     fireEvent.doubleClick(separator);
 
     expect(readSplitCap(STORAGE_KEY)).toBeNull();
-    expect(document.getElementById(`${STORAGE_KEY}-top`)!.style.maxHeight).toBe("300px");
+    expect(document.getElementById(`${STORAGE_KEY}-top`)!.style.maxHeight).toBe(
+      "300px",
+    );
   });
 
   it("restores a stored cap on mount", () => {
     localStorage.setItem(STORAGE_KEY, "150");
     renderStack();
 
-    expect(document.getElementById(`${STORAGE_KEY}-top`)!.style.maxHeight).toBe("150px");
+    expect(document.getElementById(`${STORAGE_KEY}-top`)!.style.maxHeight).toBe(
+      "150px",
+    );
   });
 });

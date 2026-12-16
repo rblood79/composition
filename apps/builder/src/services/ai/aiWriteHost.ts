@@ -5,6 +5,7 @@
  * read back through the read host (`AiReadHost`), as the tools verify. Without a host the tools
  * fail (4e-7; the old store host is `aiHosts.store.ts`, old-store tests only).
  */
+import { createHostSlot } from "../hostSlot";
 import type { ToolTranslate } from "../../types/integrations/ai.types";
 import type { InteractionAction } from "@composition/shared";
 import type { FillItem } from "../../types/builder/fill.types";
@@ -78,15 +79,5 @@ export interface AiWriteHost {
 /** A write tool's error without a host (no Builder open). */
 export const AI_WRITE_HOST_MISSING = "AI write host is not provided";
 
-let current: AiWriteHost | null = null;
-
-export function setAiWriteHost(host: AiWriteHost): () => void {
-  current = host;
-  return () => {
-    if (current === host) current = null;
-  };
-}
-
-export function getAiWriteHost(): AiWriteHost | null {
-  return current;
-}
+export const { get: getAiWriteHost, set: setAiWriteHost } =
+  createHostSlot<AiWriteHost>();

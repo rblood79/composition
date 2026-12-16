@@ -15,7 +15,8 @@
 import { parseDateValue } from "../../../../../../../packages/shared/src/state/dateValue";
 import { Variable } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { translateKey, useI18n, useOptionalI18n } from "../../../../i18n";
+import { useI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
 import type { Variable as VariableType } from "../../../../types/builder/data.types";
 import { iconProps } from "../../../../utils/ui/uiConstants";
 import { reportCatalogCommandError } from "../../../catalogRuntime/commandRunner";
@@ -55,16 +56,8 @@ interface VariableListProps {
 }
 
 export function VariableList({ group = "project" }: VariableListProps) {
-  const i18n = useOptionalI18n();
+  const { localize, t } = useDataTableI18n();
   const { t: tr } = useI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
-  const i18nT = i18n?.t;
-  const t = useCallback(
-    (key: string, params?: Record<string, string | number | boolean>) =>
-      i18nT ? i18nT(`datatable.${key}`, params) : key,
-    [i18nT],
-  );
   const variables = useVariables();
   const updateVariable = useDataStore((state) => state.updateVariable);
   const deleteVariable = useDataStore((state) => state.deleteVariable);

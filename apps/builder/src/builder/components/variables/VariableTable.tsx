@@ -1,3 +1,4 @@
+import { catalogStructuredVariableType as structured } from "../../utils/variableValues";
 /**
  * VariableTable — ADR-288 Decision 3: the one table every variable owner edits in. The Data panel
  * (project variables, plus the page · element index as read-only rows — 사용자 결정 2) and the
@@ -125,8 +126,6 @@ const BOOLEAN_OPTIONS = [
   { value: "true", label: "true" },
   { value: "false", label: "false" },
 ];
-
-const structured = (type: string) => type === "object" || type === "array";
 
 /**
  * The screen's one structured type (사용자 2026-10-29 「화면에서만 JSON 하나로 보여 주고, 목록 여부는

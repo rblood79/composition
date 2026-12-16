@@ -1,3 +1,4 @@
+import { useI18n } from "../../../i18n";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
@@ -13,6 +14,7 @@ import {
 import "./EditingSemanticsImpactDialog.css";
 
 export function EditingSemanticsImpactDialogHost() {
+  const { t } = useI18n();
   const [request, setRequest] =
     useState<EditingSemanticsConfirmationRequest | null>(null);
 
@@ -37,14 +39,11 @@ export function EditingSemanticsImpactDialogHost() {
   const isDetachRequest = request?.kind === "detach-instance";
   const resetRequest = request?.kind === "origin-reset" ? request : undefined;
   const impactRequest =
-    request &&
-    request.kind !== "origin-reset" &&
-    request.kind !== "detach-instance"
+    request && !isDetachRequest && request.kind !== "origin-reset"
       ? request
       : undefined;
   const instanceCount = isDetachRequest ? 1 : (request?.instanceCount ?? 0);
-  const instanceLabel =
-    instanceCount === 1 ? "1 instance" : `${instanceCount} instances`;
+  const instanceLabel = t("impact.instances", { count: instanceCount });
   const previewInstanceIds = impactRequest
     ? impactRequest.impactedInstanceIds.slice(0, 5)
     : [];
@@ -53,44 +52,39 @@ export function EditingSemanticsImpactDialogHost() {
     instanceCount - previewInstanceIds.length,
   );
   const title = isDetachRequest
-    ? "Detach instance"
+    ? t("command.detachInstance")
     : resetRequest
-      ? "Reset origins"
-      : "Component impact";
-  const body = resetRequest ? (
-    <>
-      <p>
-        Resetting{" "}
-        <strong>
-          {resetRequest.originCount === 1
-            ? "1 origin"
-            : `${resetRequest.originCount} origins`}
-        </strong>{" "}
-        to the library default will affect <strong>{instanceLabel}</strong>.
-      </p>
-      {resetRequest.lostNodeCount > 0 && (
-        <p>
-          Content filled at positions added after unlocking —{" "}
-          {resetRequest.lostNodeCount} node(s) in{" "}
-          {resetRequest.lostInstanceCount} instance(s) — will be removed.
-        </p>
-      )}
-    </>
-  ) : isDetachRequest ? (
+      ? t("history.labels.resetOrigins")
+      : t("impact.title");
+  const body = !request ? null : isDetachRequest ? (
     <p>
-      Detaching <strong>{request?.instanceLabel ?? "this instance"}</strong>{" "}
-      will turn it into a standalone element. Future origin changes will no
-      longer update this instance.
+      {t("impact.detach")} <strong>{request.instanceLabel}</strong>{" "}
+      {t("impact.detachHint")}
     </p>
   ) : (
     <>
       <p>
-        Editing {impactRequest?.originLabel ?? "this component"} will affect{" "}
-        <strong>{instanceLabel}</strong>.
+        {request.kind === "origin-reset"
+          ? t("impact.reset", { count: request.originCount })
+          : t("impact.edit", { name: request.originLabel })}{" "}
+        <strong>{instanceLabel}</strong>
+        {t("impact.ending")}
       </p>
-      <p className="editing-impact-meta">
-        Counted in {impactRequest?.countDurationMs.toFixed(1) ?? "0.0"}ms.
-      </p>
+      {resetRequest && resetRequest.lostNodeCount > 0 && (
+        <p>
+          {t("impact.loss", {
+            nodes: resetRequest.lostNodeCount,
+            instances: resetRequest.lostInstanceCount,
+          })}
+        </p>
+      )}
+      {impactRequest && (
+        <p className="editing-impact-meta">
+          {t("impact.duration", {
+            ms: impactRequest.countDurationMs.toFixed(1),
+          })}
+        </p>
+      )}
     </>
   );
 
@@ -102,7 +96,7 @@ export function EditingSemanticsImpactDialogHost() {
       onOpenChange={handleOpenChange}
     >
       <Modal className="editing-impact-modal">
-        <Dialog aria-label="Component impact preview">
+        <Dialog aria-label={t("impact.preview")}>
           <div className="editing-impact-header">
             <AlertTriangle aria-hidden="true" size={18} />
             <Heading className="editing-impact-title" slot="title">
@@ -113,7 +107,7 @@ export function EditingSemanticsImpactDialogHost() {
             {body}
             {previewInstanceIds.length > 0 && (
               <div
-                aria-label="Affected instances"
+                aria-label={t("impact.affected")}
                 className="editing-impact-list"
               >
                 {previewInstanceIds.map((instanceId) => (
@@ -123,7 +117,7 @@ export function EditingSemanticsImpactDialogHost() {
                 ))}
                 {hiddenInstanceCount > 0 && (
                   <span className="editing-impact-list-more">
-                    +{hiddenInstanceCount} more
+                    {t("impact.more", { count: hiddenInstanceCount })}
                   </span>
                 )}
               </div>
@@ -131,7 +125,7 @@ export function EditingSemanticsImpactDialogHost() {
           </div>
           <div className="editing-impact-actions">
             <Button className="control-button" onPress={handleCancel}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               autoFocus
@@ -139,7 +133,7 @@ export function EditingSemanticsImpactDialogHost() {
               data-variant="primary"
               onPress={handleContinue}
             >
-              Continue
+              {t("impact.continue")}
             </Button>
           </div>
         </Dialog>

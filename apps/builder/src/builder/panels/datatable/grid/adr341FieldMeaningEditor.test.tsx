@@ -13,7 +13,7 @@ import {
   waitFor,
   screen,
 } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { applyDataChange, toastWarn } = vi.hoisted(() => ({
   applyDataChange: vi.fn(async () => ({})),
@@ -104,9 +104,6 @@ const wrap = (node: ReactNode) => (
     </DataUsageSourceContext.Provider>
   </I18nProvider>
 );
-
-const keyInput = (c: HTMLElement) =>
-  c.querySelector(".datatable-field-key input") as HTMLInputElement;
 
 function lastOps() {
   const call = applyDataChange.mock.calls.at(-1) as unknown as

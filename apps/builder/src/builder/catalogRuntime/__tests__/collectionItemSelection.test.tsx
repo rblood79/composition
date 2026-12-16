@@ -88,7 +88,6 @@ async function open(
   const of = (type: string) =>
     [...root.canvasInputs.values()].filter((r) => root.typeOf(r) === type);
   const items = () => of(item);
-  const target = (id: string) => workspace.positionOfRecord(id)!.target;
   // (ADR-308: an item's selection is its collection's keys — the item's key put in or taken out.)
   const select = (index: number, value = true) =>
     workspace.execute(() =>
@@ -366,7 +365,7 @@ describe("a collection item's Selected starts its collection's selection (Canvas
   });
 
   it("SegmentedControl의 disabled 테두리와 사용자 편집은 같은 부품 정본을 따른다", async () => {
-    const { workspace, root, of } = await open(
+    const { workspace, of } = await open(
       "segmentedcontrol",
       "SegmentedControlItem",
     );

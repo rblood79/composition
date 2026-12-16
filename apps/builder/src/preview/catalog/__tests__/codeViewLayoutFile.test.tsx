@@ -58,9 +58,15 @@ describe("the layout's file", () => {
     expect(file).toContain("import {Outlet} from 'react-router';");
     expect(file).toContain("import './Layout.css';");
     expect(file).toMatch(
-      /<main composition=\{\{slot: [^\n]*className="main">\n\s*<Outlet \/>\n\s*<\/main>/,
+      /<main composition=\{\{slot: [^\n]*className="main" aria-label="Content">\n\s*<Outlet \/>\n\s*<\/main>/,
     );
-    expect(code("src/components/Layout.css")).toContain("width: 100%");
+    const css = code("src/components/Layout.css");
+    expect(css).toMatch(
+      /\.body \{[^}]*display: flex;[^}]*flex-direction: column;/,
+    );
+    expect(css).toMatch(
+      /\.main \{[^}]*flex-grow: 1;[^}]*flex-shrink: 1;[^}]*flex-basis: 0%;/,
+    );
   });
 
   it("round-trips: unchanged code plans nothing, an added element is the layout's", async () => {

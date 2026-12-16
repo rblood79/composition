@@ -35,10 +35,7 @@ import { registerHydratedDesignSystem } from "../../../../../../packages/shared/
 import { SPECTRUM2_DESIGN_SYSTEM } from "../../../../../../packages/shared/src/catalog/designSystem/spectrum2";
 import type { ActiveDesignSystem } from "../../../../../../packages/shared/src/catalog/designSystem/types";
 import type { ComponentRulesTable } from "../../../../../../packages/shared/src/types/catalog-style.types";
-import {
-  DesignSystemNotPreparedError,
-  installDesignSystemTheme,
-} from "../../../../../../packages/shared/src/catalog/runtime/designSystemInstall";
+import { installDesignSystemTheme } from "../../../../../../packages/shared/src/catalog/runtime/designSystemInstall";
 import {
   installedThemeSnapshot,
   installThemeMaps,

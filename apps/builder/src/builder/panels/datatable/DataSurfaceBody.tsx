@@ -25,7 +25,7 @@ import { PanelHeader } from "../../components/panel/PanelHeader";
 import { PanelContents } from "../../components/panel/PanelContents";
 import type { DataTableEditorMode } from "./types/editorTypes";
 import { iconProps } from "../../../utils/ui/uiConstants";
-import { translateKey, useOptionalI18n } from "../../../i18n";
+import { useDataTableI18n } from "./useDataTableI18n";
 
 interface DataSurfaceBodyProps {
   mode: NonNullable<DataTableEditorMode>;
@@ -34,9 +34,7 @@ interface DataSurfaceBodyProps {
 }
 
 export function DataSurfaceBody({ mode, close }: DataSurfaceBodyProps) {
-  const i18n = useOptionalI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
+  const { localize } = useDataTableI18n();
   const updateCollection = useDataStore((state) => state.updateCollection);
 
   const dataTablesMap = useDataStore((state) => state.collections);

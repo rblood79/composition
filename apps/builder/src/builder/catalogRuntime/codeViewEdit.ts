@@ -1,3 +1,4 @@
+import { capitalize as capital } from "../utils/capitalize";
 import { isChartLayerDerive } from "@composition/rendering/chart/layerDerive";
 import { catalogPropValueFits } from "../../../../../packages/shared/src/catalog/document/valueType";
 import { descendantPatchOf } from "../../../../../packages/shared/src/catalog/document/types";
@@ -478,7 +479,6 @@ export type Reject = (
 ) => void;
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
-const capital = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
 /** ADR-301 — a template position's address and the template node at it. */
 type CodeViewPositionTemplate = {
@@ -3242,6 +3242,12 @@ class Planner {
     );
   }
 
+  private setter(name: string) {
+    for (const [variable, id] of this.variables)
+      if (`set${capital(variable)}` === name) return id;
+    return undefined;
+  }
+
   /**
    * A handler's code → its Do list (`handlerCode` · `writeAction`'s inverse): Set state (a value ·
    * toggle · increment · an event's keys), toast, navigate, a list's commands (`update` · `move…` ·
@@ -3260,13 +3266,9 @@ class Planner {
       ? COMPONENT_EVENT_ARGS
       : (eventArgNames(trigger)[0] ?? []);
     const fields = eventArgsAreFields(trigger);
-    const setter = (name: string) =>
-      [...this.variables].find(
-        ([variable]) => `set${capital(variable)}` === name,
-      )?.[1];
     // `onChange={setSearch}` — a Set state of the event's first value.
     if (IDENTIFIER.test(code)) {
-      const variableId = setter(code);
+      const variableId = this.setter(code);
       if (!variableId) {
         this.reject(attribute.from, "unknownReference", code);
         return undefined;
@@ -3425,10 +3427,6 @@ class Planner {
     },
   ): InteractionAction[] | undefined {
     const { args, fields, params } = context;
-    const setter = (name: string) =>
-      [...this.variables].find(
-        ([variable]) => `set${capital(variable)}` === name,
-      )?.[1];
     const lists = new Map(
       this.input.data.collections.map((collection) => [
         codeNameOf(collection.name),
@@ -3580,7 +3578,7 @@ class Planner {
         continue;
       }
       if (set) {
-        const variableId = setter(set[1]!);
+        const variableId = this.setter(set[1]!);
         const value = set[2]!.trim();
         // (ADR-287 — a rule's implicit state: its setter is the node's Do on that prop.)
         const implicit = Object.entries(

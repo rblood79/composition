@@ -13,6 +13,7 @@ import type { ColumnChoice } from "../utils/encodingChoices";
 import { intakeRows } from "../utils/intakeRows";
 import { newFieldId } from "../../../../utils/data/normalizeCollection";
 import { parseJsonLossless } from "../../../../../../../packages/shared/src/collections/intake/parseJsonLossless";
+import { CATALOG_BODY_FORMAT } from "../../../../../../../packages/shared/src/catalog/runtime/tableStateQuery";
 import { endpointCursorUnplaced } from "../../../../../../../packages/shared/src/collections/executeCollectionEndpoint";
 import {
   useCallback,
@@ -523,7 +524,7 @@ function ResponsePathRow({
               {dt(
                 // (A `body` format on a method that sends one carries a view's page — only the
                 //  lists with no view stop.)
-                endpoint.querySerialization?.kind === "body" &&
+                endpoint.querySerialization?.kind === CATALOG_BODY_FORMAT &&
                   !["GET", "HEAD"].includes(endpoint.method.toUpperCase())
                   ? "apiCursorNoPlaceViewless"
                   : "apiCursorNoPlace",

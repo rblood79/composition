@@ -194,7 +194,6 @@ export async function catalogCodeViewSnippetCode(input: {
         }
         case "sortFollow":
           return catalogSortFollowCommand(
-            graph,
             { tableId: snippet.listId, followerIds: [] },
             input.newId,
           ).command;

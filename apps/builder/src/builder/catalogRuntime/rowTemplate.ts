@@ -1,3 +1,4 @@
+import { sameIds } from "./canvasRecord";
 import {
   ROW_TEMPLATE_BINDABLE_PROP_KEYS,
   rowTemplateBindableKeysFor,
@@ -171,14 +172,11 @@ function rowValue(
     undefined;
   const owner = reader.getEntry(target.ownerId);
   if (owner?.kind !== "node") return "";
-  const same = (left: readonly string[], right: readonly string[]) =>
-    left.length === right.length &&
-    left.every((id, index) => id === right[index]);
   const patch = owner.descendantOverrides.find(
     (item) =>
       item.kind !== "replace" &&
-      same(item.address.instances, target.address.instances) &&
-      same(item.address.templatePath, target.address.templatePath),
+      sameIds(item.address.instances, target.address.instances) &&
+      sameIds(item.address.templatePath, target.address.templatePath),
   );
   const written = patch?.kind !== "replace" ? patch?.props?.[key] : undefined;
   // (An owned row template's literal write is its sample content: the rows read the template's.)

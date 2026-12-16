@@ -10,6 +10,7 @@
  * 컬럼 타입은 schema (`DataField.type`) 만 믿는다 — 첫 행 추론으로 수치형을 확정하지
  * 않는다 (§4.1). schema 가 없으면 `unknown` 으로 표시하고 선택은 허용한다.
  */
+import { isRecord } from "../../utils/valueGuards";
 import { chartColumnTypeOfField } from "@composition/rendering";
 import type { ChartSeriesConfig } from "@composition/rendering";
 import { resolveBoundCollection } from "@composition/shared";
@@ -22,10 +23,6 @@ export type ChartColumnType = "number" | "date" | "text" | "unknown";
 export interface ChartColumnCandidate {
   key: string;
   type: ChartColumnType;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 /** 연결 때 역할 맞춤과 같은 형 판정 (`chartColumnTypeOfField`) — 글자는 「text」, 그 밖은 「unknown」. */

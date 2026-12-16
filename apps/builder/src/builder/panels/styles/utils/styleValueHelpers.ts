@@ -34,6 +34,9 @@ export function resolveStylePanelColor(
     : value;
 }
 
+export const styleValueText = (value: string | number | undefined) =>
+  value === undefined ? undefined : String(value);
+
 export function numToPx(n: number | string | undefined): string | undefined {
   if (n === undefined) return undefined;
   if (typeof n === "string") return n;

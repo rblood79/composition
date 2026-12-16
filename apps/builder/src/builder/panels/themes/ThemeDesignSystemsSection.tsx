@@ -9,6 +9,7 @@
  * token value is committed on its own (the Builder checks the candidate set before it is stored — one
  * history step per edit).
  */
+import { useOptionalI18n, useSemanticLabel } from "@/i18n";
 import { memo, useCallback, useMemo, useState } from "react";
 import { Minus, Pencil } from "lucide-react";
 import { Button } from "react-aria-components/Button";
@@ -71,6 +72,7 @@ const SetEditor = memo(function SetEditor({
   view: StoredDesignSystemView;
 }) {
   const host = useThemesHost();
+  const textLabel = useSemanticLabel();
   const commitName = useCallback(
     (value: string) => {
       const next = value.trim();
@@ -90,7 +92,9 @@ const SetEditor = memo(function SetEditor({
           className="properties-aria"
           data-design-system-group={group}
         >
-          <legend className="fieldset-legend">{GROUP_LABEL[group]}</legend>
+          <legend className="fieldset-legend">
+            {textLabel(GROUP_LABEL[group]!)}
+          </legend>
           {Object.entries(view.tokens[group]).map(([key, value]) => (
             <TokenRow
               key={key}
@@ -103,7 +107,7 @@ const SetEditor = memo(function SetEditor({
         </fieldset>
       ))}
       <fieldset className="properties-aria" data-design-system-group="type">
-        <legend className="fieldset-legend">Typography</legend>
+        <legend className="fieldset-legend">{textLabel("Typography")}</legend>
         <TokenRow
           entryId={view.entryId}
           path={{ group: "typography", key: "base" }}
@@ -131,6 +135,7 @@ const SetRow = memo(function SetRow({
   onToggleEdit: (entryId: string) => void;
 }) {
   const host = useThemesHost();
+  const localeText = useOptionalI18n();
   const duplicate = useCallback(
     () => void host.addStoredDesignSystem({ entryId: view.entryId }),
     [host, view.entryId],
@@ -154,7 +159,11 @@ const SetRow = memo(function SetRow({
           <Button
             className="list-row__action"
             onPress={duplicate}
-            aria-label={`Duplicate design system: ${view.name}`}
+            aria-label={
+              localeText?.t("editor.duplicateDesignSystem", {
+                value: view.name,
+              }) ?? `Duplicate design system: ${view.name}`
+            }
           >
             <ACTION_ICONS.duplicate size={12} />
           </Button>
@@ -162,14 +171,21 @@ const SetRow = memo(function SetRow({
             className="list-row__action"
             onPress={() => onToggleEdit(view.entryId)}
             aria-expanded={editing}
-            aria-label={`Edit design system: ${view.name}`}
+            aria-label={
+              localeText?.t("editor.editDesignSystem", { value: view.name }) ??
+              `Edit design system: ${view.name}`
+            }
           >
             <Pencil size={12} />
           </Button>
           <Button
             className="list-row__action"
             onPress={remove}
-            aria-label={`Delete design system: ${view.name}`}
+            aria-label={
+              localeText?.t("editor.deleteDesignSystem", {
+                value: view.name,
+              }) ?? `Delete design system: ${view.name}`
+            }
           >
             <Minus size={12} />
           </Button>
@@ -189,6 +205,7 @@ const BUILT_IN_STYLE_OPTIONS = BUILT_IN_DESIGN_SYSTEMS.map((set) => ({
 export function ThemeDesignSystemsSection() {
   const host = useThemesHost();
   const sets = host.useStoredDesignSystems();
+  const textLabel = useSemanticLabel();
   const designSystem = host.useActiveDesignSystem();
   const [editingId, setEditingId] = useState<string | null>(null);
   const toggleEdit = useCallback(
@@ -239,7 +256,9 @@ export function ThemeDesignSystemsSection() {
           acceptedFileTypes={["application/json", ".json"]}
           onSelect={(files) => void importFile(files)}
         >
-          <Button className="control-button">Import JSON…</Button>
+          <Button className="control-button">
+            {textLabel("Import JSON…")}
+          </Button>
         </FileTrigger>
       </div>
     </PropertySection>

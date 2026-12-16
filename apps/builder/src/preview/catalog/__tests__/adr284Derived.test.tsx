@@ -166,7 +166,7 @@ describe("ADR-284 G4 — 「결과 수 표시」 · the promoted view (review ro
     expect(h.text(created.textId)).toBe("1개");
     // (A condition changed on the list after: the count follows — it reads the list's view.)
     h.workspace.execute(
-      catalogEditFilterCondition(h.graph(), h.list, h.filter.conditionId, {
+      catalogEditFilterCondition(h.list, h.filter.conditionId, {
         op: "notEquals",
       }),
     );

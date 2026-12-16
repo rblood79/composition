@@ -1,3 +1,4 @@
+import { catalogStructuredVariableType } from "../utils/variableValues";
 import { parseDateValue } from "../../../../../packages/shared/src/state/dateValue";
 import {
   addRecord,
@@ -41,12 +42,7 @@ export type CatalogVariableOwnerId = EntryId<"page"> | NodeId;
  * `date` is an ISO date text (shared `state/dateValue.ts`), `""` = none.
  */
 export type CatalogVariableType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "date"
-  | "object"
-  | "array";
+  "string" | "number" | "boolean" | "date" | "object" | "array";
 export const CATALOG_VARIABLE_TYPES: readonly CatalogVariableType[] = [
   "string",
   "number",
@@ -56,9 +52,7 @@ export const CATALOG_VARIABLE_TYPES: readonly CatalogVariableType[] = [
   "array",
 ];
 
-/** A variable whose value is structured — no literal default, a rule's reference fills it. */
-export const catalogStructuredVariableType = (type: string) =>
-  type === "object" || type === "array";
+export { catalogStructuredVariableType } from "../utils/variableValues";
 
 /**
  * The owner a node's State section edits: a page root's (and a page body's, also inside a layout
@@ -305,8 +299,7 @@ function sourceDefault(
 ): Scalar | readonly string[] {
   // (RAC's selection is a Set — the observer's conversion, `normalizeImplicitStateValue`.)
   const value = normalizeImplicitStateValue(type, raw);
-  if (type === "array")
-    return Array.isArray(value) ? value.map(String) : [];
+  if (type === "array") return Array.isArray(value) ? value.map(String) : [];
   if (type === "number")
     return typeof value === "number" && Number.isFinite(value) ? value : 0;
   if (type === "boolean") return value === true;

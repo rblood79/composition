@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import React from "react";
+import { I18nProvider } from "../../../../../i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import type { Key } from "react-stately";
@@ -65,7 +66,7 @@ describe("Pages tree rows (CANVAS_PERF_SCALING_2026-11 B6)", () => {
   afterEach(() => cleanup());
 
   it("opening another page re-renders only the two rows whose selection changed", () => {
-    const view = render(<Pages selected="page-3" />);
+    const view = render(<Pages selected="page-3" />, { wrapper: I18nProvider });
     expect(view.container.querySelectorAll(".elementItem")).toHaveLength(30);
     fileRenders.count = 0;
     view.rerender(<Pages selected="page-7" />);

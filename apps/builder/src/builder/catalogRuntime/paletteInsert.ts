@@ -14,7 +14,6 @@ import type {
   EditTarget,
   NodeEntry,
   NodeId,
-  NodeParent,
   PropWrites,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { ownedChildren } from "../../../../../packages/shared/src/catalog/document/graph";
@@ -212,11 +211,6 @@ export function catalogCreationStyle(
   };
 }
 
-const parentOf = (target: EditTarget): NodeParent =>
-  target.kind === "node"
-    ? { kind: "node", id: target.id }
-    : { kind: "descendant", ownerId: target.ownerId, address: target.address };
-
 /**
  * ADR-248 Phase 4e-4: a Components palette item as one insert command — a new node of the item's
  * library definition (initial props that differ from its defaults as own writes; a composite shows
@@ -280,7 +274,7 @@ export function catalogPaletteInsertPlan(
     host,
     (candidate) => {
       const insert = insertNodes({
-        parent: parentOf(candidate.target),
+        parent: candidate.target,
         index: candidate.index,
         entries: [entry],
         rootIds: [entry.id],

@@ -9,7 +9,8 @@ import type { IntakeSource } from "../../../../../../../packages/shared/src/coll
 import { useMemo, useState } from "react";
 import type { DataOp } from "@composition/shared";
 import { Button } from "react-aria-components/Button";
-import { useI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
+import { resolveFieldType } from "../utils/fieldTypes";
 import { Section } from "../../../components/panel/Section";
 import { PropertySegment } from "../../../components/property/PropertySegment";
 import type { DataField } from "../../../../types/builder/data.types";
@@ -44,11 +45,7 @@ export function ImportPreview({
   write,
   onDone,
 }: ImportPreviewProps) {
-  const { t } = useI18n();
-  const dt = (
-    key: string,
-    params?: Record<string, string | number | boolean>,
-  ) => t(`datatable.${key}`, params);
+  const { t: dt } = useDataTableI18n();
   const base = useMemo(
     () => planImport(rows, schema, source),
     [rows, schema, source],
@@ -122,7 +119,9 @@ export function ImportPreview({
         {base.columns.map((col) => (
           <div className="datatable-import-col" key={col.sourceKey}>
             <span className="datatable-import-col-key">{col.sourceKey}</span>
-            <span className="datatable-import-col-type">{col.type}</span>
+            <span className="datatable-import-col-type">
+              {dt(resolveFieldType(col.type).i18n)}
+            </span>
             {countsOf(col.sourceKey) ? (
               <span className="datatable-import-col-counts">
                 {countsOf(col.sourceKey)}
@@ -143,7 +142,20 @@ export function ImportPreview({
                       value: item.id,
                       label:
                         item.kind === "reference"
-                          ? `${item.target} 참조 · 일치 ${item.matched} (${Math.round((100 * (item.matched ?? 0)) / Math.max(1, (item.matched ?? 0) + (item.missing ?? 0)))}%) · 누락 ${item.missing} · 중복 ${item.duplicates}${item.sampled ? " · 표본" : ""}`
+                          ? dt("importReference", {
+                              target: item.target ?? "",
+                              matched: item.matched ?? 0,
+                              missing: item.missing ?? 0,
+                              duplicates: item.duplicates ?? 0,
+                              percent: Math.round(
+                                (100 * (item.matched ?? 0)) /
+                                  Math.max(
+                                    1,
+                                    (item.matched ?? 0) + (item.missing ?? 0),
+                                  ),
+                              ),
+                              sampled: !!item.sampled,
+                            })
                           : item.kind === "options"
                             ? dt("importSuggestionOptions")
                             : dt("importSuggestionAudit"),

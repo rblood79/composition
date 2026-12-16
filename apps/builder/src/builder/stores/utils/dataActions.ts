@@ -9,6 +9,7 @@
  * @see docs/features/DATA_PANEL_SYSTEM.md
  */
 
+import { translateStored } from "../../../i18n/loadMessages";
 import { apiSchemaResponse } from "./apiSchemaResponse";
 import type { StateCreator } from "zustand";
 import { resolveResponseData } from "../../../utils/data/responseData";
@@ -205,8 +206,7 @@ export const createCreateDataTableAction =
       );
       const [collectionId] = result.collectionIds;
       const created = get().collections.get(collectionId);
-      if (!created)
-        throw new Error("생성된 collection 을 store 에서 찾을 수 없습니다");
+      if (!created) throw new Error(translateStored("dataError.createdTable"));
       set({ isLoading: false });
       return created;
     } catch (error) {
@@ -366,7 +366,9 @@ export const createCreateApiEndpointAction =
     try {
       for (const endpoint of get().apiEndpoints.values())
         if (endpoint.name.trim() === data.name.trim())
-          throw new Error(`endpoint 이름이 이미 있습니다: ${data.name}`);
+          throw new Error(
+            translateStored("dataError.endpointTaken", { name: data.name }),
+          );
       const targetCollectionId = targetIdOf(get, data);
       const newApiEndpoint: ApiEndpoint = {
         id: crypto.randomUUID(),
@@ -521,7 +523,7 @@ export const createExecuteApiEndpointAction =
     });
 
     if (!endpoint) {
-      throw new Error(`ApiEndpoint not found: ${id}`);
+      throw new Error(translateStored("dataError.endpointMissing", { id }));
     }
 
     // 로딩 상태 설정
@@ -671,7 +673,7 @@ export const createExecuteApiEndpointAction =
       const unresolved = /\{\{[^}]*\}\}/.exec(secretUrl)?.[0];
       if (unresolved)
         throw new Error(
-          `${unresolved} 를 풀 수 없습니다 (경로 param 은 Preview 에서 읽는다)`,
+          translateStored("dataError.unresolved", { value: unresolved }),
         );
 
       // A stored secret goes only to the origin it was saved for — and follows no redirect, which
@@ -711,9 +713,7 @@ export const createExecuteApiEndpointAction =
         if (!carriesSecret || (error as Error).name === "AbortError")
           throw error;
         // The browser's message can quote the URL or a header, with the value in it.
-        throw new Error(
-          "요청을 보내지 못했습니다 (비밀 값이 든 요청이라 원인은 적지 않습니다)",
-        );
+        throw new Error(translateStored("dataError.secretRequest"));
       });
       clearTimeout(timeoutId);
 
@@ -737,7 +737,7 @@ export const createExecuteApiEndpointAction =
       try {
         result = parseJsonLossless(responseText);
       } catch {
-        throw new Error("응답 본문이 JSON 이 아닙니다");
+        throw new Error(translateStored("dataError.responseJson"));
       }
 
       if (responseSnapshot.bodyTruncated) {
@@ -874,9 +874,7 @@ export const createCreateVariableAction =
   async (data: VariableCreate): Promise<Variable> => {
     try {
       if (data.scope && data.scope !== "global")
-        throw new Error(
-          "페이지 · 요소 변수는 문서의 상태 변수입니다 (State 섹션) — 이 목록은 프로젝트 변수만",
-        );
+        throw new Error(translateStored("dataError.projectVariables"));
       const result = await createApplyDataChangeAction(set, get)(
         {
           ops: [
@@ -899,7 +897,7 @@ export const createCreateVariableAction =
       const [variableId] = result.variableIds;
       const created = findVariableByIdInMap(get().variables, variableId);
       if (!created)
-        throw new Error("생성된 변수를 store 에서 찾을 수 없습니다");
+        throw new Error(translateStored("dataError.createdVariable"));
       return created;
     } catch (error) {
       console.error("❌ Variable 생성 실패:", error);

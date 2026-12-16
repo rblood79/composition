@@ -1,3 +1,9 @@
+import { parseStringArray, uniqueId, clamp } from "./panelWorkspaceValues";
+import {
+  isNonEmptyString,
+  isFiniteNumber,
+  isRecord,
+} from "../utils/valueGuards";
 import type { PanelFrameGeometry, PanelId } from "../panels/core/types";
 import {
   MAX_PANEL_WORKSPACE_COLUMNS,
@@ -129,22 +135,6 @@ const RAIL_SIDES: readonly PanelWorkspaceRailSide[] = [
   "bottom",
 ];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0;
-}
-
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.max(minimum, Math.min(value, maximum));
-}
-
 function readOriginOffset(
   value: unknown,
 ): { x: number; y: number } | undefined {
@@ -243,11 +233,6 @@ function registryMap(
     entries.set(entry.id, entry);
   }
   return { ok: true, value: entries };
-}
-
-function parseStringArray(value: unknown): string[] | null {
-  if (!Array.isArray(value) || !value.every(isNonEmptyString)) return null;
-  return [...value];
 }
 
 function parseRawLayout(
@@ -393,18 +378,6 @@ function rawToTypedLayout(
     })),
     clusterFocusOrder: [...raw.clusterFocusOrder],
   };
-}
-
-function uniqueId(base: string, used: Set<string>): string {
-  if (!used.has(base)) {
-    used.add(base);
-    return base;
-  }
-  let suffix = 2;
-  while (used.has(`${base}#${suffix}`)) suffix += 1;
-  const id = `${base}#${suffix}`;
-  used.add(id);
-  return id;
 }
 
 function fitTrackSizes(

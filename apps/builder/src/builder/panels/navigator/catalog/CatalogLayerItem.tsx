@@ -1,3 +1,4 @@
+import { useI18n } from "../../../../i18n";
 import { memo } from "react";
 import { OWNER_DRAWN_PART_OWNERS } from "@composition/shared";
 import { Button } from "react-aria-components/Button";
@@ -47,6 +48,7 @@ function CatalogLayerItemBody({
   onContextMenu?: (node: CatalogLayerNode, event: React.MouseEvent) => void;
   onZoomToNode: (node: CatalogLayerNode) => void;
 }) {
+  const { t } = useI18n();
   const { depth, hasChildren, name, body } = node;
   // A node of the Components page (derived: its frames, samples and state variants) is neither
   // draggable nor deletable.
@@ -62,6 +64,9 @@ function CatalogLayerItemBody({
     onDerivedPage ||
     node.fixedPart ||
     node.position.target.kind !== "node";
+  const conflict =
+    node.repeat?.keyConflicts &&
+    t("navigator.conflict", { keys: node.repeat.keyConflicts.join(", ") });
   return (
     <div
       className={`elementItem ${
@@ -76,7 +81,10 @@ function CatalogLayerItemBody({
           <Button
             slot="chevron"
             className="layer-expand-button"
-            aria-label={`${isExpanded ? "Collapse" : "Expand"} ${name}`}
+            aria-label={t(
+              isExpanded ? "navigator.collapseRow" : "navigator.expandRow",
+              { name },
+            )}
           >
             <ChevronRight
               color={ICON_EDIT_PROPS.color}
@@ -99,8 +107,16 @@ function CatalogLayerItemBody({
         {node.role && (
           <span
             className={`editing-semantics-dot editing-semantics-dot--${node.role}`}
-            aria-label={node.role === "origin" ? "Origin" : "Instance"}
-            title={node.role === "origin" ? "Origin" : "Instance"}
+            aria-label={t(
+              node.role === "origin"
+                ? "properties.origin"
+                : "properties.instance",
+            )}
+            title={t(
+              node.role === "origin"
+                ? "properties.origin"
+                : "properties.instance",
+            )}
           />
         )}
       </div>
@@ -111,7 +127,7 @@ function CatalogLayerItemBody({
             className="layer-repeat-icon"
             size={12}
             strokeWidth={ICON_EDIT_PROPS.stroke}
-            aria-label="Repeats per data row"
+            aria-label={t("navigator.repeat")}
           />
         )}
         <span className="elementItemLabelText">{name}</span>
@@ -122,9 +138,9 @@ function CatalogLayerItemBody({
             size={12}
             strokeWidth={ICON_EDIT_PROPS.stroke}
             role="img"
-            aria-label="Hidden column"
+            aria-label={t("navigator.hiddenColumn")}
           >
-            <title>Hidden column</title>
+            <title>{t("navigator.hiddenColumn")}</title>
           </EyeOff>
         )}
         {node.repeat?.count !== undefined && (
@@ -132,24 +148,22 @@ function CatalogLayerItemBody({
             × {node.repeat.count}
           </span>
         )}
-        {node.repeat?.keyConflicts && (
+        {conflict && (
           <TriangleAlert
             className="layer-repeat-conflict"
             size={12}
             strokeWidth={ICON_EDIT_PROPS.stroke}
             role="img"
-            aria-label={`Rows share a fixed item's key: ${node.repeat.keyConflicts.join(", ")}`}
+            aria-label={conflict}
           >
-            <title>
-              {`Rows share a fixed item's key: ${node.repeat.keyConflicts.join(", ")}`}
-            </title>
+            <title>{conflict}</title>
           </TriangleAlert>
         )}
         {node.slot && (
           <span
             className="layer-slot-role"
-            title={`Slot: ${node.slot}`}
-            aria-label={`Slot ${node.slot}`}
+            title={t("navigator.slotTitle", { name: node.slot })}
+            aria-label={t("navigator.slotLabel", { name: node.slot })}
           >
             {node.slot}
           </span>
@@ -161,7 +175,7 @@ function CatalogLayerItemBody({
           className={`iconButton layer-drag-handle${
             fixed ? " layer-drag-handle--hidden" : ""
           }`}
-          aria-label={`Drag ${name}`}
+          aria-label={t("navigator.dragRow", { name })}
           aria-hidden={fixed}
           isDisabled={fixed}
         >
@@ -172,7 +186,7 @@ function CatalogLayerItemBody({
           />
         </Button>
         {body && (
-          <Button className="iconButton" aria-label="Settings">
+          <Button className="iconButton" aria-label={t("panels.settings")}>
             <Settings2
               color={ICON_EDIT_PROPS.color}
               strokeWidth={ICON_EDIT_PROPS.stroke}
@@ -189,7 +203,7 @@ function CatalogLayerItemBody({
           !OWNER_DRAWN_PART_OWNERS[node.typeName] && (
             <Button
               className="iconButton"
-              aria-label={`Delete ${node.typeName}`}
+              aria-label={t("navigator.deleteRow", { name: node.typeName })}
               onPress={() => onDelete(node)}
             >
               <DeleteIcon

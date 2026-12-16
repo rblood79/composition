@@ -6,6 +6,7 @@
  * useFillUIStore (Zustand)에서 읽기/쓰기
  */
 
+import { useSemanticLabel } from "@/i18n";
 import { memo } from "react";
 import {
   ToggleButton,
@@ -23,6 +24,7 @@ const MODES: { value: ColorInputMode; label: string }[] = [
 ];
 
 export const ColorInputModeSelector = memo(function ColorInputModeSelector() {
+  const textLabel = useSemanticLabel();
   const mode = useFillUIStore((s) => s.colorInputMode);
   const setMode = useFillUIStore((s) => s.setColorInputMode);
 
@@ -30,7 +32,7 @@ export const ColorInputModeSelector = memo(function ColorInputModeSelector() {
   return (
     <ToggleButtonGroup
       className="color-input-mode-selector"
-      aria-label="Color input mode"
+      aria-label={textLabel("Color input mode")}
       selectionMode="single"
       disallowEmptySelection
       selectedKeys={[mode]}

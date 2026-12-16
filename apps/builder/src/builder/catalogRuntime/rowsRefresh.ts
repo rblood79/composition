@@ -2,12 +2,12 @@ import { hasFormula } from "../../../../../packages/shared/src/collections/formu
 import { fieldReferenceOf } from "../../../../../packages/shared/src/collections/fieldReference";
 
 /** Whether a field of the table points at one of these collections (a 「Page」 field at Pages). */
-const pointsAt = (table: unknown, ids: readonly string[]): boolean =>
+const pointsAt = (table: unknown, ids: ReadonlySet<string>): boolean =>
   (
     table as { schema?: readonly Parameters<typeof fieldReferenceOf>[0][] }
   ).schema?.some((field) => {
     const target = fieldReferenceOf(field)?.collectionId;
-    return !!target && ids.includes(target);
+    return !!target && ids.has(target);
   }) ?? false;
 
 /**
@@ -26,16 +26,7 @@ export function changedCollectionIds<T>(
   next: ReadonlyMap<string, T>,
   previous: ReadonlyMap<string, T>,
 ): string[] {
-  if (next === previous) return [];
-  const changed = [...new Set([...next.keys(), ...previous.keys()])].filter(
-    (id) => next.get(id) !== previous.get(id),
-  );
-  // (ADR-284 — a collection whose reference field points at a changed one reads it: a Users view
-  // over `team.name` runs again when Teams changes.)
-  const referring = [...next.entries()].flatMap(([id, table]) =>
-    !changed.includes(id) && pointsAt(table, changed) ? [id] : [],
-  );
-  return [...changed, ...referring];
+  return changedRuntimeCollectionIds(next, previous, next);
 }
 
 /**
@@ -49,14 +40,21 @@ export function changedRuntimeCollectionIds(
   tables: ReadonlyMap<string, unknown>,
 ): string[] {
   if (next === previous) return [];
-  const changed = [...new Set([...next.keys(), ...previous.keys()])].filter(
-    (id) => next.get(id) !== previous.get(id),
-  );
-  if (!changed.length) return [];
-  const referring = [...tables.entries()].flatMap(([id, table]) =>
-    !changed.includes(id) && pointsAt(table, changed) ? [id] : [],
-  );
-  return [...changed, ...referring];
+  const changed = new Set<string>();
+  for (const [id, value] of next)
+    if (previous.get(id) !== value) changed.add(id);
+  for (const [id, value] of previous)
+    if (value !== undefined && !next.has(id)) changed.add(id);
+  const result = [...changed];
+  if (
+    !changed.size ||
+    (tables === next && changed.size === next.size && !previous.size)
+  )
+    return result;
+  // References are one hop only. A referring table is not itself a changed table.
+  for (const [id, table] of tables)
+    if (!changed.has(id) && pointsAt(table, changed)) result.push(id);
+  return result;
 }
 
 /**

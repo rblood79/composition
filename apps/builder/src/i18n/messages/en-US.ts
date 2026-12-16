@@ -2674,6 +2674,56 @@ const catalog: TranslationKeys = {
     undo: "Undo",
   },
   datatable: {
+    "businessAction.title": "Shared business actions",
+    "businessAction.name": "Action name",
+    "businessAction.confirm": "Confirmation message",
+    "businessAction.required": "Required fields (comma-separated)",
+    "businessAction.state": "Status field",
+    "businessAction.unrestricted": "No restriction",
+    "businessAction.values": "Allowed values (comma-separated)",
+    "businessAction.partial": "Run only on eligible items",
+    "businessAction.refresh": "Refresh after running",
+    "businessAction.refusal": "Reason for refusal",
+    "businessAction.new": "New business action",
+    "businessAction.add": "Add business action",
+    "relation.unique": "The server guarantees unique target keys",
+    "relation.required": "Require a reference",
+    "relation.min": "Minimum count per target",
+    "relation.max": "Maximum count per target",
+    "relation.noOverlap": "Prevent overlapping periods",
+    "relation.off": "Do not check",
+    "relation.check": "Relationship checks",
+    "relation.all": "All rows",
+    "relation.status.valid": "Valid",
+    "relation.status.unknown": "Unverified",
+    "relation.status.violation": "Violation",
+    "relation.code.required": "Missing required reference",
+    "relation.code.missing": "Target not found",
+    "relation.code.ambiguous": "Multiple matching targets",
+    "relation.code.minimum": "Below minimum count",
+    "relation.code.maximum": "Above maximum count",
+    "relation.code.overlap": "Overlapping periods",
+    "relation.code.period": "Unable to verify the period",
+    "relation.code.complete": "Query coverage",
+    "relation.hint":
+      "Checks cover the loaded data. If only some rows are loaded, the rest remain unverified.",
+    "rollup.asOf": "As of",
+    "rollup.now": "Now",
+    "rollup.specificDate": "Specific date",
+    "rollup.referenceDate": "Reference date",
+    "rollup.dateHint":
+      "Set the same reference date for the related list. Aggregates set to Now do not follow the date selected on screen.",
+    "sharedDefinition.title": "Shared business definition",
+    "sharedDefinition.name": "Definition name",
+    "sharedDefinition.version": "Definition version",
+    "sharedDefinition.source": "Definition source",
+    "sharedDefinition.existing": "Use an existing definition",
+    "sharedDefinition.local": "Define on this field",
+    "sharedDefinition.hint":
+      "The linked definition controls the type, choices, unit, aggregation rules, role and required status. You can customize the label and display format for this field.",
+    "sharedDefinition.impact": "Impact of changing this definition",
+    "sharedDefinition.element": "Element",
+    "sharedDefinition.unused": "No linked elements",
     bindingChoicesOf: "Rows are the choices of",
     bindingChoicesNone: "The collection's rows",
     "rollup.title": "Related rows",
@@ -3707,6 +3757,117 @@ const catalog: TranslationKeys = {
 
 /** Semantic label catalog for migrated display text. */
 const semanticLabels: Record<string, string> = {
+  "components.labeledValue": "Labeled value",
+  "components.actionBar": "Action bar",
+  "components.toast": "Toast",
+  "components.frame": "Frame",
+  "components.stepList": "Step list",
+  "components.stepper": "Stepper",
+  "components.sideNavPanel": "Side nav panel",
+  "components.sideNav": "Side nav",
+  "components.pagination": "Pagination",
+  "components.accordion": "Accordion",
+  "components.disclosure": "Disclosure",
+  "components.resizablePanelGroup": "Resizable panels",
+  "components.linkButton": "Link button",
+  "components.actionButton": "Action button",
+  "components.actionButtonGroup": "Action button group",
+  "components.textArea": "Text area",
+  "components.tokenField": "Token field",
+  "components.autocomplete": "Autocomplete",
+  "components.colorField": "Color field",
+  "components.colorArea": "Color area",
+  "components.colorSlider": "Color slider",
+  "components.colorWheel": "Color wheel",
+  "components.colorSwatch": "Color swatch",
+  "components.colorSwatchPicker": "Color swatch picker",
+  "components.cascader": "Cascader",
+  "components.rating": "Rating",
+  "components.segmentedControl": "Segmented control",
+  "components.filterBar": "Filter bar",
+  "components.gantt": "Gantt",
+  "components.eventCalendar": "Event calendar",
+  "components.timeline": "Timeline",
+  "components.sheet": "Sheet",
+  "components.previewTrigger": "Preview trigger",
+  "components.contextualHelp": "Contextual help",
+  "chartTerms.Donut Chart": "Donut Chart",
+  "editor.categoryButtons": "Buttons",
+  "editor.categoryForms": "Forms",
+  "editor.categoryCollections": "Collections",
+  "editor.categoryDate": "Date & Time",
+  "editor.categoryOverlays": "Overlays",
+  "editor.when": "When",
+  "editor.gridMode": "Grid mode",
+  "editor.lines": "Lines",
+  "editor.strength": "Strength",
+  "editor.previewTitle": "composition Preview",
+  "editor.detail": "Detail",
+  "editor.listType": "List type",
+  "editor.valueType": "Value type",
+  "editor.class": "Class",
+  "editor.rotation": "Rotation",
+  "editor.radiusWidth": "Radius width",
+  "editor.radiusHeight": "Radius height",
+  "editor.gradientType": "Gradient type",
+  "editor.pickColorFromScreen": "Pick color from screen",
+  "editor.imageFill": "Image fill",
+  "editor.fillPreview": "Fill preview",
+  "editor.dropImageHint": "Drop image or click to browse",
+  "editor.mode": "Mode",
+  "editor.imageSizingMode": "Image sizing mode",
+  "editor.colorInputMode": "Color input mode",
+  "editor.addStop": "Add Stop",
+  "editor.blend": "Blend",
+  "editor.fillType": "Fill type",
+  "editor.gradient": "Gradient",
+  "editor.fit": "Fit",
+  "editor.stretch": "Stretch",
+  "editor.angular": "Angular",
+  "editor.mesh": "Mesh",
+  "editor.recentlyUsed": "Recently used",
+  "editor.clearRecentHistory": "Clear recent history",
+  "editor.favorites": "Favorites",
+  "editor.noComponentsFound": "No components found",
+  "editor.componentSearchHint": "Try 'button', 'input', or 'table'",
+  "editor.searchComponents": "Search components…",
+  "editor.fontFamily": "Font family",
+  "editor.slots": "Slots",
+  "editor.suggestedPalettes": "Suggested palettes",
+  "editor.colors": "Colors",
+  "editor.tone": "Tone",
+  "editor.font": "Font",
+  "editor.controlHeight": "Control height",
+  "editor.iconSize": "Icon size",
+  "editor.importJson": "Import JSON…",
+  "editor.layoutPreset": "Layout preset",
+  "editor.route": "Route",
+  "editor.slotName": "Slot name",
+  "editor.urlPathOfThisPage": "URL path of this page",
+  "editor.generateFromTitle": "Generate from title",
+  "editor.invalidAvatarSize": "Use a non-negative number or an lh value.",
+  "editor.play": "Play",
+  "editor.clearConversation": "Clear conversation",
+  "editor.agentCommandApproval": "Agent command approval",
+  "editor.provider": "provider",
+  "editor.endpoint": "endpoint",
+  "editor.nearest": "Nearest",
+  "editor.unlinked": "Unlinked",
+  "editor.is": "Is",
+  "editor.fillWeight": "Fill weight",
+  "editor.autoRatio": "Auto (ratio)",
+  "editor.stateSource": "State source",
+  "navigator.repeat": "Repeats per data row",
+  "navigator.hiddenColumn": "Hidden column",
+  "impact.title": "Component impact",
+  "impact.ending": ".",
+  "navigator.untitled": "Untitled",
+  "impact.preview": "Component impact preview",
+  "impact.affected": "Affected instances",
+  "impact.continue": "Continue",
+  "impact.detach": "Detaching",
+  "impact.detachHint":
+    "will turn it into a standalone element. Future origin changes will no longer update this instance.",
   "sections.reset": "Reset section",
   "sections.collapse": "Collapse section",
   "sections.expand": "Expand section",
@@ -4598,6 +4759,12 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "datatable.presetFields": (args) => {
+    const count = Number(args?.count ?? 0);
+    return `${count} ${count === 1 ? "field" : "fields"}`;
+  },
+  "datatable.importReference": (args) =>
+    `Reference ${String(args?.target ?? "")} · Matched ${Number(args?.matched ?? 0)} (${Number(args?.percent ?? 0)}%) · Missing ${Number(args?.missing ?? 0)} · Duplicates ${Number(args?.duplicates ?? 0)}${args?.sampled ? " · Sample" : ""}`,
   "designSystem.storedRefused": (args) =>
     `The stored design system "${String(args?.id ?? "")}" cannot be used — ${String(args?.reason ?? "")}`,
   "theme.designSystemMissing": (args) =>
@@ -5381,6 +5548,25 @@ const formattedMessages: Record<
     `Must be at least ${String(args?.min ?? "")} characters`,
   "validation.maxLength": (args) =>
     `Must be at most ${String(args?.max ?? "")} characters`,
+  "editor.negation": (args) => `not ${String(args?.value ?? "")}`,
+  "editor.renamePage": (args) => `Rename page ${String(args?.value ?? "")}`,
+  "editor.playPage": (args) => `Play ${String(args?.value ?? "")}`,
+  "editor.codePage": (args) => `Code ${String(args?.value ?? "")}`,
+  "editor.closePage": (args) => `Close ${String(args?.value ?? "")}`,
+  "editor.deletePage": (args) => `Delete ${String(args?.value ?? "")}`,
+  "editor.removeCondition": (args) =>
+    `Remove condition ${String(args?.value ?? "")}`,
+  "editor.selectStop": (args) => `Select stop ${String(args?.value ?? "")}`,
+  "editor.removeStop": (args) => `Remove stop ${String(args?.value ?? "")}`,
+  "editor.stopPosition": (args) => `Stop ${String(args?.value ?? "")} position`,
+  "editor.meshPoint": (args) => `Point ${String(args?.value ?? "")}`,
+  "editor.duplicateDesignSystem": (args) =>
+    `Duplicate design system: ${String(args?.value ?? "")}`,
+  "editor.editDesignSystem": (args) =>
+    `Edit design system: ${String(args?.value ?? "")}`,
+  "editor.deleteDesignSystem": (args) =>
+    `Delete design system: ${String(args?.value ?? "")}`,
+  "editor.customField": (args) => `Custom ${String(args?.value ?? "")}`,
   "validation.min": (args) => `Minimum value is ${String(args?.min ?? "")}`,
   "validation.max": (args) => `Maximum value is ${String(args?.max ?? "")}`,
   "errors.nestingLeafRelocated": (args) =>
@@ -5395,10 +5581,129 @@ const formattedMessages: Record<
     `${String(args?.child ?? "")} cannot be placed inside ${String(args?.parent ?? "")}, so it was placed in ${String(args?.target ?? "")}.`,
   "errors.nestingNotAllowedRejected": (args) =>
     `${String(args?.child ?? "")} cannot be placed inside ${String(args?.parent ?? "")}, and no valid place was found — cancelled.`,
+  "navigator.expandRow": (args) => `Expand ${String(args?.name ?? "")}`,
+  "navigator.collapseRow": (args) => `Collapse ${String(args?.name ?? "")}`,
+  "navigator.dragRow": (args) => `Drag ${String(args?.name ?? "")}`,
+  "navigator.deleteRow": (args) => `Delete ${String(args?.name ?? "")}`,
+  "navigator.renamePage": (args) => `Rename page ${String(args?.name ?? "")}`,
+  "navigator.rowSettings": (args) => `Settings for ${String(args?.name ?? "")}`,
+  "navigator.slotTitle": (args) => `Slot: ${String(args?.name ?? "")}`,
+  "navigator.slotLabel": (args) => `Slot ${String(args?.name ?? "")}`,
+  "navigator.conflict": (args) =>
+    `Rows share a fixed item's key: ${String(args?.keys ?? "")}`,
+  "impact.edit": (args) => `Editing ${String(args?.name ?? "")} will affect`,
+  "impact.reset": (args) =>
+    `Resetting ${Number(args?.count)} ${args?.count === 1 ? "origin" : "origins"} to the library default will affect`,
+  "impact.instances": (args) =>
+    `${String(args?.count ?? "")} ${args?.count === 1 ? "instance" : "instances"}`,
+  "impact.loss": (args) =>
+    `This will remove ${String(args?.nodes ?? "")} ${args?.nodes === 1 ? "node" : "nodes"} in ${String(args?.instances ?? "")} ${args?.instances === 1 ? "instance" : "instances"} added at positions created after unlocking.`,
+  "impact.duration": (args) => `Counted in ${String(args?.ms ?? "")} ms.`,
+  "impact.more": (args) => `+${String(args?.count ?? "")} more`,
   "messages.itemCount": (args) => {
     const count = Number(args?.count ?? 0);
     return `${count} ${count === 1 ? "item" : "items"}`;
   },
+};
+
+const dataErrorMessages: LocaleMessages["strings"] = {
+  "dataError.secretOrigin": (args) =>
+    `Secret ${args?.name} was saved for ${args?.origin || "an unspecified address"}. Save it again in the Auth tab to use it at another address.`,
+  "dataError.assetMissing": (args) => `Missing asset data: ${args?.ref}`,
+  "dataError.assetHash": (args) => `Asset hash mismatch: ${args?.hash}`,
+  "dataError.assetStore": "Could not open the IndexedDB asset store.",
+  "dataError.createFile": (args) => `Could not create the file: ${args?.path}`,
+  "dataError.remoteEndpoint":
+    "Remote endpoints cannot be called directly from the browser. Use a local or intranet endpoint.",
+  "dataError.humanOnly": (args) =>
+    `${args?.op} is only available in the editor. AI agents cannot propose this action.`,
+  "dataError.internalField": (args) =>
+    `${args?.field} is reserved for internal use.`,
+  "dataError.collectionMissing": (args) =>
+    `Table not found: ${String(args?.id ?? "")}`,
+  "dataError.fieldMissing": (args) =>
+    `Field not found: ${String(args?.id ?? "")}`,
+  "dataError.rowBounds": (args) =>
+    `Row index ${String(args?.index ?? "")} is out of range (${String(args?.count ?? "")} rows).`,
+  "dataError.variableDuplicate": (args) =>
+    `The variable name ${String(args?.name ?? "")} is already in use (${String(args?.id ?? "")}).`,
+  "dataError.variableConflict": (args) =>
+    `A page or element variable already uses the name ${String(args?.name ?? "")}.`,
+  "dataError.variableId": "Select a variable to delete.",
+  "dataError.variableMissing": (args) =>
+    `Variable not found: ${String(args?.id ?? "")}`,
+  "dataError.variableName": "Enter a variable name.",
+  "dataError.projectMissing": "The project ID is missing.",
+  "dataError.endpointDuplicate": (args) =>
+    `The endpoint name ${String(args?.name ?? "")} is already in use (${String(args?.id ?? "")}).`,
+  "dataError.endpointName": "Enter an endpoint name.",
+  "dataError.endpointMissing": (args) =>
+    `API endpoint not found: ${String(args?.id ?? "")}`,
+  "dataError.collectionDuplicate": (args) =>
+    `Duplicate table ID: ${String(args?.id ?? "")}`,
+  "dataError.fieldDuplicate": (args) =>
+    `Duplicate field key: ${String(args?.key ?? "")}`,
+  "dataError.fieldName": "Enter a field key.",
+  "dataError.bindingScope": "Element bindings must be applied to the document.",
+  "dataError.unknown": "Unknown data operation.",
+  "dataError.noProject": "Open a project first.",
+  "dataError.bindingRestore":
+    "Restore element bindings through document history.",
+  "dataError.elementMissing": (args) =>
+    `Element not found: ${String(args?.id ?? "")}`,
+  "dataError.bindingChanged": (args) =>
+    `The binding for element ${String(args?.id ?? "")} has changed.`,
+  "dataError.createdTable": "The newly created table could not be found.",
+  "dataError.endpointTaken": (args) =>
+    `The endpoint name ${String(args?.name ?? "")} is already in use.`,
+  "dataError.unresolved": (args) =>
+    `Cannot resolve ${String(args?.value ?? "")}. Route parameters are available in Preview.`,
+  "dataError.secretRequest":
+    "The request failed. Details are hidden to protect secrets.",
+  "dataError.responseJson": "The response body is not JSON.",
+  "dataError.projectVariables":
+    "Only project variables are supported here. Edit page and element state variables in the State section.",
+  "dataError.createdVariable": "The newly created variable could not be found.",
+};
+
+const dashboardMessages: LocaleMessages["strings"] = {
+  "dashboard.edited": "Last edited",
+  "dashboard.created": "Created",
+  "dashboard.name": "Name",
+  "dashboard.justNow": "just now",
+  "dashboard.newHint": "Starts with a blank page",
+  "dashboard.projectName": "Project name",
+  "dashboard.untitled": "Untitled",
+  "dashboard.create": "Create",
+  "dashboard.search": "Search projects",
+  "dashboard.theme": "Builder theme",
+  "dashboard.light": "Light theme",
+  "dashboard.dark": "Dark theme",
+  "dashboard.auto": "Match system theme",
+  "dashboard.scope": "Project scope",
+  "dashboard.recents": "Recents",
+  "dashboard.all": "All projects",
+  "dashboard.sortProjects": "Sort projects",
+  "dashboard.sort": "Sort",
+  "dashboard.view": "View",
+  "dashboard.grid": "Grid view",
+  "dashboard.list": "List view",
+  "dashboard.empty": "No projects yet",
+  "dashboard.emptyHint": "Create your first project to get started",
+  "dashboard.noResults": "No matching projects",
+  "dashboard.noRecent": "Nothing was edited in the last 30 days",
+  "dashboard.subtitle": "Bespoke by design, cutting-edge platform.",
+  "dashboard.start": "Start App",
+  "dashboard.actions": (args) => `Actions for ${String(args?.name ?? "")}`,
+  "dashboard.noMatch": (args) =>
+    `Nothing matches “${String(args?.query ?? "")}” in this scope`,
+  "dashboard.count": (args) =>
+    `${Number(args?.count ?? 0)} ${args?.count === 1 ? "project" : "projects"}`,
+  "dashboard.recentCount": (args) =>
+    `${Number(args?.count ?? 0)} ${args?.count === 1 ? "project" : "projects"} edited in the last 30 days`,
+  "dashboard.minutesAgo": (args) => `${Number(args?.count ?? 0)}m ago`,
+  "dashboard.hoursAgo": (args) => `${Number(args?.count ?? 0)}h ago`,
+  "dashboard.daysAgo": (args) => `${Number(args?.count ?? 0)}d ago`,
 };
 
 const messages: LocaleMessages = {
@@ -5407,6 +5712,8 @@ const messages: LocaleMessages = {
     ...flattenTranslationCatalog(catalog),
     ...semanticLabels,
     ...formattedMessages,
+    ...dataErrorMessages,
+    ...dashboardMessages,
   },
 };
 

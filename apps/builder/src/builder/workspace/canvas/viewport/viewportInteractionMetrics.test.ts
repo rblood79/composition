@@ -93,7 +93,8 @@ describe("viewport interaction metrics", () => {
     expect(controlSource).toContain("PERF_LABEL.INPUT_VIEWPORT_WHEEL_ZOOM");
     expect(controlSource).toContain("recordViewportInteractionRawInput");
     expect(controlSource).toContain("recordViewportInteractionTransientApply");
-    expect(controlSource).toContain("recordViewportInteractionMirrorCommit");
+    expect(controlSource).toContain("commitMirror: commitViewportMirror");
+    expect(controlSource).toContain("setOnStateSync(commitViewportMirror)");
     expect(controlSource).toContain("recordViewportInteractionRafFrame");
     expect(controllerSource).toContain(
       "recordViewportInteractionListenerFanout",

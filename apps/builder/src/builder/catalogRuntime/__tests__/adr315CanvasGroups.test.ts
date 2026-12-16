@@ -188,15 +188,6 @@ async function open(tree = false) {
 describe("ADR-315 Phase 5 — the Canvas draws a Column 「Grouped」 (5b-3)", () => {
   it("ADR-315 Phase 6 — the Canvas draws a Column 「Merge same values」: no value, no line between, the line in the cells' box", async () => {
     const t = await open();
-    const heights = () =>
-      t
-        .rows()
-        .map(({ row }) =>
-          Math.round(
-            t.workspace.root.getGeometry([row.id]).get(row.id)!.height,
-          ),
-        );
-    const before = heights();
     t.workspace.execute(
       setFields({
         targets: [t.workspace.positionOfRecord(t.column("type").id)!.target],

@@ -828,27 +828,6 @@ async function render(
   return { html, workspace, field };
 }
 
-/** Where the Canvas draws an Input node's text in its box: the start x and the end padding. */
-function inputTextBand(workspace: CatalogWorkspace, id: string) {
-  const root = workspace.root;
-  const node = root.canvasInputs.get(id)!;
-  const box = root.getGeometry([id]).get(id) as {
-    width: number;
-    height: number;
-  };
-  const text = catalogRuleShapes({
-    node,
-    rect: { width: box.width, height: box.height },
-    rule: workspace.runtime.graph.library.rules.get("Input" as never)!,
-    type: "Input",
-    authoredVisual: catalogAuthoredVisual(root, node),
-  }).find((shape) => shape.type === "text") as unknown as {
-    x: number;
-    paddingRight?: number;
-  };
-  return { x: text.x, paddingRight: text.paddingRight };
-}
-
 /**
  * 2026-10-14: a required CheckboxGroup's checkboxes are required — RAC reads a grouped item's
  * `isRequired ?? group's` (the items passed `false` before, so the reference markup had none).

@@ -384,7 +384,7 @@ function AIPanelContent() {
               <ActionIconButton
                 onPress={clearConversation}
                 type="button"
-                aria-label="Clear conversation"
+                aria-label={t("editor.clearConversation")}
                 tooltip={t("ai.resetConversation")}
               >
                 <DeleteIcon

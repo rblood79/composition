@@ -9,6 +9,7 @@
  * @since 2026-02-11 Phase 4
  */
 
+import { useOptionalI18n, useSemanticLabel } from "@/i18n";
 import { memo, useState, useCallback } from "react";
 import type {
   FillItem,
@@ -82,6 +83,8 @@ export const MeshGradientEditor = memo(function MeshGradientEditor({
   const effectivePoints =
     points.length > 0 ? points : generateDefaultGrid(rows, columns);
 
+  const textLabel = useSemanticLabel();
+  const localeText = useOptionalI18n();
   const handleSubTypeChange = useCallback(
     (subType: GradientSubType) => {
       if (subType !== FillType.MeshGradient) onSubTypeChange(subType);
@@ -141,7 +144,7 @@ export const MeshGradientEditor = memo(function MeshGradientEditor({
       />
       {/* Grid size controls */}
       <div className="mesh-gradient-editor__grid-controls">
-        <span className="mesh-gradient-editor__label">Grid</span>
+        <span className="mesh-gradient-editor__label">{textLabel("Grid")}</span>
         <div className="mesh-gradient-editor__grid-row">
           <ScrubInput
             value={rows}
@@ -178,7 +181,10 @@ export const MeshGradientEditor = memo(function MeshGradientEditor({
             data-active={index === activePointIndex || undefined}
             style={{ backgroundColor: point.color.slice(0, 7) }}
             onPress={() => setActivePointIndex(index)}
-            aria-label={`Point ${index + 1}`}
+            aria-label={
+              localeText?.t("editor.meshPoint", { value: index + 1 }) ??
+              `Point ${index + 1}`
+            }
           />
         ))}
       </div>

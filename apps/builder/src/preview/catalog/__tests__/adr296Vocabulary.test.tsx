@@ -42,7 +42,6 @@ import {
   catalogFilterCommand,
   catalogGroupListCommand,
   catalogResultCountCommand,
-  catalogSortFollowCommand,
 } from "../../../builder/catalogRuntime/viewAuthoring";
 import {
   BODY,

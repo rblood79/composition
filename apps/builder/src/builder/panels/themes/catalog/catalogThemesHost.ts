@@ -33,7 +33,7 @@ import {
   catalogThemesView,
   catalogRootTokens,
 } from "../../../catalogRuntime/theme";
-import { runCatalogCommand } from "../../../catalogRuntime/commandRunner";
+import { runCatalogChange } from "../../../catalogRuntime/commandRunner";
 import { COMPONENTS_VIEW } from "../../../catalogRuntime/originView";
 import { openCatalogDefinition } from "../../../catalogRuntime/openView";
 import {
@@ -115,10 +115,7 @@ export function createCatalogThemesHost(
   let designSystemRequest = 0;
   /** ADR-345 Phase 4 — the stored sets' writes (the panel and the agent command share them). */
   const stored = createStoredDesignSystemOps(workspace);
-  const run = (command: CatalogCommand): boolean => {
-    const before = graph().revision;
-    return runCatalogCommand(workspace, command) && graph().revision !== before;
-  };
+  const run = (command: CatalogCommand) => runCatalogChange(workspace, command);
   /** Several commands as one step, each reading the state the ones before it leave. */
   const runAll = (label: string, commands: readonly CatalogCommand[]) =>
     run(() => composeCommands(graph(), label, commands));

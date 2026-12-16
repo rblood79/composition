@@ -582,6 +582,12 @@ export const PropertyUnitInputControl = memo(
     // ADR-224 Size 메뉴 항목 — ko/en 은 translations `styles.transform.sizeMode.*` (i18n 없는 테스트는 en).
     const sizeModeText = (key: string, fallback: string) =>
       i18n ? translateKey(i18n.t, key, fallback) : fallback;
+    const sizeInputLabel =
+      sizeControl?.kind === "fill" && sizeControl.fraction
+        ? sizeModeText("editor.fillWeight", "Fill weight")
+        : sizeControl?.kind === "ratio"
+          ? sizeModeText("editor.autoRatio", "Auto (ratio)")
+          : undefined;
     const modeLabel = (u: string) =>
       ({
         px: sizeModeText("styles.transform.sizeMode.fixed", "Fixed"),
@@ -769,7 +775,7 @@ export const PropertyUnitInputControl = memo(
         data-token-value={valueIsToken ? "true" : undefined}
         data-off-scale={offScale ? "true" : undefined}
         data-empty={emptyInherits ? "true" : undefined}
-        data-scrub={scrubHandlers ? "true" : undefined}
+        data-scrub={scrubbable ? "true" : undefined}
         data-label-mode={
           labelMode === "suffix" ? "suffix" : unitIsTrigger ? "unit" : undefined
         }
@@ -927,11 +933,7 @@ export const PropertyUnitInputControl = memo(
                 // bubble 단계만 쓰면 열린 목록의 현재 option(Fixed 등)이 Enter를 선점한다.
                 onKeyDownCapture={handleKeyDown}
                 aria-label={
-                  (sizeControl?.kind === "fill" && sizeControl.fraction
-                    ? `${displayLabel} 채우기 가중치`
-                    : sizeControl?.kind === "ratio"
-                      ? `${displayLabel} 자동(비율)`
-                      : displayLabel) ||
+                  [displayLabel, sizeInputLabel].filter(Boolean).join(" ") ||
                   (i18n
                     ? translateKey(
                         i18n.t,

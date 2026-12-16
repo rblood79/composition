@@ -1,3 +1,4 @@
+import { sameIds } from "./canvasRecord";
 import { trackHorizontalPanPaint } from "../workspace/canvas/skia/horizontalPanPaint";
 import type { CanvasKit, FontMgr } from "canvaskit-wasm";
 import { orderPagesForPaint } from "../workspace/canvas/scene/pagePaintOrder";
@@ -61,10 +62,6 @@ export function catalogSyncDamage(
 ): BoundingBox | undefined {
   return sync.kind === "patched" ? sync.update.damage : undefined;
 }
-
-const sameIds = (left: readonly string[], right: readonly string[]) =>
-  left.length === right.length &&
-  left.every((id, index) => id === right[index]);
 
 /**
  * The fewest pieces a patched command buffer may stay in before the scene joins it

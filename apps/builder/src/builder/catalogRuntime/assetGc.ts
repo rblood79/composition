@@ -1,3 +1,4 @@
+import { requestResult } from "../../lib/db/requestResult";
 import { CATALOG_SNAPSHOT_DB } from "./snapshots";
 import { CATALOG_DB_NAME } from "./storage";
 
@@ -26,12 +27,6 @@ function openExisting(
     request.onsuccess = () => resolve(request.result);
   });
 }
-function read<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
 async function readStore(
   db: IDBDatabase,
   store: string,
@@ -39,8 +34,8 @@ async function readStore(
   if (!db.objectStoreNames.contains(store)) return { keys: [], values: [] };
   const objects = db.transaction(store, "readonly").objectStore(store);
   const [keys, values] = await Promise.all([
-    read(objects.getAllKeys()),
-    read(objects.getAll()),
+    requestResult(objects.getAllKeys()),
+    requestResult(objects.getAll()),
   ]);
   return { keys, values };
 }

@@ -20,15 +20,6 @@ export const ADR_186_PLACEMENT_ZONES = [
 export type Adr186PlacementZoneFixture =
   (typeof ADR_186_PLACEMENT_ZONES)[number];
 
-export const ADR_186_DEFAULT_ZONE_BY_RAIL: Record<
-  PanelWorkspaceRailSide,
-  Adr186PlacementZoneFixture
-> = {
-  left: "top-left",
-  right: "top-right",
-  bottom: "bottom",
-};
-
 export const ADR_186_SURFACE_RECT_FIXTURE = {
   width: 1200,
   height: 800,

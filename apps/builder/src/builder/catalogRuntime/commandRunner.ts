@@ -27,6 +27,18 @@ export function runCatalogCommand(
   return runBuiltCatalogCommand(workspace, () => command);
 }
 
+/** For callers that distinguish a successful no-op from a committed edit. */
+export function runCatalogChange(
+  workspace: CatalogWorkspace,
+  command: CatalogCommand,
+): boolean {
+  const before = workspace.runtime.graph.revision;
+  return (
+    runCatalogCommand(workspace, command) &&
+    workspace.runtime.graph.revision !== before
+  );
+}
+
 /**
  * `runCatalogCommand` whose command is built inside the same guard — a command that fails while it
  * is being built reports the same way. `undefined` = nothing to write (returns false).

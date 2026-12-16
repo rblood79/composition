@@ -65,11 +65,7 @@ const SOURCES = [
 ];
 
 type Read = (id: string) => unknown;
-async function place(
-  props: NodeEntry["props"] = {},
-  withState = false,
-  read?: Read,
-) {
+async function place(withState = false, read?: Read) {
   const library = await buildCodeCatalogLibrary();
   const graph = new CatalogGraph(
     newCatalogProjectDocument({
@@ -116,7 +112,7 @@ async function placed(
   read?: Read,
   modeDefault = "drill",
 ) {
-  const opened = await place(props, withState, read);
+  const opened = await place(withState, read);
   const { workspace, library } = opened;
   if (withState)
     workspace.execute(
@@ -573,7 +569,7 @@ describe("ADR-326 Phase 1 수리 검증 수리 — 구조", () => {
       ["{{ cancelText }}", false],
       ["Cancel", true],
     ] as const) {
-      const { workspace, library } = await place({}, true);
+      const { workspace, library } = await place(true);
       workspace.execute(
         setProjectVariable({
           entry: {

@@ -1,3 +1,4 @@
+import { I18nProvider } from "../../../../i18n";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Tree, TreeItem, TreeItemContent } from "react-aria-components/Tree";
@@ -71,7 +72,9 @@ function Layers({ keys }: { keys: readonly string[] }) {
 
 describe("Catalog Layers selection uses RAC's own row state", () => {
   it("adds no duplicate child class mutations for 30 controlled selection changes", async () => {
-    const view = render(<Layers keys={["parent"]} />);
+    const view = render(<Layers keys={["parent"]} />, {
+      wrapper: I18nProvider,
+    });
     const changes: MutationRecord[] = [];
     const observer = new MutationObserver((mutations) =>
       changes.push(
@@ -93,7 +96,9 @@ describe("Catalog Layers selection uses RAC's own row state", () => {
   });
 
   it("uses the same selected state for multi/disabled rows and never selects an expanded descendant by ancestry", () => {
-    const view = render(<Layers keys={["parent", "other", "disabled"]} />);
+    const view = render(<Layers keys={["parent", "other", "disabled"]} />, {
+      wrapper: I18nProvider,
+    });
     for (const [id, selected] of rendered) {
       const row = view.container.querySelector(
         `[role="row"][data-key="${id}"]`,

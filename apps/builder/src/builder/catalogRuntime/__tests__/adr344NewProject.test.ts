@@ -137,7 +137,7 @@ describe("ADR-344 Phase 4 — 새 프로젝트의 동작", () => {
     `project:${kind}:${crypto.randomUUID()}` as never;
 
   it("초기 History 가 비어 있고 활성 테마는 실제 항목이다 (가상 테마가 아니다)", async () => {
-    const { graph, runtime, workspace } = await open(
+    const { graph, runtime } = await open(
       newCatalogProjectDocument({
         projectId: PROJECT,
         name: "N",
@@ -196,13 +196,13 @@ describe("ADR-344 Phase 4 — 새 프로젝트의 동작", () => {
   });
 
   it("옛 문서는 필드를 얻지 않는다 — 테마 0개 · ADR-302 키", async () => {
-    const { graph, runtime, workspace } = await open(olderProjectDocument());
+    const { graph } = await open(olderProjectDocument());
     expect(projectOf(graph.exportDocument()).themeIds).toEqual([]);
     expect(catalogThemeState(graph).key).not.toContain("adaptive-v1");
   });
 
   it("수정 · 복제는 모델을 남기고, 첫 편집의 Undo 는 Default 를 남긴다", async () => {
-    const { graph, runtime, workspace } = await open(
+    const { graph, workspace } = await open(
       newCatalogProjectDocument({
         projectId: PROJECT,
         name: "N",

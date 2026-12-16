@@ -8,6 +8,7 @@
  * (`confirm: true`) — the dialog names the command, the set is checked as the Themes panel checks an
  * imported file (`validateDesignSystem`, then the Builder's checks) before anything is written.
  */
+import { OK, fail } from "./commandPreconditions";
 import type {
   JsonSchema,
   MutationScope,
@@ -44,9 +45,6 @@ export interface DesignSystemCommandMeta {
     args: DesignSystemCommandArgs,
   ) => PreconditionResult;
 }
-
-const OK: PreconditionResult = { ok: true };
-const fail = (reason: string): PreconditionResult => ({ ok: false, reason });
 
 export const DESIGN_SYSTEM_COMMAND_META: Readonly<
   Record<DesignSystemAgentCommandId, DesignSystemCommandMeta>

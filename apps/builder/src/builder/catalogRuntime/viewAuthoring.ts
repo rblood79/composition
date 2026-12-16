@@ -1121,7 +1121,6 @@ export function catalogRemoveTableSearchCommand(
  * the author edits the comparison · value next (one step each).
  */
 export function catalogStaticConditionCommand(
-  reader: CatalogReader,
   plan: {
     readonly listId: NodeId;
     readonly field: CatalogFilterField;
@@ -1157,7 +1156,6 @@ export function catalogStaticConditionCommand(
  * the condition joins the root group (`and`).
  */
 export function catalogPeriodConditionCommand(
-  reader: CatalogReader,
   plan: {
     readonly listId: NodeId;
     readonly period: string;
@@ -1377,7 +1375,6 @@ export function catalogControlFilterConnections(
 
 /** A condition changed in place (its comparison · skip value) — the confirmation's 「고치기」. */
 export function catalogEditFilterCondition(
-  reader: CatalogReader,
   listId: NodeId,
   conditionId: string,
   patch: Partial<
@@ -1410,7 +1407,6 @@ export function catalogEditFilterCondition(
  * (they may feed another list; deleting them is their own action with its usage check).
  */
 export function catalogRemoveFilterCondition(
-  reader: CatalogReader,
   listId: NodeId,
   conditionId: string,
 ): CatalogCommand {
@@ -1436,7 +1432,6 @@ export function catalogRemoveFilterCondition(
  * edits next (another field · comparison); the root stays `and`.
  */
 export function catalogOrFilterCondition(
-  reader: CatalogReader,
   listId: NodeId,
   conditionId: string,
   newConditionId: string,
@@ -1495,7 +1490,6 @@ function ownedColumns(reader: CatalogReader, tableId: NodeId): NodeId[] {
  * 결정 2 — a Table without a sort variable keeps ADR-257's).
  */
 export function catalogSortFollowCommand(
-  graph: Pick<CatalogGraph, "library"> & CatalogReader,
   plan: {
     readonly tableId: NodeId;
     readonly followerIds: readonly NodeId[];
@@ -1686,7 +1680,6 @@ export function catalogSplitSharedView(
  * and the other lists (bound to the same collection) read it instead of their own.
  */
 export function catalogShareView(
-  reader: CatalogReader,
   plan: {
     readonly listId: NodeId;
     readonly name: string;
@@ -2288,7 +2281,6 @@ function rowTemplateText(
  * target collection by key (`binding.key`), keeps reading so (사용자 결정 3).
  */
 export function catalogReferenceValueCommand(
-  reader: CatalogReader,
   plan: {
     readonly listId: NodeId;
     /** The field through the list's reference field (`catalogViewFields` — its `path`). */
@@ -2322,7 +2314,6 @@ export function catalogReferenceValueCommand(
  * row's key field value. A row nothing points at shows nothing.
  */
 export function catalogReferenceCountCommand(
-  reader: CatalogReader,
   plan: {
     readonly listId: NodeId;
     /** The referencing collection and its reference field (whose target is the list's data). */

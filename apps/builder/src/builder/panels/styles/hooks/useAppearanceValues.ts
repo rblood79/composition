@@ -3,7 +3,11 @@
  */
 
 import { useMemo } from "react";
-import { numToPx, firstDefined } from "../utils/styleValueHelpers";
+import {
+  numToPx,
+  firstDefined,
+  styleValueText as text,
+} from "../utils/styleValueHelpers";
 import { isTokenValue } from "../../../components/property/PropertyUnitInput.runtime";
 import { resolveCssLengthPx } from "../utils/cssLengthPx";
 import { useColorStyleValues } from "./useColorStyleValues";
@@ -45,9 +49,6 @@ function themedLengths(
       out[key] = `${resolveCssLengthPx(value) ?? 0}px`;
   return out;
 }
-
-const text = (value: string | number | undefined) =>
-  value === undefined ? undefined : String(value);
 
 export function useAppearanceValues(
   id: string | null,

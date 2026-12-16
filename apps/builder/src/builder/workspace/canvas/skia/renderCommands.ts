@@ -12,7 +12,6 @@ import type {
   CanvasKit,
   Canvas,
   FontMgr,
-  SkPicture,
   Image as SkImage,
 } from "canvaskit-wasm";
 import type { SkiaNodeData } from "./nodeRenderers";
@@ -21,7 +20,6 @@ import type { EffectStyle, MaskImageStyle } from "./types";
 import type { ComputedLayout } from "../layout/engines/LayoutEngine";
 import type { BoundingBox } from "../selection/types";
 import { intersectBoxes } from "../selection/types";
-import type { AIEffectNodeBounds } from "./types";
 import type { CanvasSceneNode } from "../scene/canvasSceneNodeTypes";
 import {
   buildMaskGradientShader,
@@ -797,10 +795,6 @@ export function commandBufferSegmentCount(commands: RenderCommand[]): number {
   return commandBufferStates.get(commands)?.segments.length ?? 1;
 }
 
-export function isSegmentedCommandBuffer(commands: RenderCommand[]): boolean {
-  return commandBufferStates.has(commands);
-}
-
 /** 가변 길이 subtree splice. 반환값은 실제로 교체한 command 수(k)다. */
 export function replaceCommandRange(
   commands: RenderCommand[],
@@ -1146,70 +1140,12 @@ function offsetInPage(
   return { x, y };
 }
 
-/** 최신 boundsMap 캐시 (씬 좌표 — TextEditOverlay 위치 계산용) */
+/** 최신 boundsMap 캐시 (씬 좌표 — 개발용 진단) */
 let _lastBoundsMap: Map<string, BoundingBox> = new Map();
-
-/** 최신 hitBoundsMap 캐시 (씬 좌표 — 조상 clip 교차 완료) */
-let _lastHitBoundsMap: Map<string, BoundingBox> = new Map();
 
 /** 씬 좌표 기반 요소 bounds 조회 (카메라 변환 미포함) */
 export function getSceneBounds(elementId: string): BoundingBox | undefined {
   return _lastBoundsMap.get(elementId);
-}
-
-/**
- * 씬 좌표 기반 요소 **히트** bounds 조회 — 조상 clip rect 교차 결과.
- *
- * 조상이 잘라낸 영역은 포함되지 않으며, 전부 잘린 요소는 undefined.
- * 포인터 판정(클릭/호버/드롭)은 `getSceneBounds` 대신 본 함수를 쓴다.
- */
-export function getSceneHitBounds(elementId: string): BoundingBox | undefined {
-  return _lastHitBoundsMap.get(elementId);
-}
-
-// ── Bounds 구독 (TextEditOverlay 이벤트 기반 위치 추적) ──────────────
-
-type BoundsListener = (elementId: string, bounds: BoundingBox) => void;
-const _boundsListeners = new Map<string, Set<BoundsListener>>();
-
-/** 특정 요소의 bounds 변경을 구독한다. 해제 함수를 반환한다. */
-export function subscribeBounds(
-  elementId: string,
-  listener: BoundsListener,
-): () => void {
-  let set = _boundsListeners.get(elementId);
-  if (!set) {
-    set = new Set();
-    _boundsListeners.set(elementId, set);
-  }
-  set.add(listener);
-  return () => {
-    set!.delete(listener);
-    if (set!.size === 0) _boundsListeners.delete(elementId);
-  };
-}
-
-/** boundsMap 갱신 후 구독자에게 알림 */
-function _notifyBoundsListeners(boundsMap: Map<string, BoundingBox>): void {
-  if (_boundsListeners.size === 0) return;
-  for (const [id, listeners] of _boundsListeners) {
-    const bounds = boundsMap.get(id);
-    if (bounds) {
-      for (const fn of listeners) fn(id, bounds);
-    }
-  }
-}
-
-/** targeted subtree patch 후 변경된 bounds만 외부 위치 소비자에 알린다. */
-export function notifyBoundsPatch(
-  boundsMap: ReadonlyMap<string, BoundingBox>,
-): void {
-  if (_boundsListeners.size === 0) return;
-  for (const [id, listeners] of _boundsListeners) {
-    const bounds = boundsMap.get(id);
-    if (!bounds) continue;
-    for (const fn of listeners) fn(id, bounds);
-  }
 }
 
 /**
@@ -1241,18 +1177,12 @@ export function topLayerSubtreeContext(
   };
 }
 
-/**
- * targeted patch가 cache hit frame에서도 bounds/hit snapshot SSOT를 갱신하도록 한다.
- * 다음 full command rebuild까지 기다리면 overlay와 pointer hit-test가 이전 위치를
- * 읽는 split-brain이 생기므로, patcher의 원자 교체 직후 호출한다.
- */
+/** Publish the scene bounds for diagnostics after an atomic patch. Hit testing reads the stream directly. */
 export function publishPatchedCommandStreamSnapshot(
-  stream: Pick<RenderCommandStream, "boundsMap" | "hitBoundsMap">,
+  stream: Pick<RenderCommandStream, "boundsMap">,
 ): void {
   patchedStreamEpoch += 1;
   _lastBoundsMap = stream.boundsMap;
-  _lastHitBoundsMap = stream.hitBoundsMap;
-  _notifyBoundsListeners(stream.boundsMap);
 }
 
 // ── updateTextChildren (SkiaOverlay.tsx:91-129에서 이동) ──────────────
@@ -1418,26 +1348,6 @@ export function invalidateCommandStreamCache(): void {
 }
 
 /**
- * commit lane splice가 cached stream을 갱신한 뒤 cache key만 최신 renderer input에
- * 맞춘다. stream object 자체를 버리면 다음 RAF에서 layoutVersion mismatch로 다시
- * full DFS가 발생하므로, patch 성공 경로에서만 호출한다.
- */
-export function markCachedCommandStreamPatched(input: {
-  readonly registryVersion: number;
-  readonly pagePosVersion: number;
-  readonly framePosVersion: number;
-  readonly layoutVersion: number;
-}): boolean {
-  if (!_cachedStream) return false;
-  _cacheRegVersion = input.registryVersion;
-  _cachePagePosVersion = input.pagePosVersion;
-  _cacheFramePosVersion = input.framePosVersion;
-  _cacheLayoutVersion = input.layoutVersion;
-  _explicitInvalidate = false;
-  return true;
-}
-
-/**
  * elementsMap + childrenMap + layoutMap + skiaNodeRegistry에서 직접
  * RenderCommand[] 플랫 배열을 구성한다.
  *
@@ -1588,11 +1498,9 @@ export function buildRenderCommandStream(
     if (adr189MetricsEnabled) recordCommitLaneSpatialIndex(spatialIndexStart);
   }
 
-  // 최신 boundsMap 캐시 (TextEditOverlay 등 외부 접근용)
+  // 최신 boundsMap 캐시 (개발용 진단)
   if (options.publishBoundsSnapshot !== false) {
     _lastBoundsMap = boundsMap;
-    _lastHitBoundsMap = hitBoundsMap;
-    _notifyBoundsListeners(boundsMap);
   }
 
   if (adr189MetricsEnabled) {
@@ -3648,34 +3556,7 @@ function collectSpanImageRefs(
   return refs;
 }
 
-/**
- * boundsMap + skiaNodeRegistry에서 AI 이펙트 대상의 AIEffectNodeBounds를 구성.
- * buildNodeBoundsMap() DFS를 대체한다.
- */
-export function buildAIBoundsFromStream(
-  boundsMap: Map<string, BoundingBox>,
-  targetIds: Set<string>,
-): Map<string, AIEffectNodeBounds> {
-  const result = new Map<string, AIEffectNodeBounds>();
-  for (const id of targetIds) {
-    const bounds = boundsMap.get(id);
-    if (!bounds) continue;
-    const node = getSkiaNode(id);
-    // ADR-219 — 배열 반경은 4 코너 그대로 (aiEffects 가 rrectFromRadii 로 그린다)
-    const borderRadius = node?.box ? (node.box.borderRadius ?? 0) : 0;
-    result.set(id, {
-      elementId: id,
-      x: bounds.x,
-      y: bounds.y,
-      width: bounds.width,
-      height: bounds.height,
-      borderRadius,
-    });
-  }
-  return result;
-}
-
-// dev 전용 디버그 전역 — 텍스트 편집 오버레이가 쓰는 것과 같은 scene bounds (마지막 프레임의
+// dev 전용 디버그 전역 — scene bounds (마지막 프레임의
 // boundsMap). ADR-027 D3 파리티 하니스가 요소의 화면 rect 를 이 값 + 카메라로 만든다.
 if (typeof window !== "undefined" && import.meta.env?.DEV) {
   (window as unknown as Record<string, unknown>).__composition_RENDER_DEBUG__ =

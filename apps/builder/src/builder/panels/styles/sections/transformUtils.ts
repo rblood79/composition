@@ -40,8 +40,3 @@ export function hasSizeConstraintConflict(
     ? next.value > opposite.value
     : next.value < opposite.value;
 }
-
-function formatAbsoluteOffsetPx(value: number): string {
-  const rounded = Math.round(value * 1000) / 1000;
-  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")}px`;
-}

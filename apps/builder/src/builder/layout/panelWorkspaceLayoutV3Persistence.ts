@@ -1,14 +1,16 @@
 import {
-  parsePanelWorkspaceLayoutV2,
+  parseV2Raw,
+  PANEL_WORKSPACE_LAYOUT_PRIMARY_KEY,
+  type PanelWorkspaceStorage,
+} from "./panelWorkspaceLayoutV2Persistence";
+import { parseJson } from "./panelWorkspaceJson";
+import { isRecord } from "../utils/valueGuards";
+import {
   type PanelWorkspaceLayoutV2,
   type PanelWorkspaceRect,
   type PanelWorkspaceRegistryEntry,
   type PanelWorkspaceResult,
 } from "./panelWorkspaceLayoutV2";
-import {
-  PANEL_WORKSPACE_LAYOUT_PRIMARY_KEY,
-  type PanelWorkspaceStorage,
-} from "./panelWorkspaceLayoutV2Persistence";
 import {
   parsePanelWorkspaceLayoutV3,
   type PanelWorkspaceLayoutV3,
@@ -63,18 +65,6 @@ export interface MigratePanelWorkspaceStorageToV3Options {
   now: () => string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parseJson(raw: string): PanelWorkspaceResult<unknown> {
-  try {
-    return { ok: true, value: JSON.parse(raw) as unknown };
-  } catch {
-    return { ok: false, error: "Invalid JSON" };
-  }
-}
-
 export function parsePanelLayoutV2BackupEnvelope(
   input: unknown,
 ): PanelWorkspaceResult<PanelLayoutV2BackupEnvelope> {
@@ -107,16 +97,7 @@ export function parsePanelLayoutV2BackupEnvelope(
   };
 }
 
-function parseV2Raw(
-  raw: string,
-  registry: readonly PanelWorkspaceRegistryEntry[],
-): PanelWorkspaceResult<PanelWorkspaceLayoutV2> {
-  const parsed = parseJson(raw);
-  if (!parsed.ok) return parsed;
-  return parsePanelWorkspaceLayoutV2(parsed.value, registry);
-}
-
-function parseV3Raw(
+export function parseV3Raw(
   raw: string,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,

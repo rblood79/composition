@@ -44,11 +44,7 @@ import {
 import { NullLayoutEngine } from "../nullLayoutEngine";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
-import {
-  CATALOG_DEFAULT_THEME_PRESET,
-  catalogActiveTheme,
-  catalogThemeState,
-} from "../theme";
+import { CATALOG_DEFAULT_THEME_PRESET, catalogThemeState } from "../theme";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 
@@ -60,7 +56,25 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  */
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const base = SPECTRUM2_DESIGN_SYSTEM;
-const table = base.table as unknown as Record<string, any>;
+const table = base.table as unknown as Record<
+  string,
+  { structure: { composition: Record<string, unknown> } }
+>;
+function refusedDesignSystem(id: string): ActiveDesignSystem {
+  const rule = json(table.DateField);
+  rule.structure.composition = {
+    ...rule.structure.composition,
+    delegation: undefined,
+  };
+  return {
+    id,
+    revision: 0,
+    tokens: base.tokens,
+    table: { ...base.table, DateField: rule } as unknown as ComponentRulesTable,
+    replacedTypes: new Set(["DateField"]),
+    contrastPairs: [],
+  };
+}
 const PROBE_THEME = "project:theme:probe" as EntryId<"theme">;
 
 /** A stored set: control M 40 (a token set — no rule replaced). */
@@ -95,19 +109,7 @@ const theme = (id: EntryId<"theme">): ThemeEntry => ({
 
 describe("ADR-345 2c — preparing a set in the Builder", () => {
   it("refuses a set whose checks fail: no bundle, no library", async () => {
-    const rule = json(table.DateField);
-    rule.structure.composition = {
-      ...rule.structure.composition,
-      delegation: undefined,
-    };
-    const broken: ActiveDesignSystem = {
-      id: "probe-refused",
-      revision: 0,
-      tokens: base.tokens,
-      table: { ...base.table, DateField: rule } as ComponentRulesTable,
-      replacedTypes: new Set(["DateField"]),
-      contrastPairs: [],
-    };
+    const broken = refusedDesignSystem("probe-refused");
     const failure = await prepareBuilderDesignSystem(broken, {}).catch(
       (error: unknown) => error,
     );
@@ -197,19 +199,7 @@ describe("ADR-345 2d — opening a project waits for its theme's set", () => {
     await builderDesignSystemSettled("probe-2d-nowhere");
     await builderDesignSystemSettled(undefined);
     // A refused set settles as refused — drawn with the default set where a document names it.
-    const rule = json(table.DateField);
-    rule.structure.composition = {
-      ...rule.structure.composition,
-      delegation: undefined,
-    };
-    const broken: ActiveDesignSystem = {
-      id: "probe-2d-refused",
-      revision: 0,
-      tokens: base.tokens,
-      table: { ...base.table, DateField: rule } as ComponentRulesTable,
-      replacedTypes: new Set(["DateField"]),
-      contrastPairs: [],
-    };
+    const broken = refusedDesignSystem("probe-2d-refused");
     registerHydratedDesignSystem(broken);
     const refusing = prepareBuilderDesignSystem(broken, {}).catch(
       () => "refused",

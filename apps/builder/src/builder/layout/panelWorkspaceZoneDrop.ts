@@ -1,3 +1,4 @@
+import { railSideForPanel, failure } from "./panelWorkspaceRail";
 import { clonePanelWorkspaceLayoutV4 } from "./clonePanelWorkspaceLayoutV4";
 import type {
   PanelFrameGeometry,
@@ -69,10 +70,6 @@ interface ScoredPanelCandidate {
 
 const PANEL_DROP_HYSTERESIS = 6;
 
-function failure(error: string): PanelWorkspaceResult<never> {
-  return { ok: false, error };
-}
-
 function findPlacement(
   layout: PanelWorkspaceLayoutV4,
   panelId: PanelId,
@@ -126,16 +123,6 @@ function visibleColumnIndexes(
       ? [columnIndex]
       : [],
   );
-}
-
-function railSideForPanel(
-  layout: PanelWorkspaceLayoutV4,
-  panelId: PanelId,
-): "left" | "right" | "bottom" | null {
-  for (const side of ["left", "right", "bottom"] as const) {
-    if (layout.railOrder[side].includes(panelId)) return side;
-  }
-  return null;
 }
 
 function rowEdgeFits(

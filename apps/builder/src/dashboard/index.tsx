@@ -56,7 +56,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useUiStore, type ThemeMode } from "../stores/uiStore";
-import { useOptionalI18n } from "../i18n";
+import { useI18n, type I18nContextValue } from "../i18n";
 import type { ProjectListItem } from "../types/dashboard.types";
 import { InteractiveGrid } from "../dotGrid/InteractiveGrid";
 import "./index.css";
@@ -80,36 +80,23 @@ type ScopeKey = "recents" | "all";
 type ViewKey = "grid" | "list";
 type SortKey = "edited" | "created" | "name";
 
-const SORT_LABEL: Record<SortKey, string> = {
-  edited: "Last edited",
-  created: "Created",
-  name: "Name",
-};
-
 /** Recents 창 — 이 기간 안에 편집된 프로젝트만 Recents 스코프에 남는다. */
 const RECENTS_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
-function formatRelativeTime(date: Date | undefined | null): string {
-  if (!date) return "";
-  const d = date instanceof Date ? date : new Date(date);
-  if (Number.isNaN(d.getTime())) return "";
-  const diffMs = Date.now() - d.getTime();
-  const sec = Math.floor(diffMs / 1000);
-  if (sec < 60) return "just now";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.floor(hr / 24);
-  if (day < 30) return `${day}d ago`;
-  return d.toLocaleDateString();
-}
-
-function formatAbsoluteDate(date: Date | undefined | null): string {
-  if (!date) return "";
-  const d = date instanceof Date ? date : new Date(date);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString();
+function formatProjectDate(
+  date: Date,
+  { t, formatDate }: I18nContextValue,
+  relative = false,
+): string {
+  if (Number.isNaN(date.getTime())) return "";
+  if (!relative) return formatDate(date);
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
+  if (minutes < 1) return t("dashboard.justNow");
+  if (minutes < 60) return t("dashboard.minutesAgo", { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t("dashboard.hoursAgo", { count: hours });
+  const days = Math.floor(hours / 24);
+  return days < 30 ? t("dashboard.daysAgo", { count: days }) : formatDate(date);
 }
 
 /**
@@ -135,11 +122,12 @@ function ProjectOverflowMenu({
   onOpen: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <MenuTrigger>
       <AriaButton
         className="react-aria-Button project-card-menu"
-        aria-label={`Actions for ${projectName}`}
+        aria-label={t("dashboard.actions", { name: projectName })}
         isDisabled={isDisabled}
       >
         <MoreHorizontal size={14} aria-hidden />
@@ -159,14 +147,14 @@ function ProjectOverflowMenu({
         >
           <MenuItem id="open" className="header-menu-item">
             <ExternalLink size={14} />
-            <span>Open</span>
+            <span>{t("common.open")}</span>
           </MenuItem>
           <MenuItem
             id="delete"
             className="header-menu-item project-menu-item-delete"
           >
             <DeleteIcon size={14} />
-            <span>Delete</span>
+            <span>{t("common.delete")}</span>
           </MenuItem>
         </Menu>
       </Popover>
@@ -186,6 +174,7 @@ function ProjectCard({
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const i18n = useI18n();
   return (
     <div className="project-card">
       <AriaButton
@@ -202,7 +191,7 @@ function ProjectCard({
         <span className="project-card-body">
           <span className="project-card-title">{project.name}</span>
           <span className="project-card-meta">
-            {formatRelativeTime(project.lastModified)}
+            {formatProjectDate(project.lastModified, i18n, true)}
           </span>
         </span>
       </AriaButton>
@@ -229,6 +218,7 @@ function ProjectRow({
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const i18n = useI18n();
   return (
     <div className="projects-row">
       <AriaButton
@@ -246,10 +236,10 @@ function ProjectRow({
           <span>{project.name}</span>
         </span>
         <span className="projects-row-cell">
-          {formatAbsoluteDate(project.createdAt)}
+          {formatProjectDate(project.createdAt, i18n)}
         </span>
         <span className="projects-row-cell">
-          {formatRelativeTime(project.lastModified)}
+          {formatProjectDate(project.lastModified, i18n, true)}
         </span>
       </AriaButton>
 
@@ -302,6 +292,7 @@ function CreateProjectTile({
   onSubmit: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   if (!isEditing) {
     return (
       <AriaButton
@@ -312,9 +303,11 @@ function CreateProjectTile({
         <span className="project-create-tile-icon">
           <AddIcon size={18} aria-hidden />
         </span>
-        <span className="project-create-tile-label">New project</span>
+        <span className="project-create-tile-label">
+          {t("builder.newProject")}
+        </span>
         <span className="project-create-tile-hint">
-          Starts with a blank page
+          {t("dashboard.newHint")}
         </span>
       </AriaButton>
     );
@@ -335,11 +328,13 @@ function CreateProjectTile({
         isDisabled={isBusy}
         autoComplete="off"
       >
-        <Label className="project-create-tile-label">Project name</Label>
+        <Label className="project-create-tile-label">
+          {t("dashboard.projectName")}
+        </Label>
         <Input
           ref={inputRef}
           className="react-aria-Input project-create-input"
-          placeholder="Untitled"
+          placeholder={t("dashboard.untitled")}
           onKeyDown={(e) => {
             if (e.key === "Escape") onCancel();
           }}
@@ -354,7 +349,7 @@ function CreateProjectTile({
           onPress={onCancel}
           isDisabled={isBusy}
         >
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button
           type="submit"
@@ -363,7 +358,7 @@ function CreateProjectTile({
           isDisabled={isBusy || !value.trim()}
           isPending={isBusy}
         >
-          Create
+          {t("dashboard.create")}
         </Button>
       </div>
     </Form>
@@ -371,9 +366,7 @@ function CreateProjectTile({
 }
 
 function Dashboard() {
-  const i18n = useOptionalI18n();
-  /** 대시보드 문구 — provider 밖(격리 렌더)이면 키를 그대로 돌려준다. */
-  const t = (key: string) => (i18n ? i18n.t(`dashboard.${key}`) : key);
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const createInputRef = useRef<HTMLInputElement | null>(null);
@@ -558,7 +551,7 @@ function Dashboard() {
   ]);
 
   const handleDeleteProject = (id: string) => {
-    if (!confirm(t("confirmDeleteProject"))) return;
+    if (!confirm(t("dashboard.confirmDeleteProject"))) return;
     void deleteProjectMutation.execute(id).catch((err) => {
       console.error("프로젝트 삭제 에러:", err);
     });
@@ -575,12 +568,12 @@ function Dashboard() {
         return true;
       })
       .sort((a, b) => {
-        if (sort === "name") return a.name.localeCompare(b.name);
+        if (sort === "name") return a.name.localeCompare(b.name, locale);
         if (sort === "created")
           return b.createdAt.getTime() - a.createdAt.getTime();
         return b.lastModified.getTime() - a.lastModified.getTime();
       });
-  }, [projects, query, scope, sort, listedAt]);
+  }, [projects, query, scope, sort, listedAt, locale]);
 
   const loading =
     isLoadingProjects ||
@@ -632,7 +625,7 @@ function Dashboard() {
         <div className="builder-viewport-controls">
           <SearchField
             className="react-aria-SearchField dashboard-search"
-            aria-label="Search projects"
+            aria-label={t("dashboard.search")}
             value={query}
             onChange={setQuery}
             autoComplete="off"
@@ -641,7 +634,7 @@ function Dashboard() {
             <Input
               ref={searchInputRef}
               className="react-aria-Input"
-              placeholder="Search projects"
+              placeholder={t("dashboard.search")}
             />
             <kbd className="dashboard-kbd">
               {formatShortcut({ key: "k", modifier: "cmd" })}
@@ -653,7 +646,7 @@ function Dashboard() {
           <div className="builder-action-group">
             <ToggleButtonGroup
               className="builder-control-group"
-              aria-label="Builder theme"
+              aria-label={t("dashboard.theme")}
               selectionMode="single"
               disallowEmptySelection
               indicator
@@ -663,21 +656,21 @@ function Dashboard() {
                 if (next) setThemeMode(next as ThemeMode);
               }}
             >
-              <ToggleButton id="light" aria-label="Light theme">
+              <ToggleButton id="light" aria-label={t("dashboard.light")}>
                 <Sun size={16} aria-hidden />
               </ToggleButton>
-              <ToggleButton id="dark" aria-label="Dark theme">
+              <ToggleButton id="dark" aria-label={t("dashboard.dark")}>
                 <Moon size={16} aria-hidden />
               </ToggleButton>
-              <ToggleButton id="auto" aria-label="Match system theme">
+              <ToggleButton id="auto" aria-label={t("dashboard.auto")}>
                 <Monitor size={16} aria-hidden />
               </ToggleButton>
             </ToggleButtonGroup>
             {!isDemoBuild() && (
               <ActionIconButton
                 className="dashboard-sign-out"
-                aria-label={t("signOut")}
-                tooltip={t("signOut")}
+                aria-label={t("dashboard.signOut")}
+                tooltip={t("dashboard.signOut")}
                 onPress={() => {
                   clearAuth();
                   navigate("/signin", { replace: true });
@@ -694,7 +687,7 @@ function Dashboard() {
         <nav className="dashboard-rail">
           <ToggleButtonGroup
             className="builder-control-group"
-            aria-label="Project scope"
+            aria-label={t("dashboard.scope")}
             orientation="vertical"
             selectionMode="single"
             disallowEmptySelection
@@ -705,10 +698,10 @@ function Dashboard() {
               if (next) setScope(next as ScopeKey);
             }}
           >
-            <ToggleButton id="recents" aria-label="Recents">
+            <ToggleButton id="recents" aria-label={t("dashboard.recents")}>
               <Clock size={16} aria-hidden />
             </ToggleButton>
-            <ToggleButton id="all" aria-label="All projects">
+            <ToggleButton id="all" aria-label={t("dashboard.all")}>
               <FolderOpen size={16} aria-hidden />
             </ToggleButton>
           </ToggleButtonGroup>
@@ -718,12 +711,17 @@ function Dashboard() {
           <div className="dashboard-toolbar">
             <div className="dashboard-scope">
               <h2 className="dashboard-scope-title">
-                {scope === "recents" ? "Recents" : "All projects"}
+                {scope === "recents"
+                  ? t("dashboard.recents")
+                  : t("dashboard.all")}
               </h2>
               <span className="dashboard-scope-meta">
-                {visibleProjects.length} project
-                {visibleProjects.length === 1 ? "" : "s"}
-                {scope === "recents" ? " edited in the last 30 days" : ""}
+                {t(
+                  scope === "recents"
+                    ? "dashboard.recentCount"
+                    : "dashboard.count",
+                  { count: visibleProjects.length },
+                )}
               </span>
             </div>
 
@@ -732,11 +730,13 @@ function Dashboard() {
                 <MenuTrigger>
                   <AriaButton
                     className="react-aria-Button dashboard-sort-trigger"
-                    aria-label="Sort projects"
+                    aria-label={t("dashboard.sortProjects")}
                   >
-                    <span className="dashboard-sort-label">Sort</span>
+                    <span className="dashboard-sort-label">
+                      {t("dashboard.sort")}
+                    </span>
                     <span className="dashboard-sort-value">
-                      {SORT_LABEL[sort]}
+                      {t(`dashboard.${sort}`)}
                     </span>
                     <ChevronDown size={12} aria-hidden />
                   </AriaButton>
@@ -751,13 +751,13 @@ function Dashboard() {
                       onAction={(key: Key) => setSort(key as SortKey)}
                     >
                       <MenuItem id="edited" className="header-menu-item">
-                        <span>{SORT_LABEL.edited}</span>
+                        <span>{t("dashboard.edited")}</span>
                       </MenuItem>
                       <MenuItem id="created" className="header-menu-item">
-                        <span>{SORT_LABEL.created}</span>
+                        <span>{t("dashboard.created")}</span>
                       </MenuItem>
                       <MenuItem id="name" className="header-menu-item">
-                        <span>{SORT_LABEL.name}</span>
+                        <span>{t("dashboard.name")}</span>
                       </MenuItem>
                     </Menu>
                   </Popover>
@@ -767,7 +767,7 @@ function Dashboard() {
               <div className="builder-viewport-controls">
                 <ToggleButtonGroup
                   className="builder-control-group"
-                  aria-label="View"
+                  aria-label={t("dashboard.view")}
                   selectionMode="single"
                   disallowEmptySelection
                   indicator
@@ -777,10 +777,10 @@ function Dashboard() {
                     if (next) setView(next as ViewKey);
                   }}
                 >
-                  <ToggleButton id="grid" aria-label="Grid view">
+                  <ToggleButton id="grid" aria-label={t("dashboard.grid")}>
                     <LayoutGrid size={16} aria-hidden />
                   </ToggleButton>
-                  <ToggleButton id="list" aria-label="List view">
+                  <ToggleButton id="list" aria-label={t("dashboard.list")}>
                     <ListIcon size={16} aria-hidden />
                   </ToggleButton>
                 </ToggleButtonGroup>
@@ -794,7 +794,7 @@ function Dashboard() {
                 onPress={startCreating}
               >
                 <AddIcon size={16} aria-hidden />
-                New project
+                {t("builder.newProject")}
               </Button>
             </div>
           </div>
@@ -818,9 +818,9 @@ function Dashboard() {
           ) : hasNoProjectsAtAll ? (
             <div className="dashboard-empty">
               <FolderOpen size={48} strokeWidth={1} aria-hidden />
-              <p className="dashboard-empty-title">No projects yet</p>
+              <p className="dashboard-empty-title">{t("dashboard.empty")}</p>
               <p className="dashboard-empty-description">
-                Create your first project to get started
+                {t("dashboard.emptyHint")}
               </p>
               <Button
                 className="dashboard-create-button"
@@ -829,17 +829,19 @@ function Dashboard() {
                 onPress={startCreating}
               >
                 <AddIcon size={16} aria-hidden />
-                New project
+                {t("builder.newProject")}
               </Button>
             </div>
           ) : visibleProjects.length === 0 ? (
             <div className="dashboard-empty">
               <Search size={48} strokeWidth={1} aria-hidden />
-              <p className="dashboard-empty-title">No matching projects</p>
+              <p className="dashboard-empty-title">
+                {t("dashboard.noResults")}
+              </p>
               <p className="dashboard-empty-description">
                 {query
-                  ? `Nothing matches “${query}” in this scope`
-                  : "Nothing was edited in the last 30 days"}
+                  ? t("dashboard.noMatch", { query })
+                  : t("dashboard.noRecent")}
               </p>
             </div>
           ) : view === "grid" ? (
@@ -860,9 +862,9 @@ function Dashboard() {
               {isCreating && createStrip}
               <div className="projects-table">
                 <div className="projects-table-head">
-                  <span>Name</span>
-                  <span>Created</span>
-                  <span>Last edited</span>
+                  <span>{t("dashboard.name")}</span>
+                  <span>{t("dashboard.created")}</span>
+                  <span>{t("dashboard.edited")}</span>
                   <span />
                 </div>
                 {visibleProjects.map((project) => (

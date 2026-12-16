@@ -456,18 +456,14 @@ export function CatalogGridTrackLayer({
     );
   };
 
-  /** Scene position of a pointer along an axis. */
-  const scenePosition = (
-    axis: GridTrackAxis,
-    clientX: number,
-    clientY: number,
-  ) => {
+  const scenePoint = useCallback((clientX: number, clientY: number) => {
     const rect = rootRef.current?.getBoundingClientRect();
     const camera = cameraNow();
-    return axis === "column"
-      ? (clientX - (rect?.left ?? 0) - camera.panX) / camera.zoom
-      : (clientY - (rect?.top ?? 0) - camera.panY) / camera.zoom;
-  };
+    return {
+      x: (clientX - (rect?.left ?? 0) - camera.panX) / camera.zoom,
+      y: (clientY - (rect?.top ?? 0) - camera.panY) / camera.zoom,
+    };
+  }, []);
 
   const onPointerDown = (
     event: ReactPointerEvent<HTMLElement>,
@@ -527,7 +523,9 @@ export function CatalogGridTrackLayer({
       axis: current.axis,
       before: gridTrackInsertion(
         headers,
-        scenePosition(current.axis, event.clientX, event.clientY),
+        scenePoint(event.clientX, event.clientY)[
+          current.axis === "column" ? "x" : "y"
+        ],
       ),
     });
   };
@@ -620,14 +618,6 @@ export function CatalogGridTrackLayer({
       useGridTrackSelection.getState().clear();
       setMenu(null);
     };
-    const sceneAt = (clientX: number, clientY: number) => {
-      const rect = rootRef.current?.getBoundingClientRect();
-      const camera = cameraNow();
-      return {
-        x: (clientX - (rect?.left ?? 0) - camera.panX) / camera.zoom,
-        y: (clientY - (rect?.top ?? 0) - camera.panY) / camera.zoom,
-      };
-    };
     let pending:
       | {
           pointerId: number;
@@ -654,7 +644,7 @@ export function CatalogGridTrackLayer({
         return;
       const at = gridEmptyCellAt(
         current.geometry,
-        sceneAt(event.clientX, event.clientY),
+        scenePoint(event.clientX, event.clientY),
       );
       if (at)
         pending = {
@@ -697,7 +687,7 @@ export function CatalogGridTrackLayer({
       showHover(
         gridHoverTracks(
           current.geometry,
-          sceneAt(event.clientX, event.clientY),
+          scenePoint(event.clientX, event.clientY),
           HEADER_REACH / cameraNow().zoom,
         ),
       );
@@ -713,7 +703,7 @@ export function CatalogGridTrackLayer({
       container.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("pointerup", onRelease, true);
     };
-  }, [workspace]);
+  }, [scenePoint, workspace]);
 
   // The latest handler is connected at commit (no ref write during render).
   useEffect(() => {
@@ -738,16 +728,6 @@ export function CatalogGridTrackLayer({
         range: event.shiftKey,
       });
     }
-  };
-
-  /** Scene point of a client point. */
-  const scenePoint = (clientX: number, clientY: number) => {
-    const rect = rootRef.current?.getBoundingClientRect();
-    const camera = cameraNow();
-    return {
-      x: (clientX - (rect?.left ?? 0) - camera.panX) / camera.zoom,
-      y: (clientY - (rect?.top ?? 0) - camera.panY) / camera.zoom,
-    };
   };
 
   /** The two items trade cells (pinned there — same spans, so the others keep theirs). */

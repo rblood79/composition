@@ -15,11 +15,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@composition/shared/components";
-import {
-  semanticLabelKeys,
-  translateKey,
-  useOptionalI18n,
-} from "../../../i18n";
+import { useSemanticLabel } from "../../../i18n";
 import "./PropertyPlacementPicker.css";
 
 const GRID: ReadonlyArray<string | null> = [
@@ -56,9 +52,7 @@ export const PropertyPlacementPicker = memo(function PropertyPlacementPicker({
   className,
   aside,
 }: PropertyPlacementPickerProps) {
-  const i18n = useOptionalI18n();
-  const localize = (text: string) =>
-    i18n ? translateKey(i18n.t, semanticLabelKeys[text] ?? text, text) : text;
+  const localize = useSemanticLabel();
   const displayLabel = localize(label);
   const byValue = new Map(options.map((o) => [o.value, o.label]));
   const current = byValue.get(value);

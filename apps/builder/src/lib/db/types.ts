@@ -18,9 +18,6 @@ export interface Project {
 
 // === Canonical Document Storage (ADR-116 direct cutover) ===
 
-
-
-
 // === Database Adapter Interface ===
 
 export interface DatabaseAdapter {
@@ -44,19 +41,4 @@ export interface DatabaseAdapter {
 
   // Canonical document primary storage (ADR-116)
   // put 은 급감 가드 + 백업 ring 경유 (2026-07-14 — documentPersistGuard.ts).
-}
-
-// === Helper Types ===
-
-export interface QueryOptions {
-  limit?: number;
-  offset?: number;
-  orderBy?: string;
-  ascending?: boolean;
-}
-
-export interface BulkInsertResult {
-  inserted: number;
-  failed: number;
-  errors?: Array<{ id: string; error: string }>;
 }

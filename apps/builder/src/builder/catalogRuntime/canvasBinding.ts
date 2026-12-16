@@ -1,3 +1,4 @@
+import { sameIds } from "./canvasRecord";
 import {
   isGanttPart,
   timelineOwner,
@@ -171,6 +172,7 @@ import {
   catalogBoxModel,
   catalogGlyphSize,
   catalogTextMetrics,
+  edgePixels,
 } from "./boxModel";
 import {
   catalogButtonPending,
@@ -214,6 +216,13 @@ const PAGE_GRID_TRANSLATE_NULL = {
  * fails explicitly — never a silent default.
  */
 type Rect = LayoutResult;
+
+function resized(before: Rect | undefined, after: Rect | undefined) {
+  return (
+    !!after &&
+    (!before || before.width !== after.width || before.height !== after.height)
+  );
+}
 
 /** One editable text node owns a union box; its paint children consume Rust's line fragments. */
 function inlineTextPaint(data: SkiaNodeData, rect: Rect): SkiaNodeData {
@@ -311,16 +320,12 @@ function textInset(node: CatalogConsumerNode): {
   readonly right: number;
   readonly left: number;
 } {
-  const px = (value: unknown) =>
-    typeof value === "number"
-      ? value
-      : Number.parseFloat(String(value ?? 0)) || 0;
   const box = catalogBoxModel(node);
-  const border = snapBorderWidth(px(box.borderWidth));
+  const border = snapBorderWidth(edgePixels(box.borderWidth));
   return {
-    top: border + px(box.padding?.top),
-    right: border + px(box.padding?.right),
-    left: border + px(box.padding?.left),
+    top: border + edgePixels(box.padding?.top),
+    right: border + edgePixels(box.padding?.right),
+    left: border + edgePixels(box.padding?.left),
   };
 }
 
@@ -1872,7 +1877,6 @@ function withOverlayArrow(
  *   the author wrote a transform (`none` too): the DOM's inline style wins over the sheet's turn.
  */
 function withCascaderPaint(
-  root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
   data: SkiaNodeData,
 ): SkiaNodeData {
@@ -2048,7 +2052,6 @@ export function catalogCanvasNodeData(
   const bindingId = bindingKey(node);
   return catalogWithoutPaintMemo(() =>
     withCascaderPaint(
-      root,
       node,
       paintedNodeData(
         root,
@@ -2388,9 +2391,6 @@ export type CatalogCanvasUpdate =
       readonly reason: string;
     };
 
-const sameIds = (left: readonly string[], right: readonly string[]) =>
-  left.length === right.length &&
-  left.every((id, index) => id === right[index]);
 const unionBox = (
   left: BoundingBox | undefined,
   right: BoundingBox,
@@ -2731,7 +2731,6 @@ function bindInColorMode(
                 withScrollbar(
                   node,
                   withCascaderPaint(
-                    root,
                     node,
                     paintedNodeData(root, node, rect, binding, parent),
                   ),
@@ -3107,16 +3106,7 @@ function bindInColorMode(
             : root.canvasInputs.get(cursor)?.parentId
         )
           onPath.add(cursor);
-      const resized = (id: string) => {
-        const before = oldRects.get(id);
-        const after = changedRects.get(id);
-        return (
-          !!after &&
-          (!before ||
-            before.width !== after.width ||
-            before.height !== after.height)
-        );
-      };
+
       const children = (id: string) =>
         (childrenMap.get(id) ?? []).map((child) => child.id);
       const descendantsMoved = (id: string) => {
@@ -3140,7 +3130,7 @@ function bindInColorMode(
         const candidate =
           !seedSet.has(id) &&
           changedRects.has(id) &&
-          !resized(id) &&
+          !resized(oldRects.get(id), changedRects.get(id)) &&
           boundLayoutInputs.get(id) === root.getAppliedLayoutInput(id) &&
           boundParts.get(id) === partInput(id) &&
           !children(id).some((child) => onPath.has(child));
@@ -3150,7 +3140,8 @@ function bindInColorMode(
         // ADR-264 Phase 2: only recorded subtrees are split — a placed subtree wrote nothing.
         if (!spans.has(id)) {
           if (onPath.has(id) && !candidate)
-            for (const child of children(id)) classify(child, resized(id));
+            for (const child of children(id))
+              classify(child, resized(oldRects.get(id), changedRects.get(id)));
           return;
         }
         if (seedSet.has(id)) {
@@ -3171,7 +3162,8 @@ function bindInColorMode(
         renderCounters.patchPathCommands +=
           length(id) -
           children(id).reduce((sum, child) => sum + length(child), 0);
-        for (const child of children(id)) classify(child, resized(id));
+        for (const child of children(id))
+          classify(child, resized(oldRects.get(id), changedRects.get(id)));
       };
       for (const id of roots) classify(id, false);
     };
@@ -3191,7 +3183,6 @@ function bindInColorMode(
                 withScrollbar(
                   node,
                   withCascaderPaint(
-                    root,
                     node,
                     paintedNodeData(
                       root,
@@ -3946,19 +3937,10 @@ function bindInColorMode(
           cursor = top.has(cursor) ? undefined : input(cursor)?.parentId
         )
           onPath.add(cursor);
-      const resized = (id: string) => {
-        const before = oldRects.get(id);
-        const after = changedRects.get(id);
-        return (
-          !!after &&
-          (!before ||
-            before.width !== after.width ||
-            before.height !== after.height)
-        );
-      };
+
       const movedOnly = (id: string) =>
         changedRects.has(id) &&
-        !resized(id) &&
+        !resized(oldRects.get(id), changedRects.get(id)) &&
         boundLayoutInputs.get(id) === root.getAppliedLayoutInput(id) &&
         boundParts.get(id) === partInput(id) &&
         !(childrenMap.get(id) ?? []).some((child) => onPath.has(child.id));

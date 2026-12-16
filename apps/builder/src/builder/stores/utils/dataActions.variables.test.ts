@@ -97,7 +97,7 @@ describe("create / update / delete — define_variable wrapper (문서 쓰기 ·
         scope: "page",
         page_id: "pg",
       }),
-    ).rejects.toThrow(/상태 변수/);
+    ).rejects.toThrow(/state variables/);
     expect(testDataCommits).toHaveLength(0);
     expect((state.variables as Map<string, Variable>).size).toBe(0);
   });
@@ -133,7 +133,7 @@ describe("create / update / delete — define_variable wrapper (문서 쓰기 ·
       createUpdateVariableAction(set as never, get as never)("v1", {
         name: "b",
       }),
-    ).rejects.toThrow(/이미 있습니다/);
+    ).rejects.toThrow(/variable name b is already in use/);
     expect((state.variables as Map<string, Variable>).get("a")?.id).toBe("v1");
     expect(addEntry).not.toHaveBeenCalled();
   });

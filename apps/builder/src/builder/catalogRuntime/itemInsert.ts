@@ -1,3 +1,4 @@
+import { set } from "./fieldWrite";
 import { authoredGanttTableOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import { ganttNavWords } from "../../../../../packages/shared/src/catalog/document/ganttNavLabels";
 import { COLLECTION_ITEM_PARTS } from "../../../../../packages/shared/src/catalog/document/collectionItems";
@@ -436,7 +437,6 @@ export function catalogItemInsertChoices(
       // S2 체크리스트 §9.3: the item, then its help — S2 `ContextualHelpPopover` (the ContextualHelp
       // origin's padded box: `Popover > frame (268 · 24) > Heading[slot=title] + Content > Text`),
       // placed as S2 places it (offset −2 · cross offset −8 — `Menu.tsx:1081`).
-      const set = <T>(value: T) => ({ kind: "set" as const, value });
       const item = menuItem("Unavailable");
       const text = entry(
         "lib:definition:text" as NodeEntry["definitionId"],

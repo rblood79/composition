@@ -1301,19 +1301,17 @@ export function createDefaultTabsProps(): TabsElementProps {
   };
 }
 
-export function createDefaultTabProps(): TabElementProps {
-  return {
-    isDisabled: false,
-  };
-}
+// 공통 기본 스타일은 catalog에서 파생한다. 호출할 때마다 새 객체를 반환한다.
+const emptyProps = () => ({});
+const enabledProps = () => ({ isDisabled: false });
+const emptyStyleProps = () => ({ style: {} });
+const fullWidthProps = () => ({ style: { width: "100%" } });
 
-export function createDefaultTabListProps(): BaseElementProps {
-  return {};
-}
+export const createDefaultTabProps: () => TabElementProps = enabledProps;
 
-export function createDefaultTabPanelsProps(): BaseElementProps {
-  return {};
-}
+export const createDefaultTabListProps: () => BaseElementProps = emptyProps;
+
+export const createDefaultTabPanelsProps: () => BaseElementProps = emptyProps;
 
 export function createDefaultPanelProps(): PanelElementProps {
   return {
@@ -1350,11 +1348,8 @@ export function createDefaultTreeProps(): TreeElementProps {
   };
 }
 
-export function createDefaultTreeItemProps(): TreeItemElementProps {
-  return {
-    isDisabled: false,
-  };
-}
+export const createDefaultTreeItemProps: () => TreeItemElementProps =
+  enabledProps;
 
 export function createDefaultCalendarProps(): CalendarElementProps {
   return {
@@ -1363,13 +1358,11 @@ export function createDefaultCalendarProps(): CalendarElementProps {
   };
 }
 
-export function createDefaultCalendarHeaderProps(): BaseElementProps {
-  return {};
-}
+export const createDefaultCalendarHeaderProps: () => BaseElementProps =
+  emptyProps;
 
-export function createDefaultCalendarGridProps(): BaseElementProps {
-  return {};
-}
+export const createDefaultCalendarGridProps: () => BaseElementProps =
+  emptyProps;
 
 export function createDefaultDatePickerProps(): DatePickerElementProps {
   return {
@@ -1517,11 +1510,7 @@ export function createDefaultCardPreviewProps(): BaseElementProps {
   };
 }
 // ADR-256 Phase 10: S2 Content · Footer (were CardContent · CardFooter; CardHeader removed).
-export function createDefaultContentProps(): BaseElementProps {
-  return {
-    // 공통 기본 스타일은 catalog에서 파생한다.
-  };
-}
+export const createDefaultContentProps: () => BaseElementProps = emptyProps;
 export function createDefaultFooterProps(): BaseElementProps {
   return {
     style: {
@@ -1577,15 +1566,9 @@ export function createDefaultTagGroupProps(): TagGroupElementProps {
   };
 }
 
-export function createDefaultTagListProps(): BaseElementProps {
-  return {};
-}
+export const createDefaultTagListProps: () => BaseElementProps = emptyProps;
 
-export function createDefaultTagProps(): TagElementProps {
-  return {
-    isDisabled: false,
-  };
-}
+export const createDefaultTagProps: () => TagElementProps = enabledProps;
 
 export function createDefaultListBoxProps(): ListBoxElementProps {
   return {
@@ -1605,11 +1588,8 @@ export function createDefaultListBoxProps(): ListBoxElementProps {
   };
 }
 
-export function createDefaultListBoxItemProps(): ListBoxItemElementProps {
-  return {
-    isDisabled: false,
-  };
-}
+export const createDefaultListBoxItemProps: () => ListBoxItemElementProps =
+  enabledProps;
 
 export function createDefaultFieldProps(): FieldElementProps {
   return {
@@ -1640,15 +1620,10 @@ export function createDefaultGridListProps(): GridListElementProps {
   };
 }
 
-export function createDefaultGridListItemProps(): GridListItemElementProps {
-  return {
-    isDisabled: false,
-  };
-}
+export const createDefaultGridListItemProps: () => GridListItemElementProps =
+  enabledProps;
 
-export function createDefaultDivProps(): DivElementProps {
-  return {};
-}
+export const createDefaultDivProps: () => DivElementProps = emptyProps;
 
 export function createDefaultBodyProps(): DivElementProps {
   // Body infrastructure class와 display/font 기본 시각은 canonical authored props가 아니다.
@@ -1689,96 +1664,57 @@ export function createDefaultSlotProps(): SlotElementProps {
 
 // === 전용 타입 없는 컴포넌트 기본 props (BaseElementProps) ===
 
-export function createDefaultToolbarProps(): ToolbarElementProps {
-  return {
-    // CSS + implicitStyles가 구조적 스타일 제어
-  };
-}
+// CSS + implicitStyles가 구조적 스타일 제어
+export const createDefaultToolbarProps: () => ToolbarElementProps = emptyProps;
 
-export function createDefaultBreadcrumbsProps(): BreadcrumbsElementProps {
-  return {};
-}
+export const createDefaultBreadcrumbsProps: () => BreadcrumbsElementProps =
+  emptyProps;
 
-export function createDefaultSeparatorProps(): SeparatorElementProps {
-  return {
-    // 두께(height)는 catalog Separator.sizes[size].height 가 SSOT (Spectrum divider
-    //   S1/M2/L4, 2026-08-21) — 엔진 L3 size 축 주입 + Skia divider primitive + CSS
-    //   per-size 규칙이 같은 값을 read-through 한다. factory inline `height: 1` 은
-    //   사용자 명시값으로 취급되어 세 소비처를 전부 은폐했다 (size 변경에도 두께
-    //   불변 — "축 시각 무력"의 병인). layout 기본값은 catalog 소관, factory
-    //   인라인 금지 (feedback-layout-default-belongs-in-catalog-not-factory-overlay).
-    style: {},
-  };
-}
+// 두께(height)는 catalog Separator.sizes[size].height 가 SSOT (Spectrum divider
+//   S1/M2/L4, 2026-08-21) — 엔진 L3 size 축 주입 + Skia divider primitive + CSS
+//   per-size 규칙이 같은 값을 read-through 한다. factory inline `height: 1` 은
+//   사용자 명시값으로 취급되어 세 소비처를 전부 은폐했다 (size 변경에도 두께
+//   불변 — "축 시각 무력"의 병인). layout 기본값은 catalog 소관, factory
+//   인라인 금지 (feedback-layout-default-belongs-in-catalog-not-factory-overlay).
+export const createDefaultSeparatorProps: () => SeparatorElementProps =
+  emptyStyleProps;
 
-export function createDefaultDisclosureProps(): DisclosureElementProps {
-  return {
-    // CSS base: width:100%.
-    // ADR-171 Phase 4 (2026-07-29): `display:block` 미러 제거 — factory 인라인이 사라져
-    //   미러할 대상이 없다. baseline 은 catalog specStyle 이 단일 소스로 공급한다(R7).
-    style: {
-      width: "100%",
-    },
-  };
-}
+// CSS base: width:100%.
+// ADR-171 Phase 4 (2026-07-29): `display:block` 미러 제거 — factory 인라인이 사라져
+//   미러할 대상이 없다. baseline 은 catalog specStyle 이 단일 소스로 공급한다(R7).
+export const createDefaultDisclosureProps: () => DisclosureElementProps =
+  fullWidthProps;
 
-export function createDefaultAccordionProps(): AccordionElementProps {
-  return {
-    // CSS base: display:flex; flex-direction:column; width:100%
-    // ADR-171 Phase 4 (2026-07-29): display/flexDirection 미러 제거 — factory 인라인 동시 제거 (R7).
-    style: {
-      width: "100%",
-    },
-  };
-}
+// CSS base: display:flex; flex-direction:column; width:100%
+// ADR-171 Phase 4 (2026-07-29): display/flexDirection 미러 제거 — factory 인라인 동시 제거 (R7).
+export const createDefaultAccordionProps: () => AccordionElementProps =
+  fullWidthProps;
 
-export function createDefaultInlineAlertProps(): BaseElementProps {
-  // ADR-083 Phase 1 (R5): width:"100%" 는 InlineAlertSpec.containerStyles SSOT 로 이관.
-  //   catalog containerStyles 가 두 consumer 에 공급하므로 factory inline 중복은 불필요.
-  return {};
-}
+// ADR-083 Phase 1 (R5): width:"100%" 는 InlineAlertSpec.containerStyles SSOT 로 이관.
+//   catalog containerStyles 가 두 consumer 에 공급하므로 factory inline 중복은 불필요.
+export const createDefaultInlineAlertProps: () => BaseElementProps = emptyProps;
 
-export function createDefaultDescriptionProps(): BaseElementProps {
-  // ADR-083 Phase 7 (R5): width:"100%" 는 Description containerStyles SSOT 로 이관.
-  // ADR-912 단계5 step5: DescriptionSpec 삭제 — 시각 SSOT 는 componentRulesTable.Description (catalog rule).
-  return {};
-}
+// ADR-083 Phase 7 (R5): width:"100%" 는 Description containerStyles SSOT 로 이관.
+// ADR-912 단계5 step5: DescriptionSpec 삭제 — 시각 SSOT 는 componentRulesTable.Description (catalog rule).
+export const createDefaultDescriptionProps: () => BaseElementProps = emptyProps;
 
-export function createDefaultDialogProps(): DialogElementProps {
-  return {
-    // 공통 기본 스타일은 catalog에서 파생한다.
-  };
-}
+export const createDefaultDialogProps: () => DialogElementProps = emptyProps;
 
-export function createDefaultFormProps(): FormElementProps {
-  return {
-    // dirty/reset baseline — Form reusable composite origin(formTemplateOrigins.createFormOrigin)의
-    //   루트 style 미러. origin 이 width:"100%" 를 주입하므로 baseline 도 포함해야 false dirty 없음
-    //   (ADR-912 R-5 origin 전환 후 baseline width 누락 → Transform reset/modify 오활성, 2026-06-24).
-    //   ADR-171 Phase 6: display/flexDirection/gap 은 origin 이 catalog 로 넘겨 미러에서 제거.
-    style: {
-      width: "100%",
-    },
-  };
-}
+// dirty/reset baseline — Form reusable composite origin(formTemplateOrigins.createFormOrigin)의
+//   루트 style 미러. origin 이 width:"100%" 를 주입하므로 baseline 도 포함해야 false dirty 없음
+//   (ADR-912 R-5 origin 전환 후 baseline width 누락 → Transform reset/modify 오활성, 2026-06-24).
+//   ADR-171 Phase 6: display/flexDirection/gap 은 origin 이 catalog 로 넘겨 미러에서 제거.
+export const createDefaultFormProps: () => FormElementProps = fullWidthProps;
 
-export function createDefaultMenuProps(): MenuElementProps {
-  // ADR-083 Phase 6 (R5): display/flexDirection 은 MenuSpec.containerStyles SSOT 로 이관.
-  //   outline:none 은 containerStyles 에 이미 선언. factory 추가 주입 불필요.
-  return {};
-}
+// ADR-083 Phase 6 (R5): display/flexDirection 은 MenuSpec.containerStyles SSOT 로 이관.
+//   outline:none 은 containerStyles 에 이미 선언. factory 추가 주입 불필요.
+export const createDefaultMenuProps: () => MenuElementProps = emptyProps;
 
-export function createDefaultNumberFieldProps(): NumberFieldElementProps {
-  return {
-    // 공통 기본 스타일은 catalog에서 파생한다.
-  };
-}
+export const createDefaultNumberFieldProps: () => NumberFieldElementProps =
+  emptyProps;
 
-export function createDefaultSearchFieldProps(): SearchFieldElementProps {
-  return {
-    // 공통 기본 스타일은 catalog에서 파생한다.
-  };
-}
+export const createDefaultSearchFieldProps: () => SearchFieldElementProps =
+  emptyProps;
 
 // ProgressBar/Meter grid layout — factory(DisplayComponents) props.style 미러 (store longhand 정책:
 //   rowGap/columnGap). 공통 width는 catalog에서 읽고 문서 기본값으로 저장하지 않는다.
@@ -1809,23 +1745,12 @@ export function createDefaultMeterProps(): MeterElementProps {
   };
 }
 
-export function createDefaultDateFieldProps(): BaseElementProps {
-  return {
-    // 공통 기본 스타일은 catalog에서 파생한다.
-  };
-}
+export const createDefaultDateFieldProps: () => BaseElementProps = emptyProps;
 
-export function createDefaultTimeFieldProps(): BaseElementProps {
-  return {
-    // 공통 기본 스타일은 catalog에서 파생한다.
-  };
-}
+export const createDefaultTimeFieldProps: () => BaseElementProps = emptyProps;
 
-export function createDefaultColorFieldProps(): ColorFieldElementProps {
-  return {
-    // 공통 기본 스타일은 catalog에서 파생한다.
-  };
-}
+export const createDefaultColorFieldProps: () => ColorFieldElementProps =
+  emptyProps;
 
 export function createDefaultColorPickerProps(): ColorPickerElementProps {
   return {
@@ -1875,16 +1800,12 @@ export function createDefaultDropZoneProps(): DropZoneElementProps {
   };
 }
 
-export function createDefaultFileTriggerProps(): FileTriggerElementProps {
-  // ADR-083 Phase 8 (R5): display 는 FileTriggerSpec.containerStyles SSOT 로 이관.
-  return {};
-}
+// ADR-083 Phase 8 (R5): display 는 FileTriggerSpec.containerStyles SSOT 로 이관.
+export const createDefaultFileTriggerProps: () => FileTriggerElementProps =
+  emptyProps;
 
-export function createDefaultTooltipProps(): TooltipElementProps {
-  return {
-    style: {},
-  };
-}
+export const createDefaultTooltipProps: () => TooltipElementProps =
+  emptyStyleProps;
 
 export function createDefaultPopoverProps(): PopoverElementProps {
   return {
@@ -1971,7 +1892,6 @@ export function createDefaultImageProps(): BaseElementProps {
     },
   };
 }
-
 
 // === 통합된 기본 props 생성 함수 ===
 /**

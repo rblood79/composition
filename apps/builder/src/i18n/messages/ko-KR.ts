@@ -2665,6 +2665,56 @@ const catalog: TranslationKeys = {
     undo: "실행 취소",
   },
   datatable: {
+    "businessAction.title": "공용 업무 동작",
+    "businessAction.name": "동작 이름",
+    "businessAction.confirm": "확인 문구",
+    "businessAction.required": "필수 필드 (쉼표 구분)",
+    "businessAction.state": "허용 상태 필드",
+    "businessAction.unrestricted": "제한 없음",
+    "businessAction.values": "허용 값 (쉼표 구분)",
+    "businessAction.partial": "가능한 항목만 실행",
+    "businessAction.refresh": "실행 후 다시 읽기",
+    "businessAction.refusal": "거절 사유",
+    "businessAction.new": "새 업무 동작",
+    "businessAction.add": "업무 동작 추가",
+    "relation.unique": "서버가 대상 키의 유일성을 보장함",
+    "relation.required": "참조 필수",
+    "relation.min": "대상별 최소 개수",
+    "relation.max": "대상별 최대 개수",
+    "relation.noOverlap": "기간 중복 금지",
+    "relation.off": "검사 안 함",
+    "relation.check": "관계 점검",
+    "relation.all": "전체",
+    "relation.status.valid": "정상",
+    "relation.status.unknown": "미확인",
+    "relation.status.violation": "위반",
+    "relation.code.required": "필수 참조 누락",
+    "relation.code.missing": "참조 대상 없음",
+    "relation.code.ambiguous": "참조 대상 중복",
+    "relation.code.minimum": "최소 개수 미달",
+    "relation.code.maximum": "최대 개수 초과",
+    "relation.code.overlap": "기간 중복",
+    "relation.code.period": "기간 확인 불가",
+    "relation.code.complete": "조회 범위",
+    "relation.hint":
+      "받은 데이터에서 관계를 점검합니다. 일부만 조회한 경우 전체 정상 여부는 확정하지 않습니다.",
+    "rollup.asOf": "기준일",
+    "rollup.now": "지금",
+    "rollup.specificDate": "지정일",
+    "rollup.referenceDate": "기준 날짜",
+    "rollup.dateHint":
+      "관련 목록도 같은 기준 날짜로 설정하세요. 현재 기준 집계는 화면에서 선택한 날짜를 자동으로 따르지 않습니다.",
+    "sharedDefinition.title": "공유 업무 정의",
+    "sharedDefinition.name": "정의 이름",
+    "sharedDefinition.version": "정의 버전",
+    "sharedDefinition.source": "정의 출처",
+    "sharedDefinition.existing": "기존 정의 사용",
+    "sharedDefinition.local": "이 필드에서 정의",
+    "sharedDefinition.hint":
+      "타입·선택지·단위·집계 규칙·역할·필수 여부는 연결한 정의를 따릅니다. 이 필드의 라벨과 표시 형식은 별도로 설정할 수 있습니다.",
+    "sharedDefinition.impact": "이 정의 변경의 영향",
+    "sharedDefinition.element": "요소",
+    "sharedDefinition.unused": "연결된 화면 요소 없음",
     bindingChoicesOf: "행 = 선택지 필드",
     bindingChoicesNone: "표의 행",
     "rollup.title": "관련 행 집계",
@@ -2845,7 +2895,7 @@ const catalog: TranslationKeys = {
       "대상 요소의 데이터 연결이 그 사이 바뀌어 연결하지 않았습니다. 변경 없음.",
     connectReadBackFailed:
       "연결 결과를 확인하지 못했습니다. 대상 요소의 Data 행을 확인하세요.",
-    connectColumnsKept: "기존 컬럼 {count}개는 그대로 두고 key 로 대응합니다.",
+    connectColumnsKept: "기존 컬럼 {count}개는 그대로 두고 키로 대응합니다.",
     connectColumnsReplacedFirst:
       "첫 연결입니다 — 기존 컬럼 {count}개 ({keys}) 를 새 스키마의 컬럼으로 교체합니다.",
     connectColumnsUnmatched: "새 스키마에 없는 컬럼: {keys}",
@@ -2985,9 +3035,9 @@ const catalog: TranslationKeys = {
     apiCursorNoPlaceViewless:
       "보기 없는 목록의 요청에는 cursor 를 보낼 자리가 없습니다 (보기의 요청은 body 의 page 로 보냅니다). 응답의 cursor 가 다음 쪽 주소 (URL) 가 아니면 그 목록은 Preview 에서 첫 쪽에서 멈춥니다 — 쿼리에 {{ cursor }} 를 넣으세요.",
     apiAddCursorParam: "cursor 파라미터 추가",
-    apiSelectedKeysPath: "선택 key 경로",
+    apiSelectedKeysPath: "선택 키 경로",
     apiSelectedKeysPathHint:
-      '응답에서 선택할 항목 key 가 있는 곳 (예: selected — key 배열 또는 "all"). 이 collection 을 보이는 컴포넌트가 그 항목을 선택한다. 더 불러오기의 key 는 기존 선택에 더한다 (useAsyncList load 의 selectedKeys).',
+      '응답에서 선택할 항목 키가 있는 곳 (예: selected — 키 배열 또는 "all"). 이 collection 을 보이는 컴포넌트가 그 항목을 선택한다. 더 불러오기의 키는 기존 선택에 더한다 (useAsyncList load 의 selectedKeys).',
     apiTotalPath: "전체 개수 경로",
     apiLastPath: "마지막 쪽 경로",
     apiLastPathHint:
@@ -3003,9 +3053,9 @@ const catalog: TranslationKeys = {
     apiErrorsPath: "필드 오류 경로",
     apiErrorsPathHint:
       "제출 응답에서 필드 오류가 있는 곳 (예: errors · fieldErrors — 필드 이름마다 문구 하나 또는 여러 개). Form 이 그 필드에 오류를 보이고 사용자가 고치면 지운다. 거절된 제출 뒤의 Do 는 실행하지 않는다 (S2 Form validationErrors).",
-    apiKeysUnique: "단계 전체에서 key 유일",
+    apiKeysUnique: "단계 전체에서 키 유일",
     apiKeysUniqueHint:
-      "이 endpoint 가 보내는 항목 key 가 계층 전체에서 겹치지 않는다. 그러면 Cascader 가 단계를 하나씩 불러온다 — 조회가 {{ parentKey }} 를 읽는다 (비면 첫 단계). 선언이 없으면 첫 응답만 쓴다.",
+      "이 endpoint 가 보내는 항목 키가 계층 전체에서 겹치지 않는다. 그러면 Cascader 가 단계를 하나씩 불러온다 — 조회가 {{ parentKey }} 를 읽는다 (비면 첫 단계). 선언이 없으면 첫 응답만 쓴다.",
     apiResponsePaths: "응답 경로",
     apiQuerySection: "조회",
     apiUploadSection: "업로드",
@@ -3193,18 +3243,18 @@ const catalog: TranslationKeys = {
       "참조하는 행이 없는 행 {count} 개는 그 값이 빈 값으로 보인다",
     targetMissing: "대상 없음",
     targetAmbiguousRows:
-      "key 가 겹치는 대상: {keys} — 그 key 를 가리키는 행 {count} 개는 값이 빈 값으로 보인다",
+      "키가 겹치는 대상: {keys} — 그 키를 가리키는 행 {count} 개는 값이 빈 값으로 보인다",
     targetAmbiguousKey: "{key} ({rows} 행)",
     rollupAmbiguousCells:
-      "key 가 다른 행과 겹쳐 집계를 비운 칸 {count} 개 — 자식 행을 어느 쪽에도 세지 않는다",
+      "키가 다른 행과 겹쳐 집계를 비운 칸 {count} 개 — 자식 행을 어느 쪽에도 세지 않는다",
     targetAmbiguous: "모호",
-    targetAmbiguousTitle: "{key} — 이 key 를 가진 행이 여러 개다",
+    targetAmbiguousTitle: "{key} — 이 키를 가진 행이 여러 개다",
     editorKeyState:
-      "key 필드 — 빈 값 {empty} 행 · 여러 행이 가진 값 {shared} 개. 이 key 를 가리키는 참조 · 집계는 그 행들에서 비어 보인다",
+      "키 필드 — 빈 값 {empty} 행 · 여러 행이 가진 값 {shared} 개. 이 키를 가리키는 참조 · 집계는 그 행들에서 비어 보인다",
     editorKeyStateReceived:
-      "key 필드 (받은 행 기준) — 빈 값 {empty} 행 · 여러 행이 가진 값 {shared} 개. 이 key 를 가리키는 참조 · 집계는 그 행들에서 비어 보인다",
+      "키 필드 (받은 행 기준) — 빈 값 {empty} 행 · 여러 행이 가진 값 {shared} 개. 이 키를 가리키는 참조 · 집계는 그 행들에서 비어 보인다",
     editorNoKey:
-      "key 필드가 없음 — 실행 중인 앱에서 고친 값이 다시 불러오면 사라진다. 열 설정에서 「key 필드」 를 켜면 남는다.",
+      "키 필드가 없음 — 실행 중인 앱에서 고친 값이 다시 불러오면 사라진다. 열 설정에서 「키 필드」 를 켜면 남는다.",
     confirmDelete: "정말 삭제하시겠습니까?",
     promptVariableName: "Variable 이름을 입력하세요:",
     promptApiUrl:
@@ -3212,7 +3262,7 @@ const catalog: TranslationKeys = {
     importSucceeded:
       'DataTable "{name}"이(가) 생성되었습니다.\n{columns}개 컬럼, {rows}개 행',
     importFailed: "Import 실패: {message}",
-    fieldKeyExists: '필드 key "{key}" 는 비었거나 이미 있습니다',
+    fieldKeyExists: '필드 키 "{key}" 는 비었거나 이미 있습니다',
     deleteTitle: "삭제",
     deleteMessage: '"{name}" 을(를) 삭제할까요? 되돌릴 수 없습니다.',
     apiRequest: "요청",
@@ -3451,7 +3501,7 @@ const catalog: TranslationKeys = {
     tableColumnEditLabel: "{column} 편집",
     tableDetailRow: "상세 행",
     tableRowPinsRefused:
-      "이 endpoint 는 행을 쪽으로 나눠 주고 key 로 행을 조회하는 요청을 받지 않습니다 — 표가 행을 고정하지 않습니다. endpoint 조회 형식에서 「key 로 행 조회 받기」 를 켜거나 key 파라미터를 적으세요.",
+      "이 endpoint 는 행을 쪽으로 나눠 주고 키로 행을 조회하는 요청을 받지 않습니다 — 표가 행을 고정하지 않습니다. endpoint 조회 형식에서 「key 로 행 조회 받기」 를 켜거나 key 파라미터를 적으세요.",
     tableSearchRefused_suffixNoSearch:
       "이 endpoint 는 검색어를 받지 않습니다 — 표 검색이 동작하지 않습니다. endpoint 조회 형식의 「표 검색어」 에 파라미터 이름을 적으세요.",
     tableSearchFuzzyServed:
@@ -3685,6 +3735,117 @@ const catalog: TranslationKeys = {
 
 /** Semantic label catalog for migrated display text. */
 const semanticLabels: Record<string, string> = {
+  "components.labeledValue": "레이블이 있는 값",
+  "components.actionBar": "작업 표시줄",
+  "components.toast": "토스트",
+  "components.frame": "프레임",
+  "components.stepList": "단계 목록",
+  "components.stepper": "단계 표시기",
+  "components.sideNavPanel": "사이드 탐색 패널",
+  "components.sideNav": "사이드 탐색",
+  "components.pagination": "페이지 이동",
+  "components.accordion": "아코디언",
+  "components.disclosure": "펼치기",
+  "components.resizablePanelGroup": "크기 조절 패널",
+  "components.linkButton": "링크 버튼",
+  "components.actionButton": "액션 버튼",
+  "components.actionButtonGroup": "액션 버튼 그룹",
+  "components.textArea": "여러 줄 텍스트",
+  "components.tokenField": "토큰 필드",
+  "components.autocomplete": "자동 완성",
+  "components.colorField": "색상 필드",
+  "components.colorArea": "색상 영역",
+  "components.colorSlider": "색상 슬라이더",
+  "components.colorWheel": "색상환",
+  "components.colorSwatch": "색상 견본",
+  "components.colorSwatchPicker": "색상 견본 선택기",
+  "components.cascader": "계층 선택기",
+  "components.rating": "평점",
+  "components.segmentedControl": "분할 컨트롤",
+  "components.filterBar": "필터 바",
+  "components.gantt": "간트 차트",
+  "components.eventCalendar": "이벤트 달력",
+  "components.timeline": "타임라인",
+  "components.sheet": "시트",
+  "components.previewTrigger": "미리보기 트리거",
+  "components.contextualHelp": "도움말",
+  "chartTerms.Donut Chart": "도넛 차트",
+  "editor.categoryButtons": "버튼",
+  "editor.categoryForms": "양식",
+  "editor.categoryCollections": "컬렉션",
+  "editor.categoryDate": "날짜 및 시간",
+  "editor.categoryOverlays": "오버레이",
+  "editor.when": "실행 조건",
+  "editor.gridMode": "격자 모드",
+  "editor.lines": "선 표시",
+  "editor.strength": "강도",
+  "editor.previewTitle": "composition 미리보기",
+  "editor.detail": "세부 정보",
+  "editor.listType": "목록 유형",
+  "editor.valueType": "값 유형",
+  "editor.class": "클래스",
+  "editor.rotation": "회전",
+  "editor.radiusWidth": "가로 반경",
+  "editor.radiusHeight": "세로 반경",
+  "editor.gradientType": "그라디언트 유형",
+  "editor.pickColorFromScreen": "화면에서 색상 선택",
+  "editor.imageFill": "이미지 채우기",
+  "editor.fillPreview": "채우기 미리보기",
+  "editor.dropImageHint": "이미지를 놓거나 클릭하여 선택하세요",
+  "editor.mode": "모드",
+  "editor.imageSizingMode": "이미지 크기 조절 방식",
+  "editor.colorInputMode": "색상 입력 방식",
+  "editor.addStop": "색상 정지점 추가",
+  "editor.blend": "혼합",
+  "editor.fillType": "채우기 유형",
+  "editor.gradient": "그라디언트",
+  "editor.fit": "맞추기",
+  "editor.stretch": "늘이기",
+  "editor.angular": "각도형",
+  "editor.mesh": "메시",
+  "editor.recentlyUsed": "최근 사용",
+  "editor.clearRecentHistory": "최근 사용 기록 지우기",
+  "editor.favorites": "즐겨찾기",
+  "editor.noComponentsFound": "컴포넌트를 찾을 수 없습니다",
+  "editor.componentSearchHint": "버튼, 입력, 표 등으로 검색해 보세요",
+  "editor.searchComponents": "컴포넌트 검색…",
+  "editor.fontFamily": "글꼴",
+  "editor.slots": "슬롯",
+  "editor.suggestedPalettes": "추천 팔레트",
+  "editor.colors": "색상",
+  "editor.tone": "색조",
+  "editor.font": "글꼴",
+  "editor.controlHeight": "컨트롤 높이",
+  "editor.iconSize": "아이콘 크기",
+  "editor.importJson": "JSON 가져오기…",
+  "editor.layoutPreset": "레이아웃 프리셋",
+  "editor.route": "경로",
+  "editor.slotName": "슬롯 이름",
+  "editor.urlPathOfThisPage": "이 페이지의 URL 경로",
+  "editor.generateFromTitle": "제목에서 경로 생성",
+  "editor.invalidAvatarSize": "0 이상의 숫자 또는 lh 단위 값을 입력하세요.",
+  "editor.play": "실행",
+  "editor.clearConversation": "대화 지우기",
+  "editor.agentCommandApproval": "에이전트 명령 승인",
+  "editor.provider": "제공업체",
+  "editor.endpoint": "엔드포인트",
+  "editor.nearest": "가장 가까운 요소",
+  "editor.unlinked": "연결 해제됨",
+  "editor.is": "조건 값",
+  "editor.fillWeight": "채우기 가중치",
+  "editor.autoRatio": "자동(비율)",
+  "editor.stateSource": "기준 요소",
+  "navigator.repeat": "데이터 행마다 반복",
+  "navigator.hiddenColumn": "숨겨진 열",
+  "impact.title": "컴포넌트 변경 영향",
+  "impact.ending": "입니다.",
+  "navigator.untitled": "제목 없음",
+  "impact.preview": "컴포넌트 변경 영향 미리보기",
+  "impact.affected": "영향받는 인스턴스",
+  "impact.continue": "계속",
+  "impact.detach": "다음 인스턴스를 분리합니다.",
+  "impact.detachHint":
+    "분리하면 독립 요소가 되어 이후 원본을 변경해도 업데이트되지 않습니다.",
   "sections.reset": "섹션 초기화",
   "sections.collapse": "섹션 접기",
   "sections.expand": "섹션 펼치기",
@@ -4447,7 +4608,7 @@ const semanticLabels: Record<string, string> = {
   "datatable.schemaNotJson":
     "JSON 문서가 아닙니다. api-docs 를 JSON 으로 내보내세요 (YAML 은 읽지 않습니다).",
   "datatable.schemaNotSchema": "이 문서에서 객체 스키마를 찾지 못했습니다.",
-  "datatable.intakeKeyField": "key 필드",
+  "datatable.intakeKeyField": "키 필드",
   "datatable.intakeKeyNone": "없음",
   "datatable.intakeKeySuggested": "key 후보",
   "datatable.intakeSuggested": "표본에서 제안",
@@ -4459,7 +4620,7 @@ const semanticLabels: Record<string, string> = {
   "datatable.notation.bigInt": "큰 정수 (글자로 보존)",
   "datatable.fieldNotation": "값 표현",
   "datatable.fieldNotationNone": "JSON 값 그대로",
-  "datatable.fieldKeyField": "key 필드",
+  "datatable.fieldKeyField": "키 필드",
   // ADR-341 — a field's meaning (choices · format · role · where it shows).
   "datatable.types.choice": "선택지",
   "datatable.typeHints.choice": "정해진 목록의 값 — 라벨 · 등급 · 색",
@@ -4577,6 +4738,9 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "datatable.presetFields": (args) => `필드 ${Number(args?.count ?? 0)}개`,
+  "datatable.importReference": (args) =>
+    `${String(args?.target ?? "")} 참조 · 일치 ${Number(args?.matched ?? 0)} (${Number(args?.percent ?? 0)}%) · 누락 ${Number(args?.missing ?? 0)} · 중복 ${Number(args?.duplicates ?? 0)}${args?.sampled ? " · 표본" : ""}`,
   "designSystem.storedRefused": (args) =>
     `저장된 디자인 시스템 「${String(args?.id ?? "")}」 을 쓸 수 없습니다 — ${String(args?.reason ?? "")}`,
   "theme.designSystemMissing": (args) =>
@@ -4739,7 +4903,7 @@ const formattedMessages: Record<
   "datatable.tableCreatedAndConnected": (args) =>
     `테이블 "${String(args?.name ?? "")}" 을(를) 만들어 ${String(args?.target ?? "")} 에 연결했습니다.`,
   "datatable.connectColumnsKept": (args) =>
-    `기존 컬럼 ${String(args?.count ?? 0)}개는 그대로 두고 key 로 대응합니다.`,
+    `기존 컬럼 ${String(args?.count ?? 0)}개는 그대로 두고 키로 대응합니다.`,
   "datatable.connectColumnsReplacedFirst": (args) =>
     `첫 연결입니다 — 기존 컬럼 ${String(args?.count ?? 0)}개 (${String(args?.keys ?? "")}) 를 새 스키마의 컬럼으로 교체합니다.`,
   "datatable.connectColumnsUnmatched": (args) =>
@@ -4911,17 +5075,17 @@ const formattedMessages: Record<
   "datatable.optionMissingValues": (args) =>
     `선택지에 없는 값 ${String(args?.count ?? 0)} 개 — 값 그대로 보입니다`,
   "datatable.targetAmbiguousTitle": (args) =>
-    `${String(args?.key ?? "")} — 이 key 를 가진 행이 여러 개다`,
+    `${String(args?.key ?? "")} — 이 키를 가진 행이 여러 개다`,
   "datatable.targetAmbiguousRows": (args) =>
-    `key 가 겹치는 대상: ${String(args?.keys ?? "")} — 그 key 를 가리키는 행 ${String(args?.count ?? 0)} 개는 값이 빈 값으로 보인다`,
+    `키가 겹치는 대상: ${String(args?.keys ?? "")} — 그 키를 가리키는 행 ${String(args?.count ?? 0)} 개는 값이 빈 값으로 보인다`,
   "datatable.targetAmbiguousKey": (args) =>
     `${String(args?.key ?? "")} (${String(args?.rows ?? 0)} 행)`,
   "datatable.rollupAmbiguousCells": (args) =>
-    `key 가 다른 행과 겹쳐 집계를 비운 칸 ${String(args?.count ?? 0)} 개 — 자식 행을 어느 쪽에도 세지 않는다`,
+    `키가 다른 행과 겹쳐 집계를 비운 칸 ${String(args?.count ?? 0)} 개 — 자식 행을 어느 쪽에도 세지 않는다`,
   "datatable.editorKeyState": (args) =>
-    `key 필드 — 빈 값 ${String(args?.empty ?? 0)} 행 · 여러 행이 가진 값 ${String(args?.shared ?? 0)} 개. 이 key 를 가리키는 참조 · 집계는 그 행들에서 비어 보인다`,
+    `키 필드 — 빈 값 ${String(args?.empty ?? 0)} 행 · 여러 행이 가진 값 ${String(args?.shared ?? 0)} 개. 이 키를 가리키는 참조 · 집계는 그 행들에서 비어 보인다`,
   "datatable.editorKeyStateReceived": (args) =>
-    `key 필드 (받은 행 기준) — 빈 값 ${String(args?.empty ?? 0)} 행 · 여러 행이 가진 값 ${String(args?.shared ?? 0)} 개. 이 key 를 가리키는 참조 · 집계는 그 행들에서 비어 보인다`,
+    `키 필드 (받은 행 기준) — 빈 값 ${String(args?.empty ?? 0)} 행 · 여러 행이 가진 값 ${String(args?.shared ?? 0)} 개. 이 키를 가리키는 참조 · 집계는 그 행들에서 비어 보인다`,
   "operation.limitUnitMismatch": (args) =>
     `${String(args?.field ?? "")} 의 한계가 다른 단위의 값을 읽습니다 (${String(args?.value ?? "")} · ${String(args?.limit ?? "")}) — 같은 단위의 필드를 고르세요. 단위는 바꿔 비교하지 않습니다`,
   "operation.referenceKeyField": (args) =>
@@ -5348,6 +5512,28 @@ const formattedMessages: Record<
     `최소 ${String(args?.min ?? "")}자 이상이어야 합니다`,
   "validation.maxLength": (args) =>
     `최대 ${String(args?.max ?? "")}자 이하여야 합니다`,
+  "editor.negation": (args) => `${String(args?.value ?? "")} 아님`,
+  "editor.renamePage": (args) =>
+    `${String(args?.value ?? "")} 페이지 이름 변경`,
+  "editor.playPage": (args) => `${String(args?.value ?? "")} 실행`,
+  "editor.codePage": (args) => `${String(args?.value ?? "")} 코드`,
+  "editor.closePage": (args) => `${String(args?.value ?? "")} 닫기`,
+  "editor.deletePage": (args) => `${String(args?.value ?? "")} 삭제`,
+  "editor.removeCondition": (args) => `조건 ${String(args?.value ?? "")} 삭제`,
+  "editor.selectStop": (args) =>
+    `색상 정지점 ${String(args?.value ?? "")} 선택`,
+  "editor.removeStop": (args) =>
+    `색상 정지점 ${String(args?.value ?? "")} 삭제`,
+  "editor.stopPosition": (args) =>
+    `색상 정지점 ${String(args?.value ?? "")} 위치`,
+  "editor.meshPoint": (args) => `점 ${String(args?.value ?? "")}`,
+  "editor.duplicateDesignSystem": (args) =>
+    `디자인 시스템 복제: ${String(args?.value ?? "")}`,
+  "editor.editDesignSystem": (args) =>
+    `디자인 시스템 편집: ${String(args?.value ?? "")}`,
+  "editor.deleteDesignSystem": (args) =>
+    `디자인 시스템 삭제: ${String(args?.value ?? "")}`,
+  "editor.customField": (args) => `사용자 지정 ${String(args?.value ?? "")}`,
   "validation.min": (args) => `최소값은 ${String(args?.min ?? "")}입니다`,
   "validation.max": (args) => `최대값은 ${String(args?.max ?? "")}입니다`,
   "errors.nestingLeafRelocated": (args) =>
@@ -5362,7 +5548,125 @@ const formattedMessages: Record<
     `${String(args?.parent ?? "")} 안에는 ${String(args?.child ?? "")} 을(를) 넣을 수 없어 ${String(args?.target ?? "")} 에 넣었습니다.`,
   "errors.nestingNotAllowedRejected": (args) =>
     `${String(args?.parent ?? "")} 안에는 ${String(args?.child ?? "")} 을(를) 넣을 수 없고, 넣을 수 있는 곳이 없어 취소했습니다.`,
+  "navigator.expandRow": (args) => `${String(args?.name ?? "")} 펼치기`,
+  "navigator.collapseRow": (args) => `${String(args?.name ?? "")} 접기`,
+  "navigator.dragRow": (args) => `${String(args?.name ?? "")} 드래그`,
+  "navigator.deleteRow": (args) => `${String(args?.name ?? "")} 삭제`,
+  "navigator.renamePage": (args) =>
+    `${String(args?.name ?? "")} 페이지 이름 변경`,
+  "navigator.rowSettings": (args) => `${String(args?.name ?? "")} 설정`,
+  "navigator.slotTitle": (args) => `슬롯: ${String(args?.name ?? "")}`,
+  "navigator.slotLabel": (args) => `슬롯 ${String(args?.name ?? "")}`,
+  "navigator.conflict": (args) =>
+    `고정 항목과 키가 같은 행이 있습니다. 중복 키: ${String(args?.keys ?? "")}`,
+  "impact.edit": (args) =>
+    `${String(args?.name ?? "")} 변경 시 영향을 받는 대상은`,
+  "impact.reset": (args) =>
+    `원본 ${String(args?.count ?? "")}개를 라이브러리 기본값으로 초기화할 때 영향을 받는 대상은`,
+  "impact.instances": (args) => `인스턴스 ${String(args?.count ?? "")}개`,
+  "impact.loss": (args) =>
+    `잠금 해제 후 추가한 위치에 채운 인스턴스 ${String(args?.instances ?? "")}개의 노드 ${String(args?.nodes ?? "")}개가 삭제됩니다.`,
+  "impact.duration": (args) => `집계 시간 ${String(args?.ms ?? "")} ms`,
+  "impact.more": (args) => `외 ${String(args?.count ?? "")}개`,
   "messages.itemCount": (args) => `${String(args?.count ?? 0)}개`,
+};
+
+const dataErrorMessages: LocaleMessages["strings"] = {
+  "dataError.secretOrigin": (args) =>
+    `비밀 값 ${args?.name}은 ${args?.origin || "(주소 없음)"}에 저장했습니다. 다른 주소에 사용하려면 인증 탭에서 다시 저장하세요.`,
+  "dataError.assetMissing": (args) => `자산 데이터가 없습니다: ${args?.ref}`,
+  "dataError.assetHash": (args) =>
+    `자산 해시가 일치하지 않습니다: ${args?.hash}`,
+  "dataError.assetStore": "IndexedDB 자산 저장소를 열 수 없습니다.",
+  "dataError.createFile": (args) => `파일을 만들 수 없습니다: ${args?.path}`,
+  "dataError.remoteEndpoint":
+    "브라우저에서 원격 엔드포인트를 직접 호출할 수 없습니다. 로컬 또는 사내 엔드포인트를 사용하세요.",
+  "dataError.humanOnly": (args) =>
+    `${args?.op}은 편집기에서만 실행할 수 있습니다. AI 에이전트는 이 동작을 제안할 수 없습니다.`,
+  "dataError.internalField": (args) => `${args?.field}은 내부 전용 필드입니다.`,
+  "dataError.collectionMissing": (args) =>
+    `테이블을 찾을 수 없습니다: ${String(args?.id ?? "")}`,
+  "dataError.fieldMissing": (args) =>
+    `필드를 찾을 수 없습니다: ${String(args?.id ?? "")}`,
+  "dataError.rowBounds": (args) =>
+    `행 번호 ${String(args?.index ?? "")}이 범위를 벗어났습니다(총 ${String(args?.count ?? "")}행).`,
+  "dataError.variableDuplicate": (args) =>
+    `변수 이름 ${String(args?.name ?? "")}은 이미 사용 중입니다(${String(args?.id ?? "")}).`,
+  "dataError.variableConflict": (args) =>
+    `페이지 또는 요소 변수에서 이미 ${String(args?.name ?? "")} 이름을 사용하고 있습니다.`,
+  "dataError.variableId": "삭제할 변수를 선택하세요.",
+  "dataError.variableMissing": (args) =>
+    `변수를 찾을 수 없습니다: ${String(args?.id ?? "")}`,
+  "dataError.variableName": "변수 이름을 입력하세요.",
+  "dataError.projectMissing": "프로젝트 ID가 없습니다.",
+  "dataError.endpointDuplicate": (args) =>
+    `엔드포인트 이름 ${String(args?.name ?? "")}은 이미 사용 중입니다(${String(args?.id ?? "")}).`,
+  "dataError.endpointName": "엔드포인트 이름을 입력하세요.",
+  "dataError.endpointMissing": (args) =>
+    `API 엔드포인트를 찾을 수 없습니다: ${String(args?.id ?? "")}`,
+  "dataError.collectionDuplicate": (args) =>
+    `테이블 ID가 중복됩니다: ${String(args?.id ?? "")}`,
+  "dataError.fieldDuplicate": (args) =>
+    `필드 키가 중복됩니다: ${String(args?.key ?? "")}`,
+  "dataError.fieldName": "필드 키를 입력하세요.",
+  "dataError.bindingScope": "요소 바인딩은 문서에 적용해야 합니다.",
+  "dataError.unknown": "알 수 없는 데이터 작업입니다.",
+  "dataError.noProject": "먼저 프로젝트를 여세요.",
+  "dataError.bindingRestore": "문서 기록에서 요소 바인딩을 복원하세요.",
+  "dataError.elementMissing": (args) =>
+    `요소를 찾을 수 없습니다: ${String(args?.id ?? "")}`,
+  "dataError.bindingChanged": (args) =>
+    `요소 ${String(args?.id ?? "")}의 바인딩이 변경되었습니다.`,
+  "dataError.createdTable": "생성한 테이블을 찾을 수 없습니다.",
+  "dataError.endpointTaken": (args) =>
+    `엔드포인트 이름 ${String(args?.name ?? "")}은 이미 사용 중입니다.`,
+  "dataError.unresolved": (args) =>
+    `${String(args?.value ?? "")} 값을 확인할 수 없습니다. 경로 매개변수는 미리보기에서 사용할 수 있습니다.`,
+  "dataError.secretRequest":
+    "요청에 실패했습니다. 비밀 값을 보호하기 위해 세부 정보는 표시하지 않습니다.",
+  "dataError.responseJson": "응답 본문이 JSON이 아닙니다.",
+  "dataError.projectVariables":
+    "여기에서는 프로젝트 변수만 지원합니다. 페이지 및 요소의 상태 변수는 상태 섹션에서 편집하세요.",
+  "dataError.createdVariable": "생성한 변수를 찾을 수 없습니다.",
+};
+
+const dashboardMessages: LocaleMessages["strings"] = {
+  "dashboard.edited": "마지막 편집",
+  "dashboard.created": "생성일",
+  "dashboard.name": "이름",
+  "dashboard.justNow": "방금",
+  "dashboard.newHint": "빈 페이지로 시작합니다",
+  "dashboard.projectName": "프로젝트 이름",
+  "dashboard.untitled": "제목 없음",
+  "dashboard.create": "생성",
+  "dashboard.search": "프로젝트 검색",
+  "dashboard.theme": "빌더 테마",
+  "dashboard.light": "라이트 테마",
+  "dashboard.dark": "다크 테마",
+  "dashboard.auto": "시스템 테마 사용",
+  "dashboard.scope": "프로젝트 범위",
+  "dashboard.recents": "최근 프로젝트",
+  "dashboard.all": "모든 프로젝트",
+  "dashboard.sortProjects": "프로젝트 정렬",
+  "dashboard.sort": "정렬",
+  "dashboard.view": "보기",
+  "dashboard.grid": "그리드 보기",
+  "dashboard.list": "목록 보기",
+  "dashboard.empty": "아직 프로젝트가 없습니다",
+  "dashboard.emptyHint": "첫 프로젝트를 만들어 시작하세요",
+  "dashboard.noResults": "조건에 맞는 프로젝트가 없습니다",
+  "dashboard.noRecent": "최근 30일 동안 편집한 프로젝트가 없습니다",
+  "dashboard.subtitle": "나만의 디자인을 구현하는 최신 플랫폼.",
+  "dashboard.start": "앱 시작",
+  "dashboard.actions": (args) => `${String(args?.name ?? "")} 프로젝트 작업`,
+  "dashboard.noMatch": (args) =>
+    `이 범위에서 “${String(args?.query ?? "")}” 검색 결과가 없습니다`,
+  "dashboard.count": (args) => `프로젝트 ${Number(args?.count ?? 0)}개`,
+  "dashboard.recentCount": (args) =>
+    `최근 30일 동안 편집한 프로젝트 ${Number(args?.count ?? 0)}개`,
+  "dashboard.minutesAgo": (args) => `${Number(args?.count ?? 0)}분 전`,
+  "dashboard.hoursAgo": (args) => `${Number(args?.count ?? 0)}시간 전`,
+  "dashboard.daysAgo": (args) => `${Number(args?.count ?? 0)}일 전`,
 };
 
 const messages: LocaleMessages = {
@@ -5371,6 +5675,8 @@ const messages: LocaleMessages = {
     ...flattenTranslationCatalog(catalog),
     ...semanticLabels,
     ...formattedMessages,
+    ...dataErrorMessages,
+    ...dashboardMessages,
   },
 };
 

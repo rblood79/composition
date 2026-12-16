@@ -2,6 +2,7 @@ import type {
   DataField,
   DataTable,
 } from "../../../../types/builder/data.types";
+import { resolveFieldByKey } from "../../../../../../../packages/shared/src/collections/resolveBoundCollection";
 import type { ImportPlan } from "./importPlan";
 export type ImportSuggestionTarget = Pick<
   DataTable,
@@ -38,7 +39,7 @@ export function importSuggestions(
       for (const target of targets) {
         const key =
           target.schema.find((f) => f.id === target.keyField) ??
-          target.schema.find((f) => f.key === "id");
+          resolveFieldByKey(target.schema, "id");
         if (!key) continue;
         const rows = target.useMockData
           ? (target.mockData ?? [])

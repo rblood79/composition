@@ -10,9 +10,7 @@
  */
 
 import { definePreset, type DataTablePreset } from "../types";
-import { col, idCol } from "./column";
-
-const round2 = (value: number): number => Math.round(value * 100) / 100;
+import { col, idCol, round2 } from "./column";
 
 export const products: DataTablePreset = definePreset({
   id: "products",

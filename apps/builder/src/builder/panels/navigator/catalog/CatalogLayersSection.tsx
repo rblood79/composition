@@ -428,7 +428,7 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
           selectedId={selectedIds.length === 1 ? selectedIds[0] : undefined}
         >
           <TreeBase<CatalogLayerNode>
-            aria-label="Layers"
+            aria-label={t("navigator.layers")}
             items={items as CatalogLayerNode[]}
             getKey={layerKey}
             getTextValue={layerText}

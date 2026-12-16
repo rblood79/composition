@@ -20,7 +20,7 @@ import { Button } from "react-aria-components/Button";
 
 import { GridList, GridListItem } from "react-aria-components/GridList";
 
-import { translateKey, useOptionalI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
 
 import { iconEditProps, iconProps } from "../../../../utils/ui/uiConstants";
 
@@ -55,14 +55,7 @@ export function DataTableList({
   onEditingChange,
   onCreateClick,
 }: DataTableListProps) {
-  const i18n = useOptionalI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
-  /** 보간이 필요한 문구 — provider 밖(격리 렌더)이면 키를 그대로 돌려준다. */
-  const t = (
-    key: string,
-    params?: Record<string, string | number | boolean>,
-  ) => (i18n ? i18n.t(`datatable.${key}`, params) : key);
+  const { localize, t } = useDataTableI18n();
   // 개별 selector로 Map 직접 구독 (리렌더링 최적화)
   const dataTablesMap = useDataStore((state) => state.collections);
   const apiEndpointsMap = useDataStore((state) => state.apiEndpoints);

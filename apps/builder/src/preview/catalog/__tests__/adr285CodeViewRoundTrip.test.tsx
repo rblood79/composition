@@ -657,7 +657,6 @@ describe("ADR-285 G3 — panel action == its code pasted", () => {
       (t) =>
         t.workspace.execute(
           catalogSortFollowCommand(
-            t.graph(),
             { tableId: list(t), followerIds: [] },
             t.workspace.newId,
           ).command,
@@ -713,9 +712,7 @@ describe("ADR-285 G3 — panel action == its code pasted", () => {
       },
       (t) => {
         const id = conditions(viewOf(t, list(t))?.where)[0]!.id;
-        t.workspace.execute(
-          catalogOrFilterCondition(t.graph(), list(t), id, "or-probe"),
-        );
+        t.workspace.execute(catalogOrFilterCondition(list(t), id, "or-probe"));
       },
     );
     expect(result).toEqual({ applied: true, reasons: [] });
@@ -1108,7 +1105,6 @@ describe("ADR-285 G3 — snippets: a snippet's code is its panel action's docume
       (h, list) =>
         h.workspace.execute(
           catalogSortFollowCommand(
-            h.graph(),
             { tableId: list, followerIds: [] },
             h.workspace.newId,
           ).command,

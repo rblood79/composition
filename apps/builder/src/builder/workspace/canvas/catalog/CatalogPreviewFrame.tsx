@@ -94,6 +94,7 @@ export function CatalogPreviewFrame({
 }: {
   workspace: CatalogWorkspace;
 }) {
+  const i18n = useOptionalI18n();
   const frameRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const origin = window.location.origin;
@@ -207,7 +208,7 @@ export function CatalogPreviewFrame({
         ref={frameRef}
         id="previewFrame"
         src="/preview.html?catalog=1&compare=1"
-        title="composition Preview"
+        title={i18n?.t("editor.previewTitle") ?? "composition Preview"}
       />
     </div>
   );
@@ -267,7 +268,9 @@ export function CatalogCompareLayout({
         </span>
       </div>
       <div className="workspace-compare-panel workspace-compare-panel--right">
-        <div className="workspace-compare-label">Canvas</div>
+        <div className="workspace-compare-label">
+          {i18n?.t("commandPalette.categoryCanvas") ?? "Canvas"}
+        </div>
         <div className="workspace-compare-content">{canvas}</div>
       </div>
     </div>

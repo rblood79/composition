@@ -42,15 +42,14 @@ import {
   type DesignSystemCommandArgs,
 } from "../../builder/config/designSystemCommandMeta";
 import { useDataStore } from "../../builder/stores/data";
-import {
-  useAgentCommandLogStore,
-  type AgentCommandLogEntry,
-  type AgentCommandStatus,
-  type AgentHost,
+import { recordAgentCommand } from "./recordAgentCommand";
+import type {
+  AgentCommandLogEntry,
+  AgentCommandStatus,
+  AgentHost,
 } from "../../builder/stores/agentCommandLog";
 import type { ToolTranslate } from "../../types/integrations/ai.types";
-import { getLocaleMessages } from "../../i18n/loadMessages";
-import { getStoredLocale } from "../../i18n/locales";
+import { translateStored } from "../../i18n/loadMessages";
 import { AGENT_VIEW_COMMANDS } from "./agentViewCommands";
 import { getAgentCommandHost } from "./agentCommandHost";
 import { buildAgentReadModel } from "./agentReadModel";
@@ -172,17 +171,6 @@ export function buildDataAgentReadModel(): DataAgentReadModel {
   };
 }
 
-/** React 밖 translate — 저장된 locale 의 평탄 카탈로그 (함수 메시지는 params 적용). */
-function catalogTranslate(): ToolTranslate {
-  // The stored locale is the loaded one (main.tsx loads it before the app renders).
-  const catalog = getLocaleMessages(getStoredLocale())?.strings ?? {};
-  return (key, params) => {
-    const message = catalog[key];
-    if (message === undefined) return key;
-    return typeof message === "function" ? message(params ?? {}) : message;
-  };
-}
-
 function isShortcutId(id: string): id is ShortcutId {
   return Object.prototype.hasOwnProperty.call(SHORTCUT_DEFINITIONS, id);
 }
@@ -212,14 +200,6 @@ function canonicalAgentCommandId(id: string): string {
 const now = () =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
 
-function record(
-  entry: Omit<AgentCommandLogEntry, "seq" | "ts">,
-): AgentCommandLogEntry {
-  return useAgentCommandLogStore
-    .getState()
-    .append({ ...entry, ts: Date.now() });
-}
-
 export async function executeAgentCommand(
   id: string,
   args: unknown,
@@ -232,7 +212,7 @@ export async function executeAgentCommand(
     mutation: AgentCommandLogEntry["mutation"],
   ): AgentExecutionResult => {
     const durationMs = now() - started;
-    record({
+    recordAgentCommand({
       host: ctx.host,
       id,
       args,
@@ -329,7 +309,7 @@ export async function executeAgentCommand(
   const durationMs = now() - started;
   const undoable = meta.undo === "history";
   const historyIndex = undoable && planned ? host!.historyIndex() : undefined;
-  record({
+  recordAgentCommand({
     host: ctx.host,
     id: canonicalId,
     args,
@@ -392,7 +372,7 @@ async function executeDataAgentCommand(
     outcome = await adapter(args, {
       read,
       host: ctx.host,
-      t: ctx.t ?? catalogTranslate(),
+      t: ctx.t ?? translateStored,
     });
   } catch (error) {
     return finishDenied(
@@ -419,7 +399,7 @@ async function executeDataAgentCommand(
   const undoable = meta.undo === "history";
   const historyIndex = outcome.historyIndex;
   if (meta.provenance === "executor") {
-    record({
+    recordAgentCommand({
       host: ctx.host,
       id,
       args,
@@ -487,7 +467,7 @@ async function executeDesignSystemAgentCommand(
     return finishDenied(outcome.status, outcome.reason, meta.mutation);
   const durationMs = now() - started;
   const undoable = meta.undo === "history";
-  record({
+  recordAgentCommand({
     host: ctx.host,
     id,
     args,

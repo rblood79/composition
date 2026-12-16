@@ -53,7 +53,10 @@ export function LoadingSpinner({
     <div className={`inspector loading ${className}`.trim()}>
       <div className="loading-state">
         {icon || (
-          <div className={`spinner spinner-${size}`} aria-label="Loading">
+          <div
+            className={`spinner spinner-${size}`}
+            aria-label={t("common.loading")}
+          >
             <svg
               className="spinner-svg"
               viewBox="0 0 50 50"

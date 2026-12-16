@@ -197,13 +197,21 @@ export const CatalogPageSection = memo(function CatalogPageSection({
             value={page.route}
             onChange={changeRoute}
             placeholder={isHome ? "/" : catalogGeneratedRoute(pages, pageId)}
-            description="URL path of this page"
+            description={translateKey(
+              t,
+              "editor.urlPathOfThisPage",
+              "URL path of this page",
+            )}
             disabled={routeFixed}
           />
           {!isHome && (
             <div className="fieldset-actions actions-slug">
               <SwatchIconButton
-                aria-label="Generate from title"
+                aria-label={translateKey(
+                  t,
+                  "editor.generateFromTitle",
+                  "Generate from title",
+                )}
                 onPress={() =>
                   changeRoute(catalogGeneratedRoute(pages, pageId))
                 }

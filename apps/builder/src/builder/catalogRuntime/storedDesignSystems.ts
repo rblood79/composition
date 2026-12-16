@@ -4,6 +4,7 @@
  * token value changed, and a pasted / imported JSON read into a definition. The host runs the
  * commands; the validator (`validateDesignSystem`, in the command) judges the result.
  */
+import { jsonClone } from "../utils/jsonClone";
 import {
   DESIGN_SYSTEM_ID_PATTERN,
   RESERVED_DESIGN_SYSTEM_IDS,
@@ -27,8 +28,6 @@ export type DesignSystemTokenGroup =
 export type DesignSystemTokenPath =
   | { readonly group: DesignSystemTokenGroup; readonly key: string }
   | { readonly group: "typography"; readonly key: "base" | "ratio" };
-
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /** `base`, `base-2`, `base-3` … — a set id the project does not have and no built-in set has. */
 export function uniqueDesignSystemId(
@@ -59,7 +58,7 @@ export function copiedDefinition(
   takenIds: ReadonlySet<string>,
   name?: string,
 ): DesignSystemDefinition {
-  const copy = clone(source);
+  const copy = jsonClone(source);
   const label = name ?? `${source.name} copy`;
   return {
     ...copy,

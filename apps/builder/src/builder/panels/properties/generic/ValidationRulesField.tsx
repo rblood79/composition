@@ -1,3 +1,4 @@
+import { newId, valueFromText, valueText } from "../conditionInput";
 import { useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { useI18n } from "@/i18n";
@@ -115,43 +116,6 @@ const withConditions = (
           items: conditions,
         } satisfies ViewConditionGroup),
 });
-
-const newId = (prefix: string) =>
-  `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-
-/** A typed value as the comparison takes it (a number field's number · a list's items). */
-function valueFromText(
-  text: string,
-  kind: ReturnType<typeof viewFieldKind>,
-  op: ViewComparison,
-): ViewCondition["value"] {
-  if (
-    op === "oneOf" ||
-    op === "between" ||
-    op === "containsAny" ||
-    op === "containsAll"
-  ) {
-    const cells = text
-      .split(",")
-      .map((cell) => cell.trim())
-      .filter(Boolean);
-    return kind === "number" &&
-      cells.every((cell) => Number.isFinite(Number(cell)))
-      ? cells.map(Number)
-      : cells;
-  }
-  if (kind === "number" && text.trim() !== "" && Number.isFinite(Number(text)))
-    return Number(text);
-  if (kind === "boolean") return text === "true";
-  return text;
-}
-
-const valueText = (value: ViewCondition["value"]) =>
-  value === undefined
-    ? ""
-    : Array.isArray(value)
-      ? value.join(", ")
-      : String(value);
 
 export function ValidationRulesField({
   label,

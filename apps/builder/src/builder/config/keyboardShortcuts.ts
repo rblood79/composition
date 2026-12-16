@@ -7,10 +7,7 @@
  * @since Phase 2 구현 (2025-12-28)
  */
 
-import type {
-  ShortcutDefinition,
-  ShortcutDefinitions,
-} from "../types/keyboard";
+import type { ShortcutDefinitions } from "../types/keyboard";
 
 // ============================================
 // Priority Constants

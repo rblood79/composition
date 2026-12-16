@@ -1,3 +1,4 @@
+import { capitalize as capital } from "../../utils/capitalize";
 /**
  * ADR-285 Decision 7 — the code view's editor: CodeMirror 6 (lazy — the 「코드」 panel's chunk, no
  * worker; the panel shows the code in it directly). Its edit operations are the identity evidence (Decision 3): every transaction's
@@ -140,8 +141,6 @@ function codeEditorChanges(set: ChangeSet): CodeViewChange[] {
   );
   return out;
 }
-
-const capital = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
 /**
  * The lines that differ between two texts as edit operations (an LCS of lines): unchanged lines

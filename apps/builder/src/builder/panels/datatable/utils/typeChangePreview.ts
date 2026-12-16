@@ -22,7 +22,7 @@ export function previewTypeChange(
   field: DataField,
   newType: DataFieldType,
   rows: readonly Record<string, unknown>[],
-  fieldKey: string,
+  fieldKey = field.key,
 ): TypeChangePreview {
   const invalidRowIndexes: number[] = [];
   rows.forEach((row, index) => {

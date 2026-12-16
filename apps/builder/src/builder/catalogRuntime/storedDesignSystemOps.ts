@@ -22,7 +22,7 @@ import type {
   DesignSystemEntry,
   EntryId,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import { runCatalogCommand } from "./commandRunner";
+import { runCatalogChange } from "./commandRunner";
 import {
   prepareCandidateDesignSystem,
   syncStoredDesignSystems,
@@ -77,10 +77,7 @@ export function createStoredDesignSystemOps(
   workspace: CatalogWorkspace,
 ): StoredDesignSystemOps {
   const graph = () => workspace.runtime.graph;
-  const run = (command: CatalogCommand): boolean => {
-    const before = graph().revision;
-    return runCatalogCommand(workspace, command) && graph().revision !== before;
-  };
+  const run = (command: CatalogCommand) => runCatalogChange(workspace, command);
   let queue: Promise<unknown> = Promise.resolve();
   const queued = <T>(job: () => Promise<T>): Promise<T> => {
     const next = queue.then(job, job);

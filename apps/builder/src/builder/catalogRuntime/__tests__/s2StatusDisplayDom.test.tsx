@@ -8,10 +8,7 @@ import {
   setNodeAttribute,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
-import {
-  buildCodeCatalogLibrary,
-  catalogTypeDefinitionId,
-} from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
   EntryId,
   NodeEntry,

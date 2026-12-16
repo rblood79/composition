@@ -1,3 +1,5 @@
+import { isNonEmptyString, isRecord } from "../utils/valueGuards";
+import { clamp } from "./panelWorkspaceValues";
 import type { PanelId } from "../panels/core/types";
 import {
   PANEL_WORKSPACE_GAP,
@@ -48,18 +50,6 @@ const RAIL_SIDES: readonly PanelWorkspaceRailSide[] = [
   "right",
   "bottom",
 ];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0;
-}
-
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.max(minimum, Math.min(value, maximum));
-}
 
 function rawFloatingFocusOrder(input: unknown): string[] {
   if (!isRecord(input) || !Array.isArray(input.floatingFocusOrder)) return [];

@@ -15,6 +15,7 @@
  * precondition 은 handler 의 앞단 조건을 그대로 옮긴 것 — 구조 변경 판정 `canOperate` (ADR-236
  * Phase 3, `canvasActions` 관문과 같은 함수) · 최소 선택 수 · 등록 hook 의 단일 선택 판정.
  */
+import { OK, fail } from "./commandPreconditions";
 import type { ShortcutId } from "./keyboardShortcuts";
 import type { ShortcutDefinition } from "../types/keyboard";
 
@@ -64,9 +65,6 @@ export interface CommandMeta {
   precondition?(s: AgentReadModel): PreconditionResult;
   args?: JsonSchema;
 }
-
-const OK: PreconditionResult = { ok: true };
-const fail = (reason: string): PreconditionResult => ({ ok: false, reason });
 
 // ---------- meta 조각 ----------
 

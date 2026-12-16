@@ -114,16 +114,3 @@ export const useUiStore = create<UiState>()(
 // ============================================
 
 export const useThemeMode = () => useUiStore((state) => state.themeMode);
-export const useUiScale = () => useUiStore((state) => state.uiScale);
-
-// ============================================
-// Non-React Access (for effects, services)
-// ============================================
-
-export const getUiState = (): Pick<UiState, "themeMode" | "uiScale"> => {
-  const state = useUiStore.getState();
-  return {
-    themeMode: state.themeMode,
-    uiScale: state.uiScale,
-  };
-};

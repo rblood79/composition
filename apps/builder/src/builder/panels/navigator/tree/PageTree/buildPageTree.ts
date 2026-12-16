@@ -8,6 +8,7 @@ import type { PageTreeNode, PageTreePage } from "./types";
 export function buildPageTree<P extends PageTreePage>(
   pages: readonly P[],
   homePageId: string | null,
+  untitled: string,
 ): {
   treeNodes: PageTreeNode<P>[];
   nodeMap: Map<string, PageTreeNode<P>>;
@@ -39,7 +40,7 @@ export function buildPageTree<P extends PageTreePage>(
 
       const node: PageTreeNode<P> = {
         id: page.id,
-        name: page.title || "Untitled",
+        name: page.title || untitled,
         slug: page.slug ?? null,
         parentId: page.parent_id ?? null,
         depth,

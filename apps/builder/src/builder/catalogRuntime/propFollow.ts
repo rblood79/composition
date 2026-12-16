@@ -1,3 +1,4 @@
+import { variableIdOf } from "../utils/variableValues";
 /**
  * ADR-284 Phase 6 — 「변수로 정하기」: a prop of the selected node that reads a variable instead of a
  * fixed value (the acceptance set's ios-list — `selectionMode={selectionMode}`,
@@ -77,24 +78,21 @@ export function catalogPropFollowVariables(
  * a choice prop's values (the last three hold the variable — `PropVar`).
  */
 export type CatalogPropFollowType =
-  | "boolean"
-  | "string"
-  | "keys"
-  | "number"
-  | "choice";
+  "boolean" | "string" | "keys" | "number" | "choice";
 const KEY_LIST = /Keys$/;
 
 /** ADR-287 Decision 6 — a binding `accepts` kind (D2) as a follow kind (none: not followed). */
-const FOLLOW_KIND: Partial<Record<InspectorFieldKind, CatalogPropFollowType>> = {
-  boolean: "boolean",
-  string: "string",
-  icon: "string",
-  number: "number",
-  enum: "choice",
-  variant: "choice",
-  size: "choice",
-  fillStyle: "choice",
-};
+const FOLLOW_KIND: Partial<Record<InspectorFieldKind, CatalogPropFollowType>> =
+  {
+    boolean: "boolean",
+    string: "string",
+    icon: "string",
+    number: "number",
+    enum: "choice",
+    variant: "choice",
+    size: "choice",
+    fillStyle: "choice",
+  };
 
 /**
  * The props a follow may take: the node's accepted boolean, text and key list props (its
@@ -145,13 +143,15 @@ export function catalogPropFollowMoved(
   const boolean = type === "boolean";
   if (boolean === (follow.kind === "when")) return { ...follow, prop };
   return boolean
-    ? { prop, kind: "when", variableId: follow.variableId, path: "", op: "exists" }
+    ? {
+        prop,
+        kind: "when",
+        variableId: follow.variableId,
+        path: "",
+        op: "exists",
+      }
     : { prop, kind: "variable", variableId: follow.variableId };
 }
-
-/** The variable id of a `!var.<id>[.path]` reference. */
-const variableIdOf = (ref: string) =>
-  ref.slice("!var.".length).split(".")[0] ?? "";
 
 /** The node's props that follow a variable, as stored. */
 export function catalogPropFollows(

@@ -1,3 +1,4 @@
+import { translateStored } from "../../../i18n/loadMessages";
 /**
  * LLM Provider 인터페이스 (ADR-134 Phase 1, D1).
  *
@@ -32,12 +33,7 @@ export type LLMProviderId = "anthropic" | "openai-compatible";
  * 단계가 없어 어댑터가 보내지 않는다.
  */
 export type ReasoningEffort =
-  | "none"
-  | "low"
-  | "medium"
-  | "high"
-  | "xhigh"
-  | "max";
+  "none" | "low" | "medium" | "high" | "xhigh" | "max";
 
 /** 도구 정의 — JSON Schema 그대로. MCP tool schema 와 같은 형태 (ADR-134 D11). */
 export interface LLMToolDefinition {
@@ -205,7 +201,9 @@ export function isLocalEndpoint(baseUrl: string): boolean {
   const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (!ipv4) return false;
   const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-  return a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
+  return (
+    a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)
+  );
 }
 
 /**
@@ -222,8 +220,7 @@ export function assertBrowserCallAllowed(
   if (isLocalEndpoint(config.baseUrl)) return;
   if (config.allowRemoteDirect && import.meta.env.DEV) return;
   throw new LLMProviderError(
-    `${REMOTE_DIRECT_BLOCKED}: ${config.baseUrl} 는 원격 endpoint 라 브라우저에서 직접 부를 수 없습니다 (HC13). ` +
-      `로컬/사내 endpoint 를 쓰거나 프록시 경로를 기다려 주세요.`,
+    `${REMOTE_DIRECT_BLOCKED}: ${translateStored("dataError.remoteEndpoint")}`,
     undefined,
     providerId,
   );

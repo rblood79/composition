@@ -262,7 +262,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
         ],
         ctx(),
       ),
-    ).toThrow(/이름/);
+    ).toThrow(/endpoint name getUsers is already in use/);
     expect(() =>
       reduceDataOps(
         new Map(),

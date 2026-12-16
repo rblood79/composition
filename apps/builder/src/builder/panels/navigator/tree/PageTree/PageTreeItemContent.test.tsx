@@ -1,11 +1,20 @@
 // @vitest-environment jsdom
 
-import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { I18nProvider } from "../../../../../i18n";
+import {
+  cleanup,
+  fireEvent,
+  render as mount,
+  screen,
+} from "@testing-library/react";
 import type { Page } from "../../../../../types/builder/unified.types";
 import { PageTreeItemContent } from "./PageTreeItemContent";
 import type { PageTreeNode } from "./types";
+
+function render(element: React.ReactElement) {
+  return mount(element, { wrapper: I18nProvider });
+}
 
 function makePage(): Page {
   return {
@@ -38,6 +47,32 @@ function makeNode(page = makePage()): PageTreeNode {
 describe("PageTreeItemContent", () => {
   afterEach(() => {
     cleanup();
+  });
+
+  it("한국어 접근성 이름에서도 사용자가 작성한 페이지 이름을 유지한다", () => {
+    mount(
+      <I18nProvider initialLocale="ko-KR">
+        <PageTreeItemContent
+          node={{ ...makeNode(), isRoot: false, hasChildren: true }}
+          state={{
+            isSelected: false,
+            isExpanded: false,
+            isDisabled: false,
+            isFocusVisible: false,
+          }}
+          onDelete={vi.fn()}
+          onSettings={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+    for (const name of [
+      "Home 펼치기",
+      "Home 드래그",
+      "Home 설정",
+      "Home 삭제",
+    ]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
   });
 
   it("텍스트 앞의 page 아이콘과 depth guide를 유지한다", () => {

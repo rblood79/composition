@@ -12,6 +12,7 @@
  * 3. `props.items` — 정적 items 행의 첫 record 키
  */
 
+import { isRecord } from "../../../utils/valueGuards";
 import { FIELD_ID_PATH_JOIN } from "@composition/rendering";
 import { resolveBoundCollection } from "@composition/shared";
 import {
@@ -34,10 +35,6 @@ export const TEMPLATE_TEXT_KEYS: ReadonlySet<string> = new Set([
   "text",
   "description",
 ]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
 
 function recordKeys(value: unknown): string[] | null {
   if (!isRecord(value)) return null;

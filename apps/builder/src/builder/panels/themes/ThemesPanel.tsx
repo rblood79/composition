@@ -33,7 +33,7 @@ import { ThemePaletteSuggestions } from "./ThemePaletteSuggestions";
 import { ThemeListSection } from "./ThemeListSection";
 import { ThemeDesignSystemsSection } from "./ThemeDesignSystemsSection";
 import { ThemeTokensSection } from "./ThemeTokensSection";
-import { useI18n } from "../../../i18n";
+import { useI18n, useSemanticLabel } from "../../../i18n";
 import { adaptiveAccentHex } from "../../../../../../packages/shared/src/catalog/runtime/accentPresets";
 import { useThemesHost } from "./themesHost";
 import { FontFamilyPicker } from "../fonts/FontFamilyPicker";
@@ -295,6 +295,7 @@ const LINE_HEIGHT_OPTIONS = [
 // ============================================================================
 
 function ThemesContent() {
+  const textLabel = useSemanticLabel();
   const { t } = useI18n();
   const host = useThemesHost();
   const preset = host.useActivePreset();
@@ -479,7 +480,7 @@ function ThemesContent() {
               (2026-11-10 사용자 지적: 처음엔 격자 11번째 칸이었다) */}
           <div className="fieldset-row theme-accent-row" data-wide="true">
             <fieldset className="properties-aria">
-              <legend className="fieldset-legend">Accent</legend>
+              <legend className="fieldset-legend">{textLabel("Accent")}</legend>
               <div className="tint-grid">
                 {TINT_ORDER.map((tint) => (
                   <TintSwatch
@@ -507,7 +508,7 @@ function ThemesContent() {
           </div>
 
           <fieldset className="properties-aria">
-            <legend className="fieldset-legend">Tone</legend>
+            <legend className="fieldset-legend">{textLabel("Tone")}</legend>
             <div className="tint-grid">
               {NEUTRAL_PRESETS.map((preset) => (
                 <NeutralSwatch

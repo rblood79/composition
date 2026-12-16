@@ -3,7 +3,6 @@
  * 라이선스 활성화 화면 — 서버 루트 `license` 자동 읽기 + 코드 입력 → 로컬 인증 기록 + /dashboard.
  * 토큰은 발급기 fixture (실제 ES256 서명) 를 쓴다.
  */
-import React from "react";
 import {
   cleanup,
   fireEvent,
@@ -79,8 +78,17 @@ describe("Signin (라이선스 활성화)", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "123" } });
     const cells = document.querySelectorAll(".auth-code-cell");
     expect(cells.length).toBe(6);
-    expect(Array.from(cells, (c) => c.textContent)).toEqual(["1", "2", "3", "", "", ""]);
-    expect(document.querySelectorAll(".auth-code-cell[data-filled]").length).toBe(3);
+    expect(Array.from(cells, (c) => c.textContent)).toEqual([
+      "1",
+      "2",
+      "3",
+      "",
+      "",
+      "",
+    ]);
+    expect(
+      document.querySelectorAll(".auth-code-cell[data-filled]").length,
+    ).toBe(3);
     expect(screen.getAllByRole("textbox").length).toBe(1);
   });
 

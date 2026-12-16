@@ -17,7 +17,7 @@ const rows = [
 
 describe("previewTypeChange", () => {
   it("새 타입으로 강제 실패하는 행 (빈 값 제외) 을 센다", () => {
-    const p = previewTypeChange(field, "number", rows, "age");
+    const p = previewTypeChange(field, "number", rows);
     expect(p.total).toBe(5);
     expect(p.invalidRowIndexes).toEqual([1, 4]); // "not a number", "NaN" (빈 값은 성공 null)
     expect(p.invalidCount).toBe(2);
@@ -95,11 +95,40 @@ describe("typeChangeToOps", () => {
       fieldKey: "age",
     });
     expect(ops).toEqual([
-      { op: "update_field", collectionId: "c1", fieldId: "f-age", patch: { type: "number" } },
-      { op: "set_cell", collectionId: "c1", rowIndex: 0, fieldId: "f-age", value: 30 },
-      { op: "set_cell", collectionId: "c1", rowIndex: 3, fieldId: "f-age", value: 42 },
-      { op: "set_cell", collectionId: "c1", rowIndex: 1, fieldId: "f-age", value: null },
-      { op: "set_cell", collectionId: "c1", rowIndex: 4, fieldId: "f-age", value: null },
+      {
+        op: "update_field",
+        collectionId: "c1",
+        fieldId: "f-age",
+        patch: { type: "number" },
+      },
+      {
+        op: "set_cell",
+        collectionId: "c1",
+        rowIndex: 0,
+        fieldId: "f-age",
+        value: 30,
+      },
+      {
+        op: "set_cell",
+        collectionId: "c1",
+        rowIndex: 3,
+        fieldId: "f-age",
+        value: 42,
+      },
+      {
+        op: "set_cell",
+        collectionId: "c1",
+        rowIndex: 1,
+        fieldId: "f-age",
+        value: null,
+      },
+      {
+        op: "set_cell",
+        collectionId: "c1",
+        rowIndex: 4,
+        fieldId: "f-age",
+        value: null,
+      },
     ]);
   });
 

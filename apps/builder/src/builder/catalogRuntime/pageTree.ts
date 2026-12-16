@@ -84,31 +84,41 @@ export function catalogPageDropCommand(
   const byId = new Map(pages.map((page) => [page.id as string, page]));
   const target = byId.get(targetId);
   if (!target || draggedIds.some((id) => !byId.has(id))) return undefined;
-  const parentOf = (id: string) => byId.get(id)?.parentId;
-  const within = (id: string, ancestor: string) => {
-    for (let at: string | undefined = id; at; at = parentOf(at))
-      if (at === ancestor) return true;
+  const dragged = new Set(draggedIds);
+  const moving: PageEntry[] = [];
+  const block: PageEntry[] = [];
+  const rest: PageEntry[] = [];
+  // Walk a page's ancestors once regardless of the number of dragged siblings.
+  const travels = (page: PageEntry) => {
+    for (let at = page.parentId; at; at = byId.get(at)?.parentId)
+      if (dragged.has(at)) return true;
     return false;
   };
-  const dragged = new Set(draggedIds);
-  const moving = pages.filter((page) => dragged.has(page.id));
-  // Descendants of a dragged page travel with it (they keep their parent).
-  const travelling = pages.filter(
-    (page) =>
-      !dragged.has(page.id) && draggedIds.some((id) => within(page.id, id)),
-  );
-  const moved = new Set([...moving, ...travelling].map((page) => page.id));
-  if (moved.has(target.id)) return undefined;
-  const rest = pages.filter((page) => !moved.has(page.id));
+  for (const page of pages) {
+    const direct = dragged.has(page.id);
+    if (direct) moving.push(page);
+    if (direct || travels(page)) {
+      if (page === target) return undefined;
+      block.push(page);
+    } else rest.push(page);
+  }
   const targetAt = rest.findIndex((page) => page.id === target.id);
   // Sibling order is the page order within a parent: before/after = next to the target; on = after
   // the target's last descendant (its children may sit anywhere after it in the order).
   let at = dropPosition === "before" ? targetAt : targetAt + 1;
   if (dropPosition === "on")
     rest.forEach((page, index) => {
-      if (within(page.id, target.id)) at = Math.max(at, index + 1);
+      for (
+        let parent = page.parentId;
+        parent;
+        parent = byId.get(parent)?.parentId
+      ) {
+        if (parent === target.id) {
+          at = Math.max(at, index + 1);
+          break;
+        }
+      }
     });
-  const block = pages.filter((page) => moved.has(page.id));
   const order = [...rest.slice(0, at), ...block, ...rest.slice(at)].map(
     (page) => page.id,
   );

@@ -18,6 +18,7 @@ import type { CSSProperties } from "react";
 
 import type { BreakpointName } from "@composition/shared";
 
+import { clampPercent } from "./normalizeThumbnailAreas";
 import { CANVAS_VIEWPORT } from "../../../../workspace/canvasBreakpoints";
 import type {
   LayoutPreset,
@@ -144,10 +145,6 @@ function toPercentEdges(sizes: readonly number[], total: number): number[] {
 function toTrackIndex(line: unknown): number | null {
   const parsed = Number.parseInt(String(line ?? ""), 10);
   return Number.isFinite(parsed) ? parsed - 1 : null;
-}
-
-function clampPercent(value: number): number {
-  return Math.min(100, Math.max(0, value));
 }
 
 function areaOf(

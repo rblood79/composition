@@ -1,4 +1,5 @@
-import React, { memo, useState } from "react";
+import { useI18n } from "../../../../../i18n";
+import { memo, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import {
   ChevronRight,
@@ -55,6 +56,7 @@ function PageTreeItemContentRow<P extends PageTreePage>({
   onReselect,
   onRename,
 }: PageTreeItemContentProps<P>) {
+  const { t } = useI18n();
   const { depth, hasChildren, isRoot, isSystemPage, page, name } = node;
   const { isSelected, isExpanded, isFocusVisible } = state;
   const isImmutablePage = isRoot || isSystemPage;
@@ -100,7 +102,10 @@ function PageTreeItemContentRow<P extends PageTreePage>({
           <Button
             slot="chevron"
             className="layer-expand-button"
-            aria-label={`${isExpanded ? "Collapse" : "Expand"} ${name}`}
+            aria-label={t(
+              isExpanded ? "navigator.collapseRow" : "navigator.expandRow",
+              { name },
+            )}
           >
             <ChevronRight
               color={ICON_EDIT_PROPS.color}
@@ -128,7 +133,7 @@ function PageTreeItemContentRow<P extends PageTreePage>({
       <div className="elementItemLabel">
         {isRenaming ? (
           <InlineRenameInput
-            label={`Rename page ${name}`}
+            label={t("navigator.renamePage", { name })}
             defaultValue={page.title}
             onDone={commitRename}
           />
@@ -143,7 +148,9 @@ function PageTreeItemContentRow<P extends PageTreePage>({
           className={`iconButton layer-drag-handle${
             isImmutablePage ? " layer-drag-handle--hidden" : ""
           }`}
-          aria-label={isImmutablePage ? undefined : `Drag ${name}`}
+          aria-label={
+            isImmutablePage ? undefined : t("navigator.dragRow", { name })
+          }
           aria-hidden={isImmutablePage}
           isDisabled={isImmutablePage}
         >
@@ -157,7 +164,7 @@ function PageTreeItemContentRow<P extends PageTreePage>({
         {!isSystemPage && (
           <Button
             className="iconButton"
-            aria-label={`Settings for ${name}`}
+            aria-label={t("navigator.rowSettings", { name })}
             onPress={() => onSettings?.(page)}
           >
             <Settings2
@@ -170,7 +177,7 @@ function PageTreeItemContentRow<P extends PageTreePage>({
         {!isImmutablePage && (
           <Button
             className="iconButton"
-            aria-label={`Delete ${name}`}
+            aria-label={t("navigator.deleteRow", { name })}
             onPress={() => onDelete(page)}
           >
             <DeleteIcon

@@ -581,10 +581,6 @@ describe("ADR-295 G4 (c) — 컴포넌트 값 = S2 computed", () => {
     };
     const height = (size: string, device: "desktop" | "touch") =>
       s2SizeTokens(S2_DEVICE[device].scale)[`height.${size}`]!;
-    const square = (size: string, device: "desktop" | "touch") =>
-      s2SizeTokens(S2_DEVICE[device].scale)[`field-button.${size}`]!;
-    // (The ComboBox box is the Input — the S2 `FieldGroup` 2px border since 3ca03f661.)
-    const BORDER = 2;
     const near = (actual: number, expected: number, at: string) =>
       expect(
         Math.abs(actual - expected),
@@ -726,8 +722,6 @@ describe("ADR-295 G4 (c) — 컴포넌트 값 = S2 computed", () => {
         return total + base * ratio;
       }, parsed.add);
     };
-    const fontOf = (block: Record<string, unknown>) =>
-      /^\{typography\.(text-[a-z0-9]+)\}$/.exec(block.fontSize as string)![1]!;
     for (const device of ["desktop", "touch"] as const) {
       const { scale, fontBase } = S2_DEVICE[device];
       const height = (size: string) => s2SizeTokens(scale)[`height.${size}`]!;
@@ -1136,7 +1130,7 @@ describe("ADR-295 G4 — 3c-3c ②b-2 ColorArea · StatusLight · Tag 간격", (
   });
 
   it("TagList 간격 = S2 Tag `margin` × 2 (크기 무관)", () => {
-    const margin = s2Value("TagGroup.tsx", /\n  margin: (\d+),/);
+    const margin = s2Value("TagGroup.tsx", /\n {2}margin: (\d+),/);
     expect(
       new Set(Object.values(rules.TagList!.sizes).map((b) => b.gap)),
     ).toEqual(new Set([margin * 2]));
@@ -1170,7 +1164,9 @@ describe("ADR-295 G4 — 3c-3c ②c Tab 높이 · TabList 간격 = S2 density", 
       rules.Tab!.structure!.composition!.containerVariants!.density!;
     // (S2 sizing numbers — the scaled length ref: desktop px, touch × 1.25 — D3 3단계 2026-12-05.)
     for (const [density, height] of Object.entries(s2))
-      expect(variants[density]?.styles?.height).toBe(`{length.size.unit*${height}/1}`);
+      expect(variants[density]?.styles?.height).toBe(
+        `{length.size.unit*${height}/1}`,
+      );
     for (const block of Object.values(rules.Tab!.sizes)) {
       expect(block.height).toBe(0);
       expect(block.paddingX).toBe(0);

@@ -364,7 +364,7 @@ export function FieldRollupSection({
               )}
               <div className="fieldset-row" data-wide>
                 <PropertySelect
-                  label="조회 기준일"
+                  label={dt("rollup.asOf")}
                   optionValueMode="literal"
                   translateOptions={false}
                   value={
@@ -375,8 +375,8 @@ export function FieldRollupSection({
                         : ""
                   }
                   options={[
-                    { value: "", label: "현재" },
-                    { value: "@date", label: "지정일" },
+                    { value: "", label: dt("rollup.now") },
+                    { value: "@date", label: dt("rollup.specificDate") },
                     ...(table?.schema ?? [])
                       .filter(
                         (f) =>
@@ -407,7 +407,7 @@ export function FieldRollupSection({
               {typeof rollup.asOf === "string" ? (
                 <div className="fieldset-row" data-wide>
                   <PropertyInput
-                    label="기준 날짜"
+                    label={dt("rollup.referenceDate")}
                     value={rollup.asOf}
                     onChange={(value) => {
                       if (
@@ -419,10 +419,7 @@ export function FieldRollupSection({
                   />
                 </div>
               ) : null}
-              <p className="datatable-field-hint">
-                관련 목록도 같은 기준 날짜로 설정하세요. 현재 기준 집계는
-                화면에서 선택한 날짜를 자동으로 따르지 않습니다.
-              </p>
+              <p className="datatable-field-hint">{dt("rollup.dateHint")}</p>
             </>
           ) : null}
           {periods.length ? (

@@ -1,3 +1,4 @@
+import { useOptionalI18n, useSemanticLabel } from "@/i18n";
 import { useEffect } from "react";
 import { PropertyInput } from "../../../components/property/PropertyInput";
 import { PropertySelect } from "../../../components/property/PropertySelect";
@@ -19,6 +20,8 @@ export function AvatarSizeField({
 }) {
   // The refusal belongs to the value and element it was typed on (the field stays mounted across a
   // selection of the same type).
+  const textLabel = useSemanticLabel();
+  const localeText = useOptionalI18n();
   const [invalid, setInvalid] = useSelectionState(false);
   useEffect(() => setInvalid(false), [value, setInvalid]);
   const current = String(value ?? 24);
@@ -39,7 +42,10 @@ export function AvatarSizeField({
       />
       {!isGroup && (
         <PropertyInput
-          label={`Custom ${label}`}
+          label={
+            localeText?.t("editor.customField", { value: textLabel(label) }) ??
+            `Custom ${label}`
+          }
           value={current}
           onChange={(text) => {
             const trimmed = text.trim();
@@ -56,7 +62,7 @@ export function AvatarSizeField({
           afterControl={
             invalid ? (
               <span role="alert">
-                Use a non-negative number or an lh value.
+                {textLabel("Use a non-negative number or an lh value.")}
               </span>
             ) : undefined
           }

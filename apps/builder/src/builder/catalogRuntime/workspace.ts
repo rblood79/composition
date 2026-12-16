@@ -400,21 +400,13 @@ export class CatalogWorkspace {
       this.colorMode = previousColorMode;
       previousTheme?.install();
       if (isComponentsView(this.definitionView))
-        setCatalogComponentsView(
-          this.runtime.graph,
-          this.definitionView,
-          previousColorMode,
-        );
+        setCatalogComponentsView(this.runtime.graph, this.definitionView);
       if (engineChanged) previousRoot.restoreLayout();
     });
     state.install();
     this.colorMode = state.colorMode;
     if (isComponentsView(this.definitionView))
-      setCatalogComponentsView(
-        this.runtime.graph,
-        this.definitionView,
-        this.colorMode,
-      );
+      setCatalogComponentsView(this.runtime.graph, this.definitionView);
     engineChanged = true;
     const root = this.createThemedRoot(previousRoot);
     this.currentRoot = root;
@@ -466,11 +458,7 @@ export class CatalogWorkspace {
   /** A new root after a theme change; the open Components page reads its colors again. */
   private rebuildThemed(): void {
     if (isComponentsView(this.definitionView))
-      setCatalogComponentsView(
-        this.runtime.graph,
-        this.definitionView,
-        this.colorMode,
-      );
+      setCatalogComponentsView(this.runtime.graph, this.definitionView);
     this.replaceRoot(this.currentRoot.breakpoint);
   }
   /** A new composition root over the same runtime (the layout engine starts empty). */
@@ -598,21 +586,15 @@ export class CatalogWorkspace {
       if (page === COMPONENTS_VIEW && pending.length) continue;
       const plan = catalogComponentPageStored(graph, page)
         ? (isProjectComponentsView(page)
-            ? catalogLocalPageSync(graph, this.colorMode)
-            : catalogLibraryPageSync(graph, this.colorMode))?.(
-            graph.commandReader,
-          )
-        : catalogComponentPageCreation(
-            graph,
-            page,
-            this.colorMode,
-          )(graph.commandReader);
+            ? catalogLocalPageSync(graph)
+            : catalogLibraryPageSync(graph))?.(graph.commandReader)
+        : catalogComponentPageCreation(graph, page)(graph.commandReader);
       if (plan) {
         setCatalogComponentsView(graph, undefined);
         this.runtime.load(plan.label, plan.ops);
       }
     }
-    setCatalogComponentsView(graph, view, this.colorMode);
+    setCatalogComponentsView(graph, view);
     this.readModel.viewEntriesChanged();
     this.replaceRoot(this.currentRoot.breakpoint);
     if (!pending.length) return;
@@ -1379,11 +1361,7 @@ export class CatalogWorkspace {
    */
   componentPageBaseline(target: EditTarget): OwnFields | undefined {
     if (target.kind !== "node") return undefined;
-    const entry = catalogComponentPageBaseline(
-      this.runtime.graph,
-      target.id,
-      this.colorMode,
-    );
+    const entry = catalogComponentPageBaseline(this.runtime.graph, target.id);
     return entry
       ? {
           props: entry.props,

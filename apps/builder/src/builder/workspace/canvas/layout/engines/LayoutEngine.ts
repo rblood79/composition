@@ -6,9 +6,6 @@
  * @since 2026-01-28 Phase 2 - 하이브리드 레이아웃 엔진
  */
 
-import type { CanvasLayoutNode } from "../layoutNode";
-import type { ComputedStyle } from "./cssResolver";
-
 /**
  * 계산된 레이아웃 결과
  */
@@ -45,26 +42,4 @@ export interface ComputedLayout {
     contentWidth: number;
     contentHeight: number;
   };
-}
-
-/**
- * 레이아웃 컨텍스트 (BFC, 마진 collapse 등)
- */
-interface LayoutContext {
-  /** Block Formatting Context ID */
-  bfcId: string;
-  /** 이전 형제의 하단 마진 (collapse 계산용) */
-  prevSiblingMarginBottom?: number;
-  /** 부모 요소의 마진 collapse 참여 여부 */
-  parentMarginCollapse?: boolean;
-  /** Viewport 너비 (vh/vw 계산용) */
-  viewportWidth?: number;
-  /** Viewport 높이 (vh/vw 계산용) */
-  viewportHeight?: number;
-  /** 부모 요소의 display 값 (CSS blockification 계산용) */
-  parentDisplay?: string;
-  /** 부모의 computed style (CSS 상속 해석용) */
-  parentComputedStyle?: ComputedStyle;
-  /** 요소의 자식 CanvasLayoutNode 배열을 반환하는 accessor (컨테이너 intrinsic size 계산용) */
-  getChildElements?: (elementId: string) => CanvasLayoutNode[];
 }

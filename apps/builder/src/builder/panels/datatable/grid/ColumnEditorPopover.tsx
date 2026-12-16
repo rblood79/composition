@@ -42,6 +42,7 @@ import { type DataOp } from "@composition/shared";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { Popover } from "react-aria-components/Popover";
+import { useDataTableI18n } from "../useDataTableI18n";
 import { useI18n } from "../../../../i18n";
 import type {
   DataField,
@@ -223,15 +224,6 @@ function useWrite() {
   );
 }
 
-function useDt(): Dt {
-  const { t } = useI18n();
-  return useCallback(
-    (key: string, params?: Record<string, string | number | boolean>) =>
-      t(`datatable.${key}`, params),
-    [t],
-  );
-}
-
 /**
  * A text column's kind (2026-10-29 — email · URL · image were types; now `string` + a format):
  * the Format select under the type, 「Text」 = none.
@@ -389,7 +381,7 @@ export function ColumnDeleteDialog({
   field: DataField;
   onClose: () => void;
 }) {
-  const dt = useDt();
+  const { t: dt } = useDataTableI18n();
   const usage = useDataUsageSource().useFieldUsage(table, field);
   const write = useWrite();
   const fieldId = field.id ?? field.key;
@@ -435,7 +427,7 @@ export function ColumnEditor({
   focus?: "type";
   onClose: () => void;
 }) {
-  const dt = useDt();
+  const { t: dt } = useDataTableI18n();
   const usage = useDataUsageSource().useFieldUsage(table, field);
   const write = useWrite();
   return (
@@ -767,7 +759,7 @@ function FieldForm({
     }
     const remap = remapDefault(field, newType);
     setDefaultNote(remap.cleared ? dt("fieldDefaultCleared") : null);
-    const preview = previewTypeChange(field, newType, rows, field.key);
+    const preview = previewTypeChange(field, newType, rows);
     if (preview.invalidCount === 0) {
       void patchField({ type: newType, ...remap.patch, ...dropChoices });
       return;
@@ -1171,7 +1163,7 @@ export function ColumnCreator({
   table: DataTable;
   onClose: () => void;
 }) {
-  const dt = useDt();
+  const { t: dt } = useDataTableI18n();
   const { t } = useI18n();
   const write = useWrite();
   const [computed, setComputed] = useState(false);
@@ -1532,7 +1524,7 @@ function ReferenceTarget({
         <>
           {target && !target.useMockData ? (
             <PropertySwitch
-              label="서버가 대상 키의 유일성을 보장함"
+              label={dt("relation.unique")}
               isSelected={!!reference.constraints?.serverUnique}
               onChange={(serverUnique) =>
                 onChange({
@@ -1543,7 +1535,7 @@ function ReferenceTarget({
             />
           ) : null}
           <PropertySwitch
-            label="참조 필수"
+            label={dt("relation.required")}
             isSelected={!!reference.constraints?.required}
             onChange={(required) =>
               onChange({
@@ -1555,7 +1547,7 @@ function ReferenceTarget({
           {(["min", "max"] as const).map((key) => (
             <PropertyInput
               key={key}
-              label={key === "min" ? "대상별 최소 개수" : "대상별 최대 개수"}
+              label={key === "min" ? dt("relation.min") : dt("relation.max")}
               value={String(reference.constraints?.[key] ?? "")}
               onChange={(value) => {
                 if (
@@ -1571,12 +1563,12 @@ function ReferenceTarget({
             />
           ))}
           <PropertySelect
-            label="기간 중복 금지"
+            label={dt("relation.noOverlap")}
             value={reference.constraints?.noOverlap ?? ""}
             optionValueMode="literal"
             translateOptions={false}
             options={[
-              { value: "", label: "검사 안 함" },
+              { value: "", label: dt("relation.off") },
               ...(collections.get(collectionId)?.periods ?? []).map((p) => ({
                 value: p.id,
                 label: p.label ?? p.id,
@@ -1589,35 +1581,16 @@ function ReferenceTarget({
               onChange({ ...reference, constraints });
             }}
           />
-          <ul aria-label="관계 점검">
+          <ul aria-label={dt("relation.check")}>
             {diagnostics.map((item, index) => (
               <li key={index}>
-                {item.field} · {item.row || "전체"} ·{" "}
-                {item.status === "valid"
-                  ? "정상"
-                  : item.status === "unknown"
-                    ? "미확인"
-                    : "위반"}{" "}
-                ·{" "}
-                {
-                  {
-                    required: "필수 참조 누락",
-                    missing: "참조 대상 없음",
-                    ambiguous: "참조 대상 중복",
-                    minimum: "최소 개수 미달",
-                    maximum: "최대 개수 초과",
-                    overlap: "기간 중복",
-                    period: "기간 확인 불가",
-                    complete: "조회 범위",
-                  }[item.code]
-                }
+                {item.field} · {item.row || dt("relation.all")} ·{" "}
+                {dt(`relation.status.${item.status}`)} ·{" "}
+                {dt(`relation.code.${item.code}`)}
               </li>
             ))}
           </ul>
-          <p className="datatable-field-hint">
-            받은 데이터에서 관계를 점검합니다. 일부만 조회한 경우 전체 정상
-            여부는 확정하지 않습니다.
-          </p>
+          <p className="datatable-field-hint">{dt("relation.hint")}</p>
         </>
       ) : null}
     </div>

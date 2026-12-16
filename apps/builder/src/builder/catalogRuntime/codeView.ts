@@ -130,19 +130,6 @@ export function catalogCodeViewInverse(
   return codeViewInverse(result, edited, resolveTriggers);
 }
 
-/** A view's query by its owner (a shared view, or a node's built-in one). */
-function queryOf(
-  reader: CatalogReader,
-  owner: CodeViewViewOwner,
-): ViewQuery | undefined {
-  if ("viewId" in owner) {
-    const view = reader.getEntry(owner.viewId);
-    return view?.kind === "view" ? view : undefined;
-  }
-  const node = reader.getEntry(owner.nodeId);
-  return node?.kind === "node" ? node.binding?.view : undefined;
-}
-
 function writeQuery(
   reader: CatalogReader,
   owner: CodeViewViewOwner,
@@ -259,6 +246,3 @@ export function catalogCodeViewCommand(
     return { label: "Edit code", ops };
   };
 }
-
-/** Whether a query's sort is the variable (no literal field to edit). */
-export const catalogCodeViewQueryOf = queryOf;

@@ -14,6 +14,7 @@
  * - 상한 있는 number → 슬라이더 (계약의 min · max · step · unit) · 상한 없는 number → 스텝퍼 (NumberField)
  * - 5+ · 긴 라벨 · 도메인 enum → 셀렉트 유지
  */
+import { capitalize } from "../../../utils/capitalize";
 import type { ResolvedField } from "@composition/shared";
 import type { LucideIcon } from "lucide-react";
 import type { PropertyUnitPreset } from "../../../components/property/propertyUnitPresets";
@@ -324,9 +325,7 @@ export function measuredLabel(label: string): string {
     : label;
 }
 
-export function capitalize(s: string): string {
-  return s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-}
+export { capitalize };
 
 function chipLabel(key: string, label: string): string {
   // (「Fill」 is the Fill group's word only for a fill key (`fillStyle` · `fillGrid` …) — ADR-317

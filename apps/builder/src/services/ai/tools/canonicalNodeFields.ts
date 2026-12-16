@@ -32,8 +32,6 @@ export interface CanonicalFieldPatch {
   reusable?: boolean;
 }
 
-const FRAME_ONLY_FIELDS = ["clip", "placeholder"] as const;
-
 export interface CanonicalFieldParseResult {
   patch: CanonicalFieldPatch;
   /** 무시된 필드와 사유 — 도구 결과에 실어 모델이 다음 호출을 고칠 수 있게 한다. */
@@ -132,6 +130,3 @@ export function readCanonicalFields(
   return getAiReadHost()?.canonicalFields?.(nodeId) as
     CanonicalFieldPatch | undefined;
 }
-
-/** frame 전용 필드 목록 — 도구 스키마 설명과 검증이 같은 출처를 쓴다. */
-export const FRAME_ONLY_CANONICAL_FIELDS: readonly string[] = FRAME_ONLY_FIELDS;

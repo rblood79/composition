@@ -6,7 +6,6 @@ import type {
   EntryId,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { catalogSideNavBreakpointCollapsed } from "../../../../../../packages/shared/src/catalog/runtime/sideNav";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
 import {
   catalogLayoutPresetCommand,
@@ -15,6 +14,7 @@ import {
 import { catalogNewLayoutCommand } from "../layouts";
 import { catalogPageCommands } from "../pageSettings";
 import { newCatalogProjectDocument } from "../project";
+import type { CatalogConsumerNode } from "../compositionRoot";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
@@ -57,22 +57,6 @@ async function open(presetKey = "dashboard") {
     ),
   );
   return { workspace, rootId: definition.templateRootId as NodeId };
-}
-
-/** The `SideNavPanel` records (Canvas · DOM view) of the current root. */
-function panels(workspace: CatalogWorkspace) {
-  const typeOf = workspace.root.typeOf;
-  const pick = (records: ReadonlyMap<string, never>) =>
-    [...records.values()].filter(
-      (record) => typeOf(record as never) === "SideNavPanel",
-    ) as unknown as {
-      props: Record<string, unknown>;
-      slot?: { name: string };
-    }[];
-  return {
-    canvas: pick(workspace.root.canvasInputs as never),
-    dom: pick(workspace.root.domInputs as never),
-  };
 }
 
 describe("ADR-304 — dashboard nav track follows the panel", () => {
@@ -123,14 +107,12 @@ describe("ADR-304 — dashboard nav track follows the panel", () => {
       graph.getEntry(nav.nodeId) as unknown as { children: NodeId[] }
     ).children[0]!;
     const root = workspace.root;
-    const heightOf = (match: (r: never) => boolean) => {
-      const rec = [...root.layoutInputs.values()].find((r) =>
-        match(r as never),
-      )!;
+    const heightOf = (match: (r: CatalogConsumerNode) => boolean) => {
+      const rec = [...root.layoutInputs.values()].find(match)!;
       return root.getGeometry([rec.id]).get(rec.id)!.height;
     };
-    const frame = heightOf((r: any) => r.slot?.name === "nav");
-    const panel = heightOf((r: any) => r.sourceId === panelId);
+    const frame = heightOf((r) => r.slot?.name === "nav");
+    const panel = heightOf((r) => r.sourceId === panelId);
     expect(frame).toBeGreaterThan(300);
     expect(panel).toBeCloseTo(frame, 0);
   });

@@ -163,11 +163,6 @@ const PROBE: NodeEntry = {
   descendantOverrides: [],
 };
 
-const parentOf = (target: EditTarget): NodeParent =>
-  target.kind === "node"
-    ? { kind: "node", id: target.id }
-    : { kind: "descendant", ownerId: target.ownerId, address: target.address };
-
 /** The palette's insert host over the workspace — the AI's create goes where a palette click goes. */
 function paletteHostOf(workspace: CatalogWorkspace): CatalogPaletteHost {
   return {
@@ -217,7 +212,7 @@ function creationParent(
 ): CatalogSelectionItem | undefined {
   const placed = catalogInsertPlacement(paletteHostOf(workspace), (candidate) =>
     insertNodes({
-      parent: parentOf(candidate.target),
+      parent: candidate.target,
       index: candidate.index,
       entries: [{ ...PROBE, definitionId }],
       rootIds: [PROBE.id],
@@ -617,12 +612,12 @@ export function createCatalogAiWriteHost(
           const parent = workspace.itemOfRecord(input.parentId);
           if (!parent)
             return { ok: false, error: `PARENT_NOT_FOUND: ${input.parentId}` };
-          insert = build(parentOf(parent.target));
+          insert = build(parent.target);
           parentIdentity = parent.identity;
         } else {
           const placed = catalogInsertPlacement(
             paletteHostOf(workspace),
-            (candidate) => build(parentOf(candidate.target), candidate.index),
+            (candidate) => build(candidate.target, candidate.index),
           );
           if (!placed.command) return { ok: false, error: "NO_PARENT" };
           insert = placed.command;

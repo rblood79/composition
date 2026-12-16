@@ -80,7 +80,7 @@ async function site(entry = parts()) {
     }),
     library,
   );
-  const workspace = new CatalogWorkspace(
+  const workspace: CatalogWorkspace = new CatalogWorkspace(
     graph,
     new CatalogStorage(indexedDB, `shown-${Math.random()}`),
     {

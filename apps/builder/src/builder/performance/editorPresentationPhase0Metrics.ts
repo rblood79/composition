@@ -1,3 +1,4 @@
+import { percentile } from "../performance/percentile";
 /**
  * ADR-187 Phase 0 production baseline counters.
  *
@@ -104,12 +105,6 @@ function recordScheduledCallback(
   increment(counter);
   recordDuration(metric, durationMs);
   if (terminalSeen) increment("staleCallbackAfterTerminalCount");
-}
-
-function percentile(sorted: readonly number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  const index = Math.min(sorted.length - 1, Math.floor(sorted.length * p));
-  return sorted[index];
 }
 
 function snapshotDurations(

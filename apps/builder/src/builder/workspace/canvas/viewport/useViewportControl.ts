@@ -12,7 +12,6 @@
 
 import { useEffect, useRef, useCallback, useMemo, type RefObject } from "react";
 import {
-  type ViewportState,
   type ViewportController,
   getViewportController,
 } from "./ViewportController";
@@ -22,7 +21,11 @@ import {
   selectCanvasViewportSnapshot,
   useViewportSyncStore,
 } from "../stores";
-import { offsetViewportStateX } from "./viewportActions";
+import {
+  commitViewportMirror,
+  readViewportMirror,
+  offsetViewportStateX,
+} from "./viewportActions";
 import {
   COMPARE_VIEWPORT_WHEEL,
   type ViewportWheelInput,
@@ -31,7 +34,6 @@ import { useKeyboardShortcutsRegistry } from "../../../hooks/useKeyboardShortcut
 import { observe, PERF_LABEL } from "../../../utils/perfMarks";
 import type { CanvasGestureSession } from "../interaction/canvasGestureSession";
 import {
-  recordViewportInteractionMirrorCommit,
   recordViewportInteractionRafFrame,
   recordViewportInteractionRawInput,
   recordViewportInteractionTransientApply,
@@ -112,23 +114,6 @@ export function useViewportControl(
     onInteractionEndRef.current = onInteractionEnd;
   });
 
-  // Zustand store actions
-  const setViewportSnapshot = useViewportSyncStore(
-    (state) => state.setViewportSnapshot,
-  );
-
-  // React state로 동기화하는 콜백
-  const handleStateSync = useCallback(
-    (state: ViewportState) => {
-      recordViewportInteractionMirrorCommit();
-      setViewportSnapshot({
-        panOffset: { x: state.x, y: state.y },
-        zoom: state.scale,
-      });
-    },
-    [setViewportSnapshot],
-  );
-
   const controller = useMemo(() => {
     return getViewportController({ minZoom, maxZoom });
   }, [minZoom, maxZoom]);
@@ -137,23 +122,20 @@ export function useViewportControl(
     () =>
       getViewportInteractionSession({
         controller,
-        commitMirror: handleStateSync,
+        commitMirror: commitViewportMirror,
         onControllerApply: () => recordViewportInteractionTransientApply(),
         onFrame: (timestamp) => recordViewportInteractionRafFrame(timestamp),
-        readMirror: () => {
-          const { panOffset, zoom } = useViewportSyncStore.getState();
-          return { x: panOffset.x, y: panOffset.y, scale: zoom };
-        },
+        readMirror: readViewportMirror,
       }),
-    [controller, handleStateSync],
+    [controller],
   );
 
   // onStateSync 콜백을 싱글톤에 설정 (싱글톤 생성 후 지연 바인딩)
   useEffect(() => {
     if (controller) {
-      controller.setOnStateSync(handleStateSync);
+      controller.setOnStateSync(commitViewportMirror);
     }
-  }, [controller, handleStateSync]);
+  }, [controller]);
 
   const containerElRef = useRef<HTMLElement | null>(null);
   useEffect(() => {

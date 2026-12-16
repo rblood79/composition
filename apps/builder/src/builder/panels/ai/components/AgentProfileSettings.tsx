@@ -122,9 +122,9 @@ export function AgentProfileSettings() {
             </legend>
 
             <div className="ai-profile-field">
-              <span aria-hidden="true">provider</span>
+              <span aria-hidden="true">{t("editor.provider")}</span>
               <PanelSelect
-                aria-label="provider"
+                aria-label={t("editor.provider")}
                 selectedKey={config.provider}
                 onSelectionChange={(key) => {
                   if (key != null)
@@ -143,7 +143,7 @@ export function AgentProfileSettings() {
             </div>
 
             <label className="ai-profile-field">
-              <span>endpoint</span>
+              <span>{t("editor.endpoint")}</span>
               <Input
                 className="ai-profile-input"
                 type="text"

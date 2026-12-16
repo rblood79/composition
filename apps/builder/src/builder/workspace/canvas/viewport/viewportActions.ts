@@ -118,22 +118,26 @@ export function offsetViewportStateX(
   };
 }
 
+export function readViewportMirror(): ViewportState {
+  const { panOffset, zoom } = useViewportSyncStore.getState();
+  return { x: panOffset.x, y: panOffset.y, scale: zoom };
+}
+
+export function commitViewportMirror(state: ViewportState): void {
+  recordViewportInteractionMirrorCommit();
+  useViewportSyncStore.getState().setViewportSnapshot({
+    panOffset: { x: state.x, y: state.y },
+    zoom: state.scale,
+  });
+}
+
 function getViewportSession(): ViewportInteractionSession {
   const controller = getViewportController();
 
   return getViewportInteractionSession({
     controller,
-    commitMirror: (state) => {
-      recordViewportInteractionMirrorCommit();
-      useViewportSyncStore.getState().setViewportSnapshot({
-        panOffset: { x: state.x, y: state.y },
-        zoom: state.scale,
-      });
-    },
-    readMirror: () => {
-      const { panOffset, zoom } = useViewportSyncStore.getState();
-      return { x: panOffset.x, y: panOffset.y, scale: zoom };
-    },
+    commitMirror: commitViewportMirror,
+    readMirror: readViewportMirror,
   });
 }
 

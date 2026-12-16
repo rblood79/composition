@@ -531,41 +531,6 @@ export type VariableUpdate = Partial<
 >;
 
 // ============================================
-// DataBinding (Visual Picker 하이브리드)
-// ============================================
-
-/**
- * 바인딩 표현식 타입
- */
-export type BindingExpressionType =
-  | "static" // 정적 값
-  | "dataTable" // DataTable 필드 참조
-  | "variable" // Variable 참조
-  | "expression"; // Mustache 표현식
-
-/**
- * 바인딩 표현식
- */
-export interface BindingExpression {
-  type: BindingExpressionType;
-
-  /** type: "static" - 정적 값 */
-  value?: unknown;
-
-  /** type: "dataTable" - DataTable 참조 */
-  dataTable?: string; // "users"
-  field?: string; // "name"
-  index?: number | string; // 0 or "{{selectedIndex}}"
-
-  /** type: "variable" - Variable 참조 */
-  variable?: string; // "currentUser"
-  path?: string; // "profile.name"
-
-  /** type: "expression" - Mustache 표현식 */
-  expression?: string; // "{{users.length > 0 ? users[0].name : 'No data'}}"
-}
-
-// ============================================
 // Store Types
 // ============================================
 

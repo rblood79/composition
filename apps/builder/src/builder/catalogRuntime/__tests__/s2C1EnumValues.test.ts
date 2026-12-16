@@ -13,6 +13,7 @@
  *     'contextMenu' ? 0 : 8`). Popover 노드가 기본값 8 을 늘 들고 있어 그대로 넘기면 context 의 0 을 덮으므로,
  *     작성하지 않은 기본 offset 은 owner 의 trigger 가 정한다 — DOM · Canvas 가 같은 판정 하나를 읽는다.
  */
+import { readInstalledReactAria } from "./support/installedReactAria";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -88,8 +89,8 @@ describe("S2 C.1 — MenuTrigger trigger contextMenu", () => {
 
 describe("S2 C.1 — ColorArea alpha 축은 채택하지 않는다", () => {
   it("설치 RAC 의 면 그라데이션 · S2 ColorArea 가 alpha 를 다루지 않는다 (oracle)", () => {
-    const gradient = read(
-      "node_modules/.pnpm/react-aria@3.53.1_patch_hash=8fdbff66a8ab37501bc381dc7d4d3da46968bd1c26b7f9479ec650bbda_9c18f3d0d8136f82624f454f7dcaf58d/node_modules/react-aria/dist/private/color/useColorAreaGradient.mjs",
+    const gradient = readInstalledReactAria(
+      "dist/private/color/useColorAreaGradient.mjs",
     );
     expect(gradient).not.toMatch(/alpha/);
     expect(

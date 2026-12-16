@@ -8,6 +8,8 @@
  * - store 가 없으면 (`assets` 미생성 = 구버전 DB) `null` — 호출자는 "미해석" 으로 처리한다.
  * - 다른 탭이 업그레이드하면 즉시 닫는다 (짧은 트랜잭션만 쓰므로 다음 호출이 다시 연다).
  */
+import { requestResult } from "../db/requestResult";
+export { requestResult };
 import type {
   AssetGcRecord,
   AssetRecord,
@@ -59,13 +61,6 @@ export async function closeAssetDb(): Promise<void> {
   dbPromise = null;
   const db = await current;
   db?.close();
-}
-
-export function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
 }
 
 /** 성공 = request 성공이 아니라 transaction complete (breakdown §3.1-1) */

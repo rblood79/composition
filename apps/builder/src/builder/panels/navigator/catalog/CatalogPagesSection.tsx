@@ -89,8 +89,9 @@ export const CatalogPagesSection = memo(function CatalogPagesSection({
     [entries],
   );
   const { treeNodes, nodeMap } = useMemo(
-    () => buildPageTree(query.pages, homePageId ?? null),
-    [query.pages, homePageId],
+    () =>
+      buildPageTree(query.pages, homePageId ?? null, t("navigator.untitled")),
+    [query.pages, homePageId, t],
   );
   const closeSearch = useCallback(() => {
     setIsSearchOpen(false);

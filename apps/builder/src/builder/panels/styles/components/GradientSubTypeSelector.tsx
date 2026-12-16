@@ -7,6 +7,7 @@
  * (panel-ui 17, 2026-09-14).
  */
 
+import { useSemanticLabel } from "@/i18n";
 import { memo, useCallback } from "react";
 import {
   ToggleButtonGroup,
@@ -40,6 +41,7 @@ export const GradientSubTypeSelector = memo(function GradientSubTypeSelector({
   value,
   onChange,
 }: GradientSubTypeSelectorProps) {
+  const textLabel = useSemanticLabel();
   const handleSelectionChange = useCallback(
     (keys: Selection) => {
       if (keys === "all") return;
@@ -52,7 +54,7 @@ export const GradientSubTypeSelector = memo(function GradientSubTypeSelector({
   return (
     <div className="gradient-sub-type-selector">
       <ToggleButtonGroup
-        aria-label="Gradient type"
+        aria-label={textLabel("Gradient type")}
         disallowEmptySelection
         indicator
         selectedKeys={[value]}
@@ -60,7 +62,7 @@ export const GradientSubTypeSelector = memo(function GradientSubTypeSelector({
       >
         {GRADIENT_SUB_TYPE_OPTIONS.map((option) => (
           <ToggleButton key={option.id} id={option.id}>
-            {option.name}
+            {textLabel(option.name)}
           </ToggleButton>
         ))}
       </ToggleButtonGroup>

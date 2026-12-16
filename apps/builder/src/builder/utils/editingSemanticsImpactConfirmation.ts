@@ -1,3 +1,4 @@
+import { createPromptChannel } from "../../services/promptChannel";
 export type EditingSemanticsImpactConfirmationRequest = {
   countDurationMs: number;
   kind?: "origin-impact";
@@ -33,17 +34,12 @@ export type EditingSemanticsConfirmationRequest =
   | EditingSemanticsDetachConfirmationRequest
   | EditingSemanticsResetConfirmationRequest;
 
-type Listener = (request: EditingSemanticsConfirmationRequest | null) => void;
-
-let activeRequest: EditingSemanticsConfirmationRequest | null = null;
-let activeResolve: ((confirmed: boolean) => void) | null = null;
-const listeners = new Set<Listener>();
-
-function notify(): void {
-  for (const listener of listeners) {
-    listener(activeRequest);
-  }
-}
+const channel = createPromptChannel<
+  EditingSemanticsConfirmationRequest,
+  boolean
+>(false);
+export const subscribeEditingSemanticsImpactConfirmation = channel.subscribe;
+export const resolveEditingSemanticsImpactConfirmation = channel.resolve;
 
 function fallbackConfirm(
   request: EditingSemanticsConfirmationRequest,
@@ -63,16 +59,6 @@ function fallbackConfirm(
       ? "1 instance"
       : `${request.instanceCount} instances`;
   return confirmFn(`Editing this component will affect ${label}. Continue?`);
-}
-
-export function subscribeEditingSemanticsImpactConfirmation(
-  listener: Listener,
-): () => void {
-  listeners.add(listener);
-  listener(activeRequest);
-  return () => {
-    listeners.delete(listener);
-  };
 }
 
 export function requestEditingSemanticsImpactConfirmation(
@@ -105,28 +91,7 @@ export function requestEditingSemanticsDetachConfirmation(
 function requestEditingSemanticsConfirmation(
   request: EditingSemanticsConfirmationRequest,
 ): Promise<boolean> {
-  if (listeners.size === 0) {
-    return Promise.resolve(fallbackConfirm(request));
-  }
-
-  if (activeResolve) {
-    activeResolve(false);
-  }
-
-  activeRequest = request;
-  notify();
-
-  const { promise, resolve } = Promise.withResolvers<boolean>();
-  activeResolve = resolve;
-  return promise;
-}
-
-export function resolveEditingSemanticsImpactConfirmation(
-  confirmed: boolean,
-): void {
-  const resolve = activeResolve;
-  activeResolve = null;
-  activeRequest = null;
-  notify();
-  resolve?.(confirmed);
+  return channel.hasHost()
+    ? channel.request(request)
+    : Promise.resolve(fallbackConfirm(request));
 }

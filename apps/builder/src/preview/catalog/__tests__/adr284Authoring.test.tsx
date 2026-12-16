@@ -441,7 +441,7 @@ describe("ADR-284 G3 — the control entry point, re-entry, edit, unlink", () =>
       [...h.graph().referrersOf(created.controlId)].length;
     const variablesBefore = count("variables");
     h.workspace.execute(
-      catalogEditFilterCondition(h.graph(), h.list, created.conditionId, {
+      catalogEditFilterCondition(h.list, created.conditionId, {
         op: "startsWith",
       }),
     );
@@ -461,12 +461,7 @@ describe("ADR-284 G3 — the control entry point, re-entry, edit, unlink", () =>
     expect(h.shown()).toEqual([]);
 
     h.workspace.execute(
-      catalogOrFilterCondition(
-        h.graph(),
-        h.list,
-        created.conditionId,
-        "second",
-      ),
+      catalogOrFilterCondition(h.list, created.conditionId, "second"),
     );
     h.flush();
     const list = h.graph().getEntry(h.list) as NodeEntry;
@@ -476,11 +471,9 @@ describe("ADR-284 G3 — the control entry point, re-entry, edit, unlink", () =>
     });
 
     h.workspace.execute(
-      catalogRemoveFilterCondition(h.graph(), h.list, created.conditionId),
+      catalogRemoveFilterCondition(h.list, created.conditionId),
     );
-    h.workspace.execute(
-      catalogRemoveFilterCondition(h.graph(), h.list, "second"),
-    );
+    h.workspace.execute(catalogRemoveFilterCondition(h.list, "second"));
     h.flush();
     await settle();
     expect(catalogFilterConnections(h.graph(), h.list)).toEqual([]);
@@ -643,7 +636,6 @@ describe("ADR-284 G3 — 「정렬 따라가기」 and the Table that keeps its 
     h.flush();
     const depth = h.workspace.runtime.historyDepth.undo;
     const { command, created } = catalogSortFollowCommand(
-      h.graph(),
       { tableId, followerIds: [h.list] },
       h.workspace.newId,
     );
@@ -723,7 +715,6 @@ describe("ADR-284 G3 — a shared view (「N 개가 봅니다」 · 이 목록�
     const radio = h.add("RadioGroup");
     h.workspace.execute(
       catalogShareView(
-        h.graph(),
         { listId: h.list, name: "People", otherIds: [other] },
         h.workspace.newId,
       ),
@@ -749,7 +740,7 @@ describe("ADR-284 G3 — a shared view (「N 개가 봅니다」 · 이 목록�
     expect(catalogSharedViewOf(h.graph(), other)).toBeUndefined();
     expect(catalogSharedViewOf(h.graph(), h.list)!.users).toEqual([h.list]);
     h.workspace.execute(
-      catalogEditFilterCondition(h.graph(), h.list, radio.conditionId, {
+      catalogEditFilterCondition(h.list, radio.conditionId, {
         op: "notEquals",
       }),
     );
@@ -772,9 +763,7 @@ describe("ADR-284 G3 — a shared view (「N 개가 봅니다」 · 이 목록�
     const radio = h.ids[1] as NodeId;
     // (The B habit: a variable and an onChange → Set state rule made by hand, no condition.)
     const made = h.add("RadioGroup", GENDER, { nodeId: radio });
-    h.workspace.execute(
-      catalogRemoveFilterCondition(h.graph(), h.list, made.conditionId),
-    );
+    h.workspace.execute(catalogRemoveFilterCondition(h.list, made.conditionId));
     h.flush();
     const unread = catalogUnreadFilterVariables(h.graph(), h.list);
     expect(unread).toEqual([

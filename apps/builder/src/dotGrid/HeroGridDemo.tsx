@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n";
 import { useUiStore } from "../stores/uiStore";
 import { Grid3x3, Grip, Menu } from "lucide-react";
 import {
@@ -11,12 +12,13 @@ import { GRID_MODES, type GridMode } from "./gridMotion";
 import "./HeroGridDemo.css";
 
 const MODE_META: Record<GridMode, { label: string; icon: typeof Grip }> = {
-  dots: { label: "Dots", icon: Grip },
-  lines: { label: "Lines", icon: Menu },
-  mesh: { label: "Mesh", icon: Grid3x3 },
+  dots: { label: "chart.dots", icon: Grip },
+  lines: { label: "editor.lines", icon: Menu },
+  mesh: { label: "editor.mesh", icon: Grid3x3 },
 };
 
 export function HeroGridDemo() {
+  const { t } = useI18n();
   const mode = useUiStore((s) => s.gridMode);
   const strength = useUiStore((s) => s.gridStrength);
   const setMode = useUiStore((s) => s.setGridMode);
@@ -26,7 +28,7 @@ export function HeroGridDemo() {
       <InteractiveGrid variant="hero" />
       <div className="hero-grid-demo">
         <ToggleButtonGroup
-          aria-label="Grid mode"
+          aria-label={t("editor.gridMode")}
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={[mode]}
@@ -40,13 +42,13 @@ export function HeroGridDemo() {
             return (
               <ToggleButton key={id} id={id}>
                 <Icon size={15} aria-hidden />
-                {label}
+                {t(label)}
               </ToggleButton>
             );
           })}
         </ToggleButtonGroup>
         <Slider
-          label="Strength"
+          label={t("editor.strength")}
           minValue={0}
           maxValue={100}
           value={strength}

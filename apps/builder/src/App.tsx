@@ -1,6 +1,7 @@
 // src/App.tsx
 import { lazy, Suspense } from "react";
 import { useNavigate } from "react-router";
+import { useI18n } from "./i18n";
 import "./App.css";
 import "./hero.css";
 import { Button } from "@composition/shared/components";
@@ -12,6 +13,7 @@ const HeroGridDemo = lazy(() =>
 );
 
 function App() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   useBuilderChromeTheme();
 
@@ -26,7 +28,7 @@ function App() {
             <div className="landing-header">
               <h1 className="landing-header-title">COMPOSE</h1>
               <p className="landing-header-subtitle">
-                Bespoke by design, cutting-edge platform.
+                {t("dashboard.subtitle")}
               </p>
             </div>
           </div>
@@ -38,7 +40,7 @@ function App() {
                 navigate(readValidAuth() ? "/dashboard" : "/signin")
               }
             >
-              Start App
+              {t("dashboard.start")}
             </Button>
           </div>
         </div>

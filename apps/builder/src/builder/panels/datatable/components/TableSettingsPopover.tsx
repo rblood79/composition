@@ -33,7 +33,7 @@ import {
   executionModeOf,
   executionPolicyOfChoice,
 } from "../../../../../../../packages/shared/src/collections/executionPolicy";
-import { translateKey, useOptionalI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
 import "./TableSettingsPopover.css";
 
 export interface TableSettingsPopoverProps {
@@ -50,9 +50,7 @@ export function TableSettingsPopover({
   isOpen,
   onOpenChange,
 }: TableSettingsPopoverProps) {
-  const i18n = useOptionalI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
+  const { localize } = useDataTableI18n();
   return (
     <Popover
       triggerRef={triggerRef}
@@ -194,9 +192,7 @@ export function SettingsEditor({
   onEndpointChange,
   onPolicyChange,
 }: SettingsEditorProps) {
-  const i18n = useOptionalI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
+  const { localize } = useDataTableI18n();
   const policyMode = executionModeOf(executionPolicy);
   // PropertyInput keeps its own draft and follows the value prop (undo · rename from the list),
   // committing on blur / Enter only when the text changed.

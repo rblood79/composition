@@ -5,7 +5,14 @@
  * Uses @react-aria/i18n for locale-aware components
  */
 
-import React, { use, useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   I18nProvider as AriaI18nProvider,
   useLocale,
@@ -46,8 +53,11 @@ export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
   const messages = getLocaleMessages(locale) ?? use(loadLocaleMessages(locale));
 
   /** Set locale and persist to localStorage — after its messages have loaded. */
+  const requestedLocale = useRef(locale);
   const setLocale = useCallback((newLocale: SupportedLocale) => {
+    requestedLocale.current = newLocale;
     const apply = () => {
+      if (requestedLocale.current !== newLocale) return;
       setLocaleState(newLocale);
       setStoredLocale(newLocale);
     };

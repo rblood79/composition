@@ -16,7 +16,7 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import { catalogPaletteDefinitionId } from "./paletteInsert";
+import { tableRowEntry } from "./tableRowEntry";
 import { fieldVisibilityOf } from "../../../../../packages/shared/src/collections/fieldMeaning";
 
 /** The Table's Row template (its body's repeating row) — a node — or undefined. */
@@ -88,21 +88,12 @@ export function catalogTableDetailCommand(
   on: boolean,
   newId: NewId,
 ): CatalogCommand {
-  const entry = (definitionId: string, children: NodeId[] = []): NodeEntry => ({
-    kind: "node",
-    id: newId("node") as NodeId,
-    definitionId: definitionId as NodeEntry["definitionId"],
-    children,
-    props: {},
-    visual: {},
-    sizing: {},
-    descendantOverrides: [],
-  });
+  const entry = tableRowEntry(reader, newId);
   return setTableDetailRow({
     tableId,
     on,
     buildCell: () => {
-      const cell = entry(catalogPaletteDefinitionId(reader.library, "Cell"));
+      const cell = entry("Cell");
       // (ADR-341 사용자 결정 10 — a table that has fields shown only in the detail: its cell starts with
       //  them, 「label: {field}」 each.)
       const text = detailOnlyText(reader, tableId);
@@ -115,8 +106,7 @@ export function catalogTableDetailCommand(
         rootId: cell.id,
       };
     },
-    buildRow: (cellIds) =>
-      entry(catalogPaletteDefinitionId(reader.library, "Row"), [...cellIds]),
+    buildRow: (cellIds) => entry("Row", [...cellIds]),
     newId,
   });
 }

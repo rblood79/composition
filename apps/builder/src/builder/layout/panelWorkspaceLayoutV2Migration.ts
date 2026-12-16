@@ -1,3 +1,4 @@
+import { isFiniteNumber, isRecord } from "../utils/valueGuards";
 import type {
   ModalPanelState,
   PanelClusterState,
@@ -29,14 +30,6 @@ export interface PanelWorkspaceLegacyView {
   source: "primary-v1" | "backup-v1" | "projected-v2" | "default";
   layout: PanelLayoutState;
   metadata: PanelWorkspaceLegacyProjectionMetadata;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 function uniqueKnownIds(

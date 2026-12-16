@@ -110,7 +110,3 @@ export function installIndexedDbAssetUrlResolver(): IndexedDbAssetUrlResolver {
   installed ??= createIndexedDbAssetUrlResolver();
   return installed;
 }
-
-export function getInstalledAssetUrlResolver(): IndexedDbAssetUrlResolver | null {
-  return installed;
-}

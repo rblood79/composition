@@ -1,10 +1,6 @@
 import React from "react";
 import { iconProps } from "../../../utils/ui/uiConstants";
-import {
-  semanticLabelKeys,
-  translateKey,
-  useOptionalI18n,
-} from "../../../i18n";
+import { useSemanticLabel } from "../../../i18n";
 
 interface PropertyFieldsetProps {
   legend?: string;
@@ -36,11 +32,8 @@ export function PropertyFieldset({
   labelMode = "legend",
   suffixLabel,
 }: PropertyFieldsetProps) {
-  const i18n = useOptionalI18n();
-  const displayLegend =
-    legend && i18n
-      ? translateKey(i18n.t, semanticLabelKeys[legend] ?? legend, legend)
-      : legend;
+  const localize = useSemanticLabel();
+  const displayLegend = legend && localize(legend);
   const suffix = labelMode === "suffix";
   const hideLegend = labelMode !== "legend";
   return (

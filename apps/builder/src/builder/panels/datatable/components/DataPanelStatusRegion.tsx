@@ -3,13 +3,11 @@
  * "Products 마지막 실행 3분 전 · 401 · 왜 실패했지?"). 항상 마운트, 내용만 바뀐다.
  */
 import { Button } from "react-aria-components/Button";
-import { translateKey, useOptionalI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
 import { useDataPanelStatusStore } from "../stores/dataPanelStatusStore";
 
 export function DataPanelStatusRegion() {
-  const i18n = useOptionalI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
+  const { localize } = useDataTableI18n();
   const status = useDataPanelStatusStore((state) => state.status);
   return (
     <div

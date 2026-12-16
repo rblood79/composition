@@ -7,9 +7,6 @@
  * - Link (`Link.tsx`): quiet 의 밑줄 없음은 단독 링크만 — 문단 안 링크는 밑줄 유지, hover · focus 에 다시 밑줄.
  */
 import "fake-indexeddb/auto";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { act, createElement } from "react";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 import { createRoot } from "react-dom/client";
@@ -24,20 +21,12 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { catalogAbsentByValue } from "../../../../../../packages/shared/src/catalog/runtime/presence";
-import { catalogGroupSelection } from "../../../../../../packages/shared/src/catalog/runtime/groupSelection";
 import { renderCatalogDom } from "../domBinding";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
-import { catalogTextDecoration } from "../ruleShapes";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
-
-const GENERATED = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../../../../packages/shared/src/components/styles/generated",
-);
 
 const cleanups: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
@@ -411,7 +400,7 @@ describe("S2 TableView — a Column with a menu (`ColumnWithMenu`: allowsResizin
   });
 
   it("ADR-315 Phase 4 — a Table's 「Reorder columns」 keeps its column projection: a Column 「Hidden by default」 stays hidden (live 2026-11-20), and so after its own menu permission changes", async () => {
-    const { root, ofType, workspace } = await open("Table");
+    const { ofType, workspace } = await open("Table");
     const column = (name: string) =>
       ofType("Column").find((c) => c.props.children === name)!;
     const set = (id: string, props: Record<string, unknown>) =>

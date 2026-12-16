@@ -1,3 +1,4 @@
+import { isRecord } from "../utils/valueGuards";
 import type { PanelId } from "../panels/core/types";
 import type {
   PanelWorkspaceRect,
@@ -10,8 +11,6 @@ import {
   type PanelWorkspaceClusterV4,
   type PanelWorkspaceColumnV4,
   type PanelWorkspaceLayoutV4,
-  type PanelWorkspaceSolvedClusterGeometryV4,
-  type PanelWorkspaceSolvedFrameGeometryV4,
 } from "./panelWorkspaceLayoutV4";
 import { canonicalizePersistedPanelIds } from "./panelWorkspacePanelIdMigration";
 
@@ -34,11 +33,6 @@ export interface PanelWorkspaceMigrationSourceV3 {
 
 export type PanelWorkspaceColumnV3 = PanelWorkspaceColumnV4;
 export type PanelWorkspaceClusterV3 = PanelWorkspaceClusterV4;
-export type PanelWorkspaceSolvedClusterGeometryV3 =
-  PanelWorkspaceSolvedClusterGeometryV4;
-export type PanelWorkspaceSolvedFrameGeometryV3 =
-  PanelWorkspaceSolvedFrameGeometryV4;
-
 export interface PanelWorkspaceLayoutV3 {
   version: typeof PANEL_WORKSPACE_LAYOUT_V3_VERSION;
   migrationSource?: PanelWorkspaceMigrationSourceV3;
@@ -46,18 +40,6 @@ export interface PanelWorkspaceLayoutV3 {
   railOrder: PanelWorkspaceLayoutV4["railOrder"];
   clusters: PanelWorkspaceClusterV3[];
   clusterFocusOrder: string[];
-}
-
-export interface PanelWorkspaceLayoutSolutionV3 {
-  layout: PanelWorkspaceLayoutV3;
-  surfaceRect: PanelWorkspaceRect;
-  clusterGeometries: ReadonlyMap<string, PanelWorkspaceSolvedClusterGeometryV3>;
-  frameGeometries: ReadonlyMap<PanelId, PanelWorkspaceSolvedFrameGeometryV3>;
-  visiblePanelIds: ReadonlySet<PanelId>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function migrationSourceFromInput(

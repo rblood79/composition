@@ -60,9 +60,9 @@ const INTENTIONAL_DIVERGENCE: ReadonlyArray<{
     // Properties 아이콘 seg 의 값 글리프 — labelAlign/align 의 start/center/end 는 필드 **값**이지
     //   액션이 아니다 (TypographySection 의 textAlign 과 같은 사유, 2026-09-15)
     file: "builder/panels/properties/generic/fieldEditor.ts",
-    symbols: ["AlignLeft", "AlignCenter", "AlignRight"],
+    symbols: ["AlignLeft", "AlignCenter", "AlignRight", "ArrowUpToLine"],
     reason:
-      "labelAlign · align 필드 값 (start/center/end) 의 글리프 — 정렬 액션이 아니다",
+      "labelAlign · align은 정렬 값이고 direction.top은 ArrowDownToLine과 짝인 방향 값이다. Push changes 액션과 독립적으로 유지한다.",
   },
   {
     // 차트의 축 · 라벨 · 노드 자리 고르기 (사용자 승인 2026-12-11 시안) — 필드 값의 글리프다.

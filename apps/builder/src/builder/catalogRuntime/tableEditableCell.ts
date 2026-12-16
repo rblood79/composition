@@ -1,3 +1,4 @@
+import { set } from "./fieldWrite";
 /**
  * S2 체크리스트 §9.3 (6-6) — a Table Column's 「Editable」 switch (Design 패널 Property 탭 Behavior,
  * the Column selected): S2 `EditableCell` for the column's body cells. On, each cell holds its
@@ -106,7 +107,6 @@ export function catalogColumnEditableCommand(
     descendantOverrides: [],
     ...fields,
   });
-  const set = <T>(value: T) => ({ kind: "set" as const, value });
   const selects: NodeId[] = [];
   const edit = setTableColumnEditable({
     column,

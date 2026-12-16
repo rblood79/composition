@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { I18nProvider } from "../../../i18n";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -24,8 +25,21 @@ describe("EditingSemanticsImpactDialogHost", () => {
     cleanup();
   });
 
+  it("shows the affected instance count and cancellation action in Korean", async () => {
+    render(
+      <I18nProvider initialLocale="ko-KR">
+        <EditingSemanticsImpactDialogHost />
+      </I18nProvider>,
+    );
+    const result = requestImpact();
+    expect(await screen.findByText("인스턴스 2개")).toBeTruthy();
+    expect(screen.getByLabelText("영향받는 인스턴스")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    await expect(result).resolves.toBe(false);
+  });
+
   it("resolves false when cancelled", async () => {
-    render(<EditingSemanticsImpactDialogHost />);
+    render(<EditingSemanticsImpactDialogHost />, { wrapper: I18nProvider });
 
     const result = requestImpact();
     expect(await screen.findByText("Component impact")).toBeTruthy();
@@ -40,7 +54,7 @@ describe("EditingSemanticsImpactDialogHost", () => {
   });
 
   it("resolves true when continued", async () => {
-    render(<EditingSemanticsImpactDialogHost />);
+    render(<EditingSemanticsImpactDialogHost />, { wrapper: I18nProvider });
 
     const result = requestImpact();
     expect(await screen.findByText("Component impact")).toBeTruthy();
@@ -51,7 +65,7 @@ describe("EditingSemanticsImpactDialogHost", () => {
   });
 
   it("caps the affected instance preview list", async () => {
-    render(<EditingSemanticsImpactDialogHost />);
+    render(<EditingSemanticsImpactDialogHost />, { wrapper: I18nProvider });
 
     const result = requestEditingSemanticsImpactConfirmation({
       countDurationMs: 3.1,
@@ -74,7 +88,7 @@ describe("EditingSemanticsImpactDialogHost", () => {
   });
 
   it("renders detach warning copy", async () => {
-    render(<EditingSemanticsImpactDialogHost />);
+    render(<EditingSemanticsImpactDialogHost />, { wrapper: I18nProvider });
 
     const result = requestEditingSemanticsDetachConfirmation({
       instanceId: "instance-a",

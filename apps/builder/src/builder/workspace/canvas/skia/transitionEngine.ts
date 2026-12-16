@@ -4,8 +4,6 @@
  * 순수 수학: cubic-bezier + easing. Newton-Raphson 방법으로 cubic-bezier 역산.
  */
 
-import { lerpNumber } from "./interpolators";
-
 /**
  * Cubic Bezier easing.
  * CSS cubic-bezier(x1, y1, x2, y2) 구현.
@@ -49,9 +47,6 @@ function sampleCurveDerivative(a: number, b: number, t: number): number {
   return (3 * (1 - 3 * b + 3 * a) * t + 2 * (3 * b - 6 * a)) * t + 3 * a;
 }
 
-// ADR-912 후속 cleanup: lerp deprecated alias 제거 — 외부 사용 0건.
-//   직접 lerpNumber (interpolators.ts) 사용. 본 파일 L115 에서 live.
-
 /** CSS named easings */
 export const EASINGS = {
   linear: (t: number) => t,
@@ -84,16 +79,4 @@ export function parseEasing(value: string): (t: number) => number {
 
   // fallback: linear
   return EASINGS.linear;
-}
-
-/**
- * Transition 상태 추적기.
- */
-export interface TransitionState {
-  property: string;
-  startValue: number;
-  endValue: number;
-  startTime: number;
-  duration: number; // ms
-  easing: (t: number) => number;
 }

@@ -5,6 +5,7 @@
  * (b) runtime 은 누른 요소 (와 `CATALOG_PRESS_PARTS` 부품) 의 layout 크기를 두 변수에 쓰고, 놓으면 지운다.
  * (c) 생성 CSS 에 옛 `scale(0.95)` 가 없고, S2 가 press 를 두지 않는 RAC Button slot 은 제외된다.
  */
+import { readInstalledReactAria } from "./support/installedReactAria";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -57,16 +58,8 @@ describe("S2 press — catalog 식 = 설치된 S2 pressScale", () => {
   });
 
   it("(a3) Slider thumb 의 앞붙임 = 설치된 RAC useSliderThumb 의 inline transform", () => {
-    const rac = path.dirname(
-      fs.realpathSync(require.resolve("react-aria-components/package.json")),
-    );
-    const ariaRequire = createRequire(path.join(rac, "package.json"));
-    const aria = path.dirname(
-      fs.realpathSync(ariaRequire.resolve("react-aria/package.json")),
-    );
-    const thumb = fs.readFileSync(
-      path.join(aria, "dist/private/slider/useSliderThumb.mjs"),
-      "utf8",
+    const thumb = readInstalledReactAria(
+      "dist/private/slider/useSliderThumb.mjs",
     );
     expect(thumb).toContain(`transform: '${SLIDER_THUMB_RAC_TRANSFORM}'`);
   });

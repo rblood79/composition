@@ -14,7 +14,6 @@ import {
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { setDataEntries } from "../../../../../../packages/shared/src/catalog/commands/data";
-import { catalogBoxModel } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
 import { catalogBindingRef } from "../dataBinding";
 import { catalogBindingCommand } from "../dataBindingCommand";
 import { catalogBuilderBoundRows } from "../catalogDataRead";
@@ -30,8 +29,6 @@ import { insertTableColumns } from "../../../../../../packages/shared/src/catalo
 import { catalogColumnDisplayCommand } from "../tableCellDisplay";
 import { tableColumnDisplay } from "../../../../../../packages/shared/src/catalog/commands";
 import { newCatalogProjectDocument } from "../project";
-import { catalogRuleShapes } from "../ruleShapes";
-import { catalogCanvasNodeData } from "../canvasBinding";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
@@ -46,8 +43,6 @@ const BODY = "project:node:home-body" as NodeId;
 const TABLE = "project:node:table" as NodeId;
 const COLLECTION = "data:collection:users" as DataBindingRef["collectionId"];
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-const PEOPLE = "data:collection:people" as DataBindingRef["collectionId"];
 
 async function open(
   status: Record<string, unknown> = {},
@@ -176,8 +171,6 @@ async function open(
 }
 
 describe("ADR-341 Phase 4 — group rows · totals row on the Canvas", () => {
-  const texts = (t: Awaited<ReturnType<typeof open>>, id: string) =>
-    t.rows().map((row) => row.cells.map((cell) => cell.props.children));
   it("group rows: the field's default aggregate with unit · mixed units · blocked field", async () => {
     const t = await open();
     t.workspace.execute(

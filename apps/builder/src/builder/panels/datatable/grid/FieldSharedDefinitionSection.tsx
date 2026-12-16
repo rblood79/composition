@@ -1,3 +1,4 @@
+import { useDataTableI18n } from "../useDataTableI18n";
 import { shareableDefinition } from "../../../../../../../packages/shared/src/collections/sharedDefinitions";
 import type { DataOp } from "@composition/shared";
 import { useDataStore } from "../../../stores/data";
@@ -17,6 +18,7 @@ export function FieldSharedDefinitionSection({
   field: DataField;
   write: (ops: DataOp[], label?: string) => Promise<boolean>;
 }) {
+  const { t: dt } = useDataTableI18n();
   const collections = useDataStore((s) => s.collections);
   const candidates = [...collections.values()].flatMap((table) =>
     table.schema
@@ -42,11 +44,11 @@ export function FieldSharedDefinitionSection({
   return (
     <Section
       id="field-shared-definition"
-      title="공유 업무 정의"
+      title={dt("sharedDefinition.title")}
       collapsible={false}
     >
       <PropertyInput
-        label="정의 이름"
+        label={dt("sharedDefinition.name")}
         value={field.semantic?.name ?? ""}
         onChange={(name) => {
           void write([
@@ -66,7 +68,7 @@ export function FieldSharedDefinitionSection({
       {field.semantic ? (
         <>
           <PropertyInput
-            label="정의 버전"
+            label={dt("sharedDefinition.version")}
             value={field.semantic.version ?? ""}
             onChange={(version) => {
               void write([
@@ -80,7 +82,7 @@ export function FieldSharedDefinitionSection({
             }}
           />
           <PropertyInput
-            label="정의 출처"
+            label={dt("sharedDefinition.source")}
             value={field.semantic.source ?? ""}
             onChange={(source) => {
               void write([
@@ -96,7 +98,7 @@ export function FieldSharedDefinitionSection({
         </>
       ) : null}
       <PropertySelect
-        label="기존 정의 사용"
+        label={dt("sharedDefinition.existing")}
         value={
           field.sharedDefinition
             ? JSON.stringify([
@@ -107,7 +109,10 @@ export function FieldSharedDefinitionSection({
         }
         optionValueMode="literal"
         translateOptions={false}
-        options={[{ value: "", label: "이 필드에서 정의" }, ...candidates]}
+        options={[
+          { value: "", label: dt("sharedDefinition.local") },
+          ...candidates,
+        ]}
         onChange={(value) => {
           const pair = value
             ? (JSON.parse(value) as [string, string])
@@ -126,15 +131,10 @@ export function FieldSharedDefinitionSection({
           ]);
         }}
       />
-      {field.sharedDefinition ? (
-        <p>
-          타입·선택지·단위·집계 규칙·역할·필수 여부는 연결한 정의를 따릅니다. 이
-          필드의 라벨과 표시 형식은 별도로 설정할 수 있습니다.
-        </p>
-      ) : null}
+      {field.sharedDefinition ? <p>{dt("sharedDefinition.hint")}</p> : null}
       {uses.length > 0 ? (
         <div>
-          이 정의 변경의 영향
+          {dt("sharedDefinition.impact")}
           {uses.map((use) => (
             <DefinitionUsage
               key={`${use.table.id}:${use.field.id}`}
@@ -155,6 +155,7 @@ function DefinitionUsage({
   table: DataTable;
   field: DataField;
 }) {
+  const { t: dt } = useDataTableI18n();
   const usages = useDataUsageSource().useFieldUsage(table, field);
   return (
     <div>
@@ -164,11 +165,12 @@ function DefinitionUsage({
       <ul>
         {usages.map((use) => (
           <li key={`${use.id}:${use.reason}`}>
-            {use.type ?? "요소"} · {use.reason} · {use.id}
+            {use.type ?? dt("sharedDefinition.element")} · {use.reason} ·{" "}
+            {use.id}
           </li>
         ))}
       </ul>
-      {!usages.length ? <p>연결된 화면 요소 없음</p> : null}
+      {!usages.length ? <p>{dt("sharedDefinition.unused")}</p> : null}
     </div>
   );
 }

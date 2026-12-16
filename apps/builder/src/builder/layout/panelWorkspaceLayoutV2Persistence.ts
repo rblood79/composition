@@ -1,3 +1,5 @@
+import { parseJson } from "./panelWorkspaceJson";
+import { isRecord } from "../utils/valueGuards";
 import type { PanelLayoutState } from "../panels/core/types";
 import {
   parsePanelWorkspaceLayoutV2,
@@ -71,18 +73,6 @@ export interface PanelWorkspaceV1CompatibilityReadResult {
   view: PanelWorkspaceLegacyView;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parseJson(raw: string): PanelWorkspaceResult<unknown> {
-  try {
-    return { ok: true, value: JSON.parse(raw) as unknown };
-  } catch {
-    return { ok: false, error: "Invalid JSON" };
-  }
-}
-
 export function parsePanelLayoutV1BackupEnvelope(
   input: unknown,
 ): PanelWorkspaceResult<PanelLayoutV1BackupEnvelope> {
@@ -115,7 +105,7 @@ export function parsePanelLayoutV1BackupEnvelope(
   };
 }
 
-function parseV2Raw(
+export function parseV2Raw(
   raw: string,
   registry: readonly PanelWorkspaceRegistryEntry[],
 ): PanelWorkspaceResult<PanelWorkspaceLayoutV2> {

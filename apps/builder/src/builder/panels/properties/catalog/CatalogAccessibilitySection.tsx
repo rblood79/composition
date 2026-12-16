@@ -17,6 +17,7 @@ import { setNodeAttribute } from "../../../../../../../packages/shared/src/catal
 import {
   useCatalogEditContract,
   useCatalogNodeMetadata,
+  useCatalogStepSubscription,
   useCatalogWorkspace,
 } from "../../../catalogRuntime/react";
 import { PropertyInput } from "../../../components/property/PropertyInput";
@@ -62,10 +63,7 @@ export const CatalogAccessibilitySection = memo(
           )
         : "";
     }, [graph, nodeId]);
-    const subscribeAutomaticHtmlId = useCallback(
-      (notify: () => void) => workspace.runtime.subscribeSteps(() => notify()),
-      [workspace],
-    );
+    const subscribeAutomaticHtmlId = useCatalogStepSubscription(workspace);
     const ariaLabel = useCatalogNodeMetadata(nodeId, "ariaLabel");
 
     const writeAriaLabel = useCallback(

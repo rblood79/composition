@@ -10,6 +10,8 @@ import type {
 import type { SampleRule } from "@composition/sample-data";
 import type { PresetColumn } from "../types";
 
+export const round2 = (value: number): number => Math.round(value * 100) / 100;
+
 export interface ColumnExtra {
   required?: boolean;
   /** 컬럼별 빈 값 비율 0~1 */

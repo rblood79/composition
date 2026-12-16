@@ -86,7 +86,7 @@ export function AgentCommandConfirmDialogHost() {
             `react-aria-Dialog` 에 걸린다 — ConfirmDialog 와 같은 결함 (2026-09-14) */}
         <Dialog
           className="agent-confirm-dialog"
-          aria-label="Agent command approval"
+          aria-label={t("editor.agentCommandApproval")}
         >
           <div className="agent-confirm-header">
             <ShieldAlert aria-hidden="true" size={18} />

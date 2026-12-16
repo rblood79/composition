@@ -218,20 +218,14 @@ function drainSpatialStatsIfDev(): void {
   rectQueries = queries;
 }
 
-/** Each page grid's query rect (local), clipped to what the grid holds. */
-function queryGroups(
+/** 사각형을 페이지별 로컬 좌표로 옮겨 각 그리드의 범위와 교차한다. */
+export function queryRect(
   left: number,
   top: number,
   right: number,
   bottom: number,
-  query: (
-    index: RawSpatialIndex,
-    l: number,
-    t: number,
-    r: number,
-    b: number,
-  ) => Uint32Array,
 ): string[] {
+  if (!spatialIndex) return [];
   rectQueries += 1;
   const result: string[] = [];
   for (const [key, group] of groups) {
@@ -243,41 +237,9 @@ function queryGroups(
     const r = Math.min(right - (offset?.x ?? 0), e.right);
     const b = Math.min(bottom - (offset?.y ?? 0), e.bottom);
     if (l > r || t > b) continue;
-    appendStringIds(result, query(group.index, l, t, r, b));
+    appendStringIds(result, group.index.query_rect(l, t, r, b));
   }
   return result;
-}
-
-/**
- * 뷰포트 내 가시 요소 쿼리 (씬 좌표).
- * useViewportCulling에서 사용.
- */
-export function queryVisibleElements(
-  left: number,
-  top: number,
-  right: number,
-  bottom: number,
-): string[] {
-  if (!spatialIndex) return [];
-  return queryGroups(left, top, right, bottom, (index, l, t, r, b) =>
-    index.query_viewport(l, t, r, b),
-  );
-}
-
-/**
- * 사각형 영역 내 요소 쿼리 (씬 좌표).
- * 라쏘 선택에서 사용.
- */
-export function queryRect(
-  left: number,
-  top: number,
-  right: number,
-  bottom: number,
-): string[] {
-  if (!spatialIndex) return [];
-  return queryGroups(left, top, right, bottom, (index, l, t, r, b) =>
-    index.query_rect(l, t, r, b),
-  );
 }
 
 /**

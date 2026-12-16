@@ -1,3 +1,4 @@
+import { translateStored } from "../../i18n/loadMessages";
 /**
  * ADR-235 자산 쓰기 · 참조 준비 (breakdown §3.1).
  *
@@ -61,14 +62,14 @@ export function holdAssetSessionLock(
 
 export class AssetStoreUnavailableError extends Error {
   constructor() {
-    super("자산 저장소를 열 수 없습니다 (IndexedDB assets store 없음)");
+    super(translateStored("dataError.assetStore"));
     this.name = "AssetStoreUnavailableError";
   }
 }
 
 export class AssetMissingError extends Error {
   constructor(readonly ref: string) {
-    super(`자산 바이트가 없습니다: ${ref}`);
+    super(translateStored("dataError.assetMissing", { ref }));
     this.name = "AssetMissingError";
   }
 }

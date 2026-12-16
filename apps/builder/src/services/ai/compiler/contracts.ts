@@ -60,9 +60,6 @@ export const programContract = z.strictObject({
 export type BuilderCommandOperation = z.infer<typeof operation>;
 export type BuilderCommandProgram = z.infer<typeof programContract>;
 export type ElementToolName = keyof typeof elementToolContracts;
-export type ToolArgs<K extends ElementToolName> = z.infer<
-  (typeof elementToolContracts)[K]
->;
 
 /** 모델은 빈 operations로 실행 불가를 표현할 수 있다. executor는 계속 정확히 1 op만 허용한다. */
 export const programJsonSchema = () =>

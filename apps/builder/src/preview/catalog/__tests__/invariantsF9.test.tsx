@@ -4,7 +4,6 @@ import {
   addComponentOutputProperty,
   addRecord,
   createComponent,
-  insertNodes,
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import type {
@@ -15,11 +14,6 @@ import type {
   NodeId,
   StateVariableEntry,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { catalogBindingQuery } from "../../../../../../packages/shared/src/catalog/runtime/viewQuery";
-import { createRuntimeState } from "../../../../../../packages/shared/src/state/runtimeState";
-import { catalogCodeViewSession } from "../../../builder/catalogRuntime/codeViewEdit";
-import { catalogCodeViewApply } from "../../../builder/catalogRuntime/codeViewEdit";
-import { catalogVisibleVariables } from "../../../builder/catalogRuntime/interactions";
 import { openAdr280Preview } from "./support/adr280Harness";
 
 /**
@@ -83,7 +77,6 @@ async function openPicker() {
     run,
   };
 }
-
 
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { catalogVariableCommands } from "../../../builder/catalogRuntime/stateVariables";
@@ -209,7 +202,11 @@ describe("invariants F10 — an input variable's type change and the instances t
         key: "role",
         name: "role",
         kind: "variable",
-        variable: { id: variableId, valueType: "string", defaultValue: "guest" },
+        variable: {
+          id: variableId,
+          valueType: "string",
+          defaultValue: "guest",
+        },
       }),
     );
     h.run(

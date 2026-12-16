@@ -1,7 +1,6 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
-import { setRowDisplay } from "../../../../../../packages/shared/src/catalog/commands/rowDisplay";
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";

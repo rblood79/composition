@@ -1,3 +1,4 @@
+import { translateStored } from "../../i18n/loadMessages";
 /**
  * ADR-235 Phase 6 — 프로젝트 디렉토리 연결 (Chromium File System Access, 프로젝트별 opt-in).
  *
@@ -141,7 +142,8 @@ export function fsaDirectoryTarget(
     },
     async write(path, bytes) {
       const handle = await fileHandle(root, path, true);
-      if (!handle) throw new Error(`파일을 만들 수 없습니다: ${path}`);
+      if (!handle)
+        throw new Error(translateStored("dataError.createFile", { path }));
       const writable = await handle.createWritable();
       await writable.write(bytes as BufferSource);
       await writable.close();

@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import ts from "typescript";
 import { localizedStrings } from "./translations";
 
 const SRC_ROOT = path.resolve(__dirname, "..");
@@ -77,7 +78,49 @@ function collectSourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+// A JSX expression can wrap a template or a conditional several lines below its attribute.
+function expressionLines(source: string): number[] {
+  if (!/[가-힣]/.test(source)) return [];
+  const file = ts.createSourceFile(
+    "ui.tsx",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const lines: number[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxExpression(node) && node.expression) {
+      const check = (value: ts.Expression): void => {
+        if (ts.isConditionalExpression(value)) {
+          check(value.whenTrue);
+          check(value.whenFalse);
+        } else if (
+          (ts.isTemplateExpression(value) || ts.isStringLiteralLike(value)) &&
+          /[가-힣]/.test(value.getText(file))
+        ) {
+          lines.push(
+            1 + file.getLineAndCharacterOfPosition(value.getStart(file)).line,
+          );
+        }
+      };
+      check(node.expression);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return lines;
+}
+
 describe("ADR-200 후속 — 빌더 chrome 한국어 리터럴", () => {
+  it("조건식과 템플릿 안의 UI 문구도 검사한다", () => {
+    expect(
+      expressionLines("<input aria-label={ok ? `${label} 자동` : label} />"),
+    ).toEqual([1]);
+    expect(
+      expressionLines('<span>{count ? t("count") : "없음"}</span>'),
+    ).toEqual([1]);
+  });
+
   it("사람이 읽는 자리에 한국어 리터럴이 없다", () => {
     const offenders: string[] = [];
 
@@ -87,6 +130,10 @@ describe("ADR-200 후속 — 빌더 chrome 한국어 리터럴", () => {
 
       const source = fs.readFileSync(file, "utf8");
 
+      if (relative.endsWith(".tsx")) {
+        for (const line of expressionLines(source))
+          offenders.push(`${relative}:${line} [expression]`);
+      }
       // 대화상자는 호출이 여러 줄에 걸치므로 파일 전체를 본다.
       for (const match of source.matchAll(DIALOG_ARG)) {
         const line = source.slice(0, match.index).split("\n").length;
@@ -131,18 +178,17 @@ describe("ADR-200 후속 — 빌더 chrome 한국어 리터럴", () => {
     expect(offenders).toEqual([]);
   });
 
-  /**
-   * `datatable` / `debugger` 는 `Record<string, string>` 이라 타입이
-   * ko/en 대칭을 강제하지 못한다 — 한쪽에만 키를 넣어도 컴파일된다. 그 자리에서
-   * 빠진 키는 화면에 키 문자열 (`datatable.tabs`) 로 그대로 나온다.
-   */
-  it("타입이 강제하지 못하는 네임스페이스도 ko/en 키 집합이 같다", () => {
-    for (const namespace of ["datatable", "debugger"]) {
-      const keysOf = (locale: "ko-KR" | "en-US") =>
-        Object.keys(localizedStrings[locale])
-          .filter((key) => key.startsWith(`${namespace}.`))
-          .sort();
-      expect(keysOf("ko-KR"), namespace).toEqual(keysOf("en-US"));
-    }
+  it("두 언어의 모든 UI 키가 일치하며 영어 번역에 한국어가 섞이지 않는다", () => {
+    const english = localizedStrings["en-US"];
+    expect(Object.keys(localizedStrings["ko-KR"]).sort()).toEqual(
+      Object.keys(english).sort(),
+    );
+    expect(
+      Object.keys(english).filter(
+        (key) =>
+          typeof english[key] === "string" &&
+          /[가-힣]/.test(String(english[key])),
+      ),
+    ).toEqual([]);
   });
 });

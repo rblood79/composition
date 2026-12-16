@@ -23,25 +23,6 @@ export function lerpColor(
   return result;
 }
 
-/** transform 분해 보간 */
-export interface DecomposedTransform {
-  translateX: number;
-  translateY: number;
-  scaleX: number;
-  scaleY: number;
-  rotate: number;
-}
-
-/** box-shadow 보간 */
-export interface ShadowValues {
-  dx: number;
-  dy: number;
-  sigmaX: number;
-  sigmaY: number;
-  spread: number;
-  color: Float32Array;
-}
-
 /**
  * 숫자 보간 가능한 CSS 속성 (SSOT).
  * StoreRenderBridge의 transition 감지 + interpolateProperty 양쪽에서 참조.

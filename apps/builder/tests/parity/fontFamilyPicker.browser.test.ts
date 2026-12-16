@@ -5,15 +5,21 @@ import { userEvent } from "vitest/browser";
 import { I18nProvider } from "@/i18n";
 import { loadAllLocaleMessages } from "@/i18n/loadMessages";
 import { FontFamilyPicker } from "@/builder/panels/fonts/FontFamilyPicker";
+import "@composition/shared/components/styles/theme/builder-system.css";
 import "@/builder/components/styles/index.css";
 import "@/builder/panels/themes/ThemesPanel.css";
 // (the item row's flex lives in the chrome popup-list sheet since 33b96ae05 — production loads it
 // through `builder/styles/index.css`)
 import "@/builder/styles/modules/builder-popup-list.css";
 
-it.each(["theme", "element"] as const)(
-  "%s 긴 서체명을 줄이고 전체 값·선택 이름은 보존한다",
-  async (scope) => {
+it.each([
+  ["theme", "en-US", "Font", "Font family"],
+  ["element", "en-US", undefined, "Font family"],
+  ["theme", "ko-KR", "글꼴", "글꼴"],
+  ["element", "ko-KR", undefined, "글꼴"],
+] as const)(
+  "%s %s 긴 서체명을 줄이고 전체 값·선택 이름은 보존한다",
+  async (scope, initialLocale, legend, accessibleName) => {
     await loadAllLocaleMessages();
     const fullName =
       "LongFontFamilyNameForTypographyPickerOverflowVerification";
@@ -32,7 +38,7 @@ it.each(["theme", "element"] as const)(
       await act(async () =>
         root.render(
           createElement(I18nProvider, {
-            initialLocale: "en-US",
+            initialLocale,
             children: createElement(FontFamilyPicker, {
               scope,
               label: scope === "theme" ? "Font" : undefined,
@@ -51,12 +57,12 @@ it.each(["theme", "element"] as const)(
       expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(
         host.getBoundingClientRect().right,
       );
-      expect(host.querySelector("legend")?.textContent).toBe(
-        scope === "theme" ? "Font" : undefined,
-      );
-      await userEvent.click(
-        host.querySelector<HTMLButtonElement>(".font-picker-trigger")!,
-      );
+      expect(host.querySelector("legend")?.textContent).toBe(legend);
+      const trigger = host.querySelector<HTMLButtonElement>(
+        ".font-picker-trigger",
+      )!;
+      expect(trigger.getAttribute("aria-label")).toBe(accessibleName);
+      await userEvent.click(trigger);
       const item = document.querySelector<HTMLElement>(
         `.font-picker-item[data-key="${fullName}"]`,
       )!;

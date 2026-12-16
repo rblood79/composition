@@ -1,3 +1,4 @@
+import { useSemanticLabel } from "@/i18n";
 import { useState, useEffect, useCallback } from "react";
 import { SearchField } from "../../components/ui/SearchField";
 import { useRecentSearches } from "../../hooks/useRecentSearches";
@@ -15,6 +16,7 @@ interface ComponentSearchProps {
  * - Filters ComponentList in real-time
  */
 export function ComponentSearch({ onSearchChange }: ComponentSearchProps) {
+  const textLabel = useSemanticLabel();
   const [query, setQuery] = useState("");
   const { addSearch } = useRecentSearches();
 
@@ -43,8 +45,8 @@ export function ComponentSearch({ onSearchChange }: ComponentSearchProps) {
       appearance="control"
       value={query}
       onChange={handleChange}
-      placeholder="Search components…"
-      aria-label="Search components"
+      placeholder={textLabel("Search components…")}
+      aria-label={textLabel("Search components")}
     />
   );
 }

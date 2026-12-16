@@ -171,7 +171,6 @@ describe("ADR-284 G0 — RED until the data view phases", () => {
     const [tableId, list] = h.ids as [NodeId, NodeId];
     bind(h, [tableId, list]);
     const { command } = catalogSortFollowCommand(
-      h.workspace.runtime.graph,
       { tableId, followerIds: [list] },
       h.workspace.newId,
     );

@@ -1,3 +1,4 @@
+import { edgePixels } from "./boxModel";
 import { isGanttPart } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
 import { activeComponentRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
@@ -451,14 +452,10 @@ function linkOutShapes(input: CatalogRuleShapeInput): Shape[] {
   if (!icon) return [];
   const glyph = catalogLinkOutGlyph(input.type, input.node.props.size);
   const box = catalogBoxModel(input.node);
-  const px = (value: unknown) =>
-    typeof value === "number"
-      ? value
-      : Number.parseFloat(String(value ?? 0)) || 0;
   // An icon's x is in the padding box (the shape converter shifts it past the border — the DOM
   // glyph is placed from the padding box too): the padding box width less the own right padding.
-  const border = snapBorderWidth(px(box.borderWidth));
-  const ownRight = px(box.padding?.right) + border * 2;
+  const border = snapBorderWidth(edgePixels(box.borderWidth));
+  const ownRight = edgePixels(box.padding?.right) + border * 2;
   const color =
     catalogRuleTextColor(input) ??
     (resolveToken(
@@ -478,7 +475,9 @@ function linkOutShapes(input: CatalogRuleShapeInput): Shape[] {
       y:
         cardEnd === undefined
           ? input.rect.height / 2
-          : input.rect.height - border * 2 - px(box.padding?.bottom) / 2,
+          : input.rect.height -
+            border * 2 -
+            edgePixels(box.padding?.bottom) / 2,
       fontSize: glyph.size,
       fill: color,
       strokeWidth: 2,
@@ -496,13 +495,9 @@ function inlineAlertIconShapes(input: CatalogRuleShapeInput): Shape[] {
   const icon = catalogInlineAlertIcon(input.node.props);
   if (!icon) return [];
   const box = catalogBoxModel(input.node);
-  const px = (value: unknown) =>
-    typeof value === "number"
-      ? value
-      : Number.parseFloat(String(value ?? 0)) || 0;
   // (An icon's x · y are in the padding box — the shape converter shifts them past the border.)
-  const border = snapBorderWidth(px(box.borderWidth));
-  const ownRight = px(box.padding?.right) + border * 2;
+  const border = snapBorderWidth(edgePixels(box.borderWidth));
+  const ownRight = edgePixels(box.padding?.right) + border * 2;
   const color = icon.color.startsWith("{")
     ? (resolveToken(icon.color as TokenRef, input.theme ?? "light") as string)
     : icon.color;
@@ -511,7 +506,7 @@ function inlineAlertIconShapes(input: CatalogRuleShapeInput): Shape[] {
       type: "icon_font",
       iconName: icon.iconName,
       x: input.rect.width - ownRight - icon.size / 2,
-      y: px(box.padding?.top) + icon.size / 2,
+      y: edgePixels(box.padding?.top) + icon.size / 2,
       fontSize: icon.size,
       fill: color,
       strokeWidth: 2,

@@ -48,7 +48,6 @@ import {
 import { PropertyFieldTemplateInput } from "../../../components/property/PropertyFieldTemplateInput";
 import { PropertyIconPicker } from "../../../components/property/PropertyIconPicker";
 import { PropertyInput } from "../../../components/property/PropertyInput";
-import { useSelectionState } from "../../../components/property/propertySelection";
 import {
   catalogCalendarDurationFits,
   catalogColumnSizeFits,
@@ -2045,9 +2044,13 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
     ? allFields.find((f) => f.key === SELECTION_LOCK_KEY)
     : undefined;
   // 위치 격자는 간격 · 교차 간격을 오른쪽 칸으로 받아 간다 (사용자 결정 2026-12-12 시안).
-  const asideFields = allFields.some((f) => f.key === "placement")
-    ? allFields.filter((f) => PLACEMENT_ASIDE_KEYS.includes(f.key))
-    : [];
+  const asideFields = useMemo(
+    () =>
+      allFields.some((f) => f.key === "placement")
+        ? allFields.filter((f) => PLACEMENT_ASIDE_KEYS.includes(f.key))
+        : [],
+    [allFields],
+  );
   // 「필수」 칩은 필수 표시 seg 와 한 몸 — 표시 방식을 하나라도 켜면 isRequired true, 모두 끄면 false.
   const requiredField = allFields.some((f) => f.key === "necessityIndicator")
     ? allFields.find((f) => f.key === "isRequired")
@@ -2062,13 +2065,7 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
               !asideFields.includes(f),
           )
         : allFields,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      allFields,
-      lockField,
-      requiredField,
-      asideFields.map((f) => f.key).join("|"),
-    ],
+    [allFields, lockField, requiredField, asideFields],
   );
   // ADR-159 P4a: 조상(또는 master 소비자) collection 소유자의 컬럼 — 필드 피커 소스.
   const ownerFields = useFieldOwnerFields(elementId);
@@ -2156,9 +2153,6 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
       }
     />
   ) : null;
-  // 지금 그리는 섹션의 오른쪽 액션 필드 (기준 행 key 마다) — `sections.map` 이 섹션마다 채운다.
-  let sectionActionFields:
-    ReadonlyMap<string, readonly ResolvedField[]> | undefined;
   const writeAction = (
     field: Pick<ResolvedField, "origin" | "key">,
     value: unknown,
@@ -2187,16 +2181,14 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
       </>
     );
   };
-  const actionsOfRow = (row: readonly ResolvedField[]) => {
-    const found = row.flatMap(
-      (field) => sectionActionFields?.get(field.key) ?? [],
-    );
-    return found.length > 0 ? found : undefined;
-  };
   // 행 끝 칸 — 액션 필드가 딸린 행은 `FieldRowActions`, 아니면 「기본값으로」.
-  const renderRowEnd = (row: readonly ResolvedField[]) => {
-    const actions = actionsOfRow(row);
-    return actions ? (
+  const renderRowEnd = (
+    row: readonly ResolvedField[],
+    actionFields: SectionLayout["rowActionFields"],
+  ) => {
+    const actions =
+      actionFields && row.flatMap((field) => actionFields.get(field.key) ?? []);
+    return actions?.length ? (
       <FieldRowActions
         row={row}
         actions={actions}
@@ -2212,7 +2204,10 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
       />
     );
   };
-  const renderRows = (packed: readonly ResolvedField[][]) =>
+  const renderRows = (
+    packed: readonly ResolvedField[][],
+    actionFields: SectionLayout["rowActionFields"],
+  ) =>
     packed.map((row) =>
       row.length === 1 && ROW_LAYOUT[row[0]!.kind] === "bare" ? (
         renderField(row[0]!)
@@ -2247,7 +2242,7 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
               ))}
             </div>
           ) : (
-            renderRowEnd(row)
+            renderRowEnd(row, actionFields)
           )}
         </div>
       ),
@@ -2257,11 +2252,12 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
   const renderSectionRows = (
     section: string,
     packed: readonly ResolvedField[][],
+    actionFields: SectionLayout["rowActionFields"],
   ) => {
     const inserts = (sectionInserts ?? []).filter(
       (item) => item.section === section,
     );
-    if (inserts.length === 0) return renderRows(packed);
+    if (inserts.length === 0) return renderRows(packed, actionFields);
     const rowAt = (key: string, offset = 0) => {
       const at = packed.findIndex((row) => row.some((f) => f.key === key));
       return at < 0 ? packed.length : at + offset;
@@ -2291,12 +2287,12 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
           from = item.at;
           return (
             <Fragment key={item.key}>
-              {renderRows(head)}
+              {renderRows(head, actionFields)}
               {item.node}
             </Fragment>
           );
         })}
-        {renderRows(packed.slice(from))}
+        {renderRows(packed.slice(from), actionFields)}
       </>
     );
   };
@@ -2308,7 +2304,7 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
       )}
       {sections.map((layout) => {
         const { section, sourceRows, rows, chipGroups, dependents } = layout;
-        sectionActionFields = layout.rowActionFields;
+        const { rowActionFields } = layout;
         const tail = extrasBySection.get(section);
         const lead = leadsBySection.get(section) ?? null;
         const head =
@@ -2354,14 +2350,14 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
             actions={headerActions(layout, section)}
           >
             {head}
-            {renderRows(sourceRows)}
+            {renderRows(sourceRows, rowActionFields)}
             {lead}
             {entry?.chipsFirst ? chips : null}
-            {renderSectionRows(section, rows)}
+            {renderSectionRows(section, rows, rowActionFields)}
             {/* boolean 은 섹션당 칩 묶음 (Options → Show → Fill) — 전폭 217, 행 래퍼 없음.
                 칩이 게이트인 종속 필드 (Value Label · Legend Position) 는 묶음 바로 아래 */}
             {entry?.chipsFirst ? null : chips}
-            {renderRows(dependents)}
+            {renderRows(dependents, rowActionFields)}
             {tail}
           </PropertySection>
         );

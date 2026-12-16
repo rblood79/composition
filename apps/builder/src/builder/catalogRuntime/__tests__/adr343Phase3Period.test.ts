@@ -210,7 +210,6 @@ describe("ADR-343 Phase 3 — 「현재 유효만」 on a list", () => {
     const h = await site();
     expect(h.shown()).toEqual([0, 1, 2]);
     const { command, created } = catalogPeriodConditionCommand(
-      h.graph,
       { listId: LIST, period: "mount" },
       h.workspace.newId,
     );
@@ -236,7 +235,6 @@ describe("ADR-343 Phase 3 — 「현재 유효만」 on a list", () => {
     const h = await site();
     h.workspace.execute(
       catalogPeriodConditionCommand(
-        h.graph,
         { listId: LIST, period: "mount", value: "2000-06-01" },
         h.workspace.newId,
       ).command,

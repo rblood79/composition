@@ -12,6 +12,7 @@
  * 합성 핸들러는 root 에서 돌아 너무 늦다). 컨테이너 capture 가드는 `[data-page-header]`
  * 자손이면 Skia 선판정만 건너뛴다.
  */
+import { useOptionalI18n, useSemanticLabel } from "@/i18n";
 import { Code, Play, X } from "lucide-react";
 
 import {
@@ -207,6 +208,7 @@ function PageTitleInput({
   title,
   onRenameCommit,
 }: Pick<PageHeaderItemProps, "id" | "title" | "onRenameCommit">) {
+  const localeText = useOptionalI18n();
   const renameCancelRef = useRef(false);
   const draftRef = useRef(title);
   const doneRef = useRef(false);
@@ -224,7 +226,10 @@ function PageTitleInput({
     <input
       className="page-title-edit-input"
       data-text-editing="true"
-      aria-label={`Rename page ${title}`}
+      aria-label={
+        localeText?.t("editor.renamePage", { value: title }) ??
+        `Rename page ${title}`
+      }
       defaultValue={title}
       autoFocus
       onFocus={(event) => event.currentTarget.select()}
@@ -269,6 +274,8 @@ const PageHeaderItem = memo(function PageHeaderItem({
   codeOpen,
   onToggleCode,
 }: PageHeaderItemProps) {
+  const localeText = useOptionalI18n();
+  const textLabel = useSemanticLabel();
   const compact = lod === "compact";
   return (
     <div
@@ -290,9 +297,12 @@ const PageHeaderItem = memo(function PageHeaderItem({
               타이틀 띠만 (배선 뒤 compact 노출 방식은 그 ADR 이 정한다 — ADR-226 R4). */}
           {!compact && (
             <ActionIconButton
-              aria-label={`Play ${title}`}
+              aria-label={
+                localeText?.t("editor.playPage", { value: title }) ??
+                `Play ${title}`
+              }
               className={PAGE_HEADER_ACTION_CLASS}
-              tooltip="Play"
+              tooltip={textLabel("Play")}
             >
               <Play aria-hidden="true" size={iconProps.size} />
             </ActionIconButton>
@@ -302,9 +312,12 @@ const PageHeaderItem = memo(function PageHeaderItem({
               눌림 상태는 호스트의 visibility 가 정본 (controlled). 패널은 세션의 현재 page 를 보여 준다. */}
           {!compact && (
             <ActionIconToggleButton
-              aria-label={`Code ${title}`}
+              aria-label={
+                localeText?.t("editor.codePage", { value: title }) ??
+                `Code ${title}`
+              }
               className={PAGE_HEADER_ACTION_CLASS}
-              tooltip="Code"
+              tooltip={textLabel("Code")}
               isSelected={codeOpen}
               onChange={() => onToggleCode?.(id)}
             >
@@ -317,9 +330,15 @@ const PageHeaderItem = memo(function PageHeaderItem({
               동작은 보류 — onPress 는 close 의미가 확정되면 배선한다. */}
           {!compact && (
             <ActionIconButton
-              aria-label={closable ? `Delete ${title}` : `Close ${title}`}
+              aria-label={
+                closable
+                  ? (localeText?.t("editor.deletePage", { value: title }) ??
+                    `Delete ${title}`)
+                  : (localeText?.t("editor.closePage", { value: title }) ??
+                    `Close ${title}`)
+              }
               className={PAGE_HEADER_ACTION_CLASS}
-              tooltip={closable ? "Delete component" : "Close"}
+              tooltip={textLabel(closable ? "Delete component" : "Close")}
               // ADR-279 Decision 6: a Local page card's × deletes the component (asks first).
               onPress={closable ? () => onClose?.(id) : undefined}
             >

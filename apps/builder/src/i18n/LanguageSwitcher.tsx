@@ -32,10 +32,7 @@ export interface LanguageSwitcherProps {
  * <LanguageSwitcher label="언어" />
  * ```
  */
-export function LanguageSwitcher({
-  label,
-  className,
-}: LanguageSwitcherProps) {
+export function LanguageSwitcher({ label, className }: LanguageSwitcherProps) {
   const { locale, setLocale, t } = useI18n();
 
   const options = useMemo(
@@ -48,7 +45,7 @@ export function LanguageSwitcher({
   );
 
   const handleSelectionChange = (value: string) => {
-    if (value in localeConfigs) {
+    if (Object.hasOwn(localeConfigs, value)) {
       setLocale(value as SupportedLocale);
     }
   };

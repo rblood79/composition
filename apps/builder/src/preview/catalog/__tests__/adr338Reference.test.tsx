@@ -125,7 +125,6 @@ async function open(
     (item) => item.key === "team.name",
   )!;
   const { command, created } = catalogReferenceValueCommand(
-    h.workspace.runtime.graph,
     { listId: list, field },
     h.workspace.newId,
   );

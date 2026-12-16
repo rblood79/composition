@@ -13,7 +13,6 @@ import type {
 import {
   addCollection,
   insertNodes,
-  updateCollection,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { catalogBuilderBoundRows } from "../catalogDataRead";
@@ -77,7 +76,7 @@ async function site(entry = parts()) {
     }),
     library,
   );
-  const workspace = new CatalogWorkspace(
+  const workspace: CatalogWorkspace = new CatalogWorkspace(
     graph,
     new CatalogStorage(indexedDB, `shown-${Math.random()}`),
     {

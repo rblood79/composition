@@ -8,7 +8,6 @@ import { describe, expect, it } from "vitest";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { dialogPrototypeLibrary } from "../../../../scripts/adr332PrototypeLibrary";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
-import { catalogPartSource } from "../../../../../../packages/shared/src/catalog/document/originFork";
 import {
   duplicateNodes,
   moveNodes,

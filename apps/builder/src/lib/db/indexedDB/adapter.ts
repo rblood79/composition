@@ -247,23 +247,6 @@ export class IndexedDBAdapter implements DatabaseAdapter {
     });
   }
 
-  private async getAllByIndex<T>(
-    storeName: string,
-    indexName: string,
-    value: string,
-  ): Promise<T[]> {
-    const db = this.ensureDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, "readonly");
-      const store = tx.objectStore(storeName);
-      const index = store.index(indexName);
-      const request = index.getAll(value);
-
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  }
-
   // === Projects ===
 
   projects = {

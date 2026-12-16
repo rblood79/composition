@@ -4,6 +4,7 @@ import {
   moveNodes,
   catalogHomePageId,
   updatePage,
+  updatePageRoutes,
 } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
 import { generateSlugFromTitle } from "../../utils/slugValidator";
@@ -315,11 +316,9 @@ export function catalogGeneratedRoute(
 
 /** The resolved route over a route table (`catalogResolvedRoute` · a follow edit in progress). */
 function resolvedRouteIn(
-  pages: readonly PageEntry[],
+  page: PageEntry | undefined,
   routes: ReadonlyMap<string, string>,
-  pageId: EntryId<"page">,
 ): string | undefined {
-  const page = pages.find((entry) => entry.id === pageId);
   const route = page && routes.get(page.id);
   if (!page || !route || route === "/") return undefined;
   const parent = page.parentId ? routes.get(page.parentId) : undefined;
@@ -335,9 +334,8 @@ export function catalogResolvedRoute(
   pageId: EntryId<"page">,
 ): string | undefined {
   return resolvedRouteIn(
-    pages,
+    pages.find((page) => page.id === pageId),
     new Map(pages.map((page) => [page.id, page.route])),
-    pageId,
   );
 }
 
@@ -351,50 +349,51 @@ export function catalogRouteFollowEdit(
   pages: readonly PageEntry[],
   pageIds: readonly EntryId<"page">[],
 ): { command: CatalogCommand } | { refused: "ROUTE_TAKEN" } | undefined {
-  const routes = new Map(pages.map((page) => [page.id as string, page.route]));
-  const parentOf = new Map(pages.map((page) => [page.id, page.parentId]));
-  const within = (id: EntryId<"page">, ancestor: EntryId<"page">) => {
-    for (
-      let at = parentOf.get(id), hops = 0;
-      at && hops <= pages.length;
-      at = parentOf.get(at), hops++
-    )
-      if (at === ancestor) return true;
-    return false;
-  };
-  const changed = new Set<EntryId<"page">>();
+  if (!pageIds.length) return undefined;
+  const byId = new Map<EntryId<"page">, PageEntry>();
+  const routes = new Map<EntryId<"page">, string>();
+  const children = new Map<EntryId<"page">, EntryId<"page">[]>();
+  for (const page of pages) {
+    byId.set(page.id, page);
+    routes.set(page.id, page.route);
+    if (page.parentId) {
+      const siblings = children.get(page.parentId);
+      if (siblings) siblings.push(page.id);
+      else children.set(page.parentId, [page.id]);
+    }
+  }
+  const changed = new Map<EntryId<"page">, string>();
   for (const pageId of pageIds) {
     const from = routes.get(pageId);
-    const to = resolvedRouteIn(pages, routes, pageId);
+    const to = resolvedRouteIn(byId.get(pageId), routes);
     if (!from || !to || to === from) continue;
-    for (const page of pages) {
-      const route = routes.get(page.id)!;
-      if (
-        page.id === pageId ||
-        (within(page.id, pageId) && route.startsWith(`${from}/`))
-      ) {
-        routes.set(page.id, `${to}${route.slice(from.length)}`);
-        changed.add(page.id);
-      }
+    const prefix = from + "/";
+    const pending = [pageId];
+    for (let index = 0; index < pending.length; index++) {
+      const id = pending[index]!;
+      // A custom route can still have descendants that follow the original prefix.
+      const nested = children.get(id);
+      if (nested)
+        for (const child of nested) {
+          // Single-parent tree. A cycle reachable from this root must include it.
+          if (child !== pageId) pending.push(child);
+        }
+      const route = routes.get(id)!;
+      if (id !== pageId && !route.startsWith(prefix)) continue;
+      const next = to + route.slice(from.length);
+      routes.set(id, next);
+      changed.set(id, next);
     }
   }
   if (!changed.size) return undefined;
-  for (const id of changed)
-    if (
-      pages.some(
-        (page) => page.id !== id && routes.get(page.id) === routes.get(id),
-      )
-    )
-      return { refused: "ROUTE_TAKEN" };
-  const commands = [...changed].map((id) =>
-    updatePage({ id, fields: { route: routes.get(id)! } }),
-  );
-  return {
-    command: (reader) => ({
-      label: "Update route",
-      ops: commands.flatMap((command) => command(reader).ops),
-    }),
-  };
+  // Check the final route table once, including conflicts between two moved pages.
+  const destinations = new Set(changed.values());
+  if (
+    destinations.size !== changed.size ||
+    pages.some((page) => !changed.has(page.id) && destinations.has(page.route))
+  )
+    return { refused: "ROUTE_TAKEN" };
+  return { command: updatePageRoutes(changed) };
 }
 
 /**

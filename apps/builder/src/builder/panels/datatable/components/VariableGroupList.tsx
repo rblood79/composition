@@ -12,13 +12,17 @@
 import { File, Variable } from "lucide-react";
 import { useMemo } from "react";
 import { GridList, GridListItem } from "react-aria-components/GridList";
-import { translateKey, useI18n, useOptionalI18n } from "../../../../i18n";
+import { useI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
 import { iconEditProps, iconProps } from "../../../../utils/ui/uiConstants";
 import { Section } from "../../../components/panel/Section";
 import { ActionIconButton } from "../../../components/ui/ActionIconButton";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { useProjectVariableDefs, useVariables } from "../../../stores/data";
-import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
+import {
+  useDataTableEditorMode,
+  useDataTableEditorStore,
+} from "../stores/dataTableEditorStore";
 import type { VariableGroupId } from "../types/editorTypes";
 import { useDataVariablesHost } from "../usage/dataVariablesHost";
 
@@ -36,14 +40,8 @@ interface GroupRow {
 }
 
 export function VariableGroupList({ projectId }: VariableGroupListProps) {
-  const i18n = useOptionalI18n();
+  const { localize, t } = useDataTableI18n();
   const { t: tr } = useI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
-  const t = (
-    key: string,
-    params?: Record<string, string | number | boolean>,
-  ) => (i18n ? i18n.t(`datatable.${key}`, params) : key);
 
   const variables = useVariables();
   const projectDefs = useProjectVariableDefs();
@@ -74,7 +72,7 @@ export function VariableGroupList({ projectId }: VariableGroupListProps) {
     })),
   ];
 
-  const mode = useDataTableEditorStore((state) => state.mode);
+  const mode = useDataTableEditorMode();
   const openVariables = useDataTableEditorStore((state) => state.openVariables);
   const openVariableCreator = useDataTableEditorStore(
     (state) => state.openVariableCreator,

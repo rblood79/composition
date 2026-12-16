@@ -263,23 +263,34 @@ describe("Breadcrumbs is S2's — RAC Breadcrumb > Link(content) + separator · 
     ).not.toBe(true);
   });
 
-  it("a crumb on its own (the Components page sample) renders in a RAC host and shows its separator", async () => {
+  it("the Library shows the crumb in Breadcrumbs with a separator between items", async () => {
     const { workspace } = await open([palette()], "crumbs");
     workspace.showDefinition(
-      "lib:definition:origin-component-breadcrumb-item-default" as never,
+      "lib:definition:origin-component-breadcrumb-item-default",
     );
-    // (The Components page is the workspace's view root now.)
     const root = workspace.root;
-    const sample = [...root.domInputs.values()].find(
-      (r) =>
-        root.typeOf(r) === "Breadcrumb" &&
-        root.domInputs.get(r.parentId) &&
-        root.typeOf(root.domInputs.get(r.parentId)!) !== "Breadcrumbs",
-    )!;
-    const markup = renderToStaticMarkup(renderCatalogDom(root, sample.id));
-    expect(markup).toContain('class="react-aria-Breadcrumbs"');
-    expect(markup).toContain("breadcrumb-link");
-    expect(markup.match(/react-aria-Icon/g)).toHaveLength(1);
+    const inputs = [...root.domInputs.values()];
+    const crumbs = inputs.filter((r) => root.typeOf(r) === "Breadcrumb");
+    expect(crumbs.length).toBeGreaterThan(1);
+    for (const crumb of crumbs) {
+      expect(root.typeOf(root.domInputs.get(crumb.parentId)!)).toBe(
+        "Breadcrumbs",
+      );
+    }
+    const host = root.domInputs.get(crumbs[0]!.parentId)!;
+    const markup = renderToStaticMarkup(renderCatalogDom(root, host.id));
+    const container = document.createElement("div");
+    container.innerHTML = markup;
+    const items = container.querySelectorAll(
+      ".react-aria-Breadcrumbs .react-aria-Breadcrumb",
+    );
+    expect(items.length).toBeGreaterThan(1);
+    expect(items[0]!.querySelector(".breadcrumb-link")).not.toBeNull();
+    expect(items[0]!.querySelectorAll(".react-aria-Icon")).toHaveLength(1);
+    expect(
+      items[items.length - 1]!.querySelector(".react-aria-Icon"),
+    ).toBeNull();
+    workspace.dispose();
   });
 
   it("an edit of a crumb's href reaches its Link", async () => {

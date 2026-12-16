@@ -9,30 +9,14 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import {
-  insertNodes,
-  setFields,
-} from "../../../../../../packages/shared/src/catalog/commands";
+import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import { setDataEntries } from "../../../../../../packages/shared/src/catalog/commands/data";
-import { catalogBoxModel } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
 import { catalogBindingRef } from "../dataBinding";
 import { catalogBindingCommand } from "../dataBindingCommand";
 import { catalogBoundRows } from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import { catalogReferenceMarkText } from "../../../../../../packages/shared/src/catalog/resolution/tableColumns";
-import { catalogTableTotalsCommand } from "../tableTotals";
-import {
-  catalogColumnEditableCommand,
-  catalogColumnEditableOn,
-  catalogColumnEditorOf,
-} from "../tableEditableCell";
-import { catalogTableDetailCommand } from "../tableDetail";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
-import { insertTableColumns } from "../../../../../../packages/shared/src/catalog/commands";
-import { catalogColumnDisplayCommand } from "../tableCellDisplay";
-import { tableColumnDisplay } from "../../../../../../packages/shared/src/catalog/commands";
 import { newCatalogProjectDocument } from "../project";
-import { catalogRuleShapes } from "../ruleShapes";
-import { catalogCanvasNodeData } from "../canvasBinding";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";

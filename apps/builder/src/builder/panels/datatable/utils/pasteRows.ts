@@ -9,31 +9,24 @@
  *   단위로 타입을 정하고 변환기 (`normalizeRows(…, "text")`) 가 그 타입으로 읽는다 (`01234` 는 글자로 남는다).
  * - JSON 은 큰 정수를 보존해 읽는다 (`parseJsonLossless` — 2^53 을 넘는 정수 literal 은 글자).
  */
+import { isRecord } from "../../../utils/valueGuards";
 import { parseJsonLossless } from "../../../../../../../packages/shared/src/collections/intake/parseJsonLossless";
 import type { IntakeSource } from "../../../../../../../packages/shared/src/collections/intake/normalizeRows";
 import { resolveResponseData } from "../../../../utils/data/responseData";
 
 export type PastedRowsParseReason =
-  | "empty"
-  | "not-tabular"
-  | "no-rows"
-  | "rows-not-objects";
+  "empty" | "not-tabular" | "no-rows" | "rows-not-objects";
 
 export type PastedRowsParseResult =
   | { ok: true; format: "json" | "table"; rows: Record<string, unknown>[] }
   | { ok: false; reason: PastedRowsParseReason };
-
-function isRowObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function rowsResult(
   format: "json" | "table",
   rows: unknown[],
 ): PastedRowsParseResult {
   if (rows.length === 0) return { ok: false, reason: "no-rows" };
-  if (!rows.every(isRowObject))
-    return { ok: false, reason: "rows-not-objects" };
+  if (!rows.every(isRecord)) return { ok: false, reason: "rows-not-objects" };
   return { ok: true, format, rows };
 }
 

@@ -244,9 +244,9 @@ describe("ColumnEditor (ADR-288 — the column head popover's body)", () => {
     );
   });
 
-  // ── ADR-289 Decision 3 — four sections · type hints · typed defaults · create mode ──
+  // ── ADR-289 Decision 3 — editor sections · type hints · typed defaults · create mode ──
 
-  it("ADR-289: the sections (Name · Type · Format and aggregate (ADR-341) · Rules · Usage) and every type option carries a one-line hint", async () => {
+  it("ADR-289: the sections (Name · Type · Shared business definition · Format and aggregate (ADR-341) · Rules · Usage) and every type option carries a one-line hint", async () => {
     const { container, getByRole } = render(
       wrap(<ColumnEditor table={table} field={age} onClose={() => {}} />),
     );
@@ -254,7 +254,14 @@ describe("ColumnEditor (ADR-288 — the column head popover's body)", () => {
       [...container.querySelectorAll(".section-title")].map(
         (el) => el.textContent,
       ),
-    ).toEqual(["Name", "Type", "Format and aggregate", "Rules", "Usage"]);
+    ).toEqual([
+      "Name",
+      "Type",
+      "Shared business definition",
+      "Format and aggregate",
+      "Rules",
+      "Usage",
+    ]);
     fireEvent.click(within(fieldGroup("Type")).getByRole("button"));
     const listbox = await waitFor(() => getByRole("listbox"));
     const options = within(listbox).getAllByRole("option");

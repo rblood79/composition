@@ -4,6 +4,7 @@
  * leaves it out — §5.3); saving is never blocked. Loaded when a bar's Design panel shows them
  * (`GenericFieldRenderer` — lazy: the judgment reads the request serializer).
  */
+import { newId, valueFromText, valueText } from "../conditionInput";
 import { useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { useI18n } from "@/i18n";
@@ -50,8 +51,6 @@ import { PropertySelect } from "../../../components/property/PropertySelect";
 import "../generic/ValidationRulesField.css";
 
 const AddIcon = ACTION_ICONS.add;
-const newId = (prefix: string) =>
-  `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
 /** The bar this field edits and its fields (the selected record's node). */
 function useBar(elementId: string | undefined) {
@@ -88,41 +87,12 @@ function useRefused(
   });
 }
 
-const valueText = (value: ViewCondition["value"]) =>
-  value === undefined
-    ? ""
-    : Array.isArray(value)
-      ? value.join(", ")
-      : String(value);
-
 /** Whether a condition's value may be a relative date (a date field's one-value comparison). */
 const relativeOffered = (
   kind: ReturnType<typeof viewFieldKind>,
   op: ViewComparison,
 ) =>
   kind === "date" && op !== "between" && CATALOG_RELATIVE_DATE_OPS.includes(op);
-
-/** A typed value as the comparison takes it (a number field's number · a list's items). */
-function valueFromText(
-  text: string,
-  kind: ReturnType<typeof viewFieldKind>,
-  op: ViewComparison,
-): ViewCondition["value"] {
-  if (["oneOf", "between", "containsAny", "containsAll"].includes(op)) {
-    const cells = text
-      .split(",")
-      .map((cell) => cell.trim())
-      .filter(Boolean);
-    return kind === "number" &&
-      cells.every((cell) => Number.isFinite(Number(cell)))
-      ? cells.map(Number)
-      : cells;
-  }
-  if (kind === "number" && text.trim() !== "" && Number.isFinite(Number(text)))
-    return Number(text);
-  if (kind === "boolean") return text === "true";
-  return text;
-}
 
 /** A tree's root conditions as rows (a group is one row the builder edits — Phase 4). */
 function TreeEditor({

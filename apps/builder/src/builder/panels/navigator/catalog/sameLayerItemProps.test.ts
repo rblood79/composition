@@ -1,3 +1,4 @@
+import { I18nProvider } from "../../../../i18n";
 import { cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -49,7 +50,9 @@ describe("Layers 행 들여쓰기", () => {
       onDelete: vi.fn(),
       onZoomToNode: vi.fn(),
     };
-    const view = render(createElement(CatalogLayerItem, props));
+    const view = render(createElement(CatalogLayerItem, props), {
+      wrapper: I18nProvider,
+    });
     expect(readName).toHaveBeenCalled();
     readName.mockClear();
     view.rerender(createElement(CatalogLayerItem, { ...props }));

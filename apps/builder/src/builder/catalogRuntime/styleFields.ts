@@ -1,3 +1,4 @@
+import { set } from "./fieldWrite";
 import type {
   AuthoredValue,
   LayoutField,
@@ -32,7 +33,6 @@ export interface CatalogStyleFields {
 }
 
 const REMOVE = { kind: "remove" } as const;
-const set = <T>(value: T): WriteValue<T> => ({ kind: "set", value });
 
 /** ADR-298 Phase 3 — the visual color keys a theme color token may fill. */
 const COLOR_KEYS = new Set<string>(["color", "backgroundColor", "borderColor"]);
@@ -191,7 +191,7 @@ export class CatalogStyleValueError extends Error {
   }
 }
 
-const merge = (
+export const mergeStyleWrites = (
   into: CatalogStyleFieldWrites,
   from: CatalogStyleFieldWrites,
 ): CatalogStyleFieldWrites => ({
@@ -225,7 +225,7 @@ export function catalogStyleWrites(
           context,
         ),
       )
-      .reduce(merge, {});
+      .reduce(mergeStyleWrites, {});
   }
   if (VISUAL_TEXT.has(key)) {
     // ADR-298 D7: a shadow preset is the `{shadow.*}` token; Phase 3: a theme color's variable on a
@@ -440,7 +440,7 @@ export function catalogStyleWritesOf(
   const fontSize = cssPx(styles.fontSize ?? "") ?? context.fontSize;
   const writes = Object.entries(styles)
     .map(([key, value]) => catalogStyleWrites(key, value, { fontSize }))
-    .reduce(merge, {});
+    .reduce(mergeStyleWrites, {});
   return catalogBorderCompanionWrites(writes, context.visual ?? {});
 }
 

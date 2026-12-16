@@ -124,9 +124,6 @@ const dragImageIndex = new Map<SkImage, Set<string>>();
 /** transition/animation tick 이 in-place mutate 중인 노드 — 캐시 대상 제외 */
 let volatileIds: ReadonlySet<string> | null = null;
 
-/** ADR-187 presentation overlay가 draw data를 in-place mutate 중인 노드 */
-let presentationVolatileIds: ReadonlySet<string> | null = null;
-
 /**
  * ADR-266 Phase 0 (dev 전용): entry 가 왜 사라졌는가 — 다음 `cold` miss 를 사유별로 센다.
  * `store` 가 지운다. 없으면 처음 기록이다.
@@ -154,22 +151,9 @@ export function setVolatileNodeIds(ids: ReadonlySet<string> | null): void {
   volatileIds = ids && ids.size > 0 ? ids : null;
 }
 
-/**
- * Editor presentation patch가 활성인 노드를 Picture 캐시에서 제외한다.
- * transition owner와 수명이 다르므로 별도 set으로 유지하고 조회 시 합성한다.
- */
-export function setPresentationVolatileNodeIds(
-  ids: ReadonlySet<string> | null,
-): void {
-  presentationVolatileIds = ids && ids.size > 0 ? ids : null;
-}
-
 /** 해당 노드가 이번 프레임 volatile(캐시 제외) 인지 판정 */
 export function isVolatileNode(elementId: string): boolean {
-  return (
-    (volatileIds !== null && volatileIds.has(elementId)) ||
-    (presentationVolatileIds !== null && presentationVolatileIds.has(elementId))
-  );
+  return volatileIds !== null && volatileIds.has(elementId);
 }
 
 /**
@@ -318,35 +302,6 @@ export function retargetNodePicture(
   else invalidateNodePicture(elementId);
 }
 
-/** 동일 command stream/revision에서 기록한 drag subtree picture 조회. */
-export function getCachedDragSubtreePicture(
-  elementId: string,
-  streamRef: object,
-  registryVersion: number,
-): SkPicture | null {
-  const entry = dragSubtreeCache.get(elementId);
-  if (
-    entry &&
-    entry.streamRef === streamRef &&
-    entry.registryVersion === registryVersion &&
-    !hasVolatileElement(entry.elementIds)
-  ) {
-    if (process.env.NODE_ENV === "development") {
-      getCacheMetrics("dragSubtreePicture").recordHit();
-    }
-    return entry.picture;
-  }
-  const missReason =
-    entry && hasVolatileElement(entry.elementIds) ? "volatile" : "revision";
-  if (entry) invalidateDragSubtreePicture(elementId);
-  if (process.env.NODE_ENV === "development") {
-    getCacheMetrics("dragSubtreePicture").recordMiss(
-      entry ? missReason : "cold",
-    );
-  }
-  return null;
-}
-
 /** drag subtree picture 저장 — 활성 root 수만큼만 유지한다. */
 export function storeDragSubtreePicture(
   elementId: string,
@@ -377,20 +332,6 @@ export function storeDragSubtreePicture(
   syncMetricsSize();
 }
 
-function hasVolatileElement(elementIds: ReadonlySet<string>): boolean {
-  if (volatileIds) {
-    for (const elementId of volatileIds) {
-      if (elementIds.has(elementId)) return true;
-    }
-  }
-  if (presentationVolatileIds) {
-    for (const elementId of presentationVolatileIds) {
-      if (elementIds.has(elementId)) return true;
-    }
-  }
-  return false;
-}
-
 export function invalidateDragSubtreePicture(elementId: string): void {
   const entry = dragSubtreeCache.get(elementId);
   if (!entry) return;
@@ -410,23 +351,6 @@ export function invalidateDragSubtreePicture(elementId: string): void {
 export function clearDragSubtreePictureCache(): void {
   for (const elementId of [...dragSubtreeCache.keys()]) {
     invalidateDragSubtreePicture(elementId);
-  }
-}
-
-/** 새 drag plan과 무관한 root/revision picture를 즉시 retire한다. */
-export function prepareDragSubtreePictureCache(
-  streamRef: object,
-  registryVersion: number,
-  activeElementIds: ReadonlySet<string>,
-): void {
-  for (const [elementId, entry] of [...dragSubtreeCache]) {
-    if (
-      !activeElementIds.has(elementId) ||
-      entry.streamRef !== streamRef ||
-      entry.registryVersion !== registryVersion
-    ) {
-      invalidateDragSubtreePicture(elementId);
-    }
   }
 }
 

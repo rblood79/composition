@@ -6,13 +6,7 @@
  * RAC MenuSection selects from the same keys (`menuitemradio` · `aria-checked`).
  */
 import "fake-indexeddb/auto";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
 import {

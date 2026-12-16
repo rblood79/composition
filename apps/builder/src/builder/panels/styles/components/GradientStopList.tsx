@@ -9,6 +9,7 @@
  * @updated 2026-02-11 Phase 3 — ScrubInput 적용
  */
 
+import { useOptionalI18n, useSemanticLabel } from "@/i18n";
 import { memo, useCallback } from "react";
 import { X } from "lucide-react";
 import type { GradientStop } from "../../../../types/builder/fill.types";
@@ -42,6 +43,7 @@ export const GradientStopList = memo(function GradientStopList({
   onStopAdd,
   onStopRemove,
 }: GradientStopListProps) {
+  const textLabel = useSemanticLabel();
   const canDelete = stops.length > 2;
 
   return (
@@ -60,7 +62,7 @@ export const GradientStopList = memo(function GradientStopList({
       ))}
       <Button className="gradient-stop-list__add-btn" onPress={onStopAdd}>
         <AddIcon size={12} strokeWidth={1} />
-        Add Stop
+        {textLabel("Add Stop")}
       </Button>
     </div>
   );
@@ -84,6 +86,7 @@ const StopRow = memo(function StopRow({
   onPositionChange: (index: number, position: number) => void;
   onRemove: (index: number) => void;
 }) {
+  const localeText = useOptionalI18n();
   const handlePositionCommit = useCallback(
     (value: number) => {
       onPositionChange(index, value / 100);
@@ -113,7 +116,10 @@ const StopRow = memo(function StopRow({
           stop.color,
           tryParseRacColor(stop.color)?.getChannelValue("alpha") ?? 1,
         )}
-        aria-label={`Select stop ${index + 1}`}
+        aria-label={
+          localeText?.t("editor.selectStop", { value: index + 1 }) ??
+          `Select stop ${index + 1}`
+        }
         isSelected={isActive}
         onPress={handleClick}
       />
@@ -124,7 +130,10 @@ const StopRow = memo(function StopRow({
           min={0}
           max={100}
           suffix="%"
-          label={`Stop ${index + 1} position`}
+          label={
+            localeText?.t("editor.stopPosition", { value: index + 1 }) ??
+            `Stop ${index + 1} position`
+          }
           className="gradient-stop-list__position-scrub"
         />
       </div>
@@ -133,7 +142,10 @@ const StopRow = memo(function StopRow({
         className="gradient-stop-list__delete"
         isDisabled={!canDelete}
         onPress={handleRemove}
-        aria-label={`Remove stop ${index + 1}`}
+        aria-label={
+          localeText?.t("editor.removeStop", { value: index + 1 }) ??
+          `Remove stop ${index + 1}`
+        }
       >
         <X
           size={iconSmall.size}

@@ -8,6 +8,7 @@
  * 사용자 결정), 프리셋의 `model` 이 비어 있어 **미구성 상태로 시작**한다. 만료된 모델 id 를
  * 기본값으로 박아 두고 404 로 조용히 멈추던 이전 구조를 반복하지 않기 위한 것이다.
  */
+import { providerStorage } from "./providerStorage";
 import {
   AGENT_PROFILE_PRESETS,
   createAgentProfileRegistry,
@@ -22,16 +23,8 @@ import type { LLMProvider } from "./LLMProvider";
 
 const STORAGE_KEY = "composition.ai.profiles";
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function readStored(): AgentProfileMap | null {
-  const raw = storage()?.getItem(STORAGE_KEY);
+  const raw = providerStorage()?.getItem(STORAGE_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as AgentProfileMap;
@@ -54,7 +47,7 @@ export function getAgentProfileRegistry(): AgentProfileRegistry {
 
 /** 현재 구성을 브라우저에 저장 (키 값 없음). */
 export function saveAgentProfiles(): void {
-  storage()?.setItem(
+  providerStorage()?.setItem(
     STORAGE_KEY,
     JSON.stringify(getAgentProfileRegistry().toJSON()),
   );

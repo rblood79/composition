@@ -8,7 +8,11 @@ import {
   extractFirstFontFamily,
   normalizeFontWeight,
 } from "../../../fonts/customFonts";
-import { numToPx, firstDefined } from "../utils/styleValueHelpers";
+import {
+  numToPx,
+  firstDefined,
+  styleValueText as text,
+} from "../utils/styleValueHelpers";
 import { useColorStyleValues } from "./useColorStyleValues";
 import { isTokenValue } from "../../../components/property/PropertyUnitInput.runtime";
 import { catalogTextHeadingLevel } from "../../../../../../../packages/shared/src/catalog/document/textElementType";
@@ -89,9 +93,6 @@ function deriveTextBehaviorPreset(
     return "normal";
   return "custom";
 }
-
-const text = (value: string | number | undefined) =>
-  value === undefined ? undefined : String(value);
 
 export function useTypographyValues(
   id: string | null,

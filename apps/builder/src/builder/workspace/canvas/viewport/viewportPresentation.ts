@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { ViewportState } from "./ViewportController";
+import { isViewportStateEqual } from "./viewportState";
 
 const INITIAL_VIEWPORT_PRESENTATION: ViewportState = Object.freeze({
   x: 0,
@@ -10,13 +11,6 @@ const INITIAL_VIEWPORT_PRESENTATION: ViewportState = Object.freeze({
 let viewportPresentationSnapshot: ViewportState = INITIAL_VIEWPORT_PRESENTATION;
 const listeners = new Set<() => void>();
 const zoomListeners = new Set<() => void>();
-
-function isViewportStateEqual(
-  left: ViewportState,
-  right: ViewportState,
-): boolean {
-  return left.x === right.x && left.y === right.y && left.scale === right.scale;
-}
 
 /**
  * Controller가 frame 단위로 publish하는 화면 표시용 viewport snapshot이다.

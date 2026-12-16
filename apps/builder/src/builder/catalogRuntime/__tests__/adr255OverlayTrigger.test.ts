@@ -14,7 +14,6 @@ import type {
 import {
   insertNodes,
   setFields,
-  setLibraryDefault,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { editContractFixture } from "./support/editContractFixture";
 import type { CatalogConsumerNode } from "../compositionRoot";
@@ -170,7 +169,10 @@ describe("ADR-255 — Popover · Tooltip origins with their trigger", () => {
       const geometry = workspace.root.getGeometry([root().id, trigger.id]);
       const box = geometry.get(root().id)!;
       const buttonBox = geometry.get(trigger.id)!;
-      expect([box.width, box.height]).toEqual([buttonBox.width, buttonBox.height]);
+      expect([box.width, box.height]).toEqual([
+        buttonBox.width,
+        buttonBox.height,
+      ]);
     }
   });
 

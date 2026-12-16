@@ -6,12 +6,10 @@ import {
   type FontFaceAsset,
   type FontRegistryV2,
   loadFontRegistry,
-  registryToLegacyFonts,
   removeFontFace,
   saveFontRegistry,
 } from "@composition/shared";
 import {
-  type CustomFontAsset,
   inferFontFormatFromName,
   resolveAssetUrl,
   stripExtension,
@@ -123,19 +121,6 @@ export function injectRegistryFontStyle(targetDoc: Document = document): void {
   if (!existing) {
     targetDoc.head.appendChild(styleEl);
   }
-}
-
-// ============================================
-// Legacy-compatible API (하위 호환)
-// ============================================
-
-/**
- * 레지스트리에서 레거시 형태로 폰트 목록 반환
- * TypographySection fontOptions 등에서 사용
- */
-export function getCustomFonts(): CustomFontAsset[] {
-  const registry = loadFontRegistry();
-  return registryToLegacyFonts(registry);
 }
 
 // ============================================

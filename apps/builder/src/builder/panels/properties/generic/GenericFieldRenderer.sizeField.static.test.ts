@@ -60,10 +60,10 @@ describe("Properties 필드 규칙 — 매핑표 dispatch · 칩 묶음 · 섹�
       'CHIP_GROUP_ORDER: readonly ChipGroup[] = ["Options", "Show", "Fill"]',
     );
     expect(s).toContain("splitChipFields(rest)");
-    expect(s).toContain("{renderRows(sourceRows)}");
-    expect(s).toContain("{renderSectionRows(section, rows)}");
+    expect(s).toContain("{renderRows(sourceRows, rowActionFields)}");
+    expect(s).toContain("{renderSectionRows(section, rows, rowActionFields)}");
     expect(s).toContain("<ChipGroupField");
-    expect(s).toContain("{renderRows(dependents)}");
+    expect(s).toContain("{renderRows(dependents, rowActionFields)}");
     expect(s).toContain("useFieldValuesSnapshot(");
   });
 

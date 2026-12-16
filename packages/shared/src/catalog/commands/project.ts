@@ -129,23 +129,51 @@ export const updatePage =
     }
     if (input.fields.route !== undefined)
       assertRouteFree(draft, input.fields.route, page.id);
-    const next = { ...page } as Record<string, unknown>;
-    for (const [key, value] of Object.entries(input.fields))
-      if (value === undefined) {
-        if (key === "name" || key === "route") fail("PAGE_FIELD_REQUIRED", key);
-        delete next[key];
-      } else next[key] = structuredClone(value);
-    // ADR-339 Decision 1 — a route edit takes the declaration's lost param with it; an empty
-    // declaration is no declaration.
-    const record = next.record as PageEntry["record"];
-    const kept =
-      record && input.fields.route !== undefined && !("record" in input.fields)
-        ? catalogPageRecordForRoute(record, next.route as string)
-        : record;
-    if (kept && Object.keys(kept).length) next.record = kept;
-    else delete next.record;
-    draft.write(next as unknown as PageEntry);
+    writePageFields(draft, page, input.fields);
     return { label: input.label ?? "Edit page", ops: draft.ops() };
+  };
+
+function writePageFields(
+  draft: CommandDraft,
+  page: PageEntry,
+  fields: Partial<PageFields>,
+) {
+  const next = { ...page } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(fields))
+    if (value === undefined) {
+      if (key === "name" || key === "route") fail("PAGE_FIELD_REQUIRED", key);
+      delete next[key];
+    } else next[key] = structuredClone(value);
+  // ADR-339 Decision 1 — a route edit takes the declaration's lost param with it; an empty
+  // declaration is no declaration.
+  const record = next.record as PageEntry["record"];
+  const kept =
+    record && fields.route !== undefined && !("record" in fields)
+      ? catalogPageRecordForRoute(record, next.route as string)
+      : record;
+  if (kept && Object.keys(kept).length) next.record = kept;
+  else delete next.record;
+  draft.write(next as unknown as PageEntry);
+}
+
+/** Revalidate the planned routes against the current document in one pass. */
+export const updatePageRoutes =
+  (changes: ReadonlyMap<EntryId<"page">, string>): CatalogCommand =>
+  (reader) => {
+    const draft = new CommandDraft(reader);
+    const { pageIds } = draft.project();
+    const home = catalogHomePageId(pageIds);
+    const owners = new Map<string, EntryId<"page">>();
+    for (const id of pageIds) owners.set(draft.page(id).route, id);
+    for (const [id, route] of changes) {
+      const page = draft.page(id);
+      if (id === home && route !== "/") fail("HOME_PAGE_FIXED", "route");
+      const owner = owners.get(route);
+      if (owner && owner !== id) fail("ROUTE_TAKEN", route);
+      owners.set(route, id);
+      writePageFields(draft, page, { route });
+    }
+    return { label: "Update route", ops: draft.ops() };
   };
 
 export const reorderPages =

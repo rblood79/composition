@@ -1,3 +1,4 @@
+import { useOptionalI18n, useSemanticLabel } from "@/i18n";
 import { memo, useCallback } from "react";
 import { useCatalogStepReading } from "../../../catalogRuntime/react";
 import { Minus } from "lucide-react";
@@ -55,6 +56,8 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
   workspace: CatalogWorkspace;
   root: Root;
 }) {
+  const textLabel = useSemanticLabel();
+  const localeText = useOptionalI18n();
   const read = useCallback((): ShowWhenView | null => {
     const record = root.canvasInputs.get(identity);
     const position = workspace.positionOfRecord(identity);
@@ -113,7 +116,7 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
       }),
     );
   return (
-    <CatalogPropertyGroup group="show-when" title="Show when">
+    <CatalogPropertyGroup group="show-when" title={textLabel("Show when")}>
       {view.conditions.map((condition, index) => {
         const owners = view.ancestors.filter(
           (ancestor) =>
@@ -126,14 +129,21 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
             <div className="list-row">
               <div className="list-row__body">
                 <span className="list-row__label">
-                  {condition.not ? "not " : ""}
-                  {condition.key}
+                  {condition.not
+                    ? (localeText?.t("editor.negation", {
+                        value: condition.key,
+                      }) ?? `not ${condition.key}`)
+                    : condition.key}
                 </span>
               </div>
               <div className="list-row__actions">
                 <Button
                   className="list-row__action"
-                  aria-label={`Remove condition ${index + 1}`}
+                  aria-label={
+                    localeText?.t("editor.removeCondition", {
+                      value: index + 1,
+                    }) ?? `Remove condition ${index + 1}`
+                  }
                   onPress={() =>
                     write(view.conditions.filter((_, at) => at !== index))
                   }
@@ -168,10 +178,10 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
               </div>
               <div className="fieldset-row" data-wide="true">
                 <PropertySelect
-                  label="From"
+                  label={localeText?.t("editor.stateSource") ?? "From"}
                   value={condition.owner}
                   options={[
-                    { value: NEAREST, label: "Nearest" },
+                    { value: NEAREST, label: textLabel("Nearest") },
                     ...owners.map((owner, at) => ({
                       value: `node:${owner.nodeId}`,
                       label: sameType(owner.type)
@@ -185,14 +195,21 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
                             (owner) =>
                               `node:${owner.nodeId}` === condition.owner,
                           )
-                        ? [{ value: condition.owner, label: "Unlinked" }]
+                        ? [
+                            {
+                              value: condition.owner,
+                              label: textLabel("Unlinked"),
+                            },
+                          ]
                         : []),
                   ]}
                   translateOptions={false}
                   onChange={(value) => change(index, { owner: value })}
                   afterControl={
                     condition.linked ? undefined : (
-                      <span slot="description">Not connected</span>
+                      <span slot="description">
+                        {textLabel("Not connected")}
+                      </span>
                     )
                   }
                 />
@@ -213,7 +230,7 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
           }
         >
           <AddIcon size={14} />
-          <span>Add condition</span>
+          <span>{textLabel("Add condition")}</span>
         </Button>
       )}
     </CatalogPropertyGroup>

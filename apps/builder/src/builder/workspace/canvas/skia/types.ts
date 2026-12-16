@@ -8,7 +8,6 @@
 
 import type { BoundingBox } from "../selection/types";
 import type { Canvas } from "canvaskit-wasm";
-import type { CanvasSceneNode } from "../scene/canvasSceneNodeTypes";
 
 // ============================================
 // Core Interfaces
@@ -319,68 +318,4 @@ export interface CameraState {
   zoom: number;
   panX: number;
   panY: number;
-}
-
-// ============================================
-// ADR-035 Phase 4: Frame Build Pipeline Types
-// ============================================
-
-/**
- * Selection 오버레이 빌드 결과.
- * 선택 박스/핸들/라쏘 렌더링 입력을 구조화한다.
- */
-export interface SelectionOverlayBuildResult {
-  bounds: import("../selection/types").BoundingBox | null;
-  lasso: import("./selectionRenderer").LassoRenderData | null;
-  semanticTargets: Array<{
-    bounds: import("../selection/types").BoundingBox;
-    semanticRole:
-      import("../../../utils/editingSemanticsRole").EditingSemanticsRole | null;
-    slotMarkerRole:
-      import("../../../utils/editingSemanticsRole").EditingSemanticsRole | null;
-  }>;
-  semanticRole:
-    import("../../../utils/editingSemanticsRole").EditingSemanticsRole | null;
-  showHandles: boolean;
-  slotMarkerRole:
-    import("../../../utils/editingSemanticsRole").EditingSemanticsRole | null;
-}
-
-/**
- * Workflow 오버레이 빌드 결과.
- * 페이지 프레임, 워크플로우 바운드, 엣지 캐시를 함께 전달한다.
- */
-export interface WorkflowOverlayBuildResult {
-  pageFrameMap: Map<string, import("./overlayTypes").PageFrame>;
-  workflowElementBoundsMap: Map<
-    string,
-    import("../elementRegistry").ElementBounds
-  > | null;
-  edgeGeometryCache: import("./overlayTypes").CachedEdgeGeometry[];
-  edgeGeometryCacheKey: string;
-}
-
-/**
- * 프레임 공유 산출물 (ADR-035 Phase 4).
- * content 빌드에서 1회 생성, selection/workflow/AI overlay가 소비.
- */
-export interface SharedSceneDerivedData {
-  /** element → bounding box (content 빌드에서 생성, 모든 overlay가 재사용) */
-  treeBoundsMap: Map<string, import("../selection/types").BoundingBox>;
-  /**
-   * element → **히트** bounding box. `treeBoundsMap` 을 조상 clip rect 로 교차한 결과.
-   *
-   * 조상이 overflow hidden/clip/scroll/auto 로 잘라낸 영역은 화면에 없으므로 포인터
-   * 판정(호버/스크롤 타깃)에서 제외돼야 한다. 전부 잘린 요소는 키 자체가 없다.
-   * 오버레이 그리기/측정은 `treeBoundsMap`(원본 박스)을 계속 쓴다.
-   */
-  hitBoundsMap: Map<string, import("../selection/types").BoundingBox>;
-  /** 실제 렌더 트리의 parent → children 맵. page-frame 합성/filtered layout 기준 */
-  childrenMap: Map<string, CanvasSceneNode[]>;
-  /** overflow 컨테이너 → 자식 bounds 정보 (ADR-050 Phase 3) */
-  overflowInfoMap: Map<string, import("./overlayTypes").OverflowContentInfo>;
-  /** 카메라 상태 */
-  cameraX: number;
-  cameraY: number;
-  cameraZoom: number;
 }

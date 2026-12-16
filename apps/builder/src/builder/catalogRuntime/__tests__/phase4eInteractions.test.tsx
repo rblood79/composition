@@ -104,7 +104,7 @@ async function open() {
 }
 
 describe("ADR-248 Phase 4e-4e Interactions", () => {
-  it("the code library names the old rules vocabulary", async () => {
+  it("the code library exposes the supported interaction vocabulary", async () => {
     const { execution } = await buildCodeCatalogLibrary();
     // (ADR-281 Decision 5 — callEndpoint, a Form's submit to an API endpoint; append · update ·
     // remove, `useListData`'s operations on a collection. ADR-294 — emit, a component's event.
@@ -118,6 +118,7 @@ describe("ADR-248 Phase 4e-4e Interactions", () => {
       "insert",
       "insertAfter",
       "insertBefore",
+      "invokeCollectionAction",
       "loadMore",
       "move",
       "moveAfter",
@@ -331,7 +332,9 @@ describe("ADR-248 Phase 4e-4e Interactions", () => {
     );
     const start = graph.revision;
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /^(Add event|Add)$/i }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /^(Add event|Add)$/i }),
+      );
     });
     expect(graph.revision).toBe(start + 1);
     const [rule] = catalogInteractionsOf(graph, owner);
@@ -343,7 +346,9 @@ describe("ADR-248 Phase 4e-4e Interactions", () => {
     expect(screen.getByText("On press → go to page (About)")).toBeTruthy();
     // A second add appends to the list.
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /^(Add event|Add)$/i }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /^(Add event|Add)$/i }),
+      );
     });
     const both = catalogInteractionsOf(graph, owner);
     expect(both.map((r) => r.id)).toEqual([rule!.id, expect.any(String)]);
@@ -367,7 +372,9 @@ describe("ADR-248 Phase 4e-4e Interactions", () => {
       </I18nProvider>,
     );
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /^(Add event|Add)$/i }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /^(Add event|Add)$/i }),
+      );
     });
     const start = graph.revision;
     // (The new rule opens: its editor ends with 「Add Do」.)

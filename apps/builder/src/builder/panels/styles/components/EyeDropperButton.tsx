@@ -1,3 +1,4 @@
+import { useSemanticLabel } from "@/i18n";
 import { Button } from "react-aria-components/Button";
 import { ActionTooltipTrigger } from "../../../components/ui/ActionTooltip";
 /**
@@ -9,10 +10,10 @@ import { ActionTooltipTrigger } from "../../../components/ui/ActionTooltip";
  * @since 2026-02-10 Color Picker Phase 3
  */
 
-import { memo, useCallback, useState } from 'react';
-import { Pipette } from 'lucide-react';
+import { memo, useCallback, useState } from "react";
+import { Pipette } from "lucide-react";
 
-import './EyeDropperButton.css';
+import "./EyeDropperButton.css";
 
 /** EyeDropper API 브라우저 타입 */
 interface EyeDropperAPI {
@@ -25,7 +26,7 @@ declare global {
   }
 }
 
-const isSupported = typeof window !== 'undefined' && 'EyeDropper' in window;
+const isSupported = typeof window !== "undefined" && "EyeDropper" in window;
 
 interface EyeDropperButtonProps {
   onColorPick: (color: string) => void;
@@ -34,6 +35,7 @@ interface EyeDropperButtonProps {
 export const EyeDropperButton = memo(function EyeDropperButton({
   onColorPick,
 }: EyeDropperButtonProps) {
+  const textLabel = useSemanticLabel();
   const [picking, setPicking] = useState(false);
 
   const handleClick = useCallback(async () => {
@@ -44,9 +46,8 @@ export const EyeDropperButton = memo(function EyeDropperButton({
       const dropper = new window.EyeDropper();
       const result = await dropper.open();
       // sRGBHex: "#RRGGBB" → "#RRGGBBFF"로 정규화
-      const hex = result.sRGBHex.length === 7
-        ? `${result.sRGBHex}FF`
-        : result.sRGBHex;
+      const hex =
+        result.sRGBHex.length === 7 ? `${result.sRGBHex}FF` : result.sRGBHex;
       onColorPick(hex.toUpperCase());
     } catch {
       // 사용자가 ESC로 취소한 경우 — 무시
@@ -58,11 +59,11 @@ export const EyeDropperButton = memo(function EyeDropperButton({
   if (!isSupported) return null;
 
   return (
-    <ActionTooltipTrigger tooltip="Pick color from screen">
+    <ActionTooltipTrigger tooltip={textLabel("Pick color from screen")}>
       <Button
         className="eye-dropper-btn"
         onPress={handleClick}
-        aria-label="Pick color from screen"
+        aria-label={textLabel("Pick color from screen")}
         data-picking={picking || undefined}
       >
         <Pipette size={14} strokeWidth={1} />

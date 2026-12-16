@@ -1,5 +1,5 @@
 import { act, fireEvent } from "@testing-library/react";
-import { columnCondition, columnFilters } from "./adr320ColumnFilters";
+import { columnFilters } from "./adr320ColumnFilters";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";

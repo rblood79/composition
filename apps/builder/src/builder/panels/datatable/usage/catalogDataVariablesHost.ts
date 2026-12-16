@@ -1,10 +1,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useCatalogRevision } from "../../../catalogRuntime/react";
 import type { DataChange, DataOp, VisibleVariable } from "@composition/shared";
-import type {
-  EntryId,
-  NodeId,
-} from "../../../../../../../packages/shared/src/catalog/document/types";
+import type { EntryId } from "../../../../../../../packages/shared/src/catalog/document/types";
 import {
   catalogLegacyVariableMove,
   catalogVariableIndex,

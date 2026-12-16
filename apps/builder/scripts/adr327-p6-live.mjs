@@ -303,7 +303,6 @@ try {
       const filterBy = (name, key, variableId) => {
         const f = schema.find((s) => s.key === key);
         const { command } = views.catalogStaticConditionCommand(
-          graph(),
           {
             listId: N(name),
             field: { id: f.id, key: f.key, type: f.type },
@@ -314,7 +313,7 @@ try {
         ws.execute(command);
         const items = graph().getEntry(N(name)).binding.view.where.items;
         ws.execute(
-          views.catalogEditFilterCondition(graph(), N(name), items.at(-1).id, {
+          views.catalogEditFilterCondition(N(name), items.at(-1).id, {
             value: `!var.${variableId}`,
             skip: "",
           }),

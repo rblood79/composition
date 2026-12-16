@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { act, render } from "@testing-library/react";
-import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   insertNodes,

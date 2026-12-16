@@ -158,45 +158,30 @@ describe("resolveContainerStylesFallback (ADR-080 G1 + ADR-083 Phase 0)", () => 
     });
   });
 
-  // 2026-07-02 전수조사 fix: TabPanel 은 spec 삭제(ADR-912 cutover) + structure.composition
-  //   부재(archetype "collection") 인데, 사용자 자식을 담는 실제 layout 컨테이너다(listboxitem
-  //   과 달리 escape 가 자체 paint 하지 않음). layout(display:flex/column)이
-  //   structure.containerStyles 에만 있으면 경로 A(top-level rule.containerStyles)·경로
-  //   B(structure.composition) 둘 다 미도달 → {} 반환 → getElementDisplay block 라우팅 → 자식
-  //   flex 속성 유실(DOM=flex-column 비대칭). top-level rule.containerStyles 승격으로 경로 A 도달.
-  // ADR-171 Phase 3-b (2026-07-29): padding 4-way 12 추가. TabPanel 은 `structure.composition`
-  //   부재라 생성기가 sizes padding 을 **emit 한다**(`.react-aria-TabPanel[data-size="M"]
-  //   { padding: 12px 12px }`). Phase 3 의 size 축 게이트가 "top-level containerStyles 보유"
-  //   를 기준으로 삼아 그 값을 막고 있었다 — 실측 DOM 대비 자식 x/y 각 12, 컨테이너 24 발산
-  //   (`catalogComponentBox.browser.test.ts`, 지금은 CASES 로 승격돼 GREEN).
-  describe("tabpanel — top-level containerStyles 승격 (S2 tabPanel 상자 Skia 도달)", () => {
-    it("empty parentStyle → top-level containerStyles + sizes padding 반환", () => {
-      const fb = resolveContainerStylesFallback("tabpanel", {});
-      // (7f76a6ee8 S2 `tabPanel`: block · margin-top 4 · min-height 0, padding 0.)
-      expect(fb).toEqual({
+  describe("tabpanel — top-level containerStyles와 sizes를 함께 적용한다", () => {
+    const defaults = {
+      flexGrow: "1",
+      marginTop: "4px",
+      minHeight: "0px",
+      paddingTop: 0,
+      paddingRight: 0,
+      paddingBottom: 0,
+      paddingLeft: 0,
+    };
+
+    it("빈 parentStyle에는 block과 나머지 기본값을 반환한다", () => {
+      expect(resolveContainerStylesFallback("tabpanel", {})).toEqual({
         display: "block",
-        marginTop: "4px",
-        minHeight: "0px",
-        paddingTop: 0,
-        paddingRight: 0,
-        paddingBottom: 0,
-        paddingLeft: 0,
+        ...defaults,
       });
     });
 
-    it("parentStyle.display 명시 → display 제외 (사용자/factory 편집 우선)", () => {
+    it("display를 지정하면 display만 제외하고 flexGrow를 유지한다", () => {
       const fb = resolveContainerStylesFallback("tabpanel", {
         display: "grid",
       });
       expect(fb).not.toHaveProperty("display");
-      expect(fb).toEqual({
-        marginTop: "4px",
-        minHeight: "0px",
-        paddingTop: 0,
-        paddingRight: 0,
-        paddingBottom: 0,
-        paddingLeft: 0,
-      });
+      expect(fb).toEqual(defaults);
     });
   });
 

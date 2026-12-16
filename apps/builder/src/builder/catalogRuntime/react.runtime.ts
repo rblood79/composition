@@ -51,6 +51,14 @@ export function useCatalogWorkspace(): CatalogWorkspace {
   return workspace;
 }
 
+/** Pass to a lazy snapshot reader so hidden fields do not subscribe to steps. */
+export function useCatalogStepSubscription({ runtime }: CatalogWorkspace) {
+  return useCallback(
+    (notify: () => void) => runtime.subscribeSteps(() => notify()),
+    [runtime],
+  );
+}
+
 /**
  * The document revision, re-read after each step — for a view that reads across the whole document
  * (the code view's page code, the interaction rules' target list). A view over one entry's fields
@@ -58,10 +66,7 @@ export function useCatalogWorkspace(): CatalogWorkspace {
  */
 export function useCatalogRevision(workspace: CatalogWorkspace): number {
   const { runtime } = workspace;
-  const subscribe = useCallback(
-    (notify: () => void) => runtime.subscribeSteps(() => notify()),
-    [runtime],
-  );
+  const subscribe = useCatalogStepSubscription(workspace);
   return useSyncExternalStore(subscribe, () => runtime.graph.revision);
 }
 
@@ -74,11 +79,7 @@ export function useCatalogStepReading<T>(
   workspace: CatalogWorkspace,
   read: () => T,
 ): T {
-  const { runtime } = workspace;
-  const subscribe = useCallback(
-    (notify: () => void) => runtime.subscribeSteps(() => notify()),
-    [runtime],
-  );
+  const subscribe = useCatalogStepSubscription(workspace);
   const key = useSyncExternalStore(subscribe, () => JSON.stringify(read()));
   // (A reading of `undefined` has no JSON — it comes back as `null`.)
   return useMemo(() => JSON.parse(key ?? "null") as T, [key]);
@@ -143,11 +144,9 @@ export function useCatalogNodeMetadata(
   nodeId: string | undefined,
   field: keyof NodeMetadata,
 ): string {
-  const { runtime } = useCatalogWorkspace();
-  const subscribe = useCallback(
-    (notify: () => void) => runtime.subscribeSteps(() => notify()),
-    [runtime],
-  );
+  const workspace = useCatalogWorkspace();
+  const { runtime } = workspace;
+  const subscribe = useCatalogStepSubscription(workspace);
   return useSyncExternalStore(subscribe, () => {
     const entry = nodeId ? runtime.graph.getEntry(nodeId) : undefined;
     return entry?.kind === "node" ? (entry.metadata?.[field] ?? "") : "";

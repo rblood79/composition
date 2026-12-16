@@ -1,5 +1,5 @@
 import { act, fireEvent } from "@testing-library/react";
-import { columnCondition, columnFilters } from "./adr320ColumnFilters";
+import { columnFilters } from "./adr320ColumnFilters";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   answerBody,
@@ -954,7 +954,7 @@ describe("5g-3 — a server's groups: the group query, an open group's rows, the
   it("an open group whose rows' answer is not its count: the group query once more, then its row says so", async () => {
     // (A server that ignores `groupOf`: B's rows are all five.)
     const requests: Request[] = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       requests.push({ search: "", body });
       const { groupOf: _ignored, ...rest } = body ?? {};

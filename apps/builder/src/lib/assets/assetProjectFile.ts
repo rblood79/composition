@@ -1,3 +1,4 @@
+import { translateStored } from "../../i18n/loadMessages";
 /**
  * ADR-235 Phase 4 — 프로젝트 파일 v2 (zip) 내보내기 · 가져오기 (builder 쪽).
  *
@@ -19,7 +20,7 @@ import {
   type ProjectContentV2,
 } from "@composition/shared/assets";
 import { readAssetRecords } from "./assetDb";
-import { storeAssetBytes } from "./assetStore";
+import { AssetMissingError, storeAssetBytes } from "./assetStore";
 import { installIndexedDbAssetUrlResolver } from "./assetUrlResolver";
 
 export async function exportProjectV2Zip(
@@ -71,7 +72,7 @@ export async function readProjectV2Zip(file: Blob): Promise<ImportedProjectV2> {
     });
     // 파일의 hash 와 저장 hash 가 같아야 참조가 그대로 유효하다 (readV2Generation 이 이미 검증)
     if (hashFromRef(stored.ref) !== hash) {
-      throw new Error(`자산 해시 불일치: ${hash}`);
+      throw new Error(translateStored("dataError.assetHash", { hash }));
     }
     resolver.register(stored.ref, stored.blob);
   }
@@ -104,7 +105,7 @@ export async function collectStaticAssetFiles(
   for (const ref of findAssetRefs(value)) {
     const hash = hashFromRef(ref) as string;
     const record = (await readAssetRecords([hash])).get(hash);
-    if (!record) throw new Error(`자산 바이트가 없습니다: ${ref}`);
+    if (!record) throw new AssetMissingError(ref);
     files.push({
       ref,
       path: `assets/${hash}.${record.ext}`,

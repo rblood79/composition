@@ -15,7 +15,6 @@ import {
   createPage,
   insertNodes,
 } from "../../../../../../packages/shared/src/catalog/commands";
-import { catalogBindingQuery } from "../../../../../../packages/shared/src/catalog/runtime/viewQuery";
 import { catalogBindingRef } from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import { catalogCollectionTables } from "../catalogDataStore";
 import { catalogBoundRows } from "../dataBinding";
@@ -268,7 +267,6 @@ describe("ADR-347 — 「참조하는 행 수」 stored by its command", () => {
     const h = await engineList();
     h.workspace.execute(
       catalogReferenceCountCommand(
-        h.graph,
         {
           listId: OUTER,
           from: {

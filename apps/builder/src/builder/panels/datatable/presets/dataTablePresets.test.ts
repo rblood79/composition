@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { presetName } from "./presetNames";
 import { PRESET_STRINGS, resolvePresetTranslate } from "./presetStrings";
 import {
   DATATABLE_PRESETS,
@@ -40,6 +41,13 @@ const typeMatches = (type: string, value: unknown): boolean => {
 
 describe("DATATABLE_PRESETS — 카탈로그 전수", () => {
   const presets = getAllPresets();
+
+  it("모든 카테고리와 프리셋에 영문·한국어 이름이 있다", () => {
+    for (const item of [...PRESET_CATEGORIES, ...presets]) {
+      expect(presetName(item, "en-US")).toBe(item.name);
+      expect(presetName(item, "ko-KR")).toMatch(/[가-힣]/);
+    }
+  });
 
   it("9 카테고리 모두 preset 이 1개 이상, id 는 표 키와 같다", () => {
     for (const category of PRESET_CATEGORIES) {

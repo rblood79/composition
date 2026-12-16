@@ -9,6 +9,7 @@
  * @since 2026-02-11 Phase 4
  */
 
+import { useSemanticLabel } from "@/i18n";
 import { memo, useState, useCallback, useRef, useEffect } from "react";
 import { Button } from "react-aria-components/Button";
 import { DropZone } from "react-aria-components/DropZone";
@@ -49,6 +50,7 @@ export const ImageFillEditor = memo(function ImageFillEditor({
   fill,
   onUpdateEnd,
 }: ImageFillEditorProps) {
+  const textLabel = useSemanticLabel();
   const stylesHost = useStylesHost();
   const selectedElementId = useStylesSelectedId();
   const [urlInput, setUrlInput] = useState(fill.url);
@@ -157,7 +159,7 @@ export const ImageFillEditor = memo(function ImageFillEditor({
           선택 버튼 — Enter · Space 로도 열린다. 옛 div onClick 은 키보드로 열 수 없었다) */}
       <DropZone
         className="image-fill-editor__preview"
-        aria-label="Image fill"
+        aria-label={textLabel("Image fill")}
         data-has-image={hasImage || undefined}
         // 이미지인지는 handleFileSelect 가 본다 — 놓기는 파일이면 받는다
         getDropOperation={() => "copy"}
@@ -170,7 +172,7 @@ export const ImageFillEditor = memo(function ImageFillEditor({
           <img
             className="image-fill-editor__image"
             src={previewUrl ?? undefined}
-            alt="Fill preview"
+            alt={textLabel("Fill preview")}
             style={{
               objectFit:
                 fill.mode === "stretch"
@@ -190,7 +192,7 @@ export const ImageFillEditor = memo(function ImageFillEditor({
           >
             <Button className="image-fill-editor__browse">
               <ImagePlus size={20} strokeWidth={1} />
-              <span>Drop image or click to browse</span>
+              <span>{textLabel("Drop image or click to browse")}</span>
             </Button>
           </FileTrigger>
         )}
@@ -210,16 +212,16 @@ export const ImageFillEditor = memo(function ImageFillEditor({
           onBlur={handleUrlCommit}
           onKeyDown={handleUrlKeyDown}
           placeholder="https://…"
-          aria-label="Image URL"
+          aria-label={textLabel("Image URL")}
         />
       </div>
 
       {/* 모드 선택 */}
       <div className="image-fill-editor__mode-row">
-        <span className="image-fill-editor__label">Mode</span>
+        <span className="image-fill-editor__label">{textLabel("Mode")}</span>
         <ToggleButtonGroup
           className="image-fill-editor__mode-group"
-          aria-label="Image sizing mode"
+          aria-label={textLabel("Image sizing mode")}
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={[fill.mode]}
@@ -234,7 +236,7 @@ export const ImageFillEditor = memo(function ImageFillEditor({
               id={value}
               className="image-fill-editor__mode-btn"
             >
-              {label}
+              {textLabel(label)}
             </ToggleButton>
           ))}
         </ToggleButtonGroup>

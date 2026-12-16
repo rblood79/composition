@@ -1,9 +1,6 @@
+import { isRecord } from "../utils/valueGuards";
 const LEGACY_NAVIGATOR_PANEL_ID = "nodes";
 const NAVIGATOR_PANEL_ID = "navigator";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function canonicalPanelId(value: unknown): unknown {
   return value === LEGACY_NAVIGATOR_PANEL_ID ? NAVIGATOR_PANEL_ID : value;

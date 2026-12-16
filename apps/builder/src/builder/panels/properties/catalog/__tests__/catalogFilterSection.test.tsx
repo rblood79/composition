@@ -277,7 +277,6 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     w.execute(made.command);
     w.execute(
       catalogShareView(
-        w.runtime.graph,
         {
           listId: nodeIdOf("list"),
           name: "People",
@@ -301,11 +300,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     // (Both the shared view and the Table's copy drop the condition.)
     for (const id of ["list", "table"])
       w.execute(
-        catalogRemoveFilterCondition(
-          w.runtime.graph,
-          nodeIdOf(id),
-          made.created.conditionId,
-        ),
+        catalogRemoveFilterCondition(nodeIdOf(id), made.created.conditionId),
       );
     act(() => fixture.select("list"));
     await renderBoundDesign();
@@ -522,7 +517,6 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     // ③ 「또는 조건 추가」 wraps the condition (the root stays `and`).
     w.execute(
       catalogOrFilterCondition(
-        w.runtime.graph,
         nodeIdOf("list"),
         made.created.conditionId,
         "second",

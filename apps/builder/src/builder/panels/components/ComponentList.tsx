@@ -6,6 +6,7 @@ import {
   SUPPORTED_LOCALES,
   translateKey,
   useOptionalI18n,
+  useSemanticLabel,
   type LocaleMessages,
 } from "../../../i18n";
 // ADR-912 collapse: palette icon 은 getPaletteItems() 가 catalog entry.panel.icon → lucide 매핑.
@@ -56,6 +57,15 @@ interface ComponentListProps {
 // 카테고리 설정 (레이블 및 설명) — Navigator Components 탭과 공유 (paletteItems.ts)
 const categoryConfig = PALETTE_CATEGORIES;
 
+function paletteLabelKey({
+  type,
+  label,
+}: Pick<PaletteItem, "type" | "label">): string {
+  if (type.startsWith("chart-"))
+    return semanticLabelKeys[label] ?? `chartTerms.${label}`;
+  return `components.${type[0].toLowerCase()}${type.slice(1)}`;
+}
+
 // 개별 컴포넌트 아이템을 메모이제이션
 const ComponentItem = ({
   component,
@@ -75,11 +85,10 @@ const ComponentItem = ({
   count?: number;
 }) => {
   const i18n = useOptionalI18n();
-  const labelKey = semanticLabelKeys[component.label];
-  const displayLabel =
-    i18n && labelKey
-      ? translateKey(i18n.t, labelKey, component.label)
-      : component.label;
+  const labelKey = paletteLabelKey(component);
+  const displayLabel = i18n
+    ? translateKey(i18n.t, labelKey, component.label)
+    : component.label;
   const handleClick = useCallback(() => {
     onAdd(component.type, selectedElementId || undefined);
   }, [component.type, onAdd, selectedElementId]);
@@ -87,7 +96,7 @@ const ComponentItem = ({
   return (
     <ActionTooltipTrigger
       tooltip={
-        i18n && labelKey
+        i18n
           ? `${i18n.t("common.addElement")}: ${displayLabel}`
           : `Add ${component.label} element`
       }
@@ -113,6 +122,7 @@ const ComponentList = memo(
     isLayoutMode = false,
   }: ComponentListProps) => {
     const i18n = useOptionalI18n();
+    const textLabel = useSemanticLabel();
     const {
       recentTags,
       addRecentComponent,
@@ -200,24 +210,16 @@ const ComponentList = memo(
     // Tag → i18n key 매핑 (모든 locale 번역으로 검색 가능)
     const i18nLabelsMap = useMemo(() => {
       const map = new Map<string, string[]>();
-      // type 과 i18n key 가 다른 항목만 등재 (TailSwatch → colorPicker 는 2026-09-04 팔레트에서 제거).
-      const specialTagMap: Record<string, string> = {};
-
       for (const comp of allComponents) {
-        const i18nKey =
-          specialTagMap[comp.type] ??
-          comp.type[0].toLowerCase() + comp.type.slice(1);
-        const labels: string[] = (comp.searchLabels ?? []).map((label) =>
+        const labels = (comp.searchLabels ?? []).map((label) =>
           label.toLowerCase(),
         );
-        const labelKey = semanticLabelKeys[comp.label];
+        const key = paletteLabelKey(comp);
         for (const messages of localeMessages) {
-          const label = messages.strings[labelKey];
+          const label = messages.strings[key];
           if (typeof label === "string") labels.push(label.toLowerCase());
-          const componentLabel = (
-            messages.catalog.components as Record<string, string | undefined>
-          )[i18nKey];
-          if (componentLabel) labels.push(componentLabel.toLowerCase());
+          const category = messages.strings[semanticLabelKeys[comp.category]];
+          if (typeof category === "string") labels.push(category.toLowerCase());
         }
         map.set(comp.type, labels);
       }
@@ -228,7 +230,8 @@ const ComponentList = memo(
     const searchResults = useMemo(() => {
       if (!searchQuery.trim()) return null;
 
-      const lowerQuery = searchQuery.toLowerCase();
+      const lowerQuery = searchQuery.trim().toLowerCase();
+      const words = lowerQuery.split(/\s+/);
 
       const scored = allComponents.map((comp) => {
         const lowerLabel = comp.label.toLowerCase();
@@ -278,7 +281,7 @@ const ComponentList = memo(
         }
 
         // Multi-word matching
-        const words = lowerQuery.split(" ").filter((w) => w.length > 0);
+
         const allWordsMatch = words.every(
           (word) =>
             lowerLabel.includes(word) ||
@@ -299,7 +302,7 @@ const ComponentList = memo(
 
     // Group search results by category
     const filteredGroups = useMemo(() => {
-      if (!searchResults) return null;
+      if (!searchResults?.length) return null;
 
       return Object.groupBy(searchResults, (comp) => comp.categoryKey);
     }, [searchResults]);
@@ -323,13 +326,13 @@ const ComponentList = memo(
 
     // 검색 시 검색 결과가 있는 카테고리 자동 펼치기
     useEffect(() => {
-      if (searchQuery && filteredGroups) {
+      if (filteredGroups) {
         const sectionIds = Object.keys(filteredGroups).map(
           (key) => `comp-${key}`,
         );
         expandSections(sectionIds);
       }
-    }, [searchQuery, filteredGroups, expandSections]);
+    }, [filteredGroups, expandSections]);
 
     return (
       <div className="panel">
@@ -345,7 +348,7 @@ const ComponentList = memo(
 
         <PanelContents>
           {/* Recent 컴포넌트 - 검색 시 숨김 */}
-          {!searchQuery && recentComponents.length > 0 && (
+          {!isSearching && recentComponents.length > 0 && (
             <Section
               title="Recently used"
               badge={
@@ -356,7 +359,7 @@ const ComponentList = memo(
               actions={
                 <Button
                   className="iconButton"
-                  aria-label="Clear recent history"
+                  aria-label={textLabel("Clear recent history")}
                   onPress={clearRecentComponents}
                 >
                   <DeleteIcon
@@ -408,70 +411,44 @@ const ComponentList = memo(
           )}
 
           {/* 카테고리별 컴포넌트 */}
-          {searchQuery && filteredGroups ? (
-            // 검색 모드: 필터링된 카테고리만 표시
-            Object.entries(filteredGroups).map(([groupName, components]) => {
-              const categoryKey = groupName as keyof typeof categoryConfig;
-              const config = categoryConfig[categoryKey];
+          {filteredGroups || !isSearching ? (
+            Object.entries(filteredGroups ?? componentGroups).map(
+              ([groupName, components]) => {
+                const categoryKey = groupName as keyof typeof categoryConfig;
+                const config = categoryConfig[categoryKey];
+                if (!components?.length) return null;
 
-              if (!components || components.length === 0) return null;
-
-              return (
-                <Section
-                  key={groupName}
-                  id={`comp-${categoryKey}`}
-                  title={config.label}
-                  badge={
-                    <span className="category-count">{components.length}</span>
-                  }
-                >
-                  <div className="list-group" role="list">
-                    {components.map((component) => (
-                      <ComponentItem
-                        key={component.type}
-                        component={component}
-                        onAdd={handleComponentAdd}
-                        selectedElementId={selectedElementId}
-                      />
-                    ))}
-                  </div>
-                </Section>
-              );
-            })
-          ) : !searchQuery ? (
-            // 일반 모드: 모든 카테고리 표시
-            Object.entries(componentGroups).map(([groupName, components]) => {
-              const categoryKey = groupName as keyof typeof categoryConfig;
-              const config = categoryConfig[categoryKey];
-
-              return (
-                <Section
-                  key={groupName}
-                  id={`comp-${categoryKey}`}
-                  title={config.label}
-                  badge={
-                    <span className="category-count">{components.length}</span>
-                  }
-                >
-                  <div className="list-group" role="list">
-                    {components.map((component) => (
-                      <ComponentItem
-                        key={component.type}
-                        component={component}
-                        onAdd={handleComponentAdd}
-                        selectedElementId={selectedElementId}
-                      />
-                    ))}
-                  </div>
-                </Section>
-              );
-            })
+                return (
+                  <Section
+                    key={groupName}
+                    id={`comp-${categoryKey}`}
+                    title={config.label}
+                    badge={
+                      <span className="category-count">
+                        {components.length}
+                      </span>
+                    }
+                  >
+                    <div className="list-group" role="list">
+                      {components.map((component) => (
+                        <ComponentItem
+                          key={component.type}
+                          component={component}
+                          onAdd={handleComponentAdd}
+                          selectedElementId={selectedElementId}
+                        />
+                      ))}
+                    </div>
+                  </Section>
+                );
+              },
+            )
           ) : (
             // 검색 결과 없음 — 섹션이 아니라 빈 상태 하나 (다른 패널과 같이 스크롤 영역에 직접)
             <EmptyState
               icon={<SearchX size={32} />}
-              message="No components found"
-              description="Try 'button', 'input', or 'table'"
+              message={textLabel("No components found")}
+              description={textLabel("Try 'button', 'input', or 'table'")}
             />
           )}
         </PanelContents>

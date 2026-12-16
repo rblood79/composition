@@ -1,3 +1,4 @@
+import { variableIdOf } from "../../../utils/variableValues";
 import { createContext, useContext } from "react";
 import type { FieldOrigin } from "@composition/shared";
 import type { OwnerField } from "../hooks/useOwnerCollectionColumns";
@@ -89,13 +90,10 @@ export function useFieldVariableNames(
   return source.useVariableNames(elementId);
 }
 
-const VARIABLE_ID = (ref: string) =>
-  ref.slice("!var.".length).split(".")[0] ?? "";
-
 /** The variable a prop follows, by name (ADR-284 Phase 6 — `{ kind: "var" }` · `{ kind: "when" }`). */
 export function useFieldVariableName(ref: string): string {
   const source = useFieldValueSource();
   // A source's hook set does not change while it is provided (one provider per panel).
   const name = source.useVariableName?.(ref);
-  return name ?? VARIABLE_ID(ref);
+  return name ?? variableIdOf(ref);
 }

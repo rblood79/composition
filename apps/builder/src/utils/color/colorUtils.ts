@@ -30,7 +30,6 @@ import hwbPlugin from "colord/plugins/hwb";
 import labPlugin from "colord/plugins/lab";
 import mixPlugin from "colord/plugins/mix";
 import a11yPlugin from "colord/plugins/a11y";
-import type { ColorValueHSL, ColorValueRGB } from "../../types/theme";
 
 // CSS Color Level 4 지원 및 색상 조작/접근성을 위한 플러그인 확장
 extend([namesPlugin, hwbPlugin, labPlugin, mixPlugin, a11yPlugin]);

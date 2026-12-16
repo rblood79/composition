@@ -15,7 +15,7 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import { catalogPaletteDefinitionId } from "./paletteInsert";
+import { tableRowEntry } from "./tableRowEntry";
 
 /** The Table's totals row is on: its footer holds a row. */
 export function catalogTableTotalsOn(
@@ -48,25 +48,15 @@ export function catalogTableTotalsCommand(
   on: boolean,
   newId: NewId,
 ): CatalogCommand {
-  const entry = (definitionId: string, children: NodeId[] = []): NodeEntry => ({
-    kind: "node",
-    id: newId("node") as NodeId,
-    definitionId: definitionId as NodeEntry["definitionId"],
-    children,
-    props: {},
-    visual: {},
-    sizing: {},
-    descendantOverrides: [],
-  });
+  const entry = tableRowEntry(reader, newId);
   return setTableTotalsRow({
     tableId,
     on,
     buildCell: () => {
-      const cell = entry(catalogPaletteDefinitionId(reader.library, "Cell"));
+      const cell = entry("Cell");
       return { entries: [cell], rootId: cell.id };
     },
-    buildRow: (cellIds) =>
-      entry(catalogPaletteDefinitionId(reader.library, "Row"), [...cellIds]),
+    buildRow: (cellIds) => entry("Row", [...cellIds]),
     newId,
   });
 }

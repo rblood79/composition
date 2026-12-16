@@ -7,9 +7,7 @@
 import "fake-indexeddb/auto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { DropZone } from "../../../../../../packages/shared/src/components/DropZone";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
@@ -40,7 +38,7 @@ describe("FileTrigger — no box of its own (S2 `FileTrigger > Button`)", () => 
     expect(blockOf(css, ".react-aria-FileTrigger")).toContain(
       "display: contents;",
     );
-    expect(css).not.toContain('.react-aria-FileTrigger:where([data-variant=');
+    expect(css).not.toContain(".react-aria-FileTrigger:where([data-variant=");
   });
 
   it("the Canvas layout input is the same `display: contents`", async () => {

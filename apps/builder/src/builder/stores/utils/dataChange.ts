@@ -14,6 +14,8 @@
  * 고정). undo 로 되살아난 collection · 필드는 **같은 id** 를 갖는다 — canonical 문서의
  * `collectionId` · `{#id}` 참조가 끊기지 않게.
  */
+import { translateStored } from "../../../i18n/loadMessages";
+import type { FormatterVariables } from "../../../i18n/messages/shared";
 import type { CollectionPeriod } from "../../../../../../packages/shared/src/catalog/document/types";
 import type { StateCreator } from "zustand";
 import {
@@ -51,11 +53,17 @@ type Row = Record<string, unknown>;
 
 export class DataChangeError extends Error {
   constructor(
-    message: string,
+    private readonly messageKey: string,
     readonly op?: DataOp,
+    private readonly params?: FormatterVariables,
   ) {
-    super(message);
+    super();
     this.name = "DataChangeError";
+  }
+
+  // Keep reduction independent of the UI locale. Resolve only when a consumer reads the error.
+  override get message(): string {
+    return translateStored(this.messageKey, this.params);
   }
 }
 
@@ -109,10 +117,9 @@ function requireCollection(
   const { collectionId } = op;
   const found = collections.get(collectionId);
   if (!found)
-    throw new DataChangeError(
-      `collection 을 찾을 수 없습니다: ${op.collectionId}`,
-      op,
-    );
+    throw new DataChangeError("dataError.collectionMissing", op, {
+      id: op.collectionId,
+    });
   return found;
 }
 
@@ -124,16 +131,16 @@ function requireFieldIndex(
   const field = resolveField(collection.schema, fieldId);
   const index = field ? collection.schema.indexOf(field) : -1;
   if (index < 0)
-    throw new DataChangeError(`필드를 찾을 수 없습니다: ${fieldId}`, op);
+    throw new DataChangeError("dataError.fieldMissing", op, { id: fieldId });
   return index;
 }
 
 function requireRowIndex(collection: DataTable, rowIndex: number, op: DataOp) {
   if (rowIndex < 0 || rowIndex >= collection.mockData.length)
-    throw new DataChangeError(
-      `행 index 범위 밖: ${rowIndex} (행 ${collection.mockData.length})`,
-      op,
-    );
+    throw new DataChangeError("dataError.rowBounds", op, {
+      index: rowIndex,
+      count: collection.mockData.length,
+    });
 }
 
 function newCollectionId(): string {
@@ -308,17 +315,14 @@ function assertVariableNameAvailable(
 ): void {
   for (const variable of variables.values()) {
     if (variable.id !== selfId && variable.name.trim() === name) {
-      throw new DataChangeError(
-        `변수 이름이 이미 있습니다: ${name} (프로젝트 변수 ${variable.id})`,
-        op,
-      );
+      throw new DataChangeError("dataError.variableDuplicate", op, {
+        name,
+        id: variable.id,
+      });
     }
   }
   if (ctx.documentVariableNames?.has(name)) {
-    throw new DataChangeError(
-      `변수 이름이 이미 있습니다: ${name} (페이지 · 요소 변수와 겹칩니다 — 가시성 사슬 안 이름은 하나)`,
-      op,
-    );
+    throw new DataChangeError("dataError.variableConflict", op, { name });
   }
 }
 
@@ -331,14 +335,12 @@ function reduceDefineVariable(
   const stamp = new Date().toISOString();
 
   if (op.definition === null) {
-    if (!op.variableId)
-      throw new DataChangeError("삭제할 variableId 가 없습니다", op);
+    if (!op.variableId) throw new DataChangeError("dataError.variableId", op);
     const existing = findVariableById(variables, op.variableId);
     if (!existing)
-      throw new DataChangeError(
-        `변수를 찾을 수 없습니다: ${op.variableId}`,
-        op,
-      );
+      throw new DataChangeError("dataError.variableMissing", op, {
+        id: op.variableId,
+      });
     variables.delete(existing.name);
     out.variablesDeleted.add(existing.id);
     out.variablesUpserted.delete(existing.id);
@@ -352,7 +354,7 @@ function reduceDefineVariable(
   }
 
   const name = op.definition.name.trim();
-  if (!name) throw new DataChangeError("변수 이름은 비울 수 없습니다", op);
+  if (!name) throw new DataChangeError("dataError.variableName", op);
   const existing = op.variableId
     ? findVariableById(variables, op.variableId)
     : undefined;
@@ -396,7 +398,7 @@ function reduceDefineVariable(
 
   // create (variableId 가 있으면 undo 가 같은 id 로 되살리는 경우 — 참조 보존)
   const projectId = ctx.projectId ?? [...variables.values()][0]?.project_id;
-  if (!projectId) throw new DataChangeError("projectId 를 알 수 없습니다", op);
+  if (!projectId) throw new DataChangeError("dataError.projectMissing", op);
   const id = op.variableId ?? crypto.randomUUID();
   const created: Variable = {
     id,
@@ -530,10 +532,10 @@ function assertEndpointNameAvailable(
 ): void {
   for (const endpoint of endpoints.values()) {
     if (endpoint.id !== selfId && endpoint.name.trim() === name) {
-      throw new DataChangeError(
-        `endpoint 이름이 이미 있습니다: ${name} (${endpoint.id})`,
-        op,
-      );
+      throw new DataChangeError("dataError.endpointDuplicate", op, {
+        name,
+        id: endpoint.id,
+      });
     }
   }
 }
@@ -583,7 +585,7 @@ function reduceDefineEndpoint(
   const draft = op.endpoint;
   const stamp = new Date().toISOString();
   const name = draft.name.trim();
-  if (!name) throw new DataChangeError("endpoint 이름은 비울 수 없습니다", op);
+  if (!name) throw new DataChangeError("dataError.endpointName", op);
   const existing = draft.id
     ? findEndpointById(apiEndpoints, draft.id)
     : undefined;
@@ -654,7 +656,7 @@ function reduceDefineEndpoint(
 
   // create (draft.id 가 있으면 undo 가 같은 id 로 되살리는 경우 — 참조 보존)
   const projectId = ctx.projectId ?? [...apiEndpoints.values()][0]?.project_id;
-  if (!projectId) throw new DataChangeError("projectId 를 알 수 없습니다", op);
+  if (!projectId) throw new DataChangeError("dataError.projectMissing", op);
   const id = draft.id ?? crypto.randomUUID();
   const created: ApiEndpoint = {
     id,
@@ -702,10 +704,9 @@ function reduceDeleteEndpoint(
 ): void {
   const existing = findEndpointById(out.apiEndpoints, op.endpointId);
   if (!existing) {
-    throw new DataChangeError(
-      `endpoint 를 찾을 수 없습니다: ${op.endpointId}`,
-      op,
-    );
+    throw new DataChangeError("dataError.endpointMissing", op, {
+      id: op.endpointId,
+    });
   }
   out.apiEndpoints.delete(existing.name);
   out.endpointsDeleted.add(existing.id);
@@ -735,11 +736,10 @@ function reduceOne(
         op.projectId ??
         ctx.projectId ??
         [...collections.values()][0]?.project_id;
-      if (!projectId)
-        throw new DataChangeError("projectId 를 알 수 없습니다", op);
+      if (!projectId) throw new DataChangeError("dataError.projectMissing", op);
       const id = op.id ?? newCollectionId();
       if (collections.has(id))
-        throw new DataChangeError(`collection id 중복: ${id}`, op);
+        throw new DataChangeError("dataError.collectionDuplicate", op, { id });
       const created = normalizeCollection({
         id,
         name: op.name,
@@ -863,7 +863,9 @@ function reduceOne(
       }).collection;
       const field = normalized.schema[index];
       if (normalized.schema.some((f, i) => i !== index && f.key === field.key))
-        throw new DataChangeError(`필드 key 중복: ${field.key}`, op);
+        throw new DataChangeError("dataError.fieldDuplicate", op, {
+          key: field.key,
+        });
       touch(normalized);
       out.applied.push({ ...op, field, index });
       out.inverse.unshift({
@@ -898,13 +900,14 @@ function reduceOne(
       )
         patch = { ...patch, titleField: null };
       const nextField = applyFieldPatch(field, patch);
-      if (!nextField.key)
-        throw new DataChangeError("필드 key 는 비울 수 없습니다", op);
+      if (!nextField.key) throw new DataChangeError("dataError.fieldName", op);
       if (
         nextField.key !== field.key &&
         existing.schema.some((f) => f.key === nextField.key)
       )
-        throw new DataChangeError(`필드 key 중복: ${nextField.key}`, op);
+        throw new DataChangeError("dataError.fieldDuplicate", op, {
+          key: nextField.key,
+        });
       // ADR-341 — a field that stops being text stops being a unit field (its readers lose
       //   `unit`), and one that cannot name a row stops being the title field.
       const unitGone =
@@ -1121,10 +1124,9 @@ function reduceOne(
         if (op.endpointId !== "") {
           const target = findEndpointById(eps, op.endpointId);
           if (!target)
-            throw new DataChangeError(
-              `endpoint 를 찾을 수 없습니다: ${op.endpointId}`,
-              op,
-            );
+            throw new DataChangeError("dataError.endpointMissing", op, {
+              id: op.endpointId,
+            });
           if (target.targetCollectionId !== op.collectionId)
             relinkTarget(target, op.collectionId);
         }
@@ -1160,10 +1162,7 @@ function reduceOne(
     case "bind_element":
       // canonical 문서 축 — 적용기 (`createApplyDataChangeAction`) 가 collections
       // reduce 앞에서 나누어 `DataBindingConsumer` 로 보낸다. 여기 오면 계약 위반.
-      throw new DataChangeError(
-        "bind_element 는 collections reducer 범위 밖입니다 (적용기가 canonical 축으로 보낸다)",
-        op,
-      );
+      throw new DataChangeError("dataError.bindingScope", op);
     case "define_endpoint":
       // ADR-213 Phase 4 — apiEndpoints 축 (collections 무변경)
       reduceDefineEndpoint(op, ctx, out);
@@ -1176,8 +1175,8 @@ function reduceOne(
       reduceDefineVariable(op, ctx, out);
       return;
     default: {
-      const never: never = op;
-      throw new DataChangeError(`알 수 없는 op: ${JSON.stringify(never)}`);
+      op satisfies never;
+      throw new DataChangeError("dataError.unknown");
     }
   }
 }
@@ -1342,11 +1341,7 @@ export function setDataDefinitionSink(sink: DataDefinitionSink | null): void {
   dataDefinitionSink = sink;
 }
 function requireSink(op?: DataOp): DataDefinitionSink {
-  if (!dataDefinitionSink)
-    throw new DataChangeError(
-      "열린 프로젝트가 없습니다 (catalog 문서 미연결)",
-      op,
-    );
+  if (!dataDefinitionSink) throw new DataChangeError("dataError.noProject", op);
   return dataDefinitionSink;
 }
 
@@ -1387,29 +1382,22 @@ export const createApplyDataChangeAction = (_set: SetState, get: GetState) => {
         : {}),
     });
     for (const op of bindingOps) {
-      if (op.restore)
-        throw new DataChangeError(
-          "bind_element restore 는 문서 기록이 되돌립니다",
-          op,
-        );
+      if (op.restore) throw new DataChangeError("dataError.bindingRestore", op);
       if (!sink.hasElement(op.elementId))
-        throw new DataChangeError(
-          `요소를 찾을 수 없습니다: ${op.elementId}`,
-          op,
-        );
+        throw new DataChangeError("dataError.elementMissing", op, {
+          id: op.elementId,
+        });
       if (op.collectionId !== null && !result.collections.has(op.collectionId))
-        throw new DataChangeError(
-          `collection 을 찾을 수 없습니다: ${op.collectionId}`,
-          op,
-        );
+        throw new DataChangeError("dataError.collectionMissing", op, {
+          id: op.collectionId,
+        });
       const expected = options.expectBindings?.[op.elementId];
       if (expected) {
         const current = sink.readBinding(op.elementId);
         if (!current || !isSameBindingSnapshot(current, expected))
-          throw new DataChangeError(
-            `대상 요소의 바인딩이 캡처 시점과 다릅니다: ${op.elementId}`,
-            op,
-          );
+          throw new DataChangeError("dataError.bindingChanged", op, {
+            id: op.elementId,
+          });
       }
     }
     const applied: DataOp[] = [...result.applied, ...bindingOps];

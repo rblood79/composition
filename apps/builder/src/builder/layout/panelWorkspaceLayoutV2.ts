@@ -1,3 +1,9 @@
+import { parseStringArray, uniqueId, clamp } from "./panelWorkspaceValues";
+import {
+  isNonEmptyString,
+  isFiniteNumber,
+  isRecord,
+} from "../utils/valueGuards";
 import type {
   PanelConfig,
   PanelDimension,
@@ -156,22 +162,6 @@ const RAIL_SIDES: readonly PanelWorkspaceRailSide[] = [
   "bottom",
 ];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0;
-}
-
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.max(minimum, Math.min(value, maximum));
-}
-
 function safeDimension(value: number): number {
   return Math.max(0, Number.isFinite(value) ? value : 0);
 }
@@ -297,11 +287,6 @@ export function resolvePanelWorkspaceDefaultSize(
       entry.maxHeight,
     ),
   };
-}
-
-function parseStringArray(value: unknown): string[] | null {
-  if (!Array.isArray(value) || !value.every(isNonEmptyString)) return null;
-  return [...value];
 }
 
 function parseRawLayout(
@@ -462,18 +447,6 @@ function rawToTypedLayout(
     })) as PanelWorkspaceClusterV2[],
     floatingFocusOrder: [...raw.floatingFocusOrder],
   };
-}
-
-function uniqueId(base: string, used: Set<string>): string {
-  if (!used.has(base)) {
-    used.add(base);
-    return base;
-  }
-  let suffix = 2;
-  while (used.has(`${base}#${suffix}`)) suffix += 1;
-  const id = `${base}#${suffix}`;
-  used.add(id);
-  return id;
 }
 
 function columnWidthBounds(

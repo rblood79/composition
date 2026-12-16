@@ -57,23 +57,3 @@ export interface PageFrame {
   title?: string;
   elementCount?: number;
 }
-
-/** A workflow edge's sampled bezier (hit test cache). */
-export interface BezierSamplePoint {
-  x: number;
-  y: number;
-  t: number;
-}
-
-export interface CachedEdgeGeometry {
-  edgeId: string;
-  samples: BezierSamplePoint[];
-  sx: number;
-  sy: number;
-  ex: number;
-  ey: number;
-  cpx1: number;
-  cpy1: number;
-  cpx2: number;
-  cpy2: number;
-}

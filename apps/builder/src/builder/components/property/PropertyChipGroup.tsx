@@ -15,11 +15,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@composition/shared/components";
-import {
-  semanticLabelKeys,
-  translateKey,
-  useOptionalI18n,
-} from "../../../i18n";
+import { useSemanticLabel } from "../../../i18n";
 import "./PropertyChipGroup.css";
 
 export interface PropertyChip {
@@ -55,9 +51,7 @@ export const PropertyChipGroup = memo(function PropertyChipGroup({
   appearance = "chips",
 }: PropertyChipGroupProps) {
   const seg = appearance === "seg";
-  const i18n = useOptionalI18n();
-  const localize = (text: string) =>
-    i18n ? translateKey(i18n.t, semanticLabelKeys[text] ?? text, text) : text;
+  const localize = useSemanticLabel();
   const displayLabel = label ? localize(label) : undefined;
   const selectedKeys = chips.filter((c) => c.selected).map((c) => c.key);
 
@@ -80,7 +74,9 @@ export const PropertyChipGroup = memo(function PropertyChipGroup({
         <legend className="fieldset-legend">{displayLabel}</legend>
       ) : null}
       <ToggleButtonGroup
-        aria-label={displayLabel ?? (ariaLabel ? localize(ariaLabel) : undefined)}
+        aria-label={
+          displayLabel ?? (ariaLabel ? localize(ariaLabel) : undefined)
+        }
         selectionMode="multiple"
         selectedKeys={selectedKeys}
         onSelectionChange={handleChange}

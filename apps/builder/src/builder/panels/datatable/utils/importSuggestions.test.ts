@@ -14,6 +14,23 @@ const targets = [
 ];
 
 describe("가져오기 의미 후보", () => {
+  it("참조 키를 추론할 때 다른 열의 내부 id보다 열 이름 id를 사용한다", () => {
+    const plan = planImport([{ WAREHOUSE_ID: "A" }], []);
+    const [suggestion] = importSuggestions(plan, [
+      {
+        ...targets[0]!,
+        keyField: undefined,
+        schema: [
+          { id: "id", key: "name", type: "string" },
+          ...targets[0]!.schema,
+        ],
+      },
+    ]);
+    expect(suggestion).toMatchObject({
+      matched: 1,
+      patch: { reference: { keyField: "key" } },
+    });
+  });
   it("참조 일치율·중복·누락을 보여 주되 확인 전에는 쓰지 않는다", () => {
     const plan = planImport(
       [

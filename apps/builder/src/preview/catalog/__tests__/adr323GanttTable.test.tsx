@@ -1,4 +1,3 @@
-import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
 import { catalogOwnerDecidedProps } from "../../../../../../packages/shared/src/catalog/runtime/ownerDecidedProps";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
@@ -12,14 +11,12 @@ import { setFields } from "../../../../../../packages/shared/src/catalog/command
 import { createComponent } from "../../../../../../packages/shared/src/catalog/commands";
 import { detachInstances } from "../../../../../../packages/shared/src/catalog/commands/components";
 import { addRecord } from "../../../../../../packages/shared/src/catalog/commands/project";
-import { setLibraryDefault } from "../../../../../../packages/shared/src/catalog/commands/components";
 import {
   GANTT_ID,
   GANTT_TABLE_ID,
 } from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import { definitionTypeName } from "../../../../../../packages/shared/src/catalog/commands/context";
 import {
-  insertNodes,
   moveNodes,
   setSiteSettings,
   unlockOrigin,
@@ -198,9 +195,12 @@ async function openGantt(
   });
   const table = () =>
     [...h.session.root!.domInputs.values()].find((n) => n.ruleId === "Table")!;
-  const window = () =>
-    [...h.session.root!.domInputs.values()].find((n) => n.rowWindow)
-      ?.rowWindow!;
+  const window = () => {
+    for (const node of h.session.root!.domInputs.values()) {
+      if (node.rowWindow) return node.rowWindow;
+    }
+    throw new Error("Gantt row window missing");
+  };
   return { h, id, gantt: groupId, showRows, table, window, remembered };
 }
 
@@ -790,7 +790,7 @@ describe("Collection에 연결한 Gantt", () => {
     }
   });
   it("폼의 쓰기·거절·재시도가 한 행과 한 변경 이벤트에 반영된다", async () => {
-    const { h, id, gantt } = await openGantt();
+    const { h, gantt } = await openGantt();
     try {
       const bar = await h.view.findByRole("button", { name: /Release.*50%/ });
       expect(h.view.getByRole("rowheader", { name: "Release" })).toBeTruthy();
@@ -1177,7 +1177,7 @@ describe("Collection에 연결한 Gantt", () => {
         });
         h.flush();
       });
-      await waitFor(() => expect(window()?.keys.length).toBe(200));
+      await waitFor(() => expect(window().keys.length).toBe(200));
       expect(source().rows.map((r) => r.key)).toEqual(window().keys);
       const record = table();
       act(() => showRows(window().owner, 60, 80, 200));
@@ -1927,9 +1927,6 @@ it("DST 두 번째 01시로 끌어도 Collection에 다른 instant를 한 번 �
   const zone = "America/New_York";
   try {
     await h.view.findByRole("button", { name: /^Release,/ });
-    const column = [...h.workspace.root.domInputs.values()].find(
-      (n) => n.ruleId === "Column" && n.props.columnKind === "timeline",
-    )!;
     act(() => {
       // (ADR-334 — the axis start values are the Gantt root's.)
       h.declare(gantt, {

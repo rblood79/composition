@@ -1,9 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "./I18nProvider";
 import { useI18n } from "./useI18n";
+import * as loader from "./loadMessages";
 import { DEFAULT_LOCALE, localeConfigs } from "./locales";
 
 function TestProvider({ children }: { children: ReactNode }) {
@@ -15,6 +16,34 @@ describe("I18nProvider", () => {
     localStorage.clear();
     document.documentElement.lang = "";
     document.documentElement.dir = "";
+  });
+
+  it("keeps the last choice when an earlier language finishes loading later", async () => {
+    const { result } = renderHook(() => useI18n(), { wrapper: TestProvider });
+    const korean = await loader.loadLocaleMessages("ko-KR");
+    const pending = Promise.withResolvers<typeof korean>();
+    const get = vi
+      .spyOn(loader, "getLocaleMessages")
+      .mockReturnValueOnce(undefined);
+    const load = vi
+      .spyOn(loader, "loadLocaleMessages")
+      .mockReturnValueOnce(pending.promise);
+    try {
+      act(() => {
+        result.current.setLocale("ko-KR");
+        result.current.setLocale("en-US");
+      });
+      await act(async () => {
+        pending.resolve(korean);
+        await pending.promise;
+      });
+      expect(result.current.locale).toBe("en-US");
+      expect(document.documentElement.lang).toBe("en-US");
+      expect(localStorage.getItem("composition-locale")).toBe("en-US");
+    } finally {
+      get.mockRestore();
+      load.mockRestore();
+    }
   });
 
   it("provides translations and persists locale changes", () => {
@@ -95,6 +124,12 @@ describe("I18nProvider", () => {
     expect(result.current.aria.locale).toBe("en-US");
     expect(localStorage.getItem("composition-locale")).toBe("en-US");
     expect(document.documentElement.lang).toBe("en-US");
+  });
+
+  it("ignores inherited keys in a stored locale", () => {
+    localStorage.setItem("composition-locale", "constructor");
+    const { result } = renderHook(() => useI18n(), { wrapper: I18nProvider });
+    expect(result.current.locale).toBe("en-US");
   });
 
   it("exposes only English and Korean with English as the fallback locale", () => {

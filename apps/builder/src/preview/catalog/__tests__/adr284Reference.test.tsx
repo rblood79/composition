@@ -160,7 +160,6 @@ describe("ADR-284 G4 — references in a view and in a row", () => {
     const teamName = h.fields.find((field) => field.key === "teamId.name")!;
     h.workspace.execute(
       catalogReferenceValueCommand(
-        h.workspace.runtime.graph,
         {
           listId: h.list,
           field: teamName,
@@ -170,7 +169,6 @@ describe("ADR-284 G4 — references in a view and in a row", () => {
     );
     h.workspace.execute(
       catalogReferenceCountCommand(
-        h.workspace.runtime.graph,
         {
           listId: h.list,
           from: {

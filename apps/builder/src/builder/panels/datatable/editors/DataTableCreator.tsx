@@ -66,7 +66,7 @@ import { DropZone } from "react-aria-components/DropZone";
 import { FileTrigger } from "react-aria-components/FileTrigger";
 import { isFileDropItem } from "react-aria-components/useDrop";
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup";
-import { translateKey, useOptionalI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
 import { Section } from "../../../components/panel/Section";
 import { PropertyCheckbox } from "../../../components/property/PropertyCheckbox";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
@@ -77,6 +77,7 @@ import { useDataStore } from "../../../stores/data";
 import { globalToast } from "../../../stores/toast";
 import { setAiComposerDraft } from "../../ai/aiComposerDraft";
 import { getPresetsByCategory } from "../presets/dataTablePresets";
+import { presetName } from "../presets/presetNames";
 import { resolvePresetTranslate } from "../presets/presetStrings";
 import type { DataTablePreset } from "../presets/types";
 import {
@@ -256,17 +257,7 @@ export function DataTableCreator({
   initialMethod = "preset",
   connect,
 }: DataTableCreatorProps) {
-  const i18n = useOptionalI18n();
-  const localize = useCallback(
-    (key: string, fallback: string) =>
-      i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback,
-    [i18n],
-  );
-  const t = useCallback(
-    (key: string, params?: Record<string, string | number | boolean>) =>
-      i18n ? i18n.t(`datatable.${key}`, params) : key,
-    [i18n],
-  );
+  const { localize, t, i18n } = useDataTableI18n();
   /** preset 문구 해소기 — preset 카탈로그 (lazy 표), locale 은 provider 의 것 (밖이면 en) */
   const locale = i18n?.locale;
   const tr = useMemo<PresetTranslate>(
@@ -472,7 +463,7 @@ export function DataTableCreator({
           worstCase,
         });
         draft = {
-          name: tableName.trim() || selectedPreset.name,
+          name: tableName.trim() || presetName(selectedPreset, locale),
           schema: resolvePresetSchema(selectedPreset.schema, tr),
           mockData: sampleData,
         };
@@ -609,6 +600,7 @@ export function DataTableCreator({
     openApiCreator,
     openTableEditor,
     onClose,
+    locale,
     tr,
 
     localize,
@@ -772,11 +764,12 @@ export function DataTableCreator({
           >
             {PRESET_CATEGORIES.map((cat) => {
               const presets = getPresetsByCategory(cat.id);
+              const categoryName = presetName(cat, locale);
               if (presets.length === 0) return null;
               return (
                 <div key={cat.id} className="list-subgroup">
                   <div className="list-subgroup-header">
-                    <span className="list-subgroup-title">{cat.name}</span>
+                    <span className="list-subgroup-title">{categoryName}</span>
                     <span className="list-subgroup-count">
                       {presets.length}
                     </span>
@@ -784,7 +777,7 @@ export function DataTableCreator({
                   <div
                     className="list-group"
                     role="group"
-                    aria-label={cat.name}
+                    aria-label={categoryName}
                   >
                     {presets.map((preset) => (
                       <ToggleButton
@@ -799,9 +792,11 @@ export function DataTableCreator({
                           {renderIcon(preset.icon, 16)}
                         </div>
                         <div className="list-item-meta">
-                          {preset.schema.length} fields
+                          {t("presetFields", { count: preset.schema.length })}
                         </div>
-                        <div className="list-item-name">{preset.name}</div>
+                        <div className="list-item-name">
+                          {presetName(preset, locale)}
+                        </div>
                         <div className="list-item-desc">
                           {tr(preset.descriptionKey)}
                         </div>
@@ -977,7 +972,7 @@ export function DataTableCreator({
       {method === "preset" && selectedPreset && (
         <Section
           id="schema-preview"
-          title={`${selectedPreset.name} ${localize("schema", "Schema")}`}
+          title={`${presetName(selectedPreset, locale)} ${localize("schema", "Schema")}`}
           collapsible={false}
         >
           {/* 생성 조건 — 행 수 · 빈 값 비율 (required 아닌 컬럼) · seed (재현) */}

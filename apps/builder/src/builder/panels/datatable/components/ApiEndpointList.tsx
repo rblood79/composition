@@ -12,14 +12,17 @@ import { Globe, Play } from "lucide-react";
 import { Button } from "react-aria-components/Button";
 import { GridList, GridListItem } from "react-aria-components/GridList";
 import { useDataStore, useApiEndpoints } from "../../../stores/data";
-import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
+import {
+  useDataTableEditorMode,
+  useDataTableEditorStore,
+} from "../stores/dataTableEditorStore";
 import { EmptyState } from "../../../components/feedback/EmptyState";
 import { Section } from "../../../components/panel/Section";
 import { ActionIconButton } from "../../../components/ui/ActionIconButton";
 import { ConfirmDialog } from "../../../components/overlay";
 import { iconProps, iconEditProps } from "../../../../utils/ui/uiConstants";
 import { ACTION_ICONS } from "../../../config/actionIcons";
-import { translateKey, useOptionalI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
 import { announceDataPanelStatus } from "../stores/dataPanelStatusStore";
 import { relativeTimeParts } from "../utils/relativeTime";
 /** 여러 화면에 공통으로 나오는 액션의 아이콘 정본 (`config/actionIcons.ts`). */
@@ -33,14 +36,7 @@ interface ApiEndpointListProps {
 }
 
 export function ApiEndpointList({ projectId }: ApiEndpointListProps) {
-  const i18n = useOptionalI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
-  /** 보간이 필요한 문구 — provider 밖(격리 렌더)이면 키를 그대로 돌려준다. */
-  const t = (
-    key: string,
-    params?: Record<string, string | number | boolean>,
-  ) => (i18n ? i18n.t(`datatable.${key}`, params) : key);
+  const { localize, t } = useDataTableI18n();
   const apiEndpoints = useApiEndpoints();
   const apiRuns = useDataStore((state) => state.apiRuns);
   const collectionsMap = useDataStore((state) => state.collections);
@@ -51,7 +47,7 @@ export function ApiEndpointList({ projectId }: ApiEndpointListProps) {
   );
 
   // Editor Store 액션
-  const editorMode = useDataTableEditorStore((state) => state.mode);
+  const editorMode = useDataTableEditorMode();
   const openApiEditor = useDataTableEditorStore((state) => state.openApiEditor);
 
   // 현재 편집 중인 API ID (하이라이트용)

@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { create } from "zustand";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "../../../i18n";
 import { PropertyUnitInput } from "./PropertyUnitInput";
 import {
   PropertySelectionContext,
@@ -50,6 +51,25 @@ const FORM_CONTROLS_CSS = readFileSync(
   "src/builder/components/styles/form-controls.css",
   "utf8",
 );
+
+it.each([
+  ["en-US", "Height Auto (ratio)"],
+  ["ko-KR", "높이 자동(비율)"],
+] as const)("uses %s for the ratio input accessible name", (locale, name) => {
+  render(
+    <I18nProvider initialLocale={locale}>
+      <PropertyUnitInput
+        label="Height"
+        value="auto"
+        unitSuffix
+        units={["reset", "px", "%", "vh", "fill", "fit-content"]}
+        sizeControl={{ kind: "ratio", computed: 120, onModeChange: vi.fn() }}
+        onChange={vi.fn()}
+      />
+    </I18nProvider>,
+  );
+  expect(screen.getByRole("combobox", { name })).toBeDefined();
+});
 
 describe("PropertyUnitInput numeric editing", () => {
   beforeAll(() => {
@@ -272,7 +292,12 @@ describe("PropertyUnitInput numeric editing", () => {
     );
     expect(container.querySelector(".control-label svg")).toBeTruthy();
     rerender(
-      <PropertyUnitInput label="Gap" value="8px" icon={null} onChange={vi.fn()} />,
+      <PropertyUnitInput
+        label="Gap"
+        value="8px"
+        icon={null}
+        onChange={vi.fn()}
+      />,
     );
     expect(container.querySelector(".control-label")).toBeNull();
   });
@@ -372,7 +397,9 @@ describe("PropertyUnitInput numeric editing", () => {
         onDrag={onDrag}
       />,
     );
-    const input = screen.getByRole("combobox", { name: "Gap" }) as HTMLInputElement;
+    const input = screen.getByRole("combobox", {
+      name: "Gap",
+    }) as HTMLInputElement;
     expect(input.value).toBe("M");
     input.focus();
     // ↑ steps the token's resolved px (the literal escape), not from 0
@@ -434,10 +461,15 @@ describe("PropertyUnitInput numeric editing", () => {
       fireEvent.focus(input);
       for (let i = 0; i < presses; i += 1)
         fireEvent.keyDown(input, { key: "ArrowUp" });
-      expect(input.getAttribute("aria-expanded"), "↑ must not open the list").not.toBe("true");
+      expect(
+        input.getAttribute("aria-expanded"),
+        "↑ must not open the list",
+      ).not.toBe("true");
       fireEvent.keyDown(input, { key: "Tab" });
       fireEvent.blur(input);
-      expect(onChange.mock.calls.at(-1)?.[0], `↑×${presses} Tab`).toBe(expected);
+      expect(onChange.mock.calls.at(-1)?.[0], `↑×${presses} Tab`).toBe(
+        expected,
+      );
       cleanup();
     }
   });
@@ -534,7 +566,11 @@ describe("PropertyUnitInput numeric editing", () => {
         value="2"
         units={[]}
         allowKeywords={false}
-        presets={[1, 2, 3].map((n) => ({ id: String(n), label: String(n), value: String(n) }))}
+        presets={[1, 2, 3].map((n) => ({
+          id: String(n),
+          label: String(n),
+          value: String(n),
+        }))}
         presetAriaLabel="Columns Preset"
         onChange={vi.fn()}
       />,
@@ -543,7 +579,9 @@ describe("PropertyUnitInput numeric editing", () => {
       await Promise.resolve();
     });
     fireEvent.click(screen.getByRole("button", { name: "Columns Preset" }));
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["1", "2", "3"]);
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["1", "2", "3"]);
   });
 
   it("preset은 trigger에 선택값을 표시하지 않고 숫자 입력값만 교체한다", async () => {

@@ -1,3 +1,4 @@
+import { useSemanticLabel } from "@/i18n";
 import { memo, useId, useMemo } from "react";
 import type { AppliedThemePalette } from "@composition/shared";
 import { Checkbox } from "@composition/shared/components/list";
@@ -14,6 +15,7 @@ export const ThemePaletteSuggestions = memo(function ThemePaletteSuggestions({
   applied?: AppliedThemePalette | null;
   onChange: (palette: AppliedThemePalette | null) => void;
 }) {
+  const textLabel = useSemanticLabel();
   const palettes = useMemo(
     () => suggestedPalettes(accent, tone),
     [accent, tone],
@@ -21,7 +23,9 @@ export const ThemePaletteSuggestions = memo(function ThemePaletteSuggestions({
   const listId = useId();
   return (
     <fieldset className="theme-suggested-palettes">
-      <legend className="fieldset-legend">Suggested palettes</legend>
+      <legend className="fieldset-legend">
+        {textLabel("Suggested palettes")}
+      </legend>
       <div className="theme-palette-list">
         {palettes.map((suggestion, index) => {
           const selected = applied?.name === suggestion.name;

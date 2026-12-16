@@ -1,3 +1,5 @@
+import { isFiniteNumber } from "../../utils/valueGuards";
+import { safeStorage } from "./safeStorage";
 /**
  * ADR-192 Phase 3 — Contextual Action Bar 배치 상태의 localStorage 전용 저장.
  *
@@ -30,10 +32,6 @@ export const DEFAULT_ACTION_BAR_SETTINGS: ActionBarSettings = {
   pinned: false,
   offset: null,
 };
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
 
 /** 느슨한 입력을 스키마에 맞춰 정규화 — 필드 단위로 기본값 대체 */
 export function normalizeActionBarSettings(input: unknown): ActionBarSettings {
@@ -84,14 +82,5 @@ export function writeActionBarSettings(
     return true;
   } catch {
     return false;
-  }
-}
-
-function safeStorage(): Storage | null {
-  try {
-    if (typeof window === "undefined") return null;
-    return window.localStorage ?? null;
-  } catch {
-    return null;
   }
 }

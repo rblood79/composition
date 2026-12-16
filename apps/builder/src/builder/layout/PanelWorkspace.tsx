@@ -1192,36 +1192,21 @@ function PanelWorkspaceZoneOverlay() {
 
 interface PanelSnapGuideProps {
   candidate: Exclude<PanelDropCandidate, null | { kind: "zone" }>;
-  dockOrigin: PanelDockOrigin;
   coordinator: PanelWorkspaceLayoutCoordinator;
 }
 
 interface PanelSnapGuideSlotProps {
-  dockOrigin: PanelDockOrigin;
   coordinator: PanelWorkspaceLayoutCoordinator;
 }
 
 /** drop candidate 를 여기서 읽어 overlay 루트가 드래그 중 candidate 변화에 재렌더되지 않게 한다. */
-function PanelSnapGuideSlot({
-  dockOrigin,
-  coordinator,
-}: PanelSnapGuideSlotProps) {
+function PanelSnapGuideSlot({ coordinator }: PanelSnapGuideSlotProps) {
   const { dropCandidate } = usePanelSnapInteractionState();
   if (dropCandidate?.kind !== "panel-edge") return null;
-  return (
-    <PanelSnapGuide
-      candidate={dropCandidate}
-      dockOrigin={dockOrigin}
-      coordinator={coordinator}
-    />
-  );
+  return <PanelSnapGuide candidate={dropCandidate} coordinator={coordinator} />;
 }
 
-function PanelSnapGuide({
-  candidate,
-  dockOrigin,
-  coordinator,
-}: PanelSnapGuideProps) {
+function PanelSnapGuide({ candidate, coordinator }: PanelSnapGuideProps) {
   // 드래그 중 candidate 가 있을 때만 mount 되는 leaf 라 snapshot 전체 구독이 싸다.
   const snapshot = usePanelWorkspaceLayoutSnapshot(coordinator);
   const target = snapshot.frameGeometries.get(candidate.panelId);
@@ -1359,7 +1344,7 @@ const PanelWorkspaceOverlay = memo(function PanelWorkspaceOverlay({
         aria-label={t("workspace.workArea")}
       >
         <PanelWorkspaceZoneOverlay />
-        <PanelSnapGuideSlot dockOrigin={origin} coordinator={coordinator} />
+        <PanelSnapGuideSlot coordinator={coordinator} />
         <PanelDockClusterPresentation dockOrigin={origin} runtime={runtime} />
         {configs.map((config) => (
           <SnapshotPanelFrame

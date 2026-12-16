@@ -136,7 +136,7 @@ describe("S2 InlineAlert fillStyle", () => {
   });
 
   it("boldFill: the variant color fills and the Heading goes white in both consumers", async () => {
-    const { html, painted, heading, headingText, record, root } = await open({
+    const { html, painted, heading, headingText, root } = await open({
       variant: "negative",
       fillStyle: "boldFill",
     });

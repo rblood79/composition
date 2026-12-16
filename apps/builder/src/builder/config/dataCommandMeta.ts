@@ -17,6 +17,7 @@
  */
 import { looksLikeCurl } from "../../utils/data/curlCommand";
 import { API_EDITOR_TABS } from "../panels/datatable/types/editorTypes";
+import { OK, fail } from "./commandPreconditions";
 import type {
   JsonSchema,
   MutationScope,
@@ -51,17 +52,18 @@ export interface DataCommandMeta {
   mutation: MutationScope;
   undo: UndoKind;
   /** 정적 승인 — 또는 인자로 판정 (runEndpoint: method 가 GET 이 아니면 승인) */
-  confirm: boolean | ((s: DataAgentReadModel, args: DataCommandArgs) => boolean);
+  confirm:
+    boolean | ((s: DataAgentReadModel, args: DataCommandArgs) => boolean);
   /** 기록 1건을 누가 남기는가 — dispatcher 면 executor 는 ok 기록을 생략한다 */
   provenance: "executor" | "dispatcher";
   args: JsonSchema;
-  precondition: (s: DataAgentReadModel, args: DataCommandArgs) => PreconditionResult;
+  precondition: (
+    s: DataAgentReadModel,
+    args: DataCommandArgs,
+  ) => PreconditionResult;
 }
 
 export type DataCommandArgs = Record<string, unknown>;
-
-const OK: PreconditionResult = { ok: true };
-const fail = (reason: string): PreconditionResult => ({ ok: false, reason });
 
 function str(args: DataCommandArgs, key: string): string | null {
   const value = args[key];
@@ -243,4 +245,3 @@ export function validateDataCommandMeta(
   }
   return out;
 }
-

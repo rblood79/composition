@@ -1,3 +1,4 @@
+import { isNodeSource } from "./canvasRecord";
 import {
   catalogResizablePanelAxis,
   catalogResizablePreviewGrow,
@@ -141,7 +142,6 @@ export const CATALOG_DRAG_THRESHOLD_PX = 3;
 /** The page grid's synthetic root: a record under it is a page root (the page body). */
 const PAGE_GRID = "catalog:root";
 const STRUCTURAL = containerTypeSet("structural", { lowercase: true });
-const isNodeSource = (id: string) => id.startsWith("project:node:");
 
 /** A grid's tracks (scene) with its frame and content box — {@link CatalogCanvasGestures.gridTracksOfRecord}. */
 export type CatalogGridTrackGeometry = GridLayout["tracks"] & {
@@ -1148,14 +1148,13 @@ export class CatalogCanvasGestures {
       breakpoint === "desktop"
         ? { kind: "remove" }
         : { kind: "set", value: "auto" };
-    const has = (value: unknown) => String(value ?? "").trim() !== "";
     const end = (
       count: number,
       had: unknown,
     ): WriteValue<string> | undefined =>
       count > 1
         ? { kind: "set", value: `span ${count}` }
-        : has(had)
+        : hasGridLine(had)
           ? clear
           : undefined;
     const layoutWrites: Partial<Record<LayoutField, WriteValue<string>>> = {
@@ -2852,7 +2851,6 @@ export class CatalogCanvasGestures {
       breakpoint === "desktop"
         ? { kind: "remove" }
         : { kind: "set", value: "auto" };
-    const has = (value: unknown) => String(value ?? "").trim() !== "";
     /** Starts: a cell (1-based) or `null` = unpin; spans: the cells taken (1 = none). */
     const write = (
       target: EditTarget,
@@ -2868,14 +2866,14 @@ export class CatalogCanvasGestures {
           gridRowStart: { kind: "set", value: String(starts.row) },
         });
       else if (starts === null) {
-        if (has(lines.column)) layout.gridColumnStart = clear;
-        if (has(lines.row)) layout.gridRowStart = clear;
+        if (hasGridLine(lines.column)) layout.gridColumnStart = clear;
+        if (hasGridLine(lines.row)) layout.gridRowStart = clear;
       }
       if (spans) {
         const end = (span: number, had: unknown) =>
           span > 1
             ? ({ kind: "set", value: `span ${span}` } as const)
-            : has(had)
+            : hasGridLine(had)
               ? clear
               : undefined;
         const column = end(spans.columnSpan, lines.columnEnd);
@@ -2897,7 +2895,7 @@ export class CatalogCanvasGestures {
           // Out of a grid: no cell, no span.
           const lines = this.gridLines(record);
           return [lines.column, lines.row, lines.columnEnd, lines.rowEnd].some(
-            has,
+            hasGridLine,
           )
             ? write(node, record, null, { columnSpan: 1, rowSpan: 1 })
             : [];
@@ -3176,4 +3174,8 @@ export class CatalogCanvasGestures {
       kind === "column" ? b.y - a.y - a.height : b.x - a.x - a.width,
     );
   }
+}
+
+function hasGridLine(value: unknown): boolean {
+  return String(value ?? "").trim() !== "";
 }

@@ -221,7 +221,6 @@ async function buildPlants() {
   // (「이름 붙여 공유」 — the GridList reads the Table's view.)
   h.workspace.execute(
     catalogShareView(
-      h.graph(),
       { listId: table, name: "items", otherIds: [grid] },
       h.workspace.newId,
     ),
@@ -245,10 +244,10 @@ async function buildPlants() {
   const search = filter("SearchField", "common_name");
   // (「또는 조건 추가」 then the copy's field: the scientific name.)
   h.workspace.execute(
-    catalogOrFilterCondition(h.graph(), table, search.conditionId, "search-or"),
+    catalogOrFilterCondition(table, search.conditionId, "search-or"),
   );
   h.workspace.execute(
-    catalogEditFilterCondition(h.graph(), table, "search-or", {
+    catalogEditFilterCondition(table, "search-or", {
       fields: [catalogFieldPath(h.field(PLANTS, "scientific_name"))],
     }),
   );
@@ -257,7 +256,6 @@ async function buildPlants() {
   const sunlight = filter("TagGroup", "sunlight", ["full sun", "part shade"]);
   const watering = filter("TagGroup", "watering", ["Frequent", "Average"]);
   const sort = catalogSortFollowCommand(
-    h.graph(),
     { tableId: table, followerIds: [grid] },
     h.workspace.newId,
   );
@@ -342,7 +340,6 @@ describe("ADR-284 G6 — the acceptance set rebuilt and generated", () => {
     );
     // (The condition on the photos: album = $album, skipped at 「library」.)
     const { command } = catalogStaticConditionCommand(
-      h.graph(),
       { listId: grid, field: h.field(photos, "album"), op: "equals" },
       h.workspace.newId,
     );
@@ -354,7 +351,7 @@ describe("ADR-284 G6 — the acceptance set rebuilt and generated", () => {
       return (items?.[0] as { id: string }).id;
     })();
     h.workspace.execute(
-      catalogEditFilterCondition(h.graph(), grid, conditionId, {
+      catalogEditFilterCondition(grid, conditionId, {
         value: `!var.${album}`,
         skip: "library",
       }),
@@ -547,7 +544,6 @@ describe("ADR-284 G6 — the acceptance set rebuilt and generated", () => {
       ["notStartsWith", "regional indicator"],
     ] as const) {
       const { command, created } = catalogStaticConditionCommand(
-        h.graph(),
         { listId: list, field: h.field(emojis, "label"), op, value },
         h.workspace.newId,
       );
@@ -555,7 +551,7 @@ describe("ADR-284 G6 — the acceptance set rebuilt and generated", () => {
       // (`String.prototype.startsWith` is case sensitive — the condition's sensitivity says so.)
       if (op === "notStartsWith")
         h.workspace.execute(
-          catalogEditFilterCondition(h.graph(), list, created.conditionId, {
+          catalogEditFilterCondition(list, created.conditionId, {
             sensitivity: "variant",
           }),
         );
@@ -674,7 +670,6 @@ describe("ADR-284 Decision 9 — an API collection's code: the view goes in the 
     h.bind(grid, "users");
     h.workspace.execute(
       catalogShareView(
-        h.graph(),
         { listId: table, name: "people", otherIds: [grid] },
         h.workspace.newId,
       ),
@@ -694,7 +689,6 @@ describe("ADR-284 Decision 9 — an API collection's code: the view goes in the 
     h.workspace.execute(command);
     h.rename(created.variableId, "gender");
     const sort = catalogSortFollowCommand(
-      h.graph(),
       { tableId: table, followerIds: [grid] },
       h.workspace.newId,
     );
@@ -768,7 +762,7 @@ describe("ADR-284 Decision 9 — an API collection's code: the view goes in the 
   it("what the format cannot carry is said in the code (an or of conditions — not filtered here either, R1); a body format sends the tree", async () => {
     const h = await buildUsers();
     h.workspace.execute(
-      catalogOrFilterCondition(h.graph(), h.table, h.conditionId, "gender-or"),
+      catalogOrFilterCondition(h.table, h.conditionId, "gender-or"),
     );
     const code = h.result().code;
     expect(code).toContain(

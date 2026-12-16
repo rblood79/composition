@@ -14,7 +14,6 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { getSkiaNode } from "../../workspace/canvas/skia/useSkiaNode";
 import { bindCatalogCanvas } from "../canvasBinding";
 import { renderCatalogDom } from "../domBinding";
@@ -219,15 +218,12 @@ describe("ADR-256 Phase 6b — a field's control box is a RAC Group node", () =>
     const group = [...root.canvasInputs.values()].find(
       (record) => record.parentId === field && root.typeOf(record) === "Group",
     )!;
-    const [start, dash, end, button] = group.children.map(
-      (id) => root.canvasInputs.get(id)!,
+    const [start, dash, end, button] = group.children.map((id) =>
+      root.canvasInputs.get(id)!,
     );
-    expect([start, dash, end, button].map((part) => root.typeOf(part!))).toEqual([
-      "DateInput",
-      "Text",
-      "DateInput",
-      "Button",
-    ]);
+    expect(
+      [start, dash, end, button].map((part) => root.typeOf(part!)),
+    ).toEqual(["DateInput", "Text", "DateInput", "Button"]);
     const rect = (id: string) => root.getGeometry([id]).get(id)!;
     const input = (id: string) =>
       root.getLayoutInput(id) as Record<string, unknown>;
@@ -247,11 +243,15 @@ describe("ADR-256 Phase 6b — a field's control box is a RAC Group node", () =>
     expect(input(end!.id)).toMatchObject({ flexGrow: 1 });
     for (const part of [start!, dash!, end!, button!])
       expect(
-        ["marginLeft", "marginRight"].map((key) => input(part.id)[key] ?? "0px"),
+        ["marginLeft", "marginRight"].map(
+          (key) => input(part.id)[key] ?? "0px",
+        ),
       ).toEqual(["0px", "0px"]);
     const g = rect(group.id);
     expect(rect(start!.id).x).toBe(2 + 12);
-    expect(rect(dash!.id).x).toBe(rect(start!.id).x + rect(start!.id).width + 4);
+    expect(rect(dash!.id).x).toBe(
+      rect(start!.id).x + rect(start!.id).width + 4,
+    );
     expect(rect(end!.id).x).toBe(rect(dash!.id).x + rect(dash!.id).width + 4);
     expect(rect(button!.id).x).toBe(rect(end!.id).x + rect(end!.id).width + 4);
     expect(rect(button!.id).x + rect(button!.id).width).toBe(g.width - 2 - 4);
@@ -426,7 +426,9 @@ describe("S2 NumberField — its control Group is the box, edited directly", () 
     // The spacing handles of the Group read the same values.
     const bounds = (id: string) => {
       const g = root.getGeometry([id]).get(id);
-      return g ? { x: g.x, y: g.y, width: g.width, height: g.height } : undefined;
+      return g
+        ? { x: g.x, y: g.y, width: g.width, height: g.height }
+        : undefined;
     };
     const bands = catalogSpacingBands(
       group,
@@ -437,7 +439,8 @@ describe("S2 NumberField — its control Group is the box, edited directly", () 
     );
     const valueOf = (kind: string, side?: string) =>
       bands.find(
-        (band) => band.kind === kind && (side === undefined || band.side === side),
+        (band) =>
+          band.kind === kind && (side === undefined || band.side === side),
       )?.value;
     expect([
       valueOf("padding", "left"),

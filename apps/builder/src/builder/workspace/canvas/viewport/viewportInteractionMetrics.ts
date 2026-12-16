@@ -1,3 +1,4 @@
+import { percentile } from "../../../performance/percentile";
 import {
   getAllLongTaskSnapshots,
   getSnapshot,
@@ -67,12 +68,6 @@ function isViewportMetricsProbeEnabled(): boolean {
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).has("viewportMetrics")
   );
-}
-
-function percentile(sorted: readonly number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  const index = Math.min(sorted.length - 1, Math.floor(sorted.length * p));
-  return sorted[index];
 }
 
 function snapshotRafWallIntervals(): ViewportRafWallIntervalSnapshot {

@@ -228,14 +228,13 @@ try {
       };
       const filterBy = (listId, key, variableId) => {
         const { command } = views.catalogStaticConditionCommand(
-          graph(),
           { listId, field: field(key), op: "equals" },
           ws.newId,
         );
         ws.execute(command);
         const items = graph().getEntry(listId).binding.view.where.items;
         ws.execute(
-          views.catalogEditFilterCondition(graph(), listId, items.at(-1).id, {
+          views.catalogEditFilterCondition(listId, items.at(-1).id, {
             value: `!var.${variableId}`,
             skip: "",
           }),

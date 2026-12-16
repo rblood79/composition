@@ -1,3 +1,5 @@
+import { positiveModulo } from "./rulerMetrics";
+
 export const DOT_BACKGROUND_BASE_GAP = 16;
 export const DOT_BACKGROUND_DOT_SIZE = 1;
 export const DOT_BACKGROUND_INSET = 96;
@@ -12,10 +14,6 @@ export interface DotBackgroundMetrics {
   tx: number;
   ty: number;
   dotSize: number;
-}
-
-function positiveModulo(value: number, modulus: number): number {
-  return ((value % modulus) + modulus) % modulus;
 }
 
 export function calculateDotBackgroundMetrics({

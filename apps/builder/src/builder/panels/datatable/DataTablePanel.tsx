@@ -33,7 +33,10 @@ import { Tab, TabList, TabPanel, Tabs } from "react-aria-components/Tabs";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import { CatalogWorkspaceGate } from "../../catalogRuntime/react";
 import { useDataStore } from "../../stores/data";
-import { useDataTableEditorStore } from "./stores/dataTableEditorStore";
+import {
+  useDataTableEditorMode,
+  useDataTableEditorStore,
+} from "./stores/dataTableEditorStore";
 import type { DataTableEditorMode } from "./types/editorTypes";
 import { PanelHeader } from "../../components/panel/PanelHeader";
 import { PanelContents } from "../../components/panel/PanelContents";
@@ -50,7 +53,7 @@ import { PanelSplitter } from "../../layout/PanelSplitter";
 // (G6, 사용자 2026-10-28). One stylesheet, both panels — no twin classes.
 import "../navigator/NavigatorPanel.css";
 import "./DataTablePanel.css";
-import { translateKey, useOptionalI18n } from "../../../i18n";
+import { useDataTableI18n } from "./useDataTableI18n";
 
 /** Below this width the list and the body take turns (one column). */
 export const DATA_SURFACE_NARROW_MAX = 459;
@@ -148,14 +151,12 @@ function usePanelWidth(ref: RefObject<HTMLElement | null>): number {
 }
 
 function DataTablePanelContent() {
-  const i18n = useOptionalI18n();
-  const localize = (key: string, fallback: string) =>
-    i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback;
+  const { localize, i18n } = useDataTableI18n();
 
   const { projectId: currentProjectId } = useParams<{ projectId: string }>();
   const isLoading = useDataStore((state) => state.isLoading);
 
-  const mode = useDataTableEditorStore((state) => state.mode);
+  const mode = useDataTableEditorMode();
   const openTableCreator = useDataTableEditorStore(
     (state) => state.openTableCreator,
   );

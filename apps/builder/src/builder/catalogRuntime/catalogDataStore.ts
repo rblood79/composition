@@ -6,6 +6,7 @@
  * project file's document. API results (`runtimeData`) are not the document — they stay the
  * store's (ADR-218 cache), merged into the projected tables.
  */
+import { jsonClone } from "../utils/jsonClone";
 import type {
   CatalogDataField,
   CollectionEntry,
@@ -69,8 +70,6 @@ export {
   fromCollectionEntry,
 } from "./catalogDataRead";
 
-/** A value as the project file carries it (no `undefined` key). */
-const json = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 // ── document entry ⇄ store shape ────────────────────────────────────────────
 
 export function toCollectionEntry(
@@ -79,7 +78,7 @@ export function toCollectionEntry(
   reader?: Reader,
 ): CollectionEntry {
   if (table.system === "pages" && reader) return toPagesEntry(table, reader);
-  return json({
+  return jsonClone({
     kind: "collection" as const,
     id: `${COLLECTION}${table.id}` as DataCollectionId,
     name: table.name,
@@ -120,7 +119,7 @@ function toPagesWrite(
 ): { entry: CollectionEntry; pageEdits: readonly PagesPageEdit[] } {
   const current = reader.getEntry(PAGES_SYSTEM_COLLECTION_ID);
   const base = isPagesSystemCollection(current) ? current : pagesSystemEntry();
-  const entry = json<CollectionEntry>({
+  const entry = jsonClone<CollectionEntry>({
     ...base,
     ...(table.description !== undefined
       ? { description: table.description }
@@ -131,7 +130,7 @@ function toPagesWrite(
   if ("refused" in stored)
     throw new CatalogValidationError(stored.refused.code, stored.refused.at);
   return {
-    entry: json({ ...entry, mockData: stored.rows }),
+    entry: jsonClone({ ...entry, mockData: stored.rows }),
     pageEdits: stored.pageEdits,
   };
 }
@@ -199,7 +198,7 @@ export function toEndpointEntry(endpoint: ApiEndpoint): EndpointEntry {
     targetCollectionId,
     ...definition
   } = endpoint;
-  return json({
+  return jsonClone({
     ...definition,
     kind: "endpoint" as const,
     id: `${ENDPOINT}${id}` as DataEndpointId,
@@ -220,7 +219,7 @@ export function toEndpointEntry(endpoint: ApiEndpoint): EndpointEntry {
 export function toProjectVariableEntry(
   variable: Variable,
 ): ProjectVariableEntry {
-  return json<ProjectVariableEntry>({
+  return jsonClone<ProjectVariableEntry>({
     kind: "projectVariable" as const,
     id: `${VARIABLE}${variable.id}` as ProjectVariableId,
     name: variable.name,

@@ -96,8 +96,16 @@ export function resolveField<F extends FieldLike>(
   for (const field of schema) {
     if (field.id === ref) return field;
   }
+  return resolveFieldByKey(schema, ref);
+}
+
+/** 열 이름으로만 추론할 때는 다른 열의 내부 id가 이름을 가리지 않는다. */
+export function resolveFieldByKey<F extends FieldLike>(
+  schema: readonly F[],
+  key: string,
+): F | null {
   for (const field of schema) {
-    if (field.key === ref) return field;
+    if (field.key === key) return field;
   }
   return null;
 }

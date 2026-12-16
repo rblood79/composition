@@ -31,6 +31,7 @@ import { resolveCatalogRuleCanvasBox } from "../../../../../packages/shared/src/
 import { OVERLAY_BODY_TYPES } from "../../../../../packages/shared/src/catalog/runtime/overlayState";
 import { catalogChildKind } from "../../../../../packages/shared/src/catalog/nesting/nestingRules";
 import { CATALOG_S2_PROP_MIGRATIONS } from "../../../../../packages/shared/src/catalog/document/s2PropAlignment";
+import { set } from "./fieldWrite";
 import { catalogBuiltinOrigins } from "./layouts";
 import {
   libraryCardOwner,
@@ -319,18 +320,9 @@ export function placeLibraryCards(
 const GAP = 16;
 const PAGE_PADDING = 16;
 const CARD_PADDING = 24;
-/** The width a card's line fills before it breaks onto the next line. */
-const LINE_WIDTH = 512;
+/** The width of the origin cell on a Local card. */
+const LOCAL_ORIGIN_WIDTH = 512;
 const CELL_GAP = 16;
-/** Narrow cells a line holds. */
-const PER_LINE = 5;
-/** A composed origin's cell (a field, a list): wide enough to lay its parts out. */
-const COMPOSED_CELL_WIDTH = 240;
-/**
- * Origins whose largest size is wider than the composed cell (a date range's two inputs do not
- * shrink): their cell's width.
- */
-const WIDER_CELL: Readonly<Record<string, number>> = { DateRangePicker: 360 };
 // (A field's control Group — ADR-256 Phase 6b: a field, not a collection.)
 const CONTROL_GROUP = "lib:definition:type-Group";
 /**
@@ -473,9 +465,6 @@ const titleCase = (value: string) =>
     (_, dash: string, letter: string) =>
       `${dash ? " " : ""}${letter.toUpperCase()}`,
   );
-
-const set = <T>(value: T) => ({ kind: "set" as const, value });
-/** The marks of an origin and of an instance (the Layers rows' dots, in a caption). */
 
 /** What a card shows of one origin: its variants and state variants. */
 interface OriginFacets {
@@ -765,19 +754,12 @@ function readPageRows(
   return found;
 }
 
-/** A sample in a line and the caption lines under it. */
-interface PageCell {
-  sample: NodeId;
-  captions: readonly NodeId[];
-}
-
 /**
  * The drawing kit of a components page: its entries (each computed on read), the theme colors,
  * and what a page is made of — cards of named lines on a grid body.
  */
 function pageKit(
   graph: CatalogGraph,
-  mode: "light" | "dark",
   /** The cards' width: their grid column's (Library) or their contents' (Local). */
   cardWidth: "100%" | "fit-content" = "fit-content",
 ) {
@@ -795,15 +777,10 @@ function pageKit(
     return entry.id;
   };
   const textId = catalogPaletteDefinitionId(library, "Text");
-  const text = (
-    id: NodeId,
-    value: string,
-    style: Record<string, unknown>,
-    name = value,
-  ) =>
+  const text = (id: NodeId, value: string, style: Record<string, unknown>) =>
     fixed(
       node(id, textId, {
-        name,
+        name: value,
         props: catalogCreationProps(graph, textId, "Text", {
           children: value,
         }),
@@ -825,104 +802,46 @@ function pageKit(
         ...extra,
       }),
     );
-  /** A cell's caption (`at` > 0: a muted second line). */
-  const caption = (id: NodeId, value: string, at = 0) =>
-    text(id, value, {
-      fontSize: at === 0 ? 11 : 10,
-      color: MUTED_COLOR,
-    });
-  /**
-   * A named line of cells (user 2026-10-25 — no frame per line or per cell): its name, then its
-   * cells on a grid of `perLine` columns. Captioned cells (a theme card's) go in grids of one row
-   * of samples each, their captions on the rows under it, so each sample stands over its caption;
-   * a component card's cells have none (Layers marks them ◆ · ◇) and wrap on one grid. Captions sit on one baseline (`end`);
-   * the Origin line's samples on top (`start`: the origin's empty slot is shorter than the filled
-   * instance beside it — 2026-10-21). `track`: a fixed column width (a sample that fills its
-   * cell). The grids are `<id>/1`, `<id>/2` … (the first holds a card's ◆).
-   */
+  const caption = (id: NodeId, value: string) =>
+    text(id, value, { fontSize: 11, color: MUTED_COLOR });
+
+  // Keep the stored /label and /1 ids. Types use two equal columns. Item and
+  // Variants wrap to fit even the mobile page's single column.
   const line = (
     id: string,
-    name: string | undefined,
-    cells: readonly PageCell[],
-    options: {
-      alignItems?: "end" | "start";
-      track?: number;
-      perLine?: number;
-      /** Equal `1fr` columns across the card's width (a Chart's types — user 2026-10-25). */
-      fill?: boolean;
-    } = {},
+    name: "Item" | "Variants" | "Types",
+    samples: NodeId[],
   ): NodeId[] => {
-    const perLine = Math.max(
-      1,
-      options.perLine ??
-        (options.track
-          ? Math.floor((LINE_WIDTH + CELL_GAP) / (options.track + CELL_GAP))
-          : PER_LINE),
-    );
-    const ids: NodeId[] =
-      name === undefined
-        ? []
-        : [
-            text(`${id}/label` as NodeId, name, {
-              fontSize: 12,
-              fontWeight: 600,
-            }),
-          ];
-    // Uncaptioned cells (a component card's — user 2026-10-25 「origin, instance 표시 텍스트 제거」)
-    // wrap in one flex row (user 2026-10-25 「줄 grid 를 flex-wrap 으로」: five `auto` columns of
-    // states widened the mobile page's one column): no caption row to keep under its sample.
-    const captioned = cells.some((cell) => cell.captions.length > 0);
-    const step = captioned ? perLine : cells.length;
-    const wrap = !captioned && !options.fill;
-    for (let at = 0; at < cells.length; at += step) {
-      const chunk = cells.slice(at, at + step);
-      const rows = Math.max(0, ...chunk.map((cell) => cell.captions.length));
-      ids.push(
-        frame(
-          `${id}/${at / step + 1}` as NodeId,
-          name ?? "Samples",
-          [
-            ...chunk.map((cell) => cell.sample),
-            ...Array.from({ length: rows }, (_, row) =>
-              chunk.flatMap((cell) =>
-                cell.captions[row] ? [cell.captions[row]] : [],
-              ),
-            ).flat(),
-          ],
-          wrap
-            ? {
-                flexDirection: "row",
-                flexWrap: "wrap",
-                // (The card's width — a line as wide as its cells never wraps.)
-                width: "100%",
-                alignItems:
-                  (options.alignItems ?? "end") === "end"
-                    ? "flex-end"
-                    : "flex-start",
-                columnGap: `${CELL_GAP}px`,
-                rowGap: `${CELL_GAP}px`,
-              }
-            : {
-                display: "grid",
-                gridTemplateColumns: chunk
-                  .slice(0, perLine)
-                  .map(() =>
-                    options.fill
-                      ? "1fr"
-                      : options.track
-                        ? `${options.track}px`
-                        : "auto",
-                  )
-                  .join(" "),
-                ...(options.fill ? { width: "100%" } : {}),
-                alignItems: options.alignItems ?? "end",
-                columnGap: `${CELL_GAP}px`,
-                rowGap: "6px",
-              },
-        ),
-      );
-    }
-    return ids;
+    const label = text(`${id}/label` as NodeId, name, {
+      fontSize: 12,
+      fontWeight: 600,
+    });
+    if (!samples.length) return [label];
+    return [
+      label,
+      frame(
+        `${id}/1` as NodeId,
+        name,
+        samples,
+        name === "Types"
+          ? {
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              width: "100%",
+              alignItems: "end",
+              columnGap: `${CELL_GAP}px`,
+              rowGap: "6px",
+            }
+          : {
+              flexDirection: "row",
+              flexWrap: "wrap",
+              width: "100%",
+              alignItems: "flex-end",
+              columnGap: `${CELL_GAP}px`,
+              rowGap: `${CELL_GAP}px`,
+            },
+      ),
+    ];
   };
 
   /**
@@ -965,8 +884,6 @@ function pageKit(
     name: string,
     lines: NodeId[],
     caption: string = name,
-    /** The width its contents fill (a field's ◆ — a `%` width of an auto track is nothing). */
-    contentWidth?: number,
   ) => {
     const title = text(
       titleId,
@@ -977,13 +894,10 @@ function pageKit(
     cards.push(
       // (A Library card is its grid area's width, its min · max sizes auto — user 2026-10-25
       // 「Library page 에 body 아래 자식의 width 는 100%」 · 「minWidth, maxWidth, minHeight,
-      // maxHeight 는 auto」; a Local card as wide as its contents — 「fit-content 로」 — at least
-      // its wide origin's. Its place on the grid is set when the body is finished.)
+      // maxHeight 는 auto」; a Local card as wide as its contents — 「fit-content 로」.
+      // Its place on the grid is set when the body is finished.)
       frame(cardId, name, [title, ...lines], {
         width: cardWidth,
-        ...(contentWidth && cardWidth === "fit-content"
-          ? { minWidth: contentWidth + 2 * CARD_PADDING }
-          : {}),
         flexDirection: "column",
         alignItems: "flex-start",
         gap: 12,
@@ -1061,7 +975,6 @@ function pageKit(
     color,
     entries,
     fixed,
-    text,
     frame,
     caption,
     line,
@@ -1072,22 +985,11 @@ function pageKit(
 
 export function catalogComponentsPageEntries(
   graph: CatalogGraph,
-  mode: "light" | "dark" = "light",
   /** Filled with the origins' display text (`CatalogGraph.setOriginDisplayBindings`). */
   display = new Map<string, Readonly<Record<string, string>>>(),
 ): Map<NodeId, () => NodeEntry> {
-  const {
-    library,
-    color,
-    entries,
-    fixed,
-    text,
-    frame,
-    caption,
-    line,
-    card,
-    finish,
-  } = pageKit(graph, mode, "100%");
+  const { library, color, entries, fixed, frame, caption, line, card, finish } =
+    pageKit(graph, "100%");
   // ADR-282: the card's structure is the library template's (stable ids); an unlocked origin's
   // instances project its copy, so every address the page writes goes through the copies.
   const code = graph.codeLibrary;
@@ -1225,9 +1127,6 @@ export function catalogComponentsPageEntries(
       (facets.composed || origin.category === "parts") &&
       facets.states.length === 0 &&
       facets.fills;
-    const cellWidth = wide
-      ? (WIDER_CELL[origin.name] ?? COMPOSED_CELL_WIDTH)
-      : undefined;
     const sampleId = originSampleId(origin.id);
     // Both modes draw the whole template. Only an empty slot needs a hatched box.
     const slotPatches = emptySlotPaths(graph, origin.id).map((path) => ({
@@ -1329,21 +1228,6 @@ export function catalogComponentsPageEntries(
       });
     });
     if (inside) return;
-    /** An instance of the origin (or of one of its state variants) over its caption. */
-    const instance = (
-      key: string,
-      label: string,
-      definitionId: LibraryDefinitionId,
-      props: NodeEntry["props"],
-    ): PageCell => ({
-      sample: fixed(
-        node(originInstanceId(origin.id, key), definitionId, {
-          name: `${origin.name} / ${key.split("/").map(titleCase).join(" / ")}`,
-          props,
-        }),
-      ),
-      captions: [],
-    });
     /**
      * A variant cell's props in their S2 form — a rule variant the load migrates (a Checkbox's
      * `default` · `emphasized`) is written as the load would read it, so the stored card is what
@@ -1405,12 +1289,6 @@ export function catalogComponentsPageEntries(
       },
     );
     // Selection examples share the stage, without adding an Item or States line.
-    const originCells: PageCell[] = [
-      {
-        sample: stage,
-        captions: [],
-      },
-    ];
     // Collections that host an editable item keep all their siblings on the stage.
     const lines: NodeId[] = [];
     let linesName = "Types";
@@ -1482,15 +1360,8 @@ export function catalogComponentsPageEntries(
         });
       lines.push(
         ...line(base("line", "items"), "Item", [
-          ...(itemOriginCell
-            ? [
-                {
-                  sample: itemSampleId,
-                  captions: [],
-                },
-              ]
-            : []),
-          ...states.map((stateId): PageCell => {
+          ...(itemOriginCell ? [itemSampleId] : []),
+          ...states.map((stateId) => {
             const title = catalogDefinitionTitle(graph, stateId);
             const label = title
               .slice(title.indexOf("/") + 1)
@@ -1507,21 +1378,18 @@ export function catalogComponentsPageEntries(
                 ? [stateRoot.templateRootId]
                 : []),
             ];
-            return {
-              sample: fixed(
-                node(id, stateId, {
-                  name: `${origin.name} / Item / ${label}`,
-                  descendantOverrides: items.parts.map((item) => ({
-                    kind: "patch" as const,
-                    address: address(instances, item.path),
-                    ...(item.label
-                      ? { props: { children: set("Item") } }
-                      : { enabled: false }),
-                  })),
-                }),
-              ),
-              captions: [],
-            };
+            return fixed(
+              node(id, stateId, {
+                name: `${origin.name} / Item / ${label}`,
+                descendantOverrides: items.parts.map((item) => ({
+                  kind: "patch" as const,
+                  address: address(instances, item.path),
+                  ...(item.label
+                    ? { props: { children: set("Item") } }
+                    : { enabled: false }),
+                })),
+              }),
+            );
           }),
         ]),
       );
@@ -1542,19 +1410,18 @@ export function catalogComponentsPageEntries(
             base("line", "variants"),
             "Variants",
             variants.map((variant) =>
-              instance(
-                variant,
-                titleCase(variant),
-                origin.id,
-                variantProps(variant),
+              fixed(
+                node(originInstanceId(origin.id, variant), origin.id, {
+                  name: `${origin.name} / ${variant.split("/").map(titleCase).join(" / ")}`,
+                  props: variantProps(variant),
+                }),
               ),
             ),
-            { track: cellWidth },
           ),
         );
       }
     }
-    // The palette's creation variants of the origin (a Chart's chart types — user 2026-10-06):
+    // The palette's creation variants of the origin (e.g. Table and Gantt):
     // an instance of each, with the props the palette creates it with, two to a line — two `1fr`
     // columns, each instance its column's width (user 2026-10-25: fixed 248px columns widened
     // the mobile page's one column to 512) — the ◆ sample's page size (`SAMPLE_VISUAL`).
@@ -1575,46 +1442,41 @@ export function catalogComponentsPageEntries(
               origin.name,
               kind.initialProps,
             );
-            return {
-              sample: fixed(
-                node(
-                  originInstanceId(origin.id, `type/${kind.key}`),
-                  placed.definitionId,
-                  {
-                    name: `${origin.name} / ${kind.label}`,
-                    props: catalogCreationProps(
-                      graph,
-                      placed.definitionId,
-                      origin.name,
-                      // ADR-306 — a Chart family type's sample rows come from its chunk: filled
-                      //   when the family is loaded; a page laid out before that holds no rows
-                      //   (open item — breakdown §10 Phase 2).
-                      placed.initialProps &&
-                        completeChartCreationPropsSync(placed.initialProps),
-                    ),
-                    ...sampleFields(
-                      SAMPLE_VISUAL[origin.name] ?? { width: "100%" },
-                    ),
-                  },
-                ),
+            return fixed(
+              node(
+                originInstanceId(origin.id, `type/${kind.key}`),
+                placed.definitionId,
+                {
+                  name: `${origin.name} / ${kind.label}`,
+                  props: catalogCreationProps(
+                    graph,
+                    placed.definitionId,
+                    origin.name,
+                    // ADR-306 — a Chart family type's sample rows come from its chunk: filled
+                    //   when the family is loaded; a page laid out before that holds no rows
+                    //   (open item — breakdown §10 Phase 2).
+                    placed.initialProps &&
+                      completeChartCreationPropsSync(placed.initialProps),
+                  ),
+                  ...sampleFields(
+                    SAMPLE_VISUAL[origin.name] ?? { width: "100%" },
+                  ),
+                },
               ),
-              captions: [],
-            };
+            );
           }),
-          { perLine: 2, fill: true },
         ),
       );
     }
     // The card's stage frame holds the origin's cells, right under its title (user 2026-10-25 「원본 자식은 타이틀
     // 아래 바로」): the stage draws the ◆ (`registerDrawnOrigins`), its other lines follow.
-    const holder = stage;
     // (A base part's card is titled as one: the Parts section closes the page — 2026-10-21.)
     card(
       base("card"),
       base("title"),
       origin.name,
       [
-        ...originCells.map((cell) => cell.sample),
+        stage,
         // The card's third frame: its Variants or Item line (user 2026-12-15 「Frame - title - frame
         // (center) - frame (Variants or Item)」).
         ...(lines.length > 0
@@ -1630,11 +1492,10 @@ export function catalogComponentsPageEntries(
       ],
       // (An unlocked origin's card says so — its template is the project's copy, ADR-282 R6.)
       `${origin.category === "parts" ? `${origin.name} · part` : origin.name}${forkRoot ? " · unlocked" : ""}`,
-      cellWidth,
     );
     // (Read on each read: a reset — or an undo of the unlock — removes the copy before the page
     // is laid out again; the holder draws the sample until then, as a Local card's cell does.)
-    if (forkRoot) drawCopy(holder, sampleId, forkRoot);
+    if (forkRoot) drawCopy(stage, sampleId, forkRoot);
   });
 
   // The Library grid groups the cards independently of the insertion palette.
@@ -1651,9 +1512,8 @@ export function catalogComponentsPageEntries(
  */
 export function catalogProjectComponentsPageEntries(
   graph: CatalogGraph,
-  mode: "light" | "dark" = "light",
 ): Map<NodeId, () => NodeEntry> {
-  const { entries, card, finish } = pageKit(graph, mode);
+  const { entries, card, finish } = pageKit(graph);
   const components = catalogProjectComponents(graph);
   for (const component of components) {
     const base = (...path: string[]) =>
@@ -1671,7 +1531,7 @@ export function catalogProjectComponentsPageEntries(
           style: {
             display: "flex",
             flexDirection: "column",
-            width: LINE_WIDTH,
+            width: LOCAL_ORIGIN_WIDTH,
             flexShrink: 0,
           },
         }),
@@ -1811,10 +1671,10 @@ export function catalogComponentPageStored(
   );
 }
 
-/** Per graph: the stored page nodes as the page makes them (one revision · color mode). */
+/** Per graph: the stored page nodes as the page makes them (one revision). */
 const pageBaselines = new WeakMap<
   CatalogGraph,
-  { revision: number; mode?: "light" | "dark"; nodes: Map<string, NodeEntry> }
+  { revision: number; nodes: Map<string, NodeEntry> }
 >();
 /**
  * A stored Library · Local page node as the page makes it (its body, a card, a line) — the
@@ -1825,7 +1685,6 @@ const pageBaselines = new WeakMap<
 export function catalogComponentPageBaseline(
   graph: CatalogGraph,
   id: string,
-  mode?: "light" | "dark",
 ): NodeEntry | undefined {
   if (
     !(isComponentPageNode(id) || isComponentsViewRoot(id)) ||
@@ -1833,15 +1692,15 @@ export function catalogComponentPageBaseline(
   )
     return undefined;
   let cached = pageBaselines.get(graph);
-  if (!cached || cached.revision !== graph.revision || cached.mode !== mode) {
+  if (!cached || cached.revision !== graph.revision) {
     const nodes = new Map<string, NodeEntry>();
     for (const entries of [
-      catalogComponentsPageEntries(graph, mode),
-      catalogProjectComponentsPageEntries(graph, mode),
+      catalogComponentsPageEntries(graph),
+      catalogProjectComponentsPageEntries(graph),
     ])
       for (const entry of storedPageNodes(graph.commandReader, entries))
         nodes.set(entry.id, entry);
-    cached = { revision: graph.revision, mode, nodes };
+    cached = { revision: graph.revision, nodes };
     pageBaselines.set(graph, cached);
   }
   return cached.nodes.get(id);
@@ -1862,15 +1721,14 @@ const libraryCardOrigins = (graph: CatalogGraph) =>
 export function catalogComponentPageCreation(
   graph: CatalogGraph,
   view: CatalogComponentsViewId,
-  mode?: "light" | "dark",
 ): CatalogCommand {
   return (reader) => {
     const project = reader.getEntry(reader.projectId);
     if (project?.kind !== "project") throw new Error("PROJECT_ROOT_REQUIRED");
     const pageId = catalogComponentPageId(view);
     const entries = isProjectComponentsView(view)
-      ? catalogProjectComponentsPageEntries(graph, mode)
-      : catalogComponentsPageEntries(graph, mode);
+      ? catalogProjectComponentsPageEntries(graph)
+      : catalogComponentsPageEntries(graph);
     const ops: CatalogOperation[] = storedPageNodes(reader, entries).map(
       (entry) => ({ kind: "put", entry }),
     );
@@ -2023,7 +1881,6 @@ function migrateLocalBody(root: NodeEntry): NodeEntry {
  */
 export function catalogLocalPageSync(
   graph: CatalogGraph,
-  mode?: "light" | "dark",
 ): CatalogCommand | undefined {
   const root = graph.storedEntry(PROJECT_ORIGIN_VIEW_NODE);
   if (root?.kind !== "node") return undefined;
@@ -2056,7 +1913,7 @@ export function catalogLocalPageSync(
         id === componentPageNodeId(`${PROJECT_ORIGIN_VIEW_NODE}/empty/title`) ||
         id === componentPageNodeId(`${PROJECT_ORIGIN_VIEW_NODE}/empty/text`),
     );
-  const entries = catalogProjectComponentsPageEntries(graph, mode);
+  const entries = catalogProjectComponentsPageEntries(graph);
   // A card's title follows its component's name (a rename) while it is still the page's own —
   // its text still the node's name, as the page wrote both — a title the user wrote stays.
   const titles: NodeEntry[] = [];
@@ -2252,7 +2109,6 @@ function regroupAutomaticGrid(
  */
 export function catalogLibraryPageSync(
   graph: CatalogGraph,
-  mode?: "light" | "dark",
 ): CatalogCommand | undefined {
   const root = graph.storedEntry(ORIGIN_VIEW_NODE);
   const page = graph.storedEntry(catalogComponentPageId(COMPONENTS_VIEW));
@@ -2343,7 +2199,7 @@ export function catalogLibraryPageSync(
     .map((id) => originCardId(id))
     .filter((card) => !graph.storedEntry(componentPageNodeId(card)));
   return (reader) => {
-    const entries = catalogComponentsPageEntries(graph, mode);
+    const entries = catalogComponentsPageEntries(graph);
     // A card's nodes: what the derived page holds under it (its instances' ids are not under the
     // card's own path — `originInstanceId`).
     const taken = new Set<string>();
@@ -2462,7 +2318,6 @@ function registerDrawnOrigins(graph: CatalogGraph) {
 export function setCatalogComponentsView(
   graph: CatalogGraph,
   view: CatalogComponentsViewId | undefined,
-  mode?: "light" | "dark",
 ): void {
   for (const id of graph.viewEntryIds())
     if (id.startsWith(ORIGIN_VIEW_NODE))
@@ -2475,18 +2330,11 @@ export function setCatalogComponentsView(
   graph.viewNodes = views;
   if (!views) return;
   if (!catalogComponentPageStored(graph, PROJECT_COMPONENTS_VIEW))
-    for (const [id, compute] of catalogProjectComponentsPageEntries(
-      graph,
-      mode,
-    ))
+    for (const [id, compute] of catalogProjectComponentsPageEntries(graph))
       graph.setViewEntry(id, compute);
 
   const stored = catalogComponentPageStored(graph, COMPONENTS_VIEW);
-  for (const [id, compute] of catalogComponentsPageEntries(
-    graph,
-    mode,
-    display,
-  )) {
+  for (const [id, compute] of catalogComponentsPageEntries(graph, display)) {
     const origin = originOfSample(id);
     if (!stored || origin) graph.setViewEntry(id, compute);
     if (!origin) continue;

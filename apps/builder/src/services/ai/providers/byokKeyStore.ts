@@ -14,6 +14,7 @@
  * 쌍으로만 한다. endpoint 주소 (포트 포함) 를 바꾸면 이전 키는 새 주소에 닿지 않고 다시 입력해야 한다.
  * origin 없이 저장돼 있던 옛 값은 어느 주소로도 조회되지 않는다 (변환하지 않는다).
  */
+import { providerStorage } from "./providerStorage";
 
 const PERSIST_OPT_IN_KEY = "composition.ai.byok.persist";
 const KEY_PREFIX = "composition.ai.byok.";
@@ -36,15 +37,6 @@ export function keyOrigin(baseUrl: string): string | null {
 
 const slot = (ref: string, origin: string) => `${ref}@${origin}`;
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    // 사생활 보호 모드 등에서 접근 자체가 throw 한다
-    return null;
-  }
-}
-
 function storedKeys(store: Storage): string[] {
   const keys: string[] = [];
   for (let i = 0; i < store.length; i += 1) {
@@ -58,12 +50,12 @@ function storedKeys(store: Storage): string[] {
 
 /** 사용자가 브라우저 저장을 켰는가. 기본 false. */
 export function isPersistOptedIn(): boolean {
-  return storage()?.getItem(PERSIST_OPT_IN_KEY) === "true";
+  return providerStorage()?.getItem(PERSIST_OPT_IN_KEY) === "true";
 }
 
 /** 브라우저 저장 opt-in 토글. 끄면 저장돼 있던 키를 모두 지운다 (메모리는 유지). */
 export function setPersistOptIn(enabled: boolean): void {
-  const store = storage();
+  const store = providerStorage();
   if (!store) return;
   if (enabled) {
     store.setItem(PERSIST_OPT_IN_KEY, "true");
@@ -85,7 +77,7 @@ export function setByokKey(
 ): void {
   memory.set(slot(ref, origin), value);
   if (!options.persist || !isPersistOptedIn()) return;
-  storage()?.setItem(KEY_PREFIX + slot(ref, origin), value);
+  providerStorage()?.setItem(KEY_PREFIX + slot(ref, origin), value);
 }
 
 /** 이 origin 에 결속된 키만 — 메모리 우선, opt-in 된 경우에만 브라우저 저장소를 본다. */
@@ -93,7 +85,9 @@ export function getByokKey(ref: string, origin: string): string | undefined {
   const inMemory = memory.get(slot(ref, origin));
   if (inMemory) return inMemory;
   if (!isPersistOptedIn()) return undefined;
-  return storage()?.getItem(KEY_PREFIX + slot(ref, origin)) ?? undefined;
+  return (
+    providerStorage()?.getItem(KEY_PREFIX + slot(ref, origin)) ?? undefined
+  );
 }
 
 /** 이 이름의 키가 결속된 origin 목록 — 주소를 바꾼 뒤 「다시 입력」 안내용. 값은 돌려주지 않는다. */
@@ -103,7 +97,7 @@ export function listByokOrigins(ref: string): string[] {
   for (const key of memory.keys()) {
     if (key.startsWith(prefix)) origins.add(key.slice(prefix.length));
   }
-  const store = storage();
+  const store = providerStorage();
   if (store && isPersistOptedIn()) {
     for (const key of storedKeys(store)) {
       const name = key.slice(KEY_PREFIX.length);
@@ -116,7 +110,7 @@ export function listByokOrigins(ref: string): string[] {
 /** 테스트·로그아웃용 — 메모리와 저장소를 모두 비운다. */
 export function clearAllByokKeys(): void {
   memory.clear();
-  const store = storage();
+  const store = providerStorage();
   if (!store) return;
   for (const key of storedKeys(store)) store.removeItem(key);
 }

@@ -122,6 +122,7 @@ export {
   setToastShape,
   setThemeToken,
   updatePage,
+  updatePageRoutes,
   updateRecord,
   updateTheme,
   catalogNewSlotRole,

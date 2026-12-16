@@ -62,7 +62,7 @@ export const TriggerPicker = memo(function TriggerPicker({
   return (
     <>
       <PropertySelect
-        label="When"
+        label={t("editor.when")}
         value={value}
         onChange={onChange}
         options={options}

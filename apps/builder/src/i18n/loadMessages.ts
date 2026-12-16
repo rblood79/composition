@@ -6,7 +6,8 @@
  * only after the new locale has loaded — so a rendered tree always has its messages synchronously
  * (`getLocaleMessages`). Results and in-flight loads are cached per locale.
  */
-import type { LocaleMessages } from "./messages/shared";
+import { getStoredLocale } from "./locales";
+import type { LocaleMessages, FormatterVariables } from "./messages/shared";
 import type { SupportedLocale } from "./types";
 
 const LOADERS: Record<
@@ -51,4 +52,14 @@ export function loadLocaleMessages(
 /** Every locale — for features that search across languages (the component list). */
 export function loadAllLocaleMessages(): Promise<LocaleMessages[]> {
   return Promise.all(SUPPORTED_LOCALES.map(loadLocaleMessages));
+}
+
+/** Non-React consumers read the locale preloaded at startup or selected in Settings. */
+export function translateStored(
+  key: string,
+  params?: FormatterVariables,
+): string {
+  const message = getLocaleMessages(getStoredLocale())?.strings[key];
+  if (message === undefined) return key;
+  return typeof message === "function" ? message(params ?? {}) : message;
 }

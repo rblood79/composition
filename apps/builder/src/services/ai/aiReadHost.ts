@@ -4,6 +4,7 @@
  * state (`readCompilerState`) and the panel's local suggestions read it (4e-7: only it — without a
  * host they read an empty document; the old store host is `aiHosts.store.ts`, old-store tests only).
  */
+import { createHostSlot } from "../hostSlot";
 import type { ResolvedField } from "@composition/shared";
 import type { FillItem } from "../../types/builder/fill.types";
 import type { VariableSummary } from "./tools/listVariables";
@@ -65,15 +66,5 @@ export interface AiReadHost {
   canonicalFields?(id: string): Readonly<Record<string, unknown>> | undefined;
 }
 
-let current: AiReadHost | null = null;
-
-export function setAiReadHost(host: AiReadHost): () => void {
-  current = host;
-  return () => {
-    if (current === host) current = null;
-  };
-}
-
-export function getAiReadHost(): AiReadHost | null {
-  return current;
-}
+export const { get: getAiReadHost, set: setAiReadHost } =
+  createHostSlot<AiReadHost>();

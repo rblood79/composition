@@ -94,7 +94,7 @@ describe("overlay arrow = its overlay's rule paint", () => {
   ])(
     "%s (%s variant %s): fill %s · stroke %s",
     async (type, bodyType, variant, fill, stroke) => {
-      const { root, arrow } = await openOverlay(type, bodyType, variant);
+      const { arrow } = await openOverlay(type, bodyType, variant);
       expect(arrow.derivedProps?._arrowFill).toBe(fill);
       expect(arrow.derivedProps?._arrowStroke).toBe(stroke);
     },

@@ -16,4 +16,5 @@ export {
   useCatalogEditContract,
   useCatalogRevision,
   useCatalogStepReading,
+  useCatalogStepSubscription,
 } from "./react.runtime";

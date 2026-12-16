@@ -1,3 +1,5 @@
+import type { ViewportState } from "./ViewportController";
+
 /**
  * Mutable Viewport State (ADR-100 Phase 5)
  *
@@ -13,3 +15,10 @@ export const viewportState = {
   y: 0,
   zoom: 1,
 };
+
+export function isViewportStateEqual(
+  left: ViewportState,
+  right: ViewportState,
+): boolean {
+  return left.x === right.x && left.y === right.y && left.scale === right.scale;
+}

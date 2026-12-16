@@ -24,11 +24,6 @@ export type HandlePosition =
   | "middle-left";
 
 /**
- * Transform 핸들 타입
- */
-export type HandleType = "resize" | "rotate";
-
-/**
  * 커서 스타일
  */
 export type CursorStyle =
@@ -52,51 +47,6 @@ export interface BoundingBox {
   width: number;
   height: number;
 }
-
-/**
- * 바운딩 박스 + 회전
- */
-export interface TransformBox extends BoundingBox {
-  rotation?: number;
-}
-
-// ============================================
-// Drag State
-// ============================================
-
-/**
- * 드래그 작업 타입
- */
-export type DragOperation = "move" | "resize" | "rotate" | "lasso";
-
-/**
- * 드래그 상태
- */
-export interface DragState {
-  /** 드래그 활성화 여부 */
-  isDragging: boolean;
-  /** 드래그 작업 타입 */
-  operation: DragOperation | null;
-  /** 시작 위치 (화면 좌표) */
-  startPosition: { x: number; y: number } | null;
-  /** 현재 위치 (화면 좌표) */
-  currentPosition: { x: number; y: number } | null;
-  /** 대상 요소 ID (리사이즈/이동 시) */
-  targetElementId: string | null;
-  /** 대상 핸들 (리사이즈 시) */
-  targetHandle: HandlePosition | null;
-  /** 시작 바운딩 박스 (리사이즈 시) */
-  startBounds: BoundingBox | null;
-}
-
-// ============================================
-// Selection State
-// ============================================
-
-// 선택 상태 타입은 여기 두지 않는다 — 정본은 `stores/selection.ts` 의
-// `SelectionState` (Zustand 슬라이스, `stores/index.ts` 가 루트 스토어 타입에
-// 결합). 종전에 `{selectedIds, bounds, drag}` 형상의 동명 선언이 이 파일에도
-// 있었고 배럴이 재수출까지 했으나 소비처가 0건이었다.
 
 // ============================================
 // Handle Configuration
@@ -192,50 +142,9 @@ export const HANDLE_SIZE = 6;
 /** 엣지 핸들 히트 영역 두께 (px) */
 export const EDGE_HIT_THICKNESS = 8;
 
-/** 선택 박스 테두리 색상 */
-export const SELECTION_COLOR = 0x3b82f6; // blue-500
-
-/** 핸들 배경 색상 */
-export const HANDLE_FILL_COLOR = 0xffffff;
-
-/** 핸들 테두리 색상 */
-export const HANDLE_STROKE_COLOR = 0x3b82f6;
-
-/** 라쏘 선택 색상 */
-export const LASSO_COLOR = 0x3b82f6;
-
-/** 라쏘 배경 알파 */
-export const LASSO_FILL_ALPHA = 0.1;
-
 // ============================================
 // Utility Functions
 // ============================================
-
-/**
- * CSS 값 파싱 (px, %, 숫자 등)
- */
-function parseCSSValue(value: unknown, defaultValue: number = 0): number {
-  if (typeof value === "number") return value;
-  if (typeof value === "string") {
-    const parsed = parseFloat(value);
-    return isNaN(parsed) ? defaultValue : parsed;
-  }
-  return defaultValue;
-}
-
-/**
- * 요소의 바운딩 박스 계산
- */
-export function calculateBounds(
-  style: Record<string, unknown> | undefined,
-): BoundingBox {
-  return {
-    x: parseCSSValue(style?.left, 0),
-    y: parseCSSValue(style?.top, 0),
-    width: parseCSSValue(style?.width, 100),
-    height: parseCSSValue(style?.height, 100),
-  };
-}
 
 /**
  * 여러 바운딩 박스의 합집합 계산

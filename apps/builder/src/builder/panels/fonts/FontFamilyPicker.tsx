@@ -171,12 +171,12 @@ export const FontFamilyPicker = memo(function FontFamilyPicker({
     //   panel-ui 03 의 「이름이 곧 라벨」 로 legend 가 빠져 이 칸만 달랐다). legend 가 없으면 접근 이름만.
     <fieldset
       className="properties-aria font-family"
-      aria-label={label ? undefined : "Font Family"}
+      aria-label={label ? undefined : localize("Font Family")}
     >
       {label && <legend className="fieldset-legend">{localize(label)}</legend>}
       <div className="react-aria-control react-aria-Group" ref={anchorRef}>
         <SearchablePicker
-          label="Font family"
+          label={localize("Font family")}
           searchLabel={t("fonts.searchPlaceholder")}
           open={isPickerOpen}
           onOpenChange={setPickerOpen}
@@ -189,7 +189,7 @@ export const FontFamilyPicker = memo(function FontFamilyPicker({
             <Button
               className="react-aria-Button font-picker-trigger"
               ref={controlRef}
-              aria-label="Font family"
+              aria-label={localize("Font family")}
             >
               {/* 이름을 그 폰트로 그린다 — 고르기 전에 생김새가 보이는 것이 피커의 값 */}
               {isDefault && <FieldChip tone="accent">{defaultLabel}</FieldChip>}

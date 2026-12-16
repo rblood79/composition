@@ -1,3 +1,4 @@
+import { safeStorage } from "./safeStorage";
 /**
  * Settings 의 Page layout (배치 방향) · Page gap 의 localStorage 전용 저장.
  *
@@ -72,14 +73,5 @@ export function writePageLayoutSettings(
     return true;
   } catch {
     return false;
-  }
-}
-
-function safeStorage(): Storage | null {
-  try {
-    if (typeof window === "undefined") return null;
-    return window.localStorage ?? null;
-  } catch {
-    return null;
   }
 }

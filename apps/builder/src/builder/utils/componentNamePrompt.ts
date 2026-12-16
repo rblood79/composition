@@ -6,27 +6,13 @@
  * taken at once.
  */
 
+import { createPromptChannel } from "../../services/promptChannel";
 export interface ComponentNameRequest {
   defaultName: string;
 }
 
-type Listener = (request: ComponentNameRequest | null) => void;
-
-let activeRequest: ComponentNameRequest | null = null;
-let activeResolve: ((name: string | null) => void) | null = null;
-const listeners = new Set<Listener>();
-
-function notify(): void {
-  for (const listener of listeners) listener(activeRequest);
-}
-
-export function subscribeComponentNameRequest(listener: Listener): () => void {
-  listeners.add(listener);
-  listener(activeRequest);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+const channel = createPromptChannel<ComponentNameRequest, string | null>(null);
+export const subscribeComponentNameRequest = channel.subscribe;
 
 /**
  * Ask for the component's name; `null` = cancelled. No host = the default name, at once (the
@@ -35,20 +21,10 @@ export function subscribeComponentNameRequest(listener: Listener): () => void {
 export function requestComponentName(
   request: ComponentNameRequest,
 ): string | Promise<string | null> {
-  if (listeners.size === 0) return request.defaultName;
-  if (activeResolve) activeResolve(null);
-  activeRequest = request;
-  notify();
-  const { promise, resolve } = Promise.withResolvers<string | null>();
-  activeResolve = resolve;
-  return promise;
+  return channel.hasHost() ? channel.request(request) : request.defaultName;
 }
 
 /** The host's answer: the typed name (trimmed, non-empty) or `null` for cancel. */
 export function resolveComponentNameRequest(name: string | null): void {
-  const resolve = activeResolve;
-  activeResolve = null;
-  activeRequest = null;
-  notify();
-  resolve?.(name?.trim() || null);
+  channel.resolve(name?.trim() || null);
 }

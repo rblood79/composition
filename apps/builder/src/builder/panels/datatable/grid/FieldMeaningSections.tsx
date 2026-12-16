@@ -30,8 +30,6 @@ import { colorNames } from "../../../../../../../packages/shared/src/catalog/doc
 import type {
   FieldAggregate,
   FieldOption,
-  FieldOptionColor,
-  FieldOptionTone,
   FieldRole,
   FieldVisibility,
 } from "../../../../../../../packages/shared/src/catalog/document/types";
@@ -41,6 +39,12 @@ import type { DataField } from "../../../../types/builder/data.types";
 
 type Dt = (key: string, params?: Record<string, string | number>) => string;
 type Write = (ops: DataOp[], label?: string) => Promise<boolean>;
+
+function fieldPatcher(write: Write, collectionId: string, field: DataField) {
+  const fieldId = field.id ?? field.key;
+  return (patch: Record<string, unknown>) =>
+    void write([{ op: "update_field", collectionId, fieldId, patch }]);
+}
 
 /** The value type a field's choices hold (a list's — its existing choices' — else text). */
 function choiceValueType(field: DataField): "string" | "number" {
@@ -446,9 +450,7 @@ export function FieldFormatSection({
   dt: Dt;
   write: Write;
 }) {
-  const fieldId = field.id ?? field.key;
-  const patch = (next: Record<string, unknown>) =>
-    void write([{ op: "update_field", collectionId, fieldId, patch: next }]);
+  const patch = fieldPatcher(write, collectionId, field);
   const unitFields = schema.filter(
     (item) => item.type === "string" && item.id && item.id !== field.id,
   );
@@ -563,9 +565,7 @@ export function FieldMeaningRules({
   dt: Dt;
   write: Write;
 }) {
-  const fieldId = field.id ?? field.key;
-  const patch = (next: Record<string, unknown>) =>
-    void write([{ op: "update_field", collectionId, fieldId, patch: next }]);
+  const patch = fieldPatcher(write, collectionId, field);
   const shown = fieldVisibilityOf(field);
   const canName = !fieldTypeCannotName(field.type);
   const roleOptions = [

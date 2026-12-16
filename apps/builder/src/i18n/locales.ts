@@ -69,7 +69,7 @@ export const LOCALE_STORAGE_KEY = "composition-locale";
 export function getStoredLocale(): SupportedLocale {
   try {
     const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored && stored in localeConfigs) {
+    if (stored && Object.hasOwn(localeConfigs, stored)) {
       return stored as SupportedLocale;
     }
   } catch (error) {

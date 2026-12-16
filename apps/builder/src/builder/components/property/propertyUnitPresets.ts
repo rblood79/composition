@@ -112,9 +112,3 @@ export function headingTagFontSizePresets(
     onSelect: () => pick(level),
   }));
 }
-
-/** Shadow — S · M · L (`{shadow.sm|md|lg}`, ADR-298 D7). EffectSection 의 preset 메뉴가 읽는다. */
-export const SHADOW_PRESET_OPTIONS: readonly PropertyUnitPreset[] = scale(
-  "shadow",
-  SCALE_STEPS.slice(1, 4),
-);

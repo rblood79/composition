@@ -1,3 +1,4 @@
+import { useDataTableI18n } from "../useDataTableI18n";
 import { useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { Section } from "../../../components/panel/Section";
@@ -9,6 +10,7 @@ import type { DataTable } from "../../../../types/builder/data.types";
 import type { BusinessAction } from "../../../../../../../packages/shared/src/collections/businessAction";
 
 export function CollectionActionsSection({ table }: { table: DataTable }) {
+  const { localize } = useDataTableI18n();
   const apply = useDataStore((state) => state.applyDataChange);
   const endpoints = useDataStore((state) => state.apiEndpoints);
   const collections = useDataStore((state) => state.collections);
@@ -42,28 +44,34 @@ export function CollectionActionsSection({ table }: { table: DataTable }) {
     label: endpoint.name,
   }));
   return (
-    <Section title="공용 업무 동작" collapsible={false}>
+    <Section
+      title={localize("businessAction.title", "Shared business actions")}
+      collapsible={false}
+    >
       {actions.map((action) => (
         <div key={action.id}>
           <PropertyInput
-            label="동작 이름"
+            label={localize("businessAction.name", "Action name")}
             value={action.name}
             onChange={(name) => patch(action.id, { name })}
           />
           <PropertySelect
-            label="실행 API"
+            label={localize("dataEndpoint", "API endpoint")}
             value={action.endpointId}
             options={choices}
             optionValueMode="literal"
             onChange={(endpointId) => patch(action.id, { endpointId })}
           />
           <PropertyInput
-            label="확인 문구"
+            label={localize("businessAction.confirm", "Confirmation message")}
             value={action.confirmation ?? ""}
             onChange={(confirmation) => patch(action.id, { confirmation })}
           />
           <PropertyInput
-            label="필수 필드 (쉼표 구분)"
+            label={localize(
+              "businessAction.required",
+              "Required fields (comma-separated)",
+            )}
             value={action.required?.join(", ") ?? ""}
             onChange={(value) =>
               patch(action.id, {
@@ -75,10 +83,16 @@ export function CollectionActionsSection({ table }: { table: DataTable }) {
             }
           />
           <PropertySelect
-            label="허용 상태 필드"
+            label={localize("businessAction.state", "Status field")}
             value={action.allowed?.field ?? ""}
             options={[
-              { value: "", label: "제한 없음" },
+              {
+                value: "",
+                label: localize(
+                  "businessAction.unrestricted",
+                  "No restriction",
+                ),
+              },
               ...table.schema.map((field) => ({
                 value: field.key,
                 label: field.label ?? field.key,
@@ -93,7 +107,10 @@ export function CollectionActionsSection({ table }: { table: DataTable }) {
           />
           {action.allowed ? (
             <PropertyInput
-              label="허용 값 (쉼표 구분)"
+              label={localize(
+                "businessAction.values",
+                "Allowed values (comma-separated)",
+              )}
               value={action.allowed.values.join(", ")}
               onChange={(value) => {
                 const type = table.schema.find(
@@ -118,14 +135,17 @@ export function CollectionActionsSection({ table }: { table: DataTable }) {
             />
           ) : null}
           <PropertySwitch
-            label="가능한 항목만 실행"
+            label={localize(
+              "businessAction.partial",
+              "Run only on eligible items",
+            )}
             isSelected={!!action.partial}
             onChange={(partial) => patch(action.id, { partial })}
           />
           {[...collections.values()].map((collection) => (
             <PropertySwitch
               key={collection.id}
-              label={`실행 후 다시 읽기 · ${collection.name}`}
+              label={`${localize("businessAction.refresh", "Refresh after running")} · ${collection.name}`}
               isSelected={!!action.refresh?.includes(collection.id)}
               onChange={(on) =>
                 patch(action.id, {
@@ -137,7 +157,7 @@ export function CollectionActionsSection({ table }: { table: DataTable }) {
             />
           ))}
           <PropertyInput
-            label="거절 사유"
+            label={localize("businessAction.refusal", "Reason for refusal")}
             value={action.refusal ?? ""}
             onChange={(refusal) => patch(action.id, { refusal })}
           />
@@ -151,14 +171,14 @@ export function CollectionActionsSection({ table }: { table: DataTable }) {
             ...actions,
             {
               id: crypto.randomUUID(),
-              name: "새 업무 동작",
+              name: localize("businessAction.new", "New business action"),
               endpointId: choices[0]!.value,
               refresh: [table.id],
             },
           ])
         }
       >
-        업무 동작 추가
+        {localize("businessAction.add", "Add business action")}
       </Button>
       {error ? <p role="alert">{error}</p> : null}
     </Section>

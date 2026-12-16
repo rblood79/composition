@@ -7,13 +7,8 @@
  * outline after the Input moved to S2 (3ca03f661).
  */
 import "fake-indexeddb/auto";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import {
-  insertNodes,
-  removeTargets,
-  setFields,
-} from "../../../../../../packages/shared/src/catalog/commands";
+import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -22,10 +17,8 @@ import type {
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { getSkiaNode } from "../../workspace/canvas/skia/useSkiaNode";
-import type { SkiaNodeData } from "../../workspace/canvas/skia/nodeRendererTypes";
 import { bindCatalogCanvas } from "../canvasBinding";
 import type { CatalogTextMeasure } from "../compositionRoot";
-import { renderCatalogDom } from "../domBinding";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";

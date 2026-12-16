@@ -84,7 +84,11 @@ describe("i18n Builder wiring", () => {
     expect(frames).toContain('t("navigator.addLayout")');
     expect(stylesTabs).toContain('t("styles.layout")');
     expect(switcher).toContain('t("settings.language")');
-    expect(propertyFieldset).toContain("semanticLabelKeys");
-    expect(dataTable).toContain("datatable.${key}");
+    expect(propertyFieldset).toContain("useSemanticLabel()");
+    expect(readBuilderFile("i18n/useI18n.ts")).toContain("semanticLabelKeys");
+    expect(dataTable).toContain("useDataTableI18n()");
+    expect(
+      readBuilderFile("builder/panels/datatable/useDataTableI18n.ts"),
+    ).toContain("datatable.${key}");
   });
 });

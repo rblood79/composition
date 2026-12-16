@@ -1,3 +1,4 @@
+import { translateStored } from "../../../i18n/loadMessages";
 /**
  * 데이터 proposal dispatcher — AI · agent 데이터 쓰기의 **유일한** 진입점 (ADR-213 HC1 · R7).
  *
@@ -17,10 +18,8 @@ import {
 } from "@composition/shared";
 import type { DataChangeOrigin, DataOp } from "@composition/shared";
 import { z } from "zod";
-import {
-  useAgentCommandLogStore,
-  type AgentHost,
-} from "../../../builder/stores/agentCommandLog";
+import { recordAgentCommand } from "../../agent/recordAgentCommand";
+import type { AgentHost } from "../../../builder/stores/agentCommandLog";
 import { useDataStore } from "../../../builder/stores/data";
 import type { ToolTranslate } from "../../../types/integrations/ai.types";
 import { getAgentCommandHost } from "../../agent/agentCommandHost";
@@ -52,7 +51,7 @@ export const ProposalOpsSchema = z
       if ((HUMAN_ONLY_DATA_OPS as readonly string[]).includes(op.op)) {
         ctx.addIssue({
           code: "custom",
-          message: `${op.op} 는 사람 UI 전용입니다 (AI/agent 제안 불가)`,
+          message: translateStored("dataError.humanOnly", { op: op.op }),
         });
       }
       for (const field of INTERNAL_DATA_OP_FIELDS[op.op] ?? []) {
@@ -62,7 +61,9 @@ export const ProposalOpsSchema = z
         ) {
           ctx.addIssue({
             code: "custom",
-            message: `${op.op}.${field} 는 적용기 내부 필드입니다`,
+            message: translateStored("dataError.internalField", {
+              field: `${op.op}.${field}`,
+            }),
           });
         }
       }
@@ -76,15 +77,6 @@ function formatIssues(error: z.ZodError): string[] {
       ? `${issue.path.join(".")}: ${issue.message}`
       : issue.message,
   );
-}
-
-function record(
-  entry: Omit<
-    ReturnType<typeof useAgentCommandLogStore.getState>["entries"][number],
-    "seq" | "ts"
-  >,
-): void {
-  useAgentCommandLogStore.getState().append({ ...entry, ts: Date.now() });
 }
 
 function summarize(ops: readonly DataOp[], t: ToolTranslate): string {
@@ -118,7 +110,7 @@ export async function dispatchDataProposal(
     args: { ops, label: proposal.label, origin: proposal.origin },
   });
   if (!approved) {
-    record({
+    recordAgentCommand({
       host: proposal.host,
       id: DATA_PROPOSAL_COMMAND_ID,
       args: { origin: proposal.origin, opsCount: ops.length, approved: false },
@@ -145,7 +137,7 @@ export async function dispatchDataProposal(
     // ADR-248 4e-5: the open Builder's single history (the change is its entry) — 4e-7: only the
     // agent command host's.
     const historyId = getAgentCommandHost()?.historyIndex();
-    record({
+    recordAgentCommand({
       host: proposal.host,
       id: DATA_PROPOSAL_COMMAND_ID,
       args: {
@@ -163,7 +155,7 @@ export async function dispatchDataProposal(
     return { status: "applied", historyId, opsCount: ops.length };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    record({
+    recordAgentCommand({
       host: proposal.host,
       id: DATA_PROPOSAL_COMMAND_ID,
       args: { origin: proposal.origin, opsCount: ops.length, approved: true },

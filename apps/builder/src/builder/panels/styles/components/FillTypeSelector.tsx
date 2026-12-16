@@ -10,6 +10,7 @@
  *   패널 표준 — footer 의 Blend(PropertySelect) 와 동일 어법, 사용자 지적)
  */
 
+import { useSemanticLabel } from "@/i18n";
 import { memo, useCallback } from "react";
 import {
   ToggleButtonGroup,
@@ -31,6 +32,7 @@ export const FillTypeSelector = memo(function FillTypeSelector({
   value,
   onChange,
 }: FillTypeSelectorProps) {
+  const textLabel = useSemanticLabel();
   const handleSelectionChange = useCallback(
     (keys: Selection) => {
       if (keys === "all") return;
@@ -42,29 +44,29 @@ export const FillTypeSelector = memo(function FillTypeSelector({
 
   return (
     <fieldset className="properties-aria fill-type-selector">
-      <legend className="fieldset-legend">Type</legend>
+      <legend className="fieldset-legend">{textLabel("Type")}</legend>
       <ToggleButtonGroup
-        aria-label="Fill type"
+        aria-label={textLabel("Fill type")}
         disallowEmptySelection
         indicator
         selectedKeys={[value]}
         onSelectionChange={handleSelectionChange}
       >
-        <ToggleButton id="color" aria-label="Color">
+        <ToggleButton id="color" aria-label={textLabel("Color")}>
           <Circle
             color={iconProps.color}
             size={iconProps.size}
             strokeWidth={iconProps.strokeWidth}
           />
         </ToggleButton>
-        <ToggleButton id="gradient" aria-label="Gradient">
+        <ToggleButton id="gradient" aria-label={textLabel("Gradient")}>
           <Blend
             color={iconProps.color}
             size={iconProps.size}
             strokeWidth={iconProps.strokeWidth}
           />
         </ToggleButton>
-        <ToggleButton id="image" aria-label="Image">
+        <ToggleButton id="image" aria-label={textLabel("Image")}>
           <Image
             color={iconProps.color}
             size={iconProps.size}

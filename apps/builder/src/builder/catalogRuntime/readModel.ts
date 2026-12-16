@@ -31,7 +31,7 @@ import {
   isPageInstance,
 } from "./originView";
 import { catalogDefinitionList, type CatalogDefinitionItem } from "./layouts";
-import type { CatalogDefinitionViewId } from "./session";
+import { targetKey, type CatalogDefinitionViewId } from "./session";
 import type { CatalogRuntime, CatalogStepContext } from "./controller";
 import type { DataBindingValue } from "@composition/shared";
 import { catalogBindingValue, catalogTargetBinding } from "./dataBinding";
@@ -137,10 +137,6 @@ const rowFields = (entry: CatalogEntry | undefined) =>
   entry?.kind === "node"
     ? `${entry.definitionId}|${entry.enabled === false ? 0 : 1}`
     : "gone";
-const targetKey = (target: EditTarget) =>
-  target.kind === "node"
-    ? target.id
-    : `${target.ownerId}|${target.address.instances.join("/")}|${target.address.templatePath.join("/")}`;
 const same = (a: unknown, b: unknown) => {
   if (Object.is(a, b)) return true;
   const left = JSON.stringify(a);

@@ -2,6 +2,7 @@ import {
   type ViewportController,
   type ViewportState,
 } from "./ViewportController";
+import { isViewportStateEqual } from "./viewportState";
 
 export type ViewportInteractionKind =
   | "drag"
@@ -46,13 +47,6 @@ const browserFrameScheduler: ViewportFrameScheduler = {
   request: (callback) => requestAnimationFrame(callback),
   cancel: (handle) => cancelAnimationFrame(handle),
 };
-
-function isViewportStateEqual(
-  left: ViewportState,
-  right: ViewportState,
-): boolean {
-  return left.x === right.x && left.y === right.y && left.scale === right.scale;
-}
 
 /**
  * 연속 viewport input의 transient controller 적용과 canonical mirror commit을 분리한다.

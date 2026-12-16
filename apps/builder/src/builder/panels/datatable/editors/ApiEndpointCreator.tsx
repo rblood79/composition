@@ -15,7 +15,7 @@ import { Section } from "../../../components/panel/Section";
 import type { HttpMethod } from "../../../../types/builder/data.types";
 import { splitApiUrl, suggestApiName } from "../../../../utils/data/apiUrl";
 import { globalToast } from "../../../stores/toast";
-import { translateKey, useOptionalI18n } from "../../../../i18n";
+import { useDataTableI18n } from "../useDataTableI18n";
 import { Input } from "react-aria-components/Input";
 import "./DataTableCreator.css";
 import { isImeComposing } from "@/builder/utils/imeComposition";
@@ -37,12 +37,7 @@ export function ApiEndpointCreator({
   projectId,
   onClose,
 }: ApiEndpointCreatorProps) {
-  const i18n = useOptionalI18n();
-  const localize = useCallback(
-    (key: string, fallback: string) =>
-      i18n ? translateKey(i18n.t, `datatable.${key}`, fallback) : fallback,
-    [i18n],
-  );
+  const { localize, i18n } = useDataTableI18n();
   const applyDataChange = useDataStore((state) => state.applyDataChange);
   const openApiEditor = useDataTableEditorStore((state) => state.openApiEditor);
 

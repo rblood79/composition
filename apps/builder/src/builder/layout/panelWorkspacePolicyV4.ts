@@ -1,3 +1,5 @@
+import { railSideForPanel, failure } from "./panelWorkspaceRail";
+import { clamp } from "./panelWorkspaceValues";
 import { clonePanelWorkspaceLayoutV4 } from "./clonePanelWorkspaceLayoutV4";
 import type { PanelId, PanelResizeEdge } from "../panels/core/types";
 import {
@@ -27,14 +29,6 @@ interface PanelPlacementV4 {
   rowIndex: number;
 }
 
-function failure(error: string): PanelWorkspaceResult<never> {
-  return { ok: false, error };
-}
-
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.max(minimum, Math.min(value, maximum));
-}
-
 function findPlacement(
   layout: PanelWorkspaceLayoutV4,
   panelId: PanelId,
@@ -57,16 +51,6 @@ function findPlacement(
         ) ?? -1;
       if (rowIndex >= 0) return { clusterIndex, columnIndex, rowIndex };
     }
-  }
-  return null;
-}
-
-function railSideForPanel(
-  layout: PanelWorkspaceLayoutV4,
-  panelId: PanelId,
-): "left" | "right" | "bottom" | null {
-  for (const side of ["left", "right", "bottom"] as const) {
-    if (layout.railOrder[side].includes(panelId)) return side;
   }
   return null;
 }

@@ -25,9 +25,7 @@ import {
   childPositions,
   type CatalogPosition,
 } from "../../../../../packages/shared/src/catalog/resolution/positions";
-import {
-  CATALOG_PREFIX_FIELDS,
-} from "../../../../../packages/shared/src/catalog/runtime/fieldPrefix";
+import { CATALOG_PREFIX_FIELDS } from "../../../../../packages/shared/src/catalog/runtime/fieldPrefix";
 import {
   catalogCreationProps,
   catalogPaletteDefinitionId,
@@ -76,11 +74,6 @@ export function parentOfChild(
     address: { ...target.address, templatePath: path.slice(0, -1) },
   };
 }
-
-export const parentOfTarget = (target: EditTarget): NodeParent =>
-  target.kind === "node"
-    ? { kind: "node", id: target.id }
-    : { kind: "descendant", ownerId: target.ownerId, address: target.address };
 
 export interface CatalogFieldPrefixState {
   kind: CatalogFieldPrefixKind;
@@ -175,7 +168,7 @@ export const catalogFieldPrefixCommand =
     };
     draft.create(prefix);
     if (state.group) {
-      const at = parentOfTarget(state.group.target);
+      const at = state.group.target;
       assertNestable(draft, at, [definitionId]);
       const list = ensureChildList(draft, at, input.newId).filter(
         (id) => !draft.removed(id),
