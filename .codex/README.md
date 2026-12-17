@@ -4,11 +4,9 @@
 있으므로 이 문서에 모델명을 고정하지 않습니다. 모델·reasoning은 전역 설정에서,
 새 CLI 세션에 들어가는 지침과 skill 목록은 `codex debug prompt-input "환경 확인"`으로
 확인합니다.
-프로젝트 `config.toml`은 `approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`
-(`network_access = false`), `web_search = "live"`를 사용합니다 (사용자 결정 2026-12-15). 파일 쓰기는
-저장소와 임시 폴더로 제한되고 네트워크는 막힙니다. `.git`은 읽기 전용이라 commit·push, 그리고
-`pnpm install`·dev 서버처럼 밖으로 나가는 명령은 승인을 묻습니다. 웹 검색과 MCP 연결은 별도 접근 경로입니다.
-전역 `~/.codex/config.toml`의 값은 이 저장소 밖에서만 적용됩니다.
+명령 승인 정책과 샌드박스 모드는 전역 `~/.codex/config.toml` 설정을 상속합니다.
+프로젝트는 `web_search = "live"`를 사용합니다. `network_access = false`는
+`workspace-write` 모드가 적용되는 세션의 명령 실행에 적용됩니다.
 컨텍스트 크기나 compaction 임계값을 임의로 강제하지 않습니다.
 
 ## 지침과 스킬
