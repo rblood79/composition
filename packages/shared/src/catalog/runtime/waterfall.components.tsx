@@ -16,23 +16,76 @@ export function CatalogWaterfallGrid({
   ...props
 }: { readonly as: ElementType } & Record<string, unknown>): ReactElement {
   const ref = useRef<HTMLElement | null>(null);
+  const update = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const grid = ref.current;
     if (!grid) return;
-    catalogWaterfallPlace(grid);
     const view = grid.ownerDocument.defaultView;
-    if (!view?.ResizeObserver) return;
+    catalogWaterfallPlace(grid);
+    if (!view?.ResizeObserver) {
+      let initial = true;
+      update.current = () => {
+        if (initial) initial = false;
+        else catalogWaterfallPlace(grid);
+      };
+      return () => {
+        update.current = null;
+      };
+    }
     let frame = 0;
-    const observer = new view.ResizeObserver(() => {
-      view.cancelAnimationFrame(frame);
-      frame = view.requestAnimationFrame(() => catalogWaterfallPlace(grid));
-    });
+    const schedule = () => {
+      if (frame) return;
+      frame = view.requestAnimationFrame(() => {
+        frame = 0;
+        catalogWaterfallPlace(grid);
+      });
+    };
+    const observer = new view.ResizeObserver(schedule);
+    const children = new Set<Element>();
+    const sync = () => {
+      const current = new Set(grid.children);
+      for (const child of children) {
+        if (!current.has(child)) {
+          observer.unobserve(child);
+          children.delete(child);
+        }
+      }
+      for (const child of current) {
+        if (!children.has(child)) {
+          observer.observe(child);
+          children.add(child);
+        }
+      }
+    };
     observer.observe(grid);
-    for (const el of grid.children) observer.observe(el);
+    sync();
+    let initial = true;
+    update.current = () => {
+      if (initial) {
+        initial = false;
+        return;
+      }
+      sync();
+      schedule();
+    };
+    const mutations = new view.MutationObserver(() => {
+      sync();
+      schedule();
+    });
+    mutations.observe(grid, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
     return () => {
+      update.current = null;
       view.cancelAnimationFrame(frame);
       observer.disconnect();
+      mutations.disconnect();
     };
+  }, [Grid]);
+  useLayoutEffect(() => {
+    update.current?.();
   });
   return <Grid {...props} ref={ref} />;
 }

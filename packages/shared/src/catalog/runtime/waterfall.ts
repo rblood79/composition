@@ -114,28 +114,51 @@ export function catalogWaterfallPlace(grid: HTMLElement): void {
   const columns = Math.max(1, catalogGridTrackCount(cs));
   const rowGap = catalogLengthPx(cs.rowGap);
   const scale = catalogElementScale(grid);
+  const write = (
+    style: CSSStyleDeclaration,
+    key:
+      "gridColumn" | "gridRow" | "alignSelf" | "translate" | "gridTemplateRows",
+    value: string,
+  ) => {
+    if (style[key] !== value) style[key] = value;
+  };
+  const tracks = cs.gridTemplateColumns.split(/\s+/);
+  const equalTracks =
+    tracks.length === columns &&
+    tracks.every((track) => /^[-\d.]+px$/.test(track) && track === tracks[0]);
   const place = (lanes: readonly number[]) =>
     items.forEach((el, i) => {
-      el.style.gridColumn = `${lanes[i] + 1} / span 1`;
-      el.style.gridRow = "1 / span 1";
-      el.style.alignSelf = "start";
+      write(el.style, "gridColumn", `${lanes[i] + 1} / span 1`);
+      write(el.style, "gridRow", "1 / span 1");
+      write(el.style, "alignSelf", "start");
     });
   const measure = () => catalogWaterfallExtents(items, view, scale);
   const roundRobin = items.map((_, i) => i % columns);
-  place(roundRobin);
+  // Keep valid placements on equal tracks; moving columns cannot change their width.
+  const initial = equalTracks
+    ? items.map((el, i) => {
+        const column = Number.parseInt(el.style.gridColumn, 10) - 1;
+        return column >= 0 && column < columns ? column : roundRobin[i];
+      })
+    : roundRobin;
+  place(initial);
   let extents = measure();
   const lanes = catalogWaterfallLanes(extents, columns, rowGap);
-  if (lanes.some((lane, i) => lane !== roundRobin[i])) {
+  if (lanes.some((lane, i) => lane !== initial[i])) {
     place(lanes);
-    extents = measure();
+    if (!equalTracks) extents = measure();
   }
   const heights = new Array<number>(columns).fill(0);
   items.forEach((el, i) => {
     const lane = lanes[i];
-    el.style.translate = heights[lane] > 0 ? `0 ${heights[lane]}px` : "";
+    write(
+      el.style,
+      "translate",
+      heights[lane] > 0 ? `0px ${heights[lane]}px` : "",
+    );
     const [top, height, bottom] = extents[i];
     heights[lane] += top + height + bottom + rowGap;
   });
   const longest = items.length ? Math.max(...heights) - rowGap : 0;
-  grid.style.gridTemplateRows = `${Math.max(0, longest)}px`;
+  write(grid.style, "gridTemplateRows", `${Math.max(0, longest)}px`);
 }
