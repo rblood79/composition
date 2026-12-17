@@ -15,7 +15,7 @@ import {
   buildCatalogProjectJson,
   catalogProjectContent,
 } from "../../../../packages/shared/src/catalog/runtime/exchange";
-import { ADAPTIVE_ACCENT_V1 } from "../../../../packages/shared/src/catalog/runtime/accentPresets";
+import { ADAPTIVE_ACCENT_V1 } from "../../../../packages/rendering/src/primitives/accentPresets";
 import { catalogThemeState } from "../../../../packages/shared/src/catalog/runtime/theme";
 import { newCatalogProjectDocument } from "../../../builder/src/builder/catalogRuntime/project";
 import { loadCatalogProjectText } from "../catalogProject";

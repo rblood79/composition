@@ -3111,7 +3111,11 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     props._containerHeight,
     typeof size.height === "number" ? size.height : 0,
   );
-  const metrics = resolveChartMetrics(channel, style);
+  const metrics = resolveChartMetrics(
+    channel,
+    style,
+    props.palette as string | undefined,
+  );
 
   const rows = Array.isArray(props._chartRows)
     ? (props._chartRows as ChartRow[])

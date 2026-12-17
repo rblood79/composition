@@ -1,10 +1,10 @@
 /**
  * ADR-215 — Chart 팔레트 표 (categorical 리터럴 · accent 사다리 단) 의 consumer 가 같은 표를 읽는지.
- * G3 정적 조건 일부: 토큰 12 가 colors.ts · tokenResolver 에 있고, 생성 CSS 가 표의 hex 를 그대로 낸다.
+ * G3 정적 조건 일부: 팔레트 토큰 가 colors.ts · tokenResolver 에 있고, 생성 CSS 가 표의 hex 를 그대로 낸다.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderChartPaletteCss } from "../../../scripts/paletteGenerator";
 import {
   CHART_ACCENT_TOKENS,
@@ -13,6 +13,7 @@ import {
   CHART_CATEGORICAL_TOKENS,
   chartCategoricalCssVar,
 } from "../chartPaletteMap";
+import { ADAPTIVE_ACCENT_V1 } from "../accentPresets";
 import { darkColors, lightColors } from "../colors";
 import { COLOR_ALIASES } from "../colorAliases";
 import { SPECTRUM_LADDERS } from "../generated/spectrumLadders";
@@ -28,22 +29,11 @@ const generatedCss = readFileSync(
 );
 
 describe("ADR-215 chartPaletteMap — 표 하나, consumer 셋", () => {
-  it("categorical 12 = Spectrum 1 categorical-100..1200 (RSC spectrumColors.ts) — 순서 고정", () => {
-    expect(CHART_CATEGORICAL_COUNT).toBe(12);
-    expect(CHART_CATEGORICAL_HEX).toEqual([
-      "#0fb5ae",
-      "#4046ca",
-      "#f68511",
-      "#de3d82",
-      "#7e84fa",
-      "#72e06a",
-      "#147af3",
-      "#7326d3",
-      "#e8c600",
-      "#cb5d00",
-      "#008f5d",
-      "#bce931",
-    ]);
+  it("categorical follows the theme accent presets", () => {
+    expect(CHART_CATEGORICAL_HEX).toEqual(Object.values(ADAPTIVE_ACCENT_V1));
+    expect(CHART_CATEGORICAL_COUNT).toBe(
+      Object.keys(ADAPTIVE_ACCENT_V1).length,
+    );
   });
 
   it("colors.ts — categorical 은 표의 값 (테마 공용), accent 는 alias 표의 accent 사다리 단 (ADR-302 결정 6)", () => {
@@ -63,7 +53,7 @@ describe("ADR-215 chartPaletteMap — 표 하나, consumer 셋", () => {
     });
   });
 
-  it("tokenResolver 는 토큰 19 를 자기 CSS var 로 푼다", () => {
+  it("tokenResolver 는 팔레트 토큰 를 자기 CSS var 로 푼다", () => {
     CHART_CATEGORICAL_TOKENS.forEach((token, i) => {
       expect(tokenToCSSVar(`{color.${token}}` as TokenRef)).toBe(
         `var(${chartCategoricalCssVar(i)})`,
@@ -80,7 +70,9 @@ describe("ADR-215 chartPaletteMap — 표 하나, consumer 셋", () => {
     expect(generatedCss).toBe(renderChartPaletteCss());
     expect(generatedCss).not.toContain('[data-theme="dark"]');
     CHART_CATEGORICAL_HEX.forEach((hex, i) => {
-      expect(generatedCss).toContain(`${chartCategoricalCssVar(i)}: ${hex};`);
+      expect(generatedCss).toContain(
+        `${chartCategoricalCssVar(i)}: ${hex.toLowerCase()};`,
+      );
     });
   });
 
@@ -92,4 +84,31 @@ describe("ADR-215 chartPaletteMap — 표 하나, consumer 셋", () => {
     );
     expect(steps).toEqual([...steps].sort((a, b) => b - a));
   });
+});
+
+it("an appended accent preset reaches palette, aliases and CSS tokens without another list", async () => {
+  vi.resetModules();
+  vi.doMock("../accentPresets", () => ({
+    ADAPTIVE_ACCENT_V1: {
+      ...ADAPTIVE_ACCENT_V1,
+      added1: "#234567",
+      added2: "#345678",
+      added3: "#123456",
+    },
+  }));
+  try {
+    const palette = await import("../chartPaletteMap");
+    const { COLOR_ALIASES: aliases } = await import("../colorAliases");
+    const { tokenToCSSVar: css } = await import("../../tokens/tokenResolver");
+    expect(palette.CHART_CATEGORICAL_COUNT).toBe(CHART_CATEGORICAL_COUNT + 3);
+    expect(
+      palette.CHART_CATEGORICAL_HEX.slice(0, CHART_CATEGORICAL_COUNT),
+    ).toEqual(CHART_CATEGORICAL_HEX);
+    const token = palette.CHART_CATEGORICAL_TOKENS.at(-1)!;
+    expect(aliases[token]).toMatchObject({ light: "#123456", dark: "#123456" });
+    expect(css(`{color.${token}}` as TokenRef)).toBe(`var(--${token})`);
+  } finally {
+    vi.doUnmock("../accentPresets");
+    vi.resetModules();
+  }
 });

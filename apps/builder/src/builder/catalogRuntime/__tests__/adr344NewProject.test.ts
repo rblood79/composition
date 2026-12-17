@@ -21,7 +21,7 @@ import {
   setThemeToken,
   updateTheme,
 } from "../../../../../../packages/shared/src/catalog/commands";
-import { ADAPTIVE_ACCENT_V1 } from "../../../../../../packages/shared/src/catalog/runtime/accentPresets";
+import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
 import {
   loadThemeLadders,
   themeLadderModule,

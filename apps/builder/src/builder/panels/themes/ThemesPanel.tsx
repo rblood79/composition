@@ -1,3 +1,4 @@
+import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
 /**
  * ThemesPanel - 인라인 테마 설정 패널 (ADR-021 Phase A+B · ADR-227 Phase 4)
  *
@@ -49,18 +50,7 @@ import "./ThemesPanel.css";
 // ============================================================================
 
 /** Tint 프리셋 표시 순서 */
-const TINT_ORDER: TintPreset[] = [
-  "red",
-  "orange",
-  "yellow",
-  "green",
-  "turquoise",
-  "cyan",
-  "blue",
-  "indigo",
-  "purple",
-  "pink",
-];
+const TINT_ORDER = Object.keys(ADAPTIVE_ACCENT_V1) as TintPreset[];
 
 /** 프리셋별 미리보기 hex (55% lightness = highlight-background 기준) */
 const TINT_HEX_MAP: Record<TintPreset, string> = Object.fromEntries(
@@ -71,18 +61,9 @@ const TINT_HEX_MAP: Record<TintPreset, string> = Object.fromEntries(
 ) as Record<TintPreset, string>;
 
 /** Tint 프리셋 한글 라벨 */
-const TINT_LABELS: Record<TintPreset, string> = {
-  red: "Red",
-  orange: "Orange",
-  yellow: "Yellow",
-  green: "Green",
-  turquoise: "Turquoise",
-  cyan: "Cyan",
-  blue: "Blue",
-  indigo: "Indigo",
-  purple: "Purple",
-  pink: "Pink",
-};
+const TINT_LABELS = Object.fromEntries(
+  TINT_ORDER.map((key) => [key, key.charAt(0).toUpperCase() + key.slice(1)]),
+) as Record<TintPreset, string>;
 
 interface TintSwatchProps {
   tint: TintPreset;

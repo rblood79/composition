@@ -1,3 +1,5 @@
+import { CHART_CATEGORICAL_TOKENS } from "../primitives/chartPaletteMap";
+
 /**
  * Token Resolver
  *
@@ -293,18 +295,9 @@ const NAMED_COLOR_TO_CSS: Record<string, string> = {
   "green-named": "var(--hue-green)",
   "green-named-subtle": "var(--hue-green-subtle)",
   // Chart 시리즈 팔레트 — categorical 은 생성 semantic-palette.css, accent 는 preview-system.css
-  "chart-categorical-1": "var(--chart-categorical-1)",
-  "chart-categorical-2": "var(--chart-categorical-2)",
-  "chart-categorical-3": "var(--chart-categorical-3)",
-  "chart-categorical-4": "var(--chart-categorical-4)",
-  "chart-categorical-5": "var(--chart-categorical-5)",
-  "chart-categorical-6": "var(--chart-categorical-6)",
-  "chart-categorical-7": "var(--chart-categorical-7)",
-  "chart-categorical-8": "var(--chart-categorical-8)",
-  "chart-categorical-9": "var(--chart-categorical-9)",
-  "chart-categorical-10": "var(--chart-categorical-10)",
-  "chart-categorical-11": "var(--chart-categorical-11)",
-  "chart-categorical-12": "var(--chart-categorical-12)",
+  ...Object.fromEntries(
+    CHART_CATEGORICAL_TOKENS.map((token) => [token, `var(--${token})`]),
+  ),
   "chart-accent-1": "var(--chart-accent-1)",
   "chart-accent-2": "var(--chart-accent-2)",
   "chart-accent-3": "var(--chart-accent-3)",

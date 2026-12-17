@@ -3,7 +3,7 @@
  * 경고, 로드되면 구독자가 한 번 불리고 같은 테마를 다시 풀면 생성값이다. 기본 preset 은 로드와 무관하게 seed.
  */
 import { describe, expect, it, vi } from "vitest";
-import { lightColors } from "@composition/rendering";
+import { lightColors, CHART_CATEGORICAL_TOKENS } from "@composition/rendering";
 import { createThemeDefinition } from "../../theme/themesCollection";
 import { DEFAULT_BASE_TYPOGRAPHY } from "../runtime/fontDefaults";
 import { contrastRatio } from "../runtime/accentContrast";
@@ -86,10 +86,7 @@ describe("ADR-302 — 사다리 lazy 로드", () => {
       ]) {
         expect(colors[key]).toBe(original.colors[mode][key]);
       }
-      const keys = Array.from(
-        { length: 12 },
-        (_, i) => `chart-categorical-${i + 1}`,
-      );
+      const keys = CHART_CATEGORICAL_TOKENS;
       for (const key of ["accent-subtle", ...keys]) {
         expect(colors[key]).not.toBe(original.colors[mode][key]);
         expect(applied.colors.light[key]).not.toBe(applied.colors.dark[key]);
@@ -100,7 +97,7 @@ describe("ADR-302 — 사다리 lazy 로드", () => {
           color: true,
         });
       }
-      expect(new Set(keys.map((key) => colors[key])).size).toBe(12);
+      expect(new Set(keys.map((key) => colors[key])).size).toBe(keys.length);
       for (const key of keys)
         expect(
           contrastRatio(colors[key]!, colors["layer-1"]!),

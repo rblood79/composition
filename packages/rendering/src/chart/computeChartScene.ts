@@ -6,6 +6,8 @@
  * 도 "Skia 가 기준" 도 아니고 이 함수가 기준이다 (ssot-hierarchy §1 D3 대칭).
  */
 import { chartRowKeyDiagnostics, withChartSelectKeys } from "./selection";
+import { CHART_CATEGORICAL_COUNT } from "../primitives/chartPaletteMap";
+import { resolveChartPalette } from "./presentation";
 import {
   applyChartSelection,
   applySceneSelection,
@@ -130,7 +132,7 @@ import { withChartArcHole } from "./arcWidth";
 import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
 
 /** 팔레트 소진 시 순환 기준 — rule 의 series 배열 길이가 없을 때의 기본값. */
-export const CHART_DEFAULT_SERIES_COUNT = 12;
+export const CHART_DEFAULT_SERIES_COUNT = CHART_CATEGORICAL_COUNT;
 
 export const CHART_DEFAULT_METRICS: ChartMetrics = {
   padding: 12,
@@ -1486,6 +1488,7 @@ export function chartMetricFontSize(
 export function resolveChartMetrics(
   channel: ChartRuleChannel | undefined,
   style?: Parameters<typeof parsePadding4Way>[0],
+  palette?: string,
 ): ChartMetrics {
   const entry = channel?.metrics;
   const padding = entry?.padding ?? CHART_DEFAULT_METRICS.padding;
@@ -1505,7 +1508,9 @@ export function resolveChartMetrics(
     tickSize: channel?.tickSize ?? CHART_DEFAULT_METRICS.tickSize,
     axisOpacity: channel?.axisOpacity ?? CHART_DEFAULT_METRICS.axisOpacity,
     pointRadius: channel?.pointRadius ?? CHART_DEFAULT_METRICS.pointRadius,
-    seriesCount: channel?.series.length ?? CHART_DEFAULT_METRICS.seriesCount,
+    seriesCount:
+      resolveChartPalette(channel, palette).length ||
+      CHART_DEFAULT_METRICS.seriesCount,
     ...mergeBudgetMetrics(channel?.budget),
   };
 }

@@ -56,8 +56,6 @@
   --chart-series-8: var(--chart-categorical-8);
   --chart-series-9: var(--chart-categorical-9);
   --chart-series-10: var(--chart-categorical-10);
-  --chart-series-11: var(--chart-categorical-11);
-  --chart-series-12: var(--chart-categorical-12);
   --chart-axis: var(--fg-muted);
   --chart-grid: var(--border);
   --chart-others: var(--fg-muted);

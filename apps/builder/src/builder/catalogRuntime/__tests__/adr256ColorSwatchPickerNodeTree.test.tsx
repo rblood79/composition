@@ -132,7 +132,7 @@ function structure(html: string): string {
   return [...host.children].map(walk).join("\n");
 }
 
-/** The builder's Adobe Spectrum `categorical12` (the Chart series palette), user decision 2026-12-11. */
+/** Theme Accent presets shared with the Chart series palette (2026-12-17). */
 const COLORS = CHART_CATEGORICAL_HEX.map((hex) => hex.toUpperCase());
 
 describe("ADR-256 Phase 5b — ColorSwatchPicker items are ColorSwatchPickerItem > ColorSwatch", () => {
@@ -161,7 +161,7 @@ describe("ADR-256 Phase 5b — ColorSwatchPicker items are ColorSwatchPickerItem
     const swatches = [...host.querySelectorAll(".react-aria-ColorSwatch")];
     expect(
       swatches.map((swatch) => swatch.getAttribute("aria-label")),
-    ).toHaveLength(12);
+    ).toHaveLength(COLORS.length);
     // RAC writes the swatch's color as its background (`style`), from the item.
     expect(
       swatches.every((swatch) =>
@@ -190,7 +190,9 @@ describe("ADR-256 Phase 5b — ColorSwatchPicker items are ColorSwatchPickerItem
     )!;
     expect(COLORS).not.toContain(added.props.color);
     expect(added.children).toHaveLength(1);
-    expect(html().match(/react-aria-ColorSwatchPickerItem/g)).toHaveLength(13);
+    expect(html().match(/react-aria-ColorSwatchPickerItem/g)).toHaveLength(
+      COLORS.length + 1,
+    );
   });
 
   it("the + takes the palette color the picker no longer shows", async () => {
@@ -222,7 +224,7 @@ describe("ADR-256 Phase 5b — ColorSwatchPicker items are ColorSwatchPickerItem
     for (const value of ["rebeccapurple", "{{ missing }}"]) {
       set(value);
       expect(html().match(/react-aria-ColorSwatchPickerItem/g)).toHaveLength(
-        12,
+        COLORS.length,
       );
       expect(html()).not.toContain('aria-selected="true"');
     }

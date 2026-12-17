@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createThemeDefinition } from "../../theme/themesCollection";
 import { NEUTRAL_PRESETS } from "../document/types";
-import { ADAPTIVE_ACCENT_V1 } from "../runtime/accentPresets";
+import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
 import {
   solveAccentFill,
   type AccentFillInput,

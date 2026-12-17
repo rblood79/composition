@@ -1,3 +1,4 @@
+import type { TintPreset } from "../runtime/tintToSkiaColors";
 import type { AppliedThemePalette } from "../../theme/appliedThemePalette";
 import type {
   ComponentRule,
@@ -280,9 +281,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      한다. 옛 104 문서는 변환 없이 거절한다.
  * 106 — ActionBar의 작업 버튼은 중간 Frame 없이 ActionButtonGroup 인스턴스의 슬롯을 채운다.
  *      ActionButtonGroup은 버튼 3개, Toolbar는 아이콘 버튼 6개와 구분선으로 구성한다.
+ * 107 — Chart와 ColorSwatchPicker의 기본 색은 공통 Accent 프리셋에서 파생한다.
+ *      ColorSwatchPicker 원본 항목이 12개에서 10개로 변경된다. 옛 106 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 106 as const;
+export const LIBRARY_CONTRACT_VERSION = 107 as const;
 
 export type EntryKind =
   | "project"
@@ -528,17 +531,7 @@ export type ThemePreset = {
    * 문서 검증은 모양만 본다 — 모르는 id 는 명령이 거절하고, 읽는 쪽은 기본 한 벌로 그린다.
    */
   designSystem?: string;
-  tint:
-    | "red"
-    | "orange"
-    | "yellow"
-    | "green"
-    | "turquoise"
-    | "cyan"
-    | "blue"
-    | "indigo"
-    | "purple"
-    | "pink";
+  tint: TintPreset;
   neutral: NeutralPreset;
   radius: "none" | "sm" | "md" | "lg" | "xl";
   darkMode: "light" | "dark" | "system";

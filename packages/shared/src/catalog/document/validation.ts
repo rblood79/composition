@@ -1,3 +1,4 @@
+import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
 import { BusinessActionSchema } from "../../schemas/dataChange";
 import { isAppliedThemePalette } from "../../theme/appliedThemePalette";
 import { isThemeColorModel } from "../../types/catalog-style.types";
@@ -361,18 +362,7 @@ const tokenTypes = new Set<TokenType>([
   "boolean",
 ]);
 const presetValues = {
-  tint: new Set([
-    "red",
-    "orange",
-    "yellow",
-    "green",
-    "turquoise",
-    "cyan",
-    "blue",
-    "indigo",
-    "purple",
-    "pink",
-  ]),
+  tint: new Set(Object.keys(ADAPTIVE_ACCENT_V1)),
   neutral: new Set(NEUTRAL_PRESETS),
   radius: new Set(["none", "sm", "md", "lg", "xl"]),
   darkMode: new Set(["light", "dark", "system"]),

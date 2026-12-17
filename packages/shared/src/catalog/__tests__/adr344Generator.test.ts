@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createThemeDefinition } from "../../theme/themesCollection";
 import { NEUTRAL_PRESETS } from "../document/types";
 import { contrastRatio } from "../runtime/accentContrast";
-import { ADAPTIVE_ACCENT_V1 } from "../runtime/accentPresets";
+import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
 import { DEFAULT_BASE_TYPOGRAPHY } from "../runtime/fontDefaults";
 import { hexToOklch } from "../runtime/oklchToHex";
 import { resolveThemeSnapshot } from "../runtime/resolveThemeSnapshot";

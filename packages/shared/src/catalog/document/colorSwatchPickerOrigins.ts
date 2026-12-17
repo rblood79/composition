@@ -1,6 +1,6 @@
 // The ColorSwatchPicker origin's templates (ADR-256 Phase 5b — each item a ColorSwatchPickerItem
-// holding a ColorSwatch instance): one item per color of the Adobe Spectrum `categorical12` the
-// Chart series use (사용자 결정 2026-12-11).
+// holding a ColorSwatch instance): one item per shared Accent preset used by Chart series.
+// Adding a preset also adds a swatch (사용자 결정 2026-12-17).
 import { CHART_CATEGORICAL_HEX } from "@composition/rendering";
 import type { LibraryTemplateNode } from "./types";
 

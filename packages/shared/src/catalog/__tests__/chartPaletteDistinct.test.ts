@@ -3,7 +3,10 @@
  * 2026-12-10: Mono 5 · 6 번이 light 에서 같은 `#505050` 였다). Tone 을 바꿔도 같은 색이 되지 않는다.
  */
 import { describe, expect, it } from "vitest";
-import { resolveChartPalette } from "@composition/rendering";
+import {
+  CHART_CATEGORICAL_COUNT,
+  resolveChartPalette,
+} from "@composition/rendering";
 import { resolveComponentRule } from "../index";
 import { buildThemeColors, TONE_PRESET_HUES } from "../runtime/ladderGenerate";
 import { hexToOklch } from "../runtime/oklchToHex";
@@ -43,7 +46,9 @@ describe.each(themes)("chart palettes — %s", (_name, theme) => {
           distance(a, b) < 0.045 ? [`${i + 1} ${a} · ${i + k + 2} ${b}`] : [],
         ),
     );
-    expect(hexes).toHaveLength(12);
+    expect(hexes).toHaveLength(
+      palette === "categorical" ? CHART_CATEGORICAL_COUNT : 12,
+    );
     expect(close).toEqual([]);
   });
 });

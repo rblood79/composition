@@ -121,7 +121,6 @@ export {
   CHART_CATEGORICAL_COUNT,
   CHART_CATEGORICAL_TOKENS,
   CHART_ACCENT_TOKENS,
-  chartCategoricalCssVar,
   darkColors,
   getColorToken,
   getColorTokens,

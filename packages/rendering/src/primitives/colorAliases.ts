@@ -1,3 +1,8 @@
+import {
+  CHART_CATEGORICAL_HEX,
+  CHART_CATEGORICAL_TOKENS,
+} from "./chartPaletteMap";
+
 /**
  * ADR-302 — 테마 색 역할 → (축, 사다리 단) alias 표 (Decision 2 · 4).
  *
@@ -479,18 +484,12 @@ export const COLOR_ALIASES: Readonly<Record<string, ColorAliasEntry>> = {
     "#00000070",
     "S2 Modal.tsx:41 transparent-black-500 (설치본 Modal.css 값)",
   ),
-  "chart-categorical-1": constant("#0fb5ae", "Spectrum categorical 1"),
-  "chart-categorical-2": constant("#4046ca", "Spectrum categorical 2"),
-  "chart-categorical-3": constant("#f68511", "Spectrum categorical 3"),
-  "chart-categorical-4": constant("#de3d82", "Spectrum categorical 4"),
-  "chart-categorical-5": constant("#7e84fa", "Spectrum categorical 5"),
-  "chart-categorical-6": constant("#72e06a", "Spectrum categorical 6"),
-  "chart-categorical-7": constant("#147af3", "Spectrum categorical 7"),
-  "chart-categorical-8": constant("#7326d3", "Spectrum categorical 8"),
-  "chart-categorical-9": constant("#e8c600", "Spectrum categorical 9"),
-  "chart-categorical-10": constant("#cb5d00", "Spectrum categorical 10"),
-  "chart-categorical-11": constant("#008f5d", "Spectrum categorical 11"),
-  "chart-categorical-12": constant("#bce931", "Spectrum categorical 12"),
+  ...Object.fromEntries(
+    CHART_CATEGORICAL_TOKENS.map((token, index) => [
+      token,
+      constant(CHART_CATEGORICAL_HEX[index]!, "Theme Accent preset"),
+    ]),
+  ),
   transparent: constant("transparent", "CSS keyword"),
   white: constant("#ffffff", "팔레트 상수"),
   black: constant("#000000", "팔레트 상수"),

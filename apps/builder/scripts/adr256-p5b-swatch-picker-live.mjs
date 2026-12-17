@@ -1,10 +1,12 @@
 // ADR-256 Phase 5b live: a ColorSwatchPicker (outside the palette — made by AI / import; placed here
 // by a command) is the reference's `ColorSwatchPicker > ColorSwatchPickerItem (color) >
-// ColorSwatch`. The Preview draws twelve RAC items (the Adobe Spectrum `categorical12`) whose swatches show the item colors; the Canvas
+// ColorSwatch`. The Preview draws one RAC item per Theme Accent preset whose swatches show the item colors; the Canvas
 // item and swatch boxes sit where the Preview's do; a click selects an item (RAC state); after a
-// reload (contract 11) the same. Real Builder, headed Chrome.
+// reload (current contract) the same. Real Builder, headed Chrome.
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/adr256-p5b-swatch-picker-live.mjs <out>
+import { ADAPTIVE_ACCENT_V1 } from "../../../packages/rendering/src/primitives/accentPresets.ts";
+const COLORS = Object.values(ADAPTIVE_ACCENT_V1);
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -36,22 +38,6 @@ page.on("pageerror", (e) =>
 page.on("console", (m) => {
   if (m.type() === "error") errors.push(`console: ${m.text().slice(0, 300)}`);
 });
-async function addFromPalette(label) {
-  const search = page.getByLabel("Search components");
-  if (!(await search.isVisible().catch(() => false)))
-    await page
-      .getByRole("button", { name: "Components", exact: true })
-      .first()
-      .click();
-  await search.fill(label);
-  await page.waitForTimeout(300);
-  await page
-    .locator(".list-item", { hasText: new RegExp(`^${label}$`, "i") })
-    .first()
-    .click();
-  await page.waitForTimeout(800);
-  await page.keyboard.press("Escape");
-}
 async function compareOn() {
   const button = page
     .getByRole("button", { name: "Compare mode (Preview + Skia)", exact: true })
@@ -110,7 +96,9 @@ await compareOn();
 const read = () =>
   page.evaluate(() => {
     const ws = window.__COMPOSITION_CATALOG__.workspace;
-    const doc = document.querySelector("#previewFrame")?.contentDocument;
+    const doc = document.querySelector(
+      'iframe[title="composition Preview"]',
+    )?.contentDocument;
     const owner = [...(doc?.querySelectorAll("[data-catalog-id]") ?? [])].find(
       (e) =>
         e.getAttribute("data-catalog-id").endsWith("::project:node:p5b-picker"),
@@ -156,10 +144,10 @@ const read = () =>
   });
 const r0 = await read();
 record(
-  "S-1 Preview: twelve RAC items, each swatch painted with its item's color; Canvas: twelve ColorSwatchPickerItem > ColorSwatch",
-  r0.preview?.length === 12 &&
-    new Set(r0.preview.map((i) => i.background)).size === 12 &&
-    r0.canvas.length === 12 &&
+  "S-1 Preview: one RAC item per preset, each swatch painted with its item's color; Canvas: one ColorSwatchPickerItem per preset > ColorSwatch",
+  r0.preview?.length === COLORS.length &&
+    new Set(r0.preview.map((i) => i.background)).size === COLORS.length &&
+    r0.canvas.length === COLORS.length &&
     r0.canvas.every((c) => c.type === "ColorSwatchPickerItem"),
   r0,
 );
@@ -174,7 +162,7 @@ record(
   },
 );
 await page
-  .frameLocator("#previewFrame")
+  .frameLocator('iframe[title="composition Preview"]')
   .locator(
     '[data-catalog-id$="::project:node:p5b-picker"] .react-aria-ColorSwatchPickerItem',
   )
@@ -186,7 +174,7 @@ const r1 = await read();
 record(
   "S-3 Space on the third item selects it (RAC state)",
   JSON.stringify(r1.preview?.map((i) => i.selected)) ===
-    JSON.stringify(Array.from({ length: 12 }, (_, i) => i === 2)),
+    JSON.stringify(Array.from({ length: COLORS.length }, (_, i) => i === 2)),
   r1.preview,
 );
 await page.waitForTimeout(1500);
@@ -203,9 +191,10 @@ await page.waitForTimeout(2500);
 await compareOn();
 const r2 = await read();
 record(
-  "S-4 reopened (contract 11): the same items and colors",
+  "S-4 reopened (current contract): the same items and colors",
   JSON.stringify(r2.canvas.map((c) => c.color)) ===
-    JSON.stringify(r0.canvas.map((c) => c.color)) && r2.preview?.length === 12,
+    JSON.stringify(r0.canvas.map((c) => c.color)) &&
+    r2.preview?.length === COLORS.length,
   r2,
 );
 record("S-5 no page errors", errors.length === 0, { errors });

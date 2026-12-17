@@ -1,3 +1,4 @@
+import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
 import { set } from "./fieldWrite";
 /**
  * ADR-296 Phase 4 (G3 · R3) — the style files read back: `src/pages/<Page>.css` and
@@ -879,18 +880,8 @@ export function comparePageStyleFile(
 /* ── theme.css ── */
 
 const THEME_SELECTOR = /^\[data-theme="((?:[^"\\]|\\.)*)"\]$/;
-const TINTS: readonly ThemePreset["tint"][] = [
-  "red",
-  "orange",
-  "yellow",
-  "green",
-  "turquoise",
-  "cyan",
-  "blue",
-  "indigo",
-  "purple",
-  "pink",
-];
+const TINTS = Object.keys(ADAPTIVE_ACCENT_V1) as ThemePreset["tint"][];
+
 /** The document's Tone list (ADR-344 — a second, shorter list here refused every Mist · Mauve · Olive · Taupe theme). */
 const NEUTRALS: readonly ThemePreset["neutral"][] = NEUTRAL_PRESETS;
 const RADII: readonly ThemePreset["radius"][] = [

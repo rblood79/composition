@@ -573,16 +573,21 @@ export function Chart(input: ChartProps): React.ReactElement {
   const axisFontSize = chartMetricFontSize(rule?.chart?.metrics?.fontSize);
   const metrics = React.useMemo(
     () =>
-      resolveChartMetrics(rule?.chart, {
-        padding,
-        paddingTop,
-        paddingRight,
-        paddingBottom,
-        paddingLeft,
-      }),
+      resolveChartMetrics(
+        rule?.chart,
+        {
+          padding,
+          paddingTop,
+          paddingRight,
+          paddingBottom,
+          paddingLeft,
+        },
+        palette,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- axisFontSize: 설치된 글자 맵이 바뀌면 다시 푼다
     [
       rule,
+      palette,
       axisFontSize,
       padding,
       paddingTop,

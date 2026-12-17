@@ -528,7 +528,7 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
     expect(domMarkup(props())).toContain("var(--chart-series-1");
   });
 
-  it("팔레트 순서가 rule 과 같다 — 시리즈 1·2 = Spectrum categorical 1·2 (ADR-215)", () => {
+  it("팔레트 순서가 rule 과 같다 — 시리즈 1·2 = Theme Accent 1·2", () => {
     const skiaFills = skiaShapes(props())
       .filter(barFillShape)
       .map((s) => String((s as { fill?: unknown }).fill));

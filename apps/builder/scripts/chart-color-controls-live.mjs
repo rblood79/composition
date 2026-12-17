@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Chart 색 편집 live — 색 견본과 범주별 색 (사용자 결정 2026-12-10, headed Chrome).
-//   1. Bar Chart — Series 색 칸마다 기본색 견본, 목록 12 색이 모두 견본을 가진다
+//   1. Bar Chart — Series 색 칸마다 기본색 견본, 공통 Accent 전체 색이 모두 견본을 가진다
 //   2. Pie · 시리즈 하나인 Radial · 범주색 막대 — Series 구획에 범주마다 색 칸, 고르면 그 범주만 저장
 //   3. Canvas 픽셀 — 고른 색이 고르기 전보다 늘어난다
 //   4. 테마 — accent 를 바꾸면 Mono 견본이 따라간다. Publish 의 Chart 안 `--chart-series-N` 값과 같다
@@ -10,6 +10,8 @@
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/chart-color-controls-live.mjs <out-dir>
 import { mkdirSync, writeFileSync } from "node:fs";
+import { ADAPTIVE_ACCENT_V1 } from "../../../packages/rendering/src/primitives/accentPresets.ts";
+const COLORS = Object.values(ADAPTIVE_ACCENT_V1);
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import { loadStorageState } from "./perf-baseline.mjs";
@@ -75,8 +77,7 @@ try {
   await search.fill("bar chart");
   await page.waitForTimeout(400);
   await page
-    .locator("button.list-item")
-    .filter({ hasText: /^Bar Chart$/i })
+    .getByRole("button", { name: /^Bar chart$/i })
     .first()
     .click();
   const chart = () =>
@@ -153,16 +154,22 @@ try {
   };
 
   // 1. Series 색 칸.
+  const seriesSection = page
+    .locator('[data-section-id="chartColor"] .section-trigger')
+    .first();
+  await seriesSection.scrollIntoViewIfNeeded();
+  if ((await seriesSection.getAttribute("aria-expanded")) === "false")
+    await seriesSection.click();
   const seriesTrigger = page.locator(".chart-series-color button").first();
   const series = await listSwatches(seriesTrigger);
   await page.screenshot({ path: `${OUT}/1-series-open.png` });
   await page.keyboard.press("Escape");
   record(
-    "1. bar series — Default + 12 colors, each with a swatch",
-    series.length === 13 &&
+    "1. bar series — current palette choices have swatches",
+    series.length === COLORS.length + 1 &&
       series.every((o) => o.has) &&
       series[0].color === series[1].color &&
-      hexOf(series[1].color) === "#0fb5ae",
+      hexOf(series[1].color) === COLORS[0].toLowerCase(),
     series,
   );
 
@@ -172,7 +179,7 @@ try {
     category,
     value: 40 - i * 7,
   }));
-  const GREEN = rgb("#72e06a");
+  const PICKED_COLOR = rgb(COLORS[5]);
   const canvasShot = async (name) =>
     PNG.sync.read(
       await page
@@ -193,7 +200,10 @@ try {
       seriesConfig: null,
       showLegend: true,
     });
-    const before = pixelsLike(await canvasShot(`2-${chartType}-before`), GREEN);
+    const before = pixelsLike(
+      await canvasShot(`2-${chartType}-before`),
+      PICKED_COLOR,
+    );
     const field = page
       .locator("fieldset")
       .filter({ has: page.locator("legend", { hasText: /^Busan$/ }) })
@@ -209,7 +219,10 @@ try {
     await page.getByRole("option", { name: "Color 6" }).click();
     await page.waitForTimeout(900);
     const saved = (await chart()).props.seriesConfig;
-    const after = pixelsLike(await canvasShot(`3-${chartType}-after`), GREEN);
+    const after = pixelsLike(
+      await canvasShot(`3-${chartType}-after`),
+      PICKED_COLOR,
+    );
     record(
       `2 · 3. ${chartType} — one field per category, the pick is saved and drawn`,
       fields.length === 4 &&
@@ -306,19 +319,19 @@ try {
     ],
   });
 
-  // 8. 항목 12 — 조각마다 다른 색 (8 색일 때는 9 번째부터 되풀이했다).
+  // 8. 공통 팔레트 수만큼 조각을 만들면 서로 다른 색을 쓴다.
   await setProps({
     chartType: "pie",
     color: null,
     seriesConfig: null,
-    data: Array.from({ length: 12 }, (_, i) => ({
+    data: Array.from({ length: COLORS.length }, (_, i) => ({
       id: `m${i}`,
       category: `M${i + 1}`,
       value: 20 + (i % 3),
     })),
   });
-  await canvasShot("8-pie-12");
-  const twelve = await page.evaluate(() =>
+  await canvasShot("8-pie-palette");
+  const paletteSwatches = await page.evaluate(() =>
     [...document.querySelectorAll("fieldset")]
       .filter((f) =>
         /^M\d+$/.test(f.querySelector("legend")?.textContent ?? ""),
@@ -329,9 +342,10 @@ try {
       }),
   );
   record(
-    "8. pie with 12 slices — 12 different colors",
-    twelve.length === 12 && new Set(twelve).size === 12,
-    twelve,
+    "8. one slice per accent preset — distinct colors",
+    paletteSwatches.length === COLORS.length &&
+      new Set(paletteSwatches).size === COLORS.length,
+    paletteSwatches,
   );
   await setProps({
     data: DATA,
@@ -365,13 +379,20 @@ try {
       const el = document.querySelector(".react-aria-Chart");
       const probe = document.createElement("i");
       el.append(probe);
-      const vars = Array.from({ length: 12 }, (_, i) => {
+      const vars = [];
+      for (
+        let i = 0;
+        getComputedStyle(el)
+          .getPropertyValue(`--chart-series-${i + 1}`)
+          .trim();
+        i++
+      ) {
         probe.style.color = `var(--chart-series-${i + 1})`;
         const c = document.createElement("canvas").getContext("2d");
         c.fillStyle = getComputedStyle(probe).color;
         c.fillRect(0, 0, 1, 1);
-        return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3);
-      });
+        vars.push([...c.getImageData(0, 0, 1, 1).data].slice(0, 3));
+      }
       probe.remove();
       return {
         vars,

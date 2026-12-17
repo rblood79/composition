@@ -1,5 +1,5 @@
 /**
- * ADR-215 G1 — 팔레트 2 × 테마 2 × 시리즈 8: Preview `--chart-series-N` 해소값 == Skia 토큰 해소값.
+ * ADR-215 G1 — 팔레트 2 × 테마 2 × 전체 슬롯: Preview `--chart-series-N` 해소값 == Skia 토큰 해소값.
  * `data-palette` 가 CSS 블록을 고르고, Skia 는 `resolveChartPalette` 로 같은 배열을 읽는다.
  * mono 는 `--chart-accent-N` — 테마 resolver 가 싣는 값 (ADR-302: accent 사다리 단, Preview 와 같은 설치 경로) ↔
  * colors.ts (기본 preset seed) — 채널 ±1.
@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   CHART_PALETTES,
+  CHART_CATEGORICAL_TOKENS,
   createChartInitialProps,
   resolveChartPalette,
   resolveToken,
@@ -53,13 +54,10 @@ function rgba(paint: string): number[] {
 
 const rule = COMPONENT_RULES_TABLE.Chart;
 
-it("rule: palettes.* 길이 == series 길이 (순번 계약) · 기본 팔레트 = Spectrum categorical", () => {
+it("rule: default palette follows accent presets and alternatives keep their own slots", () => {
   expect(rule.chart!.series).toEqual(
-    Array.from({ length: 12 }, (_, i) => `{color.chart-categorical-${i + 1}}`),
+    CHART_CATEGORICAL_TOKENS.map((token) => `{color.${token}}`),
   );
-  for (const [id, tokens] of Object.entries(rule.chart!.palettes ?? {})) {
-    expect(tokens.length, id).toBe(rule.chart!.series.length);
-  }
   expect(resolveChartPalette(rule.chart, undefined)).toBe(rule.chart!.series);
   expect(resolveChartPalette(rule.chart, "categorical")).toBe(
     rule.chart!.series,
@@ -72,7 +70,7 @@ it("rule: palettes.* 길이 == series 길이 (순번 계약) · 기본 팔레트
 
 for (const theme of ["light", "dark"] as const)
   for (const palette of CHART_PALETTES as readonly ChartPalette[])
-    it(`${palette} ${theme}: Skia 토큰 == Preview --chart-series-N (8 시리즈) · data-palette 속성`, async () => {
+    it(`${palette} ${theme}: Skia 토큰 == Preview --chart-series-N (전체 팔레트) · data-palette 속성`, async () => {
       applyCatalogPreviewTheme({
         key: "",
         colorMode: theme,

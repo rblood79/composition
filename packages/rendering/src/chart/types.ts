@@ -216,8 +216,8 @@ export type ChartDataMode =
   | "pair";
 
 /**
- * ADR-215 — 시리즈 팔레트 id. `categorical` = rule `chart.series` (Spectrum categorical 8),
- * `mono` = rule `chart.palettes.mono` (accent 명도 사다리 4 + neutral 4). 참조: RSC `Chart.colors`
+ * 시리즈 팔레트 id. `categorical` = rule `chart.series` (Theme Accent 프리셋 전체),
+ * `mono` = rule `chart.palettes.mono` (accent 명도 사다리 + neutral). 참조: RSC `Chart.colors`
  * (팔레트 이름). `variant` (상자) · `colorBy` (데이터→색 매핑) 와 다른 축이다.
  */
 export type ChartPalette = "categorical" | "mono";

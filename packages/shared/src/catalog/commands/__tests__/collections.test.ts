@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CHART_CATEGORICAL_HEX } from "@composition/rendering";
 import { CatalogGraph } from "../../document/graph";
 import { buildCatalogLibrary } from "../../document/library";
 import type {
@@ -67,7 +68,7 @@ const NAMES = [
 ] as const;
 const library = () =>
   buildCatalogLibrary({
-    contractVersion: 106,
+    contractVersion: 107,
     revision: "phase4b-collections",
     bindingIds: [...NAMES.map(([name]) => name.toLowerCase()), "box"],
     actionOpCodes: [],
@@ -151,7 +152,7 @@ function graphOf(nodes: NodeEntry[], roots: string[]) {
   const document: CatalogDocument = {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 106,
+    libraryContractVersion: 107,
     revision: 0,
     projectId: "project:project:p",
     rootId: "project:project:p",
@@ -419,7 +420,7 @@ describe("ADR-248 Phase 4b component-aware item insertion", () => {
     );
     expect(childProps(graph, "project:node:swatches", "color")).toEqual([
       "#ff0000",
-      "#0FB5AE",
+      CHART_CATEGORICAL_HEX[0]!.toUpperCase(),
     ]);
     // ADR-256 Phase 5b: the new item holds the reference's ColorSwatch.
     const added = graph.getEntry("project:node:s2");

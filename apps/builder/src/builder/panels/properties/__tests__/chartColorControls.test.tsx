@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   chartCategoryIdentity,
+  CHART_CATEGORICAL_COUNT,
   seriesIdentity,
   type ChartCategoryColorItem,
 } from "@composition/rendering";
@@ -73,6 +74,18 @@ function mountCategories(names: string[], seriesConfig?: unknown) {
 }
 
 describe("palette choices", () => {
+  it("offers every current accent slot", () => {
+    const { result } = renderHook(
+      () => useChartPaletteChoices(undefined, CHART_CATEGORICAL_COUNT),
+      { wrapper },
+    );
+    expect(Object.keys(result.current.swatches)).toHaveLength(
+      CHART_CATEGORICAL_COUNT,
+    );
+    expect(result.current.options.at(-1)?.value).toBe(
+      `--chart-series-${CHART_CATEGORICAL_COUNT}`,
+    );
+  });
   it("1 · every choice has the palette's own color, resolved (no CSS variable)", () => {
     const categorical = choicesOf();
     const mono = choicesOf("mono");
@@ -84,7 +97,7 @@ describe("palette choices", () => {
     ])
       expect(color).toMatch(/^#[0-9a-f]{6,8}$/i);
     expect(categorical.swatches["--chart-series-1"]!.toLowerCase()).toContain(
-      "#0fb5ae",
+      "#cb333b",
     );
     expect(mono.swatches["--chart-series-1"]).not.toBe(
       categorical.swatches["--chart-series-1"],
@@ -99,7 +112,7 @@ describe("category colors", () => {
   it("2 · saves only the category picked and keeps the series settings", () => {
     const series = { key: seriesIdentity("group", "x"), label: "X" };
     const onPatch = mountCategories(["A", "B"], [series]);
-    expect(swatchOf("B")).toBe("rgb(64, 70, 202)");
+    expect(swatchOf("B")).toBe("rgb(232, 119, 34)");
     pick("B", "Color 6");
     expect(onPatch).toHaveBeenLastCalledWith({
       seriesConfig: [series, { key: cat("B"), colorToken: "--chart-series-6" }],
@@ -111,7 +124,7 @@ describe("category colors", () => {
       ["A", "B"],
       [{ key: cat("B"), colorToken: "--chart-series-6" }],
     );
-    expect(swatchOf("B")).toBe("rgb(114, 224, 106)");
+    expect(swatchOf("B")).toBe("rgb(0, 146, 188)");
     pick("B", "Default");
     expect(onPatch).toHaveBeenLastCalledWith({ seriesConfig: [] });
   });
@@ -149,7 +162,7 @@ describe("category colors", () => {
     const count = () => document.querySelectorAll("fieldset").length;
     expect(count()).toBe(21);
     expect(swatchOf("N0")).toBeUndefined();
-    expect(swatchOf("N40")).toBe("rgb(64, 70, 202)");
+    expect(swatchOf("N40")).toBe("rgb(232, 119, 34)");
     fireEvent.click(screen.getByRole("button", { name: /More categories/ }));
     expect(count()).toBe(41);
   });
@@ -184,7 +197,7 @@ describe("series table", () => {
         ".chart-series-color .property-swatch",
       ),
     ].map((el) => el.style.background);
-    expect(colors).toEqual(["rgb(15, 181, 174)", "rgb(64, 70, 202)"]);
+    expect(colors).toEqual(["rgb(203, 51, 59)", "rgb(232, 119, 34)"]);
     expect(screen.queryByText(/Hidden series settings/)).toBeNull();
     fireEvent.click(
       document.querySelector(".chart-series-color button") as HTMLElement,

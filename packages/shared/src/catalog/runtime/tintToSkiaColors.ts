@@ -12,17 +12,10 @@
 // Tint 프리셋 정의 (preview-system.css 기준)
 // ============================================================================
 
-export type TintPreset =
-  | "red"
-  | "orange"
-  | "yellow"
-  | "green"
-  | "turquoise"
-  | "cyan"
-  | "blue"
-  | "indigo"
-  | "purple"
-  | "pink";
+import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
+import { hexToOklch } from "./oklchToHex";
+
+export type TintPreset = keyof typeof ADAPTIVE_ACCENT_V1;
 
 interface TintValue {
   /** oklch hue (0~360) */
@@ -32,7 +25,7 @@ interface TintValue {
 }
 
 /** oklch (C H) — preview-system.css 의 `--<tint>` 와 같은 값 (accent 축의 생성 입력). */
-export const TINT_PRESETS: Record<TintPreset, TintValue> = {
+const LEGACY_TINT_PRESETS: Readonly<Record<string, TintValue>> = {
   red: { h: 27.0726, c: 0.181447 },
   orange: { h: 54, c: 0.150492 },
   yellow: { h: 73.8032, c: 0.128516 },
@@ -44,6 +37,14 @@ export const TINT_PRESETS: Record<TintPreset, TintValue> = {
   purple: { h: 302, c: 0.223324 },
   pink: { h: 347.813, c: 0.177717 },
 };
+
+/** 기존 테마 입력은 보존하고, 새 프리셋만 공통 원색에서 C/H를 읽는다. */
+export const TINT_PRESETS = Object.fromEntries(
+  Object.entries(ADAPTIVE_ACCENT_V1).map(([key, hex]) => {
+    const value = LEGACY_TINT_PRESETS[key] ?? hexToOklch(hex)!;
+    return [key, { c: value.c, h: value.h }];
+  }),
+) as Record<TintPreset, TintValue>;
 
 /**
  * `accent-content` (바탕 위 글자 · 선 · 채움) 가 놓이는 바탕 — catalog rule 에서 유도한 집합 (ADR-290 §5).

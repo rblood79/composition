@@ -87,6 +87,7 @@ import {
   scaledLengthRef,
   staticOverlayToken,
   tokenToCSSVar,
+  CHART_CATEGORICAL_TOKENS,
   type StaticOverlayStep,
 } from "@composition/rendering";
 
@@ -14732,8 +14733,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   },
   // ADR-194 — 차트. D1 은 internal source(RAC 에 chart primitive 없음)라 role="img" 를
   //   binding.staticAttrs 가 부여하고, D3 는 여기 rule 이 정본이다. `chart` 채널의 시리즈
-  //   순서는 RSC categorical 팔레트 순서를 참조했다 — Spectrum design-data 에 chart 토큰이
-  //   0건이라(2026-08-27 실측) 어느 대안을 골랐어도 팔레트는 자체 정의였다.
+  //   색은 Theme Accent 공통 원색표에서 파생한다.
   Chart: {
     defaultVariant: "default",
     defaultSize: "M",
@@ -14775,24 +14775,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       borderWidth: "{border.width.thin}",
     },
     chart: {
-      // ADR-215 — 기본 팔레트 = Spectrum categorical 1~12 (chartPaletteMap.ts 리터럴, 테마 공용).
-      //   순서 = 인접 대비 최대 (teal · indigo · orange · pink · periwinkle · green · blue · purple …).
-      series: [
-        "{color.chart-categorical-1}",
-        "{color.chart-categorical-2}",
-        "{color.chart-categorical-3}",
-        "{color.chart-categorical-4}",
-        "{color.chart-categorical-5}",
-        "{color.chart-categorical-6}",
-        "{color.chart-categorical-7}",
-        "{color.chart-categorical-8}",
-        "{color.chart-categorical-9}",
-        "{color.chart-categorical-10}",
-        "{color.chart-categorical-11}",
-        "{color.chart-categorical-12}",
-      ],
+      // Theme accent 정본의 선언 순서. 프리셋을 추가하면 토큰과 슬롯도 함께 늘어난다.
+      series: CHART_CATEGORICAL_TOKENS.map((token) => `{color.${token}}`),
       // ADR-215 — 대안 팔레트. mono = accent 사다리 단 7 (ADR-302) + neutral 5 (단일 시리즈 ·
-      //   대시보드 단색 어법 — Pinterest `primary` / Apple tint 관행). 길이는 series 와 같다 (G3).
+      //   대시보드 단색 어법). categorical과 독립적으로 선택한 팔레트의 길이를 사용한다.
       palettes: {
         mono: [
           "{color.chart-accent-1}",

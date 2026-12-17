@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createThemeDefinition } from "../../theme/themesCollection";
-import { ADAPTIVE_ACCENT_V1 } from "../runtime/accentPresets";
+import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
 import { ADAPTIVE_DEFAULT_SEED } from "../runtime/adaptiveDefaultSeed.generated";
 import { DEFAULT_BASE_TYPOGRAPHY } from "../runtime/fontDefaults";
 import { buildThemeColors } from "../runtime/ladderGenerate";
