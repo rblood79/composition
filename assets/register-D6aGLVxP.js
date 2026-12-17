@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-BNrUk11D.js";

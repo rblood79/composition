@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-DSPMr5O3.js";
