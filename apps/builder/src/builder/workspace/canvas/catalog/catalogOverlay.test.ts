@@ -364,6 +364,49 @@ describe("Builder 전용 Page 기본 테두리", () => {
     node.dispose();
   });
 
+  it("화면 밖 grid 셀과 자식 가림을 건너뛰고 줌에 맞는 경계선과 그리기 순서를 보존한다", () => {
+    const input = inputs();
+    const base = input.session();
+    const { ck, canvas } = surface();
+    const edge = { x: 54, y: 25, width: 10, height: 5 };
+    const cells = [bounds.get("a")!, bounds.get("b")!, edge, bounds.get("c")!];
+    input.pageBorders = undefined;
+    input.zoom = () => 0.5;
+    input.viewport = () => ({ x: 30, y: 20, width: 20, height: 20 });
+    input.gridCells = (id) => (id === "a" ? cells : []);
+    input.childrenOf = vi.fn(() => ["b", "c"]);
+    input.parentOf = (id) => (id === "b" ? "a" : undefined);
+    input.session = () => ({ ...base, selection: [item("b")] });
+    const node = catalogOverlayNode(ck, input);
+    const drawn = () =>
+      vi.mocked(renderHoverHighlight).mock.calls.map((call) => call[2]);
+    node.renderSkia(canvas, viewport);
+    expect(drawn()).toEqual([bounds.get("b"), edge]);
+    expect(canvas.clipRect).toHaveBeenCalledTimes(1);
+    expect(canvas.clipRect).toHaveBeenCalledWith([30, 20, 10, 10], 0, true);
+
+    vi.clearAllMocks();
+    input.zoom = () => 2;
+    input.gesture = () => ({ gridGuides: cells });
+    node.renderSkia(canvas, viewport);
+    expect(drawn()).toEqual([bounds.get("b")]);
+    expect(canvas.clipRect).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+    input.gesture = () => ({ cells });
+    node.renderSkia(canvas, viewport);
+    expect(drawn()).toEqual([bounds.get("b")]);
+    expect(canvas.clipRect).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    input.viewport = () => ({ x: 200, y: 200, width: 10, height: 10 });
+    input.gesture = undefined;
+    node.renderSkia(canvas, viewport);
+    expect(drawn()).toEqual([]);
+    expect(input.childrenOf).not.toHaveBeenCalled();
+    node.dispose();
+  });
+
   it("테마·줌이 바뀌어도 Paint 1개를 재사용하고 Canvas 종료 때 해제한다", () => {
     const input = inputs();
     const { ck, canvas, paint, Paint } = surface();

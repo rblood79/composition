@@ -2741,8 +2741,14 @@ export class CatalogCompositionRoot {
   private readonly onDialogProjectionReady?: CatalogRootOptions["onDialogProjectionReady"];
   private readonly expandedDialogBodies = new Set<string>();
   private readonly dialogRows?: CatalogRowSource;
+  private suspension?: "ready" | "stale";
   private readonly dialogProjection = createDialogProjection(
     (ids) => {
+      // A late import must not write into another view's shared layout engine.
+      if (this.suspension) {
+        this.suspension = "stale";
+        return;
+      }
       this.refreshNodes(ids);
       this.onDialogProjectionReady?.(this);
     },
@@ -4365,6 +4371,24 @@ export class CatalogCompositionRoot {
       ...(titles ? this.deliver(titles.plan, titles.notices) : []),
     ];
   };
+  /** Retain at most the resolved, stable Components tree. Its engine is shared with Pages. */
+  suspendComponents(): boolean {
+    const reusable =
+      isComponentsView(this.definitionView) &&
+      !this.previews.size &&
+      !this.expandedDialogBodies.size &&
+      !this.hasPendingFill;
+    this.suspension = reusable ? "ready" : "stale";
+    return reusable;
+  }
+
+  resumeComponents(): boolean {
+    if (this.suspension !== "ready") return false;
+    this.restoreLayout();
+    this.suspension = undefined;
+    return true;
+  }
+
   /** Restore this root's engine inputs after an aborted environment/root replacement. */
   restoreLayout(): void {
     this.layout.reset();

@@ -2,6 +2,12 @@ import "fake-indexeddb/auto";
 import { ListLayout } from "react-aria-components/Virtualizer";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import {
+  __setChartFamilyLoaderForTest,
+  categoryFamilyForTest,
+} from "./chartFamilyRetry.fixture";
+import { pendingLibraryChartFamilies } from "../libraryChartFamilies";
+import { catalogComponentPageId } from "../componentsPage";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -30,6 +36,7 @@ import { newCatalogProjectDocument } from "../project";
 import { CatalogWorkspaceProvider } from "../react";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
+import { preloadChartFamilies } from "./support/chartFamilies";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 import { registerCommand } from "../../stores/commandRegistry";
 
@@ -41,6 +48,7 @@ import { registerCommand } from "../../stores/commandRegistry";
 const BODY = "project:node:home-body" as NodeId;
 
 async function open() {
+  await preloadChartFamilies();
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
       newCatalogProjectDocument({
@@ -159,6 +167,83 @@ describe("ADR-248 4e Navigator tabs", () => {
     expect(catalogNavigatorTabOf(graph, layout.id)).toBe("layouts");
     expect(catalogNavigatorTabOf(graph, undefined)).toBe(undefined);
   });
+
+  it("prepares chart chunks only on Components intent and enters Library in one root", async () => {
+    const { workspace, graph } = await open();
+    const loader = vi.fn(async () => categoryFamilyForTest());
+    const restore = __setChartFamilyLoaderForTest("category", loader);
+    const view = render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogNavigatorPanel />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    try {
+      const tab = screen.getByRole("tab", { name: "Components" });
+      const page = catalogComponentPageId(COMPONENTS_VIEW);
+      const roots = vi.fn();
+      const dispose = workspace.subscribeRoot(roots);
+      expect(loader).not.toHaveBeenCalled();
+      fireEvent.pointerEnter(tab, { pointerType: "mouse" });
+      fireEvent.pointerEnter(tab, { pointerType: "mouse" });
+      await vi.waitFor(() => expect(pendingLibraryChartFamilies()).toEqual([]));
+      expect(loader).toHaveBeenCalledTimes(1);
+      expect(workspace.session.getSnapshot().definitionView).toBeUndefined();
+      expect(graph.storedEntry(page)).toBeUndefined();
+      expect(roots).not.toHaveBeenCalled();
+      fireEvent.click(tab);
+      expect(graph.storedEntry(page)).toBeDefined();
+      expect(roots).toHaveBeenCalledTimes(1);
+      dispose();
+    } finally {
+      view.unmount();
+      workspace.dispose();
+      restore();
+    }
+  });
+
+  it.each([false, true])(
+    "coalesces an immediate click with chart loading, cancelled=%s",
+    async (cancel) => {
+      const { workspace } = await open();
+      let finish!: () => void;
+      const restore = __setChartFamilyLoaderForTest(
+        "category",
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve(categoryFamilyForTest());
+          }),
+      );
+      const view = render(
+        <I18nProvider initialLocale="en-US">
+          <CatalogWorkspaceProvider workspace={workspace}>
+            <CatalogNavigatorPanel />
+          </CatalogWorkspaceProvider>
+        </I18nProvider>,
+      );
+      const roots = vi.fn();
+      const dispose = workspace.subscribeRoot(roots);
+      try {
+        fireEvent.click(screen.getByRole("tab", { name: "Components" }));
+        expect(roots).not.toHaveBeenCalled();
+        if (cancel)
+          fireEvent.click(screen.getByRole("tab", { name: "Layouts" }));
+        await act(async () => {
+          finish();
+        });
+        expect(
+          workspace.session.getSnapshot().definitionView === COMPONENTS_VIEW,
+        ).toBe(!cancel);
+        expect(roots).toHaveBeenCalledTimes(1);
+      } finally {
+        dispose();
+        view.unmount();
+        workspace.dispose();
+        restore();
+      }
+    },
+  );
 
   it("the tabs follow the edit view and the Pages tab leaves it", async () => {
     const { workspace, layout, component } = await open();

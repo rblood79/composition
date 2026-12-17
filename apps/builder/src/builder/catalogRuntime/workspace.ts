@@ -5,13 +5,8 @@ import {
 import { CATALOG_ROW_ITEM_TYPES } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import { newCatalogEntryId } from "../../../../../packages/shared/src/catalog/document/entryId";
 import { docCounters } from "./docCounters";
-import {
-  CHART_FAMILY_OF,
-  chartFamilyAvailable,
-  getChartFamily,
-  loadChartFamily,
-  type ChartFamilyId,
-} from "@composition/rendering";
+import { loadChartFamily } from "@composition/rendering";
+import { pendingLibraryChartFamilies } from "./libraryChartFamilies";
 import { catalogAutoHtmlIds } from "./attributes";
 import { catalogGridAutoRows } from "./gridAutoRows";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
@@ -219,6 +214,7 @@ function libraryForksKey(graph: CatalogGraph): string {
  */
 export class CatalogWorkspace {
   readonly runtime: CatalogRuntime;
+  private cachedComponents?: CatalogCompositionRoot;
   private currentRoot: CatalogCompositionRoot;
   private readonly rootListeners = new Set<() => void>();
   /** ADR-307: fills the page shells of a staged root (absent = roots are built in full). */
@@ -381,41 +377,73 @@ export class CatalogWorkspace {
     this.colorMode = state.colorMode;
     return true;
   }
-  /** A changed theme consumes the step once, by building its new root with the new tokens. */
+  /** A theme change or a change of Library copy roots needs a new projection.
+   * Build it in the transaction instead of also resolving the outgoing tree. */
   private readonly consumeStep = (
     step: Parameters<CatalogStepConsumer>[0],
     consume: CatalogStepConsumer,
   ): ReturnType<CatalogStepConsumer> => {
-    if (!touchesTheme(step.result, this.projectId)) return consume(step);
-    const state = this.options.theme?.(this.runtime.graph);
-    if (!state || state.key === this.themeKey) return consume(step);
+    const checkTheme = touchesTheme(step.result, this.projectId);
+    const checkForks =
+      isComponentsView(this.definitionView) &&
+      step.result.forward.some(
+        (op) =>
+          (op.kind === "put" && op.entry.kind === "definitionOverride") ||
+          (op.kind === "remove" &&
+            op.id.startsWith("project:definitionOverride:")),
+      );
+    if (!checkTheme && !checkForks) return consume(step);
+    const graph = this.runtime.graph;
+    const state = checkTheme ? this.options.theme?.(graph) : undefined;
+    const theme = state && state.key !== this.themeKey ? state : undefined;
+    const forks = checkForks ? libraryForksKey(graph) : this.libraryForksKey;
+    const forksChanged = forks !== this.libraryForksKey;
+    if (!theme && !forksChanged) return consume(step);
+    const previousForks = this.libraryForksKey;
     const previousRoot = this.currentRoot;
     const previousTheme = this.themeState;
     const previousColorMode = this.colorMode;
     let engineChanged = false;
     step.onRollback(() => {
+      this.libraryForksKey = previousForks;
       this.currentRoot = previousRoot;
       this.themeState = previousTheme;
       this.themeKey = previousTheme?.key;
       this.colorMode = previousColorMode;
-      previousTheme?.install();
+      if (theme) previousTheme?.install();
       if (isComponentsView(this.definitionView))
         setCatalogComponentsView(this.runtime.graph, this.definitionView);
       if (engineChanged) previousRoot.restoreLayout();
     });
-    state.install();
-    this.colorMode = state.colorMode;
+    if (theme) {
+      theme.install();
+      this.colorMode = theme.colorMode;
+    }
     if (isComponentsView(this.definitionView))
-      setCatalogComponentsView(this.runtime.graph, this.definitionView);
+      setCatalogComponentsView(graph, this.definitionView);
     engineChanged = true;
-    const root = this.createThemedRoot(previousRoot);
-    this.currentRoot = root;
-    this.themeState = state;
-    this.themeKey = state.key;
+    if (forksChanged) {
+      this.options.engine.clear();
+      this.currentRoot = this.createRoot(previousRoot.breakpoint);
+      this.libraryForksKey = forks;
+    } else {
+      this.currentRoot = this.createThemedRoot(previousRoot);
+    }
+    if (theme) {
+      this.themeState = theme;
+      this.themeKey = theme.key;
+    }
     if (process.env.NODE_ENV === "development") docCounters.rootReplaced += 1;
     this.outsideChanges += 1;
     return () => {
       const errors: unknown[] = [];
+      if (forksChanged) {
+        try {
+          this.readModel.viewEntriesChanged();
+        } catch (error) {
+          errors.push(error);
+        }
+      }
       for (const listener of [...this.rootListeners])
         try {
           listener();
@@ -457,15 +485,24 @@ export class CatalogWorkspace {
   }
   /** A new root after a theme change; the open Components page reads its colors again. */
   private rebuildThemed(): void {
+    this.cachedComponents = undefined;
     if (isComponentsView(this.definitionView))
       setCatalogComponentsView(this.runtime.graph, this.definitionView);
     this.replaceRoot(this.currentRoot.breakpoint);
   }
   /** A new composition root over the same runtime (the layout engine starts empty). */
-  private replaceRoot(breakpoint: BreakpointName): void {
+  private replaceRoot(
+    breakpoint: BreakpointName,
+    cached?: CatalogCompositionRoot,
+  ): void {
     if (process.env.NODE_ENV === "development") docCounters.rootReplaced += 1;
-    this.options.engine.clear();
-    this.currentRoot = this.createRoot(breakpoint);
+    if (cached) this.releaseMeasureHolds();
+    if (cached?.resumeComponents()) {
+      this.currentRoot = cached;
+    } else {
+      this.options.engine.clear();
+      this.currentRoot = this.createRoot(breakpoint);
+    }
     this.session.setBreakpoint(breakpoint);
     this.session.reconcile();
     this.outsideChanges += 1;
@@ -476,6 +513,7 @@ export class CatalogWorkspace {
   }
   /** After a step: a changed theme builds a new root in its color mode with its token values. */
   private afterStep(result: CatalogTransactionResult | undefined): void {
+    this.cachedComponents = undefined;
     // (ADR-307: a step can leave new shells — a page added — and lets a failed root try again.
     // It can end the fill too: the last shell page removed.)
     this.fillScheduler?.restart();
@@ -580,7 +618,7 @@ export class CatalogWorkspace {
     // immediately editable and Library has a derived frame during the wait.
     const pending =
       !familiesWaited && !catalogComponentPageStored(graph, COMPONENTS_VIEW)
-        ? this.pendingChartFamilies()
+        ? pendingLibraryChartFamilies()
         : [];
     for (const page of COMPONENT_PAGE_VIEWS) {
       if (page === COMPONENTS_VIEW && pending.length) continue;
@@ -596,7 +634,21 @@ export class CatalogWorkspace {
     }
     setCatalogComponentsView(graph, view);
     this.readModel.viewEntriesChanged();
-    this.replaceRoot(this.currentRoot.breakpoint);
+    const cached = this.cachedComponents;
+    this.cachedComponents = undefined;
+    const breakpoint = this.currentRoot.breakpoint;
+    const viewport =
+      this.options.viewportOf?.(breakpoint) ?? this.options.viewport;
+    this.replaceRoot(
+      breakpoint,
+      cached &&
+        cached.metrics.revision === graph.revision &&
+        cached.breakpoint === breakpoint &&
+        cached.viewport.width === viewport.width &&
+        cached.viewport.height === viewport.height
+        ? cached
+        : undefined,
+    );
     if (!pending.length) return;
     void Promise.allSettled(pending.map((id) => loadChartFamily(id))).then(
       () => {
@@ -611,12 +663,6 @@ export class CatalogWorkspace {
         this.openComponentsView(this.definitionView, true);
         if (selected) this.selectLibraryOrigin(selected);
       },
-    );
-  }
-  /** ADR-306 — chart families this build has whose chunk is not loaded yet. */
-  private pendingChartFamilies(): ChartFamilyId[] {
-    return [...new Set(Object.values(CHART_FAMILY_OF))].filter(
-      (id) => chartFamilyAvailable(id) && !getChartFamily(id),
     );
   }
   /** A Components page node: its stored id when the project stores the page (ADR-282 Phase 3). */
@@ -704,6 +750,14 @@ export class CatalogWorkspace {
       this.openComponentsView(definitionId);
       return;
     }
+    if (isComponentsView(this.currentRoot.definitionView)) {
+      this.cachedComponents =
+        this.currentRoot.suspendComponents() &&
+        !this.resampleScheduled &&
+        catalogComponentPageStored(graph, COMPONENTS_VIEW)
+          ? this.currentRoot
+          : undefined;
+    }
     this.projectComponentsKey = undefined;
     setCatalogComponentsView(graph, undefined);
     this.replaceRoot(this.currentRoot.breakpoint);
@@ -715,6 +769,7 @@ export class CatalogWorkspace {
    */
   setBreakpoint(breakpoint: BreakpointName): void {
     if (breakpoint === this.currentRoot.breakpoint) return;
+    this.cachedComponents = undefined;
     this.replaceRoot(breakpoint);
   }
   /**
@@ -723,6 +778,7 @@ export class CatalogWorkspace {
    * `syncCustomFontsWithSkia` + relayout).
    */
   refreshFonts(): void {
+    this.cachedComponents = undefined;
     this.releaseMeasureHolds();
     this.textMetrics?.clear();
     this.replaceRoot(this.currentRoot.breakpoint);
@@ -732,6 +788,7 @@ export class CatalogWorkspace {
    * camera zoom is not an input (ADR-274). True = page frames moved (the Canvas places them).
    */
   setScreenWidth(width: number): boolean {
+    if (this.screenWidth !== width) this.cachedComponents = undefined;
     this.screenWidth = width;
     return this.currentRoot.setScreenWidth(width);
   }
@@ -743,6 +800,7 @@ export class CatalogWorkspace {
   setDevicePixelRatio(dpr: number): boolean {
     if (!(dpr > 0) || dpr === this.devicePixelRatio) return false;
     this.devicePixelRatio = dpr;
+    this.cachedComponents = undefined;
     this.replaceRoot(this.currentRoot.breakpoint);
     return true;
   }
@@ -778,6 +836,7 @@ export class CatalogWorkspace {
    * root re-resolves the bound page roots, then row listeners (the Canvas scene) follow.
    */
   refreshRows(dataCollectionIds?: readonly string[]): void {
+    this.cachedComponents = undefined;
     const errors = this.currentRoot.refreshRows(
       dataCollectionIds
         ? new Set(dataCollectionIds.map((id) => catalogCollectionId(id)))
@@ -793,6 +852,7 @@ export class CatalogWorkspace {
    * Canvas scene — the same outside-a-step delta) follow.
    */
   refreshState(names?: readonly string[]): void {
+    this.cachedComponents = undefined;
     const errors = this.currentRoot.refreshState(
       names ? new Set(names) : undefined,
     );
@@ -1446,6 +1506,7 @@ export class CatalogWorkspace {
   dispose(): void {
     this.releaseMeasureHolds();
     this.disposed = true;
+    this.cachedComponents = undefined;
     this.fillScheduler?.stop();
     this.fillFailureListeners.clear();
     this.fillListeners.clear();

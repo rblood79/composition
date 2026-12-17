@@ -1,8 +1,10 @@
-import { useMemo, useCallback, useState } from "react";
+import { useMemo, useCallback, useState, useRef, useEffect } from "react";
 import type { Key } from "react-stately";
 import { Box, FileText, LayoutTemplate, ListTree } from "lucide-react";
 import { TabPanel, Tabs } from "react-aria-components/Tabs";
 import "../NavigatorPanel.css";
+import { catalogComponentPageStored } from "../../../catalogRuntime/componentsPage";
+import { preloadLibraryChartFamilies } from "../../../catalogRuntime/libraryChartFamilies";
 import { useI18n } from "../../../../i18n";
 import { iconProps } from "../../../../utils/ui/uiConstants";
 import {
@@ -73,8 +75,21 @@ function NavigatorPanelContent() {
   const showingEmpty = emptyLayouts && emptyLayouts.view === definitionView;
   if (emptyLayouts && !showingEmpty) setEmptyLayouts(undefined);
   const tab = showingEmpty ? "layouts" : (viewTab ?? "pages");
+  const pendingOpen = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const cancelOpen = useCallback(() => {
+    clearTimeout(pendingOpen.current);
+    pendingOpen.current = undefined;
+  }, []);
+  useEffect(() => cancelOpen, [workspace, definitionView, cancelOpen]);
+  const prepareLibrary = useCallback(() => {
+    if (!catalogComponentPageStored(workspace.runtime.graph, COMPONENTS_VIEW))
+      return preloadLibraryChartFamilies();
+  }, [workspace]);
   const handleTabChange = useCallback(
     (key: Key) => {
+      cancelOpen();
       const next = String(key) as CatalogNavigatorTab;
       if (emptyLayouts) setEmptyLayouts(undefined);
       if (next === "pages") {
@@ -83,8 +98,25 @@ function NavigatorPanelContent() {
         if (pageId && !selection.length)
           selectCatalogViewBody(workspace, pageId);
       }
-      if (next === "components" && viewTab !== "components")
-        openCatalogDefinition(workspace, COMPONENTS_VIEW);
+      if (next === "components" && viewTab !== "components") {
+        const ready = prepareLibrary();
+        if (!ready) openCatalogDefinition(workspace, COMPONENTS_VIEW);
+        else {
+          // Give in-flight chunks one short interaction budget. On a slow connection
+          // the workspace still provides the editable Local frame while Library loads.
+          const open = () => {
+            if (pendingOpen.current !== timer) return;
+            cancelOpen();
+            if (
+              workspace.session.getSnapshot().definitionView === definitionView
+            )
+              openCatalogDefinition(workspace, COMPONENTS_VIEW);
+          };
+          const timer = setTimeout(open, 100);
+          pendingOpen.current = timer;
+          void ready.then(open);
+        }
+      }
       if (next === "layouts" && viewTab !== "layouts") {
         const { graph } = workspace.runtime;
         const { pageId } = workspace.session.getSnapshot();
@@ -95,7 +127,14 @@ function NavigatorPanelContent() {
         else setEmptyLayouts({ view: definitionView });
       }
     },
-    [definitionView, viewTab, workspace, emptyLayouts],
+    [
+      definitionView,
+      viewTab,
+      workspace,
+      emptyLayouts,
+      cancelOpen,
+      prepareLibrary,
+    ],
   );
   const tabs: PanelIconTab<CatalogNavigatorTab>[] = [
     { id: "pages", label: t("navigator.pages"), Icon: FileText },
@@ -103,6 +142,7 @@ function NavigatorPanelContent() {
       id: "components",
       label: t("navigator.components"),
       Icon: ACTION_ICONS.component,
+      onIntent: prepareLibrary,
     },
     { id: "layouts", label: t("navigator.layouts"), Icon: LayoutTemplate },
   ];
@@ -132,7 +172,11 @@ function NavigatorPanelContent() {
         selectedKey={tab}
         onSelectionChange={handleTabChange}
       >
-        <div className="panel-header panel-tabrow">
+        <div
+          className="panel-header panel-tabrow"
+          onPointerDownCapture={cancelOpen}
+          onKeyDownCapture={cancelOpen}
+        >
           {/* 선택된 탭만 라벨 — Design 탭과 같은 공통 줄 (2026-11-10) */}
           <PanelIconTabList tabs={tabs} aria-label={t("navigator.panelTabs")} />
         </div>

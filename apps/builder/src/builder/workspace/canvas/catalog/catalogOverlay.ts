@@ -371,6 +371,15 @@ export function catalogOverlayNode(
       // Queried within the painted area — the frame's viewport unless a caller narrows it.
       const occludersOf = (identity: string | undefined, area?: BoundingBox) =>
         identity ? inputs.occluders?.(identity, area ?? viewport) : undefined;
+      // Expand the viewport once, not each of the Library's hundreds of cells.
+      // Keep the same two screen pixels of stroke allowance as the page chrome.
+      let gridArea: BoundingBox | undefined;
+      const inGridViewport = (box: BoundingBox) =>
+        !viewport ||
+        chromeIntersects(
+          box,
+          (gridArea ??= expandChromeBox(viewport, 2 / zoom)),
+        );
       // A grid's cell lines sit under its elements (사용자 2026-10-16 「가이드 라인이 요소 위에」):
       // the pages above it and its children's visible boxes are cut out.
       const gridOccludersOf = (grid: string | undefined) => {
@@ -381,9 +390,21 @@ export function catalogOverlayNode(
         const rects = [...(pages ?? [])];
         for (const child of children) {
           const box = hits.get(child);
-          if (box) rects.push(box);
+          if (box && inGridViewport(box)) rects.push(box);
         }
         return rects;
+      };
+      const drawGridGuides = (
+        id: string | undefined,
+        cells: readonly BoundingBox[],
+      ) => {
+        if (!cells.length) return;
+        const visible = viewport ? cells.filter(inGridViewport) : cells;
+        if (!visible.length) return;
+        withOccluders(ck, canvas, gridOccludersOf(id), () => {
+          for (const cell of visible)
+            renderHoverHighlight(ck, canvas, cell, zoom);
+        });
       };
       const pages =
         !state.definitionView ||
@@ -561,15 +582,7 @@ export function catalogOverlayNode(
           if (parent) grids.add(parent);
         }
         if (hoverId) grids.add(hoverId);
-        for (const id of grids) {
-          const cells = inputs.gridCells(id);
-          // A non-grid record has none: no page occlusion lookup either (every frame).
-          if (cells.length)
-            withOccluders(ck, canvas, gridOccludersOf(id), () => {
-              for (const cell of cells)
-                renderHoverHighlight(ck, canvas, cell, zoom);
-            });
-        }
+        for (const id of grids) drawGridGuides(id, inputs.gridCells(id));
       }
       // ADR-310 Decision 3: a selected rows' template — every data row it draws, dashed, where
       // they show (content chrome: the visible part, cut under later pages).
@@ -607,21 +620,15 @@ export function catalogOverlayNode(
         if (gesture.marquee) renderLasso(ck, canvas, gesture.marquee, zoom);
         // A resized grid child: its grid's cells, as while selected (Figma).
         if (gesture.gridGuides?.length)
-          withOccluders(
-            ck,
-            canvas,
-            gridOccludersOf(
-              state.selection[0] &&
-                inputs.parentOf?.(state.selection[0].identity),
-            ),
-            () => {
-              for (const cell of gesture.gridGuides ?? [])
-                renderHoverHighlight(ck, canvas, cell, zoom);
-            },
+          drawGridGuides(
+            state.selection[0] &&
+              inputs.parentOf?.(state.selection[0].identity),
+            gesture.gridGuides,
           );
-        // A grid drop target (Figma): every cell outlined; an append fills its empty cell.
+        // Drop-target guides sit above the children, without grid occluders.
         for (const cell of gesture.cells ?? [])
-          renderHoverHighlight(ck, canvas, cell, zoom);
+          if (inGridViewport(cell))
+            renderHoverHighlight(ck, canvas, cell, zoom);
         if (gesture.cell) renderLasso(ck, canvas, gesture.cell, zoom);
         // The container the drop goes into (another one than the dragged's own): its frame, as
         // thick as the line (Figma).

@@ -30,6 +30,8 @@ export interface PanelIconTab<K extends Key> {
   hint?: string;
   /** 선택되지 않았을 때 dot 표시 (예: 수정된 값이 있는 그룹) */
   marked?: boolean;
+  /** Prepare lazy content without selecting the tab. */
+  onIntent?: () => void;
 }
 
 interface PanelIconTabListProps<K extends Key> {
@@ -43,12 +45,15 @@ export function PanelIconTabList<K extends Key>({
 }: PanelIconTabListProps<K>) {
   return (
     <TabList className="panel-tablist" aria-label={ariaLabel}>
-      {tabs.map(({ id, label, Icon, hint, marked }) => (
+      {tabs.map(({ id, label, Icon, hint, marked, onIntent }) => (
         <Tab
           key={id}
           id={id}
           className="panel-tab panel-icon-tab"
           aria-label={label}
+          onHoverStart={onIntent}
+          onFocus={onIntent}
+          onPressStart={onIntent}
         >
           {({ isSelected }) => (
             /* RAC `Tab` 은 `title` 을 받지 않으므로 안쪽 요소가 진다 */
