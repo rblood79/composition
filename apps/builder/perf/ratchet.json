@@ -1,7 +1,7 @@
 {
   "version": 1,
   "recorderSha256": "ad394f470bfd90181ad32fd1c83a36ecfa3f28d5d73aa60f8a643aeffbdd3ef9",
-  "generatedAt": "2026-12-15",
+  "generatedAt": "2026-12-17",
   "head": "9043978c89772a59a43145dd695d4bc9342b410b",
   "band": 1.05,
   "minSlack": 2,
@@ -27,12 +27,7 @@
       ]
     },
     "600": {
-      "classes": [
-        "select",
-        "edit",
-        "zoom",
-        "select-spread"
-      ],
+      "classes": ["select", "edit", "zoom", "select-spread"],
       "args": [
         "--lane",
         "frame",
@@ -44,12 +39,7 @@
       ]
     },
     "60:app-pages": {
-      "classes": [
-        "zoom",
-        "edit",
-        "pan",
-        "page-switch"
-      ],
+      "classes": ["zoom", "edit", "pan", "page-switch"],
       "args": [
         "--lane",
         "frame",
@@ -63,10 +53,7 @@
       ]
     },
     "60:app-pages@dpr2": {
-      "classes": [
-        "pan",
-        "zoom"
-      ],
+      "classes": ["pan", "zoom"],
       "args": [
         "--lane",
         "frame",
@@ -82,13 +69,7 @@
       ]
     },
     "60:app-pages-images": {
-      "classes": [
-        "load-edit",
-        "load-same-frame",
-        "load-zoom",
-        "zoom",
-        "edit"
-      ],
+      "classes": ["load-edit", "load-same-frame", "load-zoom", "zoom", "edit"],
       "args": [
         "--lane",
         "frame",
@@ -103,9 +84,7 @@
       ]
     },
     "60:app-pages-images-asset": {
-      "classes": [
-        "load-edit"
-      ],
+      "classes": ["load-edit"],
       "args": [
         "--lane",
         "frame",
@@ -120,10 +99,7 @@
       ]
     },
     "60:app-pages@zoom0.1": {
-      "classes": [
-        "zoom",
-        "zoom-ladder"
-      ],
+      "classes": ["zoom", "zoom-ladder"],
       "args": [
         "--lane",
         "frame",
@@ -139,9 +115,7 @@
       ]
     },
     "60:app-pages@zoom0.25": {
-      "classes": [
-        "zoom"
-      ],
+      "classes": ["zoom"],
       "args": [
         "--lane",
         "frame",
@@ -157,12 +131,7 @@
       ]
     },
     "60:many-pages100@zoom0.1": {
-      "classes": [
-        "zoom",
-        "pan",
-        "page-jump",
-        "edit"
-      ],
+      "classes": ["zoom", "pan", "page-jump", "edit"],
       "args": [
         "--lane",
         "frame",
@@ -180,10 +149,7 @@
       ]
     },
     "60:sticky-lists": {
-      "classes": [
-        "edit",
-        "select"
-      ],
+      "classes": ["edit", "select"],
       "args": [
         "--lane",
         "frame",
@@ -197,9 +163,7 @@
       ]
     },
     "600:nested-flex": {
-      "classes": [
-        "edit"
-      ],
+      "classes": ["edit"],
       "args": [
         "--lane",
         "frame",
@@ -213,9 +177,7 @@
       ]
     },
     "600:scroll-boxes": {
-      "classes": [
-        "scroll"
-      ],
+      "classes": ["scroll"],
       "args": [
         "--lane",
         "frame",
@@ -229,9 +191,7 @@
       ]
     },
     "600@zoom1": {
-      "classes": [
-        "theme-switch"
-      ],
+      "classes": ["theme-switch"],
       "args": [
         "--lane",
         "frame",
@@ -247,10 +207,7 @@
       ]
     },
     "60:many-pages22": {
-      "classes": [
-        "select",
-        "multi-select-edit"
-      ],
+      "classes": ["select", "multi-select-edit"],
       "args": [
         "--lane",
         "frame",
@@ -266,12 +223,7 @@
       ]
     },
     "60:many-pages66": {
-      "classes": [
-        "page-jump",
-        "page-jump-zoom",
-        "drag",
-        "edit"
-      ],
+      "classes": ["page-jump", "page-jump-zoom", "drag", "edit"],
       "args": [
         "--lane",
         "frame",
@@ -489,7 +441,7 @@
           "v8.fn.src/builder/catalogRuntime/readModel.ts#read": 2610,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#rowsCompute": 1020,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#rowsKey": 1020,
-          "v8.fn.src/builder/catalogRuntime/session.ts#getSnapshot": 1939,
+          "v8.fn.src/builder/catalogRuntime/session.ts#getSnapshot": 1914,
           "v8.fn.src/builder/catalogRuntime/workspace.ts#get root": 2424,
           "v8.fn.src/builder/catalogRuntime/workspace.ts#isElementRecord": 1320,
           "v8.fn.src/catalog/commands/structure.ts#(anonymous)": 1800,
@@ -1902,7 +1854,7 @@
           "v8.fn.src/catalog/document/library.ts#get": 237,
           "v8.fn.src/catalog/resolution/resolver.ts#lookupDefinition": 256,
           "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 948,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 2054,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 1896,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#get": 1120,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 7654,
           "v8.fn.src/catalog/runtime/containerLayer.ts#(anonymous)": 1326,
@@ -7542,7 +7494,7 @@
           "v8.fn.src/builder/catalogRuntime/readModel.ts#read": 2370,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#rowsCompute": 780,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#rowsKey": 780,
-          "v8.fn.src/builder/catalogRuntime/session.ts#getSnapshot": 1991,
+          "v8.fn.src/builder/catalogRuntime/session.ts#getSnapshot": 1966,
           "v8.fn.src/builder/catalogRuntime/workspace.ts#get root": 2297,
           "v8.fn.src/builder/catalogRuntime/workspace.ts#isElementRecord": 1060,
           "v8.fn.src/catalog/commands/structure.ts#(anonymous)": 1800,
@@ -11097,7 +11049,7 @@
           "v8.fn.src/catalog/document/graph.ts#get library": 2152,
           "v8.fn.src/catalog/document/library.ts#get": 1551,
           "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 12612,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 26974,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 25224,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 8434,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 31292,
           "v8.fn.src/catalog/runtime/controller.ts#current": 8857,
@@ -13091,7 +13043,7 @@
           "v8.fn.src/catalog/document/graph.ts#get library": 2154,
           "v8.fn.src/catalog/document/library.ts#get": 1553,
           "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 12600,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 26948,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 25200,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 7884,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 31280,
           "v8.fn.src/catalog/runtime/controller.ts#current": 8557,
@@ -16617,7 +16569,7 @@
           "v8.fn.src/catalog/document/graph.ts#getDefinition": 141,
           "v8.fn.src/catalog/document/library.ts#get": 858,
           "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 8460,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 18090,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 16920,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 4374,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 20334,
           "v8.fn.src/catalog/runtime/controller.ts#current": 5394,
@@ -18474,7 +18426,7 @@
           "v8.fn.src/catalog/document/library.ts#get": 2580,
           "v8.fn.src/catalog/resolution/resolver.ts#lookupDefinition": 7351,
           "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 16632,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 35554,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 33264,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#get": 14473,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 10191,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 68338,
@@ -24226,11 +24178,7 @@
         "to": "ad394f470bfd90181ad32fd1c83a36ecfa3f28d5d73aa60f8a643aeffbdd3ef9"
       },
       "risenA": [
-        [
-          "seeds.60.select.A.domMutations.attributes",
-          196,
-          464
-        ],
+        ["seeds.60.select.A.domMutations.attributes", 196, 464],
         [
           "seeds.60.select.A.v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)",
           2028,
@@ -24266,11 +24214,7 @@
           3428,
           3494
         ],
-        [
-          "seeds.60.edit.A.doc.libraryVisualCalls",
-          76,
-          92
-        ],
+        ["seeds.60.edit.A.doc.libraryVisualCalls", 76, 92],
         [
           "seeds.60.edit.A.v8.fn.src/catalog/document/graph.ts#get library",
           1201,
@@ -24356,26 +24300,14 @@
           513,
           516
         ],
-        [
-          "seeds.60.panel-toggle.A.v8.app",
-          36959,
-          36986
-        ],
+        ["seeds.60.panel-toggle.A.v8.app", 36959, 36986],
         [
           "seeds.60.panel-toggle.A.v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#(anonymous)",
           1150,
           1170
         ],
-        [
-          "seeds.60.drag.A.doc.libraryVisualCalls",
-          3,
-          4
-        ],
-        [
-          "seeds.60.select-spread.A.domMutations.attributes",
-          136,
-          1424
-        ],
+        ["seeds.60.drag.A.doc.libraryVisualCalls", 3, 4],
+        ["seeds.60.select-spread.A.domMutations.attributes", 136, 1424],
         [
           "seeds.60.select-spread.A.v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)",
           2028,
@@ -24411,41 +24343,13 @@
           3495,
           3585
         ],
-        [
-          "seeds.600.select.A.domMutations.attributes",
-          196,
-          468
-        ],
-        [
-          "seeds.600.edit.A.doc.libraryVisualCalls",
-          76,
-          92
-        ],
-        [
-          "seeds.600.select-spread.A.domMutations.attributes",
-          136,
-          1366
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.caches.contentSurface.misses",
-          49,
-          50
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.caches.nodePicture.hits",
-          7715,
-          8371
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.domMutations.attributes",
-          2512,
-          2541
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.domMutations.characterData",
-          0,
-          1
-        ],
+        ["seeds.600.select.A.domMutations.attributes", 196, 468],
+        ["seeds.600.edit.A.doc.libraryVisualCalls", 76, 92],
+        ["seeds.600.select-spread.A.domMutations.attributes", 136, 1366],
+        ["seeds.60:app-pages.zoom.A.caches.contentSurface.misses", 49, 50],
+        ["seeds.60:app-pages.zoom.A.caches.nodePicture.hits", 7715, 8371],
+        ["seeds.60:app-pages.zoom.A.domMutations.attributes", 2512, 2541],
+        ["seeds.60:app-pages.zoom.A.domMutations.characterData", 0, 1],
         [
           "seeds.60:app-pages.zoom.A.perfLabels.render.skia.flush.content",
           49,
@@ -24456,86 +24360,22 @@
           49,
           50
         ],
-        [
-          "seeds.60:app-pages.zoom.A.render.contentFullRenders",
-          49,
-          50
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.contentTouchedElements",
-          7715,
-          8371
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.execCalls",
-          49,
-          50
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.execPictureJumped",
-          8720,
-          9466
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.execSkipped",
-          4056,
-          4132
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.execVisited",
-          32134,
-          34553
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.propertyNodeReads",
-          64,
-          67
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.spatialCellsVisited",
-          5004,
-          5398
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.spatialItemsVisited",
-          40838,
-          44152
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.spatialQueries",
-          49,
-          50
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.spatialResults",
-          9657,
-          10470
-        ],
-        [
-          "seeds.60:app-pages.zoom.A.render.viewportSequences",
-          49,
-          50
-        ],
-        [
-          "seeds.60:app-pages.edit.A.render.spatialUpsertCells",
-          24712,
-          24716
-        ],
-        [
-          "seeds.60:app-pages.pan.A.domMutations.attributes",
-          1076,
-          1078
-        ],
-        [
-          "seeds.60:app-pages@dpr2.pan.A.domMutations.attributes",
-          1424,
-          1435
-        ],
-        [
-          "seeds.60:app-pages@dpr2.pan.A.domMutations.characterData",
-          0,
-          1
-        ],
+        ["seeds.60:app-pages.zoom.A.render.contentFullRenders", 49, 50],
+        ["seeds.60:app-pages.zoom.A.render.contentTouchedElements", 7715, 8371],
+        ["seeds.60:app-pages.zoom.A.render.execCalls", 49, 50],
+        ["seeds.60:app-pages.zoom.A.render.execPictureJumped", 8720, 9466],
+        ["seeds.60:app-pages.zoom.A.render.execSkipped", 4056, 4132],
+        ["seeds.60:app-pages.zoom.A.render.execVisited", 32134, 34553],
+        ["seeds.60:app-pages.zoom.A.render.propertyNodeReads", 64, 67],
+        ["seeds.60:app-pages.zoom.A.render.spatialCellsVisited", 5004, 5398],
+        ["seeds.60:app-pages.zoom.A.render.spatialItemsVisited", 40838, 44152],
+        ["seeds.60:app-pages.zoom.A.render.spatialQueries", 49, 50],
+        ["seeds.60:app-pages.zoom.A.render.spatialResults", 9657, 10470],
+        ["seeds.60:app-pages.zoom.A.render.viewportSequences", 49, 50],
+        ["seeds.60:app-pages.edit.A.render.spatialUpsertCells", 24712, 24716],
+        ["seeds.60:app-pages.pan.A.domMutations.attributes", 1076, 1078],
+        ["seeds.60:app-pages@dpr2.pan.A.domMutations.attributes", 1424, 1435],
+        ["seeds.60:app-pages@dpr2.pan.A.domMutations.characterData", 0, 1],
         [
           "seeds.60:app-pages@dpr2.zoom.A.caches.contentSurface.missReasons.coverage-refresh",
           51,
@@ -24546,16 +24386,8 @@
           71,
           106
         ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.caches.nodePicture.hits",
-          8746,
-          15019
-        ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.domMutations.attributes",
-          2525,
-          2645
-        ],
+        ["seeds.60:app-pages@dpr2.zoom.A.caches.nodePicture.hits", 8746, 15019],
+        ["seeds.60:app-pages@dpr2.zoom.A.domMutations.attributes", 2525, 2645],
         [
           "seeds.60:app-pages@dpr2.zoom.A.perfLabels.render.skia.flush.content",
           71,
@@ -24576,11 +24408,7 @@
           71,
           106
         ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.contentFullRenders",
-          71,
-          106
-        ],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.contentFullRenders", 71, 106],
         [
           "seeds.60:app-pages@dpr2.zoom.A.render.contentRedrawsOutOfPad",
           51,
@@ -24591,36 +24419,16 @@
           8746,
           15019
         ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.contentTouchedMax",
-          455,
-          523
-        ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.execCalls",
-          71,
-          106
-        ],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.contentTouchedMax", 455, 523],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.execCalls", 71, 106],
         [
           "seeds.60:app-pages@dpr2.zoom.A.render.execPictureJumped",
           10081,
           17065
         ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.execSkipped",
-          5912,
-          8768
-        ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.execVisited",
-          38492,
-          63994
-        ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.propertyNodeReads",
-          84,
-          140
-        ],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.execSkipped", 5912, 8768],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.execVisited", 38492, 63994],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.propertyNodeReads", 84, 140],
         [
           "seeds.60:app-pages@dpr2.zoom.A.render.spatialCellsVisited",
           6007,
@@ -24631,21 +24439,9 @@
           47465,
           79114
         ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.spatialQueries",
-          71,
-          106
-        ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.spatialResults",
-          11044,
-          18850
-        ],
-        [
-          "seeds.60:app-pages@dpr2.zoom.A.render.viewportSequences",
-          71,
-          106
-        ],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.spatialQueries", 71, 106],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.spatialResults", 11044, 18850],
+        ["seeds.60:app-pages@dpr2.zoom.A.render.viewportSequences", 71, 106],
         [
           "seeds.60:app-pages-images.load-edit.A.render.spatialUpsertCells",
           38971,
@@ -24776,11 +24572,7 @@
           7724,
           8318
         ],
-        [
-          "seeds.60:app-pages-images.zoom.A.render.execVisited",
-          29181,
-          30775
-        ],
+        ["seeds.60:app-pages-images.zoom.A.render.execVisited", 29181, 30775],
         [
           "seeds.60:app-pages-images.zoom.A.render.spanCursorSteps",
           355089,
@@ -24796,11 +24588,7 @@
           37393,
           40164
         ],
-        [
-          "seeds.60:app-pages-images.zoom.A.render.spatialResults",
-          8644,
-          9299
-        ],
+        ["seeds.60:app-pages-images.zoom.A.render.spatialResults", 8644, 9299],
         [
           "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#getCacheMetrics",
           7111,
@@ -24991,11 +24779,7 @@
           2626,
           2639
         ],
-        [
-          "seeds.60:app-pages@zoom0.1.zoom.A.domMutations.characterData",
-          0,
-          1
-        ],
+        ["seeds.60:app-pages@zoom0.1.zoom.A.domMutations.characterData", 0, 1],
         [
           "seeds.60:app-pages@zoom0.1.zoom-ladder.A.domMutations.attributes",
           398,
@@ -25016,11 +24800,7 @@
           2574,
           2603
         ],
-        [
-          "seeds.60:app-pages@zoom0.25.zoom.A.domMutations.characterData",
-          0,
-          1
-        ],
+        ["seeds.60:app-pages@zoom0.25.zoom.A.domMutations.characterData", 0, 1],
         [
           "seeds.60:app-pages@zoom0.25.zoom.A.render.contentTouchedElements",
           8311,
@@ -25031,16 +24811,8 @@
           10129,
           11648
         ],
-        [
-          "seeds.60:app-pages@zoom0.25.zoom.A.render.execVisited",
-          34540,
-          39539
-        ],
-        [
-          "seeds.60:app-pages@zoom0.25.zoom.A.render.propertyNodeReads",
-          58,
-          59
-        ],
+        ["seeds.60:app-pages@zoom0.25.zoom.A.render.execVisited", 34540, 39539],
+        ["seeds.60:app-pages@zoom0.25.zoom.A.render.propertyNodeReads", 58, 59],
         [
           "seeds.60:app-pages@zoom0.25.zoom.A.render.spatialCellsVisited",
           5139,
@@ -25146,31 +24918,11 @@
           24712,
           24716
         ],
-        [
-          "seeds.60:sticky-lists.edit.A.doc.layoutQueryHandles",
-          5295,
-          5475
-        ],
-        [
-          "seeds.60:sticky-lists.edit.A.doc.libraryVisualCalls",
-          1530,
-          1635
-        ],
-        [
-          "seeds.60:sticky-lists.edit.A.doc.rootLayoutInputVisits",
-          375,
-          465
-        ],
-        [
-          "seeds.60:sticky-lists.select.A.domMutations.attributes",
-          430,
-          1663
-        ],
-        [
-          "seeds.600:scroll-boxes.scroll.A.domMutations.attributes",
-          70,
-          129
-        ]
+        ["seeds.60:sticky-lists.edit.A.doc.layoutQueryHandles", 5295, 5475],
+        ["seeds.60:sticky-lists.edit.A.doc.libraryVisualCalls", 1530, 1635],
+        ["seeds.60:sticky-lists.edit.A.doc.rootLayoutInputVisits", 375, 465],
+        ["seeds.60:sticky-lists.select.A.domMutations.attributes", 430, 1663],
+        ["seeds.600:scroll-boxes.scroll.A.domMutations.attributes", 70, 129]
       ]
     },
     {
@@ -25195,21 +24947,9 @@
           2970,
           3045
         ],
-        [
-          "seeds.60:app-pages.pan.A.render.panDeviceLe32",
-          179,
-          180
-        ],
-        [
-          "seeds.60:app-pages.pan.A.render.panFrames",
-          179,
-          180
-        ],
-        [
-          "seeds.60:app-pages@dpr2.pan.A.caches.contentSurface.hits",
-          170,
-          175
-        ],
+        ["seeds.60:app-pages.pan.A.render.panDeviceLe32", 179, 180],
+        ["seeds.60:app-pages.pan.A.render.panFrames", 179, 180],
+        ["seeds.60:app-pages@dpr2.pan.A.caches.contentSurface.hits", 170, 175],
         [
           "seeds.60:app-pages@dpr2.pan.A.perfLabels.render.skia.flush.main",
           179,
@@ -25220,16 +24960,8 @@
           179,
           180
         ],
-        [
-          "seeds.60:app-pages@dpr2.pan.A.render.panDeviceLe64",
-          179,
-          180
-        ],
-        [
-          "seeds.60:app-pages@dpr2.pan.A.render.panFrames",
-          179,
-          180
-        ],
+        ["seeds.60:app-pages@dpr2.pan.A.render.panDeviceLe64", 179, 180],
+        ["seeds.60:app-pages@dpr2.pan.A.render.panFrames", 179, 180],
         [
           "seeds.60:app-pages-images.load-zoom.A.perfLabels.render.skia.flush.main",
           151,
@@ -25250,16 +24982,8 @@
           152,
           153
         ],
-        [
-          "seeds.60:many-pages100@zoom0.1.pan.A.render.panDeviceLe32",
-          179,
-          180
-        ],
-        [
-          "seeds.60:many-pages100@zoom0.1.pan.A.render.panFrames",
-          179,
-          180
-        ]
+        ["seeds.60:many-pages100@zoom0.1.pan.A.render.panDeviceLe32", 179, 180],
+        ["seeds.60:many-pages100@zoom0.1.pan.A.render.panFrames", 179, 180]
       ]
     }
   ]

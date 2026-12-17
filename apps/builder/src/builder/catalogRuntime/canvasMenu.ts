@@ -71,6 +71,11 @@ export interface CatalogMenuHost {
   readonly graph: CatalogReader;
   readonly records: ReadonlyMap<string, CatalogConsumerNode>;
   selection(): readonly CatalogSelectionItem[];
+  /** Read selection and active definition atomically for one menu build. */
+  context?(): {
+    selection: readonly CatalogSelectionItem[];
+    definitionView?: CatalogDefinitionViewId;
+  };
   execute(command: CatalogCommand): void;
   newId: NewId;
   /** The in-app clipboard of this project (copied subtrees). */
@@ -295,7 +300,8 @@ export function catalogCanvasMenuItems(
     return dropEmptySeparators(items);
   }
 
-  const selection = host.selection();
+  const context = host.context?.();
+  const selection = context?.selection ?? host.selection();
   // Deletion takes every selected target: a node inside an instance is a `descendant` target that
   // `removeTargets` turns off in its owner (the Layers panel's delete does the same — ADR-256 후속 17).
   const removable = selection.filter(
@@ -659,7 +665,7 @@ export function catalogCanvasMenuItems(
   // Properties Component section's commands over one selected element; detach takes the first
   // instance of a multi-selection, as the old menu did.
   const component: ContextMenuItem[] = [];
-  const view = host.definitionView?.();
+  const view = context ? context.definitionView : host.definitionView?.();
   const states = ids.map((id) => catalogComponentState(host.graph, id, view));
   const single = ids.length === 1 ? states[0] : undefined;
   const origin = single?.instanceOf;

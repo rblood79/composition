@@ -709,6 +709,42 @@ export async function openDesignTab(page, tab) {
 }
 
 // 결정적 시드: 현재 페이지에 Text/frame 을 격자로 추가 + 페이지 셸 pageCount 장 (기본 2).
+/** Browser-serialized input snapshot: include off-page expanded library content. */
+export function readFixtureWorkload() {
+  const state = window.__composition_STORE__.getState();
+  const records = [
+    ...window.__COMPOSITION_CATALOG__.workspace.root.domInputs.values(),
+  ];
+  const index = new Map(records.map((record, i) => [record.id, i]));
+  return {
+    elements: state.elements
+      .filter((element) => element.page_id === state.currentPageId)
+      .map(({ id, type, parent_id, props }) => ({
+        id,
+        type,
+        parent_id,
+        props,
+      })),
+    resolved: records.map((record) => ({
+      definitionId: record.definitionId,
+      ruleId: record.ruleId,
+      parent: index.get(record.parentId) ?? null,
+      children: record.children.map((id) => index.get(id)),
+      props: record.props,
+      visual: record.visual,
+      layout: record.layout,
+      sizing: record.sizing,
+      slot: record.slot,
+      hidden: record.hidden,
+      displayState: record.displayState,
+      derivedProps: record.derivedProps,
+      textRuns: record.textRuns,
+      fills: record.fills,
+      fillSizing: record.fillSizing,
+    })),
+  };
+}
+
 // 5k fixture는 단일 addElement 반복의 전체 문서 persist O(n²) 비용을 피하려고
 // production addComplexElement action으로 한 번에 merge/store/reindex/persist한다.
 export async function seedDocument(
@@ -4222,17 +4258,7 @@ async function main() {
       environment.inputClock = options.fixedInputs
         ? "two-observer-RAFs; fixed 60 inputs per nominal second; actual duration recorded"
         : "legacy-duration";
-      const fixture = await page.evaluate(() => {
-        const s = window.__composition_STORE__.getState();
-        return s.elements
-          .filter((e) => e.page_id === s.currentPageId)
-          .map((e) => ({
-            id: e.id,
-            type: e.type,
-            parent_id: e.parent_id,
-            props: e.props,
-          }));
-      });
+      const fixture = await page.evaluate(readFixtureWorkload);
       const results = await runFrameLane(page, cdp, seed, options);
       if (distBuild) {
         environment.build = "production-harness";
@@ -4245,12 +4271,14 @@ async function main() {
         environment,
         fixture: {
           kind: "current-page-element-projection",
-          count: fixture.length,
+          count: fixture.elements.length,
           sha256: createHash("sha256")
-            .update(JSON.stringify(fixture))
+            .update(JSON.stringify(fixture.elements))
             .digest("hex"),
-          resolvedRenderNodeCount:
-            environment.captureGauges?.resolvedInputNodeCount ?? null,
+          resolvedRenderNodeCount: fixture.resolved.length,
+          resolvedTreeSha256: createHash("sha256")
+            .update(JSON.stringify(fixture.resolved))
+            .digest("hex"),
           renderBoundsCount:
             environment.captureGauges?.renderBoundsCount ?? null,
         },

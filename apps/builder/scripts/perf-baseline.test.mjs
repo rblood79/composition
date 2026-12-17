@@ -11,11 +11,66 @@ import {
   measurementSource,
   parseArgs,
   RECORDER_SCRIPT,
+  readFixtureWorkload,
   summarizeCoverage,
   summarizeRecording,
   summarizeTaskMetrics,
   waitForCameraSettle,
 } from "./perf-baseline.mjs";
+
+test("fixture workload는 현재 페이지 밖 원본 확장도 기록하고 임의 record ID는 정규화한다", () => {
+  const capture = (prefix, extra = false) => {
+    const records = [
+      {
+        id: `${prefix}-root`,
+        definitionId: "Toolbar",
+        parentId: "",
+        children: [`${prefix}-child`],
+        props: {},
+      },
+      {
+        id: `${prefix}-child`,
+        definitionId: "ActionButton",
+        parentId: `${prefix}-root`,
+        children: [],
+        props: { label: "Action 1" },
+      },
+    ];
+    if (extra) {
+      records[0].children.push(`${prefix}-extra`);
+      records.push({
+        id: `${prefix}-extra`,
+        definitionId: "ActionButton",
+        parentId: `${prefix}-root`,
+        children: [],
+        props: { label: "Action 2" },
+      });
+    }
+    return JSON.parse(
+      JSON.stringify(
+        runInNewContext(`(${readFixtureWorkload.toString()})()`, {
+          window: {
+            __composition_STORE__: {
+              getState: () => ({ currentPageId: "home", elements: [] }),
+            },
+            __COMPOSITION_CATALOG__: {
+              workspace: {
+                root: {
+                  domInputs: new Map(
+                    records.map((record) => [record.id, record]),
+                  ),
+                },
+              },
+            },
+          },
+        }),
+      ),
+    );
+  };
+  assert.deepEqual(capture("a"), capture("b"));
+  assert.deepEqual(capture("a").elements, capture("a", true).elements);
+  assert.notDeepEqual(capture("a").resolved, capture("a", true).resolved);
+});
 
 test("catalog 실제 viewport session 종료 뒤2RAF까지 기록하고 inactive mirror는 읽지 않는다", async () => {
   const frames = [],

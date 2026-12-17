@@ -72,7 +72,7 @@ export async function seedAppPages(options) {
     const later = [];
     const visit = (spec, parent, isRoot) => {
       if (spec.p) {
-        later.push({ parent, type: spec.p, props: spec.props });
+        later.push({ parent: NODE + parent, type: spec.p, props: spec.props });
         return null;
       }
       const id = `perf-app-${seq++}`;
@@ -99,11 +99,64 @@ export async function seedAppPages(options) {
     store.getState().insertTree(parentId, flat);
     nodes += flat.length;
     for (const { parent, type, props } of later) {
+      if (type === "Toolbar") {
+        // Keep the measured three-button Actions slot independent of Library examples.
+        // Seed it in one transaction: transient default buttons would alter spatial-index
+        // insertion history even if a later delete restores the final record count.
+        const entries = [
+          [type, props],
+          ["ActionButton", { label: "Action 1" }],
+          ["ActionButton", { label: "Action 2" }],
+          ["Separator", { orientation: "vertical" }],
+          ["ActionButton", { label: "Action 3" }],
+        ].map(([entryType, initialProps]) => {
+          const item = h.palette.catalogPaletteItemDefinition(
+            g().library,
+            entryType,
+            initialProps,
+          );
+          return {
+            kind: "node",
+            id: ws.newId("node"),
+            definitionId: item.definitionId,
+            children: [],
+            props: h.palette.catalogCreationProps(
+              g(),
+              item.definitionId,
+              entryType,
+              item.initialProps,
+            ),
+            ...h.palette.catalogCreationStyle(initialProps),
+            descendantOverrides: [],
+          };
+        });
+        const root = entries[0];
+        const templateRootId = g().library.definitions.get(
+          root.definitionId,
+        )?.templateRootId;
+        if (!templateRootId)
+          throw new Error("app-pages: Toolbar origin root missing");
+        root.descendantOverrides.push({
+          kind: "fillSlot",
+          address: { instances: [root.id], templatePath: [templateRootId] },
+          childIds: entries.slice(1).map((entry) => entry.id),
+        });
+        ws.execute(
+          h.commands.insertNodes({
+            parent: { kind: "node", id: parent },
+            entries,
+            rootIds: [root.id],
+            newId: ws.newId,
+          }),
+        );
+        nodes += entries.length;
+        continue;
+      }
       const plan = h.palette.catalogPaletteInsertPlan(
         {
           graph: g(),
           records: ws.root.domInputs,
-          selection: () => [{ target: { kind: "node", id: NODE + parent } }],
+          selection: () => [{ target: { kind: "node", id: parent } }],
           itemOfRecord: (i) => ws.itemOfRecord(i),
           pageContent: () => undefined,
           newId: ws.newId,
@@ -659,7 +712,15 @@ export async function seedAppPages(options) {
         ].map((t) =>
           col({ gap: 8, padding: 16, backgroundColor: "#ffffff" }, {}, [
             T(t, 16),
-            row({ gap: 16 }, {}, [P(t), P(t)]),
+            // Baseline 9043978c's Card row was 345px. Preserve the placement area
+            // while letting the current Card keep its natural height/padding: otherwise
+            // a style correction shifts later pages across the warmup query boundary.
+            row(
+              { gap: 16 },
+              t === "Card" ? { minHeight: 345 } : {},
+              [P(t), P(t)],
+              t === "Card" ? { alignItems: "flex-start" } : {},
+            ),
           ]),
         ),
       ),

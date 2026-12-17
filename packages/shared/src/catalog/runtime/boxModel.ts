@@ -327,17 +327,23 @@ export function catalogBoxModel(
   //  `catalogTimelineItemDerived`'s pads.)
   // (An authored padding on that edge — its side, its axis or the shorthand — wins over them as in
   //  the DOM, where the inline authored style comes after the derived one: 판독 F6.)
-  const derivedPad = (edge: "Top" | "Right" | "Bottom" | "Left") =>
-    [
+  // Shared card padding belongs to the node, not to each edge.
+  const cardPaddingValue = node.derivedProps?._cardPadding;
+  const cardPadding =
+    cardPaddingValue === undefined ? undefined : length(cardPaddingValue);
+  const derivedPad = (edge: "Top" | "Right" | "Bottom" | "Left") => {
+    const cardEdge = node.derivedProps?.[`_cardPadding${edge}`];
+    return [
       `padding${edge}`,
       edge === "Top" || edge === "Bottom" ? "paddingY" : "paddingX",
       "padding",
     ].some((key) => authoredVisual[key] !== undefined)
       ? undefined
       : (length(node.derivedProps?.[`_stepPad${edge}`]) ??
-        length(node.derivedProps?.[`_timelinePad${edge}`]) ??
-        length(node.derivedProps?.[`_cardPadding${edge}`]) ??
-        length(node.derivedProps?._cardPadding));
+          length(node.derivedProps?.[`_timelinePad${edge}`]) ??
+          (cardEdge === undefined ? undefined : length(cardEdge)) ??
+          cardPadding);
+  };
   const padding = {
     top:
       center("paddingTop") ?? side("paddingTop", derivedPad("Top") ?? paddingY),

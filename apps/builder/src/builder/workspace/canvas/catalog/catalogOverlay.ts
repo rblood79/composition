@@ -77,7 +77,10 @@ export interface CatalogOverlayInputs {
    */
   hitBounds?: () => ReadonlyMap<string, BoundingBox>;
   /** A record's editing role: the selection and hover chrome take its color (origin · instance). */
-  roleOf?: (identity: string) => EditingSemanticsRole | null;
+  roleOf?: (
+    identity: string,
+    definitionView: CatalogSessionState["definitionView"],
+  ) => EditingSemanticsRole | null;
   /**
    * The leaf records under a hovered container (the old group hover's dashed guides); none for a
    * page body (an empty area, §8.6) or a leaf.
@@ -534,7 +537,8 @@ export function catalogOverlayNode(
           const box = bounds.get(id);
           if (box) renderEditingContextBorder(ck, canvas, box, zoom);
         }
-      const roleOf = (id: string) => inputs.roleOf?.(id) ?? null;
+      const roleOf = (id: string) =>
+        inputs.roleOf?.(id, state.definitionView) ?? null;
       const hit = inputs.hitBounds?.();
       // The hovered record's page decides the cut (its leaves are on the same page) — asked once,
       // and only by the hover chrome that draws.

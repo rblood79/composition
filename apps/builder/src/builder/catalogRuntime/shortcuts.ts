@@ -65,7 +65,7 @@ export function catalogMenuHost(
       openDesignPanel("property");
       requestCatalogSwap(id);
     },
-    definitionView: () => workspace.session.getSnapshot().definitionView,
+    context: workspace.session.getSnapshot,
     pointIn: (identity, point) => {
       const record = workspace.root.domInputs.get(identity);
       const rect = workspace.root.getGeometry([identity]).get(identity);

@@ -203,6 +203,27 @@ describe("Builder 전용 Page 기본 테두리", () => {
     node.dispose();
   });
 
+  it("선택 role은 현재 render snapshot의 활성 정의를 사용한다", () => {
+    const input = inputs();
+    const { ck, canvas } = surface();
+    let definitionView = "project:definition:first" as never;
+    const initial = input.session();
+    input.session = vi.fn(() => ({
+      ...initial,
+      selection: [item("a")],
+      definitionView,
+    }));
+    input.roleOf = vi.fn(() => null);
+    const node = catalogOverlayNode(ck, input);
+    node.renderSkia(canvas, viewport);
+    expect(input.roleOf).toHaveBeenLastCalledWith("a", definitionView);
+    definitionView = "project:definition:second" as never;
+    node.renderSkia(canvas, viewport);
+    expect(input.roleOf).toHaveBeenLastCalledWith("a", definitionView);
+    expect(input.session).toHaveBeenCalledTimes(2);
+    node.dispose();
+  });
+
   it("그려진 Page에만 1px 선을 추가하고 일반 자식·없는 Page는 제외한다", () => {
     const input = inputs();
     const { ck, canvas, paint } = surface();

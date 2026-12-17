@@ -142,6 +142,7 @@ import {
 import { ViewportControlBridge } from "../viewport";
 import { animatePanTo, cancelPanAnimation } from "../viewport/animatePan";
 import { getViewportController } from "../viewport/ViewportController";
+import { applyViewportState } from "../viewport/viewportActions";
 import { isViewportInteractionActiveFor } from "../viewport/ViewportInteractionSession";
 import {
   createCatalogPageChrome,
@@ -707,13 +708,13 @@ export function CatalogCanvas({
         );
       },
       hitBounds: () => scene.stream.hitBoundsMap,
-      roleOf: (identity) => {
+      roleOf: (identity, definitionView) => {
         const target = workspace.itemOfRecord(identity)?.target;
         return target
           ? (catalogComponentRole(
               workspace.runtime.graph,
               target,
-              workspace.session.getSnapshot().definitionView,
+              definitionView,
             ) ?? null)
           : null;
       },
@@ -1399,11 +1400,8 @@ export function CatalogCanvas({
           renderer.invalidateContent();
           invalidateOverlay();
         },
-        // Sets the camera exactly (a frozen G3 baseline's zoom · pan).
-        setCamera: (next: { scale: number; x: number; y: number }) =>
-          void import("../viewport/viewportActions").then((actions) =>
-            actions.applyViewportState(next),
-          ),
+        // Apply before returning: page selection and camera must reach the same frame.
+        setCamera: applyViewportState,
       };
     }
     const unsubscribeRoot = workspace.subscribeRoot(() => {

@@ -24,9 +24,7 @@ import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
-import {
-  absoluteLayout,
-} from "./absoluteLayoutFixture";
+import { absoluteLayout } from "./absoluteLayoutFixture";
 
 /**
  * ADR-248 Phase 4e: the Contextual Action Bar over the catalog selection — its anchor page, the
@@ -250,6 +248,17 @@ describe("ADR-248 Phase 4e catalog action bar", () => {
     const { model } = bar();
     expect(model?.context).toBe("multi");
     expect(model?.items.map((item) => item.id)).toEqual(["group", "duplicate"]);
+  });
+
+  it("메뉴 구성은 선택과 활성 정의를 같은 snapshot에서 한 번 읽는다", async () => {
+    const { workspace, record } = await open();
+    workspace.selectRecords([record("p")]);
+    const host = catalogMenuHost(workspace);
+    const context = vi.spyOn(host, "context");
+    const selection = vi.spyOn(host, "selection");
+    catalogCanvasMenuItems(host, "action-bar", undefined);
+    expect(context).toHaveBeenCalledTimes(1);
+    expect(selection).not.toHaveBeenCalled();
   });
 
   it("a selection that is not in the document (an undo took it) shows no items", async () => {
