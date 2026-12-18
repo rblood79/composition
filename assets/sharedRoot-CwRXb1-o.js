@@ -1,1 +1,0 @@
-import{t as e}from"./bindings-BsW1-r1j.js";function t(t){let n=e(t)?.source;if(n?.kind===`rac`&&n.component!==t&&n.component.toLowerCase()!==t.toLowerCase())return n.component}export{t};

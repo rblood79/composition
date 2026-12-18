@@ -1,1 +1,0 @@
-import{ls as e}from"./catalog-origins-D-P5QIcr.js";function t(t){let n=!0,r=t.replace(/\{length\.[^{}]+\}/g,t=>{let r=e(t);return typeof r!=`number`&&(n=!1),`${r}px`});return n?r:void 0}export{t};
