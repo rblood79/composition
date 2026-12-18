@@ -69,6 +69,8 @@ const SUBPART_TOKENS: Readonly<
   Record<string, Readonly<Record<string, readonly string[]>>>
 > = {
   Label: { Icon: ['.react-aria-Icon[slot="necessity-icon"]'] },
+  // A Button's glyph: the `field-button` blocks' nested `.react-aria-Icon svg` (`containerVariantPartRules`).
+  Button: { Icon: [".react-aria-Icon svg"] },
   // ADR-253: the trigger is a Button instance (its own class token) holding the value and an Icon.
   Select: { SelectValue: [".react-aria-SelectValue"] },
   // ADR-322: a Cascader's open Button holds the same value element (`CascaderValue` — `components/Cascader.tsx`).
@@ -167,6 +169,27 @@ const GLYPH_TOKENS: Readonly<Record<string, { box: boolean }>> = {
   ".react-aria-Icon svg": { box: true },
   ".react-aria-Group > .react-aria-Icon svg": { box: true },
 };
+/**
+ * A `… svg` selector's width is the glyph's size (`iconSize`, and the box too where `box`): a fixed
+ * number or a length ref (`{length.size.unit*n/1}` · the clear cross's height share).
+ */
+function withGlyphSize(
+  selector: string,
+  visual: CompiledPartRule["visual"],
+): CompiledPartRule["visual"] {
+  const glyph = GLYPH_TOKENS[selector];
+  if (
+    !glyph ||
+    !(
+      typeof visual.width === "number" ||
+      (typeof visual.width === "string" &&
+        /^\{(typography|length)\./.test(visual.width))
+    )
+  )
+    return visual;
+  const { width, height, ...rest } = visual;
+  return { ...rest, iconSize: width, ...(glyph.box ? { width, height } : {}) };
+}
 /**
  * Typed children that stand for several owner-composed DOM parts (their box is the parts' union).
  * None now: a DateRangePicker's start and end are DateInput nodes of their own (ADR-253).
@@ -2190,6 +2213,7 @@ function containerVariantPartRules(
               variables,
               compiled.visual,
             );
+            compiled.visual = withGlyphSize(selector, compiled.visual);
             if (attribute === TEXT_BOX_VARIANT_AXIS)
               Object.assign(
                 compiled.visual,
@@ -2642,21 +2666,8 @@ export function compileRulePartRules(
           variables,
           compiledBlock.visual,
         );
-        const glyph = whole ? GLYPH_TOKENS[part] : undefined;
-        if (
-          glyph &&
-          (typeof compiledBlock.visual.width === "number" ||
-            (typeof compiledBlock.visual.width === "string" &&
-              // (A length ref — `{length.size.unit*n/1}` · the clear cross's height share.)
-              /^\{(typography|length)\./.test(compiledBlock.visual.width)))
-        ) {
-          const { width, height, ...rest } = compiledBlock.visual;
-          compiledBlock.visual = {
-            ...rest,
-            iconSize: width,
-            ...(glyph.box ? { width, height } : {}),
-          };
-        }
+        if (whole)
+          compiledBlock.visual = withGlyphSize(part, compiledBlock.visual);
         return { size, ...compiledBlock };
       });
       const same =

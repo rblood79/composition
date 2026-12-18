@@ -2456,7 +2456,7 @@ describe("ADR-253 Phase 3 — a field's DOM is the document it composed from its
         radius: 9999,
         borderWidth: 0,
       });
-      // (the cross: S2 `ClearButton` glyph — through the Group, `CATALOG_PART_RULE_PASS_HOSTS`)
+      // (the cross: S2 `ClearButton` glyph — the Button rule's `full-<size>` block, read through the derived `fieldButton`)
       expect(
         shown.children
           .map((id) => records.get(id)!)

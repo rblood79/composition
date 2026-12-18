@@ -18,7 +18,7 @@ import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
  * **불변식**:
  *  1. dp-btn / drp-btn / select-chevron 의 size 별 값이 **동일**하다.
  *  2. (2026-11-13 삭제: field rule 의 `sizes[*].iconSize` — 버튼 안 glyph 에 닿지 않는 죽은 값이었다.
- *     glyph 크기는 field rule 의 `.react-aria-Button .react-aria-Icon svg` delegation 이 정한다.)
+ *     glyph 크기는 Button rule 의 `field-button` 블록 (nested `.react-aria-Icon svg`) 이 정한다.)
  *  3. 어느 것도 `var(--text-*)` (typography 토큰) 을 크기로 쓰지 않는다.
  */
 

@@ -205,13 +205,9 @@ const FIELD_BUTTON_GLYPH: Record<FieldButtonSize, string> = {
  * S2 `ClearButton.tsx` — a SearchField's clear button is a circle at every size, and its cross is
  * the control height's share (XS 2/5 · S 1/3 · M ~ XL 1/4), not the field button glyph.
  */
-const FIELD_BUTTON_FULL_CORNERS: Record<FieldButtonSize, string> = {
-  XS: "var(--radius-full)",
-  S: "var(--radius-full)",
-  M: "var(--radius-full)",
-  L: "var(--radius-full)",
-  XL: "var(--radius-full)",
-};
+const FIELD_BUTTON_FULL_CORNERS = Object.fromEntries(
+  FIELD_BUTTON_SIZES.map((size) => [size, "var(--radius-full)"]),
+) as Record<FieldButtonSize, string>;
 const FIELD_BUTTON_CLEAR_GLYPH: Record<FieldButtonSize, string> = {
   XS: "{length.size.height.XS*2/5}",
   S: "{length.size.height.S*1/3}",
@@ -288,14 +284,6 @@ const FIELD_BUTTON_CORNER_VARIANTS = {
     glyphFontSize: true,
   }),
 };
-/** Every `fieldButton` kind's corner (the paint trees below list each kind). */
-const FIELD_BUTTON_KIND_CORNERS: Record<string, string> = Object.fromEntries(
-  Object.entries(FIELD_BUTTON_CORNER_VARIANTS).map(([kind, block]) => [
-    kind,
-    block.styles["border-radius"],
-  ]),
-);
-
 // Button and ToggleButton have one root box for CSS generation and Canvas typed definitions.
 // Keeping separate copies dropped fit-content in Canvas when the parent became a flex column.
 // ADR-295 Phase 3c-2b — toggle 표시 상자 = S2. Checkbox 상자 · Radio 고리 · Switch track 의 높이는 S2
@@ -1049,7 +1037,7 @@ function browserPainted(
     isPicker: picker ?? rest,
     isSearchFieldPart: searchPart ?? rest,
     fieldButton: Object.fromEntries(
-      Object.keys(FIELD_BUTTON_KIND_CORNERS).map((size) => [size, rest]),
+      Object.keys(FIELD_BUTTON_CORNER_VARIANTS).map((size) => [size, rest]),
     ),
   } as PaintTree;
 }
@@ -1064,7 +1052,7 @@ const BUTTON_FORCED_COLOR_ADJUST = {
     isPicker: "auto",
     isSearchFieldPart: "auto",
     fieldButton: Object.fromEntries(
-      Object.keys(FIELD_BUTTON_KIND_CORNERS).map((size) => [size, "auto"]),
+      Object.keys(FIELD_BUTTON_CORNER_VARIANTS).map((size) => [size, "auto"]),
     ),
   },
 };

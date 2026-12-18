@@ -463,23 +463,7 @@ function buttonDefinition(
   // S2 Button is a pill (`sizes` `{radius.full}`); a field's own button keeps its size's corner —
   // the rule's `containerVariants["field-button"]` (the DOM's `[data-field-button]` blocks), turned
   // on by the derived `fieldButton` (`catalogDerivedRestVisual` — never an authored prop).
-  const fieldButton = (
-    rule as {
-      containerVariants?: Record<
-        string,
-        Record<
-          string,
-          {
-            styles?: Record<string, string>;
-            nested?: ReadonlyArray<{
-              selector: string;
-              styles: Record<string, string>;
-            }>;
-          }
-        >
-      >;
-    }
-  ).containerVariants?.["field-button"];
+  const fieldButton = rule.containerVariants?.["field-button"];
   for (const [size, block] of Object.entries(fieldButton ?? {})) {
     const value = block.styles?.["border-radius"] ?? "";
     const cornerRef = cssVarToTokenRef(value);
@@ -495,30 +479,6 @@ function buttonDefinition(
     const side = squareRef
       ? sourceToken(squareRef, "minHeight", theme, tokens)
       : undefined;
-    // (A kind's glyph — the block's nested `.react-aria-Icon svg` width, the same length the DOM's
-    //  sheet writes — is the Icon child's size: XS 12 … XL 20 for the `sm` kinds, one table for the
-    //  fields' buttons and a FieldButton placed alone.)
-    const glyphStyles = block.nested?.find(
-      (entry) => entry.selector === ".react-aria-Icon svg",
-    )?.styles;
-    if (glyphStyles?.width)
-      childPartRules.push({
-        child: { definitionId: catalogTypeDefinitionId("Icon") },
-        when: { fieldButton: size },
-        visual: {
-          iconSize: sourceToken(glyphStyles.width, "iconSize", theme, tokens),
-          ...(glyphStyles["font-size"]
-            ? {
-                fontSize: sourceToken(
-                  glyphStyles["font-size"],
-                  "fontSize",
-                  theme,
-                  tokens,
-                ),
-              }
-            : {}),
-        },
-      });
     conditionalRules.push({
       when: { fieldButton: size },
       visual: {
@@ -553,7 +513,7 @@ function buttonDefinition(
     name: type,
     mode: "primitive",
     bindingId: type.toLowerCase(),
-    ...(type === "LinkButton" ? { ruleId: type } : {}),
+    ruleId: type,
     accepts,
     defaults,
     propChoices: {
@@ -861,6 +821,8 @@ function withRuleParts(
       if (
         Object.entries(ownerProps).some(
           ([prop, value]) =>
+            // (A derived condition prop — a Button's `fieldButton` — has no accept.)
+            !CATALOG_DERIVED_VARIANT_PROPS.has(prop) &&
             !scalarFitsType(
               value,
               prop === "isEmpty" ? "boolean" : ownerAccepts[prop],

@@ -489,14 +489,10 @@ export function catalogDerivedInlineVisual(
 /** Whether the Button rule's `field-button` block for `kind` sets a width · height. */
 function catalogFieldButtonSetsBox(kind: unknown): boolean {
   if (typeof kind !== "string") return false;
-  const styles = (
-    activeComponentRulesTable().Button as {
-      containerVariants?: Record<
-        string,
-        Record<string, { styles?: Record<string, string> }>
-      >;
-    }
-  ).containerVariants?.["field-button"]?.[kind]?.styles;
+  const styles =
+    activeComponentRulesTable().Button.containerVariants?.["field-button"]?.[
+      kind
+    ]?.styles;
   return styles?.width !== undefined || styles?.height !== undefined;
 }
 /**

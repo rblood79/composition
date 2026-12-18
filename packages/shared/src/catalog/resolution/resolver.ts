@@ -5,6 +5,7 @@ import {
   originOfSample,
 } from "../runtime/originViewNode";
 import { cellProvenanceOf } from "../../collections/cellProvenance";
+import { isFieldControlGroup } from "../../domain/componentTraits";
 import { presentWithGiven } from "./positions";
 import { catalogRowRecordId } from "./recordIdentity";
 import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
@@ -1762,15 +1763,6 @@ export const CATALOG_PART_RULE_PASS_HOSTS: Readonly<
   Record<string, ReadonlySet<string>>
 > = {
   Heading: new Set(["Disclosure"]),
-  // (2026-11-13: a field's control Group passes its rules to its button's glyph —
-  //  `.react-aria-Button .react-aria-Icon svg`: the clear cross · picker chevron · calendar.)
-  Group: new Set([
-    "SearchField",
-    "ComboBox",
-    "DatePicker",
-    "DateRangePicker",
-    "TextField",
-  ]),
   // (2026-11-18 S2 structure: the pickers sit in the header row's heading group — CalendarMonth.)
   CalendarMonthPicker: new Set(["CalendarMonth"]),
   CalendarYearPicker: new Set(["CalendarMonth"]),
@@ -3309,14 +3301,20 @@ export function resolveCatalogNode(
     const fieldButtonOf = (button: ParentContext, buttonProps: Props) => {
       if (ruleDefinitionOf(button.definitionId).name !== "Button")
         return undefined;
-      // (Past the field's control Group — `triggerOwner`, the same walk over contexts.)
+      // (Past the field's control Groups — `triggerOwner`, the same walk over contexts, the same
+      //  `isFieldControlGroup` test: a Group a field's own list does not host is no control Group.)
+      const nameOf = (context: ParentContext) =>
+        ruleDefinitionOf(context.definitionId).name;
       let field = pastFrames(structuralParent(button.parent));
-      if (field && ruleDefinitionOf(field.definitionId).name === "Group")
-        field = pastFrames(structuralParent(field.parent));
+      while (field) {
+        const above = pastFrames(structuralParent(field.parent));
+        if (!isFieldControlGroup(nameOf(field), above && nameOf(above))) break;
+        field = above;
+      }
       return catalogFieldButtonKind(
-        field && ruleDefinitionOf(field.definitionId).name,
-        typeof buttonProps.size === "string" ? buttonProps.size : "M",
-        isFieldButtonRoot(button),
+        field && nameOf(field),
+        buttonProps.size,
+        () => isFieldButtonRoot(button),
       );
     };
     for (const { owner: ruleOwner, via } of owners) {
@@ -3340,6 +3338,10 @@ export function resolveCatalogNode(
       // (The wrapper a `via` rule names is its type: an owned instance of the type's origin — a
       // detached Select's trigger, `origin-component-button` — is that type, G5 example 3.)
       const viaType = via && (ruleDefinitionOf(via) as { id?: string }).id;
+      // (The owner's condition props — once per owner, not per rule: a Button's 15 glyph rules
+      //  would each walk the parents again.)
+      let plainConditions: Props | undefined;
+      let fieldButtonConditions: Props | undefined;
       for (const rule of ownerDefinition.partRules ?? [])
         if (
           rule.child.definitionId === definitionId &&
@@ -3350,11 +3352,14 @@ export function resolveCatalogNode(
           matches(
             rule.when,
             rule.when && "fieldButton" in rule.when
-              ? {
+              ? (fieldButtonConditions ??= {
                   ...ownerProps,
                   fieldButton: fieldButtonOf(ruleOwner, ownerProps) ?? "",
-                }
-              : catalogPartConditionProps(ownerDefinition.name, ownerProps),
+                })
+              : (plainConditions ??= catalogPartConditionProps(
+                  ownerDefinition.name,
+                  ownerProps,
+                )),
           ) &&
           (rule.state === undefined ||
             rule.state === (ruleOwner.state ?? state))

@@ -1,65 +1,42 @@
 import { catalogNotificationBadgeDigits } from "@composition/rendering";
 
 /**
- * A `fieldButton` kind for S2's `inputButton` square — the NumberField steppers · ComboBox ·
- * DatePicker · DateRangePicker · TextField password button · the FieldButton origin's sample.
- * The producer (`presence.ts` `catalogFieldButtonSize`) encodes it here and the Button rule's
- * `field-button` blocks are keyed by the same strings (`componentRulesTable.ts`
- * `FIELD_BUTTON_SM_CORNERS` · `FIELD_BUTTON_CORNER_VARIANTS`). Whether a kind is a square is the
- * block's own data (it sets a width · height) — `libraryVisual.ts` reads it there, not from the name.
+ * The fields whose own buttons are S2 field buttons, not S2 `Button`s (2026-10-28), and each one's
+ * kind family — the key prefix of the Button rule's `field-button` blocks (`componentRulesTable.ts`
+ * `FIELD_BUTTON_CORNER_VARIANTS`). Here they are instances of the Button origin (ADR-253 — the
+ * Button rule owns their shape). Whether a kind is a square is the block's own data (it sets a
+ * width · height — `libraryVisual.ts` reads it there, not from the name).
+ *
+ * - `sm`: `controlBorderRadius('sm')` square + glyph (`NumberField.tsx:95` · `ComboBox.tsx:172` ·
+ *   `DatePicker.tsx:94` — the range picker's is DatePicker's; TextField's password button is the
+ *   same field button) — 사용자 결정 2026-12-05 「작은 차이 전부 S2」.
+ * - `picker`: a Select · Cascader trigger (S2 `Picker.tsx` `inputButton`) — the field's own size
+ *   corner and the field button glyph.
+ * - `full`: a SearchField's clear button, a circle (S2 `ClearButton.tsx` `borderRadius: 'full'`).
+ * - `null`: a Pagination's page buttons — `<size>` alone, the size's corner, not the glyph
+ *   (2026-10-30 사용자 「pagination 의 button 에 border-radius S:7, M:8, L:9, XL:10」).
  */
-export const FIELD_BUTTON_SQUARE_PREFIX = "sm-";
-export const catalogFieldButtonSquareKind = (size: string): string =>
-  `${FIELD_BUTTON_SQUARE_PREFIX}${size}`;
-
-/**
- * The fields whose own buttons are S2 field buttons, not S2 `Button`s (2026-10-28): the Picker's
- * trigger, NumberField's steppers, ComboBox's · the date pickers' field button, SearchField's clear
- * button. Here they are instances of the Button origin (ADR-253 — the Button rule owns their shape).
- */
-export const FIELD_BUTTON_OWNERS: ReadonlySet<string> = new Set([
-  "Select",
-  "Cascader",
-  "NumberField",
-  "ComboBox",
-  "SearchField",
-  "DatePicker",
-  "DateRangePicker",
-  // (2026-12-18 — type=password 의 보기 · 숨기기 버튼: DatePicker 의 달력 버튼과 같은 field 버튼.)
-  "TextField",
-  // (2026-10-30 — 사용자 「pagination 의 button 에 border-radius S:7, M:8, L:9, XL:10」: the page
-  //  buttons take the same size corners, not the pill.)
-  "Pagination",
-]);
-/**
- * The fields whose buttons take S2 `controlBorderRadius('sm')` (`NumberField.tsx:95` · `ComboBox.tsx:172` ·
- * `DatePicker.tsx:94` — the range picker's is DatePicker's): their `fieldButton` is `sm-<size>`, the
- * Button rule's smaller corner (사용자 결정 2026-12-05 「작은 차이 전부 S2」 — was the template's
- * authored M corner at every size).
- */
-export const FIELD_BUTTON_SM_OWNERS: ReadonlySet<string> = new Set([
-  "NumberField",
-  "ComboBox",
-  "DatePicker",
-  "DateRangePicker",
-  "TextField",
-]);
-/** The fields whose button is a circle — S2 `ClearButton.tsx` `borderRadius: 'full'` (`fieldButton` `full-<size>`). */
-export const FIELD_BUTTON_FULL_OWNERS: ReadonlySet<string> = new Set([
-  "SearchField",
-]);
-/**
- * The fields whose button is a Picker trigger (S2 `Picker.tsx` `inputButton`): the field's own size
- * corner like any field button, and the field button glyph — `picker-<size>`. A Pagination's page
- * buttons are `<size>` alone (the corner, not the glyph).
- */
-export const FIELD_BUTTON_PICKER_OWNERS: ReadonlySet<string> = new Set([
-  "Select",
-  "Cascader",
-]);
+const FIELD_BUTTON_FAMILY_OF_OWNER: Readonly<
+  Record<string, FieldButtonFamily | null>
+> = {
+  Select: "picker",
+  Cascader: "picker",
+  NumberField: "sm",
+  ComboBox: "sm",
+  DatePicker: "sm",
+  DateRangePicker: "sm",
+  TextField: "sm",
+  SearchField: "full",
+  Pagination: null,
+};
+export const FIELD_BUTTON_OWNERS: ReadonlySet<string> = new Set(
+  Object.keys(FIELD_BUTTON_FAMILY_OF_OWNER),
+);
 /** The FieldButton origin's definition — a field's button (ComboBox · date pickers) and the Library sample. */
 export const FIELD_BUTTON_DEFINITION_ID =
   "lib:definition:origin-component-fieldbutton";
+/** The same origin's template root (`reusableOriginLibrary.ts`) — what a record's collapsed source ids name. */
+export const FIELD_BUTTON_ORIGIN_ROOT = "lib:template:component-fieldbutton";
 
 /** The kind families of a field button: `<size>` alone is a Pagination's page button. */
 export type FieldButtonFamily = "sm" | "picker" | "full";
@@ -80,23 +57,22 @@ export const catalogFieldButtonFamilyKind = (
  */
 export function catalogFieldButtonKind(
   ownerType: string | undefined,
-  size: string,
-  isFieldButtonOrigin: boolean,
+  sizeProp: unknown,
+  isFieldButtonOrigin: () => boolean,
 ): string | undefined {
+  // (A Button without a size prop is the default M.)
+  const size = typeof sizeProp === "string" ? sizeProp : "M";
   // (A parent that is no field leaves the button ownerless — the origin check decides.)
   const field =
     ownerType !== undefined && FIELD_BUTTON_OWNERS.has(ownerType)
       ? ownerType
       : undefined;
   if (field === undefined)
-    return isFieldButtonOrigin ? catalogFieldButtonSquareKind(size) : undefined;
-  if (FIELD_BUTTON_FULL_OWNERS.has(field))
-    return catalogFieldButtonFamilyKind("full", size);
-  if (FIELD_BUTTON_PICKER_OWNERS.has(field))
-    return catalogFieldButtonFamilyKind("picker", size);
-  return FIELD_BUTTON_SM_OWNERS.has(field)
-    ? catalogFieldButtonSquareKind(size)
-    : size;
+    return isFieldButtonOrigin()
+      ? catalogFieldButtonFamilyKind("sm", size)
+      : undefined;
+  const family = FIELD_BUTTON_FAMILY_OF_OWNER[field];
+  return family ? catalogFieldButtonFamilyKind(family, size) : size;
 }
 
 /**

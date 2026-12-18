@@ -1,5 +1,6 @@
 import {
   catalogFieldButtonKind,
+  FIELD_BUTTON_ORIGIN_ROOT,
   FIELD_BUTTON_OWNERS,
 } from "../document/derivedVariantProps";
 import { today } from "@internationalized/date";
@@ -3794,15 +3795,12 @@ function derivedPropsBeforeSkeleton(
   return withContainer;
 }
 
-/** The FieldButton origin's template root (ComboBox · date pickers' button — `reusableOriginLibrary.ts`). */
-const FIELD_BUTTON_ORIGIN_ROOT = "lib:template:component-fieldbutton";
-
 /**
  * S2 `Button` is `control({shape: 'pill'})` (Button.tsx); a field's own button keeps the corner of
  * its size (2026-10-28 — 사용자 「Button 모서리를 S2 처럼 완전히 둥글게」). The Button's own size for
- * a button a field owns (through its part frames and control Group — `triggerOwner`), `sm-<size>` for
- * the `sm`-corner fields, `full` for a SearchField's clear button (`catalogFieldButtonKind`) — the key of
- * the Button rule's `field-button` blocks (DOM `data-field-button`, Canvas `containerVariants`).
+ * a button a field owns (through its part frames and control Group — `triggerOwner`), `<family>-<size>`
+ * for the fields with a glyph block (`catalogFieldButtonKind`) — the key of the Button rule's
+ * `field-button` blocks (DOM `data-field-button`, Canvas `containerVariants`).
  * Undefined for any other node.
  */
 export function catalogFieldButtonSize(
@@ -3812,13 +3810,13 @@ export function catalogFieldButtonSize(
   partSource: (id: string) => string = (id) => id,
 ): string | undefined {
   const owner = catalogFieldButtonOwner(node, get, typeOf);
-  const size = typeof node.props.size === "string" ? node.props.size : "M";
   // (Its record collapses the FieldButton origin's root — an unlocked Library's copy of it too, by
   //  its original part id.)
   return catalogFieldButtonKind(
     owner && typeOf(owner),
-    size,
-    typeOf(node) === "Button" &&
+    node.props.size,
+    () =>
+      typeOf(node) === "Button" &&
       [node.sourceId, ...(node.collapsedSourceIds ?? [])].some(
         (id) => partSource(id) === FIELD_BUTTON_ORIGIN_ROOT,
       ),
