@@ -1,1 +1,0 @@
-import{mt as e}from"./aria-runtime-DLBc_tIE.js";import{t}from"./jsx-runtime-BB9-612F.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,"data-shortcut-modal":`true`})}export{r as t};

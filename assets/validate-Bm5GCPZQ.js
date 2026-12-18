@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-Dyr7U7-d.js";

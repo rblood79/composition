@@ -1,1 +1,0 @@
-export{d as publishedDesignSystemFor}from"./designSystem-DG4KlRo4.js";
