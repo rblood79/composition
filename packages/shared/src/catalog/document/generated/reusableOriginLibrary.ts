@@ -820,7 +820,8 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
         "from": "type",
         "values": {
           "password": "true"
-        }
+        },
+        "sampleFollows": true
       }
     }
   },

@@ -2385,6 +2385,13 @@ export interface LibraryBindingMap {
   readonly from: string;
   readonly values: Readonly<Record<string, Scalar>>;
   readonly otherwise?: Scalar;
+  /**
+   * The part this key gates (`presentWith`) is a state of the Library sample itself — the sample
+   * follows its own prop (TextField's password button stands only for `type=password`, the sample's
+   * default is `text`: no button). Absent = a slot the sample leaves empty: the sample still shows
+   * the origin's full template (a Carousel's autoplay · indicators). An unlocked copy follows it too.
+   */
+  readonly sampleFollows?: true;
 }
 /**
  * A library template node's values at a breakpoint below desktop (2026-11-24 사용자 「모바일에서는

@@ -199,34 +199,22 @@ const FIELD_BUTTON_KIND_CORNERS = {
  * are: `{size.field-button.<S>}` (S2 has no XS — the S step). The Button rule owns it with the corner
  * (one `field-button` block both consumers read), so no field repeats it in its own delegation.
  */
-const FIELD_BUTTON_SQUARE = {
-  "sm-XS": "XS",
-  "sm-S": "S",
-  "sm-M": "M",
-  "sm-L": "L",
-  "sm-XL": "XL",
-} as const;
 const FIELD_BUTTON_CORNER_VARIANTS = Object.fromEntries(
   Object.entries(FIELD_BUTTON_KIND_CORNERS).map(([size, corner]) => {
-    const square =
-      FIELD_BUTTON_SQUARE[size as keyof typeof FIELD_BUTTON_SQUARE];
-    const side = square
-      ? `var(--catalog-token-size-field-button-${square})`
-      : undefined;
+    const square = size.startsWith("sm-") ? size.slice(3) : undefined;
+    const side = `var(--catalog-token-size-field-button-${square})`;
     return [
       size,
       {
         styles: {
           "border-radius": corner,
           "border-width": "0",
-          ...(side
-            ? {
-                width: side,
-                height: side,
-                "min-width": "0",
-                "min-height": "0",
-              }
-            : {}),
+          ...(square && {
+            width: side,
+            height: side,
+            "min-width": "0",
+            "min-height": "0",
+          }),
         },
       },
     ];

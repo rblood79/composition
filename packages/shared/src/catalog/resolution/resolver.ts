@@ -71,6 +71,8 @@ import type {
   CatalogShowWhen,
   DisplayStateName,
   InstanceAddress,
+  LibraryDefinition,
+  LibraryDefinitionId,
   LibraryDescendantPatch,
   LibraryTemplateId,
   NodeEntry,
@@ -3921,6 +3923,8 @@ export function resolveCatalogNode(
    * the library's), as its locked sample showed them. Set while that subtree resolves.
    */
   let ownedForkBindings: Props | undefined;
+  /** The Library origin definition `ownedForkBindings` are of (`sampleFollows` reads its `bindingMaps`). */
+  let ownedForkOrigin: LibraryDefinition | undefined;
   /**
    * ADR-326 R10 — the template bindings of the composite whose fill the owned nodes resolving now
    * sit in: an owned copy of a `presentWith` position (a structure edit copied the instance's
@@ -4294,6 +4298,10 @@ export function resolveCatalogNode(
       return resolved;
     }
     const outer = ownedForkBindings;
+    const outerOrigin = ownedForkOrigin;
+    ownedForkOrigin = graph.library.definitions.get(
+      origin as LibraryDefinitionId,
+    );
     const defaults: Props = {};
     applyWrites(defaults, findOverride(origin)?.defaults ?? {});
     // (The open page's display text first — what no prop binds, e.g. an item's `{label}`.)
@@ -4305,6 +4313,7 @@ export function resolveCatalogNode(
       return resolveOwnedNode(...args);
     } finally {
       ownedForkBindings = outer;
+      ownedForkOrigin = outerOrigin;
     }
   };
   const resolveOwnedNode = (
@@ -4333,7 +4342,7 @@ export function resolveCatalogNode(
     //  password button stands only for `type=password`: the fork's bindings, `resolveOwned`.)
     const presence =
       ownedPresence ??
-      (node.presentWith && isSampleStatePart(node.presentWith)
+      (node.presentWith && isSampleStatePart(ownedForkOrigin, node.presentWith)
         ? ownedForkBindings
         : undefined);
     if (
@@ -5571,7 +5580,12 @@ export function resolveCatalogNode(
     // Instances inside it still evaluate their own optional parts.
     if (
       template.presentWith &&
-      !isLibrarySampleSlot(owner.id, instancePath, template.presentWith)
+      !isLibrarySampleSlot(
+        owner.id,
+        instancePath,
+        template.presentWith,
+        graph.library,
+      )
     ) {
       // 표 아래 도구의 메뉴 항목은 행 데이터가 아니라 작성한 항목을 반복한다.
       if (tableChildren) rowing = undefined;

@@ -1,3 +1,4 @@
+import { catalogFieldButtonSquareKind } from "../document/derivedVariantProps";
 import { today } from "@internationalized/date";
 import { carouselControlOfTemplate } from "../document/carouselOrigins";
 import {
@@ -3852,10 +3853,12 @@ export function catalogFieldButtonSize(
       [node.sourceId, ...(node.collapsedSourceIds ?? [])].some(
         (id) => partSource(id) === FIELD_BUTTON_ORIGIN_ROOT,
       )
-      ? `sm-${size}`
+      ? catalogFieldButtonSquareKind(size)
       : undefined;
   if (FIELD_BUTTON_FULL_OWNERS.has(typeOf(owner))) return "full";
-  return FIELD_BUTTON_SM_OWNERS.has(typeOf(owner)) ? `sm-${size}` : size;
+  return FIELD_BUTTON_SM_OWNERS.has(typeOf(owner))
+    ? catalogFieldButtonSquareKind(size)
+    : size;
 }
 
 /** The field a field button (`catalogFieldButtonSize`) belongs to. */

@@ -3646,7 +3646,13 @@ function bindingMaps(item: Record<string, unknown>, at: string): void {
   const accepted = object(item.accepts, "library.definition.accepts");
   for (const [key, raw] of Object.entries(object(item.bindingMaps, at))) {
     const map = object(raw, `${at}.${key}`);
-    exact(map, ["from", "values", "otherwise"], `${at}.${key}`);
+    exact(
+      map,
+      ["from", "values", "otherwise", "sampleFollows"],
+      `${at}.${key}`,
+    );
+    if (map.sampleFollows !== undefined && map.sampleFollows !== true)
+      invalid("BINDING_MAP_SAMPLE_FOLLOWS", `${at}.${key}`);
     if (typeof map.from !== "string" || !accepted[map.from] || accepted[key])
       invalid("BINDING_MAP_FROM", `${at}.${key}`);
     for (const [choice, value] of Object.entries(

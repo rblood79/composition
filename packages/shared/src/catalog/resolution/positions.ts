@@ -553,7 +553,12 @@ function templatePosition(
   if (!enabled && !options.includeDisabled) return undefined;
   if (
     template.presentWith &&
-    !isLibrarySampleSlot(owner.id, instancePath, template.presentWith)
+    !isLibrarySampleSlot(
+      owner.id,
+      instancePath,
+      template.presentWith,
+      reader.library,
+    )
   ) {
     options.trackPresenceOwner?.(owner.id);
     if (

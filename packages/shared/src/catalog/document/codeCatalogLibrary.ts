@@ -21,6 +21,7 @@ import { LIBRARY_CONTRACT_VERSION } from "./types";
 import { addLibraryTokenScale } from "./libraryTokenScale";
 import { scalarFitsType } from "./valueType";
 import {
+  cssVarToTokenRef,
   ICON_SIZE_TOKEN_REF,
   resolveToken,
   ruleSizeLengthRef,
@@ -123,8 +124,6 @@ function sourceToken(
     | "radius"
     | "borderWidth"
     | "minHeight"
-    | "width"
-    | "height"
     | "iconSize"
     | "paddingX"
     | "gap",
@@ -511,11 +510,9 @@ function buttonDefinition(
     const borderWidth = block.styles?.["border-width"];
     // (S2 `inputButton`: the `sm` kinds are a `{size.field-button.<S>}` square — the block's width ·
     //  height, `min-*` 0 — as the DOM's `[data-field-button]` block draws it.)
-    const square = /^var\(--catalog-token-size-field-button-([A-Z]+)\)$/.exec(
-      block.styles?.width ?? "",
-    )?.[1];
-    const side = square
-      ? sourceToken(`{size.field-button.${square}}`, "width", theme, tokens)
+    const squareRef = cssVarToTokenRef(block.styles?.width ?? "");
+    const side = squareRef
+      ? sourceToken(squareRef, "minHeight", theme, tokens)
       : undefined;
     conditionalRules.push({
       when: { fieldButton: size },

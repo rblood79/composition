@@ -1,4 +1,9 @@
-import type { LibraryDefinitionId, NodeId } from "../document/types";
+import type {
+  CatalogLibrary,
+  LibraryDefinition,
+  LibraryDefinitionId,
+  NodeId,
+} from "../document/types";
 
 /**
  * The Components page view (user 2026-10-05): the Builder draws every built-in component origin
@@ -132,26 +137,29 @@ export const isLibrarySamplePart = (
 ) => instances.at(-1) === ownerId && !!originOfSample(ownerId);
 
 /**
- * `presentWith` keys whose part is a state of the sample itself, not a slot the sample leaves empty:
- * the Library sample follows the sample's own value (TextField's password button stands only for
- * `type=password`, the sample's default is `text` — no button). Every other `presentWith` part (an
- * AlertDialog's cancel button, a Carousel's autoplay · indicators) is still shown — the sample shows
- * the origin's full template.
+ * Whether a part's `presentWith` is a state of the sample itself (the definition's `bindingMaps`
+ * entry says so — `sampleFollows`), not a slot the sample leaves empty: the Library sample follows
+ * its own value. Every other `presentWith` part (an AlertDialog's cancel button, a Carousel's
+ * autoplay · indicators) is still shown — the sample shows the origin's full template.
  */
-const SAMPLE_FOLLOWS_STATE: ReadonlySet<string> = new Set(["passwordToggle"]);
-
-/** Whether a part's `presentWith` is a state of the sample (the unlocked copy follows it as well). */
-export const isSampleStatePart = (presentWith: string): boolean =>
-  SAMPLE_FOLLOWS_STATE.has(presentWith);
+export const isSampleStatePart = (
+  definition: Pick<LibraryDefinition, "bindingMaps"> | undefined,
+  presentWith: string,
+): boolean => definition?.bindingMaps?.[presentWith]?.sampleFollows === true;
 
 /** A Library sample part that stays whatever its `presentWith` says (the full template). */
 export const isLibrarySampleSlot = (
   ownerId: string,
   instances: readonly string[],
   presentWith: string,
-): boolean =>
-  isLibrarySamplePart(ownerId, instances) &&
-  !SAMPLE_FOLLOWS_STATE.has(presentWith);
+  library: CatalogLibrary,
+): boolean => {
+  const origin = originOfSample(ownerId);
+  return (
+    isLibrarySamplePart(ownerId, instances) &&
+    !isSampleStatePart(origin && library.definitions.get(origin), presentWith)
+  );
+};
 
 const INSTANCE_PREFIX = `${ORIGIN_VIEW_NODE}/instance/`;
 /**

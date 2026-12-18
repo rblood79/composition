@@ -1,3 +1,4 @@
+import { catalogFieldButtonIsSquare } from "../document/derivedVariantProps";
 import { catalogAvatarCssSize } from "../document/avatarSizeValue";
 import { docCounters } from "../docCounters";
 import type { DefinitionId, TokenId, VisualField } from "../document/types";
@@ -499,11 +500,7 @@ export function catalogTakesDerivedVariant(
   // (A `sm`-corner field button is S2's `inputButton` square — its size is the box the engine lays
   //  out, as the DOM's: the Button rule's `field-button` block. The other field buttons — a
   //  Select's trigger · Pagination · SearchField's clear — keep the Button's own box.)
-  if (
-    use === "layout" &&
-    typeof derived.fieldButton === "string" &&
-    derived.fieldButton.startsWith("sm-")
-  )
+  if (use === "layout" && catalogFieldButtonIsSquare(derived.fieldButton))
     return true;
   for (const [key, draw] of derivedVariantEntries)
     if (

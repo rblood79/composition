@@ -1,6 +1,20 @@
 import { catalogNotificationBadgeDigits } from "@composition/rendering";
 
 /**
+ * A `fieldButton` kind for S2's `inputButton` square — the NumberField steppers · ComboBox ·
+ * DatePicker · DateRangePicker · TextField password button · the FieldButton origin's sample.
+ * The producer (`presence.ts` `catalogFieldButtonSize`) encodes it, the readers (`libraryVisual.ts`
+ * `catalogTakesDerivedVariant` — the box the engine lays out) decode it here: one definition. The
+ * Button rule's `field-button` blocks are keyed by the same strings (`componentRulesTable.ts`
+ * `FIELD_BUTTON_SM_CORNERS`).
+ */
+export const FIELD_BUTTON_SQUARE_PREFIX = "sm-";
+export const catalogFieldButtonSquareKind = (size: string): string =>
+  `${FIELD_BUTTON_SQUARE_PREFIX}${size}`;
+export const catalogFieldButtonIsSquare = (kind: unknown): boolean =>
+  typeof kind === "string" && kind.startsWith(FIELD_BUTTON_SQUARE_PREFIX);
+
+/**
  * Container variant props no binding accepts (2026-10-28): the resolver derives them from a node's
  * place (`catalogDerivedProps`), so a definition's conditional rule keyed on one turns on through
  * the derived props (`catalogDerivedConditionalVisual` · `catalogDerivedRestVisual`), never an
