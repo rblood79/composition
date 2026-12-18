@@ -1,4 +1,5 @@
 import { FILTER_BAR_RULE, FILTER_CHIP_RULE } from "../rule/filterBar";
+import { catalogFieldButtonSquareKind } from "../document/derivedVariantProps";
 import { deriveTableCopies } from "../rule/ruleCopies";
 import {
   AVATAR_SIZE_PRESETS,
@@ -176,11 +177,11 @@ const FIELD_BUTTON_CORNERS = {
  * — an XS field's button takes the S step (사용자 결정 2026-12-05 「작은 차이 전부 S2」).
  */
 const FIELD_BUTTON_SM_CORNERS = {
-  "sm-XS": controlRadiusVar("S", "sm"),
-  "sm-S": controlRadiusVar("S", "sm"),
-  "sm-M": controlRadiusVar("M", "sm"),
-  "sm-L": controlRadiusVar("L", "sm"),
-  "sm-XL": controlRadiusVar("XL", "sm"),
+  XS: controlRadiusVar("S", "sm"),
+  S: controlRadiusVar("S", "sm"),
+  M: controlRadiusVar("M", "sm"),
+  L: controlRadiusVar("L", "sm"),
+  XL: controlRadiusVar("XL", "sm"),
 } as const;
 /**
  * S2 `ClearButton.tsx` `borderRadius: 'full'` — a SearchField's clear button is a circle at every
@@ -188,38 +189,57 @@ const FIELD_BUTTON_SM_CORNERS = {
  */
 const FIELD_BUTTON_FULL_CORNERS = { full: "var(--radius-full)" } as const;
 /** Every `fieldButton` value's corner (the field's own size corners, the `sm` kind and `full`). */
-const FIELD_BUTTON_KIND_CORNERS = {
+const FIELD_BUTTON_KIND_CORNERS: Record<string, string> = {
   ...FIELD_BUTTON_CORNERS,
-  ...FIELD_BUTTON_SM_CORNERS,
+  ...Object.fromEntries(
+    Object.entries(FIELD_BUTTON_SM_CORNERS).map(([size, corner]) => [
+      catalogFieldButtonSquareKind(size),
+      corner,
+    ]),
+  ),
   ...FIELD_BUTTON_FULL_CORNERS,
-} as const;
+};
 /**
  * S2 `inputButton` — the square the `sm`-corner field buttons (NumberField steppers · ComboBox ·
  * DatePicker · DateRangePicker · TextField's password button · the FieldButton origin's own sample)
  * are: `{size.field-button.<S>}` (S2 has no XS — the S step). The Button rule owns it with the corner
  * (one `field-button` block both consumers read), so no field repeats it in its own delegation.
  */
-const FIELD_BUTTON_CORNER_VARIANTS = Object.fromEntries(
-  Object.entries(FIELD_BUTTON_KIND_CORNERS).map(([size, corner]) => {
-    const square = size.startsWith("sm-") ? size.slice(3) : undefined;
-    const side = `var(--catalog-token-size-field-button-${square})`;
-    return [
+const fieldButtonBlock = (corner: string, square?: string) => {
+  const side = `var(--catalog-token-size-field-button-${square})`;
+  return {
+    styles: {
+      "border-radius": corner,
+      "border-width": "0",
+      ...(square && {
+        width: side,
+        height: side,
+        "min-width": "0",
+        "min-height": "0",
+      }),
+    },
+  };
+};
+const FIELD_BUTTON_CORNER_VARIANTS = {
+  ...Object.fromEntries(
+    Object.entries(FIELD_BUTTON_CORNERS).map(([size, corner]) => [
       size,
-      {
-        styles: {
-          "border-radius": corner,
-          "border-width": "0",
-          ...(square && {
-            width: side,
-            height: side,
-            "min-width": "0",
-            "min-height": "0",
-          }),
-        },
-      },
-    ];
-  }),
-);
+      fieldButtonBlock(corner),
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(FIELD_BUTTON_SM_CORNERS).map(([size, corner]) => [
+      catalogFieldButtonSquareKind(size),
+      fieldButtonBlock(corner, size),
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(FIELD_BUTTON_FULL_CORNERS).map(([kind, corner]) => [
+      kind,
+      fieldButtonBlock(corner),
+    ]),
+  ),
+};
 
 // Button and ToggleButton have one root box for CSS generation and Canvas typed definitions.
 // Keeping separate copies dropped fit-content in Canvas when the parent became a flex column.

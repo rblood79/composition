@@ -1,4 +1,3 @@
-import { catalogFieldButtonIsSquare } from "../document/derivedVariantProps";
 import { catalogAvatarCssSize } from "../document/avatarSizeValue";
 import { docCounters } from "../docCounters";
 import type { DefinitionId, TokenId, VisualField } from "../document/types";
@@ -487,6 +486,19 @@ export function catalogDerivedInlineVisual(
     ),
   });
 }
+/** Whether the Button rule's `field-button` block for `kind` sets a width · height. */
+function catalogFieldButtonSetsBox(kind: unknown): boolean {
+  if (typeof kind !== "string") return false;
+  const styles = (
+    activeComponentRulesTable().Button as {
+      containerVariants?: Record<
+        string,
+        Record<string, { styles?: Record<string, string> }>
+      >;
+    }
+  ).containerVariants?.["field-button"]?.[kind]?.styles;
+  return styles?.width !== undefined || styles?.height !== undefined;
+}
 /**
  * Whether `node` takes an own derived variant's rest value (`DERIVED_VARIANT_DRAW` `layout` ·
  * `paint`) — for its DOM · its layout (`layout` only).
@@ -497,10 +509,10 @@ export function catalogTakesDerivedVariant(
 ): boolean {
   const derived = node.derivedProps;
   if (!derived) return false;
-  // (A `sm`-corner field button is S2's `inputButton` square — its size is the box the engine lays
-  //  out, as the DOM's: the Button rule's `field-button` block. The other field buttons — a
-  //  Select's trigger · Pagination · SearchField's clear — keep the Button's own box.)
-  if (use === "layout" && catalogFieldButtonIsSquare(derived.fieldButton))
+  // (A field button whose Button-rule `field-button` block sets a box — S2's `inputButton` square
+  //  — lays out at that size, as the DOM's. The other field buttons — a Select's trigger ·
+  //  Pagination · SearchField's clear — keep the Button's own box.)
+  if (use === "layout" && catalogFieldButtonSetsBox(derived.fieldButton))
     return true;
   for (const [key, draw] of derivedVariantEntries)
     if (

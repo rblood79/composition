@@ -1,0 +1,69 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`field button kinds > the Canvas draws each kind's corner · border · square from the Button rule 1`] = `
+{
+  "borderWidth": 0,
+  "height": undefined,
+  "minHeight": undefined,
+  "minWidth": undefined,
+  "radius": {
+    "kind": "token",
+    "tokenId": "lib:token:radius_control-m_light",
+  },
+  "width": undefined,
+}
+`;
+
+exports[`field button kinds > the Canvas draws each kind's corner · border · square from the Button rule 2`] = `
+{
+  "borderWidth": 0,
+  "height": {
+    "kind": "token",
+    "tokenId": "lib:token:size_field-button_M_light",
+  },
+  "minHeight": 0,
+  "minWidth": 0,
+  "radius": {
+    "kind": "token",
+    "tokenId": "lib:token:radius_control-sm-m_light",
+  },
+  "width": {
+    "kind": "token",
+    "tokenId": "lib:token:size_field-button_M_light",
+  },
+}
+`;
+
+exports[`field button kinds > the Canvas draws each kind's corner · border · square from the Button rule 3`] = `
+{
+  "borderWidth": 0,
+  "height": {
+    "kind": "token",
+    "tokenId": "lib:token:size_field-button_XS_light",
+  },
+  "minHeight": 0,
+  "minWidth": 0,
+  "radius": {
+    "kind": "token",
+    "tokenId": "lib:token:radius_control-sm-s_light",
+  },
+  "width": {
+    "kind": "token",
+    "tokenId": "lib:token:size_field-button_XS_light",
+  },
+}
+`;
+
+exports[`field button kinds > the Canvas draws each kind's corner · border · square from the Button rule 4`] = `
+{
+  "borderWidth": 0,
+  "height": undefined,
+  "minHeight": undefined,
+  "minWidth": undefined,
+  "radius": {
+    "kind": "token",
+    "tokenId": "lib:token:radius_full_light",
+  },
+  "width": undefined,
+}
+`;

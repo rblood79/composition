@@ -3,16 +3,14 @@ import { catalogNotificationBadgeDigits } from "@composition/rendering";
 /**
  * A `fieldButton` kind for S2's `inputButton` square — the NumberField steppers · ComboBox ·
  * DatePicker · DateRangePicker · TextField password button · the FieldButton origin's sample.
- * The producer (`presence.ts` `catalogFieldButtonSize`) encodes it, the readers (`libraryVisual.ts`
- * `catalogTakesDerivedVariant` — the box the engine lays out) decode it here: one definition. The
- * Button rule's `field-button` blocks are keyed by the same strings (`componentRulesTable.ts`
- * `FIELD_BUTTON_SM_CORNERS`).
+ * The producer (`presence.ts` `catalogFieldButtonSize`) encodes it here and the Button rule's
+ * `field-button` blocks are keyed by the same strings (`componentRulesTable.ts`
+ * `FIELD_BUTTON_SM_CORNERS` · `FIELD_BUTTON_CORNER_VARIANTS`). Whether a kind is a square is the
+ * block's own data (it sets a width · height) — `libraryVisual.ts` reads it there, not from the name.
  */
 export const FIELD_BUTTON_SQUARE_PREFIX = "sm-";
 export const catalogFieldButtonSquareKind = (size: string): string =>
   `${FIELD_BUTTON_SQUARE_PREFIX}${size}`;
-export const catalogFieldButtonIsSquare = (kind: unknown): boolean =>
-  typeof kind === "string" && kind.startsWith(FIELD_BUTTON_SQUARE_PREFIX);
 
 /**
  * Container variant props no binding accepts (2026-10-28): the resolver derives them from a node's
