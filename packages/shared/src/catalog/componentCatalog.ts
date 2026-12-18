@@ -628,33 +628,11 @@ const FAMILY_2_ENTRIES: ComponentCatalogEntry[] = [
     placeable: false,
   }),
   // 비밀번호 칸은 TextField 의 `type="password"` 다 (보기 · 숨기기 버튼은 그 값이 나타낸다 —
-  //   `bindingMaps.passwordToggle`). 팔레트의 「password input」 은 그 값을 미리 정한 시작점일 뿐
-  //   별도 타입 · 원본이 아니다.
+  //   `bindingMaps.passwordToggle`). 별도 타입 · 원본 · 팔레트 항목은 없다 — Design 의 Input type 으로 고른다.
   primitiveEntry("TextField", "fields", FAMILY_2_CUTOVER, {
     category: "forms",
     label: "text field",
     icon: "RectangleEllipsis",
-    creationVariants: [
-      {
-        paletteId: "TextField",
-        label: "text field",
-        icon: "RectangleEllipsis",
-        searchLabels: [],
-        initialProps: {},
-      },
-      {
-        paletteId: "PasswordInput",
-        label: "password input",
-        icon: "Eye",
-        searchLabels: ["비밀번호", "password"],
-        initialProps: {
-          type: "password",
-          label: "Password",
-          placeholder: "Enter password...",
-          autoComplete: "current-password",
-        },
-      },
-    ],
   }),
   primitiveEntry("OtpInput", "fields", FAMILY_2_CUTOVER, {
     category: "forms",

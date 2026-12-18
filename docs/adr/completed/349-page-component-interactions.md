@@ -20,7 +20,7 @@ Implemented — 2026-12-18 (Accepted — 2026-12-17)
 
 > 2026-12-18 — Implemented 승격. 검사 항목은 Builder 타입 검사, 관련 Vitest 77건, D1·D2·D3 대조 게이트다. Menubar·Navigation Menu의 D1 예외는 `ssot-d1-exceptions.md`의 닫힌 목록에 전문을 올렸고, 대조 게이트 `adr349D1Exception.static.test.ts`가 직접 쓰는 role·ARIA·키·핸들러를 목록과 맞춘다. 실기기 OTP SMS 자동완성은 LOW deferred다 — 모바일 WebKit의 폼 제출·리셋·`one-time-code` 속성은 확인했고, 기기 수신 경로는 실기기 확인 시 breakdown에 기록한다.
 
-> 2026-12-18 — Password Input은 별도 원본이 아니라 TextField의 `type="password"` 설정으로 합쳤다 (사용자 결정 「근본안」). 보기·숨기기 버튼은 TextField 원본의 `bindingMaps`로 나타나고 팔레트 항목은 TextField의 시작점이다. [결정 표](../design/349-page-component-interactions-breakdown.md)
+> 2026-12-18 — Password Input은 별도 원본이 아니라 TextField의 `type="password"` 설정으로 합쳤다 (사용자 결정 「근본안」). 보기·숨기기 버튼은 TextField 원본의 `bindingMaps`로 나타나고 별도 팔레트 항목은 없다. [결정 표](../design/349-page-component-interactions-breakdown.md)
 
 ## Context
 

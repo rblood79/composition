@@ -346,12 +346,6 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     icon: "RectangleEllipsis",
   },
   {
-    type: "PasswordInput",
-    category: "forms",
-    label: "password input",
-    icon: "Eye",
-  },
-  {
     type: "OtpInput",
     category: "forms",
     label: "OTP input",

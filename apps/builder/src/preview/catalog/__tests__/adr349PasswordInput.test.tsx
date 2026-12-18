@@ -4,7 +4,7 @@ import { moveNodes } from "../../../../../../packages/shared/src/catalog/command
 import { getPaletteItems } from "../../../builder/panels/components/paletteItems";
 import { openAdr280Preview } from "./support/adr280Harness";
 
-/** A password field is a TextField whose `type` is password — the palette item is that start. */
+/** A password field is a TextField whose `type` is password — there is no palette item or type of its own. */
 const asPassword = (
   h: Awaited<ReturnType<typeof openAdr280Preview>>,
   id: string,
@@ -15,14 +15,10 @@ const asPassword = (
     autoComplete: "current-password",
   });
 
-it("offers the password input as a TextField start, not a type of its own", () => {
-  const items = getPaletteItems();
-  expect(items.map((item) => item.type)).toEqual(
-    expect.arrayContaining(["TextField", "PasswordInput"]),
-  );
-  const password = items.find((item) => item.type === "PasswordInput")!;
-  expect(password.componentType).toBe("TextField");
-  expect(password.initialProps).toMatchObject({ type: "password" });
+it("offers no password input of its own — only the TextField", () => {
+  const types = getPaletteItems().map((item) => item.type);
+  expect(types).toContain("TextField");
+  expect(types).not.toContain("PasswordInput");
 });
 
 it("keeps native form submission and reset when the password is visible", async () => {
