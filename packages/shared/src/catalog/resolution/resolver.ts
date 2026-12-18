@@ -1753,7 +1753,13 @@ export const CATALOG_PART_RULE_PASS_HOSTS: Readonly<
   Heading: new Set(["Disclosure"]),
   // (2026-11-13: a field's control Group passes its rules to its button's glyph —
   //  `.react-aria-Button .react-aria-Icon svg`: the clear cross · picker chevron · calendar.)
-  Group: new Set(["SearchField", "ComboBox", "DatePicker", "DateRangePicker"]),
+  Group: new Set([
+    "SearchField",
+    "ComboBox",
+    "DatePicker",
+    "DateRangePicker",
+    "TextField",
+  ]),
   // (2026-11-18 S2 structure: the pickers sit in the header row's heading group — CalendarMonth.)
   CalendarMonthPicker: new Set(["CalendarMonth"]),
   CalendarYearPicker: new Set(["CalendarMonth"]),

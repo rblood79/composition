@@ -72,6 +72,59 @@
 
 /* ── Tier 2: Composite Delegation ── */
 
+.react-aria-TextField[data-size="XS"] {
+  --tf-btn-size: var(--catalog-token-size-field-button-XS);
+}
+
+.react-aria-TextField[data-size="S"] {
+  --tf-btn-size: var(--catalog-token-size-field-button-S);
+}
+
+.react-aria-TextField[data-size="M"] {
+  --tf-btn-size: var(--catalog-token-size-field-button-M);
+}
+
+.react-aria-TextField[data-size="L"] {
+  --tf-btn-size: var(--catalog-token-size-field-button-L);
+}
+
+.react-aria-TextField[data-size="XL"] {
+  --tf-btn-size: var(--catalog-token-size-field-button-XL);
+}
+
+.react-aria-TextField .react-aria-Button {
+  flex: 0 0 auto;
+  width: var(--tf-btn-size);
+  height: var(--tf-btn-size);
+  min-height: 0;
+  min-width: 0;
+}
+
+.react-aria-TextField[data-size="XS"] {
+  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 12 / 1);
+}
+
+.react-aria-TextField[data-size="S"] {
+  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 14 / 1);
+}
+
+.react-aria-TextField[data-size="M"] {
+  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 16 / 1);
+}
+
+.react-aria-TextField[data-size="L"] {
+  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 18 / 1);
+}
+
+.react-aria-TextField[data-size="XL"] {
+  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 20 / 1);
+}
+
+.react-aria-TextField .react-aria-Button .react-aria-Icon svg {
+  width: var(--tf-glyph-size);
+  height: var(--tf-glyph-size);
+}
+
 .react-aria-TextField[data-size="S"] {
   --tf-side-label-offset: var(--catalog-token-field-side-label-offset-S, 4px);
 }

@@ -16098,7 +16098,56 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
-        delegation: [],
+        delegation: [
+          // type=password 의 보기 · 숨기기 버튼 (2026-12-18, 사용자 「DatePicker 와 같은 디자인 패턴」): the
+          //   control Group is the field's box (`CATALOG_BOXED_FIELDS`), the button a FieldButton instance
+          //   inside it — the S2 `inputButton` square (`{size.field-button.<S>}`), no margins (the box's
+          //   gap is the room before it). DatePicker's button · glyph delegation.
+          {
+            childSelector: ".react-aria-Button",
+            prefix: "tf-btn",
+            variables: {
+              XS: {
+                "--tf-btn-size": "var(--catalog-token-size-field-button-XS)",
+              },
+              S: {
+                "--tf-btn-size": "var(--catalog-token-size-field-button-S)",
+              },
+              M: {
+                "--tf-btn-size": "var(--catalog-token-size-field-button-M)",
+              },
+              L: {
+                "--tf-btn-size": "var(--catalog-token-size-field-button-L)",
+              },
+              XL: {
+                "--tf-btn-size": "var(--catalog-token-size-field-button-XL)",
+              },
+            },
+            bridges: {
+              flex: "0 0 auto",
+              width: "var(--tf-btn-size)",
+              height: "var(--tf-btn-size)",
+              "min-height": "0",
+              "min-width": "0",
+            },
+          },
+          {
+            // The field button's glyph: XS 12 · S 14 · M 16 · L 18 · XL 20 (× `--s2-scale`) — DatePicker's.
+            childSelector: ".react-aria-Button .react-aria-Icon svg",
+            prefix: "tf-glyph",
+            variables: {
+              XS: { "--tf-glyph-size": scaledLengthRef(12) },
+              S: { "--tf-glyph-size": scaledLengthRef(14) },
+              M: { "--tf-glyph-size": scaledLengthRef(16) },
+              L: { "--tf-glyph-size": scaledLengthRef(18) },
+              XL: { "--tf-glyph-size": scaledLengthRef(20) },
+            },
+            bridges: {
+              width: "var(--tf-glyph-size)",
+              height: "var(--tf-glyph-size)",
+            },
+          },
+        ],
       },
     },
   },

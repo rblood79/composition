@@ -802,7 +802,6 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
       "label": "string",
       "placeholder": "string",
       "type": "string",
-      "size": "string",
       "errorMessage": "string",
       "description": "string"
     },
@@ -810,7 +809,6 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
       "label": "Text Field",
       "placeholder": "Enter text...",
       "type": "text",
-      "size": "M",
       "errorMessage": "",
       "description": ""
     },
@@ -5941,27 +5939,13 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
   },
   {
     "id": "lib:template:component-textfield__visibility",
-    "definitionId": "lib:definition:type-Button",
-    "children": [
-      "lib:template:component-textfield__visibility-icon"
-    ],
+    "definitionId": "lib:definition:origin-component-fieldbutton",
+    "children": [],
     "props": {
-      "type": "button",
-      "variant": "secondary",
-      "fillStyle": "outline",
-      "size": "{size}",
+      "icon": "eye",
       "slot": "passwordVisibility"
     },
     "presentWith": "passwordToggle",
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-textfield__visibility-icon",
-    "definitionId": "lib:definition:type-Icon",
-    "children": [],
-    "props": {
-      "iconName": "eye"
-    },
     "visual": {}
   },
   {

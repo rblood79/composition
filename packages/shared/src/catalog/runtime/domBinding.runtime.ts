@@ -6,6 +6,7 @@ import {
   PASSWORD_VISIBILITY_SLOT,
   PasswordVisibilityButton,
   PasswordVisibilityInput,
+  usePasswordGlyphName,
 } from "./passwordVisibility.components";
 import { OtpCodeInput } from "./otpInput.components";
 import {
@@ -1438,6 +1439,16 @@ export const element =
       ...children,
     );
 
+/** An `eye` Icon: inside a password button it turns to `eye-off` while the password is shown. */
+function PasswordAwareIcon(props: Record<string, unknown>) {
+  const name = usePasswordGlyphName(String(props.iconName));
+  return createElement(Icon, {
+    ...props,
+    iconName: name,
+    "data-icon": name,
+  } as Parameters<typeof Icon>[0]);
+}
+
 const glyph =
   (
     fallbackName: string,
@@ -1452,66 +1463,75 @@ const glyph =
       node.derivedProps?._ownerIconName ?? node.props.iconName ?? fallbackName,
     );
     // (Both take the Icon's props — an Illustration's size is its node's S · M · L.)
-    return createElement(component as typeof Icon, {
-      key: node.id,
-      "data-catalog-id": node.id,
-      "data-icon": name,
-      iconName: name,
-      elementType:
-        node.derivedProps?._fieldLabelRole === "necessity-icon"
-          ? "span"
-          : "div",
-      ...(typeof node.props.slot === "string" ? { slot: node.props.slot } : {}),
-      ...(node.derivedProps?._fieldLabelRole === "necessity-icon"
-        ? {
-            "aria-hidden": node.derivedProps._fieldLabelInclude !== true,
-            "aria-label":
-              node.derivedProps._fieldLabelInclude === true
-                ? String(node.derivedProps._fieldLabelAria)
-                : undefined,
-            role:
-              node.derivedProps._fieldLabelInclude === true ? "img" : undefined,
-          }
-        : {}),
-      size: (node.derivedProps?._iconVariant ?? node.props.size) as
-        "S" | "M" | "L" | "XL" | undefined,
-      strokeWidth: Number(node.props.strokeWidth ?? 2),
-      style: {
-        ...style,
-        // (An item's remove glyph takes the item color — `derivedOf`, ADR-256 Phase 5d.)
-        color: cssColor(
-          node.derivedProps?._pickerIcon === true &&
-            node.derivedProps.color !== undefined
-            ? "inherit"
-            : ((node.derivedProps?.color as string | undefined) ??
-                node.visual.color),
-        ),
-        // (ADR-295 Phase 3b: an S2 icon step is its device variable — the touch set reaches the glyph.)
-        // (An authored px box — the Layout tab's width · height — is the glyph: `catalogGlyphBoxSize`.)
-        fontSize:
-          catalogGlyphBoxSize(node) ??
-          (node.derivedProps?.iconSize as number | undefined) ??
-          catalogDeviceGlyphSize(node.visual) ??
-          catalogGlyphSize(node) ??
-          fallbackSize,
-        // The resolved glyph sets the natural box too. Icon.css's default M height must
-        // not override XS/XL or a field-owned glyph; explicit authored boxes still win.
-        width:
-          style.width ??
-          catalogGlyphBoxSize(node) ??
-          (node.derivedProps?.iconSize as number | undefined) ??
-          catalogDeviceGlyphSize(node.visual) ??
-          catalogGlyphSize(node) ??
-          fallbackSize,
-        height:
-          style.height ??
-          catalogGlyphBoxSize(node) ??
-          (node.derivedProps?.iconSize as number | undefined) ??
-          catalogDeviceGlyphSize(node.visual) ??
-          catalogGlyphSize(node) ??
-          fallbackSize,
+    return createElement(
+      (name === "eye" && component === Icon
+        ? PasswordAwareIcon
+        : component) as typeof Icon,
+      {
+        key: node.id,
+        "data-catalog-id": node.id,
+        "data-icon": name,
+        iconName: name,
+        elementType:
+          node.derivedProps?._fieldLabelRole === "necessity-icon"
+            ? "span"
+            : "div",
+        ...(typeof node.props.slot === "string"
+          ? { slot: node.props.slot }
+          : {}),
+        ...(node.derivedProps?._fieldLabelRole === "necessity-icon"
+          ? {
+              "aria-hidden": node.derivedProps._fieldLabelInclude !== true,
+              "aria-label":
+                node.derivedProps._fieldLabelInclude === true
+                  ? String(node.derivedProps._fieldLabelAria)
+                  : undefined,
+              role:
+                node.derivedProps._fieldLabelInclude === true
+                  ? "img"
+                  : undefined,
+            }
+          : {}),
+        size: (node.derivedProps?._iconVariant ?? node.props.size) as
+          "S" | "M" | "L" | "XL" | undefined,
+        strokeWidth: Number(node.props.strokeWidth ?? 2),
+        style: {
+          ...style,
+          // (An item's remove glyph takes the item color — `derivedOf`, ADR-256 Phase 5d.)
+          color: cssColor(
+            node.derivedProps?._pickerIcon === true &&
+              node.derivedProps.color !== undefined
+              ? "inherit"
+              : ((node.derivedProps?.color as string | undefined) ??
+                  node.visual.color),
+          ),
+          // (ADR-295 Phase 3b: an S2 icon step is its device variable — the touch set reaches the glyph.)
+          // (An authored px box — the Layout tab's width · height — is the glyph: `catalogGlyphBoxSize`.)
+          fontSize:
+            catalogGlyphBoxSize(node) ??
+            (node.derivedProps?.iconSize as number | undefined) ??
+            catalogDeviceGlyphSize(node.visual) ??
+            catalogGlyphSize(node) ??
+            fallbackSize,
+          // The resolved glyph sets the natural box too. Icon.css's default M height must
+          // not override XS/XL or a field-owned glyph; explicit authored boxes still win.
+          width:
+            style.width ??
+            catalogGlyphBoxSize(node) ??
+            (node.derivedProps?.iconSize as number | undefined) ??
+            catalogDeviceGlyphSize(node.visual) ??
+            catalogGlyphSize(node) ??
+            fallbackSize,
+          height:
+            style.height ??
+            catalogGlyphBoxSize(node) ??
+            (node.derivedProps?.iconSize as number | undefined) ??
+            catalogDeviceGlyphSize(node.visual) ??
+            catalogGlyphSize(node) ??
+            fallbackSize,
+        },
       },
-    });
+    );
   };
 
 /**

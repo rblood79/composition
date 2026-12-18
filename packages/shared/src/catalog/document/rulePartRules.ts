@@ -120,7 +120,8 @@ const SUBPART_TOKENS: Readonly<
     SwitchButton: [".react-aria-SwitchButton"],
     SwitchIndicator: [".indicator"],
   },
-  TextField: { Input: [".react-aria-Input"] },
+  // (type=password 의 보기 · 숨기기 버튼은 control Group 안 FieldButton 인스턴스 — DatePicker 처럼 Group 을 건넌다.)
+  TextField: { Input: [".react-aria-Input"], Group: [".react-aria-Group"] },
   TextArea: { Input: [".react-aria-TextArea", ".react-aria-Input"] },
   ColorField: { Input: [".react-aria-Input"] },
   // Whole selectors (matched as written): the header Heading, its trigger Button and the panel's
@@ -181,17 +182,22 @@ const WRAPPED_PART_TOKENS: Readonly<
   }, // The field button's glyph (chevron · calendar — 2026-11-13): ComboBox · DatePicker ·
   // DateRangePicker reach it through their control Group (`CATALOG_PART_RULE_PASS_HOSTS`).
   ...Object.fromEntries(
-    ["ComboBox", "Select", "Cascader", "DatePicker", "DateRangePicker"].map(
-      (type) => [
-        type,
-        {
-          ".react-aria-Button .react-aria-Icon svg": {
-            childType: "Icon",
-            via: "Button",
-          },
+    [
+      "ComboBox",
+      "Select",
+      "Cascader",
+      "DatePicker",
+      "DateRangePicker",
+      "TextField",
+    ].map((type) => [
+      type,
+      {
+        ".react-aria-Button .react-aria-Icon svg": {
+          childType: "Icon",
+          via: "Button",
         },
-      ],
-    ),
+      },
+    ]),
   ),
 };
 /**

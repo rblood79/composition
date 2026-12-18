@@ -96,7 +96,8 @@ export const CATALOG_SIZE_PROPAGATION: Readonly<
   // (A calendar has no size — 사용자 2026-10-13: its month blocks follow its width, its header is
   //   fixed — `CalendarCommon.css` · `manualBoxRules`.)
   // ADR-253: a field's parts (`FIELD_PARTS`).
-  TextField: INPUT_FIELD_PARTS,
+  // (type=password 의 보기 · 숨기기 버튼은 FieldButton 인스턴스 — field size 를 받는다, 2026-12-18.)
+  TextField: [...INPUT_FIELD_PARTS, "Button"],
   TextArea: INPUT_FIELD_PARTS,
   // (S2 체크리스트 §4.1, 2026-11-22: TokenField = S2 TextArea 패턴 — its TokenInput in the box Group,
   //  the Token runs in it.)

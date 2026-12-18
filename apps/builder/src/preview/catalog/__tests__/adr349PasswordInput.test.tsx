@@ -77,7 +77,23 @@ it("toggles the same password input without submitting, exchanging values, or ch
     fireEvent.change(other, { target: { value: "second" } });
     const show = within(first).getByRole("button", { name: "Show password" });
     expect(show.getAttribute("type")).toBe("button");
+    // The glyph names the action: eye while hidden, eye-off while shown.
+    expect(show.querySelector("[data-icon]")?.getAttribute("data-icon")).toBe(
+      "eye",
+    );
     fireEvent.click(show);
+    expect(
+      within(first)
+        .getByRole("button", { name: "Hide password" })
+        .querySelector("[data-icon]")
+        ?.getAttribute("data-icon"),
+    ).toBe("eye-off");
+    expect(
+      within(second)
+        .getByRole("button", { name: "Show password" })
+        .querySelector("[data-icon]")
+        ?.getAttribute("data-icon"),
+    ).toBe("eye");
     expect(first.querySelector("input")).toBe(input);
     expect(input.type).toBe("text");
     expect(input.value).toBe("first");

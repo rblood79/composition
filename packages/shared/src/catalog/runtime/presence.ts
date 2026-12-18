@@ -3803,6 +3803,8 @@ const FIELD_BUTTON_OWNERS: ReadonlySet<string> = new Set([
   "SearchField",
   "DatePicker",
   "DateRangePicker",
+  // (2026-12-18 — type=password 의 보기 · 숨기기 버튼: DatePicker 의 달력 버튼과 같은 field 버튼.)
+  "TextField",
   // (2026-10-30 — 사용자 「pagination 의 button 에 border-radius S:7, M:8, L:9, XL:10」: the page
   //  buttons take the same size corners, not the pill.)
   "Pagination",
@@ -3820,6 +3822,7 @@ const FIELD_BUTTON_SM_OWNERS: ReadonlySet<string> = new Set([
   "ComboBox",
   "DatePicker",
   "DateRangePicker",
+  "TextField",
 ]);
 /** The fields whose button is a circle — S2 `ClearButton.tsx` `borderRadius: 'full'` (`fieldButton` `full`). */
 const FIELD_BUTTON_FULL_OWNERS: ReadonlySet<string> = new Set(["SearchField"]);

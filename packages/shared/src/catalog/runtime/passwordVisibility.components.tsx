@@ -18,6 +18,21 @@ import { useComponentStrings } from "../../i18n/componentStrings";
 import { overScopeProps } from "./racSlotScope";
 
 export const PASSWORD_VISIBILITY_SLOT = "passwordVisibility";
+/** The button's glyph names the action it takes: show while hidden, hide while shown. */
+const SHOW_ICON = "eye";
+const HIDE_ICON = "eye-off";
+
+/**
+ * Whether the password is shown, for the Icon inside its button — the button's Icon is a node of its
+ * own (a lazy node renderer), so the glyph is swapped where it is drawn (`usePasswordGlyphName`).
+ */
+const PasswordGlyphContext = createContext<boolean>(false);
+
+/** The glyph name an Icon draws: `eye` becomes `eye-off` inside a password button while it is shown. */
+export function usePasswordGlyphName(name: string): string {
+  const visible = useContext(PasswordGlyphContext);
+  return visible && name === SHOW_ICON ? HIDE_ICON : name;
+}
 
 const PasswordVisibilityContext = createContext<{
   visible: boolean;
@@ -67,15 +82,19 @@ export function PasswordVisibilityButton({
 
   const element = button as ReactElement<ButtonProps>;
   const forwarded = overScopeProps(element, rest) as ButtonProps;
-  return cloneElement(element, {
-    ...forwarded,
-    type: "button",
-    isDisabled:
-      state.disabled || element.props.isDisabled || forwarded.isDisabled,
-    "aria-label": t(state.visible ? "hidePassword" : "showPassword"),
-    onPress: (event) => {
-      state.setVisible(!state.visible);
-      (forwarded.onPress ?? element.props.onPress)?.(event);
-    },
-  });
+  return (
+    <PasswordGlyphContext.Provider value={state.visible}>
+      {cloneElement(element, {
+        ...forwarded,
+        type: "button",
+        isDisabled:
+          state.disabled || element.props.isDisabled || forwarded.isDisabled,
+        "aria-label": t(state.visible ? "hidePassword" : "showPassword"),
+        onPress: (event) => {
+          state.setVisible(!state.visible);
+          (forwarded.onPress ?? element.props.onPress)?.(event);
+        },
+      })}
+    </PasswordGlyphContext.Provider>
+  );
 }

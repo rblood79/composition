@@ -251,6 +251,10 @@ function boxEnd(
   if (fieldType === "SearchField") return { end: 0, gap: SEARCH_BOX_GAP_PX };
   // A plain text · date field: S2 `FieldGroup` `control()` — `edge-to-text` both sides, the input in it
   //   none (2026-11-14 사용자 「TextField · TextArea · ColorField · DateField · TimeField 도 S2 구조」).
+  // (A TextField with its password button shown: the DatePicker's box — the button ends it, the gap
+  //  is the room before it.)
+  if (fieldType === "TextField" && buttoned)
+    return { end: STEPPER_END_PX[key]!, gap: dateBoxGap(size) };
   if (PLAIN_BOXED_FIELDS.has(fieldType ?? ""))
     return { end: inputBox(size).paddingX };
   return { end: 0 };
