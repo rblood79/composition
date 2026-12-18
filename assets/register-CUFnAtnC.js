@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-Bjvl2R1B.js";

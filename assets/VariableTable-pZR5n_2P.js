@@ -1,0 +1,1 @@
+export{t as VariableTable}from"./VariableTable-BFD_pAc6.js";
