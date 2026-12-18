@@ -46,6 +46,7 @@ const WITH_SELECT = [
   "Cascader",
   "SegmentedControlItem",
   "Tab",
+  "OtpInput",
   "TextArea",
   ...END_CONTROL_FIELDS,
   "Tag",
@@ -172,6 +173,24 @@ describe("formula set · A group rules", () => {
     );
     for (const size of ["S", "M", "L"])
       expect(rule.sizes[size]!.gap).toBe(step.gap);
+  });
+
+  it("OtpInput: the cells' font is 16, so the control is the 16-font step's H high (a cell is a square H) with py between cells", () => {
+    const selectors = (
+      table.OtpInput as unknown as {
+        structure: {
+          composition: {
+            staticSelectors: Record<string, Record<string, string>>;
+          };
+        };
+      }
+    ).structure.composition.staticSelectors;
+    expect(ladder.L.fontSize).toBe(16);
+    expect(selectors["& [data-otp-control]"]!.height).toBe(
+      `${ladder.L.height}px`,
+    );
+    expect(selectors["& [data-otp-cells]"]!.gap).toBe(`${ladder.L.gap}px`);
+    expect(ladder.L.height).toBeGreaterThan(32); // S2 draws 32 for the same 16 font
   });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {

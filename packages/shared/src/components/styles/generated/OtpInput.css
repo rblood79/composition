@@ -32,6 +32,7 @@
   .react-aria-OtpInput [data-otp-control] {
     position: relative;
     direction: ltr;
+    height: 32px;
   }
 
   .react-aria-OtpInput [data-otp-cells] {

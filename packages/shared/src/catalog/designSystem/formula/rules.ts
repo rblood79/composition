@@ -17,6 +17,7 @@ import {
   S2_BORDER_WIDTH_TOKENS,
   scaledLengthRef,
 } from "@composition/rendering";
+import { OTP_CELL } from "../../rule/otpInput";
 import { derive, px, type Rule } from "../authoring";
 import type { StoredComponentRule } from "../types";
 import {
@@ -193,6 +194,30 @@ const TAB = () =>
   });
 
 /**
+ * OtpInput: the cells' text is fixed at 16 (`OTP_CELL.fontSize` — S2 has no size of its own for it), so the ladder
+ * step whose font is 16 (L) gives the row: a cell is a square `H` high (`lh + 2·py`, 20 + 16 = 36), `py` between
+ * cells. The control's height and the cells' gap are the rule's `staticSelectors` (the sheet and the Canvas read the
+ * same entries — `runtime/otpCell.ts`); the cell's own font, border and radius stay the default's.
+ */
+const OTP_INPUT = () =>
+  derive("OtpInput", (rule) => {
+    const step = FORMULA_SIZES.map((size) => ladder[size]).find(
+      (candidate) => candidate.fontSize === OTP_CELL.fontSize,
+    );
+    if (!step)
+      throw new Error(`OtpInput: no ladder step has font ${OTP_CELL.fontSize}`);
+    const selectors = (
+      rule.structure as {
+        composition: {
+          staticSelectors: Record<string, Record<string, string>>;
+        };
+      }
+    ).composition.staticSelectors;
+    selectors["& [data-otp-control]"]!.height = `${step.height}px`;
+    selectors["& [data-otp-cells]"]!.gap = `${step.gap}px`;
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -272,6 +297,7 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   ToggleButton: ACTION("ToggleButton"),
   SegmentedControlItem: SEGMENTED_ITEM(),
   Tab: TAB(),
+  OtpInput: OTP_INPUT(),
   Select: SELECT("Select", "select"),
   Cascader: SELECT("Cascader", "cascader"),
   Tag: TAG(),

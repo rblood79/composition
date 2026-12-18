@@ -29,7 +29,13 @@ export const OTP_INPUT_RULE: ComponentRule = {
       gap: "var(--spacing-xs)",
       containerStyles: { width: "fit-content", gap: "var(--spacing-xs)" },
       staticSelectors: {
-        "& [data-otp-control]": { position: "relative", direction: "ltr" },
+        "& [data-otp-control]": {
+          position: "relative",
+          direction: "ltr",
+          // the cells' row height — the control's own (the origin template states no height; the Canvas reads this
+          //   same selector, `runtime/otpCell.ts`)
+          height: `${OTP_CELL.height}px`,
+        },
         "& [data-otp-cells]": {
           display: "flex",
           height: "100%",

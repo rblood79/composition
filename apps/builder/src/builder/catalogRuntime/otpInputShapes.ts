@@ -1,9 +1,10 @@
-import { resolveToken, type Shape } from "@composition/rendering";
+import type { Shape } from "@composition/rendering";
 import {
   catalogOtpCells,
   OTP_CODE_LENGTH,
 } from "../../../../../packages/shared/src/catalog/document/otpInput";
 import { OTP_CELL } from "../../../../../packages/shared/src/catalog/rule/otpInput";
+import { catalogOtpCell } from "../../../../../packages/shared/src/catalog/runtime/otpCell";
 
 export function catalogOtpInputShapes(
   rect: { width: number; height: number },
@@ -12,9 +13,10 @@ export function catalogOtpInputShapes(
   length = OTP_CODE_LENGTH,
 ): Shape[] {
   const digits = catalogOtpCells(code, length);
-  const gap = Number(resolveToken(OTP_CELL.gap));
+  const metrics = catalogOtpCell();
+  const gap = metrics.gap;
   const width = (rect.width - gap * (digits.length - 1)) / digits.length;
-  if (width <= OTP_CELL.borderWidth || rect.height <= OTP_CELL.borderWidth)
+  if (width <= metrics.borderWidth || rect.height <= metrics.borderWidth)
     return [];
 
   return digits.flatMap((digit, index) => {
@@ -25,9 +27,9 @@ export function catalogOtpInputShapes(
       y: 0,
       width,
       height: rect.height,
-      radius: OTP_CELL.radius,
+      radius: metrics.radius,
       color: disabled ? OTP_CELL.disabledBorderColor : OTP_CELL.borderColor,
-      borderWidth: OTP_CELL.borderWidth,
+      borderWidth: metrics.borderWidth,
     };
     if (!digit) return [cell];
     return [
@@ -38,7 +40,7 @@ export function catalogOtpInputShapes(
         x,
         y: rect.height / 2,
         maxWidth: width,
-        fontSize: OTP_CELL.fontSize,
+        fontSize: metrics.fontSize,
         fontFamily: OTP_CELL.fontFamily,
         align: "center",
         baseline: "middle",

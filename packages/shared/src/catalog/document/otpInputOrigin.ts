@@ -1,4 +1,3 @@
-import { OTP_CELL } from "../rule/otpInput";
 import { OTP_DEFAULT_CONTROL_WIDTH } from "./otpInput";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
@@ -53,9 +52,9 @@ export const OTP_INPUT_TEMPLATES: readonly LibraryTemplateNode[] = [
     definitionId: "lib:definition:origin-component-input",
     children: [],
     props: {},
+    // (no height: the control's is the OtpInput rule's — `[data-otp-control]` · `runtime/otpCell.ts`)
     visual: {
       width: OTP_DEFAULT_CONTROL_WIDTH,
-      height: OTP_CELL.height,
     },
   },
   {
