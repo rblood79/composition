@@ -852,6 +852,21 @@ export function sizeLengthCss(
   return pin ? `var(${pin(key)}, ${css})` : css;
 }
 
+/**
+ * A size block's horizontal padding. `paddingXEdge: "outer"` states the distance to the box's outer edge, so the
+ * border (the variant's `--catalog-button-border-width`, else the size's own) comes off it — the width of a
+ * Button does not change between its fill and outline variants, as its height does not (`controlPaddingBlock`).
+ */
+function paddingXCss(
+  size: SizeSpec,
+  pin?: (key: string) => string,
+  key: "paddingX" | "paddingLeft" | "paddingRight" = "paddingX",
+): string {
+  const base = sizeLengthCss(size, "paddingX", pin);
+  if (key !== "paddingX" || size.paddingXEdge !== "outer") return base;
+  return `calc(${base} - var(--catalog-button-border-width, ${borderWidthToCSS(size.borderWidth)}))`;
+}
+
 function controlPaddingBlock(size: SizeSpec): string | undefined {
   const desktop = s2ControlPaddingY(size);
   if (desktop === undefined) return undefined;
@@ -903,11 +918,11 @@ function generateSizeStyles(
     const pl =
       size.paddingLeft !== undefined
         ? `${size.paddingLeft}px`
-        : sizeLengthCss(size, "paddingX", options?.lengthPin);
+        : paddingXCss(size, options?.lengthPin);
     const pr =
       size.paddingRight !== undefined
         ? `${size.paddingRight}px`
-        : sizeLengthCss(size, "paddingX", options?.lengthPin);
+        : paddingXCss(size, options?.lengthPin);
     // (ADR-345 §3.1 — a set's stated centring takes this path too; the default set keeps its numbers.)
     const y =
       (size.controlPaddingY === "center" && controlPaddingBlock(size)) ||
@@ -916,7 +931,7 @@ function generateSizeStyles(
   } else {
     const block = controlPaddingBlock(size);
     lines.push(
-      `  padding: ${block ?? `${size.paddingY}px`} ${sizeLengthCss(size, "paddingX", options?.lengthPin)};`,
+      `  padding: ${block ?? `${size.paddingY}px`} ${paddingXCss(size, options?.lengthPin)};`,
     );
   }
 

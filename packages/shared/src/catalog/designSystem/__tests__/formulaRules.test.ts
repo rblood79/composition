@@ -3,12 +3,17 @@
  * the set's final table (the numbers a Canvas · generated CSS consumer reads), and a control box keeps its
  * outer size whatever the border.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { hydrateDesignSystem } from "../hydrate";
+import { setActiveDesignSystem } from "../active";
+import { designSystemGeneratedSheets } from "../css";
+import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
+import { resolveCatalogRuleCanvasBox } from "../../resolvers/resolveCatalogRuleCanvasBox";
 import { FORMULA_DESIGN_SYSTEM } from "../formula";
 import { FORMULA_SIZES, controlLadder } from "../formula/ladder";
 import { FORMULA_RULES, sizeBorder } from "../formula/rules";
 
+afterEach(() => setActiveDesignSystem(SPECTRUM2_DESIGN_SYSTEM));
 const result = hydrateDesignSystem(FORMULA_DESIGN_SYSTEM);
 const table = (result.ok ? result.set.table : {}) as unknown as Record<
   string,
@@ -200,5 +205,37 @@ describe("formula set · A group rules", () => {
       // the box sits py from the chip's top and bottom: H = box + 2·py
       expect(icon + 2 * ladder[size].py).toBe(ladder[size].height);
     }
+  });
+
+  it("Button · LinkButton: paddingX is the distance to the OUTER edge (px), so the width does not change between fill and outline", () => {
+    for (const type of ["Button", "LinkButton"]) {
+      const rule = table[type] as unknown as {
+        sizes: Record<string, { paddingX: number; paddingXEdge: string }>;
+      };
+      for (const size of FORMULA_SIZES) {
+        expect(rule.sizes[size]!.paddingXEdge, `${type} ${size}`).toBe("outer");
+        expect(rule.sizes[size]!.paddingX, `${type} ${size}`).toBe(
+          ladder[size].px,
+        );
+      }
+    }
+    // (the default set states the padding itself — nothing changes there)
+    const base = SPECTRUM2_DESIGN_SYSTEM.table as unknown as Record<
+      string,
+      { sizes: Record<string, { paddingXEdge?: string }> }
+    >;
+    expect(base.Button!.sizes.M!.paddingXEdge).toBe("padding");
+  });
+
+  it("Button: the generated size block takes the variant's border off the outer padding; the Canvas box side stays the outer distance for the box model to take the border off", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    const css = designSystemGeneratedSheets(result.set).get("Button") ?? "";
+    expect(css).toMatch(
+      /padding: [^;]*calc\(var\(--catalog-token-button-padding-x-M[^;]* - var\(--catalog-button-border-width, [^;]*\);/,
+    );
+    setActiveDesignSystem(result.set);
+    const box = resolveCatalogRuleCanvasBox("Button", "M");
+    // (the Canvas box's side is the outer distance; `catalogBoxModel` takes the record's border off it)
+    expect(box.paddingLeft).toBe(ladder.M.px);
   });
 });

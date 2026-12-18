@@ -199,8 +199,10 @@ export function catalogDeviceControlCss(
   visual: Readonly<Record<string, unknown>>,
   /** The document records the line — `catalogDeviceTypographyCss` keeps it. */
   keepLine = false,
+  /** `paddingXEdge: "outer"` — the record's `paddingX` measures to the outer edge (the border comes off it). */
+  paddingXOuter = false,
 ): void {
-  catalogDeviceSpacingCss(style, visual);
+  catalogDeviceSpacingCss(style, visual, paddingXOuter);
   // A square of the control height (a NumberField stepper — `--nf-btn-size`) or of an S2 icon step
   //   (a Button's · Disclosure trigger's Icon — Phase 3b): its sides.
   for (const key of ["width", "height"] as const) {
@@ -282,6 +284,7 @@ const RELATIVE_LENGTH_PROPERTIES = {
 function catalogDeviceSpacingCss(
   style: CSSProperties,
   visual: Readonly<Record<string, unknown>>,
+  paddingXOuter = false,
 ): void {
   const inline = style as Record<string, unknown>;
   for (const [key, properties] of Object.entries(RELATIVE_LENGTH_PROPERTIES)) {
@@ -290,10 +293,14 @@ function catalogDeviceSpacingCss(
     const value = resolveToken(ref as TokenRef);
     const css = ruleLengthCss(ref);
     if (typeof value !== "number" || !css || visual[key] !== value) continue;
+    // (`paddingXEdge: "outer"` — the box model's side is the form's value less the record's border: the device
+    //  formula less the same border.)
+    const border =
+      key === "paddingX" && paddingXOuter ? Number(visual.borderWidth) || 0 : 0;
     for (const property of properties) {
       const current = px(inline[property]);
-      if (current !== undefined && Math.abs(current - value) < 1e-3)
-        inline[property] = css;
+      if (current !== undefined && Math.abs(current - (value - border)) < 1e-3)
+        inline[property] = border > 0 ? `calc(${css} - ${border}px)` : css;
     }
   }
 }

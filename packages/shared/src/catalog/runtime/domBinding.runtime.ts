@@ -242,6 +242,7 @@ import {
   catalogBoxModel,
   catalogGlyphBoxSize,
   catalogGlyphSize,
+  catalogPaddingXOuter,
   catalogTextMetrics,
   type CatalogLength,
 } from "./boxModel";
@@ -5585,7 +5586,12 @@ function authoredStyle(
   const keepLine = catalogWrittenLineNumber(root, node);
   if (node.bindingId !== "icon")
     catalogDeviceTypographyCss(style, node.visual, keepLine);
-  catalogDeviceControlCss(style, node.visual, keepLine);
+  catalogDeviceControlCss(
+    style,
+    node.visual,
+    keepLine,
+    catalogPaddingXOuter(node),
+  );
   // (S2 `centerPadding()` over the box's own line — a line written on a Disclosure trigger. The record's
   //  whole visual: a node here may carry its authored values only.)
   const centered = root.domInputs.get(node.id) ?? node;

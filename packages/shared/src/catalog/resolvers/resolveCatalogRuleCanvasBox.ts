@@ -232,6 +232,8 @@ export function resolveCatalogRuleCanvasBox(
       assign("paddingBottom", paddingY);
     }
     if (typeof sizeRecord.paddingX === "number") {
+      // (`paddingXEdge: "outer"` stays the distance to the outer edge here: the box model takes the record's
+      //  border off it — `catalogBoxModel`, as the generated size block does — `paddingXCss`.)
       assign("paddingLeft", sizeRecord.paddingX);
       assign("paddingRight", sizeRecord.paddingX);
     }

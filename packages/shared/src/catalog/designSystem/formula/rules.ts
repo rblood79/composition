@@ -9,10 +9,9 @@
  * The border is the box's own (`{border.width.thin}` on Tag · Badge · ActionButton · ToggleButton): `px` and
  * `py` are distances to the outer edge, so the box's height and width stay at `H` and `px·2 + content`.
  *
- * Button · LinkButton: the border depends on the variant (fill 0 · outline 2 — `BUTTON_BORDER_WIDTH`), so the
- * size block's `paddingX` can only be the fill's: an outline Button is 2 × 2px wider (the default set's too — 74.44
- * vs 78.44 at M). Taking the border off the horizontal padding needs a Canvas consumer that is not there yet
- * (see `.agent/memory/formula-control-ladder.md`, phase 3).
+ * Button · LinkButton: the border depends on the variant (fill 0 · outline 2 — `BUTTON_BORDER_WIDTH`), so their size
+ * blocks state `paddingX` as the distance to the outer edge (`paddingXEdge: "outer"`): the generated block writes
+ * `calc(paddingX − border)` and the Canvas box takes the same border off (`boxModel.ts`).
  */
 import { S2_BORDER_WIDTH_TOKENS } from "@composition/rendering";
 import { derive, px, type Rule } from "../authoring";
@@ -61,9 +60,18 @@ function writeControl(rule: Rule, slots: Slots): void {
 }
 
 const BUTTON = (type: "Button" | "LinkButton") =>
-  derive(type, (rule) =>
-    writeControl(rule, { gap: true, iconGap: true, border: 0 }),
-  );
+  derive(type, (rule) => {
+    writeControl(rule, { gap: true, iconGap: true, border: 0 });
+    // The border depends on the variant (fill 0 · outline 2), so the size block states the distance to the OUTER
+    // edge (`px`) and the box takes the variant's border off it — the width, like the height, does not change
+    // between fill and outline.
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (!block) continue;
+      block.paddingX = px(ladder[size as FormulaSize].px);
+      block.paddingXEdge = "outer";
+    }
+  });
 const ACTION = (type: "ActionButton" | "ToggleButton") =>
   derive(type, (rule) => writeControl(rule, { gap: true }));
 

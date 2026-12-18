@@ -869,6 +869,8 @@ export interface SizeSpec {
    * in the control shape centres).
    */
   controlPaddingY?: "center" | "explicit";
+  /** ADR-345 — `outer`: `paddingX` is the distance to the outer edge (the padding is `paddingX − border`). */
+  paddingXEdge?: "padding" | "outer";
 
   /**
    * ADR-345 §4.2 — the keys the rule's size block declares (a replaced rule's — the default set's
