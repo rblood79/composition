@@ -1,1 +1,0 @@
-export{d as publishedDesignSystemFor}from"./designSystem-BAmgyz4s.js";
