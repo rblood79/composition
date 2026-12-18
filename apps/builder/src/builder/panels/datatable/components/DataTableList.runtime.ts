@@ -12,6 +12,7 @@
 import { ACTION_ICONS } from "../../../config/actionIcons";
 
 import { findLinkedApi } from "../utils/collectionBadgeStatus";
+import type { DataCheckResult } from "../utils/dataCheck";
 /** 여러 화면에 공통으로 나오는 액션의 아이콘 정본 (`config/actionIcons.ts`). */
 export const AddIcon = ACTION_ICONS.add;
 
@@ -21,6 +22,7 @@ export const DeleteIcon = ACTION_ICONS.delete;
 export interface DataTableListProps {
   projectId: string;
   editingId: string | null;
+  check?: DataCheckResult | undefined;
   onEditingChange: (id: string | null) => void;
   onCreateClick: () => void;
 }

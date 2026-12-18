@@ -2713,6 +2713,54 @@ const catalog: TranslationKeys = {
     "relation.code.complete": "조회 범위",
     "relation.hint":
       "받은 데이터에서 관계를 점검합니다. 일부만 조회한 경우 전체 정상 여부는 확정하지 않습니다.",
+    checksTitle: "데이터 점검",
+    checksOpen: "데이터 점검",
+    "dataCheck.filter": "점검 결과 보기",
+    "dataCheck.noneViolation": "확정된 위반이 없습니다",
+    "dataCheck.noneUnknown": "확인하지 못한 항목이 없습니다",
+    "dataCheck.empty": "(빈 값)",
+    "dataCheck.impactLabel": "영향:",
+    "dataCheck.openRow": "행 보기",
+    "dataCheck.openField": "필드 열기",
+    "dataCheck.openTable": "표 열기",
+    "dataCheck.scanning": "프로젝트 데이터를 점검하고 있습니다…",
+    "dataCheck.failed":
+      "점검을 마치지 못했습니다. 데이터 점검을 닫았다가 다시 열어 주세요.",
+    "dataCheck.noRules": "점검할 데이터 규칙이 없습니다.",
+    "dataCheck.hint":
+      "미확인 항목을 판정하려면 데이터를 더 받거나 현재 점검 범위를 벗어난 행을 확인해야 합니다.",
+    "dataCheck.code.keyEmpty": "키가 비어 있는 행",
+    "dataCheck.code.keyShared": "같은 키를 가진 행이 둘 이상",
+    "dataCheck.code.keyIncomplete": "전체 행의 키를 확인하지 못함",
+    "dataCheck.code.limitIncomplete": "일부 행이나 한계 값을 확인하지 못함",
+    "dataCheck.code.unit": "값과 한계의 단위가 다름",
+    "dataCheck.code.limitAmbiguous":
+      "한계를 읽는 참조 키가 둘 이상의 행에 있음",
+    "dataCheck.impact.required":
+      "이 행은 대상과 연결되지 않아 관련 행 보기 · 집계에서 빠집니다",
+    "dataCheck.impact.missing":
+      "연결한 대상을 찾지 못해 이름 · 집계 값이 비어 보입니다",
+    "dataCheck.impact.ambiguous":
+      "같은 키의 대상 행이 둘 이상이라 어느 행인지 정할 수 없어 값을 읽지 않습니다",
+    "dataCheck.impact.minimum": "연결된 행이 최소 개수보다 적습니다",
+    "dataCheck.impact.maximum": "연결된 행이 최대 개수를 넘었습니다",
+    "dataCheck.impact.overlap":
+      "같은 대상의 기간이 겹쳐 일정 · 점유가 겹쳐 보입니다",
+    "dataCheck.impact.period":
+      "시작 · 종료 값을 읽지 못한 행이 있어 겹침을 확인하지 못했습니다",
+    "dataCheck.impact.complete":
+      "받은 데이터가 일부라 전체가 정상인지 확정하지 못했습니다",
+    "dataCheck.impact.keyEmpty": "키가 비어 있는 행은 참조로 찾을 수 없습니다",
+    "dataCheck.impact.keyShared":
+      "참조가 어느 행을 가리키는지 정할 수 없어 값을 읽지 않습니다",
+    "dataCheck.impact.keyIncomplete":
+      "수신하지 않은 행에 비어 있거나 중복된 키가 있을 수 있습니다",
+    "dataCheck.impact.limitIncomplete":
+      "확인하지 못한 행에는 한계 위반이 있을 수 있습니다",
+    "dataCheck.impact.unit":
+      "단위가 다른 값은 비교하지 않으므로 등급을 계산하지 않습니다 (변환하지 않음)",
+    "dataCheck.impact.limitAmbiguous":
+      "한계를 정할 수 없어 등급을 계산하지 않습니다",
     "rollup.asOf": "기준일",
     "rollup.now": "지금",
     "rollup.specificDate": "지정일",
@@ -4950,6 +4998,15 @@ const formattedMessages: Record<
     `사용처 ${String(args?.count ?? 0)}`,
   "datatable.variableMigrated": (args) =>
     `'${String(args?.name ?? "")}' 을 ${String(args?.page ?? "")} 페이지 변수로 옮겼습니다`,
+  "datatable.dataCheck.counts": (args) =>
+    `위반 ${String(args?.violation ?? 0)} · 미확인 ${String(args?.unknown ?? 0)}`,
+  "datatable.dataCheck.violation": (args) => `위반 ${String(args?.count ?? 0)}`,
+  "datatable.dataCheck.unknown": (args) => `미확인 ${String(args?.count ?? 0)}`,
+  "datatable.dataCheck.valid": (args) => `정상 ${String(args?.count ?? 0)}`,
+  "datatable.dataCheck.allClear": (args) =>
+    `점검한 ${String(args?.count ?? 0)}개 항목이 모두 정상입니다`,
+  "datatable.dataCheck.more": (args) =>
+    `표시 한도를 넘은 결과가 ${String(args?.count ?? 0)}건 더 있습니다`,
   "datatable.tableMeta": (args) =>
     `${String(args?.fields ?? 0)}개 필드 · ${String(args?.rows ?? 0)}개 행`,
   "datatable.usedBy": (args) => `사용처 ${String(args?.count ?? 0)}`,

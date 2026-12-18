@@ -26,7 +26,16 @@ interface Source {
 }
 export interface RelationDiagnostic {
   field: string;
+  /**
+   * The row the line is about — `at` says whose: the source table's own row (its key value), or the
+   * target table's row (the key value a source row points at). `""` = no one row.
+   */
   row: string;
+  at: "source" | "target";
+  /** Index in the exact source or target snapshot that produced this diagnostic. */
+  index?: number;
+  /** The target key field that owned the match (which may differ from the declared table key). */
+  targetField?: string;
   status: "valid" | "violation" | "unknown";
   code:
     | "required"
@@ -40,12 +49,16 @@ export interface RelationDiagnostic {
 }
 const raw = (id: string) =>
   id.replace(/^data:collection:/, "").replace(/^data:field:/, "");
-function snapshot(source: Source) {
+export function relationRowsSnapshot(source: Source) {
   const pending = source.status === "loading" || source.status === "error";
   return {
     rows:
       source.referenceRows?.rows ??
-      (source.useMockData ? source.mockData : source.runtimeData) ??
+      (source.useMockData
+        ? source.mockData
+        : pending
+          ? []
+          : source.runtimeData) ??
       [],
     complete:
       !pending &&
@@ -61,7 +74,7 @@ export function relationDiagnostics(
   timeZone: string,
 ): RelationDiagnostic[] {
   const result: RelationDiagnostic[] = [];
-  const own = snapshot(source);
+  const own = relationRowsSnapshot(source);
   const fields = source.schema ?? [];
   for (const field of fields) {
     const reference = fieldReferenceOf(field);
@@ -71,41 +84,76 @@ export function relationDiagnostics(
       row: string,
       code: RelationDiagnostic["code"],
       status: RelationDiagnostic["status"] = "violation",
-    ) => result.push({ field: field.id ?? field.key, row, code, status });
+      at: RelationDiagnostic["at"] = "source",
+      index?: number,
+      targetField?: string,
+    ) =>
+      result.push({
+        field: field.id ?? field.key,
+        row,
+        at,
+        code,
+        status,
+        ...(index !== undefined ? { index } : {}),
+        ...(targetField !== undefined ? { targetField } : {}),
+      });
     const target = targets.find(
       (t) => raw(t.id ?? "") === reference.collectionId,
     );
-    const key = target?.schema?.find(
+    const targetKey = target?.schema?.find(
       (f) => raw(f.id ?? f.key) === reference.keyField,
-    )?.key;
+    );
     const targetRows = target
-      ? snapshot(target)
+      ? relationRowsSnapshot(target)
       : { rows: [], complete: false };
     const match = viewTargetMatch(
       { schema: viewRunSchema(target?.schema), rows: targetRows.rows },
       reference.keyField,
     );
-    if (!match || !key) {
-      emit("", "missing", "unknown");
+    if (!match || !targetKey) {
+      emit("", "missing", "unknown", "target");
       continue;
     }
+    const aggregate =
+      rules.min !== undefined || rules.max !== undefined || !!rules.noOverlap;
     const targetKeys = new Set<string>();
-    for (const item of targetRows.rows) {
-      const value = (item as Record<string, unknown>)?.[key];
-      if (value != null && value !== "") targetKeys.add(String(value));
+    const positions = new Map<unknown, number>();
+    if (aggregate || rules.serverUnique) {
+      for (const [index, item] of targetRows.rows.entries()) {
+        const value = (item as Record<string, unknown>)?.[targetKey.key];
+        if (value != null && value !== "") {
+          targetKeys.add(String(value));
+          if (aggregate) positions.set(item, index);
+        }
+      }
     }
+    const emitTarget = (
+      value: string,
+      code: RelationDiagnostic["code"],
+      status: RelationDiagnostic["status"],
+      item: unknown,
+    ) =>
+      emit(
+        value,
+        code,
+        status,
+        "target",
+        positions.get(item),
+        targetKey.id ?? targetKey.key,
+      );
     if (rules.serverUnique) {
       for (const value of targetKeys)
-        if (match(value).kind === "ambiguous") emit(value, "ambiguous");
+        if (match(value).kind === "ambiguous")
+          emit(value, "ambiguous", "violation", "target");
     }
     const buckets = new Map<string, Record<string, unknown>[]>();
     const ownKey = fields.find((f) => f.id === source.keyField)?.key ?? "id";
-    for (const item of own.rows) {
+    for (const [index, item] of own.rows.entries()) {
       const row = item as Record<string, unknown>;
       const id = String(row[ownKey] ?? "");
       const value = row[field.key];
       if (value == null || value === "") {
-        if (rules.required) emit(id, "required");
+        if (rules.required) emit(id, "required", "violation", "source", index);
         continue;
       }
       const valueKey = String(value);
@@ -115,26 +163,36 @@ export function relationDiagnostics(
           id,
           kind === "ambiguous" ? "ambiguous" : "missing",
           kind === "ambiguous" || targetRows.complete ? "violation" : "unknown",
+          "source",
+          index,
         );
         continue;
       }
-      const bucket = buckets.get(valueKey) ?? [];
-      bucket.push(row);
-      buckets.set(valueKey, bucket);
+      if (aggregate) {
+        const bucket = buckets.get(valueKey) ?? [];
+        bucket.push(row);
+        buckets.set(valueKey, bucket);
+      }
     }
-    for (const value of targetKeys) {
-      if (match(value).kind !== "row") continue;
+    for (const value of aggregate ? targetKeys : []) {
+      const matched = match(value);
+      if (matched.kind !== "row") continue;
       const rows = buckets.get(value) ?? [];
       if (rules.max !== undefined && rows.length > rules.max)
-        emit(value, "maximum");
+        emitTarget(value, "maximum", "violation", matched.row);
       if (rules.min !== undefined && rows.length < rules.min)
-        emit(value, "minimum", own.complete ? "violation" : "unknown");
+        emitTarget(
+          value,
+          "minimum",
+          own.complete ? "violation" : "unknown",
+          matched.row,
+        );
       if (rules.noOverlap) {
         const period = source.periods?.find((p) => p.id === rules.noOverlap);
         const start = fields.find((f) => f.id === period?.start)?.key;
         const end = fields.find((f) => f.id === period?.end)?.key;
         if (!period || !start || !end) {
-          emit(value, "period", "unknown");
+          emitTarget(value, "period", "unknown", matched.row);
           continue;
         }
         const spans = rows.map((r) =>
@@ -144,14 +202,14 @@ export function relationDiagnostics(
           }),
         );
         if (spans.some((s) => typeof s === "string"))
-          emit(value, "period", "unknown");
+          emitTarget(value, "period", "unknown", matched.row);
         const valid = spans
           .filter((s) => typeof s !== "string")
           .sort((a, b) => a.start - b.start);
         let lastEnd = -Infinity;
         for (const span of valid) {
           if (span.start < lastEnd) {
-            emit(value, "overlap");
+            emitTarget(value, "overlap", "violation", matched.row);
             break;
           }
           lastEnd = Math.max(lastEnd, span.end);

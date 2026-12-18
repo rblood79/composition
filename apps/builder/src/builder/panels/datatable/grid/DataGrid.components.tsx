@@ -128,6 +128,7 @@ import {
 import { notifyKnownRefusal } from "../../../catalogRuntime/operationNotice";
 
 import { useDataStore } from "../../../stores/data";
+import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
 import {
   isPageField,
   PAGES_DATA_ID,
@@ -276,6 +277,10 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
   const [frozenKeys, setFrozenKeys] = useState<readonly string[]>([]);
   const [pendingPaste, setPendingPaste] = useState<GridPastePlan | null>(null);
   const [focusRequest, setFocusRequest] = useState<CellCoord | null>(null);
+  const [layout] = useState(() => new FrozenTableLayout());
+  // 「데이터 점검」 의 줄이 가리킨 자리 — 행이면 그 칸으로, 필드뿐이면 그 열 편집기를 연다.
+  const locate = useDataTableEditorStore((state) => state.locate);
+  const clearLocate = useDataTableEditorStore((state) => state.clearLocate);
   // (ADR-313 — the rows with the source kind their file told: JSON · CSV text.)
   const [importRows, setImportRows] = useState<{
     rows: Record<string, unknown>[];
@@ -510,40 +515,113 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
     if (scroller) scroller.scrollLeft = scroller.scrollWidth;
   }, [schemaLength, addingField, virtualized]);
 
-  // 포커스 이동 — commit/취소/행 추가 뒤 대상 셀로. RAC 는 DOM focus 이벤트로 focusedKey 를 맞춘다.
+  // A field-only request must bring its header into the viewport before the header can read it.
+  useLayoutEffect(() => {
+    if (
+      !locate ||
+      locate.tableId !== collectionId ||
+      locate.rowKey !== undefined ||
+      locate.rowIndex !== undefined
+    )
+      return;
+    const field = schema.find(
+      (item) => (item.id ?? item.key) === locate.fieldId,
+    );
+    if (!field || isSystemField(table, field)) {
+      clearLocate(locate.nonce);
+      return;
+    }
+    if (!virtualized) return;
+
+    let attempts = 0;
+    let frame = 0;
+    const reveal = () => {
+      const root = rootRef.current;
+      const parts = root && resolveScroller(root, true);
+      if (parts) layout.revealColumn(parts.scroller, field.key);
+      if (attempts++ < 5) frame = requestAnimationFrame(reveal);
+      else clearLocate(locate.nonce);
+    };
+    reveal();
+    return () => cancelAnimationFrame(frame);
+  }, [locate, collectionId, schema, table, virtualized, layout, clearLocate]);
+
+  // 「데이터 점검」 의 줄이 가리킨 자리로 — 보기 상태 (검색 · 정렬) 는 풀어 그 행이 보이게 한다.
+  useEffect(() => {
+    if (
+      !locate ||
+      locate.tableId !== collectionId ||
+      (locate.rowKey === undefined && locate.rowIndex === undefined)
+    )
+      return;
+    const frame = requestAnimationFrame(() => {
+      if (useDataTableEditorStore.getState().locate?.nonce !== locate.nonce)
+        return;
+      clearLocate(locate.nonce);
+      if (!table.useMockData) return;
+      const field = locate.fieldId
+        ? schema.find((item) => (item.id ?? item.key) === locate.fieldId)
+        : schema[0];
+      const column = field?.key;
+      const keyOf =
+        schema.find((item) => item.id === table.keyField)?.key ?? "id";
+      let index = locate.rowIndex ?? -1;
+      if (locate.row && rows[index] !== locate.row) {
+        index = rows.indexOf(locate.row);
+      } else if (!locate.row && locate.rowIndex === undefined) {
+        index = rows.findIndex(
+          (row) => String(row[keyOf] ?? "") === locate.rowKey,
+        );
+      }
+      if (index < 0 || index >= rows.length || column === undefined) return;
+      setFilterText("");
+      setSort(null);
+      setFocusRequest({ rowIndex: index, key: column });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    locate,
+    clearLocate,
+    collectionId,
+    schema,
+    rows,
+    table.keyField,
+    table.useMockData,
+  ]);
+
+  // Mount a virtualized cell before moving focus to it. RAC keeps its focused key in sync via DOM focus.
   useLayoutEffect(() => {
     if (!focusRequest || !rootRef.current) return;
     const root = rootRef.current;
     const selector = `[data-row-index="${focusRequest.rowIndex}"][data-field-key="${focusRequest.key.replace(/["\\]/g, "\\$&")}"]`;
-    const target = root.querySelector<HTMLElement>(selector);
-    if (target) {
-      target.focus();
-      setFocusRequest(null);
-      return;
-    }
-    // 가상화 — 대상 행이 아직 안 그려졌으면 (행 추가 뒤 마지막 행) 그 위치로 스크롤하고 다음 프레임에 재시도
-    const scroller = root.querySelector<HTMLElement>('[role="grid"]');
-    if (!scroller) {
-      setFocusRequest(null);
-      return;
-    }
-    scroller.scrollTop = Math.max(0, focusRequest.rowIndex * GRID_ROW_HEIGHT);
+    const parts = resolveScroller(root, virtualized);
+    const visibleIndex = items.findIndex(
+      ({ index }) => index === focusRequest.rowIndex,
+    );
     let attempts = 0;
-    let raf = 0;
-    const retry = () => {
-      const el = root.querySelector<HTMLElement>(selector);
-      if (el) {
-        el.focus();
+    let frame = 0;
+    const focus = () => {
+      const target = root.querySelector<HTMLElement>(selector);
+      if (target) target.focus({ preventScroll: virtualized });
+      if (parts && virtualized && visibleIndex >= 0) {
+        layout.revealColumn(parts.scroller, focusRequest.key);
+        layout.revealRow(parts.scroller, focusRequest.rowIndex, visibleIndex);
+      }
+      if (
+        target ||
+        !parts ||
+        !virtualized ||
+        visibleIndex < 0 ||
+        attempts++ >= 5
+      ) {
         setFocusRequest(null);
-      } else if (attempts++ < 5) {
-        raf = requestAnimationFrame(retry);
       } else {
-        setFocusRequest(null);
+        frame = requestAnimationFrame(focus);
       }
     };
-    raf = requestAnimationFrame(retry);
-    return () => cancelAnimationFrame(raf);
-  }, [focusRequest, rows, editing]);
+    focus();
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, items, editing, virtualized, layout]);
 
   const neighbor = useCallback(
     (coord: CellCoord, move: CommitMove): CellCoord => {
@@ -1331,7 +1409,7 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
           {virtualized ? (
             <ResizableTableContainer className="datagrid-scroll">
               <Virtualizer<FrozenLayoutOptions>
-                layout={FrozenTableLayout}
+                layout={layout}
                 layoutOptions={{
                   rowHeight: GRID_ROW_HEIGHT,
                   headingHeight: GRID_ROW_HEIGHT,
@@ -1461,6 +1539,37 @@ class FrozenTableLayout<T> extends TableLayout<T, FrozenLayoutOptions> {
     const keys = invalidationContext.layoutOptions?.frozenColumns;
     this.frozen = new Set(keys ? keys.split("\0") : []);
     super.update(invalidationContext);
+  }
+
+  /** Use the current column geometry, including resized and frozen columns. */
+  revealColumn(scroller: HTMLElement, key: string): void {
+    const column = this.layoutNodes.get(key)?.layoutInfo;
+    if (!column || column.isSticky) return;
+    let pinnedWidth = 0;
+    for (const sticky of [SELECT_COLUMN, ...this.frozen]) {
+      pinnedWidth = Math.max(
+        pinnedWidth,
+        this.layoutNodes.get(sticky)?.layoutInfo.rect.maxX ?? 0,
+      );
+    }
+    const left = scroller.scrollLeft;
+    const right = left + scroller.clientWidth;
+    if (column.rect.x < left + pinnedWidth || column.rect.maxX > right) {
+      scroller.scrollLeft = Math.max(0, column.rect.x - pinnedWidth);
+    }
+  }
+
+  revealRow(scroller: HTMLElement, key: number, visibleIndex: number): void {
+    // An offscreen row may have no cached layout. getLayoutInfo would build the entire table.
+    const rect = this.layoutNodes.get(key)?.layoutInfo.rect;
+    const headingHeight = this.headingHeight ?? GRID_ROW_HEIGHT;
+    const rowHeight = this.rowHeight ?? GRID_ROW_HEIGHT;
+    const y = rect?.y ?? headingHeight + visibleIndex * rowHeight;
+    const bottom = rect?.maxY ?? y + rowHeight;
+    const top = scroller.scrollTop;
+    if (y < top + headingHeight || bottom > top + scroller.clientHeight) {
+      scroller.scrollTop = Math.max(0, y - headingHeight);
+    }
   }
 
   // The header · body row groups clip by default (`overflow: hidden`), which makes each group the
@@ -1594,6 +1703,27 @@ function ColumnHead({
   const onOpenPanel = (options?: { focus?: "type" }) => {
     if (!system) setEditor(options ?? {});
   };
+  // 「데이터 점검」 이 이 열을 가리켰다 (행 없이 필드만) — 편집기를 연다. RAC Table 은 열 머리 자식을
+  // `dependencies` 가 바뀔 때만 다시 그리므로 prop 이 아니라 store 를 직접 구독한다.
+  const locate = useDataTableEditorStore((state) => state.locate);
+  const clearLocate = useDataTableEditorStore((state) => state.clearLocate);
+  useEffect(() => {
+    if (
+      !locate ||
+      locate.tableId !== table.id ||
+      locate.rowKey !== undefined ||
+      locate.rowIndex !== undefined ||
+      locate.fieldId !== (field.id ?? field.key) ||
+      system
+    )
+      return;
+    // Wait for the grid's initial focus before opening the popover.
+    const frame = requestAnimationFrame(() => {
+      clearLocate(locate.nonce);
+      setEditor({});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [locate, clearLocate, table.id, field.id, field.key, system]);
   const SortGlyph =
     sortDirection === "ascending"
       ? ArrowUpNarrowWide

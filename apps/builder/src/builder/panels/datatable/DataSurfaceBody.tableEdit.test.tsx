@@ -64,7 +64,11 @@ afterEach(() => {
 
 const close = vi.fn();
 const body = () => (
-  <DataSurfaceBody mode={{ type: "table-edit", tableId: "c1" }} close={close} />
+  <DataSurfaceBody
+    mode={{ type: "table-edit", tableId: "c1" }}
+    close={close}
+    check={{ status: "pending" }}
+  />
 );
 
 describe("DataSurfaceBody · table-edit shell", () => {
@@ -79,9 +83,7 @@ describe("DataSurfaceBody · table-edit shell", () => {
     const actions = Array.from(
       container.querySelectorAll(".panel-actions button"),
     );
-    expect(actions.map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Close",
-    ]);
+    expect(actions.map((b) => b.getAttribute("aria-label"))).toEqual(["Close"]);
     expect(container.querySelector(".panel-title-text")?.textContent).toBe(
       "Users",
     );

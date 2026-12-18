@@ -1102,9 +1102,14 @@
 
 ## 지금 열려 있는 것
 
-2026-12-18 기준으로 열린 ADR은 5건이다. 완료 표 366건과 별도 보관한 254·255·910·911·921을 합쳐 전체 376건이다.
+2026-12-19 기준으로 열린 ADR은 6건이다. 완료 표 366건과 별도 보관한 254·255·910·911·921을 합쳐 전체 377건이다.
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
+
+#### [350](350-data-check-view-project-wide-violations-unverified.md) — 데이터 점검 — 프로젝트의 모든 표를 한 화면에서 점검 (위반 · 미확인 · 정상, 판정은 343 · 347 의 읽기를 한 곳에서 모음)
+
+- **상태**: Proposed 2026-12-19. 프로젝트 전체 점검 화면(사용자 시안 1안)과 Round 1 수리를 작업 트리에 반영했다. [설계 리뷰](reviews/350.md)
+- **범위**: 활성 스냅샷과 검사 범위, 바운드 행과 공유하는 한계 입력, 가상화 격자 이동과 API 필드 이동, Tables 화면의 단일 분할 점검. 저장 형식 변경 0. 사용자 결정 4건과 상태 전이는 열려 있다. [breakdown](design/350-data-check-view-project-wide-violations-unverified-breakdown.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 하나의 소스로 세 배포 형태 — platform 어댑터 · 빌드 대상 (웹 · Chrome 확장 · Electron)
 
@@ -1147,7 +1152,7 @@
 
 > **참고**: ADR-029에 동일 번호의 [Text Edit Overlay UX 개선](completed/029-text-edit-overlay-improvements.md) 문서가 존재하며, ADR-027의 후속 개선으로 Phase 1-2 모두 구현 완료 (Accepted).
 
-### 권장 착수 순서 — 2026-12-18 갱신
+### 권장 착수 순서 — 2026-12-19 갱신
 
 > **완료 이력** (execute-adr): 915(2026-07-16) → 151(07-17) → 148(07-17) → 149(07-19) → 150-A1(07-19, 이후 07-20 철회) → 154(07-19) → 153(07-27~~28, P4 는 G4 미달 미도입 종결) → 이후 155~~193 순차 종결 → 117(2026-08-28, Phase 0~~4 / G0~~G5 종결) → 195(2026-08-27) → 196(2026-08-28, Phase 0~~4 / G0~~G4 종결) → 206(09-07) → 194(09-08) → 209·210(09-10) → 211·215(09-11) → 212·213·216·217(09-12) → 218(09-13) → 214·219(09-14) → 202(09-16) → 013(09-17, Phase 0~~3 / G0~~G3 종결) → 221(09-17, Phase 0~~4) → 201(09-17, worktree 3 병렬 Phase 0~~4 / G0~~G5 종결 + 후속 2 같은 날) → 222(09-17, Phase 0~~3 / G0~~G5 종결 같은 날) → 223(09-18, Phase 0~~3 / G0~~G5 종결 같은 날) → 225(09-19, Phase 0~~4 / G0~~G6 종결 같은 날) → 224(09-19, G5 소유자 확인으로 종결) → 226(09-19, Phase 0~~3 / G0~~G4 종결 같은 날 + ADR-221 잔존 gesture session 결함 수리) → 228(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 3 수리: chartType canonical diff · scene origin props · ref resolve O(n²); codex round 3 같은 날 — Button 안 Button · origin 재정렬 보존 · parity 56 pair Skia 픽셀 · scene.build 계측) → 229(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 9 + 사용자 지적 3 수리).
 >
@@ -1159,6 +1164,7 @@
 |  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                 | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
 |  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
 |  4   | [346](346-one-source-three-targets-platform-adapter.md)                                        | Accepted 2026-12-15 · 설계 Round 2 pending 0 · 문서 스키마·저장 형식 변경 0               | 선행 235 Implemented · 결정 1 · 8 확정 (appId 도메인만 Phase 3 전) · 남은 결정 6 · Phase 0 조사 7항목 · 다른 열린 ADR과 선후 없음                                                                                                        |
+|  5   | [350](350-data-check-view-project-wide-violations-unverified.md)                               | Proposed 2026-12-19 · Round 1 수리 반영 · 저장 형식 변경 0                                | 사용자 결정 4건(전체 읽기 · 계층 순환 소속 · 검사·표시 상한 · 가져오기 연결), 게이트 결과는 breakdown 참조                                                                                                                               |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                        | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |

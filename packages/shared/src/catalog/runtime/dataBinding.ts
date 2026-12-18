@@ -466,9 +466,18 @@ function limitRowsReader(
 ): ((rows: readonly unknown[]) => readonly unknown[]) | undefined {
   const schema = viewRunSchema(table.schema);
   if (!hasLimitParts(schema)) return undefined;
-  const targets = viewRunReferences(sources, withLimitCells);
-  const options = table.useMockData ? {} : { serverFirst: true };
+  const { targets, options } = limitInputsOf(table, sources);
   return (rows) => withLimitCells(rows, schema, targets, options);
+}
+
+function limitInputsOf(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+) {
+  return {
+    targets: viewRunReferences(sources, withLimitCells),
+    options: table.useMockData ? {} : { serverFirst: true },
+  };
 }
 
 /** The collection with its rows read by `read`, in the slot they came from (undefined = not loaded). */
@@ -609,6 +618,64 @@ function optionRowsSource(
   };
 }
 
+function rowsBeforeLimits(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+  childrenKey?: string,
+  now?: number,
+) {
+  const referenced = referenceCellsTable(table, sources, childrenKey);
+  const withReferences = referenced?.table ?? table;
+  const rollRows = rollupRowsReader(
+    withReferences,
+    referenced
+      ? sources.map((source) => (source === table ? withReferences : source))
+      : sources,
+    now,
+  );
+  const rolled = tableReadBy(withReferences, rollRows);
+  const withRollups = rolled ?? withReferences;
+  return {
+    referenced,
+    rolled,
+    rollRows,
+    withRollups,
+    sources:
+      referenced || rolled
+        ? sources.map((source) => (source === table ? withRollups : source))
+        : sources,
+  };
+}
+
+/** Data checks read the same reference, rollup, formula and limit-part inputs as bound rows. */
+export function catalogLimitCheckInputs(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+  rowCap: number,
+) {
+  sources = sharedDefinitionSources(sources);
+  table = sources.find((source) => source.id === table.id) ?? table;
+  const prepared = rowsBeforeLimits(table, sources);
+  const schema = viewRunSchema(prepared.withRollups.schema);
+  const { targets, options } = limitInputsOf(
+    prepared.withRollups,
+    prepared.sources,
+  );
+  const snapshot = resolveCollectionSnapshot(prepared.withRollups);
+  // Keep full observed sources available to references and rollups, even when only a
+  // prefix of their resulting rows is tested for limit issues.
+  const window =
+    snapshot.data.length > rowCap
+      ? snapshot.data.slice(0, rowCap)
+      : snapshot.data;
+  const parts = withLimitCells(window, schema, targets, options);
+  return {
+    rows: withComputedCells(parts, schema),
+    schema,
+    read: limitReaderOf(schema, targets),
+  };
+}
+
 export function catalogBoundRows(
   ref: CatalogRowBinding,
   given: readonly CollectionDataSource[],
@@ -667,32 +734,19 @@ export function catalogBoundRows(
     )
       return [{ key: ref.key, values: {} }];
   }
-  // (ADR-338 Decision 3 — each reference field's target values beside it, the rows whose page is
-  //  gone left out: every reader below — a view, the items, the trees — reads these rows.)
-  const referenced = referenceCellsTable(
+  const {
+    referenced,
+    rolled,
+    rollRows,
+    withRollups,
+    sources: beforeLimits,
+  } = rowsBeforeLimits(
     found,
     given,
     resolveFieldRoles(dataBinding, found.schema, found.keyField)?.children,
-  );
-  // (ADR-343 Decision 6 — each rollup field's cell, over the rows with their reference cells: the
-  //  formulas below read them, and so does every reader of these rows.)
-  const withReferences = referenced?.table ?? found;
-  const rollRows = rollupRowsReader(
-    withReferences,
-    referenced
-      ? given.map((source) => (source === found ? withReferences : source))
-      : given,
     ref.query?.now,
   );
-  const rolled = tableReadBy(withReferences, rollRows);
-  const withRollups = rolled ?? withReferences;
-  // (ADR-343 Decision 8 — the limit parts' cells, over the rows with their reference · rollup cells.)
-  const limitRows = limitRowsReader(
-    withRollups,
-    referenced || rolled
-      ? given.map((source) => (source === found ? withRollups : source))
-      : given,
-  );
+  const limitRows = limitRowsReader(withRollups, beforeLimits);
   const limited = tableReadBy(withRollups, limitRows);
   const table = limited ?? withRollups;
   const sources =

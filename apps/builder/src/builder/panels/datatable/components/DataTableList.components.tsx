@@ -35,6 +35,8 @@ import { ActionIconButton } from "../../../components/ui/ActionIconButton";
 import { useDataStore } from "../../../stores/data";
 
 import { announceDataPanelStatus } from "../stores/dataPanelStatusStore";
+import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
+import "./DataCheckView.css";
 
 import { useDataUsageSource } from "../usage/dataUsageSource";
 
@@ -53,6 +55,7 @@ import {
 export function DataTableList({
   projectId,
   editingId,
+  check,
   onEditingChange,
   onCreateClick,
 }: DataTableListProps) {
@@ -76,8 +79,7 @@ export function DataTableList({
   );
   const usage = usageSource.useCollectionUsage(collections);
 
-  // Silence unused variable warning
-  void projectId;
+  const openChecks = useDataTableEditorStore((state) => state.openChecks);
 
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   // Settings — the table settings popover anchors under the row's actions cell (G6 수정 9 · 10).
@@ -133,6 +135,31 @@ export function DataTableList({
       }
       collapsible={false}
     >
+      {collections.length > 0 && (
+        <Button
+          className="control-button datatable-check-entry"
+          data-status={
+            !check
+              ? undefined
+              : check.violation > 0
+                ? "violation"
+                : check.unknown > 0
+                  ? "unknown"
+                  : "valid"
+          }
+          onPress={() => openChecks(projectId)}
+        >
+          <span>{localize("checksOpen", "Data check")}</span>
+          {check && (
+            <span className="datatable-check-entry-count">
+              {t("dataCheck.counts", {
+                violation: check.violation,
+                unknown: check.unknown,
+              })}
+            </span>
+          )}
+        </Button>
+      )}
       {collections.length === 0 ? (
         <EmptyState
           icon={<Table2 size={32} />}
@@ -211,6 +238,23 @@ export function DataTableList({
                     </div>
                     <div className="elementItemLabel" title={meta}>
                       <span className="datatable-tree-name">{table.name}</span>
+                      {(() => {
+                        const held = check?.counts.get(table.id);
+                        if (!held) return null;
+                        const violation = held.violation > 0;
+                        return (
+                          <span
+                            className="datatable-check-badge"
+                            data-status={violation ? "violation" : "unknown"}
+                            title={t("dataCheck.counts", {
+                              violation: held.violation,
+                              unknown: held.unknown,
+                            })}
+                          >
+                            {violation ? held.violation : held.unknown}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <div
                       className="elementItemActions"

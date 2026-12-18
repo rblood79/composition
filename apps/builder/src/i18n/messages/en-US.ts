@@ -2722,6 +2722,55 @@ const catalog: TranslationKeys = {
     "relation.code.complete": "Query coverage",
     "relation.hint":
       "Checks cover the loaded data. If only some rows are loaded, the rest remain unverified.",
+    checksTitle: "Data check",
+    checksOpen: "Data check",
+    "dataCheck.filter": "Check results",
+    "dataCheck.noneViolation": "No confirmed violations",
+    "dataCheck.noneUnknown": "Nothing left unverified",
+    "dataCheck.empty": "(empty)",
+    "dataCheck.impactLabel": "Impact:",
+    "dataCheck.openRow": "Show row",
+    "dataCheck.openField": "Open field",
+    "dataCheck.openTable": "Open table",
+    "dataCheck.scanning": "Checking project data…",
+    "dataCheck.failed":
+      "The check could not finish. Close and reopen Data check to try again.",
+    "dataCheck.noRules": "There are no data rules to check.",
+    "dataCheck.hint":
+      "Unverified checks need more data or rows outside the current check range.",
+    "dataCheck.code.keyEmpty": "Rows with an empty key",
+    "dataCheck.code.keyShared": "A key held by more than one row",
+    "dataCheck.code.keyIncomplete": "Key coverage is incomplete",
+    "dataCheck.code.limitIncomplete": "Limit coverage is incomplete",
+    "dataCheck.code.unit": "The value and its limit are in different units",
+    "dataCheck.code.limitAmbiguous":
+      "The limit's reference key is held by more than one row",
+    "dataCheck.impact.required":
+      "This row is not linked to a target, so it is left out of related views and rollups",
+    "dataCheck.impact.missing":
+      "The linked target is not found, so names and rollup values look empty",
+    "dataCheck.impact.ambiguous":
+      "More than one target row has the key, so no row can be chosen and the value is not read",
+    "dataCheck.impact.minimum": "Fewer rows are linked than the minimum",
+    "dataCheck.impact.maximum": "More rows are linked than the maximum",
+    "dataCheck.impact.overlap":
+      "Periods of the same target overlap, so schedules and occupancy show overlapped",
+    "dataCheck.impact.period":
+      "Some rows have start or end values that cannot be read, so overlap is unchecked",
+    "dataCheck.impact.complete":
+      "The data received is partial, so it cannot be confirmed that everything is OK",
+    "dataCheck.impact.keyEmpty":
+      "A row with an empty key cannot be found by a reference",
+    "dataCheck.impact.keyShared":
+      "A reference cannot tell which row it points at, so the value is not read",
+    "dataCheck.impact.keyIncomplete":
+      "Empty or duplicate keys may exist in rows that were not received",
+    "dataCheck.impact.limitIncomplete":
+      "Some rows or limit values could not be checked",
+    "dataCheck.impact.unit":
+      "Values in different units are not compared, so no grade is calculated (no conversion)",
+    "dataCheck.impact.limitAmbiguous":
+      "The limit cannot be decided, so no grade is calculated",
     "rollup.asOf": "As of",
     "rollup.now": "Now",
     "rollup.specificDate": "Specific date",
@@ -4976,6 +5025,17 @@ const formattedMessages: Record<
     `Used in ${String(args?.count ?? 0)}`,
   "datatable.variableMigrated": (args) =>
     `Moved '${String(args?.name ?? "")}' to page variables of ${String(args?.page ?? "")}`,
+  "datatable.dataCheck.counts": (args) =>
+    `${String(args?.violation ?? 0)} violations · ${String(args?.unknown ?? 0)} unverified`,
+  "datatable.dataCheck.violation": (args) =>
+    `Violations ${String(args?.count ?? 0)}`,
+  "datatable.dataCheck.unknown": (args) =>
+    `Unverified ${String(args?.count ?? 0)}`,
+  "datatable.dataCheck.valid": (args) => `OK ${String(args?.count ?? 0)}`,
+  "datatable.dataCheck.allClear": (args) =>
+    `All ${String(args?.count ?? 0)} checked items are OK`,
+  "datatable.dataCheck.more": (args) =>
+    `${String(args?.count ?? 0)} more results exceed the display limit`,
   "datatable.tableMeta": (args) =>
     `${String(args?.fields ?? 0)} fields · ${String(args?.rows ?? 0)} rows`,
   "datatable.usedBy": (args) => `used by ${String(args?.count ?? 0)}`,

@@ -54,6 +54,7 @@ import { PanelSplitter } from "../../layout/PanelSplitter";
 import "../navigator/NavigatorPanel.css";
 import "./DataTablePanel.css";
 import { useDataTableI18n } from "./useDataTableI18n";
+import { useDataCheck } from "./hooks/useDataCheck";
 
 /** Below this width the list and the body take turns (one column). */
 export const DATA_SURFACE_NARROW_MAX = 459;
@@ -116,6 +117,7 @@ export function dataTableTabFor(
   switch (mode.type) {
     case "table-create":
     case "table-edit":
+    case "checks":
       return "tables";
     case "api-create":
     case "api-edit":
@@ -157,6 +159,12 @@ function DataTablePanelContent() {
   const isLoading = useDataStore((state) => state.isLoading);
 
   const mode = useDataTableEditorMode();
+  const check = useDataCheck(
+    !isLoading &&
+      mode?.type === "checks" &&
+      mode.projectId === currentProjectId,
+    currentProjectId,
+  );
   const openTableCreator = useDataTableEditorStore(
     (state) => state.openTableCreator,
   );
@@ -231,7 +239,11 @@ function DataTablePanelContent() {
   const bodyFor = (
     forTab: DataTableTab,
   ): NonNullable<DataTableEditorMode> | null =>
-    mode && dataTableTabFor(mode) === forTab ? mode : null;
+    mode &&
+    dataTableTabFor(mode) === forTab &&
+    (mode.type !== "checks" || mode.projectId === currentProjectId)
+      ? mode
+      : null;
 
   const editingTableId = mode?.type === "table-edit" ? mode.tableId : null;
 
@@ -269,6 +281,7 @@ function DataTablePanelContent() {
                 key={dataSurfaceModeKey(body)}
                 mode={body}
                 close={close}
+                check={check}
               />
             ) : (
               <div className="datatable-surface-empty">
@@ -347,6 +360,11 @@ function DataTablePanelContent() {
             "tables",
             <DataTableList
               projectId={projectId}
+              check={
+                check.status === "ready" && !isLoading
+                  ? check.result
+                  : undefined
+              }
               editingId={editingTableId}
               onEditingChange={(id) => {
                 if (id) openTableEditor(id);

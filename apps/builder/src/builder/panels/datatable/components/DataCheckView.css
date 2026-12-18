@@ -1,0 +1,112 @@
+@layer builder-system {
+  /**
+ * DataCheckView — 「데이터 점검」 (시안 1). 줄 = 점 · 객체 · 문제 값 · 사유 · 영향 · 고칠 자리 버튼.
+ * 색은 상태 토큰 (위반 negative · 미확인 notice) 만 쓰고 줄 모양은 패널 어법 (`--spacing-*` · `--text-xs`).
+ */
+  .datatable-check-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-xs);
+  }
+  .datatable-check-valid {
+    margin-inline-start: auto;
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
+  .datatable-check-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .datatable-check-line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .datatable-check-dot {
+    width: 8px;
+    height: 8px;
+    margin-block-start: 5px;
+    border-radius: 50%;
+    background: var(--negative);
+  }
+  .datatable-check-line[data-status="unknown"] .datatable-check-dot {
+    background: var(--notice);
+  }
+  .datatable-check-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--spacing-sm);
+    min-width: 0;
+  }
+  .datatable-check-object {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .datatable-check-value {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+  .datatable-check-reason {
+    color: var(--fg);
+  }
+  .datatable-check-impact {
+    flex-basis: 100%;
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
+  .datatable-check-note {
+    margin: 0;
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
+
+  /* 표 목록의 입구 · 행 배지 (같은 결과 — `useDataCheck`) */
+  .datatable-check-entry {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 var(--spacing-sm);
+    width: 100%;
+    height: auto;
+    min-height: var(--control-size);
+    padding-block: var(--spacing-3xs);
+    white-space: normal;
+    text-align: start;
+  }
+  .datatable-check-entry::before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--fg-muted);
+  }
+  .datatable-check-entry[data-status="violation"]::before {
+    background: var(--negative);
+  }
+  .datatable-check-entry[data-status="unknown"]::before {
+    background: var(--notice);
+  }
+  .datatable-check-entry-count {
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
+  .datatable-check-badge {
+    margin-inline-start: var(--spacing-xs);
+    padding: 0 var(--spacing-xs);
+    border-radius: 8px;
+    color: var(--negative);
+    font-size: var(--text-xs);
+  }
+  .datatable-check-badge[data-status="unknown"] {
+    color: var(--notice);
+  }
+}

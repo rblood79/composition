@@ -142,6 +142,7 @@ function pathTargets(
 /** A value field read against its limit: the answer, and the floor · ceiling it was read against. */
 export interface LimitReading {
   readonly outcome: LimitOutcome;
+  readonly pending?: true;
   /** The floor · ceiling as numbers — only when both are readable and the ceiling is above the floor. */
   readonly min?: number;
   readonly max?: number;
@@ -187,7 +188,7 @@ export function limitReaderOf(
     const stepOf = (
       at: CatalogLimitValue | undefined,
       from: unknown,
-    ): { cell: LimitCell; unit?: string | null } => {
+    ): { cell: LimitCell; unit?: string | null; partialMissing?: true } => {
       if (at === undefined) return { cell: undefined };
       if (typeof at === "number") return { cell: at };
       const first = schema.find((field) => field.id === fieldId(at[0]!));
@@ -212,6 +213,8 @@ export function limitReaderOf(
       if (!matchOf) return { cell: LIMIT_TARGET_GONE };
       const found = matchOf(key);
       if (found.kind === "pending") return { cell: LIMIT_TARGET_PENDING };
+      if (found.kind === "missing" && target.partial)
+        return { cell: LIMIT_TARGET_GONE, partialMissing: true };
       // (ADR-347 Decision 2 — a key more than one target row holds: none of them is the limit's.)
       if (found.kind === "ambiguous") return { cell: LIMIT_TARGET_AMBIGUOUS };
       if (found.kind !== "row") return { cell: LIMIT_TARGET_GONE };
@@ -266,9 +269,16 @@ export function limitReaderOf(
       reading.min === undefined || reading.min === null || reading.min === ""
         ? 0
         : numberOf(reading.min);
-    return top !== undefined && bottom !== undefined && top > bottom
-      ? { outcome, min: bottom, max: top }
-      : { outcome };
+    const pending = [max, min, warn, action].some(
+      (step) => step.cell === LIMIT_TARGET_PENDING || step.partialMissing,
+    );
+    return {
+      outcome,
+      ...(pending ? { pending: true as const } : {}),
+      ...(top !== undefined && bottom !== undefined && top > bottom
+        ? { min: bottom, max: top }
+        : {}),
+    };
   };
 }
 

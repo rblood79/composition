@@ -22,6 +22,8 @@ export type DataTableEditorMode =
    * only — edited at their owner).
    */
   | { type: "variables"; projectId: string; group?: VariableGroupId }
+  /** 「데이터 점검」 — 프로젝트의 모든 표를 한 화면에서 점검한 결과 (Tables 탭의 본문). */
+  | { type: "checks"; projectId: string }
   | null;
 
 /** The Variables list column's rows: `"project"` or a page id. */
@@ -62,6 +64,25 @@ export type ApiEditorTab = (typeof API_EDITOR_TABS)[number];
 export interface DataTableEditorState {
   /** 현재 에디터 모드 */
   mode: DataTableEditorMode;
+  /**
+   * 열린 표에서 가리킬 자리 (「데이터 점검」 의 줄) — 격자가 한 번 읽고 `clearLocate` 로 지운다.
+   * `rowKey` 가 있으면 그 행의 칸, 필드뿐이면 그 열의 편집기.
+   */
+  locate: TableLocate | null;
+}
+
+export interface TableLocatePlace {
+  fieldId?: string;
+  rowKey?: string;
+  /** 점검한 샘플 스냅샷 안의 실제 행 순서. */
+  rowIndex?: number;
+  /** 행의 순서가 바뀌어도 같은 샘플 행을 찾도록 원본 객체를 보존한다. */
+  row?: Readonly<Record<string, unknown>>;
+}
+export interface TableLocate extends TableLocatePlace {
+  tableId: string;
+  /** 같은 자리를 다시 가리켜도 격자가 다시 읽도록 */
+  nonce: number;
 }
 
 /**
@@ -73,7 +94,11 @@ export interface DataTableEditorActions {
 
   // Table
   openTableCreator: (projectId: string, connect?: QuickConnectTarget) => void;
-  openTableEditor: (tableId: string) => void;
+  openTableEditor: (tableId: string, place?: TableLocatePlace) => void;
+  /** 「데이터 점검」 — 모든 표의 점검 결과를 본문에 연다. */
+  openChecks: (projectId: string) => void;
+  /** 격자가 `locate` 를 읽은 뒤 지운다. */
+  clearLocate: (nonce?: number) => void;
 
   // API
   openApiCreator: (projectId: string) => void;

@@ -12,16 +12,20 @@ import type {
   DataTableEditorStore,
   ApiEditorTab,
   QuickConnectTarget,
+  TableLocatePlace,
   VariableGroupId,
 } from "../types/editorTypes";
 import { setPanelWorkspacePanelVisibility } from "../../../layout/panelWorkspaceVisibility";
 
+let locateNonce = 0;
+
 export const useDataTableEditorStore = create<DataTableEditorStore>(
   (set, get) => ({
     mode: null,
+    locate: null,
 
     open: (mode: NonNullable<DataTableEditorMode>) => {
-      set({ mode });
+      set({ mode, locate: null });
       setPanelWorkspacePanelVisibility("datatable", true);
     },
 
@@ -31,8 +35,20 @@ export const useDataTableEditorStore = create<DataTableEditorStore>(
         projectId,
         ...(connect ? { connect } : {}),
       }),
-    openTableEditor: (tableId: string) =>
-      get().open({ type: "table-edit", tableId }),
+    openTableEditor: (tableId: string, place?: TableLocatePlace) => {
+      set({
+        mode: { type: "table-edit", tableId },
+        locate: place ? { tableId, ...place, nonce: (locateNonce += 1) } : null,
+      });
+      setPanelWorkspacePanelVisibility("datatable", true);
+    },
+    openChecks: (projectId: string) =>
+      get().open({ type: "checks", projectId }),
+    clearLocate: (nonce) => {
+      if (nonce === undefined || get().locate?.nonce === nonce) {
+        set({ locate: null });
+      }
+    },
     openApiCreator: (projectId: string) =>
       get().open({ type: "api-create", projectId }),
     openApiEditor: (endpointId: string, initialTab?: ApiEditorTab) =>
@@ -48,7 +64,7 @@ export const useDataTableEditorStore = create<DataTableEditorStore>(
 
     /** Back to the list (the panel stays — the user closes it from its header). */
     close: () => {
-      set({ mode: null });
+      set({ mode: null, locate: null });
     },
   }),
 );

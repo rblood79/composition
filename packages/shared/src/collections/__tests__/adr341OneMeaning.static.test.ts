@@ -36,6 +36,8 @@ const STORED: readonly string[] = [
   "packages/shared/src/collections/view/evaluate.ts",
   // The AI table spec writes the stored value (a new table's choices · format · role).
   "apps/builder/src/services/ai/data/tableSpec.ts",
+  // The import suggestion writes the stored value (a column's choices · role — only where none is set).
+  "apps/builder/src/builder/panels/datatable/utils/importSuggestions.ts",
 ];
 /** The same names on other things — not a data field. */
 const OTHER_THINGS: readonly string[] = [

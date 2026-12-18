@@ -10,7 +10,14 @@
  * effects).
  */
 import { useMemo } from "react";
-import { FileEdit, Globe, Lock, Table2, Variable } from "lucide-react";
+import {
+  FileEdit,
+  Globe,
+  Lock,
+  ShieldCheck,
+  Table2,
+  Variable,
+} from "lucide-react";
 import { useDataStore } from "../../stores/data";
 import {
   DataTableCreator,
@@ -20,20 +27,23 @@ import {
   VariableCreator,
 } from "./editors";
 import { VariableList } from "./components/VariableList";
+import { DataCheckView } from "./components/DataCheckView";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { PanelHeader } from "../../components/panel/PanelHeader";
 import { PanelContents } from "../../components/panel/PanelContents";
 import type { DataTableEditorMode } from "./types/editorTypes";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import { useDataTableI18n } from "./useDataTableI18n";
+import type { DataCheckState } from "./hooks/useDataCheck";
 
 interface DataSurfaceBodyProps {
   mode: NonNullable<DataTableEditorMode>;
   /** Back to the list (the body empties; in a narrow panel the list shows again). */
   close: () => void;
+  check: DataCheckState;
 }
 
-export function DataSurfaceBody({ mode, close }: DataSurfaceBodyProps) {
+export function DataSurfaceBody({ mode, close, check }: DataSurfaceBodyProps) {
   const { localize } = useDataTableI18n();
   const updateCollection = useDataStore((state) => state.updateCollection);
 
@@ -66,6 +76,8 @@ export function DataSurfaceBody({ mode, close }: DataSurfaceBodyProps) {
         return localize("newVariable", "New Variable");
       case "variables":
         return localize("variables", "Variables");
+      case "checks":
+        return localize("checksTitle", "Data check");
     }
   };
 
@@ -89,6 +101,8 @@ export function DataSurfaceBody({ mode, close }: DataSurfaceBodyProps) {
       case "variable-create":
       case "variables":
         return <Variable {...iconProps} />;
+      case "checks":
+        return <ShieldCheck {...iconProps} />;
     }
   })();
 
@@ -150,6 +164,8 @@ export function DataSurfaceBody({ mode, close }: DataSurfaceBodyProps) {
         return <VariableCreator projectId={mode.projectId} onClose={close} />;
       case "variables":
         return <VariableList group={mode.group ?? "project"} />;
+      case "checks":
+        return <DataCheckView check={check} />;
     }
   };
 
@@ -187,5 +203,7 @@ export function dataSurfaceModeKey(
       return `variable-create-${mode.projectId}`;
     case "variables":
       return `variables-${mode.projectId}-${mode.group ?? "project"}`;
+    case "checks":
+      return `checks-${mode.projectId}`;
   }
 }
