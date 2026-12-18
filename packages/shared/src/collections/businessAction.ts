@@ -1,3 +1,5 @@
+import { businessActionWords } from "./businessActionText";
+
 /** Shared execution contract for a collection action, independent of its calling screen. */
 export interface BusinessAction {
   id: string;
@@ -15,20 +17,46 @@ export interface BusinessActionResult {
   ok: boolean;
   reason?: string;
 }
+/**
+ * A business action names its fields by id (like `periods` · `keyField` · `fieldMap`), so renaming a
+ * field's key keeps it working. The run reads a row by key: this is the one place an id becomes the
+ * key the schema holds now. A `data:field:` prefix is dropped; an id the schema does not hold stays
+ * (the document check refuses it before it is stored).
+ */
+export function resolveBusinessActionFields(
+  action: BusinessAction,
+  schema: readonly { id?: string; key: string }[],
+): BusinessAction {
+  const keyOf = (ref: string) => {
+    const id = ref.replace(/^data:field:/, "");
+    return schema.find((field) => field.id === id)?.key ?? ref;
+  };
+  return {
+    ...action,
+    ...(action.required ? { required: action.required.map(keyOf) } : {}),
+    ...(action.allowed
+      ? { allowed: { ...action.allowed, field: keyOf(action.allowed.field) } }
+      : {}),
+  };
+}
 export function businessActionRefusal(
   action: BusinessAction,
   row: Readonly<Record<string, unknown>>,
+  language = "en",
 ): string | undefined {
+  const words = businessActionWords(language);
   const missing = action.required?.filter(
     (key) => row[key] === undefined || row[key] === null || row[key] === "",
   );
   if (missing?.length)
-    return `${action.refusal?.trim() || "필수 입력 없음"}: ${missing.join(", ")}`;
+    return action.refusal?.trim()
+      ? `${action.refusal.trim()}: ${missing.join(", ")}`
+      : words.requiredMissing(missing.join(", "));
   if (
     action.allowed &&
     !action.allowed.values.some((value) => value === row[action.allowed!.field])
   )
-    return action.refusal?.trim() || "현재 상태에서는 실행할 수 없습니다";
+    return action.refusal?.trim() || words.stateNotAllowed;
   return undefined;
 }
 export async function executeBusinessAction(
@@ -41,21 +69,25 @@ export async function executeBusinessAction(
       row: Readonly<Record<string, unknown>>,
     ) => Promise<void>;
     reload: (collectionId: string) => Promise<void>;
+    /** The site's language (`ProjectEntry.site.lang`) the default words follow; none = English. */
+    language?: string;
   },
 ): Promise<BusinessActionResult[]> {
+  const language = services.language ?? "en";
+  const words = businessActionWords(language);
   const results = rows.map((row) => ({
     row,
     ok: false,
-    reason: businessActionRefusal(action, row),
+    reason: businessActionRefusal(action, row, language),
   }));
   if (!action.partial && results.some((result) => result.reason))
     return results.map((result) => ({
       ...result,
-      reason: result.reason ?? "다른 항목의 실행 조건을 확인하세요",
+      reason: result.reason ?? words.otherRowsBlocked,
     }));
   if (results.every((result) => result.reason !== undefined)) return results;
   if (action.confirmation && !(await services.confirm(action.confirmation)))
-    return results.map((result) => ({ ...result, reason: "실행 취소" }));
+    return results.map((result) => ({ ...result, reason: words.cancelled }));
   for (const result of results) {
     if (result.reason !== undefined) continue;
     try {

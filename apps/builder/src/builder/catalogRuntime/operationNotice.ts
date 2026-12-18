@@ -43,6 +43,14 @@ const REASON_KEY: Record<string, string> = {
   // ADR-347: a limit compared in another fixed unit · a reference's key field that is not a plain field.
   LIMIT_UNIT_MISMATCH: "operation.limitUnitMismatch",
   REFERENCE_KEY_FIELD: "operation.referenceKeyField",
+  // A shared field definition (a collection's field reads another's): the rules its link met.
+  SHARED_DEFINITION_CYCLE: "operation.sharedDefinitionCycle",
+  SHARED_DEFINITION_MISSING: "operation.sharedDefinitionMissing",
+  SHARED_DEFINITION_TYPE: "operation.sharedDefinitionType",
+  SHARED_DEFINITION_SHAPE: "operation.sharedDefinitionShape",
+  SHARED_DEFINITION_ROW_UNIT: "operation.sharedDefinitionRowUnit",
+  BUSINESS_ACTION_FIELD_MISSING: "operation.businessActionField",
+  RELATION_CONSTRAINT: "operation.relationConstraint",
   DERIVED_CYCLE: "operation.derivedCycle",
   ROLLUP_OF_ROLLUP: "operation.rollupOfRollup",
   // ADR-324: 「모아서 저장」 and the rules · connections it cannot have.
@@ -90,8 +98,10 @@ export function notifyKnownRefusal(error: unknown): boolean {
   if (!key) return false;
   // (ADR-347 — a refusal that names its field · units carries them as params.)
   const messageParams = error.params;
+  // (The answer to the user's own action: asked again, it answers again — not a repeated alert.)
   useToastStore.getState().showToast("info", key, {
     messageKey: key,
+    bypassCooldown: true,
     ...(messageParams ? { messageParams } : {}),
   });
   return true;

@@ -793,6 +793,20 @@ const catalog: TranslationKeys = {
       "{field} 의 한계가 다른 단위의 값을 읽습니다 ({value} · {limit}) — 같은 단위의 필드를 고르세요. 단위는 바꿔 비교하지 않습니다",
     referenceKeyField:
       "{field} 가 찾는 key 필드가 대상 표에 없거나 계산 · 집계 · 한계 필드입니다 — 대상 표의 일반 필드를 key 로 고르세요",
+    sharedDefinitionCycle:
+      "정의가 서로를 가리키게 됩니다 — 이 필드의 정의를 이미 읽고 있는 정의는 고를 수 없습니다",
+    sharedDefinitionMissing:
+      "이 정의를 읽는 필드가 있거나, 읽던 정의의 이름이 없어졌습니다 — 읽는 필드의 연결을 먼저 풀거나 정의 이름을 유지하세요",
+    sharedDefinitionType:
+      "연결한 필드는 정의와 타입이 같아야 합니다 — 정의 필드의 타입은 다른 필드의 연결을 푼 뒤에 바꾸세요",
+    sharedDefinitionShape:
+      "계산 · 참조 · 관련 행 집계 · 한계 필드는 정의를 공유할 수 없습니다 — 값이 자기 규칙에서 나옵니다",
+    sharedDefinitionRowUnit:
+      "단위를 행의 다른 열에서 읽는 정의는 공유할 수 없습니다",
+    businessActionField:
+      "업무 동작이 이 필드를 쓰고 있습니다 — 동작의 필수 필드나 상태 필드를 먼저 바꾸세요",
+    relationConstraint:
+      "개수는 0 이상의 정수여야 하고, 최소는 최대보다 클 수 없습니다",
     limitInvalid:
       "이 한계 값은 쓸 수 없습니다 — 한계 · 단계 · 방향 값을 확인하세요",
     rollupLimitFn:
@@ -2668,7 +2682,8 @@ const catalog: TranslationKeys = {
     "businessAction.title": "공용 업무 동작",
     "businessAction.name": "동작 이름",
     "businessAction.confirm": "확인 문구",
-    "businessAction.required": "필수 필드 (쉼표 구분)",
+    "businessAction.endpoint": "실행할 API",
+    "businessAction.required": "필수 입력",
     "businessAction.state": "허용 상태 필드",
     "businessAction.unrestricted": "제한 없음",
     "businessAction.values": "허용 값 (쉼표 구분)",

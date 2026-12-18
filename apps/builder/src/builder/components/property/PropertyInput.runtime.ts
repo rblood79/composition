@@ -5,7 +5,11 @@ import "./PropertyInput.css";
 export interface PropertyInputProps {
   label?: string;
   value: string | number;
-  onChange: (value: string) => void;
+  /**
+   * A caller whose write can be refused returns that write's answer: `false` puts the field back
+   * to `value` (otherwise the refused text stays shown while the document keeps the old one).
+   */
+  onChange: (value: string) => unknown;
   type?: "text" | "number" | "color";
   icon?: React.ComponentType<{
     color?: string;

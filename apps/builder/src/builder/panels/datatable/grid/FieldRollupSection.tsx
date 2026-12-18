@@ -72,7 +72,7 @@ export function FieldRollupSection({
   collectionId: string;
   field: DataField;
   dt: (key: string) => string;
-  patchField: (patch: Record<string, unknown>) => Promise<void>;
+  patchField: (patch: Record<string, unknown>) => Promise<unknown>;
 }) {
   const collections = useDataStore((state) => state.collections);
   const table = collections.get(collectionId);

@@ -50,8 +50,8 @@ export function FieldSharedDefinitionSection({
       <PropertyInput
         label={dt("sharedDefinition.name")}
         value={field.semantic?.name ?? ""}
-        onChange={(name) => {
-          void write([
+        onChange={(name) =>
+          write([
             {
               op: "update_field",
               collectionId,
@@ -62,38 +62,38 @@ export function FieldSharedDefinitionSection({
                   : null,
               },
             },
-          ]);
-        }}
+          ])
+        }
       />
       {field.semantic ? (
         <>
           <PropertyInput
             label={dt("sharedDefinition.version")}
             value={field.semantic.version ?? ""}
-            onChange={(version) => {
-              void write([
+            onChange={(version) =>
+              write([
                 {
                   op: "update_field",
                   collectionId,
                   fieldId: field.id ?? field.key,
                   patch: { semantic: { ...field.semantic!, version } },
                 },
-              ]);
-            }}
+              ])
+            }
           />
           <PropertyInput
             label={dt("sharedDefinition.source")}
             value={field.semantic.source ?? ""}
-            onChange={(source) => {
-              void write([
+            onChange={(source) =>
+              write([
                 {
                   op: "update_field",
                   collectionId,
                   fieldId: field.id ?? field.key,
                   patch: { semantic: { ...field.semantic!, source } },
                 },
-              ]);
-            }}
+              ])
+            }
           />
         </>
       ) : null}

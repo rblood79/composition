@@ -56,4 +56,11 @@
     font-family: var(--font-mono);
     font-size: var(--text-xs);
   }
+
+  /* ADR-347 · ADR-343 — a reference field's settings are a stack of full-width controls (switches,
+   counts, a period select, the check list), not the inspector's 3-column row: in 3 columns the
+   labels were cut and the check list wrapped one word a line. Instance override of the row. */
+  .fieldset-row.datatable-field-reference {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -39,6 +39,16 @@ export function sharedDefinitionSources<T extends Source>(
     const held = resolved.get(field);
     if (held) return held;
     if (visiting.has(field)) throw new Error("SHARED_DEFINITION_CYCLE");
+    // (The consuming field is judged too: a derived field keeps its own value, a shared unit or
+    //  aggregate rule would land on a result it does not describe.)
+    if (
+      field.reference ||
+      field.rollup ||
+      field.limitPart ||
+      field.formula ||
+      field.children
+    )
+      throw new Error("SHARED_DEFINITION_SHAPE");
     visiting.add(field);
     const ref = field.sharedDefinition;
     const source = sources.find(

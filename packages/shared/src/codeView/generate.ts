@@ -24,6 +24,7 @@ import {
   type CatalogPageItem,
 } from "../catalog/document/pageRecord";
 import { fieldReferenceOf } from "../collections/fieldReference";
+import { resolveBusinessActionFields } from "../collections/businessAction";
 import { limitUnitSteps } from "../collections/derivedField";
 import {
   fieldAggregateRefusal,
@@ -3366,12 +3367,17 @@ class Generator {
       }
       case "invokeCollectionAction": {
         const collection = this.doc.get(action.collectionId);
-        const definition =
+        const stored =
           collection?.kind === "collection"
             ? collection.actions?.find((item) => item.id === action.actionId)
             : undefined;
-        if (!definition)
+        if (!stored || collection?.kind !== "collection")
           return this.keepDo(out, action, "Business action definition missing");
+        // (The action names its fields by id; the run reads a row by key.)
+        const definition = resolveBusinessActionFields(
+          stored,
+          collection.schema,
+        );
         this.import(CODE_VIEW_HELPERS_MODULE, "businessActionRefusal");
         out.line("{").in();
         out.line(`const actionInput = ${value(action.value)};`);

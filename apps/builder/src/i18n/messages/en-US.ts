@@ -798,6 +798,20 @@ const catalog: TranslationKeys = {
       "The limit of {field} reads a value in another unit ({value} · {limit}) — pick a field in the same unit. Units are not converted",
     referenceKeyField:
       "The key field {field} finds rows by is missing from the target table or is a computed, aggregate or limit field — pick a plain field of the target table",
+    sharedDefinitionCycle:
+      "Those definitions would link back to each other — pick a definition that does not already read this field's",
+    sharedDefinitionMissing:
+      "A field still reads this definition, or the definition it reads has no name now — unlink the fields that read it first, or keep the definition name",
+    sharedDefinitionType:
+      "A linked field must have the same type as its definition — change the type on the definition's field only after unlinking the others",
+    sharedDefinitionShape:
+      "Computed, reference, related-row aggregate and limit fields cannot share a definition — their value comes from their own rule",
+    sharedDefinitionRowUnit:
+      "A definition whose unit is read from another column of each row cannot be shared",
+    businessActionField:
+      "A business action still uses this field — change the action's required or status field first",
+    relationConstraint:
+      "Counts must be whole numbers from 0 up, and the minimum cannot be above the maximum",
     limitInvalid:
       "That limit value cannot be used — check the limit, steps and direction",
     rollupLimitFn:
@@ -2677,7 +2691,8 @@ const catalog: TranslationKeys = {
     "businessAction.title": "Shared business actions",
     "businessAction.name": "Action name",
     "businessAction.confirm": "Confirmation message",
-    "businessAction.required": "Required fields (comma-separated)",
+    "businessAction.endpoint": "API to run",
+    "businessAction.required": "Required inputs",
     "businessAction.state": "Status field",
     "businessAction.unrestricted": "No restriction",
     "businessAction.values": "Allowed values (comma-separated)",

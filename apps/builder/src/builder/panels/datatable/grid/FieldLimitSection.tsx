@@ -123,7 +123,7 @@ export function FieldLimitSection({
   collectionId: string;
   field: DataField;
   dt: Dt;
-  patchField: (patch: Record<string, unknown>) => Promise<void>;
+  patchField: (patch: Record<string, unknown>) => Promise<unknown>;
   write: (ops: DataOp[], label?: string) => Promise<boolean>;
 }) {
   const collections = useDataStore((state) => state.collections);

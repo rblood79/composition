@@ -3107,6 +3107,19 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
             if (ids.has(parsed.data.id))
               invalid("BUSINESS_ACTION_DUPLICATE", "entry.actions");
             ids.add(parsed.data.id);
+            // A business action names its fields by id — a key name or a removed field would refuse
+            //   every run without saying why (the way `periods` refuse a missing field).
+            const fieldIds = new Set(
+              (item.schema as readonly Record<string, unknown>[]).map(
+                (field) => field.id,
+              ),
+            );
+            for (const ref of [
+              ...(parsed.data.required ?? []),
+              ...(parsed.data.allowed ? [parsed.data.allowed.field] : []),
+            ])
+              if (!fieldIds.has(ref.replace(/^data:field:/, "")))
+                invalid("BUSINESS_ACTION_FIELD_MISSING", "entry.actions");
           }
         }
       }

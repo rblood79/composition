@@ -97,3 +97,34 @@ describe("공유 정의", () => {
     ).toBe("SHARED_DEFINITION_TYPE");
   });
 });
+
+describe("공유 정의 — 연결하는 필드의 모양", () => {
+  const source = {
+    id: "a",
+    schema: [
+      {
+        id: "mass",
+        key: "mass",
+        type: "number",
+        semantic: { name: "총중량" },
+        unit: { text: "kg" },
+      },
+    ],
+  };
+  const link = { collectionId: "a", fieldId: "mass" };
+  it.each([
+    ["수식", { formula: "'x' * 2" }],
+    ["참조", { reference: { collectionId: "a", keyField: "mass" } }],
+    ["관련 행 집계", { rollup: { collectionId: "a" } }],
+  ])("%s 필드는 정의를 가져올 수 없다", (_, shape) => {
+    const consumer = {
+      id: "b",
+      schema: [
+        { id: "w", key: "w", type: "number", sharedDefinition: link, ...shape },
+      ],
+    };
+    expect(sharedDefinitionProblem([source, consumer as never])?.code).toBe(
+      "SHARED_DEFINITION_SHAPE",
+    );
+  });
+});

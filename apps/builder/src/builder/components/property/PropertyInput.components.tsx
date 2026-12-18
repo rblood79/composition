@@ -183,6 +183,16 @@ export const PropertyInputControl = memo(
       [],
     );
 
+    // A refused write (`false`) puts the shown text back to the value the document kept.
+    const commit = (next: string) => {
+      const answer = onChange(next);
+      if (answer instanceof Promise)
+        void answer.then((ok) => {
+          if (ok === false)
+            setInputValue(String(pendingRef.current.value ?? ""));
+        });
+    };
+
     const handleFocus = (
       e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>,
     ) => {
@@ -218,7 +228,7 @@ export const PropertyInputControl = memo(
 
       // Save to parent only on blur (reduces DB calls)
       if (inputValue !== String(value ?? "")) {
-        onChange(inputValue);
+        commit(inputValue);
       }
     };
 
@@ -252,7 +262,7 @@ export const PropertyInputControl = memo(
         // Save on Enter (only for single-line inputs)
         e.preventDefault();
         if (inputValue !== String(value ?? "")) {
-          onChange(inputValue);
+          commit(inputValue);
           // ⭐ useRef로 즉시 플래그 설정 (setState와 달리 동기적!)
           justSavedViaEnterRef.current = true;
         }

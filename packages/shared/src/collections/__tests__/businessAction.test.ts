@@ -64,3 +64,50 @@ it("빈 거절 문구가 상태 제한을 해제하지 않는다", async () => {
   expect(result?.ok).toBe(false);
   expect(submit).not.toHaveBeenCalled();
 });
+
+describe("공용 업무 동작 — 기본 문구는 사이트 언어를 따른다", () => {
+  const action = {
+    id: "ship",
+    name: "Ship",
+    endpointId: "ship",
+    required: ["owner"],
+    allowed: { field: "status", values: ["ready"] },
+  };
+  it("언어가 없으면 영어, ko 면 한국어, 작성자가 쓴 거절 문구는 그대로", () => {
+    expect(businessActionRefusal(action, { status: "ready" })).toBe(
+      "Required input is missing: owner",
+    );
+    expect(businessActionRefusal(action, { status: "ready" }, "ko-KR")).toBe(
+      "필수 입력 없음: owner",
+    );
+    expect(
+      businessActionRefusal(
+        { ...action, required: undefined },
+        { status: "done" },
+        "ko",
+      ),
+    ).toBe("현재 상태에서는 실행할 수 없습니다");
+    expect(
+      businessActionRefusal(
+        { ...action, refusal: "Not yet" },
+        { status: "ready" },
+        "ko",
+      ),
+    ).toBe("Not yet: owner");
+  });
+  it("확인 취소 · 다른 행 때문에 막힘도 같은 언어", async () => {
+    const services = { submit: vi.fn(), reload: vi.fn() };
+    const blocked = await executeBusinessAction(
+      { ...action, required: undefined },
+      [{ status: "ready" }, { status: "done" }],
+      { ...services, confirm: async () => true, language: "ko" },
+    );
+    expect(blocked[0]?.reason).toBe("다른 항목의 실행 조건을 확인하세요");
+    const cancelled = await executeBusinessAction(
+      { ...action, required: undefined, confirmation: "Sure?" },
+      [{ status: "ready" }],
+      { ...services, confirm: async () => false },
+    );
+    expect(cancelled[0]?.reason).toBe("Cancelled");
+  });
+});

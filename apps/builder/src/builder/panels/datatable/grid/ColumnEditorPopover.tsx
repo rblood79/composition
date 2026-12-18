@@ -658,9 +658,9 @@ function FieldForm({
         ?.focus();
   }, [focus]);
 
-  const patchField = async (patch: Record<string, unknown>) => {
-    await write([{ op: "update_field", collectionId, fieldId, patch }]);
-  };
+  // (The write's answer: `false` = refused — an input that sent it puts its text back.)
+  const patchField = (patch: Record<string, unknown>) =>
+    write([{ op: "update_field", collectionId, fieldId, patch }]);
 
   const commitFormula = () => {
     if (!formulaEngine) return;
@@ -1030,7 +1030,7 @@ function FieldForm({
             reference={field.reference}
             collectionId={collectionId}
             dt={dt}
-            onChange={(reference) => void patchField({ reference })}
+            onChange={(reference) => patchField({ reference })}
           />
         ) : null}
       </Section>
@@ -1403,7 +1403,7 @@ function ReferenceTarget({
   reference: DataField["reference"];
   collectionId: string;
   dt: (key: string) => string;
-  onChange: (reference: NonNullable<DataField["reference"]>) => void;
+  onChange: (reference: NonNullable<DataField["reference"]>) => unknown;
 }) {
   const collections = useDataStore((state) => state.collections);
   const owner = collections.get(collectionId);
@@ -1550,15 +1550,17 @@ function ReferenceTarget({
               label={key === "min" ? dt("relation.min") : dt("relation.max")}
               value={String(reference.constraints?.[key] ?? "")}
               onChange={(value) => {
+                // (Not a count — a negative · a fraction · beyond a safe integer: the field goes back
+                //  to the stored count.)
                 if (
                   value !== "" &&
                   (!Number.isSafeInteger(Number(value)) || Number(value) < 0)
                 )
-                  return;
+                  return Promise.resolve(false);
                 const constraints = { ...reference.constraints };
                 if (value === "") delete constraints[key];
                 else constraints[key] = Number(value);
-                onChange({ ...reference, constraints });
+                return onChange({ ...reference, constraints });
               }}
             />
           ))}

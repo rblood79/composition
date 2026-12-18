@@ -1,4 +1,9 @@
-import { executeBusinessAction } from "../../collections/businessAction";
+import {
+  executeBusinessAction,
+  resolveBusinessActionFields,
+} from "../../collections/businessAction";
+import { businessActionWords } from "../../collections/businessActionText";
+import { catalogSiteLanguage } from "../document/templateLocalizedProps";
 import type { CollectionEntry } from "../document/types";
 import { scheduleToday } from "../../collections/scheduleTimeZone";
 import type { CatalogListPage } from "./listPage";
@@ -814,8 +819,11 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
         const action = collection?.actions?.find(
           (item) => item.id === actionId,
         );
+        const graph = options.graph();
+        const language = graph ? catalogSiteLanguage(graph) : "en";
+        const words = businessActionWords(language);
         if (!action || !options.submitEndpoint)
-          return { ok: false, reason: "업무 동작 또는 API 실행 경로 없음" };
+          return { ok: false, reason: words.noRunPath };
         const rows = Array.isArray(value) ? value : [value];
         if (
           !rows.length ||
@@ -823,21 +831,28 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
             (row) => !row || typeof row !== "object" || Array.isArray(row),
           )
         )
-          return { ok: false, reason: "실행할 행이 필요합니다" };
-        const settled = executeBusinessAction(action, rows, {
-          confirm: async (message) => globalThis.confirm(message),
-          submit: async (endpoint, row) => {
-            await options.submitEndpoint!(
-              endpoint.replace(/^data:endpoint:/, ""),
-              row,
-            );
+          return { ok: false, reason: words.needRows };
+        const settled = executeBusinessAction(
+          resolveBusinessActionFields(action, collection?.schema ?? []),
+          rows,
+          {
+            language,
+            confirm: async (message) => globalThis.confirm(message),
+            submit: async (endpoint, row) => {
+              await options.submitEndpoint!(
+                endpoint.replace(/^data:endpoint:/, ""),
+                row,
+              );
+            },
+            reload: async (id) => {
+              if (!options.reloadCollection)
+                throw new Error(words.noReloadPath);
+              await options.reloadCollection(
+                id.replace(/^data:collection:/, ""),
+              );
+            },
           },
-          reload: async (id) => {
-            if (!options.reloadCollection)
-              throw new Error("새로 읽기 실행 경로 없음");
-            await options.reloadCollection(id.replace(/^data:collection:/, ""));
-          },
-        }).then(
+        ).then(
           (results) => {
             const failed = results.filter((row) => !row.ok);
             const reason = failed.map((row) => row.reason).join(" · ");

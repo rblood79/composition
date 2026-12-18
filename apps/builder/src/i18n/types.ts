@@ -271,6 +271,13 @@ export interface TranslationKeys {
     limitPathInvalid: string;
     limitUnitMismatch: string;
     referenceKeyField: string;
+    sharedDefinitionCycle: string;
+    sharedDefinitionMissing: string;
+    sharedDefinitionType: string;
+    sharedDefinitionShape: string;
+    sharedDefinitionRowUnit: string;
+    businessActionField: string;
+    relationConstraint: string;
     limitInvalid: string;
     rollupLimitFn: string;
     derivedCycle: string;
