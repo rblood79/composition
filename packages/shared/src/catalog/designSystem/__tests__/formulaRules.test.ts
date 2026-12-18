@@ -44,6 +44,7 @@ const WITH_SELECT = [
   ...Object.keys(A_GROUP),
   "Select",
   "Cascader",
+  "SegmentedControlItem",
   "TextArea",
   ...END_CONTROL_FIELDS,
   "Tag",
@@ -116,6 +117,20 @@ describe("formula set · A group rules", () => {
         expect(rule.sizes[size]!.gap).toBe(ladder[size].gap);
       }
     });
+
+  it("SegmentedControlItem: the item is a Button box at its one size — H · paddingX = px · gap = py", () => {
+    const block = (
+      table.SegmentedControlItem as unknown as {
+        sizes: Record<
+          string,
+          { height: number; paddingX: number; gap: number }
+        >;
+      }
+    ).sizes.M!;
+    expect(block.height).toBe(ladder.M.height);
+    expect(block.paddingX).toBe(ladder.M.px);
+    expect(block.gap).toBe(ladder.M.gap);
+  });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {
     for (const type of END_CONTROL_FIELDS) {

@@ -139,6 +139,23 @@ const END_CONTROL = (type: string, endControl = true) =>
   });
 
 /**
+ * SegmentedControl: an item is a Button box (S2 `SegmentedControlItem` = an ActionButton without a border), so it takes
+ * the Button's ladder at the one size the control has (M): the height `H`, `paddingX = px`, `gap = py` (the
+ * default's `scaled(32)` · `scaled(12)` are S2's constants).
+ */
+const SEGMENTED_ITEM = () =>
+  derive("SegmentedControlItem", (rule) => {
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (!block) continue;
+      const step = ladder[size as FormulaSize];
+      block.height = px(step.height);
+      block.paddingX = px(step.px);
+      block.gap = px(step.gap);
+    }
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -216,6 +233,7 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   LinkButton: BUTTON("LinkButton"),
   ActionButton: ACTION("ActionButton"),
   ToggleButton: ACTION("ToggleButton"),
+  SegmentedControlItem: SEGMENTED_ITEM(),
   Select: SELECT("Select", "select"),
   Cascader: SELECT("Cascader", "cascader"),
   Tag: TAG(),

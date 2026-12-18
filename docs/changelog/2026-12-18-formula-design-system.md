@@ -24,4 +24,5 @@
 - Tag 의 앞 아이콘 · 아바타 크기와 라벨과의 간격을 **크기 칸 `leadingIconSize` · `leadingAvatarSize` · `leadingGap`** 으로 옮겼다 (Canvas 의 data-driven 칩 `resolveLeadingSlot` 과 Preview 시트의 `.tag-leading-*` 가 같은 값을 읽는다). 기본 한 벌은 S2 그대로 (아이콘 14 · 아바타 16 · 간격 4), X 는 아이콘 · 아바타 `1lh`, 간격 `py`
 
 - **Cascader 도 한 벌 X 의 식을 따른다** — 닫힌 필드가 Select rule 의 사본이라 트리거 시작 `px` · 끝 `py` · 간격 `py` 를 같은 함수로 쓴다 (`SELECT("Cascader", "cascader")`). 상자가 없는 Autocomplete · FileTrigger 는 식이 닿을 곳이 없다
+- **SegmentedControl 항목은 Button 상자의 식을 따른다** — 크기가 M 하나라 그 한 단의 높이 `H` · 가로 padding `px` · 간격 `py` 를 쓴다 (X M: 높이 32 · padding 11 · 간격 7, Canvas 와 DOM 이 같다). 항목의 Canvas 상자 규칙을 `followsRule` 로 바꿔 한 벌이 교체할 수 있게 했다
 

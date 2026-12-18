@@ -1015,7 +1015,10 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // gives them no font) — the item's size font, not the Text rule's (2026-11-08 사용자 「label 의
   // font-size 도 레퍼런스와 같이」). The DOM side is the rule's `> .react-aria-Text` inherit block.
   SelectBox: () => ({ parts: itemLabelFontParts("SelectBox") }),
+  // (The item's box — height · paddingX · gap — is its rule's size block, so a set may write it; the selection
+  //  indicator's box is the same for every set.)
   SegmentedControlItem: () => ({
+    followsRule: true,
     parts: [
       {
         childType: "SelectionIndicator",
