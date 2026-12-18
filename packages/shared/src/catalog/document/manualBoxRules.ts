@@ -85,15 +85,24 @@ const cssLength = (value: string | undefined): number | undefined => {
  * manual `TagGroup.css` before ADR-345 2e-2). The Canvas reads the chip's remove-button box here, so a design
  * system set that changes it changes both consumers.
  */
+const REMOVE_BUTTON = '.react-aria-Tag .react-aria-Button[slot="remove"]';
+const REMOVE_GLYPH = ".react-aria-Tag .tag-remove-btn svg";
 const tagDom = (selector: string): Record<string, string> | undefined =>
   (activeComponentRulesTable() as Record<string, ComponentRule>).TagGroup
     ?.partStateStyles?.[selector] as Record<string, string> | undefined;
-/** A chip slot's box side (the leading icon · avatar) from the rule, with the S2 default when a set leaves it out. */
-const tagSlot = (
+/**
+ * A chip slot glyph's side at a group size (the leading icon · avatar, the remove button's box and X) from the
+ * rule's per-size blocks (`tagGlyphSizeStyles`), with the S2 default when a set leaves the block out.
+ */
+const tagGlyph = (
+  size: string,
   selector: string,
   property: string,
   fallback: number,
-): number => cssLength(tagDom(selector)?.[property]) ?? fallback;
+): number =>
+  cssLength(
+    tagDom(`&:where([data-tag-size="${size}"]) ${selector}`)?.[property],
+  ) ?? fallback;
 /** A chip's end padding when it has a remove button (`[data-allows-removing]`), at the group's size. */
 const tagRemovePaddingRight = (size: string): number =>
   cssLength(
@@ -1071,45 +1080,55 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     followsRule: true,
     parts: [
       ...itemLabelFontParts("Tag"),
-      {
-        childType: "Icon",
-        childProps: { slot: "icon" },
-        layout: {},
-        visual: {
-          width: tagSlot(
-            '& .react-aria-Tag > .react-aria-Icon[slot="icon"]',
-            "width",
-            14,
-          ),
-          height: tagSlot(
-            '& .react-aria-Tag > .react-aria-Icon[slot="icon"]',
-            "height",
-            14,
-          ),
-          iconSize: tagSlot(
-            '& .react-aria-Tag > .react-aria-Icon[slot="icon"]',
-            "width",
-            14,
-          ),
+      // The slot glyphs by group size — the TagGroup rule's per-size blocks (`tagGlyphSizeStyles`).
+      ...Object.keys(sizesOf("Tag")).flatMap((size): CompiledPartRule[] => [
+        {
+          childType: "Icon",
+          childProps: { slot: "icon" },
+          size,
+          layout: {},
+          visual: {
+            width: tagGlyph(
+              size,
+              '.react-aria-Tag > .react-aria-Icon[slot="icon"]',
+              "width",
+              14,
+            ),
+            height: tagGlyph(
+              size,
+              '.react-aria-Tag > .react-aria-Icon[slot="icon"]',
+              "height",
+              14,
+            ),
+            iconSize: tagGlyph(
+              size,
+              '.react-aria-Tag > .react-aria-Icon[slot="icon"]',
+              "width",
+              14,
+            ),
+          },
         },
-      },
-      {
-        childType: "Avatar",
-        childProps: { slot: "avatar" },
-        layout: { flexShrink: "0" },
-        visual: {
-          width: tagSlot(
-            '& .react-aria-Tag > .react-aria-Avatar[slot="avatar"]',
-            "width",
-            16,
-          ),
-          height: tagSlot(
-            '& .react-aria-Tag > .react-aria-Avatar[slot="avatar"]',
-            "height",
-            16,
-          ),
+        {
+          childType: "Avatar",
+          childProps: { slot: "avatar" },
+          size,
+          layout: { flexShrink: "0" },
+          visual: {
+            width: tagGlyph(
+              size,
+              '.react-aria-Tag > .react-aria-Avatar[slot="avatar"]',
+              "width",
+              16,
+            ),
+            height: tagGlyph(
+              size,
+              '.react-aria-Tag > .react-aria-Avatar[slot="avatar"]',
+              "height",
+              16,
+            ),
+          },
         },
-      },
+      ]),
       // ADR-256 Phase 5d: the remove button (RAC `Button[slot=remove]`, the reference's) is the
       // sheet's `.tag-remove-btn` — a bare round 18px box around the 14px glyph, 2px after the
       // label — and the chip's `[data-allows-removing] { padding-right: --spacing-xs }`: the button
@@ -1125,26 +1144,31 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
             marginRight: `${tagRemovePaddingRight(size) - (px(values.paddingX) ?? 0)}px`,
           },
           visual: {
-            width: 18,
-            height: 18,
+            width: tagGlyph(size, REMOVE_BUTTON, "width", 18),
+            height: tagGlyph(size, REMOVE_BUTTON, "height", 18),
             // (not the Button rule's S2 control minimums — `{size.height.*}` would grow the chip)
             minWidth: 0,
             minHeight: 0,
             paddingX: tagRemoveButton("padding"),
             paddingY: tagRemoveButton("padding"),
             borderWidth: 0,
-            radius: 9,
+            radius: tagGlyph(size, REMOVE_BUTTON, "border-radius", 9),
             fill: "transparent",
           },
         }),
       ),
-      {
+      ...Object.keys(sizesOf("Tag")).map((size): CompiledPartRule => ({
         childType: "Icon",
         via: "Button",
         viaProps: { slot: "remove" },
+        size,
         layout: {},
-        visual: { width: 14, height: 14, iconSize: 14 },
-      },
+        visual: {
+          width: tagGlyph(size, REMOVE_GLYPH, "width", 14),
+          height: tagGlyph(size, REMOVE_GLYPH, "height", 14),
+          iconSize: tagGlyph(size, REMOVE_GLYPH, "width", 14),
+        },
+      })),
     ],
   }),
   // `RadioGroup.tsx` / `CheckboxGroup.tsx` also carry `data-size` (4e-11 — the generated

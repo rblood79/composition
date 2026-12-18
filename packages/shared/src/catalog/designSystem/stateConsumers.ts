@@ -19,7 +19,7 @@ export const atStateRoute = (
 ): unknown => route.reduce((at, key) => record(at)[key], value);
 
 const TAG_SIZE_BLOCK =
-  /^partStateStyles\.(?:&:where\(\[data-tag-size="[A-Z]+"\]\) \.react-aria-Tag(?:\[data-allows-removing\])?|& \.react-aria-TagList:where\(\[data-tag-size="[A-Z]+"\]\) \.react-aria-Tag(?:\[data-allows-removing\])?|&:where\(\[data-tag-size="[A-Z]+"\]\) \.tag-show-all-btn|&:where\(\[data-tag-size="[A-Z]+"\]\) \.tag-list-wrapper)\.(?:padding|padding-right|min-height|gap)$/;
+  /^partStateStyles\.&(?::where\(\[data-tag-size="[A-Z]+"\]\)| \.react-aria-TagList:where\(\[data-tag-size="[A-Z]+"\]\)) .+\.[a-z-]+$/;
 const only = (route: readonly string[], keys: readonly string[]) =>
   route.every((key, index) =>
     index > 0 &&
@@ -168,7 +168,8 @@ export function stateValueIsConsumed(
   )
     return only(route, ["variant", "fillStyle", "size"]);
   // The Tag family's per-size blocks (`rule/tagGroupDom.ts`): the chip's box in the visible list, the maxRows mirror
-  // and the "show all" button, the chip's end padding beside a remove button, the chip list's minimum height · gap.
+  // and the "show all" button, the chip's end padding beside a remove button, the chip list's minimum height · gap,
+  // the slot glyphs (icon · avatar · remove button · its X).
   // The Canvas reads the remove-button end padding (`manualBoxRules` `tagRemovePaddingRight`) and draws a chip from
   // the Tag rule's size block, so a set writes both from one ladder (`formula/rules.ts`; its test equates them).
   if (

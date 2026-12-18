@@ -618,9 +618,12 @@ describe("standalone collection items — item slot roles", () => {
  * authored height; the Canvas TagList takes the same 100%.
  */
 describe("TagList — the catalog 100% height", () => {
-  it("TagGroup.css does not stretch the RAC TagGroup (it is the node's own box)", () => {
-    const css = readFileSync(resolve(GENERATED, "../TagGroup.css"), "utf8");
-    expect(css).not.toMatch(/\.react-aria-TagGroup[^{]*\{[^}]*height: 100%;/);
+  it("the TagGroup sheet does not stretch the RAC TagGroup (it is the node's own box)", () => {
+    const css = readFileSync(resolve(GENERATED, "TagGroup.css"), "utf8");
+    // (a block on the group's own element — `.tag-list-wrapper` below it is the list's box and does fill)
+    expect(css).not.toMatch(
+      /\.react-aria-TagGroup\.react-aria-TagGroup(?::where\([^)]*\))* \{[^}]*height: 100%;/,
+    );
   });
 
   it("a 130-tall TagGroup's TagList fills the space under its label", async () => {

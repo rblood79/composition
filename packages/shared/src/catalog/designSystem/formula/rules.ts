@@ -19,6 +19,7 @@ import { derive, px, type Rule } from "../authoring";
 import type { StoredComponentRule } from "../types";
 import {
   tagChipSizeStyles,
+  tagGlyphSizeStyles,
   tagListSizeStyles,
   TAG_CHIP_STEPS,
   type TagSize,
@@ -133,12 +134,26 @@ const END_CONTROL = (type: string, endControl = true) =>
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
- * into both. A chip with a remove button ends `py − 1` before its edge (the 18px button box sits `py` from the
+ * into both (the leading icon · avatar are `1lh`; the remove button a one-line round box around an X two paddings
+ * smaller). A chip with a remove button ends `py − 1` before its edge (the 18px button box sits `py` from the
  * top, bottom and end edges); the gap between chips is `py` (the TagList rule · the list wrapper's block).
  */
 const TAG_BORDER = BORDERS.thin ?? 1;
 const px_ = (n: number) => `${n}px`;
-const TAG = () => derive("Tag", (rule) => writeControl(rule, {}));
+/** The remove button's X sits in a 2px padding inside the button box (the sheet's `.tag-remove-btn`). */
+const TAG_REMOVE_PADDING = 2;
+const TAG = () =>
+  derive("Tag", (rule) => {
+    writeControl(rule, {});
+    // the remove X the Canvas draws on a data-driven chip: the button box (one line) less its padding
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (block)
+        block.iconSize = px(
+          ladder[size as FormulaSize].icon - 2 * TAG_REMOVE_PADDING,
+        );
+    }
+  });
 const TAG_GROUP = () =>
   derive("TagGroup", (rule) => {
     const parts = rule.partStateStyles as Record<
@@ -154,6 +169,15 @@ const TAG_GROUP = () =>
       };
       for (const [selector, styles] of Object.entries({
         ...tagChipSizeStyles(size as TagSize, block),
+        // the slot glyphs: a leading icon and avatar are one line (`1lh`, like every icon of the set); the remove
+        // button is a one-line round box (`py` from the chip's top, bottom and end edge) around an X that is
+        // that box less its padding
+        ...tagGlyphSizeStyles(size as TagSize, {
+          icon: step.icon,
+          avatar: step.icon,
+          removeBox: step.icon,
+          removeGlyph: step.icon - 2 * TAG_REMOVE_PADDING,
+        }),
         ...tagListSizeStyles(size as TagSize, {
           minHeight: px_(step.height),
           gap: px_(step.gap),

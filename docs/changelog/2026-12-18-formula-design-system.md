@@ -13,7 +13,7 @@
 ### Changed
 
 - **Tag · TagGroup · TagList · Select 의 수동 시트 선언을 rule 로 이관** — 한 벌이 이 type 들을 교체할 수 있다. `TagGroup.css` 의 선언은 TagGroup rule 의 `partStateStyles` (`catalog/rule/tagGroupDom.ts`) 로 옮겼고 Spectrum 2 의 DOM 은 20개 시나리오 모두 이전과 같다. 지우기 버튼이 있는 Tag 의 끝 여백이 Canvas 에서 크기와 무관하게 M 값이던 것을 크기별 값으로 고쳤다
-- X 는 Tag · 목록 · Select 까지 같은 식이다 (칩 padding `(py, px) − 1`, 칩 사이 간격 `py`, 지우기 버튼 끝 `py − 1`, Select 트리거 시작 `px` · 끝 `py`)
+- X 는 Tag · 목록 · Select 까지 같은 식이다 (칩 padding `(py, px) − 1`, 칩 사이 간격 `py`, 지우기 버튼 끝 `py − 1`, 앞 아이콘 · 아바타 `1lh`, 지우기 버튼 `1lh` 정사각 · 그 안 X `lh − 4`, Select 트리거 시작 `px` · 끝 `py`)
 
 - 필드 상자의 **끝 padding · Input ↔ 끝 컨트롤 간격** 을 코드 상수 (`fieldPrefix.ts`) 에서 필드 rule 의 크기 칸 `boxEnd` · `boxGap` 으로 옮겼다 (NumberField · ComboBox · DatePicker · DateRangePicker · SearchField · TextField). 기본 한 벌의 값은 S2 그대로 (6 필드 × 5 크기 대조 동일), X 는 모든 필드가 `끝 = py − 2 · 간격 = py` 한 규칙
 

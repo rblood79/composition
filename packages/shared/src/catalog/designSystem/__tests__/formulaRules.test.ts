@@ -166,4 +166,39 @@ describe("formula set · A group rules", () => {
       if (list.sizes[size]) expect(list.sizes[size]!.gap).toBe(step.gap);
     }
   });
+
+  it("Tag glyphs: the leading icon · avatar are 1lh, the remove button a 1lh round box (py from the chip's edges) around an X two paddings smaller", () => {
+    const tag = table.Tag as unknown as {
+      sizes: Record<string, { iconSize: number }>;
+    };
+    const group = table.TagGroup as unknown as {
+      partStateStyles: Record<string, Record<string, string>>;
+    };
+    for (const size of FORMULA_SIZES) {
+      const icon = ladder[size].icon;
+      const at = `&:where([data-tag-size="${size}"])`;
+      const side = (selector: string, property = "width") =>
+        group.partStateStyles[`${at} ${selector}`]![property];
+      expect(side('.react-aria-Tag > .react-aria-Icon[slot="icon"]')).toBe(
+        `${icon}px`,
+      );
+      expect(side(".react-aria-Tag .tag-leading-icon")).toBe(`${icon}px`);
+      expect(side('.react-aria-Tag > .react-aria-Avatar[slot="avatar"]')).toBe(
+        `${icon}px`,
+      );
+      expect(side('.react-aria-Tag .react-aria-Button[slot="remove"]')).toBe(
+        `${icon}px`,
+      );
+      expect(
+        side(
+          '.react-aria-Tag .react-aria-Button[slot="remove"]',
+          "border-radius",
+        ),
+      ).toBe(`${icon / 2}px`);
+      expect(side(".react-aria-Tag .tag-remove-btn svg")).toBe(`${icon - 4}px`);
+      expect(tag.sizes[size]!.iconSize).toBe(icon - 4);
+      // the box sits py from the chip's top and bottom: H = box + 2·py
+      expect(icon + 2 * ladder[size].py).toBe(ladder[size].height);
+    }
+  });
 });

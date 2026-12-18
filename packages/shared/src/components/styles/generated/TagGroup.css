@@ -363,6 +363,166 @@
   color: inherit;
 }
 
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XS"]) .react-aria-Tag > .react-aria-Icon[slot="icon"] {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XS"]) .react-aria-Tag .tag-leading-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XS"]) .react-aria-Tag > .react-aria-Avatar[slot="avatar"] {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XS"]) .react-aria-Tag .tag-leading-avatar {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XS"]) .react-aria-Tag .react-aria-Button[slot="remove"] {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XS"]) .react-aria-Tag .tag-remove-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="S"]) .react-aria-Tag > .react-aria-Icon[slot="icon"] {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="S"]) .react-aria-Tag .tag-leading-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="S"]) .react-aria-Tag > .react-aria-Avatar[slot="avatar"] {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="S"]) .react-aria-Tag .tag-leading-avatar {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="S"]) .react-aria-Tag .react-aria-Button[slot="remove"] {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="S"]) .react-aria-Tag .tag-remove-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="M"]) .react-aria-Tag > .react-aria-Icon[slot="icon"] {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="M"]) .react-aria-Tag .tag-leading-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="M"]) .react-aria-Tag > .react-aria-Avatar[slot="avatar"] {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="M"]) .react-aria-Tag .tag-leading-avatar {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="M"]) .react-aria-Tag .react-aria-Button[slot="remove"] {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="M"]) .react-aria-Tag .tag-remove-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="L"]) .react-aria-Tag > .react-aria-Icon[slot="icon"] {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="L"]) .react-aria-Tag .tag-leading-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="L"]) .react-aria-Tag > .react-aria-Avatar[slot="avatar"] {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="L"]) .react-aria-Tag .tag-leading-avatar {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="L"]) .react-aria-Tag .react-aria-Button[slot="remove"] {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="L"]) .react-aria-Tag .tag-remove-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XL"]) .react-aria-Tag > .react-aria-Icon[slot="icon"] {
+  width: 14px;
+  height: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XL"]) .react-aria-Tag .tag-leading-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XL"]) .react-aria-Tag > .react-aria-Avatar[slot="avatar"] {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XL"]) .react-aria-Tag .tag-leading-avatar {
+  width: 16px;
+  height: 16px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XL"]) .react-aria-Tag .react-aria-Button[slot="remove"] {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+}
+
+.react-aria-TagGroup.react-aria-TagGroup:where([data-tag-size="XL"]) .react-aria-Tag .tag-remove-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
 .react-aria-TagGroup.react-aria-TagGroup .tag-show-all-btn {
   width: fit-content;
   background: none;

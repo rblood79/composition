@@ -70,6 +70,47 @@ export const TAG_CHIP_STEPS: Readonly<Record<TagSize, TagChipStep>> = {
 
 type Styles = ComponentRuleStateStyles;
 
+/** The chip's slot glyphs at a size: the leading icon · avatar, the remove button's box and its X (px). */
+export interface TagGlyphStep {
+  readonly icon: number;
+  readonly avatar: number;
+  readonly removeBox: number;
+  readonly removeGlyph: number;
+}
+/** The sheet's own glyphs — one size for every group size (S2: icon 14 · avatar 16 · remove 18 around a 14 X). */
+export const TAG_GLYPH_STEP: TagGlyphStep = {
+  icon: 14,
+  avatar: 16,
+  removeBox: 18,
+  removeGlyph: 14,
+};
+
+/** The size-dependent glyph blocks of one group size (leading icon · avatar · remove button · its X). */
+export function tagGlyphSizeStyles(
+  size: TagSize,
+  glyph: TagGlyphStep,
+): Record<string, Styles> {
+  const at = `&:where([data-tag-size="${size}"])`;
+  const box = (n: number) => ({ width: `${n}px`, height: `${n}px` });
+  return {
+    [`${at} .react-aria-Tag > .react-aria-Icon[slot="icon"]`]: box(glyph.icon),
+    [`${at} .react-aria-Tag .tag-leading-icon`]: {
+      ...box(glyph.icon),
+      "font-size": `${glyph.icon}px`,
+    },
+    [`${at} .react-aria-Tag > .react-aria-Avatar[slot="avatar"]`]: box(
+      glyph.avatar,
+    ),
+    [`${at} .react-aria-Tag .tag-leading-avatar`]: box(glyph.avatar),
+    // (the remove button: a round box — the Canvas draws it from this block too, `manualBoxRules`)
+    [`${at} .react-aria-Tag .react-aria-Button[slot="remove"]`]: {
+      ...box(glyph.removeBox),
+      "border-radius": `${glyph.removeBox / 2}px`,
+    },
+    [`${at} .react-aria-Tag .tag-remove-btn svg`]: box(glyph.removeGlyph),
+  };
+}
+
 /** The label's font size per group size (`--label-font-size`, read by the label part). */
 const LABEL_FONT_SIZE: Readonly<Record<TagSize, string>> = {
   XS: "var(--text-2xs)",
@@ -133,10 +174,22 @@ export function tagChipSizeStyles(
 /** The Tag family's DOM styles at the sheet's S2 steps. */
 export function tagGroupDomStyles(
   steps: Readonly<Record<TagSize, TagChipStep>> = TAG_CHIP_STEPS,
+  glyphSteps: Readonly<Record<TagSize, TagGlyphStep>> = {
+    XS: TAG_GLYPH_STEP,
+    S: TAG_GLYPH_STEP,
+    M: TAG_GLYPH_STEP,
+    L: TAG_GLYPH_STEP,
+    XL: TAG_GLYPH_STEP,
+  },
 ): Record<string, Styles> {
   const sized: Record<string, Styles> = {};
-  for (const size of TAG_SIZES)
+  for (const size of TAG_SIZES) {
     Object.assign(sized, tagChipSizeStyles(size, steps[size]));
+  }
+  // (after the slot blocks below: a per-size glyph block has the base block's specificity, so source order decides)
+  const glyphs: Record<string, Styles> = {};
+  for (const size of TAG_SIZES)
+    Object.assign(glyphs, tagGlyphSizeStyles(size, glyphSteps[size]));
   const labels: Record<string, Styles> = {};
   for (const size of TAG_SIZES)
     labels[`&:where([data-tag-size="${size}"])`] = {
@@ -302,6 +355,7 @@ export function tagGroupDomStyles(
       "flex-shrink": "0",
       color: "inherit",
     },
+    ...glyphs,
     // ── the "show all" button (maxRows) ──
     "& .tag-show-all-btn": {
       width: "fit-content",
