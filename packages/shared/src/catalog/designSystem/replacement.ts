@@ -28,7 +28,6 @@ export const CODE_SHAPED_TYPES: readonly string[] = [
  * sheet named after the type). The gate recomputes it from the files.
  */
 export const MANUAL_SHEET_TYPES: readonly string[] = [
-  "Avatar",
   "Breadcrumb",
   "Breadcrumbs",
   "Calendar",
@@ -45,7 +44,6 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "Dialog",
   "Field",
   "FieldError",
-  "FieldLabel",
   "GridList",
   "GridListItem",
   "GridListSection",
@@ -67,15 +65,11 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "ProgressBar",
   "RangeCalendar",
   "Row",
-  "Select",
   "Separator",
   "SheetBackdrop",
   "Table",
   "TableBody",
   "TableHeader",
-  "Tag",
-  "TagGroup",
-  "TagList",
   "Text",
   "Toast",
   "Toolbar",

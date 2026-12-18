@@ -58,12 +58,6 @@ export const CONTAINER_OWNED_PARTS: readonly ContainerOwnedPart[] = [
     name: /\.react-aria-Button(?=\[slot="drag"\])/g,
   },
   {
-    sheet: "TagGroup.css",
-    owner: "TagGroup",
-    type: "Button",
-    name: /\.react-aria-Button(?=\[slot="remove"\])/g,
-  },
-  {
     sheet: "Table.css",
     owner: "Table",
     type: "Checkbox",
@@ -83,6 +77,21 @@ export const CONTAINER_OWNED_PARTS: readonly ContainerOwnedPart[] = [
     type: "Checkbox",
     // the item's selection checkbox — the colours the tree gives it, no padding, no shrink
     name: /\.react-aria-Checkbox(?![A-Za-z])/g,
+  },
+  {
+    sheet: "Table.css",
+    owner: "Table",
+    type: "TagList",
+    // an array cell's chip list — the cell keeps its one line (nowrap · gap 4); the list's own look is TagGroup's
+    name: /\.react-aria-TagList(?![A-Za-z])/g,
+  },
+  {
+    sheet: "CalendarCommon.css",
+    owner: "Calendar",
+    type: "Select",
+    // a month · year picker's Select in a calendar header — its flex share of the header and the trigger's
+    // start padding (the container's layout; every Select name of this sheet is in a header selector)
+    name: /\.react-aria-Select(?![A-Za-z])/g,
   },
   {
     sheet: "CalendarCommon.css",

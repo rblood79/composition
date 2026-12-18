@@ -21,8 +21,10 @@ import { describe, expect, it } from "vitest";
  * 실제 미러/실제 chip size 정합 + 접힘 수렴은 live(빌더 Preview DOM) 로 확증(md/lg maxRows=2/3).
  */
 
+// ADR-345 2e-2: the chip size blocks are the TagGroup rule's `partStateStyles` (`rule/tagGroupDom.ts`), emitted
+//   into the generated sheet — the manual `TagGroup.css` is empty. The contract is the same, on that sheet.
 const tagGroupCss = readFileSync(
-  fileURLToPath(new URL("../styles/TagGroup.css", import.meta.url)),
+  fileURLToPath(new URL("../styles/generated/TagGroup.css", import.meta.url)),
   "utf8",
 );
 
@@ -30,13 +32,14 @@ const tagGroupCss = readFileSync(
 const normalized = tagGroupCss.replace(/\s+/g, " ");
 
 const SIZES = ["XS", "S", "M", "L", "XL"] as const;
+const ROOT = ".react-aria-TagGroup.react-aria-TagGroup";
 
 describe("TagGroup 미러 DOM chip size CSS 계약", () => {
   it.each(SIZES)(
     "size=%s chip 규칙이 미러 셀렉터(.react-aria-TagList[data-tag-size]) 를 병기한다",
     (size) => {
       // 미러 DOM chip 에도 size CSS 가 걸려야 measure 가 실제 배치와 일치한다.
-      const mirrorSelector = `.react-aria-TagList[data-tag-size="${size}"] .react-aria-Tag`;
+      const mirrorSelector = `${ROOT} .react-aria-TagList:where([data-tag-size="${size}"]) .react-aria-Tag`;
       expect(normalized).toContain(mirrorSelector);
     },
   );
@@ -45,20 +48,31 @@ describe("TagGroup 미러 DOM chip size CSS 계약", () => {
     "size=%s chip 규칙이 실제 표시 셀렉터(.react-aria-TagGroup[data-tag-size]) 도 유지한다",
     (size) => {
       // 미러 병기가 기존 실제 표시 규칙을 대체하지 않아야 한다(둘 다 필요).
-      const realSelector = `.react-aria-TagGroup[data-tag-size="${size}"] .react-aria-Tag`;
+      const realSelector = `${ROOT}:where([data-tag-size="${size}"]) .react-aria-Tag`;
       expect(normalized).toContain(realSelector);
     },
   );
 
-  it("미러 셀렉터가 실제 셀렉터와 같은 규칙 블록에 병기된다(중복 블록 아님)", () => {
-    // 각 size 에 대해 `.react-aria-TagGroup[...] .react-aria-Tag, .react-aria-TagList[...] .react-aria-Tag {`
-    //   형태(콤마 그룹)로 하나의 블록을 공유해야 한다. 별도 블록으로 분리되면 값 drift 위험.
+  it("미러 셀렉터가 실제 셀렉터와 같은 선언을 쓴다 (한 함수 `tagChipSizeStyles` 가 둘을 낸다)", () => {
+    // 두 셀렉터의 선언이 갈리면 측정 chip 이 실제 chip 과 달라진다 — 셀렉터 → 선언 문자열로 대조한다.
+    const blocks = new Map<string, string>();
+    for (const match of normalized.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+      for (const selector of match[1]!.split(","))
+        blocks.set(
+          selector.trim(),
+          [...(blocks.get(selector.trim()) ?? "").split(";"), match[2]!].join(
+            ";",
+          ),
+        );
     for (const size of SIZES) {
-      const groupPattern = new RegExp(
-        `\\.react-aria-TagGroup\\[data-tag-size="${size}"\\] \\.react-aria-Tag, ` +
-          `\\.react-aria-TagList\\[data-tag-size="${size}"\\] \\.react-aria-Tag \\{`,
+      const real = blocks.get(
+        `${ROOT}:where([data-tag-size="${size}"]) .react-aria-Tag`,
       );
-      expect(normalized).toMatch(groupPattern);
+      const mirror = blocks.get(
+        `${ROOT} .react-aria-TagList:where([data-tag-size="${size}"]) .react-aria-Tag`,
+      );
+      expect(real, size).toBeDefined();
+      expect(mirror, size).toBe(real);
     }
   });
 });

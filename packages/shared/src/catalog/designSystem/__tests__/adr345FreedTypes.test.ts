@@ -49,6 +49,13 @@ const FREED = [
   "TabList",
   "TabPanel",
   "SelectionIndicator",
+  // 4 — the Select (the rule already carried the trigger's padding · value · popover; its one manual name was a
+  //     calendar header's picker, a Calendar-owned part)
+  "Select",
+  // 5 — the Tag family (`TagGroup.css` is empty: its declarations are the TagGroup rule's part styles)
+  "Tag",
+  "TagGroup",
+  "TagList",
   // 3b-0 — the input box (its one manual declaration, a dead nested block of `ColorPicker.css`, was deleted)
   "Input",
 ] as const;

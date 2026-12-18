@@ -154,27 +154,6 @@ function inputBox(size: unknown) {
   };
 }
 
-/**
- * S2 NumberField's stepper container (`NumberField.tsx` `stepperContainerStyles`): the gap between
- * the steppers and the end margin after them, per field size (S2 has no XS — it takes S's). Here
- * they are the box Group's own layout — its `gap` and end padding — so the Group's Layout tab shows
- * and edits them (2026-11-13, 사용자 「group 의 right padding · gap 이 적용 · 일치하지 않음」).
- */
-const STEPPER_GAP_PX: Readonly<Record<string, number>> = {
-  XS: 8,
-  S: 8,
-  M: 4,
-  L: 8,
-  XL: 8,
-};
-/** S2 NumberField's stepper end margin — and S2 DatePicker's `FieldGroup` `paddingEnd` (same set). */
-const STEPPER_END_PX: Readonly<Record<string, number>> = {
-  XS: 2,
-  S: 2,
-  M: 4,
-  L: 6,
-  XL: 6,
-};
 /** The fields S2 boxes around one input — no button in the box. */
 const PLAIN_BOXED_FIELDS: ReadonlySet<string> = new Set([
   "TextField",
@@ -184,77 +163,63 @@ const PLAIN_BOXED_FIELDS: ReadonlySet<string> = new Set([
   "DateField",
   "TimeField",
 ]);
-/** A ComboBox box's gap between its Input and button (사용자 2026-11-13 — every size). */
-const COMBO_BOX_GAP_PX = 4;
-/** A SearchField box's gap between its glyph, Input and clear button (사용자 2026-11-13 — every size). */
-const SEARCH_BOX_GAP_PX = 8;
+/** The field sizes a box has values for (a size outside them takes the field's default). */
+const SIZE_KEYS: ReadonlySet<string> = new Set(["XS", "S", "M", "L", "XL"]);
 const sizeKey = (size: unknown) =>
-  typeof size === "string" && size in STEPPER_GAP_PX ? size : "M";
+  typeof size === "string" && SIZE_KEYS.has(size) ? size : "M";
 
 /**
- * A date picker's box gap — the room between its DateInput(s), the range dash and the calendar button
- * (the range picker's former `--drp-group-gap`: XS 2xs · S ~ L xs · XL sm; a DatePicker is the range
- * picker's box with one DateInput, 사용자 2026-11-13). The inputs have no end padding.
+ * A field type's own box lengths at a size — its rule's `boxEnd` (the Group's end padding) and `boxGap` (the room
+ * between its Input and the control after it). The values are the rule's, so a design system set that replaces
+ * the field's rule moves both consumers.
  */
-const DATE_BOX_GAP: Readonly<Record<string, string>> = {
-  XS: "var(--spacing-2xs)",
-  S: "var(--spacing-xs)",
-  M: "var(--spacing-xs)",
-  L: "var(--spacing-xs)",
-  XL: "var(--spacing-sm)",
-};
-function dateBoxGap(size: unknown): number {
-  const ref = cssVarToTokenRef(DATE_BOX_GAP[sizeKey(size)]!);
-  const resolved = ref ? resolveToken(ref as TokenRef) : undefined;
-  return typeof resolved === "number" ? resolved : 4;
+function ruleBox(
+  fieldType: string,
+  size: unknown,
+): { end: number; gap: number } | undefined {
+  const rule = (
+    activeComponentRulesTable() as Record<string, ComponentRule | undefined>
+  )[fieldType];
+  const sizes = rule?.sizes as
+    Record<string, Record<string, unknown>> | undefined;
+  const spec = sizes?.[sizeKey(size)] ?? sizes?.[rule?.defaultSize ?? "M"];
+  if (!spec || spec.boxEnd === undefined || spec.boxGap === undefined)
+    return undefined;
+  return { end: px(spec.boxEnd), gap: px(spec.boxGap) };
 }
-/** S2 DateRangePicker's `FieldGroup` `paddingEnd: 4` (every size). */
-const DATE_RANGE_BOX_END_PX = 4;
 
+/** The fields whose box has an end control (a stepper · button · clear button) — their rule holds the lengths. */
+const BOX_END_FIELDS: ReadonlySet<string> = new Set([
+  "NumberField",
+  "ComboBox",
+  "DatePicker",
+  "DateRangePicker",
+  "TextField",
+  "SearchField",
+]);
 /**
- * The box Group's end padding and gap, S2's per field (`buttoned`: a shown Button is in the box):
- * - NumberField — the stepper container's end margin and gap (above).
- * - ComboBox — `FieldGroup` `paddingEnd: height × 3/16 − border` (`ComboBox.tsx`); gap 4 (사용자) —
- *   the rest of the button's `text-to-control` start room is the Input's end padding.
- * - DatePicker — `FieldGroup` `paddingEnd` S 2 · M 4 · L 6 · XL 6 (`DatePicker.tsx`), the date gap.
- * - DateRangePicker — `FieldGroup` `paddingEnd: 4` (`DateRangePicker.tsx`), the date gap.
- * - a prefix box of any other field — none: its Input keeps its own end padding.
+ * The box Group's end padding and gap per field (`buttoned`: a shown Button is in the box) — each field type's
+ * rule (`sizes[size].boxEnd` · `boxGap`; the default set's are S2's: NumberField's stepper container, ComboBox's
+ * `FieldGroup` `paddingEnd`, the date pickers', SearchField's clear button). A prefix box of any other field
+ * has none: its Input keeps its own end padding.
  */
 function boxEnd(
   fieldType: string | undefined,
   size: unknown,
   buttoned: boolean,
 ): { end: number; gap?: number; start?: number } {
-  const key = sizeKey(size);
-  if (fieldType === "NumberField")
-    return buttoned
-      ? { end: STEPPER_END_PX[key]!, gap: STEPPER_GAP_PX[key]! }
-      : { end: 0 };
-  if (fieldType === "ComboBox") {
-    const box = inputBox(size);
-    return {
-      end: Math.round(((box.height * 3) / 16 - box.borderWidth) * 100) / 100,
-      // (사용자 2026-11-13 「combobox-group 에 gap 4px」 — the Input's end padding is the rest of
-      //  `text-to-control`.)
-      gap: COMBO_BOX_GAP_PX,
-    };
-  }
-  if (fieldType === "DatePicker")
-    return { end: STEPPER_END_PX[key]!, gap: dateBoxGap(size) };
-  if (fieldType === "DateRangePicker")
-    return { end: DATE_RANGE_BOX_END_PX, gap: dateBoxGap(size) };
-  // SearchField: the box's start padding is the other fields' start (`edge-to-text` — md 12, 사용자
-  //   2026-11-13 「searchfield-group 에 padding-left 12px」; S2's `pill` less the glyph's
-  //   `fontRelative(-2)` was md 14), its end none — S2 `paddingEnd: 0`, the clear button ends the box
-  //   (사용자 2026-11-14 「searchfield-group 에 padding-right:0」).
-  // (사용자 2026-11-13 「searchfield-group 에 gap 8px」 — the glyph · Input · clear button room.)
-  if (fieldType === "SearchField") return { end: 0, gap: SEARCH_BOX_GAP_PX };
+  // NumberField · TextField box nothing at their end without a button (the Input keeps its own end padding) — a
+  // TextField with its password button shown, and the date pickers, are the DatePicker's box.
+  if (fieldType === "NumberField" && !buttoned) return { end: 0 };
+  const own =
+    fieldType !== undefined &&
+    (fieldType !== "TextField" || buttoned) &&
+    BOX_END_FIELDS.has(fieldType)
+      ? ruleBox(fieldType, size)
+      : undefined;
+  if (own) return own;
   // A plain text · date field: S2 `FieldGroup` `control()` — `edge-to-text` both sides, the input in it
   //   none (2026-11-14 사용자 「TextField · TextArea · ColorField · DateField · TimeField 도 S2 구조」).
-  // (A TextField with its password button shown: the DatePicker's box — the button ends it, the gap
-  //  is the room before it.)
-  if (fieldType === "TextField" && buttoned)
-    return { end: STEPPER_END_PX[key]!, gap: dateBoxGap(size) };
   if (PLAIN_BOXED_FIELDS.has(fieldType ?? ""))
     return { end: inputBox(size).paddingX };
   return { end: 0 };

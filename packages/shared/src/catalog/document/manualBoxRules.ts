@@ -75,11 +75,36 @@ export function catalogTabIndicatorStyles(
 const cssLength = (value: string | undefined): number | undefined => {
   const step = /^var\(--radius-([\w-]+)\)$/.exec(value ?? "");
   if (step) return px(`{radius.${step[1]}}`);
+  const space = /^var\(--spacing-([\w-]+)\)$/.exec(value ?? "");
+  if (space) return px(`{spacing.${space[1]}}`);
   const match = /^(-?\d+(?:\.\d+)?)px$/.exec(value ?? "");
   return match ? Number(match[1]) : undefined;
 };
-/** `TagGroup.css` `.react-aria-Tag[data-allows-removing] { padding-right: var(--spacing-xs) }`. */
-const tagRemovePaddingRight = () => space("xs");
+/**
+ * The Tag family's DOM block at a selector — the TagGroup rule's `partStateStyles` (`rule/tagGroupDom.ts`; the
+ * manual `TagGroup.css` before ADR-345 2e-2). The Canvas reads the chip's remove-button box here, so a design
+ * system set that changes it changes both consumers.
+ */
+const tagDom = (selector: string): Record<string, string> | undefined =>
+  (activeComponentRulesTable() as Record<string, ComponentRule>).TagGroup
+    ?.partStateStyles?.[selector] as Record<string, string> | undefined;
+/** A chip slot's box side (the leading icon · avatar) from the rule, with the S2 default when a set leaves it out. */
+const tagSlot = (
+  selector: string,
+  property: string,
+  fallback: number,
+): number => cssLength(tagDom(selector)?.[property]) ?? fallback;
+/** A chip's end padding when it has a remove button (`[data-allows-removing]`), at the group's size. */
+const tagRemovePaddingRight = (size: string): number =>
+  cssLength(
+    tagDom(
+      `&:where([data-tag-size="${size}"]) .react-aria-Tag[data-allows-removing]`,
+    )?.["padding-right"],
+  ) ?? space("xs");
+/** The remove button's own box (`.tag-remove-btn` — padding · the gap to the label). */
+const tagRemoveButton = (property: string): number =>
+  cssLength(tagDom("& .react-aria-Tag .tag-remove-btn")?.[property]) ??
+  space("2xs");
 
 const sizesOf = (type: string) =>
   (activeComponentRulesTable() as Record<string, ComponentRule>)[type]?.sizes ??
@@ -440,11 +465,19 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // fills what the label leaves (a flex item shrinking to the column, floored by min-height).
   // The wrapper's size values follow the group's `data-tag-size` (TagGroup parts below), not the
   // TagList's own size prop.
-  TagList: () => ({
-    replace: true,
-    layout: { display: "flex", flexWrap: "wrap", alignItems: "center" },
-    visual: { height: "100%" },
-  }),
+  TagList: () => {
+    const wrapper = tagDom("& .tag-list-wrapper");
+    return {
+      followsRule: true,
+      replace: true,
+      layout: {
+        display: wrapper?.display ?? "flex",
+        flexWrap: wrapper?.["flex-wrap"] ?? "wrap",
+        alignItems: wrapper?.["align-items"] ?? "center",
+      },
+      visual: { height: wrapper?.height ?? "100%" },
+    };
+  },
   // The reference card (`GridList.css` — 2026-10-13 「이미지 카드로」): padded only at its bottom
   // (16), at most 250 wide, clipped. Its photo (an Image child) the card's width, 200 high, 8 above
   // the texts; its texts inset 16 a side — the label 500, the description `--text-xs`, both in the
@@ -1035,19 +1068,47 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     ),
   }),
   Tag: () => ({
+    followsRule: true,
     parts: [
       ...itemLabelFontParts("Tag"),
       {
         childType: "Icon",
         childProps: { slot: "icon" },
         layout: {},
-        visual: { width: 14, height: 14, iconSize: 14 },
+        visual: {
+          width: tagSlot(
+            '& .react-aria-Tag > .react-aria-Icon[slot="icon"]',
+            "width",
+            14,
+          ),
+          height: tagSlot(
+            '& .react-aria-Tag > .react-aria-Icon[slot="icon"]',
+            "height",
+            14,
+          ),
+          iconSize: tagSlot(
+            '& .react-aria-Tag > .react-aria-Icon[slot="icon"]',
+            "width",
+            14,
+          ),
+        },
       },
       {
         childType: "Avatar",
         childProps: { slot: "avatar" },
         layout: { flexShrink: "0" },
-        visual: { width: 16, height: 16 },
+        visual: {
+          width: tagSlot(
+            '& .react-aria-Tag > .react-aria-Avatar[slot="avatar"]',
+            "width",
+            16,
+          ),
+          height: tagSlot(
+            '& .react-aria-Tag > .react-aria-Avatar[slot="avatar"]',
+            "height",
+            16,
+          ),
+        },
       },
       // ADR-256 Phase 5d: the remove button (RAC `Button[slot=remove]`, the reference's) is the
       // sheet's `.tag-remove-btn` — a bare round 18px box around the 14px glyph, 2px after the
@@ -1060,8 +1121,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
           size,
           layout: {
             flexShrink: "0",
-            marginLeft: `${space("2xs")}px`,
-            marginRight: `${tagRemovePaddingRight() - (px(values.paddingX) ?? 0)}px`,
+            marginLeft: `${tagRemoveButton("margin-left")}px`,
+            marginRight: `${tagRemovePaddingRight(size) - (px(values.paddingX) ?? 0)}px`,
           },
           visual: {
             width: 18,
@@ -1069,8 +1130,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
             // (not the Button rule's S2 control minimums — `{size.height.*}` would grow the chip)
             minWidth: 0,
             minHeight: 0,
-            paddingX: space("2xs"),
-            paddingY: space("2xs"),
+            paddingX: tagRemoveButton("padding"),
+            paddingY: tagRemoveButton("padding"),
             borderWidth: 0,
             radius: 9,
             fill: "transparent",
@@ -1101,6 +1162,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // The chip wrapper (`.tag-list-wrapper`, typed TagList) takes the catalog `TagList` size gap and
   // min-height by the same group size (`TagGroup.tsx` writes `data-tag-size` on both).
   TagGroup: () => ({
+    followsRule: true,
     rootSizeAttribute: "data-tag-size",
     parts: [
       ...Object.entries(sizesOf("TagList")).map(

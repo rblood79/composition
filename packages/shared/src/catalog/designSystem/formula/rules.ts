@@ -9,10 +9,6 @@
  * The border is the box's own (`{border.width.thin}` on Tag · Badge · ActionButton · ToggleButton): `px` and
  * `py` are distances to the outer edge, so the box's height and width stay at `H` and `px·2 + content`.
  *
- * Tag is not here: a set may not replace it (V1 `manual-sheet` — `TagGroup.css` paints the chip's padding from
- * `{spacing.xs}` · `{spacing.md}`, not from the rule). Its declarations move into the rule first (ADR-345
- * user decision 1), then the type leaves `MANUAL_SHEET_TYPES` and this file gets its entry.
- *
  * Button · LinkButton: the border depends on the variant (fill 0 · outline 2 — `BUTTON_BORDER_WIDTH`), so the
  * size block's `paddingX` can only be the fill's: an outline Button is 2 × 2px wider (the default set's too — 74.44
  * vs 78.44 at M). Taking the border off the horizontal padding needs a Canvas consumer that is not there yet
@@ -21,6 +17,12 @@
 import { S2_BORDER_WIDTH_TOKENS } from "@composition/rendering";
 import { derive, px, type Rule } from "../authoring";
 import type { StoredComponentRule } from "../types";
+import {
+  tagChipSizeStyles,
+  tagListSizeStyles,
+  TAG_CHIP_STEPS,
+  type TagSize,
+} from "../../rule/tagGroupDom";
 import { FORMULA_SIZES, controlLadder, type FormulaSize } from "./ladder";
 
 const ladder = controlLadder();
@@ -73,6 +75,104 @@ const ACTION = (type: "ActionButton" | "ToggleButton") =>
 const FIELD_BOX = (type: "Input" | "DateInput") =>
   derive(type, (rule) => writeControl(rule, {}));
 
+/**
+ * Select: the trigger is the Button origin the field only places (`delegation[".react-aria-Button"]`), so the
+ * trigger's start and end padding are the delegation's variables — written from the ladder like the other
+ * boxes — and its value ↔ chevron gap is the Button rule's (`py`; the default's `gap: var(--spacing-xs)` bridge
+ * is dropped). The trigger has no border of its own (the field box is the group's), so the start is `px`; the
+ * end is `py` (the chevron's box is one line high, `px + (py − px)`). The Canvas reads the same variables (`rulePartRules`), so the two consumers move together.
+ */
+const SELECT = () =>
+  derive("Select", (rule) => {
+    const trigger = (
+      rule.structure.composition.delegation as Array<{
+        childSelector: string;
+        variables?: Record<string, Record<string, string>>;
+        bridges?: Record<string, string>;
+      }>
+    ).find((entry) => entry.childSelector === ".react-aria-Button");
+    if (!trigger?.variables || !trigger.bridges)
+      throw new Error("Select: the trigger delegation is missing");
+    for (const size of FORMULA_SIZES) {
+      const variables = trigger.variables[size];
+      if (!variables) continue;
+      const step = ladder[size as FormulaSize];
+      variables["--select-btn-pad-start"] = `${step.px}px`;
+      variables["--select-btn-pad-end"] = `${step.py}px`;
+      // the root's label ↔ field gap (the default's `centerPadding` — the height's slack / 2 = `py`)
+      (rule.sizes[size] as Rule).gap = px(step.gap);
+    }
+    // the value ↔ chevron gap: not the field's — the trigger takes the Button rule's size gap (= `py` here)
+    delete trigger.bridges.gap;
+  });
+
+/**
+ * The field box's end: a field that has a control after its Input (a stepper · a button · a clear button) boxes
+ * `end = py − border` (the control's box sits `py` from the box's outer edge, the border being the field box's
+ * thick 2) and the row gap between Input and control is `py` — the one rule for NumberField · ComboBox ·
+ * DatePicker · DateRangePicker · SearchField · a TextField's password button. (The default set's values are S2's
+ * per field and per size — `boxEnd` · `boxGap` of each rule.)
+ */
+const FIELD_BORDER = BORDERS.thick ?? 2;
+const END_CONTROL = (type: string, endControl = true) =>
+  derive(type, (rule) => {
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (!block) continue;
+      const step = ladder[size as FormulaSize];
+      if (endControl) {
+        block.boxEnd = px(step.py - FIELD_BORDER);
+        block.boxGap = px(step.gap);
+      }
+      // the root's label ↔ field gap (the default's `centerPadding` — the height's slack / 2 = `py`)
+      if ("gap" in block) block.gap = px(step.gap);
+    }
+  });
+
+/**
+ * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
+ * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
+ * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
+ * into both. A chip with a remove button ends `py − 1` before its edge (the 18px button box sits `py` from the
+ * top, bottom and end edges); the gap between chips is `py` (the TagList rule · the list wrapper's block).
+ */
+const TAG_BORDER = BORDERS.thin ?? 1;
+const px_ = (n: number) => `${n}px`;
+const TAG = () => derive("Tag", (rule) => writeControl(rule, {}));
+const TAG_GROUP = () =>
+  derive("TagGroup", (rule) => {
+    const parts = rule.partStateStyles as Record<
+      string,
+      Record<string, string>
+    >;
+    for (const size of FORMULA_SIZES) {
+      const step = ladder[size as FormulaSize];
+      const block = {
+        ...TAG_CHIP_STEPS[size as TagSize],
+        padding: `${px_(step.py - TAG_BORDER)} ${px_(step.px - TAG_BORDER)}`,
+        removingEnd: px_(step.py - TAG_BORDER),
+      };
+      for (const [selector, styles] of Object.entries({
+        ...tagChipSizeStyles(size as TagSize, block),
+        ...tagListSizeStyles(size as TagSize, {
+          minHeight: px_(step.height),
+          gap: px_(step.gap),
+        }),
+      })) {
+        const target = parts[selector];
+        if (!target) throw new Error(`TagGroup: no block ${selector}`);
+        Object.assign(target, styles);
+      }
+    }
+  });
+const TAG_LIST = () =>
+  derive("TagList", (rule) => {
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (block) block.gap = px(ladder[size as FormulaSize].gap);
+    }
+  });
+
 export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Input: FIELD_BOX("Input"),
   DateInput: FIELD_BOX("DateInput"),
@@ -80,5 +180,17 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   LinkButton: BUTTON("LinkButton"),
   ActionButton: ACTION("ActionButton"),
   ToggleButton: ACTION("ToggleButton"),
+  Select: SELECT(),
+  Tag: TAG(),
+  TagGroup: TAG_GROUP(),
+  TagList: TAG_LIST(),
+  NumberField: END_CONTROL("NumberField"),
+  ComboBox: END_CONTROL("ComboBox"),
+  DatePicker: END_CONTROL("DatePicker"),
+  DateRangePicker: END_CONTROL("DateRangePicker"),
+  SearchField: END_CONTROL("SearchField"),
+  TextField: END_CONTROL("TextField"),
+  // (TextField · TextArea share a DOM root class — a set replaces them together, V9; a TextArea has no end control)
+  TextArea: END_CONTROL("TextArea", false),
   Badge: derive("Badge", (rule) => writeControl(rule, { gap: true })),
 };

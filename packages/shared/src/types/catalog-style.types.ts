@@ -238,6 +238,13 @@ export interface ComponentRuleSize {
   controlPaddingY?: "center" | "explicit";
   /** size별 고정 폭 (S2 Popover); 작성 width가 우선한다. */
   width?: number;
+  /**
+   * ADR-345 — a field's box Group: the end padding (the room before the box's edge, border excluded) and the row
+   * gap between its Input and the control after it (stepper · button · clear button). Both consumers read them
+   * through `fieldPrefix.ts` `catalogFieldBoxStyle`. A number or a spacing token ref.
+   */
+  boxEnd?: number | string;
+  boxGap?: number | string;
   // SizeSpec 실데이터는 TokenRef(`{radius.md}`) / "auto" / 숫자 혼재 → number | string 수용.
   fontSize?: number | string;
   lineHeight?: number | string;

@@ -523,8 +523,8 @@ describe("TreeItem chevron — Tree.css width in every host", () => {
  * Canvas reads the slot rules from the item's own rule.
  */
 describe("standalone collection items — item slot roles", () => {
-  it("TagGroup.css slot chips take the Tag's gap, no margin", () => {
-    const css = readFileSync(resolve(GENERATED, "../TagGroup.css"), "utf8");
+  it("TagGroup rule slot chips (the generated TagGroup sheet) take the Tag's gap, no margin", () => {
+    const css = readFileSync(resolve(GENERATED, "TagGroup.css"), "utf8");
     for (const selector of [
       '> .react-aria-Icon[slot="icon"] {',
       '> .react-aria-Avatar[slot="avatar"] {',

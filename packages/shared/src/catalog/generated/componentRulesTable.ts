@@ -1,3 +1,4 @@
+import { tagGroupDomStyles } from "../rule/tagGroupDom";
 import { FILTER_BAR_RULE, FILTER_CHIP_RULE } from "../rule/filterBar";
 import {
   catalogFieldButtonFamilyKind,
@@ -1581,6 +1582,59 @@ const VALUE_LABEL_SIZES = {
     height: 22,
   },
 } satisfies ComponentRule["sizes"];
+
+/**
+ * ADR-345 — a field box's end padding and the gap between its Input and the control after it (a stepper · a
+ * button · a clear button), per size. The box Group lays them out (`fieldPrefix.ts` `catalogFieldBoxStyle`, read
+ * by both consumers). They are the field's own sizes keys so a design system set writes them like any other
+ * length (`boxEnd` = the Group's end padding, `boxGap` = the row gap — a number or a spacing token).
+ */
+type FieldBoxSizes = Readonly<
+  Record<"XS" | "S" | "M" | "L" | "XL", number | string>
+>;
+function withFieldBox<T extends Record<string, object>>(
+  sizes: T,
+  end: FieldBoxSizes,
+  gap: FieldBoxSizes,
+): T {
+  const out: Record<string, object> = {};
+  for (const [size, block] of Object.entries(sizes)) {
+    // (the descriptors, not a spread: a size block's relative lengths are getters)
+    const copy = Object.defineProperties(
+      {},
+      Object.getOwnPropertyDescriptors(block),
+    ) as Record<string, unknown>;
+    copy.boxEnd = end[size as keyof FieldBoxSizes];
+    copy.boxGap = gap[size as keyof FieldBoxSizes];
+    out[size] = copy;
+  }
+  return out as T;
+}
+const BOX_GAP_DATE: FieldBoxSizes = {
+  XS: "{spacing.2xs}",
+  S: "{spacing.xs}",
+  M: "{spacing.xs}",
+  L: "{spacing.xs}",
+  XL: "{spacing.sm}",
+};
+const STEPPER_END: FieldBoxSizes = { XS: 2, S: 2, M: 4, L: 6, XL: 6 };
+const FIELD_BOX_NUMBER = [
+  STEPPER_END,
+  { XS: 8, S: 8, M: 4, L: 8, XL: 8 },
+] as const;
+const FIELD_BOX_COMBO = [
+  { XS: 1.75, S: 2.5, M: 4, L: 5.5, XL: 7 },
+  { XS: 4, S: 4, M: 4, L: 4, XL: 4 },
+] as const;
+const FIELD_BOX_DATE_PICKER = [STEPPER_END, BOX_GAP_DATE] as const;
+const FIELD_BOX_DATE_RANGE = [
+  { XS: 4, S: 4, M: 4, L: 4, XL: 4 },
+  BOX_GAP_DATE,
+] as const;
+const FIELD_BOX_SEARCH = [
+  { XS: 0, S: 0, M: 0, L: 0, XL: 0 },
+  { XS: 8, S: 8, M: 8, L: 8, XL: 8 },
+] as const;
 
 /** ComboBox · Select 의 루트 크기. */
 const PICKER_SIZES = {
@@ -5467,7 +5521,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     // ADR-912 단계5 step4 (2026-06-17): ComboBoxSpec.spec 삭제 대비 — generate-css virtual emit 이
     //   base/size block 의 `gap: Npx` 를 byte-identical 재현하려면 gap 필수(Select 동형). paddingY 는
     //   미보충 (2026-11-13 — padding · 배치는 상자 Group 의 기본값 `fieldPrefix.ts` `catalogFieldBoxStyle`).
-    sizes: PICKER_SIZES,
+    sizes: withFieldBox(PICKER_SIZES, ...FIELD_BOX_COMBO),
     // ADR-913 slice 2 (2026-06-18): label-position:side Skia 복구 — DateField/TimeField 동형
     //   (flex-direction:row). ADR-912 단계5 step4 누락분(measure gap[4]). generated
     //   ComboBox.css:326-329 side 블록과 byte-identical. Skia sideMode 트리거 styles 만.
@@ -5925,7 +5979,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   + Calendar)라 height 는 자식 합산 auto(md=54) 여야 한다 — CSS preview 동일(.react-aria-DatePicker
     //   height 미지정 → 54). 기존 height(30) 는 입력 box height 인 척하던 잘못된 결합으로, 입력 box height 는
     //   입력 box (field 의 control Group, 옛 SelectTrigger — ADR-256 Phase 6b) 안 부품의 높이로 정해진다. Select/ComboBox/NumberField/SearchField 가 TRACK_HEIGHT_TYPES 로 패널 height 축 제외된 것과 동형.
-    sizes: DATE_PICKER_SIZES,
+    sizes: withFieldBox(DATE_PICKER_SIZES, ...FIELD_BOX_DATE_PICKER),
     // ADR-912 단계5 step4 (2026-06-17): DatePicker.spec.composition.containerVariants 의
     //   label-position:side Skia 복구 — spec 삭제(daaae6b82) 회귀. TagGroup/Checkbox 동형
     //   (flex-direction:row, Group 보정은 datepicker 분기 별도). Skia sideMode 트리거 styles 만.
@@ -6085,7 +6139,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     // ADR-912 단계5 step4 (2026-06-17): gap 보강 — spec.sizes(DATE_PICKER_SIZES 공유) 의 gap 이관 (DatePicker 동일).
     // height 키 제거 (2026-06-23): DatePicker 동형 — 컨테이너 height 는 자식 합산 auto, 입력 box height 는
     //   control Group 안 부품의 높이. 상세는 DatePicker entry 주석 참조.
-    sizes: DATE_PICKER_SIZES,
+    sizes: withFieldBox(DATE_PICKER_SIZES, ...FIELD_BOX_DATE_RANGE),
     // ADR-913 slice 2 (2026-06-18): label-position:side Skia 복구 — DatePicker 동형
     //   (flex-direction:row). DatePicker entry 는 containerVariants 보유하나 DateRangePicker 누락
     //   (measure gap[9]/gap[10] — 두 컴포넌트 rule 비대칭). generated DateRangePicker.css:370-373
@@ -10935,46 +10989,49 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     defaultSize: "M",
     defaultVariant: "default",
     variants: { default: { paint: { color: TOGGLE_GROUP_LABEL } } },
-    sizes: {
-      // ADR-912 단계5 step4 small-B (2026-06-16): gap 보강 — spec 삭제 후 generated CSS `gap: Npx`
-      //   재생성용 (NumberField.spec.sizes 미러). padding 은 composition.layout=flex-column root
-      //   ownsContainerBox → 미emit 이라 보강 불요(gap 만).
-      XS: {
-        paddingX: 4,
-        fontSize: "{typography.text-2xs}",
-        borderRadius: "{radius.xs}",
-        height: 0,
-        gap: centerPadding("XS"),
+    sizes: withFieldBox(
+      {
+        // ADR-912 단계5 step4 small-B (2026-06-16): gap 보강 — spec 삭제 후 generated CSS `gap: Npx`
+        //   재생성용 (NumberField.spec.sizes 미러). padding 은 composition.layout=flex-column root
+        //   ownsContainerBox → 미emit 이라 보강 불요(gap 만).
+        XS: {
+          paddingX: 4,
+          fontSize: "{typography.text-2xs}",
+          borderRadius: "{radius.xs}",
+          height: 0,
+          gap: centerPadding("XS"),
+        },
+        S: {
+          paddingX: 8,
+          fontSize: "{typography.text-xs}",
+          borderRadius: controlRadiusToken("S"),
+          height: 0,
+          gap: centerPadding("S"),
+        },
+        M: {
+          paddingX: 12,
+          fontSize: "{typography.text-sm}",
+          borderRadius: controlRadiusToken("M"),
+          height: 0,
+          gap: centerPadding("M"),
+        },
+        L: {
+          paddingX: 16,
+          fontSize: "{typography.text-base}",
+          borderRadius: controlRadiusToken("L"),
+          height: 0,
+          gap: centerPadding("L"),
+        },
+        XL: {
+          paddingX: 24,
+          fontSize: "{typography.text-lg}",
+          borderRadius: controlRadiusToken("XL"),
+          height: 0,
+          gap: centerPadding("XL"),
+        },
       },
-      S: {
-        paddingX: 8,
-        fontSize: "{typography.text-xs}",
-        borderRadius: controlRadiusToken("S"),
-        height: 0,
-        gap: centerPadding("S"),
-      },
-      M: {
-        paddingX: 12,
-        fontSize: "{typography.text-sm}",
-        borderRadius: controlRadiusToken("M"),
-        height: 0,
-        gap: centerPadding("M"),
-      },
-      L: {
-        paddingX: 16,
-        fontSize: "{typography.text-base}",
-        borderRadius: controlRadiusToken("L"),
-        height: 0,
-        gap: centerPadding("L"),
-      },
-      XL: {
-        paddingX: 24,
-        fontSize: "{typography.text-lg}",
-        borderRadius: controlRadiusToken("XL"),
-        height: 0,
-        gap: centerPadding("XL"),
-      },
-    },
+      ...FIELD_BOX_NUMBER,
+    ),
     // ADR-913 후속 fix (2026-06-19): label-position:side 를 grid → flex-row 로 통일 (DateField/
     //   TimeField 동형). 기존 grid 정의는 CSS 만 grid 였고 Skia getSideLabelParentStyle 은 flex-row
     //   시뮬레이션이라 CSS↔Skia 비대칭이었다(+ factory inline flexDirection:column 이 CSS specificity
@@ -12173,35 +12230,38 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     variants: { default: { paint: { color: TOGGLE_GROUP_LABEL } } },
     // minWidth 없음 (ADR-295 Phase 3c-2): S2 TextField · SearchField 에는 min-width 가 없다 (2026-08-21 의 1.5 × · 3 ×
     //   높이는 Spectrum 1). 빌더 위젯은 이 시트를 싣지 않는다 — 295 전 하한은 빌더 사본 (ADR-305 `styles/widgets/`) 이 가진다.
-    sizes: {
-      // ADR-912 단계5 step4 small-B (2026-06-16): gap 보강 — spec 삭제 후 generated CSS `gap: Npx`
-      //   재생성용 (SearchField.spec.sizes 미러). paddingY 는 composition.layout=flex-column root 가
-      //   ownsContainerBox → padding 미emit 이라 보강 불요(gap 만).
-      S: {
-        fontSize: "{typography.text-xs}",
-        borderRadius: "{radius.sm}",
-        height: 0,
-        gap: centerPadding("S"),
+    sizes: withFieldBox(
+      {
+        // ADR-912 단계5 step4 small-B (2026-06-16): gap 보강 — spec 삭제 후 generated CSS `gap: Npx`
+        //   재생성용 (SearchField.spec.sizes 미러). paddingY 는 composition.layout=flex-column root 가
+        //   ownsContainerBox → padding 미emit 이라 보강 불요(gap 만).
+        S: {
+          fontSize: "{typography.text-xs}",
+          borderRadius: "{radius.sm}",
+          height: 0,
+          gap: centerPadding("S"),
+        },
+        M: {
+          fontSize: "{typography.text-sm}",
+          borderRadius: "{radius.md}",
+          height: 0,
+          gap: centerPadding("M"),
+        },
+        L: {
+          fontSize: "{typography.text-base}",
+          borderRadius: "{radius.lg}",
+          height: 0,
+          gap: centerPadding("L"),
+        },
+        XL: {
+          fontSize: "{typography.text-lg}",
+          borderRadius: "{radius.xl}",
+          height: 0,
+          gap: centerPadding("XL"),
+        },
       },
-      M: {
-        fontSize: "{typography.text-sm}",
-        borderRadius: "{radius.md}",
-        height: 0,
-        gap: centerPadding("M"),
-      },
-      L: {
-        fontSize: "{typography.text-base}",
-        borderRadius: "{radius.lg}",
-        height: 0,
-        gap: centerPadding("L"),
-      },
-      XL: {
-        fontSize: "{typography.text-lg}",
-        borderRadius: "{radius.xl}",
-        height: 0,
-        gap: centerPadding("XL"),
-      },
-    },
+      ...FIELD_BOX_SEARCH,
+    ),
     // 2026-11-13 (사용자 「SearchField 는 NumberField 처럼 S2 구조로 — margin 제외」): S2 SearchField is
     //   `Label + FieldGroup(SearchIcon + Input + ClearButton) + HelpText` — the field's column (side: S2
     //   `field()` grid `auto 1fr`), as NumberField. Was the RAC reference's flat grid (ADR-256 G5 example 5:
@@ -15118,7 +15178,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   상태 블록만 담은 `generated/TagGroup.css`). 선택 Tag 는 neutral 쌍, 강조 그룹은 accent 쌍 (S2) — Tag 의 칠은
     //   `--tag-*` 변수로 (수동 sheet 의 바탕 · 글자 · 테두리가 읽는다).
     partStateStyles: {
+      // ADR-345 2e-2 — the manual `TagGroup.css`'s declarations (chip · list · mirror · slots), before the state blocks
+      //   below so those keep winning by source order (`rule/tagGroupDom.ts`).
+      ...tagGroupDomStyles(),
       "& .react-aria-Tag%": {
+        // (the chip's own hover · disabled — the manual sheet's `[data-hovered]` · `[data-disabled]`)
+        "border-color": {
+          isHovered: "var(--border-hover)",
+          isDisabled: "var(--border-disabled)",
+        },
+        background: {
+          isHovered: "color-mix(in srgb, var(--tag-color) 92%, black)",
+        },
+        color: { isDisabled: "var(--fg-disabled)" },
         "--tag-color": { isSelected: "var(--fg)" },
         "--tag-text": { isSelected: "var(--bg)" },
         "--tag-border": { isSelected: "var(--fg)" },
@@ -15832,46 +15904,49 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     variants: { default: { paint: { color: TOGGLE_GROUP_LABEL } } },
     // minWidth 없음 (ADR-295 Phase 3c-2): S2 TextField · SearchField 에는 min-width 가 없다 (2026-08-21 의 1.5 × · 3 ×
     //   높이는 Spectrum 1). 빌더 위젯은 이 시트를 싣지 않는다 — 295 전 하한은 빌더 사본 (ADR-305 `styles/widgets/`) 이 가진다.
-    sizes: {
-      // ADR-912 단계5 step4 small-B (2026-06-16): gap 보강 — spec 삭제 후 generated CSS `gap: Npx`
-      //   재생성용 (TextField.spec.sizes 미러). padding 은 composition.layout=flex-column root
-      //   ownsContainerBox → 미emit 이라 보강 불요(gap 만).
-      XS: {
-        paddingX: 4,
-        fontSize: "{typography.text-2xs}",
-        borderRadius: "{radius.sm}",
-        height: 0,
-        gap: centerPadding("XS"),
+    sizes: withFieldBox(
+      {
+        // ADR-912 단계5 step4 small-B (2026-06-16): gap 보강 — spec 삭제 후 generated CSS `gap: Npx`
+        //   재생성용 (TextField.spec.sizes 미러). padding 은 composition.layout=flex-column root
+        //   ownsContainerBox → 미emit 이라 보강 불요(gap 만).
+        XS: {
+          paddingX: 4,
+          fontSize: "{typography.text-2xs}",
+          borderRadius: "{radius.sm}",
+          height: 0,
+          gap: centerPadding("XS"),
+        },
+        S: {
+          paddingX: 8,
+          fontSize: "{typography.text-xs}",
+          borderRadius: controlRadiusToken("S"),
+          height: 0,
+          gap: centerPadding("S"),
+        },
+        M: {
+          paddingX: 12,
+          fontSize: "{typography.text-sm}",
+          borderRadius: controlRadiusToken("M"),
+          height: 0,
+          gap: centerPadding("M"),
+        },
+        L: {
+          paddingX: 16,
+          fontSize: "{typography.text-base}",
+          borderRadius: controlRadiusToken("L"),
+          height: 0,
+          gap: centerPadding("L"),
+        },
+        XL: {
+          paddingX: 24,
+          fontSize: "{typography.text-lg}",
+          borderRadius: controlRadiusToken("XL"),
+          height: 0,
+          gap: centerPadding("XL"),
+        },
       },
-      S: {
-        paddingX: 8,
-        fontSize: "{typography.text-xs}",
-        borderRadius: controlRadiusToken("S"),
-        height: 0,
-        gap: centerPadding("S"),
-      },
-      M: {
-        paddingX: 12,
-        fontSize: "{typography.text-sm}",
-        borderRadius: controlRadiusToken("M"),
-        height: 0,
-        gap: centerPadding("M"),
-      },
-      L: {
-        paddingX: 16,
-        fontSize: "{typography.text-base}",
-        borderRadius: controlRadiusToken("L"),
-        height: 0,
-        gap: centerPadding("L"),
-      },
-      XL: {
-        paddingX: 24,
-        fontSize: "{typography.text-lg}",
-        borderRadius: controlRadiusToken("XL"),
-        height: 0,
-        gap: centerPadding("XL"),
-      },
-    },
+      ...FIELD_BOX_DATE_PICKER,
+    ),
     // ADR-913 후속 fix (2026-06-19): label-position:side 를 grid → flex-row 로 통일 (DateField/
     //   TimeField/NumberField/SearchField 동형). TextField 는 별도 결함(DELEGATING 미등록 → generic
     //   경로 → data-label-position DOM 미emit → side selector 영원히 미매칭)도 함께 수정됨

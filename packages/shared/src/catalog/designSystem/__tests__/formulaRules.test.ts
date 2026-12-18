@@ -26,13 +26,29 @@ const A_GROUP = {
   Input: { gap: false, iconGap: undefined, border: undefined },
   DateInput: { gap: false, iconGap: undefined, border: undefined },
 } as const;
+/** Select is not a control box: its sizes carry only the root's label gap, the trigger's edges are delegation variables. */
+const END_CONTROL_FIELDS = [
+  "NumberField",
+  "ComboBox",
+  "DatePicker",
+  "DateRangePicker",
+  "SearchField",
+  "TextField",
+] as const;
+const WITH_SELECT = [
+  ...Object.keys(A_GROUP),
+  "Select",
+  "TextArea",
+  ...END_CONTROL_FIELDS,
+  "Tag",
+  "TagGroup",
+  "TagList",
+].sort();
 
 describe("formula set · A group rules", () => {
   it("hydrates (the validator accepts every replaced rule)", () => {
     expect(result.ok ? [] : result.rejections).toEqual([]);
-    expect(Object.keys(FORMULA_RULES).sort()).toEqual(
-      Object.keys(A_GROUP).sort(),
-    );
+    expect(Object.keys(FORMULA_RULES).sort()).toEqual(WITH_SELECT);
   });
 
   for (const [type, spec] of Object.entries(A_GROUP)) {
@@ -62,6 +78,92 @@ describe("formula set · A group rules", () => {
         expect(sizeBorder(block as never)).toBe(border);
         expect((block.paddingX as number) + border).toBe(ladder[size].px);
       }
+    }
+  });
+
+  it("Select: the trigger's start is px, its end is py, the value ↔ chevron gap is the Button's (py); the root gap is py", () => {
+    const rule = table.Select as unknown as {
+      sizes: Record<string, { gap: number }>;
+      structure: {
+        composition: {
+          delegation: Array<{
+            childSelector: string;
+            variables: Record<string, Record<string, string>>;
+            bridges: Record<string, string>;
+          }>;
+        };
+      };
+    };
+    const trigger = rule.structure.composition.delegation.find(
+      (entry) => entry.childSelector === ".react-aria-Button",
+    )!;
+    expect(trigger.bridges.gap).toBeUndefined();
+    for (const size of FORMULA_SIZES) {
+      expect(trigger.variables[size]).toEqual({
+        "--select-btn-pad-start": `${ladder[size].px}px`,
+        "--select-btn-pad-end": `${ladder[size].py}px`,
+      });
+      expect(rule.sizes[size]!.gap).toBe(ladder[size].gap);
+    }
+  });
+
+  it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {
+    for (const type of END_CONTROL_FIELDS) {
+      const rule = table[type] as unknown as {
+        sizes: Record<string, { boxEnd: number; boxGap: number; gap?: number }>;
+      };
+      for (const size of FORMULA_SIZES) {
+        const block = rule.sizes[size];
+        // (a SearchField has no XS — S2 has none)
+        if (!block) continue;
+        expect(block.boxEnd + 2, `${type} ${size} end`).toBe(ladder[size].py);
+        expect(block.boxGap, `${type} ${size} gap`).toBe(ladder[size].gap);
+        if (block.gap !== undefined)
+          expect(block.gap, `${type} ${size} root gap`).toBe(ladder[size].gap);
+      }
+    }
+  });
+
+  it("Tag: the chip's padding is (py, px) − 1 in the Tag rule and the same in the DOM blocks (visible chip · mirror · show-all button); a removable chip ends py − 1; chips are py apart", () => {
+    const tag = table.Tag as unknown as {
+      sizes: Record<string, { paddingX: number }>;
+    };
+    const group = table.TagGroup as unknown as {
+      partStateStyles: Record<string, Record<string, string>>;
+    };
+    const list = table.TagList as unknown as {
+      sizes: Record<string, { gap: number }>;
+    };
+    for (const size of FORMULA_SIZES) {
+      const step = ladder[size];
+      expect(tag.sizes[size]!.paddingX + 1, `${size} Tag paddingX`).toBe(
+        step.px,
+      );
+      const padding = `${step.py - 1}px ${step.px - 1}px`;
+      for (const selector of [
+        `&:where([data-tag-size="${size}"]) .react-aria-Tag`,
+        `& .react-aria-TagList:where([data-tag-size="${size}"]) .react-aria-Tag`,
+        `&:where([data-tag-size="${size}"]) .tag-show-all-btn`,
+      ])
+        expect(group.partStateStyles[selector]!.padding, selector).toBe(
+          padding,
+        );
+      for (const selector of [
+        `&:where([data-tag-size="${size}"]) .react-aria-Tag[data-allows-removing]`,
+        `& .react-aria-TagList:where([data-tag-size="${size}"]) .react-aria-Tag[data-allows-removing]`,
+      ])
+        expect(
+          group.partStateStyles[selector]!["padding-right"],
+          selector,
+        ).toBe(`${step.py - 1}px`);
+      const wrapper =
+        group.partStateStyles[
+          `&:where([data-tag-size="${size}"]) .tag-list-wrapper`
+        ]!;
+      expect(wrapper.gap).toBe(`${step.gap}px`);
+      expect(wrapper["min-height"]).toBe(`${step.height}px`);
+      // (a TagList has S · M · L only)
+      if (list.sizes[size]) expect(list.sizes[size]!.gap).toBe(step.gap);
     }
   });
 });

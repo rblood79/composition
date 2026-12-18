@@ -33,7 +33,13 @@ describe("ADR-345 shared DOM roots and required class targets", () => {
     expect(common.length).toBeGreaterThan(0);
     for (const size of common) {
       const strip = (values: object) => {
-        const { height: _height, ...rest } = values as Record<string, unknown>;
+        // (`boxEnd` · `boxGap` are the field box Group's lengths — TextField's end control, not root values)
+        const {
+          height: _height,
+          boxEnd: _boxEnd,
+          boxGap: _boxGap,
+          ...rest
+        } = values as Record<string, unknown>;
         return rest;
       };
       expect([size, strip(area[size]!)]).toEqual([size, strip(field[size]!)]);
