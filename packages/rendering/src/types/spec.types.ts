@@ -888,6 +888,11 @@ export interface SizeSpec {
   /** 아이콘 크기 (optional) — px, 또는 S2 아이콘 단 `{size.icon.<S>}` (ADR-295 Phase 3b) */
   iconSize?: number | TokenRef;
 
+  /** A Tag chip's leading icon glyph · avatar diameter · gap to the label, by size (optional, px) — `resolveLeadingSlot`. */
+  leadingIconSize?: number | TokenRef;
+  leadingAvatarSize?: number | TokenRef;
+  leadingGap?: number | TokenRef;
+
   /**
    * tree depth 당 좌측 들여쓰기 (optional, px) — ADR-912 R1 후속 TreeItem catalog cutover.
    *

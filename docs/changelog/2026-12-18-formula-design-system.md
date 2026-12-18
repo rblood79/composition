@@ -20,3 +20,5 @@
 - 필드 상자의 **끝 padding · Input ↔ 끝 컨트롤 간격** 을 코드 상수 (`fieldPrefix.ts`) 에서 필드 rule 의 크기 칸 `boxEnd` · `boxGap` 으로 옮겼다 (NumberField · ComboBox · DatePicker · DateRangePicker · SearchField · TextField). 기본 한 벌의 값은 S2 그대로 (6 필드 × 5 크기 대조 동일), X 는 모든 필드가 `끝 = py − 2 · 간격 = py` 한 규칙
 
 - 식으로 풀리지 않는 곳은 기본 값이 남는다 — 필드 끝 padding 은 이제 각 필드 rule 의 `boxEnd` · `boxGap` 이다 (X 는 `py − 2` · `py`)
+
+- Tag 의 앞 아이콘 · 아바타 크기와 라벨과의 간격을 **크기 칸 `leadingIconSize` · `leadingAvatarSize` · `leadingGap`** 으로 옮겼다 (Canvas 의 data-driven 칩 `resolveLeadingSlot` 과 Preview 시트의 `.tag-leading-*` 가 같은 값을 읽는다). 기본 한 벌은 S2 그대로 (아이콘 14 · 아바타 16 · 간격 4), X 는 아이콘 · 아바타 `1lh`, 간격 `py`

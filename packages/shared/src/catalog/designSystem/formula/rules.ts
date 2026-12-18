@@ -153,13 +153,16 @@ const TAG_REMOVE_PADDING = 2;
 const TAG = () =>
   derive("Tag", (rule) => {
     writeControl(rule, {});
-    // the remove X the Canvas draws on a data-driven chip: the button box (one line) less its padding
+    // what the Canvas draws on a data-driven chip, as the sheet states them (`tagGlyphSizeStyles`): the remove X is the
+    // button box (one line) less its padding; a leading icon and avatar are one line, `gap` from the label
     for (const size of FORMULA_SIZES) {
       const block = rule.sizes[size] as Rule | undefined;
-      if (block)
-        block.iconSize = px(
-          ladder[size as FormulaSize].icon - 2 * TAG_REMOVE_PADDING,
-        );
+      if (!block) continue;
+      const step = ladder[size as FormulaSize];
+      block.iconSize = px(step.icon - 2 * TAG_REMOVE_PADDING);
+      block.leadingIconSize = px(step.icon);
+      block.leadingAvatarSize = px(step.icon);
+      block.leadingGap = px(step.gap);
     }
   });
 const TAG_GROUP = () =>
@@ -185,6 +188,7 @@ const TAG_GROUP = () =>
           avatar: step.icon,
           removeBox: step.icon,
           removeGlyph: step.icon - 2 * TAG_REMOVE_PADDING,
+          leadingGap: px_(step.gap),
         }),
         ...tagListSizeStyles(size as TagSize, {
           minHeight: px_(step.height),

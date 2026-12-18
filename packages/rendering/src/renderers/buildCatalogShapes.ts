@@ -203,8 +203,12 @@ export function resolveLeadingSlot(
     }
     if (!src && la.src && la.src.length > 0) src = la.src;
     if (src) {
-      const diameter = injectedSize ?? la.size ?? 16;
-      const gap = la.gap ?? 4;
+      const diameter =
+        injectedSize ??
+        resolveSpecIconSize(size.leadingAvatarSize) ??
+        la.size ??
+        16;
+      const gap = resolveSpecIconSize(size.leadingGap) ?? la.gap ?? 4;
       return {
         kind: "avatar",
         src,
@@ -220,10 +224,12 @@ export function resolveLeadingSlot(
   if (!iconName) return null;
   const iconSize =
     injectedSize ??
+    resolveSpecIconSize(size.leadingIconSize) ??
     ((resolveSpecIconSize(size.iconSize) ?? 0) > 0
       ? resolveSpecIconSize(size.iconSize)!
       : Math.round(fontSize * 1.1));
-  const gap = visual!.leadingIcon!.gap ?? 6;
+  const gap =
+    resolveSpecIconSize(size.leadingGap) ?? visual!.leadingIcon!.gap ?? 6;
   return {
     kind: "icon",
     name: iconName,

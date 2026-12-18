@@ -287,6 +287,14 @@ export interface ComponentRuleSize {
   fontWeight?: number | string;
   iconSize?: number | string;
   /**
+   * A Tag chip's leading glyph, by size (the data-driven chip the Canvas draws — `resolveLeadingSlot`): the icon's
+   * glyph, the avatar's diameter, and the gap from either to the label. Absent = the variant's `leadingIcon.gap` ·
+   * `leadingAvatar.size` · `leadingAvatar.gap`.
+   */
+  leadingIconSize?: number | string;
+  leadingAvatarSize?: number | string;
+  leadingGap?: number | string;
+  /**
    * 슬라이더 thumb(핸들) 지름 base (ADR-912 SliderTrack value-fill).
    * `slider_fill_bar` escape 가 thumb 반지름 + track 세로 중앙 오프셋 계산에 사용.
    * Slider.spec.sizes.*.indicator.thumbSize SSOT 미러.

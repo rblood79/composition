@@ -15131,6 +15131,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         paddingX: ofHeight(3, 8),
         paddingY: 2,
         iconSize: 14,
+        // the chip's leading glyph and the gap to the label (the data-driven chip the Canvas draws — the DOM's are
+        //   `tagGlyphSizeStyles`): S2 draws an icon 14, an avatar 16, both 4 from the label at every size
+        leadingIconSize: 14,
+        leadingAvatarSize: 16,
+        leadingGap: 4,
       },
       S: {
         fontSize: "{typography.text-xs}",
@@ -15142,6 +15147,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         paddingX: ofHeight(3, 8),
         paddingY: 3,
         iconSize: 14,
+        // the chip's leading glyph and the gap to the label (the data-driven chip the Canvas draws — the DOM's are
+        //   `tagGlyphSizeStyles`): S2 draws an icon 14, an avatar 16, both 4 from the label at every size
+        leadingIconSize: 14,
+        leadingAvatarSize: 16,
+        leadingGap: 4,
       },
       M: {
         fontSize: "{typography.text-sm}",
@@ -15153,6 +15163,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         paddingX: ofHeight(3, 8),
         paddingY: 6,
         iconSize: 14,
+        // the chip's leading glyph and the gap to the label (the data-driven chip the Canvas draws — the DOM's are
+        //   `tagGlyphSizeStyles`): S2 draws an icon 14, an avatar 16, both 4 from the label at every size
+        leadingIconSize: 14,
+        leadingAvatarSize: 16,
+        leadingGap: 4,
       },
       L: {
         fontSize: "{typography.text-base}",
@@ -15164,6 +15179,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         paddingX: ofHeight(3, 8),
         paddingY: 9,
         iconSize: 14,
+        // the chip's leading glyph and the gap to the label (the data-driven chip the Canvas draws — the DOM's are
+        //   `tagGlyphSizeStyles`): S2 draws an icon 14, an avatar 16, both 4 from the label at every size
+        leadingIconSize: 14,
+        leadingAvatarSize: 16,
+        leadingGap: 4,
       },
       XL: {
         fontSize: "{typography.text-lg}",
@@ -15175,6 +15195,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         paddingX: ofHeight(3, 8),
         paddingY: 12,
         iconSize: 14,
+        // the chip's leading glyph and the gap to the label (the data-driven chip the Canvas draws — the DOM's are
+        //   `tagGlyphSizeStyles`): S2 draws an icon 14, an avatar 16, both 4 from the label at every size
+        leadingIconSize: 14,
+        leadingAvatarSize: 16,
+        leadingGap: 4,
       },
     },
   },

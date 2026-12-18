@@ -76,6 +76,8 @@ export interface TagGlyphStep {
   readonly avatar: number;
   readonly removeBox: number;
   readonly removeGlyph: number;
+  /** The gap from a leading icon · avatar to the label (a length) — S2 `spacing-xs`. */
+  readonly leadingGap: string;
 }
 /** The sheet's own glyphs — one size for every group size (S2: icon 14 · avatar 16 · remove 18 around a 14 X). */
 export const TAG_GLYPH_STEP: TagGlyphStep = {
@@ -83,6 +85,7 @@ export const TAG_GLYPH_STEP: TagGlyphStep = {
   avatar: 16,
   removeBox: 18,
   removeGlyph: 14,
+  leadingGap: "var(--spacing-xs)",
 };
 
 /** The size-dependent glyph blocks of one group size (leading icon · avatar · remove button · its X). */
@@ -97,11 +100,15 @@ export function tagGlyphSizeStyles(
     [`${at} .react-aria-Tag .tag-leading-icon`]: {
       ...box(glyph.icon),
       "font-size": `${glyph.icon}px`,
+      "margin-right": glyph.leadingGap,
     },
     [`${at} .react-aria-Tag > .react-aria-Avatar[slot="avatar"]`]: box(
       glyph.avatar,
     ),
-    [`${at} .react-aria-Tag .tag-leading-avatar`]: box(glyph.avatar),
+    [`${at} .react-aria-Tag .tag-leading-avatar`]: {
+      ...box(glyph.avatar),
+      "margin-right": glyph.leadingGap,
+    },
     // (the remove button: a round box — the Canvas draws it from this block too, `manualBoxRules`)
     [`${at} .react-aria-Tag .react-aria-Button[slot="remove"]`]: {
       ...box(glyph.removeBox),

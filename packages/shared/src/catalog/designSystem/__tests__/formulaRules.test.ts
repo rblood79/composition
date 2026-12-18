@@ -174,7 +174,15 @@ describe("formula set · A group rules", () => {
 
   it("Tag glyphs: the leading icon · avatar are 1lh, the remove button a 1lh round box (py from the chip's edges) around an X two paddings smaller", () => {
     const tag = table.Tag as unknown as {
-      sizes: Record<string, { iconSize: number }>;
+      sizes: Record<
+        string,
+        {
+          iconSize: number;
+          leadingIconSize: number;
+          leadingAvatarSize: number;
+          leadingGap: number;
+        }
+      >;
     };
     const group = table.TagGroup as unknown as {
       partStateStyles: Record<string, Record<string, string>>;
@@ -202,6 +210,16 @@ describe("formula set · A group rules", () => {
       ).toBe(`${icon / 2}px`);
       expect(side(".react-aria-Tag .tag-remove-btn svg")).toBe(`${icon - 4}px`);
       expect(tag.sizes[size]!.iconSize).toBe(icon - 4);
+      // the data-driven chip the Canvas draws: the same glyphs and the same gap to the label as the sheet's
+      expect(tag.sizes[size]!.leadingIconSize).toBe(icon);
+      expect(tag.sizes[size]!.leadingAvatarSize).toBe(icon);
+      expect(tag.sizes[size]!.leadingGap).toBe(ladder[size].gap);
+      expect(side(".react-aria-Tag .tag-leading-icon", "margin-right")).toBe(
+        `${ladder[size].gap}px`,
+      );
+      expect(side(".react-aria-Tag .tag-leading-avatar", "margin-right")).toBe(
+        `${ladder[size].gap}px`,
+      );
       // the box sits py from the chip's top and bottom: H = box + 2·py
       expect(icon + 2 * ladder[size].py).toBe(ladder[size].height);
     }

@@ -121,6 +121,42 @@ describe("leadingAvatar — 좌측 슬롯 단일 판정", () => {
     expect(drawAvatar(ctx({}))).toHaveLength(0);
   });
 
+  it("크기 블록의 leadingIconSize · leadingAvatarSize · leadingGap 이 variant 값보다 먼저 읽힌다", () => {
+    const sized = {
+      ...size,
+      leadingIconSize: 20,
+      leadingAvatarSize: 22,
+      leadingGap: 8,
+    } as unknown as SizeSpec;
+    const f = (props: Record<string, unknown>) =>
+      resolveLeadingSlot(visual, props, sized, 14);
+    expect(f({ avatar: "/a.png" })).toMatchObject({
+      kind: "avatar",
+      size: 22,
+      gap: 8,
+      width: 30,
+    });
+    expect(f({ icon: "star" })).toMatchObject({
+      kind: "icon",
+      size: 20,
+      gap: 8,
+      width: 28,
+    });
+    // 키가 없으면 variant 값 (avatar 16 · gap 4, icon 은 size.iconSize 14)
+    expect(
+      resolveLeadingSlot(visual, { avatar: "/a.png" }, size, 14),
+    ).toMatchObject({
+      size: 16,
+      gap: 4,
+    });
+    expect(
+      resolveLeadingSlot(visual, { icon: "star" }, size, 14),
+    ).toMatchObject({
+      size: 14,
+      gap: 4,
+    });
+  });
+
   it("leading_avatar 는 append — base box+text 를 대체하지 않는다", () => {
     expect(getSkiaPrimitiveMode("leading_avatar")).toBe("append");
   });
