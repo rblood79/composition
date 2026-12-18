@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { importSuggestions } from "./importSuggestions";
+import {
+  applyImportSuggestion,
+  importPlanOfColumns,
+  importSuggestionApplies,
+  importSuggestionLabel,
+  importSuggestions,
+} from "./importSuggestions";
 import { importPlanToOps, planImport } from "./importPlan";
 
 const targets = [
@@ -145,5 +151,112 @@ describe("가져오기 의미 후보", () => {
         suggestions,
       }).some((op) => op.op === "update_field"),
     ).toBe(false);
+  });
+});
+
+describe("세 입구가 함께 쓰는 제안 판정", () => {
+  const dt = (key: string, params?: Record<string, string | number>) =>
+    key + JSON.stringify(params ?? {});
+  it("참조는 값 표현이 없는 숫자 · 글자 열에만 적용한다", () => {
+    const plan = importPlanOfColumns(
+      [{ key: "WAREHOUSE_ID", type: "string" }],
+      [{ WAREHOUSE_ID: "A" }],
+      "text",
+    );
+    const [item] = importSuggestions(plan, targets);
+    expect(importSuggestionApplies(item!, { type: "string" })).toBe(true);
+    expect(importSuggestionApplies(item!, { type: "boolean" })).toBe(false);
+    expect(
+      importSuggestionApplies(item!, {
+        type: "string",
+        encoding: { kind: "bigInt" },
+      }),
+    ).toBe(false);
+    const field = { key: "WAREHOUSE_ID", type: "string" as const };
+    expect(applyImportSuggestion(field, item)).toMatchObject({
+      type: "reference",
+      reference: { collectionId: "warehouses" },
+    });
+    expect(applyImportSuggestion(field, undefined)).toBe(field);
+  });
+  it("문구: 행이 있으면 일치율, 없으면 표본 없음", () => {
+    const withRows = importSuggestions(
+      importPlanOfColumns(
+        [{ key: "WAREHOUSE_ID", type: "string" }],
+        [{ WAREHOUSE_ID: "A" }, { WAREHOUSE_ID: "C" }],
+        "text",
+      ),
+      targets,
+    )[0]!;
+    expect(importSuggestionLabel(withRows, dt)).toContain('"percent":50');
+    const noRows = importSuggestions(
+      importPlanOfColumns(
+        [{ key: "WAREHOUSE_ID", type: "string" }],
+        [],
+        "json",
+      ),
+      targets,
+    )[0]!;
+    expect(importSuggestionLabel(noRows, dt)).toBe(
+      "Warehouses · schemaNoSamples{}",
+    );
+  });
+  it("선택지는 열의 타입으로 만든다 — 숫자 열의 코드는 숫자, 글자 열은 글자, 읽을 수 없으면 제안하지 않는다", () => {
+    const plan = importPlanOfColumns(
+      [{ key: "STATUS_CD", type: "number" }],
+      [
+        { STATUS_CD: "10", STATUS_NM: "Open" },
+        { STATUS_CD: "20", STATUS_NM: "Closed" },
+      ],
+      "text",
+    );
+    const item = importSuggestions(plan, []).find((s) => s.kind === "options")!;
+    expect(
+      applyImportSuggestion({ type: "number" as const }, item),
+    ).toMatchObject({
+      options: [
+        { value: 10, label: "Open" },
+        { value: 20, label: "Closed" },
+      ],
+    });
+    expect(
+      applyImportSuggestion({ type: "string" as const }, item),
+    ).toMatchObject({ options: [{ value: "10" }, { value: "20" }] });
+    expect(importSuggestionApplies(item, { type: "boolean" })).toBe(false);
+    // (`010` is not the number 10 — a code that would change is not offered as a number choice.)
+    const padded = importSuggestions(
+      importPlanOfColumns(
+        [{ key: "STATUS_CD", type: "string" }],
+        [{ STATUS_CD: "010", STATUS_NM: "Open" }],
+        "text",
+      ),
+      [],
+    ).find((s) => s.kind === "options")!;
+    expect(importSuggestionApplies(padded, { type: "number" })).toBe(false);
+    expect(importSuggestionApplies(padded, { type: "string" })).toBe(true);
+  });
+  it("기존 표로 가져오기: 새 열의 선택지도 열 타입으로 쓴다", () => {
+    const plan = planImport(
+      [
+        { STATUS_CD: "10", STATUS_NM: "Open" },
+        { STATUS_CD: "20", STATUS_NM: "Closed" },
+      ],
+      [],
+      "text",
+    );
+    const col = plan.columns.find((c) => c.sourceKey === "STATUS_CD")!;
+    const ops = importPlanToOps(plan, {
+      collectionId: "import",
+      mode: "replace",
+      suggestions: importSuggestions(plan, []).filter(
+        (s) => s.kind === "options",
+      ),
+    });
+    const add = ops.find(
+      (op) => op.op === "add_field" && op.field.key === "STATUS_CD",
+    ) as { field: { type: string; options: { value: unknown }[] } };
+    expect(typeof add.field.options[0]!.value).toBe(
+      col.type === "number" ? "number" : "string",
+    );
   });
 });

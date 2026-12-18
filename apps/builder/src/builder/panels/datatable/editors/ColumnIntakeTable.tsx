@@ -4,15 +4,25 @@
  * 셀의 어긋남 수 (타입과 다른 셀 · 읽지 못한 셀 · 정밀도를 잃는 셀). 패널 어법: `fieldset-row` +
  * `PropertySelect` (라벨 = 열 이름), 상태 문구는 필드 안 `slot="description"`.
  */
+import { Fragment } from "react";
 import type { IntakeReport } from "../../../../../../../packages/shared/src/collections/intake/normalizeRows";
+import type { DataField } from "../../../../types/builder/data.types";
 import { PropertySelect } from "../../../components/property/PropertySelect";
-import type { DetectedColumn } from "../utils/columnDetector";
+import {
+  applyColumnChoice,
+  type DetectedColumn,
+} from "../utils/columnDetector";
 import {
   choiceId,
   choiceLabel,
   columnChoices,
   type ColumnChoice,
 } from "../utils/encodingChoices";
+import {
+  importSuggestionApplies,
+  importSuggestionLabel,
+  type ImportSuggestion,
+} from "../utils/importSuggestions";
 
 type Translate = (
   key: string,
@@ -31,6 +41,16 @@ export interface ColumnIntakeTableProps {
   /** 지금 선택으로 읽은 결과의 셈. */
   report?: IntakeReport;
   dt: Translate;
+  /**
+   * 열 이름에서 낸 데이터 의미 제안 (참조 · 선택지 · 감사) — 세 입구 (붙여넣기 · 파일 · 스키마) 가 같은
+   * 판정과 같은 선택을 쓴다. 고르기 전에는 아무것도 연결하지 않는다.
+   */
+  suggestions?: readonly ImportSuggestion[];
+  /** 열 key → 받아들인 제안 id. */
+  accepted?: Readonly<Record<string, string>>;
+  onAccept?: (key: string, id: string) => void;
+  /** 열 key → 원본이 이미 정한 필드 값 (스키마 문서의 선택지). */
+  extras?: Readonly<Record<string, Partial<DataField> | undefined>>;
 }
 
 const NONE = "";
@@ -43,6 +63,10 @@ export function ColumnIntakeTable({
   onKeyColumn,
   report,
   dt,
+  suggestions = [],
+  accepted = {},
+  onAccept,
+  extras,
 }: ColumnIntakeTableProps) {
   const candidateKeys = new Set(
     detected.filter((c) => c.keyCandidate).map((c) => c.key),
@@ -87,38 +111,75 @@ export function ColumnIntakeTable({
           ["intakeUnread", report?.unread[column.key]],
           ["intakePrecision", report?.precision[column.key]],
         ].filter((entry): entry is [string, number] => !!entry[1]);
+        const chosen = applyColumnChoice(column, choices[column.key]);
+        const candidates = suggestions.filter(
+          (item) =>
+            item.sourceKey === column.key &&
+            importSuggestionApplies(item, {
+              type: chosen.type,
+              format: chosen.format,
+              encoding: chosen.encoding,
+              options: chosen.options ?? extras?.[column.key]?.options,
+            }),
+        );
         return (
-          <div className="fieldset-row" data-wide key={column.key}>
-            <PropertySelect
-              className="datatable-intake-column"
-              label={column.key}
-              value={choiceId(current)}
-              optionValueMode="literal"
-              translateOptions={false}
-              options={options.map((choice) => ({
-                value: choiceId(choice),
-                label: choiceLabel(choice, dt),
-              }))}
-              descriptions={Object.fromEntries(
-                options
-                  .filter((choice) => suggested.has(choiceId(choice)))
-                  .map((choice) => [choiceId(choice), dt("intakeSuggested")]),
-              )}
-              onChange={(value) => {
-                const choice = options.find((item) => choiceId(item) === value);
-                if (choice) onChoice(column.key, choice);
-              }}
-              afterControl={
-                counts.length ? (
-                  <span slot="description" className="datatable-intake-counts">
-                    {counts
-                      .map(([key, count]) => dt(key, { count }))
-                      .join(" · ")}
-                  </span>
-                ) : undefined
-              }
-            />
-          </div>
+          <Fragment key={column.key}>
+            <div className="fieldset-row" data-wide>
+              <PropertySelect
+                className="datatable-intake-column"
+                label={column.key}
+                value={choiceId(current)}
+                optionValueMode="literal"
+                translateOptions={false}
+                options={options.map((choice) => ({
+                  value: choiceId(choice),
+                  label: choiceLabel(choice, dt),
+                }))}
+                descriptions={Object.fromEntries(
+                  options
+                    .filter((choice) => suggested.has(choiceId(choice)))
+                    .map((choice) => [choiceId(choice), dt("intakeSuggested")]),
+                )}
+                onChange={(value) => {
+                  const choice = options.find(
+                    (item) => choiceId(item) === value,
+                  );
+                  if (choice) onChoice(column.key, choice);
+                }}
+                afterControl={
+                  counts.length ? (
+                    <span
+                      slot="description"
+                      className="datatable-intake-counts"
+                    >
+                      {counts
+                        .map(([key, count]) => dt(key, { count }))
+                        .join(" · ")}
+                    </span>
+                  ) : undefined
+                }
+              />
+            </div>
+            {candidates.length && onAccept ? (
+              <div className="fieldset-row" data-wide>
+                <PropertySelect
+                  className="datatable-intake-suggestion"
+                  label={column.key + " · " + dt("importSuggestion")}
+                  value={accepted[column.key] ?? NONE}
+                  optionValueMode="literal"
+                  translateOptions={false}
+                  options={[
+                    { value: NONE, label: dt("importSuggestionNone") },
+                    ...candidates.map((item) => ({
+                      value: item.id,
+                      label: importSuggestionLabel(item, dt),
+                    })),
+                  ]}
+                  onChange={(id) => onAccept(column.key, id)}
+                />
+              </div>
+            ) : null}
+          </Fragment>
         );
       })}
     </div>

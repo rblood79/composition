@@ -5,6 +5,7 @@
  * 초안 + AI 패널 표시 (전송 0).
  */
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -141,6 +142,65 @@ describe("DataTableCreator (ADR-212 Phase 1)", () => {
       ),
     );
     expect(openTableEditor).toHaveBeenCalledWith("new-1");
+  });
+
+  it("붙여넣기: 열 이름 제안 (_ID → 참조) 은 일치율과 함께 보이고, 고르기 전에는 연결하지 않는다", async () => {
+    collections.set("warehouses", {
+      id: "warehouses",
+      name: "Warehouses",
+      keyField: "k",
+      schema: [{ id: "k", key: "id", type: "string" }],
+      mockData: [{ id: "A" }, { id: "B" }],
+      useMockData: true,
+    });
+    try {
+      const { container, getByLabelText, getByRole, findByRole } = render(
+        wrap(<DataTableCreator projectId="p" onClose={() => {}} />),
+      );
+      const user = userEvent.setup();
+      fireEvent.click(getByLabelText("Paste"));
+      fireEvent.change(getByLabelText("Paste rows"), {
+        target: { value: "WAREHOUSE_ID\tQTY\nA\t1\nB\t2\nC\t3" },
+      });
+      const create = () =>
+        press(
+          [...container.querySelectorAll(".creator-footer button")].at(-1)!,
+        );
+      // 고르기 전: 연결 없음
+      create();
+      await vi.waitFor(() => expect(createDataTable).toHaveBeenCalled());
+      const before = createDataTable.mock.calls.at(-1)![0] as unknown as {
+        schema: { key: string; type: string; reference?: unknown }[];
+      };
+      expect(before.schema.find((f) => f.key === "WAREHOUSE_ID")).toMatchObject(
+        { type: "string" },
+      );
+      expect(before.schema.some((f) => f.reference)).toBe(false);
+      // 고른 뒤: 일치율이 보이고 참조로 만들어진다
+      await user.click(
+        getByRole("button", {
+          name: /WAREHOUSE_ID · Data meaning suggestions/,
+        }),
+      );
+      await user.click(
+        await findByRole("option", {
+          name: /Reference Warehouses · Matched 2/,
+        }),
+      );
+      create();
+      await vi.waitFor(() => expect(createDataTable).toHaveBeenCalledTimes(2));
+      const after = createDataTable.mock.calls.at(-1)![0] as unknown as {
+        schema: { key: string; type: string; reference?: unknown }[];
+        mockData: Record<string, unknown>[];
+      };
+      expect(after.schema.find((f) => f.key === "WAREHOUSE_ID")).toMatchObject({
+        type: "reference",
+        reference: { collectionId: "warehouses", keyField: "k" },
+      });
+      expect(after.mockData[0]).toMatchObject({ WAREHOUSE_ID: "A" });
+    } finally {
+      collections.delete("warehouses");
+    }
   });
 
   it("ADR-313 — 붙여넣기 미리보기 열 표: 큰 정수는 기본 선택 (글자 + bigInt) · key 필드 선택 칸 · 값은 저장 값으로", async () => {

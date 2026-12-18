@@ -23,7 +23,11 @@ import {
 } from "../utils/importPlan";
 import "./ImportPreview.css";
 import { useDataStore } from "../../../stores/data";
-import { importSuggestions } from "../utils/importSuggestions";
+import {
+  importSuggestionApplies,
+  importSuggestionLabel,
+  importSuggestions,
+} from "../utils/importSuggestions";
 
 export interface ImportPreviewProps {
   rows: Record<string, unknown>[];
@@ -76,6 +80,13 @@ export function ImportPreview({
         base,
         [...collections.values()].filter(
           (item) => item.id !== collectionId && item.system !== "pages",
+        ),
+      ).filter((item) =>
+        importSuggestionApplies(
+          item,
+          base.columns.find((col) => col.sourceKey === item.sourceKey) ?? {
+            type: "string",
+          },
         ),
       ),
     [base, collections, collectionId],
@@ -140,25 +151,7 @@ export function ImportPreview({
                     .filter((item) => item.sourceKey === col.sourceKey)
                     .map((item) => ({
                       value: item.id,
-                      label:
-                        item.kind === "reference"
-                          ? dt("importReference", {
-                              target: item.target ?? "",
-                              matched: item.matched ?? 0,
-                              missing: item.missing ?? 0,
-                              duplicates: item.duplicates ?? 0,
-                              percent: Math.round(
-                                (100 * (item.matched ?? 0)) /
-                                  Math.max(
-                                    1,
-                                    (item.matched ?? 0) + (item.missing ?? 0),
-                                  ),
-                              ),
-                              sampled: !!item.sampled,
-                            })
-                          : item.kind === "options"
-                            ? dt("importSuggestionOptions")
-                            : dt("importSuggestionAudit"),
+                      label: importSuggestionLabel(item, dt),
                     })),
                 ]}
               />

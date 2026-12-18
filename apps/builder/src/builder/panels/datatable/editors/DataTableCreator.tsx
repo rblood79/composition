@@ -95,6 +95,11 @@ import {
   detectColumns,
 } from "../utils/columnDetector";
 import type { ColumnChoice } from "../utils/encodingChoices";
+import {
+  applyImportSuggestion,
+  importPlanOfColumns,
+  importSuggestions,
+} from "../utils/importSuggestions";
 import { ColumnIntakeTable } from "./ColumnIntakeTable";
 import {
   SchemaImportSection,
@@ -351,10 +356,31 @@ export function DataTableCreator({
   // field, fresh for each input.
   const [choices, setChoices] = useState<Record<string, ColumnChoice>>({});
   const [keyColumn, setKeyColumn] = useState<string | null>(null);
+  // (The name rules' suggestions — the same judgment and the same choice as the schema file and the
+  // existing table's import; nothing is linked before the author takes it.)
+  const [accepted, setAccepted] = useState<Record<string, string>>({});
+  const collections = useDataStore((state) => state.collections);
+  const suggestions = useMemo(
+    () =>
+      importedSource
+        ? importSuggestions(
+            importPlanOfColumns(
+              detected,
+              importedSource.rows,
+              importedSource.source,
+            ),
+            [...collections.values()].filter(
+              (target) => target.system !== "pages",
+            ),
+          )
+        : [],
+    [importedSource, detected, collections],
+  );
   const [choicesOf, setChoicesOf] = useState(detected);
   if (choicesOf !== detected) {
     setChoicesOf(detected);
     setChoices({});
+    setAccepted({});
     setKeyColumn(null);
   }
   /** The schema with the choices and the rows read by it (the preview and the create see the same). */
@@ -373,11 +399,20 @@ export function DataTableCreator({
     );
     return {
       ...importedSource,
-      schema,
+      // (The accepted suggestions are applied after the rows were read — by the column's own type.)
+      schema: schema.map((field) =>
+        applyImportSuggestion(
+          field,
+          suggestions.find(
+            (item) =>
+              item.sourceKey === field.key && item.id === accepted[field.key],
+          ),
+        ),
+      ),
       rows: intake.rows as Record<string, unknown>[],
       report: intake.report,
     };
-  }, [importedSource, detected, choices, keyColumn]);
+  }, [importedSource, detected, choices, keyColumn, suggestions, accepted]);
 
   const readImportFile = useCallback(
     (file: File) => {
@@ -1045,6 +1080,11 @@ export function DataTableCreator({
             }
             keyColumn={keyColumn}
             onKeyColumn={setKeyColumn}
+            suggestions={suggestions}
+            accepted={accepted}
+            onAccept={(key, id) =>
+              setAccepted((old) => ({ ...old, [key]: id }))
+            }
             report={imported.report}
             dt={(key, params) => t(key, params)}
           />

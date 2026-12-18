@@ -13,7 +13,11 @@ import { FileTrigger } from "react-aria-components/FileTrigger";
 import { TextArea } from "react-aria-components/TextArea";
 import { FileUp } from "lucide-react";
 import { useDataStore } from "../../../stores/data";
-import { importSuggestions } from "../utils/importSuggestions";
+import {
+  applyImportSuggestion,
+  importPlanOfColumns,
+  importSuggestions,
+} from "../utils/importSuggestions";
 import { Section } from "../../../components/panel/Section";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
 import { PropertySelect } from "../../../components/property/PropertySelect";
@@ -83,17 +87,7 @@ export function SchemaImportSection({
   const suggestions = useMemo(
     () =>
       importSuggestions(
-        {
-          columns: (columns?.columns ?? []).map(({ key, type }) => ({
-            sourceKey: key,
-            targetKey: key,
-            type,
-            action: "new" as const,
-          })),
-          rows: [],
-          rowCount: 0,
-          source: "json",
-        },
+        importPlanOfColumns(columns?.columns ?? [], [], "json"),
         [...collections.values()].filter((target) => target.system !== "pages"),
       ),
     [columns, collections],
@@ -130,18 +124,7 @@ export function SchemaImportSection({
           item.sourceKey === field.key && item.id === accepted[field.key],
       );
       const original = { ...field, ...columns.extras[field.key] };
-      if (!candidate) return original;
-      if (candidate.kind === "reference") {
-        if (
-          original.options ||
-          original.encoding ||
-          original.format ||
-          !["number", "string"].includes(field.type)
-        )
-          return original;
-        return { ...original, ...candidate.patch };
-      }
-      return { ...original, ...candidate.patch };
+      return applyImportSuggestion(original, candidate);
     });
     const endpoint = withEndpoint
       ? module.endpointDraftOf(
@@ -287,42 +270,6 @@ export function SchemaImportSection({
           title={dt("schemaPreview", { fields: columns.columns.length })}
           collapsible={false}
         >
-          {columns.columns.map((column) => {
-            const field = applyColumnChoice(column, choices[column.key]);
-            const candidates = suggestions.filter(
-              (item) =>
-                item.sourceKey === column.key &&
-                (item.kind !== "reference" ||
-                  (!(
-                    columns.extras[column.key] as Partial<DataField> | undefined
-                  )?.options &&
-                    !field.encoding &&
-                    !field.format &&
-                    ["number", "string"].includes(field.type))),
-            );
-            if (!candidates.length) return null;
-            return (
-              <PropertySelect
-                key={column.key}
-                label={column.key + " · " + dt("importSuggestion")}
-                value={accepted[column.key] ?? ""}
-                optionValueMode="literal"
-                translateOptions={false}
-                options={[
-                  { value: "", label: dt("importSuggestionNone") },
-                  ...candidates.map((item) => ({
-                    value: item.id,
-                    label: item.target
-                      ? item.target + " · " + dt("schemaNoSamples")
-                      : dt("importSuggestionAudit"),
-                  })),
-                ]}
-                onChange={(id) =>
-                  setAccepted((old) => ({ ...old, [column.key]: id }))
-                }
-              />
-            );
-          })}
           <ColumnIntakeTable
             detected={columns.columns}
             choices={choices}
@@ -331,6 +278,12 @@ export function SchemaImportSection({
             }
             keyColumn={keyColumn}
             onKeyColumn={setKeyColumn}
+            suggestions={suggestions}
+            accepted={accepted}
+            onAccept={(key, id) =>
+              setAccepted((old) => ({ ...old, [key]: id }))
+            }
+            extras={columns.extras}
             dt={dt}
           />
         </Section>

@@ -16,7 +16,10 @@ import type {
   IntakeReport,
   IntakeSource,
 } from "../../../../../../../packages/shared/src/collections/intake/normalizeRows";
-import type { ImportSuggestion } from "./importSuggestions";
+import {
+  importSuggestionPatch,
+  type ImportSuggestion,
+} from "./importSuggestions";
 import { detectColumns } from "./columnDetector";
 import { intakeRows } from "./intakeRows";
 
@@ -90,7 +93,7 @@ export function importPlanToOps(
       {},
       ...suggestions
         .filter((item) => item.sourceKey === col.sourceKey)
-        .map((item) => item.patch),
+        .map((item) => importSuggestionPatch(item, col) ?? {}),
     );
     if (col.action === "existing" && col.fieldId && Object.keys(patch).length)
       ops.push({
