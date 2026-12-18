@@ -123,6 +123,8 @@ function sourceToken(
     | "radius"
     | "borderWidth"
     | "minHeight"
+    | "width"
+    | "height"
     | "iconSize"
     | "paddingX"
     | "gap",
@@ -507,6 +509,14 @@ function buttonDefinition(
       throw new Error(`CODE_CATALOG_BUTTON_FIELD_CORNER_UNSUPPORTED:${size}`);
     // (ADR-295 후속: S2 field buttons draw no border — the block's `border-width`.)
     const borderWidth = block.styles?.["border-width"];
+    // (S2 `inputButton`: the `sm` kinds are a `{size.field-button.<S>}` square — the block's width ·
+    //  height, `min-*` 0 — as the DOM's `[data-field-button]` block draws it.)
+    const square = /^var\(--catalog-token-size-field-button-([A-Z]+)\)$/.exec(
+      block.styles?.width ?? "",
+    )?.[1];
+    const side = square
+      ? sourceToken(`{size.field-button.${square}}`, "width", theme, tokens)
+      : undefined;
     conditionalRules.push({
       when: { fieldButton: size },
       visual: {
@@ -515,6 +525,9 @@ function buttonDefinition(
           : Number(px),
         ...(borderWidth !== undefined
           ? { borderWidth: Number.parseFloat(borderWidth) }
+          : {}),
+        ...(side !== undefined
+          ? { width: side, height: side, minWidth: 0, minHeight: 0 }
           : {}),
       },
     });

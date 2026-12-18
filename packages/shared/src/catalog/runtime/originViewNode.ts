@@ -131,6 +131,28 @@ export const isLibrarySamplePart = (
   instances: readonly string[],
 ) => instances.at(-1) === ownerId && !!originOfSample(ownerId);
 
+/**
+ * `presentWith` keys whose part is a state of the sample itself, not a slot the sample leaves empty:
+ * the Library sample follows the sample's own value (TextField's password button stands only for
+ * `type=password`, the sample's default is `text` — no button). Every other `presentWith` part (an
+ * AlertDialog's cancel button, a Carousel's autoplay · indicators) is still shown — the sample shows
+ * the origin's full template.
+ */
+const SAMPLE_FOLLOWS_STATE: ReadonlySet<string> = new Set(["passwordToggle"]);
+
+/** Whether a part's `presentWith` is a state of the sample (the unlocked copy follows it as well). */
+export const isSampleStatePart = (presentWith: string): boolean =>
+  SAMPLE_FOLLOWS_STATE.has(presentWith);
+
+/** A Library sample part that stays whatever its `presentWith` says (the full template). */
+export const isLibrarySampleSlot = (
+  ownerId: string,
+  instances: readonly string[],
+  presentWith: string,
+): boolean =>
+  isLibrarySamplePart(ownerId, instances) &&
+  !SAMPLE_FOLLOWS_STATE.has(presentWith);
+
 const INSTANCE_PREFIX = `${ORIGIN_VIEW_NODE}/instance/`;
 /**
  * An instance the page draws beside an origin's sample (a variant, a state, a size); `key` names

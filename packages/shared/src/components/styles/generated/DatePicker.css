@@ -77,32 +77,8 @@
   outline: none;
 }
 
-.react-aria-DatePicker[data-size="XS"] {
-  --dp-btn-size: var(--catalog-token-size-field-button-XS);
-}
-
-.react-aria-DatePicker[data-size="S"] {
-  --dp-btn-size: var(--catalog-token-size-field-button-S);
-}
-
-.react-aria-DatePicker[data-size="M"] {
-  --dp-btn-size: var(--catalog-token-size-field-button-M);
-}
-
-.react-aria-DatePicker[data-size="L"] {
-  --dp-btn-size: var(--catalog-token-size-field-button-L);
-}
-
-.react-aria-DatePicker[data-size="XL"] {
-  --dp-btn-size: var(--catalog-token-size-field-button-XL);
-}
-
 .react-aria-DatePicker .react-aria-Button {
   flex: 0 0 auto;
-  width: var(--dp-btn-size);
-  height: var(--dp-btn-size);
-  min-height: 0;
-  min-width: 0;
 }
 
 .react-aria-DatePicker[data-size="XS"] {

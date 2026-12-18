@@ -193,11 +193,44 @@ const FIELD_BUTTON_KIND_CORNERS = {
   ...FIELD_BUTTON_SM_CORNERS,
   ...FIELD_BUTTON_FULL_CORNERS,
 } as const;
+/**
+ * S2 `inputButton` — the square the `sm`-corner field buttons (NumberField steppers · ComboBox ·
+ * DatePicker · DateRangePicker · TextField's password button · the FieldButton origin's own sample)
+ * are: `{size.field-button.<S>}` (S2 has no XS — the S step). The Button rule owns it with the corner
+ * (one `field-button` block both consumers read), so no field repeats it in its own delegation.
+ */
+const FIELD_BUTTON_SQUARE = {
+  "sm-XS": "XS",
+  "sm-S": "S",
+  "sm-M": "M",
+  "sm-L": "L",
+  "sm-XL": "XL",
+} as const;
 const FIELD_BUTTON_CORNER_VARIANTS = Object.fromEntries(
-  Object.entries(FIELD_BUTTON_KIND_CORNERS).map(([size, corner]) => [
-    size,
-    { styles: { "border-radius": corner, "border-width": "0" } },
-  ]),
+  Object.entries(FIELD_BUTTON_KIND_CORNERS).map(([size, corner]) => {
+    const square =
+      FIELD_BUTTON_SQUARE[size as keyof typeof FIELD_BUTTON_SQUARE];
+    const side = square
+      ? `var(--catalog-token-size-field-button-${square})`
+      : undefined;
+    return [
+      size,
+      {
+        styles: {
+          "border-radius": corner,
+          "border-width": "0",
+          ...(side
+            ? {
+                width: side,
+                height: side,
+                "min-width": "0",
+                "min-height": "0",
+              }
+            : {}),
+        },
+      },
+    ];
+  }),
 );
 
 // Button and ToggleButton have one root box for CSS generation and Canvas typed definitions.
@@ -5529,31 +5562,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           {
             childSelector: ".react-aria-Button",
             prefix: "combo-btn",
-            variables: {
-              XS: {
-                "--combo-btn-size": "var(--catalog-token-size-field-button-XS)",
-              },
-              S: {
-                "--combo-btn-size": "var(--catalog-token-size-field-button-S)",
-              },
-              M: {
-                "--combo-btn-size": "var(--catalog-token-size-field-button-M)",
-              },
-              L: {
-                "--combo-btn-size": "var(--catalog-token-size-field-button-L)",
-              },
-              XL: {
-                "--combo-btn-size": "var(--catalog-token-size-field-button-XL)",
-              },
-            },
             bridges: {
               flex: "0 0 auto",
-              width: "var(--combo-btn-size)",
-              height: "var(--combo-btn-size)",
-              // ADR-295 Phase 3: a field button (S2 — not a Button) does not take the Button's S2
-              //   min-height (`{size.height.<S>}`) — its square is this size (placement, as `height`).
-              "min-height": "0",
-              "min-width": "0",
             },
           },
           {
@@ -6041,31 +6051,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           {
             childSelector: ".react-aria-Button",
             prefix: "dp-btn",
-            variables: {
-              XS: {
-                "--dp-btn-size": "var(--catalog-token-size-field-button-XS)",
-              },
-              S: {
-                "--dp-btn-size": "var(--catalog-token-size-field-button-S)",
-              },
-              M: {
-                "--dp-btn-size": "var(--catalog-token-size-field-button-M)",
-              },
-              L: {
-                "--dp-btn-size": "var(--catalog-token-size-field-button-L)",
-              },
-              XL: {
-                "--dp-btn-size": "var(--catalog-token-size-field-button-XL)",
-              },
-            },
             bridges: {
               flex: "0 0 auto",
-              width: "var(--dp-btn-size)",
-              height: "var(--dp-btn-size)",
-              // ADR-295 Phase 3: a field button (S2 — not a Button) does not take the Button's S2
-              //   min-height (`{size.height.<S>}`) — its square is this size (placement, as `height`).
-              "min-height": "0",
-              "min-width": "0",
             },
           },
           {
@@ -6268,32 +6255,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           {
             childSelector: ".react-aria-Button",
             prefix: "drp-btn",
-            variables: {
-              XS: {
-                "--drp-btn-size": "var(--catalog-token-size-field-button-XS)",
-              },
-              S: {
-                "--drp-btn-size": "var(--catalog-token-size-field-button-S)",
-              },
-              M: {
-                "--drp-btn-size": "var(--catalog-token-size-field-button-M)",
-              },
-              L: {
-                "--drp-btn-size": "var(--catalog-token-size-field-button-L)",
-              },
-              XL: {
-                "--drp-btn-size": "var(--catalog-token-size-field-button-XL)",
-              },
-            },
             bridges: {
               flex: "0 0 auto",
-              width: "var(--drp-btn-size)",
-              height: "var(--drp-btn-size)",
-              // ADR-295 Phase 3: a field button (S2 — not a Button) does not take the Button's S2
-              //   min-height (`{size.height.<S>}`) — its square is this size (placement, as `height`).
-              "min-height": "0",
-              "min-width": "0",
-              // (Its S2 `marginStart` room is the end input's end padding — above.)
             },
           },
           {
@@ -11134,31 +11097,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             // A stepper: the S2 field-button square, centred in the box's row (the box's height).
             childSelector: ".react-aria-Button",
             prefix: "nf-btn",
-            variables: {
-              XS: {
-                "--nf-btn-size": "var(--catalog-token-size-field-button-XS)",
-              },
-              S: {
-                "--nf-btn-size": "var(--catalog-token-size-field-button-S)",
-              },
-              M: {
-                "--nf-btn-size": "var(--catalog-token-size-field-button-M)",
-              },
-              L: {
-                "--nf-btn-size": "var(--catalog-token-size-field-button-L)",
-              },
-              XL: {
-                "--nf-btn-size": "var(--catalog-token-size-field-button-XL)",
-              },
-            },
             bridges: {
               flex: "0 0 auto",
-              width: "var(--nf-btn-size)",
-              height: "var(--nf-btn-size)",
-              // ADR-295 Phase 3: a field button (S2 — not a Button) does not take the Button's S2
-              //   min-height (`{size.height.<S>}`) — its square is this size (placement, as `height`).
-              "min-height": "0",
-              "min-width": "0",
             },
           },
         ],
@@ -16106,29 +16046,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           {
             childSelector: ".react-aria-Button",
             prefix: "tf-btn",
-            variables: {
-              XS: {
-                "--tf-btn-size": "var(--catalog-token-size-field-button-XS)",
-              },
-              S: {
-                "--tf-btn-size": "var(--catalog-token-size-field-button-S)",
-              },
-              M: {
-                "--tf-btn-size": "var(--catalog-token-size-field-button-M)",
-              },
-              L: {
-                "--tf-btn-size": "var(--catalog-token-size-field-button-L)",
-              },
-              XL: {
-                "--tf-btn-size": "var(--catalog-token-size-field-button-XL)",
-              },
-            },
             bridges: {
               flex: "0 0 auto",
-              width: "var(--tf-btn-size)",
-              height: "var(--tf-btn-size)",
-              "min-height": "0",
-              "min-width": "0",
             },
           },
           {

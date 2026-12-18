@@ -678,15 +678,20 @@ describe("ADR-295 G4 (c) — 컴포넌트 값 = S2 computed", () => {
       )[type]!.structure!.composition!.delegation!.find(
         (entry) => entry.prefix === prefix,
       )!.variables!;
-    for (const [type, prefix] of [
-      ["ComboBox", "combo-btn"],
-      ["DatePicker", "dp-btn"],
-      ["DateRangePicker", "drp-btn"],
-    ] as const)
-      for (const size of SIZES)
-        expect(delegation(type, prefix)[size]![`--${prefix}-size`]).toBe(
-          `var(--catalog-token-size-field-button-${size})`,
-        );
+    // (The field button's square is the Button rule's `field-button` `sm-<size>` block — one place for
+    //  the FieldButton origin and every field, 2026-12-18.)
+    const fieldButton = (
+      rules.Button as unknown as {
+        containerVariants: Record<
+          string,
+          Record<string, { styles: Record<string, string> }>
+        >;
+      }
+    ).containerVariants["field-button"]!;
+    for (const size of SIZES)
+      expect(fieldButton[`sm-${size}`]!.styles.width).toBe(
+        `var(--catalog-token-size-field-button-${size})`,
+      );
     for (const size of Object.values(rules.ProgressBar!.sizes))
       expect(size.minWidth).toBe("{size.bar.min-width}");
     for (const type of ["TextField", "SearchField"])

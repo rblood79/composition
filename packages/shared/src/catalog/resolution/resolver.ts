@@ -1,4 +1,9 @@
-import { isLibrarySamplePart, originOfSample } from "../runtime/originViewNode";
+import {
+  isLibrarySamplePart,
+  isLibrarySampleSlot,
+  isSampleStatePart,
+  originOfSample,
+} from "../runtime/originViewNode";
 import { cellProvenanceOf } from "../../collections/cellProvenance";
 import { presentWithGiven } from "./positions";
 import { catalogRowRecordId } from "./recordIdentity";
@@ -4324,10 +4329,17 @@ export function resolveCatalogNode(
       sampleOwner?: NodeId;
     },
   ): ResolvedCatalogNode | undefined => {
+    // (An unlocked Library copy follows its sample's state parts as the locked sample does — the
+    //  password button stands only for `type=password`: the fork's bindings, `resolveOwned`.)
+    const presence =
+      ownedPresence ??
+      (node.presentWith && isSampleStatePart(node.presentWith)
+        ? ownedForkBindings
+        : undefined);
     if (
       node.presentWith &&
-      ownedPresence &&
-      String(presenceOf(ownedPresence)[node.presentWith] ?? "") === ""
+      presence &&
+      String(presenceOf(presence)[node.presentWith] ?? "") === ""
     )
       return undefined;
     // `useListData.getItem(key)` — a keyed binding is one item: its descendants read its fields
@@ -5557,7 +5569,10 @@ export function resolveCatalogNode(
       bindings ?? ("kind" in template ? ownedPresence : undefined);
     // The Library displays the origin's full template in either lock mode.
     // Instances inside it still evaluate their own optional parts.
-    if (template.presentWith && !isLibrarySamplePart(owner.id, instancePath)) {
+    if (
+      template.presentWith &&
+      !isLibrarySampleSlot(owner.id, instancePath, template.presentWith)
+    ) {
       // 표 아래 도구의 메뉴 항목은 행 데이터가 아니라 작성한 항목을 반복한다.
       if (tableChildren) rowing = undefined;
       const key = template.presentWith;

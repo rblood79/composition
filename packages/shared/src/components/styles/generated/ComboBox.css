@@ -70,32 +70,8 @@
 
 /* ── Tier 2: Composite Delegation ── */
 
-.react-aria-ComboBox[data-size="XS"] {
-  --combo-btn-size: var(--catalog-token-size-field-button-XS);
-}
-
-.react-aria-ComboBox[data-size="S"] {
-  --combo-btn-size: var(--catalog-token-size-field-button-S);
-}
-
-.react-aria-ComboBox[data-size="M"] {
-  --combo-btn-size: var(--catalog-token-size-field-button-M);
-}
-
-.react-aria-ComboBox[data-size="L"] {
-  --combo-btn-size: var(--catalog-token-size-field-button-L);
-}
-
-.react-aria-ComboBox[data-size="XL"] {
-  --combo-btn-size: var(--catalog-token-size-field-button-XL);
-}
-
 .react-aria-ComboBox .react-aria-Button {
   flex: 0 0 auto;
-  width: var(--combo-btn-size);
-  height: var(--combo-btn-size);
-  min-height: 0;
-  min-width: 0;
 }
 
 .react-aria-ComboBox[data-size="XS"] {

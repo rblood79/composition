@@ -586,7 +586,7 @@ describe("ADR-259 Phase 2 — field prefix", () => {
               // (S2 NumberField: a stepper is the field-button square inside the box with or without
               //  a prefix — not the box's inner height; its border is the sheet's `[data-field-button]`.)
               corner: "4px",
-              height: "var(--catalog-token-size-field-button-M)",
+              height: "20px",
             });
         if (oracle.focusFromPrefixMouse !== undefined) {
           (document.activeElement as HTMLElement | null)?.blur?.();
@@ -847,7 +847,9 @@ describe("ADR-259 Phase 2 — field prefix", () => {
       const input = recordOf("Input")[0];
       const layout = (id: string) =>
         root.getLayoutInput(id) as Record<string, unknown>;
-      expect(Number.parseFloat(String(layout(prefix.id).marginRight ?? "0"))).toBe(0);
+      expect(
+        Number.parseFloat(String(layout(prefix.id).marginRight ?? "0")),
+      ).toBe(0);
       // (A box gap (md 4 — NumberField's stepper gap · ComboBox's) is part of the room: the padding is
       //  the rest.)
       const start = type === "TextField" ? 6 : 2;

@@ -496,6 +496,15 @@ export function catalogTakesDerivedVariant(
 ): boolean {
   const derived = node.derivedProps;
   if (!derived) return false;
+  // (A `sm`-corner field button is S2's `inputButton` square — its size is the box the engine lays
+  //  out, as the DOM's: the Button rule's `field-button` block. The other field buttons — a
+  //  Select's trigger · Pagination · SearchField's clear — keep the Button's own box.)
+  if (
+    use === "layout" &&
+    typeof derived.fieldButton === "string" &&
+    derived.fieldButton.startsWith("sm-")
+  )
+    return true;
   for (const [key, draw] of derivedVariantEntries)
     if (
       derived[key] &&

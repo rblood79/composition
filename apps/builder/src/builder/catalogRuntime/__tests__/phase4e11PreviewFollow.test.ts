@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
+import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { manualBoxRule } from "../../../../../../packages/shared/src/catalog/document/manualBoxRules";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
@@ -171,19 +172,29 @@ async function openStandalone(definitionId: string) {
  * NumberField's steppers); the Canvas trigger icon is the declared icon size.
  */
 describe("field trigger buttons — no generic Button min-width", () => {
-  it.each(["ComboBox", "DatePicker", "DateRangePicker", "SearchField"])(
-    "%s button delegation resets min-width",
-    (owner) => {
-      const css = readFileSync(`${GENERATED}/${owner}.css`, "utf8");
-      // (`0`: a button that is a Button instance — ADR-253, the ComboBox's FieldButton. A SearchField's
-      //  clear button is its control Group's — S2 `FieldGroup`, 2026-11-13.)
-      const button =
-        owner === "SearchField"
-          ? ".react-aria-Group > .react-aria-Button"
-          : ".react-aria-Button";
-      expect(blockOf(css, `.react-aria-${owner} ${button}`)).toMatch(
-        /min-width: (unset|0);/,
-      );
+  it("SearchField button delegation resets min-width", () => {
+    const css = readFileSync(`${GENERATED}/SearchField.css`, "utf8");
+    // (A SearchField's clear button is its control Group's — S2 `FieldGroup`, 2026-11-13.)
+    expect(
+      blockOf(
+        css,
+        ".react-aria-SearchField .react-aria-Group > .react-aria-Button",
+      ),
+    ).toMatch(/min-width: (unset|0);/);
+  });
+
+  it.each(["XS", "S", "M", "L", "XL"])(
+    "the Button rule's sm field-button %s block is the square, min-width 0 (ComboBox · date pickers · NumberField · TextField)",
+    (size) => {
+      const styles = (
+        COMPONENT_RULES_TABLE.Button as unknown as {
+          containerVariants: Record<
+            string,
+            Record<string, { styles: Record<string, string> }>
+          >;
+        }
+      ).containerVariants["field-button"]![`sm-${size}`]!.styles;
+      expect([styles["min-width"], styles["min-height"]]).toEqual(["0", "0"]);
     },
   );
 
@@ -392,13 +403,11 @@ describe("NumberField group — per-size height", () => {
     const css = readFileSync(`${GENERATED}/NumberField.css`, "utf8");
     const group = blockOf(css, ".react-aria-NumberField .react-aria-Group");
     expect(group).not.toMatch(/padding|border|background/);
+    // (S2 NumberField: a stepper is the S2 field-button square inside the box, not the control height —
+    //  the square itself is the Button rule's `field-button` block; the sheet only keeps it from shrinking.)
     expect(
       blockOf(css, ".react-aria-NumberField .react-aria-Button"),
-    ).toContain("width: var(--nf-btn-size);");
-    // (S2 NumberField: a stepper is the S2 field-button square inside the box, not the control height.)
-    expect(css).toContain(
-      "--nf-btn-size: var(--catalog-token-size-field-button-XL);",
-    );
+    ).toContain("flex: 0 0 auto;");
   });
 
   // (ADR-295 Phase 3: the S2 control heights.)

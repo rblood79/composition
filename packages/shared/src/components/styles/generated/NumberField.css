@@ -73,32 +73,8 @@
 
 /* ── Tier 2: Composite Delegation ── */
 
-.react-aria-NumberField[data-size="XS"] {
-  --nf-btn-size: var(--catalog-token-size-field-button-XS);
-}
-
-.react-aria-NumberField[data-size="S"] {
-  --nf-btn-size: var(--catalog-token-size-field-button-S);
-}
-
-.react-aria-NumberField[data-size="M"] {
-  --nf-btn-size: var(--catalog-token-size-field-button-M);
-}
-
-.react-aria-NumberField[data-size="L"] {
-  --nf-btn-size: var(--catalog-token-size-field-button-L);
-}
-
-.react-aria-NumberField[data-size="XL"] {
-  --nf-btn-size: var(--catalog-token-size-field-button-XL);
-}
-
 .react-aria-NumberField .react-aria-Button {
   flex: 0 0 auto;
-  width: var(--nf-btn-size);
-  height: var(--nf-btn-size);
-  min-height: 0;
-  min-width: 0;
 }
 
 .react-aria-NumberField[data-label-position="side"] {

@@ -1,4 +1,4 @@
-import { isLibrarySamplePart } from "../runtime/originViewNode";
+import { isLibrarySampleSlot } from "../runtime/originViewNode";
 import {
   CAROUSEL_ROOT_TEMPLATE,
   carouselControlOfTemplate,
@@ -551,7 +551,10 @@ function templatePosition(
   const inheritedEnabled = libraryPatch?.enabled ?? template.enabled ?? true;
   const enabled = patch?.enabled ?? inheritedEnabled;
   if (!enabled && !options.includeDisabled) return undefined;
-  if (template.presentWith && !isLibrarySamplePart(owner.id, instancePath)) {
+  if (
+    template.presentWith &&
+    !isLibrarySampleSlot(owner.id, instancePath, template.presentWith)
+  ) {
     options.trackPresenceOwner?.(owner.id);
     if (
       !presentWithGiven(

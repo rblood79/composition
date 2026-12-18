@@ -70,30 +70,42 @@ describe("트리거 아이콘 크기 — 아이콘 스케일 단일 SSOT", () =>
     { type: "ComboBox", prefix: "combo-btn", vars: ["--combo-btn-size"] },
     { type: "DatePicker", prefix: "dp-btn", vars: ["--dp-btn-size"] },
     { type: "DateRangePicker", prefix: "drp-btn", vars: ["--drp-btn-size"] },
+    { type: "NumberField", prefix: "nf-btn", vars: ["--nf-btn-size"] },
+    { type: "TextField", prefix: "tf-btn", vars: ["--tf-btn-size"] },
   ] as const;
+  // (2026-12-18: the square is the Button rule's — its `field-button` `sm-<size>` block, which the
+  //  FieldButton origin's own sample and every field read — not each field's delegation.)
+  const fieldButtonBlocks = (
+    COMPONENT_RULES_TABLE.Button as unknown as {
+      containerVariants: Record<
+        string,
+        Record<string, { styles: Record<string, string> }>
+      >;
+    }
+  ).containerVariants["field-button"]!;
+
+  it("Button 규칙의 field-button sm 블록이 S2 field 버튼 정사각 토큰을 준다", () => {
+    for (const [size, box] of Object.entries(FIELD_BUTTON_BOX)) {
+      const styles = fieldButtonBlocks[`sm-${size}`]!.styles;
+      expect([styles.width, styles.height]).toEqual([box, box]);
+      expect([styles["min-width"], styles["min-height"]]).toEqual(["0", "0"]);
+    }
+  });
 
   it.each(targets)(
-    "$type($prefix) 의 FieldButton 상자 크기가 세 부모에서 같다 (S2 field 버튼 토큰)",
+    "$type($prefix) 위임은 버튼 상자 크기를 따로 지정하지 않는다",
     ({ type, prefix, vars }) => {
-      for (const cssVar of vars) {
-        expect(delegationSizes(type, prefix, cssVar)).toEqual(FIELD_BUTTON_BOX);
-      }
+      for (const cssVar of vars)
+        expect(delegationSizes(type, prefix, cssVar)).toEqual({});
     },
   );
 
   it("typography 토큰(var(--text-*))을 버튼 상자 크기로 쓰지 않는다", () => {
     const violations: string[] = [];
-    for (const { type, prefix, vars } of targets) {
-      for (const cssVar of vars) {
-        for (const [size, value] of Object.entries(
-          delegationSizes(type, prefix, cssVar),
-        )) {
-          if (value.includes("--text-")) {
-            violations.push(`${type}.${cssVar}.${size} = ${value}`);
-          }
-        }
-      }
-    }
+    for (const [kind, block] of Object.entries(fieldButtonBlocks))
+      for (const key of ["width", "height"])
+        if (block.styles[key]?.includes("--text-"))
+          violations.push(`${kind}.${key} = ${block.styles[key]}`);
     expect(violations).toEqual([]);
   });
 });
