@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-D2lJMF5i.js";
