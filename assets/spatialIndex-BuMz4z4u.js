@@ -1,1 +1,0 @@
-export{i as initSpatialIndex}from"./spatialIndex-DAb73e_d.js";
