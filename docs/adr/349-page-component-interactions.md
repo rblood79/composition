@@ -2,15 +2,21 @@
 
 ## Status
 
-Proposed — 2026-12-17
+Accepted — 2026-12-17
 
 사용자 요청: /create-adr (2026-12-17, 붙여넣은 데스크톱 인수인계)
 
 > 앞서 정리한 UI SDK 컴포넌트 10개의 구현계획을 바탕으로 `/create-adr`를 진행해. 로컬 저장소의 최신 코드와 ADR 규칙을 확인하고, 신규 등록 5개와 기존 기능 확장 5개의 범위, RAC 조립 계약, 단계별 검증 기준을 ADR과 breakdown에 정리해. 구현은 설계 검토 후 진행하자.
 
-범위는 앞선 비교분석에서 고른 10개와 기존 RAC 기반 등록·확장 방식이다. 상세 동작과 등록안은 설계 검토 대상이다.
+범위는 앞선 비교분석에서 고른 10개와 기존 RAC 기반 등록·확장 방식이다. 2026-12-17 사용자 요청 `/goal ADR-349`로 착수한다. [설계 리뷰](reviews/349.md)에서 HIGH 3건을 수리했고 미결 리뷰 항목은 0건이다. 개별 조합의 실행 범위는 G0에서 확인한다.
 
 > 2026-12-17 — [설계 리뷰 Round 1](reviews/349.md)의 HIGH 3건을 반영했다. 크롭 세션과 업로드 큐의 소유권, 공유 색상의 선택적 활성화, 작성 래퍼를 지나는 RAC 색상 context 전달을 Decision과 breakdown에 명시했다. 동작 검증은 G1·G2·G4에서 실행한다.
+
+> 2026-12-17 — G0에서 설치 RAC 조합과 기존 프로젝트 기준선을 측정했다. Phase 1의 다섯 가족은 실제 Builder·Preview에서 구현자와 독립 평가자가 조작했다. 이후 사용자 답 「ui-sdk.dev 레퍼런스 패턴대로」로 열린 Menubar 전환 범위를 확정해 G3를 검증했다. [실행 기록](design/349-page-component-interactions-breakdown.md#실행-기록)
+
+> 2026-12-17 — G5의 Canvas 연속 pan·줌은 macOS WindowServer의 표시 시각을 기준으로 후보와 기준선 모두 p95 16.67ms를 확인했다. 모바일 WebKit에서는 Publish의 OTP 폼 제출과 리셋을 확인했다. 실제 SMS 수신 후 기기의 자동완성 제안 검증이 남았다. [통합 검증](design/349-page-component-interactions-breakdown.md#phase-4--통합-검증-중-2026-12-17)
+
+> 2026-12-18 — 신규 등록 5개의 속성과 실행 동작을 UI SDK 예제와 API 표에 대조해 보완했다. [속성·동작 대조 및 지원 범위](design/349-page-component-interactions-breakdown.md#신규-컴포넌트-속성과-동작-보완-2026-12-18)
 
 ## Context
 
@@ -44,12 +50,12 @@ A의 통합 지점은 `domBinding.runtime.ts`, `delegatedDom.runtime.ts`, `catal
 
 ## Decision
 
-대안 B를 채택하는 안으로 제안한다. Carousel·OTP Input·Image Cropper는 독립 타입 후보로 두고, Navigation Menu·Command는 삽입 가능한 재사용 원본으로 추가한다. Password Input·Color Picker·Trigger Menu·Menubar·Scroll Area는 현재 가족의 기능을 확장한다. RAC 조립 결과가 사용 시나리오를 충족하는지 확인한 뒤 각 가족의 등록·동작 구현으로 넘어간다.
+대안 B를 채택한다. Carousel·OTP Input·Image Cropper는 독립 타입 후보로 두고, Navigation Menu·Command는 삽입 가능한 재사용 원본으로 추가한다. Password Input·Color Picker·Trigger Menu·Menubar·Scroll Area는 현재 가족의 기능을 확장한다. RAC 조립 결과가 사용 시나리오를 충족하는지 확인한 뒤 각 가족의 등록·동작 구현으로 넘어간다.
 
 - **Image Cropper**는 FileUpload의 직접 입력 부품으로 배치한다. Cropper 세션이 원본 선택과 크롭을 소유하고, FileUpload 인스턴스가 적용된 결과 File의 큐와 전송을 소유한다. 팔레트 원본은 이 조합을 삽입한다.
 - **Color Picker**는 공유 모드를 명시한 인스턴스에서 루트의 초기 색과 RAC의 방문자 상태를 사용한다. 일반 삽입은 공유 모드로 제공하고, 모드가 없는 작성본은 자식별 색상을 읽는다. 허용된 작성 래퍼의 상속 플래그와 가장 가까운 Picker의 색상·변경 콜백을 함께 전달한다.
 
-A는 두 상호작용 모델의 유지 비용 때문에 기각한다. C는 원본 조립만으로는 런타임 값·선택·업로드 계약을 충족하지 못해 기각한다. B의 잔존 위험은 기능 단위 조립 검증, 기존 문서·주소 검증, 세 타겟 확인으로 관리한다. 자동 재생·무한 반복, 호버 자동 전환, Command 하위 페이지·명령 그룹, 슬래시 명령, 크롭 손잡이 드래그는 첫 범위 밖이다. 열린 Menubar 사이의 방향키 전환은 착수 검증에서 가능한 조합을 확정한다.
+A는 두 상호작용 모델의 유지 비용 때문에 기각한다. C는 원본 조립만으로는 런타임 값·선택·업로드 계약을 충족하지 못해 기각한다. B의 잔존 위험은 기능 단위 조립 검증, 기존 문서·주소 검증, 세 타겟 확인으로 관리한다. 자동 재생·무한 반복, Command 하위 페이지·명령 그룹, 슬래시 명령, 크롭 손잡이 드래그는 첫 범위 밖이다. Navigation Menu는 레퍼런스 비교 후 사용자 수정 요청으로 방향, 호버·클릭 전용, 외부 클릭·키보드 닫힘, 중첩과 패널 배치를 범위에 포함한다. Menubar는 사용자 결정에 따라 UI SDK의 탭 진입·열린 메뉴 전환·포커스 복귀·포인터 전환 패턴을 적용한다.
 
 > 구현 상세 — [ADR-349 breakdown](design/349-page-component-interactions-breakdown.md)
 
@@ -84,3 +90,9 @@ A는 두 상호작용 모델의 유지 비용 때문에 기각한다. C는 원�
 
 - 설치 RAC가 합성에 필요한 공개 계약을 제공하는지 먼저 확인해야 한다. 특히 TokenField와 열린 Menubar 전환의 결과에 따라 좁은 결정이 남을 수 있다.
 - 세 타겟의 각 소비 경로, 기존 원본 주소, 페이지 세션과 비동기 파일의 수명까지 검증 범위에 포함한다.
+
+### Live Exercise
+
+2026-12-17, Playwright의 격리 Chrome에서 실제 Builder와 Preview를 조작하고, 내보낸 프로젝트를 독립 production Publish에서 열었다. Carousel 화면 밖 슬라이드 편집, Disclosure 링크·키보드, OTP·Password 폼 제출과 리셋, ColorPicker 공유·중첩 상태, Command 단일 실행 및 포커스 복귀, Trigger Menu 한글 IME·현재 구간 교체, Image Cropper 결과 파일 전송, 중첩 Scroll Area의 하단 추적과 위치 보존을 구현자 및 독립 평가자가 확인했다. 별도 Menubar 검증에서 RTL·세로·하위 메뉴, 열린 최상위 메뉴 간 전환, Escape·Tab·Shift+Tab 복귀·이탈, 포인터 전환을 확인했다. 신규 production Publish에서 같은 문서로 전환과 복귀를 다시 확인했다. Navigation Menu 후속은 독립 Builder·Preview와 새 Publish에서 가로·세로 배치, 호버·클릭 전용, 중첩 Escape 순서와 포커스, 이전 v2 ZIP의 링크를 확인했다. 동일 문서의 연속 pan·줌은 WindowServer에서 화면 픽셀 변화를 측정했고 후보 p95 16.67ms였다. OTP는 Builder에서 폼에 넣어 저장하고 v2 ZIP으로 내보낸 뒤 프로덕션 Publish를 모바일 WebKit으로 열었다. `001234`의 여섯 칸 표시, 제출값 보존과 리셋을 확인했다. 실기기의 SMS 자동완성 제안은 대기 중이다. 2026-12-18에는 같은 예제의 375px 화면에서 패널을 화면 안으로 배치하고, 공용 Viewport의 위치·크기 전환과 모션 감소, 스크롤로 마지막 링크에 도달하는 경로를 확인했다. [Phase별 검증 결과](design/349-page-component-interactions-breakdown.md#실행-기록)
+
+2026-12-18 후속 독립 검증에서 Builder Properties로 Command와 Navigation Menu를 편집하고 저장·재열기 후 Preview에서 검색 키워드·실행 후 열림 유지와 패널 정렬·경계 여백을 확인했다. Carousel의 페이지 표시 버튼과 포커스, OTP의 8칸·클립보드·칸 교체, Image Cropper의 투명 PNG 전송도 실제 Preview에서 각각 확인했다. [신규 등록 5개 검증](design/349-page-component-interactions-breakdown.md#신규-컴포넌트-속성과-동작-보완-2026-12-18)

@@ -304,6 +304,10 @@ export function catalogColorControlPropsError(
   type: string,
   props: Readonly<Record<string, unknown>>,
 ): string | null {
+  if (type === "ColorPicker")
+    return props.sharesColor === true && !isRacColorString(props.defaultValue)
+      ? "shared ColorPicker requires an initial color"
+      : null;
   if (type !== "ColorArea" && type !== "ColorSlider") return null;
   const t = type as CatalogColorControlType;
   const space = catalogColorEffectiveSpace(t, props);

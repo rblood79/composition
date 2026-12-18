@@ -35,6 +35,15 @@ export interface CollectionTypeRow {
 }
 export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
   {
+    owner: "Carousel",
+    list: "CarouselTrack",
+    item: "CarouselSlide",
+    insert: true,
+    repeat: true,
+    selects: false,
+    codeItems: false,
+  },
+  {
     owner: "Tabs",
     list: "TabList",
     item: "Tab",

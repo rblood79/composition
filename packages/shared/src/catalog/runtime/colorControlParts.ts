@@ -24,6 +24,10 @@ import {
 import { CATALOG_COLOR_HANDLE_INNER_RING } from "@composition/rendering";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import {
+  catalogPickerControlProps,
+  catalogSharedColorOf,
+} from "./sharedPicker";
+import {
   catalogPartParent,
   catalogPartChildren,
   type CatalogRecordLookup,
@@ -218,6 +222,19 @@ const layerPaint = (layer: CatalogColorGradientLayer) => ({
   stops: layer.stops.map(catalogColorHex),
 });
 
+function colorPaintProps(
+  control: CatalogConsumerNode,
+  type: CatalogColorControlType,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode["props"] {
+  if (type === "ColorWheel") return control.props;
+  const shared = catalogSharedColorOf(control, get, typeOf);
+  return shared
+    ? catalogPickerControlProps(type, control.props, shared)
+    : control.props;
+}
+
 /**
  * The derived values of a Color control's part (undefined for any other node): `_colorGradient` on
  * a ColorArea, a ColorSlider's SliderTrack and a ColorWheelTrack; `_colorThumb` on a ColorThumb.
@@ -243,7 +260,9 @@ export function catalogColorControlDerivedProps(
       node.props.isDisabled === true
         ? disabledColor("ColorArea", "")
         : undefined;
-    const gradient = colorAreaGradient(node.props);
+    const gradient = colorAreaGradient(
+      colorPaintProps(node, type, get, typeOf),
+    );
     const paint: CatalogColorPaint = disabled
       ? { kind: "solid", color: disabled }
       : {
@@ -266,7 +285,13 @@ export function catalogColorControlDerivedProps(
       ? { kind: "solid", color: gray }
       : {
           kind: "layers",
-          layers: [layerPaint(colorSliderGradient(control.props))],
+          layers: [
+            layerPaint(
+              colorSliderGradient(
+                colorPaintProps(control, controlType, get, typeOf),
+              ),
+            ),
+          ],
         };
     // (RAC marks a disabled ColorSlider's track `data-disabled` — the SliderTrack rule's disabled
     //  state dims it with the thumb inside unless the control's rule sets the track's opacity, as
@@ -298,7 +323,7 @@ export function catalogColorControlDerivedProps(
   if (type === "ColorThumb") {
     const thumb = colorControlThumb(
       controlType,
-      control.props,
+      colorPaintProps(control, controlType, get, typeOf),
       controlType === "ColorWheel" ? wheelRadii(control) : undefined,
     );
     const ring = catalogColorThumbRing();
@@ -364,8 +389,11 @@ function catalogColorSwatchSelected(
   if (!picker || typeOf(picker) !== "ColorSwatchPicker") return false;
   // (RAC `useColorPickerState`: a picker without a value is black, so a black swatch is selected.)
   const value =
-    catalogRacColor(picker.props.value ?? picker.props.defaultValue) ??
-    "#000000";
+    catalogRacColor(
+      catalogSharedColorOf(picker, get, typeOf) ??
+        picker.props.value ??
+        picker.props.defaultValue,
+    ) ?? "#000000";
   return catalogColorHex(value) === color;
 }
 
@@ -443,7 +471,7 @@ export function catalogColorPartLayout(
   const { size } = catalogColorThumbRing();
   const thumb = colorControlThumb(
     controlType,
-    control.props,
+    colorPaintProps(control, controlType, get, typeOf),
     controlType === "ColorWheel" ? wheelRadii(control) : undefined,
   );
   const placed =
@@ -469,13 +497,27 @@ export function catalogColorControlParts(
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
 ): CatalogConsumerNode[] {
+  const type = typeOf(control);
+  if (type === "ColorPicker") {
+    const parts: CatalogConsumerNode[] = [];
+    const visit = (record: CatalogConsumerNode) => {
+      for (const childId of record.children) {
+        const child = get(childId);
+        if (!child || typeOf(child) === "ColorPicker") continue;
+        parts.push(child);
+        visit(child);
+      }
+    };
+    visit(control);
+    return parts;
+  }
   // (A ColorSwatchPickerItem's swatch shows the item's color — ADR-295 후속 C3.)
-  if (typeOf(control) === "ColorSwatchPickerItem")
+  if (type === "ColorSwatchPickerItem")
     return catalogPartChildren(control, get, typeOf).filter(
       (child) => typeOf(child) === "ColorSwatch",
     );
   // (A picker's value selects one of its swatches — `catalogColorSwatchSelected`.)
-  if (typeOf(control) === "ColorSwatchPicker")
+  if (type === "ColorSwatchPicker")
     return catalogPartChildren(control, get, typeOf).flatMap((item) =>
       typeOf(item) === "ColorSwatchPickerItem"
         ? catalogPartChildren(item, get, typeOf).filter(
@@ -483,7 +525,7 @@ export function catalogColorControlParts(
           )
         : [],
     );
-  if (!COLOR_CONTROL_TYPES.has(typeOf(control))) return [];
+  if (!COLOR_CONTROL_TYPES.has(type)) return [];
   const out: CatalogConsumerNode[] = [];
   const visit = (record: CatalogConsumerNode) => {
     for (const child of catalogPartChildren(record, get, typeOf)) {

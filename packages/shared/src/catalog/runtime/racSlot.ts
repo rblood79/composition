@@ -145,6 +145,12 @@ const S2_SLOT_PROVIDERS: Readonly<
   // ADR-335: a Pagination gives its step buttons their press · disabled (its number buttons take
   // `page-<key>` slots the runtime writes — not authored, so not offered here).
   Pagination: { Button: { slots: ["previous", "next"], hasDefault: true } },
+  Carousel: {
+    Button: {
+      slots: ["previous", "next", "carousel-autoplay"],
+      hasDefault: true,
+    },
+  },
   AvatarGroup: { Avatar: { plain: true } },
   ButtonGroup: { Button: { plain: true }, Link: { plain: true } },
 };

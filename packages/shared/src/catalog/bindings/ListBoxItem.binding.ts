@@ -36,6 +36,12 @@ export const listBoxItemBinding: PrimitiveBinding = {
   },
   props: {
     accepts: {
+      commandKeywords: {
+        kind: "string-array",
+        label: "Search keywords",
+        section: "content",
+        editorHidden: true,
+      },
       // ADR-310 ①: the item's own data — it repeats over those rows (a run of its own).
       dataBinding: ITEM_DATA_BINDING_PROP,
       // ADR-308 사용자 결정 2: its RAC key — the name its group's selection uses.

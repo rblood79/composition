@@ -585,6 +585,8 @@ describe("ADR-248 Phase 3 G3 type/state census", () => {
     // + ImageCoordinator (2026-11-24 — S2 체크리스트 부록 D.2, S2's element-less image reveal context).
     // − Section (2026-11-24 — a `div` box; a frame's HTML tag is the semantic element, 사용자 삭제).
     // + ResizablePanelGroup · ResizablePanel · ResizableHandle (2026-11-26 — ADR-318 Phase 1).
-    expect(types.length).toBe(211); // (ADR-334: + Gantt · ADR-326: + CascaderList · ADR-320: + FilterBar · FilterChip · ADR-321: + StepList · Step · Stepper · StepPanel · Rating · ADR-322: + Cascader · CascaderItem · ADR-323: + Timeline · TimelineItem · EventCalendar · EventCalendarView · EventCalendarEvent)
+    // ADR-349: + Carousel · CarouselTrack · CarouselSlide · NavigationMenu · OtpInput ·
+    // PasswordInput · Command · Menubar · ImageCropper.
+    expect(types.length).toBe(220);
   }, 120_000);
 });

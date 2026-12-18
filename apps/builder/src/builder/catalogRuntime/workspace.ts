@@ -309,6 +309,9 @@ export class CatalogWorkspace {
     // (ADR-319 Decision 3 — a new root ends a size preview's held paragraphs.)
     this.releaseMeasureHolds();
     const options = this.options;
+    const tellRootRows = (root: CatalogCompositionRoot) => {
+      if (this.currentRoot === root && !this.disposed) this.tellRows();
+    };
     return new CatalogCompositionRoot(
       this.runtime,
       options.engine,
@@ -333,9 +336,8 @@ export class CatalogWorkspace {
             }
           : {}),
         consumeStep: this.consumeStep,
-        onDialogProjectionReady: (root) => {
-          if (this.currentRoot === root) this.tellRows();
-        },
+        onDialogProjectionReady: tellRootRows,
+        onProjectedRowsChanged: tellRootRows,
         // ADR-157 sample: a list built with the wrong row count is built again after the step.
         onRowSampleStale: () => this.scheduleResample(),
         // A new root derives its own tier's columns from the same monitor width (ADR-274 F5 —
@@ -1107,7 +1109,9 @@ export class CatalogWorkspace {
       const children = record.children.map((child) => records.get(child)!);
       const rowKeys = children
         .filter((child) => child?.rowIndex !== undefined)
-        .map((child) => String(child!.props.id ?? ""));
+        .map((child) =>
+          String(child!.props.id ?? child!.props._carouselPage ?? ""),
+        );
       if (rowKeys.length) {
         const statics = new Set(
           children

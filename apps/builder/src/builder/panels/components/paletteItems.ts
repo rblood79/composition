@@ -357,6 +357,7 @@ const PALETTE_ORDER: ReadonlyArray<{
   { type: "Stepper", source: "catalog" },
   { type: "Link", source: "catalog" },
   { type: "Nav", source: "catalog" },
+  { type: "NavigationMenu", source: "catalog" },
   // ADR-300 Phase 4 (사용자 결정 3 (b), 2026-11-03): S2 SideNavPanel · SideNav — the navigation group,
   //   after Nav (S2 lets a SideNav stand alone outside the panel).
   { type: "SideNavPanel", source: "catalog" },
@@ -369,6 +370,7 @@ const PALETTE_ORDER: ReadonlyArray<{
   // 2026-10-21: Menu 는 Navigation 묶음 (layout) — buttons 의 ButtonGroup 뒤에 있었다.
   { type: "Menu", source: "catalog" },
   { type: "Accordion", source: "catalog" },
+  { type: "Carousel", source: "catalog" },
   { type: "Disclosure", source: "catalog" },
   // ADR-318: Resizable 분할창 — layout, after the Accordion · Disclosure group (its Panels · Handles
   //   are placed inside it only — Phase 1 places it for the G1 Canvas ↔ Preview check).
@@ -384,8 +386,11 @@ const PALETTE_ORDER: ReadonlyArray<{
   { type: "ToggleButton", source: "catalog" },
   { type: "ToggleButtonGroup", source: "catalog" },
   { type: "Toolbar", source: "catalog" },
+  { type: "Menubar", source: "catalog" },
   { type: "ButtonGroup", source: "catalog" },
   { type: "TextField", source: "catalog" },
+  { type: "PasswordInput", source: "catalog" },
+  { type: "OtpInput", source: "catalog" },
   // TextArea 추가 (2026-08-21). catalog panel meta(forms/"text area"/RectangleEllipsis)와
   //   factory creator(ComponentFactory.createTextArea)는 처음부터 있었는데 본 배열에만 빠져 있어
   //   **팔레트에서 꺼낼 수가 없었다** — 2026-06-11 AUTO-CAPTURE 당시 구 정적 배열에 없던 것이
@@ -408,6 +413,7 @@ const PALETTE_ORDER: ReadonlyArray<{
   //   family after its controls (the picker's origin is the reference tree: items × ColorSwatch).
   { type: "ColorSwatch", source: "catalog" },
   { type: "ColorSwatchPicker", source: "catalog" },
+  { type: "ColorPicker", source: "catalog" },
   { type: "Checkbox", source: "catalog" },
   { type: "CheckboxGroup", source: "catalog" },
   { type: "RadioGroup", source: "catalog" },
@@ -425,6 +431,7 @@ const PALETTE_ORDER: ReadonlyArray<{
   { type: "FileTrigger", source: "catalog" },
   // ADR-201 (2026-09-17): 대용량 파일 업로드 compound — DropZone/FileTrigger 뒤.
   { type: "FileUpload", source: "catalog" },
+  { type: "ImageCropper", source: "catalog" },
   { type: "Form", source: "catalog" },
   // ADR-320: the filter bar — before the lists it filters (「필터 바 추가」 puts it before its list).
   { type: "FilterBar", source: "catalog" },
@@ -448,6 +455,7 @@ const PALETTE_ORDER: ReadonlyArray<{
   { type: "TimeField", source: "catalog" },
   { type: "RangeCalendar", source: "catalog" },
   { type: "Dialog", source: "catalog" },
+  { type: "Command", source: "catalog" },
   // S2 체크리스트 §9.3: S2 AlertDialog — the Dialog for confirmations · errors.
   { type: "AlertDialog", source: "catalog" },
   // S2 체크리스트 §9.3: S2 CustomDialog · FullscreenDialog.

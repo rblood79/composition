@@ -211,6 +211,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     icon: "Menu",
   },
   {
+    type: "NavigationMenu",
+    category: "layout",
+    label: "navigation menu",
+    icon: "Menu",
+  },
+  {
     type: "SideNavPanel",
     category: "layout",
     label: "side nav panel",
@@ -239,6 +245,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     category: "layout",
     label: "accordion",
     icon: "ChevronDown",
+  },
+  {
+    type: "Carousel",
+    category: "layout",
+    label: "carousel",
+    icon: "Images",
   },
   {
     type: "Disclosure",
@@ -316,6 +328,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     icon: "Settings",
   },
   {
+    type: "Menubar",
+    category: "buttons",
+    label: "menubar",
+    icon: "Settings",
+  },
+  {
     type: "ButtonGroup",
     category: "buttons",
     label: "button group",
@@ -326,6 +344,18 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     category: "forms",
     label: "text field",
     icon: "RectangleEllipsis",
+  },
+  {
+    type: "PasswordInput",
+    category: "forms",
+    label: "password input",
+    icon: "Eye",
+  },
+  {
+    type: "OtpInput",
+    category: "forms",
+    label: "OTP input",
+    icon: "Hash",
   },
   {
     type: "TextArea",
@@ -392,6 +422,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     category: "forms",
     label: "color swatch picker",
     icon: "LayoutGrid",
+  },
+  {
+    type: "ColorPicker",
+    category: "forms",
+    label: "color picker",
+    icon: "Palette",
   },
   {
     type: "Checkbox",
@@ -476,6 +512,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     category: "forms",
     label: "file upload",
     icon: "CloudUpload",
+  },
+  {
+    type: "ImageCropper",
+    category: "forms",
+    label: "image cropper",
+    icon: "ImageIcon",
   },
   {
     type: "Form",
@@ -856,6 +898,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     category: "overlays",
     label: "dialog",
     icon: "AppWindowMac",
+  },
+  {
+    type: "Command",
+    category: "overlays",
+    label: "command",
+    icon: "Search",
   },
   // S2 체크리스트 §9.3 (2026-11-23): S2 AlertDialog.
   {

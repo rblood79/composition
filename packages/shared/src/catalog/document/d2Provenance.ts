@@ -83,6 +83,11 @@ export const CATALOG_D2_COMPOSITION_TYPES: ReadonlySet<string> = new Set([
   "CascaderItem",
   // (ADR-326 — the Cascader's level list box: no prop of its own.)
   "CascaderList",
+  // ADR-349: UI SDK interactions authored as Composition components.
+  "Carousel",
+  "CarouselSlide",
+  "ImageCropper",
+  "OtpInput",
 ]);
 
 /** Per-type keys — the S2 type lacks the axis; the source says where composition took it from. */
@@ -95,6 +100,7 @@ export const CATALOG_D2_PROVENANCE: Readonly<
   // (2026-11-11: Avatar · AvatarGroup · Badge · StatusLight take no `isDisabled` — S2 has none and
   // a display-only component has nothing to disable.)
   Avatar: { initials: "composition" },
+  ActionButtonGroup: { menubarLoop: "composition" },
   // (ADR-308: a standalone Card's own selection — S2 Card has none; in a CardView it is the view's.)
   Card: { isSelected: "composition" },
   // (S2 has a separate NotificationBadge for the dot — composition keeps it an axis of Badge.)
@@ -114,6 +120,7 @@ export const CATALOG_D2_PROVENANCE: Readonly<
   Calendar: { visibleDuration: "rac", weeksInMonth: "rac" },
   RangeCalendar: { visibleDuration: "rac", weeksInMonth: "rac" },
   ColorField: { isQuiet: "v3" },
+  ColorPicker: { sharesColor: "composition" },
   ColorSwatchPicker: { layout: "rac", isDisabled: "composition" },
   // ADR-315 Phase 2 — a sortable Column's first direction · its empty values' place.
   // ADR-315 Phase 3 — whether the Table's search reads the Column.
@@ -248,6 +255,8 @@ export const CATALOG_D2_PROVENANCE: Readonly<
   TimeField: { isQuiet: "v3" },
   // 라벨·설명·placeholder는 origin 자식의 template prop으로 전달한다.
   TokenField: {
+    mentionSuggestions: "composition",
+    tagSuggestions: "composition",
     label: "composition",
     description: "composition",
     placeholder: "composition",
@@ -264,6 +273,7 @@ export const CATALOG_D2_PROVENANCE: Readonly<
   // (2026-11-14, 사용자 「Toolbar 묶음 prop 5개」: S2 `Toolbar.tsx` is an unstyled RAC wrapper — the styled
   // toolbar is S2 ActionButtonGroup, whose group axes the catalog Toolbar takes as its extension.)
   Toolbar: {
+    menubarLoop: "composition",
     density: "composition",
     isQuiet: "composition",
     isJustified: "composition",

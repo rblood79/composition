@@ -232,6 +232,11 @@ const FAMILY_1_ENTRIES: ComponentCatalogEntry[] = [
     label: "file trigger",
     icon: "FileUp",
   }),
+  primitiveEntry("ImageCropper", "primitives", FAMILY_1_CUTOVER, {
+    category: "forms",
+    label: "image cropper",
+    icon: "ImageIcon",
+  }),
   // ADR-201 Phase 3 (2026-09-17): 대용량 파일 업로드 compound (DropZone + FileTrigger + 파일 행).
   //   forms — DropZone/FileTrigger 와 같은 사용자 탐색 경로. 전송 엔진은 첫 파일 선택 시 lazy.
   primitiveEntry("FileUpload", "primitives", FAMILY_1_CUTOVER, {
@@ -297,6 +302,23 @@ const FAMILY_1_ENTRIES: ComponentCatalogEntry[] = [
   }),
   // Accordion 그룹: Canvas와 생성 CSS는 COMPONENT_RULES_TABLE.Accordion을 소비하고,
   // DOM은 delegatedDom의 accordion 렌더러에서 RAC DisclosureGroup에 위임한다.
+  primitiveEntry("Carousel", "primitives", FAMILY_1_CUTOVER, {
+    category: "layout",
+    label: "carousel",
+    icon: "Images",
+  }),
+  primitiveEntry("CarouselTrack", "primitives", FAMILY_1_CUTOVER, {
+    category: "layout",
+    label: "carousel track",
+    icon: "Columns2",
+    placeable: false,
+  }),
+  primitiveEntry("CarouselSlide", "primitives", FAMILY_1_CUTOVER, {
+    category: "layout",
+    label: "carousel slide",
+    icon: "Image",
+    placeable: false,
+  }),
   primitiveEntry("Accordion", "primitives", FAMILY_1_CUTOVER, {
     category: "layout",
     label: "accordion",
@@ -609,6 +631,11 @@ const FAMILY_2_ENTRIES: ComponentCatalogEntry[] = [
     category: "forms",
     label: "text field",
     icon: "RectangleEllipsis",
+  }),
+  primitiveEntry("OtpInput", "fields", FAMILY_2_CUTOVER, {
+    category: "forms",
+    label: "OTP input",
+    icon: "Hash",
   }),
   // ADR-912 단계 5 선행-1: multi-line field RAC leaf (box+text generic, _hasChildren shell)
   primitiveEntry("TextArea", "fields", FAMILY_2_CUTOVER, {
@@ -1557,6 +1584,7 @@ const FAMILY_7_ENTRIES: ComponentCatalogEntry[] = [
     category: "color",
     label: "color picker",
     icon: "Palette",
+    placeable: false,
   }),
   // ADR-912 Color container cutover (2026-06-17): factory children(ColorSwatch[]) 를 rendererMap 이
   //   RAC ColorSwatchPickerItem 으로 합성. Skia 는 parent shell + child ColorSwatch 독립 렌더.
@@ -1631,6 +1659,26 @@ const FAMILY_8_ENTRIES: ComponentCatalogEntry[] = [
  * `componentRegistrationContract.test.ts` 불변식이 강제한다 (shared → builder import 불가).
  */
 const REUSABLE_ENTRIES: ComponentCatalogEntry[] = [
+  reusableEntry("Menubar", "primitives", "component-menubar", {
+    category: "buttons",
+    label: "menubar",
+    icon: "Settings",
+  }),
+  reusableEntry("Command", "overlays", "component-command", {
+    category: "overlays",
+    label: "command",
+    icon: "Search",
+  }),
+  reusableEntry("ColorPicker", "date-color", "component-colorpicker--shared", {
+    category: "forms",
+    label: "color picker",
+    icon: "Palette",
+  }),
+  reusableEntry("NavigationMenu", "primitives", "component-navigation-menu", {
+    category: "layout",
+    label: "navigation menu",
+    icon: "Menu",
+  }),
   reusableEntry("Toolbar", "primitives", "component-toolbar", {
     category: "buttons",
     label: "toolbar",
@@ -1699,6 +1747,11 @@ const REUSABLE_ENTRIES: ComponentCatalogEntry[] = [
     category: "buttons",
     label: "action menu",
     icon: "Ellipsis",
+  }),
+  reusableEntry("PasswordInput", "fields", "component-password-input", {
+    category: "forms",
+    label: "password input",
+    icon: "Eye",
   }),
   // S2 체크리스트 §9.3 (사용자 결정 2026-11-23 「노드 + 2 필드」): S2 AlertDialog — a Dialog with
   //   `role="alertdialog"`, its title · glyph · buttons from S2's props (`bindingMaps` · `presentWith`,
@@ -1770,6 +1823,7 @@ export const PALETTE_REUSABLE_ORIGIN_TYPES: readonly string[] = [
   "Nav",
   "Pagination",
   "Accordion",
+  "Carousel",
   // ADR-318: Resizable 분할창 — Panel · Handle · Panel (`resizableOrigins.ts`).
   "ResizablePanelGroup",
   "Disclosure",
@@ -1788,6 +1842,7 @@ export const PALETTE_REUSABLE_ORIGIN_TYPES: readonly string[] = [
   // forms
   "TokenField",
   "TextField",
+  "OtpInput",
   "TextArea",
   "NumberField",
   "SearchField",
@@ -1812,6 +1867,7 @@ export const PALETTE_REUSABLE_ORIGIN_TYPES: readonly string[] = [
   "DropZone",
   "FileTrigger",
   "FileUpload",
+  "ImageCropper",
   // collections
   "Table",
   "ListBox",

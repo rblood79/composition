@@ -3,6 +3,10 @@ import { catalogRangeValue } from "./rangeSliderValue";
 import { NumberFormatter } from "@internationalized/number";
 import { catalogNumberFormatOptions } from "../document/numberFormatValue";
 import { colorSliderText } from "./colorControlGradient";
+import {
+  catalogPickerControlProps,
+  catalogSharedColorOf,
+} from "./sharedPicker";
 import { RAC_VALUE_KEYS } from "../generated/racStateKeys";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import {
@@ -241,7 +245,13 @@ function racOwnText(
   const own = typeof owner.props.locale === "string" ? owner.props.locale : "";
   const lang = own || locale || globalThis.navigator?.language || "en-US";
   if (typeOf(owner) === "ColorSlider") {
-    const text = colorSliderText(owner.props, lang);
+    const color = catalogSharedColorOf(owner, get, typeOf);
+    const text = colorSliderText(
+      color
+        ? catalogPickerControlProps("ColorSlider", owner.props, color)
+        : owner.props,
+      lang,
+    );
     return { owner, text: partType === "Label" ? text.label : text.output };
   }
   const { min, max, value } = catalogSliderRange(owner);

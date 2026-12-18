@@ -9,6 +9,12 @@ import { EVENT_CALENDAR_DEFINITION, EVENT_CALENDAR_TEMPLATES } from "../eventCal
 import { TIMELINE_DEFINITIONS, TIMELINE_TEMPLATES } from "../timelineOrigins";
 import { CASCADER_DEFINITIONS, CASCADER_TEMPLATES } from "../cascaderOrigins";
 import { SIDE_NAV_PANEL_END_DEFINITIONS, SIDE_NAV_PANEL_END_TEMPLATES } from "../sideNavPanelEndOrigins";
+import { IMAGE_CROPPER_DEFINITION, IMAGE_CROPPER_TEMPLATES } from "../imageCropperOrigin";
+import { NAVIGATION_MENU_DEFINITION, NAVIGATION_MENU_TEMPLATES } from "../navigationMenuOrigins";
+import { CAROUSEL_DEFINITION, CAROUSEL_TEMPLATES } from "../carouselOrigins";
+import { OTP_INPUT_DEFINITION, OTP_INPUT_TEMPLATES } from "../otpInputOrigin";
+import { COMMAND_DEFINITION, COMMAND_TEMPLATES } from "../commandOrigins";
+import { MENUBAR_DEFINITION, MENUBAR_TEMPLATES } from "../menubarOrigins";
 import { APP_HEADER_DEFINITIONS, APP_HEADER_TEMPLATES } from "../appHeaderOrigins";
 // ADR-248 Phase 3 — typed reusable origin library (code-catalog source of truth).
 // Converted once from the Builder origin seed (catalogOrigins.ts + template ensurers) by
@@ -17,8 +23,15 @@ import { APP_HEADER_DEFINITIONS, APP_HEADER_TEMPLATES } from "../appHeaderOrigin
 // reads only this module — never canonical nodes. Canonical-only fields are listed in
 // docs/adr/design/248-phase3-reusable-origin-contract-gaps.json.
 import type { LibraryDefinition, LibraryTemplateNode } from "../types";
+import {
+  SHARED_COLOR_PICKER_DEFINITION,
+  SHARED_COLOR_PICKER_TEMPLATES,
+} from "../sharedColorPickerOrigin";
 
 export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
+  SHARED_COLOR_PICKER_DEFINITION,
+  CAROUSEL_DEFINITION,
+  OTP_INPUT_DEFINITION,
   ...SELECTION_COMPOSITE_DEFINITIONS,
   ...FILTER_BAR_DEFINITIONS,
   ...RESIZABLE_DEFINITIONS,
@@ -29,6 +42,10 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
   ...CASCADER_DEFINITIONS,
   ...SIDE_NAV_PANEL_END_DEFINITIONS,
   ...APP_HEADER_DEFINITIONS,
+  NAVIGATION_MENU_DEFINITION,
+  IMAGE_CROPPER_DEFINITION,
+  COMMAND_DEFINITION,
+  MENUBAR_DEFINITION,
 
 
 
@@ -798,6 +815,30 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
     "visual": {},
     "stateRules": {},
     "templateRootId": "lib:template:component-textfield"
+  },
+  {
+    "id": "lib:definition:origin-component-password-input",
+    "name": "PasswordInput",
+    "mode": "composite",
+    "accepts": {
+      "label": "string",
+      "placeholder": "string",
+      "type": "string",
+      "size": "string",
+      "errorMessage": "string",
+      "description": "string"
+    },
+    "defaults": {
+      "label": "Password",
+      "placeholder": "Enter password...",
+      "type": "password",
+      "size": "M",
+      "errorMessage": "",
+      "description": ""
+    },
+    "visual": {},
+    "stateRules": {},
+    "templateRootId": "lib:template:component-password-input"
   },
   {
     "id": "lib:definition:origin-component-textarea",
@@ -2149,6 +2190,8 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
       "description": "string",
       "errorMessage": "string",
       "value": "string",
+      "mentionSuggestions": "string[]",
+      "tagSuggestions": "string[]",
       "placeholder": "string"
     },
     "defaults": {
@@ -2322,6 +2365,9 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
 ];
 
 export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
+  ...CAROUSEL_TEMPLATES,
+  ...OTP_INPUT_TEMPLATES,
+  ...SHARED_COLOR_PICKER_TEMPLATES,
   ...SELECTION_COMPOSITE_TEMPLATES,
   ...FILTER_BAR_TEMPLATES,
   ...RESIZABLE_TEMPLATES,
@@ -2333,6 +2379,10 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
   ...CASCADER_TEMPLATES,
   ...SIDE_NAV_PANEL_END_TEMPLATES,
   ...APP_HEADER_TEMPLATES,
+  ...NAVIGATION_MENU_TEMPLATES,
+  ...IMAGE_CROPPER_TEMPLATES,
+  ...COMMAND_TEMPLATES,
+  ...MENUBAR_TEMPLATES,
 
 
 
@@ -5919,6 +5969,117 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "props": {
       "children": "{errorMessage}"
     },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input",
+    "definitionId": "lib:definition:type-TextField",
+    "children": [
+      "lib:template:component-password-input__1-row",
+      "lib:template:component-password-input__group",
+      "lib:template:component-password-input__description",
+      "lib:template:component-password-input__3"
+    ],
+    "props": {
+      "label": "Password",
+      "name": "",
+      "description": "",
+      "errorMessage": "",
+      "placeholder": "Enter password...",
+      "value": "",
+      "autoComplete": "current-password",
+      "type": "password",
+      "size": "M",
+      "labelPosition": "top",
+      "isRequired": false,
+      "isDisabled": false,
+      "isReadOnly": false,
+      "isInvalid": false
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__1-row",
+    "definitionId": "lib:definition:type-FieldLabel",
+    "children": [
+      "lib:template:component-password-input__1"
+    ],
+    "props": {},
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__1",
+    "definitionId": "lib:definition:origin-component-label",
+    "children": [
+      "lib:template:component-password-input__1__label-content",
+      "lib:template:component-password-input__1__necessity-space",
+      "lib:template:component-password-input__1__necessity-icon",
+      "lib:template:component-password-input__1__necessity-label"
+    ],
+    "props": {
+      "children": "{label}",
+      "size": "{size}"
+    },
+    "presentWhen": "nonEmptyText",
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__group",
+    "definitionId": "lib:definition:type-Group",
+    "children": [
+      "lib:template:component-password-input__2",
+      "lib:template:component-password-input__visibility"
+    ],
+    "props": {},
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__2",
+    "definitionId": "lib:definition:origin-component-input",
+    "children": [],
+    "props": {
+      "type": "{type}",
+      "placeholder": "{placeholder}"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__description",
+    "definitionId": "lib:definition:origin-component-description",
+    "children": [],
+    "props": {
+      "children": "{description}"
+    },
+    "presentWhen": "nonEmptyText",
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__3",
+    "definitionId": "lib:definition:origin-component-fielderror",
+    "children": [],
+    "props": {
+      "children": "{errorMessage}"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__visibility",
+    "definitionId": "lib:definition:type-Button",
+    "children": ["lib:template:component-password-input__visibility-icon"],
+    "props": {
+      "type": "button",
+      "variant": "secondary",
+      "fillStyle": "outline",
+      "size": "{size}",
+      "slot": "passwordVisibility"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__visibility-icon",
+    "definitionId": "lib:definition:type-Icon",
+    "children": [],
+    "props": { "iconName": "eye" },
     "visual": {}
   },
   {
@@ -12513,6 +12674,46 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
   },
   {
     "id": "lib:template:component-textfield__1__necessity-space",
+    "definitionId": "lib:definition:text",
+    "children": [],
+    "props": {
+      "children": " ",
+      "slot": "necessity-space"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__1__label-content",
+    "definitionId": "lib:definition:text",
+    "children": [],
+    "props": {
+      "children": "{fieldLabel}",
+      "slot": "label-content"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__1__necessity-icon",
+    "definitionId": "lib:definition:type-Icon",
+    "children": [],
+    "props": {
+      "iconName": "s2-asterisk",
+      "slot": "necessity-icon"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__1__necessity-label",
+    "definitionId": "lib:definition:text",
+    "children": [],
+    "props": {
+      "children": "{necessityLabel}",
+      "slot": "necessity-label"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-password-input__1__necessity-space",
     "definitionId": "lib:definition:text",
     "children": [],
     "props": {

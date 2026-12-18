@@ -4,6 +4,10 @@ import type {
   LibraryTemplateId,
 } from "../document/types";
 import { catalogPartSource } from "../document/originFork";
+import {
+  CAROUSEL_ROOT_TEMPLATE,
+  carouselControlOfTemplate,
+} from "../document/carouselOrigins";
 import { componentTypeSet } from "../../domain/componentTraits";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
 import { ownedChildren } from "../document/graph";
@@ -777,7 +781,17 @@ export function createMaterializer(
               { instances, templatePath: [] },
             ) &&
             item.address.templatePath.length > prefix.length &&
-            startsWith(item.address.templatePath, prefix)
+            startsWith(item.address.templatePath, prefix) &&
+            !(
+              catalogPartSource(draft.reader.library, prefix.at(-1) ?? "") ===
+                CAROUSEL_ROOT_TEMPLATE &&
+              carouselControlOfTemplate(
+                catalogPartSource(
+                  draft.reader.library,
+                  item.address.templatePath[prefix.length]!,
+                ),
+              )
+            )
           ),
       ),
     reanchorInteractions: (unplaced = "keep") =>
@@ -828,11 +842,22 @@ export function ensureChildList(
             ]
           : []) as [TemplateBindings?, CatalogTextLinks?]),
   );
-  const ids = fill
-    ? fill.childIds.map((childId) => materializer.node([...fill.path, childId]))
-    : readTemplate(draft, path[path.length - 1]).children.map((childId) =>
-        materializer.node([...path, childId]),
-      );
+  const sourceChildren =
+    fill?.childIds ?? readTemplate(draft, path[path.length - 1]).children;
+  const carouselParts =
+    !fill &&
+    catalogPartSource(draft.reader.library, path[path.length - 1]!) ===
+      CAROUSEL_ROOT_TEMPLATE;
+  const children = carouselParts
+    ? sourceChildren.filter(
+        (id) =>
+          !carouselControlOfTemplate(
+            catalogPartSource(draft.reader.library, id),
+          ),
+      )
+    : sourceChildren;
+  const childPath = fill?.path ?? path;
+  const ids = children.map((id) => materializer.node([...childPath, id]));
   draft.write({
     ...draft.node(parent.ownerId),
     descendantOverrides: materializer.remainingOverrides(
@@ -943,7 +968,15 @@ function librarySlotAddresses(
     const node = placeOf(id);
     if (!node) return;
     if (holdsList(id, node.children)) {
-      if (node.children.length && !holdsBinding(node.children))
+      // The Carousel's authored track is owned. Its generated page controls stay in the origin.
+      const ownedChildren =
+        catalogPartSource(library, id) === CAROUSEL_ROOT_TEMPLATE
+          ? node.children.filter(
+              (child) =>
+                !carouselControlOfTemplate(catalogPartSource(library, child)),
+            )
+          : node.children;
+      if (ownedChildren.length && !holdsBinding(ownedChildren))
         out.push({ steps: [], templatePath: path });
       return;
     }

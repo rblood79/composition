@@ -466,8 +466,151 @@ export const FULLSCREENDIALOG_PROPS_SCHEMA: PropsSchema = {
     {}) as PropsSchema),
 } as PropsSchema;
 
+const NAVIGATION_MENU_PROPS_SCHEMA: PropsSchema = {
+  ...getPrimitiveBinding("Nav")!.props.accepts,
+  orientation: {
+    kind: "enum",
+    label: "Orientation",
+    section: "behavior",
+    default: "horizontal",
+    options: [
+      option("horizontal", "Horizontal"),
+      option("vertical", "Vertical"),
+    ],
+  },
+  openOnHover: {
+    kind: "boolean",
+    label: "Open on hover",
+    section: "behavior",
+    default: true,
+  },
+  delay: {
+    kind: "number",
+    label: "Hover open delay",
+    section: "behavior",
+    default: 150,
+    min: 0,
+    step: 1,
+    unit: "ms",
+  },
+  closeDelay: {
+    kind: "number",
+    label: "Hover close delay",
+    section: "behavior",
+    default: 150,
+    min: 0,
+    step: 1,
+    unit: "ms",
+  },
+  closeOnSelect: {
+    kind: "boolean",
+    label: "Close on select",
+    section: "behavior",
+    default: true,
+  },
+  defaultValue: {
+    kind: "string",
+    label: "Initially open item ID",
+    section: "behavior",
+  },
+  panelPlacement: {
+    kind: "enum",
+    label: "Panel placement",
+    section: "overlay",
+    default: "auto",
+    options: [
+      option("auto", "Auto"),
+      option("below", "Below trigger"),
+      option("above", "Above trigger"),
+      option("beside", "Beside trigger"),
+      option("before", "Before trigger"),
+    ],
+  },
+  panelOffset: {
+    kind: "number",
+    label: "Panel offset",
+    section: "overlay",
+    default: 0,
+    min: 0,
+    step: 1,
+    unit: "px",
+  },
+  panelAlign: {
+    kind: "enum",
+    label: "Panel alignment",
+    section: "overlay",
+    default: "start",
+    options: [
+      option("start", "Start"),
+      option("center", "Center"),
+      option("end", "End"),
+    ],
+  },
+  panelAlignOffset: {
+    kind: "number",
+    label: "Panel alignment offset",
+    section: "overlay",
+    default: 0,
+    step: 1,
+    unit: "px",
+  },
+  collisionPadding: {
+    kind: "number",
+    label: "Viewport edge padding",
+    section: "overlay",
+    default: 8,
+    min: 0,
+    step: 1,
+    unit: "px",
+  },
+};
+
+const COMMAND_PROPS_SCHEMA: PropsSchema = {
+  ...getPrimitiveBinding("DialogTrigger")!.props.accepts,
+  commandFilter: {
+    kind: "enum",
+    label: "Command filter",
+    section: "behavior",
+    default: "contains",
+    options: [
+      option("contains", "Contains"),
+      option("startsWith", "Starts with"),
+      option("fuzzy", "Fuzzy match"),
+      option("none", "None"),
+    ],
+  },
+  commandDefaultQuery: {
+    kind: "string",
+    label: "Initial query",
+    section: "content",
+  },
+  commandAutoHighlight: {
+    kind: "boolean",
+    label: "Auto highlight",
+    default: true,
+    section: "behavior",
+  },
+  commandLoop: {
+    kind: "boolean",
+    label: "Loop",
+    default: true,
+    section: "behavior",
+  },
+  commandCloseOnAction: {
+    kind: "boolean",
+    label: "Close after action",
+    default: true,
+    section: "overlay",
+  },
+};
+
 /** Reusable id → its declared edit contract. */
 export const REUSABLE_PROPS_SCHEMAS: Readonly<Record<string, PropsSchema>> = {
+  "component-command": COMMAND_PROPS_SCHEMA,
+  "component-imagecropper": {
+    ...getPrimitiveBinding("FileUpload")!.props.accepts,
+    ...getPrimitiveBinding("ImageCropper")!.props.accepts,
+  },
   "component-button": BUTTON_PROPS_SCHEMA,
   "component-togglebutton": TOGGLEBUTTON_PROPS_SCHEMA,
   "component-actionbutton": ACTIONBUTTON_PROPS_SCHEMA,
@@ -494,6 +637,7 @@ export const REUSABLE_PROPS_SCHEMAS: Readonly<Record<string, PropsSchema>> = {
   "component-sheet": SHEET_PROPS_SCHEMA,
   "component-tooltip": TOOLTIP_PROPS_SCHEMA,
   "component-menu": MENU_PROPS_SCHEMA,
+  "component-navigation-menu": NAVIGATION_MENU_PROPS_SCHEMA,
   "component-actionmenu": ACTIONMENU_PROPS_SCHEMA,
   "component-dialog": DIALOG_PROPS_SCHEMA,
   "component-alertdialog": ALERTDIALOG_PROPS_SCHEMA,

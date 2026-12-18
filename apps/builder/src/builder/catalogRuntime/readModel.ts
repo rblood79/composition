@@ -247,6 +247,7 @@ export class CatalogReadModel {
       this.stats.rows += 1;
       const deps = new Set<string>();
       const seen = new Map<string, CatalogEntry | undefined>();
+      const presenceOwners = new Set<string>();
       const reader = recording(this.runtime.graph, deps, seen);
       const entryOf = (id: string) =>
         seen.has(id) ? seen.get(id) : this.runtime.graph.getEntry(id);
@@ -265,11 +266,13 @@ export class CatalogReadModel {
                   ]
                 : []
               : definitionPositions(reader, parent.definitionId)
-            : childPositions(reader, parent.position);
+            : childPositions(reader, parent.position, {
+                trackPresenceOwner: (id) => presenceOwners.add(id),
+              });
       // A listed owned node matters only through its row fields (not its props or children).
       const rowDeps = new Map<string, string>();
       for (const row of value)
-        if (row.target.kind === "node") {
+        if (row.target.kind === "node" && !presenceOwners.has(row.target.id)) {
           deps.delete(row.target.id);
           rowDeps.set(row.target.id, rowFields(entryOf(row.target.id)));
         }
@@ -281,7 +284,7 @@ export class CatalogReadModel {
             ? parent.position.sourceId
             : undefined;
       const parentDeps = new Map<string, ParentFields>();
-      if (parentId && deps.delete(parentId))
+      if (parentId && !presenceOwners.has(parentId) && deps.delete(parentId))
         parentDeps.set(parentId, parentFields(entryOf(parentId)));
       return { value, deps, rowDeps, parentDeps };
     };

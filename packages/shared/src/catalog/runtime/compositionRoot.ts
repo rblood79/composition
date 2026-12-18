@@ -1,3 +1,16 @@
+import {
+  CATALOG_ROW_SEPARATOR,
+  catalogRowRecordId,
+} from "../resolution/recordIdentity";
+import { catalogOtpInputLayout } from "./otpInputLayout";
+import type { CarouselPageMeasurement } from "./carouselIndicatorLayout";
+import {
+  catalogCarouselControlOf,
+  catalogCarouselLayout,
+  catalogCarouselLayoutParts,
+  catalogCarouselProgress,
+} from "./carouselLayout";
+import { catalogNavigationMenuLayout } from "./navigationMenuLayout";
 import { fieldReferenceOf } from "../../collections/fieldReference";
 import { catalogPartSource } from "../document/originFork";
 import { createDialogProjection } from "../resolution/dialogProjection";
@@ -986,10 +999,10 @@ function identity(node: ResolvedCatalogNode): string {
   const base = `${node.instancePath.join("/")}::${node.sourceId}`;
   return node.rowKey === undefined
     ? base
-    : `${base}${CATALOG_ROW_SEPARATOR}${encodeURIComponent(node.rowKey)}`;
+    : catalogRowRecordId(base, node.rowKey);
 }
 /** A data row record's identity: the row template position's, then this and the row key. */
-export const CATALOG_ROW_SEPARATOR = "#row:";
+export { CATALOG_ROW_SEPARATOR } from "../resolution/recordIdentity";
 /** The row template position's identity of a (data row) record identity. */
 export function catalogRowTemplateIdentity(recordId: string): string {
   const at = recordId.indexOf(CATALOG_ROW_SEPARATOR);
@@ -1358,6 +1371,8 @@ export interface CatalogRootOptions {
   /** ADR-315 — the Preview's state of a bound Table (runtime, never the document); absent = none. */
   tableState?: CatalogTableStateSource;
   onDialogProjectionReady?: (root: CatalogCompositionRoot) => void;
+  /** Layout-derived rows changed outside a document step. */
+  onProjectedRowsChanged?: (root: CatalogCompositionRoot) => void;
   /**
    * The Preview · Publish's row windows (`resolveCatalogNode`'s `rowWindow` — a virtual-scrolled
    * Table's records are the rows around the ones shown). Absent = every row.
@@ -2563,6 +2578,23 @@ export class CatalogCompositionRoot {
   /** Theme color mode (a switch builds a new root, like a breakpoint switch). */
   readonly colorMode: "light" | "dark";
   private readonly rows?: CatalogRowSource;
+  private readonly carouselMeasurements = new Map<
+    string,
+    CarouselPageMeasurement
+  >();
+  private readonly domCarouselMeasurements = new Set<string>();
+  private readonly carouselMeasurementsPending = new Set<string>();
+  private readonly carouselRowsOnly: CatalogRowSource = Object.assign(
+    () => undefined,
+    { carouselPages: (id: string) => this.carouselPageCount(id) },
+  );
+
+  private get resolveRows(): CatalogRowSource | undefined {
+    return (
+      this.rows ??
+      (this.carouselMeasurements.size ? this.carouselRowsOnly : undefined)
+    );
+  }
   private readonly tableState?: CatalogTableStateSource;
   private readonly rowWindow?: CatalogRowWindowSource;
   /**
@@ -2739,6 +2771,7 @@ export class CatalogCompositionRoot {
   private layoutTouched = false;
   /** ADR-307 (`CatalogRootOptions.stagedLoad`). */
   private readonly onDialogProjectionReady?: CatalogRootOptions["onDialogProjectionReady"];
+  private readonly onProjectedRowsChanged?: CatalogRootOptions["onProjectedRowsChanged"];
   private readonly expandedDialogBodies = new Set<string>();
   private readonly dialogRows?: CatalogRowSource;
   private suspension?: "ready" | "stale";
@@ -2874,6 +2907,7 @@ export class CatalogCompositionRoot {
         },
         {
           ...(rows.pages ? { pages: rows.pages } : {}),
+          carouselPages: (id: string) => this.carouselPageCount(id),
           // (ADR-315 Phase 4 — a column chooser reads its Table's columns.)
           ...(rows.tableColumns ? { tableColumns: rows.tableColumns } : {}),
           // (ADR-320 Phase 3 — a filter bar's chips read its scope's tree.)
@@ -2903,6 +2937,7 @@ export class CatalogCompositionRoot {
       );
     this.tableState = options.tableState;
     this.onDialogProjectionReady = options.onDialogProjectionReady;
+    this.onProjectedRowsChanged = options.onProjectedRowsChanged;
     this.rowWindow = options.rowWindow;
     this.rowSample = options.rowSample;
     this.keepHidden = options.keepHidden;
@@ -3463,6 +3498,75 @@ export class CatalogCompositionRoot {
   refreshNodes(ids: ReadonlySet<string>): unknown[] {
     return ids.size ? (this.refreshSources(ids) ?? []) : [];
   }
+  carouselPageCount(id: string): number | undefined {
+    return this.carouselMeasurements.get(id)?.count;
+  }
+  carouselPageAnchors(id: string): readonly number[] | undefined {
+    return this.carouselMeasurements.get(id)?.anchors;
+  }
+
+  /** Layout supplies the page rows; resolving them does not write the document. */
+  setCarouselPageCount(
+    id: string,
+    count: number,
+    source: "canvas" | "dom",
+    anchors?: readonly number[],
+  ): void {
+    if (source === "dom") this.domCarouselMeasurements.add(id);
+    else if (this.domCarouselMeasurements.has(id)) return;
+    if (!this.records.has(id)) return;
+    const before = this.carouselMeasurements.get(id);
+    if (
+      before?.count === count &&
+      (before.anchors === anchors ||
+        (before.anchors?.length === anchors?.length &&
+          anchors?.every(
+            (anchor, index) => anchor === before.anchors?.[index],
+          )))
+    )
+      return;
+    this.carouselMeasurements.set(id, {
+      count,
+      ...(anchors ? { anchors } : {}),
+    });
+    if (this.carouselMeasurementsPending.has(id)) return;
+    this.carouselMeasurementsPending.add(id);
+    // Canvas may report during a committed step, and DOM during its layout effect.
+    queueMicrotask(() => {
+      this.carouselMeasurementsPending.delete(id);
+      if (this.suspension) {
+        this.suspension = "stale";
+        return;
+      }
+      const owner = this.records.get(id);
+      if (!owner) {
+        this.carouselMeasurements.delete(id);
+        this.domCarouselMeasurements.delete(id);
+        return;
+      }
+      const countChanged = before?.count !== this.carouselPageCount(id);
+      let changed = false;
+      for (const key of owner.children) {
+        const part = this.records.get(key);
+        if (part?.bindingId !== "group" && part?.bindingId !== "progressbar")
+          continue;
+        const control = catalogCarouselControlOf(this, part);
+        if (
+          control !== "progress" &&
+          !(control === "indicators" && countChanged)
+        )
+          continue;
+        if (this.refreshSources(new Set(), "rows", part.id) !== undefined)
+          changed = true;
+      }
+      if (changed) this.onProjectedRowsChanged?.(this);
+    });
+  }
+
+  releaseCarouselDomMeasurement(id: string): void {
+    this.domCarouselMeasurements.delete(id);
+  }
+
   /** 실제 열 필터를 여닫을 때만 소비자의 부품 record를 추가하거나 회수한다. */
   setDialogBodyExpanded(id: string, open: boolean) {
     if (this.expandedDialogBodies.has(id) === open) return;
@@ -5293,7 +5397,7 @@ export class CatalogCompositionRoot {
       selection,
       this.breakpoint,
       this.colorMode,
-      this.rows,
+      this.resolveRows,
       this.tableState,
       this.rowSampleBasis(),
       this.rowWindowOf,
@@ -5344,9 +5448,16 @@ export class CatalogCompositionRoot {
       });
     }
     const pageId = this.rootPage.get(rootId);
+    let progressBars: CatalogConsumerNode[] | undefined;
     for (const [id, record] of output) {
       const templated = this.withState(record, get, pageId);
       if (templated !== record) output.set(id, templated);
+      if (templated.bindingId === "progressbar")
+        (progressBars ??= []).push(templated);
+    }
+    for (const record of progressBars ?? []) {
+      const progress = catalogCarouselProgress(this, record, get);
+      if (progress !== record) output.set(record.id, progress);
     }
     // ADR-256 Decision 12: value bindings read their owners' records (a part's final text decides
     // its `presentWhen` below).
@@ -5384,13 +5495,36 @@ export class CatalogCompositionRoot {
       );
       if (inheritedText) output.set(id, { ...record, inheritedText });
     }
+    const navigationLocaleOf = (node: CatalogConsumerNode) =>
+      this.textLocaleOf(node, get);
     for (const [id, record] of output) {
       const fillLayout = withCardPreviewLayout(
         catalogFillLayout(record, get, this.typeOf, this.authoredVisualOf) ??
           catalogSelectionIndicatorLayout(record),
         record,
       );
-      if (fillLayout) output.set(id, { ...record, fillLayout });
+      const navigationMenuLayout = catalogNavigationMenuLayout(
+        record,
+        get,
+        navigationLocaleOf,
+      );
+      const carouselLayout = catalogCarouselLayout(
+        this,
+        record,
+        get,
+        this.authoredVisualOf,
+      );
+      const otpLayout = catalogOtpInputLayout(record);
+      if (fillLayout || navigationMenuLayout || carouselLayout || otpLayout)
+        output.set(id, {
+          ...record,
+          fillLayout: {
+            ...fillLayout,
+            ...navigationMenuLayout,
+            ...carouselLayout,
+            ...otpLayout,
+          },
+        });
     }
     return output;
   }
@@ -7780,6 +7914,7 @@ export class CatalogCompositionRoot {
     if (changed)
       this.layout.computeLayout(this.viewport.width, this.viewport.height);
   }
+
   /**
    * One `rewrap` candidate at its rect (read with its segment). True when the wrap height changed
    * (the closing layout runs); a virtual grid lays out itself.
@@ -8712,6 +8847,10 @@ export class CatalogCompositionRoot {
         if (roots?.size === 0) this.sourceRoots.delete(sourceId);
       }
     }
+    if (old?.bindingId === "carousel") {
+      this.keep(this.carouselMeasurements, id);
+      this.carouselMeasurements.delete(id);
+    }
     this.records.delete(id);
     this.trackTagList(id, old, undefined);
     this.trackRowOwner(id, undefined);
@@ -9166,7 +9305,7 @@ export class CatalogCompositionRoot {
       },
       breakpoint,
       this.colorMode,
-      this.rows,
+      this.resolveRows,
       this.tableState,
       this.rowSampleBasis(),
       this.rowWindow,
@@ -9946,6 +10085,8 @@ export class CatalogCompositionRoot {
       planned.set(panel.id, next);
       roots.add(rootId);
     }
+    const navigationLocaleOf = (node: CatalogConsumerNode) =>
+      this.textLocaleOf(node, get);
     // Slider thumbs follow the Slider's value, field Labels the necessity inputs (their layout
     // reads them): re-plan them against the planned records.
     for (const update of [...updates])
@@ -9970,6 +10111,7 @@ export class CatalogCompositionRoot {
         ),
         ...catalogLabelSuffixDependents(update.record, get, this.typeOf),
         ...catalogBreadcrumbItems(update.record, get, this.typeOf),
+        ...catalogCarouselLayoutParts(this, update.record, get),
         // An icon slot child's presence decides its ListBox item's inset.
         ...(update.record.props.slot === "icon" && get(update.record.parentId)
           ? [get(update.record.parentId)!]
@@ -10083,6 +10225,18 @@ export class CatalogCompositionRoot {
             catalogSelectionIndicatorLayout({ ...current, derivedProps }),
           { ...current, derivedProps },
         );
+        const navigationMenuLayout = catalogNavigationMenuLayout(
+          current,
+          get,
+          navigationLocaleOf,
+        );
+        const carouselLayout = catalogCarouselLayout(
+          this,
+          current,
+          get,
+          this.authoredVisualOf,
+        );
+        const otpLayout = catalogOtpInputLayout({ ...current, derivedProps });
         const {
           derivedProps: _previous,
           inheritedText: _previousText,
@@ -10095,7 +10249,19 @@ export class CatalogCompositionRoot {
             ...rest,
             ...(derivedProps ? { derivedProps } : {}),
             ...(inheritedText ? { inheritedText } : {}),
-            ...(fillLayout ? { fillLayout } : {}),
+            ...(fillLayout ||
+            navigationMenuLayout ||
+            carouselLayout ||
+            otpLayout
+              ? {
+                  fillLayout: {
+                    ...fillLayout,
+                    ...navigationMenuLayout,
+                    ...carouselLayout,
+                    ...otpLayout,
+                  },
+                }
+              : {}),
           },
           rootId,
           get,
@@ -10440,7 +10606,12 @@ export class CatalogCompositionRoot {
   private writesPresentWith(op: { id: string; key: string }): boolean {
     const node = this.runtime.graph.getEntry(op.id);
     if (node?.kind !== "node") return false;
-    return this.presentWithKeysOf(node.definitionId).has(op.key);
+    return (
+      this.presentWithKeysOf(node.definitionId).has(op.key) ||
+      (op.key === "defaultPage" &&
+        definitionTypeName(this.runtime.graph, node.definitionId) ===
+          "Carousel")
+    );
   }
   /** The props whose value decides which of a composite's template positions stand. */
   private presentWithKeysOf(definitionId: string): ReadonlySet<string> {
@@ -10914,7 +11085,7 @@ export class CatalogCompositionRoot {
             this.stagedLoad ? { include: () => false } : undefined,
             this.breakpoint,
             this.colorMode,
-            this.rows,
+            this.resolveRows,
             this.tableState,
             this.rowSampleBasis(),
             this.rowWindow,

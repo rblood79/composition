@@ -2159,6 +2159,8 @@ export interface TranslationKeys {
     selectBoxGroup: string;
     // Forms
     textField: string;
+    passwordInput: string;
+    otpInput: string;
     numberField: string;
     searchField: string;
     checkbox: string;

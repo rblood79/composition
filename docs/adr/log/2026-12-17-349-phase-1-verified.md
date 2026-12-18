@@ -1,0 +1,1 @@
+**2026-12-17 ADR-349 Phase 1 검증.** 실제 Builder·Preview에서 Carousel, Navigation Menu, OTP Input, Password Input, Color Picker를 조작하고 독립 브라우저 평가를 수행했다. G0의 열린 Menubar 전환은 범위 결정 대기이며 Phase 2·3의 독립 작업을 진행한다. [ADR-349](../349-page-component-interactions.md) · [실행 기록](../design/349-page-component-interactions-breakdown.md#실행-기록)

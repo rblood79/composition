@@ -22,6 +22,12 @@ export const menuBinding: PrimitiveBinding = {
   },
   props: {
     accepts: {
+      catalogCloseDialogOnAction: {
+        kind: "boolean",
+        label: "Close dialog after action",
+        section: "state",
+        editorHidden: true,
+      },
       // S2 체크리스트 §9 패널 (2026-11-24) — RAC 로 (`s2RacProps.ts`).
       ...S2_PANEL_CLOSE_ON_SELECT_ACCEPTS,
       ...S2_PANEL_FOCUS_WRAP_ACCEPTS,

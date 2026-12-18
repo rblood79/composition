@@ -1,4 +1,7 @@
 import { TreeIssue } from "./treeIssue.components";
+import { PasswordTextField } from "./passwordVisibility.components";
+import { OtpTextField } from "./otpInput.components";
+import { catalogOtpCode } from "../document/otpInput";
 import { catalogLandmarkOf } from "./landmarks";
 import { eventCalendarParts } from "./eventCalendarSource";
 import { scheduleWeekDay } from "./schedulePeriod";
@@ -187,6 +190,15 @@ import { ColorField as AriaColorField } from "react-aria-components/ColorField";
 
 import { parseColor } from "react-aria-components/ColorPicker";
 import { catalogRacColor } from "./colorControlParts";
+import {
+  catalogPickerInitialColor,
+  catalogSharedColorOf,
+} from "./sharedPicker";
+import {
+  CatalogSharedColorField,
+  CatalogSharedColorSwatchPicker,
+  CatalogSharedPicker,
+} from "./sharedPicker.components";
 
 import { ColorSwatchPickerItem as AriaColorSwatchPickerItem } from "react-aria-components/ColorSwatchPicker";
 
@@ -229,6 +241,20 @@ import { GridListLoadMoreItem } from "react-aria-components/GridList";
 import { TreeLoadMoreItem } from "react-aria-components/Tree";
 
 import { Menu as AriaMenu, MenuLoadMoreItem } from "react-aria-components/Menu";
+import {
+  CatalogCommandMenu,
+  catalogCommandOwner,
+} from "./commandMenu.components";
+import { CatalogMenubar } from "./menubar.components";
+import {
+  CatalogNavigationDisclosure,
+  CatalogNavigationMenu,
+} from "./navigationMenu.components";
+import { catalogNavigationMenuInitialItem } from "./navigationMenuLayout";
+import {
+  IMAGE_CROPPER_ORIGIN_ID,
+  IMAGE_CROPPER_ORIGIN_PROPS,
+} from "../document/imageCropperOrigin";
 
 import { Meter as AriaMeter } from "react-aria-components/Meter";
 
@@ -418,6 +444,13 @@ import {
   tagGroupTags,
 } from "./delegatedDom.base";
 import { groupTypeOf, domGet } from "./delegatedDom.base";
+import { CatalogImageCropper } from "./imageCropper.components";
+import {
+  CatalogCarousel,
+  CatalogCarouselProgress,
+} from "./carousel.components";
+import { catalogCarouselControlOf, carouselOptions } from "./carouselLayout";
+import { CAROUSEL_ROOT_TEMPLATE } from "../document/carouselOrigins";
 import { isScheduleEditor } from "./scheduleDialogSurface";
 import { CATALOG_TREE_ISSUE_PROP } from "./tableTreeCell";
 export {
@@ -1548,6 +1581,7 @@ export { CATALOG_LABEL_NODE_FIELDS };
  */
 export const CATALOG_INPUT_NODE_FIELDS: ReadonlySet<string> = new Set([
   "textfield",
+  "otpinput",
   "textarea",
   "colorfield",
   "numberfield",
@@ -1974,6 +2008,14 @@ function calendarPickerSelect(
   };
 }
 
+function sharedPickerColor(input: DelegatedDomInput): string | undefined {
+  return catalogSharedColorOf(
+    input.node,
+    (id) => input.root.domInputs.get(id),
+    (node) => catalogTypeName(input.root, node),
+  );
+}
+
 function nodeTreeField(
   component: ElementType,
   type: string,
@@ -2001,9 +2043,11 @@ function nodeTreeField(
         ...base
       } = fieldBase(input);
       const ownProps = own(props, input);
-      const field = input.fieldOf?.(input.node);
+      const sharedColor = type === "ColorField" && sharedPickerColor(input);
+      if (sharedColor) delete ownProps.defaultValue;
+      const field = sharedColor ? undefined : input.fieldOf?.(input.node);
       const element = createElement(
-        component,
+        sharedColor ? CatalogSharedColorField : component,
         {
           ...base,
           className: `react-aria-${type}`,
@@ -2053,6 +2097,25 @@ function nodeTreeField(
     },
   };
 }
+
+const textFieldInputProps = (props: CatalogConsumerNode["props"]) => ({
+  ...inputHints(props),
+  defaultValue: str(props.value),
+  maxLength: num(props.maxLength),
+  minLength: num(props.minLength),
+  pattern: opt(props.pattern),
+});
+
+const plainTextField = nodeTreeField(
+  AriaTextField,
+  "TextField",
+  textFieldInputProps,
+);
+const passwordTextField = nodeTreeField(
+  PasswordTextField,
+  "TextField",
+  textFieldInputProps,
+);
 
 /** A TimeField node's picker and place in a DatePicker's · DateRangePicker's Popover Dialog. */
 function pickerTimeFieldOf(input: DelegatedDomInput) {
@@ -2268,6 +2331,48 @@ function CatalogStepListPress(props: {
 }
 
 const DELEGATED: Record<string, DelegatedDomBinding> = {
+  carousel: {
+    render: (input) => {
+      const host = marker(input);
+      const parts = children(input);
+      const library = input.root.runtime.graph.library;
+      const hasTemplate = input.node.collapsedSourceIds?.some(
+        (id) => catalogPartSource(library, id) === CAROUSEL_ROOT_TEMPLATE,
+      );
+      return createElement(CatalogCarousel, {
+        ...host,
+        slot: host.slot ?? undefined,
+        ...chrome(input, "Carousel"),
+        "aria-label": input.node.ariaLabel,
+        options: carouselOptions(input.node.props),
+        root: input.root,
+        ownerId: input.node.id,
+        style: input.style,
+        authoredControls: {
+          autoplay:
+            hasTemplate ||
+            parts.some((child) => child.props.slot === "carousel-autoplay"),
+          indicators:
+            hasTemplate ||
+            parts.some(
+              (child) =>
+                catalogCarouselControlOf(input.root, child) === "indicators",
+            ),
+        },
+        parts: parts.map((child) => ({
+          id: child.id,
+          isTrack: catalogTypeName(input.root, child) === "CarouselTrack",
+          element: input.renderChild(child.id),
+        })),
+      });
+    },
+  },
+  carouseltrack: {
+    render: container("div", (input) => chrome(input, "CarouselTrack")),
+  },
+  carouselslide: {
+    render: container("div", (input) => chrome(input, "CarouselSlide")),
+  },
   tokenfield: {
     render: (input) =>
       createElement(CatalogTokenField, {
@@ -2283,6 +2388,10 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         }))(inheritedForm(input)),
         style: input.style,
         value: str(input.node.props.value),
+        mentionSuggestions: input.node.props.mentionSuggestions as
+          readonly string[] | undefined,
+        tagSuggestions: input.node.props.tagSuggestions as
+          readonly string[] | undefined,
         isDisabled: bool(input.node.props.isDisabled),
         isReadOnly: bool(input.node.props.isReadOnly),
         // (Phase 4 — the D1 exception's inputs: `CatalogTokenField`)
@@ -2833,6 +2942,10 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     ownsChild: (child, _parent, root) => !isEmptyStateChild(child, root),
     render: (input) => {
       const props = input.node.props;
+      const command =
+        props.catalogCloseDialogOnAction === true
+          ? catalogCommandOwner(input.root, input.node)
+          : undefined;
       const popover = input.root.domInputs.get(input.node.parentId);
       const trigger = popover && input.root.domInputs.get(popover.parentId);
       const triggered =
@@ -2847,7 +2960,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         !!owner && catalogTypeName(input.root, owner) === "Autocomplete";
       const selected = runtimeState(input, "selectedKeys") as string[];
       return createElement(
-        AriaMenu as ElementType,
+        (props.catalogCloseDialogOnAction === true
+          ? CatalogCommandMenu
+          : AriaMenu) as ElementType,
         {
           ...hiddenRacProps(input),
           key: input.setRuntimeProps
@@ -2865,6 +2980,10 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
               ? {}
               : { "aria-label": "Menu" }),
           ...catalogEmptyState(input),
+          ...(command && {
+            closeOnAction: command.props.commandCloseOnAction !== false,
+            shouldFocusWrap: command.props.commandLoop !== false,
+          }),
           // (S2 `disabledKeys` · `disallowEmptySelection`, 2026-11-18.)
           ...disabledKeysProp(props),
           ...(props.disallowEmptySelection === true
@@ -3105,6 +3224,55 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       );
     },
   },
+  imagecropper: {
+    render: (input) => {
+      const host = marker(input);
+      const graph = input.root.runtime.graph;
+      const owner = input.root.domInputs.get(input.node.parentId);
+      const ownerSource = owner && graph.getEntry(owner.sourceId);
+      const childSource = graph.getEntry(input.node.sourceId);
+      const cropOptions = { ...input.node.props };
+      if (
+        ownerSource?.kind === "node" &&
+        ownerSource.definitionId === IMAGE_CROPPER_ORIGIN_ID
+      ) {
+        // A placed palette origin owns a materialized Cropper, including in
+        // documents saved before the origin exposed these authoring fields.
+        for (const key of Object.keys(IMAGE_CROPPER_ORIGIN_PROPS)) {
+          if (
+            childSource?.kind === "node" &&
+            childSource.props[key]?.kind === "set"
+          )
+            continue;
+          const written = ownerSource.props[key];
+          const value =
+            owner?.props[key] ??
+            (written?.kind === "set" ? written.value : undefined);
+          const type =
+            IMAGE_CROPPER_ORIGIN_PROPS[
+              key as keyof typeof IMAGE_CROPPER_ORIGIN_PROPS
+            ];
+          if (
+            (typeof value === "string" && type === "string") ||
+            (typeof value === "number" && type === "number")
+          ) {
+            cropOptions[key] = value;
+          }
+        }
+      }
+      return createElement(
+        CatalogImageCropper,
+        {
+          ...host,
+          slot: host.slot ?? undefined,
+          ...chrome(input, "ImageCropper"),
+          style: input.style,
+          cropOptions,
+        },
+        ...renderAll(input),
+      );
+    },
+  },
   fileupload: {
     render: (input) => {
       const props = input.node.props;
@@ -3134,12 +3302,26 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       });
     },
   },
-  textfield: nodeTreeField(AriaTextField, "TextField", (props) => ({
+  textfield: {
+    ...plainTextField,
+    render: (input) =>
+      (input.node.props.type === "password"
+        ? passwordTextField
+        : plainTextField
+      ).render(input),
+  },
+  otpinput: nodeTreeField(OtpTextField, "OtpInput", (props, input) => ({
     ...inputHints(props),
-    defaultValue: str(props.value),
+    defaultValue: catalogOtpCode(props.value, props),
+    initialCode: catalogOtpCode(
+      input?.root.domInputs.get(input.node.id)?.props.value,
+      props,
+    ),
     maxLength: num(props.maxLength),
-    minLength: num(props.minLength),
     pattern: opt(props.pattern),
+    customPattern: opt(props.customPattern),
+    textAlign: opt(props.textAlign),
+    form: opt(props.form),
   })),
   textarea: nodeTreeField(AriaTextField, "TextField", (props) => ({
     ...inputHints(props),
@@ -3515,31 +3697,38 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     render: (input) => {
       const props = input.node.props;
       const staticColor = catalogEffectiveStaticColor(input.node);
-      return withI18n(
-        createElement(AriaProgressBar as ElementType, {
-          ...marker(input),
-          style: input.style,
-          className: "react-aria-ProgressBar",
-          "data-variant": str(props.variant) || "default",
-          "data-size": str(props.size) || "M",
-          "data-label-position": str(props.labelPosition) || "top",
-          "data-indeterminate": bool(props.isIndeterminate)
-            ? "true"
+      const carouselProgress =
+        catalogCarouselControlOf(input.root, input.node) === "progress";
+      const element = createElement(AriaProgressBar as ElementType, {
+        ...marker(input),
+        style: input.style,
+        className: "react-aria-ProgressBar",
+        "data-variant": str(props.variant) || "default",
+        "data-size": str(props.size) || "M",
+        "data-label-position": str(props.labelPosition) || "top",
+        "data-indeterminate": bool(props.isIndeterminate) ? "true" : undefined,
+        "data-static-color":
+          staticColor === "white" || staticColor === "black"
+            ? staticColor
             : undefined,
-          "data-static-color":
-            staticColor === "white" || staticColor === "black"
-              ? staticColor
-              : undefined,
-          value: num(props.value) ?? 0,
-          minValue: num(props.minValue) ?? 0,
-          maxValue: num(props.maxValue) ?? 100,
-          isIndeterminate: bool(props.isIndeterminate),
-          valueLabel: opt(props.valueLabel),
-          formatOptions: catalogNumberFormatOptions(props.formatOptions),
-          // (No visible label: RAC needs a name — the type's own.)
-          "aria-label": str(props.label).trim() ? undefined : "Progress",
-          children: catalogStateChildren(input.node.id, () => renderAll(input)),
-        }),
+        value: num(props.value) ?? 0,
+        minValue: num(props.minValue) ?? 0,
+        maxValue: num(props.maxValue) ?? 100,
+        isIndeterminate: bool(props.isIndeterminate),
+        valueLabel: opt(props.valueLabel),
+        formatOptions: catalogNumberFormatOptions(props.formatOptions),
+        // (No visible label: RAC needs a name — the type's own.)
+        "aria-label":
+          props["aria-label"] ??
+          (carouselProgress || str(props.label).trim()
+            ? undefined
+            : "Progress"),
+        children: catalogStateChildren(input.node.id, () => renderAll(input)),
+      });
+      return withI18n(
+        carouselProgress
+          ? createElement(CatalogCarouselProgress, { element })
+          : element,
         props.locale,
       );
     },
@@ -4070,7 +4259,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   toolbar: {
     render: (input) =>
       createElement(
-        ActionButtonGroup,
+        input.node.props.catalogMenubar === true
+          ? CatalogMenubar
+          : ActionButtonGroup,
         {
           ...marker(input),
           // (RAC Toolbar's name — a Gantt's toolbar is 「Gantt navigation」, resolver.)
@@ -4088,6 +4279,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
           staticColor: catalogEffectiveStaticColor(input.node),
           isDisabled: input.node.props.isDisabled,
           style: input.style,
+          ...(input.node.props.catalogMenubar === true && {
+            loop: input.node.props.menubarLoop !== false,
+          }),
         } as Parameters<typeof ActionButtonGroup>[0],
         ...renderAll(input),
       ),
@@ -5044,28 +5238,77 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     },
   },
   nav: {
+    watchesChildren: (node) =>
+      node.props.catalogNavigationMenu === true ? node.children : [],
     render: (input) => {
       const { key, ...markerProps } = marker(input);
-      const dataProps = chromeData(input, "Nav");
+      const props = input.node.props;
+      const navProps = {
+        key,
+        ...markerProps,
+        ...chromeData(input, "Nav"),
+        "aria-label": props["aria-label"]
+          ? str(props["aria-label"])
+          : undefined,
+        selectedRoute:
+          typeof props.selectedRoute === "string" ? props.selectedRoute : null,
+        style: input.style,
+      };
+      if (props.catalogNavigationMenu !== true) {
+        return createElement(Nav, navProps, ...renderAll(input));
+      }
+      const initialItem = catalogNavigationMenuInitialItem(
+        input.node,
+        (id) => input.root.domInputs.get(id),
+        (record) => catalogTypeName(input.root, record),
+      );
       return createElement(
-        Nav,
+        CatalogNavigationMenu,
         {
-          key,
-          ...markerProps,
-          ...dataProps,
-          // The `<nav>` name is the `aria-label` it accepts (no `label` — HTML · RSP have none) —
-          // unset, the Nav's localized default (`useNav`); the Attributes axis (metadata `ariaLabel`)
-          // still overrides it (`domBinding.tsx` `withHtmlId`).
-          "aria-label": input.node.props["aria-label"]
-            ? str(input.node.props["aria-label"])
+          ...navProps,
+          initialItem: initialItem ?? null,
+          itemIds: children(input)
+            .filter(
+              (item) =>
+                catalogTypeName(input.root, item) === "Disclosure" &&
+                item.props.isDisabled !== true,
+            )
+            .map((item) => item.id),
+          orientation:
+            props.orientation === "vertical" ? "vertical" : "horizontal",
+          openOnHover: props.openOnHover !== false,
+          closeOnSelect: props.closeOnSelect !== false,
+          delay:
+            typeof props.delay === "number" ? Math.max(0, props.delay) : 150,
+          closeDelay:
+            typeof props.closeDelay === "number"
+              ? Math.max(0, props.closeDelay)
+              : 150,
+          panelAlign:
+            props.panelAlign === "start" ||
+            props.panelAlign === "center" ||
+            props.panelAlign === "end"
+              ? props.panelAlign
+              : undefined,
+          panelAlignOffset:
+            typeof props.panelAlignOffset === "number"
+              ? props.panelAlignOffset
+              : undefined,
+          collisionPadding:
+            typeof props.collisionPadding === "number"
+              ? props.collisionPadding
+              : undefined,
+          onItemChange: input.setRuntimeProps
+            ? (previous: string | null, next: string | null) => {
+                if (
+                  previous &&
+                  input.runtimeProps?.(previous)?.isExpanded !== false
+                )
+                  input.setRuntimeProps!(previous, { isExpanded: false });
+                if (next && input.runtimeProps?.(next)?.isExpanded !== true)
+                  input.setRuntimeProps!(next, { isExpanded: true });
+              }
             : undefined,
-          // (2026-11-14: the Nav's route for its Links — unset = the shown route, as a SideNav.)
-          selectedRoute:
-            typeof input.node.props.selectedRoute === "string"
-              ? input.node.props.selectedRoute
-              : null,
-          // (The row layout is the Nav rule's `containerStyles` — the generated sheet, as the Canvas reads it.)
-          style: input.style,
         },
         ...renderAll(input),
       );
@@ -5113,6 +5356,43 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   disclosure: {
     render: (input) => {
       const props = input.node.props;
+      const parent = input.node.parentId
+        ? input.root.domInputs.get(input.node.parentId)
+        : undefined;
+      if (
+        parent?.props.catalogNavigationMenu === true &&
+        catalogTypeName(input.root, parent) === "Nav"
+      ) {
+        const requested = input.runtimeProps?.(input.node.id)?.isExpanded;
+        return createElement(CatalogNavigationDisclosure, {
+          key: input.node.id,
+          item: input.node.id,
+          requestedExpanded:
+            typeof requested === "boolean" ? requested : undefined,
+          render: (expanded, onExpandedChange) =>
+            catalogStateFrame(
+              input.node.id,
+              input.node.id,
+              { isExpanded: expanded, isDisabled: bool(props.isDisabled) },
+              createElement(
+                RacDisclosure as ElementType,
+                {
+                  ...marker(input),
+                  id: input.node.id,
+                  "data-catalog-navigation-item": input.node.id,
+                  style: input.style,
+                  "data-size": str(props.size || "M"),
+                  "data-density": opt(props.density),
+                  "data-quiet": bool(props.isQuiet) || undefined,
+                  isDisabled: bool(props.isDisabled),
+                  isExpanded: expanded,
+                  onExpandedChange,
+                },
+                ...renderAll(input, children(input)),
+              ),
+            ),
+        });
+      }
       // (RAC's group context reaches it through any element — Phase 8 판독 H1.)
       const inGroup = !!catalogAccordionOf(
         input.node,
@@ -5233,7 +5513,11 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
           "data-variant": opt(input.node.props.variant),
           style: input.style,
         },
-        ...renderAll(input),
+        createElement(
+          CatalogSharedPicker,
+          { color: catalogPickerInitialColor(input.node.props) },
+          ...renderAll(input),
+        ),
       ),
   },
   // ADR-256 Phase 5b: a ColorSwatchPicker is RAC `ColorSwatchPicker` — its items in order (each
@@ -5241,29 +5525,34 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   colorswatchpicker: {
     render: (input) => {
       const props = input.node.props;
+      const sharedColor = sharedPickerColor(input);
       return createElement(
-        ColorSwatchPicker as ElementType,
+        sharedColor
+          ? CatalogSharedColorSwatchPicker
+          : (ColorSwatchPicker as ElementType),
         {
           ...marker(input),
           // (S2 `density` — the sheet's `[data-density]` gap; §9.1, 2026-11-24.)
           "data-density": str(props.density) || undefined,
           style: input.style,
           // (ADR-280 — a running Preview controls it from the record's runtime `value`.)
-          ...(input.setRuntimeProps
-            ? controlled(
-                input,
-                VALUE,
-                catalogRacColor(props.value ?? props.defaultValue) ?? null,
-                (next) =>
-                  next &&
-                  typeof (next as { toString?: unknown }).toString ===
-                    "function"
-                    ? (next as { toString(format: string): string }).toString(
-                        "hex",
-                      )
-                    : null,
-              )
-            : { defaultValue: catalogRacColor(props.defaultValue) }),
+          ...(sharedColor
+            ? {}
+            : input.setRuntimeProps
+              ? controlled(
+                  input,
+                  VALUE,
+                  catalogRacColor(props.value ?? props.defaultValue) ?? null,
+                  (next) =>
+                    next &&
+                    typeof (next as { toString?: unknown }).toString ===
+                      "function"
+                      ? (next as { toString(format: string): string }).toString(
+                          "hex",
+                        )
+                      : null,
+                )
+              : { defaultValue: catalogRacColor(props.defaultValue) }),
           ...(props.layout === "grid" || props.layout === "stack"
             ? { layout: props.layout }
             : {}),

@@ -28,6 +28,7 @@ import {
   componentContractMap,
   componentTypeSet,
   containerTypeSet,
+  getComponentTraits,
 } from "../../domain/componentTraits";
 import {
   REUSABLE_ORIGIN_DEFINITIONS,
@@ -213,7 +214,10 @@ function derivePartsHosts(): Readonly<Record<string, readonly string[]>> {
   const items = new Set([
     ...componentTypeSet("staticCollectionItem"),
     ...componentTypeSet("selectionItem"),
-    ...Object.values(RAC_COLLECTION_CHILD_TYPES).flat(),
+    ...Object.entries(RAC_COLLECTION_CHILD_TYPES).flatMap(
+      ([parent, children]) =>
+        STRICT_COLLECTION_PARENT_TYPES.has(parent) ? children : [],
+    ),
   ]);
   const opensSlot = (id: string): boolean => {
     const node = templates.get(id);
@@ -585,8 +589,13 @@ export function resolveNestingViolation(
   // 층 2 — RAC 합성 (b): 합성 부품은 소유자 안에서만 뜻이 있다.
   const owners = RAC_SUBPART_OWNER_TYPES[childType];
   if (owners) {
-    const hasOwner = ancestors.some((t) => owners.includes(t));
-    const hasOpaqueAncestor = ancestors.some((t) => isOpaque(t));
+    const ownerCandidates = getComponentTraits(childType)?.directOwner
+      ? parentType === null
+        ? []
+        : [parentType]
+      : ancestors;
+    const hasOwner = ownerCandidates.some((type) => owners.includes(type));
+    const hasOpaqueAncestor = ownerCandidates.some((type) => isOpaque(type));
     if (!hasOwner && !hasOpaqueAncestor) {
       return {
         layer: "rac-composition",

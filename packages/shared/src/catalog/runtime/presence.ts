@@ -1,4 +1,5 @@
 import { today } from "@internationalized/date";
+import { carouselControlOfTemplate } from "../document/carouselOrigins";
 import {
   CARD_DENSITY_SPACING,
   CARD_M_IMAGE_MARGINS,
@@ -138,6 +139,8 @@ import {
   catalogColorControlDerivedProps,
   catalogColorControlParts,
 } from "./colorControlParts";
+import { catalogSharedColorOf } from "./sharedPicker";
+import { catalogOtpCode, catalogOtpConfig } from "../document/otpInput";
 import {
   catalogNotificationBadgeText,
   cssVarToTokenRef,
@@ -184,6 +187,10 @@ import {
 import { CATALOG_REFERENCE_CELL_PROP } from "./tableTreeCell";
 import { catalogCellStripe } from "./tableStripes";
 import { isDisclosureExpandedByIntent } from "../../utils/accordionExpansion";
+import {
+  catalogNavigationMenuItemExpanded,
+  catalogNavigationMenuParts,
+} from "./navigationMenuLayout";
 import { resolveStaticItemKey } from "../slotRoles";
 import {
   COLLECTION_ITEM_OWNERS,
@@ -421,6 +428,12 @@ export function catalogDisclosureExpanded(
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
 ): boolean {
+  const menuExpanded = catalogNavigationMenuItemExpanded(
+    disclosure,
+    get,
+    typeOf,
+  );
+  if (menuExpanded !== undefined) return menuExpanded;
   // ADR-308: inside an Accordion the group's expanded keys decide (`catalogGroupExpansion` — one
   // key while it expands one); a standalone Disclosure keeps its own `isExpanded`.
   const group = catalogAccordionOf(disclosure, get, typeOf);
@@ -571,6 +584,7 @@ export function catalogStaticPartFrame(
  */
 const NODE_TREE_FIELDS: ReadonlySet<string> = new Set([
   "TextField",
+  "OtpInput",
   "TextArea",
   "NumberField",
   "SearchField",
@@ -1571,6 +1585,15 @@ const REPEAT_TEMPLATE_BINDINGS: ReadonlySet<string> = new Set([
   "calendarheadercell",
   "datesegment",
 ]);
+function isCarouselControl(node: CatalogConsumerNode): boolean {
+  return (
+    carouselControlOfTemplate(node.sourceId) !== undefined ||
+    (node.bindingId === "button" && node.props.slot === "carousel-autoplay") ||
+    (node.bindingId === "group" && node.slot?.name === "Page Indicators") ||
+    (node.bindingId === "progressbar" && node.slot?.name === "Progress")
+  );
+}
+
 /** Whether the node itself is not shown in the resting state (its subtree follows it). */
 export function catalogHiddenAtRest(
   node: CatalogConsumerNode,
@@ -1578,6 +1601,14 @@ export function catalogHiddenAtRest(
   typeOf: CatalogTypeOf,
   originBodyOpen?: CatalogOriginBodyOpen,
 ): boolean {
+  if (isCarouselControl(node)) {
+    const carousel = get(node.parentId);
+    if (
+      carousel?.bindingId === "carousel" &&
+      carousel.props.isDisabled === true
+    )
+      return true;
+  }
   if (typeOf(node) === "EventCalendarEvent") return true;
   if (
     node.props.slot === "create" &&
@@ -1779,6 +1810,7 @@ export function catalogFieldOfInput(
 
 const TEXT_INPUT_FIELDS = new Set([
   "TextField",
+  "OtpInput",
   "TextArea",
   "SearchField",
   "NumberField",
@@ -1908,6 +1940,8 @@ export function catalogPresenceDependents(
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
 ): CatalogConsumerNode[] {
+  if (scope.bindingId === "carousel")
+    return childrenOf(scope, get).filter(isCarouselControl);
   if (typeOf(scope) === "SideNavPanel" || typeOf(scope) === "SideNav")
     return catalogSideNavDependents(scope, get, typeOf);
   if (typeOf(scope) === "EventCalendar")
@@ -4742,6 +4776,12 @@ function ownDerivedPropsBase(
   const valueField = catalogFieldOfInput(node, get, typeOf);
   if (valueField) {
     const fieldType = typeOf(valueField);
+    if (fieldType === "OtpInput")
+      return {
+        _otpCode: catalogOtpCode(valueField.props.value, valueField.props),
+        _otpLength: catalogOtpConfig(valueField.props).length,
+        _otpDisabled: valueField.props.isDisabled === true,
+      };
     let text = String(
       valueField.props.value ?? valueField.props.defaultValue ?? "",
     );
@@ -4749,11 +4789,14 @@ function ownDerivedPropsBase(
     if (catalogCascaderSearchField(valueField, get, typeOf)) text = "";
     if (fieldType === "NumberField")
       text = catalogNumberFieldText(valueField, locale);
-    if (fieldType === "ColorField" && text) {
-      try {
-        text = parseColor(text).toString("hex");
-      } catch {
-        text = "";
+    if (fieldType === "ColorField") {
+      text = catalogSharedColorOf(valueField, get, typeOf) ?? text;
+      if (text) {
+        try {
+          text = parseColor(text).toString("hex");
+        } catch {
+          text = "";
+        }
       }
     }
     if (fieldType === "ComboBox") {
@@ -5632,6 +5675,19 @@ function derivedDependents(
         .filter((part) => typeOf(part) === "TimeField")
         .flatMap((field) => dateInputsOf(field, get, typeOf)),
     ];
+  if (type === "Nav" || type === "Disclosure") {
+    const panels = catalogNavigationMenuParts(owner, get, typeOf);
+    if (panels.length)
+      return [
+        ...panels,
+        ...panels.flatMap((panel) => {
+          const disclosure = get(panel.parentId);
+          return disclosure
+            ? catalogDisclosureTriggerIcons(disclosure, get, typeOf)
+            : [];
+        }),
+      ];
+  }
   // A Disclosure's header turns its chevron with the expansion — inside an Accordion every
   // sibling's (the group's expanded keys).
   if (type === "Disclosure" || type === "Accordion") {
@@ -6644,6 +6700,8 @@ export function catalogStateDependents(
       )
     : [];
   const bodies = OVERLAY_BODY_TYPES.has(typeOf(node)) ? [node] : [...out];
+  if (typeOf(node) === "Nav" || typeOf(node) === "Disclosure")
+    out.push(...catalogNavigationMenuParts(node, get, typeOf));
   for (const body of bodies)
     out.push(
       ...childrenOf(body, get).filter(

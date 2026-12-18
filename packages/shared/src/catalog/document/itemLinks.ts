@@ -135,6 +135,12 @@ export const RULE_TYPE_PROP_CONTRACTS: Readonly<
   Record<string, Readonly<Record<string, PropContract>>>
 > = {
   MenuItem: {
+    commandKeywords: {
+      kind: "string-array",
+      label: "Search keywords",
+      section: "content",
+      editorHidden: true,
+    },
     // ADR-295 Phase 3c-3c ③: the Menu's size (S2 Menu context — `CATALOG_SIZE_PROPAGATION.Menu`), never edited
     //   on the item.
     size: {
@@ -160,6 +166,16 @@ export const RULE_TYPE_PROP_CONTRACTS: Readonly<
     dataBinding: { kind: "binding", label: "Data", section: "content" },
     // 사용자 결정 2026-11-24 — the HTML element the frame is (`frameElementType.ts`).
     elementType: FRAME_ELEMENT_TYPE_PROP,
+    showScrollEdges: {
+      kind: "boolean",
+      label: "Show scroll edges",
+      section: "interaction",
+    },
+    followScrollBottom: {
+      kind: "boolean",
+      label: "Follow scroll bottom",
+      section: "interaction",
+    },
   },
   // S2 `Image` `src` · `alt` (2026-10-24 — the picture it shows and its accessible text; the DOM
   //   `img` and the Canvas image shape read the same props).

@@ -1,6 +1,7 @@
 import {
   createContext,
   createElement,
+  useCallback,
   useContext,
   useId,
   useLayoutEffect,
@@ -18,6 +19,10 @@ import {
   type TokenFieldSegment,
 } from "react-stately/useTokenFieldState";
 import { catalogTokenSegments } from "../document/tokenFieldValue";
+import {
+  CatalogTokenSuggestionInputContext,
+  CatalogTokenSuggestions,
+} from "./tokenSuggestions.components";
 
 class CatalogTokenFieldValue extends TokenFieldValue {
   createFieldValue(segments: TokenFieldSegment[]): this {
@@ -52,6 +57,8 @@ export function CatalogTokenField({
   isRequired = false,
   isInvalid = false,
   hasErrorMessage = false,
+  mentionSuggestions,
+  tagSuggestions,
   ...props
 }: {
   value: string;
@@ -61,6 +68,8 @@ export function CatalogTokenField({
   isInvalid?: boolean;
   /** The field shows its FieldError (invalid, with an `errorMessage`). */
   hasErrorMessage?: boolean;
+  mentionSuggestions?: readonly string[];
+  tagSuggestions?: readonly string[];
   [key: string]: unknown;
 }) {
   const errorId = useId();
@@ -87,19 +96,33 @@ export function CatalogTokenField({
     isInvalid && hasErrorMessage
       ? [own, errorId].filter(Boolean).join(" ")
       : own;
+  const updateField = (next: TokenFieldValue) => {
+    setState({ authored: value, field: next });
+    onChange?.(next.toString());
+  };
+  const element = createElement(TokenField, {
+    ...props,
+    ...(describedBy ? { "aria-describedby": describedBy } : {}),
+    value: field,
+    onChange: updateField,
+    children,
+  });
+  const hasSuggestions =
+    !props.isDisabled &&
+    !props.isReadOnly &&
+    Boolean(mentionSuggestions?.length || tagSuggestions?.length);
   return createElement(
     TokenFieldA11yContext.Provider,
     { value: { isRequired, isInvalid, errorId } },
-    createElement(TokenField, {
-      ...props,
-      ...(describedBy ? { "aria-describedby": describedBy } : {}),
-      value: field,
-      onChange: (next: TokenFieldValue) => {
-        setState({ authored: value, field: next });
-        onChange?.(next.toString());
-      },
-      children,
-    }),
+    hasSuggestions
+      ? createElement(CatalogTokenSuggestions, {
+          field,
+          onChange: updateField,
+          mentions: mentionSuggestions,
+          tags: tagSuggestions,
+          children: element,
+        })
+      : element,
   );
 }
 
@@ -130,6 +153,16 @@ export function CatalogTokenInput({
 }) {
   const a11y = useContext(TokenFieldA11yContext);
   const [input, setInput] = useState<HTMLDivElement | null>(null);
+  const registerSuggestionInput = useContext(
+    CatalogTokenSuggestionInputContext,
+  );
+  const attachInput = useCallback(
+    (node: HTMLDivElement | null) => {
+      setInput(node);
+      registerSuggestionInput?.(node);
+    },
+    [registerSuggestionInput],
+  );
   // (D1 exception — the field's necessity · error on the textbox; RAC writes neither, so nothing
   //  of RAC's is overwritten. Removed when off, as a RAC state attribute is.)
   useLayoutEffect(() => {
@@ -141,7 +174,7 @@ export function CatalogTokenInput({
   }, [input, a11y?.isRequired, a11y?.isInvalid]);
   return createElement(TokenInput, {
     ...props,
-    ref: setInput,
+    ref: attachInput,
     children: (segment) => renderToken(segment.text),
   });
 }

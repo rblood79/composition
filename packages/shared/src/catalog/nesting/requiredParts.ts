@@ -18,6 +18,7 @@ export const RAC_REQUIRED_PARTS: Readonly<
   TokenField: [["TokenInput"]],
   TokenInput: [["Token"]],
   TextField: [["Input"]],
+  OtpInput: [["Input"]],
   TextArea: [["Input"]],
   NumberField: [["Input"]],
   SearchField: [["Input"]],
@@ -42,6 +43,8 @@ export const RAC_REQUIRED_PARTS: Readonly<
   // ADR-256 Phase 8c (G0 ⑨): a Disclosure without its trigger Button has no way to expand.
   Disclosure: [["Button"]],
   Tabs: [["TabList"]],
+  Carousel: [["CarouselTrack"]],
+  ImageCropper: [["Button"]],
   TagGroup: [["TagList"]],
   // ADR-256 Phase 3 (G0 ⑨): CheckboxField without its CheckboxButton has no checkbox input.
   Checkbox: [["CheckboxButton"]],
@@ -65,6 +68,7 @@ export const RAC_REQUIRED_PARTS: Readonly<
  */
 export const RAC_OPTIONAL_PARTS: Readonly<Record<string, readonly string[]>> = {
   DialogTrigger: ["ActionButton"],
+  FileUpload: ["ImageCropper"],
 };
 
 /** Every part type some owner needs (a subtree without one needs no ancestor read). */

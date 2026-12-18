@@ -1,0 +1,1 @@
+**2026-12-17 ADR-349 Phase 2 검증.** 사용자 결정 「ui-sdk.dev 레퍼런스 패턴대로」를 Menubar에 적용했다. 독립 Builder·Preview의 가로·세로·RTL 키보드, 하위 메뉴, 포인터 전환 및 production Publish의 열린 메뉴 전환과 Escape 복귀를 검증했다. Command·Trigger Menu 검증과 함께 G3를 닫았다. [ADR-349](../349-page-component-interactions.md) · [실행 기록](../design/349-page-component-interactions-breakdown.md#menubar-결정)

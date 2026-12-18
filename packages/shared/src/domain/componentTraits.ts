@@ -97,6 +97,8 @@ export interface ComponentTraits {
   readonly children?: readonly string[];
   /** 합성 부품이 뜻을 갖기 위해 조상 어딘가에 있어야 하는 소유자 (직계가 아니어도 된다). */
   readonly owners?: readonly string[];
+  /** 직계 부모가 작성 순서대로 읽는 부품에는 중간 래퍼를 허용하지 않는다. */
+  readonly directOwner?: boolean;
 }
 
 // 트리거 상자 (옛 SelectTrigger 래퍼 — ADR-256 Phase 6b 부터 RAC Group) 를 쓰는 필드 전부가 소유자다 —
@@ -345,6 +347,7 @@ export const COMPONENT_TRAITS: Readonly<Record<string, ComponentTraits>> = {
     families: ["inputValue"],
     owners: [
       "TextField",
+      "OtpInput",
       "TextArea",
       "NumberField",
       "SearchField",
@@ -362,12 +365,14 @@ export const COMPONENT_TRAITS: Readonly<Record<string, ComponentTraits>> = {
   },
   Token: { owners: ["TokenInput"] },
   TextField: { families: ["inputValue", "textInputField"] },
+  OtpInput: { families: ["inputValue", "textInputField"] },
   TextArea: { families: ["inputValue", "textInputField"] },
   SearchField: { families: ["inputValue", "textInputField"] },
   NumberField: { families: ["textInputField"] },
   FieldError: {
     owners: [
       "TextField",
+      "OtpInput",
       "TextArea",
       "NumberField",
       "SearchField",
@@ -643,6 +648,24 @@ export const COMPONENT_TRAITS: Readonly<Record<string, ComponentTraits>> = {
   //   Checkbox). RAC 는 TreeItem 밖에서도 throw 하지 않지만 행 context 는 TreeItem 이 준다.
   TreeItemContent: { owners: ["TreeItem"] },
   Accordion: {},
+  ImageCropper: {
+    children: ["Button"],
+    owners: ["FileUpload"],
+    directOwner: true,
+  },
+  Carousel: { children: ["CarouselTrack", "Group"] },
+  CarouselTrack: {
+    container: "collection",
+    children: ["CarouselSlide"],
+    owners: ["Carousel"],
+    directOwner: true,
+  },
+  CarouselSlide: {
+    container: "structural",
+    families: ["freeContentHost", "staticCollectionItem"],
+    owners: ["CarouselTrack"],
+    directOwner: true,
+  },
   Slider: {},
   RangeSlider: {},
   // ADR-258 Phase 2: a ColorSlider's parts are RAC's Slider parts (its context gives them the

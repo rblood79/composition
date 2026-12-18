@@ -1,5 +1,9 @@
 import { sameIds } from "./canvasRecord";
 import {
+  measureCarouselPages,
+  carouselOwnerOfLayoutChange,
+} from "./carouselIndicatorShapes";
+import {
   isGanttPart,
   timelineOwner,
 } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
@@ -1241,12 +1245,21 @@ function ruleShapeInput(
 ): CatalogRuleShapeInput {
   const rule = root.runtime.graph.library.rules.get(node.ruleId!);
   if (!rule) throw new Error(`CATALOG_CANVAS_RULE_REQUIRED:${node.ruleId}`);
+  const otpCode = node.derivedProps?._otpCode;
   const segments =
     node.bindingId === "dateinput"
       ? catalogDateInputPaintProps(root, node)
       : node.bindingId === "calendargrid"
         ? catalogCalendarGridPaintProps(root, node)
-        : undefined;
+        : typeof otpCode === "string"
+          ? {
+              otpCode,
+              otpLength: node.derivedProps?._otpLength,
+              otpDisabled:
+                node.derivedProps?._otpDisabled === true ||
+                node.derivedProps?.isDisabled === true,
+            }
+          : undefined;
   // (A TreeItem whose row is its `TreeItemContent` — ADR-256 Phase 5h — leaves its chevron to the
   // content's `Button[slot=chevron]`, or to none.)
   const childPrimitive =
@@ -2683,6 +2696,7 @@ function bindInColorMode(
     const geometry = root.getGeometry(boundInputs.keys());
     stickyOf = root.getStickyConstraints();
     for (const node of boundInputs.values()) {
+      if (node.bindingId === "carousel") measureCarouselPages(root, node);
       const bindingId = bindingKey(node);
       const binding = bindingId ? bindings[bindingId] : undefined;
       if (!bindingId || (!binding && !node.ruleId))
@@ -3922,6 +3936,13 @@ function bindInColorMode(
         process.env.NODE_ENV === "development" && renderDebug.translateOff
       );
       // A scroll owner whose scrollbar changed (not its record) records only its own commands.
+      const carousels = new Set<CatalogConsumerNode>();
+      for (const id of [...dirty, ...changedRects.keys(), ...regions]) {
+        const record = input(id) ?? bound.get(id);
+        const owner = record && carouselOwnerOfLayoutChange(record, input);
+        if (owner) carousels.add(owner);
+      }
+      for (const carousel of carousels) measureCarouselPages(root, carousel);
       const seeds = new Set([
         ...dirty,
         ...regions,

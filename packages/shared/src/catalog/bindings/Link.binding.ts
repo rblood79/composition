@@ -153,6 +153,13 @@ export const linkBinding: PrimitiveBinding = {
         ],
       },
       rel: { kind: "string", label: "Rel", section: "content" },
+      // The Properties inspector offers this only beneath a Navigation Menu.
+      closeOnSelect: {
+        kind: "boolean",
+        label: "Close on select",
+        section: "behavior",
+        editorHidden: true,
+      },
       isDisabled: { kind: "boolean", label: "Disabled", section: "state" },
       // RAC/RSP 프로퍼티 패널 정합 감사 (2026-07-15): RAC 공식 prop — generic toRacProps 경로.
       autoFocus: { kind: "boolean", label: "Auto Focus", section: "state" },

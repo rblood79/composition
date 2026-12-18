@@ -109,7 +109,7 @@ const visibleMonthsOf: PropValueMigration = (value) =>
  *   when `waterfall` came in — `runtime/waterfall.ts`). CardView `density` and ColorSwatchPicker
  *   `density` · `rounding` were here until 2026-11-24 (S2 체크리스트 §9.1 — now the space between
  *   the cards · swatches and the swatches' corner).
- * - ColorPicker `defaultValue` (its children hold their own values — the picker is a box).
+ * - ColorPicker `defaultValue` (used only by explicitly shared Pickers).
  * - GridListItem · Tag `children`: the item's text is its Text node's (`itemTextChildren`).
  * - Card `accentColor` (composition 확장 — S2 Card 에 없음, 2026-10-14 「한쪽만 반영되는 칸 고쳐」 ·
  *   「지금은 제거」): the DOM re-tinted the Card's subtree (`data-accent` → `--tint`), the Canvas has
@@ -249,12 +249,25 @@ type MutablePropWrites = Record<string, PropWrites[string]>;
 function migrateWrites(
   writes: MutablePropWrites | undefined,
   rules: Readonly<Record<string, PropValueMigration>>,
+  sharedColorFromTemplate?: boolean,
 ): boolean {
   if (!writes) return false;
   let changed = false;
   for (const [key, migrate] of Object.entries(rules)) {
     const write = writes[key];
     if (!write) continue;
+    if (
+      rules === CATALOG_S2_PROP_MIGRATIONS.ColorPicker &&
+      key === "defaultValue"
+    ) {
+      const mode = writes.sharesColor;
+      if (
+        mode?.kind === "set"
+          ? mode.value === true
+          : !mode && sharedColorFromTemplate
+      )
+        continue;
+    }
     // (A value already in S2 form maps to itself — it is left as is: an exported document's entries
     //  are the graph's frozen records, and Publish reopens one.)
     if (write.kind === "set") {
@@ -294,29 +307,40 @@ export function migrateCatalogEntriesS2(
     const name = library.definitions.get(
       definitionId as LibraryDefinitionId,
     )?.name;
+    if (name === "ColorPicker/Shared")
+      return CATALOG_S2_PROP_MIGRATIONS.ColorPicker;
     return name ? CATALOG_S2_PROP_MIGRATIONS[name] : undefined;
   };
   let changed = false;
   for (const entry of Object.values(entries)) {
     if (entry.kind === "node") {
       const rules = rulesOf(entry.definitionId);
+      const sharedColorFromDefinition =
+        rules === CATALOG_S2_PROP_MIGRATIONS.ColorPicker &&
+        library.definitions.get(entry.definitionId as LibraryDefinitionId)
+          ?.defaults.sharesColor === true;
       if (rules)
         changed =
-          migrateWrites(entry.props as MutablePropWrites, rules) || changed;
+          migrateWrites(
+            entry.props as MutablePropWrites,
+            rules,
+            sharedColorFromDefinition,
+          ) || changed;
       for (const override of entry.descendantOverrides)
         if (override.kind !== "replace" && override.props) {
           const target = override.address.templatePath.at(-1);
-          const targetRules =
+          const template =
             typeof target === "string" && target.startsWith("lib:template:")
-              ? rulesOf(
-                  library.templates.get(target as LibraryTemplateId)
-                    ?.definitionId,
-                )
+              ? library.templates.get(target as LibraryTemplateId)
               : undefined;
+          const targetRules = rulesOf(template?.definitionId);
           if (targetRules)
             changed =
-              migrateWrites(override.props as MutablePropWrites, targetRules) ||
-              changed;
+              migrateWrites(
+                override.props as MutablePropWrites,
+                targetRules,
+                template?.props.sharesColor === true,
+              ) || changed;
         }
     } else if (entry.kind === "definitionOverride") {
       const rules = rulesOf(entry.targetId);

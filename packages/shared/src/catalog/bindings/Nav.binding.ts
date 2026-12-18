@@ -22,6 +22,20 @@ export const navBinding: PrimitiveBinding = {
   },
   props: {
     accepts: {
+      // The Navigation Menu origin binds these onto its Nav root. Its Inspector
+      // opts in separately so a plain Nav keeps the ordinary link contract.
+      catalogNavigationMenu: { kind: "boolean", editorHidden: true },
+      orientation: { kind: "string", editorHidden: true },
+      openOnHover: { kind: "boolean", editorHidden: true },
+      delay: { kind: "number", editorHidden: true },
+      closeDelay: { kind: "number", editorHidden: true },
+      closeOnSelect: { kind: "boolean", editorHidden: true },
+      defaultValue: { kind: "string", editorHidden: true },
+      panelPlacement: { kind: "string", editorHidden: true },
+      panelOffset: { kind: "number", editorHidden: true },
+      panelAlign: { kind: "string", editorHidden: true },
+      panelAlignOffset: { kind: "number", editorHidden: true },
+      collisionPadding: { kind: "number", editorHidden: true },
       // ADR-337 Decision 6 — its Links (Pages, or a menu collection with a 「Page」 column).
       dataBinding: {
         kind: "binding",

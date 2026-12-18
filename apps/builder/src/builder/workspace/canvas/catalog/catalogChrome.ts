@@ -6,6 +6,7 @@ import {
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
 import type { BoundingBox } from "../selection/types";
 import { renderCounters } from "../skia/renderCounters";
+import { catalogCarouselControlOf } from "../../../../../../../packages/shared/src/catalog/runtime/carouselLayout";
 
 /**
  * Slot chrome (editor only, not document paint). The definition edit view marks every declared
@@ -67,6 +68,13 @@ export function catalogSlotMarks(
     // record: this pass runs on every scene change over every page's records
     // (CANVAS_PERF_SCALING_2026-11 — an edit's `graph.getEntry` calls grew with the document).
     if (!record.slot) continue;
+    // The indicator group is populated by the Carousel even without authored slot children.
+    if (
+      record.bindingId === "group" &&
+      records.get(record.parentId)?.bindingId === "carousel" &&
+      catalogCarouselControlOf(root, record) === "indicators"
+    )
+      continue;
     // (A slot that draws its own content while empty — a Select's placeholder — is not an empty
     // place, on a Library ◆ card or a page instance: user 2026-11-27.)
     const empty =

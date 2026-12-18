@@ -48,6 +48,9 @@ interface ComponentStringTable {
   endTimeLabel: string;
   /** ADR-923 r20m2 — 보이는 글자가 없고 호출자 aria 도 없는 Menu trigger 의 접근성 이름 (속성만). */
   menuTriggerLabel: string;
+  showPassword: string;
+  hidePassword: string;
+  tokenSuggestions: string;
   /** ADR-327 사용자 결정 2 — a Chart's rows short of its query's whole (the run screen's notice). */
   chartRowsRefused: string;
   chartRowsFailed: string;
@@ -94,6 +97,9 @@ export const COMPONENT_STRINGS: Record<
     startTimeLabel: "Start time",
     endTimeLabel: "End time",
     menuTriggerLabel: "Menu",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    tokenSuggestions: "Token suggestions",
     chartRowsRefused: "Too many rows to chart",
     chartRowsFailed: "Could not load every row",
     chartRowsLoading: "Loading every row…",
@@ -119,6 +125,9 @@ export const COMPONENT_STRINGS: Record<
     startTimeLabel: "시작 시간",
     endTimeLabel: "종료 시간",
     menuTriggerLabel: "메뉴",
+    showPassword: "비밀번호 표시",
+    hidePassword: "비밀번호 숨기기",
+    tokenSuggestions: "토큰 후보",
     chartRowsRefused: "행이 너무 많아 그릴 수 없습니다",
     chartRowsFailed: "모든 행을 불러오지 못했습니다",
     chartRowsLoading: "모든 행을 불러오는 중…",

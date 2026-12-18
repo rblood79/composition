@@ -20,6 +20,7 @@ import {
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import { SWATCH_COLORS } from "../../../../../../packages/shared/src/catalog/document/colorSwatchPickerOrigins";
 import type {
   NodeEntry,
   NodeId,
@@ -112,9 +113,8 @@ const draw = (key: string, props: Record<string, unknown>) =>
     theme: "light",
   } as never) ?? []) as Shape[];
 
-/** The origin picker's 12 swatches with only the `index`th one on. */
-const only = (index: number) =>
-  Array.from({ length: 12 }, (_, at) => at === index);
+/** The origin picker's swatches with only the `index`th one on. */
+const only = (index: number) => SWATCH_COLORS.map((_, at) => at === index);
 
 describe("S2 Color controls — handle, faces, swatch selection", () => {
   it("the ColorThumb rule is S2's handle box: 2px white border, 1px black/42 outline, no shadow", () => {
@@ -236,7 +236,7 @@ describe("S2 Color controls — handle, faces, swatch selection", () => {
 
   it("a ColorSwatchPicker's selected swatch: S2's selection div in the Preview, the same ring on the Canvas, following the value", async () => {
     const { of, html, edit, workspace } = await open("ColorSwatchPicker", {
-      defaultValue: "#0FB5AE",
+      defaultValue: SWATCH_COLORS[0]!,
     });
     const selected = () =>
       of("ColorSwatch").map(

@@ -10,7 +10,10 @@ import type {
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogBoundRow } from "../../../../../../packages/shared/src/catalog/resolution/resolver";
-import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
+import {
+  insertNodes,
+  removeTargets,
+} from "../../../../../../packages/shared/src/catalog/commands";
 import { catalogBoundRows } from "../dataBinding";
 import { catalogBindingCommand } from "../dataBindingCommand";
 import { catalogItemRoleCommand, catalogItemRoles } from "../itemRoles";
@@ -342,6 +345,79 @@ describe("ADR-248 Phase 4e-4e bound rows", () => {
       "Strawberry",
       "Vanilla",
     ]);
+  });
+
+  it("a Carousel can keep its static slides and repeat a slide through its Track", async () => {
+    const { workspace, setRows } = await open("Carousel", false);
+    try {
+      const staticSlides = items(workspace, "CarouselSlide");
+      expect(staticSlides.map(({ texts }) => texts[0])).toEqual([
+        "Slide 1",
+        "Slide 2",
+        "Slide 3",
+      ]);
+      workspace.execute(
+        catalogBindingCommand(
+          [{ kind: "node", id: LIST }],
+          BINDING,
+          workspace.newId,
+          "keep",
+        ),
+      );
+      const slides = items(workspace, "CarouselSlide");
+      expect(slides.slice(0, 3)).toEqual(staticSlides);
+      expect(slides.slice(3).map(({ key, texts }) => [key, texts[0]])).toEqual([
+        ["a", "Alpha"],
+        ["b", "Beta"],
+      ]);
+      for (const { id } of slides) {
+        const record = workspace.root.domInputs.get(id)!;
+        expect(
+          typeOf(workspace, workspace.root.domInputs.get(record.parentId)!),
+        ).toBe("CarouselTrack");
+        expect(workspace.root.canvasInputs.has(id)).toBe(true);
+      }
+      setRows([row("c", "Gamma")]);
+      workspace.refreshRows(["c1"]);
+      expect(
+        items(workspace, "CarouselSlide").map(({ texts }) => texts[0]),
+      ).toEqual(["Slide 1", "Slide 2", "Slide 3", "Gamma"]);
+    } finally {
+      workspace.dispose();
+    }
+  });
+
+  it("a Carousel with an empty Track gets a slide template when connected", async () => {
+    const { workspace } = await open("Carousel", false);
+    try {
+      const slides = items(workspace, "CarouselSlide");
+      workspace.execute(
+        removeTargets({
+          targets: slides.map(
+            ({ id }) => workspace.positionOfRecord(id)!.target,
+          ),
+        }),
+      );
+      expect(items(workspace, "CarouselSlide")).toHaveLength(0);
+      workspace.execute(
+        catalogBindingCommand(
+          [{ kind: "node", id: LIST }],
+          BINDING,
+          workspace.newId,
+        ),
+      );
+      expect(
+        items(workspace, "CarouselSlide").map(({ key, texts }) => [
+          key,
+          texts[0],
+        ]),
+      ).toEqual([
+        ["a", "Alpha"],
+        ["b", "Beta"],
+      ]);
+    } finally {
+      workspace.dispose();
+    }
   });
 
   it("a bound Breadcrumbs shows one crumb per row with the row's label (the item label is literal text)", async () => {

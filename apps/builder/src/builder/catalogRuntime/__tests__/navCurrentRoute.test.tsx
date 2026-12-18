@@ -23,6 +23,8 @@ import type {
 import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { evaluateConditionTree } from "../../../../../../packages/shared/src/catalog/rule/conditionTree";
 import { getSkiaNode } from "../../workspace/canvas/skia/useSkiaNode";
+import { getPaletteItems } from "../../panels/components/paletteItems";
+import { catalogPaletteInsertPlan } from "../paletteInsert";
 import { bindCatalogCanvas } from "../canvasBinding";
 import { renderCatalogDom } from "../domBinding";
 import { newCatalogProjectDocument } from "../project";
@@ -196,6 +198,101 @@ describe("Nav = an unpainted row of S2 standalone Links", () => {
         true,
         false,
       ]);
+    } finally {
+      await act(async () => reactRoot.unmount());
+      host.remove();
+      h.workspace.dispose();
+    }
+  });
+});
+
+describe("ADR-349 Navigation Menu", () => {
+  it("places a separate Nav origin whose Disclosure owns editable links and current route", async () => {
+    expect(
+      getPaletteItems().find(({ type }) => type === "NavigationMenu"),
+    ).toMatchObject({
+      label: "navigation menu",
+    });
+    const h = await open();
+    const host = document.body.appendChild(document.createElement("div"));
+    const reactRoot = createRoot(host);
+    try {
+      const plan = catalogPaletteInsertPlan(
+        {
+          graph: h.workspace.runtime.graph,
+          records: h.root.domInputs,
+          selection: () => [],
+          itemOfRecord: (id) => h.workspace.itemOfRecord(id),
+          pageContent: () => ({
+            kind: "node",
+            id: "project:node:home-body" as NodeId,
+          }),
+          newId: h.workspace.newId,
+        },
+        "NavigationMenu",
+      );
+      expect(plan.command).toBeDefined();
+      if (!plan.command)
+        throw new Error("Navigation Menu palette insert refused");
+      h.workspace.execute(plan.command);
+      const placedNav = h.of("Nav").find((nav) => nav.sourceId === plan.id)!;
+      expect(placedNav.props).toMatchObject({
+        catalogNavigationMenu: true,
+        orientation: "horizontal",
+        openOnHover: true,
+        delay: 150,
+        closeDelay: 150,
+        closeOnSelect: true,
+      });
+      const items = h
+        .of("Disclosure")
+        .filter((item) => item.parentId === placedNav.id);
+      expect(items.map((item) => item.props.id)).toEqual([
+        "explore",
+        "resources",
+      ]);
+      const [disclosure] = items;
+      expect(disclosure.parentId).toBe(placedNav.id);
+      const panel = h
+        .of("DisclosurePanel")
+        .find((item) => item.parentId === disclosure.id)!;
+      const nested = h.of("Link").filter((link) => link.parentId === panel.id);
+      expect(nested.map((link) => link.props.href)).toEqual([
+        "/about",
+        "/contact",
+      ]);
+
+      h.write(placedNav.id, { selectedRoute: "/about" });
+      h.write(disclosure.id, { isExpanded: true });
+      await act(async () =>
+        reactRoot.render(renderCatalogDom(h.root, placedNav.id)),
+      );
+      const button = host.querySelector("button[slot='trigger']");
+      expect(button?.textContent).toBe("Explore");
+      expect(button?.getAttribute("aria-expanded")).toBe("true");
+      expect(
+        host.querySelector("a[href='/about']")?.getAttribute("aria-current"),
+      ).toBe("page");
+      h.workspace.undo();
+      await act(async () =>
+        reactRoot.render(renderCatalogDom(h.root, placedNav.id)),
+      );
+      expect(
+        host
+          .querySelector("button[slot='trigger']")
+          ?.getAttribute("aria-expanded"),
+      ).toBe("false");
+      const original = h.of("Nav").find((nav) => nav.sourceId === NAV)!;
+      expect(
+        h
+          .of("Link")
+          .filter((link) => link.parentId === original.id)
+          .map((link) => link.props.href),
+      ).toEqual(["/", "/about", "/contact"]);
+      h.write(nested[0]!.id, { href: "/about-us" });
+      expect(h.root.domInputs.get(nested[0]!.id)?.props.href).toBe("/about-us");
+      h.workspace.undo();
+      expect(h.root.domInputs.get(nested[0]!.id)?.props.href).toBe("/about");
     } finally {
       await act(async () => reactRoot.unmount());
       host.remove();

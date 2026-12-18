@@ -1,3 +1,20 @@
+import {
+  catalogCommandKeywords,
+  catalogCommandOwner,
+} from "./commandMenu.components";
+import {
+  PASSWORD_VISIBILITY_SLOT,
+  PasswordVisibilityButton,
+  PasswordVisibilityInput,
+} from "./passwordVisibility.components";
+import { OtpCodeInput } from "./otpInput.components";
+import {
+  CatalogCarouselAutoplayButton,
+  CatalogCarouselAutoplayLabel,
+  CatalogCarouselIndicators,
+  CatalogCarouselPageButton,
+} from "./carousel.components";
+import { catalogCarouselControlOf } from "./carouselLayout";
 import { TreeIssue } from "./treeIssue.components";
 import { CatalogSheetTrigger } from "./sheetTrigger.components";
 import { catalogHasMainSlot, catalogLandmarkOf } from "./landmarks";
@@ -68,6 +85,14 @@ import {
   catalogIsAuthoredPlaced,
 } from "./positioning";
 import { parseColor } from "react-aria-components/ColorPicker";
+import {
+  CatalogSharedColorArea,
+  CatalogSharedColorSlider,
+} from "./sharedPicker.components";
+import {
+  catalogPickerControlProps,
+  catalogSharedColorOf,
+} from "./sharedPicker";
 import {
   catalogControlledProps,
   catalogRuntimeStateOf,
@@ -187,6 +212,7 @@ import { catalogTokenValue } from "../document/themedToken";
 import { catalogFrameElementType } from "../document/frameElementType";
 import { catalogTextElementType } from "../document/textElementType";
 import { CatalogMainFrame, CatalogPageBody } from "./pageMain.components";
+import { CatalogScrollArea } from "./scrollArea.components";
 
 import type { DefinitionId, StateName, TokenId } from "../document/types";
 
@@ -343,6 +369,7 @@ import {
   catalogFieldHintShown,
   catalogItemLabels,
   catalogItemRemoveGlyphItem,
+  catalogProgressFillOwner,
   catalogProgressValueHidden,
   catalogDismissibleDialogOf,
   catalogStateConditions,
@@ -1558,8 +1585,9 @@ const bindings: Readonly<Record<string, DomBinding>> = {
   // (A frame set as `main` is the page's main — it tells the page body, which steps back: ADR-316.)
   // (ADR-340 — a layout's landmark slot is the exception: `landmarks.components.tsx`.)
   frame: (node, style, children, context, root) => {
-    const rendered =
-      catalogFrameElementType(node.props) === "main"
+    const elementType = catalogFrameElementType(node.props);
+    const frame =
+      elementType === "main"
         ? createElement(
             CatalogMainFrame,
             {
@@ -1570,12 +1598,21 @@ const bindings: Readonly<Record<string, DomBinding>> = {
             },
             ...children,
           )
-        : element(catalogFrameElementType(node.props))(
-            node,
-            style,
-            children,
-            context,
-          );
+        : element(elementType)(node, style, children, context);
+    const overflow = style.overflowY ?? style.overflow;
+    const rendered =
+      (overflow === "auto" || overflow === "scroll") &&
+      (node.props.followScrollBottom === true ||
+        node.props.showScrollEdges === true)
+        ? createElement(CatalogScrollArea, {
+            key: node.id,
+            element: frame as Parameters<
+              typeof CatalogScrollArea
+            >[0]["element"],
+            followBottom: node.props.followScrollBottom === true,
+            showScrollEdges: node.props.showScrollEdges === true,
+          })
+        : frame;
     const landmark = root && catalogLandmarkOf(root, node);
     return landmark
       ? createElement(CatalogLandmarkElement, {
@@ -1587,13 +1624,13 @@ const bindings: Readonly<Record<string, DomBinding>> = {
   },
   rectangle: element("div"),
   box: element("div"),
-  group: (node, style, children) => {
+  group: (node, style, children, _context, root) => {
     const text = (key: string) =>
       typeof node.props[key] === "string"
         ? (node.props[key] as string)
         : undefined;
     const role = text("role");
-    return createElement(Group, {
+    const element = createElement(Group, {
       key: node.id,
       "data-catalog-id": node.id,
       role: role === "region" || role === "presentation" ? role : "group",
@@ -1617,6 +1654,11 @@ const bindings: Readonly<Record<string, DomBinding>> = {
       // Decision 7.)
       children: catalogStateChildren(node.id, () => children),
     } as unknown as Parameters<typeof Group>[0]);
+    return root &&
+      root.domInputs.get(node.parentId)?.bindingId === "carousel" &&
+      catalogCarouselControlOf(root, node) === "indicators"
+      ? createElement(CatalogCarouselIndicators, { key: node.id, element })
+      : element;
   },
   slot: (node, style, children, context) =>
     createElement(
@@ -1639,7 +1681,7 @@ const bindings: Readonly<Record<string, DomBinding>> = {
   // Text = RAC `Text` (`span.react-aria-Text`) in its parent's Text context (ADR-256 Decision 4 —
   // a ListBoxItem's label slot names the option). A slot the context does not provide (or none
   // where it has no default) renders the plain span RAC would refuse, keeping the authored name.
-  text: (node, style) =>
+  text: (node, style, _children, _context, root) =>
     createElement(CatalogPickerValueTypography, {
       key: node.id,
       style,
@@ -1715,7 +1757,11 @@ const bindings: Readonly<Record<string, DomBinding>> = {
                               node.visual.textDecoration,
                             ) ?? String(node.props.children ?? ""),
                         })
-                      : text;
+                      : node.props.slot === "label" &&
+                          root?.domInputs.get(node.parentId)?.props.slot ===
+                            "carousel-autoplay"
+                        ? createElement(CatalogCarouselAutoplayLabel, { text })
+                        : text;
             return detachedSlot(resolution)
               ? createElement(
                   element,
@@ -1929,7 +1975,21 @@ const bindings: Readonly<Record<string, DomBinding>> = {
       key: node.id,
       context: "Button",
       authored: node.props.slot,
-      render: (resolution) => buttonElement(node, style, children, resolution),
+      render: (resolution) => {
+        const element = buttonElement(node, style, children, resolution);
+        if (typeof node.props._carouselPage === "number")
+          return createElement(CatalogCarouselPageButton, {
+            page: node.props._carouselPage,
+            element,
+            defaultVariant: node.props._carouselDefaultVariant === true,
+            defaultFillStyle: node.props._carouselDefaultFillStyle === true,
+          });
+        if (node.props.slot === "carousel-autoplay")
+          return createElement(CatalogCarouselAutoplayButton, { element });
+        return node.props.slot === PASSWORD_VISIBILITY_SLOT
+          ? createElement(PasswordVisibilityButton, { element })
+          : element;
+      },
     }),
   // RAC `SelectValue` inside a Select's trigger Button (ADR-253): RAC writes the selected item's
   // text, or the Select's placeholder.
@@ -2105,22 +2165,24 @@ const bindings: Readonly<Record<string, DomBinding>> = {
       },
       ...children,
     ),
-  autocomplete: (node, _style, children, context) => {
+  autocomplete: (node, _style, children, context, root) => {
     // (Its list filtered on the server — `inputValue={list.filterText}
     // onInputChange={list.setFilterText}`, no client filter.)
     const runtime = context?.runtime;
     const serverCollection = runtime?.serverFilterOf?.(node.id);
+    const command = root && catalogCommandOwner(root, node);
+    const authoredQuery = command?.props.commandDefaultQuery;
+    const initialQuery =
+      typeof authoredQuery === "string"
+        ? authoredQuery
+        : node.props.defaultInputValue;
     const text =
       runtime?.setRuntimeProps &&
       catalogControlledProps(
         node.id,
         (id, patch) => runtime.setRuntimeProps!(id, patch),
         INPUT_VALUE,
-        String(
-          runtime.overrideOf(node.id)?.inputValue ??
-            node.props.defaultInputValue ??
-            "",
-        ),
+        String(runtime.overrideOf(node.id)?.inputValue ?? initialQuery ?? ""),
       );
     return createElement(
       CatalogAutocomplete as ElementType,
@@ -2138,11 +2200,19 @@ const bindings: Readonly<Record<string, DomBinding>> = {
                 serverFiltered: true,
               }
             : text
-          : typeof node.props.defaultInputValue === "string"
-            ? { defaultInputValue: node.props.defaultInputValue }
+          : typeof initialQuery === "string"
+            ? { defaultInputValue: initialQuery }
             : {}),
-        disableAutoFocusFirst: node.props.disableAutoFocusFirst === true,
+        disableAutoFocusFirst:
+          command?.props.commandAutoHighlight === false ||
+          node.props.disableAutoFocusFirst === true,
         disableVirtualFocus: node.props.disableVirtualFocus === true,
+        ...(root && command
+          ? {
+              commandFilter: command.props.commandFilter ?? "contains",
+              commandKeywords: catalogCommandKeywords(root, node),
+            }
+          : {}),
       },
       ...children,
     );
@@ -2184,7 +2254,25 @@ const bindings: Readonly<Record<string, DomBinding>> = {
     progressValue(ProgressBarValue, node, style),
   progressbartrack: (node, style, children) =>
     progressPart(node, style, "bar", children),
-  progressbarfill: (node, style) => progressPart(node, style, "fill"),
+  progressbarfill: (node, style, _children, _context, root) => {
+    const owner =
+      root &&
+      catalogProgressFillOwner(
+        node,
+        (id) => root.domInputs.get(id),
+        root.typeOf,
+      );
+    const fillStyle =
+      root && owner && catalogCarouselControlOf(root, owner) === "progress"
+        ? {
+            ...style,
+            width: "calc(var(--carousel-progress, 0) * 100%)",
+            // The native scroll already animates this width on every frame.
+            transitionProperty: "none",
+          }
+        : style;
+    return progressPart(node, fillStyle, "fill");
+  },
   // ADR-256 Phase 7b: a Meter's parts — the same elements (the Meter sheet's `.value` · `.bar` · `.fill`).
   metervalue: (node, style) => progressValue(MeterValue, node, style),
   metertrack: (node, style, children) =>
@@ -3050,7 +3138,14 @@ function fieldInputBinding(
     style = { ...style };
     catalogDeviceRowsHeightCss(style, node.visual, rows);
   }
-  return createElement((multiline ? RAC.TextArea : RAC.Input) as ElementType, {
+  const component = multiline
+    ? RAC.TextArea
+    : field.bindingId === "otpinput"
+      ? OtpCodeInput
+      : field.bindingId === "textfield" && node.props.type === "password"
+        ? PasswordVisibilityInput
+        : RAC.Input;
+  return createElement(component as ElementType, {
     key: node.id,
     "data-catalog-id": node.id,
     ...(typeof node.props.size === "string"
@@ -4192,13 +4287,27 @@ function ruleDom(
   const colorType = CATALOG_COLOR_CONTROL_TYPES.has(type)
     ? (type as CatalogColorControlType)
     : undefined;
+  const pickerColor =
+    colorType && colorType !== "ColorWheel"
+      ? catalogSharedColorOf(node, domGet, domType)
+      : undefined;
   if (colorType) {
     for (const key of ["colorSpace", "channel", "xChannel", "yChannel"])
       delete rest[key];
-    Object.assign(rest, catalogColorControlProps(colorType, node.props));
+    if (pickerColor && colorType !== "ColorWheel") {
+      const { defaultValue: _start, ...channels } = catalogColorControlProps(
+        colorType,
+        catalogPickerControlProps(colorType, node.props, pickerColor),
+      );
+      Object.assign(rest, channels);
+      delete rest.defaultValue;
+      delete rest.value;
+    } else {
+      Object.assign(rest, catalogColorControlProps(colorType, node.props));
+    }
     // ADR-280 Decision 4 — a running Preview controls the color from the record's runtime `value`
     // (a rule's `setValue`, the user's drag); a static render keeps RAC's default.
-    if (context.runtime?.setRuntimeProps) {
+    if (!pickerColor && context.runtime?.setRuntimeProps) {
       const runtimeValue = node.props.value;
       Object.assign(
         rest,
@@ -4616,16 +4725,20 @@ function ruleDom(
       ? catalogSelectionCountOf(tableSelected as CatalogGroupKeys)
       : 0;
   const element = createElement(
-    lower === "link"
-      ? // (In a Nav it is current at the Nav's route — `navRoute.components.tsx`.)
-        CatalogNavLink
-      : lower === "sheettrigger"
-        ? CatalogSheetTrigger
-        : selectionColumn
-          ? CatalogTableSelectionColumn
-          : tableActionBarElement
-            ? CatalogActionBarHost
-            : Component,
+    pickerColor && type === "ColorArea"
+      ? CatalogSharedColorArea
+      : pickerColor && type === "ColorSlider"
+        ? CatalogSharedColorSlider
+        : lower === "link"
+          ? // (In a Nav it is current at the Nav's route — `navRoute.components.tsx`.)
+            CatalogNavLink
+          : lower === "sheettrigger"
+            ? CatalogSheetTrigger
+            : selectionColumn
+              ? CatalogTableSelectionColumn
+              : tableActionBarElement
+                ? CatalogActionBarHost
+                : Component,
     {
       ...(tableActionBarElement
         ? {
@@ -4646,6 +4759,9 @@ function ruleDom(
       "data-catalog-id": node.id,
       ...binding?.staticAttrs,
       ...rest,
+      ...(lower === "link" && typeof node.props.closeOnSelect === "boolean"
+        ? { "data-catalog-close-on-select": String(node.props.closeOnSelect) }
+        : {}),
       ...(lower === "sheettrigger"
         ? { triggerHidden: sheetTriggerHidden(root, node) }
         : {}),

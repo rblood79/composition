@@ -30,6 +30,10 @@ import {
   type CatalogCommandPlan,
 } from "../../../../../packages/shared/src/catalog/commands/compose";
 import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
+import {
+  childPositions,
+  nodePosition,
+} from "../../../../../packages/shared/src/catalog/resolution/positions";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import type {
   CatalogReader,
@@ -72,6 +76,52 @@ function rowTemplateInsert(
       return "";
     }
   };
+  if (typeOf(node.definitionId) === "Carousel") {
+    const track = childPositions(reader, nodePosition(reader, node.id)).find(
+      (position) => typeOf(position.definitionId) === "CarouselTrack",
+    );
+    if (
+      !track ||
+      childPositions(reader, track).some(
+        (position) => typeOf(position.definitionId) === "CarouselSlide",
+      )
+    )
+      return undefined;
+    const rootId = newId("node") as NodeId;
+    const labelId = newId("node") as NodeId;
+    const key = crypto.randomUUID();
+    return insertCollectionItem({
+      host: track.target,
+      entries: [
+        {
+          kind: "node",
+          id: rootId,
+          definitionId: "lib:definition:type-CarouselSlide",
+          children: [labelId],
+          props: { id: { kind: "set", value: key } },
+          repeat: true,
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+        },
+        {
+          kind: "node",
+          id: labelId,
+          definitionId: "lib:definition:text",
+          children: [],
+          props: {},
+          textsOf: "lib:template:component-carousel__track-1-text",
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+        },
+      ],
+      rootId,
+      key,
+      newId,
+      label: "Bind data",
+    });
+  }
   // ADR-310 Phase 4: a Table with no Row of its own gets a plain Row — a cell per column — which
   // `markRowTemplates` then marks (its cells read their columns' fields).
   if (typeOf(node.definitionId) === "Table") {

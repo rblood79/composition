@@ -129,6 +129,10 @@ export const CATALOG_DERIVED_DEFAULT_TYPES: ReadonlySet<string> = new Set([
  */
 export const ENTRY_DERIVED_DEFAULT_TYPES: ReadonlySet<string> = new Set([
   "PreviewTrigger",
+  "Carousel",
+  "CarouselTrack",
+  "CarouselSlide",
+  "ImageCropper",
   "TokenField",
   "Sheet",
   "Button",

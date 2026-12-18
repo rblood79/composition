@@ -1916,14 +1916,18 @@ export class CatalogGraph {
       );
       // ADR-258 Decision 8 — the last line: a color space · channel combination RAC throws on
       //   (the panel and the AI normalize before writing; import · paste · direct commands land here).
-      const colorError = catalogColorControlPropsError(
-        found.name.split("/")[0],
-        Object.fromEntries(
-          Object.entries(entry.props)
-            .filter(([, write]) => write.kind === "set")
-            .map(([key, write]) => [key, (write as { value?: unknown }).value]),
-        ),
+      const colorType = found.name.split("/")[0];
+      const colorProps = Object.fromEntries(
+        Object.entries(entry.props)
+          .filter(([, write]) => write.kind === "set")
+          .map(([key, write]) => [key, (write as { value?: unknown }).value]),
       );
+      if (colorType === "ColorPicker")
+        for (const key of ["sharesColor", "defaultValue"]) {
+          const write = entry.props[key];
+          if (!write) colorProps[key] = definition.defaults[key];
+        }
+      const colorError = catalogColorControlPropsError(colorType, colorProps);
       // ADR-341 Decision 4 — a connection to a field's choices keeps its inactive choices as disabled
       // items (`disabledKeys`): only a list that takes them may hold it (a RadioGroup · CheckboxGroup
       // would let a new input pick an inactive choice).

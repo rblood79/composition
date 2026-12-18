@@ -92,6 +92,7 @@ export function catalogValidationRulesFit(
 /** The field types that take `validate` (S2 1.8.2 — the installed types' `validate` prop). */
 export const CATALOG_VALIDATE_TYPES: ReadonlySet<string> = new Set([
   "TextField",
+  "OtpInput",
   "TextArea",
   "SearchField",
   "NumberField",

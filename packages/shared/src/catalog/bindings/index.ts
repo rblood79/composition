@@ -79,11 +79,17 @@ import { dialogBinding } from "./Dialog.binding";
 import { disclosureBinding } from "./Disclosure.binding";
 import { disclosurePanelBinding } from "./DisclosurePanel.binding";
 import { disclosureHeaderBinding } from "./DisclosureHeader.binding";
+import {
+  carouselBinding,
+  carouselSlideBinding,
+  carouselTrackBinding,
+} from "./Carousel.binding";
 import { accordionBinding } from "./Accordion.binding";
 import { dropZoneBinding } from "./DropZone.binding";
 import { fieldBinding } from "./Field.binding";
 import { fieldErrorBinding } from "./FieldError.binding";
 import { fileTriggerBinding } from "./FileTrigger.binding";
+import { imageCropperBinding } from "./ImageCropper.binding";
 import { fileUploadBinding } from "./FileUpload.binding";
 import { cardBinding } from "./Card.binding";
 import { cardPreviewBinding } from "./CardPreview.binding";
@@ -177,6 +183,7 @@ import { tagGroupBinding } from "./TagGroup.binding";
 import { textAreaBinding } from "./TextArea.binding";
 import { textBinding } from "./Text.binding";
 import { textFieldBinding } from "./TextField.binding";
+import { otpInputBinding } from "./OtpInput.binding";
 import { timeFieldBinding } from "./TimeField.binding";
 import { toastBinding } from "./Toast.binding";
 import { toggleButtonBinding } from "./ToggleButton.binding";
@@ -262,9 +269,11 @@ export * from "./Dialog.binding";
 export * from "./DisclosurePanel.binding";
 export * from "./DisclosureHeader.binding";
 export * from "./Accordion.binding";
+export * from "./Carousel.binding";
 export * from "./DropZone.binding";
 export * from "./FieldError.binding";
 export * from "./FileTrigger.binding";
+export * from "./ImageCropper.binding";
 export * from "./Card.binding";
 export * from "./CardPreview.binding";
 export * from "./CardView.binding";
@@ -438,6 +447,7 @@ const PRIMITIVE_BINDINGS: Readonly<Record<string, PrimitiveBinding>> = {
   // ADR-201 Phase 3 (2026-09-17): 대용량 파일 업로드 compound. internal source (RAC 에 없음),
   //   renderer "fileupload". 자식 DropZone/FileTrigger/frame(Text+ProgressBar) 는 origin template 의 자식 노드다.
   FileUpload: fileUploadBinding,
+  ImageCropper: imageCropperBinding,
   // ADR-314: S2 Skeleton — an element-less loading context; its content draws the loading look.
   Skeleton: skeletonBinding,
   // S2 체크리스트 부록 D.2 (2026-11-24): S2 ImageCoordinator — an element-less context revealing its
@@ -477,8 +487,12 @@ const PRIMITIVE_BINDINGS: Readonly<Record<string, PrimitiveBinding>> = {
   // S2와 같은 Accordion 이름을 사용한다. DOM은 RAC DisclosureGroup에 위임하고,
   // Canvas와 생성 CSS는 COMPONENT_RULES_TABLE.Accordion을 소비한다.
   Accordion: accordionBinding,
+  Carousel: carouselBinding,
+  CarouselTrack: carouselTrackBinding,
+  CarouselSlide: carouselSlideBinding,
   // family ② fields
   TextField: textFieldBinding,
+  OtpInput: otpInputBinding,
   // ADR-912 단계 5 선행-1: multi-line field RAC leaf (box+text generic, _hasChildren shell)
   TextArea: textAreaBinding,
   NumberField: numberFieldBinding,

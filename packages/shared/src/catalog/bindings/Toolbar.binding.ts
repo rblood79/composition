@@ -14,6 +14,7 @@
 
 import type { PrimitiveBinding } from "../types";
 import { actionButtonBinding } from "./ActionButton.binding";
+import { ARIA_LABELING_PROPS } from "./accessibilityProps";
 
 export const toolbarBinding: PrimitiveBinding = {
   // (The DOM is the shared action group — RAC `Toolbar` + the group context its ActionButtons read.)
@@ -28,6 +29,19 @@ export const toolbarBinding: PrimitiveBinding = {
   },
   props: {
     accepts: {
+      "aria-label": ARIA_LABELING_PROPS["aria-label"],
+      catalogMenubar: {
+        kind: "boolean",
+        label: "Menubar",
+        section: "behavior",
+        editorHidden: true,
+      },
+      menubarLoop: {
+        kind: "boolean",
+        label: "Loop menu navigation",
+        section: "behavior",
+        visibleWhen: { key: "catalogMenubar", equals: true },
+      },
       size: {
         kind: "size",
         label: "Size",

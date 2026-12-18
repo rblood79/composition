@@ -40,7 +40,10 @@ import { catalogCanvasMenuItems } from "../canvasMenu";
 import { catalogComponentCommands } from "../componentActions";
 import { catalogMenuHost } from "../shortcuts";
 import { catalogDefinitionList, catalogNewLayoutCommand } from "../layouts";
-import { catalogEditContract } from "../editContract";
+import {
+  catalogEditContract,
+  catalogPropertiesPatchCommand,
+} from "../editContract";
 import { catalogPageCommands } from "../pageSettings";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogWorkspaceProvider } from "../react";
@@ -211,6 +214,122 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
     await commit("hero-1_a");
     expect(stored()).toBe("hero-1_a");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("offers navigation behavior on a Navigation Menu instance while keeping a plain Nav unchanged", async () => {
+    const { workspace } = await open();
+    try {
+      workspace.execute(
+        insertNodes({
+          parent: { kind: "node", id: BODY },
+          entries: [
+            node(
+              "navigation-menu",
+              "lib:definition:origin-component-navigation-menu",
+            ),
+            node("ordinary-nav", "lib:definition:type-Nav"),
+            node("ordinary-link", "lib:definition:origin-component-link"),
+          ],
+          rootIds: [
+            id("navigation-menu"),
+            id("ordinary-nav"),
+            id("ordinary-link"),
+          ],
+          newId: workspace.newId,
+        }),
+      );
+      const graph = workspace.runtime.graph;
+      const target = { kind: "node", id: id("navigation-menu") } as const;
+      const inspect = (edited = target) =>
+        Object.fromEntries(
+          catalogEditContract(graph, workspace.readModel, edited)
+            .fields.filter((field) => !field.editorHidden)
+            .map((field) => [field.key, field.currentValue]),
+        );
+      const expected = {
+        orientation: "horizontal",
+        openOnHover: true,
+        delay: 150,
+        closeDelay: 150,
+        closeOnSelect: true,
+        defaultValue: "",
+        panelPlacement: "auto",
+        panelOffset: 0,
+      };
+      expect(inspect()).toMatchObject(expected);
+      const plain = inspect({ kind: "node", id: id("ordinary-nav") });
+      expect(Object.keys(plain)).toContain("selectedRoute");
+      expect(Object.keys(plain).filter((key) => key in expected)).toEqual([]);
+
+      const authored = {
+        orientation: "vertical",
+        openOnHover: false,
+        delay: 0,
+        closeDelay: 320,
+        closeOnSelect: false,
+        defaultValue: "explore",
+        panelPlacement: "beside",
+        panelOffset: 8,
+      };
+      const patch = catalogPropertiesPatchCommand(
+        graph,
+        [target],
+        authored,
+        (key) => inspect()[key],
+        new Set(),
+      );
+      expect(patch).toBeDefined();
+      if (!patch) throw new Error("Navigation Menu patch missing");
+      workspace.execute(patch);
+      expect(inspect()).toMatchObject(authored);
+      const nav = [...workspace.root.domInputs.values()].find(
+        (record) =>
+          record.sourceId === target.id &&
+          workspace.root.typeOf(record) === "Nav",
+      );
+      expect(nav?.props).toMatchObject(authored);
+      const link = [...workspace.root.domInputs.values()].find(
+        (record) =>
+          nav?.id === record.parentId &&
+          workspace.root.typeOf(record) === "Link",
+      );
+      const linkTarget = link && workspace.positionOfRecord(link.id)?.target;
+      expect(linkTarget).toBeDefined();
+      if (!linkTarget) throw new Error("Navigation Menu link target missing");
+      const closeOnSelect = (edited: typeof linkTarget) =>
+        catalogEditContract(graph, workspace.readModel, edited).fields.find(
+          (field) => field.key === "closeOnSelect",
+        );
+      expect(closeOnSelect(linkTarget)).toMatchObject({
+        editorHidden: false,
+        currentValue: false,
+      });
+      expect(
+        closeOnSelect({ kind: "node", id: id("ordinary-link") }),
+      ).toMatchObject({ editorHidden: true });
+      const override = catalogPropertiesPatchCommand(
+        graph,
+        [linkTarget],
+        { closeOnSelect: true },
+        () => false,
+        new Set(),
+      );
+      if (!override) throw new Error("Navigation Menu link patch missing");
+      workspace.execute(override);
+      expect(closeOnSelect(linkTarget)).toMatchObject({
+        currentValue: true,
+        isOverridden: true,
+      });
+      workspace.undo();
+      expect(closeOnSelect(linkTarget)).toMatchObject({
+        currentValue: false,
+        isOverridden: false,
+      });
+      workspace.undo();
+      expect(inspect()).toMatchObject(expected);
+    } finally {
+      workspace.dispose();
+    }
   });
 
   it("a collection offers no items manager — its items are child nodes or its data binding", async () => {

@@ -1,11 +1,3 @@
-/**
- * ADR-912 — ColorPicker container catalog cutover.
- *
- * Factory children(ColorArea/ColorSlider/ColorField)가 color UI를 소유한다. 컨테이너는 기존
- * preview fallback 과 같은 div shell 로 남기고, Skia 시각은 componentRulesTable generic shell 로
- * 전환한다.
- */
-
 import type { PrimitiveBinding } from "../types";
 
 export const colorPickerBinding: PrimitiveBinding = {
@@ -15,6 +7,16 @@ export const colorPickerBinding: PrimitiveBinding = {
   },
   props: {
     accepts: {
+      sharesColor: {
+        kind: "boolean",
+        label: "Share color",
+        section: "value",
+      },
+      defaultValue: {
+        kind: "rac-color",
+        label: "Initial color",
+        section: "value",
+      },
       size: {
         kind: "size",
         label: "Size",

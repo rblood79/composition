@@ -1,5 +1,9 @@
 import { isLibrarySamplePart } from "./originViewNode";
-import { catalogFixedPart } from "../../../../../packages/shared/src/catalog/document/originFork";
+import { CAROUSEL_INDICATOR_TEMPLATE } from "../../../../../packages/shared/src/catalog/document/carouselOrigins";
+import {
+  catalogFixedPart,
+  catalogPartSource,
+} from "../../../../../packages/shared/src/catalog/document/originFork";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { isBodyType } from "@composition/shared";
 import { moveNodes } from "../../../../../packages/shared/src/catalog/commands";
@@ -555,7 +559,10 @@ export class CatalogLayerTreeStore {
         position.target.kind === "node"
           ? graph.getEntry(position.target.id)
           : undefined;
-      const repeats = entry?.kind === "node" && entry.repeat === true;
+      const repeats =
+        (entry?.kind === "node" && entry.repeat === true) ||
+        catalogPartSource(graph.library, position.sourceId) ===
+          CAROUSEL_INDICATOR_TEMPLATE;
       const columnHidden =
         COLUMN_TYPES.has(typeName) &&
         (this.host.columnHidden?.(position) ?? false);

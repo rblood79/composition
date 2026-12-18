@@ -136,13 +136,45 @@ export function CatalogCalendarCell({
  */
 export function CatalogAutocomplete({
   serverFiltered,
+  commandFilter,
+  commandKeywords,
   ...props
-}: Omit<RAC.AutocompleteProps<object>, "filter"> & {
+}: Omit<RAC.AutocompleteProps<unknown>, "filter"> & {
   serverFiltered?: boolean;
+  commandFilter?: unknown;
+  commandKeywords?: ReadonlyMap<string, readonly string[]>;
 }): ReactElement {
-  const { contains } = RAC.useFilter({ sensitivity: "base" });
+  const { contains, startsWith } = RAC.useFilter({ sensitivity: "base" });
+  const filter: RAC.AutocompleteProps<unknown>["filter"] = (
+    text,
+    query,
+    node,
+  ) => {
+    const terms = [text, ...(commandKeywords?.get(String(node.key)) ?? [])];
+    if (commandFilter === "startsWith")
+      return terms.some((term) => startsWith(term, query));
+    if (commandFilter !== "fuzzy")
+      return terms.some((term) => contains(term, query));
+    const letters = [...normalizeCommandText(query)];
+    return terms.some((term) => {
+      let index = 0;
+      for (const letter of normalizeCommandText(term))
+        if (letter === letters[index]) index++;
+      return index === letters.length;
+    });
+  };
   return createElement(
     RAC.Autocomplete,
-    serverFiltered ? props : { ...props, filter: contains },
+    serverFiltered || commandFilter === "none"
+      ? props
+      : { ...props, filter: commandFilter ? filter : contains },
   );
+}
+
+function normalizeCommandText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .trim()
+    .toLocaleLowerCase();
 }

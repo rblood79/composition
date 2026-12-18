@@ -34,6 +34,7 @@ import {
 import { TIMELINE_ITEM_RULE, TIMELINE_RULE } from "../rule/timeline";
 import { GANTT_RULE } from "../rule/gantt";
 import { RATING_RULE } from "../rule/rating";
+import { OTP_INPUT_RULE } from "../rule/otpInput";
 /**
  * SSOT (직접 편집 정본) — theme rule base D3 시각 SSOT (ADR-912 ②-6-A).
  *
@@ -1355,6 +1356,37 @@ const ACTION_BUTTON_SIZES = Object.fromEntries(
 
 // ── 여러 rule 이 같이 쓰는 블록 (값이 통째로 같은 것 — 한 곳에서 고친다) ──
 /** 자기 상자가 없는 감싸개 · 구획 (trigger · section · Skeleton …) 의 크기 — 글자 기준만. */
+const CAROUSEL_LAYOUT = {
+  display: "flex",
+  flexDirection: "column",
+  width: "100%",
+  gap: "var(--spacing-sm)",
+};
+const CAROUSEL_TRACK_LAYOUT = {
+  display: "flex",
+  flexDirection: "row",
+  width: "100%",
+  overflow: "auto",
+};
+const CAROUSEL_SLIDE_LAYOUT = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  width: "100%",
+  minHeight: "128px",
+  flexShrink: "0",
+};
+
+const IMAGE_CROPPER_LAYOUT = {
+  width: "100%",
+  maxWidth: "360px",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-start",
+  gap: "var(--spacing-sm)",
+};
+
 const NO_BOX_SIZES = {
   M: {
     height: 0,
@@ -6971,6 +7003,51 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
     },
   },
+  Carousel: {
+    variants: {},
+    sizes: NO_BOX_SIZES,
+    containerStyles: CAROUSEL_LAYOUT,
+    structure: {
+      archetype: "container",
+      element: "div",
+      containerStyles: CAROUSEL_LAYOUT,
+    },
+  },
+  CarouselTrack: {
+    variants: {},
+    sizes: NO_BOX_SIZES,
+    containerStyles: CAROUSEL_TRACK_LAYOUT,
+    structure: {
+      archetype: "container",
+      element: "div",
+      containerStyles: CAROUSEL_TRACK_LAYOUT,
+      composition: {
+        delegation: [],
+        rootSelectors: {
+          "&": { styles: { "scroll-snap-type": "x mandatory" } },
+        },
+      },
+    },
+  },
+  CarouselSlide: {
+    defaultVariant: "default",
+    variants: {
+      default: {
+        paint: { backgroundColor: { default: "{color.neutral-subtle}" } },
+      },
+    },
+    sizes: NO_BOX_SIZES,
+    containerStyles: CAROUSEL_SLIDE_LAYOUT,
+    structure: {
+      archetype: "container",
+      element: "div",
+      containerStyles: CAROUSEL_SLIDE_LAYOUT,
+      composition: {
+        delegation: [],
+        rootSelectors: { "&": { styles: { "scroll-snap-align": "start" } } },
+      },
+    },
+  },
   Accordion: {
     defaultVariant: "default",
     defaultSize: "M",
@@ -7233,6 +7310,31 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   기존 rule 이 그린다 — 신규 시각 채널 0 (generate-css 확장 없음). Skia/레이아웃 엔진 컨테이너
   //   배치는 factory props.style 이 SSOT (ADR-907 Layer B — DropZone 동형), rule 의 gap 은
   //   generated CSS emit 전용.
+  ImageCropper: {
+    variants: {},
+    sizes: NO_BOX_SIZES,
+    containerStyles: IMAGE_CROPPER_LAYOUT,
+    structure: {
+      archetype: "container",
+      element: "div",
+      containerStyles: IMAGE_CROPPER_LAYOUT,
+      composition: {
+        delegation: [],
+        staticSelectors: {
+          "> .react-aria-ImageCropper-preview": {
+            "max-width": "100%",
+            height: "auto",
+          },
+          "> .react-aria-Slider": { width: "100%" },
+          "> .react-aria-ImageCropper-actions": {
+            display: "flex",
+            "flex-wrap": "wrap",
+            gap: "var(--spacing-sm)",
+          },
+        },
+      },
+    },
+  },
   FileUpload: {
     defaultVariant: "default",
     defaultSize: "M",
@@ -15816,6 +15918,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
     },
   },
+  OtpInput: OTP_INPUT_RULE,
   TextField: {
     defaultSize: "M",
     defaultVariant: "default",

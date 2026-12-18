@@ -53,6 +53,28 @@ import {
 } from "./paletteInsert";
 
 const ORIGIN_PREFIX = "lib:definition:origin-";
+const NAVIGATION_MENU_DEFINITION =
+  "lib:definition:origin-component-navigation-menu";
+const COMMAND_DEFINITION = "lib:definition:origin-component-command";
+
+function reusableOwner(
+  graph: CatalogReader,
+  target: EditTarget,
+  definitionId: DefinitionId,
+): EditTarget | undefined {
+  // An owned link may be in a generic wrapper or a filled template slot. Both
+  // inherit navigation behavior from the menu instance on their owner chain.
+  for (
+    let id = target.kind === "node" ? graph.ownerOf(target.id) : target.ownerId;
+    id;
+    id = graph.ownerOf(id)
+  ) {
+    const node = graph.getEntry(id);
+    if (node?.kind === "node" && node.definitionId === definitionId)
+      return { kind: "node", id: node.id };
+  }
+}
+
 /** A reusable origin's type by its definition id (read per selection and per edited key). */
 const ORIGIN_NAME_BY_ID: ReadonlyMap<string, string> = new Map(
   REUSABLE_ORIGIN_DEFINITIONS.map((definition) => [
@@ -130,6 +152,11 @@ export function catalogEditContract(
   const node = { type };
   const ownedContent = catalogOwnedFieldContent(graph, target, type);
   const contracts = catalogSemanticContracts(definitionId, type);
+  const navigationMenu =
+    type === "Link" && reusableOwner(graph, target, NAVIGATION_MENU_DEFINITION);
+  const commandItem =
+    (type === "MenuItem" || type === "ListBoxItem") &&
+    reusableOwner(graph, target, COMMAND_DEFINITION);
   // `defaultWhen` 조건이 읽는 형제 prop 값 (저장값, 없으면 그 키의 default).
   const conditionProps = (contract: PropContract): Record<string, unknown> => {
     const values: Record<string, unknown> = {};
@@ -164,8 +191,12 @@ export function catalogEditContract(
         };
       }
       const reading = readModel.propSource(target, key);
+      const isNavigationLinkClose = navigationMenu && key === "closeOnSelect";
       const baseValue =
         reading.inherited.value ??
+        (isNavigationLinkClose
+          ? readModel.propSource(navigationMenu, key).value !== false
+          : undefined) ??
         (contract.defaultWhen
           ? contractDefault(contract, conditionProps(contract))
           : contract.default);
@@ -192,7 +223,10 @@ export function catalogEditContract(
         options: deriveOptions(contract, rule, node, key),
         itemsManager: contract.itemsManager,
         visibleWhen: contract.visibleWhen,
-        editorHidden: contract.editorHidden,
+        editorHidden:
+          isNavigationLinkClose || (commandItem && key === "commandKeywords")
+            ? false
+            : contract.editorHidden,
         defaultOf:
           contract.defaultWhen && reading.value === undefined
             ? contract

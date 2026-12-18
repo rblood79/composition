@@ -8,6 +8,16 @@ export const tokenFieldBinding: PrimitiveBinding = {
       description: { kind: "string", label: "Description", section: "content" },
       // 문서는 문자열, 실행 중에는 RAC TokenFieldValue. 구간은 공통 tokenizer에서 파생한다.
       value: { kind: "string", label: "Value", section: "value" },
+      mentionSuggestions: {
+        kind: "string-array",
+        label: "Mention Suggestions",
+        section: "content",
+      },
+      tagSuggestions: {
+        kind: "string-array",
+        label: "Tag Suggestions",
+        section: "content",
+      },
       placeholder: { kind: "string", label: "Placeholder", section: "content" },
       // S2 체크리스트 §4.1 (2026-11-22): S2 에 TokenField 가 없어 TextArea 의 크기 단계 (S · M · L · XL).
       size: {

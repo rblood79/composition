@@ -110,6 +110,7 @@ export const CATALOG_LABEL_NODE_FIELDS: Readonly<
   Record<string, "necessity" | "none">
 > = {
   textfield: "necessity",
+  otpinput: "none",
   textarea: "necessity",
   numberfield: "necessity",
   searchfield: "necessity",

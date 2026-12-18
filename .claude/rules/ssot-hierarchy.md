@@ -24,7 +24,7 @@ composition 아키텍처는 **3개의 독립 domain**으로 구성된다. 각 do
   - RAC 컴포넌트의 DOM 구조 재작성
   - aria 속성 수동 작성 (RAC가 제공하는 것 사용) — 사용자 컴포넌트 (catalog · Preview · Publish) 한정, 빌더 chrome 은 아래 예외
   - 접근성 동작 변경
-- **사용자 컴포넌트의 D1 예외 — 닫힌 목록 (전문은 [ssot-d1-exceptions.md](ssot-d1-exceptions.md), 해당 runtime 파일 · D1 게이트 · ADR 작업 시 자동 로드)**: Table 칸 범위 선택 (ADR-315 · 317) · TokenField 필수 · 오류 · Resizable 손잡이 (ADR-318) · Cascader 폼 값 input (ADR-322) · 일정 · 공정 끌기 (ADR-323) · Chart 표식 선택 (ADR-327) · StepList 키 이동 (ADR-335) · 레이아웃 랜드마크 · skip link (ADR-340). 각 항목은 사용자 결정으로 범위를 닫았고 대조 게이트가 있다 — 목록 밖 구현 · 다른 컴포넌트로의 확대는 규칙 위반이다. 이 영역을 고치기 전에 전문을 읽는다.
+- **사용자 컴포넌트의 D1 예외 — 닫힌 목록 (전문은 [ssot-d1-exceptions.md](ssot-d1-exceptions.md), 해당 runtime 파일 · D1 게이트 · ADR 작업 시 자동 로드)**: Table 칸 범위 선택 (ADR-315 · 317) · TokenField 필수 · 오류 · Resizable 손잡이 (ADR-318) · Cascader 폼 값 input (ADR-322) · 일정 · 공정 끌기 (ADR-323) · Chart 표식 선택 (ADR-327) · StepList 키 이동 (ADR-335) · 레이아웃 랜드마크 · skip link (ADR-340) · [Menubar 메뉴 간 전환](../../docs/adr/design/349-page-component-interactions-breakdown.md#menubar-결정) · [Navigation Menu 패널 탐색·전환](../../docs/adr/design/349-page-component-interactions-breakdown.md#navigation-menu-결정) (ADR-349). 각 항목은 사용자 결정으로 범위를 닫았고 대조 게이트가 있다 — 목록 밖 구현 · 다른 컴포넌트로의 확대는 규칙 위반이다. 이 영역을 고치기 전에 전문을 읽는다.
 - **빌더 chrome 예외 — 수동 ARIA 허용 (사용자 결정 2026-11-10)**: 빌더 패널 · 메뉴 등 chrome 은 RAC 컴포넌트가 렌더 비용을 키우는 곳에서 ARIA 속성을 직접 적을 수 있다 (예: 패널 `Section` — RAC `Disclosure` 대신 자체 구현). 속성 이름 · 값은 설치본 RAC · react-aria hook 이 같은 패턴에 내는 계약 (`aria-expanded` · `aria-controls` · `role` · `aria-labelledby` …) 을 따른다. 사용자 컴포넌트는 예외 없음 — Preview · Publish 의 DOM 계약은 RAC 그대로다. (Why: [rule-why/ssot-hierarchy.md](../skills/composition-patterns/reference/rule-why/ssot-hierarchy.md) §D1)
 
 ### D2 (Props/API)

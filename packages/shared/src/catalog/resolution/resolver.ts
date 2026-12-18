@@ -1,9 +1,15 @@
 import { isLibrarySamplePart, originOfSample } from "../runtime/originViewNode";
 import { cellProvenanceOf } from "../../collections/cellProvenance";
 import { presentWithGiven } from "./positions";
+import { catalogRowRecordId } from "./recordIdentity";
 import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
 
 import { GANTT_TASK_TEMPLATE } from "../document/ganttOrigins";
+import {
+  CAROUSEL_INDICATOR_TEMPLATE,
+  CAROUSEL_ROOT_TEMPLATE,
+  carouselControlOfTemplate,
+} from "../document/carouselOrigins";
 import {
   EVENT_DAY_LIST_DEFINITION,
   EVENT_EDITOR_DEFINITION,
@@ -28,7 +34,7 @@ import {
 import { CATALOG_UNAVAILABLE_DATA_PROP } from "../runtime/unavailableDates";
 import { catalogAvatarCssSize } from "../document/avatarSizeValue";
 import { bindTemplateValue } from "../document/templateBindingValue";
-import { boundLabelOrigin } from "../document/originFork";
+import { boundLabelOrigin, catalogPartSource } from "../document/originFork";
 import {
   catalogCopyProps,
   catalogDefinitionDefaults,
@@ -461,6 +467,8 @@ export type CatalogRowSource = ((
    */
   slices?: CatalogRowSlices,
 ) => CatalogBoundRows | undefined) & {
+  /** The current layout's page count, keyed by the resolved Carousel's identity. */
+  readonly carouselPages?: (ownerIdentity: string) => number | undefined;
   /**
    * ADR-310 Phase 7 — a paged list's pages (`rowDisplay` `pages`): the count (absent = unknown — a
    * cursor-only endpoint steps back and forth) and the page shown. Absent = not paged here (the
@@ -2314,12 +2322,30 @@ export function resolveCatalogNode(
       if (cascaderKeeps.has(owner)) return owner;
     return undefined;
   };
+  const carouselPageRuns = new Set<string>();
   const repeatRows = (
     id: string,
     instancePath: readonly (NodeId | TemplateId)[],
     ownerRows: readonly CatalogBoundRow[] | undefined,
     outerRow: CatalogBoundRow | undefined,
   ): readonly CatalogBoundRow[] | undefined => {
+    if (catalogPartSource(library, id) === CAROUSEL_INDICATOR_TEMPLATE) {
+      carouselPageRuns.add(id);
+      const identity = `${instancePath.join("/")}::${instancePath.at(-1)}`;
+      const count =
+        (outerRow &&
+          rows?.carouselPages?.(catalogRowRecordId(identity, outerRow.key))) ??
+        rows?.carouselPages?.(identity);
+      // Use the first button as the document sample until the scrollport is measured.
+      const length = count === undefined ? 1 : count > 1 ? count : 0;
+      return Array.from({ length }, (_, index) => {
+        const page = index + 1;
+        return {
+          key: String(page),
+          values: { page, pageCount: length, pageLabel: String(page) },
+        };
+      });
+    }
     if (!repeats(id)) return undefined;
     const entry = graph.getEntry(id as NodeId) as NodeEntry;
     if (entry.binding && entry.binding.key === undefined) {
@@ -4462,6 +4488,16 @@ export function resolveCatalogNode(
       const labelField = rowLabelField(ownedRowing?.rowLabel, props, ownedType);
       if (labelField)
         props.children = String(ownedRow.values[labelField] ?? "");
+      // The Carousel's supplied slide label follows the row. An authored edit keeps its text.
+      if (
+        ownedType === "Text" &&
+        node.props.children === undefined &&
+        typeof node.textsOf === "string" &&
+        /^lib:template:component-carousel__track-\d+-text$/.test(
+          catalogPartSource(library, node.textsOf),
+        )
+      )
+        props.children = String(ownedRow.values.label ?? ownedRow.key);
       if (cellField !== undefined && cellField in ownedRow.values) {
         const explanation = cellProvenanceOf(
           catalogRowSource(ownedRow.values),
@@ -4794,8 +4830,9 @@ export function resolveCatalogNode(
     // (ADR-326 §4.2 — a Cascader's row template sits in its list box: the rows reach it the way
     //  a picker's reach its ListBox, no owner case of its own.)
     const childRows =
-      (["Tabs", "TabList"].includes(ownedType) ? rowSet : undefined) ??
-      ownedRowing?.rowSet;
+      (["Tabs", "TabList", "Carousel", "CarouselTrack"].includes(ownedType)
+        ? rowSet
+        : undefined) ?? ownedRowing?.rowSet;
     const ownedItems = childRows
       ? ownedChildren.filter((childId) => {
           const child = graph.getEntry(childId);
@@ -5603,6 +5640,39 @@ export function resolveCatalogNode(
         if (layer.sizing) applyWrites(sizing, layer.sizing);
     }
     if (row) {
+      if (
+        carouselPageRuns.has(templateId) &&
+        rowing?.rowStart &&
+        typeof row.values.page === "number" &&
+        typeof row.values.pageCount === "number"
+      ) {
+        let carousel = parent;
+        while (
+          carousel &&
+          ruleDefinitionOf(carousel.definitionId).name !== "Carousel"
+        )
+          carousel = carousel.parent;
+        const initial = carousel?.props.defaultPage;
+        const current =
+          typeof initial === "number" &&
+          Number.isSafeInteger(initial) &&
+          initial > 0
+            ? Math.min(initial, row.values.pageCount)
+            : 1;
+        props._carouselPage = row.values.page;
+        props._carouselCurrent = current === row.values.page;
+        const usesDefault = (key: string, value: string) =>
+          props[key] === value &&
+          !wroteKey(patch?.props, key) &&
+          !Object.hasOwn(propertyWrite?.props ?? {}, key) &&
+          !Object.hasOwn(libraryPatch?.props ?? {}, key);
+        props._carouselDefaultVariant = usesDefault("variant", "secondary");
+        props._carouselDefaultFillStyle = usesDefault("fillStyle", "outline");
+        if (props._carouselCurrent) {
+          if (props._carouselDefaultVariant) props.variant = "accent";
+          if (props._carouselDefaultFillStyle) props.fillStyle = "fill";
+        }
+      }
       bindRowFormat(templateTypeName(templateId), props, row);
       // (Authored = the node's own writes — an instance's, a path patch's, a component property's;
       //  what the origin template holds — a Meter's `maxValue` 100 — is its default, not the node's.)
@@ -6265,6 +6335,17 @@ export function resolveCatalogNode(
               part.definitionId === EVENT_DAY_LIST_DEFINITION,
           )
         : [];
+    // A filled Carousel Parts slot owns the track and ordinary controls,
+    // while the origin still owns its optional playback and paging controls.
+    const carouselControls =
+      change?.kind === "fillSlot" &&
+      catalogPartSource(library, templateId) === CAROUSEL_ROOT_TEMPLATE
+        ? children.filter((part) =>
+            carouselControlOfTemplate(
+              catalogPartSource(library, part.sourceId),
+            ),
+          )
+        : undefined;
     let ownedRowItems = 0;
     const outerPresence = ownedPresence;
     if (change?.kind === "fillSlot" && innerPlace) {
@@ -6480,6 +6561,7 @@ export function resolveCatalogNode(
       )
         children.push(surface);
     }
+    if (carouselControls) children.push(...carouselControls);
     for (const rule of stateVisual(template.definitionId, nodeState))
       applyWrites(visual, rule);
     if (nodeState && template.stateRules?.[nodeState])

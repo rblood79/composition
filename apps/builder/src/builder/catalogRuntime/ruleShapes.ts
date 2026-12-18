@@ -1,4 +1,5 @@
 import { edgePixels } from "./boxModel";
+import { catalogOtpInputShapes } from "./otpInputShapes";
 import { isGanttPart } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
 import { activeComponentRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
@@ -1006,6 +1007,16 @@ export function ensureChartFamily(
 
 function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
   const { rect, rule, type } = input;
+  const otpCode = input.paintProps?.otpCode;
+  if (typeof otpCode === "string")
+    return catalogOtpInputShapes(
+      rect,
+      otpCode,
+      input.paintProps?.otpDisabled === true,
+      typeof input.paintProps?.otpLength === "number"
+        ? input.paintProps.otpLength
+        : undefined,
+    );
   const { ctx } = ruleShapeContext(input);
   const { props, visual, paint, size: sizeSpec } = ctx;
   if (BOX_SIZE_TYPES.has(type)) {

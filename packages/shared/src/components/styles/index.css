@@ -53,7 +53,8 @@
 @import "./Radio.css";
 @import "./generated/FileTrigger.css";
 @import "./generated/DropZone.css";
-@import "./generated/FileUpload.css"; /* ADR-201: FileUpload compound 컨테이너 shell (column flex · gap). 미import 시 DOM 자식이 세로로 안 쌓여 Skia(factory style) 와 발산 */
+@import "./generated/FileUpload.css";
+@import "./generated/ImageCropper.css"; /* ADR-201: FileUpload compound 컨테이너 shell (column flex · gap). 미import 시 DOM 자식이 세로로 안 쌓여 Skia(factory style) 와 발산 */
 @import "./ColorSwatch.css";
 @import "../CollectionErrorState.css";
 @import "./Tooltip.css";
@@ -176,6 +177,9 @@
 @import "./generated/TagGroup.css"; /* ADR-297 Phase 3g: Tag 선택 · focus 상태 블록 (rule 에 생성 sheet 가 없다) */
 @import "./generated/ToggleButtonGroup.css";
 @import "./generated/Accordion.css";
+@import "./generated/Carousel.css";
+@import "./generated/CarouselSlide.css";
+@import "./generated/CarouselTrack.css";
 
 /* Simple Compositions */
 @import "./generated/Disclosure.css";
@@ -191,6 +195,7 @@
 
 /* Text Input Components — skipCSSGeneration, 수동 CSS */
 @import "./generated/TextField.css";
+@import "./generated/OtpInput.css";
 @import "./generated/TokenField.css";
 @import "./generated/TokenInput.css";
 @import "./generated/Token.css";
@@ -248,6 +253,7 @@
 @import "./generated/DateRangePicker.css";
 
 /* Navigation & Layout */
+@import "./NavigationMenu.css";
 @import "./generated/Slot.css";
 @import "./generated/Tabs.css";
 @import "./generated/SelectionIndicator.css";

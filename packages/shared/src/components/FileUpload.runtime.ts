@@ -10,6 +10,7 @@ import { Children, isValidElement, type ReactNode } from "react";
 export const FILE_UPLOAD_INPUT_CHILD_TYPES: ReadonlySet<string> = new Set([
   "DropZone",
   "FileTrigger",
+  "ImageCropper",
 ]);
 
 export type ActiveModule = typeof import("./FileUploadActive");

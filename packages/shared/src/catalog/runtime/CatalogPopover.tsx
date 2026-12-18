@@ -12,6 +12,7 @@ import { PopoverContext } from "react-aria-components/Popover";
 import { composeRenderProps } from "react-aria-components/composeRenderProps";
 import { useSlottedContext } from "react-aria-components/slots";
 import { Popover, type PopoverProps } from "../../components/Popover";
+import { useCatalogMenubarPopover } from "./menubar.components";
 import { catalogPickerOverlayPadding } from "./overlayLayout";
 import { PICKER_POPOVER_TYPES } from "./pickerSelection";
 
@@ -53,6 +54,7 @@ function PositionedPopover(props: PopoverProps) {
   const context = useSlottedContext(PopoverContext, props.slot);
   const state = useContext(OverlayTriggerStateContext);
   const trigger = props.trigger ?? context?.trigger;
+  const menubar = useCatalogMenubarPopover(trigger);
   const triggerRef = props.triggerRef ?? context?.triggerRef;
   const picker = !!trigger && PICKER_POPOVER_TYPES.has(trigger);
   const content = useContext(CatalogPopoverContentContext);
@@ -105,6 +107,22 @@ function PositionedPopover(props: PopoverProps) {
         ),
       }
     : {};
+  if (menubar)
+    return (
+      <Popover
+        {...props}
+        {...own}
+        data-catalog-menubar-popup={menubar.popupId}
+        autoFocus={false}
+        restoreFocus={false}
+        isNonModal
+        placement={menubar.placement ?? props.placement}
+        shouldCloseOnInteractOutside={(target) =>
+          menubar.shouldCloseOnInteractOutside(target) &&
+          (props.shouldCloseOnInteractOutside?.(target) ?? true)
+        }
+      />
+    );
   // RAC 날짜 선택기의 Dialog가 Tab 순환과 닫힌 뒤 포커스 복원을 담당한다.
   // 안쪽 복원 scope가 먼저 Tab을 가로채면 마지막 날짜 셀에 포커스가 갇힌다.
   if (trigger === "DatePicker" || trigger === "DateRangePicker")

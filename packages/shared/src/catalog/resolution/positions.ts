@@ -1,4 +1,8 @@
 import { isLibrarySamplePart } from "../runtime/originViewNode";
+import {
+  CAROUSEL_ROOT_TEMPLATE,
+  carouselControlOfTemplate,
+} from "../document/carouselOrigins";
 import { tableHasEditingForm } from "./tableEditorPresence";
 import { catalogColumnHasMenu } from "./tableColumns";
 import type {
@@ -16,6 +20,7 @@ import type {
   TemplateId,
 } from "../document/types";
 import { CatalogValidationError } from "../document/validation";
+import { catalogPartSource } from "../document/originFork";
 import { isPropVar } from "../document/valueType";
 import {
   hasStateTemplateSyntax,
@@ -473,13 +478,15 @@ function nodePropsOnPath(
 function ownedPresentWithGiven(
   reader: CatalogReader,
   node: NodeEntry,
+  options: ChildPositionOptions,
 ): boolean {
   if (!node.presentWith) return true;
   for (let id = reader.ownerOf(node.id); id; id = reader.ownerOf(id)) {
     const owner = reader.getEntry(id);
     if (owner?.kind !== "node") return true;
     const rootId = templateRootOf(reader, owner.definitionId);
-    if (rootId)
+    if (rootId) {
+      options.trackPresenceOwner?.(owner.id);
       return presentWithGiven(
         reader,
         owner,
@@ -487,6 +494,7 @@ function ownedPresentWithGiven(
         [rootId],
         node.presentWith,
       );
+    }
   }
   return true;
 }
@@ -495,6 +503,8 @@ function ownedPresentWithGiven(
 export interface ChildPositionOptions {
   /** List switched-off template positions too (`disabled: true`), so they can be switched on. */
   includeDisabled?: boolean;
+  /** A condition can change the row list when the owner's values change. */
+  trackPresenceOwner?: (id: NodeId) => void;
 }
 
 /**
@@ -541,18 +551,19 @@ function templatePosition(
   const inheritedEnabled = libraryPatch?.enabled ?? template.enabled ?? true;
   const enabled = patch?.enabled ?? inheritedEnabled;
   if (!enabled && !options.includeDisabled) return undefined;
-  if (
-    template.presentWith &&
-    !isLibrarySamplePart(owner.id, instancePath) &&
-    !presentWithGiven(
-      reader,
-      owner,
-      instancePath,
-      scope.path,
-      template.presentWith,
+  if (template.presentWith && !isLibrarySamplePart(owner.id, instancePath)) {
+    options.trackPresenceOwner?.(owner.id);
+    if (
+      !presentWithGiven(
+        reader,
+        owner,
+        instancePath,
+        scope.path,
+        template.presentWith,
+      )
     )
-  )
-    return undefined;
+      return undefined;
+  }
   return {
     target: {
       kind: "descendant",
@@ -639,7 +650,7 @@ export function childPositions(
         : []),
       ...node.children
         .map((id) => readNode(reader, id))
-        .filter((child) => ownedPresentWithGiven(reader, child))
+        .filter((child) => ownedPresentWithGiven(reader, child, options))
         .map((child) => ownedPosition(child, [...instancePath, child.id])),
     ];
   }
@@ -652,22 +663,43 @@ export function childPositions(
     instancePath,
     scope.path,
   );
+  const carouselControls =
+    change?.kind === "fillSlot" &&
+    catalogPartSource(reader.library, templateId) === CAROUSEL_ROOT_TEMPLATE
+      ? readTemplate(reader, templateId).children.flatMap((id) => {
+          if (!carouselControlOfTemplate(catalogPartSource(reader.library, id)))
+            return [];
+          const control = templatePosition(
+            reader,
+            { ...scope, path: [...scope.path, id] },
+            instancePath,
+            options,
+          );
+          return control ? [control] : [];
+        })
+      : [];
   if (change?.kind === "fillSlot" && inner)
     // An inner owner's slot contents: template positions of the instance (ADR-260 Decision 11).
-    return change.childIds.flatMap((id) => {
-      const child = templatePosition(
-        reader,
-        { owner: owner.id, path: [...inner.templatePath, id] },
-        inner.instancePath,
-        options,
-      );
-      return child ? [child] : [];
-    });
+    return [
+      ...change.childIds.flatMap((id) => {
+        const child = templatePosition(
+          reader,
+          { owner: owner.id, path: [...inner.templatePath, id] },
+          inner.instancePath,
+          options,
+        );
+        return child ? [child] : [];
+      }),
+      ...carouselControls,
+    ];
   if (change?.kind === "fillSlot")
-    return change.childIds
-      .map((id) => readNode(reader, id))
-      .filter((child) => ownedPresentWithGiven(reader, child))
-      .map((child) => ownedPosition(child, [...instancePath, child.id]));
+    return [
+      ...change.childIds
+        .map((id) => readNode(reader, id))
+        .filter((child) => ownedPresentWithGiven(reader, child, options))
+        .map((child) => ownedPosition(child, [...instancePath, child.id])),
+      ...carouselControls,
+    ];
   const template = readTemplate(reader, templateId);
   const nestedRoot = templateRootOf(reader, template.definitionId);
   const nestedPath = [...instancePath, templateId];

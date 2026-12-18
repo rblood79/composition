@@ -31,7 +31,7 @@ import { ListBox, ListBoxItem } from "../../components/ListBox";
 
 import { MenuButton } from "../../components/Menu";
 
-import { MenuTrigger } from "../../components/MenuTrigger";
+import { CatalogMenubarMenuTrigger } from "./menubar.components";
 
 import { Modal } from "../../components/Modal";
 
@@ -119,7 +119,7 @@ export const INTERNAL_RENDERERS: Readonly<
   tooltip: Tooltip,
   // ADR-255: the Tooltip origin's root.
   tooltiptrigger: TooltipTrigger,
-  menutrigger: MenuTrigger,
+  menutrigger: CatalogMenubarMenuTrigger,
   dropzone: DropZoneIntake,
   fileupload: FileUpload,
 };

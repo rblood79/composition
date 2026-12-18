@@ -99,6 +99,7 @@ describe("componentCatalog — family ① (primitives) 구성", () => {
         "FileTrigger",
         // ADR-201 Phase 3: 대용량 파일 업로드 compound
         "FileUpload",
+        "ImageCropper",
         "Icon",
         "Link",
         "Separator",
@@ -141,6 +142,10 @@ describe("componentCatalog — family ① (primitives) 구성", () => {
         // ADR-912 container shell 3 (2026-06-04): box형 시맨틱 컨테이너 leaf (internal source)
         "body",
         "Nav",
+        // ADR-349 Carousel과 작성용 트랙·슬라이드.
+        "Carousel",
+        "CarouselTrack",
+        "CarouselSlide",
         // ADR-912 (B+icon) (2026-06-08): Calendar 헤더 leaf (leading/inline icon escape). (옛 Disclosure 헤더 ·
         //   chevron 은 ADR-256 Phase 8e 에서 삭제.)
         "CalendarHeader",
