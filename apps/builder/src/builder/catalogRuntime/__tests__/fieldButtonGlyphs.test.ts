@@ -34,6 +34,7 @@ const CASES: Array<{
   { name: "DateRangePicker", type: "DateRangePicker" },
   { name: "NumberField", type: "NumberField" },
   { name: "Select", type: "Select" },
+  { name: "Cascader", type: "Cascader" },
   { name: "SearchField", type: "SearchField", props: { value: "x" } },
   {
     name: "TextField password",

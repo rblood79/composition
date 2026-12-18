@@ -44,21 +44,39 @@ export const FIELD_BUTTON_SM_OWNERS: ReadonlySet<string> = new Set([
   "DateRangePicker",
   "TextField",
 ]);
-/** The fields whose button is a circle — S2 `ClearButton.tsx` `borderRadius: 'full'` (`fieldButton` `full`). */
+/** The fields whose button is a circle — S2 `ClearButton.tsx` `borderRadius: 'full'` (`fieldButton` `full-<size>`). */
 export const FIELD_BUTTON_FULL_OWNERS: ReadonlySet<string> = new Set([
   "SearchField",
+]);
+/**
+ * The fields whose button is a Picker trigger (S2 `Picker.tsx` `inputButton`): the field's own size
+ * corner like any field button, and the field button glyph — `picker-<size>`. A Pagination's page
+ * buttons are `<size>` alone (the corner, not the glyph).
+ */
+export const FIELD_BUTTON_PICKER_OWNERS: ReadonlySet<string> = new Set([
+  "Select",
+  "Cascader",
 ]);
 /** The FieldButton origin's definition — a field's button (ComboBox · date pickers) and the Library sample. */
 export const FIELD_BUTTON_DEFINITION_ID =
   "lib:definition:origin-component-fieldbutton";
 
+/** The kind families of a field button: `<size>` alone is a Pagination's page button. */
+export type FieldButtonFamily = "sm" | "picker" | "full";
+/** `<family>-<size>` — the key of one Button-rule `field-button` block (`componentRulesTable.ts`). */
+export const catalogFieldButtonFamilyKind = (
+  family: FieldButtonFamily,
+  size: string,
+): string => `${family}-${size}`;
+
 /**
  * A Button's derived `fieldButton` — the key of the Button rule's `field-button` blocks (DOM
- * `data-field-button`, Canvas `containerVariants`): the Button's own size for a button a field owns,
- * `sm-<size>` for the `sm`-corner fields, `full` for a SearchField's clear button. A FieldButton
- * outside a field (its Library sample, a placed one) is S2's field button too — the `sm` corner,
- * not the Button pill. Undefined for any other Button. One function: `presence.ts` (the record's
- * derived prop) and the resolver (a part rule's owner condition) read it.
+ * `data-field-button`, Canvas `containerVariants`): `sm-<size>` for the `sm`-corner fields,
+ * `picker-<size>` for a Select · Cascader trigger, `full-<size>` for a SearchField's clear button, the
+ * Button's own size for a Pagination's. A FieldButton outside a field (its Library sample, a placed
+ * one) is S2's field button too — the `sm` kind, not the Button pill. Undefined for any other
+ * Button. One function: `presence.ts` (the record's derived prop) and the resolver (a part rule's
+ * owner condition) read it.
  */
 export function catalogFieldButtonKind(
   ownerType: string | undefined,
@@ -72,7 +90,10 @@ export function catalogFieldButtonKind(
       : undefined;
   if (field === undefined)
     return isFieldButtonOrigin ? catalogFieldButtonSquareKind(size) : undefined;
-  if (FIELD_BUTTON_FULL_OWNERS.has(field)) return "full";
+  if (FIELD_BUTTON_FULL_OWNERS.has(field))
+    return catalogFieldButtonFamilyKind("full", size);
+  if (FIELD_BUTTON_PICKER_OWNERS.has(field))
+    return catalogFieldButtonFamilyKind("picker", size);
   return FIELD_BUTTON_SM_OWNERS.has(field)
     ? catalogFieldButtonSquareKind(size)
     : size;

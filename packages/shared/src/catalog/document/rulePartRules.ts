@@ -166,33 +166,6 @@ const SUBPART_CHILD_PROPS: Readonly<
 const GLYPH_TOKENS: Readonly<Record<string, { box: boolean }>> = {
   ".react-aria-Icon svg": { box: true },
   ".react-aria-Group > .react-aria-Icon svg": { box: true },
-  ".react-aria-Button .react-aria-Icon svg": { box: true },
-};
-// A declared descendant can address a different instance of the same child type.
-// SearchField's Group Icon is the search glyph; its Button's Icon is the clear glyph (reached
-// through the Group — `CATALOG_PART_RULE_PASS_HOSTS`).
-const WRAPPED_PART_TOKENS: Readonly<
-  Record<string, Readonly<Record<string, { childType: string; via: string }>>>
-> = {
-  SearchField: {
-    ".react-aria-Button .react-aria-Icon svg": {
-      childType: "Icon",
-      via: "Button",
-    },
-  }, // The field button's glyph (chevron — 2026-11-13): a Select · Cascader trigger. The `sm`-corner
-  // fields' buttons (ComboBox · date pickers · TextField · NumberField) take it from the Button rule's
-  // `field-button` blocks.
-  ...Object.fromEntries(
-    ["Select", "Cascader"].map((type) => [
-      type,
-      {
-        ".react-aria-Button .react-aria-Icon svg": {
-          childType: "Icon",
-          via: "Button",
-        },
-      },
-    ]),
-  ),
 };
 /**
  * Typed children that stand for several owner-composed DOM parts (their box is the parts' union).
@@ -324,8 +297,6 @@ function childTypeOf(
   parentType: string,
   token: string,
 ): { childType: string; via?: string } | undefined {
-  const wrapped = WRAPPED_PART_TOKENS[parentType]?.[token];
-  if (wrapped) return wrapped;
   const own = SUBPART_TOKENS[parentType] ?? {};
   const reached = (childType: string) => {
     const via = wrapperOf(parentType, childType);
@@ -2608,11 +2579,9 @@ export function compileRulePartRules(
     for (const part of selectorList(block.selector).map((selector) =>
       selector.replace(/^>\s*/, ""),
     )) {
-      const whole =
-        WRAPPED_PART_TOKENS[parentType]?.[part] ||
-        Object.values(SUBPART_TOKENS[parentType] ?? {}).some((tokens) =>
-          tokens.includes(part),
-        );
+      const whole = Object.values(SUBPART_TOKENS[parentType] ?? {}).some(
+        (tokens) => tokens.includes(part),
+      );
       const simple = whole
         ? { token: part, conditions: [] }
         : parseSimple(part);

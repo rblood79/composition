@@ -92,31 +92,6 @@
 }
 
 .react-aria-Cascader[data-size="XS"] {
-  --cascader-glyph-size: calc(var(--catalog-token-size-unit) * 12 / 1);
-}
-
-.react-aria-Cascader[data-size="S"] {
-  --cascader-glyph-size: calc(var(--catalog-token-size-unit) * 14 / 1);
-}
-
-.react-aria-Cascader[data-size="M"] {
-  --cascader-glyph-size: calc(var(--catalog-token-size-unit) * 16 / 1);
-}
-
-.react-aria-Cascader[data-size="L"] {
-  --cascader-glyph-size: calc(var(--catalog-token-size-unit) * 18 / 1);
-}
-
-.react-aria-Cascader[data-size="XL"] {
-  --cascader-glyph-size: calc(var(--catalog-token-size-unit) * 20 / 1);
-}
-
-.react-aria-Cascader .react-aria-Button .react-aria-Icon svg {
-  width: var(--cascader-glyph-size);
-  height: var(--cascader-glyph-size);
-}
-
-.react-aria-Cascader[data-size="XS"] {
   --cascader-value-font-size: var(--catalog-token-text-2xs);
 }
 

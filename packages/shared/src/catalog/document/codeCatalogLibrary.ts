@@ -498,14 +498,26 @@ function buttonDefinition(
     // (A kind's glyph — the block's nested `.react-aria-Icon svg` width, the same length the DOM's
     //  sheet writes — is the Icon child's size: XS 12 … XL 20 for the `sm` kinds, one table for the
     //  fields' buttons and a FieldButton placed alone.)
-    const glyph = block.nested?.find(
+    const glyphStyles = block.nested?.find(
       (entry) => entry.selector === ".react-aria-Icon svg",
-    )?.styles.width;
-    if (glyph)
+    )?.styles;
+    if (glyphStyles?.width)
       childPartRules.push({
         child: { definitionId: catalogTypeDefinitionId("Icon") },
         when: { fieldButton: size },
-        visual: { iconSize: sourceToken(glyph, "iconSize", theme, tokens) },
+        visual: {
+          iconSize: sourceToken(glyphStyles.width, "iconSize", theme, tokens),
+          ...(glyphStyles["font-size"]
+            ? {
+                fontSize: sourceToken(
+                  glyphStyles["font-size"],
+                  "fontSize",
+                  theme,
+                  tokens,
+                ),
+              }
+            : {}),
+        },
       });
     conditionalRules.push({
       when: { fieldButton: size },

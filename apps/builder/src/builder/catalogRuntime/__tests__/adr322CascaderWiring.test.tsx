@@ -177,7 +177,7 @@ describe("ADR-322 G1 — Cascader 등록 · 닫힌 필드", () => {
     const t = await place();
     const [button] = t.inField("Button");
     expect(button!.derivedProps?._pickerTrigger).toBe(true);
-    expect(button!.derivedProps?.fieldButton).toBe("M");
+    expect(button!.derivedProps?.fieldButton).toBe("picker-M");
     expect(t.value().derivedProps?._pickerValue).toBe(true);
     expect(t.value().derivedProps?._cascaderValue).toBe(true);
     // (The field rule's trigger delegation reaches the value through the Button — it fills the

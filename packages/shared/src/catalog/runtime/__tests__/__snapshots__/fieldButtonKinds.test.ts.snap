@@ -62,6 +62,20 @@ exports[`field button kinds > the Canvas draws each kind's corner · border · s
   "minWidth": undefined,
   "radius": {
     "kind": "token",
+    "tokenId": "lib:token:radius_control-m_light",
+  },
+  "width": undefined,
+}
+`;
+
+exports[`field button kinds > the Canvas draws each kind's corner · border · square from the Button rule 5`] = `
+{
+  "borderWidth": 0,
+  "height": undefined,
+  "minHeight": undefined,
+  "minWidth": undefined,
+  "radius": {
+    "kind": "token",
     "tokenId": "lib:token:radius_full_light",
   },
   "width": undefined,

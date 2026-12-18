@@ -1,5 +1,8 @@
 import { FILTER_BAR_RULE, FILTER_CHIP_RULE } from "../rule/filterBar";
-import { catalogFieldButtonSquareKind } from "../document/derivedVariantProps";
+import {
+  catalogFieldButtonFamilyKind,
+  type FieldButtonFamily,
+} from "../document/derivedVariantProps";
 import { deriveTableCopies } from "../rule/ruleCopies";
 import {
   AVATAR_SIZE_PRESETS,
@@ -184,45 +187,60 @@ const FIELD_BUTTON_SM_CORNERS = {
   XL: controlRadiusVar("XL", "sm"),
 } as const;
 /**
- * S2 `ClearButton.tsx` `borderRadius: 'full'` — a SearchField's clear button is a circle at every
- * size (`fieldButton` `full` — `presence.ts` `FIELD_BUTTON_FULL_OWNERS`).
+ * The field buttons' glyph (chevron · calendar · eye · stepper sign): XS 12 · S 14 · M 16 · L 18 · XL 20
+ * (× `--s2-scale`) — 사용자 2026-11-13 지정, not the Button's `1lh` icon step (14 ~ 22). The `sm` and
+ * `picker` kinds' blocks give it, so every button of those kinds — a field's and a FieldButton placed
+ * alone — draws the same glyph and no field repeats it in its own delegation.
  */
-const FIELD_BUTTON_FULL_CORNERS = { full: "var(--radius-full)" } as const;
-/** Every `fieldButton` value's corner (the field's own size corners, the `sm` kind and `full`). */
-const FIELD_BUTTON_KIND_CORNERS: Record<string, string> = {
-  ...FIELD_BUTTON_CORNERS,
-  ...Object.fromEntries(
-    Object.entries(FIELD_BUTTON_SM_CORNERS).map(([size, corner]) => [
-      catalogFieldButtonSquareKind(size),
-      corner,
-    ]),
-  ),
-  ...FIELD_BUTTON_FULL_CORNERS,
+const FIELD_BUTTON_SIZES = ["XS", "S", "M", "L", "XL"] as const;
+type FieldButtonSize = (typeof FIELD_BUTTON_SIZES)[number];
+const FIELD_BUTTON_GLYPH: Record<FieldButtonSize, string> = {
+  XS: scaledLengthRef(12),
+  S: scaledLengthRef(14),
+  M: scaledLengthRef(16),
+  L: scaledLengthRef(18),
+  XL: scaledLengthRef(20),
 };
 /**
- * S2 `inputButton` — the square the `sm`-corner field buttons (NumberField steppers · ComboBox ·
- * DatePicker · DateRangePicker · TextField's password button · the FieldButton origin's own sample)
- * are: `{size.field-button.<S>}` (S2 has no XS — the S step). The Button rule owns it with the corner
- * (one `field-button` block both consumers read), so no field repeats it in its own delegation.
+ * S2 `ClearButton.tsx` — a SearchField's clear button is a circle at every size, and its cross is
+ * the control height's share (XS 2/5 · S 1/3 · M ~ XL 1/4), not the field button glyph.
  */
+const FIELD_BUTTON_FULL_CORNERS: Record<FieldButtonSize, string> = {
+  XS: "var(--radius-full)",
+  S: "var(--radius-full)",
+  M: "var(--radius-full)",
+  L: "var(--radius-full)",
+  XL: "var(--radius-full)",
+};
+const FIELD_BUTTON_CLEAR_GLYPH: Record<FieldButtonSize, string> = {
+  XS: "{length.size.height.XS*2/5}",
+  S: "{length.size.height.S*1/3}",
+  M: "{length.size.height.M*1/4}",
+  L: "{length.size.height.L*1/4}",
+  XL: "{length.size.height.XL*1/4}",
+};
 /**
- * The field buttons' glyph (chevron · calendar · eye · stepper sign): XS 12 · S 14 · M 16 · L 18 · XL 20
- * (× `--s2-scale`) — 사용자 2026-11-13 지정, not the Button's `1lh` icon step (14 ~ 22). The `sm`
- * kinds' blocks give it, so every button of the kind — a field's and a FieldButton placed alone —
- * draws the same glyph and no field repeats it in its own delegation.
+ * One `field-button` block: the corner, no border, and — `square` (S2 `inputButton`: the
+ * `{size.field-button.<S>}` square the `sm`-corner fields' buttons are) — the box, and `glyph` the
+ * Icon child's size. The Button rule owns all of it (one block both consumers read), so no field
+ * repeats it in its own delegation.
  */
-const FIELD_BUTTON_GLYPH_PX = { XS: 12, S: 14, M: 16, L: 18, XL: 20 } as const;
 const fieldButtonBlock = (
   corner: string,
-  square?: keyof typeof FIELD_BUTTON_GLYPH_PX,
+  size: FieldButtonSize,
+  options: {
+    square?: boolean;
+    glyph?: Record<FieldButtonSize, string>;
+    glyphFontSize?: boolean;
+  } = {},
 ) => {
-  const side = `var(--catalog-token-size-field-button-${square})`;
-  const glyph = square && scaledLengthRef(FIELD_BUTTON_GLYPH_PX[square]);
+  const side = `var(--catalog-token-size-field-button-${size})`;
+  const glyph = options.glyph?.[size];
   return {
     styles: {
       "border-radius": corner,
       "border-width": "0",
-      ...(square && {
+      ...(options.square && {
         width: side,
         height: side,
         "min-width": "0",
@@ -233,32 +251,50 @@ const fieldButtonBlock = (
       nested: [
         {
           selector: ".react-aria-Icon svg",
-          styles: { width: glyph, height: glyph },
+          styles: {
+            width: glyph,
+            height: glyph,
+            // (The clear cross is the glyph's font size too — the old delegation's `font-size` bridge.)
+            ...(options.glyphFontSize && { "font-size": glyph }),
+          },
         },
       ],
     }),
   };
 };
+/** The blocks of one kind family (`undefined` = `<size>` alone), keyed by `catalogFieldButtonKind`. */
+const fieldButtonKinds = (
+  family: FieldButtonFamily | undefined,
+  corners: Record<FieldButtonSize, string>,
+  options?: Parameters<typeof fieldButtonBlock>[2],
+) =>
+  Object.fromEntries(
+    FIELD_BUTTON_SIZES.map((size) => [
+      family ? catalogFieldButtonFamilyKind(family, size) : size,
+      fieldButtonBlock(corners[size], size, options),
+    ]),
+  );
 const FIELD_BUTTON_CORNER_VARIANTS = {
-  ...Object.fromEntries(
-    Object.entries(FIELD_BUTTON_CORNERS).map(([size, corner]) => [
-      size,
-      fieldButtonBlock(corner),
-    ]),
-  ),
-  ...Object.fromEntries(
-    Object.entries(FIELD_BUTTON_SM_CORNERS).map(([size, corner]) => [
-      catalogFieldButtonSquareKind(size),
-      fieldButtonBlock(corner, size as keyof typeof FIELD_BUTTON_GLYPH_PX),
-    ]),
-  ),
-  ...Object.fromEntries(
-    Object.entries(FIELD_BUTTON_FULL_CORNERS).map(([kind, corner]) => [
-      kind,
-      fieldButtonBlock(corner),
-    ]),
-  ),
+  ...fieldButtonKinds(undefined, FIELD_BUTTON_CORNERS),
+  ...fieldButtonKinds("picker", FIELD_BUTTON_CORNERS, {
+    glyph: FIELD_BUTTON_GLYPH,
+  }),
+  ...fieldButtonKinds("sm", FIELD_BUTTON_SM_CORNERS, {
+    square: true,
+    glyph: FIELD_BUTTON_GLYPH,
+  }),
+  ...fieldButtonKinds("full", FIELD_BUTTON_FULL_CORNERS, {
+    glyph: FIELD_BUTTON_CLEAR_GLYPH,
+    glyphFontSize: true,
+  }),
 };
+/** Every `fieldButton` kind's corner (the paint trees below list each kind). */
+const FIELD_BUTTON_KIND_CORNERS: Record<string, string> = Object.fromEntries(
+  Object.entries(FIELD_BUTTON_CORNER_VARIANTS).map(([kind, block]) => [
+    kind,
+    block.styles["border-radius"],
+  ]),
+);
 
 // Button and ToggleButton have one root box for CSS generation and Canvas typed definitions.
 // Keeping separate copies dropped fit-content in Canvas when the parent became a flex column.
@@ -2286,23 +2322,6 @@ const SELECT_RULE: ComponentRule = {
             // 값 ↔ chevron 간격 4 (사용자 결정 2026-09-29). 없으면 Button rule 의 크기별 gap
             //   (md 8) 을 받는다.
             gap: "var(--spacing-xs)",
-          },
-        },
-        {
-          // The field button's glyph (chevron · calendar): XS 12 · S 14 · M 16 · L 18 · XL 20 (× `--s2-scale`) —
-          //   사용자 2026-11-13 지정, not the Button's `1lh` icon step (14 ~ 22).
-          childSelector: ".react-aria-Button .react-aria-Icon svg",
-          prefix: "select-glyph",
-          variables: {
-            XS: { "--select-glyph-size": scaledLengthRef(12) },
-            S: { "--select-glyph-size": scaledLengthRef(14) },
-            M: { "--select-glyph-size": scaledLengthRef(16) },
-            L: { "--select-glyph-size": scaledLengthRef(18) },
-            XL: { "--select-glyph-size": scaledLengthRef(20) },
-          },
-          bridges: {
-            width: "var(--select-glyph-size)",
-            height: "var(--select-glyph-size)",
           },
         },
         // The value (RAC `SelectValue` — the field's own sub-part) fills the trigger and clips.
@@ -12342,22 +12361,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             bridges: {
               width: "var(--sf-icon-size)",
               height: "var(--sf-icon-size)",
-            },
-          },
-          {
-            childSelector: ".react-aria-Button .react-aria-Icon svg",
-            prefix: "sf-cross",
-            variables: {
-              XS: { "--sf-cross-size": "{length.size.height.XS*2/5}" },
-              S: { "--sf-cross-size": "{length.size.height.S*1/3}" },
-              M: { "--sf-cross-size": "{length.size.height.M*1/4}" },
-              L: { "--sf-cross-size": "{length.size.height.L*1/4}" },
-              XL: { "--sf-cross-size": "{length.size.height.XL*1/4}" },
-            },
-            bridges: {
-              width: "var(--sf-cross-size)",
-              height: "var(--sf-cross-size)",
-              "font-size": "var(--sf-cross-size)",
             },
           },
           {

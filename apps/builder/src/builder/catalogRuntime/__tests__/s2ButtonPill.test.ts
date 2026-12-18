@@ -211,7 +211,7 @@ describe("S2 Button shape — a pill; a field's own button keeps its corner", ()
       //  went inline and beat it in the Preview, 2026-10-30 live.)
       // (A SearchField's clear button is the circle — `full`, the test below.)
       for (const tag of html.match(
-        /<button[^>]*data-field-button="(?!full")[^>]*>/g,
+        /<button[^>]*data-field-button="(?!full-)[^>]*>/g,
       ) ?? [])
         expect(tag).not.toMatch(/border(-[a-z]+)*-radius:\s*9999px/);
     },
@@ -248,15 +248,17 @@ describe("S2 Button shape — a pill; a field's own button keeps its corner", ()
   // 2026-12-06 (D3 작은 값 차이 — S2 `ClearButton.tsx` `borderRadius: 'full'`): a SearchField's
   // clear button is a circle at every size, not the size corner of the other field buttons.
   it.each(["S", "M", "L", "XL"])(
-    "a SearchField's clear button at %s is a circle (Canvas 9999 · data-field-button=full)",
+    "a SearchField's clear button at %s is a circle (Canvas 9999 · data-field-button=full-<size>)",
     async (size) => {
       const { html, radii } = await open("SearchField", size, "button", {
         value: "abc",
       });
       expect(radii).toEqual([9999]);
-      expect(html).toContain('data-field-button="full"');
-      // (The DOM's inline corner is the same circle as the sheet's `[data-field-button="full"]`.)
-      const tag = html.match(/<button[^>]*data-field-button="full"[^>]*>/)?.[0];
+      expect(html).toContain(`data-field-button="full-${size}"`);
+      // (The DOM's inline corner is the same circle as the sheet's `[data-field-button="full-<size>"]`.)
+      const tag = html.match(
+        new RegExp(`<button[^>]*data-field-button="full-${size}"[^>]*>`),
+      )?.[0];
       expect(tag).toMatch(/border-radius:9999px/);
     },
   );

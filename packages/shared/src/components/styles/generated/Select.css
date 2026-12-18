@@ -92,31 +92,6 @@
 }
 
 .react-aria-Select[data-size="XS"] {
-  --select-glyph-size: calc(var(--catalog-token-size-unit) * 12 / 1);
-}
-
-.react-aria-Select[data-size="S"] {
-  --select-glyph-size: calc(var(--catalog-token-size-unit) * 14 / 1);
-}
-
-.react-aria-Select[data-size="M"] {
-  --select-glyph-size: calc(var(--catalog-token-size-unit) * 16 / 1);
-}
-
-.react-aria-Select[data-size="L"] {
-  --select-glyph-size: calc(var(--catalog-token-size-unit) * 18 / 1);
-}
-
-.react-aria-Select[data-size="XL"] {
-  --select-glyph-size: calc(var(--catalog-token-size-unit) * 20 / 1);
-}
-
-.react-aria-Select .react-aria-Button .react-aria-Icon svg {
-  width: var(--select-glyph-size);
-  height: var(--select-glyph-size);
-}
-
-.react-aria-Select[data-size="XS"] {
   --select-value-font-size: var(--catalog-token-text-2xs);
 }
 

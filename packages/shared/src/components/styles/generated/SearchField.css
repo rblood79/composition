@@ -101,32 +101,6 @@
 }
 
 .react-aria-SearchField[data-size="XS"] {
-  --sf-cross-size: calc(var(--catalog-token-size-height-XS) * 2 / 5);
-}
-
-.react-aria-SearchField[data-size="S"] {
-  --sf-cross-size: calc(var(--catalog-token-size-height-S) * 1 / 3);
-}
-
-.react-aria-SearchField[data-size="M"] {
-  --sf-cross-size: calc(var(--catalog-token-size-height-M) * 1 / 4);
-}
-
-.react-aria-SearchField[data-size="L"] {
-  --sf-cross-size: calc(var(--catalog-token-size-height-L) * 1 / 4);
-}
-
-.react-aria-SearchField[data-size="XL"] {
-  --sf-cross-size: calc(var(--catalog-token-size-height-XL) * 1 / 4);
-}
-
-.react-aria-SearchField .react-aria-Button .react-aria-Icon svg {
-  width: var(--sf-cross-size);
-  height: var(--sf-cross-size);
-  font-size: var(--sf-cross-size);
-}
-
-.react-aria-SearchField[data-size="XS"] {
   --sf-btn-size: calc(var(--catalog-token-size-height-XS) * 1 / 1);
   --sf-btn-height: calc(var(--catalog-token-size-height-XS) * 1 / 1 - 4px);
 }

@@ -1,5 +1,22 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`field button glyphs > Cascader draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+  ],
+}
+`;
+
 exports[`field button glyphs > ComboBox draws its button glyph at each size 1`] = `
 {
   "L": [
