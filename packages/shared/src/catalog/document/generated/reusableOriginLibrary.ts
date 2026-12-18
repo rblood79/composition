@@ -802,6 +802,7 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
       "label": "string",
       "placeholder": "string",
       "type": "string",
+      "size": "string",
       "errorMessage": "string",
       "description": "string"
     },
@@ -809,36 +810,21 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
       "label": "Text Field",
       "placeholder": "Enter text...",
       "type": "text",
-      "errorMessage": "",
-      "description": ""
-    },
-    "visual": {},
-    "stateRules": {},
-    "templateRootId": "lib:template:component-textfield"
-  },
-  {
-    "id": "lib:definition:origin-component-password-input",
-    "name": "PasswordInput",
-    "mode": "composite",
-    "accepts": {
-      "label": "string",
-      "placeholder": "string",
-      "type": "string",
-      "size": "string",
-      "errorMessage": "string",
-      "description": "string"
-    },
-    "defaults": {
-      "label": "Password",
-      "placeholder": "Enter password...",
-      "type": "password",
       "size": "M",
       "errorMessage": "",
       "description": ""
     },
     "visual": {},
     "stateRules": {},
-    "templateRootId": "lib:template:component-password-input"
+    "templateRootId": "lib:template:component-textfield",
+    "bindingMaps": {
+      "passwordToggle": {
+        "from": "type",
+        "values": {
+          "password": "true"
+        }
+      }
+    }
   },
   {
     "id": "lib:definition:origin-component-textarea",
@@ -5937,7 +5923,8 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "id": "lib:template:component-textfield__group",
     "definitionId": "lib:definition:type-Group",
     "children": [
-      "lib:template:component-textfield__2"
+      "lib:template:component-textfield__2",
+      "lib:template:component-textfield__visibility"
     ],
     "props": {},
     "visual": {}
@@ -5949,6 +5936,31 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "props": {
       "type": "{type}",
       "placeholder": "{placeholder}"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-textfield__visibility",
+    "definitionId": "lib:definition:type-Button",
+    "children": [
+      "lib:template:component-textfield__visibility-icon"
+    ],
+    "props": {
+      "type": "button",
+      "variant": "secondary",
+      "fillStyle": "outline",
+      "size": "{size}",
+      "slot": "passwordVisibility"
+    },
+    "presentWith": "passwordToggle",
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-textfield__visibility-icon",
+    "definitionId": "lib:definition:type-Icon",
+    "children": [],
+    "props": {
+      "iconName": "eye"
     },
     "visual": {}
   },
@@ -5969,117 +5981,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "props": {
       "children": "{errorMessage}"
     },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input",
-    "definitionId": "lib:definition:type-TextField",
-    "children": [
-      "lib:template:component-password-input__1-row",
-      "lib:template:component-password-input__group",
-      "lib:template:component-password-input__description",
-      "lib:template:component-password-input__3"
-    ],
-    "props": {
-      "label": "Password",
-      "name": "",
-      "description": "",
-      "errorMessage": "",
-      "placeholder": "Enter password...",
-      "value": "",
-      "autoComplete": "current-password",
-      "type": "password",
-      "size": "M",
-      "labelPosition": "top",
-      "isRequired": false,
-      "isDisabled": false,
-      "isReadOnly": false,
-      "isInvalid": false
-    },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__1-row",
-    "definitionId": "lib:definition:type-FieldLabel",
-    "children": [
-      "lib:template:component-password-input__1"
-    ],
-    "props": {},
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__1",
-    "definitionId": "lib:definition:origin-component-label",
-    "children": [
-      "lib:template:component-password-input__1__label-content",
-      "lib:template:component-password-input__1__necessity-space",
-      "lib:template:component-password-input__1__necessity-icon",
-      "lib:template:component-password-input__1__necessity-label"
-    ],
-    "props": {
-      "children": "{label}",
-      "size": "{size}"
-    },
-    "presentWhen": "nonEmptyText",
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__group",
-    "definitionId": "lib:definition:type-Group",
-    "children": [
-      "lib:template:component-password-input__2",
-      "lib:template:component-password-input__visibility"
-    ],
-    "props": {},
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__2",
-    "definitionId": "lib:definition:origin-component-input",
-    "children": [],
-    "props": {
-      "type": "{type}",
-      "placeholder": "{placeholder}"
-    },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__description",
-    "definitionId": "lib:definition:origin-component-description",
-    "children": [],
-    "props": {
-      "children": "{description}"
-    },
-    "presentWhen": "nonEmptyText",
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__3",
-    "definitionId": "lib:definition:origin-component-fielderror",
-    "children": [],
-    "props": {
-      "children": "{errorMessage}"
-    },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__visibility",
-    "definitionId": "lib:definition:type-Button",
-    "children": ["lib:template:component-password-input__visibility-icon"],
-    "props": {
-      "type": "button",
-      "variant": "secondary",
-      "fillStyle": "outline",
-      "size": "{size}",
-      "slot": "passwordVisibility"
-    },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__visibility-icon",
-    "definitionId": "lib:definition:type-Icon",
-    "children": [],
-    "props": { "iconName": "eye" },
     "visual": {}
   },
   {
@@ -12674,46 +12575,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
   },
   {
     "id": "lib:template:component-textfield__1__necessity-space",
-    "definitionId": "lib:definition:text",
-    "children": [],
-    "props": {
-      "children": " ",
-      "slot": "necessity-space"
-    },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__1__label-content",
-    "definitionId": "lib:definition:text",
-    "children": [],
-    "props": {
-      "children": "{fieldLabel}",
-      "slot": "label-content"
-    },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__1__necessity-icon",
-    "definitionId": "lib:definition:type-Icon",
-    "children": [],
-    "props": {
-      "iconName": "s2-asterisk",
-      "slot": "necessity-icon"
-    },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__1__necessity-label",
-    "definitionId": "lib:definition:text",
-    "children": [],
-    "props": {
-      "children": "{necessityLabel}",
-      "slot": "necessity-label"
-    },
-    "visual": {}
-  },
-  {
-    "id": "lib:template:component-password-input__1__necessity-space",
     "definitionId": "lib:definition:text",
     "children": [],
     "props": {

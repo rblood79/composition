@@ -586,7 +586,7 @@ describe("ADR-248 Phase 3 G3 type/state census", () => {
     // − Section (2026-11-24 — a `div` box; a frame's HTML tag is the semantic element, 사용자 삭제).
     // + ResizablePanelGroup · ResizablePanel · ResizableHandle (2026-11-26 — ADR-318 Phase 1).
     // ADR-349: + Carousel · CarouselTrack · CarouselSlide · NavigationMenu · OtpInput ·
-    // PasswordInput · Command · Menubar · ImageCropper.
-    expect(types.length).toBe(220);
+    // Command · Menubar · ImageCropper (the password input is a TextField — no type of its own).
+    expect(types.length).toBe(219);
   }, 120_000);
 });

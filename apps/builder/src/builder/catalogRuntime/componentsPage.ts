@@ -196,7 +196,7 @@ const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
   },
   // 입력과 선택
   {
-    TextField: [3, 1],
+    TextField: [3, 2],
     NumberField: [3, 1],
     SearchField: [3, 1],
     TokenField: [3, 1],
@@ -212,7 +212,6 @@ const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
     RadioGroup: [2, 2],
     Checkbox: [1, 1],
     Switch: [1, 1],
-    PasswordInput: [3, 1],
     OtpInput: [3, 1],
   },
   // 다이얼로그와 팝오버

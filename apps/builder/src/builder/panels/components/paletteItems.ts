@@ -389,7 +389,6 @@ const PALETTE_ORDER: ReadonlyArray<{
   { type: "Menubar", source: "catalog" },
   { type: "ButtonGroup", source: "catalog" },
   { type: "TextField", source: "catalog" },
-  { type: "PasswordInput", source: "catalog" },
   { type: "OtpInput", source: "catalog" },
   // TextArea 추가 (2026-08-21). catalog panel meta(forms/"text area"/RectangleEllipsis)와
   //   factory creator(ComponentFactory.createTextArea)는 처음부터 있었는데 본 배열에만 빠져 있어

@@ -4,14 +4,29 @@ import { moveNodes } from "../../../../../../packages/shared/src/catalog/command
 import { getPaletteItems } from "../../../builder/panels/components/paletteItems";
 import { openAdr280Preview } from "./support/adr280Harness";
 
-it("keeps the ordinary TextField palette item and adds a Password Input origin", () => {
-  const types = getPaletteItems().map((item) => item.type);
-  expect(types).toContain("TextField");
-  expect(types).toContain("PasswordInput");
+/** A password field is a TextField whose `type` is password — the palette item is that start. */
+const asPassword = (
+  h: Awaited<ReturnType<typeof openAdr280Preview>>,
+  id: string,
+) =>
+  h.declare(id as never, {
+    type: "password",
+    label: "Password",
+    autoComplete: "current-password",
+  });
+
+it("offers the password input as a TextField start, not a type of its own", () => {
+  const items = getPaletteItems();
+  expect(items.map((item) => item.type)).toEqual(
+    expect.arrayContaining(["TextField", "PasswordInput"]),
+  );
+  const password = items.find((item) => item.type === "PasswordInput")!;
+  expect(password.componentType).toBe("TextField");
+  expect(password.initialProps).toMatchObject({ type: "password" });
 });
 
 it("keeps native form submission and reset when the password is visible", async () => {
-  const h = await openAdr280Preview(["Form", "PasswordInput"]);
+  const h = await openAdr280Preview(["Form", "TextField"]);
   try {
     const [formId, passwordId] = h.ids;
     h.workspace.execute(
@@ -22,6 +37,7 @@ it("keeps native form submission and reset when the password is visible", async 
       }),
     );
     h.flush();
+    asPassword(h, passwordId!);
     h.declare(passwordId!, { name: "password" });
     const form = h.element(formId!) as HTMLFormElement;
     const field = h.element(passwordId!)!;
@@ -44,12 +60,10 @@ it("keeps native form submission and reset when the password is visible", async 
 });
 
 it("toggles the same password input without submitting, exchanging values, or changing the authored type", async () => {
-  const h = await openAdr280Preview([
-    "PasswordInput",
-    "PasswordInput",
-    "TextField",
-  ]);
+  const h = await openAdr280Preview(["TextField", "TextField", "TextField"]);
   try {
+    asPassword(h, h.ids[0]!);
+    asPassword(h, h.ids[1]!);
     const first = h.element(h.ids[0]!)!;
     const second = h.element(h.ids[1]!)!;
     const plain = h.element(h.ids[2]!)!;

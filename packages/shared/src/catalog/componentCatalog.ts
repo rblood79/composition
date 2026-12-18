@@ -627,10 +627,34 @@ const FAMILY_2_ENTRIES: ComponentCatalogEntry[] = [
     icon: "Tag",
     placeable: false,
   }),
+  // 비밀번호 칸은 TextField 의 `type="password"` 다 (보기 · 숨기기 버튼은 그 값이 나타낸다 —
+  //   `bindingMaps.passwordToggle`). 팔레트의 「password input」 은 그 값을 미리 정한 시작점일 뿐
+  //   별도 타입 · 원본이 아니다.
   primitiveEntry("TextField", "fields", FAMILY_2_CUTOVER, {
     category: "forms",
     label: "text field",
     icon: "RectangleEllipsis",
+    creationVariants: [
+      {
+        paletteId: "TextField",
+        label: "text field",
+        icon: "RectangleEllipsis",
+        searchLabels: [],
+        initialProps: {},
+      },
+      {
+        paletteId: "PasswordInput",
+        label: "password input",
+        icon: "Eye",
+        searchLabels: ["비밀번호", "password"],
+        initialProps: {
+          type: "password",
+          label: "Password",
+          placeholder: "Enter password...",
+          autoComplete: "current-password",
+        },
+      },
+    ],
   }),
   primitiveEntry("OtpInput", "fields", FAMILY_2_CUTOVER, {
     category: "forms",
@@ -1747,11 +1771,6 @@ const REUSABLE_ENTRIES: ComponentCatalogEntry[] = [
     category: "buttons",
     label: "action menu",
     icon: "Ellipsis",
-  }),
-  reusableEntry("PasswordInput", "fields", "component-password-input", {
-    category: "forms",
-    label: "password input",
-    icon: "Eye",
   }),
   // S2 체크리스트 §9.3 (사용자 결정 2026-11-23 「노드 + 2 필드」): S2 AlertDialog — a Dialog with
   //   `role="alertdialog"`, its title · glyph · buttons from S2's props (`bindingMaps` · `presentWith`,
