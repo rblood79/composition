@@ -13,6 +13,7 @@
     box-sizing: border-box;
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
+  width: fit-content;
   display: inline;
   border-style: solid;
   white-space: nowrap;

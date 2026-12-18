@@ -27,4 +27,5 @@
 - **SegmentedControl 항목은 Button 상자의 식을 따른다** — 크기가 M 하나라 그 한 단의 높이 `H` · 가로 padding `px` · 간격 `py` 를 쓴다 (X M: 높이 32 · padding 11 · 간격 7, Canvas 와 DOM 이 같다). 항목의 Canvas 상자 규칙을 `followsRule` 로 바꿔 한 벌이 교체할 수 있게 했다
 - **Tab 은 M 단의 식을 따른다** (탭 글자는 `text-sm` 한 단) — compact 높이 `H`, regular 높이 `H + 2·py` (세로 목록의 min-height 도 같다), 아이콘 ↔ 라벨 간격 `py`, 라벨을 숨긴 탭의 좌우 padding `py` (X: 32 · 46 · 7 · 7, Canvas 와 DOM 이 같다). 밀도 · 방향 블록의 길이는 기본 rule 과 같은 길이 토큰 (`scaledLengthRef`) 으로 적는다
 - **OtpInput 의 칸 높이 · 간격을 rule 로 옮기고 X 에서 식으로 계산** — 칸 크기 (높이 · 간격 · 테두리 · 반경 · 글자) 가 코드 상수 (`OTP_CELL`) 였고 원본 템플릿이 컨트롤 높이 32 를 직접 적었다. 이제 원본은 높이를 적지 않고, 컨트롤 높이와 칸 간격은 rule 의 `staticSelectors` (`[data-otp-control]` · `[data-otp-cells]`) 가 정하며 Canvas (`runtime/otpCell.ts`) 와 DOM 시트가 같은 값을 읽는다. 기본 한 벌은 그대로 (32 · 간격 4), X 는 글자 16 의 한 단 (L) 으로 높이 36 · 간격 8
+- **Token 칩 (TokenField 안) 높이를 필드 끝 컨트롤과 같은 `1lh` 로** — 칩의 바깥 높이가 한 줄 (`fieldButtonSize`, X: 16 · 18 · 20 · 22) 이라 필드 상자 바깥 면에서 `py` 떨어져 앉는다 (X XL: 칩 22 · 필드 40). 가로 padding 은 `px − 테두리`, 칩 안 글자 줄 높이는 테두리 두 개만큼 짧다. 한 벌이 `display: inline-block` 을 쓸 수 있게 기본 Token rule 에 `width: fit-content` 를 더했다 (inline 칩은 폭을 쓰지 않아 Spectrum 2 는 그대로 — 칩 4크기 대조 동일)
 

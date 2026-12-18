@@ -47,6 +47,7 @@ const WITH_SELECT = [
   "SegmentedControlItem",
   "Tab",
   "OtpInput",
+  "Token",
   "TextArea",
   ...END_CONTROL_FIELDS,
   "Tag",

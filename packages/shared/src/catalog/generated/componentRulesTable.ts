@@ -15922,6 +15922,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       element: "span",
       containerStyles: {
         display: "inline",
+        // (an inline chip has no width of its own; the `text` archetype's base is a full-width block, which a set's
+        //   `inline-block` chip would otherwise keep)
+        width: "fit-content",
         borderStyle: "solid",
         whiteSpace: "nowrap",
       },

@@ -218,6 +218,29 @@ const OTP_INPUT = () =>
   });
 
 /**
+ * Token (a chip inside a TokenField's box): the chip is the field's end-control height — one line, `1lh`
+ * (`fieldButtonSize`), border included — so it keeps `py` from the field box's outer edge like the buttons after
+ * the input. Its text line is two borders shorter (`lh − 2·border`) to centre the glyph in the border box, and
+ * its side padding is the control box's `px − border`. A `display: inline` chip has no height, so the set states
+ * `inline-block` (the default rule's value stays).
+ */
+const TOKEN = () =>
+  derive("Token", (rule) => {
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (!block) continue;
+      const step = ladder[size as FormulaSize];
+      const border = sizeBorder(block);
+      block.height = px(step.icon);
+      block.paddingX = px(step.px - border);
+      block.lineHeight = step.lineHeight - 2 * border;
+    }
+    (
+      rule.structure as { containerStyles: Record<string, string> }
+    ).containerStyles.display = "inline-block";
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -298,6 +321,7 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   SegmentedControlItem: SEGMENTED_ITEM(),
   Tab: TAB(),
   OtpInput: OTP_INPUT(),
+  Token: TOKEN(),
   Select: SELECT("Select", "select"),
   Cascader: SELECT("Cascader", "cascader"),
   Tag: TAG(),
