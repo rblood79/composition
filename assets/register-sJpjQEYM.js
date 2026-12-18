@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-BX7-un32.js";
