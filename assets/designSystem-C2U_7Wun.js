@@ -1,1 +1,0 @@
-export{d as publishedDesignSystemFor}from"./designSystem-3JSU_7bY.js";

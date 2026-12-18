@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-BPKH_s5Y.js";
