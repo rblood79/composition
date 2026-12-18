@@ -43,6 +43,7 @@ const END_CONTROL_FIELDS = [
 const WITH_SELECT = [
   ...Object.keys(A_GROUP),
   "Select",
+  "Cascader",
   "TextArea",
   ...END_CONTROL_FIELDS,
   "Tag",
@@ -86,31 +87,35 @@ describe("formula set · A group rules", () => {
     }
   });
 
-  it("Select: the trigger's start is px, its end is py, the value ↔ chevron gap is the Button's (py); the root gap is py", () => {
-    const rule = table.Select as unknown as {
-      sizes: Record<string, { gap: number }>;
-      structure: {
-        composition: {
-          delegation: Array<{
-            childSelector: string;
-            variables: Record<string, Record<string, string>>;
-            bridges: Record<string, string>;
-          }>;
+  for (const [type, prefix] of [
+    ["Select", "select"],
+    ["Cascader", "cascader"],
+  ] as const)
+    it(`${type}: the trigger's start is px, its end is py, the value ↔ chevron gap is the Button's (py); the root gap is py`, () => {
+      const rule = table[type] as unknown as {
+        sizes: Record<string, { gap: number }>;
+        structure: {
+          composition: {
+            delegation: Array<{
+              childSelector: string;
+              variables: Record<string, Record<string, string>>;
+              bridges: Record<string, string>;
+            }>;
+          };
         };
       };
-    };
-    const trigger = rule.structure.composition.delegation.find(
-      (entry) => entry.childSelector === ".react-aria-Button",
-    )!;
-    expect(trigger.bridges.gap).toBeUndefined();
-    for (const size of FORMULA_SIZES) {
-      expect(trigger.variables[size]).toEqual({
-        "--select-btn-pad-start": `${ladder[size].px}px`,
-        "--select-btn-pad-end": `${ladder[size].py}px`,
-      });
-      expect(rule.sizes[size]!.gap).toBe(ladder[size].gap);
-    }
-  });
+      const trigger = rule.structure.composition.delegation.find(
+        (entry) => entry.childSelector === ".react-aria-Button",
+      )!;
+      expect(trigger.bridges.gap).toBeUndefined();
+      for (const size of FORMULA_SIZES) {
+        expect(trigger.variables[size]).toEqual({
+          [`--${prefix}-btn-pad-start`]: `${ladder[size].px}px`,
+          [`--${prefix}-btn-pad-end`]: `${ladder[size].py}px`,
+        });
+        expect(rule.sizes[size]!.gap).toBe(ladder[size].gap);
+      }
+    });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {
     for (const type of END_CONTROL_FIELDS) {

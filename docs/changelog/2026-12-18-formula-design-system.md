@@ -22,3 +22,6 @@
 - 식으로 풀리지 않는 곳은 기본 값이 남는다 — 필드 끝 padding 은 이제 각 필드 rule 의 `boxEnd` · `boxGap` 이다 (X 는 `py − 2` · `py`)
 
 - Tag 의 앞 아이콘 · 아바타 크기와 라벨과의 간격을 **크기 칸 `leadingIconSize` · `leadingAvatarSize` · `leadingGap`** 으로 옮겼다 (Canvas 의 data-driven 칩 `resolveLeadingSlot` 과 Preview 시트의 `.tag-leading-*` 가 같은 값을 읽는다). 기본 한 벌은 S2 그대로 (아이콘 14 · 아바타 16 · 간격 4), X 는 아이콘 · 아바타 `1lh`, 간격 `py`
+
+- **Cascader 도 한 벌 X 의 식을 따른다** — 닫힌 필드가 Select rule 의 사본이라 트리거 시작 `px` · 끝 `py` · 간격 `py` 를 같은 함수로 쓴다 (`SELECT("Cascader", "cascader")`). 상자가 없는 Autocomplete · FileTrigger 는 식이 닿을 곳이 없다
+

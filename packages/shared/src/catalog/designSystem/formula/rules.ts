@@ -85,14 +85,14 @@ const FIELD_BOX = (type: "Input" | "DateInput") =>
   derive(type, (rule) => writeControl(rule, {}));
 
 /**
- * Select: the trigger is the Button origin the field only places (`delegation[".react-aria-Button"]`), so the
+ * Select · Cascader (its closed field is the Select rule's copy, variables renamed): the trigger is the Button origin the field only places (`delegation[".react-aria-Button"]`), so the
  * trigger's start and end padding are the delegation's variables — written from the ladder like the other
  * boxes — and its value ↔ chevron gap is the Button rule's (`py`; the default's `gap: var(--spacing-xs)` bridge
  * is dropped). The trigger has no border of its own (the field box is the group's), so the start is `px`; the
  * end is `py` (the chevron's box is one line high, `px + (py − px)`). The Canvas reads the same variables (`rulePartRules`), so the two consumers move together.
  */
-const SELECT = () =>
-  derive("Select", (rule) => {
+const SELECT = (type: "Select" | "Cascader", prefix: "select" | "cascader") =>
+  derive(type, (rule) => {
     const trigger = (
       rule.structure.composition.delegation as Array<{
         childSelector: string;
@@ -101,13 +101,13 @@ const SELECT = () =>
       }>
     ).find((entry) => entry.childSelector === ".react-aria-Button");
     if (!trigger?.variables || !trigger.bridges)
-      throw new Error("Select: the trigger delegation is missing");
+      throw new Error(`${type}: the trigger delegation is missing`);
     for (const size of FORMULA_SIZES) {
       const variables = trigger.variables[size];
       if (!variables) continue;
       const step = ladder[size as FormulaSize];
-      variables["--select-btn-pad-start"] = `${step.px}px`;
-      variables["--select-btn-pad-end"] = `${step.py}px`;
+      variables[`--${prefix}-btn-pad-start`] = `${step.px}px`;
+      variables[`--${prefix}-btn-pad-end`] = `${step.py}px`;
       // the root's label ↔ field gap (the default's `centerPadding` — the height's slack / 2 = `py`)
       (rule.sizes[size] as Rule).gap = px(step.gap);
     }
@@ -216,7 +216,8 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   LinkButton: BUTTON("LinkButton"),
   ActionButton: ACTION("ActionButton"),
   ToggleButton: ACTION("ToggleButton"),
-  Select: SELECT(),
+  Select: SELECT("Select", "select"),
+  Cascader: SELECT("Cascader", "cascader"),
   Tag: TAG(),
   TagGroup: TAG_GROUP(),
   TagList: TAG_LIST(),
