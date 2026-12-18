@@ -25,4 +25,5 @@
 
 - **Cascader 도 한 벌 X 의 식을 따른다** — 닫힌 필드가 Select rule 의 사본이라 트리거 시작 `px` · 끝 `py` · 간격 `py` 를 같은 함수로 쓴다 (`SELECT("Cascader", "cascader")`). 상자가 없는 Autocomplete · FileTrigger 는 식이 닿을 곳이 없다
 - **SegmentedControl 항목은 Button 상자의 식을 따른다** — 크기가 M 하나라 그 한 단의 높이 `H` · 가로 padding `px` · 간격 `py` 를 쓴다 (X M: 높이 32 · padding 11 · 간격 7, Canvas 와 DOM 이 같다). 항목의 Canvas 상자 규칙을 `followsRule` 로 바꿔 한 벌이 교체할 수 있게 했다
+- **Tab 은 M 단의 식을 따른다** (탭 글자는 `text-sm` 한 단) — compact 높이 `H`, regular 높이 `H + 2·py` (세로 목록의 min-height 도 같다), 아이콘 ↔ 라벨 간격 `py`, 라벨을 숨긴 탭의 좌우 padding `py` (X: 32 · 46 · 7 · 7, Canvas 와 DOM 이 같다). 밀도 · 방향 블록의 길이는 기본 rule 과 같은 길이 토큰 (`scaledLengthRef`) 으로 적는다
 

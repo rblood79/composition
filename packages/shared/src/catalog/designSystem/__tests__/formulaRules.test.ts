@@ -45,6 +45,7 @@ const WITH_SELECT = [
   "Select",
   "Cascader",
   "SegmentedControlItem",
+  "Tab",
   "TextArea",
   ...END_CONTROL_FIELDS,
   "Tag",
@@ -130,6 +131,47 @@ describe("formula set · A group rules", () => {
     expect(block.height).toBe(ladder.M.height);
     expect(block.paddingX).toBe(ladder.M.px);
     expect(block.gap).toBe(ladder.M.gap);
+  });
+
+  it("Tab: compact height H · regular H + 2·py (M step — the tab's text is one step) · gap py · an icon-only tab keeps py each side", () => {
+    const rule = table.Tab as unknown as {
+      sizes: Record<string, { gap: number }>;
+      structure: {
+        composition: {
+          containerVariants: {
+            density: Record<
+              "compact" | "regular",
+              { styles: { height: string } }
+            >;
+            orientation: {
+              vertical: {
+                styles: Record<string, string>;
+                nested: Array<{ styles: Record<string, string> }>;
+              };
+            };
+            "label-behavior": { hide: { styles: Record<string, string> } };
+          };
+        };
+      };
+    };
+    const px = (ref: string) => Number(/\*(\d+)\/1\}$/.exec(ref)?.[1]);
+    const step = ladder.M;
+    const variants = rule.structure.composition.containerVariants;
+    expect(px(variants.density.compact.styles.height)).toBe(step.height);
+    expect(px(variants.density.regular.styles.height)).toBe(
+      step.height + 2 * step.py,
+    );
+    expect(px(variants.orientation.vertical.styles["min-height"]!)).toBe(
+      step.height + 2 * step.py,
+    );
+    expect(
+      px(variants.orientation.vertical.nested[0]!.styles["min-height"]!),
+    ).toBe(step.height);
+    expect(px(variants["label-behavior"].hide.styles["padding-inline"]!)).toBe(
+      step.py,
+    );
+    for (const size of ["S", "M", "L"])
+      expect(rule.sizes[size]!.gap).toBe(step.gap);
   });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {

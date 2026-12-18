@@ -13,7 +13,10 @@
  * blocks state `paddingX` as the distance to the outer edge (`paddingXEdge: "outer"`): the generated block writes
  * `calc(paddingX − border)` and the Canvas box takes the same border off (`boxModel.ts`).
  */
-import { S2_BORDER_WIDTH_TOKENS } from "@composition/rendering";
+import {
+  S2_BORDER_WIDTH_TOKENS,
+  scaledLengthRef,
+} from "@composition/rendering";
 import { derive, px, type Rule } from "../authoring";
 import type { StoredComponentRule } from "../types";
 import {
@@ -156,6 +159,40 @@ const SEGMENTED_ITEM = () =>
   });
 
 /**
+ * Tab: a Tabs' text is one step (`text-sm`, S2 has no tab size), so the whole tab reads the ladder's M step: the
+ * item's height is `H` in the compact density and `H + 2·py` in the regular one (`py` more above and below the
+ * line — the same vertical min-height in a vertical list), the icon ↔ label gap is `py`, and a tab whose label is
+ * hidden (icon only) keeps `py` on each side (`(H − icon) / 2`). The density · orientation · label-behavior blocks
+ * state their lengths as the default rule does there — a length ref (`scaledLengthRef`), not a size block's `$length`.
+ */
+const TAB = () =>
+  derive("Tab", (rule) => {
+    const step = ladder.M;
+    const compact = scaledLengthRef(step.height);
+    const regular = scaledLengthRef(step.height + 2 * step.py);
+    for (const size of ["S", "M", "L"]) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (block) block.gap = px(step.gap);
+    }
+    const variants = (
+      rule.structure as { composition: { containerVariants: Rule } }
+    ).composition.containerVariants as unknown as {
+      density: Record<"compact" | "regular", { styles: Rule }>;
+      orientation: {
+        vertical: { styles: Rule; nested: Array<{ styles: Rule }> };
+      };
+      "label-behavior": { hide: { styles: Rule } };
+    };
+    variants.density.compact.styles.height = compact;
+    variants.density.regular.styles.height = regular;
+    variants.orientation.vertical.styles["min-height"] = regular;
+    variants.orientation.vertical.nested[0]!.styles["min-height"] = compact;
+    variants["label-behavior"].hide.styles["padding-inline"] = scaledLengthRef(
+      step.py,
+    );
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -234,6 +271,7 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   ActionButton: ACTION("ActionButton"),
   ToggleButton: ACTION("ToggleButton"),
   SegmentedControlItem: SEGMENTED_ITEM(),
+  Tab: TAB(),
   Select: SELECT("Select", "select"),
   Cascader: SELECT("Cascader", "cascader"),
   Tag: TAG(),
