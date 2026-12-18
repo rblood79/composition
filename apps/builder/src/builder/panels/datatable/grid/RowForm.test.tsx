@@ -429,3 +429,118 @@ describe("RowForm — update", () => {
     ]);
   });
 });
+
+describe("RowForm — reference picker", () => {
+  const withReference = () => {
+    const target = {
+      id: "w",
+      name: "Warehouses",
+      project_id: "p",
+      schema: [
+        { id: "w-code", key: "code", type: "string" },
+        { id: "w-name", key: "name", type: "string" },
+      ],
+      mockData: [
+        { code: "A", name: "North" },
+        { code: "A", name: "South" },
+        { code: "B", name: "Bay" },
+      ],
+      useMockData: true,
+    } as unknown as DataTable;
+    const receipts = {
+      id: "r",
+      name: "Receipts",
+      project_id: "p",
+      schema: [
+        { id: "r-id", key: "id", type: "string" },
+        {
+          id: "r-wh",
+          key: "wh",
+          type: "reference",
+          reference: { collectionId: "w", keyField: "w-code" },
+        },
+      ],
+      mockData: [{ id: "R1", wh: "B" }],
+      useMockData: true,
+    } as unknown as DataTable;
+    store.collections = new Map<string, unknown>([
+      ["w", target],
+      ["r", receipts],
+    ]);
+    return receipts;
+  };
+  const options = () =>
+    [
+      ...document.querySelectorAll(
+        ".datatable-reference-popover [role='option']",
+      ),
+    ].map((el) => el.textContent);
+
+  it("opened from ▾ → every row (the cell's B does not narrow it) · typing narrows · a shared key is marked", async () => {
+    const receipts = withReference();
+    const { getByRole } = render(
+      wrap(
+        <RowForm
+          table={receipts}
+          mode={{
+            kind: "update",
+            rowIndex: 0,
+            opened: openRowFormTarget(receipts, 0),
+          }}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    const dialog = getByRole("dialog", { name: "Update a row of Receipts" });
+    const group = within(dialog).getByRole("group", { name: "wh" });
+    // (Held before opening — the open list hides the rest of the form.)
+    const input = control(dialog, "wh");
+    expect(input.value).toBe("B");
+    await press(within(group).getByRole("button"));
+    await waitFor(() =>
+      expect(options()).toEqual([
+        "ANorthAmbiguous · 2",
+        "ASouthAmbiguous · 2",
+        "BBay",
+      ]),
+    );
+    fireEvent.change(input, { target: { value: "sou" } });
+    await waitFor(() => expect(options()).toEqual(["ASouthAmbiguous · 2"]));
+  });
+
+  it("Esc with the list open closes the list only — the form stays", async () => {
+    const receipts = withReference();
+    const onClose = vi.fn();
+    const { getByRole } = render(
+      wrap(
+        <RowForm
+          table={receipts}
+          mode={{
+            kind: "update",
+            rowIndex: 0,
+            opened: openRowFormTarget(receipts, 0),
+          }}
+          onClose={onClose}
+        />,
+      ),
+    );
+    const dialog = getByRole("dialog", { name: "Update a row of Receipts" });
+    const group = within(dialog).getByRole("group", { name: "wh" });
+    const input = control(dialog, "wh");
+    await press(within(group).getByRole("button"));
+    await waitFor(() => expect(options()).toHaveLength(3));
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Escape" });
+    });
+    await waitFor(() => expect(options()).toEqual([]));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(getByRole("dialog", { name: "Update a row of Receipts" })).toBe(
+      dialog,
+    );
+    // (The list closed: the next Esc is the form's.)
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Escape" });
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

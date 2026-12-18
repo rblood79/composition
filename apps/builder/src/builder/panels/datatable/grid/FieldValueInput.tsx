@@ -385,9 +385,15 @@ function ReferenceComboBox({
     });
     return out;
   }, [target, reference?.collectionId, reference?.keyField]);
+  // (RAC's own rule — `showAllItems`: a list opened from ▾ · ↓ shows every row, not the ones the
+  //  cell's value matches; typing narrows it again. RAC applies it to `defaultItems` only — these
+  //  items are filtered here, so the open's trigger is kept here.)
+  const [showAll, setShowAll] = useState(false);
+  // (Not deferred when the list opens whole — a deferred "" would show the narrowed list first.)
   const deferred = useDeferredValue(text);
+  const query = showAll ? "" : deferred;
   const matches = useMemo(() => {
-    const q = deferred.trim().toLowerCase();
+    const q = query.trim().toLowerCase();
     const out: ReferenceItem[] = [];
     for (const item of items) {
       if (
@@ -400,21 +406,24 @@ function ReferenceComboBox({
       }
     }
     return out;
-  }, [items, deferred]);
+  }, [items, query]);
   const openRef = useRef(false);
-  const [, setOpen] = useState(false);
+  const escapeClosesList = useRef(false);
   return (
     <AriaComboBox
       className="react-aria-ComboBox datatable-reference-combobox"
       aria-label={label}
       items={matches}
       inputValue={text}
-      onInputChange={onChange}
+      onInputChange={(next) => {
+        setShowAll(false);
+        onChange(next);
+      }}
       allowsCustomValue
       allowsEmptyCollection
-      onOpenChange={(open) => {
+      onOpenChange={(open, trigger) => {
         openRef.current = open;
-        setOpen(open);
+        setShowAll(open && trigger === "manual");
       }}
       onSelectionChange={(key) => {
         if (key === null || key === undefined) return;
@@ -433,7 +442,18 @@ function ReferenceComboBox({
           data-shortcut-local="undo redo"
           aria-describedby={errorId}
           onBlur={onBlur}
+          onKeyDownCapture={(e) => {
+            // Esc with the list open closes the list only. RAC passes it on (`allowsCustomValue`
+            // continues propagation) and the row form · the grid cell would close too. Whether the
+            // list was open is read here — RAC's handler runs before ours and closes it.
+            escapeClosesList.current = e.key === "Escape" && openRef.current;
+          }}
           onKeyDown={(e) => {
+            if (escapeClosesList.current) {
+              escapeClosesList.current = false;
+              e.stopPropagation();
+              return;
+            }
             // Enter with the list closed saves the form; with it open RAC picks the option.
             if (e.key === "Enter" && !isImeComposing(e) && !openRef.current) {
               e.preventDefault();

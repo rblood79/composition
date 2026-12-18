@@ -11,12 +11,17 @@
 //   g3.meter    — a Tanks list's Meter: K1 (90 kg of 100 kg) reads its grade's colour (normal → positive),
 //                 K2 (90 L against a kg ceiling — the row's own unit) is 「unknown」: no grade colour, the
 //                 node's own (ADR-343 Decision 8 — informative) (Preview)
+//   g4.picker   — the receipts row form's reference picker lists North's and South's A both, marked
+//                 「Ambiguous · 2」, and Bay's B unmarked; g4.picked — picking South's A stores A and
+//                 R4 reads no warehouse (the key stays no one row's); g4.escape — Esc with the list
+//                 open closes the list, not the form
 //   page errors 0.
 //
 //   BUILDER_URL=http://localhost:5174 AUTH_SESSION=<path> node apps/builder/scripts/adr347-key-unit-live.mjs [out-dir] [--headed]
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { loadStorageState } from "./perf-baseline.mjs";
+import { railButton } from "./railButton.mjs";
 
 const OUT =
   process.argv.slice(2).find((arg) => !arg.startsWith("--")) ??
@@ -417,6 +422,82 @@ try {
     meters,
   );
   await page.screenshot({ path: `${OUT}/g1-g3-compare.png` });
+
+  // g4.picker — the row form's reference picker lists every row holding a key (North · South both
+  // under A, marked 「Ambiguous · 2」 — not the first of them), Bay's B unmarked. Picking South's A
+  // stores A and leaves R4 unresolved (ADR-347 Decision 2 · 사용자 결정 1). Last: it moves R4.
+  const dataButton = railButton(page, "datatable");
+  if ((await dataButton.getAttribute("aria-pressed")) !== "true") {
+    await dataButton.click();
+    await page.waitForTimeout(900);
+  }
+  const dataPanel = page.locator('.panel-wrapper[data-panel="datatable"]');
+  await dataPanel
+    .locator(".datatable-tree-item")
+    .filter({ hasText: /^Receipts$/ })
+    .first()
+    .click();
+  await dataPanel.locator(".datagrid").waitFor({ timeout: 15000 });
+  // (R4's ↗ — a reference cell is typed in place; the form is the row's.)
+  await dataPanel
+    .locator('.datagrid [data-row-index="3"][data-field-key="wh"]')
+    .hover();
+  await dataPanel
+    .getByRole("button", { name: "Open row" })
+    .nth(3)
+    .click({ force: true });
+  const rowForm = dataPanel.locator(".datatable-row-form");
+  await rowForm.waitFor({ timeout: 10000 });
+  // (Opened from ▾ with R4's B in the cell: every row, not the ones B matches — typing narrows.)
+  await rowForm
+    .locator("fieldset")
+    .filter({ hasText: /^wh/ })
+    .getByRole("button")
+    .first()
+    .click();
+  const options = page.locator(".datatable-reference-popover [role='option']");
+  await options.first().waitFor({ timeout: 10000 });
+  const optionTexts = (await options.allTextContents()).map(squash);
+  check(
+    "g4.picker",
+    JSON.stringify(optionTexts) ===
+      JSON.stringify(["ANorthAmbiguous · 2", "ASouthAmbiguous · 2", "BBay"]),
+    optionTexts,
+  );
+  await page.screenshot({ path: `${OUT}/g4-picker.png` });
+  // Esc with the list open closes the list only — the form stays; ▾ again for the pick.
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  check(
+    "g4.escape",
+    (await rowForm.count()) === 1 && !(await options.count()),
+    {
+      form: await rowForm.count(),
+      options: await options.count(),
+    },
+  );
+  await rowForm
+    .locator("fieldset")
+    .filter({ hasText: /^wh/ })
+    .getByRole("button")
+    .first()
+    .click();
+  await options.first().waitFor({ timeout: 10000 });
+  await options.nth(1).click();
+  await rowForm.getByRole("button", { name: "Save" }).click();
+  await page.waitForTimeout(1200);
+  const stored = await page.evaluate(
+    () =>
+      window.__COMPOSITION_CATALOG__.workspace.runtime.graph.getEntry(
+        "data:collection:receipts",
+      ).mockData[3].wh,
+  );
+  const r4 = (await canvasTexts("rc-text")).map(squash)[3];
+  check("g4.picked", stored === "A" && r4 === "R4 at= lv=unknown", {
+    stored,
+    r4,
+  });
+  await page.screenshot({ path: `${OUT}/g4-picked.png` });
 } catch (error) {
   check("run", false, String(error?.stack ?? error));
 } finally {
