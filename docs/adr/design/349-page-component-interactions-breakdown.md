@@ -1,6 +1,6 @@
 # ADR-349 breakdown — RAC 기반 페이지 컴포넌트 10개 추가·확장
 
-[ADR-349 본문](../349-page-component-interactions.md)
+[ADR-349 본문](../completed/349-page-component-interactions.md)
 
 ## 현재 근거와 착수 조건
 
@@ -126,6 +126,8 @@ Scroll Area는 기존 overflow를 사용하는 Frame에 세로 가장자리 표�
 
 독립 Builder·Preview 검사에서 열린 Content→Edit로 이동해 첫 항목에 포커스하고 Escape로 Edit 트리거에 돌아왔다. 하위 메뉴의 확장·복귀, Tab과 Shift+Tab으로 앞뒤 버튼에 이동, 세로 배치, RTL 및 순환 끄기를 확인했다. 열린 메뉴에서 형제 트리거를 잠시 가로질러 기존 메뉴에 도달하면 해당 메뉴를 유지하며, 형제에 머물면 전환한다. 전환 대기는 120ms이며, 비활성 형제 트리거에서는 이전 메뉴만 닫힌다. 기존 페이지 액션의 `isOpen` 요청도 같은 조정 경로를 사용한다. 증거 `adr349-menubar-reference/artifacts/summary.md` 및 `20261217-210756-adr-349-g0-rac/artifacts/mixed-menubar-publish.json`.
 
+**D1 예외 닫힌 목록** (`.claude/rules/ssot-d1-exceptions.md` 가 가리키는 전문 — 게이트 `adr349D1Exception.static.test.ts` 가 이 절과 구현을 대조한다): 설치본 RAC Toolbar 는 포털 안 키 이벤트를 받지 못해 열린 ActionMenu 사이 좌우 전환이 없다. 그래서 Menubar 원본의 `CatalogMenubar` (`runtime/menubar.components.tsx`) 만 직접 다룬다 — (1) 속성: 루트 `role="menubar"` · `aria-disabled` (작성 `isDisabled` 일 때만), 최상위 트리거 Button 의 `role="menuitem"` (ref 로 붙이고 해제하면 원래 값으로 복원) · 이동식 `tabindex` (Tab 정지점 하나만 0, 나머지 −1, 해제하면 복원), (2) 키 (트리거 또는 열린 메뉴 안 focus 일 때): 방향 화살표 (가로 = 좌우 · RTL 은 뒤집음, 세로 = 상하) 로 형제 트리거 이동 — 메뉴가 열려 있으면 그 메뉴로 전환 · 세로 배치의 안쪽 방향 (열기 · 트리거 복귀) · Home · End · 글자 한 개 (트리거 이름 앞글자로 이동) · 열린 메뉴 안 Tab · Shift + Tab (메뉴 밖 다음 · 이전 tabbable 로 focus 를 옮기고 닫기). Alt · Ctrl · Meta · IME 조합 중에는 건드리지 않고, 비활성이면 Tab 밖의 키를 막는다. 열린 메뉴 안의 Escape · 항목 이동 · 하위 메뉴 키는 RAC 것이다, (3) 포인터: 열린 동안 형제 트리거에 120 ms 머물면 전환 (`pointerover` · `pointerout`, 터치 제외) · 바깥 상호작용으로 닫기 (`useInteractOutside`) · 전환으로 연 메뉴 트리거의 첫 `pointerdown` · `click` 흡수. 열림 상태는 RAC `MenuTrigger` 의 `isOpen` · `onOpenChange` 로만 바꾼다. 그대로 두는 것: 메뉴 · 항목 · 하위 메뉴의 DOM · ARIA · 키 (RAC), Menubar 원본 밖의 Toolbar · ActionMenu. 이 목록을 넘는 구현은 규칙 위반이다 — 대조 게이트 `adr349D1Exception.static.test.ts`. RAC 가 열린 메뉴 간 전환을 내면 이 예외를 지우고 RAC 것을 쓴다.
+
 ### Navigation Menu 결정
 
 공식 UI SDK의 첫 예제와 Vertical·Click Only·Nested를 현재 삽입 원본에 대조했다. 기존 원본의 `Home + Explore`와 인라인 Disclosure는 패널이 열릴 때 뒤 콘텐츠를 60px 밀었고 Escape·외부 클릭 및 방향키 탐색이 없었다. 사용자 수정 요청으로 가로·세로, 호버·클릭 전용, 중첩, 패널 배치를 구현 범위에 넣는다. [UI SDK Navigation Menu](https://ui-sdk.dev/docs/react/components/navigation-menu)
@@ -139,6 +141,8 @@ D1 예외는 Navigation Menu 원본의 상위 항목 방향키, 패널 링크 �
 2026-12-18 후속으로 실제 브라우저의 표시 영역에서 패널이 공간이 남는 쪽으로 뒤집히고 화면 안으로 이동하도록 수정했다. 넘치는 내용은 패널 안에서 스크롤한다. 하나의 장식 Viewport가 활성 패널에 작성된 배경·테두리를 그리며 위치·크기를 전환한다. 링크와 트리거는 RAC의 DOM 순서에 남는다. 모션 감소 설정은 Viewport와 콘텐츠를 바로 갱신한다. Canvas는 정적 작성 위치를 표시하고, 실행 화면은 실제 visual viewport와 scroll을 사용해 경계를 보정한다.
 
 공식 첫 예제 구조를 가진 기존 v2 ZIP으로 Preview·Publish에서 375px의 세 패널과 메뉴 높이 y=471.44px 조건을 재검증했다. Components 패널은 x=40–367px, y=8–463.44px로 위에 열렸고 마지막 링크까지 스크롤할 수 있었다. 독립 평가자가 형제 전환 중 한 Viewport의 위치·크기 중간값과 모션 감소 설정을 확인했다. 증거 `adr349-navigation-edge/artifacts/summary.md`.
+
+**D1 예외 닫힌 목록** (`.claude/rules/ssot-d1-exceptions.md` 가 가리키는 전문 — 게이트 `adr349D1Exception.static.test.ts` 가 이 절과 구현을 대조한다): 트리거 · 패널의 DOM 과 ARIA 는 RAC Disclosure, 링크는 RAC Link 가 낸다. 그 위에서 Navigation Menu 원본의 `CatalogNavigationMenu` (`runtime/navigationMenu.components.tsx`) 만 직접 다룬다 — (1) 속성: 패널 배경을 그리는 장식 Viewport 요소 하나의 `aria-hidden="true"` (role · 그 밖의 aria 는 쓰지 않는다), 중첩 메뉴는 `nav` 랜드마크 대신 `div` 로 그리고 `aria-label` · `aria-labelledby` 를 뺀다 (랜드마크 중복 방지), (2) 키 (메뉴 안 focus 일 때, 입력 요소 안 키는 건드리지 않는다): 상위 항목 사이 방향 화살표 (가로 = 좌우 · RTL 은 뒤집음, 세로 = 상하) · 열기 방향 키 (가로 = 아래, 세로 = 앞쪽 — 패널 첫 링크로 focus) · 패널 링크 사이 위 · 아래 · Home · End · Escape (가장 안쪽 열린 패널을 닫고 트리거로 focus 복귀), (3) 포인터 · focus: 호버 열기 (`openOnHover`, 마우스만 · `delay` · `closeDelay`) · 활성 패널이 있을 때 형제 트리거로 전환 (패널 안 focus 를 가졌으면 새 트리거로 먼저 옮긴다) · 바깥 상호작용 · focus 이탈로 닫기 (`useInteractOutside` · blur) · 링크 클릭 시 닫기 (`closeOnSelect` · 링크별 override, 수정키 · 가운데 · 오른쪽 클릭 제외). 활성 항목은 메뉴 루트가 하나만 가지며 Disclosure 의 열림 값으로 넘긴다. 그대로 두는 것: 트리거 · 링크의 DOM · ARIA 와 Enter · Space 동작 (RAC). 이 목록을 넘는 구현은 규칙 위반이다 — 대조 게이트 `adr349D1Exception.static.test.ts`. RAC 가 Navigation Menu 를 내면 이 예외를 지우고 RAC 것을 쓴다.
 
 ### 신규 컴포넌트 속성과 동작 보완 (2026-12-18)
 

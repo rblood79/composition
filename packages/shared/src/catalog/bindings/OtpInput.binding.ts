@@ -1,4 +1,4 @@
-import { OTP_CODE_LENGTH, OTP_MAX_CODE_LENGTH } from "../document/otpInput";
+import { OTP_CODE_LENGTH } from "../document/otpInput";
 import type { PrimitiveBinding } from "../types";
 import { VALIDATE_PROP } from "./validateProp";
 
@@ -14,23 +14,23 @@ export const otpInputBinding: PrimitiveBinding = {
       errorMessage: {
         kind: "string",
         label: "Error message",
-        section: "content",
+        section: "validation",
       },
       name: { kind: "string", label: "Name", section: "forms" },
       value: { kind: "string", label: "Value", section: "value" },
       maxLength: {
         kind: "number",
         label: "Max length",
-        section: "value",
+        section: "validation",
+        // (No `max` here: a bounded number is a slider, and every other `maxLength` is a stepper —
+        //  the 1..OTP_MAX_CODE_LENGTH clamp is `otpInput.ts`'s, which the field reads.)
         min: 1,
-        max: OTP_MAX_CODE_LENGTH,
-        step: 1,
         default: OTP_CODE_LENGTH,
       },
       pattern: {
         kind: "enum",
         label: "Code pattern",
-        section: "value",
+        section: "validation",
         default: "digits",
         options: [
           { value: "digits", label: "Digits" },
@@ -75,10 +75,10 @@ export const otpInputBinding: PrimitiveBinding = {
         ],
       },
       autoFocus: { kind: "boolean", label: "Auto Focus", section: "state" },
-      isRequired: { kind: "boolean", label: "Required", section: "state" },
+      isRequired: { kind: "boolean", label: "Required", section: "validation" },
       isDisabled: { kind: "boolean", label: "Disabled", section: "state" },
       isReadOnly: { kind: "boolean", label: "Read only", section: "state" },
-      isInvalid: { kind: "boolean", label: "Invalid", section: "state" },
+      isInvalid: { kind: "boolean", label: "Invalid", section: "validation" },
       validate: VALIDATE_PROP,
     },
     toRacProps: "default",

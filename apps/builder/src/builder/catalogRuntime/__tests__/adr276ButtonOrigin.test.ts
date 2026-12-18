@@ -130,7 +130,12 @@ describe("ADR-276 Button origin template", () => {
       "lib:template:component-buttongroup__2": "Save",
       // (A Card's Footer Button — user 2026-10-25 「card(origin) - footer - slot 에 button 추가」.)
       "lib:template:component-card__footer-button": "Action",
+      "lib:template:component-carousel__autoplay": "Pause",
+      "lib:template:component-carousel__controls-next": "Next",
+      "lib:template:component-carousel__controls-previous": "Previous",
       "lib:template:component-cascader__2": "",
+      "lib:template:component-command__button": "Open commands",
+      "lib:template:component-imagecropper__cropper__button": "Choose image",
       "lib:template:component-numberfield__2_2": "",
       "lib:template:component-numberfield__2_3": "",
       "lib:template:component-searchfield__2_3": "",
@@ -203,7 +208,8 @@ describe("ADR-276 Button origin template", () => {
     //  보기 여섯은 Select 의 ListBoxItem (−6). 같은 날: 보기 = 기간 Select + 달력 · 목록 ToggleButton 둘 +
     //  「자원별」 ToggleButton (+3).
     //  ADR-340: App header 두 원본의 주요 버튼 (+2).
-    expect(nested).toHaveLength(55);
+    //  ADR-349: Carousel 이전 · 다음 · 자동 재생 (+3), Command 열기 (+1), ImageCropper 파일 선택 (+1).
+    expect(nested).toHaveLength(60);
     const labels = Object.fromEntries(
       nested
         .filter((template) => !template.displayState)

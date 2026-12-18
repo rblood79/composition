@@ -84,7 +84,8 @@ export const KO_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
   구조: "structure",
   오버레이: "overlays",
   날짜: "dateTime",
-  색상: "color",
+  // (ADR-349: the placeable ColorPicker is a "forms" entry — no placeable "color" category is left.)
+  색상: "forms",
   콘텐츠: "content",
 };
 

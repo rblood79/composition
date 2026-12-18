@@ -84,7 +84,8 @@ describe("Tier 2 선택", () => {
   it("전체 카탈로그를 상세까지 펼치지 않는다 (R3 — context 예산)", () => {
     const section = buildCatalogSection({ request: "버튼 추가" });
     const detailed = getAiComponentCatalog().filter((e) =>
-      section.includes(`### ${e.type}`),
+      // (`(` ends the type name — `### Menu` is also the start of `### Menubar`.)
+      section.includes(`### ${e.type}(`),
     );
     expect(detailed.length).toBeLessThanOrEqual(DEFAULT_DETAIL_BUDGET);
     expect(detailed.length).toBeLessThan(getAiComponentCatalog().length / 4);

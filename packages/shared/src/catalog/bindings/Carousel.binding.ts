@@ -13,7 +13,7 @@ export const carouselBinding: PrimitiveBinding = {
       orientation: {
         kind: "enum",
         label: "Orientation",
-        section: "layout",
+        section: "appearance",
         default: "horizontal",
         options: [
           { value: "horizontal", label: "Horizontal" },

@@ -30,6 +30,8 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         "frame",
         // ADR-334: the Gantt root (its Toolbar · Table and the author's frames).
         "gantt",
+        // ADR-349: a Carousel slide holds free content.
+        "carouselslide",
         "group",
         // ADR-318: the Resizable split view's Panel (free content).
         "resizablepanel",
@@ -53,6 +55,8 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         "frame",
         // ADR-334: the Gantt root (its Toolbar · Table and the author's frames).
         "gantt",
+        // ADR-349: a Carousel slide holds free content.
+        "carouselslide",
         "group",
         // ADR-318: the Resizable split view's Panel (free content).
         "resizablepanel",
@@ -103,6 +107,8 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         "LabeledValue",
         "SegmentedControlItem",
         "TokenField",
+        // ADR-349: the OTP Input is an input value.
+        "OtpInput",
       ]),
     );
   });
@@ -120,6 +126,8 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         "footer",
         "frame",
         "gantt",
+        // ADR-349: a Carousel slide holds free content.
+        "carouselslide",
         "group",
         "popover",
         "resizablepanel",
@@ -178,6 +186,8 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         "SearchField",
         "TextArea",
         "TokenField",
+        // ADR-349: the OTP Input.
+        "OtpInput",
       ]),
     );
   });
@@ -221,7 +231,14 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
 
   it("textInputField (buildSpecNodeData FORM_INHERITING_FIELD_TAGS)", () => {
     expect(sorted(componentTypeSet("textInputField"))).toEqual(
-      literal(["TextField", "TextArea", "NumberField", "SearchField"]),
+      literal([
+        "TextField",
+        "TextArea",
+        "NumberField",
+        "SearchField",
+        // ADR-349: the OTP Input.
+        "OtpInput",
+      ]),
     );
   });
 
@@ -254,6 +271,8 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         // ADR-323 Phase 2: a Timeline's item — its `id` is its data row's key when bound.
         "EventCalendarEvent",
         "TimelineItem",
+        // ADR-349: a Carousel slide — its `id` is the key the page indicators name.
+        "CarouselSlide",
       ]),
     );
   });
@@ -336,6 +355,8 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
         // ADR-323 Phase 2: a Timeline's direct children are its items only.
         "EventCalendar",
         "Timeline",
+        // ADR-349: a Carousel Track's direct children are its slides only.
+        "CarouselTrack",
       ]),
     );
   });
@@ -387,9 +408,17 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
       StepList: ["Step"],
       EventCalendar: ["frame", "EventCalendarView", "EventCalendarEvent"],
       Timeline: ["TimelineItem"],
+      // ADR-349: the Carousel (Track · page-indicator Group), its Track (slides), the cropper (select Button).
+      Carousel: ["CarouselTrack", "Group"],
+      CarouselTrack: ["CarouselSlide"],
+      ImageCropper: ["Button"],
     });
+    // (ADR-349: a Carousel and an Image Cropper are not collection parts — their `children` only
+    //  names the direct children the nesting check lets in. The Carousel's Track is a collection.)
+    const nonCollectionOwners = new Set(["Carousel", "ImageCropper"]);
     for (const type of Object.keys(componentContractMap("children")))
-      expect(containerTypeSet("collection").has(type), type).toBe(true);
+      if (!nonCollectionOwners.has(type))
+        expect(containerTypeSet("collection").has(type), type).toBe(true);
   });
 
   it("소유자 (RAC_SUBPART_OWNER_TYPES)", () => {
@@ -489,6 +518,7 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
       DateInput: ["DateField", "TimeField", "DatePicker", "DateRangePicker"],
       FieldError: [
         "TextField",
+        "OtpInput",
         "TextArea",
         "NumberField",
         "SearchField",
@@ -508,6 +538,7 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
       ],
       Input: [
         "TextField",
+        "OtpInput",
         "TextArea",
         "NumberField",
         "SearchField",
@@ -533,6 +564,10 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
       EventCalendarView: ["EventCalendar"],
       EventCalendarEvent: ["EventCalendar"],
       TimelineItem: ["Timeline"],
+      // ADR-349
+      CarouselTrack: ["Carousel"],
+      CarouselSlide: ["CarouselTrack"],
+      ImageCropper: ["FileUpload"],
       StepPanel: ["Stepper"],
     });
   });

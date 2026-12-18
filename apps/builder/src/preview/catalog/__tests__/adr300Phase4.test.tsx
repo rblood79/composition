@@ -36,8 +36,10 @@ describe("ADR-300 Phase 4 — palette · code view", () => {
       .filter((item) => item.category === "layout")
       .map((item) => item.type);
     const nav = layout.indexOf("Nav");
-    expect(layout.slice(nav, nav + 3)).toEqual([
+    // (ADR-349: NavigationMenu sits right after Nav.)
+    expect(layout.slice(nav, nav + 4)).toEqual([
       "Nav",
+      "NavigationMenu",
       "SideNavPanel",
       "SideNav",
     ]);

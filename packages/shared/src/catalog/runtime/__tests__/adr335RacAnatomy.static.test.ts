@@ -110,6 +110,13 @@ const EXCLUDED = new Set([
   //  `type` and nothing writes the `value` its DOM reads; no palette entry, no origin uses it. Not
   //  moved; whether the type stays is separate work — breakdown §기록 Phase 2.)
   "Field",
+  // (ADR-349 — 페이지 컴포넌트로 새로 등록한 독립 타입 넷. RAC 부품 (Button · Slider · TextField ·
+  //  FileTrigger) 위에 조립하고 각자 `components/` 이관 대상이 아니다 — ADR-335 의 15 가족 목록 밖의 신규 타입이며,
+  //  이관 대상으로 넣을지는 별도 결정이다.)
+  "Carousel",
+  "CarouselSlide",
+  "ImageCropper",
+  "OtpInput",
 ]);
 
 /**
@@ -231,6 +238,12 @@ const INTERNAL_BASELINE = new Set([
   "calendarmonth",
   "calendarmonthpicker",
   "calendaryearpicker",
+  // (ADR-349 — 위 EXCLUDED 의 신규 타입 넷과 Carousel 의 Track.)
+  "carousel",
+  "carouseltrack",
+  "carouselslide",
+  "imagecropper",
+  "otpinput",
   "card",
   "cardpreview",
   "cardview",

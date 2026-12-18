@@ -34,7 +34,11 @@ import {
 import { CATALOG_UNAVAILABLE_DATA_PROP } from "../runtime/unavailableDates";
 import { catalogAvatarCssSize } from "../document/avatarSizeValue";
 import { bindTemplateValue } from "../document/templateBindingValue";
-import { boundLabelOrigin, catalogPartSource } from "../document/originFork";
+import {
+  boundLabelOrigin,
+  catalogOwnedPartSource,
+  catalogPartSource,
+} from "../document/originFork";
 import {
   catalogCopyProps,
   catalogDefinitionDefaults,
@@ -2323,13 +2327,50 @@ export function resolveCatalogNode(
     return undefined;
   };
   const carouselPageRuns = new Set<string>();
+  /** A page indicator's row marks the current page: its state flags and, when unwritten, its accent fill. */
+  const applyCarouselPage = (
+    props: Props,
+    row: CatalogBoundRow,
+    parent: ParentContext | undefined,
+    usesDefault: (key: string, value: string) => boolean,
+  ) => {
+    if (
+      typeof row.values.page !== "number" ||
+      typeof row.values.pageCount !== "number"
+    )
+      return;
+    let carousel = parent;
+    while (
+      carousel &&
+      ruleDefinitionOf(carousel.definitionId).name !== "Carousel"
+    )
+      carousel = carousel.parent;
+    const initial = carousel?.props.defaultPage;
+    const current =
+      typeof initial === "number" &&
+      Number.isSafeInteger(initial) &&
+      initial > 0
+        ? Math.min(initial, row.values.pageCount)
+        : 1;
+    props._carouselPage = row.values.page;
+    props._carouselCurrent = current === row.values.page;
+    props._carouselDefaultVariant = usesDefault("variant", "secondary");
+    props._carouselDefaultFillStyle = usesDefault("fillStyle", "outline");
+    if (props._carouselCurrent) {
+      if (props._carouselDefaultVariant) props.variant = "accent";
+      if (props._carouselDefaultFillStyle) props.fillStyle = "fill";
+    }
+  };
+  // (An unlocked origin's copy is project nodes: its indicator keeps `fixedPartOf`, not `repeat`.)
+  const isCarouselIndicator = (id: string) =>
+    catalogOwnedPartSource(graph, id) === CAROUSEL_INDICATOR_TEMPLATE;
   const repeatRows = (
     id: string,
     instancePath: readonly (NodeId | TemplateId)[],
     ownerRows: readonly CatalogBoundRow[] | undefined,
     outerRow: CatalogBoundRow | undefined,
   ): readonly CatalogBoundRow[] | undefined => {
-    if (catalogPartSource(library, id) === CAROUSEL_INDICATOR_TEMPLATE) {
+    if (isCarouselIndicator(id)) {
       carouselPageRuns.add(id);
       const identity = `${instancePath.join("/")}::${instancePath.at(-1)}`;
       const count =
@@ -4474,6 +4515,14 @@ export function resolveCatalogNode(
         ownedType === "Cell" && typeof props.children === "string"
           ? /^\{([^{}|]+)\}$/.exec(props.children)?.[1]?.trim()
           : undefined;
+      // (An unlocked origin's page indicator copy: its written variant · fill is the template's.)
+      if (ownedRowing?.rowStart && isCarouselIndicator(node.id))
+        applyCarouselPage(
+          props,
+          ownedRow,
+          parent,
+          (key, value) => props[key] === value,
+        );
       bindRowFormat(ownedType, props, ownedRow);
       limitKeys = bindRowLimit(ownedType, props, ownedRow, (key) =>
         wroteKey(node.props, key),
@@ -4856,9 +4905,10 @@ export function resolveCatalogNode(
         throw new CatalogValidationError("DANGLING_CHILD", childId);
       // ADR-310: an item (or section) marked `repeat` is a run of rows — its own data (①), the
       // outer row's child rows (②) or the owner's (③); the other items are static.
-      const segment = child.repeat
-        ? repeatRows(childId, childPath, childRows, ownedRow)
-        : undefined;
+      const segment =
+        child.repeat || isCarouselIndicator(childId)
+          ? repeatRows(childId, childPath, childRows, ownedRow)
+          : undefined;
       if (segment) {
         const run = runRowsOf(segment);
         segment.forEach((_, place) => {
@@ -5640,39 +5690,17 @@ export function resolveCatalogNode(
         if (layer.sizing) applyWrites(sizing, layer.sizing);
     }
     if (row) {
-      if (
-        carouselPageRuns.has(templateId) &&
-        rowing?.rowStart &&
-        typeof row.values.page === "number" &&
-        typeof row.values.pageCount === "number"
-      ) {
-        let carousel = parent;
-        while (
-          carousel &&
-          ruleDefinitionOf(carousel.definitionId).name !== "Carousel"
-        )
-          carousel = carousel.parent;
-        const initial = carousel?.props.defaultPage;
-        const current =
-          typeof initial === "number" &&
-          Number.isSafeInteger(initial) &&
-          initial > 0
-            ? Math.min(initial, row.values.pageCount)
-            : 1;
-        props._carouselPage = row.values.page;
-        props._carouselCurrent = current === row.values.page;
-        const usesDefault = (key: string, value: string) =>
-          props[key] === value &&
-          !wroteKey(patch?.props, key) &&
-          !Object.hasOwn(propertyWrite?.props ?? {}, key) &&
-          !Object.hasOwn(libraryPatch?.props ?? {}, key);
-        props._carouselDefaultVariant = usesDefault("variant", "secondary");
-        props._carouselDefaultFillStyle = usesDefault("fillStyle", "outline");
-        if (props._carouselCurrent) {
-          if (props._carouselDefaultVariant) props.variant = "accent";
-          if (props._carouselDefaultFillStyle) props.fillStyle = "fill";
-        }
-      }
+      if (carouselPageRuns.has(templateId) && rowing?.rowStart)
+        applyCarouselPage(
+          props,
+          row,
+          parent,
+          (key, value) =>
+            props[key] === value &&
+            !wroteKey(patch?.props, key) &&
+            !Object.hasOwn(propertyWrite?.props ?? {}, key) &&
+            !Object.hasOwn(libraryPatch?.props ?? {}, key),
+        );
       bindRowFormat(templateTypeName(templateId), props, row);
       // (Authored = the node's own writes — an instance's, a path patch's, a component property's;
       //  what the origin template holds — a Meter's `maxValue` 100 — is its default, not the node's.)

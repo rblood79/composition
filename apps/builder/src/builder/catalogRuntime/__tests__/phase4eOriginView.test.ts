@@ -211,7 +211,14 @@ describe("ADR-248 4e library origin view", () => {
       origins.every((origin) => origin.id.startsWith("lib:definition:origin-")),
     ).toBe(true);
     // State variants (`--hover` …) are not listed; each origin once.
-    expect(origins.some((origin) => origin.id.includes("--"))).toBe(false);
+    // (ADR-349: the ColorPicker's shared-mode origin is an origin of its own, not a state.)
+    expect(
+      origins.filter(
+        (origin) =>
+          origin.id.includes("--") &&
+          origin.id !== "lib:definition:origin-component-colorpicker--shared",
+      ),
+    ).toEqual([]);
     expect(new Set(origins.map((origin) => origin.id)).size).toBe(
       origins.length,
     );

@@ -255,6 +255,13 @@ describe("ADR-255 — Popover · Tooltip origins with their trigger", () => {
       "crossOffset",
       "shouldFlip",
       "containerPadding",
+      // ADR-349 — a Command is a DialogTrigger origin; its props sit on the trigger.
+      "catalogCommand",
+      "commandFilter",
+      "commandDefaultQuery",
+      "commandAutoHighlight",
+      "commandLoop",
+      "commandCloseOnAction",
       "isOpen",
       "defaultOpen",
     ]);

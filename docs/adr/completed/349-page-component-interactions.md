@@ -2,25 +2,27 @@
 
 ## Status
 
-Accepted — 2026-12-17
+Implemented — 2026-12-18 (Accepted — 2026-12-17)
 
 사용자 요청: /create-adr (2026-12-17, 붙여넣은 데스크톱 인수인계)
 
 > 앞서 정리한 UI SDK 컴포넌트 10개의 구현계획을 바탕으로 `/create-adr`를 진행해. 로컬 저장소의 최신 코드와 ADR 규칙을 확인하고, 신규 등록 5개와 기존 기능 확장 5개의 범위, RAC 조립 계약, 단계별 검증 기준을 ADR과 breakdown에 정리해. 구현은 설계 검토 후 진행하자.
 
-범위는 앞선 비교분석에서 고른 10개와 기존 RAC 기반 등록·확장 방식이다. 2026-12-17 사용자 요청 `/goal ADR-349`로 착수한다. [설계 리뷰](reviews/349.md)에서 HIGH 3건을 수리했고 미결 리뷰 항목은 0건이다. 개별 조합의 실행 범위는 G0에서 확인한다.
+범위는 앞선 비교분석에서 고른 10개와 기존 RAC 기반 등록·확장 방식이다. 2026-12-17 사용자 요청 `/goal ADR-349`로 착수한다. [설계 리뷰](../reviews/349.md)에서 HIGH 3건을 수리했고 미결 리뷰 항목은 0건이다. 개별 조합의 실행 범위는 G0에서 확인한다.
 
-> 2026-12-17 — [설계 리뷰 Round 1](reviews/349.md)의 HIGH 3건을 반영했다. 크롭 세션과 업로드 큐의 소유권, 공유 색상의 선택적 활성화, 작성 래퍼를 지나는 RAC 색상 context 전달을 Decision과 breakdown에 명시했다. 동작 검증은 G1·G2·G4에서 실행한다.
+> 2026-12-17 — [설계 리뷰 Round 1](../reviews/349.md)의 HIGH 3건을 반영했다. 크롭 세션과 업로드 큐의 소유권, 공유 색상의 선택적 활성화, 작성 래퍼를 지나는 RAC 색상 context 전달을 Decision과 breakdown에 명시했다. 동작 검증은 G1·G2·G4에서 실행한다.
 
-> 2026-12-17 — G0에서 설치 RAC 조합과 기존 프로젝트 기준선을 측정했다. Phase 1의 다섯 가족은 실제 Builder·Preview에서 구현자와 독립 평가자가 조작했다. 이후 사용자 답 「ui-sdk.dev 레퍼런스 패턴대로」로 열린 Menubar 전환 범위를 확정해 G3를 검증했다. [실행 기록](design/349-page-component-interactions-breakdown.md#실행-기록)
+> 2026-12-17 — G0에서 설치 RAC 조합과 기존 프로젝트 기준선을 측정했다. Phase 1의 다섯 가족은 실제 Builder·Preview에서 구현자와 독립 평가자가 조작했다. 이후 사용자 답 「ui-sdk.dev 레퍼런스 패턴대로」로 열린 Menubar 전환 범위를 확정해 G3를 검증했다. [실행 기록](../design/349-page-component-interactions-breakdown.md#실행-기록)
 
-> 2026-12-17 — G5의 Canvas 연속 pan·줌은 macOS WindowServer의 표시 시각을 기준으로 후보와 기준선 모두 p95 16.67ms를 확인했다. 모바일 WebKit에서는 Publish의 OTP 폼 제출과 리셋을 확인했다. 실제 SMS 수신 후 기기의 자동완성 제안 검증이 남았다. [통합 검증](design/349-page-component-interactions-breakdown.md#phase-4--통합-검증-중-2026-12-17)
+> 2026-12-17 — G5의 Canvas 연속 pan·줌은 macOS WindowServer의 표시 시각을 기준으로 후보와 기준선 모두 p95 16.67ms를 확인했다. 모바일 WebKit에서는 Publish의 OTP 폼 제출과 리셋을 확인했다. 실제 SMS 수신 후 기기의 자동완성 제안 검증이 남았다. [통합 검증](../design/349-page-component-interactions-breakdown.md#phase-4--통합-검증-중-2026-12-17)
 
-> 2026-12-18 — 신규 등록 5개의 속성과 실행 동작을 UI SDK 예제와 API 표에 대조해 보완했다. [속성·동작 대조 및 지원 범위](design/349-page-component-interactions-breakdown.md#신규-컴포넌트-속성과-동작-보완-2026-12-18)
+> 2026-12-18 — 신규 등록 5개의 속성과 실행 동작을 UI SDK 예제와 API 표에 대조해 보완했다. [속성·동작 대조 및 지원 범위](../design/349-page-component-interactions-breakdown.md#신규-컴포넌트-속성과-동작-보완-2026-12-18)
+
+> 2026-12-18 — Implemented 승격. 검사 항목은 Builder 타입 검사, 관련 Vitest 77건, D1·D2·D3 대조 게이트다. Menubar·Navigation Menu의 D1 예외는 `ssot-d1-exceptions.md`의 닫힌 목록에 전문을 올렸고, 대조 게이트 `adr349D1Exception.static.test.ts`가 직접 쓰는 role·ARIA·키·핸들러를 목록과 맞춘다. 실기기 OTP SMS 자동완성은 LOW deferred다 — 모바일 WebKit의 폼 제출·리셋·`one-time-code` 속성은 확인했고, 기기 수신 경로는 실기기 확인 시 breakdown에 기록한다.
 
 ## Context
 
-Composition 페이지 팔레트에는 Nav, Autocomplete, SearchField, ListBox, TextField, TokenField, Toolbar, ActionMenu, FileUpload가 있다. ColorPicker는 카탈로그에 있지만 현재 DOM 렌더러가 일반 컨테이너를 만든다. 비교 대상의 조작을 제공하려면 기존 부품을 묶어 바로 삽입할 수 있게 하고, 단일 상태 또는 파일 처리 경계가 필요한 곳은 해당 가족을 확장해야 한다. 근거는 [UI SDK 컴포넌트 목록](https://ui-sdk.dev/docs/react/components), [팔레트 순서](../../apps/builder/src/builder/panels/components/paletteItems.ts), [ColorPicker 렌더러](../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts)다.
+Composition 페이지 팔레트에는 Nav, Autocomplete, SearchField, ListBox, TextField, TokenField, Toolbar, ActionMenu, FileUpload가 있다. ColorPicker는 카탈로그에 있지만 현재 DOM 렌더러가 일반 컨테이너를 만든다. 비교 대상의 조작을 제공하려면 기존 부품을 묶어 바로 삽입할 수 있게 하고, 단일 상태 또는 파일 처리 경계가 필요한 곳은 해당 가족을 확장해야 한다. 근거는 [UI SDK 컴포넌트 목록](https://ui-sdk.dev/docs/react/components), [팔레트 순서](../../../apps/builder/src/builder/panels/components/paletteItems.ts), [ColorPicker 렌더러](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts)다.
 
 - **D1**은 설치 RAC의 DOM·폼·focus·키보드 계약을 따른다. 브라우저 스크롤과 크롭 좌표 계산, 액션 디스패치는 제품 동작이며 RAC 부품에 연결한다. 추가 역할·ARIA·키 제어가 필요한 경우 해당 동작은 D1 예외 결정 대상이다.
 - **D2**는 기존 카탈로그 binding과 S2/RAC 권위 순서를 따른다. 작성 속성, 원본 정의, 런타임 상태의 타입과 소유자를 명시한다.
@@ -57,7 +59,7 @@ A의 통합 지점은 `domBinding.runtime.ts`, `delegatedDom.runtime.ts`, `catal
 
 A는 두 상호작용 모델의 유지 비용 때문에 기각한다. C는 원본 조립만으로는 런타임 값·선택·업로드 계약을 충족하지 못해 기각한다. B의 잔존 위험은 기능 단위 조립 검증, 기존 문서·주소 검증, 세 타겟 확인으로 관리한다. 자동 재생·무한 반복, Command 하위 페이지·명령 그룹, 슬래시 명령, 크롭 손잡이 드래그는 첫 범위 밖이다. Navigation Menu는 레퍼런스 비교 후 사용자 수정 요청으로 방향, 호버·클릭 전용, 외부 클릭·키보드 닫힘, 중첩과 패널 배치를 범위에 포함한다. Menubar는 사용자 결정에 따라 UI SDK의 탭 진입·열린 메뉴 전환·포커스 복귀·포인터 전환 패턴을 적용한다.
 
-> 구현 상세 — [ADR-349 breakdown](design/349-page-component-interactions-breakdown.md)
+> 구현 상세 — [ADR-349 breakdown](../design/349-page-component-interactions-breakdown.md)
 
 ## Risks
 
@@ -93,6 +95,6 @@ A는 두 상호작용 모델의 유지 비용 때문에 기각한다. C는 원�
 
 ### Live Exercise
 
-2026-12-17, Playwright의 격리 Chrome에서 실제 Builder와 Preview를 조작하고, 내보낸 프로젝트를 독립 production Publish에서 열었다. Carousel 화면 밖 슬라이드 편집, Disclosure 링크·키보드, OTP·Password 폼 제출과 리셋, ColorPicker 공유·중첩 상태, Command 단일 실행 및 포커스 복귀, Trigger Menu 한글 IME·현재 구간 교체, Image Cropper 결과 파일 전송, 중첩 Scroll Area의 하단 추적과 위치 보존을 구현자 및 독립 평가자가 확인했다. 별도 Menubar 검증에서 RTL·세로·하위 메뉴, 열린 최상위 메뉴 간 전환, Escape·Tab·Shift+Tab 복귀·이탈, 포인터 전환을 확인했다. 신규 production Publish에서 같은 문서로 전환과 복귀를 다시 확인했다. Navigation Menu 후속은 독립 Builder·Preview와 새 Publish에서 가로·세로 배치, 호버·클릭 전용, 중첩 Escape 순서와 포커스, 이전 v2 ZIP의 링크를 확인했다. 동일 문서의 연속 pan·줌은 WindowServer에서 화면 픽셀 변화를 측정했고 후보 p95 16.67ms였다. OTP는 Builder에서 폼에 넣어 저장하고 v2 ZIP으로 내보낸 뒤 프로덕션 Publish를 모바일 WebKit으로 열었다. `001234`의 여섯 칸 표시, 제출값 보존과 리셋을 확인했다. 실기기의 SMS 자동완성 제안은 대기 중이다. 2026-12-18에는 같은 예제의 375px 화면에서 패널을 화면 안으로 배치하고, 공용 Viewport의 위치·크기 전환과 모션 감소, 스크롤로 마지막 링크에 도달하는 경로를 확인했다. [Phase별 검증 결과](design/349-page-component-interactions-breakdown.md#실행-기록)
+2026-12-17, Playwright의 격리 Chrome에서 실제 Builder와 Preview를 조작하고, 내보낸 프로젝트를 독립 production Publish에서 열었다. Carousel 화면 밖 슬라이드 편집, Disclosure 링크·키보드, OTP·Password 폼 제출과 리셋, ColorPicker 공유·중첩 상태, Command 단일 실행 및 포커스 복귀, Trigger Menu 한글 IME·현재 구간 교체, Image Cropper 결과 파일 전송, 중첩 Scroll Area의 하단 추적과 위치 보존을 구현자 및 독립 평가자가 확인했다. 별도 Menubar 검증에서 RTL·세로·하위 메뉴, 열린 최상위 메뉴 간 전환, Escape·Tab·Shift+Tab 복귀·이탈, 포인터 전환을 확인했다. 신규 production Publish에서 같은 문서로 전환과 복귀를 다시 확인했다. Navigation Menu 후속은 독립 Builder·Preview와 새 Publish에서 가로·세로 배치, 호버·클릭 전용, 중첩 Escape 순서와 포커스, 이전 v2 ZIP의 링크를 확인했다. 동일 문서의 연속 pan·줌은 WindowServer에서 화면 픽셀 변화를 측정했고 후보 p95 16.67ms였다. OTP는 Builder에서 폼에 넣어 저장하고 v2 ZIP으로 내보낸 뒤 프로덕션 Publish를 모바일 WebKit으로 열었다. `001234`의 여섯 칸 표시, 제출값 보존과 리셋을 확인했다. 실기기의 SMS 자동완성 제안은 대기 중이다. 2026-12-18에는 같은 예제의 375px 화면에서 패널을 화면 안으로 배치하고, 공용 Viewport의 위치·크기 전환과 모션 감소, 스크롤로 마지막 링크에 도달하는 경로를 확인했다. [Phase별 검증 결과](../design/349-page-component-interactions-breakdown.md#실행-기록)
 
-2026-12-18 후속 독립 검증에서 Builder Properties로 Command와 Navigation Menu를 편집하고 저장·재열기 후 Preview에서 검색 키워드·실행 후 열림 유지와 패널 정렬·경계 여백을 확인했다. Carousel의 페이지 표시 버튼과 포커스, OTP의 8칸·클립보드·칸 교체, Image Cropper의 투명 PNG 전송도 실제 Preview에서 각각 확인했다. [신규 등록 5개 검증](design/349-page-component-interactions-breakdown.md#신규-컴포넌트-속성과-동작-보완-2026-12-18)
+2026-12-18 후속 독립 검증에서 Builder Properties로 Command와 Navigation Menu를 편집하고 저장·재열기 후 Preview에서 검색 키워드·실행 후 열림 유지와 패널 정렬·경계 여백을 확인했다. Carousel의 페이지 표시 버튼과 포커스, OTP의 8칸·클립보드·칸 교체, Image Cropper의 투명 PNG 전송도 실제 Preview에서 각각 확인했다. [신규 등록 5개 검증](../design/349-page-component-interactions-breakdown.md#신규-컴포넌트-속성과-동작-보완-2026-12-18)

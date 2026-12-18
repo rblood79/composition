@@ -21,6 +21,8 @@ export const CODE_VIEW_COMPONENT_FILES: Readonly<Record<string, string>> = {
   CalendarPopover: "DatePicker",
   CalendarYearPicker: "Calendar",
   CardPreview: "Card",
+  CarouselSlide: "Carousel",
+  CarouselTrack: "Carousel",
   CascaderItem: "Cascader",
   CascaderList: "Cascader",
   Cell: "Table",

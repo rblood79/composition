@@ -42,6 +42,7 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     repeat: true,
     selects: false,
     codeItems: false,
+    itemsProp: false,
   },
   {
     owner: "Tabs",

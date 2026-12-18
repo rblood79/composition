@@ -30,8 +30,9 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 // (2026-11-24 S2 체크리스트 §9.1: CardView `density` · ColorSwatchPicker `density` · `rounding` came back —
 //  the space between the cards · swatches and the swatches' corner — `s2ContainerDensity.test.tsx` ·
 //  `s2ColorSwatchRounding.test.tsx`.)
+// (2026-12-18 ADR-349: ColorPicker `defaultValue` came back — the shared mode's starting color, read by
+//  the shared origin and `adr349ColorPicker.test.tsx`.)
 const REMOVED: ReadonlyArray<readonly [string, string, unknown]> = [
-  ["ColorPicker", "defaultValue", "#ff0000"],
   ["GridListItem", "children", "Old"],
   ["Tag", "children", "Old"],
   // (2026-10-14 「한쪽만 반영되는 칸 고쳐」 · 「지금은 제거」: the DOM re-tinted the Card's subtree, the
@@ -130,7 +131,7 @@ describe("props no consumer read are not registered", () => {
   });
 
   it("an old document with them opens — the write is dropped on load", async () => {
-    for (const type of ["ColorPicker", "Card"]) {
+    for (const type of ["Card"]) {
       const { library, workspace } = await open(type);
       const document = workspace.root.runtime.graph.exportDocument();
       const entries = JSON.parse(JSON.stringify(document.entries)) as Record<

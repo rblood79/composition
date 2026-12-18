@@ -1102,7 +1102,7 @@
 
 ## 지금 열려 있는 것
 
-2026-12-17 기준으로 열린 ADR은 6건이다. 완료 표 365건과 별도 보관한 254·255·910·911·921을 합쳐 전체 376건이다.
+2026-12-18 기준으로 열린 ADR은 5건이다. 완료 표 366건과 별도 보관한 254·255·910·911·921을 합쳐 전체 376건이다.
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
 
@@ -1131,11 +1131,6 @@
 - **상태**: Proposed — 2026-09-27 (선택 경로 — Phase 0 no-go 면 기각 Deprecated · 보류 Proposed 유지가 정상 종결. 개정 2026-10-05 — ADR-248 뒤 코드 인용 갱신, 결정 무변경)
 - **규모**: Phase 0 go/no-go 계측 (수정 전후 Ollama · one-shot · Prompt API arm, 한국어 모호 요청 20+ · 정답 IR). go 면 `chrome-built-in` provider (IR 전용 · Translator ko→en · 동의 뒤 다운로드 · 상태 4단계). 사용자 결정: G0 절대 목표 (제안 5초) · 요청 세트 승인 · 서버 측 one-shot 이 이길 때의 소속 · 채택 근거 범위 · 자격 기기. breakdown: [design/245](design/245-ai-on-device-breakdown.md)
 
-#### [349](349-page-component-interactions.md) — RAC 기반 페이지 컴포넌트 10개 추가·확장
-
-- **상태**: Accepted 2026-12-17. Phase 1–3 및 신규 등록 5개의 속성·동작 후속 독립 브라우저 검증. 실기기 OTP SMS 자동완성 확인 대기.
-- **규모**: 독립 타입 3개, 재사용 원본 2개, 기존 기능 확장 5개. Phase 0–4, G0–G5. [breakdown](design/349-page-component-interactions-breakdown.md)
-
 ### 부분 완료
 
 #### [019](completed/019-icon-system.md) — 아이콘 시스템 — Icon 선택/변경/추가
@@ -1152,7 +1147,7 @@
 
 > **참고**: ADR-029에 동일 번호의 [Text Edit Overlay UX 개선](completed/029-text-edit-overlay-improvements.md) 문서가 존재하며, ADR-027의 후속 개선으로 Phase 1-2 모두 구현 완료 (Accepted).
 
-### 권장 착수 순서 — 2026-12-17 갱신
+### 권장 착수 순서 — 2026-12-18 갱신
 
 > **완료 이력** (execute-adr): 915(2026-07-16) → 151(07-17) → 148(07-17) → 149(07-19) → 150-A1(07-19, 이후 07-20 철회) → 154(07-19) → 153(07-27~~28, P4 는 G4 미달 미도입 종결) → 이후 155~~193 순차 종결 → 117(2026-08-28, Phase 0~~4 / G0~~G5 종결) → 195(2026-08-27) → 196(2026-08-28, Phase 0~~4 / G0~~G4 종결) → 206(09-07) → 194(09-08) → 209·210(09-10) → 211·215(09-11) → 212·213·216·217(09-12) → 218(09-13) → 214·219(09-14) → 202(09-16) → 013(09-17, Phase 0~~3 / G0~~G3 종결) → 221(09-17, Phase 0~~4) → 201(09-17, worktree 3 병렬 Phase 0~~4 / G0~~G5 종결 + 후속 2 같은 날) → 222(09-17, Phase 0~~3 / G0~~G5 종결 같은 날) → 223(09-18, Phase 0~~3 / G0~~G5 종결 같은 날) → 225(09-19, Phase 0~~4 / G0~~G6 종결 같은 날) → 224(09-19, G5 소유자 확인으로 종결) → 226(09-19, Phase 0~~3 / G0~~G4 종결 같은 날 + ADR-221 잔존 gesture session 결함 수리) → 228(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 3 수리: chartType canonical diff · scene origin props · ref resolve O(n²); codex round 3 같은 날 — Button 안 Button · origin 재정렬 보존 · parity 56 pair Skia 픽셀 · scene.build 계측) → 229(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 9 + 사용자 지적 3 수리).
 >
@@ -1163,15 +1158,14 @@
 |  1   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                 | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
 |  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                 | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
 |  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
-|  4   | [349](349-page-component-interactions.md)                                                      | Accepted 2026-12-17 · Phase 1–3 검증                                                      | G5 실기기 OTP SMS 자동완성                                                                                                                                                                                                               |
-|  5   | [346](346-one-source-three-targets-platform-adapter.md)                                        | Accepted 2026-12-15 · 설계 Round 2 pending 0 · 문서 스키마·저장 형식 변경 0               | 선행 235 Implemented · 결정 1 · 8 확정 (appId 도메인만 Phase 3 전) · 남은 결정 6 · Phase 0 조사 7항목 · 다른 열린 ADR과 선후 없음                                                                                                        |
+|  4   | [346](346-one-source-three-targets-platform-adapter.md)                                        | Accepted 2026-12-15 · 설계 Round 2 pending 0 · 문서 스키마·저장 형식 변경 0               | 선행 235 Implemented · 결정 1 · 8 확정 (appId 도메인만 Phase 3 전) · 남은 결정 6 · Phase 0 조사 7항목 · 다른 열린 ADR과 선후 없음                                                                                                        |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                        | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
 
 ---
 
-## 완료 ADR (365)
+## 완료 ADR (366)
 
 > 상세는 각 본문이 정본이다. 구 README 의 **비고** 열 서술 (최장 셀 14KB — ADR-912 행이 표
 > 전체를 그 폭으로 채워 3.2MB 를 만들었다) 은
@@ -1543,6 +1537,7 @@
 | [341](completed/341-data-field-semantics-title-choice-format.md) | 데이터 필드 의미 정의 — 선택지 · 숫자 형식 · 단위 · 기본 집계 · 역할 · 표시 범위 · 표의 제목 필드를 데이터에 한 번 정하고 읽는 함수 한 모듈 (`collections/fieldMeaning.ts`) 로 Table · 목록 · Chart · 필터 · 상세 페이지 · 편집 칸 · Code 보기 · AI 도구가 같은 답 (보이는 자리만 · 선언 없는 표는 그대로) | Implemented | 2026-12-13 |
 | [343](completed/343-relation-read-reverse-list-period-rollup-limit.md) | 관계 읽기 — 관련 항목 목록 · 기간 있는 관계 · 관련 행 집계 · 한계 표시 — 보기 조건 값 `!params` · `!row` · 역방향 관련 목록 · 기간과 「현재 유효만」 · 집계 필드 · 한계 등급 (Meter · ProgressBar) · 「참고」 표지 · Code 보기 · API key 묶음 요청 | Implemented | 2026-12-14 |
 | [342](completed/342-hierarchy-totals-lazy-children-spring-query-presets.md) | 계층 표의 합계 · 자식 지연 조회 · Spring 조회 형식 — 합계 범위 · 하위 집계 · 맨 위 단계만 묻고 펼칠 때 자식 · 서버 필터 · 총계 · 단위 증명 · 서버 종류 프리셋 · Tree · 한 표의 여러 계층 | Implemented | 2026-12-13 |
+| [349](completed/349-page-component-interactions.md) | RAC 기반 페이지 컴포넌트 10개 추가·확장 — 독립 타입 3 (Carousel · OTP Input · Image Cropper) · 재사용 원본 2 (Navigation Menu · Command) · 기존 기능 확장 5 (Password Input · Color Picker 공유 모드 · Trigger Menu · Menubar · Scroll Area). RAC 조립을 기본으로 FileUpload 아래 크롭 세션 · 색상 context 합성 · 열린 메뉴 간 전환 · 패널 배치와 속성 보완. 문서 스키마 호환 유지. D1 예외 둘 (Menubar 메뉴 간 전환 · Navigation Menu 패널 탐색) 닫힌 목록 등재 · 실기기 OTP SMS 자동완성 LOW deferred | Implemented | 2026-12-18 |
 | [304](completed/304-app-frame-layout-presets.md) | Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 3 (header · app-shell · app-shell + end, 슬롯 = Nav · SideNavPanel instance, 사이드 폭 200) · 콘텐츠 영역 preset 의 중첩 적용 (컨테이너 단위 · 안쪽 `main` → `section`) · tablet 에서 nav 패널 접힘 (판정 하나를 Canvas · DOM 이 같이 읽음) · 랜드마크는 Frame `elementType` | Implemented | 2026-12-09 |
 
 **Phase 0 baseline 문서** (ADR 아님 — 게이트 기준선): [035](completed/035-phase-0-baseline.md) · [037](completed/037-phase-0-baseline.md) · [039](completed/039-phase-0-baseline.md) · [040](completed/040-phase-0-baseline.md)

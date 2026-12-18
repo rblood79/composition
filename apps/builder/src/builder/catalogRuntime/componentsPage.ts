@@ -124,6 +124,7 @@ const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
     ColorSlider: [3, 1],
     ColorSwatchPicker: [3, 1],
     ColorSwatch: [1, 1],
+    ColorPicker: [3, 3],
     Badge: [1, 1],
     StatusLight: [1, 1],
     Avatar: [1, 1],
@@ -169,6 +170,10 @@ const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
     Form: [4, 2],
     StepList: [2, 1],
     Disclosure: [3, 2],
+    NavigationMenu: [6, 2],
+    Menubar: [4, 1],
+    Command: [4, 3],
+    Carousel: [4, 3],
   },
   // 카드와 목록, 파일 업로드
   {
@@ -187,6 +192,7 @@ const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
     DropZone: [4, 2],
     PreviewTrigger: [2, 2],
     FileTrigger: [2, 1],
+    ImageCropper: [4, 3],
   },
   // 입력과 선택
   {
@@ -206,6 +212,8 @@ const LIBRARY_GROUPS: readonly Readonly<Record<string, LibraryCardArea>>[] = [
     RadioGroup: [2, 2],
     Checkbox: [1, 1],
     Switch: [1, 1],
+    PasswordInput: [3, 1],
+    OtpInput: [3, 1],
   },
   // 다이얼로그와 팝오버
   {
@@ -342,6 +350,8 @@ const OPEN_BODY_ORIGINS: ReadonlySet<string> = new Set([
   "ContextualHelp",
   "Menu",
   "ActionMenu",
+  // ADR-349: the command palette is a DialogTrigger whose Modal is its own body.
+  "Command",
 ]);
 /**
  * Origins whose card draws no Item line (user 2026-10-25 「Nav - Item(text), instance(자식들포함)도
@@ -366,6 +376,9 @@ const NO_ITEMS_LINE: ReadonlySet<string> = new Set([
   // (S2 체크리스트 §9.3: an ActionMenu's items are the Menu's — the MenuItem origin draws in the
   //  Menu card.)
   "ActionMenu",
+  // (ADR-349: a NavigationMenu's items and an ImageCropper's Button are parts of their own cards.)
+  "NavigationMenu",
+  "ImageCropper",
 ]);
 /**
  * Variant lines a card leaves out (user 2026-10-25 「checkbox · switch - Emphasized,

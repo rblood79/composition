@@ -98,10 +98,12 @@ describe("collection empty state (renderEmptyState)", () => {
       // (§9.3 — the ActionMenu origin's Menu, 2026-11-23.)
       // (ADR-323 — the Gantt's Table, user decision 2026-12-03, contract 95.)
       // (ADR-335 — the Timeline, user decision 2026-12-07, contract 101.)
+      // (ADR-349 — the Command's Menu.)
       [
         "CardView",
         "GridList",
         "ListBox",
+        "Menu",
         "Menu",
         "Menu",
         "Table",

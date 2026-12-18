@@ -41,6 +41,8 @@ const EXCLUDED: Readonly<Record<string, string>> = {
     "a Resizable Group's children are its layout Panels and Handles, not items (ADR-318)",
   SkeletonCollection:
     "ADR-314 — a CardView's loading placeholder around its Card template, not a data list",
+  ImageCropper:
+    "ADR-349 — a cropper's select Button, not data items (no collection)",
 };
 /** Children of a collection that are not its items (headers, separators, row content). */
 const NON_ITEM_CHILDREN = new Set([
@@ -56,6 +58,11 @@ const NON_ITEM_CHILDREN = new Set([
   // (ADR-314 — a CardView's loading items: drawn while its collection loads, not one of its rows.)
   "SkeletonCollection",
 ]);
+
+/** Direct children an owner holds beside its list that are not its items (ADR-349: the page indicators' Group beside a Carousel's Track). */
+const OWNER_NON_ITEM_CHILDREN: Readonly<Record<string, readonly string[]>> = {
+  Carousel: ["Group"],
+};
 
 /** Lists whose items may link but that are not a page navigation (`PAGE_NAV_TABLE`). */
 const NOT_PAGE_NAV: Readonly<Record<string, string>> = {
@@ -93,7 +100,8 @@ describe("ADR-310 — the collection type table", () => {
           child !== row.section &&
           child !== row.list &&
           !(row.parts ?? []).includes(child) &&
-          !NON_ITEM_CHILDREN.has(child)
+          !NON_ITEM_CHILDREN.has(child) &&
+          !OWNER_NON_ITEM_CHILDREN[type]?.includes(child)
         )
           unplaced.push(`${type} > ${child}`);
     }
@@ -130,6 +138,8 @@ describe("ADR-310 — the collection type table", () => {
         "TreeItem",
         // (ADR-337 Phase 3: a SideNav connected to Pages repeats its item per page.)
         "SideNavItem",
+        // (ADR-349: a Carousel bound to data repeats its slide per row.)
+        "CarouselSlide",
       ].sort(),
     );
     expect(CODE_VIEW_ITEM_TYPES).toEqual({
@@ -154,6 +164,8 @@ describe("ADR-310 — the collection type table", () => {
       Table: ["TableHeader", "TableBody"],
       // ADR-326 §4.1: a Cascader's items sit in its level list box.
       Cascader: ["CascaderList"],
+      // ADR-349: a Carousel's slides sit in its Track.
+      Carousel: ["CarouselTrack"],
     });
     expect(Object.keys(COLLECTION_ITEM_OWNERS).sort()).toEqual(
       [
@@ -169,6 +181,8 @@ describe("ADR-310 — the collection type table", () => {
       ].sort(),
     );
     expect(COLLECTION_FAMILIES.map((family) => family.owner)).toEqual([
+      // (ADR-349: a Carousel's slides.)
+      "Carousel",
       "Tabs",
       "TagGroup",
       "SelectBoxGroup",

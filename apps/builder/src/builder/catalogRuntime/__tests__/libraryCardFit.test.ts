@@ -129,7 +129,12 @@ describe("Library card areas", () => {
           `${entry.name}: ${Math.round(box.width)}×${Math.round(box.height)} (want ${Math.round(wantWidth)}×${wantHeight})`,
         );
       // Every drawn node of the card stays within its box (a child's place is its parent's: add them up).
-      const inside = (parent: string, left: number, top: number): boolean => {
+      const inside = (
+        parent: string,
+        left: number,
+        top: number,
+        width = box.width,
+      ): boolean => {
         const children =
           workspace.root.canvasInputs.get(parent)?.children ?? [];
         const geometry = workspace.root.getGeometry([...children]);
@@ -137,6 +142,13 @@ describe("Library card areas", () => {
           const place = geometry.get(child)!;
           const x = left + place.x;
           const y = top + place.y;
+          // A Carousel's later slides sit past its viewport (ADR-349 — scrolled out, not drawn).
+          if (
+            workspace.root.typeOf(workspace.root.canvasInputs.get(child)!) ===
+              "CarouselSlide" &&
+            x >= left + width - 1
+          )
+            continue;
           if (
             x < -1 ||
             y < -1 ||
@@ -144,7 +156,7 @@ describe("Library card areas", () => {
             y + place.height > box.height + 1
           )
             return false;
-          if (!inside(child, x, y)) return false;
+          if (!inside(child, x, y, place.width)) return false;
         }
         return true;
       };
