@@ -1,1 +1,0 @@
-export{t as registerDesignSystem}from"./register-DfCxvj04.js";
