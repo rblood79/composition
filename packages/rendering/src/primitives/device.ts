@@ -105,6 +105,8 @@ export function s2ControlHeights(
 export interface S2SizeBase {
   readonly controlHeight?: Readonly<Record<string, number>>;
   readonly iconSize?: Readonly<Record<string, number>>;
+  /** The square a field's own button · stepper takes (`{size.field-button.<S>}`; default = S2's). */
+  readonly fieldButtonSize?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -130,7 +132,7 @@ export function s2SizeTokens(
       `height-sm.${size}`,
       px * scale,
     ]),
-    ...Object.entries(S2_FIELD_BUTTON_SIZE).map(([size, px]) => [
+    ...Object.entries(base.fieldButtonSize ?? S2_FIELD_BUTTON_SIZE).map(([size, px]) => [
       `field-button.${size}`,
       px * scale,
     ]),

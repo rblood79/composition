@@ -206,6 +206,7 @@ function designSystemSeed(set: ActiveDesignSystem): DesignSystemSeed {
       sizeBase: {
         controlHeight: tokens.controlHeight,
         iconSize: tokens.iconSize,
+        fieldButtonSize: tokens.fieldButtonSize,
       },
       typographyScale: { ratio, steps },
     };

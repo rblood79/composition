@@ -28,6 +28,11 @@ export interface DesignSystemTokens {
   readonly controlHeight: Readonly<Record<string, number>>;
   /** Icon steps XS … XL (desktop px). */
   readonly iconSize: Readonly<Record<string, number>>;
+  /**
+   * The square of a field's own button · stepper XS … XL (desktop px). Omitted = S2's (a stored set written before
+   * this table existed keeps its look).
+   */
+  readonly fieldButtonSize?: Readonly<Record<string, number>>;
   /** `{spacing.*}` (px) — the DOM writes it as rem at a 16px root (`--spacing-*`). */
   readonly spacing: Readonly<Record<string, number>>;
   /** `{border.width.*}` (px). */

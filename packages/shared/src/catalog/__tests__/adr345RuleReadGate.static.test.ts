@@ -152,6 +152,8 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       // Phase 3 — a set is written over the default set's rules (`authoring.ts`) and tokens (a stored-form patch).
       "packages/shared/src/catalog/designSystem/authoring.ts": 1,
       "packages/shared/src/catalog/designSystem/shadcn/tokens.ts": 1,
+      // (the formula set: the default's tokens with the control sizes computed — `formula/index.ts`)
+      "packages/shared/src/catalog/designSystem/formula/index.ts": 1,
       "packages/shared/src/catalog/designSystem/validate.ts": 2,
       // (2b) the candidate tokens' stand-in set takes the default table (only its seed is read), the
       //   generator-side checks compare a set with the default's sheets and pairs (unchanged = pass).

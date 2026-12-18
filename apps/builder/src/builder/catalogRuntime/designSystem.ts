@@ -241,6 +241,10 @@ const BUILT_IN: Readonly<
     (
       await import("../../../../../packages/shared/src/catalog/designSystem/shadcn")
     ).SHADCN_DESIGN_SYSTEM as unknown as Readonly<Record<string, unknown>>,
+  formula: async () =>
+    (
+      await import("../../../../../packages/shared/src/catalog/designSystem/formula")
+    ).FORMULA_DESIGN_SYSTEM as unknown as Readonly<Record<string, unknown>>,
 };
 
 /** The picker's list: id · name of the default set and of every built-in set (no definition is loaded). */
@@ -250,6 +254,7 @@ export const BUILT_IN_DESIGN_SYSTEMS: readonly {
 }[] = [
   { id: "spectrum2", name: "Spectrum 2" },
   { id: "shadcn", name: "shadcn/ui" },
+  { id: "formula", name: "X" },
 ];
 
 const builtInPreparing = new Map<string, Promise<ActiveDesignSystem>>();

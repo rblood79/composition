@@ -735,6 +735,7 @@ const NUMBER_TABLES: readonly [keyof DesignSystemTokens, Range][] = [
   ["radius", (n) => n >= 0],
   ["controlHeight", (n) => n > 0],
   ["iconSize", (n) => n > 0],
+  ["fieldButtonSize", (n) => n > 0],
   ["spacing", (n) => n >= 0],
   ["borderWidth", (n) => n >= 0],
 ];
@@ -790,8 +791,11 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
   };
   const finite = (range: Range) => (item: unknown) =>
     typeof item === "number" && Number.isFinite(item) && range(item);
-  for (const [name, range] of NUMBER_TABLES)
+  for (const [name, range] of NUMBER_TABLES) {
+    // (optional: a set stored before the table existed takes S2's)
+    if (name === "fieldButtonSize" && tokens[name] === undefined) continue;
     table(name, tokens[name], DEFAULT_TOKENS[name] as Json, finite(range));
+  }
   const typographyTokens = tokens.typography;
   if (!isRecord(typographyTokens))
     out.push({

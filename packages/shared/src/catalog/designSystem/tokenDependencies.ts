@@ -71,6 +71,15 @@ export const DESIGN_SYSTEM_TOKEN_DEPENDENCIES: readonly TokenDependency[] = [
     },
   },
   {
+    family: "fieldButtonSize",
+    sample: {
+      key: "M",
+      ref: "{size.field-button.M}",
+      domVar: "--catalog-token-size-field-button-M",
+      domValue: (px) => `${px}px`,
+    },
+  },
+  {
     // (step 0 = `base` itself — `round(base × ratio^0)`)
     family: "typography",
     sample: {
