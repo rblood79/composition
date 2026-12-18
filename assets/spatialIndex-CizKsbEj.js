@@ -1,0 +1,1 @@
+export{i as initSpatialIndex}from"./spatialIndex-2VrW6TjW.js";
