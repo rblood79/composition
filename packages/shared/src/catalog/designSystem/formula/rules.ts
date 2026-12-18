@@ -241,6 +241,34 @@ const TOKEN = () =>
   });
 
 /**
+ * A menu item (MenuItem · a Cascader row, which is the MenuItem rule's copy): S2 `menuitem` is a control box with no
+ * border, so it takes the ladder as the Button does — the height token `H` as its minimum with the line centred
+ * (`paddingY "center"`), `paddingX = px`, and the gap between a leading selection mark · icon and the label is `py`.
+ */
+const MENU_ITEM = (type: "MenuItem" | "CascaderItem") =>
+  derive(type, (rule) => {
+    writeControl(rule, {});
+    const sizeSelectors = (
+      rule.structure as {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      }
+    ).composition.sizeSelectors;
+    for (const size of FORMULA_SIZES) {
+      const selectors = sizeSelectors[size];
+      if (!selectors) continue;
+      const gap = `${ladder[size as FormulaSize].gap}px`;
+      for (const selector of [
+        '.react-aria-Icon[slot="selection"]',
+        '.react-aria-Checkbox[slot="selection"]',
+        '.react-aria-Icon[slot="icon"]',
+      ])
+        selectors[selector]!["margin-right"] = gap;
+    }
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -322,6 +350,8 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Tab: TAB(),
   OtpInput: OTP_INPUT(),
   Token: TOKEN(),
+  MenuItem: MENU_ITEM("MenuItem"),
+  CascaderItem: MENU_ITEM("CascaderItem"),
   Select: SELECT("Select", "select"),
   Cascader: SELECT("Cascader", "cascader"),
   Tag: TAG(),

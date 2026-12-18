@@ -48,6 +48,8 @@ const WITH_SELECT = [
   "Tab",
   "OtpInput",
   "Token",
+  "MenuItem",
+  "CascaderItem",
   "TextArea",
   ...END_CONTROL_FIELDS,
   "Tag",
@@ -193,6 +195,37 @@ describe("formula set · A group rules", () => {
     expect(selectors["& [data-otp-cells]"]!.gap).toBe(`${ladder.L.gap}px`);
     expect(ladder.L.height).toBeGreaterThan(32); // S2 draws 32 for the same 16 font
   });
+
+  for (const type of ["MenuItem", "CascaderItem"] as const)
+    it(`${type}: paddingX = px (no border) · the line centred in H · the mark · icon gap = py`, () => {
+      const rule = table[type] as unknown as {
+        sizes: Record<string, { paddingX: number; paddingY: unknown }>;
+        structure: {
+          composition: {
+            sizeSelectors: Record<
+              string,
+              Record<string, Record<string, string>>
+            >;
+          };
+        };
+      };
+      for (const size of FORMULA_SIZES) {
+        const block = rule.sizes[size];
+        if (!block) continue; // (a menu has no XS)
+        expect(block.paddingX, `${type} ${size} paddingX`).toBe(
+          ladder[size].px,
+        );
+        const selectors = rule.structure.composition.sizeSelectors[size]!;
+        for (const selector of [
+          '.react-aria-Icon[slot="selection"]',
+          '.react-aria-Checkbox[slot="selection"]',
+          '.react-aria-Icon[slot="icon"]',
+        ])
+          expect(selectors[selector]!["margin-right"]).toBe(
+            `${ladder[size].gap}px`,
+          );
+      }
+    });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {
     for (const type of END_CONTROL_FIELDS) {

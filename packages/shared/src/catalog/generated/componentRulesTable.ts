@@ -686,6 +686,14 @@ const CHECKBOX_BOX_STATE = {
  * toggle control — 10/14 em on both sets). The control-relative padding is `ofHeight` (`edge-to-text` 3/8 ·
  * `pill` 1/2). `defineRuleLengthForms` (end of file) reads them in the installed maps.
  */
+/** A selectable menu item's selection column (the `::before` box the glyph fills). */
+const SELECTION_COLUMN = {
+  content: '""',
+  flex: "none",
+  width: "1em",
+  "text-align": "center",
+  color: "var(--accent-content, var(--accent))",
+} as const;
 const TEXT_TO_VISUAL = em(6, 14, [8, 17]);
 const TEXT_TO_CONTROL = em(10, 14);
 
@@ -9750,11 +9758,22 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   MenuItem: {
     // ADR-297 Phase 3g — the selection glyph of a selectable menu's item (옛 수동 `Menu.css` — 열은 수동 sheet).
     partStateStyles: {
+      // ADR-345 — what `Menu.css` held for a catalog item: the selection column of a selectable menu. An empty
+      //   column is reserved whether or not the item is selected (so choosing one does not move its label —
+      //   the starter's `check` grid column); the glyph below fills it. Its width is `1em` of the item's size font.
+      '&[data-selection-mode="single"]::before': SELECTION_COLUMN,
+      '&[data-selection-mode="multiple"]::before': SELECTION_COLUMN,
       '&[data-selection-mode="multiple"]%::before': {
         content: { isSelected: '"✓" / ""' },
       },
       '&[data-selection-mode="single"]%::before': {
         content: { isSelected: '"●" / ""' },
+      },
+      // an authored selection mark node (a reference Check · Dot — `data-selection-mark`) is the mark: the
+      //   glyph column steps aside so the two do not overlap (a Cascader row's check node too, the item rule
+      //   being the MenuItem's)
+      "&[data-selection-mark][data-selection-mode]::before": {
+        display: "none",
       },
     },
     defaultSize: "M",

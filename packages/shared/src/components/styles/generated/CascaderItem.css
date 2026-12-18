@@ -118,12 +118,32 @@
   color: inherit;
 }
 
+.react-aria-CascaderItem.react-aria-CascaderItem[data-selection-mode="single"]::before {
+  content: "";
+  flex: none;
+  width: 1em;
+  text-align: center;
+  color: var(--accent-content, var(--accent));
+}
+
+.react-aria-CascaderItem.react-aria-CascaderItem[data-selection-mode="multiple"]::before {
+  content: "";
+  flex: none;
+  width: 1em;
+  text-align: center;
+  color: var(--accent-content, var(--accent));
+}
+
 .react-aria-CascaderItem.react-aria-CascaderItem[data-selection-mode="multiple"]:where([data-selected])::before {
   content: "✓" / "";
 }
 
 .react-aria-CascaderItem.react-aria-CascaderItem[data-selection-mode="single"]:where([data-selected])::before {
   content: "●" / "";
+}
+
+.react-aria-CascaderItem.react-aria-CascaderItem[data-selection-mark][data-selection-mode]::before {
+  display: none;
 }
 
 /* ── Tier 2: Composite Delegation ── */
