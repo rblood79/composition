@@ -205,8 +205,19 @@ const FIELD_BUTTON_KIND_CORNERS: Record<string, string> = {
  * are: `{size.field-button.<S>}` (S2 has no XS — the S step). The Button rule owns it with the corner
  * (one `field-button` block both consumers read), so no field repeats it in its own delegation.
  */
-const fieldButtonBlock = (corner: string, square?: string) => {
+/**
+ * The field buttons' glyph (chevron · calendar · eye · stepper sign): XS 12 · S 14 · M 16 · L 18 · XL 20
+ * (× `--s2-scale`) — 사용자 2026-11-13 지정, not the Button's `1lh` icon step (14 ~ 22). The `sm`
+ * kinds' blocks give it, so every button of the kind — a field's and a FieldButton placed alone —
+ * draws the same glyph and no field repeats it in its own delegation.
+ */
+const FIELD_BUTTON_GLYPH_PX = { XS: 12, S: 14, M: 16, L: 18, XL: 20 } as const;
+const fieldButtonBlock = (
+  corner: string,
+  square?: keyof typeof FIELD_BUTTON_GLYPH_PX,
+) => {
   const side = `var(--catalog-token-size-field-button-${square})`;
+  const glyph = square && scaledLengthRef(FIELD_BUTTON_GLYPH_PX[square]);
   return {
     styles: {
       "border-radius": corner,
@@ -218,6 +229,14 @@ const fieldButtonBlock = (corner: string, square?: string) => {
         "min-height": "0",
       }),
     },
+    ...(glyph && {
+      nested: [
+        {
+          selector: ".react-aria-Icon svg",
+          styles: { width: glyph, height: glyph },
+        },
+      ],
+    }),
   };
 };
 const FIELD_BUTTON_CORNER_VARIANTS = {
@@ -230,7 +249,7 @@ const FIELD_BUTTON_CORNER_VARIANTS = {
   ...Object.fromEntries(
     Object.entries(FIELD_BUTTON_SM_CORNERS).map(([size, corner]) => [
       catalogFieldButtonSquareKind(size),
-      fieldButtonBlock(corner, size),
+      fieldButtonBlock(corner, size as keyof typeof FIELD_BUTTON_GLYPH_PX),
     ]),
   ),
   ...Object.fromEntries(
@@ -5574,23 +5593,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               flex: "0 0 auto",
             },
           },
-          {
-            // The field button's glyph (chevron · calendar): XS 12 · S 14 · M 16 · L 18 · XL 20 (× `--s2-scale`) —
-            //   사용자 2026-11-13 지정, not the Button's `1lh` icon step (14 ~ 22).
-            childSelector: ".react-aria-Button .react-aria-Icon svg",
-            prefix: "combo-glyph",
-            variables: {
-              XS: { "--combo-glyph-size": scaledLengthRef(12) },
-              S: { "--combo-glyph-size": scaledLengthRef(14) },
-              M: { "--combo-glyph-size": scaledLengthRef(16) },
-              L: { "--combo-glyph-size": scaledLengthRef(18) },
-              XL: { "--combo-glyph-size": scaledLengthRef(20) },
-            },
-            bridges: {
-              width: "var(--combo-glyph-size)",
-              height: "var(--combo-glyph-size)",
-            },
-          },
         ],
       },
     },
@@ -6063,23 +6065,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               flex: "0 0 auto",
             },
           },
-          {
-            // The field button's glyph (chevron · calendar): XS 12 · S 14 · M 16 · L 18 · XL 20 (× `--s2-scale`) —
-            //   사용자 2026-11-13 지정, not the Button's `1lh` icon step (14 ~ 22).
-            childSelector: ".react-aria-Button .react-aria-Icon svg",
-            prefix: "dp-glyph",
-            variables: {
-              XS: { "--dp-glyph-size": scaledLengthRef(12) },
-              S: { "--dp-glyph-size": scaledLengthRef(14) },
-              M: { "--dp-glyph-size": scaledLengthRef(16) },
-              L: { "--dp-glyph-size": scaledLengthRef(18) },
-              XL: { "--dp-glyph-size": scaledLengthRef(20) },
-            },
-            bridges: {
-              width: "var(--dp-glyph-size)",
-              height: "var(--dp-glyph-size)",
-            },
-          },
         ],
       },
     },
@@ -6265,23 +6250,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             prefix: "drp-btn",
             bridges: {
               flex: "0 0 auto",
-            },
-          },
-          {
-            // The field button's glyph (chevron · calendar): XS 12 · S 14 · M 16 · L 18 · XL 20 (× `--s2-scale`) —
-            //   사용자 2026-11-13 지정, not the Button's `1lh` icon step (14 ~ 22).
-            childSelector: ".react-aria-Button .react-aria-Icon svg",
-            prefix: "drp-glyph",
-            variables: {
-              XS: { "--drp-glyph-size": scaledLengthRef(12) },
-              S: { "--drp-glyph-size": scaledLengthRef(14) },
-              M: { "--drp-glyph-size": scaledLengthRef(16) },
-              L: { "--drp-glyph-size": scaledLengthRef(18) },
-              XL: { "--drp-glyph-size": scaledLengthRef(20) },
-            },
-            bridges: {
-              width: "var(--drp-glyph-size)",
-              height: "var(--drp-glyph-size)",
             },
           },
         ],
@@ -16056,22 +16024,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             prefix: "tf-btn",
             bridges: {
               flex: "0 0 auto",
-            },
-          },
-          {
-            // The field button's glyph: XS 12 · S 14 · M 16 · L 18 · XL 20 (× `--s2-scale`) — DatePicker's.
-            childSelector: ".react-aria-Button .react-aria-Icon svg",
-            prefix: "tf-glyph",
-            variables: {
-              XS: { "--tf-glyph-size": scaledLengthRef(12) },
-              S: { "--tf-glyph-size": scaledLengthRef(14) },
-              M: { "--tf-glyph-size": scaledLengthRef(16) },
-              L: { "--tf-glyph-size": scaledLengthRef(18) },
-              XL: { "--tf-glyph-size": scaledLengthRef(20) },
-            },
-            bridges: {
-              width: "var(--tf-glyph-size)",
-              height: "var(--tf-glyph-size)",
             },
           },
         ],

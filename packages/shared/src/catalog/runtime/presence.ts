@@ -1,4 +1,7 @@
-import { catalogFieldButtonSquareKind } from "../document/derivedVariantProps";
+import {
+  catalogFieldButtonKind,
+  FIELD_BUTTON_OWNERS,
+} from "../document/derivedVariantProps";
 import { today } from "@internationalized/date";
 import { carouselControlOfTemplate } from "../document/carouselOrigins";
 import {
@@ -3791,50 +3794,15 @@ function derivedPropsBeforeSkeleton(
   return withContainer;
 }
 
-/**
- * The fields whose own buttons are S2 field buttons, not S2 `Button`s (2026-10-28): the Picker's
- * trigger, NumberField's steppers, ComboBox's · the date pickers' field button, SearchField's clear
- * button. Here they are instances of the Button origin (ADR-253 — the Button rule owns their shape).
- */
-const FIELD_BUTTON_OWNERS: ReadonlySet<string> = new Set([
-  "Select",
-  "Cascader",
-  "NumberField",
-  "ComboBox",
-  "SearchField",
-  "DatePicker",
-  "DateRangePicker",
-  // (2026-12-18 — type=password 의 보기 · 숨기기 버튼: DatePicker 의 달력 버튼과 같은 field 버튼.)
-  "TextField",
-  // (2026-10-30 — 사용자 「pagination 의 button 에 border-radius S:7, M:8, L:9, XL:10」: the page
-  //  buttons take the same size corners, not the pill.)
-  "Pagination",
-]);
-/**
- * The fields whose buttons take S2 `controlBorderRadius('sm')` (`NumberField.tsx:95` · `ComboBox.tsx:172` ·
- * `DatePicker.tsx:94` — the range picker's is DatePicker's): their `fieldButton` is `sm-<size>`, the
- * Button rule's smaller corner (사용자 결정 2026-12-05 「작은 차이 전부 S2」 — was the template's
- * authored M corner at every size).
- */
 /** The FieldButton origin's template root (ComboBox · date pickers' button — `reusableOriginLibrary.ts`). */
 const FIELD_BUTTON_ORIGIN_ROOT = "lib:template:component-fieldbutton";
-const FIELD_BUTTON_SM_OWNERS: ReadonlySet<string> = new Set([
-  "NumberField",
-  "ComboBox",
-  "DatePicker",
-  "DateRangePicker",
-  "TextField",
-]);
-/** The fields whose button is a circle — S2 `ClearButton.tsx` `borderRadius: 'full'` (`fieldButton` `full`). */
-const FIELD_BUTTON_FULL_OWNERS: ReadonlySet<string> = new Set(["SearchField"]);
 
 /**
  * S2 `Button` is `control({shape: 'pill'})` (Button.tsx); a field's own button keeps the corner of
  * its size (2026-10-28 — 사용자 「Button 모서리를 S2 처럼 완전히 둥글게」). The Button's own size for
  * a button a field owns (through its part frames and control Group — `triggerOwner`), `sm-<size>` for
- * the `sm`-corner fields (`FIELD_BUTTON_SM_OWNERS`), `full` for a SearchField's clear button
- * (`FIELD_BUTTON_FULL_OWNERS`) — the key of the Button rule's `field-button`
- * blocks (DOM `data-field-button`, Canvas `containerVariants`).
+ * the `sm`-corner fields, `full` for a SearchField's clear button (`catalogFieldButtonKind`) — the key of
+ * the Button rule's `field-button` blocks (DOM `data-field-button`, Canvas `containerVariants`).
  * Undefined for any other node.
  */
 export function catalogFieldButtonSize(
@@ -3845,20 +3813,16 @@ export function catalogFieldButtonSize(
 ): string | undefined {
   const owner = catalogFieldButtonOwner(node, get, typeOf);
   const size = typeof node.props.size === "string" ? node.props.size : "M";
-  // (A FieldButton outside a field — its Library sample, a placed one — is still S2's field button:
-  //  the `sm` corner, not the Button pill. Its record collapses the FieldButton origin's root — an
-  //  unlocked Library's copy of it too, by its original part id.)
-  if (!owner)
-    return typeOf(node) === "Button" &&
+  // (Its record collapses the FieldButton origin's root — an unlocked Library's copy of it too, by
+  //  its original part id.)
+  return catalogFieldButtonKind(
+    owner && typeOf(owner),
+    size,
+    typeOf(node) === "Button" &&
       [node.sourceId, ...(node.collapsedSourceIds ?? [])].some(
         (id) => partSource(id) === FIELD_BUTTON_ORIGIN_ROOT,
-      )
-      ? catalogFieldButtonSquareKind(size)
-      : undefined;
-  if (FIELD_BUTTON_FULL_OWNERS.has(typeOf(owner))) return "full";
-  return FIELD_BUTTON_SM_OWNERS.has(typeOf(owner))
-    ? catalogFieldButtonSquareKind(size)
-    : size;
+      ),
+  );
 }
 
 /** The field a field button (`catalogFieldButtonSize`) belongs to. */

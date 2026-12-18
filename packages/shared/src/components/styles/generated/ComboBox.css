@@ -74,31 +74,6 @@
   flex: 0 0 auto;
 }
 
-.react-aria-ComboBox[data-size="XS"] {
-  --combo-glyph-size: calc(var(--catalog-token-size-unit) * 12 / 1);
-}
-
-.react-aria-ComboBox[data-size="S"] {
-  --combo-glyph-size: calc(var(--catalog-token-size-unit) * 14 / 1);
-}
-
-.react-aria-ComboBox[data-size="M"] {
-  --combo-glyph-size: calc(var(--catalog-token-size-unit) * 16 / 1);
-}
-
-.react-aria-ComboBox[data-size="L"] {
-  --combo-glyph-size: calc(var(--catalog-token-size-unit) * 18 / 1);
-}
-
-.react-aria-ComboBox[data-size="XL"] {
-  --combo-glyph-size: calc(var(--catalog-token-size-unit) * 20 / 1);
-}
-
-.react-aria-ComboBox .react-aria-Button .react-aria-Icon svg {
-  width: var(--combo-glyph-size);
-  height: var(--combo-glyph-size);
-}
-
 .react-aria-Popover[data-trigger="ComboBox"][data-catalog-id] {
   padding: 0;
 }

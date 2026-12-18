@@ -1,0 +1,158 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`field button glyphs > ComboBox draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+  ],
+}
+`;
+
+exports[`field button glyphs > DatePicker draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+  ],
+}
+`;
+
+exports[`field button glyphs > DateRangePicker draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+  ],
+}
+`;
+
+exports[`field button glyphs > FieldButton draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+  ],
+}
+`;
+
+exports[`field button glyphs > NumberField draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "18x18",
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+    "20x20",
+  ],
+}
+`;
+
+exports[`field button glyphs > SearchField draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "10x10",
+  ],
+  "M": [
+    "8x8",
+  ],
+  "S": [
+    "8x8",
+  ],
+  "XL": [
+    "12x12",
+  ],
+}
+`;
+
+exports[`field button glyphs > Select draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+  ],
+}
+`;
+
+exports[`field button glyphs > TextField password draws its button glyph at each size 1`] = `
+{
+  "L": [
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+  ],
+}
+`;
+
+exports[`field button glyphs > TextField password draws its button glyph at each size 2`] = `
+{
+  "L": [
+    "18x18",
+  ],
+  "M": [
+    "16x16",
+  ],
+  "S": [
+    "14x14",
+  ],
+  "XL": [
+    "20x20",
+  ],
+}
+`;

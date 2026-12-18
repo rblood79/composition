@@ -81,31 +81,6 @@
   flex: 0 0 auto;
 }
 
-.react-aria-DatePicker[data-size="XS"] {
-  --dp-glyph-size: calc(var(--catalog-token-size-unit) * 12 / 1);
-}
-
-.react-aria-DatePicker[data-size="S"] {
-  --dp-glyph-size: calc(var(--catalog-token-size-unit) * 14 / 1);
-}
-
-.react-aria-DatePicker[data-size="M"] {
-  --dp-glyph-size: calc(var(--catalog-token-size-unit) * 16 / 1);
-}
-
-.react-aria-DatePicker[data-size="L"] {
-  --dp-glyph-size: calc(var(--catalog-token-size-unit) * 18 / 1);
-}
-
-.react-aria-DatePicker[data-size="XL"] {
-  --dp-glyph-size: calc(var(--catalog-token-size-unit) * 20 / 1);
-}
-
-.react-aria-DatePicker .react-aria-Button .react-aria-Icon svg {
-  width: var(--dp-glyph-size);
-  height: var(--dp-glyph-size);
-}
-
 .react-aria-Popover[data-trigger="DatePicker"] {
   width: fit-content;
   max-width: unset;

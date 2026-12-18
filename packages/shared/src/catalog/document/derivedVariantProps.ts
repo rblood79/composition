@@ -13,6 +13,72 @@ export const catalogFieldButtonSquareKind = (size: string): string =>
   `${FIELD_BUTTON_SQUARE_PREFIX}${size}`;
 
 /**
+ * The fields whose own buttons are S2 field buttons, not S2 `Button`s (2026-10-28): the Picker's
+ * trigger, NumberField's steppers, ComboBox's · the date pickers' field button, SearchField's clear
+ * button. Here they are instances of the Button origin (ADR-253 — the Button rule owns their shape).
+ */
+export const FIELD_BUTTON_OWNERS: ReadonlySet<string> = new Set([
+  "Select",
+  "Cascader",
+  "NumberField",
+  "ComboBox",
+  "SearchField",
+  "DatePicker",
+  "DateRangePicker",
+  // (2026-12-18 — type=password 의 보기 · 숨기기 버튼: DatePicker 의 달력 버튼과 같은 field 버튼.)
+  "TextField",
+  // (2026-10-30 — 사용자 「pagination 의 button 에 border-radius S:7, M:8, L:9, XL:10」: the page
+  //  buttons take the same size corners, not the pill.)
+  "Pagination",
+]);
+/**
+ * The fields whose buttons take S2 `controlBorderRadius('sm')` (`NumberField.tsx:95` · `ComboBox.tsx:172` ·
+ * `DatePicker.tsx:94` — the range picker's is DatePicker's): their `fieldButton` is `sm-<size>`, the
+ * Button rule's smaller corner (사용자 결정 2026-12-05 「작은 차이 전부 S2」 — was the template's
+ * authored M corner at every size).
+ */
+export const FIELD_BUTTON_SM_OWNERS: ReadonlySet<string> = new Set([
+  "NumberField",
+  "ComboBox",
+  "DatePicker",
+  "DateRangePicker",
+  "TextField",
+]);
+/** The fields whose button is a circle — S2 `ClearButton.tsx` `borderRadius: 'full'` (`fieldButton` `full`). */
+export const FIELD_BUTTON_FULL_OWNERS: ReadonlySet<string> = new Set([
+  "SearchField",
+]);
+/** The FieldButton origin's definition — a field's button (ComboBox · date pickers) and the Library sample. */
+export const FIELD_BUTTON_DEFINITION_ID =
+  "lib:definition:origin-component-fieldbutton";
+
+/**
+ * A Button's derived `fieldButton` — the key of the Button rule's `field-button` blocks (DOM
+ * `data-field-button`, Canvas `containerVariants`): the Button's own size for a button a field owns,
+ * `sm-<size>` for the `sm`-corner fields, `full` for a SearchField's clear button. A FieldButton
+ * outside a field (its Library sample, a placed one) is S2's field button too — the `sm` corner,
+ * not the Button pill. Undefined for any other Button. One function: `presence.ts` (the record's
+ * derived prop) and the resolver (a part rule's owner condition) read it.
+ */
+export function catalogFieldButtonKind(
+  ownerType: string | undefined,
+  size: string,
+  isFieldButtonOrigin: boolean,
+): string | undefined {
+  // (A parent that is no field leaves the button ownerless — the origin check decides.)
+  const field =
+    ownerType !== undefined && FIELD_BUTTON_OWNERS.has(ownerType)
+      ? ownerType
+      : undefined;
+  if (field === undefined)
+    return isFieldButtonOrigin ? catalogFieldButtonSquareKind(size) : undefined;
+  if (FIELD_BUTTON_FULL_OWNERS.has(field)) return "full";
+  return FIELD_BUTTON_SM_OWNERS.has(field)
+    ? catalogFieldButtonSquareKind(size)
+    : size;
+}
+
+/**
  * Container variant props no binding accepts (2026-10-28): the resolver derives them from a node's
  * place (`catalogDerivedProps`), so a definition's conditional rule keyed on one turns on through
  * the derived props (`catalogDerivedConditionalVisual` · `catalogDerivedRestVisual`), never an

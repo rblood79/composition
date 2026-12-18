@@ -52,7 +52,11 @@ import {
 } from "../document/templateLocalizedProps";
 import { catalogLabeledValueFits } from "../document/labeledValue";
 import { isRichText } from "../document/textRuns";
-import { catalogPartConditionProps } from "../document/derivedVariantProps";
+import {
+  catalogFieldButtonKind,
+  catalogPartConditionProps,
+  FIELD_BUTTON_DEFINITION_ID,
+} from "../document/derivedVariantProps";
 import type {
   AuthoredValue,
   RichText,
@@ -3287,6 +3291,34 @@ export function resolveCatalogNode(
       ruleDefinitionOf(definitionId).name,
       props,
     );
+    // (A Button's derived `fieldButton` — `presence.ts` `catalogFieldButtonSize`, the same kind
+    //  function — for a part rule keyed on it: the field above its control Group, else the
+    //  FieldButton origin's instance the button is the root of.)
+    const isFieldButtonRoot = (button: ParentContext) => {
+      // (An unlocked Library copy of the FieldButton origin is owned nodes — its Button has no
+      //  collapsed instance above it; the fork's origin says what it copies.)
+      if (ownedForkOrigin?.id === FIELD_BUTTON_DEFINITION_ID) return true;
+      for (
+        let cursor = button.parent;
+        cursor?.collapsed;
+        cursor = cursor.parent
+      )
+        if (cursor.definitionId === FIELD_BUTTON_DEFINITION_ID) return true;
+      return false;
+    };
+    const fieldButtonOf = (button: ParentContext, buttonProps: Props) => {
+      if (ruleDefinitionOf(button.definitionId).name !== "Button")
+        return undefined;
+      // (Past the field's control Group — `triggerOwner`, the same walk over contexts.)
+      let field = pastFrames(structuralParent(button.parent));
+      if (field && ruleDefinitionOf(field.definitionId).name === "Group")
+        field = pastFrames(structuralParent(field.parent));
+      return catalogFieldButtonKind(
+        field && ruleDefinitionOf(field.definitionId).name,
+        typeof buttonProps.size === "string" ? buttonProps.size : "M",
+        isFieldButtonRoot(button),
+      );
+    };
     for (const { owner: ruleOwner, via } of owners) {
       // (An instance's own children are its root's: a Button instance's own Icon takes the Button
       // rule's icon size, as the template's Icon does — ADR-259 Phase 2, a NumberField's stepper
@@ -3317,7 +3349,12 @@ export function resolveCatalogNode(
           (!via || matches(rule.child.viaProps, owner.props)) &&
           matches(
             rule.when,
-            catalogPartConditionProps(ownerDefinition.name, ownerProps),
+            rule.when && "fieldButton" in rule.when
+              ? {
+                  ...ownerProps,
+                  fieldButton: fieldButtonOf(ruleOwner, ownerProps) ?? "",
+                }
+              : catalogPartConditionProps(ownerDefinition.name, ownerProps),
           ) &&
           (rule.state === undefined ||
             rule.state === (ruleOwner.state ?? state))

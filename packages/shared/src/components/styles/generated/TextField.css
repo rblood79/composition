@@ -76,31 +76,6 @@
   flex: 0 0 auto;
 }
 
-.react-aria-TextField[data-size="XS"] {
-  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 12 / 1);
-}
-
-.react-aria-TextField[data-size="S"] {
-  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 14 / 1);
-}
-
-.react-aria-TextField[data-size="M"] {
-  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 16 / 1);
-}
-
-.react-aria-TextField[data-size="L"] {
-  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 18 / 1);
-}
-
-.react-aria-TextField[data-size="XL"] {
-  --tf-glyph-size: calc(var(--catalog-token-size-unit) * 20 / 1);
-}
-
-.react-aria-TextField .react-aria-Button .react-aria-Icon svg {
-  width: var(--tf-glyph-size);
-  height: var(--tf-glyph-size);
-}
-
 .react-aria-TextField[data-size="S"] {
   --tf-side-label-offset: var(--catalog-token-field-side-label-offset-S, 4px);
 }

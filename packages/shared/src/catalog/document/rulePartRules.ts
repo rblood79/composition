@@ -179,17 +179,11 @@ const WRAPPED_PART_TOKENS: Readonly<
       childType: "Icon",
       via: "Button",
     },
-  }, // The field button's glyph (chevron · calendar — 2026-11-13): ComboBox · DatePicker ·
-  // DateRangePicker reach it through their control Group (`CATALOG_PART_RULE_PASS_HOSTS`).
+  }, // The field button's glyph (chevron — 2026-11-13): a Select · Cascader trigger. The `sm`-corner
+  // fields' buttons (ComboBox · date pickers · TextField · NumberField) take it from the Button rule's
+  // `field-button` blocks.
   ...Object.fromEntries(
-    [
-      "ComboBox",
-      "Select",
-      "Cascader",
-      "DatePicker",
-      "DateRangePicker",
-      "TextField",
-    ].map((type) => [
+    ["Select", "Cascader"].map((type) => [
       type,
       {
         ".react-aria-Button .react-aria-Icon svg": {
