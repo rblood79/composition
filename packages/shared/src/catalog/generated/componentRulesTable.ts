@@ -9756,7 +9756,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   MenuItem: {
-    // ADR-297 Phase 3g — the selection glyph of a selectable menu's item (옛 수동 `Menu.css` — 열은 수동 sheet).
+    // ADR-297 Phase 3g — the selection glyph of a selectable menu's item (옛 수동 `Menu.css` — 지금은 아래 열 규칙과 함께 이 rule 의 것).
     partStateStyles: {
       // ADR-345 — what `Menu.css` held for a catalog item: the selection column of a selectable menu. An empty
       //   column is reserved whether or not the item is selected (so choosing one does not move its label —
