@@ -46,6 +46,9 @@ const END_CONTROL_FIELDS = [
   "TextField",
 ] as const;
 const WITH_SELECT = [
+  "FilterBar",
+  "FilterChip",
+  "Header",
   "ActionButtonGroup",
   "ButtonGroup",
   "ToggleButtonGroup",
@@ -587,6 +590,40 @@ describe("formula set · A group rules", () => {
           `--catalog-token-${name}-gap-${size}, calc(var(--catalog-token-size-unit) * ${ladder[size].py} / 1)`,
         );
       expect(sheets.get(type)).toContain("gap: var(--spacing-2xs)");
+    }
+  });
+
+  it("a list section title starts at px, the items' label place (Canvas · sheet; its height is the H token)", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    setActiveDesignSystem(result.set);
+    const sheet = designSystemGeneratedSheets(result.set).get("Header")!;
+    for (const size of ["S", "M", "L"] as const) {
+      const box = resolveCatalogRuleCanvasBox("Header", size);
+      expect(box.paddingLeft).toBe(ladder[size].px);
+      expect(sheet).toContain(
+        `--catalog-token-header-padding-x-${size}, calc(var(--catalog-token-size-unit) * ${ladder[size].px} / 1)`,
+      );
+    }
+  });
+
+  it("filter bar: items py apart; a chip is H around buttons one size below (Canvas · sheet)", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    setActiveDesignSystem(result.set);
+    for (const [size, below] of [
+      ["S", "XS"],
+      ["M", "S"],
+      ["L", "M"],
+    ] as const) {
+      expect(resolveCatalogRuleCanvasBox("FilterBar", size)).toMatchObject({
+        rowGap: ladder[size].py,
+        columnGap: ladder[size].py,
+      });
+      const chip = resolveCatalogRuleCanvasBox("FilterChip", size);
+      expect(
+        Number(chip.paddingTop) * 2 +
+          Number(chip.borderWidth) * 2 +
+          ladder[below].height,
+      ).toBe(ladder[size].height);
     }
   });
 

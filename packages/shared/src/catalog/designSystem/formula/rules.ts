@@ -229,6 +229,41 @@ const BUTTON_GROUP = (
   });
 
 /**
+ * A list section's title starts where its items' labels start (`px` of the item's size step). Its height is the
+ * control height (a token) and it centres its line in it, so the vertical length is already the set's.
+ */
+const HEADER = () =>
+  derive("Header", (rule) => {
+    for (const size of ["S", "M", "L"] as const)
+      (rule.sizes[size] as Rule).paddingX = px(ladder[size].px);
+  });
+
+/**
+ * The filter bar: its items stand the set's sibling gap apart (`py`); a chip is the bar's control height around
+ * buttons one size below, so its own vertical padding is half the difference less its border (the inline padding 2
+ * stays — the quiet buttons bring their own).
+ */
+const FILTER_SIZES = [
+  ["S", "XS"],
+  ["M", "S"],
+  ["L", "M"],
+] as const;
+const FILTER_BAR = () =>
+  derive("FilterBar", (rule) => {
+    for (const [size] of FILTER_SIZES)
+      (rule.sizes[size] as Rule).gap = px(ladder[size].gap);
+  });
+const FILTER_CHIP = () =>
+  derive("FilterChip", (rule) => {
+    for (const [size, below] of FILTER_SIZES) {
+      const block = rule.sizes[size] as Rule;
+      block.paddingY = px(
+        (ladder[size].height - ladder[below].height) / 2 - sizeBorder(block),
+      );
+    }
+  });
+
+/**
  * A slider: its track box is a control (`H`), its thumb the box's filled icon (`1lh` — `py` to the track box's
  * top and bottom), the 4 bar a line outside the formula. A thumb at either end hangs half its width past the
  * track, so the gap between the track and what stands beside it (a side label · the value · the number field)
@@ -716,6 +751,9 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Tree: TREE(),
   ...SIDE_NAV_ROW(),
   Nav: NAV(),
+  Header: HEADER(),
+  FilterBar: FILTER_BAR(),
+  FilterChip: FILTER_CHIP(),
   Disclosure: DISCLOSURE(),
   Slider: SLIDER("Slider"),
   RangeSlider: SLIDER("RangeSlider"),
