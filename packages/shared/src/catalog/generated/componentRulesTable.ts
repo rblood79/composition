@@ -7702,8 +7702,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "grid",
         position: "relative",
       },
-      // ADR-248 4e-11: `GridList.css` `[data-disabled]` (opacity 0.38) — the same disabled state as
-      //   ListBoxItem, read by both consumers.
       stateStyles: {
         // (ADR-297 Phase 3g: the row's keyboard ring sits inside it — was the manual `GridList.css`)
         outline: {
@@ -7711,8 +7709,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
-        ...DISABLED_STATE,
-        color: { isDisabled: "var(--fg-disabled)" },
+        // (S2 `ListView` row: `color.isDisabled: 'disabled'` — a disabled row is its words' disabled color
+        //   (the paint tree below), not an opacity; both consumers read the one tree. Was opacity 0.38 AND
+        //   `color: var(--fg-disabled)` in the DOM, opacity alone in the Canvas — a double dimming.)
+        pointerEvents: { isDisabled: "none" },
         // (ADR-297 Phase 3b: the row's resting cursor — was the manual `GridList.css` root, which a `:where` state
         //   block no longer outranks)
         cursor: { default: "default", isDisabled: "not-allowed" },
@@ -7757,6 +7757,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isSelected: {
               default: null,
             },
+            // S2 `ListView` row `color.isDisabled: 'disabled'`.
+            isDisabled: "{color.disabled-content}",
           },
           borderColor: {
             default: "{color.border}",
@@ -7796,6 +7798,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isSelected: {
               default: null,
             },
+            // S2 `ListView` row `color.isDisabled: 'disabled'`.
+            isDisabled: "{color.disabled-content}",
           },
           borderColor: {
             default: "{color.border}",

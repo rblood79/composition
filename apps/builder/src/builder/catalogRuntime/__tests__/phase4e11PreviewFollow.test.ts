@@ -578,18 +578,19 @@ describe("standalone collection items — item slot roles", () => {
     } else expect.fail("the Tag origin has an avatar child");
   });
 
-  it("a disabled standalone GridListItem fades like the DOM [data-disabled]", async () => {
+  it("a disabled standalone GridListItem is its words' disabled color — not faded (S2 ListView row)", async () => {
     const root = await openStandalone(
       "lib:definition:origin-component-gridlist-item-default--disabled",
     );
     const item = [...root.canvasInputs.values()].find(
       (record) => record.bindingId === "gridlistitem",
     )!;
-    expect(item.visual.opacity).toBe(0.38);
+    expect(item.visual.opacity ?? 1).toBe(1);
     const css = readFileSync(`${GENERATED}/GridListItem.css`, "utf8");
     expect(css).toMatch(
-      /\.react-aria-GridListItem:where\(\[data-disabled\]\) \{[^}]*opacity: 0\.38/,
+      /\.react-aria-GridListItem:where\(\[data-variant="default"\]\[data-disabled\]\) \{\s*color: var\(--fg-disabled\);/,
     );
+    expect(css).not.toMatch(/\[data-disabled\]\) \{[^}]*opacity/);
   });
 
   it("a standalone GridListItem's description keeps weight 400 and its slot", async () => {

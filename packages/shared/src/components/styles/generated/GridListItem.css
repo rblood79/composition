@@ -34,8 +34,6 @@
 
 .react-aria-GridListItem:where([data-variant="default"]) {
   background: transparent;
-  color: var(--fg);
-  border-color: var(--border);
 }
 
 .react-aria-GridListItem:where([data-variant="default"][data-hovered]) {
@@ -48,14 +46,10 @@
 
 .react-aria-GridListItem:where([data-variant="default"][data-selected]) {
   background: var(--accent-subtle);
-  color: inherit;
-  border-color: transparent;
 }
 
 .react-aria-GridListItem:where([data-variant="quiet"]) {
   background: transparent;
-  color: var(--fg);
-  border-color: var(--border);
 }
 
 .react-aria-GridListItem:where([data-variant="quiet"][data-hovered]) {
@@ -68,7 +62,45 @@
 
 .react-aria-GridListItem:where([data-variant="quiet"][data-selected]) {
   background: transparent;
+}
+
+.react-aria-GridListItem:where([data-variant="default"]) {
+  color: var(--fg);
+}
+
+.react-aria-GridListItem:where([data-variant="default"][data-selected]) {
   color: inherit;
+}
+
+.react-aria-GridListItem:where([data-variant="default"][data-disabled]) {
+  color: var(--fg-disabled);
+}
+
+.react-aria-GridListItem:where([data-variant="quiet"]) {
+  color: var(--fg);
+}
+
+.react-aria-GridListItem:where([data-variant="quiet"][data-selected]) {
+  color: inherit;
+}
+
+.react-aria-GridListItem:where([data-variant="quiet"][data-disabled]) {
+  color: var(--fg-disabled);
+}
+
+.react-aria-GridListItem:where([data-variant="default"]) {
+  border-color: var(--border);
+}
+
+.react-aria-GridListItem:where([data-variant="default"][data-selected]) {
+  border-color: transparent;
+}
+
+.react-aria-GridListItem:where([data-variant="quiet"]) {
+  border-color: var(--border);
+}
+
+.react-aria-GridListItem:where([data-variant="quiet"][data-selected]) {
   border-color: transparent;
 }
 
@@ -83,10 +115,8 @@
 }
 
 .react-aria-GridListItem.react-aria-GridListItem:where([data-disabled]) {
-  opacity: 0.38;
-  cursor: not-allowed;
   pointer-events: none;
-  color: var(--fg-disabled);
+  cursor: not-allowed;
 }
 
 .react-aria-GridListItem.react-aria-GridListItem:where([data-drop-target])::before {
