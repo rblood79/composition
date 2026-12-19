@@ -60,8 +60,6 @@
 @import "./Tooltip.css";
 @import "./ProgressBar.css";
 @import "./Separator.css";
-@import "./Breadcrumbs.css";
-@import "./Link.css";
 @import "./Toast.css";
 @import "./generated/Toast.css"; /* 문서의 Toast 노드 (`delegatedDom.tsx` `toast` — class react-aria-Toast) 의 상자 · 칠. 수동 Toast.css 는 런타임 ToastRegion 안만 담당 (2026-10-12) */
 

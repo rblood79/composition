@@ -1,7 +1,0 @@
-/* ============================================================
- * Breadcrumbs — nothing left in this sheet (2026-12-19, ADR-345).
- *
- * What a catalog breadcrumb trail takes from it is the Breadcrumbs rule's `rootSelectors` (the crumb row · the
- * separator Icon · the link and current crumb — rule/breadcrumbsDom.ts) and `partStateStyles` (the link's hover ·
- * disabled · focus states). The file stays imported, with no rule in it, until its deletion is approved.
- * ============================================================ */

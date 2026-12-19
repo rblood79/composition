@@ -1168,9 +1168,9 @@ describe("S2 값으로 맞춘 자리 (4단계 3번 묶음 — 사용자 결정 2
     expect(
       rules.Link.structure.stateStyles.textDecorationThickness,
     ).toBeUndefined();
-    // (The shared manual sheet outranks the generated `:where` block — it must not set them either.)
+    // (The Link rule's own sheet must not set them either — the old manual `Link.css` is gone, ADR-345.)
     const sheet = readFileSync(
-      resolve(__dirname, "../../components/styles/Link.css"),
+      resolve(__dirname, "../../components/styles/generated/Link.css"),
       "utf8",
     );
     expect(sheet).not.toMatch(

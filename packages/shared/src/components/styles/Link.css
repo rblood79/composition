@@ -1,8 +1,0 @@
-/* ============================================================
- * Link — nothing left in this sheet (2026-12-19, ADR-345).
- *
- * What a Link takes from it is the Link rule's root selectors and state tree (generated `Link.css`): the root's
- * `position` · `gap` · resting `outline: none`, the standalone medium weight (`fontWeight.isStandalone`), the
- * forced-colors disabled grey. The rest of the old sheet lost to the generated sheet that loads after it. The file
- * stays imported, with no rule in it, until its deletion is approved.
- * ============================================================ */
