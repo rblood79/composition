@@ -1,2 +1,0 @@
-import{Vs as e}from"./catalog-origins-CKdLGiKb.js";var t=`data-catalog-touch`,n=`CATALOG_TOUCH_VIEW`;function r(e){let t=e=>e.map(e=>`  ${e.name}: ${e.value};`).join(`
-`),n=(n,r,i)=>`${n} {\n${t(e.cssVars.filter(e=>e.isDark===r&&e.color===i))}\n}\n`,r=t(e.touchCssVars);return n(`:root`,!1,!1)+n(`[data-theme="dark"]`,!0,!1)+`@media not (forced-colors: active) {\n${n(`:root`,!1,!0)}${n(`[data-theme="dark"]`,!0,!0)}}\n`+i(r)}function i(n){return n===``?``:`@media ${e} {\n:root {\n${n}\n}\n}\n:root[${t}] {\n${n}\n}\n`}export{i,n,r,t};
