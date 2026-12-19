@@ -103,6 +103,32 @@
   }
 
 
+  .react-aria-Dialog[data-size="XS"] > .react-aria-ButtonGroup {
+    margin-top: var(--spacing-lg);
+  }
+
+  .react-aria-Dialog[data-size="S"] > .react-aria-ButtonGroup {
+    margin-top: var(--spacing-lg);
+  }
+
+  .react-aria-Dialog[data-size="M"] > .react-aria-ButtonGroup {
+    margin-top: var(--spacing-lg);
+  }
+
+  .react-aria-Dialog[data-size="L"] > .react-aria-ButtonGroup {
+    margin-top: var(--spacing-lg);
+  }
+
+  .react-aria-Dialog[data-size="XL"] > .react-aria-ButtonGroup {
+    margin-top: var(--spacing-lg);
+  }
+
+
+  .react-aria-Dialog {
+    outline: none;
+    max-height: inherit;
+  }
+
   .react-aria-Dialog > .dialog-close-button {
     position: absolute;
     top: 12px;

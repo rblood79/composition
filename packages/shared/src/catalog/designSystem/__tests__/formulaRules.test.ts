@@ -49,6 +49,9 @@ const WITH_SELECT = [
   "FilterBar",
   "FilterChip",
   "Header",
+  "Tooltip",
+  "Popover",
+  "Dialog",
   "ActionButtonGroup",
   "ButtonGroup",
   "ToggleButtonGroup",
@@ -624,6 +627,39 @@ describe("formula set · A group rules", () => {
           Number(chip.borderWidth) * 2 +
           ladder[below].height,
       ).toBe(ladder[size].height);
+    }
+  });
+
+  it("windows: a Tooltip is a one-line control of its 12 text, a Popover keeps py around what it holds, a Dialog keeps H around its content with H / 2 between (Canvas · sheet)", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    const sheets = designSystemGeneratedSheets(result.set);
+    setActiveDesignSystem(result.set);
+    for (const size of ["S", "M", "L"] as const) {
+      // (the Tooltip's text is `text-xs` at every size — the S step)
+      expect(resolveCatalogRuleCanvasBox("Tooltip", size)).toMatchObject({
+        paddingLeft: ladder.S.px,
+      });
+      // (its height is the S height token and it centres its line there: `py` once the set's tokens are in)
+      expect(table.Tooltip!.sizes[size]!.controlPaddingY).toBe("center");
+      expect(resolveCatalogRuleCanvasBox("Popover", size)).toMatchObject({
+        paddingLeft: ladder[size].py,
+        paddingTop: ladder[size].py,
+      });
+    }
+    expect(sheets.get("Tooltip")).toContain(
+      `var(--catalog-token-tooltip-padding-x-M, calc(var(--catalog-token-size-unit) * ${ladder.S.px} / 1))`,
+    );
+    for (const size of FORMULA_SIZES) {
+      const { height } = ladder[size];
+      expect(resolveCatalogRuleCanvasBox("Dialog", size)).toMatchObject({
+        paddingLeft: height,
+        paddingTop: height,
+      });
+      expect(table.Dialog!.sizes[size]!.gap).toBe(height / 2);
+      // the footer stands H under the content: the Dialog's gap and as much again over its ButtonGroup
+      expect(sheets.get("Dialog")).toContain(
+        `.react-aria-Dialog[data-size="${size}"] > .react-aria-ButtonGroup {\n    margin-top: ${height / 2}px;`,
+      );
     }
   });
 

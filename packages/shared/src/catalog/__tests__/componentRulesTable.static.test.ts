@@ -676,6 +676,46 @@ describe("ADR-297 G3 (e) — & 자신의 상태 분기 = 상태 트리 (3c)", ()
       reason:
         "ADR-345 — `ListBox.css` 에서 옮긴 끌리는 항목의 `opacity: 0.6`. 상태 어휘에 `isDragging` 이 없고 (drop 쪽 `isDropTarget` 만 있다), Canvas 는 끌기를 그리지 않는다 (DOM 만 — 실행 상태)",
     },
+    Popover: {
+      keys: [
+        "&[data-entering]",
+        "&[data-exiting]",
+        "&[data-open]",
+        '&[data-placement="top"]',
+        '&[data-placement="bottom"]',
+        '&[data-placement="right"]',
+        '&[data-placement="left"]',
+        '&[data-placement="top"]:has(.react-aria-OverlayArrow)',
+        '&[data-placement="bottom"]:has(.react-aria-OverlayArrow)',
+        '&[data-placement="right"]:has(.react-aria-OverlayArrow)',
+        '&[data-placement="left"]:has(.react-aria-OverlayArrow)',
+        '&[data-size="S"]',
+        '&[data-size="M"]',
+        '&[data-size="L"]',
+        "&[data-catalog-id]",
+        "&[data-catalog-id][data-entering]",
+        "&[data-catalog-id][data-exiting]",
+        '&[data-catalog-id][data-placement="top"]',
+        '&[data-catalog-id][data-placement="bottom"]',
+        '&[data-catalog-id][data-placement="left"]',
+        '&[data-catalog-id][data-placement="right"]',
+        '&[data-catalog-id][data-trigger="SubmenuTrigger"]',
+      ],
+      reason:
+        "ADR-345 — `Popover.css` 에서 옮긴 오버레이의 열림 · 닫힘 · 자리 (`data-entering` · `data-exiting` · `data-placement` …) 의 전환 · origin · 여백 (DOM 만 — 상태 어휘에 없는 실행 상태라 Canvas 는 그리지 않는다). `data-size` 의 글자 크기는 실행 상태가 아니라 옛 시트에서 그대로 옮긴 DOM 전용 값이다 (Canvas 는 읽지 않는다 — S2 `Popover` 에는 글자 값이 없다, 남은 차이)",
+    },
+    Tooltip: {
+      keys: [
+        "&[data-entering]",
+        "&[data-exiting]",
+        '&[data-placement="top"]',
+        '&[data-placement="bottom"]',
+        '&[data-placement="right"]',
+        '&[data-placement="left"]',
+      ],
+      reason:
+        "ADR-345 — `Tooltip.css` 에서 옮긴 열림 · 닫힘 · 자리의 전환 · origin · trigger 와의 거리 (DOM 만 — 상태 어휘에 없는 실행 상태라 Canvas 는 그리지 않는다)",
+    },
     SegmentedControlItem: {
       keys: ["&[data-selected]"],
       reason:
@@ -922,6 +962,8 @@ const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
   SideNavHeader: DEFINITION_LAYOUT,
   TimelineItem: DEFINITION_LAYOUT,
   Rating: DEFINITION_LAYOUT,
+  Tooltip:
+    "열린 Tooltip 과 trigger 사이 8 (ADR-345 — 수동 `Tooltip.css` 의 배치 거리 그대로. 테마 간격 축을 따르지 않는다)",
 };
 
 describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 그 이름으로", () => {

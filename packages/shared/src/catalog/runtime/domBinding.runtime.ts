@@ -4258,11 +4258,10 @@ function ruleDom(
       : underlay;
   // ADR-256 Phase 8a: an overlay's arrow is its `OverlayArrow` child node — the shared overlay
   // draws none of its own.
-  if (lower === "popover" || lower === "tooltip") {
-    rest.hideArrow = true;
-    // shared wrapper는 size prop으로 data-size를 쓰므로 catalog 값을 함께 전달한다.
+  if (lower === "popover" || lower === "tooltip") rest.hideArrow = true;
+  // shared wrapper는 size prop으로 data-size를 쓰므로 catalog 값을 함께 전달한다.
+  if (lower === "popover" || lower === "tooltip" || lower === "dialog")
     rest.size = node.props.size;
-  }
   // S2 체크리스트 §9.3: an unavailable item's help Popover is named by its `slot="title"` Heading
   // (S2 `ContextualHelpPopover` `aria-labelledby={titleId}` over the item RAC's SubmenuTrigger names
   // it by) — the Heading's element id, which an automatic HTML id always gives.

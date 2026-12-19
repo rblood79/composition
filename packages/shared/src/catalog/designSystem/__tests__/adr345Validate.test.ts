@@ -72,14 +72,14 @@ describe("ADR-345 validateDesignSystem", () => {
         definition({
           Nope: {},
           Gantt: storedRuleOf("Gantt"),
-          Tooltip: storedRuleOf("Tooltip"),
+          Toast: storedRuleOf("Toast"),
         }),
       ),
     );
     expect(found).toEqual([
       "V1 rules.Nope",
       "V1 rules.Gantt",
-      "V1 rules.Tooltip",
+      "V1 rules.Toast",
     ]);
   });
 

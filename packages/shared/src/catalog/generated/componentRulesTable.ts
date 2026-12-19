@@ -14,6 +14,12 @@ import {
 } from "../rule/breadcrumbsDom";
 import { tagGroupDomStyles } from "../rule/tagGroupDom";
 import { TREE_PART_STATE_STYLES } from "../rule/treeDom";
+import {
+  DIALOG_ROOT_SELECTORS,
+  DIALOG_SIZE_SELECTORS,
+  POPOVER_ROOT_SELECTORS,
+  TOOLTIP_ROOT_SELECTORS,
+} from "../rule/overlayDom";
 import { FILTER_BAR_RULE, FILTER_CHIP_RULE } from "../rule/filterBar";
 import {
   catalogFieldButtonFamilyKind,
@@ -6671,11 +6677,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
         },
         // S2 CustomDialog `padding: none` (S2 체크리스트 §9.3, 2026-11-23) — `dialogStyle` padding 0.
+        sizeSelectors: DIALOG_SIZE_SELECTORS,
         containerVariantsOverride: true,
         containerVariants: {
           padding: { none: { styles: { padding: "0" } } },
         },
         rootSelectors: {
+          ...DIALOG_ROOT_SELECTORS,
           "& > .dialog-close-button": {
             styles: {
               position: "absolute",
@@ -11486,7 +11494,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         delegation: [],
         rootSelectors: {
-          "&": { styles: { "max-width": "calc(100vw - 24px)" } },
+          ...POPOVER_ROOT_SELECTORS,
+          "&": {
+            ...POPOVER_ROOT_SELECTORS["&"],
+            styles: {
+              ...POPOVER_ROOT_SELECTORS["&"]!.styles,
+              "max-width": "calc(100vw - 24px)",
+            },
+          },
           // S2 체크리스트 §9.3 (6-6) — S2 `EditableCell`'s popover (`TableView.tsx` `editPopover`
           //   padding 8 · its Form `width: full` · `gap: 16` · the quiet cancel · save ActionButtons —
           //   `editableCell.components.tsx`). Runtime chrome — not nodes (S2 draws them itself).
@@ -17068,6 +17083,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       stateStyles: {
         ...FOCUS_RING_STATE,
         ...DISABLED_STATE,
+      },
+      composition: {
+        delegation: [],
+        rootSelectors: TOOLTIP_ROOT_SELECTORS,
       },
     },
   },

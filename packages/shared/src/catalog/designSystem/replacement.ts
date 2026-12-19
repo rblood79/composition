@@ -38,7 +38,6 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "Column",
   "Content",
   "Description",
-  "Dialog",
   "Field",
   "FieldError",
   "Group",
@@ -48,7 +47,6 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "Meter",
   "Modal",
   "Pagination",
-  "Popover",
   "ProgressBar",
   "RangeCalendar",
   "Row",
@@ -60,7 +58,6 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "Text",
   "Toast",
   "Toolbar",
-  "Tooltip",
 ];
 
 export type ReplacementRefusal = "code-shaped" | "manual-sheet" | "canvas-box";

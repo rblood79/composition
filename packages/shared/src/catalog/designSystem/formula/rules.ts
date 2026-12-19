@@ -274,6 +274,48 @@ const FILTER_CHIP = () =>
   });
 
 /**
+ * The window types. A Tooltip is a one-line control of its own text (`text-xs` at every size — the S step).
+ * A Popover holds boxes (a list · a row of controls): `py` around them, the sibling distance. A Dialog is a
+ * window around controls: the control height `H` on every side and `H / 2` between its parts (M: 32 · 16, the
+ * S2 values), so its footer — the gap and as much again — stands `H` under the content.
+ */
+const TOOLTIP = () =>
+  derive("Tooltip", (rule) => {
+    for (const size of ["S", "M", "L"] as const) {
+      const block = rule.sizes[size] as Rule;
+      block.paddingX = px(ladder.S.px - sizeBorder(block));
+      block.paddingY = "center";
+    }
+  });
+const POPOVER = () =>
+  derive("Popover", (rule) => {
+    for (const size of ["S", "M", "L"] as const) {
+      const block = rule.sizes[size] as Rule;
+      block.paddingX = px(ladder[size].py);
+      block.paddingY = px(ladder[size].py);
+    }
+  });
+const DIALOG = () =>
+  derive("Dialog", (rule) => {
+    const sizeSelectors = (
+      rule.structure as {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      }
+    ).composition.sizeSelectors;
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule;
+      const { height } = ladder[size];
+      block.paddingX = px(height);
+      block.paddingY = px(height);
+      block.gap = px(height / 2);
+      sizeSelectors[size]!["> .react-aria-ButtonGroup"]!["margin-top"] =
+        `${height / 2}px`;
+    }
+  });
+
+/**
  * A slider: its track box is a control (`H`), its thumb the box's filled icon (`1lh` — `py` to the track box's
  * top and bottom), the 4 bar a line outside the formula. A thumb at either end hangs half its width past the
  * track, so the gap between the track and what stands beside it (a side label · the value · the number field)
@@ -764,6 +806,9 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Header: HEADER(),
   FilterBar: FILTER_BAR(),
   FilterChip: FILTER_CHIP(),
+  Tooltip: TOOLTIP(),
+  Popover: POPOVER(),
+  Dialog: DIALOG(),
   Disclosure: DISCLOSURE(),
   Slider: SLIDER("Slider"),
   RangeSlider: SLIDER("RangeSlider"),

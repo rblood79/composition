@@ -23,7 +23,7 @@
   }
 
   /* ========== Base Popover Styles ========== */
-  .react-aria-Popover {
+  .react-aria-Popover:where(:not([data-catalog-id])) {
     /* box-shadow 는 catalog `Popover.structure.containerStyles.boxShadow` 정본 →
        generated/Popover.css 가 emit (2026-07-25). 같은 값을 여기 중복 선언하면
        Style Panel 이 읽는 catalog 와 실제 CSS 가 갈라질 수 있어 제거. */
@@ -128,14 +128,14 @@
 
   /* ========== Reduced Motion Support ========== */
   @media (prefers-reduced-motion: reduce) {
-    .react-aria-Popover {
+    .react-aria-Popover:where(:not([data-catalog-id])) {
       animation: none !important;
       transition: none !important;
     }
   }
 
   /* ========== Color Variants ========== */
-  .react-aria-Popover[data-variant="primary"] {
+  .react-aria-Popover:where(:not([data-catalog-id]))[data-variant="primary"] {
     border-color: var(--accent);
 
     .react-aria-OverlayArrow svg {
@@ -143,7 +143,7 @@
     }
   }
 
-  .react-aria-Popover[data-variant="secondary"] {
+  .react-aria-Popover:where(:not([data-catalog-id]))[data-variant="secondary"] {
     border-color: var(--border);
 
     .react-aria-OverlayArrow svg {
@@ -151,7 +151,7 @@
     }
   }
 
-  .react-aria-Popover[data-variant="tertiary"] {
+  .react-aria-Popover:where(:not([data-catalog-id]))[data-variant="tertiary"] {
     border-color: var(--color-purple-600);
 
     .react-aria-OverlayArrow svg {
@@ -159,7 +159,7 @@
     }
   }
 
-  .react-aria-Popover[data-variant="error"] {
+  .react-aria-Popover:where(:not([data-catalog-id]))[data-variant="error"] {
     border-color: var(--negative);
 
     .react-aria-OverlayArrow svg {
@@ -168,7 +168,7 @@
   }
 
   /* ===== Filled Variant ===== */
-  .react-aria-Popover[data-variant="filled"] {
+  .react-aria-Popover:where(:not([data-catalog-id]))[data-variant="filled"] {
     background: var(--accent-subtle);
     border: none;
     /* base 와 같은 elevation — 값을 재선언할 이유는 없으나 `border: none` 과 한 블록이라
@@ -192,21 +192,21 @@
      같은 명시도로 이겼다 — 2026-10-30 live: catalog 16px 이 Preview 에서 8px. */
 
   /* ========== Size Variants ========== */
-  .react-aria-Popover[data-size="S"] {
+  .react-aria-Popover:where(:not([data-catalog-id]))[data-size="S"] {
     font-size: var(--text-sm);
   }
 
-  .react-aria-Popover[data-size="M"] {
+  .react-aria-Popover:where(:not([data-catalog-id]))[data-size="M"] {
     font-size: var(--text-base);
   }
 
-  .react-aria-Popover[data-size="L"] {
+  .react-aria-Popover:where(:not([data-catalog-id]))[data-size="L"] {
     font-size: var(--text-lg);
   }
 
   /* ========== Forced Colors Mode (High Contrast) ========== */
   @media (forced-colors: active) {
-    .react-aria-Popover {
+    .react-aria-Popover:where(:not([data-catalog-id])) {
       forced-color-adjust: auto;
     }
   }
@@ -230,44 +230,6 @@
     to {
       opacity: 0;
       translate: var(--popover-s2-x, 0) var(--popover-s2-y, 0);
-    }
-  }
-  .react-aria-Popover[data-catalog-id] {
-    transition:
-      opacity 200ms,
-      translate 200ms;
-    &[data-entering] {
-      animation: catalog-popover-enter 200ms ease-out;
-    }
-    &[data-exiting] {
-      animation: catalog-popover-exit 200ms ease-in;
-      pointer-events: none;
-    }
-    &[data-placement="top"] {
-      --popover-s2-y: 4px;
-    }
-    &[data-placement="bottom"] {
-      --popover-s2-y: -4px;
-    }
-    &[data-placement="left"] {
-      --popover-s2-x: 4px;
-    }
-    &[data-placement="right"] {
-      --popover-s2-x: -4px;
-    }
-    &[data-trigger="SubmenuTrigger"] {
-      --popover-s2-x: 0;
-      --popover-s2-y: 0;
-    }
-    .react-aria-OverlayArrow svg {
-      fill: var(--popover-background);
-      stroke: var(--popover-outline);
-      stroke-width: 1px;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      animation: none !important;
-      transition: none !important;
-      translate: none;
     }
   }
 }

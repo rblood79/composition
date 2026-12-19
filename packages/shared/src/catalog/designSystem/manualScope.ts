@@ -66,6 +66,13 @@ export const CONTAINER_OWNED_PARTS: readonly ContainerOwnedPart[] = [
     // (every Button name of this sheet is in a calendar header's selector)
     name: /(?<=header[^{}]*)\.react-aria-Button/g,
   },
+  {
+    sheet: "ColorPicker.css",
+    owner: "ColorPicker",
+    type: "Dialog",
+    // the picker popover's own panel (its padding · column · border) — the picker's layout, not Dialog's look
+    name: /\.react-aria-Dialog(?![A-Za-z])/g,
+  },
 ];
 
 /** `css` without comments, the non-catalog-scoped names, and `sheet`'s container-owned parts. */

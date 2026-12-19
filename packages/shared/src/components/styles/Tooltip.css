@@ -23,7 +23,7 @@
   }
 
   /* ========== Base Tooltip Styles ========== */
-  .react-aria-Tooltip {
+  .react-aria-Tooltip:where(:not([data-catalog-id])) {
     /* box-shadow 는 catalog `Tooltip.structure.containerStyles.boxShadow` 정본 →
        generated/Tooltip.css 가 emit (2026-07-25). Popover 와 동형. */
     border-radius: var(--radius-sm);
@@ -106,14 +106,14 @@
 
   /* ========== Reduced Motion Support ========== */
   @media (prefers-reduced-motion: reduce) {
-    .react-aria-Tooltip {
+    .react-aria-Tooltip:where(:not([data-catalog-id])) {
       animation: none !important;
       transition: none !important;
     }
   }
 
   /* ========== Color Variants ========== */
-  .react-aria-Tooltip[data-variant="primary"] {
+  .react-aria-Tooltip:where(:not([data-catalog-id]))[data-variant="primary"] {
     background: var(--accent);
     color: var(--fg-on-accent);
 
@@ -122,7 +122,7 @@
     }
   }
 
-  .react-aria-Tooltip[data-variant="secondary"] {
+  .react-aria-Tooltip:where(:not([data-catalog-id]))[data-variant="secondary"] {
     background: var(--bg-inset);
     color: var(--color-white);
 
@@ -131,7 +131,7 @@
     }
   }
 
-  .react-aria-Tooltip[data-variant="tertiary"] {
+  .react-aria-Tooltip:where(:not([data-catalog-id]))[data-variant="tertiary"] {
     background: var(--color-purple-600);
     color: var(--color-white);
 
@@ -140,7 +140,7 @@
     }
   }
 
-  .react-aria-Tooltip[data-variant="error"] {
+  .react-aria-Tooltip:where(:not([data-catalog-id]))[data-variant="error"] {
     background: var(--negative);
     color: var(--color-white);
 
@@ -150,7 +150,7 @@
   }
 
   /* ===== Filled Variant ===== */
-  .react-aria-Tooltip[data-variant="filled"] {
+  .react-aria-Tooltip:where(:not([data-catalog-id]))[data-variant="filled"] {
     background: var(--accent-subtle);
     color: var(--fg);
 
@@ -160,19 +160,19 @@
   }
 
   /* ========== Size Variants ========== */
-  .react-aria-Tooltip[data-size="S"] {
+  .react-aria-Tooltip:where(:not([data-catalog-id]))[data-size="S"] {
     padding: 4px 8px;
     max-width: 120px;
     font-size: var(--text-xs);
   }
 
-  .react-aria-Tooltip[data-size="M"] {
+  .react-aria-Tooltip:where(:not([data-catalog-id]))[data-size="M"] {
     padding: 6px 10px;
     max-width: 150px;
     font-size: var(--text-xs);
   }
 
-  .react-aria-Tooltip[data-size="L"] {
+  .react-aria-Tooltip:where(:not([data-catalog-id]))[data-size="L"] {
     padding: var(--spacing-xs) var(--spacing-sm);
     max-width: 200px;
     font-size: var(--text-sm);
@@ -180,7 +180,7 @@
 
   /* ========== Forced Colors Mode (High Contrast) ========== */
   @media (forced-colors: active) {
-    .react-aria-Tooltip {
+    .react-aria-Tooltip:where(:not([data-catalog-id])) {
       forced-color-adjust: auto;
     }
   }
