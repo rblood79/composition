@@ -1,1 +1,0 @@
-export{t as registerDesignSystem}from"./register-BIbe1e45.js";
