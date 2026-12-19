@@ -13,7 +13,10 @@ import { FORMULA_DESIGN_SYSTEM } from "../formula";
 import { FORMULA_SIZES, controlLadder } from "../formula/ladder";
 import { FORMULA_RULES, sizeBorder } from "../formula/rules";
 import { TREE_ROW_KEY } from "../../rule/treeDom";
-import { manualBoxRule } from "../../document/manualBoxRules";
+import {
+  catalogButtonGroupGap,
+  manualBoxRule,
+} from "../../document/manualBoxRules";
 
 afterEach(() => setActiveDesignSystem(SPECTRUM2_DESIGN_SYSTEM));
 const result = hydrateDesignSystem(FORMULA_DESIGN_SYSTEM);
@@ -43,6 +46,9 @@ const END_CONTROL_FIELDS = [
   "TextField",
 ] as const;
 const WITH_SELECT = [
+  "ActionButtonGroup",
+  "ButtonGroup",
+  "ToggleButtonGroup",
   ...Object.keys(A_GROUP),
   "Select",
   "Cascader",
@@ -558,6 +564,30 @@ describe("formula set · A group rules", () => {
       expect(disclosure).toContain(
         `--disclosure-trigger-${name}: calc(var(--catalog-token-size-unit) * ${value} / 1)`,
       );
+  });
+
+  it("button groups: the gap between two buttons is py at every size (Canvas · sheet); compact stays the 2 seam", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    setActiveDesignSystem(result.set);
+    const sheets = designSystemGeneratedSheets(result.set);
+    for (const size of FORMULA_SIZES) {
+      expect(catalogButtonGroupGap(size)).toBe(ladder[size].py);
+      for (const type of ["ActionButtonGroup", "ToggleButtonGroup"])
+        expect(resolveCatalogRuleCanvasBox(type, size)).toMatchObject({
+          rowGap: ladder[size].py,
+          columnGap: ladder[size].py,
+        });
+    }
+    for (const [type, name] of [
+      ["ActionButtonGroup", "action-button-group"],
+      ["ToggleButtonGroup", "toggle-button-group"],
+    ] as const) {
+      for (const size of FORMULA_SIZES)
+        expect(sheets.get(type)).toContain(
+          `--catalog-token-${name}-gap-${size}, calc(var(--catalog-token-size-unit) * ${ladder[size].py} / 1)`,
+        );
+      expect(sheets.get(type)).toContain("gap: var(--spacing-2xs)");
+    }
   });
 
   it("Button: the generated size block takes the variant's border off the outer padding; the Canvas box side stays the outer distance for the box model to take the border off", () => {

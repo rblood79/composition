@@ -217,6 +217,18 @@ const TOGGLE_GROUP = (type: "CheckboxGroup" | "RadioGroup") =>
   });
 
 /**
+ * A button group: two sibling buttons stand the set's sibling gap apart, `py` of the buttons' font (ButtonGroup ·
+ * ActionButtonGroup · ToggleButtonGroup — one rule). The compact density's 2 is a joined seam, outside the formula.
+ */
+const BUTTON_GROUP = (
+  type: "ButtonGroup" | "ActionButtonGroup" | "ToggleButtonGroup",
+) =>
+  derive(type, (rule) => {
+    for (const size of FORMULA_SIZES)
+      (rule.sizes[size] as Rule).gap = px(ladder[size as FormulaSize].gap);
+  });
+
+/**
  * A slider: its track box is a control (`H`), its thumb the box's filled icon (`1lh` — `py` to the track box's
  * top and bottom), the 4 bar a line outside the formula. A thumb at either end hangs half its width past the
  * track, so the gap between the track and what stands beside it (a side label · the value · the number field)
@@ -692,6 +704,9 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   LinkButton: BUTTON("LinkButton"),
   ActionButton: ACTION("ActionButton"),
   ToggleButton: ACTION("ToggleButton"),
+  ButtonGroup: BUTTON_GROUP("ButtonGroup"),
+  ActionButtonGroup: BUTTON_GROUP("ActionButtonGroup"),
+  ToggleButtonGroup: BUTTON_GROUP("ToggleButtonGroup"),
   SegmentedControlItem: SEGMENTED_ITEM(),
   Tab: TAB(),
   OtpInput: OTP_INPUT(),
