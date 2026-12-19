@@ -5676,6 +5676,22 @@ function derivedDependents(
 }
 
 /**
+ * The Table row whose cell holds `node` (a Text · Icon, through layout frames): a selected row recolors its
+ * words — the DOM's by the row's `--catalog-row-text`, the Canvas's by the row's selected text color.
+ */
+export function catalogTableRowOfCellContent(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode | undefined {
+  if (typeOf(node) !== "Text" && typeOf(node) !== "Icon") return undefined;
+  const cell = catalogPartParent(node, get, typeOf);
+  if (!cell || typeOf(cell) !== "Cell") return undefined;
+  const row = get(cell.parentId);
+  return row && typeOf(row) === "Row" ? row : undefined;
+}
+
+/**
  * A Tab/Tag's label Text children: `.react-aria-Tab/Tag .react-aria-Text { color: inherit }`
  * (`MANUAL_ITEM_LABEL_COLORS`) — they take the item's variant/state/selection color. A ListBox
  * item's icon too (`iconSlots` — S2 `currentColor`, 2026-11-22).

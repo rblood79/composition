@@ -14757,6 +14757,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       '& :where(.react-aria-Row:not([data-hovered], [data-pressed], [data-selected], [data-drop-target])) .react-aria-Cell:where([data-stripe="off"])%':
         { background: { default: STRIPE_BASE } },
       "& .react-aria-Row%": {
+        // A selected row recolors its cells' words: their inline color reads this first (the Text · Icon
+        //   nodes carry their resting color — `domBinding`).
+        "--catalog-row-text": {
+          default: "initial",
+          isSelected: "currentColor",
+        },
         background: {
           isHovered: "var(--bg-muted)",
           isPressed: "var(--bg-overlay)",

@@ -76,6 +76,8 @@ const WITH_SELECT = [
   "Calendar",
   "RangeCalendar",
   "CalendarGrid",
+  "Column",
+  "Cell",
   "Slider",
   "RangeSlider",
   "SliderTrack",

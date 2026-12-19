@@ -51,6 +51,21 @@ export const CONTAINER_OWNED_PARTS: readonly ContainerOwnedPart[] = [
     // an array cell's chip list — the cell keeps its one line (nowrap · gap 4); the list's own look is TagGroup's
     name: /\.react-aria-TagList(?![A-Za-z])/g,
   },
+  // ADR-345: a Table's header cells and cells are its parts — the sheet places them (pinned · drag · tree ·
+  //   pin button · the column lines). Every value their rules state is inline on the node (the Canvas reads
+  //   the same), so a set that restyles them reaches them over the sheet.
+  {
+    sheet: "Table.css",
+    owner: "Table",
+    type: "Column",
+    name: /\.react-aria-Column(?![A-Za-z])/g,
+  },
+  {
+    sheet: "Table.css",
+    owner: "Table",
+    type: "Cell",
+    name: /\.react-aria-Cell(?![A-Za-z])/g,
+  },
   {
     sheet: "CalendarCommon.css",
     owner: "Calendar",

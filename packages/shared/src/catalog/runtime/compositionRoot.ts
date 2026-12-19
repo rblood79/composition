@@ -317,6 +317,7 @@ import {
   catalogBreadcrumbItems,
   catalogBreadcrumbSeparator,
   catalogItemLabels,
+  catalogTableRowOfCellContent,
   catalogItemIconGrid,
   catalogFieldLabelPart,
   catalogFieldLabelRowColor,
@@ -5956,6 +5957,30 @@ export class CatalogCompositionRoot {
         rule: activeComponentRulesTable().Icon,
         type: "Icon",
         authoredVisual: {},
+        theme: this.colorMode,
+      });
+      return color === undefined ? derived : { ...derived, color };
+    }
+    // A selected Table row's words take the row's selected color (the DOM: `--catalog-row-text`).
+    const cellRow = catalogTableRowOfCellContent(record, get, this.typeOf);
+    if (cellRow && !catalogHasAuthoredColor(this, record)) {
+      const rowDerived = catalogDerivedProps(
+        cellRow,
+        get,
+        this.typeOf,
+        this.environmentLocale,
+        shownRoute,
+      );
+      if (rowDerived?._isSelected !== true) return derived;
+      const color = catalogRuleTextColor({
+        node: {
+          ...cellRow,
+          props: { ...cellRow.props, ...rowDerived },
+          derivedProps: rowDerived,
+        },
+        rule: activeComponentRulesTable().Row,
+        type: "Row",
+        authoredVisual: catalogAuthoredVisual(this, cellRow),
         theme: this.colorMode,
       });
       return color === undefined ? derived : { ...derived, color };

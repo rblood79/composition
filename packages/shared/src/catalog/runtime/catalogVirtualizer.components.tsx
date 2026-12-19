@@ -595,6 +595,11 @@ function virtualized(
     CatalogRowWindowMode.Provider,
     { value: "virtual" },
     createElement(Virtualizer, {
+      // (A Table's cells got another minimum — density · design-system set: the `Layout` keeps the row
+      //  heights it has, and a row never shrinks by measuring — every cell takes the row's height.)
+      ...(layout.kind === "table" && layout.options.estimatedRowHeight
+        ? { key: layout.options.estimatedRowHeight }
+        : {}),
       layout: layout.kind === "table" ? CatalogTableLayout : CatalogListLayout,
       layoutOptions:
         layout.kind === "table"

@@ -30,6 +30,8 @@ export interface CatalogVirtualInput {
   /** A Table's shared column tracks (`_tableTracks` — the Canvas's grid, engine input form). */
   readonly columnTracks?: readonly string[];
   /** A Table Row's own border + padding above · below its cells (the Canvas's row box). */
+  /** A Table: the row height to start from where no row is laid out (its cells' minimum). */
+  readonly estimatedRow?: number;
   readonly rowEdge?: { readonly top: number; readonly bottom: number };
 }
 
@@ -83,13 +85,18 @@ export type CatalogVirtualRefusal =
   | "itemSize";
 
 /** Sizes equal within half a pixel: fixed; else the average as an estimate. */
-function sizeOf(values: readonly number[]): { fixed?: number; estimate?: number } {
+function sizeOf(values: readonly number[]): {
+  fixed?: number;
+  estimate?: number;
+} {
   if (!values.length) return {};
   const min = Math.min(...values);
   const max = Math.max(...values);
   if (max - min <= 0.5) return { fixed: values[0] };
   return {
-    estimate: Math.round(values.reduce((sum, value) => sum + value, 0) / values.length),
+    estimate: Math.round(
+      values.reduce((sum, value) => sum + value, 0) / values.length,
+    ),
   };
 }
 
@@ -104,13 +111,15 @@ export function catalogVirtualLayout(
   if (input.kind === "table") {
     const row = input.rows.length
       ? sizeOf(input.rows.map((rect) => rect.height))
-      : { estimate: ESTIMATED_ROW };
+      : { estimate: input.estimatedRow ?? ESTIMATED_ROW };
     const heading = input.headings?.[0]?.height;
     return {
       kind: "table",
       options: {
         ...(row.fixed !== undefined ? { rowHeight: row.fixed } : {}),
-        ...(row.estimate !== undefined ? { estimatedRowHeight: row.estimate } : {}),
+        ...(row.estimate !== undefined
+          ? { estimatedRowHeight: row.estimate }
+          : {}),
         ...(heading !== undefined ? { headingHeight: heading } : {}),
         ...(input.columnTracks?.length
           ? { columnTracks: input.columnTracks }

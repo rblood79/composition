@@ -371,6 +371,7 @@ import {
   catalogDisclosureOfTriggerPart,
   catalogFieldHintShown,
   catalogItemLabels,
+  catalogTableRowOfCellContent,
   catalogItemRemoveGlyphItem,
   catalogProgressFillOwner,
   catalogProgressValueHidden,
@@ -1507,6 +1508,11 @@ const glyph =
               : ((node.derivedProps?.color as string | undefined) ??
                   node.visual.color),
           ),
+          // (A Table cell's glyph follows its row's selection, as the cell's words — `bound` above.)
+          ...(typeof style.color === "string" &&
+          style.color.startsWith("var(--catalog-row-text")
+            ? { color: style.color }
+            : {}),
           // (ADR-295 Phase 3b: an S2 icon step is its device variable — the touch set reaches the glyph.)
           // (An authored px box — the Layout tab's width · height — is the glyph: `catalogGlyphBoxSize`.)
           fontSize:
@@ -7100,6 +7106,21 @@ export function renderNode(
       bound.color = node.derivedProps.color;
     else delete bound.color;
   }
+  // A Table cell's words: RAC marks a row selected while it runs, and the row recolors them
+  //   (`--catalog-row-text` — the Table rule); a resting color inline alone would stay over it.
+  // (A glyph with no color of its own gets the variable too: its binding would else write the Canvas's
+  //   selected color, which stays after the row is unselected.)
+  if (
+    bound &&
+    (node.bindingId === "icon" || (node.bindingId === "text" && bound.color)) &&
+    !catalogHasAuthoredColor(root, node) &&
+    catalogTableRowOfCellContent(
+      node,
+      (id) => root.domInputs.get(id),
+      (entry) => catalogTypeName(root, entry),
+    )
+  )
+    bound.color = `var(--catalog-row-text, ${String(bound.color ?? "currentColor")})`;
   // A Select's value takes its trigger Button's text color and the field sheet's placeholder
   // paint (`[data-placeholder]`): its color goes inline only when the document wrote it.
   // A Disclosure's title Text takes its trigger's color the same way (`… > .react-aria-Text

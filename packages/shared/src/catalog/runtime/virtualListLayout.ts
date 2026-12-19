@@ -112,6 +112,10 @@ export function catalogVirtualListLayout(
       ? tableTrackInput(root, items[0], get, readers, device)
       : {}),
     // (A horizontal list's items are their px width — the `ListLayout`'s `rowSize`.)
+    // (A Table row is as short as its cells' minimum — the estimate where no row is laid out.)
+    ...(type === "Table"
+      ? { estimatedRow: tableRowFloor(root, items[0], get, typeOf) }
+      : {}),
     rows: fixedWidths
       ? fixedWidths.map((width) => ({ width, height: 0 }))
       : items.map((item) => sizeOf(item.id)).filter((size) => !!size),
@@ -120,6 +124,29 @@ export function catalogVirtualListLayout(
       .filter((size) => !!size),
   };
   return catalogVirtualLayout(input);
+}
+
+/**
+ * A row's least height: the tallest minimum of its cells (the Cell rule's, by the Table's density). RAC's
+ * `TableLayout` gives every cell of a row the row's height and measures the cells one by one, so a row
+ * never gets shorter than the estimate it started from — the estimate is this, not a fixed number.
+ */
+function tableRowFloor(
+  root: CatalogCompositionRoot,
+  row: CatalogConsumerNode | undefined,
+  get: (id: string) => CatalogConsumerNode | undefined,
+  typeOf: (node: CatalogConsumerNode) => string,
+): number | undefined {
+  const floor = Math.max(
+    0,
+    ...(row?.children ?? []).map((id) => {
+      const cell = get(id);
+      return cell && typeOf(cell) === "Cell"
+        ? px(root.getDrawnLayoutStyle(cell.id)?.minHeight)
+        : 0;
+    }),
+  );
+  return floor > 0 ? floor : undefined;
 }
 
 /**

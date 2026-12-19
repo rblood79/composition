@@ -980,6 +980,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         : {}),
     } as CompiledPartRule["visual"];
     return {
+      followsRule: true,
       parts: [
         { childType: "Text", layout: {}, visual },
         { childType: "Text", via: "Group", layout: {}, visual },

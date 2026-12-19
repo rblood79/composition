@@ -668,6 +668,43 @@ const GRID_LIST_ITEM = () =>
   });
 
 /**
+ * A table (ADR-256 Phase 5i): its header cell and its cell are control boxes with no side border, so
+ * `paddingX = px` and `paddingY = py`. A row is `H` in the regular density (as the other collection rows) and
+ * 8 less · more in compact · spacious (the density step, as a Disclosure's). The selection column stays 40
+ * (`2·px + icon`). Heights are S2 sizing lengths (× 1.25 on touch, as the default's).
+ */
+const TABLE_DENSITY = { compact: -8, regular: 0, spacious: 8 } as const;
+/** A box's four paddings — the rule's `containerStyles` states what its size block does. */
+const writeBoxPadding = (rule: StoredComponentRule, y: number) => {
+  const styles = rule.containerStyles as unknown as Rule;
+  styles.paddingTop = `${y}px`;
+  styles.paddingBottom = `${y}px`;
+  styles.paddingLeft = `${ladder.M.px}px`;
+  styles.paddingRight = `${ladder.M.px}px`;
+};
+const TABLE_COLUMN = () =>
+  derive("Column", (rule) => {
+    const block = rule.sizes.M as Rule;
+    block.paddingX = px(ladder.M.px);
+    block.paddingY = px(ladder.M.py);
+    block.minHeight = px(ladder.M.height);
+    writeBoxPadding(rule, ladder.M.py);
+  });
+const TABLE_CELL = () =>
+  derive("Cell", (rule) => {
+    const block = rule.sizes.M as Rule;
+    block.paddingX = px(ladder.M.px);
+    block.paddingY = px(ladder.M.py);
+    const densities = rule.densities as unknown as Record<string, Rule>;
+    for (const [density, offset] of Object.entries(TABLE_DENSITY)) {
+      const height = ladder.M.height + offset;
+      densities[density]!.paddingY = px((height - ladder.M.lineHeight) / 2);
+      densities[density]!.minHeight = px(height);
+    }
+    writeBoxPadding(rule, ladder.M.py);
+  });
+
+/**
  * A tree row (TreeItem — S2 TreeView `treeRow`, one line: the chevron column · the selection checkbox · the label): a
  * control box with no border, so its padding is `(py, px)`, its minimum height the ladder's `H` (the S2 40 is not a
  * ladder height) and its gap `py`. The row's box is the Tree rule's `partStateStyles` row leaves (the Canvas row
@@ -828,6 +865,8 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Calendar: CALENDAR("Calendar"),
   RangeCalendar: CALENDAR("RangeCalendar"),
   CalendarGrid: CALENDAR_GRID(),
+  Column: TABLE_COLUMN(),
+  Cell: TABLE_CELL(),
   Slider: SLIDER("Slider"),
   RangeSlider: SLIDER("RangeSlider"),
   SliderTrack: SLIDER_TRACK(),

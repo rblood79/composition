@@ -38,6 +38,14 @@
   background: var(--bg);
 }
 
+.react-aria-Table.react-aria-Table .react-aria-Row {
+  --catalog-row-text: initial;
+}
+
+.react-aria-Table.react-aria-Table .react-aria-Row:where([data-selected]) {
+  --catalog-row-text: currentColor;
+}
+
 .react-aria-Table.react-aria-Table .react-aria-Row:where([data-hovered]) {
   background: var(--bg-muted);
 }

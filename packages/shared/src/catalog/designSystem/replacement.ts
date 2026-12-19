@@ -28,12 +28,10 @@ export const CODE_SHAPED_TYPES: readonly string[] = [
  * sheet named after the type). The gate recomputes it from the files.
  */
 export const MANUAL_SHEET_TYPES: readonly string[] = [
-  "Cell",
   "ColorField",
   "ColorPicker",
   "ColorSwatch",
   "ColorSwatchPicker",
-  "Column",
   "Content",
   "Description",
   "Field",
