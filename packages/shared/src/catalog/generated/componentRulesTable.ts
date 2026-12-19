@@ -4678,7 +4678,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             autoKeys: ["gap"],
           },
           // (S2 field grid — help text start · distance, indicator on the first line: `toggleLayout.ts`.)
-          ...toggleFieldLayout("cb", ".checkbox", "field"),
+          ...toggleFieldLayout("cb", ".checkbox", "field", {
+            groupItem: true,
+          }),
         ],
       },
     },

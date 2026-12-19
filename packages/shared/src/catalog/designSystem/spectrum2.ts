@@ -11,6 +11,7 @@ import {
   S2_CONTROL_HEIGHT,
   S2_DARK_SHADOWS,
   S2_DEVICE,
+  S2_CONTROL_HEIGHT_SM,
   S2_FIELD_BUTTON_SIZE,
   S2_FONT_RATIO,
   S2_FONT_SIZE_BASE,
@@ -39,6 +40,7 @@ const SPECTRUM2_TOKENS: DesignSystemTokens = Object.freeze({
   controlHeight: frozen(S2_CONTROL_HEIGHT),
   iconSize: frozen(S2_ICON_SIZE),
   fieldButtonSize: frozen(S2_FIELD_BUTTON_SIZE),
+  controlHeightSm: frozen(S2_CONTROL_HEIGHT_SM),
   spacing: frozen(S2_SPACING_TOKENS as unknown as Record<string, number>),
   borderWidth: frozen(
     S2_BORDER_WIDTH_TOKENS as unknown as Record<string, number>,

@@ -28,6 +28,11 @@ import {
   type TagSize,
 } from "../../rule/tagGroupDom";
 import { FORMULA_SIZES, controlLadder, type FormulaSize } from "./ladder";
+import {
+  TOGGLE_FONT,
+  TOGGLE_SIZES,
+  toggleHelpVariables,
+} from "../../rule/toggleLayout";
 import { TREE_ROW_KEY } from "../../rule/treeDom";
 
 const ladder = controlLadder();
@@ -141,6 +146,65 @@ const writeSideLabelOffset = (rule: Rule) => {
       );
   }
 };
+
+/**
+ * A toggle (Checkbox · Radio · Switch): its indicator is the row's icon — `1lh` (the set's `controlHeightSm`,
+ * which the box · ring · track and their thumbs read) — and the indicator ↔ label gap is `py` (= 1/2 em, the
+ * form S2 states its 10/14 em in; the help text's place follows it). A Switch's track is `H` wide by `1lh`
+ * high; its thumb insets and a Radio's 4 dot stay S2's (the dot is `lh − 2·py` at every size already).
+ */
+const PY_GAP = [1, 2] as const;
+const TOGGLE = (type: "Checkbox" | "Radio" | "Switch") =>
+  derive(type, (rule) => {
+    const prefix = { Checkbox: "cb", Radio: "radio", Switch: "sw" }[type];
+    const delegation = rule.structure.composition.delegation as Array<{
+      variables?: Record<string, Record<string, string>>;
+    }>;
+    const help = delegation.find(
+      (entry) => entry.variables?.M?.[`--${prefix}-help-top`],
+    );
+    if (!help?.variables) throw new Error(`${type}: no help text variables`);
+    for (const size of TOGGLE_SIZES) {
+      (rule.sizes[size] as Rule).gap = { $length: { em: [...PY_GAP] } };
+      Object.assign(
+        help.variables[size]!,
+        toggleHelpVariables(prefix, size, type === "Radio" ? "item" : "field", {
+          gap: PY_GAP,
+          groupItem: type === "Checkbox",
+        }),
+      );
+    }
+    if (type === "Switch") writeSwitchTrack(rule);
+  });
+
+/** The Switch track `H` wide: the Canvas reads `trackWidthEm`, the sheet the root selectors' width. */
+const writeSwitchTrack = (rule: Rule) => {
+  const root = (
+    rule.structure as {
+      composition: { rootSelectors: Record<string, { styles: Rule }> };
+    }
+  ).composition.rootSelectors;
+  for (const size of TOGGLE_SIZES) {
+    const { height, fontSize } = ladder[size];
+    (rule.sizes[size] as { indicator: Rule }).indicator.trackWidthEm =
+      height / fontSize;
+    const width = `calc(var(--catalog-token-${TOGGLE_FONT[size]}) * ${height} / ${fontSize})`;
+    const track = `&[data-size="${size}"] .react-aria-SwitchButton .indicator`;
+    const selected = `&[data-size="${size}"][data-selected] .react-aria-SwitchButton .indicator::before`;
+    const thumb = root[selected]!.styles;
+    root[track]!.styles.width = width;
+    thumb.translate = String(thumb.translate).replace(
+      `calc(var(--catalog-token-${TOGGLE_FONT[size]}) * 26 / 14)`,
+      width,
+    );
+  }
+};
+/** A toggle group: its label ↔ items gap is a field's (`py`); the items are already `H` apart (`2·py`). */
+const TOGGLE_GROUP = (type: "CheckboxGroup" | "RadioGroup") =>
+  derive(type, (rule) => {
+    for (const size of TOGGLE_SIZES)
+      (rule.sizes[size] as Rule).gap = px(ladder[size].py);
+  });
 
 /**
  * The field box's end: a field that has a control after its Input (a stepper · a button · a clear button) boxes
@@ -495,6 +559,11 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   ListBoxItem: LIST_BOX_ITEM(),
   GridListItem: GRID_LIST_ITEM(),
   Tree: TREE(),
+  Checkbox: TOGGLE("Checkbox"),
+  Radio: TOGGLE("Radio"),
+  Switch: TOGGLE("Switch"),
+  CheckboxGroup: TOGGLE_GROUP("CheckboxGroup"),
+  RadioGroup: TOGGLE_GROUP("RadioGroup"),
   Breadcrumbs: BREADCRUMBS(),
   Breadcrumb: BREADCRUMB(),
   MenuItem: MENU_ITEM("MenuItem"),

@@ -56,6 +56,11 @@ const WITH_SELECT = [
   "Breadcrumbs",
   "Breadcrumb",
   "TokenField",
+  "Checkbox",
+  "Radio",
+  "Switch",
+  "CheckboxGroup",
+  "RadioGroup",
   "MenuItem",
   "CascaderItem",
   "TextArea",
@@ -466,6 +471,30 @@ describe("formula set · A group rules", () => {
           `* ${ladder[size].py} / 1)`,
         );
       }
+    }
+  });
+
+  it("toggles: the indicator is 1lh, indicator ↔ label py, a group's label ↔ items py, a Switch track H wide (Canvas · sheet)", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    const sheets = designSystemGeneratedSheets(result.set);
+    const sizes = (type: string) =>
+      table[type]!.sizes as Record<
+        string,
+        { gap: number; indicator?: { trackWidthEm?: number } }
+      >;
+    for (const size of ["S", "M", "L", "XL"] as const) {
+      const step = ladder[size];
+      expect(FORMULA_DESIGN_SYSTEM.tokens.controlHeightSm![size]).toBe(
+        step.icon,
+      );
+      for (const type of ["CheckboxGroup", "RadioGroup"])
+        expect(sizes(type)[size]!.gap).toBe(step.py);
+      expect(
+        sizes("Switch")[size]!.indicator!.trackWidthEm! * step.fontSize,
+      ).toBeCloseTo(step.height);
+      const css = sheets.get("Switch")!;
+      expect(css).toContain(`* ${step.height} / ${step.fontSize})`);
+      expect(css).not.toContain("* 26 / 14)");
     }
   });
 

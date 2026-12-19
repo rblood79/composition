@@ -24,6 +24,7 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
+import { activeComponentRulesTable } from "../../../../../../packages/shared/src/catalog/designSystem/active";
 import { catalogToggleItemHelpRefs } from "../../../../../../packages/shared/src/catalog/rule/toggleLayout";
 import { catalogBindingKeepsOneLine } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import { renderCatalogDom } from "../domBinding";
@@ -142,10 +143,7 @@ describe("toggle S2 field layout", () => {
           1,
         );
         // (geometry is parent-relative — the indicator in its button)
-        expect(indicator.y).toBeCloseTo(
-          (lineOf("M") - boxOf("M")) / 2,
-          1,
-        );
+        expect(indicator.y).toBeCloseTo((lineOf("M") - boxOf("M")) / 2, 1);
         // ⓐ (2026-11-15): no block padding — S2's field has none (the Switch's old `paddingY: 4`).
         expect(button.y).toBe(0);
       } finally {
@@ -160,10 +158,7 @@ describe("toggle S2 field layout", () => {
   ] as const)(
     "a Radio's help text (%s): in its label's column, the group row gap %s below — Canvas and DOM",
     async (size, gap) => {
-      const { workspace, withHelp, boxes } = await open(
-        "radiogroup",
-        size,
-      );
+      const { workspace, withHelp, boxes } = await open("radiogroup", size);
       try {
         const { button, help } = boxes(withHelp("Radio"));
         expect(help.x - button.x).toBeCloseTo(
@@ -193,12 +188,17 @@ describe("toggle S2 field layout", () => {
         expect(help.x - button.x).toBeCloseTo(start, 1);
         expect(help.y - (button.y + button.height)).toBeCloseTo(gap, 1);
         // (the DOM writes the same refs as their device formulas — the touch set scales them)
-        const refs = catalogToggleItemHelpRefs({ _toggleItemHelp: size })!;
+        const refs = catalogToggleItemHelpRefs(
+          { _toggleItemHelp: size },
+          activeComponentRulesTable().Checkbox,
+        )!;
         expect(px(refs.marginLeft)).toBeCloseTo(start, 1);
         expect(px(refs.marginTop)).toBeCloseTo(gap - textToControl(size), 1);
         // (jsdom's style object drops a `calc()` over `var()` — the attribute keeps it)
         const inline = domOf(helpId).getAttribute("style") ?? "";
-        expect(inline).toContain(`margin-left:${ruleLengthCss(refs.marginLeft)}`);
+        expect(inline).toContain(
+          `margin-left:${ruleLengthCss(refs.marginLeft)}`,
+        );
         expect(inline).toContain(`margin-top:${ruleLengthCss(refs.marginTop)}`);
       } finally {
         workspace.dispose();
@@ -212,24 +212,27 @@ describe("toggle S2 field layout", () => {
     ["checkbox", "Checkbox"],
     ["switch", "Switch"],
     ["radiogroup", "Radio"],
-  ] as const)("a %s label wraps — the record, the Canvas layout rule and the DOM", async (origin, type) => {
-    const { workspace, of, domOf } = await open(origin);
-    try {
-      const [item] = of(type);
-      const label = of("Label").find((record) => {
-        let parent = workspace.root.canvasInputs.get(record.parentId);
-        while (parent && parent.id !== item.id)
-          parent = workspace.root.canvasInputs.get(parent.parentId);
-        return !!parent;
-      })!;
-      expect(label.visual.whiteSpace).toBe("normal");
-      expect(catalogBindingKeepsOneLine(label)).toBe(false);
-      expect(catalogBindingKeepsOneLine({ ...label, visual: {} })).toBe(true);
-      expect(domOf(label.id).style.whiteSpace).toBe("normal");
-    } finally {
-      workspace.dispose();
-    }
-  });
+  ] as const)(
+    "a %s label wraps — the record, the Canvas layout rule and the DOM",
+    async (origin, type) => {
+      const { workspace, of, domOf } = await open(origin);
+      try {
+        const [item] = of(type);
+        const label = of("Label").find((record) => {
+          let parent = workspace.root.canvasInputs.get(record.parentId);
+          while (parent && parent.id !== item.id)
+            parent = workspace.root.canvasInputs.get(parent.parentId);
+          return !!parent;
+        })!;
+        expect(label.visual.whiteSpace).toBe("normal");
+        expect(catalogBindingKeepsOneLine(label)).toBe(false);
+        expect(catalogBindingKeepsOneLine({ ...label, visual: {} })).toBe(true);
+        expect(domOf(label.id).style.whiteSpace).toBe("normal");
+      } finally {
+        workspace.dispose();
+      }
+    },
+  );
 
   it("the sheet rows the button from the top and puts the indicator and the help text in place", () => {
     for (const [name, button, prefix] of [
@@ -249,7 +252,9 @@ describe("toggle S2 field layout", () => {
       );
       // (the indicator keeps its size beside a long label — the Canvas part rule's `flexShrink: 0`)
       expect(css).toMatch(
-        new RegExp(`margin-top: var\\(--${prefix}-mark-top\\);\\s*flex-shrink: 0`),
+        new RegExp(
+          `margin-top: var\\(--${prefix}-mark-top\\);\\s*flex-shrink: 0`,
+        ),
       );
       expect(css).toContain(`margin-top: var(--${prefix}-help-top)`);
     }

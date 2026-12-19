@@ -33,6 +33,8 @@ export interface DesignSystemTokens {
    * this table existed keeps its look).
    */
   readonly fieldButtonSize?: Readonly<Record<string, number>>;
+  /** A toggle's indicator height — Checkbox box · Radio ring · Switch track (`{size.height-sm.<S>}`; default = S2's). */
+  readonly controlHeightSm?: Readonly<Record<string, number>>;
   /** `{spacing.*}` (px) — the DOM writes it as rem at a 16px root (`--spacing-*`). */
   readonly spacing: Readonly<Record<string, number>>;
   /** `{border.width.*}` (px). */

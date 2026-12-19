@@ -7,9 +7,9 @@
  *
  * Reaches beyond the families (G0 check 3 · 4 — breakdown §2.12): the manual sheets that win with a
  * `var(--spacing-*)` (TreeItem · Calendar cell — `manualBoxRules.ts` ·
- * `skiaPrimitives.ts` read the same step), and the derived sizes (`{size.height-sm.*}` ·
- * `{size.field-button.*}` · `{size.bar.min-width}`) that stay S2's in every set — a set does not
- * name them (Phase 2 decides whether they derive from `controlHeight`).
+ * `skiaPrimitives.ts` read the same step). A toggle's indicator height (`{size.height-sm.*}` —
+ * `controlHeightSm`) and a field button's square (`fieldButtonSize`) are families a set may state;
+ * `{size.bar.min-width}` stays S2's in every set.
  */
 import type { DesignSystemTokens } from "./types";
 
@@ -76,6 +76,15 @@ export const DESIGN_SYSTEM_TOKEN_DEPENDENCIES: readonly TokenDependency[] = [
       key: "M",
       ref: "{size.field-button.M}",
       domVar: "--catalog-token-size-field-button-M",
+      domValue: (px) => `${px}px`,
+    },
+  },
+  {
+    family: "controlHeightSm",
+    sample: {
+      key: "M",
+      ref: "{size.height-sm.M}",
+      domVar: "--catalog-token-size-height-sm-M",
       domValue: (px) => `${px}px`,
     },
   },

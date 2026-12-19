@@ -107,6 +107,8 @@ export interface S2SizeBase {
   readonly iconSize?: Readonly<Record<string, number>>;
   /** The square a field's own button · stepper takes (`{size.field-button.<S>}`; default = S2's). */
   readonly fieldButtonSize?: Readonly<Record<string, number>>;
+  /** A toggle's indicator height (`{size.height-sm.<S>}`; default = S2's). */
+  readonly controlHeightSm?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -128,14 +130,12 @@ export function s2SizeTokens(
       px * scale,
     ]),
     // ADR-295 Phase 3c-2: `{size.height-sm.<S>}` · `{size.field-button.<S>}` · `{size.bar.min-width}`.
-    ...Object.entries(S2_CONTROL_HEIGHT_SM).map(([size, px]) => [
-      `height-sm.${size}`,
-      px * scale,
-    ]),
-    ...Object.entries(base.fieldButtonSize ?? S2_FIELD_BUTTON_SIZE).map(([size, px]) => [
-      `field-button.${size}`,
-      px * scale,
-    ]),
+    ...Object.entries(base.controlHeightSm ?? S2_CONTROL_HEIGHT_SM).map(
+      ([size, px]) => [`height-sm.${size}`, px * scale],
+    ),
+    ...Object.entries(base.fieldButtonSize ?? S2_FIELD_BUTTON_SIZE).map(
+      ([size, px]) => [`field-button.${size}`, px * scale],
+    ),
     ["bar.min-width", S2_BAR_MIN_WIDTH * scale],
     // ADR-295 후속: `{size.table.selection-column}` — S2's two literals (not × scale). DOM
     //   `--catalog-token-size-table-selection-column`.

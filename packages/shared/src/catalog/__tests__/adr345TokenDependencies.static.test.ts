@@ -31,6 +31,7 @@ const CANDIDATE_VALUES: Record<string, number | string> = {
   controlHeight: 40,
   iconSize: 24,
   fieldButtonSize: 28,
+  controlHeightSm: 22,
   typography: 15,
   borderWidth: 2,
   shadows: "0 1px 2px rgba(0, 0, 0, 0.1)",
@@ -47,6 +48,10 @@ const candidateTokens: DesignSystemTokens = {
   fieldButtonSize: {
     ...base.fieldButtonSize,
     M: CANDIDATE_VALUES.fieldButtonSize as number,
+  },
+  controlHeightSm: {
+    ...base.controlHeightSm,
+    M: CANDIDATE_VALUES.controlHeightSm as number,
   },
   typography: {
     ...base.typography,

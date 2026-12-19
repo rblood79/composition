@@ -2180,7 +2180,10 @@ function styleOf(
     ...catalogSelectBoxContentStyle(node),
     // (2026-11-15: a grouped Checkbox's help text — S2 `isInCheckboxGroup`, over the item's own field
     //  margins (its part rule); the DOM's same inline margins, `toggleLayout.ts`.)
-    ...catalogToggleItemHelpLayout(node.derivedProps),
+    ...catalogToggleItemHelpLayout(
+      node.derivedProps,
+      activeComponentRulesTable().Checkbox,
+    ),
     ...(node.fillLayout ?? {}),
     // RAC `WaterfallLayout` · S2 CardView `layout="waterfall"`: the grid's row axis is masonry —
     // the engine stacks the items under the shortest column (`waterfall.ts`).

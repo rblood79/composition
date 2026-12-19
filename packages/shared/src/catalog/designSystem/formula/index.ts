@@ -28,6 +28,12 @@ export const FORMULA_TOKENS: DesignSystemTokens = {
   fieldButtonSize: Object.fromEntries(
     FORMULA_SIZES.map((size) => [size, ladder[size].icon]),
   ),
+  // a toggle's indicator (Checkbox box · Radio ring · Switch track) is its row's icon: `1lh`
+  controlHeightSm: Object.fromEntries(
+    FORMULA_SIZES.filter((size) => size in base.controlHeightSm!).map(
+      (size) => [size, ladder[size].icon],
+    ),
+  ),
 };
 
 export const FORMULA_DESIGN_SYSTEM: DesignSystemDefinition = {

@@ -51,6 +51,7 @@ import {
   catalogActionBadgeNodeLayoutCss,
 } from "../rule/actionBadge";
 import { catalogToggleItemHelpRefs } from "../rule/toggleLayout";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { catalogEffectiveStaticColor } from "./staticBackdrop";
 
 import {
@@ -7074,7 +7075,10 @@ export function renderNode(
   //  the Canvas's same margins as the refs' device formulas, `toggleLayout.ts`.)
   const toggleHelp =
     bound && node.derivedProps?._toggleItemHelp
-      ? catalogToggleItemHelpRefs(node.derivedProps)
+      ? catalogToggleItemHelpRefs(
+          node.derivedProps,
+          activeComponentRulesTable().Checkbox,
+        )
       : undefined;
   if (bound && toggleHelp) {
     bound.marginTop = ruleLengthCss(toggleHelp.marginTop);

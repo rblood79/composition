@@ -38,7 +38,8 @@ export const TOGGLE_FONT: Record<ToggleSize, string> = {
 /** S2's group row gap (`space(1)` · `space(1)` · 2 · 2). */
 const GROUP_ROW_GAP: Record<ToggleSize, number> = { S: 1, M: 1, L: 2, XL: 2 };
 
-const line = (size: ToggleSize) => `typography.${TOGGLE_FONT[size]}--line-height`;
+const line = (size: ToggleSize) =>
+  `typography.${TOGGLE_FONT[size]}--line-height`;
 const font = (size: ToggleSize) => `typography.${TOGGLE_FONT[size]}`;
 const box = (size: ToggleSize) => `size.height-sm.${size}`;
 const perSize = (vars: (size: ToggleSize) => Record<string, string>) =>
@@ -47,14 +48,44 @@ const perSize = (vars: (size: ToggleSize) => Record<string, string>) =>
 /** ③ — the indicator's top margin on a button that rows from the top: `(1lh − box) / 2`. */
 const indicatorTop = (size: ToggleSize) =>
   `{length.${line(size)}*1/2+${box(size)}*-1/2}`;
-/** ② — the help text's top margin: S2's row gap less the root's `text-to-control` gap. */
-const helpTop = (size: ToggleSize, help: "field" | "item") =>
+/** S2 `text-to-control` = 10/14 em — the toggle's indicator ↔ label gap (a set may state another ratio). */
+type GapRatio = readonly [number, number];
+const TEXT_TO_CONTROL: GapRatio = [10, 14];
+
+/** ② — the help text's top margin: S2's row gap less the root's gap. */
+const helpTop = (size: ToggleSize, help: "field" | "item", [a, b]: GapRatio) =>
   help === "field"
-    ? `{length.size.height.${size}*1/1+${line(size)}*-1/1+${font(size)}*-10/14}`
-    : `{length.${font(size)}*-10/14+${GROUP_ROW_GAP[size]}}`;
-/** ① — a column-2 help text's start: the indicator and the `text-to-control` gap. */
-const helpStart = (size: ToggleSize) =>
-  `{length.${box(size)}*1/1+${font(size)}*10/14}`;
+    ? `{length.size.height.${size}*1/1+${line(size)}*-1/1+${font(size)}*-${a}/${b}}`
+    : `{length.${font(size)}*-${a}/${b}+${GROUP_ROW_GAP[size]}}`;
+/** ① — a column-2 help text's start: the indicator and the gap. */
+const helpStart = (size: ToggleSize, [a, b]: GapRatio) =>
+  `{length.${box(size)}*1/1+${font(size)}*${a}/${b}}`;
+
+/**
+ * The help text's variables of one size: its own (`field` — a Checkbox · Switch; `item` — a Radio) and, for a
+ * Checkbox (`groupItem`), the ones a Checkbox in a CheckboxGroup reads (`catalogToggleItemHelpRefs`). A
+ * design-system set whose toggle gap is another ratio writes these with it.
+ */
+export function toggleHelpVariables(
+  prefix: string,
+  size: ToggleSize,
+  help: "field" | "item",
+  options: { readonly gap?: GapRatio; readonly groupItem?: boolean } = {},
+): Record<string, string> {
+  const gap = options.gap ?? TEXT_TO_CONTROL;
+  return {
+    [`--${prefix}-help-top`]: helpTop(size, help, gap),
+    ...(help === "item"
+      ? { [`--${prefix}-help-start`]: helpStart(size, gap) }
+      : {}),
+    ...(options.groupItem
+      ? {
+          [`--${prefix}-help-item-top`]: helpTop(size, "item", gap),
+          [`--${prefix}-help-item-start`]: helpStart(size, gap),
+        }
+      : {}),
+  };
+}
 
 /**
  * A toggle's S2 field layout delegations: `prefix` (the rule's variable namespace), its button's and
@@ -65,6 +96,7 @@ export function toggleFieldLayout(
   prefix: string,
   indicator: string,
   help: "field" | "item",
+  options: { readonly groupItem?: boolean } = {},
 ): ToggleDelegation[] {
   const top = `--${prefix}-help-top`;
   const start = `--${prefix}-help-start`;
@@ -85,10 +117,9 @@ export function toggleFieldLayout(
     {
       childSelector: '> [slot="description"]',
       prefix: `${prefix}-help`,
-      variables: perSize((size) => ({
-        [top]: helpTop(size, help),
-        ...(item ? { [start]: helpStart(size) } : {}),
-      })),
+      variables: perSize((size) =>
+        toggleHelpVariables(prefix, size as ToggleSize, help, options),
+      ),
       bridges: {
         "margin-top": `var(${top})`,
         ...(item ? { "margin-left": `var(${start})` } : {}),
@@ -100,23 +131,50 @@ export function toggleFieldLayout(
 /**
  * ①② for a Checkbox in a CheckboxGroup (its help text's derived `_toggleItemHelp` = the item's size,
  * `presence.ts`): the length refs both consumers place it with — the Canvas `styleOf` (resolved), the DOM
- * inline style (the refs' device formulas). The part-rule compiler does not reach a grouped item's help
- * text through the group, so this is the one channel (as an ActionButton's badge place, `actionBadge.ts`).
+ * inline style (the refs' device formulas) — read from the active Checkbox rule's item variables. The
+ * part-rule compiler does not reach a grouped item's help text through the group, so this is the one channel
+ * (as an ActionButton's badge place, `actionBadge.ts`).
  */
 export function catalogToggleItemHelpRefs(
   derived: Readonly<Record<string, unknown>> | undefined,
+  checkboxRule: unknown,
 ): { marginTop: string; marginLeft: string } | undefined {
   const size = derived?._toggleItemHelp;
-  return isToggleSize(size)
-    ? { marginTop: helpTop(size, "item"), marginLeft: helpStart(size) }
-    : undefined;
+  if (!isToggleSize(size)) return undefined;
+  const delegation = (
+    checkboxRule as {
+      structure?: {
+        composition?: {
+          delegation?: ReadonlyArray<{
+            variables?: Record<string, Record<string, string>> | "auto";
+          }>;
+        };
+      };
+    }
+  )?.structure?.composition?.delegation;
+  for (const entry of delegation ?? []) {
+    if (typeof entry.variables !== "object") continue;
+    const variables = entry.variables[size];
+    const marginTop = variables?.["--cb-help-item-top"];
+    const marginLeft = variables?.["--cb-help-item-start"];
+    if (marginTop && marginLeft) return { marginTop, marginLeft };
+  }
+  // (a Checkbox rule without them — a set's copy made before they were stated — places it at S2's gap)
+  const fallback = toggleHelpVariables("cb", size, "field", {
+    groupItem: true,
+  });
+  return {
+    marginTop: fallback["--cb-help-item-top"]!,
+    marginLeft: fallback["--cb-help-item-start"]!,
+  };
 }
 
 /** The grouped Checkbox help text's margins in px (the Canvas — `catalogToggleItemHelpRefs`). */
 export function catalogToggleItemHelpLayout(
   derived: Readonly<Record<string, unknown>> | undefined,
+  checkboxRule: unknown,
 ): Record<string, string> {
-  const refs = catalogToggleItemHelpRefs(derived);
+  const refs = catalogToggleItemHelpRefs(derived, checkboxRule);
   if (!refs) return {};
   const px = (ref: string) => {
     const value = resolveToken(ref as TokenRef, "light");
