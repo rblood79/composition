@@ -10,6 +10,7 @@ import {
 import {
   BREADCRUMBS_LINK_STATE_STYLES,
   BREADCRUMBS_ROOT_SELECTORS,
+  BREADCRUMBS_SIZE_SELECTORS,
 } from "../rule/breadcrumbsDom";
 import { tagGroupDomStyles } from "../rule/tagGroupDom";
 import { TREE_PART_STATE_STYLES } from "../rule/treeDom";
@@ -3639,6 +3640,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         delegation: [],
         rootSelectors: BREADCRUMBS_ROOT_SELECTORS,
+        sizeSelectors: BREADCRUMBS_SIZE_SELECTORS,
         containerVariants: {
           size: {
             S: { styles: { "margin-inline-start": scaledLengthRef(4) } },

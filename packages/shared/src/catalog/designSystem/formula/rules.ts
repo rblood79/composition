@@ -352,6 +352,42 @@ const TREE = () =>
   });
 
 /**
+ * Breadcrumbs: the separator chevron is the crumb's icon, so both distances beside it are `py` — label ↔ chevron
+ * (the Breadcrumb rule's `gap`; the DOM's slot is the Breadcrumbs `sizeSelectors`) and chevron ↔ next label (the
+ * trail's `gap`), and the trail's start margin with it (S2 gives the two the same length). The row's height is the
+ * size block's `{size.height.<S>}`, the set's `H` already. The chevron stays S2's 10: it is a UI glyph drawn to
+ * its box's edges, not an icon with its own inset that `1lh` would size.
+ */
+const CRUMB_SIZES = ["S", "M", "L"] as const;
+const BREADCRUMB = () =>
+  derive("Breadcrumb", (rule) => {
+    for (const size of CRUMB_SIZES) {
+      const block = rule.sizes[size] as Rule;
+      block.gap = px(ladder[size].gap);
+      block.iconSize = px(10);
+    }
+  });
+const BREADCRUMBS = () =>
+  derive("Breadcrumbs", (rule) => {
+    const composition = (
+      rule.structure as {
+        composition: {
+          containerVariants: { size: Record<string, { styles: Rule }> };
+          sizeSelectors: Record<string, Record<string, Rule>>;
+        };
+      }
+    ).composition;
+    for (const size of CRUMB_SIZES) {
+      const step = ladder[size];
+      (rule.sizes[size] as Rule).gap = px(step.gap);
+      composition.containerVariants.size[size]!.styles["margin-inline-start"] =
+        scaledLengthRef(step.py);
+      composition.sizeSelectors[size]!["> .react-aria-Breadcrumb"]!.gap =
+        scaledLengthRef(step.gap);
+    }
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -436,6 +472,8 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   ListBoxItem: LIST_BOX_ITEM(),
   GridListItem: GRID_LIST_ITEM(),
   Tree: TREE(),
+  Breadcrumbs: BREADCRUMBS(),
+  Breadcrumb: BREADCRUMB(),
   MenuItem: MENU_ITEM("MenuItem"),
   CascaderItem: MENU_ITEM("CascaderItem"),
   Select: SELECT("Select", "select"),

@@ -143,6 +143,19 @@
 }
 
 
+  .react-aria-Breadcrumbs[data-size="S"] > .react-aria-Breadcrumb {
+    gap: calc(1em * (6 / 14 + (8 / 17 - 6 / 14) * var(--catalog-token-size-device-touch, 0)));
+  }
+
+  .react-aria-Breadcrumbs[data-size="M"] > .react-aria-Breadcrumb {
+    gap: calc(1em * (6 / 14 + (8 / 17 - 6 / 14) * var(--catalog-token-size-device-touch, 0)));
+  }
+
+  .react-aria-Breadcrumbs[data-size="L"] > .react-aria-Breadcrumb {
+    gap: calc(1em * (6 / 14 + (8 / 17 - 6 / 14) * var(--catalog-token-size-device-touch, 0)));
+  }
+
+
   .react-aria-Breadcrumbs {
     list-style: none;
     margin: 0;

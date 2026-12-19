@@ -13,6 +13,7 @@ import { FORMULA_DESIGN_SYSTEM } from "../formula";
 import { FORMULA_SIZES, controlLadder } from "../formula/ladder";
 import { FORMULA_RULES, sizeBorder } from "../formula/rules";
 import { TREE_ROW_KEY } from "../../rule/treeDom";
+import { manualBoxRule } from "../../document/manualBoxRules";
 
 afterEach(() => setActiveDesignSystem(SPECTRUM2_DESIGN_SYSTEM));
 const result = hydrateDesignSystem(FORMULA_DESIGN_SYSTEM);
@@ -52,6 +53,8 @@ const WITH_SELECT = [
   "ListBoxItem",
   "GridListItem",
   "Tree",
+  "Breadcrumbs",
+  "Breadcrumb",
   "MenuItem",
   "CascaderItem",
   "TextArea",
@@ -421,6 +424,32 @@ describe("formula set · A group rules", () => {
       { sizes: Record<string, { paddingXEdge?: string }> }
     >;
     expect(base.Button!.sizes.M!.paddingXEdge).toBe("padding");
+  });
+
+  it("Breadcrumbs: the chevron is the crumb's icon — label ↔ chevron, chevron ↔ next label and the start margin are py (Canvas · sheet); the chevron stays 10", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    const css =
+      designSystemGeneratedSheets(result.set).get("Breadcrumbs") ?? "";
+    setActiveDesignSystem(result.set);
+    const parts = manualBoxRule("Breadcrumbs")!.parts!;
+    for (const size of ["S", "M", "L"] as const) {
+      const py = ladder[size].py;
+      expect(table.Breadcrumbs!.sizes[size]!.gap).toBe(py);
+      // Canvas: the crumb row's gap (the Breadcrumb rule's) and its separator box
+      const of = (childType: string) =>
+        parts.find((p) => p.childType === childType && p.size === size)!;
+      expect(of("Breadcrumb").visual!.gap).toBe(py);
+      expect(table.Breadcrumb!.sizes[size]!.iconSize).toBe(10);
+      // DOM: the sheet's per-size crumb gap and start margin — the length ref's device formula
+      const block = css.slice(
+        css.indexOf(
+          `.react-aria-Breadcrumbs[data-size="${size}"] > .react-aria-Breadcrumb {`,
+        ),
+      );
+      expect(block.slice(0, block.indexOf("}"))).toMatch(
+        new RegExp(`gap: [^;]*\\* ${py} / 1\\)`),
+      );
+    }
   });
 
   it("Button: the generated size block takes the variant's border off the outer padding; the Canvas box side stays the outer distance for the box model to take the border off", () => {

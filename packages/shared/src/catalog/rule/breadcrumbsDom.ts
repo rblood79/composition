@@ -26,6 +26,22 @@ const CRUMB_LINKS = [
   "& .react-aria-Breadcrumb > .react-aria-Link",
 ] as const;
 
+/** S2 `chevronStyles` `marginStart: 'text-to-visual'` — 6/14 em (touch 8/17 em). */
+const CRUMB_GAP =
+  "calc(1em * (6 / 14 + (8 / 17 - 6 / 14) * var(--catalog-token-size-device-touch, 0)))";
+
+/**
+ * The crumb's content ↔ separator gap per Breadcrumbs size — the DOM's slot of the Breadcrumb rule's
+ * `sizes[*].gap` (that rule's sheet is not loaded), so a design-system set can write it. The default's three
+ * sizes are the one em length.
+ */
+export const BREADCRUMBS_SIZE_SELECTORS = Object.fromEntries(
+  ["S", "M", "L"].map((size) => [
+    size,
+    { "> .react-aria-Breadcrumb": { gap: CRUMB_GAP } },
+  ]),
+);
+
 export const BREADCRUMBS_ROOT_SELECTORS: Record<string, Entry> = {
   "&": {
     styles: { "list-style": "none", margin: "0", padding: "0" },
@@ -39,7 +55,7 @@ export const BREADCRUMBS_ROOT_SELECTORS: Record<string, Entry> = {
       display: "inline-flex",
       "align-items": "center",
       "flex-shrink": "0",
-      gap: "calc(1em * (6 / 14 + (8 / 17 - 6 / 14) * var(--catalog-token-size-device-touch, 0)))",
+      gap: CRUMB_GAP,
     },
   },
   // The separator Icon = S2 `<ChevronIcon size="M" />`'s place — 10 whatever the size (× `--s2-scale`, the
