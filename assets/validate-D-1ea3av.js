@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-fytG-5p7.js";
