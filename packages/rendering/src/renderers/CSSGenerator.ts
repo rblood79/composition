@@ -281,22 +281,27 @@ export function generateCSS<Props>(
     //   carry unresolved tokens).
     const rootRules = generateRootSelectorRules(spec);
     if (!_stateStylesCss?.length && rootRules.length === 0) return null;
-    return [
-      `/* ============================================================`,
-      ` * AUTO-GENERATED from catalog ${spec.name} — DO NOT EDIT MANUALLY`,
-      ` * Source: packages/shared/src/catalog/generated/componentRulesTable.ts`,
-      rootRules.length > 0
-        ? ` * State styles · root selectors only — the rest of its DOM visuals is a manual sheet (skipCSSGeneration)`
-        : ` * State styles only — the rest of its DOM visuals is a manual sheet (skipCSSGeneration)`,
-      ` * ============================================================ */`,
-      "",
-      "@layer components {",
-      "",
-      ...(_stateStylesCss ?? []),
-      ...(rootRules.length > 0 ? ["", ...rootRules] : []),
-      "",
-      "} /* @layer components */",
-    ].join("\n");
+    return (
+      [
+        `/* ============================================================`,
+        ` * AUTO-GENERATED from catalog ${spec.name} — DO NOT EDIT MANUALLY`,
+        ` * Source: packages/shared/src/catalog/generated/componentRulesTable.ts`,
+        rootRules.length > 0
+          ? ` * State styles · root selectors only — the rest of its DOM visuals is a manual sheet (skipCSSGeneration)`
+          : ` * State styles only — the rest of its DOM visuals is a manual sheet (skipCSSGeneration)`,
+        ` * ============================================================ */`,
+        "",
+        "@layer components {",
+        "",
+        ...(_stateStylesCss ?? []),
+        ...(rootRules.length > 0 ? ["", ...rootRules] : []),
+        "",
+        "} /* @layer components */",
+      ]
+        .join("\n")
+        // (a length ref — `scaledLengthRef(n)` — is its formula over the device variables, as in a generated sheet)
+        .replace(/\{length\.[^{}]+\}/g, (ref) => ruleLengthCss(ref) ?? ref)
+    );
   }
 
   const archetype = spec.archetype;

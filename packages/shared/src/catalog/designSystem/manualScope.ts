@@ -6,7 +6,7 @@
  * - `.react-aria-<Type>:where(:not([data-catalog-id]))` reaches only the RAC parts the renderer draws
  *   without a catalog node — never a node of the document, whose look is its rule's. The `:where` keeps
  *   the selector's specificity as it was.
- * - a container's own part (`CONTAINER_OWNED_PARTS`): the Tree's chevron, a
+ * - a container's own part (`CONTAINER_OWNED_PARTS`): a
  *   Tag's remove button and a calendar header's buttons are Buttons by type, but their placement is the
  *   container's. The container's sheet places them (`all: unset`, size, visibility, rotation), a set that
  *   restyles Button does not move them — and a rule swap of Button must not take that placement away,
@@ -38,31 +38,10 @@ export interface ContainerOwnedPart {
 
 export const CONTAINER_OWNED_PARTS: readonly ContainerOwnedPart[] = [
   {
-    sheet: "Tree.css",
-    owner: "Tree",
-    type: "Button",
-    // the item's chevron — size, level indent, visibility, the expanded turn
-    name: /\.react-aria-Button(?=\[slot="chevron"\])/g,
-  },
-  {
-    sheet: "Tree.css",
-    owner: "Tree",
-    type: "Button",
-    // the item's own action button (a slot-less Button at the row's end)
-    name: /\.react-aria-Button(?=:not\(\[slot\]\))/g,
-  },
-  {
     sheet: "Table.css",
     owner: "Table",
     type: "Checkbox",
     // a row's selection checkbox — the colours the table gives its checkbox (`--selected-color` …)
-    name: /\.react-aria-Checkbox(?![A-Za-z])/g,
-  },
-  {
-    sheet: "Tree.css",
-    owner: "Tree",
-    type: "Checkbox",
-    // the item's selection checkbox — the colours the tree gives it, no padding, no shrink
     name: /\.react-aria-Checkbox(?![A-Za-z])/g,
   },
   {

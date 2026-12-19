@@ -878,7 +878,7 @@ describe("ADR-295 G4 — 3c-3c ②a 크기 축 없는 S2 고정 치수 (모든 �
     expect(new Set(every("Toast", "height"))).toEqual(new Set([0]));
   });
 
-  it("TreeView 행 = S2 TreeView row height — manualBoxRules TreeItem · Tree.css 행 둘 다", () => {
+  it("TreeView 행 = S2 TreeView row height — manualBoxRules TreeItem · Tree rule 의 행 잎 (생성 Tree.css) 둘 다", () => {
     const s2 = s2Value(
       "TreeView.tsx",
       /display: 'flex',\s*height: (\d+),\s*width: 'full'/,
@@ -887,15 +887,16 @@ describe("ADR-295 G4 — 3c-3c ②a 크기 축 없는 S2 고정 치수 (모든 �
     expect(manualBoxRule("TreeItem")!.visual?.minHeight).toBe(
       `{length.size.unit*${s2}/1}`,
     );
+    // (the Tree rule's row leaf — ADR-345: the manual `Tree.css` row moved there; the generated sheet states the same ref)
     const sheet = readFileSync(
       resolve(
         __dirname,
-        "../../../../../../packages/shared/src/components/styles/Tree.css",
+        "../../../../../../packages/shared/src/components/styles/generated/Tree.css",
       ),
       "utf8",
     );
     const row =
-      /:where\(\.react-aria-Tree\[data-composition-tree\]\) \.react-aria-TreeItem \{[^}]*?min-height: (\d+)px/.exec(
+      /\.react-aria-TreeItem \{\s*min-height: calc\(var\(--catalog-token-size-unit\) \* (\d+) \/ 1\);/.exec(
         sheet,
       );
     expect(Number(row![1])).toBe(s2);
@@ -1993,7 +1994,7 @@ describe("ADR-295 후속 — S2 와 다르게 남은 고정 치수 (S2 1.8.1 소
     const sheet = readFileSync(
       resolve(
         __dirname,
-        "../../../../../../packages/shared/src/components/styles/Tree.css",
+        "../../../../../../packages/shared/src/components/styles/generated/Tree.css",
       ),
       "utf8",
     );

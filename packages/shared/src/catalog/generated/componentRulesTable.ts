@@ -8,6 +8,7 @@ import {
   LISTBOX_ROOT_SELECTORS,
 } from "../rule/listBoxDom";
 import { tagGroupDomStyles } from "../rule/tagGroupDom";
+import { TREE_PART_STATE_STYLES } from "../rule/treeDom";
 import { FILTER_BAR_RULE, FILTER_CHIP_RULE } from "../rule/filterBar";
 import {
   catalogFieldButtonFamilyKind,
@@ -17045,76 +17046,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     // ADR-297 Phase 3g — the tree's and its items' states (옛 수동 `Tree.css` — 생성 sheet 가 없는 rule 이라
     //   상태 블록만 담은 `generated/Tree.css`). 항목의 hover · pressed · selected · disabled · drop target 은 같은 바탕 ·
     //   글자에서 옛 순서 그대로 (forced-colors 의 선택 · focus 가 마지막).
-    partStateStyles: {
-      "&%": {
-        outline: {
-          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
-        },
-        // S2 `TreeView.tsx:194-195` `focusRing()` then `outlineOffset: -2` — inside, visible in an
-        //   overflow-hidden container.
-        outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
-      },
-      "& .react-aria-TreeItem%": {
-        background: {
-          // S2 `TreeView.tsx:304` `rowBackgroundColor` — `colorMix('gray-25', 'gray-900', 7)` hovered
-          //   and pressed (`gray-25` = `{color.base}` · `gray-900` = `--fg-emphasis`).
-          isHovered: "color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg))",
-          isPressed: "color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg))",
-          isSelected: "var(--accent-subtle)",
-          isDropTarget: "color-mix(in srgb, var(--accent) 8%, transparent)",
-          forcedColors: { isSelected: "Highlight" },
-        },
-        color: {
-          isSelected: "var(--fg-on-accent)",
-          // (2026-11-23: S2 `gray-400` = `{color.disabled-content}` — the TreeItem rule's, the Canvas's;
-          //  a `color-mix` of `--fg` drew the DOM chevron 38% `--fg`.)
-          isDisabled: "var(--fg-disabled)",
-          forcedColors: { isSelected: "HighlightText" },
-        },
-        cursor: { isDisabled: "not-allowed" },
-        pointerEvents: { isDisabled: "none" },
-        outline: {
-          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
-          isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
-        },
-        outlineOffset: {
-          isFocusVisible: {
-            default: "var(--focus-ring-inset-offset)",
-            isSelected: "-4px",
-          },
-        },
-        outlineColor: { forcedColors: { isFocusVisible: "Highlight" } },
-      },
-      "& .react-aria-TreeItem% .react-aria-Button": {
-        color: { isSelected: "var(--fg-on-accent)" },
-      },
-      // (2026-11-23: a disabled row's label — S2 `gray-400` reaches the row's text; the Text keeps
-      //  its own `--fg` otherwise. The Canvas: `catalogDisabledTreeItemLabelItem`.)
-      "& .react-aria-TreeItem% .react-aria-Text": {
-        color: { isDisabled: "var(--fg-disabled)" },
-      },
-      // (S2 `expandButton` `isDisabled: disabled` — the chevron glyph; its Icon keeps its own `--fg`
-      //  otherwise. The Canvas: the TreeItem rule's `isDisabled` paint, `catalogTreeChevronGlyphItem`.)
-      '& .react-aria-TreeItem% .react-aria-Button[slot="chevron"] .react-aria-Icon':
-        {
-          color: { isDisabled: "var(--fg-disabled)" },
-        },
-      '& .react-aria-TreeItem [slot="drag"]%': {
-        borderRadius: { isFocusVisible: "var(--radius-xs)" },
-        outline: {
-          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
-        },
-      },
-      // (선택이 이어진 항목끼리 모서리를 붙인다)
-      "& .react-aria-TreeItem%:has(+ [data-selected])": {
-        borderEndStartRadius: { isSelected: "0" },
-        borderEndEndRadius: { isSelected: "0" },
-      },
-      "& .react-aria-TreeItem[data-selected] + .react-aria-TreeItem%": {
-        borderStartStartRadius: { isSelected: "0" },
-        borderStartEndRadius: { isSelected: "0" },
-      },
-    },
+    // ADR-345: the sheet's declarations are `default` leaves of the same trees — `rule/treeDom.ts`.
+    partStateStyles: TREE_PART_STATE_STYLES,
     defaultVariant: "default",
     defaultSize: "M",
     // ADR-913 slice 4 (2026-06-19): ListBox/Menu/TagGroup 동형 collection cutover 멤버인데

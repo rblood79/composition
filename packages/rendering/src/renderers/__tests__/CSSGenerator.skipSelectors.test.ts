@@ -33,6 +33,20 @@ describe("skipCSSGeneration rules", () => {
     expect(css).not.toMatch(/display:\s*block/);
   });
 
+  it("resolve a length ref in a state leaf to its device formula", () => {
+    const css = generateCSS(
+      skipSpec(),
+      [],
+      [
+        ".react-aria-SkipTest.react-aria-SkipTest { min-height: {length.size.unit*40/1}; }",
+      ],
+    );
+    expect(css).toContain(
+      "min-height: calc(var(--catalog-token-size-unit) * 40 / 1);",
+    );
+    expect(css).not.toContain("{length.");
+  });
+
   it("without state blocks or selectors emit nothing", () => {
     expect(generateCSS(skipSpec())).toBeNull();
   });

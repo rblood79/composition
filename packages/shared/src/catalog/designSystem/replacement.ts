@@ -64,8 +64,6 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "Toast",
   "Toolbar",
   "Tooltip",
-  "Tree",
-  "TreeItem",
 ];
 
 export type ReplacementRefusal = "code-shaped" | "manual-sheet" | "canvas-box";

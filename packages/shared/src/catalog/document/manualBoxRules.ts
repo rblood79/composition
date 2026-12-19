@@ -28,6 +28,7 @@ import type { CompiledPartRule } from "./rulePartRules";
 import type { Scalar } from "./types";
 
 import { catalogActionBadgeCornerParts } from "../rule/actionBadge";
+import { TREE_ROW_KEY } from "../rule/treeDom";
 
 export interface ManualBoxRule {
   /**
@@ -295,6 +296,30 @@ const GRID_LIST_TRACKS = "repeat(2, minmax(0, 1fr))";
  * S2 sizing 숫자라 터치 × 1.25 (ADR-295 후속 — `scaledLengthRef`, 정의가 토큰 사용으로 바꾼다).
  */
 const TREE_ROW_HEIGHT = scaledLengthRef(40);
+/**
+ * The Tree row's box as the active Tree rule states it — `default` leaves of its `partStateStyles` row key (the
+ * manual `Tree.css` before ADR-345): gap · padding (the spacing steps, or a set's px) and the minimum height (S2's
+ * sizing 40 as a length ref, or a set's px). The Canvas reads them here, so a set that writes them moves both.
+ */
+const treeRowLeaf = (property: string): string | undefined => {
+  const tree = (
+    activeComponentRulesTable().Tree?.partStateStyles?.[TREE_ROW_KEY] as
+      Record<string, { default?: unknown }> | undefined
+  )?.[property];
+  return typeof tree?.default === "string" ? tree.default : undefined;
+};
+const treeRowBox = () => {
+  const [y, x = y] = (treeRowLeaf("padding") ?? "").trim().split(/\s+/);
+  const height = treeRowLeaf("minHeight");
+  return {
+    gap: cssLength(treeRowLeaf("gap")) ?? space("2xs"),
+    paddingY: cssLength(y) ?? space("xs"),
+    paddingX: cssLength(x) ?? space("sm"),
+    minHeight: height?.startsWith("{")
+      ? height
+      : (cssLength(height) ?? TREE_ROW_HEIGHT),
+  };
+};
 /** A TreeItem's row words' line at the item's size (the Text one step below — S2 `controlFont()`). */
 const TREE_ROW_TEXT_LINE = {
   S: "{typography.text-xs--line-height}",
@@ -958,73 +983,77 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // chevron button is an owner-composed part (`catalogComposedParts`).
   // (Its list's width — user 2026-10-25 「treeItem(origin) 에 width:100%」: an item drawn alone, the
   // Library page's ◆, hugged its label.)
-  TreeItem: (): ManualBoxRule => ({
-    layout: { display: "flex", flexDirection: "row", alignItems: "center" },
-    visual: {
-      width: "100%",
-      gap: space("2xs"),
-      minHeight: TREE_ROW_HEIGHT,
-      paddingY: space("xs"),
-      paddingX: space("sm"),
-    },
-    parts: [
-      // ADR-256 Phase 5h: the row content (RAC `TreeItemContent` — no element: its children sit in
-      // the row's `display: contents` cell, so they are the row's flex items). The Canvas lays it
-      // out as the row itself — the `Tree.css` row box above, while the item is a column holding
-      // the row and then its child items (`catalogTreeItemLayout` — RAC draws them as the next
-      // rows, ADR-256 후속 14). The chevron's `height: 100%` reads an indefinite row height: its own.
-      // (No minimum of its own — user 2026-10-25 「treeItemcontent 에 minWidth 0 → auto, minHeight
-      // auto」: the row's height is its item's.) The DOM row centres its line in that height
-      // (`align-items: center`), so the row content's paddingY is what centres the item's line in
-      // `TREE_ROW_HEIGHT` — at least the sheet's 4. ADR-295 Phase 3: with the S2 line-height formula
-      // the old fixed 4 left the Canvas row 28. 2026-11-24: the line is the row's words at the item's
-      // size (`CATALOG_SIZE_STEP.TreeItem` — S2 `controlFont()`: S 12 · M 14 · L 16), one row per size.
-      ...Object.entries(TREE_ROW_TEXT_LINE).map(
-        ([size, line]): CompiledPartRule => ({
-          childType: "TreeItemContent",
-          size,
-          layout: {
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-          },
-          visual: {
-            gap: space("2xs"),
-            paddingY: Math.max(
-              space("xs"),
-              ((px(TREE_ROW_HEIGHT) ?? 40) - (px(line) ?? 24)) / 2,
-            ),
-            paddingX: space("sm"),
-          },
-        }),
-      ),
-      {
-        childType: "Checkbox",
-        via: "TreeItemContent",
-        childProps: { slot: "selection" },
-        layout: {},
-        visual: { paddingY: 0, paddingX: 0, minHeight: 0 },
+  TreeItem: (): ManualBoxRule => {
+    const row = treeRowBox();
+    return {
+      followsRule: true,
+      layout: { display: "flex", flexDirection: "row", alignItems: "center" },
+      visual: {
+        width: "100%",
+        gap: row.gap,
+        minHeight: row.minHeight,
+        paddingY: row.paddingY,
+        paddingX: row.paddingX,
       },
-      // Its chevron button: the sheet's `.react-aria-Button[slot=chevron]` (`all: unset` — a bare
-      // box around the svg). Its width and level indent are `catalogTreeChevronLayout` on the
-      // Canvas and the sheet's in the DOM.
-      {
-        childType: "Button",
-        via: "TreeItemContent",
-        childProps: { slot: "chevron" },
-        layout: {},
-        visual: {
-          minWidth: 0,
-          minHeight: 0,
-          paddingRight: 0,
-          paddingY: 0,
-          borderWidth: 0,
-          radius: 0,
-          fill: "transparent",
+      parts: [
+        // ADR-256 Phase 5h: the row content (RAC `TreeItemContent` — no element: its children sit in
+        // the row's `display: contents` cell, so they are the row's flex items). The Canvas lays it
+        // out as the row itself — the `Tree.css` row box above, while the item is a column holding
+        // the row and then its child items (`catalogTreeItemLayout` — RAC draws them as the next
+        // rows, ADR-256 후속 14). The chevron's `height: 100%` reads an indefinite row height: its own.
+        // (No minimum of its own — user 2026-10-25 「treeItemcontent 에 minWidth 0 → auto, minHeight
+        // auto」: the row's height is its item's.) The DOM row centres its line in that height
+        // (`align-items: center`), so the row content's paddingY is what centres the item's line in
+        // `TREE_ROW_HEIGHT` — at least the sheet's 4. ADR-295 Phase 3: with the S2 line-height formula
+        // the old fixed 4 left the Canvas row 28. 2026-11-24: the line is the row's words at the item's
+        // size (`CATALOG_SIZE_STEP.TreeItem` — S2 `controlFont()`: S 12 · M 14 · L 16), one row per size.
+        ...Object.entries(TREE_ROW_TEXT_LINE).map(
+          ([size, line]): CompiledPartRule => ({
+            childType: "TreeItemContent",
+            size,
+            layout: {
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+            },
+            visual: {
+              gap: row.gap,
+              paddingY: Math.max(
+                row.paddingY,
+                ((px(row.minHeight) ?? 40) - (px(line) ?? 24)) / 2,
+              ),
+              paddingX: row.paddingX,
+            },
+          }),
+        ),
+        {
+          childType: "Checkbox",
+          via: "TreeItemContent",
+          childProps: { slot: "selection" },
+          layout: {},
+          visual: { paddingY: 0, paddingX: 0, minHeight: 0 },
         },
-      },
-    ],
-  }),
+        // Its chevron button: the sheet's `.react-aria-Button[slot=chevron]` (`all: unset` — a bare
+        // box around the svg). Its width and level indent are `catalogTreeChevronLayout` on the
+        // Canvas and the sheet's in the DOM.
+        {
+          childType: "Button",
+          via: "TreeItemContent",
+          childProps: { slot: "chevron" },
+          layout: {},
+          visual: {
+            minWidth: 0,
+            minHeight: 0,
+            paddingRight: 0,
+            paddingY: 0,
+            borderWidth: 0,
+            radius: 0,
+            fill: "transparent",
+          },
+        },
+      ],
+    };
+  },
   // The Switch's text (a Label node in its RAC SwitchButton — ADR-256 Phase 3) takes the Switch rule's
   // size font (2e-2 — the sheet's `font-size` · `line-height` moved into the rule's `sizes`).
   Switch: () => ({

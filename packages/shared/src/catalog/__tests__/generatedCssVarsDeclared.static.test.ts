@@ -44,6 +44,8 @@ const RUNTIME_PREFIXES = [
   "--indicator-",
   "--inset-",
   "--table-",
+  // RAC 의 TreeItem 이 행 요소에 inline 으로 싣는 깊이 (`style="--tree-item-level: 1"`) — Tree rule 의 chevron 폭 · 들여쓰기 · 드롭 표시가 읽는다
+  "--tree-item-level",
 ];
 
 /**

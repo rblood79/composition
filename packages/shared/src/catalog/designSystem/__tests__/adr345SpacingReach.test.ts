@@ -46,9 +46,9 @@ describe("ADR-345 manual box spacing follows the installed {spacing.*}", () => {
     });
   });
 
-  it("TreeItem gap · padding — Tree.css `var(--spacing-2xs)` · `var(--spacing-xs) var(--spacing-sm)`", () => {
-    expect(sheet("Tree.css")).toMatch(/gap:\s*var\(--spacing-2xs\)/);
-    expect(sheet("Tree.css")).toMatch(
+  it("TreeItem gap · padding — the Tree rule's row leaves `var(--spacing-2xs)` · `var(--spacing-xs) var(--spacing-sm)` (generated Tree.css)", () => {
+    expect(sheet("generated/Tree.css")).toMatch(/gap:\s*var\(--spacing-2xs\)/);
+    expect(sheet("generated/Tree.css")).toMatch(
       /padding:\s*var\(--spacing-xs\)\s+var\(--spacing-sm\)/,
     );
     installSpacing({ "2xs": 3, xs: 6, sm: 9 });
