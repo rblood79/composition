@@ -6525,6 +6525,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         overflow: "auto",
         outline: "none",
       },
+      // (the Sheet has no S2 counterpart — its footer ButtonGroup stands at the end as a Dialog's does)
+      composition: {
+        delegation: [],
+        staticSelectors: {
+          "> .react-aria-ButtonGroup": { "margin-left": "auto" },
+        },
+      },
     },
   },
   SheetTrigger: {
@@ -6655,9 +6662,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [],
         // S2 Dialog footer row (`Dialog.tsx` — `paddingTop: 32` over the ButtonGroup): content → buttons
         //   32 = the Dialog's gap 16 + this 16. Its own ButtonGroup only (`>` — a FullscreenDialog's sits in
-        //   its header row; a dismissible Dialog hides it).
+        //   its header row; a dismissible Dialog hides it). It stands at the end by its own margin
+        //   (S2 `buttonGroup` — `marginStart: auto`), not by aligning its buttons.
         staticSelectors: {
-          "> .react-aria-ButtonGroup": { "margin-top": "var(--spacing-lg)" },
+          "> .react-aria-ButtonGroup": {
+            "margin-top": "var(--spacing-lg)",
+            "margin-left": "auto",
+          },
         },
         // S2 CustomDialog `padding: none` (S2 체크리스트 §9.3, 2026-11-23) — `dialogStyle` padding 0.
         containerVariantsOverride: true,

@@ -154,11 +154,26 @@ export function catalogButtonGroupGap(size: string): number {
   const gap = activeComponentRulesTable().ButtonGroup.sizes?.[size]?.gap;
   return typeof gap === "number" ? gap : 0;
 }
-const BUTTON_GROUP_JUSTIFY: Readonly<Record<string, string>> = {
+const BUTTON_GROUP_ALIGN: Readonly<Record<string, string>> = {
   start: "flex-start",
   center: "center",
   end: "flex-end",
 };
+
+/**
+ * How a ButtonGroup places its buttons (S2 1.8.2 `ButtonGroup.tsx` `buttongroup`): `align` is read by a vertical
+ * group only, on both axes; a row is `center` across and starts at its start. (Where the group itself stands is its
+ * parent's — a Dialog gives it `margin-inline-start: auto`.) The Canvas and the DOM renderer both read this.
+ */
+export function catalogButtonGroupAlignment(
+  orientation: string,
+  align: string,
+): { alignItems: string; justifyContent: string } {
+  if (orientation !== "vertical")
+    return { alignItems: "center", justifyContent: "flex-start" };
+  const place = BUTTON_GROUP_ALIGN[align] ?? "flex-start";
+  return { alignItems: place, justifyContent: place };
+}
 
 /** A `{typography.text-*}` font size in px. */
 /** A rule size value (token ref or number) in px. */
@@ -367,7 +382,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     layout: {
       display: "flex",
       flexDirection: "row",
-      justifyContent: "flex-end",
+      ...catalogButtonGroupAlignment("horizontal", "start"),
     },
     conditional: [
       ...Object.keys(activeComponentRulesTable().ButtonGroup.sizes ?? {}).map(
@@ -376,14 +391,18 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
           visual: { gap: catalogButtonGroupGap(size) },
         }),
       ),
-      ...Object.entries(BUTTON_GROUP_JUSTIFY).map(([align, justify]) => ({
-        when: { align },
-        layout: { justifyContent: justify },
-      })),
       {
         when: { orientation: "vertical" },
-        layout: { flexDirection: "column" },
+        layout: {
+          flexDirection: "column",
+          ...catalogButtonGroupAlignment("vertical", "start"),
+        },
       },
+      // (after the vertical box — a later match wins)
+      ...Object.keys(BUTTON_GROUP_ALIGN).map((align) => ({
+        when: { orientation: "vertical", align },
+        layout: catalogButtonGroupAlignment("vertical", align),
+      })),
     ],
   }),
   // 2026-10-25 (사용자 「GridList 를 S2 ListView 처럼 목록 행으로」 — the 10-13 reference image

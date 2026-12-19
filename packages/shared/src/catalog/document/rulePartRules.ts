@@ -605,17 +605,15 @@ function compileDeclarations(
       if (/^-?\d+$/.test(value)) layout.order = value;
     } else if (key === "margin-inline-start" || key === "margin-inline-end") {
       // Left-to-right documents (the Builder and Preview direction).
+      const side = key === "margin-inline-start" ? "marginLeft" : "marginRight";
       const px = lengthPx(value);
-      if (px !== undefined)
-        layoutLength(
-          key === "margin-inline-start" ? "marginLeft" : "marginRight",
-          value,
-          px,
-        );
+      if (value === "auto") layout[side] = value;
+      else if (px !== undefined) layoutLength(side, value, px);
     } else if (/^margin-(top|right|bottom|left)$/.test(key)) {
+      const side = `margin${key[7].toUpperCase()}${key.slice(8)}`;
       const px = lengthPx(value);
-      if (px !== undefined)
-        layoutLength(`margin${key[7].toUpperCase()}${key.slice(8)}`, value, px);
+      if (value === "auto") layout[side] = value;
+      else if (px !== undefined) layoutLength(side, value, px);
     } else if (key === "position") {
       // (`sticky`: in flow — the engine gives its constraints, ADR-267.)
       if (value === "relative" || value === "static" || value === "sticky")

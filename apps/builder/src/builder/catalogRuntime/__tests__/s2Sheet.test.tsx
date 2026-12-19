@@ -119,7 +119,8 @@ describe("S2 Sheet — Modal M width, Dialog inset 32, close in an end ButtonGro
     expect(sheet.y + sheet.height - (button.y + button.height)).toBe(32);
     const body = box(
       [...root.canvasInputs.values()].find(
-        (r) => root.typeOf(r) === "frame" && r.parentId === of("SheetContent").id,
+        (r) =>
+          root.typeOf(r) === "frame" && r.parentId === of("SheetContent").id,
       )!.id,
     );
     const group = box(close.parentId!);
@@ -157,7 +158,7 @@ describe("S2 Sheet — Modal M width, Dialog inset 32, close in an end ButtonGro
     )!;
     // (S2 ButtonGroup — a `role="group"` div, `delegatedDom` `buttongroup`.)
     expect(close.parentElement!.getAttribute("role")).toBe("group");
-    expect(close.parentElement!.style.justifyContent).toBe("flex-end");
+    expect(close.parentElement!.style.marginLeft).toBe("auto");
     expect(close.closest(".react-aria-SheetContent")).not.toBeNull();
     await act(async () => reactRoot.unmount());
     host.remove();

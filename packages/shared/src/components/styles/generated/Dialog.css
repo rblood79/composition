@@ -99,6 +99,7 @@
 
   .react-aria-Dialog > .react-aria-ButtonGroup {
     margin-top: var(--spacing-lg);
+    margin-left: auto;
   }
 
 

@@ -160,7 +160,10 @@ import {
   CatalogLinkedActionBar,
 } from "./actionBarHost.components";
 import { mergeProps } from "react-aria/mergeProps";
-import { catalogButtonGroupGap } from "../document/manualBoxRules";
+import {
+  catalogButtonGroupAlignment,
+  catalogButtonGroupGap,
+} from "../document/manualBoxRules";
 
 import {
   DEFAULT_SLOT,
@@ -4319,11 +4322,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         size: props.size,
         isDisabled: props.isDisabled === true,
       };
-      const justify: Record<string, string> = {
-        start: "flex-start",
-        center: "center",
-        end: "flex-end",
-      };
+      const orientation = str(props.orientation || "horizontal");
       // S2 ButtonGroup gap — the rule's, as the Canvas reads it (`manualBoxRules.ts`); an authored gap is in
       //   `input.style` below and wins.
       const gap = catalogButtonGroupGap(str(props.size || "M"));
@@ -4334,10 +4333,13 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
           role: "group",
           style: {
             display: "flex",
-            flexDirection: props.orientation === "vertical" ? "column" : "row",
+            flexDirection: orientation === "vertical" ? "column" : "row",
             rowGap: gap,
             columnGap: gap,
-            justifyContent: justify[str(props.align || "end")] ?? "flex-end",
+            ...catalogButtonGroupAlignment(
+              orientation,
+              str(props.align || "start"),
+            ),
             // This group has no generated class; consume the typed catalog root height.
             height:
               typeof input.node.visual.height === "string" ||

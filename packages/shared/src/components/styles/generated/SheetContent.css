@@ -28,11 +28,19 @@
 }
 
 
+/* ── Tier 2: Composite Delegation ── */
+
+
 @media (forced-colors: active) {
   .react-aria-SheetContent {
     forced-color-adjust: auto;
   }
 }
+
+
+  .react-aria-SheetContent > .react-aria-ButtonGroup {
+    margin-left: auto;
+  }
 
 
 } /* @layer components */
