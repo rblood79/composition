@@ -1,1 +1,0 @@
-export{i as initSpatialIndex}from"./spatialIndex-Cmk4552h.js";
