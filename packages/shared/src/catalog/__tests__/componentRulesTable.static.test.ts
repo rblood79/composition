@@ -301,8 +301,8 @@ export const INTENTIONAL_LITERAL: readonly IntentionalLiteral[] = [
   sizes(
     "Header",
     "paddingX",
-    { S: 9, L: 15 },
-    "S2 Menu sectionHeader 좌우 `edgeToText` 9 · 12 · 15 (rem — 터치에서 그대로, M 12 는 spacing 단)",
+    { S: 9, L: 15, XL: 18 },
+    "S2 Menu sectionHeader 좌우 `edgeToText` 9 · 12 · 15 · 18 (rem — 터치에서 그대로, M 12 는 spacing 단)",
   ),
   sizes(
     "Cell",

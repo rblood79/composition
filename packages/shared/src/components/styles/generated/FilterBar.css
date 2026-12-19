@@ -65,4 +65,17 @@
 }
 
 
+  .react-aria-FilterBar[data-size="S"] > div {
+    gap: var(--spacing-sm);
+  }
+
+  .react-aria-FilterBar[data-size="M"] > div {
+    gap: var(--spacing-sm);
+  }
+
+  .react-aria-FilterBar[data-size="L"] > div {
+    gap: var(--spacing-sm);
+  }
+
+
 } /* @layer components */

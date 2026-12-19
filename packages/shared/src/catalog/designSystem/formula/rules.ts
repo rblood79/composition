@@ -234,7 +234,7 @@ const BUTTON_GROUP = (
  */
 const HEADER = () =>
   derive("Header", (rule) => {
-    for (const size of ["S", "M", "L"] as const)
+    for (const size of ["S", "M", "L", "XL"] as const)
       (rule.sizes[size] as Rule).paddingX = px(ladder[size].px);
   });
 
@@ -250,8 +250,18 @@ const FILTER_SIZES = [
 ] as const;
 const FILTER_BAR = () =>
   derive("FilterBar", (rule) => {
-    for (const [size] of FILTER_SIZES)
+    const sizeSelectors = (
+      rule.structure as {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      }
+    ).composition.sizeSelectors;
+    for (const [size] of FILTER_SIZES) {
       (rule.sizes[size] as Rule).gap = px(ladder[size].gap);
+      // the chips inside their frame stand as far apart as the bar's other items
+      sizeSelectors[size]!["> div"]!.gap = `${ladder[size].gap}px`;
+    }
   });
 const FILTER_CHIP = () =>
   derive("FilterChip", (rule) => {

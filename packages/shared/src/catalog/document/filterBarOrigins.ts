@@ -230,12 +230,11 @@ export const FILTER_BAR_TEMPLATES: readonly LibraryTemplateNode[] = [
     children: ["lib:template:component-filterbar__chip"],
     props: {},
     visual: {},
+    // (its gap is the FilterBar rule's — `> div`)
     layout: {
       display: "flex",
       flexWrap: "wrap",
       alignItems: "center",
-      rowGap: "8px",
-      columnGap: "8px",
     },
   },
   // (The sample chip a bar shows before it filters a list — its words in the site's language: the

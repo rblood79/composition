@@ -7963,6 +7963,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         paddingY: 11,
         fontWeight: 700,
       },
+      XL: {
+        minHeight: "{size.height.XL}",
+        fontSize: "{typography.text-sm}",
+        lineHeight: "{typography.text-sm--line-height}",
+        borderWidth: "{border.width.none}",
+        borderRadius: "{radius.none}",
+        height: 0,
+        paddingX: 18,
+        paddingY: 15,
+        fontWeight: 700,
+      },
     },
     structure: {
       archetype: "simple",

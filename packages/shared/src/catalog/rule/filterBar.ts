@@ -5,7 +5,8 @@ import type { ComponentRule } from "../../types/catalog-style.types";
  * (breakdown §9 Phase 0 「D2 확인」), so the look borrows the nearest S2 parts as they are:
  *
  * - FilterBar: a wrapping row (the gap of S2 `ActionButtonGroup`'s horizontal row — 4 at S, 8
- *   above). The chips' frame and the three ActionButtons are its items.
+ *   above). The chips' frame and the three ActionButtons are its items; inside the frame the chips
+ *   stand 8 apart at every size (`> div` — the frame's gap is the bar rule's, not its template's).
  * - FilterChip: the S2 `Tag` chip box — its fill · border · text colors, radius and border per
  *   size (`Tag` rule), its height the bar's control height around the buttons (`CHIP_PADDING_Y`)
  *   and the inline padding 2 (the quiet buttons bring their own `edge-to-text`).
@@ -49,7 +50,15 @@ export const FILTER_BAR_RULE: ComponentRule = {
     archetype: "container",
     element: "div",
     containerStyles: barBox,
-    composition: { delegation: [] },
+    composition: {
+      delegation: [],
+      sizeSelectors: Object.fromEntries(
+        FILTER_SIZES.map((size) => [
+          size,
+          { "> div": { gap: "var(--spacing-sm)" } },
+        ]),
+      ),
+    },
   },
 };
 

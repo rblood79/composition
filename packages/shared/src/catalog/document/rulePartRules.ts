@@ -126,6 +126,8 @@ const SUBPART_TOKENS: Readonly<
   TextField: { Input: [".react-aria-Input"], Group: [".react-aria-Group"] },
   TextArea: { Input: [".react-aria-TextArea", ".react-aria-Input"] },
   ColorField: { Input: [".react-aria-Input"] },
+  // The chips' frame — the FilterBar's only `div` child (`> div`, the leading `>` dropped).
+  FilterBar: { frame: ["div"] },
   // Whole selectors (matched as written): the header Heading, its trigger Button and the panel's
   // content box (ADR-256 Phase 8c — the reference `Heading > Button[slot=trigger]` +
   // `DisclosurePanel > div`).
