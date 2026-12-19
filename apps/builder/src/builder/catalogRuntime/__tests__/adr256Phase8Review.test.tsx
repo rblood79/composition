@@ -195,7 +195,12 @@ const expanded = (host: HTMLElement) =>
   );
 
 describe("ADR-256 Phase 8 판독 H1 — a Disclosure below another element in a group follows the group", () => {
-  const section = (all: (name: string) => Array<{ sourceId?: string; props: Record<string, unknown> }>, title: string) =>
+  const section = (
+    all: (
+      name: string,
+    ) => Array<{ sourceId?: string; props: Record<string, unknown> }>,
+    title: string,
+  ) =>
     all("Disclosure").find((record) => record.props.title === title)!.sourceId!;
 
   it("Canvas and DOM agree: the framed Disclosure is expanded, and the Preview trigger collapses it", async () => {
@@ -216,8 +221,7 @@ describe("ADR-256 Phase 8 판독 H1 — a Disclosure below another element in a 
   });
 
   it("allowsMultipleExpanded false counts the framed Disclosure (Canvas and DOM)", async () => {
-    const { all, frame, edit, placed, mount, panels } =
-      await open("accordion");
+    const { all, frame, edit, placed, mount, panels } = await open("accordion");
     frame(section(all, "Section 1"));
     edit(placed().sourceId!, { allowsMultipleExpanded: false });
     expect(panels()).toEqual({ "Section 1": true, "Section 2": false });
@@ -226,8 +230,7 @@ describe("ADR-256 Phase 8 판독 H1 — a Disclosure below another element in a 
   });
 
   it("the framed second section is the group's too: single expansion collapses it (Canvas and DOM)", async () => {
-    const { all, frame, edit, placed, mount, panels } =
-      await open("accordion");
+    const { all, frame, edit, placed, mount, panels } = await open("accordion");
     frame(section(all, "Section 2"));
     edit(placed().sourceId!, { allowsMultipleExpanded: false });
     expect(panels()).toEqual({ "Section 1": true, "Section 2": false });
@@ -280,15 +283,15 @@ describe("ADR-256 Phase 8 판독 M3 — only the chevron turns (Canvas and DOM)"
 });
 
 describe("ADR-256 Phase 8 판독 후속 — Round 18 범위 밖 · Round 19 LOW", () => {
-  it("Tree: only the chevron-right glyph turns (Tree.css) — a replaced Icon keeps its glyph name on the DOM", async () => {
+  it("Tree: only the chevron-right glyph turns (the Tree rule's generated sheet) — a replaced Icon keeps its glyph name on the DOM", async () => {
     const css = readFileSync(
       resolve(
         dirname(fileURLToPath(import.meta.url)),
-        "../../../../../../packages/shared/src/components/styles/Tree.css",
+        "../../../../../../packages/shared/src/components/styles/generated/Tree.css",
       ),
       "utf8",
     );
-    const turn = /&\[data-expanded\]([^{}]+)\{\s*rotate:\s*90deg;/.exec(css);
+    const turn = /\[data-expanded\]([^{}]+)\{\s*rotate:\s*90deg;/.exec(css);
     expect(turn?.[1]).toContain('.react-aria-Icon[data-icon="chevron-right"]');
     const { workspace, all, mount } = await open("tree");
     const chevron = all("Icon").find(
@@ -346,7 +349,9 @@ describe("ADR-256 Phase 8 판독 후속 — Round 18 범위 밖 · Round 19 LOW"
       );
     });
     expect(expanded(host)).toEqual([true, true, true]);
-    await press(host.querySelectorAll<HTMLElement>('button[slot="trigger"]')[2]!);
+    await press(
+      host.querySelectorAll<HTMLElement>('button[slot="trigger"]')[2]!,
+    );
     expect(expanded(host)).toEqual([true, true, false]);
   });
 });

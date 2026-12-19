@@ -52,19 +52,23 @@ describe("Tree public style scope", () => {
     expect(html).not.toContain("data-composition-tree");
   });
 
-  it("Tree.css의 모든 Tree/TreeItem selector가 public marker 아래에 격리된다", async () => {
+  it("Tree rule 의 생성 시트 (generated/Tree.css) 의 모든 Tree/TreeItem selector가 Tree 루트 아래에 있다", async () => {
+    // (ADR-345 2026-12-19: 수동 Tree.css 는 Tree rule 의 `partStateStyles` 로 옮겨 지워졌다 — public marker 의 격리는
+    //  Builder 가 사용자 컴포넌트 시트를 싣지 않는 것 (ADR-305) 이 맡는다.)
     const css = await readFile(
-      new URL("../styles/Tree.css", import.meta.url),
+      new URL("../styles/generated/Tree.css", import.meta.url),
       "utf-8",
     );
     const selectors = selectorPreludesContaining(css, ".react-aria-Tree");
 
     expect(selectors.length).toBeGreaterThan(0);
     for (const selector of selectors) {
-      expect(selector, selector).toContain("data-composition-tree");
+      expect(selector, selector).toMatch(
+        /^\.react-aria-Tree\.react-aria-Tree\b/,
+      );
     }
     expect(css).toContain(
-      ":where(.react-aria-Tree[data-composition-tree]) .react-aria-TreeItem",
+      ".react-aria-Tree.react-aria-Tree .react-aria-TreeItem",
     );
   });
 });

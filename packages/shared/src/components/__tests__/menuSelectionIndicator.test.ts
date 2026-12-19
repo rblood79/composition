@@ -10,10 +10,10 @@ import { describe, expect, it } from "vitest";
  * 반복된 결함 축 그대로 — 정의는 있는데 그리는 곳이 없음.
  *
  * 확인하는 계약 3가지:
- *  1. 수동 Menu.css 가 존재하고, 표시가 `[data-selection-mode]` 로 **데이터 게이팅**된다
- *     (컴포넌트 이름 분기 금지 — ADR-142 §3).
+ *  1. 표시가 `[data-selection-mode]` 로 **데이터 게이팅**된다 (컴포넌트 이름 분기 금지 — ADR-142 §3).
+ *     (ADR-345 2026-12-19: 수동 Menu.css 는 MenuItem rule 의 `partStateStyles` 로 옮겨 지워졌다 — 열도 생성 시트.)
  *  2. 선택 여부와 무관하게 열을 잡는 규칙이 따로 있다 (선택 시 라벨이 밀리지 않도록).
- *  3. 그 파일이 실제로 로드된다 — styles/index.css 와 Menu.tsx 양쪽 import.
+ *  3. 그 시트가 실제로 로드된다 — styles/index.css 의 `generated/MenuItem.css` import.
  *     (2026-08-22 GridListItem.css 가 생성만 되고 어디서도 import 안 돼 통째로 죽어 있던
  *      선례가 있어, "파일을 썼다" 와 "적용된다" 를 따로 고정한다.)
  *
@@ -24,10 +24,12 @@ import { describe, expect, it } from "vitest";
 const read = (rel: string) =>
   readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
-const menuCss = read("../styles/Menu.css").replace(/\s+/g, " ");
-// ADR-297 Phase 3g — a catalog item's glyph is the MenuItem rule's tree (generated); Menu.css keeps the
-// column and the Builder menus' glyph.
-const menuItemCss = read("../styles/generated/MenuItem.css").replace(/\s+/g, " ");
+// ADR-297 Phase 3g · ADR-345 — a catalog item's glyph and its column are the MenuItem rule's `partStateStyles` (generated).
+const menuItemCss = read("../styles/generated/MenuItem.css").replace(
+  /\s+/g,
+  " ",
+);
+const menuCss = menuItemCss;
 const indexCss = read("../styles/index.css");
 const menuTsx = read("../Menu.components.tsx");
 
@@ -48,24 +50,32 @@ describe("Menu 선택 표시 — 데이터 게이팅 + 실제 로드", () => {
   it("선택 전에도 열을 잡아 라벨이 밀리지 않는다", () => {
     // [data-selected] 없이 두 모드만으로 걸리는 빈 content 규칙이 별도로 존재해야 한다.
     expect(menuCss).toMatch(
-      /\[data-selection-mode="single"\]::before, \.react-aria-MenuItem\[data-selection-mode="multiple"\]::before \{ content: ""/,
+      /\[data-selection-mode="single"\]::before \{ content: ""/,
+    );
+    expect(menuCss).toMatch(
+      /\[data-selection-mode="multiple"\]::before \{ content: ""/,
     );
   });
 
   it("독립 수치를 만들지 않는다 — 폭은 1em, 색은 accent 토큰", () => {
     expect(menuCss).toMatch(/width: 1em/);
+    // (the column's blocks — the row's own padding is the size block's)
+    const column = [
+      ...menuCss.matchAll(
+        /\[data-selection-mode="(?:single|multiple)"\]::before \{ content: ""[^}]*\}/g,
+      ),
+    ]
+      .map((match) => match[0])
+      .join(" ");
     // 바탕 위 글리프 — accent-content (ADR-290), Builder chrome 은 그 변수가 없어 accent
     expect(menuCss).toMatch(/color: var\(--accent-content, var\(--accent\)\)/);
     // px 상수를 새로 도입하면 catalog sizes 와 갈라진다.
-    expect(menuCss).not.toMatch(/\d+px/);
+    expect(column).not.toMatch(/\d+px/);
   });
 
-  it("styles/index.css 가 generated/MenuItem.css 뒤에 Menu.css 를 싣는다 (2026-09-16: 채널은 index.css 하나)", () => {
-    expect(indexCss).toMatch(/@import "\.\/Menu\.css";/);
+  it("styles/index.css 가 generated/MenuItem.css 를 싣는다 (수동 Menu.css 는 없다 — ADR-345)", () => {
+    expect(indexCss).toMatch(/@import "\.\/generated\/MenuItem\.css";/);
+    expect(indexCss).not.toMatch(/@import "\.\/Menu\.css";/);
     expect(menuTsx).not.toMatch(/import "\.\/styles\//);
-    // 생성 CSS 뒤에 와야 base 규칙을 보충한다(앞서면 순서상 의미 없음).
-    expect(indexCss.indexOf('@import "./Menu.css";')).toBeGreaterThan(
-      indexCss.indexOf('@import "./generated/MenuItem.css";'),
-    );
   });
 });

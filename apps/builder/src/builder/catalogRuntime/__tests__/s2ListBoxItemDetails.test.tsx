@@ -293,7 +293,9 @@ describe("S2 ListBox item details — description color · gap · section Divide
       // (A value equal to the Icon's own step token stays that token — its device variable; its
       //  desktop value is the px.)
       const desktop = (css: string | undefined) => {
-        const token = /^var\(--catalog-token-size-icon-(\w+)\)$/.exec(css ?? "");
+        const token = /^var\(--catalog-token-size-icon-(\w+)\)$/.exec(
+          css ?? "",
+        );
         return token
           ? Number(resolveToken(`{size.icon.${token[1]}}` as TokenRef))
           : Number.parseFloat(css ?? "");
@@ -379,17 +381,14 @@ describe("S2 ListBox item details — description color · gap · section Divide
         );
       }
     }
-    const sheet = readFileSync(
-      resolve(
-        process.cwd(),
-        "../../packages/shared/src/components/styles/ListBox.css",
-      ),
-      "utf8",
-    );
+    // (the ListBoxItem rule's `rootSelectors` — the generated sheet; the manual `ListBox.css` held them before ADR-345)
+    const sheet = generated("ListBoxItem.css");
     expect(sheet).toMatch(/--lb-item-line: 1lh;/);
-    expect(sheet).toMatch(/width: var\(--lb-icon-size, var\(--lb-item-line\)\);/);
     expect(sheet).toMatch(
-      /&:not\(\[data-selection-mark\]\):has\(> \[slot="icon"\]\) \{\s*display: grid;\s*grid-template-columns: auto minmax\(0, 1fr\);/,
+      /width: var\(--lb-icon-size, var\(--lb-item-line\)\);/,
+    );
+    expect(sheet).toMatch(
+      /:not\(\[data-selection-mark\]\):has\(> \[slot="icon"\]\) \{\s*display: grid;\s*grid-template-columns: auto minmax\(0, 1fr\);/,
     );
     expect(sheet).not.toMatch(/translateY\(-50%\);\s*display: inline-flex;/);
   });

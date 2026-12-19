@@ -226,16 +226,20 @@ export function resolveCatalogRuleCanvasBox(
   // axis here — the generated CSS skips it for that other element only.
   if ((topLevelBox || !sizeAxisSkip?.padding) && !has("padding")) {
     // ADR-295 Phase 3: an S2 control box centres its line in the installed control height.
-    const paddingY = s2ControlPaddingY(sizeRecord) ?? sizeRecord.paddingY;
+    // (A spacing step — `{spacing.sm}`, a GridListItem's row padding — is its px, as the generated sheet's `var(--spacing-*)`.)
+    const paddingY = resolveCatalogLayoutValue(
+      s2ControlPaddingY(sizeRecord) ?? sizeRecord.paddingY ?? "",
+    );
     if (typeof paddingY === "number") {
       assign("paddingTop", paddingY);
       assign("paddingBottom", paddingY);
     }
-    if (typeof sizeRecord.paddingX === "number") {
+    const paddingX = resolveCatalogLayoutValue(sizeRecord.paddingX ?? "");
+    if (typeof paddingX === "number") {
       // (`paddingXEdge: "outer"` stays the distance to the outer edge here: the box model takes the record's
       //  border off it — `catalogBoxModel`, as the generated size block does — `paddingXCss`.)
-      assign("paddingLeft", sizeRecord.paddingX);
-      assign("paddingRight", sizeRecord.paddingX);
+      assign("paddingLeft", paddingX);
+      assign("paddingRight", paddingX);
     }
   }
   // The generator emits `size.borderWidth` per size block unless a `border` shorthand is declared.

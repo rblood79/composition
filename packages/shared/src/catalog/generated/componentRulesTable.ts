@@ -7,6 +7,10 @@ import {
   LISTBOX_ITEM_ROOT_SELECTORS,
   LISTBOX_ROOT_SELECTORS,
 } from "../rule/listBoxDom";
+import {
+  BREADCRUMBS_LINK_STATE_STYLES,
+  BREADCRUMBS_ROOT_SELECTORS,
+} from "../rule/breadcrumbsDom";
 import { tagGroupDomStyles } from "../rule/tagGroupDom";
 import { TREE_PART_STATE_STYLES } from "../rule/treeDom";
 import { FILTER_BAR_RULE, FILTER_CHIP_RULE } from "../rule/filterBar";
@@ -3575,13 +3579,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   `focus-ring` color) around its `sm` corner, and it underlines (`textDecoration.isFocusVisible`)
     //   (2026-11-13 S2 구조 — 전에는 accent `::after` 테두리).
     partStateStyles: {
-      "& .breadcrumb-link%": {
-        outline: {
-          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
-        },
-        outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
-        textDecoration: { isFocusVisible: "underline" },
-      },
+      "& .breadcrumb-link%": BREADCRUMBS_LINK_STATE_STYLES,
+      // (an authored Link node standing as the crumb's link — the same states)
+      "& .react-aria-Breadcrumb > .react-aria-Link%":
+        BREADCRUMBS_LINK_STATE_STYLES,
     },
     defaultVariant: "default",
     defaultSize: "M",
@@ -3637,6 +3638,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   root rule (`catalogContainerVariantRootRules`) — the Canvas start margin, the DOM's device length.
       composition: {
         delegation: [],
+        rootSelectors: BREADCRUMBS_ROOT_SELECTORS,
         containerVariants: {
           size: {
             S: { styles: { "margin-inline-start": scaledLengthRef(4) } },
@@ -9079,6 +9081,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "&": {
             styles: {
               "text-decoration": "underline",
+              // (the old manual `Link.css` root — ADR-345; its other declarations lost to the generated sheet that
+              //  loads after it: the transition · corner · underline-at-rest · font weight · display ones)
+              position: "relative",
+              gap: "var(--spacing)",
+              outline: "none",
             },
           },
         },
@@ -9087,6 +9094,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       stateStyles: {
         ...FOCUS_RING_STATE,
         ...DISABLED_STATE,
+        // (forced colors: a disabled link reads as grey text)
+        color: { forcedColors: { isDisabled: "GrayText" } },
         // S2 `Link.tsx` (2026-11-18): only a standalone quiet Link rests without its underline — an
         //   inline Link keeps it (accessibility); hover and keyboard focus bring it back. (2026-12-06: no
         //   hover thickness — S2 `Link.tsx` sets none; the 1.5px was the old manual sheet's.)
@@ -9101,7 +9110,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         // (2026-11-14) A Nav's current Link (RAC `data-current` — its `aria-current`): bold, S2 SideNav's
         //   current row weight. The Canvas reads the same value (`navRoute.ts` `catalogNavCurrentWeight`).
-        fontWeight: { isCurrent: "700" },
+        // S2 1.8.0 `isStandalone` (2026-10-10): a Link outside a paragraph is medium weight (S2 Link.tsx
+        //   `fontWeight: { isStandalone: 'medium' }`; the Canvas reads the rule's `containerVariants.standalone`).
+        //   The current one stays bold — it comes later in the tree.
+        fontWeight: { isStandalone: "500", isCurrent: "700" },
       },
     },
   },

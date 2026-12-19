@@ -72,11 +72,15 @@ describe("ADR-345 validateDesignSystem", () => {
         definition({
           Nope: {},
           Gantt: storedRuleOf("Gantt"),
-          Breadcrumbs: storedRuleOf("Breadcrumbs"),
+          Tooltip: storedRuleOf("Tooltip"),
         }),
       ),
     );
-    expect(found).toEqual(["V1 rules.Nope", "V1 rules.Gantt", "V1 rules.Breadcrumbs"]);
+    expect(found).toEqual([
+      "V1 rules.Nope",
+      "V1 rules.Gantt",
+      "V1 rules.Tooltip",
+    ]);
   });
 
   const type = replaceable[0]!;

@@ -489,7 +489,7 @@ describe("TreeItem chevron — Tree.css width in every host", () => {
   };
 
   it("Tree.css keeps the chevron from shrinking", () => {
-    const css = readFileSync(resolve(GENERATED, "../Tree.css"), "utf8");
+    const css = readFileSync(resolve(GENERATED, "Tree.css"), "utf8");
     const start = css.indexOf('.react-aria-Button[slot="chevron"] {');
     expect(css.slice(start, css.indexOf("}", start))).toContain(
       "flex-shrink: 0;",

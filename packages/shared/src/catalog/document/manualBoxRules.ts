@@ -768,6 +768,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // crumb's weight (the current crumb's bold — `compositionRoot` `declaredFont`; its color is
   // `catalogTextMetrics`').
   Breadcrumbs: () => ({
+    followsRule: true,
     parts: Object.entries(sizesOf("Breadcrumbs")).flatMap(
       ([name, values]): CompiledPartRule[] => {
         const crumbFont = px(values.fontSize);
@@ -854,6 +855,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     const gap = typeof base?.gap === "number" ? base.gap : 0;
     const iconSize = px(base?.iconSize) ?? 10;
     return {
+      followsRule: true,
       replace: true,
       // (S2 `breadcrumbStyles` `flexShrink: 0` — the Breadcrumb rule's.)
       layout: { display: "inline-flex", alignItems: "center", flexShrink: "0" },

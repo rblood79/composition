@@ -171,6 +171,12 @@
   pointer-events: none;
 }
 
+@media (forced-colors: active) {
+.react-aria-Link.react-aria-Link:where([data-disabled]) {
+  color: GrayText;
+}
+}
+
 .react-aria-Link.react-aria-Link:where([data-standalone="true"][data-quiet]) {
   text-decoration: none;
 }
@@ -181,6 +187,10 @@
 
 .react-aria-Link.react-aria-Link:where([data-standalone="true"][data-quiet][data-focus-visible]) {
   text-decoration: underline;
+}
+
+.react-aria-Link.react-aria-Link:where([data-standalone="true"]) {
+  font-weight: 500;
 }
 
 .react-aria-Link.react-aria-Link:where(:is([data-current], [data-current-ancestor]:not([data-expanded]))) {
@@ -204,6 +214,9 @@
 
   .react-aria-Link {
     text-decoration: underline;
+    position: relative;
+    gap: var(--spacing);
+    outline: none;
   }
 
 
