@@ -1252,7 +1252,23 @@ function listBoxItemParts(): CompiledPartRule[] {
         const line = `{length.typography.${step}--line-height*1/1}`;
         const gap = `{length.typography.${step}*6/14~8/17}`;
         const linePx = resolveToken(line as TokenRef);
-        const gapPx = resolveToken(gap as TokenRef);
+        // (the icon's `marginEnd` is the item rule's size block — a set that states it as a length is read as written;
+        //  the default's is S2's `text-to-visual`, a calc of the item's font, so its token form above stands)
+        const authoredGap = cssLength(
+          (
+            activeComponentRulesTable().ListBoxItem?.structure?.composition as
+              | {
+                  sizeSelectors?: Record<
+                    string,
+                    Record<string, Record<string, string>>
+                  >;
+                }
+              | undefined
+          )?.sizeSelectors?.[size]?.['.react-aria-Icon[slot="icon"]']?.[
+            "margin-inline-end"
+          ],
+        );
+        const gapPx = authoredGap ?? resolveToken(gap as TokenRef);
         if (typeof linePx !== "number" || typeof gapPx !== "number") return [];
         return [
           {
@@ -1265,7 +1281,9 @@ function listBoxItemParts(): CompiledPartRule[] {
               gridRowStart: "1",
               marginRight: `${gapPx}px`,
             },
-            layoutRefs: { marginRight: gap },
+            ...(authoredGap === undefined
+              ? { layoutRefs: { marginRight: gap } }
+              : {}),
             visual: { width: line, height: line, iconSize: line },
           },
         ];

@@ -269,6 +269,36 @@ const MENU_ITEM = (type: "MenuItem" | "CascaderItem") =>
   });
 
 /**
+ * A list option (ListBoxItem — a Select · ComboBox list's rows): S2 `listboxItem` is a menu item's control box, so the
+ * ladder reads the same: `paddingX = px`, the line centred in the height token `H`, and the selection mark · icon
+ * are one line (`1lh`) with `py` between them and the label. (The label ↔ description row gap stays S2's.)
+ */
+const LIST_BOX_ITEM = () =>
+  derive("ListBoxItem", (rule) => {
+    writeControl(rule, {});
+    const sizeSelectors = (
+      rule.structure as {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      }
+    ).composition.sizeSelectors;
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      const selectors = sizeSelectors[size];
+      if (!block || !selectors) continue;
+      const step = ladder[size as FormulaSize];
+      block.iconSize = px(step.icon);
+      const mark = selectors['.react-aria-Icon[slot="selection"]']!;
+      mark.width = `${step.icon}px`;
+      mark.height = `${step.icon}px`;
+      mark["font-size"] = `${step.icon}px`;
+      selectors['.react-aria-Icon[slot="icon"]']!["margin-inline-end"] =
+        `${step.gap}px`;
+    }
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -350,6 +380,7 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Tab: TAB(),
   OtpInput: OTP_INPUT(),
   Token: TOKEN(),
+  ListBoxItem: LIST_BOX_ITEM(),
   MenuItem: MENU_ITEM("MenuItem"),
   CascaderItem: MENU_ITEM("CascaderItem"),
   Select: SELECT("Select", "select"),

@@ -1,3 +1,7 @@
+import {
+  LISTBOX_ITEM_ROOT_SELECTORS,
+  LISTBOX_ROOT_SELECTORS,
+} from "../rule/listBoxDom";
 import { tagGroupDomStyles } from "../rule/tagGroupDom";
 import { FILTER_BAR_RULE, FILTER_CHIP_RULE } from "../rule/filterBar";
 import {
@@ -686,6 +690,9 @@ const CHECKBOX_BOX_STATE = {
  * toggle control — 10/14 em on both sets). The control-relative padding is `ofHeight` (`edge-to-text` 3/8 ·
  * `pill` 1/2). `defineRuleLengthForms` (end of file) reads them in the installed maps.
  */
+/** A list option's icon ↔ label gap: S2 `text-to-visual` — 6/14 em of the item's font (touch 8/17). */
+const ICON_TEXT_TO_VISUAL =
+  "calc(var(--lb-item-font) * (6 / 14 + (8 / 17 - 6 / 14) * var(--catalog-token-size-device-touch, 0)))";
 /** A selectable menu item's selection column (the `::before` box the glyph fills). */
 const SELECTION_COLUMN = {
   content: '""',
@@ -9128,6 +9135,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       stateStyles: {
         ...FOCUS_RING_STATE,
         ...DISABLED_STATE,
+        // (a drop over the list — the focus ring colours, S2 `isDropTarget`; was the sheet's `outline: 2px solid accent`)
+        outline: {
+          isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
+        outlineOffset: { isDropTarget: "-1px" },
         // ADR-297 Phase 3c — a picker's list in its Popover (the RAC reference `.dropdown-listbox` — was
         //   `rootSelectors["&:is(.react-aria-Popover *)"]`): no box of its own; an empty one keeps a row.
         display: { inPopover: "block" },
@@ -9135,7 +9147,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         border: { inPopover: "none" },
         // S2 Picker · ComboBox: Popover `padding="none"` + 목록 `padding: 8` — 두 picker 의 한 값.
         padding: { inPopover: "var(--spacing-sm)" },
-        background: { inPopover: "transparent" },
+        background: {
+          inPopover: "transparent",
+          isDropTarget: "color-mix(in srgb, var(--accent) 8%, transparent)",
+        },
         borderRadius: { inPopover: "inherit" },
         minHeight: { inPopover: { isEmpty: "var(--spacing-2xl)" } },
         // (a document node's option row height — the Builder's own pickers have their own copy, ADR-305 `styles/widgets/ListBox.css`)
@@ -9182,6 +9197,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           XL: { ".react-aria-Separator": { margin: "5px 18px" } },
         },
         rootSelectors: {
+          ...LISTBOX_ROOT_SELECTORS,
           "&:not(.react-aria-Popover *)": {
             nested: {
               // (`flex-shrink: 0`: with the reference's min-height — 32, the item's
@@ -9503,7 +9519,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         outline: {
           default: "none",
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+          // (a drop over the option — S2 draws the drop target with the focus ring, user decision 2026-12-05)
+          isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
+        background: {
+          isDropTarget: "color-mix(in srgb, var(--accent) 12%, transparent)",
+        },
+        // (a link option is RAC's `<a>`: no underline)
+        textDecoration: { isLink: "none" },
         outlineOffset: {
           isFocusVisible: {
             default: "var(--focus-ring-inset-offset)",
@@ -9540,6 +9563,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               height: "16px",
               "font-size": "16px",
             },
+            // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
+            '.react-aria-Icon[slot="icon"]': {
+              "margin-inline-end": ICON_TEXT_TO_VISUAL,
+            },
             '.react-aria-Text[slot="label"]': {
               "font-size": "var(--text-2xs)",
               "line-height": "var(--text-2xs--line-height)",
@@ -9555,6 +9582,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               width: "16px",
               height: "16px",
               "font-size": "16px",
+            },
+            // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
+            '.react-aria-Icon[slot="icon"]': {
+              "margin-inline-end": ICON_TEXT_TO_VISUAL,
             },
             '.react-aria-Text[slot="label"]': {
               "font-size": "var(--text-xs)",
@@ -9572,6 +9603,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               height: "16px",
               "font-size": "16px",
             },
+            // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
+            '.react-aria-Icon[slot="icon"]': {
+              "margin-inline-end": ICON_TEXT_TO_VISUAL,
+            },
             '.react-aria-Text[slot="label"]': {
               "font-size": "var(--text-sm)",
               "line-height": "var(--text-sm--line-height)",
@@ -9587,6 +9622,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               width: "19.2px",
               height: "19.2px",
               "font-size": "19.2px",
+            },
+            // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
+            '.react-aria-Icon[slot="icon"]': {
+              "margin-inline-end": ICON_TEXT_TO_VISUAL,
             },
             '.react-aria-Text[slot="label"]': {
               "font-size": "var(--text-base)",
@@ -9604,6 +9643,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               height: "22.4px",
               "font-size": "22.4px",
             },
+            // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
+            '.react-aria-Icon[slot="icon"]': {
+              "margin-inline-end": ICON_TEXT_TO_VISUAL,
+            },
             '.react-aria-Text[slot="label"]': {
               "font-size": "var(--text-lg)",
               "line-height": "var(--text-lg--line-height)",
@@ -9615,7 +9658,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
-        rootSelectors: {},
+        rootSelectors: LISTBOX_ITEM_ROOT_SELECTORS,
         delegation: [],
       },
     },

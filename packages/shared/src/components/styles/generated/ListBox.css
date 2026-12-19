@@ -56,21 +56,57 @@
 
 .react-aria-ListBox.react-aria-ListBox:where([data-focus-visible]) {
   outline: var(--focus-ring-width) solid var(--focus-ring);
+}
+
+.react-aria-ListBox.react-aria-ListBox:where([data-focus-visible]) {
   outline-offset: var(--focus-ring-offset);
 }
 
 .react-aria-ListBox.react-aria-ListBox:where([data-disabled]) {
   opacity: 0.38;
+}
+
+.react-aria-ListBox.react-aria-ListBox:where([data-disabled]) {
   cursor: not-allowed;
+}
+
+.react-aria-ListBox.react-aria-ListBox:where([data-disabled]) {
   pointer-events: none;
+}
+
+.react-aria-ListBox.react-aria-ListBox:where([data-drop-target]) {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+}
+
+.react-aria-ListBox.react-aria-ListBox:where([data-drop-target]) {
+  outline-offset: -1px;
 }
 
 .react-aria-ListBox.react-aria-ListBox:where(:is(.react-aria-Popover *)) {
   display: block;
+}
+
+.react-aria-ListBox.react-aria-ListBox:where(:is(.react-aria-Popover *)) {
   overflow: auto;
+}
+
+.react-aria-ListBox.react-aria-ListBox:where(:is(.react-aria-Popover *)) {
   border: none;
+}
+
+.react-aria-ListBox.react-aria-ListBox:where(:is(.react-aria-Popover *)) {
   padding: var(--spacing-sm);
+}
+
+.react-aria-ListBox.react-aria-ListBox:where(:is(.react-aria-Popover *)) {
   background: transparent;
+}
+
+.react-aria-ListBox.react-aria-ListBox:where([data-drop-target]) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.react-aria-ListBox.react-aria-ListBox:where(:is(.react-aria-Popover *)) {
   border-radius: inherit;
 }
 
@@ -128,6 +164,33 @@
     margin: 5px 18px;
   }
 
+
+  .react-aria-ListBox {
+    --lb-accent: var(--border);
+    --lb-accent-container: var(--accent-subtle);
+    --lb-on-accent-container: var(--fg);
+    --lb-padding: var(--spacing-xs);
+    --lb-gap: var(--spacing-2xs);
+    --lb-header-size: var(--catalog-token-text-sm);
+    --lb-header-padding: 0 var(--spacing-md);
+    --lb-item-padding: var(--spacing) var(--spacing-md);
+    --lb-desc-size: var(--catalog-token-text-xs);
+    --lb-desc-line-height: var(--catalog-token-text-xs--line-height);
+  }
+
+  @media (forced-colors: active) {
+    .react-aria-ListBox {
+      forced-color-adjust: auto;
+    }
+  }
+
+  .react-aria-ListBox .react-aria-Header {
+    font-size: var(--catalog-token-text-sm);
+    font-weight: 700;
+    color: var(--fg-muted);
+    padding: 0 var(--spacing-md);
+    margin-bottom: var(--spacing-xs);
+  }
 
   .react-aria-ListBox:not(.react-aria-Popover *) .react-aria-ListBoxItem {
     flex-shrink: 0;

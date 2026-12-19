@@ -48,6 +48,7 @@ const WITH_SELECT = [
   "Tab",
   "OtpInput",
   "Token",
+  "ListBoxItem",
   "MenuItem",
   "CascaderItem",
   "TextArea",
@@ -226,6 +227,31 @@ describe("formula set · A group rules", () => {
           );
       }
     });
+
+  it("ListBoxItem: paddingX = px · the mark and icon are one line (1lh) · the icon ↔ label gap = py", () => {
+    const rule = table.ListBoxItem as unknown as {
+      sizes: Record<string, { paddingX: number; iconSize: number }>;
+      structure: {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      };
+    };
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size]!;
+      const selectors = rule.structure.composition.sizeSelectors[size]!;
+      expect(block.paddingX, `${size} paddingX`).toBe(ladder[size].px);
+      expect(block.iconSize, `${size} iconSize`).toBe(ladder[size].icon);
+      expect(
+        selectors['.react-aria-Icon[slot="selection"]']!.width,
+        `${size} mark`,
+      ).toBe(`${ladder[size].icon}px`);
+      expect(
+        selectors['.react-aria-Icon[slot="icon"]']!["margin-inline-end"],
+        `${size} gap`,
+      ).toBe(`${ladder[size].gap}px`);
+    }
+  });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {
     for (const type of END_CONTROL_FIELDS) {
