@@ -1,1 +1,0 @@
-export{d as publishedDesignSystemFor}from"./designSystem-4Pbr4v24.js";
