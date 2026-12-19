@@ -15,6 +15,11 @@
  */
 import {
   S2_BORDER_WIDTH_TOKENS,
+  S2_FONT_RATIO,
+  S2_FONT_SIZE_BASE,
+  TYPOGRAPHY_STEPS,
+  s2FontSize,
+  s2LineHeight,
   scaledLengthRef,
 } from "@composition/rendering";
 import { OTP_CELL } from "../../rule/otpInput";
@@ -27,7 +32,12 @@ import {
   TAG_CHIP_STEPS,
   type TagSize,
 } from "../../rule/tagGroupDom";
-import { FORMULA_SIZES, controlLadder, type FormulaSize } from "./ladder";
+import {
+  FORMULA_SIZES,
+  controlLadder,
+  controlStep,
+  type FormulaSize,
+} from "./ladder";
 import {
   TOGGLE_FONT,
   TOGGLE_SIZES,
@@ -242,6 +252,98 @@ const SLIDER_FIELD_INPUT = () =>
   derive("SliderFieldInput", (rule) => {
     for (const size of SLIDER_SIZES)
       (rule.sizes[size] as Rule).gap = px(ladder[size].height / 2);
+  });
+
+/**
+ * The navigation rows. A SideNav row is a tree row: `H` high, `px` to its content at the start, the icon ↔ label
+ * gap `py`; its end is the chevron button's (a square of the row's height, so the glyph sits `py` from the edge
+ * with no row padding after it). The level indent 16 and the current marker stay S2's. The row's box is stated
+ * twice — the DOM's root selectors and the Canvas's content frame — so both are written here.
+ */
+const SIDE_NAV_ROW = () => {
+  const step = ladder.M;
+  return {
+    SideNavItem: derive("SideNavItem", (rule) => {
+      (rule.sizes.M as Rule).minHeight = px(step.height);
+      const root = (
+        rule.structure as {
+          composition: { rootSelectors: Record<string, { styles: Rule }> };
+        }
+      ).composition.rootSelectors;
+      const row = root["&"]!.styles;
+      row["padding-inline-start"] = String(row["padding-inline-start"]).replace(
+        scaledLengthRef(12),
+        scaledLengthRef(step.px),
+      );
+      row["padding-inline-end"] = "0px";
+      row["min-height"] = scaledLengthRef(step.height);
+      root["& > [role=gridcell] > .react-aria-Icon"]!.styles[
+        "margin-inline-end"
+      ] = scaledLengthRef(step.gap);
+    }),
+    SideNavItemContent: derive("SideNavItemContent", (rule) => {
+      const box = (rule.structure as { containerStyles: Rule }).containerStyles;
+      box.minHeight = scaledLengthRef(step.height);
+      box.paddingLeft = scaledLengthRef(step.px);
+      box.paddingRight = "0px";
+    }),
+    SideNavItemLink: derive("SideNavItemLink", (rule) => {
+      (
+        rule.structure as {
+          composition: { staticSelectors: Record<string, Rule> };
+        }
+      ).composition.staticSelectors["> .react-aria-Icon"]![
+        "margin-inline-end"
+      ] = scaledLengthRef(step.gap);
+    }),
+  };
+};
+/** A Nav's links are bare text: the gap between two of them is the set's sibling gap, `py` of the link's font. */
+const NAV = () =>
+  derive("Nav", (rule) => {
+    for (const size of ["S", "M", "L"] as const)
+      (rule.sizes[size] as Rule).gap = px(ladder[size].gap);
+  });
+/**
+ * A Disclosure's title row, from its trigger's font (one step over a control's): regular = `H`, compact and
+ * spacious 8 less and more (S2's density step). The horizontal lengths are the font's alone, so they do not move
+ * with the density: the chevron side (its start and the chevron ↔ title gap) `py`, the end `px`.
+ */
+const DISCLOSURE_FONT = {
+  S: "text-sm",
+  M: "text-base",
+  L: "text-lg",
+  XL: "text-xl",
+} as const;
+const DISCLOSURE_DENSITY = { "-compact": -8, "": 0, "-spacious": 8 } as const;
+const DISCLOSURE = () =>
+  derive("Disclosure", (rule) => {
+    const variants = (
+      rule.structure as {
+        composition: {
+          containerVariants: { size: Record<string, { styles: Rule }> };
+        };
+      }
+    ).composition.containerVariants.size;
+    for (const [size, font] of Object.entries(DISCLOSURE_FONT)) {
+      const fontSize = s2FontSize(
+        TYPOGRAPHY_STEPS[font],
+        S2_FONT_SIZE_BASE,
+        S2_FONT_RATIO,
+      );
+      const step = controlStep(fontSize, s2LineHeight(fontSize));
+      const styles = variants[size]!.styles;
+      for (const [suffix, offset] of Object.entries(DISCLOSURE_DENSITY)) {
+        const height = step.height + offset;
+        styles[`--disclosure-trigger-h${suffix}`] = scaledLengthRef(height);
+        styles[`--disclosure-trigger-py${suffix}`] =
+          `{length.size.unit*${height}/2+typography.${font}--line-height*-1/2}`;
+        styles[`--disclosure-trigger-px${suffix}`] = scaledLengthRef(step.px);
+        styles[`--disclosure-trigger-inset${suffix}`] = scaledLengthRef(
+          step.py,
+        );
+      }
+    }
   });
 
 /**
@@ -597,6 +699,9 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   ListBoxItem: LIST_BOX_ITEM(),
   GridListItem: GRID_LIST_ITEM(),
   Tree: TREE(),
+  ...SIDE_NAV_ROW(),
+  Nav: NAV(),
+  Disclosure: DISCLOSURE(),
   Slider: SLIDER("Slider"),
   RangeSlider: SLIDER("RangeSlider"),
   SliderTrack: SLIDER_TRACK(),

@@ -56,6 +56,11 @@ const WITH_SELECT = [
   "Breadcrumbs",
   "Breadcrumb",
   "TokenField",
+  "SideNavItem",
+  "SideNavItemContent",
+  "SideNavItemLink",
+  "Nav",
+  "Disclosure",
   "Slider",
   "RangeSlider",
   "SliderTrack",
@@ -527,6 +532,32 @@ describe("formula set · A group rules", () => {
       expect(sizes("SliderThumb")[size]!.height).toBe(step.icon);
       expect(sizes("SliderFieldInput")[size]!.gap).toBe(step.height / 2);
     }
+  });
+
+  it("navigation rows: a SideNav row is H with px at the start and py beside its icon; a Nav's link gap is py; a Disclosure title row is H (compact · spacious ∓8), py at the chevron side, px at the end", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    const sheets = designSystemGeneratedSheets(result.set);
+    const step = ladder.M;
+    const side = sheets.get("SideNavItem")!;
+    expect(side).toMatch(
+      new RegExp(
+        `padding-inline-end: 0px;[^}]*min-height: [^;]*\\* ${step.height} / 1\\)`,
+      ),
+    );
+    for (const size of ["S", "M", "L"] as const)
+      expect(table.Nav!.sizes[size]!.gap).toBe(ladder[size].py);
+    const disclosure = sheets.get("Disclosure")!;
+    // M: the trigger's font is 16/20 — py 8 · px 13 · H 36
+    for (const [name, value] of [
+      ["h", 36],
+      ["h-compact", 28],
+      ["h-spacious", 44],
+      ["inset", 8],
+      ["px", 13],
+    ] as const)
+      expect(disclosure).toContain(
+        `--disclosure-trigger-${name}: calc(var(--catalog-token-size-unit) * ${value} / 1)`,
+      );
   });
 
   it("Button: the generated size block takes the variant's border off the outer padding; the Canvas box side stays the outer distance for the box model to take the border off", () => {

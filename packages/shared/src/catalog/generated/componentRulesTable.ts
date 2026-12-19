@@ -1936,6 +1936,9 @@ function disclosureTriggerVariables(size: keyof typeof DISCLOSURE_TRIGGER) {
   for (const [density, h] of Object.entries(heights)) {
     const suffix = density === "regular" ? "" : `-${density}`;
     out[`--disclosure-trigger-px${suffix}`] = `{length.size.unit*${h * 3}/8-1}`;
+    // the chevron's side — the start padding and the chevron ↔ title gap (S2: the same length as the end)
+    out[`--disclosure-trigger-inset${suffix}`] =
+      `{length.size.unit*${h * 3}/8-1}`;
     out[`--disclosure-trigger-h${suffix}`] = scaledLengthRef(h);
     out[`--disclosure-trigger-py${suffix}`] =
       `{length.size.unit*${h}/2+typography.${font}--line-height*-1/2}`;
@@ -6822,10 +6825,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   styles: {
                     "min-height": "var(--disclosure-trigger-h-compact)",
                     "padding-left":
-                      "var(--disclosure-trigger-px-compact, var(--spacing-md))",
+                      "var(--disclosure-trigger-inset-compact, var(--spacing-md))",
                     "padding-right":
                       "var(--disclosure-trigger-px-compact, var(--spacing-md))",
-                    gap: "var(--disclosure-trigger-px-compact, var(--spacing-xs))",
+                    gap: "var(--disclosure-trigger-inset-compact, var(--spacing-xs))",
                     "padding-top": "var(--disclosure-trigger-py-compact)",
                     "padding-bottom": "var(--disclosure-trigger-py-compact)",
                   },
@@ -6839,10 +6842,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   styles: {
                     "min-height": "var(--disclosure-trigger-h-spacious)",
                     "padding-left":
-                      "var(--disclosure-trigger-px-spacious, var(--spacing-md))",
+                      "var(--disclosure-trigger-inset-spacious, var(--spacing-md))",
                     "padding-right":
                       "var(--disclosure-trigger-px-spacious, var(--spacing-md))",
-                    gap: "var(--disclosure-trigger-px-spacious, var(--spacing-xs))",
+                    gap: "var(--disclosure-trigger-inset-spacious, var(--spacing-xs))",
                     "padding-top": "var(--disclosure-trigger-py-spacious)",
                     "padding-bottom": "var(--disclosure-trigger-py-spacious)",
                   },
@@ -6949,11 +6952,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             //   the Heading (the browser's h3, 1.17 ×). S2 `buttonStyles` gives the trigger its own
             //   `fontSize` (`title-sm` · `title` · `title-lg` · `title-xl`) and `lineHeight: 'ui'`:
             //   the size blocks below (`sizeSelectors`) — the Disclosure's size font.
-            gap: "var(--disclosure-trigger-px, var(--spacing-xs))",
+            gap: "var(--disclosure-trigger-inset, var(--spacing-xs))",
             // 높이 = size · density 별 S2 trigger 높이 (`containerVariants` 의 변수).
             "min-height": "var(--disclosure-trigger-h)",
             padding:
-              "var(--disclosure-trigger-py) var(--disclosure-trigger-px, var(--spacing-md))",
+              "var(--disclosure-trigger-py) var(--disclosure-trigger-px, var(--spacing-md)) var(--disclosure-trigger-py) var(--disclosure-trigger-inset, var(--spacing-md))",
             // S2: 모서리는 quiet 와 keyboard focus 에서만 둥글다.
             "border-radius": "0",
             transition: "all 200ms",

@@ -73,66 +73,78 @@
 
 .react-aria-Disclosure[data-size="S"] {
   --disclosure-trigger-px-compact: calc(var(--catalog-token-size-unit) * 54 / 8 - 1px);
+  --disclosure-trigger-inset-compact: calc(var(--catalog-token-size-unit) * 54 / 8 - 1px);
   --disclosure-trigger-h-compact: calc(var(--catalog-token-size-unit) * 18 / 1);
   --disclosure-trigger-py-compact: calc(var(--catalog-token-size-unit) * 18 / 2 + calc(var(--catalog-token-text-sm) * var(--catalog-token-text-sm--line-height)) * -1 / 2);
   --disclosure-trigger-px: calc(var(--catalog-token-size-unit) * 72 / 8 - 1px);
+  --disclosure-trigger-inset: calc(var(--catalog-token-size-unit) * 72 / 8 - 1px);
   --disclosure-trigger-h: calc(var(--catalog-token-size-unit) * 24 / 1);
   --disclosure-trigger-py: calc(var(--catalog-token-size-unit) * 24 / 2 + calc(var(--catalog-token-text-sm) * var(--catalog-token-text-sm--line-height)) * -1 / 2);
   --disclosure-trigger-px-spacious: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);
+  --disclosure-trigger-inset-spacious: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);
   --disclosure-trigger-h-spacious: calc(var(--catalog-token-size-unit) * 32 / 1);
   --disclosure-trigger-py-spacious: calc(var(--catalog-token-size-unit) * 32 / 2 + calc(var(--catalog-token-text-sm) * var(--catalog-token-text-sm--line-height)) * -1 / 2);
 }
 
 .react-aria-Disclosure[data-size="M"] {
   --disclosure-trigger-px-compact: calc(var(--catalog-token-size-unit) * 72 / 8 - 1px);
+  --disclosure-trigger-inset-compact: calc(var(--catalog-token-size-unit) * 72 / 8 - 1px);
   --disclosure-trigger-h-compact: calc(var(--catalog-token-size-unit) * 24 / 1);
   --disclosure-trigger-py-compact: calc(var(--catalog-token-size-unit) * 24 / 2 + calc(var(--catalog-token-text-base) * var(--catalog-token-text-base--line-height)) * -1 / 2);
   --disclosure-trigger-px: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);
+  --disclosure-trigger-inset: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);
   --disclosure-trigger-h: calc(var(--catalog-token-size-unit) * 32 / 1);
   --disclosure-trigger-py: calc(var(--catalog-token-size-unit) * 32 / 2 + calc(var(--catalog-token-text-base) * var(--catalog-token-text-base--line-height)) * -1 / 2);
   --disclosure-trigger-px-spacious: calc(var(--catalog-token-size-unit) * 120 / 8 - 1px);
+  --disclosure-trigger-inset-spacious: calc(var(--catalog-token-size-unit) * 120 / 8 - 1px);
   --disclosure-trigger-h-spacious: calc(var(--catalog-token-size-unit) * 40 / 1);
   --disclosure-trigger-py-spacious: calc(var(--catalog-token-size-unit) * 40 / 2 + calc(var(--catalog-token-text-base) * var(--catalog-token-text-base--line-height)) * -1 / 2);
 }
 
 .react-aria-Disclosure[data-size="L"] {
   --disclosure-trigger-px-compact: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);
+  --disclosure-trigger-inset-compact: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);
   --disclosure-trigger-h-compact: calc(var(--catalog-token-size-unit) * 32 / 1);
   --disclosure-trigger-py-compact: calc(var(--catalog-token-size-unit) * 32 / 2 + calc(var(--catalog-token-text-lg) * var(--catalog-token-text-lg--line-height)) * -1 / 2);
   --disclosure-trigger-px: calc(var(--catalog-token-size-unit) * 120 / 8 - 1px);
+  --disclosure-trigger-inset: calc(var(--catalog-token-size-unit) * 120 / 8 - 1px);
   --disclosure-trigger-h: calc(var(--catalog-token-size-unit) * 40 / 1);
   --disclosure-trigger-py: calc(var(--catalog-token-size-unit) * 40 / 2 + calc(var(--catalog-token-text-lg) * var(--catalog-token-text-lg--line-height)) * -1 / 2);
   --disclosure-trigger-px-spacious: calc(var(--catalog-token-size-unit) * 144 / 8 - 1px);
+  --disclosure-trigger-inset-spacious: calc(var(--catalog-token-size-unit) * 144 / 8 - 1px);
   --disclosure-trigger-h-spacious: calc(var(--catalog-token-size-unit) * 48 / 1);
   --disclosure-trigger-py-spacious: calc(var(--catalog-token-size-unit) * 48 / 2 + calc(var(--catalog-token-text-lg) * var(--catalog-token-text-lg--line-height)) * -1 / 2);
 }
 
 .react-aria-Disclosure[data-size="XL"] {
   --disclosure-trigger-px-compact: calc(var(--catalog-token-size-unit) * 120 / 8 - 1px);
+  --disclosure-trigger-inset-compact: calc(var(--catalog-token-size-unit) * 120 / 8 - 1px);
   --disclosure-trigger-h-compact: calc(var(--catalog-token-size-unit) * 40 / 1);
   --disclosure-trigger-py-compact: calc(var(--catalog-token-size-unit) * 40 / 2 + calc(var(--catalog-token-text-xl) * var(--catalog-token-text-xl--line-height)) * -1 / 2);
   --disclosure-trigger-px: calc(var(--catalog-token-size-unit) * 144 / 8 - 1px);
+  --disclosure-trigger-inset: calc(var(--catalog-token-size-unit) * 144 / 8 - 1px);
   --disclosure-trigger-h: calc(var(--catalog-token-size-unit) * 48 / 1);
   --disclosure-trigger-py: calc(var(--catalog-token-size-unit) * 48 / 2 + calc(var(--catalog-token-text-xl) * var(--catalog-token-text-xl--line-height)) * -1 / 2);
   --disclosure-trigger-px-spacious: calc(var(--catalog-token-size-unit) * 168 / 8 - 1px);
+  --disclosure-trigger-inset-spacious: calc(var(--catalog-token-size-unit) * 168 / 8 - 1px);
   --disclosure-trigger-h-spacious: calc(var(--catalog-token-size-unit) * 56 / 1);
   --disclosure-trigger-py-spacious: calc(var(--catalog-token-size-unit) * 56 / 2 + calc(var(--catalog-token-text-xl) * var(--catalog-token-text-xl--line-height)) * -1 / 2);
 }
 
 .react-aria-Disclosure[data-density="compact"] .react-aria-Button[slot='trigger'] {
   min-height: var(--disclosure-trigger-h-compact);
-  padding-left: var(--disclosure-trigger-px-compact, var(--spacing-md));
+  padding-left: var(--disclosure-trigger-inset-compact, var(--spacing-md));
   padding-right: var(--disclosure-trigger-px-compact, var(--spacing-md));
-  gap: var(--disclosure-trigger-px-compact, var(--spacing-xs));
+  gap: var(--disclosure-trigger-inset-compact, var(--spacing-xs));
   padding-top: var(--disclosure-trigger-py-compact);
   padding-bottom: var(--disclosure-trigger-py-compact);
 }
 
 .react-aria-Disclosure[data-density="spacious"] .react-aria-Button[slot='trigger'] {
   min-height: var(--disclosure-trigger-h-spacious);
-  padding-left: var(--disclosure-trigger-px-spacious, var(--spacing-md));
+  padding-left: var(--disclosure-trigger-inset-spacious, var(--spacing-md));
   padding-right: var(--disclosure-trigger-px-spacious, var(--spacing-md));
-  gap: var(--disclosure-trigger-px-spacious, var(--spacing-xs));
+  gap: var(--disclosure-trigger-inset-spacious, var(--spacing-xs));
   padding-top: var(--disclosure-trigger-py-spacious);
   padding-bottom: var(--disclosure-trigger-py-spacious);
 }
@@ -170,9 +182,9 @@
     align-items: center;
     text-align: start;
     justify-content: flex-start;
-    gap: var(--disclosure-trigger-px, var(--spacing-xs));
+    gap: var(--disclosure-trigger-inset, var(--spacing-xs));
     min-height: var(--disclosure-trigger-h);
-    padding: var(--disclosure-trigger-py) var(--disclosure-trigger-px, var(--spacing-md));
+    padding: var(--disclosure-trigger-py) var(--disclosure-trigger-px, var(--spacing-md)) var(--disclosure-trigger-py) var(--disclosure-trigger-inset, var(--spacing-md));
     border-radius: 0;
     transition: all 200ms;
     outline: none;

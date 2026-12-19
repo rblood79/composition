@@ -255,6 +255,10 @@ describe("S2 Disclosure isQuiet · density", () => {
     expect(m).toContain(
       "--disclosure-trigger-px: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);",
     );
+    // (The chevron side's own variable — a set may state it apart; S2's is the same length as the end.)
+    expect(m).toContain(
+      "--disclosure-trigger-inset: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);",
+    );
     expect(m).toContain(
       "--disclosure-trigger-py: calc(var(--catalog-token-size-unit) * 32 / 2 + calc(var(--catalog-token-text-base) * var(--catalog-token-text-base--line-height)) * -1 / 2);",
     );
@@ -270,7 +274,7 @@ describe("S2 Disclosure isQuiet · density", () => {
     // (The inline padding is the size's `--disclosure-trigger-px` — S2 `minHeight × 3/8 − 1` at every size
     //   since 2026-11-24; the fallback is unused.)
     expect(sheet).toMatch(
-      /\.react-aria-Disclosure \.react-aria-Button\[slot='trigger'\] \{[^}]*min-height: var\(--disclosure-trigger-h\);\s*padding: var\(--disclosure-trigger-py\) var\(--disclosure-trigger-px, var\(--spacing-md\)\);\s*border-radius: 0;/,
+      /\.react-aria-Disclosure \.react-aria-Button\[slot='trigger'\] \{[^}]*min-height: var\(--disclosure-trigger-h\);\s*padding: var\(--disclosure-trigger-py\) var\(--disclosure-trigger-px, var\(--spacing-md\)\) var\(--disclosure-trigger-py\) var\(--disclosure-trigger-inset, var\(--spacing-md\)\);\s*border-radius: 0;/,
     );
   });
 });
