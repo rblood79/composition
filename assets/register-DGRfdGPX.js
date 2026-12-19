@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-RVF4dvb5.js";
