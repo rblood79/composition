@@ -121,6 +121,28 @@ const SELECT = (type: "Select" | "Cascader", prefix: "select" | "cascader") =>
   });
 
 /**
+ * A side label beside a multi-line box (a TextArea, a TokenField) lines up with the box's first line, which
+ * sits `py` from the box's top: the label's `margin-top` is `py`. The default's values are S2's, stated for
+ * S2's heights (they stay with those heights unless a set writes them — both consumers read the variable).
+ */
+const writeSideLabelOffset = (rule: Rule) => {
+  const sizes = (
+    rule.structure as {
+      composition: {
+        containerVariants: { size: Record<string, { styles: Rule }> };
+      };
+    }
+  ).composition.containerVariants.size;
+  for (const size of FORMULA_SIZES) {
+    const block = sizes[size];
+    if (block)
+      block.styles["--tf-side-label-offset"] = scaledLengthRef(
+        ladder[size as FormulaSize].py,
+      );
+  }
+};
+
+/**
  * The field box's end: a field that has a control after its Input (a stepper · a button · a clear button) boxes
  * `end = py − border` (the control's box sits `py` from the box's outer edge, the border being the field box's
  * thick 2) and the row gap between Input and control is `py` — the one rule for NumberField · ComboBox ·
@@ -130,6 +152,7 @@ const SELECT = (type: "Select" | "Cascader", prefix: "select" | "cascader") =>
 const FIELD_BORDER = BORDERS.thick ?? 2;
 const END_CONTROL = (type: string, endControl = true) =>
   derive(type, (rule) => {
+    if (type === "TextField") writeSideLabelOffset(rule);
     for (const size of FORMULA_SIZES) {
       const block = rule.sizes[size] as Rule | undefined;
       if (!block) continue;
@@ -489,5 +512,13 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   TextField: END_CONTROL("TextField"),
   // (TextField · TextArea share a DOM root class — a set replaces them together, V9; a TextArea has no end control)
   TextArea: END_CONTROL("TextArea", false),
+  TokenField: derive("TokenField", (rule) => {
+    writeSideLabelOffset(rule);
+    // (the label ↔ field gap — the default's `centerPadding` already reads `py` from the set's height)
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (block) block.gap = px(ladder[size as FormulaSize].gap);
+    }
+  }),
   Badge: derive("Badge", (rule) => writeControl(rule, { gap: true })),
 };

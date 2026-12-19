@@ -55,6 +55,7 @@ const WITH_SELECT = [
   "Tree",
   "Breadcrumbs",
   "Breadcrumb",
+  "TokenField",
   "MenuItem",
   "CascaderItem",
   "TextArea",
@@ -449,6 +450,22 @@ describe("formula set · A group rules", () => {
       expect(block.slice(0, block.indexOf("}"))).toMatch(
         new RegExp(`gap: [^;]*\\* ${py} / 1\\)`),
       );
+    }
+  });
+
+  it("a side label beside a multi-line box sits py from the top — the first line's place (TextField's TextArea · TokenField)", () => {
+    if (!result.ok) throw new Error("formula set invalid");
+    const sheets = designSystemGeneratedSheets(result.set);
+    for (const type of ["TextField", "TokenField"]) {
+      const css = sheets.get(type) ?? "";
+      for (const size of ["S", "M", "L", "XL"] as const) {
+        const block = css.slice(
+          css.indexOf(`.react-aria-${type}[data-size="${size}"] {\n  --tf`),
+        );
+        expect(block.slice(0, block.indexOf("}"))).toContain(
+          `* ${ladder[size].py} / 1)`,
+        );
+      }
     }
   });
 
