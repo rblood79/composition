@@ -1,8 +1,0 @@
-/* ============================================================
- * ListBox — nothing left in this sheet (2026-12-19, ADR-345).
- *
- * What a catalog list or option takes from it is the ListBox and ListBoxItem rules' root selectors
- * (rule/listBoxDom.ts), and what no catalog node reaches (horizontal and grid layouts, colour variants,
- * the virtualized list, the selection-check slot) is builder-listbox.css. The file stays imported, with no
- * rule in it, until its deletion is approved.
- * ============================================================ */
