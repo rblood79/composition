@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-D_eJE5Vw.js";
