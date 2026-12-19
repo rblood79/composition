@@ -12,6 +12,7 @@ import { resolveCatalogRuleCanvasBox } from "../../resolvers/resolveCatalogRuleC
 import { FORMULA_DESIGN_SYSTEM } from "../formula";
 import { FORMULA_SIZES, controlLadder } from "../formula/ladder";
 import { FORMULA_RULES, sizeBorder } from "../formula/rules";
+import { TREE_ROW_KEY } from "../../rule/treeDom";
 
 afterEach(() => setActiveDesignSystem(SPECTRUM2_DESIGN_SYSTEM));
 const result = hydrateDesignSystem(FORMULA_DESIGN_SYSTEM);
@@ -50,6 +51,7 @@ const WITH_SELECT = [
   "Token",
   "ListBoxItem",
   "GridListItem",
+  "Tree",
   "MenuItem",
   "CascaderItem",
   "TextArea",
@@ -276,6 +278,16 @@ describe("formula set · A group rules", () => {
       rule.structure.composition.sizeSelectors.M!,
     ))
       expect(margin["margin-right"]).toBe(`${ladder.M.gap}px`);
+  });
+
+  it("Tree: the row's padding (py, px) · minimum height H · gap py — the Tree rule's row leaves", () => {
+    const rule = table.Tree as unknown as {
+      partStateStyles: Record<string, Record<string, { default?: string }>>;
+    };
+    const row = rule.partStateStyles[TREE_ROW_KEY]!;
+    expect(row.padding!.default).toBe(`${ladder.M.py}px ${ladder.M.px}px`);
+    expect(row.minHeight!.default).toBe(`${ladder.M.height}px`);
+    expect(row.gap!.default).toBe(`${ladder.M.gap}px`);
   });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {

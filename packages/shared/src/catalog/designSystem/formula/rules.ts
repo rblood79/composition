@@ -28,6 +28,7 @@ import {
   type TagSize,
 } from "../../rule/tagGroupDom";
 import { FORMULA_SIZES, controlLadder, type FormulaSize } from "./ladder";
+import { TREE_ROW_KEY } from "../../rule/treeDom";
 
 const ladder = controlLadder();
 const BORDERS = S2_BORDER_WIDTH_TOKENS as unknown as Readonly<
@@ -326,6 +327,31 @@ const GRID_LIST_ITEM = () =>
   });
 
 /**
+ * A tree row (TreeItem — S2 TreeView `treeRow`, one line: the chevron column · the selection checkbox · the label): a
+ * control box with no border, so its padding is `(py, px)`, its minimum height the ladder's `H` (the S2 40 is not a
+ * ladder height) and its gap `py`. The row's box is the Tree rule's `partStateStyles` row leaves (the Canvas row
+ * reads the same leaves), and a row has one size — the ladder's M step. The chevron column's 40 and the level indent
+ * 16 stay S2's (the chevron is an owner-composed part with its own box).
+ */
+const TREE = () =>
+  derive("Tree", (rule) => {
+    const row = (
+      rule.partStateStyles as Record<
+        string,
+        Record<string, { default?: string }>
+      >
+    )[TREE_ROW_KEY];
+    if (!row) throw new Error("Tree: no row leaves");
+    const step = ladder.M;
+    row.padding = { default: `${step.py}px ${step.px}px` };
+    row.gap = { default: `${step.gap}px` };
+    row.minHeight = { default: `${step.height}px` };
+    // (the tree box's own size blocks state S2's 40 as a relative length — a set restates it as the desktop number)
+    for (const size of ["S", "M", "L"])
+      (rule.sizes[size] as Rule).height = px(40);
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -409,6 +435,7 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Token: TOKEN(),
   ListBoxItem: LIST_BOX_ITEM(),
   GridListItem: GRID_LIST_ITEM(),
+  Tree: TREE(),
   MenuItem: MENU_ITEM("MenuItem"),
   CascaderItem: MENU_ITEM("CascaderItem"),
   Select: SELECT("Select", "select"),

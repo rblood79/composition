@@ -178,5 +178,14 @@ export function stateValueIsConsumed(
     route.every((key) => key === "default")
   )
     return true;
+  // The Tree row's box leaves (`rule/treeDom.ts` `TREE_ROW_KEY`): the Canvas row box (`manualBoxRules` TreeItem
+  // `treeRowBox`) reads gap · padding · minimum height from them, so a set writes them from one ladder.
+  if (
+    type === "Tree" &&
+    path.startsWith("partStateStyles.& .react-aria-TreeItem%.") &&
+    ["gap", "padding", "minHeight"].includes(property) &&
+    route.every((key) => key === "default")
+  )
+    return true;
   return false;
 }

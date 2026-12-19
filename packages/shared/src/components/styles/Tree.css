@@ -1,8 +1,0 @@
-/* ============================================================
- * Tree — nothing left in this sheet (2026-12-19, ADR-345).
- *
- * What a catalog tree or row takes from it is the Tree rule's `partStateStyles` — `default` leaves ahead of the
- * state leaves (rule/treeDom.ts): the tree's colour · border · box model, the row's box (gap · padding · minimum
- * height — the Canvas row reads them there), its chevron · action button · drag handle · selection checkbox, the
- * drop indicator. The file stays imported, with no rule in it, until its deletion is approved.
- * ============================================================ */
