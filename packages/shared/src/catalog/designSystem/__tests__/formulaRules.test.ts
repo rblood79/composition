@@ -49,6 +49,7 @@ const WITH_SELECT = [
   "OtpInput",
   "Token",
   "ListBoxItem",
+  "GridListItem",
   "MenuItem",
   "CascaderItem",
   "TextArea",
@@ -251,6 +252,30 @@ describe("formula set · A group rules", () => {
         `${size} gap`,
       ).toBe(`${ladder[size].gap}px`);
     }
+  });
+
+  it("GridListItem: padding (py, px) · minimum height H · the leading visual py before the texts", () => {
+    const rule = table.GridListItem as unknown as {
+      sizes: Record<
+        string,
+        { paddingX: number; paddingY: number; minHeight: number; gap: number }
+      >;
+      structure: {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      };
+    };
+    const block = rule.sizes.M!;
+    expect(block.paddingX).toBe(ladder.M.px);
+    expect(block.paddingY).toBe(ladder.M.py);
+    expect(block.minHeight).toBe(ladder.M.height);
+    // (the label ↔ description row gap stays S2's)
+    expect(block.gap).toBe(2);
+    for (const margin of Object.values(
+      rule.structure.composition.sizeSelectors.M!,
+    ))
+      expect(margin["margin-right"]).toBe(`${ladder.M.gap}px`);
   });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {

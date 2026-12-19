@@ -1,8 +1,0 @@
-/* ============================================================
- * GridList — nothing left in this sheet (2026-12-19, ADR-345).
- *
- * What a catalog list or row takes from it is the GridList rule's `partStateStyles` (the list's colour, box
- * model, sections, header, drop indicator) and the GridListItem rule's `rootSelectors` · `sizeSelectors` (the
- * row's grid, line, slots — rule/gridListDom.ts). The list's box is the Canvas record's inline style. The
- * file stays imported, with no rule in it, until its deletion is approved.
- * ============================================================ */

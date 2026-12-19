@@ -299,6 +299,33 @@ const LIST_BOX_ITEM = () =>
   });
 
 /**
+ * A list row (GridListItem — S2 ListView `listitem`, a two-line row: label over description, a leading visual): its
+ * size block has the one M size (the row's font is `text-sm`, the ladder's M step). The row is a control box with no
+ * side border, so `paddingX = px`, `paddingY = py`, and its minimum height is the ladder's `H` (the S2 40 is not a
+ * ladder height); the leading visual (Image · Icon · the selection checkbox) sits `py` before the texts. The 1px
+ * line under the row is a separator, outside the formula (a one-line row is `H + 1`). The 32px image stays S2's.
+ */
+const GRID_LIST_ITEM = () =>
+  derive("GridListItem", (rule) => {
+    const block = rule.sizes.M as Rule | undefined;
+    const sizeSelectors = (
+      rule.structure as {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      }
+    ).composition.sizeSelectors;
+    const selectors = sizeSelectors.M;
+    if (!block || !selectors) throw new Error("GridListItem: no M size");
+    const step = ladder.M;
+    block.paddingX = px(step.px);
+    block.paddingY = px(step.py);
+    block.minHeight = px(step.height);
+    for (const selector of Object.keys(selectors))
+      selectors[selector]!["margin-right"] = `${step.gap}px`;
+  });
+
+/**
  * The Tag family: a chip is a control box with a 1px edge, so its padding is `(py, px) − 1` (the Tag rule, which
  * the Canvas and the catalog node's inline style read), the same numbers as the DOM's chip blocks (the TagGroup
  * rule's `partStateStyles` — the visible chip, the maxRows mirror, the "show all" button) — one ladder, written
@@ -381,6 +408,7 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   OtpInput: OTP_INPUT(),
   Token: TOKEN(),
   ListBoxItem: LIST_BOX_ITEM(),
+  GridListItem: GRID_LIST_ITEM(),
   MenuItem: MENU_ITEM("MenuItem"),
   CascaderItem: MENU_ITEM("CascaderItem"),
   Select: SELECT("Select", "select"),
