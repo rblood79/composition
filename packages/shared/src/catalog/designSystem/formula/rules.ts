@@ -207,6 +207,44 @@ const TOGGLE_GROUP = (type: "CheckboxGroup" | "RadioGroup") =>
   });
 
 /**
+ * A slider: its track box is a control (`H`), its thumb the box's filled icon (`1lh` — `py` to the track box's
+ * top and bottom), the 4 bar a line outside the formula. A thumb at either end hangs half its width past the
+ * track, so the gap between the track and what stands beside it (a side label · the value · the number field)
+ * is `H / 2` = that half + `py`: the label ↔ thumb distance is `py`.
+ */
+const SLIDER_SIZES = ["S", "M", "L", "XL"] as const;
+const SLIDER = (type: "Slider" | "RangeSlider") =>
+  derive(type, (rule) => {
+    for (const size of SLIDER_SIZES) {
+      const block = rule.sizes[size] as Rule;
+      const step = ladder[size];
+      block.height = px(4);
+      block.columnGap = px(step.height / 2);
+      const indicator = block.indicator as Rule;
+      indicator.trackHeight = px(4);
+      indicator.thumbSize = px(step.icon);
+    }
+  });
+const SLIDER_TRACK = () =>
+  derive("SliderTrack", (rule) => {
+    for (const size of SLIDER_SIZES) {
+      const block = rule.sizes[size] as Rule;
+      block.height = px(ladder[size].height);
+      block.thumbSize = px(ladder[size].icon);
+    }
+  });
+const SLIDER_THUMB = () =>
+  derive("SliderThumb", (rule) => {
+    for (const size of SLIDER_SIZES)
+      (rule.sizes[size] as Rule).height = px(ladder[size].icon);
+  });
+const SLIDER_FIELD_INPUT = () =>
+  derive("SliderFieldInput", (rule) => {
+    for (const size of SLIDER_SIZES)
+      (rule.sizes[size] as Rule).gap = px(ladder[size].height / 2);
+  });
+
+/**
  * The field box's end: a field that has a control after its Input (a stepper · a button · a clear button) boxes
  * `end = py − border` (the control's box sits `py` from the box's outer edge, the border being the field box's
  * thick 2) and the row gap between Input and control is `py` — the one rule for NumberField · ComboBox ·
@@ -559,6 +597,11 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   ListBoxItem: LIST_BOX_ITEM(),
   GridListItem: GRID_LIST_ITEM(),
   Tree: TREE(),
+  Slider: SLIDER("Slider"),
+  RangeSlider: SLIDER("RangeSlider"),
+  SliderTrack: SLIDER_TRACK(),
+  SliderThumb: SLIDER_THUMB(),
+  SliderFieldInput: SLIDER_FIELD_INPUT(),
   Checkbox: TOGGLE("Checkbox"),
   Radio: TOGGLE("Radio"),
   Switch: TOGGLE("Switch"),

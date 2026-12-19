@@ -56,6 +56,11 @@ const WITH_SELECT = [
   "Breadcrumbs",
   "Breadcrumb",
   "TokenField",
+  "Slider",
+  "RangeSlider",
+  "SliderTrack",
+  "SliderThumb",
+  "SliderFieldInput",
   "Checkbox",
   "Radio",
   "Switch",
@@ -495,6 +500,32 @@ describe("formula set · A group rules", () => {
       const css = sheets.get("Switch")!;
       expect(css).toContain(`* ${step.height} / ${step.fontSize})`);
       expect(css).not.toContain("* 26 / 14)");
+    }
+  });
+
+  it("sliders: the track box is H, the thumb 1lh, the gap beside the track H/2 (= half a thumb + py) — the 4 bar stays", () => {
+    const sizes = (type: string) =>
+      table[type]!.sizes as Record<
+        string,
+        {
+          height?: number;
+          columnGap?: number;
+          gap?: number;
+          thumbSize?: number;
+          indicator?: { thumbSize: number; trackHeight: number };
+        }
+      >;
+    for (const size of ["S", "M", "L", "XL"] as const) {
+      const step = ladder[size];
+      for (const type of ["Slider", "RangeSlider"]) {
+        const block = sizes(type)[size]!;
+        expect(block.indicator!.thumbSize).toBe(step.icon);
+        expect(block.indicator!.trackHeight).toBe(4);
+        expect(block.columnGap).toBe(step.icon / 2 + step.py);
+      }
+      expect(sizes("SliderTrack")[size]!.height).toBe(step.height);
+      expect(sizes("SliderThumb")[size]!.height).toBe(step.icon);
+      expect(sizes("SliderFieldInput")[size]!.gap).toBe(step.height / 2);
     }
   });
 
