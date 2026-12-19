@@ -6,7 +6,7 @@
  * candidate set and reads both sides.
  *
  * Reaches beyond the families (G0 check 3 · 4 — breakdown §2.12): the manual sheets that win with a
- * `var(--spacing-*)` (GridListItem · TreeItem · Calendar cell — `manualBoxRules.ts` ·
+ * `var(--spacing-*)` (TreeItem · Calendar cell — `manualBoxRules.ts` ·
  * `skiaPrimitives.ts` read the same step), and the derived sizes (`{size.height-sm.*}` ·
  * `{size.field-button.*}` · `{size.bar.min-width}`) that stay S2's in every set — a set does not
  * name them (Phase 2 decides whether they derive from `controlHeight`).

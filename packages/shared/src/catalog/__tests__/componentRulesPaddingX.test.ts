@@ -47,6 +47,9 @@ describe("ADR-912 — componentRulesTable paddingX 데이터 갭 회귀 방지",
     const violations: string[] = [];
     for (const type of cutoverTypes) {
       for (const { size, value } of definedPaddingXValues(type)) {
+        // (a spacing step — `{spacing.md}` — is a token the theme resolves to a number: GridListItem's row padding)
+        if (typeof value === "string" && /^\{spacing\.[\w-]+\}$/.test(value))
+          continue;
         if (typeof value !== "number" || !Number.isFinite(value)) {
           violations.push(
             `${type}.sizes.${size}.paddingX = ${JSON.stringify(value)}`,

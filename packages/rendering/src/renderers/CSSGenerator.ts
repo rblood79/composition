@@ -275,17 +275,25 @@ export function generateCSS<Props>(
   // Container/Composite 컴포넌트: 수동 CSS가 구조 담당, Spec은 Skia용 — 상태 트리가 있으면 그 블록만
   //   (ADR-297 Phase 3g: 수동 sheet 의 selected · focus 규칙을 rule 트리로 옮긴 자리).
   if (spec.skipCSSGeneration) {
-    if (!_stateStylesCss?.length) return null;
+    // ADR-345: a skip rule's `rootSelectors` are emitted too — a type whose manual sheet moved into its rule
+    //   states its root class' blocks there (the box itself — base · size blocks — stays the sheet's, so no base
+    //   `display` · `font-family` lands on it). `staticSelectors` · `sizeSelectors` stay the sheet's (a Label's
+    //   carry unresolved tokens).
+    const rootRules = generateRootSelectorRules(spec);
+    if (!_stateStylesCss?.length && rootRules.length === 0) return null;
     return [
       `/* ============================================================`,
       ` * AUTO-GENERATED from catalog ${spec.name} — DO NOT EDIT MANUALLY`,
       ` * Source: packages/shared/src/catalog/generated/componentRulesTable.ts`,
-      ` * State styles only — the rest of its DOM visuals is a manual sheet (skipCSSGeneration)`,
+      rootRules.length > 0
+        ? ` * State styles · root selectors only — the rest of its DOM visuals is a manual sheet (skipCSSGeneration)`
+        : ` * State styles only — the rest of its DOM visuals is a manual sheet (skipCSSGeneration)`,
       ` * ============================================================ */`,
       "",
       "@layer components {",
       "",
-      ..._stateStylesCss,
+      ...(_stateStylesCss ?? []),
+      ...(rootRules.length > 0 ? ["", ...rootRules] : []),
       "",
       "} /* @layer components */",
     ].join("\n");
@@ -848,8 +856,19 @@ export function sizeLengthCss(
 ): string {
   const ref = size.lengthRefs?.[key];
   const css = ref ? ruleLengthCss(ref) : undefined;
-  if (!css) return `${(size as unknown as Record<string, unknown>)[key]}px`;
+  if (!css)
+    return plainLengthCss((size as unknown as Record<string, unknown>)[key]);
   return pin ? `var(${pin(key)}, ${css})` : css;
+}
+
+/**
+ * A size length that is not a relative form: px for a number, a spacing step (`{spacing.md}` — ADR-345, a row's
+ * padding that follows the theme's spacing axis as the manual sheet's `var(--spacing-md)` did) as its variable.
+ */
+function plainLengthCss(value: unknown): string {
+  return typeof value === "string" && /^\{spacing\.[\w-]+\}$/.test(value)
+    ? tokenToCSSVar(value as TokenRef)
+    : `${value}px`;
 }
 
 /**
@@ -926,12 +945,12 @@ function generateSizeStyles(
     // (ADR-345 §3.1 — a set's stated centring takes this path too; the default set keeps its numbers.)
     const y =
       (size.controlPaddingY === "center" && controlPaddingBlock(size)) ||
-      `${size.paddingY}px`;
+      plainLengthCss(size.paddingY);
     lines.push(`  padding: ${y} ${pr} ${y} ${pl};`);
   } else {
     const block = controlPaddingBlock(size);
     lines.push(
-      `  padding: ${block ?? `${size.paddingY}px`} ${paddingXCss(size, options?.lengthPin)};`,
+      `  padding: ${block ?? plainLengthCss(size.paddingY)} ${paddingXCss(size, options?.lengthPin)};`,
     );
   }
 

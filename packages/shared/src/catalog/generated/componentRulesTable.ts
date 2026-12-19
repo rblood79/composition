@@ -1,4 +1,9 @@
 import {
+  GRID_LIST_ITEM_DROP_OVERLAY,
+  GRID_LIST_ITEM_LEADING_CHILDREN,
+  GRID_LIST_ITEM_ROOT_SELECTORS,
+} from "../rule/gridListDom";
+import {
   LISTBOX_ITEM_ROOT_SELECTORS,
   LISTBOX_ROOT_SELECTORS,
 } from "../rule/listBoxDom";
@@ -7541,15 +7546,55 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   },
   GridList: {
     // ADR-297 Phase 3g — the list's focus · drop target (옛 수동 `GridList.css` — 생성 sheet 가 없는 rule 이라 상태
-    //   블록만 담은 `generated/GridList.css`).
+    //   블록만 담은 `generated/GridList.css`). ADR-345: the sheet's other declarations are the `default` leaves here —
+    //   the list's box (display · gap · border · radius · fill · width) is the Canvas record's inline style, so only
+    //   what no record carries stays: the colour, the box model, the focus outline's resting `none`, forced colors,
+    //   the sections' column and header, the drop indicator.
     partStateStyles: {
       "&%": {
+        color: { default: "var(--fg)" },
+        boxSizing: { default: "border-box" },
+        forcedColorAdjust: { default: "none", forcedColors: "auto" },
         background: { isDropTarget: "var(--accent-subtle)" },
         outline: {
+          default: "none",
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
           isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: { isDropTarget: "-1px" },
+      },
+      // Sections: each a column of the same rows, its header across.
+      "& > .react-aria-GridListSection%": {
+        display: { default: "grid" },
+        gap: { default: "0" },
+        width: { default: "100%" },
+        gridTemplateColumns: { default: "minmax(0, 1fr)" },
+      },
+      "& > .react-aria-GridListSection > .react-aria-GridListHeader%": {
+        gridColumn: { default: "1 / -1" },
+      },
+      "& .react-aria-GridListHeader%": {
+        position: { default: "sticky" },
+        zIndex: { default: "2" },
+        top: { default: "calc(var(--spacing-sm) * -1)" },
+        fontSize: { default: "var(--text-base)" },
+        fontWeight: { default: "500" },
+        background: { default: "var(--bg-overlay)" },
+        border: { default: "var(--border-width-hairline) solid var(--border)" },
+        borderRadius: { default: "var(--radius-lg)" },
+        padding: { default: "var(--spacing-xs) var(--spacing-lg)" },
+        cursor: { default: "default" },
+        userSelect: { default: "none" },
+      },
+      // A drop indicator: hidden until it is the target.
+      "& .react-aria-DropIndicator%": {
+        display: { default: "none", isDropTarget: "block" },
+        outline: {
+          isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
+        outlineOffset: { isDropTarget: "-1px" },
+        background: { isDropTarget: "var(--accent-subtle)" },
+        borderRadius: { isDropTarget: "var(--radius-lg)" },
       },
     },
     // 2026-07-29 사용자 보고("components page 에서 Container Align 을 주면 GridList 자식이
@@ -7593,6 +7638,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   GridListItem: {
     // ADR-297 Phase 3g — the row's drag handle focus (옛 수동 `GridList.css`).
     partStateStyles: {
+      // (the row's drop-target overlay — the sheet's `&[data-drop-target]::before`)
+      "&%::before": GRID_LIST_ITEM_DROP_OVERLAY,
       '& .react-aria-Button[slot="drag"]%': {
         // (S2 `dnd-utils.tsx` `dragButton` `borderRadius: 'sm'`.)
         borderRadius: { isFocusVisible: "var(--radius-sm)" },
@@ -7657,13 +7704,29 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       stateStyles: {
         // (ADR-297 Phase 3g: the row's keyboard ring sits inside it — was the manual `GridList.css`)
         outline: {
+          default: "none",
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
         ...DISABLED_STATE,
+        color: { isDisabled: "var(--fg-disabled)" },
         // (ADR-297 Phase 3b: the row's resting cursor — was the manual `GridList.css` root, which a `:where` state
         //   block no longer outranks)
         cursor: { default: "default", isDisabled: "not-allowed" },
+      },
+      // The S2 ListView row's grid · line · slots (the old `GridList.css` row block — `rule/gridListDom.ts`); its
+      //   leading visual's margin is the size block's (`sizeSelectors` — a set's `gap`).
+      composition: {
+        delegation: [],
+        sizeSelectors: {
+          M: Object.fromEntries(
+            GRID_LIST_ITEM_LEADING_CHILDREN.map((selector) => [
+              selector,
+              { "margin-right": "var(--spacing-sm)" },
+            ]),
+          ),
+        },
+        rootSelectors: GRID_LIST_ITEM_ROOT_SELECTORS,
       },
     },
     // ADR-912 collection sub-part cutover (2026-06-14, TreeItem escape 선례 동형):
@@ -7745,11 +7808,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-sm}",
         lineHeight: "{typography.text-sm--line-height}",
         borderRadius: "{radius.none}",
-        // height 0 = content-fit (a row at least 40 — `manualBoxRules` GridListItem `minHeight`).
+        // height 0 = content-fit (a row at least 40).
         height: 0,
-        // The S2 ListView row padding (8 · 12); its label over its description 2 apart.
-        paddingX: 12,
-        paddingY: 8,
+        minHeight: 40,
+        // The S2 ListView row padding (8 · 12 — the spacing steps, as the old sheet's `var(--spacing-sm|md)`:
+        //   a theme's spacing axis reaches the rows); its label over its description 2 apart.
+        paddingX: "{spacing.md}",
+        paddingY: "{spacing.sm}",
         gap: 2,
         borderWidth: "{border.width.none}",
       },

@@ -61,11 +61,12 @@ describe("collection item 시각 metric (catalog SSOT)", () => {
 
     // 2026-10-25 — the S2 ListView row (사용자 「GridList 를 S2 ListView 처럼 목록 행으로」): padded
     //   8 · 12, its label over its description 2 apart.
-    it("sizes.M — paddingX 12 / paddingY 8 / gap 2 (S2 ListView 행)", () => {
+    it("sizes.M — paddingX `{spacing.md}` (12) / paddingY `{spacing.sm}` (8) / gap 2 (S2 ListView 행)", () => {
       const md = rule?.sizes?.M as Record<string, unknown> | undefined;
       expect(md).toBeDefined();
-      expect(md?.paddingX).toBe(12);
-      expect(md?.paddingY).toBe(8);
+      // (the spacing steps, as the old manual sheet's `var(--spacing-md|sm)` — a theme's spacing axis reaches the rows)
+      expect(md?.paddingX).toBe("{spacing.md}");
+      expect(md?.paddingY).toBe("{spacing.sm}");
       expect(md?.gap).toBe(2);
     });
 

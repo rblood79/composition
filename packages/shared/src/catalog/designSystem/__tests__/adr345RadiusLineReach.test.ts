@@ -34,7 +34,8 @@ afterEach(() => {
 
 describe("ADR-345 manual part corners and line heights follow the theme", () => {
   it("GridList section header — `--radius-lg` · hairline border as token refs, line height inherited", () => {
-    expect(sheet("GridList.css")).toMatch(
+    // (the GridList rule's `partStateStyles` — the generated sheet; the manual `GridList.css` held it before)
+    expect(sheet("generated/GridList.css")).toMatch(
       /border:\s*var\(--border-width-hairline\)\s+solid\s+var\(--border\);\s*border-radius:\s*var\(--radius-lg\)/,
     );
     const header = part("GridList", "Header", "GridListSection");
@@ -46,8 +47,9 @@ describe("ADR-345 manual part corners and line heights follow the theme", () => 
   });
 
   it("GridListItem image — `--radius-sm` as a token ref", () => {
-    expect(sheet("GridList.css")).toMatch(
-      /border-radius:\s*var\(--radius-sm\)/,
+    // (the GridListItem rule's `rootSelectors` — the generated sheet)
+    expect(sheet("generated/GridListItem.css")).toMatch(
+      /\.react-aria-Image\s*\{[^}]*border-radius:\s*var\(--(?:catalog-token-)?radius-sm\)/,
     );
     expect(part("GridListItem", "Image")?.visual).toMatchObject({
       radius: "{radius.sm}",

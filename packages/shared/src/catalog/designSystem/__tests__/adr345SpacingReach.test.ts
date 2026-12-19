@@ -27,8 +27,8 @@ function installSpacing(spacing: Record<string, number>): void {
 afterEach(() => installThemeMaps(null));
 
 describe("ADR-345 manual box spacing follows the installed {spacing.*}", () => {
-  it("GridListItem padding — GridList.css `var(--spacing-sm) var(--spacing-md)`", () => {
-    expect(sheet("GridList.css")).toMatch(
+  it("GridListItem padding — the rule's size block `{spacing.sm}` · `{spacing.md}` (generated `var(--spacing-sm) var(--spacing-md)`)", () => {
+    expect(sheet("generated/GridListItem.css")).toMatch(
       /padding:\s*var\(--spacing-sm\)\s+var\(--spacing-md\)/,
     );
     expect(manualBoxRule("GridListItem")?.visual).toMatchObject({

@@ -228,6 +228,13 @@ export const INTENTIONAL_LITERAL: readonly IntentionalLiteral[] = [
       "S2 값 그대로 — `ComboBox.tsx` `listboxItem` 의 `rowGap: space(1)` (label ↔ description, spacing 단 밖의 1px)",
   },
   {
+    component: "GridListItem",
+    key: "minHeight",
+    values: { M: 40 },
+    reason:
+      "S2 값 그대로 — `ListView.tsx` `listitem` 행 최소 높이 40 (옛 수동 `GridList.css` 의 `min-height: 40px` — 터치에서 그대로)",
+  },
+  {
     component: "Slot",
     key: "minHeight",
     values: { S: 40, M: 60, L: 80 },
@@ -658,6 +665,11 @@ describe("ADR-297 G3 (e) — & 자신의 상태 분기 = 상태 트리 (3c)", ()
       keys: ["&:has(.rating-thumb[data-focus-visible])"],
       reason:
         "ADR-321 Phase 5 — Rating 의 focus ring (design-data `focus-indicator` 2 · 간격 2). RAC Slider 의 root 는 focus 표시가 없고 (focus 는 SliderThumb 의 range input) ring 은 별 줄 상자에 그린다 — Canvas 는 focus 를 그리지 않는다 (실행 상태)",
+    },
+    GridListItem: {
+      keys: ["&[data-dragging]", "&[data-href]"],
+      reason:
+        "ADR-345 — `GridList.css` 에서 옮긴 행의 끌리는 상태 `opacity: 0.6` 과 링크 행의 `cursor: pointer`. 상태 어휘에 `isDragging` 이 없고, `isLink` 는 `[href]` 인데 RAC GridListItem 은 `div` 에 `data-href` 를 단다. Canvas 는 끌기 · 링크 이동을 그리지 않는다 (DOM 만 — 실행 상태)",
     },
     ListBoxItem: {
       keys: ["&[data-dragging]"],

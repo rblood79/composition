@@ -500,13 +500,33 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     const lineHeight = textPx("text-sm--line-height");
     const descSize = textPx("text-xs");
     const descLine = textPx("text-xs--line-height");
+    // ADR-345: the row's padding · minimum height · leading margin are the active rule's (the size block and its
+    // `sizeSelectors` — the DOM's sheet is generated from them), so a design system set that changes them moves
+    // the Canvas with the DOM.
+    const block = sizesOf("GridListItem").M;
+    const paddingX = px(block?.paddingX) ?? space("md");
+    const paddingY = px(block?.paddingY) ?? space("sm");
+    const leadingMargin =
+      cssLength(
+        (
+          activeComponentRulesTable().GridListItem?.structure?.composition as
+            | {
+                sizeSelectors?: Record<
+                  string,
+                  Record<string, Record<string, string>>
+                >;
+              }
+            | undefined
+        )?.sizeSelectors?.M?.[".react-aria-Image"]?.["margin-right"],
+      ) ?? space("sm");
     const leading: CompiledPartRule["layout"] = {
       gridColumnStart: "1",
       gridRowStart: "1",
       gridRowEnd: "3",
-      marginRight: `${space("sm")}px`,
+      marginRight: `${leadingMargin}px`,
     };
     return {
+      followsRule: true,
       layout: {
         display: "grid",
         gridTemplateColumns: "auto minmax(0, 1fr)",
@@ -516,11 +536,11 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       },
       visual: {
         width: "100%",
-        minHeight: 40,
-        paddingTop: space("sm"),
-        paddingBottom: space("sm"),
-        paddingLeft: space("md"),
-        paddingRight: space("md"),
+        minHeight: px(block?.minHeight) ?? 40,
+        paddingTop: paddingY,
+        paddingBottom: paddingY,
+        paddingLeft: paddingX,
+        paddingRight: paddingX,
         borderStyle: "solid",
         borderColor: "var(--border)",
         borderTopWidth: 0,

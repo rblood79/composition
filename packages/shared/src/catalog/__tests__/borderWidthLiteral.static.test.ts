@@ -223,7 +223,9 @@ describe("ADR-227 G3 — catalog border 폭 리터럴 0 ratchet", () => {
   //   Button rule 의 `isPicker.isQuiet` 분기) → border-bottom 2 (남은 것: DateInput · Disclosure).
   //   DateInput · DateRangePicker Group 이 S2 `FieldGroup` (Input 과 같은 테두리 트리 · focus 는 테두리 색) 으로
   //   (2026-11-09) → outline 0 · border-bottom 1 (남은 것: Disclosure).
-  it("확정 예외 목록은 고정 — outline 0 · border-bottom 1 (늘면 판정 필요)", () => {
+  //   GridListItem 행의 아래 선 (2026-12-19 — 수동 `GridList.css` 에서 rule `rootSelectors` 로: S2 ListView 의 1px
+  //   구분선, 옛 시트의 리터럴 그대로) → border-bottom 2.
+  it("확정 예외 목록은 고정 — outline 0 · border-bottom 2 (늘면 판정 필요)", () => {
     let outline = 0;
     let borderBottom = 0;
     walk(COMPONENT_RULES_TABLE, (key, v) => {
@@ -235,7 +237,7 @@ describe("ADR-227 G3 — catalog border 폭 리터럴 0 ratchet", () => {
     });
     expect({ outline, borderBottom }).toEqual({
       outline: 0,
-      borderBottom: 1,
+      borderBottom: 2,
     });
   });
 });
