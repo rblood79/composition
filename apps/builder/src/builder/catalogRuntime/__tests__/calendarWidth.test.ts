@@ -234,21 +234,27 @@ describe("Calendar · RangeCalendar width = the references' (no size)", () => {
       "../../../../../../packages/shared/src/components/styles",
     );
     const common = readFileSync(join(styles, "CalendarCommon.css"), "utf8");
-    const grid = common.slice(
-      common.indexOf(".react-aria-RangeCalendar .react-aria-CalendarGrid {"),
+    // ADR-345: a catalog grid's box · cells are the CalendarGrid rule's sheet; the cell side is the
+    //   variable the renderer writes from that rule.
+    const sheet = readFileSync(
+      join(styles, "generated/CalendarGrid.css"),
+      "utf8",
+    );
+    const grid = sheet.slice(
+      sheet.indexOf(".react-aria-CalendarGrid:where([data-catalog-id]) {"),
     );
     expect(grid.slice(0, grid.indexOf("}"))).toMatch(
-      // ADR-295 Phase 1: 칸 30px 고정 (종전 글자 토큰 text-3xl — 글자 값이 S2 로 바뀌어 Canvas 와 갈렸다)
-      /width: calc\(7 \* \(30px \+ 2 \* var\(--spacing-2xs\)\)\);\s*flex: 1 1 auto;\s*max-width: 100%;\s*min-width: 0;\s*table-layout: fixed;/,
+      /width: calc\(7 \* \(var\(--calendar-cell, 30px\) \+ 2 \* var\(--spacing-2xs\)\)\);\s*flex: 1 1 auto;\s*max-width: 100%;\s*min-width: 0;\s*table-layout: fixed;/,
     );
     // (a cell is its column less the td padding — a square)
-    expect(common).toMatch(/\.react-aria-CalendarCell \{\s*aspect-ratio: 1;/);
-    expect(common).not.toContain("cqw");
+    expect(sheet).toMatch(/\.react-aria-CalendarCell \{\s*aspect-ratio: 1;/);
+    expect(common + sheet).not.toContain("cqw");
     for (const sheet of [
       "CalendarCommon.css",
       "Calendar.css",
       "RangeCalendar.css",
       "generated/Calendar.css",
+      "generated/CalendarGrid.css",
       "generated/RangeCalendar.css",
     ])
       expect(readFileSync(join(styles, sheet), "utf8"), sheet).not.toContain(

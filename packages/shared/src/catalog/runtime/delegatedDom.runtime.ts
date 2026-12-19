@@ -32,6 +32,7 @@ import { CatalogImageCoordinator } from "./imageCoordinator.components";
 import { getPrimitiveBinding } from "../bindings";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
 import { catalogUnavailableDateTest } from "./unavailableDates";
+import { catalogCalendarCellSize } from "../resolvers/resolveCatalogRuleCanvasBox";
 import { catalogEffectiveStaticColor } from "./staticBackdrop";
 import { catalogSelectBoxText } from "./selectBoxText";
 import { selectBoxDisabledKeys } from "./selectBoxSelection";
@@ -5804,7 +5805,12 @@ function calendarElement(
     {
       ...marker(input),
       ...hiddenRacProps(input),
-      style: input.style,
+      // ADR-345: the day cell's side from the CalendarGrid rule (the Canvas reads the same) — the grid, its
+      //   weekday row and the nav Buttons size by it.
+      style: {
+        "--calendar-cell": `${catalogCalendarCellSize(7) ?? 30}px`,
+        ...input.style,
+      },
       "data-variant": str(props.variant || "default"),
       // (No `data-size` — the calendar has no size, 2026-10-13: its month follows its width.)
       "aria-label":

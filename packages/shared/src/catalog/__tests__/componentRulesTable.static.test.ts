@@ -661,6 +661,11 @@ describe("ADR-297 G3 (e) — & 자신의 상태 분기 = 상태 트리 (3c)", ()
       reason:
         "ADR-345 2e-2 — `Badge.css` 에서 옮긴 DOM 값. `isDot` · `isPulsing` · `overflowMode` 는 상태 어휘에 없는 composition prop 이고 (Canvas 는 dot 을 `skiaPrimitive dot` 으로 그리고 pulse · 전환은 그리지 않는다), `white-space` 는 같은 `containerVariants` 블록에서 파생해 Canvas 와 한 값을 읽는다 (DOM 만 전환 · 애니메이션 — ADR-223 의 transition 과 같은 부류)",
     },
+    CalendarGrid: {
+      keys: ["&:where([data-catalog-id])"],
+      reason:
+        "ADR-345 — 수동 `CalendarCommon.css` 에서 옮긴 달력 표의 상자 (칸 7개 폭 · table-layout). 상태가 아니라 문서 노드만 고르는 선택자다 (일정의 RAC grid 는 제외) — Canvas 는 같은 폭을 `manualBoxRules` CalendarGrid 로 읽는다",
+    },
     Rating: {
       keys: ["&:has(.rating-thumb[data-focus-visible])"],
       reason:
@@ -954,7 +959,12 @@ const SPACING_KEY = /gap|margin/i;
 const DEFINITION_LAYOUT =
   "camelCase containerStyles — library 정의 layout 이 px 만 받는다 (`library.definition.layout.*`)";
 
+const CALENDAR_HEADER_SPACING =
+  "달력 머리 행 — 월 묶음 사이 24 (template 의 월 grid frame `gap: 24` 와 짝) · 묶음 안 4. Canvas (`manualBoxRules` CalendarHeader · CalendarMonth) 와 Toolbar 의 기간 머리 (`CalendarCommon.css`) 가 같은 글자를 읽어 테마 간격 축을 따르지 않는다";
+
 const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
+  Calendar: CALENDAR_HEADER_SPACING,
+  RangeCalendar: CALENDAR_HEADER_SPACING,
   Form: "S2 와 일부러 다르게 둔 값 — field 사이 12 · 16 · 20 · 24 (S2 `Form.tsx` rowGap 16 · 20 · 24 · 32 · 40). 사용자 결정 2026-12-05 「지금 값 유지」",
   SideNav:
     "구획 margin-top 24 — Canvas 가 이 글자를 px 로 읽는다 (`runtime/sideNav.ts` SideNavSection 자리)",

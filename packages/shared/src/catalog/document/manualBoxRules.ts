@@ -29,6 +29,7 @@ import type { Scalar } from "./types";
 
 import { catalogActionBadgeCornerParts } from "../rule/actionBadge";
 import { TREE_ROW_KEY } from "../rule/treeDom";
+import { catalogCalendarCellSize } from "../resolvers/resolveCatalogRuleCanvasBox";
 
 export interface ManualBoxRule {
   /**
@@ -124,18 +125,16 @@ const sizesOf = (type: string) =>
  * ADR-256 Phase 9 — a calendar header's nav Button side · heading font (`CalendarCommon.css`). The
  * calendar has no size (사용자 2026-10-13 — RAC · S2 take none): the header is fixed.
  */
-// `nav` 는 상자 크기 (px) — 글자 토큰이 아니다. ADR-295 Phase 1 (2026-10-30): 종전 `text-3xl` (30) 을 상자로
-//   썼는데 글자 값이 S2 로 바뀌면서 (30 → 25) 월 폭 (`CalendarGrid` iconSize) 과 갈렸다 — 값을 고정하고 DOM
-//   (`CalendarCommon.css`) 도 같은 30px. S2 달력 치수 정렬은 Phase 3.
-const CALENDAR_HEADER = { nav: 30, font: "text-sm", triggerInset: 8 } as const;
+// nav Button 상자 = 날짜 칸 (`catalogCalendarCellSize` — DOM `--calendar-cell`).
+const CALENDAR_HEADER = { font: "text-sm", triggerInset: 8 } as const;
 
 /**
  * A calendar grid's own width: 7 cells (`CalendarGrid` rule `iconSize + 4`) plus the tds' 2px padding
- * each side (`CalendarCommon.css` `.react-aria-CalendarGrid`) — a calendar given a width stretches it.
+ * each side (`rule/calendarDom.ts`) — a calendar given a width stretches it.
  */
 const calendarMonthWidth = (): number | undefined => {
-  const icon = px(sizesOf("CalendarGrid").M?.iconSize);
-  return icon === undefined ? undefined : 7 * (icon + 4 + 2 * space("2xs"));
+  const cell = catalogCalendarCellSize(7);
+  return cell === undefined ? undefined : 7 * (cell + 2 * space("2xs"));
 };
 
 /** RAC reference header gap (Calendar.md 「Month and year pickers」 `gap: 4`) — `CalendarCommon.css`. */
@@ -661,6 +660,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   CalendarGrid: (): ManualBoxRule => {
     const width = calendarMonthWidth();
     return {
+      followsRule: true,
       layout: { flexGrow: "1", flexShrink: "1", maxWidth: "100%" },
       ...(width ? { visual: { width, minWidth: 0 } } : {}),
     };
@@ -694,7 +694,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     // 4}}`): 4px between the group's parts (`CalendarCommon.css`, 2026-10-13).
     visual: { gap: CALENDAR_HEADER_GAP, minWidth: 0 },
     parts: ((): CompiledPartRule[] => {
-      const navHeight = CALENDAR_HEADER.nav;
+      const navHeight = catalogCalendarCellSize(7);
       const fontSize = textPx(CALENDAR_HEADER.font);
       const ratio =
         (px("{typography.text-base--line-height}") ?? 0) /

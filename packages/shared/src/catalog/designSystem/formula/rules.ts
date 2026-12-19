@@ -316,6 +316,21 @@ const DIALOG = () =>
   });
 
 /**
+ * A calendar is one size (M — RAC · S2 take none). A day cell is a one-line control: its side is `H`, and the
+ * header's nav Buttons and weekday row take the same (`iconSize` is the grid's slot — the cell is `iconSize + 4`).
+ * The header row stands `py` over the grid, the sibling distance. The 24 between two months stays (the month
+ * grids' frame states it in the template).
+ */
+const CALENDAR = (type: "Calendar" | "RangeCalendar") =>
+  derive(type, (rule) => {
+    (rule.sizes.M as Rule).gap = px(ladder.M.py);
+  });
+const CALENDAR_GRID = () =>
+  derive("CalendarGrid", (rule) => {
+    (rule.sizes.M as Rule).iconSize = px(ladder.M.height - 4);
+  });
+
+/**
  * A slider: its track box is a control (`H`), its thumb the box's filled icon (`1lh` — `py` to the track box's
  * top and bottom), the 4 bar a line outside the formula. A thumb at either end hangs half its width past the
  * track, so the gap between the track and what stands beside it (a side label · the value · the number field)
@@ -810,6 +825,9 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Popover: POPOVER(),
   Dialog: DIALOG(),
   Disclosure: DISCLOSURE(),
+  Calendar: CALENDAR("Calendar"),
+  RangeCalendar: CALENDAR("RangeCalendar"),
+  CalendarGrid: CALENDAR_GRID(),
   Slider: SLIDER("Slider"),
   RangeSlider: SLIDER("RangeSlider"),
   SliderTrack: SLIDER_TRACK(),

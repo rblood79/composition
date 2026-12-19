@@ -241,21 +241,31 @@ describe("field trigger buttons — no generic Button min-width", () => {
  * resets it; the Canvas header row reads the nav width without the floor.
  */
 describe("Calendar nav buttons — no generic Button min-width", () => {
-  it("the shared Calendar sheet resets min-width on the nav buttons", () => {
-    const css = readFileSync(
+  it("the calendar rules' sheets reset min-width on the nav buttons", () => {
+    // ADR-345: a catalog calendar's header is its rule's (`rule/calendarDom.ts`); a Gantt toolbar's
+    //   period header stays the manual sheet's.
+    for (const type of ["Calendar", "RangeCalendar"]) {
+      const css = readFileSync(resolve(GENERATED, `${type}.css`), "utf8");
+      const at = css.indexOf(
+        `.react-aria-${type} header > .month > .react-aria-Button {`,
+      );
+      expect(at, type).toBeGreaterThan(-1);
+      expect(css.slice(at, css.indexOf("}", at))).toContain(
+        "min-width: unset;",
+      );
+    }
+    const common = readFileSync(
       resolve(GENERATED, "../CalendarCommon.css"),
       "utf8",
     );
-    const block = css.slice(
-      // (2026-10-13: the header's own Buttons only — a picker's Select trigger keeps its own box.)
-      // (2026-11-18 S2: the Buttons sit in the header row's heading group — `.month`.)
-      // (2026-12-03 `f5b6ebc` — a Gantt toolbar's period header shares the block: its selector
-      //  follows the RangeCalendar's, so the block is found by its first selector.)
-      css.indexOf(
-        ".react-aria-Calendar header > .month > .react-aria-Button,\n  .react-aria-RangeCalendar header > .month > .react-aria-Button,",
+    const toolbar = common.slice(
+      common.indexOf(
+        ".react-aria-Toolbar header > .month > .react-aria-Button {",
       ),
     );
-    expect(block.slice(0, block.indexOf("&["))).toContain("min-width: unset;");
+    expect(toolbar.slice(0, toolbar.indexOf("&["))).toContain(
+      "min-width: unset;",
+    );
   });
 
   // 사용자 2026-10-13 「높이가 30 이면 넓이도 30 이어야」: a square, like the reference starter's

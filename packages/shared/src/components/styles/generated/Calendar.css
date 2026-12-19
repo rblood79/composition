@@ -141,11 +141,123 @@
   background: var(--fg-on-negative);
 }
 
+/* ── Tier 2: Composite Delegation ── */
+
+
 @media (forced-colors: active) {
   .react-aria-Calendar {
     forced-color-adjust: auto;
   }
 }
+
+
+  .react-aria-Calendar header {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .react-aria-Calendar header > .month {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex: 1 1 0%;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .react-aria-Calendar header .react-aria-Select {
+    flex: 1 1 0%;
+    width: auto;
+    min-width: 0;
+    contain: inline-size;
+  }
+
+  .react-aria-Calendar header .react-aria-Select .react-aria-Button {
+    padding-left: 8px;
+  }
+
+  .react-aria-Calendar header :is(.react-aria-Heading, .react-aria-CalendarHeading) {
+    flex: 1;
+    margin: 0;
+    text-align: center;
+    font-weight: var(--font-weight-bold);
+    font-size: var(--catalog-token-text-sm);
+    line-height: var(--catalog-token-text-base--line-height);
+    color: var(--fg);
+  }
+
+  .react-aria-Calendar header > .month > .react-aria-Button {
+    --btn-radius: var(--catalog-token-radius-sm);
+    --btn-padding: 0;
+    display: flex;
+    justify-content: center;
+    width: var(--calendar-cell, 30px);
+    height: var(--calendar-cell, 30px);
+    min-width: unset;
+    min-height: 0;
+    flex-shrink: 0;
+    background: transparent;
+    color: var(--fg);
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .react-aria-Calendar header > .month > .react-aria-Button[data-hovered] {
+    background: var(--bg-muted);
+  }
+
+  .react-aria-Calendar header > .month > .react-aria-Button[data-pressed] {
+    background: var(--bg-emphasis);
+  }
+
+  .react-aria-Calendar header > .month > .react-aria-Button > .react-aria-Icon {
+    height: auto;
+  }
+
+  .react-aria-Calendar .react-aria-CalendarCell {
+    position: relative;
+    text-align: center;
+    cursor: default;
+    outline: none;
+    forced-color-adjust: none;
+    color: var(--fg);
+  }
+
+  .react-aria-Calendar .react-aria-CalendarCell:where([data-hovered]) {
+    background: var(--bg-muted);
+    cursor: pointer;
+  }
+
+  .react-aria-Calendar .react-aria-CalendarCell:where([data-today])::after {
+    content: "";
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 6px;
+    height: 6px;
+    border-radius: var(--catalog-token-radius-full);
+    background: var(--accent);
+  }
+
+  .react-aria-Calendar .react-aria-CalendarCell[data-outside-month] {
+    display: none;
+  }
+
+  .react-aria-Calendar .react-aria-CalendarCell:where([data-pressed]) {
+    background: color-mix(in srgb, var(--bg-muted) 75%, black);
+  }
+
+  .react-aria-Calendar [slot="errorMessage"] {
+    font-size: var(--catalog-token-text-xs);
+    color: var(--negative);
+    margin-top: var(--spacing-sm);
+  }
 
 
 } /* @layer components */

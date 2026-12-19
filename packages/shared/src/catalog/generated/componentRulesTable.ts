@@ -15,6 +15,10 @@ import {
 import { tagGroupDomStyles } from "../rule/tagGroupDom";
 import { TREE_PART_STATE_STYLES } from "../rule/treeDom";
 import {
+  CALENDAR_GRID_ROOT_SELECTORS,
+  CALENDAR_ROOT_SELECTORS,
+} from "../rule/calendarDom";
+import {
   DIALOG_ROOT_SELECTORS,
   DIALOG_SIZE_SELECTORS,
   POPOVER_ROOT_SELECTORS,
@@ -2025,6 +2029,10 @@ const CALENDAR_STRUCTURE = {
     ...FOCUS_RING_STATE,
     ...DISABLED_STATE,
   },
+  composition: {
+    delegation: [],
+    rootSelectors: CALENDAR_ROOT_SELECTORS,
+  },
 } satisfies ComponentRule["structure"];
 
 /** Heading · Paragraph. */
@@ -3866,6 +3874,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         height: 0,
         iconSize: 26,
         gap: 0,
+      },
+    },
+    // ADR-345 — the table's DOM look (was `CalendarCommon.css`); the box itself is the record's.
+    structure: {
+      archetype: "simple",
+      element: "table",
+      skipCSSGeneration: true,
+      composition: {
+        delegation: [],
+        rootSelectors: CALENDAR_GRID_ROOT_SELECTORS,
       },
     },
   },
