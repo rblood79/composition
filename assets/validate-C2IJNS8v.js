@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-BDb18t30.js";
