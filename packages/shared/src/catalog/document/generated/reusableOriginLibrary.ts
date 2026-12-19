@@ -5457,8 +5457,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "width": "fit-content"
     },
     "layout": {
-      "display": "flex",
-      "flexDirection": "row"
+      "display": "flex"
     }
   },
   {
