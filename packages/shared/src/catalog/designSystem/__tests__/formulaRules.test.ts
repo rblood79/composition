@@ -8,7 +8,12 @@ import { hydrateDesignSystem } from "../hydrate";
 import { setActiveDesignSystem } from "../active";
 import { designSystemGeneratedSheets } from "../css";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
-import { resolveToken, type TokenRef } from "@composition/rendering";
+import {
+  resolveToken,
+  ruleSizeLengthRef,
+  scaledLengthRef as len,
+  type TokenRef,
+} from "@composition/rendering";
 import { catalogToastEdges } from "../../runtime/presence";
 import {
   catalogActionBarSpace,
@@ -181,8 +186,8 @@ describe("formula set · A group rules", () => {
       expect(trigger.bridges.gap).toBeUndefined();
       for (const size of FORMULA_SIZES) {
         expect(trigger.variables[size]).toEqual({
-          [`--${prefix}-btn-pad-start`]: `${ladder[size].px}px`,
-          [`--${prefix}-btn-pad-end`]: `${ladder[size].py}px`,
+          [`--${prefix}-btn-pad-start`]: len(ladder[size].px),
+          [`--${prefix}-btn-pad-end`]: len(ladder[size].py),
         });
         expect(rule.sizes[size]!.gap).toBe(ladder[size].gap);
       }
@@ -255,9 +260,9 @@ describe("formula set · A group rules", () => {
     ).structure.composition.staticSelectors;
     expect(ladder.L.fontSize).toBe(16);
     expect(selectors["& [data-otp-control]"]!.height).toBe(
-      `${ladder.L.height}px`,
+      len(ladder.L.height),
     );
-    expect(selectors["& [data-otp-cells]"]!.gap).toBe(`${ladder.L.gap}px`);
+    expect(selectors["& [data-otp-cells]"]!.gap).toBe(len(ladder.L.gap));
     expect(ladder.L.height).toBeGreaterThan(32); // S2 draws 32 for the same 16 font
   });
 
@@ -287,7 +292,7 @@ describe("formula set · A group rules", () => {
           '.react-aria-Icon[slot="icon"]',
         ])
           expect(selectors[selector]!["margin-right"]).toBe(
-            `${ladder[size].gap}px`,
+            len(ladder[size].gap),
           );
       }
     });
@@ -309,11 +314,11 @@ describe("formula set · A group rules", () => {
       expect(
         selectors['.react-aria-Icon[slot="selection"]']!.width,
         `${size} mark`,
-      ).toBe(`${ladder[size].icon}px`);
+      ).toBe(len(ladder[size].icon));
       expect(
         selectors['.react-aria-Icon[slot="icon"]']!["margin-inline-end"],
         `${size} gap`,
-      ).toBe(`${ladder[size].gap}px`);
+      ).toBe(len(ladder[size].gap));
     }
   });
 
@@ -338,7 +343,7 @@ describe("formula set · A group rules", () => {
     for (const margin of Object.values(
       rule.structure.composition.sizeSelectors.M!,
     ))
-      expect(margin["margin-right"]).toBe(`${ladder.M.gap}px`);
+      expect(margin["margin-right"]).toBe(len(ladder.M.gap));
   });
 
   it("Tree: the row's padding (py, px) · minimum height H · gap py — the Tree rule's row leaves", () => {
@@ -346,9 +351,11 @@ describe("formula set · A group rules", () => {
       partStateStyles: Record<string, Record<string, { default?: string }>>;
     };
     const row = rule.partStateStyles[TREE_ROW_KEY]!;
-    expect(row.padding!.default).toBe(`${ladder.M.py}px ${ladder.M.px}px`);
-    expect(row.minHeight!.default).toBe(`${ladder.M.height}px`);
-    expect(row.gap!.default).toBe(`${ladder.M.gap}px`);
+    expect(row.padding!.default).toBe(
+      `${len(ladder.M.py)} ${len(ladder.M.px)}`,
+    );
+    expect(row.minHeight!.default).toBe(len(ladder.M.height));
+    expect(row.gap!.default).toBe(len(ladder.M.gap));
   });
 
   it("the field box's end: every field with a control after its Input keeps py from the outer edge (padding py − 2) and py between them", () => {
@@ -383,7 +390,7 @@ describe("formula set · A group rules", () => {
       expect(tag.sizes[size]!.paddingX + 1, `${size} Tag paddingX`).toBe(
         step.px,
       );
-      const padding = `${step.py - 1}px ${step.px - 1}px`;
+      const padding = `${len(step.py - 1)} ${len(step.px - 1)}`;
       for (const selector of [
         `&:where([data-tag-size="${size}"]) .react-aria-Tag`,
         `& .react-aria-TagList:where([data-tag-size="${size}"]) .react-aria-Tag`,
@@ -399,13 +406,13 @@ describe("formula set · A group rules", () => {
         expect(
           group.partStateStyles[selector]!["padding-right"],
           selector,
-        ).toBe(`${step.py - 1}px`);
+        ).toBe(len(step.py - 1));
       const wrapper =
         group.partStateStyles[
           `&:where([data-tag-size="${size}"]) .tag-list-wrapper`
         ]!;
-      expect(wrapper.gap).toBe(`${step.gap}px`);
-      expect(wrapper["min-height"]).toBe(`${step.height}px`);
+      expect(wrapper.gap).toBe(len(step.gap));
+      expect(wrapper["min-height"]).toBe(len(step.height));
       // (a TagList has S · M · L only)
       if (list.sizes[size]) expect(list.sizes[size]!.gap).toBe(step.gap);
     }
@@ -432,32 +439,32 @@ describe("formula set · A group rules", () => {
       const side = (selector: string, property = "width") =>
         group.partStateStyles[`${at} ${selector}`]![property];
       expect(side('.react-aria-Tag > .react-aria-Icon[slot="icon"]')).toBe(
-        `${icon}px`,
+        len(icon),
       );
-      expect(side(".react-aria-Tag .tag-leading-icon")).toBe(`${icon}px`);
+      expect(side(".react-aria-Tag .tag-leading-icon")).toBe(len(icon));
       expect(side('.react-aria-Tag > .react-aria-Avatar[slot="avatar"]')).toBe(
-        `${icon}px`,
+        len(icon),
       );
       expect(side('.react-aria-Tag .react-aria-Button[slot="remove"]')).toBe(
-        `${icon}px`,
+        len(icon),
       );
       expect(
         side(
           '.react-aria-Tag .react-aria-Button[slot="remove"]',
           "border-radius",
         ),
-      ).toBe(`${icon / 2}px`);
-      expect(side(".react-aria-Tag .tag-remove-btn svg")).toBe(`${icon - 4}px`);
+      ).toBe(len(icon / 2));
+      expect(side(".react-aria-Tag .tag-remove-btn svg")).toBe(len(icon - 4));
       expect(tag.sizes[size]!.iconSize).toBe(icon - 4);
       // the data-driven chip the Canvas draws: the same glyphs and the same gap to the label as the sheet's
       expect(tag.sizes[size]!.leadingIconSize).toBe(icon);
       expect(tag.sizes[size]!.leadingAvatarSize).toBe(icon);
       expect(tag.sizes[size]!.leadingGap).toBe(ladder[size].gap);
       expect(side(".react-aria-Tag .tag-leading-icon", "margin-right")).toBe(
-        `${ladder[size].gap}px`,
+        len(ladder[size].gap),
       );
       expect(side(".react-aria-Tag .tag-leading-avatar", "margin-right")).toBe(
-        `${ladder[size].gap}px`,
+        len(ladder[size].gap),
       );
       // the box sits py from the chip's top and bottom: H = box + 2·py
       expect(icon + 2 * ladder[size].py).toBe(ladder[size].height);
@@ -688,7 +695,7 @@ describe("formula set · A group rules", () => {
       expect(table.Dialog!.sizes[size]!.gap).toBe(height / 2);
       // the footer stands H under the content: the Dialog's gap and as much again over its ButtonGroup
       expect(sheets.get("Dialog")).toContain(
-        `.react-aria-Dialog[data-size="${size}"] > .react-aria-ButtonGroup {\n    margin-top: ${height / 2}px;`,
+        `.react-aria-Dialog[data-size="${size}"] > .react-aria-ButtonGroup {\n    margin-top: calc(var(--catalog-token-size-unit) * ${height / 2} / 1);`,
       );
     }
   });
@@ -786,7 +793,9 @@ describe("formula set · Toast", () => {
 
   it("one control row around the close button: H + 2·py, the parts py apart", () => {
     const { py, px, height } = ladder.M;
-    expect(toast.sizes.M.toastEdge).toEqual({
+    // (the numbers a Canvas reads · the length the DOM writes for each)
+    const edge = toast.sizes.M.toastEdge as Record<string, number | string>;
+    expect({ ...edge }).toEqual({
       block: py,
       start: px,
       iconStart: py,
@@ -795,6 +804,9 @@ describe("formula set · Toast", () => {
       iconGap: py,
       rowGap: py,
     });
+    for (const [key, value] of Object.entries(edge))
+      if (key !== "room")
+        expect(ruleSizeLengthRef(edge, key), key).toBe(len(value as number));
     expect(toast.sizes.M.gap).toBe(py);
     expect(toast.sizes.M.minHeight).toBe(height + 2 * py);
 
@@ -803,21 +815,21 @@ describe("formula set · Toast", () => {
     const box = toast.containerStyles;
     const padding = `${box.paddingTop} ${box.paddingRight} ${box.paddingBottom} ${box.paddingLeft}`;
     expect(padding).toBe(
-      `${py}px calc(${2 * py}px + var(--catalog-token-size-height-M)) ${py}px calc(${2 * py}px + var(--catalog-token-size-icon-M))`,
+      `${len(py)} {length.size.unit*${2 * py}/1+size.height.M*1/1} ${len(py)} {length.size.unit*${2 * py}/1+size.icon.M*1/1}`,
     );
     for (const value of Object.values(
       toast.structure.stateStyles.padding.variant,
     ))
       expect(value).toBe(padding);
     expect(toast.structure.stateStyles.paddingLeft.variant.neutral).toBe(
-      `${px}px`,
+      len(px),
     );
     expect(toast.containerVariants.variant.neutral.styles["padding-left"]).toBe(
-      `${px}px`,
+      len(px),
     );
     const selectors = toast.structure.composition.rootSelectors;
-    expect(selectors["& > .toast-variant-icon"]!.styles.left).toBe(`${py}px`);
-    expect(selectors["& > .toast-close-button"]!.styles.right).toBe(`${py}px`);
+    expect(selectors["& > .toast-variant-icon"]!.styles.left).toBe(len(py));
+    expect(selectors["& > .toast-close-button"]!.styles.right).toBe(len(py));
   });
 
   it("the Canvas start · end of a placed Toast follow the set in use (default = S2's)", () => {
@@ -858,7 +870,7 @@ describe("formula set · containers", () => {
         : "";
       expect(css).toMatch(
         new RegExp(
-          `\\[data-size="${size}"\\] > \\.react-aria-Footer \\{[^}]*gap: ${py}px`,
+          `\\[data-size="${size}"\\] > \\.react-aria-Footer \\{[^}]*gap: calc\\(var\\(--catalog-token-size-unit\\) \\* ${py} / 1\\)`,
         ),
       );
       // (no size states the Content's gap — the default's one block holds at every size)

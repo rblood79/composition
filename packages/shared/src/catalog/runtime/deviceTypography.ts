@@ -16,6 +16,7 @@ import {
   DEVICE_TOUCH_REF,
   resolveToken,
   ruleLengthCss,
+  ruleSizeLengthRef,
   scaledLengthRef,
   tokenToCSSVar,
   type TokenRef,
@@ -157,6 +158,19 @@ export function catalogDeviceLength(ref: string): string | undefined {
 }
 
 /**
+ * A rule block's length as the DOM writes it inline: its device formula when the block states a length
+ * (`ruleSizeLengthRef`), else `px` (the number the Canvas reads).
+ */
+export function catalogRuleLengthCss<Px extends string | number>(
+  block: object | undefined,
+  key: string,
+  px: Px,
+): string | Px {
+  const ref = block ? ruleSizeLengthRef(block, key) : undefined;
+  return (ref && ruleLengthCss(ref)) || px;
+}
+
+/**
  * ADR-295 후속 — an S2 fixed sizing number (`size(n)`) the DOM writes inline from a desktop px (a thick
  * Slider bar · its row margins, a precise thumb): `calc(var(--catalog-token-size-unit) * n)` — the Canvas
  * reads the same number as `catalogScaledPx`.
@@ -272,6 +286,9 @@ const RELATIVE_LENGTH_PROPERTIES = {
   paddingX: ["paddingLeft", "paddingRight"],
   paddingLeft: ["paddingLeft"],
   paddingRight: ["paddingRight"],
+  paddingY: ["paddingTop", "paddingBottom"],
+  paddingTop: ["paddingTop"],
+  paddingBottom: ["paddingBottom"],
   gap: ["rowGap", "columnGap"],
 } as const;
 

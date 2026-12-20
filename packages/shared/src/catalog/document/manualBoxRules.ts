@@ -18,6 +18,7 @@ import {
  */
 import {
   resolveToken,
+  ruleSizeLengthRef,
   scaledLengthRef,
   type TokenRef,
 } from "@composition/rendering";
@@ -75,6 +76,8 @@ export function catalogTabIndicatorStyles(
 }
 /** A rule's CSS length in px: `12px`, or a `var(--radius-*)` step (the theme's value). */
 const cssLength = (value: string | undefined): number | undefined => {
+  // (a length ref — `scaledLengthRef(n)`, a design system set's — in the installed maps)
+  if (value?.startsWith("{length.")) return px(value);
   const step = /^var\(--radius-([\w-]+)\)$/.exec(value ?? "");
   if (step) return px(`{radius.${step[1]}}`);
   const space = /^var\(--spacing-([\w-]+)\)$/.exec(value ?? "");
@@ -387,7 +390,14 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       ...Object.keys(activeComponentRulesTable().ButtonGroup.sizes ?? {}).map(
         (size) => ({
           when: { size },
-          visual: { gap: catalogButtonGroupGap(size) },
+          // (a set's length ref — a token use in the definition: the record's gap goes inline as its formula)
+          visual: {
+            gap:
+              ruleSizeLengthRef(
+                activeComponentRulesTable().ButtonGroup.sizes?.[size] ?? {},
+                "gap",
+              ) ?? catalogButtonGroupGap(size),
+          },
         }),
       ),
       {
@@ -1269,7 +1279,9 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
           size,
           layout: {},
           visual: {
-            ...(typeof values.gap === "number" ? { gap: values.gap } : {}),
+            ...(typeof values.gap === "number"
+              ? { gap: ruleSizeLengthRef(values, "gap") ?? values.gap }
+              : {}),
             // (ADR-295 Phase 3b: the Tag's S2 control height `{size.height.<S>}` keeps its ref — the
             //   library makes it a token value, the DOM writes the device variable.)
             ...(typeof values.minHeight === "number" ||

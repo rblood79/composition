@@ -59,7 +59,11 @@ import {
   CascaderStateProvider,
 } from "../../components/Cascader";
 import { CatalogCalendarPickerContext } from "./calendarPickerContext";
-import { catalogDeviceScaledCss } from "./deviceTypography";
+import {
+  catalogDeviceScaledCss,
+  catalogRuleLengthCss,
+} from "./deviceTypography";
+import { activeComponentRulesTable } from "../designSystem/active";
 import { useCatalogDeviceUnit } from "./deviceUnit.runtime";
 
 import {
@@ -458,7 +462,13 @@ export function TagListRun({
             boxSizing: "border-box",
             minHeight: `var(--catalog-token-size-height-${size})`,
           },
-          gap: `${Number(input.node.visual.gap ?? 8)}px`,
+          gap: String(
+            catalogRuleLengthCss(
+              activeComponentRulesTable().TagList.sizes?.[size],
+              "gap",
+              `${Number(input.node.visual.gap ?? 8)}px`,
+            ),
+          ),
         })
       : null,
     createElement(

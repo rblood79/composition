@@ -126,8 +126,8 @@ const SELECT = (type: "Select" | "Cascader", prefix: "select" | "cascader") =>
       const variables = trigger.variables[size];
       if (!variables) continue;
       const step = ladder[size as FormulaSize];
-      variables[`--${prefix}-btn-pad-start`] = `${step.px}px`;
-      variables[`--${prefix}-btn-pad-end`] = `${step.py}px`;
+      variables[`--${prefix}-btn-pad-start`] = scaledLengthRef(step.px);
+      variables[`--${prefix}-btn-pad-end`] = scaledLengthRef(step.py);
       // the root's label ↔ field gap (the default's `centerPadding` — the height's slack / 2 = `py`)
       (rule.sizes[size] as Rule).gap = px(step.gap);
     }
@@ -260,7 +260,7 @@ const FILTER_BAR = () =>
     for (const [size] of FILTER_SIZES) {
       (rule.sizes[size] as Rule).gap = px(ladder[size].gap);
       // the chips inside their frame stand as far apart as the bar's other items
-      sizeSelectors[size]!["> div"]!.gap = `${ladder[size].gap}px`;
+      sizeSelectors[size]!["> div"]!.gap = scaledLengthRef(ladder[size].gap);
     }
   });
 const FILTER_CHIP = () =>
@@ -311,7 +311,7 @@ const DIALOG = () =>
       block.paddingY = px(height);
       block.gap = px(height / 2);
       sizeSelectors[size]!["> .react-aria-ButtonGroup"]!["margin-top"] =
-        `${height / 2}px`;
+        scaledLengthRef(height / 2);
     }
   });
 
@@ -370,21 +370,23 @@ const TOAST = () =>
     const { py, px: textStart, height } = ladder.M;
     const block = rule.sizes.M as Rule;
     block.toastEdge = {
-      block: py,
-      start: textStart,
-      iconStart: py,
-      end: py,
+      block: px(py),
+      start: px(textStart),
+      iconStart: px(py),
+      end: px(py),
       room: "control",
-      iconGap: py,
-      rowGap: py,
+      iconGap: px(py),
+      rowGap: px(py),
     };
     block.gap = px(py);
     block.minHeight = px(height + 2 * py);
     block.maxWidth = px(block.maxWidth as number);
 
     // the placed box
-    const room = `calc(${2 * py}px + var(--catalog-token-size-height-M))`;
-    const iconStart = `calc(${2 * py}px + var(--catalog-token-size-icon-M))`;
+    const room = `{length.size.unit*${2 * py}/1+size.height.M*1/1}`;
+    const iconStart = `{length.size.unit*${2 * py}/1+size.icon.M*1/1}`;
+    const edge = scaledLengthRef(py);
+    const start = scaledLengthRef(textStart);
     const shapes = rule as unknown as {
       containerStyles?: Record<string, string>;
       containerVariants: {
@@ -407,20 +409,19 @@ const TOAST = () =>
     ])
       if (styles)
         Object.assign(styles, {
-          paddingTop: `${py}px`,
+          paddingTop: edge,
           paddingRight: room,
-          paddingBottom: `${py}px`,
+          paddingBottom: edge,
           paddingLeft: iconStart,
         });
-    shapes.containerVariants.variant.neutral.styles["padding-left"] =
-      `${textStart}px`;
+    shapes.containerVariants.variant.neutral.styles["padding-left"] = start;
     const padding = shapes.structure.stateStyles.padding.variant;
     for (const variant of Object.keys(padding))
-      padding[variant] = `${py}px ${room} ${py}px ${iconStart}`;
-    shapes.structure.stateStyles.paddingLeft.variant.neutral = `${textStart}px`;
+      padding[variant] = `${edge} ${room} ${edge} ${iconStart}`;
+    shapes.structure.stateStyles.paddingLeft.variant.neutral = start;
     const selectors = shapes.structure.composition.rootSelectors;
-    selectors["& > .toast-variant-icon"]!.styles.left = `${py}px`;
-    selectors["& > .toast-close-button"]!.styles.right = `${py}px`;
+    selectors["& > .toast-variant-icon"]!.styles.left = edge;
+    selectors["& > .toast-close-button"]!.styles.right = edge;
   });
 
 /**
@@ -443,12 +444,12 @@ const CARD = () =>
     for (const size of FORMULA_SIZES) {
       const block = rule.sizes[size] as Rule;
       const { height, py } = ladder[size];
-      block.cardSpacing = height / 2;
+      block.cardSpacing = px(height / 2);
       block.densitySpacing = {
-        compact: (height - 8) / 2,
-        spacious: (height + 8) / 2,
+        compact: px((height - 8) / 2),
+        spacious: px((height + 8) / 2),
       };
-      sizeSelectors[size]!["> .react-aria-Footer"]!.gap = `${py}px`;
+      sizeSelectors[size]!["> .react-aria-Footer"]!.gap = scaledLengthRef(py);
     }
   });
 const DROP_ZONE = () =>
@@ -769,8 +770,8 @@ const OTP_INPUT = () =>
         };
       }
     ).composition.staticSelectors;
-    selectors["& [data-otp-control]"]!.height = `${step.height}px`;
-    selectors["& [data-otp-cells]"]!.gap = `${step.gap}px`;
+    selectors["& [data-otp-control]"]!.height = scaledLengthRef(step.height);
+    selectors["& [data-otp-cells]"]!.gap = scaledLengthRef(step.gap);
   });
 
 /**
@@ -814,7 +815,7 @@ const MENU_ITEM = (type: "MenuItem" | "CascaderItem") =>
     for (const size of FORMULA_SIZES) {
       const selectors = sizeSelectors[size];
       if (!selectors) continue;
-      const gap = `${ladder[size as FormulaSize].gap}px`;
+      const gap = scaledLengthRef(ladder[size as FormulaSize].gap);
       for (const selector of [
         '.react-aria-Icon[slot="selection"]',
         '.react-aria-Checkbox[slot="selection"]',
@@ -846,11 +847,11 @@ const LIST_BOX_ITEM = () =>
       const step = ladder[size as FormulaSize];
       block.iconSize = px(step.icon);
       const mark = selectors['.react-aria-Icon[slot="selection"]']!;
-      mark.width = `${step.icon}px`;
-      mark.height = `${step.icon}px`;
-      mark["font-size"] = `${step.icon}px`;
+      mark.width = scaledLengthRef(step.icon);
+      mark.height = scaledLengthRef(step.icon);
+      mark["font-size"] = scaledLengthRef(step.icon);
       selectors['.react-aria-Icon[slot="icon"]']!["margin-inline-end"] =
-        `${step.gap}px`;
+        scaledLengthRef(step.gap);
     }
   });
 
@@ -878,7 +879,7 @@ const GRID_LIST_ITEM = () =>
     block.paddingY = px(step.py);
     block.minHeight = px(step.height);
     for (const selector of Object.keys(selectors))
-      selectors[selector]!["margin-right"] = `${step.gap}px`;
+      selectors[selector]!["margin-right"] = scaledLengthRef(step.gap);
   });
 
 /**
@@ -891,10 +892,10 @@ const TABLE_DENSITY = { compact: -8, regular: 0, spacious: 8 } as const;
 /** A box's four paddings — the rule's `containerStyles` states what its size block does. */
 const writeBoxPadding = (rule: StoredComponentRule, y: number) => {
   const styles = rule.containerStyles as unknown as Rule;
-  styles.paddingTop = `${y}px`;
-  styles.paddingBottom = `${y}px`;
-  styles.paddingLeft = `${ladder.M.px}px`;
-  styles.paddingRight = `${ladder.M.px}px`;
+  styles.paddingTop = scaledLengthRef(y);
+  styles.paddingBottom = scaledLengthRef(y);
+  styles.paddingLeft = scaledLengthRef(ladder.M.px);
+  styles.paddingRight = scaledLengthRef(ladder.M.px);
 };
 const TABLE_COLUMN = () =>
   derive("Column", (rule) => {
@@ -935,9 +936,11 @@ const TREE = () =>
     )[TREE_ROW_KEY];
     if (!row) throw new Error("Tree: no row leaves");
     const step = ladder.M;
-    row.padding = { default: `${step.py}px ${step.px}px` };
-    row.gap = { default: `${step.gap}px` };
-    row.minHeight = { default: `${step.height}px` };
+    row.padding = {
+      default: `${scaledLengthRef(step.py)} ${scaledLengthRef(step.px)}`,
+    };
+    row.gap = { default: scaledLengthRef(step.gap) };
+    row.minHeight = { default: scaledLengthRef(step.height) };
     // (the tree box's own size blocks state S2's 40 as a relative length — a set restates it as the desktop number)
     for (const size of ["S", "M", "L"])
       (rule.sizes[size] as Rule).height = px(40);
@@ -988,7 +991,6 @@ const BREADCRUMBS = () =>
  * top, bottom and end edges); the gap between chips is `py` (the TagList rule · the list wrapper's block).
  */
 const TAG_BORDER = BORDERS.thin ?? 1;
-const px_ = (n: number) => `${n}px`;
 /** The remove button's X sits in a 2px padding inside the button box (the sheet's `.tag-remove-btn`). */
 const TAG_REMOVE_PADDING = 2;
 const TAG = () =>
@@ -1016,8 +1018,8 @@ const TAG_GROUP = () =>
       const step = ladder[size as FormulaSize];
       const block = {
         ...TAG_CHIP_STEPS[size as TagSize],
-        padding: `${px_(step.py - TAG_BORDER)} ${px_(step.px - TAG_BORDER)}`,
-        removingEnd: px_(step.py - TAG_BORDER),
+        padding: `${scaledLengthRef(step.py - TAG_BORDER)} ${scaledLengthRef(step.px - TAG_BORDER)}`,
+        removingEnd: scaledLengthRef(step.py - TAG_BORDER),
       };
       for (const [selector, styles] of Object.entries({
         ...tagChipSizeStyles(size as TagSize, block),
@@ -1025,15 +1027,16 @@ const TAG_GROUP = () =>
         // button is a one-line round box (`py` from the chip's top, bottom and end edge) around an X that is
         // that box less its padding
         ...tagGlyphSizeStyles(size as TagSize, {
-          icon: step.icon,
-          avatar: step.icon,
-          removeBox: step.icon,
-          removeGlyph: step.icon - 2 * TAG_REMOVE_PADDING,
-          leadingGap: px_(step.gap),
+          icon: scaledLengthRef(step.icon),
+          avatar: scaledLengthRef(step.icon),
+          removeBox: scaledLengthRef(step.icon),
+          removeRadius: scaledLengthRef(step.icon / 2),
+          removeGlyph: scaledLengthRef(step.icon - 2 * TAG_REMOVE_PADDING),
+          leadingGap: scaledLengthRef(step.gap),
         }),
         ...tagListSizeStyles(size as TagSize, {
-          minHeight: px_(step.height),
-          gap: px_(step.gap),
+          minHeight: scaledLengthRef(step.height),
+          gap: scaledLengthRef(step.gap),
         }),
       })) {
         const target = parts[selector];

@@ -143,6 +143,7 @@ import {
 import { catalogSharedColorOf } from "./sharedPicker";
 import { catalogOtpCode, catalogOtpConfig } from "../document/otpInput";
 import {
+  ruleSizeLengthRef,
   catalogNotificationBadgeText,
   cssVarToTokenRef,
   getIconData,
@@ -736,16 +737,25 @@ function catalogCardCheckboxCard(
     : undefined;
 }
 
-function catalogCardSpacing(card: CatalogConsumerNode): number | undefined {
+function catalogCardSpacing(
+  card: CatalogConsumerNode,
+): { px: number; ref?: string } | undefined {
   const density = String(card.props.density ?? "regular");
   const size = String(card.props.size ?? "M");
   const sizes = activeComponentRulesTable().Card.sizes;
   const block = sizes[size] ?? sizes.M;
-  return (
-    (density === "compact" || density === "spacious"
-      ? block.densitySpacing?.[density]
-      : undefined) ?? block.cardSpacing
-  );
+  const dense =
+    density === "compact" || density === "spacious"
+      ? block.densitySpacing
+      : undefined;
+  const [from, key] =
+    dense?.[density as "compact" | "spacious"] !== undefined
+      ? [dense, density]
+      : [block, "cardSpacing"];
+  const px = (from as unknown as Record<string, unknown>)[key];
+  // (a design system set states the spacing as a length — the DOM writes its device formula)
+  const ref = ruleSizeLengthRef(from, key);
+  return typeof px === "number" ? { px, ...(ref ? { ref } : {}) } : undefined;
 }
 
 /** A Card's sections in its flow — not its absolute selection indicator · checkbox plate. */
@@ -809,10 +819,11 @@ export function catalogCardSection(
               origin === "lib:template:component-productcard",
           )
       : undefined;
-  const padding = mediumPreset
-    ? CARD_M_PRESET_PADDING
+  const spacing = mediumPreset
+    ? { px: CARD_M_PRESET_PADDING }
     : catalogCardSpacing(card);
-  if (padding === undefined) return undefined;
+  if (spacing === undefined) return undefined;
+  const padding = spacing.px;
   // Only the image presets already leave space below the preview.
   const omitTop = mediumPreset
     ? type === "Content" && mediumPreset !== "lib:template:component-card"
@@ -822,6 +833,9 @@ export function catalogCardSection(
       ? catalogCardOverlaySpacing(node, card, get, typeOf)
       : undefined),
     _cardPadding: padding,
+    ...("ref" in spacing && spacing.ref
+      ? { _cardPaddingRef: spacing.ref }
+      : undefined),
     _cardPaddingTop: omitTop ? 0 : padding,
     _cardPaddingBottom: mediumPreset && type === "Content" ? 0 : padding,
   };
@@ -3494,7 +3508,11 @@ function derivedPropsBeforeSkeleton(
   const cardSection = catalogCardSection(node, get, typeOf, partSource);
   const marked =
     cardSpacing !== undefined
-      ? { ...checkboxMarked, _cardSpacing: cardSpacing }
+      ? {
+          ...checkboxMarked,
+          _cardSpacing: cardSpacing.px,
+          ...(cardSpacing.ref ? { _cardSpacingRef: cardSpacing.ref } : {}),
+        }
       : cardSection
         ? { ...checkboxMarked, ...cardSection }
         : checkboxMarked;

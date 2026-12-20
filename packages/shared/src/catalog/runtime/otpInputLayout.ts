@@ -2,7 +2,9 @@ import {
   OTP_CODE_LENGTH,
   OTP_DEFAULT_CONTROL_WIDTH,
 } from "../document/otpInput";
-import { catalogOtpCell } from "./otpCell";
+import { catalogOtpCell, catalogOtpCellHeightRef } from "./otpCell";
+import { catalogDeviceScaledCss } from "./deviceTypography";
+import { ruleLengthCss } from "@composition/rendering";
 import type { CatalogConsumerNode } from "./compositionRoot";
 
 export function catalogOtpInputLayout(
@@ -30,4 +32,34 @@ export function catalogOtpInputLayout(
       : undefined;
   if (width === undefined && height === undefined) return undefined;
   return { ...(width ? { width } : {}), ...(height ? { height } : {}) };
+}
+
+/**
+ * The DOM's copy of the control's box under a design system set that states the cell's height as a length: that
+ * formula, and the control's width by the same device unit (the cells keep their shape on a touch device).
+ * An authored height · width stays.
+ */
+export function catalogOtpDeviceStyle(
+  style: { height?: unknown; width?: unknown },
+  node: Pick<
+    CatalogConsumerNode,
+    "derivedProps" | "sizing" | "fillSizing" | "authoredLayout"
+  >,
+): void {
+  if (typeof node.derivedProps?._otpLength !== "number") return;
+  const ref = catalogOtpCellHeightRef();
+  const height = ref ? ruleLengthCss(ref) : undefined;
+  if (!height) return;
+  const own = (key: "width" | "height") =>
+    node.sizing[key] != null ||
+    !!node.fillSizing?.[key] ||
+    node.authoredLayout?.[key] !== undefined;
+  if (!own("height") && style.height === `${catalogOtpCell().height}px`)
+    style.height = height;
+  if (own("width")) return;
+  const width =
+    typeof style.width === "number"
+      ? style.width
+      : /^(\d+(?:\.\d+)?)px$/.exec(String(style.width))?.[1];
+  if (width !== undefined) style.width = catalogDeviceScaledCss(Number(width));
 }

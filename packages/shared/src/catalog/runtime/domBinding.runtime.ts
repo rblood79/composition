@@ -2,6 +2,7 @@ import {
   catalogCommandKeywords,
   catalogCommandOwner,
 } from "./commandMenu.components";
+import { catalogOtpDeviceStyle } from "./otpInputLayout";
 import {
   PASSWORD_VISIBILITY_SLOT,
   PasswordVisibilityButton,
@@ -198,6 +199,7 @@ import {
   CATALOG_FIELD_ERROR_ICON,
   catalogFieldBoxInputStart,
   catalogFieldBoxStyle,
+  catalogFieldBoxDeviceLengths,
   catalogIsFieldPrefix,
 } from "./fieldPrefix";
 import {
@@ -2979,6 +2981,11 @@ function nodeTreeControlGroup(
                 catalogTypeName(root, field),
                 box.buttoned,
               );
+              const device = catalogFieldBoxDeviceLengths(
+                field.props.size,
+                catalogTypeName(root, field),
+                style,
+              );
               return {
                 display: style.display,
                 flexDirection: style.flexDirection,
@@ -2986,12 +2993,15 @@ function nodeTreeControlGroup(
                 width: style.width,
                 ...(style.height !== undefined ? { height: style.height } : {}),
                 paddingTop: style.paddingTop,
-                paddingRight: style.paddingRight,
+                paddingRight: device.paddingRight ?? style.paddingRight,
                 paddingBottom: style.paddingBottom,
-                paddingLeft: style.paddingLeft,
+                paddingLeft: device.paddingLeft ?? style.paddingLeft,
                 // (S2 NumberField: the stepper gap is the Group's own — authored rowGap · columnGap win.)
                 ...(style.gap !== undefined
-                  ? { rowGap: style.gap, columnGap: style.gap }
+                  ? {
+                      rowGap: device.gap ?? style.gap,
+                      columnGap: device.gap ?? style.gap,
+                    }
                   : {}),
                 // (A quiet box's corners · fill are the quiet state's — a SearchField's pill stays out.)
                 ...quietStyle(node, authoredStyle(root, node)),
@@ -5655,6 +5665,15 @@ function authoredStyle(
   // (S2 체크리스트 §9.3 (6-7): an S2 Card's Content · Footer spacing — `catalogCardSection`, the
   //  Canvas's same `catalogBoxModel` value; an authored padding wins.)
   Object.assign(style, catalogCardSectionStyle(root, node));
+  // (An OtpInput's box at a set's cell height — the device formula.)
+  catalogOtpDeviceStyle(style, node);
+  // (A Card's selection Checkbox plate at a set's card spacing — the inset follows the device set.)
+  if (typeof node.derivedProps?._cardSpacingRef === "string") {
+    const inset = ruleLengthCss(node.derivedProps._cardSpacingRef);
+    const px = `${node.derivedProps._cardSpacing}px`;
+    for (const key of ["top", "left"] as const)
+      if (inset && style[key] === px) style[key] = inset;
+  }
   const ratio = catalogAspectRatio(node.visual.aspectRatio);
   if (ratio !== undefined) style.aspectRatio = String(node.visual.aspectRatio);
   // Authored fill layers over the class CSS background.
@@ -7078,7 +7097,13 @@ export function renderNode(
     catalogDeviceTypographyCss(bound, node.visual, keepLine);
   // ADR-295 Phase 3: an S2 control box (`{size.height.<S>}` minimum) — its height and centring padding
   //   as the device variables.
-  if (bound) catalogDeviceControlCss(bound, node.visual, keepLine);
+  if (bound)
+    catalogDeviceControlCss(
+      bound,
+      node.visual,
+      keepLine,
+      catalogPaddingXOuter(node),
+    );
   // (S2 `centerPadding()` over the box's own line — a line written on a Disclosure trigger.)
   if (bound) catalogLineCenterPaddingCss(bound, node.visual, node.sizing);
   // ADR-295 Phase 3c-3b: a part rule's length margin (a field button's overlap) — its device formula.
@@ -7824,17 +7849,26 @@ function catalogCardSectionStyle(
   const authored = catalogAuthoredVisual(root, node);
   if (authored.padding !== undefined) return out;
   const padding = catalogBoxModel(node, authored).padding;
+  // (A design system set states the card's spacing as a length — a side still at it is its device formula.)
+  const spacing =
+    typeof derived._cardPaddingRef === "string"
+      ? ruleLengthCss(derived._cardPaddingRef)
+      : undefined;
+  const side = (value: NonNullable<typeof padding>["top"]) =>
+    spacing !== undefined && value === derived._cardPadding
+      ? spacing
+      : cssLength(value);
   if (authored.paddingY === undefined) {
     if (authored.paddingTop === undefined)
-      out.paddingTop = cssLength(padding?.top ?? 0);
+      out.paddingTop = side(padding?.top ?? 0);
     if (authored.paddingBottom === undefined)
-      out.paddingBottom = cssLength(padding?.bottom ?? 0);
+      out.paddingBottom = side(padding?.bottom ?? 0);
   }
   if (authored.paddingX === undefined) {
     if (authored.paddingLeft === undefined)
-      out.paddingLeft = cssLength(padding?.left ?? 0);
+      out.paddingLeft = side(padding?.left ?? 0);
     if (authored.paddingRight === undefined)
-      out.paddingRight = cssLength(padding?.right ?? 0);
+      out.paddingRight = side(padding?.right ?? 0);
   }
   return out;
 }

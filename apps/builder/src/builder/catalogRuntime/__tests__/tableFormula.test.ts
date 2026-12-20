@@ -147,10 +147,24 @@ describe("table under a design-system set", () => {
       ["spacious", 11, 40],
     ] as const) {
       app.density(density);
-      expect(app.box("Cell").padding).toMatchObject({ left: 11, top: y });
+      // (both sides follow the density; the end keeps the cell's own 8, as before)
+      expect(app.box("Cell").padding).toMatchObject({
+        left: 11,
+        right: 8,
+        top: y,
+        bottom: y,
+      });
       const cell = styleOfClass(app.markup(), "react-aria-Cell");
-      expect(cell).toContain(`padding-top:${y}px`);
-      expect(cell).toContain("padding-left:11px");
+      // (the set's lengths are their device formulas)
+      expect(cell).toContain(
+        `padding-top:calc(var(--catalog-token-size-unit) * ${y} / 1)`,
+      );
+      expect(cell).toContain(
+        "padding-left:calc(var(--catalog-token-size-unit) * 11 / 1)",
+      );
+      expect(cell).toContain(
+        `padding-bottom:calc(var(--catalog-token-size-unit) * ${y} / 1)`,
+      );
       expect(cell).toContain(`* ${height} / 1)`);
     }
   });

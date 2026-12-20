@@ -47,6 +47,7 @@ import {
   catalogDeviceLength,
   catalogDeviceScaledCss,
 } from "../catalog/runtime/deviceTypography";
+import { ruleLengthCss, ruleSizeLengthRef } from "@composition/rendering";
 import { resolveComponentRule } from "../catalog/resolvers/resolveComponentRule";
 import { CATALOG_TOAST_ICONS } from "../catalog/document/toastChrome";
 
@@ -380,17 +381,28 @@ export function ToastRegion({
 function toastBoxStyle(variant: ToastVariant): CSSProperties {
   const block = resolveComponentRule("Toast")!.sizes!.M!;
   const edge = block.toastEdge!;
+  // (a distance a design system set states as a length is its device formula, else its px)
+  const css = (from: object, key: string): string => {
+    const ref = ruleSizeLengthRef(from, key);
+    return (
+      (ref && ruleLengthCss(ref)) ??
+      `${Number((from as Record<string, unknown>)[key])}px`
+    );
+  };
   return {
-    "--catalog-toast-block": `${edge.block}px`,
-    "--catalog-toast-start": `${CATALOG_TOAST_ICONS[variant] ? edge.iconStart : edge.start}px`,
-    "--catalog-toast-end": `${edge.end}px`,
+    "--catalog-toast-block": css(edge, "block"),
+    "--catalog-toast-start": css(
+      edge,
+      CATALOG_TOAST_ICONS[variant] ? "iconStart" : "start",
+    ),
+    "--catalog-toast-end": css(edge, "end"),
     "--catalog-toast-room":
       edge.room === "control"
-        ? `calc(${edge.end * 2}px + var(--catalog-token-size-height-M))`
-        : `${edge.room}px`,
-    "--catalog-toast-icon-gap": `${edge.iconGap}px`,
-    "--catalog-toast-body-gap": `${Number(block.gap)}px`,
-    "--catalog-toast-row-gap": `${edge.rowGap}px`,
+        ? `calc(2 * ${css(edge, "end")} + var(--catalog-token-size-height-M))`
+        : css(edge, "room"),
+    "--catalog-toast-icon-gap": css(edge, "iconGap"),
+    "--catalog-toast-body-gap": css(block, "gap"),
+    "--catalog-toast-row-gap": css(edge, "rowGap"),
     minHeight: catalogDeviceScaledCss(Number(block.minHeight)),
     maxWidth: `min(${catalogDeviceScaledCss(Number(block.maxWidth))}, 90vw)`,
     fontSize: catalogDeviceLength("{typography.text-sm}"),

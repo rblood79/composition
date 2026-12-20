@@ -19,6 +19,11 @@ export interface OtpCellMetrics {
 /** A selector's length (`32px` · `var(--spacing-xs)`) as px, or `undefined`. */
 function cssPx(value: unknown): number | undefined {
   if (typeof value !== "string") return undefined;
+  // (a length ref — `scaledLengthRef(n)`, a design system set's — in the installed maps)
+  if (value.startsWith("{length.")) {
+    const resolved = Number(resolveToken(value as never));
+    return Number.isFinite(resolved) ? resolved : undefined;
+  }
   const px = /^(-?\d+(?:\.\d+)?)px$/.exec(value.trim());
   if (px) return Number(px[1]);
   const space = /^var\(--spacing-([a-z0-9]+)\)$/.exec(value.trim());
@@ -29,8 +34,8 @@ function cssPx(value: unknown): number | undefined {
   return undefined;
 }
 
-export function catalogOtpCell(): OtpCellMetrics {
-  const selectors = (
+const otpSelectors = () =>
+  (
     activeComponentRulesTable().OtpInput as
       | {
           structure?: {
@@ -41,6 +46,17 @@ export function catalogOtpCell(): OtpCellMetrics {
         }
       | undefined
   )?.structure?.composition?.staticSelectors;
+
+/** The control's height as the active rule states it, when that is a length ref (a design system set's). */
+export function catalogOtpCellHeightRef(): string | undefined {
+  const value = otpSelectors()?.["& [data-otp-control]"]?.height;
+  return typeof value === "string" && value.startsWith("{length.")
+    ? value
+    : undefined;
+}
+
+export function catalogOtpCell(): OtpCellMetrics {
+  const selectors = otpSelectors();
   return {
     height:
       cssPx(selectors?.["& [data-otp-control]"]?.height) ?? OTP_CELL.height,

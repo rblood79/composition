@@ -72,10 +72,13 @@ type Styles = ComponentRuleStateStyles;
 
 /** The chip's slot glyphs at a size: the leading icon · avatar, the remove button's box and its X (px). */
 export interface TagGlyphStep {
-  readonly icon: number;
-  readonly avatar: number;
-  readonly removeBox: number;
-  readonly removeGlyph: number;
+  /** A px number, or a length (a design system set writes a length ref). */
+  readonly icon: number | string;
+  readonly avatar: number | string;
+  readonly removeBox: number | string;
+  /** Half of `removeBox` — stated when the box is not a number. */
+  readonly removeRadius?: string;
+  readonly removeGlyph: number | string;
   /** The gap from a leading icon · avatar to the label (a length) — S2 `spacing-xs`. */
   readonly leadingGap: string;
 }
@@ -94,12 +97,17 @@ export function tagGlyphSizeStyles(
   glyph: TagGlyphStep,
 ): Record<string, Styles> {
   const at = `&:where([data-tag-size="${size}"])`;
-  const box = (n: number) => ({ width: `${n}px`, height: `${n}px` });
+  // (a number is px; a set writes a length ref — `scaledLengthRef(n)`)
+  const length = (n: number | string) => (typeof n === "number" ? `${n}px` : n);
+  const box = (n: number | string) => ({
+    width: length(n),
+    height: length(n),
+  });
   return {
     [`${at} .react-aria-Tag > .react-aria-Icon[slot="icon"]`]: box(glyph.icon),
     [`${at} .react-aria-Tag .tag-leading-icon`]: {
       ...box(glyph.icon),
-      "font-size": `${glyph.icon}px`,
+      "font-size": length(glyph.icon),
       "margin-right": glyph.leadingGap,
     },
     [`${at} .react-aria-Tag > .react-aria-Avatar[slot="avatar"]`]: box(
@@ -112,7 +120,9 @@ export function tagGlyphSizeStyles(
     // (the remove button: a round box — the Canvas draws it from this block too, `manualBoxRules`)
     [`${at} .react-aria-Tag .react-aria-Button[slot="remove"]`]: {
       ...box(glyph.removeBox),
-      "border-radius": `${glyph.removeBox / 2}px`,
+      "border-radius": length(
+        glyph.removeRadius ?? Number(glyph.removeBox) / 2,
+      ),
     },
     [`${at} .react-aria-Tag .tag-remove-btn svg`]: box(glyph.removeGlyph),
   };

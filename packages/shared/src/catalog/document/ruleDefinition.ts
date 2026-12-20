@@ -292,7 +292,11 @@ export function typedCanvasBox(
     else if (key === "minWidth") visual.minWidth = boxPixels(value) ?? value;
     // (An S2 sizing number's length ref — `scaledLengthRef(n)` — stays the ref: the definition makes it a
     //  token use (`withLengthTokens`), the Canvas reads its desktop number, the DOM its device formula.)
-    else if (lengthRef(value))
+    else if (lengthRef(value)) {
+      // (A far side equal to its near one is the axis value alone — `paddingY` · `paddingX` — as a px string's
+      //  is: a density's paddingY then moves both sides, and a box model's own end padding stays.)
+      if (key === "paddingBottom" && box.paddingTop === value) continue;
+      if (key === "paddingRight" && box.paddingLeft === value) continue;
       visual[
         key === "paddingTop"
           ? "paddingY"
@@ -300,7 +304,7 @@ export function typedCanvasBox(
             ? "paddingX"
             : key
       ] = value;
-    else if (key === "minHeight" || key === "padding") {
+    } else if (key === "minHeight" || key === "padding") {
       const px = boxPixels(value);
       if (px !== undefined) visual[key] = px;
     } else if (key === "gap") {
@@ -605,8 +609,17 @@ export function ruleTypeDefinition(
   for (const [name, values] of Object.entries(rule.densities ?? {}))
     densities[name] = {
       ...(typeof values.gap === "number" ? { gap: values.gap } : {}),
+      // (a density's padding a design system set states as a length is a token use of its ref)
       ...(typeof values.paddingY === "number"
-        ? { paddingY: values.paddingY }
+        ? {
+            paddingY: ruleSizeLengthRef(values, "paddingY")
+              ? lengthValue(
+                  ruleSizeLengthRef(values, "paddingY"),
+                  theme,
+                  tokens,
+                )!
+              : values.paddingY,
+          }
         : {}),
       // (ADR-295 후속: an S2 cell minimum — `scaled(n)` — is a token use of its length ref.)
       ...(typeof values.minHeight === "number"
@@ -686,6 +699,7 @@ export function ruleTypeDefinition(
       >;
       for (const key of [
         "paddingX",
+        "paddingY",
         "gap",
         "height",
         "width",

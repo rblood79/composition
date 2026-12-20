@@ -4,6 +4,7 @@ import {
   s2ControlPaddingY,
   type TokenRef,
 } from "@composition/rendering";
+import { catalogRuleLengthCss } from "./deviceTypography";
 import { activeComponentRulesTable } from "../designSystem/active";
 import { PICKER_INVALID_ICON } from "../document/pickerTrigger";
 import type { ComponentRule } from "../../types/catalog-style.types";
@@ -223,6 +224,49 @@ function boxEnd(
   if (PLAIN_BOXED_FIELDS.has(fieldType ?? ""))
     return { end: inputBox(size).paddingX };
   return { end: 0 };
+}
+
+/**
+ * The DOM's copy of `catalogFieldBoxStyle`'s sides · gap where a rule states them as lengths (the Input rule's
+ * `paddingX`, the field rule's `boxEnd` · `boxGap`): their device formulas, so a touch device grows them as the
+ * box's height grows. A number stays the number (not in the result).
+ */
+export function catalogFieldBoxDeviceLengths(
+  size: unknown,
+  fieldType: string,
+  style: ReturnType<typeof catalogFieldBoxStyle>,
+): Partial<Record<"paddingLeft" | "paddingRight" | "gap", string>> {
+  const block = (type: string) => {
+    const rule = (
+      activeComponentRulesTable() as Record<string, ComponentRule | undefined>
+    )[type];
+    const sizes = rule?.sizes as Record<string, object> | undefined;
+    return sizes?.[sizeKey(size)] ?? sizes?.[rule?.defaultSize ?? "M"];
+  };
+  const input = block("Input");
+  const field = block(fieldType);
+  const out: Partial<Record<"paddingLeft" | "paddingRight" | "gap", string>> =
+    {};
+  const put = (
+    key: "paddingLeft" | "paddingRight" | "gap",
+    from: object | undefined,
+    name: string,
+  ) => {
+    const value = style[key];
+    if (!from || value === undefined) return;
+    const written = catalogRuleLengthCss(from, name, value);
+    // (a length of another number — an end the box takes from elsewhere — is not this side's)
+    if (
+      typeof written === "string" &&
+      (from as Record<string, unknown>)[name] === value
+    )
+      out[key] = written;
+  };
+  put("paddingLeft", input, "paddingX");
+  put("paddingRight", field, "boxEnd");
+  if (!out.paddingRight) put("paddingRight", input, "paddingX");
+  put("gap", field, "boxGap");
+  return out;
 }
 
 /**
