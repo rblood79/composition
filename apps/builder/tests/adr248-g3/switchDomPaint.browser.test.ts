@@ -1,203 +1,229 @@
-/** ADR-248: 현재 Preview CSS와 Canvas 테마 토큰의 색/비활성 계약. */
-import { createElement } from "react";
+/** Switch 손잡이의 자리 — 실제 catalog DOM (`SwitchField > SwitchButton > .indicator`) 의 휴지 · 눌림과
+ *  Canvas 도형. 치수는 S2 `Switch.tsx` (손잡이 = 트랙 높이 − 8, 선택이면 − 6 · 눌림 = 중심을 둔 pressScale).
+ *  색 · 상태 대조는 `tests/parity/s2SelectionStates` 가 같은 DOM 으로 한다. */
+import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { flushSync } from "react-dom";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { Switch } from "@composition/shared/components/Switch";
-import {
-  createThemeDefinition,
-  DEFAULT_THEME_PRESET,
-} from "@composition/shared";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
+import { createThemeDefinition } from "@composition/shared";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
-import { DEFAULT_BASE_TYPOGRAPHY } from "@/builder/fonts/customFonts";
-import { resolveThemeSnapshot } from "@/utils/theme/resolveThemeSnapshot";
-import { catalogThemeVarsCss } from "../../../../packages/shared/src/catalog/runtime/themeVarsCss";
+import {
+  insertNodes,
+  setFields,
+} from "../../../../packages/shared/src/catalog/commands";
+import { CatalogGraph } from "../../../../packages/shared/src/catalog/document/graph";
+import { buildCodeCatalogLibrary } from "../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import type { NodeEntry } from "../../../../packages/shared/src/catalog/document/types";
+import { applyCatalogPreviewTheme } from "../../../../packages/shared/src/catalog/runtime/domView.runtime";
+import { resolveThemeSnapshot } from "../../../../packages/shared/src/catalog/runtime/resolveThemeSnapshot";
+import { installThemeMaps } from "../../../../packages/shared/src/catalog/runtime/themeMaps";
+import { DEFAULT_BASE_TYPOGRAPHY } from "../../../../packages/shared/src/catalog/runtime/fontDefaults";
+import { COMPONENT_RULES_TABLE } from "../../../../packages/shared/src/catalog/generated/componentRulesTable";
+import { initEngineWasm } from "@/builder/workspace/canvas/wasm-bindings/engineWasm";
+import { createLayoutEngine } from "@/builder/workspace/canvas/wasm-bindings/layoutBridge";
+import { renderCatalogDom } from "@/builder/catalogRuntime/domBinding";
+import { catalogPaletteDefinitionId } from "@/builder/catalogRuntime/paletteInsert";
+import { newCatalogProjectDocument } from "@/builder/catalogRuntime/project";
+import { CatalogStorage } from "@/builder/catalogRuntime/storage";
+import { CatalogWorkspace } from "@/builder/catalogRuntime/workspace";
+import { catalogRuleShapes } from "@/builder/catalogRuntime/ruleShapes";
 
+const actEnvironment = globalThis as typeof globalThis & {
+  IS_REACT_ACT_ENVIRONMENT?: boolean;
+};
+const previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;
 const css = document.createElement("style");
-const themeVars = document.createElement("style");
-beforeAll(() => {
-  css.textContent = bundleCss;
+let library: Awaited<ReturnType<typeof buildCodeCatalogLibrary>>;
+
+beforeAll(async () => {
+  actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
+  await initEngineWasm();
+  library = await buildCodeCatalogLibrary();
+  css.textContent =
+    bundleCss + "\n*,*::before { transition: none !important; }";
   document.head.append(css);
-  // ADR-293 — 테마 색은 Preview 처럼 resolver snapshot 이 싣는다 (preview-system.css 는 계산하지 않는다 —
-  //   없으면 트랙 `border: … var(--border)` 가 무효가 돼 테두리 폭이 0 이 된다)
-  themeVars.textContent = catalogThemeVarsCss(
-    resolveThemeSnapshot(createThemeDefinition("switch", "Switch"), {
-      baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY,
-    }),
-  );
-  document.head.append(themeVars);
   injectPreviewBaseStyles(document);
+  const snapshot = resolveThemeSnapshot(
+    createThemeDefinition("switch", "Switch"),
+    { baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY },
+  );
+  installThemeMaps(snapshot);
+  applyCatalogPreviewTheme({
+    key: "switch",
+    colorMode: "light",
+    install() {},
+    snapshot: () => snapshot,
+  });
 });
 afterAll(() => {
+  actEnvironment.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
   css.remove();
-  themeVars.remove();
+  installThemeMaps(null);
+  document.getElementById("runtime-theme-vars")?.remove();
 });
 
+async function mountSwitch(size: string, isSelected: boolean) {
+  const workspace = new CatalogWorkspace(
+    new CatalogGraph(
+      newCatalogProjectDocument({
+        projectId: "project:project:switch",
+        name: "Switch",
+      }),
+      library,
+    ),
+    new CatalogStorage(indexedDB, `switch-${Math.random()}`),
+    {
+      engine: createLayoutEngine(),
+      viewport: { width: 1000, height: 800 },
+      autosaveSchedule: () => {},
+      textMeasure: (text, font) => ({
+        width: (text.length * font.fontSize) / 2,
+        minWidth: (text.length * font.fontSize) / 2,
+        height: font.fontSize * font.lineHeight,
+      }),
+    },
+  );
+  workspace.execute(
+    insertNodes({
+      parent: { kind: "node", id: "project:node:home-body" },
+      entries: [
+        {
+          kind: "node",
+          id: "project:node:switch",
+          definitionId: catalogPaletteDefinitionId(library, "Switch"),
+          children: [],
+          props: { size: { kind: "set", value: size } },
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+        } as NodeEntry,
+      ],
+      rootIds: ["project:node:switch"],
+      newId: workspace.newId,
+    }),
+  );
+  const root = workspace.root;
+  const field = () =>
+    [...root.domInputs.values()].find((n) => root.typeOf(n) === "Switch")!;
+  workspace.execute(
+    setFields({
+      targets: [workspace.positionOfRecord(field().id)!.target],
+      props: { isSelected: { kind: "set", value: isSelected } },
+    }),
+  );
+  const host = document.body.appendChild(document.createElement("div"));
+  const react = createRoot(host);
+  await act(async () => react.render(renderCatalogDom(root, field().id)));
+  return {
+    node: field(),
+    host,
+    dispose: async () => {
+      await act(async () => react.unmount());
+      host.remove();
+      workspace.dispose();
+    },
+  };
+}
+
+/** The thumb (`::before`) in its track's border box — the box it is laid out in, then `translate` and
+ *  `transform` about its origin (a pseudo element has no rect of its own). */
+function thumbBox(track: HTMLElement) {
+  const style = getComputedStyle(track, "::before");
+  const width = parseFloat(style.width);
+  const height = parseFloat(style.height);
+  const x = track.clientLeft + parseFloat(style.marginLeft);
+  const y = track.clientTop + (track.clientHeight - height) / 2;
+  const [tx = 0, ty = 0] =
+    style.translate === "none"
+      ? []
+      : style.translate.split(" ").map(parseFloat);
+  const [ox, oy] = style.transformOrigin.split(" ").map(parseFloat);
+  const matrix = new DOMMatrix(
+    style.transform === "none" ? undefined : style.transform,
+  );
+  const corner = (px: number, py: number) => {
+    const p = matrix.transformPoint(new DOMPoint(px - ox!, py - oy!));
+    return { x: x + tx + ox! + p.x / p.w, y: y + ty + oy! + p.y / p.w };
+  };
+  const from = corner(0, 0);
+  const to = corner(width, height);
+  return {
+    left: from.x,
+    top: from.y,
+    width: to.x - from.x,
+    height: to.y - from.y,
+    centerX: (from.x + to.x) / 2,
+    centerY: (from.y + to.y) / 2,
+  };
+}
+
 for (const size of ["S", "M", "L", "XL"] as const) {
-  for (const catalog of [false, true]) {
-    for (const selected of [false, true]) {
-      it(`${size}/${catalog ? "catalog" : "shared"}/${selected ? "selected" : "unselected"}: pressed thumb stays inside the track`, async () => {
-        // shared Switch는 label, catalog SwitchField는 div > SwitchButton label이다.
-        const owner = document.createElement(catalog ? "div" : "label");
-        owner.className = "react-aria-Switch";
-        owner.dataset.size = size;
-        owner.toggleAttribute("data-selected", selected);
-        const button = catalog ? document.createElement("label") : owner;
-        if (catalog) {
-          button.className = "react-aria-SwitchButton";
-          owner.append(button);
-        }
-        const track = document.createElement("div");
-        track.className = "indicator";
-        button.append(track);
-        document.body.append(owner);
-        try {
-          const bounds = () => {
-            const pseudo = getComputedStyle(track, "::before");
-            const width = parseFloat(pseudo.width);
-            const height = parseFloat(pseudo.height);
-            const trackStyle = getComputedStyle(track);
-            const originY = parseFloat(pseudo.transformOrigin.split(" ")[1]);
-            const origin = parseFloat(pseudo.transformOrigin);
-            const insetX = parseFloat(pseudo.marginLeft);
-            const scale =
-              pseudo.scale === "none" ? 1 : parseFloat(pseudo.scale);
-            const scaleY =
-              pseudo.scale === "none"
-                ? 1
-                : parseFloat(pseudo.scale.split(" ")[1] ?? pseudo.scale);
-            const insetY =
-              parseFloat(trackStyle.borderTopWidth) +
-              (trackStyle.alignItems === "center"
-                ? (track.clientHeight - height) / 2
-                : 0);
-            const translate = new DOMMatrix(pseudo.transform).m41;
-            const offset =
-              pseudo.translate === "none"
-                ? 0
-                : parseFloat(pseudo.translate) *
-                  (pseudo.translate.includes("%") ? width / 100 : 1);
-            return {
-              left: insetX + offset + origin + scale * (translate - origin),
-              right:
-                insetX + offset + origin + scale * (translate + width - origin),
-              top: insetY + originY * (1 - scaleY),
-              bottom: insetY + originY + scaleY * (height - originY),
-            };
-          };
-          const base = bounds();
-          const edgeGap = (box: ReturnType<typeof bounds>) =>
-            selected
-              ? track.offsetWidth - track.clientLeft - box.right
-              : track.clientLeft + box.left;
-          expect(
-            edgeGap(base),
-            "idle outer gap equals vertical gap",
-          ).toBeCloseTo(base.top);
-          expect(
-            (base.top + base.bottom) / 2,
-            "idle thumb vertical center",
-          ).toBeCloseTo(track.offsetHeight / 2);
-          button.dataset.pressed = "true";
-          await new Promise((resolve) => setTimeout(resolve, 250));
-          const { left, right, top, bottom } = bounds();
-          expect(
-            edgeGap({ left, right, top, bottom }),
-            "pressed outer gap equals vertical gap",
-          ).toBeCloseTo(top);
-          expect(
-            (top + bottom) / 2,
-            "pressed thumb vertical center",
-          ).toBeCloseTo(track.offsetHeight / 2);
-          expect(left, "thumb left edge").toBeGreaterThanOrEqual(0);
-          expect(right, "thumb right edge").toBeLessThanOrEqual(
-            track.clientWidth,
-          );
-          expect(right - left, "pressed width remains 1.2x").toBeCloseTo(
-            (base.right - base.left) * 1.2,
-          );
-          expect(bottom - top, "pressed thumb keeps its height").toBeCloseTo(
-            base.bottom - base.top,
-          );
-          expect(top, "thumb top edge").toBeGreaterThanOrEqual(0);
-          expect(bottom, "thumb bottom edge").toBeLessThanOrEqual(
-            track.offsetHeight,
-          );
-          expect(
-            selected ? right : left,
-            "outer edge stays anchored",
-          ).toBeCloseTo(selected ? base.right : base.left);
-        } finally {
-          owner.remove();
-        }
-      });
-    }
-  }
-}
+  for (const selected of [false, true]) {
+    it(`${size}/${selected ? "selected" : "unselected"}: the thumb sits as S2's and as the Canvas draws it`, async () => {
+      const h = await mountSwitch(size, selected);
+      try {
+        const button = h.host.querySelector<HTMLElement>(
+          ".react-aria-SwitchButton",
+        )!;
+        const track = button.querySelector<HTMLElement>(".indicator")!;
+        expect(button.hasAttribute("data-selected")).toBe(selected);
+        const rest = thumbBox(track);
+        // The track's width is a fraction (text × 26 / 14) — `offsetWidth` rounds it.
+        const { width: trackWidth, height: trackHeight } =
+          track.getBoundingClientRect();
+        const diameter = trackHeight - (selected ? 6 : 8);
+        expect(rest.width, "thumb diameter").toBeCloseTo(diameter, 1);
+        expect(rest.height, "thumb is round").toBeCloseTo(diameter, 1);
+        expect(rest.centerY, "vertical center").toBeCloseTo(trackHeight / 2, 1);
+        const sideGap = selected
+          ? trackWidth - rest.left - rest.width
+          : rest.left;
+        expect(sideGap, "side gap equals top gap").toBeCloseTo(rest.top, 1);
 
-// computed color의 oklch 표현도 브라우저 sRGB pixel로 정규화한다.
-function pixel(color: string) {
-  const ctx = document.createElement("canvas").getContext("2d")!;
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, 1, 1);
-  return [...ctx.getImageData(0, 0, 1, 1).data];
-}
+        const circle = catalogRuleShapes({
+          type: "Switch",
+          rule: COMPONENT_RULES_TABLE.Switch,
+          node: {
+            ...h.node,
+            props: { ...h.node.props, ...h.node.derivedProps },
+          },
+          rect: {
+            width: trackWidth,
+            height: trackHeight,
+          },
+          theme: "light",
+          authoredVisual: {},
+        }).find((shape) => shape.type === "circle")!;
+        expect(circle.type === "circle" && circle.radius, "Canvas size").toBe(
+          diameter / 2,
+        );
+        expect(
+          circle.type === "circle" && circle.x,
+          "Canvas center x",
+        ).toBeCloseTo(rest.centerX, 1);
+        expect(
+          circle.type === "circle" && circle.y,
+          "Canvas center y",
+        ).toBeCloseTo(rest.centerY, 1);
 
-for (const tint of ["blue", "red"] as const) {
-  for (const dark of [false, true]) {
-    for (const disabled of [false, true]) {
-      for (const selected of [false, true]) {
-        it(`${tint}/${dark ? "dark" : "light"}/${disabled ? "disabled" : "enabled"}/${selected ? "selected" : "unselected"}: track, border, text, thumb and opacity agree`, () => {
-          const theme = resolveThemeSnapshot(
-            createThemeDefinition("t", "T", { ...DEFAULT_THEME_PRESET, tint }),
-            { baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY },
-          );
-          const colors = dark ? theme.colors.dark : theme.colors.light;
-          const host = document.createElement("div");
-          host.dataset.theme = dark ? "dark" : "light";
-          for (const v of theme.cssVars.filter((v) => v.isDark === dark))
-            host.style.setProperty(v.name, v.value);
-          document.body.append(host);
-          const root = createRoot(host);
-          try {
-            flushSync(() =>
-              root.render(
-                createElement(Switch, {
-                  children: "Switch",
-                  isDisabled: disabled,
-                  isSelected: selected,
-                }),
-              ),
-            );
-            const owner = host.querySelector(".react-aria-Switch")!;
-            const track = owner.querySelector(".indicator")!;
-            const ownerStyle = getComputedStyle(owner);
-            const trackStyle = getComputedStyle(track);
-            expect
-              .soft(pixel(trackStyle.backgroundColor), "track")
-              .toEqual(pixel(colors[selected ? "neutral" : "accent-subtle"]));
-            expect
-              .soft(pixel(trackStyle.borderTopColor), "border")
-              .toEqual(pixel(colors[selected ? "neutral" : "border-hover"]));
-            expect
-              .soft(pixel(ownerStyle.color), "text")
-              .toEqual(pixel(colors.neutral));
-            expect
-              .soft(
-                pixel(getComputedStyle(track, "::before").backgroundColor),
-                "thumb",
-              )
-              .toEqual(pixel(colors[selected ? "white" : "neutral-subtle"]));
-            expect
-              .soft(Number(ownerStyle.opacity), "opacity")
-              .toBe(disabled ? 0.38 : 1);
-          } finally {
-            flushSync(() => root.unmount());
-            host.remove();
-          }
-        });
+        button.setAttribute("data-pressed", "true");
+        const pressed = thumbBox(track);
+        // S2 `pressScale` — perspective(24px) translateZ(-2px) on a thumb this small.
+        expect(pressed.width / rest.width, "press scale").toBeCloseTo(
+          24 / 26,
+          2,
+        );
+        expect(pressed.centerX, "press keeps the x center").toBeCloseTo(
+          rest.centerX,
+          1,
+        );
+        expect(pressed.centerY, "press keeps the y center").toBeCloseTo(
+          rest.centerY,
+          1,
+        );
+      } finally {
+        await h.dispose();
       }
-    }
+    });
   }
 }
