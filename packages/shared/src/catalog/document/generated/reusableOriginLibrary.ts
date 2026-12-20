@@ -7716,19 +7716,12 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-dropzone__message"
     ],
     "props": {},
-    "visual": {
-      "paddingTop": 24,
-      "paddingRight": 24,
-      "paddingBottom": 24,
-      "paddingLeft": 24
-    },
+    "visual": {},
     "layout": {
       "display": "inline-flex",
       "flexDirection": "column",
       "alignItems": "center",
-      "justifyContent": "center",
-      "rowGap": "12px",
-      "columnGap": "12px"
+      "justifyContent": "center"
     }
   },
   {

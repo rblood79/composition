@@ -44,11 +44,11 @@
 
 .react-aria-DropZone[data-size="S"] {
   height: auto;
-  padding: 16px 16px;
+  padding: 24px 24px;
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-md);
   border-width: var(--border-width-thick);
-  gap: 8px;
+  gap: 12px;
 }
 
 .react-aria-DropZone[data-size="M"] {
@@ -62,11 +62,11 @@
 
 .react-aria-DropZone[data-size="L"] {
   height: auto;
-  padding: 32px 32px;
+  padding: 24px 24px;
   font-size: var(--catalog-token-text-lg);
   border-radius: var(--catalog-token-radius-xl);
   border-width: var(--border-width-thick);
-  gap: 16px;
+  gap: 12px;
 }
 
 .react-aria-DropZone.react-aria-DropZone:where([data-focus-visible]) {

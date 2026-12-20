@@ -4066,6 +4066,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-xs}",
         borderRadius: "{radius.sm}",
         cardSpacing: 8,
+        densitySpacing: { compact: 6, spacious: 12 },
         paddingX: 0,
         paddingY: 0,
         gap: 0,
@@ -4076,6 +4077,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-sm}",
         borderRadius: "{radius.md}",
         cardSpacing: 12,
+        densitySpacing: { compact: 8, spacious: 16 },
         paddingX: 0,
         paddingY: 0,
         gap: 0,
@@ -4086,6 +4088,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-base}",
         borderRadius: "{radius.lg}",
         cardSpacing: 16,
+        densitySpacing: { compact: 12, spacious: 20 },
         paddingX: 0,
         paddingY: 0,
         gap: 0,
@@ -4096,6 +4099,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-lg}",
         borderRadius: "{radius.xl}",
         cardSpacing: 20,
+        densitySpacing: { compact: 16, spacious: 24 },
         paddingX: 0,
         paddingY: 0,
         gap: 0,
@@ -4106,6 +4110,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-lg}",
         borderRadius: "{radius.xl}",
         cardSpacing: 24,
+        densitySpacing: { compact: 20, spacious: 28 },
         paddingX: 0,
         paddingY: 0,
         gap: 0,
@@ -4189,6 +4194,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         sizeSelectors: {
           XS: {
+            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
+            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -4198,6 +4205,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           S: {
+            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
+            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -4207,6 +4216,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           M: {
+            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
+            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "14px" },
             '.react-aria-Text[slot="description"]': { "font-size": "12px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -4215,6 +4226,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           L: {
+            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
+            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "16px" },
             '.react-aria-Text[slot="description"]': { "font-size": "14px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -4223,6 +4236,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           XL: {
+            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
+            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "18px" },
             '.react-aria-Text[slot="description"]': { "font-size": "16px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -7206,17 +7221,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         textWeight: 400,
       },
     },
-    // ADR-912 단계5 step4 Phase 1 batch 2 (2026-06-16): paddingY + gap 보강 (Nav 선례 정렬).
-    //   DropZone 은 _hasChildren 컨테이너 — DOM(generated CSS)이 padding 세로축 + gap 을 emit 해야
-    //   size 변경 시 자동 추종. paddingY/gap 미보유면 virtual CSS 가 `padding: X 0` + gap 소실 →
-    //   diff 발생. spec.sizes 미러(sm 16/8, md 24/12, lg 32/16). Skia/Taffy 컨테이너 배치는 factory
-    //   props.style 이 SSOT(ADR-907 Layer B — layout 엔진 rule import 0건), rule 의 paddingY/gap 은
-    //   generated CSS emit 전용(Nav 동형).
+    // S2 `DropZone.tsx` — the box is `padding: 24` · `borderWidth: 2` at every size (its `size` reaches the
+    //   IllustratedMessage inside and the replace banner only). The gap is composition's (S2 states none);
+    //   the origin template authors neither, so both consumers read them from here.
     sizes: {
       S: {
-        paddingX: 16,
-        paddingY: 16,
-        gap: 8,
+        paddingX: 24,
+        paddingY: 24,
+        gap: 12,
         fontSize: "{typography.text-sm}",
         borderRadius: "{radius.md}",
         borderWidth: "{border.width.thick}",
@@ -7232,9 +7244,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         height: 0,
       },
       L: {
-        paddingX: 32,
-        paddingY: 32,
-        gap: 16,
+        paddingX: 24,
+        paddingY: 24,
+        gap: 12,
         fontSize: "{typography.text-lg}",
         borderRadius: "{radius.xl}",
         borderWidth: "{border.width.thick}",

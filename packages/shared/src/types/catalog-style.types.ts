@@ -357,6 +357,8 @@ export interface ComponentRuleSize {
   indentPerLevel?: number | string;
   /** Card's regular section padding and checkbox inset, in px. */
   cardSpacing?: number;
+  /** Card's section padding in the compact · spacious density (S2 `density`), in px. */
+  densitySpacing?: Readonly<{ compact: number; spacious: number }>;
   /**
    * composite field 전체 intrinsic 높이 base (ADR-912 단계5 step4 — DateField catalog cutover).
    * Label + gap + DateInput 합산 파생값으로, CSS 로는 emit 되지 않는 **layout 전용** 필드

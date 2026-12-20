@@ -5,11 +5,7 @@ import {
 } from "../document/derivedVariantProps";
 import { today } from "@internationalized/date";
 import { carouselControlOfTemplate } from "../document/carouselOrigins";
-import {
-  CARD_DENSITY_SPACING,
-  CARD_M_IMAGE_MARGINS,
-  CARD_M_PRESET_PADDING,
-} from "../rule/card";
+import { CARD_M_IMAGE_MARGINS, CARD_M_PRESET_PADDING } from "../rule/card";
 import {
   scheduleGanttOf,
   scheduleHeaderOwnerOf,
@@ -744,10 +740,11 @@ function catalogCardSpacing(card: CatalogConsumerNode): number | undefined {
   const density = String(card.props.density ?? "regular");
   const size = String(card.props.size ?? "M");
   const sizes = activeComponentRulesTable().Card.sizes;
+  const block = sizes[size] ?? sizes.M;
   return (
-    CARD_DENSITY_SPACING[density]?.[size] ??
-    sizes[size]?.cardSpacing ??
-    sizes.M.cardSpacing
+    (density === "compact" || density === "spacious"
+      ? block.densitySpacing?.[density]
+      : undefined) ?? block.cardSpacing
   );
 }
 

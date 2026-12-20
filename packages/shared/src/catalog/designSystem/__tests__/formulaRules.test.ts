@@ -59,6 +59,10 @@ const WITH_SELECT = [
   "Tooltip",
   "Popover",
   "Dialog",
+  "Card",
+  "DropZone",
+  "Form",
+  "SheetContent",
   "ActionButtonGroup",
   "ButtonGroup",
   "ToggleButtonGroup",
@@ -821,5 +825,43 @@ describe("formula set · Toast", () => {
     expect(catalogToastEdges({ variant: "neutral" })._toastPaddingLeft).toBe(
       px,
     );
+  });
+});
+
+describe("formula set · containers", () => {
+  const sizes = (type: string) => table[type]!.sizes;
+
+  it("Card: the section padding is H / 2 (compact · spacious H ∓ 8) and its sections' parts py apart", () => {
+    for (const size of FORMULA_SIZES) {
+      const { height, py } = ladder[size];
+      expect(sizes("Card")[size]!.cardSpacing).toBe(height / 2);
+      expect(sizes("Card")[size]!.densitySpacing).toEqual({
+        compact: height / 2 - 4,
+        spacious: height / 2 + 4,
+      });
+      const css = result.ok
+        ? (designSystemGeneratedSheets(result.set).get("Card") ?? "")
+        : "";
+      expect(css).toMatch(
+        new RegExp(
+          `\\[data-size="${size}"\\] > \\.react-aria-Content \\{[^}]*gap: ${py}px`,
+        ),
+      );
+    }
+  });
+  it("DropZone: H / 2 from the outer edge (inside the 2px edge) · py between its parts", () => {
+    for (const size of ["S", "M", "L"] as const) {
+      const { height, py } = ladder[size];
+      expect(sizes("DropZone")[size]!.paddingX).toBe(height / 2 - 2);
+      expect(sizes("DropZone")[size]!.paddingY).toBe(height / 2 - 2);
+      expect(sizes("DropZone")[size]!.gap).toBe(py);
+    }
+  });
+  it("Form: fields H / 2 apart; SheetContent: the Dialog's H · H / 2", () => {
+    for (const size of ["S", "M", "L", "XL"] as const)
+      expect(sizes("Form")[size]!.gap).toBe(ladder[size].height / 2);
+    const sheet = sizes("SheetContent").M!;
+    expect(sheet.paddingX).toBe(ladder.M.height);
+    expect(sheet.gap).toBe(ladder.M.height / 2);
   });
 });

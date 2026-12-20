@@ -424,6 +424,59 @@ const TOAST = () =>
   });
 
 /**
+ * The containers. A box of parts keeps `H / 2` from its outer edge and `py` between its parts (InlineAlert's
+ * rule): a Card's section padding (`cardSpacing`; compact · spacious take the control heights 8 less and more, the
+ * density step) with its Content's title ↔ description and Footer's actions `py` apart, and a DropZone (the 2px
+ * edge inside the distance). A Form stacks blocks that already hold their own parts `py` apart, so its fields
+ * stand `H / 2` from each other (the Dialog's distance between parts). A Sheet's content is a window: the Dialog
+ * rule at its one size. An Accordion states no length — its rows are Disclosures.
+ */
+const CARD = () =>
+  derive("Card", (rule) => {
+    const sizeSelectors = (
+      rule.structure as {
+        composition: {
+          sizeSelectors: Record<string, Record<string, Record<string, string>>>;
+        };
+      }
+    ).composition.sizeSelectors;
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule;
+      const { height, py } = ladder[size];
+      block.cardSpacing = height / 2;
+      block.densitySpacing = {
+        compact: (height - 8) / 2,
+        spacious: (height + 8) / 2,
+      };
+      for (const section of ["> .react-aria-Content", "> .react-aria-Footer"])
+        sizeSelectors[size]![section]!.gap = `${py}px`;
+    }
+  });
+const DROP_ZONE = () =>
+  derive("DropZone", (rule) => {
+    for (const size of ["S", "M", "L"] as const) {
+      const block = rule.sizes[size] as Rule;
+      const { height, py } = ladder[size];
+      block.paddingX = px(height / 2 - sizeBorder(block));
+      block.paddingY = px(height / 2 - sizeBorder(block));
+      block.gap = px(py);
+    }
+  });
+const FORM = () =>
+  derive("Form", (rule) => {
+    for (const size of ["S", "M", "L", "XL"] as const)
+      (rule.sizes[size] as Rule).gap = px(ladder[size].height / 2);
+  });
+const SHEET_CONTENT = () =>
+  derive("SheetContent", (rule) => {
+    const block = rule.sizes.M as Rule;
+    const { height } = ladder.M;
+    block.paddingX = px(height);
+    block.paddingY = px(height);
+    block.gap = px(height / 2);
+  });
+
+/**
  * A calendar is one size (M — RAC · S2 take none). A day cell is a one-line control: its side is `H`, and the
  * header's nav Buttons and weekday row take the same (`iconSize` is the grid's slot — the cell is `iconSize + 4`).
  * The header row stands `py` over the grid, the sibling distance. The 24 between two months stays (the month
@@ -974,6 +1027,10 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   Tooltip: TOOLTIP(),
   Popover: POPOVER(),
   Dialog: DIALOG(),
+  Card: CARD(),
+  DropZone: DROP_ZONE(),
+  Form: FORM(),
+  SheetContent: SHEET_CONTENT(),
   Disclosure: DISCLOSURE(),
   Calendar: CALENDAR("Calendar"),
   RangeCalendar: CALENDAR("RangeCalendar"),
