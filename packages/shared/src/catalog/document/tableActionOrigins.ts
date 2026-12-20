@@ -48,7 +48,7 @@ export function cellEditorParts(
     {
       ...part("__body", "type-frame", ["__form", "__actions"]),
       layout: { display: "flex", alignItems: "center" },
-      visual: { width: "100%", padding: 8, gap: 16 },
+      visual: { width: "100%" },
     },
     {
       ...part("__form", "type-frame", []),

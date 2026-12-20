@@ -17,6 +17,7 @@ import {
 import { manualBoxRule } from "./manualBoxRules";
 import { catalogHasSlotContract } from "../racSlotContract";
 import { selectionItemTemplates } from "./selectionItemTemplates";
+import { withOriginSpacing } from "./originSpacing";
 import { LIBRARY_CONTRACT_VERSION } from "./types";
 import { addLibraryTokenScale } from "./libraryTokenScale";
 import { scalarFitsType } from "./valueType";
@@ -890,6 +891,13 @@ function withRuleParts(
                         ),
                       }
                     : {}),
+                  // (A gap's length ref — a Tag's glyph gap — is a token value, as a radius's is.)
+                  ...(typeof part.visual.gap === "string" &&
+                  /^\{length\.[^{}]+\}$/.test(part.visual.gap)
+                    ? {
+                        gap: sourceToken(part.visual.gap, "gap", theme, tokens),
+                      }
+                    : {}),
                   // A radius step (`{radius.lg}` — S2 SegmentedControl's indicator) is a token value: the
                   //   theme's Radius scale reaches the part as it does the rule's own corner.
                   // (A length ref — an ActionButton badge's pill, half its S2 sizing height — too.)
@@ -1178,7 +1186,7 @@ export function codeCatalogLibraryInputs(
       pending.push(...template.children);
     }
   }
-  templates = [...templateMap.values()];
+  templates = withOriginSpacing([...templateMap.values()], theme);
   const bindingIds = [
     ...new Set(
       sourceDefinitions.flatMap((definition) =>

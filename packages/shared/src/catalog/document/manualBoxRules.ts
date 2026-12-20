@@ -209,6 +209,16 @@ const fontOf = (value: unknown, pixels: number): Scalar =>
     ? value
     : pixels;
 
+/** A Tag size's glyph ↔ label gap (the rule's `leadingGap`) — the length ref where the rule states one. */
+function tagContentGap(size: string): Scalar {
+  const block = sizesOf("Tag")[size]!;
+  return (
+    ruleSizeLengthRef(block, "leadingGap") ??
+    (block as { leadingGap?: number }).leadingGap ??
+    4
+  );
+}
+
 /**
  * `TabsIndicator.css` `.react-aria-Tab .react-aria-Text.react-aria-Text` / `TagGroup.css`
  * `.react-aria-Tag .react-aria-Text.react-aria-Text` { font-size · font-weight · line-height:
@@ -1166,8 +1176,19 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   }),
   Tag: () => ({
     followsRule: true,
+    // (The chip's content ↔ remove button, and inside the content its glyph ↔ label: the size's glyph gap.)
+    conditional: Object.keys(sizesOf("Tag")).map((size) => ({
+      when: { size },
+      visual: { gap: tagContentGap(size) },
+    })),
     parts: [
       ...itemLabelFontParts("Tag"),
+      ...Object.keys(sizesOf("Tag")).map((size): CompiledPartRule => ({
+        childType: "frame",
+        size,
+        layout: {},
+        visual: { gap: tagContentGap(size) },
+      })),
       // The slot glyphs by group size — the TagGroup rule's per-size blocks (`tagGlyphSizeStyles`).
       ...Object.keys(sizesOf("Tag")).flatMap((size): CompiledPartRule[] => [
         {

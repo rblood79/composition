@@ -1724,7 +1724,9 @@ function layoutTokenUses(rule: Record<string, unknown>, at: string): void {
     const token = object(use, `${at}.layoutTokens.${key}`);
     exact(token, ["kind", "tokenId"], `${at}.layoutTokens.${key}`);
     if (
-      !/^(margin(Left|Right|Top|Bottom)|max(Width|Height))$/.test(key) ||
+      !/^(margin(Left|Right|Top|Bottom)|(row|column)Gap|max(Width|Height))$/.test(
+        key,
+      ) ||
       token.kind !== "token" ||
       typeof (rule.layout as Record<string, unknown> | undefined)?.[key] !==
         "string"
@@ -3697,6 +3699,7 @@ export function validateLibraryTemplate(value: unknown): LibraryTemplateNode {
       "localizedProps",
       "visual",
       "layout",
+      "layoutTokens",
       "responsive",
       "slot",
       "enabled",
@@ -3749,6 +3752,7 @@ export function validateLibraryTemplate(value: unknown): LibraryTemplateNode {
   showWhen(item.showWhen, "library.template.showWhen");
   if (item.layout !== undefined)
     layoutValues(item.layout, "library.template.layout");
+  layoutTokenUses(item, "library.template");
   if (item.stateRules !== undefined)
     stateRules(item.stateRules, "library.template.stateRules");
   if (

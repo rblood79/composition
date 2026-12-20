@@ -5980,6 +5980,10 @@ export function resolveCatalogNode(
       ...Object.assign({}, ...libraryLayers.map((layer) => layer.layout)),
       ...libraryPatch?.layout,
     };
+    // (A library template's origin spacing from a set: the ref beside its px, for the DOM.)
+    if (!("kind" in template))
+      for (const [key, use] of Object.entries(template.layoutTokens ?? {}))
+        noteTokenRef(authoredLayout, key, use);
     if ("kind" in template) {
       applyLayoutWrites(authoredLayout, template.layout);
       for (const layer of templateLayers)

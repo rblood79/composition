@@ -21,6 +21,14 @@ export function libraryTokenId(ref: `{${string}}`): LibraryTokenId {
   return `lib:token:${ref.slice(1, -1).replace(/[^A-Za-z0-9_-]/g, "_")}` as LibraryTokenId;
 }
 
+/**
+ * The unit lengths every library holds (`{length.size.unit*n/1}`, n = 0 … this): the closed vocabulary a set's
+ * origin spacing writes (`originSpacing.ts`). A copy of a template keeps the token in the document, so it must
+ * resolve in the library of whichever set the project is switched to. Not a theme axis — the scale above
+ * (what a panel offers) does not list them.
+ */
+export const LIBRARY_LENGTH_STEPS = 64;
+
 /** The scale's refs and token types, in a stable order (axis, then the map's step order). */
 export function libraryTokenScaleRefs(): readonly {
   ref: `{${string}}`;
@@ -86,5 +94,18 @@ export function addLibraryTokenScale(
     if (value === undefined) continue;
     const id = libraryTokenId(ref);
     tokens.set(id, { id, tokenType, value, source: "spec-token", ref });
+  }
+  for (let n = 0; n <= LIBRARY_LENGTH_STEPS; n += 1) {
+    const ref = `{length.size.unit*${n}/1}` as const;
+    const value = readThemeTokenValue(ref, "number", theme);
+    if (value === undefined) continue;
+    const id = libraryTokenId(ref);
+    tokens.set(id, {
+      id,
+      tokenType: "number",
+      value,
+      source: "spec-token",
+      ref,
+    });
   }
 }

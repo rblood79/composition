@@ -110,6 +110,12 @@ export const INTENTIONAL_LITERAL: readonly IntentionalLiteral[] = [
   ),
   sizes(
     "SegmentedControlItem",
+    "gap",
+    { "originSpacing.component-segmentedcontrolitem__content": 6 },
+    "S2 SegmentedControlItem 의 글리프 ↔ 글자 6 — 원본 template 이 들던 값을 rule 로 옮긴 것 (ADR-345 `originSpacing`, 디자인 시스템 한 벌이 바꾸는 칸)",
+  ),
+  sizes(
+    "SegmentedControlItem",
     "lineHeight",
     {
       "localeTypography.ja": 1.5,

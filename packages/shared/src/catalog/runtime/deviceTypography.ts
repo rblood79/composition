@@ -399,6 +399,9 @@ export function catalogDeviceLayoutCss(
     "marginRight",
     "marginTop",
     "marginBottom",
+    // (ADR-345: a set's origin spacing — `originSpacing.ts`.)
+    "rowGap",
+    "columnGap",
     // (ADR-295 후속: a fixed S2 maximum — `scaled(n)`.)
     "maxWidth",
     "maxHeight",

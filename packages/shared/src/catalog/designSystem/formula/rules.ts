@@ -555,8 +555,8 @@ const OWN_TEXT_BOX = (type: "Code" | "Kbd") =>
 /**
  * A calendar is one size (M — RAC · S2 take none). A day cell is a one-line control: its side is `H`, and the
  * header's nav Buttons and weekday row take the same (`iconSize` is the grid's slot — the cell is `iconSize + 4`).
- * The header row stands `py` over the grid, the sibling distance. The 24 between two months stays (the month
- * grids' frame states it in the template).
+ * The header row stands `py` over the grid, the sibling distance. The gap between two months is the origin's
+ * (`ORIGIN_SPACING`).
  */
 const CALENDAR = (type: "Calendar" | "RangeCalendar") =>
   derive(type, (rule) => {
@@ -1078,7 +1078,7 @@ const TAG_LIST = () =>
     }
   });
 
-export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
+const RULES: Readonly<Record<string, StoredComponentRule>> = {
   Input: FIELD_BOX("Input"),
   DateInput: FIELD_BOX("DateInput"),
   Button: BUTTON("Button"),
@@ -1164,4 +1164,112 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
     }
   }),
   Badge: derive("Badge", (rule) => writeControl(rule, { gap: true })),
+};
+
+/**
+ * The spacing of the library origins (`originSpacing` — what a template node would otherwise state): a popup
+ * or a dialog's parts stand `H / 2` from its edge and from each other (the containers' rule), the siblings
+ * inside one `py`. The one size these templates have is M.
+ */
+const HALF = scaledLengthRef(ladder.M.height / 2);
+const PY = scaledLengthRef(ladder.M.py);
+const sides = (block: string, inline: string = block) => ({
+  paddingTop: block,
+  paddingRight: inline,
+  paddingBottom: block,
+  paddingLeft: inline,
+});
+const ORIGIN_SPACING: Readonly<
+  Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>
+> = {
+  DatePicker: {
+    "component-datepicker__dialog": sides(HALF),
+    "component-datepicker__time": { gap: HALF },
+  },
+  DateRangePicker: {
+    "component-daterangepicker__dialog": sides(HALF),
+    "component-daterangepicker__time": { gap: HALF, marginTop: HALF },
+  },
+  // (each month's heading group stands over its grid — the header row's gap is the months')
+  Calendar: {
+    "component-calendar__months": { gap: HALF },
+    "component-calendar__header": { gap: HALF },
+  },
+  RangeCalendar: {
+    "component-rangecalendar__months": { gap: HALF },
+    "component-rangecalendar__header": { gap: HALF },
+  },
+  FilterBar: {
+    "component-filterbar__builderdialog__dialog": {
+      paddingX: HALF,
+      paddingY: HALF,
+    },
+    "component-filterbar__builderdialog__body": { gap: PY },
+  },
+  FilterChip: { "component-filterchip__field": { paddingLeft: PY } },
+  Dialog: {
+    "column-filter__dialog": { paddingX: HALF, paddingY: HALF },
+    "component-dialog__actions-region": { columnGap: PY },
+    "component-customdialog__body": { rowGap: PY },
+    "component-fullscreendialog__dialog": { gap: HALF },
+    "component-fullscreendialog__header": { columnGap: HALF, rowGap: PY },
+  },
+  Form: {
+    "column-filter__form": { gap: HALF },
+    "column-filter__range-fields": { gap: PY },
+  },
+  Popover: {
+    "component-popover__content-region": { rowGap: PY },
+    "component-previewtrigger__content-region": { rowGap: PY },
+    "component-appheader--navigation__info__content": { rowGap: PY },
+    "component-appheader--navigation__notifications__content": { rowGap: PY },
+    "component-appheader--search__info__content": { rowGap: PY },
+    "component-appheader--search__notifications__content": { rowGap: PY },
+    "component-table__cell-editor__body": {
+      paddingX: PY,
+      paddingY: PY,
+      gap: HALF,
+    },
+    "component-gantt__cell-editor__body": {
+      paddingX: PY,
+      paddingY: PY,
+      gap: HALF,
+    },
+    "component-contextualhelp__body": sides(HALF),
+  },
+  Toast: { "component-toast__body": { columnGap: HALF, rowGap: PY } },
+  Card: { "component-assetcard__content": { columnGap: PY } },
+  SheetContent: {
+    "component-appheader--navigation__phone-menu__content": sides(HALF, PY),
+    "component-appheader--search__phone-menu__content": sides(HALF, PY),
+  },
+  Nav: {
+    "component-navigation-menu": { columnGap: PY },
+    "component-navigation-menu__disclosure__panel": {
+      columnGap: PY,
+      rowGap: PY,
+    },
+    "component-navigation-menu__resources__panel": {
+      columnGap: PY,
+      rowGap: PY,
+    },
+  },
+  SegmentedControlItem: {
+    "component-segmentedcontrolitem__content": { gap: PY },
+  },
+  Cascader: { "component-cascader__head": { columnGap: PY } },
+  ListBoxItem: {
+    "gantt-nav__create__modal__choice": { paddingY: PY },
+    "gantt-task-editor__choice": { paddingY: PY },
+  },
+};
+
+export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
+  ...RULES,
+  ...Object.fromEntries(
+    Object.entries(ORIGIN_SPACING).map(([type, originSpacing]) => [
+      type,
+      { ...RULES[type]!, originSpacing },
+    ]),
+  ),
 };

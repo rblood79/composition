@@ -31,6 +31,15 @@ const barBox = {
 };
 
 export const FILTER_BAR_RULE: ComponentRule = {
+  originSpacing: {
+    "component-filterbar__builderdialog__dialog": {
+      paddingX: 12,
+      paddingY: 12,
+    },
+    "component-filterbar__builderdialog__body": {
+      gap: 8,
+    },
+  },
   defaultVariant: "default",
   defaultSize: "M",
   variants: { default: { paint: {} } },
@@ -97,6 +106,11 @@ const chipBox = {
 };
 
 export const FILTER_CHIP_RULE: ComponentRule = {
+  originSpacing: {
+    "component-filterchip__field": {
+      paddingLeft: 6,
+    },
+  },
   defaultVariant: "default",
   defaultSize: "M",
   variants: {

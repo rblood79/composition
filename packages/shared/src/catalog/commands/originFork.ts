@@ -18,6 +18,7 @@ import {
   mapShowWhenOwnerRefs,
 } from "../document/stateOwnerRefs";
 import type { CatalogCommand } from "./compose";
+import { templateLayoutWrites } from "../document/originSpacing";
 import { catalogBaseLibrary } from "../document/originFork";
 import { CommandDraft, fail } from "./context";
 import type { NewId } from "./materialize";
@@ -237,7 +238,7 @@ function symbolicCopy(
       sizing: {},
       descendantOverrides: overrides,
       ...(template.layout
-        ? { layout: sets(template.layout) as LayoutWrites }
+        ? { layout: sets(templateLayoutWrites(template)) as LayoutWrites }
         : {}),
       ...(template.responsive
         ? { responsive: libraryResponsiveWrites(template.responsive) }

@@ -181,7 +181,7 @@ export const FILTER_BAR_TEMPLATES: readonly LibraryTemplateNode[] = [
     children: [],
     props: { children: "{field}" },
     // (The field text's room before the quiet buttons — the chip's own padding is the buttons'.)
-    visual: { paddingLeft: 6, paddingRight: 2 },
+    visual: { paddingRight: 2 },
   },
   // (A group's chip has no comparison · value; `exists` · `notExists` no value — §5.5.)
   button(

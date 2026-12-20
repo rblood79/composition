@@ -2,7 +2,10 @@ import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { renderCatalogDom } from "../domBinding";
-import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
+import {
+  detachInstances,
+  setFields,
+} from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -87,7 +90,7 @@ async function open(type: string) {
     [...workspace.root.canvasInputs.values()].find(
       (record) => typeof record.derivedProps?._otpLength === "number",
     );
-  return { of, set, markup, laidControl, root: workspace.root };
+  return { of, set, markup, laidControl, root: workspace.root, workspace };
 }
 
 const install = () => {
@@ -301,4 +304,94 @@ describe("the X set's DOM lengths follow the device set", () => {
     for (const style of texts)
       expect(style).toContain("font-size:var(--catalog-token-text-sm)");
   });
+});
+
+/**
+ * The spacing a library origin's template nodes hold is the owner rule's `originSpacing`: the set's formula
+ * reaches both consumers, and the default set keeps the values the templates had.
+ */
+describe("a library origin's spacing is the set's", () => {
+  const nodes = (app: Awaited<ReturnType<typeof open>>, template: string) =>
+    [...app.root.domInputs.values()].filter((record) =>
+      record.id.endsWith(`::lib:template:${template}`),
+    );
+  // (a closed popup's content is not in its owner's markup — the node drawn on its own)
+  const drawn = (app: Awaited<ReturnType<typeof open>>, id: string) =>
+    renderToStaticMarkup(renderCatalogDom(app.root, id as NodeId));
+
+  it("a DatePicker popup: H / 2 on every side, as the device formula", async () => {
+    install();
+    const app = await open("DatePicker");
+    const [dialog] = nodes(app, "component-datepicker__dialog");
+    expect(dialog!.visual).toMatchObject({
+      paddingTop: 16,
+      paddingRight: 16,
+      paddingBottom: 16,
+      paddingLeft: 16,
+    });
+    const [style] = stylesOf(drawn(app, dialog!.id), "react-aria-Dialog");
+    for (const side of ["top", "right", "bottom", "left"])
+      expect(style).toContain(`padding-${side}:${scaled(16)}`);
+  });
+
+  it("a layout gap goes inline as the formula too", async () => {
+    install();
+    const app = await open("Popover");
+    const [region] = nodes(app, "component-popover__content-region");
+    expect(region!.layout.rowGap).toBe("7px");
+    expect(drawn(app, region!.id)).toContain(`row-gap:${scaled(7)}`);
+  });
+
+  it("a Tag's glyph gaps follow its size", async () => {
+    install();
+    const app = await open("TagGroup");
+    const [content] = nodes(app, "component-tag-item-default__content");
+    expect(content!.visual.gap).toBe(7);
+  });
+
+  it("the default set keeps the templates' values", async () => {
+    const picker = await open("DatePicker");
+    expect(
+      nodes(picker, "component-datepicker__dialog")[0]!.visual,
+    ).toMatchObject({ paddingTop: 24, paddingLeft: 16 });
+    const popover = await open("Popover");
+    expect(
+      nodes(popover, "component-popover__content-region")[0]!.layout.rowGap,
+    ).toBe("12px");
+    const tags = await open("TagGroup");
+    expect(
+      nodes(tags, "component-tag-item-default__content")[0]!.visual.gap,
+    ).toBe(4);
+  });
+});
+
+/**
+ * A copy of a template (Detach · unlock) keeps the set's length token in the document, so that token is in
+ * every set's library: the project opens under another set (`DANGLING_TOKEN` otherwise).
+ */
+describe("a copy made under X opens under another set", () => {
+  it.each(["DatePicker", "Toast", "NavigationMenu", "FullscreenDialog"])(
+    "a detached %s",
+    async (type) => {
+      install();
+      const app = await open(type);
+      const graph = app.workspace.runtime.graph;
+      app.workspace.execute(
+        detachInstances({
+          ids: [
+            ...(graph.getEntry(BODY) as unknown as { children: NodeId[] })
+              .children,
+          ],
+          newId: app.workspace.newId,
+        }),
+      );
+      const document = graph.exportDocument();
+      expect(JSON.stringify(document)).toContain("lib:token:length_size_unit_");
+
+      setActiveDesignSystem(SPECTRUM2_DESIGN_SYSTEM);
+      installThemeMaps(null);
+      const library = await buildCodeCatalogLibrary();
+      expect(() => new CatalogGraph(document, library)).not.toThrow();
+    },
+  );
 });

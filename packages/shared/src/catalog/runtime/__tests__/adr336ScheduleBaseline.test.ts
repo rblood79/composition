@@ -275,6 +275,9 @@ describe("ADR-336 G0 baseline", () => {
           id === `${task}__period` ? [`${task}__start`, `${task}__end`] : [id],
         ),
     ];
+    // (ADR-345 — a dialog row's padding is its owner rule's `originSpacing`, not the template's.)
+    for (const id of [`${task}__choice`, `${nav}__create__modal__choice`])
+      if (expected[id]) expected[id].visual = {};
     expect(current.templates).toEqual(expected);
   });
 });

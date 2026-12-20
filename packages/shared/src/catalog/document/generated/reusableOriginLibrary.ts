@@ -3265,8 +3265,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "flexWrap": "wrap",
       "alignItems": "center",
       "flexGrow": "1",
-      "rowGap": "8px",
-      "columnGap": "24px"
     }
   },
   {
@@ -3647,7 +3645,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "layout": {
       "display": "grid",
       "gridTemplateColumns": "minmax(0, 1fr) auto",
-      "columnGap": "8px",
       "alignItems": "start"
     },
     "visual": {}
@@ -8217,7 +8214,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {},
     "visual": {
-      "gap": 24
     },
     "layout": {
       "display": "flex",
@@ -8601,10 +8597,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {},
     "visual": {
-      "paddingTop": 24,
-      "paddingRight": 16,
-      "paddingBottom": 24,
-      "paddingLeft": 16,
       "gap": 0,
       "width": "fit-content"
     }
@@ -8617,7 +8609,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {},
     "visual": {
-      "gap": 16
     },
     "layout": {
       "display": "flex",
@@ -8779,10 +8770,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {},
     "visual": {
-      "paddingTop": 24,
-      "paddingRight": 16,
-      "paddingBottom": 24,
-      "paddingLeft": 16,
       "gap": 0,
       "width": "fit-content"
     }
@@ -8796,12 +8783,10 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {},
     "visual": {
-      "gap": 16
     },
     "layout": {
       "display": "flex",
       "flexDirection": "row",
-      "marginTop": "24px"
     }
   },
   {
@@ -9015,7 +9000,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {},
     "visual": {
-      "gap": 24
     },
     "layout": {
       "display": "flex",
@@ -9238,7 +9222,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "flexDirection": "row",
       "alignItems": "center",
       "rowGap": "0",
-      "columnGap": "8px"
     }
   },
   {
@@ -9494,7 +9477,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "display": "flex",
       "flexDirection": "column",
       "alignItems": "center",
-      "rowGap": "8px",
       "columnGap": "0"
     }
   },
@@ -9582,7 +9564,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "isKeyboardDismissDisabled": "{isKeyboardDismissDisabled}"
     },
     "visual": {
-      "gap": 32
     }
   },
   {
@@ -9599,8 +9580,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "display": "flex",
       "flexDirection": "row",
       "alignItems": "center",
-      "rowGap": "8px",
-      "columnGap": "24px"
     },
     // 2026-11-24 사용자 「모바일에서는 column 이 되어야 짤리지 않는다」 — S2 `FullscreenDialog.tsx`
     //   `sm` 미만의 세로 쌓기 (제목 · 부제 왼쪽, 버튼 오른쪽 — S2 `marginStart: auto`). 경계는 우리
@@ -9790,7 +9769,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "layout": {
       "display": "flex",
       "flexDirection": "column",
-      "rowGap": "12px",
       "columnGap": "0"
     }
   },
@@ -9883,10 +9861,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "props": {},
     "visual": {
       "width": "268px",
-      "paddingTop": 24,
-      "paddingRight": 24,
-      "paddingBottom": 24,
-      "paddingLeft": 24
     },
     "layout": {
       "display": "flex",
@@ -10495,7 +10469,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {},
     "visual": {
-      "gap": 4,
       "width": "fit-content"
     },
     "layout": {
@@ -10514,7 +10487,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {},
     "visual": {
-      "gap": 4,
       "minWidth": 0
     },
     "layout": {
@@ -11861,7 +11833,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "layout": {
       "display": "flex",
       "flexDirection": "column",
-      "rowGap": "12px",
       "columnGap": "0"
     }
   },

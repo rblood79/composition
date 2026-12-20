@@ -61,10 +61,7 @@ export const columnFilterParts: readonly LibraryTemplateNode[] = [
     ...part("", "type-Popover", ["dialog"], { placement: "bottom start" }),
     visual: { width: 280 },
   },
-  {
-    ...part("dialog", "type-Dialog", ["form"]),
-    visual: { paddingX: 16, paddingY: 16 },
-  },
+  part("dialog", "type-Dialog", ["form"]),
   {
     ...part("form", "type-Form", [
       "heading",
@@ -81,7 +78,6 @@ export const columnFilterParts: readonly LibraryTemplateNode[] = [
       "actions",
     ]),
     layout: { display: "flex", flexDirection: "column" },
-    visual: { gap: 12 },
   },
   named("heading", "origin-component-heading", "Filter", "필터", "children", {
     slot: "title",
@@ -91,7 +87,7 @@ export const columnFilterParts: readonly LibraryTemplateNode[] = [
   {
     ...part("range-fields", "type-frame", ["from", "to"]),
     layout: { display: "flex" },
-    visual: { gap: 8, width: "100%" },
+    visual: { width: "100%" },
   },
   ...[
     field("from", "textfield", "Value", "값"),

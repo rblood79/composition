@@ -765,6 +765,8 @@ export type LayoutTokenUses = Readonly<
       | "marginRight"
       | "marginTop"
       | "marginBottom"
+      | "rowGap"
+      | "columnGap"
       | "maxWidth"
       | "maxHeight",
       TokenUse
@@ -2421,6 +2423,8 @@ export interface LibraryTemplateNode {
   slot?: { name: string; required: boolean };
   /** Authored box/item layout of this template node (origin `style`), over definition rules. */
   layout?: LayoutValues;
+  /** The token a `layout` length's px came from (a set's origin spacing — `originSpacing.ts`). */
+  layoutTokens?: LayoutTokenUses;
   /** Its layout · visual at tablet · mobile (the breakpoint cascade — desktop is the base). */
   responsive?: Partial<
     Record<ResponsiveBreakpointName, LibraryTemplateResponsiveLayer>

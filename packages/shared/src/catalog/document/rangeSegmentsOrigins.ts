@@ -264,6 +264,6 @@ export const RANGE_SEGMENT_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     props: {},
     layout: { display: "flex", alignItems: "center" },
-    visual: { minWidth: 0, gap: 6 },
+    visual: { minWidth: 0 },
   },
 ];

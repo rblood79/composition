@@ -3815,6 +3815,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   Calendar: {
+    originSpacing: {
+      "component-calendar__months": {
+        gap: 24,
+      },
+      // (each month's heading group stands over its grid — the header row's gap is the months')
+      "component-calendar__header": {
+        gap: 24,
+      },
+    },
     // ADR-297 Phase 3g — the day cells' selected · focus (옛 수동 `Calendar.css` · `CalendarCommon.css`).
     partStateStyles: {
       "& .react-aria-CalendarCell%": CALENDAR_CELL_STATE,
@@ -3965,6 +3974,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   ToggleButton variant fill 구조 동형. layout(flex/gap/padding)은 factory props.style SSOT
   //   (ADR-907 Layer B) — sizes 의 paddingX/gap 은 DOM base fallback + Skia shell 메트릭.
   Card: {
+    originSpacing: {
+      "component-assetcard__content": {
+        columnGap: 8,
+      },
+    },
     // (the palette M presets' fixed section padding at every density — `catalogCardPresetSpacing`)
     presetSpacing: 16,
     // S2 quiet Card: 「Only the preview in quiet cards scales」 (`Card.tsx:510-514` · `:614`).
@@ -6052,6 +6066,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   DatePicker: {
+    originSpacing: {
+      "component-datepicker__dialog": {
+        paddingTop: 24,
+        paddingRight: 16,
+        paddingBottom: 24,
+        paddingLeft: 16,
+      },
+      "component-datepicker__time": {
+        gap: 16,
+      },
+    },
     defaultSize: "M",
     // (2026-11-09: the TextField root's color tree — a disabled field's Label takes the disabled color
     //   (Canvas `catalogToggleButtonGlyphOwner` · DOM inherit), not a dim.)
@@ -6215,6 +6240,18 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   DateRangePicker: {
+    originSpacing: {
+      "component-daterangepicker__dialog": {
+        paddingTop: 24,
+        paddingRight: 16,
+        paddingBottom: 24,
+        paddingLeft: 16,
+      },
+      "component-daterangepicker__time": {
+        gap: 16,
+        marginTop: 24,
+      },
+    },
     defaultSize: "M",
     // (2026-11-09: the TextField root's color tree — a disabled field's Label takes the disabled color
     //   (Canvas `catalogToggleButtonGlyphOwner` · DOM inherit), not a dim.)
@@ -6550,6 +6587,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     defaultVariant: "default",
   },
   SheetContent: {
+    originSpacing: {
+      "component-appheader--navigation__phone-menu__content": {
+        paddingTop: 16,
+        paddingRight: 8,
+        paddingBottom: 16,
+        paddingLeft: 8,
+      },
+      "component-appheader--search__phone-menu__content": {
+        paddingTop: 16,
+        paddingRight: 8,
+        paddingBottom: 16,
+        paddingLeft: 8,
+      },
+    },
     defaultSize: "M",
     variants: {},
     sizes: {
@@ -6620,6 +6671,25 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     structure: WRAPPER_STRUCTURE,
   },
   Dialog: {
+    originSpacing: {
+      "column-filter__dialog": {
+        paddingX: 16,
+        paddingY: 16,
+      },
+      "component-dialog__actions-region": {
+        columnGap: 8,
+      },
+      "component-customdialog__body": {
+        rowGap: 8,
+      },
+      "component-fullscreendialog__dialog": {
+        gap: 32,
+      },
+      "component-fullscreendialog__header": {
+        columnGap: 24,
+        rowGap: 8,
+      },
+    },
     defaultVariant: "default",
     defaultSize: "M",
     variants: {
@@ -7522,6 +7592,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   Form: {
+    originSpacing: {
+      "column-filter__form": {
+        gap: 12,
+      },
+      "column-filter__range-fields": {
+        gap: 8,
+      },
+    },
     defaultVariant: "default",
     defaultSize: "M",
     variants: UNPAINTED_VARIANTS,
@@ -9547,6 +9625,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   ListBoxItem: {
+    originSpacing: {
+      "gantt-nav__create__modal__choice": {
+        paddingY: 4,
+      },
+      "gantt-task-editor__choice": {
+        paddingY: 4,
+      },
+    },
     defaultVariant: "default",
     defaultSize: "M",
     // ADR-912 collection sub-part cutover (2026-06-14, gridlist_card escape 선례 동형):
@@ -11211,6 +11297,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   Nav: {
+    originSpacing: {
+      "component-navigation-menu": {
+        columnGap: 4,
+      },
+      "component-navigation-menu__disclosure__panel": {
+        columnGap: 12,
+        rowGap: 8,
+      },
+      "component-navigation-menu__resources__panel": {
+        columnGap: 12,
+        rowGap: 8,
+      },
+    },
     defaultVariant: "default",
     defaultSize: "M",
     variants: {
@@ -11480,6 +11579,42 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     structure: TEXT_BLOCK_STRUCTURE,
   },
   Popover: {
+    originSpacing: {
+      "component-popover__content-region": {
+        rowGap: 12,
+      },
+      "component-previewtrigger__content-region": {
+        rowGap: 12,
+      },
+      "component-appheader--navigation__info__content": {
+        rowGap: 8,
+      },
+      "component-appheader--navigation__notifications__content": {
+        rowGap: 8,
+      },
+      "component-appheader--search__info__content": {
+        rowGap: 8,
+      },
+      "component-appheader--search__notifications__content": {
+        rowGap: 8,
+      },
+      "component-table__cell-editor__body": {
+        paddingX: 8,
+        paddingY: 8,
+        gap: 16,
+      },
+      "component-gantt__cell-editor__body": {
+        paddingX: 8,
+        paddingY: 8,
+        gap: 16,
+      },
+      "component-contextualhelp__body": {
+        paddingTop: 24,
+        paddingRight: 24,
+        paddingBottom: 24,
+        paddingLeft: 24,
+      },
+    },
     defaultVariant: "surface",
     defaultSize: "M",
     variants: {
@@ -12466,6 +12601,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   RangeCalendar: {
+    originSpacing: {
+      "component-rangecalendar__months": {
+        gap: 24,
+      },
+      // (each month's heading group stands over its grid — the header row's gap is the months')
+      "component-rangecalendar__header": {
+        gap: 24,
+      },
+    },
     // ADR-297 Phase 3g — the day cells' selected · focus (옛 수동 `RangeCalendar.css` · `CalendarCommon.css` —
     //   기간 시작 · 끝의 원과 띠는 수동 sheet 에 남는다).
     partStateStyles: {
@@ -12759,6 +12903,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   // ADR-322 Phase 1: Cascader — the closed field is Select's (sizes · composition · the trigger's
   //   delegation); not the picker Popover's sheet (its open content is a RAC Menu · Tree · GridList).
   Cascader: {
+    originSpacing: {
+      "component-cascader__head": {
+        columnGap: 4,
+      },
+    },
     ...SELECT_RULE,
     structure: {
       ...SELECT_RULE.structure,
@@ -16608,6 +16757,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   글자 · action 버튼은 자식 노드 (원본 `component-toast` — Text + S2 action Button), 사이 간격 = S2
   //   `toastBody` `columnGap: 24`. 안의 글자는 흰색 (파생 `color` — `presence.ts` `catalogToastText`).
   Toast: {
+    originSpacing: {
+      "component-toast__body": {
+        columnGap: 24,
+        rowGap: 8,
+      },
+    },
     defaultVariant: "info",
     defaultSize: "M",
     variants: {
@@ -18046,6 +18201,11 @@ COMPONENT_RULES_TABLE.SegmentedControl = {
   },
 };
 COMPONENT_RULES_TABLE.SegmentedControlItem = {
+  originSpacing: {
+    "component-segmentedcontrolitem__content": {
+      gap: 6,
+    },
+  },
   defaultSize: "M",
   defaultVariant: "default",
   localeTypography: COMPONENT_RULES_TABLE.Label.localeTypography,

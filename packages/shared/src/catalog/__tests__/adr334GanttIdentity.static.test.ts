@@ -51,6 +51,8 @@ describe("ADR-334 Gantt identity", () => {
           .flatMap((line, index) =>
             // (A comment that tells the history is not a branch.)
             !/^\s*(\*|\/\/)/.test(line) &&
+            // (A table key alone — a rule's `originSpacing` names the node its value is written on.)
+            !/^\s*"component-gantt__[\w-]+": \{$/.test(line) &&
             OLD.some((pattern) => pattern.test(line))
               ? [`${path}:${index + 1}: ${line.trim()}`]
               : [],

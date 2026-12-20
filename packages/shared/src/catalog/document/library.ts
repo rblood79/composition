@@ -597,6 +597,9 @@ export function buildCatalogLibrary(
     )!;
     checkFields(template.props, definition.accepts, template.id);
     checkFields(template.visual, undefined, template.id);
+    for (const use of Object.values(template.layoutTokens ?? {}))
+      if (tokens.get(use!.tokenId as LibraryTokenId)?.tokenType !== "number")
+        throw new CatalogValidationError("DANGLING_TOKEN", template.id);
   }
   const visiting = new Set<LibraryTemplateId>();
   const visited = new Set<LibraryTemplateId>();

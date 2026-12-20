@@ -67,7 +67,7 @@ export const filterBuilderParts: readonly LibraryTemplateNode[] = [
     "type-Dialog",
     ["__title", "__body"],
     {},
-    { visual: { padding: 12, minWidth: 360 }, layout: { maxWidth: "90vw" } },
+    { visual: { minWidth: 360 }, layout: { maxWidth: "90vw" } },
   ),
   builderPart(
     "__title",
@@ -81,10 +81,7 @@ export const filterBuilderParts: readonly LibraryTemplateNode[] = [
     "type-frame",
     ["__tree", "__actions"],
     {},
-    {
-      layout: { display: "flex", flexDirection: "column" },
-      visual: { gap: 8 },
-    },
+    { layout: { display: "flex", flexDirection: "column" } },
   ),
   builderPart("__tree", "type-Tree", ["__row"], { selectionMode: "none" }),
   builderPart("__row", "type-TreeItem", ["__content"]),

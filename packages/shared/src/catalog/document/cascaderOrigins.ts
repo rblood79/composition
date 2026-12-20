@@ -293,7 +293,7 @@ export const CASCADER_TEMPLATES: readonly LibraryTemplateNode[] = [
     children: [`${T}__back`, `${T}__search`],
     props: {},
     visual: {},
-    layout: { display: "flex", alignItems: "center", columnGap: "4px" },
+    layout: { display: "flex", alignItems: "center" },
   },
   {
     // (No visible label — the field names the search box: ADR-322 Phase 5's 「검색」 i18n name.)

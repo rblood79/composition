@@ -3,6 +3,7 @@ import type {
   CatalogTextLinks,
   LibraryTemplateId,
 } from "../document/types";
+import { templateLayoutWrites } from "../document/originSpacing";
 import { catalogPartSource } from "../document/originFork";
 import {
   CAROUSEL_ROOT_TEMPLATE,
@@ -255,7 +256,9 @@ export function readTemplate(
         catalogTemplateProps(node, catalogSiteLanguage(draft.reader)),
       ) as PropWrites,
       visual: sets(node.visual) as VisualWrites,
-      ...(node.layout ? { layout: sets(node.layout) as LayoutWrites } : {}),
+      ...(node.layout
+        ? { layout: sets(templateLayoutWrites(node)) as LayoutWrites }
+        : {}),
       // (Its breakpoint layers — an owned copy's `responsive`.)
       ...(node.responsive || node.rowDisplay
         ? {

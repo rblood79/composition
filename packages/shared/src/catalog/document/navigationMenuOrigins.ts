@@ -138,8 +138,6 @@ function navItem(
       layout: {
         display: "grid",
         gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-        columnGap: "12px",
-        rowGap: "8px",
       },
       slot: { name: "Menu Links", required: false },
     },
@@ -177,7 +175,6 @@ export const NAVIGATION_MENU_TEMPLATES: readonly LibraryTemplateNode[] = [
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "flex-start",
-      columnGap: "4px",
     },
     slot: { name: "Links", required: false },
   },

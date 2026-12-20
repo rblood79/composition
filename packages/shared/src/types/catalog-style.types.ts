@@ -594,6 +594,14 @@ export interface ComponentRule {
   /** Card — a palette M preset's fixed section padding; a set leaves it out to follow `cardSpacing`. */
   presetSpacing?: number;
   /**
+   * ADR-345 — spacing of library origin template nodes this type owns, by template id (without
+   * `lib:template:`): px, or a length ref. The library build writes it onto the node
+   * (`document/originSpacing.ts`); the default table states the default values, a set restates its own.
+   */
+  originSpacing?: Readonly<
+    Record<string, Readonly<Record<string, number | string>>>
+  >;
+  /**
    * ADR-297 Phase 3g — 수동 sheet 가 그리던 요소 (자손 부품 · pseudo · RAC 가 그리는 셀 · 생성 sheet 가 없는 rule 의
    * 루트) 의 상태 스타일. 키 = 루트 기준 선택자 틀 (`&` = 루트 · `%` = 조건이 붙는 자리, 없으면 `&` 바로 뒤):
    * `"& .react-aria-CheckboxButton% .checkbox"` 는 CheckboxButton 의 상태로 그 안 상자를, `"& .react-aria-CalendarCell%"`
