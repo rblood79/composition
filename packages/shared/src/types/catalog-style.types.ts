@@ -229,6 +229,25 @@ export interface ComponentRuleVariant {
  * paddingX 도 theme rule base 여야 한다 → optional 로 수용. container 의 padding(props.style
  * 경로, ADR-907 Layer B)과는 별개 — 본 필드는 leaf 의 size 별 텍스트 inset base 다.
  */
+/**
+ * A Toast's distances from its box: the block padding, the start edge of its text and of its variant icon,
+ * the end edge of its close button and the room that button reserves (the placed box's end padding), the
+ * icon ↔ text gap and the gap between the body's lines.
+ */
+export interface ToastEdge {
+  block: number;
+  start: number;
+  iconStart: number;
+  end: number;
+  /**
+   * The placed box's end padding: a fixed length (S2's 48 — it covers the close button of a touch device too), or
+   * `control` = `end` on both sides of the close control, growing with it.
+   */
+  room: number | "control";
+  iconGap: number;
+  rowGap: number;
+}
+
 export interface ComponentRuleSize {
   /**
    * ADR-345 §3.1 — set by `hydrateDesignSystem` on a replaced rule's size (never written in the table or
@@ -286,6 +305,8 @@ export interface ComponentRuleSize {
    */
   fontWeight?: number | string;
   iconSize?: number | string;
+  /** A Toast's distances (desktop px) — read by the placed Toast (Canvas) and the app's toast region. */
+  toastEdge?: ToastEdge;
   /**
    * A Tag chip's leading glyph, by size (the data-driven chip the Canvas draws — `resolveLeadingSlot`): the icon's
    * glyph, the avatar's diameter, and the gap from either to the label. Absent = the variant's `leadingIcon.gap` ·

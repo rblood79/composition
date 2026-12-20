@@ -315,4 +315,31 @@
   }
 
 
+  .react-aria-Meter[data-static-color="white"] {
+    --fill-color: var(--static-white-900);
+    color: var(--color-white);
+  }
+
+  .react-aria-Meter[data-static-color="white"] .bar {
+    background: var(--static-white-300);
+  }
+
+  .react-aria-Meter[data-static-color="white"] :is(.react-aria-Label, .value) {
+    color: var(--color-white);
+  }
+
+  .react-aria-Meter[data-static-color="black"] {
+    --fill-color: var(--static-black-900);
+    color: var(--color-black);
+  }
+
+  .react-aria-Meter[data-static-color="black"] .bar {
+    background: var(--static-black-300);
+  }
+
+  .react-aria-Meter[data-static-color="black"] :is(.react-aria-Label, .value) {
+    color: var(--color-black);
+  }
+
+
 } /* @layer components */

@@ -180,6 +180,15 @@ export function stateValueIsConsumed(
     return true;
   // The Tree row's box leaves (`rule/treeDom.ts` `TREE_ROW_KEY`): the Canvas row box (`manualBoxRules` TreeItem
   // `treeRowBox`) reads gap · padding · minimum height from them, so a set writes them from one ladder.
+  // A placed Toast's per-variant padding repeats its box (`containerStyles`, the neutral start =
+  // `containerVariants`); the Canvas reads the box and the rule's `toastEdge`, so a set writes all from one
+  // ladder (`formula/rules.ts`; its test equates them).
+  if (
+    type === "Toast" &&
+    (path === "structure.stateStyles.padding" ||
+      path === "structure.stateStyles.paddingLeft")
+  )
+    return true;
   if (
     type === "Tree" &&
     path.startsWith("partStateStyles.& .react-aria-TreeItem%.") &&

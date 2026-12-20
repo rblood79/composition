@@ -80,7 +80,7 @@ describe("Badge — isDisabled 없음 (2026-11-11)", () => {
 });
 
 /** design-data 감사 §2-F (2026-08-21) — ProgressBar staticColor → data-static-color
- *  (수동 ProgressBar.css [data-static-color] var 재정의가 소비). */
+ *  (생성 ProgressBar.css [data-static-color] var 재정의가 소비). */
 describe("ProgressBar — staticColor → data-static-color (§2-F, 2026-08-21)", () => {
   it("white → attr emit / auto·미지정 → 부재", () => {
     const on = renderToStaticMarkup(

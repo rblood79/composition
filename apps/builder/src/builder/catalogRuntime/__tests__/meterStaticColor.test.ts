@@ -5,7 +5,7 @@
  * `track` · `fillStyles` · `fieldLabel`) — the track `transparent-overlay-300` (the static color at
  * 0.17), the fill `transparent-overlay-900` (0.94 — the variant is not read), the label and the value
  * text `transparent-overlay-1000` (the static color). DOM: the root's `data-static-color` and the
- * manual `ProgressBar.css`; Canvas: the parts take the owner's `staticColor` (`presence.ts`) and the
+ * generated `ProgressBar.css` · `Meter.css` (the rules' `rootSelectors`); Canvas: the parts take the owner's `staticColor` (`presence.ts`) and the
  * rules' `staticAlpha` (`resolveCatalogPaint`).
  */
 import "fake-indexeddb/auto";
@@ -32,9 +32,11 @@ import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 
 const OWNER = "project:node:bar" as NodeId;
-const SHEET = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../../../../packages/shared/src/components/styles/ProgressBar.css",
+const SHEETS = ["ProgressBar", "Meter"].map((name) =>
+  resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    `../../../../../../packages/shared/src/components/styles/generated/${name}.css`,
+  ),
 );
 const PARTS = {
   Meter: { track: "MeterTrack", fill: "MeterFill", value: "MeterValue" },
@@ -178,7 +180,7 @@ for (const type of ["Meter", "ProgressBar"] as const)
 
 describe("the sheet", () => {
   it("gives a static Meter · ProgressBar S2's track · fill · text", () => {
-    const sheet = readFileSync(SHEET, "utf8");
+    const sheet = SHEETS.map((path) => readFileSync(path, "utf8")).join("\n");
     // (the static color's overlay stops are the theme's constant tokens — `--static-<tone>-<N>`,
     //  the resolver's variables; their α against the installed S2 is `d3S2Alignment.static.test.ts`)
     for (const color of ["white", "black"]) {

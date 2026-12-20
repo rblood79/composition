@@ -316,6 +316,114 @@ const DIALOG = () =>
   });
 
 /**
+ * The status types. An InlineAlert is a box of parts: `H / 2` from its outer edge (the variant's 1px border inside
+ * that distance — the size blocks state none) and `py` between its title and body; its 20px variant icon is S2's
+ * own glyph, not the size's (the title keeps the same clearance). A StatusLight's dot stands `py` from its text.
+ * A ProgressBar · Meter: the label ↔ bar and the side columns stand `py` apart, the label ↔ thumb distance of a
+ * slider. The bar's thickness (4 · 6 · 8 · 10) and the dot (8 · 10 · 12 · 14) are graphics, not the formula's —
+ * the slider track's precedent.
+ */
+const ALERT_BORDER = BORDERS.thin!;
+const INLINE_ALERT = () =>
+  derive("InlineAlert", (rule) => {
+    for (const size of ["S", "M", "L"] as const) {
+      const block = rule.sizes[size] as Rule;
+      const { height, py } = ladder[size];
+      block.paddingX = px(height / 2 - ALERT_BORDER);
+      block.paddingY = px(height / 2 - ALERT_BORDER);
+      block.gap = px(py);
+    }
+  });
+const STATUS_LIGHT = () =>
+  derive("StatusLight", (rule) => {
+    for (const size of ["S", "M", "L", "XL"] as const) {
+      const block = rule.sizes[size] as Rule;
+      const dot = (block.indicator as Rule).dotSize as number;
+      block.gap = px(ladder[size].gap);
+      (block.indicator as Rule).dotSize = px(dot);
+    }
+  });
+const BAR = (type: "ProgressBar" | "Meter") =>
+  derive(type, (rule) => {
+    for (const size of ["S", "M", "L", "XL"] as const) {
+      const block = rule.sizes[size] as Rule;
+      const { height, maxWidth } = block as {
+        height: number;
+        maxWidth: number;
+      };
+      block.height = px(height);
+      block.maxWidth = px(maxWidth);
+      block.gap = px(ladder[size].gap);
+      block.columnGap = px(ladder[size].gap);
+    }
+  });
+
+/**
+ * A Toast is one control row around its close button (M): the close button's `py` from the box, the text `px`
+ * from the start edge, the variant icon and the parts `py` — so its height is `H + 2·py`. The placed box's end
+ * padding is the close button's room (`py + H + py`), its start with an icon `py + 1lh + py` — both written over
+ * the control · icon tokens, so they grow with those on a touch device. The app's toast region reads the same
+ * slots.
+ */
+const TOAST = () =>
+  derive("Toast", (rule) => {
+    const { py, px: textStart, height } = ladder.M;
+    const block = rule.sizes.M as Rule;
+    block.toastEdge = {
+      block: py,
+      start: textStart,
+      iconStart: py,
+      end: py,
+      room: "control",
+      iconGap: py,
+      rowGap: py,
+    };
+    block.gap = px(py);
+    block.minHeight = px(height + 2 * py);
+    block.maxWidth = px(block.maxWidth as number);
+
+    // the placed box
+    const room = `calc(${2 * py}px + var(--catalog-token-size-height-M))`;
+    const iconStart = `calc(${2 * py}px + var(--catalog-token-size-icon-M))`;
+    const shapes = rule as unknown as {
+      containerStyles?: Record<string, string>;
+      containerVariants: {
+        variant: { neutral: { styles: Record<string, string> } };
+      };
+      structure: {
+        containerStyles?: Record<string, string>;
+        stateStyles: {
+          padding: { variant: Record<string, string> };
+          paddingLeft: { variant: { neutral: string } };
+        };
+        composition: {
+          rootSelectors: Record<string, { styles: Record<string, string> }>;
+        };
+      };
+    };
+    for (const styles of [
+      shapes.containerStyles,
+      shapes.structure.containerStyles,
+    ])
+      if (styles)
+        Object.assign(styles, {
+          paddingTop: `${py}px`,
+          paddingRight: room,
+          paddingBottom: `${py}px`,
+          paddingLeft: iconStart,
+        });
+    shapes.containerVariants.variant.neutral.styles["padding-left"] =
+      `${textStart}px`;
+    const padding = shapes.structure.stateStyles.padding.variant;
+    for (const variant of Object.keys(padding))
+      padding[variant] = `${py}px ${room} ${py}px ${iconStart}`;
+    shapes.structure.stateStyles.paddingLeft.variant.neutral = `${textStart}px`;
+    const selectors = shapes.structure.composition.rootSelectors;
+    selectors["& > .toast-variant-icon"]!.styles.left = `${py}px`;
+    selectors["& > .toast-close-button"]!.styles.right = `${py}px`;
+  });
+
+/**
  * A calendar is one size (M — RAC · S2 take none). A day cell is a one-line control: its side is `H`, and the
  * header's nav Buttons and weekday row take the same (`iconSize` is the grid's slot — the cell is `iconSize + 4`).
  * The header row stands `py` over the grid, the sibling distance. The 24 between two months stays (the month
@@ -856,6 +964,11 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   ...SIDE_NAV_ROW(),
   Nav: NAV(),
   Header: HEADER(),
+  InlineAlert: INLINE_ALERT(),
+  StatusLight: STATUS_LIGHT(),
+  ProgressBar: BAR("ProgressBar"),
+  Meter: BAR("Meter"),
+  Toast: TOAST(),
   FilterBar: FILTER_BAR(),
   FilterChip: FILTER_CHIP(),
   Tooltip: TOOLTIP(),

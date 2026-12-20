@@ -3,8 +3,10 @@
  *
  * ADR-295 후속 C2 (2026-10-31, 사용자 「Toast - RSC 기준으로 수정해」): S2 1.8.1 `Toast.tsx` 의
  * `toastRegion` · `toastList` · `toastStyle` · `toastBody` · `toastContent` · `controls` 값. 색 · 글자 ·
- * 기기 배율 치수 (최소 높이 56 · 최대 폭 336 · 닫기 버튼) 는 컴포넌트 inline (테마 토큰 · 기기 식) —
- * 이 시트는 기기와 무관한 S2 여백 · 배치만 둔다 (S2 spacing 은 `size()` 가 아니라 터치에서 그대로).
+ * 기기 배율 치수 (최소 높이 · 최대 폭 · 닫기 버튼) 는 컴포넌트 inline (테마 토큰 · 기기 식) —
+ * 이 시트는 기기와 무관한 배치를 둔다 (S2 spacing 은 `size()` 가 아니라 터치에서 그대로).
+ * toast 상자의 여백 · 간격은 활성 디자인 시스템의 Toast rule (`sizes.M.toastEdge` · `gap`) 이 정본이고
+ * 컴포넌트가 `--catalog-toast-*` 변수로 내려 준다 (ADR-345).
  *
  * class 는 `catalog-toast*` 만 쓴다 — `.react-aria-Toast` 는 문서의 Toast 노드 (생성 sheet) 것이다.
  */
@@ -73,11 +75,11 @@
   display: flex;
   gap: max(
     0px,
-    var(--catalog-token-size-toast-padding-end) - 8px -
+    var(--catalog-toast-room) - var(--catalog-toast-end) -
       var(--catalog-token-size-height-M)
   );
-  padding-block: 12px;
-  padding-inline: 16px 8px;
+  padding-block: var(--catalog-toast-block);
+  padding-inline: var(--catalog-toast-start) var(--catalog-toast-end);
   border-radius: 10px;
   box-sizing: border-box;
   flex-shrink: 0;
@@ -138,17 +140,17 @@
   flex-grow: 1;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 24px;
-  row-gap: 8px;
+  column-gap: var(--catalog-toast-body-gap);
+  row-gap: var(--catalog-toast-row-gap);
 }
 .catalog-toast-body[data-single] {
   display: flex;
 }
 
-/* S2 `toastContent` — 아이콘 · 글자 간격 8, 기준선 정렬. */
+/* S2 `toastContent` — 아이콘 · 글자 간격, 기준선 정렬. */
 .catalog-toast-content {
   display: flex;
-  gap: 8px;
+  gap: var(--catalog-toast-icon-gap);
   align-items: baseline;
   grid-area: content;
   cursor: default;

@@ -73,8 +73,8 @@ export const meterBinding: PrimitiveBinding = {
       },
       // S2 1.8.0 Meter `staticColor` (2026-10-10): over a color background the track is the
       //   static color at 0.17, the fill at 0.94 (variant 는 읽지 않는다), the label and value text
-      //   the static color — ProgressBar 와 같은 스킴 (S2 `bar-utils.ts`). DOM = 수동
-      //   ProgressBar.css `[data-static-color]`, Canvas = track · fill rule `staticAlpha` 와 label ·
+      //   the static color — ProgressBar 와 같은 스킴 (S2 `bar-utils.ts`). DOM = rule rootSelectors → 생성
+      //   Meter.css `[data-static-color]`, Canvas = track · fill rule `staticAlpha` 와 label ·
       //   value 노드의 파생 `staticColor` (`presence.ts`).
       staticColor: {
         kind: "enum",

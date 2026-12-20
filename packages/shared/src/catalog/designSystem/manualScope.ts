@@ -67,6 +67,14 @@ export const CONTAINER_OWNED_PARTS: readonly ContainerOwnedPart[] = [
     name: /\.react-aria-Cell(?![A-Za-z])/g,
   },
   {
+    sheet: "Toast.css",
+    owner: "ToastRegion",
+    type: "Toast",
+    // the app's toast shape in the region (`.catalog-toast-shaped > .react-aria-Toast`) — the elevation of a
+    //   toast floating over the page is the region's, not the Toast rule's
+    name: /\.react-aria-Toast(?![A-Za-z])/g,
+  },
+  {
     sheet: "CalendarCommon.css",
     owner: "Calendar",
     type: "Select",

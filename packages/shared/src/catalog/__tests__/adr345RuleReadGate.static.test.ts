@@ -284,7 +284,6 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       if (n) counts[file] = n;
     }
     expect(sorted(counts)).toEqual({
-      "apps/builder/src/builder/catalogRuntime/ruleShapes.ts": 2,
       // (the definitions — `S2_TOAST_EDGE` and the size tokens derived from it)
       "packages/rendering/src/primitives/device.ts": 4,
       "packages/rendering/src/renderers/CSSGenerator.ts": 1,
@@ -298,7 +297,6 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "packages/shared/src/catalog/document/codeCatalogLibrary.ts": 2,
       "packages/shared/src/catalog/resolvers/resolveCatalogRuleCanvasBox.ts": 2,
       "packages/shared/src/catalog/runtime/fieldPrefix.ts": 1,
-      "packages/shared/src/catalog/runtime/presence.ts": 2,
     });
   });
 

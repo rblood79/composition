@@ -8,6 +8,8 @@ import { hydrateDesignSystem } from "../hydrate";
 import { setActiveDesignSystem } from "../active";
 import { designSystemGeneratedSheets } from "../css";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
+import { resolveToken, type TokenRef } from "@composition/rendering";
+import { catalogToastEdges } from "../../runtime/presence";
 import { resolveCatalogRuleCanvasBox } from "../../resolvers/resolveCatalogRuleCanvasBox";
 import { FORMULA_DESIGN_SYSTEM } from "../formula";
 import { FORMULA_SIZES, controlLadder } from "../formula/ladder";
@@ -49,6 +51,11 @@ const WITH_SELECT = [
   "FilterBar",
   "FilterChip",
   "Header",
+  "InlineAlert",
+  "StatusLight",
+  "ProgressBar",
+  "Meter",
+  "Toast",
   "Tooltip",
   "Popover",
   "Dialog",
@@ -678,5 +685,141 @@ describe("formula set · A group rules", () => {
     const box = resolveCatalogRuleCanvasBox("Button", "M");
     // (the Canvas box's side is the outer distance; `catalogBoxModel` takes the record's border off it)
     expect(box.paddingLeft).toBe(ladder.M.px);
+  });
+});
+
+describe("formula set · status types", () => {
+  it("InlineAlert: H/2 from the outer edge (inside the 1px border) · py between its parts", () => {
+    for (const size of ["S", "M", "L"] as const) {
+      const block = table.InlineAlert!.sizes[size]!;
+      const step = ladder[size];
+      expect(block.paddingX).toBe(step.height / 2 - 1);
+      expect(block.paddingY).toBe(step.height / 2 - 1);
+      expect(block.gap).toBe(step.py);
+    }
+  });
+
+  it("StatusLight: the dot stands py from its text and keeps its own size", () => {
+    for (const [size, dot] of [
+      ["S", 8],
+      ["M", 10],
+      ["L", 12],
+      ["XL", 14],
+    ] as const) {
+      const block = table.StatusLight!.sizes[size] as unknown as {
+        gap: number;
+        indicator: { dotSize: number };
+      };
+      expect(block.gap).toBe(ladder[size].py);
+      expect(block.indicator.dotSize).toBe(dot);
+    }
+  });
+
+  for (const type of ["ProgressBar", "Meter"] as const)
+    it(`${type}: label ↔ bar and the side columns are py; the bar keeps its thickness`, () => {
+      for (const [size, thickness] of [
+        ["S", 4],
+        ["M", 6],
+        ["L", 8],
+        ["XL", 10],
+      ] as const) {
+        const block = table[type]!.sizes[size] as unknown as {
+          gap: number;
+          columnGap: number;
+          height: number;
+        };
+        expect(block.gap).toBe(ladder[size].py);
+        expect(block.columnGap).toBe(ladder[size].py);
+        expect(block.height).toBe(thickness);
+      }
+    });
+
+  // (the sheet's size block `gap` · `column-gap` cover the base `row-gap` · `column-gap` — the Canvas the same)
+  it("the Canvas box of a bar takes its size's gaps over the base longhands", () => {
+    if (!result.ok) throw new Error("formula set");
+    setActiveDesignSystem(result.set);
+    for (const type of ["ProgressBar", "Meter"])
+      for (const size of ["S", "M", "L", "XL"] as const) {
+        const box = resolveCatalogRuleCanvasBox(type, size);
+        expect([type, size, box.rowGap, box.columnGap]).toEqual([
+          type,
+          size,
+          ladder[size].py,
+          ladder[size].py,
+        ]);
+      }
+  });
+});
+
+describe("formula set · Toast", () => {
+  type Box = Record<string, string>;
+  const toast = table.Toast as unknown as {
+    sizes: { M: { gap: number; minHeight: number; toastEdge: unknown } };
+    containerStyles: Box;
+    containerVariants: { variant: { neutral: { styles: Box } } };
+    structure: {
+      stateStyles: {
+        padding: { variant: Box };
+        paddingLeft: { variant: { neutral: string } };
+      };
+      composition: { rootSelectors: Record<string, { styles: Box }> };
+    };
+  };
+
+  it("one control row around the close button: H + 2·py, the parts py apart", () => {
+    const { py, px, height } = ladder.M;
+    expect(toast.sizes.M.toastEdge).toEqual({
+      block: py,
+      start: px,
+      iconStart: py,
+      end: py,
+      room: "control",
+      iconGap: py,
+      rowGap: py,
+    });
+    expect(toast.sizes.M.gap).toBe(py);
+    expect(toast.sizes.M.minHeight).toBe(height + 2 * py);
+
+    // the placed box, its per-variant copies and the glyph offsets state the same distances — the close
+    //   button's room and the icon's over their tokens (a touch device grows both)
+    const box = toast.containerStyles;
+    const padding = `${box.paddingTop} ${box.paddingRight} ${box.paddingBottom} ${box.paddingLeft}`;
+    expect(padding).toBe(
+      `${py}px calc(${2 * py}px + var(--catalog-token-size-height-M)) ${py}px calc(${2 * py}px + var(--catalog-token-size-icon-M))`,
+    );
+    for (const value of Object.values(
+      toast.structure.stateStyles.padding.variant,
+    ))
+      expect(value).toBe(padding);
+    expect(toast.structure.stateStyles.paddingLeft.variant.neutral).toBe(
+      `${px}px`,
+    );
+    expect(toast.containerVariants.variant.neutral.styles["padding-left"]).toBe(
+      `${px}px`,
+    );
+    const selectors = toast.structure.composition.rootSelectors;
+    expect(selectors["& > .toast-variant-icon"]!.styles.left).toBe(`${py}px`);
+    expect(selectors["& > .toast-close-button"]!.styles.right).toBe(`${py}px`);
+  });
+
+  it("the Canvas start · end of a placed Toast follow the set in use (default = S2's)", () => {
+    if (!result.ok) throw new Error("formula set");
+    const icon = resolveToken("{size.icon.M}" as TokenRef) as number;
+    expect(catalogToastEdges({ variant: "info" })).toEqual({
+      _toastPaddingLeft: 16 + icon + 8,
+      _toastPaddingRight: 48,
+    });
+    expect(catalogToastEdges({ variant: "neutral" })._toastPaddingLeft).toBe(
+      16,
+    );
+    setActiveDesignSystem(result.set);
+    const { py, px, height } = ladder.M;
+    expect(catalogToastEdges({ variant: "info" })).toEqual({
+      _toastPaddingLeft: py + icon + py,
+      _toastPaddingRight: py + height + py,
+    });
+    expect(catalogToastEdges({ variant: "neutral" })._toastPaddingLeft).toBe(
+      px,
+    );
   });
 });

@@ -42,10 +42,15 @@ describe("ADR-345 V1 replacement refusals", () => {
       // (A sheet named after a type paints it — unless 2e-2 emptied it (no rule left) or scoped it to the
       //  parts without a catalog node: `.react-aria-<Type>:where(:not([data-catalog-id]))`.)
       const named = path.basename(sheet, ".css");
+      // (A sheet named after a type whose only names of it are a container's part — the Toast region's.)
+      const owned = CONTAINER_OWNED_PARTS.some(
+        (part) => part.sheet === `${named}.css` && part.type === named,
+      );
       const scoped = css.includes(
         `.react-aria-${named}:where(:not([data-catalog-id]))`,
       );
-      if (types.has(named) && css.includes("{") && !scoped) painted.add(named);
+      if (types.has(named) && css.includes("{") && !scoped && !owned)
+        painted.add(named);
     }
     expect([...MANUAL_SHEET_TYPES].sort()).toEqual([...painted].sort());
   });

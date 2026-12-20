@@ -60,7 +60,6 @@ import {
   getSkiaPrimitiveMode,
   loadChartFamily,
   resolveToken,
-  S2_TOAST_EDGE,
   snapBorderWidth,
   type Shape,
   type SizeSpec,
@@ -94,6 +93,7 @@ import { catalogInlineAlertIcon } from "../../../../../packages/shared/src/catal
 import {
   CATALOG_TOAST_CLOSE_GLYPH_SIZE,
   CATALOG_TOAST_CLOSE_ICON,
+  catalogToastEdge,
   catalogToastIcon,
 } from "../../../../../packages/shared/src/catalog/document/toastChrome";
 import {
@@ -791,8 +791,8 @@ function sideNavIndicatorShapes(
 
 /**
  * 295 후속 C9 — a placed S2 Toast's own glyphs (`toastChrome.ts`): its variant icon (Icon M) in the
- * start padding (16 from the edge) and its CloseButton's cross (12, centred in a control-M box 8 from
- * the end), both centred vertically, white (S2 `color: 'white'` · `staticColor="white"`). The DOM
+ * start padding and its CloseButton's cross (12, centred in a control-M box at the end), at the rule's
+ * `toastEdge` distances (S2: 16 · 8), both centred vertically, white (S2 `color: 'white'` · `staticColor="white"`). The DOM
  * draws the same boxes (`toast-variant-icon` · `toast-close-button` — the Toast rule's `rootSelectors`).
  */
 export function catalogToastChromeShapes(
@@ -810,12 +810,13 @@ export function catalogToastChromeShapes(
   const y = input.rect.height / 2;
   const shapes: Shape[] = [];
   const icon = catalogToastIcon(input.node.props);
+  const edge = catalogToastEdge();
   if (icon) {
     const size = tokenPx("{size.icon.M}");
     shapes.push({
       type: "icon_font",
       iconName: icon,
-      x: S2_TOAST_EDGE.start + size / 2,
+      x: edge.iconStart + size / 2,
       y,
       fontSize: size,
       fill,
@@ -825,7 +826,7 @@ export function catalogToastChromeShapes(
   shapes.push({
     type: "icon_font",
     iconName: CATALOG_TOAST_CLOSE_ICON,
-    x: input.rect.width - S2_TOAST_EDGE.end - tokenPx("{size.height.M}") / 2,
+    x: input.rect.width - edge.end - tokenPx("{size.height.M}") / 2,
     y,
     fontSize: CATALOG_TOAST_CLOSE_GLYPH_SIZE,
     fill,

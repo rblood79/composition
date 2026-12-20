@@ -5,8 +5,15 @@
  * Canvas draws them as glyphs (`ruleShapes.ts`), the DOM as `toast-variant-icon` · `toast-close-button`
  * (`delegatedDom.runtime.ts`). The glyphs are the Lucide ones every icon here comes from.
  */
+import type { ToastEdge } from "../../types/catalog-style.types";
+import { resolveComponentRule } from "../resolvers/resolveComponentRule";
 
 /** S2 `InfoCircle` · `CheckmarkCircle` · `AlertTriangle` as Lucide names. */
+/** The active set's Toast distances (`COMPONENT_RULES_TABLE.Toast.sizes.M.toastEdge` — the one size). */
+export function catalogToastEdge(): ToastEdge {
+  return resolveComponentRule("Toast")!.sizes!.M!.toastEdge!;
+}
+
 export const CATALOG_TOAST_ICONS: Readonly<Record<string, string>> = {
   info: "info",
   positive: "circle-check",

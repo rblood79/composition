@@ -192,22 +192,22 @@ export function resolveCatalogRuleCanvasBox(
   for (const [rawKey, rawValue] of Object.entries(
     topLevelBox ?? resolveCatalogContainerBase(type),
   )) {
-    // The generated size block comes after the composition base gap.
-    const value =
-      rawKey === "gap" &&
+    // The generated size block comes after the composition base gap: its `gap` covers both axes (the longhands
+    //   a base states too) and its `column-gap` the column one (SearchField's grid columns, G5 example 5).
+    const longhand = rawKey.replace("-g", "G");
+    const covered =
+      ["gap", "rowGap", "columnGap"].includes(longhand) &&
       !topLevelBox &&
       !sizeAxisSkip?.gap &&
       sizeRecord &&
-      typeof sizeRecord.gap === "number"
-        ? sizeRecord.gap
-        : rawValue;
+      typeof sizeRecord.gap === "number";
+    const value = !covered
+      ? rawValue
+      : longhand === "columnGap" && typeof sizeRecord.columnGap === "number"
+        ? sizeRecord.columnGap
+        : sizeRecord.gap;
     assign(rawKey, value as string | number);
-    // (The size block's `column-gap` follows its `gap` — SearchField's grid columns, G5 example 5.)
-    if (
-      value !== rawValue &&
-      sizeRecord &&
-      typeof sizeRecord.columnGap === "number"
-    )
+    if (rawKey === "gap" && covered && typeof sizeRecord.columnGap === "number")
       assign("columnGap", sizeRecord.columnGap);
   }
   if (!sizeRecord) return out;

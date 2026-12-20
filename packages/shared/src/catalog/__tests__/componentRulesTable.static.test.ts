@@ -721,6 +721,19 @@ describe("ADR-297 G3 (e) — & 자신의 상태 분기 = 상태 트리 (3c)", ()
       reason:
         "ADR-345 — `Tooltip.css` 에서 옮긴 열림 · 닫힘 · 자리의 전환 · origin · trigger 와의 거리 (DOM 만 — 상태 어휘에 없는 실행 상태라 Canvas 는 그리지 않는다)",
     },
+    ...Object.fromEntries(
+      ["ProgressBar", "Meter"].map((type) => [
+        type,
+        {
+          keys: [
+            '&[data-static-color="white"]',
+            '&[data-static-color="black"]',
+          ],
+          reason:
+            "ADR-345 — `ProgressBar.css` 에서 옮긴 S2 static color 의 fill · track 변수 (`--fill-color` · `--track-color` 는 칠 조건 트리의 어휘가 아니다). Canvas 는 같은 값을 rule `staticAlpha` 로 그린다",
+        },
+      ]),
+    ),
     SegmentedControlItem: {
       keys: ["&[data-selected]"],
       reason:

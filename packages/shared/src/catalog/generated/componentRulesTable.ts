@@ -10465,6 +10465,35 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
+        // S2 static color (`bar-utils.ts` — over a colored ground): track = `--static-<tone>-300`, fill =
+        //   `-900`, label · value = the static color. The Canvas draws the same from `staticAlpha` and the
+        //   children's derived `staticColor`.
+        rootSelectors: {
+          '&[data-static-color="white"]': {
+            styles: {
+              "--fill-color": "var(--static-white-900)",
+              color: "var(--color-white)",
+            },
+          },
+          '&[data-static-color="white"] .bar': {
+            styles: { background: "var(--static-white-300)" },
+          },
+          '&[data-static-color="white"] :is(.react-aria-Label, .value)': {
+            styles: { color: "var(--color-white)" },
+          },
+          '&[data-static-color="black"]': {
+            styles: {
+              "--fill-color": "var(--static-black-900)",
+              color: "var(--color-black)",
+            },
+          },
+          '&[data-static-color="black"] .bar': {
+            styles: { background: "var(--static-black-300)" },
+          },
+          '&[data-static-color="black"] :is(.react-aria-Label, .value)': {
+            styles: { color: "var(--color-black)" },
+          },
+        },
         // 막대 두께 = S2 `progress-bar-thickness-*` 4 · 6 · 8 · 10 (기본 6 — `Meter.tsx` · `ProgressBar.tsx` trackStyles,
         //   ADR-295 Phase 3c-3c). S2 는 터치에서 × 1.25 (sizing) — 여기는 desktop 값.
         sizeSelectors: {
@@ -11750,6 +11779,31 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "pointer-events": "none",
               },
             },
+          },
+        },
+        // S2 static color (`bar-utils.ts` — over a colored ground): track = `--static-<tone>-300`, fill =
+        //   `-900`, label · value = the static color. The Canvas draws the same from `staticAlpha` and the
+        //   children's derived `staticColor`.
+        rootSelectors: {
+          '&[data-static-color="white"]': {
+            styles: {
+              "--fill-color": "var(--static-white-900)",
+              "--track-color": "var(--static-white-300)",
+              color: "var(--color-white)",
+            },
+          },
+          '&[data-static-color="white"] :is(.react-aria-Label, .value)': {
+            styles: { color: "var(--color-white)" },
+          },
+          '&[data-static-color="black"]': {
+            styles: {
+              "--fill-color": "var(--static-black-900)",
+              "--track-color": "var(--static-black-300)",
+              color: "var(--color-black)",
+            },
+          },
+          '&[data-static-color="black"] :is(.react-aria-Label, .value)': {
+            styles: { color: "var(--color-black)" },
           },
         },
         // 막대 두께 = S2 `progress-bar-thickness-*` 4 · 6 · 8 · 10 (기본 6 — `Meter.tsx` · `ProgressBar.tsx` trackStyles,
@@ -16600,6 +16654,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         gap: 24,
         borderWidth: "{border.width.none}",
         iconSize: "{size.icon.M}",
+        // S2 `Toast.tsx` `toastStyle` · `toastBody`: 16 before the text · icon, the close button 8 from the
+        //   end and 48 reserved for it, 12 above and below, 8 between icon and text and between lines.
+        toastEdge: {
+          block: 12,
+          start: 16,
+          iconStart: 16,
+          end: 8,
+          room: 48,
+          iconGap: 8,
+          rowGap: 8,
+        },
       },
     },
     structure: {

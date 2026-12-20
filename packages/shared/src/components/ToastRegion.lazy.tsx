@@ -47,6 +47,8 @@ import {
   catalogDeviceLength,
   catalogDeviceScaledCss,
 } from "../catalog/runtime/deviceTypography";
+import { resolveComponentRule } from "../catalog/resolvers/resolveComponentRule";
+import { CATALOG_TOAST_ICONS } from "../catalog/document/toastChrome";
 
 import type {
   ToastOptions,
@@ -371,16 +373,31 @@ export function ToastRegion({
   );
 }
 
-/** The S2 sizes that grow on a touch device (`size()` — the device unit) and the `ui` font. */
+/**
+ * The box of a queued toast: the S2 sizes that grow on a touch device (`size()` — the device unit), the
+ * `ui` font and the active set's distances (the Toast rule — `Toast.css` reads them as variables).
+ */
 function toastBoxStyle(variant: ToastVariant): CSSProperties {
+  const block = resolveComponentRule("Toast")!.sizes!.M!;
+  const edge = block.toastEdge!;
   return {
-    minHeight: catalogDeviceScaledCss(56),
-    maxWidth: `min(${catalogDeviceScaledCss(336)}, 90vw)`,
+    "--catalog-toast-block": `${edge.block}px`,
+    "--catalog-toast-start": `${CATALOG_TOAST_ICONS[variant] ? edge.iconStart : edge.start}px`,
+    "--catalog-toast-end": `${edge.end}px`,
+    "--catalog-toast-room":
+      edge.room === "control"
+        ? `calc(${edge.end * 2}px + var(--catalog-token-size-height-M))`
+        : `${edge.room}px`,
+    "--catalog-toast-icon-gap": `${edge.iconGap}px`,
+    "--catalog-toast-body-gap": `${Number(block.gap)}px`,
+    "--catalog-toast-row-gap": `${edge.rowGap}px`,
+    minHeight: catalogDeviceScaledCss(Number(block.minHeight)),
+    maxWidth: `min(${catalogDeviceScaledCss(Number(block.maxWidth))}, 90vw)`,
     fontSize: catalogDeviceLength("{typography.text-sm}"),
     lineHeight: catalogDeviceLength("{typography.text-sm--line-height}"),
     backgroundColor: BACKGROUND[variant],
     color: WHITE,
-  };
+  } as CSSProperties;
 }
 
 /** Preview · Publish: the `catalog-toast*` sheet, theme tokens · device sizes inline, the document Button. */

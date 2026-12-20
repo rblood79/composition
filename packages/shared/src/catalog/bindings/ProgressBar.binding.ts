@@ -56,7 +56,7 @@ export const progressBarBinding: PrimitiveBinding = {
       },
       // RSP S2 "over background" (design-data 감사 §2-F, 2026-08-21): 유색/이미지 배경 위
       //   고정 흑백 스킴 — S2 1.8.0 `bar-utils.ts` 값 (2026-10-10): track = static 색 0.17 ·
-      //   fill = 0.94 · label/value 글자 = static 색. DOM = 수동 ProgressBar.css
+      //   fill = 0.94 · label/value 글자 = static 색. DOM = rule rootSelectors → 생성 ProgressBar.css
       //   [data-static-color], Canvas = track · fill rule `staticAlpha` 와 label · value 노드의 파생
       //   `staticColor` (`presence.ts`).
       staticColor: {

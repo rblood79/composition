@@ -4400,10 +4400,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "size": "M"
     },
     "visual": {},
-    "layout": {
-      "rowGap": "4px",
-      "columnGap": "12px"
-    }
+    "layout": {}
   },
   {
     "id": "lib:template:component-progressbar__1-row",
@@ -7642,10 +7639,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "size": "M"
     },
     "visual": {},
-    "layout": {
-      "rowGap": "4px",
-      "columnGap": "12px"
-    }
+    "layout": {}
   },
   {
     "id": "lib:template:component-meter__1-row",

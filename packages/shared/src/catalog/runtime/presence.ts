@@ -152,10 +152,9 @@ import {
   getIconData,
   resolveToken,
   resolveTextSourceText,
-  S2_TOAST_EDGE,
   type TokenRef,
 } from "@composition/rendering";
-import { catalogToastIcon } from "../document/toastChrome";
+import { catalogToastEdge, catalogToastIcon } from "../document/toastChrome";
 import {
   catalogActionBarBorder,
   catalogActionBarCollectionOf,
@@ -3076,26 +3075,23 @@ export function catalogInlineAlertBoldText(
 }
 
 /**
- * 295 후속 C9 — S2 Toast's start · end padding (`S2_TOAST_EDGE` — 16 + icon M + 8, neutral 16 ·
- * end 48), the device tokens' px (`{size.toast.*}`). `catalogBoxModel` reads them under an
- * authored padding.
+ * 295 후속 C9 — S2 Toast's start · end padding from the rule's `toastEdge` (S2: 16 + icon M + 8, neutral
+ * 16 · end 48). `catalogBoxModel` reads them under an authored padding.
  */
 export function catalogToastEdges(props: Readonly<Record<string, unknown>>): {
   _toastPaddingLeft: number;
   _toastPaddingRight: number;
 } {
-  const px = (ref: string, fallback: number) => {
-    const value = resolveToken(ref as TokenRef);
-    return typeof value === "number" ? value : fallback;
-  };
+  const edge = catalogToastEdge();
+  const icon = resolveToken("{size.icon.M}" as TokenRef);
   return {
     _toastPaddingLeft: catalogToastIcon(props)
-      ? px("{size.toast.padding-start-icon}", 42)
-      : S2_TOAST_EDGE.start,
-    _toastPaddingRight: px(
-      "{size.toast.padding-end}",
-      S2_TOAST_EDGE.paddingEnd,
-    ),
+      ? edge.iconStart + (typeof icon === "number" ? icon : 18) + edge.iconGap
+      : edge.start,
+    _toastPaddingRight:
+      edge.room === "control"
+        ? edge.end * 2 + (resolveToken("{size.height.M}" as TokenRef) as number)
+        : edge.room,
   };
 }
 

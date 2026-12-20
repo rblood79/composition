@@ -40,10 +40,8 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "Heading",
   "Icon",
   "Label",
-  "Meter",
   "Modal",
   "Pagination",
-  "ProgressBar",
   "Row",
   "Separator",
   "SheetBackdrop",
@@ -51,7 +49,6 @@ export const MANUAL_SHEET_TYPES: readonly string[] = [
   "TableBody",
   "TableHeader",
   "Text",
-  "Toast",
   "Toolbar",
 ];
 
