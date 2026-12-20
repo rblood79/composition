@@ -1,0 +1,1 @@
+import{c as e}from"./assetStore-qNrf5Y2e.js";import{n as t}from"./assetUrlResolver-C-QnlP2Z.js";async function n(n){let r=new Uint8Array(await n.arrayBuffer()),i=await e({bytes:r,mime:n.type||`application/octet-stream`,name:n.name});return t().register(i.ref,i.blob),i}export{n as storeUploadedFile};

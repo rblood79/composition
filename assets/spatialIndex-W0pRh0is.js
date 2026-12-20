@@ -1,1 +1,0 @@
-export{i as initSpatialIndex}from"./spatialIndex-K08b-T64.js";
