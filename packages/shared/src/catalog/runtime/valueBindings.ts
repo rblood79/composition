@@ -1,5 +1,6 @@
 import { catalogSelectionCountText } from "../document/selectionCountValue";
 import { catalogRangeValue } from "./rangeSliderValue";
+import { withResolvedTokenRefs } from "../resolution/resolver";
 import { NumberFormatter } from "@internationalized/number";
 import { catalogNumberFormatOptions } from "../document/numberFormatValue";
 import { colorSliderText } from "./colorControlGradient";
@@ -205,7 +206,13 @@ export function catalogBoundValues(
     if (value === undefined) delete visual[key];
     else visual[key] = value;
   }
-  return { props, visual: visual as CatalogConsumerNode["visual"] };
+  return {
+    props,
+    visual: withResolvedTokenRefs(
+      visual as CatalogConsumerNode["visual"],
+      record.visual,
+    ),
+  };
 }
 
 /**

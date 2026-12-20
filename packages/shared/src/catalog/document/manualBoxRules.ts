@@ -328,10 +328,14 @@ const treeRowLeaf = (property: string): string | undefined => {
 const treeRowBox = () => {
   const [y, x = y] = (treeRowLeaf("padding") ?? "").trim().split(/\s+/);
   const height = treeRowLeaf("minHeight");
+  // (a set states a side · gap as a length ref — kept, so a row drawn on its own, a TreeItem outside a Tree,
+  //  writes its device formula inline)
+  const side = (value: string | undefined) =>
+    value?.startsWith("{length.") ? value : cssLength(value);
   return {
-    gap: cssLength(treeRowLeaf("gap")) ?? space("2xs"),
-    paddingY: cssLength(y) ?? space("xs"),
-    paddingX: cssLength(x) ?? space("sm"),
+    gap: side(treeRowLeaf("gap")) ?? space("2xs"),
+    paddingY: side(y) ?? space("xs"),
+    paddingX: side(x) ?? space("sm"),
     minHeight: height?.startsWith("{")
       ? height
       : (cssLength(height) ?? TREE_ROW_HEIGHT),
@@ -1049,12 +1053,12 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
               alignItems: "center",
             },
             visual: {
-              gap: row.gap,
+              gap: px(row.gap) ?? 0,
               paddingY: Math.max(
-                row.paddingY,
+                px(row.paddingY) ?? 0,
                 ((px(row.minHeight) ?? 40) - (px(line) ?? 24)) / 2,
               ),
-              paddingX: row.paddingX,
+              paddingX: px(row.paddingX) ?? 0,
             },
           }),
         ),

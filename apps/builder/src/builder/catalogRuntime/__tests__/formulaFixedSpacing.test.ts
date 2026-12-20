@@ -480,39 +480,6 @@ const LEFT_INLINE: Record<string, string[]> = {
   ],
 };
 
-/**
- * NOT fine — the set's own ladder values that the DOM still writes as bare px, so they do not grow on touch
- * (found by this sweep, 2026-12-20): a Gantt's header and cells (its own renderer writes them in a real render),
- * a TreeItem placed on its own, and a FilterBar's tree rows as drawn alone here (their owner is an overlay; a
- * Tree's own render writes only the row minimum). Fixing one removes it from this list.
- */
-const X_VALUES_IN_PX: Record<string, string[]> = {
-  Gantt: [
-    "react-aria-Cell padding-bottom:7px",
-    "react-aria-Cell padding-left:11px",
-    "react-aria-Cell padding-right:11px",
-    "react-aria-Cell padding-top:7px",
-    "react-aria-Column padding-bottom:7px",
-    "react-aria-Column padding-top:7px",
-  ],
-  FilterBar: [
-    "react-aria-TreeItem column-gap:7px",
-    "react-aria-TreeItem padding-bottom:7px",
-    "react-aria-TreeItem padding-left:11px",
-    "react-aria-TreeItem padding-right:11px",
-    "react-aria-TreeItem padding-top:7px",
-    "react-aria-TreeItem row-gap:7px",
-  ],
-  TreeItem: [
-    "react-aria-TreeItem column-gap:7px",
-    "react-aria-TreeItem padding-bottom:7px",
-    "react-aria-TreeItem padding-left:11px",
-    "react-aria-TreeItem padding-right:11px",
-    "react-aria-TreeItem padding-top:7px",
-    "react-aria-TreeItem row-gap:7px",
-  ],
-};
-
 const LEFT_TEMPLATE: string[] = [
   "column-filter__dialog paddingX=16",
   "column-filter__dialog paddingY=16",
@@ -602,10 +569,7 @@ const LEFT_TEMPLATE: string[] = [
 
 describe("the fixed spacing left under the X set", () => {
   it("palette items: bare-px inline spacing is the closed list", async () => {
-    const expected = { ...LEFT_INLINE };
-    for (const [type, values] of Object.entries(X_VALUES_IN_PX))
-      expected[type] = [...(expected[type] ?? []), ...values].sort();
-    expect(await sweep()).toEqual(expected);
+    expect(await sweep()).toEqual(LEFT_INLINE);
   }, 60_000);
 
   it("templates: px spacing masking a replaced rule is the closed list", async () => {

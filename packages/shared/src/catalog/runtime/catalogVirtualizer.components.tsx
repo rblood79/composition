@@ -477,7 +477,12 @@ export default function CatalogVirtualizer(
 ): ReactElement {
   return props.readers.typeOf(props.record) === "Table"
     ? createElement(CatalogVirtualTable, props)
-    : virtualized(props);
+    : createElement(CatalogVirtualList, props);
+}
+
+/** A list · grid — the device is read for its `Layout`'s key only (`catalogVirtualizerKey`). */
+function CatalogVirtualList(props: VirtualizerProps): ReactElement {
+  return virtualized(props, props.readers.deviceColumns());
 }
 
 type VirtualizerProps = {
@@ -554,6 +559,19 @@ export function catalogTablePinnedRowKeys(
   };
 }
 
+/**
+ * The `Virtualizer`'s key: a `Layout` keeps the row sizes it measured, and a row never shrinks by
+ * measuring — so it is made again when the rows' sizes change under it: a Table's cells got another minimum
+ * (density · design-system set), or the device's size unit changed (a touch device — the Compare mode's
+ * 「Preview at touch size」; the drag column's px stands for the unit, 16 · 20).
+ */
+export function catalogVirtualizerKey(
+  device: CatalogTableDeviceColumns | undefined,
+  estimatedRowHeight?: number,
+): string {
+  return `${estimatedRowHeight ?? ""}/${device?.drag ?? ""}`;
+}
+
 function virtualized(
   { root, record, readers, element: drawn }: VirtualizerProps,
   device?: CatalogTableDeviceColumns,
@@ -581,8 +599,13 @@ function virtualized(
       ...(layout.kind !== "table" ? { padding: 0 } : {}),
     },
   } as never);
+  const key = catalogVirtualizerKey(
+    device,
+    layout.kind === "table" ? layout.options.estimatedRowHeight : undefined,
+  );
   if (layout.kind === "grid")
     return createElement(Virtualizer, {
+      key,
       layout: CatalogGridLayout,
       layoutOptions: {
         type: layout.type,
@@ -595,11 +618,7 @@ function virtualized(
     CatalogRowWindowMode.Provider,
     { value: "virtual" },
     createElement(Virtualizer, {
-      // (A Table's cells got another minimum — density · design-system set: the `Layout` keeps the row
-      //  heights it has, and a row never shrinks by measuring — every cell takes the row's height.)
-      ...(layout.kind === "table" && layout.options.estimatedRowHeight
-        ? { key: layout.options.estimatedRowHeight }
-        : {}),
+      key,
       layout: layout.kind === "table" ? CatalogTableLayout : CatalogListLayout,
       layoutOptions:
         layout.kind === "table"

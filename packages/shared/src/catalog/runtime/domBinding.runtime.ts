@@ -227,6 +227,7 @@ import {
 import {
   catalogResolvedTokenRef,
   copyResolvedTokenRefs,
+  withResolvedTokenRefs,
   type CatalogRowWindowKeys,
 } from "../resolution/resolver";
 
@@ -3874,12 +3875,15 @@ function ruleDom(
   const edged: CatalogConsumerNode = catalogTakesDerivedVariant(node, "dom")
     ? {
         ...node,
-        visual: {
-          ...node.visual,
-          // (ADR-317 Phase 5 — a stripe is the Table sheet's, never inline: the row's hover ·
-          //  selection · a cell's own paint go over it.)
-          ...catalogDerivedInlineVisual(root, node),
-        } as CatalogConsumerNode["visual"],
+        visual: withResolvedTokenRefs(
+          {
+            ...node.visual,
+            // (ADR-317 Phase 5 — a stripe is the Table sheet's, never inline: the row's hover ·
+            //  selection · a cell's own paint go over it.)
+            ...catalogDerivedInlineVisual(root, node),
+          } as CatalogConsumerNode["visual"],
+          node.visual,
+        ),
       }
     : node;
   let style = {
@@ -7068,10 +7072,10 @@ export function renderNode(
   const stepper: CatalogConsumerNode = rest
     ? {
         ...node,
-        visual: {
-          ...node.visual,
-          ...rest,
-        } as CatalogConsumerNode["visual"],
+        visual: withResolvedTokenRefs(
+          { ...node.visual, ...rest } as CatalogConsumerNode["visual"],
+          node.visual,
+        ),
       }
     : node;
   const bound = binding
@@ -7608,7 +7612,11 @@ function withoutOwnerPartValues(
     for (const [key, raw] of Object.entries(rule.layout ?? {}))
       if (layout[key] === raw) delete layout[key];
   }
-  return { ...node, visual: visual as typeof node.visual, layout };
+  return {
+    ...node,
+    visual: withResolvedTokenRefs(visual as typeof node.visual, node.visual),
+    layout,
+  };
 }
 
 /** Explicit state keys survive even when equal to rest (the rule sheet can change rest paint). */

@@ -770,6 +770,25 @@ function extendedVisual<T extends object>(visual: T, extra: object): T {
   return out;
 }
 
+/**
+ * A copy of a resolved values object (`{ ...source, ... }`) with the token refs of the keys it did not
+ * change: without them the DOM writes a token's value as bare px — no device formula on a touch device, no
+ * theme variable. A key the copy overrides keeps none (its value is no longer the token's).
+ */
+export function withResolvedTokenRefs<T extends object>(
+  copy: T,
+  source: object,
+): T {
+  const before = source as Record<string, unknown>;
+  const after = copy as Record<string, unknown>;
+  copyResolvedTokenRefs(
+    copy,
+    source,
+    Object.keys(before).filter((key) => Object.is(after[key], before[key])),
+  );
+  return copy;
+}
+
 /** Copies the token refs of `source`'s keys onto `target` (a values object built from another). */
 export function copyResolvedTokenRefs(
   target: object,

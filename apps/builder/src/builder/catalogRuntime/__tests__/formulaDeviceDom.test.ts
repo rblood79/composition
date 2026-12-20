@@ -267,4 +267,38 @@ describe("the X set's DOM lengths follow the device set", () => {
     const [box] = stylesOf(app.markup(), "react-aria-FieldBox");
     expect(box).toContain("padding-top:5px");
   });
+
+  it("a Gantt's header and tree cells — a pinned column's copy of the record keeps the formula", async () => {
+    install();
+    const app = await open("Gantt");
+    const markup = app.markup();
+    for (const cls of ["react-aria-Column", "react-aria-Cell"])
+      for (const style of stylesOf(markup, cls)) {
+        expect(style, cls).not.toMatch(/padding-top:\d+(\.\d+)?px/);
+        expect(style, cls).toContain(`padding-top:${scaled(7)}`);
+      }
+  });
+
+  it("a TreeItem standing on its own", async () => {
+    install();
+    const app = await open("TreeItem");
+    const [row] = stylesOf(app.markup(), "react-aria-TreeItem");
+    expect(row).toContain(`padding-left:${scaled(11)}`);
+    expect(row).toContain(`padding-top:${scaled(7)}`);
+    expect(row).toContain(`column-gap:${scaled(7)}`);
+  });
+
+  it("under the default set too: a Gantt's cells keep the refs their record had", async () => {
+    const app = await open("Gantt");
+    for (const style of stylesOf(app.markup(), "react-aria-Cell"))
+      expect(style).toContain(`min-height:${scaled(40)}`);
+  });
+
+  it("a text bound to a value keeps its token variables", async () => {
+    const app = await open("ActionBar");
+    const texts = stylesOf(app.markup(), "react-aria-Text");
+    expect(texts.length).toBeGreaterThan(0);
+    for (const style of texts)
+      expect(style).toContain("font-size:var(--catalog-token-text-sm)");
+  });
 });
