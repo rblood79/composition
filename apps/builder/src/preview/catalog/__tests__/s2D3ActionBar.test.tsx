@@ -4,7 +4,10 @@ import type {
   DefinitionId,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { catalogActionBarSpace } from "../../../../../../packages/shared/src/catalog/runtime/actionBarContainer";
+import {
+  catalogActionBarSpace,
+  catalogActionBarSpaceCss,
+} from "../../../../../../packages/shared/src/catalog/runtime/actionBarContainer";
 import { catalogBoxModel } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
 import { catalogOwnerDecidedProps } from "../../../../../../packages/shared/src/catalog/runtime/ownerDecidedProps";
 import {
@@ -122,9 +125,9 @@ describe("S2 D.3 renderActionBar — the collection's ActionBar child", () => {
       // (Its bottom padding is the bar's room — S2's inline `paddingBottom`; an auto-height
       //  collection grows by it.)
       const space = catalogActionBarSpace(type, after.collection.props);
-      expect(
-        root.getDrawnLayoutStyle(after.collection.id)?.paddingBottom,
-      ).toBe(`${space}px`);
+      expect(root.getDrawnLayoutStyle(after.collection.id)?.paddingBottom).toBe(
+        `${space}px`,
+      );
       if (after.collection.visual.height === undefined) {
         const ownBottom = Number(
           catalogBoxModel(before.collection).padding?.bottom ?? 0,
@@ -158,8 +161,9 @@ describe("S2 D.3 renderActionBar — the collection's ActionBar child", () => {
       expect(bar()!.style.maxWidth).toBe(
         "calc(var(--catalog-token-size-unit) * 960 / 1)",
       );
+      // (The bar's own formula — its padding and the device control height — so it follows a touch device.)
       expect(element().style.paddingBottom).toBe(
-        `${catalogActionBarSpace(type, {})}px`,
+        catalogActionBarSpaceCss(type, {}),
       );
       const clear = bar()!.querySelector<HTMLElement>(
         '[aria-label="Clear selection"]',
@@ -169,7 +173,7 @@ describe("S2 D.3 renderActionBar — the collection's ActionBar child", () => {
       });
       // (Its selection is empty: the bar leaves, the room goes.)
       expect(element().style.paddingBottom).not.toBe(
-        `${catalogActionBarSpace(type, {})}px`,
+        catalogActionBarSpaceCss(type, {}),
       );
       expect(element().querySelectorAll('[aria-selected="true"]').length).toBe(
         0,

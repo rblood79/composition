@@ -152,7 +152,7 @@ import {
 } from "react";
 import {
   catalogActionBarCollectionOf,
-  catalogActionBarSpace,
+  catalogActionBarSpaceCss,
   catalogLinkedActionBarOf,
   catalogSelectionCountOf,
 } from "./actionBarContainer";
@@ -895,7 +895,7 @@ function catalogWithActionBar(
       actionBarSpace:
         count === 0
           ? undefined
-          : catalogActionBarSpace(typeOf(input.node), input.node.props),
+          : catalogActionBarSpaceCss(typeOf(input.node), input.node.props),
     },
     ...content,
   );

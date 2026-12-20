@@ -277,7 +277,7 @@ import {
 
 import { catalogIsEmptyState } from "../nesting/nestingRules";
 import {
-  catalogActionBarSpace,
+  catalogActionBarSpaceCss,
   catalogLinkedActionBarOf,
   catalogSelectionCountOf,
 } from "./actionBarContainer";
@@ -4621,7 +4621,7 @@ function ruleDom(
         ? CatalogImageBox
         : pageBody
           ? CatalogPageBody
-          : "div") as ElementType,
+          : (CATALOG_TEXT_BOX_ELEMENTS[type] ?? "div")) as ElementType,
       {
         key: node.id,
         "data-catalog-id": node.id,
@@ -4774,7 +4774,7 @@ function ruleDom(
             actionBarSpace:
               tableActionBarCount === 0
                 ? undefined
-                : catalogActionBarSpace("Table", node.props),
+                : catalogActionBarSpaceCss("Table", node.props),
           }
         : {}),
       key:
@@ -5143,6 +5143,13 @@ function catalogLinkOutOwnRight(node: CatalogConsumerNode): number {
     ? right
     : Number.parseFloat(String(right ?? 0)) || 0;
 }
+
+/** The leaf text boxes drawn without a renderer that are their own HTML element (D1 — their bindings). */
+const CATALOG_TEXT_BOX_ELEMENTS: Readonly<Record<string, string | undefined>> =
+  {
+    Code: "code",
+    Kbd: "kbd",
+  };
 
 /**
  * ADR-259 Phase 1 — S2's link-out glyph (`ui-icons/LinkOut`, here the Lucide `external-link`): a

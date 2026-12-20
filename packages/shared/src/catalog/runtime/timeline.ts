@@ -22,6 +22,7 @@ import {
   type TimelineSize,
   type TimelineStatus,
 } from "../rule/timeline";
+import { activeComponentRulesTable } from "../designSystem/active";
 
 /**
  * ADR-323 Phase 2 — Timeline 의 파생 값 · 배치 · DOM inline 값. 두 consumer 가 같은 함수를 읽는다:
@@ -66,7 +67,9 @@ export function catalogTimelineItemDerived(input: {
   const placement = catalogTimelinePlacement(input.list.position);
   const side = catalogTimelineSide(orientation, placement, input.index);
   const size = catalogTimelineSize(input.size);
+  const gap = activeComponentRulesTable().TimelineItem.sizes[size]?.iconGap;
   const pad = catalogTimelineItemPadding({
+    ...(typeof gap === "number" ? { iconGap: gap } : {}),
     orientation,
     placement,
     side,

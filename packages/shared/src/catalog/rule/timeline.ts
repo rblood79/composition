@@ -147,13 +147,19 @@ const straddles = (input: TimelineItemGeometryInput) =>
  * 항목이 표식 · 선을 그리려고 비우는 여백 — 두 consumer 가 같이 읽는다 (Canvas `catalogBoxModel`, DOM
  * inline).
  */
-export function catalogTimelineItemPadding(input: TimelineItemGeometryInput): {
+export function catalogTimelineItemPadding(
+  input: TimelineItemGeometryInput & {
+    /** The text ↔ marker gap of the design-system set in use (the runtime passes it; the rule's own else). */
+    iconGap?: number;
+  },
+): {
   top: number;
   right: number;
   bottom: number;
   left: number;
 } {
-  const { iconSize: marker, iconGap: gap, spacing } = SIZE_VALUES[input.size];
+  const { iconSize: marker, spacing } = SIZE_VALUES[input.size];
+  const gap = input.iconGap ?? SIZE_VALUES[input.size].iconGap;
   if (input.orientation === "horizontal") {
     const room = marker + gap;
     return input.side === "start"

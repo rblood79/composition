@@ -25,7 +25,7 @@
 
   /* Default size */
   height: auto;
-  padding: 1px var(--catalog-token-badge-padding-x-S, calc(var(--catalog-token-size-unit) * 8 / 1));
+  padding: var(--catalog-token-badge-padding-y-S, calc(var(--catalog-token-size-unit) * 1 / 1)) var(--catalog-token-badge-padding-x-S, calc(var(--catalog-token-size-unit) * 8 / 1));
   font-size: var(--catalog-token-text-xs);
   border-radius: var(--catalog-token-radius-full);
   line-height: var(--catalog-token-text-xs--line-height);
@@ -712,7 +712,7 @@
 
 .react-aria-Badge[data-size="XS"] {
   height: auto;
-  padding: 0px var(--catalog-token-badge-padding-x-XS, calc(var(--catalog-token-size-unit) * 6 / 1));
+  padding: var(--catalog-token-badge-padding-y-XS, calc(var(--catalog-token-size-unit) * 0 / 1)) var(--catalog-token-badge-padding-x-XS, calc(var(--catalog-token-size-unit) * 6 / 1));
   font-size: var(--catalog-token-text-xs);
   border-radius: var(--catalog-token-radius-full);
   line-height: var(--catalog-token-text-xs--line-height);
@@ -724,7 +724,7 @@
 
 .react-aria-Badge[data-size="S"] {
   height: auto;
-  padding: 1px var(--catalog-token-badge-padding-x-S, calc(var(--catalog-token-size-unit) * 8 / 1));
+  padding: var(--catalog-token-badge-padding-y-S, calc(var(--catalog-token-size-unit) * 1 / 1)) var(--catalog-token-badge-padding-x-S, calc(var(--catalog-token-size-unit) * 8 / 1));
   font-size: var(--catalog-token-text-xs);
   border-radius: var(--catalog-token-radius-full);
   line-height: var(--catalog-token-text-xs--line-height);
@@ -736,7 +736,7 @@
 
 .react-aria-Badge[data-size="M"] {
   height: auto;
-  padding: 1px var(--catalog-token-badge-padding-x-M, calc(var(--catalog-token-size-unit) * 8 / 1));
+  padding: var(--catalog-token-badge-padding-y-M, calc(var(--catalog-token-size-unit) * 1 / 1)) var(--catalog-token-badge-padding-x-M, calc(var(--catalog-token-size-unit) * 8 / 1));
   font-size: var(--catalog-token-text-xs);
   border-radius: var(--catalog-token-radius-full);
   line-height: var(--catalog-token-text-xs--line-height);
@@ -748,7 +748,7 @@
 
 .react-aria-Badge[data-size="L"] {
   height: auto;
-  padding: 1px var(--catalog-token-badge-padding-x-L, calc(var(--catalog-token-size-unit) * 10 / 1));
+  padding: var(--catalog-token-badge-padding-y-L, calc(var(--catalog-token-size-unit) * 1 / 1)) var(--catalog-token-badge-padding-x-L, calc(var(--catalog-token-size-unit) * 10 / 1));
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-full);
   line-height: var(--catalog-token-text-sm--line-height);
@@ -760,7 +760,7 @@
 
 .react-aria-Badge[data-size="XL"] {
   height: auto;
-  padding: 1px var(--catalog-token-badge-padding-x-XL, calc(var(--catalog-token-size-unit) * 12 / 1));
+  padding: var(--catalog-token-badge-padding-y-XL, calc(var(--catalog-token-size-unit) * 1 / 1)) var(--catalog-token-badge-padding-x-XL, calc(var(--catalog-token-size-unit) * 12 / 1));
   font-size: var(--catalog-token-text-base);
   border-radius: var(--catalog-token-radius-full);
   line-height: var(--catalog-token-text-base--line-height);

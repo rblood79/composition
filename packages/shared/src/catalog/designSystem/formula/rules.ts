@@ -476,6 +476,60 @@ const SHEET_CONTENT = () =>
   });
 
 /**
+ * The rest with a fixed length. An ActionBar is a box of parts (the alert's rule): `H / 2` to what it holds,
+ * `py` between. A SelectBoxGroup's cards and a FileUpload's blocks each hold their own parts `py` apart, so
+ * they stand `H / 2` from each other. A Step's and a Timeline item's marker stands `py` from the text (the
+ * size's font is the ladder's step of the same name). Code and Kbd are boxes around their own text, one font
+ * step above a control's of the same size name, so their side distance is the `py` of THEIR font (the border
+ * inside it); their heights are the default's.
+ */
+const ACTION_BAR = () =>
+  derive("ActionBar", (rule) => {
+    const block = rule.sizes.M as Rule;
+    const { height, py } = ladder.M;
+    (
+      rule.structure as {
+        composition: {
+          staticSelectors: Record<string, Record<string, string>>;
+        };
+      }
+    ).composition.staticSelectors["> div:not(.react-aria-ActionButtonGroup)"]![
+      "column-gap"
+    ] = scaledLengthRef(py);
+    block.paddingX = px(height / 2);
+    block.paddingY = px(height / 2);
+    block.gap = px(py);
+  });
+const BLOCK_STACK = (type: "SelectBoxGroup" | "FileUpload") =>
+  derive(type, (rule) => {
+    (rule.sizes.M as Rule).gap = px(ladder.M.height / 2);
+  });
+const MARKER_GAP = (type: "Step" | "TimelineItem") =>
+  derive(type, (rule) => {
+    for (const size of FORMULA_SIZES) {
+      const block = rule.sizes[size] as Rule | undefined;
+      if (block) block.iconGap = px(ladder[size as FormulaSize].py);
+    }
+  });
+const OWN_TEXT_BOX = (type: "Code" | "Kbd") =>
+  derive(type, (rule) => {
+    for (const size of ["XS", "S", "M", "L"] as const) {
+      const block = rule.sizes[size] as Rule;
+      const font = /^\{typography\.([a-z0-9-]+)\}$/.exec(
+        String(block.fontSize),
+      )?.[1] as keyof typeof TYPOGRAPHY_STEPS | undefined;
+      if (!font) throw new Error(`${type}: no font step at ${size}`);
+      const fontSize = s2FontSize(
+        TYPOGRAPHY_STEPS[font],
+        S2_FONT_SIZE_BASE,
+        S2_FONT_RATIO,
+      );
+      const { py } = controlStep(fontSize, s2LineHeight(fontSize));
+      block.paddingX = px(py - sizeBorder(block));
+    }
+  });
+
+/**
  * A calendar is one size (M — RAC · S2 take none). A day cell is a one-line control: its side is `H`, and the
  * header's nav Buttons and weekday row take the same (`iconSize` is the grid's slot — the cell is `iconSize + 4`).
  * The header row stands `py` over the grid, the sibling distance. The 24 between two months stays (the month
@@ -1030,6 +1084,13 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
   DropZone: DROP_ZONE(),
   Form: FORM(),
   SheetContent: SHEET_CONTENT(),
+  ActionBar: ACTION_BAR(),
+  SelectBoxGroup: BLOCK_STACK("SelectBoxGroup"),
+  FileUpload: BLOCK_STACK("FileUpload"),
+  Step: MARKER_GAP("Step"),
+  TimelineItem: MARKER_GAP("TimelineItem"),
+  Code: OWN_TEXT_BOX("Code"),
+  Kbd: OWN_TEXT_BOX("Kbd"),
   Disclosure: DISCLOSURE(),
   Calendar: CALENDAR("Calendar"),
   RangeCalendar: CALENDAR("RangeCalendar"),

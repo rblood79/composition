@@ -154,7 +154,13 @@ describe("ADR-348 the key-by-key deletion matrix (shadcn set)", () => {
           expect(sizes[size].controlPaddingY, row).toBe("center");
         if (s2ControlPaddingY(sizes[size]) !== undefined)
           expect(padding, row).toMatch(/^calc\(/);
-        else expect(padding, row).toContain(`${sizes[size].paddingY}px`);
+        // (a `scaled` value is its device formula — `size.unit × n`; a number is its px)
+        else
+          expect(padding, row).toMatch(
+            new RegExp(
+              `(^| )${sizes[size].paddingY}px|size-unit\\) \\* ${sizes[size].paddingY} / 1`,
+            ),
+          );
         compared += 1;
       }
       for (const prop of [kebab(key), `--${kebab(key)}`])

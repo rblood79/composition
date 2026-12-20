@@ -128,6 +128,9 @@ const SUBPART_TOKENS: Readonly<
   ColorField: { Input: [".react-aria-Input"] },
   // The chips' frame — the FilterBar's only `div` child (`> div`, the leading `>` dropped).
   FilterBar: { frame: ["div"] },
+  // The summary frame (clear · count) — the bar's `div` that is not its ActionButtonGroup. A frame's
+  // element has no class of its own.
+  ActionBar: { frame: ["div:not(.react-aria-ActionButtonGroup)"] },
   // Whole selectors (matched as written): the header Heading, its trigger Button and the panel's
   // content box (ADR-256 Phase 8c — the reference `Heading > Button[slot=trigger]` +
   // `DisclosurePanel > div`).

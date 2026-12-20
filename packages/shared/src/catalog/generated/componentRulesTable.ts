@@ -4966,6 +4966,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "inline-flex",
         alignItems: "center",
       },
+      // The element is `<code>`: the browser's monospace would reach the DOM only (no mono font is bundled, so
+      //   the Canvas draws the page font) — inherit it, and state the variant's weight the Canvas draws.
+      composition: {
+        delegation: [],
+        rootSelectors: {
+          "&": {
+            styles: {
+              "font-family": "inherit",
+              "font-weight": "400",
+            },
+          },
+        },
+      },
       stateStyles: {
         ...FOCUS_RING_STATE,
       },
@@ -8813,6 +8826,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       containerStyles: {
         display: "inline-flex",
         alignItems: "center",
+      },
+      // The element is `<kbd>`: the browser's monospace would reach the DOM only (no mono font is bundled, so
+      //   the Canvas draws the page font) — inherit it, and state the variant's weight the Canvas draws.
+      composition: {
+        delegation: [],
+        rootSelectors: {
+          "&": {
+            styles: {
+              "font-family": "inherit",
+              "font-weight": "500",
+            },
+          },
+        },
       },
       stateStyles: {
         ...FOCUS_RING_STATE,

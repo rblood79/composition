@@ -3,7 +3,9 @@ import {
   ruleLengthCss,
   scaledLengthRef,
   type TokenRef,
+  ruleSizeLengthRef,
 } from "@composition/rendering";
+import { activeComponentRulesTable } from "../designSystem/active";
 import {
   CATALOG_ACTION_BAR_COLLECTIONS,
   CATALOG_ACTION_BAR_TYPE,
@@ -96,7 +98,12 @@ export function catalogActionBarCount(
  */
 function catalogActionBarHeight(): number {
   const control = resolveToken("{size.height.M}" as TokenRef);
-  return 12 * 2 + (typeof control === "number" ? control : 32);
+  // (the padding of the design-system set in use — the bar is as tall as its rule makes it)
+  const padding = activeComponentRulesTable().ActionBar.sizes.M?.paddingY;
+  return (
+    (typeof padding === "number" ? padding : 12) * 2 +
+    (typeof control === "number" ? control : 32)
+  );
 }
 
 /** S2 CardView `layoutOptions[size].regular.minSpace.height` (its edge space). */
@@ -122,6 +129,26 @@ export function catalogActionBarSpace(
       ? (CARD_VIEW_MIN_SPACE[String(props.size ?? "M")] ?? 16)
       : 8;
   return catalogActionBarHeight() + 8 + edge;
+}
+
+/**
+ * The same room as the DOM writes it (`paddingBottom`): the bar's height as the sheet makes it — its rule's
+ * padding formula around the device control height — so it follows a touch device (× 1.25) as the bar does.
+ * The Canvas reads the desktop number (`catalogActionBarSpace`).
+ */
+export function catalogActionBarSpaceCss(
+  collectionType: string,
+  props: Readonly<Record<string, unknown>>,
+): string {
+  const block = activeComponentRulesTable().ActionBar.sizes.M;
+  const ref = block && ruleSizeLengthRef(block, "paddingY");
+  const padding =
+    (ref ? ruleLengthCss(ref) : undefined) ??
+    `${typeof block?.paddingY === "number" ? block.paddingY : 12}px`;
+  const control = "var(--catalog-token-size-height-M, 32px)";
+  const extra =
+    catalogActionBarSpace(collectionType, props) - catalogActionBarHeight();
+  return `calc(2 * ${padding} + ${control} + ${extra}px)`;
 }
 
 /**

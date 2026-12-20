@@ -61,4 +61,9 @@
 }
 
 
+  .react-aria-ActionBar > div:not(.react-aria-ActionButtonGroup) {
+    column-gap: var(--spacing-xs);
+  }
+
+
 } /* @layer components */

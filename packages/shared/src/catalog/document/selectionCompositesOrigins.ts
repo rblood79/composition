@@ -156,7 +156,6 @@ export const SELECTION_COMPOSITE_TEMPLATES: readonly LibraryTemplateNode[] = [
     layout: {
       display: "flex",
       alignItems: "center",
-      columnGap: "4px",
     },
   },
   {

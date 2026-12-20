@@ -77,7 +77,7 @@ const OUTER_KEYS: ReadonlySet<string> = new Set([
 /** The record's style split into the wrapper's (outer box) and the collection's (the rest). */
 export function catalogActionBarHostStyles(
   style: CSSProperties | undefined,
-  space: number | undefined,
+  space: number | string | undefined,
 ): { outer: CSSProperties; inner: CSSProperties } {
   const outer: Record<string, unknown> = { position: "relative" };
   const inner: Record<string, unknown> = {};
@@ -90,8 +90,9 @@ export function catalogActionBarHostStyles(
   if (outer.height !== undefined && outer.height !== "auto")
     inner.height = "100%";
   if (space !== undefined) {
-    inner.paddingBottom = `${space}px`;
-    inner.scrollPaddingBottom = `${space}px`;
+    const room = typeof space === "number" ? `${space}px` : space;
+    inner.paddingBottom = room;
+    inner.scrollPaddingBottom = room;
   }
   return { outer: outer as CSSProperties, inner: inner as CSSProperties };
 }
@@ -116,8 +117,8 @@ export function CatalogActionBarHost({
 }: Record<string, unknown> & {
   host: ElementType;
   actionBar: ReactNode;
-  /** The bar's room while it shows (`catalogActionBarSpace`); undefined while it is hidden. */
-  actionBarSpace?: number;
+  /** The bar's room while it shows (`catalogActionBarSpaceCss`); undefined while it is hidden. */
+  actionBarSpace?: string;
   style?: CSSProperties;
   ref?: Ref<HTMLElement>;
 }): ReactElement {

@@ -891,6 +891,11 @@ function paddingXCss(
   return `calc(${base} - var(--catalog-button-border-width, ${borderWidthToCSS(size.borderWidth)}))`;
 }
 
+/** A size block's vertical padding: a length ref is its device formula (as the horizontal one), else its px. */
+function paddingYCss(size: SizeSpec, pin?: (key: string) => string): string {
+  return sizeLengthCss(size, "paddingY", pin);
+}
+
 function controlPaddingBlock(size: SizeSpec): string | undefined {
   const desktop = s2ControlPaddingY(size);
   if (desktop === undefined) return undefined;
@@ -950,12 +955,12 @@ function generateSizeStyles(
     // (ADR-345 §3.1 — a set's stated centring takes this path too; the default set keeps its numbers.)
     const y =
       (size.controlPaddingY === "center" && controlPaddingBlock(size)) ||
-      plainLengthCss(size.paddingY);
+      paddingYCss(size, options?.lengthPin);
     lines.push(`  padding: ${y} ${pr} ${y} ${pl};`);
   } else {
     const block = controlPaddingBlock(size);
     lines.push(
-      `  padding: ${block ?? plainLengthCss(size.paddingY)} ${paddingXCss(size, options?.lengthPin)};`,
+      `  padding: ${block ?? paddingYCss(size, options?.lengthPin)} ${paddingXCss(size, options?.lengthPin)};`,
     );
   }
 
@@ -1034,7 +1039,9 @@ function generateSizeStyles(
   // column-gap — ADR-088: `gap` shorthand 뒤에 emit 하여 column 축만 override.
   //   row-gap 과 column-gap 이 다른 값을 가져야 하는 경우 (예: Slider — row 4 / column 16~20).
   if (size.columnGap != null) {
-    lines.push(`  column-gap: ${size.columnGap}px;`);
+    lines.push(
+      `  column-gap: ${sizeLengthCss(size, "columnGap", options?.lengthPin)};`,
+    );
   }
 
   // icon-size (CSS 변수로 출력)

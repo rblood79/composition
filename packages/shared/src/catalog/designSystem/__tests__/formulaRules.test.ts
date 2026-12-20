@@ -10,6 +10,13 @@ import { designSystemGeneratedSheets } from "../css";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../spectrum2";
 import { resolveToken, type TokenRef } from "@composition/rendering";
 import { catalogToastEdges } from "../../runtime/presence";
+import {
+  catalogActionBarSpace,
+  catalogActionBarSpaceCss,
+} from "../../runtime/actionBarContainer";
+import { catalogStepDerived } from "../../runtime/stepList";
+import { catalogSubpartDomSelectors } from "../../document/rulePartRules";
+import { catalogTimelineItemDerived } from "../../runtime/timeline";
 import { resolveCatalogRuleCanvasBox } from "../../resolvers/resolveCatalogRuleCanvasBox";
 import { FORMULA_DESIGN_SYSTEM } from "../formula";
 import { FORMULA_SIZES, controlLadder } from "../formula/ladder";
@@ -63,6 +70,13 @@ const WITH_SELECT = [
   "DropZone",
   "Form",
   "SheetContent",
+  "ActionBar",
+  "SelectBoxGroup",
+  "FileUpload",
+  "Step",
+  "TimelineItem",
+  "Code",
+  "Kbd",
   "ActionButtonGroup",
   "ButtonGroup",
   "ToggleButtonGroup",
@@ -865,5 +879,106 @@ describe("formula set · containers", () => {
     const sheet = sizes("SheetContent").M!;
     expect(sheet.paddingX).toBe(ladder.M.height);
     expect(sheet.gap).toBe(ladder.M.height / 2);
+  });
+});
+
+describe("formula set · the rest with a fixed length", () => {
+  const sizes = (type: string) => table[type]!.sizes;
+  const useFormula = () => {
+    if (!result.ok) throw new Error("the set does not hydrate");
+    setActiveDesignSystem(result.set);
+  };
+
+  it("ActionBar: H / 2 to what it holds, py between — and the room a collection keeps follows it", () => {
+    const { height, py } = ladder.M;
+    expect(sizes("ActionBar").M).toMatchObject({
+      paddingX: height / 2,
+      paddingY: height / 2,
+      gap: py,
+    });
+    const before = catalogActionBarSpace("Table", {});
+    useFormula();
+    // (the bar 12 → H / 2 above and below its controls, and the controls' own height)
+    expect(catalogActionBarSpace("Table", {})).toBe(
+      height / 2 + height / 2 + height + 16,
+    );
+    expect(before).toBe(12 + 12 + 32 + 16);
+  });
+  it("SelectBoxGroup · FileUpload: blocks H / 2 apart", () => {
+    for (const type of ["SelectBoxGroup", "FileUpload"])
+      expect(sizes(type).M!.gap).toBe(ladder.M.height / 2);
+  });
+  it("Step · TimelineItem: the marker py from the text — the padding both consumers read", () => {
+    useFormula();
+    for (const size of ["S", "M", "L", "XL"] as const) {
+      const derived = catalogStepDerived(
+        { state: "current", index: 0, disabled: false } as never,
+        2,
+        { orientation: "vertical" },
+        size,
+      );
+      const marker = sizes("Step")[size]!.iconSize as number;
+      expect(derived._stepPadLeft).toBe(marker + ladder[size].py);
+    }
+    for (const size of ["S", "M", "L"] as const) {
+      const derived = catalogTimelineItemDerived({
+        index: 0,
+        count: 2,
+        list: { orientation: "vertical", position: "end" },
+        status: "current",
+        size,
+      });
+      const marker = sizes("TimelineItem")[size]!.iconSize as number;
+      expect(derived._timelinePadLeft).toBe(marker + ladder[size].py);
+    }
+  });
+  it("Code · Kbd: the side distance is the py of their own font, the border inside it", () => {
+    for (const [size, py] of [
+      ["XS", 6],
+      ["S", 7],
+      ["M", 8],
+      ["L", 9],
+    ] as const) {
+      expect(sizes("Code")[size]!.paddingX).toBe(py);
+      expect(sizes("Kbd")[size]!.paddingX).toBe(py - 1);
+    }
+  });
+});
+
+describe("formula set · touch devices and the parts the rule now reaches", () => {
+  const sheet = (type: string) =>
+    result.ok ? (designSystemGeneratedSheets(result.set).get(type) ?? "") : "";
+
+  it("vertical padding and column gap are device formulas, as the horizontal ones", () => {
+    for (const [type, size] of [
+      ["DropZone", "M"],
+      ["SheetContent", "M"],
+      ["InlineAlert", "M"],
+    ] as const) {
+      const value = (table[type]!.sizes[size] as { paddingY: number }).paddingY;
+      expect(sheet(type)).toContain(
+        `-padding-y-${size}, calc(var(--catalog-token-size-unit) * ${value} / 1))`,
+      );
+    }
+    expect(sheet("Meter")).toMatch(/column-gap: var\([^;]*size-unit/);
+  });
+  it("the room under a collection is the bar's own formula — padding and control height per device", () => {
+    if (!result.ok) throw new Error("the set does not hydrate");
+    setActiveDesignSystem(result.set);
+    expect(catalogActionBarSpaceCss("Table", {})).toBe(
+      `calc(2 * calc(var(--catalog-token-size-unit) * ${ladder.M.height / 2} / 1) + var(--catalog-token-size-height-M, 32px) + 16px)`,
+    );
+  });
+  it("ActionBar: the clear button ↔ count of the summary is py (the default states the 4 step)", () => {
+    expect(sheet("ActionBar")).toMatch(
+      new RegExp(
+        `\\.react-aria-ActionBar > div:not\\(\\.react-aria-ActionButtonGroup\\) \\{[^}]*column-gap: calc\\(var\\(--catalog-token-size-unit\\) \\* ${ladder.M.py} / 1\\)`,
+      ),
+    );
+  });
+  it("ActionBar: the typed part rule reaches the frame child (the Canvas reads what the sheet does)", () => {
+    expect(catalogSubpartDomSelectors("ActionBar", "frame")).toEqual([
+      "div:not(.react-aria-ActionButtonGroup)",
+    ]);
   });
 });

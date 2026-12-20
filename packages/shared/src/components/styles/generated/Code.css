@@ -79,11 +79,20 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* ── Tier 2: Composite Delegation ── */
+
+
 @media (forced-colors: active) {
   .react-aria-Code {
     forced-color-adjust: auto;
   }
 }
+
+
+  .react-aria-Code {
+    font-family: inherit;
+    font-weight: 400;
+  }
 
 
 } /* @layer components */

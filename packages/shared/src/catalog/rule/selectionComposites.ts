@@ -72,7 +72,15 @@ export const ACTION_BAR_RULE: ComponentRule = {
         isEmphasized: "color-mix(in srgb, var(--on-neutral) 21%, transparent)",
       },
     },
-    composition: { delegation: [] },
+    composition: {
+      delegation: [],
+      staticSelectors: {
+        // the clear button ↔ count of the summary frame (the origin authors no gap — both consumers read this)
+        "> div:not(.react-aria-ActionButtonGroup)": {
+          "column-gap": "var(--spacing-xs)",
+        },
+      },
+    },
   },
 };
 export const SELECT_BOX_GROUP_RULE: ComponentRule = {

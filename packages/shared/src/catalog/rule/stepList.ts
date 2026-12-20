@@ -143,8 +143,10 @@ export function catalogStepPadding(
   orientation: StepOrientation,
   size: StepSize,
   lineHeight: number,
+  // (the label ↔ visual gap of the design-system set in use — the runtime passes it; the rule's own else)
+  iconGap: number = SIZE_BLOCKS[size].iconGap,
 ): { top: number; right: number; bottom: number; left: number } {
-  const { iconSize, iconGap } = SIZE_BLOCKS[size];
+  const { iconSize } = SIZE_BLOCKS[size];
   return orientation === "vertical"
     ? {
         top: verticalOffsets(size, lineHeight).textTop,

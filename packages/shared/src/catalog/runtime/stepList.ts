@@ -18,6 +18,7 @@ import {
   type StepSize,
   type StepState,
 } from "../rule/stepList";
+import { activeComponentRulesTable } from "../designSystem/active";
 
 /**
  * ADR-321 — StepList 의 상태 규칙 (`stepListState.ts` — breakdown §5.2) 의 결과를 두 consumer 에 싣는
@@ -65,10 +66,12 @@ export function catalogStepDerived(
 ): Record<string, string | number | boolean> {
   const orientation = catalogStepListOrientation(list);
   const stepSize = catalogStepSize(size);
+  const gap = activeComponentRulesTable().Step.sizes[stepSize]?.iconGap;
   const pad = catalogStepPadding(
     orientation,
     stepSize,
     catalogStepLineHeight(stepSize),
+    typeof gap === "number" ? gap : undefined,
   );
   return {
     _stepOrientation: orientation,
