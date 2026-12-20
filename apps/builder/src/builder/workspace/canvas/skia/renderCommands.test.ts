@@ -287,6 +287,33 @@ describe("executeRenderCommands scroll-aware culling", () => {
     expect(recording.restoreCount).toBe(3);
   });
 
+  it("draws a node's own box at its paintHeight and keeps its bounds", () => {
+    const body = makeElement("paint-height-body", { type: "body" });
+    const item = makeElement("paint-height-item", { parent_id: body.id });
+    registerNode(body.id, { width: 800, height: 600 });
+    registerNode(item.id, {
+      type: "box",
+      width: 160,
+      height: 70,
+      paintHeight: 32,
+    });
+
+    const stream = buildRenderCommandStream(
+      [body.id],
+      new Map([[body.id, [item]]]),
+      new Map([
+        [item.id, { x: 0, y: 0, width: 160, height: 70 } as ComputedLayout],
+      ]),
+      { [body.id]: { x: 0, y: 0 } },
+    );
+
+    const drawn = (stream.commands as { skiaData?: SkiaNodeData }[]).find(
+      (command) => command.skiaData?.elementId === item.id,
+    ) as { height: number; skiaData: SkiaNodeData };
+    expect([drawn.height, drawn.skiaData.height]).toEqual([32, 32]);
+    expect(stream.boundsMap.get(item.id)?.height).toBe(70);
+  });
+
   it("applies mask before restoring blend and element layers", () => {
     const body = makeElement("mask-stack-body", { type: "body" });
     const maskImage = {

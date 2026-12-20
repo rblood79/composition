@@ -2211,12 +2211,13 @@ function emitDrawCommands(
 ): void {
   // 자체 렌더 (box, text, image 등)
   if (skiaData.type !== "container") {
+    const painted = skiaData.paintHeight ?? height;
     const derived: SkiaNodeData = {
       ...skiaData,
       x: 0, // ELEMENT_BEGIN에서 이미 translate됨
       y: 0,
       width,
-      height,
+      height: painted,
       children: undefined, // 내부 자식은 별도 처리
     };
     // paragraph 소유자는 레지스트리의 원본 노드다 — 이 파생본은 커맨드 재빌드
@@ -2227,7 +2228,7 @@ function emitDrawCommands(
       nodeType: skiaData.type,
       skiaData: derived,
       width,
-      height,
+      height: painted,
     });
   }
 

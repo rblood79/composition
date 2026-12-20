@@ -58,6 +58,12 @@ export interface SkiaNodeData {
   y: number;
   width: number;
   height: number;
+  /**
+   * The height the node's own box paints (fill · border · shadow) when it is less than its layout
+   * box — a tree item's column holds its child items, and the item's element in the DOM is its row
+   * alone. Bounds, clip and children keep `height`.
+   */
+  paintHeight?: number;
   visible: boolean;
   effects?: EffectStyle[];
   blendMode?: string;

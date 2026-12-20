@@ -1519,11 +1519,58 @@ function paintedNodeData(
   //   hover · focus shows it in the DOM — the Canvas has no hover), its box laid out.
   if (input.derivedProps?._editButtonHidden === true)
     return hiddenNode(input, rect);
-  return withSkeletonLook(
+  const row = catalogItemRowHeight(root, input);
+  // (The box is painted as its row — its gradient · corner geometry too — and laid out whole.)
+  const painted = row === undefined ? rect : { ...rect, height: row };
+  const data = withSkeletonLook(
     root,
     input,
-    rect,
-    paintedNodeDataAtRest(root, input, rect, binding, parent),
+    painted,
+    paintedNodeDataAtRest(root, input, painted, binding, parent),
+  );
+  return row === undefined
+    ? data
+    : { ...data, height: rect.height, paintHeight: row };
+}
+
+/** The item types whose child items are laid out inside their own box on the Canvas (RAC draws
+ *  them as the next rows — a Tree's items, a SideNav's, a Table's child rows). */
+const ITEM_COLUMN_TYPES: ReadonlySet<string> = new Set([
+  "TreeItem",
+  "SideNavItem",
+  "Row",
+]);
+
+/** The height of the row of an item that holds child items — the bottom of its other parts, plus the
+ *  padding and border the engine lays below them (a Table row's line); undefined for any other node
+ *  (its whole box is what it paints). */
+export function catalogItemRowHeight(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+): number | undefined {
+  const type = root.typeOf(node);
+  if (!ITEM_COLUMN_TYPES.has(type)) return undefined;
+  const parts: string[] = [];
+  let holdsItems = false;
+  for (const id of node.children) {
+    const child = root.canvasInputs.get(id);
+    if (!child) continue;
+    if (root.typeOf(child) === type) holdsItems = true;
+    else parts.push(id);
+  }
+  if (!holdsItems || !parts.length) return undefined;
+  const laid = JSON.parse(root.getAppliedLayoutInput(node.id) ?? "{}") as {
+    paddingBottom?: string;
+    borderBottom?: string;
+  };
+  return (
+    Math.max(
+      ...[...root.getGeometry(parts).values()].map(
+        (part) => part.y + part.height,
+      ),
+    ) +
+    (parseFloat(laid.paddingBottom ?? "") || 0) +
+    (parseFloat(laid.borderBottom ?? "") || 0)
   );
 }
 

@@ -20,6 +20,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
 import { lineBoxOf } from "./lineBox";
+import { catalogItemRowHeight } from "@/builder/catalogRuntime/canvasBinding";
+import { CatalogCurrentRouteContext } from "../../../../packages/shared/src/catalog/runtime/sideNavRoute";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
 import {
   catalogDomRendersNode,
@@ -300,11 +302,19 @@ async function measure(
   host.style.cssText = `position:absolute;left:0;top:0;width:${PAGE.width}px;height:${PAGE.height}px;overflow:hidden`;
   document.body.append(host);
   const reactRoot = createRoot(host);
+  // (The shown page's route, as the Preview and Publish give it — `domView.components.tsx`: a Nav ·
+  //  SideNav marks its current link by it, and the Canvas by the page it draws.)
+  const page = documentFor(definitionId, type, props).entries[
+    "project:page:main"
+  ] as { route: string };
   flushSync(() =>
     reactRoot.render(
       createElement(I18nProvider, {
         locale: LOCALE,
-        children: renderCatalogDom(domRoot, rootInput.id),
+        children: createElement(CatalogCurrentRouteContext.Provider, {
+          value: page.route,
+          children: renderCatalogDom(domRoot, rootInput.id),
+        }),
       }),
     ),
   );
@@ -385,7 +395,10 @@ async function measure(
       x: round(rect.x),
       y: round(rect.y),
       width: round(rect.width),
-      height: round(rect.height),
+      // (A tree item's element is its row — its column's child items are the next rows.)
+      height: round(
+        catalogItemRowHeight(root, root.canvasInputs.get(id)!) ?? rect.height,
+      ),
     };
     if (!element || getComputedStyle(element).display === "contents") {
       nodes.push({ id: id.split("::").pop(), type, canvas, dom: null });
