@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-B5INGoMI.js";

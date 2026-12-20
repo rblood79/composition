@@ -1,1 +1,0 @@
-export{t as registerDesignSystem}from"./register-Dv_kiIm4.js";
