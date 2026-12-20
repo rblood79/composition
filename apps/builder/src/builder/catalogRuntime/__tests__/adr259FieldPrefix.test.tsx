@@ -584,9 +584,10 @@ describe("ADR-259 Phase 2 — field prefix", () => {
               height: stepper.style.height,
             }).toEqual({
               // (S2 NumberField: a stepper is the field-button square inside the box with or without
-              //  a prefix — not the box's inner height; its border is the sheet's `[data-field-button]`.)
+              //  a prefix — not the box's inner height; its border is the sheet's `[data-field-button]`.
+              //  The square is the block's device variable: 20 at the desktop set, 25 at touch.)
               corner: "4px",
-              height: "20px",
+              height: "var(--catalog-token-size-field-button-M)",
             });
         if (oracle.focusFromPrefixMouse !== undefined) {
           (document.activeElement as HTMLElement | null)?.blur?.();

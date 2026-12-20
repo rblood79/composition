@@ -348,7 +348,9 @@ import {
   catalogDeviceRowsHeightCss,
   catalogDeviceScaledCss,
   catalogDeviceTypographyCss,
+  catalogFieldButtonSquareCss,
 } from "./deviceTypography";
+import { INHERITED_LINE, INHERITED_SIZE } from "./headingFont";
 import {
   useCatalogDeviceTokenPx,
   useCatalogDeviceUnit,
@@ -1355,6 +1357,17 @@ export function catalogDomStyle(
   }
   if (isText) {
     const metrics = catalogTextMetrics(node, parent);
+    // A size · line the Text takes from its parent (S2 `Text` — CSS inheritance) is the cascade's, not an
+    // inline px: the record's number is the desktop value, and a touch device keeps it while the parent's
+    // token variable grows (`headingFont.ts` `INHERITED_SIZE`). A Slot's text metric stays inline.
+    const ownedBySlot = parent?.bindingId === "slot";
+    const sizeInherited =
+      !ownedBySlot && node.derivedProps?.[INHERITED_SIZE] === true;
+    const lineInherited =
+      !ownedBySlot &&
+      node.visual.lineHeight === undefined &&
+      (node.derivedProps?.[INHERITED_LINE] === true ||
+        node.derivedProps?.lineHeight === undefined);
     // A text element's UA margin is reset; the margin its owner's rule places it with (a side
     // label field's hint indent — a part rule, in the record's layout) is written back after it,
     // or the reset would win over the owner's stylesheet (ADR-253).
@@ -1373,7 +1386,7 @@ export function catalogDomStyle(
       marginLeft: 0,
       ...placed,
       fontFamily: metrics.fontFamily ?? DEFAULT_BASE_TYPOGRAPHY.fontFamily,
-      fontSize: metrics.fontSize,
+      ...(sizeInherited ? {} : { fontSize: metrics.fontSize }),
       whiteSpace: (metrics.whiteSpace ??
         (CATALOG_NOWRAP_TEXT_BINDINGS.has(node.bindingId ?? "")
           ? "nowrap"
@@ -1414,7 +1427,7 @@ export function catalogDomStyle(
       ...(metrics.fontWeight !== undefined
         ? { fontWeight: metrics.fontWeight }
         : {}),
-      ...(metrics.lineHeight !== undefined
+      ...(metrics.lineHeight !== undefined && !lineInherited
         ? { lineHeight: metrics.lineHeight }
         : {}),
     } satisfies CSSProperties);
@@ -5724,6 +5737,12 @@ function authoredStyle(
       "color",
     ] as const) {
       const value = node.derivedProps[key];
+      // (The label part's size · line are its `Label`'s by inheritance — `INHERITED_SIZE` · `INHERITED_LINE`.)
+      if (
+        (key === "fontSize" && node.derivedProps[INHERITED_SIZE] === true) ||
+        (key === "lineHeight" && node.derivedProps[INHERITED_LINE] === true)
+      )
+        continue;
       if (value !== undefined)
         Object.assign(style, {
           [key]: key === "color" ? cssColor(String(value)) : value,
@@ -7124,6 +7143,10 @@ export function renderNode(
       keepLine,
       catalogPaddingXOuter(node),
     );
+  // A field's own button square (S2 `inputButton` — the Button rule's `field-button` block's width · height,
+  // `{size.field-button.<S>}`): the rest value above went inline as its desktop px; the block's own variable
+  // is the device set's (`catalogFieldButtonSquareCss`).
+  if (bound) catalogFieldButtonSquareCss(bound, node.derivedProps?.fieldButton);
   // (S2 `centerPadding()` over the box's own line — a line written on a Disclosure trigger.)
   if (bound) catalogLineCenterPaddingCss(bound, node.visual, node.sizing);
   // ADR-295 Phase 3c-3b: a part rule's length margin (a field button's overlap) — its device formula.

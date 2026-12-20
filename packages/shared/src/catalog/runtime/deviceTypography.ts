@@ -24,6 +24,7 @@ import {
 import { catalogResolvedTokenRef } from "../resolution/resolver";
 import { catalogEngineLengthText } from "../document/engineLength";
 import { installedTouchTypography } from "./themeMaps";
+import { activeComponentRulesTable } from "../designSystem/active";
 
 const TYPOGRAPHY_SIZE_REF = /^\{typography\.(text-[a-z0-9-]+)\}$/;
 const LINE_HEIGHT_REF = /^\{typography\.(text-[a-z0-9-]+?)--line-height\}$/;
@@ -477,4 +478,32 @@ export function catalogDeviceRowsHeightCss(
       ? `var(${catalogTokenVarName(`--${name}--line-height`)})`
       : String(lineHeight);
   style.height = `calc(${rows - 1} * ${font} * ${line} + var(${CATALOG_SIZE_HEIGHT_VAR}${size}))`;
+}
+
+/**
+ * A field's own button (derived `fieldButton`, `<family>-<size>`) whose Button-rule `field-button` block states a
+ * square (S2 `inputButton`, `{size.field-button.<S>}`): its width · height go inline as the block's own device
+ * variable, over the desktop px the rest value wrote — the Canvas reads the square from the same block's token.
+ */
+export function catalogFieldButtonSquareCss(
+  style: CSSProperties,
+  kind: unknown,
+): void {
+  if (typeof kind !== "string") return;
+  const styles =
+    activeComponentRulesTable().Button.containerVariants?.["field-button"]?.[
+      kind
+    ]?.styles;
+  const width = styles?.width;
+  const height = styles?.height ?? width;
+  if (
+    typeof width !== "string" ||
+    typeof height !== "string" ||
+    !width.startsWith("var(") ||
+    px(style.width) === undefined ||
+    px(style.height) === undefined
+  )
+    return;
+  style.width = width;
+  style.height = height;
 }

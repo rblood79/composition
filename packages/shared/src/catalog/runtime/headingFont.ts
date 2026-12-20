@@ -42,3 +42,12 @@ export function catalogHeadingLevel<
     if (typeOf(parent) === "Dialog") return 2;
   return undefined;
 }
+
+/**
+ * The derived-prop markers of a record whose font size · line height are its parent's by CSS inheritance
+ * (`compositionRoot.ts` `inheritedFontOf`). The record still carries the value as a number (the Canvas draws
+ * it); the DOM leaves it to the cascade — an inline px is the desktop value, which a touch device would keep
+ * while the parent's token variable grows (ADR-295 후속). A heading's scale is the browser's h rule.
+ */
+export const INHERITED_SIZE = "_inheritedFontSize";
+export const INHERITED_LINE = "_inheritedLineHeight";

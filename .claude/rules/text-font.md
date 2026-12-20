@@ -43,7 +43,7 @@ Text · Heading 은 자기 글자 값이 없다. 글자 값은 아래 층에서 
 - **앱 reset 은 h 태그의 font-size · font-weight 를 지우지 않는다** — Publish (`apps/publish/src/styles/index.css`) · Preview (`baseStyles.ts`) 모두 UA 가 바닥. S2 · RAC 에는 그 reset 이 없다.
 - **Size 칸 없음** — S2 Text · Heading 에 `size` prop 이 없다. 크기 단계는 owner 가 넣는 내부 값 (`CATALOG_SIZE_PROPAGATION` · `CATALOG_SIZE_STEP` · template) 이고 binding 은 `editorHidden` · 기본값 없음.
 - **record = 그려지는 값** — 상태로 바뀌는 글자 값 (Breadcrumb 현재 조각 bold) 도 record 에 싣는다. paint 단계에서만 바꾸지 않는다 (Design 패널이 record 를 읽는다).
-- **계산은 한 곳** — Canvas 는 1 ~ 3 층을 `compositionRoot.ts` `inheritedFontOf` (rule `inheritsFont`) 로, 4 층은 size 전파 · part rule 로. DOM 은 record 값을 inline 으로 쓴다. 생성 시트에는 Text · Heading 기본 글자 값을 두지 않는다 (`CSSGenerator` `skipFont`) — `Content.css` 도 글자 값 없음.
+- **계산은 한 곳** — Canvas 는 1 ~ 3 층을 `compositionRoot.ts` `inheritedFontOf` (rule `inheritsFont`) 로, 4 층은 size 전파 · part rule 로. DOM 은 record 값을 inline 으로 쓴다 — 단, 상속으로 받은 크기 · 행간 (`inheritedFontOf` 가 `_inheritedFontSize` · `_inheritedLineHeight` 로 표시) 은 쓰지 않는다: record 의 숫자는 데스크톱 값이라 inline px 는 터치 기기에서 부모의 토큰 변수를 따라가지 못한다. 생성 시트에는 Text · Heading 기본 글자 값을 두지 않는다 (`CSSGenerator` `skipFont`) — `Content.css` 도 글자 값 없음.
 
 ## 3. 확인
 

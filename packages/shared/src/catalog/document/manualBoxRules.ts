@@ -184,6 +184,15 @@ const px = (value: unknown): number | undefined => {
     typeof value === "string" ? resolveToken(value as TokenRef) : value;
   return typeof resolved === "number" ? resolved : undefined;
 };
+/**
+ * A crumb separator's S2 Chevron M length (`10 × --s2-scale`): the size block's own length ref when it has one (its
+ * px is already the installed set's — scaling that again doubled it at touch), else the desktop px scaled.
+ */
+const scaledIcon = (
+  block: object | undefined,
+  key: string,
+  px: number,
+): TokenRef => (block && ruleSizeLengthRef(block, key)) || scaledLengthRef(px);
 const textPx = (name: string): number | undefined => {
   const resolved = resolveToken(`{typography.${name}}` as TokenRef);
   return typeof resolved === "number" ? resolved : undefined;
@@ -874,9 +883,9 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
             // (S2 Chevron M = `10 × --s2-scale`: a length ref — the Canvas reads 10, the DOM the device
             //   formula — `catalogDeviceGlyphSize`.)
             visual: {
-              width: scaledLengthRef(iconSize),
-              height: scaledLengthRef(iconSize),
-              iconSize: scaledLengthRef(iconSize),
+              width: scaledIcon(crumb, "iconSize", iconSize),
+              height: scaledIcon(crumb, "iconSize", iconSize),
+              iconSize: scaledIcon(crumb, "iconSize", iconSize),
             },
           },
         ];
@@ -911,9 +920,9 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
           // (S2 Chevron M = `10 × --s2-scale`: a length ref — the Canvas reads 10, the DOM the device
           //   formula — `catalogDeviceGlyphSize`.)
           visual: {
-            width: scaledLengthRef(iconSize),
-            height: scaledLengthRef(iconSize),
-            iconSize: scaledLengthRef(iconSize),
+            width: scaledIcon(base, "iconSize", iconSize),
+            height: scaledIcon(base, "iconSize", iconSize),
+            iconSize: scaledIcon(base, "iconSize", iconSize),
           },
         },
         // The label Text (and an authored Link label) takes the crumb's font and color — inside

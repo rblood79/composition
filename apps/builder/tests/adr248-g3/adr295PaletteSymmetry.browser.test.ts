@@ -494,23 +494,15 @@ const KNOWN_ASYMMETRIC = new Set([
 ]);
 
 /**
- * touch arm 만의 알려진 차이. Phase 2 종결 때 14 (Card · CardView · DateRangePicker 13 = 다른 단계 토큰의
- * 행간 비율 + ColorSlider M) — Phase 3 의 S2 행간 식 · 행간 리터럴 참조화로 12 가 닫혔다 (2026-10-30). 남은 것:
+ * touch arm 만의 알려진 차이. 남은 것:
  * - DateRangePicker XS: 범위 구분 글자 (`–`) 의 행간이 다른 단계 (text-xs) 의 비율로 빌드 때 숫자가 된다.
- * - ColorSlider M: DOM Label 의 inline 글자가 px 로 남는다 (record 의 토큰 출처는 있음 — 렌더 경로 추적 미완).
+ * - Pagination M · L: 쪽 버튼이 2 px 다르다 (원인 미확인 — Preview 의 터치 변수 · Canvas 맵 어느 쪽인지 가르지 않았다).
+ * (2026-12-21: 상속한 글자 크기 · 행간을 DOM 이 px 로 박던 것 (`headingFont.ts` `INHERITED_SIZE`) 과 필드 버튼 정사각의
+ *  px (`catalogFieldButtonSquareCss`) 을 고쳐 Select · Cascader · ColorSlider M 이 대칭이 됐다 — 「harness 만의 차이」
+ *  라던 옛 설명은 틀렸다: Preview · Publish 가 실제로 그 px 를 썼다.)
  */
 const KNOWN_TOUCH_ASYMMETRIC = new Set([
   "DateRangePicker@XS",
-  "ColorSlider@M",
-  // (Symmetric on desktop, not on touch: the field label's text stays at the desktop size in this
-  //  harness's DOM leg · the Pagination buttons differ by 2 px.)
-  "Select@XS",
-  "Select@S",
-  "Select@M",
-  "Select@L",
-  "Select@XL",
-  "Cascader@S",
-  "Cascader@M",
   "Pagination@M",
   "Pagination@L",
 ]);

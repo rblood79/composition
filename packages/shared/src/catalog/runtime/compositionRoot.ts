@@ -82,7 +82,12 @@ import {
 } from "./inheritedProps";
 import { catalogWaterfallLayout } from "./waterfall";
 import { installedBaseText, installedBaseFontFamily } from "./themeMaps";
-import { catalogHeadingFontScale, catalogHeadingLevel } from "./headingFont";
+import {
+  catalogHeadingFontScale,
+  catalogHeadingLevel,
+  INHERITED_LINE,
+  INHERITED_SIZE,
+} from "./headingFont";
 import { catalogTextHeadingLevel } from "../document/textElementType";
 import {
   DEFAULT_BASE_TYPOGRAPHY,
@@ -5609,10 +5614,10 @@ export class CatalogCompositionRoot {
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
     derived: Readonly<Record<string, unknown>> | undefined,
-  ): Record<string, number> | undefined {
+  ): Record<string, number | boolean> | undefined {
     const mode = resolveComponentRule(this.typeOf(record))?.inheritsFont;
     if (!mode) return undefined;
-    const out: Record<string, number> = {};
+    const out: Record<string, number | boolean> = {};
     const missing = INHERITED_FONT_KEYS.filter(
       (key) =>
         (key === "fontSize" || mode === "font") &&
@@ -5628,32 +5633,35 @@ export class CatalogCompositionRoot {
       record.bindingId === "text"
         ? catalogTextHeadingLevel(record.props)
         : undefined;
+    const scale =
+      record.bindingId === "heading"
+        ? catalogHeadingFontScale(
+            catalogHeadingLevel(record, get, (each) => this.typeOf(each)),
+          )
+        : textHeadingLevel !== undefined
+          ? catalogHeadingFontScale(textHeadingLevel)
+          : 1;
     for (const key of missing)
       out[key] =
         key === "fontSize"
           ? Math.round(
-              (font?.fontSize ?? installedBaseText().fontSize) *
-                (record.bindingId === "heading"
-                  ? catalogHeadingFontScale(
-                      catalogHeadingLevel(record, get, (each) =>
-                        this.typeOf(each),
-                      ),
-                    )
-                  : textHeadingLevel !== undefined
-                    ? catalogHeadingFontScale(textHeadingLevel)
-                    : 1) *
-                1000,
+              (font?.fontSize ?? installedBaseText().fontSize) * scale * 1000,
             ) / 1000
           : textHeadingLevel !== undefined
             ? 700
             : (font?.fontWeight ?? 400);
+    // (The size is the parent's by CSS inheritance (a heading's scale, the browser's h rule): the DOM leaves
+    //  it to the cascade — its number is the desktop value, which an inline px would keep on touch.)
+    if (missing.includes("fontSize")) out[INHERITED_SIZE] = true;
     // (No line height down the chain either: the DOM root's — `installedBaseText`, as `catalogStrut`.)
     if (
       !(Number(record.visual.lineHeight) > 0) &&
       derived?.lineHeight === undefined &&
       inheritedLineHeight(record, get) === undefined
-    )
+    ) {
       out.lineHeight = installedBaseText().lineHeight;
+      out[INHERITED_LINE] = true;
+    }
     return Object.keys(out).length ? out : undefined;
   }
   /**
@@ -5768,12 +5776,17 @@ export class CatalogCompositionRoot {
       };
       const label = labelPart.label;
       if (labelPart.role !== "necessity-icon") {
+        // (The label's own font, as the part sits inside its `Label` element: the size · line are its by CSS
+        //  inheritance — `INHERITED_SIZE` · `INHERITED_LINE`.)
         for (const key of ["fontSize", "fontWeight", "lineHeight"] as const)
           if (
             !catalogHasExplicitVisual(this, record, key) &&
             typeof label.visual[key] === "number"
-          )
+          ) {
             values[key] = label.visual[key] as number;
+            if (key === "fontSize") values[INHERITED_SIZE] = true;
+            if (key === "lineHeight") values[INHERITED_LINE] = true;
+          }
       } else {
         const size = catalogHasExplicitVisual(this, record, "fontSize")
           ? Number(record.visual.fontSize)
@@ -6451,10 +6464,13 @@ export class CatalogCompositionRoot {
       const inherited = this.inheritedFontOf(record, get, undefined);
       const font: CatalogInheritedFont = {};
       for (const key of INHERITED_FONT_KEYS) {
+        const given = inherited?.[key];
         const value =
           Number(record.visual[key]) > 0
             ? Number(record.visual[key])
-            : inherited?.[key];
+            : typeof given === "number"
+              ? given
+              : undefined;
         if (value !== undefined && value > 0) font[key] = value;
       }
       return font;
@@ -7245,9 +7261,10 @@ export class CatalogCompositionRoot {
       ...glyphs,
       style: {
         display: "block",
-        width: `${button + glyphs.separator.size}px`,
-        height: `${button}px`,
-        marginLeft: `${marginStart}px`,
+        // (The DOM's box in the device unit: `catalogDeviceScaledCss` — the separator's size is already the set's.)
+        width: `${catalogScaledPx(button) + glyphs.separator.size}px`,
+        height: `${catalogScaledPx(button)}px`,
+        marginLeft: `${catalogScaledPx(marginStart)}px`,
         flexShrink: 0,
       },
     };
