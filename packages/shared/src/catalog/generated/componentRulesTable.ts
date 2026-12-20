@@ -4194,7 +4194,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         sizeSelectors: {
           XS: {
-            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
             "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
@@ -4205,7 +4204,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           S: {
-            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
             "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
@@ -4216,7 +4214,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           M: {
-            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
             "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "14px" },
             '.react-aria-Text[slot="description"]': { "font-size": "12px" },
@@ -4226,7 +4223,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           L: {
-            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
             "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "16px" },
             '.react-aria-Text[slot="description"]': { "font-size": "14px" },
@@ -4236,7 +4232,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           XL: {
-            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
             "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "18px" },
             '.react-aria-Text[slot="description"]': { "font-size": "16px" },

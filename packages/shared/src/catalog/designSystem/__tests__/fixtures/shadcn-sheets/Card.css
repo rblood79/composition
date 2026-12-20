@@ -289,10 +289,6 @@
   }
 
 
-  .react-aria-Card[data-size="XS"] > .react-aria-Content {
-    gap: var(--spacing-sm);
-  }
-
   .react-aria-Card[data-size="XS"] > .react-aria-Footer {
     gap: var(--spacing-sm);
   }
@@ -309,10 +305,6 @@
     width: calc(var(--catalog-token-size-unit) * 24 / 1);
     height: calc(var(--catalog-token-size-unit) * 24 / 1);
     border-radius: var(--catalog-token-radius-sm);
-  }
-
-  .react-aria-Card[data-size="S"] > .react-aria-Content {
-    gap: var(--spacing-sm);
   }
 
   .react-aria-Card[data-size="S"] > .react-aria-Footer {
@@ -333,10 +325,6 @@
     border-radius: var(--catalog-token-radius-sm);
   }
 
-  .react-aria-Card[data-size="M"] > .react-aria-Content {
-    gap: var(--spacing-sm);
-  }
-
   .react-aria-Card[data-size="M"] > .react-aria-Footer {
     gap: var(--spacing-sm);
   }
@@ -354,10 +342,6 @@
     height: calc(var(--catalog-token-size-unit) * 40 / 1);
   }
 
-  .react-aria-Card[data-size="L"] > .react-aria-Content {
-    gap: var(--spacing-sm);
-  }
-
   .react-aria-Card[data-size="L"] > .react-aria-Footer {
     gap: var(--spacing-sm);
   }
@@ -373,10 +357,6 @@
   .react-aria-Card[data-size="L"] > .react-aria-Image[slot="thumbnail"] {
     width: calc(var(--catalog-token-size-unit) * 44 / 1);
     height: calc(var(--catalog-token-size-unit) * 44 / 1);
-  }
-
-  .react-aria-Card[data-size="XL"] > .react-aria-Content {
-    gap: var(--spacing-sm);
   }
 
   .react-aria-Card[data-size="XL"] > .react-aria-Footer {

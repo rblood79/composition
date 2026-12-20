@@ -426,8 +426,8 @@ const TOAST = () =>
 /**
  * The containers. A box of parts keeps `H / 2` from its outer edge and `py` between its parts (InlineAlert's
  * rule): a Card's section padding (`cardSpacing`; compact · spacious take the control heights 8 less and more, the
- * density step) with its Content's title ↔ description and Footer's actions `py` apart, and a DropZone (the 2px
- * edge inside the distance). A Form stacks blocks that already hold their own parts `py` apart, so its fields
+ * density step) with its Footer's actions `py` apart (its Content's title ↔ description stays the default's 8 at
+ * every size — user decision 2026-12-13, kept here 2026-12-20), and a DropZone (the 2px edge inside the distance). A Form stacks blocks that already hold their own parts `py` apart, so its fields
  * stand `H / 2` from each other (the Dialog's distance between parts). A Sheet's content is a window: the Dialog
  * rule at its one size. An Accordion states no length — its rows are Disclosures.
  */
@@ -448,8 +448,7 @@ const CARD = () =>
         compact: (height - 8) / 2,
         spacious: (height + 8) / 2,
       };
-      for (const section of ["> .react-aria-Content", "> .react-aria-Footer"])
-        sizeSelectors[size]![section]!.gap = `${py}px`;
+      sizeSelectors[size]!["> .react-aria-Footer"]!.gap = `${py}px`;
     }
   });
 const DROP_ZONE = () =>

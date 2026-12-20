@@ -831,7 +831,7 @@ describe("formula set · Toast", () => {
 describe("formula set · containers", () => {
   const sizes = (type: string) => table[type]!.sizes;
 
-  it("Card: the section padding is H / 2 (compact · spacious H ∓ 8) and its sections' parts py apart", () => {
+  it("Card: the section padding is H / 2 (compact · spacious H ∓ 8) its footer's actions py apart and its Content's 8 kept", () => {
     for (const size of FORMULA_SIZES) {
       const { height, py } = ladder[size];
       expect(sizes("Card")[size]!.cardSpacing).toBe(height / 2);
@@ -844,9 +844,11 @@ describe("formula set · containers", () => {
         : "";
       expect(css).toMatch(
         new RegExp(
-          `\\[data-size="${size}"\\] > \\.react-aria-Content \\{[^}]*gap: ${py}px`,
+          `\\[data-size="${size}"\\] > \\.react-aria-Footer \\{[^}]*gap: ${py}px`,
         ),
       );
+      // (no size states the Content's gap — the default's one block holds at every size)
+      expect(css).not.toContain(`[data-size="${size}"] > .react-aria-Content`);
     }
   });
   it("DropZone: H / 2 from the outer edge (inside the 2px edge) · py between its parts", () => {
