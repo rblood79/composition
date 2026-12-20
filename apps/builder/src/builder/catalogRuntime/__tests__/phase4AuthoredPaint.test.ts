@@ -145,7 +145,8 @@ describe("ADR-248 Phase 4a-3 authored paint", () => {
     },
   );
 
-  it("draws per-side border widths as the DOM longhands", () => {
+  // (The DOM writes the sides inside the one `border-width` — never longhands beside it.)
+  it("draws per-side border widths as the DOM's side widths", () => {
     const node = frame({
       visual: { borderColor: "#112233", borderTopWidth: 2 },
     });
@@ -153,9 +154,9 @@ describe("ADR-248 Phase 4a-3 authored paint", () => {
     expect(dom).toMatchObject({
       borderStyle: "solid",
       borderColor: "#112233",
-      borderWidth: 0,
-      borderTopWidth: "2px",
+      borderWidth: "2px 0px 0px 0px",
     });
+    expect(dom).not.toHaveProperty("borderTopWidth");
     const data = applyCatalogAuthoredPaint(node, baseBox(), rect);
     expect(data.box!.strokeWidths).toEqual([2, 0, 0, 0]);
     close(

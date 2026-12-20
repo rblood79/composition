@@ -1342,12 +1342,7 @@ export function catalogDomStyle(
   Object.assign(style, catalogTablePinnedStyle(node));
   if (
     !(borderWidth > 0) &&
-    [
-      "borderTopWidth",
-      "borderRightWidth",
-      "borderBottomWidth",
-      "borderLeftWidth",
-    ].some((key) => visual[key] !== undefined)
+    CATALOG_SIDE_WIDTH_KEYS.some((key) => visual[key] !== undefined)
   ) {
     if (visual.borderColor === undefined)
       throw new Error(`CATALOG_DOM_STROKE_COLOR_REQUIRED:${node.id}`);
@@ -1433,7 +1428,28 @@ export function catalogDomStyle(
   catalogNodeTokenCss(style, visual);
   // ADR-303: a layer-filled frame gives its children its layer (`--container-bg`).
   catalogContainerCss(style as Record<string, unknown>, node);
+  catalogSideWidths(style as Record<string, unknown>);
   return style;
+}
+
+/**
+ * Side widths beside an inline `border-width` go out inside that one property (`1px 1px 1px 0px`),
+ * never as longhands next to it: React writes only the keys that changed, so a side removed beside
+ * an unchanged shorthand was left at the browser's `medium` (3px), and a shorthand written after
+ * the sides takes their lines away.
+ */
+function catalogSideWidths(style: Record<string, unknown>): void {
+  const width = style.borderWidth;
+  if (
+    width === undefined ||
+    !CATALOG_SIDE_WIDTH_KEYS.some((key) => style[key] !== undefined)
+  )
+    return;
+  style.borderWidth = CATALOG_SIDE_WIDTH_KEYS.map((key) => {
+    const side = style[key] ?? width;
+    delete style[key];
+    return typeof side === "number" ? `${side}px` : String(side);
+  }).join(" ");
 }
 
 export const element =

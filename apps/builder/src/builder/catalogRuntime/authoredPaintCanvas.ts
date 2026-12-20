@@ -15,6 +15,7 @@ import {
   hasCatalogAuthoredPaint,
 } from "./authoredStyle";
 import type { CatalogConsumerNode } from "./compositionRoot";
+import { cssVarColor } from "./rulePaint";
 import {
   cssCornerGradientLine,
   parsePaintGradientCss,
@@ -111,6 +112,17 @@ function withGradientLayer(
   };
 }
 
+/** A side line's color where neither the box nor the converter has one — the converter reads an
+ *  unresolved `var()` and black alike as no color (0). */
+function sideStrokeColor(
+  value: unknown,
+  theme: "light" | "dark",
+): Float32Array | undefined {
+  return typeof value === "string" && value !== "currentColor"
+    ? catalogCssColorRgba(String(cssVarColor(value, theme)))
+    : undefined;
+}
+
 function authoredPaint(
   node: Pick<CatalogConsumerNode, "id" | "visual" | "fills">,
   data: SkiaNodeData,
@@ -174,12 +186,18 @@ function authoredPaint(
     if (Object.values(CATALOG_RADIUS_CSS).some((cssKey) => cssKey in style))
       box.borderRadius = built.box.borderRadius;
     if (built.box.strokeWidths) box.strokeWidths = built.box.strokeWidths;
-    if (
-      CATALOG_SIDE_WIDTH_KEYS.some((key) => visual[key] !== undefined) &&
-      built.box.strokeColor
-    ) {
-      box.strokeColor ??= built.box.strokeColor;
-      box.strokeWidth ??= built.box.strokeWidth;
+    if (CATALOG_SIDE_WIDTH_KEYS.some((key) => visual[key] !== undefined)) {
+      const color =
+        box.strokeColor ??
+        built.box.strokeColor ??
+        sideStrokeColor(visual.borderColor, theme);
+      if (color) {
+        box.strokeColor = color;
+        // The width goes with the side widths (CSS longhands over the shorthand): the binding's
+        // own is the uniform `borderWidth` alone — a row's zero would draw none of its line.
+        box.strokeWidth = built.box.strokeWidth;
+        if (!built.box.strokeWidths) delete box.strokeWidths;
+      }
     }
     // (Every side 0 — a merged Table's body Row, ADR-315 Phase 6: CSS draws no line. The uniform
     //  widths leave no side list, so the stroke the definition gave would stay — none.)
