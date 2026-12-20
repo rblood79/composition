@@ -34,8 +34,8 @@ const KEPT: ReadonlyMap<string, [number, string]> = new Map([
   [
     "packages/shared/src/catalog/runtime/presence.ts",
     [
-      3,
-      "a TreeItem outside a Tree · a standalone item's own Selected · a standalone own expansion",
+      4,
+      "a TreeItem outside a Tree · a standalone item's own Selected · a standalone own expansion · a Switch's own Selected (its thumb's baseline)",
     ],
   ],
   [

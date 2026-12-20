@@ -326,6 +326,8 @@ import {
   catalogListBoxDescriptionColor,
   catalogLabelSuffixDependents,
   catalogSliderThumbLayout,
+  catalogSwitchThumbBaseline,
+  catalogSwitchIndicators,
   catalogProgressFillLayout,
   catalogSliderFillLayout,
   catalogSliderThumbs,
@@ -6706,6 +6708,8 @@ export class CatalogCompositionRoot {
     const thumb = record.hidden
       ? undefined
       : (catalogSliderThumbLayout(record, get, this.typeOf) ??
+        // (A Switch track's baseline is the thumb it draws.)
+        catalogSwitchThumbBaseline(record, get, this.typeOf, style.height) ??
         catalogSliderFillLayout(record, get, this.typeOf) ??
         // (An indeterminate fill's whole track is the sheet's `.fill` box — an authored width wins.)
         this.authoredOver(
@@ -10131,6 +10135,8 @@ export class CatalogCompositionRoot {
           ? [update.record]
           : []),
         ...catalogSliderThumbs(update.record, get, this.typeOf),
+        // A Switch track's baseline follows the Switch's selection (`catalogSwitchThumbBaseline`).
+        ...catalogSwitchIndicators(update.record, get, this.typeOf),
         // A TreeItem's chevron button is indented by the item's level.
         ...catalogTreeChevrons(update.record, get, this.typeOf),
         // A TreeItem's row box (its TreeItemContent) takes the item's written padding · gap.

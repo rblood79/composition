@@ -232,6 +232,7 @@ import { catalogBreadcrumbSeparatorIcon } from "../resolvers/resolveCatalogRuleC
 import {
   catalogListItemFlexShrink,
   catalogListSectionHeaderSticky,
+  catalogToggleIndicatorMetrics,
 } from "../document/rulePartRules";
 import {
   type CatalogCalendarModelInput,
@@ -2260,6 +2261,51 @@ export function catalogSliderFillLayout(
     width: `${(end - start) * 100}%`,
     height: "100%",
   };
+}
+
+/**
+ * The baseline of a Switch's track: in the DOM `div.indicator` is a flex box whose first item is
+ * its `::before` thumb, centred — the track's (and so an inline Switch's) baseline is the thumb's
+ * bottom, the track height less the thumb inset. The Canvas draws the thumb (no child node), so its
+ * engine leaf states it (`leafBaseline`). Undefined for any other node.
+ */
+export function catalogSwitchThumbBaseline(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+  /** The track's engine height (`"16px"`). */
+  trackHeight: unknown,
+): { leafBaseline: number } | undefined {
+  if (typeOf(node) !== "SwitchIndicator") return undefined;
+  let owner = catalogPartParent(node, get, typeOf);
+  while (owner && typeOf(owner) !== "Switch")
+    owner = catalogPartParent(owner, get, typeOf);
+  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+    .Switch;
+  const height = parseFloat(String(trackHeight));
+  if (!owner || !rule || !Number.isFinite(height)) return undefined;
+  const props = { ...owner.props, ...owner.derivedProps };
+  const metrics = catalogToggleIndicatorMetrics(
+    rule.sizes[String(props.size ?? rule.defaultSize)],
+  );
+  // (As the thumb is painted — a state origin's `selected` display state shows it selected.)
+  const inset =
+    owner.displayState?.startsWith("selected") || props.isSelected === true
+      ? (metrics?.thumbOffsetSelected ?? metrics?.thumbOffset)
+      : metrics?.thumbOffset;
+  return inset === undefined ? undefined : { leafBaseline: height - inset };
+}
+
+/** A Switch's track node (through its RAC button) — its baseline follows `isSelected` · `size`. */
+export function catalogSwitchIndicators(
+  owner: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode[] {
+  if (typeOf(owner) !== "Switch") return [];
+  return partChildrenOf(owner, get, typeOf)
+    .flatMap((child) => [child, ...partChildrenOf(child, get, typeOf)])
+    .filter((child) => typeOf(child) === "SwitchIndicator");
 }
 
 /**

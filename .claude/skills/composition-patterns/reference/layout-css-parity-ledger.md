@@ -880,9 +880,12 @@ flex.rs 에 `baseline` 코드가 없었고 (Taffy #1109 · #1127 의 전제 — 
 - **baseline 그룹** — `baseline_group(line, direction, align_items)`: 참여 = `align-self` 가 baseline 으로 해소되고 cross auto margin 없음 (§9.6 — auto margin 이 이긴다), column 은 `None` (cross 가 인라인 축 → start). item 거리 `b = margin_cross_start + (baseline ∨ border-box 높이)`, 그룹 = `max b`, extent = `max b + max(outer − b)`. 라인 cross 는 `max(outer cross, extent)` — 그룹이 라인을 키운다. 배치는 `margin_cross_start + (max_b − b)`, 그룹은 cross-start 에.
 - **safe** — `strip_overflow_position` (⑧ 에서 도입) 을 네 파서가 같이 쓴다. safe 코드는 여유를 `max(0)` 로 clamp 한 center/end — 접두 없음은 종전대로 unsafe (crossAxisOverflow 실측 유지). `self-start`/`self-end` 는 writing-mode 미지원이라 start/end 동치.
 - Chrome 실측 fixture: `flexBaselineSafeAlign.browser.test.ts` (engine + pipeline, 26 × 2 = 52 — baseline 34 RED). unit `flex_align_items_baseline_group` (leafBaseline 12 → y 48, extent 78) · `flex_safe_prefix_and_self_keywords`. live (Playwright): a.y 40 · b.y 10 · Text y 55.9 (DOM 55) · safe 0 · unsafe −100 · self-end 150.
-- **LOW deferred (production 재현 없음)**: `first baseline`/`last baseline` 구분 (둘 다 첫 baseline 근사 — 다중 줄 block item 에서 last 가 다르다) · grid `align-items: baseline` (start 근사) · flex `align-content: space-evenly` 가 stretch 0 으로 떨어지는 기존 gap · 컨테이너 자기 baseline 이 baseline 그룹 첫 item 이 아니라 첫 in-flow item (§8.5 근사 유지).
+- **LOW deferred (production 재현 없음)**: `first baseline`/`last baseline` 구분 (둘 다 첫 baseline 근사 — 다중 줄 block item 에서 last 가 다르다) · grid `align-items: baseline` (start 근사) · flex `align-content: space-evenly` 가 stretch 0 으로 떨어지는 기존 gap · 컨테이너 자기 baseline 을 내는 item 은 아래 「컨테이너 baseline = 첫 item」.
+- **컨테이너 baseline = 첫 item (2026-12-20 — ADR-923 Phase 2 의 「원천 없는 item 은 건너뛴다」 를 대체)**: flex 는 첫 라인에서 baseline 정렬 참여 item, 없으면 첫 item (`flex::container_baseline_item` — reverse 는 라인의 마지막), grid 는 첫 row 첫 item. 그 item 에 원천이 없으면 border-box 아래로 합성한다 (item 이 없는 컨테이너만 원천 없음). 종전 건너뛰기는 아이콘 버튼의 baseline 을 상자 바닥으로 만들어 뒤 내용이 6px 내려갔다. Chrome 실측 (26 px `align-items: center`, item 14): 아이콘 하나 20 · 아이콘 + 글자 20 · 글자 + 아이콘 17 · column 14 · margin-bottom 4 → 18 (margin edge 아님) · row-reverse = 왼쪽 끝 item · grid 20. 게이트 `tests/parity/containerBaselineSynthesized` · Rust `container_baseline_synthesized_from_first_item`. Canvas 가 primitive 로 그리는 부품이 DOM 에서 flex 자식 (pseudo 포함) 이면 leaf 에 `leafBaseline` 을 준다 (Switch 손잡이 `catalogSwitchThumbBaseline`).
 
 ### 금지 패턴
+
+- ❌ 컨테이너 baseline 에서 원천 없는 첫 item 을 건너뛰고 뒤 item 의 글자를 쓰기 → Chrome 은 첫 item 을 합성
 
 - ❌ baseline 을 item 별 offset 으로만 처리하고 라인 cross 를 안 키우기 → auto 높이 컨테이너가 그룹 아래를 잘라낸다 (root 70 이 60)
 - ❌ `safe` 를 파서에서 접두만 떼고 같은 코드로 보내기 → 넘침에서 unsafe 와 같아진다

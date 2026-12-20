@@ -4404,10 +4404,17 @@ impl LayoutTree {
         let min_wrap_measure =
             is_row && wraps && matches!(intrinsic_mode(avail_w), Some(IntrinsicMode::Min));
         let mut max_item_outer: f32 = 0.0;
-        // ADR-923 Phase 2: flex 컨테이너 baseline = 첫 in-flow item 의 baseline
-        // (Flexbox §8.5 — baseline 참여 판정(align-self:baseline 그룹)은 S8 미구현이라
-        // 첫 원천 보유 item 근사. 원천 없는 item 은 건너뛴다 — bottom 폴백을 전파하면
-        // 컨테이너 자신의 bottom 폴백과 달라져 §10.8.1 을 위반한다).
+        // flex 컨테이너 baseline (Flexbox §8.5) — 고르는 item 은 커널이 정하고, 원천이 없으면
+        // 그 item 의 border-box 아래 모서리로 합성한다 (item 이 없는 컨테이너만 원천 없음).
+        let baseline_item = flex::container_baseline_item(
+            &data,
+            avail_main,
+            direction,
+            wrap,
+            align_items,
+            gap_main,
+            flex_direction_is_reverse(style.flex_direction.as_deref()),
+        );
         let mut first_item_baseline: f32 = BASELINE_NONE;
         for (i, &c) in children.iter().enumerate() {
             let off = i * 4;
@@ -4423,8 +4430,9 @@ impl LayoutTree {
                 let child_baseline = n.layout.baseline;
                 n.layout =
                     NodeLayout { x: x + off_x, y: y + off_y, width: w, height: h, baseline: child_baseline };
-                if first_item_baseline < 0.0 && child_baseline >= 0.0 {
-                    first_item_baseline = y + off_y + child_baseline;
+                if baseline_item == Some(i) {
+                    let inner = if child_baseline >= 0.0 { child_baseline } else { h };
+                    first_item_baseline = y + off_y + inner;
                 }
             }
         }
@@ -5830,8 +5838,8 @@ impl LayoutTree {
         let grid_justify_items = parse_justify_items(style.justify_items.as_deref());
         let mut max_right: f32 = 0.0;
         // ADR-923 Phase 2 (r7m1 수정): grid 컨테이너 baseline = **placement row-major
-        // 첫** 원천 보유 item (CSS-ALIGN-3 §9.3 first-baseline set = 첫 row 기준).
-        // 종전 children source 순서 첫 원천은 명시 placement 가 순서를 뒤집으면
+        // 첫** item (CSS-ALIGN-3 §9.3 first-baseline set = 첫 row 기준).
+        // children source 순서 첫 item 은 명시 placement 가 순서를 뒤집으면
         // (row2 item 이 source 앞) 다른 row 의 baseline 을 냈다 — 후보 정렬 키 =
         // 셀 (y, x) (offset 전 좌표; 같은 row 는 같은 트랙 y 라 f32 동등 비교 안전).
         let mut first_item_baseline: f32 = BASELINE_NONE;
@@ -5980,12 +5988,11 @@ impl LayoutTree {
                     height: fh,
                     baseline: child_baseline,
                 };
-                if child_baseline >= 0.0
-                    && (y < first_item_key.0
-                        || (y == first_item_key.0 && x < first_item_key.1))
-                {
+                if y < first_item_key.0 || (y == first_item_key.0 && x < first_item_key.1) {
                     first_item_key = (y, x);
-                    first_item_baseline = fy + off_y + child_baseline;
+                    // 원천 없는 item 은 border-box 아래 모서리로 합성 (flex 와 같다).
+                    let inner = if child_baseline >= 0.0 { child_baseline } else { fh };
+                    first_item_baseline = fy + off_y + inner;
                 }
             }
         }
@@ -14774,6 +14781,70 @@ mod tests {
         let h2 = tree2.build_tree_batch(grid_json).unwrap();
         tree2.compute_layout(h2[1], 200.0, 100.0);
         assert_eq!(tree2.get_layout(h2[1]).baseline, 12.0, "grid: 첫 row 첫 item baseline");
+    }
+
+    /// flex/grid 컨테이너 baseline = **첫 item** — baseline 원천이 없으면 그 item 의 border-box
+    /// 아래 모서리로 합성한다 (뒤 item 의 글자 baseline 으로 건너뛰지 않는다). 기대값 = Chrome
+    /// 실측 (2026-12-20, 26 px 상자 `align-items: center`, item 14×14).
+    #[test]
+    fn container_baseline_synthesized_from_first_item() {
+        const EMPTY: &str = r#"{"style":{"width":"14px","height":"14px"},"children":[]}"#;
+        const TEXT: &str =
+            r#"{"style":{"width":"14px","height":"14px","leafBaseline":11},"children":[]}"#;
+        let run = |container: &str, items: &[&str]| -> f32 {
+            let indices: Vec<String> = (0..items.len()).map(|i| i.to_string()).collect();
+            let json = format!(
+                r#"[{},{{"style":{container},"children":[{}]}}]"#,
+                items.join(","),
+                indices.join(",")
+            );
+            let mut tree = LayoutTree::new();
+            let h = tree.build_tree_batch(&json).unwrap();
+            tree.compute_layout(h[items.len()], 200.0, 100.0);
+            tree.get_layout(h[items.len()]).baseline
+        };
+        const ROW: &str = r#"{"display":"inline-flex","flexDirection":"row","alignItems":"center","width":"100px","height":"26px"}"#;
+        assert_eq!(run(ROW, &[EMPTY]), 20.0, "아이콘 하나 = 아이콘 아래 모서리");
+        assert_eq!(run(ROW, &[EMPTY, TEXT]), 20.0, "아이콘 + 글자 = 아이콘");
+        assert_eq!(run(ROW, &[TEXT, EMPTY]), 17.0, "글자 + 아이콘 = 글자 baseline");
+        assert_eq!(
+            run(
+                r#"{"display":"inline-flex","flexDirection":"column","width":"100px","height":"40px"}"#,
+                &[EMPTY, TEXT]
+            ),
+            14.0,
+            "column"
+        );
+        assert_eq!(
+            run(
+                ROW,
+                &[r#"{"style":{"width":"14px","height":"14px","marginBottom":"4px"},"children":[]}"#]
+            ),
+            18.0,
+            "margin edge 가 아니라 border edge"
+        );
+        assert_eq!(
+            run(
+                r#"{"display":"inline-flex","flexDirection":"row-reverse","alignItems":"center","width":"100px","height":"26px"}"#,
+                &[EMPTY, TEXT]
+            ),
+            17.0,
+            "row-reverse = 왼쪽 끝에 놓인 item"
+        );
+        assert_eq!(
+            run(
+                ROW,
+                &[
+                    EMPTY,
+                    r#"{"style":{"width":"14px","height":"14px","leafBaseline":11,"alignSelf":"baseline"},"children":[]}"#
+                ]
+            ),
+            11.0,
+            "baseline 정렬 참여 item 이 첫 item 보다 앞선다"
+        );
+        const GRID: &str = r#"{"display":"inline-grid","gridTemplateColumns":["14px","14px"],"alignItems":"center","alignContent":"center","height":"26px"}"#;
+        assert_eq!(run(GRID, &[EMPTY, TEXT]), 20.0, "grid 첫 item 합성");
+        assert_eq!(run(GRID, &[TEXT, EMPTY]), 17.0, "grid 첫 item 글자");
     }
 
     /// grid 컨테이너 baseline 은 **placement row-major 첫** 원천 item — source 순서가 아니다.

@@ -917,6 +917,31 @@ fn collect_lines(
     lines
 }
 
+/// 컨테이너 baseline 을 내는 item (Flexbox §8.5) — 첫 라인에서 baseline 정렬에 참여하는 item,
+/// 없으면 첫 item. 그 item 에 baseline 원천이 없으면 호출자가 border-box 아래 모서리로 합성한다
+/// (뒤 item 의 글자로 건너뛰지 않는다 — Chrome 실측). `main_reverse` 면 시작 쪽에 놓이는 것은
+/// 라인의 마지막 item 이다.
+pub fn container_baseline_item(
+    data: &[f32],
+    available_main: f32,
+    direction: u8,
+    wrap: u8,
+    align_items: u8,
+    gap_main: f32,
+    main_reverse: bool,
+) -> Option<usize> {
+    let count = data.len() / FLEX_FIELD_COUNT;
+    let items: Vec<FlexItem> = (0..count).map(|i| parse_item(data, i, direction)).collect();
+    let line = collect_lines(&items, available_main, wrap, gap_main).into_iter().next()?;
+    let aligned = |i: &&usize| direction != DIR_COLUMN && item_in_baseline_group(&items[**i], align_items);
+    let pick = if main_reverse {
+        line.iter().rev().find(aligned).or_else(|| line.last())
+    } else {
+        line.iter().find(aligned).or_else(|| line.first())
+    };
+    pick.copied()
+}
+
 /// 컨테이너 전체 flex 레이아웃 (wrap + grow/shrink 지원).
 ///
 /// # Arguments
