@@ -342,9 +342,27 @@ async function measure(
     }
     return candidates[index] ?? null;
   };
+  // An inline element's rect is its font's content area (14px text: 16 high); the box it takes in
+  // the layout — and the Canvas box — is its line box (18). Same place, so the line box is compared.
+  const lineBoxOf = (element: Element) => {
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const line = parseFloat(style.lineHeight);
+    const fragment = element.getClientRects()[0];
+    if (style.display !== "inline" || !(element instanceof HTMLSpanElement))
+      return rect;
+    if (!Number.isFinite(line) || !fragment) return rect;
+    const extra = line - fragment.height;
+    return {
+      x: rect.x,
+      y: rect.y - extra / 2,
+      width: rect.width,
+      height: rect.height + extra,
+    };
+  };
   const boxOf = (id: string, element: Element) => {
     const parts = unionOf.get(id);
-    if (!parts?.length) return element.getBoundingClientRect();
+    if (!parts?.length) return lineBoxOf(element);
     const rects = parts.map((part) => part.getBoundingClientRect());
     const left = Math.min(...rects.map((rect) => rect.left));
     const top = Math.min(...rects.map((rect) => rect.top));
@@ -446,10 +464,9 @@ async function measure(
 }
 
 /**
- * G2 (Phase 2) — 1 CSS px 를 넘는 비대칭은 이 목록 밖에서 0 이어야 한다 (desktop · touch 두 arm). 목록은 295 가
- * 값을 바꾸기 전 (G1 before) 부터 있던 비대칭이다 — 토큰 값과 무관 (Canvas 폭 0 · 요소 없는 노드의 상자 ·
- * Select 2px · Pagination · DropZone 크기 미적용 · Menu/ContextualHelp 의 trigger 줄 상자). 수리는 295 밖의
- * 대칭 작업이고, 고치면 여기서 뺀다 (목록에 있는데 대칭이면 그것도 FAIL — 낡은 목록을 남기지 않는다).
+ * G2 (Phase 2) — 1 CSS px 를 넘는 비대칭은 이 목록 밖에서 0 이어야 한다 (desktop · touch 두 arm). 고치면
+ * 여기서 뺀다 (목록에 있는데 대칭이면 그것도 FAIL — 낡은 목록을 남기지 않는다). inline 요소는 line box 로
+ * 잰다 (`lineBoxOf`).
  */
 const KNOWN_ASYMMETRIC = new Set([
   // (Gantt — this sweep's model does not fit its tree rows (사용자 답 2026-12-08, ADR-335 Phase 3):
@@ -462,33 +479,11 @@ const KNOWN_ASYMMETRIC = new Set([
   "Gantt@M",
   "Gantt@L",
   "Gantt@XL",
-  // (Keyboard: 2026-11-28 팔레트 밖 — MenuItem 원본의 부품. 대칭은 propAxisCanvasDom 의 Keyboard 행.)
-  "Separator@S",
-  "Separator@M",
-  "Separator@L",
-  // (ADR-314: S2 Skeleton has no element — like Autocomplete, the DOM has no box to measure.)
-  "Skeleton",
   "Image@M",
   "Section@S",
   "Section@M",
   "Section@L",
-  "Pagination@S",
-  "Pagination@M",
-  "Pagination@L",
-  // (Menu@S: the trigger Button's line box — closed by ADR-295 Phase 3, the S2 control height.)
   "Autocomplete",
-  "Select@XS",
-  "Select@S",
-  "Select@M",
-  "Select@L",
-  "Select@XL",
-  // (ADR-322 Phase 1: Cascader's closed field is Select's — the same label line box at S · M, 2 px:
-  //  the Label's inline text is 18 high on the Canvas, 16 in the DOM, as Select@S · M.)
-  "Cascader@S",
-  "Cascader@M",
-  "DropZone@S",
-  "DropZone@L",
-  "ContextualHelp@XS",
 ]);
 
 /**
@@ -497,7 +492,21 @@ const KNOWN_ASYMMETRIC = new Set([
  * - DateRangePicker XS: 범위 구분 글자 (`–`) 의 행간이 다른 단계 (text-xs) 의 비율로 빌드 때 숫자가 된다.
  * - ColorSlider M: DOM Label 의 inline 글자가 px 로 남는다 (record 의 토큰 출처는 있음 — 렌더 경로 추적 미완).
  */
-const KNOWN_TOUCH_ASYMMETRIC = new Set(["DateRangePicker@XS", "ColorSlider@M"]);
+const KNOWN_TOUCH_ASYMMETRIC = new Set([
+  "DateRangePicker@XS",
+  "ColorSlider@M",
+  // (Symmetric on desktop, not on touch: the field label's text stays at the desktop size in this
+  //  harness's DOM leg · the Pagination buttons differ by 2 px.)
+  "Select@XS",
+  "Select@S",
+  "Select@M",
+  "Select@L",
+  "Select@XL",
+  "Cascader@S",
+  "Cascader@M",
+  "Pagination@M",
+  "Pagination@L",
+]);
 const knownAsymmetric = (key: string) =>
   KNOWN_ASYMMETRIC.has(key) ||
   (DEVICE === "touch" && KNOWN_TOUCH_ASYMMETRIC.has(key));

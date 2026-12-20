@@ -48,6 +48,7 @@ import type {
   NodeId,
   ThemeEntry,
 } from "../../../../packages/shared/src/catalog/document/types";
+import { storedRuleOf } from "../../../../packages/shared/src/catalog/designSystem/authoring";
 import { setActiveDesignSystem } from "../../../../packages/shared/src/catalog/designSystem/active";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../../../../packages/shared/src/catalog/designSystem/spectrum2";
 import { installThemeMaps } from "../../../../packages/shared/src/catalog/runtime/themeMaps";
@@ -63,7 +64,6 @@ import { touchThemeSnapshot } from "@/utils/theme/resolveThemeSnapshot";
 const base = SPECTRUM2_DESIGN_SYSTEM;
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const BASE_TOKENS = json(base.tokens) as unknown as Record<string, any>;
-const TABLE = base.table as unknown as Record<string, any>;
 const BODY = "project:node:home-body" as NodeId;
 
 /** A stored set: the default's tokens with `patch` laid over them, `rules` whole-type replacements. */
@@ -80,14 +80,14 @@ const stored = (
 
 /** Button with only M's corner reference changed (tokens are the default's). */
 const radiusRule = () => {
-  const rule = json(TABLE.Button) as Record<string, any>;
+  const rule = storedRuleOf("Button") as Record<string, any>;
   rule.sizes.M.borderRadius = "{radius.md}";
   return rule;
 };
 
 /** A replaced Button whose M block states its vertical padding (`center` · a length · 0). */
 const paddedRule = (paddingY: unknown) => {
-  const rule = json(TABLE.Button) as Record<string, any>;
+  const rule = storedRuleOf("Button") as Record<string, any>;
   rule.sizes.M.paddingY = paddingY;
   // (the default rule's own state block writes the centring formula over the size's padding — a
   //  replacement that states a length takes it out)
@@ -100,7 +100,7 @@ const paddedRule = (paddingY: unknown) => {
 
 /** TabList with the horizontal selection bar 5 thick (the Canvas reads the active rule table when it draws). */
 const barRule = () => {
-  const rule = json(TABLE.TabList) as Record<string, any>;
+  const rule = storedRuleOf("TabList") as Record<string, any>;
   const key =
     '&[data-orientation="horizontal"] .react-aria-Tab .react-aria-SelectionIndicator';
   rule.structure.composition.rootSelectors[key].styles.height = "5px";

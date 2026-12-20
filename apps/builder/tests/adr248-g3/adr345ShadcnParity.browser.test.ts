@@ -418,6 +418,8 @@ const OWNERS: Owner[] = [
   { label: "toggle", type: "ToggleButton", props: { size: "M" } },
   { label: "action", type: "ActionButton", props: { size: "M" } },
   { label: "card", type: "Card", props: { size: "M" } },
+  // (a `spacious` palette preset — its section padding is the set's preset spacing too)
+  { label: "usercard", type: "UserCard" },
   { label: "switch", type: "Switch" },
   { label: "switch-off", type: "Switch", props: { isSelected: false } },
   { label: "textfield", type: "TextField" },
@@ -484,8 +486,26 @@ describe("ADR-345 G3 — the shadcn set: the source's numbers, drawn the same by
     const card = await measure(session, "card");
     near(card.dom.radius, 14, "card DOM radius");
     near(card.canvas.radius, 14, "card Canvas radius");
-    near(card.dom.padX, 24, "card DOM padX");
-    near(card.canvas.padX, 24, "card Canvas padX");
+    // (the card's spacing is its sections' padding — the card's own box has none)
+    for (const label of ["card", "usercard"]) {
+      const content = await measure(session, label, "Content");
+      near(content.dom.padX, 24, `${label} Content DOM padX`);
+      // (derived padding is not a written visual — the Canvas leg reads the engine input)
+      const root = session.workspace.root;
+      const section = descendantOfType(
+        root,
+        root.recordsOfSource(session.records.get(label) as NodeId)[0]!,
+        "Content",
+      );
+      const drawn = root.getDrawnLayoutStyle(section) as {
+        paddingLeft?: string;
+      };
+      near(
+        parseFloat(String(drawn.paddingLeft)),
+        24,
+        `${label} Content Canvas padX`,
+      );
+    }
     near(card.canvas.height, card.dom.height, "card height");
 
     const sw = await measure(session, "switch");

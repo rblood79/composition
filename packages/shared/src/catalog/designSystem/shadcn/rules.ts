@@ -151,6 +151,8 @@ const CARD = derive("Card", (rule) => {
     block.borderRadius = "{radius.xl}";
     block.cardSpacing = SHADCN_CARD_SIZES[step];
   }
+  // (the palette presets' fixed padding, at every density — the source's number, not the default's 16)
+  rule.presetSpacing = SHADCN_CARD_SIZES.M;
 });
 
 // -- Switch (`switch`: default `h-[18.4px] w-[32px]` thumb `size-4` · sm `h-[14px] w-[24px]` thumb `size-3`) ---

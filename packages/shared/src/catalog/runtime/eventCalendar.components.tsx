@@ -533,7 +533,9 @@ function EventList({
   return element ? (
     cloneElement(element as ReactElement<Record<string, unknown>>, props)
   ) : (
-    <GridList className="schedule-agenda" {...props} />
+    // (RAC's class replaces the default one — without it the GridList sheet's section header rules,
+    // scoped to a GridList, do not reach the agenda.)
+    <GridList className="react-aria-GridList schedule-agenda" {...props} />
   );
 }
 
