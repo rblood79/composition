@@ -12010,9 +12010,6 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "props": {
       "align": "end"
     },
-    "layout": {
-      "marginTop": "16px"
-    },
     "visual": {}
   },
   {

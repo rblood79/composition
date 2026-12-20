@@ -40,6 +40,7 @@
 
   .react-aria-SheetContent > .react-aria-ButtonGroup {
     margin-left: auto;
+    margin-top: var(--spacing-lg);
   }
 
 

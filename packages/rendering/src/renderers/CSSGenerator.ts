@@ -698,14 +698,19 @@ export function emitContainerStyles(c: ContainerStylesSchema): string[] {
   }
   if (c.padding != null) {
     const v =
-      typeof c.padding === "string" && c.padding.startsWith("{")
+      // (a length ref stays for the sheet's `ruleLengthCss` pass — it is not a token name)
+      typeof c.padding === "string" &&
+      c.padding.startsWith("{") &&
+      !c.padding.startsWith("{length.")
         ? tokenToCSSVar(c.padding as TokenRef)
         : c.padding;
     lines.push(`  padding: ${v};`);
   }
   if (c.gap != null) {
     const v =
-      typeof c.gap === "string" && c.gap.startsWith("{")
+      typeof c.gap === "string" &&
+      c.gap.startsWith("{") &&
+      !c.gap.startsWith("{length.")
         ? tokenToCSSVar(c.gap as TokenRef)
         : c.gap;
     lines.push(`  gap: ${v};`);
@@ -988,7 +993,8 @@ function generateSizeStyles(
   // line-height
   if (size.lineHeight !== undefined && !options?.skipFont) {
     if (typeof size.lineHeight === "number") {
-      lines.push(`  line-height: ${size.lineHeight}px;`);
+      // (a set's line stated as a device length — a Token chip's — is its formula)
+      lines.push(`  line-height: ${sizeLengthCss(size, "lineHeight")};`);
     } else {
       lines.push(`  line-height: ${tokenToCSSVar(size.lineHeight)};`);
     }

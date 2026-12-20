@@ -23,6 +23,7 @@ import {
   type TimelineStatus,
 } from "../rule/timeline";
 import { activeComponentRulesTable } from "../designSystem/active";
+import { catalogRuleLengthCss } from "./deviceTypography";
 
 /**
  * ADR-323 Phase 2 — Timeline 의 파생 값 · 배치 · DOM inline 값. 두 consumer 가 같은 함수를 읽는다:
@@ -67,9 +68,13 @@ export function catalogTimelineItemDerived(input: {
   const placement = catalogTimelinePlacement(input.list.position);
   const side = catalogTimelineSide(orientation, placement, input.index);
   const size = catalogTimelineSize(input.size);
-  const gap = activeComponentRulesTable().TimelineItem.sizes[size]?.iconGap;
+  const block = activeComponentRulesTable().TimelineItem.sizes[size] as
+    Record<string, unknown> | undefined;
+  const gap = block?.iconGap;
+  const spacing = block?.spacing;
   const pad = catalogTimelineItemPadding({
     ...(typeof gap === "number" ? { iconGap: gap } : {}),
+    ...(typeof spacing === "number" ? { spacing } : {}),
     orientation,
     placement,
     side,
@@ -134,13 +139,45 @@ export function catalogTimelineDomStyle(
 ): Record<string, string | number> {
   const layout = catalogTimelineLayout(derived);
   if (typeof derived?._timelineItemOrientation !== "string") return layout;
-  return {
+  const style = {
     ...layout,
     paddingTop: px(Number(derived._timelinePadTop)),
     paddingRight: px(Number(derived._timelinePadRight)),
     paddingBottom: px(Number(derived._timelinePadBottom)),
     paddingLeft: px(Number(derived._timelinePadLeft)),
   };
+  // (A design system set states the gap and the room to the next item as device lengths — the pads carry
+  //  them; the marker is a fixed graphic.)
+  const size = catalogTimelineSize(derived._timelineItemSize);
+  const horizontal = derived._timelineItemOrientation === "horizontal";
+  const start = derived._timelineItemSide === "start";
+  const block = activeComponentRulesTable().TimelineItem.sizes[size] as
+    Record<string, unknown> | undefined;
+  const gap = catalogRuleLengthCss(block, "iconGap", Number(block?.iconGap));
+  if (typeof gap === "string") {
+    const marker = Number(block?.iconSize);
+    // (a vertical `alternate` list's line runs on the item's edge — half the marker is inside)
+    const inside =
+      !horizontal && derived._timelineItemPlacement === "alternate"
+        ? marker / 2
+        : marker;
+    const side = horizontal
+      ? start
+        ? "paddingBottom"
+        : "paddingTop"
+      : start
+        ? "paddingRight"
+        : "paddingLeft";
+    style[side] = `calc(${inside}px + ${gap})`;
+  }
+  const spacing = catalogRuleLengthCss(
+    block,
+    "spacing",
+    Number(block?.spacing),
+  );
+  if (typeof spacing === "string")
+    style[horizontal ? "paddingRight" : "paddingBottom"] = spacing;
+  return style;
 }
 
 /** An item's geometry input from its derived values. */

@@ -19,6 +19,7 @@ import {
   type StepState,
 } from "../rule/stepList";
 import { activeComponentRulesTable } from "../designSystem/active";
+import { catalogRuleLengthCss } from "./deviceTypography";
 
 /**
  * ADR-321 — StepList 의 상태 규칙 (`stepListState.ts` — breakdown §5.2) 의 결과를 두 consumer 에 싣는
@@ -66,12 +67,16 @@ export function catalogStepDerived(
 ): Record<string, string | number | boolean> {
   const orientation = catalogStepListOrientation(list);
   const stepSize = catalogStepSize(size);
-  const gap = activeComponentRulesTable().Step.sizes[stepSize]?.iconGap;
+  const block = activeComponentRulesTable().Step.sizes[stepSize] as
+    Record<string, unknown> | undefined;
+  const gap = block?.iconGap;
+  const spacing = block?.spacing;
   const pad = catalogStepPadding(
     orientation,
     stepSize,
     catalogStepLineHeight(stepSize),
     typeof gap === "number" ? gap : undefined,
+    typeof spacing === "number" ? spacing : undefined,
   );
   return {
     _stepOrientation: orientation,
@@ -117,13 +122,31 @@ export function catalogStepDomStyle(
   derived: Readonly<Record<string, unknown>> | undefined,
 ): Record<string, string | number> {
   if (typeof derived?._stepOrientation !== "string") return {};
-  return {
+  const style = {
     ...catalogStepListLayout(derived),
     paddingTop: px(Number(derived._stepPadTop)),
     paddingRight: px(Number(derived._stepPadRight)),
     paddingBottom: px(Number(derived._stepPadBottom)),
     paddingLeft: px(Number(derived._stepPadLeft)),
   };
+  // (A design system set states the gap and the end room as device lengths — the pads carry them; the
+  //  visual is a fixed graphic.)
+  const size = catalogStepSize(derived._stepSize);
+  const vertical = derived._stepOrientation === "vertical";
+  const block = activeComponentRulesTable().Step.sizes[size] as
+    Record<string, unknown> | undefined;
+  const gap = catalogRuleLengthCss(block, "iconGap", Number(block?.iconGap));
+  if (typeof gap === "string")
+    style[vertical ? "paddingLeft" : "paddingBottom"] =
+      `calc(${Number(block?.iconSize)}px + ${gap})`;
+  const spacing = catalogRuleLengthCss(
+    block,
+    "spacing",
+    Number(block?.spacing),
+  );
+  if (typeof spacing === "string")
+    style[vertical ? "paddingBottom" : "paddingRight"] = spacing;
+  return style;
 }
 
 /**

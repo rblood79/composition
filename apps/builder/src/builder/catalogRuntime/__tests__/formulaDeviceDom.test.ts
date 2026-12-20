@@ -87,7 +87,7 @@ async function open(type: string) {
     [...workspace.root.canvasInputs.values()].find(
       (record) => typeof record.derivedProps?._otpLength === "number",
     );
-  return { of, set, markup, laidControl };
+  return { of, set, markup, laidControl, root: workspace.root };
 }
 
 const install = () => {
@@ -213,5 +213,58 @@ describe("the X set's DOM lengths follow the device set", () => {
     expect(style()["--catalog-toast-room"]).toBe(
       `calc(2 * ${scaled(7)} + var(--catalog-token-size-height-M))`,
     );
+  });
+
+  it("a Step's · a Timeline item's room: the fixed mark plus the set's gap, and its end room", async () => {
+    install();
+    const steps = await open("StepList");
+    const [step] = stylesOf(steps.markup(), "react-aria-Step");
+    // (M: the 16 mark + py 7 under the label · py 7 to the next step)
+    expect(step).toContain(`padding-bottom:calc(16px + ${scaled(7)})`);
+    expect(step).toContain(`padding-right:${scaled(7)}`);
+    const timeline = await open("Timeline");
+    const [item] = stylesOf(timeline.markup(), "react-aria-TimelineItem");
+    // (M: the 12 mark + py 7 · H / 2 to the next item)
+    expect(item).toContain(`padding-left:calc(12px + ${scaled(7)})`);
+    expect(item).toContain(`padding-bottom:${scaled(16)}`);
+  });
+
+  it("a multi-line box centres its line as the one-line Input does", async () => {
+    install();
+    for (const type of ["TextArea", "TokenField"]) {
+      const app = await open(type);
+      const [box] = stylesOf(app.markup(), "react-aria-FieldBox");
+      expect(box, type).toContain(
+        "padding-top:calc((var(--catalog-token-size-height-M) - var(--text-sm) * var(--text-sm--line-height) - 2 * var(--border-width-thick)) / 2)",
+      );
+    }
+  });
+
+  it("a palette M Card follows its density, and its image starts where the sections do", async () => {
+    install();
+    // (UserCard is `spacious`: (32 + 8) / 2)
+    const app = await open("UserCard");
+    const markup = renderToStaticMarkup(
+      renderCatalogDom(app.root, app.of("Card").id),
+    );
+    const [content] = stylesOf(markup, "react-aria-Content");
+    expect(content).toContain(`padding-left:${scaled(20)}`);
+    expect(markup).toContain(`margin-left:${scaled(20)}`);
+  });
+
+  it("a palette M Card under the default set keeps 16 at every density", async () => {
+    const app = await open("UserCard");
+    const markup = renderToStaticMarkup(
+      renderCatalogDom(app.root, app.of("Card").id),
+    );
+    const [content] = stylesOf(markup, "react-aria-Content");
+    expect(content).toContain("padding-left:16px");
+    expect(markup).toContain("margin-left:16px");
+  });
+
+  it("a multi-line box under the default set keeps its px", async () => {
+    const app = await open("TextArea");
+    const [box] = stylesOf(app.markup(), "react-aria-FieldBox");
+    expect(box).toContain("padding-top:5px");
   });
 });

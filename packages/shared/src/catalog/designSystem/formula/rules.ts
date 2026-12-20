@@ -451,6 +451,8 @@ const CARD = () =>
       };
       sizeSelectors[size]!["> .react-aria-Footer"]!.gap = scaledLengthRef(py);
     }
+    // the palette's M presets follow the ladder too (`density`), not the default's fixed section padding
+    delete rule.presetSpacing;
   });
 const DROP_ZONE = () =>
   derive("DropZone", (rule) => {
@@ -474,6 +476,14 @@ const SHEET_CONTENT = () =>
     block.paddingX = px(height);
     block.paddingY = px(height);
     block.gap = px(height / 2);
+    (
+      rule.structure as {
+        composition: {
+          staticSelectors: Record<string, Record<string, string>>;
+        };
+      }
+    ).composition.staticSelectors["> .react-aria-ButtonGroup"]!["margin-top"] =
+      scaledLengthRef(height / 2);
   });
 
 /**
@@ -509,7 +519,19 @@ const MARKER_GAP = (type: "Step" | "TimelineItem") =>
   derive(type, (rule) => {
     for (const size of FORMULA_SIZES) {
       const block = rule.sizes[size] as Rule | undefined;
-      if (block) block.iconGap = px(ladder[size as FormulaSize].py);
+      if (!block) continue;
+      const { py, height } = ladder[size as FormulaSize];
+      block.iconGap = px(py);
+      // the end room: a Step's text ↔ the next step (siblings), a Timeline item ↔ the next (blocks)
+      block.spacing = px(type === "Step" ? py : height / 2);
+    }
+    if (type === "TimelineItem") {
+      // the title · date · description stack keeps the default's 2 — as a device length
+      const gap = scaledLengthRef(
+        Number.parseFloat((rule.containerStyles as Rule).gap),
+      );
+      (rule.containerStyles as Rule).gap = gap;
+      (rule.structure as { containerStyles: Rule }).containerStyles.gap = gap;
     }
   });
 const OWN_TEXT_BOX = (type: "Code" | "Kbd") =>
@@ -696,6 +718,8 @@ const END_CONTROL = (type: string, endControl = true) =>
       }
       // the root's label ↔ field gap (the default's `centerPadding` — the height's slack / 2 = `py`)
       if ("gap" in block) block.gap = px(step.gap);
+      // the multi-line box's top · bottom = the one-line Input's centring, over the device tokens
+      if (type === "TextArea") block.boxPaddingY = "center";
     }
   });
 
@@ -790,7 +814,8 @@ const TOKEN = () =>
       const border = sizeBorder(block);
       block.height = px(step.icon);
       block.paddingX = px(step.px - border);
-      block.lineHeight = step.lineHeight - 2 * border;
+      // (a length as the height is, so the word stays centred when a touch device grows the chip)
+      block.lineHeight = px(step.lineHeight - 2 * border);
     }
     (
       rule.structure as { containerStyles: Record<string, string> }
@@ -1132,7 +1157,10 @@ export const FORMULA_RULES: Readonly<Record<string, StoredComponentRule>> = {
     // (the label ↔ field gap — the default's `centerPadding` already reads `py` from the set's height)
     for (const size of FORMULA_SIZES) {
       const block = rule.sizes[size] as Rule | undefined;
-      if (block) block.gap = px(ladder[size as FormulaSize].gap);
+      if (!block) continue;
+      block.gap = px(ladder[size as FormulaSize].gap);
+      // (as a TextArea's box)
+      block.boxPaddingY = "center";
     }
   }),
   Badge: derive("Badge", (rule) => writeControl(rule, { gap: true })),

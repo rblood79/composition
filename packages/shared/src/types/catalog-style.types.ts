@@ -271,6 +271,13 @@ export interface ComponentRuleSize {
    */
   boxEnd?: number | string;
   boxGap?: number | string;
+  /**
+   * ADR-345 — a multi-line field box's (TextArea · TokenField) top · bottom padding: `input` (the default — the
+   * Input rule's number) or `center` (the Input's centring formula over the device tokens, DOM only).
+   */
+  boxPaddingY?: "input" | "center";
+  /** A Step's room after its text · a Timeline item's room to the next one. */
+  spacing?: number | { $length: unknown };
   // SizeSpec 실데이터는 TokenRef(`{radius.md}`) / "auto" / 숫자 혼재 → number | string 수용.
   fontSize?: number | string;
   lineHeight?: number | string;
@@ -584,6 +591,8 @@ export interface CatalogFillStyleValues {
 }
 
 export interface ComponentRule {
+  /** Card — a palette M preset's fixed section padding; a set leaves it out to follow `cardSpacing`. */
+  presetSpacing?: number;
   /**
    * ADR-297 Phase 3g — 수동 sheet 가 그리던 요소 (자손 부품 · pseudo · RAC 가 그리는 셀 · 생성 sheet 가 없는 rule 의
    * 루트) 의 상태 스타일. 키 = 루트 기준 선택자 틀 (`&` = 루트 · `%` = 조건이 붙는 자리, 없으면 `&` 바로 뒤):

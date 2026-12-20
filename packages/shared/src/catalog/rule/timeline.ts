@@ -151,6 +151,8 @@ export function catalogTimelineItemPadding(
   input: TimelineItemGeometryInput & {
     /** The text ↔ marker gap of the design-system set in use (the runtime passes it; the rule's own else). */
     iconGap?: number;
+    /** The room to the next item of the set in use (the rule's own else). */
+    spacing?: number;
   },
 ): {
   top: number;
@@ -158,7 +160,8 @@ export function catalogTimelineItemPadding(
   bottom: number;
   left: number;
 } {
-  const { iconSize: marker, spacing } = SIZE_VALUES[input.size];
+  const { iconSize: marker } = SIZE_VALUES[input.size];
+  const spacing = input.spacing ?? SIZE_VALUES[input.size].spacing;
   const gap = input.iconGap ?? SIZE_VALUES[input.size].iconGap;
   if (input.orientation === "horizontal") {
     const room = marker + gap;
@@ -315,11 +318,11 @@ const timelineBox = {
 const ruleSizes = (keep: "list" | "item") =>
   Object.fromEntries(
     TIMELINE_SIZES.map((size) => {
-      const { spacing: _s, secondary: _d, ...block } = SIZE_VALUES[size];
+      const { spacing, secondary: _d, ...block } = SIZE_VALUES[size];
       return [
         size,
         keep === "item"
-          ? block
+          ? { ...block, spacing }
           : {
               height: 0,
               fontSize: block.fontSize,

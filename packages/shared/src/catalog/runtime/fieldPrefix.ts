@@ -1,4 +1,6 @@
 import {
+  borderWidthToCSS,
+  controlPaddingCss,
   cssVarToTokenRef,
   resolveToken,
   s2ControlPaddingY,
@@ -229,13 +231,19 @@ function boxEnd(
 /**
  * The DOM's copy of `catalogFieldBoxStyle`'s sides · gap where a rule states them as lengths (the Input rule's
  * `paddingX`, the field rule's `boxEnd` · `boxGap`): their device formulas, so a touch device grows them as the
- * box's height grows. A number stays the number (not in the result).
+ * box's height grows. A number stays the number (not in the result). A multi-line box whose field rule states
+ * `boxPaddingY: "center"` (a design system set) takes the one-line Input's centring formula as its top · bottom.
  */
 export function catalogFieldBoxDeviceLengths(
   size: unknown,
   fieldType: string,
   style: ReturnType<typeof catalogFieldBoxStyle>,
-): Partial<Record<"paddingLeft" | "paddingRight" | "gap", string>> {
+): Partial<
+  Record<
+    "paddingTop" | "paddingBottom" | "paddingLeft" | "paddingRight" | "gap",
+    string
+  >
+> {
   const block = (type: string) => {
     const rule = (
       activeComponentRulesTable() as Record<string, ComponentRule | undefined>
@@ -245,8 +253,7 @@ export function catalogFieldBoxDeviceLengths(
   };
   const input = block("Input");
   const field = block(fieldType);
-  const out: Partial<Record<"paddingLeft" | "paddingRight" | "gap", string>> =
-    {};
+  const out: ReturnType<typeof catalogFieldBoxDeviceLengths> = {};
   const put = (
     key: "paddingLeft" | "paddingRight" | "gap",
     from: object | undefined,
@@ -266,6 +273,21 @@ export function catalogFieldBoxDeviceLengths(
   put("paddingRight", field, "boxEnd");
   if (!out.paddingRight) put("paddingRight", input, "paddingX");
   put("gap", field, "boxGap");
+  if (
+    input &&
+    style.paddingTop > 0 &&
+    (field as { boxPaddingY?: unknown } | undefined)?.boxPaddingY === "center"
+  ) {
+    const y = controlPaddingCss(
+      input,
+      borderWidthToCSS(
+        (input as { borderWidth?: Parameters<typeof borderWidthToCSS>[0] })
+          .borderWidth,
+      ),
+    );
+    out.paddingTop = y;
+    out.paddingBottom = y;
+  }
   return out;
 }
 

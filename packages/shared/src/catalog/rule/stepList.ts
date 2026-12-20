@@ -27,6 +27,25 @@ export type StepOrientation = "horizontal" | "vertical";
 export type StepState = "current" | "completed" | "incomplete";
 
 /**
+ * design-data 에 토큰이 없는 값 (binding 만 있다 — breakdown §5.3 「비어 있는 값」) 과 고정 값.
+ * - `trackThickness`: `bar-thickness-extra-small` (2 px). 남음 표식의 테두리는 border-width 200 —
+ *   `STEP_VISUAL_BORDER` (`{border.width.thick}`, 테마의 폭 토큰).
+ * - `trackGap` (step 과 선의 간격): 4 — S2 spacing 단의 가장 작은 간격. 선의 양 끝이 표식에서 4 떨어진다.
+ * - `minTrack` (step 의 폭 · 높이): 가로는 목록 폭을 단계 수로 고르게 나누고, 주축 최소 = 표식 +
+ *   `trackGap × 2 + minTrack` (= 표식 + 24) — 선이 16 px 아래로 줄지 않는다. 세로는 내용 높이, 같은 최소.
+ * - `textSeparation`: 단계의 글자가 다음 단계에 닿지 않게 두는 끝 여백 (가로 = 오른쪽, 세로 = 아래) — 크기
+ *   블록의 `spacing` (디자인 시스템 한 벌이 자기 값을 적는다).
+ * - 라벨 글자 맞춤: 세로 방향에서 라벨 첫 줄과 표식의 가운데를 맞춘다 (`|행간 − 표식| ÷ 2` —
+ *   `catalogStepPadding` 의 top · `catalogStepChromeAnchors` 의 표식 top). 가로는 맞춤이 없다.
+ */
+export const STEP_LAYOUT = {
+  trackThickness: 2,
+  trackGap: 4,
+  minTrack: 16,
+  textSeparation: 8,
+} as const;
+
+/**
  * 크기별 값 — `iconSize` = 표식 (design-data `steplist-visual-size-*`), `iconGap` = 글자와 표식 간격
  * (`base-gap-*`), 글자 = `font-size-75 · 100 · 200 · 300`. 행간은 저장소 사다리 (S2 `--line-height` 식 —
  * design-data 의 1.3 배수와 0.4 ~ 1.4 px 차이).
@@ -38,6 +57,8 @@ const sizeBlock = (font: string, iconSize: number, iconGap: number) => ({
   borderRadius: "{radius.none}",
   iconSize,
   iconGap,
+  // (the room after a step's text — a design system set states its own)
+  spacing: STEP_LAYOUT.textSeparation,
 });
 const SIZE_BLOCKS = {
   S: sizeBlock("text-xs", 8, 4),
@@ -53,24 +74,6 @@ const DESCRIPTION_FONT: Readonly<Record<StepSize, number>> = {
   L: 14,
   XL: 16,
 };
-
-/**
- * design-data 에 토큰이 없는 값 (binding 만 있다 — breakdown §5.3 「비어 있는 값」) 과 고정 값.
- * - `trackThickness`: `bar-thickness-extra-small` (2 px). 남음 표식의 테두리는 border-width 200 —
- *   `STEP_VISUAL_BORDER` (`{border.width.thick}`, 테마의 폭 토큰).
- * - `trackGap` (step 과 선의 간격): 4 — S2 spacing 단의 가장 작은 간격. 선의 양 끝이 표식에서 4 떨어진다.
- * - `minTrack` (step 의 폭 · 높이): 가로는 목록 폭을 단계 수로 고르게 나누고, 주축 최소 = 표식 +
- *   `trackGap × 2 + minTrack` (= 표식 + 24) — 선이 16 px 아래로 줄지 않는다. 세로는 내용 높이, 같은 최소.
- * - `textSeparation`: 단계의 글자가 다음 단계에 닿지 않게 두는 끝 여백 (가로 = 오른쪽, 세로 = 아래).
- * - 라벨 글자 맞춤: 세로 방향에서 라벨 첫 줄과 표식의 가운데를 맞춘다 (`|행간 − 표식| ÷ 2` —
- *   `catalogStepPadding` 의 top · `catalogStepChromeAnchors` 의 표식 top). 가로는 맞춤이 없다.
- */
-export const STEP_LAYOUT = {
-  trackThickness: 2,
-  trackGap: 4,
-  minTrack: 16,
-  textSeparation: 8,
-} as const;
 
 /** 남음 표식의 테두리 폭 (design-data `Visual border` — border-width 200). */
 export const STEP_VISUAL_BORDER = "{border.width.thick}" as const;
@@ -145,18 +148,20 @@ export function catalogStepPadding(
   lineHeight: number,
   // (the label ↔ visual gap of the design-system set in use — the runtime passes it; the rule's own else)
   iconGap: number = SIZE_BLOCKS[size].iconGap,
+  // (the room after the step's text — the set's, as `iconGap`)
+  spacing: number = SIZE_BLOCKS[size].spacing,
 ): { top: number; right: number; bottom: number; left: number } {
   const { iconSize } = SIZE_BLOCKS[size];
   return orientation === "vertical"
     ? {
         top: verticalOffsets(size, lineHeight).textTop,
         right: 0,
-        bottom: STEP_LAYOUT.textSeparation,
+        bottom: spacing,
         left: iconSize + iconGap,
       }
     : {
         top: 0,
-        right: STEP_LAYOUT.textSeparation,
+        right: spacing,
         bottom: iconSize + iconGap,
         left: 0,
       };

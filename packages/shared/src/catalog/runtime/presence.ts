@@ -5,7 +5,7 @@ import {
 } from "../document/derivedVariantProps";
 import { today } from "@internationalized/date";
 import { carouselControlOfTemplate } from "../document/carouselOrigins";
-import { CARD_M_IMAGE_MARGINS, CARD_M_PRESET_PADDING } from "../rule/card";
+import { CARD_M_IMAGE_MARGINS } from "../rule/card";
 import {
   scheduleGanttOf,
   scheduleHeaderOwnerOf,
@@ -758,6 +758,18 @@ function catalogCardSpacing(
   return typeof px === "number" ? { px, ...(ref ? { ref } : {}) } : undefined;
 }
 
+/**
+ * The section padding of a palette M preset (component-card · usercard · productcard): the Card rule's
+ * fixed `presetSpacing` (the default set — every density), else the card's own spacing (a design system
+ * set that leaves it out).
+ */
+function catalogCardPresetSpacing(
+  card: CatalogConsumerNode,
+): { px: number; ref?: string } | undefined {
+  const fixed = activeComponentRulesTable().Card.presetSpacing;
+  return typeof fixed === "number" ? { px: fixed } : catalogCardSpacing(card);
+}
+
 /** A Card's sections in its flow — not its absolute selection indicator · checkbox plate. */
 function catalogCardFlowChildren(
   card: CatalogConsumerNode,
@@ -820,7 +832,7 @@ export function catalogCardSection(
           )
       : undefined;
   const spacing = mediumPreset
-    ? { px: CARD_M_PRESET_PADDING }
+    ? catalogCardPresetSpacing(card)
     : catalogCardSpacing(card);
   if (spacing === undefined) return undefined;
   const padding = spacing.px;
@@ -877,7 +889,12 @@ function catalogCardOverlaySpacing(
     const margins = thumbnail
       ? CARD_M_IMAGE_MARGINS.Thumbnail
       : CARD_M_IMAGE_MARGINS.Avatar;
-    return { _cardImageTop: margins.top, _cardImageLeft: margins.left };
+    const start = catalogCardPresetSpacing(card);
+    return {
+      _cardImageTop: margins.top,
+      _cardImageLeft: start?.px ?? 0,
+      ...(start?.ref ? { _cardImageLeftRef: start.ref } : {}),
+    };
   }
   if (
     !content &&

@@ -3965,6 +3965,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   ToggleButton variant fill 구조 동형. layout(flex/gap/padding)은 factory props.style SSOT
   //   (ADR-907 Layer B) — sizes 의 paddingX/gap 은 DOM base fallback + Skia shell 메트릭.
   Card: {
+    // (the palette M presets' fixed section padding at every density — `catalogCardPresetSpacing`)
+    presetSpacing: 16,
     // S2 quiet Card: 「Only the preview in quiet cards scales」 (`Card.tsx:510-514` · `:614`).
     partStateStyles: {
       "&% .react-aria-CardPreview": {
@@ -6572,11 +6574,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         overflow: "auto",
         outline: "none",
       },
-      // (the Sheet has no S2 counterpart — its footer ButtonGroup stands at the end as a Dialog's does)
+      // (the Sheet has no S2 counterpart — its footer ButtonGroup stands at the end as a Dialog's does,
+      //  as far under the content as the template's 16 put it)
       composition: {
         delegation: [],
         staticSelectors: {
-          "> .react-aria-ButtonGroup": { "margin-left": "auto" },
+          "> .react-aria-ButtonGroup": {
+            "margin-left": "auto",
+            "margin-top": "var(--spacing-lg)",
+          },
         },
       },
     },
@@ -15835,24 +15841,28 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-xs}",
         borderRadius: controlRadiusToken("S"),
         gap: centerPadding("S"),
+        boxPaddingY: "input",
       },
       M: {
         paddingX: 12,
         fontSize: "{typography.text-sm}",
         borderRadius: controlRadiusToken("M"),
         gap: centerPadding("M"),
+        boxPaddingY: "input",
       },
       L: {
         paddingX: 16,
         fontSize: "{typography.text-base}",
         borderRadius: controlRadiusToken("L"),
         gap: centerPadding("L"),
+        boxPaddingY: "input",
       },
       XL: {
         paddingX: 24,
         fontSize: "{typography.text-lg}",
         borderRadius: controlRadiusToken("XL"),
         gap: centerPadding("XL"),
+        boxPaddingY: "input",
       },
     },
     // ADR-913 후속 fix (2026-06-19): label-position:side 를 grid → flex-row 로 통일 (DateField/
@@ -15954,6 +15964,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         lineHeight: "{typography.text-xs--line-height}",
         borderRadius: 0,
         gap: centerPadding("S"),
+        boxPaddingY: "input",
       },
       M: {
         height: 0,
@@ -15961,6 +15972,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         lineHeight: "{typography.text-sm--line-height}",
         borderRadius: 0,
         gap: centerPadding("M"),
+        boxPaddingY: "input",
       },
       L: {
         height: 0,
@@ -15968,6 +15980,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         lineHeight: "{typography.text-base--line-height}",
         borderRadius: 0,
         gap: centerPadding("L"),
+        boxPaddingY: "input",
       },
       XL: {
         height: 0,
@@ -15975,6 +15988,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         lineHeight: "{typography.text-lg--line-height}",
         borderRadius: 0,
         gap: centerPadding("XL"),
+        boxPaddingY: "input",
       },
     },
     structure: {

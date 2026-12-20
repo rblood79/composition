@@ -2992,9 +2992,9 @@ function nodeTreeControlGroup(
                 alignItems: style.alignItems,
                 width: style.width,
                 ...(style.height !== undefined ? { height: style.height } : {}),
-                paddingTop: style.paddingTop,
+                paddingTop: device.paddingTop ?? style.paddingTop,
                 paddingRight: device.paddingRight ?? style.paddingRight,
-                paddingBottom: style.paddingBottom,
+                paddingBottom: device.paddingBottom ?? style.paddingBottom,
                 paddingLeft: device.paddingLeft ?? style.paddingLeft,
                 // (S2 NumberField: the stepper gap is the Group's own — authored rowGap · columnGap win.)
                 ...(style.gap !== undefined
@@ -7838,6 +7838,16 @@ function catalogCardSectionStyle(
     const side = ruleLengthCss(derived._cardOverlapRef);
     if (side)
       out.marginTop = `calc(${side} / ${derived._cardMarginTop < 0 ? -2 : 2})`;
+  }
+  // (The image starts where the sections do — a set states that spacing as a length.)
+  if (
+    typeof derived?._cardImageLeftRef === "string" &&
+    node.layout.marginLeft === undefined &&
+    node.layout.insetLeft === undefined &&
+    node.layout.insetRight === undefined
+  ) {
+    const start = ruleLengthCss(derived._cardImageLeftRef);
+    if (start) out.marginLeft = start;
   }
   // (A quiet Card's preview: the card's corner — the CardPreview rule's derived `card-radius`
   //  block, the rest value the Canvas paints, `catalogDerivedRestVisual`.)
