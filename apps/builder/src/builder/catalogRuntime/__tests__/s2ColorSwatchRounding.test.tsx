@@ -8,6 +8,7 @@
  */
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
+import { CHART_CATEGORICAL_HEX } from "@composition/rendering";
 import {
   insertNodes,
   setFields,
@@ -110,7 +111,7 @@ describe("S2 ColorSwatch rounding · picker size", () => {
         "lib:definition:origin-component-colorswatchpicker",
         { size },
       );
-      expect(swatches).toHaveLength(12);
+      expect(swatches).toHaveLength(CHART_CATEGORICAL_HEX.length);
       for (const swatch of swatches) {
         expect(swatch.props.size).toBe(size);
         expect(corner(swatch)).toBe(0);

@@ -185,7 +185,7 @@ describe("ADR-337 Pages navigation", () => {
       dump(ws.root.recordsOfSource(`project:node:${key}`)[0]!)
         .filter(
           (line) =>
-            !/icon|button|SideNavItemContent|SideNavItemLink/.test(line),
+            !/icon|[Bb]utton |SideNavItemContent|SideNavItemLink/.test(line),
         )
         .map((line) => line.replace(/ key=\S*/, "").trimEnd());
     expect(tree("crumbs")).toEqual([

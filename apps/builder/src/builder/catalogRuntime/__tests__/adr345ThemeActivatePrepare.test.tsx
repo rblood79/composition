@@ -29,8 +29,10 @@ describe("a theme naming a set this session has not prepared", () => {
     expect(asked).toEqual([]); // (theme A names the default set)
     workspace.execute(two.setActiveTheme({ id: "project:theme:b" as never }));
     expect(asked).toEqual(["shadcn"]);
-    await vi.waitFor(() =>
-      expect(two.designSystemAvailability("shadcn")).toBe("prepared"),
+    // (The set is loaded by a dynamic import — past the 1 s default under a full run's load.)
+    await vi.waitFor(
+      () => expect(two.designSystemAvailability("shadcn")).toBe("prepared"),
+      { timeout: 20_000 },
     );
     // the theme is drawn again with its set (no `designSystemMissing` left)
     await vi.waitFor(() =>

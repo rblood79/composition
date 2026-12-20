@@ -8,6 +8,7 @@
  */
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
+import { CHART_CATEGORICAL_HEX } from "@composition/rendering";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   detachInstances,
@@ -123,8 +124,9 @@ describe("S2 ColorSwatch paint (Canvas = the swatch's color)", () => {
   it("a ColorSwatchPicker's swatches: each its item's color (RAC ColorSwatchContext)", async () => {
     const { paint } = await open("ColorSwatchPicker");
     const { canvas, dom } = paint();
-    expect(canvas).toHaveLength(12);
-    expect(new Set(canvas).size).toBe(12);
+    // (One swatch per shared Accent preset the Chart series use.)
+    expect(canvas).toHaveLength(CHART_CATEGORICAL_HEX.length);
+    expect(new Set(canvas).size).toBe(CHART_CATEGORICAL_HEX.length);
     expect(canvas).not.toContain("#ffffff");
     // The Canvas colors are the DOM's (RAC writes `rgba(r, g, b, a)` inline).
     const toHex = (css: string) => {

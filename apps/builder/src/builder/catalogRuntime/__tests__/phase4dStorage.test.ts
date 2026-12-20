@@ -332,7 +332,7 @@ describe("ADR-248 Phase 4d storage connection", () => {
       .filter((file) => {
         const source = readFileSync(join(dir, file), "utf8");
         return (
-          /lib\/db\/|incrementalDocuments|documentPersist|["'](documents|document_heads|document_parts|documents_backup|projects)["']/.test(
+          /lib\/db\/(?!requestResult)|incrementalDocuments|documentPersist|["'](documents|document_heads|document_parts|documents_backup|projects)["']/.test(
             source,
           ) || /indexedDB\.open\(\s*["']composition["']/.test(source)
         );

@@ -241,7 +241,6 @@ const SYNTHETIC_ONLY_ROWS: Readonly<Record<string, number>> = {
   // selectors · derived values, a static `auto` from the backdrop, a zero-width border is not drawn.
   Button: 24,
   LinkButton: 60,
-  GridList: 12,
   Group: 3,
   Image: 6,
   Input: 1,
@@ -258,7 +257,6 @@ const SYNTHETIC_ONLY_ROWS: Readonly<Record<string, number>> = {
   TagGroup: 36,
   TextArea: 9,
   Toast: 12,
-  Tree: 12,
 };
 
 it("DOM computed paint == Canvas paint over the whole table (reach inputs)", async () => {

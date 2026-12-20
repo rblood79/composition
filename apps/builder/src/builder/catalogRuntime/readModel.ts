@@ -162,6 +162,9 @@ export class CatalogReadModel {
   /** Reads computed (first read or recompute), by kind — the cost contract's counter. */
   readonly stats = { rows: 0, props: 0, components: 0, own: 0 };
 
+  /** Set by `viewEntriesRelaid`, taken by the next step. */
+  private viewRelaid = false;
+
   constructor(private readonly runtime: CatalogRuntime) {
     this.unsubscribe = runtime.subscribeSteps((step) => this.onStep(step));
   }
@@ -573,6 +576,11 @@ export class CatalogReadModel {
         )
           stale.add(key);
     }
+    // The step laid the derived view entries out again (`viewEntriesRelaid`).
+    if (this.viewRelaid) {
+      this.viewRelaid = false;
+      this.staleRelaidReads(stale);
+    }
     // A derived view entry (the Components page) follows any change it may derive from.
     if (changed.size)
       for (const id of this.runtime.graph.viewEntryIds())
@@ -617,12 +625,25 @@ export class CatalogReadModel {
    */
   viewEntriesChanged(): void {
     const stale = new Set<string>();
+    this.staleRelaidReads(stale);
+    this.recompute(stale, process.env.NODE_ENV === "development");
+  }
+
+  /**
+   * The same relayout inside a step (a Library lock or unlock builds its new root in the
+   * transaction): the reads follow with that step, before any subscriber asks for the children of a
+   * row the relayout removed. `false` takes the mark back (the step rolled back).
+   */
+  viewEntriesRelaid(relaid = true): void {
+    this.viewRelaid = relaid;
+  }
+
+  private staleRelaidReads(stale: Set<string>): void {
     this.staleViewReads(stale);
     // Variant nodes keep their ids on unlock, but their template children change
     // from library paths to copy paths. Refresh the cached first level too.
     for (const [id, keys] of this.byParent)
       if (isPageInstance(id)) for (const key of keys) stale.add(key);
-    this.recompute(stale, process.env.NODE_ENV === "development");
   }
 
   private recompute(stale: ReadonlySet<string>, counting: boolean): void {

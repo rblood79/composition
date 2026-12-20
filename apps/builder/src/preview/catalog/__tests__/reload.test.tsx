@@ -297,7 +297,8 @@ it("공용 업무 동작은 허용된 제출만 보내고 완료 후 목록을 �
                 id: "save",
                 name: "저장",
                 endpointId: "create",
-                allowed: { field: "name", values: ["Lee"] },
+                // (A business action names its fields by id.)
+                allowed: { field: "f-name", values: ["Lee"] },
                 refresh: ["users"],
               },
             ],

@@ -110,7 +110,7 @@ describe("ADR-345 Phase 3 — Style select", () => {
 });
 
 describe("Themes Shuffle — shuffleActiveTheme", () => {
-  /** [Style, Accent, Tone, Radius] 순서로 고르는 random — 0.5 · 0.99 · 0 · 0.99 = shadcn · pink · slate · xl */
+  /** [Style, Accent, Tone, Radius] 순서로 고르는 random — 0.99 · 0.99 · 0 · 0.99 = 마지막 Style (X) · pink · slate · xl */
   const picks = () => {
     const values = [0.99, 0.99, 0, 0.99];
     let index = 0;
@@ -129,7 +129,7 @@ describe("Themes Shuffle — shuffleActiveTheme", () => {
       const before = { ...preset(workspace) };
       expect(await host.shuffleActiveTheme(picks())).toBe(true);
       const after = preset(workspace);
-      expect(after.designSystem).toBe("shadcn");
+      expect(after.designSystem).toBe("formula");
       expect(after.tint).not.toBe(before.tint);
       expect(after.radius).toBe("xl");
       expect(workspace.undo()).toBeTruthy();

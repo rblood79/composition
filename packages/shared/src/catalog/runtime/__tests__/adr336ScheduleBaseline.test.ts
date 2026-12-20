@@ -278,6 +278,11 @@ describe("ADR-336 G0 baseline", () => {
     // (ADR-345 — a dialog row's padding is its owner rule's `originSpacing`, not the template's.)
     for (const id of [`${task}__choice`, `${nav}__create__modal__choice`])
       if (expected[id]) expected[id].visual = {};
+    // (`e0254b4ad8`: the Gantt header is one row — its toolbar authors `nowrap`.)
+    expected["lib:template:gantt-nav"].layout = {
+      ...expected["lib:template:gantt-nav"].layout,
+      flexWrap: "nowrap",
+    };
     expect(current.templates).toEqual(expected);
   });
 });

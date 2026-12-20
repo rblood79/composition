@@ -19,6 +19,8 @@ const STORED: readonly string[] = [
   // reads it through the function (ADR-347).
   "apps/builder/src/builder/panels/datatable/grid/ColumnEditorPopover.tsx",
   "apps/builder/src/builder/panels/datatable/grid/DataGrid.components.tsx",
+  // Refuses to share a definition over a stored reference (a shape check of the stored value).
+  "packages/shared/src/collections/sharedDefinitions.ts",
   // The stored value carried on as it is.
   "apps/builder/src/builder/catalogRuntime/codeView.ts",
   "apps/builder/src/builder/panels/datatable/utils/fieldsToJsonSchema.ts",

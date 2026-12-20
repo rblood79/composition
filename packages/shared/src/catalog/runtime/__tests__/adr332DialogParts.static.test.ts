@@ -33,7 +33,7 @@ describe("ADR-332 문서 부품과 실행 제어", () => {
       }
     }
   });
-  it("RAC overlay의 직접 구현은 노드 renderer와 Cascader 하위 단계에 둔다", () => {
+  it("RAC overlay의 직접 구현은 노드 renderer · Cascader 하위 단계 · 셀 계산 근거에 둔다", () => {
     for (const file of files) {
       const code = read(file);
       if (
@@ -46,6 +46,9 @@ describe("ADR-332 문서 부품과 실행 제어", () => {
             "delegatedDom.components.tsx",
             "cascaderMenu.components.tsx",
             "cascader.components.tsx",
+            // (2026-12-16 data ontology: a derived cell's 「계산 근거」 popover — its content is the
+            //  runtime value's provenance, not a document part a user could author.)
+            "cellProvenance.components.tsx",
           ],
           file,
         ).toContain(file);

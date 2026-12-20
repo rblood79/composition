@@ -2,16 +2,16 @@
 
 exports[`ADR-296 — every document field has a place in the code (G0) > the inventory's size (recorded — a change is a table change) 1`] = `
 {
-  "notInCode": 65,
+  "notInCode": 66,
   "phases": [
     44,
     7,
     19,
-    54,
+    57,
     25,
     30,
     14,
   ],
-  "total": 258,
+  "total": 262,
 }
 `;

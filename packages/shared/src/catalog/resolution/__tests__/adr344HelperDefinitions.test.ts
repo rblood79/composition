@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { documentOf, node } from "../../commands/__tests__/fixture";
 import { CatalogGraph } from "../../document/graph";
 import { buildCatalogLibrary } from "../../document/library";
@@ -92,6 +92,9 @@ const find = (
     : root.children.map((child) => find(child, name)).find(Boolean);
 
 describe("이미 해석한 definition을 owner/template helper가 공유한다", () => {
+  // (The fixture sets no site language — the toolbar's name would follow the machine's.)
+  beforeAll(() => vi.stubGlobal("navigator", { language: "en-US" }));
+  afterAll(() => vi.unstubAllGlobals());
   it.each([false, true])(
     "template=%s — 같은 Icon/Toolbar definition의 재조회와 context 의미",
     (template) => {

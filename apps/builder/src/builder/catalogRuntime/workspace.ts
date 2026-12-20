@@ -408,6 +408,7 @@ export class CatalogWorkspace {
     let engineChanged = false;
     step.onRollback(() => {
       this.libraryForksKey = previousForks;
+      this.readModel.viewEntriesRelaid(false);
       this.currentRoot = previousRoot;
       this.themeState = previousTheme;
       this.themeKey = previousTheme?.key;
@@ -428,6 +429,7 @@ export class CatalogWorkspace {
       this.options.engine.clear();
       this.currentRoot = this.createRoot(previousRoot.breakpoint);
       this.libraryForksKey = forks;
+      this.readModel.viewEntriesRelaid();
     } else {
       this.currentRoot = this.createThemedRoot(previousRoot);
     }
@@ -439,13 +441,6 @@ export class CatalogWorkspace {
     this.outsideChanges += 1;
     return () => {
       const errors: unknown[] = [];
-      if (forksChanged) {
-        try {
-          this.readModel.viewEntriesChanged();
-        } catch (error) {
-          errors.push(error);
-        }
-      }
       for (const listener of [...this.rootListeners])
         try {
           listener();

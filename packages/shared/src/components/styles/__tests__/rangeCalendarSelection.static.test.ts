@@ -14,20 +14,15 @@ const sheet = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "../RangeCalendar.css"),
   "utf8",
 );
-const range = sheet;
-const block = (selector: string) => {
-  const at = range.indexOf(selector);
-  expect(at, selector).toBeGreaterThanOrEqual(0);
-  return range.slice(at, range.indexOf("}", at));
-};
-
 describe("RangeCalendar selection = S2's", () => {
   it("the start and end dates are filled circles — not half-pill caps on the cell", () => {
-    expect(range).not.toMatch(/\[data-selection-(start|end)\]::before/);
-    expect(range).not.toMatch(/&\[data-selected\]::before/);
-    expect(
-      block("&[data-selection-start],\n      &[data-selection-end] {"),
-    ).toMatch(/background: var\(--accent\);\s*color: var\(--fg-on-accent\);/);
+    expect(sheet).not.toMatch(/\[data-selection-(start|end)\]::before/);
+    expect(sheet).not.toMatch(/&\[data-selected\]::before/);
+    // (ADR-344: the circles are the rule tree's — the generated sheet, not the manual one.)
+    for (const edge of ["data-selection-start", "data-selection-end"])
+      expect(genBlock(`.react-aria-CalendarCell:where([${edge}])`)).toMatch(
+        /background: var\(--accent-fill\);\s*color: var\(--fg-on-accent-fill\);/,
+      );
   });
 
   // ADR-305 Phase 5 — 사용자 RangeCalendar 의 띠는 rule 트리 (`partStateStyles`) 의 생성 시트가 그린다. 수동 시트의

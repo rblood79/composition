@@ -64,6 +64,13 @@ const KEPT: ReadonlyMap<string, [number, string]> = new Map([
     ],
   ],
   [
+    "packages/shared/src/catalog/runtime/navigationMenuLayout.ts",
+    [
+      1,
+      "a NavigationMenu is a nav, not a DisclosureGroup: with no `defaultValue` on it, an item Disclosure's own start state opens",
+    ],
+  ],
+  [
     "packages/shared/src/catalog/commands/materialize.ts",
     [1, "a Components page sample's display state (comment)"],
   ],
