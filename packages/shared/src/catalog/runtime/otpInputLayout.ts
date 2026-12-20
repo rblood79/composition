@@ -1,7 +1,4 @@
-import {
-  OTP_CODE_LENGTH,
-  OTP_DEFAULT_CONTROL_WIDTH,
-} from "../document/otpInput";
+import { OTP_DEFAULT_CONTROL_WIDTH } from "../document/otpInput";
 import { catalogOtpCell, catalogOtpCellHeightRef } from "./otpCell";
 import { catalogDeviceScaledCss } from "./deviceTypography";
 import { ruleLengthCss } from "@composition/rendering";
@@ -23,12 +20,15 @@ export function catalogOtpInputLayout(
     !node.fillSizing?.height
       ? `${cell.height}px`
       : undefined;
+  // (the template's width is six cells of the default set — a control still at it takes its own cells' row:
+  //  another code length, or a design system set with another cell height · gap)
+  const row = length * cell.height + (length - 1) * cell.gap;
   const width =
-    length !== OTP_CODE_LENGTH &&
+    row !== OTP_DEFAULT_CONTROL_WIDTH &&
     node.visual.width === OTP_DEFAULT_CONTROL_WIDTH &&
     node.sizing.width == null &&
     !node.fillSizing?.width
-      ? `${length * cell.height + (length - 1) * cell.gap}px`
+      ? `${row}px`
       : undefined;
   if (width === undefined && height === undefined) return undefined;
   return { ...(width ? { width } : {}), ...(height ? { height } : {}) };

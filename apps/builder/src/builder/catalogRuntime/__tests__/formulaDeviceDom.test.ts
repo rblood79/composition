@@ -21,6 +21,7 @@ import { resolveThemeSnapshot } from "../../../../../../packages/shared/src/cata
 import { installThemeMaps } from "../../../../../../packages/shared/src/catalog/runtime/themeMaps";
 import { DEFAULT_BASE_TYPOGRAPHY } from "../../fonts/customFonts";
 import { CATALOG_TOAST_SKIN } from "../../../../../../packages/shared/src/components/ToastRegion.lazy";
+import { catalogOtpInputLayout } from "../../../../../../packages/shared/src/catalog/runtime/otpInputLayout";
 import { catalogPaletteInsertCommand } from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
@@ -81,7 +82,12 @@ async function open(type: string) {
     );
   const markup = () =>
     renderToStaticMarkup(renderCatalogDom(workspace.root, of(type).id));
-  return { of, set, markup };
+  /** The Canvas record of the OtpInput's control (the node that draws the cells). */
+  const laidControl = () =>
+    [...workspace.root.canvasInputs.values()].find(
+      (record) => typeof record.derivedProps?._otpLength === "number",
+    );
+  return { of, set, markup, laidControl };
 }
 
 const install = () => {
@@ -157,7 +163,28 @@ describe("the X set's DOM lengths follow the device set", () => {
     const app = await open("OtpInput");
     const control = /<div[^>]*data-otp-control=""[^>]*>/.exec(app.markup())![0];
     expect(control).toContain(`height:${scaled(36)}`);
-    expect(control).toContain(`width:${scaled(212)}`);
+    // six square cells of the set's H, py apart: 6 × 36 + 5 × 8 (the template's 212 is the default set's)
+    expect(control).toContain(`width:${scaled(256)}`);
+    // (the Canvas lays the same width out)
+    expect(app.laidControl()?.fillLayout?.width).toBe("256px");
+  });
+
+  it("an OtpInput control's authored width stays", () => {
+    install();
+    const node = (sizing: object) =>
+      ({
+        derivedProps: { _otpLength: 6 },
+        visual: { width: 212 },
+        sizing,
+      }) as unknown as Parameters<typeof catalogOtpInputLayout>[0];
+    expect(catalogOtpInputLayout(node({}))?.width).toBe("256px");
+    expect(catalogOtpInputLayout(node({ width: 300 }))?.width).toBeUndefined();
+  });
+
+  it("an OtpInput under the default set keeps the template's width (6 × 32 + 5 × 4)", async () => {
+    const app = await open("OtpInput");
+    const control = /<div[^>]*data-otp-control=""[^>]*>/.exec(app.markup())![0];
+    expect(control).toContain("width:212px");
   });
 
   it("an outline button keeps the formula less its border", async () => {
