@@ -13,6 +13,7 @@ import { I18nProvider } from "react-aria-components";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
+import { lineBoxOf } from "./lineBox";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
 import {
   catalogDomRendersNode,
@@ -183,196 +184,22 @@ const CASES: Array<{
         }),
       ),
   },
-  // ADR-256 Phase 5h-2: a TreeItem's selection checkbox — the author's Checkbox[selection] first in
+  // ADR-256 Phase 5h-2: a TreeItem's selection checkbox — the origin's own Checkbox[selection] in
   // each row content (a checkbox-style multiple-selection Tree, the reference's).
   {
     key: "Tree-selection",
     type: "Tree",
     props: { selectionMode: "multiple", selectionStyle: "checkbox" },
-    edit: (subject) =>
-      ["1", "2"].map((index) =>
-        insertNodes({
-          parent: {
-            kind: "descendant",
-            ownerId: subject,
-            address: {
-              instances: [
-                subject,
-                `lib:template:component-tree__item-${index}`,
-              ],
-              templatePath: [
-                "lib:template:component-tree-item-default",
-                "lib:template:component-tree-item-default__content",
-              ],
-            } as unknown as InstanceAddress,
-          },
-          index: 0,
-          entries: [
-            {
-              kind: "node",
-              id: `project:node:axis-tree-box-${index}` as NodeEntry["id"],
-              definitionId: "lib:definition:origin-component-checkbox",
-              children: [],
-              props: {
-                slot: { kind: "set", value: "selection" },
-                children: { kind: "set", value: "" },
-              },
-              visual: {},
-              sizing: {},
-              descendantOverrides: [],
-            } as NodeEntry,
-          ],
-          rootIds: [`project:node:axis-tree-box-${index}` as NodeEntry["id"]],
-          newId: ((kind: string) =>
-            `project:${kind}:axis-${(axisIds += 1)}`) as never,
-        }),
-      ),
   },
   // ADR-256 Phase 5i: a Table drawn from its node tree (the reference's TableHeader > Column ·
-  // TableBody > Row > Cell) — two columns, two rows.
-  {
-    key: "Table-nodes",
-    type: "Table",
-    props: {},
-    edit: (subject) => {
-      const at = (part: string) => ({
-        kind: "descendant" as const,
-        ownerId: subject,
-        address: {
-          instances: [subject],
-          templatePath: ["lib:template:component-table", part],
-        } as unknown as InstanceAddress,
-      });
-      const node = (
-        id: string,
-        type: string,
-        children: string[] = [],
-        text?: string,
-      ) =>
-        ({
-          kind: "node",
-          id: `project:node:axis-table-${id}` as NodeEntry["id"],
-          definitionId: `lib:definition:type-${type}`,
-          children: children.map((child) => `project:node:axis-table-${child}`),
-          props:
-            text === undefined
-              ? {}
-              : { children: { kind: "set", value: text } },
-          visual: {},
-          sizing: {},
-          descendantOverrides: [],
-        }) as NodeEntry;
-      const newId = ((kind: string) =>
-        `project:${kind}:axis-${(axisIds += 1)}`) as never;
-      return [
-        insertNodes({
-          parent: at("lib:template:component-table__1"),
-          index: 0,
-          entries: [
-            node("c1", "Column", [], "Name"),
-            node("c2", "Column", [], "Type"),
-          ],
-          rootIds: [
-            "project:node:axis-table-c1",
-            "project:node:axis-table-c2",
-          ] as NodeEntry["id"][],
-          newId,
-        }),
-        insertNodes({
-          parent: at("lib:template:component-table__2"),
-          index: 0,
-          entries: [
-            node("r1", "Row", ["r1a", "r1b"]),
-            node("r1a", "Cell", [], "Games"),
-            node("r1b", "Cell", [], "Folder"),
-            node("r2", "Row", ["r2a", "r2b"]),
-            node("r2a", "Cell", [], "Documents"),
-            node("r2b", "Cell", [], "File"),
-          ],
-          rootIds: [
-            "project:node:axis-table-r1",
-            "project:node:axis-table-r2",
-          ] as NodeEntry["id"][],
-          newId,
-        }),
-      ];
-    },
-  },
-  // ADR-256 Phase 5i-2: the Table's selection column — a Column with the select-all
-  // Checkbox[selection] and a Cell per row with the row's.
+  // TableBody > Row > Cell) — the origin's columns and row.
+  { key: "Table-nodes", type: "Table", props: {} },
+  // ADR-256 Phase 5i-2: the Table's selection column — the origin's Column with the select-all
+  // Checkbox[selection] and the row's Cell with its own.
   {
     key: "Table-selection",
     type: "Table",
     props: { selectionMode: "multiple" },
-    edit: (subject) => {
-      const at = (part: string) => ({
-        kind: "descendant" as const,
-        ownerId: subject,
-        address: {
-          instances: [subject],
-          templatePath: ["lib:template:component-table", part],
-        } as unknown as InstanceAddress,
-      });
-      const id = (name: string) =>
-        `project:node:axis-tsel-${name}` as NodeEntry["id"];
-      const node = (
-        name: string,
-        type: string,
-        children: string[] = [],
-        props: Record<string, unknown> = {},
-        definitionId = `lib:definition:type-${type}`,
-      ) =>
-        ({
-          kind: "node",
-          id: id(name),
-          definitionId,
-          children: children.map(id),
-          props: Object.fromEntries(
-            Object.entries(props).map(([key, value]) => [
-              key,
-              { kind: "set", value },
-            ]),
-          ),
-          visual: {},
-          sizing: {},
-          descendantOverrides: [],
-        }) as NodeEntry;
-      const box = (name: string) =>
-        node(
-          name,
-          "Checkbox",
-          [],
-          { slot: "selection", children: "" },
-          "lib:definition:origin-component-checkbox",
-        );
-      const newId = ((kind: string) =>
-        `project:${kind}:axis-${(axisIds += 1)}`) as never;
-      return [
-        insertNodes({
-          parent: at("lib:template:component-table__1"),
-          index: 0,
-          entries: [
-            node("cs", "Column", ["csb"], { children: "" }),
-            box("csb"),
-            node("c1", "Column", [], { children: "Name" }),
-          ],
-          rootIds: [id("cs"), id("c1")],
-          newId,
-        }),
-        insertNodes({
-          parent: at("lib:template:component-table__2"),
-          index: 0,
-          entries: [
-            node("r1", "Row", ["r1s", "r1a"]),
-            node("r1s", "Cell", ["r1sb"], { children: "" }),
-            box("r1sb"),
-            node("r1a", "Cell", [], { children: "Games" }),
-          ],
-          rootIds: [id("r1")],
-          newId,
-        }),
-      ];
-    },
   },
 ];
 let axisIds = 0;
@@ -567,7 +394,7 @@ async function compare(
   };
   const boxOf = (id: string, element: Element) => {
     const parts = unionOf.get(id);
-    if (!parts?.length) return element.getBoundingClientRect();
+    if (!parts?.length) return lineBoxOf(element);
     const rects = parts.map((part) => part.getBoundingClientRect());
     const left = Math.min(...rects.map((rect) => rect.left));
     const top = Math.min(...rects.map((rect) => rect.top));

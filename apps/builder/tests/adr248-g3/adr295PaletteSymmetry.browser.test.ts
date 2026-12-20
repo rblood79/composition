@@ -19,6 +19,7 @@ import { I18nProvider } from "react-aria-components";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
+import { lineBoxOf } from "./lineBox";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
 import {
   catalogDomRendersNode,
@@ -341,24 +342,6 @@ async function measure(
       return candidates[0] ?? null;
     }
     return candidates[index] ?? null;
-  };
-  // An inline element's rect is its font's content area (14px text: 16 high); the box it takes in
-  // the layout — and the Canvas box — is its line box (18). Same place, so the line box is compared.
-  const lineBoxOf = (element: Element) => {
-    const rect = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-    const line = parseFloat(style.lineHeight);
-    const fragment = element.getClientRects()[0];
-    if (style.display !== "inline" || !(element instanceof HTMLSpanElement))
-      return rect;
-    if (!Number.isFinite(line) || !fragment) return rect;
-    const extra = line - fragment.height;
-    return {
-      x: rect.x,
-      y: rect.y - extra / 2,
-      width: rect.width,
-      height: rect.height + extra,
-    };
   };
   const boxOf = (id: string, element: Element) => {
     const parts = unionOf.get(id);
