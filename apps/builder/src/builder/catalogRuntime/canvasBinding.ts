@@ -108,7 +108,11 @@ import {
   catalogDateInputPaintProps,
   catalogRuleNodeData,
 } from "./ruleShapes";
-import { catalogPartParent, catalogTreeItemContent } from "./presence";
+import {
+  catalogItemRowContent,
+  catalogPartParent,
+  catalogTreeItemContent,
+} from "./presence";
 import {
   catalogFieldBox,
   catalogFieldBoxInputEnd,
@@ -1519,6 +1523,22 @@ function paintedNodeData(
   //   hover · focus shows it in the DOM — the Canvas has no hover), its box laid out.
   if (input.derivedProps?._editButtonHidden === true)
     return hiddenNode(input, rect);
+  // A tree item's paint is its row's (`catalogItemRowContent`): the column draws nothing — its
+  //   opacity · transform would take the child rows along — and the row content draws the item's.
+  const get = (id: string) => root.canvasInputs.get(id);
+  if (catalogItemRowContent(input, get, root.typeOf))
+    return {
+      type: "container",
+      elementId: input.id,
+      ...rect,
+      visible: true,
+      clipChildren: catalogOverflowClips(input.visual.overflow),
+    };
+  if (
+    parent &&
+    catalogItemRowContent(parent, get, root.typeOf)?.id === input.id
+  )
+    return itemRowNodeData(root, input, rect, binding, parent);
   const row = catalogItemRowHeight(root, input);
   // (The box is painted as its row — its gradient · corner geometry too — and laid out whole.)
   const painted = row === undefined ? rect : { ...rect, height: row };
@@ -1533,13 +1553,41 @@ function paintedNodeData(
     : { ...data, height: rect.height, paintHeight: row };
 }
 
-/** The item types whose child items are laid out inside their own box on the Canvas (RAC draws
- *  them as the next rows — a Tree's items, a SideNav's, a Table's child rows). */
-const ITEM_COLUMN_TYPES: ReadonlySet<string> = new Set([
-  "TreeItem",
-  "SideNavItem",
-  "Row",
-]);
+/** A tree item's row: the item's box paint and effects at the row's box, under what the row content
+ *  draws itself (a SideNav row's current bar). */
+function itemRowNodeData(
+  root: CatalogCompositionRoot,
+  content: CatalogConsumerNode,
+  rect: Rect,
+  binding: Binding | undefined,
+  item: CatalogConsumerNode,
+): SkiaNodeData {
+  const own = paintedNodeDataAtRest(root, content, rect, binding, item);
+  const itemBinding = bindingKey(item);
+  const painted = withSkeletonLook(
+    root,
+    item,
+    rect,
+    paintedNodeDataAtRest(
+      root,
+      item,
+      rect,
+      itemBinding ? bindings[itemBinding] : undefined,
+      root.canvasInputs.get(item.parentId),
+    ),
+  );
+  return {
+    ...painted,
+    elementId: content.id,
+    ...(own.children?.length
+      ? { children: [...(painted.children ?? []), ...own.children] }
+      : {}),
+  };
+}
+
+/** A Table row holding child rows: they are laid out inside its box on the Canvas (RAC draws them
+ *  as the next rows). A Tree's · SideNav's items draw through their row content instead. */
+const ITEM_COLUMN_TYPES: ReadonlySet<string> = new Set(["Row"]);
 
 /** The height of the row of an item that holds child items — the bottom of its other parts, plus the
  *  padding and border the engine lays below them (a Table row's line); undefined for any other node
@@ -3449,6 +3497,9 @@ function bindInColorMode(
         }
         const part = owner && ownerDrawnPart(root, owner);
         if (part) dirty.add(part.id);
+        // (A tree item's row draws the item's paint.)
+        const row = owner && catalogItemRowContent(owner, input, root.typeOf);
+        if (row) dirty.add(row.id);
         // (ADR-303: a part's owner-state shadow — quiet Card's CardPreview)
         if (owner)
           for (const shadowed of ownerPartShadowParts(root, owner))

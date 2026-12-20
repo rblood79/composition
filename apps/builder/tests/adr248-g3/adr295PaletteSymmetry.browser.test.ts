@@ -21,6 +21,7 @@ import { createRoot } from "react-dom/client";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
 import { lineBoxOf } from "./lineBox";
 import { catalogItemRowHeight } from "@/builder/catalogRuntime/canvasBinding";
+import { catalogItemRowContent } from "../../../../packages/shared/src/catalog/runtime/presence";
 import { CatalogCurrentRouteContext } from "../../../../packages/shared/src/catalog/runtime/sideNavRoute";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
 import {
@@ -391,14 +392,24 @@ async function measure(
       )
         element = element.parentElement;
     const type = root.typeOf(root.canvasInputs.get(id)!);
+    /** The row's height of a record whose column holds its child rows. */
+    const rowHeight = (itemId: string) => {
+      const record = root.canvasInputs.get(itemId)!;
+      const content = catalogItemRowContent(
+        record,
+        (key) => root.canvasInputs.get(key),
+        root.typeOf,
+      );
+      return content
+        ? root.getGeometry([content.id]).get(content.id)!.height
+        : catalogItemRowHeight(root, record);
+    };
     const canvas = {
       x: round(rect.x),
       y: round(rect.y),
       width: round(rect.width),
       // (A tree item's element is its row — its column's child items are the next rows.)
-      height: round(
-        catalogItemRowHeight(root, root.canvasInputs.get(id)!) ?? rect.height,
-      ),
+      height: round(rowHeight(id) ?? rect.height),
     };
     if (!element || getComputedStyle(element).display === "contents") {
       nodes.push({ id: id.split("::").pop(), type, canvas, dom: null });

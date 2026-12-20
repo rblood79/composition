@@ -310,7 +310,7 @@ import {
   catalogToggleButtonGlyphOwner,
   catalogTreeChevronGlyphItem,
   catalogDisabledTreeItemLabelItem,
-  catalogTreeItemContent,
+  catalogItemRowContent,
   catalogSelectionIndicatorLayout,
   catalogCardPreviewLayout,
   catalogPresenceScope,
@@ -349,6 +349,7 @@ import {
   catalogSideNavChevronGlyphItem,
   catalogSideNavCurrentWeight,
   catalogSideNavPartLayout,
+  catalogSideNavItemGap,
   catalogSideNavRowItemOf,
   catalogSideNavTextOwner,
 } from "./sideNav";
@@ -2569,6 +2570,29 @@ interface TagRowsCollapse {
   readonly showAll: CatalogTagShowAll;
 }
 
+/** The written keys that move from a tree item to its row (`itemRowWrites`). */
+const ITEM_ROW_STYLE_KEYS: readonly string[] = [
+  "padding",
+  "paddingX",
+  "paddingY",
+  "gap",
+  "rowGap",
+  "columnGap",
+  "borderWidth",
+  "height",
+  "minHeight",
+  "maxHeight",
+  "width",
+  "minWidth",
+  "maxWidth",
+  "margin",
+  ...["Top", "Right", "Bottom", "Left"].flatMap((side) => [
+    `padding${side}`,
+    `border${side}`,
+    `border${side}Width`,
+    `margin${side}`,
+  ]),
+];
 export class CatalogCompositionRoot {
   private readonly stepConsumer: CatalogRootOptions["consumeStep"];
   /** A record's author-written visual (not its library default) — `catalogFixedMainShrink`. */
@@ -5563,15 +5587,15 @@ export class CatalogCompositionRoot {
       source?.kind === "node" && source.rowDisplay?.mode === "virtual"
         ? { ...own, _rowDisplay: "virtual" }
         : own;
-    // (A Tree row box's written padding · gap — on the record, so an undo of the item's write
-    //  compares against what the row had: `treeRowWrites`.)
-    const treeRow = this.treeRowWrites(record, get);
+    // (An item row's written box styles — on the record, so an undo of the item's write compares
+    //  against what the row had: `itemRowWrites`.)
+    const itemRow = this.contentRowWrites(record, get);
     const font = this.inheritedFontOf(record, get, derived);
-    return treeRow || font
+    return itemRow || font
       ? {
           ...derived,
           ...font,
-          ...(treeRow ? { _treeRow: JSON.stringify(treeRow) } : {}),
+          ...(itemRow ? { _itemRow: JSON.stringify(itemRow) } : {}),
         }
       : derived;
   }
@@ -6532,21 +6556,43 @@ export class CatalogCompositionRoot {
       )
     );
   }
+  /** The row keys a tree item record was written with — read once per record object (an item's
+   *  plan asks three times, and most items are written with none). */
+  private readonly itemRowWritten = new WeakMap<
+    CatalogConsumerNode,
+    ReadonlySet<string>
+  >();
+  private itemRowKeys(item: CatalogConsumerNode): ReadonlySet<string> {
+    let written = this.itemRowWritten.get(item);
+    if (!written) {
+      written = new Set(
+        ITEM_ROW_STYLE_KEYS.filter((key) => this.wroteStyleKey(item, key)),
+      );
+      this.itemRowWritten.set(item, written);
+    }
+    return written;
+  }
   /**
-   * A Tree row's box: the DOM's row is the TreeItem's own `div[role=row]` (its child items are the
-   * next rows), the Canvas's is the item's `TreeItemContent` (the item a column of row + child
-   * items). A padding · gap side the author wrote on the item goes to that row box, as the DOM
-   * inlines it on the row (2026-11-14 감사 — it reached neither consumer).
+   * What the author wrote on a tree item that is its row's — RAC's element of the item is the row —
+   * as engine keys: the padding · gap · border · height, and for an item holding child items its
+   * width and margins too (without them they are the column's and the row's alike).
    */
-  private treeRowWrites(
-    record: CatalogConsumerNode,
+  private itemRowWrites(
+    item: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
+    /** The item's whole style, when the caller holds it. */
+    held?: Record<string, unknown>,
   ): Record<string, string> | undefined {
-    if (this.typeOf(record) !== "TreeItemContent") return undefined;
-    const item = get(record.parentId);
-    if (!item || this.typeOf(item) !== "TreeItem") return undefined;
+    if (!catalogItemRowContent(item, get, this.typeOf)) return undefined;
+    const written = this.itemRowKeys(item);
+    if (!written.size && !this.previews.has(item.id)) return undefined;
+    const type = this.typeOf(item);
     const wrote = (...keys: string[]) =>
-      keys.some((key) => this.wroteStyleKey(item, key));
+      keys.some((key) => written.has(key) || this.previewWrote(item.id, key));
+    const holdsItems = item.children.some((id) => {
+      const child = get(id);
+      return !!child && this.typeOf(child) === type;
+    });
     const box = catalogBoxModel(item);
     const css = (value: unknown) =>
       typeof value === "number" ? `${value}px` : String(value);
@@ -6560,18 +6606,102 @@ export class CatalogCompositionRoot {
     for (const [side, axis, at] of sides)
       if (box.padding && wrote(`padding${side}`, axis, "padding"))
         out[`padding${side}`] = css(box.padding[at]);
-    // (A written top · bottom: the row is the DOM's — the other side the item's sheet value and the
-    //  row's minimum, not the content template's centring padding.)
-    if (box.padding && (out.paddingTop || out.paddingBottom)) {
-      out.paddingTop ??= css(box.padding.top);
-      out.paddingBottom ??= css(box.padding.bottom);
+    // (A written top · bottom padding or border: the row is the DOM's — the other side the item's
+    //  sheet value and the row's minimum (which holds the border), not the content template's
+    //  centring padding.)
+    const bordered = ["Top", "Bottom"].some((side) =>
+      wrote("borderWidth", `border${side}Width`),
+    );
+    if (out.paddingTop || out.paddingBottom || bordered) {
+      out.paddingTop ??= css(box.padding?.top ?? 0);
+      out.paddingBottom ??= css(box.padding?.bottom ?? 0);
       if (box.minHeight !== undefined) out.minHeight = css(box.minHeight);
     }
     const layout = (item.layout ?? {}) as Record<string, unknown>;
     if (wrote("gap", "rowGap")) out.rowGap = css(layout.rowGap ?? box.gap ?? 0);
     if (wrote("gap", "columnGap"))
       out.columnGap = css(layout.columnGap ?? box.gap ?? 0);
+    // (The rest as the item's own engine input has them.)
+    const whole = held ?? this.recordStyle(item, get);
+    const take = (key: string, ...written: string[]) => {
+      if (wrote(key, ...written) && whole[key] !== undefined)
+        out[key] = String(whole[key]);
+    };
+    for (const side of ["Top", "Right", "Bottom", "Left"])
+      take(`border${side}`, "borderWidth", `border${side}Width`);
+    for (const key of ["height", "minHeight", "maxHeight"]) take(key);
+    if (holdsItems) {
+      for (const key of ["width", "minWidth", "maxWidth"]) take(key);
+      for (const side of ["Top", "Right", "Bottom", "Left"])
+        take(`margin${side}`, "margin");
+      const marginTop = this.sideNavItemMarginTop(item, get, wrote);
+      if (marginTop !== undefined) out.marginTop = marginTop;
+    }
     return Object.keys(out).length ? out : undefined;
+  }
+  /**
+   * A written top margin of a SideNav row after the first: the DOM's replaces the sheet's row margin
+   * (`SideNavItem:not(:first-child)`), which the Canvas has as the column gap.
+   */
+  private sideNavItemMarginTop(
+    item: CatalogConsumerNode,
+    get: (id: string) => CatalogConsumerNode | undefined,
+    wrote: (...keys: string[]) => boolean,
+  ): string | undefined {
+    if (this.typeOf(item) !== "SideNavItem" || !wrote("marginTop", "margin"))
+      return undefined;
+    const parent = get(item.parentId);
+    if (
+      !parent ||
+      (this.typeOf(parent) !== "SideNavItem" && parent.children[0] === item.id)
+    )
+      return undefined;
+    const written = String(
+      (item.authoredLayout as Record<string, unknown> | undefined)?.marginTop ??
+        "",
+    ).trim();
+    if (!/^-?\d*\.?\d+px$/.test(written)) return undefined;
+    return `${parseFloat(written) - catalogSideNavItemGap()}px`;
+  }
+  /** An item's engine style on the Canvas: its column, without what its row takes. */
+  private itemColumnStyle(
+    item: CatalogConsumerNode,
+    whole: Record<string, unknown>,
+    get: (id: string) => CatalogConsumerNode | undefined,
+  ): Record<string, unknown> | undefined {
+    const writes = this.itemRowWrites(item, get, whole);
+    const marginTop = this.sideNavItemMarginTop(item, get, (...keys) =>
+      keys.some((key) => this.itemRowKeys(item).has(key)),
+    );
+    if (!writes && marginTop === undefined) return undefined;
+    const out: Record<string, unknown> = { ...whole };
+    if (marginTop !== undefined) out.marginTop = marginTop;
+    for (const key of Object.keys(writes ?? {})) delete out[key];
+    // (A SideNav column's gap is between the row and the child rows — the rule's, not the row's.)
+    if (writes?.rowGap && this.typeOf(item) === "SideNavItem")
+      out.rowGap = `${catalogSideNavItemGap()}px`;
+    return out;
+  }
+  /** `treeRow` writes of the record that is an item's row content. */
+  private contentRowWrites(
+    record: CatalogConsumerNode,
+    get: (id: string) => CatalogConsumerNode | undefined,
+  ): Record<string, string> | undefined {
+    const item = get(record.parentId);
+    return item &&
+      catalogItemRowContent(item, get, this.typeOf)?.id === record.id
+      ? this.itemRowWrites(item, get)
+      : undefined;
+  }
+  /** Whether a held preview changes `key` of the record (a value not written yet). */
+  private previewWrote(id: string, key: string): boolean {
+    const held = this.previews.get(id);
+    if (!held) return false;
+    return (["visual", "sizing", "layout"] as const).some((field) => {
+      const of = (record: CatalogConsumerNode) =>
+        (record[field] as Record<string, unknown> | undefined)?.[key];
+      return of(held.base) !== of(held.shown);
+    });
   }
   /**
    * A ColorThumb's centring margin (RAC's `translate(-50%, -50%)`) plus a margin the author wrote:
@@ -6633,18 +6763,24 @@ export class CatalogCompositionRoot {
     get: (id: string) => CatalogConsumerNode | undefined = (id) =>
       this.records.get(id),
   ): Record<string, unknown> {
-    return this.viewportStyle(record, this.recordStyle(record, get));
+    return this.viewportStyle(record, this.recordStyle(record, get), get);
   }
   /** A record's engine style from its whole style: a page body's viewport box (`pageBodySplit`). */
   private viewportStyle(
     record: CatalogConsumerNode,
     whole: Record<string, unknown>,
+    get: (id: string) => CatalogConsumerNode | undefined,
   ): Record<string, unknown> {
     const body = this.pageBody(record);
     if (body) return pageBodySplit(whole, body).viewport;
     // (An open `tree` Cascader item: a column — its row is its composed part, `cascaderOpenSplit`.)
     if (record.derivedProps?._cascaderRow === "open" && !record.hidden)
       return cascaderOpenSplit(whole).item;
+    // (A tree item holding its row: the column, without the box styles the row takes.)
+    if (!record.hidden) {
+      const column = this.itemColumnStyle(record, whole, get);
+      if (column) return column;
+    }
     return whole;
   }
   /** The record's whole engine style (a page body's: before `pageBodySplit` splits it). */
@@ -6760,8 +6896,8 @@ export class CatalogCompositionRoot {
       !record.hidden
         ? { display: "flex", alignItems: "center" }
         : {}),
-      ...(typeof record.derivedProps?._treeRow === "string" && !record.hidden
-        ? (JSON.parse(record.derivedProps._treeRow) as Record<string, string>)
+      ...(typeof record.derivedProps?._itemRow === "string" && !record.hidden
+        ? (JSON.parse(record.derivedProps._itemRow) as Record<string, string>)
         : undefined),
       ...(record.hidden ? undefined : this.cascaderTreeLayout(record)),
       // (A SheetBackdrop's · Sheet's place is RAC's default style — the DOM inlines what the author
@@ -8572,8 +8708,23 @@ export class CatalogCompositionRoot {
     if (patch) this.previews.set(id, { base, shown });
     else this.previews.delete(id);
     this.records.set(id, shown);
-    const whole = this.recordStyle(shown, (key) => this.records.get(key));
-    this.layout.updateNodeStyle(id, this.viewportStyle(shown, whole));
+    const lookup = (key: string) => this.records.get(key);
+    const whole = this.recordStyle(shown, lookup);
+    this.layout.updateNodeStyle(id, this.viewportStyle(shown, whole, lookup));
+    // (An item's row takes its box styles — the row content is previewed with it.)
+    const row = catalogItemRowContent(shown, lookup, this.typeOf);
+    if (row) {
+      const writes = this.itemRowWrites(shown, lookup);
+      const { _itemRow: _was, ...derived } = row.derivedProps ?? {};
+      const next: CatalogConsumerNode = {
+        ...row,
+        derivedProps: writes
+          ? { ...derived, _itemRow: JSON.stringify(writes) }
+          : derived,
+      };
+      this.records.set(row.id, next);
+      this.layout.updateNodeStyle(row.id, this.styleFor(next, lookup));
+    }
     // (A part laid out from the record — a page body's content: its gap · padding · display — is
     // previewed with it, and kept as the applied parts so the Canvas sees the change. A preview
     // does not change the parts' structure: same ids, same wraps.)
@@ -8722,7 +8873,7 @@ export class CatalogCompositionRoot {
     const old = this.records.get(id);
     const lookup = get ?? ((key: string) => this.records.get(key));
     const whole = this.recordStyle(record, lookup);
-    const style = this.viewportStyle(record, whole);
+    const style = this.viewportStyle(record, whole, lookup);
     const frame = this.pageFrameStyle(record);
     const frameChanged =
       !!frame && !sameFields(this.appliedFrames.get(id) ?? {}, frame);
@@ -10139,8 +10290,8 @@ export class CatalogCompositionRoot {
         ...catalogSwitchIndicators(update.record, get, this.typeOf),
         // A TreeItem's chevron button is indented by the item's level.
         ...catalogTreeChevrons(update.record, get, this.typeOf),
-        // A TreeItem's row box (its TreeItemContent) takes the item's written padding · gap.
-        ...[catalogTreeItemContent(update.record, get, this.typeOf)].filter(
+        // An item's row box (its row content) takes the item's written box styles.
+        ...[catalogItemRowContent(update.record, get, this.typeOf)].filter(
           (content): content is CatalogConsumerNode => !!content,
         ),
         ...catalogLabelSuffixDependents(update.record, get, this.typeOf),

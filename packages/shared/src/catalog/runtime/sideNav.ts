@@ -334,6 +334,11 @@ const rules = () =>
     | undefined
   >;
 
+/** The gap between a SideNav item's row and its child rows — the rows' spacing (S2 6). */
+export function catalogSideNavItemGap(): number {
+  return px(rules().SideNavItem?.structure?.containerStyles?.gap);
+}
+
 /**
  * The Canvas layout a SideNav part takes from its place (the DOM's inline style · selectors): a
  * collapsed panel's width (the panel rule's `isCollapsed` width beats an authored one, as S2's inline

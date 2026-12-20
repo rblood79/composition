@@ -119,6 +119,13 @@ async function mount(owner: "Tree" | "SideNav" | "Table", itemType: string) {
   if (parentKey)
     write(records(owner)[0]!.id, { props: { expandedKeys: [parentKey] } });
 
+  /** The record that draws an item's own box: its row content — a Table row draws its own. */
+  const rowOf = (id: string) =>
+    root()
+      .canvasInputs.get(id)!
+      .children.find((child) =>
+        /ItemContent$/.test(root().typeOf(root().canvasInputs.get(child)!)),
+      ) ?? id;
   const host = document.body.appendChild(document.createElement("div"));
   let react = createRoot(host);
   const rows = () => [...host.querySelectorAll<HTMLElement>('[role="row"]')];
@@ -131,14 +138,14 @@ async function mount(owner: "Tree" | "SideNav" | "Table", itemType: string) {
       react.render(renderCatalogDom(root(), records(owner)[0]!.id)),
     );
     await expect.poll(() => rows().length).toBeGreaterThan(2);
-    const data = catalogCanvasNodeData(root(), parent().id);
+    const data = catalogCanvasNodeData(root(), rowOf(parent().id));
     const row = rows().find(
       (element) => element.getAttribute("data-key") === parentKey,
     )!;
     return {
       data,
       canvas: data.paintHeight ?? data.height,
-      column: data.height,
+      column: root().getGeometry([parent().id]).get(parent().id)!.height,
       dom: row.getBoundingClientRect().height,
       domFill: getComputedStyle(row).backgroundColor,
     };
@@ -149,7 +156,7 @@ async function mount(owner: "Tree" | "SideNav" | "Table", itemType: string) {
     parentKey,
     write,
     read,
-    canvasData: (id: string) => catalogCanvasNodeData(root(), id),
+    canvasData: (id: string) => catalogCanvasNodeData(root(), rowOf(id)),
     /** A child row with one cell per cell of `id`'s row, as its last child. */
     insertRow: (id: string, cells: number) => {
       const node = (nodeId: string, type: string, children: string[] = []) =>
@@ -180,7 +187,7 @@ async function mount(owner: "Tree" | "SideNav" | "Table", itemType: string) {
       );
     },
     paintedHeight: (id: string) => {
-      const data = catalogCanvasNodeData(root(), id);
+      const data = catalogCanvasNodeData(root(), rowOf(id));
       return data.paintHeight ?? data.height;
     },
     dispose: async () => {

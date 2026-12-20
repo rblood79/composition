@@ -2474,6 +2474,31 @@ function treeChevronStyle(level: number): Record<string, string | number> {
   };
 }
 
+/** The row content type of the items that hold their child items (a Tree's · a SideNav's). */
+const ITEM_ROW_CONTENT: Readonly<Record<string, string>> = {
+  TreeItem: "TreeItemContent",
+  SideNavItem: "SideNavItemContent",
+};
+
+/**
+ * A tree item's row content. RAC draws the item as its row and then its child items as the next
+ * rows, so on the Canvas — where the item is a column holding both — the row is this content: what
+ * the DOM puts on the item's element (box styles · paint · effects) is the content's.
+ */
+export function catalogItemRowContent(
+  item: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode | undefined {
+  const type = ITEM_ROW_CONTENT[typeOf(item)];
+  if (!type) return undefined;
+  for (const id of item.children) {
+    const child = get(id);
+    if (child && typeOf(child) === type) return child;
+  }
+  return undefined;
+}
+
 /** ADR-256 Phase 5h — a TreeItem's row content (its RAC `TreeItemContent` child). */
 export function catalogTreeItemContent(
   item: CatalogConsumerNode,
