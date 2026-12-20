@@ -1,0 +1,1 @@
+import"./formatV2-CGPDdocy.js";

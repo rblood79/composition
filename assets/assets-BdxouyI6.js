@@ -1,0 +1,1 @@
+export{c as isZipBytes,d as openV2Zip,m as readV2Generation}from"./formatV2-CGPDdocy.js";import"./assets-CyrI0v98.js";
