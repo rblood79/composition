@@ -83,6 +83,10 @@ import {
 import { catalogWaterfallLayout } from "./waterfall";
 import { installedBaseText, installedBaseFontFamily } from "./themeMaps";
 import {
+  catalogResolveFontRelative,
+  catalogStyleHasFontRelative,
+} from "./fontRelativeLengths";
+import {
   catalogHeadingFontScale,
   catalogHeadingLevel,
   INHERITED_LINE,
@@ -6897,7 +6901,7 @@ export class CatalogCompositionRoot {
     const iconGrid =
       !record.hidden && catalogItemIconGrid(record, get, this.typeOf);
     const remainder = this.remainderAreas.get(record.id);
-    return {
+    return this.withFontRelative(record, get, {
       ...style,
       ...(!record.hidden && catalogStaticPartFrame(record, get, this.typeOf)
         ? { position: "static" }
@@ -6969,7 +6973,39 @@ export class CatalogCompositionRoot {
         : {}),
       // (A virtual grid's items are placed by the `GridLayout` — its spacing replaces the list's.)
       ...this.virtualGrids.get(record.id),
-    };
+    });
+  }
+  /**
+   * The record's engine style with its `em` · `ch` · `ex` lengths at its own computed font size
+   * (`fontRelativeLengths.ts` — the engine resolved them against 16; the DOM's are the element's size).
+   */
+  private withFontRelative(
+    record: CatalogConsumerNode,
+    get: (id: string) => CatalogConsumerNode | undefined,
+    style: Record<string, unknown>,
+  ): Record<string, unknown> {
+    if (!catalogStyleHasFontRelative(style)) return style;
+    return catalogResolveFontRelative(
+      style,
+      this.computedFontSize(record, get),
+    );
+  }
+  /** A record's computed font size — its declared size, else its nearest declaring ancestor's, else the document's. */
+  private computedFontSize(
+    record: CatalogConsumerNode,
+    get: (id: string) => CatalogConsumerNode | undefined,
+  ): number {
+    return (
+      domFont(record, get, (each) => this.declaredFont(each, get))?.fontSize ??
+      installedBaseText().fontSize
+    );
+  }
+  /**
+   * A Canvas record's computed font size (the DOM element's): what its own `em` lengths are relative
+   * to — a paint value the engine does not see (an authored transform).
+   */
+  fontSizeOf(record: CatalogConsumerNode): number {
+    return this.computedFontSize(record, (id) => this.canvasInputs.get(id));
   }
   /**
    * Width of the default separator Icon after a non-last crumb without children (gap + icon — the
@@ -10375,7 +10411,10 @@ export class CatalogCompositionRoot {
               (record) =>
                 record.children.length > 0 ||
                 record.bindingId === "avatar" ||
-                inheritsFont(this.typeOf(record)),
+                inheritsFont(this.typeOf(record)) ||
+                // (A box whose own lengths · transform are in `em` — `fontRelativeLengths.ts`.)
+                catalogStyleHasFontRelative(record.visual) ||
+                catalogStyleHasFontRelative(record.layout),
             )
           : []),
         ...(update.record.children.length > 0 &&

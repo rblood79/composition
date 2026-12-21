@@ -11,6 +11,7 @@ import { activeComponentRulesTable } from "../../../../../packages/shared/src/ca
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { specShapesToSkia } from "../workspace/canvas/skia/specShapeConverter";
 import { catalogEmptyDropSpot } from "../../../../../packages/shared/src/catalog/runtime/elementless";
+import { catalogResolveFontRelativeText } from "../../../../../packages/shared/src/catalog/runtime/fontRelativeLengths";
 import {
   CATALOG_SKELETON_LOOK,
   CATALOG_SKELETON_LOOK_OF,
@@ -1680,7 +1681,7 @@ function paintedRestNode(
       root,
       node,
       applyCatalogAuthoredPaint(
-        withStateBoxShadow(root, node, rect),
+        withFontRelativeTransform(root, withStateBoxShadow(root, node, rect)),
         withDisclosureBorders(
           root,
           node,
@@ -1791,6 +1792,25 @@ function withSkeletonLook(
  * this node's state) as the record's shadow when the document wrote none, so the authored paint
  * draws it as it draws a `containerStyles` one. A `none` matters only over such a container shadow.
  */
+/**
+ * An authored transform's `em` · `ch` · `ex` at the node's own font size, as the DOM's element resolves
+ * them (`fontRelativeLengths.ts` — the Canvas converter reads them against 16).
+ */
+function withFontRelativeTransform(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+): CatalogConsumerNode {
+  const transform = node.visual.transform;
+  if (typeof transform !== "string") return node;
+  const resolved = catalogResolveFontRelativeText(
+    transform,
+    root.fontSizeOf(node),
+  );
+  return resolved === transform
+    ? node
+    : { ...node, visual: { ...node.visual, transform: resolved } };
+}
+
 function withStateBoxShadow(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,

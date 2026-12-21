@@ -7122,6 +7122,16 @@ export function renderNode(
     : undefined;
   if (bound && !catalogIsAuthoredPlaced(node))
     containingBlock(root, node, bound);
+  // A frame's written font is its words' by inheritance (`text-font.md` §1 층 3) and its own `em`
+  // base. The Canvas reads what the author wrote on it as declared (`compositionRoot.ts`
+  // `declaredFont` — the frame rule's size block is no sheet), and an inherited Text writes no size
+  // of its own (`catalogDomStyle`) — so the frame element carries it. **Why (2026-12-22)**: a frame
+  // written 24 drew its Text 24 on the Canvas, 16 in the Preview.
+  if (bound && node.bindingId === "frame") {
+    const authored = catalogAuthoredVisual(root, node);
+    for (const key of ["fontSize", "fontWeight", "lineHeight"] as const)
+      if (authored[key] !== undefined) bound[key] = Number(authored[key]);
+  }
   // ADR-295 Phase 2: a font size the resolver read from a typography token goes out as the token's
   //   variable, so the touch set reaches it as it reaches the generated sheets (a literal stays px). An
   //   Icon's font size is its glyph size, not a text step (S2 icon sizes — Phase 3).
