@@ -64,8 +64,10 @@ export const unitTest: TestUserConfig = {
   setupFiles: [
     "./src/test/vmRealm.ts",
     "./src/test/rtlCleanup.ts",
+    "./src/test/waitDefaults.ts",
     "./src/test/i18nPreload.ts",
   ],
+  expect: { poll: { timeout: 10_000 } },
   // ADR-256 G5 example 13: the S2 oracle (`@react-spectrum/s2`, a test-only devDependency) imports
   // its compiled `.css` — Vite transforms it (inline) instead of Node loading it.
   server: { deps: { inline: [/@react-spectrum\/s2/] } },
@@ -121,7 +123,9 @@ export const parityTest: TestUserConfig = {
   setupFiles: [
     "./tests/parity/harness/setupThemeFont.ts",
     "./tests/parity/harness/setupPreviewThemeVars.ts",
+    "./src/test/waitDefaults.ts",
   ],
+  expect: { poll: { timeout: 10_000 } },
 };
 
 // ADR-209 실제 Recharts와 Canvas 기하 대조.

@@ -137,7 +137,9 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
     ].map((el) => (el.getAttribute("fill")!.includes(NEUTRAL) ? "n" : "o"));
     expect(order.at(-1)).toBe("o");
     expect(order.indexOf("o")).toBe(order.length - 1);
-    expect(host!.querySelectorAll(".recharts-line-dots .recharts-dot")).toHaveLength(0);
+    expect(
+      host!.querySelectorAll(".recharts-line-dots .recharts-dot"),
+    ).toHaveLength(0);
   });
 
   it("scatter · pie · radial · radar — the chosen mark only", async () => {
@@ -190,10 +192,9 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
     root = undefined;
 
     // (Stacked — a ring per series: the chosen ring piece only.)
-    draw(
-      { chartType: "pie", stackType: "stacked", isAnimationActive: false },
-      [key("Wed", "a")],
-    );
+    draw({ chartType: "pie", stackType: "stacked", isAnimationActive: false }, [
+      key("Wed", "a"),
+    ]);
     await settled(".recharts-pie-sector .recharts-sector", 8);
     await vi.waitFor(() =>
       expect(fills(".recharts-pie-sector .recharts-sector")).toEqual({
@@ -220,7 +221,10 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
     draw({ chartType: "radar", showDots: true, isAnimationActive: false });
     await settled("circle.recharts-dot", 8);
     const spots = [...host!.querySelectorAll("circle.recharts-dot")]
-      .map((el) => [Number(el.getAttribute("cx")), Number(el.getAttribute("cy"))])
+      .map((el) => [
+        Number(el.getAttribute("cx")),
+        Number(el.getAttribute("cy")),
+      ])
       .sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]!);
     draw({ chartType: "radar", showDots: true, isAnimationActive: false }, [
       key("Mon", "b"),
@@ -231,8 +235,13 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
         neutral: 7,
       }),
     );
-    expect(host!.querySelectorAll("circle.recharts-dot")).toHaveLength(0);
-    const drawn = [...host!.querySelectorAll("[data-chart-selection-dots] path")]
+    // (Recharts drops its own dots a render after the overlay paints — wait for it, not assert at once.)
+    await vi.waitFor(() =>
+      expect(host!.querySelectorAll("circle.recharts-dot")).toHaveLength(0),
+    );
+    const drawn = [
+      ...host!.querySelectorAll("[data-chart-selection-dots] path"),
+    ]
       .flatMap((el) =>
         [
           ...el
@@ -260,9 +269,7 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
     let last = "";
     await vi.waitFor(
       () => {
-        const now = [
-          ...host!.querySelectorAll(".recharts-bar-rectangle path"),
-        ]
+        const now = [...host!.querySelectorAll(".recharts-bar-rectangle path")]
           .map((el) => el.getAttribute("d"))
           .join("|");
         const same = now === last;
