@@ -1,1 +1,0 @@
-export{t as registerDesignSystem}from"./register-DIV6CN8Y.js";

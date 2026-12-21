@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-CkiTcBp1.js";
