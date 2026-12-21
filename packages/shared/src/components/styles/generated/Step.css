@@ -83,19 +83,19 @@
 
 
   .react-aria-Step[data-size="S"] .react-aria-Text[slot="description"] {
-    font-size: 11px;
+    font-size: var(--catalog-token-text-2xs);
   }
 
   .react-aria-Step[data-size="M"] .react-aria-Text[slot="description"] {
-    font-size: 12px;
+    font-size: var(--catalog-token-text-xs);
   }
 
   .react-aria-Step[data-size="L"] .react-aria-Text[slot="description"] {
-    font-size: 14px;
+    font-size: var(--catalog-token-text-sm);
   }
 
   .react-aria-Step[data-size="XL"] .react-aria-Text[slot="description"] {
-    font-size: 16px;
+    font-size: var(--catalog-token-text-base);
   }
 
 

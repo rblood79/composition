@@ -36,15 +36,15 @@ export type TimelineSide = "start" | "end";
 
 /**
  * 크기별 값 — `marker` = 표식 지름, `markerGap` = 표식과 글자 간격, `spacing` = 다음 항목까지 (항목의
- * 끝 여백 — 선이 이 안을 지난다), `secondary` = 날짜 · 설명 글자 (제목보다 한 단계 아래 — Step 설명과
- * 같은 값). 제목 글자 = `text-xs · sm · base`.
+ * 끝 여백 — 선이 이 안을 지난다), `secondary` = 날짜 · 설명 글자의 단계 이름 (제목보다 한 단계 아래 —
+ * Step 설명과 같은 값. px 가 아니라 단계 변수라 터치 기기에서 제목과 함께 자란다). 제목 글자 = `text-xs · sm · base`.
  */
 const sizeBlock = (
   font: string,
   marker: number,
   markerGap: number,
   spacing: number,
-  secondary: number,
+  secondary: string,
 ) => ({
   height: 0,
   fontSize: `{typography.${font}}`,
@@ -56,9 +56,9 @@ const sizeBlock = (
   secondary,
 });
 const SIZE_VALUES = {
-  S: sizeBlock("text-xs", 8, 8, 12, 11),
-  M: sizeBlock("text-sm", 12, 12, 16, 12),
-  L: sizeBlock("text-base", 16, 12, 20, 14),
+  S: sizeBlock("text-xs", 8, 8, 12, "text-2xs"),
+  M: sizeBlock("text-sm", 12, 12, 16, "text-xs"),
+  L: sizeBlock("text-base", 16, 12, 20, "text-sm"),
 } as const;
 
 /**
@@ -390,7 +390,7 @@ export const TIMELINE_ITEM_RULE: ComponentRule = {
           Object.fromEntries(
             SECONDARY_TEXTS.map((selector) => [
               selector,
-              { "font-size": `${SIZE_VALUES[size].secondary}px` },
+              { "font-size": `var(--${SIZE_VALUES[size].secondary})` },
             ]),
           ),
         ]),

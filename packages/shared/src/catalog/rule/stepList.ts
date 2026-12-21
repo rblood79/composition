@@ -67,12 +67,12 @@ const SIZE_BLOCKS = {
   XL: sizeBlock("text-lg", 32, 6),
 } satisfies ComponentRule["sizes"];
 
-/** 설명 글자 — 라벨보다 한 단계 아래 (사용자 결정 4 「설명 한 줄」, design-data 에 없음). */
-const DESCRIPTION_FONT: Readonly<Record<StepSize, number>> = {
-  S: 11,
-  M: 12,
-  L: 14,
-  XL: 16,
+/** 설명 글자의 단계 — 라벨보다 한 단계 아래 (사용자 결정 4 「설명 한 줄」, design-data 에 없음). 단계 변수라 터치 기기에서 라벨과 함께 자란다. */
+const DESCRIPTION_FONT: Readonly<Record<StepSize, string>> = {
+  S: "text-2xs",
+  M: "text-xs",
+  L: "text-sm",
+  XL: "text-base",
 };
 
 /** 남음 표식의 테두리 폭 (design-data `Visual border` — border-width 200). */
@@ -414,7 +414,7 @@ export const STEP_RULE: ComponentRule = {
           size,
           {
             '.react-aria-Text[slot="description"]': {
-              "font-size": `${DESCRIPTION_FONT[size]}px`,
+              "font-size": `var(--${DESCRIPTION_FONT[size]})`,
             },
           },
         ]),
