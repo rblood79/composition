@@ -443,25 +443,21 @@ export function catalogDeviceGlyphSize(
  * ADR-295 Phase 3 — a TextArea's `<textarea>` rows box (`catalogTextAreaInputHeight` — rows × line +
  * the S2 centring padding × 2 + border × 2 = (rows − 1) × line + the control height). The Input's
  * height goes inline as that sum over the device variables when it is still the desktop value.
+ * In a field box (the Group draws the padding and border — `textAreaPartRules`) the `<textarea>` is the rows
+ * box less them: rows × line, written the same way.
  */
 export function catalogDeviceRowsHeightCss(
   style: CSSProperties,
   visual: Readonly<Record<string, unknown>>,
   rows: number,
 ): void {
-  const ref = catalogResolvedTokenRef(visual, "minHeight");
-  const size = ref ? SIZE_HEIGHT_REF.exec(ref)?.[1] : undefined;
   const height = px(style.height);
   const fontSize = Number(visual.fontSize);
   const lineHeight = Number(visual.lineHeight);
-  const control = ref ? resolveToken(ref as TokenRef) : undefined;
   if (
-    !size ||
     height === undefined ||
-    typeof control !== "number" ||
     !Number.isFinite(fontSize) ||
-    !Number.isFinite(lineHeight) ||
-    Math.abs((rows - 1) * fontSize * lineHeight + control - height) > 1e-3
+    !Number.isFinite(lineHeight)
   )
     return;
   const name = catalogFontSizeToken(visual);
@@ -477,6 +473,19 @@ export function catalogDeviceRowsHeightCss(
     ) < 1e-4
       ? `var(${catalogTokenVarName(`--${name}--line-height`)})`
       : String(lineHeight);
+  if (Math.abs(rows * fontSize * lineHeight - height) < 1e-3) {
+    style.height = `calc(${rows} * ${font} * ${line})`;
+    return;
+  }
+  const ref = catalogResolvedTokenRef(visual, "minHeight");
+  const size = ref ? SIZE_HEIGHT_REF.exec(ref)?.[1] : undefined;
+  const control = ref ? resolveToken(ref as TokenRef) : undefined;
+  if (
+    !size ||
+    typeof control !== "number" ||
+    Math.abs((rows - 1) * fontSize * lineHeight + control - height) > 1e-3
+  )
+    return;
   style.height = `calc(${rows - 1} * ${font} * ${line} + var(${CATALOG_SIZE_HEIGHT_VAR}${size}))`;
 }
 

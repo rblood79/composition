@@ -265,10 +265,12 @@ describe("the X set's DOM lengths follow the device set", () => {
     expect(markup).toContain("margin-left:16px");
   });
 
-  it("a multi-line box under the default set keeps its px", async () => {
+  it("a multi-line box under the default set centres its line too (the Input's S2 formula, not its desktop 5px)", async () => {
     const app = await open("TextArea");
     const [box] = stylesOf(app.markup(), "react-aria-FieldBox");
-    expect(box).toContain("padding-top:5px");
+    expect(box).toContain(
+      "padding-top:calc((var(--catalog-token-size-height-M) - var(--text-sm) * var(--text-sm--line-height) - 2 * var(--border-width-thick)) / 2)",
+    );
   });
 
   it("a Gantt's header and tree cells — a pinned column's copy of the record keeps the formula", async () => {

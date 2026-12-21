@@ -126,7 +126,6 @@ const stylesOf = (markup: string, className: string) =>
     )
     .map((tag) => /\sstyle="([^"]*)"/.exec(tag)?.[1] ?? "");
 
-
 const inline = (markup: string, className: string) =>
   [...markup.matchAll(/<[^>]*?>/g)]
     .map((tag) => tag[0])
@@ -151,7 +150,9 @@ describe("an inherited font is not written inline", () => {
 
   it("Timeline: a title's size is inherited (the date's step is the rule's px)", async () => {
     const app = await open("Timeline");
-    const titles = [...app.markup().matchAll(/<[^>]*timelineitem__title[^>]*>/g)];
+    const titles = [
+      ...app.markup().matchAll(/<[^>]*timelineitem__title[^>]*>/g),
+    ];
     expect(titles.length).toBeGreaterThan(0);
     for (const [tag] of titles) {
       expect(tag).not.toMatch(/font-size:\d/);
@@ -169,7 +170,9 @@ describe("an inherited font is not written inline", () => {
 describe("a field button's square follows the device set", () => {
   it.each(["NumberField", "ComboBox"])("%s", async (type) => {
     const app = await open(type);
-    const buttons = [...app.markup().matchAll(/<button[^>]*data-field-button[^>]*>/g)];
+    const buttons = [
+      ...app.markup().matchAll(/<button[^>]*data-field-button[^>]*>/g),
+    ];
     expect(buttons.length).toBeGreaterThan(0);
     for (const [tag] of buttons) {
       expect(tag).toContain("width:var(--catalog-token-size-field-button-M)");
@@ -178,15 +181,26 @@ describe("a field button's square follows the device set", () => {
   });
 });
 
-import { catalogResolvedTokenRef } from "../../../../../../packages/shared/src/catalog/resolution/resolver";
-describe("zz", () => {
-  it("dump", async () => {
-    const { writeFileSync } = await import("node:fs");
+describe("a multi-line field box follows the device set", () => {
+  it.each(["TextArea", "TokenField"])(
+    "%s: the box's top and bottom padding is the one-line Input's centring formula",
+    async (type) => {
+      const app = await open(type);
+      const [box] = stylesOf(app.markup(), "react-aria-FieldBox");
+      const centre =
+        "calc((var(--catalog-token-size-height-M) - var(--text-sm) * var(--text-sm--line-height) - 2 * var(--border-width-thick)) / 2)";
+      expect(box).toContain(`padding-top:${centre}`);
+      expect(box).toContain(`padding-bottom:${centre}`);
+    },
+  );
+
+  it("TextArea: the `<textarea>` in the box is rows × the device line", async () => {
     const app = await open("TextArea");
-    let out = "";
-    for (const r of app.root.domInputs.values())
-      if (r.id.endsWith("component-textarea__2"))
-        out += JSON.stringify({ v: r.visual, ref: catalogResolvedTokenRef(r.visual, "minHeight"), d: r.derivedProps }) + "\n";
-    writeFileSync("/private/tmp/claude-501/-Users-admin-work-composition/28a579e7-392e-537b-b34d-10b28c3382d7/scratchpad/probe5.txt", out);
+    const [tag] = [...app.markup().matchAll(/<textarea[^>]*>/g)].map(
+      (m) => m[0],
+    );
+    expect(tag).toContain(
+      "height:calc(3 * var(--catalog-token-text-sm) * var(--catalog-token-text-sm--line-height))",
+    );
   });
 });

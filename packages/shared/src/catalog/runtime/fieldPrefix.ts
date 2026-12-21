@@ -2,6 +2,7 @@ import {
   borderWidthToCSS,
   controlPaddingCss,
   cssVarToTokenRef,
+  isCenteredControlSize,
   resolveToken,
   s2ControlPaddingY,
   type TokenRef,
@@ -231,8 +232,9 @@ function boxEnd(
 /**
  * The DOM's copy of `catalogFieldBoxStyle`'s sides · gap where a rule states them as lengths (the Input rule's
  * `paddingX`, the field rule's `boxEnd` · `boxGap`): their device formulas, so a touch device grows them as the
- * box's height grows. A number stays the number (not in the result). A multi-line box whose field rule states
- * `boxPaddingY: "center"` (a design system set) takes the one-line Input's centring formula as its top · bottom.
+ * box's height grows. A number stays the number (not in the result). A multi-line box whose Input centres its
+ * line (or whose field rule states `boxPaddingY: "center"`) takes the one-line Input's centring formula as its
+ * top · bottom.
  */
 export function catalogFieldBoxDeviceLengths(
   size: unknown,
@@ -273,10 +275,15 @@ export function catalogFieldBoxDeviceLengths(
   put("paddingRight", field, "boxEnd");
   if (!out.paddingRight) put("paddingRight", input, "paddingX");
   put("gap", field, "boxGap");
+  // (`input` — the default — is the Input rule's own number, which is its centring formula's desktop value
+  //  wherever the Input centres its line (`isCenteredControlSize` — the structure, no token read): the DOM writes the formula so a touch device
+  //  grows it as the Canvas does. `center` states it for a set whose Input number is not that.)
   if (
     input &&
     style.paddingTop > 0 &&
-    (field as { boxPaddingY?: unknown } | undefined)?.boxPaddingY === "center"
+    ((field as { boxPaddingY?: unknown } | undefined)?.boxPaddingY ===
+      "center" ||
+      isCenteredControlSize(input))
   ) {
     const y = controlPaddingCss(
       input,
