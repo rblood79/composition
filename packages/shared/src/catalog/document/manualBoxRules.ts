@@ -193,6 +193,12 @@ const scaledIcon = (
   key: string,
   px: number,
 ): TokenRef => (block && ruleSizeLengthRef(block, key)) || scaledLengthRef(px);
+/** A crumb's label ↔ separator gap: the size block's own length ref when it has one, else its px. */
+const crumbGap = (
+  block: ComponentRule["sizes"][string] | undefined,
+): number | TokenRef =>
+  (block && ruleSizeLengthRef(block, "gap")) ||
+  (typeof block?.gap === "number" ? block.gap : 0);
 const textPx = (name: string): number | undefined => {
   const resolved = resolveToken(`{typography.${name}}` as TokenRef);
   return typeof resolved === "number" ? resolved : undefined;
@@ -826,7 +832,9 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         const crumbFont = px(values.fontSize);
         if (!crumbFont) return [];
         const crumb = sizesOf("Breadcrumb")[name];
-        const gap = typeof crumb?.gap === "number" ? crumb.gap : 0;
+        // (S2 `text-to-visual` — a length ref of this size's own font: a token use, so the DOM writes the device
+        //  formula; the number alone is the desktop value and stayed px on a touch device.)
+        const gap = crumbGap(crumb);
         const iconSize = px(crumb?.iconSize) ?? 10;
         const crumbText = paintAt(
           (activeComponentRulesTable() as Record<string, ComponentRule>)
@@ -904,7 +912,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
       .Breadcrumb;
     const base = rule?.defaultSize ? rule.sizes[rule.defaultSize] : undefined;
-    const gap = typeof base?.gap === "number" ? base.gap : 0;
+    const gap = crumbGap(base);
     const iconSize = px(base?.iconSize) ?? 10;
     return {
       followsRule: true,

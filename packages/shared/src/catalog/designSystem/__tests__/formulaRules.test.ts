@@ -503,7 +503,10 @@ describe("formula set · A group rules", () => {
       // Canvas: the crumb row's gap (the Breadcrumb rule's) and its separator box
       const of = (childType: string) =>
         parts.find((p) => p.childType === childType && p.size === size)!;
-      expect(of("Breadcrumb").visual!.gap).toBe(py);
+      // (the length ref the size block states — the Canvas reads its desktop value, the DOM its device formula)
+      expect(
+        resolveToken(of("Breadcrumb").visual!.gap as unknown as TokenRef),
+      ).toBe(py);
       expect(table.Breadcrumb!.sizes[size]!.iconSize).toBe(10);
       // DOM: the sheet's per-size crumb gap and start margin — the length ref's device formula
       const block = css.slice(

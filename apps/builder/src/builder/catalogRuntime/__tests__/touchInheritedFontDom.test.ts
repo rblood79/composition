@@ -228,3 +228,28 @@ describe("a control's floor and cell height follow the device set", () => {
     ).toBe(true);
   });
 });
+
+describe("Breadcrumbs: the label ↔ separator gap follows the device set", () => {
+  it.each([
+    ["S", "text-xs"],
+    ["M", "text-sm"],
+    ["L", "text-base"],
+  ])(
+    "%s: the crumb's gap is its font's text-to-visual formula",
+    async (size, font) => {
+      const app = await open("Breadcrumbs");
+      app.set("Breadcrumbs", "size", size);
+      const crumbs = [
+        ...app.markup().matchAll(/<li[^>]*react-aria-Breadcrumb"[^>]*>/g),
+      ].map((m) => m[0]);
+      expect(crumbs.length).toBeGreaterThan(0);
+      for (const tag of crumbs) {
+        expect(tag).not.toMatch(/column-gap:\d/);
+        if (size !== "M")
+          expect(tag).toContain(
+            `column-gap:calc(var(--catalog-token-${font}) *`,
+          );
+      }
+    },
+  );
+});
