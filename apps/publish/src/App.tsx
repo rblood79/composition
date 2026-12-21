@@ -41,6 +41,11 @@ import { usePublishStrings } from "./i18n";
 import { PublishErrorBoundary } from "./PublishErrorBoundary";
 import "pretendard/dist/web/static/pretendard.css";
 import "./styles/index.css";
+import { injectPublishBaseStyles } from "./publishBaseStyles";
+
+// (Before anything renders: after the components bundle sheet, before the theme variables and fonts the
+//  app adds — the order the reset had inside one sheet.)
+injectPublishBaseStyles();
 
 const GOOGLE_FONTS_CSS_ID = "composition-publish-google-fonts";
 

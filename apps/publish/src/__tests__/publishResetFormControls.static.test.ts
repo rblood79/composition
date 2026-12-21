@@ -8,7 +8,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(resolve(__dirname, "../styles/index.css"), "utf8");
+const css = readFileSync(
+  resolve(__dirname, "../styles/publish-base.css"),
+  "utf8",
+);
 
 describe("Publish reset — form control", () => {
   it("does not reset the line height or size of form controls", () => {
