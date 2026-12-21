@@ -112,6 +112,9 @@ afterEach(() => {
   installThemeMaps(null);
 });
 
+/** A literal as a RegExp source. */
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** The inline style of each element whose class list holds `className`. */
 const stylesOf = (markup: string, className: string) =>
   [...markup.matchAll(/<[^>]*?>/g)]
@@ -234,6 +237,42 @@ describe("the X set's DOM lengths follow the device set", () => {
     // (M: the 12 mark + py 7 · H / 2 to the next item)
     expect(item).toContain(`padding-left:calc(12px + ${scaled(7)})`);
     expect(item).toContain(`padding-bottom:${scaled(16)}`);
+  });
+
+  it("a Step's · a Timeline item's line keeps its gap to the mark and its minimum as device lengths", async () => {
+    install();
+    const steps = await open("StepList");
+    const stepMarkup = steps.markup();
+    const [step] = stylesOf(stepMarkup, "react-aria-Step");
+    // (M, horizontal: the 16 mark + the line's gap 4 on both ends + its 16 minimum)
+    expect(step).toContain(
+      `min-width:calc(16px + ${scaled(4)} * 2 + ${scaled(16)})`,
+    );
+    const [track] = stylesOf(stepMarkup, "step-track");
+    expect(track).toContain(`left:calc(16px + ${scaled(4)})`);
+    expect(track).toContain(`right:${scaled(4)}`);
+    const timeline = await open("Timeline");
+    const [connector] = stylesOf(timeline.markup(), "timeline-connector");
+    // (M, vertical: the line starts the gap under the 12 mark and ends the gap over the next one)
+    expect(connector).toMatch(
+      new RegExp(`top:calc\\([\\d.]+px \\+ ${escape(scaled(4))}\\)`),
+    );
+    expect(connector).toMatch(
+      new RegExp(`bottom:calc\\(${escape(scaled(4))} - [\\d.]+px\\)`),
+    );
+  });
+
+  it("the default set's Step · Timeline line stays px", async () => {
+    const steps = await open("StepList");
+    const stepMarkup = steps.markup();
+    expect(stylesOf(stepMarkup, "react-aria-Step")[0]).toContain(
+      "min-width:40px",
+    );
+    expect(stylesOf(stepMarkup, "step-track")[0]).toContain("right:4px");
+    const timeline = await open("Timeline");
+    expect(stylesOf(timeline.markup(), "timeline-connector")[0]).not.toContain(
+      "calc(",
+    );
   });
 
   it("a multi-line box centres its line as the one-line Input does", async () => {

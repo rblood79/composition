@@ -1079,6 +1079,20 @@ const RULE_CARRIED_TEXT_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   Badge: new Set(["whiteSpace", "textOverflow"]),
 };
 /**
+ * A rule whose variant states its own family (Code · Kbd — the code font): its painter draws that family
+ * (`buildCatalogShapes` reads the variant's, `ruleShapes.ts` the record's), and the record carries it (the
+ * definition's `visual.fontFamily`, as its weight) for the measure and the font load.
+ */
+function ruleVariantFamily(type: string): boolean {
+  const rule = activeComponentRulesTable()[type];
+  return (
+    !!rule &&
+    Object.values(rule.variants).some(
+      (variant) => typeof variant?.fontFamily === "string",
+    )
+  );
+}
+/**
  * Part type → the owner rule primitive it paints in its own box (2026-10-04; the part relation
  * itself is `OWNER_DRAWN_PART_OWNERS`): a toggle's `*Indicator` runs the toggle's replace
  * primitive. (A Disclosure's chevron is its trigger's Icon node — ADR-256 Phase 8c.)
@@ -1385,7 +1399,8 @@ function ruleNodeData(
         CATALOG_TEXT_STYLE_CONTAINERS.has(root.typeOf(node)) &&
         CATALOG_INHERITED_TEXT_KEYS.some((inherited) => inherited === key)
       ) &&
-      !RULE_CARRIED_TEXT_KEYS[root.typeOf(node)]?.has(key)
+      !RULE_CARRIED_TEXT_KEYS[root.typeOf(node)]?.has(key) &&
+      !(key === "fontFamily" && ruleVariantFamily(root.typeOf(node)))
     )
       throw new Error(`CATALOG_CANVAS_VISUAL_UNSUPPORTED:${node.id}:${key}`);
   const input = fieldBoxShapeInput(root, node, rect);

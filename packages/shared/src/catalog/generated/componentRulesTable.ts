@@ -1,3 +1,5 @@
+import { SPECTRUM_CODE_STACK } from "@composition/rendering/primitives/spectrumFonts";
+import { catalogCssFontFamily } from "../runtime/fontDefaults";
 import {
   GRID_LIST_ITEM_DROP_OVERLAY,
   GRID_LIST_ITEM_LEADING_CHILDREN,
@@ -4932,10 +4934,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
         },
 
-        // ADR-912 위험군 해소(2026-06-04): Code catalog 측정/렌더 drift 차단. spec render.shapes
-        //   fontFamily.mono + fontWeight 400 ↔ buildCatalogShapes fallback sans/500.
-        //   rule fontFamily(mono) + textWeight(400) 명시(buildCatalogShapes visual.fontFamily 읽음).
-        fontFamily: "JetBrains Mono, Consolas, monospace",
+        // The S2 code font (`font: 'code'` — `source-code-pro`, a face both consumers load) at weight 400; the
+        //   Canvas draws this family (`buildCatalogShapes` reads `visual.fontFamily`), the DOM the root selector's.
+        fontFamily: SPECTRUM_CODE_STACK,
 
         textWeight: 400,
       },
@@ -4977,14 +4978,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "inline-flex",
         alignItems: "center",
       },
-      // The element is `<code>`: the browser's monospace would reach the DOM only (no mono font is bundled, so
-      //   the Canvas draws the page font) — inherit it, and state the variant's weight the Canvas draws.
+      // The element is `<code>`: the DOM draws the variant's code font (not the browser's monospace) at the
+      //   variant's weight — what the Canvas draws; a glyph the code font lacks (Hangul · kana) takes the default
+      //   family in both (`catalogCssFontFamily` — the Canvas's fallback chain), not an OS font.
       composition: {
         delegation: [],
         rootSelectors: {
           "&": {
             styles: {
-              "font-family": "inherit",
+              "font-family": catalogCssFontFamily(SPECTRUM_CODE_STACK),
               "font-weight": "400",
             },
           },
@@ -8857,10 +8859,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
         },
 
-        // ADR-912 위험군 해소(2026-06-04): Kbd catalog 측정/렌더 drift 차단. spec render.shapes
-        //   fontFamily.mono + fontWeight 500(키 표시 약간 굵게, Kbd.spec L153) ↔ buildCatalogShapes
-        //   fallback sans/500. fontFamily(mono) 명시 + textWeight 500(spec 일치).
-        fontFamily: "JetBrains Mono, Consolas, monospace",
+        // The S2 code font (as Code) at weight 500 (a key label a little bolder); the Canvas draws this family,
+        //   the DOM the root selector's.
+        fontFamily: SPECTRUM_CODE_STACK,
 
         textWeight: 500,
       },
@@ -8906,14 +8907,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "inline-flex",
         alignItems: "center",
       },
-      // The element is `<kbd>`: the browser's monospace would reach the DOM only (no mono font is bundled, so
-      //   the Canvas draws the page font) — inherit it, and state the variant's weight the Canvas draws.
+      // The element is `<kbd>`: the DOM draws the variant's code font (not the browser's monospace) at the
+      //   variant's weight — what the Canvas draws; a glyph the code font lacks (Hangul · kana) takes the default
+      //   family in both (`catalogCssFontFamily` — the Canvas's fallback chain), not an OS font.
       composition: {
         delegation: [],
         rootSelectors: {
           "&": {
             styles: {
-              "font-family": "inherit",
+              "font-family": catalogCssFontFamily(SPECTRUM_CODE_STACK),
               "font-weight": "500",
             },
           },

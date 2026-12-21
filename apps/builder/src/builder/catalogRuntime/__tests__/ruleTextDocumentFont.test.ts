@@ -12,6 +12,7 @@ import type { CatalogTextFont, CatalogTextMeasure } from "../compositionRoot";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
 import { catalogRuleShapes } from "../ruleShapes";
+import { CatalogCanvasScene } from "../canvasScene";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
@@ -64,7 +65,8 @@ async function place(type: string) {
           id: NODE,
           definitionId: catalogPaletteDefinitionId(graph.library, type),
           children: [],
-          props: type === "Kbd" ? { children: { kind: "set", value: "K" } } : {},
+          props:
+            type === "Kbd" ? { children: { kind: "set", value: "K" } } : {},
           visual: {},
           sizing: {},
           descendantOverrides: [],
@@ -90,8 +92,7 @@ async function place(type: string) {
       type,
       authoredVisual: catalogAuthoredVisual(root, record),
     }).find((shape) => shape.type === "text") as unknown as
-      | { fontFamily: string; fontWeight: number }
-      | undefined;
+      { fontFamily: string; fontWeight: number } | undefined;
   };
   return { fonts, root, textOf };
 }
@@ -106,15 +107,33 @@ describe("rule text follows the document font", () => {
 
   it("a variant's own family stays over the document font", async () => {
     const { textOf } = await place("Kbd");
-    expect(textOf("Kbd")!.fontFamily).toContain("JetBrains Mono");
+    expect(textOf("Kbd")!.fontFamily).toMatch(/^source-code-pro\b/);
   });
+
+  for (const type of ["Code", "Kbd"] as const)
+    it(`${type}: the record carries the code font — the Canvas measures and loads the face it draws`, async () => {
+      const { fonts, root } = await place(type);
+      const record = [...root.canvasInputs.values()].find(
+        (node) => root.typeOf(node) === type,
+      )!;
+      expect(String(record.visual.fontFamily)).toMatch(/^source-code-pro\b/);
+      const measured = fonts.filter(({ text }) => text === "K");
+      if (type === "Kbd") expect(measured.length).toBeGreaterThan(0);
+      for (const { font } of measured)
+        expect(font.fontFamily).toMatch(/^source-code-pro\b/);
+      // the Canvas scene binds the node (the rule painter reads the family it carries)
+      const scene = new CatalogCanvasScene(root);
+      expect(scene.stream.boundsMap.has(record.id)).toBe(true);
+    });
 
   it("a date input measures its segments in the font it draws them with", async () => {
     const { fonts, root } = await place("DateField");
     const id = [...root.canvasInputs.values()].find(
       (node) => root.typeOf(node) === "DateInput",
     )!.id;
-    const texts = new Set(root.dateSegmentPaint(id)!.runs.map((run) => run.text));
+    const texts = new Set(
+      root.dateSegmentPaint(id)!.runs.map((run) => run.text),
+    );
     const measured = fonts.filter(({ text }) => texts.has(text));
     expect(measured.length).toBeGreaterThan(0);
     for (const { font } of measured) {

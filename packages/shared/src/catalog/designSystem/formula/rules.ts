@@ -517,6 +517,10 @@ const MARKER_GAP = (type: "Step" | "TimelineItem") =>
       block.iconGap = px(py);
       // the end room: a Step's text ↔ the next step (siblings), a Timeline item ↔ the next (blocks)
       block.spacing = px(type === "Step" ? py : height / 2);
+      // the line's gap to the mark and its minimum keep the default's px on a desktop, as device lengths — a
+      // touch device grows them with the text (the mark is a fixed graphic)
+      block.trackGap = px(Number(block.trackGap));
+      block.minTrack = px(Number(block.minTrack));
     }
     if (type === "TimelineItem") {
       // the title · date · description stack keeps the default's 2 — as a device length

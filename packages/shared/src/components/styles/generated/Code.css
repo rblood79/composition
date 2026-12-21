@@ -90,7 +90,7 @@
 
 
   .react-aria-Code {
-    font-family: inherit;
+    font-family: source-code-pro, "Source Code Pro", Monaco, Pretendard, monospace;
     font-weight: 400;
   }
 

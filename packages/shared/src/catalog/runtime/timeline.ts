@@ -33,6 +33,33 @@ import { catalogRuleLengthCss } from "./deviceTypography";
  * 작성값 (또는 연결된 행의 상태 필드, resolver) 이다.
  */
 
+/** The active design system set's TimelineItem block at a size. */
+const activeItemBlock = (size: TimelineSize) =>
+  activeComponentRulesTable().TimelineItem.sizes[size] as
+    Record<string, unknown> | undefined;
+const numberOf = (value: unknown): number | undefined =>
+  typeof value === "number" ? value : undefined;
+
+/** The connector's gap to the marker in px — the active set's (both consumers place the line with it). */
+export const catalogTimelineTrackGap = (
+  size: TimelineSize,
+): number | undefined => numberOf(activeItemBlock(size)?.trackGap);
+
+/**
+ * The connector's gap to the marker and its minimum as CSS, when the set states either as a device length (a
+ * touch device grows them with the text around — the marker is a fixed graphic); else `undefined`.
+ */
+function catalogTimelineLineCss(
+  block: Record<string, unknown> | undefined,
+): { gap: string; min: string } | undefined {
+  const gap = catalogRuleLengthCss(block, "trackGap", Number(block?.trackGap));
+  const min = catalogRuleLengthCss(block, "minTrack", Number(block?.minTrack));
+  if (typeof gap !== "string" && typeof min !== "string") return undefined;
+  const css = (value: string | number) =>
+    typeof value === "number" ? px(value) : value;
+  return { gap: css(gap), min: css(min) };
+}
+
 /** The px a size's title line is (the TimelineItem rule's `lineHeight` token — the device set's). */
 export function catalogTimelineLineHeight(size: TimelineSize): number {
   const ref = TIMELINE_ITEM_RULE.sizes[size]?.lineHeight;
@@ -115,13 +142,16 @@ export function catalogTimelineLayout(
     };
   }
   if (typeof derived?._timelineItemOrientation !== "string") return {};
-  if (derived._timelineItemOrientation === "horizontal")
+  if (derived._timelineItemOrientation === "horizontal") {
+    const size = catalogTimelineSize(derived._timelineItemSize);
+    const block = activeItemBlock(size);
     return {
       flexGrow: 1,
       flexShrink: 1,
       flexBasis: "0px",
-      minWidth: `${catalogTimelineItemMinMain(catalogTimelineSize(derived._timelineItemSize))}px`,
+      minWidth: `${catalogTimelineItemMinMain(size, numberOf(block?.trackGap), numberOf(block?.minTrack))}px`,
     };
+  }
   const start = derived._timelineItemSide === "start";
   return {
     ...(start ? { alignItems: "flex-end" } : {}),
@@ -139,7 +169,7 @@ export function catalogTimelineDomStyle(
 ): Record<string, string | number> {
   const layout = catalogTimelineLayout(derived);
   if (typeof derived?._timelineItemOrientation !== "string") return layout;
-  const style = {
+  const style: Record<string, string | number> = {
     ...layout,
     paddingTop: px(Number(derived._timelinePadTop)),
     paddingRight: px(Number(derived._timelinePadRight)),
@@ -177,6 +207,9 @@ export function catalogTimelineDomStyle(
   );
   if (typeof spacing === "string")
     style[horizontal ? "paddingRight" : "paddingBottom"] = spacing;
+  const line = catalogTimelineLineCss(block);
+  if (line && horizontal)
+    style.minWidth = `calc(${Number(block?.iconSize)}px + ${line.gap} * 2 + ${line.min})`;
   return style;
 }
 
@@ -216,7 +249,12 @@ export function catalogTimelineChromeDom(
   | undefined {
   if (typeof derived?._timelineItemStatus !== "string") return undefined;
   const geometry = catalogTimelineGeometryOf(derived);
-  const anchors = catalogTimelineChromeAnchors(geometry);
+  const block = activeItemBlock(geometry.size);
+  const anchors = catalogTimelineChromeAnchors({
+    ...geometry,
+    trackGap: numberOf(block?.trackGap),
+  });
+  const gap = catalogTimelineLineCss(block)?.gap;
   const colors = catalogTimelineChromeColors(geometry.status);
   const place = (anchor: TimelineChromeAnchor) =>
     Object.fromEntries(
@@ -240,9 +278,33 @@ export function catalogTimelineChromeDom(
       ? {
           connector: {
             ...place(anchors.connector),
+            ...catalogTimelineConnectorCss(
+              anchors.marker,
+              geometry.orientation === "horizontal",
+              gap,
+            ),
             background: tokenToCSSVar(colors.connector),
           },
         }
       : {}),
+  };
+}
+
+/**
+ * The connector's ends written with the set's device gap (`catalogTimelineChromeAnchors` with the gap as CSS):
+ * from the marker's edge the gap on, to the gap before the item's end (vertical: before the next marker).
+ */
+function catalogTimelineConnectorCss(
+  marker: TimelineChromeAnchor,
+  horizontal: boolean,
+  gap: string | undefined,
+): Record<string, string> {
+  if (gap === undefined) return {};
+  const size = marker.width ?? 0;
+  if (horizontal) return { left: `calc(${px(size)} + ${gap})`, right: gap };
+  const top = marker.top ?? 0;
+  return {
+    top: `calc(${px(top + size)} + ${gap})`,
+    bottom: `calc(${gap} - ${px(top)})`,
   };
 }

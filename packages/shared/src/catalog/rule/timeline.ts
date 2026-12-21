@@ -35,6 +35,18 @@ export type TimelineStatus = (typeof TIMELINE_STATUSES)[number];
 export type TimelineSide = "start" | "end";
 
 /**
+ * 고정 값 — `connectorThickness` = 선 두께 (Step 의 선과 같은 2), `connectorGap` = 표식과 선 끝 사이
+ * (Step 의 `trackGap` 과 같은 4), `minTrack` = 가로 항목의 선이 줄지 않는 최소 (Step 과 같은 16),
+ * `textGap` = 제목 · 날짜 · 설명 사이.
+ */
+export const TIMELINE_LAYOUT = {
+  connectorThickness: 2,
+  connectorGap: 4,
+  minTrack: 16,
+  textGap: 2,
+} as const;
+
+/**
  * 크기별 값 — `marker` = 표식 지름, `markerGap` = 표식과 글자 간격, `spacing` = 다음 항목까지 (항목의
  * 끝 여백 — 선이 이 안을 지난다), `secondary` = 날짜 · 설명 글자의 단계 이름 (제목보다 한 단계 아래 —
  * Step 설명과 같은 값. px 가 아니라 단계 변수라 터치 기기에서 제목과 함께 자란다). 제목 글자 = `text-xs · sm · base`.
@@ -53,24 +65,15 @@ const sizeBlock = (
   iconSize: marker,
   iconGap: markerGap,
   spacing,
+  // (the connector's gap to the marker and its minimum — a design system set may state them as device lengths)
+  trackGap: TIMELINE_LAYOUT.connectorGap,
+  minTrack: TIMELINE_LAYOUT.minTrack,
   secondary,
 });
 const SIZE_VALUES = {
   S: sizeBlock("text-xs", 8, 8, 12, "text-2xs"),
   M: sizeBlock("text-sm", 12, 12, 16, "text-xs"),
   L: sizeBlock("text-base", 16, 12, 20, "text-sm"),
-} as const;
-
-/**
- * 고정 값 — `connectorThickness` = 선 두께 (Step 의 선과 같은 2), `connectorGap` = 표식과 선 끝 사이
- * (Step 의 `trackGap` 과 같은 4), `minTrack` = 가로 항목의 선이 줄지 않는 최소 (Step 과 같은 16),
- * `textGap` = 제목 · 날짜 · 설명 사이.
- */
-export const TIMELINE_LAYOUT = {
-  connectorThickness: 2,
-  connectorGap: 4,
-  minTrack: 16,
-  textGap: 2,
 } as const;
 
 /** 예정 표식의 테두리 폭 (Step 의 남음 표식과 같은 폭 토큰). */
@@ -203,10 +206,15 @@ export interface TimelineChromeRect {
  *   `connectorGap` 앞까지 · 표식의 가운데 높이.
  */
 export function catalogTimelineChromeAnchors(
-  input: TimelineItemGeometryInput & { last: boolean },
+  input: TimelineItemGeometryInput & {
+    last: boolean;
+    /** The connector's gap to the marker — the set's (the runtime passes it); the rule's own else. */
+    trackGap?: number;
+  },
 ): { marker: TimelineChromeAnchor; connector?: TimelineChromeAnchor } {
   const marker = SIZE_VALUES[input.size].iconSize;
-  const { connectorThickness: thick, connectorGap: cg } = TIMELINE_LAYOUT;
+  const thick = TIMELINE_LAYOUT.connectorThickness;
+  const cg = input.trackGap ?? SIZE_VALUES[input.size].trackGap;
   if (input.orientation === "horizontal") {
     const markerAnchor: TimelineChromeAnchor =
       input.side === "start"
@@ -303,11 +311,12 @@ export function catalogTimelineChromeColors(status: TimelineStatus): {
   return { markerFill: c.markerCompleted, connector: c.connectorCompleted };
 }
 
-/** 항목의 주축 최소 (가로 = 최소 폭) — 표식 + 선의 최소. */
-export const catalogTimelineItemMinMain = (size: TimelineSize): number =>
-  SIZE_VALUES[size].iconSize +
-  TIMELINE_LAYOUT.connectorGap * 2 +
-  TIMELINE_LAYOUT.minTrack;
+/** 항목의 주축 최소 (가로 = 최소 폭) — 표식 + 선의 최소 (`trackGap` · `minTrack` = 쓰는 한 벌의 값). */
+export const catalogTimelineItemMinMain = (
+  size: TimelineSize,
+  trackGap: number = SIZE_VALUES[size].trackGap,
+  minTrack: number = SIZE_VALUES[size].minTrack,
+): number => SIZE_VALUES[size].iconSize + trackGap * 2 + minTrack;
 
 const timelineBox = {
   display: "flex",

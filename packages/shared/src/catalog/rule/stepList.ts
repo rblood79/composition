@@ -59,6 +59,9 @@ const sizeBlock = (font: string, iconSize: number, iconGap: number) => ({
   iconGap,
   // (the room after a step's text — a design system set states its own)
   spacing: STEP_LAYOUT.textSeparation,
+  // (the line's gap to the visual and its minimum — a design system set may state them as device lengths)
+  trackGap: STEP_LAYOUT.trackGap,
+  minTrack: STEP_LAYOUT.minTrack,
 });
 const SIZE_BLOCKS = {
   S: sizeBlock("text-xs", 8, 4),
@@ -125,9 +128,15 @@ export const catalogStepSize = (value: unknown): StepSize =>
     ? (value as StepSize)
     : "M";
 
-/** 단계의 주축 최소 (가로 = 최소 폭, 세로 = 최소 높이). */
-export const catalogStepMinMain = (size: StepSize): number =>
-  SIZE_BLOCKS[size].iconSize + STEP_LAYOUT.trackGap * 2 + STEP_LAYOUT.minTrack;
+/**
+ * 단계의 주축 최소 (가로 = 최소 폭, 세로 = 최소 높이). `trackGap` · `minTrack` = 쓰는 한 벌의 크기 블록
+ * 값 (runtime 이 넘긴다 — 없으면 이 rule 의 값).
+ */
+export const catalogStepMinMain = (
+  size: StepSize,
+  trackGap: number = SIZE_BLOCKS[size].trackGap,
+  minTrack: number = SIZE_BLOCKS[size].minTrack,
+): number => SIZE_BLOCKS[size].iconSize + trackGap * 2 + minTrack;
 
 /** 세로 방향 — 라벨 첫 줄과 표식의 가운데를 맞추는 두 offset (표식 top · 글자 top). */
 function verticalOffsets(size: StepSize, lineHeight: number) {
@@ -194,9 +203,12 @@ export function catalogStepChromeAnchors(input: {
   size: StepSize;
   last: boolean;
   lineHeight: number;
+  /** The line's gap to the visual — the set's (the runtime passes it); the rule's own else. */
+  trackGap?: number;
 }): { visual: StepChromeAnchor; track?: StepChromeAnchor } {
   const visual = SIZE_BLOCKS[input.size].iconSize;
-  const { trackThickness: thick, trackGap: gap } = STEP_LAYOUT;
+  const thick = STEP_LAYOUT.trackThickness;
+  const gap = input.trackGap ?? SIZE_BLOCKS[input.size].trackGap;
   if (input.orientation === "vertical") {
     const { visualTop } = verticalOffsets(input.size, input.lineHeight);
     return {

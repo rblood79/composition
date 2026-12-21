@@ -24,7 +24,10 @@ import {
   STEP_VISUAL_BORDER,
   type StepState,
 } from "../../../../../packages/shared/src/catalog/rule/stepList";
-import { catalogStepLineHeight } from "../../../../../packages/shared/src/catalog/runtime/stepList";
+import {
+  catalogStepLineHeight,
+  catalogStepTrackGap,
+} from "../../../../../packages/shared/src/catalog/runtime/stepList";
 import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule/themeRadius";
 import {
   catalogTimelineChromeColors,
@@ -32,7 +35,10 @@ import {
   TIMELINE_ITEM_TYPE,
   TIMELINE_MARKER_BORDER,
 } from "../../../../../packages/shared/src/catalog/rule/timeline";
-import { catalogTimelineGeometryOf } from "../../../../../packages/shared/src/catalog/runtime/timeline";
+import {
+  catalogTimelineGeometryOf,
+  catalogTimelineTrackGap,
+} from "../../../../../packages/shared/src/catalog/runtime/timeline";
 import {
   catalogRatingBox,
   catalogRatingScaledStarPaths,
@@ -612,6 +618,7 @@ export function catalogStepChromeShapes(
     size,
     last: derived._stepLast === true,
     lineHeight: catalogStepLineHeight(size),
+    trackGap: catalogStepTrackGap(size),
     width: input.rect.width,
     height: input.rect.height,
   });
@@ -736,6 +743,7 @@ export function catalogTimelineChromeShapes(
   const geometry = catalogTimelineGeometryOf(derived);
   const { marker, connector } = catalogTimelineChromeRects({
     ...geometry,
+    trackGap: catalogTimelineTrackGap(geometry.size),
     width: input.rect.width,
     height: input.rect.height,
   });

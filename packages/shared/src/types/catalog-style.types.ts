@@ -346,6 +346,9 @@ export interface ComponentRuleSize {
    * generate-css virtual 이 `--icon-gap: {iconGap}px` 로 emit. iconSize(--icon-size)와 대칭.
    */
   iconGap?: number | string;
+  /** Step · TimelineItem: the line's gap to the mark and the line's minimum length, in px. */
+  trackGap?: number | string;
+  minTrack?: number | string;
   /**
    * tree depth 당 좌측 들여쓰기 base (ADR-912 R1 후속 — TreeItem catalog cutover).
    * DOM 은 RAC 가 `--tree-item-level` CSS 변수를 주입하고 `Tree.css` 가

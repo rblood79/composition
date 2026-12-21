@@ -588,6 +588,10 @@ export function ruleTypeDefinition(
       : undefined;
   if (typeof defaultVariant?.textWeight === "number")
     visual.fontWeight = defaultVariant.textWeight;
+  // (the variant's own family — Code · Kbd's code font: the record carries it as it carries the weight, so the
+  //  Canvas measures, loads and draws the face the DOM draws, and no inherited family stands over it)
+  if (typeof defaultVariant?.fontFamily === "string")
+    visual.fontFamily = defaultVariant.fontFamily;
   const choices: Record<string, Scalar[]> = {};
   const choose = (
     prop: "variant" | "size" | "density",

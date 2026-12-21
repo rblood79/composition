@@ -38,6 +38,32 @@ export const catalogStepListOrientation = (
 ): StepOrientation =>
   props.orientation === "vertical" ? "vertical" : "horizontal";
 
+/** The active design system set's Step block at a size. */
+const activeStepBlock = (size: StepSize) =>
+  activeComponentRulesTable().Step.sizes[size] as
+    Record<string, unknown> | undefined;
+const numberOf = (value: unknown): number | undefined =>
+  typeof value === "number" ? value : undefined;
+
+/** The line's gap to the visual in px — the active set's (both consumers place the line with it). */
+export const catalogStepTrackGap = (size: StepSize): number | undefined =>
+  numberOf(activeStepBlock(size)?.trackGap);
+
+/**
+ * The line's gap to the visual and its minimum as CSS, when the set states either as a device length (a touch
+ * device grows them with the text around — the visual is a fixed graphic); else `undefined` (the px stand).
+ */
+function catalogStepLineCss(
+  block: Record<string, unknown> | undefined,
+): { gap: string; min: string } | undefined {
+  const gap = catalogRuleLengthCss(block, "trackGap", Number(block?.trackGap));
+  const min = catalogRuleLengthCss(block, "minTrack", Number(block?.minTrack));
+  if (typeof gap !== "string" && typeof min !== "string") return undefined;
+  const css = (value: string | number) =>
+    typeof value === "number" ? px(value) : value;
+  return { gap: css(gap), min: css(min) };
+}
+
 /** The px a step size's label line is (the Step rule's `lineHeight` token — the device set's). */
 export function catalogStepLineHeight(size: StepSize): number {
   const ref = STEP_RULE.sizes[size]?.lineHeight;
@@ -105,7 +131,9 @@ export function catalogStepListLayout(
   if (derived?._stepListOrientation === "vertical")
     return { flexDirection: "column", alignItems: "stretch" };
   if (typeof derived?._stepOrientation !== "string") return {};
-  const min = `${catalogStepMinMain(catalogStepSize(derived._stepSize))}px`;
+  const size = catalogStepSize(derived._stepSize);
+  const block = activeStepBlock(size);
+  const min = `${catalogStepMinMain(size, numberOf(block?.trackGap), numberOf(block?.minTrack))}px`;
   return derived._stepOrientation === "vertical"
     ? { minHeight: min }
     : { flexGrow: 1, flexShrink: 1, flexBasis: "0px", minWidth: min };
@@ -122,7 +150,7 @@ export function catalogStepDomStyle(
   derived: Readonly<Record<string, unknown>> | undefined,
 ): Record<string, string | number> {
   if (typeof derived?._stepOrientation !== "string") return {};
-  const style = {
+  const style: Record<string, string | number> = {
     ...catalogStepListLayout(derived),
     paddingTop: px(Number(derived._stepPadTop)),
     paddingRight: px(Number(derived._stepPadRight)),
@@ -139,6 +167,10 @@ export function catalogStepDomStyle(
   if (typeof gap === "string")
     style[vertical ? "paddingLeft" : "paddingBottom"] =
       `calc(${Number(block?.iconSize)}px + ${gap})`;
+  const line = catalogStepLineCss(block);
+  if (line)
+    style[vertical ? "minHeight" : "minWidth"] =
+      `calc(${Number(block?.iconSize)}px + ${line.gap} * 2 + ${line.min})`;
   const spacing = catalogRuleLengthCss(
     block,
     "spacing",
@@ -171,12 +203,14 @@ export function catalogStepChromeDom(
   if (typeof derived?._stepState !== "string") return undefined;
   const size = catalogStepSize(derived._stepSize);
   const state = derived._stepState as StepState;
+  const block = activeStepBlock(size);
   const anchors = catalogStepChromeAnchors({
     orientation:
       derived._stepOrientation === "vertical" ? "vertical" : "horizontal",
     size,
     last: derived._stepLast === true,
     lineHeight: catalogStepLineHeight(size),
+    trackGap: numberOf(block?.trackGap),
   });
   const colors = catalogStepChromeColors({
     state,
@@ -206,6 +240,11 @@ export function catalogStepChromeDom(
       ? {
           track: {
             ...place({ ...anchors.track }),
+            ...catalogStepTrackLineCss(
+              anchors.visual,
+              derived._stepOrientation === "vertical",
+              catalogStepLineCss(block)?.gap,
+            ),
             background: tokenToCSSVar(colors.track),
           },
         }
@@ -215,5 +254,24 @@ export function catalogStepChromeDom(
     number: String(derived._stepNumber ?? ""),
     label: tokenToCSSVar(colors.label),
     description: tokenToCSSVar(colors.description),
+  };
+}
+
+/**
+ * The line's ends written with the set's device gap (`catalogStepChromeAnchors` with the gap as CSS): from the
+ * visual's edge the gap on, to the gap before the step's end (a vertical line: before the next visual).
+ */
+function catalogStepTrackLineCss(
+  visual: { top?: number; width?: number },
+  vertical: boolean,
+  gap: string | undefined,
+): Record<string, string> {
+  if (gap === undefined) return {};
+  const size = visual.width ?? 0;
+  if (!vertical) return { left: `calc(${px(size)} + ${gap})`, right: gap };
+  const top = visual.top ?? 0;
+  return {
+    top: `calc(${px(top + size)} + ${gap})`,
+    bottom: `max(0px, calc(${gap} - ${px(top)}))`,
   };
 }
