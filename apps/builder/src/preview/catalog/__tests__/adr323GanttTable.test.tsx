@@ -235,6 +235,28 @@ it("ko 사이트의 Gantt 열 머리글 · 척도 이름 · 표 이름은 한국
   }
 });
 
+/**
+ * The element `find` returns once it has stayed the same one (still in the document) over a pause.
+ * A Gantt's rows are drawn again once after the first paint (a lazy chunk · the virtualizer's row
+ * estimate settling); on a loaded machine that happens after a test found its grip, so the focus and
+ * keys went to an element already gone (live: focus fell to `body`, `grip.isConnected` false).
+ */
+async function stableElement<T extends Element>(
+  find: () => T | null | undefined,
+  pause = 200,
+): Promise<T> {
+  let found: T | null | undefined;
+  await waitFor(async () => {
+    const first = find();
+    expect(first).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, pause));
+    expect(first!.isConnected).toBe(true);
+    expect(find()).toBe(first);
+    found = first;
+  });
+  return found!;
+}
+
 // ADR-335 Phase 3 (완성도 7(c)) — a Gantt row's name is its task's: RAC reads its row header cell's
 // `textValue` (`TableCollection.getTextValue`) — a keyboard row move says where it drops by name
 // (「Insert after 」 before: the cell's children are its tree row part).
@@ -242,9 +264,9 @@ it("행 순서 키 끌기는 놓을 자리를 행 이름으로 말한다", async
   const { h } = await openGantt(0, "authored");
   try {
     await h.view.findByRole("treegrid");
-    const grip = await h.view.findByRole("button", {
-      name: /Reorder rows · Project brief/,
-    });
+    const grip = await stableElement(() =>
+      h.view.queryByRole("button", { name: /Reorder rows · Project brief/ }),
+    );
     act(() => grip.focus());
     fireEvent.keyDown(grip, { key: "Enter" });
     fireEvent.keyUp(grip, { key: "Enter" });
@@ -2681,13 +2703,11 @@ describe("Gantt 행 끌기 — RAC useDragAndDrop", () => {
     act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   /** Drags the row of `key` by keyboard: Enter on its grip, `arrows` × ↓, then `end`. */
   async function drag(key: string, arrows: number, end = "Enter") {
-    const grip = await waitFor(() => {
-      const found = document.querySelector<HTMLElement>(
+    const grip = await stableElement(() =>
+      document.querySelector<HTMLElement>(
         `[data-gantt-row-key="${key}"] > .catalog-row-drag-handle`,
-      );
-      expect(found).toBeTruthy();
-      return found!;
-    });
+      ),
+    );
     // (Keyboard modality — RAC keeps a pointer-focused cell child's focus on its row.)
     fireEvent.keyDown(document.body, { key: "Tab" });
     fireEvent.keyUp(document.body, { key: "Tab" });
