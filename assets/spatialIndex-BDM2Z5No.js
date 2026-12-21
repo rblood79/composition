@@ -1,0 +1,1 @@
+export{i as initSpatialIndex}from"./spatialIndex-CTD55Ti2.js";
