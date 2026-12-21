@@ -1,6 +1,6 @@
 #!/bin/bash
 # Stop Hook: Type Check Gate (asyncRewake 모드)
-# agent가 응답 완료 시 백그라운드로 pnpm type-check 실행.
+# agent가 응답 완료 시 백그라운드로 바뀐 패키지의 type-check 실행 (전체 검사는 codex:preflight).
 # settings.json 에서 asyncRewake:true 로 등록됨 → exit 2 시 모델 재호출(논블로킹).
 # 성공(exit 0)이면 사용자 흐름을 막지 않음. 재호출 system-reminder 에는 stderr 가, stderr 가
 # 비어 있으면 stdout 이 실린다 (hooks 문서 asyncRewake) — 이 스크립트는 stderr 를 쓰지 않으므로
@@ -134,13 +134,26 @@ if [ -z "$CHANGED_TS" ]; then
   exit 0
 fi
 
-# type-check 실행
-if ! TYPE_CHECK_OUTPUT=$(pnpm type-check 2>&1); then
+# 바뀐 파일이 속한 패키지만 type-check (2026-12-22 사용자 결정).
+# Why: 턴마다 monorepo 전체 type-check 를 돌려 수정 하나보다 검사가 컸다. 전체 검사 (내 export 변경이
+#   다른 패키지를 깨는 경우 포함) 는 완료 전 `pnpm run codex:preflight` (codex:typecheck) 가 맡는다.
+#   apps/* · packages/* 밖의 .ts (scripts/ 등) 는 어느 패키지 type-check 도 보지 않으므로 건너뛴다.
+FILTERS=()
+for dir in $(printf '%s\n' "$CHANGED_TS" | grep -oE '^(apps|packages)/[^/]+' | sort -u); do
+  name=$(jq -r 'select(.scripts["type-check"] != null) | .name // empty' "$dir/package.json" 2>/dev/null || true)
+  [ -n "$name" ] && FILTERS+=(--filter "$name")
+done
+if [ "${#FILTERS[@]}" -eq 0 ]; then
+  exit 0
+fi
+TYPE_CHECK_CMD="pnpm ${FILTERS[*]} run type-check"
+
+if ! TYPE_CHECK_OUTPUT=$(pnpm "${FILTERS[@]}" run type-check 2>&1); then
   # asyncRewake: exit 2 로 모델 재호출 (stderr 비어 있으므로 stdout 이 system-reminder 로 전달)
-  report_failure type-check "type-check 실패. 아래 에러를 수정하세요:" "$TYPE_CHECK_OUTPUT"
-  ledger typecheck fail --cmd "pnpm type-check" --exit 2
+  report_failure type-check "type-check 실패 ($TYPE_CHECK_CMD). 아래 에러를 수정하세요:" "$TYPE_CHECK_OUTPUT"
+  ledger typecheck fail --cmd "$TYPE_CHECK_CMD" --exit 2
   exit 2
 fi
 
-ledger typecheck pass --cmd "pnpm type-check"
+ledger typecheck pass --cmd "$TYPE_CHECK_CMD"
 exit 0

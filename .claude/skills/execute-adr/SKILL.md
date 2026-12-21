@@ -26,15 +26,22 @@ disable-model-invocation: true
 ## 구현과 검증
 
 Phase의 변경 범위와 성공 기준을 짧게 알리고 필요한 도메인 지침만 읽습니다.
-회귀 조건은 인접 테스트로 고정하고 실제 phase gate를 실행합니다.
-TS 변경은 typecheck, catalog rule 의 CSS 반영 값 변경은 `pnpm generate:css` (palette 입력도
-바뀌면 `pnpm build:specs`), 렌더링 변경은 `cross-check`, 사용자-가시 흐름은 `evaluate`,
-성능 경로는 `pnpm gate:perf-ratchet`, 심볼 삭제·개명 뒤는 `pnpm docs:stale-symbols` 로 확인합니다.
-registration·resolved-tree wiring·schema 변경은 unit PASS뿐 아니라 실제 Builder 경로를
-exercise합니다. 사용자-가시 동작이 바뀐 phase 는 닫기 전 `evaluator` 의 독립 확인을 1회 거칩니다
-([verify](../verify/SKILL.md) §5). 검증 실패는 승인 범위에서 원인을 해결하고 영향받은 검사만 재실행합니다.
 
-판독은 phase 당 1회 + 수리 검증 1회가 상한입니다. 수리 검증에서 HIGH 0 이면 실행자가 닫힘을
+검증은 두 층으로 나눕니다 (2026-12-22 사용자 결정 — phase 마다 전체 게이트를 돌려 구현보다 검사가 컸다.
+Anthropic 가이드도 변경마다 좁은 검사 · 과검증 회피 · 자기 검증용 subagent 자제를 권한다).
+
+- **phase 마다 (좁은 검사)**: 회귀 조건을 인접 테스트로 고정해 그 테스트만 돌리고, TS 변경은 바뀐 패키지의
+  type-check (Stop hook 이 돈다), catalog rule 의 CSS 반영 값 변경은 `pnpm generate:css` (palette 입력도 바뀌면
+  `pnpm build:specs`) 로 산출물을 맞춥니다. breakdown 이 정한 phase gate 측정 (go/no-go · 예산) 도 그 phase 에서 합니다.
+- **실행 범위 끝에 1회 (무거운 검사)** — 이번에 실행한 phase 묶음이 끝난 뒤: 렌더링 변경은 `cross-check`,
+  사용자-가시 흐름 · registration · resolved-tree wiring · schema 는 실제 Builder 에서 `evaluate`, 성능 경로는
+  `pnpm gate:perf-ratchet`, 심볼 삭제·개명 뒤는 `pnpm docs:stale-symbols`, 그리고 `pnpm run codex:preflight`.
+  사용자-가시 동작이 바뀌었으면 그 뒤 `evaluator` 독립 확인 1회 ([verify](../verify/SKILL.md) §5).
+- **예외**: 다음 phase 가 이번 phase 의 사용자-가시 동작 · 렌더 결과에 기대면 (그 위에 쌓으면) 해당 검사만 이번 phase 에서 합니다.
+
+검증 실패는 승인 범위에서 원인을 해결하고 영향받은 검사만 재실행합니다.
+
+판독도 실행 범위 끝에 1회 + 수리 검증 1회가 상한입니다. 수리 검증에서 HIGH 0 이면 실행자가 닫힘을
 선언하고, production 재현이 없는 커버리지 지적은 LOW deferred 로 둡니다
 ([판독 루프 종결](../../rules/review-loop-closure.md)).
 
@@ -43,11 +50,11 @@ exercise합니다. 사용자-가시 동작이 바뀐 phase 는 닫기 전 `evalu
 절과 breakdown 에 둡니다. 실행·closure 명령은 `.agents/README.md`, 상태 전이는
 [ADR 작성 규칙](../../rules/adr-writing.md)을 참조합니다.
 
-Phase 가 닫히면 다섯 곳을 갱신합니다 — ADR 본문 Status 의 Phase 인용 블록, breakdown §기록,
-상태 메모 조각 `docs/adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md` (README 맨 위에 쓰던 현황 공지 —
+Phase 가 닫히면 ADR 본문 Status 의 Phase 인용 블록과 breakdown §기록만 갱신하고 (중단 대비 인수인계)
+다음 승인된 Phase 로 갑니다. 실행 범위가 끝나면 나머지 세 곳을 한 번에 갱신합니다 — 상태 메모 조각 `docs/adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md` (README 맨 위에 쓰던 현황 공지 —
 메모당 파일 하나, 형식 `docs/adr/log/README.md`), `docs/adr/README.md` (열려 있는 것 항목 ·
-권장 착수 순서 표), 변경 기록 조각 `docs/changelog/YYYY-MM-DD-<slug>.md` (Phase 단위 엔트리 —
-`docs/CHANGELOG.md` 는 보관본). 그 뒤 다음 승인된 Phase로 갑니다.
+권장 착수 순서 표), 변경 기록 조각 `docs/changelog/YYYY-MM-DD-<slug>.md` (실행 범위 단위 엔트리 —
+`docs/CHANGELOG.md` 는 보관본).
 전체 종결 시 Implemented 로 올리고 본문을 `git mv` 로 `docs/adr/completed/` 에 옮긴 뒤 README
 완료 표 · 열림/합계 수 · 링크를 맞춥니다. Phase 0 go/no-go 의 no-go 로 Deprecated 하거나
 측정 기록으로 종결하는 것도 정상 종결입니다.

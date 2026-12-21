@@ -17,7 +17,7 @@ Node/Turbo/pnpm 명령은 repo root에서 `pnpm` 스크립트로 실행합니다
 pnpm wasm:build:engine                              # fresh clone·엔진 변경 후 필수 (Rust+wasm-pack). pnpm install 의 postinstall 이 아이콘·팔레트·CSS 를 만든다
 pnpm dev                                            # 5173 · 충돌 시 pnpm dev:kill · 병렬 worktree 는 vite --port 5174 + 하니스 BUILDER_URL (업로드 live 는 5173 만)
 pnpm -F @composition/builder exec vitest run <path> # 실패 count 는 per-package 만 정확 — turbo 합산 금지
-pnpm run codex:typecheck                            # TS 변경 시 (Stop hook 도 사용)
+pnpm run codex:typecheck                            # TS 변경 시 전체
 pnpm run codex:preflight                            # 완료 전 기본 게이트 (guard · format · typecheck · registration · … · rule-size)
 pnpm docs:stale-symbols                             # 삭제·개명 커밋 뒤 — 문서가 없는 심볼을 인용하면 exit 1
 pnpm gate:g3-ratchet                                # 시각 비교 실패 기준선 대조 — 새 실패만 exit 1 · 통과로 바뀐 것은 --update
@@ -77,13 +77,13 @@ Skill/rule 정본은 `.claude/`, `.agents/skills`·`.agents/rules`의 항목은 
 - **버그·렌더링 수정**: `fix`로 원인을 확인하고 회귀를 고정합니다. 렌더링 버그는 CSS/Skia 두 타겟의 catalog 정의·origin template·CSS/DOM·Skia·editor 경로를 함께 확인하고 `cross-check`로 검증합니다 (`.claude/rules/canvas-rendering.md` §0).
 - **구현**: 한 변경의 회귀 테스트와 수리는 같은 담당자가 TDD (RED-GREEN-REFACTOR)로 진행합니다 (한 줄 수정·설정 변경은 생략 가능).
 - **ADR**: 생성은 사용자가 `create-adr`를 직접 요청한 경우에만 진행합니다. 다단계 계획은 ADR design breakdown (`docs/adr/design/*-breakdown.md`)이 정본이며 별도 계획 문서 계층을 신설하지 않습니다.
-- **리뷰·이슈 처리**: 완료 직전 `review`를 적용합니다. CRITICAL/HIGH 즉시 수정, MEDIUM 이하는 재현 여부로 가르며, 판독 루프는 phase 당 판독 1 + 수리 검증 1로 닫습니다 (`.claude/rules/review-loop-closure.md`). 중복·죽은 코드·단순화 정리 항목은 사용자가 제외하라고 하지 않는 한 적용합니다.
+- **리뷰·이슈 처리**: 완료 직전 `review`를 적용합니다. CRITICAL/HIGH 즉시 수정, MEDIUM 이하는 재현 여부로 가르며, 판독 루프는 작업 당 판독 1 + 수리 검증 1로 닫습니다 (`.claude/rules/review-loop-closure.md`). 중복·죽은 코드·단순화 정리 항목은 사용자가 제외하라고 하지 않는 한 적용합니다.
 - **마크다운 표 편집**: 다중 부분 편집 대신 표 블록 전체를 교체하고 포맷은 자동 포맷터 또는 변경 파일 경로 지정으로 맡깁니다.
 - **하니스·인수인계**: `.agents/README.md`를 따릅니다.
 
 ## 완료 기준 · 검증 (test/type-check PASS 단독 종결 금지)
 
-unit-test / type-check / `codex:preflight`는 코드의 자기 정합만 봅니다. ADR Implemented 승격이나 작업 「완료」 선언 전:
+unit-test / type-check / `codex:preflight`는 코드의 자기 정합만 봅니다. 중간 (커밋 · ADR phase) 는 인접 테스트·바뀐 패키지 type-check 만, 아래는 작업 끝 1회. ADR Implemented 승격이나 작업 「완료」 선언 전:
 
 - 변경 모듈의 인접 Vitest와 TS 검사(`pnpm run codex:typecheck` 또는 범위별 검사)를 통과합니다.
 - 사용자-가시 동작(registration / resolved-tree wiring / schema / 렌더)을 **실제 Builder에서** 1회 exercise 합니다. 브라우저 도구는 실행 환경의 기본 도구(Codex `iab`, Antigravity/Claude `chrome-devtools-mcp`)를 우선 쓰고, 사용자 로그인·Chrome 상태가 필요하면 실행 중인 Chrome에 연결하며, 둘 다 없으면 Playwright를 사용합니다 ([evaluate](.agents/skills/evaluate/SKILL.md)). 문서·테스트만 바뀌면 브라우저 검증은 생략합니다.

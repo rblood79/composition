@@ -231,12 +231,18 @@ run_hook precompact-snapshot.sh '{"hook_event_name":"SessionStart","source":"com
 
 # type-check-gate 세션 소유 가드 — 임시 git repo + transcript(tool_use) fixture.
 # package.json 의 type-check 를 stub (exit 3) 으로 두어 "게이트가 검사 단계까지 갔는가" 만 본다.
-GATE="$TMP/gate"; mkdir -p "$GATE/src"
+# 2026-12-22: 게이트가 바뀐 파일이 속한 패키지만 검사하므로 fixture 는 pnpm workspace (packages/p · packages/q).
+GATE="$TMP/gate"; mkdir -p "$GATE/packages/p/src" "$GATE/packages/q/src" "$GATE/scripts"
 (
   cd "$GATE" && git init -q && git -c user.name=t -c user.email=t@t config commit.gpgsign false
-  printf '{"name":"gate-stub","scripts":{"type-check":"echo STUB-TYPE-CHECK && exit 3"}}\n' > package.json
-  printf 'export const a = 1;\n' > src/a.ts
-  printf 'export const other = 1;\n' > src/other.ts
+  printf '{"name":"gate-root","private":true}\n' > package.json
+  printf 'packages:\n  - "packages/*"\n' > pnpm-workspace.yaml
+  printf '{"name":"gate-p","scripts":{"type-check":"echo STUB-TYPE-CHECK && exit 3"}}\n' > packages/p/package.json
+  printf '{"name":"gate-q","scripts":{"type-check":"echo STUB-Q-TYPE-CHECK && exit 3"}}\n' > packages/q/package.json
+  printf 'export const a = 1;\n' > packages/p/src/a.ts
+  printf 'export const other = 1;\n' > packages/p/src/other.ts
+  printf 'export const q = 1;\n' > packages/q/src/q.ts
+  printf 'export const s = 1;\n' > scripts/s.ts
   git add -A && git -c user.name=t -c user.email=t@t commit -qm init
 ) >/dev/null 2>&1
 assistant_tool() {  # assistant_tool <transcript> <tool_name> <input-json>
@@ -245,14 +251,14 @@ assistant_tool() {  # assistant_tool <transcript> <tool_name> <input-json>
 run_gate() {  # run_gate <transcript>
   OUT=$(cd "$GATE" && printf '{"hook_event_name":"Stop","transcript_path":"%s"}' "$1" | env CLAUDE_PROJECT_DIR="$GATE" bash "$HOOKS/type-check-gate.sh" 2>/dev/null); RC=$?
 }
-T_EDIT_A="$TMP/t-gate-a.jsonl"; : > "$T_EDIT_A"; assistant_tool "$T_EDIT_A" Edit "{\"file_path\":\"$GATE/src/a.ts\"}"
+T_EDIT_A="$TMP/t-gate-a.jsonl"; : > "$T_EDIT_A"; assistant_tool "$T_EDIT_A" Edit "{\"file_path\":\"$GATE/packages/p/src/a.ts\"}"
 T_AGENT="$TMP/t-gate-agent.jsonl"; : > "$T_AGENT"; assistant_tool "$T_AGENT" Agent '{"prompt":"x"}'
 
 case_start "세션이 고친 .ts 가 전부 커밋됨 + 남의 dirty .ts → 교집합 비어 통과 (검사 안 함)"
-printf 'export const other = 2;\n' > "$GATE/src/other.ts"
+printf 'export const other = 2;\n' > "$GATE/packages/p/src/other.ts"
 run_gate "$T_EDIT_A"; assert_allow
 case_start "세션이 고친 .ts 가 dirty → 검사 단계 진행 (stub type-check 실패 보고)"
-printf 'export const a = 2;\n' > "$GATE/src/a.ts"
+printf 'export const a = 2;\n' > "$GATE/packages/p/src/a.ts"
 run_gate "$T_EDIT_A"; assert_contains 'type-check 실패'
 case_start "  stub type-check 가 실제로 호출됨"
 assert_contains 'STUB-TYPE-CHECK'
@@ -260,21 +266,32 @@ case_start "  실패 출력에 전체 로그 파일 경로 (읽을 수 있는 �
 LOGP=$(printf '%s' "$OUT" | sed -n 's/^전체 로그: //p' | head -1)
 if [ -n "$LOGP" ] && grep -q 'STUB-TYPE-CHECK' "$LOGP" 2>/dev/null; then pass; else fail "로그 경로 없음 또는 내용 불일치: '$LOGP'"; fi
 case_start "agent 위임 세션 + 남의 dirty .ts → 보수적으로 검사 진행"
-git -C "$GATE" checkout -q -- src/a.ts
+git -C "$GATE" checkout -q -- packages/p/src/a.ts
 run_gate "$T_AGENT"; assert_contains 'type-check 실패'
 case_start "dirty .ts 없음 → 통과"
-git -C "$GATE" checkout -q -- src/other.ts
+git -C "$GATE" checkout -q -- packages/p/src/other.ts
 run_gate "$T_EDIT_A"; assert_allow
 case_start "세션이 새로 만든 (git 미추가) .ts 만 있음 (2026-11-25 회귀) → 검사 단계 진행"
-T_NEW="$TMP/t-gate-new.jsonl"; : > "$T_NEW"; assistant_tool "$T_NEW" Write "{\"file_path\":\"$GATE/src/new.ts\"}"
-printf 'export const n = 1;\n' > "$GATE/src/new.ts"
+T_NEW="$TMP/t-gate-new.jsonl"; : > "$T_NEW"; assistant_tool "$T_NEW" Write "{\"file_path\":\"$GATE/packages/p/src/new.ts\"}"
+printf 'export const n = 1;\n' > "$GATE/packages/p/src/new.ts"
 run_gate "$T_NEW"; assert_contains 'type-check 실패'
-rm -f "$GATE/src/new.ts"
+rm -f "$GATE/packages/p/src/new.ts"
+
+case_start "바뀐 패키지만 검사 — packages/p 만 dirty 면 q 의 stub 은 안 돈다"
+printf 'export const a = 3;\n' > "$GATE/packages/p/src/a.ts"
+run_gate "$T_EDIT_A"
+if printf '%s' "$OUT" | grep -q 'STUB-TYPE-CHECK' && ! printf '%s' "$OUT" | grep -q 'STUB-Q-TYPE-CHECK'; then pass; else fail "검사 패키지 불일치: $OUT"; fi
+git -C "$GATE" checkout -q -- packages/p/src/a.ts
+case_start "apps/* · packages/* 밖의 .ts 만 바뀜 → 검사할 패키지 없음, 통과"
+T_SCR="$TMP/t-gate-scr.jsonl"; : > "$T_SCR"; assistant_tool "$T_SCR" Edit "{\"file_path\":\"$GATE/scripts/s.ts\"}"
+printf 'export const s = 2;\n' > "$GATE/scripts/s.ts"
+run_gate "$T_SCR"; assert_allow
+git -C "$GATE" checkout -q -- scripts/s.ts
 
 # flag 는 checkout 공용 — 그 영역을 고친 세션 (또는 agent 위임 세션) 에서만 실행한다 (2026-11-27 회귀:
 # 병렬 세션의 catalog 편집 flag 로 파일을 안 고친 세션이 generate:css 실패에 50회+ 재호출).
 mkdir -p "$GATE/.claude"
-printf '{"name":"gate-stub","scripts":{"type-check":"echo STUB-TYPE-CHECK && exit 3","generate:css":"echo STUB-GEN-CSS && exit 4","build:specs":"echo STUB-BUILD-SPECS && exit 5"}}\n' > "$GATE/package.json"
+printf '{"name":"gate-root","private":true,"scripts":{"generate:css":"echo STUB-GEN-CSS && exit 4","build:specs":"echo STUB-BUILD-SPECS && exit 5"}}\n' > "$GATE/package.json"
 git -C "$GATE" -c user.name=t -c user.email=t@t commit -qam stub >/dev/null 2>&1
 T_DOC="$TMP/t-gate-doc.jsonl"; : > "$T_DOC"; assistant_tool "$T_DOC" Edit "{\"file_path\":\"$GATE/docs/x.md\"}"
 T_CAT="$TMP/t-gate-cat.jsonl"; : > "$T_CAT"; assistant_tool "$T_CAT" Edit "{\"file_path\":\"$GATE/packages/shared/src/catalog/x.ts\"}"

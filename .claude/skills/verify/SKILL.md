@@ -12,7 +12,7 @@ argument-hint: [검증 범위 — 생략 시 staged + dirty 변경]
 
 목적은 CLAUDE.md §완료 기준과 같습니다 — test · type-check 는 코드가 자기 자신과 정합한지만 보고
 live behavior 는 보지 않습니다. 이 skill 은 **변경이 닿는 사용자-가시 동작을 실제 builder 에서 1회 exercise** 합니다.
-Stop hook 의 `type-check-gate.sh` 는 응답이 끝난 뒤 type-check 를 돌려 실패하면 모델을 다시 부릅니다 — 응답을 막지는 않고,
+Stop hook 의 `type-check-gate.sh` 는 응답이 끝난 뒤 바뀐 파일이 속한 패키지의 type-check 를 돌려 (전체 검사는 `codex:preflight`) 실패하면 모델을 다시 부릅니다 — 응답을 막지는 않고,
 이 세션이 고친 `.ts` · `.tsx` 가 작업 트리에 남아 있거나 agent 에 위임한 턴에 돌고, 새로 만든 미추적 파일도 봅니다. 이 skill 은 그 위의 live 층입니다.
 
 ## 1. 범위
@@ -25,6 +25,10 @@ git diff --cached --name-only; git diff --name-only
 - 아래만 바뀌었으면 live 생략, 2 단계까지 하고 끝냅니다: `docs/**` · `*.test.ts(x)` · `__tests__/**` · `tests/**` ·
   `.claude/**` · `.agents/**` · `.codex/**` · `scripts/**` · 주석 · 포맷.
 - 나머지 (`apps/**` · `packages/**` 소스, catalog · theme · 생성 CSS) 는 3 단계 live 대상입니다.
+- **한 작업 안의 중간 커밋은 2 단계까지만** 합니다. 3 단계 live 는 그 작업의 마지막 커밋 (또는 완료 보고) 전에 1회입니다
+  — ADR 은 phase 마다가 아니라 실행 범위 끝에 1회 (`execute-adr` §구현과 검증). 예외: 다음 단계가 이번 변경의
+  사용자-가시 동작에 기대면 그 커밋에서 합니다. (Why: 2026-12-22 사용자 결정 — 커밋마다 live 를 돌려 수정보다 검사가 컸다.
+  Anthropic 가이드도 변경마다 좁은 검사, 과검증 회피를 권한다.)
 
 ## 2. 정적 확인
 
@@ -82,7 +86,7 @@ pnpm -F @composition/builder exec vitest run <변경 모듈 옆 테스트>   # �
 구현한 세션이 자기 작업을 스스로 통과시키는 것을 막는 단계입니다. §3 은 구현자가 하고, 이 단계는 구현자와 다른 에이전트가 합니다.
 
 - **언제**: §1 의 live 대상 (사용자에게 보이는 동작이 바뀐 작업) 을 「완료」 로 보고하기 전, 또는 ADR Implemented 승격 전에 1회.
-  커밋마다 하지 않습니다 — 한 작업 (phase) 에 한 번입니다. live 생략 대상 (문서 · 테스트 · 리팩터 · 하니스) 은 이 단계도 생략합니다.
+  커밋마다 · phase 마다 하지 않습니다 — 한 작업에 한 번이고, ADR 은 실행 범위 (이번에 실행한 phase 묶음) 끝에 한 번입니다. live 생략 대상 (문서 · 테스트 · 리팩터 · 하니스) 은 이 단계도 생략합니다.
 - **누가**: Claude Code 는 `evaluator` agent (`.claude/agents/evaluator.md`), Codex 는 `.codex/agents/evaluator.toml`. 위임할 수 없는 환경이면 생략하고 보고에 「독립 확인 없음」 을 적습니다.
 - **무엇을 넘기나**: 완료 기준 (사용자가 무엇을 하면 무엇이 보여야 하는가) · 바뀐 영역 · dev 서버 주소 · run 폴더 경로.
   구현자가 본 결과 · 「통과했다」 는 결론은 넘기지 않습니다 — 결론을 받은 확인자는 그 결론을 되돌려 줍니다.
