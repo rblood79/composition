@@ -49,6 +49,13 @@ Codex에서는 Claude의 glob 규칙 자동 로드를 전제하지 않습니다.
 시각은 catalog `COMPONENT_RULES_TABLE` + theme/tokens입니다 (Frame/Group/Slot 포함 —
 컴포넌트당 spec 파일은 없습니다, ADR-248). Canvas와 Preview의 시각 결과를 같은 정본에 대조합니다.
 
+## 반복된 실수 — 금지
+
+- **builder 타입 검사는 `pnpm -F @composition/builder type-check` 만** 씁니다. `tsc --noEmit` · `tsc -p .` 는
+  references 만 있는 `tsconfig.json` 을 읽어 파일 0개를 검사하고 통과합니다 (3회 재발). exit code 는 pipe 없이 받습니다.
+- **경고 전용 지표를 0 으로 만들려고 연쇄 수정하지 않습니다.** 상한 안이면 그대로 두고 요청 범위에서 닫습니다.
+  실제로 깨지는 시나리오가 있을 때만 남은 위험으로 한 줄 보고합니다.
+
 ## 규칙 색인 (`rules/`)
 
 섹션 접두사와 기본 영향도는 [\_sections.md](rules/_sections.md). 변경 영역에 해당하는 것만 읽습니다.

@@ -33,7 +33,7 @@ git diff --cached --name-only; git diff --name-only
 ## 2. 정적 확인
 
 ```bash
-pnpm type-check                                     # Stop hook 과 같은 명령 — 이 턴에 이미 PASS 면 재실행 불요
+pnpm type-check                                     # 전체 (Stop hook 은 바뀐 패키지만) — 이 턴에 이미 PASS 면 재실행 불요
 pnpm -F @composition/builder exec vitest run <변경 모듈 옆 테스트>   # 변경 범위의 테스트만
 ```
 
