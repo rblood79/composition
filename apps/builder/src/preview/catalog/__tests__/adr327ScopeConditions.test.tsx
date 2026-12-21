@@ -237,6 +237,19 @@ async function scope(
       act(() => void h.session.tables.searchTable(id, text));
       await settle();
     },
+    /**
+     * Keystrokes that land inside one debounce window by construction — the wall clock between them
+     * is zero, so a loaded machine cannot stretch the gap past the window.
+     */
+    searchBurst: async (texts: string[]) => {
+      const id = [...h.session.root!.domInputs.values()].find(
+        (r) => r.ruleId === "Table",
+      )!.id;
+      act(() => {
+        for (const text of texts) void h.session.tables.searchTable(id, text);
+      });
+      await settle();
+    },
     chartRows: () =>
       (
         [...h.session.root!.domInputs.values()].find(
@@ -706,9 +719,7 @@ describe("ADR-327 HC5 — a scoped search typed on a server's rows sends no requ
       accepts: "whole",
     });
     const before = requests.length;
-    await h.search("U");
-    await h.search("Us");
-    await h.search("User 2");
+    await h.searchBurst(["U", "Us", "User 2"]);
     await act(async () => {
       await new Promise((r) => setTimeout(r, 350));
     });
