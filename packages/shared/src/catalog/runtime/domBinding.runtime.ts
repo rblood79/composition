@@ -246,7 +246,6 @@ import {
   catalogBoxModel,
   catalogGlyphBoxSize,
   catalogGlyphSize,
-  catalogPaddingXOuter,
   catalogTextMetrics,
   type CatalogLength,
 } from "./boxModel";
@@ -5642,12 +5641,7 @@ function authoredStyle(
   const keepLine = catalogWrittenLineNumber(root, node);
   if (node.bindingId !== "icon")
     catalogDeviceTypographyCss(style, node.visual, keepLine);
-  catalogDeviceControlCss(
-    style,
-    node.visual,
-    keepLine,
-    catalogPaddingXOuter(node),
-  );
+  catalogDeviceControlCss(style, node.visual, keepLine);
   // (S2 `centerPadding()` over the box's own line — a line written on a Disclosure trigger. The record's
   //  whole visual: a node here may carry its authored values only.)
   const centered = root.domInputs.get(node.id) ?? node;
@@ -7136,13 +7130,7 @@ export function renderNode(
     catalogDeviceTypographyCss(bound, node.visual, keepLine);
   // ADR-295 Phase 3: an S2 control box (`{size.height.<S>}` minimum) — its height and centring padding
   //   as the device variables.
-  if (bound)
-    catalogDeviceControlCss(
-      bound,
-      node.visual,
-      keepLine,
-      catalogPaddingXOuter(node),
-    );
+  if (bound) catalogDeviceControlCss(bound, node.visual, keepLine);
   // A field's own button square (S2 `inputButton` — the Button rule's `field-button` block's width · height,
   // `{size.field-button.<S>}`): the rest value above went inline as its desktop px; the block's own variable
   // is the device set's (`catalogFieldButtonSquareCss`).

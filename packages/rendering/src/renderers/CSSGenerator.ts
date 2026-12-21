@@ -881,21 +881,6 @@ function plainLengthCss(value: unknown): string {
     : `${value}px`;
 }
 
-/**
- * A size block's horizontal padding. `paddingXEdge: "outer"` states the distance to the box's outer edge, so the
- * border (the variant's `--catalog-button-border-width`, else the size's own) comes off it — the width of a
- * Button does not change between its fill and outline variants, as its height does not (`controlPaddingBlock`).
- */
-function paddingXCss(
-  size: SizeSpec,
-  pin?: (key: string) => string,
-  key: "paddingX" | "paddingLeft" | "paddingRight" = "paddingX",
-): string {
-  const base = sizeLengthCss(size, "paddingX", pin);
-  if (key !== "paddingX" || size.paddingXEdge !== "outer") return base;
-  return `calc(${base} - var(--catalog-button-border-width, ${borderWidthToCSS(size.borderWidth)}))`;
-}
-
 /** A size block's vertical padding: a length ref is its device formula (as the horizontal one), else its px. */
 function paddingYCss(size: SizeSpec, pin?: (key: string) => string): string {
   return sizeLengthCss(size, "paddingY", pin);
@@ -952,11 +937,11 @@ function generateSizeStyles(
     const pl =
       size.paddingLeft !== undefined
         ? `${size.paddingLeft}px`
-        : paddingXCss(size, options?.lengthPin);
+        : sizeLengthCss(size, "paddingX", options?.lengthPin);
     const pr =
       size.paddingRight !== undefined
         ? `${size.paddingRight}px`
-        : paddingXCss(size, options?.lengthPin);
+        : sizeLengthCss(size, "paddingX", options?.lengthPin);
     // (ADR-345 §3.1 — a set's stated centring takes this path too; the default set keeps its numbers.)
     const y =
       (size.controlPaddingY === "center" && controlPaddingBlock(size)) ||
@@ -965,7 +950,7 @@ function generateSizeStyles(
   } else {
     const block = controlPaddingBlock(size);
     lines.push(
-      `  padding: ${block ?? paddingYCss(size, options?.lengthPin)} ${paddingXCss(size, options?.lengthPin)};`,
+      `  padding: ${block ?? paddingYCss(size, options?.lengthPin)} ${sizeLengthCss(size, "paddingX", options?.lengthPin)};`,
     );
   }
 

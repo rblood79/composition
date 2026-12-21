@@ -193,12 +193,13 @@ describe("the X set's DOM lengths follow the device set", () => {
     expect(control).not.toContain("width:212px");
   });
 
-  it("an outline button keeps the formula less its border", async () => {
+  it("an outline button keeps the formula padding — its border adds to the width (no border comes off)", async () => {
     install();
     const app = await open("Button");
     app.set("Button", "fillStyle", "outline");
     const [button] = stylesOf(app.markup(), "react-aria-Button");
-    expect(button).toContain(`padding-left:calc(${scaled(11)} - 2px)`);
+    expect(button).toContain(`padding-left:${scaled(11)}`);
+    expect(button).not.toContain("- 2px)");
   });
 
   it("a Tag list's chip gap", async () => {

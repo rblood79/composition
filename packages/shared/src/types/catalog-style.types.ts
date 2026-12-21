@@ -255,13 +255,6 @@ export interface ComponentRuleSize {
    * height), `explicit` = a stated length. Absent = the default set's inference.
    */
   controlPaddingY?: "center" | "explicit";
-  /**
-   * ADR-345 — what `paddingX` measures: `padding` (the default, S2 — the padding itself) or `outer` (the distance
-   * from the box's OUTER edge, border included — the padding is `paddingX − border`, so a box's width does not
-   * change with its border, the way `paddingY: "center"` keeps its height). Only a box whose border depends on its
-   * variant (Button · LinkButton: fill 0 · outline 2) can tell the two apart.
-   */
-  paddingXEdge?: "padding" | "outer";
   /** size별 고정 폭 (S2 Popover); 작성 width가 우선한다. */
   width?: number;
   /**

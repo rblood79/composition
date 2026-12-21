@@ -471,24 +471,26 @@ describe("formula set · A group rules", () => {
     }
   });
 
-  it("Button · LinkButton: paddingX is the distance to the OUTER edge (px), so the width does not change between fill and outline", () => {
+  it("Button · LinkButton: paddingX is the padding inside the border (px), as an authored padding is — an outline Button is its border wider than a fill one", () => {
     for (const type of ["Button", "LinkButton"]) {
       const rule = table[type] as unknown as {
-        sizes: Record<string, { paddingX: number; paddingXEdge: string }>;
+        sizes: Record<string, Record<string, unknown>>;
       };
       for (const size of FORMULA_SIZES) {
-        expect(rule.sizes[size]!.paddingXEdge, `${type} ${size}`).toBe("outer");
         expect(rule.sizes[size]!.paddingX, `${type} ${size}`).toBe(
           ladder[size].px,
         );
+        // (no second meaning of paddingX — the rule's value and a written one both measure inside the border)
+        expect(rule.sizes[size]!, `${type} ${size}`).not.toHaveProperty(
+          "paddingXEdge",
+        );
       }
     }
-    // (the default set states the padding itself — nothing changes there)
     const base = SPECTRUM2_DESIGN_SYSTEM.table as unknown as Record<
       string,
-      { sizes: Record<string, { paddingXEdge?: string }> }
+      { sizes: Record<string, Record<string, unknown>> }
     >;
-    expect(base.Button!.sizes.M!.paddingXEdge).toBe("padding");
+    expect(base.Button!.sizes.M!).not.toHaveProperty("paddingXEdge");
   });
 
   it("Breadcrumbs: the chevron is the crumb's icon — label ↔ chevron, chevron ↔ next label and the start margin are py (Canvas · sheet); the chevron stays 10", () => {
@@ -703,15 +705,15 @@ describe("formula set · A group rules", () => {
     }
   });
 
-  it("Button: the generated size block takes the variant's border off the outer padding; the Canvas box side stays the outer distance for the box model to take the border off", () => {
+  it("Button: the generated size block and the Canvas box both use paddingX as the padding itself — no border comes off it", () => {
     if (!result.ok) throw new Error("formula set invalid");
     const css = designSystemGeneratedSheets(result.set).get("Button") ?? "";
-    expect(css).toMatch(
-      /padding: [^;]*calc\(var\(--catalog-token-button-padding-x-M[^;]* - var\(--catalog-button-border-width, [^;]*\);/,
-    );
+    const block = css.slice(css.indexOf('.react-aria-Button[data-size="M"]'));
+    const padding = /padding: ([^;]*);/.exec(block)?.[1] ?? "";
+    expect(padding).toContain("--catalog-token-button-padding-x-M");
+    expect(padding).not.toContain("--catalog-button-border-width");
     setActiveDesignSystem(result.set);
     const box = resolveCatalogRuleCanvasBox("Button", "M");
-    // (the Canvas box's side is the outer distance; `catalogBoxModel` takes the record's border off it)
     expect(box.paddingLeft).toBe(ladder.M.px);
   });
 });

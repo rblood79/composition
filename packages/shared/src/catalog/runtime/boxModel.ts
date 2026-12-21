@@ -195,23 +195,6 @@ function treeCellStart(
     : start;
 }
 
-/**
- * Whether the rule's size block of this record states `paddingX` as the distance to the OUTER edge
- * (`paddingXEdge: "outer"` — a design system set's Button · LinkButton: the width stays the same between the fill
- * and the outline variant). The box model and the DOM's inline padding both take the record's border off it.
- */
-export function catalogPaddingXOuter(node: {
-  readonly ruleId?: string;
-  readonly props: Readonly<Record<string, unknown>>;
-}): boolean {
-  if (!node.ruleId) return false;
-  const rule = resolveComponentRule(node.ruleId);
-  const sizes = rule?.sizes as
-    Record<string, { paddingXEdge?: string }> | undefined;
-  const size = String(node.props.size ?? rule?.defaultSize ?? "");
-  return sizes?.[size]?.paddingXEdge === "outer";
-}
-
 export function catalogBoxModel(
   node: CatalogConsumerNode,
   authoredVisual: Readonly<Record<string, unknown>> = {},
@@ -296,17 +279,7 @@ export function catalogBoxModel(
       },
     };
   const layout = node.layout;
-  // (`paddingXEdge: "outer"` — the rule states the distance to the outer edge: the record's border comes off it,
-  //  the generated size block's `calc(paddingX − border)`. An authored padding is the author's.)
-  const ruleX = length(node.visual.paddingX ?? node.visual.padding);
-  const paddingX =
-    typeof ruleX === "number" &&
-    node.visual.paddingX !== undefined &&
-    authoredVisual.paddingX === undefined &&
-    authoredVisual.padding === undefined &&
-    catalogPaddingXOuter(node)
-      ? Math.max(0, ruleX - (Number(node.visual.borderWidth) || 0))
-      : ruleX;
+  const paddingX = length(node.visual.paddingX ?? node.visual.padding);
   // (S2 `centerPadding()` over the box's own line — a line written on a centered box, `lineCenterPadding.ts`.)
   const center = (key: CatalogCenterPaddingKey) =>
     catalogLineCenterPadding(node.visual, key, node.sizing)?.px;

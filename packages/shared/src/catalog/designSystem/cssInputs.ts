@@ -547,7 +547,6 @@ export function catalogCssInputs(
     const lengthRefs = ruleSizeLengthRefs(s);
     return {
       ...stated,
-      ...(s.paddingXEdge === "outer" ? { paddingXEdge: "outer" as const } : {}),
       height: (s.height as number) ?? 0,
       paddingX: (s.paddingX as number) ?? 0,
       paddingY: (s.paddingY as number) ?? 0,
