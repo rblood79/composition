@@ -4,13 +4,31 @@ import { catalogDeviceScaledCss } from "./deviceTypography";
 import {
   resolveToken,
   ruleLengthCss,
+  tokenToCSSVar,
   type TokenRef,
 } from "@composition/rendering";
+import { OTP_CELL } from "../rule/otpInput";
 import { catalogResolvedTokenRef } from "../resolution/resolver";
 import type { CatalogConsumerNode } from "./compositionRoot";
 
 /** `{size.height.<S>}` — the S2 control height token. */
 const SIZE_HEIGHT_REF = /^\{size\.height\.([A-Z]+)\}$/;
+
+/**
+ * The cell's side under the installed maps: a set that states it as a length ref has it in `cell.height` already;
+ * the default set's cell is the control's own height — the Input rule's `minHeight` `{size.height.M}` — which
+ * a touch device's map grows (the cells stay square, so the row grows with it).
+ */
+function catalogOtpDeviceCellHeight(
+  node: Pick<CatalogConsumerNode, "visual">,
+  fallback: number,
+): number {
+  if (catalogOtpCellHeightRef()) return fallback;
+  const minRef = catalogResolvedTokenRef(node.visual, "minHeight");
+  if (!minRef || !SIZE_HEIGHT_REF.test(minRef)) return fallback;
+  const resolved = Number(resolveToken(minRef as TokenRef));
+  return Number.isFinite(resolved) && resolved > 0 ? resolved : fallback;
+}
 
 export function catalogOtpInputLayout(
   node: Pick<
@@ -21,6 +39,7 @@ export function catalogOtpInputLayout(
   const length = node.derivedProps?._otpLength;
   if (typeof length !== "number") return undefined;
   const cell = catalogOtpCell();
+  const cellHeight = catalogOtpDeviceCellHeight(node, cell.height);
   // (the control's height is the rule's `[data-otp-control]` height unless the node authors its own)
   const height =
     node.visual.height == null &&
@@ -30,7 +49,7 @@ export function catalogOtpInputLayout(
       : undefined;
   // (the template's width is six cells of the default set — a control still at it takes its own cells' row:
   //  another code length, or a design system set with another cell height · gap)
-  const row = length * cell.height + (length - 1) * cell.gap;
+  const row = length * cellHeight + (length - 1) * cell.gap;
   const width =
     row !== OTP_DEFAULT_CONTROL_WIDTH &&
     node.visual.width === OTP_DEFAULT_CONTROL_WIDTH &&
@@ -71,8 +90,20 @@ export function catalogOtpDeviceStyle(
       !own("height") &&
       Number(resolveToken(minRef as TokenRef)) === catalogOtpCell().height &&
       style.height === `${catalogOtpCell().height}px`
-    )
+    ) {
       style.height = `var(--catalog-token-size-height-${size})`;
+      // (The cells are squares of that height: the row is `length` of them and the gaps — a touch device grows
+      //  the height, so the width follows. A width the rule's row does not give is another one: it stays.)
+      const length = node.derivedProps._otpLength as number;
+      const cell = catalogOtpCell();
+      const row = length * cell.height + (length - 1) * cell.gap;
+      const width =
+        typeof style.width === "number"
+          ? style.width
+          : Number(/^(\d+(?:\.\d+)?)px$/.exec(String(style.width))?.[1]);
+      if (!own("width") && width === row)
+        style.width = `calc(${length} * var(--catalog-token-size-height-${size}) + ${length - 1} * ${tokenToCSSVar(OTP_CELL.gap)})`;
+    }
     return;
   }
   const height = ruleLengthCss(ref);

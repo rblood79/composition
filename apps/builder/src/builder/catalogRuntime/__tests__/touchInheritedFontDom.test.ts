@@ -212,6 +212,28 @@ describe("a control's floor and cell height follow the device set", () => {
     expect(control).toContain("height:var(--catalog-token-size-height-M)");
   });
 
+  it("OtpInput: the row is as wide as its square cells (a touch device grows the height, so the width too)", async () => {
+    const app = await open("OtpInput");
+    const control = /<div[^>]*data-otp-control=""[^>]*>/.exec(app.markup())![0];
+    expect(control).toContain(
+      "width:calc(6 * var(--catalog-token-size-height-M) + 5 * var(--spacing-xs))",
+    );
+  });
+
+  it("OtpInput: another code length is that many cells wide", async () => {
+    const app = await open("OtpInput");
+    app.workspace.execute(
+      setFields({
+        targets: [app.workspace.itemOfRecord(app.of("OtpInput").id)!.target],
+        props: { maxLength: { kind: "set", value: 4 as never } },
+      }),
+    );
+    const control = /<div[^>]*data-otp-control=""[^>]*>/.exec(app.markup())![0];
+    expect(control).toContain(
+      "width:calc(4 * var(--catalog-token-size-height-M) + 3 * var(--spacing-xs))",
+    );
+  });
+
   it("Pagination: a page button's square minimum is the control height", async () => {
     const app = await open("Pagination");
     const buttons = [

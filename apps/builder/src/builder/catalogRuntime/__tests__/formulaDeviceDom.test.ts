@@ -184,10 +184,13 @@ describe("the X set's DOM lengths follow the device set", () => {
     expect(catalogOtpInputLayout(node({ width: 300 }))?.width).toBeUndefined();
   });
 
-  it("an OtpInput under the default set keeps the template's width (6 × 32 + 5 × 4)", async () => {
+  it("an OtpInput under the default set is the template's width on a desktop (6 × 32 + 5 × 4 = 212), written as its cells' row", async () => {
     const app = await open("OtpInput");
     const control = /<div[^>]*data-otp-control=""[^>]*>/.exec(app.markup())![0];
-    expect(control).toContain("width:212px");
+    expect(control).toContain(
+      "width:calc(6 * var(--catalog-token-size-height-M) + 5 * var(--spacing-xs))",
+    );
+    expect(control).not.toContain("width:212px");
   });
 
   it("an outline button keeps the formula less its border", async () => {
