@@ -253,3 +253,18 @@ describe("Breadcrumbs: the label ↔ separator gap follows the device set", () =
     },
   );
 });
+
+describe("DateRangePicker: the dash's line follows the device set", () => {
+  it.each(["XS", "S", "M"])("%s", async (size) => {
+    install();
+    const app = await open("DateRangePicker");
+    app.set("DateRangePicker", "size", size);
+    const [dash] = [
+      ...app.markup().matchAll(/<span[^>]*aria-hidden="true"[^>]*>–/g),
+    ].map((m) => m[0]);
+    expect(dash).toBeDefined();
+    // A unitless number would stay the desktop ratio on a touch device.
+    expect(dash).not.toMatch(/line-height:\d/);
+    expect(dash).toMatch(/line-height:calc\(/);
+  });
+});

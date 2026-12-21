@@ -494,14 +494,15 @@ const KNOWN_ASYMMETRIC = new Set([
 ]);
 
 /**
- * touch arm 만의 알려진 차이. 남은 것:
- * - DateRangePicker XS: 범위 구분 글자 (`–`) 의 행간이 다른 단계 (text-xs) 의 비율로 빌드 때 숫자가 된다.
+ * touch arm 만의 알려진 차이. 남은 것 없음 (2026-12-21 — 비었다).
+ * (DateRangePicker XS: 범위 구분 글자 (`–`) 의 행간이 다른 단계 (text-xs) 의 비율로 빌드 때 숫자가 되던 것은
+ *  `catalogDeviceForeignStepRatioCss` 가 기기 두 벌 비율로 쓴다.)
  * (2026-12-21: 상속한 글자 크기 · 행간을 DOM 이 px 로 박던 것 (`headingFont.ts` `INHERITED_SIZE`) 과 필드 버튼 정사각의
  *  px (`catalogFieldButtonSquareCss`) 을 고쳐 Select · Cascader · ColorSlider M 이 대칭이 됐다 — 「harness 만의 차이」
  *  라던 옛 설명은 틀렸다: Preview · Publish 가 실제로 그 px 를 썼다. Pagination M · L 도 같은 원인이었다 — 쪽 버튼의
  *  `minWidth` (= 컨트롤 높이) 가 토큰 출처 없이 숫자로만 전달돼 DOM 에 `min-width:32px` 가 남았다.)
  */
-const KNOWN_TOUCH_ASYMMETRIC = new Set(["DateRangePicker@XS"]);
+const KNOWN_TOUCH_ASYMMETRIC = new Set<string>();
 const knownAsymmetric = (key: string) =>
   KNOWN_ASYMMETRIC.has(key) ||
   (DEVICE === "touch" && KNOWN_TOUCH_ASYMMETRIC.has(key));

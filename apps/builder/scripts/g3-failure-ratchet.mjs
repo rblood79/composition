@@ -10,6 +10,9 @@
  * 자기검증: 새 실패가 나오면 그 파일만 1 회 다시 돌린다. 두 번 다 실패한 것만 새 실패다 — 한 번만
  * 실패한 것은 「흔들림」 으로 따로 보고한다 (병렬 부하의 시간 초과).
  *
+ * 터치 arm: 팔레트 대칭 검사 (`adr295PaletteSymmetry`) 는 `VITE_ADR295_DEVICE=touch` 로 한 번 더 돌아 같은 판정에
+ * 합쳐진다 (케이스 이름 `(current-touch)`) — 터치 Canvas ↔ DOM 은 이 arm 으로만 잰다. 약 +40초.
+ *
  * 기준선은 줄어들기만 한다: `--update` 는 통과로 바뀐 id 를 지운다. 실행하지 않은 (skip) id 는
  * 지우지 않는다. 새 실패를 기준선에 넣는 것은 `--accept <id…> --reason <why>` 로만.
  *
@@ -158,8 +161,14 @@ function writeBaseline(baseline) {
   writeFileSync(BASELINE_PATH, `${JSON.stringify(baseline, null, 2)}\n`);
 }
 
-/** G3 실행 → vitest json 경로. files 를 주면 그 파일만. */
-function runG3(files = []) {
+/**
+ * 터치 arm — 팔레트 대칭 검사만 `VITE_ADR295_DEVICE=touch` 로 한 번 더 돈다 (ADR-295 · 케이스 이름이
+ * `(current-touch)` 라 desktop arm 과 id 가 겹치지 않는다). 터치 Canvas ↔ DOM 은 이 arm 으로만 잰다
+ * (Builder 는 터치 에뮬레이션에서도 desktop 값을 그린다).
+ */
+const TOUCH_ARM_FILE = "tests/adr248-g3/adr295PaletteSymmetry.browser.test.ts";
+
+function runVitest(files, env = {}) {
   const out = join(mkdtempSync(join(tmpdir(), "g3-ratchet-")), "report.json");
   spawnSync(
     "pnpm",
@@ -173,13 +182,31 @@ function runG3(files = []) {
       `--outputFile=${out}`,
       ...files,
     ],
-    { cwd: BUILDER_DIR, stdio: ["ignore", "ignore", "inherit"] },
+    {
+      cwd: BUILDER_DIR,
+      env: { ...process.env, ...env },
+      stdio: ["ignore", "ignore", "inherit"],
+    },
   );
   if (!existsSync(out))
     throw new Error(
       "vitest 가 json 보고를 쓰지 않았다 (설정 · 브라우저 실행 실패)",
     );
   return out;
+}
+
+/** G3 실행 → vitest json 경로. files 를 주면 그 파일만. 터치 arm 은 해당 파일이 범위에 있을 때 같이. */
+function runG3(files = []) {
+  const main = runVitest(files);
+  if (files.length && !files.includes(TOUCH_ARM_FILE)) return main;
+  const touch = runVitest([TOUCH_ARM_FILE], { VITE_ADR295_DEVICE: "touch" });
+  const merged = readJson(main);
+  merged.testResults = [
+    ...(merged.testResults ?? []),
+    ...(readJson(touch).testResults ?? []),
+  ];
+  writeFileSync(main, JSON.stringify(merged));
+  return main;
 }
 
 function fileOfId(id) {

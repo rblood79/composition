@@ -19,6 +19,7 @@ import {
   ruleSizeLengthRef,
   scaledLengthRef,
   tokenToCSSVar,
+  TYPOGRAPHY_STEPS,
   type TokenRef,
 } from "@composition/rendering";
 import { catalogResolvedTokenRef } from "../resolution/resolver";
@@ -82,6 +83,10 @@ export function catalogDeviceTypographyCss(
       if (css) style.lineHeight = css;
     }
   }
+  if (!keepLine && typeof style.lineHeight === "number" && name && !lineName) {
+    const css = catalogDeviceForeignStepRatioCss(style.lineHeight, name);
+    if (css) style.lineHeight = css;
+  }
   if (!name) return;
   style.fontSize = `var(${catalogTokenVarName(`--${name}`)})`;
   const lineHeight = resolveToken(
@@ -127,6 +132,68 @@ export function catalogDeviceLineTokenRatioCss(
   const desktop = `${lineDesktop} / ${fontPx}`;
   const touchRatio = `${lineTouch} / ${fontTouch}`;
   return `calc(${desktop} + (${touchRatio} - ${desktop}) * ${tokenToCSSVar(DEVICE_TOUCH_REF)})`;
+}
+
+/**
+ * A step's own line ratio (its line px ÷ its size px) as the device-switched unitless ratio — desktop set's,
+ * touch set's by the device flag. `undefined` without an installed theme or when both sets give the same.
+ */
+export function catalogDeviceStepRatioCss(step: string): string | undefined {
+  const touch = installedTouchTypography();
+  const lineDesktop = resolveToken(
+    `{typography.${step}--line-height}` as TokenRef,
+  );
+  const fontDesktop = resolveToken(`{typography.${step}}` as TokenRef);
+  const lineTouch = touch?.[`${step}--line-height`];
+  const fontTouch = touch?.[step];
+  if (
+    typeof lineDesktop !== "number" ||
+    typeof fontDesktop !== "number" ||
+    typeof lineTouch !== "number" ||
+    typeof fontTouch !== "number" ||
+    !(fontDesktop > 0) ||
+    !(fontTouch > 0) ||
+    lineDesktop * fontTouch === lineTouch * fontDesktop
+  )
+    return undefined;
+  const desktop = `${lineDesktop} / ${fontDesktop}`;
+  const touchRatio = `${lineTouch} / ${fontTouch}`;
+  return `calc(${desktop} + (${touchRatio} - ${desktop}) * ${tokenToCSSVar(DEVICE_TOUCH_REF)})`;
+}
+
+/**
+ * A unitless line ratio that is another step's own pair (its line px ÷ its size px) under a node whose
+ * size is `ownStep`'s (a Text sized by its field and lined by the Text's size block — a DateRangePicker's
+ * dash): Canvas multiplies the touch set's pair ratio by the node's size, so the DOM switches the ratio
+ * the same way. Only when exactly one step has that ratio — a ratio shared by steps that diverge at touch
+ * is not told apart (`undefined`, the number stays).
+ */
+export function catalogDeviceForeignStepRatioCss(
+  ratio: number,
+  ownStep: string,
+): string | undefined {
+  const steps = Object.keys(TYPOGRAPHY_STEPS).filter((step) => {
+    if (step === ownStep) return false;
+    const font = resolveToken(`{typography.${step}}` as TokenRef);
+    const line = resolveToken(`{typography.${step}--line-height}` as TokenRef);
+    return (
+      typeof font === "number" &&
+      typeof line === "number" &&
+      font > 0 &&
+      Math.abs(ratio - line / font) < 1e-4
+    );
+  });
+  const own = resolveToken(`{typography.${ownStep}--line-height}` as TokenRef);
+  const ownFont = resolveToken(`{typography.${ownStep}}` as TokenRef);
+  // (The node's own pair keeps its token variable — `catalogDeviceTypographyCss` handles it.)
+  if (
+    typeof own === "number" &&
+    typeof ownFont === "number" &&
+    Math.abs(ratio - own / ownFont) < 1e-4
+  )
+    return undefined;
+  const css = new Set(steps.map((step) => catalogDeviceStepRatioCss(step)));
+  return steps.length && css.size === 1 ? [...css][0] : undefined;
 }
 
 const SIZE_HEIGHT_REF = /^\{size\.height\.([A-Z]+)\}$/;
