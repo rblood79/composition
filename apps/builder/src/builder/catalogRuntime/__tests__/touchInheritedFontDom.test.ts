@@ -204,3 +204,27 @@ describe("a multi-line field box follows the device set", () => {
     );
   });
 });
+
+describe("a control's floor and cell height follow the device set", () => {
+  it("OtpInput: the cells' row is the control height (the Canvas lays the same out)", async () => {
+    const app = await open("OtpInput");
+    const control = /<div[^>]*data-otp-control=""[^>]*>/.exec(app.markup())![0];
+    expect(control).toContain("height:var(--catalog-token-size-height-M)");
+  });
+
+  it("Pagination: a page button's square minimum is the control height", async () => {
+    const app = await open("Pagination");
+    const buttons = [
+      ...app.markup().matchAll(/<button[^>]*min-width[^>]*>/g),
+    ].map((m) => m[0]);
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const tag of buttons)
+      if (/min-width:\d/.test(tag))
+        throw new Error(`literal min-width stays: ${tag}`);
+    expect(
+      buttons.some((tag) =>
+        tag.includes("min-width:var(--catalog-token-size-height-M)"),
+      ),
+    ).toBe(true);
+  });
+});

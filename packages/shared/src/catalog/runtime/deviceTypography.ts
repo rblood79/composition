@@ -243,6 +243,11 @@ export function catalogDeviceControlCss(
     )
       style[key] = ruleLengthCss(lengthRef);
   }
+  // (A floor of the control height — an ActionButton's square minimum — is the same device variable.)
+  const widthRef = catalogResolvedTokenRef(visual, "minWidth");
+  const widthSize = widthRef ? SIZE_HEIGHT_REF.exec(widthRef)?.[1] : undefined;
+  if (widthSize && resolveToken(widthRef as TokenRef) === px(style.minWidth))
+    style.minWidth = `var(${CATALOG_SIZE_HEIGHT_VAR}${widthSize})`;
   const ref = catalogResolvedTokenRef(visual, "minHeight");
   const size = ref ? SIZE_HEIGHT_REF.exec(ref)?.[1] : undefined;
   const height = px(style.minHeight);

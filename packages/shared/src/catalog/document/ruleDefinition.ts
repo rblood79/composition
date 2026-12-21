@@ -424,7 +424,8 @@ function sizeVisual(
     set("lineHeight", lineHeight / fontSize);
   if (typeof size.fontWeight === "number") set("fontWeight", size.fontWeight);
   set("borderWidth", box.borderAt(sizeName));
-  set("minWidth", pixels(size.minWidth, theme));
+  // (A floor stated as the control height — an ActionButton's square minimum — stays a token use too.)
+  set("minWidth", lengthValue(size.minWidth, theme, tokens));
   // ADR-295 Phase 3: a `{size.height.<S>}` minimum stays a token use — the resolver remembers it and
   //   the DOM writes the device variable (`catalogDeviceControlCss`), as for a token font size.
   set("minHeight", lengthValue(size.minHeight, theme, tokens));

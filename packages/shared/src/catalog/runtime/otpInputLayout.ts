@@ -1,8 +1,16 @@
 import { OTP_DEFAULT_CONTROL_WIDTH } from "../document/otpInput";
 import { catalogOtpCell, catalogOtpCellHeightRef } from "./otpCell";
 import { catalogDeviceScaledCss } from "./deviceTypography";
-import { ruleLengthCss } from "@composition/rendering";
+import {
+  resolveToken,
+  ruleLengthCss,
+  type TokenRef,
+} from "@composition/rendering";
+import { catalogResolvedTokenRef } from "../resolution/resolver";
 import type { CatalogConsumerNode } from "./compositionRoot";
+
+/** `{size.height.<S>}` — the S2 control height token. */
+const SIZE_HEIGHT_REF = /^\{size\.height\.([A-Z]+)\}$/;
 
 export function catalogOtpInputLayout(
   node: Pick<
@@ -43,17 +51,32 @@ export function catalogOtpDeviceStyle(
   style: { height?: unknown; width?: unknown },
   node: Pick<
     CatalogConsumerNode,
-    "derivedProps" | "sizing" | "fillSizing" | "authoredLayout"
+    "derivedProps" | "sizing" | "fillSizing" | "authoredLayout" | "visual"
   >,
 ): void {
   if (typeof node.derivedProps?._otpLength !== "number") return;
-  const ref = catalogOtpCellHeightRef();
-  const height = ref ? ruleLengthCss(ref) : undefined;
-  if (!height) return;
   const own = (key: "width" | "height") =>
     node.sizing[key] != null ||
     !!node.fillSizing?.[key] ||
     node.authoredLayout?.[key] !== undefined;
+  const ref = catalogOtpCellHeightRef();
+  if (!ref) {
+    // (The default set's cell is a fixed 32 — the control's own height: the Input rule's `minHeight`
+    //  `{size.height.M}` — the Canvas lays it out at the installed maps' value (the harness's touch arm), the DOM
+    //  writes that variable so a touch device grows the row as it grows every control.)
+    const minRef = catalogResolvedTokenRef(node.visual, "minHeight");
+    const size = minRef ? SIZE_HEIGHT_REF.exec(minRef)?.[1] : undefined;
+    if (
+      size &&
+      !own("height") &&
+      Number(resolveToken(minRef as TokenRef)) === catalogOtpCell().height &&
+      style.height === `${catalogOtpCell().height}px`
+    )
+      style.height = `var(--catalog-token-size-height-${size})`;
+    return;
+  }
+  const height = ruleLengthCss(ref);
+  if (!height) return;
   if (!own("height") && style.height === `${catalogOtpCell().height}px`)
     style.height = height;
   if (own("width")) return;
