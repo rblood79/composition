@@ -880,6 +880,9 @@ fn resolve_flexible_lengths(line: &mut [FlexItem], available_main: f32, total_ga
     }
 }
 
+/// 라인 수집의 초과 허용치 (px) — f32 누적 오차 (200px 대에서 1.5e-5) 보다 크고 LayoutUnit (1/64 = 0.0156) 보다 작다.
+const WRAP_FIT_EPS: f32 = 0.005;
+
 /// §9.3 — 아이템을 flex line 으로 수집. 각 원소는 원본 배열 인덱스의 Vec.
 fn collect_lines(
     items: &[FlexItem],
@@ -901,8 +904,11 @@ fn collect_lines(
     for (i, it) in items.iter().enumerate() {
         let outer = it.outer_main(it.hypothetical_main());
         let gap = if current.is_empty() { 0.0 } else { gap_main };
-        // 현재 라인이 비어있지 않고, 추가 시 available 초과면 새 라인
-        if !current.is_empty() && line_main + gap + outer > available_main {
+        // 현재 라인이 비어있지 않고, 추가 시 available 초과면 새 라인.
+        // 초과 판정에는 f32 누적 오차만큼의 허용치가 든다 — 컨테이너 폭이 자식 max-content 의 합 (fit-content)
+        // 일 때 같은 합을 다른 순서로 더한 값이 1 ulp 크게 나와 한 줄이 둘로 갈렸다 (터치 Toast 본문 230.74).
+        // Blink 는 LayoutUnit (1/64) 고정소수라 이 오차가 없고, 허용치는 그 1/3 보다 작다.
+        if !current.is_empty() && line_main + gap + outer > available_main + WRAP_FIT_EPS {
             lines.push(std::mem::take(&mut current));
             line_main = outer;
             current.push(i);
@@ -1701,6 +1707,26 @@ mod tests {
         // line2: item2 x 0, y = line1 cross(30)
         assert!((out[8] - 0.0).abs() < 0.01, "item2 x={}", out[8]);
         assert!((out[9] - 30.0).abs() < 0.01, "item2 y={}", out[9]);
+    }
+
+    #[test]
+    fn wrap_keeps_a_line_that_fits_within_f32_accumulation_error() {
+        // Toast 본문 (터치): 제목 116.97 + gap 24 + 버튼 89.77 = 230.74 인데 컨테이너가 같은 합을 다른 순서로
+        // 계산한 230.74 (f32 `230.73999`) — 라인 누적이 1 ulp (1.5e-5) 크게 나와 한 줄이 둘로 갈렸다.
+        // 한 줄에 들어가는 합이므로 한 라인이어야 한다 (Blink 는 1/64 고정소수라 이 오차가 없다).
+        let data = flatten(&[item(116.97, 22.0), item(89.77, 40.0)]);
+        let out = flex_layout(&data, 230.73999, 200.0, DIR_ROW, JUSTIFY_START, ALIGN_START, ALIGN_CONTENT_START, WRAP_WRAP, 24.0, 8.0, false);
+        assert!((out[1] - 0.0).abs() < 0.01, "item0 y={}", out[1]);
+        assert!((out[5] - 0.0).abs() < 0.01, "item1 stays on the first line y={}", out[5]);
+        assert!((out[4] - 140.97).abs() < 0.01, "item1 x={}", out[4]);
+    }
+
+    #[test]
+    fn wrap_still_breaks_a_line_that_overflows_by_a_visible_amount() {
+        // 허용 오차는 f32 누적 오차 한 자리 — 0.01px 넘게 넘치면 여전히 다음 줄.
+        let data = flatten(&[item(116.97, 22.0), item(89.77, 40.0)]);
+        let out = flex_layout(&data, 230.72, 200.0, DIR_ROW, JUSTIFY_START, ALIGN_START, ALIGN_CONTENT_START, WRAP_WRAP, 24.0, 8.0, false);
+        assert!((out[5] - 30.0).abs() < 0.01, "item1 wraps below line 1 (22 + gap 8) y={}", out[5]);
     }
 
     #[test]

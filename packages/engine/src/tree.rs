@@ -13487,6 +13487,31 @@ mod tests {
         );
     }
 
+    /// 터치 Toast 의 본문 (flex · wrap · gap 24) — 자식 max-content 합 = 본문 폭인데 f32 누적 오차 1 ulp 로
+    /// 둘째 줄로 밀렸다 (Canvas 높이 94 · DOM 70). 합이 본문 폭과 같으면 한 줄이다.
+    #[test]
+    fn wrap_body_keeps_one_line_when_children_sum_to_its_width() {
+        let mut tree = LayoutTree::new();
+        let json = r#"[
+            {"style":{"display":"block","width":"fit-content","height":"fit-content","contentMinWidth":69.7300033569336,"contentMaxWidth":116.97000122070312,"contentHeight":22,"leafBaseline":17},"children":[]},
+            {"style":{"display":"flex","alignItems":"baseline","rowGap":"8px","columnGap":"8px","position":"static"},"children":[0]},
+            {"style":{"display":"none"},"children":[]},
+            {"style":{"display":"block","width":"fit-content","height":"fit-content","contentMinWidth":49.77000045776367,"contentMaxWidth":49.77000045776367,"contentHeight":22,"leafBaseline":17},"children":[]},
+            {"style":{"display":"inline-flex","flexDirection":"row","alignItems":"center","justifyContent":"center","width":"fit-content","height":"fit-content","minHeight":"40px","rowGap":"8px","columnGap":"8px","paddingTop":"9px","paddingBottom":"9px","paddingRight":"20px","paddingLeft":"20px","borderTop":"0px","borderRight":"0px","borderBottom":"0px","borderLeft":"0px","marginLeft":"auto","verticalAlign":"middle"},"children":[2,3]},
+            {"style":{"display":"flex","alignItems":"center","flexWrap":"wrap","flexGrow":1,"rowGap":"8px","columnGap":"24px","position":"static"},"children":[1,4]},
+            {"style":{"display":"flex","flexDirection":"row","alignItems":"center","width":"fit-content","minHeight":"70px","rowGap":"24px","columnGap":"24px","paddingTop":"12px","paddingBottom":"12px","paddingRight":"48px","paddingLeft":"46.5px","borderTop":"0px","borderRight":"0px","borderBottom":"0px","borderLeft":"0px","maxWidth":"420px","insetLeft":"30px","insetTop":"30px","position":"absolute"},"children":[5]}
+        ]"#;
+        let handles = tree.build_tree_batch(json).unwrap();
+        tree.compute_layout(handles[6], 1500.0, 900.0);
+        let body = tree.get_layout(handles[5]);
+        let action = tree.get_layout(handles[4]);
+        assert!(
+            (body.height - 40.0).abs() < 0.5,
+            "body stays one line: height={} width={} action.y={}",
+            body.height, body.width, action.y
+        );
+    }
+
     // ── ADR-169 Phase 1 — intrinsic 측정 패스 ──
 
     /// TS 측정 스칼라를 가진 텍스트 leaf (ADR-165 채널).
