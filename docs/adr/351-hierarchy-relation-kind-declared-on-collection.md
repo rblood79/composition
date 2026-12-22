@@ -15,8 +15,13 @@ Proposed — 2026-12-22
 - 선행 ADR 과의 관계 (fork 점검 4 질문 — 사용자가 이번 요청으로 지시한 작성):
   1. **base / 응용**: 이 ADR 이 base 다 (데이터 모델의 계층 선언). 응용은 그 선언을 읽는 화면 ([ADR-342](completed/342-hierarchy-totals-lazy-children-spring-query-presets.md) 의 Table · Tree 계층 조회) 과 점검 ([ADR-350](completed/350-data-check-view-project-wide-violations-unverified.md)) 이다. 342 · 350 은 먼저 구현됐고 선언의 자리를 「후속」 으로 남겼다 (342 「하지 않는 것」 마지막 항목 · 350 「하지 않는 것」 첫 항목).
   2. **schema 직교성**: 선언은 [ADR-338](completed/338-reference-field-path-read.md) · [ADR-343](completed/343-relation-read-reverse-list-period-rollup-limit.md) 의 참조 선언의 specialization 이다 (자기 표를 가리키는 참조 + 계층 표식). 342 의 표 상태 · endpoint 선언과는 직교한다 — 그쪽 저장 모양은 `treeFields` 항목만 줄어든다.
-  3. **선행 전제 reverse 검증**: 342 는 「계층은 바인딩이 고른다」 (F11) 를 전제로 요청 · 판정 · 색인을 만들었다. 이 ADR 은 「어느 필드가 부모인가」 의 출처만 선언으로 옮기고, 그 필드로 만드는 요청 · 판정 · 색인은 그대로 둔다 (HC2). 342 가 이 ADR 에 의존하게 되지는 않는다 — 342 의 결정 중 바뀌는 것은 Decision 11 의 표에 적었다.
+  3. **선행 전제 reverse 검증**: 342 는 「계층은 바인딩이 고른다」 (F11) 를 전제로 요청 · 판정 · 색인을 만들었다. 초안은 「부모 필드의 출처만 선언으로 옮기면 나머지는 그대로」 라고 적었으나 리뷰 Round 1 이 틀렸음을 보였다 — 자기 표를 가리키는 참조는 지금 코드에서 이미 참조 조회 요청 · 하위 집계 · 편집 덧씌움을 움직이고 (F16 · F21 · F22 · F23), 342 의 계층 경로 안에도 화면마다 다른 입력을 받는 곳이 있다 (F18 · F20). 그래서 이 ADR 은 출처를 옮기는 것과 함께 그 경로들의 동작을 정한다 (Decision 5 ~ 8 · 12). 같은 계층의 요청은 그대로이고 달라지는 곳은 Decision 12 의 닫힌 목록뿐이다 (HC2). 342 가 이 ADR 에 의존하게 되지는 않는다 — 342 의 결정 중 바뀌는 것은 Decision 11 의 표에 적었다.
   4. 위 세 답과 사용자 답 2건을 이 절에 적고 리뷰에 들어간다.
+
+> **[Round 2 설계 수리 검증](reviews/351.md) · 2026-12-22** — Round 1 의 HIGH 11건과 MEDIUM 1건을 본문과 [breakdown](design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md)에 반영해 설계 pending 0건이다. LOW l13은 deferred로 유지한다. 채택한 방향 두 가지는 그대로다. 초안의 범위는 약 35개에서 50개 파일로 늘었고 G7을 추가했다. 구현은 착수 전이며 사용자 결정 9건은 열려 있다.
+>
+> - 조회 h1·h2·h3은 결정 7·12와 G2·G5·G7에서, 연결과 편집 h4·h5·h6은 결정 3·5와 G1·G6·G7에서 검증한다.
+> - 계층 키와 진단 h7·h10·m12는 결정 6과 G1, 정의 순환 h8은 결정 1과 G0·G3, 재집계 h9는 결정 8과 G7, 부모 열 없는 Cascader h11은 결정 1·3·4와 G2·G3에 대응한다.
 
 ## Context
 
@@ -32,25 +37,35 @@ Proposed — 2026-12-22
 - 순환은 이미 계산되지만 Table 의 계층 목록 설정 한 곳에서만 보인다. Tree 는 같은 계산의 결과를 버린다.
 - 부모 열은 「같은 표의 행을 가리키는 참조」 인데 참조로 선언할 수 없다. 열 설정의 참조 대상에서 자기 표가 빠져 있고, 연결 화면의 부모 후보에서는 참조 열이 빠져 있다.
 
-### 코드 사실 (2026-12-22 조사, HEAD `2001dbc10c` — 경로는 `packages/shared/src/` 기준, `B/` = `apps/builder/src/builder/`. 줄 번호는 Phase 0 에서 다시 맞춘다)
+### 코드 사실 (2026-12-22 조사, HEAD `2001dbc10c` · F16 ~ F25 와 F7 의 정정은 리뷰 Round 1 대조 HEAD `bbd6a8f0d1` — 경로는 `packages/shared/src/` 기준, `B/` = `apps/builder/src/builder/`. 줄 번호는 Phase 0 에서 다시 맞춘다)
 
-| #   | 사실                                                                                                                                                                                                                                                       | 근거                                                                                                                                             |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| F1  | 계층은 바인딩의 역할이다 — `fieldMap.parentId` (부모 key) · `hasChildren` (자식 유무) · `children` (자식 배열, 부모 key 와 둘 중 하나). `fieldMap` 은 열린 기록이고 검증은 id 모양만 본다.                                                                 | `collections/resolveCollectionItems.ts:318-334` · `catalog/document/types.ts:867` · `validation.ts:1891-1895`                                    |
-| F2  | 부모 역할을 읽는 비-시험 소스는 10 파일이다 (직접 8 · 풀린 역할 2). Tree · Table · Cascader · Gantt (Table 에 저장) · SideNav 가 쓴다.                                                                                                                     | `CollectionBinding.tsx` · `TreeFieldsChoice.tsx` · `catalogTableController.ts` · `catalogPreviewSession.ts` · `dataBinding.ts` 외 (breakdown §2) |
-| F3  | Table 은 계층 후보 목록 `treeFields` (항목 = 부모 필드 · 자식 유무 필드 · 라벨) 와 지금 계층 `treeBy` 를 갖는다. `tableFieldMap` 이 고른 항목을 바인딩 역할 자리에 끼운다 — 바인딩에 부모 역할이 없으면 목록만으로는 동작하지 않는다.                      | `catalog/bindings/Table.binding.ts:297-320` · `catalog/runtime/catalogTableController.ts:492-548`                                                |
-| F4  | 연결 화면의 부모 후보는 글자 · 숫자 열이다. 참조 열은 빠지고 같은 표인지 보지 않는다. 자식 유무 후보는 boolean 열이다 (Cascader 만 모든 열).                                                                                                               | `B/components/property/CollectionBinding.tsx:763-770` · `TreeFieldsChoice.tsx:104-107`                                                           |
-| F5  | 참조 선언은 `reference: { collectionId, keyField, inverseLabel?, constraints? }` 이고 관계의 종류를 가르는 키가 없다. 읽는 곳은 `fieldReferenceOf` 하나이며 (게이트 `adr338OneReference`) 네 키 밖의 키는 버린다. 검증은 닫힌 키 목록이다.                 | `types.ts:1941-1946` · `collections/fieldReference.ts:36-56` · `validation.ts:934-982`                                                           |
-| F6  | 자기 표를 가리키는 참조는 검증이 받지만 열 설정의 대상 목록이 뺀다. 역방향 후보도 자기 표를 뺀다 (하위 목록 · 행 수 · 집계 편집기). 가져오기 제안도 뺀다.                                                                                                  | `B/panels/datatable/grid/ColumnEditorPopover.tsx:1420-1424` · `collections/relatedCollections.ts:46` · `grid/ImportPreview.tsx:82`               |
-| F7  | 부모 값은 행 key 와 글자로 맞춘다. 행 key 는 바인딩의 `value` 역할 → `id` · `key` · `value` 순으로 읽는다 — 표가 선언한 key (`CollectionEntry.keyField`, ADR-347) 를 읽지 않는다.                                                                          | `resolveCollectionItems.ts:405-418 · 551-575`                                                                                                    |
-| F8  | 순환은 색인을 만들 때 계산한다 (`parentRowsToTree` — 순환마다 연결 하나를 끊고 행은 모두 보인다, 순환에 든 행과 거기 이어진 행에 표식). 어느 행이 맨 위가 되는지와 보고하는 길의 시작은 행 순서에 달렸다. 합계는 순환이 있으면 `leaves` · `top` 을 비운다. | `resolveCollectionItems.ts:551-610` · `catalog/runtime/dataBinding.ts:1763-1789 · 2003-2015`                                                     |
-| F9  | 그 결과 (`treeCycles`) 를 보이는 곳은 Table 의 계층 목록 설정뿐이다. `Tree.tsx` 와 평범한 중첩 읽기는 `cycles` 를 버린다. 편집 덧씌움은 다른 색인 (`nestFlat`) 을 쓰고 순환을 보고하지 않는다.                                                             | `TreeFieldsChoice.tsx:72 · 145-151` · `components/Tree.tsx:132` · `dataBinding.ts:2580` · `catalog/runtime/collectionStore.ts:1320-1369`         |
-| F10 | 표 단위로 계층을 추정하는 코드가 이미 있다 — 그 표의 첫 Tree 바인딩의 부모 필드를 읽는다 (Table · Cascader · SideNav 는 안 본다).                                                                                                                          | `catalogPreviewSession.ts:2251-2281`                                                                                                             |
-| F11 | 부모별로 답하는 endpoint 선언은 부모 필드 key 로 적는다 (`childParentParams` · `childTemplateField`) — 패널에서 손으로 친 글자다. 요청의 `childrenOf.field` 도 필드 key 다.                                                                                | `collections/view/serialize.ts:199-206 · 951-975 · 1086-1122` · `B/panels/datatable/editors/QueryFormatSection.tsx:641-747`                      |
-| F12 | Builder 의 「전체 읽기」 는 부모별로 답하는 endpoint 를 요청 없이 사유 `treeLevels` 로 멈춘다 — 수준별 읽기에 필요한 부모 필드를 표가 모른다. 수준별 읽기 · 행 수 대조는 Preview 세션에만 있다.                                                            | `collections/wholeRead.ts:49-65 · 142-166` · `catalogPreviewSession.ts:4263-4287`                                                                |
-| F13 | 데이터 점검의 줄은 `dataCheckSteps` 의 표별 순회에서 만들고 출처는 셋이다 (관계 제약 · 선언 key · 한계). 계층 · 순환 항목은 없다. `relationDiagnostics` 는 제약이 없는 필드를 건너뛴다.                                                                    | `B/panels/datatable/utils/dataCheck.ts:152-380` · `collections/relationConstraints.ts:71-82`                                                     |
-| F14 | Pages 시스템 표의 `parentId` 는 저장 형이 글자이고 시스템이 Pages 자신을 가리키는 것으로 읽는다. 페이지 부모의 순환은 commit 에서 막는다 (`PAGE_PARENT_CYCLE`).                                                                                            | `catalog/document/pagesSystem.ts:35-45` · `collections/pageField.ts:36-40` · `catalog/document/graph.ts:2260`                                    |
-| F15 | 문서 contract 는 `LIBRARY_CONTRACT_VERSION = 107` 이고 다른 판은 거절한다 (다시 맞추지 않는다).                                                                                                                                                            | `types.ts:286-288` · `validation.ts:3387`                                                                                                        |
+| #   | 사실                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 근거                                                                                                                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1  | 계층은 바인딩의 역할이다 — `fieldMap.parentId` (부모 key) · `hasChildren` (자식 유무) · `children` (자식 배열, 부모 key 와 둘 중 하나). `fieldMap` 은 열린 기록이고 검증은 id 모양만 본다.                                                                                                                                                                                                                                                                                                                                            | `collections/resolveCollectionItems.ts:318-334` · `catalog/document/types.ts:867` · `validation.ts:1891-1895`                                                                                                                      |
+| F2  | 부모 역할을 읽는 비-시험 소스는 10 파일이다 (직접 8 · 풀린 역할 2). Tree · Table · Cascader · Gantt (Table 에 저장) · SideNav 가 쓴다.                                                                                                                                                                                                                                                                                                                                                                                                | `CollectionBinding.tsx` · `TreeFieldsChoice.tsx` · `catalogTableController.ts` · `catalogPreviewSession.ts` · `dataBinding.ts` 외 (breakdown §2)                                                                                   |
+| F3  | Table 은 계층 후보 목록 `treeFields` (항목 = 부모 필드 · 자식 유무 필드 · 라벨) 와 지금 계층 `treeBy` 를 갖는다. `tableFieldMap` 이 고른 항목을 바인딩 역할 자리에 끼운다 — 바인딩에 부모 역할이 없으면 목록만으로는 동작하지 않는다.                                                                                                                                                                                                                                                                                                 | `catalog/bindings/Table.binding.ts:297-320` · `catalog/runtime/catalogTableController.ts:492-548`                                                                                                                                  |
+| F4  | 연결 화면의 부모 후보는 글자 · 숫자 열이다. 참조 열은 빠지고 같은 표인지 보지 않는다. 자식 유무 후보는 boolean 열이다 (Cascader 만 모든 열).                                                                                                                                                                                                                                                                                                                                                                                          | `B/components/property/CollectionBinding.tsx:763-770` · `TreeFieldsChoice.tsx:104-107`                                                                                                                                             |
+| F5  | 참조 선언은 `reference: { collectionId, keyField, inverseLabel?, constraints? }` 이고 관계의 종류를 가르는 키가 없다. 읽는 곳은 `fieldReferenceOf` 하나이며 (게이트 `adr338OneReference`) 네 키 밖의 키는 버린다. 검증은 닫힌 키 목록이다.                                                                                                                                                                                                                                                                                            | `types.ts:1941-1946` · `collections/fieldReference.ts:36-56` · `validation.ts:934-982`                                                                                                                                             |
+| F6  | 자기 표를 가리키는 참조는 검증이 받지만 열 설정의 대상 목록이 뺀다. 역방향 후보도 자기 표를 뺀다 (하위 목록 · 행 수 · 집계 편집기). 가져오기 제안도 뺀다.                                                                                                                                                                                                                                                                                                                                                                             | `B/panels/datatable/grid/ColumnEditorPopover.tsx:1420-1424` · `collections/relatedCollections.ts:46` · `grid/ImportPreview.tsx:82`                                                                                                 |
+| F7  | 부모 값은 행 key 와 글자로 맞춘다. 행 key 는 바인딩의 `value` 역할 → 표의 선언 key (`CollectionEntry.keyField`, ADR-347) 순으로 읽고, 그 칸이 비면 행의 `id` · `key` · `value` → `row-N` 이라는 표시용 대체 key 를 만든다 — 대체 key 가 부모 값과 우연히 맞으면 가짜 순환이 생기고 행 순서가 답을 바꾼다. 데이터 바인딩의 보기 (`query`) 로 거른 뒤의 행만으로 색인을 만들어, 같은 key 의 두 행 중 하나가 걸러지면 진단 (`ambiguous`) 과 색인 (순환) 이 다른 답을 낸다. (초안의 「선언 key 를 읽지 않는다」 는 틀렸다 — 리뷰 Round 1) | `resolveCollectionItems.ts:341-364 · 405-417 · 551-575` · `catalog/runtime/dataBinding.ts:869-901 · 1785-1789 · 2288-2298`                                                                                                         |
+| F8  | 순환은 색인을 만들 때 계산한다 (`parentRowsToTree` — 순환마다 연결 하나를 끊고 행은 모두 보인다, 순환에 든 행과 거기 이어진 행에 표식). 어느 행이 맨 위가 되는지와 보고하는 길의 시작은 행 순서에 달렸다. 합계는 순환이 있으면 `leaves` · `top` 을 비운다.                                                                                                                                                                                                                                                                            | `resolveCollectionItems.ts:551-610` · `catalog/runtime/dataBinding.ts:1763-1789 · 2003-2015`                                                                                                                                       |
+| F9  | 그 결과 (`treeCycles`) 를 보이는 곳은 Table 의 계층 목록 설정뿐이다. `Tree.tsx` 와 평범한 중첩 읽기는 `cycles` 를 버린다. 편집 덧씌움은 다른 색인 (`nestFlat`) 을 쓰고 순환을 보고하지 않는다.                                                                                                                                                                                                                                                                                                                                        | `TreeFieldsChoice.tsx:72 · 145-151` · `components/Tree.tsx:132` · `dataBinding.ts:2580` · `catalog/runtime/collectionStore.ts:1320-1369`                                                                                           |
+| F10 | 표 단위로 계층을 추정하는 코드가 이미 있다 — 그 표의 첫 Tree 바인딩의 부모 필드를 읽는다 (Table · Cascader · SideNav 는 안 본다).                                                                                                                                                                                                                                                                                                                                                                                                     | `catalogPreviewSession.ts:2251-2281`                                                                                                                                                                                               |
+| F11 | 부모별로 답하는 endpoint 선언은 부모 필드 key 로 적는다 (`childParentParams` · `childTemplateField`) — 패널에서 손으로 친 글자다. 요청의 `childrenOf.field` 도 필드 key 다.                                                                                                                                                                                                                                                                                                                                                           | `collections/view/serialize.ts:199-206 · 951-975 · 1086-1122` · `B/panels/datatable/editors/QueryFormatSection.tsx:641-747`                                                                                                        |
+| F12 | Builder 의 「전체 읽기」 는 부모별로 답하는 endpoint 를 요청 없이 사유 `treeLevels` 로 멈춘다 — 수준별 읽기에 필요한 부모 필드를 표가 모른다. 수준별 읽기 · 행 수 대조는 Preview 세션에만 있다.                                                                                                                                                                                                                                                                                                                                       | `collections/wholeRead.ts:49-65 · 142-166` · `catalogPreviewSession.ts:4263-4287`                                                                                                                                                  |
+| F13 | 데이터 점검의 줄은 `dataCheckSteps` 의 표별 순회에서 만들고 출처는 셋이다 (관계 제약 · 선언 key · 한계). 계층 · 순환 항목은 없다. `relationDiagnostics` 는 제약이 없는 필드를 건너뛴다.                                                                                                                                                                                                                                                                                                                                               | `B/panels/datatable/utils/dataCheck.ts:152-380` · `collections/relationConstraints.ts:71-82`                                                                                                                                       |
+| F14 | Pages 시스템 표의 `parentId` 는 저장 형이 글자이고 시스템이 Pages 자신을 가리키는 것으로 읽는다. 페이지 부모의 순환은 commit 에서 막는다 (`PAGE_PARENT_CYCLE`).                                                                                                                                                                                                                                                                                                                                                                       | `catalog/document/pagesSystem.ts:35-45` · `collections/pageField.ts:36-40` · `catalog/document/graph.ts:2260`                                                                                                                      |
+| F15 | 문서 contract 는 `LIBRARY_CONTRACT_VERSION = 107` 이고 다른 판은 거절한다 (다시 맞추지 않는다).                                                                                                                                                                                                                                                                                                                                                                                                                                       | `types.ts:286-288` · `validation.ts:3387`                                                                                                                                                                                          |
+| F16 | 그려진 표에 자기 표를 가리키는 참조가 있으면 Preview 가 그 표의 일반 목록을 따로 요청한다 (`childrenOf` 없는 쪽 요청 — 부모별로 답하는 endpoint 인지 보지 않는다. 쪽 선언 · `{{ filterText }}` · 조회 형식 중 하나가 있을 때). 그 응답과 자기 목록의 snapshot 에는 「일부」 표시가 없어, 맨 위 행만 답하는 서버에서 하위 집계가 틀린 수를 낸다.                                                                                                                                                                                       | `catalogPreviewSession.ts:3731-3749 · 3785-3795 · 3850-3863` · `collections/rollupCells.ts:74-85` · `collections/view/evaluate.ts:285-309`                                                                                         |
+| F17 | 「모든 단계 한 번에」 (`wholeTree`) 응답은 전체 수 · 쪽 끝 · `treeCount` 가 없어도 Preview 가 받은 행을 실패 사유 없이 보인다 (ADR-342 가 대조 없음으로 둔 조합). ADR-350 의 완전 판정 (`endpointAnswerComplete`) 은 같은 응답을 완전하지 않다고 본다.                                                                                                                                                                                                                                                                                | `catalogPreviewSession.ts:4240-4245 · 4261-4264 · 4302-4311` · `collections/wholeRead.ts:32-43` · `collections/executeCollectionEndpoint.ts:374-419`                                                                               |
+| F18 | 서버를 순회하는 부모 필드는 endpoint 선언에서 고르고 (화면 계층이 선언에 없으면 첫 선언), 자식 유무는 화면의 바인딩 · `treeFields` 에서 읽는다 — 둘이 다른 계층이면 자식을 묻지 않아 행 수 대조 (`treeMismatch`) 로 표가 빈다 (`suffix` · 템플릿 형식의 수준별 읽기에서).                                                                                                                                                                                                                                                             | `catalog/runtime/tableStateQuery.ts:618-649` · `catalogTableController.ts:581-589` · `catalogPreviewSession.ts:4275-4287`                                                                                                          |
+| F19 | 데이터 op `bind_element` 는 역할 `value` · `icon` 만 받고, 적용은 `collectionId` · `name` · `fieldMap` 만으로 바인딩 전체를 바꾼다 (보기 · 다른 역할 · 옵션이 사라진다). 데이터 op 와 문서 명령을 한 트랜잭션에 넣는 길 (`ApplyDataChangeOptions.document`) 은 있고 빠른 연결이 그렇게 쓴다.                                                                                                                                                                                                                                          | `schemas/dataChange.ts:579-586` · `B/stores/utils/dataChange.ts:1247-1258 · 1289` · `B/catalogRuntime/catalogDataStore.ts:457-477` · `B/panels/datatable/usage/catalogQuickConnectHost.ts:194-222`                                 |
+| F20 | Table 의 지금 계층 (`treeBy` — 보는 사람의 선택 → 작성값 → 바인딩) 은 Preview 의 행 읽기에만 적용된다. Canvas 의 행 읽기와 Gantt 의 쓰기 대상 (작업 추가 · 부모 바꾸기) 은 문서의 바인딩을 그대로 읽는다.                                                                                                                                                                                                                                                                                                                             | `catalogTableController.ts:522-547` · `catalogPreviewSession.ts:5135-5147` · `B/catalogRuntime/catalogDataRead.ts:189-239` · `catalog/runtime/scheduleEditing.ts:82-98 · 144-147` · `catalog/runtime/ganttTaskCreation.ts:161-185` |
+| F21 | 편집 덧씌움은 그 표의 첫 Tree 바인딩의 부모 필드 (F10) 로 원본 행의 구조를 만들고, 변경을 입힌 뒤 그 구조의 부모를 모든 행에 다시 쓴다 — 고친 부모 값이 저장 확정 전까지 옛 값으로 보이고 (전송 값은 맞다), 삭제는 편집 전 구조의 하위까지 화면에서 뺀다 (전송은 그 행만). Tree 가 그 표에 연결돼 있을 때만 돈다.                                                                                                                                                                                                                     | `catalog/runtime/collectionStore.ts:1080-1105 · 1138-1140 · 1320-1388` · `catalogPreviewSession.ts:2251-2272 · 1851-1862`                                                                                                          |
+| F22 | 파생 필드 의존 그래프는 집계가 행을 묶는 기준 필드 (`rollup.from.field`) 를 의존으로 넣지 않는다 — 계산 부모가 같은 표의 하위 집계에 의존하는 정의 순환을 `DERIVED_CYCLE` 로 잡지 못한다.                                                                                                                                                                                                                                                                                                                                             | `collections/derivedField.ts:309-324 · 339-365 · 395-418` · `rollupCells.ts:141-149`                                                                                                                                               |
+| F23 | 「같은 표의 자식을 모은 집계 열은 계층 합계에서 비운다」 (ADR-342 Decision 1) 는 구현돼 있지 않다 — 합 · 평균 · 중앙값을 막는 것은 여러 필드를 거치는 참조 경로뿐이다.                                                                                                                                                                                                                                                                                                                                                                | `collections/fieldMeaning.ts:584-603` · `catalog/runtime/tableRowSlices.ts:297-321` · `catalog/runtime/aggregateCell.ts:36-55`                                                                                                     |
+| F24 | 관계 진단 (`relationDiagnostics`) 의 두 호출자는 계산 칸을 만들기 전의 원행을 넘긴다 — 계산 부모에서 화면의 색인과 다른 답을 낸다. 「전체 읽기」 결과를 쓰는 것은 데이터 점검뿐이고 열 설정의 진단은 원본 행을 본다. key 중복 (`ambiguous` · `keyShared`) 은 수신 범위와 무관하게 위반이다.                                                                                                                                                                                                                                           | `collections/relationConstraints.ts:150-166 · 219-221` · `B/panels/datatable/utils/dataCheck.ts:214 · 263-305` · `B/panels/datatable/hooks/useDataCheck.ts:47-50` · `ColumnEditorPopover.tsx:1408-1417`                            |
+| F25 | Cascader 의 단계별 읽기 (`{{ parentKey }}` 템플릿) 는 응답에 부모 열이 없으면 요청한 부모 key 를 행에 채워 잇는다 — 필드 이름은 바인딩의 부모 역할, 없으면 고정 글자 `parentId` 다. 자식 유무는 바인딩 역할에서 읽고, 템플릿이 답하는 계층 선언 (`childTemplateField`) 은 보지 않는다.                                                                                                                                                                                                                                                | `catalogPreviewSession.ts:4875-4928 · 5002-5007` · `catalog/runtime/cascaderLevels.ts:110-127`                                                                                                                                     |
 
 ### 선행 결정
 
@@ -65,16 +80,16 @@ Proposed — 2026-12-22
 - **[W3C SKOS Reference](https://www.w3.org/TR/skos-reference/)** (읽음): 계층 연결 `skos:broader` 는 그 자체로 추이가 아니고 (§8.6.6), 계층의 순환을 데이터 모델이 금지하지 않는다 (§8.6.8 「Cycles in the Hierarchical Relation」). 그래서 순환은 모델이 막는 것이 아니라 **검사가 찾아 보이는** 것이다 — 이 ADR 의 「저장을 거절하지 않고 점검한다」 의 근거다.
 - **[PostgreSQL 재귀 질의](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-CYCLE)** (읽음): 인접 목록 (부모 key 열) 을 따라가는 질의는 순환에서 끝나지 않으므로 순환 검출을 따로 적어야 하고 전용 구문 (`CYCLE`) 이 있다. 부모 key 열 구조에서 순환 검사가 저장 계층 밖의 일이라는 같은 결론이다.
 - **[Notion sub-items](https://www.notion.com/help/tasks-and-dependencies)** (읽음): 데이터베이스에 「Sub-item」 · 「Parent item」 속성을 두고 표가 그것으로 중첩을 그린다 — 계층이 보기 (화면) 가 아니라 데이터베이스의 속성이다.
-- Microsoft Dataverse (자기 표를 가리키는 1:N 관계에 「계층」 표식) 와 Salesforce (계층형 lookup) 도 「계층 = 자기 참조 관계의 한 종류」 로 둔다고 알고 있으나 **이번에 문서를 열지 못했다** (주소 404 · 본문 미수신). Phase 0 에서 확인하고, 확인 전에는 근거로 쓰지 않는다.
+- Microsoft Dataverse 와 Salesforce 는 이 세션에서 문서를 열지 못했고 (주소 404 · 본문 미수신) 리뷰 Round 1 이 읽은 내용을 옮긴다: [Dataverse](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/query-visualize-hierarchical-data) 는 자기 표를 가리키는 1:N 관계에 계층 표식을 두되 표마다 계층 하나만 받는다. [Salesforce](https://help.salesforce.com/s/articleView?id=sf.overview_of_custom_object_relationships.htm&language=en_US&type=5) 의 계층형 lookup 은 User 전용이고 직접 · 간접 자기 순환을 받지 않는다. 두 사례가 뒷받침하는 것은 「계층 = 자기 참조의 specialization」 까지다 — 한 표의 여러 계층 (ADR-342 Decision 8) 과 「순환을 거절하지 않고 점검한다」 의 근거는 이 둘이 아니라 SKOS 와 고객 데이터 제약 (Soft constraints) 이다.
 - 연구 문서의 구분 (분류상의 상하 · 물리적 포함 · 조직 소속) 은 SKOS 의 `broader` 와 부분-전체 (part-of) · 소속 관계를 같은 것으로 다루지 않는 온톨로지 관행에서 왔다.
 
 ### Hard constraints
 
 - **HC1 — 정의는 한 곳**: 「어느 필드가 부모인가」 는 표의 필드 선언에만 있다. 화면 · endpoint 패널 · 점검은 그것을 읽는다.
-- **HC2 — 요청 글자 불변**: 같은 계층 (같은 부모 필드 · 자식 유무 필드 · key) 이면 서버에 가는 요청 글자가 이 ADR 전과 같다 (ADR-342 HC5 의 연장 — 고객 서버 계약).
+- **HC2 — 요청 불변**: 같은 계층 (같은 부모 필드 · 자식 유무 필드 · key) 이면 서버에 가는 요청이 이 ADR 전과 같다 — 글자뿐 아니라 요청의 수와 순서 (초기 · 일반 목록 · 참조 조회 포함) 도 같다 (ADR-342 HC5 의 연장 — 고객 서버 계약). 달라지는 곳은 Decision 12 의 닫힌 목록뿐이다.
 - **HC3 — 합계 범위는 화면의 것**: `treeTotals` · `showParentAggregates` 의 자리 · 기본값 (`leaves`) · 판정은 ADR-342 그대로다. 종류는 수를 바꾸지 않는다 (사용자 답 2).
-- **HC4 — 판정은 하나**: 순환 · 부모 없음의 판정은 함수 하나이고, 화면의 계층 색인 · 열 설정의 진단 · 데이터 점검이 같은 입력에 같은 답을 낸다. 행 순서가 답을 바꾸지 않는다.
-- **HC5 — 부분 수신에서 「순환 없음」 · 「부모 있음」 을 확정하지 않는다** (ADR-350 의 미확인 규칙).
+- **HC4 — 판정도 입력도 하나**: 순환 · 부모 없음의 판정은 함수 하나이고, 그 함수가 받는 행 (계산 칸을 만든 뒤 · 「전체 읽기」 결과 반영 · 보기로 거르기 전) 도 한 곳에서 준비한다. 화면의 계층 색인 · 열 설정의 진단 · 데이터 점검이 같은 데이터에 같은 답을 낸다. 행 순서가 답을 바꾸지 않는다.
+- **HC5 — 수신 범위와 판정**. 관측한 중복과 순환은 일부만 받아도 위반이다. 부분 수신으로는 부모의 부재나 유일성, 순환 없음, 집계의 완전성을 확정하지 않는다 (ADR-347 · 350).
 - **HC6 — 마이그레이션 코드 0**. contract 를 올리고 옛 문서는 거절한다.
 - **HC7 — 성능**: 닫힌 점검 화면은 계층 검사를 돌리지 않는다. 열린 점검은 ADR-350 G2 의 기준 (닫은 상태와의 프레임 p95 차이 0.5ms 이하 — 50 표 × 5,000 행, 표마다 계층 하나 · 순환 포함) 을 지킨다. Table · Tree 의 프레임 비용 카운트는 오르지 않는다 (`gate:perf-ratchet`).
 
@@ -103,8 +118,8 @@ Proposed — 2026-12-22
 
 - 설명: 부모 열을 자기 표를 가리키는 참조로 선언하고, 그 참조 선언 안에 계층 표식 (이름 · 종류 · 자식 유무 필드) 을 둔다. 바인딩의 부모 역할 · Table 의 계층 목록은 그 표식이 있는 필드만 가리킬 수 있다. 연결 화면에서 표식 없는 열을 고르면 선언과 연결을 한 걸음으로 같이 쓴다.
 - 근거: 관계의 자리가 하나다 (F5 의 단일 읽기 · 게이트를 그대로 쓴다). 부모 없음 · key 중복 진단, 칸에 부모의 제목 보이기, 부모를 행으로 고르는 편집, 하위 목록이 기존 참조 기구에서 나온다. Notion · SKOS 의 「계층 = 데이터의 관계」 와 같다.
-- 위험: 기술(M) / 성능(L) / 유지보수(L) / 마이그레이션(M)
-  - 기술 MEDIUM: 자기 참조는 지금 반쯤 열려 있다 (F6 — 검증은 받고 화면은 막는다). 정방향 한 걸음 읽기 · 집계의 순환 그래프 (`DERIVED_CYCLE`) 가 자기 표에서 맞는지 Phase 0 에서 확인해야 한다. 행 key 의 출처가 화면 (바인딩 `value` 역할) 과 선언 (`keyField`) 에서 다를 수 있다 (F7).
+- 위험 (초안의 범위 — 「부모 필드의 출처만 옮긴다」): 기술(**H**) / 성능(L) / 유지보수(L) / 마이그레이션(M)
+  - 기술 HIGH (리뷰 Round 1 로 MEDIUM 에서 올림): 자기 참조는 반쯤 열려 있는 것이 아니라 이미 세 경로를 움직인다 — 참조 조회 요청 (F16 `catalogPreviewSession.ts:3731-3863`), 하위 집계와 합계 (F22 `derivedField.ts:309-324` · F23 `fieldMeaning.ts:584-603`), 편집 덧씌움 (F21 `collectionStore.ts:1080-1140`). 342 의 계층 경로도 화면마다 입력이 다르다 (F18 · F20). 출처만 옮기면 요청이 늘고 수가 틀리고 화면끼리 다른 계층을 그린다. 행 key 도 표시용 대체 key 와 섞여 있다 (F7).
   - 마이그레이션 MEDIUM: contract +1, 기존 프로젝트는 열리지 않는다 (개발 단계 정책). 부모 역할을 읽는 10 파일이 한 번에 움직인다.
 
 ### 대안 D: 대안 C 의 선언 + 화면은 지금처럼 자유 (선언은 선택)
@@ -116,27 +131,33 @@ Proposed — 2026-12-22
 
 ### Risk Threshold Check
 
-| 대안 | HIGH 이상       | 판정                                 |
-| ---- | --------------- | ------------------------------------ |
-| A    | 유지보수 HIGH   | 정의가 화면마다 남는다 — 문제 그대로 |
-| B    | 유지보수 HIGH   | 관계 선언이 두 벌                    |
-| C    | 없음 (MEDIUM 2) | 채택 후보                            |
-| D    | 유지보수 HIGH   | 출처 둘                              |
+| 대안            | HIGH 이상     | 판정                                              |
+| --------------- | ------------- | ------------------------------------------------- |
+| A               | 유지보수 HIGH | 정의가 화면마다 남는다 — 문제 그대로              |
+| B               | 유지보수 HIGH | 관계 선언이 두 벌                                 |
+| C (초안의 범위) | 기술 HIGH     | 자기 참조가 지나는 경로의 동작이 정해져 있지 않다 |
+| D               | 유지보수 HIGH | 출처 둘                                           |
 
-루프 0 회: C 에 HIGH 가 없다. 「별도 ADR 로 더 나눌 수 있는가」 — 부모별 API 의 「전체 읽기」 (Decision 7) 와 가져오기 제안 (Decision 10) 은 선언이 생긴 뒤 따로 닫을 수 있어 Phase 로 가른다. 선언 · 화면 · 점검은 한 묶음이어야 HC1 이 선다 (선언만 넣고 화면이 자유면 대안 D 다).
+루프 1 회 (리뷰 Round 1 뒤): 네 대안 모두 HIGH 다. 위험을 피하는 대안으로 **C 의 범위를 넓힌 것** 을 더한다 — 선언을 여는 것과 함께 자기 참조가 지나는 경로의 동작 (참조 조회 · 완전의 증거 · 순회하는 계층 · 지금 계층 · 편집 덧씌움 · key · 정의 순환 · 같은 표 집계 열) 을 이 ADR 이 정한다 (Decision 5 ~ 8 · 12).
+
+- 위험 (넓힌 C): 기술(M) / 성능(L) / 유지보수(L) / 마이그레이션(M). 기술이 MEDIUM 으로 내려가는 근거 — 깨지는 경로가 코드 줄 단위로 확인됐고 (F16 ~ F25) 경로마다 정한 동작과 Gate 가 있다. 남는 미확인은 Phase 0 항목 (breakdown §8) 이다.
+- B 를 다시 본 결과: B 는 계층 필드가 참조가 아니어서 F16 의 추가 요청은 피하지만 F18 · F20 · F21 · F23 · F25 는 그대로 만나고 관계 선언 두 벌의 유지보수 HIGH 가 남는다.
+- 「별도 ADR 로 나눌 수 있는가」: 경로 수리만 먼저 ADR 로 떼지 않는다 — F18 · F20 · F21 · F23 은 선언 없이도 지금 있는 결함이지만, 고치는 자리가 계층 읽기 함수 (Decision 5) 이고 그 함수의 입력이 선언이다. 자기 참조로만 생기는 것 (F16 · F22) 은 선언 없이는 쓰는 곳이 없다. 반대로 선언만 먼저 열면 덧씌움의 결함이 모든 계층 표로 넓어진다 (F21). 그래서 한 ADR 안에서 순서로 가른다 (breakdown §1 — 덧씌움 · 참조 조회 수리를 출처 이전보다 먼저 또는 같은 변경에). 부모별 API 의 「전체 읽기」 (Decision 7) 와 가져오기 제안 (Decision 10) 은 선언이 생긴 뒤 따로 닫을 수 있어 Phase 로 가른다. 선언 · 화면 · 점검은 한 묶음이어야 HC1 이 선다 (선언만 넣고 화면이 자유면 대안 D 다).
 
 ## Decision
 
-**대안 C 를 채택한다.** 계층은 표의 필드 선언에 한 번 있고, 화면 · endpoint 패널 · 점검은 그것을 읽는다.
+**대안 C 를 넓힌 범위로 채택한다.** 계층은 표의 필드 선언에 한 번 있고, 화면 · endpoint 패널 · 점검은 그것을 읽는다. 자기 참조가 지나는 기존 경로 (요청 · 집계 · 편집 · key) 의 동작도 이 ADR 이 정한다.
 
 ### 1. 계층 = 자기 표를 가리키는 참조의 관계 종류
 
-- 부모 열의 참조 선언 (`reference`) 이 자기 표를 가리키고 계층 표식을 가질 때, 그 필드가 그 표의 계층 하나다. 표식은 셋을 담는다: **이름**, **종류**, **자식 유무 필드** (선택 — Decision 4).
+- 부모 열의 참조 선언 (`reference`) 이 자기 표를 가리키고 계층 표식을 가지면 그 필드가 계층 하나다. 표식에는 **이름**, **종류**, 선택적인 **자식 유무 필드**를 둔다. 사용자 결정 8 의 권장안을 채택하면 요청으로 부모를 채우는 경우도 표시한다.
 - 한 표에 계층이 여럿일 수 있다 (필드마다 하나 — ADR-342 Decision 8 의 조립 · 위치). 한 필드는 계층 하나다.
-- 부모 값이 맞추는 대상은 참조 선언의 key 필드 (`reference.keyField`) 이고, 계층에서는 그 표의 선언 key (ADR-347 `keyField`) 여야 한다. 선언 key 가 없는 표는 계층을 선언할 때 key 를 같이 선언한다 (사용자 결정 4).
-- 계산 필드도 계층이 될 수 있다 (ADR-342 Decision 8 의 코드 접두사 계층 — 그 계층은 지금처럼 로컬 실행이다).
+- 부모 값이 맞추는 대상은 참조 선언의 key 필드 (`reference.keyField`) 이고, 계층에서는 그 표의 선언 key (ADR-347 `keyField`) 여야 한다. 맞추는 값은 그 key 칸의 원값이다 — 화면이 만드는 표시용 대체 key 로는 잇지 않는다 (Decision 6). 선언 key 가 없는 표는 계층을 선언할 때 key 를 같이 선언한다 (사용자 결정 4).
+- **계산 필드**도 계층이 될 수 있다 (ADR-342 Decision 8 의 코드 접두사 계층 — 로컬 실행). 집계가 행을 묶는 기준 필드 (`rollup.from.field`) 와 그 식이 읽는 필드를 파생 필드 의존 그래프에 포함한다. 해당 식의 의존성을 확인한 뒤에만 commit · load 를 허용하고, 계산 부모가 자기 하위 집계에 의존하면 `DERIVED_CYCLE` 로 거절한다 (F22). 행 값이 만드는 순환은 Decision 6 에 따라 점검한다.
+- **응답에 부모 열이 없는 표** (F25 · 사용자 결정 8 권장안). 「새 계층」에서 표에 부모 필드를 만들고 요청으로 채우는 필드임을 선언한다. 그 계층에 자식 유무 필드를 지정한다. Cascader · Table · Tree · 전체 읽기는 같은 단계 응답을 해석할 때 이 선언이 있어야 요청한 부모 key 를 채운다. 서버가 다른 부모를 보낸 경우에는 덮어쓰지 않고 불일치를 알린다. 단계 구분 없이 받은 행에서 부모를 알 수 없으면 미확인이다.
+- `{{ parentKey }}` 템플릿은 `childTemplateField` 가 가리키는 한 계층만 답한다. Cascader 도 이 매핑과 `keysUnique` 를 확인한다. 다른 계층은 그 템플릿으로 단계를 요청하거나 그 응답을 재사용하지 않는다.
 - 계층 표식이 없는 자기 참조는 이 ADR 이 만들지 않는다 — 열 설정의 대상 목록에 자기 표는 「계층」 으로만 나온다 (사용자 결정 2).
-- 검증 (commit 과 문서 load 둘 다): 계층 표식은 자기 표를 가리킬 때만, key 는 선언 key, 자식 유무 필드는 같은 표의 맨 위 필드. 저장 모양 · 오류 code 는 breakdown §3.
+- 검증 (commit 과 문서 load 둘 다): 계층 표식은 자기 표를 가리킬 때만, key 는 선언 key, 자식 유무 필드는 같은 표의 맨 위 필드, 정의 순환 없음. 저장 모양 · 오류 code 는 breakdown §3.
 
 ### 2. 이름과 종류
 
@@ -150,41 +171,49 @@ Proposed — 2026-12-22
 - 바인딩의 부모 역할 (`fieldMap.parentId`) 은 그 표의 계층 필드만 가리킬 수 있다. Tree · Table · Gantt · Cascader · SideNav 가 같다. 검증이 계층 표식 없는 필드를 거절한다.
 - Table 의 `treeFields` 항목은 계층 필드를 가리키기만 한다 — 자식 유무 필드 · 라벨은 선언에서 읽는다. `treeBy` · `setTreeBy` · 펼침 상태는 그대로다.
 - 연결 화면 (`CollectionBinding`) 의 부모 고르기는 선언된 계층을 이름으로 보인다. 목록 끝의 「새 계층」 은 후보 열 (글자 · 숫자 · 계산) 을 고르면 선언과 연결을 한 걸음 (실행 취소 한 번) 으로 쓴다 — 입력은 사용자 결정 6.
+- **「새 계층」 을 쓰는 방법**. 같은 표의 현재 바인딩에서 부모 역할만 바꾸고 배타적인 자식 배열 역할 (`children`) 만 뺀다. 기존 보기와 나머지 역할·설정을 보존한다. 부모 열 없는 템플릿은 선택한 계층의 필드 key 로 빈 `childTemplateField` 를 채운다. 기존 매핑과 충돌하면 덮어쓰지 않고 사유를 보인다. 바인딩 명령과 필요한 키·참조·endpoint 변경을 한 트랜잭션으로 묶고 실패하면 전부 적용하지 않는다 (F19). `bind_element` 는 사용하지 않는다.
 - 빠른 연결 (`presetQuickConnectRoles`) 은 이름이 `parentId` 인 열이 아니라 선언된 계층을 부모 역할에 넣는다.
 - 자식 배열 역할 (`children`) 은 그대로다 — 자식이 행 안에 있는 데이터는 행 사이의 관계가 아니다.
 
 ### 4. 자식 유무 필드는 선언의 것
 
 - ADR-342 Decision 4 의 자식 유무 역할 (`fieldMap.hasChildren`) 은 바인딩에서 빠지고 계층 선언에서 읽는다 — 「이 행에 자식이 있는가」 는 그 계층의 사실이지 화면의 선택이 아니다. 지연 조회의 조건 (자식 유무 필드가 있어야 한다 — 342 사용자 결정 6) 은 그대로다.
-- Cascader 가 자식 유무에 boolean 아닌 열도 받는 이유 (F4) 는 Phase 0 에서 ADR-322 와 대조해 선언의 필드 형을 정한다.
+- 서버를 순회할 때는 부모 필드 · 자식 유무 필드 · key 를 한 계층의 선언에서 함께 읽는다 (Decision 7).
+- Cascader 가 자식 유무에 boolean 아닌 열도 받는 이유 (F4) 는 Phase 0 에서 ADR-322 와 대조해 선언의 필드 형을 정한다. 응답에 부모 열이 없는 단계별 표도 자식 유무는 선언에 적는다 (Decision 1).
 
 ### 5. 계층을 읽는 곳은 하나다
 
 - 「이 바인딩 · 이 표의 계층은 무엇인가 (부모 필드 · 자식 유무 필드 · key)」 를 답하는 함수 하나를 두고, F2 의 10 파일이 그것을 읽는다. 표 단위 추정 (F10) 은 선언 읽기로 바뀐다.
-- 편집 덧씌움의 둘째 색인 (`nestFlat`, F9) 은 같은 색인 · 같은 순환 처리로 맞춘다 — 순환에 든 행이 두 번 보이는 경로를 닫는다.
+- **지금 계층**. 실행 중 선택 → 작성한 `treeBy` → 바인딩의 부모 역할 순으로 정한다. 초기 화면은 Canvas 와 Preview 가 작성값부터 같은 순서로 읽는다. Preview 에서 계층을 바꾸면 해당 Table 의 행·합계와 Gantt 의 추가·이동이 바뀐 계층을 따른다. 실행 중 선택은 문서와 Canvas 의 작성값을 바꾸지 않는다 (F20).
+- **편집 덧씌움** (F21). 평면 행에 변경을 먼저 적용한 뒤 각 화면의 지금 계층으로 표시 구조를 만든다. `nestFlat` 의 별도 순환 계산을 없애고 Decision 6 의 판정에 따라 각 행을 한 번씩 보인다. 순환 때문에 표시용으로 끊은 연결을 포함해 표시 구조에서 행의 부모 값을 다시 쓰지 않는다.
+- **부모 변경**. 하위 추가·이동은 쓸 때 대상 계층을 정해 그 부모 열에만 기록한다. 화면 문맥이 없고 계층을 하나로 정할 수 없으면 변경을 거절하고 이유를 보인다. 순서만 바꾸면 부모 열은 유지한다. 평면 행 삭제는 저장·전송과 같이 해당 행만 빼고 남은 하위 행을 다시 판정하는 안을 권장한다 (사용자 결정 7). 자식 배열은 기존 동작을 유지한다.
 - endpoint 패널의 부모 필드 입력 (F11) 은 손으로 치는 글자 대신 선언된 계층에서 고른다. 저장 형 (필드 key 로 적는 매핑) 과 요청 글자는 그대로다 (HC2).
 
 ### 6. 순환과 부모 없음을 점검한다
 
-- **판정 하나**: 계층 필드의 행들을 받아 순환 · 부모 없음을 내는 shared 함수를 두고, 지금 색인 안에 있는 순환 계산 (F8) 을 그것으로 옮긴다. 화면의 색인 (`treeCycles`) · 열 설정의 「관계 점검」 · 데이터 점검이 같은 함수를 읽는다 (HC4).
+- **판정 하나, 입력 하나**: 계층 필드의 행들을 받아 순환 · 부모 없음을 내는 shared 함수를 두고, 지금 색인 안에 있는 순환 계산 (F8) 을 그것으로 옮긴다. 그 함수가 받는 입력 — 계산 칸을 만든 행 · 계산 오류 상태 · 원본에서의 행 자리 · 완전 여부 (「전체 읽기」 의 유효한 근거 포함) — 도 한 곳에서 준비한다 (F24 — 데이터 점검의 한도 검사가 이미 계산된 행을 받는 방식). 화면의 색인 (`treeCycles`) · 열 설정의 「관계 점검」 · 데이터 점검이 같은 입력과 같은 함수를 읽는다 (HC4). 열 설정의 진단도 「전체 읽기」 결과를 읽는다. 부모 값을 계산할 수 없는 행 (계산 오류) 은 맨 위 행으로 확정하지 않고 미확인이다.
+- **key**. 부모 값과 선언 key 칸의 원값은 기존 참조와 같은 `String` 비교를 쓴다 (`5` 와 `"5"` 는 같은 키). 표시용 대체 key 로 연결하지 않는다. 관측한 전체 행에서 보기로 거르기 전에 부모 후보의 유일성을 판정한다 (F7). 빈 키 (`keyEmpty`) 는 부모가 될 수 없고 중복 (`ambiguous`) 은 어느 쪽에도 연결하지 않는다. 부모가 보기 밖이면 그 자식을 화면 맨 위에 두되 `missing` 을 내지 않는다. 보기 적용은 표시 단계에서만 하며 계층 합계는 ADR-342 의 범위를 따른다.
 - **순환**: 새 code `cycle`. 본 행들이 고리를 이루면 부분 수신에서도 위반이다 (관측된 사실 — ADR-350 의 「관측된 위반은 확정」). 줄 하나가 순환 하나이고 값은 길 (A → B → A) 이다. 길은 행 순서와 무관한 정해진 시작 (가장 작은 key) 에서 적는다. 자기 자신이 부모인 행은 길이 1 의 순환이다.
-- **부모 없음 · key 중복**: 계층 필드는 관계 제약이 없어도 기존 code `missing` · `ambiguous` 를 낸다 (F13 의 건너뛰기를 계층에 한해 푼다). 전체를 받았으면 위반, 일부면 미확인이다. 지금은 그런 행이 조용히 맨 위 행이 된다 — 화면의 그 동작은 그대로 두고 (ADR-342 「행을 계속 보인다」) 점검이 알린다.
+- **부모 없음 · key 중복**: 계층 필드는 관계 제약이 없어도 기존 code `missing` · `ambiguous` 를 낸다 (F13 의 건너뛰기를 계층에 한해 푼다). `missing` 은 전체를 받았으면 위반, 일부면 미확인이다. `ambiguous` 는 본 행들에서 이미 관측된 사실이라 일부 수신에서도 위반이다 (지금 동작 그대로 — 선언 key 의 `keyShared` 와 같은 규칙, F24). 일부 수신에서 미루는 것은 「부모 없음」 과 「정상」 뿐이다. 지금은 부모 없는 행이 조용히 맨 위 행이 된다 — 화면의 그 동작은 그대로 두고 (ADR-342 「행을 계속 보인다」) 점검이 알린다.
 - **일부만 받은 표**: 순환이 안 보여도 「순환 없음」 이 아니다 — 기존 code `complete` 의 미확인 줄 하나로 남긴다 (HC5).
-- 화면의 기존 동작은 그대로다: 순환마다 연결 하나를 끊어 행을 모두 보이고, `leaves` · `top` 합계를 비운다 (F8).
-- 순환을 만드는 편집 · 저장은 거절하지 않는다 (사용자 결정 3).
+- 화면은 순환마다 표시용 연결 하나를 끊어 모든 행을 한 번씩 보이고 `leaves` · `top` 합계를 비운다 (F8). 행의 부모 값은 바꾸지 않는다.
+- 견본 표에서 행 값의 순환은 저장을 허용하고 점검으로 알리는 안을 권장한다 (사용자 결정 3).
 - Tree 는 지금 버리는 순환 결과 (F9) 를 Table 과 같은 방식으로 연결 화면에 보인다.
 
-### 7. 부모별로 답하는 API 의 「전체 읽기」
+### 7. 부모별로 답하는 API — 「전체 읽기」 · 순회하는 계층 · 완전의 증거 · 참조 조회
 
 - 표가 계층을 알게 되므로 Builder 의 「전체 읽기」 가 그런 endpoint 를 읽는다 (ADR-350 Decision 7 의 「사유를 보이고 미확인 유지」 를 이 ADR 이 푼다).
-- 읽는 방법은 ADR-342 Decision 4 의 「전량 로드」 그대로다 — 「모든 단계 한 번에」 선언이 있으면 그 요청, 없으면 전체 행 수 선언이 있을 때만 수준별로 모으고 행 수를 대조한다. 못 읽는 조합의 사유 (`treeUncounted` · `treeMismatch` · `treeTemplateUndeclared` · 상한) 도 같다.
-- 그 절차는 지금 Preview 세션 안에만 있다 (F12). ADR-350 Decision 7 과 같은 방식으로 shared 한 벌로 꺼내 Builder 가 같이 쓴다. Preview 의 동작 · 요청 글자는 바뀌지 않는다.
-- 표에 계층이 여럿이면 endpoint 가 답하는 계층 하나를 따라간다 (어느 계층으로 가도 모든 행에 닿는다 — 342 Decision 4). 서버 쪽 순환은 행 수 대조에서 사유로 드러난다.
+- 읽는 방법은 ADR-342 Decision 4 의 「전량 로드」 다 — 「모든 단계 한 번에」 선언이 있으면 그 요청, 없으면 전체 행 수 선언이 있을 때만 수준별로 모으고 행 수를 대조한다. 못 읽는 조합의 사유 (`treeUncounted` · `treeMismatch` · `treeTemplateUndeclared` · 상한) 도 같다.
+- **순회하는 계층**. 화면에 그릴 계층과 서버가 답할 계층을 구별한다. `body.childRows` 는 요청의 `field` 로 계층을 지정한다. `suffix` 는 `childParentParams` 로 맨 위 요청을 구별할 수 있는 계층, 템플릿은 `childTemplateField` 가 지정한 계층만 후보로 삼는다. Preview 는 가능한 한 지금 계층을 쓰고, 대체할 때와 화면 없는 Builder 는 breakdown §4.2 의 고정 순서를 따른다. 순회할 계층의 선언에서 부모·자식 유무·key 를 함께 읽는다 (F18). 후보가 없으면 사유와 함께 미확인으로 남긴다.
+- **완전의 증거**. 일반 목록의 맨 위 단계나 특정 부모의 마지막 쪽은 그 단계의 끝만 증명한다. 수준별 순회는 각 단계를 끝까지 수집하고 전체 고유 키 수가 `treeCount` 와 일치해야 한다. `wholeTree` 는 모든 단계를 요청하는 옵션이다. 응답이 전부임을 확인하려면 전체 수와 받은 고유 키 수가 일치하거나, 전체 수가 없을 때 선언된 쪽의 끝까지 도달해야 한다. 수 불일치·키 중복·미완료·상한 초과는 다른 성공 신호로 덮지 않는다.
+- 증거 없는 `wholeTree` 응답은 두 경로 모두 미확인이다 (F17). Builder 는 기존 행을 유지한다. Preview 는 받은 행을 보일 수 있지만 그 행을 전체로 집계하거나 점검하지 않는다. 두 경로는 같은 함수로 완료 여부와 사유를 판정한다. 요청 중 계층·키·endpoint 가 바뀌면 이전 응답으로 행이나 완료 상태를 갱신하지 않는다. 열 설정과 데이터 점검은 같은 시점에 변경된 근거를 반영한다.
+- **참조 조회**. 자기 표의 계층 필드만으로 일반 참조 요청을 추가하지 않는다 (F16). 다른 참조가 이미 요청한 목록에도 같은 완전성 규칙을 적용한다. 부모 제목과 하위 목록은 관측한 행 안에서만 보여 주고, 미완료인 목록의 범위를 알린다. 전체가 증명되지 않으면 로컬 하위 집계와 하위 행 수는 비우고 사유를 보인다. 서버가 직접 제공한 집계 값은 유지하되 그 값으로 행 전체의 수신을 추정하지 않는다.
 
-### 8. 하위 목록
+### 8. 하위 목록과 하위 집계
 
 - 역방향 후보 (`relatedCollections`, F6) 는 계층 필드에 한해 자기 표를 낸다 — 「이 행의 하위 행」 목록 · 하위 행 수 · 하위 집계를 화면과 집계 편집기에서 고를 수 있다. 라벨은 `inverseLabel` (없으면 종류의 기본 호칭) 이다.
-- 같은 표의 자식을 모은 집계 열을 계층 합계에서 다시 접지 않는 규칙 (ADR-342 Decision 1) 은 그대로다.
+- 같은 표의 계층 참조로 직계 자식을 모은 `rollup` 열에는 ADR-342 Decision 1 의 재집계 제한을 적용한다 (F23). 계층 합계 행·묶음 집계·빈 부모 칸의 하위 집계에서 합·평균·중앙값을 비우고 사유를 보인다. 개수·최소·최대와 다른 표에서 온 집계 열은 기존 집계 규칙을 따른다.
+- 하위 집계가 읽는 행은 Decision 7 의 「완전의 증거」 를 따른다.
 
 ### 9. Pages 시스템 표
 
@@ -193,87 +222,117 @@ Proposed — 2026-12-22
 ### 10. 가져오기 제안
 
 - 붙여넣기 · 파일 · 스키마 가져오기의 제안 (F6 의 자기 표 제외) 은, 열의 값이 그 표 자신의 key 와 맞는 비율이 기준을 넘으면 「상위 행 (계층)」 을 후보로 보인다. 확인 전에는 선언하지 않는다 (기존 원칙). 넣을지는 사용자 결정 5.
+- 제안을 받아들이면 새 표와 필드의 id 가 정해진 뒤에 자기 참조를 만든다 (빠른 연결은 실행할 때 표 id 를 만든다 — `B/panels/datatable/usage/catalogQuickConnectHost.ts:128-132`). 만들기 전의 제안은 후보일 뿐이다.
 
 ### 11. 선행 결정을 넓히거나 바꾸는 것
 
-| 선행 결정                                                                         | 이 ADR 뒤                                                               |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| ADR-342 「하지 않는 것」 — 계층 정의를 collection 에 한 번 두기                   | 둔다 (필드의 참조 선언에)                                               |
-| ADR-342 Decision 8 「부모 필드는 바인딩마다 고른다」 · F11                        | 바인딩은 선언된 계층을 고른다. 한 표의 여러 계층 · 계층 바꾸기는 그대로 |
-| ADR-342 Decision 4 「선언 (바인딩)」 의 자식 유무 역할 · 사용자 결정 6            | 자식 유무 필드는 계층 선언의 것. 지연 조회의 조건은 그대로              |
-| ADR-342 사용자 결정 7 — `treeFields` 항목 (부모 필드 · 자식 유무 필드 · 이름)     | 항목은 계층 필드만 가리킨다. 이름 · 자식 유무는 선언에서                |
-| ADR-342 Decision 1 · 사용자 결정 1 — 합계 범위 · 기본 `leaves`                    | 그대로 (HC3)                                                            |
-| ADR-342 Decision 4 — 요청 · 응답 · 전량 로드 · 거절 사유                          | 그대로 (HC2). Builder 가 같은 절차를 같이 쓴다                          |
-| ADR-338 · 343 — 열 설정의 참조 대상에서 자기 표 제외 · 역방향 후보의 자기 표 제외 | 계층으로만 연다                                                         |
-| ADR-343 — 제약 없는 참조 필드는 진단하지 않는다                                   | 계층 필드는 제약 없이도 `missing` · `ambiguous` · `cycle` 을 낸다       |
-| ADR-350 「하지 않는 것」 — 계층 순환 검사 · Decision 7 — 계층 API 는 미확인 유지  | 점검한다 · 전체 읽기를 한다                                             |
-| [ADR-337](completed/337-pages-system-collection-navigation-binding.md) — Pages 의 `parentId`                                                     | 저장 그대로. 시스템이 계층으로 읽는다                                   |
+| 선행 결정                                                                                    | 이 ADR 뒤                                                                                          |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| ADR-342 「하지 않는 것」 — 계층 정의를 collection 에 한 번 두기                              | 둔다 (필드의 참조 선언에)                                                                          |
+| ADR-342 Decision 8 「부모 필드는 바인딩마다 고른다」 · F11                                   | 바인딩은 선언된 계층을 고른다. 한 표의 여러 계층 · 계층 바꾸기는 그대로                            |
+| ADR-342 Decision 8 — 지금 계층 `treeBy` (Preview 의 행 읽기)                                 | 초기 작성값은 Canvas · Preview 가 공유하고 실행 중 선택은 Preview · Gantt 가 공유한다 (Decision 5) |
+| ADR-342 Decision 4 「선언 (바인딩)」 의 자식 유무 역할 · 사용자 결정 6                       | 자식 유무 필드는 계층 선언의 것. 지연 조회의 조건은 그대로                                         |
+| ADR-342 Decision 4 — 수준별 순회의 자식 유무 (화면의 역할)                                   | 서버가 답하는 계층의 선언에서 읽는다 (Decision 7 · 12)                                             |
+| ADR-342 Decision 4 — 「모든 단계 한 번에」 는 행 수 대조 없음                                | 화면 표시는 그대로. 그 행을 「전체」 로 읽는 하위 집계 · 점검은 증거를 요구한다 (Decision 7)       |
+| ADR-342 사용자 결정 7 — `treeFields` 항목 (부모 필드 · 자식 유무 필드 · 이름)                | 항목은 계층 필드만 가리킨다. 이름 · 자식 유무는 선언에서                                           |
+| ADR-342 Decision 1 · 사용자 결정 1 — 합계 범위 · 기본 `leaves`                               | 그대로 (HC3)                                                                                       |
+| ADR-342 Decision 1 — 같은 표의 자식 집계 열은 합계에서 비운다                                | 규칙은 그대로이고 빠져 있던 구현을 넣는다 (Decision 8)                                             |
+| ADR-342 Decision 4 — 요청 글자 · 응답 · 전량 로드 · 거절 사유                                | 그대로 (HC2 — 예외는 Decision 12). Builder 가 같은 절차를 같이 쓴다                                |
+| ADR-322 · 326 — Cascader 단계별 읽기의 부모 이름 (역할 또는 `parentId`) · 자식 유무 역할     | 선언한 부모 필드에 채우고 자식 유무는 선언에서 읽는다. `childTemplateField` 를 읽는다 (Decision 1) |
+| ADR-338 · 343 — 열 설정의 참조 대상에서 자기 표 제외 · 역방향 후보의 자기 표 제외            | 계층으로만 연다                                                                                    |
+| ADR-338 · 343 — 그려진 표의 참조 대상은 따로 조회한다                                        | 계층 필드 (자기 표) 는 조회하지 않고 받은 행에서 읽는다 (Decision 7)                               |
+| ADR-343 — 파생 필드 의존 그래프                                                              | 집계가 행을 묶는 기준 필드를 의존에 넣는다 (Decision 1)                                            |
+| ADR-343 — 제약 없는 참조 필드는 진단하지 않는다                                              | 계층 필드는 제약 없이도 `missing` · `ambiguous` · `cycle` 을 낸다                                  |
+| ADR-350 「하지 않는 것」 — 계층 순환 검사 · Decision 7 — 계층 API 는 미확인 유지             | 점검한다 · 전체 읽기를 한다                                                                        |
+| ADR-350 — 열 설정의 관계 진단이 받는 행 (원본 행)                                            | 계산 칸 · 「전체 읽기」 결과를 반영한 공통 입력 (Decision 6)                                       |
+| [ADR-337](completed/337-pages-system-collection-navigation-binding.md) — Pages 의 `parentId` | 저장 그대로. 시스템이 계층으로 읽는다                                                              |
+
+### 12. 요청이 달라지는 곳 (HC2 의 예외 — 닫힌 목록)
+
+1. **수준별 순회**. 대체 계층의 자식 유무가 화면 계층과 다르면 실제로 순회하는 계층에 맞춰 자식 요청을 추가하거나 생략한다 (F18). 그 외의 요청은 유지한다.
+2. **숫자 key 신규 선언**. 선언한 형을 따르면 `body` 의 부모 값이 글자 `"5"` 에서 숫자 `5` 로 바뀐다 (`catalogPreviewSession.ts:1337-1344 · 6099-6122` · `collections/view/serialize.ts:544-551 · 961-974`). 사용자 결정 9 의 답에 맞춰 해당 형만 허용한다.
+3. **참조 조회와 템플릿**. 계층 선언 때문에 추가되는 참조 요청은 0 건이다. 올바르게 매핑한 Cascader 의 단계 요청 글자는 유지하고, 매핑되지 않은 계층의 단계 요청과 응답 재사용은 막는다.
+
+G2 는 각 경우에 허용한 차이만 인정한다. Builder 에 새로 생기는 사용자 명시적 「전체 읽기」는 G5 에서 같은 계층을 순회하는 Preview 와 대조한다.
 
 ### 하지 않는 것
 
 - **종류가 합계 · 조회 · 판정을 바꾸지 않는다** (사용자 답 2 · HC3).
 - **계층이 아닌 자기 참조** (대체품 · 관련 문서처럼 순환이 정상인 관계) 를 열 설정에서 고르게 하지 않는다 — 다른 뜻의 관계이고 Tree 에 쓰지 않는다 (사용자 결정 2).
 - **한 행이 여러 부모를 갖는 구조** (ADR-342 Decision 8 그대로 — 사용 관계의 행으로 받는다).
+- **계층을 표마다 하나로 제한하기** (Dataverse 의 방식) — ADR-342 Decision 8 의 여러 계층을 유지한다.
 - **자식 배열 데이터의 선언** — 행 안의 구조다.
 - **Cascader 의 표 사이 단계** (`levelParent`) — 다른 표를 잇는 일반 참조다.
+- **평면 행의 연쇄 삭제** — 사용자 결정 7 의 권장안에서는 저장 · 전송과 같이 선택한 행만 지운다.
 - **순환의 자동 수정 · 저장 거절 · 서버 측 검사.**
 - **계층의 뜻을 표 사이에서 공유하기** (공유 정의와의 연결) — 종류는 닫힌 목록이라 표 사이에서 같은 낱말로 견줄 수 있고, 정의 자체의 공유는 연구 문서 순서 3 의 주제다.
 - **마이그레이션 코드** (HC6).
 
 ### 위험 수용 근거
 
-- 자기 참조를 계층으로만 여는 것은 지금 반쯤 열린 상태 (F6) 를 한 용도로 닫는 일이다. 정방향 읽기와 집계 그래프의 자기 표 동작은 Phase 0 에서 확인하고, 깨지는 경로가 있으면 그 Phase 에서 고친다 (G0).
-- 10 파일이 한 번에 움직이는 위험은 「읽는 곳 하나」 의 정적 게이트 (G3) 와 요청 글자 대조 (G2) 로 관리한다. 요청 · 판정 · 색인의 식은 건드리지 않고 입력의 출처만 바꾼다.
+- 자기 참조를 계층으로 여는 일은 기존 참조 기구 (조회 · 집계 · 진단) 와 편집 덧씌움을 같이 움직인다. 리뷰 Round 1 이 깨지는 경로를 코드로 짚었고 (F16 ~ F25), 경로마다 동작을 정하고 Gate 를 붙였다 (R1 ~ R6). 대안 B 로 가도 그 경로의 대부분을 만나고 관계 선언 두 벌이 남는다.
+- 10 파일이 한 번에 움직이는 위험은 「읽는 곳 하나」 의 정적 게이트 (G3) 와 요청 대조 (G2) 로 관리한다. 요청 · 판정 · 색인의 식을 바꾸는 곳은 Decision 5 ~ 8 과 Decision 12 에 적은 것뿐이다.
+- 범위가 초안보다 넓다 (추정 ≈ 35 → ≈ 50 파일 — breakdown §7). 한 묶음으로 닫아야 하는 이유: 선언만 먼저 열면 편집 덧씌움의 결함이 모든 계층 표로 넓어지고 (F21) 자기 참조의 추가 요청이 나간다 (F16).
 - 기존 프로젝트가 열리지 않는 것은 개발 단계 정책이다 (HC6).
 
 ### 기각 사유
 
 - **A**: 정의가 화면마다 남아 문제를 풀지 못한다. 연결하지 않은 표를 점검할 수 없다. 사용자 답 1 과 반대다.
-- **B**: 관계 선언이 두 벌이 된다. 부모 없음 · 하위 목록 · 하위 집계를 다시 만들어야 한다.
+- **B**: 관계 선언이 두 벌이 된다. 부모 없음 · 하위 목록 · 하위 집계를 다시 만들어야 한다. 리뷰가 짚은 경로 (F18 · F20 · F21 · F23 · F25) 도 그대로 만난다.
+- **C 의 초안 범위** (출처만 옮긴다): 요청이 늘고 하위 집계가 틀리고 화면끼리 다른 계층을 그린다 (리뷰 Round 1).
 - **D**: 출처가 둘이라 점검의 「깨끗함」 이 뜻을 잃는다. 사용자가 고르지 않았다.
 
 > 구현 상세: [351-hierarchy-relation-kind-declared-on-collection-breakdown.md](design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md)
 
-### 사용자 결정 6 건 (execute-adr 가 해당 Phase 에서 묻는다)
+### 사용자 결정 9 건 (execute-adr 가 해당 Phase 에서 묻는다)
 
-확정 (2026-12-22): **선언 위치 = 표에 한 번 선언** · **종류의 역할 = 정해진 종류 + 이름** (Status).
+확정 (2026-12-22): **선언 위치 = 표에 한 번 선언** · **종류의 역할 = 정해진 종류 + 이름** (Status). 7 ~ 9 는 리뷰 Round 1 반영으로 더했다.
 
-| #   | 항목                                     | 권장안                                                                                                          | Phase |
-| --- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | :---: |
-| 1   | 종류 넷의 문구와 기본 호칭               | 분류 (상위 분류 · 하위 분류) · 포함 (상위 항목 · 구성 항목) · 소속 (상위 조직 · 하위 조직) · 기타 (상위 · 하위) |   1   |
-| 2   | 계층이 아닌 자기 참조도 열 설정에서 열지 | 열지 않는다 — 필요가 확인되면 별도 주제                                                                         |   1   |
-| 3   | 순환을 만드는 견본 표 편집을 막을지      | 막지 않는다 — 점검 줄과 열 설정의 진단으로 알린다 (외부 데이터와 같은 규칙)                                     |   3   |
-| 4   | 선언 key 가 없는 표의 계층 선언          | key 를 같이 요구한다 — 패널이 후보 (지금 행 key 로 읽히는 열) 를 제안하고 한 걸음으로 같이 선언한다             |   1   |
-| 5   | 가져오기 제안에 계층 후보를 넣을지       | 넣는다 — 후보로만 보이고 확인 전 선언 없음                                                                      |   5   |
-| 6   | 연결 화면에서 새 계층을 선언할 때의 입력 | 열만 고르면 된다 — 이름 = 열 라벨, 종류 = 기타 로 선언하고 열 설정에서 고친다                                   |   2   |
+| #   | 항목                                           | 권장안                                                                                                          | Phase |
+| --- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | :---: |
+| 1   | 종류 넷의 문구와 기본 호칭                     | 분류 (상위 분류 · 하위 분류) · 포함 (상위 항목 · 구성 항목) · 소속 (상위 조직 · 하위 조직) · 기타 (상위 · 하위) |   1   |
+| 2   | 계층이 아닌 자기 참조도 열 설정에서 열지       | 열지 않는다 — 필요가 확인되면 별도 주제                                                                         |   1   |
+| 3   | 순환을 만드는 견본 표 편집을 막을지            | 막지 않는다 — 점검 줄과 열 설정의 진단으로 알린다 (외부 데이터와 같은 규칙)                                     |   3   |
+| 4   | 선언 key 가 없는 표의 계층 선언                | key 를 같이 요구한다 — 패널이 후보 (지금 행 key 로 읽히는 열) 를 제안하고 한 걸음으로 같이 선언한다             |   1   |
+| 5   | 가져오기 제안에 계층 후보를 넣을지             | 넣는다 — 후보로만 보이고 확인 전 선언 없음                                                                      |   5   |
+| 6   | 연결 화면에서 새 계층을 선언할 때의 입력       | 열만 고르면 된다 — 이름 = 열 라벨, 종류 = 기타 로 선언하고 열 설정에서 고친다                                   |   2   |
+| 7   | 계층 표에서 행을 지울 때 하위 행               | 그 행만 지운다 — 화면도 저장 · 전송과 같게 한다. 하위 행은 맨 위로 보이고 점검이 「부모 없음」 으로 알린다      |   2   |
+| 8   | 응답에 부모 열이 없는 단계별 API 표의 계층     | 「새 계층」 이 표에 부모 필드를 만들어 선언한다 (서버가 보내지 않는 필드로 표시한다)                            |   2   |
+| 9   | 숫자 선언 key 일 때 서버로 보내는 부모 값의 형 | 선언한 형을 따른다 (숫자) — 요청이 달라지는 예외로 changelog 에 적는다                                          |   1   |
 
 ## Risks
 
-| ID  | 위험                                                                                                                                                                                                                                                                              | 심각도 | 대응                                                                                                          |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | ------------------------------------------------------------------------------------------------------------- |
-| R1  | 부모 역할의 출처를 바꾸다 계층 화면이 회귀한다 — `catalogTableController.ts` `tableFieldMap` · `tableTreeRequest`, `catalogPreviewSession.ts` 의 맨 위 · 자식 요청, `dataBinding.ts` `catalogRowTreeIndex`, `components/Tree.tsx`, `CollectionBinding.tsx` 가 같이 움직인다 (F2). |  HIGH  | 읽는 곳 하나의 정적 게이트 (G3) + 요청 글자 대조 (G2) + 실제 Builder 확인 (G6)                                |
-| R2  | 서버에 가는 요청 글자가 달라진다 — `collections/view/serialize.ts` 의 `childrenOf` (`body` · `suffix`) · `tableStateQuery.ts` `treeSliceServable` · `catalogTreeLoad` 가 부모 필드 key · 자식 유무 필드 · key 필드를 싣는다.                                                      |  HIGH  | 이 ADR 전 코드가 낸 요청 글자를 Phase 0 에 기록하고 같은 계층에서 글자 단위로 대조한다 (G2)                   |
-| R3  | 화면의 행 key (바인딩 `value` 역할 · `id` 순) 와 선언의 key 가 달라 점검과 화면이 다른 계층을 본다 (F7).                                                                                                                                                                          |  MED   | Phase 0 에서 출처를 대조해 한 규칙으로 정하고 (G0), 같은 fixture 의 교차 시험으로 고정한다 (G1)               |
-| R4  | 일부만 받은 표에서 「순환 없음」 · 「부모 없음」 을 확정한다.                                                                                                                                                                                                                     |  MED   | 부분 수신 · 미수신 fixture 의 교차 시험 (G1)                                                                  |
-| R5  | 열린 점검이 계층 검사로 프레임을 막는다.                                                                                                                                                                                                                                          |  MED   | ADR-350 의 표 단위 나눔을 그대로 쓰고 같은 기준으로 다시 잰다 (G4)                                            |
-| R6  | Builder 의 수준별 읽기가 요청을 많이 낸다 (부모마다 한 요청).                                                                                                                                                                                                                     |  MED   | ADR-342 의 요청 수 · 행 수 상한과 거절 사유를 그대로 쓰고 Preview 와 대조한다 (G5). 사용자가 누를 때만 읽는다 |
-| R7  | 자기 참조의 정방향 읽기 · 집계 그래프에 지금 안 보이던 결함이 있다 (F6).                                                                                                                                                                                                          |  MED   | Phase 0 에서 자기 참조 fixture 로 확인하고, 깨지는 경로는 Phase 1 에서 고친다 (G0)                            |
-| R8  | 기존 프로젝트가 열리지 않고 계층 연결을 다시 골라야 한다.                                                                                                                                                                                                                         |  LOW   | 개발 단계 정책 (HC6). changelog 에 Breaking 으로 적는다                                                       |
-| R9  | 종류가 표시뿐이라 쓰이지 않는 어휘가 된다.                                                                                                                                                                                                                                        |  LOW   | 기본 호칭 · 선택 목록 · 점검 줄 세 소비 지점을 G6 에서 확인한다. 수를 바꾸는 일은 사용자 답 2 로 범위 밖      |
+| ID  | 위험                                                                                                                                                                                                                                                                                | 심각도 | 대응                                                                                                                                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | --------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | 부모 역할의 출처를 바꾸다 계층 화면이 회귀한다 — `catalogTableController.ts` `tableFieldMap` · `tableTreeRequest`, `catalogPreviewSession.ts` 의 맨 위 · 자식 요청, `dataBinding.ts` `catalogRowTreeIndex`, `components/Tree.tsx`, `CollectionBinding.tsx` 가 같이 움직인다 (F2).   |  HIGH  | 읽는 곳 하나의 정적 게이트 (G3) + 요청 대조 (G2) + 실제 Builder 확인 (G6)                                                               |
+| R2  | 서버에 가는 요청이 달라진다 — 글자 (`collections/view/serialize.ts` 의 `childrenOf` · `tableStateQuery.ts` `treeSliceServable` · `catalogTreeLoad`) 와 수 (자기 참조의 참조 조회 `catalogPreviewSession.ts:3731-3863` · 순회 계층의 자식 유무 `catalogTableController.ts:581-589`). |  HIGH  | 이 ADR 전 코드가 낸 요청의 글자 · 수 · 순서를 Phase 0 에 기록하고 그대로 대조한다 (G2). 예외는 Decision 12 의 목록뿐                    |
+| R3  | 표시용 대체 key 와 보기로 거른 행이 가짜 순환을 만들고 행 순서가 답을 바꾼다 — `resolveCollectionItems.ts:341-417 · 551-575`, `dataBinding.ts:869-901 · 1785-1789`, `relationConstraints.ts:150-166` (F7 · F24).                                                                    |  HIGH  | 선언 key 의 원값 · 보기 이전의 유일성 판정 · 공통 입력 (Decision 6). 빈 key · 행 역순 · 숨긴 중복 · 계산 부모 fixture 의 교차 시험 (G1) |
+| R4  | 편집 덧씌움이 고친 부모 값을 옛 구조로 보이고, 부모 필드의 출처를 선언으로 옮기면 그 증상이 모든 계층 표로 넓어진다 — `collectionStore.ts:1080-1140 · 1320-1388`, `catalogPreviewSession.ts:2251-2272`, `ganttTaskCreation.ts:183` (F21).                                           |  HIGH  | 덧씌움 수리를 화면 이전과 같은 Phase 에 넣는다 (Decision 5). 미저장 · 저장 · 취소에서 원값과 표시 대조 (G1)                             |
+| R5  | 화면마다 다른 계층을 읽는다 — Canvas 의 합계와 Preview 의 합계가 다르고 Gantt 가 다른 부모 열에 쓴다: `B/catalogRuntime/catalogDataRead.ts:189-239`, `scheduleEditing.ts:82-147`, `ganttTaskCreation.ts:161-185`, `catalogTableController.ts:522-547` (F20).                        |  HIGH  | 지금 계층 규칙을 계층 읽기 함수가 답한다 (Decision 5). 교차 시험 (G7) + 실제 Builder 확인 (G6)                                          |
+| R6  | 증거 없는 응답을 「전체」 로 읽어 하위 집계와 점검이 틀린 답을 낸다 — `catalogPreviewSession.ts:4240-4311`, `collections/wholeRead.ts:32-43`, `rollupCells.ts:74-85`, `collections/view/evaluate.ts:285-309` (F16 · F17).                                                           |  HIGH  | 완전의 증거와 행 집합의 완전 여부 (Decision 7). 종료 정보 없는 응답 · 맨 위 행만 받은 표의 시험 (G5 · G7)                               |
+| R7  | 계산 부모와 하위 집계의 정의 순환, 같은 표 집계 열의 합계가 조용히 틀린 수를 낸다 (F22 · F23).                                                                                                                                                                                      |  MED   | G0 결함 재현 · G3 정의 순환 거절 · G7 합계 제한과 대조군                                                                                |
+| R8  | 일부만 받은 표에서 「순환 없음」 · 「부모 없음」 을 확정한다.                                                                                                                                                                                                                       |  MED   | 부분 수신 · 미수신 fixture 의 교차 시험 (G1)                                                                                            |
+| R9  | 열린 점검이 계층 검사로 프레임을 막는다.                                                                                                                                                                                                                                            |  MED   | ADR-350 의 표 단위 나눔을 그대로 쓰고 같은 기준으로 다시 잰다 (G4)                                                                      |
+| R10 | Builder 의 수준별 읽기가 요청을 많이 낸다 (부모마다 한 요청).                                                                                                                                                                                                                       |  MED   | ADR-342 의 요청 수 · 행 수 상한과 거절 사유를 그대로 쓰고 Preview 와 대조한다 (G5). 사용자가 누를 때만 읽는다                           |
+| R11 | 서버가 보내지 않는 부모 필드 (응답에 부모 열이 없는 표) 가 칸 표시 · 형 검사 · 점검에서 맞게 돌지 않는다 (F25).                                                                                                                                                                     |  MED   | Phase 0 에서 fixture 로 확인 (G0) · 단계 요청 대조 (G2) · 잎 선택 (G3)                                                                  |
+| R12 | 범위가 넓어 한 묶음 (Phase 1 · 2) 이 크다 — 추정 ≈ 50 파일.                                                                                                                                                                                                                         |  MED   | Phase 0 에서 다시 세고, 1.5 배를 넘으면 breakdown 과 완료 보고에 적는다. Phase 마다 시험 명령과 결과를 breakdown §9 에 남긴다           |
+| R13 | 기존 프로젝트가 열리지 않고 계층 연결을 다시 골라야 한다.                                                                                                                                                                                                                           |  LOW   | 개발 단계 정책 (HC6). changelog 에 Breaking 으로 적는다                                                                                 |
+| R14 | 종류가 표시뿐이라 쓰이지 않는 어휘가 된다.                                                                                                                                                                                                                                          |  LOW   | 기본 호칭 · 선택 목록 · 점검 줄 세 소비 지점을 G6 에서 확인한다. 수를 바꾸는 일은 사용자 답 2 로 범위 밖                                |
 
 ## Gates
 
-게이트의 시험은 해당 패키지의 Vitest 이고, 닫기 전 `pnpm run codex:preflight` 와 push 때의 로컬 pre-push 게이트로 집행한다.
+게이트의 시험은 해당 패키지의 Vitest 다. `pnpm run codex:preflight` 와 pre-push 는 이 시험들을 자동으로 고르지 않는다 (기본 게이트 13 개에 계층 시험이 없고, pre-push 는 CSS 경계와 선택 실행인 성능 검사다 — 리뷰 l13). 그래서 집행은 Phase 를 닫을 때 그 Phase 의 시험 명령 · 성능 측정 · evaluator 결과를 breakdown §9 에 적는 것이고, 닫기 전 `codex:preflight` 는 그와 따로 통과한다.
 
-| Gate | 시점    | 통과 조건                                                                                                                                                                                                                                                                                                                                                                 | 실패 시 대안                                                                  |
-| ---- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| G0   | Phase 0 | 부모 역할 · 자식 유무 역할 · `treeFields` 를 읽고 쓰는 곳의 목록을 고정한다. 행 key 의 출처 규칙 (R3) 과 Cascader 의 자식 유무 형을 정한다. 자기 참조 fixture 로 정방향 읽기 · 집계 그래프를 확인한다 (R7). 이 ADR 전 코드의 요청 글자를 기록한다 (G2 의 대조군). 외부 사례 둘 (Dataverse · Salesforce) 을 확인한다.                                                      | 깨지는 경로가 선언 모양을 바꿀 정도면 Decision 1 을 고치고 리뷰를 다시 받는다 |
-| G1   | Phase 3 | 같은 fixture 에서 화면의 색인 (`treeCycles`) · 열 설정의 진단 · 데이터 점검 줄이 같은 순환 · 같은 부모 없음을 낸다. 행 순서를 뒤집어도 같은 줄이다. 일부 수신 · 미수신에서 「정상」 이 나오지 않는다. 판정을 결함본으로 되돌리면 시험이 실패한다. 기대값은 fixture 에 손으로 적은 순환 길이다 (판정 함수의 출력으로 만들지 않는다).                                       | 판정 함수를 하나로 되돌리고 같은 fixture 로 다시 본다                         |
-| G2   | Phase 2 | ADR-342 의 가짜 서버 조합 (`body` 의 `childRows` · `wholeTree`, `suffix` 의 `childParentParams` · `childTopParam` · `childTopValue` · `wholeTreeParam`, 템플릿 `childTemplateField`, 계층 둘) 에서 맨 위 · 자식 · 전량 로드의 요청 글자 순서가 G0 의 기록과 글자 단위로 같다.                                                                                             | 다른 글자를 낸 경로의 입력 출처를 고친다                                      |
-| G3   | Phase 2 | 정적 시험 — 바인딩의 부모 · 자식 유무 역할을 직접 읽는 소스가 계층 읽기 함수 하나뿐이다. 검증이 계층 표식 없는 필드를 가리키는 부모 역할 · `treeFields` 항목을 commit 과 load 에서 거절한다.                                                                                                                                                                              | 남은 직접 읽기를 옮긴다                                                       |
-| G4   | Phase 3 | ADR-350 G2 와 같은 방법 (격리된 활성 Builder, 합성 50 표 × 5,000 행, 표마다 계층 하나 · 순환과 부모 없음이 많은 불리한 입력, 닫힌 대조군과 3 쌍 이상, 기기 · 빌드 · DPR · CPU 제한 · visibility 기록) 으로 프레임 p95 가 닫힌 대조군보다 0.5ms 넘게 늘지 않는다. 닫힌 화면에서 계층 검사 0 회. `gate:perf-ratchet` 의 기존 부류 카운트가 오르지 않는다.             | 표 안의 검사도 프레임 사이에 나누고 같은 방법으로 다시 잰다                   |
-| G5   | Phase 4 | 같은 가짜 서버 (모든 단계 한 번에 · 수준별 + 전체 행 수 · 행 수 불일치 · 전체 행 수 없음 · 선언 없는 템플릿 · 상한 초과) 에 Preview 세션과 Builder 의 전체 읽기가 같은 요청 순서와 같은 완전 여부 · 사유를 낸다 (`adr350WholeReadParity` 를 넓힌다).                                                                                                                      | 다른 쪽의 절차를 shared 한 벌로 맞춘다                                        |
-| G6   | 닫기 전 | 구현자와 다른 evaluator 가 실제 Builder 에서 확인한다 — 열 설정에서 계층 선언 (이름 · 종류) → Tree · Table 연결에서 이름으로 고르기 → 연결 화면에서 새 계층 선언 (실행 취소 한 번) → Table 의 계층 바꾸기 → 순환을 만든 뒤 점검 줄과 「행 보기」 → 부모별 API 표의 「전체 읽기」. Canvas 와 Preview 가 같은 계층을 그린다. type-check · 데이터 패널 · shared 스위트 통과. | 실패한 기준만 고쳐 한 번 더 확인한다                                          |
+| Gate | 시점    | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 실패 시 대안                                                                  |
+| ---- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| G0   | Phase 0 | 부모·자식 유무·`treeFields` 소비 경로와 key 규칙, Cascader 의 자식 유무 형을 고정한다. 정상 계산 부모와 정의 순환, 자기 참조, 미저장 편집, 부모 열 없는 단계 응답의 현재 결과를 기록한다. 계산 부모와 하위 집계의 순환이 검증을 통과하는 반례를 RED 로 남긴다. 기존 요청의 글자·수·순서를 초기·일반 목록·참조 조회까지 기록한다.                                                                                                                                                                                                                                       | 깨지는 경로가 선언 모양을 바꿀 정도면 Decision 1 을 고치고 리뷰를 다시 받는다 |
+| G1   | Phase 3 | breakdown §5 의 수기 기대값으로 화면 색인·열 설정·점검 hook 을 대조한다. 빈 키 행의 역순, 보기가 숨긴 중복, 계산 결과·오류를 확인하고, 부분·전체·근거 무효 상태의 스냅샷을 각각 주입한다. 일부만 받으면 관측한 중복과 순환은 위반, 부재와 정상은 미확인이다. 아무 행도 받지 못하면 정상으로 세지 않는다. 편집은 §4.3 의 값 변경·추가·이동·삭제를 미저장·저장·취소별로 대조한다. 판정을 결함본으로 되돌리면 실패해야 한다.                                                                                                                                              | 판정 함수 · 입력 준비를 하나로 되돌리고 같은 fixture 로 다시 본다             |
+| G2   | Phase 2 | ADR-342 의 가짜 서버 조합 (`body.childRows` · `wholeTree`, `suffix` 의 `childParentParams` · `childTopParam` · `childTopValue` · `wholeTreeParam`, `childTemplateField`, 계층 둘) 에서 초기·일반·참조·맨 위·자식·전량 요청 전체를 G0 와 비교한다. 글자·수·순서는 Decision 12 의 지정된 차이만 허용한다. 자기 참조 추가, 대체 계층의 반대 플래그, 숫자 키, 부모 열 없는 Cascader 의 매핑 일치·불일치를 각각 검증한다.                                                                                                                                                   | 다른 요청을 낸 경로의 입력 출처를 고친다                                      |
+| G3   | Phase 2 | 정적 검사로 부모·자식 유무 역할 읽기를 공통 함수에 한정한다. commit · load 모두 미선언 계층 바인딩과 `treeFields` 를 거절한다. 계산 엔진이 처음부터 준비된 경우와 지연 로드되는 경우 모두 정상 계산 부모를 받고 정의 순환은 `DERIVED_CYCLE` 로 거절한다. 부모 열 없는 Cascader 는 Builder 와 Preview 에서 잎과 가지를 구별하고 Preview 에서 가지를 펼치면 요청한 부모에 자식이 연결된다.                                                                                                                                                                               | 검증 누락과 선언 읽기 경로를 고쳐 같은 입력으로 재검증한다                    |
+| G4   | Phase 3 | ADR-350 G2 와 같은 방법 (격리된 활성 Builder, 합성 50 표 × 5,000 행, 표마다 계층 하나 · 순환과 부모 없음이 많은 불리한 입력, 닫힌 대조군과 3 쌍 이상, 기기 · 빌드 · DPR · CPU 제한 · visibility 기록) 으로 프레임 p95 가 닫힌 대조군보다 0.5ms 넘게 늘지 않는다. 닫힌 화면에서 계층 검사 0 회. `gate:perf-ratchet` 의 기존 부류 카운트가 오르지 않는다.                                                                                                                                                                                                                | 표 안의 검사도 프레임 사이에 나누고 같은 방법으로 다시 잰다                   |
+| G5   | Phase 4 | `adr350WholeReadParity` 를 넓혀 화면 없는 Builder 와 같은 순회 계층을 사용한 Preview 의 전체 읽기 요청 순서·완전 여부·사유를 대조한다. breakdown §6 의 조합마다 완전 판정 시 받은 키가 가짜 서버 원본의 전체 키 집합과 일치해야 한다. 종료 증거가 없으면 두 경로 모두 미확인이고 Builder 의 기존 행을 유지한다. 전체 읽기 명령부터 열 설정·데이터 점검까지 G1 과 같은 판정이 나오는지 확인한다. 읽는 중 선언이 바뀐 경우도 포함해 G2 요청을 다시 대조한다.                                                                                                             | 다른 쪽의 절차를 shared 한 벌로 맞춘다                                        |
+| G6   | 닫기 전 | 구현자와 다른 evaluator 가 실제 Builder 에서 확인한다 — 열 설정에서 계층 선언 (이름 · 종류) → Tree · Table 연결에서 이름으로 고르기 → 보기와 다른 역할이 있는 연결에서 새 계층 선언 (보기 · 역할이 그대로이고 실행 취소 · 다시 실행이 한 번씩) → Table 의 계층 바꾸기 → 기본과 다른 계층을 작성값으로 둔 Table 의 Canvas · Preview 행과 합계가 같다 → 계층을 바꾼 뒤 Gantt 에서 추가한 작업이 그 계층의 부모 열에 쓰인다 → 순환을 만든 뒤 점검 줄과 「행 보기」 → 부모별 API 표의 「전체 읽기」 후 두 패널의 판정 확인. type-check · 데이터 패널 · shared 스위트 통과. | 실패한 기준만 고쳐 한 번 더 확인한다                                          |
+| G7   | Phase 2 | 작성한 `treeBy` 가 기본과 다를 때 Canvas 와 Preview 의 초기 루트와 합계가 같다. 실행 중 전환은 Preview 의 루트·합계 및 Gantt 의 추가·이동 열을 대조한다. 같은 표의 직계 자식 집계는 §4.6 의 범위·함수별 제한과 허용 대조군을 지킨다. 맨 위만 수신한 표의 로컬 하위 집계는 비고 사유가 나온다. 기대값은 손으로 적는다.                                                                                                                                                                                                                                                  | 다른 답을 낸 경로를 계층 읽기 함수 · 행 집합의 완전 여부로 맞춘다             |
 
 ### Live Exercise
 
@@ -284,15 +343,20 @@ Proposed — 2026-12-22
 ### Positive
 
 - 계층이 표의 사실이 된다 — Tree 와 Table 이 같은 계층을 이름으로 고르고, 두 화면이 다른 부모 열을 고르는 일이 없다.
-- 순환과 부모 없는 행을 화면에 연결하기 전에도 데이터 점검에서 본다. 행 순서에 따라 답이 달라지지 않는다.
-- 부모별로 답하는 API 표의 미확인을 「전체 읽기」 로 푼다.
+- Canvas 와 Preview 는 작성한 계층에서 시작한다. 실행 중 전환하면 Preview 의 합계와 Gantt 의 쓰기 대상이 함께 바뀐다.
+- 순환과 부모 없는 행을 화면에 연결하기 전에도 데이터 점검에서 본다. 행 순서 · 보기 · 계산 여부에 따라 답이 달라지지 않는다.
+- 부모별로 답하는 API 표의 미확인을 「전체 읽기」 로 풀고, 「전체」 는 증거가 있을 때만 말한다.
 - 부모 열이 참조가 되어 칸에 부모의 제목이 보이고 부모를 행으로 고른다. 하위 목록 · 하위 행 수 · 하위 집계를 고를 수 있다.
+- 고친 부모 값이 저장 확정 전에도 그대로 보인다.
+- 지금 빠져 있는 규칙 둘 (같은 표 집계 열의 합계 · 계산 부모의 정의 순환) 이 실제로 선다.
 - 부모 역할을 읽는 곳이 10 파일에서 함수 하나로 줄고, endpoint 패널의 손 입력이 선택으로 바뀐다.
 
 ### Negative
 
 - contract 가 오르고 기존 프로젝트는 열리지 않는다. 계층 연결은 다시 고른다.
 - 글자 · 숫자 열을 그냥 부모로 고르던 자유가 없어진다 — 연결 화면의 「새 계층」 한 걸음이 그 자리를 대신하지만 표에 선언이 남는다.
-- 계층을 선언하려면 표에 선언 key 가 있어야 한다.
+- 계층을 선언하려면 표에 선언 key 가 있어야 한다. 숫자 key 를 선언하면 서버로 가는 부모 값의 형이 달라질 수 있다 (사용자 결정 9).
 - 종류는 표시와 기본 호칭뿐이다 — 「포함이면 부모 값이 자식의 합」 같은 뜻은 여전히 화면의 합계 범위로 고른다.
-- 수준별 읽기 절차를 shared 로 옮기면서 Preview 세션 코드가 같이 움직인다 (ADR-350 Phase 4 와 같은 종류의 위험 — G5 와 Preview 시험 전량).
+- 범위가 초안보다 넓다 (추정 ≈ 50 파일). 수준별 읽기 · 편집 덧씌움 · 참조 조회를 고치면서 Preview 세션 코드가 같이 움직인다 (ADR-350 Phase 4 와 같은 종류의 위험 — G2 · G5 와 Preview 시험 전량).
+- 전체 수 · 쪽 끝을 주지 않는 「모든 단계 한 번에」 응답의 표는 하위 집계가 비고 점검이 미확인으로 남는다.
+- 평면 행 삭제에 사용자 결정 7 의 권장안을 적용하면 하위 행이 화면에서 함께 사라지던 동작이 달라진다.
