@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-CK0fEoKD.js";
