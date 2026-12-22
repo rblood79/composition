@@ -8845,6 +8845,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               transition: "border-color 200ms ease, color 200ms ease",
             },
           },
+          // S2 `Field.tsx` `Input` `truncate: true` — a one-line value · placeholder wider than the box ends in
+          //   an ellipsis. On the `<input>` only: the sheet's other classes are the `<textarea>` (it wraps) and
+          //   the box Group. The Canvas reads this block (`canvasBinding.ts` `inputTruncates`).
+          "&:is(input)": {
+            styles: { "text-overflow": "ellipsis" },
+          },
         },
       },
     },

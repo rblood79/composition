@@ -324,6 +324,11 @@ async function measure(
     await expect
       .poll(() => host.querySelector(".schedule-grid .schedule-cell"))
       .toBeTruthy();
+  // FilterBar 본문도 lazy 다 — 비어 있는 채로 재면 S · M 은 빈 DOM 으로 통과하고 L 은 때에 따라 실패했다.
+  if (type === "FilterBar")
+    await expect
+      .poll(() => host.querySelectorAll("[data-catalog-id]").length)
+      .toBeGreaterThan(1);
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );

@@ -469,5 +469,9 @@
     transition: border-color 200ms ease, color 200ms ease;
   }
 
+  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(input) {
+    text-overflow: ellipsis;
+  }
+
 
 } /* @layer components */

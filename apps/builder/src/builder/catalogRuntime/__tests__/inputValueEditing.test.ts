@@ -141,8 +141,12 @@ it.each([
     expect(painted?.content).toBe(
       type === "ColorField" ? value.toUpperCase() : value,
     );
+    // (A one-line input paints one line, cut with an ellipsis — S2 `Input` `truncate`; a TextArea wraps.)
     expect(painted?.whiteSpace).toBe(
-      type === "TextArea" ? "pre-wrap" : undefined,
+      type === "TextArea" ? "pre-wrap" : "nowrap",
+    );
+    expect(painted?.textOverflow).toBe(
+      type === "TextArea" ? undefined : "ellipsis",
     );
     expect(() =>
       renderToStaticMarkup(renderCatalogDom(workspace.root, bound.source.id)),

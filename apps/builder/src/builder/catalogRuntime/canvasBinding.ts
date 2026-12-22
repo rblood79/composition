@@ -146,7 +146,10 @@ import {
   catalogBindingKeepsOneLine,
   catalogSortMarkOf,
 } from "./compositionRoot";
-import { CATALOG_SORT_MARK } from "../../../../../packages/shared/src/catalog/runtime/presence";
+import {
+  CATALOG_SORT_MARK,
+  catalogFieldOfInput,
+} from "../../../../../packages/shared/src/catalog/runtime/presence";
 import type { SlotChromeInput } from "./slotChrome";
 import {
   catalogOverflowClips,
@@ -1322,8 +1325,31 @@ function ruleShapeInput(
     state: catalogNodeState(node.displayState, root.state),
     theme: root.colorMode,
     singleLine: root.textKeptOnOneLine(node.id),
+    truncates: inputTruncates(root, node, rule),
     ...(childPrimitive ? { childPrimitive } : {}),
   };
+}
+
+/**
+ * Whether a field's Input cuts its text with an ellipsis: the Input rule's `<input>` block says so (the
+ * generated sheet's `text-overflow`). A TextArea's Input is a `<textarea>` — it wraps.
+ */
+function inputTruncates(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  rule: CatalogRuleShapeInput["rule"],
+): boolean {
+  if (root.typeOf(node) !== "Input") return false;
+  const field = catalogFieldOfInput(
+    node,
+    (id) => root.canvasInputs.get(id),
+    root.typeOf,
+  );
+  if (field && root.typeOf(field) === "TextArea") return false;
+  const selectors = rule.structure?.composition?.rootSelectors as
+    | Readonly<Record<string, { styles?: Readonly<Record<string, string>> }>>
+    | undefined;
+  return selectors?.["&:is(input)"]?.styles?.["text-overflow"] === "ellipsis";
 }
 
 /**

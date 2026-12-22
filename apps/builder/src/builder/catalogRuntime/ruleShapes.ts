@@ -1128,9 +1128,13 @@ export function catalogRuleNodeData(
   const tableWraps = tableText && input.node.visual.whiteSpace === "normal";
   const badgeTruncates =
     input.type === "Badge" && input.node.visual.whiteSpace === "nowrap";
+  // A one-line field input stays one line whatever `white-space` it carries, as the `<input>` does.
+  if (input.truncates)
+    for (const shape of shapes)
+      if (shape.type === "text") shape.whiteSpace = "nowrap";
   // Rule text leaves use the resolved wrapping contract too (including progress values
   // and TextArea's Input). Preserve it before the layout's single-line fallback.
-  if (input.node.visual.whiteSpace !== undefined)
+  if (input.node.visual.whiteSpace !== undefined && !input.truncates)
     for (const shape of shapes)
       if (shape.type === "text")
         shape.whiteSpace = input.node.visual.whiteSpace as
@@ -1175,7 +1179,8 @@ export function catalogRuleNodeData(
       cssColorToAlpha(color),
     );
   }
-  if ((tableText && !tableWraps) || badgeTruncates) ellipsize(data);
+  if ((tableText && !tableWraps) || badgeTruncates || input.truncates)
+    ellipsize(data);
   if (tableText) alignTableText(data, input.node.visual.textAlign);
   sliderValueText(data, input.node);
   return data;

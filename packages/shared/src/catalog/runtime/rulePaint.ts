@@ -197,6 +197,8 @@ export interface CatalogRuleShapeInput {
   readonly theme?: "light" | "dark";
   /** The layout kept this text leaf on one line (`textKeptOnOneLine`): its text paints unwrapped. */
   readonly singleLine?: boolean;
+  /** A one-line field input (`canvasBinding.ts` `inputTruncates`): its text is cut at its box with an ellipsis. */
+  readonly truncates?: boolean;
   /** Paint data the executor measured for the shape generators (a DateInput's segment runs). */
   readonly paintProps?: Readonly<Record<string, unknown>>;
   /**

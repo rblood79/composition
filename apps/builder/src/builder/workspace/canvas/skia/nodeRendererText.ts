@@ -27,6 +27,7 @@ import {
 import {
   needsFallback,
   measureWithCanvas2D,
+  segmentGraphemes,
 } from "../utils/canvas2dSegmentCache";
 import {
   cssFontFamilyList,
@@ -201,6 +202,12 @@ function paragraphOverflows(
     right > width + PAINT_OVERFLOW_TOLERANCE ||
     bottom > height + PAINT_OVERFLOW_TOLERANCE
   );
+}
+
+/** Whether an ellipsized line kept none of its text (SkParagraph: "…" and the first character do not fit). */
+function ellipsisDroppedAll(paragraph: Paragraph): boolean {
+  const line = paragraph.getLineMetrics()[0];
+  return !!line && line.endIndex === line.startIndex;
 }
 
 export function renderText(
@@ -578,6 +585,22 @@ export function renderText(
         true,
       );
     }
+    // An ellipsis line wider than its box (a first character that does not fit beside "…"): cut there.
+    const cutsEllipsis =
+      isEllipsis && paragraph.getLongestLine() > node.text!.maxWidth;
+    if (cutsEllipsis) {
+      canvas.save();
+      canvas.clipRect(
+        ck.XYWHRect(
+          0,
+          0,
+          node.text!.paddingLeft + node.text!.maxWidth,
+          node.height,
+        ),
+        ck.ClipOp.Intersect,
+        true,
+      );
+    }
     // Glyphs where CSS puts them: SkParagraph splits the letter spacing around each glyph.
     const glyphX = drawX + cssLetterSpacingShift(node.text?.letterSpacing);
     const skeleton = node.text?.skeleton;
@@ -595,6 +618,7 @@ export function renderText(
         ),
         ...(isEllipsis ? { ellipsisRight: node.width - border - glyphX } : {}),
       });
+      if (cutsEllipsis) canvas.restore();
       if (shouldClip) canvas.restore();
       if (rotate) canvas.restore();
       return;
@@ -615,6 +639,7 @@ export function renderText(
     // Decorations from the same origin: SkParagraph's line `left` already holds the leading half
     //   of the spacing, so the line spans the CSS advance (live Compare Mode 2026-11-02).
     drawCssDecorations(paragraph, glyphX, drawY);
+    if (cutsEllipsis) canvas.restore();
     if (shouldClip) canvas.restore();
     if (rotate) canvas.restore();
   };
@@ -926,12 +951,38 @@ export function renderText(
     } else {
       builder.addText(renderableText);
     }
-    const paragraph = observe("render.text.paragraph.build", () =>
+    let paragraph = observe("render.text.paragraph.build", () =>
       builder.build(),
     );
     observe("render.text.paragraph.layout", () =>
       paragraph.layout(effectiveLayoutWidth),
     );
+    if (isEllipsis && ellipsisDroppedAll(paragraph)) {
+      // CSS Overflow 3 `text-overflow`: a line's first character is clipped, never replaced by the
+      // ellipsis. SkParagraph drops it when the two do not fit together and draws nothing (2026-12-22 —
+      // a narrow NumberField's text): the first character and "…" on their own, cut at the box
+      // (`drawParagraphBox`).
+      const [first] = segmentGraphemes(processedText.trimStart());
+      if (first !== undefined) {
+        const narrow = scope.track(
+          ck.ParagraphBuilder.MakeFromFontCollection(
+            paraStyle,
+            skiaFontManager.getFontCollection(),
+          ),
+        );
+        narrow.pushStyle(
+          runTextStyle(
+            alignedRuns?.[0]?.fontSize ?? node.text.fontSize,
+            alignedRuns?.[0],
+          ),
+        );
+        narrow.addText(`${first}\u2026`);
+        paragraph.delete();
+        paragraph = narrow.build();
+        paragraph.layout(100000);
+        paragraph.layout(Math.ceil(paragraph.getMaxIntrinsicWidth()) + 1);
+      }
+    }
 
     // ADR-299 — the measure's wrap width (`paragraphMetrics`: no less than min-content unless the
     // text breaks inside words, + the line-fit slack for a line that fits to the sub-pixel).
