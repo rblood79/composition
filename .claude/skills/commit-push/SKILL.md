@@ -22,8 +22,8 @@ cat .agent/session-edits/${CLAUDE_SESSION_ID}.txt 2>/dev/null   # track-session-
 
 ## 2. 커밋 전 확인
 
-- `.ts` · `.tsx` 가 있으면 `pnpm type-check` (이 턴에 이미 PASS 면 생략).
-- 소스 동작 변경이면 `/verify` 절차 (영향 영역 live 1회). docs · tests · `.claude/**` 만이면 생략.
+- `.ts` · `.tsx` 가 있으면 바뀐 패키지만 `pnpm --filter <패키지 이름> run type-check` (이 턴에 이미 PASS 면 생략). 전체 type-check 는 완료 전 `pnpm run codex:preflight` 가 한 번 돌린다.
+- 소스 동작 변경이면 작업의 마지막 커밋 전에 `/verify` 절차 (영향 영역 live 1회). 중간 커밋마다 하지 않는다. docs · tests · `.claude/**` 만이면 생략.
 - 실패가 보이면 HEAD 에서도 실패하는지 대조한 뒤 원인을 판정한다 — 내 변경 탓이면 커밋하지 않고 보고.
 - CHANGELOG 트리거 (`.claude/rules/changelog.md` §1) 에 해당하면 조각 `docs/changelog/YYYY-MM-DD-<slug>.md` 를 같은 커밋에 넣는다 (`docs/CHANGELOG.md` 는 보관본 — 쓰지 않는다). 조각을 넣었으면 `pnpm docs:changelog --check`.
 
