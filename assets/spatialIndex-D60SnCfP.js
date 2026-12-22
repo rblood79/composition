@@ -1,1 +1,0 @@
-export{i as initSpatialIndex}from"./spatialIndex-DFNEtB_e.js";
