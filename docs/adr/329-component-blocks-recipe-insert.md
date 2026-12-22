@@ -99,7 +99,7 @@ Proposed — 2026-12-03
 4. **recipe 가 쓸 수 있는 것과 없는 것** — 쓸 수 있다: 팔레트 type · binding 이 받는 내용 prop · 컨테이너 배치와 크기 (TokenRef) · tablet · mobile 층 · 위 연결. 쓸 수 없다: 팔레트에 없는 type · 색 · 글자 · 모서리 값 · 연결 없는 컨트롤 · 원본 template 의 노드 id (안쪽 자리는 **이름** 으로 가리킨다 — slot 이름 · item 자리). 넷 다 정적 검사다.
 5. **데이터** — 데이터가 든 블록은 preset 이름을 선언한다. 삽입 때 그 preset 의 collection 이 프로젝트에 있으면 (이름과 필드 구성이 같다) 그것을 쓰고, 없으면 같은 step 에서 만든다 (행은 `@composition/sample-data`). 표의 열과 binding 은 빠른 연결과 **같은 명령** 으로 만든다 — recipe 가 열을 하드코딩하지 않는다. 지표 카드처럼 값 몇 개만 보이는 블록은 글자 그대로 둔다 (디자인 표본). 실제 데이터로 바꾸는 것은 지금의 Data source 칸이다. 방식은 사용자 결정 2.
 6. **글자** — 블록의 제목 · 라벨 · 표본 문구는 원본 template 의 `localizedProps` 와 같은 모양 (en 기본 + ko) 이고 삽입 때 site 언어의 글자가 노드에 쓰인다. 패널의 블록 이름 · 설명은 `messages/` 다.
-7. **패널** — Components 패널에 탭 `Components | Blocks` (`PanelIconTabList`), 블록 분류마다 `Section`, 검색 · 최근 · 즐겨찾기 (블록 id 는 `block:` 머리로 컴포넌트와 갈린다). 삽입 자리는 팔레트와 같은 규칙 (`catalogInsertPlacement`) 이고 옮겨지면 같은 알림이다. 블록은 **페이지 content 안** 에 들어간다 — layout 정의를 편집 중일 때는 Slot 이 받는 블록만 켠다. 자리는 사용자 결정 3, 카드 그림은 사용자 결정 4.
+7. **패널** — Components 패널에 탭 `Components | Blocks` (`PanelIconTabList`), 블록 분류마다 `Section`, 검색은 두 탭 공용 · 최근 · 즐겨찾기는 탭별 (블록 id 는 `block:` 머리로 컴포넌트와 갈린다). 삽입 자리는 팔레트와 같은 규칙 (`catalogInsertPlacement`) 이고 옮겨지면 같은 알림이다. 블록은 **페이지 content 안** 에 들어간다 — layout 정의를 편집 중일 때는 Slot 이 받는 블록만 켠다. 자리는 사용자 결정 3, 카드 그림은 사용자 결정 4.
 8. **블록 목록 — 13 분류 94** (설계 목록, [breakdown §6](design/329-component-blocks-recipe-insert-breakdown.md#6-블록-목록--13-분류-94)): 지표 7 · 차트 카드 7 · 조회 화면 13 · 페이지 머리 5 · 폼 9 · 로그인 6 · 상세 6 · 상태 안내 7 · 대화 상자 7 · 탐색 7 · 일정 5 · 소개 페이지 10 · 상품 5. 등록 조건은 게이트 통과다 — Phase 0 대조에서 「지금 노드 표현으로 적을 수 없음」 으로 나온 블록은 사유와 함께 목록에서 뺀다 (반쯤 동작하는 블록을 내지 않는다). 순서는 업무 화면 7 분류 → 나머지 6 (사용자 결정 6).
 9. **내 블록** — 선택한 요소를 「Save as block」 으로 저장해 Blocks 탭의 「My blocks」 에서 다시 넣는다. 모양은 대안 C (`copyNodes` 의 `CatalogClipboard` + 이름 · 분류 · contract 판) 이고 삽입은 `pasteNodes` 다. 저장 자리는 사용자 결정 5.
 10. **AI 패널** — 도구 `insert_block` (블록 id · 자리) 하나를 더하고, 계획용 골격 `LAYOUT_TEMPLATES` 는 등록표에서 만든 요약 (분류 · 이름 · 구성) 으로 바꾼다. AI 는 조합을 지어내지 않고 검증된 블록을 고른다 (사용자 결정 7).
@@ -116,7 +116,7 @@ Proposed — 2026-12-03
 
 1. **삽입 뒤 관계** (ADR-311 사용자 결정 1 을 여기서 확정) — (a) 사본. 안의 컴포넌트만 원본 instance, 묶음의 연결형은 「Create component」 **권고** / (b) 블록도 원본 instance (대안 A).
 2. **데이터가 든 블록의 데이터** — (a) 표본 collection 을 같은 step 에서 만들고 같은 preset 은 다시 쓴다 **권고** / (b) 프로젝트에 collection 이 있으면 삽입 때 고른다 (없으면 (a)) / (c) 연결 없이 빈 표 · 빈 차트로 넣는다.
-3. **Blocks 의 자리** — (a) Components 패널 안의 탭 `Components | Blocks` **권고** / (b) 왼쪽 rail 의 새 패널 / (c) Components 목록 맨 위의 Section 하나.
+3. **Blocks 의 자리** — (a) Components 패널 안의 탭 `Components | Blocks` **권고** / (b) 왼쪽 rail 의 새 패널 / (c) Components 목록 맨 위의 Section 하나. **→ 확정 (a) — 사용자 2026-12-22**: 탭 줄과 빈 Blocks 탭을 먼저 넣었다. 검색은 두 탭이 같이 쓰고 (탭을 바꿔도 검색어가 남고, 열려 있지 않은 탭에 결과가 있으면 점으로 알린다), 최근 사용 · 즐겨찾기는 탭마다 따로다.
 4. **블록 카드의 그림** — (a) 아이콘 + 이름 + 구성 요약 (「FilterBar · Table · Pagination」) 으로 먼저 내고 ADR-311 이 그림을 채운다 **권고** / (b) ADR-311 을 먼저 구현한 뒤 Blocks 를 낸다 / (c) 이 ADR 에서 블록 전용 축소 그림을 따로 만든다 (그림 생성기가 둘이 된다 — 권고하지 않음).
 5. **내 블록의 저장 자리** — (a) 브라우저 저장소 + 파일 내보내기 · 가져오기 (contract 0 · 프로젝트를 넘어 쓴다 · 그 기기에만 있다) **권고** / (b) 프로젝트 문서의 새 항목 (프로젝트와 함께 움직인다 · contract +1) / (c) 이번 범위에서 뺀다. 어느 쪽이든 옛 contract 판의 저장 블록은 읽을 때 버린다 (변환 코드 0).
 6. **분류 범위와 순서** — (a) 13 분류 전부, 업무 화면 7 분류 (지표 · 차트 카드 · 조회 화면 · 페이지 머리 · 폼 · 상세 · 상태 안내) 먼저 **권고** / (b) 업무 화면 7 분류만 / (c) 순서를 다르게.

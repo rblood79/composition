@@ -966,6 +966,11 @@ export const semanticLabelKeys: Record<string, string> = {
   "No components found": "editor.noComponentsFound",
   "Try 'button', 'input', or 'table'": "editor.componentSearchHint",
   "Search components…": "editor.searchComponents",
+  Blocks: "editor.blocks",
+  "Components panel tabs": "editor.componentsPanelTabs",
+  "No blocks yet": "editor.noBlocksYet",
+  "Blocks add a ready-made combination of components in one step.":
+    "editor.blocksHint",
   "Font family": "editor.fontFamily",
   Slots: "editor.slots",
   "Suggested palettes": "editor.suggestedPalettes",

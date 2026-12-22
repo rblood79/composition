@@ -9,7 +9,7 @@ const STANDARD_PANEL_SOURCES = [
   },
   {
     component: "CatalogComponentsPanel",
-    source: "../components/ComponentList.tsx",
+    source: "../components/ComponentsPanelView.tsx",
   },
   { component: "DataTablePanel", source: "../datatable/DataTablePanel.tsx" },
   // The catalog Themes panel wraps the shared panel (its header lives there).

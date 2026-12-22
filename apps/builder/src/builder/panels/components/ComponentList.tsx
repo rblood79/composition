@@ -1,29 +1,13 @@
-import { useMemo, useCallback, memo, useState, useEffect } from "react";
-import {
-  getLocaleMessages,
-  loadAllLocaleMessages,
-  semanticLabelKeys,
-  SUPPORTED_LOCALES,
-  translateKey,
-  useOptionalI18n,
-  useSemanticLabel,
-  type LocaleMessages,
-} from "../../../i18n";
+import { useMemo, useCallback, memo, useEffect } from "react";
+import { translateKey, useOptionalI18n, useSemanticLabel } from "../../../i18n";
 // ADR-912 collapse: palette icon 은 getPaletteItems() 가 catalog entry.panel.icon → lucide 매핑.
-// 아래 lucide import 는 ComponentList 자체 UI(검색/휴지통/접기 등) 전용으로만 잔존.
-import { Blocks, SearchX } from "lucide-react";
-import {
-  getPaletteItems,
-  PALETTE_CATEGORIES,
-  type PaletteItem,
-} from "./paletteItems";
+// 아래 lucide import 는 ComponentList 자체 UI(빈 검색 결과) 전용으로만 잔존.
+import { SearchX } from "lucide-react";
+import { getPaletteItems, PALETTE_CATEGORIES } from "./paletteItems";
+import { paletteLabelKey, type PaletteSearch } from "./usePaletteSearch";
 import { EmptyState } from "../../components/feedback/EmptyState";
-import { PanelHeader } from "../../components/panel/PanelHeader";
 import { Section } from "../../components/panel/Section";
-import { SectionGroupToggleButton } from "../../components/panel/SectionGroupToggleButton";
-import { PanelContents } from "../../components/panel/PanelContents";
 import { iconProps } from "../../../utils/ui/uiConstants";
-import { ComponentSearch } from "./ComponentSearch";
 import { useRecentComponents } from "../../hooks/useRecentComponents";
 import { useFavoriteComponents } from "../../hooks/useFavoriteComponents";
 import { useSectionCollapse } from "../../components/panel/useSectionCollapse";
@@ -36,17 +20,15 @@ import { ActionTooltipTrigger } from "../../components/ui/ActionTooltip";
 /** 컨텍스트 메뉴·다중 선택 툴바와 같은 삭제 아이콘 정본 (`config/actionIcons.ts`). */
 const DeleteIcon = ACTION_ICONS.delete;
 
-// import { ToggleButton, ToggleButtonGroup, Button, TextField, Label, Input, Description, FieldError, Checkbox, CheckboxGroup } from '../components/list';
-
 interface ComponentListProps {
+  /** The palette under the panel's search (`usePaletteSearch` — the panel owns the query). */
+  palette: PaletteSearch;
   handleAddElement: (
     type: string,
     parentId?: string,
     initialProps?: Record<string, unknown>,
   ) => void;
   selectedElementId?: string | null;
-  /** Layout mode lists the layout-only items (Slot). */
-  isLayoutMode?: boolean;
 }
 
 // 컴포넌트 정의 — ADR-912 6 registry collapse §2-5 #1: catalog entry.panel 파생.
@@ -56,15 +38,6 @@ interface ComponentListProps {
 
 // 카테고리 설정 (레이블 및 설명) — Navigator Components 탭과 공유 (paletteItems.ts)
 const categoryConfig = PALETTE_CATEGORIES;
-
-function paletteLabelKey({
-  type,
-  label,
-}: Pick<PaletteItem, "type" | "label">): string {
-  if (type.startsWith("chart-"))
-    return semanticLabelKeys[label] ?? `chartTerms.${label}`;
-  return `components.${type[0].toLowerCase()}${type.slice(1)}`;
-}
 
 // 개별 컴포넌트 아이템을 메모이제이션
 const ComponentItem = ({
@@ -114,14 +87,12 @@ const ComponentItem = ({
 
 ComponentItem.displayName = "ComponentItem";
 
-// 메인 컴포넌트
+/**
+ * The Components tab's body of the Components panel — recent · favorites · one `Section` per
+ * palette category. The panel (`ComponentsPanelView`) owns the header, the search and the tabs.
+ */
 const ComponentList = memo(
-  ({
-    handleAddElement,
-    selectedElementId,
-    isLayoutMode = false,
-  }: ComponentListProps) => {
-    const i18n = useOptionalI18n();
+  ({ palette, handleAddElement, selectedElementId }: ComponentListProps) => {
     const textLabel = useSemanticLabel();
     const {
       recentTags,
@@ -130,36 +101,11 @@ const ComponentList = memo(
       getComponentCount,
     } = useRecentComponents();
     const { favoriteTags } = useFavoriteComponents();
-    const [searchQuery, setSearchQuery] = useState("");
-    // Search matches every language's label. Only the active locale ships up front (one chunk per
-    // language), so the others load on the first search.
-    const [localeMessages, setLocaleMessages] = useState<LocaleMessages[]>(() =>
-      SUPPORTED_LOCALES.map(getLocaleMessages).filter(
-        (m): m is LocaleMessages => m !== undefined,
-      ),
-    );
-    const isSearching = searchQuery.trim() !== "";
-    useEffect(() => {
-      if (!isSearching || localeMessages.length === SUPPORTED_LOCALES.length) {
-        return;
-      }
-      let live = true;
-      void loadAllLocaleMessages().then((all) => {
-        if (live) setLocaleMessages(all);
-      });
-      return () => {
-        live = false;
-      };
-    }, [isSearching, localeMessages.length]);
+    const { allComponents, componentGroups, filteredGroups, isSearching } =
+      palette;
 
     // 검색 시 카테고리 자동 펼치기 (Section 컴포넌트가 collapse 상태 자체를 관리)
     const expandSections = useSectionCollapse((s) => s.expandSections);
-
-    // 헤더 전체 토글의 대상 = 카테고리 Section id 집합 (`comp-${categoryKey}`)
-    const compSectionIds = useMemo(
-      () => Object.keys(categoryConfig).map((key) => `comp-${key}`),
-      [],
-    );
 
     // 이벤트 핸들러를 메모이제이션
     const handleComponentAdd = useCallback(
@@ -176,136 +122,6 @@ const ComponentList = memo(
       },
       [handleAddElement, addRecentComponent],
     );
-
-    // 컴포넌트 그룹 — ADR-912 6 registry collapse §2-5 #1: catalog entry.panel 파생.
-    // getPaletteItems() 가 단일 source(catalog 파생 + PALETTE_ONLY overlay), 정적 배열 제거.
-    // category 순서 = categoryConfig 키 순서(7). Layout 모드가 아니면 layoutOnly(Slot) 필터링.
-    const componentGroups = useMemo(() => {
-      const groups: Record<string, PaletteItem[]> = {};
-      for (const key of Object.keys(categoryConfig)) groups[key] = [];
-      for (const item of getPaletteItems()) {
-        if (!isLayoutMode && item.layoutOnly) continue;
-        // (The Library's card only — the app's toast shape, not a page element.)
-        if (item.libraryOnly) continue;
-        (groups[item.category] ??= []).push(item);
-      }
-      return groups;
-    }, [isLayoutMode]);
-
-    // 검색용 모든 컴포넌트 배열 생성
-    const allComponents = useMemo(() => {
-      return Object.entries(componentGroups).flatMap(
-        ([categoryKey, components]) => {
-          const config =
-            categoryConfig[categoryKey as keyof typeof categoryConfig];
-          return components.map((comp) => ({
-            ...comp,
-            category: config.label,
-            categoryKey,
-          }));
-        },
-      );
-    }, [componentGroups]);
-
-    // Tag → i18n key 매핑 (모든 locale 번역으로 검색 가능)
-    const i18nLabelsMap = useMemo(() => {
-      const map = new Map<string, string[]>();
-      for (const comp of allComponents) {
-        const labels = (comp.searchLabels ?? []).map((label) =>
-          label.toLowerCase(),
-        );
-        const key = paletteLabelKey(comp);
-        for (const messages of localeMessages) {
-          const label = messages.strings[key];
-          if (typeof label === "string") labels.push(label.toLowerCase());
-          const category = messages.strings[semanticLabelKeys[comp.category]];
-          if (typeof category === "string") labels.push(category.toLowerCase());
-        }
-        map.set(comp.type, labels);
-      }
-      return map;
-    }, [allComponents, localeMessages]);
-
-    // Fuzzy search results (다국어 지원)
-    const searchResults = useMemo(() => {
-      if (!searchQuery.trim()) return null;
-
-      const lowerQuery = searchQuery.trim().toLowerCase();
-      const words = lowerQuery.split(/\s+/);
-
-      const scored = allComponents.map((comp) => {
-        const lowerLabel = comp.label.toLowerCase();
-        const lowerTag = comp.type.toLowerCase();
-        const lowerCategory = comp.category.toLowerCase();
-        const i18nLabels = i18nLabelsMap.get(comp.type) ?? [];
-
-        let score = 0;
-
-        // Exact match (English)
-        if (lowerLabel === lowerQuery || lowerTag === lowerQuery) {
-          score += 100;
-        }
-
-        // Exact match (i18n)
-        if (i18nLabels.some((l) => l === lowerQuery)) {
-          score += 100;
-        }
-
-        // Starts with query (English)
-        if (
-          lowerLabel.startsWith(lowerQuery) ||
-          lowerTag.startsWith(lowerQuery)
-        ) {
-          score += 50;
-        }
-
-        // Starts with query (i18n)
-        if (i18nLabels.some((l) => l.startsWith(lowerQuery))) {
-          score += 50;
-        }
-
-        // Contains query (English)
-        if (lowerLabel.includes(lowerQuery)) {
-          score += 30;
-        }
-        if (lowerTag.includes(lowerQuery)) {
-          score += 25;
-        }
-        if (lowerCategory.includes(lowerQuery)) {
-          score += 10;
-        }
-
-        // Contains query (i18n)
-        if (i18nLabels.some((l) => l.includes(lowerQuery))) {
-          score += 30;
-        }
-
-        // Multi-word matching
-
-        const allWordsMatch = words.every(
-          (word) =>
-            lowerLabel.includes(word) ||
-            lowerTag.includes(word) ||
-            i18nLabels.some((l) => l.includes(word)),
-        );
-        if (allWordsMatch && words.length > 1) {
-          score += 20;
-        }
-
-        return { ...comp, score };
-      });
-
-      return scored
-        .filter((item) => item.score > 0)
-        .sort((a, b) => b.score - a.score);
-    }, [searchQuery, allComponents, i18nLabelsMap]);
-
-    // Group search results by category
-    const filteredGroups = useMemo(() => {
-      if (!searchResults?.length) return null;
-
-      return Object.groupBy(searchResults, (comp) => comp.categoryKey);
-    }, [searchResults]);
 
     // Recent 컴포넌트 가져오기
     const recentComponents = useMemo(() => {
@@ -335,124 +151,108 @@ const ComponentList = memo(
     }, [filteredGroups, expandSections]);
 
     return (
-      <div className="panel">
-        <PanelHeader
-          icon={<Blocks size={iconProps.size} />}
-          title={i18n ? i18n.t("panels.components") : "Components"}
-          panelId="components"
-          actions={<SectionGroupToggleButton sectionIds={compSectionIds} />}
-        />
+      <>
+        {/* Recent 컴포넌트 - 검색 시 숨김 */}
+        {!isSearching && recentComponents.length > 0 && (
+          <Section
+            title="Recently used"
+            badge={
+              <span className="category-count">{recentComponents.length}</span>
+            }
+            actions={
+              <Button
+                className="iconButton"
+                aria-label={textLabel("Clear recent history")}
+                onPress={clearRecentComponents}
+              >
+                <DeleteIcon
+                  color={iconProps.color}
+                  strokeWidth={iconProps.strokeWidth}
+                  size={iconProps.size}
+                />
+              </Button>
+            }
+            collapsible={false}
+          >
+            <div className="list-group" role="list">
+              {recentComponents.map((component) => (
+                <ComponentItem
+                  key={component.type}
+                  component={component}
+                  onAdd={handleComponentAdd}
+                  selectedElementId={selectedElementId}
+                  isRecent={true}
+                  count={getComponentCount(component.type)}
+                />
+              ))}
+            </div>
+          </Section>
+        )}
 
-        {/* 검색바 */}
-        <ComponentSearch onSearchChange={setSearchQuery} />
+        {/* Favorites 컴포넌트 - 항상 표시 */}
+        {favoriteComponents.length > 0 && (
+          <Section
+            title="Favorites"
+            badge={
+              <span className="category-count">
+                {favoriteComponents.length}
+              </span>
+            }
+            collapsible={false}
+          >
+            <div className="list-group" role="list">
+              {favoriteComponents.map((component) => (
+                <ComponentItem
+                  key={component.type}
+                  component={component}
+                  onAdd={handleComponentAdd}
+                  selectedElementId={selectedElementId}
+                />
+              ))}
+            </div>
+          </Section>
+        )}
 
-        <PanelContents>
-          {/* Recent 컴포넌트 - 검색 시 숨김 */}
-          {!isSearching && recentComponents.length > 0 && (
-            <Section
-              title="Recently used"
-              badge={
-                <span className="category-count">
-                  {recentComponents.length}
-                </span>
-              }
-              actions={
-                <Button
-                  className="iconButton"
-                  aria-label={textLabel("Clear recent history")}
-                  onPress={clearRecentComponents}
+        {/* 카테고리별 컴포넌트 */}
+        {filteredGroups || !isSearching ? (
+          Object.entries(filteredGroups ?? componentGroups).map(
+            ([groupName, components]) => {
+              const categoryKey = groupName as keyof typeof categoryConfig;
+              const config = categoryConfig[categoryKey];
+              if (!components?.length) return null;
+
+              return (
+                <Section
+                  key={groupName}
+                  id={`comp-${categoryKey}`}
+                  title={config.label}
+                  badge={
+                    <span className="category-count">{components.length}</span>
+                  }
                 >
-                  <DeleteIcon
-                    color={iconProps.color}
-                    strokeWidth={iconProps.strokeWidth}
-                    size={iconProps.size}
-                  />
-                </Button>
-              }
-              collapsible={false}
-            >
-              <div className="list-group" role="list">
-                {recentComponents.map((component) => (
-                  <ComponentItem
-                    key={component.type}
-                    component={component}
-                    onAdd={handleComponentAdd}
-                    selectedElementId={selectedElementId}
-                    isRecent={true}
-                    count={getComponentCount(component.type)}
-                  />
-                ))}
-              </div>
-            </Section>
-          )}
-
-          {/* Favorites 컴포넌트 - 항상 표시 */}
-          {favoriteComponents.length > 0 && (
-            <Section
-              title="Favorites"
-              badge={
-                <span className="category-count">
-                  {favoriteComponents.length}
-                </span>
-              }
-              collapsible={false}
-            >
-              <div className="list-group" role="list">
-                {favoriteComponents.map((component) => (
-                  <ComponentItem
-                    key={component.type}
-                    component={component}
-                    onAdd={handleComponentAdd}
-                    selectedElementId={selectedElementId}
-                  />
-                ))}
-              </div>
-            </Section>
-          )}
-
-          {/* 카테고리별 컴포넌트 */}
-          {filteredGroups || !isSearching ? (
-            Object.entries(filteredGroups ?? componentGroups).map(
-              ([groupName, components]) => {
-                const categoryKey = groupName as keyof typeof categoryConfig;
-                const config = categoryConfig[categoryKey];
-                if (!components?.length) return null;
-
-                return (
-                  <Section
-                    key={groupName}
-                    id={`comp-${categoryKey}`}
-                    title={config.label}
-                    badge={
-                      <span className="category-count">
-                        {components.length}
-                      </span>
-                    }
-                  >
-                    <div className="list-group" role="list">
-                      {components.map((component) => (
-                        <ComponentItem
-                          key={component.type}
-                          component={component}
-                          onAdd={handleComponentAdd}
-                          selectedElementId={selectedElementId}
-                        />
-                      ))}
-                    </div>
-                  </Section>
-                );
-              },
-            )
-          ) : (
-            // 검색 결과 없음 — 섹션이 아니라 빈 상태 하나 (다른 패널과 같이 스크롤 영역에 직접)
-            <EmptyState
-              icon={<SearchX size={32} />}
-              message={textLabel("No components found")}
-              description={textLabel("Try 'button', 'input', or 'table'")}
-            />
-          )}
-        </PanelContents>
-      </div>
+                  <div className="list-group" role="list">
+                    {components.map((component) => (
+                      <ComponentItem
+                        key={component.type}
+                        component={component}
+                        onAdd={handleComponentAdd}
+                        selectedElementId={selectedElementId}
+                      />
+                    ))}
+                  </div>
+                </Section>
+              );
+            },
+          )
+        ) : (
+          // 검색 결과 없음 — 섹션이 아니라 빈 상태 하나 (다른 패널과 같이 스크롤 영역에 직접)
+          <EmptyState
+            icon={<SearchX size={32} />}
+            message={textLabel("No components found")}
+            description={textLabel("Try 'button', 'input', or 'table'")}
+          />
+        )}
+      </>
     );
   },
 );

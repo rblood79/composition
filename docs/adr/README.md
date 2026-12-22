@@ -1123,7 +1123,7 @@
 
 #### [329](329-component-blocks-recipe-insert.md) — Blocks — Components 패널 컴포넌트의 조합을 한 걸음으로 넣는다 (recipe · 기존 명령 열 · 13 분류)
 
-- **상태**: Proposed 2026-12-03 (사용자 `/create-adr` — 방향 원문 · 이미 정한 것은 본문 Status). 리뷰 전. ADR-311 의 `block` 종류 활성화 (311 사용자 결정 1 을 이 ADR 결정 1 로).
+- **상태**: Proposed 2026-12-03 (사용자 `/create-adr` — 방향 원문 · 이미 정한 것은 본문 Status). 리뷰 round 2 까지 미해결 0. ADR-311 의 `block` 종류 활성화 (311 사용자 결정 1 을 이 ADR 결정 1 로). 사용자 결정 3 확정 (a) · 탭 골격 (`Components | Blocks`, Blocks 는 빈 상태) 선반영 2026-12-22.
 - **규모**: recipe 형 · 컴파일러 (트리 → 기존 명령 `sequence`) · 정적 검사 7 · 전 recipe 컴파일 게이트 · 빠른 연결 명령 조립 공용화 · Components 패널 탭 `Blocks` (lazy) · 블록 13 분류 94 (설계 목록) · 내 블록 · AI `insert_block` · ADR-311 계약 fixture. 문서 스키마 · 명령 신설 0. 추정 신규 ≈ 20 + 변경 ≈ 8 파일, Phase 0 ~ 5, G0 ~ G6. 사용자 결정 7. [breakdown](design/329-component-blocks-recipe-insert-breakdown.md)
 
 #### [311](311-catalog-anatomy-svg-asset-previews.md) — RAC anatomy와 catalog 기반 SVG 자산 미리보기

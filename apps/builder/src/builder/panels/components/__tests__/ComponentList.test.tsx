@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, it, expect, vi } from "vitest";
 import { I18nProvider } from "../../../../i18n";
-import ComponentList from "../ComponentList";
+import { ComponentsPanelView } from "../ComponentsPanelView";
 
 afterEach(cleanup);
 it("shows Korean component names, matches English and shows localized empty results", async () => {
   const add = vi.fn();
   const { container } = render(
     <I18nProvider initialLocale="ko-KR">
-      <ComponentList handleAddElement={add} />
+      <ComponentsPanelView handleAddElement={add} />
     </I18nProvider>,
   );
   const input = container.querySelector("input")!;

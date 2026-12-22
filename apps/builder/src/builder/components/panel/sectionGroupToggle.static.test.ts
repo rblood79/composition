@@ -11,11 +11,12 @@ const read = (rel: string) =>
 
 describe("section group toggle wiring", () => {
   it("Components header uses the shared toggle instead of a collapse-only button", async () => {
-    const source = await read("builder/panels/components/ComponentList.tsx");
-
-    expect(source).toContain(
-      "<SectionGroupToggleButton sectionIds={compSectionIds} />",
+    const source = await read(
+      "builder/panels/components/ComponentsPanelView.tsx",
     );
+
+    expect(source).toContain("<SectionGroupToggleButton");
+    expect(source).toContain("sectionIds={compSectionIds}");
     expect(source).not.toContain("handleCollapseAll");
     expect(source).not.toContain('tooltip="Collapse all sections"');
     expect(source).not.toContain("ChevronsDownUp");
@@ -33,9 +34,7 @@ describe("section group toggle wiring", () => {
   });
 
   it("collapseAll() default list is the exported constant, not a second literal", async () => {
-    const source = await read(
-      "builder/components/panel/useSectionCollapse.ts",
-    );
+    const source = await read("builder/components/panel/useSectionCollapse.ts");
 
     expect(source).toContain("...(sectionIds ?? STYLE_PANEL_SECTION_IDS)");
     expect(source.match(/"typography"/g)?.length).toBe(1);

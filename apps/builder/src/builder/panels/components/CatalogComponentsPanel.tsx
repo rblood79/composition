@@ -17,7 +17,7 @@ import {
   useCatalogWorkspace,
 } from "../../catalogRuntime/react";
 import { useCatalogCommandRunner } from "../../catalogRuntime/commandRunner";
-import ComponentList from "./ComponentList";
+import { ComponentsPanelView } from "./ComponentsPanelView";
 
 /**
  * ADR-248 Phase 4e-4: the Components palette of the open catalog project — the same list; a
@@ -112,7 +112,7 @@ function CatalogComponentsContent() {
     [insert],
   );
   return (
-    <ComponentList
+    <ComponentsPanelView
       handleAddElement={handleAddElement}
       selectedElementId={selected ?? null}
     />

@@ -313,9 +313,11 @@ type BlockLink =
 
 ## 7. 패널 UI
 
+- **탭 골격은 먼저 넣었다 (2026-12-22)** — `ComponentsPanelView.tsx` (머리 · 검색 · 탭) · `ComponentList.tsx` (Components 본문) · `BlockList.tsx` (빈 상태). Phase 2 는 `BlockList` 의 본문을 lazy 로 바꾸는 것부터다.
 - 자리 (결정 3 (a)): Components 패널 머리 아래에 `PanelIconTabList` 탭 둘 — `Components` (지금 본문 그대로) · `Blocks`. 패널 id 는 그대로 (`components` — 저장 키).
 - Blocks 본문은 `React.lazy` 로 부른다. 첫 화면 번들에는 탭 줄과 loader 만 든다. 등록표 · recipe · 컴파일러 · 글자는 chunk 하나다.
-- 구성: 검색 (`ComponentSearch` 재사용 — 이름 · 검색어 · 구성 type) → 「My blocks」 Section (결정 5, 저장한 것이 있을 때) → 최근 · 즐겨찾기 → 분류 13 의 `Section` (panel-structure 규칙 — 분류는 탭이 아니라 Section).
+- 검색은 탭 줄 위의 칸 하나를 두 탭이 같이 쓴다 (사용자 2026-12-22 — `ComponentsPanelView` 가 검색어를 갖고, 팔레트 결과는 `usePaletteSearch`). Blocks 는 같은 검색어를 받아 자기 결과 수로 `marked` 점을 켠다.
+- 구성: 검색 결과 (이름 · 검색어 · 구성 type) → 「My blocks」 Section (결정 5, 저장한 것이 있을 때) → 최근 · 즐겨찾기 → 분류 13 의 `Section` (panel-structure 규칙 — 분류는 탭이 아니라 Section).
 - 카드 (결정 4 (a)): 아이콘 + 이름 + 구성 요약 한 줄 (recipe 트리의 type 을 위에서부터 중복 없이 — 「FilterBar · Table · Pagination」). 요약은 등록표에서 만든다 (하드코딩하지 않는다). ADR-311 뒤에는 그 카드 컴포넌트가 같은 자리에 그림을 넣는다.
 - 삽입: 클릭 = `catalogInsertPlacement(host, (candidate) => compileBlock(recipe, host, candidate))`. 옮겨지면 팔레트와 같은 알림 (`notifyInsertRelocated`) · 거부면 `notifyOperationRefused`. 데이터 preset 이 필요한 블록은 삽입 뒤 알림 한 줄 「표본 데이터 orders 를 만들었습니다」 (새로 만든 경우만).
 - layout 정의 편집 중 · 컴포넌트 정의 편집 중: 자리는 팔레트와 같다 (정의의 template 루트). 받지 않는 블록은 명령이 거부하고 알림이 뜬다 — 목록에서 미리 흐리게 하지 않는다 (판정을 두 벌로 두지 않는다).

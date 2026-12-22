@@ -3893,6 +3893,10 @@ const semanticLabels: Record<string, string> = {
   "editor.noComponentsFound": "컴포넌트를 찾을 수 없습니다",
   "editor.componentSearchHint": "버튼, 입력, 표 등으로 검색해 보세요",
   "editor.searchComponents": "컴포넌트 검색…",
+  "editor.blocks": "블록",
+  "editor.componentsPanelTabs": "컴포넌트 패널 탭",
+  "editor.noBlocksYet": "아직 블록이 없습니다",
+  "editor.blocksHint": "블록은 컴포넌트 조합을 한 번에 넣습니다.",
   "editor.fontFamily": "글꼴",
   "editor.slots": "슬롯",
   "editor.suggestedPalettes": "추천 팔레트",
@@ -5664,6 +5668,8 @@ const formattedMessages: Record<
   "editor.renamePage": (args) =>
     `${String(args?.value ?? "")} 페이지 이름 변경`,
   "editor.playPage": (args) => `${String(args?.value ?? "")} 실행`,
+  "editor.searchMatchCount": (args) =>
+    `검색 결과 ${String(args?.count ?? 0)}개`,
   "editor.codePage": (args) => `${String(args?.value ?? "")} 코드`,
   "editor.closePage": (args) => `${String(args?.value ?? "")} 닫기`,
   "editor.deletePage": (args) => `${String(args?.value ?? "")} 삭제`,
