@@ -5,18 +5,13 @@ import { localizedStrings } from "./translations";
  * `useI18n().t(key, params)` formats through RAC's `LocalizedStringFormatter`, which returns a
  * string message as is: a `{name}` placeholder is replaced only by a formatted-message function
  * (`formattedMessages`). A string message with a placeholder shows the braces — allowed only where
- * they are literal text or another formatter fills them (the Data panel's own `t`).
+ * they are literal text (a `{{variable}}` in a hint is: it is what the author types) or the value is
+ * filled later from document data. The Data panel's `t` is this same `t`, it fills nothing.
  */
-const LITERAL_OR_LOCAL = new Set([
+const LITERAL_OR_LATER = new Set([
   "propertiesPanel.fieldTemplatePlaceholder",
   "aiToolDef.batchArgs",
   "aiRunCommand.argsParam",
-  "datatable.apiParamsHint",
-  "datatable.fieldKeyExists",
-  "datatable.deleteMessage",
-  "datatable.headersHint",
-  "datatable.bodyVariableHint",
-  "datatable.fields.valueOrVariable",
   // (ADR-284 「결과 수 표시」 — the Text it makes holds `{count}` for the row to fill.)
   "dataView.countText",
   // (「적용 조건 수 표시」 — `{applied}` likewise.)
@@ -30,8 +25,8 @@ describe("i18n placeholder messages", () => {
         .filter(
           ([key, value]) =>
             typeof value === "string" &&
-            /\{[a-zA-Z]+\}/.test(value) &&
-            !LITERAL_OR_LOCAL.has(key),
+            /\{[a-zA-Z]+\}/.test(value.replace(/\{\{[^{}]*\}\}/g, "")) &&
+            !LITERAL_OR_LATER.has(key),
         )
         .map(([key]) => `${locale}:${key}`);
       expect(raw).toEqual([]);

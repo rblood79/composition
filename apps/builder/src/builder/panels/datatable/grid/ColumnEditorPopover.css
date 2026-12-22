@@ -34,6 +34,13 @@
   .datatable-field-form {
     display: flex;
     flex-direction: column;
+    /* Text that is no control (a check list, usage, a hint) is panel text, not the page's 16px. */
+    font-size: var(--text-xs);
+  }
+
+  .datatable-field-hint {
+    margin: 0;
+    color: var(--fg-muted);
   }
 
   .datatable-field-note {

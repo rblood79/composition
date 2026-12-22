@@ -2700,6 +2700,7 @@ const catalog: TranslationKeys = {
     "relation.off": "검사 안 함",
     "relation.check": "관계 점검",
     "relation.all": "전체",
+    "relation.rowAt": "{row}번째 행",
     "relation.status.valid": "정상",
     "relation.status.unknown": "미확인",
     "relation.status.violation": "위반",
@@ -3339,9 +3340,9 @@ const catalog: TranslationKeys = {
     importSucceeded:
       'DataTable "{name}"이(가) 생성되었습니다.\n{columns}개 컬럼, {rows}개 행',
     importFailed: "Import 실패: {message}",
-    fieldKeyExists: '필드 키 "{key}" 는 비었거나 이미 있습니다',
     deleteTitle: "삭제",
-    deleteMessage: '"{name}" 을(를) 삭제할까요? 되돌릴 수 없습니다.',
+    deleteMessage:
+      '"{name}" 을(를) 삭제할까요? 실행 취소로 되돌릴 수 있습니다.',
     apiRequest: "요청",
     apiUrl: "URL",
     apiMethod: "메서드",
@@ -5246,6 +5247,9 @@ const formattedMessages: Record<
     `저장 실패: ${String(args?.message ?? "")}`,
   "datatable.importSucceeded": (args) =>
     `DataTable "${String(args?.name ?? "")}"이(가) 생성되었습니다.\n${String(args?.columns ?? 0)}개 컬럼, ${String(args?.rows ?? 0)}개 행`,
+  "datatable.deleteMessage": (args) =>
+    `"${String(args?.name ?? "")}" 을(를) 삭제할까요? 실행 취소로 되돌릴 수 있습니다.`,
+  "datatable.relation.rowAt": (args) => `${String(args?.row ?? "")}번째 행`,
   "datatable.importFailed": (args) =>
     `Import 실패: ${String(args?.message ?? "")}`,
   "datatable.detectFound": (args) =>

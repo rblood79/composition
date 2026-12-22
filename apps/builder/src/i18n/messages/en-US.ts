@@ -2709,6 +2709,7 @@ const catalog: TranslationKeys = {
     "relation.off": "Do not check",
     "relation.check": "Relationship checks",
     "relation.all": "All rows",
+    "relation.rowAt": "Row {row}",
     "relation.status.valid": "Valid",
     "relation.status.unknown": "Unverified",
     "relation.status.violation": "Violation",
@@ -3361,9 +3362,8 @@ const catalog: TranslationKeys = {
     importSucceeded:
       'DataTable "{name}" created.\n{columns} columns, {rows} rows',
     importFailed: "Import failed: {message}",
-    fieldKeyExists: 'Field key "{key}" is empty or already exists',
     deleteTitle: "Delete",
-    deleteMessage: 'Delete "{name}"? This cannot be undone.',
+    deleteMessage: 'Delete "{name}"? You can undo this.',
     apiRequest: "Request",
     apiUrl: "URL",
     apiMethod: "Method",
@@ -5282,6 +5282,9 @@ const formattedMessages: Record<
     `Save failed: ${String(args?.message ?? "")}`,
   "datatable.importSucceeded": (args) =>
     `DataTable "${String(args?.name ?? "")}" created.\n${String(args?.columns ?? 0)} columns, ${String(args?.rows ?? 0)} rows`,
+  "datatable.deleteMessage": (args) =>
+    `Delete "${String(args?.name ?? "")}"? You can undo this.`,
+  "datatable.relation.rowAt": (args) => `Row ${String(args?.row ?? "")}`,
   "datatable.importFailed": (args) =>
     `Import failed: ${String(args?.message ?? "")}`,
   "datatable.detectFound": (args) =>

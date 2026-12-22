@@ -129,11 +129,11 @@ describe("DataTableList (ADR-212 Phase 1)", () => {
     fireEvent.keyUp(rows[0], { key: "Enter" });
     expect(onEditingChange).toHaveBeenCalledWith("c1");
     // G6 — 편집 버튼 없음, 행 선택 (클릭) 이 곧 열기
-    expect(
-      container.querySelector('button[aria-label^="Edit"]'),
-    ).toBeNull();
+    expect(container.querySelector('button[aria-label^="Edit"]')).toBeNull();
     // G6 — 「New table」 은 목록 아래 버튼이 아니라 섹션 헤더 액션 (Navigator Pages 패턴)
-    expect(container.querySelector('.control-button[data-variant="add"]')).toBeNull();
+    expect(
+      container.querySelector('.control-button[data-variant="add"]'),
+    ).toBeNull();
     expect(
       container.querySelector('.section-header button[aria-label="New table"]'),
     ).not.toBeNull();
@@ -164,6 +164,10 @@ describe("DataTableList (ADR-212 Phase 1)", () => {
     fireEvent.pointerUp(del, { pointerType: "mouse", button: 0 });
     fireEvent.click(del);
     const confirm = await vi.waitFor(() => getByRole("alertdialog"));
+    // 이름이 채워진 문구 — 문자열 메시지면 「{name}」 이 그대로 보인다
+    expect(confirm.textContent).toContain('Delete "Users"?');
+    // 표 · API · 변수 삭제는 모두 적용기를 지나 실행 취소된다 — 되돌릴 수 없다고 말하지 않는다
+    expect(confirm.textContent).toContain("You can undo this.");
     const buttons = confirm.querySelectorAll("button");
     const ok = buttons[buttons.length - 1];
     fireEvent.pointerDown(ok, { pointerType: "mouse", button: 0 });
@@ -201,7 +205,9 @@ describe("DataTableList (ADR-212 Phase 1)", () => {
     // G6 수정 12 — panel Section + inspector rows (no local form classes)
     expect(dialog.querySelector(".section .section-content")).not.toBeNull();
     expect(dialog.querySelectorAll(".fieldset-row").length).toBe(4);
-    expect(dialog.querySelector(".settings-editor, .settings-input")).toBeNull();
+    expect(
+      dialog.querySelector(".settings-editor, .settings-input"),
+    ).toBeNull();
     const name = [...dialog.querySelectorAll("fieldset")].find(
       (f) => f.querySelector("legend")?.textContent === "Table name",
     );

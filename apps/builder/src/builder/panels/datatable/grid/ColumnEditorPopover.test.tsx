@@ -595,4 +595,89 @@ describe("ColumnEditor — a reference's target (ADR-337 · 338)", () => {
     expect(shown).toContain("Pages");
     expect(options).toEqual(["Teams", "Pages"]);
   });
+
+  it.each([
+    ["its key when it has no label", undefined, "ref"],
+    ["its label", "Team", "Team"],
+  ])(
+    "the relationship checks name the field by %s, not its id",
+    (_case, label, shown) => {
+      const field = {
+        id: "f-ref",
+        key: "ref",
+        ...(label ? { label } : {}),
+        type: "reference",
+        reference: {
+          collectionId: "teams",
+          keyField: "t-id",
+          constraints: { required: true },
+        },
+      } as DataField;
+      const schema = collection.schema;
+      collection.schema = [...schema, field as (typeof schema)[number]];
+      try {
+        render(
+          wrap(
+            <ColumnEditor
+              table={collection as unknown as DataTable}
+              field={field}
+              onClose={() => {}}
+            />,
+          ),
+        );
+      } finally {
+        collection.schema = schema;
+      }
+      const lines = within(
+        screen.getByRole("list", { name: "Relationship checks" }),
+      )
+        .getAllByRole("listitem")
+        .map((item) => item.textContent ?? "");
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) {
+        expect(line.startsWith(`${shown} · `)).toBe(true);
+        expect(line).not.toContain("f-ref");
+      }
+    },
+  );
+
+  it("a relationship check on a row with an empty key says which row it is, not all rows", () => {
+    const field = {
+      id: "f-ref",
+      key: "ref",
+      type: "reference",
+      reference: {
+        collectionId: "teams",
+        keyField: "t-id",
+        constraints: { required: true },
+      },
+    } as DataField;
+    const { schema, mockData } = collection;
+    collection.schema = [...schema, field as (typeof schema)[number]];
+    collection.mockData = [mockData[0]!, { ...mockData[1]!, id: "" }];
+    try {
+      render(
+        wrap(
+          <ColumnEditor
+            table={collection as unknown as DataTable}
+            field={field}
+            onClose={() => {}}
+          />,
+        ),
+      );
+    } finally {
+      collection.schema = schema;
+      collection.mockData = mockData;
+    }
+    const lines = within(
+      screen.getByRole("list", { name: "Relationship checks" }),
+    )
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(lines).toEqual([
+      "ref · 1 · Violation · Missing required reference",
+      "ref · Row 2 · Violation · Missing required reference",
+      "ref · All rows · Unverified · Query coverage",
+    ]);
+  });
 });

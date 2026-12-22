@@ -1402,7 +1402,7 @@ function ReferenceTarget({
   fieldId?: string;
   reference: DataField["reference"];
   collectionId: string;
-  dt: (key: string) => string;
+  dt: Dt;
   onChange: (reference: NonNullable<DataField["reference"]>) => unknown;
 }) {
   const collections = useDataStore((state) => state.collections);
@@ -1415,6 +1415,7 @@ function ReferenceTarget({
           resolveScheduleTimeZone(undefined),
         ).filter((item) => item.field === fieldId)
       : [];
+  const ownField = owner?.schema.find((f) => (f.id ?? f.key) === fieldId);
   const targetId = reference?.collectionId;
   const targets = [...collections.values()].filter(
     (table) =>
@@ -1586,8 +1587,13 @@ function ReferenceTarget({
           <ul aria-label={dt("relation.check")}>
             {diagnostics.map((item, index) => (
               <li key={index}>
-                {item.field} · {item.row || dt("relation.all")} ·{" "}
-                {dt(`relation.status.${item.status}`)} ·{" "}
+                {ownField?.label ?? ownField?.key} ·{" "}
+                {item.row ||
+                  // (no key value to show: one row by its place, or the whole check)
+                  (item.index !== undefined
+                    ? dt("relation.rowAt", { row: item.index + 1 })
+                    : dt("relation.all"))}{" "}
+                · {dt(`relation.status.${item.status}`)} ·{" "}
                 {dt(`relation.code.${item.code}`)}
               </li>
             ))}
