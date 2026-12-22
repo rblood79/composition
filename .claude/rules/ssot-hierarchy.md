@@ -80,7 +80,7 @@ D3 SSOT(catalog)가 어디까지 관여하는지의 판정:
 | `aria-invalid`, `aria-label` 등 ARIA           | D1           | ❌                               |
 | 키보드 네비게이션 동작                         | D1           | ❌                               |
 | `isQuiet: boolean` props 선언                  | D2           | ✅ (타입만)                      |
-| `variant: string` props 선언 (RSP에 없는 경우) | D2 위반      | ❌ (ADR-062로 제거)              |
+| S2 에 없는 prop 선언 (v3 · RAC · 자체 확장)    | D2           | ✅ (`d2Provenance.ts` 에 출처)   |
 | 색상 (background/border/text)                  | D3           | ✅ (catalog SSOT)                |
 | 크기 (height/padding/gap)                      | D3           | ✅ (catalog SSOT)                |
 | 폰트 (size/weight/family)                      | D3           | ✅ (catalog SSOT + theme/tokens) |
@@ -99,13 +99,13 @@ D3 SSOT(catalog)가 어디까지 관여하는지의 판정:
 ## 6. 금지 패턴 요약
 
 - ❌ catalog이 DOM 구조 지정 (D1 침범)
-- ❌ catalog에 RSP 미규정 prop 도입 (D2 위반) — ADR-062
+- ❌ 출처 기록 없는 prop 도입 (D2 위반) — S2 에 없는 prop 은 `d2Provenance.ts` 에 출처를 적었을 때만 허용한다 (§1 D2 · ADR-062)
 - ❌ 수동 CSS가 SSOT(catalog)에서 파생 아님 (D3 위반) — ADR-059
 - ❌ `@sync` 주석으로 CSS↔CSS 참조 (D3 symmetric 위반)
 - ❌ "CSS가 기준, Skia 따라가" 언어 사용 (대칭 위반)
 - ❌ Skia 전용 시각 효과를 도입 (대칭 결과 불가능)
 - ❌ 컴포넌트당 spec 파일 신규 생성 — 어떤 컴포넌트에도 (ADR-142 로 폐기, 마지막 3개와 `packages/specs` 는 ADR-248 에서 삭제. 예외 없음)
-- ❌ RAC 컴포넌트 DOM 재작성 또는 ARIA 수동 작성 (D1 침범) — 사용자 컴포넌트. 빌더 chrome 의 수동 ARIA · Table 칸 범위 선택 · TokenField 필수 · 오류 · Resizable 손잡이 · Cascader 폼 값 input · 일정 · 공정 끌기 (ADR-323) · StepList 키 이동 (ADR-335) 는 §1 D1 예외
+- ❌ RAC 컴포넌트 DOM 재작성 또는 ARIA 수동 작성 (D1 침범) — 허용된 예외는 §1 D1 이 가리키는 목록뿐
 
 ## 7. 허용 패턴
 

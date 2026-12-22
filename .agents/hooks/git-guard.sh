@@ -24,30 +24,16 @@ if printf '%s' "$COMMAND" | grep -qE '\bgit[[:space:]]+commit\b' && printf '%s' 
   exit 0
 fi
 
-# 2. branch 분기 / PR 생성 가드
-TRIGGERED=""
-if printf '%s' "$COMMAND" | grep -qE '\bgit[[:space:]]+(checkout[[:space:]]+-b|switch[[:space:]]+-c)[[:space:]]+'; then
-  if ! printf '%s' "$COMMAND" | grep -qE '\b(checkout[[:space:]]+-b|switch[[:space:]]+-c)[[:space:]]+(main|master)\b'; then
-    TRIGGERED="git checkout -b / switch -c (신규 branch 분기)"
-  fi
-fi
-
-if printf '%s' "$COMMAND" | grep -qE '\bgit[[:space:]]+push[[:space:]]+(-u[[:space:]]+)?origin[[:space:]]+'; then
-  if ! printf '%s' "$COMMAND" | grep -qE '\bpush[[:space:]]+(-u[[:space:]]+)?origin[[:space:]]+(main|master)\b' \
-    && ! printf '%s' "$COMMAND" | grep -qE '\bgit[[:space:]]+push[[:space:]]*$'; then
-    TRIGGERED="${TRIGGERED:+$TRIGGERED + }git push origin <branch> (main 외)"
-  fi
-fi
-
-if printf '%s' "$COMMAND" | grep -qE '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
-  TRIGGERED="${TRIGGERED:+$TRIGGERED + }gh pr create"
-fi
-
-if [ -n "$TRIGGERED" ]; then
-  if ! printf '%s' "$LAST_INPUT" | grep -qiE 'PR[[:space:]]*(생성|만들|머지|올려|올려줘|create|make|merge)|(생성|만들|create|make|new)[[:space:]]*(PR|branch|브랜치)|(branch|브랜치)[[:space:]]*(분기|분리|생성|fork|create|new|push|정리|삭제|prune|cleanup|delete)|(정리|삭제|prune|cleanup|delete|stale)[[:space:]]*(branch|브랜치)|feature[[:space:]]*branch|워크트리[[:space:]]*push|gh[[:space:]]*pr'; then
-    agy_emit_decision "ask" "branch/PR 명령 감지($TRIGGERED). 기본 흐름은 main 직접 커밋·push입니다(AGENTS.md §Git). 계속할까요?"
-    exit 0
-  fi
+# 2. branch 분기 / PR 생성 가드 — 판정 · 통과 표현은 scripts/git-policy.sh (Claude hook 과 같은 정본)
+# shellcheck source=/dev/null
+. "$SCRIPT_DIR/../../scripts/git-policy.sh"
+KINDS=$(git_policy_triggers "$COMMAND") && POLICY_RC=0 || POLICY_RC=$?
+if [ "$POLICY_RC" -eq 0 ] && ! git_policy_requested "$LAST_INPUT" "$KINDS"; then
+  agy_emit_decision "ask" "branch/PR 명령 감지($(git_policy_describe "$KINDS")). 기본 흐름은 main 직접 커밋·push입니다(AGENTS.md §Git). 계속할까요?"
+  exit 0
+elif [ "$POLICY_RC" -gt 1 ]; then
+  agy_emit_decision "ask" "branch/PR 여부를 판정하지 못했습니다(scripts/git-policy.sh). 계속할까요?"
+  exit 0
 fi
 
 # 3. 전체 스테이징 가드

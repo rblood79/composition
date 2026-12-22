@@ -1,68 +1,64 @@
 #!/bin/bash
-# Compact Context Snapshot — 컨텍스트 압축 직후 핵심 정보 재주입
-# 변경된 파일 패턴에 맞는 규칙만 동적 주입 (Context Engineering: Just-in-time)
+# Compact Context Snapshot — 컨텍스트 압축 직후, 고치던 파일과 다시 읽을 규칙의 경로를 알린다.
 #
 # 등록: settings.json SessionStart (matcher "compact"). 2026-10-15 전까지 PreCompact 에
 # 걸려 있었는데, PreCompact 의 plain stdout 은 debug 로그에만 가고 모델 컨텍스트에 닿지 않는다
 # (hooks 문서 — stdout 이 컨텍스트로 들어가는 이벤트는 UserPromptSubmit · UserPromptExpansion ·
 # SessionStart · PostModelSwitch 뿐). 압축 뒤 SessionStart(compact) 의 stdout 이 정확히 그 자리다.
+#
+# 규칙 본문은 싣지 않는다 (2026-12-22). 앞부분을 잘라 싣던 때는 네 영역이 같이 바뀌면 출력이
+# hook 상한 10,000자를 넘어 본문 대신 미리보기만 들어갔고, 손으로 적은 요약은 규칙과 따로 낡았다.
+# 관련 규칙은 각 규칙 frontmatter 의 `paths` 로 찾는다 — 여기에 패턴을 따로 적지 않는다.
+# macOS bash 3.2 · BSD awk 호환.
 
-PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-RULES_DIR="$PROJECT_DIR/rules"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT" || exit 0
+MAX_FILES=20
 
 echo "=== Compact Context Snapshot ==="
-echo ""
-echo "## Project: composition NoCode Builder"
-echo "## Pipeline: 명령→workspace.execute→commit→consumer→save queue→History→listeners→Autosave→Preview delta (ADR-248)"
-echo "## Engines: 자체 Rust WASM 레이아웃 (Flex/Grid/Block, ADR-916), CanvasKit/Skia (단일 렌더러 ADR-900)"
-echo ""
+echo "Pipeline: 명령→workspace.execute→commit→consumer→save queue→History→listeners→Autosave→Preview delta (ADR-248)"
 
-# 변경된 파일 목록 수집
-CHANGED=$(git -C "$PROJECT_DIR/.." diff --name-only HEAD 2>/dev/null || true)
+CHANGED=$({ git -c core.quotePath=false diff --name-only HEAD; git -c core.quotePath=false ls-files --others --exclude-standard; } 2>/dev/null | sort -u)
 
 if [ -n "$CHANGED" ]; then
-  echo "## Changed files: $(echo "$CHANGED" | wc -l | tr -d ' ') files"
+  COUNT=$(printf '%s\n' "$CHANGED" | wc -l | tr -d ' ')
   echo ""
+  echo "## 커밋하지 않은 파일 ${COUNT}개 (다른 세션 것이 섞일 수 있다)"
+  printf '%s\n' "$CHANGED" | head -n "$MAX_FILES" | cut -c1-300 | sed 's/^/- /'
+  if [ "$COUNT" -gt "$MAX_FILES" ]; then echo "- … 외 $((COUNT - MAX_FILES))개"; fi
 
-  # Canvas/Skia/Spec 변경 → canvas-rendering 규칙 주입
-  if echo "$CHANGED" | grep -qiE "canvas|skia|sprite|Spec\.(ts|tsx)|nodeRenderer|specShape"; then
-    echo "## Canvas/Spec Rules (auto-injected from canvas-rendering.md)"
-    head -40 "$RULES_DIR/canvas-rendering.md" 2>/dev/null || true
+  RULES=$(printf '%s\n' "$CHANGED" | LC_ALL=C awk '
+    # glob → 정규식: `**/` 는 0개 이상의 폴더, `*` 는 한 폴더 안
+    function to_regex(g,  r, i, ch) {
+      r = "^"
+      for (i = 1; i <= length(g); i++) {
+        ch = substr(g, i, 1)
+        if (substr(g, i, 3) == "**/") { r = r "(.*/)?"; i += 2 }
+        else if (substr(g, i, 2) == "**") { r = r ".*"; i++ }
+        else if (ch == "*") r = r "[^/]*"
+        else if (index(".+?(){}|^$", ch)) r = r "[" (ch == "^" ? "\\^" : ch) "]"
+        else r = r ch
+      }
+      return r "$"
+    }
+    NR == FNR { file[++n_file] = $0; next }
+    FNR == 1 { front = ($0 == "---"); in_paths = 0; next }
+    front && $0 == "---" { front = 0 }
+    !front || FILENAME == last { next }
+    /^paths:/ { in_paths = 1; next }
+    /^[^ ]/ { in_paths = 0 }
+    in_paths && /^ *- / {
+      glob = $0; sub(/^ *- */, "", glob); gsub(/["\047]/, "", glob); re = to_regex(glob)
+      for (i = 1; i <= n_file; i++) if (file[i] ~ re) { print FILENAME; last = FILENAME; break }
+    }
+  ' - .claude/rules/*.md 2>/dev/null)
+  if [ -n "$RULES" ]; then
     echo ""
+    echo "## 이 파일들에 걸리는 규칙 — 해당 파일을 이어서 고치기 전에 읽는다"
+    printf '%s\n' "$RULES" | sed 's/^/- /'
   fi
-
-  # Layout/Taffy 변경 → layout-engine 규칙 주입
-  if echo "$CHANGED" | grep -qiE "layout|fullTree|taffy|enrichWith"; then
-    echo "## Layout Rules (auto-injected from layout-engine.md)"
-    head -34 "$RULES_DIR/layout-engine.md" 2>/dev/null || true
-    echo ""
-  fi
-
-  # Store/State 변경 → state-management 규칙 주입
-  if echo "$CHANGED" | grep -qiE "stores/|catalogRuntime|catalog/transactions|catalog/commands"; then
-    echo "## State Rules (auto-injected from state-management.md)"
-    head -25 "$RULES_DIR/state-management.md" 2>/dev/null || true
-    echo ""
-  fi
-
-  # CSS/Theme 변경 → css-tokens 규칙 주입
-  if echo "$CHANGED" | grep -qiE "\.css$|theme|token|preview-system|builder-system"; then
-    echo "## CSS Token Rules (auto-injected from css-tokens.md)"
-    head -30 "$RULES_DIR/css-tokens.md" 2>/dev/null || true
-    echo ""
-  fi
-else
-  # 변경 파일 없으면 핵심 규칙만 간략 주입
-  echo "## CRITICAL Rules (compact)"
-  echo "- No any type → explicit types"
-  echo "- ADR-248: CatalogGraph = 문서 SSOT, 변경은 catalog 명령 → workspace.execute 만"
-  echo "- History 의도 필수 (record / skip 사유) — 데이터 store 변경도 recordExternal 로 같은 스택"
-  echo "- 레이아웃 재계산 = transaction impact.layout (PAINT_ONLY_VISUAL_KEYS 제외 방식) + styleOf diff"
-  echo "- resolveToken() for TokenRef numeric ops"
-  echo ""
 fi
 
-echo "## Key Files"
-echo "- SKILL.md: .claude/skills/composition-patterns/SKILL.md"
-echo "- Rules: .claude/rules/ (canvas-rendering, layout-engine, state-management, css-tokens)"
+echo ""
+echo "코드 패턴: .claude/skills/composition-patterns/SKILL.md"
 echo "=== End Snapshot ==="

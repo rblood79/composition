@@ -8,7 +8,7 @@ paths:
 
 > **SSOT 체인 연계**: 새 ADR의 Context 섹션에 **3-domain 분할(D1 DOM/접근성 / D2 Props/API / D3 시각 스타일) 중 어느 것에 해당하는지** 명시 필수. 경계 교차 시 정당화 필요. 정본 원칙: [ssot-hierarchy.md](ssot-hierarchy.md). 공식 결정: [ADR-063](../../docs/adr/completed/063-ssot-chain-charter.md).
 
-> **판독 루프 종결**: Codex/claude 판독 라운드는 phase 당 1 + 수리 검증 1 이 상한이며, production 재현 없는 커버리지 지적은 LOW deferred 다. 정본: [review-loop-closure.md](review-loop-closure.md).
+> **판독 루프 종결**: 판독 횟수의 상한과 시점 (ADR 은 phase 마다가 아니라 실행한 phase 묶음 끝) 은 [review-loop-closure.md](review-loop-closure.md) §1 이 정본이며, production 재현 없는 커버리지 지적은 LOW deferred 다.
 
 ## 왜 이 프로세스인가
 
@@ -52,7 +52,7 @@ ADR의 목적은 **미래의 개발자가 "왜 이렇게 결정했는가"를 이
 1. **base / 응용 분류**: 두 ADR 중 하나가 추상 (component / format / SSOT) 이고 다른 하나가 응용 (frame / page / preset 같은 구체 적용) 인가? 그렇다면 base 가 응용의 prerequisite. 본 분류를 본문 §Context 또는 §Decision 에 1줄 명시.
 2. **schema 직교성**: 두 ADR 의 schema 가 직교인가, 한쪽이 다른 쪽의 specialization 인가? specialization 쪽이 base 의 후속.
 3. **선행 ADR 전제 reverse 검증**: 선행 ADR 의 의존 방향을 그대로 옮기는 것이 fork 후에도 valid 한가? grep + 사용자 1회 confirm. 선행 ADR 의 전제 자동 승계 금지.
-4. **판독 라운드에 전제 검증을 미루지 말 것**: 판독은 phase 당 1회 + 수리 검증 1회뿐이다 ([review-loop-closure.md](review-loop-closure.md)). fork 시점에 위 1-3 질문을 통과한 뒤 판독에 들어간다.
+4. **판독 라운드에 전제 검증을 미루지 말 것**: 판독은 실행한 phase 묶음 끝에 1회 + 수리 검증 1회뿐이다 ([review-loop-closure.md](review-loop-closure.md) §1). fork 시점에 위 1-3 질문을 통과한 뒤 판독에 들어간다.
 
 ### 새 ADR 분리와 승인 범위 안의 작업 분할
 

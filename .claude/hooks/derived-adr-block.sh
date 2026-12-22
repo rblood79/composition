@@ -65,47 +65,11 @@ if [ -z "$TRANSCRIPT" ] || [ ! -f "$TRANSCRIPT" ]; then
   exit 0
 fi
 
-# 직전 사용자 메시지 (userType=external + content=string) 최근 8개
-#
-# 2026-06-01 버그 수정 (사용자 ADR-910 생성 차단 사례):
-#   jq 필터가 system 주입 메시지(<task-notification> / slash command / local-command
-#   stdout / 자율 loop tick / bash-input 등)도 userType=external + content=string 으로
-#   통과시켜, 이것들이 tail 윈도우를 잠식 → 진짜 사용자 입력이 밀려남 → 사용자 명시 발의
-#   ("adr-910 생성해")가 윈도우 밖으로 사라져 deny. 동시 세션/자율 loop 환경에서 악화.
-#   → system 주입 패턴을 사용자 입력에서 제외한 뒤 tail -8 (마진 확대) 로 진짜 입력만 검사.
-# 2026-11-25 버그 수정 (두 방향):
-#   - 사용자가 입력한 slash command (`/create-adr …`) 는 transcript 에
-#     `<command-message>create-adr</command-message>\n<command-name>/create-adr</command-name>
-#     \n<command-args>…</command-args>` 로 남는다. 위 `<command-` 제외가 이것까지 버려 사용자
-#     요청인데도 확인을 물었다 → 명령 이름과 인자만 꺼내 검사 대상에 넣는다.
-#   - 압축 요약 (`isCompactSummary`, 「This session is being continued …」) 은 external 사용자
-#     메시지로 남고 지난 대화의 `create-adr` · 「새 ADR」 같은 말을 그대로 담는다 → 모델이 스스로
-#     만드는 ADR 도 묻지 않고 통과했다. 요약은 사용자 입력이 아니므로 뺀다.
-RECENT_USER_MSG=$(jq -r '
-  select(.type == "user"
-    and (.userType // "") == "external"
-    and (.isCompactSummary // false) != true
-    and ((.message.content // "") | type) == "string")
-  | .message.content
-  | if test("^<command-(message|name)>") then
-      ([capture("<command-name>(?<n>[^<]*)</command-name>").n] + [capture("<command-args>(?<a>[^<]*)</command-args>").a] | join(" "))
-    else . end
-  | select(
-      (startswith("<task-notification") | not)
-      and (startswith("<command-") | not)
-      and (startswith("<local-command") | not)
-      and (startswith("<bash-input>") | not)
-      and (startswith("<bash-stdout>") | not)
-      and (startswith("<bash-stderr>") | not)
-      and (startswith("Caveat:") | not)
-      and (startswith("This session is being continued") | not)
-      and (contains("autonomous-loop") | not)
-      and (startswith("# Autonomous loop") | not)
-      and (startswith("You scheduled this tick") | not)
-      and (startswith("Use PushNotification") | not)
-      and ((. | gsub("^[[:space:]]+";"")) != "")
-    )
-' "$TRANSCRIPT" 2>/dev/null | tail -8)
+# 최근 사용자 메시지 8개 — 추출 · 제외 규칙은 scripts/git-policy.sh recent_user_messages 가 정본이다
+# (system 주입 메시지 · 압축 요약 제외, slash command 는 이름과 인자만, 메시지 단위로 셈).
+# shellcheck source=/dev/null
+. "$(cd "$(dirname "$0")/../.." && pwd)/scripts/git-policy.sh"
+RECENT_USER_MSG=$(recent_user_messages "$TRANSCRIPT" 8)
 
 # 발의 의도 키워드 매칭 (case-insensitive)
 # 2026-05-11 정밀화 (ADR-123~126 retro E1 — 원 plan 파일은 소멸):

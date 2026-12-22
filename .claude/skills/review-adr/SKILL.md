@@ -30,9 +30,10 @@ LOW deferred 로 분류하고 라운드 재개 사유로 삼지 않습니다. ph
 
 ## phase 구현 판독
 
-ADR 의 phase 가 구현된 뒤의 판독도 이 skill 입니다 — 범위는 그 phase 의 커밋 범위이고,
-대조 대상은 ADR Decision · Gate · breakdown 의 완료 기준입니다. phase 당 판독 1회 + 수리 검증
-1회가 상한이며, 수리 검증에서 HIGH 0 이면 실행자가 닫습니다. 반례는 실행 (transaction ·
+ADR 의 phase 가 구현된 뒤의 판독도 이 skill 입니다 — phase 마다가 아니라 실행한 phase 묶음
+끝에 한 번 하고, 범위는 그 묶음의 커밋 범위이며, 대조 대상은 ADR Decision · Gate · breakdown 의
+완료 기준입니다. 횟수 상한과 종결은 [판독 루프 종결](../../rules/review-loop-closure.md) §1 을
+따릅니다 (판독 1회 + 수리 검증 1회, HIGH 0 이면 실행자가 닫음). 반례는 실행 (transaction ·
 SSR · 원복 RED) 으로 보이고, 실행하지 못한 근거는 UNVERIFIED 로 적습니다.
 phase 판독은 코드 리뷰이므로 변경 경로에 해당하는
 [계약 체크리스트](../review/references/contracts.md) 항목도 대조합니다.

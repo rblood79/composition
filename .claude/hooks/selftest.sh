@@ -120,6 +120,9 @@ T_SUM="$TMP/t-adr-summary.jsonl"; : > "$T_SUM"
 jq -nc '{type:"user",userType:"external",isCompactSummary:true,message:{content:"This session is being continued from a previous conversation. … create-adr · 새 ADR 생성 …"}}' >> "$T_SUM"
 case_start "신규 ADR + 압축 요약에만 키워드 (2026-11-25 회귀) → ask"
 run_hook derived-adr-block.sh "$(tool_json Write "{\"file_path\":\"$NEW_ADR\"}" "$T_SUM")"; assert_decision ask
+case_start "신규 ADR + 요청 뒤에 목록 10줄이 붙은 한 메시지 → 통과 (줄이 아니라 메시지 단위)"
+T_ADR_LONG="$TMP/t-adr-long.jsonl"; transcript "$T_ADR_LONG" "$(printf '새 ADR 작성해줘. 다룰 것:\n'; for i in 1 2 3 4 5 6 7 8 9 10; do printf -- '- 항목 %s\n' "$i"; done)"
+run_hook derived-adr-block.sh "$(tool_json Write "{\"file_path\":\"$NEW_ADR\"}" "$T_ADR_LONG")"; assert_allow
 case_start "기존 ADR 수정 → 통과"
 printf '# ADR\n' > "$NEW_ADR"
 run_hook derived-adr-block.sh "$(tool_json Edit "{\"file_path\":\"$NEW_ADR\"}" "$T_NO")"; assert_allow
@@ -150,6 +153,43 @@ case_start "git push origin main:feature/x (출발이 main 이어도 목적지�
 run_hook protect-branch-pr.sh "$(tool_json Bash '{"command":"git push origin main:feature/x"}' "$T_NO")"; assert_decision deny
 case_start "git push origin HEAD:feature/x → deny"
 run_hook protect-branch-pr.sh "$(tool_json Bash '{"command":"git push origin HEAD:feature/x"}' "$T_NO")"; assert_decision deny
+
+# 2026-12-22 — 명령 문자열 전체를 정규식으로 보던 때 요청 없이 통과한 명령들 (판정: scripts/git-policy.sh)
+branch_pr_json() { tool_json Bash "$(jq -nc --arg c "$1" '{command:$c}')" "$2"; }
+while IFS= read -r cmd; do
+  [ -z "$cmd" ] && continue
+  case_start "$cmd → deny"
+  run_hook protect-branch-pr.sh "$(branch_pr_json "$cmd" "$T_NO")"; assert_decision deny
+done <<'LIST'
+git push origin main && gh pr create --fill
+git checkout -b feat/x && git push origin main
+git push --set-upstream origin feat/x
+git push --force origin feat/x
+git checkout -B feat/x
+git switch --create feat/x
+git branch feat/x && git switch feat/x
+git -C . push origin feat/x
+gh api -X POST repos/a/b/pulls
+LIST
+while IFS= read -r cmd; do
+  [ -z "$cmd" ] && continue
+  case_start "$cmd → 통과"
+  run_hook protect-branch-pr.sh "$(branch_pr_json "$cmd" "$T_NO")"; assert_allow
+done <<'LIST'
+git -C . push origin main
+git branch --list
+git log --oneline | head -3 && git push origin main
+git commit -m "docs: gh pr create 안내 정리"
+gh pr view 12
+LIST
+case_start "'PR 만들어줘' + 목록 10줄이 한 메시지 → 통과 (줄이 아니라 메시지 단위)"
+T_LONG="$TMP/t-pr-long.jsonl"; transcript "$T_LONG" "$(printf 'PR 만들어줘. 넣을 내용:\n'; for i in 1 2 3 4 5 6 7 8 9 10; do printf -- '- 항목 %s\n' "$i"; done)"
+run_hook protect-branch-pr.sh "$(branch_pr_json 'gh pr create --fill' "$T_LONG")"; assert_allow
+T_REMOTE="$TMP/t-remote.jsonl"; transcript "$T_REMOTE" "원격에 push 해"
+case_start "'원격에 push 해' → 다른 이름 push 통과"
+run_hook protect-branch-pr.sh "$(branch_pr_json 'git push -u origin feature/x' "$T_REMOTE")"; assert_allow
+case_start "'원격에 push 해' 로 PR 생성까지 열리지 않음 → deny"
+run_hook protect-branch-pr.sh "$(branch_pr_json 'git push -u origin feature/x && gh pr create --fill' "$T_REMOTE")"; assert_decision deny
 
 # ---------- protect-commit-vocabulary.sh (PreToolUse Bash) ----------
 printf '\n== protect-commit-vocabulary.sh ==\n'
@@ -228,6 +268,29 @@ run_hook session-start.sh '{"hook_event_name":"SessionStart","source":"startup",
 rm -rf "$TMP/proj/.agent"
 case_start "precompact-snapshot (SessionStart compact) → 스냅샷 헤더 출력"
 run_hook precompact-snapshot.sh '{"hook_event_name":"SessionStart","source":"compact"}'; assert_contains '=== Compact Context Snapshot ==='
+# 규칙 경로는 규칙 frontmatter 의 paths 로 찾는다 — 실제 규칙을 복사한 임시 repo 에서 네 영역 파일을 같이 고친다
+SNAP="$TMP/snap"; mkdir -p "$SNAP/.claude/hooks"
+cp "$HOOKS/precompact-snapshot.sh" "$SNAP/.claude/hooks/"; cp -R "$ROOT_DIR/.claude/rules" "$SNAP/.claude/rules"
+(
+  cd "$SNAP" && git init -q && git add -A \
+    && git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm init
+  for f in apps/builder/src/builder/workspace/canvas/skia/renderFrame.ts apps/builder/src/builder/workspace/canvas/layout/x.ts \
+           packages/engine/src/lib.rs apps/builder/src/builder/stores/data.ts apps/builder/src/builder/a.css; do
+    mkdir -p "$(dirname "$f")" && printf 'x\n' > "$f"
+  done
+  i=0; while [ "$i" -lt 40 ]; do i=$((i + 1)); printf 'x\n' > "packages/engine/f$i.txt"; done
+) >/dev/null 2>&1
+OUT=$(bash "$SNAP/.claude/hooks/precompact-snapshot.sh" </dev/null 2>/dev/null); RC=$?
+for rule in canvas-rendering layout-engine css-tokens data-interaction; do
+  case_start "precompact-snapshot → 바뀐 파일에 걸리는 규칙 경로 ($rule.md)"
+  assert_contains "- .claude/rules/$rule.md"
+done
+case_start "precompact-snapshot → 무관한 규칙은 적지 않음"
+assert_not_contains 'changelog.md'
+case_start "precompact-snapshot → 변경이 많아도 hook 상한 10,000자 안 · 파일 목록은 20개까지"
+if [ "${#OUT}" -lt 10000 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^- packages/\|^- apps/')" -eq 20 ]; then pass; else fail "길이 ${#OUT}"; fi
+case_start "precompact-snapshot → 규칙 본문을 싣지 않음"
+assert_not_contains 'recordExternal'
 
 # type-check-gate 세션 소유 가드 — 임시 git repo + transcript(tool_use) fixture.
 # package.json 의 type-check 를 stub (exit 3) 으로 두어 "게이트가 검사 단계까지 갔는가" 만 본다.
