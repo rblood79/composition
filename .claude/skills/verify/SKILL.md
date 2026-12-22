@@ -69,8 +69,8 @@ pnpm -F @composition/builder exec vitest run <변경 모듈 옆 테스트>   # �
 - run 이 열려 있으면 ledger 에도 같은 판정을 남깁니다. 순서는 셋입니다:
   1. 관찰한 것을 run 폴더 `artifacts/` 에 파일로 저장합니다 (`.agent/runs/<현재 run>/artifacts/` — 스크린샷 ·
      console 덤프 · 상태 JSON · 하니스 출력 중 아무거나). devtools 스크린샷은 `filePath` 에 `artifacts/` 경로를
-     바로 줍니다. Claude in Chrome 스크린샷은 `save_to_disk: true` 로 찍고 ([evaluate](../evaluate/SKILL.md) §브라우저 도구)
-     돌아온 임시 경로의 파일을 `artifacts/` 로 복사합니다 — `scale` 을 주면 저장 파일도 그만큼 작아지니 증거용은 `scale` 없이 찍습니다.
+     바로 줍니다. Claude in Chrome 스크린샷은 자동으로 저장되니 ([evaluate](../evaluate/SKILL.md) §브라우저 도구)
+     결과의 `source:` 경로에 있는 파일을 `artifacts/` 로 복사합니다 — `scale` 을 주면 저장 파일도 그만큼 작아지니 증거용은 `scale` 없이 찍습니다.
   2. Claude Code에서는 그 파일을 Read로 엽니다. `track-evidence-read.sh`가 읽은 사실을 run에 남깁니다.
   3. `pnpm agent:run -- evidence live-exercise pass --detail "<무엇을>" --artifact artifacts/<파일>`.
 

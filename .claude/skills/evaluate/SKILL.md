@@ -44,7 +44,8 @@ verify · cross-check도 현재 실행 환경에 해당하는 절을 따릅니�
   `/dashboard` 로 이동합니다. 프로필이 다음 실행에도 남으므로 한 번이면 됩니다.
 - **스크린샷 · snapshot 파일**: devtools 의 `take_screenshot` · `take_snapshot` 은 `filePath` 를 줘야 파일로 남습니다.
   경로는 저장소 안이어야 합니다 (예: `.agent/runs/<run>/artifacts/`) — scratchpad 는 workspace root 밖이라 거부됩니다.
-  Claude in Chrome 의 `screenshot` · `zoom` 은 `save_to_disk: true` 를 붙입니다 (빼면 hook 이 넣지만 auto mode 에서는 한 번 반려됩니다).
+  Claude in Chrome 의 `screenshot` · `zoom` 은 따로 옵션을 주지 않아도 파일로 남습니다.
+  결과에 나온 `source:` 경로의 파일을 `artifacts/` 로 복사합니다. 증거용은 `scale` 없이 찍습니다.
 - **throttle**: 사용자 체감과 맞춰야 하면 devtools `emulate` 의 `cpuThrottlingRate: 4` (사용자 Chrome 설정과 같음).
 - **병렬 세션**: 전용 프로필은 한 번에 브라우저 하나만 씁니다. 다른 세션이 쓰고 있어 열리지 않으면
   Claude in Chrome 또는 Playwright 하니스로 바꾸고 수단에 적습니다.
