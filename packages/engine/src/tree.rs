@@ -269,6 +269,9 @@ pub struct NodeStyle {
     /// 처럼 레이아웃 자식이 없어 content 제안이 0 인 노드에 TS 가 "내용은 최소 이만큼" 을
     /// 공급하는 채널. column 컨테이너의 item 일 때 슬롯 19 로 실린다 (§4.5 floor 입력).
     pub content_min_height: Option<f32>,
+    /// CSS `contain: inline-size` + `contain-intrinsic-width` 를 가진 **자식 있는** 상자의 content-box 폭 —
+    /// 자식 대신 이 값이 min-content = max-content 다 (필드 상자의 기본 폭). used 폭은 바꾸지 않는다.
+    pub contained_content_width: Option<f32>,
     /// ADR-224: 재줄바꿈 후 콘텐츠 높이. CSS height 선언과 분리된 content-box 제안값.
     pub content_height: Option<f32>,
 
@@ -300,7 +303,7 @@ pub struct NodeStyle {
 /// ADR-923 P2 +3 · ADR-204 +1 · ADR-224 +1) 를 코드로 고정한다. 이 값을
 /// 바꾸면(= 필드 추가/삭제) `nodestyle_field_contract_guard` 의 전수 구조분해가
 /// 먼저 컴파일 RED 이므로, 교차표 갱신 없이 필드만 늘리는 silent drift 가 차단된다.
-pub const NODESTYLE_FIELD_COUNT: usize = 59;
+pub const NODESTYLE_FIELD_COUNT: usize = 60;
 
 /// 「선언 O · 송신 O · 소비 X」 필드 (camelCase = serde 계약명).
 ///
@@ -378,6 +381,7 @@ pub const NODESTYLE_FIELD_NAMES: [&str; NODESTYLE_FIELD_COUNT] = [
     "contentMinWidth",
     "contentMaxWidth",
     "contentMinHeight",
+    "containedContentWidth",
     "contentHeight",
     "verticalAlign",
     "lineHeight",
@@ -1644,7 +1648,16 @@ impl LayoutTree {
         // 크기 (px/%) 는 border-box 로 돌아오므로 더하지 않는다. 종전엔 leaf 가 border-box 를 보고해
         // 우연히 맞았고 padded **컨테이너** 는 padding 만큼 트랙이 모자랐다 (실측 50 / 70).
         let pb_h = self.child_auto_inline_pad_border(c, container_w);
+        // `%` 폭은 측정 (센티넬 available) 에서 auto 로 풀려 content-box 로 돌아온다 — 순환 백분율
+        // (CSS-SIZING-3 §5.2.1c). 확정 폭으로 풀리는 `container_w` 로 판정하면 pad/border 가 기여에서 빠진다
+        // (실측 fit-content grid `auto 1fr` + `width:100%` padding 12 · border 2 필드 상자: Chrome 208 / 180).
+        let measured_pb_h = if pb_h == 0.0 {
+            self.child_percent_inline_pad_border(c)
+        } else {
+            pb_h
+        };
         if let Some((mn, mx)) = self.measure_intrinsic_width(c) {
+            let pb_h = measured_pb_h;
             let mn = self.clamp_auto_min_contribution(c, mn + pb_h, fixed_max, true);
             let (mn, _) = self.track_contribution(c, mn, 0.0, container_w, container_h);
             let (mx, _) = self.track_contribution(c, mx + pb_h, 0.0, container_w, container_h);
@@ -1714,6 +1727,20 @@ impl LayoutTree {
         } else {
             0.0
         }
+    }
+
+    /// 자식 폭이 `%` 단독이면 그 pad+border 합 (`%` padding 은 0 — 위와 같은 순환), 아니면 0.
+    fn child_percent_inline_pad_border(&self, c: usize) -> f32 {
+        self.get(c)
+            .filter(|n| {
+                n.style
+                    .width
+                    .as_deref()
+                    .and_then(|w| w.trim().strip_suffix('%'))
+                    .is_some_and(|w| w.trim().parse::<f32>().is_ok())
+            })
+            .map(|n| axis_pad_border(&n.style, &self.ctx_for(0.0), true))
+            .unwrap_or(0.0)
     }
 
     /// 서브트리(`handle` 포함)에 dirty 노드가 하나라도 있으면 true.
@@ -2620,6 +2647,26 @@ impl LayoutTree {
                 n.last_solved = Some((w, h));
             }
             return (w, h);
+        }
+
+        // `contain: inline-size` 상자의 폭 측정 — 자식은 기여하지 않고 `contain-intrinsic-width` 가 min = max
+        // content 다 (CSS-CONTAIN-3 §3.2). 측정의 반환은 폭만 소비되므로 자식을 풀지 않는다.
+        if explicit_w <= 0.0 && intrinsic_mode(avail_w).is_some() {
+            let contained = self.get(handle).and_then(|n| {
+                let content = n.style.contained_content_width?.max(0.0);
+                let pb = axis_pad_border(&n.style, &ctx_w_own, true);
+                let mut w = content + pb;
+                if let Some(mx) = own_max_w.filter(|m| *m >= 0.0) {
+                    w = w.min(mx);
+                }
+                if let Some(mn) = own_min_w {
+                    w = w.max(mn);
+                }
+                Some((w - pb).max(0.0))
+            });
+            if let Some(w) = contained {
+                return (w, 0.0);
+            }
         }
 
         // display 별 dispatch — 자식을 먼저 solve → flat f32 → 커널 → 위치 배치.
@@ -8591,7 +8638,7 @@ mod tests {
     #[test]
     fn nodestyle_field_contract_guard() {
         // (1) 전수 구조분해 — `..` 절대 금지. 필드 추가 시 컴파일 RED.
-        //     소비 여부와 무관하게 54필드를 전부 명시(바인딩은 `_`)해야 통과한다.
+        //     소비 여부와 무관하게 전 필드를 전부 명시(바인딩은 `_`)해야 통과한다.
         let NodeStyle {
             display: _,
             position: _,
@@ -8645,6 +8692,7 @@ mod tests {
             content_min_width: _,
             content_max_width: _,
             content_min_height: _,
+            contained_content_width: _,
             content_height: _,
             vertical_align: _,
             line_height: _,
@@ -8668,7 +8716,8 @@ mod tests {
         //     block_layout_with_strut → "57 = 소비 57 + 미소비 0".
         //     2026-11-02: strut_x_height (컨테이너 x-height, middle) +1 → "58 = 소비 58 + 미소비 0".
         //     2026-11-06: inline_text (glyph clusters) +1 — solve_inline → "59 = 소비 59 + 미소비 0".
-        const CONSUMED_COUNT: usize = 59;
+        //     2026-12-22: contained_content_width (필드 상자 기본 폭) +1 — solve_node 측정 → "60 = 소비 60 + 미소비 0".
+        const CONSUMED_COUNT: usize = 60;
         assert_eq!(
             CONSUMED_COUNT + UNCONSUMED_NODESTYLE_FIELDS.len(),
             NODESTYLE_FIELD_COUNT,
@@ -13745,6 +13794,77 @@ mod tests {
             Some((0.0, 0.0)),
             "stretch 자식은 고유 폭이 없다"
         );
+    }
+
+    /// `contain: inline-size` 상자는 자식이 아니라 `contain-intrinsic-width` 로 기여한다 — min = max. `width: 100%`
+    /// (측정에서는 auto) · px 폭 · max-width 는 그대로 이긴다.
+    #[test]
+    fn contained_container_contributes_its_intrinsic_width() {
+        let build = |width: &str, max: Option<&str>, field: &str, avail: f32| {
+            let mut tree = LayoutTree::new();
+            let leaf = tree.create_node(scalar_leaf(30.0, 900.0));
+            let group = tree.create_node(NodeStyle {
+                width: Some(width.into()),
+                max_width: max.map(Into::into),
+                padding_left: Some("12px".into()),
+                padding_right: Some("12px".into()),
+                contained_content_width: Some(180.0),
+                ..flex_row_auto()
+            });
+            tree.set_children(group, vec![leaf]);
+            let root = tree.create_node(NodeStyle {
+                display: Some("flex".into()),
+                flex_direction: Some("column".into()),
+                width: Some(field.into()),
+                ..NodeStyle::default()
+            });
+            tree.set_children(root, vec![group]);
+            let page = tree.create_node(NodeStyle {
+                align_items: Some("flex-start".into()),
+                ..flex_row_fixed(avail, 600.0)
+            });
+            tree.set_children(page, vec![root]);
+            tree.compute_layout(page, avail, 600.0);
+            (tree.get_layout(root).width, tree.get_layout(group).width)
+        };
+        assert_eq!(build("100%", None, "fit-content", 800.0), (204.0, 204.0));
+        assert_eq!(build("100%", None, "min-content", 800.0), (204.0, 204.0));
+        assert_eq!(build("100%", None, "120px", 800.0), (120.0, 120.0));
+        assert_eq!(build("300px", None, "fit-content", 800.0), (300.0, 300.0));
+        assert_eq!(build("100%", Some("90px"), "fit-content", 800.0), (90.0, 90.0));
+    }
+
+    /// grid 트랙 기여에서 `width: 100%` 자식은 auto 다 — pad/border 를 포함해 기여한다 (Chrome: fit-content
+    /// grid `auto minmax(0,1fr)` 의 필드 상자 40 + 208).
+    #[test]
+    fn percent_width_grid_item_contributes_its_padding_and_border() {
+        let mut tree = LayoutTree::new();
+        let label = tree.create_node(scalar_leaf(40.0, 40.0));
+        let leaf = tree.create_node(scalar_leaf(180.0, 180.0));
+        let group = tree.create_node(NodeStyle {
+            width: Some("100%".into()),
+            padding_left: Some("12px".into()),
+            padding_right: Some("12px".into()),
+            border_left: Some("2px".into()),
+            border_right: Some("2px".into()),
+            ..flex_row_auto()
+        });
+        tree.set_children(group, vec![leaf]);
+        let grid = tree.create_node(NodeStyle {
+            display: Some("grid".into()),
+            grid_template_columns: Some(vec!["auto".into(), "minmax(0, 1fr)".into()]),
+            width: Some("fit-content".into()),
+            ..NodeStyle::default()
+        });
+        tree.set_children(grid, vec![label, group]);
+        let page = tree.create_node(NodeStyle {
+            align_items: Some("flex-start".into()),
+            ..flex_row_fixed(800.0, 600.0)
+        });
+        tree.set_children(page, vec![grid]);
+        tree.compute_layout(page, 800.0, 600.0);
+        assert_eq!(tree.get_layout(group).width, 208.0);
+        assert_eq!(tree.get_layout(grid).width, 248.0);
     }
 
     /// 측정은 **부작용이 없어야** 한다 (G1) — layout / dirty / 후속 compute 전부 불변.

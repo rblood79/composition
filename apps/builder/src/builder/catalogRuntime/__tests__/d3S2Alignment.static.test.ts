@@ -44,7 +44,10 @@ import {
 } from "@composition/rendering";
 import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { CATALOG_SKELETON_LOOK } from "../../../../../../packages/shared/src/catalog/rule/skeletonLook";
-import { catalogFieldBoxStyle } from "../../../../../../packages/shared/src/catalog/runtime/fieldPrefix";
+import {
+  catalogFieldBoxStyle,
+  catalogFieldBoxWidth,
+} from "../../../../../../packages/shared/src/catalog/runtime/fieldPrefix";
 import { evaluateConditionTree } from "../../../../../../packages/shared/src/catalog/rule/conditionTree";
 import { manualBoxRule } from "../../../../../../packages/shared/src/catalog/document/manualBoxRules";
 import {
@@ -516,6 +519,43 @@ describe("ADR-295 G4 (c) — 컴포넌트 값 = S2 computed", () => {
         ).toBeLessThan(0.02);
       }
     }
+  });
+
+  /** field 의 기본 폭 (Fit content) = S2 `fieldInput()` `--defaultWidth`. XS 는 S2 에 없다 (사용자 결정 176). */
+  it("field 기본 폭 = S2 fieldInput 의 defaultWidth", () => {
+    const source = readFileSync(
+      resolve(
+        __dirname,
+        "../../../../node_modules/@react-spectrum/s2/src/style-utils.ts",
+      ),
+      "utf8",
+    );
+    const block = source.slice(source.indexOf("'--defaultWidth'"));
+    const s2 = (key: string) =>
+      Number(new RegExp(`\\b${key}: (\\d+)`).exec(block)![1]);
+    const expected = {
+      XS: 176,
+      S: s2("S"),
+      M: s2("default"),
+      L: s2("L"),
+      XL: s2("XL"),
+    };
+    expect(expected).toEqual({ XS: 176, S: 192, M: 208, L: 224, XL: 240 });
+    for (const type of [
+      "TextField",
+      "TextArea",
+      "NumberField",
+      "ComboBox",
+      "SearchField",
+      "ColorField",
+    ])
+      for (const size of ["S", "M", "L", "XL"] as const)
+        expect(catalogFieldBoxWidth(size, type), `${type} ${size}`).toEqual({
+          px: expected[size],
+          css: `calc(var(--catalog-token-size-unit) * ${expected[size]} / 1)`,
+        });
+    // (Not a text field's box: the date fields · TokenField contribute their parts.)
+    expect(catalogFieldBoxWidth("M", "DateField")).toBeUndefined();
   });
 
   /**

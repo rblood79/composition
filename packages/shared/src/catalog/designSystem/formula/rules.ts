@@ -24,6 +24,7 @@ import {
   s2LineHeight,
   scaledLengthRef,
 } from "@composition/rendering";
+import { FIELD_DEFAULT_WIDTHS } from "../../rule/fieldWidth";
 import { OTP_CELL } from "../../rule/otpInput";
 import { derive, px, type Rule } from "../authoring";
 import type { StoredComponentRule } from "../types";
@@ -709,6 +710,9 @@ const END_CONTROL = (type: string, endControl = true) =>
       const block = rule.sizes[size] as Rule | undefined;
       if (!block) continue;
       const step = ladder[size as FormulaSize];
+      // (the field's default width is the default set's — a layout width, not a step of the ladder)
+      if ("boxWidth" in block)
+        block.boxWidth = px(FIELD_DEFAULT_WIDTHS[size as FormulaSize]);
       if (endControl) {
         block.boxEnd = px(step.py - FIELD_BORDER);
         block.boxGap = px(step.gap);

@@ -265,6 +265,11 @@ export interface ComponentRuleSize {
   boxEnd?: number | string;
   boxGap?: number | string;
   /**
+   * A field's default width — its box Group's border-box width when the field takes its content's width (Fit
+   * content). S2 `fieldInput()` `--defaultWidth`; both consumers read it through `catalogFieldBoxWidth`.
+   */
+  boxWidth?: number;
+  /**
    * ADR-345 — a multi-line field box's (TextArea · TokenField) top · bottom padding: `input` (the default — the
    * Input rule's number) or `center` (the Input's centring formula over the device tokens, DOM only).
    */

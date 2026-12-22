@@ -192,6 +192,28 @@ function ruleBox(
   return { end: px(spec.boxEnd), gap: px(spec.boxGap) };
 }
 
+/**
+ * A field's default width at a size (its rule's `boxWidth` — S2 `fieldInput()` `--defaultWidth`): the border-box
+ * width its box Group contributes to a content-sized field, whatever is in the box. `css` = the device formula.
+ * Undefined: the box contributes its parts (the date fields · TokenField).
+ */
+export function catalogFieldBoxWidth(
+  size: unknown,
+  fieldType: string,
+): { px: number; css: string } | undefined {
+  const rule = (
+    activeComponentRulesTable() as Record<string, ComponentRule | undefined>
+  )[fieldType];
+  const sizes = rule?.sizes as Record<string, object> | undefined;
+  const spec = sizes?.[sizeKey(size)] ?? sizes?.[rule?.defaultSize ?? "M"];
+  const width = (spec as { boxWidth?: number } | undefined)?.boxWidth;
+  if (!spec || typeof width !== "number") return undefined;
+  return {
+    px: width,
+    css: catalogRuleLengthCss(spec, "boxWidth", `${width}px`),
+  };
+}
+
 /** The fields whose box has an end control (a stepper · button · clear button) — their rule holds the lengths. */
 const BOX_END_FIELDS: ReadonlySet<string> = new Set([
   "NumberField",

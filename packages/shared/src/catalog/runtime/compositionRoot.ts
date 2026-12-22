@@ -132,6 +132,7 @@ import {
   catalogFieldBoxInputStart,
   catalogFieldBoxOfInput,
   catalogFieldBoxStyle,
+  catalogFieldBoxWidth,
 } from "./fieldPrefix";
 import {
   CATALOG_LINK_OUT_OWNERS,
@@ -6260,6 +6261,8 @@ export class CatalogCompositionRoot {
   private fieldBoxLayout(
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
+    /** The record's own style (what it writes — its authored padding · border). */
+    own: Readonly<Record<string, unknown>>,
   ): Record<string, unknown> {
     const edge = (value: number) => `${value}px`;
     const box = catalogFieldBox(record, get, this.typeOf);
@@ -6284,7 +6287,7 @@ export class CatalogCompositionRoot {
         wrote("borderWidth", `border${side}Width`)
           ? {}
           : { [`border${side}`]: edge(style.borderWidth) };
-      return {
+      const layoutStyle: Record<string, unknown> = {
         ...(wrote("display") ? {} : { display: style.display }),
         ...(wrote("flexDirection")
           ? {}
@@ -6315,6 +6318,26 @@ export class CatalogCompositionRoot {
           ? { rowGap: edge(style.gap), columnGap: edge(style.gap) }
           : {}),
       };
+      // (The field's default width — the DOM's `contain: inline-size` + `contain-intrinsic-width`: the box
+      //  contributes it instead of its parts, less its own padding and border.)
+      const width = catalogFieldBoxWidth(
+        box.field.props.size,
+        this.typeOf(box.field),
+      );
+      if (width) {
+        const used = { ...own, ...layoutStyle };
+        const edges = [
+          "paddingLeft",
+          "paddingRight",
+          "borderLeft",
+          "borderRight",
+        ].reduce(
+          (sum, key) => sum + (Number.parseFloat(String(used[key] ?? 0)) || 0),
+          0,
+        );
+        layoutStyle.containedContentWidth = Math.max(0, width.px - edges);
+      }
+      return layoutStyle;
     }
     if (!catalogFieldBoxOfInput(record, get, this.typeOf)) return {};
     // The Input laid into the box: these are its defaults — what the author wrote on the Input wins
@@ -6942,7 +6965,7 @@ export class CatalogCompositionRoot {
             ),
           }
         : {}),
-      ...(record.hidden ? {} : this.fieldBoxLayout(record, get)),
+      ...(record.hidden ? {} : this.fieldBoxLayout(record, get, style)),
       ...(!withoutAddedRoom &&
       !record.hidden &&
       catalogItemTrailingIcon(type, record.props) &&
