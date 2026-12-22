@@ -32,6 +32,49 @@ beforeAll(async () => {
 });
 afterAll(() => css.remove());
 
+/** An open picker from the palette on a 600px page. */
+function openPicker(type: string, props: Record<string, unknown>) {
+  const workspace = new CatalogWorkspace(
+    new CatalogGraph(
+      newCatalogProjectDocument({
+        projectId: "project:project:picker-width",
+        name: "Picker width",
+      }),
+      library,
+    ),
+    new CatalogStorage(indexedDB, `picker-width-${crypto.randomUUID()}`),
+    {
+      engine: createLayoutEngine(),
+      viewport: { width: 800, height: 700 },
+      autosaveSchedule: () => {},
+    },
+  );
+  workspace.execute(
+    catalogPaletteInsertCommand(
+      {
+        graph: workspace.runtime.graph,
+        records: workspace.root.domInputs,
+        selection: () => [],
+        itemOfRecord: (id) => workspace.itemOfRecord(id),
+        pageContent: () => ({ kind: "node", id: "project:node:home-body" }),
+        newId: workspace.newId,
+      },
+      type,
+      { ...props, isOpen: true },
+    )!,
+  );
+  const root = workspace.root;
+  const host = document.body.appendChild(document.createElement("div"));
+  host.style.width = "600px";
+  return {
+    workspace,
+    root,
+    host,
+    of: (name: string) =>
+      [...root.domInputs.values()].find((n) => root.typeOf(n) === name)!,
+  };
+}
+
 for (const type of ["Select", "ComboBox"]) {
   it.each([
     { name: "default", props: {}, width: 240 },
@@ -48,45 +91,9 @@ for (const type of ["Select", "ComboBox"]) {
   ])(
     `${type} $name: 기본 폭과 저작 폭·복원이 Canvas/DOM에 일치한다`,
     async ({ props, width }) => {
-      const workspace = new CatalogWorkspace(
-        new CatalogGraph(
-          newCatalogProjectDocument({
-            projectId: "project:project:picker-width",
-            name: "Picker width",
-          }),
-          library,
-        ),
-        new CatalogStorage(indexedDB, `picker-width-${crypto.randomUUID()}`),
-        {
-          engine: createLayoutEngine(),
-          viewport: { width: 800, height: 700 },
-          autosaveSchedule: () => {},
-        },
-      );
-      const host = document.body.appendChild(document.createElement("div"));
-      host.style.width = "600px";
+      const { workspace, root, of, host } = openPicker(type, props);
       let reactRoot = createRoot(host);
       try {
-        workspace.execute(
-          catalogPaletteInsertCommand(
-            {
-              graph: workspace.runtime.graph,
-              records: workspace.root.domInputs,
-              selection: () => [],
-              itemOfRecord: (id) => workspace.itemOfRecord(id),
-              pageContent: () => ({
-                kind: "node",
-                id: "project:node:home-body",
-              }),
-              newId: workspace.newId,
-            },
-            type,
-            { ...props, isOpen: true },
-          )!,
-        );
-        const root = workspace.root;
-        const of = (name: string) =>
-          [...root.domInputs.values()].find((n) => root.typeOf(n) === name)!;
         const owner = of(type);
         const popover = of("Popover");
         // 트리거 폭을 고정해 글꼴·문구 측정과 메뉴 폭 계약을 분리한다.
@@ -150,48 +157,16 @@ for (const type of ["Select", "ComboBox"]) {
 }
 
 it("ComboBox Fit content: 목록은 항목이 다 보이는 폭이고 입력칸보다 좁지 않다", async () => {
-  const workspace = new CatalogWorkspace(
-    new CatalogGraph(
-      newCatalogProjectDocument({
-        projectId: "project:project:picker-hug",
-        name: "Picker hug",
-      }),
-      library,
-    ),
-    new CatalogStorage(indexedDB, `picker-hug-${crypto.randomUUID()}`),
-    {
-      engine: createLayoutEngine(),
-      viewport: { width: 800, height: 700 },
-      autosaveSchedule: () => {},
-    },
-  );
-  const host = document.body.appendChild(document.createElement("div"));
-  host.style.width = "600px";
+  const { workspace, root, of, host } = openPicker("ComboBox", {
+    placeholder: "",
+  });
   const reactRoot = createRoot(host);
   try {
-    workspace.execute(
-      catalogPaletteInsertCommand(
-        {
-          graph: workspace.runtime.graph,
-          records: workspace.root.domInputs,
-          selection: () => [],
-          itemOfRecord: (id) => workspace.itemOfRecord(id),
-          pageContent: () => ({ kind: "node", id: "project:node:home-body" }),
-          newId: workspace.newId,
-        },
-        "ComboBox",
-        { placeholder: "", isOpen: true },
-      )!,
-    );
-    const root = workspace.root;
-    const of = (name: string) =>
-      [...root.domInputs.values()].find((n) => root.typeOf(n) === name)!;
     const popover = of("Popover");
     const canvas = (id: string) => root.getGeometry([id]).get(id)!.width;
-    const field = { kind: "node", id: of("ComboBox").sourceId } as never;
     workspace.execute(
       setFields({
-        targets: [field],
+        targets: [workspace.itemOfRecord(of("ComboBox").id)!.target],
         visual: { width: { kind: "set", value: "fit-content" } },
       }),
     );

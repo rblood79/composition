@@ -59,10 +59,7 @@ import {
   CatalogTokenField,
   CatalogTokenInput,
 } from "./tokenField.components";
-import {
-  catalogFieldBoxInputDomStyle,
-  catalogFieldBoxInputEnd,
-} from "./fieldPrefix";
+import { catalogFieldBoxInputDomStyle } from "./fieldPrefix";
 import { catalogLucideGlyph } from "./lucideGlyph";
 import {
   STEP_CHECK_ICON,
@@ -2428,12 +2425,6 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
             input.node,
             (id) => input.root.domInputs.get(id),
             (entry) => catalogTypeName(input.root, entry),
-            // (The error icon's room — the glyph stands in it.)
-            catalogFieldBoxInputEnd(
-              input.node,
-              (id) => input.root.domInputs.get(id),
-              (entry) => catalogTypeName(input.root, entry),
-            ),
           ),
           ...input.style,
         },

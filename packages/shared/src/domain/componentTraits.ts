@@ -163,17 +163,11 @@ export const CATALOG_TEXT_ENTRY_FIELDS: ReadonlySet<string> = new Set([
  * 구조 패턴으로」). The box Group's own style is editable (`ownsSubpartDirect`).
  */
 export const CATALOG_BOXED_FIELDS: ReadonlySet<string> = new Set([
-  "NumberField",
-  "ComboBox",
-  "DatePicker",
-  "DateRangePicker",
-  "SearchField",
-  "TextField",
-  "TextArea",
-  "TokenField",
-  "ColorField",
+  ...CATALOG_TEXT_ENTRY_FIELDS,
   "DateField",
   "TimeField",
+  "DatePicker",
+  "DateRangePicker",
 ]);
 /** A field's control Group (`FIELD_CONTROL_GROUP_HOSTS`) by type names. */
 export function isFieldControlGroup(

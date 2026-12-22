@@ -16,6 +16,7 @@ import {
   CATALOG_BOXED_FIELDS,
   CATALOG_TEXT_ENTRY_FIELDS,
 } from "../../domain/componentTraits";
+import { isAutoSizeValue } from "../../utils/fillSizing";
 import { catalogLengthPx } from "./lengthPx";
 
 type CatalogRecordLookup = (id: string) => CatalogConsumerNode | undefined;
@@ -129,32 +130,33 @@ export function catalogFieldBoxOfInput(
   return group && catalogFieldBox(group, get, typeOf) ? group : undefined;
 }
 
-/** Lengths that are not a fixed size (the box sizes from its content or its parent). */
-export const CONTENT_SIZE_KEYWORDS: ReadonlySet<string> = new Set([
-  "auto",
-  "fit-content",
-  "min-content",
-  "max-content",
-]);
 /** Whether a field's width is its content's: no stated length, no fill. */
 export function catalogTextEntryHugs(field: CatalogConsumerNode): boolean {
   const width = field.sizing.width ?? field.visual.width;
   return (
     !field.fillSizing?.width &&
-    (width == null || CONTENT_SIZE_KEYWORDS.has(String(width).trim()))
+    (width == null || isAutoSizeValue(String(width)))
   );
 }
 
-/** Whether an Input · TokenInput sits in the box of a field of typed text (`CATALOG_TEXT_ENTRY_FIELDS`). */
-export function catalogFieldBoxTextEntry(
+/** The field of typed text (`CATALOG_TEXT_ENTRY_FIELDS`) whose box an Input · TokenInput sits in. */
+export function catalogTextEntryFieldOf(
   input: CatalogConsumerNode,
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
-): boolean {
+): CatalogConsumerNode | undefined {
   const group = catalogFieldBoxOfInput(input, get, typeOf);
   const field = group && partParent(group, get, typeOf);
-  return !!field && CATALOG_TEXT_ENTRY_FIELDS.has(typeOf(field));
+  return field && CATALOG_TEXT_ENTRY_FIELDS.has(typeOf(field))
+    ? field
+    : undefined;
 }
+
+/** The fields whose text wraps over lines (a `<textarea>` · a TokenField's TokenInput): no fixed height. */
+export const CATALOG_MULTILINE_FIELDS: ReadonlySet<string> = new Set([
+  "TextArea",
+  "TokenField",
+]);
 
 const px = (value: unknown, theme: "light" | "dark" = "light"): number => {
   const resolved =
@@ -202,6 +204,19 @@ const SIZE_KEYS: ReadonlySet<string> = new Set(["XS", "S", "M", "L", "XL"]);
 const sizeKey = (size: unknown) =>
   typeof size === "string" && SIZE_KEYS.has(size) ? size : "M";
 
+/** A type's rule block at a field size, else at its default size. */
+function ruleSizeBlock(
+  type: string,
+  size: unknown,
+): Record<string, unknown> | undefined {
+  const rule = (
+    activeComponentRulesTable() as Record<string, ComponentRule | undefined>
+  )[type];
+  const sizes = rule?.sizes as
+    Record<string, Record<string, unknown>> | undefined;
+  return sizes?.[sizeKey(size)] ?? sizes?.[rule?.defaultSize ?? "M"];
+}
+
 /**
  * A field type's own box lengths at a size — its rule's `boxEnd` (the Group's end padding) and `boxGap` (the room
  * between its Input and the control after it). The values are the rule's, so a design system set that replaces
@@ -211,12 +226,7 @@ function ruleBox(
   fieldType: string,
   size: unknown,
 ): { end: number; gap: number } | undefined {
-  const rule = (
-    activeComponentRulesTable() as Record<string, ComponentRule | undefined>
-  )[fieldType];
-  const sizes = rule?.sizes as
-    Record<string, Record<string, unknown>> | undefined;
-  const spec = sizes?.[sizeKey(size)] ?? sizes?.[rule?.defaultSize ?? "M"];
+  const spec = ruleSizeBlock(fieldType, size);
   if (!spec || spec.boxEnd === undefined || spec.boxGap === undefined)
     return undefined;
   return { end: px(spec.boxEnd), gap: px(spec.boxGap) };
@@ -276,15 +286,8 @@ export function catalogFieldBoxDeviceLengths(
     string
   >
 > {
-  const block = (type: string) => {
-    const rule = (
-      activeComponentRulesTable() as Record<string, ComponentRule | undefined>
-    )[type];
-    const sizes = rule?.sizes as Record<string, object> | undefined;
-    return sizes?.[sizeKey(size)] ?? sizes?.[rule?.defaultSize ?? "M"];
-  };
-  const input = block("Input");
-  const field = block(fieldType);
+  const input = ruleSizeBlock("Input", size);
+  const field = ruleSizeBlock(fieldType, size);
   const out: ReturnType<typeof catalogFieldBoxDeviceLengths> = {};
   const put = (
     key: "paddingLeft" | "paddingRight" | "gap",
@@ -354,8 +357,7 @@ export function catalogFieldBoxStyle(
   gap?: number;
 } {
   const box = inputBox(size);
-  // (A TokenField's TokenInput wraps its tokens over lines like a `<textarea>` — no fixed height.)
-  const multiline = fieldType === "TextArea" || fieldType === "TokenField";
+  const multiline = CATALOG_MULTILINE_FIELDS.has(fieldType ?? "");
   const { end, gap, start } = boxEnd(fieldType, size, buttoned);
   return {
     display: "flex",
@@ -427,18 +429,18 @@ export function catalogFieldBoxInputDomStyle(
   node: CatalogConsumerNode,
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
-  end?: number | string,
-  start?: number,
 ): Record<string, string | number> {
   if (!catalogFieldBoxOfInput(node, get, typeOf)) return {};
+  const end = catalogFieldBoxInputEndCss(node, get, typeOf);
+  const start = catalogFieldBoxInputStart(node, get, typeOf);
   return {
     ...catalogFieldBoxInputStyle(node, get, typeOf),
-    // (before a NumberField's steppers: `text-to-control` less the box's gap — S2)
+    // (before a NumberField's steppers: `text-to-control` less the box's gap — S2; an error icon's room)
     ...(end !== undefined ? { paddingRight: end } : {}),
     // (after a SearchField's glyph: S2 `text-to-visual`)
     ...(start !== undefined ? { paddingLeft: start } : {}),
     // (Its text is its width — `compositionRoot.ts` `fieldTextWidth` on the Canvas — not the browser's `size=20`.)
-    ...(typeOf(node) === "Input" && catalogFieldBoxTextEntry(node, get, typeOf)
+    ...(typeOf(node) === "Input" && catalogTextEntryFieldOf(node, get, typeOf)
       ? { fieldSizing: "content" }
       : {}),
     background: "transparent",
@@ -473,7 +475,7 @@ export function catalogFieldBoxInputEnd(
  * `catalogFieldBoxInputEnd` as the DOM writes it. A Fit content SearchField's clear button comes and goes with what is typed
  * (RAC's `data-empty` · `data-readonly`), so its end padding follows the sheet's `--sf-no-clear`, not the record.
  */
-export function catalogFieldBoxInputEndCss(
+function catalogFieldBoxInputEndCss(
   input: CatalogConsumerNode,
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
@@ -487,18 +489,13 @@ export function catalogFieldBoxInputEndCss(
     !catalogTextEntryHugs(box.field)
   )
     return end;
-  const { sizes, defaultSize } = (
-    activeComponentRulesTable() as Record<string, ComponentRule>
-  ).Input;
-  const spec =
-    (sizes as Record<string, object>)[sizeKey(box.field.props.size)] ??
-    (sizes as Record<string, object>)[defaultSize ?? "M"]!;
+  const { size } = box.field.props;
   const padding = catalogRuleLengthCss(
-    spec,
+    ruleSizeBlock("Input", size),
     "paddingX",
-    inputBox(box.field.props.size).paddingX,
+    `${inputBox(size).paddingX}px`,
   );
-  return `calc(var(--sf-no-clear, 0) * ${typeof padding === "number" ? `${padding}px` : padding})`;
+  return `calc(var(--sf-no-clear, 0) * ${padding})`;
 }
 
 /**
@@ -573,7 +570,7 @@ export function catalogFieldErrorIcon(
     reserve: round(start + lineHeight + end),
     offsetEnd: round(own + end),
     inputEnd: round(own + start + lineHeight + end),
-    top: typeOf(box.field) === "TextArea" || typeOf(box.field) === "TokenField",
+    top: CATALOG_MULTILINE_FIELDS.has(typeOf(box.field)),
   };
 }
 

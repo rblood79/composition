@@ -9,6 +9,7 @@ import {
 } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { activeComponentRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
+import { textFitsLine } from "../workspace/canvas/skia/textParagraphKey";
 import { specShapesToSkia } from "../workspace/canvas/skia/specShapeConverter";
 import { catalogEmptyDropSpot } from "../../../../../packages/shared/src/catalog/runtime/elementless";
 import { catalogResolveFontRelativeText } from "../../../../../packages/shared/src/catalog/runtime/fontRelativeLengths";
@@ -180,7 +181,6 @@ import {
 } from "./authoredPaintCanvas";
 import {
   CATALOG_BINDING_VISUAL_KEYS,
-  CATALOG_LINE_FIT_SLACK,
   catalogFontFamilies,
   catalogBoxModel,
   catalogGlyphSize,
@@ -1331,6 +1331,9 @@ function ruleShapeInput(
   };
 }
 
+/** The parts that hold a field's typed text. */
+const ENTRY_TEXT_TYPES: ReadonlySet<string> = new Set(["Input", "TokenInput"]);
+
 /**
  * A typed text painted at the width the layout measured for it: a Fit content field's box is exactly its
  * text, so a paint that measured again (SkParagraph rounds the width down, the line breaker's Canvas 2D reads
@@ -1342,21 +1345,15 @@ function withEntryTextWidth(
 ): SkiaNodeData {
   if (width === undefined) return data;
   const text = data.text;
-  const fits =
-    !!text &&
-    Math.fround(width) - Math.fround(text.maxWidth) < CATALOG_LINE_FIT_SLACK;
+  if (text?.textOverflow === "ellipsis")
+    data = { ...data, text: { ...text, intrinsicWidth: width } };
+  else if (
+    text?.whiteSpace === "pre-wrap" &&
+    textFitsLine(width, text.maxWidth)
+  )
+    data = { ...data, text: { ...text, whiteSpace: "pre" } };
   return {
     ...data,
-    ...(text
-      ? {
-          text:
-            text.textOverflow === "ellipsis"
-              ? { ...text, intrinsicWidth: width }
-              : fits && text.whiteSpace === "pre-wrap"
-                ? { ...text, whiteSpace: "pre" as const }
-                : text,
-        }
-      : {}),
     ...(data.children
       ? {
           children: data.children.map((child) =>
@@ -2849,8 +2846,7 @@ function bindInColorMode(
     StickyConstraints<string | null>
   > = new Map();
   const withSticky = (node: CatalogConsumerNode, given: SkiaNodeData) => {
-    const entry = /^(Input|TokenInput)$/.test(root.typeOf(node));
-    const textData = entry
+    const textData = ENTRY_TEXT_TYPES.has(root.typeOf(node))
       ? withEntryTextWidth(given, root.textIntrinsicWidth(node.id))
       : given.text?.textOverflow === "ellipsis"
         ? {

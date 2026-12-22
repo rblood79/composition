@@ -10,6 +10,11 @@ import { CATALOG_LINE_FIT_SLACK } from "@/builder/catalogRuntime/boxModel";
  */
 const LAYOUT_UNIT = CATALOG_LINE_FIT_SLACK;
 
+/** Whether a measured line fits its box. */
+export function textFitsLine(width: number, maxWidth: number): boolean {
+  return Math.fround(width) - Math.fround(maxWidth) < LAYOUT_UNIT;
+}
+
 /** A fitting line keeps its full glyphs, even when SkParagraph rounds its layout width down. */
 export function textNeedsEllipsis(node: Pick<SkiaNodeData, "text">): boolean {
   const text = node.text;
@@ -19,8 +24,7 @@ export function textNeedsEllipsis(node: Pick<SkiaNodeData, "text">): boolean {
     text.whiteSpace === "nowrap" &&
     !!text.clipText &&
     (text.intrinsicWidth === undefined ||
-      Math.fround(text.intrinsicWidth) - Math.fround(text.maxWidth) >=
-        LAYOUT_UNIT)
+      !textFitsLine(text.intrinsicWidth, text.maxWidth))
   );
 }
 

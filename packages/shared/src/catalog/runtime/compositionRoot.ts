@@ -135,7 +135,8 @@ import {
   catalogFieldBoxInputStart,
   catalogFieldBoxOfInput,
   catalogFieldBoxStyle,
-  catalogFieldBoxTextEntry,
+  CATALOG_MULTILINE_FIELDS,
+  catalogTextEntryFieldOf,
   catalogTextEntryHugs,
 } from "./fieldPrefix";
 import {
@@ -6388,28 +6389,19 @@ export class CatalogCompositionRoot {
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
   ): Record<string, number> {
-    if (
-      !this.textMeasure ||
-      !catalogFieldBoxTextEntry(record, get, this.typeOf)
-    )
-      return {};
-    const type = this.typeOf(record);
-    const leaf = textLeaf(
-      withDerivedText(record),
-      type,
-      "",
-      inheritedLineHeight(record, get),
-    );
-    if (!leaf)
-      return type === "Input" ? { contentMinWidth: 1, contentMaxWidth: 1 } : {};
-    const size = this.textMeasure(leaf.text, leaf.font, undefined, leaf.runs);
-    const width = size.exactWidth ?? size.width;
-    const group = get(record.parentId);
-    const wraps =
-      type === "TokenInput" ||
-      (group && this.typeOf(get(group.parentId)!) === "TextArea");
+    const field =
+      this.textMeasure && catalogTextEntryFieldOf(record, get, this.typeOf);
+    if (!field) return {};
+    const text = this.unwrappedText(record, get);
+    if (!text)
+      return this.typeOf(record) === "Input"
+        ? { contentMinWidth: 1, contentMaxWidth: 1 }
+        : {};
+    const { width, minWidth = width } = text;
     return {
-      contentMinWidth: wraps ? Math.min(size.minWidth ?? width, width) : width,
+      contentMinWidth: CATALOG_MULTILINE_FIELDS.has(this.typeOf(field))
+        ? Math.min(minWidth, width)
+        : width,
       contentMaxWidth: width,
     };
   }
@@ -7083,22 +7075,26 @@ export class CatalogCompositionRoot {
   /** The same cached, unwrapped advance the layout used, including authored run fonts. */
   textIntrinsicWidth(id: string): number | undefined {
     const record = this.records.get(id);
-    if (!record || !this.textMeasure) return undefined;
+    return (
+      record && this.unwrappedText(record, (key) => this.records.get(key))
+    )?.width;
+  }
+  /** A record's shown text on one line: its advance and its longest word's (`minWidth`). */
+  private unwrappedText(
+    record: CatalogConsumerNode,
+    get: (id: string) => CatalogConsumerNode | undefined,
+  ): { width: number; minWidth?: number } | undefined {
+    if (!this.textMeasure) return undefined;
     const type = this.typeOf(record);
     const leaf = textLeaf(
       type === "Input" ? withDerivedText(record) : record,
       type,
       "",
-      inheritedLineHeight(record, (key) => this.records.get(key)),
+      inheritedLineHeight(record, get),
     );
     if (!leaf) return undefined;
-    const measured = this.textMeasure(
-      leaf.text,
-      leaf.font,
-      undefined,
-      leaf.runs,
-    );
-    return measured.exactWidth ?? measured.width;
+    const size = this.textMeasure(leaf.text, leaf.font, undefined, leaf.runs);
+    return { width: size.exactWidth ?? size.width, minWidth: size.minWidth };
   }
   /**
    * Whether the layout sized this text leaf to its one-line max-content (measured, width-driven,
@@ -7127,17 +7123,11 @@ export class CatalogCompositionRoot {
     );
     // (The padding the engine laid the record out with, as its border — a DateInput laid into a field
     //  box keeps none of its own, `fieldBoxLayout`.)
-    const applied = this.layout.getAppliedStyle(record.id);
-    const appliedLeft = applied
-      ? Number.parseFloat(
-          String((JSON.parse(applied) as Record<string, unknown>).paddingLeft),
-        )
-      : Number.NaN;
     const box = catalogBoxModel(record);
     const num = (value: CatalogLength | undefined) =>
       typeof value === "number" ? value : 0;
     const left =
-      (Number.isFinite(appliedLeft) ? appliedLeft : num(box.padding?.left)) +
+      (this.usedPadding(record.id).left ?? num(box.padding?.left)) +
       this.usedBorder(record.id).left;
     return {
       runs: runs.map((run) => ({ ...run, x: run.x + left })),
@@ -7169,6 +7159,15 @@ export class CatalogCompositionRoot {
       bottom: side("borderBottom"),
       left: side("borderLeft"),
     };
+  }
+  /** The side paddings the engine laid the record out with; undefined where its input states no number. */
+  private usedPadding(id: string): { left?: number; right?: number } {
+    const style = this.layout.getAppliedStyleObject(id);
+    const side = (key: string) => {
+      const value = Number.parseFloat(String(style[key]));
+      return Number.isFinite(value) ? value : undefined;
+    };
+    return { left: side("paddingLeft"), right: side("paddingRight") };
   }
   textKeptOnOneLine(id: string): boolean {
     const record = this.records.get(id);
@@ -8256,17 +8255,13 @@ export class CatalogCompositionRoot {
       const border = this.usedBorder(id);
       // (A TokenInput's padding is its field box's — none, and at its end an invalid field's icon room:
       //  `fieldBoxLayout`, what the engine laid it out with.)
-      const laid = wrappingFieldTextTypes.has(this.typeOf(record))
-        ? this.layout.getAppliedStyleObject(id)
-        : undefined;
-      const side = (key: "left" | "right") =>
-        laid
-          ? Number.parseFloat(
-              String(laid[key === "left" ? "paddingLeft" : "paddingRight"]),
-            ) || 0
-          : num(box.padding?.[key]);
+      const { left = 0, right = 0 } = wrappingFieldTextTypes.has(
+        this.typeOf(record),
+      )
+        ? this.usedPadding(id)
+        : { left: num(box.padding?.left), right: num(box.padding?.right) };
       const contentWidth =
-        rect.width - side("left") - side("right") - border.left - border.right;
+        rect.width - left - right - border.left - border.right;
       const single = this.textMeasure!(
         leaf.text,
         leaf.font,

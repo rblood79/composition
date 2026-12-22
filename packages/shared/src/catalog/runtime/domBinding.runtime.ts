@@ -195,10 +195,7 @@ import {
   CATALOG_PREFIX_UNNAMED_FIELDS,
   catalogFieldBoxInputDomStyle,
   catalogFieldBox,
-  catalogFieldBoxInputEnd,
-  catalogFieldBoxInputEndCss,
   CATALOG_FIELD_ERROR_ICON,
-  catalogFieldBoxInputStart,
   catalogFieldBoxStyle,
   catalogFieldBoxDeviceLengths,
   catalogIsFieldPrefix,
@@ -3251,15 +3248,11 @@ function fieldInputBinding(
 function laidFieldBoxInput(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
-  end: number | string | undefined,
-  start: number | undefined,
 ): CSSProperties {
   return catalogFieldBoxInputDomStyle(
     node,
     (id) => root.domInputs.get(id),
     (entry) => catalogTypeName(root, entry),
-    end,
-    start,
   );
 }
 
@@ -7012,23 +7005,13 @@ export function renderNode(
     node.ruleId === "Input"
   ) {
     const inputStyle = { ...authoredStyle(root, node), ...styleOverride };
-    const inputEnd = catalogFieldBoxInputEndCss(
-      node,
-      (id) => root.domInputs.get(id),
-      (entry) => catalogTypeName(root, entry),
-    );
-    const inputStart = catalogFieldBoxInputStart(
-      node,
-      (id) => root.domInputs.get(id),
-      (entry) => catalogTypeName(root, entry),
-    );
     return fieldInputBinding(
       node,
       {
         // ADR-259 Phase 2: in a prefix box the Group draws the box — the Input lays its own down
         // (`CATALOG_FIELD_BOX_INPUT_STYLE`, the Rust input reads the same). These are the Input's
         // defaults there: what the author wrote on the Input (`inputStyle`) comes after and wins.
-        ...laidFieldBoxInput(root, node, inputEnd, inputStart),
+        ...laidFieldBoxInput(root, node),
         ...inputStyle,
       },
       field,
@@ -7044,16 +7027,7 @@ export function renderNode(
       node,
       {
         // (A DatePicker's DateInput lays its box down in the Group — the same set as an Input's.)
-        ...laidFieldBoxInput(
-          root,
-          node,
-          catalogFieldBoxInputEnd(
-            node,
-            (id) => root.domInputs.get(id),
-            (entry) => catalogTypeName(root, entry),
-          ),
-          undefined,
-        ),
+        ...laidFieldBoxInput(root, node),
         ...authoredStyle(root, node),
         ...styleOverride,
       },

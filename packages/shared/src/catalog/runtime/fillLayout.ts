@@ -1,12 +1,13 @@
 import {
   hasDefiniteAxisSize,
+  isAutoSizeValue,
   resolveFillProjection,
   type FillParentContext,
 } from "../../utils/fillSizing";
 import { catalogBoxModel } from "./boxModel";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import { CATALOG_TEXT_ENTRY_FIELDS } from "../../domain/componentTraits";
-import { catalogTextEntryHugs, CONTENT_SIZE_KEYWORDS } from "./fieldPrefix";
+import { catalogTextEntryHugs } from "./fieldPrefix";
 
 /**
  * ADR-248 Phase 4a-3d: a node's fill intent (ADR-224 `fillSizing`) projected against its parent's
@@ -83,20 +84,14 @@ function withTextEntryRoom(
   fixed: { flexShrink: number } | undefined,
 ): Record<string, string | number> | undefined {
   if (!CATALOG_TEXT_ENTRY_FIELDS.has(type)) return fixed;
-  const unset = (key: "minWidth" | "maxWidth") =>
-    node.sizing[key] == null &&
-    node.visual[key] === undefined &&
-    node.layout[key] === undefined;
-  return {
-    ...fixed,
-    ...(catalogTextEntryHugs(node)
-      ? unset("maxWidth")
-        ? { maxWidth: "100%" }
-        : {}
-      : unset("minWidth")
-        ? { minWidth: "0px" }
-        : {}),
-  };
+  const [key, value] = catalogTextEntryHugs(node)
+    ? (["maxWidth", "100%"] as const)
+    : (["minWidth", "0px"] as const);
+  const written =
+    node.sizing[key] != null ||
+    node.visual[key] !== undefined ||
+    node.layout[key] !== undefined;
+  return written ? fixed : { ...fixed, [key]: value };
 }
 
 function boxStyle(item: CatalogConsumerNode): Record<string, unknown> {
@@ -154,8 +149,7 @@ export function catalogFixedMainShrink(
   if (node.fillSizing?.[axis]) return undefined;
   if (node.sizing[axis] != null) return { flexShrink: 0 };
   const value = node.visual[axis];
-  if (typeof value !== "string" || CONTENT_SIZE_KEYWORDS.has(value.trim()))
-    return undefined;
+  if (typeof value !== "string" || isAutoSizeValue(value)) return undefined;
   return authoredVisual?.(node)[axis] !== undefined
     ? { flexShrink: 0 }
     : undefined;

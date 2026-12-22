@@ -31,16 +31,14 @@ export function catalogPickerMenuWidth(
           : `calc(${triggerWidth} - ${PICKER_QUIET_MENU_INSET}px)`,
       minWidth: PICKER_QUIET_MENU_MIN_WIDTH,
     };
-  const requested = props.menuWidth;
+  const requested =
+    typeof props.menuWidth === "number" && props.menuWidth > 0
+      ? props.menuWidth
+      : undefined;
   // (A Fit content ComboBox is as wide as the text in it, and a short one cut its list's options: the list is
   //  its own content then, no less than the field, 2026-12-22.)
-  if (
-    type === "ComboBox" &&
-    hugs &&
-    !(typeof requested === "number" && requested > 0)
-  )
+  if (type === "ComboBox" && hugs && requested === undefined)
     return { width: "max-content", minWidth: triggerWidth };
-  const width =
-    typeof requested === "number" && requested > 0 ? requested : triggerWidth;
+  const width = requested ?? triggerWidth;
   return { width, minWidth: type === "Select" ? triggerWidth : width };
 }

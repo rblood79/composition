@@ -5,157 +5,26 @@
  * **Why (2026-12-22)**: neither consumer measured the text — the DOM took the browser's `<input size=20>` and
  * the Canvas the box's edges; a width per size (S2 `--defaultWidth`) made a short and a long text the same.
  */
-import { createElement } from "react";
-import { I18nProvider } from "react-aria-components";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it } from "vitest";
-import bundleCss from "@composition/shared/components/styles/index.css?inline";
-import { createThemesCollection, getActiveTheme } from "@composition/shared";
-import { renderCatalogDom } from "@/builder/catalogRuntime/domBinding";
-import { injectPreviewBaseStyles } from "@/preview/baseStyles";
-import { DEFAULT_BASE_TYPOGRAPHY } from "@/builder/fonts/customFonts";
-import { loadBuiltinFontsToSkia } from "@/builder/fonts/loadCustomFontsToSkia";
-import { resolveThemeSnapshot } from "@/utils/theme/resolveThemeSnapshot";
-import {
-  getCanvasKit,
-  initCanvasKit,
-} from "@/builder/workspace/canvas/skia/initCanvasKit";
-import { renderText } from "@/builder/workspace/canvas/skia/nodeRendererText";
+import { getCanvasKit } from "@/builder/workspace/canvas/skia/initCanvasKit";
 import type { SkiaNodeData } from "@/builder/workspace/canvas/skia/nodeRendererTypes";
 import { getSkiaNode } from "@/builder/workspace/canvas/skia/useSkiaNode";
-import { skiaFontManager } from "@/builder/workspace/canvas/skia/fontManager";
 import { bindCatalogCanvas } from "@/builder/catalogRuntime/canvasBinding";
-import { initEngineWasm } from "@/builder/workspace/canvas/wasm-bindings/engineWasm";
-import { createLayoutEngine } from "@/builder/workspace/canvas/wasm-bindings/layoutBridge";
-import { CatalogCompositionRoot } from "@/builder/catalogRuntime/compositionRoot";
-import { CatalogRuntime } from "@/builder/catalogRuntime/controller";
-import { CatalogStorage } from "@/builder/catalogRuntime/storage";
-import { catalogTextMeasure } from "@/builder/catalogRuntime/textMeasure";
+import type { CatalogCompositionRoot } from "@/builder/catalogRuntime/compositionRoot";
 import { catalogPaletteDefinitionId } from "@/builder/catalogRuntime/paletteInsert";
-import { buildCodeCatalogLibrary } from "../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
-import { CatalogGraph } from "../../../../packages/shared/src/catalog/document/graph";
 import { setFields } from "../../../../packages/shared/src/catalog/commands";
-import { catalogThemeVarsCss } from "../../../../packages/shared/src/catalog/runtime/themeVarsCss";
-import { installThemeMaps } from "../../../../packages/shared/src/catalog/runtime/themeMaps";
-import type {
-  CatalogDocument,
-  CatalogLibrary,
-  NodeEntry,
-} from "../../../../packages/shared/src/catalog/document/types";
+import type { NodeEntry } from "../../../../packages/shared/src/catalog/document/types";
+import {
+  compose,
+  fieldDocument,
+  installFieldScene,
+  library,
+  mountDom,
+  set,
+  textPixels,
+} from "./fieldScene";
 
-const PAGE = { width: 1440, height: 900 };
-const set = <T>(value: T) => ({ kind: "set" as const, value });
-let library: CatalogLibrary;
-
-beforeAll(async () => {
-  const face = document.createElement("style");
-  face.textContent = `@font-face { font-family: "Pretendard"; src: url("/fonts/PretendardVariable.ttf") format("truetype"); font-weight: 45 920; font-display: block; }`;
-  document.head.append(face);
-  await document.fonts.load(`400 16px "Pretendard"`);
-  const css = document.createElement("style");
-  css.textContent = bundleCss;
-  document.head.append(css);
-  injectPreviewBaseStyles(document);
-  const theme = resolveThemeSnapshot(
-    getActiveTheme({ themes: createThemesCollection() })!,
-    { baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY },
-  );
-  installThemeMaps(theme);
-  const vars = document.createElement("style");
-  vars.textContent = catalogThemeVarsCss(theme);
-  document.head.append(vars);
-  await initEngineWasm();
-  await initCanvasKit();
-  await loadBuiltinFontsToSkia();
-  library = await buildCodeCatalogLibrary();
-});
-
-function fieldDocument(
-  type: string,
-  props: Record<string, unknown>,
-  width: string,
-  parentWidth: number | undefined,
-): CatalogDocument {
-  const projectId = "project:project:field-width" as const;
-  const pageId = "project:page:main" as const;
-  const base = {
-    kind: "node",
-    props: {},
-    visual: {},
-    sizing: {},
-    layout: {},
-    descendantOverrides: [],
-  };
-  const field = {
-    ...base,
-    id: "project:node:subject",
-    definitionId: catalogPaletteDefinitionId(library, type),
-    children: [],
-    props: Object.fromEntries(
-      Object.entries(props).map(([key, value]) => [key, set(value)]),
-    ),
-    visual: { width: set(width) },
-  } as unknown as NodeEntry;
-  const row = {
-    ...base,
-    id: "project:node:row",
-    definitionId: catalogPaletteDefinitionId(library, "frame"),
-    children: [field.id],
-    sizing: parentWidth === undefined ? {} : { width: set(parentWidth) },
-    layout: {
-      display: set("flex"),
-      flexDirection: set("row"),
-      alignItems: set("flex-start"),
-    },
-  } as unknown as NodeEntry;
-  return {
-    format: "composition-catalog",
-    schemaVersion: 1,
-    libraryContractVersion: library.contractVersion ?? 52,
-    revision: 0,
-    projectId,
-    rootId: projectId,
-    entries: {
-      [projectId]: {
-        kind: "project",
-        id: projectId,
-        name: "field width",
-        pageIds: [pageId],
-        definitionIds: [],
-        overrideIds: [],
-        themeIds: [],
-        tokenIds: [],
-        stateVariableIds: [],
-        interactionIds: [],
-        assetIds: [],
-      },
-      [pageId]: {
-        kind: "page",
-        id: pageId,
-        name: "Main",
-        route: "/",
-        children: [row.id],
-      },
-      [row.id]: row,
-      [field.id]: field,
-    },
-  } as CatalogDocument;
-}
-
-const compose = (document: CatalogDocument) =>
-  new CatalogCompositionRoot(
-    new CatalogRuntime(
-      new CatalogGraph(document, library),
-      new CatalogStorage(indexedDB, `field-width-${Math.random()}`),
-    ),
-    createLayoutEngine(),
-    PAGE,
-    undefined,
-    undefined,
-    catalogTextMeasure,
-    "en-US",
-  );
+beforeAll(installFieldScene);
 
 /** Every box of the field, in tree order. */
 function fieldBoxes(root: CatalogCompositionRoot) {
@@ -186,28 +55,10 @@ function entryInk(type: string, props: Record<string, unknown>) {
   const textOf = (data: SkiaNodeData | undefined): SkiaNodeData | undefined =>
     data?.text ? data : data?.children?.map(textOf).find(Boolean);
   const drawn = textOf(getSkiaNode(input.id))!;
-  const ck = getCanvasKit();
-  const [width, height] = [500, 90];
-  const surface = ck.MakeSurface(width, height)!;
-  const draw = (data: SkiaNodeData) => {
-    const target = surface.getCanvas();
-    target.clear(ck.TRANSPARENT);
-    renderText(ck, target, data, skiaFontManager.getFontMgr()!);
-    surface.flush();
-    const image = surface.makeImageSnapshot();
-    const pixels = image.readPixels(0, 0, {
-      width,
-      height,
-      colorType: ck.ColorType.RGBA_8888,
-      alphaType: ck.AlphaType.Unpremul,
-      colorSpace: ck.ColorSpace.SRGB,
-    }) as Uint8Array;
-    image.delete();
-    return pixels;
-  };
+  const surface = getCanvasKit().MakeSurface(500, 90)!;
   try {
-    const own = draw(drawn).slice();
-    const wide = draw({
+    const own = textPixels(surface, drawn);
+    const wide = textPixels(surface, {
       ...drawn,
       width: 480,
       text: { ...drawn.text!, maxWidth: 460 },
@@ -253,21 +104,8 @@ function measure(
   )!;
   const rects = root.getGeometry([field.id, box.id, input.id]);
   const top = records.find((r) => r.parentId === "catalog:root")!;
-  const host = document.createElement("div");
-  host.style.cssText = `position:absolute;left:0;top:0;width:${PAGE.width}px;height:${PAGE.height}px`;
-  document.body.append(host);
-  const react = createRoot(host);
+  const { element, unmount } = mountDom(root, top.id);
   try {
-    flushSync(() =>
-      react.render(
-        createElement(I18nProvider, {
-          locale: "en-US",
-          children: renderCatalogDom(root, top.id),
-        }),
-      ),
-    );
-    const element = (id: string) =>
-      host.querySelector(`[data-catalog-id="${CSS.escape(id)}"]`)!;
     const dom = (id: string) => element(id).getBoundingClientRect().width;
     const text = String(props.value ?? props.placeholder ?? "");
     return {
@@ -286,8 +124,7 @@ function measure(
       text: domTextWidth(text, element(input.id)),
     };
   } finally {
-    react.unmount();
-    host.remove();
+    unmount();
   }
 }
 
