@@ -271,6 +271,7 @@ import {
   catalogFieldBox,
   catalogFieldBoxOfInput,
   catalogFieldErrorIcon,
+  catalogTextEntryHugs,
 } from "./fieldPrefix";
 import {
   catalogIsEmptyState,
@@ -4885,10 +4886,14 @@ function ownDerivedPropsBase(
       text = "•".repeat([...text].length);
     // These editable field parts expose the owner's raw value, including the empty state.
     // RAC still owns DOM input state; Canvas uses this channel to edit the owner prop.
-    const editableValue: Record<string, string> =
+    const editableValue: Record<string, string | boolean> =
       fieldType === "TextArea" || fieldType === "ColorField"
         ? { value: String(valueField.props.value ?? "") }
         : {};
+    // (Its end padding follows the field's width mode — `catalogFieldBoxInputEnd`: the Input is laid out ·
+    //  rendered again when that turns.)
+    if (fieldType === "SearchField" && catalogTextEntryHugs(valueField))
+      editableValue._fieldHugs = true;
     return text
       ? { ...editableValue, placeholder: text, _inputHasValue: true }
       : { ...editableValue, _inputHasValue: false };

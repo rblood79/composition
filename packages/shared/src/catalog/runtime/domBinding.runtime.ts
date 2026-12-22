@@ -196,12 +196,13 @@ import {
   catalogFieldBoxInputDomStyle,
   catalogFieldBox,
   catalogFieldBoxInputEnd,
+  catalogFieldBoxInputEndCss,
   CATALOG_FIELD_ERROR_ICON,
   catalogFieldBoxInputStart,
   catalogFieldBoxStyle,
-  catalogFieldBoxWidth,
   catalogFieldBoxDeviceLengths,
   catalogIsFieldPrefix,
+  catalogTextEntryHugs,
 } from "./fieldPrefix";
 import {
   catalogItemTrailingIcon,
@@ -860,31 +861,6 @@ function cssColor(value: unknown, alpha = 1): string | undefined {
   const channel = (offset: number) =>
     parseInt(hex.slice(offset, offset + 2), 16);
   return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${alpha})`;
-}
-
-/**
- * A field box's default width (S2 `fieldInput()`): inline-size containment with the width as the intrinsic size —
- * the box's parts (the browser's `<input size=20>`) do not size a Fit content field. `contain-intrinsic-width` is
- * a content-box length: less the box's own padding and border, as S2 writes it.
- */
-function fieldBoxContainment(
-  box: CSSProperties,
-  borderWidth: number,
-  width: string | undefined,
-): CSSProperties {
-  if (width === undefined) return {};
-  const edges = [
-    box.paddingLeft ?? box.padding ?? 0,
-    box.paddingRight ?? box.padding ?? 0,
-    box.borderLeftWidth ?? box.borderWidth ?? borderWidth,
-    box.borderRightWidth ?? box.borderWidth ?? borderWidth,
-  ]
-    .map((edge) => cssLength(edge as CatalogLength)!)
-    .filter((edge) => edge !== "0px");
-  return {
-    contain: "inline-size",
-    containIntrinsicWidth: `max(0px, calc(${[width, ...edges].join(" - ")}))`,
-  };
 }
 
 /** Layout fields the box model does not carry, as the Rust input reads them. */
@@ -3041,12 +3017,15 @@ function nodeTreeControlGroup(
                 catalogTypeName(root, field),
                 style,
               );
-              const css: CSSProperties = {
+              return {
                 display: style.display,
                 flexDirection: style.flexDirection,
                 alignItems: style.alignItems,
                 width: style.width,
                 ...(style.height !== undefined ? { height: style.height } : {}),
+                ...(style.minWidth !== undefined
+                  ? { minWidth: style.minWidth }
+                  : {}),
                 paddingTop: device.paddingTop ?? style.paddingTop,
                 paddingRight: device.paddingRight ?? style.paddingRight,
                 paddingBottom: device.paddingBottom ?? style.paddingBottom,
@@ -3060,17 +3039,6 @@ function nodeTreeControlGroup(
                   : {}),
                 // (A quiet box's corners · fill are the quiet state's — a SearchField's pill stays out.)
                 ...quietStyle(node, authoredStyle(root, node)),
-              };
-              return {
-                ...fieldBoxContainment(
-                  css,
-                  style.borderWidth,
-                  catalogFieldBoxWidth(
-                    field.props.size,
-                    catalogTypeName(root, field),
-                  )?.css,
-                ),
-                ...css,
               };
             })(),
             ...(disabled
@@ -3283,7 +3251,7 @@ function fieldInputBinding(
 function laidFieldBoxInput(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
-  end: number | undefined,
+  end: number | string | undefined,
   start: number | undefined,
 ): CSSProperties {
   return catalogFieldBoxInputDomStyle(
@@ -4289,10 +4257,12 @@ function ruleDom(
       placementOwnerType,
       placementOwner!.props,
       "var(--trigger-width)",
+      catalogTextEntryHugs(placementOwner!),
     );
     if (
-      placementOwnerType === "Select" &&
-      placementOwner!.props.isQuiet === true
+      defaults.width === "max-content" ||
+      (placementOwnerType === "Select" &&
+        placementOwner!.props.isQuiet === true)
     )
       style = { width: cssLength(defaults.width), ...style };
     const authoredWidth = node.sizing.width ?? node.visual.width;
@@ -7042,7 +7012,7 @@ export function renderNode(
     node.ruleId === "Input"
   ) {
     const inputStyle = { ...authoredStyle(root, node), ...styleOverride };
-    const inputEnd = catalogFieldBoxInputEnd(
+    const inputEnd = catalogFieldBoxInputEndCss(
       node,
       (id) => root.domInputs.get(id),
       (entry) => catalogTypeName(root, entry),

@@ -28,7 +28,7 @@ export type OverlayPlacement = {
   y: number;
   maxHeight: number;
   maxWidth?: number;
-  width?: number;
+  width?: number | "max-content";
   /**
    * The box's least width: px, or the author's CSS length in another unit (`50vw`) — the engine
    * takes it under the room as `min()`, as the DOM's `CatalogPopover` does.
@@ -354,7 +354,13 @@ export function catalogOverlayLayout(
       : {}),
     ...(minWidth !== undefined ? { minWidth: capped(minWidth) } : {}),
     ...(placement?.width !== undefined
-      ? { width: capped(placement.width) }
+      ? {
+          // (A keyword is no `min()` operand — the box's maximum caps it.)
+          width:
+            placement.width === "max-content"
+              ? placement.width
+              : capped(placement.width),
+        }
       : {}),
   };
 }

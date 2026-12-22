@@ -148,3 +148,69 @@ for (const type of ["Select", "ComboBox"]) {
     },
   );
 }
+
+it("ComboBox Fit content: 목록은 항목이 다 보이는 폭이고 입력칸보다 좁지 않다", async () => {
+  const workspace = new CatalogWorkspace(
+    new CatalogGraph(
+      newCatalogProjectDocument({
+        projectId: "project:project:picker-hug",
+        name: "Picker hug",
+      }),
+      library,
+    ),
+    new CatalogStorage(indexedDB, `picker-hug-${crypto.randomUUID()}`),
+    {
+      engine: createLayoutEngine(),
+      viewport: { width: 800, height: 700 },
+      autosaveSchedule: () => {},
+    },
+  );
+  const host = document.body.appendChild(document.createElement("div"));
+  host.style.width = "600px";
+  const reactRoot = createRoot(host);
+  try {
+    workspace.execute(
+      catalogPaletteInsertCommand(
+        {
+          graph: workspace.runtime.graph,
+          records: workspace.root.domInputs,
+          selection: () => [],
+          itemOfRecord: (id) => workspace.itemOfRecord(id),
+          pageContent: () => ({ kind: "node", id: "project:node:home-body" }),
+          newId: workspace.newId,
+        },
+        "ComboBox",
+        { placeholder: "", isOpen: true },
+      )!,
+    );
+    const root = workspace.root;
+    const of = (name: string) =>
+      [...root.domInputs.values()].find((n) => root.typeOf(n) === name)!;
+    const popover = of("Popover");
+    const canvas = (id: string) => root.getGeometry([id]).get(id)!.width;
+    const field = { kind: "node", id: of("ComboBox").sourceId } as never;
+    workspace.execute(
+      setFields({
+        targets: [field],
+        visual: { width: { kind: "set", value: "fit-content" } },
+      }),
+    );
+    expect(canvas(popover.id)).toBeGreaterThan(canvas(of("Group").id));
+    await act(async () =>
+      reactRoot.render(renderCatalogDom(root, of("ComboBox").id)),
+    );
+    await expect
+      .poll(() => document.querySelector(".react-aria-Popover"))
+      .not.toBeNull();
+    const list = document.querySelector(".react-aria-Popover")!;
+    const input = document.querySelector(".react-aria-FieldBox")!;
+    await expect
+      .poll(() => list.getBoundingClientRect().width)
+      .toBeGreaterThan(input.getBoundingClientRect().width);
+    for (const option of list.querySelectorAll<HTMLElement>("[role=option]"))
+      expect(option.scrollWidth).toBeLessThanOrEqual(option.clientWidth + 1);
+  } finally {
+    await act(async () => reactRoot.unmount());
+    host.remove();
+  }
+});

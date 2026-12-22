@@ -124,7 +124,10 @@ import {
   CATALOG_GROUP_TURNS_ON,
   CATALOG_VARIANT_FROM_OWNER,
 } from "../document/s2PropAlignment";
-import { isFieldControlGroup } from "../../domain/componentTraits";
+import {
+  CATALOG_TEXT_ENTRY_FIELDS,
+  isFieldControlGroup,
+} from "../../domain/componentTraits";
 import {
   catalogFieldBoxInputStyle,
   catalogFieldBox,
@@ -132,7 +135,8 @@ import {
   catalogFieldBoxInputStart,
   catalogFieldBoxOfInput,
   catalogFieldBoxStyle,
-  catalogFieldBoxWidth,
+  catalogFieldBoxTextEntry,
+  catalogTextEntryHugs,
 } from "./fieldPrefix";
 import {
   CATALOG_LINK_OUT_OWNERS,
@@ -1609,6 +1613,12 @@ function textLeaf(
     ...(runs ? { runs } : {}),
   };
 }
+
+/** An Input with the text it shows: its field's value is derived (`catalogDerivedProps` — a password's its dots). */
+const withDerivedText = (record: CatalogConsumerNode): CatalogConsumerNode =>
+  record.derivedProps
+    ? { ...record, props: { ...record.props, ...record.derivedProps } }
+    : record;
 
 /** A box's font size · weight as the DOM has them (its own declaration, else inherited). */
 interface CatalogInheritedFont {
@@ -6261,8 +6271,6 @@ export class CatalogCompositionRoot {
   private fieldBoxLayout(
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
-    /** The record's own style (what it writes — its authored padding · border). */
-    own: Readonly<Record<string, unknown>>,
   ): Record<string, unknown> {
     const edge = (value: number) => `${value}px`;
     const box = catalogFieldBox(record, get, this.typeOf);
@@ -6287,7 +6295,7 @@ export class CatalogCompositionRoot {
         wrote("borderWidth", `border${side}Width`)
           ? {}
           : { [`border${side}`]: edge(style.borderWidth) };
-      const layoutStyle: Record<string, unknown> = {
+      return {
         ...(wrote("display") ? {} : { display: style.display }),
         ...(wrote("flexDirection")
           ? {}
@@ -6296,6 +6304,9 @@ export class CatalogCompositionRoot {
         ...(wrote("width") ? {} : { width: style.width }),
         ...(style.height !== undefined && !wrote("height")
           ? { height: edge(style.height) }
+          : {}),
+        ...(style.minWidth !== undefined && !wrote("minWidth")
+          ? { minWidth: edge(style.minWidth) }
           : {}),
         ...(wrote("padding", "paddingY", "paddingTop")
           ? {}
@@ -6318,26 +6329,6 @@ export class CatalogCompositionRoot {
           ? { rowGap: edge(style.gap), columnGap: edge(style.gap) }
           : {}),
       };
-      // (The field's default width — the DOM's `contain: inline-size` + `contain-intrinsic-width`: the box
-      //  contributes it instead of its parts, less its own padding and border.)
-      const width = catalogFieldBoxWidth(
-        box.field.props.size,
-        this.typeOf(box.field),
-      );
-      if (width) {
-        const used = { ...own, ...layoutStyle };
-        const edges = [
-          "paddingLeft",
-          "paddingRight",
-          "borderLeft",
-          "borderRight",
-        ].reduce(
-          (sum, key) => sum + (Number.parseFloat(String(used[key] ?? 0)) || 0),
-          0,
-        );
-        layoutStyle.containedContentWidth = Math.max(0, width.px - edges);
-      }
-      return layoutStyle;
     }
     if (!catalogFieldBoxOfInput(record, get, this.typeOf)) return {};
     // The Input laid into the box: these are its defaults — what the author wrote on the Input wins
@@ -6357,6 +6348,7 @@ export class CatalogCompositionRoot {
     const unless = (keys: string[], values: Record<string, unknown>) =>
       wrote(...keys) ? {} : values;
     return {
+      ...this.fieldTextWidth(record, get),
       ...unless(["padding", "paddingY", "paddingTop"], { paddingTop: "0px" }),
       ...unless(["padding", "paddingY", "paddingBottom"], {
         paddingBottom: "0px",
@@ -6385,6 +6377,40 @@ export class CatalogCompositionRoot {
       }),
       ...unless(["minWidth"], { minWidth: `${input.minWidth}px` }),
       ...unless(["minHeight"], { minHeight: `${input.minHeight}px` }),
+    };
+  }
+  /**
+   * What an Input · TokenInput of a typed-text field contributes to its field's width: its text — the
+   * value, else the placeholder (the DOM's `field-sizing: content`). One line is its own minimum; a
+   * TextArea's · TokenField's wraps, so its minimum is the longest word. Empty: the DOM's caret, 1.
+   */
+  private fieldTextWidth(
+    record: CatalogConsumerNode,
+    get: (id: string) => CatalogConsumerNode | undefined,
+  ): Record<string, number> {
+    if (
+      !this.textMeasure ||
+      !catalogFieldBoxTextEntry(record, get, this.typeOf)
+    )
+      return {};
+    const type = this.typeOf(record);
+    const leaf = textLeaf(
+      withDerivedText(record),
+      type,
+      "",
+      inheritedLineHeight(record, get),
+    );
+    if (!leaf)
+      return type === "Input" ? { contentMinWidth: 1, contentMaxWidth: 1 } : {};
+    const size = this.textMeasure(leaf.text, leaf.font, undefined, leaf.runs);
+    const width = size.exactWidth ?? size.width;
+    const group = get(record.parentId);
+    const wraps =
+      type === "TokenInput" ||
+      (group && this.typeOf(get(group.parentId)!) === "TextArea");
+    return {
+      contentMinWidth: wraps ? Math.min(size.minWidth ?? width, width) : width,
+      contentMaxWidth: width,
     };
   }
   /** Anonymous text and group span boxes composed by the existing DOM bindings. */
@@ -6965,7 +6991,7 @@ export class CatalogCompositionRoot {
             ),
           }
         : {}),
-      ...(record.hidden ? {} : this.fieldBoxLayout(record, get, style)),
+      ...(record.hidden ? {} : this.fieldBoxLayout(record, get)),
       ...(!withoutAddedRoom &&
       !record.hidden &&
       catalogItemTrailingIcon(type, record.props) &&
@@ -7058,9 +7084,10 @@ export class CatalogCompositionRoot {
   textIntrinsicWidth(id: string): number | undefined {
     const record = this.records.get(id);
     if (!record || !this.textMeasure) return undefined;
+    const type = this.typeOf(record);
     const leaf = textLeaf(
-      record,
-      this.typeOf(record),
+      type === "Input" ? withDerivedText(record) : record,
+      type,
       "",
       inheritedLineHeight(record, (key) => this.records.get(key)),
     );
@@ -7521,7 +7548,10 @@ export class CatalogCompositionRoot {
         const rect = geometry.get(node.id);
         if (!rect) continue;
         const anchor = descriptor.anchor && absolute(descriptor.anchor.id);
+        const ownerHugs =
+          !!descriptor.owner && catalogTextEntryHugs(descriptor.owner);
         const input = [
+          ownerHugs,
           node.props,
           node.visual,
           node.sizing,
@@ -7563,6 +7593,7 @@ export class CatalogCompositionRoot {
             ownerType,
             descriptor.owner!.props,
             anchor.width,
+            ownerHugs,
           );
           if (
             node.sizing.width == null &&
@@ -8223,12 +8254,19 @@ export class CatalogCompositionRoot {
       const num = (value: CatalogLength | undefined) =>
         typeof value === "number" ? value : 0;
       const border = this.usedBorder(id);
+      // (A TokenInput's padding is its field box's — none, and at its end an invalid field's icon room:
+      //  `fieldBoxLayout`, what the engine laid it out with.)
+      const laid = wrappingFieldTextTypes.has(this.typeOf(record))
+        ? this.layout.getAppliedStyleObject(id)
+        : undefined;
+      const side = (key: "left" | "right") =>
+        laid
+          ? Number.parseFloat(
+              String(laid[key === "left" ? "paddingLeft" : "paddingRight"]),
+            ) || 0
+          : num(box.padding?.[key]);
       const contentWidth =
-        rect.width -
-        num(box.padding?.left) -
-        num(box.padding?.right) -
-        border.left -
-        border.right;
+        rect.width - side("left") - side("right") - border.left - border.right;
       const single = this.textMeasure!(
         leaf.text,
         leaf.font,
@@ -10451,6 +10489,7 @@ export class CatalogCompositionRoot {
           : []),
         ...(update.record.fillSizing ||
         update.record.fillLayout ||
+        CATALOG_TEXT_ENTRY_FIELDS.has(this.typeOf(update.record)) ||
         (hasLength(update.record) &&
           get(update.record.parentId) &&
           catalogFixedMainShrink(

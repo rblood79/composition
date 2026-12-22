@@ -5,6 +5,8 @@ import {
 } from "../../utils/fillSizing";
 import { catalogBoxModel } from "./boxModel";
 import type { CatalogConsumerNode } from "./compositionRoot";
+import { CATALOG_TEXT_ENTRY_FIELDS } from "../../domain/componentTraits";
+import { catalogTextEntryHugs, CONTENT_SIZE_KEYWORDS } from "./fieldPrefix";
 
 /**
  * ADR-248 Phase 4a-3d: a node's fill intent (ADR-224 `fillSizing`) projected against its parent's
@@ -22,7 +24,11 @@ export function catalogFillLayout(
 ): Record<string, string | number> | undefined {
   const parent = get(node.parentId);
   if (!parent) return undefined;
-  const fixed = catalogFixedMainShrink(node, parent, authoredVisual);
+  const fixed = withTextEntryRoom(
+    node,
+    typeOf(node),
+    catalogFixedMainShrink(node, parent, authoredVisual),
+  );
   if (!node.fillSizing) return fixed;
   const parentStyle = boxStyle(parent);
   const grand = get(parent.parentId);
@@ -65,6 +71,34 @@ export function catalogFillLayout(
   return Object.keys(layout).length ? layout : undefined;
 }
 
+/**
+ * A field of typed text stays in its parent however long the text is. A Fit content one is as wide as its
+ * text up to the parent; there the text ends in "…". Any other width is the author's: its automatic minimum
+ * would be the text (CSS `min-width: auto`), so a value typed on the page widened the row — it has none. A
+ * written minimum · maximum wins.
+ */
+function withTextEntryRoom(
+  node: CatalogConsumerNode,
+  type: string,
+  fixed: { flexShrink: number } | undefined,
+): Record<string, string | number> | undefined {
+  if (!CATALOG_TEXT_ENTRY_FIELDS.has(type)) return fixed;
+  const unset = (key: "minWidth" | "maxWidth") =>
+    node.sizing[key] == null &&
+    node.visual[key] === undefined &&
+    node.layout[key] === undefined;
+  return {
+    ...fixed,
+    ...(catalogTextEntryHugs(node)
+      ? unset("maxWidth")
+        ? { maxWidth: "100%" }
+        : {}
+      : unset("minWidth")
+        ? { minWidth: "0px" }
+        : {}),
+  };
+}
+
 function boxStyle(item: CatalogConsumerNode): Record<string, unknown> {
   const box = catalogBoxModel(item);
   return {
@@ -90,14 +124,6 @@ export function hasLength(node: CatalogConsumerNode): boolean {
     typeof node.visual.height === "string"
   );
 }
-
-/** Lengths that are not a fixed size (the box sizes from its content or its parent). */
-const CONTENT_SIZE_KEYWORDS = new Set([
-  "auto",
-  "fit-content",
-  "min-content",
-  "max-content",
-]);
 
 /**
  * A size the author wrote on the main axis of a flex parent is the size (Size Fixed · Parent ·

@@ -12,7 +12,10 @@ import { activeComponentRulesTable } from "../designSystem/active";
 import { PICKER_INVALID_ICON } from "../document/pickerTrigger";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type { CatalogConsumerNode } from "./compositionRoot";
-import { CATALOG_BOXED_FIELDS } from "../../domain/componentTraits";
+import {
+  CATALOG_BOXED_FIELDS,
+  CATALOG_TEXT_ENTRY_FIELDS,
+} from "../../domain/componentTraits";
 import { catalogLengthPx } from "./lengthPx";
 
 type CatalogRecordLookup = (id: string) => CatalogConsumerNode | undefined;
@@ -126,6 +129,33 @@ export function catalogFieldBoxOfInput(
   return group && catalogFieldBox(group, get, typeOf) ? group : undefined;
 }
 
+/** Lengths that are not a fixed size (the box sizes from its content or its parent). */
+export const CONTENT_SIZE_KEYWORDS: ReadonlySet<string> = new Set([
+  "auto",
+  "fit-content",
+  "min-content",
+  "max-content",
+]);
+/** Whether a field's width is its content's: no stated length, no fill. */
+export function catalogTextEntryHugs(field: CatalogConsumerNode): boolean {
+  const width = field.sizing.width ?? field.visual.width;
+  return (
+    !field.fillSizing?.width &&
+    (width == null || CONTENT_SIZE_KEYWORDS.has(String(width).trim()))
+  );
+}
+
+/** Whether an Input · TokenInput sits in the box of a field of typed text (`CATALOG_TEXT_ENTRY_FIELDS`). */
+export function catalogFieldBoxTextEntry(
+  input: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): boolean {
+  const group = catalogFieldBoxOfInput(input, get, typeOf);
+  const field = group && partParent(group, get, typeOf);
+  return !!field && CATALOG_TEXT_ENTRY_FIELDS.has(typeOf(field));
+}
+
 const px = (value: unknown, theme: "light" | "dark" = "light"): number => {
   const resolved =
     typeof value === "string" && value.startsWith("{")
@@ -190,28 +220,6 @@ function ruleBox(
   if (!spec || spec.boxEnd === undefined || spec.boxGap === undefined)
     return undefined;
   return { end: px(spec.boxEnd), gap: px(spec.boxGap) };
-}
-
-/**
- * A field's default width at a size (its rule's `boxWidth` — S2 `fieldInput()` `--defaultWidth`): the border-box
- * width its box Group contributes to a content-sized field, whatever is in the box. `css` = the device formula.
- * Undefined: the box contributes its parts (the date fields · TokenField).
- */
-export function catalogFieldBoxWidth(
-  size: unknown,
-  fieldType: string,
-): { px: number; css: string } | undefined {
-  const rule = (
-    activeComponentRulesTable() as Record<string, ComponentRule | undefined>
-  )[fieldType];
-  const sizes = rule?.sizes as Record<string, object> | undefined;
-  const spec = sizes?.[sizeKey(size)] ?? sizes?.[rule?.defaultSize ?? "M"];
-  const width = (spec as { boxWidth?: number } | undefined)?.boxWidth;
-  if (!spec || typeof width !== "number") return undefined;
-  return {
-    px: width,
-    css: catalogRuleLengthCss(spec, "boxWidth", `${width}px`),
-  };
 }
 
 /** The fields whose box has an end control (a stepper · button · clear button) — their rule holds the lengths. */
@@ -337,6 +345,7 @@ export function catalogFieldBoxStyle(
   alignItems: "center" | "flex-start";
   width: "100%";
   height?: number;
+  minWidth?: number;
   paddingTop: number;
   paddingRight: number;
   paddingBottom: number;
@@ -354,6 +363,10 @@ export function catalogFieldBoxStyle(
     alignItems: multiline ? "flex-start" : "center",
     width: "100%",
     ...(multiline ? {} : { height: box.height }),
+    // (S2 `fieldInput()` `minWidth: controlSize()` — what an empty Fit content field keeps.)
+    ...(CATALOG_TEXT_ENTRY_FIELDS.has(fieldType ?? "")
+      ? { minWidth: box.height }
+      : {}),
     paddingTop: multiline ? box.paddingY : 0,
     paddingRight: end,
     paddingBottom: multiline ? box.paddingY : 0,
@@ -414,7 +427,7 @@ export function catalogFieldBoxInputDomStyle(
   node: CatalogConsumerNode,
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
-  end?: number,
+  end?: number | string,
   start?: number,
 ): Record<string, string | number> {
   if (!catalogFieldBoxOfInput(node, get, typeOf)) return {};
@@ -424,6 +437,10 @@ export function catalogFieldBoxInputDomStyle(
     ...(end !== undefined ? { paddingRight: end } : {}),
     // (after a SearchField's glyph: S2 `text-to-visual`)
     ...(start !== undefined ? { paddingLeft: start } : {}),
+    // (Its text is its width — `compositionRoot.ts` `fieldTextWidth` on the Canvas — not the browser's `size=20`.)
+    ...(typeOf(node) === "Input" && catalogFieldBoxTextEntry(node, get, typeOf)
+      ? { fieldSizing: "content" }
+      : {}),
     background: "transparent",
     borderRadius: 0,
     boxShadow: "none",
@@ -438,7 +455,7 @@ type CatalogFieldBoxInputContentStyle = Omit<
 /**
  * The Input's end padding in its box: none (0) before a button — the box's gap is the room between
  * them (사용자 2026-11-13 「numberfield · combobox-group-input 의 padding-right 제거」) — and none in a
- * SearchField (its clear button ends the box). Undefined: its own rule's end padding (no button shown
+ * SearchField whose clear button ends the box. Undefined: its own rule's end padding (no button shown
  * in a NumberField · ComboBox, a prefix box of another field, or a DatePicker's DateInput — its
  * template lays its padding down).
  */
@@ -450,6 +467,38 @@ export function catalogFieldBoxInputEnd(
   const own = boxInputEnd(input, get, typeOf);
   const icon = catalogFieldErrorIcon(input, get, typeOf);
   return icon ? icon.inputEnd : own;
+}
+
+/**
+ * `catalogFieldBoxInputEnd` as the DOM writes it. A Fit content SearchField's clear button comes and goes with what is typed
+ * (RAC's `data-empty` · `data-readonly`), so its end padding follows the sheet's `--sf-no-clear`, not the record.
+ */
+export function catalogFieldBoxInputEndCss(
+  input: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): number | string | undefined {
+  const end = catalogFieldBoxInputEnd(input, get, typeOf);
+  const group = get(input.parentId);
+  const box = group && catalogFieldBox(group, get, typeOf);
+  if (
+    !box ||
+    typeOf(box.field) !== "SearchField" ||
+    !catalogTextEntryHugs(box.field)
+  )
+    return end;
+  const { sizes, defaultSize } = (
+    activeComponentRulesTable() as Record<string, ComponentRule>
+  ).Input;
+  const spec =
+    (sizes as Record<string, object>)[sizeKey(box.field.props.size)] ??
+    (sizes as Record<string, object>)[defaultSize ?? "M"]!;
+  const padding = catalogRuleLengthCss(
+    spec,
+    "paddingX",
+    inputBox(box.field.props.size).paddingX,
+  );
+  return `calc(var(--sf-no-clear, 0) * ${typeof padding === "number" ? `${padding}px` : padding})`;
 }
 
 /**
@@ -541,8 +590,13 @@ function boxInputEnd(
   // (A DatePicker's DateInput: no end padding — the box's gap is the room before its button,
   //  사용자 2026-11-13 「DatePicker 입력의 오른쪽 padding 도 0」. A DateRangePicker's two the same —
   //  the gap is the room around the dash and before the button, 2026-11-14.)
+  // (S2: 0 too without the clear button — empty · read-only. A Fit content one's text stood on the border then:
+  //  it ends as every field's, 2026-12-22.)
+  if (fieldType === "SearchField")
+    return box.buttoned || !catalogTextEntryHugs(box.field)
+      ? 0
+      : inputBox(box.field.props.size).paddingX;
   if (
-    fieldType === "SearchField" ||
     fieldType === "DatePicker" ||
     fieldType === "DateRangePicker" ||
     PLAIN_BOXED_FIELDS.has(fieldType)

@@ -164,8 +164,16 @@
   --form-label-align: end;
 }
 
+.react-aria-SearchField[data-empty="true"] {
+  --sf-no-clear: 1;
+}
+
 .react-aria-SearchField[data-empty="true"] .react-aria-Group > .react-aria-Button {
   display: none;
+}
+
+.react-aria-SearchField[data-readonly="true"] {
+  --sf-no-clear: 1;
 }
 
 .react-aria-SearchField[data-readonly="true"] .react-aria-Group > .react-aria-Button {

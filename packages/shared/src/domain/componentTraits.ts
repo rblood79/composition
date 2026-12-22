@@ -139,6 +139,20 @@ export const FIELD_CONTROL_GROUP_HOSTS: ReadonlySet<string> = new Set([
   "DateRangePicker",
 ]);
 /**
+ * The fields whose box holds typed text: a Fit content one is as wide as that text — the value, else the
+ * placeholder (사용자 결정 2026-12-22: the size sets the type and the padding, never a width). The box parts
+ * of the others (date segments, a Select's value) already are their content.
+ */
+export const CATALOG_TEXT_ENTRY_FIELDS: ReadonlySet<string> = new Set([
+  "TextField",
+  "TextArea",
+  "NumberField",
+  "ComboBox",
+  "SearchField",
+  "ColorField",
+  "TokenField",
+]);
+/**
  * Fields whose control Group is the field's box with or without a prefix: S2 draws the `FieldGroup`
  * around the input and its buttons — NumberField's steppers, ComboBox's · DatePicker's field button,
  * SearchField's glyph and clear button (`NumberField.tsx` · `ComboBox.tsx` · `DatePicker.tsx` ·

@@ -180,6 +180,7 @@ import {
 } from "./authoredPaintCanvas";
 import {
   CATALOG_BINDING_VISUAL_KEYS,
+  CATALOG_LINE_FIT_SLACK,
   catalogFontFamilies,
   catalogBoxModel,
   catalogGlyphSize,
@@ -1327,6 +1328,42 @@ function ruleShapeInput(
     singleLine: root.textKeptOnOneLine(node.id),
     truncates: inputTruncates(root, node, rule),
     ...(childPrimitive ? { childPrimitive } : {}),
+  };
+}
+
+/**
+ * A typed text painted at the width the layout measured for it: a Fit content field's box is exactly its
+ * text, so a paint that measured again (SkParagraph rounds the width down, the line breaker's Canvas 2D reads
+ * up to 1px wider) cut it to "…" or broke its line. A text that fits is one run; a wider one is cut or wraps.
+ */
+function withEntryTextWidth(
+  data: SkiaNodeData,
+  width: number | undefined,
+): SkiaNodeData {
+  if (width === undefined) return data;
+  const text = data.text;
+  const fits =
+    !!text &&
+    Math.fround(width) - Math.fround(text.maxWidth) < CATALOG_LINE_FIT_SLACK;
+  return {
+    ...data,
+    ...(text
+      ? {
+          text:
+            text.textOverflow === "ellipsis"
+              ? { ...text, intrinsicWidth: width }
+              : fits && text.whiteSpace === "pre-wrap"
+                ? { ...text, whiteSpace: "pre" as const }
+                : text,
+        }
+      : {}),
+    ...(data.children
+      ? {
+          children: data.children.map((child) =>
+            withEntryTextWidth(child, width),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -2812,8 +2849,10 @@ function bindInColorMode(
     StickyConstraints<string | null>
   > = new Map();
   const withSticky = (node: CatalogConsumerNode, given: SkiaNodeData) => {
-    const textData =
-      given.text?.textOverflow === "ellipsis"
+    const entry = /^(Input|TokenInput)$/.test(root.typeOf(node));
+    const textData = entry
+      ? withEntryTextWidth(given, root.textIntrinsicWidth(node.id))
+      : given.text?.textOverflow === "ellipsis"
         ? {
             ...given,
             text: {
