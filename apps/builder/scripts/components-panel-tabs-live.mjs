@@ -6,15 +6,15 @@
 //   BUILDER_URL=http://localhost:5174 node apps/builder/scripts/components-panel-tabs-live.mjs <out>
 //   (AUTH_STATE=<path> when the session file is in another checkout)
 import { chromium } from "playwright";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createIsolatedProject, loadStorageState } from "./perf-baseline.mjs";
+import { railButton } from "./railButton.mjs";
 
 const OUT = process.argv[2];
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BUILDER_URL ?? "http://localhost:5173";
 const AUTH =
   process.env.AUTH_STATE ?? "apps/builder/scripts/.auth-session.json";
-const state = JSON.parse(readFileSync(AUTH, "utf8"));
-state.origins = (state.origins ?? []).map((o) => ({ ...o, origin: BASE }));
 const browser = await chromium.launch({ headless: false, channel: "chrome" });
 const errors = [];
 const results = [];
@@ -26,7 +26,7 @@ const record = (id, pass, detail) => {
 };
 try {
   const context = await browser.newContext({
-    storageState: state,
+    storageState: loadStorageState(AUTH, BASE),
     viewport: { width: 1600, height: 1000 },
   });
   const page = await context.newPage();
@@ -35,29 +35,11 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(`console: ${m.text()}`);
   });
-  await page.goto(`${BASE}/dashboard`, { timeout: 60000 });
-  await page
-    .getByRole("button", { name: /new project/i })
-    .first()
-    .click({ timeout: 60000 });
-  await page.waitForTimeout(300);
-  await page.keyboard.type("Components panel tabs");
-  await page.keyboard.press("Enter");
-  await page.waitForURL(/\/builder\//, { timeout: 60000 });
-  await page.waitForSelector(".app:not(.builder-booting)", { timeout: 60000 });
-  await page.waitForFunction(
-    () => window.__COMPOSITION_CATALOG__?.workspace,
-    null,
-    { timeout: 60000 },
-  );
-  await page.waitForTimeout(1000);
+  await createIsolatedProject(page, BASE);
 
   const search = page.getByLabel("Search components");
   if (!(await search.isVisible().catch(() => false)))
-    await page
-      .getByRole("button", { name: "Components", exact: true })
-      .first()
-      .click();
+    await railButton(page, "components").click();
   await search.waitFor();
   const panel = page.locator(".panel:has(.component-search-field)");
   const tab = (name) => panel.getByRole("tab", { name, exact: true });

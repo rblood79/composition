@@ -1,32 +1,21 @@
 import { useSemanticLabel } from "@/i18n";
-import { useState, useEffect, useCallback } from "react";
+import { useEffect } from "react";
 import { SearchField } from "../../components/ui/SearchField";
 import { useRecentSearches } from "../../hooks/useRecentSearches";
 import "./ComponentSearch.css";
 
 interface ComponentSearchProps {
+  query: string;
   onSearchChange: (query: string) => void;
 }
 
-/**
- * ComponentSearch - Simple search field for filtering ComponentList
- *
- * Features:
- * - Real-time search query updates
- * - Filters ComponentList in real-time
- */
-export function ComponentSearch({ onSearchChange }: ComponentSearchProps) {
+/** The Components panel's search field — the panel owns the query (one search over its tabs). */
+export function ComponentSearch({
+  query,
+  onSearchChange,
+}: ComponentSearchProps) {
   const textLabel = useSemanticLabel();
-  const [query, setQuery] = useState("");
   const { addSearch } = useRecentSearches();
-
-  const handleChange = useCallback(
-    (value: string) => {
-      setQuery(value);
-      onSearchChange(value);
-    },
-    [onSearchChange],
-  );
 
   // 검색 기록 저장 (debounce: 1초 후 저장)
   useEffect(() => {
@@ -44,7 +33,7 @@ export function ComponentSearch({ onSearchChange }: ComponentSearchProps) {
       className="component-search-field"
       appearance="control"
       value={query}
-      onChange={handleChange}
+      onChange={onSearchChange}
       placeholder={textLabel("Search components…")}
       aria-label={textLabel("Search components")}
     />

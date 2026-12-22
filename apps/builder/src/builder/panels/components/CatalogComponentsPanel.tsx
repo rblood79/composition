@@ -13,7 +13,6 @@ import { catalogPageContentTarget } from "../../catalogRuntime/pageSettings";
 import { catalogPaletteInsertPlan } from "../../catalogRuntime/paletteInsert";
 import {
   CatalogWorkspaceGate,
-  useCatalogSession,
   useCatalogWorkspace,
 } from "../../catalogRuntime/react";
 import { useCatalogCommandRunner } from "../../catalogRuntime/commandRunner";
@@ -35,13 +34,8 @@ export function CatalogComponentsPanel() {
 function CatalogComponentsContent() {
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
-  const selected = useCatalogSession((state) => state.selection[0]?.identity);
   const insert = useCallback(
-    (
-      type: string,
-      _parentId?: string,
-      initialProps?: Record<string, unknown>,
-    ) => {
+    (type: string, initialProps?: Record<string, unknown>) => {
       const { pageId, definitionView } = workspace.session.getSnapshot();
       // The definition edit view inserts into its template root (no selection), not the page.
       const page = workspace.runtime.graph.getEntry(
@@ -95,26 +89,17 @@ function CatalogComponentsContent() {
   // ADR-306 (R5) — a Chart of a family type waits for its family's sample rows before the insert
   //   command runs (the command stays synchronous; the selection at that moment is the target).
   const handleAddElement = useCallback(
-    (
-      type: string,
-      parentId?: string,
-      initialProps?: Record<string, unknown>,
-    ) => {
+    (type: string, initialProps?: Record<string, unknown>) => {
       if (!chartCreationNeedsFamily(initialProps)) {
-        insert(type, parentId, initialProps);
+        insert(type, initialProps);
         return;
       }
       void completeChartCreationProps(initialProps!).then(
-        (props) => insert(type, parentId, props),
+        (props) => insert(type, props),
         (error: unknown) => notifyChartFamilyLoadFailed(error),
       );
     },
     [insert],
   );
-  return (
-    <ComponentsPanelView
-      handleAddElement={handleAddElement}
-      selectedElementId={selected ?? null}
-    />
-  );
+  return <ComponentsPanelView handleAddElement={handleAddElement} />;
 }

@@ -150,6 +150,9 @@ export const PALETTE_CATEGORIES = {
   overlays: { label: "Overlays", description: "Dialogs and popups" },
 } as const;
 
+/** 카테고리 `Section` 의 id — 본문의 Section 과 패널 머리의 전체 토글이 같이 읽는다. */
+export const paletteSectionId = (categoryKey: string) => `comp-${categoryKey}`;
+
 export interface PaletteItem {
   componentType?: string;
   initialProps?: Record<string, unknown>;

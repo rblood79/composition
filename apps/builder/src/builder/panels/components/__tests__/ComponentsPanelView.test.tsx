@@ -5,10 +5,10 @@ import { ComponentsPanelView } from "../ComponentsPanelView";
 
 afterEach(cleanup);
 
-function renderPanel() {
+function renderPanel(locale: "en-US" | "ko-KR" = "en-US") {
   const add = vi.fn();
   const view = render(
-    <I18nProvider initialLocale="en-US">
+    <I18nProvider initialLocale={locale}>
       <ComponentsPanelView handleAddElement={add} />
     </I18nProvider>,
   );
@@ -53,7 +53,7 @@ it("shares one search across the tabs and marks the tab that has matches", async
   expect(input.value).toBe("asset card");
   expect(screen.queryByText("Button")).toBeNull();
   fireEvent.click(await screen.findByText("Asset card"));
-  expect(add).toHaveBeenCalledWith("AssetCard", undefined, undefined);
+  expect(add).toHaveBeenCalledWith("AssetCard", undefined);
 
   fireEvent.click(screen.getByRole("tab", { name: "Blocks" }));
   fireEvent.change(input, { target: { value: "zzzzxyz" } });
@@ -62,4 +62,14 @@ it("shares one search across the tabs and marks the tab that has matches", async
       .getByRole("tab", { name: "Components" })
       .querySelector(".panel-icon-tab-dot"),
   ).toBeNull();
+});
+
+it("shows Korean component names, matches English and shows localized empty results", async () => {
+  const { container, add } = renderPanel("ko-KR");
+  const input = container.querySelector("input")!;
+  fireEvent.change(input, { target: { value: "zzzzxyz" } });
+  expect(await screen.findByText("컴포넌트를 찾을 수 없습니다")).toBeDefined();
+  fireEvent.change(input, { target: { value: "  asset card  " } });
+  fireEvent.click(await screen.findByText("에셋 카드"));
+  expect(add).toHaveBeenCalledWith("AssetCard", undefined);
 });

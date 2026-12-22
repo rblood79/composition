@@ -18,13 +18,31 @@ export type PaletteSearchItem = Omit<PaletteItem, "category"> & {
   categoryKey: string;
 };
 
+type PaletteGroups = Partial<Record<string, PaletteSearchItem[]>>;
+
+const groupByCategory = (items: PaletteSearchItem[]): PaletteGroups =>
+  Object.groupBy(items, (item) => item.categoryKey);
+
+const listedItems = getPaletteItems().filter(
+  // Not page elements: Slot (a layout definition's part) and the Library's card only (the app's
+  // toast shape).
+  (item) => !item.layoutOnly && !item.libraryOnly,
+);
+
+/** Every item the panel lists, in category order. */
+export const PALETTE_COMPONENTS: PaletteSearchItem[] = Object.entries(
+  PALETTE_CATEGORIES,
+).flatMap(([categoryKey, { label }]) =>
+  listedItems
+    .filter((item) => item.category === categoryKey)
+    .map((item) => ({ ...item, category: label, categoryKey })),
+);
+
+const PALETTE_GROUPS = groupByCategory(PALETTE_COMPONENTS);
+
 export interface PaletteSearch {
-  /** Every listed item, in palette order. */
-  allComponents: PaletteSearchItem[];
-  /** The items of each category, in category order. */
-  componentGroups: Record<string, PaletteItem[]>;
-  /** The matches by category — `null` when nothing matches or nothing is searched. */
-  filteredGroups: Partial<Record<string, PaletteSearchItem[]>> | null;
+  /** What the palette lists by category: the matches while searching, else every item. */
+  groups: PaletteGroups;
   isSearching: boolean;
   /** How many items match (0 when nothing is searched). */
   matchCount: number;
@@ -51,7 +69,8 @@ export function usePaletteSearch(searchQuery: string): PaletteSearch {
       (m): m is LocaleMessages => m !== undefined,
     ),
   );
-  const isSearching = searchQuery.trim() !== "";
+  const lowerQuery = searchQuery.trim().toLowerCase();
+  const isSearching = lowerQuery !== "";
   useEffect(() => {
     if (!isSearching || localeMessages.length === SUPPORTED_LOCALES.length) {
       return;
@@ -65,40 +84,10 @@ export function usePaletteSearch(searchQuery: string): PaletteSearch {
     };
   }, [isSearching, localeMessages.length]);
 
-  // 컴포넌트 그룹 — ADR-912 6 registry collapse §2-5 #1: catalog entry.panel 파생.
-  // getPaletteItems() 가 단일 source(catalog 파생 + PALETTE_ONLY overlay), 정적 배열 제거.
-  // category 순서 = PALETTE_CATEGORIES 키 순서.
-  const componentGroups = useMemo(() => {
-    const groups: Record<string, PaletteItem[]> = {};
-    for (const key of Object.keys(PALETTE_CATEGORIES)) groups[key] = [];
-    for (const item of getPaletteItems()) {
-      // (Slot — a layout definition's part, not a page element.)
-      if (item.layoutOnly) continue;
-      // (The Library's card only — the app's toast shape, not a page element.)
-      if (item.libraryOnly) continue;
-      (groups[item.category] ??= []).push(item);
-    }
-    return groups;
-  }, []);
-
-  const allComponents = useMemo(() => {
-    return Object.entries(componentGroups).flatMap(
-      ([categoryKey, components]) => {
-        const config =
-          PALETTE_CATEGORIES[categoryKey as keyof typeof PALETTE_CATEGORIES];
-        return components.map((comp) => ({
-          ...comp,
-          category: config.label,
-          categoryKey,
-        }));
-      },
-    );
-  }, [componentGroups]);
-
   // Tag → i18n key 매핑 (모든 locale 번역으로 검색 가능)
   const i18nLabelsMap = useMemo(() => {
     const map = new Map<string, string[]>();
-    for (const comp of allComponents) {
+    for (const comp of PALETTE_COMPONENTS) {
       const labels = (comp.searchLabels ?? []).map((label) =>
         label.toLowerCase(),
       );
@@ -112,16 +101,15 @@ export function usePaletteSearch(searchQuery: string): PaletteSearch {
       map.set(comp.type, labels);
     }
     return map;
-  }, [allComponents, localeMessages]);
+  }, [localeMessages]);
 
   // Fuzzy search results (다국어 지원)
   const searchResults = useMemo(() => {
-    if (!searchQuery.trim()) return null;
+    if (!isSearching) return null;
 
-    const lowerQuery = searchQuery.trim().toLowerCase();
     const words = lowerQuery.split(/\s+/);
 
-    const scored = allComponents.map((comp) => {
+    const scored = PALETTE_COMPONENTS.map((comp) => {
       const lowerLabel = comp.label.toLowerCase();
       const lowerTag = comp.type.toLowerCase();
       const lowerCategory = comp.category.toLowerCase();
@@ -186,20 +174,12 @@ export function usePaletteSearch(searchQuery: string): PaletteSearch {
     return scored
       .filter((item) => item.score > 0)
       .sort((a, b) => b.score - a.score);
-  }, [searchQuery, allComponents, i18nLabelsMap]);
+  }, [isSearching, lowerQuery, i18nLabelsMap]);
 
-  // Group search results by category
-  const filteredGroups = useMemo(() => {
-    if (!searchResults?.length) return null;
+  const groups = useMemo(
+    () => (searchResults ? groupByCategory(searchResults) : PALETTE_GROUPS),
+    [searchResults],
+  );
 
-    return Object.groupBy(searchResults, (comp) => comp.categoryKey);
-  }, [searchResults]);
-
-  return {
-    allComponents,
-    componentGroups,
-    filteredGroups,
-    isSearching,
-    matchCount: searchResults?.length ?? 0,
-  };
+  return { groups, isSearching, matchCount: searchResults?.length ?? 0 };
 }

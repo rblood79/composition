@@ -1,5 +1,5 @@
 /**
- * PanelIconTabList — 패널 아이콘 탭 줄 (선택된 탭에만 라벨). Navigator · Design 이 같이 쓴다 (2026-11-10).
+ * PanelIconTabList — 패널 아이콘 탭 줄 (선택된 탭에만 라벨). Navigator · Design · Components 가 같이 쓴다.
  *
  * 탭마다 아이콘을 두고 **선택된 탭만** 아이콘 옆에 이름을 단다. 탭 폭은 내용 (아이콘 + 라벨) 이 정한다 —
  * 남는 폭으로 늘이지 않는다 (탭 수에 따라 두 패널의 선택 탭 폭이 달라졌다). 나머지는 아이콘 폭만
@@ -12,7 +12,8 @@
  * - 선택된 탭만 라벨 → 지금 위치는 항상 글자로 읽힌다.
  * 종전 Navigator 는 폭 320 이상이면 모든 탭에 라벨을 달아 (container query) 두 패널의 탭이 달랐다.
  *
- * `marked` 탭은 선택되지 않았을 때 아이콘 우상단 dot 으로 표시한다 (Design 의 수정된 스타일 그룹).
+ * `marked` 탭은 선택되지 않았을 때 아이콘 우상단 dot 으로 표시한다 (Design 의 수정된 스타일 그룹 ·
+ * Components 의 검색 결과가 있는 탭).
  * 구조 class 는 `panelTabs.static.test.ts` 의 정본 조합 (`.panel-tablist` > `.panel-tab` +
  * `.panel-tab-label`) 이고, 아이콘 탭 모양은 `panel-system.css` §아이콘 탭이 소유한다.
  */
