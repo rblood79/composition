@@ -130,6 +130,25 @@ test("git-guard.sh는 금지 어휘 deny, 미요청 branch ask, 타 세션 변�
   assert.equal(branchOk.status, 0, branchOk.stderr);
   assert.equal(branchOk.stdout, "");
 
+  // 판정은 Claude hook 과 같은 scripts/git-policy.sh — worktree 의 main 통합은 통과, 이어 붙인 PR 생성은 ask
+  for (const [CommandLine, decision] of [
+    ["git push origin HEAD:main", undefined],
+    ["git push origin main && gh pr create --fill", "ask"],
+    ["git push --set-upstream origin feat/x", "ask"],
+  ]) {
+    const result = runHook("git-guard.sh", {
+      cwd: root,
+      lastUserInput: "변경 확인해줘",
+      toolCall: { name: "run_command", args: { CommandLine } },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.stdout ? JSON.parse(result.stdout).decision : undefined,
+      decision,
+      CommandLine,
+    );
+  }
+
   const fixture = mkdtempSync(join(tmpdir(), "agy-git-guard-"));
   try {
     spawnSync("git", ["init"], { cwd: fixture });
@@ -254,11 +273,24 @@ test("stop-gate.sh는 이 세션이 편집한 dirty TS가 실패할 때만 conti
     mkdirSync(join(fixture, "bin"), { recursive: true });
     writeFileSync(
       join(fixture, "bin/pnpm"),
-      '#!/bin/sh\necho "TS2322: fake type error" >&2\nexit 1\n',
+      '#!/bin/sh\necho "pnpm-args: $*" >&2\nexit 1\n',
       { mode: 0o755 },
     );
+    for (const name of ["p", "q"]) {
+      mkdirSync(join(fixture, `packages/${name}/src`), { recursive: true });
+      writeFileSync(
+        join(fixture, `packages/${name}/package.json`),
+        JSON.stringify({
+          name: `gate-${name}`,
+          scripts: { "type-check": "tsc" },
+        }),
+      );
+    }
 
-    writeFileSync(join(fixture, "other.ts"), "export const x = 1;\n");
+    writeFileSync(
+      join(fixture, "packages/q/src/other.ts"),
+      "export const x = 1;\n",
+    );
     mkdirSync(join(fixture, ".agent/session-edits"), { recursive: true });
     writeFileSync(
       join(fixture, ".agent/session-edits/conv-3.txt"),
@@ -285,12 +317,12 @@ test("stop-gate.sh는 이 세션이 편집한 dirty TS가 실패할 때만 conti
     assert.equal(docsOnly.stdout, "");
 
     writeFileSync(
-      join(fixture, "mine.ts"),
+      join(fixture, "packages/p/src/mine.ts"),
       "export const y: number = 'bad';\n",
     );
     writeFileSync(
       join(fixture, ".agent/session-edits/conv-3.txt"),
-      "mine.ts\n",
+      "packages/p/src/mine.ts\n",
     );
     const tsFail = runHook(
       "stop-gate.sh",
@@ -306,7 +338,12 @@ test("stop-gate.sh는 이 세션이 편집한 dirty TS가 실패할 때만 conti
     assert.equal(tsFail.status, 0, tsFail.stderr);
     const parsed = JSON.parse(tsFail.stdout);
     assert.equal(parsed.decision, "continue");
-    assert.match(parsed.reason, /pnpm type-check 실패/);
+    assert.match(parsed.reason, /type-check 실패/);
+    assert.match(
+      parsed.reason,
+      /pnpm-args: --filter gate-p run type-check$/,
+      "이 세션이 고친 패키지만 검사한다",
+    );
 
     const canceled = runHook(
       "stop-gate.sh",

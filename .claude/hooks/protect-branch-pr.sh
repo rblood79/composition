@@ -10,24 +10,12 @@
 # 후속 보강.
 #
 # 동작:
-#   1. tool_input.command 가 다음 패턴 매칭 시 검증 진입:
-#      - `git checkout -b <branch>` (단 main / master 외)
-#      - `git switch -c <branch>`
-#      - `git push -u origin <branch>` (단 origin main 외)
-#      - `git push origin <branch>` (단 origin main 외)
-#      - `gh pr create ...`
-#   2. transcript_path 에서 직전 8개 사용자 메시지 추출
-#   3. 사용자 명시 PR/branch 발의 표현 grep — 미발견 시 deny
+#   1. 명령을 하나씩 나눠 branch 만들기 · main 이 아닌 곳으로 push · PR 생성을 찾는다
+#      (판정 · 사용자 메시지 추출 · 통과 표현은 scripts/git-policy.sh — Antigravity git-guard 와 같은 정본).
+#   2. transcript 의 최근 사용자 메시지 8개에 요청 표현이 있으면 통과, 없으면 deny.
+#   3. transcript 를 읽을 수 없거나 명령을 판정하지 못하면 ask.
 #
-# 통과 표현 (case-insensitive):
-#   - 한국어: "PR 생성" / "PR 만들" / "PR 머지" / "branch 분기" / "branch 분리"
-#     / "feature branch" / "워크트리 push" / "외부 branch push"
-#   - 영어: "create PR" / "make PR" / "merge PR" / "new branch" / "branch fork"
-#     / "feature branch" / "/gh pr"
-#
-# 통과 안 됨 (일상 git 명령):
-#   - "이거 push 해줘" (단순 push, branch 명시 없음 → main push 가정)
-#   - "git checkout main" / "git checkout <existing-branch>" (기존 branch 전환)
+# 통과 (일상 git 명령): `git push origin main` · `HEAD:main` · `git checkout <기존 branch>` · branch 목록/삭제.
 
 set -euo pipefail
 
@@ -43,97 +31,36 @@ fi
 
 [ -z "$COMMAND" ] && exit 0
 
-# 차단 대상 명령 패턴 매칭
-# - git checkout -b <name> / git switch -c <name>
-# - git push -u origin <name> (main 제외)
-# - git push origin <name> (main 제외)
-# - gh pr create
-TRIGGERED=""
+# shellcheck source=/dev/null
+. "$(cd "$(dirname "$0")/../.." && pwd)/scripts/git-policy.sh"
 
-if echo "$COMMAND" | grep -qE '\bgit[[:space:]]+(checkout[[:space:]]+-b|switch[[:space:]]+-c)[[:space:]]+'; then
-  # 신규 branch 분기 — main/master 분기는 통과 (drift fallback)
-  if echo "$COMMAND" | grep -qE '\b(checkout[[:space:]]+-b|switch[[:space:]]+-c)[[:space:]]+(main|master)\b'; then
-    exit 0
-  fi
-  TRIGGERED="git checkout -b / switch -c (신규 branch 분기)"
+KINDS=$(git_policy_triggers "$COMMAND") && POLICY_RC=0 || POLICY_RC=$?
+[ "$POLICY_RC" -eq 1 ] && exit 0
+if [ "$POLICY_RC" -eq 0 ]; then
+  TRIGGERED=$(git_policy_describe "$KINDS")
+else
+  TRIGGERED="명령을 판정하지 못함 (scripts/git-policy.sh)"
 fi
-
-if echo "$COMMAND" | grep -qE '\bgit[[:space:]]+push[[:space:]]+(-u[[:space:]]+)?origin[[:space:]]+'; then
-  # origin main / master push 는 통과 (default 흐름). 목적지가 main 인 refspec (`HEAD:main` ·
-  # `<branch>:main`) 도 통과 — worktree 세션이 main checkout 을 거치지 않고 통합하는 경로다
-  # (git-workflow.md §3, 2026-12-15). 출발만 main 인 refspec (`main:feature/x`) 은 branch push 라 막는다.
-  if echo "$COMMAND" | grep -qE '\bpush[[:space:]]+(-u[[:space:]]+)?origin[[:space:]]+([^[:space:]:]+:)?(main|master)([[:space:];&|]|$)'; then
-    exit 0
-  fi
-  # branch 명시 없는 단순 push 도 통과
-  if echo "$COMMAND" | grep -qE '\bgit[[:space:]]+push[[:space:]]*$'; then
-    exit 0
-  fi
-  TRIGGERED="${TRIGGERED:+$TRIGGERED + }git push origin <branch> (main 외)"
-fi
-
-if echo "$COMMAND" | grep -qE '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
-  TRIGGERED="${TRIGGERED:+$TRIGGERED + }gh pr create"
-fi
-
-[ -z "$TRIGGERED" ] && exit 0
 
 # 여기 도달 = 차단 대상 명령. transcript 에서 사용자 명시 발의 evidence 검증
-if [ -z "$TRANSCRIPT" ] || [ ! -f "$TRANSCRIPT" ]; then
-  # transcript 접근 불가 → 안전하게 ask
+if [ "$POLICY_RC" -ne 0 ] || [ -z "$TRANSCRIPT" ] || [ ! -f "$TRANSCRIPT" ]; then
+  # 판정 실패 · transcript 접근 불가 → 안전하게 ask
   if command -v jq >/dev/null 2>&1; then
     jq -n --arg t "$TRIGGERED" '{
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
         permissionDecision: "ask",
-        permissionDecisionReason: ("branch/PR 명령 — transcript 검증 불가, 사용자 1회 confirm 필요: " + $t)
+        permissionDecisionReason: ("branch/PR 명령 — 검증 불가, 사용자 1회 confirm 필요: " + $t)
       }
     }'
   else
-    echo "branch/PR 명령 — transcript 접근 불가: $TRIGGERED" >&2
+    echo "branch/PR 명령 — 검증 불가: $TRIGGERED" >&2
     exit 2
   fi
   exit 0
 fi
 
-# 직전 사용자 메시지 (userType=external + content=string) 최근 8개
-#
-# 2026-07-11 오탐 방지 (derived-adr-block.sh 2026-06-01 fix 를 이 hook 에도 반영):
-#   jq 필터가 system 주입 메시지(<task-notification> / slash command / local-command
-#   stdout / 자율 loop tick / bash-input 등)도 userType=external + content=string 으로
-#   통과시켜, 이것들이 tail 윈도우를 잠식 → 진짜 사용자 입력("PR 만들어줘")가 윈도우 밖으로
-#   밀려남 → deny 오탐. 본 hook 은 derived-adr-block 과 달리 deny(강한 차단)를 쓰므로
-#   오염 시 사용자의 정당한 발의조차 막는 손실이 더 크다.
-#   → system 주입 패턴을 사용자 입력에서 제외한 뒤 tail -8 (마진 확대) 로 진짜 입력만 검사.
-RECENT_USER_MSG=$(jq -r '
-  select(.type == "user"
-    and (.userType // "") == "external"
-    and ((.message.content // "") | type) == "string")
-  | .message.content
-  | select(
-      (startswith("<task-notification") | not)
-      and (startswith("<command-") | not)
-      and (startswith("<local-command") | not)
-      and (startswith("<bash-input>") | not)
-      and (startswith("<bash-stdout>") | not)
-      and (startswith("<bash-stderr>") | not)
-      and (startswith("Caveat:") | not)
-      and (contains("autonomous-loop") | not)
-      and (startswith("# Autonomous loop") | not)
-      and (startswith("You scheduled this tick") | not)
-      and (startswith("Use PushNotification") | not)
-      and ((. | gsub("^[[:space:]]+";"")) != "")
-    )
-' "$TRANSCRIPT" 2>/dev/null | tail -8)
-
-# 발의 의도 키워드 매칭 (case-insensitive)
-# 발의 (생성/머지):
-#   - 한국어: "PR 생성/만들/머지" / "branch 분기/분리/생성" / "feature branch" / "워크트리 push"
-#   - 영어: "create PR" / "make PR" / "merge PR" / "new branch" / "branch fork" / "feature branch" / "/gh pr"
-# 정리 (cleanup/삭제):
-#   - 한국어: "branch 정리/삭제" / "stale 정리" / "stale 브랜치" / "branch prune"
-#   - 영어: "delete branch" / "prune branch" / "cleanup branch" / "stale branch"
-if echo "$RECENT_USER_MSG" | grep -qiE 'PR[[:space:]]*(생성|만들|머지|올려|올려줘|create|make|merge)|(생성|만들|create|make|new)[[:space:]]*(PR|branch|브랜치)|(branch|브랜치)[[:space:]]*(분기|분리|생성|fork|create|new|push|정리|삭제|prune|cleanup|delete)|(정리|삭제|prune|cleanup|delete|stale)[[:space:]]*(branch|브랜치)|feature[[:space:]]*branch|워크트리[[:space:]]*push|gh[[:space:]]*pr|stale[[:space:]]*(정리|cleanup|prune)'; then
+if git_policy_requested "$(recent_user_messages "$TRANSCRIPT" 8)" "$KINDS"; then
   exit 0
 fi
 
@@ -158,7 +85,7 @@ REASON_TEXT=$(cat <<INNER_EOF
 3. PR 가 정말 필요하면 사용자 명시 발의 ("PR 생성해줘") 받은 후 재시도
 
 [Edge case 우회]
-- worktree 작업도 main 직접 통합 (PR 불필요): worktree commit → main worktree merge → git push origin main
+- worktree 작업도 main 직접 통합 (PR 불필요): git fetch origin && git rebase origin/main → git push origin HEAD:main
 - 사용자 명시 "PR 만들어줘" 시점에만 통과 — 자동 발의 절대 금지
 INNER_EOF
 )

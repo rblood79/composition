@@ -94,10 +94,16 @@ if printf '%s\n' "$SESSION_DIRTY" | grep -qE '^docs/adr/(completed/)?[^/]+\.md$'
   fi
 fi
 
-# 4. TypeScript type-check (이 세션이 편집해 아직 dirty 인 .ts/.tsx 가 있을 때만)
-if printf '%s\n' "$SESSION_DIRTY" | grep -qE '\.(ts|tsx)$'; then
-  if ! TC_OUTPUT=$(pnpm type-check 2>&1); then
-    agy_emit_decision "continue" "pnpm type-check 실패. 타입 오류를 수정하세요:
+# 4. TypeScript type-check — 이 세션이 편집해 아직 dirty 인 .ts/.tsx 가 속한 패키지만
+#    (2026-12-22 사용자 결정, .claude/hooks/type-check-gate.sh 와 같은 범위. 전체는 codex:preflight)
+FILTERS=()
+for dir in $(printf '%s\n' "$SESSION_DIRTY" | grep -E '\.(ts|tsx)$' | grep -oE '^(apps|packages)/[^/]+' | sort -u); do
+  name=$(jq -r 'select(.scripts["type-check"] != null) | .name // empty' "$dir/package.json" 2>/dev/null || true)
+  [ -n "$name" ] && FILTERS+=(--filter "$name")
+done
+if [ "${#FILTERS[@]}" -gt 0 ]; then
+  if ! TC_OUTPUT=$(pnpm "${FILTERS[@]}" run type-check 2>&1); then
+    agy_emit_decision "continue" "type-check 실패 (pnpm ${FILTERS[*]} run type-check). 타입 오류를 수정하세요:
 
 $(printf '%s\n' "$TC_OUTPUT" | tail -40)"
     exit 0
