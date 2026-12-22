@@ -12,7 +12,11 @@ const { state, steps, synchronous, result } = vi.hoisted(() => {
     unknown: 0,
   };
   return {
-    state: { collections: new Map(), isLoading: false },
+    state: {
+      collections: new Map(),
+      runtimeReads: new Map(),
+      isLoading: false,
+    },
     steps: vi.fn(function* () {
       yield;
       return result;
@@ -28,6 +32,7 @@ vi.mock("../../../stores/data", () => ({
 vi.mock("../utils/dataCheck", () => ({
   dataCheckSteps: steps,
   dataCheck: synchronous,
+  withWholeRows: (tables: unknown[]) => tables,
 }));
 
 import { useDataCheck } from "./useDataCheck";

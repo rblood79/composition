@@ -70,3 +70,58 @@
 2. Builder 저장소 쪽 소비 자리는 `stores/utils/dataActions.ts` 의 `createExecuteApiEndpointAction` — 같은 endpoint 요청을 쓰는 반복 호출로 `runtimeRows` 를 채운다. 취소 · 동시 실행 합치기는 기존 `executeApiEndpoint` 규칙을 따른다.
 3. 점검의 `complete` 는 이 읽기가 끝난 뒤 스냅샷으로만 바뀐다 (G1 의 부분 수신 시험에 「전체 읽기 뒤 완전」 행을 더한다).
 4. 완료 기준 — 미확인 줄 버튼 → 읽는 중 → 위반 · 정상으로 풀림, 중단 사유 표시 (실제 Builder live 1회와 독립 확인 1회), G5 교차 시험, Preview 읽기 시험 전량 통과.
+
+## 6. Phase 4 기록 (2026-12-22, 사용자 「시작해」)
+
+**구조** — Builder 는 새 루프를 만들지 않았다. shared 에 전체 읽기가 이미 두 곳 있었다: 세션 목록의 `loadAll` (쪽마다 보인다) 과 한 번에 내는 `catalogCompletePages` (Chart · 일정 · 보기). Builder 의 `readEndpointWhole` (`collections/wholeRead.ts`) 은 뒤의 것을 쓰고, 둘이 같이 판정해야 하는 넷 (`endpointAnswerComplete` · `cursorHasPlace` · `endpointPageRequest` · `endpointAnswersByParent`) 을 세션에서 옮겨 같이 부른다. 응답 해석은 `loadCollectionEndpoint` 에서 `readEndpointAnswer` 로 꺼내 Builder 의 한 번 실행도 같은 해석으로 끝을 읽는다. 요청을 보내는 방법만 `fetcher` 로 받는다 (Builder: `endpointWholeRead.ts` — secret 치환 · origin 검사 · redirect 금지 · dev proxy, 템플릿은 `{{ cursor }}` = 쪽 · 다른 load 인자 = 빈 값 · secret = 값 · 그 밖 = 거절).
+
+- 처음에는 세션 `loadAll` 을 단계 함수로 다시 쓰려 했다가 되돌렸다 — `catalogCompletePages` 가 같은 규칙 (총수 도달 · 상한 · 같은 커서 · 행 없는 쪽 · 총수보다 적음) 을 이미 한 번에 내는 꼴로 갖고 있어 셋째 루프가 된다.
+- 완전 여부: Builder 저장소 `runtimeReads` (`{ complete, reason?, reading? }`) · 캐시 레코드 `CollectionRuntimeRow.complete`. `setRuntimeRows` 는 완전 여부를 같이 받고, 주지 않는 쓰기 (데이터 변경 · 옛 경로) 는 「모름」 으로 지운다. 점검 hook 은 완전한 표의 id 목록을 글자 하나로 구독해 (읽는 중 표시는 다시 돌리지 않는다) `withWholeRows` 로 그 표의 행을 전체 스냅샷 (`referenceRows`, `partial` 없음) 으로 넘긴다.
+- 읽기 중 다른 실행 · 읽기가 시작되거나 (ADR-218 seq) 원천이 바뀌면 (지문) 결과를 쓰지 않는다. 멈춘 읽기는 행을 쓰지 않고 사유만 남긴다 (한 번 실행이 더 많은 행을 갖고 있을 수 있다).
+
+**시험** (원복 RED 12/12 — 각 행 수정본 바이트 복원 `cmp` 확인. 아래 셋은 advisor 검토로 찾은 결함의 수리: 봉투 응답을 한 행으로 써서 받은 행을 덮던 것 · 더 늦은 실행이 실패하면 버튼이 「읽는 중」 에 남던 것 · 기본 주소의 secret 이 치환되지 않던 것)
+
+| 변경 자리                                          | 시험                                                          | 원복 결과 |
+| -------------------------------------------------- | ------------------------------------------------------------- | --------- |
+| 한 번 실행의 완전 판정 (`runAnswerRead`)           | `dataActions.readAll.test.ts` 「total reached」               | 1 실패    |
+| 전체 읽기 결과 쓰기 (`setRuntimeRows`)             | `dataActions.readAll.test.ts`                                 | 2 실패    |
+| 완전한 표의 스냅샷 (`withWholeRows`)               | `dataCheck.test.ts` 「known whole」                           | 1 실패    |
+| 미확인 줄 버튼 (`canRead`)                         | `DataCheckView.test.tsx` 「Read all」                         | 1 실패    |
+| 계층 API 거절 (`endpointAnswersByParent`)          | `adr350WholeReadParity.test.tsx`                              | 1 실패    |
+| Builder 의 커서 치환 (`builderEndpointResolver`)   | `adr350WholeReadParity.test.tsx` (G5)                         | 4 실패    |
+| 행 목록 없는 응답의 거절 (`unmapped`)              | `dataActions.readAll.test.ts` 「response path does not name」 | 1 실패    |
+| 더 늦은 실행이 실패한 뒤 「읽는 중」 복원          | `dataActions.readAll.test.ts` 「newer run that failed」       | 1 실패    |
+| 기본 주소의 secret 치환                            | `dataActions.readAll.test.ts` 「secret in the base address」  | 1 실패    |
+| 보내지 않은 쪽 형식의 끝 판정 (판독 HIGH-1)        | `dataActions.readAll.test.ts` 「HIGH-1」                      | 1 실패    |
+| 멈춘 읽기는 행을 쓰지 않음 (판독 MEDIUM-2)         | `dataActions.readAll.test.ts` 「MEDIUM-2」                    | 2 실패    |
+| API · 필드를 고치면 완전 표시 무효 (판독 MEDIUM-3) | `dataActions.readAll.test.ts` 「MEDIUM-3」                    | 1 실패    |
+
+- G5 (`adr350WholeReadParity.test.tsx`): Preview 세션 (보기가 여기서 돌아 전체를 읽는 목록) 과 Builder `readEndpointWhole` 이 같은 서버에 같은 요청 순서를 보내고 같은 완전 여부를 낸다 — 주소의 커서 (3 요청 · 완전), 같은 커서 반복 · 이미 지난 커서 (멈춤), 전체 수보다 적음, 커서를 실을 자리 없음 (`body` 형식 GET). 계층 API 는 Builder 가 요청 0 으로 사유 `treeLevels`.
+- 회귀: shared `collections` · `catalog/runtime` 1,424 · builder `src/preview` 2,017 · 데이터 패널 · 저장소 · i18n 795 통과 (모두 판독 수리 뒤 코드), builder · shared type-check 0.
+
+**판독 (reviewer 1회 + 수리 검증 1회 — HIGH 0 으로 닫음)**
+
+- HIGH-1: 쪽 번호 형식 (`pageSize`) 을 선언한 endpoint 를 한 번 실행하면 요청에 쪽 param 이 없어 서버 기본 크기로 답하는데, 「선언한 크기보다 짧은 쪽 = 끝」 으로 읽어 일부 행을 완전으로 표시했다 → 보내지 않은 쪽 형식은 전체 수가 있을 때만 판정한다.
+- MEDIUM-2: 둘째 쪽 이후의 실패가 받아 둔 행을 첫 쪽으로 덮었다 → 멈춘 읽기는 행을 쓰지 않고, 요청 실패는 사유 `failed`.
+- MEDIUM-3: API · 필드를 고친 뒤에도 완전 표시가 남았다 → 표시에 `basis` (`runtimeReadBasis` — 요청 · 응답 읽기 · 필드) 를 두고 지금 값과 같을 때만 센다.
+- LOW deferred: 같은 세션에서 secret 값만 바꾸면 표시가 남는다 (새로고침 때 `sourceRev` 가 버림) · 관계 미확인 줄의 원인이 대상 표의 부분 행일 때 버튼은 원천 표를 읽는다 · 지문 준비 (`getSecretRevisions`) 가 던지면 「읽는 중」 이 남는다 (IndexedDB 실패 한정).
+
+**live 1차 (2026-12-22, 판독 수리 전 코드 · evaluator 독립 확인 — PASS 5/5)** — 가짜 조회 서버 (`mock-query-server.mjs`, 120 행 · `_page` / `_limit` · `X-Total-Count`, 115 번째 행만 key `r3` 를 다시 씀) 와 실제 Builder (dev 5173 · headed Chrome · Playwright · 영어 UI · CPU throttle 없음). 표 · API 는 모두 UI 로 만들었다 (API 편집기의 Querying → json-server · Page size 50 으로 `querySerialization` 설정 가능 확인).
+
+- C1: `_limit=50` 으로 한 번 실행 (50 행 · `complete=false`) → 점검에 「Items · id Key coverage is incomplete」 미확인 줄과 「Read all」 버튼.
+- C2: 누르는 동안 버튼이 `Read all` → `Reading…` (막힘) → 사라짐 (MutationObserver 기록), 저장소 120 행 · `complete=true`.
+- C3: 점검이 다시 돌아 「r3 ×2 A key held by more than one row」 위반 1 · 미확인 0.
+- C4: `_limit=200` 한 번 실행 → 미확인 없이 곧바로 위반 (`complete=true`). 그 전 `_limit=50` 재실행 때는 미확인과 버튼이 돌아왔다 (앞선 전체 읽기의 완전 표시가 남지 않음).
+- C5: console error · pageerror 0.
+- 관찰 (이번 변경 밖): Items 표 격자는 API 로 받은 행을 그리지 않고 「No rows yet」 — 머리줄의 key 상태는 받은 120 행을 반영했다.
+- 증거: `.agent/runs/20261222-073145-adr-350-adr-350-phase-4-shared-builder/artifacts/evaluator/` (`24-C1-datacheck-unknown.png` · `26-C3-after-read.png` · `31-C4-rerun-limit200.png` · `C2-C3-read-all.json` · `console.log`).
+
+**live 재확인 (2026-12-22, 판독 수리 뒤 코드 · 같은 evaluator · 같은 조건 — PASS 5/5)**
+
+- R1: 50 행 미확인 → 「Read all」 → `Reading…` → 120 행 · 위반 r3 ×2 · 미확인 0.
+- R2: 새로고침 뒤에도 120 행 · `complete=true` · 위반 1 · 미확인 0.
+- R3 (MEDIUM-3): Params 에 `q=x` 를 더하면 실행하지 않아도 미확인 줄과 버튼이 돌아온다. 고치기 전에 받은 행의 위반 줄은 남는다.
+- R4 (MEDIUM-2): `_page=2` 만 500 → 받아 둔 50 행 유지 · 「The request failed.」 · 버튼 다시 누를 수 있음. 막은 것을 풀고 다시 누르면 120 행 · 위반 1.
+- R5: console error 2 건은 일부러 낸 500 뿐, pageerror 0.
+- 관찰: 작성한 `_limit=50` param 과 page size 가 겹치면 요청에 `_limit` 이 두 번 실린다 (결과 영향 없음).
+- 증거: 같은 run 의 `artifacts/evaluator/recheck/`.

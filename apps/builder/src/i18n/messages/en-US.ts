@@ -2732,6 +2732,20 @@ const catalog: TranslationKeys = {
     "dataCheck.openRow": "Show row",
     "dataCheck.openField": "Open field",
     "dataCheck.openTable": "Open table",
+    "dataCheck.readAll": "Read all",
+    "dataCheck.reading": "Reading…",
+    "dataCheck.readStop.refused": "More than 10,000 rows — not read in full.",
+    "dataCheck.readStop.incomplete":
+      "Read to the end, but fewer rows than the total or no end declared — not known to be complete.",
+    "dataCheck.readStop.noProgress":
+      "The server returned a page it already gave — reading stopped.",
+    "dataCheck.readStop.cursorUnsendable":
+      "The request has no place for the next page's cursor. Add cursor to the API address or set a page-number format.",
+    "dataCheck.readStop.treeLevels":
+      "A hierarchy API that answers by parent cannot be read in full from the table alone.",
+    "dataCheck.readStop.failed": "The request failed.",
+    "dataCheck.readStop.unmapped":
+      "The response has no list of rows where the API reads them. Set the response data path.",
     "dataCheck.scanning": "Checking project data…",
     "dataCheck.failed":
       "The check could not finish. Close and reopen Data check to try again.",

@@ -589,6 +589,12 @@ export interface DataStoreState {
    */
   runtimeRows: Map<string, Record<string, unknown>[]>;
 
+  /**
+   * ADR-350 Decision 7 — whether each collection's API rows are its whole answer (one run's end, or
+   * 「Read all」). None = not known (the rows may be part of it). Not the document.
+   */
+  runtimeReads: Map<string, RuntimeRead>;
+
   /** 현재 로딩 중인 API ID 목록 */
   loadingApis: Set<string>;
 
@@ -600,6 +606,27 @@ export interface DataStoreState {
 
   /** 로딩 상태 */
   isLoading: boolean;
+}
+
+/** ADR-350 Decision 7 — what is known of a collection's API rows being its whole answer. */
+export interface RuntimeRead {
+  complete: boolean;
+  /** Why a 「Read all」 stopped short (the rows are kept, not known whole). */
+  reason?:
+    | "refused"
+    | "incomplete"
+    | "noProgress"
+    | "cursorUnsendable"
+    | "treeLevels"
+    | "unmapped"
+    | "failed";
+  /** A 「Read all」 is reading its pages. */
+  reading?: boolean;
+  /**
+   * What the rows were read by (`runtimeReadBasis` — the endpoint's request · answer reading and the
+   * table's fields): `complete` holds only while they are the same (an edit makes the rows unknown).
+   */
+  basis?: string;
 }
 
 /**
@@ -614,6 +641,8 @@ export interface DataStoreActions {
   setRuntimeData: (name: string, data: Record<string, unknown>[]) => void;
   /** ADR-218 — runtimeData 캐시 hydration (collections·apiEndpoints 로드 후 1회). */
   hydrateRuntimeCache: (projectId: string) => Promise<void>;
+  /** ADR-350 Decision 7 — 「Read all」: every page of the endpoint filling a collection. */
+  readAllEndpoint: (collectionId: string) => Promise<void>;
   /**
    * ADR-152 §2-3 — 데이터 편집 단일 진입점. create/update/deleteCollection 은 이
    * 적용기의 wrapper 다. ADR-286: 한 번의 적용 = catalog 문서 명령 하나 (History · 저장).

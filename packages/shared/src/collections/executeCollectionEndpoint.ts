@@ -162,6 +162,15 @@ function resolvedEndpointParts(
 }
 
 /**
+ * ADR-350 Decision 7 — how a request is sent: the platform `fetch` (Preview · Publish), or the
+ * Builder's (its stored secrets · the dev proxy). Same request either way.
+ */
+export type EndpointFetch = (
+  input: URL,
+  init: RequestInit & { method: string; headers: Record<string, string> },
+) => Promise<Response>;
+
+/**
  * ADR-284 — what a view adds to a query request (`serializeViewQueries`): query parameters after
  * the endpoint's own, or the body JSON (merged over the endpoint's body template object).
  */
@@ -300,18 +309,8 @@ export async function loadCollectionEndpoint(
   resolve?: EndpointTemplateResolver,
   cursor?: string,
   extra?: EndpointRequestExtra,
-): Promise<{
-  items: unknown;
-  cursor?: string;
-  selectedKeys?: string[] | "all";
-  total?: number;
-  /** ADR-342 §4.7 — the collection's whole row count, every level (`responseMapping.treeCountPath`). */
-  treeCount?: number;
-  /** ADR-342 §4.3 — the totals row the response carries (`responseMapping.totalsPath`): by Column key. */
-  totals?: Record<string, unknown>;
-  /** ADR-342 §4.5 — the server's own clock in the response (`responseMapping.serverTimePath`), as text. */
-  serverTime?: string;
-}> {
+  fetcher: EndpointFetch = fetch,
+): Promise<EndpointAnswerShape> {
   const {
     url,
     headers,
@@ -329,7 +328,7 @@ export async function loadCollectionEndpoint(
     extra,
     (await intake()).stringifyJsonLossless,
   );
-  const response = await fetch(target, {
+  const response = await fetcher(target, {
     method,
     headers,
     signal: requestSignal,
@@ -337,7 +336,41 @@ export async function loadCollectionEndpoint(
   });
   if (!response.ok)
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-  const result = await responseJson(response);
+  return readEndpointAnswer(
+    endpoint,
+    await responseJson(response),
+    (name) => response.headers.get(name),
+    cursor,
+  );
+}
+
+/** What a query endpoint's answer says (`loadCollectionEndpoint` · `readEndpointAnswer`). */
+export type EndpointAnswerShape = {
+  items: unknown;
+  cursor?: string;
+  selectedKeys?: string[] | "all";
+  total?: number;
+  /** ADR-342 §4.7 — the collection's whole row count, every level (`responseMapping.treeCountPath`). */
+  treeCount?: number;
+  /** ADR-342 §4.3 — the totals row the response carries (`responseMapping.totalsPath`): by Column key. */
+  totals?: Record<string, unknown>;
+  /** ADR-342 §4.5 — the server's own clock in the response (`responseMapping.serverTimePath`), as text. */
+  serverTime?: string;
+};
+
+/**
+ * A query response read as `loadCollectionEndpoint` reads it: its items, the next `cursor`
+ * (`cursorPath`, or a numbered page's next number), the total, the selection, the hierarchy's count,
+ * the totals row and the server's clock. `cursor` is the one the request was sent with. The
+ * Builder's run reads its own response with this too (ADR-350 Decision 7 — one reading of an
+ * answer's end).
+ */
+export function readEndpointAnswer(
+  endpoint: ApiEndpointDefinition,
+  result: unknown,
+  header: (name: string) => string | null,
+  cursor?: string,
+): EndpointAnswerShape {
   const cursorPath = endpoint.responseMapping?.cursorPath;
   const next = cursorPath ? readPath(result, cursorPath) : undefined;
   const selectedPath = endpoint.responseMapping?.selectedKeysPath;
@@ -354,7 +387,7 @@ export async function loadCollectionEndpoint(
   const serialization = endpoint.querySerialization;
   const totalHeader = totalPath
     ? null
-    : response.headers.get(serialization?.totalHeader ?? "X-Total-Count");
+    : header(serialization?.totalHeader ?? "X-Total-Count");
   const total = totalPath
     ? Number(readPath(result, totalPath))
     : totalHeader === null

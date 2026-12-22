@@ -46,8 +46,10 @@ const state = {
       },
     ],
   ]),
-  apiEndpoints: new Map(),
+  apiEndpoints: new Map<string, unknown>(),
   apiRuns: new Map(),
+  runtimeReads: new Map<string, unknown>(),
+  readAllEndpoint: vi.fn(async () => {}),
   deleteCollection: vi.fn(),
 };
 vi.mock("../../../stores/data", () => ({
@@ -182,5 +184,61 @@ describe("DataTableList — 점검의 입구와 배지", () => {
     });
     const badges = [...document.querySelectorAll(".datatable-check-badge")];
     expect(badges.map((badge) => badge.textContent)).toEqual(["1", "1"]);
+  });
+});
+
+describe("ADR-350 Decision 7 — 「Read all」 on an API table's unknown line", () => {
+  it("reads the table, shows the read in progress and why one stopped", () => {
+    const held = [...state.collections];
+    state.collections.clear();
+    state.collections.set("people", {
+      id: "people",
+      name: "People",
+      keyField: "p-id",
+      useMockData: false,
+      schema: [{ id: "p-id", key: "id", type: "string" }],
+      mockData: [],
+      runtimeData: [{ id: "x" }],
+    });
+    state.apiEndpoints.set("people", {
+      id: "api",
+      name: "people",
+      targetCollectionId: "people",
+    });
+    try {
+      const check = () => ({
+        status: "ready" as const,
+        result: dataCheck(
+          [...state.collections.values()] as DataTable[],
+          "UTC",
+        ),
+      });
+      const first = view(<DataCheckView check={check()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Read all" }));
+      expect(state.readAllEndpoint).toHaveBeenCalledWith("people");
+      first.unmount();
+
+      state.runtimeReads.set("people", { complete: false, reading: true });
+      const reading = view(<DataCheckView check={check()} />);
+      expect(screen.getByRole("button", { name: "Reading…" })).toHaveProperty(
+        "disabled",
+        true,
+      );
+      reading.unmount();
+
+      state.runtimeReads.set("people", {
+        complete: false,
+        reason: "noProgress",
+      });
+      view(<DataCheckView check={check()} />);
+      expect(document.body.textContent).toMatch(
+        /returned a page it already gave/,
+      );
+    } finally {
+      state.collections.clear();
+      for (const [key, value] of held) state.collections.set(key, value);
+      state.apiEndpoints.clear();
+      state.runtimeReads.clear();
+    }
   });
 });

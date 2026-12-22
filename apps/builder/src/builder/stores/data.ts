@@ -47,6 +47,7 @@ import {
   createUpdateApiEndpointAction,
   createDeleteApiEndpointAction,
   createExecuteApiEndpointAction,
+  createReadAllEndpointAction,
   // Variable Actions
   createCreateVariableAction,
   createUpdateVariableAction,
@@ -139,6 +140,7 @@ export const createDataSlice: StateCreator<DataStore> = (set, get) => {
   const updateApiEndpoint = createUpdateApiEndpointAction(set, get);
   const deleteApiEndpoint = createDeleteApiEndpointAction(set, get);
   const executeApiEndpoint = createExecuteApiEndpointAction(set, get);
+  const readAllEndpoint = createReadAllEndpointAction(set, get);
 
   // Variable Actions
   const createVariable = createCreateVariableAction(set, get);
@@ -232,6 +234,7 @@ export const createDataSlice: StateCreator<DataStore> = (set, get) => {
     apiEndpoints: new Map<string, ApiEndpoint>(),
     variables: new Map<string, Variable>(),
     runtimeRows: new Map<string, Record<string, unknown>[]>(),
+    runtimeReads: new Map(),
     loadingApis: new Set<string>(),
     apiRuns: new Map<string, ApiRunRecord>(),
     errors: new Map<string, Error>(),
@@ -253,6 +256,7 @@ export const createDataSlice: StateCreator<DataStore> = (set, get) => {
     getDataTableData,
     setRuntimeData,
     hydrateRuntimeCache,
+    readAllEndpoint,
     applyDataChange,
 
     // ApiEndpoint CRUD

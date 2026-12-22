@@ -82,6 +82,8 @@ export interface CollectionRuntimeRow {
    * 현재 schema 를 대조해 rename 된 열만 새 key 로 옮긴다 (G1 "현재 key 표시, 옛 key 섞임 0").
    */
   fieldKeys?: Record<string, string>;
+  /** ADR-350 Decision 7 — the rows were the endpoint's whole answer (none = not known). */
+  complete?: boolean;
   updated_at: string;
 }
 

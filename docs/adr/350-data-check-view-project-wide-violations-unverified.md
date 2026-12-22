@@ -2,9 +2,11 @@
 
 ## Status
 
-Proposed — 2026-12-19 (Phase 1 코드는 구현 · live 확인 · 미커밋 상태로 선행 — 사용자가 시안 1안을 고른 뒤 구현을 먼저 지시했고, 사용자가 「adr설계로 해야하지않나」 로 이 ADR 을 요청했다)
+Accepted — 2026-12-22 (Phase 4 착수 — 사용자 「시작해」. [Round 2](reviews/350.md) pending 0 · HIGH 전부 fixed, Decision 7 은 사용자 결정 2026-12-22). Proposed — 2026-12-19 (Phase 1 코드는 구현 · live 확인 · 미커밋 상태로 선행 — 사용자가 시안 1안을 고른 뒤 구현을 먼저 지시했고, 사용자가 「adr설계로 해야하지않나」 로 이 ADR 을 요청했다)
 
 > [Round 2 수리 검증](reviews/350.md)에서 Round 1의 6건을 확인했다. G2 대조에서 열린 점검의 추가 지연은 0.0–0.2ms였으며, 절대 프레임 기준은 대조군과 점검 실행군 모두 미달했다. 사용자 결정 4건은 2026-12-22 에 답을 받았고 아래 표와 Decision 7 에 기록했다.
+>
+> **Phase 4 (2026-12-22)** — 「전체 읽기」: shared 판정 모듈 `wholeRead.ts` · Builder 저장소의 완전 여부 `runtimeReads` · 미확인 줄의 버튼. G5 교차 시험 6건, 원복 RED 12/12, 판독 1 + 수리 검증 1 (HIGH 0). live 는 evaluator 독립 확인 PASS 5/5 (가짜 조회 서버 120 행 — 미확인 → 「전체 읽기」 → 위반 r3 ×2, [breakdown](design/350-data-check-view-project-wide-violations-unverified-breakdown.md) §6).
 
 - 사용자 요청: `/create-adr` (2026-12-19) — 원문 「adr설계로 해야하지않나」
 - 방향을 정한 사용자 원문과 맥락:
@@ -140,11 +142,13 @@ Proposed — 2026-12-19 (Phase 1 코드는 구현 · live 확인 · 미커밋 �
 
 사용자 결정 1 (2026-12-22 — 「지금 연결」 · 방법은 「읽기 로직을 shared 로 뽑아 한 벌」).
 
-- **코드 사실**: 쪽 · 커서를 끝까지 읽는 로직 (`loadAll` · `loadMore` · 계층 수준별 읽기 · 되풀이 커서 중단) 은 Preview 세션 (`catalogPreviewSession.ts`) 안에만 있다. Builder 데이터 저장소의 `executeApiEndpoint` 는 첫 쪽을 한 번만 요청하고, 점검의 「미확인」 은 이 첫 쪽만 받은 상태에서 나온다.
-- **결정**: 전체 읽기의 판정 (다음 요청의 인수 · 중단 사유 · 완전 여부) 을 shared 의 한 모듈로 뽑아 Preview 세션과 Builder 저장소가 같이 쓴다. Builder 저장소에 따로 루프를 만들지 않는다 (읽기 문법이 두 벌이 되어 같은 표가 두 답을 내는 것을 막는다). Preview 세션에 명령을 전달하는 길은 쓰지 않는다 (Preview 가 닫혀 있으면 동작하지 않고 Builder ↔ Preview 계약이 커진다).
-- **화면**: 미확인 줄 (표 단위) 에 「전체 읽기」 버튼을 두고, 누르면 그 표의 endpoint 를 끝까지 읽는다. 읽는 동안 줄은 읽는 중으로 표시하고, 끝나면 점검이 새 스냅샷으로 다시 돌아 미확인이 위반 · 정상으로 풀린다. 끝까지 못 읽으면 (중단 사유 — 되풀이 · 보낼 수 없는 커서 · 진전 없음) 사유를 줄에 남기고 미확인으로 둔다. 자동 읽기가 아니다 — 사용자가 누를 때만 요청한다.
-- **범위**: 새 Phase 4 (breakdown). 저장 스키마 변경 0. Preview 의 기존 동작은 바뀌지 않아야 하고, 뽑은 모듈은 기존 Preview 읽기 시험 전량이 그대로 통과해야 한다.
-- **게이트**: G5 — 같은 가짜 서버 (커서 · 쪽 번호 · 계층 · 되풀이 커서) 에 Preview 세션과 Builder 저장소가 같은 요청 순서와 같은 완전 여부를 낸다.
+- **코드 사실**: 쪽 · 커서를 끝까지 읽는 로직은 shared 에 두 곳 있었다 — Preview 세션의 목록 읽기 (`loadAll` — 쪽이 올 때마다 목록에 보인다) 와 한 번에 내는 읽기 `catalogCompletePages` (`wholePages.ts` — Chart · 일정 · 보기의 조회가 쓴다). Builder 데이터 저장소의 `executeApiEndpoint` 는 첫 쪽을 한 번만 요청했고, 응답의 끝 (전체 수 · 다음 쪽) 을 읽지 않아 API 표는 늘 「미확인」 이었다.
+- **결정**: Builder 는 새 루프를 만들지 않고 shared 의 한 번에 내는 읽기 (`catalogCompletePages`) 를 쓴다. 두 쪽이 같이 판정해야 하는 것은 shared 모듈 `collections/wholeRead.ts` 하나로 옮겼다 — 답이 전체인지 (`endpointAnswerComplete`), 커서가 요청에 실릴 자리 (`cursorHasPlace`), 보기 없는 요청의 쪽 부분 (`endpointPageRequest`), 부모별로 답하는 endpoint (`endpointAnswersByParent`). 응답 읽기도 `readEndpointAnswer` 하나를 Preview 와 Builder 가 같이 쓴다 (`loadCollectionEndpoint` 의 응답 해석을 꺼냈다). 요청은 shared `loadCollectionEndpoint` 그대로이고, Builder 는 보내는 방법 (`fetcher` — 저장한 secret · dev proxy · secret origin 검사) 만 자기 것을 준다. Preview 세션에 명령을 전달하는 길은 쓰지 않는다 (Preview 가 닫혀 있으면 동작하지 않고 Builder ↔ Preview 계약이 커진다).
+- **완전 여부의 자리**: 문서가 아니라 Builder 데이터 저장소의 `runtimeReads` (표마다 `{ complete, reason?, reading?, basis? }` — `basis` 는 그 행을 읽은 요청 · 응답 읽기 · 필드이고, 고치면 완전 표시가 무효가 된다) 이고, `runtimeRows` 캐시와 함께 저장된다 (`CollectionRuntimeRow.complete`). 한 번 실행도 응답이 끝을 알리면 (전체 수에 닿음 · 선언한 쪽의 마지막) 완전으로 본다 — 테스트 param 을 준 실행은 그 요청의 행이라 완전으로 보지 않는다. 점검은 완전한 API 표의 행을 견본 표와 같은 전체 스냅샷으로 읽는다 (`withWholeRows`).
+- **화면**: API 표의 미확인 줄에 「전체 읽기」 버튼을 두고, 누르면 그 표의 endpoint 를 끝까지 읽는다. 읽는 동안 버튼은 「읽는 중…」 으로 막히고, 끝나면 점검이 새 스냅샷으로 다시 돌아 미확인이 위반 · 정상으로 풀린다. 끝까지 못 읽으면 사유 (1만 행 초과 · 전체 수보다 적음 · 서버가 같은 쪽을 다시 줌 · 커서를 실을 자리 없음 · 응답에서 행 목록을 찾지 못함 · 요청 실패) 를 줄에 남긴다. 멈춘 읽기는 행을 쓰지 않는다. 자동 읽기가 아니다 — 사용자가 누를 때만 요청한다.
+- **부모별로 답하는 계층 API** (사용자 결정 2026-12-22 「사유를 보이고 미확인 유지」): 그 쪽들은 맨 위 수준뿐이고, 수준별 읽기와 한 번에 전체를 받는 요청 (`wholeTree`) 은 둘 다 바인딩된 Table 의 부모 열 이름을 요청에 싣는다 (`serialize.ts` `childrenOf.field`). 데이터 패널의 표에는 그 선언이 없어 읽지 않고 사유 「계층 API」 를 남긴다 — 질문 때 「wholeTree 는 한 번에 읽는다」 고 말한 것은 이 사실로 정정한다. 계층 관계 종류 ADR (순서표 3번) 이 표에 계층 선언을 만들면 붙인다.
+- **범위**: Phase 4. 저장 스키마 변경 0 (로컬 캐시 레코드에 선택 필드 하나). Preview 의 동작은 바뀌지 않는다 — 세션은 옮긴 판정을 그대로 부른다 (`answerComplete` · `cursorUnsendable` · `pageOnlyRequest`).
+- **게이트**: G5 — 같은 가짜 서버 (주소의 커서 · 같은 커서 반복 · 이미 지난 커서 · 전체 수보다 적음 · 커서를 실을 자리 없음) 에 Preview 세션과 Builder 의 전체 읽기가 같은 요청 순서와 같은 완전 여부를 낸다. 계층 API 는 Builder 가 요청 없이 사유를 내는지 본다 (`adr350WholeReadParity.test.tsx`).
 
 ### 하지 않는 것
 
@@ -215,7 +219,8 @@ Proposed — 2026-12-19 (Phase 1 코드는 구현 · live 확인 · 미커밋 �
 
 - 표 목록은 현재 스냅샷의 점검을 마치기 전에는 위반 · 미확인 수를 제시하지 않는다. API 진단은 수신 행 대신 관련 정의 필드를 연다.
 - 격자는 가상 레이아웃에서 주소를 노출하고, 열 머리는 RAC `dependencies` 캐시를 거치지 않도록 store 요청을 구독한다.
-- 「전체 읽기」 는 Phase 4 에서 들어온다 — 그 전까지 미확인은 표 설정에서 직접 풀어야 한다. 읽기 로직을 shared 로 뽑으므로 Preview 세션 코드가 같이 움직인다 (회귀 위험은 G5 와 기존 Preview 읽기 시험 전량).
+- 「전체 읽기」 의 판정을 shared 로 옮겨 Preview 세션 코드가 같이 움직였다 (회귀 위험은 G5 와 Preview 시험 전량 — 2,017 통과). Builder 의 한 번 실행 (`executeApiEndpoint`) 은 여전히 자기 요청을 만들고 행을 자기 방식 (`resolveResponseData` — 경로가 비면 관례 키를 찾는다) 으로 찾는다. 전체 읽기는 shared 요청 · `dataPath` 그대로라, 응답 경로를 정하지 않은 봉투 응답 (`{ data: [...] }`) 은 전체 읽기가 행 목록을 찾지 못한다 — 이때 행을 쓰지 않고 사유 「응답 데이터 경로를 정하세요」 를 남긴다 (`unmapped`, 행 덮어쓰기 방지). 두 행 찾기 규칙을 하나로 합치는 일은 이번 범위 밖 (기존 두 벌).
+- 부모별로 답하는 계층 API 는 전체 읽기를 하지 못하고 미확인으로 남는다 (사용자 결정 2026-12-22).
 - 이 ADR 이 Proposed 인 채로 Phase 1 코드가 먼저 만들어졌다 — 리뷰 · 승격 절차가 사후다.
 
 ### 후속

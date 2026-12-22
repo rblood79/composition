@@ -20,6 +20,10 @@ import {
   substituteSecrets,
 } from "../../panels/datatable/utils/secretVault";
 import { computeSourceRev } from "../../panels/datatable/utils/sourceRev";
+import {
+  endpointFillingTable,
+  runtimeReadBasis,
+} from "../../panels/datatable/utils/runtimeReadBasis";
 import { renameRowsKey } from "../../../utils/data/schemaMigration";
 import {
   resolveBoundCollection,
@@ -43,6 +47,7 @@ import type {
   ApiEndpointCreate,
   ApiEndpointUpdate,
   ApiRunRecord,
+  RuntimeRead,
   Variable,
   VariableCreate,
   VariableUpdate,
@@ -84,11 +89,16 @@ export function setRuntimeRows(
   get: GetState,
   id: string,
   rows: Record<string, unknown>[] | undefined,
+  /** ADR-350 Decision 7 — whether the rows are the whole answer; none = not known. */
+  read?: RuntimeRead,
 ): void {
   const state = get();
   const runtimeRows = new Map(state.runtimeRows);
   if (rows) runtimeRows.set(id, rows);
   else runtimeRows.delete(id);
+  const runtimeReads = new Map(state.runtimeReads);
+  if (rows && read) runtimeReads.set(id, read);
+  else runtimeReads.delete(id);
   const table = state.collections.get(id);
   const collections = new Map(state.collections);
   if (table) {
@@ -98,7 +108,7 @@ export function setRuntimeRows(
       rows ? { ...definition, runtimeData: rows } : definition,
     );
   }
-  set({ runtimeRows, collections });
+  set({ runtimeRows, runtimeReads, collections });
 }
 
 // ============================================
@@ -125,6 +135,7 @@ export const createHydrateRuntimeCacheAction =
       const endpoints = Array.from(apiEndpoints.values());
       const secretRevisions = await getSecretRevisions(projectId);
       const next = new Map<string, Record<string, unknown>[]>();
+      const whole = new Map<string, string>();
       for (const row of rows) {
         const table = collections.get(row.collectionId);
         // 정의 없는 고아 캐시 정리 (R8)
@@ -163,6 +174,8 @@ export const createHydrateRuntimeCacheAction =
           }
         }
         next.set(table.id, runtimeData);
+        if (row.complete === true)
+          whole.set(table.id, runtimeReadBasis(linked, table.schema));
       }
       if (next.size) {
         // The user moved to another project while the cache loaded (audit L2).
@@ -170,7 +183,15 @@ export const createHydrateRuntimeCacheAction =
           .currentProjectId;
         if (current != null && current !== projectId) return;
         for (const [id, runtimeData] of next)
-          setRuntimeRows(set, get, id, runtimeData);
+          setRuntimeRows(
+            set,
+            get,
+            id,
+            runtimeData,
+            whole.has(id)
+              ? { complete: true, basis: whole.get(id) }
+              : undefined,
+          );
       }
     } catch (error) {
       console.warn("⚠️ runtimeData 캐시 hydration 실패:", error);
@@ -788,6 +809,16 @@ export const createExecuteApiEndpointAction =
             Array.isArray(mappedData) ? mappedData : [mappedData],
             targetTable,
           ) as Record<string, unknown>[];
+          // ADR-350 Decision 7 — whether these rows are the whole answer, as the Preview reads an
+          // answer's end (its total · its pages). A run with test params asked one request's rows.
+          const read = await runAnswerRead(
+            currentEndpoint,
+            targetTable.schema,
+            result,
+            response.headers,
+            runtimeData.length,
+            params,
+          );
           // ADR-218 (R2/HC5) — 이 실행이 여전히 최신 seq 인지. 더 늦게 시작한 실행이
           // 이미 있으면(늦은 A ← 빠른 B) 이 응답은 버린다 (single-flight 수용).
           const isLatest =
@@ -797,30 +828,8 @@ export const createExecuteApiEndpointAction =
           const latest = get().collections;
           const latestTable = latest.get(targetTable.id);
           if (endRev === startRev && isLatest && latestTable) {
-            setRuntimeRows(set, get, targetTable.id, runtimeData);
-
-            // ADR-218 — runtimeData 캐시 영속 (별도 store, History 밖). 실패는 로드/실행을
-            // 막지 않는다 (다음 실행에서 다시 채운다).
-            try {
-              const db = (await getDB()) as unknown as CollectionsDB;
-              const fieldKeys: Record<string, string> = {};
-              for (const f of targetTable.schema ?? []) {
-                if (f.id) fieldKeys[f.id] = f.key;
-              }
-              await db.collection_runtime?.put({
-                collectionId: targetTable.id,
-                project_id: targetTable.project_id,
-                runtimeData,
-                sourceRev: endRev,
-                fieldKeys,
-                updated_at: new Date().toISOString(),
-              });
-            } catch (persistError) {
-              console.warn(
-                "⚠️ runtimeData 캐시 영속 실패 (다음 실행에서 재시도):",
-                persistError,
-              );
-            }
+            setRuntimeRows(set, get, targetTable.id, runtimeData, read);
+            await persistRuntimeRows(targetTable, runtimeData, endRev, read);
           } else {
             console.warn(
               `[ADR-218] '${targetTable.name}' 응답 폐기 — ${
@@ -858,6 +867,181 @@ export const createExecuteApiEndpointAction =
       const updatedLoadingApis = new Set(currentLoadingApis);
       updatedLoadingApis.delete(id);
       set({ loadingApis: updatedLoadingApis });
+    }
+  };
+
+/**
+ * ADR-218 — runtimeData 캐시 영속 (별도 store, History 밖). 실패는 로드/실행을 막지 않는다
+ * (다음 실행에서 다시 채운다). ADR-350 — whether the rows were the whole answer goes with them.
+ */
+async function persistRuntimeRows(
+  table: DataTable,
+  runtimeData: Record<string, unknown>[],
+  sourceRev: string,
+  read: RuntimeRead,
+): Promise<void> {
+  try {
+    const db = (await getDB()) as unknown as CollectionsDB;
+    const fieldKeys: Record<string, string> = {};
+    for (const f of table.schema ?? []) {
+      if (f.id) fieldKeys[f.id] = f.key;
+    }
+    await db.collection_runtime?.put({
+      collectionId: table.id,
+      project_id: table.project_id,
+      runtimeData,
+      sourceRev,
+      fieldKeys,
+      ...(read.complete ? { complete: true } : {}),
+      updated_at: new Date().toISOString(),
+    });
+  } catch (persistError) {
+    console.warn(
+      "⚠️ runtimeData 캐시 영속 실패 (다음 실행에서 재시도):",
+      persistError,
+    );
+  }
+}
+
+/**
+ * ADR-350 Decision 7 — one run's rows are the whole answer when the response says so the way the
+ * Preview reads it (`readEndpointAnswer` · `endpointAnswerComplete`): its total reached, or the
+ * endpoint's pages and no next one named. Not an endpoint that answers by parent (the top level
+ * only) nor a run with test params (one request's rows).
+ */
+async function runAnswerRead(
+  endpoint: ApiEndpoint,
+  schema: DataTable["schema"],
+  result: unknown,
+  headers: Headers,
+  count: number,
+  params: Record<string, unknown> | undefined,
+): Promise<RuntimeRead> {
+  if (params && Object.keys(params).length > 0) return { complete: false };
+  const [
+    { readEndpointAnswer },
+    { endpointAnswerComplete, endpointAnswersByParent, endpointPageRequest },
+  ] = await Promise.all([
+    import("../../../../../../packages/shared/src/collections/executeCollectionEndpoint"),
+    import("../../../../../../packages/shared/src/collections/wholeRead"),
+  ]);
+  const shared = endpoint as unknown as Parameters<
+    typeof readEndpointAnswer
+  >[0];
+  if (endpointAnswersByParent(shared)) return { complete: false };
+  const answer = readEndpointAnswer(shared, result, (name) =>
+    headers.get(name),
+  );
+  // (A page format the Preview's first request carries (`_page` · `_limit` …) that this run did not
+  //  send: the server's own page size answered, and 「a page short of the declared size」 says
+  //  nothing of the end — only a total can tell. 판독 HIGH-1 2026-12-22.)
+  if (
+    answer.total === undefined &&
+    endpointPageRequest(shared, undefined, false) !== undefined
+  )
+    return { complete: false };
+  const complete = endpointAnswerComplete(
+    shared,
+    answer.cursor,
+    answer.total,
+    count,
+  );
+  return complete
+    ? { complete, basis: runtimeReadBasis(endpoint, schema) }
+    : { complete };
+}
+
+/**
+ * ADR-350 Decision 7 — 「Read all」: every page of the endpoint filling a collection, by the shared
+ * whole read (the Preview's requests and rules), sent the Builder's way (secrets · dev proxy).
+ * The rows replace the collection's API rows only when this read is still the latest of the
+ * collection and its source did not change meanwhile (ADR-218 R1 · R2) — with whether they are whole.
+ */
+export const createReadAllEndpointAction =
+  (set: SetState, get: GetState) =>
+  async (collectionId: string): Promise<void> => {
+    const table = get().collections.get(collectionId);
+    if (!table) return;
+    const endpoint = endpointFillingTable(get().apiEndpoints.values(), table);
+    if (!endpoint) return;
+    const reading = (read: RuntimeRead | undefined) =>
+      set((state) => {
+        const runtimeReads = new Map(state.runtimeReads);
+        if (read) runtimeReads.set(table.id, read);
+        else runtimeReads.delete(table.id);
+        return { runtimeReads };
+      });
+    const before = get().runtimeReads.get(table.id);
+    reading({ complete: false, reading: true });
+    const startRev = computeSourceRev({
+      endpoint,
+      schema: table.schema,
+      secretRevisions: await getSecretRevisions(endpoint.project_id),
+    });
+    const startSeq = (runSeqByCollection.get(table.id) ?? 0) + 1;
+    runSeqByCollection.set(table.id, startSeq);
+    const latest = () => runSeqByCollection.get(table.id) === startSeq;
+    try {
+      const [
+        { readEndpointWhole },
+        { intakeQueryItems },
+        { builderEndpointFetch, builderEndpointResolver },
+      ] = await Promise.all([
+        import("../../../../../../packages/shared/src/collections/wholeRead"),
+        import("../../../../../../packages/shared/src/collections/intake/queryItems"),
+        import("../../panels/datatable/utils/endpointWholeRead"),
+      ]);
+      const secrets = await getProjectSecrets(endpoint.project_id);
+      const result = await readEndpointWhole({
+        // (A secret in the base address: substituted before the shared request builds the URL —
+        //  `executeApiEndpoint` substitutes it across the whole address too.)
+        endpoint: {
+          ...endpoint,
+          baseUrl: substituteSecrets(endpoint.baseUrl, secrets),
+        } as unknown as Parameters<typeof readEndpointWhole>[0]["endpoint"],
+        signal: new AbortController().signal,
+        resolve: (cursor) => builderEndpointResolver(secrets, cursor),
+        fetcher: builderEndpointFetch(endpoint, secrets),
+        rowsOf: async (items) =>
+          intakeQueryItems(
+            Array.isArray(items) ? items : items == null ? [] : [items],
+            table,
+          ) as Record<string, unknown>[],
+      });
+      const latestTable = get().collections.get(table.id);
+      let currentEndpoint = endpoint;
+      for (const ep of get().apiEndpoints.values())
+        if (ep.id === endpoint.id) currentEndpoint = ep;
+      const endRev = latestTable
+        ? computeSourceRev({
+            endpoint: currentEndpoint,
+            schema: latestTable.schema,
+            secretRevisions: await getSecretRevisions(endpoint.project_id),
+          })
+        : undefined;
+      if (!latest() || !latestTable || endRev !== startRev) {
+        // (A newer run · read owns the rows, or the source changed: this read's rows are not theirs.
+        //  A newer run that failed left this read's 「reading」 — put back what was known.)
+        if (latest() || get().runtimeReads.get(table.id)?.reading)
+          reading(before);
+        return;
+      }
+      // (A read that stopped short: the rows here stay — a run may hold more of them than the pages
+      //  read so far. Only what is known of them changes. 판독 MEDIUM-2 2026-12-22.)
+      if (!result.complete) {
+        reading({ complete: false, reason: result.reason });
+        return;
+      }
+      const read: RuntimeRead = {
+        complete: true,
+        basis: runtimeReadBasis(currentEndpoint, latestTable.schema),
+      };
+      setRuntimeRows(set, get, table.id, result.rows, read);
+      await persistRuntimeRows(latestTable, result.rows, endRev, read);
+    } catch (error) {
+      console.error(`❌ 「${table.name}」 전체 읽기 실패:`, error);
+      if (latest()) reading({ complete: false, reason: "failed" });
+      else if (get().runtimeReads.get(table.id)?.reading) reading(before);
     }
   };
 
@@ -1075,6 +1259,7 @@ export const createResetAction = (set: SetState) => (): void => {
     apiEndpoints: new Map(),
     variables: new Map(),
     runtimeRows: new Map(),
+    runtimeReads: new Map(),
     loadingApis: new Set(),
     apiRuns: new Map(),
     errors: new Map(),

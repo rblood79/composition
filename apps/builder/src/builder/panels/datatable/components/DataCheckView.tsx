@@ -16,6 +16,7 @@ import type { DataCheckState } from "../hooks/useDataCheck";
 import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
 import { useDataTableI18n } from "../useDataTableI18n";
 import { RELATION_CHECK_CODES, type DataCheckItem } from "../utils/dataCheck";
+import { endpointFillingTable } from "../utils/runtimeReadBasis";
 import { ShieldCheck } from "lucide-react";
 import "./DataCheckView.css";
 
@@ -24,6 +25,9 @@ type Filter = "violation" | "unknown";
 export function DataCheckView({ check }: { check: DataCheckState }) {
   const { t } = useDataTableI18n();
   const collections = useDataStore((state) => state.collections);
+  const apiEndpoints = useDataStore((state) => state.apiEndpoints);
+  const runtimeReads = useDataStore((state) => state.runtimeReads);
+  const readAllEndpoint = useDataStore((state) => state.readAllEndpoint);
   const openTableEditor = useDataTableEditorStore(
     (state) => state.openTableEditor,
   );
@@ -72,6 +76,16 @@ export function DataCheckView({ check }: { check: DataCheckState }) {
         : item.count && item.count > 1
           ? `${item.value} ×${item.count}`
           : item.value;
+
+  // (ADR-350 Decision 7 — an API table's unknown lines can be resolved by reading every page.)
+  const readable = (collectionId: string) => {
+    const table = collections.get(collectionId);
+    return (
+      !!table &&
+      !table.useMockData &&
+      endpointFillingTable(apiEndpoints.values(), table) !== undefined
+    );
+  };
 
   const total = result.violation + result.unknown;
   return (
@@ -139,6 +153,11 @@ export function DataCheckView({ check }: { check: DataCheckState }) {
             const value = valueOf(item);
             const field = fieldNameOf(item);
             const { collectionId, ...place } = item.place;
+            const read = runtimeReads.get(item.collectionId);
+            const canRead =
+              item.status === "unknown" && readable(item.collectionId);
+            const stopped =
+              canRead && !read?.reading ? read?.reason : undefined;
             const action =
               place.rowKey !== undefined || place.rowIndex !== undefined
                 ? "dataCheck.openRow"
@@ -168,18 +187,38 @@ export function DataCheckView({ check }: { check: DataCheckState }) {
                     {t("dataCheck.impactLabel")}{" "}
                     {t(`dataCheck.impact.${item.code}`)}
                   </span>
+                  {stopped && (
+                    <span className="datatable-check-read-stop" role="status">
+                      {t(`dataCheck.readStop.${stopped}`)}
+                    </span>
+                  )}
                 </div>
-                <Button
-                  className="control-button"
-                  onPress={() =>
-                    openTableEditor(
-                      collectionId,
-                      action === "dataCheck.openTable" ? undefined : place,
-                    )
-                  }
-                >
-                  {t(action)}
-                </Button>
+                <div className="datatable-check-actions">
+                  {canRead && (
+                    <Button
+                      className="control-button"
+                      isDisabled={read?.reading === true}
+                      onPress={() => void readAllEndpoint(collectionId)}
+                    >
+                      {t(
+                        read?.reading
+                          ? "dataCheck.reading"
+                          : "dataCheck.readAll",
+                      )}
+                    </Button>
+                  )}
+                  <Button
+                    className="control-button"
+                    onPress={() =>
+                      openTableEditor(
+                        collectionId,
+                        action === "dataCheck.openTable" ? undefined : place,
+                      )
+                    }
+                  >
+                    {t(action)}
+                  </Button>
+                </div>
               </li>
             );
           })}

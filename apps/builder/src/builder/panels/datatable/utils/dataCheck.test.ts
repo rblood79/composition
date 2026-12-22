@@ -3,7 +3,7 @@ import { loadFormulaEngine } from "../../../../../../../packages/shared/src/coll
 import type { DataTable } from "../../../../types/builder/data.types";
 import { relationDiagnostics } from "../../../../../../../packages/shared/src/collections/relationConstraints";
 import { collectionKeyState } from "../grid/DataGrid.runtime";
-import { dataCheck } from "./dataCheck";
+import { dataCheck, withWholeRows } from "./dataCheck";
 
 const table = (value: object): DataTable =>
   ({
@@ -472,5 +472,39 @@ describe("ADR-350 review regressions", () => {
     expect(result.violation).toBe(11);
     expect(result.items).toHaveLength(2);
     expect(result.counts.get("orders")?.violation).toBe(9);
+  });
+});
+
+describe("ADR-350 Decision 7 — API rows known whole", () => {
+  it("judges them as a sample table's: unknown becomes OK or a violation", () => {
+    const schema = [{ id: "id", key: "id", type: "string" }];
+    const api = (rows: object[]) =>
+      table({
+        id: "api",
+        schema,
+        keyField: "id",
+        useMockData: false,
+        runtimeData: rows,
+      });
+    const whole = new Set(["api"]);
+    const unique = api([{ id: "x" }, { id: "y" }]);
+    expect(dataCheck([unique], "UTC")).toMatchObject({ valid: 0, unknown: 1 });
+    expect(dataCheck(withWholeRows([unique], whole), "UTC")).toMatchObject({
+      valid: 1,
+      unknown: 0,
+      violation: 0,
+    });
+    const shared = api([{ id: "x" }, { id: "x" }]);
+    expect(dataCheck([shared], "UTC")).toMatchObject({
+      violation: 1,
+      unknown: 1,
+    });
+    expect(dataCheck(withWholeRows([shared], whole), "UTC")).toMatchObject({
+      violation: 1,
+      unknown: 0,
+    });
+    // (a sample table and one with no API rows are left as they are)
+    const sample = table({ id: "s", schema, useMockData: true, mockData: [] });
+    expect(withWholeRows([sample], new Set(["s"]))[0]).toBe(sample);
   });
 });

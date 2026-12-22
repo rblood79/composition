@@ -118,6 +118,25 @@ function placeAt(
   return row === undefined ? base : { ...base, rowIndex: index, row };
 }
 
+/**
+ * ADR-350 Decision 7 — the API tables whose rows the Builder knows are the whole answer (one run's
+ * end, or 「Read all」 — `runtimeReads`): their rows as a whole snapshot (`referenceRows` with no
+ * `partial`), which the relation · key · limit readers judge as they judge a sample table's.
+ */
+export function withWholeRows(
+  tables: readonly DataTable[],
+  whole: ReadonlySet<string>,
+): DataTable[] {
+  return tables.map((table) =>
+    !table.useMockData && table.runtimeData && whole.has(table.id)
+      ? ({
+          ...table,
+          referenceRows: { rows: table.runtimeData, partial: false },
+        } as DataTable)
+      : table,
+  );
+}
+
 export function dataCheck(
   tables: readonly DataTable[],
   timeZone: string,

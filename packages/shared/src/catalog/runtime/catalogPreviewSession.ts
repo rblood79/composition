@@ -193,6 +193,11 @@ import {
   type IntakeCollections,
 } from "../../collections/executeCollectionEndpoint";
 import { getItemKey } from "../../collections/resolveCollectionItems";
+import {
+  cursorHasPlace,
+  endpointAnswerComplete,
+  endpointPageRequest,
+} from "../../collections/wholeRead";
 
 import {
   type CatalogTableSortItem,
@@ -3090,31 +3095,11 @@ export class CatalogPreviewSession {
     const collection = this.collections.find(
       (item) => item.id === collectionId,
     );
-    const endpoint = collection ? this.endpointFilling(collection) : undefined;
-    const format = endpoint?.querySerialization;
-    if (!endpoint || !format || format.kind === "none") return undefined;
-    // (ADR-338 — a `body` format read whole asks for its pages too: the authored body alone gets
-    //  the server's default page, and no next one to go on with. Only where an answer names the next
-    //  one (`cursorPath`): a page size alone would cut the rows at the first page.)
-    if (
-      format.kind === "suffix"
-        ? format.pageSize === undefined
-        : !whole ||
-          !endpoint.responseMapping?.cursorPath ||
-          ["GET", "HEAD"].includes((endpoint.method ?? "GET").toUpperCase())
-    )
-      return undefined;
-    const { params, body } = serializeViewQueries(
-      format,
-      { queries: [], schema: [], resolve: () => undefined },
-      endpoint.method,
+    return endpointPageRequest(
+      collection ? this.endpointFilling(collection) : undefined,
       page,
-      undefined,
-      endpointUrlKeys(endpoint),
+      whole,
     );
-    return params.length || body
-      ? { query: params, ...(body ? { body } : {}) }
-      : undefined;
   }
   /**
    * ADR-291 — whether a collection's view must see every row before it can be right. `forOthers`
@@ -3144,15 +3129,15 @@ export class CatalogPreviewSession {
     total: number | undefined,
     count: number,
   ): boolean {
-    if (total !== undefined) return count >= total;
     const collection = this.collections.find(
       (item) => item.id === collectionId,
     );
-    const endpoint = collection ? this.endpointFilling(collection) : undefined;
-    if (!endpoint) return true;
-    // (A declaration that names the next page — `endpointEnd.ts`: a template that reads a cursor no
-    //  response gives says nothing of the end.)
-    return catalogEndpointDeclaresPages(endpoint) && cursor === undefined;
+    return endpointAnswerComplete(
+      collection ? this.endpointFilling(collection) : undefined,
+      cursor,
+      total,
+      count,
+    );
   }
   /**
    * ADR-325 Decision 6 — the collection's whole rows are here: its own rows (no endpoint fills it),
@@ -7794,29 +7779,6 @@ interface RowBatchMember {
   batch: CatalogRowBatch;
 }
 
-/**
- * Whether a next page's request carries its cursor (2026-12-14): the endpoint's address reads
- * `{{ cursor }}`, the cursor is an address to follow, or the parts a view · a page format add for
- * it differ from the first page's (a body only where the method sends one).
- */
-function cursorHasPlace(
-  endpoint: ApiEndpointDefinition,
-  cursor: string,
-  extraAt: (
-    cursor?: string,
-  ) =>
-    | { query?: readonly (readonly [string, string])[]; body?: unknown }
-    | undefined,
-): boolean {
-  if (endpointReadsTemplate(endpoint, "cursor") || /^(https?:)?\//.test(cursor))
-    return true;
-  const sendsBody = !["GET", "HEAD"].includes(
-    (endpoint.method ?? "GET").toUpperCase(),
-  );
-  const sent = (extra: ReturnType<typeof extraAt>) =>
-    JSON.stringify([extra?.query ?? [], sendsBody ? extra?.body : undefined]);
-  return sent(extraAt(cursor)) !== sent(extraAt(undefined));
-}
 /** ADR-325 Decision 6 — a view's own request and list (`syncViewLists`). */
 interface CatalogViewList {
   /** The view's key (`bindingViews`). */

@@ -63,6 +63,17 @@
     color: var(--fg-muted);
     font-size: var(--text-xs);
   }
+  /* ADR-350 Decision 7 — 「Read all」 beside the line's own button, and why a read stopped. */
+  .datatable-check-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+  .datatable-check-read-stop {
+    flex-basis: 100%;
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
   .datatable-check-note {
     margin: 0;
     color: var(--fg-muted);

@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { useDataStore } from "../../../stores/data";
+import { wholeRuntimeTables } from "../utils/runtimeReadBasis";
 import { resolveScheduleTimeZone } from "../../../../../../../packages/shared/src/collections/scheduleSpan";
 import { loadFormulaEngine } from "../../../../../../../packages/shared/src/collections/formula/engine";
 import { schemaHasFormula } from "../../../catalogRuntime/formulaEngine";
-import { dataCheckSteps, type DataCheckResult } from "../utils/dataCheck";
+import {
+  dataCheckSteps,
+  withWholeRows,
+  type DataCheckResult,
+} from "../utils/dataCheck";
 
 export type DataCheckState =
   | { status: "pending" }
@@ -20,25 +25,39 @@ export function useDataCheck(
   projectId: string | undefined,
 ): DataCheckState {
   const collections = useDataStore((state) => state.collections);
+  // (ADR-350 Decision 7 — the API tables known whole, as one text: a read in progress does not
+  //  start a new scan, a read that made a table whole does · an edit to its endpoint undoes it.)
+  const whole = useDataStore((state) => wholeRuntimeTables(state).join("\n"));
   const [settled, setSettled] = useState<{
     collections: typeof collections;
+    whole: string;
     projectId: string | undefined;
     state: DataCheckState;
   }>();
   const state =
-    settled?.collections === collections && settled.projectId === projectId
+    settled?.collections === collections &&
+    settled.whole === whole &&
+    settled.projectId === projectId
       ? settled.state
       : PENDING;
   const ready = state.status === "ready";
 
   useEffect(() => {
     if (!active || ready) return;
-    const tables = [...collections.values()];
+    const tables = withWholeRows(
+      [...collections.values()],
+      new Set(whole ? whole.split("\n") : []),
+    );
     let timer: ReturnType<typeof setTimeout>;
     let cancelled = false;
     const fail = () => {
       if (!cancelled)
-        setSettled({ collections, projectId, state: { status: "failed" } });
+        setSettled({
+          collections,
+          whole,
+          projectId,
+          state: { status: "failed" },
+        });
     };
     const start = () => {
       if (cancelled) return;
@@ -52,6 +71,7 @@ export function useDataCheck(
             if (next.done) {
               setSettled({
                 collections,
+                whole,
                 projectId,
                 state: { status: "ready", result: next.value },
               });
@@ -74,7 +94,7 @@ export function useDataCheck(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, collections, projectId, ready]);
+  }, [active, collections, whole, projectId, ready]);
 
   return state;
 }

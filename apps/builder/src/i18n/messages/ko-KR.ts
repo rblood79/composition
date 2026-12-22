@@ -2723,6 +2723,20 @@ const catalog: TranslationKeys = {
     "dataCheck.openRow": "행 보기",
     "dataCheck.openField": "필드 열기",
     "dataCheck.openTable": "표 열기",
+    "dataCheck.readAll": "전체 읽기",
+    "dataCheck.reading": "읽는 중…",
+    "dataCheck.readStop.refused": "행이 1만 개를 넘어 전체를 읽지 않았습니다.",
+    "dataCheck.readStop.incomplete":
+      "끝까지 읽었지만 전체 행 수보다 적거나 응답이 끝을 알리지 않아 전체인지 확인하지 못했습니다.",
+    "dataCheck.readStop.noProgress":
+      "서버가 이미 받은 쪽을 다시 주어 읽기를 멈췄습니다.",
+    "dataCheck.readStop.cursorUnsendable":
+      "다음 쪽 커서를 요청에 실을 자리가 없습니다. API 주소에 cursor 를 넣거나 쪽 번호 형식을 정하세요.",
+    "dataCheck.readStop.treeLevels":
+      "부모별로 자식을 주는 계층 API 라 표만으로는 전체를 읽을 수 없습니다.",
+    "dataCheck.readStop.failed": "요청이 실패했습니다.",
+    "dataCheck.readStop.unmapped":
+      "응답에서 행 목록을 찾지 못했습니다. API 의 응답 데이터 경로를 정하세요.",
     "dataCheck.scanning": "프로젝트 데이터를 점검하고 있습니다…",
     "dataCheck.failed":
       "점검을 마치지 못했습니다. 데이터 점검을 닫았다가 다시 열어 주세요.",
