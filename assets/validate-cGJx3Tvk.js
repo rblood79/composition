@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-Co4tOBrr.js";

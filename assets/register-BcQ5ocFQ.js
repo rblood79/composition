@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-BPTN1k9X.js";
