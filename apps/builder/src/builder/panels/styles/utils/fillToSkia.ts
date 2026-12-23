@@ -362,7 +362,8 @@ function imageFillItemToSkia(
   const imgHeight = natural.height;
   let matrix: Float32Array | undefined;
 
-  if (item.mode === "stretch") {
+  // (An SVG that keeps its aspect is laid out whole in a stretched box — `keepsAspect`: the fit branch.)
+  if (item.mode === "stretch" && !natural.keepsAspect) {
     // 단순 스케일 (종횡비 무시)
     matrix = Float32Array.of(
       width / imgWidth,

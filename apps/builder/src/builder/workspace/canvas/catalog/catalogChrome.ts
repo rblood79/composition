@@ -3,6 +3,7 @@ import {
   isComponentsView,
   originOfSample,
 } from "../../../catalogRuntime/originView";
+import { catalogOverflowClips } from "../../../catalogRuntime/canvasOverflow";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
 import type { BoundingBox } from "../selection/types";
 import { renderCounters } from "../skia/renderCounters";
@@ -83,11 +84,37 @@ export function catalogSlotMarks(
         : record.children.length === 0) &&
       !catalogSlotDrawsOwnContent(record.props);
     if (!view && !empty) continue;
-    // An empty slot of no height has no visible part to clip: its own box (the band shows it).
+    // An empty slot of no height has no visible part to clip: its own box (the band shows it) —
+    // where the nearest ancestor that clips its children still shows that place. (Past it — a
+    // Table's footer under rows cut at the Table's height — the band was drawn over the page,
+    // 2026-12-24. A page body is not clipped by an ancestor and may have no clipped box.)
     const own = bounds.get(record.id);
+    const shown = (line: BoundingBox): boolean => {
+      for (
+        let ancestor = records.get(record.parentId);
+        ancestor;
+        ancestor = records.get(ancestor.parentId)
+      ) {
+        if (!catalogOverflowClips(ancestor.visual.overflow)) continue;
+        const clip =
+          hitBounds.get(ancestor.id) ??
+          (ancestor.parentId === "catalog:root"
+            ? bounds.get(ancestor.id)
+            : undefined);
+        return (
+          !!clip &&
+          line.y >= clip.y &&
+          line.y <= clip.y + clip.height &&
+          line.x < clip.x + clip.width &&
+          line.x + line.width > clip.x
+        );
+      }
+      return true;
+    };
     const box = view
       ? own
-      : (hitBounds.get(record.id) ?? (own?.height === 0 ? own : undefined));
+      : (hitBounds.get(record.id) ??
+        (own?.height === 0 && shown(own) ? own : undefined));
     if (box)
       marks.push({
         box,

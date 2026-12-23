@@ -376,6 +376,12 @@ const TREE_ROW_TEXT_LINE = {
 const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // S2 Divider: one borderless rounded leaf, zero margin, stretches along its length.
   // The manual sheet switches the size's fixed-pixel thickness to width when vertical.
+  // The Image's default box: its container's width × the rule size's height (2026-12-24). The
+  // palette's default `width: 100%` never reached the document or the rule, so only a stretching
+  // container (a block · a column) gave the box a width: in a row, or a column aligned to its
+  // start, the engine had none (an invisible Image on the Canvas) and the DOM took its `img`'s alt
+  // text's. An authored width wins. (Here, not the rule's top-level box: that replaces the size axis.)
+  Image: () => ({ visual: { width: "100%" } }),
   Separator: () => ({
     layout: {
       alignSelf: "stretch",

@@ -86,9 +86,11 @@ describe("skiaPrimitive 'avatar'", () => {
         style: undefined,
       })!;
       const circles = shapes.filter((shape) => shape.type === "circle");
-      expect(circles.find((shape) => shape.strokeWidth)?.strokeWidth).toBe(
-        outline,
-      );
+      const ring = circles.find((shape) => shape.strokeWidth) as CircleShape;
+      expect(ring.strokeWidth).toBe(outline);
+      // The converter strokes a circle inside its edge (a box border), so the ring's edge is the
+      // circle's plus the outline: the DOM's `outline` starts at the circle's edge and goes out.
+      expect(ring.radius).toBe(diameter / 2 + outline);
     },
   );
   it("registry 에 replace 모드로 등록 (circle 이 전체 외형 → base box 무의미)", () => {

@@ -137,6 +137,8 @@ export function getImageCacheMemory() {
 
 interface CacheEntry {
   image: SkImage;
+  /** The image's own size when the bitmap is not at it (a vector image — `decodeVector`). */
+  natural?: ImageNaturalDimensions;
   estimatedBytes: number;
   refCount: number;
   /** 마지막 접근 시각 (LRU 퇴거용) */
@@ -171,6 +173,12 @@ function isPinned(entry: CacheEntry): boolean {
 export interface ImageNaturalDimensions {
   width: number;
   height: number;
+  /**
+   * An SVG that keeps its aspect where a bitmap is stretched (a `viewBox` with the default
+   * `preserveAspectRatio` — `meet`): the browser lays the vector out in the stretched box, whole
+   * and centred. Fill mode `stretch` draws it contained (an Image's object-fit is always cover).
+   */
+  keepsAspect?: boolean;
 }
 
 /** URL → 자연 치수 캐시 (이미지 로드 후 동기적 조회용)
@@ -197,7 +205,10 @@ export function getImageNaturalDimensions(
   // CanvasKit cache에 이미지가 있으면 거기서 dimensions 복구
   const entry = cache.get(url);
   if (entry) {
-    const dims = { width: entry.image.width(), height: entry.image.height() };
+    const dims = entry.natural ?? {
+      width: entry.image.width(),
+      height: entry.image.height(),
+    };
     dimensionsCache.set(url, dims);
     return dims;
   }
@@ -206,8 +217,8 @@ export function getImageNaturalDimensions(
 }
 
 /**
- * ADR-270 Phase 2: 그리기 배치가 읽는 원본 치수 — 그릴 bitmap 의 크기와 따로다 (지금은 같다).
- * `bitmap` 은 그 URL 의 캐시 hit.
+ * ADR-270 Phase 2: 그리기 배치가 읽는 원본 치수 — 그릴 bitmap 의 크기와 따로다 (bitmap 이미지는 같고,
+ * SVG 는 bitmap 이 더 크다 — `decodeVector`). `bitmap` 은 그 URL 의 캐시 hit.
  */
 export function imageNaturalSizeOf(
   url: string,
@@ -297,11 +308,13 @@ export async function loadSkImage(url: string): Promise<SkImage | null> {
   }
 
   const currentGeneration = cacheGeneration;
-  const promise = fetchAndDecode(url);
+  const decoding = fetchAndDecode(url);
+  const promise = decoding.then((decoded) => decoded?.image ?? null);
   pending.set(url, promise);
 
   try {
-    const image = await promise;
+    const decoded = await decoding;
+    const image = decoded?.image ?? null;
     pending.delete(url);
 
     // fetch 중 캐시가 초기화되었으면 stale 이미지 폐기 (I-H5)
@@ -312,8 +325,10 @@ export async function loadSkImage(url: string): Promise<SkImage | null> {
 
     if (image) {
       const bytes = image.width() * image.height() * 4;
+      const natural = decoded?.natural;
       cache.set(url, {
         image,
+        ...(natural ? { natural } : {}),
         estimatedBytes: bytes,
         refCount: 1,
         lastAccess: performance.now(),
@@ -321,11 +336,11 @@ export async function loadSkImage(url: string): Promise<SkImage | null> {
       });
       estimatedBytes += bytes;
       trimImageCache();
-      // 자연 치수 캐시 저장 (레이아웃 엔진 fit-content/auto용)
-      dimensionsCache.set(url, {
-        width: image.width(),
-        height: image.height(),
-      });
+      // 자연 치수 캐시 저장 (object-fit · fill 배치용 — SVG 는 bitmap 크기가 아니라 자기 크기)
+      dimensionsCache.set(
+        url,
+        natural ?? { width: image.width(), height: image.height() },
+      );
       // 이미지 로딩 완료 → Canvas 재렌더 트리거 (specShapeConverter 연동)
       if (process.env.NODE_ENV === "development")
         renderCounters.imageCompletions += 1;
@@ -472,7 +487,13 @@ function warnCacheOverflow(): void {
   );
 }
 
-async function fetchAndDecode(url: string): Promise<SkImage | null> {
+/** A decoded image, with its own size when the bitmap is not at it (a vector image). */
+interface DecodedImage {
+  image: SkImage;
+  natural?: ImageNaturalDimensions;
+}
+
+async function fetchAndDecode(url: string): Promise<DecodedImage | null> {
   try {
     const ck: CanvasKit = getCanvasKit();
 
@@ -491,16 +512,26 @@ async function fetchAndDecode(url: string): Promise<SkImage | null> {
       return null;
     }
 
+    // An SVG has no bitmap codec: `createImageBitmap(blob)` rejects it and `MakeImageFromEncoded`
+    //   gives null, so the Canvas kept the placeholder where the Preview's `<img>` drew the picture
+    //   (2026-12-24). Whichever decoder is on, it goes through the browser's own SVG renderer.
+    const blob = await response.blob();
+    if (isVectorImage(blob, fetchUrl)) {
+      const decoded = await decodeVector(ck, blob, fetchUrl);
+      if (!decoded) console.warn(`[imageCache] Decode failed: ${url}`);
+      return decoded;
+    }
+
     const image = usesBrowserDecoder()
-      ? await decodeWithBrowser(ck, await response.blob())
-      : decodeEncoded(ck, new Uint8Array(await response.arrayBuffer()));
+      ? await decodeWithBrowser(ck, blob)
+      : decodeEncoded(ck, new Uint8Array(await blob.arrayBuffer()));
 
     if (!image) {
       console.warn(`[imageCache] Decode failed: ${url}`);
       return null;
     }
 
-    return image;
+    return { image };
   } catch (e) {
     console.warn(`[imageCache] Load error: ${url}`, e);
     return null;
@@ -550,10 +581,17 @@ async function decodeWithBrowser(
   ck: CanvasKit,
   blob: Blob,
 ): Promise<SkImage | null> {
-  const bitmap = await createImageBitmap(blob, {
-    premultiplyAlpha: "none",
-    colorSpaceConversion: "default",
-  });
+  return skImageOfBitmap(
+    ck,
+    await createImageBitmap(blob, {
+      premultiplyAlpha: "none",
+      colorSpaceConversion: "default",
+    }),
+  );
+}
+
+/** The SkImage of a decoded bitmap for the screen surface's kind (see `decodeWithBrowser`). */
+function skImageOfBitmap(ck: CanvasKit, bitmap: ImageBitmap): SkImage | null {
   const { width, height } = bitmap;
   if (imageBackend === "gpu") {
     if (process.env.NODE_ENV === "development")
@@ -579,4 +617,99 @@ async function decodeWithBrowser(
   } finally {
     bitmap.close();
   }
+}
+
+/**
+ * The long side (px) an SVG is drawn at. The Preview draws the vector at the box's device size; the
+ * Canvas draws this bitmap scaled, so a small SVG is drawn larger than its own size: four times
+ * (a box at its own size stays sharp to 200% zoom on a 2x screen), 512 at least (an icon — 1 MB of
+ * the cache's byte budget, as many icons as a page has) and 1024 at most. An SVG whose own size is
+ * larger is drawn at it, 2048 at most.
+ */
+const VECTOR_RASTER_FACTOR = 4;
+const VECTOR_RASTER_MIN_SIDE = 512;
+const VECTOR_RASTER_ENLARGED_SIDE = 1024;
+const VECTOR_RASTER_MAX_SIDE = 2048;
+
+/** The long side an SVG of own long side `long` is drawn at. */
+function vectorRasterSide(long: number): number {
+  const enlarged = Math.min(
+    VECTOR_RASTER_ENLARGED_SIDE,
+    Math.max(VECTOR_RASTER_MIN_SIDE, long * VECTOR_RASTER_FACTOR),
+  );
+  return Math.min(VECTOR_RASTER_MAX_SIDE, Math.max(long, enlarged));
+}
+
+function isVectorImage(blob: Blob, fetchUrl: string): boolean {
+  const type = blob.type.split(";")[0]!.trim().toLowerCase();
+  return (
+    type === "image/svg+xml" || /^data:image\/svg\+xml[;,]/i.test(fetchUrl)
+  );
+}
+
+/** Whether the SVG's root element has a `viewBox` and the default `preserveAspectRatio` (`meet`). */
+function vectorKeepsAspect(source: string): boolean {
+  const root = /<svg\b[^>]*>/i.exec(source)?.[0];
+  if (!root || !/\sviewBox\s*=/i.test(root)) return false;
+  const aspect = /\spreserveAspectRatio\s*=\s*["']([^"']*)["']/i.exec(
+    root,
+  )?.[1];
+  return aspect === undefined || !/\b(none|slice)\b/i.test(aspect);
+}
+
+function blobDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * An SVG through the browser's renderer (the Preview's `<img>` draws it the same way): an image
+ * element → a 2D canvas at the raster size → the bitmap the bitmap path makes its SkImage of.
+ *
+ * - The element reads a `data:` URL, not a `blob:` one: an SVG with a `foreignObject` read from a
+ *   `blob:` URL makes a bitmap that fails when it is uploaded as a texture — in the render loop,
+ *   outside this function's catch (an uploaded asset resolves to `blob:`).
+ * - `createImageBitmap(element)` is not used: it rejects an SVG without its own size (a `viewBox`
+ *   alone). The element's `naturalWidth` · `naturalHeight` is the size CSS `object-fit` reads.
+ * - Without a GPU surface the canvas is read back (no decoder kind to wait for).
+ */
+async function decodeVector(
+  ck: CanvasKit,
+  blob: Blob,
+  fetchUrl: string,
+): Promise<DecodedImage | null> {
+  if (typeof document === "undefined") return null;
+  const element = new Image();
+  element.decoding = "async";
+  element.src = /^data:/i.test(fetchUrl) ? fetchUrl : await blobDataUrl(blob);
+  await element.decode();
+  if (!(element.naturalWidth > 0 && element.naturalHeight > 0)) return null;
+  const natural: ImageNaturalDimensions = {
+    width: element.naturalWidth,
+    height: element.naturalHeight,
+    ...(vectorKeepsAspect(await blob.text()) ? { keepsAspect: true } : {}),
+  };
+  const long = Math.max(natural.width, natural.height);
+  const scale = vectorRasterSide(long) / long;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(natural.width * scale));
+  canvas.height = Math.max(1, Math.round(natural.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.drawImage(element, 0, 0, canvas.width, canvas.height);
+  const image =
+    imageBackend === "gpu" && typeof createImageBitmap === "function"
+      ? skImageOfBitmap(
+          ck,
+          await createImageBitmap(canvas, {
+            premultiplyAlpha: "none",
+            colorSpaceConversion: "default",
+          }),
+        )
+      : ck.MakeImageFromCanvasImageSource(canvas);
+  return image && { image, natural };
 }

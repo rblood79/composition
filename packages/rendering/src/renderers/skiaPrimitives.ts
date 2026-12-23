@@ -771,8 +771,17 @@ const listBoxItem: SkiaPrimitiveDrawFn = ({
   pushStackEntry("description");
 
   const minHeight = parsePxValue(style?.minHeight, 20);
+  // The item's laid-out box (`_containerWidth` · `_containerHeight` — the runtime's `BOX_SIZE_TYPES`).
+  //   `style` carries the rule's size values, not the box: its `height: 0` made the row 0 tall
+  //   and the width fell back to 200 (2026-12-24 — the line under the item was drawn at its top).
+  const laidOutWidth = Number(props._containerWidth);
+  const laidOutHeight = Number(props._containerHeight);
   const width =
-    typeof style?.width === "number" && style.width > 0 ? style.width : 200;
+    laidOutWidth > 0
+      ? laidOutWidth
+      : typeof style?.width === "number" && style.width > 0
+        ? style.width
+        : 200;
   const textColor = props.isDisabled
     ? ("{color.neutral-subdued}" as TokenRef)
     : (paint.color ?? ("{color.neutral}" as TokenRef));
@@ -812,9 +821,10 @@ const listBoxItem: SkiaPrimitiveDrawFn = ({
   // ADR-160: 행 geometry(블록 wrap 측정 + 스택 offset + rowHeight)를 layout(M1)·escape 공유
   //   SSOT `resolveCollectionRowMetric` 로 위임 — escape 자체 재측정 통로 봉쇄(design §2.1). ListBox
   //   계약: singleEntryCentered(1줄 세로 중앙) + icon/check-aware maxWidth(textX/rightReserve) +
-  //   description lineHeight 1.333×. `width`(=style.width) 는 buildSpecNodeData width injection 이
-  //   확정한 실제 행 폭 — 측정 주체 계약(scene %/calc 아님) 성립.
-  const explicitHeight = parsePxValue(style?.height, undefined);
+  //   description lineHeight 1.333×. `width` 는 엔진이 확정한 실제 행 폭 (`_containerWidth`) —
+  //   측정 주체 계약(scene %/calc 아님) 성립.
+  const explicitHeight =
+    laidOutHeight > 0 ? laidOutHeight : parsePxValue(style?.height, undefined);
   const rowMetric = resolveCollectionRowMetric({
     containerWidth: width,
     paddingTop,
@@ -1021,20 +1031,22 @@ const listBoxItem: SkiaPrimitiveDrawFn = ({
     });
   }
 
-  // The line under a standalone list's item but the last (2026-10-13 — the reference
-  // `.react-aria-ListBoxItem:not(:last-child)::after`: 0.5px of `--border-color`, the row less
-  // `--spacing-6` wide from its padding edge, hidden on a selected item). `_lastItem` is the
-  // resolver's (`catalogListItemEdges`) — absent outside a standalone ListBox.
+  // The line under a standalone list's item but the last (2026-10-13 — the ListBox rule's
+  // `.react-aria-ListBoxItem:not(:last-child)::after`: 0.5px of `--border-color` on the item's
+  // bottom, half of `{spacing.xl}` in from each side at every size, hidden on a selected item).
+  // `_lastItem` is the resolver's (`catalogListItemEdges`) — absent outside a standalone ListBox.
   const separator = snapBorderWidth(
     resolveBorderWidthPx("{border.width.hairline}" as TokenRef),
   );
   if (props._lastItem === false && !props.isSelected) {
+    const separatorInset =
+      (Number(resolveToken("{spacing.xl}" as TokenRef)) || 24) / 2;
     shapes.push({
       id: "separator",
       type: "roundRect",
-      x: paddingLeft,
+      x: separatorInset,
       y: rowHeight - separator,
-      width: Math.max(0, width - 2 * slotInset),
+      width: Math.max(0, width - 2 * separatorInset),
       height: separator,
       radius: 0,
       fill: "{color.border}" as TokenRef,
@@ -2957,7 +2969,9 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
   // S2 `isOverBackground`: a solid outline in the background color outside the circle — 1px, 2px
   // at numeric size 64 (S2 `imageStyles` `isLarge`); `lh` uses one line's actual height.
   // The DOM's `outline` (`Avatar.tsx`) is drawn last, over
-  // the image or the initials it does not touch.
+  // the image or the initials it does not touch. The converter strokes a circle inside its edge
+  // (a box border — `renderSolidBorder`), so the ring's edge is the circle's plus the whole outline:
+  // half of it put the ring over the circle's last pixel and left it a pixel short outside.
   const sourceSize = props.size;
   const large =
     typeof sourceSize === "number"
@@ -2974,7 +2988,7 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             type: "circle" as const,
             x: radius,
             y: radius,
-            radius: radius + outline / 2,
+            radius: radius + outline,
             fill: "transparent",
             stroke: "{color.base}" as TokenRef,
             strokeWidth: outline,

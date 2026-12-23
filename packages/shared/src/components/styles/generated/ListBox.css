@@ -202,7 +202,7 @@
     display: block;
     position: absolute;
     bottom: 0;
-    width: calc(100% - var(--spacing-xl));
+    inset-inline: calc(var(--spacing-xl) / 2);
     border-bottom: var(--border-width-hairline) solid var(--listbox-separator);
   }
 

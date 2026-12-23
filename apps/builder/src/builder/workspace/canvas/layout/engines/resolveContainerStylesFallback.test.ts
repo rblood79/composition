@@ -454,9 +454,12 @@ describe("resolveContainerStylesFallback (ADR-080 G1 + ADR-083 Phase 0)", () => 
         height: "fit-content",
       });
       // ADR-923 r21m1: 수동 Table.css `min-height: 40px` 도 같은 채널 (빈 auto Table DOM 40).
+      // 2026-12-24: 수동 Table.css `[data-node-table]` 의 `overflow: auto` 도 — Canvas 가 머리글 · 행을
+      //   Table 의 둥근 상자 안에서 자른다 (전에는 머리글 상자가 위쪽 모서리 테두리를 덮었다).
       expect(resolveContainerStylesFallback("table", {})).toEqual({
         width: "100%",
         minHeight: "40px",
+        overflow: "auto",
       });
       // 사용자 명시 width 우선 — fallback 미주입
       expect(resolveContainerStylesFallback("text", { width: 120 })).toEqual({

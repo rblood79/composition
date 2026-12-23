@@ -491,7 +491,6 @@ const KNOWN_ASYMMETRIC = new Set([
   "Gantt@M",
   "Gantt@L",
   "Gantt@XL",
-  "Image@M",
   "Section@S",
   "Section@M",
   "Section@L",

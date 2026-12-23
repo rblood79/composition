@@ -113,6 +113,52 @@ describe("ADR-270 Phase 2 — 원본 치수 ↔ 표시 bitmap 분리", () => {
     m[3]! * px + m[4]! * py + m[5]!,
   ];
 
+  // An SVG with a `viewBox` keeps its aspect in a stretched box (its `preserveAspectRatio` — the
+  // browser lays the vector out in the box, `xMidYMid meet`): where CSS stretches a bitmap, it is
+  // drawn whole and centred. The cache records it (`keepsAspect`, 2026-12-24).
+  it("an aspect-keeping SVG is drawn whole and centred where a bitmap is stretched (fill mode stretch)", () => {
+    naturalSizes.set("mark.svg", {
+      width: 400,
+      height: 400,
+      keepsAspect: true,
+    } as never);
+    bitmaps.set("mark.svg", bitmap(1024, 1024));
+    const style = fillItemToFillStyle(
+      {
+        id: "f",
+        type: FillType.Image,
+        enabled: true,
+        opacity: 1,
+        blendMode: "normal",
+        url: "mark.svg",
+        mode: "stretch",
+      },
+      240,
+      160,
+    ) as ImageFill;
+    // 400 × 400 in 240 × 160: scale 0.4 → 160 × 160 at (40, 0).
+    expect(map(style.matrix!, 0, 0)).toEqual([40, 0]);
+    expect(map(style.matrix!, 1024, 1024)).toEqual([200, 160]);
+    // (a bitmap — and an SVG without a `viewBox` — is stretched)
+    load("photo.png", 400, 400);
+    const stretched = fillItemToFillStyle(
+      {
+        id: "f",
+        type: FillType.Image,
+        enabled: true,
+        opacity: 1,
+        blendMode: "normal",
+        url: "photo.png",
+        mode: "stretch",
+      },
+      240,
+      160,
+    ) as ImageFill;
+    const corner = map(stretched.matrix!, 200, 200);
+    expect(corner[0]).toBeCloseTo(240);
+    expect(corner[1]).toBeCloseTo(160);
+  });
+
   it("image fill (mode fill = cover) — bitmap 의 끝 모서리가 원본 치수로 계산한 자리에 놓인다", () => {
     load("fill.png", 400, 200);
     const style = fillItemToFillStyle(

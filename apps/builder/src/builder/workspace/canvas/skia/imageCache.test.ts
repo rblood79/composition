@@ -91,7 +91,7 @@ describe("imageCache LRU 퇴거", () => {
       "fetch",
       vi.fn(async () => ({
         ok: true,
-        arrayBuffer: async () => new ArrayBuffer(8),
+        blob: async () => new Blob([new ArrayBuffer(8)]),
       })),
     );
   });
@@ -119,7 +119,8 @@ describe("imageCache LRU 퇴거", () => {
     "/images/avatar.png",
     "https://example.test/avatar.png",
     "blob:https://example.test/avatar",
-    'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><style>svg{fill:red}</style></svg>',
+    // (an SVG goes through the browser's SVG renderer — `adr270BrowserDecoder.test.ts`)
+    "data:image/png;base64,iVBORw0KGgo=",
   ])("바인딩 대신 실제 src %s가 들어오면 로드한다", async (src) => {
     await loadSkImage("{avatar}");
     await expect(loadSkImage(src)).resolves.not.toBeNull();

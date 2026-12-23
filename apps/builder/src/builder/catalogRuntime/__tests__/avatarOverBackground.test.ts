@@ -128,8 +128,9 @@ describe("S2 Avatar isOverBackground", () => {
     expect(ring!.width).toBe(1);
     // (the page background — white in the light theme)
     expect(ring!.color).toEqual([255, 255, 255]);
-    // (outside the circle: its stroke's middle is half a pixel past the edge)
-    expect(ring!.outer).toBe(ring!.diameter! + 1);
+    // (outside the circle: the stroke is drawn inside the ring's edge, a pixel past the circle's on
+    //  each side — the DOM's `outline` covers the same pixel)
+    expect(ring!.outer).toBe(ring!.diameter! + 2);
   });
 
   it("the AvatarGroup's avatars are over background (S2 AvatarGroup)", async () => {

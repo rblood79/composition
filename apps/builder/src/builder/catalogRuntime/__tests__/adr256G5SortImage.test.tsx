@@ -116,6 +116,48 @@ describe("S2 Image outside an S2 Card (2026-11-18 — was the RAC examples' plai
 });
 
 /**
+ * 2026-12-24: an Image's default box is its container's width × the size's height (the palette's
+ * `width: 100%` never reached the rule). Where a container does not stretch its items — a row, a
+ * column aligned to its start — the engine gave the Image no width (invisible on the Canvas) and the
+ * DOM the width of its `img`'s alt text.
+ */
+describe("Image default width", () => {
+  const row = (sizing: NodeEntry["sizing"] = {}) => [
+    {
+      ...node("project:node:f", "frame", {}, ["project:node:img"]),
+      definitionId: "lib:definition:type-frame",
+      layout: {
+        display: set("flex"),
+        flexDirection: set("row"),
+        alignItems: set("flex-start"),
+      },
+      sizing: { width: set(600) },
+    } as NodeEntry,
+    { ...node("project:node:img", "Image"), sizing } as NodeEntry,
+  ];
+
+  it("fills a row container's line on the Canvas and in the DOM", async () => {
+    const { rect, draw } = await open(row(), ["project:node:f"]);
+    expect(rect("project:node:img")).toMatchObject({ width: 600, height: 200 });
+    expect(
+      draw("project:node:f").querySelector<HTMLElement>(".react-aria-Image")!
+        .style.width,
+    ).toBe("100%");
+  });
+
+  it("an authored width wins", async () => {
+    const { rect, draw } = await open(row({ width: set(120) }), [
+      "project:node:f",
+    ]);
+    expect(rect("project:node:img")).toMatchObject({ width: 120, height: 200 });
+    expect(
+      draw("project:node:f").querySelector<HTMLElement>(".react-aria-Image")!
+        .style.width,
+    ).toBe("120px");
+  });
+});
+
+/**
  * 2026-10-24 (사용자 「image 컴퍼넌트 프러퍼티에 image src, alt 를 넣을 프러퍼티가 누락」): S2 `Image`
  * `src` · `alt` — the Design panel edits them, the DOM `img` and the Canvas image shape show them.
  */

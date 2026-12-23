@@ -181,6 +181,8 @@ const BOX_SIZE_TYPES: ReadonlySet<string> = new Set([
   // (A picker's selected swatch draws S2's selection ring at its box — `color_swatch`.)
   "ColorSwatch",
   "ListBox",
+  // (An item's line is at its box's bottom and its text wraps in its box's width — `listbox_item`.)
+  "ListBoxItem",
   "ColorField",
   "TagList",
   "CalendarHeader",

@@ -38,6 +38,14 @@ describe("ListBox — RAC reference theme", () => {
     expect(block(".react-aria-ListBoxItem:not(:last-child)::after")).toMatch(
       /border-bottom: var\(--border-width-hairline\) solid var\(--listbox-separator\);/,
     );
+    // 12 in from each side, stated: without a start the line followed the item's static position
+    // — the padding edge in a column item, the border edge in a grid one (an item with an icon).
+    expect(block(".react-aria-ListBoxItem:not(:last-child)::after")).toMatch(
+      /inset-inline: calc\(var\(--spacing-xl\) \/ 2\);/,
+    );
+    expect(
+      block(".react-aria-ListBoxItem:not(:last-child)::after"),
+    ).not.toMatch(/\bwidth:/);
     expect(block(".react-aria-ListBoxItem[data-selected]")).toContain(
       "--listbox-separator: transparent;",
     );

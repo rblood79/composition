@@ -461,10 +461,51 @@ describe("listbox_item — wrap 블록 높이 기반 스택 offset", () => {
     );
     const shapes = drawWith({ ...flatProps, _lastItem: false });
     // The line under the item sits on the row's bottom — rowHeight = pad 8 + 72 + 2 + 16 = 98.
-    const separator = ((shapes ?? []) as Array<AnyShape & { id?: string }>).find(
-      (s) => s.id === "separator",
-    );
+    const separator = (
+      (shapes ?? []) as Array<AnyShape & { id?: string }>
+    ).find((s) => s.id === "separator");
     expect(separator?.y).toBe(98 - 0.5);
+  });
+
+  it("the line sits on the laid-out box's bottom, 12 in from each side (the rule's `::after`)", () => {
+    // The runtime gives the item's box as `_containerWidth` · `_containerHeight`; `style` carries
+    // the rule's size values (`height: 0`), not the box — read as the box, the line was drawn at the
+    // item's top, 200 − 24 wide (2026-12-24).
+    const shapes = drawWith(
+      {
+        ...flatProps,
+        _lastItem: false,
+        _containerWidth: 191,
+        _containerHeight: 49,
+      },
+      { height: 0 },
+    );
+    const separator = (
+      (shapes ?? []) as Array<AnyShape & { id?: string }>
+    ).find((s) => s.id === "separator") as
+      { x: number; y: number; width: number } | undefined;
+    expect([separator?.x, separator?.y, separator?.width]).toEqual([
+      12,
+      49 - 0.5,
+      191 - 24,
+    ]);
+    // The inset is the rule's (half of `{spacing.xl}`) at every size — not the item's own padding
+    // (XL 18), which the DOM's `::after` does not read.
+    const wide = draw({
+      props: {
+        ...flatProps,
+        _lastItem: false,
+        _containerWidth: 300,
+        _containerHeight: 60,
+      },
+      size: { ...sizeMd, paddingX: 18 },
+      visual: undefined,
+      style: { height: 0, paddingLeft: 18, paddingRight: 18 },
+    } as Parameters<typeof draw>[0]);
+    const wideLine = ((wide ?? []) as Array<AnyShape & { id?: string }>).find(
+      (s) => s.id === "separator",
+    ) as { x: number; width: number } | undefined;
+    expect([wideLine?.x, wideLine?.width]).toEqual([12, 300 - 24]);
   });
 
   it("단일 entry(label-only) wrap 블록은 행 내 세로 중앙 배치", () => {

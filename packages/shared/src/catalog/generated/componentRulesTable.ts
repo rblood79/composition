@@ -9464,12 +9464,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "flex-shrink": "0",
                 "--listbox-separator": "var(--border)",
               },
+              // (Both sides stated, 2026-12-24: a width alone left the start to the item's static
+              //  position — the padding edge in a column item, the border edge in a grid one, an
+              //  item with an icon — and the line began 12 early and ended 24 short.)
               ".react-aria-ListBoxItem:not(:last-child)::after": {
                 content: "''",
                 display: "block",
                 position: "absolute",
                 bottom: "0",
-                width: "calc(100% - var(--spacing-xl))",
+                "inset-inline": "calc(var(--spacing-xl) / 2)",
                 "border-bottom":
                   "var(--border-width-hairline) solid var(--listbox-separator)",
               },
@@ -15217,9 +15220,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     // ADR-923 r21m1 (2026-09-02): 수동 Table.css `min-height: 40px` 도 같은 채널 — 높이 없는
     //   빈 Table 이 DOM 40 vs layout 0 이었다. (2026-11-19: `heightMode` · `height` prop 삭제 —
     //   높이는 Styles 높이, 원본의 기본 400 은 template `visual.height`.)
+    // `overflow: auto` (2026-12-24): the sheet's `.react-aria-Table[data-node-table]` scrolls its rows and
+    //   clips them — and the header's own background — to the table's rounded padding box. The Canvas
+    //   read no overflow, so the header's square box covered the table's rounded border at the two
+    //   top corners and rows past the height were drawn outside the box.
     containerStyles: {
       width: "100%",
       minHeight: "40px",
+      overflow: "auto",
     },
     // S2 1.8.0 Table `isQuiet` (2026-10-10): 바깥 틀이 없다 — 배경 transparent (fill.quiet) ·
     //   테두리 transparent · radius 0 (아래 containerVariants.quiet — Canvas 는 rule 집행기의
