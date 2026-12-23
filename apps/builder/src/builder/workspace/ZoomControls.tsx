@@ -6,6 +6,7 @@ import { Button } from "react-aria-components/Button";
 import { Popover } from "react-aria-components/Popover";
 import { ChevronDown } from "lucide-react";
 import { zoomViewportAtContainerCenter } from "./canvas/viewport/viewportActions";
+import { MAX_ZOOM, MIN_ZOOM } from "./canvas/viewport/zoomLimits";
 import {
   getViewportPresentationSnapshot,
   subscribeViewportPresentationZoom,
@@ -24,8 +25,6 @@ import { isImeComposing } from "@/builder/utils/imeComposition";
 // Constants
 // ============================================
 
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 5;
 const ZOOM_STEP = 0.1;
 
 /**

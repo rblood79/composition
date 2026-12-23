@@ -38,6 +38,7 @@ import {
   recordViewportInteractionRawInput,
   recordViewportInteractionTransientApply,
 } from "./viewportInteractionMetrics";
+import { MAX_ZOOM, MIN_ZOOM } from "./zoomLimits";
 
 // ============================================
 // Types
@@ -81,8 +82,8 @@ export function useViewportControl(
   options: UseViewportControlOptions,
 ): UseViewportControlReturn {
   const {
-    minZoom = 0.1,
-    maxZoom = 5,
+    minZoom = MIN_ZOOM,
+    maxZoom = MAX_ZOOM,
     containerEl,
     // 🚀 Phase 6.1: 인터랙션 콜백
     onInteractionStart,

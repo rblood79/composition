@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
+import { clampViewportZoom } from "../viewport/zoomLimits";
 import type { CanvasViewportSnapshot } from "./types";
 
 export interface ViewportSyncState {
@@ -48,7 +49,7 @@ export const useViewportSyncStore = create<ViewportSyncState>()(
           "[ViewportSync] setZoom is deprecated — use applyViewportState()",
         );
       }
-      set({ zoom: Math.max(0.1, Math.min(5, zoom)) });
+      set({ zoom: clampViewportZoom(zoom) });
     },
 
     setPanOffset: (offset) => {
@@ -63,7 +64,7 @@ export const useViewportSyncStore = create<ViewportSyncState>()(
     setViewportSnapshot: (viewport) => {
       set({
         panOffset: viewport.panOffset,
-        zoom: Math.max(0.1, Math.min(5, viewport.zoom)),
+        zoom: clampViewportZoom(viewport.zoom),
       });
     },
 

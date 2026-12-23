@@ -146,7 +146,6 @@ import {
 import { ViewportControlBridge } from "../viewport";
 import { animatePanTo, cancelPanAnimation } from "../viewport/animatePan";
 import { getViewportController } from "../viewport/ViewportController";
-import { MAX_ZOOM, MIN_ZOOM } from "../viewport/zoomLimits";
 import { applyViewportState } from "../viewport/viewportActions";
 import { isViewportInteractionActiveFor } from "../viewport/ViewportInteractionSession";
 import {
@@ -2372,8 +2371,6 @@ export function CatalogCanvas({
       {containerEl && (
         <ViewportControlBridge
           containerEl={containerEl}
-          minZoom={MIN_ZOOM}
-          maxZoom={MAX_ZOOM}
           gestureSession={gestureSession}
           routeWheel={(deltaX, deltaY) =>
             wheelRouteRef.current?.(deltaX, deltaY) ?? false
