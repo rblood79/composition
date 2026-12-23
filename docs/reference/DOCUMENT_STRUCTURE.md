@@ -7,7 +7,7 @@
 
 - `docs/` 전체 `.md` 파일: **827개** (gitignore 대상 `pencil-extracted/` 제외)
 - `docs/` 최상위 `.md` 파일: **2개** (CHANGELOG + README)
-- `docs/` 직속 하위 디렉터리: **10개** (`adr` `design` `explanation` `features` `how-to` `migrations` `pencil-copy` `pencil-extracted` `reference` `tutorials`)
+- 2026-12-23 기준 Git에서 관리하는 `docs/` 직속 하위 디렉터리는 `adr`, `changelog`, `design`, `explanation`, `features`, `how-to`, `migrations`, `reference`입니다.
 
 > **2026-09-09 변경**: `audit/` · `bug/` · `how-to/migration/` 은 각각 1~2개 파일만 두고 5개월 이상
 > 갱신이 없어 해체했습니다.
@@ -48,8 +48,6 @@ docs/
 ├── how-to/                     # 실용 가이드 — 직속 md 0
 │   ├── development/            # 개발 가이드 (4 — CONTRIBUTING / README_WRITING / BENCHMARK_TEMPLATE / ai-local-endpoint)
 │   └── troubleshooting/        # 문제 해결 (1)
-│
-├── tutorials/features/         # 기능 튜토리얼 (1 — TREE_COMPONENT.md)
 │
 ├── migrations/                 # DB 마이그레이션 SQL + 성능·부팅 조사 노트 — md 8 + 비-md 5
 │   └── frame-performance/      # 프레임 성능 조사 보존 노트 5 + README (원시 631MB 는 2026-09-09 삭제)
@@ -117,12 +115,6 @@ docs/
 
 - **`development/`** (4개): 기여 가이드, README 작성 가이드, 벤치마크 템플릿, AI 로컬 엔드포인트
 - **`troubleshooting/`** (1개): Rate Limit 해결
-
-### 튜토리얼
-
-**위치**: `docs/tutorials/` (직속 md 0)
-
-- **`features/`** (1개): Tree 컴포넌트 가이드
 
 ### 조사·마이그레이션 산출물
 
@@ -248,7 +240,7 @@ adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md (상태 메모 — 메모당 파일 하
 
 직속 파일 없이 **하위 디렉터리만** 가진 곳 (구조상 정상):
 
-- `features/` · `how-to/` · `tutorials/` · `explanation/` (`.DS_Store` 제외)
+- `features/` · `how-to/` · `explanation/` (`.DS_Store` 제외)
 - `adr/evidence/203-g1-final/` · `203-phase1/` · `203-phase3/` 는 md 가 없고 비-md 산출물만 있습니다
 
 ---

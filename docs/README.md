@@ -22,7 +22,6 @@ docs/
 ├── reference/              # 기술 참조 — api · schemas · architecture · components · audits
 ├── explanation/            # 개념 설명 — architecture · research
 ├── how-to/                 # 실용 가이드 — development · troubleshooting
-├── tutorials/              # 학습 중심 실습 가이드
 ├── design/                 # /design 캔버스 (canvas.json + *.dc.html) — 주제별 디렉토리
 ├── migrations/             # 마이그레이션 기록 · frame-performance/ 분석 노트
 ├── pencil-copy/            # Pencil 호환성 dossier (clean-room)
@@ -58,10 +57,6 @@ docs/
 - 리뷰 기록: [`adr/reviews/`](adr/reviews/) (105) — 스키마는 [reference/schemas/ADR_REVIEW_LAYER0.md](reference/schemas/ADR_REVIEW_LAYER0.md)
 
 ---
-
-## Tutorials
-
-- [Tree 컴포넌트 가이드](tutorials/features/TREE_COMPONENT.md)
 
 ## How-to Guides
 
