@@ -160,6 +160,23 @@ describe("usePanelLayout Photoshop식 v4 panel commands", () => {
     ).toBe(2000);
   });
 
+  it("workspace 가 mount 되기 전의 토글도 배치를 창에 맞추지 않고 저장한다", () => {
+    const { result } = renderHook(() => usePanelLayout());
+    const next = structuredClone(
+      useBuilderUiStore.getState().panelWorkspaceLayout!,
+    );
+    findPlacement(next, "properties")!.row.height = 2000;
+    act(() => void result.current.setWorkspaceLayout(next));
+
+    act(() => result.current.togglePanel("theme"));
+    expect(
+      findPlacement(
+        useBuilderUiStore.getState().panelWorkspaceLayout!,
+        "properties",
+      )?.row.height,
+    ).toBe(2000);
+  });
+
   it("focus command는 zone cluster order만 갱신한다", () => {
     const { result } = renderHook(() => usePanelLayout());
 

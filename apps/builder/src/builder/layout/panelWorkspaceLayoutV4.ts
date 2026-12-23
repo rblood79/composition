@@ -60,6 +60,18 @@ export interface PanelWorkspaceMigrationSourceV4 {
 export interface PanelWorkspaceRowV4 {
   panelId: PanelId;
   height: number;
+  /**
+   * A hidden panel the user closed at this place: the column's width then, and the panels that were
+   * shown in the column with it. Opened again beside those it is shown here as it was — the window
+   * fits what does not fit. Beside others, or never opened there, opening goes by the overflow rule
+   * (`activatePanelWorkspacePanelV4`).
+   */
+  closedHere?: PanelWorkspaceClosedPlaceV4;
+}
+
+export interface PanelWorkspaceClosedPlaceV4 {
+  width: number;
+  with: PanelId[];
 }
 
 export interface PanelWorkspaceColumnV4 {
@@ -106,6 +118,19 @@ export interface PanelWorkspaceLayoutSolutionV4 {
 interface RawPanelWorkspaceRowV4 {
   panelId: string;
   height: number;
+  closedHere?: { width: number; with: string[] };
+}
+
+/** A row's `closedHere` as stored, or nothing where it is not one (it is only a preference). */
+function closedPlaceOf(
+  value: unknown,
+): { width: number; with: string[] } | undefined {
+  return isRecord(value) &&
+    isFiniteNumber(value.width) &&
+    Array.isArray(value.with) &&
+    value.with.every(isNonEmptyString)
+    ? { width: value.width, with: [...value.with] }
+    : undefined;
 }
 
 interface RawPanelWorkspaceColumnV4 {
@@ -294,7 +319,12 @@ function parseRawLayout(
         ) {
           return { ok: false, error: "Invalid v4 row" };
         }
-        rows.push({ panelId: rowValue.panelId, height: rowValue.height });
+        const closedHere = closedPlaceOf(rowValue.closedHere);
+        rows.push({
+          panelId: rowValue.panelId,
+          height: rowValue.height,
+          ...(closedHere ? { closedHere } : {}),
+        });
       }
       columns.push({ id: columnValue.id, width: columnValue.width, rows });
     }
@@ -373,6 +403,14 @@ function rawToTypedLayout(
         rows: column.rows.map((row) => ({
           panelId: row.panelId as PanelId,
           height: row.height,
+          ...(row.closedHere
+            ? {
+                closedHere: {
+                  width: row.closedHere.width,
+                  with: row.closedHere.with as PanelId[],
+                },
+              }
+            : {}),
         })),
       })),
     })),
@@ -577,6 +615,25 @@ function railSideByPanel(
   return result;
 }
 
+/** The place a hidden row was closed at (`closedHere`) — it goes with the panel shown again. */
+function closedPlace(
+  row: PanelWorkspaceRowV4,
+  visible: boolean,
+  entries: ReadonlyMap<PanelId, PanelWorkspaceRegistryEntry>,
+): Pick<PanelWorkspaceRowV4, "closedHere"> {
+  const closed = visible ? undefined : closedPlaceOf(row.closedHere);
+  return closed
+    ? {
+        closedHere: {
+          width: closed.width,
+          with: closed.with.filter((id): id is PanelId =>
+            entries.has(id as PanelId),
+          ),
+        },
+      }
+    : {};
+}
+
 function defaultColumnIndex(
   cluster: PanelWorkspaceClusterV4,
   side: PanelWorkspaceRailSide,
@@ -690,6 +747,7 @@ export function normalizePanelWorkspaceLayoutV4(
           height: isFiniteNumber(sourceRow.height)
             ? sourceRow.height
             : entry.defaultHeight,
+          ...closedPlace(sourceRow, visibility[entry.id] === true, entries),
         });
       }
     });
@@ -893,6 +951,7 @@ export function createDefaultPanelWorkspaceLayoutV4(
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
   initialVisibility: Partial<Record<PanelId, boolean>> = {},
+  options?: { fit?: boolean },
 ): PanelWorkspaceResult<PanelWorkspaceLayoutV4> {
   const railOrder: Record<PanelWorkspaceRailSide, PanelId[]> = {
     left: [],
@@ -939,5 +998,6 @@ export function createDefaultPanelWorkspaceLayoutV4(
     },
     registry,
     surfaceRect,
+    options,
   );
 }

@@ -78,8 +78,10 @@ import {
 import { PropertySwitch } from "../../../components/property/PropertySwitch";
 import { announceDataPanelStatus } from "../stores/dataPanelStatusStore";
 import {
+  currentAuthPreset,
   detectAuthPreset,
   withAuthPreset,
+  type AppliedAuthPreset,
   type AuthPreset,
 } from "./authPreset";
 import { buildSaveApiAsTableOps } from "./saveApiAsTable";
@@ -130,6 +132,11 @@ export function ApiEndpointEditor({
   const [tab, setTab] = useState<ApiTab>(
     (initialTab as ApiTab | undefined) ?? "params",
   );
+  // The Auth tab's edits of this endpoint, kept here: the tab is unmounted while another is shown.
+  const [authEdits, setAuthEdits] = useState<{
+    id: string;
+    edits: readonly AppliedAuthPreset[];
+  }>({ id: endpoint.id, edits: NO_AUTH_EDITS });
   const savedUrl = `${endpoint.baseUrl}${endpoint.path}`;
   const [urlDraft, setUrlDraft] = useState(savedUrl);
   // (A blur already saved the URL: the Send right after does not save it again — `latest`.)
@@ -379,7 +386,23 @@ export function ApiEndpointEditor({
           <BodyTab endpoint={endpoint} save={save} dt={dt} />
         </TabPanel>
         <TabPanel id="auth" className={panelContents()}>
-          <AuthTab endpoint={endpoint} save={save} dt={dt} />
+          <AuthTab
+            endpoint={endpoint}
+            save={save}
+            dt={dt}
+            edits={
+              authEdits.id === endpoint.id ? authEdits.edits : NO_AUTH_EDITS
+            }
+            onApplied={(edit) =>
+              setAuthEdits((kept) => ({
+                id: endpoint.id,
+                edits: [
+                  ...(kept.id === endpoint.id ? kept.edits : []),
+                  edit,
+                ].slice(-AUTH_EDITS_KEPT),
+              }))
+            }
+          />
         </TabPanel>
         <TabPanel id="response" className={panelContents()}>
           <ResponseTab endpoint={endpoint} run={run} dt={dt} save={save} />
@@ -810,18 +833,32 @@ function BodyTab({
 // Auth 탭 — 프리셋 + vault (원문은 이 기기에만, HC6)
 // ============================================
 
+const NO_AUTH_EDITS: readonly AppliedAuthPreset[] = [];
+/** As many of the tab's edits as an undo is likely to go back over. */
+const AUTH_EDITS_KEPT = 50;
+
 function AuthTab({
   endpoint,
   save,
   dt,
+  edits,
+  onApplied,
 }: {
   endpoint: ApiEndpoint;
   save: SaveFn;
   dt: DtFn;
+  /** This tab's edits of the endpoint — the request alone does not say which row is the preset's. */
+  edits: readonly AppliedAuthPreset[];
+  onApplied: (edit: AppliedAuthPreset) => void;
 }) {
   const detected = useMemo(
-    () => detectAuthPreset(endpoint.headers ?? [], endpoint.queryParams ?? []),
-    [endpoint.headers, endpoint.queryParams],
+    () =>
+      currentAuthPreset(
+        endpoint.headers ?? [],
+        endpoint.queryParams ?? [],
+        edits,
+      ),
+    [endpoint.headers, endpoint.queryParams, edits],
   );
   const [preset, setPreset] = useState<AuthPreset["type"]>(detected.type);
   const [name, setName] = useState(
@@ -845,7 +882,8 @@ function AuthTab({
     void listSecretNames(endpoint.project_id, secretUrl).then(setSavedNames);
   }, [endpoint.project_id, secretUrl]);
 
-  // 프리셋을 헤더/쿼리 항목으로 반영 (현재 프리셋의 항목만 교체 — 이름을 정한 API Key 포함, 나머지는 보존)
+  // 프리셋을 헤더/쿼리 항목으로 반영 (현재 프리셋의 항목만 교체 — 이름을 정한 API Key 포함, 나머지는 보존).
+  // 현재 프리셋 (`detected`) = 이 탭의 편집 중 요청에 보이는 가장 최근 것 (`currentAuthPreset`).
   const saves = useSavedDraft(JSON.stringify(detected), () => {
     setPreset(detected.type);
     if (detected.type === "apiKey") {
@@ -860,11 +898,17 @@ function AuthTab({
       endpoint.headers ?? [],
       endpoint.queryParams ?? [],
       auth,
+      detected,
     );
-    const applied = JSON.stringify(
-      detectAuthPreset(next.headers, next.queryParams),
+    const edit = {
+      auth,
+      reads: detectAuthPreset(next.headers, next.queryParams),
+    };
+    onApplied(edit);
+    const read = JSON.stringify(
+      currentAuthPreset(next.headers, next.queryParams, [...edits, edit]),
     );
-    if (applied !== saves.latest()) saves.sent(applied);
+    if (read !== saves.latest()) saves.sent(read);
     void save(next);
   };
   /** A blur writes only a changed field (the shown value may be what the request already has). */

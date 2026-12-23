@@ -7,6 +7,10 @@ describe("clonePanelWorkspaceLayoutV4", () => {
     const original = createPanelWorkspaceLayoutV4Fixture();
     original.migrationSource = { version: 3, migrationId: "source" };
     original.clusters[0].originOffset = { x: 12, y: 24 };
+    original.clusters[0].columns[0].rows[0].closedHere = {
+      width: 240,
+      with: ["components"],
+    };
     const before = structuredClone(original);
     const copy = clonePanelWorkspaceLayoutV4(original);
     expect(copy).toEqual(original);
@@ -14,6 +18,7 @@ describe("clonePanelWorkspaceLayoutV4", () => {
     copy.clusters[0].originOffset!.x = 99;
     copy.clusters[0].columns[0].width += 10;
     copy.clusters[0].columns[0].rows[0].height += 10;
+    copy.clusters[0].columns[0].rows[0].closedHere!.with.push("datatable");
     copy.railOrder.left.reverse();
     copy.clusterFocusOrder.reverse();
     copy.migrationSource!.migrationId = "changed";

@@ -6,6 +6,7 @@ import {
 } from "./panelWorkspaceLayoutV2";
 import {
   createDefaultPanelWorkspaceLayoutV4,
+  parsePanelWorkspaceLayoutV4,
   solvePanelWorkspaceLayoutV4,
   type PanelWorkspaceLayoutV4,
   type PanelWorkspacePlacementZone,
@@ -361,13 +362,8 @@ describe("ADR-186 G4 v4 panel policy", () => {
     if (!result.ok) throw new Error(result.error);
     const column = result.value.layout.clusters
       .find((c) => c.placementZone === "top-left")!
-      .columns.find((c) =>
-        c.rows.some((r) => r.panelId === "codeView"),
-      )!;
-    expect(column.rows.map((r) => r.panelId)).toEqual([
-      "codeView",
-      "events",
-    ]);
+      .columns.find((c) => c.rows.some((r) => r.panelId === "codeView"))!;
+    expect(column.rows.map((r) => r.panelId)).toEqual(["codeView", "events"]);
   });
 
   it("hidden panel은 마지막 zone/row와 rail identity를 보존해 reopen한다", () => {
@@ -388,6 +384,175 @@ describe("ADR-186 G4 v4 panel policy", () => {
         ),
       ),
     ).toHaveLength(1);
+  });
+
+  // 2026-12-23 — 사용자가 닫은 자리는 다시 열 때의 자리다: 닫을 때 함께 서 있던 패널들 곁으로, 닫을 때의
+  // 열 폭으로. 넘침 규칙은 그 패널들과 함께 선 적 없는 패널에 적용한다.
+  describe("a panel the user closed where it stood", () => {
+    const arranged = (): PanelWorkspaceLayoutV4 => ({
+      version: 4,
+      visibility: { navigator: true, components: true, settings: true },
+      railOrder: {
+        left: ["navigator", "components", "settings"],
+        right: ["properties", "events", "history"],
+        bottom: ["theme"],
+      },
+      clusters: [
+        {
+          id: "zone:top-left",
+          placementZone: "top-left",
+          columns: [
+            {
+              id: "zone:top-left:column:0",
+              width: 320,
+              // Arranged in a higher window: three rows of 100 do not fit in 204.
+              rows: (["navigator", "components", "settings"] as const).map(
+                (panelId) => ({ panelId, height: 100 }),
+              ),
+            },
+          ],
+        },
+      ],
+      clusterFocusOrder: ["zone:top-left"],
+    });
+    const toggle = (
+      layout: PanelWorkspaceLayoutV4,
+      panelId: PanelId,
+      registry = REGISTRY,
+      surface: { width: number; height: number } = SURFACE_RECT,
+    ) => {
+      const result = activatePanelWorkspacePanelV4(
+        layout,
+        registry,
+        panelId,
+        surface,
+        { fit: false },
+      );
+      if (!result.ok) throw new Error(result.error);
+      return result.value.layout;
+    };
+    const columns = (
+      layout: PanelWorkspaceLayoutV4,
+      zone: PanelWorkspacePlacementZone = "top-left",
+    ) =>
+      layout.clusters.find((cluster) => cluster.placementZone === zone)!
+        .columns;
+    const left = (layout: PanelWorkspaceLayoutV4) => columns(layout);
+    const fresh = (registry = REGISTRY) =>
+      requireLayout(
+        createDefaultPanelWorkspaceLayoutV4(
+          registry,
+          SURFACE_RECT,
+          {},
+          {
+            fit: false,
+          },
+        ),
+      );
+
+    it("comes back to its row, though the column has no room for it", () => {
+      const closed = toggle(arranged(), "components");
+      expect(left(closed)[0]!.rows[1]).toEqual({
+        panelId: "components",
+        height: 100,
+        closedHere: { width: 320, with: ["navigator", "settings"] },
+      });
+      const reopened = toggle(closed, "components");
+      expect(reopened.visibility.components).toBe(true);
+      expect(left(reopened)).toEqual(left(arranged()));
+    });
+
+    it("two closed, opened again in either order: each stands by the ones it stood with", () => {
+      for (const order of [
+        ["components", "settings"],
+        ["settings", "components"],
+      ] as const) {
+        let layout = toggle(toggle(arranged(), "components"), "settings");
+        for (const panelId of order) layout = toggle(layout, panelId);
+        expect(left(layout)).toEqual(left(arranged()));
+      }
+    });
+
+    it("panels that never stood together go by the overflow rule, each closed alone or not", () => {
+      let layout = fresh();
+      for (const panelId of ["navigator", "components", "settings"] as const)
+        layout = toggle(toggle(layout, panelId), panelId);
+      for (const panelId of ["navigator", "components", "settings"] as const)
+        layout = toggle(layout, panelId);
+      expect(rowsByColumn(layout, "top-left")).toEqual([
+        ["navigator", "components"],
+        ["settings"],
+      ]);
+    });
+
+    it("alone in its column: the width the column had when it was closed, whatever opened there in between", () => {
+      const registry = REGISTRY.map((entry) =>
+        entry.id === "settings" ? { ...entry, defaultWidth: 560 } : entry,
+      );
+      const open = (layout: PanelWorkspaceLayoutV4, panelId: PanelId) =>
+        toggle(layout, panelId, registry);
+      // Navigator opened (its own 200) and closed, then Settings (560) the same.
+      let layout = open(open(fresh(registry), "navigator"), "navigator");
+      layout = open(open(layout, "settings"), "settings");
+      expect(left(open(layout, "navigator"))[0]!.width).toBe(200);
+      expect(left(open(layout, "settings"))[0]!.width).toBe(560);
+      // The width the user gave it, not the default one.
+      layout = open(layout, "settings");
+      left(layout)[0]!.width = 400;
+      layout = open(layout, "settings");
+      layout = open(open(layout, "navigator"), "navigator");
+      expect(left(open(layout, "settings"))[0]!.width).toBe(400);
+      // Never opened there: its own default width, as before.
+      expect(left(open(layout, "components"))[0]!.width).toBe(200);
+    });
+
+    it("is kept through save and load, and only for a hidden panel", () => {
+      const closed = toggle(arranged(), "components");
+      const loaded = parsePanelWorkspaceLayoutV4(
+        JSON.parse(JSON.stringify(closed)),
+        REGISTRY,
+        SURFACE_RECT,
+        { fit: false },
+      );
+      if (!loaded.ok) throw new Error(loaded.error);
+      expect(left(loaded.value)).toEqual(left(closed));
+
+      const shown = structuredClone(closed);
+      shown.visibility.components = true;
+      const normal = parsePanelWorkspaceLayoutV4(
+        shown,
+        REGISTRY,
+        SURFACE_RECT,
+        {
+          fit: false,
+        },
+      );
+      if (!normal.ok) throw new Error(normal.error);
+      expect(left(normal.value)).toEqual(left(arranged()));
+    });
+
+    it("a panel never opened there still goes to the next column when the column has no room", () => {
+      const two = arranged();
+      two.visibility = { navigator: true, components: true };
+      expect(
+        left(toggle(two, "settings")).map((column) =>
+          column.rows.map((row) => row.panelId),
+        ),
+      ).toEqual([["navigator", "components"], ["settings"]]);
+    });
+
+    it.each([
+      ["navigator", "top-left"],
+      ["properties", "top-right"],
+    ] as const)(
+      "%s opened alone in a window lower than its own height stays in its column (nothing to overflow from)",
+      (panelId, zone) => {
+        const low = { width: 1200, height: 80 };
+        const opened = toggle(fresh(), panelId, REGISTRY, low);
+        expect(columns(opened, zone)).toHaveLength(1);
+        expect(rowsByColumn(opened, zone)).toEqual([[panelId]]);
+      },
+    );
   });
 
   it("cross-rail relative snap은 target zone만 승계하고 railOrder는 바꾸지 않는다", () => {

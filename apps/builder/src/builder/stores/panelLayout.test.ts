@@ -350,6 +350,25 @@ describe("ADR-186 Phase 5 production panel layout store", () => {
     expect(hasPersistedPosition(reset)).toBe(false);
   });
 
+  it("낮은 창에서 reset 해도 저장되는 것은 기본 배치 그대로다 (창에 맞춘 모습이 아니다)", () => {
+    const reset = (surface: { width: number; height: number }) => {
+      localStorage.clear();
+      const store = createPanelLayoutStore();
+      const { initializePanelWorkspaceLayout, setPanelWorkspaceLayout } =
+        store.getState();
+      initializePanelWorkspaceLayout(PANEL_WORKSPACE_TEST_REGISTRY, surface);
+      const shown = structuredClone(store.getState().panelWorkspaceLayout!);
+      for (const entry of PANEL_WORKSPACE_TEST_REGISTRY)
+        shown.visibility[entry.id] = true;
+      setPanelWorkspaceLayout(shown, { fit: false });
+      expect(store.getState().resetPanelWorkspaceLayout()).toBe(true);
+      return JSON.stringify(store.getState().panelWorkspaceLayout);
+    };
+    expect(reset({ width: 1200, height: 300 })).toBe(
+      reset({ width: 1200, height: 1400 }),
+    );
+  });
+
   it("storage read 실패는 renderer를 중단하지 않고 v4 memory fallback으로 전환한다", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("denied", "SecurityError");

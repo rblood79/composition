@@ -281,10 +281,12 @@ export const createPanelLayoutSlice: StateCreator<
     if (!activeRegistry || !activeSurfaceRect) return false;
     const current = get().panelWorkspaceLayout;
     if (!current) return false;
+    // The default arrangement itself — the runtime fits it to the window, as it does a saved one.
     const reset = resetPanelWorkspaceLayoutV4(
       current,
       activeRegistry,
       activeSurfaceRect,
+      { fit: false },
     );
     if (!reset.ok) return false;
     const layout = reset.value.layout;

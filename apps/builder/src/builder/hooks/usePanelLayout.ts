@@ -41,16 +41,18 @@ export function togglePanelWorkspace(panelId: PanelId): void {
   const current = currentWorkspaceLayout();
   if (!current) return;
   if (dispatchPanelWorkspaceActivation(panelId)) return;
+  // No workspace is mounted to fit it: the arrangement is toggled and saved as it is.
   const activated = activatePanelWorkspacePanelV4(
     current,
     registryEntries(),
     panelId,
     fallbackSurfaceRect(),
+    { fit: false },
   );
   if (activated.ok)
     useBuilderUiStore
       .getState()
-      .setPanelWorkspaceLayout(activated.value.layout);
+      .setPanelWorkspaceLayout(activated.value.layout, { fit: false });
 }
 
 export function usePanelLayout(): UsePanelLayoutReturn {

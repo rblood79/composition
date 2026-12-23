@@ -146,30 +146,76 @@ export function detectAuthPreset(
 }
 
 /**
- * The request's headers and query with `auth` applied: the current preset's entries (the
- * Authorization header, the detected API Key entry — a user-named key too) give way to the new
- * ones; every other entry stays.
+ * An edit the Auth tab made: the preset it wrote, and what the request read as right after
+ * (`detectAuthPreset`).
+ */
+export interface AppliedAuthPreset {
+  auth: AuthPreset;
+  reads: AuthPreset;
+}
+
+const sameKey = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * The preset the request carries now: that of the latest of the tab's `edits` the request still
+ * shows — it reads as that edit left it, and the entries the edit wrote are there as written (an
+ * edit undone shows the one before it). With none shown the request is read alone
+ * (`detectAuthPreset`): a first look, a save not back yet, a preset written elsewhere (a pasted
+ * cURL, the Headers tab). Read alone after each edit, a row the edit left (another secret
+ * reference, a name like an API key) is taken for the preset's.
+ */
+export function currentAuthPreset(
+  headers: readonly ApiHeaderEntry[],
+  queryParams: readonly ApiQueryEntry[],
+  edits: readonly AppliedAuthPreset[] = [],
+): AuthPreset {
+  const reads = detectAuthPreset(headers, queryParams);
+  const text = JSON.stringify(reads);
+  const has = (
+    rows: readonly { key: string; value: string }[],
+    entry: { key: string; value: string },
+  ) =>
+    rows.some(
+      (row) => sameKey(row.key, entry.key) && row.value === entry.value,
+    );
+  for (const edit of edits.toReversed()) {
+    if (JSON.stringify(edit.reads) !== text) continue;
+    const written = authToEntries(edit.auth);
+    if (
+      written.headers.every((entry) => has(headers, entry)) &&
+      written.queryParams.every((entry) => has(queryParams, entry))
+    )
+      return edit.auth;
+  }
+  return reads;
+}
+
+/**
+ * The request's headers and query with `auth` applied in place of `current`. The preset owns one
+ * entry — `current`'s (the Authorization header, the API Key entry under any name) — and the new
+ * entries take the place of a row of the same name; every other row stays, one named like an API
+ * key too (a `key` · `token` query the request needs beside its bearer token). `current` left out
+ * is read from the request (see `currentAuthPreset` for an edit after the first).
  */
 export function withAuthPreset(
   headers: readonly ApiHeaderEntry[],
   queryParams: readonly ApiQueryEntry[],
   auth: AuthPreset,
+  current: AuthPreset = detectAuthPreset(headers, queryParams),
 ): { headers: ApiHeaderEntry[]; queryParams: ApiQueryEntry[] } {
-  const current = detectAuthPreset(headers, queryParams);
-  const owned = (key: string, where: "header" | "query") => {
-    const lower = key.trim().toLowerCase();
-    if (where === "header" && lower === AUTH_HEADER) return true;
-    if (
-      current.type === "apiKey" &&
-      current.in === where &&
-      current.name.trim().toLowerCase() === lower
-    )
-      return true;
-    return where === "header"
-      ? API_KEY_HEADERS.has(lower)
-      : API_KEY_QUERIES.has(lower);
-  };
   const entries = authToEntries(auth);
+  const lower = (key: string) => key.trim().toLowerCase();
+  const written = {
+    header: new Set(entries.headers.map((h) => lower(h.key))),
+    query: new Set(entries.queryParams.map((q) => lower(q.key))),
+  };
+  const owned = (key: string, where: "header" | "query") =>
+    (where === "header" && lower(key) === AUTH_HEADER) ||
+    (current.type === "apiKey" &&
+      current.in === where &&
+      lower(current.name) === lower(key)) ||
+    written[where].has(lower(key));
   return {
     headers: [
       ...headers.filter((h) => !owned(h.key, "header")),

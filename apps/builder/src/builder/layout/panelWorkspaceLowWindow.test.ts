@@ -36,6 +36,8 @@ const REGISTRY = [
 const LEFT: PanelId[] = ["navigator", "components", "datatable"];
 const TALL = { width: 1400, height: 1100 };
 const LOW = { width: 1400, height: 508 };
+/** Lower than three rows of 340, higher than their minimums: one column, squeezed. */
+const MEDIUM = { width: 1400, height: 900 };
 
 const stack = (
   columns: PanelId[][],
@@ -198,15 +200,82 @@ describe("a column too low for its panels' minimums", () => {
     runtime.destroy();
   });
 
+  /** The cluster without the note of where a panel was closed. */
+  const places = (layout: PanelWorkspaceLayoutV4) =>
+    JSON.stringify(layout.clusters[0], (key, value) =>
+      key === "closedHere" ? undefined : value,
+    );
+
   it("a panel closed in the low window: the rest fit one column again, and stand as arranged in a high one", () => {
     const { runtime, arranged } = low();
     runtime.activatePanel("components");
     const saved = runtime.endInteraction();
     expect(saved.visibility.components).toBe(false);
-    expect(left(saved)).toBe(arranged);
+    expect(places(saved)).toBe(arranged);
     expect(runtime.getLayout().clusters[0]!.columns).toHaveLength(1);
     runtime.updateWorkspaceRect(TALL);
-    expect(left(runtime.getLayout())).toBe(arranged);
+    expect(places(runtime.getLayout())).toBe(arranged);
+    runtime.destroy();
+  });
+
+  it.each([
+    ["low (the column goes on in the next one)", LOW, 2],
+    ["lower than arranged (the column is only squeezed)", MEDIUM, 1],
+  ] as const)(
+    "a panel closed and opened again in a window %s: shown as before, and as arranged in a high one",
+    (_name, window, columns) => {
+      const { runtime, arranged } = low();
+      runtime.updateWorkspaceRect(window);
+      const shown = left(runtime.getLayout());
+      expect(runtime.getLayout().clusters[0]!.columns).toHaveLength(columns);
+      runtime.activatePanel("components");
+      runtime.endInteraction();
+      runtime.activatePanel("components");
+      const saved = runtime.endInteraction();
+      expect(saved.visibility.components).toBe(true);
+      expect(left(saved)).toBe(arranged);
+      expect(left(runtime.getLayout())).toBe(shown);
+      runtime.updateWorkspaceRect(TALL);
+      expect(left(runtime.getLayout())).toBe(arranged);
+      runtime.destroy();
+    },
+  );
+
+  it("panels never opened there, opened in the low window: placed as in the window the arrangement was made in, the user's panels as arranged", () => {
+    const { runtime } = low();
+    const heights = (layout: PanelWorkspaceLayoutV4) =>
+      layout.clusters[0]!.columns.map((column) =>
+        column.rows
+          .filter((row) => layout.visibility[row.panelId] === true)
+          .map((row) => [row.panelId, row.height]),
+      );
+    runtime.activatePanel("settings");
+    runtime.endInteraction();
+    // (Judged by the low window alone, the second one finds no room beside the first either and
+    // is squeezed into the user's column.)
+    runtime.activatePanel("theme");
+    const saved = runtime.endInteraction();
+    expect(heights(saved)).toEqual([
+      LEFT.map((panelId) => [panelId, 340]),
+      [
+        ["settings", 320],
+        ["theme", 320],
+      ],
+    ]);
+    runtime.updateWorkspaceRect(TALL);
+    expect(heights(runtime.getLayout())).toEqual(heights(saved));
+    runtime.destroy();
+  });
+
+  it("the layout reset in the low window: the default arrangement, not what the low window shows of it", () => {
+    const { runtime } = low();
+    runtime.resetLayout();
+    const saved = runtime.endInteraction();
+    const column = saved.clusters.find(
+      (cluster) => cluster.placementZone === "top-left",
+    )!.columns;
+    expect(column).toHaveLength(1);
+    expect(column[0]!.rows.every((row) => row.height === 320)).toBe(true);
     runtime.destroy();
   });
 });

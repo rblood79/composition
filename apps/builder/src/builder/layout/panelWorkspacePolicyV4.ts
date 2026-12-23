@@ -23,6 +23,14 @@ export interface PanelWorkspacePolicyResultV4 {
   layout: PanelWorkspaceLayoutV4;
 }
 
+/**
+ * `fit: false` for a policy applied to the arrangement the user made (what is saved): the result
+ * is that arrangement changed, not what this window shows of it.
+ */
+export interface PanelWorkspacePolicyOptionsV4 {
+  fit?: boolean;
+}
+
 interface PanelPlacementV4 {
   clusterIndex: number;
   columnIndex: number;
@@ -79,7 +87,7 @@ function columnCanFit(
   layout: PanelWorkspaceLayoutV4,
   column: PanelWorkspaceColumnV4,
   row: PanelWorkspaceRowV4,
-  surfaceRect: PanelWorkspaceRect,
+  room: number,
 ): boolean {
   const visibleRows = column.rows.filter(
     (candidate) => layout.visibility[candidate.panelId] === true,
@@ -88,7 +96,7 @@ function columnCanFit(
     visibleRows.reduce((sum, candidate) => sum + candidate.height, 0) +
       row.height +
       PANEL_WORKSPACE_GAP * visibleRows.length <=
-    surfaceRect.height
+    room
   );
 }
 
@@ -96,11 +104,13 @@ function normalizeResult(
   layout: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
+  options?: PanelWorkspacePolicyOptionsV4,
 ): PanelWorkspaceResult<PanelWorkspacePolicyResultV4> {
   const normalized = normalizePanelWorkspaceLayoutV4(
     layout,
     registry,
     surfaceRect,
+    options,
   );
   if (!normalized.ok) return normalized;
   return {
@@ -146,7 +156,19 @@ function placeOverflowRow(
   const sourceColumn = cluster.columns[placement.columnIndex];
   const row = sourceColumn?.rows[placement.rowIndex];
   if (!sourceColumn || !row) return;
-  if (visibleColumnHeight(layout, sourceColumn) <= surfaceRect.height) return;
+  // The panels the opened one joins (it is shown already). Alone, it has nothing to overflow from,
+  // however low the window.
+  const standing = (column: PanelWorkspaceColumnV4) =>
+    visibleColumnHeight(layout, {
+      ...column,
+      rows: column.rows.filter((candidate) => candidate !== row),
+    });
+  if (standing(sourceColumn) === 0) return;
+  // The room is that of the window the arrangement stands in: this one, or a higher one the
+  // arrangement was made in and is only fitted to here (`fit: false`) — judged by this low window,
+  // every panel opened would find no room beside the first.
+  const room = Math.max(surfaceRect.height, ...cluster.columns.map(standing));
+  if (visibleColumnHeight(layout, sourceColumn) <= room) return;
 
   sourceColumn.rows.splice(placement.rowIndex, 1);
   // overflow 로 옮겨 가는 패널이 자기 `defaultWidth` 를 가지면 그 폭이 하한이다.
@@ -157,7 +179,7 @@ function placeOverflowRow(
     side === "left" ? cluster.columns : cluster.columns.toReversed();
   const target = orderedColumns.find(
     (column) =>
-      column !== sourceColumn && columnCanFit(layout, column, row, surfaceRect),
+      column !== sourceColumn && columnCanFit(layout, column, row, room),
   );
   if (target) {
     target.rows.push(row);
@@ -239,11 +261,18 @@ function placeSnappedRow(
   return true;
 }
 
+/**
+ * Toggles a panel. Closed, it keeps its place (`closedHere`), and opened again beside the panels it
+ * stood with it is shown there — same row, and alone the column's width of then. Any other opening
+ * (a panel never opened at its place, or one that now meets others) stacks it under the shown ones
+ * of its rail's zone, or in the next column when the column has no room (ADR-186).
+ */
 export function activatePanelWorkspacePanelV4(
   layout: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
   panelId: PanelId,
   surfaceRect: PanelWorkspaceRect,
+  options?: PanelWorkspacePolicyOptionsV4,
 ): PanelWorkspaceResult<PanelWorkspacePolicyResultV4> {
   if (!registryEntry(registry, panelId)) {
     return failure(`Unknown panel "${panelId}"`);
@@ -252,6 +281,7 @@ export function activatePanelWorkspacePanelV4(
     layout,
     registry,
     surfaceRect,
+    options,
   );
   if (!normalized.ok) return normalized;
   const next = clonePanelWorkspaceLayoutV4(normalized.value);
@@ -259,14 +289,51 @@ export function activatePanelWorkspacePanelV4(
   if (!placement) return failure(`Panel "${panelId}" has no placement`);
   const cluster = next.clusters[placement.clusterIndex];
   if (!cluster) return failure(`Panel "${panelId}" placement is invalid`);
+  const column = cluster.columns[placement.columnIndex];
+  const ownRow = column?.rows[placement.rowIndex];
 
+  const beside = (column?.rows ?? []).filter(
+    (row) => row !== ownRow && next.visibility[row.panelId] === true,
+  );
   if (next.visibility[panelId] === true) {
     next.visibility[panelId] = false;
-    return normalizeResult(next, registry, surfaceRect);
+    if (ownRow && column)
+      ownRow.closedHere = {
+        width: column.width,
+        with: beside.map((row) => row.panelId),
+      };
+    return normalizeResult(next, registry, surfaceRect, options);
   }
 
   const entry = registryEntry(registry, panelId);
-  const column = cluster.columns[placement.columnIndex];
+  const closed = ownRow?.closedHere;
+  if (
+    closed &&
+    column &&
+    !entry?.snapTo &&
+    beside.every((row) => closed.with.includes(row.panelId))
+  ) {
+    if (beside.length === 0) column.width = closed.width;
+    // The hidden panels it stood with stand with it again when they are opened.
+    for (const row of column.rows) {
+      if (
+        row.closedHere &&
+        closed.with.includes(row.panelId) &&
+        !row.closedHere.with.includes(panelId)
+      )
+        row.closedHere = {
+          ...row.closedHere,
+          with: [...row.closedHere.with, panelId],
+        };
+    }
+    // (The mark goes with the panel shown — `normalizePanelWorkspaceLayoutV4`.)
+    next.visibility[panelId] = true;
+    next.clusterFocusOrder = [
+      ...next.clusterFocusOrder.filter((clusterId) => clusterId !== cluster.id),
+      cluster.id,
+    ];
+    return normalizeResult(next, registry, surfaceRect, options);
+  }
   const columnHasVisiblePanel = column?.rows.some(
     (row) => next.visibility[row.panelId] === true,
   );
@@ -297,18 +364,20 @@ export function activatePanelWorkspacePanelV4(
     ...next.clusterFocusOrder.filter((clusterId) => clusterId !== cluster.id),
     cluster.id,
   ];
-  return normalizeResult(next, registry, surfaceRect);
+  return normalizeResult(next, registry, surfaceRect, options);
 }
 
 export function resetPanelWorkspaceLayoutV4(
   layout: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
+  options?: PanelWorkspacePolicyOptionsV4,
 ): PanelWorkspaceResult<PanelWorkspacePolicyResultV4> {
   const reset = createDefaultPanelWorkspaceLayoutV4(
     registry,
     surfaceRect,
     layout.visibility,
+    options,
   );
   if (!reset.ok) return reset;
   return {

@@ -23,7 +23,17 @@ export function clonePanelWorkspaceLayoutV4(
       columns: cluster.columns.map((column) => ({
         id: column.id,
         width: column.width,
-        rows: column.rows.map((row) => ({ ...row })),
+        rows: column.rows.map((row) => ({
+          ...row,
+          ...(row.closedHere
+            ? {
+                closedHere: {
+                  width: row.closedHere.width,
+                  with: [...row.closedHere.with],
+                },
+              }
+            : {}),
+        })),
       })),
     })),
     clusterFocusOrder: [...layout.clusterFocusOrder],

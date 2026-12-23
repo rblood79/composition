@@ -108,6 +108,8 @@ export function createPanelWorkspaceRuntime(
    * got smaller and larger again shows the panels as they were.
    */
   let arrangedLayout = unfitted(initialLayout);
+  /** The arrangement a toggle or a reset made, shown already and not committed yet. */
+  let pendingArrangement: PanelWorkspaceLayoutV4 | null = null;
   let interactionBaseLayout: PanelWorkspaceLayoutV4 | null = null;
   let dragSession: PanelWorkspaceDragSession | null = null;
   const coordinatorResult = createPanelWorkspaceLayoutCoordinator({
@@ -128,7 +130,8 @@ export function createPanelWorkspaceRuntime(
 
   const refit = (): void => {
     const normalized = normalizePanelWorkspaceLayoutV4(
-      layout === committedLayout ? arrangedLayout : layout,
+      pendingArrangement ??
+        (layout === committedLayout ? arrangedLayout : layout),
       currentRegistry,
       currentWorkspaceRect,
     );
@@ -142,11 +145,12 @@ export function createPanelWorkspaceRuntime(
   };
 
   /**
-   * A user action is done. The clusters it left as they were shown keep the user's arrangement (a
-   * panel opened on the right is no change to a left column the low window shows in two); the
-   * others are arranged as shown now. Returns the arrangement.
+   * The arrangement after a change the user made to what the window shows (a boundary moved, a
+   * panel dropped). The clusters it left as they were shown keep the user's arrangement (a right
+   * panel resized is no change to a left column the low window shows in two); the others are
+   * arranged as shown now.
    */
-  const arrange = (
+  const arrangementOf = (
     shownBefore: PanelWorkspaceLayoutV4,
     shown: PanelWorkspaceLayoutV4,
   ): PanelWorkspaceLayoutV4 => {
@@ -172,18 +176,61 @@ export function createPanelWorkspaceRuntime(
       kept = true;
       return arranged;
     });
-    arrangedLayout = kept ? { ...shown, clusters } : shown;
-    const fitted = kept
-      ? normalizePanelWorkspaceLayoutV4(
-          arrangedLayout,
-          currentRegistry,
-          currentWorkspaceRect,
-        )
-      : null;
-    layout = fitted?.ok ? fitted.value : shown;
+    return kept ? { ...shown, clusters } : shown;
+  };
+
+  /** A user action is done: `arrangement` is what is saved, and the window shows it fitted. */
+  const commit = (
+    arrangement: PanelWorkspaceLayoutV4,
+    shown: PanelWorkspaceLayoutV4,
+  ): PanelWorkspaceLayoutV4 => {
+    arrangedLayout = arrangement;
+    pendingArrangement = null;
+    if (arrangement === shown) {
+      layout = shown;
+    } else {
+      const fitted = normalizePanelWorkspaceLayoutV4(
+        arrangement,
+        currentRegistry,
+        currentWorkspaceRect,
+      );
+      const next = fitted.ok ? fitted.value : shown;
+      if (JSON.stringify(next) !== JSON.stringify(layout)) {
+        layout = next;
+        queueCurrentLayout();
+      }
+    }
     committedLayout = layout;
-    if (kept) queueCurrentLayout();
     return arrangedLayout;
+  };
+
+  /**
+   * A panel toggle or a reset changes the arrangement itself, not what this window shows of it —
+   * a panel closed and opened again in a low window stands where the user had it, and so do the
+   * others when the window is high again.
+   */
+  const applyArrangementPolicy = (
+    policy: (
+      arrangement: PanelWorkspaceLayoutV4,
+    ) => PanelWorkspaceResult<PanelWorkspacePolicyResultV4>,
+  ): PanelWorkspaceResult<void> => {
+    const result = policy(
+      pendingArrangement ??
+        (interactionBaseLayout === null
+          ? arrangedLayout
+          : arrangementOf(interactionBaseLayout, layout)),
+    );
+    if (!result.ok) return result;
+    const fitted = normalizePanelWorkspaceLayoutV4(
+      result.value.layout,
+      currentRegistry,
+      currentWorkspaceRect,
+    );
+    if (!fitted.ok) return fitted;
+    pendingArrangement = result.value.layout;
+    layout = fitted.value;
+    queueCurrentLayout();
+    return { ok: true, value: undefined };
   };
 
   const applyPolicyInteraction = (
@@ -211,6 +258,7 @@ export function createPanelWorkspaceRuntime(
         if (!normalized.ok) return;
         committedLayout = normalized.value;
         arrangedLayout = unfitted(nextLayout);
+        pendingArrangement = null;
         if (interactionBaseLayout !== null || dragSession !== null) return;
         if (JSON.stringify(layout) === JSON.stringify(normalized.value)) {
           layout = normalized.value;
@@ -282,7 +330,9 @@ export function createPanelWorkspaceRuntime(
             },
           };
         }
-        const arranged = arrange(committedLayout, committed.value.layout);
+        const shown = committed.value.layout;
+        layout = shown;
+        const arranged = commit(arrangementOf(committedLayout, shown), shown);
         queueCurrentLayout();
         coordinator.clearPreview();
         return {
@@ -311,13 +361,16 @@ export function createPanelWorkspaceRuntime(
       endInteraction(): PanelWorkspaceLayoutV4 {
         const before = interactionBaseLayout ?? committedLayout;
         interactionBaseLayout = null;
-        return arrange(before, layout);
+        return pendingArrangement
+          ? commit(pendingArrangement, layout)
+          : commit(arrangementOf(before, layout), layout);
       },
       cancelInteraction(): PanelWorkspaceLayoutV4 {
-        if (interactionBaseLayout !== null) {
-          layout = interactionBaseLayout;
-          committedLayout = interactionBaseLayout;
+        if (interactionBaseLayout !== null || pendingArrangement !== null) {
+          layout = interactionBaseLayout ?? committedLayout;
+          committedLayout = layout;
           interactionBaseLayout = null;
+          pendingArrangement = null;
           queueCurrentLayout();
         }
         return layout;
@@ -338,21 +391,23 @@ export function createPanelWorkspaceRuntime(
         refit();
       },
       activatePanel(panelId) {
-        return applyPolicyInteraction(
+        return applyArrangementPolicy((arrangement) =>
           activatePanelWorkspacePanelV4(
-            layout,
+            arrangement,
             currentRegistry,
             panelId,
             currentWorkspaceRect,
+            { fit: false },
           ),
         );
       },
       resetLayout() {
-        return applyPolicyInteraction(
+        return applyArrangementPolicy((arrangement) =>
           resetPanelWorkspaceLayoutV4(
-            layout,
+            arrangement,
             currentRegistry,
             currentWorkspaceRect,
+            { fit: false },
           ),
         );
       },

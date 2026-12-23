@@ -84,8 +84,10 @@ describe("setPanelWorkspacePanelVisibility (ADR-212 UI-8)", () => {
   it("dispatcher 가 없으면 같은 정책 함수 (activatePanelWorkspacePanelV4) 로 폴백한다 — visibility 직접 쓰기 0", () => {
     mocks.dispatchActivation.mockReturnValueOnce(false);
     setPanelWorkspacePanelVisibility("codeView", true);
+    // 창에 맞추지 않는다 — 저장되는 것은 배치이고, 맞추는 것은 workspace 가 보여 줄 때다.
     expect(mocks.activatePolicy).toHaveBeenCalledTimes(1);
-    expect(mocks.setLayout).toHaveBeenCalledWith("next");
+    expect(mocks.activatePolicy.mock.calls[0]).toContainEqual({ fit: false });
+    expect(mocks.setLayout).toHaveBeenCalledWith("next", { fit: false });
   });
 
   it("Canvas 빈 공간은 page/selection 문맥 패널만 닫고 project/app 패널은 유지한다", () => {

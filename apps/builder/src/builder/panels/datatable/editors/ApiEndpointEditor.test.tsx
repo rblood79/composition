@@ -11,6 +11,7 @@ import {
   waitFor,
   screen,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // jsdom has no Web Animations (the response view segment's selection indicator asks for them).
@@ -439,6 +440,130 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     expect(secret()).toBeUndefined();
     rerender(at("OLD"));
     expect(secret()).toBe("OLD");
+  });
+
+  // 2026-12-23 — 인증 탭이 바꾸는 항목은 자기가 마지막으로 쓴 것이다. 편집마다 요청을 다시 읽어 추측하면
+  // 앞 편집이 남긴 행 (다른 secret 참조 헤더 · 이름이 API key 같은 쿼리) 이 다음 편집에서 지워지거나,
+  // 자기가 쓴 항목이 남아 secret 이 두 곳에 실린다.
+  it("Auth 탭 — 이어서 바꿔도 자기가 쓴 항목만 바꾼다 (다른 행은 남고 secret 은 한 곳)", async () => {
+    let current = {
+      ...endpoint,
+      headers: [
+        { key: "X-Client", value: "{{secret.B}}", enabled: true },
+        { key: "Authorization", value: "Bearer {{secret.A}}", enabled: true },
+      ],
+      queryParams: [
+        { key: "key", value: "k", type: "string", required: false },
+      ],
+    } as unknown as ApiEndpoint;
+    const at = () =>
+      wrap(
+        <ApiEndpointEditor
+          endpoint={current}
+          onClose={() => {}}
+          initialTab="auth"
+        />,
+      );
+    const view = render(at());
+    const user = userEvent.setup();
+    /** The store's part: the definition saved comes back as the endpoint. */
+    const saved = async () => {
+      await waitFor(() => expect(applyDataChange).toHaveBeenCalled());
+      const next = (
+        lastOps()![0] as unknown as { endpoint: Partial<ApiEndpoint> }
+      ).endpoint;
+      current = {
+        ...current,
+        headers: next.headers,
+        queryParams: next.queryParams,
+      } as ApiEndpoint;
+      applyDataChange.mockClear();
+      view.rerender(at());
+      return [
+        ...(current.headers ?? []).map((h) => `${h.key}: ${h.value}`),
+        ...(current.queryParams ?? []).map((q) => `?${q.key}=${q.value}`),
+      ];
+    };
+    const choose = async (shown: RegExp, option: string) => {
+      await user.click(screen.getByRole("button", { name: shown }));
+      await user.click(await screen.findByRole("option", { name: option }));
+    };
+
+    /** Another tab and back: the Auth tab is unmounted meanwhile. */
+    const lookAway = () => {
+      fireEvent.click(screen.getByRole("tab", { name: "Headers" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Auth" }));
+    };
+
+    await choose(/Bearer token/, "None");
+    expect(await saved()).toEqual(["X-Client: {{secret.B}}", "?key=k"]);
+    lookAway();
+    // (No preset names no secret: the tab opened again offers the endpoint's own name.)
+    await choose(/None/, "API key");
+    expect(await saved()).toEqual([
+      "X-Client: {{secret.B}}",
+      "X-API-Key: {{secret.ORDERS_KEY}}",
+      "?key=k",
+    ]);
+    const name = screen
+      .getByRole("group", { name: "Key name" })
+      .querySelector("input")!;
+    fireEvent.change(name, { target: { value: "X-Foo" } });
+    fireEvent.blur(name);
+    expect(await saved()).toEqual([
+      "X-Client: {{secret.B}}",
+      "X-Foo: {{secret.ORDERS_KEY}}",
+      "?key=k",
+    ]);
+    lookAway();
+    expect(
+      screen.getByRole("group", { name: "Key name" }).querySelector("input")!
+        .value,
+    ).toBe("X-Foo");
+    await choose(/API key/, "Bearer token");
+    expect(await saved()).toEqual([
+      "X-Client: {{secret.B}}",
+      "Authorization: Bearer {{secret.ORDERS_KEY}}",
+      "?key=k",
+    ]);
+
+    // The last edit undone (the request shows the one before it): the tab follows, and its next
+    // edit replaces that entry.
+    current = {
+      ...current,
+      headers: [
+        { key: "X-Client", value: "{{secret.B}}", enabled: true },
+        { key: "X-Foo", value: "{{secret.ORDERS_KEY}}", enabled: true },
+      ],
+    } as ApiEndpoint;
+    view.rerender(at());
+    const keyName = () =>
+      screen.getByRole("group", { name: "Key name" }).querySelector("input")!;
+    expect(keyName().value).toBe("X-Foo");
+    fireEvent.change(keyName(), { target: { value: "X-Bar" } });
+    fireEvent.blur(keyName());
+    expect(await saved()).toEqual([
+      "X-Client: {{secret.B}}",
+      "X-Bar: {{secret.ORDERS_KEY}}",
+      "?key=k",
+    ]);
+
+    // No preset, then an Authorization header written elsewhere (a pasted cURL, the Headers tab):
+    // the tab shows it.
+    await choose(/API key/, "None");
+    expect(await saved()).toEqual(["X-Client: {{secret.B}}", "?key=k"]);
+    current = {
+      ...current,
+      headers: [
+        ...(current.headers ?? []),
+        { key: "Authorization", value: "Bearer {{secret.Z}}", enabled: true },
+      ],
+    } as ApiEndpoint;
+    view.rerender(at());
+    expect(
+      screen.getByRole("group", { name: "Secret name" }).querySelector("input")!
+        .value,
+    ).toBe("Z");
   });
 
   it("Auth 탭 — 저장된 secret 이름을 보이고 바꾸지 않은 blur 는 쓰지 않는다", async () => {

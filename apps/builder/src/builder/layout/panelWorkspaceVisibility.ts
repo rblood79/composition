@@ -69,8 +69,9 @@ export function setPanelWorkspacePanelVisibility(
     registry,
     panelId,
     surfaceRect,
+    { fit: false },
   );
-  if (result.ok) setPanelWorkspaceLayout(result.value.layout);
+  if (result.ok) setPanelWorkspaceLayout(result.value.layout, { fit: false });
 }
 
 /**
