@@ -83,6 +83,7 @@
 use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use std::cell::Cell;
+use std::rc::Rc;
 
 use crate::block;
 use crate::display::{self, Display, InnerDisplay};
@@ -187,7 +188,7 @@ fn shrink_to_fit_settled(
 pub struct NodeStyle {
     /// Shaped glyph clusters; the inline kernel owns line breaks and placement.
     /// Shared (`Rc`) so the hot-path `NodeStyle` clones copy a pointer, not the text and clusters.
-    pub inline_text: Option<std::rc::Rc<crate::inline::InlineText>>,
+    pub inline_text: Option<Rc<crate::inline::InlineText>>,
     // Display & position
     pub display: Option<String>,
     pub position: Option<String>,
@@ -524,59 +525,17 @@ type SubtreeSnap = (
     Vec<crate::inline::InlineFragment>,
 );
 
-/// 노드가 든 style — 복제는 같은 값을 가리키고 (`Rc`), 쓰는 쪽만 새 사본을 갖는다 (copy-on-write).
-///
-/// solve 는 노드를 방문할 때마다 style 을 지역 변수로 꺼낸다 (`n.style.clone()` — 트리를 `&mut` 로
-/// 빌린 채로는 style 을 읽을 수 없다). `NodeStyle` 은 문자열 필드가 43개라 그 복제 · 해제가 계산
-/// 시간의 큰 몫이었다 (2026-12-23 실측 — 66 page 문서 재구축의 `computeLayout` 합이 약 1/3 줄었고
-/// 좌표는 같다). 읽기는 `Deref`, 쓰기는 `DerefMut` 라 style 을 읽고 쓰는 코드는 그대로다.
-///
-/// **읽기만 하는 자리에서 `&mut` 로 꺼내지 않는다** — 같은 값을 다른 곳이 들고 있으면 값을 바꾸지
-/// 않아도 사본이 생긴다 (`Rc::make_mut`).
-#[derive(Debug, Clone, Default)]
-struct SharedStyle(std::rc::Rc<NodeStyle>);
-
-impl SharedStyle {
-    /// 두 handle 이 같은 값을 가리키는가 (복사가 일어나지 않았는가).
-    #[cfg(test)]
-    fn shares_with(&self, other: &SharedStyle) -> bool {
-        std::rc::Rc::ptr_eq(&self.0, &other.0)
-    }
-}
-
-impl From<NodeStyle> for SharedStyle {
-    fn from(style: NodeStyle) -> Self {
-        SharedStyle(std::rc::Rc::new(style))
-    }
-}
-
-impl std::ops::Deref for SharedStyle {
-    type Target = NodeStyle;
-    fn deref(&self) -> &NodeStyle {
-        &self.0
-    }
-}
-
-impl std::ops::DerefMut for SharedStyle {
-    fn deref_mut(&mut self) -> &mut NodeStyle {
-        #[cfg(test)]
-        if std::rc::Rc::strong_count(&self.0) > 1 {
-            STYLE_COPIES.with(|copies| copies.set(copies.get() + 1));
-        }
-        std::rc::Rc::make_mut(&mut self.0)
-    }
-}
-
-#[cfg(test)]
-thread_local! {
-    /// 쓰기가 사본을 만든 횟수 (같은 값을 다른 곳이 들고 있을 때의 `&mut` 접근) — 테스트 전용.
-    static STYLE_COPIES: Cell<u32> = const { Cell::new(0) };
-}
-
 /// 트리 노드 (style + 자식 handle + 계산 결과).
 #[derive(Debug, Clone)]
 struct TreeNode {
-    style: SharedStyle,
+    /// 복제는 같은 값을 가리킨다 (`Rc`). solve 는 노드를 방문할 때마다 style 을 지역 변수로 꺼내는데
+    /// (`n.style.clone()` — 트리를 `&mut` 로 빌린 채로는 읽을 수 없다) `NodeStyle` 은 문자열 필드가
+    /// 43개라 값 복제 · 해제가 계산 시간의 큰 몫이었다 (2026-12-23 실측 — 66 page 문서 재구축의
+    /// `computeLayout` 합이 약 1/3 줄었고 좌표는 같다).
+    ///
+    /// 쓰는 자리는 `Rc::make_mut` 를 거친다 — 그 노드의 style 을 다른 곳이 들고 있으면 그때 값 전체가
+    /// 복사되므로, 임시로 고쳐 쓰는 자리는 꺼내 둔 handle 을 먼저 놓는다 (`drop`).
+    style: Rc<NodeStyle>,
     children: Vec<usize>,
     layout: NodeLayout,
     inline_fragments: Vec<crate::inline::InlineFragment>,
@@ -922,7 +881,7 @@ impl LayoutTree {
     /// leaf 노드 생성 → handle 반환.
     pub fn create_node(&mut self, style: NodeStyle) -> usize {
         self.alloc_handle(TreeNode {
-            style: style.into(),
+            style: Rc::new(style),
             children: Vec::new(),
             layout: NodeLayout::ZERO,
             inline_fragments: Vec::new(),
@@ -979,7 +938,7 @@ impl LayoutTree {
             }
         }
         if let Some(node) = self.get_mut(handle) {
-            node.style = style.into();
+            node.style = Rc::new(style);
         }
         self.propagate_dirty(handle);
     }
@@ -1223,7 +1182,7 @@ impl LayoutTree {
             }
 
             let handle = self.alloc_handle(TreeNode {
-                style: input.style.into(),
+                style: Rc::new(input.style),
                 children: child_handles.clone(),
                 layout: NodeLayout::ZERO,
             inline_fragments: Vec::new(),
@@ -1342,10 +1301,11 @@ impl LayoutTree {
         }
         for original in intrinsic_size_constraints {
             if let Some(node) = self.get_mut(original.handle) {
-                node.style.min_width = original.min_width;
-                node.style.max_width = original.max_width;
-                node.style.min_height = original.min_height;
-                node.style.max_height = original.max_height;
+                let style = Rc::make_mut(&mut node.style);
+                style.min_width = original.min_width;
+                style.max_width = original.max_width;
+                style.min_height = original.min_height;
+                style.max_height = original.max_height;
                 node.intrinsic_w = None;
                 node.fixed_fit = None;
                 node.fixed_size = None;
@@ -1399,9 +1359,10 @@ impl LayoutTree {
             if width_constrained {
                 let original_width = node.style.width.clone();
                 if let Some(node) = self.get_mut(handle) {
-                    node.style.width = None;
-                    node.style.min_width = None;
-                    node.style.max_width = None;
+                    let style = Rc::make_mut(&mut node.style);
+                    style.width = None;
+                    style.min_width = None;
+                    style.max_width = None;
                     node.intrinsic_w = None;
                 }
                 let (min_content, max_content) = self.measure_intrinsic_width(handle).unwrap_or((0.0, 0.0));
@@ -1409,9 +1370,10 @@ impl LayoutTree {
                 let max = max_content + pad_border_w;
                 let fit = containing_width.clamp(min, max);
                 if let Some(node) = self.get_mut(handle) {
-                    node.style.width = original_width;
-                    node.style.min_width = materialized_constraint(&original.min_width, min, max, fit);
-                    node.style.max_width = materialized_constraint(&original.max_width, min, max, fit);
+                    let style = Rc::make_mut(&mut node.style);
+                    style.width = original_width;
+                    style.min_width = materialized_constraint(&original.min_width, min, max, fit);
+                    style.max_width = materialized_constraint(&original.max_width, min, max, fit);
                     node.intrinsic_w = None;
                 }
             }
@@ -1419,8 +1381,9 @@ impl LayoutTree {
                 let (width, min_height, max_height) = self.measure_height_constraints(&original, None);
                 original.measured_width = Some(width);
                 if let Some(node) = self.get_mut(handle) {
-                    node.style.min_height = min_height;
-                    node.style.max_height = max_height;
+                    let style = Rc::make_mut(&mut node.style);
+                    style.min_height = min_height;
+                    style.max_height = max_height;
                 }
             }
             restore.push(original);
@@ -1440,20 +1403,22 @@ impl LayoutTree {
         let max_height = node.style.max_height.clone();
         self.with_measure_pass(handle, |tree| {
             if let Some(node) = tree.get_mut(handle) {
+                let style = Rc::make_mut(&mut node.style);
                 if let Some(used_width) = used_width {
-                    node.style.width = Some(format!("{used_width}px"));
+                    style.width = Some(format!("{used_width}px"));
                 }
-                node.style.height = None;
-                node.style.min_height = None;
-                node.style.max_height = None;
+                style.height = None;
+                style.min_height = None;
+                style.max_height = None;
             }
             tree.mark_subtree_dirty(handle);
             let measured = tree.solve_node(handle, containing_width, INDEFINITE_AVAIL);
             if let Some(node) = tree.get_mut(handle) {
-                node.style.width = width;
-                node.style.height = height;
-                node.style.min_height = min_height;
-                node.style.max_height = max_height;
+                let style = Rc::make_mut(&mut node.style);
+                style.width = width;
+                style.height = height;
+                style.min_height = min_height;
+                style.max_height = max_height;
             }
             measured
         })
@@ -1494,8 +1459,9 @@ impl LayoutTree {
                 if node.style.min_height == min && node.style.max_height == max {
                     continue;
                 }
-                node.style.min_height = min;
-                node.style.max_height = max;
+                let style = Rc::make_mut(&mut node.style);
+                style.min_height = min;
+                style.max_height = max;
             }
             self.propagate_dirty(original.handle);
             changed = true;
@@ -2053,11 +2019,11 @@ impl LayoutTree {
             }
         }
         let node = self.get_mut(handle)?;
-        let saved_width = node.style.width.take();
+        let saved_width = Rc::make_mut(&mut node.style).width.take();
         let saved_intrinsic_w = node.intrinsic_w.take();
         let result = self.solve_min_max_content(handle);
         if let Some(node) = self.get_mut(handle) {
-            node.style.width = saved_width;
+            Rc::make_mut(&mut node.style).width = saved_width;
             node.intrinsic_w = saved_intrinsic_w;
             node.intrinsic_content_w = Some((gen, result.0, result.1));
         }
@@ -3275,11 +3241,12 @@ impl LayoutTree {
             if child_is_container && stretched {
                 if let Some(original) = self.get(c).map(|n| n.style.clone()) {
                     if let Some(n) = self.get_mut(c) {
+                        let fixed = Rc::make_mut(&mut n.style);
                         if stretch_w {
-                            n.style.width = Some(format!("{nw}px"));
+                            fixed.width = Some(format!("{nw}px"));
                         }
                         if stretch_h {
-                            n.style.height = Some(format!("{nh}px"));
+                            fixed.height = Some(format!("{nh}px"));
                         }
                     }
                     self.mark_subtree_dirty(c);
@@ -4119,17 +4086,6 @@ impl LayoutTree {
                 } else {
                     cstyle.height.clone()
                 };
-                if overridden {
-                    if let Some(n) = self.get_mut(c) {
-                        let v = Some(format!("{}px", used_main));
-                        if is_row {
-                            n.style.width = v;
-                        } else {
-                            n.style.height = v;
-                        }
-                    }
-                }
-
                 // 재배치의 available은 item의 used 크기다. % min/max의 containing
                 // block은 여전히 부모이므로 이 호출 동안 원래 문맥에서 해소한다.
                 let (saved_min, saved_max) = if is_row {
@@ -4145,13 +4101,23 @@ impl LayoutTree {
                         value.clone()
                     }
                 };
+                // 되돌릴 값은 위에서 챙겼다 — 꺼내 둔 handle 을 놓아야 아래 쓰기가 style 값 전체를
+                // 복사하지 않는다 (이 재-solve 는 nowrap row 의 auto 폭 컨테이너 item 마다 돈다).
+                drop(cstyle);
                 if let Some(n) = self.get_mut(c) {
+                    let style = Rc::make_mut(&mut n.style);
                     if is_row {
-                        n.style.min_width = resolve_constraint(&saved_min);
-                        n.style.max_width = resolve_constraint(&saved_max);
+                        if overridden {
+                            style.width = Some(format!("{used_main}px"));
+                        }
+                        style.min_width = resolve_constraint(&saved_min);
+                        style.max_width = resolve_constraint(&saved_max);
                     } else {
-                        n.style.min_height = resolve_constraint(&saved_min);
-                        n.style.max_height = resolve_constraint(&saved_max);
+                        if overridden {
+                            style.height = Some(format!("{used_main}px"));
+                        }
+                        style.min_height = resolve_constraint(&saved_min);
+                        style.max_height = resolve_constraint(&saved_max);
                     }
                 }
                 self.mark_subtree_dirty(c);
@@ -4164,21 +4130,19 @@ impl LayoutTree {
                 };
 
                 if let Some(n) = self.get_mut(c) {
+                    let style = Rc::make_mut(&mut n.style);
                     if is_row {
-                        n.style.min_width = saved_min;
-                        n.style.max_width = saved_max;
-                    } else {
-                        n.style.min_height = saved_min;
-                        n.style.max_height = saved_max;
-                    }
-                }
-                if overridden {
-                    if let Some(n) = self.get_mut(c) {
-                        if is_row {
-                            n.style.width = saved_main;
-                        } else {
-                            n.style.height = saved_main;
+                        if overridden {
+                            style.width = saved_main;
                         }
+                        style.min_width = saved_min;
+                        style.max_width = saved_max;
+                    } else {
+                        if overridden {
+                            style.height = saved_main;
+                        }
+                        style.min_height = saved_min;
+                        style.max_height = saved_max;
                     }
                 }
 
@@ -4395,11 +4359,11 @@ impl LayoutTree {
                 // Cross 재배치도 같은 used border-box 폭을 보존한다.
                 let saved_width = self.get(c).and_then(|n| n.style.width.clone());
                 if let Some(n) = self.get_mut(c) {
-                    n.style.width = Some(format!("{used_w}px"));
+                    Rc::make_mut(&mut n.style).width = Some(format!("{used_w}px"));
                 }
                 self.solve_node_definite(c, used_w, child_containing_h, Some(used_cross));
                 if let Some(n) = self.get_mut(c) {
-                    n.style.width = saved_width;
+                    Rc::make_mut(&mut n.style).width = saved_width;
                 }
             }
         }
@@ -6136,7 +6100,7 @@ impl LayoutTree {
                     template_cols.split_whitespace().map(String::from).collect();
                 if !synthesized.is_empty() {
                     if let Some(n) = self.get_mut(handle) {
-                        n.style.grid_template_columns = Some(synthesized);
+                        Rc::make_mut(&mut n.style).grid_template_columns = Some(synthesized);
                     }
                 }
             }
@@ -6156,7 +6120,7 @@ impl LayoutTree {
             };
             if let Some(n) = self.get_mut(handle) {
                 if implicit_cols {
-                    n.style.grid_template_columns = saved_cols;
+                    Rc::make_mut(&mut n.style).grid_template_columns = saved_cols;
                 }
                 n.layout.width = report_w;
             }
@@ -8418,11 +8382,7 @@ enum AbsSelfAlign {
 /// 넘칠 때 containing block 안으로 당긴다 (Chrome · WebKit — ADR-275 G0). baseline 은 대체 정렬 start.
 fn parse_abs_self_align(value: Option<&str>) -> Option<(AbsSelfAlign, bool)> {
     let v = display::css_keyword(value?);
-    let (unsafe_, keyword) = match v.split_once(' ') {
-        Some(("unsafe", rest)) => (true, rest.trim()),
-        Some(("safe", rest)) => (false, rest.trim()),
-        _ => (false, v.as_ref()),
-    };
+    let (keyword, safe) = strip_overflow_position(&v);
     let kind = match keyword {
         "center" => AbsSelfAlign::Center,
         "start" | "flex-start" | "self-start" | "left" | "top" | "baseline" | "first baseline" => {
@@ -8431,7 +8391,7 @@ fn parse_abs_self_align(value: Option<&str>) -> Option<(AbsSelfAlign, bool)> {
         "end" | "flex-end" | "self-end" | "right" | "bottom" | "last baseline" => AbsSelfAlign::End,
         _ => return None,
     };
-    Some((kind, unsafe_))
+    Some((kind, safe == Some(false)))
 }
 
 /// inset(top/right/bottom/left) 해결 — **음수 허용**, auto/미지정은 None.
@@ -14113,50 +14073,26 @@ mod tests {
 
     // ── style 공유 (2026-12-23) ──
 
-    /// `SharedStyle` 의 복제는 같은 값을 가리키고, 한쪽에 쓰면 쓴 쪽만 새 사본을 갖는다.
+    /// 계산은 노드의 style 값을 복사하지 않는다 — 계산 전후로 모든 노드가 같은 `Rc` 를 든다.
+    /// 임시로 고쳐 쓰는 경로 (nowrap row 의 auto 폭 컨테이너 item — flex 3.5 재-solve) 가 꺼내 둔
+    /// handle 을 든 채로 쓰면 `Rc::make_mut` 가 값 전체를 복사하고, 그 노드의 pointer 가 바뀐다.
     #[test]
-    fn shared_style_clone_shares_until_one_side_is_written() {
-        let original = SharedStyle::from(px_leaf(150.0, 20.0));
-        let mut copy = original.clone();
-        assert!(original.shares_with(&copy), "복제는 같은 값을 가리킨다");
+    fn compute_layout_keeps_every_node_on_its_original_style() {
+        let mut tree = LayoutTree::new();
+        let leaf = tree.create_node(px_leaf(150.0, 20.0));
+        let auto_item = tree.create_node(NodeStyle::default());
+        tree.set_children(auto_item, vec![leaf]);
+        let sized = tree.create_node(px_leaf(30.0, 20.0));
+        let root = tree.create_node(flex_row_fixed(200.0, 40.0));
+        tree.set_children(root, vec![auto_item, sized]);
 
-        copy.width = Some("10px".into());
-        assert!(!original.shares_with(&copy), "쓰면 쓴 쪽이 새 사본을 갖는다");
-        assert_eq!(original.width.as_deref(), Some("150px"), "다른 쪽은 그대로다");
-        assert_eq!(copy.width.as_deref(), Some("10px"));
-    }
-
-    /// 계산은 style 을 읽기만 하는 한 복사하지 않는다 — 크기가 정해진 트리는 사본 0.
-    /// 측정 pass 가 style 을 잠깐 고쳐 쓰는 트리 (nowrap row 의 auto 컨테이너 item) 만 사본을 만든다.
-    /// 읽는 자리가 style 을 `&mut` 로 꺼내기 시작하면 첫 단언이 깨진다.
-    #[test]
-    fn compute_layout_copies_a_style_only_where_it_writes_one() {
-        let copies_during = |build: &dyn Fn(&mut LayoutTree) -> usize| {
-            let mut tree = LayoutTree::new();
-            let root = build(&mut tree);
-            STYLE_COPIES.with(|copies| copies.set(0));
-            tree.compute_layout(root, 200.0, 40.0);
-            STYLE_COPIES.with(Cell::get)
+        let styles = |tree: &LayoutTree| {
+            [leaf, auto_item, sized, root].map(|h| Rc::as_ptr(&tree.get(h).unwrap().style))
         };
-
-        let sized = copies_during(&|tree| {
-            let a = tree.create_node(px_leaf(150.0, 20.0));
-            let b = tree.create_node(px_leaf(30.0, 20.0));
-            let root = tree.create_node(flex_row_fixed(200.0, 40.0));
-            tree.set_children(root, vec![a, b]);
-            root
-        });
-        assert_eq!(sized, 0, "크기가 정해진 flex row 는 style 을 복사하지 않는다");
-
-        let measured = copies_during(&|tree| {
-            let leaf = tree.create_node(px_leaf(150.0, 20.0));
-            let auto_item = tree.create_node(NodeStyle::default());
-            tree.set_children(auto_item, vec![leaf]);
-            let root = tree.create_node(flex_row_fixed(200.0, 40.0));
-            tree.set_children(root, vec![auto_item]);
-            root
-        });
-        assert!(measured >= 1, "측정 pass 의 임시 쓰기는 사본을 만든다 (계수기 대조군): {measured}");
+        let before = styles(&tree);
+        tree.compute_layout(root, 200.0, 40.0);
+        assert_eq!(styles(&tree), before, "[leaf, auto item, 크기가 정해진 item, root]");
+        assert_eq!(tree.get_layout(auto_item).width, 150.0, "auto item 은 다시 풀려 내용 폭이 됐다");
     }
 
     // ── page grid 증분 (2026-11-19) ──
@@ -16174,7 +16110,7 @@ mod inline_flow_tests {
         NodeStyle {
             display: Some("inline".into()),
             width: Some("fit-content".into()),
-            inline_text: Some(std::rc::Rc::new(crate::inline::InlineText {
+            inline_text: Some(Rc::new(crate::inline::InlineText {
                 text: value.into(),
                 clusters: value
                     .chars()

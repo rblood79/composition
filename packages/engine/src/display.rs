@@ -38,6 +38,8 @@
 //! - `toEngineDisplay(display, childDisplays)` — `normalizeCssDisplay` 만 감싼 운반 함수.
 //!   `childDisplays` 는 HC1 게이트의 관측 인자.
 
+use std::borrow::Cow;
+
 /// 요소의 외부 display 타입 (CSS Display Level 3 outer display).
 ///
 /// `packages/layout-flow/src/types.ts:47` OuterDisplay 대응.
@@ -81,12 +83,12 @@ pub struct Display {
 /// 엔진 입력은 거의 언제나 이미 소문자라 (`styleOf` 가 CSS 값 그대로 싣는다) 그때는 빌린 채로
 /// 돌려주고, 대문자가 섞였을 때만 사본을 만든다. 키워드 해석은 solve 가 노드를 방문할 때마다
 /// 불리므로 호출마다 `String` 을 만들지 않는다.
-pub(crate) fn css_keyword(value: &str) -> std::borrow::Cow<'_, str> {
+pub(crate) fn css_keyword(value: &str) -> Cow<'_, str> {
     let trimmed = value.trim();
     if trimmed.bytes().any(|b| b.is_ascii_uppercase()) {
-        std::borrow::Cow::Owned(trimmed.to_ascii_lowercase())
+        Cow::Owned(trimmed.to_ascii_lowercase())
     } else {
-        std::borrow::Cow::Borrowed(trimmed)
+        Cow::Borrowed(trimmed)
     }
 }
 
@@ -235,7 +237,6 @@ mod tests {
 
     #[test]
     fn css_keyword_borrows_lowercase_input_and_lowers_the_rest() {
-        use std::borrow::Cow;
         assert!(matches!(css_keyword("  flex "), Cow::Borrowed("flex")), "이미 소문자면 사본을 만들지 않는다");
         assert!(matches!(css_keyword("row-reverse"), Cow::Borrowed("row-reverse")));
         assert_eq!(css_keyword(" Inline-FLEX ").as_ref(), "inline-flex");
