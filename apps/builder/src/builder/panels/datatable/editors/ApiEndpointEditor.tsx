@@ -925,7 +925,7 @@ function AuthTab({
           { value: "none", label: dt("apiAuthNone") },
           { value: "bearer", label: dt("apiAuthBearer") },
           { value: "apiKey", label: dt("apiAuthApiKey") },
-          { value: "basic", label: dt("basic") },
+          { value: "basic", label: dt("apiAuthBasic") },
         ]}
       />
 

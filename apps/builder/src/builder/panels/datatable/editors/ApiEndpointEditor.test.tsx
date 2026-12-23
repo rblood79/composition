@@ -474,6 +474,28 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     expect(secret()).toBe("OLD");
   });
 
+  // 2026-12-23 — Basic 은 일반 낱말 키 (`basic` — 한국어 「기본」) 가 아니라 인증 방식의 자기 이름을 쓴다.
+  it("Auth 탭 — 인증 방식 넷이 저마다 인증 방식의 이름으로 나온다 (Basic 포함)", async () => {
+    render(
+      wrap(
+        <ApiEndpointEditor
+          endpoint={endpoint}
+          onClose={() => {}}
+          initialTab="auth"
+        />,
+      ),
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /None/ }));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "None",
+      "Bearer token",
+      "API key",
+      "Basic auth",
+    ]);
+  });
+
   // 2026-12-23 — 인증 탭이 바꾸는 항목은 자기가 정해 정의에 저장한 것이다 (`auth`). 편집마다 · 편집기를 열
   // 때마다 요청을 다시 읽어 추측하면 앞 편집이 남긴 행 (다른 secret 참조 헤더 · 이름이 API key 같은 쿼리) 이
   // 다음 편집에서 지워지거나, 자기가 쓴 항목이 남아 secret 이 두 곳에 실린다.
