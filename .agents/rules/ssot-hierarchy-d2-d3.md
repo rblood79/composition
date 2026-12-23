@@ -1,0 +1,1 @@
+../../.claude/rules/ssot-hierarchy-d2-d3.md

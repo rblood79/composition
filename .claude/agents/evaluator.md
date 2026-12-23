@@ -1,7 +1,7 @@
 ---
 name: evaluator
 description: Independently exercises a finished Composition change in the running Builder before completion is reported. Returns PASS/FAIL/BLOCKED with reproduction steps and saved evidence; does not modify product code.
-model: opus
+model: sonnet
 color: green
 tools:
   - Read

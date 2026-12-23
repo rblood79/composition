@@ -11,7 +11,7 @@ Codex에서는 Claude의 glob 규칙 자동 로드를 전제하지 않습니다.
 | 변경 영역                                         | 정본                                                                                                     |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | 시각·DOM·Props 권위                               | [SSOT](../../rules/ssot-hierarchy.md) · [D1 예외 목록](../../rules/ssot-d1-exceptions.md)                |
-| SSOT 집행·허용 패턴                               | [집행](../../rules/ssot-hierarchy-context.md)                                                            |
+| SSOT 집행·허용 패턴 · D2 · D3 상세                | [집행](../../rules/ssot-hierarchy-context.md) · [D2 · D3 상세](../../rules/ssot-hierarchy-d2-d3.md)      |
 | SSOT 사례 — CSS layer / RAC 구조                  | [CSS](../../rules/ssot-hierarchy-context-css.md) · [RAC](../../rules/ssot-hierarchy-context-rac.md)      |
 | catalog runtime·명령·selection·history            | [상태 관리](../../rules/state-management.md) · [store](../../rules/state-management-stores.md)           |
 | 컴포넌트 원본·instance / 패널 글자·값 입력        | [원본](../../rules/state-management-components.md) · [입력](../../rules/state-management-panel-input.md) |

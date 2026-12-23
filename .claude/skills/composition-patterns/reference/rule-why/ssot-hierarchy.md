@@ -1,6 +1,6 @@
 # ssot-hierarchy.md — 사건 · 실측 기록 (Why)
 
-> [ssot-hierarchy.md](../../../../rules/ssot-hierarchy.md) 의 규칙 항목에서 옮긴 이유 · 경위 (2026-12-15, 상시 로드 rule 크기 축소). 규칙 문장은 rule 에 그대로 있고, 각 항목 앞의 인용이 그 규칙의 첫머리다. 규칙을 바꾸거나 예외를 판단할 때 읽는다.
+> [ssot-hierarchy.md](../../../../rules/ssot-hierarchy.md) 의 규칙 항목에서 옮긴 이유 · 경위 (2026-12-15, 상시 로드 rule 크기 축소). 규칙 문장은 rule 에 그대로 있고, 각 항목 앞의 인용이 그 규칙의 첫머리다. 규칙을 바꾸거나 예외를 판단할 때 읽는다. 2026-12-23 부터 D2 의 정본 순서 · 게이트 문장과 D3 의 값 정본 · 상태 우선순위 문장은 [ssot-hierarchy-d2-d3.md](../../../../rules/ssot-hierarchy-d2-d3.md) 에 있다 (경로별 로드).
 
 ## D1 (DOM/접근성)
 
