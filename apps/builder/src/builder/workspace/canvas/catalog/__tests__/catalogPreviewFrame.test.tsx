@@ -47,6 +47,28 @@ async function previewWorkspace(): Promise<CatalogWorkspace> {
 }
 
 describe("Compare Mode Preview frame", () => {
+  it.each([
+    ["/", "/preview.html"],
+    ["/composition/", "/composition/preview.html"],
+  ])("배포 base %s 아래의 Preview 문서를 연다", async (base, path) => {
+    vi.stubEnv("BASE_URL", base);
+    const workspace = await previewWorkspace();
+    const view = render(
+      <CatalogWorkspaceProvider workspace={workspace}>
+        <CatalogPreviewFrame workspace={workspace} />
+      </CatalogWorkspaceProvider>,
+    );
+    try {
+      const url = new URL(view.container.querySelector("iframe")!.src);
+      expect(url.pathname).toBe(path);
+      expect(url.search).toBe("?catalog=1&compare=1");
+    } finally {
+      view.unmount();
+      workspace.dispose();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("준비된 자기 iframe의 같은 origin 휠만 viewport로 전달한다", async () => {
     const workspace = await previewWorkspace();
     const view = render(

@@ -48,7 +48,7 @@ function ComponentItem({
   const { t } = useI18n();
   const label = translateKey(t, paletteLabelKey(component), component.label);
   return (
-    <ActionTooltipTrigger tooltip={`${t("common.addElement")}: ${label}`}>
+    <ActionTooltipTrigger tooltip={`${t("builder.addElement")}: ${label}`}>
       <Button className="list-item" onPress={() => onAdd(component)}>
         <div className="list-item-icon">
           <component.icon strokeWidth={1} width={16} height={16} />

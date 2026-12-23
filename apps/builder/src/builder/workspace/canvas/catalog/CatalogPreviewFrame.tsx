@@ -222,7 +222,7 @@ export function CatalogPreviewFrame({
       <iframe
         ref={frameRef}
         id="previewFrame"
-        src="/preview.html?catalog=1&compare=1"
+        src={`${import.meta.env.BASE_URL}preview.html?catalog=1&compare=1`}
         title={i18n?.t("editor.previewTitle") ?? "composition Preview"}
       />
     </div>
