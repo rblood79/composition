@@ -19,6 +19,14 @@
 
 set -uo pipefail
 
+# git 이 hook 에 넘기는 저장소 지정 변수 (GIT_DIR 등) 를 지운다. linked worktree 에서는 GIT_DIR 만
+# 넘어오고 GIT_WORK_TREE 는 없어서, 아래 게이트가 다른 폴더 (apps/builder/scripts · 측정용
+# worktree) 에서 git 을 부르면 그 폴더를 작업 트리로 본다 — 추적 파일 전부가 삭제로 보여 게이트가
+# 항상 막혔다 (2026-12-23). hook 은 작업 트리 최상위에서 실행되므로, 지운 뒤에는 git 이 현재
+# 위치에서 저장소를 찾는다.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 
 # 기본 끔 — `PERF_RATCHET=1` 일 때만 돈다 (옛 탈출구 `SKIP_PERF_RATCHET=1` 은 그대로 끈다).
