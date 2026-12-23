@@ -1,1 +1,0 @@
-export{d as publishedDesignSystemFor}from"./designSystem-CEtKLSl0.js";
