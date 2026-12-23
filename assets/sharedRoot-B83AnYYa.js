@@ -1,0 +1,1 @@
+import{t as e}from"./bindings-SJ2G9KFv.js";function t(t){let n=e(t)?.source;if(n?.kind===`rac`&&n.component!==t&&n.component.toLowerCase()!==t.toLowerCase())return n.component}export{t};
