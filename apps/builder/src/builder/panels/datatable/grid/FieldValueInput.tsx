@@ -129,6 +129,8 @@ export function FieldValueInput({
   };
 
   const common = {
+    // (The legend names the group — the text control inside takes the same name.)
+    "aria-label": label,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": error ? errorId : undefined,
     "data-shortcut-local": "undo redo",
@@ -141,7 +143,6 @@ export function FieldValueInput({
     control = (
       <span
         className="react-aria-Input datatable-value-readonly"
-        aria-readonly="true"
         ref={controlRef as (el: HTMLSpanElement | null) => void}
       >
         {readonlyText}

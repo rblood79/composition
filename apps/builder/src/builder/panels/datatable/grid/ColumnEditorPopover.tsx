@@ -1118,7 +1118,7 @@ function FieldForm({
             legend={dt("fieldUsage")}
             className="datatable-field-usage"
           >
-            <span className="react-aria-Input" aria-readonly="true">
+            <span className="react-aria-Input">
               {usage.length > 0
                 ? dt("fieldUsedBy", { count: usage.length })
                 : dt("fieldUsedByNone")}

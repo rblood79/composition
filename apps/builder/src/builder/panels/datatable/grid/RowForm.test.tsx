@@ -111,6 +111,19 @@ afterEach(() => {
 });
 
 describe("RowForm — insert", () => {
+  // 2026-12-23 — the legend names the field's group; the text control inside is named too (a
+  // placeholder is not a name, and an empty one left the control with none — axe `label`).
+  it("each text control has the column's key as its name", () => {
+    const { getByRole } = render(
+      wrap(
+        <RowForm table={table} mode={{ kind: "insert" }} onClose={() => {}} />,
+      ),
+    );
+    const dialog = getByRole("dialog", { name: "Add a row to Users" });
+    for (const key of ["name", "age", "note"])
+      expect(control(dialog, key).getAttribute("aria-label")).toBe(key);
+  });
+
   it("required first · optional section · id read-only · placeholders show the default · first field focused", () => {
     const { getByRole } = render(
       wrap(

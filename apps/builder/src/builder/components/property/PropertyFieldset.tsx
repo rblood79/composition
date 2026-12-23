@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
+import { InputContext } from "react-aria-components/Input";
+import { TextAreaContext } from "react-aria-components/TextArea";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import { useSemanticLabel } from "../../../i18n";
 
@@ -36,6 +38,14 @@ export function PropertyFieldset({
   const displayLegend = legend && localize(legend);
   const suffix = labelMode === "suffix";
   const hideLegend = labelMode !== "legend";
+  // The legend names the group, not the text control inside it — a control with no name of its own
+  // (an `<input>` a screen reader reads as 「edit text」, axe `label`) takes the legend's. Its own
+  // `aria-label` comes first, and so does a RAC field around it (TextField · NumberField ·
+  // ComboBox give their inputs a context of their own).
+  const named = useMemo(
+    () => (displayLegend ? { "aria-label": displayLegend } : {}),
+    [displayLegend],
+  );
   return (
     <fieldset
       className={`properties-aria ${className}`}
@@ -55,7 +65,11 @@ export function PropertyFieldset({
             />
           </label>
         )}
-        {children}
+        <InputContext.Provider value={named}>
+          <TextAreaContext.Provider value={named}>
+            {children}
+          </TextAreaContext.Provider>
+        </InputContext.Provider>
         {suffix && displayLegend && (
           <span className="property-field__suffix" aria-hidden="true">
             {suffixLabel ?? displayLegend}
