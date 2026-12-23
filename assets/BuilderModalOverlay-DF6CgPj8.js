@@ -1,0 +1,1 @@
+import{gt as e}from"./aria-runtime-CsX_KvIw.js";import{t}from"./jsx-runtime-BB9-612F.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,"data-shortcut-modal":`true`})}export{r as t};
