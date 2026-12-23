@@ -26,7 +26,7 @@ ADR-120은 `pages`/`elements`/`layouts` objectStore와
 - `designVariables` adapter API는 `design_variables` objectStore를 사용하도록 구현돼
   있지만, 현재 `IndexedDBAdapter` upgrade path에는 `design_variables` store 생성이 없고
   production `db.designVariables.*` consumer도 없다.
-- `docs/reference/schemas/INDEXDB.md`는 여전히 `pages`/`elements`/`layouts`,
+- [정리 전 IndexedDB 문서](https://github.com/rblood79/composition/blob/0bdac8493fec47052cfe34e8b6bd84c222ca16e9/docs/reference/schemas/INDEXDB.md)는 여전히 `pages`/`elements`/`layouts`,
   `order_num`, `layout_id`, `metadata` 중심의 pre-ADR-120 schema를 정본처럼 설명한다.
 
 이번 ADR은 canonical format이나 cloud compatibility를 다시 설계하지 않는다. 목표는
@@ -138,7 +138,7 @@ ADR-120은 `pages`/`elements`/`layouts` objectStore와
    cleanup 대상이다.
 4. `designVariables`는 physical store 없이 API만 남은 mismatch이므로, consumer가 없는 한
    store를 새로 만들지 않고 API를 제거한다.
-5. `docs/reference/schemas/INDEXDB.md`를 current schema reference로 복구해 향후 cleanup의
+5. [당시 IndexedDB 문서](https://github.com/rblood79/composition/blob/4020f82c07f532475a40294607af6ae5a6e54c0b/docs/reference/schemas/INDEXDB.md)를 current schema reference로 복구해 향후 cleanup의
    기준을 코드와 일치시킨다.
 
 기각 사유:
@@ -168,7 +168,7 @@ ADR-120은 `pages`/`elements`/`layouts` objectStore와
   별도 `composition-history` DB와 `historyIndexedDB.clearPageHistory(page.id)`는 유지했다.
 - consumer 0건을 확인한 `designVariables` adapter API와 `IndexedDBAdapter.designVariables`
   구현을 제거했고, `design_variables` store는 새로 만들지 않는다.
-- `docs/reference/schemas/INDEXDB.md`를 v15 current schema로 재작성해 active stores와
+- [당시 IndexedDB 문서](https://github.com/rblood79/composition/blob/4020f82c07f532475a40294607af6ae5a6e54c0b/docs/reference/schemas/INDEXDB.md)를 v15 current schema로 재작성해 active stores와
   removed legacy stores를 분리했다.
 - `.agents` canonical format/order 규칙에 removed local DB surface 재도입 금지
   규칙을 추가했다.
@@ -185,15 +185,15 @@ ADR-120은 `pages`/`elements`/`layouts` objectStore와
 
 ## Gates
 
-| Gate                         | 시점         | 통과 조건                                                                                | 실패 시 대안                                 |
-| ---------------------------- | ------------ | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
-| G0: inventory freeze         | Phase 0 종료 | active store, dormant store, API-only mismatch, docs drift bucket 확정                   | 삭제 착수 금지                               |
-| G1: metadata removal         | Phase 1 종료 | `SyncMetadata`, `DatabaseAdapter.metadata`, `metadata` objectStore/API/batch payload 0건 | metadata만 defer하고 inventory에 잔존 기록   |
-| G2: composition history cut  | Phase 2 종료 | `DatabaseAdapter.history`와 `composition.history` store 제거, `composition-history` 유지 | history clear-only call 제거 전 rollback     |
-| G3: designVariables decision | Phase 3 종료 | consumer 0이면 adapter API 제거, store 생성 금지 또는 explicit separate feature로 분리   | feature owner 확인 전 API 제거 보류          |
-| G4: DB/version cleanup       | Phase 4 종료 | DB_VERSION bump, delete-only cleanup, stale store create/read path 0건                   | deleteObjectStore allowlist 재검토 후 재시도 |
-| G5: schema docs sync         | Phase 5 종료 | `docs/reference/schemas/INDEXDB.md`가 v15/current objectStore list와 일치                | docs를 stale로 표시하고 cleanup 완료 보류    |
-| G6: final verification       | Phase 6 종료 | targeted tests, grep gates, browser objectStore smoke, `pnpm run codex:preflight` 완료   | 실패 bucket 재분류 후 phase 재실행           |
+| Gate                         | 시점         | 통과 조건                                                                                                                                                                            | 실패 시 대안                                 |
+| ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| G0: inventory freeze         | Phase 0 종료 | active store, dormant store, API-only mismatch, docs drift bucket 확정                                                                                                               | 삭제 착수 금지                               |
+| G1: metadata removal         | Phase 1 종료 | `SyncMetadata`, `DatabaseAdapter.metadata`, `metadata` objectStore/API/batch payload 0건                                                                                             | metadata만 defer하고 inventory에 잔존 기록   |
+| G2: composition history cut  | Phase 2 종료 | `DatabaseAdapter.history`와 `composition.history` store 제거, `composition-history` 유지                                                                                             | history clear-only call 제거 전 rollback     |
+| G3: designVariables decision | Phase 3 종료 | consumer 0이면 adapter API 제거, store 생성 금지 또는 explicit separate feature로 분리                                                                                               | feature owner 확인 전 API 제거 보류          |
+| G4: DB/version cleanup       | Phase 4 종료 | DB_VERSION bump, delete-only cleanup, stale store create/read path 0건                                                                                                               | deleteObjectStore allowlist 재검토 후 재시도 |
+| G5: schema docs sync         | Phase 5 종료 | [당시 IndexedDB 문서](https://github.com/rblood79/composition/blob/4020f82c07f532475a40294607af6ae5a6e54c0b/docs/reference/schemas/INDEXDB.md)가 v15/current objectStore list와 일치 | docs를 stale로 표시하고 cleanup 완료 보류    |
+| G6: final verification       | Phase 6 종료 | targeted tests, grep gates, browser objectStore smoke, `pnpm run codex:preflight` 완료                                                                                               | 실패 bucket 재분류 후 phase 재실행           |
 
 Gate 결과: G0-G6 Implemented. Browser smoke는
 `http://localhost:5173/builder/9115e0fe-81b7-4a57-a996-19e62fec3eaa`에서

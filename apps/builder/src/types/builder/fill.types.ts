@@ -1,11 +1,9 @@
 /**
  * Fill System Type Definitions
  *
- * Color Picker Phase 1: Fill 데이터 모델
- * - Pencil 앱의 6종 Fill 타입을 지원하는 타입 시스템
- * - Phase 1: ColorFillItem만 UI 연결, 나머지는 타입만 정의
+ * 편집기에서 사용하는 FillItem과 색상, 이미지, 그라디언트 타입을 정의한다.
  *
- * @see docs/COLOR_PICKER.md
+ * @see apps/builder/src/builder/panels/styles/utils/fillToSkia.ts (FillItem → FillStyle)
  * @see apps/builder/src/builder/workspace/canvas/skia/types.ts (Skia FillStyle)
  */
 

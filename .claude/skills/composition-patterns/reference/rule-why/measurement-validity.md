@@ -7,7 +7,7 @@
 ## 1. Recall, not reason
 
 - **이름 · 주석을 구현 대신 인용 (2026-05-15, page frame race 분석)**: 당시 `useDebouncedSelectedElementData` hook 은 이름과 주석이 「디바운스: 100ms 지연」 이었지만 구현은 `useDeferredValue(currentData)` — React scheduler 가 정하는 비결정적 지연이었다. 분석 응답의 「100ms」 는 사실 오류였다. 수치 표현은 구현 body 에서 확인한 것만 쓴다.
-- **참조 0건은 dead 가 아니었다 (2026-08-14, skia 디렉터리 정리)**: 조사 에이전트가 파일 3개 + 심볼 약 10개를 「참조 0건 → 삭제」 로 보고했다. grep 은 정확했지만 해석이 전부 틀렸다. 당시 `skia/export.ts` 는 ADR-182 breakdown 이 「dead code (소비자 0)」 로 알면서 Phase 4 「Copy as PNG」 소생 계획에 올린 파일, `skia/gpuTextureCache.ts` 는 ADR-153 이 「인스턴스 0건 휴면 — 조치 불요」 로 판정한 파일, `skia/radialGradientKeywords.ts` 는 ADR-900 Phase 3 Step 2 의 미완 기능, `computeTransitionValue` 등 4종은 `docs/reference/CSS_SUPPORT_MATRIX.md` 가 「구현. 렌더 루프 연동 대기」 로 기록한 것이었다. 「참조 0」 은 계획됨 · 판정됨 · 미완 세 상태와 구분되지 않는다.
+- **참조 0건은 dead 가 아니었다 (2026-08-14, skia 디렉터리 정리)**: 조사 에이전트가 파일 3개 + 심볼 약 10개를 「참조 0건 → 삭제」 로 보고했다. grep 은 정확했지만 해석이 전부 틀렸다. 당시 `skia/export.ts` 는 ADR-182 breakdown 이 「dead code (소비자 0)」 로 알면서 Phase 4 「Copy as PNG」 소생 계획에 올린 파일, `skia/gpuTextureCache.ts` 는 ADR-153 이 「인스턴스 0건 휴면 — 조치 불요」 로 판정한 파일, `skia/radialGradientKeywords.ts` 는 ADR-900 Phase 3 Step 2 의 미완 기능, `computeTransitionValue` 등 4종은 [과거 CSS 지원표](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/CSS_SUPPORT_MATRIX.md)가 「구현. 렌더 루프 연동 대기」 로 기록한 것이었다. 「참조 0」 은 계획됨 · 판정됨 · 미완 세 상태와 구분되지 않는다.
 - 그 뒤 `gpuTextureCache.ts` 는 `f935f2971` (2026-09-20, 진입점 도달성 근거) 에서, `buildFrameContent` 는 `af33f4fdd` (2026-08-14) 에서 소비 경로를 확인한 뒤 삭제됐다 — 삭제 금지가 아니라 문서의 판정 확인이 먼저라는 사례다. 도입 커밋도 본다: `feat(...)` 단독 커밋 + 소비자 0 은 미완 기능 신호이지 레거시 신호가 아니다.
 
 ## 2. Wrong null hypothesis

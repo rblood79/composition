@@ -8,7 +8,7 @@ Implemented — 2026-09-05
   (HIGH 2 포함) → **Accepted 2026-09-05**. 전제 확정 종결 계약 성립
   (`.claude/rules/premise-decision-points.md`).
 - Phase 0 반영 2026-09-05 — 격차표 생성 (G0 통과):
-  [reference/TEXT_AXIS_GAP_MATRIX.md](../../reference/TEXT_AXIS_GAP_MATRIX.md) (Phase 별 실측 절은 로컬 evidence `205-text-axis-gap-matrix.md`).
+  [당시 텍스트 시각 축 격차표](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/TEXT_AXIS_GAP_MATRIX.md) · [단계별 실측 기록](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md).
   측정 축 중 wrap leg·Skia 인라인 양쪽 미도달은 `letterSpacing`·`fontStyle`·`textTransform`
   3개뿐 → Phase 1 범위 `letterSpacing` 확정.
 - Phase 1 반영 2026-09-05 (`cd9762006`) — seam `resolveTextRenderStyle` 신설 + 소비자 3곳
@@ -30,14 +30,14 @@ Implemented — 2026-09-05
   (ADR-907 Layer A) 로 옮겨 Skia leg 과 seam 이 같은 함수를 쓰고, 레이아웃 21곳도 seam
   파싱으로 수렴했다 (우선순위는 그대로 — 21곳이 4가지 순서로 갈리고 그중 3곳만 computed 를
   읽는다). 부수로 격차표의 거짓 ✅ 2건과 parity fixture 의 폰트 비대칭을 고쳤다.
-  [evidence §10](../evidence/205-text-axis-gap-matrix.md).
+  [evidence §10](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L315).
 - Phase 5 반영 2026-09-05 — **R7 종결**. 운반은 새 채널이 아니라 이미 layout→Skia 로 흐르는
   `ComputedLayout` 에 선택 필드 `textAxes` 하나를 더하는 것이라 fork 불필요(breakdown §7 의
   판정 조건 미충족). 순회 중 **조상이 선언한 축만** 누적한다 — `resolveStyle` 결과를 그대로
   실으면 미선언과 CSS 초기값을 구별 못 해 catalog 기본을 0 으로 덮는다 (R6). letterSpacing
   한 축만 싣는다 (fontSize 는 layout 18곳이 상속을 안 읽어 Skia 만 상속시키면 거울상 결손).
   live: 부모 상속 케이스가 `letterSpacing = 2` + DOM 오라클과 줄바꿈 일치.
-  [evidence §11](../evidence/205-text-axis-gap-matrix.md).
+  [evidence §11](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L376).
 
 ## Context
 
@@ -45,7 +45,7 @@ Styles 패널이 노출하는 `letter-spacing` 이 **Preview 에만 반영되고
 않는다**. 2026-09-05 live 실측 — 인라인 `letterSpacing: "2px"` 인 Text 의 Skia scene node
 `text` 객체에는 그 키 자체가 없고 (`fontSize`·`lineHeight`·`fontFamilies` 는 도달), 줄바꿈이
 Chrome 의 `letter-spacing: 0` 결과와 일치했다
-([evidence](../evidence/051-letterspacing-canvas2d.md) §5).
+([evidence](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/051-letterspacing-canvas2d.md) §5).
 
 이것은 D3(시각 스타일)의 **symmetric consumer 위반**이다 — 같은 SSOT 에서 Builder 와
 Preview 가 같은 시각 결과를 내야 하는데, 두 소비자가 서로 다른 입력을 읽는다.
@@ -277,7 +277,7 @@ Phase 1~3 만으로 G1 (사용자-가시 결함 해소 — 인라인 letter-spac
 `visibilityState: "hidden"` 이라 rAF 가 멈춰 readiness 오버레이가 풀리지 않아 사용하지
 못했고, 같은 부팅 절차(`perf-baseline.mjs` 의 대시보드 격리 프로젝트 생성 → `waitReady`)를
 쓰는 하니스로 대체했다. 상세·재실행 방법:
-[evidence/205-text-axis-gap-matrix.md §9](../evidence/205-text-axis-gap-matrix.md).
+[evidence/205-text-axis-gap-matrix.md §9](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L277).
 
 `Text` × `width 150px · Arial 16px · lineHeight 24px`, 본문 `ab cd ef gh ij kl mn op` 를
 빌더에 넣고 세 케이스를 같은 실행에서 쟀다.
@@ -328,7 +328,7 @@ Phase 1 이전에는 인라인 케이스의 scene node `text` 에 `letterSpacing
 - 상속 운반 축이 `letterSpacing` 하나다. `fontSize` 는 **운반하면 안 된다** — 컴포넌트 CSS 가
   `font-size` 를 선언해 Preview 에서도 상속을 이기기 때문이다 (실측: 부모 23px 아래
   `.react-aria-Text` 16px · `.react-aria-Label` 14px, 클래스 없는 요소만 23px). 캔버스가
-  catalog 기본으로 그리는 현재 동작이 대칭이며 [evidence §12](../evidence/205-text-axis-gap-matrix.md)
+  catalog 기본으로 그리는 현재 동작이 대칭이며 [evidence §12](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L425)
   가 근거다. letterSpacing 이 예외인 이유는 **어떤 컴포넌트 CSS 도 그 속성을 선언하지 않기**
   때문이고, 그 전제는 게이트 ④ 가 지킨다.
 - 격차표 S4 열은 여전히 **언급 기반 상한**이다. 값 수준 증거는 G4 가 확인한 축(`⁽ᴳ⁴⁾`)뿐이며,

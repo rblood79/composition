@@ -11,8 +11,7 @@ import type { RadialGradientFill } from "./types";
  * mask 경로 gradient shader 의 인자 계약 검증 — 실 CanvasKit 없이 mock 으로
  * 호출 인자만 잠근다. fills.ts applyFill 와의 대칭이 목적: radial 의
  * localMatrix(타원 y-scale) 가 mask 경로에서만 빠졌던 회귀 방지.
- * (mask-image 는 현재 producer 0 휴면 — CSS_SUPPORT_MATRIX §mask — 이라
- * 라이브 검증 불가, 인자 계약 테스트가 유일한 감시자.)
+ * 실제 픽셀은 비교하지 않고 셰이더 호출에 전달한 행렬을 확인한다.
  */
 function mockCk() {
   return {
@@ -126,8 +125,7 @@ describe("applyMaskImage — 현재 mask layer DstIn 합성", () => {
     );
 
     const drawnPaint = canvas.drawRect.mock.calls[0]?.[1] as
-      | { blendMode: unknown; shader: unknown }
-      | undefined;
+      { blendMode: unknown; shader: unknown } | undefined;
     expect(canvas.drawRect).toHaveBeenCalledTimes(1);
     expect(drawnPaint?.shader).toBe(maskShader);
     expect(drawnPaint?.blendMode).toBe(ck.BlendMode.DstIn);
@@ -149,8 +147,7 @@ describe("applyMaskImage — 현재 mask layer DstIn 합성", () => {
     );
 
     const drawnPaint = canvas.drawRect.mock.calls[0]?.[1] as
-      | { blendMode: unknown; shader: unknown }
-      | undefined;
+      { blendMode: unknown; shader: unknown } | undefined;
     expect(makeShaderWithChildren).toHaveBeenCalledWith(
       expect.any(Float32Array),
       [maskShader],

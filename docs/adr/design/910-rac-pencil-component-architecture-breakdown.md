@@ -1854,9 +1854,7 @@ export type DescendantPatchMode = {
 } & Partial<CanonicalNode>; // (A) 속성 patch — 의미값 props, 시각값 props.style override
 
 export type DescendantOverride =
-  | DescendantReplaceMode
-  | DescendantChildrenMode
-  | DescendantPatchMode;
+  DescendantReplaceMode | DescendantChildrenMode | DescendantPatchMode;
 ```
 
 > 속성 patch 모드(A)가 base/override 노드 간 분리를 그대로 구현한다 — origin 노드가 base 를 들고, instance override 는 `descendants["label"] = { props: { style: { fontSize: 16 } } }` 처럼 `props.style` override layer 키만 적는다. base(theme rule 또는 origin)와 override(`props.style`)가 물리 분리돼 있어 reset(`delete`)·size 변경 시 override 유지가 정의된다 — 한 노드 안에 base+override 를 같은 키 공간에 섞지 않는다(ADR-907 Layer B 정합).
@@ -2182,7 +2180,7 @@ collection family cutover 가 충족해야 할 projected tree 구성:
 
 ## ⑪ ADR-920 흡수 경계 — 무엇을 흡수하고 무엇을 위임하는가
 
-ADR-920(RAC Format Interactive Projected Tree, Codex 독립 설계)은 본 ADR 과 **같은 외부 입력**(`react-aria-starter` + Pencil `shadcn-design-system.json`)에서 출발한 수렴 설계다. 두 설계의 base/override 원리는 동일하다(910 HC#3 ≡ 920 HC#5). 사용자 결정에 따라 910 을 상위 아키텍처로 두고 920 의 가치를 흡수했으며, 920 은 본 ADR 로 supersede 된다.
+ADR-920(RAC Format Interactive Projected Tree, Codex 독립 설계)은 본 ADR 과 **같은 외부 입력**(`react-aria-starter` + Pencil [shadcn-design-system.json](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json))에서 출발한 수렴 설계다. 두 설계의 base/override 원리는 동일하다(910 HC#3 ≡ 920 HC#5). 사용자 결정에 따라 910 을 상위 아키텍처로 두고 920 의 가치를 흡수했으며, 920 은 본 ADR 로 supersede 된다.
 
 ### 흡수(910 본질 영역) — 920 이 채운 910 미설계 영역
 

@@ -55,8 +55,7 @@ EOF
 
 ### 스키마 / taxonomy
 
-- **Schema SSOT**: [docs/adr/reviews/README.md](../../../../docs/adr/reviews/README.md)
-- **Design rationale**: [docs/reference/schemas/ADR_REVIEW_LAYER0.md](../../../../docs/reference/schemas/ADR_REVIEW_LAYER0.md)
+- [리뷰 기록 스키마](../../../../docs/adr/reviews/README.md#frontmatter-schema) · [이슈 분류](../../../../docs/adr/reviews/README.md#taxonomy-13-fixed) · [입력 검증 코드](../../../scripts/adr-review/writer.mjs)
 - **Validator**: `pnpm run codex:adr-reviews` (writer 테스트 + 모든 기록 검증 — `codex:preflight` 에 포함)
 
 ---

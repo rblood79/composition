@@ -1,6 +1,6 @@
 # @composition/upload
 
-대용량 파일 업로드 전송 엔진 — TUS 1.0 (core + creation + expiration, `checksum`/`termination` 감지) · sans-I/O 상태기계 · 런타임 의존 0. composition 밖 (JSP/Spring 고객 페이지, Node/Electron) 에서도 그대로 쓴다. 결정 기록: [ADR-201](../../docs/adr/201-large-file-upload-engine-component-server-contract.md) · 구현 상세 [breakdown](../../docs/adr/design/201-large-file-upload-engine-component-server-contract-breakdown.md).
+TUS 1.0으로 파일을 청크 단위로 전송하고 중단한 업로드를 재개한다. 브라우저, JSP/Spring 페이지, Node/Electron에서 사용할 수 있다. [서버 계약](../../docs/reference/upload/server-contract.md) §2에 요청 흐름이, §9에 오류별 재시도 조건이 있다. 설계 배경은 [ADR-201](../../docs/adr/completed/201-large-file-upload-engine-component-server-contract.md)과 [설계 상세](../../docs/adr/design/201-large-file-upload-engine-component-server-contract-breakdown.md)를 참조한다.
 
 ## 사용법 — entry 3개
 
@@ -11,11 +11,11 @@ import { createUploadQueue } from "@composition/upload";
 
 const queue = createUploadQueue({
   endpoint: "https://example.com/upload/files",
-  chunkSize: 8 * 1024 ** 2, // 기본 8MB (Apache Timeout 60s 회선 안전). Infinity = 단일 PATCH
+  chunkSize: 8 * 1024 ** 2, // 기본 8 MiB. 서버와 프록시의 요청 상한 이하로 설정한다.
   parallelUploads: 3,
   getHeaders: () => ({
     "X-CSRF-Token": document
-      .querySelector("meta[name=csrf]")!
+      .querySelector("meta[name=_csrf]")!
       .getAttribute("content")!,
   }),
 });
@@ -37,7 +37,7 @@ import { useUploadQueue, useUploadItem } from "@composition/upload/react";
 function Uploader() {
   const { items, add, pause, resume, cancel, remove, queue } = useUploadQueue({
     endpoint,
-    dryRun: isPreview,
+    dryRun: uploadDryRun,
   });
   return (
     <>
@@ -80,47 +80,35 @@ function Uploader() {
 
 ## 옵션 (`UploadQueueOptions`)
 
-| 옵션                  | 기본                    | 설명                                                                                                    |
-| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| `endpoint`            | (필수)                  | TUS creation URL. `201 Location` 은 이 URL 기준 상대 경로도 수용                                        |
-| `protocol`            | `"tus"`                 | `"tus"` \| `"multipart"` (FormData 단일 POST, 재개 없음 — 지연 청크)                                    |
-| `chunkSize`           | `8MB`                   | PATCH 청크. `Infinity` = 단일 PATCH. 504/timeout 마다 절반 (하한 1MB)                                   |
-| `parallelUploads`     | `3`                     | 동시 전송 수                                                                                            |
-| `retryDelays`         | `[0, 1000, 3000, 5000]` | 연속 실패 backoff (ms). 길이 = 최대 재시도. 소진 시 `error` — `start(id)` 로 사용자 재개                |
-| `maxFileSize`         | —                       | `add()` 시점에 초과 파일은 `E_TOO_LARGE`. 서버 `Tus-Max-Size` 는 OPTIONS 로 별도 선차단                 |
-| `headers`             | —                       | 정적 헤더 (문서에 비밀 저장 금지 — ADR-201 R3)                                                          |
-| `getHeaders`          | —                       | 요청마다 호출 (CSRF 토큰 등 동적 값), sync/async                                                        |
-| `withCredentials`     | `true`                  | 쿠키 세션. `Access-Control-Allow-Origin: *` 와 함께 쓸 수 없다 (서버가 Origin 반사)                     |
-| `autoProceed`         | `true`                  | `add()` 직후 자동 시작 (Uppy 원천 명)                                                                   |
-| `metadata`            | —                       | `Upload-Metadata` 추가 키 (`filename`/`filetype`/`relativePath` 는 자동)                                |
-| `overridePatchMethod` | `false`                 | `POST + X-HTTP-Method-Override: PATCH`. PATCH 405/501 수신 시 1회 자동 전환                             |
-| `dryRun`              | `false`                 | 바이트 미전송 (preview 기본). 진행률 시뮬레이션, 저장소 메모리 — dry-run driver 지연 로드               |
-| `checksum`            | `true`                  | 서버가 `checksum` 확장을 광고하면 청크별 `Upload-Checksum` (sha256 > sha1). 64MB 초과 청크는 계산 안 함 |
-| `requestTimeout`      | `0`                     | 요청 timeout ms → `E_PROXY_TIMEOUT`                                                                     |
-| `driver` / `storage`  | XHR / localStorage      | 주입 (테스트 · Node)                                                                                    |
+| 옵션                  | 기본값                  | 설명                                                                                                                                                         |
+| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `endpoint`            | 필수                    | TUS 생성 URL. `201 Location`은 이 URL을 기준으로 해석한다.                                                                                                   |
+| `protocol`            | `"tus"`                 | `"multipart"`는 FormData 단일 POST로 전송하며 이어 올리기를 지원하지 않는다.                                                                                 |
+| `chunkSize`           | 8 MiB                   | PATCH 청크 크기. `Infinity`는 남은 바이트를 한 번에 보낸다. 프록시 시간 초과 시 절반으로 줄이며 하한은 1 MiB다.                                              |
+| `parallelUploads`     | 3                       | 동시 전송 파일 수                                                                                                                                            |
+| `retryDelays`         | `[0, 1000, 3000, 5000]` | 연속 실패 시 재시도 대기 시간(ms). 소진하면 `error`가 되며 `start(id)`로 다시 시작할 수 있다.                                                                |
+| `maxFileSize`         | —                       | `add()`에서 초과 파일을 거부한다. 서버의 `Tus-Max-Size`는 생성 전에 따로 검사한다.                                                                           |
+| `headers`             | —                       | 정적 헤더. 프로젝트에 비밀값을 저장하지 않는다.                                                                                                              |
+| `getHeaders`          | —                       | 요청마다 동적 헤더를 공급하는 동기 또는 비동기 함수                                                                                                          |
+| `withCredentials`     | `true`                  | 쿠키 세션. 교차 출처에서는 서버가 허용한 출처를 명시해야 한다.                                                                                               |
+| `autoProceed`         | `true`                  | `add()` 직후 자동 시작                                                                                                                                       |
+| `metadata`            | —                       | 자동으로 채우는 `filename`·`filetype`·`relativePath` 외의 추가 키                                                                                            |
+| `overridePatchMethod` | `false`                 | `POST + X-HTTP-Method-Override: PATCH`로 전송한다. 일반 PATCH가 405 또는 501을 받으면 한 번 자동 전환한다.                                                   |
+| `dryRun`              | `false`                 | 기본 드라이버 대신 진행률 시뮬레이션과 메모리 저장소를 쓴다. Builder의 Preview·Publish에서는 엔드포인트의 `uploadDryRun` 설정을 따르며 그 기본값은 `true`다. |
+| `checksum`            | `true`                  | 서버가 광고한 알고리즘 중 sha256, sha1 순으로 선택한다. `crypto.subtle`을 사용할 수 있고 청크가 64 MiB 이하일 때만 보낸다.                                   |
+| `requestTimeout`      | 미설정                  | 요청 시간 제한(ms). 초과하면 `E_PROXY_TIMEOUT`이다.                                                                                                          |
+| `driver` / `storage`  | 환경에 따라 선택        | 브라우저에서는 XHR과 localStorage, 이들을 사용할 수 없는 환경에서는 fetch와 메모리 저장소를 사용한다.                                                        |
 
-## 에러 코드 (`UploadError.code`) — 정본 `src/errors.ts` (`errors.json` 덤프)
+## 에러 코드 (`UploadError.code`)
 
-| 코드                | HTTP                                               | retryable | 동작                                                                           |
-| ------------------- | -------------------------------------------------- | :-------: | ------------------------------------------------------------------------------ |
-| `E_PATCH_BLOCKED`   | 405, 501                                           |    no     | 첫 405 는 override 로 1회 자동 전환 (그때만 retryable) — 그래도 막히면 이 코드 |
-| `E_PROXY_TIMEOUT`   | 504, 408, 502                                      |    yes    | 다음 청크부터 chunkSize 절반                                                   |
-| `E_OFFSET_MISMATCH` | 409                                                |    yes    | 응답에 `Upload-Offset` 있으면 그 값으로, 없으면 HEAD — 대기 없이 즉시          |
-| `E_TOO_LARGE`       | 413                                                |    no     | OPTIONS `Tus-Max-Size` 로 creation 전에 차단                                   |
-| `E_NETWORK`         | 0 (응답 없음)                                      |    yes    | 단절 · DNS · CORS 거부                                                         |
-| `E_UNAUTHORIZED`    | 401, 403                                           |    no     | 인증 · 소유자 불일치 · CSRF 부재                                               |
-| `E_EXPIRED`         | 410, 404                                           |    yes    | 저장소 forget → 처음부터 재생성                                                |
-| `E_CHECKSUM`        | 460                                                |    yes    | HEAD 후 같은 청크 재전송                                                       |
-| `E_REJECTED`        | 400, 415, 422 (+ 411 · 412 · 429 등 표에 없는 4xx) |    no     | 파일명 traversal · 메타데이터 · Content-Type · Defer-Length · quota            |
-| `E_SERVER`          | 500, 503 (+ 표에 없는 5xx)                         |    yes    | backoff                                                                        |
-| `E_CANCELLED`       | —                                                  |    no     | 사용자 취소 — `termination` 있으면 DELETE                                      |
+[오류 정의](src/errors.ts)와 [서버 계약 §9](../../docs/reference/upload/server-contract.md)에서 상태 코드와 재시도 조건을 확인한다. `401`·`403`은 자동 재시도 없이 `E_UNAUTHORIZED`로 종료된다. 인증 상태와 CSRF 토큰을 확인한 뒤 `start(id)`로 재개한다.
 
 ## 재개 계약
 
 - fingerprint = `sha256(name|size|lastModified|endpoint)` (폴더 선택은 `relativePath` 가 name 대신). `crypto.subtle` 이 없는 비보안 컨텍스트는 FNV-1a 폴백.
-- localStorage 키 `cu:<fingerprint>` 에 `{u: url, e?: expires}` 만 — 파일명·크기·내용 0. 완료·취소·만료·거부 시 삭제, 만료 지난 항목은 읽는 순간 삭제.
-- 재개 시 **서버 `Upload-Offset` 이 진실** — `HEAD` 로 묻고 그 offset 부터 다음 청크. 클라이언트 `offset` 은 진행 힌트일 뿐이며 실패하면 committed 로 되돌린다. 3경로 (네트워크 단절 · 새로고침 · 탭 종료) 모두 재전송 ≤ chunkSize (측정값 아래).
-- 서버 요구: `Access-Control-Expose-Headers: Location, Upload-Offset, Upload-Length, Upload-Expires, Tus-Resumable, Tus-Version, Tus-Extension, Tus-Max-Size, Tus-Checksum-Algorithm` (교차 출처일 때 — 없으면 `Upload-Offset` 을 못 읽어 `E_REJECTED`).
+- localStorage 키 `cu:<fingerprint>` 에 `{u: url, e?: expires}` 만 — 파일명·크기·내용 0. 완료·취소·만료 시 삭제, 만료 지난 항목은 읽는 순간 삭제.
+- 재개 시 **서버 `Upload-Offset` 이 진실** — `HEAD` 로 묻고 그 offset 부터 다음 청크. 클라이언트 `offset` 은 진행 힌트일 뿐이며 실패하면 committed 로 되돌린다. 새로고침이나 탭 종료 뒤에는 같은 파일을 다시 선택하면 저장된 URL을 조회한다.
+- 서버 요구: `Access-Control-Expose-Headers: Location, Upload-Offset, Upload-Length, Upload-Expires, Tus-Resumable, Tus-Extension, Tus-Max-Size, Tus-Checksum-Algorithm` (교차 출처일 때 — 없으면 `Upload-Offset` 을 못 읽어 `E_REJECTED`).
 
 ## 상태기계 (sans-I/O)
 
@@ -137,7 +125,7 @@ function Uploader() {
 | 적합성 스위트 (mock)                    | 31 + 공격 corpus 18 + 상태기계 22 + 표 4 + 경계 3 + 크기 1 = 79 PASS                                                                                       |
 | tusd v2.10.1 대조군                     | 8/8 PASS — tusd 는 `checksum` 미광고 (헤더 미전송 확인) · 409 에 `Upload-Offset` 없음 (HEAD 경로) · metadata 검증 없음 (id 저장)                           |
 
-재현: `node scripts/live.mjs g0|heap|resume` (sparse 파일 + Playwright Chromium) · `pnpm measure:size` · `TUSD_BIN=… pnpm test src/tusd.conformance.test.ts`.
+재현: `node scripts/live.mjs g0` · `node scripts/live.mjs heap` · `node scripts/live.mjs resume` (sparse 파일 + Playwright Chromium) · `pnpm measure:size` · `TUSD_BIN=… pnpm test src/tusd.conformance.test.ts`.
 
 ## 비스코프
 

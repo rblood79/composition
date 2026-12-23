@@ -2,8 +2,8 @@
 
 > 본 문서는 [ADR-148](../completed/148-reusable-slot-system-unification.md) 의 구현 상세(Phase, 파일 경계,
 > Gate 매핑, 체크리스트)다. 결정/위험/대안은 ADR 본문, **아키텍처 상세(스키마 계약·인덱스
-> 구조·propsSchema·렌더 계약)는 [REUSABLE_SLOT_DESIGN.md](../../legacy/REUSABLE_SLOT_DESIGN.md)
-> §1~§5** 를 정본으로 참조한다. 실측 근거: [audits/2026-07-07-reusable-slot-landscape.md](../../reference/audits/2026-07-07-reusable-slot-landscape.md).
+> 구조·propsSchema·렌더 계약)는 [당시 슬롯 설계][original-slot-design]
+> §1~§5** 를 정본으로 참조한다. 실측 근거: [2026-07-07 재사용 구조 조사](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-07-07-reusable-slot-landscape.md).
 
 ## §1. Fork checkpoint lock-in (adr-writing.md 4질문) + 통합 동기 분류
 
@@ -235,3 +235,5 @@ scene 제외 stale 주석) / `apps/builder/src/builder/panels/properties/editors
 - [x] Phase 4: collection item slot 이식 (조건부 — ADR-150 A2/A3 표면 재실측 선행: docs-only "역순" 분기 확정) — **2026-07-17 완료** (G4 통과, ADR 본문 진행 로그)
 - [x] 전 Phase: type-check baseline 무증가 (0 error) — Phase 4 는 spec 접촉 (`skiaPrimitives.ts`) 으로 `pnpm build:specs` 재실행 (93 CSS regen 무변)
 - [x] closure: ADR-147/README/CHANGELOG 동기 — **2026-07-17 완료** (Implemented 승격 커밋)
+
+[original-slot-design]: https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/legacy/REUSABLE_SLOT_DESIGN.md

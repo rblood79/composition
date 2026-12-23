@@ -1,12 +1,12 @@
 # ADR-154 구현 상세 — 반응형 Breakpoint 저작 배선
 
 > 본문: [154-responsive-breakpoint-authoring.md](../completed/154-responsive-breakpoint-authoring.md)
-> 상태: Accepted (2026-07-16) — 리뷰 round 1 승인, execute-adr 진행 → Phase 1~3 Implemented (2026-07-19)
-> **개정 1 (2026-07-23 Implemented)**: write 모델 반전 — §9 참조 (Phase R0~R4 delivered)
+> 상태: Accepted (2026-07-16) — 리뷰 round 1 승인, execute-adr 진행 → Phase 1~~3 Implemented (2026-07-19)
+> **개정 1 (2026-07-23 Implemented)**: write 모델 반전 — §9 참조 (Phase R0~~R4 delivered)
 
 ## 1. Scope lock-in
 
-- 2026-07-16 벤치마크 감사 ([2026-07-16-figma-benchmark-gap-analysis.md](../../reference/audits/2026-07-16-figma-benchmark-gap-analysis.md)) 의 C1 항목 단독 범위. 사용자가 3개 후보 (C1 배선 / 격차 해소 charter / H2 스타일 UI 노출) 중 **C1 단독**을 선택 (2026-07-16 세션 확정).
+- 2026-07-16 벤치마크 감사 ([2026-07-16 원문](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-07-16-figma-benchmark-gap-analysis.md)) 의 C1 항목 단독 범위. 사용자가 3개 후보 (C1 배선 / 격차 해소 charter / H2 스타일 UI 노출) 중 **C1 단독**을 선택 (2026-07-16 세션 확정).
 - H2 (스타일 편집 UI 노출)·H1 (캔버스 정밀 도구) 는 본 ADR 범위 밖 — 필요 시 사용자 제기 시점에 별도 ADR.
 - 완전 신규 주제 ADR — 기존 ADR fork 아님 (fork 게이트 해당 없음).
 

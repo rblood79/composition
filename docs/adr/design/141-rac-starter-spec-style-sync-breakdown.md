@@ -6,8 +6,8 @@
 
 본 ADR 은 base/응용 fork 가 아니라 **신규 initiative ADR** 이다. ADR-063(SSOT charter)·ADR-140(press-scale)을 prerequisite 로 참조하되 어느 ADR 도 재오픈하지 않는다. ADR-140 은 P2 패턴의 부분 선례(press-scale 단일 축)이고, ADR-141 은 6 패턴 전체를 다룬다.
 
-- Phase 0 인벤토리: [2026-05-18-rac-starter-spec-style-diff.md](../../reference/audits/2026-05-18-rac-starter-spec-style-diff.md) (HIGH 18 + MED 27 + LOW ~20, 6 패턴).
-- skipCSSGeneration 분류: [2026-05-18-spec-ssot-inventory.md](../../reference/audits/2026-05-18-spec-ssot-inventory.md) (33 분류). 본 ADR 은 generated CSS 미보유 skipCSSGeneration 컨테이너(Tree·TagGroup·ColorPicker·GridList·ColorArea·ColorSlider + Table)를 범위에서 제외 — ADR-059·ADR-106(charter + 후속 a/b/d)가 CSSGenerator 구조적 미지원으로 인한 G2 정당 Tier 3 예외로 이미 분류함. 단 sub-component `DisclosureContent`(H17)·`ColorSwatchPicker`(P1)는 skipCSSGeneration 이나 본 ADR 잔존, `RangeCalendar`(H8/H9)는 generated CSS 가 `index.css` 미연결 — 반영 경로는 해당 Phase 착수 시 확정(ADR 본문 §Spec 반영 경로).
+- Phase 0 인벤토리: [2026-05-18 스타일 비교](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-18-rac-starter-spec-style-diff.md) (HIGH 18 + MED 27 + LOW ~20, 6 패턴).
+- skipCSSGeneration 분류: [2026-05-18 생성 규칙 조사](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-18-spec-ssot-inventory.md) (33 분류). 본 ADR 은 generated CSS 미보유 skipCSSGeneration 컨테이너(Tree·TagGroup·ColorPicker·GridList·ColorArea·ColorSlider + Table)를 범위에서 제외 — ADR-059·ADR-106(charter + 후속 a/b/d)가 CSSGenerator 구조적 미지원으로 인한 G2 정당 Tier 3 예외로 이미 분류함. 단 sub-component `DisclosureContent`(H17)·`ColorSwatchPicker`(P1)는 skipCSSGeneration 이나 본 ADR 잔존, `RangeCalendar`(H8/H9)는 generated CSS 가 `index.css` 미연결 — 반영 경로는 해당 Phase 착수 시 확정(ADR 본문 §Spec 반영 경로).
 
 ## 2. 패턴별 채택 판정 상세
 

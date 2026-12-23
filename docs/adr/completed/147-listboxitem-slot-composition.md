@@ -44,7 +44,7 @@ ADR-142(Proposed) 는 컴포넌트를 canonical 문서 + generic 렌더러로 �
 
 ### 대안 A: 조합 자식 slot 모델 (pencil ref-slot + RAC slot) — 채택
 
-- 설명: `ListBoxItem` origin 을 flat props 대신 **조합 자식 노드**(Icon / Text(slot=label) / Text(slot=description) / SelectionIndicator) + `slot` allow-list 로 구조화. Preview 는 RAC `<Text slot>` emit, Skia 는 slotRole 기반 4-slot paint, Properties 는 slot 편집. row projection 이 columnMapping/dataBinding 으로 content 채움. 레거시 Field/flat 모델 제거 + 마이그레이션. pencil `docs/migrations/shadcn-*.json` 의 reusable/ref/descendants/slot 패턴 재사용.
+- 설명: `ListBoxItem` origin 을 flat props 대신 **조합 자식 노드**(Icon / Text(slot=label) / Text(slot=description) / SelectionIndicator) + `slot` allow-list 로 구조화. Preview 는 RAC `<Text slot>` emit, Skia 는 slotRole 기반 4-slot paint, Properties 는 slot 편집. row projection 이 columnMapping/dataBinding 으로 content 채움. 레거시 Field/flat 모델 제거 + 마이그레이션. [Pencil 비교 자료](146-listboxitem-ref-template-row-projection.md#references)의 reusable/ref/descendants/slot 패턴 재사용.
 - 위험: 기술(M) / 성능(L) / 유지보수(M) / 마이그레이션(M)
 
 ### 대안 B: flat props 유지 + DOM slot emit 만 (기각)
@@ -127,7 +127,7 @@ ADR-142(Proposed) 는 컴포넌트를 canonical 문서 + generic 렌더러로 �
 ## References
 
 - React Aria ListBox: <https://react-aria.adobe.com/ListBox> (Text slots: label/description, SelectionIndicator)
-- `docs/migrations/shadcn-design-system.json` (pencil reusable/ref/descendants/slot 패턴)
+- [shadcn-design-system.json](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json) (pencil reusable/ref/descendants/slot 패턴)
 - [ADR-146](146-listboxitem-ref-template-row-projection.md) — base (ref-template + slot allow-list 선언)
 - [ADR-145](145-listbox-template-element-single-component-proof.md)
 - [ADR-142](142-starter-spec-component-system-cutover.md) — canonical 컴포넌트 시스템(forward-compatible)

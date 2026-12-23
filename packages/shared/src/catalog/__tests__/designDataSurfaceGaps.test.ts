@@ -10,8 +10,7 @@ import { paintAt } from "../rule/rulePaintTree";
 import type { ComponentRule } from "../../types/catalog-style.types";
 
 /**
- * design-data 대조 감사 (2026-08-20, `docs/reference/audits/2026-08-20-design-data-
- * component-props-audit.md`) §1-1 "표면 단절" 회귀 가드.
+ * 2026-08-20 design-data 대조 감사에서 발견한 속성 선언 누락을 검사한다.
  *
  * 표면 단절 = D3(rules table/CSS)와 렌더러는 이미 채널을 갖췄는데 binding `accepts`
  * 선언만 없어 프로퍼티 패널에서 편집이 불가능한 상태. 구현 신설이 아니라 **선언
@@ -20,7 +19,7 @@ import type { ComponentRule } from "../../types/catalog-style.types";
  * 주의 — 본 파일은 "accepts 에 선언만 하면 실제로 동작하는 것"만 다룬다. 감사에서
  * 같은 후보로 보고됐으나 실측 결과 소비 경로가 없거나 uncontrolled 인 3건
  * (Toast.position / Select·ComboBox.selectedKey / DatePicker.hourCycle)은 선언만으로
- * dead prop 이 되므로 제외했다. 상세는 감사 문서 §1-1 정정 주석 참조.
+ * dead prop 이 되므로 제외했다.
  */
 
 describe("design-data 감사 §1-1 — 표면 단절 회귀 가드", () => {

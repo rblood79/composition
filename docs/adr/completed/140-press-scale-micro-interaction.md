@@ -8,7 +8,7 @@ Proposed → Implemented (2026-05-17): Codex 리뷰(GO-WITH-FIXES) 4건 반영 +
 
 ## Context
 
-composition의 D3(시각 스타일) Spec은 Adobe 공식 React Aria starter(`/Users/admin/work/react-aria-starter`, Storybook `localhost:6006`)의 디자인을 참조 원천으로 삼아 ADR-022(S2 하이브리드 토큰)·ADR-036(Spec-First)으로 의도적으로 분기·발전시켜 왔다. 2026-05-17 사용자 지시로 starter 대비 composition이 받아들여야 할 스타일 업데이트를 전수 점검(체크/설계 문서: `docs/reference/audits/2026-05-17-rac-starter-style-update-*.md`)한 결과, **starter에 있고 composition이 일관되게 결여한 유일한 디자인 언어**는 **press-scale micro-interaction** — `[data-pressed]` 시 요소를 `scale: 0.9~0.98`로 축소하는 촉각 눌림 피드백 — 으로 확인됐다.
+composition의 D3(시각 스타일) Spec은 Adobe 공식 React Aria starter(`/Users/admin/work/react-aria-starter`, Storybook `localhost:6006`)의 디자인을 참조 원천으로 삼아 ADR-022(S2 하이브리드 토큰)·ADR-036(Spec-First)으로 의도적으로 분기·발전시켜 왔다. 2026-05-17 사용자 지시로 starter 대비 composition이 받아들여야 할 스타일 업데이트를 전수 점검([당시 점검표](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-17-rac-starter-style-update-check.md) · [초기 설계안](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-17-rac-starter-style-update-design.md))한 결과, **starter에 있고 composition이 일관되게 결여한 유일한 디자인 언어**는 **press-scale micro-interaction** — `[data-pressed]` 시 요소를 `scale: 0.9~0.98`로 축소하는 촉각 눌림 피드백 — 으로 확인됐다.
 
 starter는 이를 Button·ToggleButton·ToggleButtonGroup·Calendar/RangeCalendar 셀·GridList 항목·Disclosure 헤더·Tag·Form 버튼·Switch thumb 등 다수 컴포넌트에 일관 적용하나, composition은 generated CSS·수동 CSS·spec 전부 0건이다. 본 ADR은 이 단일 디자인 언어를 composition Spec D3 SSOT 경유로 도입하는 결정이다. (도입 대상·제외 대상의 정확한 분류는 breakdown §1 참조 — ToggleButtonGroup·Form 버튼은 자식 Button/ToggleButton의 C1-a로 transitively 커버된다.)
 

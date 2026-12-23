@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented — 2026-07-19 (Phase 1~3 전체 delivered, execute-adr. Accepted 2026-07-16 — 리뷰 round 1 승인, 이슈 3건 전부 fixed, `docs/adr/reviews/154.md`) · **개정 1 (write 모델 반전 — 기본 전역 + 명시적 override) Implemented — 2026-07-23** (Phase R0~R4 delivered, execute-adr. 리뷰 round 2 승인. 하단 §개정 1 참조)
+Implemented — 2026-07-19 (Phase 1~~3 전체 delivered, execute-adr. Accepted 2026-07-16 — 리뷰 round 1 승인, 이슈 3건 전부 fixed, `docs/adr/reviews/154.md`) · **개정 1 (write 모델 반전 — 기본 전역 + 명시적 override) Implemented — 2026-07-23** (Phase R0~~R4 delivered, execute-adr. 리뷰 round 2 승인. 하단 §개정 1 참조)
 
 > **구현 완료 (execute-adr, 2026-07-16 ~ 07-19)**:
 >
@@ -15,7 +15,7 @@ Implemented — 2026-07-19 (Phase 1~3 전체 delivered, execute-adr. Accepted 20
 
 ## Context
 
-composition 은 노코드 **웹사이트** 빌더이지만 breakpoint 기반 반응형 저작 기능이 없다. 2026-07-16 Figma 벤치마크 감사 ([reference/audits/2026-07-16-figma-benchmark-gap-analysis.md](../../reference/audits/2026-07-16-figma-benchmark-gap-analysis.md)) 에서 **C1 · CRITICAL** (웹사이트 도구로서의 성립 격차 1순위) 로 판정됐다. Figma Sites 는 Desktop/Mobile 2-breakpoint 독립 편집이 제품의 출발점이다.
+composition 은 노코드 **웹사이트** 빌더이지만 breakpoint 기반 반응형 저작 기능이 없다. 2026-07-16 Figma 벤치마크 감사 ([2026-07-16 원문](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-07-16-figma-benchmark-gap-analysis.md)) 에서 **C1 · CRITICAL** (웹사이트 도구로서의 성립 격차 1순위) 로 판정됐다. Figma Sites 는 Desktop/Mobile 2-breakpoint 독립 편집이 제품의 출발점이다.
 
 실측 상태 (2026-07-16):
 

@@ -10,12 +10,12 @@
 >
 > **후속 문서:**
 >
-> - [`docs/RENDERING_ARCHITECTURE.md`](../../legacy/RENDERING_ARCHITECTURE.md) — CanvasKit/Skia WASM 렌더링 아키텍처 (현행 기준 문서)
+> - [당시 CanvasKit/Skia WASM 렌더링 구조](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/legacy/RENDERING_ARCHITECTURE.md)
 > - [`docs/adr/008-layout-engine.md`](008-layout-engine.md) — Taffy 단일 레이아웃 엔진 전략 (Dropflow 제거, TaffyBlockEngine 통합)
-> - [`docs/reference/CSS_SUPPORT_MATRIX.md`](../../reference/CSS_SUPPORT_MATRIX.md) — CSS Level 3 지원 현황
+> - [당시 CSS 지원표](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/CSS_SUPPORT_MATRIX.md) · [현행 레이아웃 엔진](916-unified-rust-engine.md)
 >
 > **참고:** 본 ADR의 Updates 섹션(2026-02-01~02-18, 30+ 항목)은 전환 과정의 상세 이력입니다.
-> 현행 아키텍처는 `docs/RENDERING_ARCHITECTURE.md`를 기준으로 참조하세요.
+> 현재 Canvas의 렌더링 경로는 [Canvas 렌더링 규칙](../../../.claude/rules/canvas-rendering.md)에서 확인한다.
 
 ## Context
 
@@ -141,7 +141,7 @@ Skia `renderBox()`의 stroke가 요소 바운드 밖으로 넘쳐 인접 요소 
 | **투명 variant** | 미지원                         | outline/ghost → `bgAlpha=0`, ghost → 테두리 없음 |
 | **우선순위**     | 없음                           | `style.backgroundColor > variant > 기본값`       |
 
-**상세:** `apps/builder/src/.../sprites/ElementSprite.tsx`, `docs/reference/components/COMPONENT_SPEC.md` §4.5
+**상세:** `apps/builder/src/.../sprites/ElementSprite.tsx`, [당시 컴포넌트 설계](https://github.com/rblood79/composition/blob/de952241f5abc29eca0b6fb1a10dfd2637572bf1/docs/COMPONENT_SPEC.md#L2688) §4.5
 
 ## Update: Skia 렌더 트리 계층화 (2026-02-02)
 
@@ -530,7 +530,7 @@ function getSpecForTag(tag: string): ComponentSpec<any> | null {
 | `skia/aiEffects.ts`              | `borderRadius` 튜플 타입 호환성 패치 (`number \| readonly [number, number, number, number]`)     |
 | `types/builder/unified.types.ts` | `createDefaultCheckboxProps`/`RadioProps`/`SwitchProps`에 `variant`, `size`, `style` 기본값 추가 |
 
-**상세:** `apps/builder/src/.../skia/specShapeConverter.ts`, `apps/builder/src/.../sprites/ElementSprite.tsx`, `apps/builder/src/.../skia/nodeRenderers.ts`, `docs/reference/components/COMPONENT_SPEC.md`
+**상세:** `apps/builder/src/.../skia/specShapeConverter.ts`, `apps/builder/src/.../sprites/ElementSprite.tsx`, `apps/builder/src/.../skia/nodeRenderers.ts`, [당시 컴포넌트 설계](https://github.com/rblood79/composition/blob/de952241f5abc29eca0b6fb1a10dfd2637572bf1/docs/COMPONENT_SPEC.md#L2688)
 
 ## Update: Spec Shapes props.style 오버라이드 패턴 (2026-02-12)
 
@@ -729,7 +729,7 @@ const drawContainerHitRect = useCallback(
 
 ### 관련 규칙
 
-- **[pixi-hitarea-absolute](/.claude/skills/composition-patterns/rules/pixi-hitarea-absolute.md)** — 히트 영역 배치 패턴 (이 Update로 "Non-layout 히트 영역" 섹션 추가)
+- **[pixi-hitarea-absolute](https://github.com/rblood79/composition/blob/4020f82c07f532475a40294607af6ae5a6e54c0b/.claude/skills/composition-patterns/rules/pixi-hitarea-absolute.md)** — 히트 영역 배치 패턴 (이 Update로 "Non-layout 히트 영역" 섹션 추가)
 
 **상세:** `apps/builder/src/.../sprites/ElementSprite.tsx` (drawContainerHitRect, handleContainerPointerDown)
 

@@ -76,11 +76,11 @@ ListBox authoring 구조를 다음 4개 권위로 분리한다.
 
 ### 참조 fixture
 
-| 파일                                        | 사용                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------- |
-| `docs/migrations/shadcn-tabs.json`          | reusable origin/ref/descendants/slot + instance children override 패턴 |
-| `docs/migrations/shadcn-cards.json`         | slot frame origin과 descendants replacement 패턴                       |
-| `docs/migrations/shadcn-design-system.json` | Table Row/Table/Dropdown slot allow-list 패턴                          |
+| 파일                                           | 사용                                                                   |
+| ---------------------------------------------- | ---------------------------------------------------------------------- |
+| [shadcn-tabs.json][tabs-146]                   | reusable origin/ref/descendants/slot + instance children override 패턴 |
+| [shadcn-cards.json][cards-146]                 | slot frame origin과 descendants replacement 패턴                       |
+| [shadcn-design-system.json][design-system-146] | Table Row/Table/Dropdown slot allow-list 패턴                          |
 
 ## 4. 데이터 모델
 
@@ -377,3 +377,7 @@ Page A
 
 1. `ListBoxItem/Selected`를 별도 origin variant로 seed할지, state style만 origin token으로 둘지는 Phase 2에서 current theme/state model과 맞춰 결정한다.
 2. row projection의 Inspector write surface는 first slice에서 read-only로 닫고, data mutation route는 후속 slice로 둘 수 있다.
+
+[tabs-146]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-tabs.json
+[cards-146]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-cards.json
+[design-system-146]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json

@@ -1,7 +1,7 @@
 # ADR-140 구현 상세 — press-scale micro-interaction 도입
 
 > 본 문서는 [ADR-140](../completed/140-press-scale-micro-interaction.md)의 구현 상세 (Phase / 파일 변경표 / 체크리스트).
-> 선행 분석: [docs/reference/audits/2026-05-17-rac-starter-style-update-check.md](../../reference/audits/2026-05-17-rac-starter-style-update-check.md) + [-design.md](../../reference/audits/2026-05-17-rac-starter-style-update-design.md)
+> 선행 분석: [당시 점검표](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-17-rac-starter-style-update-check.md) + [초기 설계안](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-17-rac-starter-style-update-design.md)
 
 ## §1. 범위 + 설계 결정
 

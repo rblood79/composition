@@ -15,7 +15,7 @@ composition 은 노코드 웹 빌더다. 빌더 화면은 Skia 로 그려지는 
 본 ADR 은 그 컴포넌트 시스템을 두 검증된 외부 원리로부터 유도한다.
 
 - **Adobe React Aria Components(RAC) core 방법론** — data/render 분리(`<Collection items>` + 렌더 함수 → 내부 Node tree), 접근성 hooks, render-prop state(`composeRenderProps`), slot 합성. 시각은 100% CSS 토큰(`var(--radius)`, `data-variant`). 입력 reference: `packages/react-aria-starter/src` 55 컴포넌트 + 그 CSS token/패턴을 정규화한 `packages/design.md`(reference baseline — runtime 계약 아님, theme/tokens 저작의 선행 입력).
-- **Pencil app/format 방법론** — canonical document 가 노드 type + 모든 노드가 공유하는 보편 속성 집합(CSS 처럼, 값만 다름)으로 컴포넌트를 코드 0줄로 표현. 컴포넌트화는 데이터에 직접 존재: `reusable:true`(origin) / `{type:"ref"}`(instance) / `descendants`(override) / `slot`(fill). 입력 reference: `docs/migrations/shadcn-design-system.json`.
+- **Pencil app/format 방법론** — canonical document 가 노드 type + 모든 노드가 공유하는 보편 속성 집합(CSS 처럼, 값만 다름)으로 컴포넌트를 코드 0줄로 표현. 컴포넌트화는 데이터에 직접 존재: `reusable:true`(origin) / `{type:"ref"}`(instance) / `descendants`(override) / `slot`(fill). 입력 reference: [shadcn-design-system.json](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json).
 
 두 원리는 같은 결론으로 합류한다 — **컴포넌트는 코드 정의 파일이 아니다.** RAC 는 "시각·조합 = 데이터", Pencil 은 "컴포넌트 = 데이터". 본 ADR 은 이 합류점이 정적으로 어떤 구조인지를 규정한다.
 

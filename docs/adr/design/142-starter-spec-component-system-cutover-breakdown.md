@@ -31,7 +31,7 @@ cutover 는 공통 기반을 1회 고정한 뒤 family(컴포넌트군) 단위�
 
 | 파일                                                                  | 책임                                                                                                         |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `docs/reference/audits/2026-05-19-canonical-component-inventory.md`   | starter 컴포넌트 primitive/composed 분류 + shared/Panel/Factory/rendererMap/124 ComponentSpec diff           |
+| [컴포넌트 인벤토리][inventory-142]                                    | starter 컴포넌트 primitive/composed 분류 + shared/Panel/Factory/rendererMap/124 ComponentSpec diff           |
 | `packages/shared/src/catalog/types.ts`                                | `PrimitiveBinding` + `ComponentCatalogEntry` + sub-type(`PropContract`/`PanelMeta` 등)                       |
 | `packages/shared/src/catalog/bindings/{Primitive}.binding.ts`         | leaf RAC primitive 약 35개의 `PrimitiveBinding` — `react-aria-components` 기준 작성 (D3 시각은 starter 참조) |
 | `packages/shared/src/catalog/outputs/toRacProps.ts`                   | canonical props → RAC component props 투영 (유일한 binding 변환기)                                           |
@@ -230,7 +230,7 @@ Phase 0~5 는 family cutover 착수 전 1회 수행하는 **공통 기반** 단�
 3. 기존 124 `ComponentSpec` 처분 명시 — 전수 legacy.
 4. 6개 registry(Panel/Factory/rendererMap/getDefaultProps/BASE_TAG_SPEC_MAP/builder TAG_SPEC_MAP) diff 수집.
 5. 비-DOM-trivial primitive(arc/track/indicator 등) 목록 식별 — `skiaPrimitive` 후보.
-6. `docs/reference/audits/2026-05-19-canonical-component-inventory.md` 작성.
+6. [컴포넌트 인벤토리][inventory-142] 작성.
 
 검증: `pnpm run codex:guard` / `pnpm run codex:format`
 Gate: G0, G1
@@ -254,7 +254,7 @@ Gate: G0, G1
 검증: `pnpm -F @composition/builder test canonicalPreviewRefSlot` / `pnpm -F @composition/builder test resolver` / `pnpm -F @composition/shared test inspectorFields` / `pnpm run codex:typecheck`
 Gate: **G2 (공통 기반 gate — R1 1:1)**
 
-> **2026-05-30 Phase 0 inventory recalibration** ([audit](../../reference/audits/2026-05-30-canonical-component-inventory.md)): 작업 #5(Skia backend 재작성)의 실측 scope 가 추정보다 큼 — text 측정 64 spec + 특수 shape 38 + ADR-907 spacing 4 + ADR-908 fill 30 resolver 를 generic Skia backend 가 재현해야 함(ADR R4 → **HIGH**). **G2 를 2 단계로 분해 권장**: (a) **DOM-first** — 작업 #1·#3·#4·#7·#9(F1~F4 + Inspector), `resolveCanonicalDocument`/`CanonicalNodeRenderer` 기존 자산 활용 (저위험) / (b) **Skia-rewrite** — 작업 #5(buildSpecNodeData 재작성 + ADR-907/908 resolver re-home + skiaPrimitive), G2 최대 무게. (b) 통과 전까지 Preview `?canonical` opt-in + Skia legacy fallback 유지하여 primary 렌더 경로 회귀를 막는다.
+> **2026-05-30 Phase 0 inventory recalibration** ([2026-05-30 컴포넌트 인벤토리][inventory-142]): 작업 #5(Skia backend 재작성)의 실측 scope 가 추정보다 큼 — text 측정 64 spec + 특수 shape 38 + ADR-907 spacing 4 + ADR-908 fill 30 resolver 를 generic Skia backend 가 재현해야 함(ADR R4 → **HIGH**). **G2 를 2 단계로 분해 권장**: (a) **DOM-first** — 작업 #1·#3·#4·#7·#9(F1~F4 + Inspector), `resolveCanonicalDocument`/`CanonicalNodeRenderer` 기존 자산 활용 (저위험) / (b) **Skia-rewrite** — 작업 #5(buildSpecNodeData 재작성 + ADR-907/908 resolver re-home + skiaPrimitive), G2 최대 무게. (b) 통과 전까지 Preview `?canonical` opt-in + Skia legacy fallback 유지하여 primary 렌더 경로 회귀를 막는다.
 
 > **2026-05-30 실측 recalibration #2 — #3/#4 의 진입점 부분은 ADR-116 으로 이미 충족 (fork 없음, M3 흡수)**: 본 breakdown #3/#4 는 "Preview canonical = `?canonical` opt-in, 기본 legacy" 전제로 작성됐으나, **실측상 ADR-116 이 canonical 을 기본 ON 으로 이미 전환**했다 (`apps/builder/src/preview/App.tsx:58-60` `?canonical !== "0"` → opt-out, `:850` canonical 우선 resolve → `CanonicalNodeRenderer`, `:873+`/`:901+` legacy 는 fallback 안전망). 즉 **canonical 데이터 파이프라인(document→resolve→ResolvedNode 트리→단일 렌더 진입점)은 ADR-116 이 이미 제공** — #3 의 "단일 진입점" / #4 의 "resolved-tree 소비" 는 충족됨. **그러나** `CanonicalNodeRenderer` 는 아직 legacy per-component `rendererMap` 으로 위임한다 (`CanonicalNodeRenderer.tsx:~106`). ADR-142 의 근본 목적은 "canonical 을 진입점으로" 가 아니라 **per-component 렌더링 코드(DOM `rendererMap` / Skia `render.shapes`)를 binding+theme generic 경로로 교체**하는 것이므로, #3 의 ADR-142 고유 잔여분 = **`CanonicalNodeRenderer` 가 catalog primitive 를 `toRacProps`→RAC 로 렌더** (= #5 Skia 의 거울, 같은 generic-renderer 핵심의 양면). gap 원인은 ADR-903/116-era framing 자동 승계(ADR-111/112 패턴) — 새 ADR fork 사유 아님, 본 노트로 흡수. **파일럿 land**: `packages/shared/src/catalog/bindings`(getPrimitiveBinding) + `CanonicalNodeRenderer` 의 `cutoverPrimitives`-게이트 generic Button 렌더 (기본 미지정 → live 회귀 0). family cutover(Phase 6) 가 type 을 catalog 로 옮길 때 caller 가 `cutoverPrimitives` 에 추가한다.
 
@@ -428,3 +428,5 @@ cutover 후 허용되는 legacy usage:
 8. legacy import allowlist 외 active usage 0건, active 경로의 `ComponentSpec`/`ReactRenderer`/`render.shapes` 참조 0건.
 9. `pnpm run codex:preflight` 통과.
 10. ADR 본문·README status 가 Implemented 로 동기화되고, ADR-036/907/908 status 가 재평가된다.
+
+[inventory-142]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-30-canonical-component-inventory.md

@@ -4,10 +4,6 @@
  * 색상 형식 변환 유틸리티
  * - normalizeToHex8: 다양한 CSS 색상 입력 → "#RRGGBBAA" 정규화
  * - hex8 ↔ RGBA/HSL/HSB 상호 변환
- *
- * 의존성: colord (프로젝트에 이미 설치됨, styleConverter.ts에서 사용 중)
- *
- * @see docs/COLOR_PICKER.md Section 3.4
  */
 
 import { colord, extend } from "colord";

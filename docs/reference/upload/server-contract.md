@@ -1,30 +1,28 @@
 # 대용량 업로드 서버 계약 (TUS 1.0) — v1.0.0
 
-> 정본. ADR-201 Hard Constraint 5·7 의 서버 측 계약이며 `@composition/upload` package 버전과 같이 움직인다 (**계약 변경 = package major**). 클라이언트 적합성 스위트 (`packages/upload-engine`) 와 참조 서버 (`examples/upload-server-spring/`) 는 이 문서를 oracle 로 둔다. 설계 배경: [ADR-201](../../adr/completed/201-large-file-upload-engine-component-server-contract.md) · [breakdown §3-3 · §3-6](../../adr/design/201-large-file-upload-engine-component-server-contract-breakdown.md).
+[ADR-201](../../adr/completed/201-large-file-upload-engine-component-server-contract.md)과 [설계 상세 §3-3·§3-6](../../adr/design/201-large-file-upload-engine-component-server-contract-breakdown.md)의 서버 계약이다. [Spring 참조 서버](../../../examples/upload-server-spring/README.md)의 기본 컨트롤러와 [전송 엔진](../../../packages/upload-engine/README.md)의 TUS 어댑터를 기준으로 한다. 파일 한 개마다 업로드 URL 하나를 만들고 청크를 순서대로 보낸다.
 
-| 항목           | 값                                                                                                                                                                                           |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 계약 버전      | **1.0.0** (= `@composition/upload` package 버전. 헤더·응답 코드·필수 확장이 바뀌면 major)                                                                                                    |
-| 기반 프로토콜  | [TUS 1.0.0](https://tus.io/protocols/resumable-upload) core                                                                                                                                  |
-| 필수 확장      | `creation` · `expiration`                                                                                                                                                                    |
-| 선택 확장      | `checksum` (sha1 · sha256) · `termination` · `concatenation` — 클라이언트가 `OPTIONS` 의 `Tus-Extension` 으로 감지한 뒤에만 사용                                                             |
-| 참조 서버      | `examples/upload-server-spring/` — Java 8 · Spring MVC 5.3 · servlet 3.1 · Tomcat 9 (Boot 비의존)                                                                                            |
-| 호환 대조군    | [tusd](https://github.com/tus/tusd) (Go 레퍼런스) — 같은 클라이언트 스위트가 tusd 에서도 PASS 해야 한다. 참조 서버에서만 통과하는 항목은 계약이 아니라 방언이다                              |
-| 다른 호환 서버 | [tus-node-server](https://github.com/tus/tus-node-server) · [tusdotnet](https://github.com/tusdotnet/tusdotnet) · [tus-java-server](https://github.com/tomdesair/tus-java-server) — §10 참조 |
+| 항목      | 적용 범위                                                                                                                                                                                                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 버전      | 서버 계약 **1.0.0** · [TUS 1.0.0](https://tus.io/protocols/resumable-upload) · [전송 패키지](../../../packages/upload-engine/package.json) **0.1.0** (§11)                                                                                                                               |
+| 필수 확장 | `creation` · `expiration`                                                                                                                                                                                                                                                                |
+| 선택 확장 | `checksum` · `termination`. `concatenation`은 현재 엔진과 기본 참조 서버에서 사용하지 않는다.                                                                                                                                                                                            |
+| 참조 서버 | Java 8 · Spring MVC 5.3 · Servlet 3.1 · Tomcat 9 · Oracle 또는 H2                                                                                                                                                                                                                        |
+| 검증      | [엔진 적합성 검사](../../../packages/upload-engine/src/conformance.test.ts) · [Spring 요청 흐름 검사](../../../examples/upload-server-spring/src/test/java/com/composition/upload/web/TusFlowTest.java) · [tusd 대조 검사](../../../packages/upload-engine/src/tusd.conformance.test.ts) |
 
 ## 1. 기능 감지 — `OPTIONS`
 
-클라이언트는 첫 업로드 전에 `OPTIONS {endpoint}` 를 1회 보내고 아래 헤더로 서버 능력을 읽는다. 감지 결과가 없으면 core + `creation` + `expiration` 만 가정한다.
+[업로드 큐](../../../packages/upload-engine/src/core/queue.ts)는 첫 전송에 앞서 `OPTIONS {endpoint}` 결과를 큐 단위로 공유한다. [TUS 어댑터](../../../packages/upload-engine/src/adapters/tus.ts)는 이 요청을 보낼 수 없거나 응답이 2xx가 아니면 기본 `creation`만 가정한다. 이 경우 서버의 최대 크기를 미리 확인할 수 없고 체크섬과 취소 시 삭제도 비활성화된다. 브라우저가 보내는 CORS 사전 요청은 별도다.
 
-| 응답 헤더                | 필수 | 값 (참조 서버)                             | 의미                                                                                |
-| ------------------------ | :--: | ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `Tus-Resumable`          |  ✓   | `1.0.0`                                    | 프로토콜 버전. 모든 응답 (OPTIONS 제외 가능) 에 실린다                              |
-| `Tus-Version`            |  ✓   | `1.0.0`                                    | 서버가 지원하는 버전 목록 (쉼표 구분)                                               |
-| `Tus-Extension`          |  ✓   | `creation,expiration,termination,checksum` | 활성 확장. `concatenation` 은 참조 서버가 구현하지 않는다 (선택)                    |
-| `Tus-Max-Size`           |  ✓   | `10737418240` (10 GiB, 설정값)             | 파일 1개 상한 (바이트). 클라이언트는 이 값을 넘는 파일을 `E_TOO_LARGE` 로 즉시 거부 |
-| `Tus-Checksum-Algorithm` |  △   | `sha1,sha256`                              | `checksum` 확장이 있을 때만. 클라이언트는 목록의 첫 항목을 우선 사용                |
+| 응답 헤더                | 참조 서버 값                               | 클라이언트 동작                                               |
+| ------------------------ | ------------------------------------------ | ------------------------------------------------------------- |
+| `Tus-Resumable`          | `1.0.0`                                    | TUS 요청에 이 버전을 보낸다.                                  |
+| `Tus-Version`            | `1.0.0`                                    | 서버가 지원하는 버전 목록이다.                                |
+| `Tus-Extension`          | `creation,expiration,termination,checksum` | 광고된 선택 확장만 쓴다.                                      |
+| `Tus-Max-Size`           | `10737418240` (10 GiB)                     | 파일이 상한을 넘으면 생성 요청 전에 `E_TOO_LARGE`로 거부한다. |
+| `Tus-Checksum-Algorithm` | `sha1,sha256`                              | `sha256`을 우선하며 없으면 `sha1`을 사용한다.                 |
 
-응답 상태는 `204 No Content` (본문 없음). `OPTIONS` 는 인증 없이 응답해도 된다 (CORS pre-flight 와 겸용).
+`checksum` 확장이 있고 옵션이 켜져 있으면, `crypto.subtle`을 사용할 수 있고 청크가 64 MiB 이하일 때만 `Upload-Checksum`을 보낸다. 서버는 인증 없이 `OPTIONS`에 `204 No Content`로 응답한다.
 
 ```http
 OPTIONS /upload HTTP/1.1
@@ -50,19 +48,23 @@ Tus-Checksum-Algorithm: sha1,sha256
    │  (단절 / 새로고침 / 탭 종료)               │
    │  HEAD {url}                               │  200 Upload-Offset/Upload-Length/Upload-Expires
    │  PATCH {url} Upload-Offset: {서버 offset} │  204 … (offset == Upload-Length 이면 완료 → SCANNING)
-   │  DELETE {url} (선택, termination)         │  204
+   │  DELETE {url} (진행 중 취소할 때)         │  204
 ```
 
 ### 2-1. 메서드별 계약
 
-| 단계 | 요청                                                                                                                                                                                                 | 성공 응답                                                                                                                    | 오류 응답                                                                                                                                                                                                                         |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 생성 | `POST {endpoint}` · `Tus-Resumable: 1.0.0` · `Upload-Length: {bytes}` · `Upload-Metadata: {§3}` · `Content-Length: 0`                                                                                | `201 Created` · `Location: {url}` (절대 또는 endpoint 기준 상대) · `Upload-Expires` · `Tus-Resumable`                        | `400` Upload-Length 없음·음수·`Upload-Defer-Length` 사용·metadata 규칙 위반 (§3) · `401/403` 인증·CSRF 없음 · `412` Tus-Resumable 불일치 · `413` Upload-Length > Tus-Max-Size · `429` 소유자 동시 업로드 수 초과                  |
-| 조회 | `HEAD {url}` · `Tus-Resumable`                                                                                                                                                                       | `200 OK` · `Upload-Offset` · `Upload-Length` · `Upload-Expires` · `Upload-Metadata` (echo) · `Cache-Control: no-store`       | `403` 타인 소유 · `404` 없는 id · `410` 만료 (TTL 경과, GC 전) · `412`                                                                                                                                                            |
-| 전송 | `PATCH {url}` · `Tus-Resumable` · `Content-Type: application/offset+octet-stream` · `Upload-Offset: {offset}` · `Content-Length: {n}` · body = 청크 바이트 · (`Upload-Checksum: sha1 {base64}` 선택) | `204 No Content` · `Upload-Offset: {offset + n}` · `Upload-Expires` (완료 시에도 204 — 완료 여부는 offset == length 로 판단) | `403` 타인 소유·CSRF 없음 · `404`/`410` · `409` Upload-Offset ≠ 서버 offset · `411` Content-Length 없음 · `412` · `413` offset + n > Upload-Length 또는 청크 > 서버 청크 상한 · `415` Content-Type 불일치 · `460` checksum 불일치 |
-| 삭제 | `DELETE {url}` (`termination`)                                                                                                                                                                       | `204 No Content`                                                                                                             | `403` · `404`/`410` · `412`                                                                                                                                                                                                       |
+[기본 컨트롤러](../../../examples/upload-server-spring/src/main/java/com/composition/upload/web/TusController.java)는 `OPTIONS` 외의 TUS 요청에 `Tus-Resumable: 1.0.0`을 요구한다. 누락하거나 다른 버전을 보내면 `412 Precondition Failed`와 `Tus-Version`을 돌려준다. 인증과 소유자, CSRF 오류는 §5를 따른다.
 
-`Tus-Resumable` 은 OPTIONS 를 제외한 모든 요청에 필수이며, 없거나 `1.0.0` 이 아니면 `412 Precondition Failed` + `Tus-Version`.
+| 단계 | 요청                                                                                                                                               | 성공 응답                                                                                                    | 주요 오류                                                                                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 생성 | `POST {endpoint}` · `Upload-Length` · `Upload-Metadata` (§3) · 빈 본문                                                                             | `201` · `Location` · `Upload-Expires`                                                                        | `400` 길이 누락·음수·`Upload-Defer-Length`·메타데이터 오류 · `413` 파일 크기 초과 · `429` 소유자별 동시 업로드 제한                                                                          |
+| 조회 | `HEAD {url}`                                                                                                                                       | `200` · `Upload-Offset` · `Upload-Length` · `Upload-Expires` · `Upload-Metadata` · `Cache-Control: no-store` | `404` 없는 ID · `410` 활성 세션 만료                                                                                                                                                         |
+| 전송 | `PATCH {url}` · `Content-Type: application/offset+octet-stream` · `Upload-Offset` · `Content-Length` · 청크 바이트 · 선택 사항인 `Upload-Checksum` | `204` · `Upload-Offset` · `Upload-Expires`                                                                   | `400` 잘못된 offset·체크섬 형식·짧은 본문 · `404`/`410` · `409` offset 불일치 또는 이미 완료 · `411` 길이 누락 · `413` 청크 상한 또는 파일 길이 초과 · `415` 형식 오류 · `460` 체크섬 불일치 |
+| 삭제 | `DELETE {url}` (`termination`)                                                                                                                     | `204`                                                                                                        | `404`/`410`                                                                                                                                                                                  |
+
+`Location`은 절대 URL 또는 생성 요청 URL을 기준으로 해석 가능한 상대 경로다. 재개 시 서버가 알려 준 `Upload-Offset`부터 전송한다. 0바이트 파일은 생성 시점에 전송을 마친다.
+
+**전송 완료와 다운로드 승인은 별개다.** [UploadSessionService](../../../examples/upload-server-spring/src/main/java/com/composition/upload/service/UploadSessionService.java)는 마지막 청크를 받은 뒤 `SCANNING`을 거쳐 승인 또는 거부를 기록한다. 엔진의 `done`은 바이트 전송이 완료됐다는 뜻이다. 검사에서 거부된 파일도 전송 응답이 `204`일 수 있으며, 다운로드는 `APPROVED` 상태에서만 가능하다 (§8).
 
 ### 2-2. 예시 raw HTTP
 
@@ -73,7 +75,7 @@ POST /upload HTTP/1.1
 Host: app.example.test
 Tus-Resumable: 1.0.0
 Upload-Length: 1073741824
-Upload-Metadata: filename cmVwb3J0LTIwMjYucGRm,filetype YXBwbGljYXRpb24vcGRm,relativePath
+Upload-Metadata: filename cmVwb3J0LTIwMjYucGRm,filetype YXBwbGljYXRpb24vcGRm
 Content-Length: 0
 Cookie: JSESSIONID=…
 X-CSRF-TOKEN: …
@@ -81,7 +83,7 @@ X-CSRF-TOKEN: …
 HTTP/1.1 201 Created
 Tus-Resumable: 1.0.0
 Location: /upload/3f2c9a1e-5b7d-4c1a-9e0f-2a6b8d4c7e10
-Upload-Expires: Thu, 18 Sep 2026 09:00:00 GMT
+Upload-Expires: Fri, 18 Sep 2026 09:00:00 GMT
 ```
 
 **전송 (청크 1개 8 MiB)**
@@ -101,7 +103,7 @@ X-CSRF-TOKEN: …
 HTTP/1.1 204 No Content
 Tus-Resumable: 1.0.0
 Upload-Offset: 8388608
-Upload-Expires: Thu, 18 Sep 2026 09:00:00 GMT
+Upload-Expires: Fri, 18 Sep 2026 09:00:00 GMT
 ```
 
 **재개 (HEAD)**
@@ -116,7 +118,8 @@ HTTP/1.1 200 OK
 Tus-Resumable: 1.0.0
 Upload-Offset: 8388608
 Upload-Length: 1073741824
-Upload-Expires: Thu, 18 Sep 2026 09:00:00 GMT
+Upload-Metadata: filename cmVwb3J0LTIwMjYucGRm,filetype YXBwbGljYXRpb24vcGRm
+Upload-Expires: Fri, 18 Sep 2026 09:00:00 GMT
 Cache-Control: no-store
 ```
 
@@ -132,13 +135,13 @@ Tus-Resumable: 1.0.0
 Upload-Offset: 8388608
 ```
 
-`409` 응답에도 서버 offset 을 실어 준다 (권장, tusd 동형). 클라이언트는 이 값 또는 `HEAD` 로 재동기화한 뒤 그 offset 부터 다시 보낸다 — **서버 `Upload-Offset` 이 진실이고 클라이언트 카운터는 힌트다** (ADR-201 Hard Constraint 3).
+참조 서버는 `409` 응답에도 서버 offset을 보낸다. 클라이언트는 재시도 여유가 있으면 이 값으로 바로 재개한다. 응답에 유효한 offset이 없으면 `HEAD`로 다시 조회한다. **서버가 확인한 값이 재개 위치다** (ADR-201 Hard Constraint 3).
 
 **만료 / 초과 / 소유자 / content-type / checksum**
 
 | 상황                                               | 응답                                                                                |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `Upload-Expires` 경과 (GC 전)                      | `410 Gone` (GC 후에는 `404 Not Found`)                                              |
+| `Upload-Expires` 경과 (활성 세션, GC 전)           | `410 Gone` (GC 후에는 `404 Not Found`)                                              |
 | `Upload-Length` > `Tus-Max-Size` (POST)            | `413 Payload Too Large` + `Tus-Max-Size`                                            |
 | offset + Content-Length > Upload-Length (PATCH)    | `413 Payload Too Large` — 파일은 그 청크를 저장하지 않는다                          |
 | 다른 principal 의 upload URL                       | `403 Forbidden` (존재 여부 누설 방지를 위해 `404` 로 대체 가능 — 참조 서버는 `403`) |
@@ -147,17 +150,17 @@ Upload-Offset: 8388608
 
 ## 3. `Upload-Metadata`
 
-형식: `key base64(value)` 쌍을 쉼표로 이어 붙인다. 값이 빈 문자열이면 base64 부분을 생략할 수 있다 (`relativePath`). 키는 ASCII, 값은 **UTF-8 을 base64 (표준 알파벳, 패딩 포함)** 로 인코딩한다.
+`key base64(value)` 쌍을 쉼표로 이어 붙인다. 값은 UTF-8 바이트를 표준 Base64로 인코딩한다. 빈 값은 키만 보낼 수 있다. [참조 서버 파서](../../../examples/upload-server-spring/src/main/java/com/composition/upload/service/UploadMetadataParser.java)는 키를 영문자·숫자·밑줄·하이픈 1~64자로 제한하고 중복을 거부한다. 추가 키도 디코딩하지만 아래 세 필드만 저장한다. `HEAD` 응답에는 검증을 거쳐 저장된 값 중 비어 있지 않은 필드가 포함된다.
 
-| 키             | 필수 | 내용                                             | 서버 사용                                                                                                                                                  |
-| -------------- | :--: | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `filename`     |  ✓   | 사용자 파일명 (확장자 포함)                      | **메타 DB 에만** 저장 (`UPLOAD_SESSION.file_name`) · 다운로드 `Content-Disposition` · 확장자 화이트리스트 판정. 저장 파일명으로는 **절대 사용하지 않는다** |
-| `filetype`     |  △   | 브라우저가 보고한 MIME (`File.type`)             | 메타 DB 만. 신뢰하지 않으며 완료 후 매직바이트로 재판정                                                                                                    |
-| `relativePath` |  △   | 폴더 업로드 시 `webkitRelativePath` (구분자 `/`) | 메타 DB 만. 폴더 트리 복원은 애플리케이션 몫                                                                                                               |
+| 키             | 필수 여부 | 서버 처리                                                                                |
+| -------------- | --------- | ---------------------------------------------------------------------------------------- |
+| `filename`     | 필수      | 메타 DB의 `UPLOAD_SESSION.file_name`에 저장한다. 다운로드 파일명과 확장자 검사에만 쓴다. |
+| `filetype`     | 선택      | 비어 있지 않으면 MIME 형식을 검사한다. 다운로드용 형식은 §8에 따라 별도로 판정한다.      |
+| `relativePath` | 선택      | 폴더 업로드 시 `/`로 구분한 경로다. 메타 DB에만 보관한다.                                |
 
 ### 3-1. 서버 검증 규칙 (위반 시 `400`, 세션 생성 0)
 
-디코드한 `filename` 에 대해 순서대로 적용한다. `relativePath` 는 `/` 로 나눈 **각 세그먼트**에 같은 규칙을 적용하고 전체 길이 ≤ 1024.
+아래는 `filename`과 경로에 적용하는 검증 항목이다. `relativePath` 는 `/` 로 나눈 **각 세그먼트**에 같은 규칙을 적용하고 전체 길이 ≤ 1024.
 
 1. base64 디코드 실패 · UTF-8 디코드 실패 → 거부
 2. **널바이트** (`\u0000`) · **CR/LF** (`\r`, `\n`) · 그 밖의 제어 문자 (`< 0x20`, `0x7f`) 포함 → 거부
@@ -167,107 +170,114 @@ Upload-Offset: 8388608
 6. `..` 또는 `.` 인 세그먼트 → 거부 (`my..file.txt` 처럼 이름 안의 `..` 는 허용)
 7. **퍼센트 인코딩된 분리자·널** (`%2f`, `%5c`, `%00`, `%2e%2e` — 대소문자 무관) → 거부 (서버는 URL 디코드를 하지 않지만 하류 시스템의 이중 디코드를 막는다)
 8. **전각 분리자** `／` (U+FF0F) · `＼` (U+FF3C) → 거부
-9. **Windows 예약명** — `CON`, `PRN`, `AUX`, `NUL`, `COM1`~~`COM9`, `LPT1`~~`LPT9` (대소문자 무관, 확장자 유무 무관 — `nul.txt` 도 거부)
+9. **Windows 예약명** — `CON`, `PRN`, `AUX`, `NUL`, `COM1`부터 `COM9`까지, `LPT1`부터 `LPT9`까지 (대소문자 무관, 확장자 유무 무관 — `nul.txt` 도 거부)
 10. 선두·말미 공백 또는 말미 `.` → 거부 (Windows 가 조용히 잘라 다른 이름이 된다)
-11. **길이** — NFC 기준 255 문자 이하 **그리고** UTF-8 255 바이트 이하
+11. **길이** — NFC 기준 UTF-16 코드 단위 255개 이하이면서 UTF-8 255바이트 이하
 12. 빈 문자열 → 거부
 
 검증을 통과한 원본명은 DB 에만 들어가고, 디스크 파일명은 **서버가 생성한 UUIDv4** 다. 즉 원본명은 어떤 경로 문자열에도 이어 붙여지지 않는다 — 위 규칙은 방어 심층이지 저장 경로 안전성의 유일한 근거가 아니다.
 
 ## 4. PATCH 차단 환경 — `X-HTTP-Method-Override`
 
-일부 WAF · 사내 프록시 · 구형 게이트웨이가 `PATCH` 를 거른다 (`405` / `501` / 연결 리셋). 서버는 다음을 **반드시** 지원한다:
+`PATCH`를 차단하는 프록시를 거칠 때 아래와 같이 청크를 보낼 수 있다. 본문, 인증, 길이와 offset 검사는 일반 `PATCH`와 같다.
 
 ```http
 POST /upload/{id} HTTP/1.1
+Tus-Resumable: 1.0.0
 X-HTTP-Method-Override: PATCH
 Content-Type: application/offset+octet-stream
-Upload-Offset: …
+Upload-Offset: 0
+Content-Length: 8388608
+Cookie: JSESSIONID=…
+X-CSRF-TOKEN: …
 ```
 
-- 서버는 `POST` + `X-HTTP-Method-Override: PATCH` 를 `PATCH` 와 **완전히 동일**하게 처리한다 (같은 검증 · 같은 응답 코드). override 는 `PATCH`·`DELETE` 만 허용하고 다른 값은 `400`.
-- 클라이언트는 `PATCH` 가 `405`/`501` 로 실패하면 `E_PATCH_BLOCKED` 를 기록하고 `overridePatchMethod: true` 로 재시도한다. 성공하면 그 세션 동안 override 를 유지한다.
-- 참조 서버: `MethodOverrideFilter` (servlet `Filter`, `/upload/*` 매핑) 가 DispatcherServlet 앞에서 메서드를 바꾼다.
+- 참조 서버의 `MethodOverrideFilter`는 `POST`에 지정된 `PATCH`와 `DELETE`만 허용한다. 다른 override 값은 `400`으로 거부한다.
+- 엔진은 `overridePatchMethod: true`이면 처음부터 청크를 `POST`로 보낸다. 보통은 첫 `PATCH`가 `405` 또는 `501`로 실패했을 때 해당 큐의 어댑터가 한 번 전환한다. 재시도 여유가 있으면 `HEAD`로 위치를 확인한 뒤 전송한다. 다시 차단되면 자동 재시도를 끝낸다. 취소 요청에는 실제 `DELETE`를 사용한다.
 
 ## 5. 인증 · CORS
 
-| 축                  | 계약                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 기본                | **쿠키 세션** — 클라이언트 `withCredentials: true` (XHR). 서버는 세션 principal 을 업로드 소유자로 묶는다 (`UPLOAD_SESSION.owner_id`)                                                                                                                                                                                                                                                                                                                                                                                                   |
-| 정적 헤더           | `headers: { "X-App-Id": "…" }` 류 — 문서(`project.json`)에 실려 **공개**된다. **비밀 (API key · Bearer 토큰) 금지** (ADR-201 Hard Constraint 7 정적 게이트)                                                                                                                                                                                                                                                                                                                                                                             |
-| 런타임 헤더         | `getHeaders(): Record<string,string> \| Promise<…>` — 요청마다 호출. CSRF 토큰 (`X-CSRF-TOKEN`) · 짧은 수명 토큰은 여기로                                                                                                                                                                                                                                                                                                                                                                                                               |
-| CSRF                | 상태 변경 요청 (`POST` · `PATCH` · `DELETE`) 은 세션에 묶인 CSRF 토큰 헤더 필수 — 없거나 불일치 `403`. `HEAD`/`OPTIONS` 는 면제                                                                                                                                                                                                                                                                                                                                                                                                         |
-| 토큰 획득           | 서버는 `GET` 응답에서 세션 토큰을 만들고 (a) JSP 는 `<meta name="csrf-token">` 으로 (b) 같은 값을 **`XSRF-TOKEN` 쿠키 (HttpOnly 아님, Spring Security `CookieCsrfTokenRepository.withHttpOnlyFalse()` 관례)** 로 내보낸다. composition preview/publish 클라이언트는 쿠키를 읽어 `X-CSRF-TOKEN` 헤더로 되돌린다 (`getHeaders`). 검증은 헤더 ↔ 세션 토큰 대조 하나뿐 — 쿠키 위조로는 통과할 수 없다. 교차 출처 배포에서는 쿠키를 못 읽으므로 same-origin 배치 또는 앱이 토큰을 `getHeaders()` 로 직접 공급 (2026-09-17 G5 추가, additive) |
-| 미인증              | 세션 principal 없음 → `401 Unauthorized` (POST/HEAD/PATCH/DELETE 전부). 클라이언트 `E_UNAUTHORIZED`                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| CORS (교차 출처 시) | `Access-Control-Allow-Origin` 은 **명시 origin 목록** — `*` 와 `Access-Control-Allow-Credentials: true` 조합은 브라우저가 거부하므로 금지 · `Access-Control-Allow-Methods: POST, HEAD, PATCH, DELETE, OPTIONS` · `Access-Control-Allow-Headers: Tus-Resumable, Upload-Length, Upload-Offset, Upload-Metadata, Upload-Checksum, Content-Type, X-HTTP-Method-Override, X-CSRF-TOKEN` · `Access-Control-Max-Age` 권장                                                                                                                      |
-| **Expose-Headers**  | `Access-Control-Expose-Headers: Upload-Offset, Location, Upload-Length, Upload-Expires, Tus-Resumable, Tus-Extension, Tus-Max-Size, Tus-Checksum-Algorithm` — **`Upload-Offset` · `Location` 이 빠지면 클라이언트가 XHR 에서 값을 읽지 못해 생성 직후 URL 을 잃고 재개도 불가능하다.** 교차 출처 배포에서 가장 흔한 무음 실패                                                                                                                                                                                                           |
+[참조 서버](../../../examples/upload-server-spring/README.md)의 `SessionOwnerResolver`는 요청 principal의 이름을 먼저 쓰고, 없으면 세션의 `UPLOAD_OWNER_ID`를 사용한다. 소유자를 확인할 수 없으면 `401`, 다른 소유자의 URL을 사용하면 `403`이다. `POST`·`PATCH`·`DELETE`는 컨트롤러 진입 전에 `CsrfHeaderFilter`가 세션 토큰과 `X-CSRF-TOKEN`을 대조하므로 토큰이 없거나 다르면 먼저 `403`을 받는다.
 
-same-origin 배포 (publish 정적 앱을 Tomcat webapp 에 동봉) 에서는 CORS 헤더가 필요 없고 쿠키가 자동으로 실린다 — 권장 배치.
+### 토큰 획득
 
-## 6. 인프라 knob (ADR-201 R1)
+- 서버는 `GET`에서 세션 토큰을 준비하고 `XSRF-TOKEN` 쿠키에 넣는다. [JSP 예제](../../../examples/upload-server-spring/src/main/webapp/upload.jsp)는 `<meta name="_csrf">` 또는 `GET /session` 응답의 `csrfToken`을 사용한다.
+- [FileUpload](../../../packages/shared/src/components/FileUploadActive.runtime.ts)는 현재 페이지에서 읽을 수 있는 `XSRF-TOKEN`을 요청마다 `X-CSRF-TOKEN` 헤더에 넣는다. 직접 엔진을 연동하는 앱은 `getHeaders()`에서 동적 헤더를 제공한다. 서버의 쿠키가 현재 페이지에 노출되지 않는 배포에서는 별도 토큰 공급 경로가 필요하다.
+- Builder의 컴포넌트는 엔드포인트 ID를 참조한다. [엔드포인트 해석기](../../../packages/shared/src/upload/resolveUploadEndpoint.ts)는 미해결 비밀값이 있으면 전송을 막는다. 문서에 평문 인증값을 넣지 않는다. Preview와 Publish는 기본적으로 엔드포인트의 `uploadDryRun` 설정을 따른다. 기본값은 `true`이므로 실제 전송을 확인할 때는 해당 설정을 끈다.
 
-TUS 는 raw body `PATCH` 라 **multipart 파서 한도는 무관**하다. 아래 표의 항목만 본다.
+### 교차 출처 요청
 
-| 층               | 설정                                               | 기본값                  | 권고                                                                                                                                                                                  |
-| ---------------- | -------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Apache httpd     | `Timeout`                                          | 60s                     | 청크 1개 전송 시간 > Timeout 이면 `408`/리셋. chunkSize 를 회선에 맞춰 계산 (§7) 하거나 `Timeout 300`                                                                                 |
-| Apache httpd     | `LimitRequestBody`                                 | 0 (무제한) / 배포판 1GB | ≥ chunkSize. `Upload-Length` 가 아니라 **청크** 크기만 걸린다                                                                                                                         |
-| Apache httpd     | `ProxyTimeout` (mod_proxy → Tomcat)                | = Timeout               | 백엔드가 청크를 디스크에 쓰는 시간 포함. `ProxyTimeout 300`                                                                                                                           |
-| Apache httpd     | `RequestReadTimeout body=…`                        | 20,MinRate=500          | 느린 회선에서 body 읽기 중단 — `body=60,MinRate=500` 이상                                                                                                                             |
-| Tomcat 9         | `maxSwallowSize` (Connector)                       | 2 MiB                   | 서버가 `4xx` 로 조기 거부할 때 남은 body 를 삼키는 상한. chunkSize 보다 작으면 거부 응답 뒤 **연결이 끊겨 클라이언트가 응답 코드를 못 본다** → `maxSwallowSize="-1"` 또는 ≥ chunkSize |
-| Tomcat 9         | `maxPostSize`                                      | 2 MiB                   | `application/x-www-form-urlencoded` 파싱 한정 — TUS 무관. 그대로 둬도 된다                                                                                                            |
-| Tomcat 9         | `connectionTimeout`                                | 60000ms                 | 요청 라인·헤더 대기. body 전송 중에는 `disableUploadTimeout="false"` + `connectionUploadTimeout` 이 적용 — 청크 전송 시간보다 크게                                                    |
-| Tomcat 9         | `maxHttpHeaderSize`                                | 8 KiB                   | `Upload-Metadata` 가 길면 (relativePath 1024 + filename 255 → base64 ×1.34) 넉넉함. 기본값 유지                                                                                       |
-| Spring           | `spring.servlet.multipart.*` · `MultipartResolver` | —                       | **무관**. TUS 컨트롤러는 `request.getInputStream()` 을 직접 읽으며 multipart 파서를 거치지 않는다. Boot 의 `max-file-size 1MB` 기본값도 영향 없음                                     |
-| WAF / 게이트웨이 | `PATCH` 차단                                       | 제품별                  | §4 override 모드. 허용 목록 편집이 가능하면 `PATCH` 허용이 우선                                                                                                                       |
-| nginx            | `client_max_body_size`                             | 1 MiB                   | ≥ chunkSize (예 `64m`). 초과 시 `413` 이 nginx 에서 나가며 서버 로그에 남지 않는다                                                                                                    |
-| nginx            | `proxy_request_buffering off`                      | on                      | on 이면 청크 전체를 디스크에 버퍼링한 뒤 백엔드로 보낸다 — 진행률 지연 + 디스크 이중 쓰기. off 권장                                                                                   |
-| nginx            | `proxy_read_timeout` / `proxy_send_timeout`        | 60s                     | Apache 와 같은 논리                                                                                                                                                                   |
-| 참조 서버        | `upload.chunk.maxBytes`                            | 64 MiB                  | PATCH 1회 상한 — 클라이언트 chunkSize 상한과 맞춘다. 초과 `413`                                                                                                                       |
-| 참조 서버        | `upload.maxSize`                                   | 10 GiB                  | `Tus-Max-Size`                                                                                                                                                                        |
-| 참조 서버        | `upload.ttlHours`                                  | 24                      | `Upload-Expires` = 마지막 PATCH + TTL. GC 주기 `upload.gcIntervalMinutes`                                                                                                             |
+엔진의 `withCredentials` 기본값은 `true`다. 참조 서버의 [CORS 설정](../../../examples/upload-server-spring/src/main/java/com/composition/upload/config/UploadCoreConfig.java)은 `upload.cors.allowedOrigins`가 비어 있으면 활성화되지 않는다. 교차 출처를 허용할 때는 명시한 출처에만 자격 증명 사용을 허용한다.
+
+| 응답 헤더                       | 참조 서버의 업로드 경로                                                                                                             |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `Access-Control-Allow-Methods`  | `POST, HEAD, PATCH, DELETE, OPTIONS`                                                                                                |
+| `Access-Control-Allow-Headers`  | `Tus-Resumable, Upload-Length, Upload-Offset, Upload-Metadata, Upload-Checksum, Content-Type, X-HTTP-Method-Override, X-CSRF-TOKEN` |
+| `Access-Control-Expose-Headers` | `Upload-Offset, Location, Upload-Length, Upload-Expires, Tus-Resumable, Tus-Extension, Tus-Max-Size, Tus-Checksum-Algorithm`        |
+| `Access-Control-Max-Age`        | `3600`초                                                                                                                            |
+
+`Location`을 읽지 못하면 생성 직후 URL을 얻을 수 없고, `Upload-Offset`을 읽지 못하면 다음 청크의 시작 위치를 정할 수 없다. 엔진은 필요한 헤더가 없는 성공 응답을 `E_REJECTED`로 처리한다.
+
+## 6. 전송 경로와 서버 설정 (ADR-201 R1)
+
+참조 서버의 기본값은 [upload.properties](../../../examples/upload-server-spring/src/main/resources/upload.properties)에서 확인한다.
+
+| 설정                             | 기본값 | 적용 범위                                                            |
+| -------------------------------- | ------ | -------------------------------------------------------------------- |
+| `upload.maxSize`                 | 10 GiB | 파일 한 개의 상한. `Tus-Max-Size`로 알린다.                          |
+| `upload.chunk.maxBytes`          | 64 MiB | `PATCH` 한 번의 상한. 초과하면 `413`이다.                            |
+| `upload.quota.maxActivePerOwner` | 10     | 소유자별 활성 세션 수. 상한에 도달하면 생성 요청에 `429`를 반환한다. |
+| `upload.ttlHours`                | 24     | 생성 또는 마지막 청크 수신 시점을 기준으로 만료 시각을 갱신한다.     |
+| `upload.gcIntervalMillis`        | 600000 | 만료된 `CREATED`·`UPLOADING` 세션을 10분 간격으로 정리한다.          |
+
+`PATCH`는 `request.getInputStream()`에서 본문을 직접 읽는다. Spring의 multipart 설정만 높여도 프록시나 서버가 거부하는 청크의 상한은 바뀌지 않는다.
+
+| 경로           | 확인할 설정                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Apache httpd   | `LimitRequestBody`와 청크 크기를 비교한다. `Timeout`·`ProxyTimeout`·`RequestReadTimeout`은 실제 전송 속도와 서버 응답 시간에 맞춘다. |
+| Tomcat         | `maxSwallowSize`는 조기 거절 후 남은 본문 처리에 영향을 준다. `connectionUploadTimeout` 적용 여부와 `maxHttpHeaderSize`를 확인한다.  |
+| nginx          | `client_max_body_size`, `proxy_request_buffering`, `proxy_read_timeout`, `proxy_send_timeout`을 확인한다.                            |
+| WAF·게이트웨이 | `PATCH` 허용 여부와 §4의 override 헤더 전달을 확인한다.                                                                              |
 
 ## 7. 청크 크기 권고
 
-- 기본 **8 MiB**. `chunkSize` 는 서버 `upload.chunk.maxBytes` 이하, 프록시 body 한도 이하.
-- 회선 계산: 청크 1개 전송 시간 = chunkSize ÷ 업로드 대역폭. Apache `Timeout 60s` · 여유 50% 기준 **chunkSize ≤ 대역폭 × 30s**.
-  - 10 Mbps (1.25 MB/s) → ≤ 37 MB → 8 MiB 안전
-  - 2 Mbps (0.25 MB/s) → ≤ 7.5 MB → **4 MiB** 로 낮춘다
-  - 100 Mbps 사내망 → 32~64 MiB 로 올려 요청 수를 줄인다 (PATCH 당 DB `FOR UPDATE` 1회)
-- `chunkSize: Infinity` (단일 PATCH 스트리밍) 는 프록시 timeout 이 없는 same-origin 환경에서만. 실패 시 `HEAD` offset 재개로 손실은 프록시가 백엔드에 넘긴 바이트까지.
-- 재전송 상한 = chunkSize (Hard Constraint 3). 청크가 클수록 단절 시 손실이 크다.
+- 엔진 기본값은 **8 MiB**다. 서버와 프록시가 각각 허용하는 요청 크기 중 작은 값 이하로 설정한다. `Tus-Max-Size`는 파일 전체 상한이므로 청크 크기는 별도로 확인한다.
+- 청크 한 개의 예상 전송 시간은 바이트 수를 초당 업로드 바이트 수로 나눈 값이다. 예를 들어 2 Mbps에서 전송 시간을 30초 이내로 잡으면 이론상 약 7.5 MB까지 가능하므로 4 MiB로 시작할 수 있다.
+- `chunkSize: Infinity`이면 남은 데이터를 한 번에 전송한다. 참조 서버 기본 설정에서 남은 크기가 64 MiB를 넘으면 `413`으로 거부된다. 연결이 끊길 때 다시 보낼 수 있는 양도 커진다.
 
 ## 8. Security — 의무 조항 (ADR-201 R3 · G4)
 
-참조 서버는 아래를 **전부 실물로** 충족하며 공격 corpus (§8-1) 를 전부 거부한다. 다른 서버 구현체를 쓸 때도 같은 항목을 점검한다.
+아래 표는 참조 구현의 검증 위치와 배포 환경에서 설정할 항목을 구분한다. TLS 종단과 실사용 파일 스캐너는 배포 환경에서 구성한다.
 
 ### 프로토콜 층
 
-| #   | 의무                                                                                                                        | 참조 서버 지점                               |
-| --- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| P1  | `Upload-Metadata` 디코드 후 §3-1 12개 규칙 검증 — 실패 시 `400`, 세션 미생성                                                | `FileNameValidator` · `UploadMetadataParser` |
-| P2  | `Tus-Max-Size` 초과 `413` · `Upload-Defer-Length` **비허용** (`400`) — 길이를 모르는 업로드는 quota 계산 불가               | `TusController.create`                       |
-| P3  | upload id = **UUIDv4** (추측 불가) + 소유자 바인딩 — `HEAD`/`PATCH`/`DELETE` 마다 principal ↔ `owner_id` 대조, 불일치 `403` | `UploadSessionService.requireOwned`          |
-| P4  | offset 불일치 `409` · 청크 상한 · offset + n > length `413` · Content-Type `415`                                            | `TusController.patch`                        |
-| P5  | 상태 변경 요청 CSRF 헤더 토큰 (`X-CSRF-TOKEN`) — 없으면 `403`                                                               | `CsrfHeaderFilter`                           |
-| P6  | TLS 필수 (프록시 종단 포함) — 쿠키 `Secure; HttpOnly; SameSite=Lax`                                                         | 배포 설정 (README)                           |
+| #   | 의무                                                                                                                        | 참조 서버 지점                                             |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| P1  | `Upload-Metadata` 디코드 후 §3-1 12개 규칙 검증 — 실패 시 `400`, 세션 미생성                                                | `FileNameValidator` · `UploadMetadataParser`               |
+| P2  | `Tus-Max-Size` 초과 `413` · `Upload-Defer-Length` **비허용** (`400`) — 길이를 모르는 업로드는 quota 계산 불가               | `TusController.create`                                     |
+| P3  | upload id = **UUIDv4** (추측 불가) + 소유자 바인딩 — `HEAD`/`PATCH`/`DELETE` 마다 principal ↔ `owner_id` 대조, 불일치 `403` | `UploadSessionService.checkOwned`                          |
+| P4  | offset 불일치 `409` · 청크 상한 · offset + n > length `413` · Content-Type `415`                                            | `TusController.patch` · `UploadSessionService.appendChunk` |
+| P5  | 상태 변경 요청 CSRF 헤더 토큰 (`X-CSRF-TOKEN`) — 없으면 `403`                                                               | `CsrfHeaderFilter`                                         |
+| P6  | TLS 필수 (프록시 종단 포함) — 쿠키 `Secure; HttpOnly; SameSite=Lax`                                                         | 배포 설정 (README)                                         |
 
 ### 서버 층
 
-| #   | 의무                                                                                                                                                                                                  | 참조 서버 지점                                        |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| S1  | **웹루트 밖 저장** — 저장 디렉터리가 `ServletContext.getRealPath("/")` 하위면 **ApplicationContext 기동 실패** (예외 메시지에 두 경로와 사유). Tomcat `webapps/` 안 저장 = JSP 업로드 RCE             | `StorageDirectoryValidator` (`@PostConstruct`)        |
-| S2  | **서버 생성 파일명** (UUID) — 원본명은 메타 DB 만. 디스크 경로에 사용자 입력 0                                                                                                                        | `UploadStorage.pathFor(id)`                           |
-| S3  | 확장자 **화이트리스트** (`upload.allowedExtensions`) — POST 시 판정 · 완료 후 **매직바이트** 대조 (png/jpg/gif/pdf/zip 계열) — 불일치 `REJECTED`                                                      | `FileNameValidator.extension` · `MagicBytes`          |
-| S4  | **격리 → 스캔 → 승인** — 완료 즉시 `SCANNING`, `UploadScanner` 훅 결과로 `APPROVED`/`REJECTED`. 다운로드는 `APPROVED` 만. 참조 구현 스캐너는 no-op (`APPROVED`) — AV 연동 지점                        | `UploadScanner` · `NoOpUploadScanner`                 |
-| S5  | **압축 미해제** — zip/tar 를 서버가 풀지 않는다 (zip bomb · 경로 traversal). 필요하면 별도 격리 프로세스                                                                                              | 설계 원칙 (코드 0)                                    |
-| S6  | 다운로드 `Content-Disposition: attachment; filename*=UTF-8''…` + `X-Content-Type-Options: nosniff` + `Content-Type` 은 저장된 `file_type` 이 아니라 매직바이트 판정값 또는 `application/octet-stream` | `DownloadController`                                  |
-| S7  | **quota** — 소유자당 동시 활성 업로드 수 (`upload.quota.maxActivePerOwner`, 초과 `429`) · 소유자당 총 바이트 (선택) · **TTL GC** — `expires_at` 경과 세션의 파일 + 행 삭제                            | `UploadSessionService.create` · `ExpiredUploadReaper` |
-| S8  | **prepared statement** 만 — SQL 문자열 결합 0                                                                                                                                                         | `UploadSessionRepository` (JdbcTemplate `?` 바인딩)   |
-| S9  | **감사 로그** — 생성/완료/거부/삭제/403 을 principal · id · 원본명과 기록. 로그 값의 CR/LF 제거 (로그 주입)                                                                                           | `AuditLog.sanitize`                                   |
-| S10 | 응답에 스택트레이스·저장 경로·내부 호스트명 노출 0                                                                                                                                                    | `TusExceptionHandler`                                 |
+| #   | 의무                                                                                                                                                                                                  | 참조 서버 지점                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| S1  | **웹루트 밖 저장** — 저장 디렉터리가 `ServletContext.getRealPath("/")` 하위면 **ApplicationContext 기동 실패** (예외 메시지에 두 경로와 사유). Tomcat `webapps/` 안 저장 = JSP 업로드 RCE             | `StorageDirectoryValidator` (`@PostConstruct`)                                                 |
+| S2  | **서버 생성 파일명** (UUID) — 원본명은 메타 DB 만. 디스크 경로에 사용자 입력 0                                                                                                                        | `UploadStorage.pathFor(id)`                                                                    |
+| S3  | 확장자 **화이트리스트** (`upload.allowedExtensions`) — POST 시 판정. 완료 후 PNG·JPEG·GIF·PDF·ZIP 계열·HWP는 매직바이트 불일치 시 `REJECTED`. 등록된 서명이 없는 형식은 이 검사를 통과한다            | `FileNameValidator.extensionOf` · `UploadProperties.isExtensionAllowed` · `MagicBytes.matches` |
+| S4  | **격리 → 스캔 → 승인** — 완료 즉시 `SCANNING`, `UploadScanner` 훅 결과로 `APPROVED`/`REJECTED`. 다운로드는 `APPROVED` 만. 참조 구현 스캐너는 no-op (`APPROVED`) — AV 연동 지점                        | `UploadScanner` · `NoOpUploadScanner`                                                          |
+| S5  | **압축 미해제** — zip/tar 를 서버가 풀지 않는다 (zip bomb · 경로 traversal). 필요하면 별도 격리 프로세스                                                                                              | 설계 원칙 (코드 0)                                                                             |
+| S6  | 다운로드 `Content-Disposition: attachment; filename*=UTF-8''…` + `X-Content-Type-Options: nosniff` + `Content-Type` 은 저장된 `file_type` 이 아니라 매직바이트 판정값 또는 `application/octet-stream` | `DownloadController`                                                                           |
+| S7  | **quota** — 소유자당 동시 활성 업로드 수 (`upload.quota.maxActivePerOwner`, 초과 `429`) · **TTL GC** — `expires_at`을 지난 활성 세션의 파일과 행 삭제                                                 | `UploadSessionService.create` · `ExpiredUploadReaper`                                          |
+| S8  | **prepared statement** 만 — SQL 문자열 결합 0                                                                                                                                                         | `UploadSessionRepository` (JdbcTemplate `?` 바인딩)                                            |
+| S9  | **감사 로그** — 생성·승인·검사 거부·삭제·만료·소유자 불일치 때 소유자와 업로드 ID, 해당 사유를 기록한다. 제어 문자는 제거한다                                                                         | `AuditLog.sanitize`                                                                            |
+| S10 | 응답에 스택트레이스·저장 경로·내부 호스트명 노출 0                                                                                                                                                    | `TusExceptionHandler`                                                                          |
 
-### 8-1. 공격 corpus (mock 서버 + 참조 서버 양쪽에서 전부 거부)
+### 8-1. 거부 및 경계 사례
+
+아래 표는 [Spring 참조 서버 검사](../../../examples/upload-server-spring/src/test/java/com/composition/upload/web/AttackCorpusTest.java)를 포함한 서버 계약 사례다. [엔진의 모의 서버 검사](../../../packages/upload-engine/src/attack.corpus.test.ts)는 별도의 파일명 12종과 오류 전달을 검증한다.
 
 **traversal 파일명 12종** (`Upload-Metadata filename`, base64 인코딩 전 평문) — 기대 응답 **`400`**, 세션 미생성:
 
@@ -305,44 +315,42 @@ TUS 는 raw body `PATCH` 라 **multipart 파서 한도는 무관**하다. 아래
 | C13 | Content-Type 위조 — `multipart/form-data`                        | PATCH                  | `415`                        |
 | C14 | 만료 세션 재개                                                   | HEAD/PATCH after TTL   | `410`                        |
 | C15 | 매직바이트 위조 — `filename a.png`, body 가 `<?php`/JSP 텍스트   | 완료 후 상태           | `REJECTED`, 다운로드 `404`   |
-| C16 | 미인증 (세션 principal 없음)                                     | POST/HEAD/PATCH/DELETE | `401`                        |
+| C16 | 소유자 없음 (변경 요청은 CSRF 검증 통과 후)                      | POST/HEAD/PATCH/DELETE | `401`                        |
 
 ## 9. 클라이언트 에러 코드 ↔ 서버 응답
 
-`@composition/upload` 가 노출하는 코드 11개 (R1 8종 + 보조 3종) 와 이를 만드는 서버 응답. 컴포넌트/JSP 는 코드로 사용자 메시지를 고른다.
+코드와 기본 재시도 여부는 [errors.ts](../../../packages/upload-engine/src/errors.ts), 요청별 예외 처리는 [TUS 어댑터](../../../packages/upload-engine/src/adapters/tus.ts)와 [상태 전이 함수](../../../packages/upload-engine/src/core/protocol/index.ts)를 따른다. [테이블 검사](../../../packages/upload-engine/src/errors.table.test.ts)는 코드와 [errors.json](../../../packages/upload-engine/errors.json)의 일치를 검사한다.
 
-| 코드                | 서버 응답 / 조건                                                                                                                       | 재시도 | 클라이언트 동작                                                                    |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | :----: | ---------------------------------------------------------------------------------- |
-| `E_PATCH_BLOCKED`   | `PATCH` 에 `405` · `501` (본 서버가 아니라 중간 장비)                                                                                  |  자동  | `overridePatchMethod: true` 로 같은 offset 재시도 — 이후 세션 내내 override        |
-| `E_PROXY_TIMEOUT`   | `504` · `408` · 네트워크 오류가 **청크 전송 시간 ≈ timeout** 부근에서 반복                                                             |  자동  | `HEAD` 재동기화 후 chunkSize 를 절반으로 낮춰 재시도 (하한 1 MiB) — §7             |
-| `E_OFFSET_MISMATCH` | `409`                                                                                                                                  |  자동  | 응답 `Upload-Offset` 또는 `HEAD` 값으로 offset 재설정 후 재개 (재전송 ≤ chunkSize) |
-| `E_TOO_LARGE`       | `413` (POST — `Tus-Max-Size` 초과 · PATCH — 청크 상한/길이 초과) · `OPTIONS` 사전 판정                                                 |  없음  | 항목 `error`, 사용자에게 상한 표시                                                 |
-| `E_NETWORK`         | XHR `onerror` · status 0 · DNS/TLS 실패                                                                                                |  자동  | `retryDelays` 지수 backoff → 재개는 `HEAD` 부터                                    |
-| `E_UNAUTHORIZED`    | `401` · `403`                                                                                                                          |  없음  | `getHeaders()` 재호출 1회 (CSRF 토큰 갱신) 뒤에도 실패면 항목 `error`              |
-| `E_EXPIRED`         | `404` · `410` (재개 시)                                                                                                                |  없음  | 저장된 fingerprint→url 삭제 (`forget`) 후 새 세션으로 처음부터                     |
-| `E_CHECKSUM`        | `460`                                                                                                                                  |  자동  | 같은 청크 재전송 (최대 3회) — 반복되면 `checksum` 확장 비활성 후 진행              |
-| `E_REJECTED`        | `400` · `415` · `422` 및 표 밖 4xx (`411` · `412` · `429`) — 파일명 traversal · 메타데이터 형식 · Content-Type · `Upload-Defer-Length` |  없음  | 항목 `error` + 응답 상태 노출 (계약 위반 — 재시도하지 않음)                        |
-| `E_SERVER`          | `500` · `503` (5xx)                                                                                                                    |  자동  | `retryDelays` 지수 backoff 후 `HEAD` 재동기                                        |
-| `E_CANCELLED`       | (서버 응답 없음 — 사용자 취소)                                                                                                         |  없음  | `termination` 확장이 있으면 `DELETE`, 저장된 재개 정보 `forget`                    |
+| 코드                | 응답 또는 조건                                                                | 자동 재시도        | 엔진 동작                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------ |
+| `E_PATCH_BLOCKED`   | `405` · `501`                                                                 | 첫 PATCH 차단 시만 | §4의 override로 한 번 전환한다. 이미 전환했거나 처음부터 override를 사용하면 종료한다.           |
+| `E_PROXY_TIMEOUT`   | `504` · `408` · `502` · 요청 시간 초과                                        | 예                 | 해당 파일의 다음 청크 크기를 절반으로 줄인다. 하한은 1 MiB다.                                    |
+| `E_OFFSET_MISMATCH` | `409`                                                                         | 예                 | 유효한 `Upload-Offset`이 있으면 그 위치부터, 없으면 `HEAD`로 즉시 재동기화한다.                  |
+| `E_TOO_LARGE`       | `413` · `maxFileSize` 또는 `Tus-Max-Size` 초과                                | 없음               | 파일 추가 시 옵션 상한을, 생성 요청 전에는 서버 상한을 확인한다.                                 |
+| `E_NETWORK`         | 연결 단절 · 응답 없음 · CORS 차단 등                                          | 예                 | 전송에 실패하면 대기 후 다시 시작한다.                                                           |
+| `E_UNAUTHORIZED`    | `401` · `403`                                                                 | 없음               | 즉시 `error`가 된다. 인증·소유자·CSRF 설정을 확인한 다음 다시 시작한다.                          |
+| `E_EXPIRED`         | 기존 업로드 URL의 `404` · `410`                                               | 예                 | 저장한 URL을 지운다. 재시도 여유가 있으면 처음부터 생성한다.                                     |
+| `E_CHECKSUM`        | `460`                                                                         | 예                 | 대기 후 `HEAD`로 확인한 위치부터 다시 보낸다. 체크섬을 자동으로 끄지 않는다.                     |
+| `E_REJECTED`        | `400` · `415` · `422` 등 나머지 4xx, 생성 시 `404`·`410`, 필수 응답 헤더 누락 | 없음               | 요청을 거부한 이유나 응답 헤더의 노출 여부를 확인한다. `411`·`412`·`429`도 여기에 해당한다.      |
+| `E_SERVER`          | `500` · `503` 등 나머지 5xx                                                   | 예                 | 대기 후 다시 시작한다.                                                                           |
+| `E_CANCELLED`       | 사용자 취소                                                                   | 없음               | 진행 중 요청을 중단하고 재개 정보를 지운다. `termination`이 있고 URL이 있으면 `DELETE`를 보낸다. |
 
-> 정본: `packages/upload-engine/src/errors.ts`, 계약 버전 1.0.0 — 코드 집합은 엔진이 단일 소스이며 이 표는 서버 응답과의 대응만 적는다 (통합 시 3자 대조: errors.ts · 이 표 · 참조 서버 테스트). 표 밖의 4xx 는 `E_REJECTED`, 5xx 는 `E_SERVER` 로 묶이며 응답 상태는 `status` 로 그대로 노출된다 (2026-09-17 3자 대조: errors.json 11 == 이 표 11).
+기본 대기 시간은 `retryDelays = [0, 1000, 3000, 5000]`ms다. 일반 재시도는 유효한 URL이 있으면 `HEAD`로, 없으면 생성 요청으로 시작한다. 연속 실패가 허용 횟수를 넘으면 항목이 `error` 상태가 된다. 유효한 생성 응답 또는 정상 offset 응답을 받으면 실패 횟수가 초기화된다. 취소에 따른 삭제 요청의 실패는 큐 상태를 다시 바꾸지 않는다.
 
 ## 10. 호환 서버
 
-| 서버                                                            | 언어   | 필수 확장 (creation·expiration) | checksum | termination | 비고                                                                                        |
-| --------------------------------------------------------------- | ------ | :-----------------------------: | :------: | :---------: | ------------------------------------------------------------------------------------------- |
-| **참조 서버** `examples/upload-server-spring/`                  | Java 8 |                ✓                |    ✓     |      ✓      | 본 계약 v1.0.0 실물. Oracle/H2 메타 DB · 세션 소유자 · CSRF · webroot 거부                  |
-| [tusd](https://github.com/tus/tusd)                             | Go     |                ✓                |    ✓     |      ✓      | 대조군. `-behind-proxy` · hooks 로 인증. 소유자 바인딩·CSRF 는 앞단 (hook/프록시) 에서 구현 |
-| [tus-node-server](https://github.com/tus/tus-node-server)       | Node   |                ✓                |    △     |      ✓      | `@tus/server` + `@tus/file-store`                                                           |
-| [tusdotnet](https://github.com/tusdotnet/tusdotnet)             | .NET   |                ✓                |    ✓     |      ✓      | ASP.NET Core 미들웨어                                                                       |
-| [tus-java-server](https://github.com/tomdesair/tus-java-server) | Java 8 |                ✓                |    ✓     |      ✓      | 참조 서버 변형 ② (`tus-lib` 프로파일) 가 이 라이브러리에 위임                               |
+| 대상                                                                                                                                    | 확인 범위                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Spring 기본 구현](../../../examples/upload-server-spring/README.md)                                                                    | 이 계약의 요청·응답, 소유자 확인, CSRF와 저장 정책을 구현한다.                                                                                                             |
+| [tusd](https://github.com/tus/tusd)                                                                                                     | [엔진의 호환성 검사](../../../packages/upload-engine/src/tusd.conformance.test.ts)가 별도 프로세스를 띄워 재개와 offset 처리 등을 확인한다. 서버가 광고한 확장만 사용한다. |
+| [Spring의 tus-lib 예제](../../../examples/upload-server-spring/src/tuslib/java/com/composition/upload/tuslib/TusLibraryController.java) | `tus-java-server`에 위임하는 선택 프로파일이다. 기본 컨트롤러의 검사 결과를 이 경로에 그대로 적용할 수 없다.                                                               |
 
-호환 서버를 쓸 때 §8 서버 층 (S1~S10) 은 서버 앞뒤 (인증 프록시 · 완료 hook · 다운로드 엔드포인트) 에서 별도로 충족해야 한다 — 프로토콜 구현체가 대신하지 않는다.
+다른 TUS 서버를 연동할 때는 실제 `OPTIONS` 응답, 재개 시 `HEAD`의 offset, 교차 출처 헤더와 §8의 소유자·저장·다운로드 정책을 따로 확인한다.
 
 ## 11. 버전 정책
 
-- 계약 버전 = `@composition/upload` `package.json` 버전. 이 문서 제목의 버전과 package 가 다르면 문서가 stale 이다.
-- **major**: 필수 헤더 추가/삭제 · 응답 코드 의미 변경 · 필수 확장 변경 · metadata 필수 키 변경 · 인증 방식 변경.
-- **minor**: 선택 확장 추가 · knob 추가 · corpus 추가 (기존 서버가 그대로 통과).
-- **patch**: 문구 · 예시 · 오탈자.
-- 참조 서버 `pom.xml` `<version>` 은 계약 major.minor 를 따른다.
+현재 서버 계약과 [Spring 참조 구현](../../../examples/upload-server-spring/pom.xml)은 **1.0.0**이고 [`@composition/upload`](../../../packages/upload-engine/package.json)는 **0.1.0**이다. 패키지 버전만으로 서버 계약과의 호환성을 판단할 수 없다. TUS 요청 헤더에는 §1의 프로토콜 버전을 쓴다.
+
+- **major** — 필수 헤더·확장, 응답 코드 의미, 필수 메타데이터 또는 인증 방식 변경
+- **minor** — 기존 서버와 호환되는 선택 확장, 설정, 검사 사례 추가
+- **patch** — 문구, 예시, 오탈자 수정

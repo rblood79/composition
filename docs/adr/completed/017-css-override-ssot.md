@@ -725,7 +725,7 @@ react-aria-starter `theme.css`의 `--tint` 패턴 도입으로 **단일 변수 �
 2. `.claude/rules/`에 `css-tokens.md` 규칙 추가 (M3 토큰 사용 금지)
 3. `:focus`/`:focus-visible` 사용 금지 규칙 (`[data-focused]`/`[data-focus-visible]` 통일)
 4. CLAUDE.md에서 `tv()` 참조 제거, 현재 표준 반영
-5. **`docs/reference/schemas/M3_COMPONENT_TEMPLATE.css` 삭제** — M3 토큰 예시 템플릿. M3 제거 후 불필요
+5. **[M3 템플릿 원본](https://github.com/rblood79/composition/blob/200c961af6112b231a060de84bcb0ab1b988f34a/docs/reference/schemas/M3_COMPONENT_TEMPLATE.css) 삭제** — M3 토큰 예시 템플릿. M3 제거 후 불필요
 
 ---
 
@@ -769,4 +769,4 @@ react-aria-starter `theme.css`의 `--tint` 패턴 도입으로 **단일 변수 �
 - [ADR-002: Styling Approach](002-styling-approach.md) — ITCSS + CSS 변수 기반
 - [스타일 수정 위치와 CSS 생성](../../reference/STYLING.md) — CSS Import Chain, Layer 구조
 - 당시 시맨틱 토큰의 출처는 `react-aria-starter/src/theme.css`였다. 원본 스냅샷은 `279f59f95b`에서 제거했다.
-- [CSS_SUPPORT_MATRIX.md](../../reference/CSS_SUPPORT_MATRIX.md) — CSS Level 3 지원 현황
+- [당시 CSS 지원표](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/CSS_SUPPORT_MATRIX.md) · [현행 레이아웃 엔진](916-unified-rust-engine.md)

@@ -8,7 +8,6 @@
  * - blur/Enter → onCommit
  *
  * @since 2026-02-11 Color Picker Phase 3
- * @see docs/COLOR_PICKER.md Section 5.2
  */
 
 import { memo, useState, useCallback, useRef, useEffect } from "react";

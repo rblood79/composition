@@ -29,6 +29,9 @@ powered by a high-performance Rust WASM layout engine.
 # 의존성 설치 (자동으로 catalog palette/CSS 생성 포함)
 pnpm install
 
+# 새로 받은 저장소에서 Rust 엔진을 WebAssembly로 빌드 (Rust와 wasm-pack 필요)
+pnpm wasm:build:engine
+
 # 개발 서버 실행
 pnpm dev
 
@@ -54,7 +57,7 @@ git pull
 # 의존성 및 빌드 산출물 동기화
 pnpm install  # catalog palette/CSS 자동 생성
 
-# WASM 바인딩이 변경된 경우 (선택사항)
+# Rust 엔진이나 WASM 바인딩이 변경된 경우
 pnpm wasm:build:engine
 ```
 
@@ -63,14 +66,16 @@ pnpm wasm:build:engine
 ```
 composition/
 ├── apps/
-│   ├── builder/     # 메인 빌더 앱 (@composition/builder)
-│   └── publish/     # 배포 런타임 (@composition/publish)
+│   ├── builder/        # 편집기와 Preview (@composition/builder)
+│   └── publish/        # 배포 런타임 (@composition/publish)
 ├── packages/
-│   ├── shared/      # catalog·공용 타입/유틸 (@composition/shared)
-│   ├── rendering/   # catalog CSS 생성·렌더링 공용 코드 (@composition/rendering)
-│   ├── engine/  # Rust 레이아웃 엔진 (wasm)
-│   └── config/      # 공유 설정 (@composition/config)
-└── docs/            # 문서
+│   ├── shared/         # 문서 모델, catalog 런타임, 공용 컴포넌트 (@composition/shared)
+│   ├── rendering/      # 시각 규칙을 읽는 렌더링 코드와 CSS 생성기 (@composition/rendering)
+│   ├── sample-data/    # 의존성 없는 샘플 행 생성기 (@composition/sample-data)
+│   ├── upload-engine/  # 업로드할 때 지연 로드하는 전송 엔진 (@composition/upload)
+│   ├── engine/         # Rust 레이아웃 엔진 (WebAssembly)
+│   └── config/         # 공용 개발 설정 (@composition/config)
+└── docs/               # 문서
 ```
 
 ## Commands
@@ -153,5 +158,5 @@ Builder 헤더의 Compare Mode 버튼 (`Compare Mode (Preview + Skia)`) 을 켜�
 
 ## Documentation
 
-- [모노레포 구조](docs/reference/architecture/MONOREPO.md)
-- [변경 이력](./docs/CHANGELOG.md)
+- [문서 목차](docs/README.md) · [설계 결정](docs/adr/README.md)
+- [변경 이력](docs/changelog/README.md)

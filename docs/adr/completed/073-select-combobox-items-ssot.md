@@ -146,7 +146,7 @@ ADR 승인 시 다음 잔존 위험을 **명시적으로 수용**. Phase 분할 
 
 ### Codex Open Question 반영 (2026-04-18)
 
-- **DB migration 디렉토리 경로 정정**: breakdown P5 에서 `cloud/migrations/...` 로 적은 경로는 **저장소에 존재하지 않음** (`./cloud/` 디렉토리 없음). 실제 composition 의 migration 위치는 `./docs/migrations/` (단 현재 `001_g1_g2_data_model.sql` 1 파일만 존재). ADR-068 Menu items SSOT 세션에서 DB migration 파일 신설 0 (런타임 마이그레이션만 수행한 것으로 보임). → **P5 경로 재결정 필요**: (a) `docs/migrations/00N_select_combobox_items_backfill.sql` 신설 (composition 관례 따름) 또는 (b) 런타임 마이그레이션만 수행 (ADR-068 선례). Phase P5 수행 전 결정.
+- **DB migration 디렉토리 경로 정정** — P5에서 가정한 `cloud/migrations/`는 당시에도 존재하지 않았다. [당시 001 SQL](https://github.com/rblood79/composition/blob/785c7025f6c4d079271e5db1f836c433403299ef/docs/migrations/001_g1_g2_data_model.sql)과 같은 위치에 `00N_select_combobox_items_backfill.sql`을 신설하는 안과 ADR-068 선례처럼 런타임에서만 처리하는 안을 P5 착수 전에 결정하기로 했다. `00N`은 후보 파일명이다.
 
 ### Codex 3차 리뷰 추가 위험 (2026-04-18)
 

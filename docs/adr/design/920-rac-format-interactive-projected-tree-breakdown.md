@@ -60,7 +60,7 @@ ADR-920의 source hierarchy:
 
 ### 1.2 Pencil Frame Contract
 
-Pencil MCP schema와 `docs/migrations/shadcn-design-system.json`을 확인한 결과 `frame`은
+Pencil MCP schema와 [shadcn-design-system.json][pencil-920]을 확인한 결과 `frame`은
 아래 계약을 가진다.
 
 - `frame`은 graphics(`fill`, `stroke`, `cornerRadius`, effects), size/position,
@@ -77,9 +77,9 @@ Pencil export 근거:
 
 - Sidebar/Button 같은 reusable component root가 `type:"frame"`이고 `fill`, `gap`,
   `padding`, `reusable`을 직접 가진다:
-  `docs/migrations/shadcn-design-system.json:1419`, `:1420`, `:1421`, `:1425`, `:1429`, `:1430`.
+  [Button/Secondary 1419~1430행](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json#L1419-L1430).
 - Tabs와 Table도 slot-capable reusable frame이다:
-  `docs/migrations/shadcn-design-system.json:3741`, `:3744`, `:3745`, `:5299`, `:5302`, `:5313`.
+  [Tabs 3741~3745행](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json#L3741-L3745) · [Table Row 5299~5313행](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json#L5299-L5313).
 
 ## 2. 비목표
 
@@ -1467,7 +1467,7 @@ ListBox
 ### Phase 0: Clean source capture
 
 - `packages/react-aria-starter/src/Button.tsx`, `ListBox.tsx`, `Table.tsx` prop/state/slot 조사.
-- `docs/migrations/shadcn-design-system.json`에서 tree/ref/descendants/slot/variable과
+- [shadcn-design-system.json][pencil-920]에서 tree/ref/descendants/slot/variable과
   `layout`/`gap`/`padding`/`fill`/`fontSize` 같은 shared style field 구조 조사.
 - builder/spec 계열 구현은 이 phase의 입력이 아니라 integration impact audit 대상으로만 기록.
 - Button/ListBoxItem/Tabs/Table에서 반복된 layout/style/size 정의를 새 schema 입력이 아니라
@@ -1591,3 +1591,5 @@ Integration boundary 후보:
 - [ ] ref instance edit은 inherited defaults를 복사하지 않고 override만 저장하며, origin edit은
       impacted instance confirmation을 거침.
 - [ ] cross-check: Format/Panel/Preview/Skia/Layout 5-layer 결과표 작성.
+
+[pencil-920]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json

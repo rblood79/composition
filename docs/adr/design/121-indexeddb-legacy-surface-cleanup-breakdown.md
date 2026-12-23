@@ -9,15 +9,15 @@ documentation을 제거한다. Project document state primary는 계속 `documen
 
 Implemented — 2026-05-08.
 
-| Phase   | Status      | Result                                                                     |
-| ------- | ----------- | -------------------------------------------------------------------------- |
-| Phase 0 | Implemented | active/dormant/API-only/doc-drift bucket 재확인                            |
-| Phase 1 | Implemented | `metadata` store/API/type/batch payload 제거                               |
-| Phase 2 | Implemented | duplicate `composition.history` store/API와 dashboard clear-only call 제거 |
-| Phase 3 | Implemented | consumer 0건인 `designVariables` adapter API 제거, store 생성 금지 유지    |
-| Phase 4 | Implemented | `DB_VERSION` 15 + delete-only cleanup allowlist 확장                       |
-| Phase 5 | Implemented | `docs/reference/schemas/INDEXDB.md` v15 current schema 재작성              |
-| Phase 6 | Implemented | grep gates, targeted vitest, browser smoke, preflight 검증                 |
+| Phase   | Status      | Result                                                                                                                                                                   |
+| ------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Phase 0 | Implemented | active/dormant/API-only/doc-drift bucket 재확인                                                                                                                          |
+| Phase 1 | Implemented | `metadata` store/API/type/batch payload 제거                                                                                                                             |
+| Phase 2 | Implemented | duplicate `composition.history` store/API와 dashboard clear-only call 제거                                                                                               |
+| Phase 3 | Implemented | consumer 0건인 `designVariables` adapter API 제거, store 생성 금지 유지                                                                                                  |
+| Phase 4 | Implemented | `DB_VERSION` 15 + delete-only cleanup allowlist 확장                                                                                                                     |
+| Phase 5 | Implemented | [당시 IndexedDB 문서](https://github.com/rblood79/composition/blob/4020f82c07f532475a40294607af6ae5a6e54c0b/docs/reference/schemas/INDEXDB.md) v15 current schema 재작성 |
+| Phase 6 | Implemented | grep gates, targeted vitest, browser smoke, preflight 검증                                                                                                               |
 
 ## Execution Prompt
 
@@ -42,7 +42,7 @@ ADR-121을 실행해.
 - apps/builder/src/lib/db/indexedDB/adapter.ts
 - apps/builder/src/lib/db/types.ts
 - apps/builder/src/builder/stores/history/historyIndexedDB.ts
-- docs/reference/schemas/INDEXDB.md
+- [정리 전 IndexedDB 문서](https://github.com/rblood79/composition/blob/0bdac8493fec47052cfe34e8b6bd84c222ca16e9/docs/reference/schemas/INDEXDB.md)
 
 작업 순서:
 1. Phase 0 grep으로 inventory를 갱신하고 active/dormant/API-only/doc-drift bucket을 확정한다.
@@ -62,7 +62,7 @@ ADR-121을 실행해.
    - 혹시 기존 dev DB에 store가 있으면 delete-only allowlist로 삭제한다.
 5. `DB_VERSION`을 15로 올리고 `metadata`/`history`/`design_variables` stale store 삭제를
    테스트로 고정한다.
-6. `docs/reference/schemas/INDEXDB.md`를 current schema로 재작성한다.
+6. [당시 IndexedDB 문서](https://github.com/rblood79/composition/blob/4020f82c07f532475a40294607af6ae5a6e54c0b/docs/reference/schemas/INDEXDB.md)를 current schema로 재작성한다.
    - `pages`/`elements`/`layouts`, `order_num`, `layout_id`, `metadata`, `composition.history`
      설명을 current reference에서 제거하거나 historical note로 격리한다.
    - `composition-history`는 별도 DB로 문서화한다.
@@ -201,7 +201,7 @@ Status: Implemented.
 
 ### Tasks
 
-1. `docs/reference/schemas/INDEXDB.md`를 ADR-120/121 이후 schema로 갱신한다.
+1. [당시 IndexedDB 문서](https://github.com/rblood79/composition/blob/4020f82c07f532475a40294607af6ae5a6e54c0b/docs/reference/schemas/INDEXDB.md)를 ADR-120/121 이후 schema로 갱신한다.
 2. `pages`/`elements`/`layouts`와 `order_num` 예제는 current reference에서 제거한다.
 3. `metadata`/`composition.history`는 removed legacy note로만 남긴다.
 4. `composition-history` 별도 DB를 current undo/redo persistence로 문서화한다.
@@ -256,7 +256,7 @@ Result:
 - `docs/adr/completed/121-indexeddb-legacy-surface-cleanup.md`
 - `docs/adr/design/121-indexeddb-legacy-surface-cleanup-breakdown.md`
 - `docs/adr/design/121-indexeddb-legacy-surface-inventory.md`
-- `docs/reference/schemas/INDEXDB.md`
+- [당시 IndexedDB 문서](https://github.com/rblood79/composition/blob/4020f82c07f532475a40294607af6ae5a6e54c0b/docs/reference/schemas/INDEXDB.md)
 - `docs/adr/README.md`
 - `docs/CHANGELOG.md`
 - 필요 시 `.agents/skills/composition-patterns/rules/domain-canonical-format-order.md`

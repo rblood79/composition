@@ -1,10 +1,6 @@
 /**
- * Fill Migration Utilities
- *
- * 기존 backgroundColor CSS string → fills 배열 자동 변환
- * DB 스키마 변경 전까지 메모리에서만 마이그레이션 수행
- *
- * @see docs/COLOR_PICKER.md Section 7
+ * fills가 비어 있으면 backgroundColor에서 편집용 FillItem을 읽는다.
+ * 이 모듈의 변환은 저장된 요소를 변경하지 않는다.
  */
 
 import type {
@@ -15,9 +11,12 @@ import type {
   AngularGradientFillItem,
   ImageFillItem,
   MeshGradientFillItem,
-} from '../../../../types/builder/fill.types';
-import { FillType, createDefaultColorFill } from '../../../../types/builder/fill.types';
-import { normalizeToHex8, gradientStopsToCss } from './colorUtils';
+} from "../../../../types/builder/fill.types";
+import {
+  FillType,
+  createDefaultColorFill,
+} from "../../../../types/builder/fill.types";
+import { normalizeToHex8, gradientStopsToCss } from "./colorUtils";
 
 export const LEGACY_BACKGROUND_FILL_ID = "__legacy_background_fill__";
 
@@ -36,13 +35,19 @@ export interface FillReadSource {
  * @param backgroundColor CSS backgroundColor 값 (예: "#FF0000", "rgb(255,0,0)")
  * @returns FillItem[] (빈 값이면 빈 배열)
  */
-export function migrateBackgroundColor(backgroundColor: string | undefined | null): FillItem[] {
-  if (!backgroundColor || backgroundColor === 'transparent' || backgroundColor === '') {
+export function migrateBackgroundColor(
+  backgroundColor: string | undefined | null,
+): FillItem[] {
+  if (
+    !backgroundColor ||
+    backgroundColor === "transparent" ||
+    backgroundColor === ""
+  ) {
     return [];
   }
 
   // CSS 변수 참조는 마이그레이션 불가 — 빈 배열 반환
-  if (backgroundColor.startsWith('var(') || backgroundColor.startsWith('$--')) {
+  if (backgroundColor.startsWith("var(") || backgroundColor.startsWith("$--")) {
     return [];
   }
 
@@ -75,7 +80,9 @@ export function ensureFills(
   return migrateBackgroundColor(backgroundColor);
 }
 
-export function resolveElementFills(element: FillReadSource | undefined | null): FillItem[] {
+export function resolveElementFills(
+  element: FillReadSource | undefined | null,
+): FillItem[] {
   return ensureFills(element?.fills, element?.props?.style?.backgroundColor);
 }
 
@@ -105,33 +112,39 @@ export function fillsToCssBackground(fills: FillItem[]): {
       case FillType.LinearGradient: {
         const lg = fill as LinearGradientFillItem;
         const stops = gradientStopsToCss(lg.stops);
-        return { backgroundImage: `linear-gradient(${lg.rotation}deg, ${stops})` };
+        return {
+          backgroundImage: `linear-gradient(${lg.rotation}deg, ${stops})`,
+        };
       }
       case FillType.RadialGradient: {
         const rg = fill as RadialGradientFillItem;
         const stops = gradientStopsToCss(rg.stops);
         const cx = Math.round(rg.center.x * 100);
         const cy = Math.round(rg.center.y * 100);
-        return { backgroundImage: `radial-gradient(circle at ${cx}% ${cy}%, ${stops})` };
+        return {
+          backgroundImage: `radial-gradient(circle at ${cx}% ${cy}%, ${stops})`,
+        };
       }
       case FillType.AngularGradient: {
         const ag = fill as AngularGradientFillItem;
         const stops = gradientStopsToCss(ag.stops);
         const cx = Math.round(ag.center.x * 100);
         const cy = Math.round(ag.center.y * 100);
-        return { backgroundImage: `conic-gradient(from ${ag.rotation}deg at ${cx}% ${cy}%, ${stops})` };
+        return {
+          backgroundImage: `conic-gradient(from ${ag.rotation}deg at ${cx}% ${cy}%, ${stops})`,
+        };
       }
       case FillType.Image: {
         const img = fill as ImageFillItem;
         if (!img.url) continue;
         const sizeMap: Record<string, string> = {
-          stretch: '100% 100%',
-          fill: 'cover',
-          fit: 'contain',
+          stretch: "100% 100%",
+          fill: "cover",
+          fit: "contain",
         };
         return {
           backgroundImage: `url(${img.url})`,
-          backgroundSize: sizeMap[img.mode] ?? 'cover',
+          backgroundSize: sizeMap[img.mode] ?? "cover",
         };
       }
       case FillType.MeshGradient: {
@@ -145,19 +158,19 @@ export function fillsToCssBackground(fills: FillItem[]): {
         const br = mg.points[3].color.slice(0, 7);
         const svg = [
           '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">',
-          '<defs>',
+          "<defs>",
           `<linearGradient id="t"><stop offset="0" stop-color="${tl}"/><stop offset="1" stop-color="${tr}"/></linearGradient>`,
           `<linearGradient id="b"><stop offset="0" stop-color="${bl}"/><stop offset="1" stop-color="${br}"/></linearGradient>`,
           '<linearGradient id="m" x2="0" y2="1"><stop offset="0" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>',
           '<mask id="fade"><rect width="100" height="100" fill="url(#m)"/></mask>',
-          '</defs>',
+          "</defs>",
           '<rect width="100" height="100" fill="url(#b)"/>',
           '<rect width="100" height="100" fill="url(#t)" mask="url(#fade)"/>',
-          '</svg>',
-        ].join('');
+          "</svg>",
+        ].join("");
         return {
           backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`,
-          backgroundSize: '100% 100%',
+          backgroundSize: "100% 100%",
         };
       }
       default:

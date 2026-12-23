@@ -31,7 +31,7 @@ composition 은 `react-aria-starter/src` 를 React Aria Components 의 스타일
 - CSSGenerator 의 emit 능력 — 일부 starter rule(RangeCalendar range-band 띠, Menu grid-subgrid, `::after` overlay)은 현재 Generator 가 emit 하지 못한다.
 - starter 의 일부 스타일은 composition 이 의도적으로 발산한 디자인 결정일 수 있어, 채택 여부는 제품 판단을 요한다.
 
-**Phase 0 감사**: `react-aria-starter/src` ↔ composition Spec 의 시각 delta 를 registered 컴포넌트 ~45 개에 대해 실측했다. HIGH 18 + MED 27 + LOW ~20, 6 패턴(P1 형태 / P2 micro-interaction / P3 입체 box-shadow / P4 치수 / P5 구조 / P6 상태 누락)으로 수렴. 상세: [2026-05-18-rac-starter-spec-style-diff.md](../../reference/audits/2026-05-18-rac-starter-spec-style-diff.md).
+**Phase 0 감사**: `react-aria-starter/src` ↔ composition Spec 의 시각 delta 를 registered 컴포넌트 ~45 개에 대해 실측했다. HIGH 18 + MED 27 + LOW ~20, 6 패턴(P1 형태 / P2 micro-interaction / P3 입체 box-shadow / P4 치수 / P5 구조 / P6 상태 누락)으로 수렴. 상세: [2026-05-18 스타일 비교](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-18-rac-starter-spec-style-diff.md).
 
 **범위 제외**: Table 패밀리 + Tree·TagGroup·ColorPicker·GridList·ColorArea·ColorSlider 는 본 ADR 범위 외다. 이들 skipCSSGeneration 컨테이너는 ADR-059(skipCSSGeneration 해체, Implemented 2026-04-15)·ADR-106(skipCSSGeneration 감사 — charter + 후속 a/b/d, 2026-04-21)가 이미 다뤘다 — CSSGenerator 가 RAC 내부 selector·`::after`·orientation 분기를 emit 못 해 **해체 불가가 확정된 G2 정당 Tier 3 예외**다(`해체 대기 debt` 아님). 이들로의 starter 동기화는 CSSGenerator 능력 확장 또는 수동 CSS 경로를 요하는 별도 작업이다. 본 ADR 타겟은 제외 후 대다수가 generated CSS 보유 컴포넌트이며, 잔존 skipCSSGeneration sub-component 예외는 Decision §Spec 반영 경로 참조.
 

@@ -265,7 +265,7 @@
 - ADR-038 Deprecated (2026-05-13 사용자 결정) — 재설계 대상.
 - `PENCIL_ECOSYSTEM_ANALYSIS.md` — Figma 의 proprietary file format 을 문서 모델로 가져오지 않는다 (이 ADR 은 가져오지 않는다 — 변환해 넣는다) · open-pencil 의 Kiwi instance override 는 「별도 import/export 어댑터 영역」 (이 ADR 이 그 어댑터다).
 - `PENPOT_ANALYSIS_2026-10.md` §10 — token 참조는 쓰는 자리에 유지 (Decision 5 의 `TokenUse`).
-- `docs/reference/audits/2026-07-16-figma-benchmark-gap-analysis.md` 의 「.pen 연동 지원 · `figma.types.ts`」 는 낡았다 (둘 다 삭제됨).
+- [2026-07-16 Figma 비교 원문](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-07-16-figma-benchmark-gap-analysis.md) 의 「.pen 연동 지원 · `figma.types.ts`」 는 낡았다 (둘 다 삭제됨).
 
 ## 10. 측정 조건 (measurement-validity §1)
 

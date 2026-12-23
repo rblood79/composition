@@ -99,12 +99,12 @@ composition는 React Aria Components 기반으로 76개 Spec과 관련 인프라
 
 ### G1~G4: Phase별 진행 조건
 
-| Gate | 조건                                     | 현재 상태 | 검증 방법                         |
-| :--: | ---------------------------------------- | :-------: | --------------------------------- |
-|  G1  | Phase 1 완료 후 타입 체크 통과           |    ✅     | `pnpm type-check` 통과            |
-|  G2  | 각 Phase 완료 후 Canvas FPS 60fps 유지   |    ✅     | Phase 1~3 완료, 성능 유지         |
-|  G3  | 각 Phase 완료 후 기존 컴포넌트 회귀 없음 |    ✅     | Phase 1~3 기존 컴포넌트 영향 없음 |
-|  G4  | Phase 3~4 진입 전 Phase 1~2 안정성 확인  |    ✅     | Phase 1~3 안정 확인, Phase 4 착수 |
+| Gate | 조건                                      | 현재 상태 | 검증 방법                         |
+| :--: | ----------------------------------------- | :-------: | --------------------------------- |
+|  G1  | Phase 1 완료 후 타입 체크 통과            |    ✅     | `pnpm type-check` 통과            |
+|  G2  | 각 Phase 완료 후 Canvas FPS 60fps 유지    |    ✅     | Phase 1~3 완료, 성능 유지         |
+|  G3  | 각 Phase 완료 후 기존 컴포넌트 회귀 없음  |    ✅     | Phase 1~3 기존 컴포넌트 영향 없음 |
+|  G4  | Phase 3~~4 진입 전 Phase 1~~2 안정성 확인 |    ✅     | Phase 1~3 안정 확인, Phase 4 착수 |
 
 ---
 
@@ -389,7 +389,7 @@ apps/builder/src/builder/styles/*.css                  — CSS 스타일
 ### Positive
 
 - Phase 0으로 기존 컴포넌트 완성도 향상 (Factory 13개 보완, S2 프로퍼티 70%+ 달성)
-- S2 디자인 시스템 커버리지 76개 Spec → ~98개로 확대 (Phase 1~4)
+- S2 디자인 시스템 커버리지 76개 Spec → ~~98개로 확대 (Phase 1~~4)
 - 노코드 빌더 컴포넌트 팔레트 완성도 향상 (Avatar, StatusLight 등 실무 필수 UI)
 - 기존 Spec/Factory 패턴 재활용으로 일관된 아키텍처 유지
 - Phase별 독립 배포 가능, Phase 0이 기존 컴포넌트 품질 보증 역할
@@ -417,13 +417,13 @@ apps/builder/src/builder/styles/*.css                  — CSS 스타일
 
 ## 참조
 
-| 문서                   | 경로                                                      |
-| ---------------------- | --------------------------------------------------------- |
-| **컴포넌트 전수 조사** | `docs/audit/component-audit-report.md`                    |
-| React Spectrum S2 스킬 | `.claude/skills/react-spectrum-s2/references/components/` |
-| React Aria 스킬        | `.claude/skills/react-aria/references/components/`        |
-| S2 색상 토큰           | `docs/adr/022-s2-color-token-migration.md`                |
-| S2 Variant Props       | `docs/adr/023-s2-component-variant-props.md`              |
-| 컴포넌트 Spec 아키텍처 | `docs/reference/components/COMPONENT_SPEC.md`                                  |
-| 렌더링 아키텍처        | `docs/RENDERING_ARCHITECTURE.md`                          |
-| 아이콘 시스템          | `docs/adr/019-icon-system.md`                             |
+| 문서                   | 경로                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **컴포넌트 전수 조사** | `docs/audit/component-audit-report.md`                                                                                             |
+| React Spectrum S2 스킬 | `.claude/skills/react-spectrum-s2/references/components/`                                                                          |
+| React Aria 스킬        | `.claude/skills/react-aria/references/components/`                                                                                 |
+| S2 색상 토큰           | `docs/adr/022-s2-color-token-migration.md`                                                                                         |
+| S2 Variant Props       | `docs/adr/023-s2-component-variant-props.md`                                                                                       |
+| 컴포넌트 Spec 아키텍처 | [당시 컴포넌트 설계](https://github.com/rblood79/composition/blob/de952241f5abc29eca0b6fb1a10dfd2637572bf1/docs/COMPONENT_SPEC.md) |
+| 렌더링 아키텍처        | `docs/RENDERING_ARCHITECTURE.md`                                                                                                   |
+| 아이콘 시스템          | `docs/adr/019-icon-system.md`                                                                                                      |

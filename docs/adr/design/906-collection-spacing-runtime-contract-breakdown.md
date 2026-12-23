@@ -71,7 +71,7 @@ ADR R2 상세의 edited baseline 분기 판정을 위해 `N_edited` 를 Phase 1 
       OR props->'style' ? 'rowGap' OR props->'style' ? 'columnGap'
     );
   ```
-  (`elements.tag` 및 `elements.props JSONB` 스키마는 `docs/reference/schemas/CLOUD.md` 참조.)
+  (당시 `elements` 테이블의 `tag` 열과 JSONB 형식의 `props` 열을 전제로 한 쿼리다.)
 - **Export 파일 scan**: 로컬 또는 CI 에서 export 된 프로젝트 JSON (`packages/shared/src/schemas/project.schema.ts` → `elements: Element[]`) 을 순회하여 동일 조건 카운트.
 
 기록 위치: 본 breakdown 의 `### N_edited 측정 결과` 섹션을 추가하거나, ADR-906 Addendum 으로 기록.

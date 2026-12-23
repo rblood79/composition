@@ -2,8 +2,8 @@
 
 > 본 문서가 구현 상세의 정본이다. ADR 본문은 결정·위험·게이트만 둔다.
 > 상태: **Phase 0~5 반영 완료 (2026-09-05) — ADR Implemented.** 조건부 후속이던 Phase 4·5 도
-> 같은 날 사용자 지시로 이어서 반영했다 ([evidence §10](../evidence/205-text-axis-gap-matrix.md)
-> · [§11](../evidence/205-text-axis-gap-matrix.md)). R7 은 Phase 5 로 종결.
+> 같은 날 사용자 지시로 이어서 반영했다 ([evidence §10](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L315)
+> · [§11](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L376)). R7 은 Phase 5 로 종결.
 
 ## 1. Fork 게이트 4 질문 lock-in
 
@@ -59,13 +59,13 @@
 
 ### Phase 0 산출물 — 반영 결과 (2026-09-05)
 
-**생성물**: [reference/TEXT_AXIS_GAP_MATRIX.md](../../reference/TEXT_AXIS_GAP_MATRIX.md) (2026-09-27 evidence 에서 이동 — `docs/adr/evidence/` 가 gitignored 가 되어 새 checkout 에서 `--check` 가 실패했다) —
-`scripts/generate-text-axis-matrix.mjs` 가 코드에서 생성한다 (`--check` 로 drift 검사, Phase 2 에서 pre-push 배선).
+**당시 생성물** — [당시 텍스트 시각 축 격차표](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/TEXT_AXIS_GAP_MATRIX.md). 2026-09-27에 로컬 증거 폴더에서 분리해 새 checkout에서도 대조할 수 있게 했다.
+당시 생성기 `scripts/generate-text-axis-matrix.mjs`와 검사 게이트는 [ADR-248의 4e-9-6 단계](248-unified-catalog-document-breakdown.md#L461)에서 제거했다.
 
 측정 결과: 속성 **22개** (A 16 ∪ B 14). 측정 축 중 **wrap leg 과 Skia 인라인 양쪽에 미도달**인 것은
 `letterSpacing` · `fontStyle` · `textTransform` **3개**뿐이고, Phase 1 범위는 그중 live 증상(F15·F16)의
 원인인 **`letterSpacing` 한 축**으로 확정된다. 예상했던 결손 3자리 중 ①wrap leg ②Skia 인라인은 표로
-확증됐고, ③게이트는 Phase 2 에서 만든다. 상세·후속 목록은 생성물 §4.
+확증됐고, ③게이트는 Phase 2 에서 만든다. 상세·후속 목록은 [실측 기록 §4](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L98)에 남아 있다.
 
 ### Phase 0 산출물 (설계 시점 정의)
 
@@ -107,7 +107,7 @@
 
 그 인벤토리가 결손을 하나 찾았다: seam 에 `fontSize` 축을 선언한 순간 G4 ② 가 RED 가 됐고,
 `resolveSpecFontSize` 가 px 문자열(= 인라인 style 의 정본 저장 형태)을 버리고 있었다. 수리와
-근거는 [evidence §10](../evidence/205-text-axis-gap-matrix.md).
+근거는 [evidence §10](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L315).
 
 ## 7. Phase 5 — Skia 상속 배선 ✅ 반영 완료 2026-09-05
 
@@ -119,7 +119,7 @@ scene build 는 그것을 읽는다. 새 채널이 아니라 **있는 레코드�
 핵심 계약 둘: (a) `resolveStyle` 결과를 그대로 싣지 않는다 — 미선언과 CSS 초기값을 구별하지
 못해 catalog 기본을 0 으로 덮는다 (R6). 조상이 **선언한** 축만 싣고 필드 부재가 "아무도
 선언하지 않았다" 는 뜻이다. (b) letterSpacing 한 축만 — fontSize 는 layout 18곳이 상속을
-읽지 않아 Skia 만 상속시키면 거울상 결손이 된다. 상세: [evidence §11](../evidence/205-text-axis-gap-matrix.md).
+읽지 않아 Skia 만 상속시키면 거울상 결손이 된다. 상세: [evidence §11](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L376).
 
 ## 8. 범위 밖
 
@@ -128,6 +128,6 @@ scene build 는 그것을 읽는다. 새 채널이 아니라 **있는 레코드�
 - catalog 에 letterSpacing 축을 추가하는 것 (대안 C, 기각).
 - ADR-057 블록의 나머지 12종을 seam 으로 옮기는 것 — Phase 4 와 같은 조건부 수렴 대상.
 - `fontSize` 상속 — **결손이 아님이 실측으로 확정** (2026-09-05,
-  [evidence §12](../evidence/205-text-axis-gap-matrix.md)). 컴포넌트 CSS 가 `font-size` 를
+  [evidence §12](https://github.com/rblood79/composition/blob/baacf782bd06a19fd39956ad3cccf3e8315e74e2/docs/adr/evidence/205-text-axis-gap-matrix.md#L425)). 컴포넌트 CSS 가 `font-size` 를
   선언하므로 Preview 도 상속하지 않는다 (부모 23px 아래 `.react-aria-Text` 16px). 캔버스가
   catalog 기본으로 그리는 현재 동작이 대칭이며, 상속을 이으면 오히려 발산이 생긴다.

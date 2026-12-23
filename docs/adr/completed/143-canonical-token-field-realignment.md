@@ -7,7 +7,7 @@ Implemented — 2026-05-19
 > 진행 로그:
 >
 > - 2026-05-19 Proposed → Accepted — review-adr round 1·2 정정 반영 후 승격.
-> - 2026-05-19 Phase 0 — inventory: rename 대상 심볼 7종 + 사용처 baseline 고정, 런타임 `variables` 도메인 분리 확정, objectStore 폐기 + ThemeStudio 정리 scope 사용자 confirm (`docs/reference/audits/2026-05-19-adr143-token-field-inventory.md`, commit `1ad327e09`).
+> - 2026-05-19 Phase 0 — inventory: rename 대상 심볼 7종 + 사용처 baseline 고정, 런타임 `variables` 도메인 분리 확정, objectStore 폐기 + ThemeStudio 정리 scope 사용자 confirm ([토큰 필드 조사 원문](https://github.com/rblood79/composition/blob/1ad327e099ae799fb33ae4cb89c6e467b90388df/docs/reference/audits/2026-05-19-adr143-token-field-inventory.md), commit `1ad327e09`).
 > - 2026-05-19 Phase 1-2 — canonical 타입 `variables`→`tokens` 정명 (`VariablesSnapshot`→`TokensSnapshot` 등) + adapter/resolver 정명 (`resolveCanonicalToken`). §3-3 충돌은 (b) `CanonicalTokenRef`($var 구문 유지) 채택 (commit `b986c2e00`).
 > - 2026-05-19 Phase 3 — 토큰 델타 저장 — `buildTokensSnapshot`(override 델타 + user-defined 추출) + `mergeTokensSnapshot`(seed + 델타 merge). Gate G2 미커스터마이즈 `tokens` ≤ 5KB PASS (commit `012fbe38e`).
 > - 2026-05-19 Phase 4 — IndexedDB `design_tokens`/`design_themes` objectStore 폐기 (`DB_VERSION` 18→19) + dead ThemeStudio chain 제거. Phase 0 의 "objectStore 의존 제거" scope 가 Phase 4 정밀 조사에서 전 chain dead 로 확인 — ThemeStudio(`themeStore`/`TokenService`/`ThemeService`/`useTokens`)는 UI 진입점 0, `loadActiveTheme`→`activeTheme=null` early return → `VariableBindingButton`도 항상 빈 목록. dead 파일 8개 + `BuilderCore.loadProjectTheme` + `FillDetailPopover` VariableBindingButton + dashboard cleanup 동반 제거 (-1528 LOC, commit `6788fda1c`). R5 의 "live consumer 재배선"은 실측 결과 재배선이 아닌 dead 제거였다.

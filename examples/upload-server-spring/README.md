@@ -2,13 +2,13 @@
 
 [`docs/reference/upload/server-contract.md`](../../docs/reference/upload/server-contract.md) v1.0.0 의 실물. 초기 고객 환경 (Java 8 · Spring MVC 5.3 · servlet 3.1 · Tomcat 9 · Oracle) 에서 그대로 배포할 수 있게 **Spring Boot 비의존** · 전자정부 표준프레임워크와 같은 API 만 쓴다. pnpm/turbo 대상 밖이며 CI 는 [`.github/workflows/upload-server-java.yml`](../../.github/workflows/upload-server-java.yml) (JDK 8, `mvn -q test`) 이 따로 돈다.
 
-> **실행 기록 (2026-09-17)** — 작성 머신에 JDK · Maven 이 없어 처음엔 미실행이었고, 같은 날 사용자가 `brew install openjdk@17 maven` 으로 설치한 뒤 실행했다 (JDK 17 로 `-source/-target 1.8` 컴파일 · JDK 8 자체는 미설치). 결과: `mvn -q test` 52/52 PASS · `mvn -P tus-lib test` 52/52 PASS · `mvn package` → `target/upload.war` · `mvn cargo:run` 기동 후 curl 흐름 (생성 → PATCH → override PATCH → CSRF 없는 PATCH 403 → 타 소유자 403 → 다운로드 → DELETE) 계약대로 · 웹루트 저장 기동 거부 실물 확인. 첫 실행이 잡은 결함 4 — `JndiDataSourceLookup` 패키지 오기 · `@PostConstruct` 의존 (JDK 11+ 빌드 머신) · tus-java-server 버전이 jakarta 계열 (`1.0.0-3.0` → `1.0.0-2.1`) + 죽은 `TusException` catch · cargo `-Dupload.storage.dir` 가 pom 하드코딩에 막힘. 남은 미실행: 1GB 업로드→중단→재개 (브라우저 · G2b-3) · tusd 대조군은 엔진 worktree (G2a) 가 별도 확인. 로그: `docs/adr/evidence/201-phase2-server.md` §4.
+요청과 응답은 계약 §2, 인증과 CORS는 §5를 참조한다. 기본 컨트롤러의 업로드 URL은 로컬 Cargo 기준 `http://localhost:8080/upload/upload`다. [엔진 설정](../../packages/upload-engine/README.md)의 `endpoint`에 이 주소를 사용한다.
 
 ## 구성
 
 | 경로                                                               | 역할                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/main/java/com/composition/upload/config/`                     | `UploadWebAppInitializer` (servlet 3.1, web.xml 없이 DispatcherServlet + 필터 2개) · `UploadWebConfig` (프로퍼티·DataSource·`@EnableScheduling`) · `UploadCoreConfig` (명시 배선) · `StorageDirectoryValidator` (S1 기동 거부)                    |
+| `src/main/java/com/composition/upload/config/`                     | `UploadWebAppInitializer` (servlet 3.1, DispatcherServlet과 필터 2개 등록) · `UploadWebConfig` (프로퍼티·DataSource·`@EnableScheduling`) · `UploadCoreConfig` (명시 배선) · `StorageDirectoryValidator` (S1 기동 거부)                            |
 | `.../web/TusController.java`                                       | 변형 ① — jar 무의존 TUS core + creation + expiration + termination + checksum. PATCH 는 `request.getInputStream()` → `RandomAccessFile.seek(offset)` 1회 쓰기                                                                                     |
 | `.../web/MethodOverrideFilter.java`                                | `POST + X-HTTP-Method-Override: PATCH\|DELETE` (계약 §4)                                                                                                                                                                                          |
 | `.../web/CsrfHeaderFilter.java` · `CsrfTokens.java`                | 세션 토큰 ↔ `X-CSRF-TOKEN` 헤더 (P5) — 없으면 403                                                                                                                                                                                                 |
@@ -29,7 +29,7 @@
 | `upload.storage.dir`                       | `${java.io.tmpdir}/composition-uploads` | 파일 바이트 저장 디렉터리. **웹루트 (`getRealPath("/")`) 하위면 기동 실패** (예외 메시지에 두 경로) |
 | `upload.maxSize`                           | `10737418240` (10 GiB)                  | `Tus-Max-Size`                                                                                      |
 | `upload.chunk.maxBytes`                    | `67108864` (64 MiB)                     | PATCH 1회 상한 (초과 413) — 클라이언트 `chunkSize` 상한과 맞춘다                                    |
-| `upload.ttlHours`                          | `24`                                    | `Upload-Expires` = 마지막 PATCH + TTL                                                               |
+| `upload.ttlHours`                          | `24`                                    | 생성 또는 마지막 PATCH 시각 + TTL. 활성 세션에 적용                                                 |
 | `upload.gcIntervalMillis`                  | `600000`                                | TTL GC 주기                                                                                         |
 | `upload.quota.maxActivePerOwner`           | `10`                                    | 소유자당 동시 활성 업로드 (초과 429)                                                                |
 | `upload.allowedExtensions`                 | `pdf,png,jpg,…`                         | 확장자 화이트리스트 (소문자). 확장자 없는 파일은 거부                                               |
@@ -39,7 +39,7 @@
 | `upload.jdbc.driver/url/username/password` | H2 파일 DB (Oracle 모드)                | JNDI 가 없을 때 직접 연결 (개발)                                                                    |
 | `upload.jdbc.initSchema`                   | `h2`                                    | `h2` = 기동 시 `schema-h2.sql` 실행 · `none` = Oracle (DBA 가 `schema-oracle.sql` 1회)              |
 
-인증: 기본 `SessionOwnerResolver` — 컨테이너 `getUserPrincipal()` 이름 → 없으면 세션 속성 `UPLOAD_OWNER_ID` → 없으면 401. 애플리케이션 로그인이 세션 속성을 넣거나 `OwnerResolver` 구현 1개를 바꿔 끼운다 (`UploadCoreConfig#ownerResolver`).
+인증: 기본 `SessionOwnerResolver` — 컨테이너 `getUserPrincipal()` 이름 → 없으면 세션 속성 `UPLOAD_OWNER_ID` → 없으면 401. 단, 상태 변경 요청에서 CSRF 검증에 먼저 실패하면 403이다. 애플리케이션 로그인이 세션 속성을 넣거나 `OwnerResolver` 구현 1개를 바꿔 끼운다 (`UploadCoreConfig#ownerResolver`).
 
 ## 빌드 · 실행
 
@@ -89,17 +89,17 @@ Tomcat/Apache 앞단 knob (Timeout · maxSwallowSize · LimitRequestBody · WAF 
 
 `mvn -q test` 는 이 표 전체를 돈다. 배선은 `TestConfig` (H2 in-memory `MODE=Oracle` + `java.io.tmpdir` 저장) → `UploadCoreConfig` 그대로 — 운영과 같은 필터 체인 (override → CSRF).
 
-## 사용자 실행 명령 (G2 — 작성 머신에서 차단됐던 항목, 2026-09-17 실행 결과 병기)
+## 사용자 실행 명령
 
-| 항목                       | 명령                                                                                                                                                                                                              | 기대                                                                                      |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| G2b-1 단위·MockMvc         | `cd examples/upload-server-spring && mvn -q test`                                                                                                                                                                 | `BUILD SUCCESS`, 실패 0 (`target/surefire-reports/`) — **PASS 52/52 (09-17)**             |
-| G2b-2 기동 거부 실물       | `mvn cargo:run -Dupload.storage.dir="$PWD/target/cargo/configurations/tomcat9x/webapps/upload/WEB-INF/uploads"`                                                                                                   | 컨텍스트 기동 실패, 로그에 `must be outside the web root (ADR-201 S1)` — **확인 (09-17)** |
-| G2b-3 1GB 업로드→중단→재개 | `mvn cargo:run` 후 `examples/upload-client-jsp` README 절차 (브라우저) 또는 클라이언트 스위트 `pnpm -F @composition/upload test:server -- --endpoint http://localhost:8080/upload/upload` (엔진 worktree 가 제공) | 중단 후 HEAD offset 부터 재개, 재전송 ≤ chunkSize, 최종 APPROVED                          |
-| G2a tusd 대조군            | tusd release 바이너리 (darwin-arm64, Go·docker 불요): `tusd -upload-dir /tmp/tusd -port 1080` → 같은 스위트 `--endpoint http://localhost:1080/files/`                                                             | 참조 서버와 같은 케이스 PASS — 다르면 참조 서버 방언 → 서버 수정                          |
-| 변형 ② 컴파일              | `mvn -q -P tus-lib compile`                                                                                                                                                                                       | 컴파일 성공 — **확인 (09-17, `mvn -P tus-lib test` 52/52)**                               |
+| 확인 항목             | 실행 방법                                                                                                                     | 기대 결과                                                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 단위·MockMvc          | `examples/upload-server-spring`에서 `mvn -q test`                                                                             | `target/surefire-reports/`에서 결과 확인                                                                                            |
+| 웹루트 하위 저장 거부 | 같은 위치에서 `mvn cargo:run -Dupload.storage.dir="$PWD/target/cargo/configurations/tomcat9x/webapps/upload/WEB-INF/uploads"` | 컨텍스트 기동 실패, 로그에 `must be outside the web root (ADR-201 S1)` 표시                                                         |
+| 1GB 업로드·중단·재개  | `mvn cargo:run` 후 [JSP 예제의 실행 절차](../upload-client-jsp/README.md)를 따른다.                                           | HEAD가 알려 준 offset부터 재개한다. 승인된 파일만 다운로드할 수 있다.                                                               |
+| tusd 대조군           | 저장소 루트에서 `TUSD_BIN=/path/to/tusd pnpm -F @composition/upload test src/tusd.conformance.test.ts`                        | [대조 검사](../../packages/upload-engine/src/tusd.conformance.test.ts)가 임시 포트에서 tusd를 시작한다. 바이너리가 없으면 건너뛴다. |
+| 선택 프로파일         | `examples/upload-server-spring`에서 `mvn -q -P tus-lib compile`                                                               | 위임 예제 컴파일 성공                                                                                                               |
 
-CI: `.github/workflows/upload-server-java.yml` — push/PR 에서 `examples/upload-server-spring/**` 변경 시 JDK 8 로 `mvn -q -B test`. 이 저장소는 `gh` 미인증이라 러너 결과를 세션에서 관측하지 못한다 — 로컬 `mvn -q test` PASS 로그가 게이트 근거다 (ADR-198 잔여와 같은 상태).
+[Java CI](../../.github/workflows/upload-server-java.yml)는 JDK 8에서 기본 테스트를 실행한다. `tus-lib` 컴파일은 별도 단계로 실행하며 해당 단계의 실패만으로 전체 작업이 실패하지는 않는다.
 
 ## 보안 의무 ↔ 코드 (계약 §8)
 

@@ -159,7 +159,7 @@ ADR-063 과의 관계: ADR-063 은 D3 시각 SSOT 를 "Spec" 으로 불렀다. �
 
 ## Gates
 
-공통 기반 Gate(G0~G3)는 family cutover 착수 전 1회 통과한다. family cutover Gate(G4~G6)는 family 마다 반복 적용하며 한 family 의 4경로를 동시에 검증한다. G7 은 전 family 가 `cutover:"catalog"` 에 도달했을 때 1회 통과한다.
+공통 기반 Gate(G0~~G3)는 family cutover 착수 전 1회 통과한다. family cutover Gate(G4~~G6)는 family 마다 반복 적용하며 한 family 의 4경로를 동시에 검증한다. G7 은 전 family 가 `cutover:"catalog"` 에 도달했을 때 1회 통과한다.
 
 | Gate   | 시점                             | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 실패 시 대안                                      |
 | ------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -194,7 +194,7 @@ ADR-063 과의 관계: ADR-063 은 D3 시각 SSOT 를 "Spec" 으로 불렀다. �
 
 ## Phase 0 Inventory Recalibration (2026-05-30)
 
-> Phase 0 inventory(Gate G1) 실측으로 본문 추정 3개를 교정한다. **결정(대안 E)·Hard Constraints·Alternatives 는 불변** — 위험 calibration + 카운트 정정만 한다. 근거 데이터: [`docs/reference/audits/2026-05-30-canonical-component-inventory.md`](../../reference/audits/2026-05-30-canonical-component-inventory.md). review: [`docs/adr/reviews/142.md`](../reviews/142.md) Round 2.
+> Phase 0 inventory(Gate G1) 실측으로 본문 추정 3개를 교정한다. **결정(대안 E)·Hard Constraints·Alternatives 는 불변** — 위험 calibration + 카운트 정정만 한다. 근거 데이터: [2026-05-30 컴포넌트 인벤토리](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-05-30-canonical-component-inventory.md). review: [`docs/adr/reviews/142.md`](../reviews/142.md) Round 2.
 
 | 항목                                | 본문 추정                          | 실측 교정                                                                                                               | 근거 (inventory §)                                                                          |
 | ----------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |

@@ -315,15 +315,15 @@ pnpm install  # lockfile 자동 재생성
 
 ### 5-1. 프로젝트 문서
 
-| 파일                                          | 변경 내용                        |
-| --------------------------------------------- | -------------------------------- |
-| `README.md`                                   | 프로젝트명, 설명                 |
-| `CLAUDE.md`                                   | 프로젝트명, 구조 설명            |
-| `CHANGELOG.md`                                | 프로젝트명                       |
-| `docs/reference/components/COMPONENT_SPEC.md` | `@composition/specs` 참조 (30곳) |
-| `docs/reference/MONOREPO.md`                  | 패키지 구조 설명 (85곳)          |
-| `docs/adr/*.md`                               | ADR 내 참조 (~20곳)              |
-| `.claude/**/*.md`                             | 규칙/스킬 문서                   |
+| 파일                                                                                                                                 | 변경 내용                        |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `README.md`                                                                                                                          | 프로젝트명, 설명                 |
+| `CLAUDE.md`                                                                                                                          | 프로젝트명, 구조 설명            |
+| `CHANGELOG.md`                                                                                                                       | 프로젝트명                       |
+| [당시 컴포넌트 설계](https://github.com/rblood79/composition/blob/de952241f5abc29eca0b6fb1a10dfd2637572bf1/docs/COMPONENT_SPEC.md)   | `@composition/specs` 참조 (30곳) |
+| [당시 MONOREPO.md](https://github.com/rblood79/composition/blob/cc0886f4a0d6fbe309e1b0032bdb787b4a234fe0/docs/reference/MONOREPO.md) | 패키지 구조 설명 (85곳)          |
+| `docs/adr/*.md`                                                                                                                      | ADR 내 참조 (~20곳)              |
+| `.claude/**/*.md`                                                                                                                    | 규칙/스킬 문서                   |
 
 ### 5-2. Claude Code 설정
 

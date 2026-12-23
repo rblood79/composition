@@ -44,9 +44,9 @@ ADR-145는 ListBox에 `ListBoxItem` template child를 도입하고 `props.items`
 
 Pencil/shadcn fixture는 다음을 증명한다.
 
-- `docs/migrations/shadcn-tabs.json`: `Tab Item/Active` origin, inactive variant `ref`, `Tabs.slot`, instance children의 `descendants` override 패턴.
-- `docs/migrations/shadcn-cards.json`: `Card` origin이 header/content/actions slot frame을 갖고, variants/instances가 `ref` + `descendants`로 slot content를 교체하는 패턴.
-- `docs/migrations/shadcn-design-system.json`: `Dropdown`, `Table Row`, `Table`, `Data Table Content` 등이 slot allow-list와 reusable/ref를 조합하는 패턴.
+- [shadcn-tabs.json][tabs-146]: `Tab Item/Active` origin, inactive variant `ref`, `Tabs.slot`, instance children의 `descendants` override 패턴.
+- [shadcn-cards.json][cards-146]: `Card` origin이 header/content/actions slot frame을 갖고, variants/instances가 `ref` + `descendants`로 slot content를 교체하는 패턴.
+- [shadcn-design-system.json][design-system-146]: `Dropdown`, `Table Row`, `Table`, `Data Table Content` 등이 slot allow-list와 reusable/ref를 조합하는 패턴.
 
 다만 Pencil/shadcn fixture에는 data-bound collection repetition 샘플이 없다. 따라서 `items`/collection data에서 row projection을 만드는 부분은 Composition-specific extension으로 명시한다. React Aria ListBox의 dynamic collection은 `items`와 render function/ListBoxItem 조합을 허용하지만, Composition Builder에서는 그 render function에 해당하는 authoring template을 canonical reusable/ref로 표현한다.
 
@@ -290,11 +290,15 @@ anchor 가 제공하던 per-instance row template style override 는 제거된�
 
 - React Aria ListBox: <https://react-spectrum.adobe.com/react-aria/ListBox.html>
 - React Aria Collections: <https://react-spectrum.adobe.com/react-aria/collections.html>
-- `docs/migrations/shadcn-tabs.json`
-- `docs/migrations/shadcn-cards.json`
-- `docs/migrations/shadcn-design-system.json`
+- [shadcn-tabs.json][tabs-146]
+- [shadcn-cards.json][cards-146]
+- [shadcn-design-system.json][design-system-146]
 - [ADR-145](145-listbox-template-element-single-component-proof.md)
 - [ADR-142](142-starter-spec-component-system-cutover.md)
 - [ADR-132](132-usecollectiondata-useasynclist-alignment.md)
 - [ADR-130](130-layer3-canonical-vocabulary-alignment.md)
 - [ADR-076](076-listbox-items-ssot-hybrid.md)
+
+[tabs-146]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-tabs.json
+[cards-146]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-cards.json
+[design-system-146]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/migrations/shadcn-design-system.json

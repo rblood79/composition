@@ -43,18 +43,4 @@ Canvas는 실행 중에 규칙을 읽는다. 기본 디자인 시스템의 DOM �
 
 [생성된 CSS](../../packages/shared/src/components/styles/generated/)는 직접 편집하지 않는다. `pnpm -F @composition/rendering validate:sync`로 저장된 CSS가 생성 결과와 일치하는지 확인한다. 세부 조건은 [스타일 생성 규칙](../../.claude/skills/composition-patterns/rules/spec-build-sync.md)을 따른다.
 
-## 과거 기록 — 2025~2026년 CSS 정리
-
-아래 수치는 2025년 11월부터 2026년 3월까지의 작업 기록이다. 현재 코드의 측정값이나 성능 기준으로 사용하지 않는다.
-
-| 당시 측정 항목   |       정리 전(Phase 0) |     1~3단계 이후 |
-| ---------------- | ---------------------: | ---------------: |
-| CSS 파일         |                  105개 |            108개 |
-| CSS 줄 수        |               15,716줄 |      약 15,900줄 |
-| 색상값 직접 지정 |                   27건 |              0건 |
-| 레이어 적용률    | 85% (17개 파일 미적용) |              95% |
-| 테마 CSS 줄 수   |                  658줄 | 822줄 (파일 3개) |
-
-정리 전에는 중복 flexbox 선언 425건도 기록했다. 5단계에서 CSS 중복 로드를 정리한 뒤 `index.css`가 만든 `<style>`의 크기는 480KB에서 172KB로 약 64% 줄었고, 중복 `<style>`은 3건에서 0건이 됐다. 당시 테마 변수를 일찍 읽기 위해 `index.css`와 `foundation.css`에 함께 포함한 `theme.css` 약 5KB는 별도로 기록했다.
-
-정리 전 원문은 커밋 `b2a3af3c8e`에 포함된 파일로, 저장소 루트에서 `git show 8f826c374749712ec63d2fc806b06a7d3d674a68`로 확인할 수 있다. 당시 변경 배경은 [ADR-017](../adr/completed/017-css-override-ssot.md)과 [ADR-018](../adr/completed/018-component-css-restructure.md)에 남아 있다.
+이전 CSS 정리 전후의 측정값은 [당시 기록](https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/STYLING.md#L46-L60)에서 확인할 수 있다.

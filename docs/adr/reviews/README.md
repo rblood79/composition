@@ -1,9 +1,8 @@
 # ADR Review Logs — Layer 0 Observation Store
 
-> This directory stores structured review results for ADRs in `docs/adr/`. Written by the `review-adr` skill at its record step (Layer 0) — 설계 리뷰 · phase 구현 판독 · 수리 검증 모두 같은 파일의 다음 round; consumed by future Layer 1 pattern-extraction agents.
+> ADR 번호별로 설계 리뷰, 단계별 구현 판독, 수리 검증을 한 파일에 기록합니다. 각 회차의 판정과 근거를 보존하고, 나중에 해결한 항목은 앞선 회차의 처리 상태만 갱신합니다.
 >
-> **Schema SSOT**: this file. Design rationale: [docs/reference/schemas/ADR_REVIEW_LAYER0.md](../../reference/schemas/ADR_REVIEW_LAYER0.md).
-> **Writer**: `.claude/scripts/adr-review/writer.mjs` | **Validator**: `.claude/scripts/adr-review/validate.mjs`
+> 이 문서에서 [기록 형식](#frontmatter-schema)과 [이슈 분류](#taxonomy-13-fixed)를 관리합니다. [기록 도구](../../../.claude/scripts/adr-review/writer.mjs)가 입력을 검사하고 [검증 도구](../../../.claude/scripts/adr-review/validate.mjs)가 저장된 기록을 확인합니다.
 
 ## File Naming
 
@@ -118,6 +117,5 @@ writer 는 같은 범위 (설계 또는 phase N) 에 같은 `kind` 의 round 가
 
 ## Related
 
-- Design spec: [ADR_REVIEW_LAYER0.md](../../reference/schemas/ADR_REVIEW_LAYER0.md)
-- Checklist seed: `.claude/rules/adr-writing.md` (§반복 패턴 선차단)
-- Skill: `.claude/skills/review-adr/SKILL.md` (결과와 기록 절)
+- [ADR 작성 규칙](../../../.claude/rules/adr-writing.md)
+- [리뷰 실행](../../../.claude/skills/review-adr/SKILL.md) · [기록 절차](../../../.claude/skills/review-adr/references/persistence.md)
