@@ -9591,8 +9591,6 @@ mod tests {
         assert_eq!(t.get_layout(h[1]).width, 70.0, "컨테이너 50 + 20");
     }
 
-    /// block `width: fit-content` 부모 안 padded leaf — shrink-to-fit 폭도 한 번만.
-    #[test]
     /// 세로 축 대조 — grid auto 행 안 padded 컨테이너 (auto 높이) 의 행 높이 · align start 배치.
     #[test]
     fn grid_auto_row_padded_container_block_axis() {
