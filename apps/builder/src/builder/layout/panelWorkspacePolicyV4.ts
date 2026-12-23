@@ -83,23 +83,6 @@ function visibleColumnHeight(
   );
 }
 
-function columnCanFit(
-  layout: PanelWorkspaceLayoutV4,
-  column: PanelWorkspaceColumnV4,
-  row: PanelWorkspaceRowV4,
-  room: number,
-): boolean {
-  const visibleRows = column.rows.filter(
-    (candidate) => layout.visibility[candidate.panelId] === true,
-  );
-  return (
-    visibleRows.reduce((sum, candidate) => sum + candidate.height, 0) +
-      row.height +
-      PANEL_WORKSPACE_GAP * visibleRows.length <=
-    room
-  );
-}
-
 function normalizeResult(
   layout: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
@@ -145,60 +128,68 @@ function isTopAnchoredZone(
   return placementZone === "top" || placementZone.startsWith("top-");
 }
 
-function placeOverflowRow(
+/**
+ * ADR-186 — a panel opened where its column has no room for it (at the panels' own heights) does
+ * not squeeze the ones that stand: it goes on in the next column, where that one has room for it
+ * (or there is none yet). It is marked so (`overflows`), and the window shows it there while it
+ * has no room for all (`moveRowsThatCannotFit`). The arrangement keeps it in its own column — the
+ * window a panel was opened in does not decide what a higher one shows (2026-12-23; before, the
+ * second column was written into the arrangement, at the panel's own default width).
+ *
+ * The two columns are the panels of the column not marked (its own) and the ones marked (beside,
+ * with the panels of the arrangement's other column) — what the arrangement's columns were.
+ */
+function markOverflowRow(
   layout: PanelWorkspaceLayoutV4,
   cluster: PanelWorkspaceClusterV4,
   placement: PanelPlacementV4,
-  side: "left" | "right",
   surfaceRect: PanelWorkspaceRect,
-  entry?: PanelWorkspaceRegistryEntry,
 ): void {
   const sourceColumn = cluster.columns[placement.columnIndex];
   const row = sourceColumn?.rows[placement.rowIndex];
   if (!sourceColumn || !row) return;
+  delete row.overflows;
+  const isShown = (candidate: PanelWorkspaceRowV4) =>
+    candidate !== row && layout.visibility[candidate.panelId] === true;
+  const height = (rows: readonly PanelWorkspaceRowV4[]) =>
+    rows.reduce((sum, candidate) => sum + candidate.height, 0) +
+    PANEL_WORKSPACE_GAP * Math.max(0, rows.length - 1);
   // The panels the opened one joins (it is shown already). Alone, it has nothing to overflow from,
   // however low the window.
-  const standing = (column: PanelWorkspaceColumnV4) =>
-    visibleColumnHeight(layout, {
-      ...column,
-      rows: column.rows.filter((candidate) => candidate !== row),
-    });
-  if (standing(sourceColumn) === 0) return;
+  const joined = sourceColumn.rows.filter(isShown);
+  if (joined.length === 0) return;
+  // A window with room for all of them shows them as one column — that is the column the panel
+  // is opened in: one that stood beside in a lower window is this column's now, and does not
+  // leave it because another is opened.
+  if (
+    height(joined) <= surfaceRect.height &&
+    height([...joined, row]) > surfaceRect.height
+  )
+    for (const candidate of joined) delete candidate.overflows;
+  const own = joined.filter((candidate) => candidate.overflows === undefined);
+  const beside = [
+    ...cluster.columns
+      .filter((column) => column !== sourceColumn)
+      .flatMap((column) => column.rows.filter(isShown)),
+    ...joined.filter((candidate) => candidate.overflows !== undefined),
+  ];
   // The room is that of the window the arrangement stands in: this one, or a higher one the
   // arrangement was made in and is only fitted to here (`fit: false`) — judged by this low window,
   // every panel opened would find no room beside the first.
-  const room = Math.max(surfaceRect.height, ...cluster.columns.map(standing));
-  if (visibleColumnHeight(layout, sourceColumn) <= room) return;
-
-  sourceColumn.rows.splice(placement.rowIndex, 1);
-  // overflow 로 옮겨 가는 패널이 자기 `defaultWidth` 를 가지면 그 폭이 하한이다.
-  // Why (2026-09-11, 리서치 U1): 종전엔 원래 column 폭만 물려받아, 편집기 (560) 가 목록
-  // column (233) 에서 넘쳐 나올 때 233 으로 열렸다 — 등록값 defaultWidth 가 무시됐다.
-  const sourceWidth = Math.max(sourceColumn.width, entry?.defaultWidth ?? 0);
-  const orderedColumns =
-    side === "left" ? cluster.columns : cluster.columns.toReversed();
-  const target = orderedColumns.find(
-    (column) =>
-      column !== sourceColumn && columnCanFit(layout, column, row, room),
-  );
-  if (target) {
-    target.rows.push(row);
-    target.width = Math.max(target.width, sourceWidth);
-    return;
-  }
-
-  if (cluster.columns.length < MAX_PANEL_WORKSPACE_COLUMNS) {
-    const column: PanelWorkspaceColumnV4 = {
-      id: `${cluster.id}:column:${row.panelId}`,
-      width: sourceWidth,
-      rows: [row],
-    };
-    if (side === "left") cluster.columns.push(column);
-    else cluster.columns.unshift(column);
-    return;
-  }
-
-  sourceColumn.rows.splice(placement.rowIndex, 0, row);
+  const room = Math.max(surfaceRect.height, height(own), height(beside));
+  if (height([...own, row]) <= room) return;
+  // (Beside: an empty column takes it, one with panels where it has room. Else it is left in its
+  //  own column, squeezed with the ones that stand.)
+  if (beside.length > 0 && height([...beside, row]) > room) return;
+  // (After every panel of the cluster opened so before it — `PanelWorkspaceRowV4.overflows`.)
+  row.overflows =
+    1 +
+    Math.max(
+      0,
+      ...cluster.columns.flatMap((column) =>
+        column.rows.map((candidate) => candidate.overflows ?? 0),
+      ),
+    );
 }
 
 /**
@@ -351,14 +342,7 @@ export function activatePanelWorkspacePanelV4(
     (side === "left" || side === "right") &&
     cluster.placementZone === PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL[side]
   ) {
-    placeOverflowRow(
-      next,
-      cluster,
-      placement,
-      side,
-      surfaceRect,
-      entry ?? undefined,
-    );
+    markOverflowRow(next, cluster, placement, surfaceRect);
   }
   next.clusterFocusOrder = [
     ...next.clusterFocusOrder.filter((clusterId) => clusterId !== cluster.id),

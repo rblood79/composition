@@ -283,7 +283,8 @@ describe("ADR-922 PanelWorkspace production runtime", () => {
         ),
       );
     expect(cluster?.columns.map((column) => column.rows)).toEqual([
-      [{ panelId: "history", height: 450 }],
+      // (Opened where the column had no room: beside while that is so — `overflows`.)
+      [{ panelId: "history", height: 450, overflows: 1 }],
       [{ panelId: "properties", height: 520 }],
     ]);
     expect(runtime.value.getLayout().railOrder.right).toEqual([

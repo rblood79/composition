@@ -404,6 +404,11 @@ function insertPanelEdge(
       panelId: session.panelId,
       height: detached.height,
     });
+    // The user stacked the panel on the ones shown here: they are this column's now — one that
+    // was opened without room (`overflows`) does not leave it for the next column again.
+    for (const row of targetColumn.rows)
+      if (detached.layout.visibility[row.panelId] === true)
+        delete row.overflows;
   } else {
     // Hidden-only columns do not consume solved workspace width. A transient
     // third raw column is folded into the second column by v3 normalization.

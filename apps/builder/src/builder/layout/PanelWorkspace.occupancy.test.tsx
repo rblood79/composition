@@ -15,7 +15,10 @@ import {
 import { createPanelWorkspaceRegistryEntry } from "./panelWorkspaceLayoutV2";
 import { dispatchPanelWorkspaceActivation } from "./panelWorkspaceActivationDispatcher";
 import type { PanelWorkspaceLayoutV2 } from "./panelWorkspaceLayoutV2";
-import type { PanelWorkspaceLayoutV4 } from "./panelWorkspaceLayoutV4";
+import {
+  solvePanelWorkspaceLayoutV4,
+  type PanelWorkspaceLayoutV4,
+} from "./panelWorkspaceLayoutV4";
 import { migratePanelWorkspaceLayoutV2ToV4 } from "./panelWorkspaceLayoutV4Migration";
 import {
   beginPanelWorkspaceDragSession,
@@ -457,24 +460,41 @@ describe("PanelWorkspace full-screen canvas shell", () => {
     clickRailButton("left", "codeView");
     clickRailButton("left", "settings");
 
-    const updated = useBuilderUiStore.getState().panelWorkspaceLayout!;
-    const updatedRight = updated.clusters.find(
-      (cluster) => cluster.placementZone === "top-right",
-    );
-    const updatedLeft = updated.clusters.find(
-      (cluster) => cluster.placementZone === "top-left",
-    );
-    expect(updated.version).toBe(4);
-    expect(
-      updatedRight?.columns.map((column) =>
-        column.rows.map((row) => row.panelId),
-      ),
-    ).toEqual([["events"], ["properties", "history"]]);
-    expect(
-      updatedLeft?.columns.map((column) =>
-        column.rows.map((row) => row.panelId),
-      ),
-    ).toEqual([["navigator", "codeView"], ["settings"]]);
+    // 저장되는 배치는 한 열이다 (자리 없이 연 패널에 표시만) — 반대쪽 column 은 창이 보여 주는 모습이다
+    // (2026-12-23: 여는 순간의 창 높이가 배치의 열을 정하지 않는다).
+    const saved = useBuilderUiStore.getState().panelWorkspaceLayout!;
+    const solved = solvePanelWorkspaceLayoutV4(saved, TEST_REGISTRY, {
+      width: 1600,
+      height: 852,
+    });
+    if (!solved.ok) throw new Error(solved.error);
+    const shownColumns = (
+      layout: PanelWorkspaceLayoutV4,
+      zone: "top-left" | "top-right",
+    ) =>
+      layout.clusters
+        .find((cluster) => cluster.placementZone === zone)!
+        .columns.map((column) =>
+          column.rows
+            .filter((row) => layout.visibility[row.panelId] === true)
+            .map((row) => row.panelId),
+        )
+        .filter((rows) => rows.length > 0);
+    expect(saved.version).toBe(4);
+    expect(shownColumns(saved, "top-right")).toEqual([
+      ["properties", "history", "events"],
+    ]);
+    expect(shownColumns(saved, "top-left")).toEqual([
+      ["navigator", "codeView", "settings"],
+    ]);
+    expect(shownColumns(solved.value.layout, "top-right")).toEqual([
+      ["events"],
+      ["properties", "history"],
+    ]);
+    expect(shownColumns(solved.value.layout, "top-left")).toEqual([
+      ["navigator", "codeView"],
+      ["settings"],
+    ]);
   });
 
   it("cross-rail snap은 anchor 기준 outer edge와 shared column splitter 하나를 렌더링한다", () => {

@@ -213,7 +213,9 @@ describe("ADR-186 G4 v4 panel policy", () => {
     ]);
   });
 
-  it("overflow 로 새 column 을 얻는 패널은 자기 defaultWidth 를 받는다 (리서치 U1)", () => {
+  // 2026-12-23 — 옆 열의 폭은 원래 열의 폭이다 (리서치 U1 의 「자기 defaultWidth」 를 대체 — 창 크기가
+  // 패널 폭을 바꾸지 않는다). 직접 끈 폭은 `overflowWidth` 로 남는다.
+  it("자리가 없어 옆 열에 서는 패널은 원래 열의 폭을 받는다", () => {
     const registry = REGISTRY.map((entry) =>
       entry.id === "settings" ? { ...entry, defaultWidth: 560 } : entry,
     );
@@ -236,7 +238,77 @@ describe("ADR-186 G4 v4 panel policy", () => {
       cluster?.columns.map((column) => column.rows.map((r) => r.panelId)),
     ).toEqual([["navigator", "components"], ["settings"]]);
     expect(cluster?.columns[0]?.width).toBe(200);
-    expect(cluster?.columns[1]?.width).toBe(560);
+    expect(cluster?.columns[1]?.width).toBe(200);
+  });
+
+  // 2026-12-23 — 여는 순간의 창 높이는 저장되는 배치의 열을 정하지 않는다. 자리가 없던 패널이라는
+  // 표시 (`overflows`) 만 남고, 옆 열은 창에 맞출 때 생긴다.
+  it("자리가 없어도 배치는 한 열이다 — 자리 없이 연 패널에 표시만 남는다 (fit: false)", () => {
+    let layout = requireLayout(
+      createDefaultPanelWorkspaceLayoutV4(
+        REGISTRY,
+        SURFACE_RECT,
+        {},
+        {
+          fit: false,
+        },
+      ),
+    );
+    for (const id of ["navigator", "components", "settings"] as const) {
+      const result = activatePanelWorkspacePanelV4(
+        layout,
+        REGISTRY,
+        id,
+        SURFACE_RECT,
+        { fit: false },
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error(result.error);
+      layout = result.value.layout;
+    }
+    const cluster = layout.clusters.find((c) => c.placementZone === "top-left");
+    const shown = cluster!.columns.map((column) =>
+      column.rows
+        .filter((row) => layout.visibility[row.panelId] === true)
+        .map((row) => [row.panelId, row.overflows]),
+    );
+    expect(shown.filter((rows) => rows.length > 0)).toEqual([
+      [
+        ["navigator", undefined],
+        ["components", undefined],
+        ["settings", 1],
+      ],
+    ]);
+    // 저장하고 다시 읽어도 표시가 남는다.
+    const parsed = parsePanelWorkspaceLayoutV4(
+      JSON.parse(JSON.stringify(layout)),
+      REGISTRY,
+      SURFACE_RECT,
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(rowsByColumn(parsed.value, "top-left")).toEqual([
+      ["navigator", "components"],
+      ["settings"],
+    ]);
+    // 자리가 있는 창에서 열면 표시가 없다.
+    const roomy = { width: 1200, height: 900 };
+    let high = requireLayout(
+      createDefaultPanelWorkspaceLayoutV4(REGISTRY, roomy, {}, { fit: false }),
+    );
+    for (const id of ["navigator", "components", "settings"] as const) {
+      const result = activatePanelWorkspacePanelV4(high, REGISTRY, id, roomy, {
+        fit: false,
+      });
+      if (!result.ok) throw new Error(result.error);
+      high = result.value.layout;
+    }
+    expect(
+      high.clusters
+        .flatMap((c) => c.columns)
+        .flatMap((column) => column.rows)
+        .some((row) => row.overflows),
+    ).toBe(false);
   });
 
   it("snapTo 패널은 anchor 옆 새 column 으로 스냅하고, column 상한이면 anchor 아래 행으로 간다 (ADR-212 HC2)", () => {
@@ -438,6 +510,16 @@ describe("ADR-186 G4 v4 panel policy", () => {
       layout.clusters.find((cluster) => cluster.placementZone === zone)!
         .columns;
     const left = (layout: PanelWorkspaceLayoutV4) => columns(layout);
+    /** What the window shows of an arrangement. */
+    const fitted = (layout: PanelWorkspaceLayoutV4) => {
+      const solved = solvePanelWorkspaceLayoutV4(
+        layout,
+        REGISTRY,
+        SURFACE_RECT,
+      );
+      if (!solved.ok) throw new Error(solved.error);
+      return solved.value.layout;
+    };
     const fresh = (registry = REGISTRY) =>
       requireLayout(
         createDefaultPanelWorkspaceLayoutV4(
@@ -473,13 +555,26 @@ describe("ADR-186 G4 v4 panel policy", () => {
       }
     });
 
-    it("panels that never stood together go by the overflow rule, each closed alone or not", () => {
+    it("panels that never stood together go by the overflow rule (the last beside), each closed alone or not", () => {
       let layout = fresh();
       for (const panelId of ["navigator", "components", "settings"] as const)
         layout = toggle(toggle(layout, panelId), panelId);
       for (const panelId of ["navigator", "components", "settings"] as const)
         layout = toggle(layout, panelId);
-      expect(rowsByColumn(layout, "top-left")).toEqual([
+      // (The arrangement: one column, the one opened without room marked — the window shows it
+      //  beside.)
+      expect(
+        left(layout).map((column) =>
+          column.rows.map((row) => [row.panelId, row.overflows]),
+        ),
+      ).toEqual([
+        [
+          ["navigator", undefined],
+          ["components", undefined],
+          ["settings", 1],
+        ],
+      ]);
+      expect(rowsByColumn(fitted(layout), "top-left")).toEqual([
         ["navigator", "components"],
         ["settings"],
       ]);
@@ -531,14 +626,17 @@ describe("ADR-186 G4 v4 panel policy", () => {
       expect(left(normal.value)).toEqual(left(arranged()));
     });
 
-    it("a panel never opened there still goes to the next column when the column has no room", () => {
+    it("a panel never opened there still stands in the next column when the column has no room — the arrangement one column", () => {
       const two = arranged();
       two.visibility = { navigator: true, components: true };
+      const opened = toggle(two, "settings");
       expect(
-        left(toggle(two, "settings")).map((column) =>
-          column.rows.map((row) => row.panelId),
-        ),
-      ).toEqual([["navigator", "components"], ["settings"]]);
+        left(opened).map((column) => column.rows.map((row) => row.panelId)),
+      ).toEqual([["navigator", "components", "settings"]]);
+      expect(rowsByColumn(fitted(opened), "top-left")).toEqual([
+        ["navigator", "components"],
+        ["settings"],
+      ]);
     });
 
     it.each([

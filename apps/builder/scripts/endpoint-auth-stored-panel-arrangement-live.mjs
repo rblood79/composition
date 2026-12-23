@@ -13,6 +13,9 @@
 //      shows one column again, the two panels at the heights given. The width of the column the
 //      low window made: kept there, one column in a high window.
 //   P. a Builder first opened in a low window: a panel opened there has its own height in a high one.
+//   Q. a panel opened where its column has no room for it: beside there (at the column's width, the
+//      panels that stand not squeezed), in its own column in a window with room.
+//   R. the window's height alone moves no panel from one side to the other (short of room for all).
 //   BUILDER_URL=http://localhost:5173 LOCALE=ko-KR node apps/builder/scripts/endpoint-auth-stored-panel-arrangement-live.mjs [out-dir]
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -492,6 +495,91 @@ try {
     "P Components opened in a Builder first opened 460 high: in a high window it has its own height (520)",
     lowFirst.components[3] < 460 && grown.components[3] === 520,
     { lowFirst, grown },
+  );
+  await b.close();
+
+  // Q — a panel opened where its column has no room for it (at the panels' own heights)
+  b = await builder("panel opened without room live", LOW);
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.data, true);
+  const besideLow = await b.frames();
+  await b.size(TALL);
+  const underHigh = await b.frames();
+  await b.size(LOW);
+  const besideAgain = await b.frames();
+  await b.reload();
+  const besideLoaded = await b.frames();
+  check(
+    "Q Data opened beside the Navigator in a window 560 high: beside there at the column's width (228), under the Navigator in a high window, beside again — and loaded again — in the low one",
+    besideLow.datatable[0] > besideLow.navigator[0] &&
+      besideLow.datatable[2] === 228 &&
+      underHigh.datatable[0] === underHigh.navigator[0] &&
+      underHigh.datatable[1] > underHigh.navigator[1] &&
+      underHigh.navigator[3] === 320 &&
+      underHigh.datatable[3] === 520 &&
+      same(besideAgain, besideLow) &&
+      same(besideLoaded, besideLow),
+    { besideLow, underHigh, besideAgain, besideLoaded },
+  );
+  await b.close();
+
+  b = await builder("panel opened without room mid live", {
+    width: 1700,
+    height: 960,
+  });
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.components, true);
+  const two = await b.frames();
+  await b.toggle(T.data, true);
+  const three = await b.frames();
+  await b.size(TALL);
+  const threeHigh = await b.frames();
+  check(
+    "Q Data opened where the Navigator and Components leave no room (960 high — their minimums would fit): beside, the two not squeezed; one column in a high window",
+    two.components[0] === two.navigator[0] &&
+      same(three.navigator, two.navigator) &&
+      same(three.components, two.components) &&
+      three.datatable[0] > three.navigator[0] &&
+      three.datatable[2] === 228 &&
+      three.datatable[3] === 520 &&
+      threeHigh.datatable[0] === threeHigh.navigator[0] &&
+      threeHigh.components[0] === threeHigh.navigator[0] &&
+      threeHigh.datatable[3] === 520,
+    { two, three, threeHigh },
+  );
+  await b.close();
+
+  // R — the window's height alone moves no panel from one side to the other
+  b = await builder("panel sides kept live", { width: 1700, height: 850 });
+  await b.toggle(T.components, true);
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.data, true);
+  /** The shown panels column by column (by their left edge), top to bottom. */
+  const sides = (found) =>
+    Object.entries(
+      Object.groupBy(Object.entries(found), ([, frame]) => frame[0]),
+    )
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([, panels]) =>
+        panels.sort(([, a], [, b]) => a[1] - b[1]).map(([id]) => id),
+      );
+  const sidesOpened = sides(await b.frames());
+  const sidesSeen = {};
+  for (const height of [900, 950, 1000, 1100, 1300]) {
+    await b.size({ width: 1700, height });
+    sidesSeen[height] = sides(await b.frames());
+  }
+  await b.size(TALL);
+  const sidesAllFit = sides(await b.frames());
+  await b.size({ width: 1700, height: 850 });
+  const sidesBack = sides(await b.frames());
+  check(
+    "R Components · Navigator · Data opened in a window 850 high: at 900 – 1300 the panels stand on the sides they were opened on, one column in a window with room for all, as opened at 850 again",
+    sidesOpened.length === 2 &&
+      Object.values(sidesSeen).every((found) => same(found, sidesOpened)) &&
+      sidesAllFit.length === 1 &&
+      same(sidesBack, sidesOpened),
+    { sidesOpened, sidesSeen, sidesAllFit, sidesBack },
   );
   await b.close();
 } catch (error) {

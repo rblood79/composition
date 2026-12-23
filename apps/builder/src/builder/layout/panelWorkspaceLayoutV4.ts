@@ -73,6 +73,18 @@ export interface PanelWorkspaceRowV4 {
    * shows the panel in its own column again, and a low one the next column this wide.
    */
   overflowWidth?: number;
+  /**
+   * The panel was opened where its column had no room for it and went on beside it
+   * (`activatePanelWorkspacePanelV4` — opening a panel does not squeeze the ones that stand,
+   * ADR-186). While a window has no room for all the column's panels at their own heights, it
+   * stands in the next column. That column is the window's: the arrangement keeps the panel in
+   * its own, and a window with room for all shows it there. Decided once, when the panel is
+   * opened — a window's height does not move a panel from one side to the other. Absent, the
+   * panel is the column's (squeezed with the others in a window too low for them).
+   *
+   * The number is the order such panels of a cluster were opened in — their order beside.
+   */
+  overflows?: number;
 }
 
 export interface PanelWorkspaceClosedPlaceV4 {
@@ -126,11 +138,17 @@ interface RawPanelWorkspaceRowV4 {
   height: number;
   closedHere?: { width: number; with: string[] };
   overflowWidth?: number;
+  overflows?: number;
 }
 
 /** A row's `overflowWidth` as stored, or nothing where it is not one (it is only a preference). */
 function overflowWidthOf(value: unknown): { overflowWidth?: number } {
   return isFiniteNumber(value) && value > 0 ? { overflowWidth: value } : {};
+}
+
+/** A row's `overflows` as stored, or nothing where it is not set. */
+function overflowsOf(value: unknown): { overflows?: number } {
+  return isFiniteNumber(value) && value > 0 ? { overflows: value } : {};
 }
 
 /** A row's `closedHere` as stored, or nothing where it is not one (it is only a preference). */
@@ -337,6 +355,7 @@ function parseRawLayout(
           height: rowValue.height,
           ...(closedHere ? { closedHere } : {}),
           ...overflowWidthOf(rowValue.overflowWidth),
+          ...overflowsOf(rowValue.overflows),
         });
       }
       columns.push({ id: columnValue.id, width: columnValue.width, rows });
@@ -425,6 +444,7 @@ function rawToTypedLayout(
               }
             : {}),
           ...overflowWidthOf(row.overflowWidth),
+          ...overflowsOf(row.overflows),
         })),
       })),
     })),
@@ -458,11 +478,19 @@ function fitTrackSizes(
   return fitted.map((value) => Math.floor((value * available) / total));
 }
 
+/** What a sum of fitted heights may be over the window's height by (floating point). */
+const FIT_ROUNDING = 0.5;
+
 /**
- * ADR-186 — a column too low for its panels continues in the next one. Opening a panel does this by
- * the panels' own heights (`placeOverflowRow`); here the column cannot hold even their minimums (the
- * window got lower, or both columns were taken), so rows move — the lowest that fits elsewhere
- * first — until it can.
+ * ADR-186 — a column too low for its panels continues in the next one. Two measures:
+ *
+ * - A column with no room for all its panels at their own heights: the ones opened without room
+ *   (`overflows`) stand in the next column — all of them, in the order they were opened in.
+ *   Which panel that is was decided when it was opened; here only whether all fit.
+ * - Else rows move only when the column cannot hold even the panels' minimums (the window got
+ *   lower, or both columns were taken) — the lowest that fits elsewhere first — until it can.
+ *
+ * Both are this window's: the arrangement keeps every panel in its own column.
  */
 function moveRowsThatCannotFit(
   cluster: PanelWorkspaceClusterV4,
@@ -487,49 +515,106 @@ function moveRowsThatCannotFit(
       PANEL_WORKSPACE_GAP * Math.max(0, used.length - 1),
     );
   };
+  /** A column for `row` beside `source` — the second column opens toward the workspace's middle. */
+  const beside = (
+    source: PanelWorkspaceColumnV4,
+    row: PanelWorkspaceRowV4,
+  ): PanelWorkspaceColumnV4 => {
+    const column: PanelWorkspaceColumnV4 = {
+      id: uniqueId(`${cluster.id}:column:${row.panelId}`, usedColumnIds),
+      width: source.width,
+      rows: [],
+    };
+    if (cluster.placementZone.endsWith("right"))
+      cluster.columns.unshift(column);
+    else cluster.columns.push(column);
+    return column;
+  };
+  const place = (
+    source: PanelWorkspaceColumnV4,
+    target: PanelWorkspaceColumnV4,
+    row: PanelWorkspaceRowV4,
+  ): void => {
+    // (A column this panel is the first shown in: the width the user gave it the last time the
+    //  window made it, else the one the panel is shown at — the window does not change a width,
+    //  and the panel's own default is for a column it opens alone.)
+    if (shown(target).length === 0)
+      target.width = row.overflowWidth ?? source.width;
+    source.rows.splice(source.rows.indexOf(row), 1);
+    target.rows.push(row);
+  };
+  /** The column that takes `row` out of `source` — one whose panels with it `fit` — or none. */
+  const columnFor = (
+    source: PanelWorkspaceColumnV4,
+    row: PanelWorkspaceRowV4,
+    fit: (rows: readonly PanelWorkspaceRowV4[]) => boolean,
+  ): PanelWorkspaceColumnV4 | undefined => {
+    const rest = shown(source).filter((candidate) => candidate !== row);
+    const others = cluster.columns.filter((column) => column !== source);
+    const takes = (target: PanelWorkspaceColumnV4 | null) => {
+      const rows = [...(target ? shown(target) : []), row];
+      return (
+        fit(rows) &&
+        minimumWidth([
+          rest,
+          rows,
+          ...others.filter((column) => column !== target).map(shown),
+        ]) <= surfaceRect.width
+      );
+    };
+    return (
+      others.find(takes) ??
+      (cluster.columns.length < MAX_PANEL_WORKSPACE_COLUMNS && takes(null)
+        ? beside(source, row)
+        : undefined)
+    );
+  };
   const move = (source: PanelWorkspaceColumnV4): boolean => {
     for (const row of shown(source).toReversed()) {
-      const rest = shown(source).filter((candidate) => candidate !== row);
-      const others = cluster.columns.filter((column) => column !== source);
-      const takes = (target: PanelWorkspaceColumnV4 | null) => {
-        const rows = [...(target ? shown(target) : []), row];
-        return (
-          minimumHeight(rows) <= surfaceRect.height &&
-          minimumWidth([
-            rest,
-            rows,
-            ...others.filter((column) => column !== target).map(shown),
-          ]) <= surfaceRect.width
-        );
-      };
-      let target = others.find(takes);
-      if (
-        !target &&
-        cluster.columns.length < MAX_PANEL_WORKSPACE_COLUMNS &&
-        takes(null)
-      ) {
-        target = {
-          id: uniqueId(`${cluster.id}:column:${row.panelId}`, usedColumnIds),
-          // (The width the panel is shown at — it is open already, unlike one being opened.)
-          width: source.width,
-          rows: [],
-        };
-        // The second column opens toward the middle of the workspace.
-        if (cluster.placementZone.endsWith("right"))
-          cluster.columns.unshift(target);
-        else cluster.columns.push(target);
-      }
+      const target = columnFor(
+        source,
+        row,
+        (rows) => minimumHeight(rows) <= surfaceRect.height,
+      );
       if (!target) continue;
-      // (A column this panel is the first shown in: the width the user gave it the last time the
-      //  window made it, else the one the panel is shown at.)
-      if (shown(target).length === 0)
-        target.width = row.overflowWidth ?? source.width;
-      source.rows.splice(source.rows.indexOf(row), 1);
-      target.rows.push(row);
+      place(source, target, row);
       return true;
     }
     return false;
   };
+  /** The panels' heights as the window can show them (one alone is never higher than it). */
+  const ownHeight = (rows: readonly PanelWorkspaceRowV4[]) =>
+    rows.reduce(
+      (sum, row) =>
+        sum +
+        Math.min(
+          Math.max(row.height, entries.get(row.panelId)?.minHeight ?? 0),
+          surfaceRect.height,
+        ),
+      PANEL_WORKSPACE_GAP * Math.max(0, rows.length - 1),
+    );
+  /**
+   * The panels opened without room leave a column their own heights do not all fit. (Heights the
+   * window divided add up to its height but for the rounding of a sum: fitted again, such a
+   * column is no higher than the window.)
+   */
+  const moveOpenedWithoutRoom = (source: PanelWorkspaceColumnV4): void => {
+    const rows = shown(source);
+    // (With none of its own shown, the column is theirs: they stand in it as one column.)
+    if (
+      !rows.some((candidate) => candidate.overflows === undefined) ||
+      ownHeight(rows) <= surfaceRect.height + FIT_ROUNDING
+    )
+      return;
+    for (const row of rows
+      .filter((candidate) => candidate.overflows !== undefined)
+      .toSorted((a, b) => (a.overflows ?? 0) - (b.overflows ?? 0))) {
+      // (Where the next column has no width to stand in, the panel stays.)
+      const target = columnFor(source, row, () => true);
+      if (target) place(source, target, row);
+    }
+  };
+  for (const column of [...cluster.columns]) moveOpenedWithoutRoom(column);
   for (const column of [...cluster.columns])
     while (
       shown(column).length > 1 &&
@@ -766,6 +851,7 @@ export function normalizePanelWorkspaceLayoutV4(
             : entry.defaultHeight,
           ...closedPlace(sourceRow, visibility[entry.id] === true, entries),
           ...overflowWidthOf(sourceRow.overflowWidth),
+          ...overflowsOf(sourceRow.overflows),
         });
       }
     });
