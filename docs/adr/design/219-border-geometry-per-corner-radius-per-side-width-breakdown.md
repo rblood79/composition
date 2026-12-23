@@ -4,7 +4,7 @@
 
 ## 1. 범위 · 선행 관계 (분리 4질문 lock-in)
 
-본 ADR 은 기존 ADR 의 fork 가 아니라 시안 (`docs/design/panel-ui` 02 Style 탭 ③④) 의 선행 결정이다. 그래도 의존 방향은 적어 둔다.
+이 ADR은 당시 Style 탭에서 제안한 코너별 반경과 변별 폭을 [테두리 편집기](../../../apps/builder/src/builder/panels/styles/sections/BorderSection.tsx)에 도입하기 위한 선행 결정이다. 기존 ADR에서 분리한 사항은 없다.
 
 1. **base / 응용**: ADR-909 (store longhand 정책 ↔ consumer 정규화) 가 base, 본 ADR 은 border 채널에의 응용 — 909 의 "shorthand 는 저장에 없다" 를 그대로 옮기지 않고 (대안 C 기각) "균일 shorthand / 비균일 longhand 상호 배타" 로 **특수화**한다. 909 본문은 무변경.
 2. **schema 직교성**: 저장 키는 CSS longhand 8개 — `props.style` 전역 (base) 에만 쓴다. ADR-154 responsive override 와는 **교차하지 않는다**: border 는 eligible 집합 밖 (`packages/shared/src/types/responsive.types.ts:213-223 RESPONSIVE_ELIGIBLE_STYLE_PROPS` = Layout·Transform 만) 이라 어느 breakpoint 에서 편집해도 base 로 간다 (`stores/utils/responsiveWriteRouting.ts:140-150 shouldWriteBreakpointOverride`) 고 DOM emit 도 같은 필터로 거른다 (`packages/shared/src/utils/responsiveCss.ts:113-117`, `responsiveCss.test.ts:19-28, 55-64`). 본 ADR 은 이 계약을 유지한다 (round 1 h2) — breakpoint 별 코너/변은 ADR-154 eligibility·picker·resolve·emit 4곳을 함께 여는 별도 개정이다. ADR-187 presentation slot (stroke color) 과 직교 — 폭·반경은 canonical 경로 (`updateStylePreview` rAF 배치).
@@ -68,7 +68,7 @@ responsive: border 는 전역 (§1-2) 이라 `buildResponsiveStyleOverride` 에�
 `buildBoxNodeData`:
 
 - 반경: `box.borderRadius = uniformRadius ?? radii` (기존 경로, longhand 가 배열의 새 출처).
-- 폭: `uniformWidth !== null` → 현행 `strokeWidth` (8종 스타일 렌더러 그대로). 아니면 `box.strokeWidths = widths` 와 함께 3단 (**P0 spike 로 갱신** — [evidence/219-p0-spike.md](../evidence/219-p0-spike.md) §4: solid 는 변 마스크도 even-odd 하나다. CSS 는 폭 0 인 변에 붙은 코너의 안쪽 반경이 `r − 0` 이라 띠가 호를 따라 가늘어지는데, "on 인 변이 호 전체를 폭 일정하게" 그리는 partial_border 식은 그 테이퍼를 못 내고 반투명에서 코너를 두 번 칠한다 — 실측 even-odd 0 vs partial-stroke 0.0053/75):
+- 폭: `uniformWidth !== null` → 현행 `strokeWidth` (8종 스타일 렌더러 그대로). 아니면 `box.strokeWidths = widths` 와 함께 3단 (**P0 spike 로 갱신** — 로컬 기록 `evidence/219-p0-spike.md` §4: solid 는 변 마스크도 even-odd 하나다. CSS 는 폭 0 인 변에 붙은 코너의 안쪽 반경이 `r − 0` 이라 띠가 호를 따라 가늘어지는데, "on 인 변이 호 전체를 폭 일정하게" 그리는 partial_border 식은 그 테이퍼를 못 내고 반투명에서 코너를 두 번 칠한다 — 실측 even-odd 0 vs partial-stroke 0.0053/75):
   1. **solid + 비균일 (변 마스크 포함)** — 바깥 path (CSS 축소 반경) 와 안쪽 path (안쪽 코너 `rx = max(0, r − w_세로변)`, `ry = max(0, r − w_가로변)` — TL 은 `w_left`/`w_top`) 를 `FillType.EvenOdd` 로 채운다 (CanvasKit `addRRect` 12-float 타원 반경). Chrome `BoxBorderPainter` 와 같은 기하. 변 마스크 (각 변 `w` 또는 `0`) 는 이 식의 특수 경우 — `partial_border` 를 쓰지 않는다.
   2. **dashed/dotted + 비균일** — `partial_border` 자식 노드 (`sides` = width>0 · dasharray 는 `specShapeConverter.ts:616-622` 식). **코너 소유권** (재작성): 코너 호는 한 번만 그린다 — 인접 두 변이 모두 on 이면 45° 이등분점에서 나눠 각 변이 자기 반쪽, 한 변만 on 이면 그 변이 호 전체, 둘 다 off 면 없음. 변마다 자기 폭의 stroke path, 호 반쪽의 폭은 그 변 폭 (근사 — 두 변 폭이 다르거나 폭 0 변 쪽 테이퍼가 없어 G2 0.95). `renderPartialBorder` 재작성 범위는 이 경로뿐.
   3. **비균일 (또는 변 마스크) + double/groove/ridge/inset/outset** — **지원하지 않는다**. 패널은 이 style 에서 변 세그먼트를 비활성 (툴팁 "변별 폭은 solid·dashed·dotted 에서") 이라 만들지 않고, import/수동 문서만 도달한다. Skia 는 ① 로 그리고 (solid 강등) Border 절에 배지 「Skia 근사」 를 띄운다. Preview 는 원래 style 그대로 — **기록된 비대칭** (G2 케이스 11 로 측정만, 통과 조건 아님; ADR 본문 HC2 · Decision 구현 경계에 명시).
@@ -76,7 +76,7 @@ responsive: border 는 전역 (§1-2) 이라 `buildResponsiveStyleOverride` 에�
 
 ### 2.4 패널 · 기준선 · Modified
 
-- **BorderSection** (Style 탭, 02 시안 ②③④): Width 슬라이더 행 그대로 (균일 쓰기 = `borderWidth`) · **변 세그먼트** 「전체 · 좌 · 우 · 상 · 하」 (`ToggleButtonGroup selectionMode="multiple"` — Visibility seg 와 같은 부품, 28) — 전체 선택 = 균일 (shorthand 쓰기 → §2.2 연산이 longhand 를 지움), 일부 = `w`/`0` longhand 4 배치 쓰기 (`updateStyles` 한 번). style 이 double/groove/ridge/inset/outset 이면 세그먼트 비활성 (§2.3 ④). 어느 breakpoint 에서 편집해도 전역 (§1-2) — Overrides 절에는 나타나지 않는다. Radius 슬라이더 행 + **코너 2×2** 4칸 (`.fieldset-row` 두 행 × 반폭 2, 코너 글리프 아이콘 20 + Input, 28) — 슬라이더는 4칸을 함께, 칸 하나는 그 코너 longhand. 값 표시는 `resolveBorderGeometry` 로 (저장 형태 무관).
+- **BorderSection** (당시 Style 탭의 폭·변·코너 편집): Width 슬라이더 행 그대로 (균일 쓰기 = `borderWidth`) · **변 세그먼트** 「전체 · 좌 · 우 · 상 · 하」 (`ToggleButtonGroup selectionMode="multiple"` — Visibility seg 와 같은 부품, 28) — 전체 선택 = 균일 (shorthand 쓰기 → §2.2 연산이 longhand 를 지움), 일부 = `w`/`0` longhand 4 배치 쓰기 (`updateStyles` 한 번). style 이 double/groove/ridge/inset/outset 이면 세그먼트 비활성 (§2.3 ④). 어느 breakpoint 에서 편집해도 전역 (§1-2) — Overrides 절에는 나타나지 않는다. Radius 슬라이더 행 + **코너 2×2** 4칸 (`.fieldset-row` 두 행 × 반폭 2, 코너 글리프 아이콘 20 + Input, 28) — 슬라이더는 4칸을 함께, 칸 하나는 그 코너 longhand. 값 표시는 `resolveBorderGeometry` 로 (저장 형태 무관).
 - **reset / dirty** (`useResetStyles`): 기준선은 단일값 그대로. dirty 판정은 helper 로 4값을 만든 뒤 base 균일값과 비교 — 비균일이면 4 longhand 전부 dirty (R5), reset 은 코너 4 · 변 4 를 묶어 지운다 (`RESETTABLE` 집합에 longhand 8).
 - **Modified**: longhand 8 을 Appearance 집합에 (4행 표시, padding 과 같다). i18n 라벨 8 ko/en. Overrides 절은 해당 없음 (전역).
 - **Frame 프리셋 · 카탈로그 base**: 무변경 — 비균일은 override 전용.

@@ -31,7 +31,7 @@ export interface PropertyInputProps {
    * 목록을 보여 주고 Enter/클릭으로 `{{ name }}` 을 넣는다. 미지정이면 종전 입력.
    */
   stateNames?: readonly string[];
-  /** `suffix` — legend·아이콘 없이 라벨을 상자 안 우측 (10 mono caps) 으로 (panel-ui 07). */
+  /** `suffix` — legend·아이콘 없이 라벨을 상자 안 우측 (10 mono caps) 으로. */
   labelMode?: "legend" | "suffix";
   suffixLabel?: string;
   /** 컨트롤 아래 필드 상태 문구 (`<span slot="description">` — `PropertySelect.afterControl` 과 같은 자리). */

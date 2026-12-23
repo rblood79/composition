@@ -12,7 +12,7 @@ Implemented — 2026-12-22 (사용자 「동의한다」 — G2 를 닫은 상�
 - 방향을 정한 사용자 원문과 맥락:
   - 데이터 온톨로지 점검 ([`DATA_ONTOLOGY_2026-12.md`](../../explanation/research/DATA_ONTOLOGY_2026-12.md) §2 마지막 문단) 뒤 순서표의 2번 항목 「데이터 점검 화면」. 사용자 「순서 1 부터 시작」 (붙여넣기 제안) → 「다음 순서 시작해」 (이 화면).
   - 시안 3안 (1 「점검」 본문 · 2 격자 아래 서랍 · 3 표식만) 을 보여 드린 뒤 사용자 답 「1안으로」 (2026-12-19) — 프로젝트 전체 한 화면.
-  - 시안 파일은 로컬 전용 (`docs/design/data-check/index.html` — `docs/design/*` 는 gitignore).
+  - 세 가지 형태의 비교는 [대안 A~C](#alternatives-considered)에 남겼다. 채택한 형태는 [Tables 탭 본문](../../../apps/builder/src/builder/panels/datatable/DataSurfaceBody.tsx)의 [점검 화면](../../../apps/builder/src/builder/panels/datatable/components/DataCheckView.tsx)으로 구현했다(결정 6·7).
 - 범위: 점검 화면 하나 — 줄을 만드는 집계 · 본문 모드 · 입구 · 줄이 가리키는 자리. 계층 순환 검사는 넣지 않는다 (아래 「하지 않는 것」 — 계층 관계 종류가 아직 없다, 순서표 3번).
 - 선행 ADR 과의 관계 (fork 점검 4 질문 — 사용자가 이번 요청으로 지시한 작성):
   1. **base / 응용**: 판정의 base 는 [ADR-343](343-relation-read-reverse-list-period-rollup-limit.md) (관계 제약 · 한계) 와 [ADR-347](347-reference-key-uniqueness-limit-unit-compatibility.md) (key 고유성 · 한계 단위) 이다. 이 ADR 은 그 판정을 모아 보이는 응용이다.

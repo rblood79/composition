@@ -3,7 +3,7 @@
  *
  * preset 을 적용한 결과가 보이는 자리다: 슬롯 행 28 (이름 · 놓인 요소 수 mono 10). 행을 누르면
  * 그 Slot 요소를 캔버스에서 선택한다. `element.slot: string[]` 에는 이름만 있고 크기 데이터가
- * 없으므로 (preset areas 는 정의 파일에만) 여기서도 이름 · 수만 보여준다 (panel-ui 18, 2026-09-14).
+ * 없으므로 (preset areas 는 정의 파일에만) 여기서도 이름 · 수만 보여준다.
  */
 
 import { memo } from "react";

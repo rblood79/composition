@@ -145,7 +145,7 @@ const SPACING_VALUES = new Set([
 
 /**
  * Space (between/around/evenly) 가 켜져 주축이 분산된 상태면 그 축 — 3×3 그리드가 점 → 막대로
- * 바뀌고 교차축만 고른다 (panel-ui 01, 2026-09-14). 아니면 null.
+ * 바뀌고 교차축만 고른다. 아니면 null.
  */
 export function useFlexDistributionAxis(
   id: string | null,

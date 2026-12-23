@@ -18,7 +18,7 @@ export interface PropertyColorProps extends ColorPickerCapabilities {
   placeholder?: string;
   className?: string;
   /**
-   * 「■ 000000」 — 상자 안에 16 swatch + HEX 글자 (panel-ui 02, 2026-09-14). 기본 (false) 은
+   * 「■ 000000」 — 상자 안에 16 swatch + HEX 글자. 기본 (false) 은
    * 종전처럼 swatch 가 상자를 채운다 (28 열 아이콘 자리용).
    */
   showValue?: boolean;

@@ -27,7 +27,7 @@ export interface PropertyIconPickerProps {
   value?: string;
   onChange: (iconName: string) => void;
   onClear?: () => void;
-  /** `suffix` — legend 없이 라벨을 상자 안 우측 10 mono (「None ICON ▾」, panel-ui 07 — 대조 B13) */
+  /** `suffix` — legend 없이 라벨을 상자 안 우측 10 mono (「None ICON ▾」) */
   labelMode?: "legend" | "suffix";
 }
 

@@ -3,8 +3,7 @@
  *
  * FillTypeSelector (Type 행) 와 같은 어법의 ToggleButtonGroup 한 줄 (28). 종전에는
  * GradientEditor · MeshGradientEditor 가 각자 shared Select (항목 26 · 메뉴 한 단계) 를
- * 들고 있었다 — 하위형은 4개뿐이라 seg 가 한눈에 들어오고 클릭 한 번이다
- * (panel-ui 17, 2026-09-14).
+ * 들고 있었다 — 하위형은 4개뿐이라 seg 가 한눈에 들어오고 클릭 한 번이다.
  */
 
 import { useSemanticLabel } from "@/i18n";

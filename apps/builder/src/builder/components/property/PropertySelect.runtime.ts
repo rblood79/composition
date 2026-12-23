@@ -72,8 +72,8 @@ export interface PropertySelectProps {
   className?: string;
   /**
    * `legend` (기본, 필드 위 18 행) / `inline` (legend·아이콘 없이 28 상자만 — 값이 곧 라벨인
-   * 셀렉트, Font Weight 「Semi Bold ▾」 등. 접근 이름은 label 그대로, panel-ui 03) /
-   * `suffix` (라벨을 상자 안 우측 10 mono caps 로 — 「Primary VARIANT ▾」, panel-ui 07).
+   * 셀렉트, Font Weight 「Semi Bold ▾」 등. 접근 이름은 label 그대로) /
+   * `suffix` (라벨을 상자 안 우측 10 mono caps 로 — 「Primary VARIANT ▾」).
    */
   labelMode?: "legend" | "inline" | "suffix";
   suffixLabel?: string;

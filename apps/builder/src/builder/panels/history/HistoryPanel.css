@@ -167,7 +167,7 @@
     outline: none;
   }
 
-  /* 행 기하 (28 · 아이콘 16) 는 builder-menu-row.css — 여기는 색·hover 만 (panel-ui 21) */
+  /* 행 기하 (28 · 아이콘 16) 는 builder-menu-row.css — 여기는 색·hover 만 */
   .history-menu-item {
     color: var(--negative);
     cursor: pointer;

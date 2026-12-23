@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FillType } from "../../../../types/builder/fill.types";
 import { collectDocumentColors } from "./useDocumentColors";
 
-describe("collectDocumentColors — 색 피커 Document 팔레트 수집기 (panel-ui 05 #1)", () => {
+describe("collectDocumentColors — 색 피커 Document 팔레트 수집기", () => {
   it("style 색 3키 + color fill 을 hex8 로 모아 빈도 순, 상한 12", () => {
     const sources = [
       {

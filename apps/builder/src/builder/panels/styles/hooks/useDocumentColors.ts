@@ -1,5 +1,5 @@
 /**
- * useDocumentColors — 색 피커 「Document」 팔레트 (panel-ui 05 #1, 2026-09-15)
+ * useDocumentColors — 색 피커 「Document」 팔레트
  *
  * 이 문서에서 쓰인 색을 자동 수집한다 — 저장소가 따로 없고 (이름 있는 팔레트 없음) 읽을 때
  * 만든다. 소스는 Styles host 의 문서 (ADR-248 4e-7 — catalog workspace). 색 키는 backgroundColor · color · borderColor

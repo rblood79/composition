@@ -5,11 +5,8 @@
  *   Style [— - - ···]     Sides [좌 · 우 · 상 · 하] [전체 ☐]
  *   「Radius  8         ▾」   [코너 펼침 ⊡]  → 코너 2×2 (토글 on 또는 비균일)
  *
- * 배치는 토큰 모델 A 시안 (`docs/design/styles-token-model/Style.dc.html`, ADR-298 Phase 5 — 사용자
- * 결정 2026-11-02 「4건 모두 298 에서」) — Width | Color · Style | Sides 두 줄 (종전 2026-09-15 판정
- * Width → Style/Color → Sides 세 줄). 종전 Appearance 절
- * (Background + Border + Opacity + Shadow 한 절) 을 Fill · Border · Effect 셋으로 나눴다
- * (panel-ui 02, 2026-09-14). Width 는 토큰 칸 (none · thin · thick ▾ + 숫자 직접 입력 — 사용자
+ * ADR-298 상세 설계 §6.5에 따라 Width | Color, Style | Sides 두 줄로 배치한다.
+ * Width 는 토큰 칸 (none · thin · thick ▾ + 숫자 직접 입력 — 사용자
  * 결정 3, ADR-298 2026-11-01; 종전 슬라이더 + ⋮ 메뉴) · Radius 는 Gap 과 같은 「값 + ▾ 토큰
  * preset」 필드. preset 은 토큰 참조로 저장되고 칸은 칩 + 활성 테마 값을 보인다 (ADR-298 D4).
  * Style 은 셀렉트 10항목 → seg 4 (none · solid · dashed · dotted) — double/groove/ridge/
@@ -193,7 +190,7 @@ const BorderSectionContent = memo(function BorderSectionContent() {
 
   return (
     <>
-      {/* 시안 (styles-token-model Style, ADR-298 Phase 5 — 사용자 결정 11-02): Width | Color 한 줄,
+      {/* ADR-298 Phase 5의 배치 — Width | Color 한 줄,
           Style | Sides 한 줄 */}
       <div className="style-border-width">
         <PropertyUnitInput

@@ -119,7 +119,7 @@ export const Section = memo(
       >
         <div className="section-header">
           {/* 접힘 caret 은 제목 왼쪽 (▸ 접힘 / ▾ 펼침) — 접힌 절이 한 줄로 남아 목차가
-              읽힌다 (panel-ui 01, 2026-09-14). 누르는 영역은 caret 만이 아니라 제목까지 (Disclosure). */}
+              읽힌다. 누르는 영역은 caret 만이 아니라 제목까지 (Disclosure). */}
           <h3 className="section-heading">
             {collapsible ? (
               <Button

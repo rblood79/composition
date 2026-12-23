@@ -44,7 +44,7 @@ import { useI18n } from "@/i18n";
  * `PRESET_CATEGORIES[x].icon` 문자열이 단독으로 정한다 — 카테고리를 추가할 때 손댈 곳이
  * 메타 한 곳으로 줄고, 두 목록이 어긋날 자리가 없어진다.
  */
-/** 썸네일 4:3 — 카드 100 안에서 preview 58 (panel-ui 18, 2026-09-14). */
+/** 썸네일 4:3 — 카드 100 안에서 preview 58. */
 const PRESET_PREVIEW_WIDTH = 77;
 const PRESET_PREVIEW_HEIGHT = 58;
 
@@ -165,7 +165,7 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
 
         return (
           <div key={categoryKey} className="list-subgroup">
-            {/* 그룹 헤더 = legend 18 (아이콘 16 · 이름 · 우측 카운트 mono 10) — panel-ui 18 */}
+            {/* 그룹 헤더 = legend 18 (아이콘 16 · 이름 · 우측 카운트 mono 10) */}
             <div className="list-subgroup-header">
               <CategoryIcon
                 size={iconEditProps.size}

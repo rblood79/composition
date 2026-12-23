@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented — 2026-09-29 (Accepted 같은 날 — 리뷰 round 2 종결 · 사용자 `/execute-adr 249`). P0~P4 · G0~G3 PASS ([evidence](../evidence/249-execution.md), 로컬 전용), 사용자 커밋 지시
+Implemented — 2026-09-29 (Accepted 같은 날 — 리뷰 round 2 종결 · 사용자 `/execute-adr 249`). P0~~P4 · G0~~G3 PASS ([실행 결과](#live-exercise) · 로컬 기록 `evidence/249-execution.md`), 사용자 커밋 지시
 
 ## Context
 
@@ -39,8 +39,8 @@ Implemented — 2026-09-29 (Accepted 같은 날 — 리뷰 round 2 종결 · 사
 
 ### Soft constraints
 
-- 헤더 중앙 섬 시안 (`docs/design/header-contextual-island/`, 코드 미반영) 과 공간이 겹치지 않는다 — 전체 메뉴는 왼쪽 버튼 하나 아래에 머문다.
-- Properties + Styles → "Design" 패널 병합이 ADR-248 뒤 예정 (사용자 결정 09-29). 패널 목록을 하드코딩하면 그때 어긋난다.
+- [전체 메뉴](../../../apps/builder/src/builder/main/BuilderHeader.tsx)는 헤더 왼쪽 버튼 하나 아래에 열어 중앙 영역을 비운다. 당시 검토했던 중앙 섬 시안은 구현하지 않았다.
+- 사용자 결정(09-29)으로 ADR-248 이후 Properties와 Styles의 통합이 예정돼 있어 패널 목록을 하드코딩하지 않는다. 이후 [ADR-252](252-design-panel-merge.md)에서 Design 패널로 통합했다.
 
 ## Alternatives Considered
 
@@ -144,11 +144,11 @@ Implemented — 2026-09-29 (Accepted 같은 날 — 리뷰 round 2 종결 · 사
 
 ### Live Exercise
 
-2026-09-29 · headed Playwright (Chrome MCP 아님) · dev 5173 · `visibilityState=visible` · 하니스 `apps/builder/scripts/adr249-menu-live.mjs` **23/23 PASS** ([`249-g1-g3-live.json`](../evidence/249-g1-g3-live.json)). 메뉴는 전부 헤더 버튼 마우스 클릭으로 열었다.
+2026-09-29 · headed Playwright (Chrome MCP 아님) · dev 5173 · `visibilityState=visible` · [메뉴 검증 하니스](../../../apps/builder/scripts/adr249-menu-live.mjs) **23/23 PASS** (로컬 기록 `evidence/249-g1-g3-live.json`). 메뉴는 전부 헤더 버튼 마우스 클릭으로 열었다.
 
-- G1: 선택 없음 / 단일 / 다중 3 × 12 항목 활성 = 선택 수 기대값 · Properties · Styles 닫고 인터랙션만 연 상태에서 스타일/속성/포커스 모드 비활성 + 메뉴 복사 → 붙여넣기 요소 3 → 4 (scope 인자 원복 시 3 → 3, [`249-g1-scope-red.json`](../evidence/249-g1-scope-red.json)) · Styles 재오픈 → 스타일 복사 활성.
+- G1: 선택 없음 / 단일 / 다중 3 × 12 항목 활성 = 선택 수 기대값 · Properties · Styles 닫고 인터랙션만 연 상태에서 스타일/속성/포커스 모드 비활성 + 메뉴 복사 → 붙여넣기 요소 3 → 4 (scope 인자 원복 시 3 → 3, 로컬 기록 `evidence/249-g1-scope-red.json`) · Styles 재오픈 → 스타일 복사 활성.
 - G3: 명령 5 (복사 · 레이아웃 ▸ 정렬 ▸ 오른쪽 정렬 · 컴포넌트 만들기 + 문맥 라벨 · 확대 · 눈금자 체크) · 작업 공간 5 (데이터 편집기 · 히스토리 체크 · 왼쪽 레일 이동 · bottom 구역 · 설정) · 헤더 3 (내보내기 download · 모양 ▸ 어둡게 radio · 프로젝트 삭제 취소) · 검색 2 ("정렬" 경로 머리글 · "눈금자" Enter 실행) · 패널 아이콘 10 · 방향 머리글 0 · page error 0.
-- G2: Builder initial JS gzip −50 B · Preview −3 B ([`249-g2-201-gate.json`](../evidence/249-g2-201-gate.json)).
+- G2: Builder initial JS gzip −50 B · Preview −3 B (로컬 기록 `evidence/249-g2-201-gate.json`).
 
 ## Consequences
 

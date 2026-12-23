@@ -168,7 +168,7 @@ export const FontFamilyPicker = memo(function FontFamilyPicker({
 
   return (
     // legend 는 다른 Select 칸과 같다 (Design Text 「Font Family」 · Theme 「Font」 — 2026-11-10 사용자 지적:
-    //   panel-ui 03 의 「이름이 곧 라벨」 로 legend 가 빠져 이 칸만 달랐다). legend 가 없으면 접근 이름만.
+    //   기존 「이름이 곧 라벨」 로 legend 가 빠져 이 칸만 달랐다). legend 가 없으면 접근 이름만.
     <fieldset
       className="properties-aria font-family"
       aria-label={label ? undefined : localize("Font Family")}

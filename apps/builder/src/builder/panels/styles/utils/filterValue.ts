@@ -1,5 +1,5 @@
 /**
- * CSS `filter` 문자열 ↔ 패널 모델 (panel-ui 02 Effect · Filters).
+ * CSS `filter` 문자열 ↔ 패널 모델 (Effect · Filters).
  *
  * 패널은 blur 한 종만 편집한다 — Skia 는 blur (LayerBlurEffect) 외에 brightness/contrast/
  * saturate/hue-rotate/grayscale (ColorMatrix) 도 접붙이지만 시안은 blur 한 행이다. 다른

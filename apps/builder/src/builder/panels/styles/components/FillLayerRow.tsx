@@ -11,7 +11,7 @@
  * (`isVirtual` — 토글·제거 없음, 색 커밋 시 실제 fill 로 승격).
  *
  * @since 2026-02-10 Color Picker Phase 1
- * @updated 2026-09-14 panel-ui 02 — 첫 레이어 통합 · 눈 토글 28 열
+ * @updated 2026-09-14 — 첫 레이어 통합 · 눈 토글 28 열
  * @updated 2026-10-28 opacity scrub 자리에 제거 버튼 · 액션 칸 = 눈 토글 하나
  * @updated 2026-12-10 자리 교체 (사용자 요청) — 눈 토글은 본문 안, 제거는 액션 칸
  */

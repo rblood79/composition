@@ -17,8 +17,8 @@ import { persist } from "zustand/middleware";
 
 /**
  * 처음부터 접혀 있는 절 — Position (Layout 탭): static 요소에서 Left/Top 은 비활성이라
- * 펼칠 이유가 없고, position 이 absolute 가 되면 TransformSection 이 펼친다 (panel-ui 01,
- * 2026-09-14). 저장된 상태가 있는 사용자에게도 한 번은 적용한다 (`defaultsApplied`).
+ * 펼칠 이유가 없고, position 이 absolute 가 되면 TransformSection 이 펼친다.
+ * 저장된 상태가 있는 사용자에게도 한 번은 적용한다 (`defaultsApplied`).
  */
 export const DEFAULT_COLLAPSED_SECTION_IDS: readonly string[] = [
   "position",

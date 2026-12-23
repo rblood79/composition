@@ -22,5 +22,4 @@
 ## 문서 작성과 변경 이력
 
 - [문서 구조와 관리 방법](reference/DOCUMENT_STRUCTURE.md)에서 자료의 위치와 갱신 절차를 확인합니다.
-- [디자인 캔버스](design/)는 `docs/design/<주제>/`에 둡니다. [컴포넌트 일러스트](design/component-illustrations/README.md)에서 팔레트용 SVG와 미리보기를 확인합니다.
 - [변경 이력](changelog/README.md)은 `pnpm docs:changelog`로 읽습니다. 2026년 12월 15일까지의 기록은 [보관본](CHANGELOG.md)에 있습니다.

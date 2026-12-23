@@ -17,7 +17,7 @@ export interface PropertySwitchProps {
   description?: string; // Optional description (not displayed)
   /**
    * `legend` (기본, 필드 위 18 행 + 28 상자) / `inline` — 라벨 왼쪽 · 스위치 오른쪽 한 행 28,
-   * 상자 없음 (「Disabled ─────── ●」, panel-ui 07 tglrow). 접근 이름은 aria-label 그대로.
+   * 상자 없음 (「Disabled ─────── ●」). 접근 이름은 aria-label 그대로.
    */
   labelMode?: "legend" | "inline";
 }

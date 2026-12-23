@@ -3,7 +3,7 @@
  *
  * 기준은 옵션 수·글자 폭 (컴포넌트마다 갈렸다) 도 「전부 셀렉트」 도 아닌 **필드의 의미** 다 —
  * 같은 키는 어느 컴포넌트에서든 같은 컨트롤. 표는 builder 측에 둔다 (catalog `PropContract` 의
- * kind·값은 무변경 — D2 경계). 시안: docs/design/properties-panel-inventory (Proposal 페이지).
+ * kind·값은 무변경 — D2 경계). 매핑 기준은 fieldEditor.static.test.ts에서 검사한다.
  *
  * - boolean 전부 → 칩 그룹 (섹션당 하나 · legend Options / Show / Fill · 부정형은 긍정 반전)
  * - On/Off enum (autoCorrect · spellCheck) → 칩

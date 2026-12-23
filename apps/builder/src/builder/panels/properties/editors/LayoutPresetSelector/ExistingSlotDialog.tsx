@@ -36,8 +36,7 @@ interface ExistingSlotDialogProps {
 /**
  * ConfirmDialog 와 같은 8 격자 (헤더 48 · 본문 12/18 · 푸터 44 · 버튼 `.control-button` 28).
  * 종전엔 pad 14 18 · shared Button 32 · 문장 두 줄이었다 — 슬롯은 행 28 (이름 mono ·
- * 놓인 요소 수 · Merge 면 keep) 으로 보여 "무엇이 남고 무엇이 바뀌는지" 가 읽힌다
- * (panel-ui 18, 2026-09-14).
+ * 놓인 요소 수 · Merge 면 keep) 으로 보여 "무엇이 남고 무엇이 바뀌는지" 가 읽힌다.
  */
 export const ExistingSlotDialog = memo(function ExistingSlotDialog({
   isOpen,

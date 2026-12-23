@@ -28,7 +28,7 @@ export interface TransformValuesBundle {
   minHeight: TransformTier;
   maxHeight: TransformTier;
   aspectRatio: TransformTier;
-  /** overflow — Size 절로 이동 (panel-ui 01). record 에 없으면 "visible". */
+  /** overflow — Size 절로 이동. record 에 없으면 "visible". */
   overflow: TransformTier;
   isBody: boolean;
 }
@@ -95,15 +95,5 @@ export function useTransformValues(
       overflow: tier("overflow"),
       isBody,
     };
-  }, [
-    id,
-    style,
-    record,
-    preset,
-    effWidth,
-    effHeight,
-    effTop,
-    effLeft,
-    isBody,
-  ]);
+  }, [id, style, record, preset, effWidth, effHeight, effTop, effLeft, isBody]);
 }

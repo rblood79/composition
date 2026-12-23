@@ -28,7 +28,7 @@
     width: min(100%, 560px);
   }
 
-  /* 13 다이얼로그 규격 (panel-ui 21, ConfirmDialog 와 같은 8 격자): 헤더 48 = 제목 행 32 + 8×2 ·
+  /* ConfirmDialog와 같은 8px 격자. 헤더 48 = 제목 행 32 + 8×2 ·
    본문 12/18 · 푸터 44 = 버튼 28 + 8×2. 종전 16/18 padding · 15/13px 은 램프 밖이었다. */
   .agent-confirm-dialog {
     outline: none;

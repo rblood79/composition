@@ -24,8 +24,7 @@
     padding: var(--spacing-sm);
   }
 
-  /* 드롭 존 120 — Image fill · CSV 가져오기와 같은 어법 (1px dashed · inset 표면)
-     (panel-ui 20, 2026-09-14) */
+  /* 드롭 존 120 — Image fill · CSV 가져오기와 같은 어법 (1px dashed · inset 표면) */
   .font-upload-zone {
     box-sizing: border-box;
     block-size: 120px;

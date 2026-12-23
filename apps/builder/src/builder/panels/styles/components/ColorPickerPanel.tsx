@@ -249,7 +249,7 @@ export const ColorPickerPanel = memo(function ColorPickerPanel({
             <ColorSlider channel="alpha" onChangeEnd={handleChangeEnd} />
           )}
           {/* 첫 행 「[HEX|RGBA|CSS] [623CEA hex] [스포이드]」 · 둘째 행은 모드별 (RGBA: [R G B] [A],
-              CSS: 문자열) — HEX 는 첫 행이 전부 (panel-ui 05 · 17, 대조 B8) */}
+              CSS: 문자열) — HEX 는 첫 행이 전부 */}
           <div className="color-picker-panel__inputs">
             <div className="fieldset-row">
               <ColorInputModeSelector />

@@ -27,7 +27,7 @@
     }
   }
 
-  /* 「[R G B] [A]」 — 채널 셋 한 상자 (열 1·2) + A (28 열, 단위 없이 값만 — panel-ui 17) */
+  /* 「[R G B] [A]」 — 채널 셋 한 상자 (열 1·2) + A (28 열, 단위 없이 값만) */
   .color-input-fields--multi {
     display: grid;
     grid-template-columns: var(--inspector-row-columns);
@@ -74,7 +74,7 @@
   }
 
   /* Number field — ScrubInput 래퍼. 채널 이름 (R·G·B·A) 은 필드 안 suffix 로 —
-     필드 아래 9px 라벨 행 (토큰 없음) 은 제거 (panel-ui 17, 2026-09-14) */
+     필드 아래 9px 라벨 행 (토큰 없음) 은 제거 */
   .color-input-number-field {
     display: flex;
     flex: 1;

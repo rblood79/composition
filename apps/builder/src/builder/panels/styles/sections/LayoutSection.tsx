@@ -402,7 +402,7 @@ const LayoutSectionContent = memo(function LayoutSectionContent() {
           <div className="direction-alignment-grid flex-alignment">
             <legend className="fieldset-legend">{localize("Alignment")}</legend>
             {/* Space 가 켜지면 (space-*) 주축이 분산 — 그리드는 점 → 막대 (data-distributed)
-                가 되고 클릭은 교차축만 쓴다 (panel-ui 01, 2026-09-14) */}
+                가 되고 클릭은 교차축만 쓴다 */}
             <ToggleButtonGroup
               aria-label={localize("Flex alignment")}
               isDisabled={isAlignmentDisabled}

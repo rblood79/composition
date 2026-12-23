@@ -518,7 +518,7 @@
         color: var(--fg-muted);
       }
 
-      /* 아이콘 없는 아이콘 피커 = 값 없음 (muted). 글꼴 피커는 아이콘을 뺐어도 값이 있다 (panel-ui 03) */
+      /* 아이콘 없는 아이콘 피커 = 값 없음 (muted). 글꼴 피커는 아이콘을 뺐어도 값이 있다 */
       &:not(:has(.control-label)) .icon-picker-value {
         color: var(--fg-muted);
       }
@@ -597,8 +597,8 @@
 
     /* PropertyUnitInput labelMode="suffix" — 라벨이 필드 안 우측 (10 mono caps),
        legend·아이콘 없음. 단위는 종전처럼 chevron 메뉴에만 (필드 안 단위 글자는 원래 없다).
-       (panel-ui 01, 2026-09-14). `.property-field__suffix` 는 PropertyFieldset (Input ·
-       CustomId) · PropertySelect 의 같은 조각 (panel-ui 07). */
+       `.property-field__suffix` 는 PropertyFieldset (Input ·
+       CustomId) · PropertySelect 의 같은 조각. */
     .property-field__suffix,
     .property-unit-input[data-label-mode="suffix"] .property-unit-input__suffix,
     .property-unit-input[data-label-mode="unit"] .property-unit-input__suffix {
@@ -692,7 +692,7 @@
       }
     }
 
-    /* PropertySwitch labelMode="inline" — 라벨 왼쪽 · 스위치 오른쪽, 상자 없음 (panel-ui 07) */
+    /* PropertySwitch labelMode="inline" — 라벨 왼쪽 · 스위치 오른쪽, 상자 없음 */
     .property-switch-row {
       display: flex;
       align-items: center;
@@ -742,7 +742,7 @@
       box-shadow: inset 0 0 0 1px var(--canvas-selection);
     }
 
-    /* suffix 가 곧 단위 메뉴 트리거 (「8 PX」 의 PX 클릭, panel-ui 05 #3) — 위 UnitComboBox
+    /* suffix 가 곧 단위 메뉴 트리거 (「8 PX」 의 PX 클릭) — 위 UnitComboBox
        .react-aria-Button 20 상자 규칙을 글자 폭으로 되돌리고 pointer 를 살린다. ▾ 상자 제거로
        값 폭 +20 (종전 「au… LEFT」 잘림). */
     .property-unit-input[data-label-mode="suffix"]
@@ -796,14 +796,14 @@
 
     /* Slider Component - Used by PropertySlider.tsx.
        위젯 사본 generated-Slider.css 가 grid ("label output" / "track track", gap 4) 인데 여기선 자식이
-       .slider-container 하나라 빈 둘째 행 + gap 4 로 32 가 됐다 → block (panel-ui 02). */
+       .slider-container 하나라 빈 둘째 행 + gap 4 로 32 가 됐다 → block. */
     .react-aria-Slider {
       display: block;
       width: 100%;
     }
 
     /* 안쪽 행 20 = 컨트롤 티어 28 − Group padding 4×2 (Select · UnitInput 의 안쪽 20 과 같다).
-       종전 28 을 안쪽에 주어 Group 이 36~40 으로 불었다 (panel-ui 02 실측 181×40).
+       종전 28 을 안쪽에 주어 Group 이 36~40 으로 불었다 (실측 181×40).
        종전 `--inspector-label-width` 는 정의된 곳이 없어 padding 이 0 으로 떨어졌다. */
     .slider-container {
       display: flex;
@@ -839,7 +839,7 @@
     }
 
     /* 트랙 2 (bg-emph — 상자 bg-muted 위에 보이는 톤) + 채움 (accent) + 썸 12 (overlay 바탕,
-       accent 테두리 2). 종전 트랙이 상자와 같은 bg-muted 라 선이 안 보였다 (panel-ui 02). */
+       accent 테두리 2). 종전 트랙이 상자와 같은 bg-muted 라 선이 안 보였다. */
     .slider-track {
       flex: 1;
       height: 2px;
@@ -918,7 +918,7 @@
   .property-color-popover {
     box-sizing: border-box;
     /* 228 = 패널 최소 폭 (panelConfigs minWidth) · 확장형 (FillDetailPopover) 과 같은 폭 — 종전엔 폭 선언이 없어
-       내용 폭 161 로 떠서 같은 피커가 소비처마다 다른 폭이었다 (panel-ui 17, 2026-09-14) */
+       내용 폭 161 로 떠서 같은 피커가 소비처마다 다른 폭이었다 */
     inline-size: var(--field-popover-width);
     max-width: none;
     /* 내용은 패널과 같은 `Section` — 여백은 `.section-content` 소유 */

@@ -106,7 +106,7 @@ export function SettingsPageLayoutSection() {
           options={pageLayoutOptions}
           className="settings-page-layout-toggle"
         />
-        {/* 「80 PX」 — S/M/L preset ▾ 대신 단위 suffix (panel-ui 20 — 대조 B11). 칸 안 앞 표시는
+        {/* 「80 PX」 — S/M/L preset ▾ 대신 단위 suffix. 칸 안 앞 표시는
             숫자 칸 공통 (Figma 방식, 사용자 결정 2026-11-10) */}
         <PropertyUnitInput
           label={t("settings.pageGap")}

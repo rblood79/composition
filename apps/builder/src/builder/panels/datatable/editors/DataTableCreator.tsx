@@ -750,7 +750,7 @@ export function DataTableCreator({
                 />
               </>
             )}
-          {/* legend 「Start from」 + 방법 격자 (panel-ui 19 — 대조 B12); 이름은 legend 가 준다 */}
+          {/* legend 「Start from」 + 방법 격자. 이름은 legend가 준다. */}
           <fieldset className="properties-aria creator-start-from">
             <legend className="fieldset-legend">
               {localize("startMethod", "How to start")}
@@ -797,7 +797,7 @@ export function DataTableCreator({
 
         {method === "preset" && (
           // 카테고리는 절 헤더 32 가 아니라 절 하나 안의 그룹 (legend 18 + 카운트) — 종전
-          //   카테고리마다 절 32 + 카드 144 가 15 preset 에 1,000px (panel-ui 19, 2026-09-14)
+          //   카테고리마다 절 32 + 카드 144 가 15 preset 에 1,000px
           <Section
             id="creator-presets"
             title={localize("methodPreset", "Preset")}
@@ -899,7 +899,7 @@ export function DataTableCreator({
             collapsible={false}
           >
             {/* RAC DropZone (끌어 놓기) + FileTrigger (파일 선택 창) — 영역 전체가 여는 버튼, 120 점선
-                상자 (글꼴 업로드 · Image fill 과 같은 어법, panel-ui 19) */}
+                상자 (글꼴 업로드 · Image fill 과 같은 어법) */}
             <DropZone
               className="creator-dropzone"
               aria-label={localize("chooseFile", "Choose a CSV or JSON file")}

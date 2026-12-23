@@ -14,25 +14,27 @@
 
 ## 2. 현재 구현과 확인 근거
 
-기준 HEAD: `0a02d3a70` (2026-11-15 작성 시). 세션 중 선행 작업이 main에 반영될 수 있으므로 구현 G0에서 다시 고정한다.
+아래 표는 2026-11-15에 커밋 `0a02d3a70`을 조사한 기록이다. 구현 G0에서 대상 목록과 코드 경계를 다시 고정한다.
 
-| 경로 / 심볼                                                                                            | 관찰                                                                                | 재사용 / 보강                                              |
-| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `apps/builder/src/builder/panels/components/paletteItems.ts` / `getPaletteItems`, `PALETTE_CATEGORIES` | category·label·icon·creationVariants를 catalog와 overlay에서 파생                   | 실행 결과를 inventory 입력으로 사용; TS 정규식 파싱 제거   |
-| `apps/builder/src/builder/panels/components/ComponentList.tsx` / `ComponentItem`                       | RAC Button + 16px icon + label, 최근/즐겨찾기/검색/Section                          | 삽입과 section ID 유지, SVG slot 추가                      |
-| `apps/builder/src/builder/panels/components/CatalogComponentsPanel.tsx`                                | `catalogPaletteInsertPlan` → command runner                                         | presentation과 activation 분리                             |
-| `apps/builder/src/builder/components/styles/list-group.css`                                            | `auto-fill minmax(80px, 1fr)`                                                       | 기존 공통 class를 전역 변경하지 않음                       |
-| `packages/shared/src/components/styles/ComponentList.css`                                              | 별도 3열 선언도 공존                                                                | 새 chrome scoped selector로 최종 cascade를 명확히 함       |
-| `apps/builder/src/builder/catalogRuntime/ruleShapes.ts` / `catalogRuleShapes`, `catalogRuleNodeData`   | Shape 생성 뒤 텍스트 보정·outline·ellipsis·정렬 추가                                | 필요한 공통 처리를 SVG 앞에서도 이용 가능하도록 분리       |
-| `packages/rendering/src/renderers/buildCatalogShapes.ts`                                               | catalog visual/paint/props/size에서 기본 도형 생성                                  | 기하 정본 재사용                                           |
-| `packages/rendering/src/renderers/composeCatalogShapes.ts`                                             | prepend/base/append 순서                                                            | 순서 보존                                                  |
-| `packages/rendering/src/types/shape.types.ts`                                                          | Shape에 token·auto·container·image·conic gradient 포함                              | 해소 책임을 나누고 벡터 출력 coverage 명시                 |
-| `apps/builder/src/builder/workspace/canvas/skia/specShapeConverter.ts`                                 | Shape → SkiaNodeData; border/shadow target 2-pass, token 해소                       | target 해소·순수 계산만 공통화, CanvasKit 객체 의존 금지   |
-| `apps/builder/src/builder/catalogRuntime/canvasBinding.ts`                                             | scene·children·합성 paint·배치 맵 구성                                              | SVG 장면에 필요한 실제 경계 inventory                      |
-| `packages/shared/src/catalog/runtime/compositionRoot.ts`                                               | layout과 상태 파생을 소유                                                           | fixture graph의 계산 경로 재사용, live workspace 변경 금지 |
-| `apps/builder/src/builder/panels/navigator/catalog/CatalogNavigatorPanel.tsx`                          | Layouts tab은 `usage="layout"`을 전달                                               | 기존 tab과 정의 정체성 유지                                |
-| `packages/shared/src/catalog/commands/project.ts` / `createLayout`, `applyLayout`                      | layout definition과 Slot 기반 명령                                                  | 카드의 layout 활성화도 이 경로 사용                        |
-| `docs/design/component-illustrations/generate.py`, `validate.py`, `manifest.json`                      | 90종 static, 8 category, Chart 7 변형·Slot 포함, Toast 제외; ID 중심 inventory 검사 | 비교 기준으로 보존, 새 버전 계약과 재생성 검증 도입        |
+| 경로 / 심볼                                                                                                                                                  | 관찰                                                              | 재사용 / 보강                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| `apps/builder/src/builder/panels/components/paletteItems.ts` / `getPaletteItems`, `PALETTE_CATEGORIES`                                                       | category·label·icon·creationVariants를 catalog와 overlay에서 파생 | 실행 결과를 inventory 입력으로 사용; TS 정규식 파싱 제거   |
+| `apps/builder/src/builder/panels/components/ComponentList.tsx` / `ComponentItem`                                                                             | RAC Button + 16px icon + label, 최근/즐겨찾기/검색/Section        | 삽입과 section ID 유지, SVG slot 추가                      |
+| `apps/builder/src/builder/panels/components/CatalogComponentsPanel.tsx`                                                                                      | `catalogPaletteInsertPlan` → command runner                       | presentation과 activation 분리                             |
+| `apps/builder/src/builder/components/styles/list-group.css`                                                                                                  | `auto-fill minmax(80px, 1fr)`                                     | 기존 공통 class를 전역 변경하지 않음                       |
+| `packages/shared/src/components/styles/ComponentList.css`                                                                                                    | 별도 3열 선언도 공존                                              | 새 chrome scoped selector로 최종 cascade를 명확히 함       |
+| `apps/builder/src/builder/catalogRuntime/ruleShapes.ts` / `catalogRuleShapes`, `catalogRuleNodeData`                                                         | Shape 생성 뒤 텍스트 보정·outline·ellipsis·정렬 추가              | 필요한 공통 처리를 SVG 앞에서도 이용 가능하도록 분리       |
+| `packages/rendering/src/renderers/buildCatalogShapes.ts`                                                                                                     | catalog visual/paint/props/size에서 기본 도형 생성                | 기하 정본 재사용                                           |
+| `packages/rendering/src/renderers/composeCatalogShapes.ts`                                                                                                   | prepend/base/append 순서                                          | 순서 보존                                                  |
+| `packages/rendering/src/types/shape.types.ts`                                                                                                                | Shape에 token·auto·container·image·conic gradient 포함            | 해소 책임을 나누고 벡터 출력 coverage 명시                 |
+| `apps/builder/src/builder/workspace/canvas/skia/specShapeConverter.ts`                                                                                       | Shape → SkiaNodeData; border/shadow target 2-pass, token 해소     | target 해소·순수 계산만 공통화, CanvasKit 객체 의존 금지   |
+| `apps/builder/src/builder/catalogRuntime/canvasBinding.ts`                                                                                                   | scene·children·합성 paint·배치 맵 구성                            | SVG 장면에 필요한 실제 경계 inventory                      |
+| `packages/shared/src/catalog/runtime/compositionRoot.ts`                                                                                                     | layout과 상태 파생을 소유                                         | fixture graph의 계산 경로 재사용, live workspace 변경 금지 |
+| `apps/builder/src/builder/panels/navigator/catalog/CatalogNavigatorPanel.tsx`                                                                                | Layouts tab은 `usage="layout"`을 전달                             | 기존 tab과 정의 정체성 유지                                |
+| `packages/shared/src/catalog/commands/project.ts` / `createLayout`, `applyLayout`                                                                            | layout definition과 Slot 기반 명령                                | 카드의 layout 활성화도 이 경로 사용                        |
+| [당시 SVG·manifest와 Python 도구](https://github.com/rblood79/composition/tree/c64a1136681eaf5d2f2373269b205fb5d572a210/docs/design/component-illustrations) | 8개 분류 90종. Chart 7종과 Slot을 포함하고 Toast는 제외했다.      | 시각 비교에만 사용하고 새 목록은 실행 결과로 검증          |
+
+2026-12-24 정리 전 커밋 `c64a113668`에서 [팔레트 대조표](../../../apps/builder/src/builder/panels/components/__tests__/paletteOracle.ts)에 [패널 노출 조건](../../../apps/builder/src/builder/panels/components/usePaletteSearch.ts)을 적용한 결과는 150개였다. 기존 SVG와 같은 ID는 87개였고, 패널에만 63개, 기존 SVG에만 `Keyboard`·`Section`·`Slot`이 있었다. 당시 제작물을 다시 검증하려면 생성기와 입력 소스를 모두 `0a02d3a70`에서 읽어야 한다.
 
 2026-11-15 세션의 실제 브라우저 관찰: Components 패널 폭 228px에서 2열·카드 102×100px. Nexvyn Action Button hover에서 idle opacity 1→0 / pending 0→1, Saving 표시를 확인했다. Builder에서는 패널 열기·치수 확인·닫기만 했으며 문서 삽입은 하지 않았다. 전체 90종 적용 성능·모든 Nexvyn 도면 동작은 **UNVERIFIED**다.
 
@@ -283,6 +285,8 @@ component는 primitive 수와 무관한 사용자 팔레트 단위다. `DatePick
 
 ### 5.1 정본과 파일 배치 제안
 
+아래 출력 경로는 구현 단계에 만들 계획이다. 과거 Python 제작물의 보관 위치는 [ADR-311 결정 §6](../311-catalog-anatomy-svg-asset-previews.md#6-기존-제작물과-라이선스)에 기록했다.
+
 | 위치                                                | 소유 내용                                                                            |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | 기존 catalog / palette / theme / definition         | 구조·목록·기하 정본 그대로                                                           |
@@ -290,13 +294,13 @@ component는 primitive 수와 무관한 사용자 팔레트 단위다. `DatePick
 | `packages/rendering/src/illustrations/`             | scene/anchor 출력 타입, 순수 SVG emitter와 geometry/guide 계산; builder import 금지  |
 | `apps/builder/src/builder/styles/`                  | 카드·anatomy·motion chrome 스타일                                                    |
 | `apps/builder/scripts/illustrations/`               | inventory, fixture resolve, generate, check, release 명령 구현                       |
-| `apps/builder/src/builder/illustrations/generated/` | 현재 manifest와 kind/section별 lazy SVG 모듈. 생성기로만 변경                        |
-| `docs/design/component-illustrations/anatomy/`      | 전달용 SVG·contact sheet·manifest·release ledger. 기존 `.gitignore` 예외 아래에 둠   |
+| `apps/builder/src/builder/illustrations/generated/` | 패널이 읽을 manifest와 kind/section별 lazy SVG 모듈. 생성기로만 변경                 |
+| `docs/design/component-illustrations/anatomy/`      | 전달용 SVG·contact sheet·manifest·release ledger의 생성 예정 위치                    |
 | `.agent/runs/<run-id>/`                             | 임시 비교 이미지·성능·검증 로그. 제품 artifact와 분리, 로컬 전용                     |
 
-두 출력 디렉터리는 하나의 생성 명령에서 같은 immutable artifact bytes/manifest를 소비한다. 소스는 profiles와 catalog 하나이며, 양쪽 결과의 hash 일치를 검사한다. 기존 Python 제작물은 상위 폴더에 보존하고 anatomy 디렉터리를 쓰지 않는다. 새 active output을 생성한 뒤 문서가 어느 생성기를 실행해야 하는지 명시한다.
+하나의 생성 명령이 profiles와 catalog를 읽어 두 경로에 같은 SVG와 manifest를 출력한다. 양쪽 결과의 해시가 일치하는지 검사하고 생성 명령을 문서에 기록한다.
 
-`docs/design/` 전체 ignore를 해제하거나 루트 `design/`·`assets/`를 만들지 않는다. 임의 root 폴더를 만드는 것 없이 기존 패키지/Builder/문서 경계 안에 둔다.
+Phase 3에서 전달용 파일을 처음 추적할 때 [Git 제외 규칙](../../../.gitignore)에 위 `anatomy/` 출력만 허용하는 예외를 추가한다. 상위 폴더는 Git이 해당 경로를 탐색할 수 있게 열되 다른 시안과 임시 파일은 계속 제외한다. 저장소 루트에 `design/`·`assets/`를 만들지 않는다.
 
 ### 5.2 버전 필드
 
@@ -357,15 +361,15 @@ component 목록은 generator가 **실행된** `getPaletteItems()`와 category �
 
 ## 7. Phase와 파일 변경표
 
-| Phase | 작업                                                             | 주요 파일/경계                                                                            | 종료 조건                                 |
-| ----- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------- |
-| 0     | 실행 inventory·anatomy 출처·shape/후처리 coverage·성능 기준 고정 | palette, ruleShapes, canvasBinding, layout, Adobe snapshot, 기존 SVG; 보고는 이 문서 갱신 | G0, unknown 목록과 지원 전략 확정         |
-| 1     | 해소된 scene 경계와 순수 SVG emitter                             | rendering illustrations 신규, 기존 shape/render helpers의 필요한 부분만 추출              | G1, Canvas 공통 경로 인접 회귀            |
-| 2     | semantic anchors·가이드·presentation·상태 쌍                     | Builder profiles와 rendering guide 함수; 날짜/시간·overlay·collection fixture             | G2, 타입별 coverage 전수                  |
-| 3     | inventory/manifest/hash/release·재생성·alias/tombstone           | scripts illustrations, generated modules, anatomy export, release ledger                  | G4, 변화 시나리오와 재현성                |
-| 4     | Components 카드 연결                                             | ComponentList, 전용 SVG preview/card, chrome CSS; 기존 command runner 유지                | G3, current palette 전수 + 실제 Builder   |
-| 5     | Layouts 재사용·네 kind adapter 확장 검증                         | Navigator 소비자, 기존 layout 명령 회귀, block/template 합성 fixture                      | G5; 미구현 activation과 구현 preview 구분 |
-| 6     | 비용 계측·문서·출력 정본 전환                                    | performance/browser harness, SVG README, CHANGELOG, ADR 진행 기록                         | G6, 실측 증거와 미검증 범위 보고          |
+| Phase | 작업                                                             | 주요 파일/경계                                                                                           | 종료 조건                                 |
+| ----- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 0     | 실행 inventory·anatomy 출처·shape/후처리 coverage·성능 기준 고정 | palette, ruleShapes, canvasBinding, layout, Adobe snapshot, 보관본에서 복원한 SVG. 결과는 이 문서에 기록 | G0, unknown 목록과 지원 전략 확정         |
+| 1     | 해소된 scene 경계와 순수 SVG emitter                             | rendering illustrations 신규, 기존 shape/render helpers의 필요한 부분만 추출                             | G1, Canvas 공통 경로 인접 회귀            |
+| 2     | semantic anchors·가이드·presentation·상태 쌍                     | Builder profiles와 rendering guide 함수; 날짜/시간·overlay·collection fixture                            | G2, 타입별 coverage 전수                  |
+| 3     | inventory/manifest/hash/release·재생성·alias/tombstone           | scripts illustrations, generated modules, anatomy export, release ledger                                 | G4, 변화 시나리오와 재현성                |
+| 4     | Components 카드 연결                                             | ComponentList, 전용 SVG preview/card, chrome CSS; 기존 command runner 유지                               | G3, current palette 전수 + 실제 Builder   |
+| 5     | Layouts 재사용·네 kind adapter 확장 검증                         | Navigator 소비자, 기존 layout 명령 회귀, block/template 합성 fixture                                     | G5; 미구현 activation과 구현 preview 구분 |
+| 6     | 비용 계측·문서·출력 정본 전환                                    | performance/browser harness, SVG README, CHANGELOG, ADR 진행 기록                                        | G6, 실측 증거와 미검증 범위 보고          |
 
 **Phase 0 의 시안 (emitter 구현 전)**: Button · DatePicker (열림) · TableView · Chart 한 종 · Layout 한 종을 손으로 만든 SVG 로 폭 단계 S · M · L 과 열 수 (가)/(나) 안에 넣어 실제 패널 (228 · 320 · 480px, light/dark) 에서 본다. 판정은 사용자 confirm 이다. 이 시안은 버리는 산출물이며 저장소에 넣지 않는다 (`.agent/runs/`). 시안에서 S 단계가 읽히지 않으면 열 수 (가) 안으로 가거나 단계 경계를 고친 뒤 Phase 1 에 들어간다.
 
@@ -393,7 +397,7 @@ component 목록은 generator가 **실행된** `getPaletteItems()`와 category �
 
 228px 패널의 길이는 정사각 미리보기 (1차) 21,420px 에서 15,660px 로 줄었고, 현재 아이콘 카드의 3.2배다 (세로형 항목이 있으면 더 길다). 확인한 것: 윤곽 그리기 (`pathLength` + `non-scaling-stroke`), Button 의 pending 전환, dark, S 단계의 숫자. 실제 Builder 패널에 넣은 확인은 아니다 — G3 대상이다.
 
-**시안 3차 (2026-11-26)**. Anatomy 카드 HTML 샘플 (`311-anatomy-cards-v3.html` — 2026-12-03 문서 정리 `b0a91ed21` 에서 지워졌다, git 이력에 있다) 을 브라우저에서 열면 6종 카드와 접합·간격·부품 생략 사례를 비교할 수 있다. 샘플 좌표로 부품 경계를 확인하는 G0 시안이며, 실제 catalog 출력 대조는 G2에서 수행한다.
+**시안 3차 (2026-11-26)**. [당시 Anatomy 카드 HTML 샘플](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/311-anatomy-cards-v3.html)을 Git 이력에서 복원해 브라우저에서 열면 6종 카드와 접합·간격·부품 생략 사례를 비교할 수 있다. 샘플 좌표로 부품 경계를 확인하는 G0 시안이며, 실제 catalog 출력 대조는 G2에서 수행한다.
 
 **시안 4차 (2026-12-03)**. [Anatomy 카드 HTML 샘플 4차](311-anatomy-cards-v4.html) — §3.3 의 선 종류 표와 치수 규칙을 3차의 6종 카드에 적용했다. 3차의 CSS 를 옮겨 담은 독립 파일이라 3차 파일 없이 열린다. 치수는 손으로 놓지 않고 선언 (변 · 구간 · 단계 · 전체 여부) 에서 배치 함수가 놓는다. Chrome 실측 (패널 228 · 320 · 480px 와 80px 썸네일, 카드 30장 · 아이콘 있음 / 없음):
 

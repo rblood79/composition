@@ -10,7 +10,8 @@
 | 설계 결정과 구현 근거       | [adr/](../adr/README.md)                                   | 본문에는 결정과 상태를, 상세 설계에는 단계별 작업과 검증 결과를 기록합니다. |
 | 제품 비교, 기술 조사와 측정 | [explanation/research/](../explanation/research/README.md) | 조사 시점의 버전, 조건, 한계와 후속 결정을 구분합니다.                      |
 | 사용자에게 보이는 변경      | [changelog/](../changelog/README.md)                       | 변경 항목마다 파일 하나를 작성합니다.                                       |
-| 디자인 캔버스               | [design/](../design/)                                      | 주제별 폴더에 `canvas.json`과 아트보드별 `*.dc.html`을 함께 둡니다.         |
+
+디자인 캔버스는 필요할 때만 `docs/design/<주제>/`에 로컬로 만듭니다. `canvas.json`과 아트보드별 `*.dc.html`은 Git에서 제외하므로, 채택한 내용과 검증 결과는 관련 ADR이나 상세 설계에 기록하고 그 문서로 연결합니다.
 
 ## 참조 문서
 

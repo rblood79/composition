@@ -1,6 +1,8 @@
 # ADR-212 Design Breakdown: Data 패널 편집기 재설계 — 스냅 패널 · `role=grid` 격자 · 요청 도구형 API 편집기
 
-> 본문: [212-data-panel-editor-redesign.md](../completed/212-data-panel-editor-redesign.md) · 리서치 정본: [DATA_PANEL_REDESIGN_RESEARCH_2026-09](../../explanation/research/DATA_PANEL_REDESIGN_RESEARCH_2026-09.md) §2 · §4-1 · §4-2 · §4-5 · 시안: claude.ai artifact `f7d8327e-490b-4052-98cd-90067f43315c` ("DataTable 패널 개선 시안", Version 6 — 아트보드 원본은 세션 scratchpad `design/src/*.html`, `docs/design/data-panel-redesign/` 이관은 착수 시)
+> 본문: [212-data-panel-editor-redesign.md](../completed/212-data-panel-editor-redesign.md) · 리서치 정본: [DATA_PANEL_REDESIGN_RESEARCH_2026-09](../../explanation/research/DATA_PANEL_REDESIGN_RESEARCH_2026-09.md) §2 · §4-1 · §4-2 · §4-5
+>
+> §3은 당시 「DataTable 패널 개선 시안」 6판(Claude artifact `f7d8327e-490b-4052-98cd-90067f43315c`)과 구현 단계의 대응표다. 이후 [ADR-288](../completed/288-data-panel-single-surface-column-popover-variable-table.md)에서 [데이터 패널](../../../apps/builder/src/builder/panels/datatable/DataTablePanel.tsx)을 하나로 통합하고 열 편집기를 머리글 팝오버로 옮겼다.
 
 ## 1. 전제 lock-in (fork 4 질문 — 사용자 confirm 2026-09-11, 리서치 §5 판정 ③)
 
@@ -40,7 +42,7 @@
 
 ## 4. Phase 계획
 
-### Phase 0 — Inventory freeze (게이트 G0) — 완료 2026-09-12 ([evidence](../evidence/212-p0-inventory.md))
+### Phase 0 — Inventory freeze (게이트 G0) — 완료 2026-09-12 (로컬 기록 `evidence/212-p0-inventory.md`)
 
 - [x] `DataTableEditor.tsx` · `ApiEndpointEditor.tsx` 분할 지도 — 서브 에디터 경계 (Schema/Table/Settings · Basic/Headers/Body/Response/Run) 와 공유 상태 목록 (evidence §1 — Run 과 Response 가 실행 결과를 따로 든다)
 - [x] 두 편집기의 store 쓰기 호출 전수 (`updateCollection` · `updateApiEndpoint` · `createDataTable` …) → 152 적용기 wrapper 로 대체 가능 여부 표 (evidence §2 — collection 3종은 이미 wrapper, **endpoint 3종은 직접 쓰기 · History 0** → Phase 4 `define_endpoint` / `delete_endpoint`)
@@ -48,7 +50,7 @@
 - [x] Toast 가 `role=status` 를 내는지, RAC Toast (landmark · F6) 여부 실측 → Y4 처리 방식 결정 (evidence §4 — 토스트는 전부 `role=alert`; `role=status` 영역은 Phase 1 에서 Data 패널에 신설, 토스트 전역 변경 없음)
 - [x] `BuilderCore.tsx` → `panels/index.ts` → `panelConfigs.ts` 정적 import 체인과 production metafile에서 editor 구현의 initial bytes before arm 기록 (evidence §5 — initial JS gzip 1,332,608 · 편집기 구현 40,392 raw B in initial, `scripts/adr212-editor-initial-bytes.mjs` sourcemap 귀속; **전체 initial 은 215 상한을 착수 전 +19,008 초과** — 사용자 보고 항목)
 - [x] `Authorization` · `Proxy-Authorization` · `X-API-Key` · `Api-Key` 기존 평문 endpoint 건수와 export/postMessage/AI payload 경로 기록 (evidence §6 — 평문 1 건, 운반 4 경로 + AI 는 213 redactor 로 이미 마스킹)
-- [x] 아트보드 원본을 `docs/design/data-panel-redesign/` 로 이관 (canvas.json + `*.dc.html`) — artifact `f7d8327e` 에서 추출 (13 아트보드 + 캡처 5, 로컬 전용)
+- [x] 당시 artifact `f7d8327e`에서 아트보드 13개와 캡처 5개를 추출해 로컬에서 대조했다.
 - [x] **착수 조건**: Phase 2·3은 ADR-152 G5 PASS, Phase 4는 ADR-213 G1~~G4 PASS 후 — 둘 다 충족 (152 G5 09-11 · 213 Implemented 09-12). R5 Variables 탭 조건부 숨김은 ADR-214 Phase 0~~1 merge (09-11) 로 폐기 — 탭은 214 소유, 현행 유지
 
 ### Phase 1 — 표면 골격 (152 독립) — 완료 2026-09-12 (`e475aca11` · `9adbd3a10` · `655ea46e1`, live 16/16 `scripts/adr212-p1-live.mjs`)
@@ -62,7 +64,7 @@
 - [x] 생성 패널 진입 6종 (Main 아트보드, RAC `RadioGroup`): 빈 테이블 (id 1 필드) · 프리셋 · 붙여넣기 (`parsePastedRows` → `detectColumns` 미리보기) · CSV / JSON 파일 · API 에서 (API 생성 패널로) · **AI 로 설명 — ADR-213 Implemented 라 활성**: AI 입력창 초안 (`aiComposerDraft`) + AI 패널 열기, 전송은 사용자 (`create_table_from_description` 이 승인 diff 로). 쓰기는 `createDataTable` 하나. 만들면 편집기로 전환. 생성 패널의 empty/preset 탭 제거
 - [x] `role=status` live region — 토스트는 전부 `role=alert` 라 (Phase 0 §4) Data 패널 하단 `DataPanelStatusRegion` (`aria-live=polite`, 항상 마운트, `announceDataPanelStatus`) 신설 — 생성 · 삭제 결과가 여기로. 오류는 토스트 유지
 
-### Phase 2 — 격자 (게이트 G1) — 완료 2026-09-12 (`6f580f8c3` 2a · `2385fda1b` 2b, live 17/17 `scripts/adr212-p2-live.mjs`, [evidence](../evidence/212-p2-grid.md))
+### Phase 2 — 격자 (게이트 G1) — 완료 2026-09-12 (`6f580f8c3` 2a · `2385fda1b` 2b, live 17/17 `scripts/adr212-p2-live.mjs`, 로컬 기록 `evidence/212-p2-grid.md`)
 
 - [x] `DataGrid` 신설 (`panels/datatable/grid/`) — RAC `Table` (`role=grid`, `keyboardNavigationBehavior="tab"`) + `Virtualizer`/`TableLayout` (행 높이 28 고정) · `aria-rowcount 101`/`aria-colcount 11` 는 RAC 제공 (live 1)
 - [x] 셀 edit mode 자체 구현 — 순수 함수 `resolveGridKey` 한 표 (R1, `gridKeys.test.ts` 20): 셀 선택 → Enter/F2/타이핑 진입, Esc 취소, Enter commit + 아래, Tab commit + 오른쪽; 편집 중 RAC 셀 이동은 `state.setKeyboardNavigationDisabled(true)` 로 끄고 input `onKeyDown` 이 `stop`/`commit`/`cancel`/`revert-draft` 를 실행
@@ -74,7 +76,7 @@
 - [x] Schema 탭 제거 → 격자 헤더가 스키마 (Phase 3 `305a9e5b7` 에서 완료 — Table/Settings 2탭 · 이후 `4b9ec38f0` 이 탭 자체를 없애고 설정은 헤더 gear 토글)
 - [x] G1 live 17/17: 키보드만으로 셀 3개 편집 + 행 추가 + ⌘Z ×4 원상 (IndexedDB 대조) · Popover · 붙여넣기 (⌘Z 1회 원상) · **Tab stop 1** · axe critical 0 (`.datagrid` 스코프 — 편집기 탭 바 aria-controls dangling 은 ADR-163 예외 패턴 선행 결함, Phase 3 정리). 100행×10열 fixture, foreground Chromium · visible · DPR2. **입력 프레임 지표는 keydown→rAF latency 대신 셀 편집 vs 격자 밖 filter input 비교로 재정의** (vsync 위상이 latency tail 을 지배 — 작업량 무관): 셀 편집 p50 5.5ms · p95 9.8ms ≈ baseline (셀 rerender 가 프레임을 안 잡음)
 
-### Phase 3 — 필드 패널 (스냅, 게이트 G2) — 완료 2026-09-12 (`305a9e5b7` 본체, live 12/12 `scripts/adr212-p3-live.mjs`, [evidence](../evidence/212-p3-field-panel.md))
+### Phase 3 — 필드 패널 (스냅, 게이트 G2) — 완료 2026-09-12 (`305a9e5b7` 본체, live 12/12 `scripts/adr212-p3-live.mjs`, 로컬 기록 `evidence/212-p3-field-panel.md`)
 
 - [x] 헤더 `+` → 필드 패널 (이름 · 검색 가능한 타입 목록 아이콘+라벨 RAC `ListBox` (Y7) · required · default · label(설명)); 헤더 라벨 클릭 → 같은 패널이 그 필드로 전환. 두 진입 모두 `openFieldPanel(collectionId, fieldId|null)`
 - [x] "사용처 N" (필드 단위 152 역참조 `resolveFieldUsage`: 바인딩 `fieldMap` · `columnMapping` (차트 시리즈·테이블 열) · `{field}`/`{#fieldId}` 템플릿 `compileFieldTemplate`) · 삭제는 사용처 0 이면 즉시 `remove_field`, 아니면 `ConfirmDialog`
@@ -83,7 +85,7 @@
 - [x] **후속 (2026-09-13, 사용자 UX 판정 "빈도별 3단")**: 헤더 더블클릭 / 라벨 F2 → 인라인 rename (`ColumnRenameInput`, RAC 포커스 키를 그 열로 두고 셀 이동 off — 격자 밖에서 들어온 포커스를 RAC 가 첫 행으로 되돌리는 함정) · 헤더 타입 아이콘 → `openFieldPanel(…, { focus: "type" })` (seq 로 같은 필드 재요청도 포커스) · hover 로 드러나는 `⌄` → 패널 전체. 격자·패널이 `planFieldRename` 공유. live `adr212-p3-live.mjs` 18/18 (5a~5d 추가) · shell 13/13 · a11y 12/12
 - [x] G2 live 12/12: 필드 패널 rename → 152 G4 재확인 (IndexedDB rows 가 새 key `fullName`, 값 보존, `fieldId` 불변 — 템플릿·fieldMap 은 stable ref 라 불변). Skia·DOM·차트 값 유지는 152 G4 (rename 이 key 만 바꾸고 stable id 참조 유지) 가 이미 고정, 본 Phase 는 필드 패널 UI 가 같은 `update_field { key }` 를 구동함을 확인. **편집기 탭 aria-controls dangling 수리** (본문 TabPanel 화) — axe critical 0
 
-### Phase 4 — API 편집기 (게이트 G3) — 완료 2026-09-12 (`8795f9a14` 4a · `f9838b34e` 4c, live 11/11 `scripts/adr212-p4-live.mjs`, [evidence](../evidence/212-p4-api-editor.md))
+### Phase 4 — API 편집기 (게이트 G3) — 완료 2026-09-12 (`8795f9a14` 4a · `f9838b34e` 4c, live 11/11 `scripts/adr212-p4-live.mjs`, 로컬 기록 `evidence/212-p4-api-editor.md`)
 
 - [x] 상단 고정 `[Method ▾][URL][Send]` 바 (UI-4) — 이름은 `suggestApiName` (creator), 자체 탭 Params / Headers / Body / Auth / Response (편집기 소유 RAC Tabs, TabPanel = .panel-contents)
 - [x] Params 탭 = queryParams · path `{{key}}` 변수는 URL 그대로 (환경값 `{{env.NAME}}` 은 ADR-214 몫 — 그 전엔 인자 params)
@@ -96,7 +98,7 @@
 - [x] production CORS 경고 (UX-8): `!import.meta.env.DEV` 배너 (`isProd && <banner>`). dev live 는 DEV=true 라 코드 경로만
 - [x] G3 live 11/11: URL→Send (로컬 서버+proxy)→Schema 추천→저장 (collection api·3행 + targetCollectionId, 한 DataChange)→⌘Z 원상. Auth Bearer → 문서 `{{secret.NAME}}` (원문 0 HC6) · vault 에만 원문 · 실제 요청은 vault 원문. failure injection rollback 은 213 coordinator 소유 (213 G-live 고정) — 본 Phase 는 성공 History 1 + undo 원상 확인. 기존 평문 migration·production 배너는 후속/코드 경로
 
-### Phase 5 — 데이터 유입 · 소스 (Source 아트보드) — 부분 완료 2026-09-12 (`bf87e8caa`, live 6/6 `scripts/adr212-p5-live.mjs`, [evidence](../evidence/212-p5-import.md))
+### Phase 5 — 데이터 유입 · 소스 (Source 아트보드) — 부분 완료 2026-09-12 (`bf87e8caa`, live 6/6 `scripts/adr212-p5-live.mjs`, 로컬 기록 `evidence/212-p5-import.md`)
 
 - [x] CSV / JSON import 미리보기 — 타입 자동 감지 · 열별 기존/새/무시 매핑 · append vs replace (UX-3, M2) → `DataChange` 1개 (`replace_rows` 또는 `insert_rows` + `add_field`). `importPlan.ts` (순수, test 5) + `ImportPreview.tsx` (격자 위 인라인 staging, HC2)
 - [x] ~~**후속 ADR**~~ → **ADR-218 Implemented 2026-09-13** (`executionPolicy` auto/manual/interval) — Settings 탭 → "데이터 소스": 엔드포인트 picker + 실행 정책 (열 때 자동 · 수동 · N초마다) (UX-6) — 실행 정책은 collection 신규 영속 필드 필요 = lock-in §2 밖. 본 ADR 아님. sample/real (`useMockData`) 토글은 현행 Settings 에 존재

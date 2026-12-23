@@ -131,7 +131,7 @@
    List Item Icon
    ============================================ */
 
-  /* 상자 28 = 컨트롤 티어 (panel-ui 14 Components 카드 — 대조 B10; 종전 pad 8 + 아이콘 16 + 테두리 = 34) */
+  /* 상자 28 = 컨트롤 티어 (종전 pad 8 + 아이콘 16 + 테두리 = 34) */
   .list-item-icon {
     position: relative;
     display: flex;
@@ -294,8 +294,8 @@
   }
 
   /* LayoutPreset 카드 전용 — 이름 행 (18) 우측의 체크 18. 종전 절대 배치 9px 텍스트 배지는
-   토큰이 없는 유일한 크기였고, 105 카드에서 글자 배지는 이름을 잘랐다 (panel-ui 18,
-   2026-09-14). 카드 표면이 accent 라 overlay 표면 + 본문색으로 뒤집는다. */
+   토큰이 없는 유일한 크기였고, 105 카드에서 글자 배지는 이름을 잘랐다.
+   카드 표면이 accent 라 overlay 표면 + 본문색으로 뒤집는다. */
   .list-item-badge.applied {
     justify-content: center;
     inline-size: 18px;

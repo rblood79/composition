@@ -116,7 +116,7 @@ export function ApiEndpointCreator({
             />
           </PropertyFieldset>
           {/* r3 두 행 — Name / [Method 88 | URL 1fr]. Auth · 헤더 · 쿼리 · 본문 · Schema 는
-              편집기 탭 (ADR-212 요청 도구형) (panel-ui 19, 2026-09-14) */}
+              편집기 탭 (ADR-212 요청 도구형) */}
           <div className="fieldset-row api-creator-request-row">
             <PropertySelect
               label={localize("apiMethod", "Method")}

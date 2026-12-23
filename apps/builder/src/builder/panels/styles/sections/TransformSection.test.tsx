@@ -304,7 +304,7 @@ describe("TransformSection sizing controls", () => {
       expect(
         (screen.getByRole("combobox", { name }) as HTMLInputElement).disabled,
       ).toBe(true);
-    // suffix 모드의 키워드 값은 포커스 전 placeholder (muted) 로 보인다 (panel-ui 03)
+    // suffix 모드의 키워드 값은 포커스 전 placeholder (muted) 로 보인다
     expect((left as HTMLInputElement).value).toBe("");
     expect((left as HTMLInputElement).placeholder).toBe("auto");
     expect((top as HTMLInputElement).placeholder).toBe("auto");

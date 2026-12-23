@@ -567,7 +567,7 @@ export const PropertyUnitInputControl = memo(
       ? translateKey(i18n.t, semanticLabelKeys.Unit ?? "Unit", "Unit")
       : "Unit";
     // suffix 모드 (preset 없음): 단위 메뉴 트리거는 suffix 글자 자체 (「8 PX」 의 PX) — 종전
-    //   ▾ 20 상자가 86 열을 먹어 「au… LEFT」 로 잘렸다 (panel-ui 05 #3 · 06). ▲▼ stepper 는
+    //   ▾ 20 상자가 86 열을 먹어 「au… LEFT」 로 잘렸다. ▲▼ stepper 는
     //   2026-09-15 사용자 판정으로 전부 제거 — 숫자 조정은 화살표 키 (⇧ 10) 뿐.
     const suffixIsTrigger = isSuffix && !hasPresets && Boolean(displayLabel);
     // legend 모드 + unitSuffix: 트리거 글자가 현재 단위 (「8 PX」, 단위 없음은 —)

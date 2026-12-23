@@ -264,7 +264,7 @@ export function useStyleActions() {
         // For row: horizontal = justifyContent, vertical = alignItems
         // For column: horizontal = alignItems, vertical = justifyContent
         // preserveMainAxis (Space 분산 중): 교차축 alignItems 만 쓰고 justifyContent 는
-        //   space-* 그대로 둔다 (panel-ui 01).
+        //   space-* 그대로 둔다.
         const preserveMainAxis = options?.preserveMainAxis === true;
         if (flexDirection === "column") {
           write({

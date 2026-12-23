@@ -826,7 +826,7 @@ describe("PropertyUnitInput numeric editing", () => {
   });
 });
 
-describe("PropertyUnitInput labelMode=suffix — suffix 가 단위 메뉴 트리거 · ▲▼ stepper (panel-ui 05 #3 · 06)", () => {
+describe("PropertyUnitInput labelMode=suffix — suffix 가 단위 메뉴 트리거 · ▲▼ stepper", () => {
   beforeAll(() => {
     vi.stubGlobal("CSS", { escape: (value: string) => value });
   });

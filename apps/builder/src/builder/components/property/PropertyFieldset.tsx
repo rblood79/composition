@@ -16,7 +16,7 @@ interface PropertyFieldsetProps {
   className?: string;
   /**
    * `legend` (기본, 필드 위 18 행 + 아이콘) / `suffix` — legend·아이콘 없이 라벨을 상자 안
-   * 우측 suffix (10 mono caps) 로 둔다 (PropertyUnitInput 과 같은 어법, panel-ui 07).
+   * 우측 suffix (10 mono caps) 로 둔다 (PropertyUnitInput 과 같은 어법).
    * `hidden` — 표시 라벨 없이 접근 이름만 유지.
    * 접근 이름은 fieldset `aria-label` 로 유지.
    */

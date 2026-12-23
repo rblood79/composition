@@ -1,6 +1,8 @@
 # ADR-215 Design Breakdown: Chart 시리즈 팔레트 — categorical (Spectrum) · mono (accent) 선택 축
 
-> 본문: [215-chart-series-palette.md](../completed/215-chart-series-palette.md) · 리서치 정본: [CHART_PALETTE_RESEARCH_2026-09](../../explanation/research/CHART_PALETTE_RESEARCH_2026-09.md) · 시안: `docs/design/chart-series-palette/` (artifact `9188da6c` — 아트보드 "4안 한눈에" · "레퍼런스 실측" · Current · OptionA · OptionC)
+> 본문: [215-chart-series-palette.md](../completed/215-chart-series-palette.md) · 리서치 정본: [CHART_PALETTE_RESEARCH_2026-09](../../explanation/research/CHART_PALETTE_RESEARCH_2026-09.md)
+>
+> 당시 비교 시안(artifact `9188da6c`)에서 A안 categorical과 C안 mono를 채택하고 B안은 제외했다. 아래 색상 수와 값은 2026-09-11 기준이다. 현재 categorical은 [Theme Accent 원색](../../../packages/rendering/src/primitives/accentPresets.ts)을 [선언 순서대로 읽는다](../../../packages/rendering/src/primitives/chartPaletteMap.ts). 두 팔레트의 색상 수는 [회귀 검사](../../../packages/shared/src/catalog/__tests__/chartPaletteDistinct.test.ts)에서 확인한다.
 
 ## 1. 전제 (완전 신규 주제 — fork 아님)
 
@@ -78,4 +80,4 @@ palettes: { mono: [chart-accent-1..4, neutral-subdued, gray, silver, border] }  
 
 - [x] 번들 delta — worktree 2개 (`926c44a07` → `9049698c7`): Builder +1,398 JS / +274 CSS · Preview +642 / +329 B gzip (본 ADR ≤ 2 KiB PASS). 절대 상한 (1,304,030 / 636,268) 은 착수 전 이미 1,312,202 / 643,116 — 152 P6 · 213 · 214 순증, 사용자 재승인 대기
 - [x] live: `adr215-chart-palette-live.mjs` 7/7 (bar · Skia 픽셀 + Preview fill · mono · tint Pink 추종 · dark categorical) — ADR `### Live Exercise`
-- [x] CHANGELOG · 리서치 문서 §3 → 결정 링크 · `docs/design/README.md` · ADR `### Live Exercise` — Implemented 2026-09-11
+- [x] CHANGELOG와 당시 시안 목록을 갱신하고 리서치 문서 §3에 결정 링크를, ADR의 Live Exercise 절에 실행 결과를 기록했다. 2026-09-11 Implemented.

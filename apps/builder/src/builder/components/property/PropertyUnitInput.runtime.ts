@@ -54,17 +54,17 @@ export interface PropertyUnitInputProps {
   presetAriaLabel?: string;
   /**
    * "suffix" — legend·아이콘 없이 라벨을 필드 안 우측 suffix (10 mono caps) 로 둔다.
-   * 라벨 행 18 이 없어져 행 하나가 28 (panel-ui 01, 2026-09-14). 86px 열이므로 짧은 토큰
+   * 라벨 행 18 이 없어져 행 하나가 28. 86px 열이므로 짧은 토큰
    * (W · H · MIN W) 만 — 긴 이름은 열 2개짜리 필드에서. 접근 이름은 input aria-label.
-   * "icon" — legend 없이 `icon` 글리프가 라벨 (Border 코너 「◜ 8 PX」, panel-ui 02) + 단위 suffix
+   * "icon" — legend 없이 `icon` 글리프가 라벨 (Border 코너 「◜ 8 PX」) + 단위 suffix
    * 트리거 (unitSuffix 와 같은 조각). 접근 이름은 label.
    */
   labelMode?: "legend" | "suffix" | "icon";
   /** suffix 모드의 표시 글자 (기본 label). 접근 이름은 언제나 label — "Width" 를 "W" 로 보일 때 */
   suffixLabel?: string;
   /**
-   * legend 모드에서 ▾ 상자 대신 현재 단위를 suffix 트리거로 (「8 PX」 — panel-ui 01 Gap ·
-   * 20 Settings). preset 이 있으면 무시 (preset 은 ▾ 메뉴 그대로).
+   * legend 모드에서 ▾ 상자 대신 현재 단위를 suffix 트리거로 (「8 PX」 — Gap, Settings).
+   * preset 이 있으면 무시 (preset 은 ▾ 메뉴 그대로).
    */
   unitSuffix?: boolean;
   /**
@@ -101,7 +101,7 @@ export const KEYWORDS = [
 
 /**
  * `units` 에 실렸을 때만 typed 입력을 받는 키워드 — "fill" 은 CSS 값이 아니라 Size 절의
- * Fill 모드 명령 (panel-ui 01 「fit W」: Hug · Fill 이 단위 메뉴 안에 산다). 다른 필드에
+ * Fill 모드 명령 (Hug · Fill 이 단위 메뉴 안에 산다). 다른 필드에
  * "fill" 을 쳐도 commit 되지 않는다.
  */
 export const UNIT_GATED_KEYWORDS = ["fill"];

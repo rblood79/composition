@@ -159,7 +159,7 @@
     left: 0;
     top: 0;
     transform-origin: 0 0;
-    /* 10 mono — 9px 은 램프 밖 (panel-ui 21). 스트립 20 안에서 top/left 3 은 그대로 */
+    /* 10 mono — 9px 은 램프 밖. 스트립 20 안에서 top/left 3 은 그대로 */
     font-family: var(--font-mono);
     font-size: var(--text-2xs);
     line-height: 1;
@@ -331,7 +331,7 @@
     pointer-events: none;
   }
 
-  /* 상태 pill 28 (panel-ui 10 · 21) — 종전 8/16 padding · 14px · r8 (30) */
+  /* 상태 pill 28 — 종전 8/16 padding · 14px · r8 (30) */
   .workspace-status-indicator {
     position: absolute;
     /* top 은 WorkspaceStatusIndicator 가 떠 있는 헤더 · 눈금자 아래로 덮어쓴다 (16 은 측정 전 값) */
@@ -526,7 +526,7 @@
     outline-offset: var(--focus-ring-offset);
   }
 
-  /* 라벨 pill 28 (panel-ui 21) — 종전 pad 4 12 (26) */
+  /* 라벨 pill 28 — 종전 pad 4 12 (26) */
   .workspace-compare-label {
     position: absolute;
     top: calc(var(--control-size-lg) + 2 * var(--spacing-md));

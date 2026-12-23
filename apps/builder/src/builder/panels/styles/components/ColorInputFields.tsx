@@ -147,7 +147,7 @@ function TextField({
 }
 
 /**
- * HEX 필드 — 피커 첫 행 「623CEA hex」 (panel-ui 05 · 17, 대조 B8): 모드와 무관하게 항상
+ * HEX 필드 — 피커 첫 행 「623CEA hex」: 모드와 무관하게 항상
  * 보이는 정본 값. `#` 없이 6자 대문자로 보이고 (alpha FF 는 숨김, 아니면 8자) 입력은 관용.
  */
 export function HexField({ value, onChange }: ColorInputFieldsProps) {
@@ -170,7 +170,7 @@ export function HexField({ value, onChange }: ColorInputFieldsProps) {
   );
 }
 
-/** RGBA 모드 — 둘째 행 「[R G B] [A]」: 채널 셋이 한 상자 (열 2), A 는 열 3 (panel-ui 17) */
+/** RGBA 모드 — 둘째 행 「[R G B] [A]」: 채널 셋이 한 상자 (열 2), A 는 열 3 */
 function RgbaFields({ value, onChange, alpha = true }: ColorInputFieldsProps) {
   const rgba = hex8ToRgba(normalizeToHex8(value));
 

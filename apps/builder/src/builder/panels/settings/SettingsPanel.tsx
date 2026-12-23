@@ -94,9 +94,9 @@ function SettingsContent() {
       />
 
       <PanelContents>
-        {/* Canvas 절 (종전 Rulers & Guides — panel-ui 20) */}
+        {/* Canvas 절 (종전 Rulers & Guides) */}
         <PropertySection title={t("settings.rulersAndGuides")}>
-          {/* r3 두 열 — Rulers | Action bar · Snap | Page gap (panel-ui 20, 2026-09-14) */}
+          {/* r3 두 열 — Rulers | Action bar · Snap | Page gap */}
           <div className="fieldset-row settings-row">
             {/* ADR-181 — 눈금자는 뷰포트 chrome (문서 데이터 아님).
                 가이드 표시는 이 토글과 독립, 조작만 ON 을 요구한다 (C10). */}

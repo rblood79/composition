@@ -3,7 +3,7 @@
  *
  * 절 헤더 「+」 로 레이어 추가, 본문은 레이어 행 (`FillLayerRow`) 목록 — 첫 레이어도 같은
  * 행이다 (종전 Appearance 절의 Background fieldset 큰 swatch + 아래 추가 행 두 어법을
- * 하나로, panel-ui 02, 2026-09-14). fills 가 비어 있으면 backgroundColor 기반 가상
+ * 하나로). fills 가 비어 있으면 backgroundColor 기반 가상
  * 레이어를 한 행 그리고, 색을 커밋하는 순간 실제 fill 로 승격한다 (`ensureColorFill`).
  *
  * 모든 레이어의 드래그는 Styles host 미리보기 (`previewFill`), 놓을 때 commit 한다.

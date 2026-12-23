@@ -86,7 +86,7 @@ Skill/rule 정본은 `.claude/`, `.agents/skills`·`.agents/rules`의 항목은 
 unit-test / type-check / `codex:preflight`는 코드의 자기 정합만 봅니다. 중간 (커밋 · ADR phase) 는 인접 테스트·바뀐 패키지 type-check 만, 아래는 작업 끝 1회. ADR Implemented 승격이나 작업 「완료」 선언 전:
 
 - 변경 모듈의 인접 Vitest와 TS 검사(`pnpm run codex:typecheck` 또는 범위별 검사)를 통과합니다.
-- 사용자-가시 동작(registration / resolved-tree wiring / schema / 렌더)을 **실제 Builder에서** 1회 exercise 합니다. 브라우저 도구는 실행 환경의 기본 도구(Codex `iab`, Antigravity/Claude `chrome-devtools-mcp`)를 우선 쓰고, 사용자 로그인·Chrome 상태가 필요하면 실행 중인 Chrome에 연결하며, 둘 다 없으면 Playwright를 사용합니다 ([evaluate](.agents/skills/evaluate/SKILL.md)). 문서·테스트만 바뀌면 브라우저 검증은 생략합니다.
+- 사용자-가시 동작(registration / resolved-tree wiring / schema / 렌더)을 **실제 Builder에서** 1회 exercise 합니다. 브라우저 도구는 실행 환경의 기본 도구(Codex `iab`, Antigravity/Claude `chrome-devtools-mcp`)를 우선 쓰고, 사용자 로그인·Chrome 상태가 필요하면 실행 중인 Chrome에 연결하며, 둘 다 없으면 Playwright를 사용합니다 ([evaluate](.claude/skills/evaluate/SKILL.md)). 문서·테스트만 바뀌면 브라우저 검증은 생략합니다.
 - 동작이 바뀐 작업은 완료 보고 전 구현자와 다른 에이전트(`evaluator`)가 Builder에서 1회 따로 확인합니다 (`verify` §5).
 - 완료 보고에는 **무엇을 실제로 exercise 했는지** 적고(test 개수만 나열 금지), 테스트 실패는 내 변경 탓으로 돌리기 전에 HEAD(다단계 ADR은 시작 전 커밋)에서도 실패하는지 대조합니다.
 - Implemented 승격 시 ADR 본문 `### Live Exercise` 절(또는 `docs/adr/evidence/NNN-*live*.md` · `pnpm run agent:run` ledger의 `live-exercise pass`)이 필수입니다.
@@ -104,8 +104,8 @@ unit-test / type-check / `codex:preflight`는 코드의 자기 정합만 봅니�
 - **보호 파일·생성물**: `.env*`, credentials, 라이선스 개인키·토큰(`apps/builder/public/license`, `apps/builder/scripts/.auth-session*.json`)은 승인 없이 수정하지 않습니다. `dist/`와 생성물은 직접 편집하지 않고 생성 명령을 사용합니다.
 - **자동 품질 게이트 (Hooks)**: 보호 파일·자동 포맷은 `.claude/settings.json` (Claude Code), `.codex/hooks.json` (Codex CLI), `.agents/hooks.json` (Antigravity)에, Git 가드·Stop 검사는 Codex를 뺀 둘에 연결합니다. 검증: `pnpm run codex:agent-catalog` · `pnpm run hooks:selftest` · `pnpm run agent:run`.
 
-| 용도             | 경로                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| ADR 현황 · 규칙  | [docs/adr/README.md](docs/adr/README.md) · `.claude/rules/adr-writing.md`                   |
-| 측정·검증 무결성 | `.claude/rules/measurement-validity.md`                                                     |
-| 디자인 캔버스    | [docs/design/](docs/design/) — 새 캔버스는 `docs/design/<주제>/` 에만 (루트 `design/` 금지) |
+| 용도             | 경로                                                                              |
+| ---------------- | --------------------------------------------------------------------------------- |
+| ADR 현황 · 규칙  | [docs/adr/README.md](docs/adr/README.md) · `.claude/rules/adr-writing.md`         |
+| 측정·검증 무결성 | `.claude/rules/measurement-validity.md`                                           |
+| 디자인 캔버스    | 새 캔버스가 필요할 때만 `docs/design/<주제>/`에 로컬로 생성 (루트 `design/` 금지) |

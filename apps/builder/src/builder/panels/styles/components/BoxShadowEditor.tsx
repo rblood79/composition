@@ -2,7 +2,7 @@
  * BoxShadowEditor — 그림자 레이어 **하나**의 편집기 (팝오버 안: X · Y · Blur · Spread · Color)
  *
  * 레이어 목록 · 추가 · inset · 제거는 Effect 절의 행 (`BoxShadowLayerRow`) 이 맡는다 —
- * 종전엔 이 편집기가 레이어 Select + ⋮ 메뉴까지 들고 있었다 (panel-ui 02, 2026-09-14).
+ * 종전엔 이 편집기가 레이어 Select + ⋮ 메뉴까지 들고 있었다.
  * 값 편집은 local draft + ADR-187 presentation preview/commit, Escape · pointer-cancel 은
  * presentation cancel. 호출측이 boxShadow 문자열을 key 로 써 remount 한다.
  */

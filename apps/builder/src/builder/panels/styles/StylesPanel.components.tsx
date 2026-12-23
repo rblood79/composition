@@ -60,8 +60,7 @@ import { useStylesSelection } from "./StylesPanel.runtime";
 
 import { CatalogClassNameSection } from "./catalog/CatalogClassNameSection";
 
-
-// 절 순서 Layout → Size → Position (panel-ui 01 — 대조 B1): Position 은 접힌 채 마지막. Padding 은 Layout 절
+// 절 순서 Layout → Size → Position: Position 은 접힌 채 마지막. Padding 은 Layout 절
 // 안 (Figma), margin 편집 UI 는 없다 — Spacing 절 제거 (ADR-275 사용자 결정 10, 2026-10-20).
 // grid 의 열 · 행 목록은 Layout 탭에 두지 않는다 — Canvas 에서 열 · 행을 고르면 Design 패널이 「격자」
 // 보기로 바뀐다 (Figma, 사용자 2026-10-16 — `panels/design/DesignPanel.tsx` GridTrackView).
@@ -147,11 +146,7 @@ export const StylesTabBody = memo(function StylesTabBody({
 
   // A node RAC renders without an element (MenuTrigger …) has no box: its layout · style · text
   // reach no consumer. Its breakpoint visibility (Screen) hides its children, so that view stays.
-  if (
-    view !== "screen" &&
-    selectedElement &&
-    elementless
-  ) {
+  if (view !== "screen" && selectedElement && elementless) {
     return (
       <EmptyState
         icon={<PaintRoller size={32} />}

@@ -43,7 +43,6 @@ export function FontFamilyGroup({
   const { t } = useI18n();
   // 가족 = legend 18 (이름 · 카운트 mono 10) + 글꼴 행 28 (이름은 자기 서체 ·
   //   weight/format mono 10 · 삭제 28 hover) — 종전 절 32 + PropertyListItem 46 (legend + 필드)
-  //   (panel-ui 20, 2026-09-14)
   return (
     <div className="font-family-group">
       <div className="font-family-group__header">
@@ -76,7 +75,10 @@ export function FontFamilyGroup({
                 onPress={() => onDelete(face.id)}
                 aria-label={t("fonts.deleteFace", { family, face: label })}
               >
-                <DeleteIcon size={iconSmall.size} strokeWidth={iconSmall.strokeWidth} />
+                <DeleteIcon
+                  size={iconSmall.size}
+                  strokeWidth={iconSmall.strokeWidth}
+                />
               </Button>
             </div>
           );

@@ -8,7 +8,7 @@ type CornerIcon = ComponentType<{
   strokeWidth?: number;
 }>;
 
-// 코너 글리프가 라벨 (panel-ui 02 — 대조 B5; 종전 「TL」 글자 suffix). 접근 이름은 label 그대로.
+// 코너 글리프가 라벨 (종전 「TL」 글자 suffix). 접근 이름은 label 그대로.
 export const CORNER_ICONS: Record<CornerRadiusCorner, CornerIcon> = {
   tl: (p) => <CornerRadius corner="tl" {...p} />,
   tr: (p) => <CornerRadius corner="tr" {...p} />,

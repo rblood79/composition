@@ -1,8 +1,8 @@
 # Chart 시리즈 팔레트 리서치 — Adobe · Pinterest · Apple · Figma (2026-09-11)
 
-> 목적: Chart 의 시리즈 색 (`--chart-series-1..8`, rule `chart.series`) 을 바꾸기 전에 레퍼런스가 **무엇을 어떻게** 정했는지 실측. 시안 캔버스는 `docs/design/chart-series-palette/` (gitignore, artifact `9188da6c`). 판정·ADR 은 이 문서 뒤.
+> Chart의 시리즈 색(`--chart-series-1..8`, rule `chart.series`)을 변경하기 전, 각 제품의 색상 선택 기준을 조사했다. 당시 비교 시안(artifact `9188da6c`)의 채택·기각 근거는 §3과 [ADR-215 상세 설계](../../adr/design/215-chart-series-palette-breakdown.md)에 남아 있다. 현행 색상은 [팔레트 정의](../../../packages/rendering/src/primitives/chartPaletteMap.ts)에서 확인한다.
 
-## 0. 현재 값 (실측)
+## 0. 조사 당시 값 (2026-09-11 실측)
 
 `packages/shared/src/catalog/generated/componentRulesTable.ts:11717` `chart.series` = `{color.blue, purple, green-named, orange, magenta, cyan, yellow, indigo}` → `semanticPaletteMap.ts` → Tailwind
 

@@ -373,7 +373,7 @@ function isSingleChoice(field: ResolvedField): boolean {
 
 /**
  * 필드가 차지하는 폭 — `wide` 는 1·2열 합침 (값이 긴 텍스트 · 목록), `half` 는 한 열 (셀렉트 ·
- * 숫자 · 스위치) 로 두 개가 한 행에 선다 (panel-ui 07, Styles 패널의 「W | H」 행과 같은 격자).
+ * 숫자 · 스위치) 로 두 개가 한 행에 선다 (Design 패널의 「W | H」 행과 같은 격자).
  * 필드 객체당 1회 — 정렬 (fieldRank) · 행 패킹 · `data-wide` 가 같은 필드를 거듭 묻는다.
  */
 const spanCache = new WeakMap<ResolvedField, "wide" | "half">();

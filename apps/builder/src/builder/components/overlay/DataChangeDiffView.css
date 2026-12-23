@@ -1,6 +1,6 @@
 @layer builder-system {
   /* ADR-213 Phase 4 — 데이터 proposal 승인 diff 뷰 (agent-confirm 본문 안)
-   행 규격 (panel-ui 21): 헤더 28 · 항목 한 줄이면 28 (세부·표본이 있으면 자란다) · 태그 10 mono. */
+   행 규격: 헤더 28 · 항목 한 줄이면 28 (세부·표본이 있으면 자란다) · 태그 10 mono. */
 
   .data-diff {
     border: 1px solid var(--border);

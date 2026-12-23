@@ -239,7 +239,7 @@ test("스킬과 tooling 변경에만 스킬 검증·회귀를 선택한다", (t)
   assert.match(tooling, /skills-validate\s+plan/);
   assert.match(tooling, /skills-test\s+plan/);
   assert.doesNotMatch(
-    plan(t, "docs/design/notes.md"),
+    plan(t, "docs/README.md"),
     /skills-(validate|test)\s+plan/,
   );
 });
@@ -577,7 +577,7 @@ test("스킬 gate는 선택된 검사만 실행하고 validator 실패를 전파
     commands = fakePnpm(f);
   const run = (file) =>
     f.run(["bash", "scripts/codex/skills-gate.sh", "--", file]);
-  assert.equal(run("docs/design/notes.md").status, 0);
+  assert.equal(run("docs/README.md").status, 0);
   assert.equal(fs.existsSync(path.join(f.dir, "commands.log")), false);
   assert.equal(run(".claude/skills/evaluate/SKILL.md").status, 0);
   assert.equal(commands(), "run codex:skills:validate\n");

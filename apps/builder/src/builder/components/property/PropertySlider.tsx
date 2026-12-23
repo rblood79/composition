@@ -25,7 +25,7 @@ interface PropertySliderProps {
   formatValue?: (value: number) => string;
   /**
    * 라벨 위치 — `legend` (기본, 필드 위 18 행) / `inline` (28 상자 안 왼쪽 글자, legend 없음 —
-   * 「Width ──●── 1 px」, panel-ui 02). 접근 이름은 두 경우 다 `label`.
+   * 「Width ──●── 1 px」). 접근 이름은 두 경우 다 `label`.
    */
   labelMode?: "legend" | "inline";
   /** 값 칸을 클릭해 직접 입력 (Enter/blur 커밋 → onChangeEnd, Escape 취소). */

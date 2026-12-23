@@ -14,7 +14,7 @@
  * 절의 머리줄 추가 · Overrides 절의 「+」 메뉴와 같은 어법). 각 묶음은 패널 표준
  * `fieldset.properties-aria > legend.fieldset-legend + 내용` 이고 행은 7칸 격자 (176 · 28).
  *
- * 종전 Appearance 절에서 분리 (panel-ui 02, 2026-09-14). Skia 는 parseAllBoxShadows 로 다중 ·
+ * 종전 Appearance 절에서 분리. Skia 는 parseAllBoxShadows 로 다중 ·
  * inset · spread 를 그리고, 프리셋 (sm/md/lg = Spectrum elevation, theme 별 정규화) 은 3 레이어
  * 문자열이라 목록 전체를 바꾼다 — 저장은 `{shadow.*}` 토큰 참조 (ADR-298 D7, legend 에 단계 칩). Filters 는 Skia 가 blur 를 LayerBlurEffect 로 접붙이므로 blur
  * 한 종 (다른 함수는 저장값 보존).
@@ -294,30 +294,30 @@ const EffectSectionContent = memo(function EffectSectionContent() {
       {/* Box Shadows — legend + 레이어 목록 */}
       {boxShadowModel && shadowLayers.length > 0 && (
         <fieldset className="properties-aria effect-group style-shadow">
-          <legend className="fieldset-legend">
-            {localize("Box Shadows")}
-          </legend>
+          <legend className="fieldset-legend">{localize("Box Shadows")}</legend>
           <div className="effect-group__list">
             {/* 토큰이면 칩 + 요약 한 줄 (시안 Style 탭 — ADR-298 Phase 5), 리터럴이면 레이어마다 한 행 */}
-            {(shadowToken ? shadowLayers.slice(0, 1) : shadowLayers).map((_, index) => (
-              <BoxShadowLayerRow
-                // 행은 index 로 안정 (커밋마다 remount 되면 열린 팝오버가 닫힌다) — 편집기만 key
-                key={`${selectedId ?? "none"}:${index}`}
-                value={boxShadowModel}
-                layerIndex={index}
-                editorKey={editorKey}
-                onAction={handleLayerAction}
-                token={
-                  shadowToken ? SHADOW_PRESET_LABEL[shadowToken] : undefined
-                }
-                editor={{
-                  onPreview: handleBoxShadowModelPreview,
-                  onCommit: handleBoxShadowModelCommit,
-                  onCancel: () => host.cancelPreview?.(),
-                  livePreview: true,
-                }}
-              />
-            ))}
+            {(shadowToken ? shadowLayers.slice(0, 1) : shadowLayers).map(
+              (_, index) => (
+                <BoxShadowLayerRow
+                  // 행은 index 로 안정 (커밋마다 remount 되면 열린 팝오버가 닫힌다) — 편집기만 key
+                  key={`${selectedId ?? "none"}:${index}`}
+                  value={boxShadowModel}
+                  layerIndex={index}
+                  editorKey={editorKey}
+                  onAction={handleLayerAction}
+                  token={
+                    shadowToken ? SHADOW_PRESET_LABEL[shadowToken] : undefined
+                  }
+                  editor={{
+                    onPreview: handleBoxShadowModelPreview,
+                    onCommit: handleBoxShadowModelCommit,
+                    onCancel: () => host.cancelPreview?.(),
+                    livePreview: true,
+                  }}
+                />
+              ),
+            )}
           </div>
         </fieldset>
       )}

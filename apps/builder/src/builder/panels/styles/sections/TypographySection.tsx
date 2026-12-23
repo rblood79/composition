@@ -1,7 +1,7 @@
 /**
  * TypographySection - Typography 스타일 편집 섹션
  *
- * 6행 (panel-ui 03, 2026-09-14): 글꼴 | 색 · Weight | Size · Height | Spacing · Align | Vertical ·
+ * 6행: 글꼴 | 색 · Weight | Size · Height | Spacing · Align | Vertical ·
  * Style | Decoration · Case | Wrap — 라벨은 legend 위 + 상자 아래 (46, Gap 과 같은 어법 — 2026-09-15
  * 사용자 판정으로 suffix/inline 에서 되돌림), 단위는 상자 안 트리거. Decoration · Case 는 「×」 가
  * none 자리 (재클릭 해제 대신 명시 선택).

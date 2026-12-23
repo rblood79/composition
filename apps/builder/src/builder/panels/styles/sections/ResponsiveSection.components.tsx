@@ -10,7 +10,7 @@
  * desktop = base 이므로 override 관리는 tablet/mobile 에서만. override 존재 판정은 raw
  * `element.responsive`(useResponsiveOverrides) — 병합 map 재판정 금지.
  *
- * 시각 어법 (panel-ui 04, 2026-09-14):
+ * 시각 어법:
  * - Responsive 절: Visibility 는 「🖥 📱 📱」 다중 선택 seg 한 줄 — 세 폭 모두 켜고 끈다. 큰 폭의
  *   값은 아래 폭으로 이어지고, 컴포넌트가 `display: none` 으로 숨긴 것을 켜면 그 폭에 display 를 쓴다. 종전 카드 3장 (각 60) + Show All / Hide All 버튼 + 도움말
  *   (구 ResponsiveVisibilityEditor, 삭제) 은 5탭 중 가장 긴 탭 (794) 의 원인이었다.

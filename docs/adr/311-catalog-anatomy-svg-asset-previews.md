@@ -16,7 +16,7 @@ Proposed — 2026-11-15
 
 ## Context
 
-Components 패널의 90종 정적 SVG 제작물은 존재하지만 현재 카드는 아이콘과 이름을 사용한다. 정적 SVG에 애니메이션을 덧붙이는 접근만으로는, RAC가 설명하는 구성 요소와 catalog가 실제 그리는 모습을 함께 추적할 수 없다. 목표는 **구성 요소의 경계·간격·정렬 관계를 설명하고 hover/focus에서 완성된 모습을 보여주는 목록**이다.
+2026년 11월에 제작한 정적 SVG 90종은 시각 비교용으로 Git 이력에 남아 있다. [Components 패널](../../apps/builder/src/builder/panels/components/ComponentList.tsx)은 카드에 아이콘과 이름을 표시한다. 정적 SVG에 애니메이션을 덧붙이는 접근만으로는, RAC가 설명하는 구성 요소와 catalog가 실제 그리는 모습을 함께 추적할 수 없다. 목표는 **구성 요소의 경계·간격·정렬 관계를 설명하고 hover/focus에서 완성된 모습을 보여주는 목록**이다.
 
 ### 정본과 범위
 
@@ -28,14 +28,14 @@ Components 패널의 90종 정적 SVG 제작물은 존재하지만 현재 카드
 | Builder chrome | Grid 카드, 가이드선 배치와 공개 순서, hover/focus 연출. anatomy 메타데이터는 기하·문서 구조의 두 번째 정본이 아니다.                          |
 | 사용자 문서    | `CatalogGraph`가 계속 정본이다. 미리보기와 캐시는 저장하지 않으며, 삽입·레이아웃 적용만 기존 명령 → `workspace.execute` 경로를 쓴다.          |
 
-선행 관계: [ADR-248](completed/248-unified-catalog-document.md)의 graph/runtime과 [ADR-305](completed/305-builder-chrome-component-css-separation.md)의 chrome 경계를 소비하는 응용 ADR이다. [ADR-309](completed/309-date-value-authoring.md)의 날짜 모델과 [ADR-310](completed/310-collection-item-repeat-marker.md)의 collection 구조를 재사용한다. [ADR-304](304-app-frame-layout-presets.md)의 새로운 App frame preset과 [ADR-306](completed/306-chart-36-types-recharts-size-removal.md)의 Chart 확대를 기다리지 않고 시작할 수 있으며, 나중에 추가되는 항목은 같은 등록·coverage gate에 들어온다. 이 ADR은 기존 ADR의 미완료 Phase를 이전하거나 [ADR-921](completed/921-render-scene-backend-integration.md)을 재개하지 않는다.
+선행 관계: [ADR-248](completed/248-unified-catalog-document.md)의 graph/runtime과 [ADR-305](completed/305-builder-chrome-component-css-separation.md)의 chrome 경계를 소비하는 응용 ADR이다. [ADR-309](completed/309-date-value-authoring.md)의 날짜 모델과 [ADR-310](completed/310-collection-item-repeat-marker.md)의 collection 구조를 재사용한다. [ADR-304](completed/304-app-frame-layout-presets.md)의 App frame preset과 [ADR-306](completed/306-chart-36-types-recharts-size-removal.md)의 Chart 확대는 이 설계의 착수 조건에서 제외했다. 이후 추가되는 항목도 같은 등록·coverage gate에 들어온다. 이 ADR은 기존 ADR의 미완료 Phase를 이전하거나 [ADR-921](completed/921-render-scene-backend-integration.md)을 재개하지 않는다.
 
 ### 확인된 구현 경계
 
 - `catalogRuleShapes()`는 노드의 `Shape[]`를 생성한다. `catalogRuleNodeData()`는 이후 텍스트 보정·Skia 변환·outline 처리를 더한다. 따라서 `Shape[]`의 단순 XML 직렬화만으로 기존 Canvas와 같다고 할 수 없다.
 - `Shape`는 rect/roundRect/circle/arc/text/shadow/border/container/gradient/image/line/path/icon을 표현하고 `PathShape.d`는 이미 SVG path 문자열이다. 토큰, `auto` 치수, 자식 배치, clip, paint 순서는 해소가 필요하다.
 - `canvasBinding.ts`에는 노드 바깥의 scene 구성과 합성 paint도 있다. 재사용 경계는 **해소된 layout·도형·clip·paint 순서**이고 CanvasKit 객체나 `SkPicture`가 아니다.
-- 현재 생성기는 palette TypeScript를 정규식으로 읽고, 검증기는 manifest의 ID 순서를 비교한다. 이름·section·노출 조건만 바뀐 경우를 모두 검출하는 버전 계약은 없다.
+- 당시 Python 생성기는 palette TypeScript를 정규식으로 읽었고, 검증기는 manifest의 ID 순서를 비교했다. 이 방식으로는 이름·section·노출 조건만 바뀐 경우를 모두 검출할 수 없었다.
 - 일반 SVG 출력 consumer와 anatomy 연결·연출 계약은 현재 구현되지 않았다. 기존 CSS 생성기는 DOM selector/variant를 생성하지만 anatomy 앵커나 SVG 상태 쌍을 출력하지 않는다. 이번 변경에는 별도의 SVG emitter와 연결 검증이 필요하다.
 - layout은 Rust wasm 엔진이, 글자 측정은 CanvasKit과 Pretendard가 준비된 뒤에만 값을 낸다 (`catalogRuntime/textMeasure.ts`). 생성기는 이 둘 없이 장면을 만들 수 없다.
 - `ShapeBase`의 식별자는 border/shadow 대상용 `id`뿐이다. Chart 계열·달력 셀처럼 한 노드의 `Shape[]` 안에서 그려지는 부품은 template/slot 경로로 짚을 수 없다.
@@ -49,7 +49,7 @@ Components 패널의 90종 정적 SVG 제작물은 존재하지만 현재 카드
 - **Hover**: 카드의 `:hover`·`:focus-visible` CSS만으로 전환한다. JS 상태가 없다. 개별 동작 (press·pending) 은 66개 중 10개에만 있다.
 - **따르지 않는 것**: idle 반복 애니메이션, 실제 글자 (제약 2의 막대 유지), 클릭으로 예시 상태를 유지하는 동작 (카드 클릭은 삽입), 2×2 특수 카드. 진입 연출과 가로형 카드는 2026-11-15 목표 지정으로 채택했다 — 내보내는 파일은 300×300 그대로다 (제약 1).
 
-코드·목록·브라우저 관찰 근거와 파일 경계는 [breakdown §2](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)에 기록한다. 기존 SVG 90은 작성 당시 manifest 수이며 영구 상수가 아니다.
+코드·목록·브라우저 관찰 근거와 파일 경계는 [breakdown §2](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)에 기록한다. G0에서 [패널의 표시 목록](../../apps/builder/src/builder/panels/components/usePaletteSearch.ts)을 다시 산출해 기준을 고정한다.
 
 ### 제약
 
@@ -170,7 +170,7 @@ catalog와 기존 layout/paint 로직에서 동일한 입력으로 도형·노�
 
 ### 6. 기존 제작물과 라이선스
 
-`docs/design/component-illustrations/`의 90 SVG는 기존 제작물·시각 비교 자료로 보존한다. 새 emitter가 기존 스타일과 좌표 조건을 검증한 뒤 anatomy 출력의 생성 정본을 전환한다. 기존 Python과 새 생성기가 같은 활성 파일을 번갈아 쓰지 않도록 출력 위치·버전을 구별한다. 루트에 새 자산 폴더를 만들지 않는다.
+[기존 SVG 90종과 Python 생성·검증 도구](https://github.com/rblood79/composition/tree/c64a1136681eaf5d2f2373269b205fb5d572a210/docs/design/component-illustrations)는 Git 이력에 보존한다. 시각 비교가 필요하면 [당시 배포 묶음](https://github.com/rblood79/composition/blob/c64a1136681eaf5d2f2373269b205fb5d572a210/docs/design/component-illustrations/component-illustrations.zip)을 별도 위치에 풀어 사용한다. 새 emitter가 기존 스타일과 좌표 조건을 충족하는지 검증한 뒤 anatomy 출력의 생성 정본을 전환한다. 새 생성기만 [제안한 출력 경로](design/311-catalog-anatomy-svg-asset-previews-breakdown.md#51-정본과-파일-배치-제안)에 쓴다.
 
 Nexvyn diagram/공통 drawing primitives는 CC BY-NC 4.0, 다른 소스는 MIT with Commons Clause다. 구현에는 해당 코드를 vendor하지 않고 구체적인 도면을 tracing하지 않는다. Adobe Apache 2.0 소스 또는 기존 아이콘 코드를 실제 재사용하는 경우 해당 라이선스·고지를 보존한다. 아이디어 참고와 구체적 표현 복제의 경계는 산출물을 기준으로 확인하며, 이 ADR은 포괄적인 법적 무위험 보증이 아니다.
 
@@ -231,7 +231,7 @@ Nexvyn diagram/공통 drawing primitives는 CC BY-NC 4.0, 다른 소스는 MIT w
 - SVG emitter와 해소된 scene 경계를 추가하고 기존 Skia 후처리 일부를 순수 계산으로 정리해야 한다.
 - RAC anatomy와 catalog 부품의 대응은 검증 가능한 연결 표가 필요하며 문서만 읽어 모든 연결을 자동 추론하지 않는다.
 - 동적 프로젝트 미리보기는 캐시·취소·의존성 추적이 필요하다. 대형 구성에는 명시적인 표본 정책이 필요하다.
-- 기존 SVG와 새 anatomy 출력이 비교 기간 동안 공존한다. 활성 정본과 보관 제작물을 명확히 구별해야 한다.
+- 비교할 때는 Git 이력에서 복원한 SVG와 새 anatomy 출력을 분리해, 보관 자료가 빌드에 포함되지 않도록 한다.
 - 카드가 커져 Components 목록이 길어진다 (228px 패널에서 현재의 약 3.2배). 사양 메모는 카드 폭이 충분한 단계에서만 나온다.
 - 도형 타입에 선택 필드 (part key) 가 하나 늘고, 빌드 생성이 브라우저 실행 환경을 요구한다.
 

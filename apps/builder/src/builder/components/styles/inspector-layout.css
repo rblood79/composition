@@ -697,7 +697,7 @@
       grid-template-columns: var(--inspector-row-columns);
       grid-template-rows: auto;
       gap: var(--spacing-sm);
-      /* 6행 (panel-ui 03): 글꼴 | 색 · Weight | Size · Height | Spacing · Align | Vertical ·
+      /* 6행: 글꼴 | 색 · Weight | Size · Height | Spacing · Align | Vertical ·
          Style | Decoration · Case | Wrap */
       grid-template-areas:
         "font-family font-family color"

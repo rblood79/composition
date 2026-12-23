@@ -284,7 +284,7 @@ export const GradientEditor = memo(function GradientEditor({
 
   // 순서: 하위형 seg → 바 → 스톱 목록 → 기하 → 스톱 피커. 바의 핸들과 스톱 행이 붙어
   //   있어야 어느 스톱을 만지는지 보인다 — 종전 (바 → 피커 → 기하 → 스톱) 은 스톱 목록이
-  //   바에서 400px 아래였다 (panel-ui 17, 2026-09-14).
+  //   바에서 400px 아래였다.
   return (
     <div className="gradient-editor">
       <GradientSubTypeSelector

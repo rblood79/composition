@@ -1,6 +1,5 @@
 /**
- * ColorPickerPalettes — 색 피커 아래 「Theme · Document」 팔레트 (panel-ui 05 #1, 2026-09-15 ·
- * ADR-298 Phase 3 2026-11-02)
+ * ColorPickerPalettes — 색 피커 아래 「Theme · Document」 팔레트 (ADR-298 Phase 3 2026-11-02)
  *
  * Theme = 테마 색 토큰 (토큰 모델 A — 사용자 결정 4 「Theme 먼저」): 스와치는 활성 테마 · 색 모드의
  * 값을 보이고, 클릭은 그 토큰의 변수 (`var(--accent)`) 를 commit 한다 — 노드는 토큰을 참조해 테마 ·

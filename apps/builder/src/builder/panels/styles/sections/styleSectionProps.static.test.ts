@@ -9,7 +9,7 @@ import {
 
 /**
  * Style 탭 3절 (Fill · Border · Effect) reset 범위 ∪ Size 절의 overflow = APPEARANCE_PROPS.
- * 어긋나면 "탭 dot 은 켜지는데 어느 절 reset 도 안 잡는" 키가 생긴다 (panel-ui 02).
+ * 어긋나면 "탭 dot 은 켜지는데 어느 절 reset 도 안 잡는" 키가 생긴다.
  */
 describe("Style 탭 절별 reset 범위 ↔ APPEARANCE_PROPS", () => {
   it("FILL ∪ BORDER ∪ EFFECT ∪ {overflow} = APPEARANCE_PROPS", () => {

@@ -1,7 +1,7 @@
 /**
  * TransformSection - Transform 스타일 편집 섹션
  *
- * Size (ADR-026 Size Mode — Hug · Fill 은 W/H 단위 메뉴 안, panel-ui 01 「fit W」), Position 편집.
+ * Size (ADR-026 Size Mode — Hug · Fill 은 W/H 단위 메뉴 안), Position 편집.
  * Alignment는 Layout 섹션의 3x3 Flex alignment로 통합됨.
  */
 
@@ -159,7 +159,7 @@ function sizeModeStart(
 /**
  * Size / Position 두 절이 같은 값 묶음 (useTransformValues) 을 읽는다 — 절 하나당 마운트라
  * 훅은 두 번 돌지만 layout 실측 구독은 자기 축만 (Size = w/h · Position = x/y) 이라 캔버스
- * 드래그/리사이즈가 상대 절을 다시 그리지 않는다 (panel-ui 01, 2026-09-14).
+ * 드래그/리사이즈가 상대 절을 다시 그리지 않는다.
  */
 type TransformSectionPart = "size" | "position";
 
@@ -519,7 +519,7 @@ const TransformSectionContent = memo(function TransformSectionContent({
 
   // Size — 5행: 「Width | Height」 · 「Min W | Min H」 · 「Max W | Max H」 · 「Ratio (열 2) · lock 28」 ·
   //   「Overflow (열 2)」. 라벨은 Gap 과 같은 legend (fieldset legend 위 · 상자 아래), 단위는 상자 안
-  //   트리거 (unitSuffix — 「100 PX」 · 키워드는 「fill —」). 시안 (panel-ui 01) 의 필드 안 suffix
+  //   트리거 (unitSuffix — 「100 PX」 · 키워드는 「fill —」). 기존 필드 안 suffix
   //   라벨은 2026-09-15 사용자 판정으로 legend 로 되돌렸다. Hug · Fill 은 W/H 단위 메뉴
   //   (fit-content · fill). 제약은 항상 보인다.
   return (
@@ -959,9 +959,8 @@ const PositionControls = memo(function PositionControls({
 });
 
 /**
- * Size 절 · Position 절 (panel-ui 01, 2026-09-14) — 탭 안 순서는 Layout → Size → Spacing →
- * Position 이라 (panel-ui 01 · 대조 B1) 두 절을 따로 export 한다. TransformSection 은 둘을
- * 이어 그리는 호환 래퍼.
+ * Layout 탭에서 Size와 Position의 위치를 각각 지정할 수 있도록 따로 export 한다.
+ * TransformSection은 두 절을 이어 그리는 호환 래퍼다.
  *
  * 절 id "transform" 은 collapse persist 키라 그대로 (제목만 "Size"). Position 은 접힌
  * 채로 시작하고 position 이 absolute 가 되면 펼친다 — static 요소에서 Left/Top 은
