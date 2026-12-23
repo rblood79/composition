@@ -129,18 +129,21 @@ function isTopAnchoredZone(
 }
 
 /**
- * ADR-186 — a panel opened where its column has no room for it (at the panels' own heights) does
- * not squeeze the ones that stand: it goes on in the next column, where that one has room for it
- * (or there is none yet). It is marked so (`overflows`), and the window shows it there while it
- * has no room for all (`moveRowsThatCannotFit`). The arrangement keeps it in its own column — the
- * window a panel was opened in does not decide what a higher one shows (2026-12-23; before, the
- * second column was written into the arrangement, at the panel's own default width).
+ * ADR-186 — a panel opened where its column has no room for it (at the panels' own heights) goes
+ * on in the next column where that one stands lower than its own: the window squeezes the panels
+ * of a column into it, and the lower column is squeezed less (2026-12-23; before, the next column
+ * took it only at its own height, else it was left in its own — crowded at its minimum beside a
+ * column with room). It is marked so (`overflows`), and the window shows it there while it has no
+ * room for all (`moveRowsThatCannotFit`). The arrangement keeps it in its own column — the window
+ * a panel was opened in does not decide what a higher one shows (2026-12-23; before, the second
+ * column was written into the arrangement, at the panel's own default width).
  *
  * The two columns are the panels of the column not marked (its own) and the ones marked (beside,
  * with the panels of the arrangement's other column) — what the arrangement's columns were.
  */
 function markOverflowRow(
   layout: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
   cluster: PanelWorkspaceClusterV4,
   placement: PanelPlacementV4,
   surfaceRect: PanelWorkspaceRect,
@@ -160,12 +163,30 @@ function markOverflowRow(
   if (joined.length === 0) return;
   // A window with room for all of them shows them as one column — that is the column the panel
   // is opened in: one that stood beside in a lower window is this column's now, and does not
-  // leave it because another is opened.
+  // leave it because another is opened. So with none of the column's own left shown: the ones
+  // that stood beside are shown in it (`moveRowsThatCannotFit`).
   if (
-    height(joined) <= surfaceRect.height &&
-    height([...joined, row]) > surfaceRect.height
-  )
+    joined.every((candidate) => candidate.overflows !== undefined) ||
+    (height(joined) <= surfaceRect.height &&
+      height([...joined, row]) > surfaceRect.height)
+  ) {
+    const stoodBeside = new Set(
+      joined
+        .filter((candidate) => candidate.overflows !== undefined)
+        .map((candidate) => candidate.panelId),
+    );
     for (const candidate of joined) delete candidate.overflows;
+    // (A hidden panel's place — `closedHere` — is with these as they stood, beside it. They are
+    //  the column's own now: opened at that place again it would be squeezed in with them, the
+    //  next column empty. It is opened as any other panel.)
+    for (const hidden of sourceColumn.rows)
+      if (
+        hidden !== row &&
+        layout.visibility[hidden.panelId] !== true &&
+        hidden.closedHere?.with.some((panelId) => stoodBeside.has(panelId))
+      )
+        delete hidden.closedHere;
+  }
   const own = joined.filter((candidate) => candidate.overflows === undefined);
   const beside = [
     ...cluster.columns
@@ -173,14 +194,18 @@ function markOverflowRow(
       .flatMap((column) => column.rows.filter(isShown)),
     ...joined.filter((candidate) => candidate.overflows !== undefined),
   ];
-  // The room is that of the window the arrangement stands in: this one, or a higher one the
-  // arrangement was made in and is only fitted to here (`fit: false`) — judged by this low window,
-  // every panel opened would find no room beside the first.
-  const room = Math.max(surfaceRect.height, height(own), height(beside));
-  if (height([...own, row]) <= room) return;
-  // (Beside: an empty column takes it, one with panels where it has room. Else it is left in its
-  //  own column, squeezed with the ones that stand.)
-  if (beside.length > 0 && height([...beside, row]) > room) return;
+  if (height([...own, row]) <= surfaceRect.height) return;
+  // No room: with it, the lower of the two columns is short of less — its own when they stand as
+  // high. (Decided here, once: which column that is does not follow the window's height.)
+  if (height(beside) >= height(own)) return;
+  // (Where the next column cannot hold the minimums with it, the window would move a panel back
+  //  at once, and show this one beside in a higher window only.)
+  const minimums = [...beside, row].reduce(
+    (sum, candidate) =>
+      sum + (registryEntry(registry, candidate.panelId)?.minHeight ?? 0),
+    PANEL_WORKSPACE_GAP * beside.length,
+  );
+  if (minimums > surfaceRect.height) return;
   // (After every panel of the cluster opened so before it — `PanelWorkspaceRowV4.overflows`.)
   row.overflows =
     1 +
@@ -342,7 +367,7 @@ export function activatePanelWorkspacePanelV4(
     (side === "left" || side === "right") &&
     cluster.placementZone === PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL[side]
   ) {
-    markOverflowRow(next, cluster, placement, surfaceRect);
+    markOverflowRow(next, registry, cluster, placement, surfaceRect);
   }
   next.clusterFocusOrder = [
     ...next.clusterFocusOrder.filter((clusterId) => clusterId !== cluster.id),

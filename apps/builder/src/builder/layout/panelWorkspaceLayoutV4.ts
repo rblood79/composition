@@ -598,8 +598,10 @@ function moveRowsThatCannotFit(
    * window divided add up to its height but for the rounding of a sum: fitted again, such a
    * column is no higher than the window.)
    */
-  const moveOpenedWithoutRoom = (source: PanelWorkspaceColumnV4): void => {
-    const rows = shown(source);
+  const moveOpenedWithoutRoom = (
+    source: PanelWorkspaceColumnV4,
+    rows: readonly PanelWorkspaceRowV4[],
+  ): void => {
     // (With none of its own shown, the column is theirs: they stand in it as one column.)
     if (
       !rows.some((candidate) => candidate.overflows === undefined) ||
@@ -614,7 +616,13 @@ function moveRowsThatCannotFit(
       if (target) place(source, target, row);
     }
   };
-  for (const column of [...cluster.columns]) moveOpenedWithoutRoom(column);
+  // (Each column by the panels that stood in it: one that came from the column before is not
+  //  this column's to send back — it would stand in its own again, crowded, and change sides
+  //  with the window's height.)
+  for (const [column, rows] of cluster.columns.map(
+    (column) => [column, shown(column)] as const,
+  ))
+    moveOpenedWithoutRoom(column, rows);
   for (const column of [...cluster.columns])
     while (
       shown(column).length > 1 &&

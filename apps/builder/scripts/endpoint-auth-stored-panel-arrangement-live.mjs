@@ -16,6 +16,10 @@
 //   Q. a panel opened where its column has no room for it: beside there (at the column's width, the
 //      panels that stand not squeezed), in its own column in a window with room.
 //   R. the window's height alone moves no panel from one side to the other (short of room for all).
+//   S. a panel with no room in either column at its own height: in the lower one — the higher is
+//      not crowded to the panels' minimums.
+//   T. the column's own panels closed (the ones beside stand in it), another opened and closed,
+//      the first ones opened again: two columns — not all four squeezed into one.
 //   BUILDER_URL=http://localhost:5173 LOCALE=ko-KR node apps/builder/scripts/endpoint-auth-stored-panel-arrangement-live.mjs [out-dir]
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -31,6 +35,8 @@ const T = LOCALE.startsWith("ko")
       data: "데이터",
       navigator: "탐색기",
       components: "컴포넌트",
+      theme: "테마",
+      site: "사이트",
       secretName: "secret 이름",
       auth: "인증",
       apiKey: "API Key",
@@ -42,6 +48,8 @@ const T = LOCALE.startsWith("ko")
       data: "Data",
       navigator: "Navigator",
       components: "Components",
+      theme: "Theme",
+      site: "Site",
       secretName: "Secret name",
       auth: "Auth",
       apiKey: "API key",
@@ -580,6 +588,69 @@ try {
       sidesAllFit.length === 1 &&
       same(sidesBack, sidesOpened),
     { sidesOpened, sidesSeen, sidesAllFit, sidesBack },
+  );
+  await b.close();
+
+  // S — no room in either column at its own height: the lower one (the higher is not crowded)
+  b = await builder("panel lower column live", { width: 1700, height: 960 });
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.components, true);
+  await b.toggle(T.data, true);
+  const threeStand = await b.frames();
+  await b.menu(T.theme); // (not on the rail: the header menu's Workspace entry)
+  const four = await b.frames();
+  const fourSeen = {};
+  for (const height of [900, 1000, 1100, 1300]) {
+    await b.size({ width: 1700, height });
+    fourSeen[height] = sides(await b.frames());
+  }
+  await b.size({ width: 1700, height: 960 });
+  await b.reload();
+  const fourLoaded = await b.frames();
+  check(
+    "S Theme opened where the Navigator and Components stand in one column and Data beside (960 high, no room for it in either at its own height): under Data — the two that stand keep their frames, none at its minimum; the same sides at 900 – 1300 and loaded again",
+    same(four.navigator, threeStand.navigator) &&
+      same(four.components, threeStand.components) &&
+      four.theme[0] === four.datatable[0] &&
+      four.theme[1] > four.datatable[1] &&
+      four.datatable[0] > four.navigator[0] &&
+      Math.min(four.theme[3], four.datatable[3]) > 320 &&
+      Object.values(fourSeen).every((found) => same(found, sides(four))) &&
+      same(fourLoaded, four),
+    { threeStand, four, fourSeen, fourLoaded },
+  );
+  await b.close();
+
+  // T — the ones that stood beside became the column's own: the closed ones are opened as any other
+  b = await builder("panel closed place live", { width: 1700, height: 960 });
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.components, true);
+  await b.toggle(T.data, true);
+  await b.menu(T.theme);
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.components, false);
+  const leftAlone = await b.frames();
+  await b.menu(T.site);
+  const withSite = await b.frames();
+  await b.menu(T.site);
+  const siteClosed = await b.frames();
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.components, true);
+  const reopened = await b.frames();
+  check(
+    "T Navigator and Components closed (Data and Theme stand in their column), Site opened beside and closed, the two opened again: Data and Theme keep their frames throughout, the two stand in the next column at their own heights — not four squeezed into one",
+    sides(leftAlone).length === 1 &&
+      same(withSite.datatable, leftAlone.datatable) &&
+      same(withSite.theme, leftAlone.theme) &&
+      withSite.site[0] > withSite.datatable[0] &&
+      siteClosed.site === undefined &&
+      same(reopened.datatable, leftAlone.datatable) &&
+      same(reopened.theme, leftAlone.theme) &&
+      reopened.navigator[0] > reopened.datatable[0] &&
+      reopened.components[0] === reopened.navigator[0] &&
+      reopened.navigator[3] === 320 &&
+      reopened.components[3] === 520,
+    { leftAlone, withSite, siteClosed, reopened },
   );
   await b.close();
 } catch (error) {
