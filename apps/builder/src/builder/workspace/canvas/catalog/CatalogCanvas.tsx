@@ -115,7 +115,7 @@ import {
   subscribeCanvasFrames,
 } from "../skia/frameScheduler";
 import { registerImageLoadCallback } from "../skia/imageCache";
-import { renderCounters } from "../skia/renderCounters";
+import { renderCounters, renderDebug } from "../skia/renderCounters";
 import { getCanvasKit } from "../skia/initCanvasKit";
 import { setEditingElementId } from "../skia/nodeRendererState";
 import {
@@ -130,7 +130,11 @@ import {
 import { CatalogDragReflow } from "./catalogDragReflow";
 import { SkiaRenderer } from "../skia/SkiaRenderer";
 import { setupThemeWatcher } from "../skia/themeWatcher";
-import { getRegistryVersion, getSkiaNode } from "../skia/useSkiaNode";
+import {
+  forEachSkiaNode,
+  getRegistryVersion,
+  getSkiaNode,
+} from "../skia/useSkiaNode";
 import { buildViewportSceneRect } from "../skia/viewportSceneRect";
 import { useViewportSyncStore } from "../stores";
 import { useCompareModeStore } from "../stores/compareMode";
@@ -151,6 +155,7 @@ import {
 import { viewportState } from "../viewport/viewportState";
 import { subscribeViewportPresentation } from "../viewport/viewportPresentation";
 import { setNodePictureWarmupHold } from "../skia/nodePictureWarmup";
+import { createSkiaShaderPrewarm } from "../skia/shaderPrewarm";
 import { commandBufferSegmentCount } from "../skia/renderCommands";
 import { translateKey, useOptionalI18n } from "../../../../i18n";
 import { hitTestPoint } from "../wasm-bindings/spatialIndex";
@@ -1014,6 +1019,8 @@ export function CatalogCanvas({
 
     let running = true;
     let presented = false;
+    // GPU 프로그램 미리 준비 (`shaderPrewarm`) — 아래에서 idle 차례를 건다.
+    let scheduleShaderPrewarm = () => {};
     let contextLost = false;
     let sceneStale = false;
     /** ADR-307: the fill ended — the patched command buffer is joined after the next sync. */
@@ -1157,6 +1164,8 @@ export function CatalogCanvas({
         callbacks.current.onFirstFrame?.();
       }
       if (renderer.needsAnimationFrame()) scheduler.invalidate();
+      // New kinds of nodes drawn this frame: their other zoom levels are prepared while idle.
+      scheduleShaderPrewarm();
       // AI effects animate (particles turn, flashes fade): the overlay draws again next frame
       // while any is running; the last flash's cleanup ends it.
       const ai = useAIVisualFeedbackStore.getState();
@@ -1228,6 +1237,53 @@ export function CatalogCanvas({
         gestures.active ||
         performance.now() - cameraMovedAt < CAMERA_SETTLE_MS,
     );
+    // 2026-12-23: GPU programs are compiled in the frame that first draws a new kind of node at a
+    // new zoom (a Card's shadow: 96 ~ 371 ms, a first zoom: 62 ~ 277 ms). The registered nodes are
+    // drawn ahead on a scratch surface while idle — after the first frame, and not while the user
+    // drives the Canvas or the open is still filling pages.
+    const shaderPrewarm = createSkiaShaderPrewarm({
+      ck,
+      dpr,
+      makeScratchSurface: (px) => renderer.makeScratchSurface(px),
+      generation: () => renderer.contextGeneration(),
+      fontMgr,
+      version: getRegistryVersion,
+      forEachNode: forEachSkiaNode,
+    });
+    let shaderPrewarmHandle: number | null = null;
+    let shaderPrewarmRetry: number | undefined;
+    const shaderPrewarmHeld = () =>
+      !presented ||
+      gestures.active ||
+      workspace.fillPending ||
+      performance.now() - cameraMovedAt < CAMERA_SETTLE_MS;
+    scheduleShaderPrewarm = () => {
+      if (
+        shaderPrewarmHandle !== null ||
+        shaderPrewarmRetry !== undefined ||
+        !running ||
+        typeof requestIdleCallback !== "function" ||
+        (process.env.NODE_ENV === "development" &&
+          renderDebug.shaderPrewarmOff) ||
+        !shaderPrewarm.pending()
+      )
+        return;
+      shaderPrewarmHandle = requestIdleCallback((deadline) => {
+        shaderPrewarmHandle = null;
+        if (!running) return;
+        // Held (a gesture, the camera settling, the open's fill): try again shortly — no frame
+        // may follow the camera's last move.
+        if (shaderPrewarmHeld()) {
+          shaderPrewarmRetry = window.setTimeout(() => {
+            shaderPrewarmRetry = undefined;
+            scheduleShaderPrewarm();
+          }, SHADER_PREWARM_RETRY_MS);
+          return;
+        }
+        if (shaderPrewarm.pump(() => deadline.timeRemaining()))
+          scheduleShaderPrewarm();
+      });
+    };
     const prioritizeFill = () => {
       if (!workspace.fillPending) return;
       const area = sceneViewport();
@@ -1366,6 +1422,10 @@ export function CatalogCanvas({
         window as unknown as Record<string, unknown>
       ).__COMPOSITION_CATALOG__ ??= {}) as Record<string, unknown>;
       const viewportInteractionController = getViewportController();
+      handle.shaderPrewarm = {
+        pending: () => shaderPrewarm.pending(),
+        stats: () => shaderPrewarm.stats(),
+      };
       handle.canvas = {
         viewportInteractionActive: () =>
           running &&
@@ -2138,6 +2198,9 @@ export function CatalogCanvas({
       unsubscribeFillFailure();
       unsubscribeFill();
       setNodePictureWarmupHold(false);
+      if (shaderPrewarmHandle !== null) cancelIdleCallback(shaderPrewarmHandle);
+      window.clearTimeout(shaderPrewarmRetry);
+      shaderPrewarm.dispose();
       workspace.setFillBusy(undefined);
       unsubscribeFrames();
       scheduler.dispose();
@@ -2331,6 +2394,8 @@ export function CatalogCanvas({
 
 /** ADR-307: how long after the camera's last change the background fill goes on (ms). */
 const CAMERA_SETTLE_MS = 200;
+/** How long a held shader prewarm waits before it looks again (longer than the camera settle). */
+const SHADER_PREWARM_RETRY_MS = 300;
 
 const isEditableTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement &&

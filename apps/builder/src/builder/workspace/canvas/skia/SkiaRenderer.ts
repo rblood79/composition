@@ -415,6 +415,29 @@ export class SkiaRenderer {
     }
   }
 
+  /**
+   * 화면 밖 작업용 작은 surface — content surface 와 같은 GPU context · 같은 규격 (`shaderPrewarm`).
+   * GPU context 가 없으면 (SW 폴백 · 소실 뒤 복원 대기 · dispose) null. 지우는 것은 호출자다.
+   */
+  makeScratchSurface(px: number): Surface | null {
+    if (
+      this.disposed ||
+      this.surfaceOwner.isAwaitingRestore() ||
+      !this.surfaceOwner.getGrContext()
+    )
+      return null;
+    return this.mainSurface.makeSurface({
+      ...this.mainSurface.imageInfo(),
+      width: px,
+      height: px,
+    });
+  }
+
+  /** GPU context 세대 (`CanvasSurfaceOwner.contextGeneration`). */
+  contextGeneration(): number {
+    return this.surfaceOwner.contextGeneration();
+  }
+
   /** 컨텐츠(디자인 노드) 렌더러를 설정한다. */
   setContentNode(node: SkiaRenderable | null): void {
     if (node !== this.contentNode) {

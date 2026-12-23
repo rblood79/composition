@@ -482,6 +482,8 @@ export const renderDebug = {
   warmupBoundedOff: false,
   /** CANVAS_PERF_SCALING_2026-11 B3 롤백: drag 시작 · 끝이 끌리는 subtree splice 대신 stream 전체를 다시 기록한다. */
   dragSpliceOff: false,
+  /** 2026-12-23 대조군: GPU 프로그램을 idle 에 미리 만들지 않는다 (`shaderPrewarm` — 지금까지의 길). */
+  shaderPrewarmOff: false,
 };
 
 if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
@@ -497,6 +499,11 @@ if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
   debug.setTranslateOff = (on: boolean) => {
     renderDebug.translateOff = on;
   };
+  debug.setShaderPrewarmOff = (on: boolean) => {
+    renderDebug.shaderPrewarmOff = on;
+  };
+  // 하니스 대조군은 첫 idle 전에 꺼야 한다 — init script 가 미리 둔 값을 읽는다.
+  if (debug.shaderPrewarmOff === true) renderDebug.shaderPrewarmOff = true;
   debug.setPropertyNodesOff = (on: boolean) => {
     renderDebug.propertyNodesOff = on;
   };

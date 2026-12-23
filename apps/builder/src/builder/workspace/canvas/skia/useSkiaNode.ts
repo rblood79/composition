@@ -141,6 +141,11 @@ export function getSkiaNode(elementId: string): SkiaNodeData | undefined {
   return skiaNodeRegistry.get(elementId);
 }
 
+/** 등록된 노드 데이터를 차례로 방문한다 (읽기 전용 — `shaderPrewarm` 이 그리기 종류를 모은다). */
+export function forEachSkiaNode(visit: (data: SkiaNodeData) => void): void {
+  for (const data of skiaNodeRegistry.values()) visit(data);
+}
+
 /** 레지스트리 크기 (디버그용) */
 export function getSkiaRegistrySize(): number {
   return skiaNodeRegistry.size;

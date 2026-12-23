@@ -141,6 +141,14 @@ export class CanvasSurfaceOwner {
     return this.abandoned ? null : this.grContext;
   }
 
+  /**
+   * GL context 를 만든 횟수 — 값이 바뀌면 이전 context 에 묶인 것 (GPU 프로그램 · 그 위의 surface) 이
+   * 사라졌다. resize 는 context 를 재사용하므로 바뀌지 않는다.
+   */
+  contextGeneration(): number {
+    return this.created;
+  }
+
   stats(): GpuContextStats {
     const live = this.getGrContext();
     return {
