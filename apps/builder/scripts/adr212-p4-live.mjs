@@ -3,13 +3,15 @@
 //   요청 바 편집 (define_endpoint) · Send (로컬 JSON 서버 → dev proxy) · 응답 Schema 경로 추천 →
 //   "테이블로 저장" (create_collection+set_source+define_endpoint 한 DataChange, History 1, undo 원상) ·
 //   Auth Bearer vault (문서엔 {{secret.NAME}}, 원문은 composition-secrets DB, 실제 요청엔 원문) ·
-//   HC6 (api_endpoints 문서·AI redactor 에 원문 0) · native dialog 0 · page error 0.
+//   HC6 (문서의 endpoint 항목·AI redactor 에 원문 0) · native dialog 0 · page error 0.
+//   문서 읽기는 catalog 문서 (`workspace.runtime.graph`) — ADR-248 뒤로 IDB 에 표 · API store 가 없다.
+//   화면 이름은 en-US (`railButton` 과 같은 전제).
 // 사용: node apps/builder/scripts/adr212-p4-live.mjs [--headless]
 import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { waitReady } from "./perf-baseline.mjs";
+import { loadStorageState, waitReady } from "./perf-baseline.mjs";
 import { railButton } from "./railButton.mjs";
 
 const BASE_URL = process.env.BUILDER_URL ?? "http://localhost:5173";
@@ -30,22 +32,12 @@ async function setPanel(page, panelId, open) {
     await page.waitForTimeout(900);
   }
 }
-async function idbGetAll(page, store) {
-  return page.evaluate(async (store) => {
-    const db = await new Promise((res, rej) => {
-      const r = indexedDB.open("composition");
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-    const rows = await new Promise((res, rej) => {
-      const tx = db.transaction(store, "readonly");
-      const req = tx.objectStore(store).getAll();
-      req.onsuccess = () => res(req.result);
-      req.onerror = () => rej(req.error);
-    });
-    db.close();
-    return rows;
-  }, store);
+/** The document's data entries of one kind (`endpoint` · `collection`). */
+async function dataEntries(page, kind) {
+  return page.evaluate((kind) => {
+    const { table } = window.__COMPOSITION_CATALOG__.workspace.runtime.graph;
+    return [...table.values()].filter((entry) => entry.kind === kind);
+  }, kind);
 }
 async function vaultDump(page) {
   return page.evaluate(async () => {
@@ -89,7 +81,8 @@ log("local api", apiUrl);
 mkdirSync(OUT_DIR, { recursive: true });
 const browser = await chromium.launch({ headless });
 const context = await browser.newContext({
-  storageState: STORAGE_STATE,
+  storageState: loadStorageState(STORAGE_STATE, new URL(BASE_URL).origin),
+  locale: "en-US",
   viewport: { width: 1600, height: 1000 },
   deviceScaleFactor: 2,
 });
@@ -106,14 +99,14 @@ page.on("dialog", (d) => {
 });
 
 try {
-  await page.goto(`${BASE_URL}/dashboard`, { waitUntil: "networkidle" });
-  const create = page.locator("button.dashboard-create-button").first();
-  await create.waitFor({ state: "visible", timeout: 20_000 });
-  await create.click();
-  const nameInput = page.locator("#new-project-name");
-  await nameInput.waitFor({ state: "visible", timeout: 10_000 });
-  await nameInput.fill(`adr212-p4-${Date.now()}`);
-  await nameInput.press("Enter");
+  await page.goto(`${BASE_URL}/dashboard`);
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
+  await page.waitForTimeout(300);
+  await page.keyboard.type(`adr212-p4-${Date.now()}`);
+  await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\/[^/?]+$/, { timeout: 90_000 });
   await waitReady(page);
   const projectId = page.url().split("/builder/")[1];
@@ -122,33 +115,22 @@ try {
   const panel = page.locator(".datatable-panel");
 
   // APIs 탭 → Add API (creator) → URL 입력 → 생성 (define_endpoint) → 편집기 response 탭 자동 실행
-  await panel.locator(".panel-tab").nth(1).click();
+  await panel.getByRole("tab", { name: "APIs" }).click();
   await page.waitForTimeout(400);
-  await panel
-    .locator('button:has-text("Add API"), button:has-text("API 추가")')
-    .first()
-    .click();
+  await panel.getByRole("button", { name: "Add API" }).click();
   const creator = page.locator(".datatable-creator");
   await creator.waitFor({ timeout: 10_000 });
-  await creator
-    .locator('input[type="url"], input.react-aria-Input')
-    .first()
-    .fill(apiUrl);
-  await creator
-    .locator(
-      'button:has-text("Create"), button:has-text("만들기"), .datatable-creator-footer button',
-    )
-    .last()
-    .click();
+  await creator.locator('input[aria-label="URL"]').fill(apiUrl);
+  await creator.getByRole("button", { name: "Create API" }).click();
 
-  const editor = page.locator('[data-panel-id="datatableEditor"]');
+  const editor = page.locator('[data-panel-id="datatable"]');
   await editor.locator(".datatable-api-editor").waitFor({ timeout: 15_000 });
   await page.waitForTimeout(1500); // 자동 Send 대기
 
   // 1) 생성 = define_endpoint → api_endpoints 에 1건, URL 반영
-  let endpoints = await idbGetAll(page, "api_endpoints");
+  let endpoints = await dataEntries(page, "endpoint");
   record(
-    "생성 = define_endpoint (api_endpoints 1건, baseUrl 반영)",
+    "생성 = define_endpoint (문서의 endpoint 1건, baseUrl 반영)",
     endpoints.length === 1 && endpoints[0].baseUrl.includes(`${port}`),
     JSON.stringify({ n: endpoints.length, baseUrl: endpoints[0]?.baseUrl }),
   );
@@ -164,34 +146,26 @@ try {
   );
 
   // 3) Schema 탭 → 경로 추천 (data · 3행) → 테이블로 저장
-  await editor
-    .locator(".datatable-api-response-tab", { hasText: /Schema|스키마/ })
-    .click();
+  await editor.getByRole("radio", { name: "Schema" }).click();
   await page.waitForTimeout(500);
   const schema = editor.locator(".datatable-api-schema");
   await schema.waitFor({ timeout: 8000 });
-  const colText =
-    (await schema.locator(".datatable-api-schema-cols").textContent()) ?? "";
+  // (Each column is a field of its own — its key is the legend, its type the select beside it.)
+  const colText = (await schema.locator("legend").allTextContents()).join(" ");
   record(
     "Schema 추천 → 컬럼 id/name/role 감지",
-    /id/.test(colText) && /name/.test(colText) && /role/.test(colText),
+    /\bid\b/.test(colText) &&
+      /\bname\b/.test(colText) &&
+      /\brole\b/.test(colText),
     colText.replace(/\s+/g, " ").slice(0, 60),
   );
-  await schema.locator(".datatable-api-input").fill("Orders");
-  const saveBtn = schema.locator(
-    'button:has-text("Save as table"), button:has-text("테이블로 저장")',
-  );
-  await saveBtn.first().evaluate((el) => {
-    const o = { bubbles: true, cancelable: true, pointerId: 1, button: 0 };
-    el.dispatchEvent(new PointerEvent("pointerdown", o));
-    el.dispatchEvent(new PointerEvent("pointerup", o));
-    el.dispatchEvent(new MouseEvent("click", o));
-  });
+  await schema.locator('input[type="text"]').fill("Orders");
+  await schema.getByRole("button", { name: "Save as table" }).click();
   await page.waitForTimeout(1200);
 
   // 4) 저장 = 한 DataChange → collection 생성 + endpoint targetCollectionId, History 1
-  let collections = await idbGetAll(page, "collections");
-  endpoints = await idbGetAll(page, "api_endpoints");
+  let collections = await dataEntries(page, "collection");
+  endpoints = await dataEntries(page, "endpoint");
   const saved = collections.find((c) => c.name === "Orders");
   record(
     "테이블로 저장 → collection(source api, 3행) + endpoint.targetCollectionId 연결",
@@ -211,7 +185,7 @@ try {
   await editor.locator(".datatable-api-editor").click();
   await page.keyboard.press("Meta+z");
   await page.waitForTimeout(800);
-  collections = await idbGetAll(page, "collections");
+  collections = await dataEntries(page, "collection");
   record(
     "⌘Z → 저장 원상 (collection 제거, 한 DataChange)",
     !collections.some((c) => c.name === "Orders"),
@@ -224,11 +198,9 @@ try {
   await editor.getByRole("tab", { name: /Auth|인증/ }).click();
   await page.waitForTimeout(400);
   // 프리셋 Select → Bearer (RAC Select: 트리거 클릭 후 옵션)
-  const authSelect = editor
-    .locator(
-      ".datatable-api-section .react-aria-Select, .datatable-api-section button",
-    )
-    .first();
+  const authSelect = editor.locator(
+    'button[aria-haspopup="listbox"][aria-label="Auth"]',
+  );
   await authSelect.click();
   await page.waitForTimeout(300);
   await page
@@ -239,13 +211,10 @@ try {
   // secret 값 입력 + 저장
   const secretInput = editor.locator('input[type="password"]');
   await secretInput.fill("super-secret-token-XYZ");
-  await editor
-    .locator('button:has-text("Save"), button:has-text("저장")')
-    .last()
-    .click();
+  await editor.locator(".datatable-api-secret-row").getByRole("button").click();
   await page.waitForTimeout(700);
 
-  endpoints = await idbGetAll(page, "api_endpoints");
+  endpoints = await dataEntries(page, "endpoint");
   const authHeader = (endpoints[0].headers ?? []).find((h) =>
     /authorization/i.test(h.key),
   );
@@ -284,10 +253,7 @@ try {
 
   // 8) Send 재실행 → 로컬 서버가 원문 토큰을 받는다 (vault 치환은 실제 요청에만)
   seenAuth = null;
-  await editor
-    .locator('button:has-text("Send"), button:has-text("보내기")')
-    .first()
-    .click();
+  await editor.getByRole("button", { name: "Send", exact: true }).click();
   await page.waitForTimeout(1500);
   record(
     "실제 요청은 vault 원문으로 (서버가 Bearer super-secret-token-XYZ 수신)",

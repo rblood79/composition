@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // adr212-p7-a11y-live.mjs — ADR-212 Phase 7 (a11y 검수 + closure) 통합 live:
 //   리서치 §4-5 전 표면을 한 번에 axe critical 0 로 확인하고, 키보드만 시나리오 5 를 exercise 한다.
-//   표면: Data 목록 패널 · 격자 편집기 · 필드 패널 · API 편집기 · 상태 live region.
+//   표면: Data 목록 · 격자 편집기 · 필드 설정 (열 머리글의 popover) · API 편집기 · 상태 live region —
+//   ADR-288 뒤로 모두 Data 패널 하나 안이다. 시드는 문서 명령 (`setDataEntries`) — ADR-248 뒤로 IDB 에
+//   표 · API store 가 없다. 화면 이름은 en-US (`railButton` 과 같은 전제).
 //   Phase 2·3 하니스가 격자·필드 패널 axe 를 이미 봤지만, Phase 7 은 전 표면 한 판을 요구한다
 //   (완료 기준 = 실제 builder 에서 1회 exercise). native dialog 0 · page error 0 도 재확인.
 // 사용: node apps/builder/scripts/adr212-p7-a11y-live.mjs [--headless]
@@ -9,7 +11,7 @@ import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { waitReady } from "./perf-baseline.mjs";
+import { loadStorageState, waitReady } from "./perf-baseline.mjs";
 import { railButton } from "./railButton.mjs";
 
 const require = createRequire(import.meta.url);
@@ -32,24 +34,14 @@ async function setPanel(page, panelId, open) {
   }
 }
 
-async function idbPut(page, store, arg) {
-  return page.evaluate(
-    async ({ store, arg }) => {
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("composition");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction(store, "readwrite");
-        tx.objectStore(store).put(arg);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { store, arg },
-  );
+/** Puts data entries (a table · an API) into the document, as one command. */
+async function putDataEntries(page, entries) {
+  await page.evaluate((entries) => {
+    const harness = window.__COMPOSITION_CATALOG__;
+    harness.workspace.execute(
+      harness.commands.setDataEntries({ label: "data", puts: entries }),
+    );
+  }, entries);
 }
 
 /** axe critical 위반을 셀렉터 노드에 대해 센다. 노드 없으면 null. */
@@ -70,7 +62,8 @@ async function axeCritical(page, selector) {
 mkdirSync(OUT_DIR, { recursive: true });
 const browser = await chromium.launch({ headless });
 const context = await browser.newContext({
-  storageState: STORAGE_STATE,
+  storageState: loadStorageState(STORAGE_STATE, new URL(BASE_URL).origin),
+  locale: "en-US",
   viewport: { width: 1600, height: 1000 },
   deviceScaleFactor: 2,
 });
@@ -84,56 +77,50 @@ page.on("dialog", (d) => {
 });
 
 try {
-  await page.goto(`${BASE_URL}/dashboard`, { waitUntil: "networkidle" });
-  const create = page.locator("button.dashboard-create-button").first();
-  await create.waitFor({ state: "visible", timeout: 20_000 });
-  await create.click();
-  const input = page.locator("#new-project-name");
-  await input.waitFor({ state: "visible", timeout: 10_000 });
-  await input.fill(`adr212-p7-${Date.now()}`);
-  await input.press("Enter");
+  await page.goto(`${BASE_URL}/dashboard`);
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
+  await page.waitForTimeout(300);
+  await page.keyboard.type(`adr212-p7-${Date.now()}`);
+  await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\/[^/?]+$/, { timeout: 90_000 });
   await waitReady(page);
   const projectId = page.url().split("/builder/")[1];
   log("project", projectId);
 
-  const now = new Date().toISOString();
-  const usersId = crypto.randomUUID();
-  const endpointId = crypto.randomUUID();
-  await idbPut(page, "collections", {
-    id: usersId,
-    name: "Users",
-    project_id: projectId,
-    schema: [
-      { id: "f-id", key: "id", type: "string" },
-      { id: "f-name", key: "name", type: "string" },
-      { id: "f-age", key: "age", type: "number" },
-    ],
-    mockData: [
-      { id: "u1", name: "Ann", age: 30 },
-      { id: "u2", name: "Bob", age: 22 },
-    ],
-    useMockData: true,
-    created_at: now,
-    updated_at: now,
-  });
-  await idbPut(page, "api_endpoints", {
-    id: endpointId,
-    name: "getUsers",
-    project_id: projectId,
-    method: "GET",
-    baseUrl: "https://api.example.com",
-    path: "/users",
-    headers: [],
-    queryParams: [],
-    bodyType: "none",
-    responseMapping: { dataPath: "data" },
-    executionMode: "client",
-    created_at: now,
-    updated_at: now,
-  });
-  await page.reload({ waitUntil: "networkidle" });
-  await waitReady(page);
+  await putDataEntries(page, [
+    {
+      kind: "collection",
+      id: "data:collection:users",
+      name: "Users",
+      schema: [
+        { id: "f-id", key: "id", type: "string" },
+        { id: "f-name", key: "name", type: "string" },
+        { id: "f-age", key: "age", type: "number" },
+      ],
+      mockData: [
+        { id: "u1", name: "Ann", age: 30 },
+        { id: "u2", name: "Bob", age: 22 },
+      ],
+      useMockData: true,
+    },
+    {
+      kind: "endpoint",
+      id: "data:endpoint:getUsers",
+      name: "getUsers",
+      method: "GET",
+      baseUrl: "https://api.example.com",
+      path: "/users",
+      headers: [],
+      queryParams: [],
+      bodyType: "none",
+      bodyTemplate: "",
+      responseMapping: { dataPath: "data" },
+      executionMode: "client",
+    },
+  ]);
 
   // axe 주입 (한 번)
   await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
@@ -150,7 +137,7 @@ try {
 
   // 키보드 시나리오 S1: 목록 항목을 키보드로 열기 (Tab 도달 + Enter)
   const usersRow = panel
-    .locator('[role="grid"] [role="row"]')
+    .locator('.datatable-tree [role="row"]')
     .filter({ hasText: "Users" });
   await usersRow.waitFor({ timeout: 15_000 });
   await usersRow.focus();
@@ -159,41 +146,26 @@ try {
       el === document.activeElement || el.contains(document.activeElement),
   );
   await page.keyboard.press("Enter");
-  const editor = page.locator('[data-panel-id="datatableEditor"]');
-  await editor.locator(".panel-header").first().waitFor({ timeout: 15_000 });
-  await page.waitForFunction(
-    () =>
-      !document.querySelector(
-        '[data-panel-id="datatableEditor"] .panel-lazy-fallback',
-      ),
-    null,
-    { timeout: 15_000 },
-  );
+  const editor = page.locator('[data-panel-id="datatable"]');
+  const grid = editor.locator(".datagrid-table");
+  await grid.waitFor({ timeout: 15_000 });
   record(
-    "S1 목록 항목 키보드 열기 (focus + Enter → 편집기)",
-    rowFocused && (await editor.isVisible()),
+    "S1 목록 항목 키보드 열기 (focus + Enter → 격자)",
+    rowFocused && (await grid.isVisible()),
     `rowFocused=${rowFocused}`,
   );
 
-  await page.evaluate(() => {
-    const frame = document.querySelector('[data-panel-id="datatableEditor"]');
-    if (frame instanceof HTMLElement) frame.style.width = "900px";
-  });
-  await page.waitForTimeout(400);
-
   // ── 표면 2: 격자 편집기 ──
   {
-    const c = await axeCritical(page, '[data-panel-id="datatableEditor"]');
+    const c = await axeCritical(page, '[data-panel-id="datatable"]');
     record("격자 편집기 axe critical 0", c?.length === 0, JSON.stringify(c));
   }
 
   // S2: 격자 단일 tab stop (role=grid 컨테이너 tabindex + Arrow 이동)
-  const grid = editor.locator('[role="grid"]').first();
-  await grid.waitFor({ timeout: 10_000 });
   const gridTabStops = await editor.evaluate((el) => {
     // 격자 안에서 Tab 순회 대상(tabindex>=0 또는 자연 포커스 가능)이 RAC grid 규약대로
     // 소수(격자 자체 1 + 툴바)인지 — 셀 수만큼 폭증하지 않는지
-    const grid = el.querySelector('[role="grid"]');
+    const grid = el.querySelector(".datagrid-table");
     if (!grid) return { gridTabIndex: null, cellInputs: 0 };
     // 선택 컬럼의 RAC Checkbox(slot="selection", 자체 접근 이름 있음)는 제외 —
     // "셀 수만큼 텍스트 input" 안티패턴만 센다 (비편집 시 0 기대).
@@ -211,65 +183,47 @@ try {
     JSON.stringify(gridTabStops),
   );
 
-  // S2b: Arrow 로 셀 이동 → Enter/타이핑 편집 진입
-  await grid
-    .locator('[role="row"]')
-    .nth(1)
-    .locator('[role="gridcell"]')
-    .first()
-    .click();
+  // S2b: Arrow 로 셀 이동 → Enter/타이핑 편집 진입 (값 셀에서 — 행의 첫 칸은 선택 · 행 열기다)
+  await grid.locator('[role="gridcell"]', { hasText: "Ann" }).click();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
   const editing = await editor.evaluate(
-    () =>
-      !!document.querySelector(
-        '[role="grid"] [role="gridcell"] input, [role="grid"] .datagrid-cell-editing',
-      ),
+    () => !!document.querySelector(".datagrid-table input.datagrid-cell-input"),
   );
   await page.keyboard.press("Escape");
   record("S2b Arrow 이동 + Enter 편집 진입", editing, `editing=${editing}`);
 
-  // ── 표면 3: 필드 패널 (헤더 → 필드 패널) ──
-  const clickColumn = async (key) => {
-    const label = editor
-      .locator(".datagrid-column-label", { hasText: key })
-      .first();
-    await label.waitFor({ state: "attached", timeout: 10_000 });
-    await label.scrollIntoViewIfNeeded().catch(() => {});
-    await label.evaluate((el) => {
-      const opts = { bubbles: true, cancelable: true, pointerId: 1, button: 0 };
-      el.dispatchEvent(new PointerEvent("pointerdown", opts));
-      el.dispatchEvent(new PointerEvent("pointerup", opts));
-      el.dispatchEvent(new MouseEvent("click", opts));
-    });
-    await page.waitForTimeout(500);
-  };
-  await clickColumn("name");
-  const fieldPanel = page.locator('[data-panel-id="datatableField"]');
-  await fieldPanel.waitFor({ timeout: 10_000 });
+  // ── 표면 3: 필드 설정 (열 머리글 → popover) ──
+  await editor
+    .locator(".datagrid-column-label", { hasText: "name" })
+    .first()
+    .click();
+  const fieldDialog = page.locator(".datatable-field-dialog");
+  await fieldDialog.waitFor({ timeout: 10_000 });
   {
-    const c = await axeCritical(page, '[data-panel-id="datatableField"]');
+    const c = await axeCritical(page, ".datatable-field-dialog");
     record(
-      "S3 필드 패널 열림 + axe critical 0",
+      "S3 필드 설정 열림 + axe critical 0",
       c?.length === 0,
       JSON.stringify(c),
     );
   }
+  await page.keyboard.press("Escape");
+  await fieldDialog.waitFor({ state: "detached", timeout: 10_000 });
 
   // ── 표면 4: API 편집기 ──
-  await panel.locator(".panel-tab").nth(1).click(); // APIs 탭
+  await panel.getByRole("tab", { name: "APIs" }).click();
   await page.waitForTimeout(500);
-  // 목록 항목의 편집 아이콘 버튼(aria-label "Edit getUsers")으로 API 편집기 열기
-  const apiEditBtn = panel
-    .locator('.list-item-actions button[aria-label*="getUsers"]')
-    .nth(1); // 0=Test, 1=Edit, 2=Delete
-  await apiEditBtn.waitFor({ timeout: 10_000 });
-  await apiEditBtn.click();
+  await panel
+    .locator('[role="row"]')
+    .filter({ hasText: "getUsers" })
+    .first()
+    .click();
   await editor.locator(".datatable-api-editor").waitFor({ timeout: 15_000 });
   await page.waitForTimeout(600);
   {
-    const c = await axeCritical(page, '[data-panel-id="datatableEditor"]');
+    const c = await axeCritical(page, '[data-panel-id="datatable"]');
     record("API 편집기 axe critical 0", c?.length === 0, JSON.stringify(c));
   }
   // Method/URL aria-label i18n 반영 (하드코딩 제거 확인)
@@ -297,10 +251,7 @@ try {
   await page.waitForTimeout(400);
   // 인증 타입 Select 열고 API Key 선택 → keyName/secretName/value 3 input 모두 렌더
   await editor
-    .locator(
-      ".datatable-api-section .react-aria-Select button, .datatable-api-section button",
-    )
-    .first()
+    .locator('button[aria-haspopup="listbox"][aria-label="Auth"]')
     .click();
   await page.waitForTimeout(300);
   await page
@@ -312,7 +263,9 @@ try {
   await page.waitForTimeout(400);
   const authInputs = await editor.evaluate(() => {
     const inputs = [
-      ...document.querySelectorAll(".datatable-api-section input"),
+      ...document.querySelectorAll(
+        '.datatable-api-tabs [role="tabpanel"] input',
+      ),
     ].filter((i) => i.type !== "checkbox" && i.type !== "radio");
     return {
       total: inputs.length,
@@ -320,7 +273,7 @@ try {
     };
   });
   {
-    const c = await axeCritical(page, '[data-panel-id="datatableEditor"]');
+    const c = await axeCritical(page, '[data-panel-id="datatable"]');
     record(
       "Auth 탭 secret input 전부 접근 이름 + axe critical 0",
       authInputs.total > 0 && authInputs.unlabeled === 0 && c?.length === 0,
