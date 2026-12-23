@@ -1,5 +1,9 @@
 import { boundHierarchy } from "./hierarchy";
-import { judgeHierarchy, shownHierarchy } from "./hierarchyRows";
+import {
+  judgeHierarchy,
+  shownHierarchy,
+  type HierarchyJudgment,
+} from "./hierarchyRows";
 import type { FieldEncoding } from "./intake/encoding";
 import type {
   CatalogDataField,
@@ -554,24 +558,25 @@ export type CollectionTreeRows = CollectionTreeRow[] & {
  * Flat adjacency-list rows → tree rows for both the catalog projector and the direct Tree wrapper.
  * Source order is sibling order. Missing/ambiguous parents and cycles stay visible as roots. Whose
  * parent is who is `judgeHierarchy`'s: by the declared key's value (`relationKey`); rows of a
- * collection with none are matched by their item key.
+ * collection with none are matched by their item key. `judged`: the rows' judgment made over more
+ * rows than these (before a view hid some) and these rows' places in it.
  */
 export function parentRowsToTree(
   rows: readonly CollectionProjectionRow[],
   parentField: string,
   relationKey?: string,
-): CollectionTreeRows {
-  const judged = judgeHierarchy(
-    rows.map((row) => row.item),
-    parentField,
-    relationKey === undefined
-      ? (_item, index) => rows[index]!.itemKey
-      : (item) => (isRecord(item) ? item[relationKey] : undefined),
-  );
-  const { roots, children, cyclic, cycles } = shownHierarchy(
-    judged,
+  judged: readonly [HierarchyJudgment, readonly number[]] = [
+    judgeHierarchy(
+      rows.map((row) => row.item),
+      parentField,
+      relationKey === undefined
+        ? (_item, index) => rows[index]!.itemKey
+        : (item) => (isRecord(item) ? item[relationKey] : undefined),
+    ),
     rows.map((_, index) => index),
-  );
+  ],
+): CollectionTreeRows {
+  const { roots, children, cyclic, cycles } = shownHierarchy(...judged);
   const nodes = rows.map((row, index): CollectionTreeRow => ({
     row,
     children: [],

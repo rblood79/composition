@@ -99,9 +99,11 @@ import {
 import { dataChangeEventLabel } from "../panels/history/dataChangeEventLabel";
 import { useDataStore } from "../stores/data";
 import {
-  changedRuntimeCollectionIds,
+  changedDrawnIds,
   formulaCollectionIds,
+  type DrawnRows,
 } from "../catalogRuntime/rowsRefresh";
+import { wholeRuntimeTables } from "../panels/datatable/utils/runtimeReadBasis";
 import { onFormulaEngineLoaded } from "../../../../../packages/shared/src/collections/formula/engine";
 import {
   notifyEditRefusal,
@@ -724,12 +726,23 @@ export function CatalogBuilderCore() {
   // (2026-10-21 — an unconditional refresh resolved every bound page root a second time).
   useEffect(() => {
     if (!workspace || !rowsSource) return;
-    const since = changedRuntimeCollectionIds(
-      useDataStore.getState().runtimeRows,
-      rowsSource,
-      useDataStore.getState().collections,
-    );
-    if (since.length) workspace.refreshRows(since);
+    const drawn = () => {
+      const store = useDataStore.getState();
+      return { rows: store.runtimeRows, whole: wholeRuntimeTables(store) };
+    };
+    // (The root was opened before any table was known whole.)
+    let held: DrawnRows = { rows: rowsSource, whole: [] };
+    const follow = () => {
+      const before = held;
+      held = drawn();
+      const changed = changedDrawnIds(
+        held,
+        before,
+        useDataStore.getState().collections,
+      );
+      if (changed.length) workspace.refreshRows(changed);
+    };
+    follow();
     // (ADR-291 — computed cells read before the formula engine loaded were `null`: read again —
     // the tables from the document, the store's projection may not have loaded yet.)
     const unsubscribeFormula = onFormulaEngineLoaded(() => {
@@ -743,25 +756,26 @@ export function CatalogBuilderCore() {
         console.error("[CatalogBuilder] formula refresh failed:", error);
       }
     });
+    const followed = () => {
+      try {
+        follow();
+      } catch (error) {
+        console.error("[CatalogBuilder] row refresh failed:", error);
+      }
+    };
     const unsubscribeRows = useDataStore.subscribe(
       (store) => store.runtimeRows,
-      (next, previous) => {
-        const changed = changedRuntimeCollectionIds(
-          next,
-          previous,
-          useDataStore.getState().collections,
-        );
-        if (!changed.length) return;
-        try {
-          workspace.refreshRows(changed);
-        } catch (error) {
-          console.error("[CatalogBuilder] row refresh failed:", error);
-        }
-      },
+      followed,
+    );
+    // (A change of both is drawn once: the second call finds nothing new.)
+    const unsubscribeWhole = useDataStore.subscribe(
+      (store) => wholeRuntimeTables(store).join("\n"),
+      followed,
     );
     return () => {
       unsubscribeFormula();
       unsubscribeRows();
+      unsubscribeWhole();
     };
   }, [workspace, rowsSource]);
   const quickConnect = useMemo(

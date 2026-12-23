@@ -4,8 +4,28 @@ import { describe, expect, it } from "vitest";
 import {
   changedCollectionIds,
   changedRuntimeCollectionIds,
+  changedDrawnIds,
   formulaCollectionIds,
 } from "../rowsRefresh";
+
+it("ADR-351 — a table known whole, or no longer, is drawn again though its rows did not change", () => {
+  const rows = new Map([["parts", []]]);
+  const orders = {
+    id: "orders",
+    schema: [
+      { key: "part", reference: { collectionId: "parts", keyField: "f-id" } },
+    ],
+  };
+  const tables = new Map<string, unknown>([
+    ["parts", { id: "parts" }],
+    ["orders", orders],
+  ]);
+  const known = { rows, whole: ["parts"] };
+  const not = { rows, whole: [] };
+  expect(changedDrawnIds(known, not, tables)).toEqual(["parts", "orders"]);
+  expect(changedDrawnIds(not, known, tables)).toEqual(["parts", "orders"]);
+  expect(changedDrawnIds(known, { ...known }, tables)).toEqual([]);
+});
 
 /**
  * 2026-10-21 레버 3a — 빌더 mount 가 바인딩 행을 무조건 다시 해석했다 (데이터 store 는 root 를
@@ -119,7 +139,7 @@ describe("CatalogBuilderCore rows refresh on mount", () => {
     );
     expect(effect).not.toContain("workspace.refreshRows();");
     expect(effect.replace(/\s+/g, " ")).toContain(
-      "changedRuntimeCollectionIds( useDataStore.getState().runtimeRows, rowsSource,",
+      "let held: DrawnRows = { rows: rowsSource, whole: [] };",
     );
     // ADR-291 (2026-10-29 live): the engine can land before the store's projection — the
     // collections with formulas are read from the document, never the store.

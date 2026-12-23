@@ -266,12 +266,17 @@ export async function readTreeWhole(options: {
     complete =
       all?.treeCount !== undefined ||
       endpointAnswerComplete(endpoint, undefined, all?.total, collected.size);
-    // (Every level at once names no parent asked for: rows that do not say theirs prove no tree.)
-    if (
-      load.parentFromRequest &&
-      [...collected.values()].some((row) => row[load.field] === undefined)
-    )
-      complete = false;
+    // (Every level at once names no parent asked for: rows that do not say theirs prove no tree —
+    //  one without the field, or not one row with a parent: an empty value a server that never
+    //  sends the parent writes for every row reads the same as 「all at the top」.)
+    if (load.parentFromRequest && collected.size) {
+      const parents = [...collected.values()].map((row) => row[load.field]);
+      if (
+        parents.includes(undefined) ||
+        parents.every((parent) => parent === null || parent === "")
+      )
+        complete = false;
+    }
   } else {
     const top = await ask({ parent: null });
     if (top && top.treeCount === undefined) failed ??= "treeUncounted";

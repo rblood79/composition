@@ -29,6 +29,35 @@ export function changedCollectionIds<T>(
   return changedRuntimeCollectionIds(next, previous, next);
 }
 
+/** What the Canvas draws of the store: the API rows, and the tables known to hold every row. */
+export interface DrawnRows {
+  readonly rows: ReadonlyMap<string, unknown>;
+  readonly whole: readonly string[];
+}
+/**
+ * ADR-351 — the collections to draw again between two reads: their API rows changed, or they became
+ * known whole or stopped being. A count of a hierarchy's own rows is drawn only while they are known
+ * to be every row, and that mark changes without the rows — an edit to the endpoint, its undo.
+ */
+export function changedDrawnIds(
+  next: DrawnRows,
+  previous: DrawnRows,
+  tables: ReadonlyMap<string, unknown>,
+): string[] {
+  const marks = (ids: readonly string[]) =>
+    new Map(ids.map((id) => [id, true]));
+  return [
+    ...new Set([
+      ...changedRuntimeCollectionIds(next.rows, previous.rows, tables),
+      ...changedRuntimeCollectionIds(
+        marks(next.whole),
+        marks(previous.whole),
+        tables,
+      ),
+    ]),
+  ];
+}
+
 /**
  * ADR-286 — the collections whose API rows (`runtimeRows`, not the document) changed between two
  * snapshots, and the collections whose reference field reads one of them. A definition change is a

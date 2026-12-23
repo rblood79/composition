@@ -1768,10 +1768,16 @@ interface CatalogRowTreeIndex {
 }
 /** A view's result rows → the rows it read (a hierarchy is judged before a view hides any). */
 const observedRows = new WeakMap<readonly unknown[], readonly unknown[]>();
-/** The judgment of a hierarchy's observed rows, and which of them `sourceRows` are. */
+/**
+ * The judgment of a hierarchy's observed rows, and which of them `items` are (`sourceRows`, or those
+ * in another order). `itemKeyOf`: a row's key when the table declares none.
+ */
 function judgedRows(
   sourceRows: readonly unknown[],
   roles: NonNullable<Parameters<typeof toItemProjectionRow>[2]>,
+  items = sourceRows,
+  itemKeyOf = (row: unknown, index: number): unknown =>
+    toItemProjectionRow(row, index, roles).itemKey,
 ): [HierarchyJudgment, number[]] {
   const key = roles.relationKey;
   const judge = (rows: readonly unknown[]) =>
@@ -1780,18 +1786,18 @@ function judgedRows(
       roles.parentId!,
       (row, index) =>
         key === undefined
-          ? toItemProjectionRow(row, index, roles).itemKey
+          ? itemKeyOf(row, index)
           : (row as Record<string, unknown> | null)?.[key],
       (row) => !!formulaCellErrors(row)?.[roles.parentId!],
     );
   const observed = observedRows.get(sourceRows);
   if (observed && observed !== sourceRows) {
     const at = new Map(observed.map((row, index) => [row, index]));
-    const places = sourceRows.map((row) => at.get(row));
+    const places = items.map((row) => at.get(row));
     if (places.every((place) => place !== undefined))
       return [judge(observed), places as number[]];
   }
-  return [judge(sourceRows), sourceRows.map((_, index) => index)];
+  return [judge(items), items.map((_, index) => index)];
 }
 const treeIndexes = new WeakMap<
   readonly unknown[],
@@ -2619,6 +2625,15 @@ function boundRowsOf(
           : projected,
         parentKey,
         roles?.relationKey,
+        // (ADR-351 Decision 6 — judged before the view hid any, as a Table's tree is.)
+        judgedRows(
+          sourceRows ?? readDataBindingRows(dataBinding, collections),
+          roles!,
+          projected.map((row) => row.item),
+          remoteLevels
+            ? (row, index) => getItemKey(row, index, collectionRoles)
+            : undefined,
+        ),
       )
     : undefined;
   const rows: CatalogBoundRow[] = flatRoots

@@ -193,6 +193,14 @@
     flex-direction: column;
   }
 
+  /* 목록이 곧 본문인 화면 (데이터 점검 · 변수) — 스스로 스크롤하는 칸이 없어 본문이 스크롤한다 */
+  .datatable-body .datatable-body-contents:has(> .section) {
+    overflow-y: auto;
+  }
+  .datatable-body .datatable-body-contents > .section {
+    flex-shrink: 0;
+  }
+
   /* Subgroup header extension */
   .datatable-panel .list-subgroup-header {
     justify-content: space-between;

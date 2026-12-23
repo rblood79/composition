@@ -45,6 +45,11 @@ export class CatalogPreviewReceiver {
   private current: CatalogGraph | undefined;
   private heldRevision: number | null = null;
   private awaitingSnapshot = false;
+  /**
+   * ADR-351 — messages held while the formula engine a snapshot's check needs loads: that snapshot
+   * (a newer one takes its place) and what came after it, in order.
+   */
+  private held: unknown[] | undefined;
   private readonly listeners = new Set<
     (update: CatalogPreviewUpdate) => void
   >();
@@ -103,6 +108,11 @@ export class CatalogPreviewReceiver {
   receive(value: unknown): CatalogPreviewReceipt {
     const message = parseCatalogPreviewMessage(value);
     if (!message) return { kind: "ignored" };
+    if (this.held) {
+      if (message.type === "CATALOG_SNAPSHOT") this.held = [value];
+      else this.held.push(value);
+      return { kind: "ignored" };
+    }
     const sameProject = message.projectId === this.projectId;
     if (message.type === "CATALOG_SNAPSHOT") {
       if (
@@ -118,12 +128,26 @@ export class CatalogPreviewReceiver {
         graph = createCatalogGraph(message.document, this.library);
       } catch (error) {
         // (ADR-351 — a document whose check needs the formula engine: the same snapshot is read
-        //  again once it is here. Deltas meanwhile find no graph and ask for one.)
+        //  again once it is here, then the edits made meanwhile.)
         if (
           error instanceof CatalogValidationError &&
           error.code === "DERIVED_ENGINE_NOT_READY"
         ) {
-          void loadFormulaEngine().then(() => this.receive(value));
+          this.held = [value];
+          const read = () => {
+            const messages = this.held ?? [];
+            this.held = undefined;
+            return messages;
+          };
+          loadFormulaEngine().then(
+            () => read().forEach((message) => this.receive(message)),
+            // (No engine: the next edit asks for the document again.)
+            (error: unknown) => {
+              read();
+              this.awaitingSnapshot = false;
+              console.error("[CatalogPreview] formula engine:", error);
+            },
+          );
           return { kind: "ignored" };
         }
         return { kind: "rejected", error };

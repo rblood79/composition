@@ -178,6 +178,39 @@ describe("createHydrateRuntimeCacheAction", () => {
     });
   });
 
+  it("ADR-351 — a stored basis of another shape: every table's rows come back, that one not known whole", async () => {
+    const other = { ...table(), id: "c2", name: "others" };
+    const api = endpoint();
+    const api2 = {
+      ...api,
+      id: "api_2",
+      name: "others",
+      targetCollection: "others",
+      targetCollectionId: "c2",
+    };
+    const stored = (id: string, of: DataTable, ep: ApiEndpoint) => ({
+      collectionId: id,
+      project_id: "p",
+      runtimeData: [{ name: id }],
+      sourceRev: validRev(of, ep),
+      complete: true,
+      updated_at: "t",
+    });
+    runtimeStore.rows.set("c1", {
+      ...stored("c1", table(), api),
+      basis: JSON.stringify([null, "{}", null, null]),
+    });
+    runtimeStore.rows.set("c2", {
+      ...stored("c2", other, api2),
+      basis: runtimeReadBasis(api2, other),
+    });
+    const { state, set, get } = makeStore([table(), other], [api, api2]);
+    await createHydrateRuntimeCacheAction(set, get)("p");
+    expect(state.collections.get("c1")!.runtimeData).toEqual([{ name: "c1" }]);
+    expect(state.collections.get("c2")!.runtimeData).toEqual([{ name: "c2" }]);
+    expect(wholeRuntimeTables(state as never)).toEqual(["c2"]);
+  });
+
   it("지문 불일치(엔드포인트 path 변경) → 캐시 폐기, runtimeData 미복원", async () => {
     const t = table();
     const staleRev = validRev(t, endpoint({ path: "/old" }));

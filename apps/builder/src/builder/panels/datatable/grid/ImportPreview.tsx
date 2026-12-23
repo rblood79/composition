@@ -165,29 +165,6 @@ export function ImportPreview({
             <span className="datatable-import-col-type">
               {dt(resolveFieldType(col.type).i18n)}
             </span>
-            {countsOf(col.sourceKey) ? (
-              <span className="datatable-import-col-counts">
-                {countsOf(col.sourceKey)}
-              </span>
-            ) : null}
-            {suggestions.some((item) => item.sourceKey === col.sourceKey) ? (
-              <CompactSelect
-                aria-label={`${col.sourceKey} ${dt("importSuggestion")}`}
-                value={selected[col.sourceKey] ?? ""}
-                onChange={(id) =>
-                  setSelected((prev) => ({ ...prev, [col.sourceKey]: id }))
-                }
-                options={[
-                  { value: "", label: dt("importSuggestionNone") },
-                  ...suggestions
-                    .filter((item) => item.sourceKey === col.sourceKey)
-                    .map((item) => ({
-                      value: item.id,
-                      label: importSuggestionLabel(item, dt),
-                    })),
-                ]}
-              />
-            ) : null}
             <CompactSelect
               value={actions[col.sourceKey] ?? col.action}
               onChange={(v) =>
@@ -203,6 +180,31 @@ export function ImportPreview({
               ]}
               aria-label={`${dt("importAction")} ${col.sourceKey}`}
             />
+            {countsOf(col.sourceKey) ? (
+              <span className="datatable-import-col-counts">
+                {countsOf(col.sourceKey)}
+              </span>
+            ) : null}
+            {suggestions.some((item) => item.sourceKey === col.sourceKey) ? (
+              <div className="datatable-import-col-suggestion">
+                <CompactSelect
+                  aria-label={`${col.sourceKey} ${dt("importSuggestion")}`}
+                  value={selected[col.sourceKey] ?? ""}
+                  onChange={(id) =>
+                    setSelected((prev) => ({ ...prev, [col.sourceKey]: id }))
+                  }
+                  options={[
+                    { value: "", label: dt("importSuggestionNone") },
+                    ...suggestions
+                      .filter((item) => item.sourceKey === col.sourceKey)
+                      .map((item) => ({
+                        value: item.id,
+                        label: importSuggestionLabel(item, dt),
+                      })),
+                  ]}
+                />
+              </div>
+            ) : null}
           </div>
         ))}
       </div>

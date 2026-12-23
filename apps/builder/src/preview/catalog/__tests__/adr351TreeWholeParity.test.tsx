@@ -45,6 +45,8 @@ interface Case {
   queryParams?: { key: string; value: string }[];
   rows?: Row[];
   flag?: boolean;
+  /** The table says the server never sends a row's parent. */
+  fromRequest?: boolean;
   /** What the server says besides its rows. */
   says?: (rows: readonly Row[], pool: readonly Row[]) => Row;
   whole: boolean;
@@ -123,6 +125,7 @@ const dataOf = (item: Case) =>
       {
         parentId: "f-parent",
         ...(item.flag ? { hasChildren: "f-kids" } : {}),
+        ...(item.fromRequest ? { parentFromRequest: true } : {}),
       },
     ],
   );
@@ -226,6 +229,19 @@ const CASES: Record<string, Case> = {
     says: () => ({}),
     whole: false,
     reason: "incomplete",
+  },
+  // (Counted, yet a tree of none: every row's parent empty is what such a server writes.)
+  "every level at once, no row says its parent": {
+    format: { ...BODY, wholeTree: true },
+    rows: ROWS.map((row) => ({ ...row, parent: null })),
+    fromRequest: true,
+    whole: false,
+    reason: "incomplete",
+  },
+  "every level at once, a row says its parent": {
+    format: { ...BODY, wholeTree: true },
+    fromRequest: true,
+    whole: true,
   },
   "fewer rows than the server counts": {
     format: BODY,

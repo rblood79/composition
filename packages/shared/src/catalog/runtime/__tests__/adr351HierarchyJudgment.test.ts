@@ -168,6 +168,21 @@ describe("ADR-351 G1 — one judgment, whatever the rows' order", () => {
       // (B's parent A is two rows: B stands at the top; A's parent B is one.)
       expect(screen(input).tree).toEqual(["B(A)"]);
       expect(lines(input)).toEqual(["ambiguous violation B"]);
+      // (A list that nests its rows itself — Cascader · SideNav — answers the same.)
+      const nested = catalogBoundRows(
+        {
+          collectionId: "parts",
+          fieldMap: { parentId: "data:field:f-parent" },
+          query: view,
+        } as never,
+        [table(input)],
+      )!;
+      expect(
+        nested.map((row) => [
+          row.values.code,
+          row.children?.map((child) => child.values.code),
+        ]),
+      ).toEqual([["B", ["A"]]]);
     }
   });
 

@@ -23,6 +23,7 @@ import {
 import { computeSourceRev } from "../../panels/datatable/utils/sourceRev";
 import {
   endpointFillingTable,
+  basisHolds,
   runtimeReadBasis,
 } from "../../panels/datatable/utils/runtimeReadBasis";
 import { renameRowsKey } from "../../../utils/data/schemaMigration";
@@ -178,7 +179,7 @@ export const createHydrateRuntimeCacheAction =
         // (What the rows were read by may have been edited since — the hierarchy · the answer's
         //  reading: the rows stay, 「whole」 does not. ADR-351 Decision 7.)
         const basis = runtimeReadBasis(linked, table);
-        if (row.complete === true && row.basis === basis)
+        if (row.complete === true && basisHolds(row.basis, basis))
           whole.set(table.id, basis);
       }
       if (next.size) {
@@ -979,7 +980,11 @@ export const createReadAllEndpointAction =
         return { runtimeReads };
       });
     const before = get().runtimeReads.get(table.id);
-    reading({ complete: false, reading: true });
+    // (The rows here stay until the new ones come — known whole as they were.)
+    reading({
+      ...(before?.complete ? before : { complete: false }),
+      reading: true,
+    });
     const startRev = computeSourceRev({
       endpoint,
       schema: table.schema,

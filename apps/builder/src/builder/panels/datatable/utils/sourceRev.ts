@@ -11,7 +11,8 @@
  *   요청 결과를 바꾸므로. 실제 소비 `dataActions.ts:625-635`)
  * - body(bodyType·bodyTemplate) · `responseMapping.dataPath`
  * - schema 는 **field.id + type** (key 아님) — key rename 은 값 보존 변환이라 지문이
- *   갈리지 않고, 필드 추가/삭제·타입 변경만 갈린다.
+ *   갈리지 않고, 필드 추가/삭제·타입 변경만 갈린다. 계산 필드 (식 · 하위 집계) 는 응답에서 오지
+ *   않으므로 담지 않는다 — 더하거나 고쳐도 받은 행은 그대로다 (ADR-351 후속).
  *
  * 담지 않는 것 (HC6):
  * - secret **원문**. `{{secret.NAME}}` 참조는 `secret:NAME@<vault revision>` 으로만
@@ -23,6 +24,7 @@ import type {
   ApiEndpointHeader,
   SchemaField,
 } from "@composition/shared";
+import { isDerivedField } from "../../../../../../../packages/shared/src/collections/derivedField";
 
 const SECRET_REF = /\{\{secret\.([A-Za-z0-9_]+)\}\}/g;
 
@@ -83,12 +85,13 @@ function normalizeQuery(
     .sort((a, b) => a[0].localeCompare(b[0]));
 }
 
-/** schema 를 [id, type] 정규화 배열로 (rename 안정 — key 미포함). */
-function normalizeSchema(
+/** 응답에서 온 필드의 [id, type] 정규화 배열 (rename 안정 — key 미포함 · 계산 필드 제외). */
+export function receivedFields(
   schema: readonly SchemaField[] | undefined,
 ): Array<[string, string]> {
   if (!schema) return [];
   return schema
+    .filter((f) => !isDerivedField(f))
     .map(
       (f) =>
         [String((f as { id?: string }).id ?? f.key ?? ""), f.type ?? ""] as [
@@ -132,7 +135,7 @@ export function computeSourceRev(input: SourceRevInput): string {
     bodyType: endpoint.bodyType ?? "",
     body: maskSecretRefs(endpoint.bodyTemplate ?? "", secretRevisions),
     dataPath: endpoint.responseMapping?.dataPath ?? "",
-    schema: normalizeSchema(schema),
+    schema: receivedFields(schema),
   };
   return JSON.stringify(fingerprint);
 }

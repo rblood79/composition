@@ -477,4 +477,41 @@ describe("ADR-350 판독 2026-12-22 — what is not known whole stays not known"
     ]);
     expect(wholeRuntimeTables(h.state)).toEqual([]);
   });
+
+  it("ADR-351 — a computed field added or a field taken away leaves the rows known whole; a received one does not", async () => {
+    stubServer("one");
+    const h = store(endpoint());
+    await h.run();
+    const [name] = TABLE.schema;
+    const whole = (schema: DataTable["schema"]) => {
+      h.state.collections.set("c1", { ...TABLE, schema });
+      return wholeRuntimeTables(h.state);
+    };
+    const count = {
+      id: "f_count",
+      key: "count",
+      type: "number" as const,
+      rollup: {
+        from: { collectionId: "c1", field: "f_name" },
+        fn: "count" as const,
+      },
+    };
+    expect(whole([name!, count])).toEqual(["c1"]);
+    expect(whole([])).toEqual(["c1"]);
+    expect(whole([name!, { id: "f_age", key: "age", type: "number" }])).toEqual(
+      [],
+    );
+    expect(whole([{ ...name!, type: "number" }])).toEqual([]);
+  });
+
+  it("ADR-351 — rows known whole stay so while they are read again", async () => {
+    stubServer("one");
+    const h = store(endpoint());
+    await h.run();
+    const reading = h.readAll();
+    expect(h.state.runtimeReads.get("c1")?.reading).toBe(true);
+    expect(wholeRuntimeTables(h.state)).toEqual(["c1"]);
+    await reading;
+    expect(wholeRuntimeTables(h.state)).toEqual(["c1"]);
+  });
 });

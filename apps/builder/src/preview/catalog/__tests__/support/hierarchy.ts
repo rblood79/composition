@@ -6,6 +6,7 @@ export interface FixtureHierarchy {
   parentId?: string;
   hasChildren?: string;
   name?: string;
+  parentFromRequest?: boolean;
 }
 
 const raw = (ref: string) => ref.replace(/^data:field:/, "");
@@ -46,6 +47,9 @@ export function withHierarchies<D>(
                   kind: "containment",
                   ...(found.hasChildren
                     ? { hasChildren: raw(found.hasChildren) }
+                    : {}),
+                  ...(found.parentFromRequest
+                    ? { parentFromRequest: true }
                     : {}),
                 },
               },
