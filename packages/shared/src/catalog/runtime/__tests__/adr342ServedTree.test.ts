@@ -9,7 +9,20 @@ import { catalogBoundRows } from "../dataBinding";
 const SCHEMA = [
   { id: "f-id", key: "id", type: "string" },
   { id: "f-name", key: "name", type: "string" },
-  { id: "f-parent", key: "parent", type: "string" },
+  {
+    id: "f-parent",
+    key: "parent",
+    type: "string",
+    reference: {
+      collectionId: "parts",
+      keyField: "f-id",
+      hierarchy: {
+        name: "assembly",
+        kind: "containment",
+        hasChildren: "f-kids",
+      },
+    },
+  },
   { id: "f-kids", key: "hasKids", type: "boolean" },
 ];
 const top = [
@@ -24,7 +37,6 @@ const BINDING = {
   collectionId: "parts",
   fieldMap: {
     parentId: "data:field:f-parent",
-    hasChildren: "data:field:f-kids",
     value: "data:field:f-id",
   },
 } as never;

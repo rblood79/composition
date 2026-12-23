@@ -65,6 +65,8 @@ import {
 import "./CollectionBinding.css";
 import { PropertyFieldset } from "./PropertyFieldset";
 import { PropertySelect } from "./PropertySelect";
+import { HierarchyChoice, HierarchyCycleNotice } from "./HierarchyChoice";
+import { bindsHierarchy } from "../../../../../../packages/shared/src/collections/hierarchy";
 import { PropertyInput } from "./PropertyInput";
 import { useControlPopoverMetrics } from "./useControlPopoverMetrics";
 import { PanelSelect, PanelSelectItem } from "./PanelSelect";
@@ -121,7 +123,6 @@ type FieldMapRole =
   | "children"
   | "parentId"
   | "levelParent"
-  | "hasChildren"
   | "disabled"
   | "unavailable"
   | "unavailableEnd"
@@ -174,9 +175,8 @@ const FIELD_MAP_ROLE_LABEL: Record<
   FieldMapRole,
   | "fieldMapValue"
   | "fieldMapChildren"
-  | "fieldMapParentId"
+  | "hierarchy"
   | "fieldMapLevelParent"
-  | "fieldMapHasChildren"
   | "fieldMapDisabled"
   | "fieldMapUnavailable"
   | "fieldMapUnavailableEnd"
@@ -199,9 +199,8 @@ const FIELD_MAP_ROLE_LABEL: Record<
 > = {
   value: "fieldMapValue",
   children: "fieldMapChildren",
-  parentId: "fieldMapParentId",
+  parentId: "hierarchy",
   levelParent: "fieldMapLevelParent",
-  hasChildren: "fieldMapHasChildren",
   disabled: "fieldMapDisabled",
   unavailable: "fieldMapUnavailable",
   unavailableEnd: "fieldMapUnavailableEnd",
@@ -512,15 +511,6 @@ export const CollectionBinding = memo(function CollectionBinding({
               ...(ruleId && CATALOG_DATA_DISABLED_TYPES.has(ruleId)
                 ? (["disabled"] as const)
                 : []),
-              // ADR-322 Phase 6 (사용자 결정 4) — a Cascader whose levels load one by one: the boolean
-              // field saying a row has items under it (none = any row not opened may have).
-              // ADR-342 §4.3 — a Table whose server answers a parent's children asks only the rows
-              // that say they have some: the same field.
-              ...(ruleId === "Cascader" ||
-              ruleId === "Table" ||
-              ruleId === "Tree"
-                ? (["hasChildren"] as const)
-                : []),
             ];
   const [rowTemplateMode, setRowTemplateMode] = useState<"template" | "keep">(
     "template",
@@ -530,8 +520,12 @@ export const CollectionBinding = memo(function CollectionBinding({
   const outerCollectionId = useOuterCollectionId(workspace, elementId);
   const related = useMemo(() => {
     const outer = collections.find((dt) => dt.id === outerCollectionId);
-    return outer ? relatedCollectionsOf(collections, outer) : [];
-  }, [collections, outerCollectionId]);
+    return outer
+      ? relatedCollectionsOf(collections, outer, (kind) =>
+          t(`datatable.hierarchy.child.${kind}`),
+        )
+      : [];
+  }, [collections, outerCollectionId, t]);
 
   // 직접 prop 값 사용 (fully controlled)
   const source = value?.source || "";
@@ -753,46 +747,67 @@ export const CollectionBinding = memo(function CollectionBinding({
         )}
 
         {fieldOptions.length > 0 &&
-          fieldMapRoles.map((role) => (
-            <FieldMapSelect
-              key={role}
-              role={role}
-              fields={
-                role === "children"
-                  ? fieldOptions.filter((field) => field.type === "array")
-                  : role === "parentId" || role === "levelParent"
-                    ? fieldOptions.filter(
-                        (field) =>
-                          field.type === "string" || field.type === "number",
-                      )
-                    : role === "disabled" ||
-                        (role === "hasChildren" && ruleId !== "Cascader")
-                      ? fieldOptions.filter((field) => field.type === "boolean")
-                      : role === "unavailable" || role === "unavailableEnd"
+          fieldMapRoles.map((role) =>
+            role === "parentId" && selectedCollection ? (
+              <HierarchyChoice
+                key={role}
+                workspace={workspace}
+                elementId={elementId}
+                table={selectedCollection}
+                fieldMap={value?.fieldMap}
+                onChange={(id) => handleFieldMapChange("parentId", id)}
+                disabled={disabled}
+              />
+            ) : (
+              <FieldMapSelect
+                key={role}
+                role={role}
+                fields={
+                  role === "children"
+                    ? fieldOptions.filter((field) => field.type === "array")
+                    : role === "levelParent"
+                      ? fieldOptions.filter(
+                          (field) =>
+                            field.type === "string" || field.type === "number",
+                        )
+                      : role === "disabled"
                         ? fieldOptions.filter(
-                            (field) =>
-                              field.type === "date" || field.type === "string",
+                            (field) => field.type === "boolean",
                           )
-                        : // (ADR-323 — a date-axis role takes the role table's field types: 판독 F8,
-                          //  a text field once filled Date.)
-                          role in DATE_AXIS_ROLES
-                          ? fieldOptions.filter((field) =>
-                              dateAxisRoleAccepts(
-                                role as DateAxisRole,
-                                field.type,
-                                // (ADR-341 — a choice field colors by its choices.)
-                                !!fieldOptionsOf(field),
-                              ),
+                        : role === "unavailable" || role === "unavailableEnd"
+                          ? fieldOptions.filter(
+                              (field) =>
+                                field.type === "date" ||
+                                field.type === "string",
                             )
-                          : fieldOptions
-              }
-              selectedFieldId={
-                resolveField(fieldOptions, value?.fieldMap?.[role])?.id ?? null
-              }
-              onChange={handleFieldMapChange}
-              disabled={disabled}
-            />
-          ))}
+                          : // (ADR-323 — a date-axis role takes the role table's field types: 판독 F8,
+                            //  a text field once filled Date.)
+                            role in DATE_AXIS_ROLES
+                            ? fieldOptions.filter((field) =>
+                                dateAxisRoleAccepts(
+                                  role as DateAxisRole,
+                                  field.type,
+                                  // (ADR-341 — a choice field colors by its choices.)
+                                  !!fieldOptionsOf(field),
+                                ),
+                              )
+                            : fieldOptions
+                }
+                selectedFieldId={
+                  resolveField(fieldOptions, value?.fieldMap?.[role])?.id ??
+                  null
+                }
+                onChange={handleFieldMapChange}
+                disabled={disabled}
+              />
+            ),
+          )}
+        {selectedCollectionId &&
+          workspace &&
+          elementId &&
+          bindsHierarchy(value?.fieldMap) && (
+            <HierarchyCycleNotice workspace={workspace} elementId={elementId} />
+          )}
 
         {ruleId === "Breadcrumbs" && workspace && elementId && (
           <CrumbsDetailNotice workspace={workspace} elementId={elementId} />
@@ -906,7 +921,7 @@ export const CollectionBinding = memo(function CollectionBinding({
           workspace &&
           elementId &&
           ruleId === "Table" &&
-          value?.fieldMap?.parentId && (
+          bindsHierarchy(value?.fieldMap) && (
             <Suspense fallback={null}>
               <TreeFieldsChoice workspace={workspace} elementId={elementId} />
             </Suspense>

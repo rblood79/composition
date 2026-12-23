@@ -27,6 +27,8 @@ export interface CatalogAggregateSpec {
   readonly fn: ViewAggregateFn;
   readonly field?: FieldMeaningSource;
   readonly fields?: readonly FieldMeaningSource[];
+  /** ADR-342 — the scope of a hierarchy the aggregate reads (set = its rows are a tree's). */
+  readonly tree?: unknown;
 }
 
 const shownOf = (shown: string | undefined, value: unknown): unknown =>
@@ -42,7 +44,12 @@ export function catalogAggregateValue(
   const { field, fields, fn } = spec;
   if (!field || !fields) return viewAggregateOf(fn, cellsOf, rowCount);
   const unitState = unitStateOf(field, fields, recordsOf());
-  const refusal = fieldAggregateRefusal(field, fn, unitState);
+  const refusal = fieldAggregateRefusal(
+    field,
+    fn,
+    unitState,
+    spec.tree === undefined ? undefined : { fields },
+  );
   if (refusal) return FIELD_AGGREGATE_REFUSAL_TEXT[refusal];
   // (Only a least / most can order by choices — the others need no cells here.)
   const ordered =

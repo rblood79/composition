@@ -5,6 +5,8 @@ import type {
 } from "../catalog/document/types";
 import { periodSpanOf } from "./period";
 import { fieldReferenceOf } from "./fieldReference";
+import { formulaCellErrors } from "./formula/compute";
+import { judgeHierarchy } from "./hierarchyRows";
 
 export interface RelationConstraints {
   serverUnique?: boolean;
@@ -45,7 +47,12 @@ export interface RelationDiagnostic {
     | "maximum"
     | "overlap"
     | "period"
-    | "complete";
+    | "complete"
+    /** ADR-351 — rows of a hierarchy that are, one after another, their own parent. */
+    | "cycle";
+  /** `cycle` — the keys once around, and how many rows are in the loop or under it. */
+  path?: readonly string[];
+  count?: number;
 }
 const raw = (id: string) =>
   id.replace(/^data:collection:/, "").replace(/^data:field:/, "");
@@ -72,13 +79,22 @@ export function relationDiagnostics(
   source: Source,
   targets: readonly Source[],
   timeZone: string,
+  /** The source's rows with their computed cells (`catalogRelationDiagnostics`), one for one. */
+  prepared?: readonly unknown[],
 ): RelationDiagnostic[] {
   const result: RelationDiagnostic[] = [];
-  const own = relationRowsSnapshot(source);
+  const observed = relationRowsSnapshot(source);
+  const own =
+    prepared?.length === observed.rows.length
+      ? { ...observed, rows: prepared }
+      : observed;
   const fields = source.schema ?? [];
   for (const field of fields) {
     const reference = fieldReferenceOf(field);
-    const rules = reference?.constraints;
+    // (ADR-351 Decision 6 — a hierarchy is checked with no rule set: a parent that is not there, one
+    //  key two rows hold, a loop.)
+    const hierarchy = reference?.hierarchy;
+    const rules = reference?.constraints ?? (hierarchy ? {} : undefined);
     if (!rules || !reference) continue;
     const emit = (
       row: string,
@@ -103,9 +119,11 @@ export function relationDiagnostics(
     const targetKey = target?.schema?.find(
       (f) => raw(f.id ?? f.key) === reference.keyField,
     );
-    const targetRows = target
-      ? relationRowsSnapshot(target)
-      : { rows: [], complete: false };
+    const targetRows = hierarchy
+      ? own
+      : target
+        ? relationRowsSnapshot(target)
+        : { rows: [], complete: false };
     const match = viewTargetMatch(
       { schema: viewRunSchema(target?.schema), rows: targetRows.rows },
       reference.keyField,
@@ -146,18 +164,48 @@ export function relationDiagnostics(
         if (match(value).kind === "ambiguous")
           emit(value, "ambiguous", "violation", "target");
     }
+    // (One judgment with the screens' trees — `judgeHierarchy`.)
+    const judged = hierarchy
+      ? judgeHierarchy(
+          own.rows,
+          field.key,
+          (row) => (row as Record<string, unknown> | null)?.[targetKey.key],
+          (row) => !!formulaCellErrors(row)?.[field.key],
+        )
+      : undefined;
+    for (const cycle of judged?.cycles ?? [])
+      result.push({
+        field: field.id ?? field.key,
+        row: cycle.path[0]!,
+        at: "source",
+        index: cycle.rows[0]!,
+        code: "cycle",
+        status: "violation",
+        path: cycle.path,
+        count: cycle.affected,
+      });
     const buckets = new Map<string, Record<string, unknown>[]>();
     const ownKey = fields.find((f) => f.id === source.keyField)?.key ?? "id";
     for (const [index, item] of own.rows.entries()) {
       const row = item as Record<string, unknown>;
       const id = String(row[ownKey] ?? "");
       const value = row[field.key];
+      const link = judged?.links[index];
+      // (A parent that could not be computed: not known to be a top row.)
+      if (link === "unknown") {
+        emit(id, "missing", "unknown", "source", index);
+        continue;
+      }
       if (value == null || value === "") {
         if (rules.required) emit(id, "required", "violation", "source", index);
         continue;
       }
       const valueKey = String(value);
-      const kind = match(valueKey).kind;
+      const kind = link
+        ? link === "linked"
+          ? "row"
+          : link
+        : match(valueKey).kind;
       if (kind !== "row") {
         emit(
           id,

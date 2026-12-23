@@ -148,6 +148,7 @@ export const employees: DataTablePreset = definePreset({
   category: "people",
   icon: "BadgeCheck",
   defaultSampleCount: 20,
+  hierarchy: { parent: "managerId", key: "id", kind: "membership" },
   columns: [
     idCol({ kind: "sequence", prefix: "EMP-", pad: 4 }),
     col("gender", "string", "gender", { kind: "gender" }),

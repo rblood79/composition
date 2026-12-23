@@ -1,5 +1,6 @@
 import { catalogBindingTarget } from "./dataBinding";
 import { setDataEntries } from "../../../../../packages/shared/src/catalog/commands/data";
+import { fieldHierarchy } from "../../../../../packages/shared/src/collections/hierarchy";
 import { isPageField } from "../../../../../packages/shared/src/collections/pageField";
 import {
   PAGES_SYSTEM_COLLECTION_ID,
@@ -439,6 +440,52 @@ function pagesDefaultView(
  * keeps the first and removes the rest, `keep` keeps them all static and repeats a copy after
  * them). Unbinding leaves the template as a static item.
  */
+/**
+ * ADR-351 Decision 3 — the hierarchies a Table lists (`treeFields` · `treeBy`) are its collection's:
+ * another collection starts with none, and one no longer declared goes (the document refuses it, and
+ * the list has no editor until a hierarchy is chosen).
+ */
+function hierarchyListReset(
+  before: CatalogReader,
+  stage: CatalogReader,
+  id: NodeId,
+  binding: DataBindingRef | undefined,
+): CatalogCommand | undefined {
+  const node = stage.getEntry(id);
+  const listed = node?.kind === "node" ? node.props?.treeFields : undefined;
+  const shown = node?.kind === "node" ? node.props?.treeBy : undefined;
+  if (!binding || (!listed && !shown)) return undefined;
+  const collection = stage.getEntry(binding.collectionId);
+  if (collection?.kind !== "collection") return undefined;
+  const old = before.getEntry(id);
+  const from = old?.kind === "node" ? old.binding?.collectionId : undefined;
+  const names = (ref: unknown) =>
+    (from === undefined || from === binding.collectionId) &&
+    fieldHierarchy(collection.schema, ref) !== undefined;
+  const all =
+    listed?.kind === "set" && Array.isArray(listed.value)
+      ? (listed.value as readonly unknown[])
+      : [];
+  const kept = all.filter((entry) =>
+    names((entry as { parentId?: unknown } | null)?.parentId),
+  );
+  const props: NonNullable<Parameters<typeof setFields>[0]["props"]> = {
+    ...(kept.length < all.length
+      ? {
+          treeFields: kept.length
+            ? { kind: "set" as const, value: kept as never }
+            : { kind: "remove" as const },
+        }
+      : {}),
+    ...(shown?.kind === "set" && !names(shown.value)
+      ? { treeBy: { kind: "remove" as const } }
+      : {}),
+  };
+  return Object.keys(props).length
+    ? setFields({ targets: [{ kind: "node", id }], props })
+    : undefined;
+}
+
 export const catalogBindingCommand = (
   targets: readonly EditTarget[],
   binding: DataBindingRef | undefined,
@@ -500,6 +547,7 @@ export const catalogBindingCommand = (
           );
         continue;
       }
+      run(hierarchyListReset(reader, stage, target.id, binding));
       // ADR-312 Decision 10 — Chart 는 원천 (보기의 결과 schema · 해제면 표본) 에 역할을 맞춘다 (같은 step).
       if (type === "Chart")
         run(chartBindingRolesCommand(stage, target.id, binding));

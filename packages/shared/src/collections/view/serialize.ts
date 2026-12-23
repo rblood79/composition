@@ -579,10 +579,16 @@ export function serializeViewQueries(
   const facet = items?.facet;
   const warnings: SerializationWarning[] = [];
   const params: [string, string][] = [];
-  if (serialization.kind === "none") return { params, warnings };
+  // (ADR-351 Decision 1 — no format, yet its `{{ parentKey }}` address answers a hierarchy's levels:
+  //  a level is asked with nothing added; a view that asks for more runs here, over every row.)
   // (ADR-291 Decision 5 — a computed field anywhere in the chain: the whole view runs here.)
-  const computed = computedViewUses(input);
-  if (computed.length) return { params, warnings: computed, load: "all" };
+  if (viewRunsOverEveryRow(serialization, input))
+    return {
+      params,
+      warnings: serialization.kind === "none" ? [] : computedViewUses(input),
+      load: "all",
+    };
+  if (serialization.kind === "none") return { params, warnings };
   const suffixes = serialization.suffixes ?? DEFAULT_QUERY_SUFFIXES;
   // (ADR-342 Decision 6 — `referencePaths: dot`: a field through a reference is sent under its
   //  dotted key (`team.name`). Without it the references are not read: such a condition is
@@ -1252,6 +1258,31 @@ export function endpointUrlKeys(endpoint: {
     }
   }
   return [...new Set(keys)];
+}
+
+/** Whether a view asks for other than the rows as they come (a condition · order · grouping). */
+const asksOfRows = (query: ViewQuery): boolean =>
+  query.where.items.length > 0 ||
+  !!query.sort?.length ||
+  !!query.groupBy?.length ||
+  !!query.aggregates?.length;
+
+/**
+ * Whether a view is asked of every row loaded here (`load: "all"`) rather than sent. The tree line
+ * of a Table's judgment reads this one too (`viewRunsHere`): a view that loads all while the tree
+ * asks by parent would leave the children unread.
+ */
+export function viewRunsOverEveryRow(
+  serialization: {
+    readonly kind?: unknown;
+    readonly childTemplateField?: unknown;
+  },
+  input: Parameters<typeof computedViewUses>[0],
+): boolean {
+  return serialization.kind === "none"
+    ? typeof serialization.childTemplateField === "string" &&
+        input.queries.some(asksOfRows)
+    : computedViewUses(input).length > 0;
 }
 
 /**

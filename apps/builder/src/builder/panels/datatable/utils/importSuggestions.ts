@@ -19,7 +19,7 @@ export type ImportSuggestionTarget = Pick<
 export interface ImportSuggestion {
   id: string;
   sourceKey: string;
-  kind: "reference" | "options" | "audit";
+  kind: "reference" | "options" | "audit" | "hierarchy";
   patch: Pick<DataField, "reference" | "options" | "role"> & {
     type?: "reference";
   };
@@ -30,11 +30,79 @@ export interface ImportSuggestion {
   duplicates?: number;
   sampled?: boolean;
 }
+/** The rows' own table: the source column that is its key, and the keys it holds already. */
+export interface ImportOwnTable {
+  readonly keyColumn: string;
+  readonly keyFieldId: string;
+  /** Empty for a table not made yet (`withOwnTable` fills it in). */
+  readonly collectionId: string;
+  readonly keys?: Iterable<unknown>;
+}
+/** How much of a column must name rows of its own table before it is offered as a hierarchy. */
+const HIERARCHY_MATCH = 0.9;
+
+/**
+ * ADR-351 Decision 10 — the columns whose values are keys of the same rows: offered as a hierarchy,
+ * never declared by themselves. A hierarchy has a top — an empty cell, or a row that names itself;
+ * a column that repeats each row's own key (a copy · a running number) names no parent.
+ */
+function hierarchySuggestions(
+  plan: ImportPlan,
+  own: ImportOwnTable,
+): ImportSuggestion[] {
+  const text = (value: unknown) =>
+    value === null || value === undefined ? "" : String(value);
+  const keys = new Set([...(own.keys ?? [])].map(text));
+  for (const row of plan.rows) keys.add(text(row[own.keyColumn]));
+  keys.delete("");
+  return plan.columns.flatMap(({ sourceKey }) => {
+    if (sourceKey === own.keyColumn) return [];
+    let matched = 0,
+      missing = 0,
+      empty = 0,
+      self = 0;
+    for (const row of plan.rows) {
+      const value = text(row[sourceKey]);
+      if (!value) empty += 1;
+      else if (!keys.has(value)) missing += 1;
+      else {
+        matched += 1;
+        if (value === text(row[own.keyColumn])) self += 1;
+      }
+    }
+    if (
+      matched === self ||
+      empty + self === 0 ||
+      matched / (matched + missing) < HIERARCHY_MATCH
+    )
+      return [];
+    return [
+      {
+        id: `${sourceKey}:hierarchy`,
+        sourceKey,
+        kind: "hierarchy" as const,
+        patch: {
+          type: "reference" as const,
+          reference: {
+            collectionId: own.collectionId,
+            keyField: own.keyFieldId,
+            hierarchy: { name: sourceKey, kind: "other" as const },
+          },
+        },
+        matched,
+        missing,
+        empty,
+      },
+    ];
+  });
+}
+
 export function importSuggestions(
   plan: ImportPlan,
   targets: readonly ImportSuggestionTarget[],
+  own?: ImportOwnTable,
 ): ImportSuggestion[] {
-  const out: ImportSuggestion[] = [];
+  const out: ImportSuggestion[] = own ? hierarchySuggestions(plan, own) : [];
   for (const col of plan.columns) {
     const sourceKey = col.sourceKey;
     if (/_ID$/i.test(sourceKey))
@@ -219,6 +287,11 @@ export function importSuggestionLabel(
   if (item.kind === "audit") return dt("importSuggestionAudit");
   const matched = item.matched ?? 0;
   const missing = item.missing ?? 0;
+  if (item.kind === "hierarchy")
+    return dt("importHierarchy", {
+      percent: Math.round((100 * matched) / Math.max(1, matched + missing)),
+      matched,
+    });
   if (matched + missing + (item.empty ?? 0) === 0)
     return (item.target ?? "") + " · " + dt("schemaNoSamples");
   return dt("importReference", {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ADR-342 Phase 1 live (headed Chrome, real Builder + Preview window) — 계층 표의 합계 범위 · 부모 하위 집계.
 //
-// 새 프로젝트에 계층 데이터 (E ─ M1 ─ P1 · P2, E ─ M2 — E 의 무게 칸만 비어 있다) 와 Table (부모 ID 필드,
+// 새 프로젝트에 계층 데이터 (E ─ M1 ─ P1 · P2, E ─ M2 — E 의 무게 칸만 비어 있다) 와 Table (계층,
 // Status 열 「Sum」, 합계 행, 「빈 부모 칸에 하위 집계」) 를 만든다. 기대값은 손으로 센 값이다:
 //   맨 아래 단계만 (기본) = P1 40 + P2 20 + M2 40 = 100 · 모든 단계 = 60 + 40 + 20 + 40 = 160 · 맨 위만 = 0
 //   E 의 빈 칸 = 「≈ 100」 (참고 — 맨 아래 단계의 합)
@@ -21,7 +21,10 @@ const state = JSON.parse(
   readFileSync(`${REPO}/apps/builder/scripts/.auth-session.json`, "utf8"),
 );
 state.origins = (state.origins ?? []).map((o) => ({ ...o, origin: BASE }));
-const browser = await chromium.launch({ headless: false, channel: "chrome" });
+const browser = await chromium.launch({
+  headless: process.argv.includes("--headless"),
+  channel: "chrome",
+});
 const context = await browser.newContext({
   storageState: state,
   viewport: { width: 1600, height: 1200 },
@@ -79,11 +82,21 @@ try {
             op: "create_collection",
             id: "parts",
             name: "parts",
+            keyField: "p-id",
             schema: [
               { id: "p-id", key: "id", type: "string" },
               { id: "p-name", key: "name", type: "string" },
               { id: "p-type", key: "type", type: "string" },
-              { id: "p-parent", key: "parent", type: "string" },
+              {
+                id: "p-parent",
+                key: "parent",
+                type: "reference",
+                reference: {
+                  collectionId: "parts",
+                  keyField: "p-id",
+                  hierarchy: { name: "Assembly", kind: "containment" },
+                },
+              },
               { id: "p-status", key: "status", type: "number" },
             ],
           },

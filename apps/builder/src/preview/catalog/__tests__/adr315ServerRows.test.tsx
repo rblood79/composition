@@ -111,6 +111,10 @@ const remote = (
       id: "users",
       name: "Users",
       schema: options.schema ?? SCHEMA,
+      // (ADR-351 — a hierarchy finds parents by the declared key.)
+      ...(options.schema?.some((field) => "reference" in (field as object))
+        ? { keyField: "f-id" }
+        : {}),
       mockData: [],
       useMockData: false,
     },
@@ -367,7 +371,19 @@ describe("5g-1 — a grouping · a totals row · a tree on a server's pages load
     stubServer(TREE);
     const t = await openTable(
       remote("template", {
-        schema: [...SCHEMA, { id: "f-parent", key: "parent", type: "string" }],
+        schema: [
+          ...SCHEMA,
+          {
+            id: "f-parent",
+            key: "parent",
+            type: "string",
+            reference: {
+              collectionId: "users",
+              keyField: "f-id",
+              hierarchy: { name: "parent", kind: "containment" },
+            },
+          },
+        ],
       }),
       { parentId: "f-parent" },
     );

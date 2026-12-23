@@ -31,8 +31,12 @@ const SCHEMA_ONLY: readonly string[] = [
   // (The document check of a reference's key field — the target's schema only.)
   "packages/shared/src/collections/derivedField.ts",
   "packages/shared/src/collections/rowDisplay.ts",
+  // (ADR-351 — which field a hierarchy's parent names; the rows are `judgeHierarchy`'s.)
+  "packages/shared/src/collections/hierarchy.ts",
   "apps/builder/src/builder/catalogRuntime/viewAuthoring.ts",
   "apps/builder/src/builder/panels/datatable/grid/ColumnEditorPopover.tsx",
+  // (ADR-351 — the column a new table's hierarchy goes by, given its new id.)
+  "apps/builder/src/builder/panels/datatable/utils/ownTableReference.ts",
 ];
 /** Named exceptions, each with its reason. */
 const EXCEPTIONS: Readonly<Record<string, string>> = {

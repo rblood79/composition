@@ -1,0 +1,379 @@
+{
+  "body childRows": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/parts"
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": null
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "E"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "M1"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      }
+    ]
+  },
+  "body wholeTree": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/parts"
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "levels": "all"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      }
+    ]
+  },
+  "body level walk": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/parts"
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": null
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "E"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "X"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "M1"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "M2"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "P1"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      }
+    ]
+  },
+  "body childRows beside a plain list": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/parts"
+      }
+    ]
+  },
+  "suffix childParentParams": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/parts?_page=1&_limit=50"
+      },
+      {
+        "method": "GET",
+        "url": "/parts?level=top&_page=1&_limit=50"
+      },
+      {
+        "method": "GET",
+        "url": "/parts?parentOf=E&_page=1&_limit=50"
+      }
+    ]
+  },
+  "template childTemplateField": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/parts?_page=1&_limit=50"
+      },
+      {
+        "method": "GET",
+        "url": "/parts?parent=E&_page=1&_limit=50"
+      },
+      {
+        "method": "GET",
+        "url": "/parts?parent=M1&_page=1&_limit=50"
+      }
+    ]
+  },
+  "two hierarchies, switched": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/parts"
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": null
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "E"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "loc",
+            "parent": null
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "loc",
+            "parent": "X"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      }
+    ]
+  },
+  "substituted hierarchy": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/parts?_page=1&_limit=50"
+      },
+      {
+        "method": "GET",
+        "url": "/parts?level=top&_page=1&_limit=50"
+      },
+      {
+        "method": "GET",
+        "url": "/parts?parentOf=X&_page=1&_limit=50"
+      }
+    ],
+    "failure": "treeMismatch"
+  },
+  "number keys, no declared key": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/parts"
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": null
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": "5"
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      }
+    ]
+  },
+  "number keys": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/parts"
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": null
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/parts",
+        "body": {
+          "childrenOf": {
+            "field": "parent",
+            "parent": 5
+          },
+          "page": {
+            "limit": 50
+          },
+          "total": true
+        }
+      }
+    ]
+  }
+}

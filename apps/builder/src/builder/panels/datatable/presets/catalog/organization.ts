@@ -189,6 +189,7 @@ export const components: DataTablePreset = definePreset({
   category: "manufacturing",
   icon: "Wrench",
   defaultSampleCount: 20,
+  hierarchy: { parent: "parentId", key: "id", kind: "containment" },
   columns: [
     // Stable row keys let parentId refer to an actual earlier component.
     idCol({ kind: "sequence", prefix: "comp_" }),

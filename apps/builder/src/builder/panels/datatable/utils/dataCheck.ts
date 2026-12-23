@@ -9,10 +9,8 @@
  * 한 번 계산해 화면 · 표 목록 배지가 같이 쓴다 (`useDataCheck`) — 줄마다 다시 계산하지 않는다.
  */
 import type { DataTable } from "../../../../types/builder/data.types";
-import {
-  relationDiagnostics,
-  relationRowsSnapshot,
-} from "../../../../../../../packages/shared/src/collections/relationConstraints";
+import { catalogRelationDiagnostics } from "../../../../../../../packages/shared/src/catalog/runtime/relationCheck";
+import { relationRowsSnapshot } from "../../../../../../../packages/shared/src/collections/relationConstraints";
 import { catalogLimitCheckInputs } from "../../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import {
   computedRowSource,
@@ -30,6 +28,7 @@ export type DataCheckCode =
   | "overlap"
   | "period"
   | "complete"
+  | "cycle"
   | "keyEmpty"
   | "keyShared"
   | "keyIncomplete"
@@ -47,6 +46,7 @@ export const RELATION_CHECK_CODES: ReadonlySet<DataCheckCode> = new Set([
   "overlap",
   "period",
   "complete",
+  "cycle",
 ]);
 
 export interface DataCheckPlace {
@@ -211,7 +211,11 @@ export function* dataCheckSteps(
     const fieldOf = (id: string) =>
       table.schema.find((field) => raw(field.id ?? field.key) === raw(id));
 
-    for (const diagnostic of relationDiagnostics(table, tables, timeZone)) {
+    for (const diagnostic of catalogRelationDiagnostics(
+      table,
+      tables,
+      timeZone,
+    )) {
       if (diagnostic.status === "valid") {
         valid += 1;
         continue;
@@ -229,11 +233,13 @@ export function* dataCheckSteps(
           diagnostic.at === "source" ? diagnostic.index : undefined;
         const sourceRow =
           sourceIndex !== undefined ? rowAt(sourceIndex) : undefined;
-        const value = sourceRow
-          ? text(sourceRow[field?.key ?? ""])
-          : onTarget
-            ? diagnostic.row
-            : undefined;
+        const value = diagnostic.path
+          ? diagnostic.path.join(" → ")
+          : sourceRow
+            ? text(sourceRow[field?.key ?? ""])
+            : onTarget
+              ? diagnostic.row
+              : undefined;
 
         let place = field
           ? placeAt(table, field, snapshot, sourceIndex)
@@ -255,6 +261,9 @@ export function* dataCheckSteps(
           code: diagnostic.code,
           fieldId: field?.id ?? diagnostic.field,
           ...(value !== undefined ? { value } : {}),
+          ...(diagnostic.count !== undefined
+            ? { count: diagnostic.count }
+            : {}),
           place,
         };
       });

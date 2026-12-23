@@ -57,11 +57,21 @@ async function treePreview(children: boolean | "flat" | "numeric" = true) {
         {
           id: "files",
           name: "Files",
+          keyField: "f-id",
           schema: [
             { id: "f-id", key: "id", type: "string" },
             { id: "f-name", key: "name", type: "string" },
             { id: "f-children", key: "children", type: "array" },
-            { id: "f-parent", key: "parentId", type: "string" },
+            {
+              id: "f-parent",
+              key: "parentId",
+              type: "string",
+              reference: {
+                collectionId: "files",
+                keyField: "f-id",
+                hierarchy: { name: "parent", kind: "containment" },
+              },
+            },
           ],
           mockData:
             children === "numeric"
@@ -228,10 +238,12 @@ describe("useTreeData — edits with a parent", () => {
       string,
       unknown
     >[];
+    // (ADR-351 — the rows keep the list's own order, each with the parent written to it; the tree
+    //  is the screen's.)
     expect(items.map(({ id, parentId }) => [id, parentId])).toEqual([
       ["docs", null],
-      ["c", "docs"],
       ["img", null],
+      ["c", "docs"],
       ["b", "img"],
     ]);
     h.expand("docs");

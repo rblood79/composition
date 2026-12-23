@@ -1,3 +1,4 @@
+import { activeHierarchy, listedHierarchy } from "../../collections/hierarchy";
 import {
   scheduleDraftAllDay,
   schedulePeriodEnd,
@@ -467,7 +468,28 @@ export function projectDialogSample(
           ? owner.binding
           : (catalogGanttTableOf(graph, owner)?.binding ?? owner.binding);
       const collection = ref && graph.getEntry(ref.collectionId);
-      const data = catalogBindingValue(ref);
+      const bound = catalogBindingValue(ref);
+      // (ADR-351 Decision 5 — a Gantt's parent field is the hierarchy its Table starts with.)
+      const drawnBy = catalogGanttTableOf(graph, owner)?.props;
+      const authored = (name: string) => {
+        const value = drawnBy?.[name];
+        return value?.kind === "set" ? value.value : undefined;
+      };
+      const shown = activeHierarchy(
+        collection?.kind === "collection" ? collection.schema : undefined,
+        bound?.fieldMap,
+        listedHierarchy({
+          treeBy: authored("treeBy"),
+          treeFields: authored("treeFields"),
+        }),
+      );
+      const data =
+        bound && shown
+          ? {
+              ...bound,
+              fieldMap: { ...bound.fieldMap, parentId: shown.fieldId },
+            }
+          : bound;
       const access =
         data &&
         scheduleFieldAccess(

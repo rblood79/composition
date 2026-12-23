@@ -285,7 +285,7 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      ColorSwatchPicker 원본 항목이 12개에서 10개로 변경된다. 옛 106 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 107 as const;
+export const LIBRARY_CONTRACT_VERSION = 108 as const;
 
 export type EntryKind =
   | "project"
@@ -1943,6 +1943,8 @@ export interface CatalogDataField {
     keyField: string;
     inverseLabel?: string;
     constraints?: import("../../collections/relationConstraints").RelationConstraints;
+    /** ADR-351 — set only on a reference to its own collection: the field is a hierarchy. */
+    hierarchy?: import("../../collections/fieldReference").FieldHierarchy;
   };
   /**
    * ADR-343 Decision 6 — a derived field: the rows of another collection that point at this one,

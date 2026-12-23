@@ -21,6 +21,14 @@ export const PAGE_FIELD_REFERENCE: Readonly<{
   collectionId: PAGES_SYSTEM_COLLECTION_ID,
   keyField: PAGES_SYSTEM_KEY_FIELD,
 });
+/**
+ * ADR-351 Decision 9 — the Pages collection's own parent: the system reads it as a hierarchy
+ * (nothing is stored). A page's cycle is refused at commit (`PAGE_PARENT_CYCLE`).
+ */
+export const PAGE_PARENT_REFERENCE = Object.freeze({
+  ...PAGE_FIELD_REFERENCE,
+  hierarchy: Object.freeze({ name: "Pages", kind: "containment" as const }),
+});
 /** The Pages system collection's data id (a data source's · the data store's `id`). */
 export const PAGES_DATA_ID = PAGES_SYSTEM_COLLECTION_ID.slice(
   "data:collection:".length,

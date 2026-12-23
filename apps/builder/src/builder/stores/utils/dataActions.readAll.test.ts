@@ -4,6 +4,10 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { wholeRuntimeTables } from "../../panels/datatable/utils/runtimeReadBasis";
+import {
+  dataCheck,
+  withWholeRows,
+} from "../../panels/datatable/utils/dataCheck";
 import type {
   ApiEndpoint,
   ApiRunRecord,
@@ -165,7 +169,7 @@ describe("ADR-350 Decision 7 — 「Read all」", () => {
     });
   });
 
-  it("does not read an endpoint that answers by parent", async () => {
+  it("an endpoint that answers by parent, on a table with no hierarchy: nothing asked, the reason", async () => {
     const asked = stubServer("pages");
     const h = store(
       endpoint({
@@ -179,8 +183,140 @@ describe("ADR-350 Decision 7 — 「Read all」", () => {
     expect(asked).toEqual([]);
     expect(h.state.runtimeReads.get("c1")).toEqual({
       complete: false,
-      reason: "treeLevels",
+      reason: "treeHierarchyUnmapped",
     });
+  });
+});
+
+describe("ADR-351 G5 · G1 — a hierarchy read whole changes what the checks say", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const HIERARCHY: DataTable = {
+    ...TABLE,
+    keyField: "f_name",
+    schema: [
+      { id: "f_name", key: "name", type: "string" },
+      {
+        id: "f_up",
+        key: "up",
+        type: "reference",
+        reference: {
+          collectionId: "c1",
+          keyField: "f_name",
+          hierarchy: { name: "Up", kind: "other" },
+        },
+      },
+    ],
+  };
+  const API = endpoint({
+    queryParams: [],
+    querySerialization: {
+      kind: "suffix",
+      childParentParams: { up: "of" },
+      childTopParam: { name: "level", value: "top" },
+    },
+    responseMapping: { dataPath: "items", treeCountPath: "count" },
+  } as Partial<ApiEndpoint>);
+  /** The server's rows by parent; `count` = what it says the whole is. */
+  const serve = (
+    rows: { name: string; up: string | null }[],
+    count: number | undefined = rows.length,
+    hold?: () => Promise<void>,
+  ) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        await hold?.();
+        const raw = new URL(String(input), "http://localhost");
+        const url =
+          raw.pathname === "/api/proxy"
+            ? new URL(raw.searchParams.get("url")!)
+            : raw;
+        const of = url.searchParams.get("of");
+        return Response.json({
+          items: rows.filter((row) => row.up === of),
+          ...(count === undefined ? {} : { count }),
+        });
+      }),
+    );
+  /** The data check's lines for the table as it is known now. */
+  const lines = (h: ReturnType<typeof store>) =>
+    dataCheck(
+      withWholeRows(
+        [...h.state.collections.values()].map((table) => ({
+          ...table,
+          runtimeData: h.state.runtimeRows.get(table.id) ?? table.runtimeData,
+        })) as DataTable[],
+        new Set(wholeRuntimeTables(h.state as never)),
+      ),
+      "UTC",
+    ).items.map((item) => `${item.code} ${item.status} ${item.value ?? ""}`);
+  const open = () => {
+    const h = store(API);
+    h.state.collections.set("c1", { ...HIERARCHY });
+    // (One run gave C, whose parent M was not in it.)
+    h.state.runtimeRows.set("c1", [{ name: "C", up: "M" }]);
+    return h;
+  };
+
+  it("an absent parent is unknown, then gone when the whole holds it", async () => {
+    const h = open();
+    expect(lines(h)).toContain("missing unknown M");
+    serve([
+      { name: "M", up: null },
+      { name: "C", up: "M" },
+    ]);
+    await h.readAll();
+    expect(h.state.runtimeReads.get("c1")).toMatchObject({ complete: true });
+    expect(h.state.runtimeRows.get("c1")).toHaveLength(2);
+    expect(lines(h)).toEqual([]);
+  });
+  it("no count: the rows here and what is unknown stay", async () => {
+    const h = open();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ items: [{ name: "M", up: null }] })),
+    );
+    await h.readAll();
+    expect(h.state.runtimeReads.get("c1")).toEqual({
+      complete: false,
+      reason: "treeUncounted",
+    });
+    expect(h.state.runtimeRows.get("c1")).toEqual([{ name: "C", up: "M" }]);
+    expect(lines(h)).toContain("missing unknown M");
+  });
+  it("the hierarchy edited while it reads: the late answer is not the table's", async () => {
+    const h = open();
+    const schema = [
+      ...HIERARCHY.schema,
+      { id: "f_kids", key: "kids", type: "boolean" as const },
+    ];
+    h.state.collections.set("c1", { ...HIERARCHY, schema });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    serve([{ name: "M", up: null }], 1, () => held);
+    const reading = h.readAll();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    h.state.collections.set("c1", {
+      ...HIERARCHY,
+      schema: schema.map((field) =>
+        field.id === "f_up"
+          ? {
+              ...field,
+              reference: {
+                ...field.reference!,
+                hierarchy: {
+                  ...field.reference!.hierarchy!,
+                  hasChildren: "f_kids",
+                },
+              },
+            }
+          : field,
+      ),
+    });
+    release();
+    await reading;
+    expect(h.state.runtimeRows.get("c1")).toEqual([{ name: "C", up: "M" }]);
+    expect(wholeRuntimeTables(h.state as never)).toEqual([]);
   });
 });
 

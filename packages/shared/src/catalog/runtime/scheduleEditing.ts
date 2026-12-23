@@ -1,3 +1,4 @@
+import { boundParentRef } from "../../collections/hierarchy";
 import { isDerivedField } from "../../collections/derivedField";
 import { ROW_KEY_FIELDS } from "./cascaderLevels";
 import { catalogBindingValue } from "./dataBinding";
@@ -24,7 +25,7 @@ export type ScheduleSession = Pick<
   readonly subscribe?: CatalogPreviewSession["subscribe"];
   readonly tables?: Pick<
     CatalogPreviewSession["tables"],
-    "setTableState" | "tableState" | "subscribeTimelineView"
+    "setTableState" | "tableState" | "tableFieldMap" | "subscribeTimelineView"
   >;
 };
 export type ScheduleDraft = {
@@ -95,7 +96,19 @@ export function scheduleBinding(
   const collection = input.schedule?.collections.find(
     (c) => c.id === binding.collectionId,
   );
-  return scheduleFieldAccess(binding, collection, component);
+  // (ADR-351 Decision 5 — a Gantt writes the hierarchy its Table shows now, not the binding's.)
+  const shown =
+    component === "Gantt" && owner
+      ? input.schedule?.tables?.tableFieldMap(owner.id)
+      : undefined;
+  const parentId = boundParentRef(shown)?.replace(/^data:field:/, "");
+  return scheduleFieldAccess(
+    parentId
+      ? { ...binding, fieldMap: { ...binding.fieldMap, parentId } }
+      : binding,
+    collection,
+    component,
+  );
 }
 
 export function scheduleFieldAccess(

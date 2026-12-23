@@ -75,10 +75,20 @@ describe("preset create and connect actual document", () => {
         input: {
           name: "Projects",
           project_id: "preset-qc",
+          keyField: "f-key",
           schema: [
-            { key: "id", type: "string", required: true },
+            { id: "f-key", key: "id", type: "string", required: true },
             { key: "name", type: "string" },
-            { key: "parentId", type: "string" },
+            // (ADR-351 — a preset's hierarchy names its own table before it has an id.)
+            {
+              key: "parentId",
+              type: "reference",
+              reference: {
+                collectionId: "",
+                keyField: "f-key",
+                hierarchy: { name: "WBS", kind: "containment" },
+              },
+            },
             { key: "startDate", type: "date" },
             { key: "endDate", type: "date" },
           ],

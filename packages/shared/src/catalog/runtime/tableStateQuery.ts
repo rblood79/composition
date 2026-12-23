@@ -310,6 +310,8 @@ export interface CatalogTableRowService {
     readonly readsParentKeyTemplate?: boolean;
     /** The parent field is a computed field (ADR-291 `COMPUTED`). */
     readonly parentComputed?: boolean;
+    /** The view · the sort now run over every row here (`viewRunsOverEveryRow`), never per parent. */
+    readonly viewRunsHere?: boolean;
     /** The authored view carries a condition (a search · a column filter is not authored). */
     readonly viewHasConditions?: boolean;
     /** A filter bar's scope (a search · conditions) reads this list — a Tree carries none to its requests. */
@@ -396,6 +398,7 @@ export type CatalogTableSliceAccepts =
         | "treeHierarchyUnmapped"
         | "treeNoChildFlag"
         | "treeComputed"
+        | "treeViewHere"
         | "treeNoFilter";
     };
 
@@ -549,25 +552,21 @@ function treeSliceServable(
   if (!facts || !format || !field || facts.nested || facts.grouped)
     return loaded("treeIndex");
   const body = format.kind === CATALOG_BODY_FORMAT;
-  const suffix = format.kind === "suffix";
-  if (!body && !suffix) return loaded("treeIndex");
   const params = format.childParentParams ?? {};
-  const template = typeof format.childTemplateField === "string";
-  const declared =
-    (body && format.childRows === true) ||
-    (suffix && (Object.keys(params).length > 0 || template));
-  if (!declared) return loaded("treeIndex");
+  if (!answersByParent(format, facts)) return loaded("treeIndex");
   // (Another binding reading the same collection does not stop it: this tree's top level is a
   //  request of its own — a view list beside the collection's own load (ADR-325 Decision 6, user
   //  decision 2026-12-14) — so a top-level-only answer never stands as the others' whole.)
-  const mapped = body
-    ? true
-    : params[field] !== undefined || format.childTemplateField === field;
+  const mapped =
+    (body && format.childRows === true) ||
+    params[field] !== undefined ||
+    format.childTemplateField === field;
   if (!mapped || !topRequestsDiffer(format, field))
     return loaded("treeHierarchyUnmapped");
   if (!facts.hasChildrenField || facts.keysUnique !== true)
     return loaded("treeNoChildFlag");
   if (facts.parentComputed) return loaded("treeComputed");
+  if (facts.viewRunsHere) return loaded("treeViewHere");
   // (Phase 4 carries a condition · a totals row the server runs — until the endpoint declares it
   //  reads them, they run over every row here, never over the rows a parent's request answered.)
   if (facts.viewHasConditions && format.treeFilter !== true)
@@ -576,6 +575,24 @@ function treeSliceServable(
   if (facts.totalsRow && facts.totalsServed !== true)
     return loaded("treeNoTotals");
   return { accepts: "whole" };
+}
+
+/**
+ * Whether the endpoint says how it answers a parent's children: a body format's child rows, a
+ * parameter format's parent parameters — or, whatever the format, the hierarchy its `{{ parentKey }}`
+ * address answers (ADR-351 Decision 1).
+ */
+function answersByParent(
+  format: NonNullable<CatalogTableRowService["format"]>,
+  facts: NonNullable<CatalogTableRowService["hierarchy"]>,
+): boolean {
+  const template = typeof format.childTemplateField === "string";
+  if (template && facts.readsParentKeyTemplate) return true;
+  if (format.kind === CATALOG_BODY_FORMAT) return format.childRows === true;
+  return (
+    format.kind === "suffix" &&
+    (template || Object.keys(format.childParentParams ?? {}).length > 0)
+  );
 }
 
 /**
@@ -629,12 +646,9 @@ export function catalogTreeLoad(
     typeof format?.childTemplateField === "string"
       ? format.childTemplateField
       : undefined;
-  const declared =
-    (format?.kind === CATALOG_BODY_FORMAT && format.childRows === true) ||
-    (format?.kind === "suffix" &&
-      (Object.keys(params).length > 0 || template !== undefined));
-  if (!format || !declared) return undefined;
-  if (format.kind === CATALOG_BODY_FORMAT) return { field: facts.parentField };
+  if (!format || !answersByParent(format, facts)) return undefined;
+  if (format.kind === CATALOG_BODY_FORMAT && format.childRows === true)
+    return { field: facts.parentField };
   const candidates = [
     ...Object.keys(params),
     ...(template !== undefined && !(template in params) ? [template] : []),

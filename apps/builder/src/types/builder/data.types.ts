@@ -97,6 +97,8 @@ export interface DataField {
     keyField: string;
     inverseLabel?: string;
     constraints?: import("../../../../../packages/shared/src/collections/relationConstraints").RelationConstraints;
+    /** ADR-351 — set only on a reference to its own table: the column is a hierarchy. */
+    hierarchy?: import("../../../../../packages/shared/src/collections/fieldReference").FieldHierarchy;
   };
   /** ADR-343 — a related-rows aggregate (derived: never stored, read as a cell). */
   rollup?: CatalogFieldRollup;
@@ -618,6 +620,12 @@ export interface RuntimeRead {
     | "noProgress"
     | "cursorUnsendable"
     | "treeLevels"
+    | "treeRequestCap"
+    | "treeMismatch"
+    | "treeUncounted"
+    | "treeTopCollision"
+    | "treeTemplateUndeclared"
+    | "treeHierarchyUnmapped"
     | "unmapped"
     | "failed";
   /** A 「Read all」 is reading its pages. */

@@ -1,3 +1,6 @@
+import { collectionHierarchies } from "../../../../../../../packages/shared/src/collections/hierarchy";
+import { endpointAnswersByParent } from "../../../../../../../packages/shared/src/collections/wholeRead";
+import type { ApiEndpointDefinition } from "../../../../../../../packages/shared/src/types/collection.types";
 import type {
   ApiEndpoint,
   DataStoreState,
@@ -13,9 +16,26 @@ import { computeSourceRev } from "./sourceRev";
  */
 export function runtimeReadBasis(
   endpoint: ApiEndpoint,
-  schema: DataTable["schema"],
+  { schema, keyField }: Pick<DataTable, "schema" | "keyField">,
 ): string {
+  // (ADR-351 Decision 7 — an endpoint that answers by parent was walked by a hierarchy: its parent,
+  //  key and 「has children」 field are what the rows were read by. Its name · kind are not.)
+  const walked = endpointAnswersByParent(
+    endpoint as unknown as ApiEndpointDefinition,
+  )
+    ? [
+        keyField ?? null,
+        collectionHierarchies(schema).map((item) => [
+          item.fieldId,
+          item.keyField,
+          item.childFlag?.id ?? null,
+          item.parentFromRequest,
+          item.computed,
+        ]),
+      ]
+    : null;
   return JSON.stringify([
+    walked,
     computeSourceRev({ endpoint, schema, secretRevisions: new Map() }),
     endpoint.responseMapping ?? null,
     (endpoint as { querySerialization?: unknown }).querySerialization ?? null,
@@ -36,22 +56,24 @@ export function endpointFillingTable(
   return undefined;
 }
 
-/** The API tables whose rows are known whole now (their mark's basis is still the current one). */
+/** Whether an API table's rows are known whole now (their mark's basis is still the current one). */
+export function runtimeRowsWhole(
+  state: Pick<DataStoreState, "runtimeReads" | "collections" | "apiEndpoints">,
+  id: string,
+): boolean {
+  const read = state.runtimeReads.get(id);
+  if (!read?.complete) return false;
+  const table = state.collections.get(id);
+  const endpoint =
+    table && endpointFillingTable(state.apiEndpoints.values(), table);
+  return !!endpoint && read.basis === runtimeReadBasis(endpoint, table);
+}
+
+/** The API tables whose rows are known whole now. */
 export function wholeRuntimeTables(
   state: Pick<DataStoreState, "runtimeReads" | "collections" | "apiEndpoints">,
 ): string[] {
-  const ids: string[] = [];
-  for (const [id, read] of state.runtimeReads) {
-    if (!read.complete) continue;
-    const table = state.collections.get(id);
-    const endpoint =
-      table && endpointFillingTable(state.apiEndpoints.values(), table);
-    if (
-      table &&
-      endpoint &&
-      read.basis === runtimeReadBasis(endpoint, table.schema)
-    )
-      ids.push(id);
-  }
-  return ids.sort();
+  return [...state.runtimeReads.keys()]
+    .filter((id) => runtimeRowsWhole(state, id))
+    .sort();
 }

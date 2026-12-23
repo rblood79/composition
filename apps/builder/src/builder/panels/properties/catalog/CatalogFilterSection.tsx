@@ -1,3 +1,4 @@
+import { bindsHierarchy } from "../../../../../../../packages/shared/src/collections/hierarchy";
 import { relatedCollectionsOf } from "../../../../../../../packages/shared/src/collections/relatedCollections";
 import { referenceCellFields } from "../../../../../../../packages/shared/src/collections/referenceCells";
 import { viewRunReferences } from "../../../../../../../packages/shared/src/collections/view/evaluate";
@@ -576,7 +577,8 @@ function CatalogTableWholeRowsNotice({ listId }: { listId: NodeId }) {
         ? ["grouping" as const]
         : []),
       ...(catalogTableTotalsOn(graph, listId) ? ["totals" as const] : []),
-      ...(node.binding?.fieldMap.children || node.binding?.fieldMap.parentId
+      ...(node.binding?.fieldMap.children ||
+      bindsHierarchy(node.binding?.fieldMap)
         ? ["tree" as const]
         : []),
     ];

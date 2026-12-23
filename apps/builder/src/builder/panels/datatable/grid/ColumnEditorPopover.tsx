@@ -1,5 +1,5 @@
 import { resolveScheduleTimeZone } from "../../../../../../../packages/shared/src/collections/scheduleSpan";
-import { relationDiagnostics } from "../../../../../../../packages/shared/src/collections/relationConstraints";
+import { catalogRelationDiagnostics } from "../../../../../../../packages/shared/src/catalog/runtime/relationCheck";
 import { FieldSharedDefinitionSection } from "./FieldSharedDefinitionSection";
 /**
  * ColumnEditorPopover — ADR-288 Decision 2: a column's editor opens under its header (the old
@@ -71,9 +71,22 @@ import { PropertySwitch } from "../../../components/property/PropertySwitch";
 import { ConfirmDialog } from "../../../components/overlay/ConfirmDialog";
 import { useDataStore } from "../../../stores/data";
 import { globalToast } from "../../../stores/toast";
+import { withWholeRows } from "../utils/dataCheck";
+import { wholeRuntimeTables } from "../utils/runtimeReadBasis";
+import {
+  declareHierarchy,
+  hierarchyKeyOf,
+} from "../utils/hierarchyDeclaration";
+import {
+  HIERARCHY_KINDS,
+  type HierarchyKind,
+} from "../../../../../../../packages/shared/src/collections/fieldReference";
 import type { FormulaEngine } from "../../../../../../../packages/shared/src/collections/formula/engine";
 import { formulaShown } from "../../../../../../../packages/shared/src/collections/formula/names";
-import { useFormulaEngine } from "../../../catalogRuntime/formulaEngine";
+import {
+  schemaHasFormula,
+  useFormulaEngine,
+} from "../../../catalogRuntime/formulaEngine";
 import { announceDataPanelStatus } from "../stores/dataPanelStatusStore";
 import { planFieldRename } from "../utils/fieldRename";
 import {
@@ -830,6 +843,12 @@ function FieldForm({
             className="datatable-field-label"
             label={dt("fieldLabel")}
             value={field.label ?? ""}
+            // (ADR-351 Decision 2 — a hierarchy's kind suggests what its parent is called.)
+            placeholder={
+              field.reference?.hierarchy
+                ? dt(`hierarchy.parent.${field.reference.hierarchy.kind}`)
+                : undefined
+            }
             onChange={(v) => {
               if (v !== (field.label ?? ""))
                 void patchField({ label: v === "" ? null : v });
@@ -1029,6 +1048,29 @@ function FieldForm({
             fieldId={field.id ?? field.key}
             reference={field.reference}
             collectionId={collectionId}
+            dt={dt}
+            onChange={(reference) => patchField({ reference })}
+            onHierarchy={() => {
+              const table = useDataStore
+                .getState()
+                .collections.get(collectionId);
+              const declared =
+                table &&
+                declareHierarchy(table, {
+                  kind: "field",
+                  fieldId: field.id ?? field.key,
+                });
+              if (!declared || "refuse" in declared)
+                globalToast.warning(dt("hierarchy.noKey"));
+              else void write(declared.ops);
+            }}
+          />
+        ) : null}
+        {/* (ADR-351 — a computed parent has no reference picker: its hierarchy is still named here.) */}
+        {type !== "reference" && field.reference?.hierarchy ? (
+          <HierarchySettings
+            reference={field.reference}
+            schema={schema}
             dt={dt}
             onChange={(reference) => patchField({ reference })}
           />
@@ -1257,7 +1299,19 @@ export function ColumnCreator({
       ...(formula !== undefined ? { formula } : {}),
     };
     const ok = await write(
-      [{ op: "add_field", collectionId: table.id, field }],
+      [
+        // (ADR-351 사용자 결정 4 — a hierarchy goes by the table's declared key.)
+        ...(field.reference?.hierarchy && !table.keyField
+          ? [
+              {
+                op: "update_collection" as const,
+                collectionId: table.id,
+                patch: { keyField: field.reference.keyField },
+              },
+            ]
+          : []),
+        { op: "add_field", collectionId: table.id, field },
+      ],
       dt("fieldAdded", { key: next }),
     );
     if (!ok) return;
@@ -1357,6 +1411,19 @@ export function ColumnCreator({
             collectionId={table.id}
             dt={dt}
             onChange={setReference}
+            onHierarchy={() => {
+              const keyField = hierarchyKeyOf(table);
+              if (!keyField) globalToast.warning(dt("hierarchy.noKey"));
+              else
+                setReference({
+                  collectionId: table.id,
+                  keyField,
+                  hierarchy: {
+                    name: key.trim() || dt("hierarchy.parent.other"),
+                    kind: "other",
+                  },
+                });
+            }}
           />
         ) : null}
         <div className="fieldset-row" data-wide>
@@ -1385,6 +1452,70 @@ export function ColumnCreator({
   );
 }
 
+/** ADR-351 Decision 2 · 4 — a hierarchy's own settings: its name, kind and 「has children」 field. */
+function HierarchySettings({
+  reference,
+  schema,
+  dt,
+  onChange,
+}: {
+  reference: NonNullable<DataField["reference"]>;
+  schema: readonly DataField[];
+  dt: Dt;
+  onChange: (reference: NonNullable<DataField["reference"]>) => unknown;
+}) {
+  const hierarchy = reference.hierarchy!;
+  const set = (patch: Partial<typeof hierarchy>) => {
+    const next = { ...hierarchy, ...patch };
+    if (!next.hasChildren)
+      delete (next as { hasChildren?: string }).hasChildren;
+    return onChange({ ...reference, hierarchy: next });
+  };
+  return (
+    <>
+      <PropertyInput
+        className="datatable-field-hierarchy-name"
+        label={dt("hierarchy.name")}
+        value={hierarchy.name}
+        onChange={(next) => {
+          const name = next.trim();
+          // (A hierarchy always has a name: an emptied one goes back.)
+          return name ? set({ name }) : Promise.resolve(false);
+        }}
+      />
+      <PropertySelect
+        label={dt("hierarchy.kindLabel")}
+        value={hierarchy.kind}
+        optionValueMode="literal"
+        translateOptions={false}
+        options={HIERARCHY_KINDS.map((kind) => ({
+          value: kind,
+          label: dt(`hierarchy.kind.${kind}`),
+        }))}
+        onChange={(kind) => void set({ kind: kind as HierarchyKind })}
+      />
+      <PropertySelect
+        label={dt("hierarchy.childFlag")}
+        value={hierarchy.hasChildren ?? ""}
+        optionValueMode="literal"
+        translateOptions={false}
+        options={[
+          { value: "", label: dt("fieldReferenceNone") },
+          ...schema
+            .filter((field) => field.type === "boolean" && field.id)
+            .map((field) => ({ value: field.id!, label: field.key })),
+        ]}
+        onChange={(hasChildren) => void set({ hasChildren })}
+      />
+      <p className="datatable-field-hint">
+        {hierarchy.parentFromRequest
+          ? dt("hierarchy.fromRequest")
+          : dt("hierarchy.hint")}
+      </p>
+    </>
+  );
+}
+
 /**
  * ADR-284 Decision 4 — a reference field's target: the collection its values are keys of and the
  * field of that collection the key matches (its `id`, usually). A view reads the target row's
@@ -1398,23 +1529,38 @@ function ReferenceTarget({
   collectionId,
   dt,
   onChange,
+  onHierarchy,
 }: {
   fieldId?: string;
   reference: DataField["reference"];
   collectionId: string;
   dt: Dt;
   onChange: (reference: NonNullable<DataField["reference"]>) => unknown;
+  /** ADR-351 — this table picked as the target: the column becomes a hierarchy of it. */
+  onHierarchy?: () => void;
 }) {
   const collections = useDataStore((state) => state.collections);
   const owner = collections.get(collectionId);
-  const diagnostics =
-    owner && fieldId
-      ? relationDiagnostics(
-          owner,
-          [...collections.values()],
+  // (ADR-351 Decision 6 — the rows the data check judges: the API tables read whole count as whole,
+  //  a computed parent by its cells.)
+  const whole = useDataStore((state) => wholeRuntimeTables(state).join("\n"));
+  const formulaEngine = useFormulaEngine(schemaHasFormula(owner?.schema));
+  const diagnostics = useMemo(() => {
+    void formulaEngine;
+    if (!fieldId) return [];
+    const tables = withWholeRows(
+      [...collections.values()],
+      new Set(whole ? whole.split("\n") : []),
+    );
+    const own = tables.find((table) => table.id === collectionId);
+    return own
+      ? catalogRelationDiagnostics(
+          own,
+          tables,
           resolveScheduleTimeZone(undefined),
         ).filter((item) => item.field === fieldId)
       : [];
+  }, [collections, whole, collectionId, fieldId, formulaEngine]);
   const ownField = owner?.schema.find((f) => (f.id ?? f.key) === fieldId);
   const targetId = reference?.collectionId;
   const targets = [...collections.values()].filter(
@@ -1422,7 +1568,9 @@ function ReferenceTarget({
       table.id !== collectionId &&
       (table.system !== "pages" || table.id === targetId),
   );
-  const target = targetId ? collections.get(targetId) : undefined;
+  const hierarchy = reference?.hierarchy;
+  // (A hierarchy's target · key are its table's own: nothing to pick.)
+  const target = targetId && !hierarchy ? collections.get(targetId) : undefined;
   // (ADR-347 Decision 3 — plain fields only, the declared key first; a stored key that is no longer
   //  one of them stays shown so the value is not silently another.)
   const keyChoices = useMemo(
@@ -1454,16 +1602,23 @@ function ReferenceTarget({
             ? []
             : [{ value: "", label: dt("fieldReferenceNone") }]),
           ...targets.map((table) => ({ value: table.id, label: table.name })),
+          ...(hierarchy || onHierarchy
+            ? [{ value: collectionId, label: dt("hierarchy.self") }]
+            : []),
         ]}
-        onChange={(collectionId) => {
-          const next = collections.get(collectionId);
+        onChange={(tableId) => {
+          if (tableId === collectionId) {
+            if (!hierarchy) onHierarchy?.();
+            return;
+          }
+          const next = collections.get(tableId);
           if (!next) return;
           // (ADR-347 Decision 3 — the target's declared key, else its `id` field, else its first
           //  plain field.)
           const key = referenceKeyInitial(next);
           if (key)
             onChange({
-              ...reference,
+              // (Another table is no hierarchy of this one.)
               ...(reference?.constraints
                 ? {
                     constraints: {
@@ -1507,11 +1662,23 @@ function ReferenceTarget({
           }
         />
       ) : null}
-      {target && reference ? (
+      {hierarchy && reference ? (
+        <HierarchySettings
+          reference={reference}
+          schema={owner?.schema ?? []}
+          dt={dt}
+          onChange={onChange}
+        />
+      ) : null}
+      {(target || hierarchy) && reference ? (
         <PropertyInput
           className="datatable-field-inverse-label"
           label={dt("fieldReferenceInverse")}
-          placeholder={dt("fieldReferenceInversePlaceholder")}
+          placeholder={
+            hierarchy
+              ? dt(`hierarchy.child.${hierarchy.kind}`)
+              : dt("fieldReferenceInversePlaceholder")
+          }
           value={reference.inverseLabel ?? ""}
           onChange={(next) => {
             const label = next.trim();
@@ -1535,16 +1702,19 @@ function ReferenceTarget({
               }
             />
           ) : null}
-          <PropertySwitch
-            label={dt("relation.required")}
-            isSelected={!!reference.constraints?.required}
-            onChange={(required) =>
-              onChange({
-                ...reference,
-                constraints: { ...reference.constraints, required },
-              })
-            }
-          />
+          {/* (A hierarchy's top rows have no parent — none can be required.) */}
+          {hierarchy ? null : (
+            <PropertySwitch
+              label={dt("relation.required")}
+              isSelected={!!reference.constraints?.required}
+              onChange={(required) =>
+                onChange({
+                  ...reference,
+                  constraints: { ...reference.constraints, required },
+                })
+              }
+            />
+          )}
           {(["min", "max"] as const).map((key) => (
             <PropertyInput
               key={key}
@@ -1588,7 +1758,7 @@ function ReferenceTarget({
             {diagnostics.map((item, index) => (
               <li key={index}>
                 {ownField?.label ?? ownField?.key} ·{" "}
-                {item.row ||
+                {(item.path?.join(" → ") ?? item.row) ||
                   // (no key value to show: one row by its place, or the whole check)
                   (item.index !== undefined
                     ? dt("relation.rowAt", { row: item.index + 1 })

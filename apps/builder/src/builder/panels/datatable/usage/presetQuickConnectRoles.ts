@@ -1,3 +1,4 @@
+import { collectionHierarchies } from "../../../../../../../packages/shared/src/collections/hierarchy";
 import {
   dateAxisRoleAccepts,
   dateAxisRolesOf,
@@ -29,10 +30,10 @@ export function presetQuickConnectRoles(
     }
   };
   if (["Table", "Tree", "SideNav", "Cascader", "Gantt"].includes(component)) {
-    assign("parentId", ["parentId"], (type) =>
-      ["string", "number", "reference"].includes(type),
-    );
-    assign("children", ["children"], (type) => type === "array");
+    // (ADR-351 Decision 3 — the hierarchy the table declares, not a column that is named like one.)
+    const hierarchy = collectionHierarchies(schema)[0];
+    if (hierarchy) result.parentId = `data:field:${hierarchy.fieldId}`;
+    else assign("children", ["children"], (type) => type === "array");
   }
   if (["Timeline", "EventCalendar", "Gantt"].includes(component)) {
     const aliases: Readonly<Record<string, readonly string[]>> = {

@@ -107,11 +107,37 @@ try {
       const h = window.__COMPOSITION_CATALOG__;
       const ws = h.workspace;
       const field = (id, key, type) => ({ id, key, type });
-      const schema = [
+      const schema = (own) => [
         field("p-id", "id", "string"),
         field("p-name", "name", "string"),
-        field("p-parent", "parent", "string"),
-        field("p-loc", "loc", "string"),
+        {
+          id: "p-parent",
+          key: "parent",
+          type: "reference",
+          reference: {
+            collectionId: own,
+            keyField: "p-id",
+            hierarchy: {
+              name: "Assembly",
+              kind: "containment",
+              hasChildren: "p-kids",
+            },
+          },
+        },
+        {
+          id: "p-loc",
+          key: "loc",
+          type: "reference",
+          reference: {
+            collectionId: own,
+            keyField: "p-id",
+            hierarchy: {
+              name: "Location",
+              kind: "containment",
+              hasChildren: "p-lkids",
+            },
+          },
+        },
         field("p-kids", "kids", "boolean"),
         field("p-lkids", "lkids", "boolean"),
       ];
@@ -120,7 +146,7 @@ try {
         id: `data:collection:${id}`,
         name,
         keyField: "p-id",
-        schema,
+        schema: schema(id),
         mockData: [],
         useMockData: false,
       });
@@ -191,7 +217,6 @@ try {
               fieldMap: {
                 value: "p-id",
                 parentId: "p-parent",
-                hasChildren: "p-kids",
               },
             }),
             ws.newId,
@@ -263,10 +288,7 @@ try {
         }),
       );
       set(table, {
-        treeFields: [
-          { parentId: "p-parent", hasChildren: "p-kids", label: "Assembly" },
-          { parentId: "p-loc", hasChildren: "p-lkids", label: "Location" },
-        ],
+        treeFields: [{ parentId: "p-parent" }, { parentId: "p-loc" }],
       });
       ws.selectItems([]);
       return { tree, table };

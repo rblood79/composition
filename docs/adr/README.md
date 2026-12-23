@@ -1102,14 +1102,9 @@
 
 ## 지금 열려 있는 것
 
-2026-12-22 기준으로 열린 ADR은 6건이다. 완료 표 367건과 별도 보관한 254·255·910·911·921을 합쳐 전체 378건이다.
+2026-12-22 기준으로 열린 ADR은 5건이다. 완료 표 368건과 별도 보관한 254·255·910·911·921을 합쳐 전체 378건이다.
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
-
-#### [351](351-hierarchy-relation-kind-declared-on-collection.md) — 계층 관계 종류 — 계층을 표에 한 번 선언하고 (이름 · 종류), 화면은 선언된 계층을 고르며, 순환을 데이터 점검에서 본다
-
-- **상태**: Proposed 2026-12-22 (사용자 `/create-adr` — 방향 원문 · 작성 전 질문 2건의 답은 본문 Status). Round 1 의 HIGH 11건 · MEDIUM 1건을 설계에 반영했다. Round 2 수리 검증에서 pending 0건, LOW 1건 deferred ([리뷰 기록](reviews/351.md)). 선행 ADR-338 · 342 · 343 · 347 · 350 Implemented. ADR-342 의 「부모 열은 화면마다 고른다」 와 ADR-350 의 「계층 순환 검사 · 계층 API 전체 읽기는 하지 않는다」 를 바꾼다 (본문 Decision 11).
-- **규모**: 참조 선언에 계층 표식 (이름 · 종류 · 자식 유무 필드) · 계층 읽기 함수 하나 (부모 역할을 읽는 10 파일 이전 · 지금 계층 · 순회하는 계층) · 순환 · 부모 없음 판정 하나와 입력 하나 · 데이터 점검 줄 · 부모별 API 의 「전체 읽기」 (shared 한 벌 · 완전의 증거) · 하위 목록 · 가져오기 제안. 리뷰 Round 1 반영으로 자기 참조가 지나는 경로 (참조 조회 · 편집 덧씌움 · 같은 표 집계 열 · 정의 순환 · Cascader 단계별 읽기) 의 동작도 정한다. contract +1 (마이그레이션 없음 — 기존 프로젝트의 계층 연결은 다시 고른다). 추정 변경 ≈ 50 파일 + 새 모듈 2, Phase 0 ~ 5, G0 ~ G7. 남은 사용자 결정 9. [breakdown](design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 하나의 소스로 세 배포 형태 — platform 어댑터 · 빌드 대상 (웹 · Chrome 확장 · Electron)
 
@@ -1160,18 +1155,17 @@
 
 | 순위 | ADR                                                                                            | 착수 준비도                                                                               | 차단 · 선행                                                                                                                                                                                                                       |
 | :--: | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|  1   | [351](351-hierarchy-relation-kind-declared-on-collection.md)                                   | Proposed 2026-12-22 · 방향 확정 (사용자 답 2) · 설계 Round 2 pending 0 · contract +1      | 사용자 착수 요청 대기 · 선행 338 · 342 · 343 · 347 · 350 Implemented · 남은 사용자 결정 9 · Phase 0 에서 행 key 출처 규칙과 요청 기록 (G0) · 데이터 온톨로지 순서표 3번 (1 · 2번 완료)                                            |
-|  2   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                 | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                      |
-|  3   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 개정 2026-12-22 (개정분 리뷰 전) · 문서 스키마 · 명령 신설 0        | 개정분 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 8 (1 · 5 먼저 · 3 은 확정 (a)) · 번들 절대 상한 없음 (2026-12-04) · 카드 그림은 ADR-311 (결정 4) · G0 에서 조건부 11 줄의 표현 확인                                    |
-|  4   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님 |
-|  5   | [346](346-one-source-three-targets-platform-adapter.md)                                        | Accepted 2026-12-15 · 설계 Round 2 pending 0 · 문서 스키마·저장 형식 변경 0               | 선행 235 Implemented · 결정 1 · 8 확정 (appId 도메인만 Phase 3 전) · 남은 결정 6 · Phase 0 조사 7항목 · 다른 열린 ADR과 선후 없음                                                                                                 |
+|  1   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                 | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                      |
+|  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 개정 2026-12-22 (개정분 리뷰 전) · 문서 스키마 · 명령 신설 0        | 개정분 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 8 (1 · 5 먼저 · 3 은 확정 (a)) · 번들 절대 상한 없음 (2026-12-04) · 카드 그림은 ADR-311 (결정 4) · G0 에서 조건부 11 줄의 표현 확인                                    |
+|  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님 |
+|  4   | [346](346-one-source-three-targets-platform-adapter.md)                                        | Accepted 2026-12-15 · 설계 Round 2 pending 0 · 문서 스키마·저장 형식 변경 0               | 선행 235 Implemented · 결정 1 · 8 확정 (appId 도메인만 Phase 3 전) · 남은 결정 6 · Phase 0 조사 7항목 · 다른 열린 ADR과 선후 없음                                                                                                 |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                    |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                            |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                        | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                       |
 
 ---
 
-## 완료 ADR (367)
+## 완료 ADR (368)
 
 > 상세는 각 본문이 정본이다. 구 README 의 **비고** 열 서술 (최장 셀 14KB — ADR-912 행이 표
 > 전체를 그 폭으로 채워 3.2MB 를 만들었다) 은
@@ -1545,6 +1539,7 @@
 | [342](completed/342-hierarchy-totals-lazy-children-spring-query-presets.md) | 계층 표의 합계 · 자식 지연 조회 · Spring 조회 형식 — 합계 범위 · 하위 집계 · 맨 위 단계만 묻고 펼칠 때 자식 · 서버 필터 · 총계 · 단위 증명 · 서버 종류 프리셋 · Tree · 한 표의 여러 계층 | Implemented | 2026-12-13 |
 | [349](completed/349-page-component-interactions.md) | RAC 기반 페이지 컴포넌트 10개 추가·확장 — 독립 타입 3 (Carousel · OTP Input · Image Cropper) · 재사용 원본 2 (Navigation Menu · Command) · 기존 기능 확장 5 (Password Input · Color Picker 공유 모드 · Trigger Menu · Menubar · Scroll Area). RAC 조립을 기본으로 FileUpload 아래 크롭 세션 · 색상 context 합성 · 열린 메뉴 간 전환 · 패널 배치와 속성 보완. 문서 스키마 호환 유지. D1 예외 둘 (Menubar 메뉴 간 전환 · Navigation Menu 패널 탐색) 닫힌 목록 등재 · 실기기 OTP SMS 자동완성 LOW deferred | Implemented | 2026-12-18 |
 | [350](completed/350-data-check-view-project-wide-violations-unverified.md) | 데이터 점검 — 프로젝트의 모든 표를 한 화면에서 점검해 틀린 것은 위반 · 모자라서 모르는 것은 미확인으로 나눈다. 판정은 343 · 347 의 읽기를 한 곳에서 모으고 (저장 형식 변경 0), 줄에서 그 칸 · 열 편집기로 간다. API 표의 미확인은 「전체 읽기」 로 푼다 (Preview 와 같은 shared 판정). 부모별 계층 API 는 미확인으로 남고 순환 검사는 계층 관계 종류 ADR 로 | Implemented | 2026-12-22 |
+| [351](completed/351-hierarchy-relation-kind-declared-on-collection.md) | 계층 관계 종류 — 계층을 표의 부모 열에 한 번 선언하고 (이름 · 분류 / 포함 / 소속 / 기타 · 자식 유무 필드) 화면은 선언된 계층을 이름으로 고른다. 계층을 읽는 함수 · 순환과 부모 없음의 판정 · 부모별 API 의 전체 읽기가 각각 한 곳. 부모별 응답의 「전체」 는 증거가 있을 때만 (contract 108) | Implemented | 2026-12-22 |
 | [304](completed/304-app-frame-layout-presets.md) | Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 3 (header · app-shell · app-shell + end, 슬롯 = Nav · SideNavPanel instance, 사이드 폭 200) · 콘텐츠 영역 preset 의 중첩 적용 (컨테이너 단위 · 안쪽 `main` → `section`) · tablet 에서 nav 패널 접힘 (판정 하나를 Canvas · DOM 이 같이 읽음) · 랜드마크는 Frame `elementType` | Implemented | 2026-12-09 |
 
 **Phase 0 baseline 문서** (ADR 아님 — 게이트 기준선): [035](completed/035-phase-0-baseline.md) · [037](completed/037-phase-0-baseline.md) · [039](completed/039-phase-0-baseline.md) · [040](completed/040-phase-0-baseline.md)

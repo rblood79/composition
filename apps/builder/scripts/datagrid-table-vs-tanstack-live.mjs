@@ -102,7 +102,7 @@ const CHECK_AUTHORED_GROUP = process.argv.includes("--check-authored-group");
 //   의 footer 행 record 와 Publish 의 `tfoot` 행 (가상 표 포함) 을 행 생성기로 따로 센 값과 대조한다.
 const CHECK_TOTALS = process.argv.includes("--check-totals");
 // `--check-tree` (ADR-315 Phase 5 증분 5d — 계층 데이터): 행마다 `parent` 필드 (r0 ~ r99 최상위 · r100 ~ r499
-//   는 r(i % 100) 아래 · r500 ~ 는 r(100 + i % 400) 아래) 를 두고 Table 연결에 부모 ID 필드를 고른다 (같은
+//   는 r(i % 100) 아래 · r500 ~ 는 r(100 + i % 400) 아래) 를 두고 Table 연결에 계층을 고른다 (같은
 //   행을 mock 으로도 실어 Builder Canvas 가 그린다). Builder Canvas record (최상위 100 · 접힘 표시 · 중첩 0)
 //   와 Publish (treegrid · 최상위 접힘 → r0 펼침 → 자식 4 행 `aria-level` 2 → Name 정렬 뒤 단계마다 정렬)
 //   를 행 생성기로 따로 센 값과 대조한다.
@@ -363,6 +363,7 @@ try {
                 kind: "collection",
                 id: "data:collection:grid",
                 name: "Grid",
+                keyField: "f-id",
                 schema: [
                   { id: "f-id", key: "id", type: "string" },
                   ...COLUMNS.map((c) => ({
@@ -371,7 +372,18 @@ try {
                     type: c.type,
                   })),
                   ...(CHECK_TREE
-                    ? [{ id: "f-parent", key: "parent", type: "string" }]
+                    ? [
+                        {
+                          id: "f-parent",
+                          key: "parent",
+                          type: "reference",
+                          reference: {
+                            collectionId: "grid",
+                            keyField: "f-id",
+                            hierarchy: { name: "Parent", kind: "containment" },
+                          },
+                        },
+                      ]
                     : []),
                   ...(DISABLED
                     ? [{ id: "f-off", key: "off", type: "boolean" }]

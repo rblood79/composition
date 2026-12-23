@@ -72,21 +72,21 @@ const WIDE = !!process.env.HC5_WIDE;
 const BIG = WIDE
   ? Array.from({ length: 1000 }, (_, a) => ({ id: `W${a}`, name: `Wide ${a}` }))
   : Array.from({ length: 5 }, (_, a) => ({
-  id: `A${a}`,
-  name: `Area ${a}`,
-  sub: Array.from({ length: 10 }, (_, b) => ({
-    id: `A${a}B${b}`,
-    name: `Block ${a}-${b}`,
-    sub: Array.from({ length: 10 }, (_, c) => ({
-      id: `A${a}B${b}C${c}`,
-      name: `Cell ${a}-${b}-${c}`,
-      sub: Array.from({ length: 10 }, (_, d) => ({
-        id: `A${a}B${b}C${c}D${d}`,
-        name: `Leaf ${a}-${b}-${c}-${d}`,
+      id: `A${a}`,
+      name: `Area ${a}`,
+      sub: Array.from({ length: 10 }, (_, b) => ({
+        id: `A${a}B${b}`,
+        name: `Block ${a}-${b}`,
+        sub: Array.from({ length: 10 }, (_, c) => ({
+          id: `A${a}B${b}C${c}`,
+          name: `Cell ${a}-${b}-${c}`,
+          sub: Array.from({ length: 10 }, (_, d) => ({
+            id: `A${a}B${b}C${c}D${d}`,
+            name: `Leaf ${a}-${b}-${c}-${d}`,
+          })),
+        })),
       })),
-    })),
-  })),
-}));
+    }));
 const OPTIONS = Array.from({ length: 1000 }, (_, i) => ({
   id: `o${i}`,
   name: `Option ${i}`,
@@ -95,14 +95,21 @@ const OPTIONS = Array.from({ length: 1000 }, (_, i) => ({
 let ids = {};
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await settle(page, 300);
   await page.keyboard.type(`adr322 g5 live ${NAME}`);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await settle(page, 1500);
 
   ids = await page.evaluate(
@@ -113,7 +120,13 @@ try {
       const c = h.commands;
       const { useDataStore } = await import("/src/builder/stores/data.ts");
       const table = (id, schema, rows) => [
-        { op: "create_collection", id, name: id, schema },
+        {
+          op: "create_collection",
+          id,
+          name: id,
+          schema,
+          keyField: schema[0].id,
+        },
         { op: "insert_rows", collectionId: id, rows },
       ];
       const str = (id, key) => ({ id, key, type: "string" });
@@ -121,9 +134,38 @@ try {
         {
           origin: "user",
           ops: [
-            ...table("regions", [str("r-id", "id"), str("r-name", "name"), str("r-parent", "parent")], REGIONS),
-            ...table("big", [str("b-id", "id"), str("b-name", "name"), { id: "b-sub", key: "sub", type: "array" }], BIG),
-            ...table("options", [str("o-id", "id"), str("o-name", "name")], OPTIONS),
+            ...table(
+              "regions",
+              [
+                str("r-id", "id"),
+                str("r-name", "name"),
+                {
+                  id: "r-parent",
+                  key: "parent",
+                  type: "reference",
+                  reference: {
+                    collectionId: "regions",
+                    keyField: "r-id",
+                    hierarchy: { name: "Region", kind: "containment" },
+                  },
+                },
+              ],
+              REGIONS,
+            ),
+            ...table(
+              "big",
+              [
+                str("b-id", "id"),
+                str("b-name", "name"),
+                { id: "b-sub", key: "sub", type: "array" },
+              ],
+              BIG,
+            ),
+            ...table(
+              "options",
+              [str("o-id", "id"), str("o-name", "name")],
+              OPTIONS,
+            ),
           ],
         },
         { projectId: location.pathname.split("/").at(-1) },
@@ -156,7 +198,10 @@ try {
           c.setFields({
             targets: [{ kind: "node", id }],
             props: Object.fromEntries(
-              Object.entries(props).map(([k, v]) => [k, { kind: "set", value: v }]),
+              Object.entries(props).map(([k, v]) => [
+                k,
+                { kind: "set", value: v },
+              ]),
             ),
           }),
         );
@@ -165,11 +210,19 @@ try {
       bind(search, "regions", { value: f("r-id"), parentId: f("r-parent") });
       set(search, { label: "Region", mode: "columns", searchScope: "global" });
       const multi = add("Cascader");
-      set(multi, { label: "Multi", selectionMode: "multiple", mode: "columns" });
+      set(multi, {
+        label: "Multi",
+        selectionMode: "multiple",
+        mode: "columns",
+      });
       const any = add("Cascader");
       set(any, { label: "Any", allowsBranchSelection: true, mode: "columns" });
       const anyDrill = add("Cascader");
-      set(anyDrill, { label: "AnyDrill", allowsBranchSelection: true, mode: "drill" });
+      set(anyDrill, {
+        label: "AnyDrill",
+        allowsBranchSelection: true,
+        mode: "drill",
+      });
       const ruled = add("Cascader");
       set(ruled, { label: "Ruled", defaultValue: "books", mode: "columns" });
       const rule = (value) => {
@@ -186,7 +239,12 @@ try {
                 ownerId: button,
                 trigger: "onPress",
                 actions: [
-                  { opcode: "capability", target: { nodeId: ruled }, capabilityId: "setValue", value },
+                  {
+                    opcode: "capability",
+                    target: { nodeId: ruled },
+                    capabilityId: "setValue",
+                    value,
+                  },
                 ],
               },
             ],
@@ -217,7 +275,9 @@ try {
   // 0. The Design panel names the three switches (the panel language's words).
   await page.evaluate((source) => {
     const ws = window.__COMPOSITION_CATALOG__.workspace;
-    const field = [...ws.root.canvasInputs.values()].find((x) => x.sourceId === source);
+    const field = [...ws.root.canvasInputs.values()].find(
+      (x) => x.sourceId === source,
+    );
     ws.selectItems([ws.itemOfRecord(field.id)]);
   }, ids.search);
   await settle(page, 600);
@@ -232,7 +292,13 @@ try {
       (el) => el.childElementCount === 0 && el.textContent === "Content",
     );
     let box = header?.parentElement;
-    while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY)))
+    while (
+      box &&
+      !(
+        box.scrollHeight > box.clientHeight + 4 &&
+        /auto|scroll/.test(getComputedStyle(box).overflowY)
+      )
+    )
       box = box.parentElement;
     let text = document.body.innerText;
     for (let i = 0; box && i < 40; i++) {
@@ -256,12 +322,16 @@ try {
     labels.search && labels.anyLevel && labels.mode && !labels.rawKey,
     labels,
   );
-  await page.evaluate(() => window.__COMPOSITION_CATALOG__.workspace.selectItems([]));
+  await page.evaluate(() =>
+    window.__COMPOSITION_CATALOG__.workspace.selectItems([]),
+  );
 
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
@@ -273,7 +343,8 @@ try {
   await pub.waitForSelector(".react-aria-Cascader button", { timeout: 60000 });
   await settle(pub, 1500);
   const field = (n) => pub.locator(".react-aria-Cascader").nth(n);
-  const valueOf = (n) => field(n).locator(".react-aria-SelectValue").first().textContent();
+  const valueOf = (n) =>
+    field(n).locator(".react-aria-SelectValue").first().textContent();
   const opener = (n) => field(n).locator("button").first();
   const closeAll = async () => {
     for (let i = 0; i < 4; i++) {
@@ -285,188 +356,224 @@ try {
 
   // (HC5_ONLY=1 — the timing step alone.)
   if (!process.env.HC5_ONLY) {
-  // 1. search.
-  await opener(0).click();
-  await pub.waitForSelector('input[type="search"], [role="searchbox"]', { timeout: 10000 });
-  await settle(pub, 300);
-  const levels = await pub.locator('[role="menu"]').last().ariaSnapshot();
-  await pub.keyboard.type("강남");
-  await settle(pub, 400);
-  const gangnam = await pub.locator('[role="menu"]').last().ariaSnapshot();
-  await pub.keyboard.press("ControlOrMeta+A");
-  await pub.keyboard.type("동");
-  await settle(pub, 400);
-  const dong = await pub.locator('[role="menu"]').last().ariaSnapshot();
-  await pub.screenshot({ path: `${OUT}/${NAME}-search-open.png` });
-  // (RAC Autocomplete puts virtual focus on the first result — Enter picks it.)
-  await pub.keyboard.press("Enter");
-  await settle(pub, 600);
-  const searched = await valueOf(0);
-  record(
-    "1 검색 — 「강남」 결과 없음 (가지) · 「동」 끝 항목 넷 + 경로 · 고르기 → 값 경로",
-    !/menuitem[^"]*"강남구/.test(gangnam) &&
-      (dong.match(/menuitem/g) ?? []).length === 4 &&
-      /서울 \/ 강남구 \/ 역삼동/.test(dong) &&
-      searched === "서울 / 강남구 / 역삼동",
-    { levels: levels.replace(/\n/g, " ¶ "), gangnam: gangnam.replace(/\n/g, " ¶ "), dong: dong.replace(/\n/g, " ¶ "), searched },
-  );
-  await closeAll();
-  await pub.screenshot({ path: `${OUT}/${NAME}-search.png` });
+    // 1. search.
+    await opener(0).click();
+    await pub.waitForSelector('input[type="search"], [role="searchbox"]', {
+      timeout: 10000,
+    });
+    await settle(pub, 300);
+    const levels = await pub.locator('[role="menu"]').last().ariaSnapshot();
+    await pub.keyboard.type("강남");
+    await settle(pub, 400);
+    const gangnam = await pub.locator('[role="menu"]').last().ariaSnapshot();
+    await pub.keyboard.press("ControlOrMeta+A");
+    await pub.keyboard.type("동");
+    await settle(pub, 400);
+    const dong = await pub.locator('[role="menu"]').last().ariaSnapshot();
+    await pub.screenshot({ path: `${OUT}/${NAME}-search-open.png` });
+    // (RAC Autocomplete puts virtual focus on the first result — Enter picks it.)
+    await pub.keyboard.press("Enter");
+    await settle(pub, 600);
+    const searched = await valueOf(0);
+    record(
+      "1 검색 — 「강남」 결과 없음 (가지) · 「동」 끝 항목 넷 + 경로 · 고르기 → 값 경로",
+      !/menuitem[^"]*"강남구/.test(gangnam) &&
+        (dong.match(/menuitem/g) ?? []).length === 4 &&
+        /서울 \/ 강남구 \/ 역삼동/.test(dong) &&
+        searched === "서울 / 강남구 / 역삼동",
+      {
+        levels: levels.replace(/\n/g, " ¶ "),
+        gangnam: gangnam.replace(/\n/g, " ¶ "),
+        dong: dong.replace(/\n/g, " ¶ "),
+        searched,
+      },
+    );
+    await closeAll();
+    await pub.screenshot({ path: `${OUT}/${NAME}-search.png` });
 
-  // 2. multiple.
-  await opener(1).click();
-  await pub.waitForSelector('[role="menu"]', { timeout: 10000 });
-  await settle(pub, 300);
-  await pub.getByRole("menuitemcheckbox", { name: "Books" }).click();
-  await settle(pub, 300);
-  const stillOpen = await pub.locator('[role="menu"]').count();
-  await pub.getByRole("menuitem", { name: "Clothing" }).hover();
-  await settle(pub, 500);
-  await pub.getByRole("menuitemcheckbox", { name: "Men", exact: true }).click();
-  await settle(pub, 300);
-  const multiSnap = await pub.locator('[role="menu"]').first().ariaSnapshot();
-  await closeAll();
-  const multiValue = await valueOf(1);
-  record(
-    "2 다중 — 고른 뒤 menu 열린 채 · menuitemcheckbox [checked] · 값 「2개 선택됨 · 2 selected」",
-    stillOpen >= 1 &&
-      /menuitemcheckbox "Books" \[checked\]/.test(multiSnap) &&
-      /^(2개 선택됨|2 selected)$/.test(multiValue ?? ""),
-    { stillOpen, multiValue, multiSnap: multiSnap.replace(/\n/g, " ¶ ") },
-  );
+    // 2. multiple.
+    await opener(1).click();
+    await pub.waitForSelector('[role="menu"]', { timeout: 10000 });
+    await settle(pub, 300);
+    await pub.getByRole("menuitemcheckbox", { name: "Books" }).click();
+    await settle(pub, 300);
+    const stillOpen = await pub.locator('[role="menu"]').count();
+    await pub.getByRole("menuitem", { name: "Clothing" }).hover();
+    await settle(pub, 500);
+    await pub
+      .getByRole("menuitemcheckbox", { name: "Men", exact: true })
+      .click();
+    await settle(pub, 300);
+    const multiSnap = await pub.locator('[role="menu"]').first().ariaSnapshot();
+    await closeAll();
+    const multiValue = await valueOf(1);
+    record(
+      "2 다중 — 고른 뒤 menu 열린 채 · menuitemcheckbox [checked] · 값 「2개 선택됨 · 2 selected」",
+      stillOpen >= 1 &&
+        /menuitemcheckbox "Books" \[checked\]/.test(multiSnap) &&
+        /^(2개 선택됨|2 selected)$/.test(multiValue ?? ""),
+      { stillOpen, multiValue, multiSnap: multiSnap.replace(/\n/g, " ¶ ") },
+    );
 
-  // 3. any level.
-  await opener(2).click();
-  await pub.waitForSelector('[role="menu"]', { timeout: 10000 });
-  await settle(pub, 300);
-  await pub.getByRole("menuitem", { name: "Electronics" }).first().hover();
-  await settle(pub, 500);
-  await pub.getByRole("menuitem", { name: "Computers" }).hover();
-  await settle(pub, 500);
-  const levelItem = pub.locator('[role="menu"]').nth(2).locator('[role^="menuitem"]').first();
-  const levelName = await levelItem.textContent();
-  await pub.screenshot({ path: `${OUT}/${NAME}-any-columns.png` });
-  await levelItem.click();
-  await settle(pub, 600);
-  const anyValue = await valueOf(2);
-  await closeAll();
-  await opener(3).click();
-  await pub.waitForSelector('[role="grid"]', { timeout: 10000 });
-  await settle(pub, 300);
-  await pub.getByRole("row", { name: "Electronics" }).click();
-  await settle(pub, 400);
-  const drillFirst = await pub.locator('[role="row"]').first().textContent();
-  await pub.screenshot({ path: `${OUT}/${NAME}-any-drill.png` });
-  await pub.locator('[role="row"]').first().click();
-  await settle(pub, 600);
-  const drillValue = await valueOf(3);
-  await closeAll();
-  record(
-    "3 「어느 단계든」 — columns 「Computers 전체」 → 「Electronics / Computers」 · drill 「Electronics 전체」 → 「Electronics」",
-    /Computers/.test(levelName ?? "") &&
-      anyValue === "Electronics / Computers" &&
-      /Electronics/.test(drillFirst ?? "") &&
-      drillValue === "Electronics",
-    { levelName, anyValue, drillFirst, drillValue },
-  );
+    // 3. any level.
+    await opener(2).click();
+    await pub.waitForSelector('[role="menu"]', { timeout: 10000 });
+    await settle(pub, 300);
+    await pub.getByRole("menuitem", { name: "Electronics" }).first().hover();
+    await settle(pub, 500);
+    await pub.getByRole("menuitem", { name: "Computers" }).hover();
+    await settle(pub, 500);
+    const levelItem = pub
+      .locator('[role="menu"]')
+      .nth(2)
+      .locator('[role^="menuitem"]')
+      .first();
+    const levelName = await levelItem.textContent();
+    await pub.screenshot({ path: `${OUT}/${NAME}-any-columns.png` });
+    await levelItem.click();
+    await settle(pub, 600);
+    const anyValue = await valueOf(2);
+    await closeAll();
+    await opener(3).click();
+    await pub.waitForSelector('[role="grid"]', { timeout: 10000 });
+    await settle(pub, 300);
+    await pub.getByRole("row", { name: "Electronics" }).click();
+    await settle(pub, 400);
+    const drillFirst = await pub.locator('[role="row"]').first().textContent();
+    await pub.screenshot({ path: `${OUT}/${NAME}-any-drill.png` });
+    await pub.locator('[role="row"]').first().click();
+    await settle(pub, 600);
+    const drillValue = await valueOf(3);
+    await closeAll();
+    record(
+      "3 「어느 단계든」 — columns 「Computers 전체」 → 「Electronics / Computers」 · drill 「Electronics 전체」 → 「Electronics」",
+      /Computers/.test(levelName ?? "") &&
+        anyValue === "Electronics / Computers" &&
+        /Electronics/.test(drillFirst ?? "") &&
+        drillValue === "Electronics",
+      { levelName, anyValue, drillFirst, drillValue },
+    );
 
-  // 4. rules.
-  const before = warnings.length;
-  await pub.getByRole("button", { name: "Set computers" }).click();
-  await settle(pub, 400);
-  const refusedValue = await valueOf(4);
-  const refusal = warnings.slice(before);
-  await pub.getByRole("button", { name: "Set desktops" }).click();
-  await settle(pub, 400);
-  const written = await valueOf(4);
-  record(
-    "4 「값 넣기」 — 가지 computers 거절 (값 Books · 보고) · desktops → 경로",
-    refusedValue === "Books" &&
-      refusal.some((w) => w.includes("가지 항목: computers")) &&
-      written === "Electronics / Computers / Desktops",
-    { refusedValue, refusal: refusal.slice(0, 2), written },
-  );
-
+    // 4. rules.
+    const before = warnings.length;
+    await pub.getByRole("button", { name: "Set computers" }).click();
+    await settle(pub, 400);
+    const refusedValue = await valueOf(4);
+    const refusal = warnings.slice(before);
+    await pub.getByRole("button", { name: "Set desktops" }).click();
+    await settle(pub, 400);
+    const written = await valueOf(4);
+    record(
+      "4 「값 넣기」 — 가지 computers 거절 (값 Books · 보고) · desktops → 경로",
+      refusedValue === "Books" &&
+        refusal.some((w) => w.includes("가지 항목: computers")) &&
+        written === "Electronics / Computers / Desktops",
+      { refusedValue, refusal: refusal.slice(0, 2), written },
+    );
   }
   // 5. HC5 — open to the first list drawn, then the next frame. (SKIP_HC5=1 — the behaviour steps alone.)
   if (!process.env.SKIP_HC5) {
-  // (P0 P4's measure: click → the list's rows in the DOM → the next frame → a task. Each open is
-  //  closed to no popover at all before the next — a Select's listbox is no menu · dialog.)
-  const closePopovers = async () => {
-    for (let i = 0; i < 8; i++) {
-      if (!(await pub.locator(".react-aria-Popover").count())) return true;
-      // (A script click leaves focus on body — Esc reaches no popover; a press outside closes it.)
-      await pub.mouse.click(1560, 960);
-      await settle(pub, 250);
-    }
-    return false;
-  };
-  const openTime = async (fieldIndex, selector) => {
-    const ms = await pub.evaluate(
-      ({ fieldIndex, selector }) =>
-        new Promise((resolve) => {
-          const field = document.querySelectorAll(".react-aria-Cascader, .react-aria-Select")[fieldIndex];
-          const button = field.querySelector("button");
-          const start = performance.now();
-          button.click();
-          const tick = () => {
-            if (document.querySelector(selector))
-              requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - start)));
-            else if (performance.now() - start > 10000) resolve(-1);
-            else requestAnimationFrame(tick);
-          };
-          tick();
-        }),
-      { fieldIndex, selector },
-    );
-    if (!(await closePopovers())) return -2;
-    await settle(pub, 300);
-    return ms;
-  };
-  const index = await pub.evaluate(() =>
-    [...document.querySelectorAll(".react-aria-Cascader, .react-aria-Select")].map((el) =>
-      el.classList.contains("react-aria-Select") ? "select" : "cascader",
-    ),
-  );
-  // (Preview is the document as opened — one Big field per mode, set before it opens.)
-  const bigIndexOf = { columns: 5, tree: 6, drill: 7 };
-  const selectIndex = index.indexOf("select");
-  const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
-  const measure = async (rate) => {
-    const cdp = !WEBKIT ? await context.newCDPSession(pub) : undefined;
-    if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate });
-    const out = {};
-    for (const [mode, selector] of [
-      ["columns", '[role="menu"] [role^="menuitem"]'],
-      ["tree", '[role="treegrid"] [role="row"]'],
-      ["drill", '[role="grid"] [role="row"]'],
-    ]) {
-      // (One open each first — the lazy chunk loads once; the measured opens are warm.)
-      await openTime(bigIndexOf[mode], selector);
-      await openTime(selectIndex, '[role="listbox"] [role="option"]');
-      const pairs = [];
-      for (let i = 0; i < 3; i++) {
-        const cascader = await openTime(bigIndexOf[mode], selector);
-        const select = await openTime(selectIndex, '[role="listbox"] [role="option"]');
-        pairs.push([cascader, select]);
+    // (P0 P4's measure: click → the list's rows in the DOM → the next frame → a task. Each open is
+    //  closed to no popover at all before the next — a Select's listbox is no menu · dialog.)
+    const closePopovers = async () => {
+      for (let i = 0; i < 8; i++) {
+        if (!(await pub.locator(".react-aria-Popover").count())) return true;
+        // (A script click leaves focus on body — Esc reaches no popover; a press outside closes it.)
+        await pub.mouse.click(1560, 960);
+        await settle(pub, 250);
       }
-      const c = median(pairs.map((p) => p[0]));
-      const s = median(pairs.map((p) => p[1]));
-      process.stdout.write(`  HC5 ${rate}x ${mode} ${JSON.stringify(pairs.map((p) => p.map(Math.round)))}\n`);
-      out[mode] = { cascader: Math.round(c), select: Math.round(s), ratio: +(c / s).toFixed(2) };
-    }
-    if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-    return out;
-  };
-  const x1 = await measure(1);
-  const x4 = WEBKIT ? undefined : await measure(4);
-  const within = (m) => Object.values(m).every((row) => row.cascader >= 0 && row.select >= 0 && row.ratio <= 1.5);
-  record(
-    (WIDE ? "5 HC5 — 한 단계 1,000 행 열기" : "5 HC5 — 5,000 끝 항목 · 4 단 열기") +
-      " ≤ Select 1,000 열기 × 1.5 (세 방식, 1x" + (WEBKIT ? ")" : " · 4x)"),
-    within(x1) && (!x4 || within(x4)),
-    { x1, x4 },
-  );
+      return false;
+    };
+    const openTime = async (fieldIndex, selector) => {
+      const ms = await pub.evaluate(
+        ({ fieldIndex, selector }) =>
+          new Promise((resolve) => {
+            const field = document.querySelectorAll(
+              ".react-aria-Cascader, .react-aria-Select",
+            )[fieldIndex];
+            const button = field.querySelector("button");
+            const start = performance.now();
+            button.click();
+            const tick = () => {
+              if (document.querySelector(selector))
+                requestAnimationFrame(() =>
+                  setTimeout(() => resolve(performance.now() - start)),
+                );
+              else if (performance.now() - start > 10000) resolve(-1);
+              else requestAnimationFrame(tick);
+            };
+            tick();
+          }),
+        { fieldIndex, selector },
+      );
+      if (!(await closePopovers())) return -2;
+      await settle(pub, 300);
+      return ms;
+    };
+    const index = await pub.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          ".react-aria-Cascader, .react-aria-Select",
+        ),
+      ].map((el) =>
+        el.classList.contains("react-aria-Select") ? "select" : "cascader",
+      ),
+    );
+    // (Preview is the document as opened — one Big field per mode, set before it opens.)
+    const bigIndexOf = { columns: 5, tree: 6, drill: 7 };
+    const selectIndex = index.indexOf("select");
+    const median = (list) =>
+      [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+    const measure = async (rate) => {
+      const cdp = !WEBKIT ? await context.newCDPSession(pub) : undefined;
+      if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+      const out = {};
+      for (const [mode, selector] of [
+        ["columns", '[role="menu"] [role^="menuitem"]'],
+        ["tree", '[role="treegrid"] [role="row"]'],
+        ["drill", '[role="grid"] [role="row"]'],
+      ]) {
+        // (One open each first — the lazy chunk loads once; the measured opens are warm.)
+        await openTime(bigIndexOf[mode], selector);
+        await openTime(selectIndex, '[role="listbox"] [role="option"]');
+        const pairs = [];
+        for (let i = 0; i < 3; i++) {
+          const cascader = await openTime(bigIndexOf[mode], selector);
+          const select = await openTime(
+            selectIndex,
+            '[role="listbox"] [role="option"]',
+          );
+          pairs.push([cascader, select]);
+        }
+        const c = median(pairs.map((p) => p[0]));
+        const s = median(pairs.map((p) => p[1]));
+        process.stdout.write(
+          `  HC5 ${rate}x ${mode} ${JSON.stringify(pairs.map((p) => p.map(Math.round)))}\n`,
+        );
+        out[mode] = {
+          cascader: Math.round(c),
+          select: Math.round(s),
+          ratio: +(c / s).toFixed(2),
+        };
+      }
+      if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      return out;
+    };
+    const x1 = await measure(1);
+    const x4 = WEBKIT ? undefined : await measure(4);
+    const within = (m) =>
+      Object.values(m).every(
+        (row) => row.cascader >= 0 && row.select >= 0 && row.ratio <= 1.5,
+      );
+    record(
+      (WIDE
+        ? "5 HC5 — 한 단계 1,000 행 열기"
+        : "5 HC5 — 5,000 끝 항목 · 4 단 열기") +
+        " ≤ Select 1,000 열기 × 1.5 (세 방식, 1x" +
+        (WEBKIT ? ")" : " · 4x)"),
+      within(x1) && (!x4 || within(x4)),
+      { x1, x4 },
+    );
   }
 } catch (error) {
   record("실행 오류", false, String(error).split("\n").slice(0, 3).join(" | "));
@@ -474,5 +581,7 @@ try {
 record("6 page error 0", errors.length === 0, errors.slice(0, 4));
 await browser.close();
 const failed = results.filter((r) => !r.pass).length;
-process.stdout.write(`\n[${NAME}] ${failed ? `FAIL ${failed}` : `ALL PASS ${results.length}`}\n`);
+process.stdout.write(
+  `\n[${NAME}] ${failed ? `FAIL ${failed}` : `ALL PASS ${results.length}`}\n`,
+);
 process.exit(failed ? 1 : 0);

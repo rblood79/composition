@@ -93,7 +93,20 @@ try {
                 ["begin", "date"],
                 ["end", "date"],
                 ["parent", "string"],
-              ].map(([key, type]) => ({ id: "f-" + key, key, type })),
+              ].map(([key, type]) =>
+                key === "parent"
+                  ? {
+                      id: "f-parent",
+                      key: "parent",
+                      type: "reference",
+                      reference: {
+                        collectionId: "tasks",
+                        keyField: "f-id",
+                        hierarchy: { name: "Task", kind: "containment" },
+                      },
+                    }
+                  : { id: "f-" + key, key, type },
+              ),
               useMockData: true,
               mockData: tasks.map(([id, name, begin, end, parent]) => ({
                 id,
@@ -145,7 +158,7 @@ try {
     ["Title", "name"],
     ["Date", "begin"],
     ["End \\(exclusive\\)", "end"],
-    ["Parent ID field \\(tree\\)", "parent"],
+    ["Hierarchy", "Task"],
   ]) {
     const select = page
       .getByRole("button", { name: new RegExp("^" + label + ":?") })

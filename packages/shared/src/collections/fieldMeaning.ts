@@ -21,6 +21,7 @@ import type {
   NumberFormatValue,
 } from "../catalog/document/types";
 import { resolveField } from "./resolveBoundCollection";
+import { fieldReferenceOf } from "./fieldReference";
 import { derivedCellUnit } from "./derivedCellUnits";
 import {
   FIELD_NUMERIC_AGGREGATES,
@@ -46,6 +47,7 @@ export type FieldMeaningSource = Pick<
   | "visibility"
   | "filterable"
   | "titleField"
+  | "reference"
 > & {
   /**
    * ADR-343 Decision 7 — a reference cell's path (`[reference field id, target field id]`): its
@@ -573,7 +575,9 @@ export type FieldAggregateRefusal =
   | "mixedUnits"
   | "unknownUnits"
   /** ADR-343 Decision 7 — a sum · mean · median of values read through a reference. */
-  | "crossed";
+  | "crossed"
+  /** ADR-351 Decision 8 — a hierarchy's sum · mean · median of a value its rows' own children gave. */
+  | "ownChildren";
 
 /**
  * Decision 6 · 사용자 결정 7 — whether a field refuses an aggregate (the field's constraint wins
@@ -585,8 +589,18 @@ export function fieldAggregateRefusal(
   field: FieldMeaningSource | undefined,
   fn: string,
   unitState?: UnitState,
+  /** The aggregate runs over a hierarchy's rows; `fields` = the rows' own schema. */
+  tree?: { readonly fields: readonly FieldMeaningSource[] },
 ): FieldAggregateRefusal | undefined {
   if (!field || !FOLDING_AGGREGATES.has(fn)) return undefined;
+  // (ADR-342 Decision 1 · ADR-351 Decision 8 — a row's own children folded into it already count
+  //  in its value: adding the rows of the tree up again counts them once per level.)
+  if (
+    tree &&
+    (fn === "sum" || fn === "mean" || fn === "median") &&
+    foldsOwnChildren(field, tree.fields)
+  )
+    return "ownChildren";
   // (ADR-343 Decision 7 — a value read through a reference repeats once for each row pointing at its
   //  target: a sum · mean · median of them is not the target's. Blank, never a wrong number.)
   if (
@@ -612,7 +626,23 @@ export const FIELD_AGGREGATE_REFUSAL_TEXT: Readonly<
   unknownUnits: "Unit unknown",
   // (Decision 7 — the cell stays blank; the panels say why.)
   crossed: "",
+  ownChildren: "Already totals its children",
 };
+
+/** Whether a column is a rollup of the rows under each row of its own table's hierarchy. */
+export function foldsOwnChildren(
+  field: FieldMeaningSource | undefined,
+  fields: readonly FieldMeaningSource[],
+): boolean {
+  const from = field?.rollup?.from;
+  if (!from) return false;
+  const raw = (id: string) => id.replace(/^data:(?:collection|field):/, "");
+  const parent = fields.find((item) => item.id === raw(from.field));
+  const reference = fieldReferenceOf(parent);
+  return (
+    !!reference?.hierarchy && reference.collectionId === raw(from.collectionId)
+  );
+}
 
 /**
  * Decision 6 — an aggregate's value as a cell shows it: the refusal's words, or the number with the

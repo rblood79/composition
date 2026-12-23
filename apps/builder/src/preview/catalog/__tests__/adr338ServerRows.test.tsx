@@ -139,7 +139,12 @@ const data = (
                 id: "f-boss",
                 key: "boss",
                 type: "reference",
-                reference: { collectionId: "users", keyField: "f-id" },
+                reference: {
+                  collectionId: "users",
+                  keyField: "f-id",
+                  // (ADR-351 — a reference to its own rows is a hierarchy.)
+                  hierarchy: { name: "boss", kind: "membership" },
+                },
               },
             ]
           : []),

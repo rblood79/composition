@@ -5,6 +5,7 @@ import type { NodeId } from "../../../../../../packages/shared/src/catalog/docum
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { openAdr280Preview } from "./support/adr280Harness";
+import { roles, withHierarchies } from "./support/hierarchy";
 
 /**
  * ADR-342 §4.3 · ADR-325 Decision 6 (user decision 2026-12-14) — a Tree a server answers by parent
@@ -122,7 +123,10 @@ async function open(
       type: "CATALOG_DATA",
       version: 1,
       variables: [],
-      ...endpoint,
+      ...withHierarchies(endpoint, [
+        { parentId: "f-parent", hasChildren: "f-kids" },
+        { parentId: "f-loc", hasChildren: "f-lkids" },
+      ]),
     } as never);
   });
   const [tree, other] = h.ids as [NodeId, NodeId];
@@ -134,7 +138,7 @@ async function open(
           source: "dataTable",
           collectionId: "parts",
           name: "Parts",
-          fieldMap,
+          fieldMap: roles(fieldMap),
         } as never)!,
       ),
     );

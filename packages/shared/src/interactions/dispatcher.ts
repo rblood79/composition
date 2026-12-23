@@ -170,6 +170,8 @@ export interface DispatchDeps {
     value: Readonly<Record<string, unknown>>,
     /** `useTreeData.append(parentKey, …)` — under this parent item (absent = the top level). */
     parentKey?: string,
+    /** The record whose rule runs — the screen the edit comes from (ADR-351 Decision 5). */
+    from?: string,
   ) => { ok: boolean; reason?: string };
   /**
    * `useListData.update(key, newValue)` — absent `key` = the value's `id`. With `fieldId` the value
@@ -202,6 +204,7 @@ export interface DispatchDeps {
     value: Readonly<Record<string, unknown>>,
     /** `useTreeData` — under this parent item (absent = the top level). */
     parentKey?: string,
+    from?: string,
   ) => { ok: boolean; reason?: string };
   /** `useListData.move(key, toIndex)` · `moveBefore` · `moveAfter` — the items to a position. */
   move?: (
@@ -210,6 +213,7 @@ export interface DispatchDeps {
     to: Exclude<CatalogListPosition, "start">,
     /** `useTreeData.move(key, toParentKey, index)` — the new parent (absent = the top level). */
     toParentKey?: string,
+    from?: string,
   ) => { ok: boolean; reason?: string };
   /** The list's selection — the keys selected in the components showing the collection. */
   selectedKeysOf?: (collectionId: string) => readonly string[] | "all";
@@ -367,7 +371,12 @@ function dispatchListData(
     if (action.kind === "append") {
       const parent = optionalKey(action.parentKey, context);
       if (!parent.ok) return parent;
-      result = deps.append!(action.collectionId, value.value, parent.key);
+      result = deps.append!(
+        action.collectionId,
+        value.value,
+        parent.key,
+        context?.elementId,
+      );
     } else {
       const key = resolveEventValue(action.key, context, deps);
       if (!key.ok) return key;
@@ -490,6 +499,7 @@ function dispatchListPosition(
           [key.key],
           { index: to.index },
           parent.key,
+          context?.elementId,
         ),
       );
     }
@@ -513,6 +523,7 @@ function dispatchListPosition(
             keys,
             { index: Number.MAX_SAFE_INTEGER },
             target.key,
+            context?.elementId,
           ),
         );
       if (side.value !== "before" && side.value !== "after")
@@ -527,6 +538,8 @@ function dispatchListPosition(
         action.collectionId,
         keys,
         before ? { before: target.key } : { after: target.key },
+        undefined,
+        context?.elementId,
       ),
     );
   }
@@ -550,7 +563,13 @@ function dispatchListPosition(
   const parent = optionalKey(action.parentKey, context);
   if (!parent.ok) return parent;
   return done(
-    deps.insert(action.collectionId, position, value.value, parent.key),
+    deps.insert(
+      action.collectionId,
+      position,
+      value.value,
+      parent.key,
+      context?.elementId,
+    ),
   );
 }
 

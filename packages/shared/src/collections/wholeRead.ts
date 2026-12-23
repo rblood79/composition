@@ -16,6 +16,10 @@ import {
   CatalogPagesOverCapError,
 } from "../catalog/runtime/wholePages";
 import { VIEW_LOCAL_LOAD_CAP } from "./view/loadCap";
+import { collectionRowKeyOf } from "../catalog/runtime/cascaderLevels";
+import { resolveField } from "./resolveBoundCollection";
+import type { CollectionDataSource } from "./resolveCollectionItems";
+import type { TreeWalkFailure } from "./wholeTree";
 import { endpointUrlKeys, serializeViewQueries } from "./view/serialize";
 
 /**
@@ -47,8 +51,10 @@ export function endpointAnswerComplete(
  * `suffix` format's parent parameters · template field): its plain pages are the top level only.
  */
 export function endpointAnswersByParent(
-  endpoint: Pick<ApiEndpointDefinition, "querySerialization">,
+  endpoint: ApiEndpointDefinition,
 ): boolean {
+  // (ADR-351 Decision 1 — an address with the parent in it is one level's, whatever its format.)
+  if (endpointReadsTemplate(endpoint, "parentKey")) return true;
   const format = endpoint.querySerialization as
     | {
         kind?: string;
@@ -131,6 +137,7 @@ export type EndpointWholeRead =
         | "noProgress"
         | "cursorUnsendable"
         | "treeLevels"
+        | Exclude<TreeWalkFailure, "incomplete">
         | "unmapped"
         | "failed";
     };
@@ -140,14 +147,20 @@ export type EndpointWholeRead =
  * table holds them), by the shared whole read (`catalogCompletePages` — the one a Chart's · a
  * schedule's query reads with). `fetcher` sends each request (the Builder's: its secrets and
  * proxy); `rowsOf` turns the items into the collection's rows (the intake). An endpoint that answers
- * a parent's children is not read: its pages are the top level only, and its levels need the
- * hierarchy a bound Table · Tree names (ADR-350 사용자 결정 2026-12-22).
+ * by parent is walked down the hierarchy its table declares (ADR-351 Decision 7 — `readTreeWhole`,
+ * the Preview's own walk); with no table to ask, it is not read: its pages are the top level only.
  */
 export async function readEndpointWhole(options: {
   endpoint: ApiEndpointDefinition;
   signal: AbortSignal;
-  resolve: (cursor: string | undefined) => EndpointTemplateResolver;
+  resolve: (
+    cursor: string | undefined,
+    /** An address read one parent at a time: the parent asked for. */
+    parentKey?: string,
+  ) => EndpointTemplateResolver;
   rowsOf: (items: unknown) => Promise<Record<string, unknown>[]>;
+  /** The table the rows are for: its hierarchies and its key. */
+  table?: Pick<CollectionDataSource, "schema" | "keyField">;
   fetcher?: EndpointFetch;
   cap?: number;
 }): Promise<EndpointWholeRead> {
@@ -163,7 +176,34 @@ export async function readEndpointWhole(options: {
       requests,
       reason,
     }));
-  if (endpointAnswersByParent(endpoint)) return stopped("treeLevels");
+  if (endpointAnswersByParent(endpoint)) {
+    const { table } = options;
+    if (!table) return stopped("treeLevels");
+    // (Imported when asked: the walk reads this module too.)
+    const { readTreeWhole, treeLoadWithoutScreen } =
+      await import("./wholeTree");
+    const load = treeLoadWithoutScreen(table.schema, endpoint);
+    if ("refuse" in load) return stopped(load.refuse);
+    const read = await readTreeWhole({
+      endpoint,
+      load,
+      schema: table.schema,
+      keyField: resolveField(table.schema, table.keyField)?.key,
+      keyOf: collectionRowKeyOf(table),
+      signal,
+      resolve: options.resolve,
+      rowsOf: options.rowsOf,
+      fetcher: options.fetcher,
+    });
+    requests = read.requests;
+    if ("failed" in read) return stopped(read.failed);
+    const { rows } = read;
+    if (rows.length > (options.cap ?? VIEW_LOCAL_LOAD_CAP))
+      return { complete: false, rows, requests, reason: "refused" };
+    return read.complete
+      ? { complete: true, rows, requests }
+      : { complete: false, rows, requests, reason: "incomplete" };
+  }
   const extraAt = (cursor?: string) =>
     endpointPageRequest(
       endpoint,

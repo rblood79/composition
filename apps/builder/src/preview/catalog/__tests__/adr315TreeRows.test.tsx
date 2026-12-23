@@ -7,6 +7,7 @@ import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { catalogTableTotalsCommand } from "../../../builder/catalogRuntime/tableTotals";
 import { openAdr280Preview } from "./support/adr280Harness";
+import { withHierarchies } from "./support/hierarchy";
 
 /**
  * ADR-315 Phase 5 증분 5d — a Table whose binding names its rows' child rows (breakdown §5.4
@@ -88,7 +89,9 @@ async function openTable(collection: "people" | "nested") {
     h.session.receive({
       type: "CATALOG_DATA",
       version: 1,
-      collections: [FLAT, NESTED],
+      ...withHierarchies({ collections: [FLAT, NESTED] }, [
+        { parentId: "f-parent" },
+      ]),
       variables: [],
       apiEndpoints: [],
     } as never);

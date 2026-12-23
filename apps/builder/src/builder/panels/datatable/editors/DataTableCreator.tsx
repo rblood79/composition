@@ -85,6 +85,8 @@ import {
   resolvePresetSchema,
   type PresetTranslate,
 } from "../presets/types";
+import { withPresetHierarchy } from "../utils/hierarchyDeclaration";
+import { withKeyField, withOwnTable } from "../utils/ownTableReference";
 import { announceDataPanelStatus } from "../stores/dataPanelStatusStore";
 import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
 import type { QuickConnectTarget } from "../types/editorTypes";
@@ -105,8 +107,6 @@ import {
   SchemaImportSection,
   type SchemaImportDraft,
 } from "./SchemaImportSection";
-import { newFieldId } from "../../../../utils/data/normalizeCollection";
-import type { DataField } from "../../../../types/builder/data.types";
 import { parsePastedRows, pastedRowsSource } from "../utils/pasteRows";
 import {
   targetHasBinding,
@@ -213,17 +213,17 @@ const PRECHECK_MESSAGE_KEY: Record<
   "binding-changed": "connectBindingChanged",
 };
 
-/** ADR-313 — the schema with ids, and the key field's id when a column was chosen. */
-function withKeyField(
-  schema: DataField[],
-  keyColumn: string | null,
-): { schema: DataField[]; keyField?: string } {
-  const withIds = schema.map((field) => ({ ...field, id: newFieldId() }));
-  // (A column key → the new field's id — the schema was made from those columns just now.)
-  const key = keyColumn
-    ? new Map(withIds.map((field) => [field.key, field.id])).get(keyColumn)
-    : undefined;
-  return { schema: withIds, ...(key ? { keyField: key } : {}) };
+/** The column a new table's rows are keyed by: the one chosen, else the one read as the key. */
+function ownKeyColumn(
+  columns: readonly { key: string }[],
+  chosen: string | null,
+): string | undefined {
+  return (
+    chosen ??
+    ["id", "key", "value"].find((key) =>
+      columns.some((column) => column.key === key),
+    )
+  );
 }
 
 /** 붙여넣기 · 파일에서 읽은 행 + 감지 스키마 (미리보기 · 생성 입력) */
@@ -360,6 +360,7 @@ export function DataTableCreator({
   // existing table's import; nothing is linked before the author takes it.)
   const [accepted, setAccepted] = useState<Record<string, string>>({});
   const collections = useDataStore((state) => state.collections);
+  const ownKey = ownKeyColumn(detected, keyColumn);
   const suggestions = useMemo(
     () =>
       importedSource
@@ -372,9 +373,12 @@ export function DataTableCreator({
             [...collections.values()].filter(
               (target) => target.system !== "pages",
             ),
+            ownKey
+              ? { keyColumn: ownKey, keyFieldId: ownKey, collectionId: "" }
+              : undefined,
           )
         : [],
-    [importedSource, detected, collections],
+    [importedSource, detected, collections, ownKey],
   );
   const [choicesOf, setChoicesOf] = useState(detected);
   if (choicesOf !== detected) {
@@ -499,7 +503,10 @@ export function DataTableCreator({
         });
         draft = {
           name: tableName.trim() || presetName(selectedPreset, locale),
-          schema: resolvePresetSchema(selectedPreset.schema, tr),
+          ...withPresetHierarchy(
+            resolvePresetSchema(selectedPreset.schema, tr),
+            selectedPreset.hierarchy,
+          ),
           mockData: sampleData,
         };
       } else if ((method === "paste" || method === "file") && imported) {
@@ -528,7 +535,7 @@ export function DataTableCreator({
                 id,
                 projectId,
                 name,
-                schema: withIds.schema,
+                schema: withOwnTable(withIds.schema, id),
                 rows: [],
                 source: "api",
                 ...(withIds.keyField ? { keyField: withIds.keyField } : {}),

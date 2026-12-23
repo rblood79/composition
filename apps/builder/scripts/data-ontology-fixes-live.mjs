@@ -385,7 +385,20 @@ try {
               keyField: "f-lid",
               schema: [
                 { id: "f-lid", key: "id", type: "string" },
-                { id: "f-lparent", key: "parent", type: "string" },
+                {
+                  id: "f-lparent",
+                  key: "parent",
+                  type: "reference",
+                  reference: {
+                    collectionId: "locations",
+                    keyField: "f-lid",
+                    hierarchy: {
+                      name: "Location",
+                      kind: "containment",
+                      hasChildren: "f-lkids",
+                    },
+                  },
+                },
                 { id: "f-lkids", key: "hasKids", type: "boolean" },
                 {
                   id: "f-lqty",
@@ -589,7 +602,6 @@ try {
               value: "f-lid",
               label: "f-llabel",
               parentId: "f-lparent",
-              hasChildren: "f-lkids",
             },
           }),
           ws.newId,

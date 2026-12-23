@@ -42,6 +42,8 @@ export interface StoredRow {
 
 export interface QueryResult {
   keys: RowKey[];
+  /** How many of the answer's rows a confirmed remove took out since. */
+  removed?: number;
   cursor?: string;
   total?: number;
   /** The sequence its request started at — an earlier request's answer does not change the keys. */
@@ -392,6 +394,13 @@ export class CollectionStore {
     let length = 0;
     for (const page of this.lists.get(listKey)?.pages ?? [])
       length += this.resultRows(page).length;
+    return length;
+  }
+  /** How many rows a list's answers gave — what their `total` counts (no edit, saved or not, moves it). */
+  answeredLength(listKey: ListKey): number {
+    let length = this.listLength(listKey);
+    for (const page of this.lists.get(listKey)?.pages ?? [])
+      length += this.results.get(page)?.removed ?? 0;
     return length;
   }
   /** A result's rows — the array they came in while no other answer replaced a row of it. */
@@ -780,6 +789,9 @@ export class CollectionStore {
       this.results.set(requestKey, {
         ...result,
         keys: result.keys.filter((key) => key !== entry.key),
+        removed:
+          (result.removed ?? 0) +
+          result.keys.filter((key) => key === entry.key).length,
         revision: this.nextRevision(),
         source: undefined,
       });
@@ -1021,18 +1033,19 @@ export class CollectionStore {
 
 // ─── the rows shown ─────────────────────────────────────────────────────────────────────────────
 
-/** How a collection's rows nest (a tree's children field, or a flat tree's parent field). */
+/**
+ * How a collection's rows nest (a tree's children field). A flat hierarchy (ADR-351 — a parent
+ * field) does not nest here: its edits change the rows' values, and each screen builds its tree from
+ * the hierarchy it shows — so an edited parent is never written over by a tree made before the edit.
+ */
 export interface OverlayShape {
   /** A nested tree's children field. */
   childrenKey?: string;
-  /** A flat tree's parent field (its value = the parent's own key value). */
-  parentField?: string;
-  /** A row's own key value (the key field → `id` · `key` · `value`) — a flat tree's parent value. */
+  /** A row's own key value (the key field → `id` · `key` · `value`). */
   dataKey: (row: Row) => string | number | undefined;
 }
 
 type Items = readonly Row[];
-const FLAT_CHILDREN = "__compositionFlatTreeChildren__";
 
 /** The key of an item at a level: the store's, else its own key value, else its place under its parent. */
 export function levelKey(
@@ -1077,10 +1090,8 @@ export function overlayRows(
 ): readonly Row[] {
   if (!store.changes.size && !store.order.length && !hasNestedRows(store))
     return base;
-  const childKey = shape.parentField ? FLAT_CHILDREN : shape.childrenKey;
-  let items: Items = shape.parentField
-    ? nestFlat(base, shape.parentField, shape)
-    : base;
+  const childKey = shape.childrenKey;
+  let items: Items = base;
   // (1 — values: each row's update, a remove drops its subtree; a nested row a save confirmed.)
   const overlay = (level: Items, parent: RowKey | null, at: number): Row[] =>
     level.flatMap((item, index) => {
@@ -1135,9 +1146,7 @@ export function overlayRows(
     )
       items = [...items, row];
   }
-  return shape.parentField
-    ? flattenTree(items, shape.parentField, shape)
-    : items;
+  return items;
 }
 
 /** A store holding a nested row a save confirmed (a child row's own value). */
@@ -1314,79 +1323,4 @@ function applyOrder(
       return [...list.slice(0, index), ...moved, ...list.slice(index)];
     }) ?? items
   );
-}
-
-/** A flat tree's rows nested by their parent field (each copy carries its row's key). */
-function nestFlat(
-  rows: readonly Row[],
-  parentField: string,
-  shape: OverlayShape,
-): Items {
-  const byKey = new Map<string, Row[]>();
-  const counts = new Map<string, number>();
-  rows.forEach((row) => {
-    const own = shape.dataKey(row);
-    if (own !== undefined)
-      counts.set(String(own), (counts.get(String(own)) ?? 0) + 1);
-  });
-  const parentOf = (row: Row): string | undefined => {
-    const value = row[parentField];
-    if (typeof value !== "string" && typeof value !== "number")
-      return undefined;
-    const key = String(value);
-    return key && counts.get(key) === 1 && key !== String(shape.dataKey(row))
-      ? key
-      : undefined;
-  };
-  for (const row of rows) {
-    const parent = parentOf(row);
-    if (parent === undefined) continue;
-    let list = byKey.get(parent);
-    if (!list) byKey.set(parent, (list = []));
-    list.push(row);
-  }
-  const placed = new Set<Row>();
-  const build = (row: Row, path: Set<string>): Row => {
-    placed.add(row);
-    const own = shape.dataKey(row);
-    const key = own === undefined ? undefined : String(own);
-    const children =
-      key !== undefined && !path.has(key)
-        ? (byKey.get(key) ?? []).map((child) =>
-            build(child, new Set([...path, key])),
-          )
-        : [];
-    return carryKey(row, { ...row, [FLAT_CHILDREN]: children });
-  };
-  const roots = rows.filter((row) => {
-    const parent = parentOf(row);
-    return parent === undefined;
-  });
-  const out = roots.map((row) => build(row, new Set()));
-  // (A cycle: its rows are roots — none is lost.)
-  for (const row of rows) if (!placed.has(row)) out.push(build(row, new Set()));
-  return out;
-}
-
-/** The nested rows flat again, each with its parent's key value (a moved row's new parent). */
-function flattenTree(
-  items: Items,
-  parentField: string,
-  shape: OverlayShape,
-): Row[] {
-  const flat: Row[] = [];
-  const visit = (
-    level: Items,
-    parent: string | number | null,
-    outer: RowKey | null,
-  ) =>
-    level.forEach((item, index) => {
-      const { [FLAT_CHILDREN]: children, ...rest } = item;
-      const own = levelKey(item, index, outer, shape);
-      flat.push(carryKey(item, { ...rest, [parentField]: parent }));
-      if (Array.isArray(children))
-        visit(children as Row[], shape.dataKey(item) ?? own, own);
-    });
-  visit(items, null, null);
-  return flat;
 }

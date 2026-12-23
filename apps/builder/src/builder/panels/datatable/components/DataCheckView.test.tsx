@@ -101,6 +101,47 @@ describe("DataCheckView", () => {
     expect(shared.textContent).toContain("B");
   });
 
+  it("ADR-351 — 계층의 순환 줄은 종류 · 도는 길을 보이고 고리 하나에 한 줄이다", () => {
+    const before = state.collections;
+    state.collections = new Map<string, unknown>([
+      [
+        "units",
+        {
+          id: "units",
+          name: "Units",
+          keyField: "u-id",
+          useMockData: true,
+          schema: [
+            { id: "u-id", key: "id", type: "string" },
+            {
+              id: "u-up",
+              key: "up",
+              type: "reference",
+              reference: {
+                collectionId: "units",
+                keyField: "u-id",
+                hierarchy: { name: "Org", kind: "membership" },
+              },
+            },
+          ],
+          mockData: [
+            { id: "A", up: "B" },
+            { id: "B", up: "A" },
+            { id: "C", up: "A" },
+          ],
+        },
+      ],
+    ]);
+    try {
+      view(<DataCheckView check={{ status: "ready", result: result() }} />);
+      const lines = document.querySelectorAll('[data-code="cycle"]');
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.textContent).toContain("Units · up (Membership)");
+      expect(lines[0]!.textContent).toMatch(/A.*B.*A/);
+    } finally {
+      state.collections = before;
+    }
+  });
   it("줄의 「행 보기」 는 그 표의 그 행 · 필드로 연다", () => {
     view(<DataCheckView check={{ status: "ready", result: result() }} />);
     const line = screen

@@ -92,7 +92,11 @@ await context.route(`${API}/**`, async (route) => {
   await new Promise((done) => setTimeout(done, 400));
   if (url.pathname === "/regions" && parent === "26" && failBusan) {
     failBusan = false;
-    return route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "x" });
+    return route.fulfill({
+      status: 500,
+      headers: { "access-control-allow-origin": "*" },
+      body: "x",
+    });
   }
   const table = url.pathname === "/dup" ? DUP : REGIONS;
   const items =
@@ -113,14 +117,21 @@ page.on("pageerror", (e) => errors.push(`builder: ${e.message}`));
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await settle(page, 300);
   await page.keyboard.type(`adr322 g6 live ${NAME}`);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await settle(page, 1500);
 
   await page.evaluate(async (API) => {
@@ -131,7 +142,21 @@ try {
     const schema = (p) => [
       { id: `${p}-id`, key: "id", type: "string" },
       { id: `${p}-name`, key: "name", type: "string" },
-      { id: `${p}-parent`, key: "parent", type: "string" },
+      {
+        id: `${p}-parent`,
+        key: "parent",
+        type: "reference",
+        reference: {
+          collectionId: p,
+          keyField: `${p}-id`,
+          hierarchy: {
+            name: "Parent",
+            kind: "containment",
+            hasChildren: `${p}-has`,
+            parentFromRequest: true,
+          },
+        },
+      },
       { id: `${p}-has`, key: "has", type: "boolean" },
     ];
     const remote = (name, path, declared) => [
@@ -153,9 +178,21 @@ try {
         baseUrl: API,
         path,
         headers: [],
-        queryParams: [{ key: "parent", value: "{{ parentKey }}", type: "string", required: false }],
+        queryParams: [
+          {
+            key: "parent",
+            value: "{{ parentKey }}",
+            type: "string",
+            required: false,
+          },
+        ],
         bodyType: "none",
-        responseMapping: { dataPath: "items", ...(declared ? { keysUnique: true } : {}) },
+        responseMapping: {
+          dataPath: "items",
+          ...(declared ? { keysUnique: true } : {}),
+        },
+        // (ADR-351 — which hierarchy the `{{ parentKey }}` address answers.)
+        querySerialization: { kind: "none", childTemplateField: "parent" },
         targetCollectionId: `data:collection:${name}`,
         executionMode: "client",
       },
@@ -194,7 +231,6 @@ try {
             fieldMap: {
               value: `data:field:${name}-${valueField}`,
               parentId: `data:field:${name}-parent`,
-              hasChildren: `data:field:${name}-has`,
             },
           },
           ws.newId,
@@ -205,7 +241,10 @@ try {
         c.setFields({
           targets: [{ kind: "node", id }],
           props: Object.fromEntries(
-            Object.entries(props).map(([k, v]) => [k, { kind: "set", value: v }]),
+            Object.entries(props).map(([k, v]) => [
+              k,
+              { kind: "set", value: v },
+            ]),
           ),
         }),
       );
@@ -261,7 +300,10 @@ try {
           {
             kind: "node",
             id: field,
-            definitionId: h.palette.catalogPaletteDefinitionId(ws.runtime.graph.library, "Cascader"),
+            definitionId: h.palette.catalogPaletteDefinitionId(
+              ws.runtime.graph.library,
+              "Cascader",
+            ),
             children: [],
             props: {},
             visual: {},
@@ -273,7 +315,12 @@ try {
         newId: ws.newId,
       }),
     );
-    set(field, { label: "Category", name: "category", isRequired: true, mode: "columns" });
+    set(field, {
+      label: "Category",
+      name: "category",
+      isRequired: true,
+      mode: "columns",
+    });
     ws.selectItems([]);
   }, API);
   await settle(page, 2000);
@@ -312,7 +359,9 @@ try {
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
@@ -324,8 +373,12 @@ try {
   await pub.waitForSelector(".react-aria-Cascader button", { timeout: 60000 });
   await settle(pub, 2000);
   const field = (label) =>
-    pub.locator(".react-aria-Cascader").filter({ has: pub.getByText(label, { exact: true }) }).first();
-  const valueOf = (label) => field(label).locator(".react-aria-SelectValue").first().textContent();
+    pub
+      .locator(".react-aria-Cascader")
+      .filter({ has: pub.getByText(label, { exact: true }) })
+      .first();
+  const valueOf = (label) =>
+    field(label).locator(".react-aria-SelectValue").first().textContent();
   const opener = (label) => field(label).locator("button").first();
   const closeAll = async () => {
     for (let i = 0; i < 4; i++) {
@@ -359,10 +412,16 @@ try {
   await pub.waitForSelector('[role="menu"]', { timeout: 10000 });
   await settle(pub, 300);
   const firstLevel = await lastMenu().ariaSnapshot();
-  process.stdout.write(`  first: ${firstLevel.replace(/\n/g, " ¶ ")} · requests ${JSON.stringify(requests)} · warnings ${JSON.stringify(warnings.filter((w) => w.includes("DBG322")).slice(-8))}\n`);
+  process.stdout.write(
+    `  first: ${firstLevel.replace(/\n/g, " ¶ ")} · requests ${JSON.stringify(requests)} · warnings ${JSON.stringify(warnings.filter((w) => w.includes("DBG322")).slice(-8))}\n`,
+  );
   await pub.getByRole("menuitem", { name: "서울" }).hover();
   // (The submenu opens after RAC's hover delay; the answer comes 400 ms after the request.)
-  await pub.waitForFunction(() => document.querySelectorAll('[role="menu"]').length > 1, null, { timeout: 5000 });
+  await pub.waitForFunction(
+    () => document.querySelectorAll('[role="menu"]').length > 1,
+    null,
+    { timeout: 5000 },
+  );
   const loading = await lastMenu().ariaSnapshot();
   await settle(pub, 900);
   const seoul = await lastMenu().ariaSnapshot();
@@ -387,8 +446,16 @@ try {
       /강남구/.test(seoul) &&
       /중구/.test(seoul) &&
       picked === "서울 / 강남구 / 역삼동" &&
-      JSON.stringify(asked) === JSON.stringify(["/regions?", "/regions?11", "/regions?680"]),
-    { firstRequests, firstLevel: firstLevel.replace(/\n/g, " ¶ "), loading: loading.replace(/\n/g, " ¶ "), seoul: seoul.replace(/\n/g, " ¶ "), picked, asked },
+      JSON.stringify(asked) ===
+        JSON.stringify(["/regions?", "/regions?11", "/regions?680"]),
+    {
+      firstRequests,
+      firstLevel: firstLevel.replace(/\n/g, " ¶ "),
+      loading: loading.replace(/\n/g, " ¶ "),
+      seoul: seoul.replace(/\n/g, " ¶ "),
+      picked,
+      asked,
+    },
   );
   await pub.screenshot({ path: `${OUT}/${NAME}-columns.png` });
 
@@ -407,7 +474,11 @@ try {
     RETRY.test(failed) &&
       /해운대구/.test(retried) &&
       levelRequests("/regions?26").length === 2,
-    { failed: failed.replace(/\n/g, " ¶ "), retried: retried.replace(/\n/g, " ¶ "), asked26: levelRequests("/regions?26").length },
+    {
+      failed: failed.replace(/\n/g, " ¶ "),
+      retried: retried.replace(/\n/g, " ¶ "),
+      asked26: levelRequests("/regions?26").length,
+    },
   );
 
   // 3. tree · drill (the same table — its levels here already).
@@ -439,7 +510,9 @@ try {
   await closeAll();
   record(
     "3 tree · drill — 서울 펼침 · 들어가기 → 강남구 · 중구",
-    treeRows.includes("강남구") && treeRows.includes("중구") && drillRows.join() === "강남구,중구",
+    treeRows.includes("강남구") &&
+      treeRows.includes("중구") &&
+      drillRows.join() === "강남구,중구",
     { treeRows, drillRows },
   );
 
@@ -469,7 +542,13 @@ try {
       /One"? \[disabled\]/.test(one) &&
       dupAfter !== "A / One" &&
       warnings.some((w) => w.includes("서버 계약 위반")),
-    { dupPicked, uno: uno.replace(/\n/g, " ¶ "), one: one.replace(/\n/g, " ¶ "), dupAfter, warned: warnings.filter((w) => w.includes("계약")).slice(0, 2) },
+    {
+      dupPicked,
+      uno: uno.replace(/\n/g, " ¶ "),
+      one: one.replace(/\n/g, " ¶ "),
+      dupAfter,
+      warned: warnings.filter((w) => w.includes("계약")).slice(0, 2),
+    },
   );
 
   await opener("Dup").click();
@@ -498,22 +577,32 @@ try {
     levelRequests("/plain").length === 1 &&
       /P1/.test(plainSnap) &&
       warnings.some((w) => w.includes("선언해야")),
-    { plain: levelRequests("/plain"), plainSnap: plainSnap.replace(/\n/g, " ¶ ") },
+    {
+      plain: levelRequests("/plain"),
+      plainSnap: plainSnap.replace(/\n/g, " ¶ "),
+    },
   );
 
   // 6. search over the loaded items only.
   await opener("Lazy").click();
-  await pub.waitForSelector('input[type="search"], [role="searchbox"]', { timeout: 10000 });
+  await pub.waitForSelector('input[type="search"], [role="searchbox"]', {
+    timeout: 10000,
+  });
   await settle(pub, 300);
   await pub.keyboard.type("동");
   await settle(pub, 500);
-  const searchText = await pub.locator(".react-aria-Popover").last().innerText();
+  const searchText = await pub
+    .locator(".react-aria-Popover")
+    .last()
+    .innerText();
   await closeAll();
   record(
     "6 검색 — 불러온 항목 (역삼동 · 삼성동) + 「불러온 항목에서만 찾는다」",
     /역삼동/.test(searchText) &&
       !/명동/.test(searchText) &&
-      /불러온 항목에서만 찾는다|Searching the loaded items only/.test(searchText),
+      /불러온 항목에서만 찾는다|Searching the loaded items only/.test(
+        searchText,
+      ),
     { searchText: searchText.replace(/\n/g, " ¶ ") },
   );
 
@@ -540,19 +629,28 @@ try {
     window.__submits = [];
     const form = document.querySelector("form");
     form.addEventListener("submit", (event) => {
-      window.__submits.push([...new FormData(event.target).entries()].filter(([k]) => k === "category"));
+      window.__submits.push(
+        [...new FormData(event.target).entries()].filter(
+          ([k]) => k === "category",
+        ),
+      );
     });
     // (The Form origin's own TextField is required — only the Cascader's check is under test.)
     for (const input of form.querySelectorAll("input"))
-      if (!input.closest(".react-aria-Cascader")) input.removeAttribute("required");
+      if (!input.closest(".react-aria-Cascader"))
+        input.removeAttribute("required");
   });
   const submitButton = pub.locator('form button[type="submit"]').first();
   await submitButton.click();
   await settle(pub, 500);
   const blocked = await pub.evaluate(() => ({
     submits: window.__submits.length,
-    focused: document.activeElement?.closest(".react-aria-Cascader") ? document.activeElement.tagName : document.activeElement?.tagName,
-    invalid: document.querySelector("form .react-aria-Cascader")?.getAttribute("data-invalid"),
+    focused: document.activeElement?.closest(".react-aria-Cascader")
+      ? document.activeElement.tagName
+      : document.activeElement?.tagName,
+    invalid: document
+      .querySelector("form .react-aria-Cascader")
+      ?.getAttribute("data-invalid"),
   }));
   await opener("Category").click();
   await settle(pub, 400);
@@ -560,7 +658,8 @@ try {
   await settle(pub, 400);
   await pub.evaluate(() => {
     for (const input of document.querySelectorAll("form input"))
-      if (!input.closest(".react-aria-Cascader")) input.removeAttribute("required");
+      if (!input.closest(".react-aria-Cascader"))
+        input.removeAttribute("required");
   });
   await submitButton.click();
   await settle(pub, 500);
@@ -580,5 +679,7 @@ try {
 record("8 page error 0", errors.length === 0, errors.slice(0, 4));
 await browser.close();
 const failed = results.filter((r) => !r.pass).length;
-process.stdout.write(`\n[${NAME}] ${failed ? `FAIL ${failed}` : `ALL PASS ${results.length}`}\n`);
+process.stdout.write(
+  `\n[${NAME}] ${failed ? `FAIL ${failed}` : `ALL PASS ${results.length}`}\n`,
+);
 process.exit(failed ? 1 : 0);

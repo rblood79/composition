@@ -197,15 +197,15 @@ export function catalogPreviewRuntime(
     pageOf: (listId) => session.pageOf(listId),
     goToPage: (listId, to) => session.goToPage(listId, to),
     setPageSize: (listId, size) => session.setPageSize(listId, size),
-    append: (collectionId, value, parentKey) =>
-      session.append(collectionId, value, parentKey),
+    append: (collectionId, value, parentKey, from) =>
+      session.append(collectionId, value, parentKey, { from }),
     update: (collectionId, key, value, fieldId) =>
       session.update(collectionId, key, value, fieldId),
     remove: (collectionId, keys) => session.remove(collectionId, keys),
-    insert: (collectionId, at, value, parentKey) =>
-      session.insert(collectionId, at, value, parentKey),
-    move: (collectionId, keys, to, toParentKey) =>
-      session.move(collectionId, keys, to, toParentKey),
+    insert: (collectionId, at, value, parentKey, from) =>
+      session.insert(collectionId, at, value, parentKey, from),
+    move: (collectionId, keys, to, toParentKey, from) =>
+      session.move(collectionId, keys, to, toParentKey, from),
     // (A load's `selectedKeys` select in the components showing the collection.)
     subscribeLoadedSelection: (listener) => session.onLoadedSelection(listener),
   });

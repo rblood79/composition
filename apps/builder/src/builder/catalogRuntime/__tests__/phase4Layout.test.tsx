@@ -35,7 +35,7 @@ async function scene(nodes: NodeEntry[], roots: string[]) {
   const document: CatalogDocument = {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 107,
+    libraryContractVersion: 108,
     revision: 0,
     projectId,
     rootId: projectId,

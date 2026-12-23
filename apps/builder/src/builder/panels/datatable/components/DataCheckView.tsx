@@ -60,7 +60,10 @@ export function DataCheckView({ check }: { check: DataCheckState }) {
     const field = collections
       .get(item.collectionId)
       ?.schema.find((f) => (f.id ?? f.key) === item.fieldId);
-    return field ? (field.label ?? field.key) : undefined;
+    if (!field) return undefined;
+    // (ADR-351 Decision 2 — a hierarchy's line says which kind it is.)
+    const kind = field.reference?.hierarchy?.kind;
+    return `${field.label ?? field.key}${kind ? ` (${t(`hierarchy.kind.${kind}`)})` : ""}`;
   };
   const reasonOf = (item: DataCheckItem) =>
     t(

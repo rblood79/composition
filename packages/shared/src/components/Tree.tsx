@@ -1,3 +1,4 @@
+import { bindsHierarchy } from "../collections/hierarchy";
 import { Button } from "react-aria-components/Button";
 import {
   Tree as AriaTree,
@@ -115,8 +116,9 @@ export function Tree<T extends object>(props: MyTreeProps<T>) {
     componentName: "Tree",
     fallbackData: [],
     // A parent may appear after the usual row window; build the hierarchy from all rows.
-    windowLimit: (dataBinding as DataBindingValue | undefined)?.fieldMap
-      ?.parentId
+    windowLimit: bindsHierarchy(
+      (dataBinding as DataBindingValue | undefined)?.fieldMap,
+    )
       ? Number.MAX_SAFE_INTEGER
       : undefined,
   });
@@ -129,7 +131,7 @@ export function Tree<T extends object>(props: MyTreeProps<T>) {
   // DataBinding이 있고 데이터가 로드된 경우
   if (dataBinding && treeData.length > 0) {
     const treeNodes = fieldRoles?.parentId
-      ? parentRowsToTree(treeData, fieldRoles.parentId)
+      ? parentRowsToTree(treeData, fieldRoles.parentId, fieldRoles.relationKey)
       : treeData.map((row) => ({ row, children: [] }));
     const renderTreeItemsRecursively = (
       nodes: readonly CollectionTreeRow[],

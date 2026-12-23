@@ -54,6 +54,7 @@ interface DefinitionCollection {
       readonly collectionId: string;
       readonly keyField: string;
       readonly constraints?: { readonly noOverlap?: string };
+      readonly hierarchy?: import("./fieldReference").FieldHierarchy;
     };
     readonly limit?: LimitLike;
     readonly limitPart?: { readonly of: string; readonly part: string };
@@ -62,6 +63,8 @@ interface DefinitionCollection {
     readonly numberFormat?: CatalogDataField["numberFormat"];
   }[];
   readonly periods?: readonly { readonly id: string }[];
+  /** The collection's declared key (ADR-347) — what a hierarchy's parent value names. */
+  readonly keyField?: string;
 }
 
 /** A limit declaration as the check reads it (values: a number or a path of field ids). */
@@ -112,6 +115,8 @@ export function derivedFieldProblem(
   collections: readonly DefinitionCollection[],
 ): DerivedFieldRefusal | undefined {
   const byId = new Map(collections.map((item) => [raw(item.id), item]));
+  const hierarchy = hierarchyProblem(collections);
+  if (hierarchy) return hierarchy;
   for (const parent of collections) {
     for (const field of parent.schema ?? []) {
       const overlapPeriod = fieldReferenceOf(field)?.constraints?.noOverlap;
@@ -170,6 +175,66 @@ export function derivedFieldProblem(
     }
   }
   return limitAndGraphProblem(collections, byId);
+}
+
+/**
+ * ADR-351 Decision 1 · 사용자 결정 2 — a reference to its own collection is a hierarchy and only
+ * that: it carries the mark, finds rows by the collection's declared key, and its 「has children」
+ * field is one of the collection's boolean fields. A mark stands on no other reference.
+ */
+function hierarchyProblem(
+  collections: readonly DefinitionCollection[],
+): DerivedFieldRefusal | undefined {
+  for (const parent of collections)
+    for (const field of parent.schema ?? []) {
+      const reference = fieldReferenceOf(field);
+      if (!reference) continue;
+      const self = raw(reference.collectionId) === raw(parent.id);
+      const at = `${parent.id}.${field.key}.reference`;
+      const params = { field: `${raw(parent.id)}.${field.key}` };
+      if (!reference.hierarchy) {
+        if (self) return { code: "HIERARCHY_REQUIRED", at, params };
+        continue;
+      }
+      if (!self) return { code: "HIERARCHY_NOT_SELF", at, params };
+      if (
+        !parent.keyField ||
+        raw(parent.keyField) !== reference.keyField ||
+        reference.keyField === field.id
+      )
+        return { code: "HIERARCHY_KEY", at, params };
+      const flag = reference.hierarchy.hasChildren;
+      if (flag === undefined) continue;
+      if (parent.schema?.find((item) => item.id === flag)?.type !== "boolean")
+        return { code: "HIERARCHY_CHILD_FLAG", at, params };
+    }
+  return undefined;
+}
+
+/**
+ * ADR-351 Decision 1 — a definition that needs the formula engine before it can be judged: rows are
+ * grouped, dated or folded by a computed field, so a cycle runs through the formula's own reads. Async
+ * entry points (`prepareDerivedCheck`) load the engine; without it the definition is not accepted.
+ */
+export function derivedCheckNeedsEngine(
+  collections: readonly DefinitionCollection[],
+): boolean {
+  const byId = new Map(collections.map((item) => [raw(item.id), item]));
+  const computed = (collection: string, id: string) =>
+    typeof byId
+      .get(raw(collection))
+      ?.schema?.find((field) => field.id === raw(id))?.formula === "string";
+  return collections.some((parent) =>
+    parent.schema?.some(
+      (field) =>
+        field.rollup &&
+        (computed(field.rollup.from.collectionId, field.rollup.from.field) ||
+          (field.rollup.field !== undefined &&
+            computed(field.rollup.from.collectionId, field.rollup.field)) ||
+          (typeof field.rollup.asOf === "object" &&
+            computed(parent.id, field.rollup.asOf.field))),
+    ),
+  );
 }
 
 // ── limits and the graph of derived fields (ADR-343 Phase 5 · Decision 6 · 8) ──────────────────
@@ -299,6 +364,8 @@ function limitAndGraphProblem(
     }
   // 2 · the graph
   const runtime = formulaRuntimeSync();
+  if (!runtime && derivedCheckNeedsEngine(collections))
+    return { code: "DERIVED_ENGINE_NOT_READY", at: "collections" };
   const edges = new Map<string, string[]>();
   const kind = new Map<string, "formula" | "rollup" | "limitPart">();
   for (const parent of collections)
@@ -309,12 +376,17 @@ function limitAndGraphProblem(
       if (field.rollup) {
         kind.set(node, "rollup");
         const child = field.rollup.from.collectionId;
+        // (ADR-351 Decision 1 — the field the rows are grouped by is read too: a computed parent
+        //  that reads its own children is a loop.)
         for (const id of [
+          field.rollup.from.field,
           field.rollup.field,
           field.rollup.orderBy?.field,
           ...whereFields(field.rollup.where),
         ])
           if (id !== undefined) out.push(nodeOf(child, raw(id)));
+        if (typeof field.rollup.asOf === "object")
+          out.push(nodeOf(parent.id, raw(field.rollup.asOf.field)));
         const period = byId
           .get(raw(child))
           ?.periods?.find((item) => item.id === field.rollup!.period) as

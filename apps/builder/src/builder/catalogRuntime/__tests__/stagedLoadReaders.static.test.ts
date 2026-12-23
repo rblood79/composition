@@ -126,9 +126,9 @@ const KNOWN_BY_ID = new Map<string, readonly [number, string, string]>([
   [
     "packages/shared/src/catalog/runtime/catalogPreviewSession.ts",
     [
-      7,
+      8,
       "P",
-      "Preview session (ADR-315 증분 5g — a collection's Table records, `boundTableRecords` · ADR-323 — a drawn Timeline loads every page, `timelinesRead` · ADR-327 — a drawn Chart loads every page, `chartReadsWhole` · ADR-338 — a drawn list loads what it points at, `referenceReads`)",
+      "Preview session (ADR-315 증분 5g — a collection's Table records, `boundTableRecords` · ADR-323 — a drawn Timeline loads every page, `timelinesRead` · ADR-327 — a drawn Chart loads every page, `chartReadsWhole` · ADR-338 — a drawn list loads what it points at, `referenceReads` · ADR-351 — the elements an edit may come from, `boundScreens`)",
     ],
   ],
   [

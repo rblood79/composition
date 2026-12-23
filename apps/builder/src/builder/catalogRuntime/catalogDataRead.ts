@@ -25,7 +25,7 @@ import type {
 import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
 import {
   cascaderBranchKeys,
-  cascaderFieldKey,
+  cascaderLevelHierarchy,
   cascaderLoadsLevels,
   collectionRowKeyOf,
 } from "../../../../../packages/shared/src/catalog/runtime/cascaderLevels";
@@ -34,6 +34,11 @@ import {
   catalogRowListMeta,
 } from "../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import type { ApiEndpointDefinition } from "../../../../../packages/shared/src/types/collection.types";
+import {
+  collectionHierarchies,
+  fieldMapOf,
+} from "../../../../../packages/shared/src/collections/hierarchy";
+import { runtimeRowsWhole } from "../panels/datatable/utils/runtimeReadBasis";
 import type { CatalogRowSlices } from "../../../../../packages/shared/src/catalog/runtime/tableRowSlices";
 import type { DataField, DataTable } from "../../types/builder/data.types";
 import { useDataStore } from "../stores/data";
@@ -65,6 +70,7 @@ const tableCache = new WeakMap<
   {
     projectId: string;
     runtime: Row[] | undefined;
+    partial: boolean;
     rows: readonly unknown[];
     table: DataTable;
   }
@@ -74,6 +80,11 @@ export function fromCollectionEntry(
   projectId: string,
   runtime?: Row[],
   reader?: Pick<Reader, "projectId" | "getEntry">,
+  /**
+   * ADR-351 Decision 7 — the API rows of a hierarchy that are not known to be every row: a child
+   * rollup reads them as unknown, as the Preview does (`hierarchyRowsWhole`).
+   */
+  partial = false,
 ): DataTable {
   const rows =
     isPagesSystemCollection(entry) && reader
@@ -84,6 +95,7 @@ export function fromCollectionEntry(
     cached &&
     cached.projectId === projectId &&
     cached.runtime === runtime &&
+    cached.partial === partial &&
     cached.rows === rows
   )
     return cached.table;
@@ -97,6 +109,7 @@ export function fromCollectionEntry(
     schema: entry.schema as unknown as DataField[],
     mockData: rows as Row[],
     ...(runtime ? { runtimeData: runtime } : {}),
+    ...(partial ? { referenceRows: { rows: runtime, partial } } : {}),
     useMockData: entry.useMockData,
     ...(entry.keyField !== undefined ? { keyField: entry.keyField } : {}),
     ...(entry.titleField !== undefined ? { titleField: entry.titleField } : {}),
@@ -108,7 +121,7 @@ export function fromCollectionEntry(
     ...(entry.save ? { save: entry.save } : {}),
     ...(entry.system ? { system: entry.system } : {}),
   };
-  tableCache.set(entry, { projectId, runtime, rows, table });
+  tableCache.set(entry, { projectId, runtime, partial, rows, table });
   return table;
 }
 
@@ -155,7 +168,11 @@ export function catalogCollectionTables(
    * store: the Data panel · Data source · AI pick from it). Row readers (Canvas · Code view) read
    * the document's entries only — nothing binds to an entry that does not exist.
    */
-  options: { virtualPages?: boolean } = {},
+  options: {
+    virtualPages?: boolean;
+    /** Mark the API rows of a hierarchy not known to be every row (the Canvas's rows). */
+    markPartial?: boolean;
+  } = {},
 ): DataTable[] {
   const projectId = catalogDataProjectId(reader);
   const entries = entriesOf(reader, "collection");
@@ -166,14 +183,21 @@ export function catalogCollectionTables(
   return [
     ...(pages ? [pages] : []),
     ...entries.filter((entry) => !isPagesSystemCollection(entry)),
-  ].map((entry) =>
-    fromCollectionEntry(
+  ].map((entry) => {
+    const id = rawId(entry.id, COLLECTION);
+    const rows = runtime.get(id);
+    return fromCollectionEntry(
       entry,
       projectId,
-      runtime.get(rawId(entry.id, COLLECTION)),
+      rows,
       reader,
-    ),
-  );
+      !!options.markPartial &&
+        !!rows &&
+        !entry.useMockData &&
+        collectionHierarchies(entry.schema).length > 0 &&
+        !runtimeRowsWhole(useDataStore.getState(), id),
+    );
+  });
 }
 
 /**
@@ -193,7 +217,22 @@ export function catalogBuilderBoundRows(
   ownerId?: NodeId,
   slices?: CatalogRowSlices,
 ): CatalogBoundRows | undefined {
-  const tables = catalogCollectionTables(reader);
+  const tables = catalogCollectionTables(reader, undefined, {
+    markPartial: true,
+  });
+  // (ADR-351 Decision 5 — the Canvas has no Table state: it shows the authored 「Hierarchy」, as the
+  //  Preview does when it opens.)
+  if (slices?.treeBy)
+    binding = {
+      ...binding,
+      fieldMap: fieldMapOf(
+        tables.find(
+          (table) => table.id === rawId(binding.collectionId, COLLECTION),
+        )?.schema,
+        binding.fieldMap,
+        slices.treeBy,
+      ),
+    };
   const owner = ownerId ? reader.getEntry(ownerId) : undefined;
   // (The display as the Preview reads it — a Gantt's Table is virtual by default, `rowDisplay`.)
   const display = owner?.kind === "node" ? owner.rowDisplay : undefined;
@@ -266,10 +305,16 @@ function cascaderLevelsRead(
     return undefined;
   const type = definitionTypeName(reader, owner.definitionId);
   if (type !== "Cascader" && type !== "CascaderItem") return undefined;
+  const hierarchy = cascaderLevelHierarchy(
+    table,
+    endpoint as unknown as ApiEndpointDefinition | undefined,
+    binding.fieldMap,
+  );
+  if (!hierarchy) return undefined;
   return cascaderBranchKeys(
     table!.runtimeData ?? table!.mockData ?? [],
     collectionRowKeyOf(table),
-    cascaderFieldKey(table, binding.fieldMap.hasChildren),
+    hierarchy.childFlag?.key,
   );
 }
 

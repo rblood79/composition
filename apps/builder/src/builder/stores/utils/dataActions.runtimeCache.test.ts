@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiEndpoint, DataTable } from "../../../types/builder/data.types";
 import type { CollectionRuntimeRow } from "@composition/shared";
 import { computeSourceRev } from "../../panels/datatable/utils/sourceRev";
+import {
+  runtimeReadBasis,
+  wholeRuntimeTables,
+} from "../../panels/datatable/utils/runtimeReadBasis";
 
 // getSecretRevisions → 빈 맵 (secret 없음)
 vi.mock("../../panels/datatable/utils/secretVault", () => ({
@@ -115,6 +119,63 @@ describe("createHydrateRuntimeCacheAction", () => {
       { name: "a", age: 1 },
     ]);
     expect(runtimeStore.deleted).toEqual([]);
+  });
+
+  it("ADR-351 — rows read whole stay whole over a reload, until the hierarchy they were walked by changes", async () => {
+    const up = (hasChildren?: string): DataTable =>
+      table({
+        keyField: "f1",
+        schema: [
+          { id: "f1", key: "name", type: "string" },
+          { id: "f2", key: "kids", type: "boolean" },
+          {
+            id: "f3",
+            key: "up",
+            type: "reference",
+            reference: {
+              collectionId: "c1",
+              keyField: "f1",
+              hierarchy: {
+                name: "Up",
+                kind: "other",
+                ...(hasChildren ? { hasChildren } : {}),
+              },
+            },
+          },
+        ],
+      });
+    const ep = endpoint({
+      querySerialization: {
+        kind: "suffix",
+        childParentParams: { up: "of" },
+        childTopParam: { name: "level", value: "top" },
+      },
+    } as Partial<ApiEndpoint>);
+    const reloaded = async (now: DataTable) => {
+      runtimeStore.rows.set("c1", {
+        collectionId: "c1",
+        project_id: "p",
+        runtimeData: [{ name: "a", up: null }],
+        sourceRev: validRev(up(), ep),
+        complete: true,
+        basis: runtimeReadBasis(ep, up()),
+        updated_at: "t",
+      });
+      const { state, set, get } = makeStore([now], [ep]);
+      await createHydrateRuntimeCacheAction(set, get)("p");
+      return {
+        rows: state.collections.get("c1")!.runtimeData,
+        whole: wholeRuntimeTables(state as never),
+      };
+    };
+    expect(await reloaded(up())).toEqual({
+      rows: [{ name: "a", up: null }],
+      whole: ["c1"],
+    });
+    expect(await reloaded(up("f2"))).toEqual({
+      rows: [{ name: "a", up: null }],
+      whole: [],
+    });
   });
 
   it("지문 불일치(엔드포인트 path 변경) → 캐시 폐기, runtimeData 미복원", async () => {

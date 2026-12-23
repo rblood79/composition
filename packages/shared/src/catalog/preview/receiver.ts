@@ -1,4 +1,6 @@
 import { CatalogGraph, createCatalogGraph } from "../document/graph";
+import { CatalogValidationError } from "../document/validation";
+import { loadFormulaEngine } from "../../collections/formula/engine";
 import type { CatalogLibrary, EntryId } from "../document/types";
 import {
   applyCatalogTransaction,
@@ -115,6 +117,15 @@ export class CatalogPreviewReceiver {
           throw new Error("CATALOG_PREVIEW_PROJECT_MISMATCH");
         graph = createCatalogGraph(message.document, this.library);
       } catch (error) {
+        // (ADR-351 — a document whose check needs the formula engine: the same snapshot is read
+        //  again once it is here. Deltas meanwhile find no graph and ask for one.)
+        if (
+          error instanceof CatalogValidationError &&
+          error.code === "DERIVED_ENGINE_NOT_READY"
+        ) {
+          void loadFormulaEngine().then(() => this.receive(value));
+          return { kind: "ignored" };
+        }
         return { kind: "rejected", error };
       }
       this.current = graph;

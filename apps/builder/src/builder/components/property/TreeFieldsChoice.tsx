@@ -1,34 +1,31 @@
-import { catalogRuntimeData } from "../../../../../../packages/shared/src/catalog/runtime/catalogData";
 import { useI18n } from "@/i18n";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
 import {
-  catalogBoundRows,
-  dataCollectionIdOf,
-} from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
+  boundHierarchy,
+  collectionHierarchies,
+} from "../../../../../../packages/shared/src/collections/hierarchy";
 import { runCatalogCommand } from "../../catalogRuntime/commandRunner";
 import { useCatalogStepReading } from "../../catalogRuntime/react.runtime";
 import type { CatalogWorkspace } from "../../catalogRuntime/workspace";
 import { ActionIconButton } from "../ui";
 import { ACTION_ICONS } from "../../config/actionIcons";
 import { iconProps } from "../../../utils/ui/uiConstants";
-import { PropertyInput } from "./PropertyInput";
 import { PropertyRowMenu } from "./PropertyRowMenu";
 import { PropertySelect } from "./PropertySelect";
 
-/** One hierarchy a Table may be shown by (`treeFields` — field ids as a binding names them). */
+/** One hierarchy a Table may be shown by (`treeFields` — the id of its parent field). */
 interface TreeFieldEntry {
   readonly parentId: string;
-  readonly hasChildren?: string;
-  readonly label: string;
 }
 
 const NONE = "\u0000none";
+const raw = (ref: string) => ref.replace(/^data:field:/, "");
 
 /**
- * ADR-342 Decision 8 (사용자 결정 7) — the hierarchies one Table may be shown by: each a parent field
- * (a computed field that makes a code prefix's parent key counts — ADR-291), the boolean field its
- * rows say they have children by, and a name. 「처음 보이는 계층」 is the Table's `treeBy`. The
- * viewer's choice is the Table state `treeBy` (a rule's Do), never the document.
+ * ADR-342 Decision 8 (사용자 결정 7) — the hierarchies one Table may be shown by, each one its
+ * collection declares (ADR-351 — the name · kind · 「has children」 field are the declaration's).
+ * 「처음 보이는 계층」 is the Table's `treeBy`. The viewer's choice is the Table state `treeBy` (a
+ * rule's Do), never the document.
  */
 export default function TreeFieldsChoice({
   workspace,
@@ -43,42 +40,18 @@ export default function TreeFieldsChoice({
     if (target?.kind !== "node") return undefined;
     const node = workspace.runtime.graph.getEntry(target.id);
     if (node?.kind !== "node" || !node.binding) return undefined;
-    const record = workspace.root.domInputs.get(elementId);
+    const props = workspace.root.domInputs.get(elementId)?.props;
     const collection = workspace.runtime.graph.getEntry(
-      `data:collection:${dataCollectionIdOf(node.binding.collectionId)}` as never,
-    ) as { schema?: { id?: string; key: string; type?: string }[] } | undefined;
-    const list = record?.props.treeFields;
-    const bound = catalogBoundRows(
-      {
-        ...node.binding,
-        fieldMap: {
-          ...node.binding.fieldMap,
-          ...(typeof record?.props.treeBy === "string"
-            ? {
-                parentId:
-                  `data:field:${record.props.treeBy.replace(/^data:field:/, "")}` as const,
-              }
-            : {}),
-        },
-      },
-      catalogRuntimeData(workspace.runtime.graph).collections,
-      "items",
-      1,
-      0,
-      { tree: { expanded: "all" } },
+      node.binding.collectionId,
     );
+    const schema = collection?.kind === "collection" ? collection.schema : [];
+    const list = props?.treeFields;
     return {
       target,
-      cycles: bound?.treeCycles,
-      own: node.binding.fieldMap.parentId?.replace(/^data:field:/, ""),
-      schema: (collection?.schema ?? []).filter(
-        (field) => typeof field.id === "string" && field.id,
-      ) as { id: string; key: string; type?: string }[],
+      own: boundHierarchy(schema, node.binding.fieldMap),
+      declared: collectionHierarchies(schema),
       entries: (Array.isArray(list) ? list : []) as unknown as TreeFieldEntry[],
-      by:
-        typeof record?.props.treeBy === "string"
-          ? record.props.treeBy
-          : undefined,
+      by: typeof props?.treeBy === "string" ? props.treeBy : undefined,
     };
   });
   if (!state) return null;
@@ -101,21 +74,14 @@ export default function TreeFieldsChoice({
         },
       }),
     );
-  const parents = state.schema.filter(
-    (field) => field.type === "string" || field.type === "number",
+  const nameOf = (ref: string) =>
+    state.declared.find((item) => item.fieldId === raw(ref))?.name ?? "";
+  const listed = new Set(state.entries.map((entry) => raw(entry.parentId)));
+  // (The one the connection shows is a choice already.)
+  const free = state.declared.filter(
+    (item) => !listed.has(item.fieldId) && item.fieldId !== state.own?.fieldId,
   );
-  const flags = state.schema.filter((field) => field.type === "boolean");
-  const update = (index: number, patch: Partial<TreeFieldEntry>) =>
-    write(
-      state.entries.map((entry, at) => {
-        if (at !== index) return entry;
-        const merged: Record<string, unknown> = { ...entry, ...patch };
-        for (const key of Object.keys(merged))
-          if (merged[key] === "" || merged[key] === undefined)
-            delete merged[key];
-        return { parentId: "", label: "", ...merged } as TreeFieldEntry;
-      }),
-    );
+  if (!state.entries.length && !free.length) return null;
   const label = t("propertiesPanel.treeFieldsTitle");
   return (
     <div className="binding-tree-fields" style={{ display: "contents" }}>
@@ -124,15 +90,9 @@ export default function TreeFieldsChoice({
         <ActionIconButton
           aria-label={t("propertiesPanel.treeFieldAdd")}
           tooltip={t("propertiesPanel.treeFieldAdd")}
+          isDisabled={!free.length}
           onPress={() =>
-            write([
-              ...state.entries,
-              {
-                parentId:
-                  parents.find((field) => field.id !== state.own)?.id ?? "",
-                label: "",
-              },
-            ])
+            write([...state.entries, { parentId: free[0]!.fieldId }])
           }
         >
           <ACTION_ICONS.add
@@ -142,65 +102,36 @@ export default function TreeFieldsChoice({
           />
         </ActionIconButton>
       </div>
-      {state.cycles?.length ? (
-        <div role="status" className="binding-empty">
-          {t("propertiesPanel.treeCycleHint")}
-          {state.cycles.map((cycle, index) => (
-            <p key={index}>{cycle.join(" → ")}</p>
-          ))}
-        </div>
-      ) : null}
       {state.entries.map((entry, index) => (
-        <div
-          key={index}
-          className="binding-tree-field"
-          style={{ display: "contents" }}
-        >
-          <div className="fieldset-row">
-            <PropertySelect
-              label={t("propertiesPanel.treeFieldParent")}
-              value={entry.parentId}
-              options={parents.map((field) => ({
-                value: field.id,
-                label: field.key,
-              }))}
-              translateOptions={false}
-              onChange={(next) => update(index, { parentId: String(next) })}
-            />
-            <PropertyRowMenu
-              label={`${label} ${index + 1}`}
-              items={[
-                { id: "remove", label: t("propertiesPanel.treeFieldRemove") },
-              ]}
-              onAction={() =>
-                write(state.entries.filter((_, at) => at !== index))
-              }
-            />
-          </div>
-          <div className="fieldset-row">
-            <PropertySelect
-              label={t("propertiesPanel.treeFieldHasChildren")}
-              value={entry.hasChildren ?? NONE}
-              options={[
-                { value: NONE, label: t("propertiesPanel.treeFieldNone") },
-                ...flags.map((field) => ({
-                  value: field.id,
-                  label: field.key,
-                })),
-              ]}
-              translateOptions={false}
-              onChange={(next) =>
-                update(index, {
-                  hasChildren: next === NONE ? undefined : String(next),
-                })
-              }
-            />
-            <PropertyInput
-              label={t("propertiesPanel.treeFieldName")}
-              value={entry.label}
-              onChange={(text) => update(index, { label: text })}
-            />
-          </div>
+        <div className="fieldset-row" data-wide key={raw(entry.parentId)}>
+          <PropertySelect
+            label={t("propertiesPanel.hierarchy")}
+            value={raw(entry.parentId)}
+            options={state.declared
+              .filter(
+                (item) =>
+                  item.fieldId === raw(entry.parentId) ||
+                  !listed.has(item.fieldId),
+              )
+              .map((item) => ({ value: item.fieldId, label: item.name }))}
+            translateOptions={false}
+            onChange={(next) =>
+              write(
+                state.entries.map((other, at) =>
+                  at === index ? { parentId: String(next) } : other,
+                ),
+              )
+            }
+          />
+          <PropertyRowMenu
+            label={`${label} ${index + 1}`}
+            items={[
+              { id: "remove", label: t("propertiesPanel.treeFieldRemove") },
+            ]}
+            onAction={() =>
+              write(state.entries.filter((_, at) => at !== index))
+            }
+          />
         </div>
       ))}
       {state.entries.length > 0 && (
@@ -208,33 +139,21 @@ export default function TreeFieldsChoice({
           label={t("propertiesPanel.treeFieldDefault")}
           value={state.by ?? NONE}
           options={[
-            ...(state.own
-              ? [
-                  {
-                    value: NONE,
-                    label:
-                      state.schema.find((f) => f.id === state.own)?.key ?? "",
-                  },
-                ]
-              : []),
+            ...(state.own ? [{ value: NONE, label: state.own.name }] : []),
             ...state.entries
-              .filter((entry) => entry.parentId)
+              .filter((entry) => raw(entry.parentId) !== state.own?.fieldId)
               .map((entry) => ({
                 value: entry.parentId,
-                label:
-                  entry.label ||
-                  state.schema.find((f) => f.id === entry.parentId)?.key ||
-                  "",
+                label: nameOf(entry.parentId),
               })),
           ]}
           translateOptions={false}
           onChange={(next) =>
-            write(state.entries, next === NONE ? undefined : String(next))
+            write(state.entries, next === NONE ? "" : String(next))
           }
         />
       )}
       <div className="binding-empty" role="note">
-        {t("propertiesPanel.treeFieldComputedHint")}
         <p>{t("propertiesPanel.treeFilterScopeHint")}</p>
       </div>
     </div>

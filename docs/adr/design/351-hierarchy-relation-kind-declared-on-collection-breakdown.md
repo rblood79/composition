@@ -1,19 +1,19 @@
 # ADR-351 구현 breakdown — 계층 관계 종류
 
-> 본문: [351-hierarchy-relation-kind-declared-on-collection.md](../351-hierarchy-relation-kind-declared-on-collection.md)
+> 본문: [351-hierarchy-relation-kind-declared-on-collection.md](../completed/351-hierarchy-relation-kind-declared-on-collection.md)
 >
 > 경로는 `packages/shared/src/` 기준이고 `B/` = `apps/builder/src/builder/` 다. 줄 번호는 2026-12-22 조사 (HEAD `2001dbc10c`, §2.4 는 리뷰 Round 1 대조 HEAD `bbd6a8f0d1`) 의 것이며 Phase 0 에서 다시 맞춘다.
 
 ## 1. Phase
 
-| Phase | 내용                                                                                                                                                                                                                | Gate                 | 상태   |
-| :---: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------ |
-|   0   | 인벤토리 고정 (§2) · 행 key 규칙 · Cascader 자식 유무 형 · 정상 계산 부모와 정의 순환의 현재 결과 · 자기 참조·편집·부모 열 없는 표의 반례 · 요청 기록 (글자·수·순서) · 외부 사례 (§8)                               | G0                   | 미착수 |
-|   1   | 선언·검증 (commit · load) · 파생 의존 그래프 (`rollup.from.field`) · 단일 읽기 (`fieldReferenceOf`) · 열 설정 · Pages 시스템 계층 · 사용자 결정 1 · 2 · 4 · 9                                                       | G3 (Phase 2 와 함께) | 미착수 |
-|   2   | 공통 계층 읽기와 바인딩 검증 · `treeFields` · Canvas·Preview·Gantt · 편집 덧씌움 · 참조 조회와 완전성 판정 · 계층 합계 · 새 계층과 빠른 연결 · Cascader 및 endpoint 설정 (§4) · contract +1 · 사용자 결정 6 · 7 · 8 | G2 · G3 · G7         | 미착수 |
-|   3   | 점검 — 공통 입력 · 판정 함수 · `cycle` · 계층 필드의 `missing` · `ambiguous` · 데이터 점검 줄 · 열 설정 진단 (전체 읽기 결과 포함) · Tree 의 순환 안내 · 사용자 결정 3                                              | G1 · G4              | 미착수 |
-|   4   | 수준별 전체 읽기 절차를 shared 로 옮겨 Builder 에 연결 · 완전성 판정 재사용 · G2 재검증                                                                                                                             | G5 · G2              | 미착수 |
-|   5   | 하위 목록 (역방향 후보) · 가져오기 제안 · 사용자 결정 5 · 닫기                                                                                                                                                      | G6                   | 미착수 |
+| Phase | 내용                                                                                                                                                                                                                | Gate                 | 상태              |
+| :---: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------------- |
+|   0   | 인벤토리 고정 (§2) · 행 key 규칙 · Cascader 자식 유무 형 · 정상 계산 부모와 정의 순환의 현재 결과 · 자기 참조·편집·부모 열 없는 표의 반례 · 요청 기록 (글자·수·순서) · 외부 사례 (§8)                               | G0                   | 완료 (2026-12-22) |
+|   1   | 선언·검증 (commit · load) · 파생 의존 그래프 (`rollup.from.field`) · 단일 읽기 (`fieldReferenceOf`) · 열 설정 · Pages 시스템 계층 · 사용자 결정 1 · 2 · 4 · 9                                                       | G3 (Phase 2 와 함께) | 완료 (2026-12-22) |
+|   2   | 공통 계층 읽기와 바인딩 검증 · `treeFields` · Canvas·Preview·Gantt · 편집 덧씌움 · 참조 조회와 완전성 판정 · 계층 합계 · 새 계층과 빠른 연결 · Cascader 및 endpoint 설정 (§4) · contract +1 · 사용자 결정 6 · 7 · 8 | G2 · G3 · G7         | 완료 (2026-12-22) |
+|   3   | 점검 — 공통 입력 · 판정 함수 · `cycle` · 계층 필드의 `missing` · `ambiguous` · 데이터 점검 줄 · 열 설정 진단 (전체 읽기 결과 포함) · Tree 의 순환 안내 · 사용자 결정 3                                              | G1 · G4              | 완료 (2026-12-22) |
+|   4   | 수준별 전체 읽기 절차를 shared 로 옮겨 Builder 에 연결 · 완전성 판정 재사용 · G2 재검증                                                                                                                             | G5 · G2              | 완료 (2026-12-22) |
+|   5   | 하위 목록 (역방향 후보) · 가져오기 제안 · 사용자 결정 5 · 닫기                                                                                                                                                      | G6                   | 완료 (2026-12-22) |
 
 Phase 1 · 2 는 한 묶음으로 닫아야 문서가 열린다 — Phase 1 만 넣으면 선언은 있는데 화면이 그것을 읽지 않는 상태 (본문 대안 D) 가 된다. contract 는 Phase 2 를 닫을 때 한 번 올린다.
 
@@ -99,6 +99,7 @@ reference: {
 | 조건                                                                                                 | 길                    |
 | ---------------------------------------------------------------------------------------------------- | --------------------- |
 | `hierarchy` 는 `collectionId` 가 자기 표일 때만                                                      | commit · load         |
+| 자기 표를 가리키는 참조는 `hierarchy` 가 있어야 한다 (사용자 결정 2)                                 | commit · load         |
 | `keyField` = 그 표의 `CollectionEntry.keyField`                                                      | commit · load         |
 | `hasChildren` 은 같은 표의 맨 위 필드 (형은 Phase 0 — §8)                                            | commit · load         |
 | `parentFromRequest` 는 요청으로 채우는 계층에만 지정하고 계산 부모와 함께 쓸 수 없다 (결정 8 권장안) | commit · load         |
@@ -224,3 +225,62 @@ reference: {
 - 2026-12-22 [Round 2 설계 수리 검증](../reviews/351.md) — HEAD `4c1fdc4273` 기준으로 기존 반례와 설계의 판정·시험 시점을 대조했다. h1·h2·h3의 Preview 요청은 가짜 서버로 다시 확인했다. h8은 G0에서 결함을 재현하고 G3에서 거절을 확인한다. 설계 미해결 0건이며 Phase 0 ~ 5의 구현 및 실측은 미착수다.
 
 (Phase 를 닫을 때 시험 명령 · 성능 측정 · evaluator 결과를 여기에 적는다 — 본문 Gates 머리말)
+
+### Phase 0 — 2026-12-22 (HEAD `b44c66705c`, 코드는 리뷰 Round 2 의 `4c1fdc4273` 과 같다)
+
+**시험 명령과 결과**
+
+- `pnpm -F @composition/builder exec vitest run src/preview/catalog/__tests__/adr351Requests.test.tsx` — 2 통과. 지금 코드의 요청 (글자·수·순서) 을 `fixtures/adr351-requests.json` 에 고정했다 (G2 대조군): body childRows · wholeTree · 수준별 순회 · 일반 목록 동시 · suffix · 템플릿 · 계층 둘 전환 · 대체 계층 · 숫자 key 둘, Cascader 단계 요청은 시험 본문에 고정.
+  - 대체 계층 (Decision 12-1): 지금은 화면의 자식 유무 (`lkids`) 로 묻고 `treeMismatch`.
+  - 숫자 key (12-2): 선언 key 가 없으면 `parent: "5"`, 이미 선언돼 있으면 `5` — 달라지는 것은 key 를 새로 선언하는 표뿐이다.
+- `pnpm -F @composition/shared exec vitest run src/collections/__tests__/adr351DerivedCycle.test.ts` — **RED 2** (계산 부모 ↔ 자식 수, 집계 `asOf.field` ↔ 자식 수) · 대조군 1 통과. §8 의 4: `asOf.field` 도 의존에서 빠져 있다 — Phase 1 에서 함께 넣는다.
+- 자기 참조 · 미저장 편집 · 부모 열 없는 단계 응답의 현재 결과는 리뷰 Round 1 (h1 · h6 · h11) 의 재현과 `adr326LevelBranches` 를 쓴다 (코드 변경 없음).
+
+**조사 결과 (§8)**
+
+- 2 — Cascader 가 boolean 아닌 열을 받는 문서화된 사유는 없다. **선언의 `hasChildren` 은 boolean 열만** 받는다. `adr342TreeScope.test.tsx:90` (글자 열) 은 고친다.
+- 6 — EventCalendar · Timeline · Code 보기는 부모 key 를 계층으로 쓰지 않는다.
+- 7 — Dataverse 「표마다 계층 하나」 는 [문서](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/query-visualize-hierarchical-data)로 확인. Salesforce 줄은 본문을 읽지 못해 미확인 (결정의 근거가 아니다).
+- 8 — contract 107, origin/main 에 새 커밋 없음.
+- 10 — 서버가 안 보내는 필드는 빈 칸이고 형 검사 · 점검에서 건너뛴다. 「받지 못한 필드」 개념은 없다.
+- 11 — §2.4 밖의 경로: `collectionStore.insertParent` · `collectionSave.ts` (서버 발급 부모 key 를 부모 열에 채움), 상호작용 `append` · `insert` · `move` · Tree 끌어 놓기 (`parentKey` 는 순서 기록에만 — 부모 열에 안 쓴다), `Tree.tsx` (`treeBy` 미적용) · `CatalogFilterSection` · `authoringNotices` · `compositionRoot` (Breadcrumbs). **Gantt 행 끌기는 보기 순서만 바꾸고 부모 열을 쓰지 않는다** — §4.1 · G7 의 「이동은 조립 열」 은 지금 해당하는 쓰기가 없다.
+- 12 — 덧씌움은 `treeFieldKeyOf` 가 첫 Tree 바인딩만 본다 — Table 에만 계층이 있으면 `parentKey` 편집이 거절된다.
+- 14 — 표식 없는 자기 참조는 AI 제안 · Code 보기 · 문서 열기로 지금 들어온다. 문서 열기에는 표 사이 참조 검사가 없다 (`validateDerivedFields` 는 commit 만). `DataFieldReferenceSchema` (zod) 와 `fieldReferenceOf` 가 새 키를 버리므로 둘 다 넓힌다.
+- 바뀌어야 할 fixture: Preview 시험 14 · catalogRuntime 6 · 빠른 연결 2 · 순수 함수 6 파일, live 스크립트 13 파일, 프리셋 `categories.parentId` · `components.parentId` · `employees.managerId`.
+
+### Phase 1 ~ 5 — 2026-12-22 (작업 트리, HEAD `c5e0bbcbcc`)
+
+**사용자 결정 9건** — 모두 권장안 (본문 표).
+
+**실제 변경 규모** — 수정 143 파일 + 새 파일 21. 추정 (≈ 50 파일) 의 약 3배다. 늘어난 몫은 대부분 시험 · live 스크립트가 옛 부모 열 연결을 선언으로 바꾼 것이다. contract 107 → 108.
+
+**새 모듈** — `collections/hierarchy.ts` (계층 읽기 한 곳) · `hierarchyRows.ts` (순환 · 부모 없음 판정) · `wholeTree.ts` (수준별 전체 읽기) · `catalog/runtime/relationCheck.ts`, `B/catalogRuntime/connectNewHierarchy.ts` · `B/components/property/HierarchyChoice.tsx` · `B/panels/datatable/utils/hierarchyDeclaration.ts` · `ownTableReference.ts`.
+
+**게이트**
+
+| Gate | 결과 | 근거                                                                                                    |
+| ---- | ---- | ------------------------------------------------------------------------------------------------------- |
+| G1   | 통과 | `adr351HierarchyJudgment` · `adr351ShownHierarchy` · `DataCheckView`. 원복 RED 7 / 7                    |
+| G2   | 통과 | `adr351Requests` — Phase 0 에서 고정한 `fixtures/adr351-requests.json` 과 대조 (Decision 12 의 차이만)  |
+| G3   | 통과 | `adr351HierarchyRead.static` · `adr351DerivedCycle` · `adr351OpenWithoutEngine` · `adr326LevelBranches` |
+| G4   | 통과 | 아래                                                                                                    |
+| G5   | 통과 | `adr351TreeWholeParity` · `adr350WholeReadParity`                                                       |
+| G6   | 통과 | 본문 Live Exercise                                                                                      |
+| G7   | 통과 | `adr351ShownHierarchy` · `adr351OwnChildrenAggregate` · `adr351PartialRollup` · `adr351AnswerScope`     |
+
+**G4 측정** — 50 표 × 5,000 행 (표마다 순환 1,000 · 부모 없음 1,000), 14 쌍, Apple M4 Pro · headed Chrome 159 · 1600×1000 · DPR 1 · CPU 제한 없음 · visible · dev server · 50Hz. 프레임 p95 는 일부 수신 20.9 → 21.1 ms, 전체 수신 21.0 → 21.0 ms 로 차이가 0.5 ms 이하다. 구현 판독의 수리 전 코드로 쟀고, 수리는 데이터 점검의 읽기 경로를 바꾸지 않아 다시 재지 않았다.
+
+**성능 카운트** — `gate:perf-ratchet` 은 push 대상인 HEAD 를 재며 이 ADR 전부터 실패한다. 그래서 같은 하니스로 HEAD 와 작업 트리를 나란히 쟀다: 등급 A 카운트 8,070개 중 늘어난 것은 1개 (600 노드 zoom 의 `contentSurface.hits` 116 → 133, 캐시 적중 수이고 상한 133 이내), 줄어든 것은 21개다.
+
+**구현 판독** ([Round 3 · 4](../reviews/351.md)) — 판독 1회에서 HIGH 5 · MEDIUM 1, 수리 검증 1회에서 HIGH 2 · MEDIUM 2 가 재현됐고 모두 고쳤다. evaluator 가 찾은 3건 (첫 화면의 계층 · 그 때문에 막힌 Gantt 추가 · 선택칸 잘림) 도 고쳤다. 뒤의 7건은 `adr351AnswerScope` (8) 와 `adr351ShownHierarchy` 에 회귀 시험이 있고, 수정을 하나씩 되돌리면 해당 시험이 실패한다 (7 / 7, 바이트 복원 확인).
+
+**마지막 코드로 돌린 시험** — shared 4,914 통과. builder 12,549 통과 + 샌드박스가 Chromium 실행을 막는 2건 (`phase3GroupPair` · `phase3FrameClipPair`) 은 샌드박스 밖에서 3 / 3 통과. 전체 타입 검사 오류 0.
+
+**live 스크립트** — `adr342-g1` 11 · `g3` 7 · `g4` 6 · `g5` 7, `adr322-g4` 6 · `g5` 7 · `g6` 12, `adr326-g5` 28, `adr334-gantt-publish` 8 전부 통과. `data-ontology-fixes` 는 7 통과 · 2 실패이고 실패 둘 (`f1.canvas` · `f1.preview`) 은 ADR-350 때 HEAD 에서도 같다고 기록한 것이다.
+
+**남긴 것 (LOW deferred)**
+
+- 모든 단계를 한 번에 주면서 전 행의 부모를 `null` 로 보내는 서버는 「전체」 로 읽힌다 (`parentFromRequest`). 그런 서버 사례는 확인하지 못했다.
+- 필드를 바꾸면 Builder 의 「전체를 받음」 표시가 무효가 되어 Canvas 의 하위 집계가 다시 읽을 때까지 빈다 (ADR-350 의 근거 규칙 그대로).
+- 표의 전체 표시만 바뀌면 Canvas 가 스스로 다시 그리지 않는다. 평면 경로의 숨은 중복 key, 계산 엔진을 받는 동안의 Preview 스냅샷도 남긴다.
+- 화면에서 보지 못한 문구: 읽기 중단 사유 `treeRequestCap` · `treeUncounted` · `treeTopCollision` · `treeTemplateUndeclared` · `treeHierarchyUnmapped`, 매개변수 형식의 계층 칸, 가져오기의 계층 후보.

@@ -43,6 +43,13 @@ const REASON_KEY: Record<string, string> = {
   // ADR-347: a limit compared in another fixed unit · a reference's key field that is not a plain field.
   LIMIT_UNIT_MISMATCH: "operation.limitUnitMismatch",
   REFERENCE_KEY_FIELD: "operation.referenceKeyField",
+  // ADR-351: a hierarchy — the reference a collection holds to its own rows — and what names it.
+  HIERARCHY_REQUIRED: "operation.hierarchyRequired",
+  HIERARCHY_NOT_SELF: "operation.hierarchyNotSelf",
+  HIERARCHY_KEY: "operation.hierarchyKey",
+  HIERARCHY_CHILD_FLAG: "operation.hierarchyChildFlag",
+  HIERARCHY_BINDING: "operation.hierarchyBinding",
+  DERIVED_ENGINE_NOT_READY: "operation.derivedEngineNotReady",
   // A shared field definition (a collection's field reads another's): the rules its link met.
   SHARED_DEFINITION_CYCLE: "operation.sharedDefinitionCycle",
   SHARED_DEFINITION_MISSING: "operation.sharedDefinitionMissing",

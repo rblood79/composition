@@ -150,8 +150,18 @@ async function openGantt(
           id: "project-tasks",
           name: "Tasks",
           useMockData: true,
+          keyField: mode === "customKey" ? "code" : "key-field",
           schema: [
-            { id: "parent", key: "parent", type: "string" },
+            {
+              id: "parent",
+              key: "parent",
+              type: "string",
+              reference: {
+                collectionId: "project-tasks",
+                keyField: mode === "customKey" ? "code" : "key-field",
+                hierarchy: { name: "parent", kind: "containment" },
+              },
+            },
             { id: "team-field", key: "team", type: "string" },
             { id: "tone-field", key: "tone", type: "string" },
             { id: "subtasks", key: "subtasks", type: "array" },

@@ -129,6 +129,13 @@ export interface DataTablePreset {
 
   /** 기본 샘플 데이터 개수 */
   defaultSampleCount: number;
+
+  /** ADR-351 — 표의 계층: 부모 열 · 그 값이 가리키는 key 열 (둘 다 열 key) · 종류. */
+  hierarchy?: {
+    readonly parent: string;
+    readonly key: string;
+    readonly kind: import("../../../../../../../packages/shared/src/collections/fieldReference").HierarchyKind;
+  };
 }
 
 export type PresetDefinition = Omit<

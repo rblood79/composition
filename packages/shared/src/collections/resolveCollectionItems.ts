@@ -1,3 +1,5 @@
+import { boundHierarchy } from "./hierarchy";
+import { judgeHierarchy, shownHierarchy } from "./hierarchyRows";
 import type { FieldEncoding } from "./intake/encoding";
 import type {
   CatalogDataField,
@@ -304,6 +306,11 @@ export interface CollectionFieldRoles {
   /** Flat Tree rows: the field containing the parent item's value/key (null for roots). */
   parentId?: string;
   /**
+   * ADR-351 Decision 6 — the field a parent value names: the collection's declared key. An item's
+   * own key (`value` — what a list selects by, or one made for a row without it) is not it.
+   */
+  relationKey?: string;
+  /**
    * ADR-342 §4.3 — the field saying a row has child rows (a boolean): a server that answers a
    * parent's children says which rows to ask. Read by the tree whose children it answers.
    */
@@ -315,12 +322,7 @@ export interface CollectionFieldRoles {
   label?: string;
 }
 
-const FIELD_ROLE_KEYS = [
-  "value",
-  "children",
-  "parentId",
-  "hasChildren",
-] as const;
+const FIELD_ROLE_KEYS = ["value", "children", "parentId"] as const;
 
 /**
  * `dataBinding.fieldMap` (fieldId · v1 key) → 행 key. `schema` 가 있으면 `resolveField`
@@ -362,6 +364,10 @@ export function resolveFieldRoles(
     roles[role] = key;
   }
   if (roles.value === undefined && keyName !== undefined) roles.value = keyName;
+  // (ADR-351 Decision 4 — 「has children」 is the hierarchy's own, not a role a binding names.)
+  const hierarchy = boundHierarchy(schema, fieldMap);
+  if (hierarchy) roles.relationKey = hierarchy.keyField;
+  if (hierarchy?.childFlag) roles.hasChildren = hierarchy.childFlag.key;
   return withLabel(
     roles.value !== undefined ||
       roles.children !== undefined ||
@@ -546,67 +552,38 @@ export type CollectionTreeRows = CollectionTreeRow[] & {
 
 /**
  * Flat adjacency-list rows → tree rows for both the catalog projector and the direct Tree wrapper.
- * Source order is sibling order. Missing/ambiguous parents and cycles stay visible as roots.
+ * Source order is sibling order. Missing/ambiguous parents and cycles stay visible as roots. Whose
+ * parent is who is `judgeHierarchy`'s: by the declared key's value (`relationKey`); rows of a
+ * collection with none are matched by their item key.
  */
 export function parentRowsToTree(
   rows: readonly CollectionProjectionRow[],
   parentField: string,
+  relationKey?: string,
 ): CollectionTreeRows {
-  const nodes: CollectionTreeRow[] = rows.map((row) => ({ row, children: [] }));
-  const counts = new Map<string, number>();
-  for (const row of rows)
-    counts.set(row.itemKey, (counts.get(row.itemKey) ?? 0) + 1);
-  const byKey = new Map<string, CollectionTreeRow>();
-  for (const node of nodes)
-    if (counts.get(node.row.itemKey) === 1) byKey.set(node.row.itemKey, node);
-
-  const parentOf = new Map<CollectionTreeRow, CollectionTreeRow>();
-  for (const node of nodes) {
-    const item = node.row.item;
-    if (!isRecord(item)) continue;
-    const value = item[parentField];
-    if (typeof value !== "string" && typeof value !== "number") continue;
-    const key = String(value);
-    if (!key) continue;
-    const parent = byKey.get(key);
-    if (parent) parentOf.set(node, parent);
-  }
-
-  // Break one edge per cycle. Walk parent chains iteratively so deep trees stay stack-safe.
-  const cycles: string[][] = [];
-  const settled = new Set<CollectionTreeRow>();
-  for (const node of nodes) {
-    if (settled.has(node)) continue;
-    const path: CollectionTreeRow[] = [];
-    const position = new Map<CollectionTreeRow, number>();
-    let current: CollectionTreeRow | undefined = node;
-    while (current && !settled.has(current) && !position.has(current)) {
-      position.set(current, path.length);
-      path.push(current);
-      current = parentOf.get(current);
-    }
-    if (current && position.has(current)) {
-      const cycle = path.slice(position.get(current)!);
-      cycles.push([...cycle, current].map((node) => node.row.itemKey));
-      path.forEach((node) => {
-        node.cyclic = true;
-      });
-      parentOf.delete(current);
-    } else if (current?.cyclic) {
-      path.forEach((node) => {
-        node.cyclic = true;
-      });
-    }
-    path.forEach((item) => settled.add(item));
-  }
-
-  const roots: CollectionTreeRow[] = [];
-  for (const node of nodes) {
-    const parent = parentOf.get(node);
-    if (parent) parent.children.push(node);
-    else roots.push(node);
-  }
-  return cycles.length ? Object.assign(roots, { cycles }) : roots;
+  const judged = judgeHierarchy(
+    rows.map((row) => row.item),
+    parentField,
+    relationKey === undefined
+      ? (_item, index) => rows[index]!.itemKey
+      : (item) => (isRecord(item) ? item[relationKey] : undefined),
+  );
+  const { roots, children, cyclic, cycles } = shownHierarchy(
+    judged,
+    rows.map((_, index) => index),
+  );
+  const nodes = rows.map((row, index): CollectionTreeRow => ({
+    row,
+    children: [],
+    ...(cyclic.has(index) ? { cyclic: true as const } : {}),
+  }));
+  children.forEach((list, index) => {
+    if (list) nodes[index]!.children = list.map((child) => nodes[child]!);
+  });
+  const out = roots.map((index) => nodes[index]!);
+  return cycles.length
+    ? Object.assign(out, { cycles: cycles.map((cycle) => cycle.path) })
+    : out;
 }
 
 /**

@@ -5,6 +5,9 @@
  * views the format cannot carry whole are listed here (the format-change moment of the three
  * warnings — never silently dropped).
  */
+import { endpointReadsTemplate } from "../../../../../../../packages/shared/src/collections/executeCollectionEndpoint";
+import { collectionHierarchies } from "../../../../../../../packages/shared/src/collections/hierarchy";
+import type { ApiEndpointDefinition } from "../../../../../../../packages/shared/src/types/collection.types";
 import {
   useCallback,
   useEffect,
@@ -199,24 +202,6 @@ function CommitInput({
   );
 }
 
-/** `field=param, field=param` ⇄ a record (the child-row declarations a person types). */
-function pairsOf(text: string): Record<string, string> | undefined {
-  const out: Record<string, string> = {};
-  for (const part of text.split(",")) {
-    const [key, ...rest] = part.split("=");
-    const name = key?.trim();
-    const value = rest.join("=").trim();
-    if (name && value) out[name] = value;
-  }
-  return Object.keys(out).length ? out : undefined;
-}
-function pairsText(record: Readonly<Record<string, unknown>> | undefined) {
-  return record
-    ? Object.entries(record)
-        .map(([key, value]) => `${key}=${String(value)}`)
-        .join(", ")
-    : "";
-}
 /** `name=value` or `name=field:value, field:value` — the top-level parameter. */
 function topParamOf(text: string): EndpointQuerySerialization["childTopParam"] {
   const [name, ...rest] = text.split("=");
@@ -258,11 +243,30 @@ export function QueryFormatSection({
     [endpoint.querySerialization],
   );
   const views = useViewLimits(workspace, endpoint, format);
+  // (ADR-351 Decision 5 — the parent fields a server is asked by are the table's hierarchies; one a
+  //  computed column makes is none a server knows.)
+  const targetId = endpoint.targetCollectionId;
+  const schema = useDataStore((state) =>
+    targetId ? state.collections.get(targetId)?.schema : undefined,
+  );
+  const hierarchies = collectionHierarchies(schema).filter(
+    (item) => !item.computed,
+  );
+  const parentParams = format.childParentParams ?? {};
+  const parentRows = [
+    ...hierarchies.map((item) => ({ key: item.key, name: item.name })),
+    // (A field that is no hierarchy any more stays shown, so it can be cleared.)
+    ...Object.keys(parentParams)
+      .filter((key) => !hierarchies.some((item) => item.key === key))
+      .map((key) => ({ key, name: key })),
+  ];
   const suffixes = format.suffixes ?? DEFAULT_QUERY_SUFFIXES;
   const setFormat = (next: EndpointQuerySerialization) =>
     void save({
       querySerialization:
-        next.kind === "none" && !next.suffixes ? undefined : next,
+        next.kind === "none" && !next.suffixes && !next.childTemplateField
+          ? undefined
+          : next,
     });
   const setSuffix = (op: ViewComparison, text: string) => {
     const value = text.trim();
@@ -655,45 +659,69 @@ export function QueryFormatSection({
           }}
         />
       )}
+      {endpointReadsTemplate(
+        endpoint as unknown as ApiEndpointDefinition,
+        "parentKey",
+      ) && (
+        // (ADR-351 Decision 1 — a level-by-level address answers one hierarchy.)
+        <PropertySelect
+          label={dt("apiQueryChildTemplateField")}
+          value={format.childTemplateField ?? ""}
+          optionValueMode="literal"
+          translateOptions={false}
+          options={[
+            { value: "", label: dt("fieldReferenceNone") },
+            ...hierarchies.map((item) => ({
+              value: item.key,
+              label: item.name,
+            })),
+            ...(format.childTemplateField &&
+            !hierarchies.some((item) => item.key === format.childTemplateField)
+              ? [
+                  {
+                    value: format.childTemplateField,
+                    label: format.childTemplateField,
+                  },
+                ]
+              : []),
+          ]}
+          onChange={(key) => {
+            const { childTemplateField: _previous, ...rest } = format;
+            setFormat(key ? { ...rest, childTemplateField: key } : rest);
+          }}
+        />
+      )}
       {format.kind === "suffix" && (
         <>
-          <label className="datatable-api-query-row">
-            <span className="datatable-api-query-op">
-              {dt("apiQueryChildParams")}
-            </span>
-            <span className="react-aria-control react-aria-Group">
-              <CommitInput
-                key={`childParentParams:${pairsText(format.childParentParams)}`}
-                defaultValue={pairsText(format.childParentParams)}
-                placeholder={dt("apiQueryChildNotSent")}
-                onCommit={(text) => {
-                  const { childParentParams: _previous, ...rest } = format;
-                  const next = pairsOf(text);
-                  setFormat(next ? { ...rest, childParentParams: next } : rest);
-                }}
-              />
-            </span>
-          </label>
-          <label className="datatable-api-query-row">
-            <span className="datatable-api-query-op">
-              {dt("apiQueryChildTemplateField")}
-            </span>
-            <span className="react-aria-control react-aria-Group">
-              <CommitInput
-                key={`childTemplateField:${format.childTemplateField ?? ""}`}
-                defaultValue={format.childTemplateField ?? ""}
-                placeholder={dt("apiQueryChildNotSent")}
-                onCommit={(text) => {
-                  const { childTemplateField: _previous, ...rest } = format;
-                  setFormat(
-                    text.trim()
-                      ? { ...rest, childTemplateField: text.trim() }
-                      : rest,
-                  );
-                }}
-              />
-            </span>
-          </label>
+          {parentRows.length ? null : (
+            <p className="datatable-field-hint">{dt("apiQueryNoHierarchy")}</p>
+          )}
+          {parentRows.map(({ key, name }) => (
+            <label className="datatable-api-query-row" key={key}>
+              <span className="datatable-api-query-op">
+                {dt("apiQueryChildParam", { name })}
+              </span>
+              <span className="react-aria-control react-aria-Group">
+                <CommitInput
+                  key={`childParentParams:${key}:${String(parentParams[key] ?? "")}`}
+                  defaultValue={String(parentParams[key] ?? "")}
+                  placeholder={dt("apiQueryChildNotSent")}
+                  onCommit={(text) => {
+                    const { childParentParams: _previous, ...rest } = format;
+                    const { [key]: _param, ...others } = parentParams;
+                    const next = text.trim()
+                      ? { ...others, [key]: text.trim() }
+                      : others;
+                    setFormat(
+                      Object.keys(next).length
+                        ? { ...rest, childParentParams: next }
+                        : rest,
+                    );
+                  }}
+                />
+              </span>
+            </label>
+          ))}
           <label className="datatable-api-query-row">
             <span className="datatable-api-query-op">
               {dt("apiQueryChildTopParam")}

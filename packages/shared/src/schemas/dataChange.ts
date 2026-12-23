@@ -14,6 +14,7 @@
  * 필드 단위로 같다 — builder 가 shared 를 import 하므로 shared 쪽이 정의를 둔다.
  */
 import { z } from "zod";
+import { HIERARCHY_KINDS } from "../collections/fieldReference";
 import { VARIABLE_DEF_TYPES } from "../state/variable.types";
 import type { FieldEncoding } from "../collections/intake/encoding";
 import type {
@@ -70,6 +71,8 @@ export interface DataFieldReference {
   /** ADR-343 — the target's name for the other side of the reference (the related list's name). */
   inverseLabel?: string;
   constraints?: import("../collections/relationConstraints").RelationConstraints;
+  /** ADR-351 — set only on a reference to its own collection: the field is a hierarchy. */
+  hierarchy?: import("../collections/fieldReference").FieldHierarchy;
 }
 const DataFieldReferenceSchema = z.object({
   collectionId: z.string(),
@@ -82,6 +85,14 @@ const DataFieldReferenceSchema = z.object({
       max: z.number().int().nonnegative().optional(),
       serverUnique: z.boolean().optional(),
       noOverlap: z.string().min(1).optional(),
+    })
+    .optional(),
+  hierarchy: z
+    .object({
+      name: z.string().min(1),
+      kind: z.enum(HIERARCHY_KINDS),
+      hasChildren: z.string().min(1).optional(),
+      parentFromRequest: z.literal(true).optional(),
     })
     .optional(),
 });

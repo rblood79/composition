@@ -62,6 +62,8 @@ vi.mock("../../../stores/data", () => ({
         ["c1", collection],
         ...OTHERS.map((item) => [item.id, item] as const),
       ]),
+      runtimeReads: new Map(),
+      apiEndpoints: new Map(),
     }),
 }));
 vi.mock("../../../stores/toast", () => ({
@@ -584,7 +586,12 @@ describe("ColumnEditor — a reference's target (ADR-337 · 338)", () => {
   };
 
   it("Pages is not offered — a column of pages is the 「Page」 type", async () => {
-    expect((await offered()).options).toEqual(["Not chosen", "Teams"]);
+    // (ADR-351 — its own table only as a hierarchy.)
+    expect((await offered()).options).toEqual([
+      "Not chosen",
+      "Teams",
+      "This table (hierarchy)",
+    ]);
   });
 
   it("a column that points at Pages already keeps showing it", async () => {
@@ -593,7 +600,7 @@ describe("ColumnEditor — a reference's target (ADR-337 · 338)", () => {
       keyField: "f-pages-id",
     });
     expect(shown).toContain("Pages");
-    expect(options).toEqual(["Teams", "Pages"]);
+    expect(options).toEqual(["Teams", "Pages", "This table (hierarchy)"]);
   });
 
   it.each([

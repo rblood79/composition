@@ -9,6 +9,7 @@ import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
 import { openAdr280Preview } from "./support/adr280Harness";
+import { roles, withHierarchies } from "./support/hierarchy";
 
 /**
  * ADR-342 §4.1 · §4.3 — a Table whose server answers a parent's child rows (`childrenOf`). The
@@ -166,7 +167,10 @@ async function openTable(
       type: "CATALOG_DATA",
       version: 1,
       variables: [],
-      ...data,
+      ...withHierarchies(data, [
+        { parentId: "f-parent", hasChildren: "f-kids" },
+        { parentId: "f-loc", hasChildren: "f-lkids" },
+      ]),
     } as never);
   });
   const id = h.ids[0] as NodeId;
@@ -177,7 +181,7 @@ async function openTable(
         source: "dataTable",
         collectionId: "parts",
         name: "Parts",
-        fieldMap,
+        fieldMap: roles(fieldMap),
       } as never)!,
     ),
   );
@@ -216,10 +220,7 @@ async function openTable(
   return { h, table, rows, set, errors };
 }
 
-const FIELDS = [
-  { parentId: "f-parent", hasChildren: "f-kids", label: "Assembly" },
-  { parentId: "f-loc", hasChildren: "f-lkids", label: "Location" },
-];
+const FIELDS = [{ parentId: "f-parent" }, { parentId: "f-loc" }];
 
 async function openSwitchTable(format?: Record<string, unknown>) {
   const t = await openTable(bodyEndpoint(format));

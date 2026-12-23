@@ -81,7 +81,8 @@ const canvasView = (p, label) =>
     const records = root.canvasInputs;
     const typeOf = (r) => root.typeOf(r);
     const drawn = (r) => {
-      for (let c = r; c; c = records.get(c.parentId)) if (c.hidden) return false;
+      for (let c = r; c; c = records.get(c.parentId))
+        if (c.hidden) return false;
       return true;
     };
     const field = [...records.values()].find(
@@ -93,7 +94,10 @@ const canvasView = (p, label) =>
     if (!popover || !drawn(popover)) return { open: false };
     const box = h.canvas.boundsOf(popover.id);
     const rel = (b) =>
-      b && [b.x - box.x, b.y - box.y, b.width, b.height].map((v) => Math.round(v * 10) / 10);
+      b &&
+      [b.x - box.x, b.y - box.y, b.width, b.height].map(
+        (v) => Math.round(v * 10) / 10,
+      );
     const list = popover.children
       .map((id) => records.get(id))
       .find((r) => r && typeOf(r) === "CascaderList");
@@ -105,11 +109,15 @@ const canvasView = (p, label) =>
       const state = item.derivedProps?._cascaderRow;
       if (state === "row" || state === "open") {
         const whole = h.canvas.boundsOf(item.id);
-        const part = root.getGeometry([`${item.id}::part:cascader-row`]).get(`${item.id}::part:cascader-row`);
+        const part = root
+          .getGeometry([`${item.id}::part:cascader-row`])
+          .get(`${item.id}::part:cascader-row`);
         const rowBox = part ? { ...whole, height: part.height } : whole;
         // (A row in the list box's clip — the Preview's first screen, HC2.)
         if (rowBox.y < listBox.y + listBox.height - 1) {
-          const parts = item.children.map((c) => records.get(c)).filter(Boolean);
+          const parts = item.children
+            .map((c) => records.get(c))
+            .filter(Boolean);
           const labelPart = parts.find((c) => c.props.slot === "label");
           const check = parts.find((c) => c.props.slot === "selection");
           // (A branch row's item count — 사용자 결정 2026-11-29.)
@@ -120,8 +128,13 @@ const canvasView = (p, label) =>
             key: String(labelPart.derivedProps?.children ?? item.props.label),
             row: rel(rowBox),
             label: rel(h.canvas.boundsOf(labelPart.id)),
-            checked: !!check && drawn(check) && check.derivedProps?._selectionMarkHidden === false,
-            count: counted ? String(countPart.derivedProps?.children ?? "") : null,
+            checked:
+              !!check &&
+              drawn(check) &&
+              check.derivedProps?._selectionMarkHidden === false,
+            count: counted
+              ? String(countPart.derivedProps?.children ?? "")
+              : null,
             countRect: counted ? rel(h.canvas.boundsOf(countPart.id)) : null,
           });
         }
@@ -152,7 +165,15 @@ const canvasView = (p, label) =>
       menu && trailBox
         ? (() => {
             const m = root.getGeometry([menu.id]).get(menu.id);
-            return m && rel({ x: trailBox.x + m.x, y: trailBox.y + m.y, width: m.width, height: m.height });
+            return (
+              m &&
+              rel({
+                x: trailBox.x + m.x,
+                y: trailBox.y + m.y,
+                width: m.width,
+                height: m.height,
+              })
+            );
           })()
         : null;
     // (The head row — `Popover > frame > 「Back」 + SearchField`, 사용자 결정 2026-11-29.)
@@ -160,14 +181,17 @@ const canvasView = (p, label) =>
       .map((id) => records.get(id))
       .filter(Boolean)
       .flatMap((r) =>
-        typeOf(r) === "frame" ? r.children.map((id) => records.get(id)).filter(Boolean) : [r],
+        typeOf(r) === "frame"
+          ? r.children.map((id) => records.get(id)).filter(Boolean)
+          : [r],
       );
     const back = openParts.find((r) => r.props.slot === "back");
     const search = openParts.find((r) => typeOf(r) === "SearchField");
     return {
       open: true,
       box: [Math.round(box.width), Math.round(box.height)],
-      search: search && drawn(search) ? rel(h.canvas.boundsOf(search.id)) : null,
+      search:
+        search && drawn(search) ? rel(h.canvas.boundsOf(search.id)) : null,
       rows,
       crumbs,
       folder: !!menu,
@@ -183,15 +207,22 @@ const canvasView = (p, label) =>
 const domView = (p, label) =>
   p.evaluate((label) => {
     const field = [...document.querySelectorAll(".react-aria-Cascader")].find(
-      (el) => el.querySelector(".react-aria-Label")?.textContent?.startsWith(label),
+      (el) =>
+        el.querySelector(".react-aria-Label")?.textContent?.startsWith(label),
     );
-    const pops = [...document.querySelectorAll('.react-aria-Popover[data-trigger="Cascader"]')];
+    const pops = [
+      ...document.querySelectorAll(
+        '.react-aria-Popover[data-trigger="Cascader"]',
+      ),
+    ];
     const pop = pops[0];
     if (!field || !pop) return { open: false, pops: pops.length };
     const box = pop.getBoundingClientRect();
     const rel = (el) => {
       const r = el.getBoundingClientRect();
-      return [r.x - box.x, r.y - box.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+      return [r.x - box.x, r.y - box.y, r.width, r.height].map(
+        (v) => Math.round(v * 10) / 10,
+      );
     };
     const list = pop.querySelector(".react-aria-CascaderList");
     const listBox = list.getBoundingClientRect();
@@ -215,7 +246,11 @@ const domView = (p, label) =>
       });
     const trail = pop.querySelector(".react-aria-Breadcrumbs");
     const shown = trail
-      ? [...trail.querySelectorAll(".react-aria-Breadcrumb:not(.breadcrumb-menu)")]
+      ? [
+          ...trail.querySelectorAll(
+            ".react-aria-Breadcrumb:not(.breadcrumb-menu)",
+          ),
+        ]
       : [];
     const crumbs = shown.map((c) => c.textContent?.trim());
     const folderEl = trail?.querySelector(".breadcrumb-menu");
@@ -229,9 +264,12 @@ const domView = (p, label) =>
       crumbs,
       crumbRects: shown.map(rel),
       // (The folder's ActionButton — the Canvas's menu box is the button, its separator after it.)
-      menuRect: folderEl ? rel(folderEl.querySelector("button") ?? folderEl) : null,
+      menuRect: folderEl
+        ? rel(folderEl.querySelector("button") ?? folderEl)
+        : null,
       folder: !!folderEl,
-      back: back && getComputedStyle(back).display !== "none" ? rel(back) : null,
+      back:
+        back && getComputedStyle(back).display !== "none" ? rel(back) : null,
       backDisabled: !!back && back.disabled === true,
     };
   }, label);
@@ -261,16 +299,25 @@ const compare = (canvas, dom) => {
           why.push(`count-place:${row.key}`);
       });
     if (!sameRect(canvas.search, dom.search)) why.push("search");
-    if (JSON.stringify(canvas.crumbs) !== JSON.stringify(dom.crumbs)) why.push("crumbs");
+    if (JSON.stringify(canvas.crumbs) !== JSON.stringify(dom.crumbs))
+      why.push("crumbs");
     if (canvas.folder !== dom.folder) why.push("folder");
-    else if (canvas.folder && !sameRect(canvas.menuRect?.slice(0, 2), dom.menuRect?.slice(0, 2)))
+    else if (
+      canvas.folder &&
+      !sameRect(canvas.menuRect?.slice(0, 2), dom.menuRect?.slice(0, 2))
+    )
       why.push("folder-place");
     if (
       canvas.crumbRects.length !== dom.crumbRects.length ||
-      canvas.crumbRects.some((r, i) => !sameRect(r?.slice(0, 2), dom.crumbRects[i]?.slice(0, 2)))
+      canvas.crumbRects.some(
+        (r, i) => !sameRect(r?.slice(0, 2), dom.crumbRects[i]?.slice(0, 2)),
+      )
     )
       why.push("crumb-place");
-    if (!!canvas.back !== !!dom.back || (canvas.back && !sameRect(canvas.back, dom.back)))
+    if (
+      !!canvas.back !== !!dom.back ||
+      (canvas.back && !sameRect(canvas.back, dom.back))
+    )
       why.push("back");
     if (canvas.backDisabled !== dom.backDisabled) why.push("back-disabled");
   }
@@ -290,7 +337,10 @@ const setField = (p, label, props) =>
         c.setFields({
           targets: [ws.itemOfRecord(field.id).target],
           props: Object.fromEntries(
-            Object.entries(props).map(([k, v]) => [k, { kind: "set", value: v }]),
+            Object.entries(props).map(([k, v]) => [
+              k,
+              { kind: "set", value: v },
+            ]),
           ),
         }),
       );
@@ -303,13 +353,17 @@ const preview = async (label) => {
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
   watch(pub, "publish");
   await pub.waitForURL((u) => String(u) !== "about:blank", { timeout: 30000 });
-  await pub.waitForSelector('.react-aria-Popover[data-trigger="Cascader"]', { timeout: 60000 });
+  await pub.waitForSelector('.react-aria-Popover[data-trigger="Cascader"]', {
+    timeout: 60000,
+  });
   await settle(pub, 1200);
   const view = await domView(pub, label);
   return { pub, view };
@@ -317,14 +371,21 @@ const preview = async (label) => {
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await settle(page, 300);
   await page.keyboard.type(`adr326 g5 live ${NAME}`);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.canvas, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.canvas,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await settle(page, 1500);
   const rail = railButton(page, "components");
   if ((await rail.getAttribute("aria-pressed")) === "true") {
@@ -359,12 +420,18 @@ try {
           c.setFields({
             targets: [{ kind: "node", id }],
             props: Object.fromEntries(
-              Object.entries(props).map(([k, v]) => [k, { kind: "set", value: v }]),
+              Object.entries(props).map(([k, v]) => [
+                k,
+                { kind: "set", value: v },
+              ]),
             ),
             ...(visual
               ? {
                   visual: Object.fromEntries(
-                    Object.entries(visual).map(([k, v]) => [k, { kind: "set", value: v }]),
+                    Object.entries(visual).map(([k, v]) => [
+                      k,
+                      { kind: "set", value: v },
+                    ]),
                   ),
                 }
               : {}),
@@ -385,7 +452,16 @@ try {
               schema: [
                 { id: "g5-id", key: "id", type: "string" },
                 { id: "g5-name", key: "name", type: "string" },
-                { id: "g5-parent", key: "parent", type: "string" },
+                {
+                  id: "g5-parent",
+                  key: "parent",
+                  type: "reference",
+                  reference: {
+                    collectionId: "g5",
+                    keyField: "g5-id",
+                    hierarchy: { name: "Parent", kind: "containment" },
+                  },
+                },
               ],
               keyField: "g5-id",
               mockData: rows,
@@ -406,12 +482,29 @@ try {
               schema: [
                 { id: "g5d-id", key: "id", type: "string" },
                 { id: "g5d-name", key: "name", type: "string" },
-                { id: "g5d-parent", key: "parent", type: "string" },
+                {
+                  id: "g5d-parent",
+                  key: "parent",
+                  type: "reference",
+                  reference: {
+                    collectionId: "g5deep",
+                    keyField: "g5d-id",
+                    hierarchy: { name: "Parent", kind: "containment" },
+                  },
+                },
               ],
               keyField: "g5d-id",
               mockData: [1, 2, 3, 4, 5, 6].flatMap((n) => [
-                { id: `D${n}`, name: `Deep ${n}`, parent: n === 1 ? null : `D${n - 1}` },
-                { id: `E${n}`, name: `Else ${n}`, parent: n === 1 ? null : `D${n - 1}` },
+                {
+                  id: `D${n}`,
+                  name: `Deep ${n}`,
+                  parent: n === 1 ? null : `D${n - 1}`,
+                },
+                {
+                  id: `E${n}`,
+                  name: `Else ${n}`,
+                  parent: n === 1 ? null : `D${n - 1}`,
+                },
               ]),
               useMockData: true,
             },
@@ -436,7 +529,11 @@ try {
           ws.newId,
         ),
       );
-      set(deep, { label: "Deep", defaultValue: "D6", mode: "drill" }, { width: 260 });
+      set(
+        deep,
+        { label: "Deep", defaultValue: "D6", mode: "drill" },
+        { width: 260 },
+      );
       const bound = add("Cascader");
       ws.execute(
         b.catalogBindingCommand(
@@ -466,18 +563,41 @@ try {
   for (const mode of ["columns", "tree", "drill"])
     combos.push({ label: "Bound", mode, value: "R150-1", size: "M" });
   // (Any level picks: a picked branch's row checked in a tree, a drill level's 「<branch> 전체」 row.)
-  combos.push({ label: "Static", mode: "tree", value: "computers", size: "M", branch: true });
-  combos.push({ label: "Static", mode: "drill", value: "laptops", size: "M", branch: true });
-  combos.push({ label: "Static", mode: "drill", value: "computers", size: "M", branch: true });
+  combos.push({
+    label: "Static",
+    mode: "tree",
+    value: "computers",
+    size: "M",
+    branch: true,
+  });
+  combos.push({
+    label: "Static",
+    mode: "drill",
+    value: "laptops",
+    size: "M",
+    branch: true,
+  });
+  combos.push({
+    label: "Static",
+    mode: "drill",
+    value: "computers",
+    size: "M",
+    branch: true,
+  });
   // (A trail of five crumbs — its positions hold the first and the last two, the folder the rest.)
   for (const width of [260, 600])
-    combos.push({ label: "Deep", mode: "drill", value: "D6", size: "M", width });
+    combos.push({
+      label: "Deep",
+      mode: "drill",
+      value: "D6",
+      size: "M",
+      width,
+    });
 
   for (const combo of combos) {
     const { label, mode, value, size, width, branch = false } = combo;
     const name = `${label} ${mode} ${value || "값 없음"} ${size}${width ? ` ${width}` : ""}${branch ? " 가지 선택" : ""}`;
-    if (R9_ONLY || (ONLY && !ONLY.test(name)))
-      continue;
+    if (R9_ONLY || (ONLY && !ONLY.test(name))) continue;
     // (Only this field open — the others closed.)
     for (const other of ["Static", "Bound", "Deep"])
       if (other !== label) await setField(page, other, { isOpen: false });
@@ -512,7 +632,9 @@ try {
     const id = name;
     record(id, !why.length && canvas.rows.length > 0, {
       why,
-      ...(why.length ? { canvas, dom: view } : { rows: canvas.rows.map((r) => r.key), crumbs: canvas.crumbs }),
+      ...(why.length
+        ? { canvas, dom: view }
+        : { rows: canvas.rows.map((r) => r.key), crumbs: canvas.crumbs }),
     });
     if (why.length) {
       const slug = id.replace(/\s+/g, "-");
@@ -524,7 +646,8 @@ try {
 
   if (ONLY) throw new Error("ONLY — no R9");
   // R9 — one item's look edit reaches its row only (both sides) · Undo takes it away.
-  for (const other of ["Bound", "Deep"]) await setField(page, other, { isOpen: false });
+  for (const other of ["Bound", "Deep"])
+    await setField(page, other, { isOpen: false });
   await setField(page, "Static", {
     mode: "tree",
     defaultValue: "laptops",
@@ -550,7 +673,10 @@ try {
     // (The open branch half seen — its row only, the DOM's row element: not its items' rows.)
     ws.execute(
       c.setFields({
-        targets: [ws.itemOfRecord(items.find((r) => r.props.label === "Computers").id).target],
+        targets: [
+          ws.itemOfRecord(items.find((r) => r.props.label === "Computers").id)
+            .target,
+        ],
         visual: { opacity: { kind: "set", value: 0.5 } },
       }),
     );
@@ -559,7 +685,9 @@ try {
   const CANVAS = `/@fs${REPO}/apps/builder/src/builder/catalogRuntime/canvasBinding.ts`;
   const paints = () =>
     page.evaluate(async (CANVAS) => {
-      const { catalogCanvasNodeData, catalogCascaderRowData } = await import(CANVAS);
+      const { catalogCanvasNodeData, catalogCascaderRowData } = await import(
+        CANVAS
+      );
       const h = window.__COMPOSITION_CATALOG__;
       const root = h.workspace.root;
       // (The painted box of each painted row: an open branch's is its row — 32, not its items'.)
@@ -569,7 +697,8 @@ try {
         .map((r) => {
           // (Its box paint's height — its own box, or an open branch's row node: `cascaderRowOf`.)
           const data =
-            catalogCascaderRowData(root, r) ?? catalogCanvasNodeData(root, r.id);
+            catalogCascaderRowData(root, r) ??
+            catalogCanvasNodeData(root, r.id);
           const box = data.box ? data : undefined;
           return [String(r.props.label), Math.round(box?.height ?? -1)];
         })
@@ -582,7 +711,9 @@ try {
     const h = window.__COMPOSITION_CATALOG__;
     const root = h.workspace.root;
     const cam = h.canvas.camera();
-    const rect = document.querySelector('[data-catalog-canvas="true"]').getBoundingClientRect();
+    const rect = document
+      .querySelector('[data-catalog-canvas="true"]')
+      .getBoundingClientRect();
     const at = (label) => {
       const item = [...root.canvasInputs.values()].find(
         (r) => root.typeOf(r) === "CascaderItem" && r.props.label === label,
@@ -601,11 +732,16 @@ try {
     return [shot.data[i], shot.data[i + 1], shot.data[i + 2]];
   };
   const red = (c) => c[0] > 200 && c[1] < 60 && c[2] < 60;
-  const pixels = { Computers: pixel(points.Computers), Laptops: pixel(points.Laptops) };
+  const pixels = {
+    Computers: pixel(points.Computers),
+    Laptops: pixel(points.Laptops),
+  };
   const { pub, view } = await preview("Static");
   const domPainted = await pub.evaluate(() =>
     [...document.querySelectorAll(".react-aria-CascaderItem")]
-      .filter((row) => getComputedStyle(row).backgroundColor === "rgb(255, 0, 0)")
+      .filter(
+        (row) => getComputedStyle(row).backgroundColor === "rgb(255, 0, 0)",
+      )
       .map((row) => [
         row.querySelector('[slot="label"]')?.textContent,
         Math.round(row.getBoundingClientRect().height),
@@ -619,7 +755,8 @@ try {
     const c = await import(COMMANDS);
     const ws = window.__COMPOSITION_CATALOG__.workspace;
     const leaf = [...ws.root.domInputs.values()].find(
-      (r) => ws.root.typeOf(r) === "CascaderItem" && r.props.label === "Desktops",
+      (r) =>
+        ws.root.typeOf(r) === "CascaderItem" && r.props.label === "Desktops",
     );
     ws.execute(c.removeTargets({ targets: [ws.itemOfRecord(leaf.id).target] }));
   }, COMMANDS);
@@ -634,9 +771,12 @@ try {
       const h = window.__COMPOSITION_CATALOG__;
       const root = h.workspace.root;
       const cam = h.canvas.camera();
-      const rect = document.querySelector('[data-catalog-canvas="true"]').getBoundingClientRect();
+      const rect = document
+        .querySelector('[data-catalog-canvas="true"]')
+        .getBoundingClientRect();
       const item = [...root.canvasInputs.values()].find(
-        (r) => root.typeOf(r) === "CascaderItem" && r.props.label === "Computers",
+        (r) =>
+          root.typeOf(r) === "CascaderItem" && r.props.label === "Computers",
       );
       const box = h.canvas.boundsOf(item.id);
       return {
@@ -682,7 +822,9 @@ try {
   });
   writeFileSync(`${OUT}/${NAME}.json`, JSON.stringify(results, null, 2));
   const failed = results.filter((r) => !r.pass).length;
-  process.stdout.write(`\n[${NAME}] ${failed ? `FAIL ${failed}` : `ALL PASS ${results.length}`}\n`);
+  process.stdout.write(
+    `\n[${NAME}] ${failed ? `FAIL ${failed}` : `ALL PASS ${results.length}`}\n`,
+  );
   await browser.close();
   process.exit(failed ? 1 : 0);
 }

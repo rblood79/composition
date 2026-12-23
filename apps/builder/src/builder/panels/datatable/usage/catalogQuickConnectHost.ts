@@ -19,6 +19,7 @@ import {
   catalogTargetBinding,
 } from "../../../catalogRuntime/dataBinding";
 import { presetQuickConnectRoles } from "./presetQuickConnectRoles";
+import { withOwnTable } from "../utils/ownTableReference";
 import {
   fieldOptionsOf,
   fieldVisibilityOf,
@@ -125,11 +126,14 @@ export function createCatalogQuickConnectHost(
     },
     planColumns: plan,
     async execute({ input, target, projectId, replaceColumns = false }) {
-      const schema = ((input.schema ?? []) as DataField[]).map((field) => ({
-        ...field,
-        id: field.id || crypto.randomUUID(),
-      }));
       const collectionId = crypto.randomUUID();
+      const schema = withOwnTable(
+        ((input.schema ?? []) as DataField[]).map((field) => ({
+          ...field,
+          id: field.id || crypto.randomUUID(),
+        })),
+        collectionId,
+      );
       const recheck = host.precheck(target, projectId);
       if (!recheck.ok) throw new Error(`QUICK_CONNECT_${recheck.reason}`);
       const position = header(target);

@@ -17,6 +17,7 @@ import {
   VIEW_COMPARISONS_BY_KIND,
   viewFieldKind,
 } from "../../collections/view/comparison";
+import { viewRunsOverEveryRow } from "../../collections/view/serialize";
 import type { CatalogTableSort } from "./tableSort";
 import {
   resolveFieldRoles,
@@ -72,7 +73,13 @@ import {
   type CatalogTableRowService,
   type CatalogTableServedSlice,
 } from "./tableStateQuery";
-import { cascaderFieldKey } from "./cascaderLevels";
+import {
+  activeHierarchy,
+  bindsHierarchy,
+  boundHierarchy,
+  collectionHierarchies,
+  fieldHierarchy,
+} from "../../collections/hierarchy";
 import {
   aggregateReadsUnit,
   columnAggregateOf,
@@ -125,6 +132,7 @@ import type {
   ViewComparison,
   ViewCondition,
   ViewConditionGroup,
+  ViewQuery,
 } from "../document/types";
 import { fieldOptionLabelText } from "../document/fieldMeaningValues";
 import { CATALOG_NO_VIEW_QUERY } from "./viewQuery";
@@ -485,15 +493,12 @@ export class CatalogTableController {
   }
 
   /**
-   * ADR-342 Decision 8 — the hierarchies a Table lists (`treeFields`: each a parent field, with the
-   * boolean field its rows say they have children by): keys of the collection's fields, by the
-   * entry's order.
+   * ADR-342 Decision 8 — the hierarchies a Table lists (`treeFields`: each names a hierarchy field
+   * of its collection — ADR-351): keys of those fields, by the entry's order.
    */
-  private tableTreeEntries(tableId: string): {
-    parent: string;
-    parentRef: string;
-    hasChildrenRef?: string;
-  }[] {
+  private tableTreeEntries(
+    tableId: string,
+  ): { parent: string; parentRef: string }[] {
     const table = this.host.currentRoot?.domInputs.get(tableId);
     const list = table?.props.treeFields;
     if (!Array.isArray(list)) return [];
@@ -501,50 +506,44 @@ export class CatalogTableController {
     return list.flatMap((entry) => {
       const item = entry as unknown as Record<string, unknown> | null;
       const ref = typeof item?.parentId === "string" ? item.parentId : "";
-      const parent = ref ? cascaderFieldKey(collection, ref) : undefined;
-      if (!parent) return [];
-      const flag =
-        typeof item?.hasChildren === "string" && item.hasChildren
-          ? item.hasChildren
-          : undefined;
-      return [
-        { parent, parentRef: ref, ...(flag ? { hasChildrenRef: flag } : {}) },
-      ];
+      const found = fieldHierarchy(collection?.schema, ref);
+      return found ? [{ parent: found.key, parentRef: ref }] : [];
     });
   }
 
   /**
    * ADR-342 Decision 8 — a Table's binding roles as the hierarchy it shows now reads them: the
-   * `treeFields` entry its state's `treeBy` (else its authored one) names puts its parent field —
-   * and its child-flag field, none when the entry names none — in place of the binding's. Every
-   * reader of the hierarchy's roles (the request, the judgment, the local tree) reads this one.
+   * hierarchy its state's `treeBy` (else its authored one) names puts its parent field in place of
+   * the binding's (`activeHierarchy` — ADR-351 Decision 5). Every reader of the hierarchy (the
+   * request, the judgment, the local tree) reads this one.
    */
   tableFieldMap(tableId: string): Readonly<Record<string, string>> | undefined {
     const fieldMap = this.tableNodeEntry(tableId)?.binding?.fieldMap;
-    if (!fieldMap?.parentId) return fieldMap;
+    if (!bindsHierarchy(fieldMap)) return fieldMap;
     const entries = this.tableTreeEntries(tableId);
     if (!entries.length) return fieldMap;
     const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
     const table = this.host.currentRoot?.domInputs.get(tableId);
-    const own = cascaderFieldKey(collection, fieldMap.parentId);
-    const authored =
-      typeof table?.props.treeBy === "string"
-        ? cascaderFieldKey(collection, table.props.treeBy)
-        : undefined;
-    const by = this.tableState(tableId).treeBy ?? authored ?? own;
-    const entry = entries.find((item) => item.parent === by);
+    const shown = activeHierarchy(
+      collection?.schema,
+      fieldMap,
+      this.tableState(tableId).treeBy,
+      table?.props.treeBy,
+    );
+    const entry = entries.find((item) => item.parent === shown?.key);
     if (!entry) return fieldMap;
-    const { hasChildren: _own, ...rest } = fieldMap;
     // (A binding's role value is a field id as `data:field:<id>`; a list entry may name the bare id.)
-    const role = (ref: string) =>
-      ref.startsWith("data:field:") ? ref : `data:field:${ref}`;
+    const ref = entry.parentRef;
     return {
-      ...rest,
-      parentId: role(entry.parentRef),
-      ...(entry.hasChildrenRef
-        ? { hasChildren: role(entry.hasChildrenRef) }
-        : {}),
+      ...fieldMap,
+      parentId: ref.startsWith("data:field:") ? ref : `data:field:${ref}`,
     };
+  }
+
+  /** The hierarchy a Table record shows now (its collection's declaration). */
+  private tableHierarchy(tableId: string) {
+    const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
+    return boundHierarchy(collection?.schema, this.tableFieldMap(tableId));
   }
 
   /** ADR-342 §4.3 — the parent field key of a Table record's flat hierarchy (undefined = none). */
@@ -559,7 +558,9 @@ export class CatalogTableController {
    */
   tableTreeRequest(
     tableId: string,
-  ): { field: string; hasChildren?: string } | undefined {
+  ):
+    | { field: string; hasChildren?: string; parentFromRequest?: boolean }
+    | undefined {
     const service = this.tableService(tableId);
     const field = service.hierarchy?.parentField;
     if (
@@ -568,25 +569,40 @@ export class CatalogTableController {
       this.tableSliceServable(tableId, "tree").accepts !== "whole"
     )
       return undefined;
-    const fieldMap = this.tableFieldMap(tableId);
-    const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
-    const hasChildren = cascaderFieldKey(collection, fieldMap?.hasChildren);
-    return { field, ...(hasChildren ? { hasChildren } : {}) };
+    const shown = this.tableHierarchy(tableId);
+    const hasChildren = shown?.childFlag?.key;
+    return {
+      field,
+      ...(hasChildren ? { hasChildren } : {}),
+      ...(shown?.parentFromRequest ? { parentFromRequest: true } : {}),
+    };
   }
 
   /**
    * ADR-342 §4.7 — a Table record whose tree loads whole over an endpoint that answers a parent's
    * children: the hierarchy to follow, or why the view is refused (`catalogTreeLoad`).
    */
-  tableTreeLoad(
-    tableId: string,
-  ): ReturnType<typeof catalogTreeLoad> & { hasChildren?: string } {
+  tableTreeLoad(tableId: string): ReturnType<typeof catalogTreeLoad> & {
+    hasChildren?: string;
+    parentFromRequest?: boolean;
+  } {
     const load = catalogTreeLoad(this.tableService(tableId));
     if (!load || "refuse" in load) return load as never;
-    const fieldMap = this.tableFieldMap(tableId);
     const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
-    const hasChildren = cascaderFieldKey(collection, fieldMap?.hasChildren);
-    return { ...load, ...(hasChildren ? { hasChildren } : {}) };
+    // (ADR-351 Decision 7 — the traversed hierarchy's own parent · 「has children」, never the
+    //  screen's. A computed parent is no request a server answers.)
+    let served = fieldHierarchy(collection?.schema, load.field);
+    if (served?.computed)
+      served = collectionHierarchies(collection?.schema).find(
+        (item) => !item.computed,
+      );
+    if (!served) return { refuse: "treeHierarchyUnmapped" } as never;
+    const hasChildren = served.childFlag?.key;
+    return {
+      field: served.key,
+      ...(hasChildren ? { hasChildren } : {}),
+      ...(served.parentFromRequest ? { parentFromRequest: true } : {}),
+    };
   }
 
   /** What the first Table record drawing a node (`nodeId`) says (`read` answers undefined = skip it). */
@@ -616,6 +632,11 @@ export class CatalogTableController {
   /** `tableFieldMap` (the hierarchy shown now) of the first Table record drawing a node (`nodeId`). */
   nodeFieldMap(nodeId: string): Readonly<Record<string, string>> | undefined {
     return this.nodeTableRead(nodeId, (id) => this.tableFieldMap(id));
+  }
+
+  /** The hierarchy the viewer chose on the first Table record drawing a node (undefined = none did). */
+  nodeChosenTree(nodeId: string): string | undefined {
+    return this.nodeTableRead(nodeId, (id) => this.tableState(id).treeBy);
   }
 
   /** `tableParentField` of the first Table record drawing a node (`nodeId`). */
@@ -684,7 +705,7 @@ export class CatalogTableController {
     const fields = this.tableFields(tableId);
     // (ADR-342 — a hierarchy's Table: each aggregate with the scope it reads.)
     const fieldMap = this.tableFieldMap(tableId);
-    const nested = !!(fieldMap?.children || fieldMap?.parentId);
+    const nested = !!(fieldMap?.children || bindsHierarchy(fieldMap));
     const tableScope =
       this.host.currentRoot?.domInputs.get(tableId)?.props.treeTotals;
     return this.tableColumns(tableId).flatMap((column) => {
@@ -946,16 +967,14 @@ export class CatalogTableController {
   ): Pick<CatalogTableShape, "treeFields" | "treeDefault"> {
     const entries = this.tableTreeEntries(tableId);
     const binding = this.tableNodeEntry(tableId)?.binding;
-    if (!entries.length || !binding?.fieldMap.parentId) return {};
+    if (!entries.length || !bindsHierarchy(binding?.fieldMap)) return {};
     const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
-    const own = cascaderFieldKey(collection, binding.fieldMap.parentId) ?? "";
+    const own =
+      boundHierarchy(collection?.schema, binding!.fieldMap)?.key ?? "";
     const keys = [...new Set([own, ...entries.map((item) => item.parent)])];
     const authored =
       this.host.currentRoot?.domInputs.get(tableId)?.props.treeBy;
-    const by =
-      typeof authored === "string"
-        ? cascaderFieldKey(collection, authored)
-        : undefined;
+    const by = fieldHierarchy(collection?.schema, authored)?.key;
     return {
       treeFields: keys,
       treeDefault: by && keys.includes(by) ? by : own,
@@ -1331,7 +1350,7 @@ export class CatalogTableController {
       ...(this.tableGroupedNow(tableId) ? ["grouping" as const] : []),
       ...(this.tableHasTotalsRow(tableId) ? ["totals" as const] : []),
       // (A grouping its endpoint answers is the rows' source — the tree line is not read, §4.4.)
-      ...((fieldMap?.children || fieldMap?.parentId) &&
+      ...((fieldMap?.children || bindsHierarchy(fieldMap)) &&
       !service.hierarchy?.groupingServed
         ? ["tree" as const]
         : []),
@@ -2172,10 +2191,7 @@ export class CatalogTableController {
   /** ADR-342 Decision 8 — a rule writes a Table's `treeBy` (the parent field's id or key; none = its own). */
   treeTable(tableId: string, by: unknown): void {
     const collection = this.collectionOf(this.tableCollectionOf(tableId) ?? "");
-    const key =
-      typeof by === "string" && by
-        ? cascaderFieldKey(collection, by)
-        : undefined;
+    const key = fieldHierarchy(collection?.schema, by)?.key;
     const own = this.tableTreeShape(tableId).treeDefault;
     this.setTableState(tableId, { treeBy: key ?? own });
   }
@@ -2407,25 +2423,49 @@ export class CatalogTableController {
     const collectionId = this.tableCollectionOf(tableId);
     const base = this.host.collectionRowService(collectionId);
     const fieldMap = this.tableFieldMap(tableId);
-    if (!base.remote || !(fieldMap?.children || fieldMap?.parentId))
+    if (
+      !base.remote ||
+      !fieldMap ||
+      !(fieldMap.children || bindsHierarchy(fieldMap))
+    )
       return base;
     // (ADR-342 §4.4 — what the tree line reads of this Table: its binding's roles and its view.)
     const collection = this.collectionOf(collectionId ?? "");
-    const parentField = fieldMap.children
+    const hierarchy = fieldMap.children
       ? undefined
-      : cascaderFieldKey(collection, fieldMap.parentId);
-    const parent = collection?.schema?.find(
-      (field) => field.key === parentField,
-    );
+      : boundHierarchy(collection?.schema, fieldMap);
+    const parentField = hierarchy?.key;
+    const read = this.tableRead(tableId);
+    const sort = this.tableSortNow(tableId).flatMap(({ column, direction }) => {
+      const field = read?.fields.find((item) => item.key === column);
+      return field?.id ? [{ field: [field.id], direction }] : [];
+    });
     return {
       ...base,
       hierarchy: {
         ...base.hierarchy,
         ...(parentField ? { parentField } : {}),
         nested: !!fieldMap.children,
-        hasChildrenField: !!fieldMap.hasChildren,
-        parentComputed: !!parent?.formula,
-        viewHasConditions: !!this.tableRead(tableId)?.base.queries.some(
+        hasChildrenField: !!hierarchy?.childFlag,
+        parentComputed: !!hierarchy?.computed,
+        viewRunsHere:
+          !!read &&
+          !!base.format &&
+          viewRunsOverEveryRow(base.format, {
+            queries: [
+              ...read.base.queries,
+              ...(sort.length
+                ? [
+                    {
+                      where: { id: "sort", op: "and", items: [] },
+                      sort,
+                    } as unknown as ViewQuery,
+                  ]
+                : []),
+            ],
+            schema: viewRunSchema(collection?.schema),
+          }),
+        viewHasConditions: !!read?.base.queries.some(
           (query) => query.where.items.length > 0,
         ),
         // (A Tree has no table state of its own — only a filter bar's scope reads it.)

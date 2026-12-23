@@ -158,13 +158,25 @@ export function addGanttTask(
     identity.key !== titleField
   )
     fields[identity.key] = crypto.randomUUID();
+  // (ADR-351 Decision 6 — a parent value is the parent row's declared key, not its item's key.)
+  const relationKey = hierarchy?.relationKey;
   if (parent && hierarchy?.parentId) {
-    fields[hierarchy.parentId] = parent.key;
+    const dataKey = collectionRowKeyOf(collection);
+    const row = relationKey
+      ? session
+          .collectionItems(binding.collectionId)
+          .find(
+            (item): item is Row =>
+              isRow(item) &&
+              String(storeKeyOf(item) ?? dataKey(item)) === parent.storeKey,
+          )
+      : undefined;
+    fields[hierarchy.parentId] = row?.[relationKey!] ?? parent.key;
   }
   const storeField =
     collection?.schema?.find((field) => field.id === collection.keyField)
       ?.key ?? "id";
-  const valueField = hierarchy?.value ?? storeField;
+  const valueField = relationKey ?? hierarchy?.value ?? storeField;
   const insertParent =
     parent?.storeKey && hierarchy?.parentId
       ? {

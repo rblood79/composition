@@ -5,7 +5,16 @@ const schema: DataField[] = [
   { id: "f-name", key: "name", type: "string" },
   { id: "f-start", key: "startDate", type: "date" },
   { id: "f-end", key: "endDate", type: "date" },
-  { id: "f-parent", key: "parentId", type: "string" },
+  {
+    id: "f-parent",
+    key: "parentId",
+    type: "reference",
+    reference: {
+      collectionId: "tasks",
+      keyField: "f-id",
+      hierarchy: { name: "WBS", kind: "containment" },
+    },
+  },
   { id: "f-status", key: "status", type: "string" },
 ];
 describe("preset quick connect structural roles", () => {

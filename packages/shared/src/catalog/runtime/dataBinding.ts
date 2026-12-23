@@ -42,10 +42,17 @@ import {
   type ViewRunResult,
 } from "../../collections/view/evaluate";
 import {
+  formulaCellErrors,
   computedRowSource,
   hasFormula,
   withComputedCells,
 } from "../../collections/formula/compute";
+import { bindsHierarchy } from "../../collections/hierarchy";
+import {
+  judgeHierarchy,
+  shownHierarchy,
+  type HierarchyJudgment,
+} from "../../collections/hierarchyRows";
 import { storeKeyOf } from "./collectionStoreKeys";
 import { collectionRowKeyOf } from "./cascaderLevels";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
@@ -876,6 +883,9 @@ export function catalogBoundRows(
   } else if (ref.query) {
     const rows = readDataBindingRows(dataBinding, sources);
     const result = runBindingView(rows, table, ref.query, sources);
+    // (ADR-351 Decision 6 — the rows a hierarchy is judged over, as the view read them.)
+    if (bindsHierarchy(ref.fieldMap) && result.rows !== rows)
+      observedRows.set(result.rows, computedRows(rows, ref.query));
     // (Local rows are the whole data; an API page is part of it until no further page.)
     const complete =
       table.useMockData === true ? true : ref.query.loaded?.complete;
@@ -1756,6 +1766,33 @@ interface CatalogRowTreeIndex {
   readonly children: readonly (readonly number[] | undefined)[];
   readonly keys: readonly string[];
 }
+/** A view's result rows → the rows it read (a hierarchy is judged before a view hides any). */
+const observedRows = new WeakMap<readonly unknown[], readonly unknown[]>();
+/** The judgment of a hierarchy's observed rows, and which of them `sourceRows` are. */
+function judgedRows(
+  sourceRows: readonly unknown[],
+  roles: NonNullable<Parameters<typeof toItemProjectionRow>[2]>,
+): [HierarchyJudgment, number[]] {
+  const key = roles.relationKey;
+  const judge = (rows: readonly unknown[]) =>
+    judgeHierarchy(
+      rows,
+      roles.parentId!,
+      (row, index) =>
+        key === undefined
+          ? toItemProjectionRow(row, index, roles).itemKey
+          : (row as Record<string, unknown> | null)?.[key],
+      (row) => !!formulaCellErrors(row)?.[roles.parentId!],
+    );
+  const observed = observedRows.get(sourceRows);
+  if (observed && observed !== sourceRows) {
+    const at = new Map(observed.map((row, index) => [row, index]));
+    const places = sourceRows.map((row) => at.get(row));
+    if (places.every((place) => place !== undefined))
+      return [judge(observed), places as number[]];
+  }
+  return [judge(sourceRows), sourceRows.map((_, index) => index)];
+}
 const treeIndexes = new WeakMap<
   readonly unknown[],
   Map<string, CatalogRowTreeIndex>
@@ -1767,6 +1804,7 @@ function catalogRowTreeIndex(
   const signature = JSON.stringify([
     roles.children ?? null,
     roles.parentId ?? null,
+    roles.relationKey ?? null,
     roles.value ?? null,
   ]);
   let held = treeIndexes.get(sourceRows);
@@ -1779,26 +1817,17 @@ function catalogRowTreeIndex(
   const cyclic = new Set<number>();
   let cycles: readonly (readonly string[])[] | undefined;
   if (roles.parentId) {
-    // (A parent ID field: the source rows indexed by their keys — `parentRowsToTree`, a row whose
-    //  parent is missing · itself · in a cycle stands at the top.)
+    // (A parent ID field: the rows judged over every row observed (`observedRows` — before the
+    //  binding's view), those shown here linked among themselves: a parent the view hides leaves
+    //  its child at the top, a second row of one key it hides still makes that key no one's.)
     items = sourceRows;
-    const nodes = parentRowsToTree(
-      sourceRows.map((item, index) => toItemProjectionRow(item, index, roles)),
-      roles.parentId,
-    );
-    cycles = nodes.cycles;
-    roots = nodes.map((node) => node.row.rowIndex);
-    const stack = [...nodes];
-    while (stack.length) {
-      const node = stack.pop()!;
-      if (node.cyclic) cyclic.add(node.row.rowIndex);
-      if (node.children.length) {
-        children[node.row.rowIndex] = node.children.map(
-          (child) => child.row.rowIndex,
-        );
-        stack.push(...node.children);
-      }
-    }
+    const tree = shownHierarchy(...judgedRows(sourceRows, roles));
+    cycles = tree.cycles.length
+      ? tree.cycles.map((cycle) => cycle.path)
+      : undefined;
+    roots = tree.roots;
+    tree.children.forEach((list, index) => (children[index] = list));
+    for (const index of tree.cyclic) cyclic.add(index);
   } else {
     // (A children field: each row's child rows are an array in it — listed after it.)
     const flat: unknown[] = [];
@@ -2046,8 +2075,12 @@ function servedTreeBoundRows(
   const rowOf = (item: unknown, at: number, depth: number): CatalogBoundRow => {
     const projected = toItemProjectionRow(item, at, roles);
     const key = String(projected.itemKey);
-    const answer = served.children.get(key);
-    const issue = served.issues?.get(key);
+    // (The answers are kept by the key a parent value names, not by the item's own.)
+    const asked = roles.relationKey
+      ? String((item as Record<string, unknown> | null)?.[roles.relationKey])
+      : key;
+    const answer = served.children.get(asked);
+    const issue = served.issues?.get(asked);
     const answered = !!answer?.length;
     const parent = answer ? answered : flagged(item);
     const open = answered && (!expanded || expanded.has(key));
@@ -2293,7 +2326,7 @@ function boundRowsOf(
     bound?.titleField,
   );
   const childrenKey = roles?.children;
-  const parentKey = roles?.parentId ?? (remoteLevels ? "parentId" : undefined);
+  const parentKey = roles?.parentId;
   const collectionRoles = remoteLevels
     ? resolveFieldRoles({}, bound?.schema, bound?.keyField, bound?.titleField)
     : undefined;
@@ -2585,6 +2618,7 @@ function boundRowsOf(
             }))
           : projected,
         parentKey,
+        roles?.relationKey,
       )
     : undefined;
   const rows: CatalogBoundRow[] = flatRoots

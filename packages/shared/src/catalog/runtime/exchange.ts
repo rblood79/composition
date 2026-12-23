@@ -1,4 +1,8 @@
-import { CatalogGraph, createCatalogGraph } from "../document/graph";
+import {
+  CatalogGraph,
+  createCatalogGraph,
+  withDerivedEngine,
+} from "../document/graph";
 import type {
   CatalogDocument,
   CatalogLibrary,
@@ -307,9 +311,8 @@ export async function importCatalogProjectContent(options: {
   pageMissing: boolean;
   extras: CatalogProjectFileExtras;
 }> {
-  const { document: read, extras } = readCatalogProjectContent(
-    options.content,
-    options.library,
+  const { document: read, extras } = await withDerivedEngine(() =>
+    readCatalogProjectContent(options.content, options.library),
   );
   await refuseInvalidStoredDesignSystems(read);
   const remapped = rehomeCatalogDocument(read, options.projectId);

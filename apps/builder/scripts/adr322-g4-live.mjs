@@ -106,7 +106,13 @@ try {
       const c = h.commands;
       const { useDataStore } = await import("/src/builder/stores/data.ts");
       const table = (id, schema, rows) => [
-        { op: "create_collection", id, name: id, schema },
+        {
+          op: "create_collection",
+          id,
+          name: id,
+          schema,
+          keyField: schema[0].id,
+        },
         { op: "insert_rows", collectionId: id, rows },
       ];
       await useDataStore.getState().applyDataChange(
@@ -118,7 +124,16 @@ try {
               [
                 { id: "r-id", key: "id", type: "string" },
                 { id: "r-name", key: "name", type: "string" },
-                { id: "r-parent", key: "parent", type: "string" },
+                {
+                  id: "r-parent",
+                  key: "parent",
+                  type: "reference",
+                  reference: {
+                    collectionId: "regions",
+                    keyField: "r-id",
+                    hierarchy: { name: "Region", kind: "containment" },
+                  },
+                },
               ],
               REGIONS,
             ),
@@ -144,7 +159,16 @@ try {
               [
                 { id: "d-id", key: "id", type: "string" },
                 { id: "d-name", key: "name", type: "string" },
-                { id: "d-parent", key: "parent", type: "string" },
+                {
+                  id: "d-parent",
+                  key: "parent",
+                  type: "reference",
+                  reference: {
+                    collectionId: "dup",
+                    keyField: "d-id",
+                    hierarchy: { name: "Parent", kind: "containment" },
+                  },
+                },
               ],
               DUP,
             ),
@@ -237,7 +261,12 @@ try {
       // 3. a repeated key.
       const dup = add("Cascader");
       bind(dup, "dup", { value: f("d-id"), parentId: f("d-parent") });
-      set(dup, { defaultValue: "A", label: "Place", description: "Pick one", mode: "columns" });
+      set(dup, {
+        defaultValue: "A",
+        label: "Place",
+        description: "Pick one",
+        mode: "columns",
+      });
       ws.selectItems([]);
       return { flat, level, dup };
     },
@@ -350,7 +379,9 @@ try {
         ...document
           .querySelector('[role="menu"]')
           .querySelectorAll('[role^="menuitem"]'),
-      ].map((row) => (row.querySelector('[slot="label"]') ?? row).textContent.trim()),
+      ].map((row) =>
+        (row.querySelector('[slot="label"]') ?? row).textContent.trim(),
+      ),
     );
   const top = await menuRows();
   // (Scroll down a box at a time, gathering every row drawn on the way.)

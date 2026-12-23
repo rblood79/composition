@@ -77,7 +77,9 @@ export function FieldRollupSection({
   const collections = useDataStore((state) => state.collections);
   const table = collections.get(collectionId);
   const related = table
-    ? relatedCollectionsOf([...collections.values()], table)
+    ? relatedCollectionsOf([...collections.values()], table, (kind) =>
+        dt(`hierarchy.child.${kind}`),
+      )
     : [];
   const rollup = field.rollup;
   if (!rollup && !related.length) return null;

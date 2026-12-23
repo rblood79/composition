@@ -260,3 +260,64 @@ describe("세 입구가 함께 쓰는 제안 판정", () => {
     );
   });
 });
+
+describe("ADR-351 Decision 10 — a column that names rows of its own table", () => {
+  const own = { keyColumn: "code", keyFieldId: "f-code", collectionId: "t" };
+  const of = (rows: Record<string, unknown>[], keys?: unknown[]) =>
+    importSuggestions(planImport(rows, []), [], { ...own, keys }).filter(
+      (item) => item.kind === "hierarchy",
+    );
+  it("is offered with its match rate, and written only when taken", () => {
+    const rows = [
+      { code: "A", up: null, no: 1 },
+      { code: "B", up: "A", no: 2 },
+      { code: "C", up: "B", no: 3 },
+    ];
+    const found = of(rows);
+    expect(found).toMatchObject([
+      { sourceKey: "up", matched: 2, missing: 0, empty: 1 },
+    ]);
+    const plan = planImport(rows, []);
+    expect(
+      JSON.stringify(
+        importPlanToOps(plan, { collectionId: "t", mode: "append" }),
+      ),
+    ).not.toContain("hierarchy");
+    expect(
+      importPlanToOps(plan, {
+        collectionId: "t",
+        mode: "append",
+        suggestions: found,
+      }).find((op) => op.op === "add_field" && op.field.key === "up"),
+    ).toMatchObject({
+      field: {
+        type: "reference",
+        reference: {
+          collectionId: "t",
+          keyField: "f-code",
+          hierarchy: { name: "up", kind: "other" },
+        },
+      },
+    });
+  });
+  it("is not offered for a copy of the key, a column with no top, or a poor match", () => {
+    expect(
+      of([
+        { code: "1", copy: "1", next: "2", mixed: "1" },
+        { code: "2", copy: "2", next: "1", mixed: "x" },
+        { code: "3", copy: "3", next: "1", mixed: null },
+      ]),
+    ).toEqual([]);
+  });
+  it("counts the rows the table holds already", () => {
+    expect(
+      of(
+        [
+          { code: "B", up: "A" },
+          { code: "C", up: null },
+        ],
+        ["A"],
+      ),
+    ).toHaveLength(1);
+  });
+});

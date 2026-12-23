@@ -68,6 +68,12 @@ import { pagesSystemGraphProblem } from "./pagesSystem";
 import { derivedFieldProblem } from "../../collections/derivedField";
 import { fieldReferenceOf } from "../../collections/fieldReference";
 import {
+  bindsHierarchy,
+  boundParentRef,
+  fieldHierarchy,
+} from "../../collections/hierarchy";
+import { loadFormulaEngine } from "../../collections/formula/engine";
+import {
   CATALOG_DATA_DISABLED_TYPES,
   CATALOG_REPEAT_TYPES,
 } from "./collectionItems";
@@ -211,6 +217,30 @@ function validatePagesSystem(
   if (problem) throw new CatalogValidationError(problem.code, problem.at);
 }
 /**
+ * ADR-351 Decision 3 — what names a hierarchy names a declared one: a binding's parent role and the
+ * ones a Table lists (`treeFields`). A collection the document does not hold is not judged.
+ */
+function validateHierarchyBinding(
+  node: NodeEntry,
+  get: (id: string) => CatalogEntry | undefined,
+): void {
+  const binding = node.binding;
+  if (!binding || !bindsHierarchy(binding.fieldMap)) return;
+  const collection = get(binding.collectionId);
+  if (collection?.kind !== "collection") return;
+  const listed = node.props?.treeFields;
+  const entries =
+    listed?.kind === "set" && Array.isArray(listed.value) ? listed.value : [];
+  for (const ref of [
+    boundParentRef(binding.fieldMap),
+    ...entries.map(
+      (entry) => (entry as { parentId?: unknown } | null)?.parentId,
+    ),
+  ])
+    if (ref && !fieldHierarchy(collection.schema, ref))
+      throw new CatalogValidationError("HIERARCHY_BINDING", node.id);
+}
+/**
  * ADR-343 Decision 6 — a rollup field's definition across collections (`derivedFieldProblem`): the
  * other collection exists and is read through a reference to this one, the input rules hold. Checked
  * when a step changes a collection, and only while some collection has a rollup, a limit or (ADR-347
@@ -228,6 +258,13 @@ function validateDerivedFields(
       break;
     }
   if (!touched && ![...staged.values()].some((entry) => entry === null)) return;
+  checkDerivedCollections(root, get);
+}
+/** The check above over every collection of the view — a commit's and an opened document's. */
+function checkDerivedCollections(
+  root: ProjectEntry,
+  get: (id: string) => CatalogEntry | undefined,
+): void {
   const collections: CollectionEntry[] = [];
   for (const id of root.collectionIds ?? []) {
     const entry = get(id);
@@ -249,6 +286,8 @@ function validateDerivedFields(
   const problem =
     sharedDefinitionProblem(collections) ??
     derivedFieldProblem(sharedDefinitionSources(collections));
+  // (A commit refused for the engine can be tried again once it is here.)
+  if (problem?.code === "DERIVED_ENGINE_NOT_READY") void loadFormulaEngine();
   if (problem)
     throw new CatalogValidationError(
       problem.code,
@@ -1356,6 +1395,7 @@ export class CatalogGraph {
     validateBatchSave(root, staged, get, (id) => this.ownerOf(id));
     validatePagesSystem(root, staged, get);
     validateDerivedFields(root, staged, get);
+    this.validateHierarchyDelta(staged, get);
     this.validateFilterScopeDelta(staged, get);
     const isListed = (id: string): boolean => (listed ??= listedIds()).has(id);
     // Claims after the change: staged owners claim their owned children; an unstaged owner
@@ -1621,6 +1661,13 @@ export class CatalogGraph {
       const before = this.table.get(id);
       if (entry?.kind !== "node") continue;
       const was = before?.kind === "node" ? before.binding : undefined;
+      // (ADR-351 — the hierarchies a Table lists are a prop, not the binding.)
+      if (
+        entry.binding !== was ||
+        (before?.kind === "node" &&
+          entry.props?.treeFields !== before.props?.treeFields)
+      )
+        validateHierarchyBinding(entry, get);
       // (A patch keeps the binding object — no serialization on a leaf edit.)
       if (
         entry.binding !== was &&
@@ -1635,6 +1682,21 @@ export class CatalogGraph {
     if (root?.kind !== "project")
       throw new CatalogValidationError("PROJECT_ROOT_REQUIRED", this.projectId);
     validateBatchSave(root, staged, get, (id) => this.ownerOf(id));
+  }
+  /** ADR-351 — the changed nodes, and the nodes bound to a changed collection. */
+  private validateHierarchyDelta(
+    staged: ReadonlyMap<string, CatalogEntry | null>,
+    get: (id: string) => CatalogEntry | undefined,
+  ): void {
+    const ids = new Set<string>();
+    for (const [id, entry] of staged)
+      if (entry?.kind === "node") ids.add(id);
+      else if (entry?.kind === "collection")
+        for (const bound of this.bindingsOf(id)) ids.add(bound);
+    for (const id of ids) {
+      const node = get(id);
+      if (node?.kind === "node") validateHierarchyBinding(node, get);
+    }
   }
   /** The whole view's references · ownership · cycles — each entry's shape was checked before. */
   private validateView(
@@ -1676,6 +1738,11 @@ export class CatalogGraph {
     validateToastShape(root, get);
     validateDesignSystemIds(root, get);
     validateDataReferences(root, get);
+    // (ADR-351 Decision 1 — a hierarchy's mark and the derived graph hold for an opened document
+    //  too, not only for a step that changes a collection.)
+    checkDerivedCollections(root, get);
+    for (const entry of entries)
+      if (entry.kind === "node") validateHierarchyBinding(entry, get);
     validateFilterScopes(
       entries,
       entries.flatMap((entry) =>
@@ -2654,6 +2721,25 @@ export class CatalogGraph {
       transactionRecordReplacements: 0,
       transactionIndexEdgesUpdated: 0,
     };
+  }
+}
+
+/**
+ * ADR-351 Decision 1 — runs a document check that may need the formula engine (a computed field the
+ * rows are grouped by): without it the check refuses, so an async entry point loads it and runs the
+ * check again.
+ */
+export async function withDerivedEngine<T>(run: () => Promise<T> | T) {
+  try {
+    return await run();
+  } catch (error) {
+    if (
+      !(error instanceof CatalogValidationError) ||
+      error.code !== "DERIVED_ENGINE_NOT_READY"
+    )
+      throw error;
+    await loadFormulaEngine();
+    return await run();
   }
 }
 

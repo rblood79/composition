@@ -86,7 +86,11 @@ export function catalogDataMessageEntries(message: {
       version: 1,
       collections: collections
         .filter((item) => Array.isArray(item.runtimeData))
-        .map((item) => ({ id: item.id, runtimeData: item.runtimeData })),
+        .map((item) => ({
+          id: item.id,
+          runtimeData: item.runtimeData,
+          ...(item.runtimeWhole === true ? { runtimeWhole: true } : {}),
+        })),
     },
   };
 }

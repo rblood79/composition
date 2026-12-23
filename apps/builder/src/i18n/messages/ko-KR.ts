@@ -793,6 +793,16 @@ const catalog: TranslationKeys = {
       "{field} 의 한계가 다른 단위의 값을 읽습니다 ({value} · {limit}) — 같은 단위의 필드를 고르세요. 단위는 바꿔 비교하지 않습니다",
     referenceKeyField:
       "{field} 가 찾는 key 필드가 대상 표에 없거나 계산 · 집계 · 한계 필드입니다 — 대상 표의 일반 필드를 key 로 고르세요",
+    hierarchyRequired: "같은 표를 가리키는 참조는 계층으로만 만들 수 있습니다",
+    hierarchyNotSelf: "계층은 같은 표를 가리키는 참조에만 둘 수 있습니다",
+    hierarchyKey:
+      "계층의 부모 값은 표의 key 필드로 잇습니다 — key 필드를 지정하고 계층 · 자식 유무 필드와 다르게 두세요",
+    hierarchyChildFlag:
+      "계층의 자식 유무 필드가 같은 표의 참/거짓 필드가 아닙니다 — 계층 설정을 먼저 바꾸세요",
+    hierarchyBinding:
+      "화면이 이 필드를 계층으로 읽고 있습니다 — 연결을 먼저 바꾸거나 계층 표시를 남겨 두세요",
+    derivedEngineNotReady:
+      "계산 엔진을 불러오는 중입니다 — 잠시 뒤 다시 시도하세요",
     sharedDefinitionCycle:
       "정의가 서로를 가리키게 됩니다 — 이 필드의 정의를 이미 읽고 있는 정의는 고를 수 없습니다",
     sharedDefinitionMissing:
@@ -1674,19 +1684,20 @@ const catalog: TranslationKeys = {
     labelPositionSide: "옆",
     fieldMapValue: "값 필드",
     fieldMapChildren: "하위 항목 필드 (트리)",
-    fieldMapParentId: "부모 ID 필드 (트리)",
     fieldMapLevelParent: "상위 단계 필드",
-    fieldMapHasChildren: "하위 항목 있음 필드",
+    hierarchy: "계층",
+    hierarchyNew: "새 계층: {field}",
+    hierarchyNewRequest: "새 계층: 부모 필드 만들기 (요청으로 채움)",
+    hierarchyParentLabel: "상위",
+    hierarchyNewStep: "새 계층 연결",
+    hierarchyNoKey:
+      "표의 key 로 쓸 필드가 없습니다 — 열 설정에서 key 필드를 먼저 지정하세요",
+    hierarchyTemplateTaken:
+      "API 의 단계별 주소는 이미 다른 계층을 답합니다 — 그 설정은 그대로 두었습니다",
     treeFieldsTitle: "계층 후보",
-    treeFieldParent: "부모 필드",
-    treeFieldHasChildren: "하위 있음 필드",
-    treeFieldName: "이름",
     treeFieldAdd: "계층 추가",
     treeFieldRemove: "이 계층 지우기",
     treeFieldDefault: "처음 보이는 계층",
-    treeFieldNone: "없음",
-    treeFieldComputedHint:
-      "코드 앞 글자가 부모인 데이터는 계산 필드로 부모 key 를 만들어 부모 필드로 고른다 (예: left(code, 2)). 계산 필드는 서버가 모르므로 그 계층은 불러온 행에서 계산한다 (상한 10,000).",
     cascaderRepeatedKey:
       "key 가 겹치는 항목 {count} 개는 고를 수 없다 — 값 필드를 유일한 필드로 바꾼다.",
     fieldMapAuto: "자동",
@@ -2701,6 +2712,28 @@ const catalog: TranslationKeys = {
     "relation.check": "관계 점검",
     "relation.all": "전체",
     "relation.rowAt": "{row}번째 행",
+    "hierarchy.kind.classification": "분류",
+    "hierarchy.kind.containment": "포함",
+    "hierarchy.kind.membership": "소속",
+    "hierarchy.kind.other": "기타",
+    "hierarchy.parent.classification": "상위 분류",
+    "hierarchy.parent.containment": "상위 항목",
+    "hierarchy.parent.membership": "상위 조직",
+    "hierarchy.parent.other": "상위",
+    "hierarchy.child.classification": "하위 분류",
+    "hierarchy.child.containment": "구성 항목",
+    "hierarchy.child.membership": "하위 조직",
+    "hierarchy.child.other": "하위",
+    "hierarchy.noKey":
+      "이 표의 key 로 쓸 다른 필드가 없습니다 — key 필드를 먼저 지정하세요",
+    "hierarchy.self": "이 표 (계층)",
+    "hierarchy.name": "계층 이름",
+    "hierarchy.kindLabel": "종류",
+    "hierarchy.childFlag": "하위 있음 필드",
+    "hierarchy.hint":
+      "부모 값이 이 표의 key 와 같은 행이 부모입니다. 종류는 이름과 표시에만 쓰이고 합계는 화면이 정합니다.",
+    "hierarchy.fromRequest":
+      "서버가 보내지 않는 필드 — 단계별 요청의 부모로 채웁니다",
     "relation.status.valid": "정상",
     "relation.status.unknown": "미확인",
     "relation.status.violation": "위반",
@@ -2711,6 +2744,7 @@ const catalog: TranslationKeys = {
     "relation.code.maximum": "최대 개수 초과",
     "relation.code.overlap": "기간 중복",
     "relation.code.period": "기간 확인 불가",
+    "relation.code.cycle": "상하 관계가 순환함",
     "relation.code.complete": "조회 범위",
     "relation.hint":
       "받은 데이터에서 관계를 점검합니다. 일부만 조회한 경우 전체 정상 여부는 확정하지 않습니다.",
@@ -2735,6 +2769,18 @@ const catalog: TranslationKeys = {
       "다음 쪽 커서를 요청에 실을 자리가 없습니다. API 주소에 cursor 를 넣거나 쪽 번호 형식을 정하세요.",
     "dataCheck.readStop.treeLevels":
       "부모별로 자식을 주는 계층 API 라 표만으로는 전체를 읽을 수 없습니다.",
+    "dataCheck.readStop.treeRequestCap":
+      "계층을 끝까지 읽으려면 요청이 1,000 번을 넘어 읽지 않았습니다.",
+    "dataCheck.readStop.treeMismatch":
+      "받은 행 수가 서버가 알린 전체 행 수와 다르거나 같은 key 가 두 번 왔습니다 — 순환이나 빠진 가지가 있을 수 있습니다.",
+    "dataCheck.readStop.treeUncounted":
+      "단계별로 받은 행이 전부인지 알 수 없습니다. API 의 계층 전체 행 수 경로를 정하세요.",
+    "dataCheck.readStop.treeTopCollision":
+      "맨 위를 뜻하는 값과 같은 key 를 가진 행이 있어 하위 행을 구별해 물을 수 없습니다.",
+    "dataCheck.readStop.treeTemplateUndeclared":
+      "단계별 주소가 어느 계층을 답하는지 정해지지 않았습니다. API 설정에서 계층을 고르세요.",
+    "dataCheck.readStop.treeHierarchyUnmapped":
+      "이 표에 서버가 답할 수 있는 계층이 없습니다. 열 설정에서 계층을 선언하세요.",
     "dataCheck.readStop.failed": "요청이 실패했습니다.",
     "dataCheck.readStop.unmapped":
       "응답에서 행 목록을 찾지 못했습니다. API 의 응답 데이터 경로를 정하세요.",
@@ -2753,6 +2799,8 @@ const catalog: TranslationKeys = {
       "한계를 읽는 참조 키가 둘 이상의 행에 있음",
     "dataCheck.impact.required":
       "이 행은 대상과 연결되지 않아 관련 행 보기 · 집계에서 빠집니다",
+    "dataCheck.impact.cycle":
+      "순환에 든 행은 어느 것이 맨 위인지 정할 수 없어, 그 계층의 합계 (맨 위 · 맨 아래) 를 비웁니다. 한 행의 부모를 바꾸세요.",
     "dataCheck.impact.missing":
       "연결한 대상을 찾지 못해 이름 · 집계 값이 비어 보입니다",
     "dataCheck.impact.ambiguous":
@@ -3190,8 +3238,10 @@ const catalog: TranslationKeys = {
     apiQueryUnitStates: "수량의 단위 보조 집계 답하기 (unitStates)",
     apiQueryChildRows: "부모별 자식 조회 받기 (childrenOf)",
     apiQueryWholeTree: "전체 단계 한 번에 받기 (childrenOf.levels: all)",
-    apiQueryChildParams: "부모 필드 → 부모 파라미터 (field=param, …)",
-    apiQueryChildTemplateField: "parentKey 템플릿 주소가 답하는 부모 필드",
+    apiQueryChildParam: "「{name}」 의 부모 파라미터",
+    apiQueryNoHierarchy:
+      "부모별로 답하는 요청은 표의 계층을 씁니다 — 표의 열 설정이나 연결 화면에서 계층을 먼저 선언하세요",
+    apiQueryChildTemplateField: "단계별 주소가 답하는 계층",
     apiQueryChildTopParam:
       "맨 위 단계 파라미터 (name=value, 또는 name=field:value, …)",
     apiQueryChildTopValue: "맨 위 단계 예약값 (부모 파라미터 값)",
@@ -3294,6 +3344,8 @@ const catalog: TranslationKeys = {
     importSuggestion: "데이터 의미 제안",
     importSuggestionNone: "제안 적용 안 함",
     importSuggestionOptions: "코드와 이름을 선택지로",
+    importHierarchy:
+      "상위 행 (계층) — 이 표의 key 와 {percent}% 일치 ({matched} 행)",
     importSuggestionAudit: "감사 필드로",
     importTitle: "가져오기 미리보기",
     importRows: "{count}행",
@@ -4893,6 +4945,8 @@ const formattedMessages: Record<
     `"${String(args?.condition ?? "")}" 이 서버의 목록 상한보다 길다 — 보내지 않고 모든 행 (최대 ${String(args?.cap ?? "")}) 을 불러와 여기서 거른다`,
   "datatable.schemaServerKind": (args) =>
     `서버 종류를 ${String(args?.kind ?? "")} 로 설정 (이 API 가 그렇게 보입니다)`,
+  "propertiesPanel.hierarchyNew": (args) =>
+    `새 계층: ${String(args?.field ?? "")}`,
   "propertiesPanel.variantFromData": (args) =>
     `데이터에서: ${String(args?.field ?? "")}`,
   // ADR-341 — a field's meaning.
@@ -5253,6 +5307,10 @@ const formattedMessages: Record<
     `DataTable "${String(args?.name ?? "")}"이(가) 생성되었습니다.\n${String(args?.columns ?? 0)}개 컬럼, ${String(args?.rows ?? 0)}개 행`,
   "datatable.deleteMessage": (args) =>
     `"${String(args?.name ?? "")}" 을(를) 삭제할까요? 실행 취소로 되돌릴 수 있습니다.`,
+  "datatable.apiQueryChildParam": (args) =>
+    `「${String(args?.name ?? "")}」 의 부모 파라미터`,
+  "datatable.importHierarchy": (args) =>
+    `상위 행 (계층) — 이 표의 key 와 ${String(args?.percent ?? 0)}% 일치 (${String(args?.matched ?? 0)} 행)`,
   "datatable.relation.rowAt": (args) => `${String(args?.row ?? "")}번째 행`,
   "datatable.importFailed": (args) =>
     `Import 실패: ${String(args?.message ?? "")}`,

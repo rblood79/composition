@@ -9,6 +9,7 @@
  * @see docs/features/DATA_PANEL_SYSTEM.md
  */
 
+import { withOwnTable } from "../../panels/datatable/utils/ownTableReference";
 import { translateStored } from "../../../i18n/loadMessages";
 import { apiSchemaResponse } from "./apiSchemaResponse";
 import type { StateCreator } from "zustand";
@@ -174,8 +175,11 @@ export const createHydrateRuntimeCacheAction =
           }
         }
         next.set(table.id, runtimeData);
-        if (row.complete === true)
-          whole.set(table.id, runtimeReadBasis(linked, table.schema));
+        // (What the rows were read by may have been edited since — the hierarchy · the answer's
+        //  reading: the rows stay, 「whole」 does not. ADR-351 Decision 7.)
+        const basis = runtimeReadBasis(linked, table);
+        if (row.complete === true && row.basis === basis)
+          whole.set(table.id, basis);
       }
       if (next.size) {
         // The user moved to another project while the cache loaded (audit L2).
@@ -208,14 +212,17 @@ export const createCreateDataTableAction =
     set({ isLoading: true });
     const apply = createApplyDataChangeAction(set, get);
     try {
+      const id = crypto.randomUUID();
       const result = await apply(
         {
           ops: [
             {
               op: "create_collection",
+              id,
               projectId: data.project_id,
               name: data.name,
-              schema: data.schema ?? [],
+              // (ADR-351 — a preset's hierarchy names its own table: the id it is made with.)
+              schema: withOwnTable(data.schema ?? [], id),
               rows: data.mockData ?? [],
               source: (data.useMockData ?? true) ? "manual" : "api",
               ...(data.keyField ? { keyField: data.keyField } : {}),
@@ -892,7 +899,7 @@ async function persistRuntimeRows(
       runtimeData,
       sourceRev,
       fieldKeys,
-      ...(read.complete ? { complete: true } : {}),
+      ...(read.complete ? { complete: true, basis: read.basis } : {}),
       updated_at: new Date().toISOString(),
     });
   } catch (persistError) {
@@ -947,7 +954,7 @@ async function runAnswerRead(
     count,
   );
   return complete
-    ? { complete, basis: runtimeReadBasis(endpoint, schema) }
+    ? { complete, basis: runtimeReadBasis(endpoint, { schema }) }
     : { complete };
 }
 
@@ -978,6 +985,7 @@ export const createReadAllEndpointAction =
       schema: table.schema,
       secretRevisions: await getSecretRevisions(endpoint.project_id),
     });
+    const startBasis = runtimeReadBasis(endpoint, table);
     const startSeq = (runSeqByCollection.get(table.id) ?? 0) + 1;
     runSeqByCollection.set(table.id, startSeq);
     const latest = () => runSeqByCollection.get(table.id) === startSeq;
@@ -1000,7 +1008,10 @@ export const createReadAllEndpointAction =
           baseUrl: substituteSecrets(endpoint.baseUrl, secrets),
         } as unknown as Parameters<typeof readEndpointWhole>[0]["endpoint"],
         signal: new AbortController().signal,
-        resolve: (cursor) => builderEndpointResolver(secrets, cursor),
+        resolve: (cursor, parentKey) =>
+          builderEndpointResolver(secrets, cursor, parentKey),
+        // (ADR-351 Decision 7 — an endpoint that answers by parent is walked by its hierarchy.)
+        table: table as never,
         fetcher: builderEndpointFetch(endpoint, secrets),
         rowsOf: async (items) =>
           intakeQueryItems(
@@ -1019,7 +1030,13 @@ export const createReadAllEndpointAction =
             secretRevisions: await getSecretRevisions(endpoint.project_id),
           })
         : undefined;
-      if (!latest() || !latestTable || endRev !== startRev) {
+      // (… or what the walk went by: the hierarchy · the answer's reading, ADR-351 Decision 7.)
+      if (
+        !latest() ||
+        !latestTable ||
+        endRev !== startRev ||
+        runtimeReadBasis(currentEndpoint, latestTable) !== startBasis
+      ) {
         // (A newer run · read owns the rows, or the source changed: this read's rows are not theirs.
         //  A newer run that failed left this read's 「reading」 — put back what was known.)
         if (latest() || get().runtimeReads.get(table.id)?.reading)
@@ -1034,7 +1051,7 @@ export const createReadAllEndpointAction =
       }
       const read: RuntimeRead = {
         complete: true,
-        basis: runtimeReadBasis(currentEndpoint, latestTable.schema),
+        basis: runtimeReadBasis(currentEndpoint, latestTable),
       };
       setRuntimeRows(set, get, table.id, result.rows, read);
       await persistRuntimeRows(latestTable, result.rows, endRev, read);

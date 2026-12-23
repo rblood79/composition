@@ -12,7 +12,11 @@ function deps() {
   const calls: unknown[][] = [];
   const d: DispatchDeps = {
     update: (...args) => (calls.push(["update", ...args]), { ok: true }),
-    move: (...args) => (calls.push(["move", ...args]), { ok: true }),
+    // (The last argument: the element whose rule runs — ADR-351 Decision 5.)
+    move: (collectionId, keys, to, parent, from) => (
+      calls.push(["move", collectionId, keys, to, parent, from]),
+      { ok: true }
+    ),
   } as DispatchDeps;
   return { d, calls };
 }
@@ -72,7 +76,7 @@ describe("ADR-284 Phase 5 — drop Do list", () => {
     expect(calls).toEqual([
       ["update", "users", "u1", { "f-gender": "female" }, "f-gender"],
       ["update", "users", "u3", { "f-gender": "female" }, "f-gender"],
-      ["move", "users", ["u1", "u3"], { after: "u2" }],
+      ["move", "users", ["u1", "u3"], { after: "u2" }, undefined, "list"],
     ]);
   });
 
@@ -94,6 +98,8 @@ describe("ADR-284 Phase 5 — drop Do list", () => {
       "users",
       ["u1", "u3"],
       { before: "u2" },
+      undefined,
+      "list",
     ]);
     // ADR-310 Phase 6 — onto an item: its last child (`useTreeData.move(key, target, index)`).
     const on = executeInteractionRule(rule([move]), d, {
@@ -106,6 +112,7 @@ describe("ADR-284 Phase 5 — drop Do list", () => {
       ["u1", "u3"],
       { index: Number.MAX_SAFE_INTEGER },
       "u2",
+      "list",
     ]);
     const other = executeInteractionRule(rule([move]), d, {
       event: { ...drop, target: { ...drop.target, dropPosition: "inside" } },
@@ -119,6 +126,8 @@ describe("ADR-284 Phase 5 — drop Do list", () => {
       "users",
       ["u1", "u3"],
       { after: "u2" },
+      undefined,
+      "list",
     ]);
   });
 

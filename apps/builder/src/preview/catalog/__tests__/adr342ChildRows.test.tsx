@@ -8,6 +8,7 @@ import type { NodeId } from "../../../../../../packages/shared/src/catalog/docum
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { openAdr280Preview } from "./support/adr280Harness";
+import { roles, withHierarchies } from "./support/hierarchy";
 
 /**
  * ADR-342 §4.1 · §4.3 — a Table whose server answers a parent's child rows (`childrenOf`). The
@@ -154,7 +155,9 @@ async function openTable(
       type: "CATALOG_DATA",
       version: 1,
       variables: [],
-      ...data,
+      ...withHierarchies(data, [
+        { parentId: fieldMap.parentId, hasChildren: fieldMap.hasChildren },
+      ]),
     } as never);
   });
   const id = h.ids[0] as NodeId;
@@ -165,7 +168,7 @@ async function openTable(
         source: "dataTable",
         collectionId: "parts",
         name: "Parts",
-        fieldMap,
+        fieldMap: roles(fieldMap),
       } as never)!,
     ),
   );
@@ -306,37 +309,43 @@ describe("ADR-342 — a server answering a parent's children", () => {
     t.h.view.unmount();
   }, 120_000);
 
-  it("template · childTemplateField: the URL template carries the parent (`{{ parentKey }}`), empty at the top", async () => {
-    const seen = stubServer();
-    const t = await openTable(
-      bodyEndpoint({ kind: "suffix", childTemplateField: "parent" }, "GET", [
-        { key: "parent", value: "{{ parentKey }}" },
-      ]),
-    );
-    const asked = () => seen.map((request) => request.search);
-    expect(asked().at(-1)).toBe("?_page=1&_limit=50");
-    expect(t.rows().map((row) => row[2])).toEqual(["Eng", "Xtra"]);
-    await t.set({ expandedKeys: ["E"] });
-    expect(asked().at(-1)).toBe("?parent=E&_page=1&_limit=50");
-    expect(t.rows().map((row) => `${row[0]}:${row[2]}`)).toEqual([
-      "1:Eng",
-      "2:Mid1",
-      "2:Mid2",
-      "1:Xtra",
-    ]);
-    // Two parents open: each parent's children are its own request's rows (a shared request
-    // identity would give both the last answer).
-    await t.set({ expandedKeys: ["E", "M1"] });
-    expect(asked().slice(-1)[0]).toBe("?parent=M1&_page=1&_limit=50");
-    expect(t.rows().map((row) => `${row[0]}:${row[2]}`)).toEqual([
-      "1:Eng",
-      "2:Mid1",
-      "3:Part1",
-      "2:Mid2",
-      "1:Xtra",
-    ]);
-    t.h.view.unmount();
-  }, 120_000);
+  it.each(["suffix", "none"])(
+    "template · childTemplateField (%s — ADR-351 Decision 1): the URL template carries the parent (`{{ parentKey }}`), empty at the top",
+    async (kind) => {
+      // (A `none` format carries no page of its own.)
+      const page = kind === "none" ? "" : "_page=1&_limit=50";
+      const seen = stubServer();
+      const t = await openTable(
+        bodyEndpoint({ kind, childTemplateField: "parent" }, "GET", [
+          { key: "parent", value: "{{ parentKey }}" },
+        ]),
+      );
+      const asked = () => seen.map((request) => request.search);
+      expect(asked().at(-1)).toBe(page && `?${page}`);
+      expect(t.rows().map((row) => row[2])).toEqual(["Eng", "Xtra"]);
+      await t.set({ expandedKeys: ["E"] });
+      expect(asked().at(-1)).toBe(`?parent=E${page && `&${page}`}`);
+      expect(t.rows().map((row) => `${row[0]}:${row[2]}`)).toEqual([
+        "1:Eng",
+        "2:Mid1",
+        "2:Mid2",
+        "1:Xtra",
+      ]);
+      // Two parents open: each parent's children are its own request's rows (a shared request
+      // identity would give both the last answer).
+      await t.set({ expandedKeys: ["E", "M1"] });
+      expect(asked().slice(-1)[0]).toBe(`?parent=M1${page && `&${page}`}`);
+      expect(t.rows().map((row) => `${row[0]}:${row[2]}`)).toEqual([
+        "1:Eng",
+        "2:Mid1",
+        "3:Part1",
+        "2:Mid2",
+        "1:Xtra",
+      ]);
+      t.h.view.unmount();
+    },
+    120_000,
+  );
 
   it("a template endpoint without childTemplateField: the hierarchy is refused, no rows beyond the top", async () => {
     stubServer();

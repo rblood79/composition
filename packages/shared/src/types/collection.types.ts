@@ -84,6 +84,8 @@ export interface CollectionRuntimeRow {
   fieldKeys?: Record<string, string>;
   /** ADR-350 Decision 7 — the rows were the endpoint's whole answer (none = not known). */
   complete?: boolean;
+  /** ADR-351 Decision 7 — what they were read by; another one now makes `complete` not known. */
+  basis?: string;
   updated_at: string;
 }
 
@@ -394,18 +396,13 @@ export interface PropertyDataBinding {
     icon?: string;
     /** `useTreeData.getChildren` — the field holding an item's child items (a bound Tree). */
     children?: string;
-    /** Flat Tree rows: the field holding a parent's item key; null/empty means root. */
+    /** Flat Tree rows: the hierarchy's field (ADR-351 — a reference to the same table). */
     parentId?: string;
     /**
      * ADR-322 Phase 4 (사용자 결정 5) — a Cascader level item's own table: the field holding the key
      * of the level above's item (its rows stand under that item).
      */
     levelParent?: string;
-    /**
-     * ADR-322 Phase 6 (사용자 결정 4) — a Cascader whose levels load one by one: the boolean field
-     * saying a row has items under it (none = every row not yet opened may have).
-     */
-    hasChildren?: string;
     /**
      * S2 `disabledKeys` by a data field (부록 D.3 2단계, 2026-11-23): a boolean field — `true`
      * disables the row's item (`CATALOG_DATA_DISABLED_TYPES`).

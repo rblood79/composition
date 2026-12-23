@@ -2,23 +2,24 @@
 
 ## Status
 
-Proposed — 2026-12-22
+Implemented — 2026-12-22 (사용자 `/execute-adr 351` — Phase 0 ~ 5, G0 ~ G7 · 사용자 결정 9 건 전부 권장안 · contract 107 → 108). Accepted — 2026-12-22.
 
-- 사용자 요청: `/create-adr` (2026-12-22)
+- 착수 승인: 사용자 `/execute-adr 351` (2026-12-22). 최신 리뷰 [Round 2](../reviews/351.md) — pending 0 · HIGH 11 · MEDIUM 1 fixed.
+- 작성 요청: `/create-adr` (2026-12-22)
 - 방향을 정한 사용자 원문과 맥락:
-  - 데이터 온톨로지 점검 ([`DATA_ONTOLOGY_2026-12.md`](../explanation/research/DATA_ONTOLOGY_2026-12.md) 「외부 기준을 적용한 개선 방향」 2) 의 권고 — 「계층에 업무 이름과 관계 종류를 두고 Table과 Tree가 공유하게 하되, 화면이 고르는 합계 범위는 342 결정을 유지한다」.
-  - 사용자 「붙여넣기로 새 표를 만들 때의 제안 UI, 「데이터 점검」 화면, 계층 관계 종류는 완성도 관점에서의 권장안은?」 (2026-12-18) → 순서표 3번 「계층 관계 종류 — 점검 화면 뒤, ADR 먼저」. 1번 (붙여넣기 제안) · 2번 ([ADR-350](completed/350-data-check-view-project-wide-violations-unverified.md)) 은 끝났다.
+  - 데이터 온톨로지 점검 ([`DATA_ONTOLOGY_2026-12.md`](../../explanation/research/DATA_ONTOLOGY_2026-12.md) 「외부 기준을 적용한 개선 방향」 2) 의 권고 — 「계층에 업무 이름과 관계 종류를 두고 Table과 Tree가 공유하게 하되, 화면이 고르는 합계 범위는 342 결정을 유지한다」.
+  - 사용자 「붙여넣기로 새 표를 만들 때의 제안 UI, 「데이터 점검」 화면, 계층 관계 종류는 완성도 관점에서의 권장안은?」 (2026-12-18) → 순서표 3번 「계층 관계 종류 — 점검 화면 뒤, ADR 먼저」. 1번 (붙여넣기 제안) · 2번 ([ADR-350](350-data-check-view-project-wide-violations-unverified.md)) 은 끝났다.
   - ADR-350 사용자 결정 2 (2026-12-22) — 계층 순환 검사는 이 ADR 의 점검 항목이다. 같은 날 「사유를 보이고 미확인 유지」 — 부모별로 답하는 계층 API 의 「전체 읽기」 는 표에 계층 선언이 생기면 붙인다.
 - 사용자가 이미 답한 것 (2026-12-22, 작성 전 질문 2건):
   1. **계층을 어디서 정하나** = 「표에 한 번 선언」 — 화면 요소는 선언된 계층만 고르고 연결 화면에서 바로 선언할 수 있다. ADR-342 의 「부모 열은 화면마다 고른다」 를 바꾸며, 기존 프로젝트의 계층 연결은 다시 고른다 (마이그레이션 없음).
   2. **종류의 역할** = 「정해진 종류 + 이름」 — 종류는 분류 · 포함 (구성) · 소속 · 기타 중 하나이고, 호칭의 기본 제안과 표시에만 쓴다. 합계 범위는 ADR-342 대로 화면이 고른다.
 - 선행 ADR 과의 관계 (fork 점검 4 질문 — 사용자가 이번 요청으로 지시한 작성):
-  1. **base / 응용**: 이 ADR 이 base 다 (데이터 모델의 계층 선언). 응용은 그 선언을 읽는 화면 ([ADR-342](completed/342-hierarchy-totals-lazy-children-spring-query-presets.md) 의 Table · Tree 계층 조회) 과 점검 ([ADR-350](completed/350-data-check-view-project-wide-violations-unverified.md)) 이다. 342 · 350 은 먼저 구현됐고 선언의 자리를 「후속」 으로 남겼다 (342 「하지 않는 것」 마지막 항목 · 350 「하지 않는 것」 첫 항목).
-  2. **schema 직교성**: 선언은 [ADR-338](completed/338-reference-field-path-read.md) · [ADR-343](completed/343-relation-read-reverse-list-period-rollup-limit.md) 의 참조 선언의 specialization 이다 (자기 표를 가리키는 참조 + 계층 표식). 342 의 표 상태 · endpoint 선언과는 직교한다 — 그쪽 저장 모양은 `treeFields` 항목만 줄어든다.
+  1. **base / 응용**: 이 ADR 이 base 다 (데이터 모델의 계층 선언). 응용은 그 선언을 읽는 화면 ([ADR-342](342-hierarchy-totals-lazy-children-spring-query-presets.md) 의 Table · Tree 계층 조회) 과 점검 ([ADR-350](350-data-check-view-project-wide-violations-unverified.md)) 이다. 342 · 350 은 먼저 구현됐고 선언의 자리를 「후속」 으로 남겼다 (342 「하지 않는 것」 마지막 항목 · 350 「하지 않는 것」 첫 항목).
+  2. **schema 직교성**: 선언은 [ADR-338](338-reference-field-path-read.md) · [ADR-343](343-relation-read-reverse-list-period-rollup-limit.md) 의 참조 선언의 specialization 이다 (자기 표를 가리키는 참조 + 계층 표식). 342 의 표 상태 · endpoint 선언과는 직교한다 — 그쪽 저장 모양은 `treeFields` 항목만 줄어든다.
   3. **선행 전제 reverse 검증**: 342 는 「계층은 바인딩이 고른다」 (F11) 를 전제로 요청 · 판정 · 색인을 만들었다. 초안은 「부모 필드의 출처만 선언으로 옮기면 나머지는 그대로」 라고 적었으나 리뷰 Round 1 이 틀렸음을 보였다 — 자기 표를 가리키는 참조는 지금 코드에서 이미 참조 조회 요청 · 하위 집계 · 편집 덧씌움을 움직이고 (F16 · F21 · F22 · F23), 342 의 계층 경로 안에도 화면마다 다른 입력을 받는 곳이 있다 (F18 · F20). 그래서 이 ADR 은 출처를 옮기는 것과 함께 그 경로들의 동작을 정한다 (Decision 5 ~ 8 · 12). 같은 계층의 요청은 그대로이고 달라지는 곳은 Decision 12 의 닫힌 목록뿐이다 (HC2). 342 가 이 ADR 에 의존하게 되지는 않는다 — 342 의 결정 중 바뀌는 것은 Decision 11 의 표에 적었다.
   4. 위 세 답과 사용자 답 2건을 이 절에 적고 리뷰에 들어간다.
 
-> **[Round 2 설계 수리 검증](reviews/351.md) · 2026-12-22** — Round 1 의 HIGH 11건과 MEDIUM 1건을 본문과 [breakdown](design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md)에 반영해 설계 pending 0건이다. LOW l13은 deferred로 유지한다. 채택한 방향 두 가지는 그대로다. 초안의 범위는 약 35개에서 50개 파일로 늘었고 G7을 추가했다. 구현은 착수 전이며 사용자 결정 9건은 열려 있다.
+> **[Round 2 설계 수리 검증](../reviews/351.md) · 2026-12-22** — Round 1 의 HIGH 11건과 MEDIUM 1건을 본문과 [breakdown](../design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md)에 반영해 설계 pending 0건이다. LOW l13은 deferred로 유지한다. 채택한 방향 두 가지는 그대로다. 초안의 범위는 약 35개에서 50개 파일로 늘었고 G7을 추가했다. 구현은 착수 전이며 사용자 결정 9건은 열려 있다.
 >
 > - 조회 h1·h2·h3은 결정 7·12와 G2·G5·G7에서, 연결과 편집 h4·h5·h6은 결정 3·5와 G1·G6·G7에서 검증한다.
 > - 계층 키와 진단 h7·h10·m12는 결정 6과 G1, 정의 순환 h8은 결정 1과 G0·G3, 재집계 h9는 결정 8과 G7, 부모 열 없는 Cascader h11은 결정 1·3·4와 G2·G3에 대응한다.
@@ -71,7 +72,7 @@ Proposed — 2026-12-22
 
 - ADR-342 — 계층 조회 (`childrenOf`) · 합계 범위 (`treeTotals`) · 한 표의 여러 계층 (`treeFields` · `treeBy`). 「계층 정의를 collection 에 한 번 두기」 는 하지 않고 후속으로 남겼다.
 - ADR-338 · 343 — 참조는 참조하는 쪽 필드에만 적고 읽는 곳은 하나다. 역방향 목록 · 집계는 읽을 때 계산한다.
-- [ADR-347](completed/347-reference-key-uniqueness-limit-unit-compatibility.md) — 표의 선언 key 와 참조 key 의 고유성.
+- [ADR-347](347-reference-key-uniqueness-limit-unit-compatibility.md) — 표의 선언 key 와 참조 key 의 고유성.
 - ADR-350 — 데이터 점검의 줄 모양 · 「위반 / 미확인」 · 「전체 읽기」.
 - 개발 단계에는 문서 마이그레이션 코드를 두지 않는다 (사용자 결정 — contract 가 바뀌면 옛 문서는 열리지 않는다).
 
@@ -226,26 +227,26 @@ Proposed — 2026-12-22
 
 ### 11. 선행 결정을 넓히거나 바꾸는 것
 
-| 선행 결정                                                                                    | 이 ADR 뒤                                                                                          |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| ADR-342 「하지 않는 것」 — 계층 정의를 collection 에 한 번 두기                              | 둔다 (필드의 참조 선언에)                                                                          |
-| ADR-342 Decision 8 「부모 필드는 바인딩마다 고른다」 · F11                                   | 바인딩은 선언된 계층을 고른다. 한 표의 여러 계층 · 계층 바꾸기는 그대로                            |
-| ADR-342 Decision 8 — 지금 계층 `treeBy` (Preview 의 행 읽기)                                 | 초기 작성값은 Canvas · Preview 가 공유하고 실행 중 선택은 Preview · Gantt 가 공유한다 (Decision 5) |
-| ADR-342 Decision 4 「선언 (바인딩)」 의 자식 유무 역할 · 사용자 결정 6                       | 자식 유무 필드는 계층 선언의 것. 지연 조회의 조건은 그대로                                         |
-| ADR-342 Decision 4 — 수준별 순회의 자식 유무 (화면의 역할)                                   | 서버가 답하는 계층의 선언에서 읽는다 (Decision 7 · 12)                                             |
-| ADR-342 Decision 4 — 「모든 단계 한 번에」 는 행 수 대조 없음                                | 화면 표시는 그대로. 그 행을 「전체」 로 읽는 하위 집계 · 점검은 증거를 요구한다 (Decision 7)       |
-| ADR-342 사용자 결정 7 — `treeFields` 항목 (부모 필드 · 자식 유무 필드 · 이름)                | 항목은 계층 필드만 가리킨다. 이름 · 자식 유무는 선언에서                                           |
-| ADR-342 Decision 1 · 사용자 결정 1 — 합계 범위 · 기본 `leaves`                               | 그대로 (HC3)                                                                                       |
-| ADR-342 Decision 1 — 같은 표의 자식 집계 열은 합계에서 비운다                                | 규칙은 그대로이고 빠져 있던 구현을 넣는다 (Decision 8)                                             |
-| ADR-342 Decision 4 — 요청 글자 · 응답 · 전량 로드 · 거절 사유                                | 그대로 (HC2 — 예외는 Decision 12). Builder 가 같은 절차를 같이 쓴다                                |
-| ADR-322 · 326 — Cascader 단계별 읽기의 부모 이름 (역할 또는 `parentId`) · 자식 유무 역할     | 선언한 부모 필드에 채우고 자식 유무는 선언에서 읽는다. `childTemplateField` 를 읽는다 (Decision 1) |
-| ADR-338 · 343 — 열 설정의 참조 대상에서 자기 표 제외 · 역방향 후보의 자기 표 제외            | 계층으로만 연다                                                                                    |
-| ADR-338 · 343 — 그려진 표의 참조 대상은 따로 조회한다                                        | 계층 필드 (자기 표) 는 조회하지 않고 받은 행에서 읽는다 (Decision 7)                               |
-| ADR-343 — 파생 필드 의존 그래프                                                              | 집계가 행을 묶는 기준 필드를 의존에 넣는다 (Decision 1)                                            |
-| ADR-343 — 제약 없는 참조 필드는 진단하지 않는다                                              | 계층 필드는 제약 없이도 `missing` · `ambiguous` · `cycle` 을 낸다                                  |
-| ADR-350 「하지 않는 것」 — 계층 순환 검사 · Decision 7 — 계층 API 는 미확인 유지             | 점검한다 · 전체 읽기를 한다                                                                        |
-| ADR-350 — 열 설정의 관계 진단이 받는 행 (원본 행)                                            | 계산 칸 · 「전체 읽기」 결과를 반영한 공통 입력 (Decision 6)                                       |
-| [ADR-337](completed/337-pages-system-collection-navigation-binding.md) — Pages 의 `parentId` | 저장 그대로. 시스템이 계층으로 읽는다                                                              |
+| 선행 결정                                                                                | 이 ADR 뒤                                                                                          |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| ADR-342 「하지 않는 것」 — 계층 정의를 collection 에 한 번 두기                          | 둔다 (필드의 참조 선언에)                                                                          |
+| ADR-342 Decision 8 「부모 필드는 바인딩마다 고른다」 · F11                               | 바인딩은 선언된 계층을 고른다. 한 표의 여러 계층 · 계층 바꾸기는 그대로                            |
+| ADR-342 Decision 8 — 지금 계층 `treeBy` (Preview 의 행 읽기)                             | 초기 작성값은 Canvas · Preview 가 공유하고 실행 중 선택은 Preview · Gantt 가 공유한다 (Decision 5) |
+| ADR-342 Decision 4 「선언 (바인딩)」 의 자식 유무 역할 · 사용자 결정 6                   | 자식 유무 필드는 계층 선언의 것. 지연 조회의 조건은 그대로                                         |
+| ADR-342 Decision 4 — 수준별 순회의 자식 유무 (화면의 역할)                               | 서버가 답하는 계층의 선언에서 읽는다 (Decision 7 · 12)                                             |
+| ADR-342 Decision 4 — 「모든 단계 한 번에」 는 행 수 대조 없음                            | 화면 표시는 그대로. 그 행을 「전체」 로 읽는 하위 집계 · 점검은 증거를 요구한다 (Decision 7)       |
+| ADR-342 사용자 결정 7 — `treeFields` 항목 (부모 필드 · 자식 유무 필드 · 이름)            | 항목은 계층 필드만 가리킨다. 이름 · 자식 유무는 선언에서                                           |
+| ADR-342 Decision 1 · 사용자 결정 1 — 합계 범위 · 기본 `leaves`                           | 그대로 (HC3)                                                                                       |
+| ADR-342 Decision 1 — 같은 표의 자식 집계 열은 합계에서 비운다                            | 규칙은 그대로이고 빠져 있던 구현을 넣는다 (Decision 8)                                             |
+| ADR-342 Decision 4 — 요청 글자 · 응답 · 전량 로드 · 거절 사유                            | 그대로 (HC2 — 예외는 Decision 12). Builder 가 같은 절차를 같이 쓴다                                |
+| ADR-322 · 326 — Cascader 단계별 읽기의 부모 이름 (역할 또는 `parentId`) · 자식 유무 역할 | 선언한 부모 필드에 채우고 자식 유무는 선언에서 읽는다. `childTemplateField` 를 읽는다 (Decision 1) |
+| ADR-338 · 343 — 열 설정의 참조 대상에서 자기 표 제외 · 역방향 후보의 자기 표 제외        | 계층으로만 연다                                                                                    |
+| ADR-338 · 343 — 그려진 표의 참조 대상은 따로 조회한다                                    | 계층 필드 (자기 표) 는 조회하지 않고 받은 행에서 읽는다 (Decision 7)                               |
+| ADR-343 — 파생 필드 의존 그래프                                                          | 집계가 행을 묶는 기준 필드를 의존에 넣는다 (Decision 1)                                            |
+| ADR-343 — 제약 없는 참조 필드는 진단하지 않는다                                          | 계층 필드는 제약 없이도 `missing` · `ambiguous` · `cycle` 을 낸다                                  |
+| ADR-350 「하지 않는 것」 — 계층 순환 검사 · Decision 7 — 계층 API 는 미확인 유지         | 점검한다 · 전체 읽기를 한다                                                                        |
+| ADR-350 — 열 설정의 관계 진단이 받는 행 (원본 행)                                        | 계산 칸 · 「전체 읽기」 결과를 반영한 공통 입력 (Decision 6)                                       |
+| [ADR-337](337-pages-system-collection-navigation-binding.md) — Pages 의 `parentId`       | 저장 그대로. 시스템이 계층으로 읽는다                                                              |
 
 ### 12. 요청이 달라지는 곳 (HC2 의 예외 — 닫힌 목록)
 
@@ -282,9 +283,11 @@ G2 는 각 경우에 허용한 차이만 인정한다. Builder 에 새로 생기
 - **C 의 초안 범위** (출처만 옮긴다): 요청이 늘고 하위 집계가 틀리고 화면끼리 다른 계층을 그린다 (리뷰 Round 1).
 - **D**: 출처가 둘이라 점검의 「깨끗함」 이 뜻을 잃는다. 사용자가 고르지 않았다.
 
-> 구현 상세: [351-hierarchy-relation-kind-declared-on-collection-breakdown.md](design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md)
+> 구현 상세: [351-hierarchy-relation-kind-declared-on-collection-breakdown.md](../design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md)
 
 ### 사용자 결정 9 건 (execute-adr 가 해당 Phase 에서 묻는다)
+
+**2026-12-22 답 — 1 · 2 · 4 · 6 · 7 · 8 · 9 는 모두 아래 권장안** (2 는 「계층이 아닌 자기 참조는 모든 길에서 거절」 로 확정 — 열 설정 · AI 제안 · Code 보기 · 파일 열기 · commit). 3 · 5 도 같은 날 권장안으로 답했다 (순환을 만드는 편집은 막지 않고 점검으로 알린다 · 가져오기는 계층을 후보로 제안한다) — 결정 9 건이 모두 닫혔다.
 
 확정 (2026-12-22): **선언 위치 = 표에 한 번 선언** · **종류의 역할 = 정해진 종류 + 이름** (Status). 7 ~ 9 는 리뷰 Round 1 반영으로 더했다.
 
@@ -336,7 +339,15 @@ G2 는 각 경우에 허용한 차이만 인정한다. Builder 에 새로 생기
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+실제 Builder (dev 5173) 에서 구현자와 다른 evaluator 가 확인했다 (2026-12-22, headless Chrome 159 · Playwright · 새 임시 프로젝트).
+
+- **선언과 연결** — 열 설정에서 부모 열을 「이 표 (계층)」 로 고르면 key 가 없던 표에 key 가 같이 선언된다. Table · Tree 의 연결에서 이름으로 고르면 계층으로 그려진다. 조건 · 정렬 · 다른 역할이 있는 Tree 에서 「새 계층」 을 골라도 그것들이 남고, 실행 취소와 다시 실행이 한 번씩이다.
+- **계층 바꾸기** — 조립은 맨 위 A · B 에 합계 50, 위치는 A → B → C 에 합계 30 이다. 위치를 작성값으로 두면 Canvas 와 Preview 가 연 직후 · 새로고침 · 지움 · 다시 정함에서 같다.
+- **Gantt** — 작성값과 전환 10 조합에서 추가한 작업의 부모가 보이는 계층의 열에만 쓰인다.
+- **순환** — A 의 부모를 C 로 바꾸면 저장되고 점검에 「A → C → A」 가 나온다. 「행 보기」 는 그 행의 부모 칸으로 가고, 고치면 줄이 사라진다.
+- **부모별 API** — 「전체 읽기」 뒤 데이터 점검과 열 설정이 정상 · 순환 · 전체 수 불일치 세 표에서 같은 판정을 낸다. `{{ parentKey }}` 주소만 있는 표는 정렬한 뒤에도 가지를 펼치면 하위 행이 나온다.
+- 첫 확인에서 3건 (Preview 첫 화면이 기본 계층으로 나옴 · 그 상태에서 Gantt 추가가 막힘 · 계층 선택칸 잘림) 이 실패했고, 고친 뒤 같은 evaluator 가 3건을 다시 확인해 통과했다.
+- 화면으로 보지 못한 문구는 [breakdown](../design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md) §9 「남긴 것」 에 있다.
 
 ## Consequences
 

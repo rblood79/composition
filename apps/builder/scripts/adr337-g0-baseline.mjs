@@ -103,7 +103,16 @@ try {
       const schema = [
         { id: "f-id", key: "id", type: "string" },
         { id: "f-name", key: "name", type: "string" },
-        { id: "f-parent", key: "parentId", type: "string" },
+        {
+          id: "f-parent",
+          key: "parentId",
+          type: "reference",
+          reference: {
+            collectionId: "nav",
+            keyField: "f-id",
+            hierarchy: { name: "Parent", kind: "containment" },
+          },
+        },
       ];
       ws.execute(
         C.setDataEntries({

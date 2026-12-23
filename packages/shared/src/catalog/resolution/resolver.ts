@@ -159,6 +159,7 @@ import {
   isFieldVariantTarget,
   type FieldMeaningSource,
 } from "../../collections/fieldMeaning";
+import { bindsHierarchy, listedHierarchy } from "../../collections/hierarchy";
 import { resolveTableColumnKey } from "../../collections/resolveCollectionItems";
 import { classifyTableCellDisplay } from "../../collections/cellValue";
 import type { DateAxisRole } from "../../collections/dateAxisRoles";
@@ -4187,7 +4188,8 @@ export function resolveCatalogNode(
           //  are read as a tree. The first read of a Table with a state (a grouping · a sort) is
           //  this one, and its aggregates read their scope of the hierarchy.)
           !!(
-            node.binding?.fieldMap?.children || node.binding?.fieldMap?.parentId
+            node.binding?.fieldMap?.children ||
+            bindsHierarchy(node.binding?.fieldMap)
           ),
           bindingFields(node.binding, lookupEntry),
         )
@@ -5177,6 +5179,9 @@ export function resolveCatalogNode(
       columns,
       {
         ...bare?.props,
+        // (ADR-351 Decision 5 — the authored 「Hierarchy」: only one the Table lists, as its state
+        //  takes it. A row source with a state puts the one shown now in its place.)
+        treeBy: listedHierarchy(bare?.props),
         // (ADR-315 Phase 5 증분 5c — a totals row: a row in its footer — the 「Totals」 slot.)
         totals: !!bare && tableHasTotals(bare),
         nested: !!nested,

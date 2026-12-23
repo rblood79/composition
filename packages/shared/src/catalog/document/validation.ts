@@ -71,6 +71,7 @@ import {
 } from "./pagesSystem";
 import type { ComputedSchemaField } from "../../collections/formula/compute";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
+import { HIERARCHY_KINDS } from "../../collections/fieldReference";
 import { encodingProblem } from "../../collections/intake/encodingKinds";
 
 export class CatalogValidationError extends Error {
@@ -935,7 +936,13 @@ function dataFields(value: unknown, at: string, depth = 0): void {
       const reference = object(field.reference, `${here}.reference`);
       exact(
         reference,
-        ["collectionId", "keyField", "inverseLabel", "constraints"],
+        [
+          "collectionId",
+          "keyField",
+          "inverseLabel",
+          "constraints",
+          "hierarchy",
+        ],
         `${here}.reference`,
       );
       string(reference.collectionId, `${here}.reference.collectionId`);
@@ -975,6 +982,24 @@ function dataFields(value: unknown, at: string, depth = 0): void {
         )
           invalid("RELATION_CONSTRAINT", here);
         if (rules.noOverlap !== undefined) string(rules.noOverlap, here);
+      }
+      // (ADR-351 Decision 1 — the hierarchy mark; which collection it may stand on is the cross-
+      //  collection check's, `derivedFieldProblem`.)
+      if (reference.hierarchy !== undefined) {
+        const at = `${here}.reference.hierarchy`;
+        const mark = object(reference.hierarchy, at);
+        exact(mark, ["name", "kind", "hasChildren", "parentFromRequest"], at);
+        if (!string(mark.name, `${at}.name`).trim())
+          invalid("HIERARCHY_NAME", `${at}.name`);
+        if (!(HIERARCHY_KINDS as readonly unknown[]).includes(mark.kind))
+          invalid("HIERARCHY_KIND", `${at}.kind`);
+        if (mark.hasChildren !== undefined)
+          string(mark.hasChildren, `${at}.hasChildren`);
+        if (
+          mark.parentFromRequest !== undefined &&
+          (mark.parentFromRequest !== true || field.formula !== undefined)
+        )
+          invalid("HIERARCHY_PARENT_SOURCE", `${at}.parentFromRequest`);
       }
       // (ADR-343 Decision 1 — a reference holds one value per cell: a nested field (an array's
       //  child) holds many, so it is never one.)
@@ -1892,6 +1917,9 @@ function binding(value: unknown, at: string): void {
     object(item.fieldMap, `${at}.fieldMap`),
   )) {
     if (!key) invalid("INVALID_FIELD_MAP", at);
+    // (ADR-351 Decision 4 — 「has children」 is the hierarchy's, not a binding's role.)
+    if (key === "hasChildren")
+      invalid("HIERARCHY_BINDING", `${at}.fieldMap.${key}`);
     id(value, "data:field:", `${at}.fieldMap.${key}`);
   }
 }

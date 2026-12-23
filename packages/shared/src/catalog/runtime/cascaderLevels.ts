@@ -1,3 +1,4 @@
+import { boundHierarchy } from "../../collections/hierarchy";
 import { endpointReadsTemplate } from "../../collections/executeCollectionEndpoint";
 import type { CollectionDataSource } from "../../collections/resolveCollectionItems";
 import type { ApiEndpointDefinition } from "../../types/collection.types";
@@ -64,6 +65,23 @@ export function cascaderLoadsLevels(
     endpointReadsTemplate(endpoint, "parentKey") &&
     endpoint.responseMapping?.keysUnique === true
   );
+}
+
+/**
+ * ADR-351 Decision 1 · §4.7 — the hierarchy the levels of this binding follow: the one it names,
+ * when the endpoint's `{{ parentKey }}` template says it answers that one (`childTemplateField`).
+ * Without it there is no asking level by level — a level's rows could not be joined to their parent.
+ */
+export function cascaderLevelHierarchy(
+  collection: Pick<CollectionDataSource, "schema"> | undefined,
+  endpoint: ApiEndpointDefinition | undefined,
+  fieldMap: { readonly parentId?: unknown } | undefined,
+) {
+  const hierarchy = boundHierarchy(collection?.schema, fieldMap);
+  return hierarchy &&
+    endpoint?.querySerialization?.childTemplateField === hierarchy.key
+    ? hierarchy
+    : undefined;
 }
 
 /** A collection field named by the binding (`data:field:<schema id>`) as the row's key. */

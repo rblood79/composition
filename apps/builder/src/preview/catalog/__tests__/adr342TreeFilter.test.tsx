@@ -9,6 +9,7 @@ import type { NodeId } from "../../../../../../packages/shared/src/catalog/docum
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { openAdr280Preview } from "./support/adr280Harness";
+import { roles, withHierarchies } from "./support/hierarchy";
 
 /**
  * ADR-342 §4.1 · §4.3 — a Table whose server answers a parent's child rows (`childrenOf`). The
@@ -167,7 +168,9 @@ async function openTable(
       type: "CATALOG_DATA",
       version: 1,
       variables: [],
-      ...data,
+      ...withHierarchies(data, [
+        { parentId: fieldMap.parentId, hasChildren: fieldMap.hasChildren },
+      ]),
     } as never);
   });
   const id = h.ids[0] as NodeId;
@@ -178,7 +181,7 @@ async function openTable(
         source: "dataTable",
         collectionId: "parts",
         name: "Parts",
-        fieldMap,
+        fieldMap: roles(fieldMap),
       } as never)!,
     ),
   );

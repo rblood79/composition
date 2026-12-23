@@ -49,6 +49,13 @@ import { fieldReferenceOf } from "../../collections/fieldReference";
 import { isPageField } from "../../collections/pageField";
 import { referenceCellFields } from "../../collections/referenceCells";
 import { resolveField } from "../../collections/resolveBoundCollection";
+import {
+  activeHierarchy,
+  bindsHierarchy,
+  boundHierarchy,
+  collectionHierarchies,
+  type CollectionHierarchy,
+} from "../../collections/hierarchy";
 import { isInputVariable } from "../document/componentEvents";
 import { componentInstancePath } from "./componentBoundaries";
 import { resolveInputVariableAt } from "./inputVariable";
@@ -144,6 +151,7 @@ import {
   viewSchemaAt,
   viewTargetMatch,
 } from "../../collections/view/evaluate";
+import { withComputedCells } from "../../collections/formula/compute";
 
 import type { CatalogTableSort } from "./tableSort";
 import type {
@@ -194,8 +202,18 @@ import {
 } from "../../collections/executeCollectionEndpoint";
 import { getItemKey } from "../../collections/resolveCollectionItems";
 import {
+  CATALOG_GROUP_REQUESTS_AT_ONCE,
+  catalogRequestSlots,
+  readTreeWhole,
+  reservedTopOf,
+  TREE_LOCAL_LOAD_REQUEST_CAP,
+  withAskedParent,
+  type TreeWalkFailure,
+} from "../../collections/wholeTree";
+import {
   cursorHasPlace,
   endpointAnswerComplete,
+  endpointAnswersByParent,
   endpointPageRequest,
 } from "../../collections/wholeRead";
 
@@ -249,6 +267,7 @@ import { CATALOG_CHANGES_ROOT } from "./stateTemplate";
 import {
   cascaderBranchKeys,
   cascaderFieldKey,
+  cascaderLevelHierarchy,
   cascaderLoadsLevels,
   collectionRowKeyOf,
   correctCascaderSelection,
@@ -317,9 +336,12 @@ type CatalogItemEdit =
       keys: readonly string[];
       to: Exclude<CatalogListPosition, "start">;
       toParent?: string | null;
+      /** ADR-351 — a flat hierarchy's new parent, written with the move. */
+      values?: readonly { key: string; patch: Record<string, unknown> }[];
     };
 
 type CatalogItems = readonly Record<string, unknown>[];
+const COMPUTED_PARENT_REFUSED = "계산 필드로 만든 계층이라 부모를 쓸 수 없다";
 
 /**
  * ADR-324 — a save status's words for the row's mark: the reason, the fields' messages, and a
@@ -474,43 +496,9 @@ const pinAnswerKey = (
 ) => `${nodeId}\u0000${JSON.stringify([pins.top, pins.bottom])}`;
 /** ADR-342 §4.7 — what `loadedTreeFields` holds for rows that are a whole hierarchy's every level. */
 const TREE_WHOLE_ROWS = "\u0000whole";
-/** ADR-342 §4.7 — the requests a whole hierarchy may take to read (pages · parents), past it: refused. */
-export const TREE_LOCAL_LOAD_REQUEST_CAP = 1000;
 /** ADR-320 · ADR-342 — why a view that runs here could not read every row. */
 export type CatalogViewFailure =
-  | "cursorUnsendable"
-  | "noProgress"
-  | "incomplete"
-  | "treeRequestCap"
-  | "treeMismatch"
-  | "treeUncounted"
-  | "treeTopCollision"
-  | "treeTemplateUndeclared"
-  | "treeHierarchyUnmapped";
-/**
- * How many open groups' rows are asked for at once (`syncGroupRows`) — a browser's HTTP/1.1
- * connections to a host (6); more would only wait in its queue.
- */
-const CATALOG_GROUP_REQUESTS_AT_ONCE = 6;
-/** Runs loads at most `size` at a time, the rest in the order asked. */
-function catalogRequestSlots(
-  size: number,
-): <T>(load: () => Promise<T>) => Promise<T> {
-  let running = 0;
-  const waiting: (() => void)[] = [];
-  return async (load) => {
-    if (running < size) running += 1;
-    else await new Promise<void>((resume) => waiting.push(resume));
-    try {
-      return await load();
-    } finally {
-      // (The slot passes to the next one waiting, else it frees.)
-      const next = waiting.shift();
-      if (next) next();
-      else running -= 1;
-    }
-  };
-}
+  "cursorUnsendable" | "noProgress" | TreeWalkFailure;
 /** A Table state without its sort (a Table its server sorts — the rows keep the server's order). */
 function withoutSort(state: CatalogTableState): CatalogTableState | undefined {
   if (!state.sort) return state === CATALOG_NO_TABLE_STATE ? undefined : state;
@@ -555,6 +543,8 @@ export class CatalogPreviewSession {
    * collections (`catalogRuntimeData`) show them. Never the document.
    */
   private runtimeRows = new Map<string, Record<string, unknown>[]>();
+  /** ADR-351 Decision 7 — the ones the Builder knows to be every row (`runtimeWhole`). */
+  private readonly builderWhole = new Set<string>();
   /** The document's collections with the Builder's API rows: bound collections draw from them. */
   get collections(): readonly CollectionDataSource[] {
     return this.data().collections;
@@ -670,6 +660,8 @@ export class CatalogPreviewSession {
   private readonly ownerViews = new Map<string, string>();
   /** ADR-325 — collections whose own list was loaded without a view (its rows are the whole query). */
   private readonly viewlessLoads = new Set<string>();
+  /** The collections whose own load asked for part of the rows (a condition · groups · a level). */
+  private readonly narrowedLoads = new Set<string>();
   /** ADR-317 Phase 4 — the last edit's number (the session's, rising — one per edit, a several-cell write too). */
   private editCount = 0;
   /**
@@ -782,6 +774,8 @@ export class CatalogPreviewSession {
    * level of: another hierarchy's rows are not the top of this one (`childrenOf`).
    */
   private readonly loadedTreeFields = new Map<string, string>();
+  /** ADR-351 — whole-hierarchy loads that nothing proved to be every row. */
+  private readonly unprovenTrees = new Set<string>();
   /** Tables the server sorts (their endpoint reads `sortDescriptor`) — no client sort on them. */
   private readonly serverSortedTables = new Set<string>();
   /** The session is telling its view a Table's sort (`echoTableSort`) — not a sort being set. */
@@ -1015,11 +1009,13 @@ export class CatalogPreviewSession {
     if (data) {
       // ADR-286 R7: the message carries API rows only — the definitions are the document's.
       const rows = new Map<string, Record<string, unknown>[]>();
+      this.builderWhole.clear();
       for (const item of data.collections) {
         const id = item.id;
         if (typeof id !== "string" || !Array.isArray(item.runtimeData))
           continue;
         rows.set(id, item.runtimeData as Record<string, unknown>[]);
+        if (item.runtimeWhole === true) this.builderWhole.add(id);
       }
       this.runtimeRows = rows;
       // Items the Builder loaded again replace a `reload`'s (the newer load wins).
@@ -1355,14 +1351,13 @@ export class CatalogPreviewSession {
     collectionId: string,
   ): OverlayShape & { readonly id: string } {
     const childrenKey = this.childrenKeyOf(collectionId);
-    const parentField = this.parentIdKeyOf(collectionId);
     const collection = this.collections.find(
       (item) => item.id === collectionId,
     );
     return {
-      ...(parentField ? { parentField } : childrenKey ? { childrenKey } : {}),
+      ...(childrenKey ? { childrenKey } : {}),
       dataKey: this.dataKeyOf(collectionId),
-      id: `${parentField ?? ""}\u0000${childrenKey ?? ""}\u0000${collection?.keyField ?? ""}`,
+      id: `${childrenKey ?? ""}\u0000${collection?.keyField ?? ""}`,
     };
   }
   /** A request starts: its sequence (a later request's answer wins over an earlier one's). */
@@ -1468,7 +1463,13 @@ export class CatalogPreviewSession {
       !this.mainLists.size &&
       !this.referenceLists.size &&
       !loaded?.size &&
-      !this.collections.some((item) => this.awaitingFirstAnswer(item)) &&
+      !this.collections.some(
+        (item) =>
+          this.awaitingFirstAnswer(item) ||
+          (!!item.id &&
+            !item.useMockData &&
+            !this.hierarchyRowsWhole(item as typeof item & { id: string })),
+      ) &&
       ![...this.stores.values()].some(
         (store) =>
           store.changes.size ||
@@ -1483,7 +1484,8 @@ export class CatalogPreviewSession {
       const source = this.withReferenceRows(
         given as typeof given & { id: string },
       );
-      const own = loaded?.get(source.id) ?? this.mainLists.get(source.id);
+      const list = loaded?.get(source.id);
+      const own = list ?? this.mainLists.get(source.id);
       // (The items the snapshot shows — `resolveCollectionSnapshot`: mock when `useMockData`, else
       // the API's items, else mock.)
       const api = !source.useMockData && (!!own || !!source.runtimeData);
@@ -1495,8 +1497,29 @@ export class CatalogPreviewSession {
         served?.collectionId === source.id ? served : undefined,
       );
       if (!own && rows === base) return source;
+      // (A view's · a page's list in place of rows known to be every one: a child rollup reads the
+      //  whole still, never the part this list holds.)
+      const whole =
+        list &&
+        api &&
+        !source.referenceRows &&
+        this.hierarchiesOf(source.id).length
+          ? {
+              referenceRows: {
+                rows: this.shownRows(
+                  source.id,
+                  this.mainLists.get(source.id) ??
+                    this.sourceList(source.id, api, base),
+                ),
+              },
+            }
+          : {};
       return api
-        ? { ...source, runtimeData: rows as Record<string, unknown>[] }
+        ? {
+            ...source,
+            ...whole,
+            runtimeData: rows as Record<string, unknown>[],
+          }
         : { ...source, mockData: rows as Record<string, unknown>[] };
     });
   }
@@ -1506,6 +1529,20 @@ export class CatalogPreviewSession {
   ): T {
     const held = this.referenceLists.get(source.id);
     if (source.useMockData) return source;
+    // (ADR-351 Decision 7 — a hierarchy's rows that are not proven every row: a child rollup stays
+    //  empty and a parent not among them does not read as gone.)
+    if (!held && !this.hierarchyRowsWhole(source)) {
+      const own = this.mainLists.get(source.id);
+      return {
+        ...source,
+        referenceRows: {
+          rows: own
+            ? this.shownRows(source.id, own)
+            : (source.runtimeData ?? []),
+          partial: true,
+        },
+      };
+    }
     // (ADR-343 Decision 8 — an API collection whose first answer has not come is not an empty table:
     //  a limit step · a rollup · a reference cell read through it wait, as for a list read apart.)
     if (!held)
@@ -1521,6 +1558,40 @@ export class CatalogPreviewSession {
         ...(held.partial ? { partial: true } : {}),
       },
     };
+  }
+  /**
+   * ADR-351 Decision 7 — whether the rows here are every row of an API collection with a hierarchy:
+   * a level by level walk that matched its count, else a load with no next page whose total (or
+   * declared pages' end) says so — a plain request to a server that answers by parent proves
+   * nothing, its `total` being one level's. A collection with no hierarchy, or no endpoint, is as before.
+   */
+  private hierarchyRowsWhole(
+    source: CollectionDataSource & { id: string },
+  ): boolean {
+    const id = source.id;
+    if (!collectionHierarchies(source.schema).length) return true;
+    const endpoint = this.endpointFilling(source);
+    if (!endpoint) return true;
+    if (this.unprovenTrees.has(id)) return false;
+    const loaded = this.loadedTreeFields.get(id);
+    if (loaded !== undefined) return loaded === TREE_WHOLE_ROWS;
+    const own = this.mainLists.get(id);
+    if (!own) return this.builderWhole.has(id);
+    if (this.loadArguments.get(id)?.cursor !== undefined) return false;
+    // (A view's answer: its total counts the rows the view keeps.)
+    if (this.narrowedLoads.has(id)) return false;
+    // (The rows the server gave — an unsaved insert · delete proves nothing of its total.)
+    const count = this.storeOf(id).answeredLength(own);
+    // (A server that answers by parent counts one level in its `total`: it proves nothing here.)
+    return (
+      !endpointAnswersByParent(endpoint) &&
+      endpointAnswerComplete(
+        endpoint,
+        undefined,
+        this.loadTotals.get(id),
+        count,
+      )
+    );
   }
   /**
    * An API collection an endpoint fills whose rows have not come yet — no answer in its store (any
@@ -1862,6 +1933,10 @@ export class CatalogPreviewSession {
         return;
       }
       case "move": {
+        for (const { key, patch } of edit.values ?? []) {
+          const shown = find(key);
+          if (shown) store.update(shown.key, patch, seq, shown.row);
+        }
         const toParent = parentOf(edit.toParent);
         store.move({
           kind: "move",
@@ -2010,7 +2085,12 @@ export class CatalogPreviewSession {
     collectionId: string,
     value: Readonly<Record<string, unknown>>,
     parentKey?: string | null,
-    options?: { atomic: boolean; insertParent?: InsertParent },
+    options?: {
+      atomic?: boolean;
+      insertParent?: InsertParent;
+      /** The record whose rule writes (`editScreen`). */
+      from?: string;
+    },
   ): { ok: boolean; reason?: string; key?: string } {
     return this.edit(
       collectionId,
@@ -2028,6 +2108,15 @@ export class CatalogPreviewSession {
           (item.id === undefined || item.id === "")
         )
           item.id = `item-${Date.now().toString(36)}-${(this.itemSerial += 1)}`;
+        if (parentKey != null && !this.childrenKeyOf(collectionId)) {
+          const tree = this.flatTree(
+            collectionId,
+            this.editHierarchy(collectionId, options?.from),
+          );
+          if ("reason" in tree) return tree;
+          item[tree.field] = tree.valueOf(parentKey);
+          return { kind: "append", item, insertParent: options?.insertParent };
+        }
         return parentKey == null
           ? { kind: "append", item, insertParent: options?.insertParent }
           : { kind: "append", item, parent: parentKey };
@@ -2045,6 +2134,8 @@ export class CatalogPreviewSession {
     at: CatalogListPosition,
     value: Readonly<Record<string, unknown>>,
     parentKey?: string | null,
+    /** The record whose rule writes (`editScreen`). */
+    from?: string,
   ): { ok: boolean; reason?: string } {
     return this.edit(collectionId, (collection, items) => {
       const missing = this.missingParent(collectionId, items, parentKey);
@@ -2065,6 +2156,47 @@ export class CatalogPreviewSession {
         (item.id === undefined || item.id === "")
       )
         item.id = `item-${Date.now().toString(36)}-${(this.itemSerial += 1)}`;
+      if (!this.childrenKeyOf(collectionId)) {
+        // (A flat hierarchy: the parent is the row's value, and the place is among its siblings —
+        //  a place beside a row of a screen that draws the hierarchy takes that row's parent.)
+        const beside =
+          typeof at === "object" && !("index" in at)
+            ? "before" in at
+              ? at.before
+              : at.after
+            : undefined;
+        const hierarchy =
+          parentKey != null
+            ? this.editHierarchy(collectionId, from)
+            : beside !== undefined
+              ? this.placeHierarchy(collectionId, from)
+              : undefined;
+        const computed =
+          !hierarchy && beside !== undefined
+            ? this.computedPlace(collectionId, from)
+            : undefined;
+        if (
+          computed &&
+          !computed.sameParent(item, computed.parentValueOf(beside!))
+        )
+          return { reason: COMPUTED_PARENT_REFUSED };
+        if (hierarchy) {
+          const tree = this.flatTree(collectionId, hierarchy);
+          if ("reason" in tree) return tree;
+          item[tree.field] =
+            parentKey != null
+              ? tree.valueOf(parentKey)
+              : tree.parentValueOf(beside!);
+          return {
+            kind: "insert",
+            at:
+              parentKey != null && typeof at === "object" && "index" in at
+                ? tree.among(tree.valueOf(parentKey), at.index)
+                : at,
+            item,
+          };
+        }
+      }
       return parentKey == null
         ? { kind: "insert", at, item }
         : { kind: "insert", at, item, parent: parentKey };
@@ -2079,6 +2211,8 @@ export class CatalogPreviewSession {
     keys: readonly string[],
     to: Exclude<CatalogListPosition, "start">,
     toParentKey?: string | null,
+    /** The record whose rule writes (`editScreen`). */
+    from?: string,
   ): { ok: boolean; reason?: string } {
     return this.edit(collectionId, (_collection, items) => {
       const missingParent = this.missingParent(
@@ -2100,6 +2234,74 @@ export class CatalogPreviewSession {
       if (missing.length) return { reason: `항목 없음: ${missing.join(", ")}` };
       if (target !== undefined && keys.includes(target))
         return { reason: `옮길 항목 ${target} 가 기준 항목이다` };
+      if (!this.childrenKeyOf(collectionId)) {
+        // (ADR-351 Decision 5 — a new parent is written to the parent column; a list that draws no
+        //  hierarchy only reorders. `null` = the top level.)
+        const hierarchy =
+          toParentKey != null
+            ? this.editHierarchy(collectionId, from)
+            : (this.placeHierarchy(collectionId, from) ??
+              (toParentKey === null
+                ? this.editHierarchy(collectionId, from)
+                : undefined));
+        const tree = hierarchy && this.flatTree(collectionId, hierarchy);
+        // (A screen whose parents are computed: only an order among the same siblings holds.)
+        const computed =
+          toParentKey == null
+            ? this.computedPlace(collectionId, from)
+            : undefined;
+        if (computed) {
+          const parent =
+            toParentKey === null
+              ? null
+              : target !== undefined
+                ? computed.parentValueOf(target)
+                : undefined;
+          if (
+            parent !== undefined &&
+            keys.some((key) => !computed.isUnder(key, parent))
+          )
+            return { reason: COMPUTED_PARENT_REFUSED };
+        } else if (tree && "reason" in tree) {
+          if (
+            toParentKey != null ||
+            [...this.boundScreens(collectionId).values()].some(Boolean)
+          )
+            return tree;
+        } else if (tree) {
+          const parent =
+            toParentKey === null
+              ? null
+              : toParentKey !== undefined
+                ? tree.valueOf(toParentKey)
+                : target !== undefined
+                  ? tree.parentValueOf(target)
+                  : undefined;
+          if (parent != null && tree.under(parent, keys))
+            return { reason: "옮길 항목의 하위 항목은 새 부모가 될 수 없다" };
+          const values =
+            parent === undefined
+              ? []
+              : keys
+                  .filter((key) => !tree.isUnder(key, parent))
+                  .map((key) => ({ key, patch: { [tree.field]: parent } }));
+          return {
+            kind: "move",
+            keys,
+            to:
+              "index" in to
+                ? tree.among(
+                    parent === undefined
+                      ? tree.parentValueOf(keys[0]!)
+                      : parent,
+                    to.index,
+                    keys,
+                  )
+                : to,
+            ...(values.length ? { values } : {}),
+          };
+        }
+      }
       return toParentKey == null
         ? { kind: "move", keys, to }
         : { kind: "move", keys, to, toParent: toParentKey };
@@ -2250,7 +2452,7 @@ export class CatalogPreviewSession {
   /** A bound Tree role's schema key, if that collection has the role mapped. */
   private treeFieldKeyOf(
     collectionId: string | undefined,
-    role: "children" | "parentId" | "value",
+    role: "children" | "value",
   ): string | undefined {
     const graph = this.graph;
     if (!graph || !collectionId) return undefined;
@@ -2282,8 +2484,189 @@ export class CatalogPreviewSession {
   private childrenKeyOf(collectionId: string | undefined): string | undefined {
     return this.treeFieldKeyOf(collectionId, "children");
   }
-  private parentIdKeyOf(collectionId: string | undefined): string | undefined {
-    return this.treeFieldKeyOf(collectionId, "parentId");
+  private hierarchiesOf(collectionId: string) {
+    return collectionHierarchies(
+      this.collections.find((item) => item.id === collectionId)?.schema,
+    );
+  }
+  /**
+   * ADR-351 Decision 5 — the hierarchy each screen bound to a collection draws now (`undefined` =
+   * its rows as a flat list), by its record.
+   */
+  private boundScreens(
+    collectionId: string,
+  ): Map<string, CollectionHierarchy | undefined> {
+    const out = new Map<string, CollectionHierarchy | undefined>();
+    const { graph, currentRoot: root } = this;
+    if (!graph || !root) return out;
+    const schema = this.collections.find(
+      (item) => item.id === collectionId,
+    )?.schema;
+    for (const nodeId of graph.bindingsOf(`data:collection:${collectionId}`)) {
+      const entry = graph.getEntry(nodeId as never);
+      const fieldMap =
+        entry?.kind === "node" ? entry.binding?.fieldMap : undefined;
+      for (const recordId of root.recordsOfSource(nodeId))
+        out.set(
+          recordId,
+          boundHierarchy(
+            schema,
+            root.domInputs.get(recordId)?.ruleId === "Table"
+              ? this.tables.tableFieldMap(recordId)
+              : fieldMap,
+          ),
+        );
+    }
+    return out;
+  }
+  /** The bound screen an edit comes from: the rule's own record, else the nearest one around it. */
+  private editScreen(
+    screens: ReadonlyMap<string, CollectionHierarchy | undefined>,
+    from: string | undefined,
+  ): string | undefined {
+    for (
+      let id: string | null | undefined = from;
+      id;
+      id = this.currentRoot?.domInputs.get(id)?.parentId
+    )
+      if (screens.has(id)) return id;
+    return undefined;
+  }
+  /**
+   * The parent column an edit that names a parent writes: the hierarchy its screen draws; from
+   * elsewhere (a Button) the one every screen that draws one shows, else — none does — the
+   * collection's only writable one. A computed parent is read, not written; no one answer refuses.
+   */
+  private editHierarchy(
+    collectionId: string,
+    from: string | undefined,
+  ): CollectionHierarchy | { reason: string } {
+    const screens = this.boundScreens(collectionId);
+    const screen = this.editScreen(screens, from);
+    const own = screen === undefined ? undefined : screens.get(screen);
+    const shown = own
+      ? [own]
+      : [
+          ...new Map(
+            [...screens.values()].flatMap((item) =>
+              item ? [[item.key, item] as const] : [],
+            ),
+          ).values(),
+        ];
+    const declared = this.hierarchiesOf(collectionId);
+    const writable = declared.filter((item) => !item.computed);
+    const found = shown.length ? shown : writable;
+    if (found.length > 1)
+      return { reason: "계층이 둘 이상이라 부모를 쓸 계층을 정할 수 없다" };
+    return found[0] && !found[0].computed
+      ? found[0]
+      : {
+          reason: found[0]
+            ? COMPUTED_PARENT_REFUSED
+            : "부모를 쓸 수 있는 계층이 없는 목록이다",
+        };
+  }
+  /**
+   * The hierarchy a place with no parent named (beside a row · an index) is read in: its screen's;
+   * from elsewhere the one every bound screen draws. `undefined` = the flat order only.
+   */
+  private placeHierarchy(
+    collectionId: string,
+    from: string | undefined,
+  ): CollectionHierarchy | undefined {
+    const drawn = this.drawnHierarchy(collectionId, from);
+    return drawn?.computed ? undefined : drawn;
+  }
+  /** That hierarchy's rows when its parents are computed — a place there writes no parent. */
+  private computedPlace(collectionId: string, from: string | undefined) {
+    const drawn = this.drawnHierarchy(collectionId, from);
+    const tree = drawn?.computed && this.flatTree(collectionId, drawn);
+    return tree && !("reason" in tree) ? tree : undefined;
+  }
+  private drawnHierarchy(
+    collectionId: string,
+    from: string | undefined,
+  ): CollectionHierarchy | undefined {
+    const screens = this.boundScreens(collectionId);
+    const screen = this.editScreen(screens, from);
+    const drawn =
+      screen === undefined ? [...screens.values()] : [screens.get(screen)];
+    const first = drawn[0];
+    return first && drawn.every((item) => item?.key === first.key)
+      ? first
+      : undefined;
+  }
+  /** A flat hierarchy's rows as an edit names them: keys, parent values, sibling places. */
+  private flatTree(
+    collectionId: string,
+    hierarchy: CollectionHierarchy | { reason: string },
+  ) {
+    if ("reason" in hierarchy) return hierarchy;
+    const field = hierarchy.key;
+    const keyField = this.treeFieldKeyOf(collectionId, "value");
+    const dataKey = this.dataKeyOf(collectionId);
+    const cells = (items: CatalogItems): CatalogItems =>
+      hierarchy.computed
+        ? (withComputedCells(
+            items,
+            this.requestSchema(collectionId),
+          ) as CatalogItems)
+        : items;
+    const rows = cells(this.collectionItems(collectionId) as CatalogItems).map(
+      (row, at) => ({ name: itemKey(row, at, keyField), row }),
+    );
+    const named = new Map(rows.map((item) => [item.name, item.row]));
+    const text = (value: unknown) =>
+      value === null || value === undefined ? "" : String(value);
+    const byKey = new Map(rows.map(({ row }) => [text(dataKey(row)), row]));
+    const rowOf = (name: string) => named.get(name) ?? byKey.get(name);
+    return {
+      field,
+      /** The parent value a child of the item `name` holds (the key's own type). */
+      valueOf: (name: string): unknown => {
+        const row = rowOf(name);
+        return (row && dataKey(row)) ?? name;
+      },
+      parentValueOf: (name: string): unknown => rowOf(name)?.[field] ?? null,
+      /** Whether a new row's own cells put it under `parent`. */
+      sameParent: (row: CatalogItems[number], parent: unknown) =>
+        text(cells([row])[0]?.[field]) === text(parent),
+      /** Whether the item `name` stands under `parent` already (a parent kept is not written). */
+      isUnder: (name: string, parent: unknown) =>
+        text(rowOf(name)?.[field]) === text(parent),
+      /** Whether the row keyed `parent` is one of `names` or under one. */
+      under: (parent: unknown, names: readonly string[]) => {
+        const moved = new Set(
+          names.flatMap((name) => {
+            const row = rowOf(name);
+            return row ? [text(dataKey(row))] : [];
+          }),
+        );
+        const seen = new Set<string>();
+        for (
+          let at = text(parent);
+          at && !seen.has(at);
+          at = text(byKey.get(at)?.[field])
+        ) {
+          if (moved.has(at)) return true;
+          seen.add(at);
+        }
+        return false;
+      },
+      /** The place `index` among the children of `parent`, the `moved` ones aside. */
+      among: (
+        parent: unknown,
+        index: number,
+        moved: readonly string[] = [],
+      ): Exclude<CatalogListPosition, "start"> => {
+        const siblings = rows.filter(
+          ({ name, row }) =>
+            !moved.includes(name) && text(row[field]) === text(parent),
+        );
+        const next = siblings[index];
+        return next ? { before: next.name } : { index: rows.length };
+      },
+    };
   }
   /** Every key in a collection's items — the tree's, every level. */
   private keysOf(
@@ -2302,10 +2685,12 @@ export class CatalogPreviewSession {
     parentKey: string | null | undefined,
   ): { reason: string } | undefined {
     if (parentKey == null) return undefined;
-    if (!this.childrenKeyOf(collectionId) && !this.parentIdKeyOf(collectionId))
+    if (
+      !this.childrenKeyOf(collectionId) &&
+      !this.hierarchiesOf(collectionId).length
+    )
       return {
-        reason:
-          "하위 항목 필드 (fieldMap.children 또는 fieldMap.parentId) 가 없는 목록이다",
+        reason: "하위 항목 필드 (자식 배열 또는 계층) 가 없는 목록이다",
       };
     return this.keysOf(collectionId, items).has(parentKey)
       ? undefined
@@ -2464,6 +2849,17 @@ export class CatalogPreviewSession {
         at,
         requestKey,
         viewless: !extra,
+        // (An order alone leaves every row in the answer.)
+        narrowed:
+          !!extra &&
+          (!requestedView ||
+            !!requestedView.tree ||
+            requestedView.query.queries.some(
+              (query) =>
+                query.where.items.length > 0 ||
+                !!query.groupBy?.length ||
+                !!query.aggregates?.length,
+            )),
         ...(page.cursor !== undefined ? { cursor: page.cursor } : {}),
         ...(page.total !== undefined ? { total: page.total } : {}),
         ...(page.selectedKeys !== undefined
@@ -2834,7 +3230,13 @@ export class CatalogPreviewSession {
     if (!graph || !collection || collection.useMockData) return undefined;
     const endpoint = this.endpointFilling(collection);
     const format = endpoint?.querySerialization;
-    if (!endpoint || !format || format.kind === "none") return undefined;
+    // (… or whose address says which hierarchy's levels it answers — `serializeViewQueries`.)
+    if (
+      !endpoint ||
+      !format ||
+      (format.kind === "none" && typeof format.childTemplateField !== "string")
+    )
+      return undefined;
     const views = new Map<
       string,
       {
@@ -3148,18 +3550,26 @@ export class CatalogPreviewSession {
     const collection = this.collections.find(
       (item) => item.id === collectionId,
     );
-    if (
-      !collection ||
-      collection.useMockData ||
-      !this.endpointFilling(collection)
-    )
-      return true;
+    const endpoint =
+      collection && !collection.useMockData
+        ? this.endpointFilling(collection)
+        : undefined;
+    if (!endpoint) return true;
     if (!this.viewlessLoads.has(collectionId)) return false;
+    // (ADR-351 Decision 7 — an address with the parent in it, asked with none: the top level only.)
+    if (
+      typeof endpoint.querySerialization?.childTemplateField === "string" &&
+      endpointReadsTemplate(endpoint, "parentKey")
+    )
+      return false;
+    const list = this.mainLists.get(collectionId);
     return this.answerComplete(
       collectionId,
       this.loadArguments.get(collectionId)?.cursor,
       this.loadTotals.get(collectionId),
-      this.collectionItems(collectionId).length,
+      list
+        ? this.storeOf(collectionId).answeredLength(list)
+        : this.collectionItems(collectionId).length,
     );
   }
   /**
@@ -3824,7 +4234,12 @@ export class CatalogPreviewSession {
           store.startList(REFERENCE_LIST, answer);
         }
         next.listed = answer;
-        next.partial = partial;
+        // (ADR-351 Decision 7 — a server answering by parent may give its top level only, and its
+        //  `total` counts that level.)
+        next.partial =
+          partial ||
+          (endpointAnswersByParent(endpoint!) &&
+            !!collectionHierarchies(collection!.schema).length);
         this.refreshReferences(collectionId);
       } catch (error) {
         if (current() && !next.controller.signal.aborted)
@@ -3854,9 +4269,13 @@ export class CatalogPreviewSession {
     return this.collections.some(
       (item) =>
         !!item.id &&
-        !!item.schema?.some(
-          (field) => fieldReferenceOf(field)?.collectionId === collectionId,
-        ) &&
+        !!item.schema?.some((field) => {
+          // (ADR-351 Decision 7 — a hierarchy points at its own rows, read from the ones here.)
+          const reference = fieldReferenceOf(field);
+          return (
+            !reference?.hierarchy && reference?.collectionId === collectionId
+          );
+        }) &&
         [...graph.bindingsOf(`data:collection:${item.id}`)].some(
           (nodeId) => root.recordsOfSource(nodeId).length > 0,
         ),
@@ -4141,13 +4560,22 @@ export class CatalogPreviewSession {
     const collection = this.collections.find(
       (item) => item.id === collectionId,
     );
-    const format = collection
-      ? this.endpointFilling(collection)?.querySerialization
+    return collection
+      ? reservedTopOf(this.endpointFilling(collection)?.querySerialization)
       : undefined;
-    return format?.childTopParam === undefined &&
-      typeof format?.childTopValue === "string"
-      ? format.childTopValue
-      : undefined;
+  }
+  /** Whether a Table's tree now runs here over levels nobody read or is reading (a failure stands). */
+  private treeUnread(collectionId: string): boolean {
+    return (
+      this.mainLists.has(collectionId) &&
+      this.loadedTreeFields.get(collectionId) !== TREE_WHOLE_ROWS &&
+      !this.loadControllers.has(collectionId) &&
+      !(this.loadingStates.get(collectionId) ?? "idle").startsWith("loading") &&
+      !this.viewFailures.has(collectionId) &&
+      !this.viewRefusals.has(collectionId) &&
+      !!this.treeLoadOf(collectionId) &&
+      this.loadsWhole(collectionId)
+    );
   }
   /** ADR-342 §4.7 — what the Tables of a collection need of its hierarchy's levels (first found). */
   private treeLoadOf(collectionId: string) {
@@ -4175,125 +4603,42 @@ export class CatalogPreviewSession {
       return;
     }
     const endpoint = this.queryEndpoint(collectionId);
-    const format = endpoint.querySerialization!;
-    const whole =
-      format.kind === CATALOG_BODY_FORMAT
-        ? format.wholeTree === true
-        : !!format.wholeTreeParam;
-    if (!whole && !endpoint.responseMapping?.treeCountPath) {
-      this.failView(collectionId, "treeUncounted");
-      return;
-    }
+    const collection = this.collections.find(
+      (item) => item.id === collectionId,
+    );
     const dataKey = this.dataKeyOf(collectionId);
-    const keyField = this.keyFieldKeyOf(collectionId);
     // (A newer load of the collection — another search · variable · reload — started meanwhile:
     //  this walk's answer is not the rows' any more, as `loadPage`'s `latest()`.)
     const sequence = this.loadSequence.get(collectionId) ?? 0;
     const latest = () =>
       (this.loadSequence.get(collectionId) ?? 0) === sequence;
     this.setLoadingState(collectionId, "loadingMore");
-    let requests = 0;
-    const collected = new Map<string, Record<string, unknown>>();
-    const reserved = this.treeReservedTop(collectionId);
-    let failed: CatalogViewFailure | undefined;
-    // A single synchronous reservation per page, shared by every concurrent branch.
-    const reservePage = () => {
-      if (failed || !latest()) return false;
-      if (requests >= TREE_LOCAL_LOAD_REQUEST_CAP) {
-        failed = "treeRequestCap";
-        return false;
-      }
-      requests += 1;
-      return true;
-    };
-    const ask = async (
-      target: { parent: string | null } | { levels: "all" },
-    ) => {
-      const template = {
-        parentKey:
-          "parent" in target ? (target.parent ?? undefined) : undefined,
-      };
-      const childrenOf = {
-        field: load.field,
-        ...target,
-        ...("parent" in target && keyField ? { keyField } : {}),
-      };
-      const asking = (cursor?: string) =>
-        this.requestOf(
-          collectionId,
-          CATALOG_NO_VIEW_QUERY,
-          cursor === undefined ? undefined : { cursor },
-          { childrenOf },
-          template,
-        )?.extra;
-      const first = asking();
-      if (!first) {
-        failed ??= "treeHierarchyUnmapped";
-        return undefined;
-      }
-      const got = await this.loadEveryPage(
-        collectionId,
-        (cursor) => (cursor === undefined ? first : (asking(cursor) ?? first)),
-        template,
-        reservePage,
-      );
-      if (!latest() || got.capped) failed ??= "incomplete";
-      if (failed) return undefined;
-      if (got.total !== undefined && got.rows.length !== got.total) {
-        failed = "treeMismatch";
-        return undefined;
-      }
-      for (const row of got.rows) {
-        const key = dataKey(row);
-        if (key === undefined || collected.has(String(key))) {
-          failed = "treeMismatch";
-          return undefined;
-        }
-        // (The reserved top value as a row's key: the top and that row's children are one request.)
-        if (reserved !== undefined && String(key) === reserved) {
-          failed = "treeTopCollision";
-          return undefined;
-        }
-        collected.set(String(key), row);
-      }
-      return got;
-    };
-    if (whole) {
-      const all = await ask({ levels: "all" });
-      if (all?.treeCount !== undefined && collected.size !== all.treeCount)
-        failed = "treeMismatch";
-    } else {
-      const top = await ask({ parent: null });
-      if (top && top.treeCount === undefined) failed ??= "treeUncounted";
-      const requestsAtOnce = catalogRequestSlots(
-        CATALOG_GROUP_REQUESTS_AT_ONCE,
-      );
-      let level = top?.rows ?? [];
-      while (level.length && !failed) {
-        const next: Record<string, unknown>[] = [];
-        await Promise.all(
-          level.map((row) =>
-            requestsAtOnce(async () => {
-              if (failed) return;
-              const says = load.hasChildren ? row[load.hasChildren] : true;
-              if (!(says === true || says === "true" || says === 1)) return;
-              const got = await ask({ parent: String(dataKey(row)) });
-              if (got) next.push(...got.rows);
-            }),
-          ),
+    const read = await readTreeWhole({
+      endpoint,
+      load,
+      schema: collection?.schema,
+      keyField: this.keyFieldKeyOf(collectionId),
+      keyOf: dataKey,
+      signal: new AbortController().signal,
+      resolve: (cursor, parentKey) =>
+        this.endpointTemplateFor(collectionId, cursor, { parentKey }),
+      rowsOf: (items) => {
+        const intake = intakeQueryItems(items, collection);
+        return (Array.isArray(intake) ? intake : [intake]).filter(
+          (item): item is Record<string, unknown> =>
+            !!item && typeof item === "object",
         );
-        level = next;
-      }
-      if (!failed && collected.size !== top?.treeCount) failed = "treeMismatch";
-    }
+      },
+      latest,
+    });
     // (A newer load owns the collection now: its own answer shows — nothing of this walk does.)
     if (!latest()) return;
-    if (failed) {
-      this.failView(collectionId, failed);
+    if ("failed" in read) {
+      this.failView(collectionId, read.failed);
       return;
     }
-    if (collected.size > VIEW_LOCAL_LOAD_CAP) {
-      this.refuseView(collectionId, collected.size);
+    if (read.rows.length > VIEW_LOCAL_LOAD_CAP) {
+      this.refuseView(collectionId, read.rows.length);
       return;
     }
     const { cursor: _done, ...rest } =
@@ -4302,13 +4647,17 @@ export class CatalogPreviewSession {
     this.viewFailures.delete(collectionId);
     this.viewRefusals.delete(collectionId);
     this.showLoaded(collectionId, {
-      items: [...collected.values()],
+      items: read.rows,
       at: (this.requestSeq += 1),
       requestKey: `tree\u0000${endpoint.id}`,
     });
     // (The rows are every level of a hierarchy, not one's top level: a hierarchy a server answers by
     //  parent that shows later does not take them for its top — `loadRoutedOne`'s `switched`.)
     this.loadedTreeFields.set(collectionId, TREE_WHOLE_ROWS);
+    // (ADR-351 Decision 7 — 「every level at once」 with no count and no end of pages: its rows show,
+    //  but they are not known to be every row.)
+    if (read.complete) this.unprovenTrees.delete(collectionId);
+    else this.unprovenTrees.add(collectionId);
     this.setLoadingState(collectionId, "idle");
     this.changed();
   }
@@ -4437,7 +4786,13 @@ export class CatalogPreviewSession {
     collectionId: string,
     page: Pick<
       CatalogLoadedPage,
-      "items" | "at" | "requestKey" | "cursor" | "total" | "viewless"
+      | "items"
+      | "at"
+      | "requestKey"
+      | "cursor"
+      | "total"
+      | "viewless"
+      | "narrowed"
     >,
     join = false,
   ): void {
@@ -4460,6 +4815,8 @@ export class CatalogPreviewSession {
       this.pagingStops.delete(collectionId);
       if (page.viewless) this.viewlessLoads.add(collectionId);
       else this.viewlessLoads.delete(collectionId);
+      if (page.narrowed) this.narrowedLoads.add(collectionId);
+      else this.narrowedLoads.delete(collectionId);
       // (ADR-322 Phase 6 — the first level again: the levels opened before are asked again.)
       this.levelLoads.delete(collectionId);
       this.levelConflicts.delete(collectionId);
@@ -4484,6 +4841,7 @@ export class CatalogPreviewSession {
     if (!held) return;
     this.mainLists.delete(collectionId);
     this.viewlessLoads.delete(collectionId);
+    this.narrowedLoads.delete(collectionId);
     this.dropStoreList(collectionId, held);
   }
   /**
@@ -4912,8 +5270,22 @@ export class CatalogPreviewSession {
     // (A field map names a field by its document id `data:field:<schema id>`.)
     const fieldKey = (ref: string | undefined) =>
       cascaderFieldKey(collection, ref);
-    const parentField = fieldKey(binding.fieldMap.parentId) ?? "parentId";
-    const flagField = fieldKey(binding.fieldMap.hasChildren);
+    const hierarchy = cascaderLevelHierarchy(
+      collection,
+      endpoint,
+      binding.fieldMap,
+    );
+    if (!hierarchy) {
+      if (!this.levelWarned.has(collectionId)) {
+        this.levelWarned.add(collectionId);
+        console.warn(
+          `[Cascader] ${collection?.name ?? collectionId} — 단계별로 불러오려면 연결이 계층을 고르고 endpoint 의 childTemplateField 가 그 부모 열이어야 한다 (첫 응답만 쓴다)`,
+        );
+      }
+      return undefined;
+    }
+    const parentField = hierarchy.key;
+    const flagField = hierarchy.childFlag?.key;
     const states = this.levelStatesOf(collectionId);
     const dataKey = this.dataKeyOf(collectionId);
     const held = this.mainLists.get(collectionId);
@@ -4944,7 +5316,12 @@ export class CatalogPreviewSession {
       branchKeys,
       stateOf: (parentKey) => states.get(parentKey),
       load: (parentKey) =>
-        void this.loadLevel(collectionId, parentKey, parentField),
+        void this.loadLevel(
+          collectionId,
+          parentKey,
+          parentField,
+          hierarchy.parentFromRequest,
+        ),
       conflicts,
       correctSelection: correctCascaderSelection,
       subscribe: (listener) => {
@@ -4973,6 +5350,8 @@ export class CatalogPreviewSession {
     collectionId: string,
     parentKey: string,
     parentField: string,
+    /** ADR-351 §4.7 — the server sends no parent: the rows take the one asked for. */
+    fillParent: boolean,
   ): Promise<void> {
     const states = this.levelStatesOf(collectionId);
     const state = states.get(parentKey);
@@ -4994,18 +5373,13 @@ export class CatalogPreviewSession {
         page.items,
         this.collections.find((item) => item.id === collectionId),
       );
-      const items = (Array.isArray(intake) ? intake : [intake])
-        .filter(
-          (item): item is Record<string, unknown> =>
-            !!item && typeof item === "object",
-        )
-        .map((item) =>
-          item[parentField] === undefined ||
-          item[parentField] === null ||
-          item[parentField] === ""
-            ? { ...item, [parentField]: parentKey }
-            : item,
-        );
+      const answered = (Array.isArray(intake) ? intake : [intake]).filter(
+        (item): item is Record<string, unknown> =>
+          !!item && typeof item === "object",
+      );
+      const items = fillParent
+        ? withAskedParent(answered, parentField, parentKey)
+        : answered;
       const store = this.storeOf(collectionId);
       const dataKey = this.dataKeyOf(collectionId);
       const broken: string[] = [];
@@ -5132,8 +5506,24 @@ export class CatalogPreviewSession {
   ) {
     // (ADR-342 Decision 8 — a Table listing several hierarchies reads the one it shows now: its
     //  parent · child-flag fields stand in the binding's.)
-    const hierarchy =
-      ownerId !== undefined ? this.tables.nodeFieldMap(ownerId) : undefined;
+    // (Until the viewer chooses, the authored one is what the resolver passed: the records the
+    //  tables read are not here at the first build, and hold the old value while an edit resolves.)
+    const schema = this.collections.find(
+      (item) => item.id === dataCollectionIdOf(authored.collectionId),
+    )?.schema;
+    const authoredBy =
+      slices &&
+      ownerId !== undefined &&
+      this.tables.nodeChosenTree(ownerId) === undefined
+        ? activeHierarchy(schema, authored.fieldMap, slices.treeBy)
+        : undefined;
+    const hierarchy = authoredBy
+      ? boundHierarchy(schema, authored.fieldMap)?.key === authoredBy.key
+        ? authored.fieldMap
+        : { ...authored.fieldMap, parentId: `data:field:${authoredBy.fieldId}` }
+      : ownerId !== undefined
+        ? this.tables.nodeFieldMap(ownerId)
+        : undefined;
     if (hierarchy && hierarchy !== authored.fieldMap)
       authored = {
         ...authored,
@@ -5141,8 +5531,9 @@ export class CatalogPreviewSession {
       };
     // (ADR-342 §4.3 — the resolver's slices do not know the hierarchy's parent field: a totals ·
     //  group request names an aggregate's scope by it.)
-    if (slices && ownerId !== undefined && slices.treeBy === undefined) {
-      const by = this.tables.nodeParentField(ownerId);
+    // (ADR-351 Decision 5 — the hierarchy shown now, over the authored one the resolver passed.)
+    if (slices && ownerId !== undefined) {
+      const by = authoredBy?.key ?? this.tables.nodeParentField(ownerId);
       if (by) slices = { ...slices, treeBy: by };
     }
     // ADR-284 Decision 6: rows the server answered for this binding's view are its result — the
@@ -5753,7 +6144,7 @@ export class CatalogPreviewSession {
         // (ADR-342 Decision 9 — a Tree whose rows name their parent reads its hierarchy as a Table's.)
         if (
           record?.ruleId !== "Table" &&
-          !(record?.ruleId === "Tree" && binding.fieldMap.parentId)
+          !(record?.ruleId === "Tree" && bindsHierarchy(binding.fieldMap))
         )
           continue;
         out.push({
@@ -6093,9 +6484,16 @@ export class CatalogPreviewSession {
         if (id !== undefined) cache.keys.add(String(id));
       }
       const { answers, issues, keys } = cache;
+      // (A row is open by its item key — what the component names it by, which may not be the key
+      //  its children point at.)
       const expanded = slices.tree.expanded;
-      const open = (key: string) =>
-        expanded === "all" || expanded.includes(key);
+      const valueField = cascaderFieldKey(
+        this.collections.find((item) => item.id === collectionId),
+        this.tables.tableFieldMap(recordId)?.value,
+      );
+      const open = (row: Readonly<Record<string, unknown>>, key: string) =>
+        expanded === "all" ||
+        expanded.includes(valueField ? itemKey(row, 0, valueField) : key);
       const keyField = this.keyFieldKeyOf(collectionId);
       let changed = false;
       const walk = async (
@@ -6108,7 +6506,7 @@ export class CatalogPreviewSession {
             const key = String(parentKey);
             const says = tree.hasChildren ? row[tree.hasChildren] : undefined;
             if (!(says === true || says === "true" || says === 1)) return;
-            if (!open(key)) return;
+            if (!open(row, key)) return;
             const asking = (cursor: string | undefined) =>
               this.requestOf(
                 collectionId,
@@ -6166,8 +6564,11 @@ export class CatalogPreviewSession {
               }
               // Validate the entire branch before accepting any row into the collection store.
               // A duplicate there would overwrite its first parent's row (or the parent itself).
+              const answered = tree.parentFromRequest
+                ? withAskedParent(got.rows, tree.field, parentKey)
+                : got.rows;
               const fresh = new Set<string>();
-              for (const child of got.rows) {
+              for (const child of answered) {
                 const id = dataKey(child);
                 const parent = child[tree.field];
                 if (
@@ -6190,7 +6591,7 @@ export class CatalogPreviewSession {
               answer.list = this.takeAnswer(
                 collectionId,
                 `children ${nodeId} ${first.url}`,
-                got.rows,
+                answered,
                 at,
               );
             }
@@ -6579,6 +6980,7 @@ export class CatalogPreviewSession {
         this.referenceLists.get(id)?.controller.abort();
         this.referenceLists.delete(id);
         this.viewlessLoads.delete(id);
+        this.narrowedLoads.delete(id);
         for (const key of [...this.sourceRows.keys()])
           if (key.startsWith(`${id}\u0000`)) this.sourceRows.delete(key);
         for (const key of [...this.shownCache.keys()])
@@ -6688,10 +7090,12 @@ export class CatalogPreviewSession {
       if (url) this.syncServedRows(collection.id);
       // (ADR-315 Phase 5 증분 5g — the same request, and a Table that now reads every row: a
       //  grouping · a totals row · a tree turned on. The pages not loaded yet load.)
+      //  (… or the levels of a tree the server answers by parent, once its order runs here.)
       if (
         url &&
-        this.loadArguments.get(collection.id)?.cursor !== undefined &&
-        this.loadsWhole(collection.id)
+        (this.loadArguments.get(collection.id)?.cursor !== undefined
+          ? this.loadsWhole(collection.id)
+          : this.treeUnread(collection.id))
       )
         this.loadAll(collection.id).catch((error: unknown) =>
           console.warn(
@@ -7823,6 +8227,8 @@ interface CatalogLoadedPage {
   items: Record<string, unknown>[];
   /** The request carried no view (its rows are the endpoint's whole query). */
   viewless?: boolean;
+  /** The request asked for part of the rows — its total counts those, not every row. */
+  narrowed?: boolean;
   selectedKeys?: string[] | "all";
   /** The request's sequence (when it started). */
   at: number;

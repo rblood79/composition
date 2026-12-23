@@ -289,11 +289,11 @@ export const tableBinding: PrimitiveBinding = {
         section: "state",
       },
       // ADR-342 Decision 8 (사용자 결정 7) — the hierarchies one Table may be shown by (a composition
-      //   extension): each entry names a parent field (`parentId`), the boolean field its rows say
-      //   they have children by (`hasChildren` — none = a server that does not say) and a name. The
-      //   Collection section edits the list. `treeBy`: the parent field the Table starts with (none
-      //   = its binding's); the viewer's choice is the Table state `treeBy` (a rule's 「Tree by」
-      //   Do · a variable), each hierarchy keeping its own open rows.
+      //   extension): each entry names a hierarchy field of the collection (`parentId`) — its name
+      //   and 「has children」 field are the declaration's (ADR-351). The Collection section edits
+      //   the list. `treeBy`: the parent field the Table starts with (none = its binding's); the
+      //   viewer's choice is the Table state `treeBy` (a rule's 「Tree by」 Do · a variable), each
+      //   hierarchy keeping its own open rows.
       treeFields: {
         kind: "items-manager",
         label: "Hierarchies",
@@ -302,13 +302,11 @@ export const tableBinding: PrimitiveBinding = {
         itemsManager: {
           itemsKey: "treeFields",
           itemTypeName: "TreeField",
-          defaultItem: { parentId: "", label: "" },
+          defaultItem: { parentId: "" },
           itemSchema: [
             { key: "parentId", type: "string", label: "Parent field" },
-            { key: "hasChildren", type: "string", label: "Has-children field" },
-            { key: "label", type: "string", label: "Name" },
           ],
-          labelKey: "label",
+          labelKey: "parentId",
         },
       },
       treeBy: {

@@ -129,6 +129,7 @@ export const categories: DataTablePreset = definePreset({
   category: "ecommerce",
   icon: "Tag",
   defaultSampleCount: 10,
+  hierarchy: { parent: "parentId", key: "id", kind: "classification" },
   columns: [
     // Stable row keys let parentId refer to an actual earlier category.
     idCol({ kind: "sequence", prefix: "cat_" }),

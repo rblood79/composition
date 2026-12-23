@@ -5,6 +5,7 @@ import type { NodeId } from "../../../../../../packages/shared/src/catalog/docum
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { openAdr280Preview } from "./support/adr280Harness";
+import { roles, withHierarchies } from "./support/hierarchy";
 
 /**
  * ADR-342 Decision 9 (Phase 5) — a bound Tree is a list a server answers by parent: its rows are the
@@ -112,7 +113,9 @@ async function openTree(
       type: "CATALOG_DATA",
       version: 1,
       variables: [],
-      ...endpoint,
+      ...withHierarchies(endpoint, [
+        { parentId: fieldMap.parentId, hasChildren: fieldMap.hasChildren },
+      ]),
     } as never);
   });
   h.workspace.execute(
@@ -122,7 +125,7 @@ async function openTree(
         source: "dataTable",
         collectionId: "parts",
         name: "Parts",
-        fieldMap,
+        fieldMap: roles(fieldMap),
       } as never)!,
     ),
   );

@@ -42,12 +42,24 @@ async function openGroupedTable(types = 5, tree = false) {
         {
           id: "users",
           name: "Users",
+          ...(tree ? { keyField: "f-id" } : {}),
           schema: [
             { id: "f-id", key: "id", type: "string" },
             { id: "f-name", key: "name", type: "string" },
             { id: "f-type", key: "type", type: "string" },
             ...(tree
-              ? [{ id: "f-parent", key: "parent", type: "string" }]
+              ? [
+                  {
+                    id: "f-parent",
+                    key: "parent",
+                    type: "string",
+                    reference: {
+                      collectionId: "users",
+                      keyField: "f-id",
+                      hierarchy: { name: "parent", kind: "containment" },
+                    },
+                  },
+                ]
               : []),
           ],
           // (5d: p1 … p5 the top rows, each later row under p1 … p5 by turns — 49 each.)

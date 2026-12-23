@@ -4,7 +4,11 @@ import type {
   CatalogEntry,
   CatalogLibrary,
 } from "../document/types";
-import { createCatalogGraph, type CatalogGraph } from "../document/graph";
+import {
+  createCatalogGraph,
+  withDerivedEngine,
+  type CatalogGraph,
+} from "../document/graph";
 
 export const CATALOG_DB_NAME = "composition-catalog-projects-v1";
 
@@ -105,7 +109,7 @@ export class CatalogStorage {
     document: CatalogDocument,
     library: CatalogLibrary,
   ): Promise<void> {
-    createCatalogGraph(document, library);
+    await withDerivedEngine(() => createCatalogGraph(document, library));
     const entries: StoredEntry[] = Object.values(document.entries).map(
       (entry) => ({
         projectId: document.projectId,
@@ -225,7 +229,7 @@ export class CatalogStorage {
     document: CatalogDocument,
     library: CatalogLibrary,
   ): Promise<number> {
-    createCatalogGraph(document, library);
+    await withDerivedEngine(() => createCatalogGraph(document, library));
     const entries: StoredEntry[] = Object.values(document.entries).map(
       (entry) => ({
         projectId: document.projectId,
@@ -357,7 +361,7 @@ export class CatalogStorage {
     library: CatalogLibrary,
   ): Promise<CatalogDocument> {
     const document = await this.read(projectId);
-    createCatalogGraph(document, library);
+    await withDerivedEngine(() => createCatalogGraph(document, library));
     return document;
   }
 
@@ -371,9 +375,9 @@ export class CatalogStorage {
     library: CatalogLibrary,
   ): Promise<CatalogGraph> {
     // (The read's entries are fresh — only the graph holds them, so it freezes them in place.)
-    return createCatalogGraph(await this.read(projectId), library, {
-      adopt: true,
-    });
+    return withDerivedEngine(async () =>
+      createCatalogGraph(await this.read(projectId), library, { adopt: true }),
+    );
   }
 
   private async read(

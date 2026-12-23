@@ -1,3 +1,4 @@
+import { bindsHierarchy } from "../../collections/hierarchy";
 import { isDerivedField } from "../../collections/derivedField";
 import { storeKeyOf } from "./collectionStoreKeys";
 import {
@@ -199,7 +200,7 @@ export function bindLocalCalendar(
     Object.keys(templates).length ||
     ref.query ||
     ref.key !== undefined ||
-    ref.fieldMap.parentId ||
+    bindsHierarchy(ref.fieldMap) ||
     ref.fieldMap.children ||
     collection.schema?.some((f) => isDerivedField(f));
   if (!projected && old?.items === items && old.signature === signature)

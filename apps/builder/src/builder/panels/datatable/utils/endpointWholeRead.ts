@@ -13,8 +13,7 @@ import { assertSecretOrigins, substituteSecrets } from "./secretVault";
 
 const TEMPLATES = /\{\{[^}]*\}\}/g;
 /** `useAsyncList`'s load arguments other than the cursor: empty on a whole read (not sent). */
-const OTHER_LOAD_ARGUMENT =
-  /^(?:filterText|sortDescriptor|page|pageSize|parentKey)\b/;
+const OTHER_LOAD_ARGUMENT = /^(?:filterText|sortDescriptor|page|pageSize)\b/;
 
 /**
  * A page's templates: `{{ cursor }}` is the page asked for, the other load arguments are empty (the
@@ -24,12 +23,15 @@ const OTHER_LOAD_ARGUMENT =
 export function builderEndpointResolver(
   secrets: ReadonlyMap<string, string>,
   cursor: string | undefined,
+  /** ADR-351 — the parent a level is asked for (none = the top level). */
+  parentKey?: string,
 ): EndpointTemplateResolver {
   return (text) => {
     let unresolved = false;
     const resolved = text.replace(TEMPLATES, (template) => {
       const name = template.slice(2, -2).trim();
       if (name === "cursor") return cursor ?? "";
+      if (name === "parentKey") return parentKey ?? "";
       if (OTHER_LOAD_ARGUMENT.test(name)) return "";
       const secret = substituteSecrets(template, secrets);
       if (secret !== template) return secret;

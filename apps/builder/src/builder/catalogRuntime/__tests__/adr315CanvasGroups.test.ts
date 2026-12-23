@@ -96,19 +96,39 @@ async function open(tree = false) {
           kind: "collection",
           id: PEOPLE,
           name: "People",
+          keyField: "f-id",
           schema: [
             { id: "f-id", key: "id", type: "string" },
             { id: "f-name", key: "name", type: "string" },
             { id: "f-status", key: "status", type: "number" },
-            { id: "f-parent", key: "parent", type: "string" },
+            {
+              id: "f-parent",
+              key: "parent",
+              type: "string",
+              reference: {
+                collectionId: "people",
+                keyField: "f-id",
+                hierarchy: { name: "parent", kind: "containment" },
+              },
+            },
+            {
+              id: "f-boss",
+              key: "boss",
+              type: "reference",
+              reference: {
+                collectionId: "people",
+                keyField: "f-id",
+                hierarchy: { name: "boss", kind: "membership" },
+              },
+            },
           ],
           mockData: [
-            { id: "p1", name: "Bora", status: 2, parent: null },
-            { id: "p2", name: "Chan", status: 1, parent: "p1" },
-            { id: "p3", name: "Ara", status: 3, parent: "p1" },
-            { id: "p4", name: "Dana", status: 5, parent: null },
-            { id: "p5", name: "Eun", status: null, parent: "p4" },
-            { id: "p6", name: "Gim", status: 4, parent: null },
+            { id: "p1", name: "Bora", status: 2, parent: null, boss: "p2" },
+            { id: "p2", name: "Chan", status: 1, parent: "p1", boss: null },
+            { id: "p3", name: "Ara", status: 3, parent: "p1", boss: "p2" },
+            { id: "p4", name: "Dana", status: 5, parent: null, boss: "p2" },
+            { id: "p5", name: "Eun", status: null, parent: "p4", boss: "p2" },
+            { id: "p6", name: "Gim", status: 4, parent: null, boss: "p2" },
           ],
           useMockData: true,
         } as never,
@@ -380,6 +400,25 @@ describe("ADR-315 Phase 5 — the Canvas draws a Column 「Grouped」 (5b-3)", (
       16 + 18 + 4,
     );
     expect(catalogBoxModel(drawn[2]!.cells[0]!).padding?.left).toBe(16);
+  }, 120_000);
+  it("ADR-351 — a Table's authored 「Hierarchy」, not its binding's, is the tree the Canvas draws", async () => {
+    const t = await open(true);
+    t.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: TABLE }],
+        props: {
+          treeFields: {
+            kind: "set",
+            value: [{ parentId: "f-parent" }, { parentId: "f-boss" }] as never,
+          },
+          treeBy: { kind: "set", value: "f-boss" },
+        },
+      }),
+    );
+    await settle();
+    expect(
+      t.rows().map((row) => row.cells.map((cell) => cell.props.children)),
+    ).toEqual([["Chan", "", "1"]]);
   }, 120_000);
   it("the Canvas draws a detail row's Table (5e): every row closed, its first data cell holding the button, no detail drawn", async () => {
     const t = await open();

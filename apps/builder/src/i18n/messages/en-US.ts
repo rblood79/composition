@@ -798,6 +798,16 @@ const catalog: TranslationKeys = {
       "The limit of {field} reads a value in another unit ({value} · {limit}) — pick a field in the same unit. Units are not converted",
     referenceKeyField:
       "The key field {field} finds rows by is missing from the target table or is a computed, aggregate or limit field — pick a plain field of the target table",
+    hierarchyRequired: "A reference to the same table can only be a hierarchy",
+    hierarchyNotSelf: "Only a reference to the same table can be a hierarchy",
+    hierarchyKey:
+      "A hierarchy finds parents by the table's key field — set the key field, different from the hierarchy and child-presence fields",
+    hierarchyChildFlag:
+      "The hierarchy's child-presence field is not a true/false field of this table — change the hierarchy first",
+    hierarchyBinding:
+      "A screen reads this field as a hierarchy — change the connection first, or keep the hierarchy",
+    derivedEngineNotReady:
+      "The formula engine is still loading — try again in a moment",
     sharedDefinitionCycle:
       "Those definitions would link back to each other — pick a definition that does not already read this field's",
     sharedDefinitionMissing:
@@ -1678,19 +1688,21 @@ const catalog: TranslationKeys = {
     labelPositionSide: "Side",
     fieldMapValue: "Value field",
     fieldMapChildren: "Children field (tree)",
-    fieldMapParentId: "Parent ID field (tree)",
     fieldMapLevelParent: "Parent level field",
-    fieldMapHasChildren: "Has children field",
+    hierarchy: "Hierarchy",
+    hierarchyNew: "New hierarchy: {field}",
+    hierarchyNewRequest:
+      "New hierarchy: make a parent field (filled by requests)",
+    hierarchyParentLabel: "Parent row",
+    hierarchyNewStep: "Connect a new hierarchy",
+    hierarchyNoKey:
+      "No field can be the table's key — set the key field in the column settings first",
+    hierarchyTemplateTaken:
+      "The API's level-by-level address already answers another hierarchy — it was left as it is",
     treeFieldsTitle: "Hierarchies",
-    treeFieldParent: "Parent field",
-    treeFieldHasChildren: "Has-children field",
-    treeFieldName: "Name",
     treeFieldAdd: "Add hierarchy",
     treeFieldRemove: "Remove this hierarchy",
     treeFieldDefault: "Shown first",
-    treeFieldNone: "None",
-    treeFieldComputedHint:
-      "For data whose parent is a code prefix, make the parent key with a computed field (for example left(code, 2)) and pick it as the parent field. A server does not know a computed field, so that hierarchy is computed over the rows loaded (up to 10,000).",
     cascaderRepeatedKey:
       "{count} items share a key and can't be picked — choose a unique field as the Value field.",
     fieldMapAuto: "Auto",
@@ -2710,6 +2722,28 @@ const catalog: TranslationKeys = {
     "relation.check": "Relationship checks",
     "relation.all": "All rows",
     "relation.rowAt": "Row {row}",
+    "hierarchy.kind.classification": "Classification",
+    "hierarchy.kind.containment": "Containment",
+    "hierarchy.kind.membership": "Membership",
+    "hierarchy.kind.other": "Other kind",
+    "hierarchy.parent.classification": "Broader class",
+    "hierarchy.parent.containment": "Containing item",
+    "hierarchy.parent.membership": "Parent unit",
+    "hierarchy.parent.other": "Parent row",
+    "hierarchy.child.classification": "Narrower classes",
+    "hierarchy.child.containment": "Parts",
+    "hierarchy.child.membership": "Units below",
+    "hierarchy.child.other": "Child rows",
+    "hierarchy.noKey":
+      "No other field can be this table's key — set the key field first",
+    "hierarchy.self": "This table (hierarchy)",
+    "hierarchy.name": "Hierarchy name",
+    "hierarchy.kindLabel": "Kind",
+    "hierarchy.childFlag": "Has-children field",
+    "hierarchy.hint":
+      "A row's parent is the row of this table whose key its value names. The kind only names things — a screen decides what its totals add up.",
+    "hierarchy.fromRequest":
+      "The server does not send this field — each level's request fills it",
     "relation.status.valid": "Valid",
     "relation.status.unknown": "Unverified",
     "relation.status.violation": "Violation",
@@ -2720,6 +2754,7 @@ const catalog: TranslationKeys = {
     "relation.code.maximum": "Above maximum count",
     "relation.code.overlap": "Overlapping periods",
     "relation.code.period": "Unable to verify the period",
+    "relation.code.cycle": "Parents form a loop",
     "relation.code.complete": "Query coverage",
     "relation.hint":
       "Checks cover the loaded data. If only some rows are loaded, the rest remain unverified.",
@@ -2744,6 +2779,18 @@ const catalog: TranslationKeys = {
       "The request has no place for the next page's cursor. Add cursor to the API address or set a page-number format.",
     "dataCheck.readStop.treeLevels":
       "A hierarchy API that answers by parent cannot be read in full from the table alone.",
+    "dataCheck.readStop.treeRequestCap":
+      "Reading the whole hierarchy takes more than 1,000 requests — not read.",
+    "dataCheck.readStop.treeMismatch":
+      "The rows received do not match the server's whole count, or a key came twice — a loop or a missed branch.",
+    "dataCheck.readStop.treeUncounted":
+      "Nothing says whether the levels are all of the rows. Set the path of the hierarchy's whole row count.",
+    "dataCheck.readStop.treeTopCollision":
+      "A row's key is the value that asks for the top level, so its children cannot be asked for.",
+    "dataCheck.readStop.treeTemplateUndeclared":
+      "The level-by-level address does not say which hierarchy it answers. Pick one in the API settings.",
+    "dataCheck.readStop.treeHierarchyUnmapped":
+      "This table has no hierarchy the server can answer. Declare one in the column settings.",
     "dataCheck.readStop.failed": "The request failed.",
     "dataCheck.readStop.unmapped":
       "The response has no list of rows where the API reads them. Set the response data path.",
@@ -2762,6 +2809,8 @@ const catalog: TranslationKeys = {
       "The limit's reference key is held by more than one row",
     "dataCheck.impact.required":
       "This row is not linked to a target, so it is left out of related views and rollups",
+    "dataCheck.impact.cycle":
+      "No row of the loop can be the top one, so that hierarchy's totals (top · bottom rows) stay empty. Change one row's parent.",
     "dataCheck.impact.missing":
       "The linked target is not found, so names and rollup values look empty",
     "dataCheck.impact.ambiguous":
@@ -3215,9 +3264,10 @@ const catalog: TranslationKeys = {
     apiQueryChildRows: "Server answers a parent's children (childrenOf)",
     apiQueryWholeTree:
       "Server answers every level in one request (childrenOf.levels: all)",
-    apiQueryChildParams: "Parent field → parent parameter (field=param, …)",
-    apiQueryChildTemplateField:
-      "Parent field the parentKey template address answers",
+    apiQueryChildParam: 'Parent parameter of "{name}"',
+    apiQueryNoHierarchy:
+      "Requests by parent go by the table's hierarchies — declare one in the column settings or where a screen is connected",
+    apiQueryChildTemplateField: "Hierarchy the level-by-level address answers",
     apiQueryChildTopParam:
       "Top-level parameter (name=value, or name=field:value, …)",
     apiQueryChildTopValue:
@@ -3316,6 +3366,8 @@ const catalog: TranslationKeys = {
     importSuggestion: "Data meaning suggestions",
     importSuggestionNone: "Do not apply suggestions",
     importSuggestionOptions: "Use codes and names as choices",
+    importHierarchy:
+      "Parent row (hierarchy) — {percent}% match this table's key ({matched} rows)",
     importSuggestionAudit: "Use as audit field",
     importTitle: "Import preview",
     importRows: "{count} rows",
@@ -4918,6 +4970,8 @@ const formattedMessages: Record<
     `"${String(args?.condition ?? "")}" a list longer than this endpoint's limit — not sent, every row is loaded (up to ${String(args?.cap ?? "")}) and filtered here`,
   "datatable.schemaServerKind": (args) =>
     `Set the server kind to ${String(args?.kind ?? "")} (suggested by the operation)`,
+  "propertiesPanel.hierarchyNew": (args) =>
+    `New hierarchy: ${String(args?.field ?? "")}`,
   "propertiesPanel.variantFromData": (args) =>
     `From data: ${String(args?.field ?? "")}`,
   // ADR-341 — a field's meaning.
@@ -5289,6 +5343,10 @@ const formattedMessages: Record<
     `DataTable "${String(args?.name ?? "")}" created.\n${String(args?.columns ?? 0)} columns, ${String(args?.rows ?? 0)} rows`,
   "datatable.deleteMessage": (args) =>
     `Delete "${String(args?.name ?? "")}"? You can undo this.`,
+  "datatable.apiQueryChildParam": (args) =>
+    `Parent parameter of "${String(args?.name ?? "")}"`,
+  "datatable.importHierarchy": (args) =>
+    `Parent row (hierarchy) — ${String(args?.percent ?? 0)}% match this table's key (${String(args?.matched ?? 0)} rows)`,
   "datatable.relation.rowAt": (args) => `Row ${String(args?.row ?? "")}`,
   "datatable.importFailed": (args) =>
     `Import failed: ${String(args?.message ?? "")}`,

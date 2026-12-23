@@ -411,7 +411,9 @@ describe("ADR-325 store — 자리", () => {
     ]);
   });
 
-  it("a flat tree: removing a parent removes its subtree; an append under a parent takes its key", () => {
+  // (ADR-351 Decision 5 — a flat hierarchy is not nested by the overlay: the parent is a value of
+  //  the row, a remove takes that row only, and each screen builds its own tree.)
+  it("a flat tree: an appended row keeps its own parent value; removing a parent removes that row only", () => {
     const store = new CollectionStore();
     store.accept(
       "GET /f",
@@ -423,11 +425,10 @@ describe("ADR-325 store — 자리", () => {
       remote(1),
     );
     store.startList("F", "GET /f");
-    const shape: OverlayShape = { parentField: "parent", dataKey: keyOf };
-    store.insert("n", { id: "n" }, 1, {
+    const shape: OverlayShape = { dataKey: keyOf };
+    store.insert("n", { id: "n", parent: "q" }, 1, {
       kind: "append",
       key: "n",
-      parent: "q",
     });
     expect(overlayRows(store, store.listRows("F"), shape)).toEqual([
       { id: "p", parent: null },
@@ -438,7 +439,7 @@ describe("ADR-325 store — 자리", () => {
     store.remove("p", 2, { id: "p", parent: null });
     expect(
       overlayRows(store, store.listRows("F"), shape).map((item) => item.id),
-    ).toEqual(["q", "n"]);
+    ).toEqual(["c", "q", "n"]);
   });
 });
 
@@ -458,7 +459,6 @@ describe("ADR-325 store — 수명 (G4)", () => {
     expect(store.knownRow("c")).toEqual({ id: "c", n: 1 });
   });
 });
-
 
 describe("ADR-325 round 3 — 판독 반례", () => {
   it("h9 — a result dropped and asked again is another revision (a list's shown rows are not the old ones)", () => {

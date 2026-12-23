@@ -5,6 +5,7 @@
  * DataChange (`importPlanToOps`: 새 열 add_field → replace_rows/insert_rows) 로 적용한다.
  * 모달이 아니라 격자 위 인라인 staging (스냅 패널 어법 HC2). 쓰기는 상위 `write` (applyDataChange).
  */
+import { hierarchyKeyOf } from "../utils/hierarchyDeclaration";
 import type { IntakeSource } from "../../../../../../../packages/shared/src/collections/intake/normalizeRows";
 import { useMemo, useState } from "react";
 import type { DataOp } from "@composition/shared";
@@ -74,6 +75,20 @@ export function ImportPreview({
   const [mode, setMode] = useState<"replace" | "append">("replace");
   const [busy, setBusy] = useState(false);
   const collections = useDataStore((state) => state.collections);
+  // (ADR-351 Decision 10 — this table itself: the rows coming in and the ones it holds.)
+  const table = collections.get(collectionId);
+  const own = useMemo(() => {
+    const keyFieldId = table && hierarchyKeyOf(table);
+    const field = table?.schema.find((item) => item.id === keyFieldId);
+    return table && keyFieldId && field
+      ? {
+          keyColumn: field.key,
+          keyFieldId,
+          collectionId,
+          keys: (table.mockData ?? []).map((row) => row[field.key]),
+        }
+      : undefined;
+  }, [table, collectionId]);
   const suggestions = useMemo(
     () =>
       importSuggestions(
@@ -81,6 +96,7 @@ export function ImportPreview({
         [...collections.values()].filter(
           (item) => item.id !== collectionId && item.system !== "pages",
         ),
+        own,
       ).filter((item) =>
         importSuggestionApplies(
           item,
@@ -89,7 +105,7 @@ export function ImportPreview({
           },
         ),
       ),
-    [base, collections, collectionId],
+    [base, collections, collectionId, own],
   );
   const [selected, setSelected] = useState<Record<string, string>>({});
 
@@ -110,7 +126,23 @@ export function ImportPreview({
       mode,
       ...(mode === "append" ? { at: rowCount } : {}),
     });
-    const ok = await write(ops);
+    const declares = suggestions.some(
+      (item) =>
+        item.kind === "hierarchy" && selected[item.sourceKey] === item.id,
+    );
+    const ok = await write([
+      // (사용자 결정 4 — a hierarchy goes by the declared key.)
+      ...(declares && own && !table?.keyField
+        ? [
+            {
+              op: "update_collection" as const,
+              collectionId,
+              patch: { keyField: own.keyFieldId },
+            },
+          ]
+        : []),
+      ...ops,
+    ]);
     setBusy(false);
     onDone(ok ? rows.length : null);
   };

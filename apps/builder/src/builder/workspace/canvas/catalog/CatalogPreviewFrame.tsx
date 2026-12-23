@@ -10,6 +10,10 @@ import { PanelSplitter } from "../../../layout/PanelSplitter";
 import { useWorkspaceCompareSplit } from "../../hooks/useWorkspaceCompareSplit";
 import { useOptionalI18n } from "../../../../i18n";
 import { useDataStore } from "../../../stores/data";
+import {
+  runtimeRowsWhole,
+  wholeRuntimeTables,
+} from "../../../panels/datatable/utils/runtimeReadBasis";
 import { runAutoPolicyEndpoints } from "../../../panels/datatable/hooks/useExecutionPolicyScheduler";
 import { CATALOG_PREVIEW_PAYLOAD_VERSION } from "../../../../../../../packages/shared/src/catalog/preview/protocol";
 import { CATALOG_TOUCH_VIEW_MESSAGE } from "../../../../../../../packages/shared/src/catalog/runtime/themeVarsCss";
@@ -113,7 +117,8 @@ export function CatalogPreviewFrame({
     // ADR-286 R7: the definitions reach the Preview as document deltas; this channel carries the
     // API rows only (`runtimeData` — the data store's cache, never the document).
     const sendData = () => {
-      const { runtimeRows } = useDataStore.getState();
+      const store = useDataStore.getState();
+      const { runtimeRows } = store;
       frameRef.current?.contentWindow?.postMessage(
         {
           type: "CATALOG_DATA",
@@ -121,6 +126,8 @@ export function CatalogPreviewFrame({
           collections: [...runtimeRows].map(([id, runtimeData]) => ({
             id,
             runtimeData,
+            // (ADR-351 Decision 7 — known to be every row: 「Read all」 · a run that reached its end.)
+            ...(runtimeRowsWhole(store, id) ? { runtimeWhole: true } : {}),
           })),
         },
         origin,
@@ -141,6 +148,13 @@ export function CatalogPreviewFrame({
     });
     const offData = useDataStore.subscribe(
       (store) => store.runtimeRows,
+      () => {
+        if (ready) sendData();
+      },
+    );
+    // (An edit to the endpoint · the hierarchy takes 「whole」 away with the rows as they are.)
+    const offWhole = useDataStore.subscribe(
+      (store) => wholeRuntimeTables(store).join("\n"),
       () => {
         if (ready) sendData();
       },
@@ -192,6 +206,7 @@ export function CatalogPreviewFrame({
       window.removeEventListener("message", onMessage);
       offTouchView();
       offData();
+      offWhole();
       offSession();
       workspace.detachPreview();
     };

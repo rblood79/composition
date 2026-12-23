@@ -165,7 +165,20 @@ try {
               schema: [
                 field("p-id", "id", "string"),
                 field("p-name", "name", "string"),
-                field("p-parent", "parent", "string"),
+                {
+                  id: "p-parent",
+                  key: "parent",
+                  type: "reference",
+                  reference: {
+                    collectionId: "parts",
+                    keyField: "p-id",
+                    hierarchy: {
+                      name: "Assembly",
+                      kind: "containment",
+                      hasChildren: "p-kids",
+                    },
+                  },
+                },
                 field("p-kids", "kids", "boolean"),
                 field("p-weight", "weight", "number"),
               ],
@@ -229,7 +242,6 @@ try {
               fieldMap: {
                 value: "p-id",
                 parentId: "p-parent",
-                hasChildren: "p-kids",
               },
             }),
             view: {

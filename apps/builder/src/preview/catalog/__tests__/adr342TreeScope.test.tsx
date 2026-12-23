@@ -8,6 +8,7 @@ import { setFilterBarTargets } from "../../../../../../packages/shared/src/catal
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { openAdr280Preview } from "./support/adr280Harness";
+import { withHierarchies } from "./support/hierarchy";
 
 /**
  * ADR-342 Phase 5 review (HIGH-1) — a Tree in a filter bar's scope keeps reading the scope's
@@ -28,6 +29,7 @@ const SCHEMA = [
   { id: "f-name", key: "name", type: "string" },
   { id: "f-type", key: "type", type: "string" },
   { id: "f-parent", key: "parent", type: "string" },
+  { id: "f-kids", key: "kids", type: "boolean" },
 ];
 const ROWS = [
   { id: "a", name: "Alpha", type: "A", parent: null },
@@ -62,23 +64,28 @@ async function scopedTree(endpoint?: Record<string, unknown>) {
   const h = await openAdr280Preview(["FilterBar", "Tree"]);
   const [bar, tree] = h.ids as [NodeId, NodeId];
   act(() => {
-    h.session.receive({
-      type: "CATALOG_DATA",
-      version: 1,
-      collections: [
+    h.session.receive(
+      withHierarchies(
         {
-          id: "parts",
-          name: "Parts",
-          schema: SCHEMA,
-          keyField: "f-id",
-          mockData: endpoint ? [] : ROWS,
-          runtimeData: [],
-          useMockData: !endpoint,
+          type: "CATALOG_DATA",
+          version: 1,
+          collections: [
+            {
+              id: "parts",
+              name: "Parts",
+              schema: SCHEMA,
+              keyField: "f-id",
+              mockData: endpoint ? [] : ROWS,
+              runtimeData: [],
+              useMockData: !endpoint,
+            },
+          ],
+          variables: [],
+          apiEndpoints: endpoint ? [endpoint] : [],
         },
-      ],
-      variables: [],
-      apiEndpoints: endpoint ? [endpoint] : [],
-    } as never);
+        [{ parentId: "f-parent", hasChildren: "f-kids" }],
+      ) as never,
+    );
   });
   h.workspace.execute(
     catalogBindingCommand(
@@ -87,7 +94,7 @@ async function scopedTree(endpoint?: Record<string, unknown>) {
         source: "dataTable",
         collectionId: "parts",
         name: "Parts",
-        fieldMap: { parentId: "f-parent", value: "f-id", hasChildren: "f-id" },
+        fieldMap: { parentId: "f-parent", value: "f-id" },
       } as never)!,
     ),
   );

@@ -24,6 +24,10 @@ const STORED: readonly string[] = [
   // The stored value carried on as it is.
   "apps/builder/src/builder/catalogRuntime/codeView.ts",
   "apps/builder/src/builder/panels/datatable/utils/fieldsToJsonSchema.ts",
+  // Reads the kind a check line shows (ADR-351 Decision 2) — no row is looked up.
+  "apps/builder/src/builder/panels/datatable/components/DataCheckView.tsx",
+  // Fills in the table a preset's own hierarchy names, before the table is made (ADR-351).
+  "apps/builder/src/builder/panels/datatable/utils/ownTableReference.ts",
 ];
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
