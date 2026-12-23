@@ -16,6 +16,12 @@ import type {
 } from "canvaskit-wasm";
 import type { SkiaNodeData } from "./nodeRenderers";
 import type { ClipPathShape } from "../styleConversion/styleConverter";
+import {
+  resolveCssCornerRadii,
+  resolveInnerCornerRadii,
+  type CornerRadii,
+  type SideWidths,
+} from "../styleConversion/borderGeometry";
 import type { EffectStyle, MaskImageStyle } from "./types";
 import type { ComputedLayout } from "../layout/engines/LayoutEngine";
 import type { BoundingBox } from "../selection/types";
@@ -59,6 +65,7 @@ import {
   countEffectLayers,
 } from "./effects";
 import { isTransparentBoxPaint } from "./nodeRendererBorders";
+import { rrectFromRadii } from "./nodeRendererClip";
 import { toSkiaBlendMode } from "./blendModes";
 import { getCacheMetrics } from "./cacheMetrics";
 import { addCommandCount, incrementDrawCall } from "./drawStats";
@@ -273,8 +280,13 @@ interface ChildrenBeginCmd {
   clipChildren: boolean;
   width: number;
   height: number;
-  /** CSS overflow clips descendants at the inner edge of an authored uniform border. */
-  clipBorderInset?: number;
+  /** CSS overflow clips descendants at the inner edge of the border (one width, or T · R · B · L). */
+  clipBorderInset?: number | SideWidths;
+  /**
+   * CSS overflow clips descendants to the rounded padding box: the clip as CanvasKit's RRect
+   * (LTRB + 8 radii, `childClipRRect`). Absent = square corners (`clipRect`).
+   */
+  clipRRect?: Float32Array;
 }
 
 /**
@@ -1021,6 +1033,13 @@ export function hitBoundsOf(
   return intersectBounds(bounds, clip);
 }
 
+const NO_INSET: SideWidths = [0, 0, 0, 0];
+
+function clipInsetSides(inset: number | SideWidths | undefined): SideWidths {
+  if (!inset) return NO_INSET;
+  return typeof inset === "number" ? [inset, inset, inset, inset] : inset;
+}
+
 /**
  * 자식에게 넘기는 clip rect — 렌더러의 CMD_CHILDREN_BEGIN clipRect(0,0,width,height) 를 요소의
  * 절대 좌표 (`absX` · `absY`) 로 옮겨 조상 clip 과 교차한 것. scroll translate 는 clip 적용
@@ -1034,25 +1053,59 @@ export function childClipRectOf(
     readonly clipChildren: boolean;
     readonly width: number;
     readonly height: number;
-    readonly clipBorderInset?: number;
+    readonly clipBorderInset?: number | SideWidths;
   },
   clipRect: ClipRect,
 ): ClipRect {
   if (!children.clipChildren || children.width <= 0 || children.height <= 0)
     return clipRect;
-  const inset = children.clipBorderInset ?? 0;
+  const [top, right, bottom, left] = clipInsetSides(children.clipBorderInset);
   // 조상 clip 과 교차가 비면 EMPTY_CLIP — null(=클립 없음)로 되돌리면
   //   전부 잘린 서브트리가 오히려 무제한 히트 가능해진다.
   return (
     intersectBounds(
       {
-        x: absX + inset,
-        y: absY + inset,
-        width: Math.max(0, children.width - 2 * inset),
-        height: Math.max(0, children.height - 2 * inset),
+        x: absX + left,
+        y: absY + top,
+        width: Math.max(0, children.width - left - right),
+        height: Math.max(0, children.height - top - bottom),
       },
       clipRect,
     ) ?? EMPTY_CLIP
+  );
+}
+
+/**
+ * The rounded padding box `overflow` clips to (CSS Overflow 3 §3 — the box's corner radii less its
+ * border), or undefined when every corner is square. Hit · culling bounds stay the rect
+ * (`childClipRectOf`).
+ */
+function childClipRRect(
+  borderRadius: number | CornerRadii | undefined,
+  width: number,
+  height: number,
+  inset: number | SideWidths,
+): Float32Array | undefined {
+  if (!borderRadius || width <= 0 || height <= 0) return undefined;
+  const outer = resolveCssCornerRadii(
+    typeof borderRadius === "number"
+      ? [borderRadius, borderRadius, borderRadius, borderRadius]
+      : borderRadius,
+    width,
+    height,
+  );
+  const sides = clipInsetSides(inset);
+  const [top, right, bottom, left] = sides;
+  const { rx, ry } = resolveInnerCornerRadii(outer, sides);
+  if (!rx.some((radius, corner) => radius > 0 && ry[corner]! > 0))
+    return undefined;
+  return rrectFromRadii(
+    left,
+    top,
+    Math.max(0, width - left - right),
+    Math.max(0, height - top - bottom),
+    rx,
+    ry,
   );
 }
 
@@ -1937,18 +1990,25 @@ function visitElement(
   // Phase 3 catalog test binding opts in; product builders retain HEAD's
   // full-box child clip and hit boundary when this field is absent.
   const clipBorderInset =
-    skiaData.clipChildren && Number.isFinite(skiaData.clipBorderInset)
-      ? Math.max(0, skiaData.clipBorderInset ?? 0)
-      : 0;
+    (skiaData.clipChildren && skiaData.clipBorderInset) || 0;
   if (childElements && childElements.length > 0) {
     const childrenStart = commands.length;
+    const clipRRect = skiaData.clipChildren
+      ? childClipRRect(
+          skiaData.box?.borderRadius,
+          clipWidth,
+          clipHeight,
+          clipBorderInset,
+        )
+      : undefined;
     commands.push({
       type: CMD_CHILDREN_BEGIN,
       ownerId: elementId,
       clipChildren: skiaData.clipChildren ?? false,
       width: clipWidth,
       height: clipHeight,
-      ...(clipBorderInset > 0 ? { clipBorderInset } : {}),
+      ...(clipBorderInset ? { clipBorderInset } : {}),
+      ...(clipRRect ? { clipRRect } : {}),
     });
 
     // z-index 정렬: skiaNodeRegistry에서 각 자식의 zIndex 조회
@@ -3187,22 +3247,32 @@ function executeCommandRange(
         const clip = cmd.clipChildren && cmd.width > 0 && cmd.height > 0;
         if (clip) {
           canvas.save();
-          const inset = cmd.clipBorderInset ?? 0;
-          const clipRect = ck.LTRBRect(
-            inset,
-            inset,
-            Math.max(inset, cmd.width - inset),
-            Math.max(inset, cmd.height - inset),
+          const [top, right, bottom, left] = clipInsetSides(
+            cmd.clipBorderInset,
           );
-          canvas.clipRect(clipRect, ck.ClipOp.Intersect, true);
+          if (cmd.clipRRect)
+            canvas.clipRRect(cmd.clipRRect, ck.ClipOp.Intersect, true);
+          else
+            canvas.clipRect(
+              ck.LTRBRect(
+                left,
+                top,
+                Math.max(left, cmd.width - right),
+                Math.max(top, cmd.height - bottom),
+              ),
+              ck.ClipOp.Intersect,
+              true,
+            );
+          // (A rounded clip's corners change along the pan, as a rounded box's do.)
+          if (panPaint && cmd.clipRRect) panPaint.valid = false;
           if (panPaint?.valid)
             panPaint.edge(
               panPaint.deviceRect(
                 canvas,
-                inset,
-                inset,
-                cmd.width - 2 * inset,
-                cmd.height - 2 * inset,
+                left,
+                top,
+                cmd.width - left - right,
+                cmd.height - top - bottom,
               ),
             );
         }

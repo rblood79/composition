@@ -171,6 +171,7 @@ import {
   parseTransform,
 } from "../workspace/canvas/styleConversion/styleConverter";
 import {
+  CATALOG_SIDE_WIDTH_KEYS,
   catalogVisualWithBackground,
   hasCatalogAuthoredPaint,
   isTypedCatalogColor,
@@ -367,9 +368,6 @@ function box(node: CatalogConsumerNode, rect: Rect): SkiaNodeData {
     ...rect,
     visible: true,
     clipChildren: catalogOverflowClips(node.visual.overflow),
-    ...(catalogOverflowClips(node.visual.overflow) && strokeWidth > 0
-      ? { clipBorderInset: strokeWidth }
-      : {}),
     box: {
       fillColor,
       borderRadius: radius,
@@ -549,7 +547,10 @@ function containerWithAuthoredPaint(
   return node.visual.fill != null ||
     node.visual.borderColor != null ||
     node.visual.borderWidth != null ||
-    hasCatalogAuthoredPaint(node)
+    hasCatalogAuthoredPaint(node) ||
+    // (Nothing to paint, but its corners round what it clips — the children clip reads the box.)
+    (Number(node.visual.radius ?? 0) > 0 &&
+      catalogOverflowClips(node.visual.overflow))
     ? box(node, rect)
     : container(node, rect);
 }
@@ -2301,20 +2302,31 @@ function withDisclosureBorders(
 
 /**
  * Every overflow but `visible` clips the children (CSS) — a rule-backed node too (its definition
- * carries the rule box's overflow: ListBox, Menu …), inside its border as the box binding does.
+ * carries the rule box's overflow: ListBox, Menu …), to its padding box: inside the border the layout
+ * gave each side (`styleOf`), painted or not — a primary Card's border is transparent, so no stroke
+ * carries it. A Disclosure's own sides (`catalogDisclosureBorders`) are the painted ones.
  */
 function withOverflowClip(
   node: CatalogConsumerNode,
   data: SkiaNodeData,
 ): SkiaNodeData {
   if (!data.visible || !catalogOverflowClips(node.visual.overflow)) return data;
-  const stroke = snapBorderWidth(data.box?.strokeWidth ?? 0);
+  const uniform = catalogBoxModel(node).borderWidth;
+  const own = uniform === undefined ? data.box?.strokeWidths : undefined;
+  const [top, right, bottom, left] = CATALOG_SIDE_WIDTH_KEYS.map((key, side) =>
+    snapBorderWidth(
+      node.visual[key] !== undefined
+        ? Number(node.visual[key])
+        : (own?.[side] ?? edgePixels(uniform)),
+    ),
+  );
+  const even = top === right && right === bottom && bottom === left;
   return {
     ...data,
     clipChildren: true,
-    ...(stroke > 0 && data.clipBorderInset === undefined
-      ? { clipBorderInset: stroke }
-      : {}),
+    ...(even && top === 0
+      ? {}
+      : { clipBorderInset: even ? top : [top, right, bottom, left] }),
   };
 }
 

@@ -1155,6 +1155,17 @@ export function catalogRuleNodeData(
     input.rect.height,
     input.node.id,
   );
+  // A rule with no background shape (CarouselTrack · ResizablePanelGroup) leaves its box without the
+  // corner its authored fill and its children clip take (the DOM's `border-radius`). A corner the
+  // shapes gave stays (a Checkbox indicator's box is its rule's `boxRadius`, not the node's own).
+  if (
+    data.box &&
+    !data.box.borderRadius &&
+    typeof input.node.visual.radius === "number" &&
+    input.node.visual.radius > 0 &&
+    !shapes.some((shape) => "id" in shape && shape.id === "bg")
+  )
+    data.box.borderRadius = input.node.visual.radius;
   // Catalog의 기본 outline도 CSS처럼 상자 밖에 그린다 (레이아웃 border와 분리).
   const stateOutline =
     input.type === "ActionButton" ||

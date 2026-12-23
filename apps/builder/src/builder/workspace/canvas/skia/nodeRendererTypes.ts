@@ -1,6 +1,7 @@
 import type { StickyConstraints } from "../../../../../../../packages/shared/src/catalog/runtime/engineTypes";
 import type { EmbindEnumEntity, Image as SkImage } from "canvaskit-wasm";
 import type { ClipPathShape } from "../styleConversion/styleConverter";
+import type { SideWidths } from "../styleConversion/borderGeometry";
 import type {
   DropShadowEffect,
   EffectStyle,
@@ -278,8 +279,11 @@ export interface SkiaNodeData {
   transform?: Float32Array;
   clipPath?: ClipPathShape;
   clipChildren?: boolean;
-  /** Opt-in child clip inset. Existing Builder node builders leave this unset. */
-  clipBorderInset?: number;
+  /**
+   * Opt-in child clip inset — the border's width, or `[top, right, bottom, left]` when the sides
+   * differ. Existing Builder node builders leave this unset.
+   */
+  clipBorderInset?: number | SideWidths;
   contentMinHeight?: number;
   zIndex?: number;
   isStackingContext?: boolean;

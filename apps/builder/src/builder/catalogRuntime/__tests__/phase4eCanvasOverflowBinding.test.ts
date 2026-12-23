@@ -139,6 +139,89 @@ describe("ADR-248 Phase 4e catalog Canvas overflow binding", () => {
     }
   });
 
+  it("clips the children to the box's rounded corners, and a radius edit reaches the clip", async () => {
+    const { workspace, scene, record } = await open("hidden");
+    const clip = () => {
+      for (let at = 0; at < scene.stream.commands.length; at++) {
+        const command = scene.stream.commands[at]!;
+        if (command.type === 2 && command.ownerId === record("box"))
+          return command.clipRRect && [...command.clipRRect];
+      }
+      throw new Error("NO_CHILDREN_BEGIN");
+    };
+    const radius = (value: number) => {
+      workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: id("box") }],
+          visual: { radius: { kind: "set", value } },
+        }),
+      );
+      scene.sync();
+    };
+    expect(clip()).toBeUndefined();
+    radius(12);
+    expect(clip()).toEqual([0, 0, 200, 100, ...Array(8).fill(12)]);
+    radius(20);
+    expect(clip()).toEqual([0, 0, 200, 100, ...Array(8).fill(20)]);
+    radius(0);
+    expect(clip()).toBeUndefined();
+    scene.dispose();
+  });
+
+  it("clips to the padding box the layout gave — a transparent or per-side border, a rule without a background", async () => {
+    const { workspace, scene } = await open("hidden");
+    const at = (name: string) =>
+      getSkiaNode(workspace.root.recordsOfSource(id(name))[0]!)!;
+    const set = <T>(value: T) => ({ kind: "set" as const, value });
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries: [
+          // (primary: its border is transparent — no stroke, 1 px of layout.)
+          sized("card", "lib:definition:type-Card", 240, 200, [id("inCard")]),
+          sized("inCard", "lib:definition:type-CardPreview", 238, 100),
+          sized(
+            "sides",
+            "lib:definition:type-frame",
+            200,
+            100,
+            [id("inSides")],
+            {
+              overflow: set("hidden"),
+              borderColor: set("#000000"),
+              borderWidth: set(4),
+              borderTopWidth: set(20),
+            },
+          ),
+          sized("inSides", "lib:definition:type-frame", 150, 50),
+          sized(
+            "track",
+            "lib:definition:type-ResizablePanelGroup",
+            200,
+            100,
+            [],
+            {
+              radius: set(20),
+            },
+          ),
+        ],
+        rootIds: [id("card"), id("sides"), id("track")],
+        newId: allocator(),
+      }),
+    );
+    scene.sync();
+    expect(at("card")).toMatchObject({
+      clipChildren: true,
+      clipBorderInset: 1,
+    });
+    expect(at("sides").clipBorderInset).toEqual([20, 4, 4, 4]);
+    expect(at("track")).toMatchObject({
+      clipChildren: true,
+      box: { borderRadius: 20 },
+    });
+    scene.dispose();
+  });
+
   it("a ListBox is not a scroll box of its own (user 2026-11-13 — its rule has no overflow; the author sets one)", async () => {
     const { workspace, record } = await open("visible");
     const overflow = workspace.root.canvasInputs.get(record("list"))?.visual
