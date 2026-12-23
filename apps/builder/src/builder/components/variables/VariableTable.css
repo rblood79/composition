@@ -158,8 +158,17 @@
    ============================================ */
 
   .variable-table-wrap[data-look="grid"] {
+    /* A narrow panel scrolls the table sideways, as the data grid does: the fixed columns (type 72 ·
+       usage 64 · actions 36, persist 64 where it is) never take the name (96) and the default (80). */
+    overflow-x: auto;
+
     .variable-table {
+      min-width: 348px;
       border-top: 1px solid var(--border);
+    }
+
+    .variable-table:has(.variable-table__col-persist) {
+      min-width: 412px;
     }
 
     .variable-table:focus-visible {

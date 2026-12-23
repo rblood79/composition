@@ -6,6 +6,26 @@
     border-radius: var(--radius-md);
     overflow: hidden;
   }
+  /* 패널이 낮으면 열 목록이 먼저 줄어 스크롤된다 (두 줄까지). 그보다 낮으면 내용 전체가 스크롤하고
+     버튼은 아래에 붙어 남는다. */
+  .datatable-import > .section-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: 0;
+    overflow-y: auto;
+    /* (키보드로 옮긴 칸이 아래에 붙은 버튼 줄에 가려지지 않는다) */
+    scroll-padding-bottom: calc(var(--control-size) + var(--spacing-sm) * 2);
+  }
+  .datatable-import > .section-content > * {
+    flex: none;
+  }
+  .datatable-import > .section-content > .datatable-import-cols {
+    flex: 0 1 auto;
+  }
+  .datatable-import-cols:has(> :nth-child(2)) {
+    min-height: calc(var(--control-size) * 2);
+  }
   .datatable-import-count {
     margin-inline-start: var(--spacing-xs);
     font-weight: normal;
@@ -50,6 +70,11 @@
     min-width: 0;
   }
   .datatable-import-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-bottom: var(--spacing-sm);
+    background: inherit;
     display: flex;
     justify-content: flex-end;
     gap: var(--spacing-xs);

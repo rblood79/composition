@@ -27,6 +27,7 @@ import {
   unitStateOf,
 } from "./fieldMeaning";
 import { setDerivedCellUnit } from "./derivedCellUnits";
+import { derivedReads } from "./derivedField";
 import { fieldReferenceOf } from "./fieldReference";
 import { resolveScheduleTimeZone } from "./scheduleTimeZone";
 import { sessionNow } from "./sessionClock";
@@ -65,6 +66,23 @@ interface RollupPlan {
 
 const WHOLE: ViewConditionGroup = { id: "rollup", op: "and", items: [] };
 
+/** Whether a rollup reads a computed (`formula`) cell of its children — itself or through others. */
+function readsComputed(rollup: ViewRunField, targets: RollupTargets): boolean {
+  const seen = new Set<string>();
+  const reads = (collectionId: string, field: ViewRunField): boolean =>
+    derivedReads(collectionId, field, targets).some((read) => {
+      const key = `${read.collectionId}\u0000${read.field}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const next = targets(read.collectionId)?.schema.find(
+        (item) => item.id === read.field,
+      );
+      return !!next && (!!next.formula || reads(read.collectionId, next));
+    });
+  // (Its own collection is named only by `asOf` — an empty date there already empties the cell.)
+  return reads("", rollup);
+}
+
 function planOf(
   schema: readonly ViewRunField[],
   field: ViewRunField,
@@ -93,6 +111,10 @@ function planOf(
     : undefined;
   if (!ref || !parentKey || (rollup.fn !== "count" && !input))
     return blank("definition");
+  // (A computed cell is empty until the formula engine is here — or for good when it cannot be
+  //  loaded: the rows gathered by one, or its fold, are not known. A count of 0 would be a wrong one.)
+  if (!formulaEngineSync() && readsComputed(field, targets))
+    return blank("child-partial");
   const items: ViewConditionGroup["items"] = [
     ...(rollup.where?.items.length ? [rollup.where] : []),
     ...(rollup.period

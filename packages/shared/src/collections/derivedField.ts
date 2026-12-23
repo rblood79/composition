@@ -280,6 +280,54 @@ export function limitUnitSteps(
   ];
 }
 
+type ReadableCollection = Pick<DefinitionCollection, "schema" | "periods">;
+/**
+ * The fields a rollup or a limit part reads (not a formula's — the engine tells those): the graph
+ * check walks them for a loop, a rollup asks them whether a computed cell is among its inputs.
+ */
+export function derivedReads(
+  collectionId: string,
+  field: DefinitionField,
+  collectionOf: (id: string) => ReadableCollection | undefined,
+): { collectionId: string; field: string }[] {
+  const out: { collectionId: string; field: string }[] = [];
+  const add = (collection: string, id: string | undefined) => {
+    if (id) out.push({ collectionId: raw(collection), field: raw(id) });
+  };
+  if (field.rollup) {
+    const child = field.rollup.from.collectionId;
+    // (ADR-351 Decision 1 — the field the rows are grouped by is read too: a computed parent
+    //  that reads its own children is a loop.)
+    for (const id of [
+      field.rollup.from.field,
+      field.rollup.field,
+      field.rollup.orderBy?.field,
+      ...whereFields(field.rollup.where),
+    ])
+      add(child, id);
+    if (typeof field.rollup.asOf === "object")
+      add(collectionId, field.rollup.asOf.field);
+    const period = collectionOf(child)?.periods?.find(
+      (item) => item.id === field.rollup!.period,
+    ) as { start?: string; end?: string } | undefined;
+    add(child, period?.start);
+    add(child, period?.end);
+  } else if (field.limitPart) {
+    const schema = collectionOf(collectionId)?.schema;
+    add(collectionId, field.limitPart.of);
+    const value = schema?.find((item) => item.id === field.limitPart!.of);
+    for (const path of value?.limit ? limitPaths(value.limit) : []) {
+      add(collectionId, path[0]);
+      const reference =
+        path.length === 2
+          ? fieldReferenceOf(schema?.find((item) => item.id === path[0]))
+          : undefined;
+      if (reference) add(reference.collectionId, path[1]);
+    }
+  }
+  return out;
+}
+
 /**
  * ADR-343 Decision 6 · 8 — what the whole set of definitions says that no entry can: a limit's path
  * names fields that are there (its reference step a reference), and the derived fields — formulas ·
@@ -372,43 +420,12 @@ function limitAndGraphProblem(
     for (const field of parent.schema ?? []) {
       if (!field.id) continue;
       const node = nodeOf(parent.id, field.id);
-      const out: string[] = [];
-      if (field.rollup) {
-        kind.set(node, "rollup");
-        const child = field.rollup.from.collectionId;
-        // (ADR-351 Decision 1 — the field the rows are grouped by is read too: a computed parent
-        //  that reads its own children is a loop.)
-        for (const id of [
-          field.rollup.from.field,
-          field.rollup.field,
-          field.rollup.orderBy?.field,
-          ...whereFields(field.rollup.where),
-        ])
-          if (id !== undefined) out.push(nodeOf(child, raw(id)));
-        if (typeof field.rollup.asOf === "object")
-          out.push(nodeOf(parent.id, raw(field.rollup.asOf.field)));
-        const period = byId
-          .get(raw(child))
-          ?.periods?.find((item) => item.id === field.rollup!.period) as
-          { start?: string; end?: string } | undefined;
-        for (const id of [period?.start, period?.end])
-          if (id) out.push(nodeOf(child, id));
-      } else if (field.limitPart) {
-        kind.set(node, "limitPart");
-        out.push(nodeOf(parent.id, field.limitPart.of));
-        const value = parent.schema?.find(
-          (item) => item.id === field.limitPart!.of,
-        );
-        for (const path of value?.limit ? limitPaths(value.limit) : []) {
-          out.push(nodeOf(parent.id, path[0]!));
-          if (path.length === 2) {
-            const reference = fieldReferenceOf(
-              parent.schema?.find((item) => item.id === path[0]),
-            );
-            if (reference) out.push(nodeOf(reference.collectionId, path[1]!));
-          }
-        }
-      } else if (typeof field.formula === "string" && runtime) {
+      const out = derivedReads(parent.id, field, (id) => byId.get(raw(id))).map(
+        (read) => nodeOf(read.collectionId, read.field),
+      );
+      if (field.rollup) kind.set(node, "rollup");
+      else if (field.limitPart) kind.set(node, "limitPart");
+      else if (typeof field.formula === "string" && runtime) {
         kind.set(node, "formula");
         for (const id of runtime.rootsOf(runtime.engine, field.formula))
           out.push(nodeOf(parent.id, id));

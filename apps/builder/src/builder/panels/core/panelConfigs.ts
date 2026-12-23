@@ -123,6 +123,8 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     // ADR-288 (사용자 2026-10-28 「패널 사이즈를 100% 로」) — 데이터 표면은 이 패널 하나: 첫 열림에
     // 작업 영역 전체 폭 (캔버스를 덮는다 — 폭을 줄이면 나란히). 저장된 폭은 그대로 (R4).
     defaultWidth: "100%",
+    // 머리글 · 탭 · 표 이름 · 상태 · 도구 줄이 180 을 쓴다 — 160 이면 표도 가져오기도 보이지 않는다.
+    minHeight: 320,
     defaultHeight: 520,
     description: "데이터 표 · API · 변수 — 목록과 편집이 한 패널",
     shortcutId: "toggleDatatable",

@@ -52,6 +52,7 @@ import { CompactSelect } from "./CompactSelect";
 import { useDataStore } from "../../../stores/data";
 import type { ApiRunRecord } from "../../../../types/builder/data.types";
 import { globalToast } from "../../../stores/toast";
+import { useSavedDraft } from "../hooks/useSavedDraft";
 import { splitApiUrl } from "../../../../utils/data/apiUrl";
 import {
   looksLikeCurl,
@@ -129,20 +130,16 @@ export function ApiEndpointEditor({
   const [tab, setTab] = useState<ApiTab>(
     (initialTab as ApiTab | undefined) ?? "params",
   );
-  const [urlDraft, setUrlDraft] = useState(
-    `${endpoint.baseUrl}${endpoint.path}`,
-  );
+  const savedUrl = `${endpoint.baseUrl}${endpoint.path}`;
+  const [urlDraft, setUrlDraft] = useState(savedUrl);
+  // (A blur already saved the URL: the Send right after does not save it again — `latest`.)
+  const urlSaves = useSavedDraft(savedUrl, () => setUrlDraft(savedUrl));
   const autoRan = useRef(false);
   /**
    * The last save: the store applies a change only after its IndexedDB write, so a Send must
    * wait for it (`applyDataChange` runs changes one at a time — the last one settles last).
    */
   const pendingSave = useRef<Promise<void> | null>(null);
-  /** The URL last committed: a blur already saved it, so the Send right after does not save it again. */
-  const committedUrl = useRef(`${endpoint.baseUrl}${endpoint.path}`);
-  useEffect(() => {
-    committedUrl.current = `${endpoint.baseUrl}${endpoint.path}`;
-  }, [endpoint.baseUrl, endpoint.path]);
   void onClose;
 
   const save = useCallback(
@@ -193,8 +190,9 @@ export function ApiEndpointEditor({
         const parsed = parseCurlCommand(raw);
         if (parsed) {
           const draft = curlToEndpointDraft(parsed);
-          setUrlDraft(`${draft.baseUrl}${draft.path}`);
-          committedUrl.current = `${draft.baseUrl}${draft.path}`;
+          const url = `${draft.baseUrl}${draft.path}`;
+          setUrlDraft(url);
+          if (url !== urlSaves.latest()) urlSaves.sent(url);
           void save({
             method: draft.method,
             baseUrl: draft.baseUrl,
@@ -209,12 +207,12 @@ export function ApiEndpointEditor({
         }
       }
       const { baseUrl, path } = splitApiUrl(raw);
-      if (`${baseUrl}${path}` !== committedUrl.current) {
-        committedUrl.current = `${baseUrl}${path}`;
+      if (`${baseUrl}${path}` !== urlSaves.latest()) {
+        urlSaves.sent(`${baseUrl}${path}`);
         void save({ baseUrl, path });
       }
     },
-    [save, dt],
+    [save, dt, urlSaves],
   );
 
   const handleUrlPaste = (e: ClipboardEvent<HTMLInputElement>) => {
@@ -601,6 +599,9 @@ interface KeyValueRow {
   value: string;
 }
 
+const filledRows = (rows: readonly KeyValueRow[]) =>
+  rows.filter((row) => row.key.trim() !== "");
+
 function KeyValueEditor({
   rows,
   onChange,
@@ -617,26 +618,12 @@ function KeyValueEditor({
   valuePlaceholder: string;
 }) {
   const groupId = useId();
-  // 로컬 draft — 빈 행을 즉시 store 에 쓰지 않는다 (define_endpoint 는 실제 값 편집에만).
-  // 외부 (endpoint) 가 바뀌면 (다른 편집·undo) 다시 seed 한다. 이 편집기가 보낸 값 (`sentRef`) 이
-  // 저장 뒤 돌아온 것은 외부 변경이 아니다 — 빠르게 칠 때 앞 글자의 저장이 늦게 돌아와 그 뒤에
-  // 친 글자를 지웠다 (2026-10-23).
+  // 로컬 draft — 빈 행을 즉시 store 에 쓰지 않는다 (define_endpoint 는 실제 값 편집에만). 빠르게 칠 때
+  // 늦게 돌아온 앞 글자의 저장은 그 뒤에 친 글자를 지우지 않는다 (`useSavedDraft`, 2026-10-23).
   const [draft, setDraft] = useState<KeyValueRow[]>(rows);
-  const seedRef = useRef(JSON.stringify(rows));
-  const sentRef = useRef<string[]>([]);
-  useEffect(() => {
-    const next = JSON.stringify(rows);
-    const sent = sentRef.current.indexOf(next);
-    if (sent >= 0) {
-      sentRef.current = sentRef.current.slice(sent + 1);
-      return;
-    }
-    if (next !== seedRef.current) {
-      seedRef.current = next;
-      sentRef.current = [];
-      setDraft(rows);
-    }
-  }, [rows]);
+  const saves = useSavedDraft(JSON.stringify(filledRows(rows)), () =>
+    setDraft(rows),
+  );
   const focusNext = useRef(false);
   const lastKeyRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -649,13 +636,10 @@ function KeyValueEditor({
   // 비어 있지 않은 (key 가 있는) 행만 상위로 — 빈 행은 draft 에만 남긴다.
   const commit = (next: KeyValueRow[]) => {
     setDraft(next);
-    const filled = next.filter((r) => r.key.trim() !== "");
+    const filled = filledRows(next);
     const filledJson = JSON.stringify(filled);
-    if (
-      filledJson !== JSON.stringify(rows.filter((r) => r.key.trim() !== ""))
-    ) {
-      seedRef.current = filledJson;
-      sentRef.current.push(filledJson);
+    if (filledJson !== saves.latest()) {
+      saves.sent(filledJson);
       onChange(filled);
     }
   };
@@ -862,10 +846,26 @@ function AuthTab({
   }, [endpoint.project_id, secretUrl]);
 
   // 프리셋을 헤더/쿼리 항목으로 반영 (현재 프리셋의 항목만 교체 — 이름을 정한 API Key 포함, 나머지는 보존)
+  const saves = useSavedDraft(JSON.stringify(detected), () => {
+    setPreset(detected.type);
+    if (detected.type === "apiKey") {
+      setName(detected.name);
+      setWhere(detected.in);
+    }
+    if ("secretName" in detected && detected.secretName)
+      setSecretName(detected.secretName);
+  });
   const applyPreset = (auth: AuthPreset) => {
-    void save(
-      withAuthPreset(endpoint.headers ?? [], endpoint.queryParams ?? [], auth),
+    const next = withAuthPreset(
+      endpoint.headers ?? [],
+      endpoint.queryParams ?? [],
+      auth,
     );
+    const applied = JSON.stringify(
+      detectAuthPreset(next.headers, next.queryParams),
+    );
+    if (applied !== saves.latest()) saves.sent(applied);
+    void save(next);
   };
   /** A blur writes only a changed field (the shown value may be what the request already has). */
   const appliedSecret = "secretName" in detected ? detected.secretName : "";

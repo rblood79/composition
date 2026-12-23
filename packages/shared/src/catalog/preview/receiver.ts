@@ -50,6 +50,8 @@ export class CatalogPreviewReceiver {
    * (a newer one takes its place) and what came after it, in order.
    */
   private held: unknown[] | undefined;
+  /** The engine could not be loaded: documents open without its check, computed cells empty. */
+  private engineMissing = false;
   private readonly listeners = new Set<
     (update: CatalogPreviewUpdate) => void
   >();
@@ -125,7 +127,9 @@ export class CatalogPreviewReceiver {
       try {
         if (message.document.projectId !== message.projectId)
           throw new Error("CATALOG_PREVIEW_PROJECT_MISMATCH");
-        graph = createCatalogGraph(message.document, this.library);
+        graph = createCatalogGraph(message.document, this.library, {
+          withoutEngine: this.engineMissing,
+        });
       } catch (error) {
         // (ADR-351 — a document whose check needs the formula engine: the same snapshot is read
         //  again once it is here, then the edits made meanwhile.)
@@ -137,17 +141,13 @@ export class CatalogPreviewReceiver {
           const read = () => {
             const messages = this.held ?? [];
             this.held = undefined;
-            return messages;
+            messages.forEach((message) => this.receive(message));
           };
-          loadFormulaEngine().then(
-            () => read().forEach((message) => this.receive(message)),
-            // (No engine: the next edit asks for the document again.)
-            (error: unknown) => {
-              read();
-              this.awaitingSnapshot = false;
-              console.error("[CatalogPreview] formula engine:", error);
-            },
-          );
+          loadFormulaEngine().then(read, (error: unknown) => {
+            console.error("[CatalogPreview] formula engine:", error);
+            this.engineMissing = true;
+            read();
+          });
           return { kind: "ignored" };
         }
         return { kind: "rejected", error };

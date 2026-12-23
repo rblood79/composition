@@ -145,6 +145,54 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     expect(op.endpoint.path).toContain("/users");
   });
 
+  // 2026-12-23 — 실행 취소한 주소가 칸에 남아, 눌렀다 나가기만 해도 다시 저장됐다.
+  it("URL — 실행 취소를 따라오고 blur 가 취소한 주소를 다시 저장하지 않는다 · 자기 저장은 더 친 글자를 지우지 않는다", async () => {
+    const at = (path: string) =>
+      wrap(
+        <ApiEndpointEditor
+          endpoint={{ ...endpoint, path }}
+          onClose={() => {}}
+        />,
+      );
+    const { getByLabelText, rerender } = render(at("/orders"));
+    const url = getByLabelText("URL") as HTMLInputElement;
+    const type = (value: string) =>
+      fireEvent.change(url, { target: { value } });
+    type("https://api.test/users");
+    fireEvent.blur(url);
+    type("https://api.test/users/1");
+    rerender(at("/users"));
+    expect(url.value).toBe("https://api.test/users/1");
+    fireEvent.blur(url);
+    rerender(at("/users/1"));
+    expect(applyDataChange).toHaveBeenCalledTimes(2);
+    // undo
+    rerender(at("/users"));
+    expect(url.value).toBe("https://api.test/users");
+    fireEvent.focus(url);
+    fireEvent.blur(url);
+    expect(applyDataChange).toHaveBeenCalledTimes(2);
+    // the same address typed again is a new edit
+    type("https://api.test/users/1");
+    fireEvent.blur(url);
+    expect(applyDataChange).toHaveBeenCalledTimes(3);
+  });
+
+  it("Params 탭 — 저장이 돌아오기 전에 지운 글자도 저장한다", () => {
+    applyDataChange.mockImplementation(() => new Promise(() => {}));
+    const { getByRole, container } = render(
+      wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />),
+    );
+    fireEvent.click(getByRole("button", { name: "Add parameter" }));
+    const key = container.querySelector(
+      ".datatable-kv-row input",
+    ) as HTMLInputElement;
+    fireEvent.change(key, { target: { value: "p" } });
+    fireEvent.change(key, { target: { value: "" } });
+    expect(applyDataChange).toHaveBeenCalledTimes(2);
+    applyDataChange.mockImplementation(async () => ({ endpointIds: ["ep1"] }));
+  });
+
   it("Params 탭 — 파라미터 추가 → define_endpoint queryParams", async () => {
     const { getByRole, container } = render(
       wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />),
@@ -358,6 +406,41 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
   });
 
   // 2026-10-05 감사 — Auth 탭은 저장된 vault 이름을 읽어 오고, 값을 바꾸지 않은 blur 는 쓰지 않는다.
+  it("Auth 탭 — 실행 취소한 인증 설정을 따라온다", () => {
+    const at = (name?: string) =>
+      wrap(
+        <ApiEndpointEditor
+          endpoint={
+            {
+              ...endpoint,
+              headers: name
+                ? [
+                    {
+                      key: "Authorization",
+                      value: `Bearer {{secret.${name}}}`,
+                      enabled: true,
+                    },
+                  ]
+                : [],
+            } as unknown as ApiEndpoint
+          }
+          onClose={() => {}}
+          initialTab="auth"
+        />,
+      );
+    const secret = () =>
+      screen
+        .queryByRole("group", { name: "Secret name" })
+        ?.querySelector("input")?.value;
+    const { rerender } = render(at("NEW"));
+    rerender(at("OLD"));
+    expect(secret()).toBe("OLD");
+    rerender(at());
+    expect(secret()).toBeUndefined();
+    rerender(at("OLD"));
+    expect(secret()).toBe("OLD");
+  });
+
   it("Auth 탭 — 저장된 secret 이름을 보이고 바꾸지 않은 blur 는 쓰지 않는다", async () => {
     const withAuth = {
       ...endpoint,

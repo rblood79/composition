@@ -250,6 +250,7 @@ function validateDerivedFields(
   root: ProjectEntry,
   staged: ReadonlyMap<string, CatalogEntry | null>,
   get: (id: string) => CatalogEntry | undefined,
+  withoutEngine: boolean,
 ): void {
   let touched = false;
   for (const entry of staged.values())
@@ -258,12 +259,13 @@ function validateDerivedFields(
       break;
     }
   if (!touched && ![...staged.values()].some((entry) => entry === null)) return;
-  checkDerivedCollections(root, get);
+  checkDerivedCollections(root, get, withoutEngine);
 }
 /** The check above over every collection of the view — a commit's and an opened document's. */
 function checkDerivedCollections(
   root: ProjectEntry,
   get: (id: string) => CatalogEntry | undefined,
+  withoutEngine: boolean,
 ): void {
   const collections: CollectionEntry[] = [];
   for (const id of root.collectionIds ?? []) {
@@ -286,6 +288,7 @@ function checkDerivedCollections(
   const problem =
     sharedDefinitionProblem(collections) ??
     derivedFieldProblem(sharedDefinitionSources(collections));
+  if (problem?.code === "DERIVED_ENGINE_NOT_READY" && withoutEngine) return;
   // (A commit refused for the engine can be tried again once it is here.)
   if (problem?.code === "DERIVED_ENGINE_NOT_READY") void loadFormulaEngine();
   if (problem)
@@ -874,6 +877,8 @@ export class CatalogGraph {
   }
   private currentCodeLibrary: CatalogLibrary;
   private forkedLibrary: CatalogLibrary | undefined;
+  /** `createCatalogGraph`'s `withoutEngine` — its later steps are judged the same way. */
+  private readonly withoutEngine: boolean;
 
   constructor(
     document: CatalogDocument,
@@ -883,8 +888,13 @@ export class CatalogGraph {
      * (each entry is checked once); `adopt` — nothing else holds the entries (a stored document's
      * fresh parse), so they are frozen in place, not copied.
      */
-    opened: { checked?: boolean; adopt?: boolean } = {},
+    opened: {
+      checked?: boolean;
+      adopt?: boolean;
+      withoutEngine?: boolean;
+    } = {},
   ) {
+    this.withoutEngine = opened.withoutEngine ?? false;
     if (!opened.checked) validateCatalogDocument(document);
     library = catalogBaseLibrary(library);
     assertCatalogLibrary(library);
@@ -1394,7 +1404,7 @@ export class CatalogGraph {
     }
     validateBatchSave(root, staged, get, (id) => this.ownerOf(id));
     validatePagesSystem(root, staged, get);
-    validateDerivedFields(root, staged, get);
+    validateDerivedFields(root, staged, get, this.withoutEngine);
     this.validateHierarchyDelta(staged, get);
     this.validateFilterScopeDelta(staged, get);
     const isListed = (id: string): boolean => (listed ??= listedIds()).has(id);
@@ -1740,7 +1750,7 @@ export class CatalogGraph {
     validateDataReferences(root, get);
     // (ADR-351 Decision 1 — a hierarchy's mark and the derived graph hold for an opened document
     //  too, not only for a step that changes a collection.)
-    checkDerivedCollections(root, get);
+    checkDerivedCollections(root, get, this.withoutEngine);
     for (const entry of entries)
       if (entry.kind === "node") validateHierarchyBinding(entry, get);
     validateFilterScopes(
@@ -2752,6 +2762,12 @@ export function createCatalogGraph(
      * a document nothing else holds or changes afterwards (storage's freshly parsed read).
      */
     adopt?: boolean;
+    /**
+     * ADR-351 — the formula engine could not be loaded, and the document was judged by the Builder
+     * that sent it: the one check that needs the engine (a loop through a computed field) is passed
+     * over while it is missing. Every other check holds.
+     */
+    withoutEngine?: boolean;
   } = {},
 ): CatalogGraph {
   const document = validateCatalogDocument(value);
@@ -2769,6 +2785,7 @@ export function createCatalogGraph(
   return new CatalogGraph(document, library, {
     checked: true,
     adopt: options.adopt,
+    withoutEngine: options.withoutEngine,
   });
 }
 
