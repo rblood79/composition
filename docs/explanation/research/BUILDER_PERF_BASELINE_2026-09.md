@@ -1,5 +1,7 @@
 # Builder 성능 기준선 2026-09 — 누수 (retention) · 프레임 (churn) 격자
 
+> **측정 범위** · 아래 시간과 호출 수는 9월의 하니스와 문서에서 얻은 값이다. 회귀 검사 절차는 [ADR-246](../../adr/completed/246-deterministic-count-ratchet-and-begin-frame-harness.md)과 [검사 스크립트](../../../apps/builder/scripts/perf-ratchet-gate.mjs), 페이지 수에 따른 변화는 [11월의 22·66페이지 비교](CANVAS_PERF_SCALING_2026-11.md)를 참고한다. 실행 시간과 호출 수는 따로 측정한다.
+
 > **작성일**: 2026-09-02
 > **위상**: [BUILDER_FRAME_DROP_BASELINE_5K.md](./BUILDER_FRAME_DROP_BASELINE_5K.md) (07-30, 5,069 요소 실문서·visible 탭·120Hz) 이후 첫 재측정. 그 문서가 렌더 축 5k 기준선이고, 본 문서는 **재현 가능한 하니스**로 잰 누수 축 + 상호작용 부류 격자 (60·600 요소) 다. 5k 는 미측정 (§7).
 > **도구**: `pnpm perf:baseline` (`apps/builder/scripts/perf-baseline.mjs`) — Playwright + CDP. dev 서버 (5173) 의 격리 프로젝트 (브라우저 컨텍스트 IndexedDB 에만 생김) 를 열고 Navigator·Properties 를 연 뒤 결정적 시드 (Text/frame 격자 + 페이지 2개).

@@ -359,7 +359,7 @@ cache key 에 dataTables version 포함하는 강한 격리 방안은 본 ADR sc
 - `TRANSFORMER_SECURITY.md` / `PANEL_OPTIMIZATION.md` **검토 후 결정** (두 문서 모두 이후 `b0a91ed219`에서 삭제)
 - Historical ADR (116/120/121/122/131 본문 + completed/, design breakdown) **historical 보존** (Status 시점 어휘)
 - `docs/legacy/DATA_SYNC.md` / `docs/legacy/DATASET_RENAME.md` **legacy 보존**
-- `docs/features/completed/DATA_PANEL.md` / `docs/features/completed/NESTED_ROUTES.md` **completed historical 보존**
+- 당시 `DATA_PANEL.md`와 `NESTED_ROUTES.md`는 구현 이력으로 보존했다. 두 문서는 이후 `b0a91ed219`에서 삭제했다.
 
 **Phase 5 Gate**: G6 (rename sweep grep gate — ADR 본문 §Gates 참조)
 

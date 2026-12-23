@@ -1,5 +1,7 @@
 # Prompt Audit 2026-09 — `/claude-api prompt-audit` 결과
 
+> **적용 이력** · 2026년 9월의 제안과 당시 검증을 구분해 읽는다. D1~D6 변경(`01fbab325`)과 구조화 출력의 제공자별 적용 범위는 [ADR-202 리뷰](../../adr/reviews/202.md)에 기록했다. 직접 실행 명령의 현재 처리 순서는 [ADR-202](../../adr/completed/202-builder-ai-compiler-first-command-execution.md)을 따른다.
+
 > 계기: Claude Platform 블로그 "Reducing cost and improving performance" (2026-09-08) 의 권장 3축 (prompt caching · 안티패턴 제거 · effort) 을 이 저장소에 적용. 이 문서는 `claude-api` skill 의 prompt-audit 절차 (Step 0~6) 산출물 — **보고서 + 제안 diff**. 적용은 hunk 단위로 사용자가 고른다 (skill 계약).
 
 ## 0. 전제 (Step 0)

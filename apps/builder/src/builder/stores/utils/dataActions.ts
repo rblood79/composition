@@ -6,7 +6,7 @@
  *
  * ✅ IndexedDB 사용
  *
- * @see docs/features/DATA_PANEL_SYSTEM.md
+ * @see .claude/rules/data-interaction.md — 데이터 정의 변경과 실행 상태
  */
 
 import { withOwnTable } from "../../panels/datatable/utils/ownTableReference";

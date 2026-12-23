@@ -1,5 +1,7 @@
 # 코드 편집기 전체 범위 설계 — 패널 없이 코드만으로 모든 기능 저작 (2026-10-30)
 
+> **채택 범위** · 컴포넌트가 외부에 공개하는 이벤트와 변수는 [ADR-294](../../adr/completed/294-component-event-variable-properties.md), 코드 보기의 가상 파일과 편집 내용을 문서로 되돌리는 범위는 [ADR-296](../../adr/completed/296-code-view-project-file-tree-projection.md)에서 결정했다. 아래의 전체 기능 목록과 단계는 결정 전 검토안이다.
+
 > 상태: **설계 초안 (ADR 입력)**. 사용자 지시 2026-10-30 「code editor 기능 가능한 부분 최대한 확장 가능 하게 설계 시작해. 인터렉션 없이 스크립트 만으로 이벤트나 모든 기능들을 가능한 code editor에서 할수있게 확장 설계해」. ADR 작성은 사용자 `/create-adr` (CLAUDE.md §작업 워크플로) — 이 문서는 그 입력이다. 순서는 사용자 결정 10-27 「코드 편집 범위 확장은 ADR-286 뒤 한 번에」 를 따른다 (286 Implemented 10-29).
 >
 > 선행: [ADR-285](../../adr/completed/285-code-view-closed-vocabulary-round-trip.md) (닫힌 어휘 왕복) · [ADR-286](../../adr/completed/286-catalog-single-source-data-site-settings.md) (코드의 소스 = 단일 catalog) · [ADR-287](../../adr/completed/287-interactions-do-from-reference-api.md) (Do = 레퍼런스 API) · [ADR-283](../../adr/completed/283-interaction-capability-target-ref-picker.md) (대상 참조) · [ADR-281](../../adr/completed/281-interactions-panel-vocabulary-inheritance-form-destination.md) (상속) · [ADR-291](../../adr/completed/291-data-query-vocabulary-computed-fields.md) (계산 필드).
@@ -256,12 +258,12 @@ export function UserPicker({ onSelect }: { onSelect: (item: User) => void }) { �
 
 ### 9b. ADR 묶음과 순서
 
-| 순서 | ADR                                            | 내용                                                                                                            | 선행                    |
-| ---- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| 순서 | ADR                                            | 내용                                                                                                                                                                                           | 선행                    |
+| ---- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | 1    | **A. 컴포넌트 event/variable property** (기능) | §9a 다섯 표면. 작고 독립적 · 지금 시나리오를 막는 유일한 것. 실행기는 `emit` → instance 의 규칙 dispatch 하나. **ADR-294 Accepted — Phase 0 ~ 4 구현 · Phase 5 사용자 판단 대기 (2026-10-30)** | —                       |
-| 2    | **B. code view 투영 수리 + 가상 파일 트리**    | Step 1 ~ 6 (§6 Phase 1 ~ 5). 스키마 변경 0. A 가 들어가면 `components/*.tsx` 의 props 에 event 가 함께 투영된다 | A (Step 6 만)           |
-| 3    | **C. 규칙 제어문** (기능)                      | §2b. 문서 · 실행기 · Interactions · Code 동시. ADR-158 재결정 (사용자 결정 2)                                   | B Step 1 (규칙 분리 E9) |
-| 4    | **D. RAC callback 등록 확장 + 편집기 UX**      | E15 (spec 줄 추가 = 패널 · 코드 동시) · §3                                                                      | B                       |
+| 2    | **B. code view 투영 수리 + 가상 파일 트리**    | Step 1 ~ 6 (§6 Phase 1 ~ 5). 스키마 변경 0. A 가 들어가면 `components/*.tsx` 의 props 에 event 가 함께 투영된다                                                                                | A (Step 6 만)           |
+| 3    | **C. 규칙 제어문** (기능)                      | §2b. 문서 · 실행기 · Interactions · Code 동시. ADR-158 재결정 (사용자 결정 2)                                                                                                                  | B Step 1 (규칙 분리 E9) |
+| 4    | **D. RAC callback 등록 확장 + 편집기 UX**      | E15 (spec 줄 추가 = 패널 · 코드 동시) · §3                                                                                                                                                     | B                       |
 
 B 가 가장 크므로 Phase (§6) 단위로 커밋한다. A 는 B 와 병렬 가능 — A 의 Code 열은 B 의 Step 6 에서 투영한다.
 

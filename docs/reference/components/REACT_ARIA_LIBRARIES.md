@@ -17,7 +17,6 @@
 >
 > </details>
 
-
 ## Overview
 
 This document describes the comprehensive integration of Adobe's React Aria libraries into the composition project, enhancing accessibility, internationalization, and focus management across all components.
@@ -1542,7 +1541,7 @@ const zonedDate = toZonedDateTime(date, "Asia/Seoul");
 ### Internal Documentation
 
 - [CLAUDE.md](../../../CLAUDE.md) - Project coding guidelines
-- [CSS_ARCHITECTURE.md](../../features/completed/CSS_ARCHITECTURE.md) - CSS architecture guide
+- [스타일 수정 위치와 CSS 생성](../STYLING.md)
 - [API_ENDPOINTS.md](../api/ENDPOINTS.md) - Mock Data API reference
 
 ---

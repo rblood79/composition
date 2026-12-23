@@ -1,4 +1,6 @@
 // 재현 전용. 저장소 루트에서 pnpm -F @composition/rendering exec tsx "$PWD/docs/explanation/research/data-ontology-2026-12/probe.mjs"
+import assert from "node:assert/strict";
+import { boundHierarchy } from "../../../../packages/shared/src/collections/hierarchy.ts";
 import {
   catalogBoundRows,
   catalogMissingTargets,
@@ -20,6 +22,18 @@ const field = (key, type = "string", extra = {}) => ({
 });
 const ref = (key, collectionId, keyField = "id") =>
   field(key, "reference", { reference: { collectionId, keyField } });
+const parentField = (collectionId, hasChildren) =>
+  field("parent", "string", {
+    reference: {
+      collectionId,
+      keyField: "id",
+      hierarchy: {
+        name: "parent",
+        kind: "containment",
+        ...(hasChildren ? { hasChildren } : {}),
+      },
+    },
+  });
 const source = (id, schema, mockData, extra = {}) => ({
   id,
   name: id,
@@ -35,6 +49,14 @@ const part = (key, which) =>
     ...(which === "level" ? { options: limitLevelOptions() } : {}),
   });
 function read(sources, collectionId, binding = {}, slices = undefined) {
+  // 이 스크립트는 노드를 생성하지 않으므로 ADR-351의 바인딩 조건을 직접 확인한다.
+  if (slices?.tree) {
+    const table = sources.find((item) => item.id === collectionId);
+    const hierarchy = boundHierarchy(table.schema, binding.fieldMap);
+    assert.ok(hierarchy, "계층은 표의 부모 필드에 선언해야 합니다.");
+    assert.equal(binding.fieldMap.hasChildren, undefined);
+    if (slices.tree.served) assert.equal(hierarchy.childFlag?.key, "hasKids");
+  }
   for (const {
     id,
     name,
@@ -180,7 +202,6 @@ function dimension(unit) {
 const binding = {
   fieldMap: {
     parentId: "data:field:parent",
-    hasChildren: "data:field:hasKids",
     value: "data:field:id",
   },
 };
@@ -197,7 +218,7 @@ function lazy(served, conflict = false) {
     "locations",
     [
       field("id"),
-      field("parent"),
+      parentField("locations", "hasKids"),
       field("hasKids", "boolean"),
       field("qty", "number", {
         limit: { max: 100, warn: { at: 80, as: "percent" } },
@@ -261,7 +282,7 @@ function hierarchy(cycle, reverse) {
   ];
   const store = source(
     "tree",
-    [field("id"), field("parent"), field("qty", "number")],
+    [field("id"), parentField("tree"), field("qty", "number")],
     reverse ? rows.reverse() : rows,
   );
   const out = read(
@@ -278,7 +299,7 @@ function hierarchy(cycle, reverse) {
 function filtered(variant, target) {
   const store = source(
     "tree",
-    [field("id"), field("parent"), field("qty", "number")],
+    [field("id"), parentField("tree"), field("qty", "number")],
     [
       { id: "A", parent: null, qty: 85 },
       { id: "B", parent: "A", qty: 7 },

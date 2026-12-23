@@ -149,7 +149,7 @@
 
 **composition 대조**
 
-- composition 의 Canvas 는 CSS 명세 기반 자체 Rust WASM 엔진을 사용하며 Taffy 의존은 없다 ([`packages/engine/Cargo.toml`](../../../packages/engine/Cargo.toml)). [`compositionRoot.ts`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts) 가 `PersistentLayoutTree` 로 계산한 geometry 를 Skia 가 소비하고, DOM/Preview/Publish 는 catalog 선언을 CSS 로 변환해 **브라우저가 독립적으로 레이아웃을 계산**한다 ([`domBinding.tsx`](../../../packages/shared/src/catalog/runtime/domBinding.tsx)). 공용 catalog 입력을 소비하지만 두 경로가 하나의 레이아웃 계산 엔진을 공유하는 구조는 아니다.
+- composition 의 Canvas 는 CSS 명세 기반 자체 Rust WASM 엔진을 사용하며 Taffy 의존은 없다 ([`packages/engine/Cargo.toml`](../../../packages/engine/Cargo.toml)). [`compositionRoot.ts`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts) 가 `PersistentLayoutTree` 로 계산한 geometry 를 Skia 가 소비하고, DOM/Preview/Publish 는 catalog 선언을 CSS 로 변환해 **브라우저가 독립적으로 레이아웃을 계산**한다 ([DOM 바인딩](../../../packages/shared/src/catalog/runtime/domBinding.ts) · [렌더링 구현](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts)). 공용 catalog 입력을 소비하지만 두 경로가 하나의 레이아웃 계산 엔진을 공유하는 구조는 아니다.
 - composition 은 자체 엔진 ↔ 브라우저 CSS 의 differential oracle 로 레이아웃 정합을 검증한다 ([레이아웃 계약](../../../.claude/rules/layout-engine.md)). Penpot 에서 동등한 자동 대조군은 이번 조사 범위에서 미확인이다. 이 차이만으로 전체 CSS 정합의 우열을 판정할 수는 없으며, 양쪽 모두 지원 범위와 실제 대조 결과를 기준으로 평가해야 한다.
 - Penpot 의 고유 모델 · CSS 번역 층과 불일치 수정 사례는 composition 에도 참고할 수 있다. 특히 크기 의도를 CSS 로 옮기는 경계와 에디터 ↔ 생성 코드의 발산을 점검하는 사례다. Penpot 의 구현을 브라우저 동등성의 검증 근거로 그대로 사용할 수는 없지만, parity 조사 선례 전체를 배제할 이유도 없다.
 

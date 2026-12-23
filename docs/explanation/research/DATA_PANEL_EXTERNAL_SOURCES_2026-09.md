@@ -1,6 +1,6 @@
-# DataTable 패널 리서치 — 외부 출처 원문 (2026-09-10)
+# DataTable 패널 리서치 — 외부 출처와 빌더 비교
 
-> [DATA_PANEL_REDESIGN_RESEARCH_2026-09.md](DATA_PANEL_REDESIGN_RESEARCH_2026-09.md) §3 의 근거. 세 조사 (A 데이터 모델링·편집·연결 UX · B AI/에이전트 · C 접근성 + REST 연결 UX) 의 서브에이전트 보고를 출처 URL 과 함께 옮겼다. 공식 문서로 확인한 것만 단정하고, 2차 출처뿐이면 **(unverified)**.
+[데이터 패널 개선 연구](DATA_PANEL_REDESIGN_RESEARCH_2026-09.md) §3에서 인용한 2026-09-10 조사 세 건을 A, B, C에, 2025-11-29의 시각적 빌더 11종 비교를 D에 모았다. 각 절의 제품 기능과 수치는 해당 조사일 기준이다. 앞 세 절의 **unverified**는 당시 2차 출처만 확보한 항목이다.
 
 ---
 
@@ -257,3 +257,31 @@
 20. Toast landmark (F6) · 5초 · hover 정지 · 포커스 복귀
 
 미검증: Spectrum table 페이지 본문 · RSP #2328 현 상태 · RAC Modal 포커스 복귀 문구 · Hoppscotch/Insomnia 변수 구문 · Retool/Appsmith/WeWeb mock 부재.
+
+---
+
+# D. 시각적 빌더 11종의 데이터 흐름 비교 (2025-11-29)
+
+2025년 조사에서는 빌더를 데이터 흐름에 따라 다섯 부류로 나눴다. 아래 표는 목록 화면을 만드는 예로 각 방식의 차이를 정리한 것이다. 표의 제품명 링크는 당시 조사에서 참고한 자료다. OutSystems는 원래 출처가 다른 제품을 가리켜 세부 기능을 미검증으로 남긴다.
+
+| 출발점             | 조사한 제품                                                                                                                                                                                                                                                  | 목록을 연결하는 흐름                                                                                                                                               | 비교할 설계 선택                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| CMS 콘텐츠         | [Webflow](https://developers.webflow.com/data/docs/working-with-the-cms), [Framer](https://www.framer.com/help/articles/how-to-use-fetch/), [Wix Velo](https://dev.wix.com/docs/develop-websites/articles/databases/wix-data/data-api/working-with-wix-data) | 컬렉션의 필드를 정의하고 목록이나 상세 페이지 템플릿에 연결한다. Framer의 Fetch처럼 외부 응답을 읽는 경로도 따로 검토했다.                                         | 편집자가 필드를 직접 고르는 방식과 URL·외부 응답으로 값을 채우는 방식 |
+| 데이터 조회        | [Retool](https://docs.retool.com/queries/guides/transformers), [Appsmith](https://docs.appsmith.com/core-concepts/building-ui/dynamic-ui)                                                                                                                    | DB·API 연결을 고르고 조회 결과를 변환해 표에 표시한다. 검색어나 선택한 행을 다음 조회의 입력으로 쓴다.                                                             | 공용 연결 설정, 조회별 매개변수, 결과 가공의 분리                     |
+| 앱 상태와 동작     | [Bubble](https://manual.bubble.io/help-guides/data/the-database/data-types-and-fields), [Builder.io](https://www.builder.io/c/docs/data-binding), [FlutterFlow](https://docs.flutterflow.io/resources/backend-query/)                                        | Bubble은 데이터 타입과 관계에서 시작해 반복 목록과 작업 흐름을 연결한다. Builder.io는 화면 상태, FlutterFlow는 백엔드 조회 결과를 위젯에 연결하는 사례로 조사했다. | 주문 생성 뒤 목록을 갱신하는 시점과 화면 간 상태 공유 범위            |
+| 코드에서 제공한 값 | [Plasmic](https://docs.plasmic.app/learn/data-provider/)                                                                                                                                                                                                     | 개발자가 코드 컴포넌트에서 조회한 값을 `DataProvider`로 내보내고 디자이너가 Studio에서 반복 영역과 필드를 고른다.                                                  | 개발자가 작성하는 조회 로직과 화면 편집자가 다루는 데이터의 경계      |
+| 업무 모델          | OutSystems(세부 기능 미검증), [Mendix](https://www.mendix.com/evaluation-guide/app-lifecycle/develop/integration/service-consumption/)                                                                                                                       | 고객과 주문의 일대다 관계를 모델에 정의한 뒤 조건·정렬과 업무 동작을 화면에 연결하는 흐름을 비교했다.                                                              | 여러 화면에서 재사용할 관계와 외부 서비스 응답의 대응 방식            |
+
+## D1. 데이터가 바뀔 때 확인할 세 가지
+
+1. **어떤 값을 가리키는가** — 필드 선택, 현재 행, 조회 결과, 앱 상태, 상위 컴포넌트가 제공한 값은 각각 범위가 다르다. 예를 들어 `state.products[0].name`과 `$ctx.products[0].name`은 같은 첫 상품명을 표시해도 값을 제공하는 곳이 다르다.
+2. **누가 결과를 가공하는가** — 응답 경로와 필드 매핑만으로 충분한 경우, 조회 결과에 계산식을 적용하는 경우, 개발자가 별도 코드로 여러 응답을 합치는 경우를 나눴다. 이 구분은 화면 편집자가 수정할 수 있는 범위를 정하는 기준이었다.
+3. **언제 다시 읽는가** — 사용자 동작에 따른 재조회, 주기적 조회, 백엔드 변경 구독을 나눴다. 선택한 주문을 수정한 직후 다른 목록에도 값이 바뀌어야 하는지, 다음 조회까지 기다릴 수 있는지에 따라 필요한 동작이 달라진다.
+
+## D2. Composition의 후속 결정
+
+당시에는 샘플 행으로 화면을 만든 뒤 같은 표를 API 응답에 연결하는 순서를 제안했다. 데이터베이스 직접 연결, `{{users[0].name}}`을 만드는 선택기, 임의의 JavaScript·TypeScript 변환기는 비교 단계의 구상이다. 구현 범위는 다음 문서에서 확인한다.
+
+- [컬렉션과 필드 참조](../../adr/completed/152-data-panel-collection-binding-integration.md) 및 [반복 항목](../../adr/completed/310-collection-item-repeat-marker.md)이 데이터 원본과 각 행의 표시 위치를 정한다.
+- [조회·필터·정렬](../../adr/completed/284-data-view-filter-sort-group-query.md) 및 [계산 필드](../../adr/completed/291-data-query-vocabulary-computed-fields.md)가 원본에서 화면에 필요한 값을 만든다.
+- [실행 정책](../../adr/completed/218-collection-runtime-data-persistence-execution-policy.md)이 API를 다시 읽는 시점을 정한다. [런타임 저장소](../../adr/completed/325-collection-runtime-store-three-layers.md)는 원본 행, 조회 결과, 미저장 변경을 분리한다.

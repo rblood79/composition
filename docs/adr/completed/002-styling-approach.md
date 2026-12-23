@@ -83,6 +83,6 @@ const button = tv({
 
 ## References
 
-- `docs/reference/components/CSS_ARCHITECTURE.md` - ITCSS 상세
+- [Builder 스타일과 CSS 생성](../../reference/STYLING.md) — ITCSS 상세
 - `apps/builder/src/builder/styles/` - 스타일 디렉토리
 - `.claude/skills/composition-patterns/rules/style-*.md` - 관련 규칙

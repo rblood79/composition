@@ -721,7 +721,7 @@ react-aria-starter `theme.css`의 `--tint` 패턴 도입으로 **단일 변수 �
 
 ### Phase 5 (Optional): 문서화 + 규칙
 
-1. CSS_ARCHITECTURE.md에 시맨틱 토큰 카탈로그 추가
+1. 당시 CSS 구조 문서에 시맨틱 토큰 카탈로그 추가
 2. `.claude/rules/`에 `css-tokens.md` 규칙 추가 (M3 토큰 사용 금지)
 3. `:focus`/`:focus-visible` 사용 금지 규칙 (`[data-focused]`/`[data-focus-visible]` 통일)
 4. CLAUDE.md에서 `tv()` 참조 제거, 현재 표준 반영
@@ -767,6 +767,6 @@ react-aria-starter `theme.css`의 `--tint` 패턴 도입으로 **단일 변수 �
 ## 관련 문서
 
 - [ADR-002: Styling Approach](002-styling-approach.md) — ITCSS + CSS 변수 기반
-- [CSS_ARCHITECTURE.md](../../features/completed/CSS_ARCHITECTURE.md) — CSS Import Chain, Layer 구조
-- [react-aria-starter/src/theme.css](../../../packages/react-aria-starter/src/theme.css) — 원본 시맨틱 토큰 체계
+- [스타일 수정 위치와 CSS 생성](../../reference/STYLING.md) — CSS Import Chain, Layer 구조
+- 당시 시맨틱 토큰의 출처는 `react-aria-starter/src/theme.css`였다. 원본 스냅샷은 `279f59f95b`에서 제거했다.
 - [CSS_SUPPORT_MATRIX.md](../../reference/CSS_SUPPORT_MATRIX.md) — CSS Level 3 지원 현황

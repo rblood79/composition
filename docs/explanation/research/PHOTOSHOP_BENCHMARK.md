@@ -1,5 +1,7 @@
 # Adobe Photoshop Web UI/UX 벤치마크 분석
 
+> **비교 시점** · 2024년 말의 UI 조사다. 상황별 도구 모음은 [2026년 8월 액션 바 비교](ACTION_BAR_BENCHMARK.md), 웹 편집기의 로딩·브러시·패널 갱신 비용은 [2026년 12월 실행 관찰](PHOTOSHOP_WEB_RUNTIME_2026-12.md)에서 별도로 다뤘다.
+
 > 분석일: 2024-12-24
 > 대상: Adobe Photoshop Web (2024-2025) vs composition
 

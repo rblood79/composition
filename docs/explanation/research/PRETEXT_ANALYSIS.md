@@ -1,5 +1,7 @@
 # Pretext — DOM-Free 텍스트 측정 라이브러리 분석
 
+> **후속 결정** · [ADR-051](../../adr/completed/051-pretext-text-measurement-integration.md)의 도입안은 [ADR-900](../../adr/completed/900-unified-skia-rendering-engine.md)으로 대체됐다. 이후 차용한 줄바꿈 규칙과 글자 간격·이모지 폭 보정의 검증 범위는 [외부 패턴 대조 §B와 §D](EXTERNAL_PATTERN_DELTA_2026-09.md)에 기록했다.
+
 > **Repository**: https://github.com/chenglou/pretext
 > **Author**: Cheng Lou (react-motion, reason-react 저자)
 > **License**: MIT | **Stars**: 35,800+ (2026-03 ~ 04, 약 1개월)

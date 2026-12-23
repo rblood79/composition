@@ -18,7 +18,7 @@
  * 3. **Canvas 동기화**: subscribe로 자동 전송
  *    - variables/collections/apiEndpoints 변경 시 자동으로 iframe에 전송
  *
- * @see docs/features/DATA_PANEL_SYSTEM.md
+ * @see .claude/rules/data-interaction.md — 데이터 정의 변경과 실행 상태
  */
 
 import { useMemo } from "react";

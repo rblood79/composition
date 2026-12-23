@@ -1,7 +1,7 @@
 # S2 1.8.2 Label 자식 편집과 여러 줄 배치
 
-2026-11-06. 구현 기준은 설치된 S2 1.8.2다. 기존 Library 계약 61과 실제 Label 자식 구조를 유지한다.
-이번 작업은 첫 단계의 부분 완료이며, 아래 남은 기본 시각 차이를 의도적 차이로 분류하지 않는다.
+2026-11-06~07에 S2 1.8.2와 Library 계약 61을 기준으로 확인한 기록이다. [ADR-916 설계 문서](../../../adr/design/916-unified-rust-engine-breakdown.md)에서 Label의 완료 여부를 판단할 때 이 기록을 참조한다., 필수 표시의 조립 방식과 검증 한계는 [마지막 절](#필수-표시의-조립과-검증-범위)에 모았다.
+마지막 줄 배치는 대조를 통과했지만 글리프 픽셀 차이는 남았다. 아래 결과는 당시 측정값이며 2026-12-24 문서 정리 때 화면을 다시 측정하지 않았다.
 
 ## 2026-11-07 baseline 후속 수정
 
@@ -12,7 +12,7 @@
 - 실제 CJK 14px/21px baseline은 Canvas·DOM 모두 16.5px로 맞았다. Pretendard·Inter와 굵기 변경도 각자의 native 메트릭을 사용한다. TextField의 전체 Label pixelmatch는 같은 threshold 0.1에서 2,475/57,728 → 1,254/57,728이며 여전히 FAIL이다.
 - 진단용 ±2 device-pixel 이동 비교에서 이전 화면의 최소 오차는 y=1, 수정 후는 x=0/y=0이었다. 이 진단은 배치 원인 확인용이며 전체 Label 픽셀 검사의 마스크·허용 오차를 변경하지 않는다. 남은 차이의 최종 원인을 특정 backend로 확정하지 않는다.
 
-현재 실행 기록: `.agent/runs/20261107-002834-dom-overlay-label-glyph-baseline/`.
+2026-11-07 실행 기록은 `.agent/runs/20261107-002834-dom-overlay-label-glyph-baseline/`에 있다.
 
 - 최종 브라우저 회귀: 376 PASS, DPR 2 전용 17 PASS. 인접 unit 31 PASS, typecheck 6 tasks PASS, 등록 검사 6 PASS.
 - 실제 Builder: 13개 필드의 전체 편집 검사를 실행한 뒤 최종 코드의 빠른 흐름을 다시 실행해 131 PASS / raster 13 FAIL, console/pageerror 0을 확인했다. 실제 별도 Publish 앱의 Label 조립도 13개 PASS다.
@@ -113,7 +113,7 @@ Label의 100%·DPR 2 screenshot을 pixelmatch 임계 0.1로 대조했을 때 6,5
 첫 단계의 완료 판정은 남은 inline 배치·glyph raster 차이의 수정과 실제 편집 재검증 뒤에 한다. 입력·선택 기능의
 다음 단계로 넘겨 현재 시각 차이를 완료 처리하지 않는다.
 
-## 실제 inline fragment 구현과 현재 판정
+## 실제 inline fragment 구현과 당시 판정
 
 2026-11-06 run: `.agent/runs/20261106-210056-s2-label-inline-fragment-canvas-preview/`.
 앞 절의 flex 배치는 아래 구현으로 대체했다. Library 계약 61과 기존 자식 주소는 유지한다.
@@ -149,13 +149,33 @@ Label의 100%·DPR 2 screenshot을 pixelmatch 임계 0.1로 대조했을 때 6,5
 
 ### 남은 실패와 완료 조건
 
-**현재 단계 전체는 미완료다.** 같은 production 상태·100%·DPR 2의 긴 TextField Label에서
-pixelmatch 임계 0.1로 전체 57,728픽셀 중 2,475픽셀이 달랐다(최종 언어 경로 재실행 기준).
+**11월 7일 baseline 보완 전 측정이다.** 같은 production 상태·100%·DPR 2의 긴 TextField Label에서
+pixelmatch 임계 0.1로 전체 57,728픽셀 중 2,475픽셀이 달랐다. 보완 뒤에는 1,254픽셀이 달라 여전히 실패했다.
 줄 겹침은 수정했지만 glyph의 baseline/래스터 차이는 남았다. 같은 Typekit sfnt subset을
 별도 native FontFace에 넣은 대조군에서도 native glyph와 Skia 차이가 관찰됐다. 이것만으로
 원인을 특정 플랫폼 backend로 확정하지 않는다. hinting·variation 실험은 해소하지 못해 제품 코드에 남기지 않았다.
 
 - 지원한 직계 inline text + atomic inline 조립을 일반 중첩 IFC, bidi, vertical writing 지원으로 확대하지 않는다.
 - glyph raster 실패를 의도적 차이나 통과로 분류하지 않는다. Publish의 13개 Label 조립은 실제 실행했지만 전체 상태·테마 Publish는 미검증이다.
-- 현재 단계의 남은 glyph 비교를 마감한 뒤 TextArea·ColorField 값 편집 단계로 자동 진행한다.
-  이전 1.8.1 조사 목록을 구현 목록으로 사용하지 않는다.
+- 당시 다음 단계로 TextArea·ColorField 값 편집을 계획했다. 이전 1.8.1 조사 목록을 구현 목록으로 사용하지 않는다.
+
+## 필수 표시의 조립과 검증 범위
+
+2026-11-06에 검사한 13종은 TextField, TextArea, NumberField, SearchField, ColorField, DateField, TimeField, DatePicker, DateRangePicker, CheckboxGroup, RadioGroup, Select, ComboBox다. 당시에는 필드 바로 아래에 Label을 두었다. 2026-12-24 기준 [TextField 원본](../../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts)은 다음과 같이 라벨 행을 둔다.
+
+```text
+TextField
+└─ FieldLabel
+   └─ Label
+      ├─ Text  slot="label-content"   {fieldLabel}
+      ├─ Text  slot="necessity-space"
+      ├─ Icon  slot="necessity-icon"  s2-asterisk
+      └─ Text  slot="necessity-label" {necessityLabel}
+```
+
+- [표시 조건](../../../../packages/shared/src/catalog/runtime/presence.ts)은 필드에 지정한 `necessityIndicator`를 먼저 읽고, Reset하면 가장 가까운 Form의 설정을 따른다. 둘 다 없으면 `icon`이다. 본문이 비면 라벨 행을 숨긴다. `icon`에서는 필수일 때만 별표를, `label`에서는 필수 또는 선택 문구를 보인다.
+- [본문과 표시 문구](../../../../packages/shared/src/catalog/runtime/valueBindings.ts)는 각각 편집 가능한 자식이다. 간격은 본문과 분리된 Text 자식이다. [DOM에서 간격과 표시를 한 묶음으로 감싸](../../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts) 줄바꿈을 막는다. 표시 자식을 삭제하면 간격도 숨기고 표시를 자동으로 다시 만들지 않는다. Label에서 글자 스타일과 크기를 물려받으며 Text·Icon에 명시한 값이 우선한다.
+- [대상 필드](../../../../packages/shared/src/catalog/runtime/fieldValueRead.ts)에는 이후 Cascader와 TokenField도 추가됐다. 필수 표시를 접근성 이름에 포함하는 대상은 Select·CheckboxGroup·Cascader다. 다른 필드에서는 중복되는 필수 안내를 숨기고 선택 문구는 읽는다. [현지화 문구](../../../../packages/shared/src/catalog/runtime/necessityLabels.ts)는 지원 언어가 없으면 영어를 사용한다.
+- 당시 Library 계약 61에서 자식 편집값의 저장·재로드와 Undo/Redo를 확인했다. 계약 60 이하 문서는 거부했고 이전 인스턴스 주소를 변환하지 않았다. 현재 버전은 [문서 타입 정의](../../../../packages/shared/src/catalog/document/types.ts)의 `LIBRARY_CONTRACT_VERSION`을 따른다. 최초 조립 검증의 로컬 기록은 `.agent/runs/2026-11-06-s2-182-necessity-compose/report.md`다.
+
+13개 필드 × 4개 크기 × 2개 표시 방식의 104건은 위치·크기 대조다. 후속 실행에서 **래스터 비교 13건이 실패**했다. 터치 크기, 전체 언어·필드, Code View의 JSX 편집 왕복, 복합 배치와 모든 상태·테마의 Publish 검증은 이 결과에 포함되지 않는다. 이후 추가된 필드의 검증에도 이 결과를 적용하지 않는다.

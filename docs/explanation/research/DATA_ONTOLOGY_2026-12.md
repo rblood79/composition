@@ -2,9 +2,17 @@
 
 2026-12-14 · 기준 커밋 `389a5bb686` · ADR-341·342·343 및 공용 데이터 소비 경로 · 외부 1차 자료와 로컬 실행 대조
 
+## 2026-12-24 재현 조건
+
+[ADR-351](../../adr/completed/351-hierarchy-relation-kind-declared-on-collection.md) 이후 부모 열은 자기 테이블의 키를 참조하고, 계층 이름과 종류 및 자식 유무 필드는 [열의 계층 선언](../../../packages/shared/src/collections/hierarchy.ts)에 둔다. [재현 스크립트](data-ontology-2026-12/probe.mjs)는 이 선언을 확인한 뒤 바인딩에서 부모 열을 지정한다. 예전 스크립트는 표만 검증하고 행을 직접 읽어서, 문서에 저장할 수 없는 `fieldMap.hasChildren`과 선언 없는 부모 열도 통과했다.
+
+`975e6a6612`의 코드로 두 스크립트를 실행했을 때 상위 결과 10개는 모두 같았다. 반면 [12월 14일 저장본](data-ontology-2026-12/output.json)과 비교하면 8개가 달랐다. 예를 들어 지연 조회한 하위 행 S의 잔여·등급·관련 건수는 저장본에서 모두 미정의였고, 재실행에서는 전체 조회와 같은 `15 · warn · 2`였다. `alignedMarch`는 저장본 이후에 추가한 대조군이다. 원래 JSON은 당시 결함의 증거로 유지한다.
+
+이 비교는 합성 입력으로 공용 행 계산을 호출한다. Builder 문서 전체 로드, 브라우저와 실서버 검증은 포함하지 않았다. 아래 본문의 코드 줄 번호는 12월 14일의 기준 커밋에 대응한다. 후속 결정은 [ADR-347](../../adr/completed/347-reference-key-uniqueness-limit-unit-compatibility.md)의 단위·키 검증, [ADR-350](../../adr/completed/350-data-check-view-project-wide-violations-unverified.md)의 데이터 점검, [ADR-351](../../adr/completed/351-hierarchy-relation-kind-declared-on-collection.md)의 계층 선언에 있다.
+
 ## 2026-12-16 후속 점검
 
-아래 본문과 [저장 출력](./data-ontology-2026-12/output.json)은 12월 14일 당시의 관측 기록이다. 현재 [재현 코드](./data-ontology-2026-12/probe.mjs)는 고정 단위 충돌로 검증이 중단되지 않도록 예상한 거절 코드만 수집하며, 목록과 집계의 기준일을 맞춘 경우도 비교한다.
+아래 본문과 [저장 출력](./data-ontology-2026-12/output.json)은 12월 14일 당시의 관측 기록이다. 12월 16일에 보완한 [재현 코드](./data-ontology-2026-12/probe.mjs)는 고정 단위 충돌로 검증이 중단되지 않도록 예상한 거절 코드만 수집하며, 목록과 집계의 기준일을 맞춘 경우도 비교한다.
 
 - 혼합·누락 단위와 집계 금지는 합계를 비운다. 주의 기준 로딩 중에는 등급이 비고 기준 행을 받은 부분 응답은 주의로 판정한다. 전체·지연 조회는 원본만 주면 15·주의·2, 서버가 값을 주면 8·조치·9로 일치한다.
 - 중복 키는 양쪽 부모에 귀속하지 않는다. kg과 L의 고정 단위 충돌은 작성 시 거절한다. API 응답에서 중복을 발견하지 못했다는 사실만으로 서버 전체의 유일성을 보장하지 않는다.
@@ -137,7 +145,7 @@
 
 ## 확인 범위와 재현
 
-- `@composition/shared` 관련 Vitest 14개 파일 182건 통과, `@composition/builder` 관련 Vitest 13개 파일 97건 통과. 기존 테스트는 정상 경로와 일부 예외를 확인한다. 위 조합의 결과는 [별도 실행 코드](./data-ontology-2026-12/probe.mjs)와 [실행 출력](./data-ontology-2026-12/output.json)에 기록했다.
+- `@composition/shared` 관련 Vitest 14개 파일 182건 통과, `@composition/builder` 관련 Vitest 13개 파일 97건 통과. 기존 테스트는 정상 경로와 일부 예외를 확인한다. [합성 입력과 실행 절차](./data-ontology-2026-12/probe.mjs)는 이후 보완했고 [최초 실행 출력](./data-ontology-2026-12/output.json)은 보존했다.
 - 저장소 루트에서 아래 명령으로 합성 데이터를 다시 실행할 수 있다. 진단 스크립트는 관측값을 출력한다. 저장된 JSON은 기준 커밋에서 관찰한 결과로, 오류 사례도 포함한다.
 
 ```sh

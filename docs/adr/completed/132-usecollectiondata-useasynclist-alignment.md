@@ -93,7 +93,7 @@ Implemented — 2026-05-13
   - `targetDataTable` (endpoint nested property) 6 파일 — `targetCollection` rename
   - `DataTablesMap` / `DataTableState` / `DataTableConfig` / `DataTableData` / `DataTableRow` (internal Pascal type) — `Collection*` rename
   - `DataTable` Pascal **UI surface 유지** (변경 제외): `DataTable.tsx` / `DataTableComponent.tsx` / `DataTableEditor.tsx` / `DataTableEditorPanel.tsx` / `DataTableList.tsx` / `ApiEndpointEditor.tsx` / `LoadDataTableActionEditor.tsx` / `SaveToDataTableActionEditor.tsx` / `datatable.types.ts` 파일명 / 디렉토리 `panels/datatable/`
-  - **docs (.md) 30 파일**: ADR-132 본문/breakdown/reviews/README ✅ 갱신. 현 schema reference (`docs/reference/schemas/INDEXDB.md`) 갱신 필수. Historical ADR (116/120/121/122/131 + completed/) 보존. `docs/legacy/` 보존. `docs/features/completed/DATA_PANEL.md` 보존
+  - **docs (.md) 30 파일**: ADR-132 본문/breakdown/reviews/README ✅ 갱신. 현 schema reference (`docs/reference/schemas/INDEXDB.md`) 갱신 필수. Historical ADR (116/120/121/122/131 + completed/) 보존. `docs/legacy/` 보존. 당시 `DATA_PANEL.md` 보존 (이후 `b0a91ed219`에서 삭제)
 - **Transformer 제거 baseline** (frozen 예정 — Phase 7 sweep 대상):
   - `\bTransformer\b` / `\btransformers\b` / `\bTransformLevel\b` / `\bTransformContext\b` / `\bResponseMappingConfig\b` / `\bJsTransformerConfig\b` / `\bCustomFunctionConfig\b` / `\bFieldMapping\b` / `\bisTransformer\b` — 15 파일 영향
   - `executeTransformer` / `fetchTransformers` / `createTransformer` / `updateTransformer` / `deleteTransformer` 호출 — 외부 caller (events/actions 흐름) **0건** 검증 완료 (Phase 7 sweep 시 재검증)

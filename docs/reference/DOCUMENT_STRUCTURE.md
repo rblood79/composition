@@ -1,123 +1,34 @@
 # docs 디렉토리 구조 가이드
 
-> **최종 검증**: 2026-09-09 (관리 정지 디렉토리 정리 반영)
-> **검증 방법**: 파일시스템 실측 (`find` / `ls` 로 디렉터리별 `.md` 개수를 직접 셈). 아래 숫자는 전부 이 시점의 실측값이며, 추정치는 없습니다.
+[문서 인덱스](../README.md)에서 목적에 맞는 자료를 찾습니다. 기능이 완성된 후에도 사용법은 해당 참조 문서에서 갱신하고, 설계 결정과 당시 측정 결과는 근거가 작성된 시점과 함께 남깁니다.
 
-이 문서는 `docs/` 디렉토리의 구조와 각 하위 디렉토리의 목적을 설명합니다.
+## 문서를 둘 위치
 
-- `docs/` 전체 `.md` 파일: **827개** (gitignore 대상 `pencil-extracted/` 제외)
-- `docs/` 최상위 `.md` 파일: **2개** (CHANGELOG + README)
-- 2026-12-23 기준 Git에서 관리하는 `docs/` 직속 하위 디렉터리는 `adr`, `changelog`, `design`, `explanation`, `features`, `migrations`, `reference`입니다.
-
-> **2026-09-09 변경**: `audit/` · `bug/` · 당시 마이그레이션 가이드 폴더는 각각 1~2개 파일만 두고 5개월 이상
-> 갱신이 없어 해체했습니다.
->
-> **2026-12-03 변경**: 현재 코드 기준이 아닌 기록 — `legacy/` 전체, 보관된 CHANGELOG, 코드가 읽지 않는 ADR 측정 JSON · PNG,
-> `legacy/` 를 가리키던 안내판 (`reference/WORKFLOW.md` · `reference/status/`) — 을 지웠습니다. 지난 내용은 git 이력에 있습니다.
-
----
-
-## 📁 디렉토리 구조
-
-```
-docs/
-├── adr/                        # Architecture Decision Records — 직속 md 12 (README 1 + 진행 중/미구현 11)
-│   ├── completed/              # 완료된 ADR (230)
-│   ├── design/                 # ADR 상세 구현 breakdown (SSOT) — md 255
-│   │   └── completed/          # 완료된 ADR 의 breakdown (10)
-│   ├── evidence/               # 실행 근거 (측정 로그·스크린샷) — md 48, 하위 디렉터리 3
-│   │   ├── 203-g1-final/       # 비-md 산출물 10 파일
-│   │   ├── 203-phase1/         # 비-md 산출물 23 파일
-│   │   └── 203-phase3/         # 비-md 산출물 8 파일
-│   └── reviews/                # ADR 리뷰 기록 Layer 0 (md 105 = README 1 + 리뷰 104)
-│
-├── features/completed/         # 완료된 기능 구현 기록 (md 18 = README 1 + 문서 17)
-│
-├── reference/                  # 스타일 · AI 설정 · CSS 지원 범위 · 텍스트 시각 축 · 문서 구조
-│   ├── api/                    # API 문서
-│   ├── architecture/           # 아키텍처 참조
-│   ├── audits/                 # 날짜별 감사 보고서
-│   ├── components/             # 컴포넌트 참조
-│   ├── schemas/                # 스키마
-│   └── upload/                 # 업로드 서버 계약
-│
-├── explanation/                # 설명 및 분석 — 직속 md 0
-│   ├── architecture/           # 아키텍처 설명 (3)
-│   └── research/               # 리서치·외부 대조 (26)
-│
-├── migrations/                 # DB 마이그레이션 SQL + 성능·부팅 조사 노트 — md 8 + 비-md 5
-│   └── frame-performance/      # 프레임 성능 조사 보존 노트 5 + README (원시 631MB 는 2026-09-09 삭제)
-│
-├── design/                     # /design 캔버스 3 + README — canvas.json + *.dc.html (합본 번들 미보관)
-├── pencil-copy/                # Pencil 호환성 dossier (md 8 = README 1 + 문서 7) + fixtures/ JSON 1
-├── pencil-extracted/           # Pencil Desktop 번들 역공학 추출물 (gitignore, 390 파일)
-│
-├── changelog/                      # 변경 이력 조각 — 항목당 YYYY-MM-DD-<slug>.md 하나 (2026-12-15 부터) + README
-├── CHANGELOG.md                    # 변경 이력 보관본 (2026-12-15 까지)
-└── README.md                       # 문서 메인 인덱스
-```
-
----
-
-## 📚 문서 타입별 가이드
-
-### ADR (Architecture Decision Records)
-
-**위치**: `docs/adr/`
-
-- **`adr/*.md`** (13개): `README.md` 1개 + 진행 중/미구현 ADR 12개 (013 · 027 · 150 · 152 · 162 · 201 · 202 · 208 · 910 · 911 · 921 · react-skia-zustand-frame-performance-design)
-- **`adr/completed/`** (229개): 구현 완료된 ADR (수정 금지)
-- **`adr/design/`** (md 255): 상세 구현 breakdown 의 SSOT. 이 중 `*-breakdown.md` 가 174개이고 나머지 81개는 inventory / baseline / checklist 류 보조 문서. 비-md 3개는 측정 baseline JSON (`187-*.json` · `188-*.json`)
-- **`adr/design/completed/`** (10개): 완료된 ADR 의 breakdown
-- **`adr/evidence/`** (md 48 + PNG 1): ADR Implemented 승격에 필요한 실행 근거. 하위 3개 디렉터리(`203-g1-final` · `203-phase1` · `203-phase3`)는 md 가 없고 측정 산출물 41 파일만 보관
-- **`adr/reviews/`** (md 105): 리뷰 기록 Layer 0 — `README.md` 1개 + ADR 번호별 리뷰 104개. 이 기록의 종결 상태가 전제 확정의 근거 (`.claude/rules/premise-decision-points.md`)
-- **인덱스**: `adr/README.md` — 전체 ADR 현황 및 우선순위
-
-### 기능 문서
-
-**완료된 기능**:
-
-- **위치**: `docs/features/completed/` (md 18 = README 1 + 문서 17)
-- **내용**: 구현 완료된 주요 기능의 상세 설계 및 구현 문서
-- **인덱스**: `features/completed/README.md`
-- **요약**: 완료 이력의 정본은 `docs/CHANGELOG.md` 와 `adr/README.md` 입니다
-
-`docs/features/` 직속에는 파일이 없습니다 — `completed/` 하나만 있습니다.
-
-**계획 중 기능**:
-
-- 계획 관리의 정본은 **ADR** (`docs/adr/*.md`) 입니다.
+| 목적                     | 위치                                                       | 관리 기준                                                                                       |
+| ------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 설정·사용법·코드 구조    | [reference/](./)                                           | 현재 코드와 일치하도록 관리합니다.                                                              |
+| 제품 비교·기술 조사·측정 | [explanation/research/](../explanation/research/README.md) | 조사일, 대상 버전, 한계와 관련 ADR을 기록합니다.                                                |
+| 설계 결정·구현 근거      | [adr/](../adr/README.md)                                   | ADR 본문에서 결정과 상태를, 설계 상세에서 단계별 진행을 확인합니다.                             |
+| 사용자에게 보이는 변경   | [changelog/](../changelog/README.md)                       | 항목당 파일 하나로 작성합니다.                                                                  |
+| 디자인 자료              | [design/](../design/)                                      | 주제별 하위 폴더에 캔버스와 리소스를 함께 둡니다.                                               |
+| 이관·보존 자료           | [migrations/](../migrations/)                              | 이관 입력과 [프레임 성능 조사 기록](../migrations/frame-performance/README.md) 등을 보관합니다. |
 
 ### 참조 문서
 
-`docs/reference/`에는 이 구조 가이드와 다음 참조 문서가 있습니다.
-
 - [스타일 수정 위치와 CSS 생성](STYLING.md)에서 Builder·Canvas·Preview·Publish별 수정 위치와 생성 명령을 확인합니다.
+- [데이터 테이블 프리셋](DATATABLE_PRESETS.md)에서 테이블 생성, 샘플 행과 계층 관계 설정을 확인합니다.
 - [AI 패널의 로컬 엔드포인트 설정](AI_LOCAL_ENDPOINT.md)에서 Ollama 연결, 역할별 프로파일, 키 보관과 오류 대응을 확인합니다.
 - 렌더링 관련 자료로 [CSS 지원 범위](CSS_SUPPORT_MATRIX.md)와 [텍스트 시각 축 격차표](TEXT_AXIS_GAP_MATRIX.md)가 있습니다.
 
 분야별 자료는 [API](api/), [아키텍처](architecture/), [감사 보고서](audits/), [컴포넌트](components/), [스키마](schemas/), [업로드](upload/)에 있습니다.
 
-### 설명 문서
+### 연구와 측정
 
-**위치**: `docs/explanation/` (직속 md 0)
-
-- **`architecture/`** (3개): 페이지 타입 분리, 데이터 아키텍처, Drag & Drop 설계
-- **`research/`** (26개): 기술 리서치와 외부 프로젝트 대조 — 빌더 비교, Pen / open-pencil / pretext / Taffy / webstudio 델타 분석, 성능 baseline (`BUILDER_PERF_BASELINE_2026-09.md` · `BUILDER_FRAME_DROP_BASELINE_5K.md`) 등
-
-### 조사·마이그레이션 산출물
-
-- **`docs/migrations/`**: DB 마이그레이션 SQL 2개 + shadcn 참조 JSON 3개 + 성능·부팅 조사 노트 8개 (2026-09-07 작성분 — worker WebGL surface, Skia 폰트 포맷, Styles 패널 rAF, 외부 성능 감사 등)
-- **`docs/migrations/frame-performance/`**: 2026-09-06~07 프레임 성능 조사의 분석 노트 5건 + README. 원시 산출물 (`evidence/`, 631MB / 539 파일, gitignore) 은 2026-09-09 삭제 — 재측정은 `pnpm perf:baseline`
-
-### Pencil 분석
-
-- **`docs/pencil-copy/`** (md 8): Pencil 포맷 모델, 슬롯 모델, composition 매핑, drag-drop 분석 + `fixtures/` 합성 JSON 1개
-- **`docs/pencil-extracted/`**: Pencil Desktop 앱 번들 역공학 추출물 (전체 390 파일, md 2 — 대부분 `Frameworks/` · `Resources/` 바이너리·에셋)
+[연구 목차](../explanation/research/README.md)는 주제별로 원문, 부속 자료와 후속 결정을 연결합니다. 다른 문서나 테스트가 조사 절을 인용하면 경로와 절 번호를 유지합니다. 자료를 합칠 때는 고유한 측정 조건과 기각 사유를 보존하고 인용하는 쪽의 경로를 함께 수정합니다. 로컬에서만 볼 수 있는 산출물은 저장소 링크로 안내하지 않습니다.
 
 ### 디자인 캔버스
 
-- **`docs/design/`** (캔버스 3 + README): `/design` 스킬 산출물. 한 캔버스 = 한 디렉토리 = `canvas.json` (아트보드 배치·주석) + `*.dc.html` (아트보드). `canvas.json` 이 아트보드를 파일명으로만 참조하므로 디렉토리째 옮겨도 동작한다. **새 캔버스는 `docs/design/<주제>/` 에만** — 스킬 자체가 출력 위치를 정하지 않아 2026-09-09 이전에는 저장소 루트에 `design/` · `.design/` · `.design-webstudio/` 로 흩어져 있었다. 게시 번들 HTML (편집기 런타임 포함, 건당 2.2~2.6MB) 은 커밋하지 않는다 — 2026-09-09 에 3건 삭제.
+새 캔버스는 `docs/design/<주제>/`에만 만듭니다. 디렉터리 하나에 `canvas.json`과 아트보드별 `*.dc.html`을 함께 둡니다. 게시 번들은 커밋하지 않습니다. [컴포넌트 일러스트](../design/component-illustrations/README.md)는 팔레트용 그림과 미리보기를 설명합니다.
 
 ---
 
@@ -155,7 +66,7 @@ reference/components/*.md (참조 문서)
 ```
 adr/*.md → adr/completed/ (이동)
 adr/design/*-breakdown.md → adr/design/completed/ (이동)
-reference/components/*.md → features/completed/ (이동)
+reference/*.md 및 분야별 하위 문서 (원래 위치에서 사용법 갱신)
 docs/changelog/YYYY-MM-DD-<slug>.md (Implemented 승격 엔트리 — 항목당 파일 하나)
 adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md (상태 메모 — 메모당 파일 하나)
 ```
@@ -166,7 +77,7 @@ adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md (상태 메모 — 메모당 파일 하
 
 ### DO
 
-- ✅ 완료된 문서는 `completed/` 디렉토리로 이동
+- ✅ 완료된 ADR 본문은 `adr/completed/`로 이동하고 연결된 상대 경로를 갱신
 - ✅ ADR 과 breakdown 은 항상 쌍으로 관리
 - ✅ 상태 변경 시 인덱스 문서 업데이트 (docs/README.md, adr/README.md) 와 조각 작성 (`docs/changelog/` · `adr/log/`)
 - ✅ 문서 간 상호 참조는 상대 경로 사용
@@ -181,68 +92,8 @@ adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md (상태 메모 — 메모당 파일 하
 
 ---
 
-## 🔍 문서 찾기
+## 문서 찾기
 
-### 특정 기능 찾기
-
-1. **완료된 기능**: `features/completed/README.md` · `docs/CHANGELOG.md`
-2. **계획 중/미구현 기능**: `adr/README.md` 와 `adr/*.md`
-
-### ADR 찾기
-
-1. **전체 ADR 목록**: `adr/README.md`
-2. **완료된 ADR**: `adr/completed/` (230개)
-3. **진행 중/미구현 ADR**: `adr/*.md` (11개, README 제외)
-4. **리뷰 종결 상태**: `adr/reviews/{NNN}.md` (104개)
-
-### 구현 상세 찾기
-
-1. **ADR 관련**: `adr/design/*-breakdown.md` (174개) 또는 `adr/design/completed/` (10개)
-2. **실행 근거**: `adr/evidence/` (48개)
-3. **컴포넌트 관련**: `reference/components/*.md` (13개)
-
----
-
-## 📊 문서 통계 (2026-09-09 실측)
-
-| 카테고리             | 개수    | 위치                                |
-| -------------------- | ------- | ----------------------------------- |
-| ADR (완료)           | 229     | `adr/completed/`                    |
-| ADR (진행 중/미구현) | 12      | `adr/*.md` (README 제외)            |
-| Breakdown (완료)     | 10      | `adr/design/completed/`             |
-| Breakdown (진행 중)  | 174     | `adr/design/*-breakdown.md`         |
-| ADR 보조 문서        | 81      | `adr/design/*.md` (breakdown 제외)  |
-| ADR 리뷰 기록        | 104     | `adr/reviews/` (README 제외)        |
-| ADR 실행 근거        | 48      | `adr/evidence/*.md`                 |
-| 완료 기능 문서       | 20      | `features/completed/` (README 제외) |
-| 참조 문서 (컴포넌트) | 13      | `reference/components/`             |
-| 감사 보고서          | 12      | `reference/audits/`                 |
-| 리서치 문서          | 28      | `explanation/research/`             |
-| 가이드 문서          | 12      | 당시 가이드 분류 (10 + 1 + 1)       |
-| **docs 전체 md**     | **827** | `docs/**/*.md`                      |
-
----
-
-## 🗂️ 현재 비어 있는 디렉터리
-
-파일이 하나도 없는 디렉터리 **2개** (둘 다 측정 산출물 자리):
-
-직속 파일 없이 **하위 디렉터리만** 가진 곳 (구조상 정상):
-
-- `features/` · `explanation/` (`.DS_Store` 제외)
-- `adr/evidence/203-g1-final/` · `203-phase1/` · `203-phase3/` 는 md 가 없고 비-md 산출물만 있습니다
-
----
-
-## 🔗 주요 인덱스 문서
-
-- [`docs/README.md`](../README.md) — 문서 메인 인덱스
-- [`adr/README.md`](../adr/README.md) — ADR 전체 현황
-- [`adr/reviews/README.md`](../adr/reviews/README.md) — 리뷰 기록 인덱스
-- [`features/completed/README.md`](../features/completed/README.md) — 완료 기능 목록
-- [`pencil-copy/README.md`](../pencil-copy/README.md) — Pencil 호환성 dossier 인덱스
-- [`CHANGELOG.md`](../CHANGELOG.md) — 사용자-가시 변경의 정본
-
----
-
-**문서 구조 질문이나 제안사항**은 프로젝트 메인테이너에게 문의하세요.
+- [ADR 대시보드](../adr/README.md)에서 결정 번호를 확인한 뒤 [완료된 ADR](../adr/completed/), [설계 상세](../adr/design/), [리뷰](../adr/reviews/README.md), [상태 메모](../adr/log/README.md)를 찾습니다. 과거 설계 상세 일부는 [설계 보관 폴더](../adr/design/completed/)에 있습니다.
+- [사용자 변경 기록](../changelog/README.md)에서 기능의 출시 이력을 확인합니다. 2026-12-15까지의 기록은 [보관본](../CHANGELOG.md)에 있습니다.
+- [연구 목차](../explanation/research/README.md)에서 조사 시점의 비교 대상과 후속 결정을 확인합니다. 현재 동작을 판단할 때는 관련 ADR과 코드에서 적용 범위를 확인합니다.

@@ -2,7 +2,7 @@
 
 > **작성일**: 2026-10-17 · **Chromium 참조 revision**: `33688427bc1a316cecb28d5651ad25208ba9ab53` · **composition 기준**: 조사 `45026d1d8` → 통합 HEAD `7be0f7a00`
 > **2026-10-19 재대조**: Blink `8e7d175d` · composition `8cba355c9` — 기존 행 상태 변경 · 새 격차 22 건 (§7-7).
-> **상태**: 분석 · 계획 통합 완료. 이 문서의 구현 · 제품 gate 는 미착수. 2026-10-17 에 **Blink · cc 쪽 인용 전부를 고정 SHA `33688427` 원본 (파일 64 개 + 보조 약 40 개) 과 대조** 했다 — 틀린 내용 · 없는 심볼 · 줄 번호를 고쳤고 결과는 §0-4 에 있다. composition 쪽 인용은 통합 때 3 건만 재확인했다. Builder/Preview 재현 · 성능 측정은 실행하지 않았다 — 리뷰어의 Chrome 155 fixture 2 건만 인용.
+> **상태**: 분석 · 계획 통합 완료. 아래 계획 전체에 대한 통과 판정은 없다. 후속 결정은 sticky와 fixed의 범위를 정한 [ADR-267](../../adr/completed/267-sticky-fixed-position-canvas-engine.md), flex 항목의 최소 크기를 다룬 [ADR-268](../../adr/completed/268-flex-row-definite-content-size-suggestion.md), 그리기 명령 분리의 Phase 0·1을 구현하고 나머지 범위를 측정 기록으로 종결한 [ADR-269](../../adr/completed/269-render-command-property-node-separation.md)에서 확인한다. 2026-10-17 에 **Blink · cc 쪽 인용 전부를 고정 SHA `33688427` 원본 (파일 64 개 + 보조 약 40 개) 과 대조** 했다 — 틀린 내용 · 없는 심볼 · 줄 번호를 고쳤고 결과는 §0-4 에 있다. composition 쪽 인용은 통합 때 3 건만 재확인했다. Builder/Preview 재현 · 성능 측정은 실행하지 않았다 — 리뷰어의 Chrome 155 fixture 2 건만 인용.
 >
 > **통합한 문서 2 개** (같은 조사 — Claude Code 의 페인트 · 레이아웃 대조 2 편과 Codex 의 Phase 계획 1 편 — 를 서로 다른 축으로 묶은 것)
 >

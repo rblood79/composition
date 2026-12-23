@@ -643,21 +643,21 @@ lines("한글abc123 다음", M("한글") + 1.5, "word-break:keep-all"); // → [
 
 동작 변경 0 항목 (2·3) 은 review-loop-closure §3 축소 절차, 동작 변경 항목 (1·4·5) 은 원복 RED 전량 · live 필수 · evidence/README/CHANGELOG. 판독 프롬프트 필수 문구는 §4 그대로. C 등급 3건은 트리거 성립 전 착수하지 않는다 — 초판 순서 (② → ④ → ⑤ → ①) 는 절차 편의였고 가치 순서가 아니었다.
 
+이 절에서 파일명만 적은 측정 기록은 Git에서 제외된 로컬 자료다. 아래 커밋과 [텍스트 분할 테스트](../../../apps/builder/src/builder/workspace/canvas/utils/canvas2dSegmentCache.test.ts)에서 적용 내용을 확인할 수 있다.
+
 **반영 이력**: 순서 1 (pretext ①) 은 2026-09-05 `ba579c7a6` 로 반영 완료 — 원복 RED 13/18 → 18/18 GREEN,
-회귀 538건, 빌더 Skia ↔ Chrome DOM 줄 위치 live 대조 일치. 근거
-[docs/adr/evidence/051-tier3-upstream-rules-live.md](../../adr/evidence/051-tier3-upstream-rules-live.md).
+회귀 538건, 빌더 Skia ↔ Chrome DOM 줄 위치 live 대조 일치. 로컬 측정 기록 `051-tier3-upstream-rules-live.md`.
 §B6 의 ADR-051 breakdown 상태 drift 도 같이 정정했다.
 
 순서 2·3 은 파일 집합이 분리돼 한 phase 로 묶어 2026-09-05 `a34e1b66c` · `f40e40051` 로 반영했다 —
 게이트 2개 RED probe 확인, strict 첫 run 이 인벤토리 (버려지는 키는 `whiteSpace` · `order` 둘뿐,
-둘 다 TS 소유), parity 는 baseline 과 동일. 근거
-[docs/adr/evidence/external-pattern-delta-group-a.md](../../adr/evidence/external-pattern-delta-group-a.md).
+둘 다 TS 소유), parity 는 baseline 과 동일. 로컬 측정 기록 `external-pattern-delta-group-a.md`.
 두 곳에서 문서 제안을 실측으로 고쳤다 — ① strict 는 `engineLeg` 이 아니라 `pipelineLeg` 에 둔다
 (케이스 style 은 DOM ∪ 엔진 키의 합집합이라 engineLeg 에서는 77건이 가짜 실패) · ② `deny_unknown_fields`
 별도 구조체 대신 serde 이름 표 + 기계 대조 (55 필드 복제본은 조용히 드리프트한다).
 
-순서 4 (pretext ③ letterSpacing) 는 `8b6c1bd22` (`ctx.letterSpacing` 지원 시 Canvas 2D 직접 측정 — grapheme 수 캐시 불요, [evidence](../../adr/evidence/051-letterspacing-canvas2d.md)).
+순서 4 (pretext ③ letterSpacing) 는 `8b6c1bd22` (`ctx.letterSpacing` 지원 시 Canvas 2D 직접 측정 — grapheme 수 캐시 불요, 로컬 측정 기록 `051-letterspacing-canvas2d.md`).
 
-순서 5 (pretext ② 이모지 보정) 는 2026-09-07 반영 — 착수 조건이던 DPR 2 재현을 사용자 Chrome 152 에서 확인 (grapheme 당 +3/+4/+4/+2 px, 12~20px, 폰트 무관, 24px 이상 0). 같은 probe 에서 **이모지 break 기회 결함** 추가 발견 (Chrome 은 이모지 앞뒤 모두 break — `Hello😀World` 3줄, 우리 tokenizer 는 non-breakable 부착) → `tokenize` 가 이모지 grapheme 을 breakable 토큰으로. 폰트당 1회 DOM 대조 보정 (`getEmojiCorrection`) + `getOrMeasureWidth`/`verifyLines` 차감. 단위 7 · live 4 텍스트 × 3 경계 12/12 · 폭 소수점 일치. 근거 [docs/adr/evidence/051-emoji-canvas-width-correction.md](../../adr/evidence/051-emoji-canvas-width-correction.md). §D 잔여 = C 등급 트리거 대기 3건 + 보류 (Tier 2 제거 · 라이브러리 · Rust).
+순서 5 (pretext ② 이모지 보정) 는 2026-09-07 반영 — 착수 조건이던 DPR 2 재현을 사용자 Chrome 152 에서 확인 (grapheme 당 +3/+4/+4/+2 px, 12~20px, 폰트 무관, 24px 이상 0). 같은 probe 에서 **이모지 break 기회 결함** 추가 발견 (Chrome 은 이모지 앞뒤 모두 break — `Hello😀World` 3줄, 우리 tokenizer 는 non-breakable 부착) → `tokenize` 가 이모지 grapheme 을 breakable 토큰으로. 폰트당 1회 DOM 대조 보정 (`getEmojiCorrection`) + `getOrMeasureWidth`/`verifyLines` 차감. 단위 7 · live 4 텍스트 × 3 경계 12/12 · 폭 소수점 일치. 로컬 측정 기록 `051-emoji-canvas-width-correction.md`. §D 잔여 = C 등급 트리거 대기 3건 + 보류 (Tier 2 제거 · 라이브러리 · Rust).
 
 문서 drift 추가 확인 (09-04): A2 "51 파일" 은 49 (비테스트 35). ADR-051 breakdown "Phase 0 대기" 는 `featureFlags.ts:35` `USE_CANVAS2D_MEASURE = true` 와 어긋남 (B6 그대로).

@@ -1,9 +1,10 @@
 # DataTable 패널 · DataTable Editor 패널 개선 방향 리서치 (2026-09-10)
 
-> `apps/builder/src/builder/panels/datatable/` 두 패널 (목록 `datatable` · 편집 `datatableEditor`) 의 현재 구조와 동작을 코드·live 로 실측하고, 외부 제품 리서치를 대조해 **UI · UX · AI · AX** 네 관점의 개선 방향을 제안하는 문서. 결정 문서 (ADR) 가 아니라 ADR 작성 전 판단 재료다. 근거는 경로:라인과 headless Playwright 캡처 (`datatable-research-*` 임시 프로젝트, 2026-09-10).
->
-> - 관련 ADR: [ADR-131](../../adr/completed/131-events-data-actions-first-class-collections.md) (데이터 SSOT = collections) · [ADR-132](../../adr/completed/132-usecollectiondata-useasynclist-alignment.md) (read 진입점 단일화) · [ADR-159](../../adr/completed/159-collection-field-template-binding.md) (`{field}` 템플릿 + dataTable 단일 소스) · [ADR-152](../../adr/completed/152-data-panel-collection-binding-integration.md) (Proposed — 바인딩 계약 v2, 착수 금지 상태) · [ADR-013](../../adr/013-quick-connect-data-binding.md) (Proposed — Quick Connect, 152 선행) · [ADR-209](../../adr/completed/209-chart-authoring-canvas-recharts-runtime.md) (차트 dataBinding · data-source envelope)
-> - 어휘: UI 표면은 `DataTable`, 내부 구조는 `Collection*` (ADR-132 옵션 1). 이 문서도 같다.
+**읽는 기준** — §0부터 §6까지는 2026-09-10 당시의 두 패널(목록 `datatable`, 편집 `datatableEditor`)을 코드와 headless Playwright로 조사한 기록이다. 본문의 ‘현재’와 미구현 항목은 조사 시점을 가리킨다. §7은 2026-10-10의 BeautifulGrid 비교와 그 뒤의 구현을 구분해 정리했다.
+
+- **편집 경로** — [ADR-152](../../adr/completed/152-data-panel-collection-binding-integration.md)의 안정적인 참조와 [ADR-013](../../adr/completed/013-quick-connect-data-binding.md)의 Quick Connect를 적용했다. [ADR-212](../../adr/completed/212-data-panel-editor-redesign.md)의 격자와 API 편집기는 [ADR-288](../../adr/completed/288-data-panel-single-surface-column-popover-variable-table.md)의 단일 패널과 [ADR-289](../../adr/completed/289-data-grid-row-form-column-editor-selection-actions.md)의 행 폼·열 편집기로 이어졌다.
+- **데이터 모델** — [ADR-286](../../adr/completed/286-catalog-single-source-data-site-settings.md)이 컬렉션 정의와 변경 이력을 문서에 통합했다. §5의 보류 항목 중 계산 필드는 [ADR-291](../../adr/completed/291-data-query-vocabulary-computed-fields.md), 참조 필드는 [ADR-338](../../adr/completed/338-reference-field-path-read.md)에서 다뤘다.
+- **조사 당시 참고한 설계** — [ADR-131](../../adr/completed/131-events-data-actions-first-class-collections.md) 컬렉션, [ADR-132](../../adr/completed/132-usecollectiondata-useasynclist-alignment.md) 데이터 읽기, [ADR-159](../../adr/completed/159-collection-field-template-binding.md) 필드 템플릿, [ADR-209](../../adr/completed/209-chart-authoring-canvas-recharts-runtime.md) 차트 바인딩. 조사 당시 UI 용어는 `DataTable`, 내부 타입은 `Collection*`이다.
 
 ## 0. 요약
 
@@ -324,6 +325,30 @@ UI-2 · UI-3 · UI-5 · UI-6 에 이미 포함된 것을 검수 항목으로 모
 
 ## 6. 부록
 
-- 캡처: `/private/tmp/claude-501/-Users-admin-work-composition/347ba028-2839-4937-a62f-ac4709e6b72a/scratchpad/shots/` (세션 임시 — 00 워크스페이스 · 01 목록 빈 상태 · 02/03 프리셋 선택 · 05 Schema · 06 Table · 07 Settings · 08/09 API 목록 · 10~14 API 탭 5종 · 15 Variables). 재현 스크립트 `datatable-shots.mjs` (headless Playwright, `perf-baseline.mjs` 의 `waitReady` 재사용, `page.on("dialog")` 로 prompt 우회).
-- live 캡처가 만든 프로젝트 `datatable-research-1788979546836` (Users 프리셋 1 · API 1) 은 로컬 IndexedDB 에 남아 있다 — dashboard 에서 삭제 가능.
-- 외부 리서치 원문 (출처 URL 포함) 은 세션 서브에이전트 보고 3건 — 필요하면 이 문서 옆에 `DATA_PANEL_EXTERNAL_SOURCES_2026-09.md` 로 옮긴다.
+- 2026-09-10의 headless Playwright 조사는 임시 프로젝트에서 패널 초기 상태, 프리셋, 스키마, 표 설정, API 편집 탭, 변수를 확인했다. 당시 캡처와 `datatable-shots.mjs`는 세션 임시 자료였다.
+- [외부 제품별 출처와 비교 기록](DATA_PANEL_EXTERNAL_SOURCES_2026-09.md)에 데이터 모델링·편집·연결 UX, AI 도구, 접근성·REST 조사와 2025년 빌더 구조 비교를 모았다.
+
+## 7. BeautifulGrid 도입 검토와 후속 구현
+
+2026-10-10에 [AXISJ BeautifulGrid](https://github.com/axisj/beautiful-grid) 1.0.19의 소스(`71e870b`)와 [제품 문서](https://bgrid.axisj.com)를 대조했다. **Builder의 편집 격자와 사용자 앱의 Table 모두 기존 RAC 구조를 유지**하고, 범위 선택이나 가상화 알고리즘을 설계할 때 개별 기능을 참고하는 쪽을 권했다. 아래 수치와 제약은 조사한 버전에 한정한다.
+
+### 7-1. 두 격자에 도입하지 않은 이유
+
+- **Builder 데이터 패널** — [DataGrid](../../../apps/builder/src/builder/panels/datatable/grid/DataGrid.components.tsx)는 RAC `Table`과 `Virtualizer`가 셀 탐색을 관리하고 편집을 `applyDataChange`로 보낸다. BeautifulGrid는 인스턴스별 Zustand 4 저장소에 입력 데이터를 복사하고 `onChangeData`로 변경을 전한다. 교체하면 편집 원본과 실행 취소 이력을 동기화해야 한다. 조사한 버전은 바깥 컨테이너에 `grid` 역할을 부여하고 숨은 입력으로 키를 받았다. 가상화된 행의 전체 개수·인덱스와 셀 선택 상태를 보조 기술에 전달하는 경로는 확인하지 못했다. 스크린리더 실측은 하지 않았다.
+- **사용자 앱의 Table** — [CatalogTable](../../../packages/shared/src/catalog/runtime/domRegistry.components.tsx)은 RAC Table을 렌더링한다. [ADR-257](../../adr/completed/257-table-column-tracks.md)의 열 너비와 catalog의 시각 규칙을 Canvas와 DOM이 공유한다. BeautifulGrid는 픽셀 단위 너비와 높이를 요구하고, 고정 영역을 별도 DOM 트리로 구성하며, 자체 CSS와 인라인 좌표로 배치한다. 이 방식은 열 너비 계산과 선택 영역을 Skia에서 별도로 구현해야 한다. 검색과 필터의 한국어 고정 문자열도 다국어 적용을 가로막았다.
+
+당시 함께 비교한 [Glide Data Grid](https://docs.grid.glideapps.com/faq)는 Canvas에 그렸고, TanStack Table은 마크업을 소비자에게 맡겼다. [AG Grid](https://www.ag-grid.com/community-edition/)와 MUI X는 자체 DOM을 제공했다. [Handsontable의 접근성 자료](https://handsontable.com/docs/accessibility/)에서 참고한 검증 항목은 가상화를 켠 상태에서도 스크린리더가 현재 행의 위치와 전체 행 수를 읽는지였다.
+
+### 7-2. 기능별로 남긴 비교 기준
+
+| 비교 항목             | BeautifulGrid 1.0.19에서 관찰한 방식                                                                                                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 셀 범위 선택          | `CellSelectionOverlayLayer.tsx`와 `cellSelectionGeometry.ts`가 선택 영역을 별도 레이어에 그린다. 고정 행과 열의 경계를 넘으면 사각형을 최대 네 조각으로 나눈다.                                                                        |
+| 복사와 붙여넣기       | `text/plain` TSV에 100,000셀·8 MiB 한도를 두고, 한도 초과와 쓰기 실패를 구분한다. 열별 `getClipboardText`와 `createRowOnPaste`가 직렬화와 행 생성을 제어한다. HTML 표 서식은 보존하지 않는다.                                          |
+| 정렬과 필터 위임      | `dataControl`의 `client`와 `manual`이 처리 주체를 구분한다. `onChange`는 정렬·필터 조건과 변경한 열·동작을 함께 전달한다.                                                                                                              |
+| 행 편집 상태          | `new`, `edit`, `remove`를 구분하고 붙여넣기로 추가한 행을 `new`로 표시한다.                                                                                                                                                            |
+| 헤더 필터             | 문자열, 수치, 고유값 체크 목록의 세 가지 입력 방식을 제공한다.                                                                                                                                                                         |
+| 가변 행 높이와 스크롤 | `rowHeightMetrics.ts`가 행 높이와 상세 영역 높이를 누적해 `offsets`를 만들고 이진 탐색으로 표시 범위를 구한다. `virtualScrollWindow.ts`는 물리 스크롤 높이를 1,000,000px로 제한하고 창의 25%·75% 경계에서 논리 위치의 기준점을 옮긴다. |
+| 문서 제공 비용        | `measure-ai-context.mjs`가 같은 문서의 HTML과 Markdown 응답에 쓰는 토큰 수를 같은 인코딩으로 비교한다.                                                                                                                                 |
+
+**이후 구현** — 사용자 앱 Table의 정렬·필터·고정·셀 범위 선택은 [ADR-315](../../adr/completed/315-table-data-grid-state-model.md), 붙여넣기·채우기·편집 상태 표시는 [ADR-317](../../adr/completed/317-table-editing-grid-paste-fill-status.md)에서 구현했다. Builder 안에서 데이터를 작성하는 격자의 동작은 [ADR-289](../../adr/completed/289-data-grid-row-form-column-editor-selection-actions.md)에서 확인한다. 위 표의 한도와 API 이름은 비교 대상의 값이다.

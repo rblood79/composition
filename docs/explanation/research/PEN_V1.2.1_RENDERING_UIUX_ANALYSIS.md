@@ -3,7 +3,7 @@
 > **작성일**: 2026-07-26
 > **분석 대상**: `docs/pencil-extracted/` (Pen.app v1.2.1 번들 추출본, gitignored) — `Resources/app.asar` (182MB) 를 `@electron/asar` 로 전개해 실측
 > **방법**: 병렬 에이전트 3개 (렌더링 파이프라인 / UI/UX 구조 / AI 통합·생태계·델타) 로 minified 번들·WASM strings·바이너리 증거 기반 분석. 추정이 아닌 실측 — 각 판정에 증거 심볼/문자열 인용
-> **선행 문서**: [PENCIL_ECOSYSTEM_ANALYSIS.md](PENCIL_ECOSYSTEM_ANALYSIS.md) (2026-05-27, v1.1.57 메타데이터 추정) · [PENCIL_RENDERING_OPTIMIZATION.md](PENCIL_RENDERING_OPTIMIZATION.md) (2026-05-28) · [PENCIL_VS_XSTUDIO_UI_UX.md](../../legacy/PENCIL_VS_XSTUDIO_UI_UX.md) (2026-02, v1.1.10)
+> **선행 문서**: [PENCIL_ECOSYSTEM_ANALYSIS.md](PENCIL_ECOSYSTEM_ANALYSIS.md) (2026-05-27, v1.1.57 메타데이터 추정) · [PENCIL_RENDERING_OPTIMIZATION.md](PENCIL_RENDERING_OPTIMIZATION.md) (2026-05-28) · 2026년 2월 v1.1.10 비교 기록 (원문은 `b0a91ed219`에서 삭제)
 > **⚠️ 본 문서가 선행 3개 문서의 Pencil.app 서술을 부분 반증한다** — §7 델타 표 참조. 선행 문서의 openpencil / open-pencil 부분은 본 문서와 무관하게 유효
 > **관련 메모리**: `project-pen-v121-extraction-analysis`
 > **♻️ 후속 버전 (2026-09-07)**: `/Users/admin/work/pencil` 이 **Pen v1.2.8** 번들로 교체됐다. 대조 정본은 [PEN_V1.2.8_DELTA_2026-09.md](PEN_V1.2.8_DELTA_2026-09.md) — 렌더링 코어 (§2·§3·§6) 는 v1.2.8 에서도 심볼 단위로 동일하므로 본 문서의 렌더링 판정은 유효하다. **stale 절**: §5 "MCP 도구 10종" → 6종 (`execute` JS API 가 읽기·export·스크린샷 흡수, `browser` 신설) · §5 "외부 CLI 7종" → installer 는 v1.2.1 에도 11 타깃 (축소 서술 정정) · §4-3 단축키 표 → Align 5 + Flip 2 추가 · §8-9 `get_guidelines` guide corpus → 디스크 스킬 번들 (`read_skill`, 원격 갱신). 스키마 v2.14 → 2.17 은 공개 표면 무변경.

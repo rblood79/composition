@@ -1,6 +1,6 @@
 # Spectrum 개념 대비 composition 세부 대조 — 누락 · 개선 (2026-11)
 
-> [SPECTRUM_COVERAGE_GAP_2026-10.md](SPECTRUM_COVERAGE_GAP_2026-10.md) 의 거친 판정을 현재 코드로 다시 확인한 세부판. 기준은 [SPECTRUM_HUB_CONCEPTS_2026-10.md](SPECTRUM_HUB_CONCEPTS_2026-10.md) (Hub 정리본) + 설치된 `@react-spectrum/s2` 1.8.2 · RAC 1.22.1 · design-data 3.8.2. 코드는 2026-11-07 main `03ead111a` + 작업 트리. 이 문서는 사실 기록이다 — 착수는 `/create-adr` 로 따로 정한다.
+> **2026-11-07 조사 기록.** 10월 조사 결과를 당시 main `03ead111a`와 작업 트리에서 다시 확인했다. 기준은 [Spectrum Hub 개념 정리](SPECTRUM_HUB_CONCEPTS_2026-10.md), S2 1.8.2, RAC 1.22.1, design-data 3.8.2다. §1~9의 누락·개선 판정은 조사 당시 기준이다. **Card 밀도, 배경 층, 페이지 연결과 건너뛰기 링크의 후속 구현** 및 10월판의 외부 사례는 [§10](#10-후속-구현과-10월-조사-기록)에 모았다.
 
 ## 0. 방법과 한계
 
@@ -9,7 +9,7 @@
 - **전부 코드 판독이다. 브라우저 실측은 없다.** Canvas 픽셀 · Preview computed style · RTL · forced-colors 의 실제 화면은 확인하지 않았다.
 - 값 판정은 Hub 서술이 아니라 S2 설치본 기준이다 (ADR-295). 둘이 다른 곳은 따로 적었다 (§6).
 - 작업 트리가 다른 세션에서 바뀌는 중이라 행 번호는 몇 행 어긋날 수 있다.
-- 같은 날의 deep-research 검증 (웹 출처 26, 주장 25 중 20 통과) 은 attention hierarchy · 선택 상태 · object style · 토큰 계층 · design-data 지침 층만 덮었다. 결과는 같은 폴더 `deep-research-result.json`.
+- 같은 날의 deep-research 검증 (웹 출처 26, 주장 25 중 20 통과) 은 attention hierarchy · 선택 상태 · object style · 토큰 계층 · design-data 지침 층만 덮었다. 당시 결과 파일 `deep-research-result.json`은 저장소에 포함되지 않았다.
 
 ## 1. 집계
 
@@ -518,3 +518,23 @@ dark 에서 layer-2 = elevated 인 것은 Spectrum 표와 같으므로 결함이
 | 배경 층 필요 항목을 만족하는가  | default Tone 만 base · layer-1 · layer-2 · elevated 가 Spectrum 과 같고, pasteboard 는 전부 없음, 비기본 Tone 은 층이 무너짐                                  |
 
 검사 범위: 50 preset × 2 mode 의 resolver 출력. 사용자 hex · 문서 델타 · `NodeThemeOverride` · 생성 CSS 의 color-mix 파생 (hover/pressed 가 DOM 에서 var() 로 다시 섞이는 경로) 은 넣지 않았다. 대비식은 WCAG 2.x 상대 휘도 (Hub 도 같은 기준).
+
+## 10. 후속 구현과 10월 조사 기록
+
+### 2026-12-24 코드 대조
+
+- §3.1에서 빠졌던 [Card의 밀도](../../../packages/shared/src/catalog/bindings/Card.binding.ts)는 `compact` · `regular`(기본) · `spacious` 중 하나를 고른다.
+- §3.1과 §9.11의 배경 층·대비 측정은 [ADR-302](../../adr/completed/302-theme-color-two-axis-spectrum-ladders.md) 이전 결과다. 문서 테마의 [`pasteboard`](../../../packages/rendering/src/primitives/colorAliases.ts)는 밝은 모드에서 tone 100, 어두운 모드에서 25를 사용한다. [Builder 캔버스 바깥](../../../apps/builder/src/builder/styles/layout/canvas.css)은 편집기 전용 [`--bg-pasteboard`](../../../packages/shared/src/components/styles/theme/builder-system.css)를 읽는다.
+- §3.3~3.4의 내비게이션은 [ADR-337](../../adr/completed/337-pages-system-collection-navigation-binding.md)에서 Pages에 연결했다. 팔레트·프리셋으로 추가한 SideNav와 Breadcrumbs가 페이지 목록을 읽는다. [ADR-340](../../adr/completed/340-app-frame-preset-header-content-area-mobile-nav.md)의 [본문 건너뛰기 링크](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts)는 레이아웃에 `main` 슬롯이 있을 때만 표시한다. F6 이동도 레이아웃의 랜드마크가 대상이다.
+
+이번 대조는 소스와 ADR을 확인한 범위다. 브라우저 동작과 §9의 수치를 다시 측정하지 않았다.
+
+### 2026-10-30 외부 사례와 당시 논의
+
+10월 조사에서 비교한 저작 방식은 다음과 같다. 당시의 출처 식별자를 함께 남긴다. 원문은 Git 커밋 `8c94cf9359`의 `SPECTRUM_COVERAGE_GAP_2026-10.md` §4~5에서 확인할 수 있다.
+
+- **검사와 수정** — Figma는 색 입력 중 대비 등급과 통과 색을 제안하고 Webflow는 통과 범위를 표시했다. Webflow Audit, Wix Accessibility Wizard, Figma Check designs에서는 검사 목록에서 수정할 요소로 이동했다. Figma 도움말의 문서 번호는 360041003774와 39592284074263, Webflow Audit은 33961313088531이다.
+- **편집과 안내** — Webflow States(도움말 33961301727251)는 선택한 상태를 캔버스에 고정했다. Figma의 컴포넌트 설명과 Webflow의 속성 도움말은 지침을 편집 위치에 두고, Builder.io의 `styleStrictMode`는 [디자인 토큰](https://www.builder.io/c/docs/design-tokens)으로 입력을 제한했다.
+- **레이아웃과 언어** — Framer Layout Templates는 레이아웃 연결을 유지했다. Figma·Webflow·Plasmic에서는 모드를 전환하거나 상위 설정을 상속했고, Framer는 언어에 맞춰 [오른쪽에서 왼쪽으로 배치](https://www.framer.com/updates/right-to-left-layout-direction)했다.
+
+당시에는 접근성 검사에 강조 위계·문구 검사를 함께 넣을지, Builder 자체 문구에도 같은 지침을 적용할지, 동작 줄이기와 텍스트 확장을 어떻게 미리 볼지 결정하지 않았다. 언어별 콘텐츠를 기본 언어에서 상속하고 차이만 저장하는 방안, 기본값·아이콘 변경이 기존 문서에 미치는 영향, 대용량 데이터 작업과의 우선순위도 검토 대상이었다. 페이지 목록을 복사할지 연결할지는 이후 ADR-337에서 정했다.

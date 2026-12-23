@@ -296,7 +296,7 @@ starter 패턴: `&:where([data-pressed])` — specificity 0으로 컴포넌트�
 
 ### 전제: ADR-017 완료 후 시작
 
-> **참고**: ADR-017의 Phase 2 작업 범위가 64개에서 **107개 파일**(shared 55 + builder 52)로 정정되었음. ADR-017 완료까지의 소요가 초기 예상보다 크므로, ADR-018 착수 시점을 ADR-017 Phase 2 Tier 1~2(shared CSS) 완료 시점으로 앞당길 수도 있음. 단, builder Tier 3~4는 ADR-018과 병행 불가 (cascade 충돌 위험).
+> **참고**: ADR-017의 Phase 2 작업 범위가 64개에서 **107개 파일**(shared 55 + builder 52)로 정정되었음. ADR-017 완료까지의 소요가 초기 예상보다 크므로, ADR-018 착수 시점을 ADR-017 Phase 2 Tier 1~~2(shared CSS) 완료 시점으로 앞당길 수도 있음. 단, builder Tier 3~~4는 ADR-018과 병행 불가 (cascade 충돌 위험).
 
 ### Phase 1: utilities.css 기반 구축 (신규 3파일)
 
@@ -374,7 +374,7 @@ starter 패턴: `&:where([data-pressed])` — specificity 0으로 컴포넌트�
 ### Phase 6 (Optional): dead code 제거 + 문서화
 
 - 미사용 CSS 셀렉터 제거 (variant 축소 포함)
-- CSS_ARCHITECTURE.md 갱신
+- 당시 CSS 구조 문서 갱신
 - 스타일 가이드 갱신
 
 ## 예상 최종 결과
@@ -406,6 +406,6 @@ starter 패턴: `&:where([data-pressed])` — specificity 0으로 컴포넌트�
 
 ## 참조
 
-- [react-aria-starter CSS](../../docs/react-aria/react-aria-starter/src/) — 원본 참조
+- 당시 참조한 `react-aria-starter` CSS 스냅샷은 `279f59f95b`에서 제거했다.
 - [ADR-017](017-css-override-ssot.md) — 선행 의존 (M3 제거 + Tailwind 통합)
-- [CSS_ARCHITECTURE.md](../../features/completed/CSS_ARCHITECTURE.md) — 현행 ITCSS 구조
+- [스타일 수정 위치와 CSS 생성](../../reference/STYLING.md) — 현행 ITCSS 구조

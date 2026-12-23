@@ -3,7 +3,7 @@
 > 읽기 전용 감사. 제품 코드 변경 0. 대상 = Design 패널 (id `properties`) 의 다섯 탭 — Property (`panels/properties/**` + D2 binding `packages/shared/src/catalog/bindings/*.binding.ts`) · Layout · Style · Text · Screen (`panels/styles/**`) · 공용 위젯 (`components/property/*` · `panels/styles/components/*`) · 골격 CSS (`components/styles/{panel-system,inspector-layout,form-controls}.css`).
 > 조사는 영역별 4개 병렬 에이전트 (Styles 탭 · Property 탭 · 공용 위젯 · D2 binding) 가 했고, 아래 HIGH 전부와 MEDIUM 핵심은 메인 세션이 인용 라인을 직접 열어 확인했다. 경로는 `apps/builder/src/builder/` 기준.
 >
-> **게이트 상태**: `panels/styles` + `components/styles` 55 files 434 PASS · `panels/properties` 21 files 269 PASS · `components/property` 12 files 72 PASS · `propSectionConsistency` 3/3 · `d2S2Alignment.static` 4/4 PASS. **아래 지적은 전부 현행 정적 게이트가 잡지 않는 것**이다.
+> **2026-10-30 게이트 상태**: `panels/styles` + `components/styles` 55 files 434 PASS · `panels/properties` 21 files 269 PASS · `components/property` 12 files 72 PASS · `propSectionConsistency` 3/3 · `d2S2Alignment.static` 4/4 PASS. 이후 [ADR-295](../../adr/completed/295-d3-token-values-s2-style-macro-scale.md)에서 디자인 토큰 값을 정렬했고, [ADR-298](../../adr/completed/298-node-token-reference-panel-token-first.md)에서 토큰 입력과 C4의 Blur 입력칸, E2의 Position 설명을 변경했다. 아래 건수와 심각도는 감사 당시의 판정이다.
 
 ## 0. 한 줄 결론
 
@@ -157,9 +157,14 @@ Styles 10 절 전부 host (`catalogStylesHost.ts`) 경유, 미리보기 `preview
 6. **i18n 게이트**: 섹션 제목 · 위젯 `label` · binding 라벨/옵션 라벨이 `semanticLabelKeys` 에 있는지 정적 검사 1개 → G 전부 일괄.
 7. **게이트 보강** (§2 표): `reservedPrefix` 에 `actions-*` · `property-*` 추가 · 격자 열 구성 allowlist · `.fieldset-actions` 조상 검사 · 미정의 토큰 검사 · dirty 키 ↔ `catalogStyleWrites` 키 교차.
 
-## 4. 미확인 (live 로 재야 하는 것)
+## 4. 감사 당시 미확인 항목과 재점검 범위
 
 A1 · A2 · A7 픽셀값 (계산) · F1 · F2 재현 (Center 핀 reset · 트랙 삭제 뒤 dot) · D2 재현 시나리오 · D3 휠 commit 히스토리 · A3 · J (contentExtras 순서) 의 결정 범위 · H5 CalendarGrid hidden key 문서 잔존.
+
+2026-12-24 소스 대조에서 다음 세 항목은 관련 코드가 남아 있어 실제 Builder에서 다시 확인해야 한다. 이번 문서 정리에서는 재현하거나 해결 여부를 판정하지 않았다.
+
+- **D4** — [ScrubInput](../../../apps/builder/src/builder/panels/styles/components/ScrubInput.tsx)의 표시 상태는 여전히 `span`이다. 색 입력칸에 Tab으로 진입해 키보드만으로 값을 바꿀 수 있는지 확인한다.
+- **F1 · F2** — [섹션별 초기화 목록](../../../apps/builder/src/builder/panels/styles/sections/styleSectionProps.ts)에서 `justifySelf` · `alignSelf`는 Size에 속하고, Layout의 트랙 배치 키에는 `gridColumnEnd` · `gridRowEnd`만 있다. 가운데 고정 후 Position 초기화, 트랙 삭제·이동 후 자식 Layout 초기화에서 값과 변경 표시가 함께 사라지는지 확인한다.
 
 ## 부록 — 조사 산출물
 

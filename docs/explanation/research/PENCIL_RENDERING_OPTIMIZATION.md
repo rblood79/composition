@@ -326,9 +326,6 @@ koffi C FFI native binding = Electron Builder + node-gyp 빌드 체계 + macOS/W
 
 ---
 
-## 관련 메모리
+## 조사 이후의 적용 기준
 
-- [project-autonomy-maturity-model](memory) — Wave A/A\* 패턴 (본 분석 결과의 처방 단계에 적용 가능)
-- [feedback-composition-enterprise-target](memory) — composition = 엔터프라이즈급 빌더. open-pencil 의 retained backing 은 **차용 후보 / Must**
-- [feedback-no-fallback-thinking](memory) — open-pencil 의 `MakeSWCanvasSurface` fallback 은 composition target 차용 후보에서 제외
-- [feedback-describe-vs-prescribe-separation](memory) — 본 문서는 현황 보고 layer, 처방 layer 아님
+렌더링 최적화의 도입 조건은 [ADR-153](../../adr/completed/153-render-optimization-measurement-first-adoption.md)에서 확인한다. 이 비교에서 제안한 화면 캐싱과 소프트웨어 렌더링 대체 경로는 각각 독립된 검토 항목이다. 제품별 관측과 실제 Builder에서 얻은 [프레임 측정 결과](BUILDER_FRAME_DROP_BASELINE_5K.md)를 구분한다.

@@ -3,7 +3,7 @@
 **작성일**: 2026-05-27
 **갱신일**: 2026-09-07 (`/Users/admin/work/pencil` 이 Pen v1.2.8 로 교체 — provenance 확정, §1·§2·§5·§9·§10 갱신) · 2026-08-17 (세 제품 최신 artifact/release + Figma/Framer 공식 기능 교차 검증, AI·제품화 수준·총점 추가 — §1~§10)
 **분석 대상**: `/Users/admin/work/pencil`, `/Users/admin/work/openpencil`, `/Users/admin/work/open-pencil` + 비교 제품군 Figma, Framer
-**관련 메모리**: [`pencil-component-visual-markers`](../../../.claude/memory), [`feedback-composition-enterprise-target`](../../../.claude/memory), [`feedback-no-fallback-thinking`](../../../.claude/memory)
+**자료 범위**: 제품 동작에 관한 서술은 아래 버전별 관찰 기록을 기준으로 한다. Composition의 후속 결정은 관련 ADR에서 확인한다.
 **관련 ADR**: ADR-116 (canonical-only-runtime), ADR-122 (canonical SSOT), ADR-130 (frame), ADR-134 (AI 통합), ADR-142 (canonical document component model), ADR-153 (렌더 최적화 도입)
 
 > **♻️ provenance 확정 (2026-09-07) — `/Users/admin/work/pencil` = Pen v1.2.8**: 아래 2026-08-17 배너의 "두 artifact 분리" 전제는 해소됐다. 같은 경로의 `Info.plist` 가 이제 **Pen v1.2.8** (`dev.pencil.desktop`, 빌드 2026-09-02) 이고, `app.asar` 전개 결과 v1.2.1 추출본과 같은 계보의 후속 릴리스임이 확인됐다 (koffi 부재 · 자체 `pencil.wasm` Skia m149 · 평문 `.pen` v2.17). v1.1.57 판정은 **교체 전 번들의 역사 기록**으로만 남긴다 (§2). 델타 정본: [PEN_V1.2.8_DELTA_2026-09.md](PEN_V1.2.8_DELTA_2026-09.md) — MCP 도구 10→6 (`execute` JS API · `browser` 신설) · 스킬 번들 원격 갱신 · 브라우저 import · 대시보드/draft · Comments. **§5-3·§5-4 의 Pencil/Pen 점수는 재채점하지 않았다** — AI·확장성·협업 축에 상향 요인이 생겼으나 방법론 전체 재적용이 필요해 보류.
@@ -68,7 +68,7 @@ Resources/app.asar.unpacked/node_modules/
 3. **프로세스 분리** — GPU/Plugin/Renderer 헬퍼 4개로 엔터프라이즈급 격리 → **Electron 표준 구성** (차별점 아님)
 4. **60+ 언어 i18n** — 글로벌 상업 제품 수준
 
-composition 메모리 [`pencil-component-visual-markers`](../../../.claude/memory) 의 magenta/violet 마커, `Cmd+Opt+K` 토글, Properties `##Component section##` `##Slot section##` 구조는 **이 closed-source 원본의 UX 를 reference 로 차용** 중인 것 (코드는 black box, UX 관측 결과만 메모리 보존).
+당시 UI 대조에서는 magenta/violet 마커, `Cmd+Opt+K` 전환, Properties의 Component·Slot 섹션을 관찰했다. 비교 범위는 외부에서 확인한 동작까지다.
 
 ### v1.2.1 Pen 추출본과의 관계
 
@@ -201,7 +201,7 @@ composition 메모리 [`pencil-component-visual-markers`](../../../.claude/memor
 
 매핑 실체: `display:flex|inline-flex` → `layoutMode: HORIZONTAL|VERTICAL`, `flex-wrap` → `layoutWrap`, `position:absolute|fixed` → `layoutPositioning:'ABSOLUTE'`, `flex-end` → `MAX`. 의존성은 `@acemir/cssom` + `parse5` + `tailwindcss v4` + `twirlwind`.
 
-→ **CSS 규격 구현이 아니라 import/export 어댑터**다. composition 의 Rust 레이아웃 엔진(ADR-916, CSS-SIZING/FLEXBOX/GRID 준수 + Chrome 실측 fixture)과 **경쟁 축이 아니며**, 메모리 [`feedback-pen-model-identical-exclusion-logic-invalid`](../../../.claude/memory) 의 "레이아웃 표면적 2개 / oracle 이중화" 판정이 그대로 유지된다.
+이 변환기는 가져오기·내보내기에 사용한다. Composition은 [ADR-916](../../adr/completed/916-unified-rust-engine.md)에 따라 CSS 레이아웃을 계산하고 Chrome과 대조한다. 별도 변환기를 배치 계산에 쓰면 두 구현 사이의 차이까지 검증해야 한다.
 
 ### 4-6. 성능·검증 인프라 (composition 관심 영역)
 
@@ -345,7 +345,7 @@ Figma와 Framer는 source-level renderer를 공개하지 않는 hosted product�
 
 ## 7. composition product target 정합
 
-composition 의 product target = **엔터프라이즈급 빌더** (메모리 [`feedback-composition-enterprise-target`](../../../.claude/memory)). 2026-08-17 현재 target 정합은 “reference 기능을 그대로 복제했는가”가 아니라 canonical/renderer/layout/AI/운영 경계를 분리해 평가한다.
+이 비교에서는 **엔터프라이즈급 빌더**를 제품 목표로 두었다. 2026-08-17 현재 target 정합은 “reference 기능을 그대로 복제했는가”가 아니라 canonical/renderer/layout/AI/운영 경계를 분리해 평가한다.
 
 - **Pencil.app / Pen**: v1.1.57 local bundle은 상업 Electron desktop과 dual AI SDK/native bridge reference다. v1.2.1 Pen 추출본의 custom WASM/JS-heavy architecture까지 포함하면 composition의 web runtime과 비교할 수 있지만, 두 artifact를 같은 release로 취급하면 안 된다. Helper process 자체는 web product target의 직접 이식 후보가 아니라 Worker/utility isolation 질문으로 환원한다.
 - **openpencil**: 현재는 AI-native + MCP만이 아니라 **Rust shared core + native/Web Skia + CLI/SDK + collaboration + codegen** 제품이다. `LayoutScene`/`RenderBackend` 공유, 10k-node reported metric, read-only wasm SDK, agent-team orchestration, authenticated collaboration은 composition의 enterprise builder target과 직접 비교할 reference다. 반대로 composition의 CSS 규격 layout engine은 openpencil의 Figma/HTML adapter와 다른 독자 target이다.
@@ -360,7 +360,7 @@ composition 의 product target = **엔터프라이즈급 빌더** (메모리 [`f
 - AI는 7개 tool + streaming agent loop + abort/visual feedback이 landed지만, `AgentService`의 browser API key, 단일 provider, `llama-3.3-70b-versatile`, `dangerouslyAllowBrowser`는 ADR-134가 해결하려는 현재 gap이다. Figma·Framer·open-pencil 계열과의 차이는 AI 기능 수보다 provider·권한·검증·운영 contract의 제품화 수준이다.
 - 제품화 반영 총점은 기능 총점 69.0/100에서 **66.3/100**으로 낮아진다. 이는 composition의 기술 기반이 약해서가 아니라, 현재 enterprise builder로 바로 운영할 때 필요한 realtime collaboration·public SDK·secret isolation·AI verification·production hosting이 아직 하나의 완결된 제품 workflow가 아니기 때문이다.
 
-**fallback 회피 원칙** ([`feedback-no-fallback-thinking`](../../../.claude/memory)) 적용:
+**당시 대체 경로 검토 기준**
 
 - Pencil.app native binary fallback → 차용 불가 (web 환경)
 - openpencil의 **Paper.js runtime fallback** → 현재 제품에서는 확인되지 않음. Native는 Skia `PathOp`를 사용하므로, 기존의 "Paper.js fallback 회피" 판정은 삭제한다. 다만 web Boolean의 shape-specific contour 경로는 native와 별도 parity 검증 대상이다.
@@ -382,8 +382,8 @@ composition 의 product target = **엔터프라이즈급 빌더** (메모리 [`f
 
 **2026-08-17 추가 (open-pencil v0.14.0 + Unreleased 실측):**
 
-8. **Layers 패널 가상화** — 수천 노드 문서의 증분 갱신 + 안정 확장 + scroll-to-selection. composition 5k 요소 프레임 드랍 지도 (메모리 [`project-frame-drop-map-5k-baseline`](../../../.claude/memory)) 의 노드 트리 축과 직결
-9. **비활성 패널 지연 생성** — Code 패널 JSX 생성·강조를 활성 시점까지 미룸. composition 의 선택 클릭 fan-out 대책 (메모리 [`project-selection-click-fanout-next-lever`](../../../.claude/memory), ADR-155 Activity gating) 과 동형 처방
+8. **Layers 패널 가상화** — 수천 노드 문서의 증분 갱신 + 안정 확장 + scroll-to-selection. [5,069개 요소 측정](BUILDER_FRAME_DROP_BASELINE_5K.md)과 [ADR-203](../../adr/completed/203-selection-fanout-layer-tree-virtualized-rows.md)의 레이어 트리 분석 참고
+9. **비활성 패널 지연 생성** — Code 패널 JSX 생성·강조를 활성 시점까지 미룸. 선택 시 비활성 패널의 갱신을 줄인 [ADR-155](../../adr/completed/155-hidden-panel-selection-fanout-gating.md) 참고
 10. **클립보드 자식 1회 인덱싱** — 붙여넣기에서 노드마다 재스캔 제거. composition 붙여넣기·복제 경로에 동일 형태 존재 여부 점검 가치
 11. **시각 오라클 도구화** (`compare` / **`bisect`** / `update-report`) — composition은 Chrome parity fixture와 cross-check gate를 갖췄지만, open-pencil처럼 회귀 구간 이분 탐색·패턴 분석을 하나의 도구 표면으로 묶지는 않았다. 발산 키가 100+로 나오는 격자(ADR-170)에서 도구화 이득이 큼
 12. **bounded Vision inspection + image attachment lifecycle** — open-pencil은 selection render를 Vision model에 보내되 Design chat history에 이미지를 보존하지 않는 경계를 둔다. composition AI가 멀티모달로 확장될 때 입력 보존·전송·폐기 정책의 reference로 삼을 수 있다.

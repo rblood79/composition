@@ -58,8 +58,6 @@ DOCS_ROOTS = [
     "docs/README.md",
     "docs/adr/README.md",
     "docs/reference",
-    "docs/explanation/architecture",
-    "docs/features",
     "docs/migrations",
 ]
 # 외부 API · 외부 제품 조사 — 우리 소스에 없는 이름이 정상

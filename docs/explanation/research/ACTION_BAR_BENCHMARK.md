@@ -1,5 +1,7 @@
 # Contextual Action Bar 벤치마크 — Photoshop (Desktop/Web/Elements/Illustrator) · Figma (Design/FigJam)
 
+> **조사 이후** · §4는 2026-08-26의 구현 상태다. 이후 [ADR-192](../../adr/completed/192-contextual-action-bar.md)에 따라 [상황별 작업 표시줄](../../../apps/builder/src/builder/components/overlay/actionBar/ContextualActionBar.tsx)을 구현했다. 아래 비교는 표시할 명령과 위치를 정한 근거로 남긴다.
+
 > 조사일: 2026-08-26
 > 목적: ADR-016 §5.2 "Contextual Action Bar" 설계안을 승계하지 않고, 두 레퍼런스의 **현행 동작**을 다시 실측해 [ADR-192](../../adr/completed/192-contextual-action-bar.md) 의 대안·위험 평가 근거로 고정한다.
 > 선행 문서: [PHOTOSHOP_BENCHMARK.md](PHOTOSHOP_BENCHMARK.md) (2024-12-24, §2.1) — 본 문서가 갱신·대체. Figma 컨텍스트 메뉴 리서치는 [ADR-182 breakdown §0-1](../../adr/design/182-builder-context-menu-breakdown.md) 이 정본.
