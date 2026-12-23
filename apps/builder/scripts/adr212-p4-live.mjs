@@ -221,7 +221,7 @@ try {
   await page.waitForTimeout(600);
 
   // 6) Auth Bearer + vault — 문서엔 {{secret.NAME}}, 원문은 vault DB, 실제 요청엔 원문
-  await editor.locator(".panel-tab", { hasText: /Auth|인증/ }).click();
+  await editor.getByRole("tab", { name: /Auth|인증/ }).click();
   await page.waitForTimeout(400);
   // 프리셋 Select → Bearer (RAC Select: 트리거 클릭 후 옵션)
   const authSelect = editor

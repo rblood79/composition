@@ -1343,6 +1343,12 @@ export const ENDPOINT_COVERAGE: CodeViewCoverage<EndpointEntry> = {
     "setEndpoint",
     3,
   ),
+  auth: at(
+    "src/api/<endpoint>.ts",
+    "endpoint({auth: {type, …}}) — names only",
+    "setEndpoint",
+    3,
+  ),
   targetCollectionId: at(
     "src/api/<endpoint>.ts",
     "endpoint({fills: <collection>})",

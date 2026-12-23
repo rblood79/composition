@@ -5,7 +5,8 @@
 //      (also after a reload between the two), and a higher window shows the panels as arranged.
 //   H. the Data panel opens over the whole width the first time (ADR-288); narrowed by the user and
 //      closed, it opens again at that width.
-//   I. the API editor's tab labels are shown in a Data panel 228 wide.
+//   I. the API editor's tabs are shown in a Data panel 228 wide (icon tabs — the selected one
+//      carries its label, the others their name as `aria-label`).
 //   J. the Auth tab changes only the entry it wrote: rows named like an API key and another
 //      secret reference stay through edits one after another (another tab looked at in between),
 //      and the secret is carried by one row.
@@ -213,21 +214,35 @@ try {
   const tabs = panel.locator(".datatable-api-tabs .panel-tab");
   const labels = await tabs.evaluateAll((nodes) =>
     nodes.map((node) => {
-      const label = node.querySelector(".panel-tab-label");
-      const box = label.getBoundingClientRect();
       const tab = node.getBoundingClientRect();
+      const icon = node.querySelector("svg")?.getBoundingClientRect();
+      const label = node.querySelector(".panel-tab-label");
+      // (The text's own width against its box — `scrollWidth` rounds a cut of under a pixel away.)
+      const range = document.createRange();
+      if (label) range.selectNodeContents(label);
       return {
-        text: label.textContent,
-        shown: Math.round(box.width),
-        whole: label.scrollWidth <= label.clientWidth,
-        inside: box.left >= tab.left && box.right <= tab.right + 0.5,
+        name: node.getAttribute("aria-label"),
+        icon: Boolean(
+          icon &&
+          icon.width >= 12 &&
+          icon.left >= tab.left &&
+          icon.right <= tab.right + 0.5,
+        ),
+        selected: node.hasAttribute("data-selected"),
+        label: label?.textContent ?? null,
+        whole: label
+          ? range.getBoundingClientRect().width <=
+            label.getBoundingClientRect().width
+          : null,
       };
     }),
   );
   check(
-    "I a Data panel 228 wide: the API editor's five tab labels are shown",
+    "I a Data panel 228 wide: the API editor's five tabs are shown — each its icon and name, the selected one its whole label",
     labels.length === 5 &&
-      labels.every((label) => label.shown >= 14 && label.inside),
+      labels.every((tab) => tab.name && tab.icon) &&
+      labels.filter((tab) => tab.selected).length === 1 &&
+      labels.every((tab) => (tab.selected ? tab.whole === true : !tab.label)),
     labels,
   );
   await b.shot("i-api-tabs-228");

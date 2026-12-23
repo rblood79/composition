@@ -161,6 +161,66 @@ describe("ADR-186 PanelWorkspaceLayoutV4 model", () => {
     );
   });
 
+  // 2026-12-23 — 기본 배치의 열 폭은 그 열을 여는 패널 (보이는 것 중 첫째) 이 정한다 — 하나씩 켤 때와 같다.
+  // 숨은 패널의 폭까지 세거나 보이는 것 중 가장 넓은 폭을 쓰면, 화면 전체 폭으로 열리는 패널 (데이터)
+  // 하나 때문에 초기화한 배치의 Navigator 가 최대 폭 (640) 으로 섰다.
+  it("기본 배치의 열 폭 = 그 열에 보이는 첫 패널의 기본 폭 (다른 패널의 폭은 그 패널이 열을 열 때 쓴다)", () => {
+    const leftWidth = (shown: Record<string, boolean>) => {
+      const result = createDefaultPanelWorkspaceLayoutV4(
+        PANEL_WORKSPACE_TEST_REGISTRY,
+        SURFACE_RECT,
+        shown,
+      );
+      if (!result.ok) throw new Error(result.error);
+      return result.value.clusters.find(
+        (cluster) => cluster.placementZone === "top-left",
+      )!.columns[0]!.width;
+    };
+    // (navigator 233 · codeView 490 · settings 400, in the column's order.)
+    expect(leftWidth({ navigator: true, properties: true })).toBe(233);
+    expect(leftWidth({ navigator: true, settings: true })).toBe(233);
+    // (codeView's minimum is 490: a column is never narrower than a panel shown in it.)
+    expect(leftWidth({ navigator: true, codeView: true, settings: true })).toBe(
+      490,
+    );
+    expect(leftWidth({ settings: true })).toBe(400);
+    expect(leftWidth({})).toBe(233);
+  });
+
+  it("배치에 없던 패널을 숨긴 채 놓아도 사용자의 열 폭은 그대로다", () => {
+    const parsed = parsePanelWorkspaceLayoutV4(
+      {
+        version: 4,
+        visibility: { navigator: true },
+        railOrder: { left: ["navigator"], right: [], bottom: [] },
+        clusters: [
+          {
+            id: "zone:top-left",
+            placementZone: "top-left",
+            columns: [
+              {
+                id: "zone:top-left:column:0",
+                width: 260,
+                rows: [{ panelId: "navigator", height: 520 }],
+              },
+            ],
+          },
+        ],
+        clusterFocusOrder: ["zone:top-left"],
+      },
+      PANEL_WORKSPACE_TEST_REGISTRY,
+      SURFACE_RECT,
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    const column = parsed.value.clusters[0]!.columns[0]!;
+    expect(column.rows.map((row) => row.panelId)).toEqual([
+      "navigator",
+      "codeView",
+      "settings",
+    ]);
+    expect(column.width).toBe(260);
+  });
+
   it("duplicate zone/row/rail과 3번째 column을 deterministic하게 normalize한다", () => {
     const input = {
       version: 4,

@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  authPresetOf,
   authToEntries,
-  currentAuthPreset,
   detectAuthPreset,
   withAuthPreset,
 } from "./authPreset";
@@ -121,16 +121,38 @@ describe("detectAuthPreset", () => {
   });
 });
 
-// 2026-10-05 감사 — 사용자가 이름을 정한 API Key 항목도 프리셋이 소유한다 (판정 · 교체 · 해제),
-// 기존 vault 참조 이름을 읽어 온다.
+// 사용자가 이름을 정한 API Key 항목도 프리셋이 소유한다 (판정 · 교체 · 해제) — 인증 탭이 정해 정의에
+// 저장한 것일 때다. 2026-12-23: 저장된 적 없는 정의에서 「아무 이름의 vault 참조 = API key」 로 추측하지
+// 않는다 — 헤더 탭에서 직접 넣은 `X-Signature: {{secret.SIG}}` 를 인증 항목으로 보여 주고, None 이나
+// Bearer 를 고르면 그 행을 지웠다 (전에는 인증 탭이 자기가 쓴 행을 다시 찾을 길이 이 추측뿐이었다).
 describe("custom API Key names and secret names", () => {
   const custom = [{ key: "X-Custom", value: "{{secret.K}}", enabled: true }];
   const other = { key: "Accept", value: "application/json", enabled: true };
-  it("detects a custom-named header key and the vault name", () => {
-    expect(detectAuthPreset([other, ...custom], [])).toEqual({
+  const stored = {
+    type: "apiKey",
+    in: "header",
+    name: "X-Custom",
+    secretName: "K",
+  } as const;
+  it("a vault reference under a name of the user's is the preset's only when stored", () => {
+    expect(detectAuthPreset([other, ...custom], [])).toEqual({ type: "none" });
+    expect(
+      detectAuthPreset(
+        [],
+        [{ key: "sig", value: "{{secret.K}}", type: "string", required: true }],
+      ),
+    ).toEqual({ type: "none" });
+    expect(authPresetOf([other, ...custom], [], stored)).toEqual(stored);
+    // (A well-known key name and the Authorization header are read from the rows alone.)
+    expect(
+      detectAuthPreset(
+        [{ key: "X-API-Key", value: "{{secret.K}}", enabled: true }],
+        [],
+      ),
+    ).toEqual({
       type: "apiKey",
       in: "header",
-      name: "X-Custom",
+      name: "X-API-Key",
       secretName: "K",
     });
     expect(
@@ -146,16 +168,27 @@ describe("custom API Key names and secret names", () => {
       ),
     ).toEqual({ type: "bearer", secretName: "MY_TOKEN" });
   });
-  it("replacing or clearing the preset removes the custom-named entry", () => {
-    const renamed = withAuthPreset([other, ...custom], [], {
-      type: "apiKey",
-      in: "header",
-      name: "X-Other",
-      secretName: "K",
-    });
-    expect(renamed.headers.map((h) => h.key)).toEqual(["Accept", "X-Other"]);
+  it("a preset chosen where none is stored leaves the user's vault reference", () => {
+    expect(
+      withAuthPreset([other, ...custom], [], {
+        type: "bearer",
+        secretName: "T",
+      }).headers.map((h) => h.key),
+    ).toEqual(["Accept", "X-Custom", "Authorization"]);
     expect(
       withAuthPreset([other, ...custom], [], { type: "none" }).headers,
+    ).toEqual([other, ...custom]);
+  });
+  it("replacing or clearing the stored preset removes the custom-named entry", () => {
+    const renamed = withAuthPreset(
+      [other, ...custom],
+      [],
+      { type: "apiKey", in: "header", name: "X-Other", secretName: "K" },
+      stored,
+    );
+    expect(renamed.headers.map((h) => h.key)).toEqual(["Accept", "X-Other"]);
+    expect(
+      withAuthPreset([other, ...custom], [], { type: "none" }, stored).headers,
     ).toEqual([other]);
   });
 });
@@ -216,8 +249,8 @@ describe("entries the preset does not own stay", () => {
     expect(next.queryParams).toEqual([query("token", "t")]);
   });
 
-  // 이어지는 편집 — 인증 탭은 자기가 마지막으로 쓴 프리셋을 넘긴다 (요청을 다시 읽어 추측하지 않는다).
-  it("given the preset applied last, only its entry is replaced", () => {
+  // 이어지는 편집 — 인증 탭은 정의에 저장된 프리셋을 넘긴다 (요청을 다시 읽어 추측하지 않는다).
+  it("given the preset the request carries, only its entry is replaced", () => {
     // None, then Bearer: the `key` query was never the tab's.
     expect(
       withAuthPreset(
@@ -258,100 +291,132 @@ describe("entries the preset does not own stay", () => {
     });
   });
 
-  describe("the preset the request carries (`currentAuthPreset`)", () => {
+  // 2026-12-23 — 인증 탭이 정한 프리셋은 API 정의에 저장된다 (`auth`). 저장된 것은 그 항목이 요청에 쓴 그대로
+  // 있는 동안 따르고, 저장된 적 없는 정의만 행에서 추측한다. 전에는 편집기를 다시 열 때마다 추측해
+  // vault 참조가 둘이면 첫 행을 인증 항목으로 보았다.
+  describe("the preset the request carries (`authPresetOf`)", () => {
     const key = (name: string, secret: string) => ({
       key: name,
       value: `{{secret.${secret}}}`,
       enabled: true,
     });
-    const apiKey = (name: string) =>
-      ({ type: "apiKey", in: "header", name, secretName: "A" }) as const;
+    const apiKey = (name: string, secretName = "A") =>
+      ({ type: "apiKey", in: "header", name, secretName }) as const;
     const client = key("X-Client", "B");
-    /** The tab's edit: `auth` applied to a request, and what the request then reads as. */
-    const edit = (
-      auth: Parameters<typeof withAuthPreset>[2],
-      headers: Parameters<typeof withAuthPreset>[0],
-      queryParams: Parameters<typeof withAuthPreset>[1] = [],
-    ) => {
-      const next = withAuthPreset(headers, queryParams, auth);
-      return {
-        next,
-        applied: {
-          auth,
-          reads: detectAuthPreset(next.headers, next.queryParams),
-        },
-      };
-    };
 
-    it("the tab's edit while the request shows it; read from the request before the save is back or after a change elsewhere", () => {
-      // Read alone, the first secret reference is taken for the preset's.
-      expect(currentAuthPreset([client, key("X-Foo", "A")], [])).toMatchObject({
-        name: "X-Client",
+    it("never stored: read from the rows — vault references under the user's own names are not a preset", () => {
+      expect(authPresetOf([client, key("X-Foo", "A")], [])).toEqual({
+        type: "none",
       });
-      const renamed = {
-        auth: apiKey("X-Foo"),
-        reads: detectAuthPreset([client, key("X-Foo", "A")], []),
-      };
-      expect(
-        currentAuthPreset([client, key("X-Foo", "A")], [], [renamed]),
-      ).toEqual(apiKey("X-Foo"));
-      expect(
-        currentAuthPreset([client, key("X-API-Key", "A")], [], [renamed]),
-      ).toMatchObject({ name: "X-Client" });
-      expect(
-        currentAuthPreset([key("X-Foo", "OTHER")], [], [renamed]),
-      ).toMatchObject({ name: "X-Foo", secretName: "OTHER" });
-      // An Authorization header written elsewhere beside the tab's key: as read.
-      expect(
-        currentAuthPreset(
-          [client, key("X-Foo", "A"), bearer("Z")],
-          [],
-          [renamed],
-        ),
-      ).toEqual({ type: "bearer", secretName: "Z" });
+      expect(authPresetOf([client, key("X-API-Key", "A")], [])).toEqual(
+        apiKey("X-API-Key"),
+      );
+      expect(authPresetOf([], [])).toEqual({ type: "none" });
     });
 
-    it('"none" holds while the request reads as the edit left it — not once a preset arrives from elsewhere', () => {
-      const none = edit({ type: "none" }, [bearer("A")], [query("key", "k")]);
-      expect(none.next).toEqual({
-        headers: [],
-        queryParams: [query("key", "k")],
-      });
-      // (A row named like an API key was there before: it is not one for that.)
+    it("stored: followed while its entry is in the request as written — whichever row comes first", () => {
       expect(
-        currentAuthPreset([], [query("key", "k")], [none.applied]),
+        authPresetOf([client, key("X-Foo", "A")], [], apiKey("X-Foo")),
+      ).toEqual(apiKey("X-Foo"));
+      // (The name's case is the server's business, not the preset's.)
+      expect(
+        authPresetOf([client, key("x-foo", "A")], [], apiKey("X-Foo")),
+      ).toEqual(apiKey("X-Foo"));
+      expect(
+        authPresetOf(
+          [client],
+          [{ ...query("api_key", "{{secret.A}}"), required: true }],
+          { type: "apiKey", in: "query", name: "api_key", secretName: "A" },
+        ),
+      ).toMatchObject({ in: "query", name: "api_key" });
+      expect(
+        authPresetOf([client, bearer("T")], [], {
+          type: "bearer",
+          secretName: "T",
+        }),
+      ).toEqual({ type: "bearer", secretName: "T" });
+    });
+
+    it('stored "none": holds beside rows that look like a key — not once an Authorization header arrives', () => {
+      expect(
+        authPresetOf([client], [query("key", "k")], { type: "none" }),
       ).toEqual({ type: "none" });
-      // The save is not back yet.
+      expect(authPresetOf([client, bearer("Z")], [], { type: "none" })).toEqual(
+        { type: "bearer", secretName: "Z" },
+      );
+    });
+
+    it("stored, its entry changed outside the tab: only what cannot be another row's is read", () => {
+      // The entry removed (the Headers tab): no preset — another vault reference is not taken for it.
+      expect(authPresetOf([client], [], apiKey("X-Foo"))).toEqual({
+        type: "none",
+      });
+      // Renamed there: the one row that carries the preset's vault reference is the preset's —
+      // read as none, the next preset chosen would leave it and carry the secret in two rows.
+      const renamed = [client, key("X-Bar", "A")];
+      expect(authPresetOf(renamed, [], apiKey("X-Foo"))).toEqual(
+        apiKey("X-Bar"),
+      );
       expect(
-        currentAuthPreset([bearer("A")], [query("key", "k")], [none.applied]),
-      ).toEqual({ type: "bearer", secretName: "A" });
-      // A pasted cURL, a row typed in the Headers tab.
-      const other = edit({ type: "none" }, [key("X-API-Key", "A")]);
-      expect(currentAuthPreset([bearer("Z")], [], [other.applied])).toEqual({
+        withAuthPreset(
+          renamed,
+          [],
+          { type: "bearer", secretName: "A" },
+          authPresetOf(renamed, [], apiKey("X-Foo")),
+        ).headers,
+      ).toEqual([client, bearer("A")]);
+      // (Two rows carry it: neither is taken. Another vault name under another name: not it.)
+      expect(
+        authPresetOf(
+          [key("X-Bar", "A"), key("X-Baz", "A")],
+          [],
+          apiKey("X-Foo"),
+        ),
+      ).toEqual({ type: "none" });
+      expect(authPresetOf([client], [], apiKey("X-Foo", "A"))).toEqual({
+        type: "none",
+      });
+      // Another vault name under the preset's own name: the preset, with that name.
+      expect(
+        authPresetOf([client, key("X-Foo", "OTHER")], [], apiKey("X-Foo")),
+      ).toEqual(apiKey("X-Foo", "OTHER"));
+      // A plain value under it: not a preset's entry.
+      expect(
+        authPresetOf(
+          [client, { key: "X-Foo", value: "abc", enabled: true }],
+          [],
+          apiKey("X-Foo"),
+        ),
+      ).toEqual({ type: "none" });
+      // The Authorization header is the request's auth whatever was stored.
+      expect(authPresetOf([client, bearer("Z")], [], apiKey("X-Foo"))).toEqual({
         type: "bearer",
         secretName: "Z",
       });
       expect(
-        currentAuthPreset([key("X-Token", "T")], [], [other.applied]),
-      ).toMatchObject({ type: "apiKey", name: "X-Token" });
+        authPresetOf(
+          [
+            {
+              key: "Authorization",
+              value: "Basic {{secret.N}}",
+              enabled: true,
+            },
+          ],
+          [],
+          { type: "bearer", secretName: "T" },
+        ),
+      ).toEqual({ type: "basic", secretName: "N" });
     });
 
-    it("an edit undone: the edit before it is the one the request shows", () => {
-      const first = edit(apiKey("X-API-Key"), [client, bearer("A")]);
-      const second = {
-        auth: apiKey("X-Foo"),
-        reads: detectAuthPreset([client, key("X-Foo", "A")], []),
-      };
+    it("an edit after the stored preset replaces its entry alone", () => {
+      const headers = [client, key("X-Foo", "A")];
+      const current = authPresetOf(headers, [], apiKey("X-Foo"));
       expect(
-        currentAuthPreset(first.next.headers, [], [first.applied, second]),
-      ).toEqual(apiKey("X-API-Key"));
+        withAuthPreset(headers, [], apiKey("X-Bar"), current).headers,
+      ).toEqual([client, key("X-Bar", "A")]);
       expect(
-        currentAuthPreset(
-          [client, key("X-Foo", "A")],
-          [],
-          [first.applied, second],
-        ),
-      ).toEqual(apiKey("X-Foo"));
+        withAuthPreset(headers, [], { type: "none" }, current).headers,
+      ).toEqual([client]);
     });
   });
 

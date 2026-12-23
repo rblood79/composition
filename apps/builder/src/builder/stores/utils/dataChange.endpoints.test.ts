@@ -142,6 +142,70 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
     expect(restored).toEqual(endpoint({}));
   });
 
+  // 2026-12-23 — 인증 탭이 정한 프리셋은 정의의 `auth` 에 저장된다 (값 = 설정 · `null` = 지움 · 없음 = 유지).
+  it("auth: draft 의 프리셋을 저장하고 · 없으면 유지하고 · null 이면 지운다 · inverse 는 이전 프리셋을 되돌린다", () => {
+    const apiKey = {
+      type: "apiKey",
+      in: "header",
+      name: "X-API-Key",
+      secretName: "X_API_KEY",
+    } as const;
+    const base = {
+      id: "ep_users",
+      name: "getUsers",
+      method: "GET",
+      baseUrl: "https://api.example.com",
+      path: "/users",
+    } as const;
+    const define = (
+      endpoints: Map<string, ApiEndpoint>,
+      patch: Record<string, unknown>,
+    ) =>
+      reduceDataOps(
+        new Map(),
+        [{ op: "define_endpoint", endpoint: { ...base, ...patch } } as DataOp],
+        { projectId: "p", apiEndpoints: endpoints },
+      );
+    const stored = define(seedEndpoints(), { auth: apiKey });
+    expect(stored.apiEndpoints.get("getUsers")!.auth).toEqual(apiKey);
+    // (The definition before had none: the undo takes it away again.)
+    expect(stored.inverse[0]).toMatchObject({ endpoint: { auth: null } });
+    const undone = reduceDataOps(new Map(), stored.inverse, {
+      projectId: "p",
+      apiEndpoints: stored.apiEndpoints,
+    });
+    expect("auth" in undone.apiEndpoints.get("getUsers")!).toBe(false);
+    // Another edit that says nothing of it (the Params tab · an AI patch) keeps it.
+    const kept = define(stored.apiEndpoints, { path: "/people" });
+    expect(kept.apiEndpoints.get("getUsers")!.auth).toEqual(apiKey);
+    expect(kept.inverse[0]).toMatchObject({ endpoint: { auth: apiKey } });
+    const none = define(kept.apiEndpoints, { auth: { type: "none" } });
+    expect(none.apiEndpoints.get("getUsers")!.auth).toEqual({ type: "none" });
+    const cleared = define(none.apiEndpoints, { auth: null });
+    expect("auth" in cleared.apiEndpoints.get("getUsers")!).toBe(false);
+    // A new endpoint carries the one its draft gives.
+    const created = reduceDataOps(
+      new Map(),
+      [
+        {
+          op: "define_endpoint",
+          endpoint: {
+            name: "bearerCheck",
+            method: "GET",
+            baseUrl: "https://httpbin.org",
+            path: "/bearer",
+            auth: { type: "bearer", secretName: "TOKEN" },
+          },
+        },
+      ],
+      ctx(),
+    );
+    expect(created.apiEndpoints.get("bearerCheck")!.auth).toEqual({
+      type: "bearer",
+      secretName: "TOKEN",
+    });
+  });
+
   it("update: patch 의 `{{secret.KEY}}` placeholder 는 같은 키의 기존 원문을 보존한다 (AI 가 redacted 정의를 그대로 돌려줘도 secret 이 지워지지 않음 — live 발견)", () => {
     const seeded = new Map<string, ApiEndpoint>([
       [

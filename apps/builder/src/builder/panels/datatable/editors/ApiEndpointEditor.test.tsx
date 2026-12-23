@@ -97,6 +97,38 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
 
   // 2026-10-05 감사 — 저장은 IDB 쓰기 뒤에 store 에 반영된다. Send/Enter 는 URL 저장이 끝난 뒤에
   // 실행해야 고친 URL 로 나간다. blur 가 이미 저장한 URL 을 Send 가 한 번 더 쓰지도 않는다.
+  // 2026-12-23 — 글자 탭 다섯은 패널 최소 폭 (228) 에 들어가지 않는다 (영어에서 모든 라벨이 말줄임).
+  // 패널 아이콘 탭 줄: 탭마다 아이콘과 이름, 선택된 탭만 라벨.
+  it("탭 줄 — 다섯 탭이 이름을 갖고 선택된 탭만 라벨을 단다", () => {
+    render(wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />));
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.getAttribute("aria-label"))).toEqual([
+      "Params",
+      "Headers",
+      "Body",
+      "Auth",
+      "Response",
+    ]);
+    for (const tab of tabs) expect(tab.querySelector("svg")).not.toBeNull();
+    const labels = () =>
+      tabs.map((tab) => tab.querySelector(".panel-tab-label")?.textContent);
+    expect(labels()).toEqual([
+      "Params",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    fireEvent.click(screen.getByRole("tab", { name: "Response" }));
+    expect(labels()).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "Response",
+    ]);
+  });
+
   it("URL 을 고치고 Enter → 저장이 끝난 뒤에 실행", async () => {
     let finish: () => void = () => {};
     applyDataChange.mockImplementationOnce(
@@ -442,10 +474,10 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     expect(secret()).toBe("OLD");
   });
 
-  // 2026-12-23 — 인증 탭이 바꾸는 항목은 자기가 마지막으로 쓴 것이다. 편집마다 요청을 다시 읽어 추측하면
-  // 앞 편집이 남긴 행 (다른 secret 참조 헤더 · 이름이 API key 같은 쿼리) 이 다음 편집에서 지워지거나,
-  // 자기가 쓴 항목이 남아 secret 이 두 곳에 실린다.
-  it("Auth 탭 — 이어서 바꿔도 자기가 쓴 항목만 바꾼다 (다른 행은 남고 secret 은 한 곳)", async () => {
+  // 2026-12-23 — 인증 탭이 바꾸는 항목은 자기가 정해 정의에 저장한 것이다 (`auth`). 편집마다 · 편집기를 열
+  // 때마다 요청을 다시 읽어 추측하면 앞 편집이 남긴 행 (다른 secret 참조 헤더 · 이름이 API key 같은 쿼리) 이
+  // 다음 편집에서 지워지거나, 자기가 쓴 항목이 남아 secret 이 두 곳에 실린다.
+  it("Auth 탭 — 이어서 바꿔도 · 다시 열어도 자기가 쓴 항목만 바꾼다 (다른 행은 남고 secret 은 한 곳)", async () => {
     let current = {
       ...endpoint,
       headers: [
@@ -464,18 +496,23 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
           initialTab="auth"
         />,
       );
-    const view = render(at());
+    let view = render(at());
     const user = userEvent.setup();
     /** The store's part: the definition saved comes back as the endpoint. */
     const saved = async () => {
       await waitFor(() => expect(applyDataChange).toHaveBeenCalled());
       const next = (
-        lastOps()![0] as unknown as { endpoint: Partial<ApiEndpoint> }
+        lastOps()![0] as unknown as {
+          endpoint: Partial<ApiEndpoint> & {
+            auth?: ApiEndpoint["auth"] | null;
+          };
+        }
       ).endpoint;
       current = {
         ...current,
         headers: next.headers,
         queryParams: next.queryParams,
+        auth: next.auth ?? undefined,
       } as ApiEndpoint;
       applyDataChange.mockClear();
       view.rerender(at());
@@ -520,6 +557,55 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
       screen.getByRole("group", { name: "Key name" }).querySelector("input")!
         .value,
     ).toBe("X-Foo");
+    expect(current.auth).toEqual({
+      type: "apiKey",
+      in: "header",
+      name: "X-Foo",
+      secretName: "ORDERS_KEY",
+    });
+    // The editor closed and opened again (another API chosen and back · a reload): the preset is
+    // the one stored — `X-Client`, the first vault reference, is not taken for it.
+    view.unmount();
+    view = render(at());
+    expect(
+      screen.getByRole("group", { name: "Key name" }).querySelector("input")!
+        .value,
+    ).toBe("X-Foo");
+    const reopened = screen
+      .getByRole("group", { name: "Secret name" })
+      .querySelector("input")!;
+    fireEvent.change(reopened, { target: { value: "NEXT" } });
+    fireEvent.blur(reopened);
+    expect(await saved()).toEqual([
+      "X-Client: {{secret.B}}",
+      "X-Foo: {{secret.NEXT}}",
+      "?key=k",
+    ]);
+    // Its row removed in the Headers tab: no preset is shown (not `X-Client`), and choosing one
+    // again leaves `X-Client` alone.
+    current = {
+      ...current,
+      headers: [{ key: "X-Client", value: "{{secret.B}}", enabled: true }],
+    } as ApiEndpoint;
+    view.unmount();
+    view = render(at());
+    expect(screen.queryByRole("group", { name: "Key name" })).toBeNull();
+    await choose(/None/, "API key");
+    expect(await saved()).toEqual([
+      "X-Client: {{secret.B}}",
+      "X-API-Key: {{secret.ORDERS_KEY}}",
+      "?key=k",
+    ]);
+    const again = screen
+      .getByRole("group", { name: "Key name" })
+      .querySelector("input")!;
+    fireEvent.change(again, { target: { value: "X-Foo" } });
+    fireEvent.blur(again);
+    expect(await saved()).toEqual([
+      "X-Client: {{secret.B}}",
+      "X-Foo: {{secret.ORDERS_KEY}}",
+      "?key=k",
+    ]);
     await choose(/API key/, "Bearer token");
     expect(await saved()).toEqual([
       "X-Client: {{secret.B}}",
@@ -527,14 +613,20 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
       "?key=k",
     ]);
 
-    // The last edit undone (the request shows the one before it): the tab follows, and its next
-    // edit replaces that entry.
+    // The last edit undone (the definition before it — rows and preset): the tab follows, and its
+    // next edit replaces that entry.
     current = {
       ...current,
       headers: [
         { key: "X-Client", value: "{{secret.B}}", enabled: true },
         { key: "X-Foo", value: "{{secret.ORDERS_KEY}}", enabled: true },
       ],
+      auth: {
+        type: "apiKey",
+        in: "header",
+        name: "X-Foo",
+        secretName: "ORDERS_KEY",
+      },
     } as ApiEndpoint;
     view.rerender(at());
     const keyName = () =>
@@ -552,6 +644,11 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     // the tab shows it.
     await choose(/API key/, "None");
     expect(await saved()).toEqual(["X-Client: {{secret.B}}", "?key=k"]);
+    expect(current.auth).toEqual({ type: "none" });
+    // (Opened again it is still none: `X-Client` is the user's own row.)
+    view.unmount();
+    view = render(at());
+    expect(screen.queryByRole("group", { name: "Secret name" })).toBeNull();
     current = {
       ...current,
       headers: [
@@ -564,6 +661,31 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
       screen.getByRole("group", { name: "Secret name" }).querySelector("input")!
         .value,
     ).toBe("Z");
+  });
+
+  it("붙여 넣은 cURL 은 다른 요청이다 — 저장된 인증 방식을 지운다 (인증 탭이 붙여 넣은 행을 읽는다)", async () => {
+    render(
+      wrap(
+        <ApiEndpointEditor
+          endpoint={{ ...endpoint, auth: { type: "none" } } as ApiEndpoint}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    fireEvent.paste(screen.getByRole("textbox", { name: "URL" }), {
+      clipboardData: {
+        getData: () =>
+          "curl https://api.test/items -H 'Authorization: Bearer {{secret.T}}'",
+      },
+    });
+    await waitFor(() => expect(applyDataChange).toHaveBeenCalled());
+    const saved = (
+      lastOps()![0] as unknown as {
+        endpoint: { auth: unknown; headers: { key: string }[] };
+      }
+    ).endpoint;
+    expect(saved.auth).toBeNull();
+    expect(saved.headers.map((h) => h.key)).toEqual(["Authorization"]);
   });
 
   it("Auth 탭 — 저장된 secret 이름을 보이고 바꾸지 않은 blur 는 쓰지 않는다", async () => {

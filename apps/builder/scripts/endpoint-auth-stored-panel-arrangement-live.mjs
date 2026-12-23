@@ -1,0 +1,507 @@
+#!/usr/bin/env node
+// What was left after the panel-reopen · auth-preset fix (2026-12-23), each in a new project of its
+// own browser profile:
+//   L. the Auth tab's preset is stored in the API's definition (`auth`): another API chosen and
+//      back, the page loaded again — the tab shows the preset it set; a vault reference the user
+//      wrote under a name of their own is not taken for it (never set · set · its row removed in
+//      the Headers tab), and an undo takes an edit back with its preset.
+//   M. a Data panel 228 wide: the API editor's five tabs are in view (the selected one with its
+//      whole label), and the URL has a row's width beside Send.
+//   N. the layout reset: the Navigator's column is as wide as the Navigator asks for (228) — with
+//      Data shown in it too.
+//   O. a boundary moved in a low window: let go, the window shows what the user left; a high window
+//      shows one column again, the two panels at the heights given. The width of the column the
+//      low window made: kept there, one column in a high window.
+//   P. a Builder first opened in a low window: a panel opened there has its own height in a high one.
+//   BUILDER_URL=http://localhost:5173 LOCALE=ko-KR node apps/builder/scripts/endpoint-auth-stored-panel-arrangement-live.mjs [out-dir]
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { loadStorageState } from "./perf-baseline.mjs";
+
+const OUT =
+  process.argv[2] ?? "/private/tmp/endpoint-auth-stored-panel-arrangement-live";
+mkdirSync(OUT, { recursive: true });
+const BASE = process.env.BUILDER_URL ?? "http://localhost:5173";
+const LOCALE = process.env.LOCALE ?? "ko-KR";
+const T = LOCALE.startsWith("ko")
+  ? {
+      data: "데이터",
+      navigator: "탐색기",
+      components: "컴포넌트",
+      secretName: "secret 이름",
+      auth: "인증",
+      apiKey: "API Key",
+      none: "없음",
+      keyName: "키 이름",
+      reset: "패널 레이아웃 초기화",
+    }
+  : {
+      data: "Data",
+      navigator: "Navigator",
+      components: "Components",
+      secretName: "Secret name",
+      auth: "Auth",
+      apiKey: "API key",
+      none: "None",
+      keyName: "Key name",
+      reset: "Reset panel layout",
+    };
+const TALL = { width: 1700, height: 1500 };
+const LOW = { width: 1700, height: 560 };
+
+const browser = await chromium.launch({ channel: "chrome" });
+const errors = [];
+const results = [];
+const check = (id, ok, detail) => {
+  results.push(ok);
+  console.log(`${ok ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail)}`);
+};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A Builder with a new project, in a browser profile of its own (a default panel layout). */
+async function builder(name, viewport = TALL) {
+  const context = await browser.newContext({
+    storageState: loadStorageState(
+      new URL("./.auth-session.json", import.meta.url).pathname,
+      new URL(BASE).origin,
+    ),
+    locale: LOCALE,
+    viewport,
+  });
+  await context.addInitScript(
+    (locale) => localStorage.setItem("composition-locale", locale),
+    LOCALE,
+  );
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  const ready = async () => {
+    await page.waitForFunction(
+      () => window.__COMPOSITION_CATALOG__?.workspace,
+      null,
+      { timeout: 30000 },
+    );
+    await page.waitForTimeout(1500);
+  };
+  await page.goto(`${BASE}/dashboard`);
+  await page
+    .getByRole("button", { name: /new project|새 프로젝트/i })
+    .first()
+    .click();
+  await page.waitForTimeout(300);
+  await page.keyboard.type(name);
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/builder\//, { timeout: 30000 });
+  await ready();
+  const rail = (label) =>
+    page.locator(`.panel-toggle-rail button[aria-label="${label}"]`);
+  const toggle = async (label, on) => {
+    if (((await rail(label).getAttribute("aria-pressed")) === "true") !== on)
+      await rail(label).click();
+    await page.waitForTimeout(700); // (the frame's move, and the layout's save)
+  };
+  /** The shown panels' frames, rounded. */
+  const frames = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll(".panel-wrapper[data-panel]")]
+          .map((node) => [node.dataset.panel, node.getBoundingClientRect()])
+          .filter(([, box]) => box.width > 0 && box.height > 0)
+          .map(([id, box]) => [
+            id,
+            [box.x, box.y, box.width, box.height].map(Math.round),
+          ]),
+      ),
+    );
+  const size = async (next) => {
+    await page.setViewportSize(next);
+    await page.waitForTimeout(600);
+  };
+  const reload = async () => {
+    await page.reload();
+    await ready();
+  };
+  /** A header menu entry, found by its name (the menu's search lists the submenus' entries). */
+  const menu = async (label) => {
+    await page.locator("button.header-menu-button").click();
+    await page.waitForTimeout(400);
+    await page.keyboard.type(label);
+    await page.waitForTimeout(500);
+    await page
+      .locator('[role="menu"] [role^="menuitem"]')
+      .filter({ hasText: label })
+      .first()
+      .click();
+    await page.waitForTimeout(900);
+  };
+  return {
+    page,
+    toggle,
+    menu,
+    frames,
+    size,
+    reload,
+    shot: (file) => page.screenshot({ path: `${OUT}/${file}.png` }),
+    close: () => context.close(),
+  };
+}
+
+const endpointOf = (name, headers, auth) => ({
+  ...(auth ? { auth } : {}),
+  kind: "endpoint",
+  id: `data:endpoint:${name}`,
+  name,
+  method: "GET",
+  baseUrl: "https://api.test",
+  path: `/${name}`,
+  headers,
+  queryParams: [],
+  bodyType: "none",
+  bodyTemplate: "",
+  responseMapping: { dataPath: "" },
+  executionMode: "client",
+});
+
+try {
+  // L · M — Data alone: the whole width it first opens at (the list beside the editor), then 228
+  let b = await builder("endpoint auth stored live");
+  await b.toggle(T.data, true);
+  await b.page.evaluate(
+    (entries) => {
+      const h = window.__COMPOSITION_CATALOG__;
+      h.workspace.execute(
+        h.commands.setDataEntries({ label: "data", puts: entries }),
+      );
+    },
+    [
+      // (A vault reference the user wrote under a name of their own — the Auth tab never set here.)
+      endpointOf("api", [
+        { key: "X-Signature", value: "{{secret.SIG}}", enabled: true },
+      ]),
+      endpointOf("other", []),
+    ],
+  );
+  await b.page.waitForTimeout(800);
+  const panel = b.page.locator(".datatable-panel");
+  const openApi = async (name) => {
+    await panel.locator(".panel-tab").nth(1).click();
+    await b.page.waitForTimeout(400);
+    await panel
+      .locator(".datatable-surface-list .elementItem")
+      .filter({ hasText: name })
+      .first()
+      .click();
+    await b.page.waitForTimeout(800);
+  };
+  const tabs = panel.locator(".datatable-api-tabs .panel-tab");
+  const body = panel.locator('.datatable-api-tabs [role="tabpanel"]');
+  const entry = (name = "api") =>
+    b.page.evaluate((id) => {
+      const found =
+        window.__COMPOSITION_CATALOG__.workspace.runtime.graph.getEntry(id);
+      return {
+        headers: found.headers.map((header) => [header.key, header.value]),
+        auth: found.auth ?? null,
+      };
+    }, `data:endpoint:${name}`);
+  const choose = async (field, option) => {
+    await body
+      .locator(`button[aria-haspopup="listbox"][aria-label="${field}"]`)
+      .click();
+    await b.page.waitForTimeout(300);
+    await b.page.getByRole("option", { name: option, exact: true }).click();
+    await b.page.waitForTimeout(800);
+  };
+  const field = (legend) =>
+    body
+      .getByText(legend, { exact: true })
+      .locator("xpath=following::input[1]");
+  const type = async (legend, value) => {
+    await field(legend).fill(value);
+    await field(legend).press("Tab");
+    await b.page.waitForTimeout(800);
+  };
+  const authShown = async () => ({
+    preset: (
+      await body
+        .locator(`button[aria-haspopup="listbox"][aria-label="${T.auth}"]`)
+        .innerText()
+    ).trim(),
+    keyName: await field(T.keyName)
+      .inputValue({ timeout: 1500 })
+      .catch(() => null),
+  });
+  const authTab = async () => {
+    await tabs.nth(3).click();
+    await b.page.waitForTimeout(400);
+  };
+
+  await openApi("api");
+  await authTab();
+  const first = await authShown();
+  await choose(T.auth, T.apiKey);
+  await type(T.keyName, "X-Service-Key");
+  const set = await entry();
+  const secret = set.auth?.secretName;
+  const signature = ["X-Signature", "{{secret.SIG}}"];
+  check(
+    "L a vault reference of the user's own, no preset set yet: none is shown; an API key set: the definition stores the preset, the request carries its row beside that reference",
+    first.preset.includes(T.none) &&
+      first.keyName === null &&
+      same(set.auth, {
+        type: "apiKey",
+        in: "header",
+        name: "X-Service-Key",
+        secretName: secret,
+      }) &&
+      same(set.headers, [signature, ["X-Service-Key", `{{secret.${secret}}}`]]),
+    { first, set },
+  );
+  await openApi("other");
+  await openApi("api");
+  await authTab();
+  const back = await authShown();
+  await b.reload();
+  await openApi("api");
+  await authTab();
+  const loaded = await authShown();
+  check(
+    "L another API chosen and back, then the page loaded again: the Auth tab shows the preset it set (not the first vault reference)",
+    back.keyName === "X-Service-Key" && loaded.keyName === "X-Service-Key",
+    { back, loaded },
+  );
+  await b.shot("l-auth-reopened");
+  // The preset's row removed in the Headers tab
+  await tabs.nth(1).click();
+  await b.page.waitForTimeout(400);
+  await body
+    .locator(".datatable-kv-row")
+    .filter({ has: b.page.locator('input[value="X-Service-Key"]') })
+    .locator(".datatable-kv-remove")
+    .click();
+  await b.page.waitForTimeout(900);
+  await authTab();
+  const removed = { shown: await authShown(), saved: await entry() };
+  await choose(T.auth, T.apiKey);
+  const chosenAgain = await entry();
+  check(
+    "L its row removed in the Headers tab: no preset is shown (the request's own vault reference is not taken for it), and one chosen again leaves that row",
+    removed.shown.preset.includes(T.none) &&
+      removed.shown.keyName === null &&
+      same(removed.saved.headers, [signature]) &&
+      chosenAgain.headers.length === 2 &&
+      same(chosenAgain.headers[0], signature) &&
+      chosenAgain.auth?.type === "apiKey",
+    { removed, chosenAgain },
+  );
+  // None stored, loaded again; then an undo takes the edit back with its preset
+  await choose(T.auth, T.none);
+  const none = await entry();
+  await b.reload();
+  await openApi("api");
+  await authTab();
+  const noneLoaded = await authShown();
+  await choose(T.auth, T.apiKey);
+  const before = await entry();
+  await b.page.evaluate(() => document.activeElement?.blur?.());
+  await b.page.keyboard.press("Meta+z");
+  await b.page.waitForTimeout(900);
+  const undone = { saved: await entry(), shown: await authShown() };
+  check(
+    "L no preset stored and loaded again: none is shown beside the vault reference; an API key chosen and undone: the definition and the tab are back at none",
+    same(none.auth, { type: "none" }) &&
+      noneLoaded.preset.includes(T.none) &&
+      before.auth?.type === "apiKey" &&
+      same(undone.saved, none) &&
+      undone.shown.preset.includes(T.none),
+    { none, noneLoaded, before, undone },
+  );
+
+  // M — the panel at its least width
+  const wide = (await b.frames()).datatable;
+  const edge = b.page
+    .locator(".panel-resize-handle:not(.panel-cluster-splitter)")
+    .filter({ visible: true });
+  const handle = await edge.evaluateAll((nodes, right) => {
+    const found = nodes
+      .map((node) => node.getBoundingClientRect())
+      .find(
+        (box) => box.width <= 12 && Math.abs(box.x + box.width / 2 - right) < 8,
+      );
+    return found && [found.x + found.width / 2, found.y + found.height / 2];
+  }, wide[0] + wide[2]);
+  if (handle && wide[2] > 228) {
+    await b.page.mouse.move(handle[0], handle[1]);
+    await b.page.mouse.down();
+    await b.page.mouse.move(handle[0] - 600, handle[1], { steps: 8 });
+    await b.page.mouse.move(0, handle[1], { steps: 8 });
+    await b.page.mouse.up();
+    await b.page.waitForTimeout(700);
+  }
+  const narrow = (await b.frames()).datatable;
+  const row = panel.locator(".datatable-api-tabs .panel-tablist");
+  const tabRow = [];
+  for (let index = 0; index < 5; index += 1) {
+    await tabs.nth(index).click();
+    await b.page.waitForTimeout(250);
+    tabRow.push(
+      await row.evaluate((list) => {
+        const inkOf = (node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect().width;
+        };
+        const box = list.getBoundingClientRect();
+        const items = [...list.querySelectorAll(".panel-tab")];
+        const label = list.querySelector(
+          ".panel-tab[data-selected] .panel-tab-label",
+        );
+        return {
+          label: label?.textContent,
+          // (The text's own width against its box — `scrollWidth` rounds a cut of under a pixel away.)
+          whole: label
+            ? inkOf(label) <= label.getBoundingClientRect().width
+            : false,
+          named: items.every((item) => item.getAttribute("aria-label")),
+          icons: items.every((item) => {
+            const icon = item.querySelector("svg")?.getBoundingClientRect();
+            return (
+              icon &&
+              icon.width >= 12 &&
+              icon.left >= box.left &&
+              icon.right <= box.right + 0.5
+            );
+          }),
+        };
+      }),
+    );
+  }
+  const bar = await panel.locator(".datatable-api-bar").evaluate((node) => {
+    const box = (selector) => {
+      const found = node.querySelector(selector).getBoundingClientRect();
+      return [found.x, found.y, found.width, found.height].map(Math.round);
+    };
+    return {
+      method: box(".datatable-api-method"),
+      url: box(".datatable-api-url"),
+      send: box(".control-button"),
+    };
+  });
+  check(
+    "M a Data panel 228 wide: the editor's five tabs are in view — the selected one with its whole label — and the URL has the row beside Send",
+    narrow[2] === 228 &&
+      tabRow.length === 5 &&
+      tabRow.every((tab) => tab.label && tab.whole && tab.named && tab.icons) &&
+      bar.url[2] >= 120 &&
+      bar.url[1] === bar.send[1] &&
+      bar.method[1] < bar.url[1],
+    { narrow, tabRow, bar },
+  );
+  await b.shot("m-api-editor-228");
+  await b.close();
+
+  // N — the layout reset
+  b = await builder("panel reset width live");
+  await b.toggle(T.navigator, true);
+  await b.menu(T.reset);
+  const reset = await b.frames();
+  check(
+    "N the layout reset with the Navigator shown: its column is 228 wide",
+    reset.navigator?.[2] === 228,
+    reset,
+  );
+  await b.shot("n-reset");
+  await b.toggle(T.data, true);
+  await b.menu(T.reset);
+  const resetBoth = await b.frames();
+  check(
+    "N the layout reset with the Navigator and Data shown: both stand 228 wide in one column",
+    resetBoth.navigator?.[2] === 228 &&
+      resetBoth.datatable?.[2] === 228 &&
+      resetBoth.datatable[0] === resetBoth.navigator[0],
+    resetBoth,
+  );
+  await b.toggle(T.data, false);
+
+  // O — a boundary moved in a low window
+  await b.toggle(T.components, true);
+  await b.toggle(T.data, true);
+  const arranged = await b.frames();
+  await b.size(LOW);
+  const low = await b.frames();
+  const between = low.navigator[1] + low.navigator[3] + 2;
+  const x = low.navigator[0] + low.navigator[2] / 2;
+  await b.page.mouse.move(x, between);
+  await b.page.mouse.down();
+  await b.page.mouse.move(x, between - 20, { steps: 4 });
+  await b.page.mouse.move(x, between - 40, { steps: 4 });
+  const dragged = await b.frames();
+  await b.page.mouse.up();
+  await b.page.waitForTimeout(800);
+  const let_go = await b.frames();
+  await b.size(TALL);
+  const high = await b.frames();
+  check(
+    "O a boundary moved in the low window: let go, the window shows what the user left; a high window shows one column, the two panels at the heights given, Data at its own",
+    arranged.datatable[0] === arranged.navigator[0] &&
+      low.datatable[0] > low.navigator[0] &&
+      dragged.navigator[3] === low.navigator[3] - 40 &&
+      same(let_go, dragged) &&
+      high.navigator[0] === high.components[0] &&
+      high.datatable[0] === high.navigator[0] &&
+      high.navigator[3] === dragged.navigator[3] &&
+      high.components[3] === dragged.components[3] &&
+      high.datatable[3] === arranged.datatable[3],
+    { arranged, low, dragged, let_go, high },
+  );
+  await b.shot("o-high-after-low-drag");
+  await b.size(LOW);
+  const lowAgain = await b.frames();
+  const right = lowAgain.datatable[0] + lowAgain.datatable[2];
+  const middle = lowAgain.datatable[1] + lowAgain.datatable[3] / 2;
+  await b.page.mouse.move(right + 1, middle);
+  await b.page.mouse.down();
+  await b.page.mouse.move(right + 40, middle, { steps: 4 });
+  await b.page.mouse.move(right + 71, middle, { steps: 4 });
+  const widened = await b.frames();
+  await b.page.mouse.up();
+  await b.page.waitForTimeout(800);
+  const widenedLetGo = await b.frames();
+  await b.size(TALL);
+  const highOne = await b.frames();
+  await b.size(LOW);
+  await b.reload();
+  const lowLoaded = await b.frames();
+  check(
+    "O the width of the column the low window made: let go as left, one column in a high window, that width again in the low one (loaded again too)",
+    widened.datatable[2] > lowAgain.datatable[2] + 50 &&
+      same(widenedLetGo, widened) &&
+      same(highOne, high) &&
+      same(lowLoaded, widened),
+    { lowAgain, widened, widenedLetGo, highOne, lowLoaded },
+  );
+  await b.close();
+
+  // P — a Builder first opened in a low window
+  b = await builder("panel first run low live", { width: 1700, height: 460 });
+  await b.toggle(T.components, true);
+  const lowFirst = await b.frames();
+  await b.size(TALL);
+  const grown = await b.frames();
+  check(
+    "P Components opened in a Builder first opened 460 high: in a high window it has its own height (520)",
+    lowFirst.components[3] < 460 && grown.components[3] === 520,
+    { lowFirst, grown },
+  );
+  await b.close();
+} catch (error) {
+  check("the run", false, {
+    error: String(error.stack ?? error).slice(0, 600),
+  });
+} finally {
+  check("no page error", errors.length === 0, errors.slice(0, 5));
+  await browser.close(); // (the projects lived in this run's own browser profiles)
+  const pass = results.filter(Boolean).length;
+  console.log(`${pass}/${results.length}`);
+  process.exit(pass === results.length ? 0 : 1);
+}

@@ -283,9 +283,14 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      ActionButtonGroup은 버튼 3개, Toolbar는 아이콘 버튼 6개와 구분선으로 구성한다.
  * 107 — Chart와 ColorSwatchPicker의 기본 색은 공통 Accent 프리셋에서 파생한다.
  *      ColorSwatchPicker 원본 항목이 12개에서 10개로 변경된다. 옛 106 문서는 변환 없이 거절한다.
+ * 108 — ADR-351: 계층을 표에 한 번 선언한다 (자기 표를 가리키는 참조의 `reference.hierarchy`). 화면의
+ *      계층 연결은 그 선언을 가리킨다. 옛 107 문서는 변환 없이 거절한다.
+ * 109 — API 정의가 인증 방식을 저장한다 (`EndpointEntry.auth` — 인증 탭이 정한 방식과 vault 이름. 항목
+ *      자체는 그대로 `headers` · `queryParams` 에 있다). 닫힌 키 목록이 넓어진다. 옛 108 문서는 변환 없이
+ *      거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 108 as const;
+export const LIBRARY_CONTRACT_VERSION = 109 as const;
 
 export type EntryKind =
   | "project"
@@ -2197,6 +2202,20 @@ export type CollectionSaveConflict =
 /** ADR-286 사용자 결정 1 — a collection holds at most this many authored rows. */
 export const CATALOG_COLLECTION_ROW_LIMIT = 1000;
 /**
+ * The Auth tab's preset of an endpoint: which header · query entry is the credential's, and the
+ * vault name it references (the value stays in the vault). The entry itself is in `headers` ·
+ * `queryParams` — this names it, the request does not read it.
+ */
+export type EndpointAuth =
+  | { type: "none" }
+  | { type: "bearer" | "basic"; secretName: string }
+  | {
+      type: "apiKey";
+      in: "header" | "query";
+      name: string;
+      secretName: string;
+    };
+/**
  * ADR-286 Decision 1 — an API endpoint's definition (request · response · server run). A server
  * run names its secrets (`serverConfig.secretMappings[].vaultKey`); their values stay server side.
  */
@@ -2219,6 +2238,8 @@ export interface EndpointEntry {
   bodyTemplate?: string;
   responseMapping: Readonly<Record<string, unknown>> & { dataPath: string };
   querySerialization?: Readonly<Record<string, unknown>>;
+  /** The preset the Auth tab set (absent = never set there: the tab reads the request). */
+  auth?: EndpointAuth;
   /** The collection the response fills. */
   targetCollectionId?: DataCollectionId;
   executionMode: "client" | "server";

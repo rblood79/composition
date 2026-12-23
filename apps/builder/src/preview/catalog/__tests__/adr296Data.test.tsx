@@ -148,6 +148,63 @@ describe("ADR-296 Phase 3 — data · api · state files", () => {
     expect(h.graph().revision).toBe(before);
   });
 
+  // 2026-12-23 (contract 109) — the Auth tab's preset is part of the endpoint's definition: it
+  // travels through the endpoint's file, and the document takes only its names (never a value).
+  it("an endpoint's Auth preset travels through its file; another shape is refused", async () => {
+    const h = await open();
+    const saveOrder = entry<EndpointEntry>(h, "data:endpoint:saveOrder");
+    const withAuth = (auth: unknown) =>
+      setEndpoint({
+        entry: {
+          ...saveOrder,
+          headers: [{ key: "X-Key", value: "{{secret.K}}", enabled: true }],
+          auth,
+        } as EndpointEntry,
+      });
+    h.run(
+      withAuth({
+        type: "apiKey",
+        in: "header",
+        name: "X-Key",
+        secretName: "K",
+      }),
+    );
+    const s = session(h);
+    expect(code(s, "src/api/saveOrder.ts")).toContain(
+      "auth: {type: 'apiKey', in: 'header', name: 'X-Key', secretName: 'K'}",
+    );
+    const before = h.graph().revision;
+    expect(
+      catalogCodeViewProjectApply(h.workspace, s, [
+        {
+          path: "src/api/saveOrder.ts",
+          edited: code(s, "src/api/saveOrder.ts"),
+          changes: [],
+        },
+      ]).rejected,
+    ).toEqual([]);
+    expect(h.graph().revision).toBe(before);
+    const result = apply(h, s, {
+      "src/api/saveOrder.ts": (text) =>
+        text.replace(
+          "auth: {type: 'apiKey', in: 'header', name: 'X-Key', secretName: 'K'}",
+          "auth: {type: 'none'}",
+        ),
+    });
+    expect(result.rejected).toEqual([]);
+    expect(entry<EndpointEntry>(h, "data:endpoint:saveOrder").auth).toEqual({
+      type: "none",
+    });
+    for (const wrong of [
+      { type: "apiKey", secretName: "K" },
+      { type: "bearer", secretName: "K", value: "sk-REAL" },
+      { type: "none", secretName: "K" },
+      { type: "token", secretName: "K" },
+      { type: "apiKey", in: "body", name: "X-Key", secretName: "K" },
+    ])
+      expect(() => h.run(withAuth(wrong)), JSON.stringify(wrong)).toThrow();
+  });
+
   it("edits: a row and a field (data), a timeout (api), a start · persist (state) — the Data panel's commands", async () => {
     const h = await open();
     let s = session(h);

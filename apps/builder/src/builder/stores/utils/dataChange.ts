@@ -477,6 +477,15 @@ function withResponsePaths(
   return next;
 }
 
+/** A draft's Auth preset: a value sets it, `null` clears it, none keeps it. */
+function withAuth(
+  existing: ApiEndpoint | undefined,
+  draft: ApiEndpointDraft,
+): Pick<ApiEndpoint, "auth"> {
+  const value = draft.auth === undefined ? existing?.auth : draft.auth;
+  return value ? { auth: value } : {};
+}
+
 /** ADR-284 — a draft's query format: a value sets it, `null` clears it, none keeps it. */
 function withQuerySerialization(
   existing: ApiEndpoint | undefined,
@@ -520,6 +529,8 @@ export function toEndpointDraft(endpoint: ApiEndpoint): ApiEndpointDraft {
     treeCountPath: endpoint.responseMapping?.treeCountPath ?? "",
     keysUnique: endpoint.responseMapping?.keysUnique === true,
     querySerialization: endpoint.querySerialization ?? null,
+    // (Always — `null` = none stored, so an undo takes a preset the Auth tab set away again.)
+    auth: endpoint.auth ?? null,
     ...(endpoint.targetCollectionId !== undefined
       ? { targetCollectionId: endpoint.targetCollectionId }
       : {}),
@@ -641,6 +652,7 @@ function reduceDefineEndpoint(
         ? { uploadDryRun: draft.uploadDryRun }
         : {}),
       ...withQuerySerialization(existing, draft),
+      ...withAuth(existing, draft),
       responseMapping: withResponsePaths(
         draft.dataPath !== undefined
           ? { ...existing.responseMapping, dataPath: draft.dataPath }
@@ -653,6 +665,7 @@ function reduceDefineEndpoint(
       updated_at: stamp,
     };
     if (draft.querySerialization === null) delete next.querySerialization;
+    if (draft.auth === null) delete next.auth;
     apiEndpoints.delete(existing.name);
     apiEndpoints.set(name, next);
     out.endpointsUpserted.add(existing.id);
@@ -689,6 +702,7 @@ function reduceDefineEndpoint(
       draft,
     ),
     ...withQuerySerialization(undefined, draft),
+    ...withAuth(undefined, draft),
     ...(draft.targetCollectionId !== undefined
       ? { targetCollectionId: draft.targetCollectionId }
       : {}),

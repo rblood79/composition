@@ -441,6 +441,27 @@ export const ApiEndpointDraftSchema = z.object({
     })
     .nullable()
     .optional(),
+  /**
+   * The Auth tab's preset — which entry of `headers` · `queryParams` is the credential's (`null`
+   * clears it: the tab reads the request again). The entry itself travels in those rows.
+   */
+  auth: z
+    .discriminatedUnion("type", [
+      z.object({ type: z.literal("none") }).strict(),
+      z
+        .object({ type: z.enum(["bearer", "basic"]), secretName: z.string() })
+        .strict(),
+      z
+        .object({
+          type: z.literal("apiKey"),
+          in: z.enum(["header", "query"]),
+          name: z.string(),
+          secretName: z.string(),
+        })
+        .strict(),
+    ])
+    .nullable()
+    .optional(),
   targetCollectionId: z.string().optional(),
   /** ADR-201 Phase 4 — preview FileUpload 전송 dry-run 토글 (false = 실전송). */
   uploadDryRun: z.boolean().optional(),

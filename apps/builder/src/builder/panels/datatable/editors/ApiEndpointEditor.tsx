@@ -24,7 +24,14 @@ import {
   useState,
   type ClipboardEvent,
 } from "react";
-import { Play } from "lucide-react";
+import {
+  FileJson,
+  KeyRound,
+  Play,
+  Reply,
+  Rows3,
+  SlidersHorizontal,
+} from "lucide-react";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { isImeComposing } from "@/builder/utils/imeComposition";
 
@@ -32,7 +39,7 @@ const AddIcon = ACTION_ICONS.add;
 const DeleteIcon = ACTION_ICONS.delete;
 import type { DataOp } from "@composition/shared";
 import { Button } from "react-aria-components/Button";
-import { Tab, TabList, TabPanel, Tabs } from "react-aria-components/Tabs";
+import { TabPanel, Tabs } from "react-aria-components/Tabs";
 import { useI18n } from "../../../../i18n";
 import type {
   ApiEndpoint,
@@ -43,6 +50,10 @@ import type {
 } from "../../../../types/builder/data.types";
 import { iconSmall } from "../../../../utils/ui/uiConstants";
 import { panelContents } from "../../../components/panel/panelContentsUtils";
+import {
+  PanelIconTabList,
+  type PanelIconTab,
+} from "../../../components/panel/PanelIconTabList";
 import { Section } from "../../../components/panel/Section";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
 import { PropertyInput } from "../../../components/property/PropertyInput";
@@ -77,13 +88,7 @@ import {
 } from "../../../stores/utils/uploadEndpointProbe";
 import { PropertySwitch } from "../../../components/property/PropertySwitch";
 import { announceDataPanelStatus } from "../stores/dataPanelStatusStore";
-import {
-  currentAuthPreset,
-  detectAuthPreset,
-  withAuthPreset,
-  type AppliedAuthPreset,
-  type AuthPreset,
-} from "./authPreset";
+import { authPresetOf, withAuthPreset, type AuthPreset } from "./authPreset";
 import { buildSaveApiAsTableOps } from "./saveApiAsTable";
 import { QueryFormatSection } from "./QueryFormatSection";
 import { recommendArrayPaths } from "../utils/responseSchema";
@@ -132,11 +137,6 @@ export function ApiEndpointEditor({
   const [tab, setTab] = useState<ApiTab>(
     (initialTab as ApiTab | undefined) ?? "params",
   );
-  // The Auth tab's edits of this endpoint, kept here: the tab is unmounted while another is shown.
-  const [authEdits, setAuthEdits] = useState<{
-    id: string;
-    edits: readonly AppliedAuthPreset[];
-  }>({ id: endpoint.id, edits: NO_AUTH_EDITS });
   const savedUrl = `${endpoint.baseUrl}${endpoint.path}`;
   const [urlDraft, setUrlDraft] = useState(savedUrl);
   // (A blur already saved the URL: the Send right after does not save it again — `latest`.)
@@ -208,6 +208,8 @@ export function ApiEndpointEditor({
             queryParams: draft.queryParams,
             bodyType: draft.bodyType,
             bodyTemplate: draft.bodyTemplate,
+            // (Another request altogether: the Auth tab reads the pasted rows.)
+            auth: undefined,
           });
           announceDataPanelStatus(dt("apiCurlPasted"));
           return;
@@ -231,6 +233,18 @@ export function ApiEndpointEditor({
   };
 
   const isProd = !import.meta.env.DEV;
+  // Five tabs do not fit the panel's narrowest width (228) as words: the panel icon tab row — the
+  // selected tab alone carries its label, the others their icon and name (`PanelIconTabList`).
+  const tabs = useMemo<PanelIconTab<ApiTab>[]>(
+    () => [
+      { id: "params", label: dt("apiTabParams"), Icon: SlidersHorizontal },
+      { id: "headers", label: dt("headers"), Icon: Rows3 },
+      { id: "body", label: dt("body"), Icon: FileJson },
+      { id: "auth", label: dt("apiTabAuth"), Icon: KeyRound },
+      { id: "response", label: dt("response"), Icon: Reply },
+    ],
+    [dt],
+  );
 
   return (
     <div className="datatable-api-editor">
@@ -286,23 +300,7 @@ export function ApiEndpointEditor({
         onSelectionChange={(key) => setTab(key as ApiTab)}
       >
         <div className="panel-header panel-tabrow">
-          <TabList className="panel-tablist" aria-label={dt("apiTabParams")}>
-            <Tab id="params" className="panel-tab">
-              <span className="panel-tab-label">{dt("apiTabParams")}</span>
-            </Tab>
-            <Tab id="headers" className="panel-tab">
-              <span className="panel-tab-label">{dt("headers")}</span>
-            </Tab>
-            <Tab id="body" className="panel-tab">
-              <span className="panel-tab-label">{dt("body")}</span>
-            </Tab>
-            <Tab id="auth" className="panel-tab">
-              <span className="panel-tab-label">{dt("apiTabAuth")}</span>
-            </Tab>
-            <Tab id="response" className="panel-tab">
-              <span className="panel-tab-label">{dt("response")}</span>
-            </Tab>
-          </TabList>
+          <PanelIconTabList tabs={tabs} aria-label={dt("apiTabParams")} />
         </div>
 
         <TabPanel id="params" className={panelContents()}>
@@ -386,23 +384,7 @@ export function ApiEndpointEditor({
           <BodyTab endpoint={endpoint} save={save} dt={dt} />
         </TabPanel>
         <TabPanel id="auth" className={panelContents()}>
-          <AuthTab
-            endpoint={endpoint}
-            save={save}
-            dt={dt}
-            edits={
-              authEdits.id === endpoint.id ? authEdits.edits : NO_AUTH_EDITS
-            }
-            onApplied={(edit) =>
-              setAuthEdits((kept) => ({
-                id: endpoint.id,
-                edits: [
-                  ...(kept.id === endpoint.id ? kept.edits : []),
-                  edit,
-                ].slice(-AUTH_EDITS_KEPT),
-              }))
-            }
-          />
+          <AuthTab endpoint={endpoint} save={save} dt={dt} />
         </TabPanel>
         <TabPanel id="response" className={panelContents()}>
           <ResponseTab endpoint={endpoint} run={run} dt={dt} save={save} />
@@ -833,32 +815,25 @@ function BodyTab({
 // Auth 탭 — 프리셋 + vault (원문은 이 기기에만, HC6)
 // ============================================
 
-const NO_AUTH_EDITS: readonly AppliedAuthPreset[] = [];
-/** As many of the tab's edits as an undo is likely to go back over. */
-const AUTH_EDITS_KEPT = 50;
-
 function AuthTab({
   endpoint,
   save,
   dt,
-  edits,
-  onApplied,
 }: {
   endpoint: ApiEndpoint;
   save: SaveFn;
   dt: DtFn;
-  /** This tab's edits of the endpoint — the request alone does not say which row is the preset's. */
-  edits: readonly AppliedAuthPreset[];
-  onApplied: (edit: AppliedAuthPreset) => void;
 }) {
+  // The preset the request carries: the one this tab stored (`endpoint.auth`), else read from the
+  // rows (`authPresetOf`).
   const detected = useMemo(
     () =>
-      currentAuthPreset(
+      authPresetOf(
         endpoint.headers ?? [],
         endpoint.queryParams ?? [],
-        edits,
+        endpoint.auth,
       ),
-    [endpoint.headers, endpoint.queryParams, edits],
+    [endpoint.headers, endpoint.queryParams, endpoint.auth],
   );
   const [preset, setPreset] = useState<AuthPreset["type"]>(detected.type);
   const [name, setName] = useState(
@@ -882,8 +857,8 @@ function AuthTab({
     void listSecretNames(endpoint.project_id, secretUrl).then(setSavedNames);
   }, [endpoint.project_id, secretUrl]);
 
-  // 프리셋을 헤더/쿼리 항목으로 반영 (현재 프리셋의 항목만 교체 — 이름을 정한 API Key 포함, 나머지는 보존).
-  // 현재 프리셋 (`detected`) = 이 탭의 편집 중 요청에 보이는 가장 최근 것 (`currentAuthPreset`).
+  // 프리셋을 헤더/쿼리 항목으로 반영하고 (현재 프리셋의 항목만 교체 — 이름을 정한 API Key 포함, 나머지는
+  // 보존) 정한 프리셋을 정의에 저장한다 — 다시 열 때 어느 행이 인증 항목인지 추측하지 않는다.
   const saves = useSavedDraft(JSON.stringify(detected), () => {
     setPreset(detected.type);
     if (detected.type === "apiKey") {
@@ -900,16 +875,11 @@ function AuthTab({
       auth,
       detected,
     );
-    const edit = {
-      auth,
-      reads: detectAuthPreset(next.headers, next.queryParams),
-    };
-    onApplied(edit);
     const read = JSON.stringify(
-      currentAuthPreset(next.headers, next.queryParams, [...edits, edit]),
+      authPresetOf(next.headers, next.queryParams, auth),
     );
     if (read !== saves.latest()) saves.sent(read);
-    void save(next);
+    void save({ ...next, auth });
   };
   /** A blur writes only a changed field (the shown value may be what the request already has). */
   const appliedSecret = "secretName" in detected ? detected.secretName : "";

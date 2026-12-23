@@ -67,6 +67,12 @@ export interface PanelWorkspaceRowV4 {
    * (`activatePanelWorkspacePanelV4`).
    */
   closedHere?: PanelWorkspaceClosedPlaceV4;
+  /**
+   * The width the user gave the column a low window goes on with this panel in
+   * (`moveRowsThatCannotFit`). That column is the window's, not the arrangement's — a higher window
+   * shows the panel in its own column again, and a low one the next column this wide.
+   */
+  overflowWidth?: number;
 }
 
 export interface PanelWorkspaceClosedPlaceV4 {
@@ -119,6 +125,12 @@ interface RawPanelWorkspaceRowV4 {
   panelId: string;
   height: number;
   closedHere?: { width: number; with: string[] };
+  overflowWidth?: number;
+}
+
+/** A row's `overflowWidth` as stored, or nothing where it is not one (it is only a preference). */
+function overflowWidthOf(value: unknown): { overflowWidth?: number } {
+  return isFiniteNumber(value) && value > 0 ? { overflowWidth: value } : {};
 }
 
 /** A row's `closedHere` as stored, or nothing where it is not one (it is only a preference). */
@@ -324,6 +336,7 @@ function parseRawLayout(
           panelId: rowValue.panelId,
           height: rowValue.height,
           ...(closedHere ? { closedHere } : {}),
+          ...overflowWidthOf(rowValue.overflowWidth),
         });
       }
       columns.push({ id: columnValue.id, width: columnValue.width, rows });
@@ -411,6 +424,7 @@ function rawToTypedLayout(
                 },
               }
             : {}),
+          ...overflowWidthOf(row.overflowWidth),
         })),
       })),
     })),
@@ -506,7 +520,10 @@ function moveRowsThatCannotFit(
         else cluster.columns.push(target);
       }
       if (!target) continue;
-      if (shown(target).length === 0) target.width = source.width;
+      // (A column this panel is the first shown in: the width the user gave it the last time the
+      //  window made it, else the one the panel is shown at.)
+      if (shown(target).length === 0)
+        target.width = row.overflowWidth ?? source.width;
       source.rows.splice(source.rows.indexOf(row), 1);
       target.rows.push(row);
       return true;
@@ -748,6 +765,7 @@ export function normalizePanelWorkspaceLayoutV4(
             ? sourceRow.height
             : entry.defaultHeight,
           ...closedPlace(sourceRow, visibility[entry.id] === true, entries),
+          ...overflowWidthOf(sourceRow.overflowWidth),
         });
       }
     });
@@ -790,8 +808,9 @@ export function normalizePanelWorkspaceLayoutV4(
       };
       cluster.columns[columnIndex] = column;
     }
+    // (Placed hidden: the column keeps its width — the panel's own is taken when it is opened,
+    //  `activatePanelWorkspacePanelV4`.)
     column.rows.push({ panelId: entry.id, height: entry.defaultHeight });
-    column.width = Math.max(column.width, entry.defaultWidth);
     visibility[entry.id] = false;
     placedPanelIds.add(entry.id);
   }
@@ -967,13 +986,20 @@ export function createDefaultPanelWorkspaceLayoutV4(
     );
     if (sideEntries.length === 0) continue;
     const placementZone = PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL[side];
+    // A column is as wide as the panel that opens it asks for: the first one shown in it. The
+    // others stack at that width, as when they are opened one by one (`activatePanelWorkspacePanelV4`
+    // — a panel's own width is taken when it opens a column). The widest of them all, hidden ones
+    // too, made every reset layout as wide as the one panel that opens at the whole surface (Data).
+    const opener =
+      sideEntries.find((entry) => initialVisibility[entry.id] === true) ??
+      sideEntries[0]!;
     clusters.push({
       id: `zone:${placementZone}`,
       placementZone,
       columns: [
         {
           id: `zone:${placementZone}:column:0`,
-          width: Math.max(...sideEntries.map((entry) => entry.defaultWidth)),
+          width: opener.defaultWidth,
           rows: sideEntries.map((entry) => ({
             panelId: entry.id,
             height: entry.defaultHeight,

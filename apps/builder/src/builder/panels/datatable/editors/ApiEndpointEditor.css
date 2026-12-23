@@ -4,11 +4,15 @@
  * 구조 클래스 (panel-* · section-* · fieldset-*) 는 정의하지 않는다 — 고유 시각만 `datatable-api-*`.
  */
 
-.datatable-api-editor {
+  .datatable-api-editor {
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
+    /* The request bar follows this editor's own width (it is the whole panel when narrow, the
+     column beside the list otherwise). */
+    container-type: inline-size;
+    container-name: datatable-api-editor;
   }
 
   .datatable-api-bar {
@@ -43,6 +47,27 @@
     color: var(--fg);
     font-family: var(--font-mono, monospace);
     font-size: var(--text-xs);
+  }
+
+  /* Narrow (the panel's least width is 228): Method · URL · Send in one row leave the URL some
+   40px — `https:`. The method takes a row and the URL the next one with Send, in the order they
+   are tabbed through. */
+  @container datatable-api-editor (max-width: 359px) {
+    .datatable-api-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .datatable-api-method {
+      grid-column: 1 / -1;
+      width: auto;
+    }
+
+    /* The tab row: four icon tabs 32 wide leave the selected one 92 — 「Response」 needs a third of
+     a pixel more and was cut (`Respon…`). Narrow, a tab is as wide as it is high. */
+    .datatable-api-tabs .panel-tab {
+      padding-inline: var(--spacing-xs);
+    }
   }
 
   .datatable-api-url:focus-visible {

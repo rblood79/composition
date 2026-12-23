@@ -3243,6 +3243,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "bodyTemplate",
           "responseMapping",
           "querySerialization",
+          "auth",
           "targetCollectionId",
           "executionMode",
           "serverConfig",
@@ -3287,6 +3288,28 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           object(item[key], `entry.${key}`);
           jsonValue(item[key], `entry.${key}`);
         }
+      if (item.auth !== undefined) {
+        // The Auth tab's preset: its kind and the names it wrote (never a secret's value).
+        const auth = object(item.auth, "entry.auth");
+        const type = auth.type as string;
+        if (!["none", "bearer", "basic", "apiKey"].includes(type))
+          invalid("INVALID_AUTH_TYPE", "entry.auth.type");
+        exact(
+          auth,
+          type === "none"
+            ? ["type"]
+            : type === "apiKey"
+              ? ["type", "in", "name", "secretName"]
+              : ["type", "secretName"],
+          "entry.auth",
+        );
+        if (type !== "none") text(auth.secretName, "entry.auth.secretName");
+        if (type === "apiKey") {
+          if (!["header", "query"].includes(auth.in as string))
+            invalid("INVALID_AUTH_PLACE", "entry.auth.in");
+          text(auth.name, "entry.auth.name");
+        }
+      }
       if (item.targetCollectionId !== undefined)
         id(
           item.targetCollectionId,

@@ -369,6 +369,40 @@ describe("ADR-186 Phase 5 production panel layout store", () => {
     );
   });
 
+  // 2026-12-23 — 처음 만드는 기본 배치도 배치 그대로 저장한다. 낮은 창에 맞춰 저장하면, 그 창에서 처음 연
+  // Builder 의 패널이 창을 키운 뒤에도 낮은 창 높이로 남았다.
+  it("낮은 창에서 처음 열어도 저장되는 것은 기본 배치 그대로다", () => {
+    const first = (surface: { width: number; height: number }) => {
+      localStorage.clear();
+      const store = createPanelLayoutStore();
+      expect(
+        store
+          .getState()
+          .initializePanelWorkspaceLayout(
+            PANEL_WORKSPACE_TEST_REGISTRY,
+            surface,
+          ),
+      ).toBe(true);
+      return store.getState().panelWorkspaceLayout!;
+    };
+    const low = first({ width: 1200, height: 300 });
+    expect(JSON.stringify(low)).toBe(
+      JSON.stringify(first({ width: 1200, height: 1400 })),
+    );
+    expect(
+      low.clusters.flatMap((cluster) =>
+        cluster.columns.flatMap((column) =>
+          column.rows.map((row) => [row.panelId, row.height]),
+        ),
+      ),
+    ).toEqual(
+      PANEL_WORKSPACE_TEST_REGISTRY.map((entry) => [
+        entry.id,
+        entry.defaultHeight,
+      ]),
+    );
+  });
+
   it("storage read 실패는 renderer를 중단하지 않고 v4 memory fallback으로 전환한다", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("denied", "SecurityError");

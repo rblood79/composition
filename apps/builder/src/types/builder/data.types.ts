@@ -12,6 +12,7 @@ import type {
   VariableOwner,
 } from "@composition/shared";
 import type { EndpointQuerySerialization } from "../../../../../packages/shared/src/collections/view/serialize";
+import type { EndpointAuth } from "../../../../../packages/shared/src/catalog/document/types";
 import type { FieldEncoding } from "../../../../../packages/shared/src/collections/intake/encoding";
 import type {
   CollectionSaveSettings,
@@ -375,6 +376,12 @@ export interface ApiEndpoint {
    * (`suffix` query parameters · `body` JSON · `none` = local only); absent = `none`.
    */
   querySerialization?: EndpointQuerySerialization;
+
+  /**
+   * The preset the Auth tab set: which header · query entry is the credential's (vault name only).
+   * Absent = never set there — the tab reads the request (`authPresetOf`).
+   */
+  auth?: EndpointAuth;
 
   // Target DataTable
   /** v2.1 (ADR-152): 안정 참조 — sink 는 id 우선, `targetCollection` (이름) fallback */

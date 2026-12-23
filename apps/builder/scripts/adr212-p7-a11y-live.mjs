@@ -60,7 +60,10 @@ async function axeCritical(page, selector) {
     const results = await window.axe.run(node, { resultTypes: ["violations"] });
     return results.violations
       .filter((v) => v.impact === "critical")
-      .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.html.slice(0, 120)) }));
+      .map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => n.html.slice(0, 120)),
+      }));
   }, selector);
 }
 
@@ -152,7 +155,8 @@ try {
   await usersRow.waitFor({ timeout: 15_000 });
   await usersRow.focus();
   const rowFocused = await usersRow.evaluate(
-    (el) => el === document.activeElement || el.contains(document.activeElement),
+    (el) =>
+      el === document.activeElement || el.contains(document.activeElement),
   );
   await page.keyboard.press("Enter");
   const editor = page.locator('[data-panel-id="datatableEditor"]');
@@ -208,12 +212,20 @@ try {
   );
 
   // S2b: Arrow 로 셀 이동 → Enter/타이핑 편집 진입
-  await grid.locator('[role="row"]').nth(1).locator('[role="gridcell"]').first().click();
+  await grid
+    .locator('[role="row"]')
+    .nth(1)
+    .locator('[role="gridcell"]')
+    .first()
+    .click();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
   const editing = await editor.evaluate(
-    () => !!document.querySelector('[role="grid"] [role="gridcell"] input, [role="grid"] .datagrid-cell-editing'),
+    () =>
+      !!document.querySelector(
+        '[role="grid"] [role="gridcell"] input, [role="grid"] .datagrid-cell-editing',
+      ),
   );
   await page.keyboard.press("Escape");
   record("S2b Arrow 이동 + Enter 편집 진입", editing, `editing=${editing}`);
@@ -238,7 +250,11 @@ try {
   await fieldPanel.waitFor({ timeout: 10_000 });
   {
     const c = await axeCritical(page, '[data-panel-id="datatableField"]');
-    record("S3 필드 패널 열림 + axe critical 0", c?.length === 0, JSON.stringify(c));
+    record(
+      "S3 필드 패널 열림 + axe critical 0",
+      c?.length === 0,
+      JSON.stringify(c),
+    );
   }
 
   // ── 표면 4: API 편집기 ──
@@ -276,19 +292,21 @@ try {
 
   // Auth 탭 exercise — secret 입력들이 렌더되는 표면 (빈 endpoint 로는 안 그려짐).
   // fieldset+legend 만으로 라벨하던 결함(개별 input aria-label 없음)을 live 로 확인.
-  const authTab = editor
-    .locator(".panel-tab", { hasText: /Auth|인증/ })
-    .first();
+  const authTab = editor.getByRole("tab", { name: /Auth|인증/ }).first();
   await authTab.click();
   await page.waitForTimeout(400);
   // 인증 타입 Select 열고 API Key 선택 → keyName/secretName/value 3 input 모두 렌더
   await editor
-    .locator(".datatable-api-section .react-aria-Select button, .datatable-api-section button")
+    .locator(
+      ".datatable-api-section .react-aria-Select button, .datatable-api-section button",
+    )
     .first()
     .click();
   await page.waitForTimeout(300);
   await page
-    .locator('.react-aria-ListBoxItem, [role="option"]', { hasText: /API Key/i })
+    .locator('.react-aria-ListBoxItem, [role="option"]', {
+      hasText: /API Key/i,
+    })
     .first()
     .click();
   await page.waitForTimeout(400);
@@ -327,7 +345,11 @@ try {
     JSON.stringify(statusRegion),
   );
 
-  record("native dialog 0 (prompt/confirm/alert 없음)", dialogs === 0, String(dialogs));
+  record(
+    "native dialog 0 (prompt/confirm/alert 없음)",
+    dialogs === 0,
+    String(dialogs),
+  );
   record("page error 0", errors.length === 0, errors.join(" | "));
 
   const passed = findings.filter((f) => f.pass).length;

@@ -14,6 +14,8 @@ import type {
 } from "./panelWorkspaceLayoutV2";
 import {
   normalizePanelWorkspaceLayoutV4,
+  solvePanelWorkspaceLayoutV4,
+  type PanelWorkspaceClusterV4,
   type PanelWorkspaceLayoutV4,
 } from "./panelWorkspaceLayoutV4";
 import {
@@ -144,39 +146,236 @@ export function createPanelWorkspaceRuntime(
     queueCurrentLayout();
   };
 
+  /** Where the window shows the panels of `given` — what the user sees of it. */
+  const framesOf = (given: PanelWorkspaceLayoutV4): string | null => {
+    const solved = solvePanelWorkspaceLayoutV4(
+      given,
+      currentRegistry,
+      currentWorkspaceRect,
+    );
+    return solved.ok
+      ? JSON.stringify(
+          [...solved.value.frameGeometries].sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : null;
+  };
+
   /**
    * The arrangement after a change the user made to what the window shows (a boundary moved, a
-   * panel dropped). The clusters it left as they were shown keep the user's arrangement (a right
-   * panel resized is no change to a left column the low window shows in two); the others are
-   * arranged as shown now.
+   * panel dropped). What the window shows is the arrangement fitted to it, so the change is put
+   * into the arrangement and the rest of it stays: the clusters the change left as shown (a right
+   * panel resized is no change to a left column the low window shows in two), and in a changed
+   * cluster the columns of the arrangement (one the low window goes on with in the next column is
+   * still one), the heights of the panels not resized, the heights of hidden panels. The window
+   * must show the result as the user left it — where it would not, more is taken as shown: the
+   * whole column resized (the window divides a column's height among its panels), then the
+   * cluster's columns, at last all. The width of a column the low window made is kept with its
+   * panels (`overflowWidth`). A cluster a panel was taken out of is the arrangement without it —
+   * the window fits the rest again, as when a panel is closed.
    */
   const arrangementOf = (
     shownBefore: PanelWorkspaceLayoutV4,
     shown: PanelWorkspaceLayoutV4,
   ): PanelWorkspaceLayoutV4 => {
     const before = new Map(
-      shownBefore.clusters.map((cluster) => [
-        cluster.id,
-        JSON.stringify(cluster),
-      ]),
+      shownBefore.clusters.map((cluster) => [cluster.id, cluster]),
     );
     const own = new Map(
       arrangedLayout.clusters.map((cluster) => [cluster.id, cluster]),
     );
-    let kept = false;
-    const clusters = shown.clusters.map((cluster) => {
-      const arranged = own.get(cluster.id);
-      const text = JSON.stringify(cluster);
-      if (
-        !arranged ||
-        before.get(cluster.id) !== text ||
-        JSON.stringify(arranged) === text
-      )
-        return cluster;
-      kept = true;
-      return arranged;
+    const arrangedHeights = new Map<PanelId, number>();
+    for (const cluster of arrangedLayout.clusters)
+      for (const column of cluster.columns)
+        for (const row of column.rows)
+          arrangedHeights.set(row.panelId, row.height);
+    const { visibility } = shown;
+    const isShown = (row: { panelId: PanelId }) =>
+      visibility[row.panelId] === true;
+    const panels = (cluster: PanelWorkspaceClusterV4) =>
+      JSON.stringify(
+        cluster.columns.map((column) => column.rows.map((row) => row.panelId)),
+      );
+
+    /**
+     * The arrangement's own cluster, with the sizes the user changed: the panels whose height
+     * changed, or (`wholeColumns`) every shown panel of a column where one did.
+     */
+    const resized = (
+      arranged: PanelWorkspaceClusterV4,
+      was: PanelWorkspaceClusterV4,
+      now: PanelWorkspaceClusterV4,
+      wholeColumns: boolean,
+    ): PanelWorkspaceClusterV4 => {
+      const shownColumn = new Map<PanelId, number>();
+      const heights = new Map<PanelId, number>();
+      const widened = (index: number) =>
+        now.columns[index]!.width !== was.columns[index]!.width;
+      now.columns.forEach((column, index) => {
+        for (const row of column.rows) shownColumn.set(row.panelId, index);
+        const rows = was.columns[index]!.rows;
+        const changed = column.rows.filter(
+          (row, at) => isShown(row) && row.height !== rows[at]!.height,
+        );
+        for (const row of wholeColumns && changed.length > 0
+          ? column.rows.filter(isShown)
+          : changed)
+          heights.set(row.panelId, row.height);
+      });
+      // (The shown column an arranged one is: where its first shown panel stands. A shown column
+      //  that is none's is one the window made for the panels in it.)
+      const homes = arranged.columns.map((column) => {
+        const first = column.rows.find(isShown) ?? column.rows[0];
+        return first ? shownColumn.get(first.panelId) : undefined;
+      });
+      const overflowWidths = new Map<PanelId, number>();
+      now.columns.forEach((column, index) => {
+        if (homes.includes(index) || !widened(index)) return;
+        for (const row of column.rows)
+          if (isShown(row)) overflowWidths.set(row.panelId, column.width);
+      });
+      const { originOffset: _offset, ...rest } = arranged;
+      return {
+        ...rest,
+        ...(now.originOffset ? { originOffset: { ...now.originOffset } } : {}),
+        columns: arranged.columns.map((column, at) => {
+          const home = homes[at];
+          return {
+            ...column,
+            width:
+              home !== undefined && widened(home)
+                ? now.columns[home]!.width
+                : column.width,
+            rows: column.rows.map((row) => ({
+              ...row,
+              ...(heights.has(row.panelId)
+                ? { height: heights.get(row.panelId)! }
+                : {}),
+              ...(overflowWidths.has(row.panelId)
+                ? { overflowWidth: overflowWidths.get(row.panelId)! }
+                : {}),
+            })),
+          };
+        }),
+      };
+    };
+
+    /** A cluster's panels in `keep`, a column left empty gone. */
+    const only = (
+      cluster: PanelWorkspaceClusterV4,
+      keep: ReadonlySet<PanelId>,
+    ): PanelWorkspaceClusterV4 => ({
+      ...cluster,
+      columns: cluster.columns
+        .map((column) => ({
+          ...column,
+          rows: column.rows.filter((row) => keep.has(row.panelId)),
+        }))
+        .filter((column) => column.rows.length > 0),
     });
-    return kept ? { ...shown, clusters } : shown;
+    const panelIds = (cluster: PanelWorkspaceClusterV4) =>
+      new Set(
+        cluster.columns.flatMap((column) =>
+          column.rows.map((row) => row.panelId),
+        ),
+      );
+
+    /** The cluster as shown: its untouched columns and hidden panels at their arranged heights. */
+    const asShown = (
+      was: PanelWorkspaceClusterV4 | undefined,
+      now: PanelWorkspaceClusterV4,
+    ): PanelWorkspaceClusterV4 => ({
+      ...now,
+      columns: now.columns.map((column, index) => {
+        const untouched =
+          JSON.stringify(was?.columns[index]?.rows) ===
+          JSON.stringify(column.rows);
+        return {
+          ...column,
+          rows: column.rows.map((row) => {
+            const height = arrangedHeights.get(row.panelId);
+            return height !== undefined && (untouched || !isShown(row))
+              ? { ...row, height }
+              : row;
+          }),
+        };
+      }),
+    });
+
+    let changed = false;
+    let sized = false;
+    /** What the window must show after: `shown`, the clusters a panel left fitted again. */
+    const expected: PanelWorkspaceClusterV4[] = [];
+    /** Candidates, the most of the arrangement first: panels resized · columns resized · as shown. */
+    const exact: PanelWorkspaceClusterV4[] = [];
+    const kept: PanelWorkspaceClusterV4[] = [];
+    const taken: PanelWorkspaceClusterV4[] = [];
+    const all = (cluster: PanelWorkspaceClusterV4) => {
+      exact.push(cluster);
+      kept.push(cluster);
+      taken.push(cluster);
+    };
+    for (const cluster of shown.clusters) {
+      const arranged = own.get(cluster.id);
+      const was = before.get(cluster.id);
+      const text = JSON.stringify(cluster);
+      if (arranged && was && JSON.stringify(was) === text) {
+        all(arranged);
+        expected.push(cluster);
+        continue;
+      }
+      if (arranged && JSON.stringify(arranged) === text) {
+        all(cluster);
+        expected.push(cluster);
+        continue;
+      }
+      changed = true;
+      const left = panelIds(cluster);
+      if (
+        arranged &&
+        was &&
+        left.size < panelIds(was).size &&
+        panels(only(was, left)) === panels(cluster)
+      ) {
+        // A panel taken out (dropped elsewhere): the arrangement without it.
+        const rest = only(arranged, left);
+        all(rest);
+        expected.push(rest);
+        continue;
+      }
+      expected.push(cluster);
+      const fallback = asShown(was, cluster);
+      taken.push(fallback);
+      if (
+        arranged &&
+        was &&
+        was.placementZone === cluster.placementZone &&
+        panels(was) === panels(cluster)
+      ) {
+        sized = true;
+        exact.push(resized(arranged, was, cluster, false));
+        kept.push(resized(arranged, was, cluster, true));
+      } else {
+        exact.push(fallback);
+        kept.push(fallback);
+      }
+    }
+    const text = JSON.stringify(shown.clusters);
+    /** (The window fits what it shows: `shown` itself where the arrangement is no other.) */
+    const arrangement = (clusters: PanelWorkspaceClusterV4[]) =>
+      JSON.stringify(clusters) === text ? shown : { ...shown, clusters };
+    if (!changed) return arrangement(kept);
+    const frames = framesOf({ ...shown, clusters: expected });
+    for (const clusters of sized ? [exact, kept, taken] : [taken]) {
+      const candidate = arrangement(clusters);
+      if (
+        candidate === shown ||
+        (frames !== null && framesOf(candidate) === frames)
+      )
+        return candidate;
+    }
+    return shown;
   };
 
   /** A user action is done: `arrangement` is what is saved, and the window shows it fitted. */

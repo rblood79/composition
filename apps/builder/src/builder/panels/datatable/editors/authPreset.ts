@@ -3,19 +3,13 @@
  *
  * 프리셋 (None / Bearer / API Key(header|query) / Basic) 을 요청 헤더·쿼리 항목으로 펼친다.
  * 값은 항상 vault 참조 `{{secret.NAME}}` — 문서·export·AI payload 에 원문 secret 이 실리지
- * 않는다 (HC6, 공유 redactor 의 placeholder 문법과 같다). 기존 항목에서 프리셋을 역판정한다.
- * 순수 함수 — 실제 secret 값은 vault (별도 저장) 가 갖는다.
+ * 않는다 (HC6, 공유 redactor 의 placeholder 문법과 같다). 인증 탭이 정한 프리셋은 API 정의의
+ * `auth` 에 저장되고 (`EndpointAuth` — 어느 항목이 인증 항목인지), 저장된 적 없는 정의만 항목에서
+ * 추측한다 (`authPresetOf`). 순수 함수 — 실제 secret 값은 vault (별도 저장) 가 갖는다.
  */
-export type AuthPreset =
-  | { type: "none" }
-  | { type: "bearer"; secretName: string }
-  | { type: "basic"; secretName: string }
-  | {
-      type: "apiKey";
-      in: "header" | "query";
-      name: string;
-      secretName: string;
-    };
+import type { EndpointAuth } from "../../../../../../../packages/shared/src/catalog/document/types";
+
+export type AuthPreset = EndpointAuth;
 
 export interface ApiHeaderEntry {
   key: string;
@@ -109,22 +103,36 @@ const secretNameIn = (value: string) =>
 const isSecretRef = (value: string) =>
   /^\s*\{\{secret\.[^}]+\}\}\s*$/.test(value);
 
+const sameKey = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The preset an Authorization header carries — no other row can be taken for it. */
+function authorizationPreset(
+  headers: readonly ApiHeaderEntry[],
+): AuthPreset | undefined {
+  const header = headers.find((h) => sameKey(h.key, AUTH_HEADER));
+  if (!header) return undefined;
+  const secretName = secretNameIn(header.value);
+  return /^\s*basic\s+/i.test(header.value)
+    ? { type: "basic", secretName }
+    : { type: "bearer", secretName };
+}
+
+/**
+ * The preset read from the rows alone (a definition the Auth tab never set — a pasted cURL, an
+ * import): the Authorization header, else a row under a well-known API key name. A vault reference
+ * under another name is the user's own row — the tab's own entry is read from the definition
+ * (`authPresetOf`), so it needs no guess (taken for the preset's, choosing None removed the row).
+ */
 export function detectAuthPreset(
   headers: readonly ApiHeaderEntry[],
   queryParams: readonly ApiQueryEntry[],
 ): AuthPreset {
-  for (const h of headers) {
-    if (h.key.trim().toLowerCase() !== AUTH_HEADER) continue;
-    const secretName = secretNameIn(h.value);
-    return /^\s*basic\s+/i.test(h.value)
-      ? { type: "basic", secretName }
-      : { type: "bearer", secretName };
-  }
-  // An API Key header / query: a vault reference under any name (the user names the key), else a
-  // well-known key name.
-  const header =
-    headers.find((h) => isSecretRef(h.value)) ??
-    headers.find((h) => API_KEY_HEADERS.has(h.key.trim().toLowerCase()));
+  const authorization = authorizationPreset(headers);
+  if (authorization) return authorization;
+  const header = headers.find((h) =>
+    API_KEY_HEADERS.has(h.key.trim().toLowerCase()),
+  );
   if (header)
     return {
       type: "apiKey",
@@ -132,9 +140,9 @@ export function detectAuthPreset(
       name: header.key,
       secretName: secretNameIn(header.value),
     };
-  const query =
-    queryParams.find((q) => isSecretRef(q.value)) ??
-    queryParams.find((q) => API_KEY_QUERIES.has(q.key.trim().toLowerCase()));
+  const query = queryParams.find((q) =>
+    API_KEY_QUERIES.has(q.key.trim().toLowerCase()),
+  );
   if (query)
     return {
       type: "apiKey",
@@ -146,32 +154,20 @@ export function detectAuthPreset(
 }
 
 /**
- * An edit the Auth tab made: the preset it wrote, and what the request read as right after
- * (`detectAuthPreset`).
+ * The preset the request carries. `stored` is what the Auth tab set (the definition's `auth`): it
+ * holds while the entry it wrote is in the request as written — and, for None, while no
+ * Authorization header is. Its entry changed outside the tab (the Headers tab, code), only what
+ * cannot be another row's is read: the Authorization header; the row under the preset's own name
+ * when it still holds a vault reference (another vault name); the one row that carries the
+ * preset's own vault reference (renamed) — else None. A definition that never stored one is read
+ * from its rows alone (`detectAuthPreset`).
  */
-export interface AppliedAuthPreset {
-  auth: AuthPreset;
-  reads: AuthPreset;
-}
-
-const sameKey = (a: string, b: string) =>
-  a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/**
- * The preset the request carries now: that of the latest of the tab's `edits` the request still
- * shows — it reads as that edit left it, and the entries the edit wrote are there as written (an
- * edit undone shows the one before it). With none shown the request is read alone
- * (`detectAuthPreset`): a first look, a save not back yet, a preset written elsewhere (a pasted
- * cURL, the Headers tab). Read alone after each edit, a row the edit left (another secret
- * reference, a name like an API key) is taken for the preset's.
- */
-export function currentAuthPreset(
+export function authPresetOf(
   headers: readonly ApiHeaderEntry[],
   queryParams: readonly ApiQueryEntry[],
-  edits: readonly AppliedAuthPreset[] = [],
+  stored?: AuthPreset,
 ): AuthPreset {
-  const reads = detectAuthPreset(headers, queryParams);
-  const text = JSON.stringify(reads);
+  if (!stored) return detectAuthPreset(headers, queryParams);
   const has = (
     rows: readonly { key: string; value: string }[],
     entry: { key: string; value: string },
@@ -179,24 +175,37 @@ export function currentAuthPreset(
     rows.some(
       (row) => sameKey(row.key, entry.key) && row.value === entry.value,
     );
-  for (const edit of edits.toReversed()) {
-    if (JSON.stringify(edit.reads) !== text) continue;
-    const written = authToEntries(edit.auth);
-    if (
-      written.headers.every((entry) => has(headers, entry)) &&
-      written.queryParams.every((entry) => has(queryParams, entry))
-    )
-      return edit.auth;
+  const authorization = authorizationPreset(headers);
+  const written = authToEntries(stored);
+  if (
+    written.headers.every((entry) => has(headers, entry)) &&
+    written.queryParams.every((entry) => has(queryParams, entry)) &&
+    (stored.type !== "none" || !authorization)
+  )
+    return stored;
+  if (authorization) return authorization;
+  if (stored.type === "apiKey") {
+    const rows: readonly { key: string; value: string }[] =
+      stored.in === "header" ? headers : queryParams;
+    const named = rows.find(
+      (row) => sameKey(row.key, stored.name) && isSecretRef(row.value),
+    );
+    if (named) return { ...stored, secretName: secretNameIn(named.value) };
+    // (Shown as none, the next preset chosen would leave this row and carry the secret twice.)
+    const carrying = rows.filter(
+      (row) => row.value === PLACEHOLDER(stored.secretName),
+    );
+    if (carrying.length === 1) return { ...stored, name: carrying[0]!.key };
   }
-  return reads;
+  return { type: "none" };
 }
 
 /**
  * The request's headers and query with `auth` applied in place of `current`. The preset owns one
  * entry — `current`'s (the Authorization header, the API Key entry under any name) — and the new
  * entries take the place of a row of the same name; every other row stays, one named like an API
- * key too (a `key` · `token` query the request needs beside its bearer token). `current` left out
- * is read from the request (see `currentAuthPreset` for an edit after the first).
+ * key too (a `key` · `token` query the request needs beside its bearer token). `current` is the
+ * preset the request carries (`authPresetOf`); left out it is read from the rows alone.
  */
 export function withAuthPreset(
   headers: readonly ApiHeaderEntry[],

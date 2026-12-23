@@ -58,7 +58,14 @@ function createDefaultV4(
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
 ): PanelWorkspaceLayoutV4 {
-  const created = createDefaultPanelWorkspaceLayoutV4(registry, surfaceRect);
+  // The default arrangement itself — the runtime fits it to the window, as it does a saved one
+  // (fitted here, a first run in a low window kept every panel at that window's height).
+  const created = createDefaultPanelWorkspaceLayoutV4(
+    registry,
+    surfaceRect,
+    {},
+    { fit: false },
+  );
   if (!created.ok) {
     throw new Error(created.error);
   }
