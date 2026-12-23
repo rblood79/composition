@@ -12,6 +12,7 @@ import {
 } from "./panelWorkspaceLayoutV2Persistence";
 import { type PanelWorkspaceLayoutV3 } from "./panelWorkspaceLayoutV3";
 import {
+  normalizePanelWorkspaceLayoutV4,
   parsePanelWorkspaceLayoutV4,
   type PanelWorkspaceLayoutV4,
 } from "./panelWorkspaceLayoutV4";
@@ -104,7 +105,10 @@ function parseV4Raw(
 ): PanelWorkspaceResult<PanelWorkspaceLayoutV4> {
   const parsed = parseJson(raw);
   if (!parsed.ok) return parsed;
-  return parsePanelWorkspaceLayoutV4(parsed.value, registry, surfaceRect);
+  // The saved arrangement as it is — the runtime fits it to the window it is shown in.
+  return parsePanelWorkspaceLayoutV4(parsed.value, registry, surfaceRect, {
+    fit: false,
+  });
 }
 
 function migrateV3RawToV4(
@@ -173,8 +177,12 @@ function verifyMigratedPrimary(
     surfaceRect,
     backup.migrationId,
   );
+  // (Both as this window shows them — the primary is read as it was saved.)
+  const shown = normalizePanelWorkspaceLayoutV4(layout, registry, surfaceRect);
   return (
-    expected.ok && JSON.stringify(expected.value) === JSON.stringify(layout)
+    expected.ok &&
+    shown.ok &&
+    JSON.stringify(expected.value) === JSON.stringify(shown.value)
   );
 }
 

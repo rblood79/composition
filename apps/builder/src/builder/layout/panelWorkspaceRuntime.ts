@@ -85,6 +85,16 @@ export function createPanelWorkspaceRuntime(
 ): PanelWorkspaceResult<PanelWorkspaceRuntime> {
   let currentRegistry = [...registry];
   let currentWorkspaceRect = { ...workspaceRect };
+  /** A layout in its normal form (every panel placed), its tracks as they are. */
+  const unfitted = (given: PanelWorkspaceLayoutV4): PanelWorkspaceLayoutV4 => {
+    const normal = normalizePanelWorkspaceLayoutV4(
+      given,
+      currentRegistry,
+      currentWorkspaceRect,
+      { fit: false },
+    );
+    return normal.ok ? normal.value : given;
+  };
   const initial = normalizePanelWorkspaceLayoutV4(
     initialLayout,
     currentRegistry,
@@ -93,6 +103,11 @@ export function createPanelWorkspaceRuntime(
   if (!initial.ok) return initial;
   let layout = initial.value;
   let committedLayout = initial.value;
+  /**
+   * As the user arranged it — what is saved. `layout` is this fitted to the window, so a window that
+   * got smaller and larger again shows the panels as they were.
+   */
+  let arrangedLayout = unfitted(initialLayout);
   let interactionBaseLayout: PanelWorkspaceLayoutV4 | null = null;
   let dragSession: PanelWorkspaceDragSession | null = null;
   const coordinatorResult = createPanelWorkspaceLayoutCoordinator({
@@ -109,6 +124,66 @@ export function createPanelWorkspaceRuntime(
       registry: currentRegistry,
       workspaceRect: currentWorkspaceRect,
     });
+  };
+
+  const refit = (): void => {
+    const normalized = normalizePanelWorkspaceLayoutV4(
+      layout === committedLayout ? arrangedLayout : layout,
+      currentRegistry,
+      currentWorkspaceRect,
+    );
+    if (normalized.ok) {
+      layout = normalized.value;
+      if (interactionBaseLayout === null && dragSession === null) {
+        committedLayout = normalized.value;
+      }
+    }
+    queueCurrentLayout();
+  };
+
+  /**
+   * A user action is done. The clusters it left as they were shown keep the user's arrangement (a
+   * panel opened on the right is no change to a left column the low window shows in two); the
+   * others are arranged as shown now. Returns the arrangement.
+   */
+  const arrange = (
+    shownBefore: PanelWorkspaceLayoutV4,
+    shown: PanelWorkspaceLayoutV4,
+  ): PanelWorkspaceLayoutV4 => {
+    const before = new Map(
+      shownBefore.clusters.map((cluster) => [
+        cluster.id,
+        JSON.stringify(cluster),
+      ]),
+    );
+    const own = new Map(
+      arrangedLayout.clusters.map((cluster) => [cluster.id, cluster]),
+    );
+    let kept = false;
+    const clusters = shown.clusters.map((cluster) => {
+      const arranged = own.get(cluster.id);
+      const text = JSON.stringify(cluster);
+      if (
+        !arranged ||
+        before.get(cluster.id) !== text ||
+        JSON.stringify(arranged) === text
+      )
+        return cluster;
+      kept = true;
+      return arranged;
+    });
+    arrangedLayout = kept ? { ...shown, clusters } : shown;
+    const fitted = kept
+      ? normalizePanelWorkspaceLayoutV4(
+          arrangedLayout,
+          currentRegistry,
+          currentWorkspaceRect,
+        )
+      : null;
+    layout = fitted?.ok ? fitted.value : shown;
+    committedLayout = layout;
+    if (kept) queueCurrentLayout();
+    return arrangedLayout;
   };
 
   const applyPolicyInteraction = (
@@ -135,6 +210,7 @@ export function createPanelWorkspaceRuntime(
         );
         if (!normalized.ok) return;
         committedLayout = normalized.value;
+        arrangedLayout = unfitted(nextLayout);
         if (interactionBaseLayout !== null || dragSession !== null) return;
         if (JSON.stringify(layout) === JSON.stringify(normalized.value)) {
           layout = normalized.value;
@@ -206,14 +282,13 @@ export function createPanelWorkspaceRuntime(
             },
           };
         }
-        layout = committed.value.layout;
-        committedLayout = committed.value.layout;
+        const arranged = arrange(committedLayout, committed.value.layout);
         queueCurrentLayout();
         coordinator.clearPreview();
         return {
           ok: true,
           value: {
-            layout,
+            layout: arranged,
             committed: true,
             candidate: committed.value.candidate,
           },
@@ -234,9 +309,9 @@ export function createPanelWorkspaceRuntime(
         }
       },
       endInteraction(): PanelWorkspaceLayoutV4 {
-        committedLayout = layout;
+        const before = interactionBaseLayout ?? committedLayout;
         interactionBaseLayout = null;
-        return layout;
+        return arrange(before, layout);
       },
       cancelInteraction(): PanelWorkspaceLayoutV4 {
         if (interactionBaseLayout !== null) {
@@ -255,34 +330,12 @@ export function createPanelWorkspaceRuntime(
           return;
         }
         currentWorkspaceRect = { ...nextWorkspaceRect };
-        const normalized = normalizePanelWorkspaceLayoutV4(
-          layout,
-          currentRegistry,
-          currentWorkspaceRect,
-        );
-        if (normalized.ok) {
-          layout = normalized.value;
-          if (interactionBaseLayout === null && dragSession === null) {
-            committedLayout = normalized.value;
-          }
-        }
-        queueCurrentLayout();
+        refit();
       },
       updateRegistry(nextRegistry): void {
         if (currentRegistry === nextRegistry) return;
         currentRegistry = [...nextRegistry];
-        const normalized = normalizePanelWorkspaceLayoutV4(
-          layout,
-          currentRegistry,
-          currentWorkspaceRect,
-        );
-        if (normalized.ok) {
-          layout = normalized.value;
-          if (interactionBaseLayout === null && dragSession === null) {
-            committedLayout = normalized.value;
-          }
-        }
-        queueCurrentLayout();
+        refit();
       },
       activatePanel(panelId) {
         return applyPolicyInteraction(

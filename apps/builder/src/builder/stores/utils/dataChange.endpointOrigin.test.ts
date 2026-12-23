@@ -20,7 +20,8 @@ const hidden = {
   queryParams: [{ key: "token", value: "{{secret.TOKEN}}", enabled: true }],
 };
 
-const define = (patch: Record<string, unknown>) =>
+/** `hidden` is what the AI read (redacted); a person gives the values themselves. */
+const define = (patch: Record<string, unknown>, by: "ai" | "person" = "ai") =>
   JSON.stringify([
     ...reduceDataOps(
       new Map(),
@@ -40,6 +41,7 @@ const define = (patch: Record<string, unknown>) =>
       {
         projectId: "p",
         apiEndpoints: new Map([["users", stored]]),
+        readsRedacted: by === "ai",
       } as never,
     ).apiEndpoints.values(),
   ]);
@@ -52,6 +54,13 @@ describe("define_endpoint and the stored credentials", () => {
     expect(text).toContain("fake-raw-password");
   });
 
+  it("a person's reference replaces the stored value (it is the value, not 'unchanged')", () => {
+    const text = define({ ...hidden }, "person");
+    expect(text).not.toContain("fake-raw-key");
+    expect(text).not.toContain("fake-raw-token");
+    expect(text).toContain("{{secret.X_API_KEY}}");
+  });
+
   it.each([
     ["another host", { baseUrl: "https://other.test", ...hidden }],
     ["another host, nothing else given", { baseUrl: "https://other.test" }],
@@ -62,12 +71,15 @@ describe("define_endpoint and the stored credentials", () => {
   });
 
   it("takes the values a person gives for the new address", () => {
-    const text = define({
-      baseUrl: "https://other.test",
-      headers: stored.headers,
-      queryParams: stored.queryParams,
-      bodyTemplate: stored.bodyTemplate,
-    });
+    const text = define(
+      {
+        baseUrl: "https://other.test",
+        headers: stored.headers,
+        queryParams: stored.queryParams,
+        bodyTemplate: stored.bodyTemplate,
+      },
+      "person",
+    );
     expect(text).toContain("fake-raw-key");
     expect(text).toContain("fake-raw-token");
     expect(text).toContain("fake-raw-password");

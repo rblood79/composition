@@ -179,6 +179,32 @@ describe("ADR-186 Phase 5 production panel layout store", () => {
     expect(setItem).not.toHaveBeenCalled();
   });
 
+  it("낮은 창에서 불러와도 · 다시 mount 해도 · 패널을 눌러도 저장된 배치는 그대로다 (창에 맞추는 것은 runtime)", () => {
+    const { migrationSource: _migrationSource, ...arranged } =
+      createPanelWorkspaceLayoutV4Fixture({ width: 1200, height: 1400 });
+    for (const entry of PANEL_WORKSPACE_TEST_REGISTRY)
+      arranged.visibility[entry.id] = true;
+    const raw = JSON.stringify(arranged);
+    localStorage.setItem(PANEL_WORKSPACE_LAYOUT_PRIMARY_KEY, raw);
+    const low = { width: 1200, height: 300 };
+    const store = createPanelLayoutStore();
+    const layout = () => JSON.stringify(store.getState().panelWorkspaceLayout);
+
+    const { initializePanelWorkspaceLayout, setPanelWorkspaceLayout } =
+      store.getState();
+    initializePanelWorkspaceLayout(PANEL_WORKSPACE_TEST_REGISTRY, low);
+    expect(layout()).toBe(raw);
+    initializePanelWorkspaceLayout(PANEL_WORKSPACE_TEST_REGISTRY, low);
+    expect(layout()).toBe(raw);
+    setPanelWorkspaceLayout(store.getState().panelWorkspaceLayout!, {
+      fit: false,
+    });
+    expect(layout()).toBe(raw);
+    // A change to the arrangement (made on what the low window shows) is fitted to it.
+    setPanelWorkspaceLayout(store.getState().panelWorkspaceLayout!);
+    expect(layout()).not.toBe(raw);
+  });
+
   // 2026-10-05 감사 M6 — 저장 정규화는 진입 때가 아니라 지금의 surface 기준이다.
   it("surface 가 커진 뒤 늘린 패널 높이를 진입 때 surface 로 줄이지 않는다", () => {
     const store = createPanelLayoutStore();

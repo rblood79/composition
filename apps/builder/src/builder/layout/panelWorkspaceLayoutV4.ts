@@ -399,13 +399,88 @@ function fitTrackSizes(
     fitted[index] = (fitted[index] ?? 0) - reduction;
     overflow -= reduction;
   }
-  for (let index = fitted.length - 1; index >= 0 && overflow > 0; index -= 1) {
-    const reducible = Math.max(0, fitted[index] ?? 0);
-    const reduction = Math.min(reducible, overflow);
-    fitted[index] = (fitted[index] ?? 0) - reduction;
-    overflow -= reduction;
-  }
-  return fitted;
+  if (overflow <= 0) return fitted;
+  // Not even the minimums fit (and no other column could take a row): every track gives up the same
+  // share, so none is squeezed to nothing.
+  const total = fitted.reduce((sum, value) => sum + value, 0);
+  return fitted.map((value) => Math.floor((value * available) / total));
+}
+
+/**
+ * ADR-186 — a column too low for its panels continues in the next one. Opening a panel does this by
+ * the panels' own heights (`placeOverflowRow`); here the column cannot hold even their minimums (the
+ * window got lower, or both columns were taken), so rows move — the lowest that fits elsewhere
+ * first — until it can.
+ */
+function moveRowsThatCannotFit(
+  cluster: PanelWorkspaceClusterV4,
+  entries: ReadonlyMap<PanelId, PanelWorkspaceRegistryEntry>,
+  visibility: Partial<Record<PanelId, boolean>>,
+  surfaceRect: PanelWorkspaceRect,
+  usedColumnIds: Set<string>,
+): void {
+  const shown = (column: PanelWorkspaceColumnV4) =>
+    column.rows.filter((row) => visibility[row.panelId] === true);
+  const minimumHeight = (rows: readonly PanelWorkspaceRowV4[]) =>
+    rows.reduce(
+      (sum, row) => sum + (entries.get(row.panelId)?.minHeight ?? 0),
+      PANEL_WORKSPACE_GAP * Math.max(0, rows.length - 1),
+    );
+  const minimumWidth = (columns: readonly PanelWorkspaceRowV4[][]) => {
+    const used = columns.filter((rows) => rows.length > 0);
+    return used.reduce(
+      (sum, rows) =>
+        sum +
+        Math.max(...rows.map((row) => entries.get(row.panelId)?.minWidth ?? 0)),
+      PANEL_WORKSPACE_GAP * Math.max(0, used.length - 1),
+    );
+  };
+  const move = (source: PanelWorkspaceColumnV4): boolean => {
+    for (const row of shown(source).toReversed()) {
+      const rest = shown(source).filter((candidate) => candidate !== row);
+      const others = cluster.columns.filter((column) => column !== source);
+      const takes = (target: PanelWorkspaceColumnV4 | null) => {
+        const rows = [...(target ? shown(target) : []), row];
+        return (
+          minimumHeight(rows) <= surfaceRect.height &&
+          minimumWidth([
+            rest,
+            rows,
+            ...others.filter((column) => column !== target).map(shown),
+          ]) <= surfaceRect.width
+        );
+      };
+      let target = others.find(takes);
+      if (
+        !target &&
+        cluster.columns.length < MAX_PANEL_WORKSPACE_COLUMNS &&
+        takes(null)
+      ) {
+        target = {
+          id: uniqueId(`${cluster.id}:column:${row.panelId}`, usedColumnIds),
+          // (The width the panel is shown at — it is open already, unlike one being opened.)
+          width: source.width,
+          rows: [],
+        };
+        // The second column opens toward the middle of the workspace.
+        if (cluster.placementZone.endsWith("right"))
+          cluster.columns.unshift(target);
+        else cluster.columns.push(target);
+      }
+      if (!target) continue;
+      if (shown(target).length === 0) target.width = source.width;
+      source.rows.splice(source.rows.indexOf(row), 1);
+      target.rows.push(row);
+      return true;
+    }
+    return false;
+  };
+  for (const column of [...cluster.columns])
+    while (
+      shown(column).length > 1 &&
+      minimumHeight(shown(column)) > surfaceRect.height &&
+      move(column)
+    );
 }
 
 function fitClusterToSurface(
@@ -511,10 +586,12 @@ function defaultColumnIndex(
   return 0;
 }
 
+/** `fit: false` keeps the arrangement as the user made it, for a larger window than this one. */
 export function normalizePanelWorkspaceLayoutV4(
   layout: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
+  { fit = true }: { fit?: boolean } = {},
 ): PanelWorkspaceResult<PanelWorkspaceLayoutV4> {
   const surface = validatePanelWorkspacePlacementSurface(surfaceRect);
   if (!surface.ok) return surface;
@@ -661,9 +738,17 @@ export function normalizePanelWorkspaceLayoutV4(
     placedPanelIds.add(entry.id);
   }
 
-  for (const cluster of clusters) {
-    fitClusterToSurface(cluster, entries, visibility, surface.value);
-  }
+  if (fit)
+    for (const cluster of clusters) {
+      moveRowsThatCannotFit(
+        cluster,
+        entries,
+        visibility,
+        surface.value,
+        usedColumnIds,
+      );
+      fitClusterToSurface(cluster, entries, visibility, surface.value);
+    }
 
   const clusterIds = clusters.map((cluster) => cluster.id);
   const clusterIdSet = new Set(clusterIds);
@@ -700,6 +785,7 @@ export function parsePanelWorkspaceLayoutV4(
   input: unknown,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
+  options?: { fit?: boolean },
 ): PanelWorkspaceResult<PanelWorkspaceLayoutV4> {
   const raw = parseRawLayout(input);
   if (!raw.ok) return raw;
@@ -707,6 +793,7 @@ export function parsePanelWorkspaceLayoutV4(
     rawToTypedLayout(raw.value),
     registry,
     surfaceRect,
+    options,
   );
 }
 

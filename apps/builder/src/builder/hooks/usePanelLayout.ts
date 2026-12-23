@@ -75,8 +75,11 @@ export function usePanelLayout(): UsePanelLayoutReturn {
     [initializePanelWorkspaceLayout],
   );
 
+  // What the workspace commits is the arrangement (`PanelWorkspaceRuntime.endInteraction`): it is
+  // saved as it is, and fitted to the window where it is shown.
   const setWorkspaceLayout = useCallback(
-    (nextLayout: PanelWorkspaceLayoutV4) => setPanelWorkspaceLayout(nextLayout),
+    (nextLayout: PanelWorkspaceLayoutV4) =>
+      setPanelWorkspaceLayout(nextLayout, { fit: false }),
     [setPanelWorkspaceLayout],
   );
 
@@ -95,13 +98,16 @@ export function usePanelLayout(): UsePanelLayoutReturn {
         ),
       );
       if (!cluster || current.clusterFocusOrder.at(-1) === cluster.id) return;
-      setPanelWorkspaceLayout({
-        ...current,
-        clusterFocusOrder: [
-          ...current.clusterFocusOrder.filter((id) => id !== cluster.id),
-          cluster.id,
-        ],
-      });
+      setPanelWorkspaceLayout(
+        {
+          ...current,
+          clusterFocusOrder: [
+            ...current.clusterFocusOrder.filter((id) => id !== cluster.id),
+            cluster.id,
+          ],
+        },
+        { fit: false },
+      );
     },
     [setPanelWorkspaceLayout],
   );

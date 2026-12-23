@@ -1393,6 +1393,9 @@ function HydratedPanelWorkspace({
     runtime.updateRegistry(registry);
     updatePanelWorkspaceRegistry(registry);
   }, [registry, runtime]);
+  // The store still holds the surface of the last time the Builder was open (a layout that is
+  // there already is not initialized again) — saves are fitted to this one.
+  useEffect(() => updatePanelWorkspaceSurface(surfaceRect), [surfaceRect]);
 
   useEffect(
     () =>

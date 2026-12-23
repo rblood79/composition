@@ -135,6 +135,36 @@ describe("PanelWorkspace full-screen canvas shell", () => {
     vi.restoreAllMocks();
   });
 
+  it("다시 mount 한 뒤의 저장은 지금 표면을 따른다 — 앞서 열었던 낮은 창이 아니라", () => {
+    const store = useBuilderUiStore.getState();
+    store.initializePanelWorkspaceLayout(TEST_REGISTRY, {
+      width: 1592,
+      height: 300,
+    });
+    renderPanelWorkspace(
+      <PanelWorkspace>
+        <div />
+      </PanelWorkspace>,
+    );
+    const next = structuredClone(
+      useBuilderUiStore.getState().panelWorkspaceLayout!,
+    );
+    const column = next.clusters.flatMap((cluster) => cluster.columns)[0]!;
+    column.rows.forEach((row, index) => {
+      next.visibility[row.panelId] = index === 0;
+    });
+    column.rows[0]!.height = 600;
+
+    expect(store.setPanelWorkspaceLayout(next)).toBe(true);
+    expect(
+      useBuilderUiStore
+        .getState()
+        .panelWorkspaceLayout!.clusters.flatMap(
+          (cluster) => cluster.columns,
+        )[0]!.rows[0]!.height,
+    ).toBe(600);
+  });
+
   it("v3 zone cluster를 overlay로 배치해 Canvas 전체 track을 유지한다", () => {
     const { container } = renderPanelWorkspace(
       <PanelWorkspace chrome={<div data-testid="workspace-chrome" />}>

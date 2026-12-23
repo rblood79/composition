@@ -170,6 +170,25 @@ describe("ADR-186 prepared/committed v3 -> v4 migration protocol", () => {
     ).toMatchObject({ ok: true, value: { state: "committed" } });
   });
 
+  it("prepared 에서 멈춘 이관은 더 낮은 창으로 다시 열어도 repair 된다 (primary 는 저장된 그대로 읽는다)", () => {
+    const storage = new FaultStorage();
+    storage.values.set(PANEL_WORKSPACE_LAYOUT_PRIMARY_KEY, v3Raw());
+    storage.failAtWrite = 3;
+    migratePanelWorkspaceStorageToV4(migrationOptions(storage));
+    storage.failAtWrite = null;
+    const saved = storage.getItem(PANEL_WORKSPACE_LAYOUT_PRIMARY_KEY);
+
+    const recovered = migratePanelWorkspaceStorageToV4({
+      ...migrationOptions(storage),
+      surfaceRect: { width: 1200, height: 300 },
+    });
+    expect(recovered).toMatchObject({ status: "recovered-commit" });
+    expect(
+      recovered.status === "recovered-commit" &&
+        JSON.stringify(recovered.layout),
+    ).toBe(saved);
+  });
+
   it("prepare 뒤 primary raw가 바뀌면 v4 write 없이 fail closed한다", () => {
     const storage = new FaultStorage();
     const original = v3Raw();
@@ -329,6 +348,8 @@ describe("committed v4 primary on a larger surface", () => {
     });
     expect(large).toMatchObject({ status: "already-v4" });
     expect(storage.writes.length).toBe(writes);
-    expect(storage.values.get(PANEL_WORKSPACE_LAYOUT_PRIMARY_KEY)).toBe(primary);
+    expect(storage.values.get(PANEL_WORKSPACE_LAYOUT_PRIMARY_KEY)).toBe(
+      primary,
+    );
   });
 });

@@ -85,6 +85,11 @@ export interface ReduceContext {
    * `delete_endpoint` 축의 시작 상태. 생략하면 빈 Map.
    */
   apiEndpoints?: ReadonlyMap<string, ApiEndpoint>;
+  /**
+   * The author read the definitions with their credentials redacted (AI · agent): a `{{secret.KEY}}`
+   * it gives back means "unchanged". A person's `{{secret.KEY}}` is the value itself.
+   */
+  readsRedacted?: boolean;
 }
 
 export interface ReduceResult {
@@ -542,7 +547,8 @@ function assertEndpointNameAvailable(
 
 /**
  * ADR-213 HC5 후반 — AI 는 redactor 를 지난 정의 (`{{secret.KEY}}`) 만 보므로, 제안 patch 의
- * placeholder 값은 "이 값은 그대로" 라는 뜻이다. 같은 키의 기존 원문이 있으면 보존하고,
+ * placeholder 값은 "이 값은 그대로" 라는 뜻이다 (`ReduceContext.readsRedacted` — 사람이 저장한 참조에는
+ * 쓰지 않는다: 평문을 참조로 바꿔도 평문이 남았다). 같은 키의 기존 원문이 있으면 보존하고,
  * 새 키의 placeholder 는 그대로 둔다 (ADR-212 Phase 4 vault 참조 문법과 같다). live 에서
  * AI 가 돌려준 정의를 그대로 적용해 X-API-Key · Cookie 원문이 placeholder 로 덮인 것을 보고
  * 넣었다.
@@ -606,6 +612,10 @@ function reduceDefineEndpoint(
           headers: existing.headers ?? [],
           queryParams: existing.queryParams ?? [],
         });
+    const values = <T extends { key: string; value: string }>(
+      incoming: T[],
+      stored: readonly { key: string; value: string }[],
+    ) => (ctx.readsRedacted ? preserveSecrets(incoming, stored) : incoming);
     const next: ApiEndpoint = {
       ...kept,
       name,
@@ -616,11 +626,11 @@ function reduceDefineEndpoint(
         ? { description: draft.description }
         : {}),
       ...(draft.headers !== undefined
-        ? { headers: preserveSecrets(draft.headers, kept.headers) }
+        ? { headers: values(draft.headers, kept.headers) }
         : {}),
       ...(draft.queryParams !== undefined
         ? {
-            queryParams: preserveSecrets(draft.queryParams, kept.queryParams),
+            queryParams: values(draft.queryParams, kept.queryParams),
           }
         : {}),
       ...(draft.bodyType !== undefined ? { bodyType: draft.bodyType } : {}),
@@ -1376,6 +1386,7 @@ export const createApplyDataChangeAction = (_set: SetState, get: GetState) => {
       projectId,
       variables: get().variables,
       apiEndpoints: get().apiEndpoints,
+      readsRedacted: change.origin === "ai" || change.origin === "agent",
       // ADR-214 HC5 — 문서 안 페이지/요소 state 이름은 프로젝트 변수로 못 쓴다.
       ...(touchesVariables
         ? { documentVariableNames: sink.documentVariableNames() }

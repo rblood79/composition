@@ -197,7 +197,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
           },
         },
       ],
-      { projectId: "p", apiEndpoints: seeded },
+      { projectId: "p", apiEndpoints: seeded, readsRedacted: true },
     );
     const next = out.apiEndpoints.get("getUsers")!;
     expect(next.headers).toEqual([
@@ -217,6 +217,51 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
       "session=ck-REAL-2",
     ]);
   });
+
+  it.each([
+    ["평문을 참조로 바꾼다", "sk-REAL-1", "{{secret.API}}"],
+    ["마지막 } 를 친다", "{{secret.API}", "{{secret.API}}"],
+    ["Bearer 참조로 바꾼다", "Bearer sk-REAL-1", "Bearer {{secret.API}}"],
+  ])(
+    "update: 사람이 저장한 참조는 그 값 그대로다 — %s",
+    (_name, before, after) => {
+      const param = { key: "token", type: "string" as const, required: true };
+      const out = reduceDataOps(
+        new Map(),
+        [
+          {
+            op: "define_endpoint",
+            endpoint: {
+              id: "ep_users",
+              name: "getUsers",
+              method: "GET",
+              baseUrl: "https://api.example.com",
+              path: "/users",
+              headers: [{ key: "Authorization", value: after, enabled: true }],
+              queryParams: [{ ...param, value: after }],
+            },
+          },
+        ],
+        {
+          projectId: "p",
+          apiEndpoints: new Map([
+            [
+              "getUsers",
+              endpoint({
+                headers: [
+                  { key: "Authorization", value: before, enabled: true },
+                ],
+                queryParams: [{ ...param, value: before }],
+              }),
+            ],
+          ]),
+        },
+      );
+      const next = out.apiEndpoints.get("getUsers")!;
+      expect(next.headers[0].value).toBe(after);
+      expect(next.queryParams[0].value).toBe(after);
+    },
+  );
 
   it("delete: Map 에서 빠지고 inverse 는 같은 id 로 재정의 (참조 보존) · 왕복", () => {
     const out = reduceDataOps(
@@ -362,6 +407,48 @@ describe("applyDataChange — define_endpoint (cross-store)", () => {
       elementId: "ep_users",
     });
   });
+
+  it.each([
+    ["ai", "sk-REAL-1"],
+    ["agent", "sk-REAL-1"],
+    ["user", "{{secret.API}}"],
+    ["import", "{{secret.API}}"],
+  ] as const)(
+    "origin %s 가 보낸 참조 → 저장 값 %s (가려진 정의를 읽은 쪽만 '그대로')",
+    async (origin, saved) => {
+      const { apply, endpoints, state } = makeStore();
+      state.apiEndpoints = new Map([
+        [
+          "getUsers",
+          endpoint({
+            headers: [{ key: "X-API-Key", value: "sk-REAL-1", enabled: true }],
+          }),
+        ],
+      ]);
+      await apply(
+        {
+          ops: [
+            {
+              op: "define_endpoint",
+              endpoint: {
+                id: "ep_users",
+                name: "getUsers",
+                method: "GET",
+                baseUrl: "https://api.example.com",
+                path: "/users",
+                headers: [
+                  { key: "X-API-Key", value: "{{secret.API}}", enabled: true },
+                ],
+              },
+            },
+          ],
+          origin,
+        },
+        { projectId: "p" },
+      );
+      expect(endpoints().get("getUsers")!.headers[0].value).toBe(saved);
+    },
+  );
 
   it("create → 쓰기 1 · inverse (delete_endpoint) 재적용 → 삭제 쓰기 · Map 원상", async () => {
     const { apply, endpoints } = makeStore();

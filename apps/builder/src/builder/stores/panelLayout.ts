@@ -32,7 +32,15 @@ export interface PanelLayoutSliceActions {
     registry: readonly PanelWorkspaceRegistryEntry[],
     surfaceRect: PanelWorkspaceRect,
   ) => boolean;
-  setPanelWorkspaceLayout: (layout: PanelWorkspaceLayoutV4) => boolean;
+  /**
+   * The layout here is the arrangement the user made; the runtime fits it to the window. `fit: false`
+   * for what the runtime commits (already the arrangement); the default fits a layout made without
+   * one (see `normalizePanelWorkspaceLayoutV4`).
+   */
+  setPanelWorkspaceLayout: (
+    layout: PanelWorkspaceLayoutV4,
+    options?: { fit?: boolean },
+  ) => boolean;
   resetPanelWorkspaceLayout: () => boolean;
 }
 
@@ -196,6 +204,7 @@ export const createPanelLayoutSlice: StateCreator<
         current,
         registry,
         surfaceRect,
+        { fit: false },
       );
       if (!normalized.ok) return false;
       set({ panelWorkspaceLayout: normalized.value });
@@ -251,12 +260,13 @@ export const createPanelLayoutSlice: StateCreator<
     return false;
   },
 
-  setPanelWorkspaceLayout: (layout) => {
+  setPanelWorkspaceLayout: (layout, options) => {
     if (!activeRegistry || !activeSurfaceRect) return false;
     const normalized = normalizePanelWorkspaceLayoutV4(
       layout,
       activeRegistry,
       activeSurfaceRect,
+      options,
     );
     if (!normalized.ok) return false;
     const { migrationSource: _migrationSource, ...v4Born } = normalized.value;
