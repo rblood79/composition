@@ -1,0 +1,1 @@
+export{t as VariableTable}from"./VariableTable-DbSm9rW2.js";
