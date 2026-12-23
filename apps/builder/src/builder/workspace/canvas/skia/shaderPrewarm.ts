@@ -15,15 +15,15 @@
  * - 프레임이 쓰는 leaf 렌더러 (`renderBox` · `renderText` …) 와 효과 layer (`beginRenderEffects`) 를 그대로
  *   부른다 — 같은 Skia 호출이라 같은 프로그램이 만들어진다. 화면은 바뀌지 않는다 (scratch surface).
  * - 일은 idle 조각으로 나눈다 (`pump`). 프로그램 하나의 컴파일은 쪼갤 수 없으므로 조각마다 시간 상한을 둔다.
- *
  * - 문서에 아직 없는 종류는 처음 놓는 프레임에서 걸린다 (빈 프로젝트의 Card 96 ms · Table 108 ms @4x) —
  *   흔한 종류는 견본 (`prewarmSpecimens`) 으로 먼저 그린다. 견본은 실제 컴포넌트의 노드 데이터를 본뜬 것이다.
  *
- * 덮지 않는 것: 이미지를 쓰는 노드 (미리 그리면 화면 밖 이미지의 디코드 · 업로드를 앞당긴다) · overlay
- * (선택 · hover 표시) · 견본에도 문서에도 없는 종류의 노드.
+ * 덮지 않는 것: 이미지를 쓰는 노드 (미리 그리면 화면 밖 이미지의 디코드 · 업로드를 앞당긴다) · 노드 안의
+ * 자식 (`children`) · overlay (선택 · hover 표시) · 견본에도 문서에도 없는 종류의 노드.
  */
 import type { Canvas, CanvasKit, FontMgr, Surface } from "canvaskit-wasm";
 
+import { MAX_ZOOM, MIN_ZOOM } from "../viewport/zoomLimits";
 import { toSkiaBlendMode } from "./blendModes";
 import { beginRenderEffects, endRenderEffects } from "./effects";
 import {
@@ -33,22 +33,22 @@ import {
   renderPartialBorder,
   renderPath,
   renderText,
-  getEditingElementId,
 } from "./nodeRenderers";
 import type { SkiaNodeData } from "./nodeRendererTypes";
 import { acquirePooledPaint, releasePooledPaint } from "./paints";
+import { DRAG_ELEMENT_ALPHA } from "./renderCommands";
+import { releaseParagraphsIn } from "./retainedParagraph";
+import { drawSnapshot } from "./SkiaRenderer";
 
 /** 조각 하나가 쓰는 시간 상한 — 입력 지연을 한 프레임 안에 둔다 (컴파일 한 번은 이보다 길 수 있다). */
 const SLICE_BUDGET_MS = 6;
 /** idle 남은 시간이 이보다 적으면 조각을 끝낸다. */
 const MIN_IDLE_MS = 2;
-/** 한 번에 특징을 계산하는 노드 수 (조각 안의 한 걸음). */
-const CLASSIFY_BATCH = 64;
+/** 등록소를 훑다가 이만큼마다 시간을 확인한다 (큰 문서는 노드가 1만 개를 넘는다). */
+const SCAN_BATCH = 256;
 /** 미리 그리는 노드 종류의 상한 — 문서가 아무리 다양해도 일이 끝난다. */
 const MAX_SIGNATURES = 400;
 
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 5;
 /** 보통 노드: 글자 · 선 · 경로가 배율 구간마다 다른 그리기 방식을 쓴다. 지금 배율에 가까운 순서. */
 const BASE_ZOOMS: readonly number[] = [1, 0.5, 2, 0.25, 4, MIN_ZOOM];
 /**
@@ -63,25 +63,26 @@ const BLUR_ZOOMS: readonly number[] = (() => {
   return zooms.sort((a, b) => Math.abs(Math.log(a)) - Math.abs(Math.log(b)));
 })();
 
-/** 자리 · 크기 · 식별자 — 프로그램을 가르지 않는다. */
-const SKIPPED_KEYS = new Set([
-  "x",
-  "y",
-  "width",
-  "height",
-  "paintHeight",
-  "elementId",
-]);
-/** 내용 문자열 — 길이와 값이 프로그램을 가르지 않는다. */
-const OPAQUE_STRING_KEYS = new Set([
-  "content",
-  "imageUrl",
-  "src",
-  "url",
-  "locale",
+/**
+ * leaf 렌더러와 `drawNode` 가 읽는 필드 (`arc` 는 box 가 그린다) — 특징은 이것만으로 만든다. 자식 · 쌓임 ·
+ * 자리 · 식별자는 이 노드의 그리기를 바꾸지 않는다. 렌더러가 새 필드를 읽게 되면 여기에 더한다.
+ */
+const DRAWN_KEYS = [
+  "type",
+  "blendMode",
+  "effects",
+  "box",
+  "text",
+  "line",
+  "arc",
   "path",
-  "d",
-]);
+  "partialBorder",
+  "iconPath",
+] as const satisfies readonly (keyof SkiaNodeData)[];
+/** 자리 · 크기 — 프로그램을 가르지 않는다. */
+const SKIPPED_KEYS = new Set(["x", "y", "width", "height"]);
+/** 내용 문자열 — 길이와 값이 프로그램을 가르지 않는다. */
+const OPAQUE_STRING_KEYS = new Set(["content", "locale", "d"]);
 
 /** 크기가 그리기 방식을 가르는 숫자 — 구간으로 남긴다 (나머지 숫자는 0 · 양수 · 음수만). */
 function magnitude(key: string, value: number): string | undefined {
@@ -90,7 +91,6 @@ function magnitude(key: string, value: number): string | undefined {
     case "sigmaX":
     case "sigmaY":
     case "spread":
-    case "blur":
       return String(Math.min(64, Math.round(value)));
     case "fontSize":
       return value < 24 ? "s" : value < 96 ? "m" : "l";
@@ -153,20 +153,18 @@ function walk(value: unknown, key: string, depth: number, out: string[]): void {
   }
   out.push(key, "{");
   const record = value as Record<string, unknown>;
-  for (const name of Object.keys(record).sort()) {
-    if (SKIPPED_KEYS.has(name) || name.startsWith("presentation")) continue;
-    walk(record[name], name, depth + 1, out);
-  }
+  for (const name of Object.keys(record).sort())
+    if (!SKIPPED_KEYS.has(name)) walk(record[name], name, depth + 1, out);
   out.push("}");
 }
 
 /**
  * 노드의 그리기 특징 — 같은 값이면 같은 GPU 프로그램들을 쓴다고 본다 (자리 · 크기 · 색 · 글자 내용은
- * 빼고, 있는 필드 · 종류 문자열 · 반투명 여부 · blur 크기를 남긴다). 새 필드는 손대지 않아도 반영된다.
+ * 빼고, 있는 필드 · 종류 문자열 · 반투명 여부 · blur 크기를 남긴다).
  */
 export function prewarmSignature(node: SkiaNodeData): string {
   const out: string[] = [];
-  walk(node, "", 0, out);
+  for (const key of DRAWN_KEYS) walk(node[key], key, 1, out);
   return out.join("");
 }
 
@@ -195,13 +193,38 @@ function isPrewarmable(node: SkiaNodeData): boolean {
 /**
  * 문서와 무관하게 먼저 그리는 견본 — 빈 프로젝트에 컴포넌트를 처음 놓는 프레임을 위한 것.
  * 2026-12-23 에 컴포넌트 30종을 놓은 장면의 노드 데이터 (그리기 특징 35종) 에서 프로그램을 많이 만드는
- * 것을 본떴다: 그림자 셋을 겹친 상자 (Card) · 변 하나만 있는 테두리 (Table 행) · 테두리 있는 둥근 상자
- * (입력 칸) · 점선 테두리 · 채운 상자 위 글자 (Button) · 말줄임 글자 · 선으로 그린 아이콘.
+ * 것을 본떴다. 필드 구성이 실제 노드와 같아야 문서의 같은 종류 노드가 다시 그려지지 않는다.
  */
 export function prewarmSpecimens(): SkiaNodeData[] {
+  type Box = NonNullable<SkiaNodeData["box"]>;
+  type Text = NonNullable<SkiaNodeData["text"]>;
   const rgba = (r: number, g: number, b: number, a = 1) =>
     new Float32Array([r, g, b, a]);
-  const base = { x: 0, y: 0, visible: true } as const;
+  const gray = (value: number) => rgba(value, value, value);
+  const white = gray(1);
+  const clear = rgba(0, 0, 0, 0);
+  const node = (
+    type: SkiaNodeData["type"],
+    width: number,
+    height: number,
+    rest: Partial<SkiaNodeData>,
+  ): SkiaNodeData => ({
+    type,
+    x: 0,
+    y: 0,
+    width,
+    height,
+    visible: true,
+    ...rest,
+  });
+  const stroke = (
+    value: number,
+    strokeWidth = 1,
+  ): Pick<Box, "strokeColor" | "strokeWidth" | "strokeStyle"> => ({
+    strokeColor: gray(value),
+    strokeWidth,
+    strokeStyle: "solid",
+  });
   const shadow = (dy: number, sigma: number, alpha: number) => ({
     type: "drop-shadow" as const,
     source: "box-shadow" as const,
@@ -216,106 +239,64 @@ export function prewarmSpecimens(): SkiaNodeData[] {
   const text = (
     fontSize: number,
     fontWeight: number,
-    extra: Record<string, unknown> = {},
-  ) =>
-    ({
-      content: "Sample 가나다",
-      fontFamilies: ["Pretendard"],
-      locale: "ko-KR",
-      fontSize,
-      fontWeight,
-      lineHeight: Math.round(fontSize * 1.3),
-      color: rgba(0.16, 0.16, 0.16),
-      paddingLeft: 0,
-      paddingTop: 0,
-      maxWidth: 160,
-      whiteSpace: "nowrap",
-      ...extra,
-    }) as unknown as NonNullable<SkiaNodeData["text"]>;
-  const clear = rgba(0, 0, 0, 0);
+    rest: Partial<Text> = {},
+  ): Text => ({
+    content: "Sample 가나다",
+    fontFamilies: ["Pretendard"],
+    locale: "ko-KR",
+    fontSize,
+    fontWeight,
+    lineHeight: Math.round(fontSize * 1.3),
+    color: gray(0.16),
+    paddingLeft: 0,
+    paddingTop: 0,
+    maxWidth: 160,
+    whiteSpace: "nowrap",
+    ...rest,
+  });
   return [
-    {
-      ...base,
-      type: "box",
-      width: 160,
-      height: 96,
-      box: { fillColor: rgba(1, 1, 1), borderRadius: 10 },
+    // Card — 그림자 셋을 겹친 둥근 상자.
+    node("box", 160, 96, {
+      box: { fillColor: white, borderRadius: 10 },
       effects: [
         shadow(2, 3.4, 0.08),
         shadow(1, 1.7, 0.04),
         shadow(0, 0.42, 0.08),
       ],
-      clipChildren: true,
-    },
-    {
-      ...base,
-      type: "box",
-      width: 160,
-      height: 32,
+    }),
+    // Table 행 — 변 하나만 있는 테두리.
+    node("box", 160, 32, {
       box: {
         fillColor: clear,
         borderRadius: 0,
-        strokeColor: rgba(0.78, 0.78, 0.78),
-        strokeWidth: 1,
-        strokeStyle: "solid",
+        ...stroke(0.78),
         strokeWidths: [0, 0, 1, 0],
       },
-      clipChildren: true,
-    },
-    {
-      ...base,
-      type: "box",
-      width: 160,
-      height: 40,
-      box: {
-        fillColor: rgba(1, 1, 1),
-        borderRadius: 10,
-        strokeColor: rgba(0.86, 0.86, 0.86),
-        strokeWidth: 1,
-        strokeStyle: "solid",
-      },
-      clipChildren: true,
-    },
-    {
-      ...base,
-      type: "box",
-      width: 24,
-      height: 24,
-      box: {
-        fillColor: clear,
-        borderRadius: 4,
-        strokeColor: rgba(0.3, 0.3, 0.3),
-        strokeWidth: 2,
-        strokeStyle: "solid",
-      },
-    },
-    {
-      ...base,
-      type: "box",
-      width: 120,
-      height: 48,
+    }),
+    // 입력 칸 — 테두리 있는 둥근 상자.
+    node("box", 160, 40, {
+      box: { fillColor: white, borderRadius: 10, ...stroke(0.86) },
+    }),
+    // 굵은 테두리의 작은 상자.
+    node("box", 24, 24, {
+      box: { fillColor: clear, borderRadius: 4, ...stroke(0.3, 2) },
+    }),
+    // 점선 테두리.
+    node("box", 120, 48, {
       box: {
         fillColor: clear,
         borderRadius: 6,
-        strokeColor: rgba(0.5, 0.5, 0.5),
-        strokeWidth: 1,
+        ...stroke(0.5),
         strokeStyle: "dashed",
       },
-    },
-    {
-      ...base,
-      type: "text",
-      width: 96,
-      height: 32,
+    }),
+    // Button — 채운 상자 위 글자.
+    node("text", 96, 32, {
       box: { fillColor: rgba(0.1, 0.35, 0.85), borderRadius: 16 },
-      text: text(14, 500, { color: rgba(1, 1, 1) }),
-      clipChildren: true,
-    },
-    {
-      ...base,
-      type: "text",
-      width: 64,
-      height: 18,
+      text: text(14, 500, { color: white }),
+    }),
+    // 말줄임 글자.
+    node("text", 64, 18, {
       box: { fillColor: clear, borderRadius: 0 },
       text: text(14, 400, {
         textOverflow: "ellipsis",
@@ -323,43 +304,52 @@ export function prewarmSpecimens(): SkiaNodeData[] {
         maxWidth: 64,
         intrinsicWidth: 110,
       }),
-      clipChildren: true,
-    },
-    {
-      ...base,
-      type: "text",
-      width: 200,
-      height: 40,
+    }),
+    // 큰 글자 (제목).
+    node("text", 200, 40, {
       box: { fillColor: clear, borderRadius: 0 },
       text: text(32, 700, { maxWidth: 200 }),
-      clipChildren: true,
-    },
-    {
-      ...base,
-      type: "icon_path",
-      width: 16,
-      height: 16,
+    }),
+    // 선으로 그린 아이콘.
+    node("icon_path", 16, 16, {
       iconPath: {
         paths: ["m6 9 6 6 6-6"],
         cx: 8,
         cy: 8,
         size: 16,
-        strokeColor: rgba(0.16, 0.16, 0.16),
+        strokeColor: gray(0.16),
         strokeWidth: 2,
       },
-    },
-  ] as SkiaNodeData[];
+    }),
+  ];
 }
 
 /**
- * 한 번에 그릴 단위. 효과 (그림자 · blur) 가 여럿이면 하나씩 나눈다 — 효과마다 프로그램이 따로라
- * 나눠 그려도 같은 프로그램이 만들어지고, 한 번의 그리기에 컴파일이 몰리지 않는다 (2026-12-23: 그림자 셋을
- * 한 번에 그린 idle 조각이 4배 감속에서 183 ms 였다).
+ * 한 종류를 그릴 사본들. 등록소의 노드를 직접 그리지 않는다 — 그리며 붙는 글자 문단은 사본의 것이고, 그
+ * 종류를 다 그린 뒤 놓는다 (`release`). 자식 · 식별자는 뗀다: 놓을 때 살아 있는 자식의 문단을 건드리지 않고,
+ * 계측이 이 그리기를 화면의 요소로 세지 않는다.
+ *
+ * 효과 (그림자 · blur) 가 여럿이면 하나씩 나눈다 — 효과마다 프로그램이 따로라 나눠 그려도 같은 프로그램이
+ * 만들어지고, 한 번의 그리기에 컴파일이 몰리지 않는다 (2026-12-23: 그림자 셋을 한 번에 그린 idle 조각이
+ * 4배 감속에서 183 ms 였다).
  */
 function prewarmParts(node: SkiaNodeData): SkiaNodeData[] {
+  const own: SkiaNodeData = {
+    ...node,
+    elementId: undefined,
+    children: undefined,
+  };
   const effects = node.effects;
-  if (!effects || effects.length < 2) return [node];
-  return effects.map((effect) => ({ ...node, effects: [effect] }));
+  if (!effects || effects.length < 2) return [own];
+  return effects.map((effect) => ({ ...own, effects: [effect] }));
+}
+
+/** 지금 그릴 수 있는 대상 (scratch surface · 글꼴) — 조각 하나 동안 쓴다. */
+export interface ShaderPrewarmTarget {
+  /** 노드 하나를 `zoom` 배율로, `clipped` 면 조상 clip 이 걸린 상태로 그리고 flush 한다. */
+  draw(node: SkiaNodeData, zoom: number, clipped: boolean): void;
+  /** 노드 데이터에 없는 그리기 (끌기의 반투명 layer · 줌 중 스냅샷 보간) — context 마다 한 번. */
+  drawChrome(): void;
 }
 
 export interface ShaderPrewarmHost {
@@ -367,13 +357,12 @@ export interface ShaderPrewarmHost {
   version(): number;
   /** GPU context 세대 — 바뀌면 만들어 둔 프로그램이 사라졌으므로 처음부터 다시 한다. */
   generation(): number;
-  /** 그릴 수 있는가 (surface · 글꼴). false 면 이번 조각은 아무것도 하지 않는다. */
-  ready(): boolean;
-  forEachNode(visit: (node: SkiaNodeData) => void): void;
-  /** 노드 하나를 `zoom` 배율로, `clipped` 면 조상 clip 이 걸린 상태로 그리고 flush 한다. */
-  draw(node: SkiaNodeData, zoom: number, clipped: boolean): void;
-  /** 노드 데이터에 없는 그리기 (끌기의 반투명 layer · 줌 중 스냅샷 보간) — context 마다 한 번. */
-  drawChrome?(): void;
+  /** 등록된 노드. 순회는 여러 조각에 걸치고, 그 사이 등록소가 바뀔 수 있다. */
+  nodes(): Iterable<SkiaNodeData>;
+  /** 그릴 수 없으면 (surface · 글꼴 준비 전) null — 이번 조각은 아무것도 하지 않는다. */
+  begin(): ShaderPrewarmTarget | null;
+  /** 다 그린 사본에 그리며 붙은 것 (글자 문단) 을 놓는다. */
+  release(node: SkiaNodeData): void;
   now(): number;
 }
 
@@ -398,134 +387,116 @@ export interface ShaderPrewarm {
   /** 할 일이 있는가 — 새 노드 · 새 context · 남은 그리기. */
   pending(): boolean;
   stats(): ShaderPrewarmStats;
+  /** 그만둔다 — 그리던 사본을 놓는다. */
+  dispose(): void;
 }
 
-interface Job {
-  node: SkiaNodeData;
-  zoom: number;
-  clipped: boolean;
-}
+/** 한 걸음 — 그리기 하나, 또는 그리지 않고 시간만 확인하는 자리 (`pause`). */
+type Step =
+  { node: SkiaNodeData; zoom: number; clipped: boolean } | "chrome" | "pause";
 
 export function createShaderPrewarm(host: ShaderPrewarmHost): ShaderPrewarm {
   let stopped = false;
   let generation = host.generation();
+  /** 마지막으로 훑기 시작한 등록소 version — undefined = 이 context 에서 아직 훑지 않았다. */
   let scannedVersion: number | undefined;
-  let chromeDone = false;
   let scanned = new WeakSet<SkiaNodeData>();
   const seen = new Set<string>();
-  const unclassified: SkiaNodeData[] = [];
-  let unclassifiedAt = 0;
-  const jobs: Job[] = [];
-  let jobAt = 0;
-  const stats: ShaderPrewarmStats = {
-    signatures: 0,
-    draws: 0,
-    drawMs: 0,
-    maxDrawMs: 0,
-    stopped: false,
-  };
+  /** 진행 중인 훑기 — 등록소를 한 번 끝까지 본다. */
+  let pass: Generator<Step, void> | null = null;
+  const timing = { draws: 0, drawMs: 0, maxDrawMs: 0 };
 
-  const restartIfContextChanged = () => {
-    const current = host.generation();
-    if (current === generation) return;
-    generation = current;
-    scannedVersion = undefined;
-    chromeDone = false;
-    scanned = new WeakSet();
-    seen.clear();
-    stats.signatures = 0;
-    unclassified.length = 0;
-    unclassifiedAt = 0;
-    jobs.length = 0;
-    jobAt = 0;
-  };
-
-  const timed = (draw: () => void): boolean => {
-    const start = host.now();
-    try {
-      draw();
-    } catch {
-      // 미리 그리기는 화면에 필요한 일이 아니다 — 한 번 실패하면 이 세션에서는 그만둔다.
-      stopped = true;
-      stats.stopped = true;
-      return false;
-    }
-    const took = host.now() - start;
-    stats.draws += 1;
-    stats.drawMs += took;
-    if (took > stats.maxDrawMs) stats.maxDrawMs = took;
-    return true;
-  };
-
-  const classify = () => {
-    const end = Math.min(unclassified.length, unclassifiedAt + CLASSIFY_BATCH);
-    for (; unclassifiedAt < end; unclassifiedAt += 1) {
-      const node = unclassified[unclassifiedAt];
-      if (!isPrewarmable(node) || seen.size >= MAX_SIGNATURES) continue;
+  function* scan(first: boolean): Generator<Step, void> {
+    if (first) yield "chrome";
+    let visited = 0;
+    for (const node of host.nodes()) {
+      if (seen.size >= MAX_SIGNATURES) return;
+      visited += 1;
+      if (visited % SCAN_BATCH === 0) yield "pause";
+      if (scanned.has(node)) continue;
+      scanned.add(node);
+      if (!isPrewarmable(node)) continue;
       const signature = prewarmSignature(node);
       if (seen.has(signature)) continue;
       seen.add(signature);
-      stats.signatures += 1;
       const parts = prewarmParts(node);
-      for (const zoom of prewarmZoomsOf(node))
-        for (const part of parts) {
-          jobs.push({ node: part, zoom, clipped: false });
-          jobs.push({ node: part, zoom, clipped: true });
-        }
+      try {
+        for (const zoom of prewarmZoomsOf(node))
+          for (const part of parts) {
+            yield { node: part, zoom, clipped: false };
+            yield { node: part, zoom, clipped: true };
+          }
+      } finally {
+        for (const part of parts) host.release(part);
+      }
     }
-    if (unclassifiedAt >= unclassified.length) {
-      unclassified.length = 0;
-      unclassifiedAt = 0;
-    }
+  }
+
+  /** 진행 중인 훑기를 끝낸다 — 그리던 종류의 사본을 놓는다 (`scan` 의 finally). */
+  const endPass = () => {
+    pass?.return();
+    pass = null;
   };
 
   const pending = (): boolean =>
     !stopped &&
     (host.generation() !== generation ||
-      !chromeDone ||
-      jobAt < jobs.length ||
-      unclassifiedAt < unclassified.length ||
-      host.version() !== scannedVersion);
+      pass !== null ||
+      (seen.size < MAX_SIGNATURES && host.version() !== scannedVersion));
+
+  const run = (step: Exclude<Step, "pause">, target: ShaderPrewarmTarget) => {
+    const start = host.now();
+    try {
+      if (step === "chrome") target.drawChrome();
+      else target.draw(step.node, step.zoom, step.clipped);
+    } catch {
+      // 미리 그리기는 화면에 필요한 일이 아니다 — 한 번 실패하면 이 세션에서는 그만둔다.
+      stopped = true;
+      endPass();
+      return;
+    }
+    const took = host.now() - start;
+    timing.draws += 1;
+    timing.drawMs += took;
+    if (took > timing.maxDrawMs) timing.maxDrawMs = took;
+  };
 
   return {
     pending,
-    stats: () => ({ ...stats }),
+    stats: () => ({ signatures: seen.size, ...timing, stopped }),
+    dispose() {
+      stopped = true;
+      endPass();
+    },
     pump(timeRemaining) {
-      if (stopped || !host.ready()) return false;
-      restartIfContextChanged();
+      if (stopped) return false;
+      const target = host.begin();
+      if (!target) return false;
+      if (host.generation() !== generation) {
+        // 새 context — 프로그램이 사라졌다. 처음부터 다시.
+        endPass();
+        generation = host.generation();
+        scannedVersion = undefined;
+        scanned = new WeakSet();
+        seen.clear();
+      }
       const sliceStart = host.now();
       while (
         timeRemaining() > MIN_IDLE_MS &&
         host.now() - sliceStart < SLICE_BUDGET_MS
       ) {
-        if (!chromeDone) {
-          chromeDone = true;
-          if (host.drawChrome && !timed(() => host.drawChrome?.()))
-            return false;
-          continue;
+        if (!pass) {
+          if (!pending()) return false;
+          const first = scannedVersion === undefined;
+          scannedVersion = host.version();
+          pass = scan(first);
         }
-        if (jobAt < jobs.length) {
-          const job = jobs[jobAt];
-          jobAt += 1;
-          if (!timed(() => host.draw(job.node, job.zoom, job.clipped)))
-            return false;
-          continue;
+        const next = pass.next();
+        if (next.done) pass = null;
+        else if (next.value !== "pause") {
+          run(next.value, target);
+          if (stopped) return false;
         }
-        jobs.length = 0;
-        jobAt = 0;
-        if (unclassifiedAt < unclassified.length) {
-          classify();
-          continue;
-        }
-        const version = host.version();
-        if (version === scannedVersion) return false;
-        scannedVersion = version;
-        host.forEachNode((node) => {
-          if (scanned.has(node)) return;
-          scanned.add(node);
-          unclassified.push(node);
-        });
-        if (unclassified.length === 0) return false;
       }
       return pending();
     },
@@ -547,11 +518,7 @@ export interface SkiaShaderPrewarmSource {
   generation(): number;
   fontMgr(): FontMgr | undefined;
   version(): number;
-  forEachNode(visit: (node: SkiaNodeData) => void): void;
-}
-
-export interface SkiaShaderPrewarm extends ShaderPrewarm {
-  dispose(): void;
+  nodes(): Iterable<SkiaNodeData>;
 }
 
 /**
@@ -606,11 +573,7 @@ function drawNode(
       break;
     case "text":
       if (node.box) renderBox(ck, canvas, node);
-      if (
-        node.elementId === undefined ||
-        node.elementId !== getEditingElementId()
-      )
-        renderText(ck, canvas, node, fontMgr);
+      renderText(ck, canvas, node, fontMgr);
       break;
     case "line":
       renderLine(ck, canvas, node);
@@ -639,7 +602,7 @@ function drawChrome(ck: CanvasKit, surface: Surface, canvas: Canvas): void {
     paint.setColor(ck.Color4f(0.2, 0.4, 0.6, 1));
     canvas.drawRect(ck.LTRBRect(4.3, 4.3, 60.7, 40.7), paint);
     const layerPaint = acquirePooledPaint(ck);
-    layerPaint.setAlphaf(0.5);
+    layerPaint.setAlphaf(DRAG_ELEMENT_ALPHA);
     canvas.saveLayer(layerPaint);
     releasePooledPaint(layerPaint);
     canvas.drawRect(ck.LTRBRect(20.3, 20.3, 90.7, 70.7), paint);
@@ -652,18 +615,8 @@ function drawChrome(ck: CanvasKit, surface: Surface, canvas: Canvas): void {
   try {
     canvas.save();
     canvas.scale(1.37, 1.37);
-    canvas.drawImage(snapshot, 3.3, 3.3);
-    const cubic = canvas as unknown as {
-      drawImageCubic?: (
-        image: unknown,
-        x: number,
-        y: number,
-        b: number,
-        c: number,
-        paint: unknown,
-      ) => void;
-    };
-    cubic.drawImageCubic?.(snapshot, 5.3, 5.3, 1 / 3, 1 / 3, null);
+    drawSnapshot(canvas, snapshot, 3.3, 3.3, false);
+    drawSnapshot(canvas, snapshot, 5.3, 5.3, true);
     canvas.restore();
     surface.flush();
   } finally {
@@ -674,7 +627,7 @@ function drawChrome(ck: CanvasKit, surface: Surface, canvas: Canvas): void {
 /** `createShaderPrewarm` 을 CanvasKit scratch surface 에 묶는다. */
 export function createSkiaShaderPrewarm(
   source: SkiaShaderPrewarmSource,
-): SkiaShaderPrewarm {
+): ShaderPrewarm {
   const { ck } = source;
   let surface: Surface | null = null;
   let surfaceGeneration = -1;
@@ -691,35 +644,31 @@ export function createSkiaShaderPrewarm(
   const prewarm = createShaderPrewarm({
     version: source.version,
     generation: source.generation,
-    ready: () => source.fontMgr() !== undefined && scratch() !== null,
-    // 견본 먼저 — 문서의 같은 종류 노드는 이미 본 것으로 걸러진다.
-    forEachNode(visit) {
-      for (const specimen of specimens) visit(specimen);
-      source.forEachNode(visit);
-    },
     now: () => performance.now(),
-    draw(node, zoom, clipped) {
+    // 견본 먼저 — 문서의 같은 종류 노드는 이미 본 것으로 걸러진다.
+    *nodes() {
+      yield* specimens;
+      yield* source.nodes();
+    },
+    release: releaseParagraphsIn,
+    begin() {
       const target = scratch();
       const fontMgr = source.fontMgr();
-      if (!target || !fontMgr) return;
-      drawNode(
-        ck,
-        target.getCanvas(),
-        node,
-        fontMgr,
-        zoom * source.dpr,
-        clipped,
-      );
-      target.flush();
-    },
-    drawChrome() {
-      const target = scratch();
-      if (target) drawChrome(ck, target, target.getCanvas());
+      if (!target || !fontMgr) return null;
+      const canvas = target.getCanvas();
+      return {
+        draw(node, zoom, clipped) {
+          drawNode(ck, canvas, node, fontMgr, zoom * source.dpr, clipped);
+          target.flush();
+        },
+        drawChrome: () => drawChrome(ck, target, canvas),
+      };
     },
   });
   return {
     ...prewarm,
     dispose() {
+      prewarm.dispose();
       surface?.delete();
       surface = null;
     },

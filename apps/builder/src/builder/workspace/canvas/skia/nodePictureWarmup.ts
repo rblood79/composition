@@ -37,12 +37,11 @@ import {
 import { renderCounters, renderDebug } from "./renderCounters";
 import { registerSkiaCacheDestroy } from "./disposable";
 import { WASM_FLAGS } from "../wasm-bindings/featureFlags";
+import { MIN_ZOOM } from "../viewport/zoomLimits";
 import * as spatialIndex from "../wasm-bindings/spatialIndex";
 
 const CMD_ELEMENT_BEGIN = 0;
 
-/** 빌더 최소 줌 (`CatalogCanvas` `minZoom={0.1}` · `ViewportController` 기본값). */
-const WARMUP_MIN_ZOOM = 0.1;
 /** 후보 사각형 = 최소 줌의 culling 넓이 × 이 배수 (가로세로 각각) — 줌 기준점이 화면 가장자리여도 덮는다. */
 const WARMUP_REACH = 2;
 /** 카메라 칸 = 후보 사각형 ÷ 이 수 — 중심이 칸을 넘으면 차례를 다시 세운다 (최소 줌 화면이 사각형 안에 남는다). */
@@ -190,6 +189,11 @@ export function setNodePictureWarmupManual(on: boolean): void {
   if (on) cancelIdle();
 }
 
+/** 하니스가 idle 준비를 멈췄는가 — 다른 idle 준비 (`shaderPrewarm`) 도 같이 멈춘다. */
+export function isIdleWarmupManual(): boolean {
+  return manual;
+}
+
 export function flushNodePictureWarmup(): void {
   warmNodePictures(() => true);
 }
@@ -232,7 +236,7 @@ function isPassDone(stream: RenderCommandStream, cameraKey: string): boolean {
  * 배율과 무관한 world 넓이가 된다 (화면 크기 · 여백만 따른다) — 문서가 커져도 후보 수가 늘지 않는다.
  */
 export function warmupRect(viewport: WarmupRect, zoom: number): WarmupRect {
-  const scale = WARMUP_REACH * Math.max(1, zoom / WARMUP_MIN_ZOOM);
+  const scale = WARMUP_REACH * Math.max(1, zoom / MIN_ZOOM);
   const width = viewport.width * scale;
   const height = viewport.height * scale;
   return {

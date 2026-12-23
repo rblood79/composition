@@ -46,21 +46,33 @@ interface Draw {
   clipped: boolean;
 }
 
-function harness(nodes: SkiaNodeData[]) {
+function harness(
+  nodes: SkiaNodeData[],
+  overrides: Partial<ShaderPrewarmHost> = {},
+) {
   const draws: Draw[] = [];
+  const released: SkiaNodeData[] = [];
   const state = { version: 1, generation: 1, ready: true, chrome: 0, now: 0 };
   const host: ShaderPrewarmHost = {
     version: () => state.version,
     generation: () => state.generation,
-    ready: () => state.ready,
-    forEachNode: (visit) => nodes.forEach(visit),
-    draw: (node, zoom, clipped) => {
-      draws.push({ node, zoom, clipped });
-    },
-    drawChrome: () => {
-      state.chrome += 1;
+    nodes: () => nodes,
+    begin: () =>
+      state.ready
+        ? {
+            draw: (node, zoom, clipped) => {
+              draws.push({ node, zoom, clipped });
+            },
+            drawChrome: () => {
+              state.chrome += 1;
+            },
+          }
+        : null,
+    release: (node) => {
+      released.push(node);
     },
     now: () => state.now,
+    ...overrides,
   };
   const prewarm = createShaderPrewarm(host);
   /** Runs idle slices until the prewarm reports nothing left. */
@@ -69,7 +81,10 @@ function harness(nodes: SkiaNodeData[]) {
     while (prewarm.pump(() => 50) && slices < 10_000) slices += 1;
     return slices;
   };
-  return { draws, state, prewarm, drain, nodes };
+  /** The draws of one registered node — it is drawn as copies that share its draw data. */
+  const drawsOf = (node: SkiaNodeData) =>
+    draws.filter((d) => d.node.box === node.box && d.node.text === node.text);
+  return { draws, released, state, prewarm, drain, drawsOf, nodes };
 }
 
 describe("prewarmSignature", () => {
@@ -137,6 +152,16 @@ describe("prewarmSignature", () => {
       prewarmSignature(text("Two words")),
     );
   });
+
+  it("ignores what the node's own draw does not read", () => {
+    const withChildren = box({
+      children: [shadowBox()],
+      clipChildren: true,
+      zIndex: 3,
+      isFixed: true,
+    });
+    expect(prewarmSignature(withChildren)).toBe(prewarmSignature(box()));
+  });
 });
 
 describe("prewarmZoomsOf", () => {
@@ -158,8 +183,9 @@ describe("createShaderPrewarm", () => {
     const twin = box({ elementId: "b", x: 500 });
     const h = harness([first, twin, shadowBox()]);
     h.drain();
-    const plainDraws = h.draws.filter((d) => d.node === first);
-    expect(h.draws.some((d) => d.node === twin)).toBe(false);
+    // (`twin` shares no draw data with `first` — a different `box` object of the same kind.)
+    const plainDraws = h.drawsOf(first);
+    expect(h.drawsOf(twin)).toHaveLength(0);
     expect(plainDraws).toHaveLength(prewarmZoomsOf(first).length * 2);
     expect(new Set(plainDraws.map((d) => `${d.zoom}:${d.clipped}`)).size).toBe(
       plainDraws.length,
@@ -205,7 +231,7 @@ describe("createShaderPrewarm", () => {
     h.drain();
     const after = h.draws.slice(before);
     expect(after.length).toBe(prewarmZoomsOf(added).length * 2);
-    expect(after.every((d) => d.node === added)).toBe(true);
+    expect(after.every((d) => d.node.effects === added.effects)).toBe(true);
   });
 
   it("starts over when the GPU context was made again", () => {
@@ -233,20 +259,17 @@ describe("createShaderPrewarm", () => {
   });
 
   it("ends a slice after the time budget even if the browser still reports idle time", () => {
-    const h = harness([box(), shadowBox()]);
     // Each draw takes 5 ms of the clock.
-    const slow = createShaderPrewarm({
-      version: () => 1,
-      generation: () => 1,
-      ready: () => true,
-      forEachNode: (visit) => h.nodes.forEach(visit),
-      draw: () => {
-        h.state.now += 5;
-        h.draws.push({ node: h.nodes[0], zoom: 1, clipped: false });
-      },
-      now: () => h.state.now,
+    const h = harness([box(), shadowBox()], {
+      begin: () => ({
+        draw: (node, zoom, clipped) => {
+          h.state.now += 5;
+          h.draws.push({ node, zoom, clipped });
+        },
+        drawChrome: () => {},
+      }),
     });
-    expect(slow.pump(() => 50)).toBe(true);
+    expect(h.prewarm.pump(() => 50)).toBe(true);
     expect(h.draws.length).toBeLessThanOrEqual(3);
   });
 
@@ -263,21 +286,70 @@ describe("createShaderPrewarm", () => {
 
   it("gives up for good when a draw throws", () => {
     let calls = 0;
-    const prewarm = createShaderPrewarm({
-      version: () => 1,
-      generation: () => 1,
-      ready: () => true,
-      forEachNode: (visit) => visit(box()),
-      draw: () => {
-        calls += 1;
-        throw new Error("lost");
-      },
-      now: () => 0,
+    const h = harness([box()], {
+      begin: () => ({
+        draw: () => {
+          calls += 1;
+          throw new Error("lost");
+        },
+        drawChrome: () => {},
+      }),
     });
-    expect(prewarm.pump(() => 50)).toBe(false);
-    expect(prewarm.pump(() => 50)).toBe(false);
-    expect(prewarm.pending()).toBe(false);
+    expect(h.prewarm.pump(() => 50)).toBe(false);
+    expect(h.prewarm.pump(() => 50)).toBe(false);
+    expect(h.prewarm.pending()).toBe(false);
     expect(calls).toBe(1);
+    // The copy it was drawing is let go.
+    expect(h.released).toHaveLength(1);
+  });
+
+  it("draws copies, never the registered node, and lets each go after its last draw", () => {
+    const registered = box({ children: [shadowBox()] });
+    const [card] = prewarmSpecimens();
+    const h = harness([registered, card]);
+    h.drain();
+    expect(h.draws.some((d) => d.node === registered || d.node === card)).toBe(
+      false,
+    );
+    // A copy carries neither the element id nor the children (their paragraphs are the registry's).
+    expect(h.draws.every((d) => !d.node.elementId && !d.node.children)).toBe(
+      true,
+    );
+    const drawn = new Set(h.draws.map((d) => d.node));
+    expect(h.released).toHaveLength(drawn.size);
+    expect(new Set(h.released)).toEqual(drawn);
+  });
+
+  it("lets go of the copies of a kind in progress when it is disposed", () => {
+    const h = harness([shadowBox()]);
+    // The chrome and one draw, then the slice ends.
+    let remaining = 2;
+    h.prewarm.pump(() => (remaining-- > 0 ? 10 : 0));
+    expect(h.draws).toHaveLength(1);
+    expect(h.released).toHaveLength(0);
+    h.prewarm.dispose();
+    expect(h.released).toEqual([h.draws[0].node]);
+    expect(h.prewarm.pending()).toBe(false);
+    expect(h.prewarm.pump(() => 50)).toBe(false);
+  });
+
+  it("walks a large registry in steps that check the idle time", () => {
+    const nodes = Array.from({ length: 2000 }, (_, i) =>
+      box({ elementId: `n${i}` }),
+    );
+    const h = harness(nodes);
+    h.drain();
+    const drawn = h.draws.length;
+    // A change of the registry: every node is seen again, none is new — no draw, several steps.
+    h.state.version += 1;
+    let checks = 0;
+    const more = h.prewarm.pump(() => {
+      checks += 1;
+      return 50;
+    });
+    expect(more).toBe(false);
+    expect(checks).toBeGreaterThan(4);
+    expect(h.draws.length).toBe(drawn);
   });
 });
 
@@ -305,6 +377,6 @@ describe("prewarmSpecimens", () => {
     };
     const h = harness([card, sameKind]);
     h.drain();
-    expect(h.draws.some((d) => d.node === sameKind)).toBe(false);
+    expect(h.draws).toHaveLength(prewarmZoomsOf(card).length * 2 * 3);
   });
 });

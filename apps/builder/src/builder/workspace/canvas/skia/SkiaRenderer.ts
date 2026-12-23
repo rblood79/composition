@@ -189,6 +189,33 @@ interface CameraSnapshot {
 type SnapshotPolicy = "single" | "ping-pong";
 const DEFAULT_SNAPSHOT_POLICY: SnapshotPolicy = "ping-pong";
 
+/**
+ * content 스냅샷을 그린다. 배율이 다른 채로 그리면 (`scaled`) cubic 보간으로 선명도 · 계단 현상을 줄인다 —
+ * Mitchell-Netravali (B = C = 1/3), 일반적인 UI 확대 · 축소에 무난한 기본값. CanvasKit 타입 정의에
+ * `drawImageCubic` 이 없을 수 있어 실행 시 있는지 확인한다. (`shaderPrewarm` 도 이 함수로 그린다 — 같은
+ * 호출이어야 같은 GPU 프로그램이 준비된다.)
+ */
+export function drawSnapshot(
+  canvas: Canvas,
+  snapshot: Image,
+  x: number,
+  y: number,
+  scaled: boolean,
+): void {
+  const cubic = canvas as unknown as {
+    drawImageCubic?: (
+      image: Image,
+      x: number,
+      y: number,
+      b: number,
+      c: number,
+    ) => void;
+  };
+  if (scaled && typeof cubic.drawImageCubic === "function")
+    cubic.drawImageCubic(snapshot, x, y, 1 / 3, 1 / 3);
+  else canvas.drawImage(snapshot, x, y);
+}
+
 export class SkiaRenderer {
   private ck: CanvasKit;
   private contentNode: SkiaRenderable | null = null;
@@ -210,16 +237,6 @@ export class SkiaRenderer {
   private devContentPadDeviceMax: number | null = null;
   /** ADR-273 Phase 3 (dev): 보유량 표 등록 해제. */
   private devUnregisterMemorySource: (() => void) | null = null;
-
-  /**
-   * Snapshot(blit) 리샘플링 정책
-   *
-   * Pencil은 zoom mismatch 시 drawImageCubic 계열로 보간을 사용하는 것으로 알려져 있다.
-   * composition도 zoomRatio != 1인 경우(스케일링 발생)에 cubic 보간을 우선 사용한다.
-   *
-   * Mitchell-Netravali (B=C=1/3): 일반적인 UI 확대/축소에 무난한 기본값.
-   */
-  private readonly snapshotCubicResampler = { b: 1 / 3, c: 1 / 3 };
 
   // ============================================
   // Main Surface (화면 표시)
@@ -420,17 +437,9 @@ export class SkiaRenderer {
    * GPU context 가 없으면 (SW 폴백 · 소실 뒤 복원 대기 · dispose) null. 지우는 것은 호출자다.
    */
   makeScratchSurface(px: number): Surface | null {
-    if (
-      this.disposed ||
-      this.surfaceOwner.isAwaitingRestore() ||
-      !this.surfaceOwner.getGrContext()
-    )
-      return null;
-    return this.mainSurface.makeSurface({
-      ...this.mainSurface.imageInfo(),
-      width: px,
-      height: px,
-    });
+    // 소실 (abandon) · dispose 는 context 를 비우고, 복원 대기 중에는 새 context 가 생기지 않는다.
+    if (!this.surfaceOwner.getGrContext()) return null;
+    return this.makeCompatibleSurface(px, px);
   }
 
   /** GPU context 세대 (`CanvasSurfaceOwner.contextGeneration`). */
@@ -808,16 +817,24 @@ export class SkiaRenderer {
     this.pendingFull = true;
   }
 
-  /**
-   * content 규격(main + padding×2) 오프스크린 표면 생성.
-   * ping-pong 이후 content/standby 는 교대하는 peer 이므로 규격 결정은 한 곳에 둔다.
-   */
-  private createContentSizedSurface(): Surface {
+  /** main surface 와 같은 context · 같은 규격 (색 공간 · 형식) 의 화면 밖 surface — 규격 결정은 여기 한 곳. */
+  private makeCompatibleSurface(width: number, height: number): Surface {
     return this.mainSurface.makeSurface({
       ...this.mainSurface.imageInfo(),
-      width: this.mainSurface.width() + this.contentPaddingDevicePx * 2,
-      height: this.mainSurface.height() + this.contentPaddingDevicePx * 2,
+      width,
+      height,
     });
+  }
+
+  /**
+   * content 규격(main + padding×2) 오프스크린 표면 생성.
+   * ping-pong 이후 content/standby 는 교대하는 peer 이므로 크기 결정은 한 곳에 둔다.
+   */
+  private createContentSizedSurface(): Surface {
+    return this.makeCompatibleSurface(
+      this.mainSurface.width() + this.contentPaddingDevicePx * 2,
+      this.mainSurface.height() + this.contentPaddingDevicePx * 2,
+    );
   }
 
   /** 스냅샷 정책 해석 — dev 는 window 전역으로 실측 전환 가능 (production 은 default 고정) */
@@ -1227,28 +1244,13 @@ export class SkiaRenderer {
     this.mainCanvas.translate(tx, ty);
     this.mainCanvas.scale(zoomRatio, zoomRatio);
 
-    // zoom mismatch(스케일링) 시에는 cubic 보간을 사용해 선명도/계단 현상을 줄인다.
-    // CanvasKit 타입 정의에 drawImageCubic이 없을 수 있어 런타임 존재 여부로 가드한다.
-    const x = -this.contentPaddingDevicePx;
-    const y = -this.contentPaddingDevicePx;
-    const shouldUseCubic = Math.abs(zoomRatio - 1) > 1e-6;
-    const anyCanvas = this.mainCanvas as unknown as {
-      drawImageCubic?: (
-        image: Image,
-        x: number,
-        y: number,
-        b: number,
-        c: number,
-        paint?: unknown,
-      ) => void;
-    };
-
-    if (shouldUseCubic && typeof anyCanvas.drawImageCubic === "function") {
-      const { b, c } = this.snapshotCubicResampler;
-      anyCanvas.drawImageCubic(snapshot, x, y, b, c);
-    } else {
-      this.mainCanvas.drawImage(snapshot, x, y);
-    }
+    drawSnapshot(
+      this.mainCanvas,
+      snapshot,
+      -this.contentPaddingDevicePx,
+      -this.contentPaddingDevicePx,
+      Math.abs(zoomRatio - 1) > 1e-6,
+    );
     this.mainCanvas.restore();
   }
 

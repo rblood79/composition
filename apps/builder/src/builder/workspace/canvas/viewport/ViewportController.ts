@@ -16,6 +16,7 @@ import { requestCanvasFrame } from "../skia/frameScheduler";
  */
 
 import { viewportState } from "./viewportState";
+import { MAX_ZOOM, MIN_ZOOM } from "./zoomLimits";
 import { recordViewportInteractionListenerFanout } from "./viewportInteractionMetrics";
 import {
   publishViewportPresentation,
@@ -70,8 +71,8 @@ export class ViewportController {
 
   constructor(options: ViewportControllerOptions = {}) {
     this.options = {
-      minZoom: options.minZoom ?? 0.1,
-      maxZoom: options.maxZoom ?? 5,
+      minZoom: options.minZoom ?? MIN_ZOOM,
+      maxZoom: options.maxZoom ?? MAX_ZOOM,
       onStateSync: options.onStateSync ?? (() => {}),
     };
   }

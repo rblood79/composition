@@ -131,7 +131,7 @@ import { CatalogDragReflow } from "./catalogDragReflow";
 import { SkiaRenderer } from "../skia/SkiaRenderer";
 import { setupThemeWatcher } from "../skia/themeWatcher";
 import {
-  forEachSkiaNode,
+  skiaNodes,
   getRegistryVersion,
   getSkiaNode,
 } from "../skia/useSkiaNode";
@@ -146,6 +146,7 @@ import {
 import { ViewportControlBridge } from "../viewport";
 import { animatePanTo, cancelPanAnimation } from "../viewport/animatePan";
 import { getViewportController } from "../viewport/ViewportController";
+import { MAX_ZOOM, MIN_ZOOM } from "../viewport/zoomLimits";
 import { applyViewportState } from "../viewport/viewportActions";
 import { isViewportInteractionActiveFor } from "../viewport/ViewportInteractionSession";
 import {
@@ -154,7 +155,10 @@ import {
 } from "./catalogChromeSpatial";
 import { viewportState } from "../viewport/viewportState";
 import { subscribeViewportPresentation } from "../viewport/viewportPresentation";
-import { setNodePictureWarmupHold } from "../skia/nodePictureWarmup";
+import {
+  isIdleWarmupManual,
+  setNodePictureWarmupHold,
+} from "../skia/nodePictureWarmup";
 import { createSkiaShaderPrewarm } from "../skia/shaderPrewarm";
 import { commandBufferSegmentCount } from "../skia/renderCommands";
 import { translateKey, useOptionalI18n } from "../../../../i18n";
@@ -1019,8 +1023,6 @@ export function CatalogCanvas({
 
     let running = true;
     let presented = false;
-    // GPU 프로그램 미리 준비 (`shaderPrewarm`) — 아래에서 idle 차례를 건다.
-    let scheduleShaderPrewarm = () => {};
     let contextLost = false;
     let sceneStale = false;
     /** ADR-307: the fill ended — the patched command buffer is joined after the next sync. */
@@ -1231,16 +1233,13 @@ export function CatalogCanvas({
     // changes are the gesture signal — a wheel pan · zoom, a space drag, a fit: the fill goes on a
     // moment after the last one.)
     let cameraMovedAt = -Infinity;
-    workspace.setFillBusy(
-      () =>
-        !presented ||
-        gestures.active ||
-        performance.now() - cameraMovedAt < CAMERA_SETTLE_MS,
-    );
-    // 2026-12-23: GPU programs are compiled in the frame that first draws a new kind of node at a
-    // new zoom (a Card's shadow: 96 ~ 371 ms, a first zoom: 62 ~ 277 ms). The registered nodes are
-    // drawn ahead on a scratch surface while idle — after the first frame, and not while the user
-    // drives the Canvas or the open is still filling pages.
+    const canvasBusy = () =>
+      !presented ||
+      gestures.active ||
+      performance.now() - cameraMovedAt < CAMERA_SETTLE_MS;
+    workspace.setFillBusy(canvasBusy);
+    // GPU programs are prepared while idle (`shaderPrewarm.ts` has the why) — after the first frame,
+    // and not while the user drives the Canvas or the open is still filling pages.
     const shaderPrewarm = createSkiaShaderPrewarm({
       ck,
       dpr,
@@ -1248,21 +1247,17 @@ export function CatalogCanvas({
       generation: () => renderer.contextGeneration(),
       fontMgr,
       version: getRegistryVersion,
-      forEachNode: forEachSkiaNode,
+      nodes: skiaNodes,
     });
     let shaderPrewarmHandle: number | null = null;
     let shaderPrewarmRetry: number | undefined;
-    const shaderPrewarmHeld = () =>
-      !presented ||
-      gestures.active ||
-      workspace.fillPending ||
-      performance.now() - cameraMovedAt < CAMERA_SETTLE_MS;
-    scheduleShaderPrewarm = () => {
+    const scheduleShaderPrewarm = () => {
       if (
         shaderPrewarmHandle !== null ||
         shaderPrewarmRetry !== undefined ||
         !running ||
         typeof requestIdleCallback !== "function" ||
+        isIdleWarmupManual() ||
         (process.env.NODE_ENV === "development" &&
           renderDebug.shaderPrewarmOff) ||
         !shaderPrewarm.pending()
@@ -1270,10 +1265,8 @@ export function CatalogCanvas({
         return;
       shaderPrewarmHandle = requestIdleCallback((deadline) => {
         shaderPrewarmHandle = null;
-        if (!running) return;
-        // Held (a gesture, the camera settling, the open's fill): try again shortly — no frame
-        // may follow the camera's last move.
-        if (shaderPrewarmHeld()) {
+        // Held: try again shortly — no frame may follow the camera's last move.
+        if (canvasBusy() || workspace.fillPending) {
           shaderPrewarmRetry = window.setTimeout(() => {
             shaderPrewarmRetry = undefined;
             scheduleShaderPrewarm();
@@ -1316,7 +1309,6 @@ export function CatalogCanvas({
       invalidateOverlay();
     });
     const unsubscribeFillView = subscribeViewportPresentation(() => {
-      if (!workspace.fillPending) return;
       cameraMovedAt = performance.now();
       prioritizeFill();
     });
@@ -2380,8 +2372,8 @@ export function CatalogCanvas({
       {containerEl && (
         <ViewportControlBridge
           containerEl={containerEl}
-          minZoom={0.1}
-          maxZoom={5}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
           gestureSession={gestureSession}
           routeWheel={(deltaX, deltaY) =>
             wheelRouteRef.current?.(deltaX, deltaY) ?? false

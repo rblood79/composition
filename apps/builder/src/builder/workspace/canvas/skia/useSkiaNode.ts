@@ -141,9 +141,12 @@ export function getSkiaNode(elementId: string): SkiaNodeData | undefined {
   return skiaNodeRegistry.get(elementId);
 }
 
-/** 등록된 노드 데이터를 차례로 방문한다 (읽기 전용 — `shaderPrewarm` 이 그리기 종류를 모은다). */
-export function forEachSkiaNode(visit: (data: SkiaNodeData) => void): void {
-  for (const data of skiaNodeRegistry.values()) visit(data);
+/**
+ * 등록된 노드 데이터 (읽기 전용 — `shaderPrewarm` 이 그리기 종류를 모은다). Map 의 live iterator 라
+ * 순회를 여러 idle 조각에 걸쳐도 되고, 그 사이 등록 · 해제가 일어나도 된다.
+ */
+export function skiaNodes(): IterableIterator<SkiaNodeData> {
+  return skiaNodeRegistry.values();
 }
 
 /** 레지스트리 크기 (디버그용) */

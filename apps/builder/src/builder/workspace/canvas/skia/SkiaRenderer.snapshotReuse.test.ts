@@ -337,7 +337,6 @@ function renderer() {
     transitionManager: null,
     animationEngine: null,
     animationCleanupPending: false,
-    snapshotCubicResampler: { b: 1 / 3, c: 1 / 3 },
     ck: { Color4f: (...xs: number[]) => xs },
     surfaceOwner: {
       isAwaitingRestore: () => false,
