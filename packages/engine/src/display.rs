@@ -76,12 +76,26 @@ pub struct Display {
     pub inner: InnerDisplay,
 }
 
+/// CSS 키워드 비교용 — 앞뒤 공백을 떼고 소문자로 만든다.
+///
+/// 엔진 입력은 거의 언제나 이미 소문자라 (`styleOf` 가 CSS 값 그대로 싣는다) 그때는 빌린 채로
+/// 돌려주고, 대문자가 섞였을 때만 사본을 만든다. 키워드 해석은 solve 가 노드를 방문할 때마다
+/// 불리므로 호출마다 `String` 을 만들지 않는다.
+pub(crate) fn css_keyword(value: &str) -> std::borrow::Cow<'_, str> {
+    let trimmed = value.trim();
+    if trimmed.bytes().any(|b| b.is_ascii_uppercase()) {
+        std::borrow::Cow::Owned(trimmed.to_ascii_lowercase())
+    } else {
+        std::borrow::Cow::Borrowed(trimmed)
+    }
+}
+
 /// CSS display 문자열을 [`Display`] 이원 구조로 파싱 (displayAdapter.ts:274 `parseDisplay`).
 ///
 /// 9종 매핑 + 미인식 값은 `{ block, flow }` 폴백 (원본 DEV 경고는 부수효과라 생략).
 /// `None`/빈 문자열/공백도 미인식 → block 폴백 (원본 `value?.trim().toLowerCase()` default).
 pub fn parse_display(value: Option<&str>) -> Display {
-    let key = value.map(|v| v.trim().to_ascii_lowercase());
+    let key = value.map(css_keyword);
     match key.as_deref() {
         Some("block") => Display { outer: OuterDisplay::Block, inner: InnerDisplay::Flow },
         Some("inline") => Display { outer: OuterDisplay::Inline, inner: InnerDisplay::Flow },
@@ -217,6 +231,15 @@ mod tests {
             parse_display(Some("none")),
             Display { outer: OuterDisplay::None, inner: InnerDisplay::None }
         );
+    }
+
+    #[test]
+    fn css_keyword_borrows_lowercase_input_and_lowers_the_rest() {
+        use std::borrow::Cow;
+        assert!(matches!(css_keyword("  flex "), Cow::Borrowed("flex")), "이미 소문자면 사본을 만들지 않는다");
+        assert!(matches!(css_keyword("row-reverse"), Cow::Borrowed("row-reverse")));
+        assert_eq!(css_keyword(" Inline-FLEX ").as_ref(), "inline-flex");
+        assert_eq!(css_keyword("").as_ref(), "");
     }
 
     #[test]

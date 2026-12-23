@@ -524,10 +524,59 @@ type SubtreeSnap = (
     Vec<crate::inline::InlineFragment>,
 );
 
+/// 노드가 든 style — 복제는 같은 값을 가리키고 (`Rc`), 쓰는 쪽만 새 사본을 갖는다 (copy-on-write).
+///
+/// solve 는 노드를 방문할 때마다 style 을 지역 변수로 꺼낸다 (`n.style.clone()` — 트리를 `&mut` 로
+/// 빌린 채로는 style 을 읽을 수 없다). `NodeStyle` 은 문자열 필드가 43개라 그 복제 · 해제가 계산
+/// 시간의 큰 몫이었다 (2026-12-23 실측 — 66 page 문서 재구축의 `computeLayout` 합이 약 1/3 줄었고
+/// 좌표는 같다). 읽기는 `Deref`, 쓰기는 `DerefMut` 라 style 을 읽고 쓰는 코드는 그대로다.
+///
+/// **읽기만 하는 자리에서 `&mut` 로 꺼내지 않는다** — 같은 값을 다른 곳이 들고 있으면 값을 바꾸지
+/// 않아도 사본이 생긴다 (`Rc::make_mut`).
+#[derive(Debug, Clone, Default)]
+struct SharedStyle(std::rc::Rc<NodeStyle>);
+
+impl SharedStyle {
+    /// 두 handle 이 같은 값을 가리키는가 (복사가 일어나지 않았는가).
+    #[cfg(test)]
+    fn shares_with(&self, other: &SharedStyle) -> bool {
+        std::rc::Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl From<NodeStyle> for SharedStyle {
+    fn from(style: NodeStyle) -> Self {
+        SharedStyle(std::rc::Rc::new(style))
+    }
+}
+
+impl std::ops::Deref for SharedStyle {
+    type Target = NodeStyle;
+    fn deref(&self) -> &NodeStyle {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for SharedStyle {
+    fn deref_mut(&mut self) -> &mut NodeStyle {
+        #[cfg(test)]
+        if std::rc::Rc::strong_count(&self.0) > 1 {
+            STYLE_COPIES.with(|copies| copies.set(copies.get() + 1));
+        }
+        std::rc::Rc::make_mut(&mut self.0)
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// 쓰기가 사본을 만든 횟수 (같은 값을 다른 곳이 들고 있을 때의 `&mut` 접근) — 테스트 전용.
+    static STYLE_COPIES: Cell<u32> = const { Cell::new(0) };
+}
+
 /// 트리 노드 (style + 자식 handle + 계산 결과).
 #[derive(Debug, Clone)]
 struct TreeNode {
-    style: NodeStyle,
+    style: SharedStyle,
     children: Vec<usize>,
     layout: NodeLayout,
     inline_fragments: Vec<crate::inline::InlineFragment>,
@@ -873,7 +922,7 @@ impl LayoutTree {
     /// leaf 노드 생성 → handle 반환.
     pub fn create_node(&mut self, style: NodeStyle) -> usize {
         self.alloc_handle(TreeNode {
-            style,
+            style: style.into(),
             children: Vec::new(),
             layout: NodeLayout::ZERO,
             inline_fragments: Vec::new(),
@@ -930,7 +979,7 @@ impl LayoutTree {
             }
         }
         if let Some(node) = self.get_mut(handle) {
-            node.style = style;
+            node.style = style.into();
         }
         self.propagate_dirty(handle);
     }
@@ -1174,7 +1223,7 @@ impl LayoutTree {
             }
 
             let handle = self.alloc_handle(TreeNode {
-                style: input.style,
+                style: input.style.into(),
                 children: child_handles.clone(),
                 layout: NodeLayout::ZERO,
             inline_fragments: Vec::new(),
@@ -6706,7 +6755,7 @@ fn container_display_of(d: Display) -> ContainerDisplay {
 /// flex-direction → flex.rs DIR_ROW(0)/DIR_COLUMN(1). row-reverse/column-reverse
 /// 는 축만 매핑 — reverse 는 배치 후 `solve_flex` 가 main 축 반사로 처리(E8).
 fn parse_flex_direction(v: Option<&str>) -> u8 {
-    match v.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+    match v.map(display::css_keyword).as_deref() {
         Some("column") | Some("column-reverse") => flex::DIR_COLUMN,
         _ => flex::DIR_ROW,
     }
@@ -6717,7 +6766,7 @@ fn parse_flex_direction(v: Option<&str>) -> u8 {
 /// 커널·golden 계약 무변경). 반사 정의역은 컨테이너 definite main, auto 면 content extent.
 fn flex_direction_is_reverse(v: Option<&str>) -> bool {
     matches!(
-        v.map(|s| s.trim().to_ascii_lowercase()).as_deref(),
+        v.map(display::css_keyword).as_deref(),
         Some("row-reverse") | Some("column-reverse")
     )
 }
@@ -6726,7 +6775,7 @@ fn flex_direction_is_reverse(v: Option<&str>) -> bool {
 /// 라인 순서 반전 + 라인 내 align 방향 반전을 한 번에 처리한다 (CSS §5.2 cross-start/end 반전).
 fn flex_wrap_is_reverse(v: Option<&str>) -> bool {
     matches!(
-        v.map(|s| s.trim().to_ascii_lowercase()).as_deref(),
+        v.map(display::css_keyword).as_deref(),
         Some("wrap-reverse")
     )
 }
@@ -6734,7 +6783,7 @@ fn flex_wrap_is_reverse(v: Option<&str>) -> bool {
 /// justify-content → flex.rs JUSTIFY_* (start=0/center=1/end=2/space-between=3/
 /// space-around=4/space-evenly=5). flex.rs 상수와 리터럴 대조 일치.
 fn parse_justify_content(v: Option<&str>) -> u8 {
-    let lower = v.map(|s| s.trim().to_ascii_lowercase()).unwrap_or_default();
+    let lower = v.map(display::css_keyword).unwrap_or_default();
     let (kw, safe) = strip_overflow_position(&lower);
     let safe = safe == Some(true);
     match kw {
@@ -6752,7 +6801,7 @@ fn parse_justify_content(v: Option<&str>) -> u8 {
 /// align-items → flex.rs ALIGN_* (stretch=0/start=1/center=2/end=3/baseline=4/safe center=5/
 /// safe end=6). `self-start`/`self-end` 는 writing-mode 미지원이라 start/end 와 동치 (upstream 대조 ⑦).
 fn parse_align_items(v: Option<&str>) -> u8 {
-    let lower = v.map(|s| s.trim().to_ascii_lowercase()).unwrap_or_default();
+    let lower = v.map(display::css_keyword).unwrap_or_default();
     let (kw, safe) = strip_overflow_position(&lower);
     let safe = safe == Some(true);
     match kw {
@@ -6782,7 +6831,7 @@ fn grid_align_items_code(v: Option<&str>) -> u8 {
 /// flex.rs off 17 이 zero-init 이면 자동으로 auto 가 되므로, 미지정 자식은 항상 상속한다.
 /// justify-self 는 flex item 에 무효(grid 전용, Phase 3) — 여기선 align-self 만 소비.
 fn parse_align_self(v: Option<&str>) -> f32 {
-    let lower = v.map(|s| s.trim().to_ascii_lowercase()).unwrap_or_default();
+    let lower = v.map(display::css_keyword).unwrap_or_default();
     let (kw, safe) = strip_overflow_position(&lower);
     let safe = safe == Some(true);
     match kw {
@@ -6800,7 +6849,7 @@ fn parse_align_self(v: Option<&str>) -> f32 {
 /// 2=center/3=end), auto/미지정은 컨테이너 align-items 상속. E2(ADR-156 Phase 3, 옵션 3-b)
 /// 의 세로 배치용 — justify(가로)는 JS DFS 폭 강제로 §Residual.
 fn grid_block_align(align_self: Option<&str>, container: u8) -> u8 {
-    match align_self.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+    match align_self.map(display::css_keyword).as_deref() {
         Some("stretch") => 0,
         Some("flex-start") | Some("start") | Some("self-start") => 1,
         Some("center") => 2,
@@ -6813,7 +6862,7 @@ fn grid_block_align(align_self: Option<&str>, container: u8) -> u8 {
 /// justify-items → grid 인라인축(열) 코드 (stretch=0/start=1/center=2/end=3).
 /// `parse_align_items` 의 가로축 대칭. LTR 에서 left→start / right→end.
 fn parse_justify_items(v: Option<&str>) -> u8 {
-    match v.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+    match v.map(display::css_keyword).as_deref() {
         Some("flex-start") | Some("start") | Some("left") => 1,
         Some("center") => 2,
         Some("flex-end") | Some("end") | Some("right") => 3,
@@ -6827,7 +6876,7 @@ fn parse_justify_items(v: Option<&str>) -> u8 {
 /// 의 가로 배치용 — `grid_block_align`(세로) 대칭.
 fn grid_inline_justify(justify_self: Option<&str>, container: u8) -> u8 {
     match justify_self
-        .map(|s| s.trim().to_ascii_lowercase())
+        .map(display::css_keyword)
         .as_deref()
     {
         Some("stretch") => 0,
@@ -6842,7 +6891,7 @@ fn grid_inline_justify(justify_self: Option<&str>, container: u8) -> u8 {
 /// align-content → flex.rs ALIGN_CONTENT_* (stretch=0/start=1/center=2/end=3/
 /// space-between=4/space-around=5).
 fn parse_align_content(v: Option<&str>) -> u8 {
-    let lower = v.map(|s| s.trim().to_ascii_lowercase()).unwrap_or_default();
+    let lower = v.map(display::css_keyword).unwrap_or_default();
     let (kw, safe) = strip_overflow_position(&lower);
     let safe = safe == Some(true);
     match kw {
@@ -6874,7 +6923,7 @@ fn strip_overflow_position(v: &str) -> (&str, Option<bool>) {
 /// 분배 키워드는 단일 묶음이라 폴백 (space-between → start · space-around/evenly → center).
 /// 기본 overflow 는 safe (Chrome h100 center > h150 → 0) — `unsafe` 접두만 음수 허용.
 fn parse_block_align_content(v: Option<&str>) -> Option<(f32, bool)> {
-    let lower = v?.trim().to_ascii_lowercase();
+    let lower = display::css_keyword(v?);
     let (kw, safe) = strip_overflow_position(&lower);
     let factor = match kw {
         "start" | "flex-start" | "self-start" | "space-between" => 0.0,
@@ -6887,7 +6936,7 @@ fn parse_block_align_content(v: Option<&str>) -> Option<(f32, bool)> {
 
 /// flex-wrap → flex.rs WRAP_NOWRAP(0)/WRAP_WRAP(1). wrap-reverse 는 wrap 로 정규화.
 fn parse_flex_wrap(v: Option<&str>) -> u8 {
-    match v.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+    match v.map(display::css_keyword).as_deref() {
         Some("wrap") | Some("wrap-reverse") => flex::WRAP_WRAP,
         _ => flex::WRAP_NOWRAP,
     }
@@ -7553,7 +7602,7 @@ fn pad_border_end(style: &NodeStyle, ctx: &CssValueContext, horizontal: bool) ->
 /// clip-no-bfc · ib-overflow-clip-baseline · flex-item-clip-auto-min 이 세 소비처의 clip
 /// 제외를 각각 확증한다.
 fn is_scrollable_overflow(v: Option<&str>) -> bool {
-    matches!(v.map(|s| s.trim().to_ascii_lowercase()).as_deref(),
+    matches!(v.map(display::css_keyword).as_deref(),
         Some(o) if !o.is_empty() && o != "visible" && o != "clip")
 }
 
@@ -8368,11 +8417,11 @@ enum AbsSelfAlign {
 /// — absolute 의 `auto` 는 `normal` 이고 (css-align-3 §6.1), 크기 auto 면 늘인다. `safe` · 접두 없음은
 /// 넘칠 때 containing block 안으로 당긴다 (Chrome · WebKit — ADR-275 G0). baseline 은 대체 정렬 start.
 fn parse_abs_self_align(value: Option<&str>) -> Option<(AbsSelfAlign, bool)> {
-    let v = value?.trim().to_ascii_lowercase();
+    let v = display::css_keyword(value?);
     let (unsafe_, keyword) = match v.split_once(' ') {
         Some(("unsafe", rest)) => (true, rest.trim()),
         Some(("safe", rest)) => (false, rest.trim()),
-        _ => (false, v.as_str()),
+        _ => (false, v.as_ref()),
     };
     let kind = match keyword {
         "center" => AbsSelfAlign::Center,
@@ -8573,7 +8622,7 @@ mod tests {
                 {{"style":{{"display":"block","width":"1200px","height":"900px"}},"children":[3]}}
             ]"#);
             let handles = tree.build_tree_batch(&json).unwrap();
-            let visible_style = tree.get(handles[3]).unwrap().style.clone();
+            let visible_style = NodeStyle::clone(&tree.get(handles[3]).unwrap().style);
             tree.compute_layout(handles[4], 1200.0, 900.0);
             let initial: Vec<_> = handles.iter().map(|&h| tree.get_layout(h)).collect();
             assert!(initial[1].y > initial[0].y);
@@ -9470,7 +9519,7 @@ mod tests {
             2, 400.0, -1.0,
         );
         let first = t.get_layout(h[1]).height;
-        let mut style = t.get(h[0]).unwrap().style.clone();
+        let mut style = NodeStyle::clone(&t.get(h[0]).unwrap().style);
         style.content_height = Some(18.0);
         t.update_style(h[0], style);
         t.compute_layout(h[2], 400.0, -1.0);
@@ -9486,7 +9535,7 @@ mod tests {
             3, 400.0, -1.0,
         );
         for (i, ch) in [(0usize, 18.0f32), (1, 16.0)] {
-            let mut style = t.get(h[i]).unwrap().style.clone();
+            let mut style = NodeStyle::clone(&t.get(h[i]).unwrap().style);
             style.content_height = Some(ch);
             t.update_style(h[i], style);
         }
@@ -12893,7 +12942,7 @@ mod tests {
         // 다시 계산해도 같다 (증분 skip 뒤 재배치) · position 을 지우면 흐름으로.
         tree.compute_layout(h[6], 1000.0, 2100.0);
         assert_eq!(tree.get_layout(h[1]).y + section.y, 784.0);
-        let mut style = tree.get(h[0]).unwrap().style.clone();
+        let mut style = NodeStyle::clone(&tree.get(h[0]).unwrap().style);
         style.position = None;
         tree.update_style(h[0], style);
         assert_eq!(tree.fixed_count, 2);
@@ -12913,7 +12962,7 @@ mod tests {
         tree.compute_layout(h[4], 800.0, 600.0);
         let before = tree.get_layout(h[1]);
         for width in [60, 70, 80] {
-            let mut style = tree.get(h[2]).unwrap().style.clone();
+            let mut style = NodeStyle::clone(&tree.get(h[2]).unwrap().style);
             style.width = Some(format!("{width}px"));
             tree.update_style(h[2], style);
             tree.reset_counters();
@@ -12922,7 +12971,7 @@ mod tests {
             let after = tree.get_layout(h[1]);
             assert_eq!((after.x, after.y, after.width, after.height), (before.x, before.y, before.width, before.height));
         }
-        let mut style = tree.get(h[0]).unwrap().style.clone();
+        let mut style = NodeStyle::clone(&tree.get(h[0]).unwrap().style);
         style.width = Some("200px".into());
         tree.update_style(h[0], style);
         tree.compute_layout(h[4], 800.0, 600.0);
@@ -14062,6 +14111,54 @@ mod tests {
         tree.compute_layout(root, 200.0, 40.0);
         let [visits, miss] = tree.counters();
         assert!(visits > 0 && miss >= 1, "자손 편집 뒤 재측정: {visits} {miss}");
+    }
+
+    // ── style 공유 (2026-12-23) ──
+
+    /// `SharedStyle` 의 복제는 같은 값을 가리키고, 한쪽에 쓰면 쓴 쪽만 새 사본을 갖는다.
+    #[test]
+    fn shared_style_clone_shares_until_one_side_is_written() {
+        let original = SharedStyle::from(px_leaf(150.0, 20.0));
+        let mut copy = original.clone();
+        assert!(original.shares_with(&copy), "복제는 같은 값을 가리킨다");
+
+        copy.width = Some("10px".into());
+        assert!(!original.shares_with(&copy), "쓰면 쓴 쪽이 새 사본을 갖는다");
+        assert_eq!(original.width.as_deref(), Some("150px"), "다른 쪽은 그대로다");
+        assert_eq!(copy.width.as_deref(), Some("10px"));
+    }
+
+    /// 계산은 style 을 읽기만 하는 한 복사하지 않는다 — 크기가 정해진 트리는 사본 0.
+    /// 측정 pass 가 style 을 잠깐 고쳐 쓰는 트리 (nowrap row 의 auto 컨테이너 item) 만 사본을 만든다.
+    /// 읽는 자리가 style 을 `&mut` 로 꺼내기 시작하면 첫 단언이 깨진다.
+    #[test]
+    fn compute_layout_copies_a_style_only_where_it_writes_one() {
+        let copies_during = |build: &dyn Fn(&mut LayoutTree) -> usize| {
+            let mut tree = LayoutTree::new();
+            let root = build(&mut tree);
+            STYLE_COPIES.with(|copies| copies.set(0));
+            tree.compute_layout(root, 200.0, 40.0);
+            STYLE_COPIES.with(Cell::get)
+        };
+
+        let sized = copies_during(&|tree| {
+            let a = tree.create_node(px_leaf(150.0, 20.0));
+            let b = tree.create_node(px_leaf(30.0, 20.0));
+            let root = tree.create_node(flex_row_fixed(200.0, 40.0));
+            tree.set_children(root, vec![a, b]);
+            root
+        });
+        assert_eq!(sized, 0, "크기가 정해진 flex row 는 style 을 복사하지 않는다");
+
+        let measured = copies_during(&|tree| {
+            let leaf = tree.create_node(px_leaf(150.0, 20.0));
+            let auto_item = tree.create_node(NodeStyle::default());
+            tree.set_children(auto_item, vec![leaf]);
+            let root = tree.create_node(flex_row_fixed(200.0, 40.0));
+            tree.set_children(root, vec![auto_item]);
+            root
+        });
+        assert!(measured >= 1, "측정 pass 의 임시 쓰기는 사본을 만든다 (계수기 대조군): {measured}");
     }
 
     // ── page grid 증분 (2026-11-19) ──
