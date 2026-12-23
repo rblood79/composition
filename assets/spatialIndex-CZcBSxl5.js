@@ -1,0 +1,1 @@
+export{i as initSpatialIndex}from"./spatialIndex-cm0k54Db.js";
