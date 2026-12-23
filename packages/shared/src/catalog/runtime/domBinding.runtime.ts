@@ -3797,18 +3797,6 @@ const MARKER_WRAPPED_RULE_TYPES: ReadonlySet<string> = new Set<string>();
  * (the Preview's delegating renderers) need their own binding and fail here explicitly.
  */
 /**
- * Whether an Image is in an S2 Card's `CardPreview` (layout frames skipped) — there the Card's sheet
- * paints its placeholder; elsewhere the Image rule's rest paint goes inline.
- */
-function imageInS2CardPreview(
-  root: CatalogCompositionRoot,
-  node: CatalogConsumerNode,
-): boolean {
-  const parent = catalogDomPartParent(root, node);
-  return !!parent && catalogTypeName(root, parent) === "CardPreview";
-}
-
-/**
  * An Image's `img` source and text (S2 `Image` — `src` only when set, `alt=""` without one: no
  * text = decorative). The picture covers the box (S2 Card's image · `Avatar.tsx`), as the Canvas
  * image shape fits it (`ruleShapes` — cover).
@@ -4628,12 +4616,12 @@ function ruleDom(
     // (S2 InlineAlert `fillStyle` — the generated `[data-fill-style]` blocks.)
     if (typeof node.props.fillStyle === "string")
       dataAttrs["data-fill-style"] = String(node.props.fillStyle);
-    // S2 `Image` (2026-11-18 — every Image, not only a Card preview's): a box around its `img`. Outside
-    // an S2 Card's preview the box carries the placeholder — the Image rule's rest paint, S2 wrapper
-    // `gray-100`, the Canvas box's; the rule has no generated sheet, so it goes inline under an
-    // authored fill (ADR-297 후속 ⑤). S2's wrapper clips (`overflow: hidden`).
+    // S2 `Image` (2026-11-18 — every Image, a Card preview's too): a box around its `img`. The box
+    // carries the placeholder — the Image rule's rest paint, S2 wrapper `gray-100` (S2 Card's
+    // `ImageContext` styles leave it), the Canvas box's; the rule has no generated sheet, so it goes
+    // inline under an authored fill (ADR-297 후속 ⑤). S2's wrapper clips (`overflow: hidden`).
     const imageRule =
-      type === "Image" && !imageInS2CardPreview(root, node) && node.ruleId
+      type === "Image" && node.ruleId
         ? root.runtime.graph.library.rules.get(node.ruleId)
         : undefined;
     const imagePlaceholder = paintAt(

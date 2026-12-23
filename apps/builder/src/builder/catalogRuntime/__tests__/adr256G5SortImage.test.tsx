@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
+import { tokenToCSSVar } from "@composition/rendering";
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -163,6 +164,30 @@ describe("Image src · alt (S2 Image)", () => {
       expect(img.getAttribute("src")).toBe(SRC);
       expect(img.getAttribute("alt")).toBe("A photo");
       expect(img.style.objectFit).toBe("cover");
+    });
+
+  // S2 `Image` wrapper `gray-100` — S2 Card's `ImageContext` styles leave it (2026-12-23: the DOM
+  // left a Card preview's Image without it, the Canvas drew it).
+  for (const inCard of [false, true])
+    it(`the DOM box carries the Canvas box's placeholder fill (${inCard ? "S2 Card preview" : "frame"})`, async () => {
+      const { workspace, root, record, rect, draw } = await open(
+        frame({}, inCard),
+        ["project:node:f"],
+      );
+      const image = record("project:node:img");
+      const box = rect("project:node:img");
+      const background = catalogRuleShapes({
+        node: root.canvasInputs.get(image.id)!,
+        rect: { width: box.width, height: box.height },
+        rule: workspace.runtime.graph.library.rules.get("Image" as never)!,
+        type: "Image",
+        authoredVisual: {},
+      }).find((shape) => "id" in shape && shape.id === "bg");
+      expect(background).toMatchObject({ fill: "{color.neutral-subtle}" });
+      expect(
+        draw("project:node:f").querySelector<HTMLElement>(".react-aria-Image")!
+          .style.backgroundColor,
+      ).toBe(tokenToCSSVar("{color.neutral-subtle}"));
     });
 
   it("no source: no src attribute, decorative alt", async () => {
