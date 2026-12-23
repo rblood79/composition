@@ -16,9 +16,9 @@ import type { CanvasGestureSession } from "../interaction/canvasGestureSession";
 export interface ViewportControlBridgeProps {
   /** HTML 컨테이너 요소 (이벤트 바인딩용) */
   containerEl: HTMLElement | null;
-  /** 최소 줌 */
+  /** 최소 줌 — 없으면 `zoomLimits` 의 범위 */
   minZoom?: number;
-  /** 최대 줌 */
+  /** 최대 줌 — 없으면 `zoomLimits` 의 범위 */
   maxZoom?: number;
   // 🚀 Phase 6.1: 인터랙션 콜백 (동적 해상도 연동용)
   /** 팬/줌 인터랙션 시작 시 호출 */
@@ -40,8 +40,8 @@ export interface ViewportControlBridgeProps {
  */
 export function ViewportControlBridge({
   containerEl,
-  minZoom = 0.1,
-  maxZoom = 5,
+  minZoom,
+  maxZoom,
   // 🚀 Phase 6.1: 인터랙션 콜백
   onInteractionStart,
   onInteractionEnd,

@@ -9,6 +9,9 @@ import {
   type ViewportInteractionSession,
 } from "./ViewportInteractionSession";
 import { recordViewportInteractionMirrorCommit } from "./viewportInteractionMetrics";
+import { clampViewportZoom } from "./zoomLimits";
+
+export { clampViewportZoom };
 
 export interface ViewportCanvasSize {
   height: number;
@@ -41,10 +44,6 @@ export interface ResolveBreakpointViewportOptions {
   containerSize: ViewportContainerSize;
   zoom: number;
   savedViewport?: ViewportState;
-}
-
-export function clampViewportZoom(zoom: number): number {
-  return Math.max(0.1, Math.min(5, zoom));
 }
 
 export function computeCenteredViewport({
