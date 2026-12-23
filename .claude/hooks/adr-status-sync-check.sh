@@ -75,10 +75,12 @@ while IFS= read -r f; do
   if [ -z "$HEAD_CONTENT" ]; then
     HEAD_STATUS=""
   else
-    HEAD_STATUS=$(echo "$HEAD_CONTENT" | awk '
+    # here-string 으로 넘긴다 (2026-12-23): `echo … | awk '… exit'` 는 awk 가 Status 줄에서 먼저 끝나
+    # pipe buffer 보다 큰 본문을 쓰던 echo 가 SIGPIPE 를 받고, pipefail + set -e 가 hook 을 exit 141 로 끝냈다.
+    HEAD_STATUS=$(awk '
       /^## Status[[:space:]]*$/ {found=1; next}
       found && NF > 0 {print $1; exit}
-    ')
+    ' <<< "$HEAD_CONTENT")
   fi
 
   if [ "$CURRENT_STATUS" = "Implemented" ] && [ "$HEAD_STATUS" != "Implemented" ]; then

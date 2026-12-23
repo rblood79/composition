@@ -366,6 +366,12 @@ case_start "  flag 는 주인 세션 몫으로 남는다"
 if [ -f "$GATE/.claude/.css-regen-pending" ]; then pass; else fail "flag 삭제됨"; fi
 case_start "css flag + catalog 를 고친 세션 → generate:css 실행 (stub 실패 보고)"
 run_gate "$T_CAT"; assert_contains 'generate:css 실패'
+# 2026-12-23: tool 경로 목록이 pipe buffer 보다 길면 `printf … | grep -q` 가 일치 뒤 먼저 끝나 쓰는 쪽이
+# SIGPIPE 를 받고, pipefail 이 그 141 을 「소유 아님」 으로 돌려줘 flag 처리를 건너뛰었다.
+case_start "css flag + catalog 를 고친 긴 세션 (tool 경로 목록 > 64KB) → generate:css 실행"
+T_CAT_LONG="$TMP/t-gate-cat-long.jsonl"; : > "$T_CAT_LONG"; assistant_tool "$T_CAT_LONG" Edit "{\"file_path\":\"$GATE/packages/shared/src/catalog/x.ts\"}"
+awk -v g="$GATE" 'BEGIN{for(i=0;i<2500;i++)printf "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"%s/docs/filler-path-to-exceed-the-pipe-buffer-%05d.md\"}}]}}\n",g,i}' >> "$T_CAT_LONG"
+run_gate "$T_CAT_LONG"; assert_contains 'generate:css 실패'
 case_start "css flag + agent 위임 세션 → 보수적으로 generate:css 실행"
 run_gate "$T_AGENT"; assert_contains 'generate:css 실패'
 rm -f "$GATE/.claude/.css-regen-pending"
@@ -445,6 +451,17 @@ adr_body Implemented; run_in_repo '{"hook_event_name":"Stop"}' ADR_SPLIT_COMMIT=
 case_start "ADR 변경 없음 → 통과"
 (cd "$REPO" && git checkout -q -- docs/adr/100-x.md)
 run_in_repo '{"hook_event_name":"Stop"}'; assert_allow
+# 2026-12-23: HEAD 본문을 pipe 로 awk 에 넘기면 awk 가 Status 줄에서 먼저 끝나 쓰는 쪽이 SIGPIPE 를 받고,
+# pipefail + set -e 가 hook 을 exit 141 로 끝냈다 (pipe buffer 보다 큰 ADR — 12일 125회, 검사 미실행).
+case_start "pipe buffer 보다 큰 ADR (HEAD 본문 > 64KB) 승격 → block (exit 141 로 죽지 않는다)"
+big_adr() {  # big_adr <status> → Status 뒤에 긴 본문 (~200KB)
+  { printf '# ADR-101\n\n## Status\n\n%s\n\n' "$1"
+    awk 'BEGIN{for(i=0;i<3000;i++)print "본문 줄 — pipe buffer 를 넘기기 위한 채움 ...................."}'; } > "$REPO/docs/adr/101-big.md"
+}
+big_adr Accepted
+(cd "$REPO" && git add docs/adr/101-big.md && git -c user.name=t -c user.email=t@t commit -qm big -- docs/adr/101-big.md) >/dev/null 2>&1
+big_adr Implemented; run_in_repo '{"hook_event_name":"Stop"}'; assert_block
+(cd "$REPO" && git checkout -q -- docs/adr/101-big.md)
 
 # ---------- run-ledger.sh (scripts/agent) — manifest + evidence ----------
 printf '\n== run-ledger.sh (pnpm agent:run) ==\n'

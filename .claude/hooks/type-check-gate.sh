@@ -47,7 +47,9 @@ session_owns_flag() {  # session_owns_flag <경로 정규식>
   [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ] && command -v jq >/dev/null 2>&1 || return 0
   local tools
   tools=$(jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use") | if (.name=="Task" or .name=="Agent") then "@AGENT" else (.input.file_path // .input.notebook_path // empty) end' "$TRANSCRIPT" 2>/dev/null || true)
-  printf '%s\n' "$tools" | grep -qE "^@AGENT$|$1"
+  # here-string (2026-12-23): `printf … | grep -q` 는 일치 뒤 grep 이 먼저 끝나, 목록이 pipe buffer 보다
+  # 길면 쓰는 쪽이 SIGPIPE 를 받고 pipefail 이 141 (= 소유 아님) 을 돌려줬다.
+  grep -qE "^@AGENT$|$1" <<< "$tools"
 }
 
 # Spec rebuild gate: flag 존재 시 build:specs 1회 실행
