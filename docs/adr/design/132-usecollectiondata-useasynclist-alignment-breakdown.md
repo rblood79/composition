@@ -356,7 +356,7 @@ cache key 에 dataTables version 포함하는 강한 격리 방안은 본 ADR sc
 
 - ADR-132 본문 / breakdown / reviews / README ✅ 갱신
 - 현 schema reference (`docs/reference/schemas/INDEXDB.md`) **갱신 필수** (현 schema 반영)
-- `docs/reference/components/TRANSFORMER_SECURITY.md` / `docs/how-to/development/PANEL_OPTIMIZATION.md` **검토 후 결정** (현 문서 vs historical)
+- `TRANSFORMER_SECURITY.md` / `PANEL_OPTIMIZATION.md` **검토 후 결정** (두 문서 모두 이후 `b0a91ed219`에서 삭제)
 - Historical ADR (116/120/121/122/131 본문 + completed/, design breakdown) **historical 보존** (Status 시점 어휘)
 - `docs/legacy/DATA_SYNC.md` / `docs/legacy/DATASET_RENAME.md` **legacy 보존**
 - `docs/features/completed/DATA_PANEL.md` / `docs/features/completed/NESTED_ROUTES.md` **completed historical 보존**

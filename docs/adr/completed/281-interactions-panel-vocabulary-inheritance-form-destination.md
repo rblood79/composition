@@ -14,7 +14,7 @@ Implemented — 2026-10-27 (사용자 Builder 확인 「adr도 모두 확인은 
 > - 값 칸 (Decision 2 「리터럴 / 이벤트 인자 둘뿐 · `!var` 넣지 않음」): 2026-10-26 「값 고르기」 로 개정 — 리터럴 또는 `!event` · `!item` · `!var` 참조 (`valueRef.ts` `resolveRuleValue` · `panels/interactions/valueOptions.ts`). `ValueSourceField` 는 `729c44749` 에서 `ValueField.tsx` 로 바뀌었다.
 > - capability 라벨 대상은 58 type (spec 수와 같음 — 57 · 55 는 그때 값).
 > - Do 대상 (Decision 7): ADR-283 이 장소 참조로 바꿨다 (위 Status 의 283 메모와 같음).
-> - G6 확인용 샘플 `docs/how-to/samples/adr281-g6-check.composition.json` 은 contract 50 · `actions` 로 갱신돼 있어 지금도 열린다.
+> - G6 확인용 샘플 `adr281-g6-check.composition.json`은 당시 contract 50 · `actions`로 갱신해 열 수 있었다. 이후 2026-11-09에 샘플을 삭제했다 (`0cb55c245b`).
 > - 사용자 확인 2026-10-27 「adr도 모두 확인은 했다」 → Implemented (G6 사용자 Builder 확인).
 
 > **[ADR-283](283-interaction-capability-target-ref-picker.md) (2026-10-26)** — 이 ADR 이 규칙 **주인** 쪽에 둔 instance 주소 (`recordsOfOwner`) 를 규칙 **대상** 쪽에 적용했다: capability `target` = `{ nodeId }` · `{ address }` · `{ local }` · `{ unset }`, 실행한 record 기준 해소 (`resolveCapabilityTarget`) — 원본 규칙이 누른 instance 의 대상을 바꾼다.

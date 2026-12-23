@@ -59,7 +59,6 @@ DOCS_ROOTS = [
     "docs/adr/README.md",
     "docs/reference",
     "docs/explanation/architecture",
-    "docs/how-to",
     "docs/features",
     "docs/migrations",
 ]

@@ -285,7 +285,7 @@ breakdown 은 `tools/createComposite.ts` 를 별도 도구로 적었으나 `tool
 | **Ollama 실물 대조** | 이 환경에 Ollama 미설치 (`which ollama` → not found). 실제 서버의 wire 동작 (chunk 모양 · keep-alive · 오류 body) 은 **미검증**                         | **미실시** ⚠️             |
 | type-check / vitest  | type-check 0 · AI·라우팅·패널 **215 passed** (25 file, 신규 27)                                                                                         | **PASS** ✅               |
 
-**G6 를 통과로 선언하지 않는 이유**: 게이트가 지정한 것은 "Ollama OpenAI-compatible endpoint" 다. 로컬 OpenAI 호환 endpoint 로 경로는 전부 통과했지만, 실물 서버와의 wire 대조가 빠진 것은 이 자리에서 메울 수 없다 (설치는 사용자 환경 결정). **Phase 7 구현은 완료**, G6 는 사용자가 로컬 endpoint 를 띄운 뒤 1회 실행으로 종결한다 — 가이드: [ai-local-endpoint.md](../../how-to/development/ai-local-endpoint.md).
+**G6 를 통과로 선언하지 않는 이유**: 게이트가 지정한 것은 "Ollama OpenAI-compatible endpoint" 다. 로컬 OpenAI 호환 endpoint 로 경로는 전부 통과했지만, 실물 서버와의 wire 대조가 빠진 것은 이 자리에서 메울 수 없다 (설치는 사용자 환경 결정). **Phase 7 구현은 완료**, G6 는 사용자가 로컬 endpoint 를 띄운 뒤 1회 실행으로 종결한다 — 가이드: [AI 패널의 로컬 엔드포인트 설정](../../reference/AI_LOCAL_ENDPOINT.md).
 
 **G6 에 함께 이월된 모델-루프 측정 2건** (둘 다 구성된 executor 프로파일 필요):
 

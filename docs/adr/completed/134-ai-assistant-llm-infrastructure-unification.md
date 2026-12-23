@@ -99,7 +99,7 @@ Implemented 판정과 당시 실측 기록은 보존한다.
 
 **2026-08-29 (8차) · Ollama 실물** — 잔여 3건 종결 측정. 환경: ollama 0.33.0 · qwen3:14b (9.3GB) · M4 Pro 24GB · ~19 tok/s · **n_ctx=32768**.
 
-- **측정 무효를 먼저 잡았다** — ollama 기본 `n_ctx` 는 4096 인데 주입 시스템 프롬프트가 **6,454 tok** 이라 카탈로그가 잘린 채로 측정되고 있었다. 절단 상태의 Button props 는 `text` (오답), 32768 로 올린 뒤 같은 요청이 `children`+`variant` (정답). **대조군이 성립하므로 아래 수치는 vacuous 하지 않다.** 이 함정은 [로컬 endpoint 가이드](../../how-to/development/ai-local-endpoint.md) 에 경고로 기재.
+- **측정 무효를 먼저 잡았다** — ollama 기본 `n_ctx` 는 4096 인데 주입 시스템 프롬프트가 **6,454 tok** 이라 카탈로그가 잘린 채로 측정되고 있었다. 절단 상태의 Button props 는 `text` (오답), 32768 로 올린 뒤 같은 요청이 `children`+`variant` (정답). **대조군이 성립하므로 아래 수치는 vacuous 하지 않다.** 이 함정은 [로컬 endpoint 가이드](../../reference/AI_LOCAL_ENDPOINT.md) 에 경고로 기재.
 - **G6 통과** — Ollama OpenAI 호환 `/v1` 의 wire 가 `OpenAICompatibleProvider` 파싱과 일치: `tool_calls`(index·id·function.arguments 조각) + `finish_reason:"tool_calls"` + `[DONE]`. 역할별 프로파일(planner/executor/verifier) 라우팅 동작, 도구 왕복 성공, 캔버스 실제 변경.
 - **G5 통과 — props 키 정확도 18/18 (1.000) ≥ 0.90**, enum 값 6/6. 표본 10 요청 (Button/TextField/Checkbox/Select/Badge/Slider/Switch/Heading/ProgressBar/frame). oracle = `resolveEditContract` 의 semantic 필드 키 (셀렉터와 독립). 모델이 RAC 어휘를 그대로 쓴다 — `isSelected`(≠checked) · `minValue/maxValue`(≠min/max) · `isDisabled`(≠disabled) · `labelPosition`/`selectionMode`.
 - **Phase 6 시나리오 2건 — 4기준 중 3 충족**. A 사용자 관리 대시보드: 계획 6단계 · 도구 28 · **오류 2** · 검증 5건 지적 → 수리 1 → 3건 지적 → 수리 2 → **이상 없음 수렴** · 32 요소 (Heading + Table/TableHeader/TableBody + Pagination + ProgressBar×3 + Metric + Button×9). B 이커머스 카탈로그: 계획 6단계 · 도구 38 · **오류 7** · 수리 2회 소진 후 **6건 지적 잔존** (bounded repair 상한 도달 → 사람에게 넘김, 설계대로) · 41 요소 (Heading + Table + Card/GridList ref×5 + Pagination + Image + Metric).

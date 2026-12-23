@@ -7,9 +7,9 @@
 
 - `docs/` 전체 `.md` 파일: **827개** (gitignore 대상 `pencil-extracted/` 제외)
 - `docs/` 최상위 `.md` 파일: **2개** (CHANGELOG + README)
-- 2026-12-23 기준 Git에서 관리하는 `docs/` 직속 하위 디렉터리는 `adr`, `changelog`, `design`, `explanation`, `features`, `how-to`, `migrations`, `reference`입니다.
+- 2026-12-23 기준 Git에서 관리하는 `docs/` 직속 하위 디렉터리는 `adr`, `changelog`, `design`, `explanation`, `features`, `migrations`, `reference`입니다.
 
-> **2026-09-09 변경**: `audit/` · `bug/` · `how-to/migration/` 은 각각 1~2개 파일만 두고 5개월 이상
+> **2026-09-09 변경**: `audit/` · `bug/` · 당시 마이그레이션 가이드 폴더는 각각 1~2개 파일만 두고 5개월 이상
 > 갱신이 없어 해체했습니다.
 >
 > **2026-12-03 변경**: 현재 코드 기준이 아닌 기록 — `legacy/` 전체, 보관된 CHANGELOG, 코드가 읽지 않는 ADR 측정 JSON · PNG,
@@ -33,21 +33,17 @@ docs/
 │
 ├── features/completed/         # 완료된 기능 구현 기록 (md 18 = README 1 + 문서 17)
 │
-├── reference/                  # 참조 문서 — 직속 md 4
-│   │                           #   (CSS_SUPPORT_MATRIX · DOCUMENT_STRUCTURE · WORKFLOW · adr-912-prop-parity-audit)
-│   ├── api/                    # API 문서 (1)
-│   ├── architecture/           # 아키텍처 참조 (4 — MONOREPO / MULTIPAGE / STRUCTURE_HOOKS / STRUCTURE_STORE)
-│   ├── audits/                 # 날짜 붙은 감사 보고서 (12, 2026-05-17 ~ 08-21)
-│   ├── components/             # 컴포넌트 참조 (12)
-│   └── schemas/                # 스키마 (2 — INDEXDB / ADR_REVIEW_LAYER0)
+├── reference/                  # 스타일 · AI 설정 · CSS 지원 범위 · 텍스트 시각 축 · 문서 구조
+│   ├── api/                    # API 문서
+│   ├── architecture/           # 아키텍처 참조
+│   ├── audits/                 # 날짜별 감사 보고서
+│   ├── components/             # 컴포넌트 참조
+│   ├── schemas/                # 스키마
+│   └── upload/                 # 업로드 서버 계약
 │
 ├── explanation/                # 설명 및 분석 — 직속 md 0
 │   ├── architecture/           # 아키텍처 설명 (3)
 │   └── research/               # 리서치·외부 대조 (26)
-│
-├── how-to/                     # 실용 가이드 — 직속 md 0
-│   ├── development/            # 개발 가이드 (4 — CONTRIBUTING / README_WRITING / BENCHMARK_TEMPLATE / ai-local-endpoint)
-│   └── troubleshooting/        # 문제 해결 (1)
 │
 ├── migrations/                 # DB 마이그레이션 SQL + 성능·부팅 조사 노트 — md 8 + 비-md 5
 │   └── frame-performance/      # 프레임 성능 조사 보존 노트 5 + README (원시 631MB 는 2026-09-09 삭제)
@@ -94,13 +90,13 @@ docs/
 
 ### 참조 문서
 
-**위치**: `docs/reference/` (직속 md 3 — `CSS_SUPPORT_MATRIX.md` · `DOCUMENT_STRUCTURE.md` · `adr-912-prop-parity-audit.md`)
+`docs/reference/`에는 이 구조 가이드와 다음 참조 문서가 있습니다.
 
-- **`api/`** (1개): API 엔드포인트 문서
-- **`architecture/`** (4개): 모노레포 구조, 다중 페이지 렌더링, Builder hooks / Zustand store 구조
-- **`audits/`** (12개): 날짜 접두 감사 보고서 — RAC/spec SSOT 감사, canonical 컴포넌트 인벤토리, design-data props 감사, interaction registry 커버리지 등
-- **`components/`** (12개): 개별 컴포넌트/기능 참조 문서
-- **`schemas/`** (2개): IndexedDB 현행 스키마, ADR 리뷰 Layer 0 스키마 (구 cloud 스키마 문서는 2026-09-12 삭제 — ADR-128 이 역사 기록)
+- [스타일 수정 위치와 CSS 생성](STYLING.md)에서 Builder·Canvas·Preview·Publish별 수정 위치와 생성 명령을 확인합니다.
+- [AI 패널의 로컬 엔드포인트 설정](AI_LOCAL_ENDPOINT.md)에서 Ollama 연결, 역할별 프로파일, 키 보관과 오류 대응을 확인합니다.
+- 렌더링 관련 자료로 [CSS 지원 범위](CSS_SUPPORT_MATRIX.md)와 [텍스트 시각 축 격차표](TEXT_AXIS_GAP_MATRIX.md)가 있습니다.
+
+분야별 자료는 [API](api/), [아키텍처](architecture/), [감사 보고서](audits/), [컴포넌트](components/), [스키마](schemas/), [업로드](upload/)에 있습니다.
 
 ### 설명 문서
 
@@ -108,13 +104,6 @@ docs/
 
 - **`architecture/`** (3개): 페이지 타입 분리, 데이터 아키텍처, Drag & Drop 설계
 - **`research/`** (26개): 기술 리서치와 외부 프로젝트 대조 — 빌더 비교, Pen / open-pencil / pretext / Taffy / webstudio 델타 분석, 성능 baseline (`BUILDER_PERF_BASELINE_2026-09.md` · `BUILDER_FRAME_DROP_BASELINE_5K.md`) 등
-
-### 실용 가이드
-
-**위치**: `docs/how-to/` (직속 md 0)
-
-- **`development/`** (4개): 기여 가이드, README 작성 가이드, 벤치마크 템플릿, AI 로컬 엔드포인트
-- **`troubleshooting/`** (1개): Rate Limit 해결
 
 ### 조사·마이그레이션 산출물
 
@@ -229,7 +218,7 @@ adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md (상태 메모 — 메모당 파일 하
 | 참조 문서 (컴포넌트) | 13      | `reference/components/`             |
 | 감사 보고서          | 12      | `reference/audits/`                 |
 | 리서치 문서          | 28      | `explanation/research/`             |
-| 가이드 문서          | 12      | `how-to/**` (10 + 1 + 1)            |
+| 가이드 문서          | 12      | 당시 가이드 분류 (10 + 1 + 1)       |
 | **docs 전체 md**     | **827** | `docs/**/*.md`                      |
 
 ---
@@ -240,7 +229,7 @@ adr/log/YYYY-MM-DD-<ADR번호>-<slug>.md (상태 메모 — 메모당 파일 하
 
 직속 파일 없이 **하위 디렉터리만** 가진 곳 (구조상 정상):
 
-- `features/` · `how-to/` · `explanation/` (`.DS_Store` 제외)
+- `features/` · `explanation/` (`.DS_Store` 제외)
 - `adr/evidence/203-g1-final/` · `203-phase1/` · `203-phase3/` 는 md 가 없고 비-md 산출물만 있습니다
 
 ---

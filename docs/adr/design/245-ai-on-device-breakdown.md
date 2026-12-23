@@ -96,7 +96,7 @@ B1 · A · A-en 은 제품 코드가 아니라 `apps/builder/scripts/adr245-*.mj
 - G1 (IR 유효율) · G2 (fallback) · G3 (한국어) · G4 (번들) · G5 (프레임) · G6 (live) — 본문 Gates 표.
 - 번들: before/after 는 별도 worktree clean 빌드 (메모리 `feedback-baseline-build-separate-worktree-original-deps`). Builder · Preview initial Δ ≤ 0, `ChromeBuiltInProvider` initial 귀속 0, `lazyPanelBoundary.static.test.ts` 에 새 모듈 추가.
 - live (Chrome, 자격 기기): 모델 available 상태에서 모호 요청 3종 → 적용 · undo 1회 복원 / 모델 미다운로드 → 동의 버튼 → 다운로드 중 요청은 Ollama 로 → 완료 뒤 one-shot / 한국어 요청 → 번역 → 적용 / WebKit (Playwright) → 상태 "브라우저 미지원" · 기존 경로 동작 · page error 0.
-- 문서: README · CHANGELOG (사용자-가시 변경) · `docs/how-to/development/ai-local-endpoint.md` 에 on-device 절.
+- 문서: README · CHANGELOG (사용자-가시 변경) · [AI 패널의 로컬 엔드포인트 설정](../../reference/AI_LOCAL_ENDPOINT.md)에 on-device 절.
 
 ## 7. 파일 범위 (go 이후 예상)
 

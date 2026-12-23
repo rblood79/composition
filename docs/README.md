@@ -19,9 +19,8 @@ docs/
 │   ├── evidence/           # 근거·측정 산출물
 │   └── *.md                # 진행 중/미구현 ADR (11 + README)
 ├── features/completed/     # 완료된 기능 구현 기록 (17 + README)
-├── reference/              # 기술 참조 — api · schemas · architecture · components · audits
+├── reference/              # 기술 참조 — 스타일 · AI 설정 · API · 스키마 · 아키텍처 · 컴포넌트 · 감사 · 업로드
 ├── explanation/            # 개념 설명 — architecture · research
-├── how-to/                 # 실용 가이드 — development · troubleshooting
 ├── design/                 # /design 캔버스 (canvas.json + *.dc.html) — 주제별 디렉토리
 ├── migrations/             # 마이그레이션 기록 · frame-performance/ 분석 노트
 ├── pencil-copy/            # Pencil 호환성 dossier (clean-room)
@@ -58,13 +57,12 @@ docs/
 
 ---
 
-## How-to Guides
-
-- [기여 가이드](how-to/development/CONTRIBUTING.md)
-- [README 작성 가이드](how-to/development/README_WRITING.md)
-- [AI 로컬 엔드포인트](how-to/development/ai-local-endpoint.md)
-
 ## Reference
+
+### 스타일과 AI 설정
+
+- [스타일 수정 위치와 CSS 생성](reference/STYLING.md)
+- [AI 패널의 로컬 엔드포인트 설정](reference/AI_LOCAL_ENDPOINT.md)
 
 ### API · Schemas
 
