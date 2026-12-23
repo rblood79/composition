@@ -1,0 +1,1 @@
+var e=`/composition/assets/engine_bg-CABJ14Nr.wasm`;export{e as t};
