@@ -431,7 +431,8 @@ export default defineConfig(({ command }) => {
       ],
     },
     server: {
-      host: "0.0.0.0",
+      // 이 컴퓨터에서만 접속 — dev 서버와 /api/proxy 를 네트워크에 열지 않는다 (CVE-2026-140097)
+      host: "127.0.0.1",
       port: 5173,
       strictPort: true, // 포트가 사용 중이면 에러 발생 (자동 증가 방지)
       headers: {
