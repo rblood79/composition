@@ -19,7 +19,7 @@ maxTurns: 50
 
 - 체크리스트·보고 기준·출력 형식은 `.claude/skills/review/SKILL.md` 를 먼저 Read 해 따른다.
 - 규칙 인용은 preload 된 composition-patterns SKILL.md 와 `.claude/rules/` 정본 경로로.
-- 읽지 않은 코드에 대한 지적·제안 금지. 실행하지 않은 검증을 통과로 서술 금지.
+- 지적·제안에는 직접 읽은 `file:line` 을 근거로 붙이고, 검증은 실제로 실행한 것만 통과로 적는다 — 메인 세션이 그 근거로 다시 확인한다.
 
 ## 출력
 
