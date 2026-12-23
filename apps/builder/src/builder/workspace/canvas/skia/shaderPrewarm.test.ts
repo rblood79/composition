@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { SkiaNodeData } from "./nodeRendererTypes";
+import { detachedNodeCommands } from "./renderCommands";
 import {
   createShaderPrewarm,
   prewarmSignature,
   prewarmSpecimens,
   prewarmZoomsOf,
+  type PrewarmClip,
   type ShaderPrewarmHost,
 } from "./shaderPrewarm";
 
@@ -43,9 +45,11 @@ const shadowBox = (): SkiaNodeData =>
 interface Draw {
   node: SkiaNodeData;
   zoom: number;
-  clipped: boolean;
+  clip: PrewarmClip;
 }
 
+/** Unclipped, under a square child clip, under a rounded one. */
+const CLIPS = 3;
 function harness(
   nodes: SkiaNodeData[],
   overrides: Partial<ShaderPrewarmHost> = {},
@@ -60,8 +64,8 @@ function harness(
     begin: () =>
       state.ready
         ? {
-            draw: (node, zoom, clipped) => {
-              draws.push({ node, zoom, clipped });
+            draw: (node, zoom, clip) => {
+              draws.push({ node, zoom, clip });
             },
             drawChrome: () => {
               state.chrome += 1;
@@ -162,6 +166,43 @@ describe("prewarmSignature", () => {
     });
     expect(prewarmSignature(withChildren)).toBe(prewarmSignature(box()));
   });
+
+  it("differs by every field the executor moves into an element's BEGIN", () => {
+    // What the executor opens before the node's own draw: each is a different way to draw it.
+    const opened: Partial<SkiaNodeData> = {
+      transform: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+      clipPath: { type: "circle", radius: 10, cx: 20, cy: 20 },
+      blendMode: "multiply",
+      effects: shadowBox().effects,
+      maskImage: {
+        type: "gradient",
+        mode: "alpha",
+        gradient: {
+          type: "linear-gradient",
+          start: [0, 0],
+          end: [0, 40],
+          colors: [color(), color(0)],
+          positions: [0, 1],
+        },
+      },
+    };
+    const [begin] = detachedNodeCommands(box({ ...opened, isFixed: true }));
+    // (Place and identity do not change how the node is drawn.)
+    const placement = ["type", "x", "y", "width", "height", "elementId"];
+    const state = ["visible", "isFixed"];
+    const keys = Object.keys(begin).filter(
+      (key) => !placement.includes(key) && !state.includes(key),
+    );
+    expect(keys.sort()).toEqual(Object.keys(opened).sort());
+    const base = prewarmSignature(box());
+    for (const key of keys)
+      expect(
+        prewarmSignature(
+          box({ [key]: opened[key as keyof SkiaNodeData] } as never),
+        ),
+        key,
+      ).not.toBe(base);
+  });
 });
 
 describe("prewarmZoomsOf", () => {
@@ -178,7 +219,7 @@ describe("prewarmZoomsOf", () => {
 });
 
 describe("createShaderPrewarm", () => {
-  it("draws one node of each kind at every zoom, with and without a clip", () => {
+  it("draws one node of each kind at every zoom, unclipped and under each child clip", () => {
     const first = box();
     const twin = box({ elementId: "b", x: 500 });
     const h = harness([first, twin, shadowBox()]);
@@ -186,12 +227,26 @@ describe("createShaderPrewarm", () => {
     // (`twin` shares no draw data with `first` — a different `box` object of the same kind.)
     const plainDraws = h.drawsOf(first);
     expect(h.drawsOf(twin)).toHaveLength(0);
-    expect(plainDraws).toHaveLength(prewarmZoomsOf(first).length * 2);
-    expect(new Set(plainDraws.map((d) => `${d.zoom}:${d.clipped}`)).size).toBe(
+    expect(plainDraws).toHaveLength(prewarmZoomsOf(first).length * CLIPS);
+    expect(new Set(plainDraws.map((d) => `${d.zoom}:${d.clip}`)).size).toBe(
       plainDraws.length,
+    );
+    expect(new Set(plainDraws.map((d) => d.clip))).toEqual(
+      new Set(["none", "rect", "rounded"]),
     );
     expect(h.state.chrome).toBe(1);
     expect(h.prewarm.pending()).toBe(false);
+  });
+
+  it("draws a blurred kind under every clip at each of its zooms", () => {
+    // (A shadow clips to its box by itself, and that clip's program changes with the zoom.)
+    const blurred = shadowBox();
+    const h = harness([blurred]);
+    h.drain();
+    for (const zoom of prewarmZoomsOf(blurred))
+      expect(
+        new Set(h.draws.filter((d) => d.zoom === zoom).map((d) => d.clip)).size,
+      ).toBe(CLIPS);
   });
 
   it("draws a node with several effects one effect at a time", () => {
@@ -199,7 +254,7 @@ describe("createShaderPrewarm", () => {
     expect(card.effects).toHaveLength(3);
     const h = harness([card]);
     h.drain();
-    expect(h.draws).toHaveLength(prewarmZoomsOf(card).length * 2 * 3);
+    expect(h.draws).toHaveLength(prewarmZoomsOf(card).length * CLIPS * 3);
     expect(h.draws.every((d) => d.node.effects?.length === 1)).toBe(true);
     expect(new Set(h.draws.map((d) => d.node.effects?.[0])).size).toBe(3);
   });
@@ -230,7 +285,7 @@ describe("createShaderPrewarm", () => {
     expect(h.prewarm.pending()).toBe(true);
     h.drain();
     const after = h.draws.slice(before);
-    expect(after.length).toBe(prewarmZoomsOf(added).length * 2);
+    expect(after.length).toBe(prewarmZoomsOf(added).length * CLIPS);
     expect(after.every((d) => d.node.effects === added.effects)).toBe(true);
   });
 
@@ -252,7 +307,7 @@ describe("createShaderPrewarm", () => {
     const more = h.prewarm.pump(() => (remaining-- > 0 ? 10 : 0));
     expect(more).toBe(true);
     const afterFirst = h.draws.length;
-    expect(afterFirst).toBeLessThan(prewarmZoomsOf(box()).length * 2);
+    expect(afterFirst).toBeLessThan(prewarmZoomsOf(box()).length * CLIPS);
     h.drain();
     expect(h.draws.length).toBeGreaterThan(afterFirst);
     expect(h.prewarm.pending()).toBe(false);
@@ -262,9 +317,9 @@ describe("createShaderPrewarm", () => {
     // Each draw takes 5 ms of the clock.
     const h = harness([box(), shadowBox()], {
       begin: () => ({
-        draw: (node, zoom, clipped) => {
+        draw: (node, zoom, clip) => {
           h.state.now += 5;
-          h.draws.push({ node, zoom, clipped });
+          h.draws.push({ node, zoom, clip });
         },
         drawChrome: () => {},
       }),
@@ -304,13 +359,14 @@ describe("createShaderPrewarm", () => {
   });
 
   it("draws copies, never the registered node, and lets each go after its last draw", () => {
-    const registered = box({ children: [shadowBox()] });
+    const child = shadowBox();
+    const registered = box({ children: [child] });
     const [card] = prewarmSpecimens();
     const h = harness([registered, card]);
     h.drain();
-    expect(h.draws.some((d) => d.node === registered || d.node === card)).toBe(
-      false,
-    );
+    expect(
+      h.draws.some((d) => [registered, child, card].includes(d.node)),
+    ).toBe(false);
     // A copy carries neither the element id nor the children (their paragraphs are the registry's).
     expect(h.draws.every((d) => !d.node.elementId && !d.node.children)).toBe(
       true,
@@ -331,6 +387,79 @@ describe("createShaderPrewarm", () => {
     expect(h.released).toEqual([h.draws[0].node]);
     expect(h.prewarm.pending()).toBe(false);
     expect(h.prewarm.pump(() => 50)).toBe(false);
+  });
+
+  it("draws the internal children of a node, each as a kind of its own", () => {
+    const label: SkiaNodeData = {
+      type: "text",
+      x: 8,
+      y: 4,
+      width: 60,
+      height: 18,
+      visible: true,
+      text: {
+        content: "1",
+        fontFamilies: ["Pretendard"],
+        fontSize: 12,
+        color: color(),
+      } as SkiaNodeData["text"],
+    };
+    // (A line is a node of no size: it draws from its own two points.)
+    const rule: SkiaNodeData = {
+      type: "line",
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+      visible: true,
+      line: {
+        x1: 0,
+        y1: 39.5,
+        x2: 120,
+        y2: 39.5,
+        strokeColor: color(),
+        strokeWidth: 1,
+      },
+    };
+    const group: SkiaNodeData = {
+      type: "container",
+      x: 0,
+      y: 0,
+      width: 120,
+      height: 40,
+      visible: true,
+      children: [rule],
+    };
+    const unseen = shadowBox();
+    const hidden = box({ visible: false, children: [unseen] });
+    const picture: SkiaNodeData = {
+      type: "image",
+      x: 0,
+      y: 0,
+      width: 20,
+      height: 20,
+      visible: true,
+    };
+    const sameAsParent = box({ elementId: undefined, x: 30 });
+    const parent = box({
+      children: [label, group, hidden, picture, sameAsParent],
+    });
+    const h = harness([parent]);
+    h.drain();
+    const kinds = new Set(h.draws.map((d) => d.node.type));
+    expect(kinds).toEqual(new Set(["box", "text", "line"]));
+    // The parent's box, the label and the rule under the group — a hidden child takes what is
+    // under it along, an image is left out, and a child of the parent's kind is not drawn again.
+    expect(new Set(h.draws.map((d) => d.node)).size).toBe(3);
+    expect(h.draws.some((d) => d.node.effects === unseen.effects)).toBe(false);
+    expect(h.draws.some((d) => d.node.line === rule.line)).toBe(true);
+    expect(h.draws.every((d) => !d.node.children)).toBe(true);
+  });
+
+  it("leaves the children of a hidden element out with it", () => {
+    const h = harness([box({ visible: false, children: [shadowBox()] })]);
+    h.drain();
+    expect(h.draws).toHaveLength(0);
   });
 
   it("walks a large registry in steps that check the idle time", () => {
@@ -377,6 +506,6 @@ describe("prewarmSpecimens", () => {
     };
     const h = harness([card, sameKind]);
     h.drain();
-    expect(h.draws).toHaveLength(prewarmZoomsOf(card).length * 2 * 3);
+    expect(h.draws).toHaveLength(prewarmZoomsOf(card).length * CLIPS * 3);
   });
 });

@@ -1797,6 +1797,89 @@ function assignPages(
  * @param cmdOffsetY - 커맨드의 y에 추가할 오프셋 (페이지 오프셋용, 루트 호출에만 전달)
  * @param parentElementId - 부모 elementId (자식 문맥 기록용)
  */
+/**
+ * 요소의 BEGIN — 실행기가 요소를 그리기 전에 여는 것 (자리 · transform · clip-path · blend · 효과 · mask).
+ * 장면의 요소 (`visitElement`) 와 장면 밖 그리기 (`drawDetachedNode`) 가 같은 명령을 낸다.
+ */
+function elementBeginOf(
+  skiaData: SkiaNodeData,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  elementId: string,
+  unscrollOwnerId?: string,
+): ElementBeginCmd {
+  return {
+    type: CMD_ELEMENT_BEGIN,
+    x,
+    y,
+    width,
+    height,
+    elementId,
+    visible: skiaData.visible,
+    transform: skiaData.transform,
+    clipPath: skiaData.clipPath,
+    blendMode: skiaData.blendMode,
+    effects: skiaData.effects,
+    isFixed: skiaData.isFixed,
+    ...(unscrollOwnerId ? { unscrollOwnerId } : {}),
+    maskImage: skiaData.maskImage,
+  };
+}
+
+/**
+ * 요소의 자식 구간을 여는 명령 — 자식 clip 의 상자 (네모 또는 둥근 안쪽 상자) 를 여기서 정한다.
+ * `childClipRectOf` 가 같은 값 (`clipChildren` · `width` · `height` · `clipBorderInset`) 을 읽는다.
+ */
+function childrenBeginOf(
+  skiaData: SkiaNodeData,
+  ownerId: string,
+  width: number,
+  height: number,
+): ChildrenBeginCmd {
+  const clipChildren = skiaData.clipChildren ?? false;
+  // ADR-050: clipChildren일 때 skiaData의 원본 크기 사용 (pageWidth/Height)
+  // layoutMap의 height는 enrichment로 확장될 수 있어 clip이 무효화됨
+  const clipWidth = clipChildren && skiaData.width > 0 ? skiaData.width : width;
+  const clipHeight =
+    clipChildren && skiaData.height > 0 ? skiaData.height : height;
+  // Phase 3 catalog test binding opts in; product builders retain HEAD's
+  // full-box child clip and hit boundary when this field is absent.
+  const clipBorderInset = (clipChildren && skiaData.clipBorderInset) || 0;
+  const clipRRect = clipChildren
+    ? childClipRRect(
+        skiaData.box?.borderRadius,
+        clipWidth,
+        clipHeight,
+        clipBorderInset,
+      )
+    : undefined;
+  return {
+    type: CMD_CHILDREN_BEGIN,
+    ownerId,
+    clipChildren,
+    width: clipWidth,
+    height: clipHeight,
+    ...(clipBorderInset ? { clipBorderInset } : {}),
+    ...(clipRRect ? { clipRRect } : {}),
+  };
+}
+
+/**
+ * 요소의 END. 실제 saveLayer 를 여는 effect 수만 센다 (inner drop-shadow 제외) — `beginRenderEffects`
+ * 와 같은 predicate. length 를 쓰면 inset 요소에서 over-restore → canvas 스택 붕괴.
+ */
+function elementEndOf(skiaData: SkiaNodeData): ElementEndCmd {
+  return {
+    type: CMD_ELEMENT_END,
+    hasBlend: !!(skiaData.blendMode && skiaData.blendMode !== "normal"),
+    effectLayerCount: skiaData.effects
+      ? countEffectLayers(skiaData.effects)
+      : 0,
+  };
+}
+
 function visitElement(
   elementId: string,
   parentAbsX: number,
@@ -1927,24 +2010,19 @@ function visitElement(
   // ELEMENT_BEGIN
   // cmdOffsetX/Y: 페이지 오프셋 (루트 body 호출 시에만 non-zero)
   // canvas.translate()에 페이지 위치가 반영되어야 다중 페이지가 올바른 위치에 렌더링됨
-  commands.push({
-    type: CMD_ELEMENT_BEGIN,
-    x: renderRelX,
-    y: renderRelY,
-    width,
-    height,
-    elementId,
-    visible: skiaData.visible,
-    transform: skiaData.transform,
-    clipPath: skiaData.clipPath,
-    blendMode: skiaData.blendMode,
-    effects: skiaData.effects,
-    isFixed: skiaData.isFixed,
-    ...(skiaData.isFixed && parentElementId && !options.renderAsTopLayer
-      ? { unscrollOwnerId: parentElementId }
-      : {}),
-    maskImage: skiaData.maskImage,
-  });
+  commands.push(
+    elementBeginOf(
+      skiaData,
+      renderRelX,
+      renderRelY,
+      width,
+      height,
+      elementId,
+      skiaData.isFixed && parentElementId && !options.renderAsTopLayer
+        ? parentElementId
+        : undefined,
+    ),
+  );
 
   // 내부 자식 (text 등) → DRAW 커맨드
   const updatedInternalChildren = updateTextChildren(
@@ -1975,41 +2053,10 @@ function visitElement(
 
   // 외부 자식 (element children) → CHILDREN_BEGIN/END + 재귀
   const childElements = childrenMap.get(elementId);
-  // ADR-050: clipChildren일 때 skiaData의 원본 크기 사용 (pageWidth/Height)
-  // layoutMap의 height는 enrichment로 확장될 수 있어 clip이 무효화됨
-  const clipWidth = skiaData.clipChildren
-    ? skiaData.width > 0
-      ? skiaData.width
-      : width
-    : width;
-  const clipHeight = skiaData.clipChildren
-    ? skiaData.height > 0
-      ? skiaData.height
-      : height
-    : height;
-  // Phase 3 catalog test binding opts in; product builders retain HEAD's
-  // full-box child clip and hit boundary when this field is absent.
-  const clipBorderInset =
-    (skiaData.clipChildren && skiaData.clipBorderInset) || 0;
   if (childElements && childElements.length > 0) {
     const childrenStart = commands.length;
-    const clipRRect = skiaData.clipChildren
-      ? childClipRRect(
-          skiaData.box?.borderRadius,
-          clipWidth,
-          clipHeight,
-          clipBorderInset,
-        )
-      : undefined;
-    commands.push({
-      type: CMD_CHILDREN_BEGIN,
-      ownerId: elementId,
-      clipChildren: skiaData.clipChildren ?? false,
-      width: clipWidth,
-      height: clipHeight,
-      ...(clipBorderInset ? { clipBorderInset } : {}),
-      ...(clipRRect ? { clipRRect } : {}),
-    });
+    const childrenBegin = childrenBeginOf(skiaData, elementId, width, height);
+    commands.push(childrenBegin);
 
     // z-index 정렬: skiaNodeRegistry에서 각 자식의 zIndex 조회
     const sortedChildren = sortChildElementsByZIndex(childElements);
@@ -2039,17 +2086,7 @@ function visitElement(
         ? { ...childVisitOptions, fixedLayer }
         : childVisitOptions;
 
-    const childClipRect = childClipRectOf(
-      absX,
-      absY,
-      {
-        clipChildren: skiaData.clipChildren ?? false,
-        width: clipWidth,
-        height: clipHeight,
-        clipBorderInset,
-      },
-      clipRect,
-    );
+    const childClipRect = childClipRectOf(absX, absY, childrenBegin, clipRect);
 
     /** ADR-269: the children recorded here, in drawn order (the stream's child index). */
     const recorded: string[] = [];
@@ -2165,17 +2202,7 @@ function visitElement(
     });
   }
 
-  // ELEMENT_END
-  // 실제 saveLayer 를 여는 effect 수만 센다(inner drop-shadow 제외) — beginRenderEffects 와
-  //   동일 predicate. length 를 쓰면 inset 요소에서 over-restore → canvas 스택 붕괴.
-  const effectCount = skiaData.effects
-    ? countEffectLayers(skiaData.effects)
-    : 0;
-  commands.push({
-    type: CMD_ELEMENT_END,
-    hasBlend: !!(skiaData.blendMode && skiaData.blendMode !== "normal"),
-    effectLayerCount: effectCount,
-  });
+  commands.push(elementEndOf(skiaData));
   subtreeSpans.set(elementId, { start: subtreeStart, end: commands.length });
 }
 
@@ -2349,13 +2376,7 @@ function emitInternalChildDraw(
     }
   }
 
-  // 실제 saveLayer 를 여는 effect 수만 센다(inner drop-shadow 제외) — beginRenderEffects 정합.
-  const effectCount = node.effects ? countEffectLayers(node.effects) : 0;
-  commands.push({
-    type: CMD_ELEMENT_END,
-    hasBlend: !!(node.blendMode && node.blendMode !== "normal"),
-    effectLayerCount: effectCount,
-  });
+  commands.push(elementEndOf(node));
 }
 
 export interface DamageRenderCommandSequence {
@@ -3368,6 +3389,90 @@ function executeCommandRange(
       else textPaintOverflowIds.delete(owner);
     }
   return executed;
+}
+
+// ── 장면 밖 그리기 ────────────────────────────────────────────────────
+
+/** `drawDetachedNode` 의 조상 — 그 상자의 자식 구간 (자식 clip) 안, (`x`, `y`) 자리에 노드를 그린다. */
+export interface DetachedClipParent {
+  parent: SkiaNodeData;
+  x: number;
+  y: number;
+}
+
+/**
+ * 장면에 없는 노드 하나의 명령 — `visitElement` 가 요소에 내는 것 (BEGIN → self draw → END) 을 같은
+ * 함수로 만든다. `clip` 이 있으면 그 상자의 BEGIN · `CHILDREN_BEGIN` 안에 놓는다. 내부 자식 (`children`) 은
+ * 넣지 않는다 — 부르는 쪽이 하나씩 넘긴다. 노드의 `x` · `y` 는 읽지 않는다 (조상이 없으면 원점).
+ */
+export function detachedNodeCommands(
+  node: SkiaNodeData,
+  clip?: DetachedClipParent,
+): RenderCommand[] {
+  const commands: RenderCommand[] = [];
+  if (clip) {
+    const { parent } = clip;
+    commands.push(
+      elementBeginOf(
+        parent,
+        parent.x,
+        parent.y,
+        parent.width,
+        parent.height,
+        "",
+      ),
+      childrenBeginOf(parent, "", parent.width, parent.height),
+    );
+  }
+  commands.push(
+    elementBeginOf(
+      node,
+      clip?.x ?? 0,
+      clip?.y ?? 0,
+      node.width,
+      node.height,
+      "",
+    ),
+  );
+  emitDrawCommands(node, undefined, node.width, node.height, commands);
+  commands.push(elementEndOf(node));
+  if (clip)
+    commands.push(
+      { type: CMD_CHILDREN_END, ownerId: "" },
+      elementEndOf(clip.parent),
+    );
+  return commands;
+}
+
+/**
+ * 장면에 없는 노드 하나를 실행기로 그린다 (`detachedNodeCommands`) — idle 셰이더 준비 (`shaderPrewarm.ts`)
+ * 가 쓴다. 화면이 거치는 실행기를 그대로 거치므로, 실행기가 바뀌면 준비되는 GPU 프로그램도 같이 바뀐다.
+ * 화면의 기록은 건드리지 않는다: picture 캐시를 쓰지 않고, 글자 넘침은 미리 기록 (`warmTextPaint`) 처럼
+ * 따로 받아 버린다.
+ */
+export function drawDetachedNode(
+  ck: CanvasKit,
+  canvas: Canvas,
+  node: SkiaNodeData,
+  fontMgr: FontMgr,
+  clip?: DetachedClipParent,
+): void {
+  const commands = detachedNodeCommands(node, clip);
+  const previous = warmTextPaint;
+  warmTextPaint = new Map();
+  try {
+    executeCommandRange(
+      ck,
+      canvas,
+      commands,
+      0,
+      commands.length,
+      RECORD_BOUNDS,
+      fontMgr,
+    );
+  } finally {
+    warmTextPaint = previous;
+  }
 }
 
 // ── 노드 Picture 캐시 record/replay (ADR-153 Phase 3) ─────────────────
