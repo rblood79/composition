@@ -11,6 +11,7 @@
  */
 
 import type { ChartLayer } from "./layers";
+import type { LegendEntry } from "./legend";
 
 /**
  * 마크 종류 — RSC `<Bar/>`·`<Line/>`·`<Area/>` 를 노코드 팔레트용 단일 enum 으로 평탄화.
@@ -302,6 +303,7 @@ export type ChartDiagnosticCode =
   | "chartFamily.unavailable"
   // ADR-306 Phase 4 — 그리는 그룹 수 상한 (histogram 2) · 그리지 않은 값 (경계 밖 · log 의 0 이하).
   | "budget.groupsTruncated"
+  | "budget.cellsTruncated"
   | "values.excluded"
   // ADR-328 — 레이어 (breakdown §3 — warning, 그 레이어만 뺀다) · 점 표식 솎기 (§6 — 레이어를 빼지 않는다).
   | "layers.invalid"
@@ -1349,6 +1351,8 @@ export interface LegendItem {
 export interface LegendScene {
   position: ChartLegendPosition;
   items: LegendItem[];
+  /** 배정된 상자 안에 안 들어간 항목. 그림과 목록 열기 버튼은 같은 위치를 쓴다. */
+  overflow?: { entries: readonly LegendEntry[]; hit: Rect; text: TextMark };
 }
 
 /** 툴팁 한 줄 — 색 스와치 + 이름 + 값. */

@@ -102,6 +102,19 @@ const readingIs = (prop: Parameters<typeof chartTypesReading>[0]) => ({
   key: "chartType",
   oneOf: reading(prop),
 });
+const VERTICAL = {
+  any: [
+    { key: "orientation", equals: "vertical" },
+    { key: "orientation", truthy: false },
+  ],
+};
+// buildSeriesGrid 는 두 경계 목록이 모두 비어 있지 않을 때만 띠를 읽는다.
+const BAND_DEFINED = {
+  all: [
+    { key: "lowerFields.length", truthy: true },
+    { key: "upperFields.length", truthy: true },
+  ],
+};
 /**
  * pie 가 아니거나, 가운데 구멍이 있는 pie (donut) — pie 는 구멍이 있을 때만 가운데 글자 · 합계를 그린다.
  * 구멍 = 호 두께 (`arcWidth`) 가 「Full」 이 아닐 때 (값이 없으면 pie 의 기준값 Full). 「Custom」 은 100 % 일
@@ -1279,7 +1292,7 @@ export const chartBinding: PrimitiveBinding = {
         kind: "boolean",
         label: "End Labels",
         section: "appearance",
-        visibleWhen: readingIs("endLabels"),
+        visibleWhen: { all: [readingIs("endLabels"), VERTICAL] },
       },
       // 막대 · 면 · 선 효과 (reaviz `Stripes` · `Glow` — 사용자 결정 2026-11-30, `marks/effects.ts`).
       fillPattern: {
@@ -1487,19 +1500,13 @@ export const chartBinding: PrimitiveBinding = {
           { value: "start", label: "Start" },
           { value: "forecast", label: "Forecast" },
         ],
-        // 범위 띠 (아래 경계 필드) 가 있을 때만 읽는다.
-        visibleWhen: {
-          all: [readingIs("bandFrom"), { key: "lowerFields", truthy: true }],
-        },
+        visibleWhen: { all: [readingIs("bandFrom"), BAND_DEFINED] },
       },
       outside: {
         kind: "boolean",
         label: "Outside Points",
         section: "appearance",
-        // 범위 띠 (아래 경계 필드) 가 있을 때만 읽는다.
-        visibleWhen: {
-          all: [readingIs("outside"), { key: "lowerFields", truthy: true }],
-        },
+        visibleWhen: { all: [readingIs("outside"), BAND_DEFINED] },
       },
       // 강조 — 모드 (max · min · first · last · none) 또는 항목 이름. 비면 종류의 기본 강조. 패널 칸은 규칙 · 항목을
       //   고르는 목록이다 (`ChartHighlightField` — 사용자 결정 2026-12-03, 항목은 그리는 경로가 맞춰 보는 이름).
@@ -2301,13 +2308,7 @@ export const chartBinding: PrimitiveBinding = {
           all: [
             readingIs("tickRotation"),
             { key: "showAxis", truthy: true },
-            // 세로 방향 (값 없음 = 기본 vertical).
-            {
-              any: [
-                { key: "orientation", equals: "vertical" },
-                { key: "orientation", truthy: false },
-              ],
-            },
+            VERTICAL,
             // 범주 축 — 시간축 (line · area `dimensionScale: time`) 은 눈금 수가 축 길이로 정해져 돌리지 않는다.
             {
               any: [

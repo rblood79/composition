@@ -8,15 +8,160 @@
  * - hover 흐리기: 버튼이 포인터를 받으므로 SVG 항목의 `:hover` 대신 버튼에 같은 색 번호 (`data-chart-legend-key`) 를
  *   달고 범위 (`data-chart-legend-scope`) 의 규칙이 읽는다 (`ChartLegendFocusStyle`).
  */
-import type { PointerEvent } from "react";
-import { ToggleButton } from "react-aria-components";
-import type { LegendScene } from "@composition/rendering";
-import { legendFocusKeys, noteLegendScopePointerType } from "./svgDecorations";
+import { useRef, type PointerEvent } from "react";
+import {
+  Button,
+  Dialog,
+  DialogTrigger,
+  Popover,
+  ToggleButton,
+} from "react-aria-components";
+import {
+  LEGEND_SWATCH_H,
+  LEGEND_SWATCH_W,
+  LEGEND_LABEL_GAP,
+  type LegendScene,
+} from "@composition/rendering";
+import { useComponentStrings } from "../../i18n";
+import {
+  legendFocusKeys,
+  noteLegendScopePointerType,
+  paintVar,
+  seriesVar,
+} from "./svgDecorations";
 
-/** 범례 토글의 실행 값 — 지금 숨긴 항목과 바꾸는 함수 (Chart 의 `hiddenSeries` 상태). */
 export interface ChartLegendToggle {
   hidden: readonly string[];
   onChange: (next: string[]) => void;
+}
+
+type LegendOverflow = NonNullable<LegendScene["overflow"]>;
+
+/** RAC의 기본 최소 크기가 SVG의 hit 영역을 넓히지 않게 한다. */
+function hitStyle(hit: LegendOverflow["hit"], focused: boolean) {
+  return {
+    position: "absolute" as const,
+    left: hit.x,
+    top: hit.y,
+    width: hit.w,
+    height: hit.h,
+    minWidth: 0,
+    minHeight: 0,
+    margin: 0,
+    padding: 0,
+    border: 0,
+    borderRadius: 2,
+    background: "transparent",
+    cursor: "pointer",
+    outline: focused ? "2px solid var(--focus-ring-color, Highlight)" : "none",
+    outlineOffset: 1,
+  };
+}
+
+function changeVisibility(toggle: ChartLegendToggle, id: string) {
+  return (shown: boolean) => {
+    const next = toggle.hidden.filter((key) => key !== id);
+    if (!shown) next.push(id);
+    toggle.onChange(next);
+  };
+}
+
+function LegendMore({
+  more,
+  toggle,
+}: {
+  more: LegendOverflow;
+  toggle?: ChartLegendToggle;
+}) {
+  const strings = useComponentStrings();
+  const label = strings("chartLegendMore", { count: more.entries.length });
+  const trigger = useRef<HTMLButtonElement>(null);
+  const hidden = new Set(toggle?.hidden);
+  return (
+    <DialogTrigger>
+      <Button
+        ref={trigger}
+        data-chart-legend-more=""
+        aria-label={label}
+        style={({ isFocusVisible }) => hitStyle(more.hit, isFocusVisible)}
+      />
+      <Popover
+        style={{
+          width: "max-content",
+          maxWidth: "calc(100vw - 32px)",
+          overflow: "auto",
+        }}
+      >
+        <Dialog
+          aria-label={label}
+          className="chart-legend-list"
+          style={{
+            display: "grid",
+            gap: 4,
+            maxHeight: "50vh",
+            overflow: "auto",
+            color: "var(--fg)",
+          }}
+          ref={(node) => {
+            // Popover는 포털에 있다. 차트에 적용된 모노 팔레트와 사용자 색을 그대로 전달한다.
+            if (!node || !trigger.current) return;
+            const style = getComputedStyle(trigger.current);
+            for (const name of style)
+              if (name.startsWith("--chart-"))
+                node.style.setProperty(name, style.getPropertyValue(name));
+          }}
+        >
+          {() =>
+            more.entries.map((entry, index) => {
+              const content = (
+                <>
+                  <span
+                    style={{
+                      flex: "none",
+                      width: LEGEND_SWATCH_W,
+                      height: LEGEND_SWATCH_H,
+                      background: entry.fillPaint
+                        ? paintVar(entry.fillPaint)
+                        : seriesVar(entry.colorIndex),
+                    }}
+                  />
+                  {entry.label}
+                </>
+              );
+              const style = {
+                display: "flex",
+                alignItems: "center",
+                gap: LEGEND_LABEL_GAP,
+                textAlign: "start" as const,
+                overflowWrap: "anywhere" as const,
+                padding: 6,
+              };
+              return toggle && entry.id !== undefined ? (
+                <ToggleButton
+                  key={entry.id}
+                  aria-label={entry.label}
+                  isSelected={!hidden.has(entry.id)}
+                  onChange={changeVisibility(toggle, entry.id)}
+                  style={({ isSelected }) => ({
+                    ...style,
+                    justifyContent: "start",
+                    width: "100%",
+                    textDecoration: isSelected ? "none" : "line-through",
+                  })}
+                >
+                  {content}
+                </ToggleButton>
+              ) : (
+                <div key={index} style={style}>
+                  {content}
+                </div>
+              );
+            })
+          }
+        </Dialog>
+      </Popover>
+    </DialogTrigger>
+  );
 }
 
 export function ChartLegendToggles({
@@ -26,10 +171,8 @@ export function ChartLegendToggles({
   legend: LegendScene | null | undefined;
   toggle: ChartLegendToggle | undefined;
 }) {
-  if (!toggle || !legend) return null;
-  const items = legend.items.filter((item) => item.id !== undefined);
-  if (items.length === 0) return null;
-  const hidden = new Set(toggle.hidden);
+  if (!legend || (!toggle && !legend.overflow)) return null;
+  const hidden = new Set(toggle?.hidden);
   const focusKeys = legendFocusKeys(legend);
   return (
     <div
@@ -43,46 +186,26 @@ export function ChartLegendToggles({
         zIndex: 3,
       }}
     >
-      {items.map((item) => {
-        const id = item.id!;
-        const focus = focusKeys.includes(item.seriesIndex);
-        return (
-          <ToggleButton
-            key={id}
-            data-chart-legend-toggle=""
-            {...(focus ? { "data-chart-legend-key": item.seriesIndex } : {})}
-            aria-label={item.label}
-            isSelected={!hidden.has(id)}
-            onChange={(shown) =>
-              toggle.onChange(
-                shown
-                  ? toggle.hidden.filter((key) => key !== id)
-                  : [...toggle.hidden.filter((key) => key !== id), id],
-              )
-            }
-            onPointerEnter={noteToggle}
-            onPointerDown={noteToggle}
-            onPointerMove={noteToggle}
-            style={({ isFocusVisible }) => ({
-              position: "absolute",
-              left: item.hit.x,
-              top: item.hit.y,
-              width: item.hit.w,
-              height: item.hit.h,
-              margin: 0,
-              padding: 0,
-              border: 0,
-              borderRadius: 2,
-              background: "transparent",
-              cursor: "pointer",
-              outline: isFocusVisible
-                ? "2px solid var(--focus-ring-color, Highlight)"
-                : "none",
-              outlineOffset: 1,
-            })}
-          />
-        );
-      })}
+      {toggle &&
+        legend.items.map((item) => {
+          if (item.id === undefined) return null;
+          const focus = focusKeys.includes(item.seriesIndex);
+          return (
+            <ToggleButton
+              key={item.id}
+              data-chart-legend-toggle=""
+              {...(focus ? { "data-chart-legend-key": item.seriesIndex } : {})}
+              aria-label={item.label}
+              isSelected={!hidden.has(item.id)}
+              onChange={changeVisibility(toggle, item.id)}
+              onPointerEnter={noteToggle}
+              onPointerDown={noteToggle}
+              onPointerMove={noteToggle}
+              style={({ isFocusVisible }) => hitStyle(item.hit, isFocusVisible)}
+            />
+          );
+        })}
+      {legend.overflow && <LegendMore more={legend.overflow} toggle={toggle} />}
     </div>
   );
 }

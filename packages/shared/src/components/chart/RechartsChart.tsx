@@ -3,7 +3,6 @@ import {
   buildRadarMarks,
   resolveChartRoleDefaults,
   withChartArcHole,
-  approxTextWidth,
   buildAxes,
   applyChartSelection,
   CHART_OTHERS_COLOR_INDEX,
@@ -37,7 +36,6 @@ import {
   withChartPropMetrics,
   barRangeLine,
   chartBarBase,
-  seriesGoalEntry,
   barRectPath,
   type BarCorners,
   CHART_GUIDE_BAR_OPACITY,
@@ -101,7 +99,6 @@ import {
   useId,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
   type ComponentType,
   type ReactNode,
@@ -1276,6 +1273,8 @@ function SeriesRechartsChart({
       layout.legendFontSize,
     ],
   );
+  const sizeRangeKey = JSON.stringify(props.sizeRange ?? null);
+  const quadrantsKey = JSON.stringify(props.quadrants ?? null);
   const chart = useMemo(() => {
     // 설정 오류 (ADR-210) 는 데이터 유무보다 먼저다 — Canvas 의 `CHART_INVALID_SETTINGS_TEXT`
     //   scene 과 같은 뜻. rows 는 그대로라 데이터는 보존된다.
@@ -1464,6 +1463,8 @@ function SeriesRechartsChart({
                 focusKeys.includes(item.seriesIndex),
               ),
             )}
+            {legend?.overflow &&
+              renderText(legend.overflow.text, "legend-more")}
             <ChartLegendFocusStyle keys={focusKeys} />
             {dotPosition !== "all" && <ChartDotPositionStyle />}
             {props.chartType === "scatter"
@@ -2610,8 +2611,8 @@ function SeriesRechartsChart({
     props.sizeField,
     props.labelField,
     props.fit,
-    JSON.stringify(props.sizeRange ?? null),
-    JSON.stringify(props.quadrants ?? null),
+    sizeRangeKey,
+    quadrantsKey,
     // ADR-306 Phase 6 — 띠 시작 · 띠 밖 점 (주석 · 강조 · 손익 색은 `decor` · `grid` 가 덮는다).
     props.bandFrom,
     props.outside,
@@ -2837,9 +2838,10 @@ function SeriesRechartsChart({
     <ChartZoomReset onPress={zoom.reset} />
   ) : null;
   // ADR-327 Phase 4 — 범례 토글 (그림 영역 listbox 밖의 형제 — listbox 의 자식은 option 뿐).
-  const toggles = legendToggle ? (
-    <ChartLegendToggles legend={legend} toggle={legendToggle} />
-  ) : null;
+  const toggles =
+    legendToggle || legend?.overflow ? (
+      <ChartLegendToggles legend={legend} toggle={legendToggle} />
+    ) : null;
   if (!track || !win || total <= fitEff || !presentation.ok)
     return front || zoomReset || toggles || surface !== chart ? (
       <>

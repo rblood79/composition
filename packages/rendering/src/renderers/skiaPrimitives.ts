@@ -3566,6 +3566,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       pushMark(item.swatch);
       pushText(item.text);
     }
+    if (scene.legend.overflow) pushText(scene.legend.overflow.text);
   }
 
   return shapes;

@@ -56,6 +56,7 @@ interface ComponentStringTable {
   chartRowsFailed: string;
   chartRowsLoading: string;
   chartRowsIncomplete: string;
+  chartLegendMore: (args: StringVariables) => string;
 }
 
 /** 사전에 등재된 키 */
@@ -104,6 +105,7 @@ export const COMPONENT_STRINGS: Record<
     chartRowsFailed: "Could not load every row",
     chartRowsLoading: "Loading every row…",
     chartRowsIncomplete: "May show part of the data",
+    chartLegendMore: (args) => `Show ${args?.count} more legend items`,
   },
   "ko-KR": {
     loadingData: "⏳ 데이터 로딩 중...",
@@ -132,6 +134,7 @@ export const COMPONENT_STRINGS: Record<
     chartRowsFailed: "모든 행을 불러오지 못했습니다",
     chartRowsLoading: "모든 행을 불러오는 중…",
     chartRowsIncomplete: "데이터의 일부만 표시될 수 있습니다",
+    chartLegendMore: (args) => `범례 ${args?.count}개 더 보기`,
   },
 };
 

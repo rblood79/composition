@@ -935,6 +935,8 @@ export function renderChartScene(
         nodes.push(renderText(item.text, `legend-text-${i}`));
       }
     });
+    if (scene.legend.overflow)
+      nodes.push(renderText(scene.legend.overflow.text, "legend-more"));
     if (focusKeys.length > 0)
       nodes.push(<ChartLegendFocusStyle key="legend-focus" keys={focusKeys} />);
   }

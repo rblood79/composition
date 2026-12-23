@@ -1,11 +1,15 @@
 /**
  * ADR-194 — 범례. swatch(색 띠) + 레이블 텍스트 쌍의 배치.
  *
- * top/bottom 은 가로로 흘리고 left/right 는 세로로 쌓는다. 가로 배치에서 폭을
- * 넘으면 줄바꿈한다 — 넘친 항목을 잘라내면 사용자가 정의한 시리즈가 화면에서
- * 사라지는데, 그게 색만 보이고 이름이 없는 상태보다 나쁘다.
+ * top/bottom 은 가로로 흘리고 left/right 는 세로로 쌓는다. 남은 항목은
+ * 그림 밖에 hit 를 두지 않고 +N 으로 모은다.
  */
-import { approxTextWidth, r2 } from "./scales";
+import {
+  approxTextWidth,
+  approxTextWidthWide,
+  labelWidthUpper,
+  r2,
+} from "./scales";
 import type {
   ChartLegendPosition,
   ChartPaintRole,
@@ -67,7 +71,11 @@ export const LEGEND_CHART_GAP = 16;
 
 /** 항목 하나의 폭 — `fontSize` 는 범례 글자 크기. */
 export function legendItemWidth(label: string, fontSize: number): number {
-  return LEGEND_SWATCH_W + LEGEND_LABEL_GAP + approxTextWidth(label, fontSize);
+  // ASCII 범례는 기존 산식을 유지한다. 큰 범주 목록마다 글자 묶음을 나누지 않는다.
+  const width = /[^ -~]/.test(label)
+    ? approxTextWidthWide(label, fontSize)
+    : approxTextWidth(label, fontSize);
+  return r2(LEGEND_SWATCH_W + LEGEND_LABEL_GAP + width);
 }
 
 /** 범례가 필요로 하는 높이 (top/bottom) 또는 폭 (left/right) — `fontSize` 는 범례 글자 크기. */
@@ -77,13 +85,12 @@ export function legendExtent(
   available: number,
   fontSize: number,
 ): number {
-  const labels = entries.map((e) => e.label);
-  if (labels.length === 0) return 0;
+  if (entries.length === 0) return 0;
   const rowHeight = Math.max(LEGEND_SWATCH_H, fontSize) + LEGEND_ROW_GAP;
 
   if (position === "left" || position === "right") {
     let widest = 0;
-    for (const label of labels) {
+    for (const { label } of entries) {
       const w = legendItemWidth(label, fontSize);
       if (w > widest) widest = w;
     }
@@ -92,7 +99,7 @@ export function legendExtent(
 
   let rows = 1;
   let x = 0;
-  for (const label of labels) {
+  for (const { label } of entries) {
     const w = legendItemWidth(label, fontSize);
     if (x > 0 && x + w > available) {
       rows++;
@@ -142,11 +149,26 @@ export function legendPositionOf(value: unknown): ChartLegendPosition {
     : "bottom";
 }
 
-/**
- * family 범례 — 자리 (`legendPosition`) 에 범례를 놓고 남은 그림 영역을 돌려준다 (2026-11-16 /fix — 전에는
- * family 마다 위에 고정해 그렸다). 범례가 그 방향 길이의 1/3 을 넘으면 내지 않는다 — 작은 상자 (Library
- * 표본 칸 · 좁은 카드) 에서 범례가 그림을 밀어내 아무것도 읽히지 않는다 (색 이름은 툴팁에 남는다).
- */
+/** 필요한 자리와 허용 비율 중 작은 쪽을 쓴다. 좁아도 한 줄과 그림을 각각 절반에 놓을 수 있으면 +N을 남긴다. */
+export function reserveLegend(
+  outer: Rect,
+  entries: readonly LegendEntry[],
+  position: ChartLegendPosition,
+  fontSize: number,
+  fraction: number,
+) {
+  const side = position === "left" || position === "right";
+  const available = side ? outer.w : outer.h;
+  const oneLine = LEGEND_CHART_GAP + fontSize * (side ? 2 : 1);
+  const cap = Math.max(available * fraction, Math.min(oneLine, available / 2));
+  const extent = Math.min(
+    legendExtent(entries, position, outer.w, fontSize),
+    cap,
+  );
+  return carveLegend(outer, extent, position);
+}
+
+/** family 범례 — 작은 카드에서도 그림 자리가 남도록 보통 1/3 까지 쓴다. */
 export function placeLegend(input: {
   entries: readonly LegendEntry[];
   outer: Rect;
@@ -156,15 +178,21 @@ export function placeLegend(input: {
 }): { legend: LegendScene | null; plot: Rect } {
   const { entries, outer, fontSize, legendFontSize } = input;
   const position = legendPositionOf(input.position);
-  const vertical = position === "left" || position === "right";
-  const extent = legendExtent(entries, position, outer.w, legendFontSize);
-  if (extent <= 0 || extent > (vertical ? outer.w : outer.h) / 3)
-    return { legend: null, plot: outer };
-  const { box, plot } = carveLegend(outer, extent, position);
-  return {
-    legend: buildLegend({ entries, box, position, fontSize, legendFontSize }),
-    plot,
-  };
+  const { box, plot } = reserveLegend(
+    outer,
+    entries,
+    position,
+    legendFontSize,
+    1 / 3,
+  );
+  const legend = buildLegend({
+    entries,
+    box,
+    position,
+    fontSize,
+    legendFontSize,
+  });
+  return { legend, plot: legend ? plot : outer };
 }
 
 export function buildLegend(input: LegendInput): LegendScene | null {
@@ -172,7 +200,7 @@ export function buildLegend(input: LegendInput): LegendScene | null {
   if (entries.length === 0) return null;
 
   const items: LegendItem[] = [];
-  const rowHeight = Math.max(LEGEND_SWATCH_H, legendFontSize) + LEGEND_ROW_GAP;
+  const height = Math.max(LEGEND_SWATCH_H, legendFontSize);
   // 글자 mark 는 차트 기본 글자 기준 배율로 크기를 싣는다 (DOM `em` · Skia `metrics.fontSize` 곱).
   const fontScale =
     fontSize > 0 && legendFontSize !== fontSize
@@ -184,28 +212,38 @@ export function buildLegend(input: LegendInput): LegendScene | null {
   //   bottom · right 는 상자 시작. 늘 시작점부터 놓으면 bottom · right 범례가 그림 (축 글자 · 막대) 에 붙는다
   //   (2026-11-16 /fix — 사용자 보고 「legend bottom 일 때 chart 와 여백이 없다」).
   const startX = box.x + (position === "right" ? LEGEND_CHART_GAP : 0);
-  let x = startX;
-  let y = box.y + (position === "bottom" ? LEGEND_CHART_GAP : 0);
+  const startY = box.y + (position === "bottom" ? LEGEND_CHART_GAP : 0);
+  const endX = r2(box.x + box.w - (position === "left" ? LEGEND_CHART_GAP : 0));
+  const endY = r2(box.y + box.h - (position === "top" ? LEGEND_CHART_GAP : 0));
+  // 다음 항목과 +N 모두 같은 규칙으로 배치한다. 이전 항목을 빼도 별도의 줄 상태를 되감을 필요가 없다.
+  function nextHit(w: number): Rect | null {
+    const last = items.at(-1)?.hit;
+    let x = startX;
+    let y = startY;
+    if (last) {
+      const next = r2(last.x + last.w + LEGEND_ITEM_GAP);
+      if (vertical || r2(next + w) > endX) y = last.y + height + LEGEND_ROW_GAP;
+      else {
+        x = next;
+        y = last.y;
+      }
+    }
+    if (r2(x + w) > endX || r2(y + height) > endY) return null;
+    return { x: r2(x), y: r2(y), w: r2(w), h: r2(height) };
+  }
 
   for (const entry of entries) {
     const label = entry.label;
-    const width = legendItemWidth(label, legendFontSize);
-    if (!vertical && x > startX && x + width > box.x + box.w) {
-      x = startX;
-      y += rowHeight;
-    }
+    const hit = nextHit(legendItemWidth(label, legendFontSize));
+    if (!hit) break;
+    const { x, y } = hit;
 
     // 줄 가운데 — 띠와 글자가 같은 세로 가운데를 쓴다.
-    const middle = y + (rowHeight - LEGEND_ROW_GAP) / 2;
+    const middle = y + height / 2;
     items.push({
       label,
       seriesIndex: entry.colorIndex,
-      hit: {
-        x: r2(x),
-        y: r2(y),
-        w: r2(width),
-        h: r2(rowHeight - LEGEND_ROW_GAP),
-      },
+      hit,
       swatch: {
         kind: "rect",
         x: r2(x),
@@ -234,10 +272,34 @@ export function buildLegend(input: LegendInput): LegendScene | null {
       ...(entry.hidden ? { hidden: true } : {}),
       ...(entry.id !== undefined ? { id: entry.id } : {}),
     });
-
-    if (vertical) y += rowHeight;
-    else x += width + LEGEND_ITEM_GAP;
   }
+  if (items.length === entries.length) return { position, items };
 
-  return { position, items };
+  // 마지막 줄이 꽉 차면 끝 항목까지 목록에 넣어 버튼 자리를 낸다.
+  do {
+    const text = "+" + (entries.length - items.length);
+    const hit = nextHit(
+      Math.max(legendFontSize * 2, labelWidthUpper(text, legendFontSize)),
+    );
+    if (hit)
+      return {
+        position,
+        items,
+        overflow: {
+          entries: entries.slice(items.length),
+          hit,
+          text: {
+            kind: "text",
+            text,
+            x: r2(hit.x + hit.w / 2),
+            y: r2(hit.y + hit.h / 2),
+            anchor: "middle",
+            baseline: "middle",
+            role: "legend",
+            ...(fontScale !== undefined ? { fontScale } : {}),
+          },
+        },
+      };
+  } while (items.pop());
+  return null;
 }

@@ -26,6 +26,7 @@ import {
   CHART_DEFAULT_PROPS,
 } from "../../computeChartScene";
 import { getChartDescriptor } from "../../authoring";
+import { captureHighlightCandidates } from "../../highlight";
 import type { ChartProps, ChartRow, ChartScene, Mark } from "../../types";
 import { categoryContext } from "../category/common";
 import { distributionFamily, DISTRIBUTION_TYPES } from "../distribution";
@@ -347,7 +348,8 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
     const m = heatmapModel(
       ctxOf("heatmap", { dimension: "x", rowField: "y", metric: "v" }, rows),
     )!;
-    expect(Array.from(m.vals)).toEqual([5, 1]);
+    expect(m.cells.get(0)).toEqual({ value: 5, rows: [0, 1] });
+    expect(m.cells.get(1)).toEqual({ value: 1, rows: [2] });
     expect([stepOf(0), stepOf(0.5), stepOf(1)]).toEqual([
       "step-1",
       "step-3",
@@ -476,6 +478,106 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
     );
     expect(cells.length).toBeLessThanOrEqual(200);
     expect(cells.some((c) => c.fillPaint === "step-0")).toBe(false);
+  });
+
+  it("희소 heatmap — 대각선 512칸만 저장하고, 실제 표시한 칸을 진단한다", () => {
+    const patch = {
+      dimension: "x",
+      rowField: "y",
+      metric: "v",
+      showLegend: false,
+    };
+    const rows = Array.from({ length: 512 }, (_, i) => ({
+      x: `x${i}`,
+      y: `y${i}`,
+      v: i + 1,
+    }));
+    // 마지막 값은 화면 밖이지만 전체 통계에 들어가고, 같은 좌표의 행은 한 칸이다.
+    rows.push({ x: "x511", y: "y511", v: 1 });
+    const scene = sceneOf("heatmap", patch, rows);
+    const shown = scene.targets!.length;
+    expect(shown).toBeGreaterThan(1);
+    expect(shown).toBeLessThan(512);
+    expect(scene.targets![1]).toMatchObject({ id: "cell-513", rows: [1] });
+    expect(scene.diagnostics).toEqual([
+      {
+        code: "budget.cellsTruncated",
+        severity: "warning",
+        message: `showing ${shown} of 512 populated cells`,
+        value: "512",
+      },
+    ]);
+    const m = heatmapModel(ctxOf("heatmap", patch, rows))!;
+    expect(m.cells.size).toBe(512);
+    expect(m.cells.get(512 * 512 - 1)).toEqual({
+      value: 513,
+      rows: [511, 512],
+    });
+    expect([m.min, m.top, m.max]).toEqual([1, 487, 513]);
+  });
+
+  it("heatmap — 빈칸을 강조 후보에서 빼고 행 우선 순서·원본 행 번호를 유지한다", () => {
+    const patch = {
+      dimension: "x",
+      rowField: "y",
+      metric: "v",
+      showLegend: false,
+    };
+    const rows = [
+      { x: "a", y: "r", v: null },
+      { x: "b", y: "s", v: 0 },
+      { x: "c", y: "r", v: 4 },
+      { x: "a", y: "r", v: 4 },
+      { x: "d", y: "s", v: null },
+    ];
+    const candidates = captureHighlightCandidates(() =>
+      sceneOf("heatmap", patch, rows),
+    );
+    expect(candidates?.labels).toEqual(["a|r", "c|r", "b|s"]);
+    const scene = sceneOf("heatmap", patch, rows);
+    expect(scene.diagnostics).toBeUndefined();
+    expect(scene.targets?.map((t) => [t.id, t.rows])).toEqual([
+      ["cell-0", [0, 3]],
+      ["cell-2", [2]],
+      ["cell-5", [1]],
+    ]);
+    const outlined = (s: ChartScene) =>
+      s.marks.find(
+        (m): m is Extract<Mark, { kind: "path" }> =>
+          m.kind === "path" && m.role === "axis",
+      )?.bbox;
+    const first = scene.targets![0].rect!;
+    expect(outlined(scene)).toMatchObject({ x: first.x - 1, y: first.y - 1 });
+    const chosen = sceneOf("heatmap", { ...patch, highlight: ["b|s"] }, rows);
+    const point = chosen.targets![2].rect!;
+    expect(outlined(chosen)).toMatchObject({ x: point.x - 1, y: point.y - 1 });
+    expect(
+      outlined(sceneOf("heatmap", { ...patch, highlight: ["none"] }, rows)),
+    ).toBeUndefined();
+  });
+
+  it("heatmap — 열이 잘려도 전체 칸 번호를 쓰고 실제 값이 잘릴 때만 경고한다", () => {
+    // 좌우 여백·행 제목을 빼면 5.1px → 3개 열 중 2개만 보인다.
+    const show = (last: number | null) =>
+      sceneOf(
+        "heatmap",
+        { dimension: "x", rowField: "y", metric: "v", showLegend: false },
+        [
+          { x: "a", y: "r", v: 1 },
+          { x: "b", y: "s", v: 2 },
+          { x: "c", y: "s", v: last },
+        ],
+        { width: 37, height: 110 },
+      );
+    expect(show(null).diagnostics).toBeUndefined();
+    const clipped = show(3);
+    expect(clipped.targets?.map((t) => t.id)).toEqual(["cell-0", "cell-4"]);
+    expect(clipped.diagnostics?.[0].message).toBe(
+      "showing 2 of 3 populated cells",
+    );
+    expect(
+      clipped.marks.some((m) => m.kind === "path" && m.role === "axis"),
+    ).toBe(false);
   });
 
   it("parallel — 값 필드 2 개 미만은 설정 오류 · invertFields 는 작은 값이 위", () => {
@@ -786,11 +888,11 @@ describe("calendar — reaviz `CalendarHeatmap` 기본 (2026-12-01 기본값 맞
     const p0 = filled(sceneOf("calendar", { cellPadding: 0 }, rows));
     expect((p0[1].bbox.y - p0[0].bbox.y) / 2 - p0[0].bbox.h).toBeCloseTo(0, 1);
     for (const cellGap of [0, 2])
-      expect(
-        JSON.stringify(sceneOf("calendar", { cellGap }, rows).marks),
-      ).toBe(JSON.stringify(sceneOf("calendar", {}, rows).marks));
+      expect(JSON.stringify(sceneOf("calendar", { cellGap }, rows).marks)).toBe(
+        JSON.stringify(sceneOf("calendar", {}, rows).marks),
+      );
   });
-  it("0 · 빈 날은 칠하지 않는다 (`emptyColor=\"transparent\"`) — 가리키기 대상은 남는다", () => {
+  it('0 · 빈 날은 칠하지 않는다 (`emptyColor="transparent"`) — 가리키기 대상은 남는다', () => {
     const scene = sceneOf("calendar", {}, rows);
     expect(filled(scene).some((m) => m.fillPaint === "step-0")).toBe(false);
     expect(filled(scene)).toHaveLength(3);

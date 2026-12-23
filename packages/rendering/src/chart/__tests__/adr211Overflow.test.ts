@@ -580,13 +580,13 @@ describe("ADR-211 G2 — others (ranking 손계산 · 부호 · 공존 · domain
       (slices[slices.length - 1] as { fillSeries: number }).fillSeries,
     ).toBe(CHART_OTHERS_COLOR_INDEX);
     // 범례는 transformed 범주 (others 포함), 범례 상자는 예약 자리 안
-    expect(scene.legend!.items).toHaveLength(model.budget.fitEff);
-    expect(
-      scene.legend!.items[model.budget.fitEff - 1].swatch.seriesIndex,
-    ).toBe(CHART_OTHERS_COLOR_INDEX);
-    expect(scene.legend!.items[model.budget.fitEff - 1].text.text).toBe(
-      CHART_OTHERS_LABEL,
-    );
+    const { items, overflow } = scene.legend!;
+    expect(overflow).toBeDefined();
+    expect(items.length + overflow!.entries.length).toBe(model.budget.fitEff);
+    expect(overflow!.entries.at(-1)).toMatchObject({
+      colorIndex: CHART_OTHERS_COLOR_INDEX,
+      label: CHART_OTHERS_LABEL,
+    });
     // 부호 상쇄
     const cancel: ChartRow[] = [
       { category: "big", value: 1000 },

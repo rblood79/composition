@@ -16,6 +16,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -28,7 +29,13 @@ import type {
 } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { plotLine, rowCategoryLabel } from "@composition/rendering";
-import type { ChartRow, Mark, Rect, TextMark } from "@composition/rendering";
+import type {
+  ChartRow,
+  ChartSize,
+  Mark,
+  Rect,
+  TextMark,
+} from "@composition/rendering";
 
 // ── 동기화 bus ────────────────────────────────────────────────────────────────
 
@@ -619,6 +626,78 @@ export interface ChartTooltipRow {
 /** 툴팁이 보이는 줄 수 상한 — 넘는 줄은 「…N more」 한 줄로 (reaviz `TooltipTemplate` 15). */
 export const CHART_TOOLTIP_MAX_ROWS = 15;
 
+const singleLine = {
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+} as const;
+
+/** 그림과 화면이 겹치는 부분을 그림 좌표로 바꾼다. 한 줄은 시리즈명·값 또는 남은 개수다. */
+function useTooltipBounds(size?: ChartSize) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [capacity, setCapacity] = useState(CHART_TOOLTIP_MAX_ROWS + 1);
+  const width = size?.width;
+  const height = size?.height;
+  useLayoutEffect(() => {
+    const tip = ref.current;
+    const plot = tip?.parentElement;
+    const win = tip?.ownerDocument.defaultView;
+    if (!tip || !plot || !win || !width || !height) return;
+    const viewport = win.visualViewport;
+    const fit = () => {
+      const box = plot.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const sx = width / box.width;
+      const sy = height / box.height;
+      const x = viewport?.offsetLeft ?? 0;
+      const y = viewport?.offsetTop ?? 0;
+      const right =
+        x + (viewport?.width ?? win.document.documentElement.clientWidth);
+      const bottom =
+        y + (viewport?.height ?? win.document.documentElement.clientHeight);
+      const minX = Math.max(0, (x - box.left) * sx);
+      const minY = Math.max(0, (y - box.top) * sy);
+      const maxX = Math.min(width, (right - box.left) * sx);
+      const maxY = Math.min(height, (bottom - box.top) * sy);
+      const title = tip.firstElementChild?.getBoundingClientRect();
+      const row = tip.children[1]?.getBoundingClientRect();
+      if (title && row?.height) {
+        // 위아래 같은 padding + border. 줄 높이에는 테마·폰트·시리즈 색 띠가 모두 반영된다.
+        const inset = title.top - tip.getBoundingClientRect().top;
+        const space = (maxY - minY) / sy - 2 * inset - title.height;
+        setCapacity(
+          Math.min(
+            CHART_TOOLTIP_MAX_ROWS + 1,
+            Math.max(0, Math.floor(space / row.height)),
+          ),
+        );
+      }
+      tip.style.setProperty("--tip-left", `${minX}px`);
+      tip.style.setProperty("--tip-top", `${minY}px`);
+      tip.style.setProperty("--tip-right", `${maxX}px`);
+      tip.style.setProperty("--tip-bottom", `${maxY}px`);
+    };
+    fit();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(fit);
+    observer?.observe(tip);
+    win.addEventListener("scroll", fit, true);
+    win.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    viewport?.addEventListener("resize", fit);
+    return () => {
+      observer?.disconnect();
+      win.removeEventListener("scroll", fit, true);
+      win.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      viewport?.removeEventListener("resize", fit);
+    };
+  }, [width, height]);
+  return { ref, capacity };
+}
+
 /**
  * hover 툴팁 — 시리즈 · scatter · family 툴팁 셋이 이 컴포넌트 하나를 그린다 (사용자 결정 2026-11-30, reaviz
  * `TooltipTemplate` 대조): 제목은 값 줄보다 한 단계 큰 글자 (rule `chart.tooltipTitleFontSize`), 값 줄 앞에는 그
@@ -630,21 +709,26 @@ export function ChartTooltip({
   rows,
   style,
   target,
+  size,
 }: {
   title: string;
   rows: readonly ChartTooltipRow[];
-  /** 자리 (absolute 좌표 등) — Recharts 가 자리를 잡는 툴팁은 주지 않는다. */
+  /** 그림에 붙이는 툴팁의 자리와 그림 상자 크기. */
   style?: CSSProperties;
+  size?: ChartSize;
   /** family 툴팁이 가리키는 대상 id (`data-chart-target`). */
   target?: string;
 }) {
-  const shown =
-    rows.length > CHART_TOOLTIP_MAX_ROWS
-      ? rows.slice(0, CHART_TOOLTIP_MAX_ROWS)
-      : rows;
+  const { ref, capacity } = useTooltipBounds(size);
+  const limit = Math.min(
+    CHART_TOOLTIP_MAX_ROWS,
+    rows.length > capacity ? Math.max(0, capacity - 1) : capacity,
+  );
+  const shown = rows.slice(0, limit);
   const more = rows.length - shown.length;
   return (
     <div
+      ref={ref}
       className="react-aria-Chart-tooltip"
       role="status"
       {...(target !== undefined ? { "data-chart-target": target } : {})}
@@ -653,6 +737,7 @@ export function ChartTooltip({
       <div
         data-chart-tooltip-title=""
         style={{
+          ...singleLine,
           fontSize: "var(--chart-tooltip-title-font-size)",
           lineHeight: "var(--chart-tooltip-title-line-height)",
         }}
@@ -663,26 +748,36 @@ export function ChartTooltip({
         <div
           key={i}
           data-chart-tooltip-row=""
-          style={{ display: "flex", alignItems: "center", gap: 6 }}
+          style={{
+            display: "grid",
+            gridTemplateColumns: row.color
+              ? "auto minmax(0, max-content) auto"
+              : "minmax(0, max-content) auto",
+            alignItems: "center",
+            justifyContent: "start",
+            gap: 6,
+          }}
         >
           {row.color ? (
             <span
               aria-hidden="true"
               data-chart-tooltip-swatch=""
               style={{
-                flex: "none",
                 width: 5,
                 height: "1.25em",
                 background: row.color,
               }}
             />
           ) : null}
-          <span>{row.label}</span>
-          <span>{row.text}</span>
+          <span style={singleLine}>{row.label}</span>
+          <span style={singleLine}>{row.text}</span>
         </div>
       ))}
       {more > 0 ? (
-        <div data-chart-tooltip-more="">{`…${more} more`}</div>
+        <div
+          data-chart-tooltip-more=""
+          style={singleLine}
+        >{`…${more} more`}</div>
       ) : null}
     </div>
   );

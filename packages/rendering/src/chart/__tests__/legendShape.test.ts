@@ -161,3 +161,94 @@ describe("범례 hover 흐리기 — 가리키는 영역 · 색 축 (reaviz 대�
     expect(legendColorsByCategory({ chartType: "radar" }, 1)).toBe(false);
   });
 });
+
+describe("범례의 표시 영역과 남은 항목", () => {
+  const entries = Array.from({ length: 8 }, (_, i) => ({
+    label: "Department " + i,
+    id: String(i),
+    colorIndex: i,
+    hidden: i === 7,
+  }));
+
+  it.each(["left", "right", "top", "bottom"] as const)(
+    "%s — 차트 쪽 간격과 상자 경계를 지키며 모든 항목을 순서대로 복구할 수 있다",
+    (position) => {
+      const box = { x: 21.5, y: 39, w: 296, h: 62.4 };
+      const legend = buildLegend({
+        entries,
+        box,
+        position,
+        fontSize: 11,
+        legendFontSize: 12,
+      })!;
+      const more = legend.overflow!;
+      expect(more).toBeDefined();
+      expect(legend.items.length).toBeGreaterThan(0);
+      expect([...legend.items, ...more.entries].map((e) => e.id)).toEqual(
+        entries.map((e) => e.id),
+      );
+      expect(more.entries.at(-1)?.hidden).toBe(true);
+      expect(more.text.text).toBe("+" + more.entries.length);
+      const hits = [...legend.items, more].map((item) => item.hit);
+      for (const [i, a] of hits.entries()) {
+        expect(a.x).toBeGreaterThanOrEqual(
+          box.x + (position === "right" ? 16 : 0),
+        );
+        expect(a.y).toBeGreaterThanOrEqual(
+          box.y + (position === "bottom" ? 16 : 0),
+        );
+        expect(a.x + a.w).toBeLessThanOrEqual(
+          box.x + box.w - (position === "left" ? 16 : 0),
+        );
+        expect(a.y + a.h).toBeLessThanOrEqual(
+          box.y + box.h - (position === "top" ? 16 : 0),
+        );
+        expect(
+          hits.slice(0, i).some((b) => b.y + b.h > a.y && b.x + b.w > a.x),
+        ).toBe(false);
+      }
+    },
+  );
+
+  it("0칸 · 한 줄 · 긴 한글 이름과 표시할 수 없는 너비를 구별한다", () => {
+    const draw = (w: number, h: number, label: string) =>
+      buildLegend({
+        entries: [{ label, colorIndex: 0 }],
+        box: { x: 3, y: 7, w, h },
+        position: "bottom",
+        fontSize: 11,
+        legendFontSize: 12,
+      });
+    expect(draw(0, 0, "A")).toBeNull();
+    expect(draw(120, 27, "A")).toBeNull();
+    expect(draw(120, 28, "A")?.items).toHaveLength(1);
+    expect(draw(120, 28, "A")?.overflow).toBeUndefined();
+    expect(draw(90, 28, "가나다라마바사")?.overflow?.entries[0].label).toBe(
+      "가나다라마바사",
+    );
+  });
+
+  it("320×180 막대 — 표시한 항목과 남은 항목이 원래 여덟 계열과 일치한다", () => {
+    const scene = computeChartScene(
+      {
+        ...CHART_DEFAULT_PROPS,
+        chartType: "bar",
+        color: "series",
+        showLegend: true,
+        legendPosition: "bottom",
+      },
+      entries.map(({ label }, i) => ({
+        category: "Jan",
+        series: label,
+        value: i + 1,
+      })),
+      { width: 320, height: 180 },
+    );
+    const legend = scene.legend!;
+    expect(legend.items.every(({ hit }) => hit.y + hit.h <= 168)).toBe(true);
+    expect(legend.overflow?.text.text).toBe("+4");
+    expect(
+      [...legend.items, ...legend.overflow!.entries].map((e) => e.label),
+    ).toEqual(entries.map((e) => e.label));
+  });
+});

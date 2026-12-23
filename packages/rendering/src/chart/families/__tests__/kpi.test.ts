@@ -621,14 +621,12 @@ describe("gauge 숫자 세기 시간 (reaviz `Count` `duration` 1 초 — 사용
     expect(createChartInitialProps("bar").animationDuration).toBe(600);
   });
 
-  it("프리셋 판정에는 들어가지 않는다 — 시간이 600 인 저장본도 「Arc」 그대로", () => {
-    const stored = {
-      ...createChartInitialProps("gauge"),
-      animationDuration: 600,
-    };
-    expect(getChartPresetId(stored as ChartProps)).toBe(
-      getChartPresetId(createChartInitialProps("gauge") as ChartProps),
-    );
+  it("게이지 프리셋은 새 차트와 600ms 저장본 모두 모양으로 판정한다", () => {
+    const fresh = createChartInitialProps("gauge");
+    const stored = { ...fresh, animationDuration: 600 };
+    expect(getChartPresetId("gauge", fresh)).toBe("default");
+    expect(getChartPresetId("gauge", stored)).toBe("default");
+    expect(getChartPresetId("gauge", { ...stored, shape: "arc" })).toBe("arc");
   });
 
   it("새 차트 전용 값 (`initial`) 이 공통 animation 값 뒤에 실린다 — sparkline 곡선도 그대로", () => {

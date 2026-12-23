@@ -58,6 +58,16 @@ const scene = (
 
 const ticks = (s: ChartScene) =>
   s.axes.map((axis) => axis.ticks.map((t) => t.text));
+/** 표시 영역과 더보기 목록에서 같은 색 번호를 유지한다. */
+const colours = (s: ChartScene) =>
+  new Map([
+    ...(s.legend?.items ?? [])
+      .filter((i) => !i.hidden)
+      .map((i) => [i.label, i.seriesIndex] as const),
+    ...(s.legend?.overflow?.entries ?? [])
+      .filter((i) => !i.hidden)
+      .map((i) => [i.label, i.colorIndex] as const),
+  ]);
 const legend = (s: ChartScene) =>
   s.legend?.items.map((item) => ({
     label: item.label,
@@ -99,15 +109,26 @@ describe("ADR-327 2-d — hidden legend items", () => {
     //   그대로 (누적 방식은 숨김 전 시리즈 수 — 축이 % 에서 원래 값으로 넘어가지 않는다).
     const three = [...ROWS, { category: "Mon", series: "c", value: 4 }];
     const expand = P({ chartType: "bar", stackType: "expand" });
-    for (const hide of [[seriesIdentity("group", "c")], [B, seriesIdentity("group", "c")]]) {
+    for (const hide of [
+      [seriesIdentity("group", "c")],
+      [B, seriesIdentity("group", "c")],
+    ]) {
       const full = scene({ ...expand, defaultHiddenSeries: hide }, three);
       const bars = full.marks.filter((m) => m.kind === "rect");
       for (const ci of [0, 1]) {
         const column = bars.filter(
-          (m) => m.kind === "rect" && Math.abs(m.x - bars[ci === 0 ? 0 : bars.length - 1]!.x) < 1,
+          (m) =>
+            m.kind === "rect" &&
+            Math.abs(m.x - bars[ci === 0 ? 0 : bars.length - 1]!.x) < 1,
         );
-        const h = column.reduce((sum, m) => sum + (m.kind === "rect" ? m.h : 0), 0);
-        expect(h, `${hide.length} hidden · column ${ci}`).toBeCloseTo(full.plot.h, 0);
+        const h = column.reduce(
+          (sum, m) => sum + (m.kind === "rect" ? m.h : 0),
+          0,
+        );
+        expect(h, `${hide.length} hidden · column ${ci}`).toBeCloseTo(
+          full.plot.h,
+          0,
+        );
       }
     }
   });
@@ -163,9 +184,15 @@ describe("ADR-327 2-d — hidden legend items", () => {
         defaultHiddenSeries: hidden,
       });
     const win = (hidden: readonly string[], windowStart: number) =>
-      computeChartScene(windowProps(hidden), many, SIZE, CHART_DEFAULT_METRICS, {
-        windowStart,
-      });
+      computeChartScene(
+        windowProps(hidden),
+        many,
+        SIZE,
+        CHART_DEFAULT_METRICS,
+        {
+          windowStart,
+        },
+      );
     const palette = CHART_DEFAULT_METRICS.seriesCount;
     // 창 범주색은 창 안 자리다 (숨김 전). 창 시작 10 에서 창 밖 C290 을 숨겨도 그림이 같다 (Codex 종료 리뷰 재현 —
     //   숨김 전 격자의 전체 자리를 옮기면 첫 막대 C10 이 0 → 10 번 색).
@@ -187,19 +214,20 @@ describe("ADR-327 2-d — hidden legend items", () => {
       category: `P${i}`,
       value: i % 2 === 0 ? 10000 - i : 1,
     }));
-    const props = P({ chartType: "pie", color: undefined, budgetOverflow: "others" });
-    const colours = (s: ChartScene) =>
-      new Map(
-        (legend(s) ?? [])
-          .filter((e) => !e.hidden)
-          .map((e) => [e.label, e.color] as const),
-      );
+    const props = P({
+      chartType: "pie",
+      color: undefined,
+      budgetOverflow: "others",
+    });
     const before = colours(scene(props, rows));
     expect(before.has("Other")).toBe(true);
-    const after = colours(scene({ ...props, defaultHiddenSeries: [cat("P2")] }, rows));
+    const after = colours(
+      scene({ ...props, defaultHiddenSeries: [cat("P2")] }, rows),
+    );
     const shared = [...after.keys()].filter((label) => before.has(label));
     expect(shared.length).toBeGreaterThan(2);
-    for (const label of shared) expect([label, after.get(label)]).toEqual([label, before.get(label)]);
+    for (const label of shared)
+      expect([label, after.get(label)]).toEqual([label, before.get(label)]);
   });
 
   it("3b · hiding a series re-sorts the categories by the visible values (Codex 종료 리뷰 재현)", () => {
@@ -248,8 +276,15 @@ describe("ADR-327 2-d — hidden legend items", () => {
       { category: 10000, series: "b", value: null },
     ] as unknown as ChartRow[];
     const scatter = P({ chartType: "scatter" });
-    expect(ticks(scene({ ...scatter, defaultHiddenSeries: [B] }, points))).toEqual(
-      ticks(scene(scatter, points.filter((r) => r.series === "a"))),
+    expect(
+      ticks(scene({ ...scatter, defaultHiddenSeries: [B] }, points)),
+    ).toEqual(
+      ticks(
+        scene(
+          scatter,
+          points.filter((r) => r.series === "a"),
+        ),
+      ),
     );
     // 동률: a 의 X 1 · Y 1 (입력 순서 X, Y), b 의 Y 10 — b 를 숨기면 a 만 입력한 것과 같은 X, Y.
     const tie: ChartRow[] = [
@@ -263,7 +298,12 @@ describe("ADR-327 2-d — hidden legend items", () => {
         axis.ticks.map((t) => t.text).filter((t) => t === "X" || t === "Y"),
       );
     expect(order(scene({ ...sorted, defaultHiddenSeries: [B] }, tie))).toEqual(
-      order(scene(sorted, tie.filter((r) => r.series === "a"))),
+      order(
+        scene(
+          sorted,
+          tie.filter((r) => r.series === "a"),
+        ),
+      ),
     );
     // pie: 숨김 전 「기타」 로 묶였다가 P6 을 숨겨 묶음이 풀려도, 계속 보이던 조각과 범례의 색은 숨김 전 색이다.
     const slices: ChartRow[] = Array.from({ length: 105 }, (_, i) => ({
@@ -271,12 +311,6 @@ describe("ADR-327 2-d — hidden legend items", () => {
       value: i + 1,
     }));
     const pie = P({ chartType: "pie", color: undefined });
-    const colours = (sc: ChartScene) =>
-      new Map(
-        (legend(sc) ?? [])
-          .filter((e) => !e.hidden)
-          .map((e) => [e.label, e.color] as const),
-      );
     const before = colours(scene(pie, slices));
     const after = scene({ ...pie, defaultHiddenSeries: [cat("P6")] }, slices);
     expect([before.has("Other"), colours(after).has("Other")]).toEqual([
@@ -341,11 +375,25 @@ describe("ADR-327 2-d — hidden legend items", () => {
     } as Partial<ChartProps>);
     // (값 축 = 두 번째 축. 100% 누적은 0 … 100, 원래 값이면 a 의 4 · 5 로 0 … 5.)
     const valueTicks = (sc: ChartScene) => ticks(sc)[1];
-    expect(valueTicks(scene(area, days))).toEqual(["0", "20", "40", "60", "80", "100"]);
+    expect(valueTicks(scene(area, days))).toEqual([
+      "0",
+      "20",
+      "40",
+      "60",
+      "80",
+      "100",
+    ]);
     const hiddenArea = scene({ ...area, defaultHiddenSeries: [B] }, days);
     // b 만 있던 날짜 (01-03) 는 빠지고 (시간 축 범위가 남은 점에), 누적 방식은 그대로.
     expect(ticks(hiddenArea)[0]).not.toEqual(ticks(scene(area, days))[0]);
-    expect(valueTicks(hiddenArea)).toEqual(["0", "20", "40", "60", "80", "100"]);
+    expect(valueTicks(hiddenArea)).toEqual([
+      "0",
+      "20",
+      "40",
+      "60",
+      "80",
+      "100",
+    ]);
     // 범주색 막대: 44 개 중 창 (C1 부터) 에서 창 밖 C0 을 숨기면 창이 사라져도 같은 막대 43 개의 색은 그대로.
     const many: ChartRow[] = Array.from({ length: 44 }, (_, i) => ({
       category: `C${i}`,
@@ -381,26 +429,48 @@ describe("ADR-327 2-d — hidden legend items", () => {
           ? { dataMode: "columns", dimension: "day", valueFields: ["a", "b"] }
           : {}),
       } as Partial<ChartProps>);
-    const dates = ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"];
+    const dates = [
+      "2024-01-01",
+      "2024-01-02",
+      "2024-01-03",
+      "2024-01-04",
+      "2024-01-05",
+    ];
     const a = [2, 3, null, 7, 9];
     const paths = (sc: ChartScene) =>
       sc.marks.flatMap((m) => (m.kind === "path" ? [m.d] : []));
     // 열 모드: 숨긴 열을 뺀 같은 행과 같은 그림 (a 의 3 · 7 사이가 끊긴다).
-    const wide = dates.map((day, i) => ({ day, a: a[i], b: 4 })) as unknown as ChartRow[];
+    const wide = dates.map((day, i) => ({
+      day,
+      a: a[i],
+      b: 4,
+    })) as unknown as ChartRow[];
     const hiddenColumns = scene(
-      { ...line("columns"), defaultHiddenSeries: [seriesIdentity("field", "b")] },
+      {
+        ...line("columns"),
+        defaultHiddenSeries: [seriesIdentity("field", "b")],
+      },
       wide,
     );
     expect(paths(hiddenColumns)).toEqual(
-      paths(scene({ ...line("columns"), valueFields: ["a"] } as ChartProps, wide)),
+      paths(
+        scene({ ...line("columns"), valueFields: ["a"] } as ChartProps, wide),
+      ),
     );
     // 행 모드: a 의 빈 행 (01-03) 은 a 의 위치라 남는다 — b 를 숨긴 그림 = a 행만 둔 입력.
     const long: ChartRow[] = dates.flatMap((day, i) => [
       { category: day, series: "a", value: a[i] } as unknown as ChartRow,
       { category: day, series: "b", value: 4 },
     ]);
-    expect(paths(scene({ ...line("rows"), defaultHiddenSeries: [B] }, long))).toEqual(
-      paths(scene(line("rows"), long.filter((r) => r.series === "a"))),
+    expect(
+      paths(scene({ ...line("rows"), defaultHiddenSeries: [B] }, long)),
+    ).toEqual(
+      paths(
+        scene(
+          line("rows"),
+          long.filter((r) => r.series === "a"),
+        ),
+      ),
     );
     // 창 (C8 부터) 에서 C11 을 숨기면 새로 들어온 범주의 막대 색 = 범례 색 (전체 범례 · 창이 빈 자리를 따로 고르지 않는다).
     const many: ChartRow[] = Array.from({ length: 60 }, (_, i) => ({
@@ -416,15 +486,19 @@ describe("ADR-327 2-d — hidden legend items", () => {
     });
     const size = { width: 400, height: 600 };
     const view = { windowStart: 8 };
-    const drawn = computeChartScene(bars, many, size, CHART_DEFAULT_METRICS, view);
+    const drawn = computeChartScene(
+      bars,
+      many,
+      size,
+      CHART_DEFAULT_METRICS,
+      view,
+    );
     const visible = resolveChartModel(many, bars, {
       size,
       metrics: CHART_DEFAULT_METRICS,
       ...view,
     }).visible.categories;
-    const legendColour = new Map(
-      (legend(drawn) ?? []).map((e) => [e.label, e.color] as const),
-    );
+    const legendColour = colours(drawn);
     const palette = CHART_DEFAULT_METRICS.seriesCount;
     expect(visible.length).toBe(paints(drawn.marks).length);
     expect(paints(drawn.marks)).toEqual(
@@ -444,7 +518,12 @@ describe("ADR-327 2-d — hidden legend items", () => {
       budgetOverflow: "window",
       showLegend: false,
     });
-    const view = { size: SIZE, metrics: CHART_DEFAULT_METRICS, windowStart: 0, windowEnd: 86 };
+    const view = {
+      size: SIZE,
+      metrics: CHART_DEFAULT_METRICS,
+      windowStart: 0,
+      windowEnd: 86,
+    };
     const coloured = (hidden: readonly string[]) => {
       const props = { ...bars, defaultHiddenSeries: hidden };
       const labels = resolveChartModel(many, props, view).visible.categories;

@@ -9,7 +9,11 @@
  *
  * calendar 의 날짜는 UTC 로 읽는다 (`2024-02-29` 가 어느 timezone 에서나 같은 칸 — breakdown §7.1).
  */
-import { hasHighlight, highlightIndex } from "../../highlight";
+import {
+  hasHighlight,
+  highlightIndex,
+  isRecordingHighlight,
+} from "../../highlight";
 import { approxTextWidth, r2 } from "../../scales";
 import type {
   ChartLegendPosition,
@@ -178,9 +182,8 @@ function legendLabels(
 export interface HeatmapModel {
   xs: string[];
   ys: string[];
-  /** 칸 (행 우선 — `row * xs.length + col`) 의 합. 값 없는 칸 NaN */
-  vals: Float64Array;
-  rows: number[][];
+  /** 값이 있는 좌표만 보관한다. 키는 전체 격자의 행 우선 번호 (`row * xs.length + col`). */
+  cells: Map<number, { value: number; rows: number[] }>;
   min: number;
   max: number;
   top: number;
@@ -203,32 +206,41 @@ export function heatmapModel(ctx: CategoryContext): HeatmapModel | null {
   }
   const xs = [...xi.keys()];
   const ys = [...yi.keys()];
-  const vals = new Float64Array(xs.length * ys.length).fill(NaN);
-  const cellRows: number[][] = Array.from({ length: vals.length }, () => []);
+  const cells: HeatmapModel["cells"] = new Map();
   rows.forEach((row, i) => {
     const idx =
       yi.get(readLabel(row, rowField))! * xs.length +
       xi.get(readLabel(row, dimension))!;
+    let cell = cells.get(idx);
+    if (!cell) {
+      cell = { value: NaN, rows: [] };
+      cells.set(idx, cell);
+    }
     const v = readNumber(row, metric);
     if (Number.isFinite(v))
-      vals[idx] = Number.isFinite(vals[idx]) ? vals[idx] + v : v;
-    cellRows[idx].push(i);
+      cell.value = Number.isFinite(cell.value) ? cell.value + v : v;
+    cell.rows.push(i);
   });
+  const values: number[] = [];
   let min = Infinity;
   let max = -Infinity;
-  for (const v of vals)
-    if (Number.isFinite(v)) {
-      min = Math.min(min, v);
-      max = Math.max(max, v);
+  for (const [i, { value }] of cells) {
+    // 같은 칸의 결측 행도 원본에 연결하되, 전부 결측인 칸은 대상에서 뺀다.
+    if (!Number.isFinite(value)) {
+      cells.delete(i);
+      continue;
     }
+    values.push(value);
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
   return {
     xs,
     ys,
-    vals,
-    rows: cellRows,
+    cells,
     min: Number.isFinite(min) ? min : 0,
     max: Number.isFinite(max) ? max : 0,
-    top: robustMax(vals),
+    top: robustMax(values),
   };
 }
 
@@ -240,14 +252,8 @@ export function heatmapScene(ctx: CategoryContext) {
   if (model === null) return invalidScene(ctx);
   const { fontSize } = ctx.frame;
   let { outer } = ctx.frame;
-  const nCells = model.vals.length;
-  if (
-    nCells === 0 ||
-    !model.vals.some(Number.isFinite) ||
-    outer.w <= 0 ||
-    outer.h <= 0
-  )
-    return noDataScene(ctx);
+  const { cells } = model;
+  if (cells.size === 0 || outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
   const { props, input } = ctx;
   const fx = input.formatValue;
   // 색 단계 범례 — 범례 자리 (`legendPosition`) 에서 떼고 남은 영역에 격자를 그린다.
@@ -287,7 +293,16 @@ export function heatmapScene(ctx: CategoryContext) {
   // 칸이 2px 보다 좁아지면 앞 열 · 앞 행만 (합계는 원본 전체로 이미 냈다).
   const nx = Math.min(model.xs.length, Math.floor(plotW / 2));
   const ny = Math.min(model.ys.length, Math.floor(plotH / 2));
-  truncated(ctx, nx * ny, model.xs.length * model.ys.length);
+  const fullW = model.xs.length;
+  // 입력 순서와 관계없이 행 우선으로 강조 동률을 깨고, 방향키 순서를 유지한다.
+  const indices = [...cells.keys()].sort((a, b) => a - b);
+  const visible = indices.filter((i) => i < ny * fullW && i % fullW < nx);
+  if (visible.length < cells.size)
+    input.warning(
+      "budget.cellsTruncated",
+      `showing ${visible.length} of ${cells.size} populated cells`,
+      String(cells.size),
+    );
   const cw = plotW / Math.max(1, nx);
   const ch = plotH / Math.max(1, ny);
   // 칸 모양 = reaviz `Heatmap` (8차 1번 → 2026-12-01 기본 그리기 대조): 간격 = 짧은 변의 30 % (`Heatmap` 이 기본
@@ -301,24 +316,18 @@ export function heatmapScene(ctx: CategoryContext) {
   const gap = short > 5 ? short * pad : 0;
   const rad = Math.min(numberOption(props.cellRadius, 2, 0, 20), short / 4);
   const span = Math.max(1e-9, model.top - model.min) || 1;
-  const fullW = model.xs.length;
-  let hiIdx = -1;
-  for (let i = 0; i < nCells; i++)
-    if (
-      Number.isFinite(model.vals[i]) &&
-      (hiIdx < 0 || model.vals[i] > model.vals[hiIdx])
-    )
-      hiIdx = i;
-  // ADR-306 Phase 6 — `highlight`: 칸 이름 「x|y」 (ztd heatmap 과 같은 꼴) · 값.
-  hiIdx = highlightIndex(
-    props.highlight,
-    Array.from(
-      { length: nCells },
-      (_, i) => `${model.xs[i % fullW]}|${model.ys[Math.floor(i / fullW)]}`,
-    ),
-    Array.from(model.vals.subarray(0, nCells)),
-    hiIdx,
-  );
+  // 강조 대상은 표시 영역 밖까지 포함한 전체 값 칸이다.
+  let hi = indices.findIndex((i) => cells.get(i)!.value === model.max);
+  if (hasHighlight(props.highlight) || isRecordingHighlight())
+    hi = highlightIndex(
+      props.highlight,
+      indices.map(
+        (i) => `${model.xs[i % fullW]}|${model.ys[Math.floor(i / fullW)]}`,
+      ),
+      indices.map((i) => cells.get(i)!.value),
+      hi,
+    );
+  const hiIdx = indices[hi] ?? -1;
   // 위 범례면 첫 줄 칸 위의 반 간격만큼 격자를 올리고, 오른쪽 범례면 마지막 열 칸 끝의 반 간격만큼 오른쪽으로 — 범례 ↔
   //   칸 = `LEGEND_CHART_GAP`. 강조 칸의 테두리 (칸 밖 1) 가 그 끝 줄 · 열에 있으면 테두리가 끝이다.
   const hiOnEdge = (edge: "top" | "right") =>
@@ -338,75 +347,74 @@ export function heatmapScene(ctx: CategoryContext) {
     ch >= fontSize * 1.4;
   // 빈 칸은 값 칸 수 (최소 400) 를 넘지 않을 때만 — 희소한 표 (이름 수백 × 수백, 값 몇 개) 에서 빈 칸마다
   //   path 를 만들면 그림이 수만 개가 된다 (Codex 판독). 넘으면 전처럼 비워 둔다.
-  let filled = 0;
-  for (let row = 0; row < ny; row++)
-    for (let col = 0; col < nx; col++)
-      if (Number.isFinite(model.vals[row * fullW + col])) filled++;
+  const filled = visible.length;
   const drawEmpty = nx * ny - filled <= Math.max(filled, HEATMAP_EMPTY_MIN);
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
-  for (let row = 0; row < ny; row++)
-    for (let col = 0; col < nx; col++) {
-      const i = row * fullW + col;
-      const v = model.vals[i];
-      const x = x0 + shiftX + col * cw + gap / 2;
-      const y = y0 - lift + row * ch + gap / 2;
-      const w = Math.max(0.5, cw - gap);
-      const h = Math.max(0.5, ch - gap);
-      const bbox = { x: r2(x), y: r2(y), w: r2(w), h: r2(h) };
-      // 빈 칸 — reaviz `emptyColor` 처럼 옅은 칠로 자리를 남긴다 (값 · 대상 없음 — 가리키기 · 방향키는 건너뛴다).
-      if (!Number.isFinite(v)) {
-        if (drawEmpty)
-          marks.push({
-            kind: "path",
-            d: roundRectPath(x, y, w, h, rad),
-            bbox,
-            fillPaint: "step-0",
-          });
-        continue;
-      }
+  const count = drawEmpty ? nx * ny : filled;
+  for (let k = 0; k < count; k++) {
+    const i = drawEmpty ? Math.floor(k / nx) * fullW + (k % nx) : visible[k];
+    const row = Math.floor(i / fullW);
+    const col = i % fullW;
+    const cell = cells.get(i);
+    const x = x0 + shiftX + col * cw + gap / 2;
+    const y = y0 - lift + row * ch + gap / 2;
+    const w = Math.max(0.5, cw - gap);
+    const h = Math.max(0.5, ch - gap);
+    const bbox = { x: r2(x), y: r2(y), w: r2(w), h: r2(h) };
+    // 빈 칸 — reaviz `emptyColor` 처럼 옅은 칠로 자리를 남긴다 (값 · 대상 없음 — 가리키기 · 방향키는 건너뛴다).
+    if (!cell) {
       marks.push({
         kind: "path",
-        brighten: [`cell-${i}`],
         d: roundRectPath(x, y, w, h, rad),
         bbox,
-        fillPaint: stepOf((v - model.min) / span),
+        fillPaint: "step-0",
       });
-      if (i === hiIdx)
-        marks.push({
-          kind: "path",
-          d: roundRectPath(x - 1, y - 1, w + 2, h + 2, rad + 1),
-          bbox: { x: r2(x - 1), y: r2(y - 1), w: r2(w + 2), h: r2(h + 2) },
-          role: "axis",
-          strokeWidth: 1.5,
-        });
-      if (valuesOn)
-        texts.push({
-          kind: "text",
-          x: r2(x + w / 2),
-          y: r2(y + h / 2),
-          text: fx(v),
-          anchor: "middle",
-          baseline: "middle",
-          role: "value",
-        });
-      targets.push({
-        id: `cell-${i}`,
-        x: r2(x + w / 2),
-        y: r2(y),
-        rect: bbox,
-        rows: model.rows[i],
-        title: `${model.ys[row]} · ${model.xs[col]}`,
-        entries: [
-          {
-            label: "Value",
-            text: fx(v),
-            paint: stepOf((v - model.min) / span),
-          },
-        ],
-      });
+      continue;
     }
+    const v = cell.value;
+    marks.push({
+      kind: "path",
+      brighten: [`cell-${i}`],
+      d: roundRectPath(x, y, w, h, rad),
+      bbox,
+      fillPaint: stepOf((v - model.min) / span),
+    });
+    if (i === hiIdx)
+      marks.push({
+        kind: "path",
+        d: roundRectPath(x - 1, y - 1, w + 2, h + 2, rad + 1),
+        bbox: { x: r2(x - 1), y: r2(y - 1), w: r2(w + 2), h: r2(h + 2) },
+        role: "axis",
+        strokeWidth: 1.5,
+      });
+    if (valuesOn)
+      texts.push({
+        kind: "text",
+        x: r2(x + w / 2),
+        y: r2(y + h / 2),
+        text: fx(v),
+        anchor: "middle",
+        baseline: "middle",
+        role: "value",
+      });
+    targets.push({
+      id: `cell-${i}`,
+      x: r2(x + w / 2),
+      y: r2(y),
+      rect: bbox,
+      rows: cell.rows,
+      title: `${model.ys[row]} · ${model.xs[col]}`,
+      entries: [
+        {
+          label: "Value",
+          text: fx(v),
+          paint: stepOf((v - model.min) / span),
+        },
+      ],
+    });
+  }
   if (legendCarve)
     marks.push(...bandLegend(ctx, legendText, legendCarve.box, legendPos));
   const every =

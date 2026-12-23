@@ -121,7 +121,7 @@ describe("ADR-327 Phase 4 — legend toggle identities", () => {
       P({ chartType: "pie", color: undefined, budgetOverflow: "others" }),
       rows,
     );
-    const items = s.legend?.items ?? [];
+    const items = [...s.legend!.items, ...(s.legend!.overflow?.entries ?? [])];
     const others = items.filter((item) => item.label === "Other");
     expect(others).toHaveLength(1);
     expect(others[0]!.id).toBeUndefined();

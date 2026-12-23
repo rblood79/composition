@@ -565,6 +565,39 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
         .map(([key]) => key),
     );
   };
+  it.each(["line", "area"] as const)(
+    "%s — 계열 끝 이름은 세로 방향에서만 그린다",
+    (chartType) => {
+      for (const orientation of [
+        "vertical",
+        "horizontal",
+        undefined,
+      ] as const) {
+        const props = {
+          ...baseProps(chartType),
+          orientation: orientation ?? "vertical",
+        };
+        const scene = (endLabels: boolean) =>
+          computeChartScene({ ...props, endLabels }, ROWS, SIZE);
+        const visible = shown({ chartType, orientation }).has("endLabels");
+        expect(visible).toBe(orientation !== "horizontal");
+        if (visible) expect(scene(true)).not.toEqual(scene(false));
+        else expect(scene(true)).toEqual(scene(false));
+      }
+    },
+  );
+  it.each(["line", "area"])(
+    "%s — 양쪽 경계가 모두 있어야 범위 띠 동작을 고른다",
+    (chartType) => {
+      for (const lowerFields of [undefined, [], ["lo"]])
+        for (const upperFields of [undefined, [], ["hi"]]) {
+          const on = shown({ chartType, lowerFields, upperFields });
+          const both = !!lowerFields?.length && !!upperFields?.length;
+          expect(on.has("bandFrom")).toBe(both);
+          expect(on.has("outside")).toBe(both);
+        }
+    },
+  );
   it("pie — Center Label · Show Total only with a hole", () => {
     // 구멍 = 호 두께 (`arcWidth`) 가 Full 이 아닐 때 — 값이 없으면 pie 기본 Full. 옛 innerRadius 는 읽지 않는다.
     const solid = shown({ chartType: "pie", innerRadius: 60 });

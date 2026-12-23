@@ -6,7 +6,7 @@
  * 각 렌더러가 생성한다.
  */
 import { valueIncludes } from "./marks/annotations";
-import { carveLegend, legendExtent } from "./legend";
+import { reserveLegend } from "./legend";
 import { categoryColorIndex } from "./budget";
 import type { LegendEntry } from "./legend";
 import { ellipsizeTick, resolveAxisOptions } from "./axes";
@@ -243,17 +243,14 @@ export function resolveChartLayout(
   let plot: Rect = outer;
 
   if (wantsLegend) {
-    const position = props.legendPosition;
-    const vertical = position === "left" || position === "right";
-    const extent = legendExtent(
+    const carved = reserveLegend(
+      outer,
       sizedEntries,
-      position,
-      vertical ? outer.w : outer.w,
+      props.legendPosition,
       metrics.legendFontSize,
+      0.4,
     );
-    const capped = Math.min(extent, vertical ? outer.w * 0.4 : outer.h * 0.4);
-    if (capped > 0) {
-      const carved = carveLegend(outer, capped, position);
+    if (carved.box.w > 0 && carved.box.h > 0) {
       legendBox = carved.box;
       plot = carved.plot;
     }

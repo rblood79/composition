@@ -29,22 +29,13 @@ import {
   type ChartSize,
   type ChartTarget,
 } from "@composition/rendering";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { Customized, ScatterChart, XAxis, YAxis } from "recharts";
 import { rememberChartTargets } from "./drawnTargets";
 import {
   ChartFocusStyle,
-  paintVar,
   renderChartScene,
   renderMark,
-  seriesVar,
   type ChartInkOf,
 } from "./svgDecorations";
 import {
@@ -435,43 +426,42 @@ export function FamilySceneHost({
   // 진입 fade — 그림 층 (`<g>`) 이 붙는 순간 한 번. Recharts 는 `Customized` 를 이 컴포넌트의 effect 뒤 commit
   //   에 붙일 수 있어 effect 만으로는 빈 ref 를 보고 끝났다 (2026-11-30 확인 — gauge 는 한 번도 돌지 않고, 그리기
   //   모듈이 늦은 종류는 빈 장면에 걸렸다). 같은 차트가 다시 그려질 때 (크기 · 값 변경) 는 되풀이하지 않는다.
-  const enter = useRef({
-    animate,
-    animation,
-    key: props.chartType,
-    ready: false,
-  });
-  enter.current = {
-    animate,
-    animation,
-    key: props.chartType,
-    ready: !scene.empty && scene.marks.length > 0,
-  };
-  const runEnter = useCallback((node: SVGGElement | null) => {
-    const e = enter.current;
-    if (!node || !e.animate || !e.ready || typeof node.animate !== "function")
-      return;
-    if (shownFor.current === e.key) return;
-    shownFor.current = e.key;
-    // 같은 family 안 종류 변경은 그림 층이 그대로라 옛 fade 가 남아 있다 — 새 fade 하나만 둔다 (Codex 판독).
-    for (const a of fade.current) a.cancel();
-    const timing: KeyframeAnimationOptions = {
-      duration: e.animation.animationDuration,
-      delay: e.animation.animationBegin,
-      easing: e.animation.animationEasing,
-      fill: "backwards",
-    };
-    fade.current = [node.animate([{ opacity: 0 }, { opacity: 1 }], timing)];
-    // 자라는 막대 (`RectMark.grow` — bullet 값 막대, reaviz `Bar` 8차 2번) — 같은 시간에 왼쪽 끝부터 가로로.
-    //   기준점은 요소 자리 (`transform-box: fill-box` — `svgDecorations` 가 그 요소에 둔다).
-    for (const bar of node.querySelectorAll<SVGElement>("[data-chart-grow]"))
-      fade.current.push(
-        bar.animate(
-          [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
-          timing,
-        ),
-      );
-  }, []);
+  const ready = !scene.empty && scene.marks.length > 0;
+  const { animationDuration, animationBegin, animationEasing } = animation;
+  const runEnter = useCallback(
+    (node: SVGGElement | null) => {
+      if (!node || !animate || !ready || typeof node.animate !== "function")
+        return;
+      if (shownFor.current === props.chartType) return;
+      shownFor.current = props.chartType;
+      // 같은 family 안 종류 변경은 그림 층이 그대로라 옛 fade 가 남아 있다 — 새 fade 하나만 둔다 (Codex 판독).
+      for (const a of fade.current) a.cancel();
+      const timing: KeyframeAnimationOptions = {
+        duration: animationDuration,
+        delay: animationBegin,
+        easing: animationEasing,
+        fill: "backwards",
+      };
+      fade.current = [node.animate([{ opacity: 0 }, { opacity: 1 }], timing)];
+      // 자라는 막대 (`RectMark.grow` — bullet 값 막대, reaviz `Bar` 8차 2번) — 같은 시간에 왼쪽 끝부터 가로로.
+      //   기준점은 요소 자리 (`transform-box: fill-box` — `svgDecorations` 가 그 요소에 둔다).
+      for (const bar of node.querySelectorAll<SVGElement>("[data-chart-grow]"))
+        fade.current.push(
+          bar.animate(
+            [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+            timing,
+          ),
+        );
+    },
+    [
+      animate,
+      ready,
+      props.chartType,
+      animationDuration,
+      animationBegin,
+      animationEasing,
+    ],
+  );
   const attachMarks = useCallback(
     (node: SVGGElement | null) => {
       marksRef.current = node;
@@ -539,9 +529,10 @@ export function FamilySceneHost({
   );
 
   // ADR-327 Phase 4 — 범례 토글 (그림 영역 listbox 밖의 형제). 모두 숨긴 그림 (「No data」 + 흐린 범례) 에도 둔다.
-  const toggles = legendToggle ? (
-    <ChartLegendToggles legend={scene.legend} toggle={legendToggle} />
-  ) : null;
+  const toggles =
+    legendToggle || scene.legend?.overflow ? (
+      <ChartLegendToggles legend={scene.legend} toggle={legendToggle} />
+    ) : null;
   // ADR-328 Phase 3 — 창 Slider (scene 이 잡은 자리 · 창 — 시리즈 host 와 같은 Slider, 최소 창은 모델이 맞춘다).
   const track =
     renderWindowTrack && scene.windowTrack && scene.windowRange

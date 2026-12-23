@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CHART_DESCRIPTORS,
+  CHART_TYPE_DESCRIPTORS,
+  chartPresetPatch,
   createChartInitialProps,
   getChartDescriptor,
   getChartPresetId,
@@ -82,6 +84,30 @@ describe("ADR-209 공통 저작/데이터 계약", () => {
             "isAnimationActive" in p.patch,
         ).toBe(false);
       }
+  });
+  it("어느 프리셋에서 전환해도 직접 고른 것과 같은 값과 이름이 된다", () => {
+    for (const { chartType, presets } of CHART_TYPE_DESCRIPTORS) {
+      const initial = createChartInitialProps(chartType);
+      for (const to of presets) {
+        const direct = { ...initial, ...chartPresetPatch(to, initial) };
+        expect(getChartPresetId(chartType, direct), chartType).toBe(to.id);
+        for (const from of presets) {
+          if (from === to) continue;
+          const previous = { ...initial, ...chartPresetPatch(from, initial) };
+          const switched = { ...previous, ...chartPresetPatch(to, previous) };
+          expect(switched, `${chartType}: ${from.id} → ${to.id}`).toEqual(
+            direct,
+          );
+        }
+      }
+    }
+  });
+  it("Radial Bar — curvedBars 없는 기존 문서는 직선 기본값으로 판정한다", () => {
+    const props = { showLegend: false, showAxis: true };
+    expect(getChartPresetId("radialColumn", props)).toBe("default");
+    expect(
+      getChartPresetId("radialColumn", { ...props, curvedBars: true }),
+    ).toBe("curved");
   });
   it("원본과 충돌하는 이름도 내부 key와 분리하고, 중복·0·결측을 보존한다", () => {
     const rows = [

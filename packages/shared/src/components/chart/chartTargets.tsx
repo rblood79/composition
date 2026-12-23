@@ -374,7 +374,7 @@ export function useChartTargets(
 ): {
   index: number | null;
   target: ChartTarget | null;
-  /** 툴팁 자리 — 포인터를 따를 때의 마지막 포인터 (그림 상자 좌표), 아니면 null (대상 기준점). */
+  /** 대상을 가리키기 시작한 포인터 위치. 같은 대상 안의 이동은 DOM 에 반영한다. */
   at: { x: number; y: number } | null;
   handlers: {
     onPointerMove: (event: PointerEvent<HTMLElement>) => void;
@@ -393,7 +393,7 @@ export function useChartTargets(
   const keyed = select !== undefined;
   const options = useMemo(() => chartOptions(targets, keyed), [targets, keyed]);
   const [active, setActive] = useState<number | null>(null);
-  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const down = useRef<{ x: number; y: number } | null>(null);
   const baseId = useId();
   const optionIndex =
@@ -484,7 +484,7 @@ export function useChartTargets(
   return {
     index,
     target: index !== null ? targets[index]! : null,
-    at: followPointer ? pointer.current : null,
+    at: followPointer ? pointer : null,
     listbox,
     options: spoken.length ? (
       <div data-chart-options="" style={CHART_SR_ONLY}>
@@ -512,18 +512,14 @@ export function useChartTargets(
     handlers: {
       onPointerMove: (event) => {
         const { x, y, at } = optionAt(event);
-        if (followPointer) {
-          pointer.current = { x, y };
+        if (followPointer && at >= 0) {
+          // 새 대상 또는 키보드 → 포인터일 때만 갱신한다. 반대로 키보드가 같은 대상을
+          // 고르더라도 null 로 바뀌면 렌더가 일어나 포인터 자리가 남지 않는다.
+          if (!pointer || at !== optionIndex) setPointer({ x, y });
           const tip = event.currentTarget.querySelector<HTMLElement>(
             ":scope > .react-aria-Chart-tooltip",
           );
-          if (tip) {
-            const place = chartTooltipPlace(x, y, {
-              width: event.currentTarget.clientWidth,
-            });
-            tip.style.left = `${place.left}px`;
-            tip.style.top = `${place.top}px`;
-          }
+          if (tip) tip.style.transform = chartTooltipTransform(x, y);
         }
         setActive(at >= 0 ? at : null);
       },
@@ -556,7 +552,7 @@ export function useChartTargets(
         : {}),
       onBlur: () => setActive(null),
       onFocus: (event) => {
-        pointer.current = null;
+        setPointer(null);
         if (
           focusFirst &&
           event.target === event.currentTarget &&
@@ -585,7 +581,7 @@ export function useChartTargets(
           options.length > 0
         ) {
           event.preventDefault();
-          pointer.current = null;
+          setPointer(null);
           setActive(event.key === "Home" ? 0 : options.length - 1);
           return;
         }
@@ -599,7 +595,7 @@ export function useChartTargets(
         }
         if (options.length === 0) return;
         event.preventDefault();
-        pointer.current = null;
+        setPointer(null);
         setActive((current) =>
           current === null || current >= options.length
             ? step > 0
@@ -651,16 +647,12 @@ export function chartOptionName(target: ChartTarget, part?: number): string {
   ].join(", ");
 }
 
-/** 툴팁 자리 — 기준점 오른쪽 위, 그림 상자 안으로 민다. */
-function chartTooltipPlace(
-  x: number,
-  y: number,
-  size: { width: number },
-): { left: number; top: number } {
-  return {
-    left: Math.min(x + 12, Math.max(0, size.width - 160)),
-    top: Math.max(0, y - 8),
-  };
+/** translate 의 100% 는 툴팁 자체 실측 크기다. 같은 대상을 따라갈 때마다 layout 을 읽지 않는다. */
+function chartTooltipTransform(x: number, y: number): string {
+  return `translate(
+    clamp(var(--tip-left), ${x + 12}px, calc(var(--tip-right) - 100%)),
+    clamp(var(--tip-top), ${y - 8}px, calc(var(--tip-bottom) - 100%))
+  )`;
 }
 
 /** 가리킨 대상의 툴팁 — 대상 기준점 (또는 `at` — 포인터) 오른쪽 위. 줄 색은 대상 줄의 역할 · 시리즈 색. */
@@ -673,9 +665,9 @@ export function ChartTargetTooltip({
   size: ChartSize;
   at?: { x: number; y: number } | null;
 }) {
-  const place = chartTooltipPlace(at?.x ?? target.x, at?.y ?? target.y, size);
   return (
     <ChartTooltip
+      size={size}
       target={target.id}
       title={target.title}
       rows={target.entries.map((entry) => ({
@@ -689,8 +681,14 @@ export function ChartTargetTooltip({
       }))}
       style={{
         position: "absolute",
-        left: place.left,
-        top: place.top,
+        left: 0,
+        top: 0,
+        transform: chartTooltipTransform(at?.x ?? target.x, at?.y ?? target.y),
+        boxSizing: "border-box",
+        width: "max-content",
+        maxWidth: "calc(var(--tip-right) - var(--tip-left))",
+        maxHeight: "calc(var(--tip-bottom) - var(--tip-top))",
+        overflow: "hidden",
         pointerEvents: "none",
         whiteSpace: "nowrap",
       }}

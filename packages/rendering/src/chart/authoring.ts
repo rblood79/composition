@@ -893,7 +893,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Flower",
     ["방사형 막대", "원형 막대", "바큇살", "ラジアルバー"],
     // reaviz `RadialBarChart` 는 범례가 없다 — 켜면 시리즈마다 (radial area 와 같은 자리 규칙).
-    { showAxis: true, showLegend: false },
+    { showAxis: true, showLegend: false, curvedBars: false },
     [
       ["curved", "Curved", { curvedBars: true }],
       // ADR-328 Decision 15 — 막대 안쪽에 면 (가운데 ~ 45 %), 막대 끝에 점.
@@ -1364,6 +1364,8 @@ export function getChartPresetId(
   const effective = {
     ...CHART_DEFAULT_PROPS,
     ...props,
+    // 기존 Radial Bar 는 curvedBars 가 없으면 곧은 막대다 (radialColumnScene).
+    curvedBars: props.curvedBars ?? false,
     ...(isChartArcWidthType(type)
       ? { arcWidth: props.arcWidth ?? CHART_ARC_WIDTH_DEFAULT[type] }
       : {}),

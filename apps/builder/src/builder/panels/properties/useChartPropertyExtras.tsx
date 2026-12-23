@@ -7,6 +7,7 @@ import {
   CHART_DEFAULT_SERIES_COUNT,
   CHART_LAYER_OPEN_BASES,
   CHART_REFERENCE_LINE_TYPES_SUPPORTED,
+  capRows,
   chartCategoryColorItems,
   chartForms,
   chartLegendToggleItems,
@@ -20,16 +21,9 @@ import {
   type ChartType,
 } from "@composition/rendering";
 import { CHART_LAYERS_MAX } from "@composition/rendering/chart/layers";
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type ReactNode,
-} from "react";
+import { lazy, Suspense, useCallback, useMemo, type ReactNode } from "react";
 import { chartTerm, useI18n } from "../../../i18n";
+import { useLatestCallbacks } from "../../components/property/latestCallbacks";
 import { useCollections } from "../../stores/data";
 import type { DataTable } from "../../../types/builder/data.types";
 import type { DataBindingValue } from "../../../../../../packages/shared/src/types/collection.types";
@@ -40,6 +34,7 @@ import {
 import { ChartAuthoringControls } from "./ChartAuthoringControls";
 import { chartPanelControls } from "./chartFieldEditors";
 import { chartHighlightInput } from "./chartDrawnInput";
+import { chartMetrics } from "./drawnChartModel";
 import { ChartBarCornerFields } from "./ChartBarCorners";
 import { useOwnedState } from "./useOwnedState";
 import { ChartAddMenu, type ChartAddItem } from "./ChartAddMenu";
@@ -135,6 +130,16 @@ const CHART_ANNOTATION_TYPES_READING: ReadonlySet<string> = new Set(
 const ChartHighlightField = lazy(() => import("./ChartHighlightField"));
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
+/** 누적 면은 손익 색과 범위 띠, 0 구간 선 끊기를 읽지 않는다 (signColorsOn · lineExtras · buildAreaMarks). */
+const UNSTACKED_AREA_FIELDS: ReadonlySet<string> = new Set([
+  "signColors",
+  "baseline",
+  "lowerFields",
+  "upperFields",
+  "bandFrom",
+  "outside",
+  "showZeroStroke",
+]);
 /** The rows a connected Chart draws from — its lists' reading (reference cells in them, ADR-338). */
 const chartBoundRows = (
   binding: unknown,
@@ -237,11 +242,15 @@ export function useChartPropertyExtras({
         : semanticFields,
     [isChart, semanticFields],
   );
-  const chartValues = isChart
-    ? Object.fromEntries(
-        contractFields.map((field) => [field.key, field.currentValue]),
-      )
-    : {};
+  const chartValues = useMemo(
+    () =>
+      isChart
+        ? Object.fromEntries(
+            contractFields.map((field) => [field.key, field.currentValue]),
+          )
+        : {},
+    [isChart, contractFields],
+  );
   // ADR-210 P4 — Chart 전용 컨트롤은 **자기 입력이 바뀔 때만** 다시 그린다 (contract 는 매 편집마다
   //   새 객체다 — frame A/B 실측으로 longtask 가 2배였다).
   const dataBindingKey = JSON.stringify(chartValues.dataBinding ?? null);
@@ -280,22 +289,18 @@ export function useChartPropertyExtras({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dataBindingKey, collections, chartData],
   );
-  // baseline 은 ref 로 읽어 콜백 참조를 요소당 하나로 고정한다 (컨트롤 memo 유지). 커밋 뒤에
-  //   기록한다 — 폐기된 transition 렌더의 값이 남지 않게.
-  const chartValuesRef = useRef(chartValues);
-  useLayoutEffect(() => {
-    chartValuesRef.current = chartValues;
-  });
-  const handleChartPatch = useCallback(
-    (patch: Record<string, unknown>, force?: readonly string[]) => {
-      const changed = chartPresentationPatch(
-        chartValuesRef.current,
-        patch,
-        force,
-      );
-      if (Object.keys(changed).length > 0) onPatch(changed);
+  // memo된 컨트롤에서도 패치 기준은 마지막으로 커밋된 차트 값이다.
+  const { handleChartPatch } = useLatestCallbacks(
+    {
+      handleChartPatch(
+        patch: Record<string, unknown>,
+        force?: readonly string[],
+      ) {
+        const changed = chartPresentationPatch(chartValues, patch, force);
+        if (Object.keys(changed).length > 0) onPatch(changed);
+      },
     },
-    [onPatch],
+    ["handleChartPatch"],
   );
   const previewChartProp = useCallback(
     (patch: Record<string, unknown> | undefined) => {
@@ -425,18 +430,26 @@ export function useChartPropertyExtras({
   ) : null;
   // ADR-327 Phase 4 — 처음 숨긴 범례 항목 (`defaultHiddenSeries`): 범례 토글 · Do 가 다루는 항목 (`chartLegendToggleItems`)
   //   중에서 고른다. 숨길 수 있는 범례를 그리지 않는 종류는 칸이 없다.
+  // area 의 범례 후보 수 = 누적 판정에 쓰는 숨기기 전 계열 수. 연결된 보기와 표시 예산의 행 상한을 따른다.
+  const area = chartValues.chartType === "area";
+  const legendRows = area ? drawnRows : chartRows;
   const legendItems = useMemo(
     () =>
       isChart
         ? chartLegendToggleItems(
-            chartValues as never,
-            chartRows,
+            (area ? drawnInput.props : chartValues) as unknown as ChartProps,
+            area ? capRows(legendRows, chartMetrics().rowCap).rows : legendRows,
             chartPaletteLength,
           ).map((item) => ({ value: item.id, label: item.label }))
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chartControlKey 가 범례를 정하는 칸들이다
-    [isChart, chartControlKey, chartRows, chartPaletteLength],
+    [isChart, chartControlKey, area, legendRows, chartPaletteLength],
   );
+  // stackType 이 남은 line 과 단일 계열 area 는 누적하지 않는다. 설정 저장값은 보존한다.
+  const stackedArea =
+    area &&
+    legendItems.length > 1 &&
+    (chartValues.stackType === "stacked" || chartValues.stackType === "expand");
   // 강조 칸 (사용자 결정 2026-12-03 「모드 선택과 항목 고르기」): 항목 = 그리는 경로가 강조 이름을 맞춰 보는 이름.
   //   scene 을 한 번 계산하므로 목록을 열 때만 잰다 (`getCandidates`).
   const readsHighlight =
@@ -672,7 +685,11 @@ export function useChartPropertyExtras({
         ]),
   ];
   return {
-    fields: controls!.fields,
+    fields: stackedArea
+      ? controls!.fields.filter(
+          (field) => !UNSTACKED_AREA_FIELDS.has(field.key),
+        )
+      : controls!.fields,
     rowActions: controls!.rowActions,
     customEditors: controls!.customEditors,
     onPreview: previewChartField,
