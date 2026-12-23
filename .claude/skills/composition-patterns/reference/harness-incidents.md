@@ -12,8 +12,8 @@
 
 ## 2. 판독 루프 종결 — [review-loop-closure.md](../../../rules/review-loop-closure.md)
 
-라운드 수 · 커밋 집계는 규칙 §6 에 있다. 거기 없는 것만 적는다.
-
+- **ADR-923 본체 (2026-08-31 ~ 09-03)**: 34 라운드. 8 ~ 12 는 HIGH correctness 5 (엔진 결함, 값어치 있음). 13 ~ 28 은 16 라운드가 HIGH 0, ledger 가 R14 ~ R20 을 "종결 round 재시도" 로 7번 연속 표기. 카테고리 합계 evidence-missing 31 vs correctness 11. 커밋 93 중 docs 50 > fix 29.
+- **FieldError 후속 (2026-09-03)**: 5 라운드. 결함은 round 3 (`3ba137b1a`) 종결, round 4·5 (`4c4fc41f3` · `80e28940f`) 는 동작 변경 0. round 5 원복 (l) 이 판독 반례가 동작 무변경임을 실증.
 - **빠진 패턴 셋 (2026-09-03, ADR-923 FieldError 후속)**: (1) 판독자 요구에 끝없이 따라감 — 「커버리지 부족」 (`evidence-missing`) 지적은 helper → seam → 호출자 → React 렌더 → E2E 로 한 층씩 더 요구할 수 있는데 MEDIUM 을 전부 필수 수정으로 다뤘다. (2) 변경 크기와 무관한 고정 비용 — 테스트만 바뀐 커밋에도 원복 매트릭스 전량 재측정 · unit 5,200 · full parity · smoke · live · 문서 5종을 매번 돌렸다 (동작 변경용 절차다). (3) 종결 기준을 판독자에게 둠 — 「판독자가 닫힘이라 할 때까지」 는 (1) 때문에 닿지 않는 조건이다.
 - **놓친 신호**: ADR-923 본체에서 「종결 round」 가 처음 열리지 않은 R14 시점에 「종결 기준이 판독자에게 있어 닿을 수 없다」 를 보고했어야 했다.
 - **첫 라운드 조사 범위**: FieldError round 1 에서 factory 소스를 grep 하지 않고 「production 트리엔 없다」 고 단정한 것이 round 2 · 3 을 만들었다. 첫 라운드에서 저작 지점 · 병합 지점 · 소비 지점 세 곳을 같이 본다. 실제 결함은 round 2 · 3 (inline fontSize · 얕은 병합 · lineHeight 소유권) 에서 나왔다.

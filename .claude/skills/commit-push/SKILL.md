@@ -74,4 +74,4 @@ git fetch origin && git log --oneline HEAD..origin/main
 - **정리**: 세션이 끝나면 ExitWorktree 또는 `git worktree remove <worktree-path>`. branch 삭제는 명시 승인 후.
 - **sandbox**: `git worktree add` · `remove` 는 `.git/worktrees` 를 쓰므로 sandbox 밖에서 실행해야 한다 (EnterWorktree · `--worktree` 는 해당 없음). `tsx` 로 도는 스크립트 (`pnpm install` 의 postinstall · `prepare:specs` · `generate:css`) 는 임시 폴더에 unix socket 을 열어서, sandbox 안에서 `listen EPERM … .pipe` 로 실패하면 `TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)"` 를 앞에 붙여 다시 실행한다.
 - **worktree 를 지운 뒤**: 그 worktree 에서 `pnpm install` 을 돌린 적이 있으면 main 의 `node_modules/.bin` shim 과 `node_modules/.pnpm/node_modules` 링크가 지운 경로를 가리킬 수 있다 (2026-12-15 — shim 37 · 링크 433). `grep -l '<worktree 이름>' node_modules/.bin/*` 로 확인하고, 있으면 `pnpm install --frozen-lockfile --offline --force` 로 shim 을, 링크는 같은 `.pnpm/<패키지>` 로 다시 걸어 고친다.
-- 이 정책 전의 사고 기록: 남의 WIP 를 삼킨 커밋 (2026-07-25 `3045fd979` · 08-30 `47636a999` 등 7회), `protect-git-add-all.sh` 도입 (11-15) 뒤 공유 index 경합의 복구 커밋 `4152e26086` (11-26) · `b811d687a6` (11-27).
+- 이 정책이 생긴 사건 기록: [harness-incidents](../composition-patterns/reference/harness-incidents.md) §4.

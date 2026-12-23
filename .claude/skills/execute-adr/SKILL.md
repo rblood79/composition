@@ -19,7 +19,7 @@ disable-model-invocation: true
 - 기존 승인에 포함된 HIGH phase도 재승인 없이 실행합니다. 범위 밖의 스키마·migration·
   breaking change나 새로운 위험은 구체적인 영향과 선택안을 준비한 뒤 사용자에게 알립니다.
 - 승인 범위 안에서 추정 작업량이 1.5배 이상이거나 sub-group 3개 이상·sliver 커밋 5개 이상이면 breakdown과 완료 보고에 남깁니다 ([ADR 작성 규칙](../../rules/adr-writing.md)).
-- dirty worktree는 다른 변경을 보존하며 진행합니다. 자동 stash·reset·branch 전환은 하지 않습니다.
+- dirty worktree는 다른 변경을 보존하며 진행합니다 (다른 세션이 지금 같은 checkout을 고치는 중이면 [git-workflow](../../rules/git-workflow.md) §3 대로 세션 worktree로 옮긴 뒤). 자동 stash·reset·branch 전환은 하지 않습니다.
 - `.agent/task-state.json` 의 `next` 에는 이 ADR 의 열린 항목만 둡니다 (다음 Phase · 차단 사유와 breakdown 기록 위치).
   끝난 항목은 지웁니다 — Phase 결과는 breakdown 기록과 run evidence 에 남깁니다.
 

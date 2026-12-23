@@ -37,8 +37,8 @@ pnpm gate:perf-ratchet                              # 성능 작업 때 수동 �
   메인 에이전트가 재승인 없이 위임합니다. 단순 작업과 앞 결과가 필요한 단계는 직접 진행합니다.
   위임할 때는 질문이나 수정 파일의 담당을 나누고, 메인이 근거와 통합 결과를 확인합니다.
   사용자가 단독 진행을 지정하면 그 지시를 따릅니다.
-- 다른 작업자의 dirty 파일은 보존합니다. 변경 범위를 분리할 수 있으면
-  dirty worktree에서도 진행하고, 무관한 파일을 포맷·stash·되돌리지 않습니다.
+- 다른 작업자의 dirty 파일은 보존합니다. 변경 범위가 분리되면 dirty worktree에서도 진행하되
+  다른 세션이 편집 중이면 worktree로 옮기고 (§Git), 무관한 파일을 포맷·stash·되돌리지 않습니다.
 - `.agent/task-state.json`은 로컬 공용 인수인계이며 `guard`, `stop`, `next`만 둡니다.
   `guard`, `stop`은 사용자 승인 없이 바꾸지 않습니다. `next`에는 아직 끝나지 않은 항목만 적고
   (어느 작업인지와 이어받을 근거 — breakdown 기록·run id), 끝난 항목은 지웁니다.
@@ -106,7 +106,6 @@ unit-test / type-check / `codex:preflight`는 코드의 자기 정합만 봅니�
 
 | 용도             | 경로                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------- |
-| 코드 패턴/규칙   | `.agents/skills/composition-patterns/SKILL.md`                                              |
 | ADR 현황 · 규칙  | [docs/adr/README.md](docs/adr/README.md) · `.claude/rules/adr-writing.md`                   |
 | 측정·검증 무결성 | `.claude/rules/measurement-validity.md`                                                     |
 | 디자인 캔버스    | [docs/design/](docs/design/) — 새 캔버스는 `docs/design/<주제>/` 에만 (루트 `design/` 금지) |
