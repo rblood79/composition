@@ -1218,6 +1218,7 @@ export function specShapesToSkia(
             bottom: 0,
             left: 0,
             borderRadius: 0,
+            box: true,
           };
         children.push(containerNode);
         break;
@@ -1314,7 +1315,15 @@ export function specShapesToSkia(
           width: w,
           height: h,
           visible: true,
-          box: { fillColor: TRANSPARENT, fill, borderRadius: radius },
+          box: {
+            fillColor: TRANSPARENT,
+            fill,
+            borderRadius: radius,
+            // (A tile from its own origin runs on through the boxes beside it — `offGrid`.)
+            ...(shape.gradient.type === "linear" && shape.gradient.repeatVector
+              ? { offGrid: true }
+              : {}),
+          },
           // ADR-258: a layer over the ones below (`screen`) · a ring (ColorWheelTrack).
           ...(shape.blendMode ? { blendMode: shape.blendMode } : {}),
           ...(shape.ring

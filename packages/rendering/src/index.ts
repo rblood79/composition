@@ -186,6 +186,7 @@ export {
   setBorderSnapRatio,
   snapBorderWidth,
   snapBorderWidthAt,
+  boxSnapRatio,
   snapBoxEdge,
   snapBoxRect,
   lightShadows,

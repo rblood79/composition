@@ -2,9 +2,13 @@ import { borderWidth } from "@composition/rendering";
 import { describe, expect, it } from "vitest";
 
 import { activeComponentRulesTable } from "../../designSystem/active";
+import { ganttLineAt } from "../ganttTrackBackground";
 import {
+  CATALOG_GANTT_LINE,
   CATALOG_GANTT_LIST_HEADER_LINE,
   catalogCellLineWidth,
+  catalogGanttLine,
+  catalogGanttLineCss,
   catalogGanttListHeaderLine,
   catalogGanttListHeaderLineCss,
 } from "../tableCellMerge";
@@ -28,6 +32,23 @@ describe("Table · Gantt line widths come from the theme and the rule", () => {
     } finally {
       borderWidth.thin = was;
     }
+  });
+
+  it("a Gantt time axis's own lines follow the theme's thin border width — px and variable", () => {
+    expect(CATALOG_GANTT_LINE).toBe("{border.width.thin}");
+    expect(catalogGanttLineCss()).toBe("var(--border-width-thin)");
+    const was = borderWidth.thin;
+    try {
+      expect(catalogGanttLine()).toBe(was);
+      borderWidth.thin = 2;
+      expect(catalogGanttLine()).toBe(2);
+    } finally {
+      borderWidth.thin = was;
+    }
+    // a grid line's place in the body's background counts the line's own width, by the variable
+    expect(ganttLineAt(0.25)).toBe(
+      "calc(25% + 0.25 * var(--border-width-thin)) 0",
+    );
   });
 
   it("a cell's row line is the Cell rule's `merge-line` width — the block the DOM's cell draws by", () => {

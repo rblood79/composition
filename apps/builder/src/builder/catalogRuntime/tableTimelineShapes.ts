@@ -10,7 +10,7 @@ import {
   ganttBarColor,
   GANTT_BAR_OPACITY,
 } from "../../../../../packages/shared/src/catalog/rule/ganttBarColors";
-import { snapBoxRect, type Shape, type TokenRef } from "@composition/rendering";
+import type { Shape, TokenRef } from "@composition/rendering";
 import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule/themeRadius";
 import { RESIZABLE_PILL } from "../../../../../packages/shared/src/catalog/document/resizableChrome";
 import { cssVarColor } from "../../../../../packages/shared/src/catalog/runtime/rulePaint";
@@ -19,68 +19,21 @@ import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/r
 import {
   CATALOG_CELL_LINE_PROP,
   catalogCellLineWidth,
+  catalogGanttLine,
   catalogGanttOffscreenChipWeight,
 } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import { catalogBorderSideWidths } from "../../../../../packages/shared/src/catalog/runtime/authoredStyle";
 
 /**
- * The time axis' boxes on the device px grid, as the DOM paints its track's elements and background
- * layers (`snapBoxRect` — the cell's own coordinates): a date line · the today line · a bar's ends
- * at a fractional place stand on whole device px, each edge on its own. Words keep their place
- * (the DOM does not snap text across), and so do the dependency lines · milestones (the DOM's SVG).
- * What a clip box holds moves with its box — a hatch's tile starts at its box, as a background's —
- * and what filled the box fills the snapped one (a hatch a fraction short left a bare sliver).
+ * The time axis' shapes, where the dates put them — fractions and all. The draw puts every box's
+ * edges (a date line · the today line · a bar) and every clip box on the page's device px grid
+ * (`renderBox` · the executor's clip — `paintGrid.ts`), once: rounded here too, in the cell's own
+ * coordinates, a box in a cell at a fractional place was rounded twice (6.25 in a cell at 7.25: 14
+ * for the page's 13.5 — 리뷰 2026-12-24), and a clip box rounded here stood a device px off the
+ * tint drawn over the same off day. Words keep their place (the DOM does not snap text across),
+ * and so do the dependency lines · milestones (the DOM's SVG) and a hatch's tile (`offGrid`).
  */
-const BOXES: ReadonlySet<Shape["type"]> = new Set([
-  "rect",
-  "roundRect",
-  "gradient",
-  "container",
-]);
-const onDevicePx = (shape: Shape): Shape => {
-  if (!BOXES.has(shape.type)) return shape;
-  const box = shape as {
-    x?: unknown;
-    y?: unknown;
-    width?: unknown;
-    height?: unknown;
-  };
-  if (
-    typeof box.x !== "number" ||
-    typeof box.y !== "number" ||
-    typeof box.width !== "number" ||
-    typeof box.height !== "number"
-  )
-    return shape;
-  const snapped = snapBoxRect(
-    shape as Shape & { x: number; y: number; width: number; height: number },
-  );
-  if (snapped.type !== "container") return snapped as Shape;
-  const grown = snapped.height - box.height;
-  return {
-    ...snapped,
-    children: snapped.children.map((child) => {
-      const inner = child as { width?: unknown; height?: unknown };
-      return inner.width === box.width && typeof inner.height === "number"
-        ? ({
-            ...child,
-            width: snapped.width,
-            height: inner.height + grown,
-          } as Shape)
-        : child;
-    }),
-  } as Shape;
-};
-
 export function tableTimelineShapes(
-  input: CatalogRuleShapeInput,
-  fontFamily: string,
-  color: (ref: TokenRef) => string,
-): Shape[] {
-  return timelineShapes(input, fontFamily, color).map(onDevicePx);
-}
-
-function timelineShapes(
   input: CatalogRuleShapeInput,
   fontFamily: string,
   color: (ref: TokenRef) => string,
@@ -100,6 +53,8 @@ function timelineShapes(
   const cellLine = input.node.props[CATALOG_CELL_LINE_PROP];
   // (the row line's width — the Cell rule's, `catalogCellLineWidth`)
   const rowLine = catalogCellLineWidth();
+  // (The axis's own lines — the theme's thin border width, as the DOM's variable.)
+  const thin = catalogGanttLine();
   // (the Column's bottom line — its record's side width, else its one width)
   const lineUnder = header
     ? (catalogBorderSideWidths(input.node.visual)?.[2] ??
@@ -223,8 +178,8 @@ function timelineShapes(
       const y = scene.major.length ? tier * tierHeight : 0;
       // (The periods' line. The units' is the Column's bottom line — the Table's part rule, its
       //  own color: a second line here covered it, 2026-12-24.)
-      const line = tier === 0 ? 1 : 0;
-      if (line) box(0, y + tierHeight - 1, width, 1, border);
+      const line = tier === 0 ? thin : 0;
+      if (line) box(0, y + tierHeight - line, width, line, border);
       // (A unit cell keeps its whole width — `tick.cell` — and the cell's edge cuts it: its labels
       //  stand in a box clipped to the cell, as the DOM's track cuts them.)
       const labels: Shape[] = [];
@@ -232,7 +187,7 @@ function timelineShapes(
         // (At the axis's start, right after the start side's edge column, the line is that
         //  column's list header's — `ruleShapes.ts`.)
         if (!(afterEdge && tick.x <= 0))
-          box(tick.x * width, y, 1, tierHeight - line, border);
+          box(tick.x * width, y, thin, tierHeight - line, border);
         const cell = tick.cell ?? tick;
         labels.push({
           type: "text",
@@ -270,10 +225,17 @@ function timelineShapes(
     !scene.hidden.has("grid") &&
     scene.view.timelineLines !== "none"
   ) {
-    // (A 1px box from the tick — the DOM's body layer, `ganttLineAt`: a stroked line stood half a
-    //  pixel before it, cut at the axis' start, and its round caps ran over the next row.)
+    // (A box one line wide from the tick — the DOM's body layer, `ganttLineAt`: a stroked line
+    //  stood half a pixel before it, cut at the axis' start, and its round caps ran over the next row.)
     for (const tick of scene.minor)
-      box(tick.x * width, 0, 1, height + reach, color("{color.border}"), 0.4);
+      box(
+        tick.x * width,
+        0,
+        thin,
+        height + reach,
+        color("{color.border}"),
+        0.4,
+      );
   }
   // (The today line over the grid and the row's line, under a group row's cell line and the links ·
   //  bars. The DOM draws it once down the body, fading top to bottom (ReUI — `GANTT_TODAY.fade`), in
@@ -281,7 +243,7 @@ function timelineShapes(
   //  row line pixel under it. The header's is solid, with a dot at its foot.)
   if (scene.today !== undefined && header) {
     const x = scene.today * width;
-    box(x, 0, 1, height, color("{color.accent}"));
+    box(x, 0, thin, height, color("{color.accent}"));
     shapes.push({
       type: "roundRect",
       x: x - GANTT_TODAY.dot / 2,
@@ -309,7 +271,7 @@ function timelineShapes(
       type: "gradient",
       x: scene.today * width,
       y: 0,
-      width: 1,
+      width: thin,
       height: span,
       gradient: { type: "linear", angle: 0, stops },
     });
@@ -336,7 +298,7 @@ function timelineShapes(
         x2: x + dx,
         y2: y + dy,
         stroke,
-        strokeWidth: 1,
+        strokeWidth: thin,
         ...(line.violated ? { strokeDasharray: [3, 3] } : {}),
       });
       if (line.arrow)
@@ -423,7 +385,14 @@ function timelineShapes(
           GANTT_BAR_OPACITY.progress,
         );
         if (!full)
-          box(x + done - 1, top, 1, h, fill, GANTT_BAR_OPACITY.progressEdge);
+          box(
+            x + done - thin,
+            top,
+            thin,
+            h,
+            fill,
+            GANTT_BAR_OPACITY.progressEdge,
+          );
       }
       const labels = !scene.hidden.has("labels");
       if (summary) {
@@ -487,7 +456,7 @@ function timelineShapes(
         radius: r,
         fill: color("{color.base}"),
         stroke: color("{color.border}"),
-        strokeWidth: 1,
+        strokeWidth: thin,
       });
       label(
         chip.side === "left" ? "‹" : "›",

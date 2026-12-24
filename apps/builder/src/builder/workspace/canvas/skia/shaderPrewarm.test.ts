@@ -188,7 +188,16 @@ describe("prewarmSignature", () => {
     };
     const [begin] = detachedNodeCommands(box({ ...opened, isFixed: true }));
     // (Place and identity do not change how the node is drawn.)
-    const placement = ["type", "x", "y", "width", "height", "elementId"];
+    // (`grid`: where the box stands on its page's device px grid — `paintGrid.ts`.)
+    const placement = [
+      "type",
+      "x",
+      "y",
+      "width",
+      "height",
+      "elementId",
+      "grid",
+    ];
     const state = ["visible", "isFixed"];
     const keys = Object.keys(begin).filter(
       (key) => !placement.includes(key) && !state.includes(key),

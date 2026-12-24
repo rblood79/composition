@@ -2,7 +2,11 @@ import "fake-indexeddb/auto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { setBorderSnapRatio, type Shape } from "@composition/rendering";
+import {
+  borderWidth,
+  setBorderSnapRatio,
+  type Shape,
+} from "@composition/rendering";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { GANTT_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
@@ -19,6 +23,8 @@ import type { CatalogConsumerNode } from "../compositionRoot";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { tableTimelineShapes } from "../tableTimelineShapes";
+import type { SkiaNodeData } from "../../workspace/canvas/skia/nodeRendererTypes";
+import { specShapesToSkia } from "../../workspace/canvas/skia/specShapeConverter";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 
@@ -174,7 +180,7 @@ describe("a Gantt's time axis draws in its cell's padding box", () => {
     }
   }, 60_000);
 
-  it("its boxes stand on the device px grid, each edge on its own — words and links keep their place", async () => {
+  it("its boxes · clip boxes are left to the draw — put on the page's device px grid once, there", async () => {
     const { records, shapesOf } = await gantt();
     const column = records.find(
       (node) =>
@@ -191,93 +197,74 @@ describe("a Gantt's time axis draws in its cell's padding box", () => {
       ...shapesOf(column, "Column", 64, WIDTH),
       ...cells.flatMap((cell) => shapesOf(cell, "Cell", 41, WIDTH)),
     ];
-    const boxes = (shapes: Shape[]) =>
-      shapes.filter(
-        (
-          shape,
-        ): shape is Shape & {
-          x: number;
-          y: number;
-          width: number;
-          height: number;
-        } =>
-          ["rect", "roundRect", "gradient", "container"].includes(shape.type),
-      );
     const edges = (shapes: Shape[]) =>
-      boxes(shapes).flatMap((box) => [
-        box.x,
-        box.y,
-        box.x + box.width,
-        box.y + box.height,
-      ]);
+      shapes
+        .filter(
+          (
+            shape,
+          ): shape is Shape & {
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+          } =>
+            ["rect", "roundRect", "gradient", "container"].includes(shape.type),
+        )
+        .flatMap((box) => [
+          box.x,
+          box.y,
+          box.x + box.width,
+          box.y + box.height,
+        ]);
     const offGrid = (values: number[], ratio: number) =>
       values.filter(
         (value) => Math.abs(value * ratio - Math.round(value * ratio)) > 1e-6,
       );
     const free = all();
-    // (unsnapped — a realm that sets no ratio: the edges are where the dates put them)
     expect(offGrid(edges(free), 2).length).toBeGreaterThan(10);
     for (const ratio of [1, 2]) {
       setBorderSnapRatio(ratio);
       try {
-        const snapped = all();
-        expect([ratio, offGrid(edges(snapped), ratio)]).toEqual([ratio, []]);
-        // each edge is the nearest grid line to where it was: a 1px line stays 1px or the grid's step
-        const before = boxes(free);
-        const after = boxes(snapped);
-        expect(after.length).toBe(before.length);
-        after.forEach((box, at) => {
-          const was = before[at]!;
-          expect(box.x).toBe(Math.round(was.x * ratio) / ratio);
-          expect(box.x + box.width).toBeCloseTo(
-            Math.round((was.x + was.width) * ratio) / ratio,
-            9,
-          );
-        });
-        // words · dependency lines · milestones are not boxes: as given
-        const others = (shapes: Shape[]) =>
-          shapes.filter(
-            (shape) =>
-              !["rect", "roundRect", "gradient", "container"].includes(
-                shape.type,
-              ),
-          );
-        expect(others(snapped)).toEqual(others(free));
-        // …and what a clip box holds stays where it was inside the box (a hatch's tile) and
-        // fills the snapped box — a fraction short, the off day kept a bare sliver at its end.
-        const clips = (shapes: Shape[]) =>
-          shapes.filter(
-            (shape): shape is Extract<Shape, { type: "container" }> =>
-              shape.type === "container",
-          );
-        const place = (shape: Shape) => {
-          const {
-            width: _width,
-            height: _height,
-            ...rest
-          } = shape as Shape & {
-            width: number;
-            height: number;
-          };
-          return rest;
-        };
-        expect(clips(snapped).length).toBeGreaterThan(0);
+        // the shapes are where the dates put them at any ratio: rounded here in the cell's own
+        // coordinates and again by the draw on the page's, a box in a cell at a fractional place
+        // was a device px off — and a clip box rounded here stood off the tint over the same day
+        const shapes = all();
+        expect(shapes).toEqual(free);
+        const clips = shapes.filter(
+          (shape): shape is Extract<Shape, { type: "container" }> =>
+            shape.type === "container",
+        );
+        expect(clips.length).toBeGreaterThan(0);
+        // a hatch fills its clip box from the box's own corner (the tile's start)
         let hatches = 0;
-        clips(snapped).forEach((clip, at) => {
-          const was = clips(free)[at]!;
-          expect(clip.children.map(place)).toEqual(was.children.map(place));
+        for (const clip of clips)
           for (const child of clip.children) {
             // (a hatch — the box's own fill; a link's lines have no box to fill)
             if (child.type !== "gradient") continue;
             hatches += 1;
+            expect(child.x).toBe(0);
             expect(child.width).toBe(clip.width);
             expect(child.y + Number(child.height)).toBeCloseTo(
               Number(clip.height),
               9,
             );
           }
-        });
         expect(hatches).toBeGreaterThan(0);
+        // what the draw is told: a clip box is one the executor puts on the page's grid (`box`),
+        // and a hatch's tile is left off it (`offGrid` — one tile runs down the body: a piece
+        // rounded on its own in every row broke the stripes at each row line)
+        const drawn = (nodes: readonly SkiaNodeData[]): SkiaNodeData[] =>
+          nodes.flatMap((node) => [node, ...drawn(node.children ?? [])]);
+        const nodes = drawn([specShapesToSkia(shapes, "light", WIDTH, 41)]);
+        const clipped = nodes.filter((node) => node.clipPath);
+        expect(clipped.length).toBe(clips.length);
+        for (const node of clipped)
+          expect(node.clipPath).toMatchObject({ type: "inset", box: true });
+        const tiles = nodes.filter(
+          (node) => node.box?.fill?.type === "linear-gradient",
+        );
+        expect(tiles.length).toBe(hatches);
+        for (const node of tiles) expect(node.box?.offGrid).toBe(true);
       } finally {
         setBorderSnapRatio(undefined);
       }
@@ -327,6 +314,66 @@ describe("a Gantt's time axis draws in its cell's padding box", () => {
         sheet,
       )?.[1],
     ).toBe(String(weight));
+  }, 60_000);
+
+  it("the axis's own lines are the theme's thin border width — the Canvas its px, the DOM its variable", async () => {
+    const { records, shapesOf } = await gantt();
+    const axis = records.find(
+      (node) =>
+        node.ruleId === "Column" &&
+        node.props.catalogTimelinePart !== undefined,
+    )!;
+    const cell = records.find(
+      (node) =>
+        node.ruleId === "Cell" && node.props.catalogTimelinePart !== undefined,
+    )!;
+    const was = borderWidth.thin;
+    try {
+      // (a theme whose thin border is 2: every line of the axis follows — both wrote 1)
+      borderWidth.thin = 2;
+      const header = rects(shapesOf(axis, "Column", 64));
+      // the periods' line: its own height, over the tier's foot
+      expect(
+        header
+          .filter((shape) => shape.width === 700 && Number(shape.height) < 4)
+          .map((line) => [line.y, line.height]),
+      ).toEqual([[29.5, 2]]);
+      // a tick: as wide as the line
+      const ticks = header.filter(
+        (shape) => Number(shape.height) > 4 && Number(shape.width) < 4,
+      );
+      expect(ticks.length).toBeGreaterThan(3);
+      expect([...new Set(ticks.map((tick) => tick.width))]).toEqual([2]);
+      // the body's date grid
+      const { [CATALOG_CELL_LINE_PROP]: _line, ...unlined } = cell.props;
+      const grid = rects(
+        shapesOf({ ...cell, props: unlined }, "Cell", 40),
+      ).filter((shape) => shape.fillAlpha === 0.4);
+      expect(grid.length).toBeGreaterThan(3);
+      expect([...new Set(grid.map((tick) => tick.width))]).toEqual([2]);
+    } finally {
+      borderWidth.thin = was;
+    }
+    // …and no line of the axis is a width written in the code, on either side
+    const read = (file: string) =>
+      readFileSync(resolve(__dirname, "../../../../../..", file), "utf8");
+    const dom = read(
+      "packages/shared/src/catalog/runtime/tableTimelineColumn.components.tsx",
+    );
+    expect(dom).toContain("const thin = catalogGanttLineCss();");
+    expect(dom).not.toMatch(/1px solid|inset 1px|1px 100%/);
+    expect(dom).not.toMatch(/tickInset - 1\b/);
+    const background = read(
+      "packages/shared/src/catalog/runtime/ganttTrackBackground.ts",
+    );
+    expect(background).not.toMatch(/1px 100%|\$\{x\}px/);
+    const canvas = read(
+      "apps/builder/src/builder/catalogRuntime/tableTimelineShapes.ts",
+    );
+    expect(canvas).toContain("const thin = catalogGanttLine();");
+    expect(canvas).not.toMatch(
+      /strokeWidth: 1\b|width: 1,|, 1, (height|tierHeight|h)\b/,
+    );
   }, 60_000);
 
   it("the DOM's cell has no corner of its own (a virtual Table's every cell is an only child)", () => {

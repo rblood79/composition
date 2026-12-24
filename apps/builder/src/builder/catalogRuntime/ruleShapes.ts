@@ -119,7 +119,10 @@ import {
 } from "../../../../../packages/shared/src/catalog/runtime/boxModel";
 import { catalogTreeCellGlyph } from "../../../../../packages/shared/src/catalog/runtime/tableTreeCell";
 import { catalogBorderSideWidths } from "../../../../../packages/shared/src/catalog/runtime/authoredStyle";
-import { catalogGanttListHeaderLine } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
+import {
+  catalogGanttLine,
+  catalogGanttListHeaderLine,
+} from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import {
   SHEET_HANDLE,
   catalogSheetHandleRect,
@@ -323,9 +326,9 @@ export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
     )
       base.push({
         type: "rect",
-        x: input.rect.width - 1,
+        x: input.rect.width - catalogGanttLine(),
         y: 0,
-        width: 1,
+        width: catalogGanttLine(),
         height: bottom,
         fill: resolveToken("{color.border}", input.theme ?? "light") as string,
       });

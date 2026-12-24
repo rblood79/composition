@@ -406,7 +406,10 @@ export interface GradientShape {
      * 있으면 `angle` 대신.
      */
     to?: "bottom right";
-    /** Linear tile from the local origin, in CSS pixels. */
+    /**
+     * Linear tile from the local origin, in CSS pixels. The Canvas draws such a box where it lies
+     * (not on the device px grid): its tile runs on through the boxes beside it.
+     */
     repeatVector?: [number, number];
     stops: Array<{
       offset: number; // 0-1

@@ -72,6 +72,13 @@ export interface SkiaNodeData {
     fillColor: Float32Array;
     fill?: FillStyle;
     /**
+     * Drawn where it lies, not on the page's device px grid (`renderBox` — `paintGrid.ts`): a
+     * window on a pattern that runs on through its neighbours' (a Gantt's off-day hatch, one tile
+     * down the body — each row's piece rounded on its own broke the stripes at every row line,
+     * 수리 검증 2026-12-24). Its clip box is what stands on the grid.
+     */
+    offGrid?: boolean;
+    /**
      * 맨 위 층 **아래** 의 fill (아래 → 위, enabled 2개 이상일 때만). renderBox 가 같은 기하로
      * 층마다 한 번씩 칠한 뒤 맨 위 층을 `fill` / `fillColor` 로 그린다 (DOM `background-image`
      * 층 쌓기 대칭, 2026-09-15) — presentation 패치 (색 슬롯 in-place) 는 그 채널에만 닿는다.

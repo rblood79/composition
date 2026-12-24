@@ -15,6 +15,7 @@ import {
   GANTT_TODAY,
 } from "../rule/tableTimeline";
 import { catalogRadiusVar } from "../rule/themeRadius";
+import { catalogGanttLineCss } from "./tableCellMerge";
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip";
 import { Button } from "react-aria-components/Button";
 import {
@@ -55,6 +56,8 @@ import {
   ganttTrackBackground,
 } from "./ganttTrackBackground";
 
+/** The axis's own lines: the theme's thin border width (`catalogGanttLineCss` — the Canvas reads its px). */
+const thin = catalogGanttLineCss();
 const percent = (n: number) => 100 * n + "%";
 const region = (x: number, w: number): CSSProperties => ({
   position: "absolute",
@@ -116,7 +119,7 @@ function useGanttBodyLayers(
     );
     table.style.setProperty(
       "--gantt-grid-size",
-      layers(grid.backgroundSize, "1px 100%"),
+      layers(grid.backgroundSize, `${thin} 100%`),
     );
     table.style.setProperty(
       "--gantt-grid-position",
@@ -350,11 +353,11 @@ export default function TableTimelineColumn({
                   position: "relative",
                   // The surrounding RAC Column supplies the header's bottom edge.
                   borderBottom:
-                    tier === 0 ? "1px solid var(--border)" : undefined,
+                    tier === 0 ? `${thin} solid var(--border)` : undefined,
                   // (A unit cell the view cuts at the start keeps its whole width — its own line is
                   //  past the edge: the edge's line is the row's, as the cut cell's was.)
                   ...(tier === 1 && !afterEdge && (group[0]?.cell?.x ?? 0) < 0
-                    ? { boxShadow: "inset 1px 0 0 var(--border)" }
+                    ? { boxShadow: `inset ${thin} 0 0 var(--border)` }
                     : {}),
                 }}
               >
@@ -388,9 +391,9 @@ export default function TableTimelineColumn({
                       //  line is that column's — one pixel left, where its body cells draw it.)
                       borderInlineStart:
                         afterEdge && tick.x <= 0
-                          ? "1px solid transparent"
-                          : "1px solid var(--border)",
-                      paddingInlineStart: metrics.tickInset - 1,
+                          ? `${thin} solid transparent`
+                          : `${thin} solid var(--border)`,
+                      paddingInlineStart: `calc(${metrics.tickInset}px - ${thin})`,
                       paddingInlineEnd: metrics.tickInset,
                     }}
                   >
@@ -415,8 +418,8 @@ export default function TableTimelineColumn({
                 pointerEvents: "none",
                 left: percent(line.x),
                 top: percent(line.y),
-                width: line.width ? percent(line.width) : 1,
-                height: line.height ? percent(line.height) : 1,
+                width: line.width ? percent(line.width) : thin,
+                height: line.height ? percent(line.height) : thin,
                 background: line.violated
                   ? `repeating-linear-gradient(${line.width ? "to right" : "to bottom"}, var(--negative) 0 3px, transparent 3px 6px)`
                   : "var(--fg-muted)",
@@ -447,7 +450,7 @@ export default function TableTimelineColumn({
               data-gantt-today=""
               style={{
                 ...region(scene.today, 0),
-                width: 1,
+                width: thin,
                 background: "var(--accent)",
               }}
             />
@@ -630,7 +633,7 @@ export default function TableTimelineColumn({
                 padding: 0,
                 display: "grid",
                 placeItems: "center",
-                border: "1px solid var(--border)",
+                border: `${thin} solid var(--border)`,
                 borderRadius: "50%",
                 background: "var(--bg)",
                 color: subdued,
@@ -698,7 +701,7 @@ function progressStyle(bar: GanttBar): CSSProperties {
     borderRadius: full ? r : `${r} 0 0 ${r}`,
     borderInlineEnd:
       !full && bar.progressWidth > 0
-        ? `1px solid ${barTint(bar, "progressEdge")}`
+        ? `${thin} solid ${barTint(bar, "progressEdge")}`
         : undefined,
   };
 }

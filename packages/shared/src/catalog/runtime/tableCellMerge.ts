@@ -54,6 +54,20 @@ export const catalogGanttListHeaderLineCss = (): string =>
   tokenToCSSVar(CATALOG_GANTT_LIST_HEADER_LINE);
 
 /**
+ * A Gantt time axis's own lines — the date grid · the today line · a tier's bottom line and its
+ * ticks · a dependency link · the progress edge · an off-screen chip's border: the theme's thin
+ * border width. One token for the DOM (its variable — `tableTimelineColumn.components.tsx`) and
+ * the Canvas (its px now — `tableTimelineShapes.ts`): both wrote 1 (2026-12-24).
+ */
+export const CATALOG_GANTT_LINE: TokenRef = "{border.width.thin}";
+/** …its px in the installed theme (the Canvas lines). */
+export const catalogGanttLine = (): number =>
+  Number(resolveToken(CATALOG_GANTT_LINE)) || 0;
+/** …and the DOM's CSS length (the theme's variable). */
+export const catalogGanttLineCss = (): string =>
+  tokenToCSSVar(CATALOG_GANTT_LINE);
+
+/**
  * The weight of a Gantt off-screen chip's glyph (「‹」 · 「›」): the chip is a RAC Button in the DOM
  * and takes the Button sheet's weight — the active Button rule's default size. The Canvas draws
  * the glyph at the same weight (it drew 400: 0.84 of the Preview's ink, 독립 확인 2026-12-24).

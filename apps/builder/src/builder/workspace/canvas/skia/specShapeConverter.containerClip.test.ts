@@ -41,6 +41,8 @@ describe("specShapesToSkia — a clipping container", () => {
       bottom: 0,
       left: 0,
       borderRadius: 0,
+      // (a clip box — the executor puts its edges on the page's device px grid)
+      box: true,
     });
     expect(box?.children?.[0]?.type).toBe("text");
   });

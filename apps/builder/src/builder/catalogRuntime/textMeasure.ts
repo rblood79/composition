@@ -11,7 +11,15 @@ import {
   measureTextWithWhiteSpace,
 } from "../workspace/canvas/layout/engines/utils";
 import { skiaFontManager } from "../workspace/canvas/skia/fontManager";
-import { addChipPlaceholder } from "../workspace/canvas/skia/inlineEdge";
+import {
+  addChipPlaceholder,
+  chipParagraphIndices,
+} from "../workspace/canvas/skia/inlineEdge";
+import {
+  breakBeforeSplitWord,
+  paragraphRangeWidth,
+  tellNormalLines,
+} from "../workspace/canvas/utils/textWrapUtils";
 import {
   getCanvasKit,
   isCanvasKitInitialized,
@@ -102,58 +110,14 @@ const runsKey = (runs: readonly CatalogTextRunFont[] | undefined) =>
   runs?.length ? JSON.stringify(runs) : undefined;
 
 /**
- * The Canvas paint's own paragraph (`nodeRendererText`: shared font collection, Pretendard with
- * the default font features and the `wght` variation) measured without drawing: intrinsic widths
- * and, at `maxWidth`, the wrapped line count. Undefined before CanvasKit and the font are ready.
+ * The paint's paragraph of `text` in `font` (its `runs` each in its own — ADR-299), built and not
+ * laid out. The caller lays it out and deletes it.
  */
-function paragraphMetrics(
+function measureParagraphOf(
   text: string,
   font: Font,
-  maxWidth?: number,
-  runs?: readonly CatalogTextRunFont[],
-  collectInline = false,
-  leaf?: string,
-):
-  | {
-      max: number;
-      min: number;
-      lines: number;
-      height: number;
-      firstBaseline?: number;
-      clusters?: Cluster[];
-    }
-  | undefined {
-  if (!isCanvasKitInitialized() || !skiaFontManager.hasFont("Pretendard"))
-    return undefined;
-  // (A size preview's paragraph for this leaf, shaped from the same text · font · runs.)
-  const held =
-    leaf !== undefined && !collectInline ? heldParagraphs : undefined;
-  if (held) {
-    const key = runsKey(runs);
-    const entry = held.get(leaf!);
-    if (
-      entry &&
-      entry.font === font &&
-      entry.text === text &&
-      entry.runs === key
-    ) {
-      if (maxWidth === undefined) entry.paragraph.layout(100000);
-      return paragraphResult(
-        entry.paragraph,
-        text,
-        font,
-        maxWidth,
-        runs,
-        entry.max,
-        entry.min,
-        undefined,
-      );
-    }
-    if (entry) {
-      held.delete(leaf!);
-      dropHeld(entry);
-    }
-  }
+  runs: readonly CatalogTextRunFont[] | undefined,
+): Paragraph {
   const ck = getCanvasKit();
   const families = catalogFontFamilies(font.fontFamily).map((family) =>
     skiaFontManager.resolveFamily(family),
@@ -261,6 +225,63 @@ function paragraphMetrics(
   if (process.env.NODE_ENV === "development") docCounters.paragraphBuilds += 1;
   const paragraph = builder.build();
   builder.delete();
+  return paragraph;
+}
+
+/**
+ * The Canvas paint's own paragraph (`nodeRendererText`: shared font collection, Pretendard with
+ * the default font features and the `wght` variation) measured without drawing: intrinsic widths
+ * and, at `maxWidth`, the wrapped line count. Undefined before CanvasKit and the font are ready.
+ */
+function paragraphMetrics(
+  text: string,
+  font: Font,
+  maxWidth?: number,
+  runs?: readonly CatalogTextRunFont[],
+  collectInline = false,
+  leaf?: string,
+):
+  | {
+      max: number;
+      min: number;
+      lines: number;
+      height: number;
+      firstBaseline?: number;
+      clusters?: Cluster[];
+    }
+  | undefined {
+  if (!isCanvasKitInitialized() || !skiaFontManager.hasFont("Pretendard"))
+    return undefined;
+  // (A size preview's paragraph for this leaf, shaped from the same text · font · runs.)
+  const held =
+    leaf !== undefined && !collectInline ? heldParagraphs : undefined;
+  if (held) {
+    const key = runsKey(runs);
+    const entry = held.get(leaf!);
+    if (
+      entry &&
+      entry.font === font &&
+      entry.text === text &&
+      entry.runs === key
+    ) {
+      if (maxWidth === undefined) entry.paragraph.layout(100000);
+      return paragraphResult(
+        entry.paragraph,
+        text,
+        font,
+        maxWidth,
+        runs,
+        entry.max,
+        entry.min,
+        undefined,
+      );
+    }
+    if (entry) {
+      held.delete(leaf!);
+      dropHeld(entry);
+    }
+  }
+  const paragraph = measureParagraphOf(text, font, runs);
   paragraph.layout(100000);
   const max = paragraph.getMaxIntrinsicWidth();
   const min = paragraph.getMinIntrinsicWidth();
@@ -338,11 +359,123 @@ function paragraphResult(
   // overflows on its own line (the paragraph would split it), so wrap at no less than min-content
   // — unless the text may break inside a word (`overflow-wrap` / `word-break`), as the paragraph
   // does. (+ the line-fit slack: the paragraph breaks a line that fits to the sub-pixel.)
-  if (maxWidth !== undefined)
-    paragraph.layout(
+  let laid = paragraph;
+  // A word wider than the box lets only itself out: every other line still breaks at the box
+  // (`tellNormalLines` — the lines the paint tells its paragraph). Laid out at the word's width
+  // the paragraph counted every line that wide — fewer lines than are drawn, a box shorter than
+  // its text (수리 검증 2026-12-24). Styled runs keep the one width (ADR-299 — a told line
+  // moves their ranges).
+  const told =
+    maxWidth !== undefined &&
+    !runs?.length &&
+    !catalogTextBreaksWords(font) &&
+    (font.wordBreak ?? "normal") === "normal" &&
+    (min > maxWidth || mayHoldLongToken(text, maxWidth, font.fontSize))
+      ? longWordLines(paragraph, text, maxWidth + CATALOG_LINE_FIT_SLACK)
+      : undefined;
+  if (told !== undefined) {
+    laid = measureParagraphOf(told, font, undefined);
+    laid.layout(100000);
+    let width = maxWidth! + CATALOG_LINE_FIT_SLACK;
+    // (Whole px above the widest line — the paragraph floors the width it is laid out at.)
+    for (const line of laid.getLineMetrics())
+      width = Math.max(width, Math.ceil(line.width) + 1);
+    laid.layout(width);
+  } else if (maxWidth !== undefined) {
+    const width =
       (catalogTextBreaksWords(font) ? maxWidth : Math.max(maxWidth, min)) +
-        CATALOG_LINE_FIT_SLACK,
+      CATALOG_LINE_FIT_SLACK;
+    paragraph.layout(width);
+    // CSS starts a word it has to break on a line of its own (`breakBeforeSplitWord` — the
+    // paragraph breaks it where it stands, in the room left on its line): the lines the paint
+    // draws (its hints · the same turns), so the box is as tall as its text. Asked until no word
+    // is left so split — a paragraph of its own each turn, never the held one (its text is the
+    // leaf's at every width).
+    if (
+      (font.wordBreak ?? "normal") === "normal" &&
+      (font.overflowWrap === "break-word" || font.overflowWrap === "anywhere")
+    ) {
+      const chips = runs?.some((run) => run.inset)
+        ? chipParagraphIndices(
+            text,
+            runs.map((run) => ({ ...run, chip: run.inset || undefined })),
+          )
+        : undefined;
+      const fromParagraph = (index: number): number => {
+        if (!chips) return index;
+        let at = 0;
+        while (at < text.length && chips[at]! < index) at++;
+        return at;
+      };
+      let current = text;
+      for (;;) {
+        const next = breakBeforeSplitWord(
+          current,
+          laid.getLineMetrics().map((line) => fromParagraph(line.startIndex)),
+        );
+        if (next === current) break;
+        current = next;
+        if (laid !== paragraph) laid.delete();
+        laid = measureParagraphOf(current, font, runs);
+        laid.layout(width);
+      }
+    }
+  }
+  try {
+    return laidParagraphResult(laid, text, font, runs, max, min, clusters);
+  } finally {
+    if (laid !== paragraph) laid.delete();
+  }
+}
+
+const LONG_RUNS = new Map<number, RegExp>();
+/**
+ * Whether `text` has a run without white space long enough to be wider than `width` (a glyph is
+ * no wider than its font size; CJK folds between characters). The paragraph's min-content does
+ * not see such a word when it is a URL · a path: ICU breaks after "/" · "?" where the browser —
+ * and the paint's tokens — keep it whole, so the measure counted lines the paint does not draw
+ * (a Text's box a line shorter than its lines, 독립 확인 2026-12-24).
+ */
+function mayHoldLongToken(
+  text: string,
+  width: number,
+  fontSize: number,
+): boolean {
+  const count = Math.max(2, Math.floor(width / Math.max(1, fontSize)));
+  if (text.length < count) return false;
+  let run = LONG_RUNS.get(count);
+  if (!run) {
+    run = new RegExp(
+      `[^\\s\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af\\uff00-\\uffef]{${count},}`,
     );
+    LONG_RUNS.set(count, run);
+  }
+  return run.test(text);
+}
+
+/** `tellNormalLines` of a shaped paragraph's text, by its own widths laid out unbroken. */
+function longWordLines(
+  paragraph: Paragraph,
+  text: string,
+  fit: number,
+): string | undefined {
+  const ck = getCanvasKit();
+  paragraph.layout(100000);
+  return tellNormalLines(text, fit, (start, end) =>
+    paragraphRangeWidth(ck, paragraph, start, end),
+  );
+}
+
+/** The metrics of a paragraph laid out at its width (`paragraphResult`). */
+function laidParagraphResult(
+  paragraph: Paragraph,
+  text: string,
+  font: Font,
+  runs: readonly CatalogTextRunFont[] | undefined,
+  max: number,
+  min: number,
+  clusters: Cluster[] | undefined,
+) {
   const lineMetrics = paragraph.getLineMetrics();
   const firstLine = lineMetrics[0];
   let firstBaseline = catalogTextMeasure.fontBox?.(font)

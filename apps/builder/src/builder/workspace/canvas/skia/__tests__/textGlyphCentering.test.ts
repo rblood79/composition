@@ -122,6 +122,19 @@ describe("snapLineTopToDevice — a line box's top is on the device px grid", ()
     expect(snapLineTopToDevice(6.5, 1)).toBe(7);
     expect(snapLineTopToDevice(6.2, undefined)).toBe(6);
   });
+  it("the place rounded is the line's on the page — the element's own place counts", () => {
+    // a Gantt toolbar's period: a title at 7.25 with its line at its top paints at 7.5 at 2x
+    expect(snapLineTopToDevice(0, 2, 7.25)).toBeCloseTo(0.25, 9);
+    // a list header's "Task" at 55.5 on a 1x screen paints at 56
+    expect(snapLineTopToDevice(0, 1, 55.5)).toBeCloseTo(0.5, 9);
+    // 6.25 into a box at 7.25 is 13.5 — the two rounded apart would be 14
+    expect(snapLineTopToDevice(6.25, 2, 7.25)).toBeCloseTo(13.5 - 7.25, 9);
+    // whole device px apart, the same place inside the element
+    expect(snapLineTopToDevice(9.15, 2, 40)).toBeCloseTo(9, 9);
+    expect(snapLineTopToDevice(9.15, 2, 40.5)).toBeCloseTo(9, 9);
+    // a float a hair under a half rounds as its layout value does (1/64 px steps)
+    expect(snapLineTopToDevice(0, 1, 55.4999995)).toBeCloseTo(0.5, 5);
+  });
 });
 
 describe("resolveNowrapAlignOffset — a nowrap line keeps its text-align inside its band", () => {
@@ -225,7 +238,10 @@ describe("nodeRendererText 는 한 줄을 글리프 잉크로 가운데 놓지 �
     expect(drawY).not.toContain("paragraph.getHeight()");
     expect(drawY.match(/lineTop\(/g)?.length).toBe(5);
     expect(drawY).toContain("cssBlockHeight(paragraph)");
-    expect(source).toContain("snapLineTopToDevice(top, devicePixelRatio)");
+    // …at its place on the page (the executor's grid origin), not inside its own box
+    expect(source).toContain(
+      "snapLineTopToDevice(top, devicePixelRatio, paintGridY())",
+    );
     expect(source).toContain("alignOffset = resolveNowrapAlignOffset({");
   });
 
@@ -259,6 +275,111 @@ describe("nodeRendererText 는 한 줄을 글리프 잉크로 가운데 놓지 �
     expect(source).toContain(
       "expectsOneLine(renderableText, processedText, rebroken)",
     );
+  });
+
+  it("hints the paragraph's own measure does not agree with are dropped: the paragraph breaks its lines by its own measure", () => {
+    const source = readFileSync(
+      resolve(__dirname, "../nodeRendererText.ts"),
+      "utf8",
+    );
+    const start = source.indexOf("const hintsFit =");
+    expect(start).toBeGreaterThan(-1);
+    const block = source.slice(
+      start,
+      source.indexOf("// A hinted line the paragraph broke again inside"),
+    );
+    // the hinted lines as the paragraph shaped them, against the width the layout measures at
+    expect(block).toContain("hintedLinesFit(");
+    expect(block).toContain(
+      "paragraph.getLineMetrics().map((line) => line.width)",
+    );
+    expect(block).toContain("layoutMaxWidth + CATALOG_LINE_FIT_SLACK,");
+    // a text that keeps its words whole: the text as given, broken by the paragraph at the box —
+    // or, with a word wider than the box, on the lines told from the paragraph's own widths
+    // (`tellNormalLines` — `longWordLines.integration.test.ts` draws them)
+    expect(block).toContain('if (!hintsFit && overflowWrap === "normal") {');
+    expect(block).toContain("ownOf(processedText);");
+    expect(block).toContain(
+      "tellNormalLines(processedText, fit, (start, end) =>",
+    );
+    expect(block).toContain("paragraphRangeWidth(ck, own, start, end)");
+    expect(block).toContain("effectiveLayoutWidth = fit;");
+    // (never every line as wide as the longest word)
+    expect(block).not.toContain("getMinIntrinsicWidth");
+    // whole px above the widest told line — the paragraph floors its width
+    expect(block).toContain("Math.ceil(line.width) + 1");
+    // its lines are the paragraph's: not laid out again on one line
+    expect(block).toContain("rebroken = true;");
+    // built again at most twice (the text as given · its told lines) — no turn per word
+    expect(block.match(/ownOf\(/g)).toHaveLength(2);
+    expect(block).not.toMatch(/for \(;;\)|while \(/);
+    // a text that breaks inside words takes the repair of a hinted line broken again
+    expect(source).toMatch(
+      /!rebroken &&\s+\(rebreaksHintedLines\(\{[\s\S]*?\}\) \|\|\s+\(!hintsFit &&\s+wordBreak === "normal" &&\s+\(overflowWrap === "break-word" \|\| overflowWrap === "anywhere"\)\)\)/,
+    );
+  });
+
+  it("the layout measure is asked at the box's width and tells a long word's lines as the paint does", () => {
+    const measure = readFileSync(
+      resolve(__dirname, "../../../../catalogRuntime/textMeasure.ts"),
+      "utf8",
+    );
+    expect(measure).toMatch(
+      /!runs\?\.length &&\s+!catalogTextBreaksWords\(font\) &&\s+\(font\.wordBreak \?\? "normal"\) === "normal" &&\s+\(min > maxWidth \|\| mayHoldLongToken\(text, maxWidth, font\.fontSize\)\)\s+\? longWordLines\(paragraph, text, maxWidth \+ CATALOG_LINE_FIT_SLACK\)/,
+    );
+    expect(measure).toContain(
+      "return tellNormalLines(text, fit, (start, end) =>",
+    );
+    const root = readFileSync(
+      resolve(
+        __dirname,
+        "../../../../../../../../packages/shared/src/catalog/runtime/compositionRoot.ts",
+      ),
+      "utf8",
+    );
+    // (asked at the longest word's width the measure counted every line that wide)
+    expect(root).toMatch(
+      /const wrapped = this\.textMeasure!\(\s+leaf\.text,\s+leaf\.font,\s+contentWidth,/,
+    );
+  });
+
+  it("runs that break inside words start a word they split on a line of its own — the paint and the layout measure", () => {
+    const paint = readFileSync(
+      resolve(__dirname, "../nodeRendererText.ts"),
+      "utf8",
+    );
+    const start = paint.indexOf(
+      "// ADR-299 runs that break inside words: CSS starts a word",
+    );
+    expect(start).toBeGreaterThan(-1);
+    const block = paint.slice(
+      start,
+      paint.indexOf("if (isEllipsis && ellipsisDroppedAll(paragraph)) {"),
+    );
+    expect(block).toMatch(
+      /alignedRuns &&\s+!isEllipsis &&\s+layoutMaxWidth < 100000 &&\s+wordBreak === "normal" &&\s+\(overflowWrap === "break-word" \|\| overflowWrap === "anywhere"\)/,
+    );
+    expect(block).toContain(
+      "paragraph.layout(layoutMaxWidth + CATALOG_LINE_FIT_SLACK);",
+    );
+    expect(block).toContain("breakBeforeSplitWord(");
+    // (a chip is one place in the paragraph: its lines are read as indices of the text)
+    expect(block).toContain("fromParagraph(line.startIndex)");
+    expect(block).toContain("addRuns(again, renderableText, alignedRuns);");
+    // the layout measure takes the same turns — the box is as tall as the lines drawn
+    const measure = readFileSync(
+      resolve(__dirname, "../../../../catalogRuntime/textMeasure.ts"),
+      "utf8",
+    );
+    expect(measure).toContain("breakBeforeSplitWord(");
+    expect(measure).toMatch(
+      /\(font\.wordBreak \?\? "normal"\) === "normal" &&\s+\(font\.overflowWrap === "break-word" \|\| font\.overflowWrap === "anywhere"\)/,
+    );
+    expect(measure).toContain(
+      "laid = measureParagraphOf(current, font, runs);",
+    );
+    // (never the held paragraph: its text is the leaf's at every width)
+    expect(measure).toContain("if (laid !== paragraph) laid.delete();");
   });
 
   it("rebreaksHintedLines: only a breaking text's several hinted lines, broken into more", () => {

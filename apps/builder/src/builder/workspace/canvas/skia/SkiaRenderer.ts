@@ -1,5 +1,6 @@
 import { getTextPaintOverflowEvents } from "./renderCommands";
 import { countPanMove, renderCounters } from "./renderCounters";
+import { paintGridReach } from "./paintGrid";
 import { setNodePictureWarmupZoom } from "./nodePictureWarmup";
 import { requestCanvasFrame } from "./frameScheduler";
 /**
@@ -952,7 +953,8 @@ export class SkiaRenderer {
 
     const start = damageMetricsEnabled ? performance.now() : 0;
     const padCss = this.contentPaddingDevicePx / this.dpr;
-    const safety = 1 / Math.max(camera.zoom, 0.001);
+    // (A screen px, and the reach of a paint snapped to the page's device px grid — `paintGrid.ts`.)
+    const safety = 1 / Math.max(camera.zoom, 0.001) + paintGridReach();
     // ADR-263: the content surface holds only the viewport + padding — a damage beyond it has
     // nothing to redraw there (a large patch root reaches far off screen). Clamp to the surface.
     const zoom = Math.max(camera.zoom, 0.001);

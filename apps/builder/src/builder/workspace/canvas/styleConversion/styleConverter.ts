@@ -779,6 +779,12 @@ export type ClipPathShape =
       left: number;
       /** 균일이면 숫자, `round` 뒤 다중값이면 `[tl, tr, br, bl]` (ADR-219) */
       borderRadius: number | [number, number, number, number];
+      /**
+       * The box of an overflow clip (a shape container's `clip`), not a CSS `clip-path`: its edges
+       * stand on the page's device px grid as a box's do (`paintGrid.ts` — what it holds is cut
+       * where the box beside it is painted).
+       */
+      box?: true;
     }
   | { type: "circle"; radius: number; cx: number; cy: number }
   | { type: "ellipse"; rx: number; ry: number; cx: number; cy: number }

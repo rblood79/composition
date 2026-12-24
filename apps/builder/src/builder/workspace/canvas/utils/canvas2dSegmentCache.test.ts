@@ -581,6 +581,80 @@ describe("measureWithCanvas2D — a word wider than the box, after other words",
     expect(out).toEqual([["Alpha", " "], ["betaX"], letters, ["k"]]);
   });
 
+  // A hyphen · a symbol gives no break before it (the tokens `computeLines` keeps on their line):
+  // the line check moved or left one alone at a line's start — "state-of / -the-art" for the
+  // Preview's "state- / of-the-art", "…/getting / -started" (독립 확인 2026-12-24).
+  it("verifyLines — a word is pulled up with the hyphen that follows it, or not at all", () => {
+    clearSegmentCaches();
+    const lines = [
+      ["a", "-", "known", " ", "state", "-"],
+      ["of", "-", "the", "-", "art"],
+    ];
+    const sticky = new Set(["-"]);
+    // "a-known state-" 112 · "…of" 128 · "…of-" 136
+    expect(verifyLines(lines, 130, "16px Arial", 0, undefined, sticky)).toEqual(
+      lines,
+    );
+    expect(verifyLines(lines, 136, "16px Arial", 0, undefined, sticky)).toEqual(
+      [
+        ["a", "-", "known", " ", "state", "-", "of", "-"],
+        ["the", "-", "art"],
+      ],
+    );
+  });
+
+  it("verifyLines — an overflowing line is cut before a word, never before its hyphen", () => {
+    clearSegmentCaches();
+    const sticky = new Set(["-"]);
+    // "aa bb-cc-" 72 in 66: "aa bb-cc" (64) fits, but the cut would start the next line with "-"
+    expect(
+      verifyLines(
+        [["aa", " ", "bb", "-", "cc", "-"], ["dd"]],
+        66,
+        "16px Arial",
+        0,
+        undefined,
+        sticky,
+      ),
+    ).toEqual([
+      ["aa", " ", "bb", "-"],
+      ["cc", "-", "dd"],
+    ]);
+    // a line with nowhere to break stays whole: a long token overflows with its hyphen
+    expect(
+      verifyLines(
+        [["https://x.io/getting", "-"], ["started"]],
+        100,
+        "16px Arial",
+        0,
+        undefined,
+        sticky,
+      ),
+    ).toEqual([["https://x.io/getting", "-"], ["started"]]);
+  });
+
+  it("measureWithCanvas2D — a line the whole-line measure finds too wide gives its last word, hyphen and all", () => {
+    clearSegmentCaches();
+    // (a line of more than 6 characters measures 3px over the sum of its tokens — kerning the
+    //  token widths do not see)
+    mockMeasureText.mockImplementation((text: string) => ({
+      width: text.length * 8 + (text.length > 6 ? 3 : 0),
+    }));
+    try {
+      const style = { fontSize: 16, fontFamily: "Arial", lineHeight: 20 };
+      // tokens: "aaaa" " " "bb" "-" | "cc" — "aaaa bb" is 59 in 60, "aaaa bb-" 67
+      expect(measureWithCanvas2D("aaaa bb-cc", style, 60).hintedText).toBe(
+        "aaaa \nbb-cc",
+      );
+    } finally {
+      mockMeasureText.mockImplementation((text: string) => {
+        const spacing = parseFloat(mockCtx.letterSpacing) || 0;
+        return { width: text.length * 8 + spacing * Array.from(text).length };
+      });
+      clearSegmentCaches();
+    }
+  });
+
   it("verifyLines — a broken word's later lines still take the letter that fits", () => {
     clearSegmentCaches();
     const out = verifyLines(

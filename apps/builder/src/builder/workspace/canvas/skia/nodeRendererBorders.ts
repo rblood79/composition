@@ -1,6 +1,7 @@
 import type { CanvasKit, Canvas, Paint } from "canvaskit-wasm";
 import { colord } from "colord";
 import { snapBorderWidth } from "@composition/rendering";
+import { gridBox, paintGridReach } from "./paintGrid";
 import { buildPath } from "./buildPath";
 import { applyFill } from "./fills";
 import { SkiaDisposable } from "./disposable";
@@ -697,9 +698,27 @@ export function isTransparentBoxPaint(node: SkiaNodeData): boolean {
 export function renderBox(
   ck: CanvasKit,
   canvas: Canvas,
-  node: SkiaNodeData,
+  source: SkiaNodeData,
 ): void {
-  if (!node.box || isTransparentBoxPaint(node)) return;
+  if (!source.box || isTransparentBoxPaint(source)) return;
+
+  // The box as Chrome paints it: each edge on the page's device px grid (`paintGrid.ts` — Blink's
+  // pixel-snapped rect). A box at a fractional place was painted where it lay, its edges spread
+  // over two device px; the fill · border · shadows all stand on the snapped box.
+  // (A tile that runs on through its neighbours' stays where it lies — `box.offGrid`.)
+  const placed = source.box.offGrid
+    ? { x: 0, y: 0, width: source.width, height: source.height }
+    : gridBox(source.width, source.height);
+  const moved = placed.x !== 0 || placed.y !== 0;
+  const node = (
+    placed.width === source.width && placed.height === source.height
+      ? source
+      : { ...source, width: placed.width, height: placed.height }
+  ) as SkiaNodeData & { box: NonNullable<SkiaNodeData["box"]> };
+  if (moved) {
+    canvas.save();
+    canvas.translate(placed.x, placed.y);
+  }
 
   const scope = new SkiaDisposable();
   try {
@@ -710,7 +729,16 @@ export function renderBox(
     paint.setAntiAlias(true);
     paint.setStyle(ck.PaintStyle.Fill);
 
-    const rect = ck.LTRBRect(0, 0, node.width, node.height);
+    // (A tile off the grid fills past its box by the grid's reach: the clip box it stands in is on
+    //  the grid, half a device px past where the tile lies at most — a bare sliver otherwise. The
+    //  tile's origin is the box's all the same.)
+    const past = node.box.offGrid ? paintGridReach() : 0;
+    const rect = ck.LTRBRect(
+      -past,
+      -past,
+      node.width + past,
+      node.height + past,
+    );
     const br = node.box.borderRadius;
     const isArrayRadius = Array.isArray(br);
     const hasRadius = isArrayRadius ? br.some((r) => r > 0) : br > 0;
@@ -883,5 +911,6 @@ export function renderBox(
     }
   } finally {
     scope.dispose();
+    if (moved) canvas.restore();
   }
 }

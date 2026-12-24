@@ -13,7 +13,11 @@ import {
 } from "../layout/engines/cssResolver";
 import {
   cssNormalBreakProcess,
+  paragraphRangeWidth,
+  tellNormalLines,
   computeKeepAllWidth,
+  breakBeforeSplitWord,
+  hintedLinesFit,
   preprocessBreakWordText,
 } from "../utils/textWrapUtils";
 import { USE_CANVAS2D_MEASURE } from "../wasm-bindings/featureFlags";
@@ -66,6 +70,7 @@ import {
 } from "./textGlyphCentering";
 import { measureCssLineBox } from "../utils/cssLineBoxMetrics";
 import { withTextInk } from "./textInkPaint";
+import { paintGridY } from "./paintGrid";
 import {
   cssLetterSpacingShift,
   resolveCssDecorationLines,
@@ -195,6 +200,8 @@ export interface TextDrawPoint {
 
 /** 1 px 넘게 상자 밖이면 넘친 것으로 본다 (안티앨리어싱 · 반올림 여유). */
 const PAINT_OVERFLOW_TOLERANCE = 1;
+/** A width no line wraps at — the unbounded layout width this file lays single lines out at. */
+const UNWRAPPED_WIDTH = 100000;
 
 function paragraphOverflows(
   paragraph: Paragraph,
@@ -370,7 +377,7 @@ export function renderText(
   };
   // (The line box's top lands on the device px grid, as Chrome paints its text.)
   const lineTop = (top: number): number =>
-    snapLineTopToDevice(top, devicePixelRatio);
+    snapLineTopToDevice(top, devicePixelRatio, paintGridY());
 
   const computeDrawY = (paragraph: Paragraph): number => {
     const verticalAlign = node.text!.verticalAlign;
@@ -961,45 +968,52 @@ export function renderText(
       )
         target.pushStyle(style);
     };
-    pushRun(builder, node.text.fontSize);
-    if (alignedRuns) {
-      // ADR-299 — each run in its own style over the node's (the small-caps synthesis inside it).
-      const addPart = (text: string, run?: SkiaTextRun) => {
+    // ADR-299 — each run in its own style over the node's (the small-caps synthesis inside it).
+    const addRuns = (
+      target: typeof builder,
+      text: string,
+      runs: readonly SkiaTextRun[],
+    ): void => {
+      const addPart = (part: string, run?: SkiaTextRun) => {
         const size = run?.fontSize ?? node.text!.fontSize;
         if (!synthSmallCaps) {
-          builder.addText(text);
+          target.addText(part);
           return;
         }
-        for (const part of splitSmallCapsRuns(text, fontVariantStr)) {
-          if (!part.small) {
-            builder.addText(part.text);
+        for (const piece of splitSmallCapsRuns(part, fontVariantStr)) {
+          if (!piece.small) {
+            target.addText(piece.text);
             continue;
           }
-          pushRun(builder, size * SMALL_CAPS_SCALE, run);
-          builder.addText(part.text);
-          builder.pop();
+          pushRun(target, size * SMALL_CAPS_SCALE, run);
+          target.addText(piece.text);
+          target.pop();
         }
       };
       let at = 0;
-      for (const run of alignedRuns) {
-        if (run.start > at) addPart(renderableText.slice(at, run.start));
-        pushRun(builder, run.fontSize ?? node.text.fontSize, run);
+      for (const run of runs) {
+        if (run.start > at) addPart(text.slice(at, run.start));
+        pushRun(target, run.fontSize ?? node.text!.fontSize, run);
         if (run.chip) {
           const chipText = chipTextParagraph(
             run,
-            renderableText.slice(run.start, run.end),
+            text.slice(run.start, run.end),
           );
           addChipPlaceholder(
             ck,
-            builder,
+            target,
             chipText.getMaxIntrinsicWidth() + 2 * run.chip.inset,
           );
           chipText.delete();
-        } else addPart(renderableText.slice(run.start, run.end), run);
-        builder.pop();
+        } else addPart(text.slice(run.start, run.end), run);
+        target.pop();
         at = run.end;
       }
-      if (at < renderableText.length) addPart(renderableText.slice(at));
+      if (at < text.length) addPart(text.slice(at));
+    };
+    pushRun(builder, node.text.fontSize);
+    if (alignedRuns) {
+      addRuns(builder, renderableText, alignedRuns);
     } else if (synthSmallCaps) {
       // 소문자 run 만 축소 TextStyle 로 — 공백 · 숫자 · 한글 · 대문자는 본문 크기 (Chrome 합성과 같다).
       for (const run of splitSmallCapsRuns(renderableText, fontVariantStr)) {
@@ -1020,6 +1034,46 @@ export function renderText(
     observe("render.text.paragraph.layout", () =>
       paragraph.layout(effectiveLayoutWidth),
     );
+    // ADR-299 runs that break inside words: CSS starts a word it has to break on a line of its own
+    // (`breakBeforeSplitWord` — the paragraph broke it where it stood: a TokenField's value was 5
+    // lines for the Preview's 7, 2026-12-24). Asked of the paragraph's own lines at the width the
+    // layout measures at, until no word is left so split; a space becomes the break, so the runs'
+    // ranges · the chips' places stand.
+    if (
+      alignedRuns &&
+      !isEllipsis &&
+      layoutMaxWidth < 100000 &&
+      wordBreak === "normal" &&
+      (overflowWrap === "break-word" || overflowWrap === "anywhere")
+    ) {
+      const fromParagraph = (index: number): number => {
+        if (!chipIndices) return index;
+        let at = 0;
+        while (at < renderableText.length && chipIndices[at]! < index) at++;
+        return at;
+      };
+      for (;;) {
+        paragraph.layout(layoutMaxWidth + CATALOG_LINE_FIT_SLACK);
+        const next = breakBeforeSplitWord(
+          renderableText,
+          paragraph
+            .getLineMetrics()
+            .map((line) => fromParagraph(line.startIndex)),
+        );
+        if (next === renderableText) break;
+        renderableText = next;
+        const again = scope.track(
+          ck.ParagraphBuilder.MakeFromFontCollection(
+            paraStyle,
+            skiaFontManager.getFontCollection(),
+          ),
+        );
+        pushRun(again, node.text.fontSize);
+        addRuns(again, renderableText, alignedRuns);
+        paragraph.delete();
+        paragraph = again.build();
+      }
+    }
     if (isEllipsis && ellipsisDroppedAll(paragraph)) {
       // CSS Overflow 3 `text-overflow`: a line's first character is clipped, never replaced by the
       // ellipsis. SkParagraph drops it when the two do not fit together and draws nothing (2026-12-22 —
@@ -1046,6 +1100,59 @@ export function renderText(
       }
     }
 
+    // The hints stand only while the paragraph's own measure agrees with them (`hintedLinesFit` —
+    // Canvas 2D measures without the font's features, a little narrow: a line that ends within a px
+    // of its box kept a word the Preview wraps, and the layout measure had counted the Preview's
+    // lines). A text that does not break inside words is then broken by the paragraph's own measure,
+    // from the text as given: at the box when every word fits it, and with its lines told when one
+    // does not (`tellNormalLines` — that word alone is let out; laid out at the word's width the
+    // paragraph broke every line that wide, 수리 검증 2026-12-24). One that breaks inside words
+    // goes through the same repair as a hinted line broken again, below.
+    const hintsFit =
+      !hinted ||
+      synthSmallCaps ||
+      wordBreak !== "normal" ||
+      hintedLinesFit(
+        renderableText,
+        paragraph.getLineMetrics().map((line) => line.width),
+        layoutMaxWidth + CATALOG_LINE_FIT_SLACK,
+      );
+    if (!hintsFit && overflowWrap === "normal") {
+      const ownOf = (text: string): void => {
+        const own = scope.track(
+          ck.ParagraphBuilder.MakeFromFontCollection(
+            paraStyle,
+            skiaFontManager.getFontCollection(),
+          ),
+        );
+        renderableText = text;
+        pushRun(own, node.text!.fontSize);
+        own.addText(text);
+        paragraph.delete();
+        paragraph = own.build();
+        paragraph.layout(UNWRAPPED_WIDTH);
+      };
+      const fit = layoutMaxWidth + CATALOG_LINE_FIT_SLACK;
+      ownOf(processedText);
+      const own = paragraph;
+      const told = tellNormalLines(processedText, fit, (start, end) =>
+        paragraphRangeWidth(ck, own, start, end),
+      );
+      effectiveLayoutWidth = fit;
+      if (told !== undefined) {
+        ownOf(told);
+        // (Whole px above the widest line: the paragraph floors the width it is laid out at, and
+        //  a line a fraction wider than that lost its last letter to a line of its own.)
+        for (const line of paragraph.getLineMetrics())
+          effectiveLayoutWidth = Math.max(
+            effectiveLayoutWidth,
+            Math.ceil(line.width) + 1,
+          );
+      }
+      paragraph.layout(effectiveLayoutWidth);
+      rebroken = true;
+    }
+
     // A hinted line the paragraph broke again inside a word: Canvas 2D measured the word's piece
     // narrower than it is drawn (it has no font features — `CATALOG_FONT_FEATURES`), so its break
     // left a piece that does not fit and CanvasKit dropped the last letter to a line of its own
@@ -1055,12 +1162,16 @@ export function renderText(
     if (
       hinted &&
       !synthSmallCaps &&
-      rebreaksHintedLines({
+      !rebroken &&
+      (rebreaksHintedLines({
         wordBreak,
         overflowWrap,
         hintLines: renderableText.split("\n").length,
         paragraphLines: paragraph.getLineMetrics().length,
-      })
+      }) ||
+        (!hintsFit &&
+          wordBreak === "normal" &&
+          (overflowWrap === "break-word" || overflowWrap === "anywhere")))
     ) {
       const own = scope.track(
         ck.ParagraphBuilder.MakeFromFontCollection(

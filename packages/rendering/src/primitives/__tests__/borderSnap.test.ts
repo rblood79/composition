@@ -121,3 +121,58 @@ describe("a Table highlight's line is the theme's thin border width", () => {
     expect(TABLE_HIGHLIGHT_LINE_CSS).toBe("var(--border-width-thin)");
   });
 });
+
+/**
+ * Blink rounds a box's edges at their place on the page (the paint offset), not inside the box: the
+ * Canvas draws a node in the node's own coordinates, so the edge is given where that origin stands
+ * (`paintGrid.ts`). 2026-12-24: a box at a fractional place was painted with its edges spread over
+ * two device px, and a line 6.25 into a box at 7.25 landed a device px under the Preview's.
+ */
+describe("snapBoxEdge — an origin on the page", () => {
+  afterEach(() => setBorderSnapRatio(undefined));
+
+  it("the place rounded is the page's: origin + edge", () => {
+    setBorderSnapRatio(2);
+    // 7.25 + 6.25 = 13.5 → 27 device px: the two rounded apart give 15 + 13 = 28
+    expect(snapBoxEdge(6.25, 7.25)).toBeCloseTo(13.5 - 7.25, 9);
+    expect(snapBoxEdge(6.25)).toBe(6.5);
+    // a box at 7.25 starts at 7.5 (15 device px), a whole device px apart starts the same
+    expect(snapBoxEdge(0, 7.25)).toBeCloseTo(0.25, 9);
+    expect(snapBoxEdge(0, 8.25)).toBeCloseTo(0.25, 9);
+    expect(snapBoxEdge(0, 7.5)).toBe(0);
+  });
+
+  it("a half goes up, in 1/64 px steps — a float a hair under it rounds as its layout value", () => {
+    setBorderSnapRatio(1);
+    expect(snapBoxEdge(0, 55.5)).toBeCloseTo(0.5, 9);
+    expect(snapBoxEdge(0, 55.4999995)).toBeCloseTo(0.5, 5);
+    expect(snapBoxEdge(0, 55.48)).toBeCloseTo(-0.48, 9);
+    // (toward +∞, below zero too — `LayoutUnit::Round`)
+    expect(snapBoxEdge(-0.5)).toBeCloseTo(0, 9);
+    expect(snapBoxEdge(-0.52)).toBe(-1);
+  });
+
+  it("a rect's far edges are rounded on the page too: its size follows its place", () => {
+    setBorderSnapRatio(2);
+    // at 0.25: 0.5 … 20.5 (41 device px) — 20 wide; at 0: 0 … 20.5 — 20.5 wide
+    const moved = snapBoxRect({ x: 0, y: 0, width: 20.3, height: 10 }, 0.25);
+    expect(moved.x).toBeCloseTo(0.25, 9);
+    expect(moved.width).toBeCloseTo(20, 9);
+    expect(moved.height).toBe(10);
+    expect(snapBoxRect({ x: 0, y: 0, width: 20.3, height: 10 }).width).toBe(
+      20.5,
+    );
+  });
+
+  it("no ratio: as given, whatever the origin", () => {
+    expect(snapBoxEdge(6.25, 7.25)).toBe(6.25);
+    expect(
+      snapBoxRect({ x: 1.3, y: 2.7, width: 3, height: 4 }, 0.4, 0.4),
+    ).toEqual({
+      x: 1.3,
+      y: 2.7,
+      width: 3,
+      height: 4,
+    });
+  });
+});

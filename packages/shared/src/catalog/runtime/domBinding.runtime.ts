@@ -488,6 +488,7 @@ import {
   CATALOG_CELL_ROW_EDIT_NOTE_PROP,
   isCatalogRowEditStatus,
   CATALOG_ROW_EDIT_PROP,
+  catalogGanttLineCss,
 } from "./tableCellMerge";
 import { catalogCellStripe } from "./tableStripes";
 import { CATALOG_TREE_ISSUE_PROP } from "./tableTreeCell";
@@ -4528,7 +4529,9 @@ function ruleDom(
           // (The start side's edge column: its end line in its last pixel, where its body cells
           //  draw their pinned edge — the time axis right after it draws no start tick line.)
           ...(node.props._pinnedEdge === true && node.props._pinned === "start"
-            ? { borderInlineEnd: "1px solid var(--border)" }
+            ? {
+                borderInlineEnd: `${catalogGanttLineCss()} solid var(--border)`,
+              }
             : {}),
         },
       },

@@ -94,6 +94,16 @@ import {
 } from "../interaction/pagePositionPresentation";
 import { getCanvasFramePresentationSnapshot } from "../canvasFramePresentation";
 import { resolveTextLineMetrics, resolveTextNodeDebug } from "./textDrawOrigin";
+import {
+  NO_PAINT_GRID_PHASE,
+  clearPaintGrid,
+  gridBox,
+  gridEdgeX,
+  gridEdgeY,
+  paintGridPhase,
+  paintGridReach,
+  setPaintGrid,
+} from "./paintGrid";
 
 // ── Command 타입 ──────────────────────────────────────────────────────
 
@@ -260,6 +270,16 @@ interface ElementBeginCmd {
   unscrollOwnerId?: string;
   /** CSS mask-image — 요소 전체를 offscreen에 렌더 후 mask 합성 */
   maskImage?: MaskImageStyle;
+  /**
+   * Where this box's origin stands on its page's device px grid, when `x` · `y` are not its layout
+   * offset from its parent (`paintGrid.ts` — the executor adds layout offsets up from the page):
+   * `root` = a page root (its `x` · `y` are the page's place in the scene — the grid starts here),
+   * `scene` = a top-layer root drawn without its ancestors (`x` · `y` are its place in the scene).
+   */
+  grid?: "root" | "scene";
+  /** The layout offset from the parent where `x` · `y` hold more (a sticky box's moved place). */
+  layoutX?: number;
+  layoutY?: number;
 }
 
 interface DrawCmd {
@@ -1813,6 +1833,7 @@ function elementBeginOf(
   height: number,
   elementId: string,
   unscrollOwnerId?: string,
+  grid?: Pick<ElementBeginCmd, "grid" | "layoutX" | "layoutY">,
 ): ElementBeginCmd {
   return {
     type: CMD_ELEMENT_BEGIN,
@@ -1829,6 +1850,7 @@ function elementBeginOf(
     isFixed: skiaData.isFixed,
     ...(unscrollOwnerId ? { unscrollOwnerId } : {}),
     maskImage: skiaData.maskImage,
+    ...grid,
   };
 }
 
@@ -2025,6 +2047,15 @@ function visitElement(
       skiaData.isFixed && parentElementId && !options.renderAsTopLayer
         ? parentElementId
         : undefined,
+      // (The page's device px grid — `paintGrid.ts`: a page root starts it, a top-layer root is
+      //  drawn at its scene place, a sticky box's layout offset is without its stuck move.)
+      options.renderAsTopLayer
+        ? { grid: "scene" }
+        : parentElementId === null
+          ? { grid: "root" }
+          : stickyDelta && (stickyDelta.dx !== 0 || stickyDelta.dy !== 0)
+            ? { layoutX: relX + cmdOffsetX, layoutY: relY + cmdOffsetY }
+            : undefined,
     ),
   );
 
@@ -2640,17 +2671,28 @@ export function executeDamageRenderCommands(
   if (!WASM_FLAGS.SPATIAL_INDEX || !spatialIndex.getSpatialIndex()) return null;
   // SpatialIndex 는 offset 전 상자만 안다 — drag · 형제 비킴 중에는 후보를 열거할 수 없다 (ADR-263 R2).
   if (getDragVisualOffset() !== null || hasDragSiblingOffsets()) return null;
+  // A box is painted on the page's device px grid, up to `paintGridReach()` outside its hit bounds
+  // (`paintGrid.ts`): a neighbour whose bounds end that short of the damage still has paint in it —
+  // the damage cleared its last row and nothing drew it again (수리 검증 2026-12-24: zoom 300 %+).
+  // The contributors are asked for that much wider; what is cleared stays the damage.
+  const reach = paintGridReach();
+  const reached = {
+    x: damageBounds.x - reach,
+    y: damageBounds.y - reach,
+    width: damageBounds.width + 2 * reach,
+    height: damageBounds.height + 2 * reach,
+  };
   const candidateIds = spatialIndex.queryRect(
-    damageBounds.x,
-    damageBounds.y,
-    damageBounds.x + damageBounds.width,
-    damageBounds.y + damageBounds.height,
+    reached.x,
+    reached.y,
+    reached.x + reached.width,
+    reached.y + reached.height,
   );
   // ADR-266: damage rect 에 칠할 수 있는 unsafe 를 싣는다 — 하나라도 있으면 늘 full 이던 것 (renderer 가
   // damage rect 로 clip 하므로 밖으로 칠한 것은 남지 않는다).
   const sequence = buildDamageRenderCommandSequence(
     stream,
-    [...candidateIds, ...unsafeContributorsWithin(stream, damageBounds)],
+    [...candidateIds, ...unsafeContributorsWithin(stream, reached)],
     true,
   );
   if (!sequence) return null;
@@ -2832,6 +2874,9 @@ export function executeRenderCommands(
   );
 }
 
+/** A range whose first element opens the grid itself (a page root · a top-layer root). */
+const GRID_ORIGIN = { x: 0, y: 0 } as const;
+
 /**
  * 커맨드 배열의 [start, end) 구간을 실행한다.
  *
@@ -2852,6 +2897,11 @@ function executeCommandRange(
   options: RenderCommandExecutionOptions = {},
   /** record 프레임 (self span 은 element 의 BEGIN 을 뺀 구간) 의 elementId 스택 base. */
   rootElementId = "",
+  /**
+   * record 프레임의 요소 원점이 page 의 layout 에서 놓인 자리 (`paintGrid.ts`) — 없으면 실행 범위의
+   * 첫 요소가 격자를 연다 (page root · top layer root), `null` = 격자를 모른다 (transform 아래).
+   */
+  gridBase: { readonly x: number; readonly y: number } | null = GRID_ORIGIN,
 ): boolean {
   const panPaint = horizontalPanPaintFor(canvas);
   const cullLeft = cullingBounds.x;
@@ -2862,6 +2912,11 @@ function executeCommandRange(
   // 절대좌표 추적 스택 (컬링용)
   const translateStack: Array<{ x: number; y: number }> = [{ x: 0, y: 0 }];
   let stackTop = 0;
+  // page 의 layout 자리 스택 (translateStack 과 같은 층 — 스크롤 · 끌기 · page 이동은 넣지 않는다):
+  // 그리기가 page 의 device px 격자에 맞추는 기준 (`paintGrid.ts`). transform 아래는 꺼진다.
+  const gridX: number[] = [gridBase?.x ?? 0];
+  const gridY: number[] = [gridBase?.y ?? 0];
+  const gridOn: boolean[] = [gridBase !== null];
 
   // 현재 요소 ID 스택 (편집 중 텍스트 숨김용)
   const elementIdStack: string[] = [rootElementId];
@@ -3031,6 +3086,19 @@ function executeCommandRange(
         elementOriginStack[eidTop] = cmd.elementId
           ? translateStack[stackTop]
           : elementOriginStack[eidTop - 1];
+        gridOn[stackTop] = gridOn[stackTop - 1] && !cmd.transform;
+        gridX[stackTop] =
+          cmd.grid === "root"
+            ? 0
+            : cmd.grid === "scene"
+              ? cmd.x
+              : gridX[stackTop - 1] + (cmd.layoutX ?? cmd.x);
+        gridY[stackTop] =
+          cmd.grid === "root"
+            ? 0
+            : cmd.grid === "scene"
+              ? cmd.y
+              : gridY[stackTop - 1] + (cmd.layoutY ?? cmd.y);
 
         canvas.save();
         // position: fixed — camera 역보정 인프라 (TODO: cameraX/Y 파라미터 수신 후 활성화)
@@ -3060,7 +3128,25 @@ function executeCommandRange(
           canvas.concat(cmd.transform);
         }
 
-        if (cmd.clipPath) {
+        if (cmd.clipPath?.type === "inset" && cmd.clipPath.box) {
+          // A clip box (a shape container's `clip`): its edges on the page's device px grid, where
+          // the box drawn over the same place has its own (`renderBox`) — rounded apart, an off
+          // day's hatch was cut a device px off its tint in a cell at a fractional place.
+          if (gridOn[stackTop]) setPaintGrid(gridX[stackTop], gridY[stackTop]);
+          else clearPaintGrid();
+          const { top, right, bottom, left } = cmd.clipPath;
+          if (cmd.width - left - right > 0 && cmd.height - top - bottom > 0)
+            canvas.clipRect(
+              ck.LTRBRect(
+                gridEdgeX(left),
+                gridEdgeY(top),
+                gridEdgeX(cmd.width - right),
+                gridEdgeY(cmd.height - bottom),
+              ),
+              ck.ClipOp.Intersect,
+              true,
+            );
+        } else if (cmd.clipPath) {
           const clipP = buildClipPath(ck, cmd.clipPath, cmd.width, cmd.height);
           if (clipP) {
             canvas.clipPath(clipP, ck.ClipOp.Intersect, true);
@@ -3195,6 +3281,9 @@ function executeCommandRange(
               editingId,
               panPaint,
               commandAtIndex,
+              gridOn[stackTop],
+              gridX[stackTop],
+              gridY[stackTop],
             )
           ) {
             if (countVisits)
@@ -3206,13 +3295,22 @@ function executeCommandRange(
       }
 
       case CMD_DRAW: {
+        if (gridOn[stackTop]) setPaintGrid(gridX[stackTop], gridY[stackTop]);
+        else clearPaintGrid();
         if (panPaint?.valid) {
-          if (cmd.nodeType === "box")
+          if (cmd.nodeType === "box") {
+            const placed = gridBox(cmd.width, cmd.height);
             panPaint.box(
               cmd.skiaData,
-              panPaint.deviceRect(canvas, 0, 0, cmd.width, cmd.height),
+              panPaint.deviceRect(
+                canvas,
+                placed.x,
+                placed.y,
+                placed.width,
+                placed.height,
+              ),
             );
-          else if (cmd.nodeType !== "container") panPaint.valid = false;
+          } else if (cmd.nodeType !== "container") panPaint.valid = false;
         }
         if (process.env.NODE_ENV === "development") {
           incrementDrawCall();
@@ -3275,16 +3373,38 @@ function executeCommandRange(
           const [top, right, bottom, left] = clipInsetSides(
             cmd.clipBorderInset,
           );
-          if (cmd.clipRRect)
-            canvas.clipRRect(cmd.clipRRect, ck.ClipOp.Intersect, true);
+          // The clip's edges on the page's device px grid, as the box's own are (`renderBox` —
+          // Blink snaps an overflow clip too): unsnapped, a box at a fractional place cut its
+          // children half a device px inside its border on one side and let them over it on the
+          // other (리뷰 2026-12-24).
+          if (gridOn[stackTop]) setPaintGrid(gridX[stackTop], gridY[stackTop]);
+          else clearPaintGrid();
+          let clipRRect = cmd.clipRRect;
+          const clipLeft = gridEdgeX(clipRRect ? clipRRect[0]! : left);
+          const clipTop = gridEdgeY(clipRRect ? clipRRect[1]! : top);
+          const clipRight = gridEdgeX(
+            clipRRect ? clipRRect[2]! : Math.max(left, cmd.width - right),
+          );
+          const clipBottom = gridEdgeY(
+            clipRRect ? clipRRect[3]! : Math.max(top, cmd.height - bottom),
+          );
+          if (
+            clipRRect &&
+            (clipLeft !== clipRRect[0] ||
+              clipTop !== clipRRect[1] ||
+              clipRight !== clipRRect[2] ||
+              clipBottom !== clipRRect[3])
+          ) {
+            clipRRect = Float32Array.from(clipRRect);
+            clipRRect[0] = clipLeft;
+            clipRRect[1] = clipTop;
+            clipRRect[2] = clipRight;
+            clipRRect[3] = clipBottom;
+          }
+          if (clipRRect) canvas.clipRRect(clipRRect, ck.ClipOp.Intersect, true);
           else
             canvas.clipRect(
-              ck.LTRBRect(
-                left,
-                top,
-                Math.max(left, cmd.width - right),
-                Math.max(top, cmd.height - bottom),
-              ),
+              ck.LTRBRect(clipLeft, clipTop, clipRight, clipBottom),
               ck.ClipOp.Intersect,
               true,
             );
@@ -3294,10 +3414,10 @@ function executeCommandRange(
             panPaint.edge(
               panPaint.deviceRect(
                 canvas,
-                left,
-                top,
-                cmd.width - left - right,
-                cmd.height - top - bottom,
+                clipLeft,
+                clipTop,
+                clipRight - clipLeft,
+                clipBottom - clipTop,
               ),
             );
         }
@@ -3382,6 +3502,8 @@ function executeCommandRange(
     // 숨김·AABB 탈락은 위에서 continue한다. 효과·마스크·독립 draw를 포함해 그 밖의 명령은 모두 보수적으로 취급한다.
     executed = true;
   }
+  // (A draw outside the executor — an overlay, a measure — knows nothing of the page.)
+  clearPaintGrid();
   if (childrenFrameStack.length && process.env.NODE_ENV !== "production")
     throw new Error(
       `CHILDREN_BEGIN without its CHILDREN_END (${childrenFrameStack.length} open)`,
@@ -3410,6 +3532,9 @@ export interface DetachedClipParent {
  * 함수로 만든다. `clip` 이 있으면 그 상자의 BEGIN · `CHILDREN_BEGIN` 안에 놓는다. 내부 자식 (`children`) 은
  * 넣지 않는다 — 부르는 쪽이 하나씩 넘긴다. 노드의 `x` · `y` 는 읽지 않는다 (조상이 없으면 원점).
  */
+/** A node out of the scene has no page: its first box is its grid's origin, as a page root is. */
+const DETACHED_GRID = { grid: "root" } as const;
+
 export function detachedNodeCommands(
   node: SkiaNodeData,
   clip?: DetachedClipParent,
@@ -3425,6 +3550,8 @@ export function detachedNodeCommands(
         parent.width,
         parent.height,
         "",
+        undefined,
+        DETACHED_GRID,
       ),
       childrenBeginOf(parent, "", parent.width, parent.height),
     );
@@ -3437,6 +3564,8 @@ export function detachedNodeCommands(
       node.width,
       node.height,
       "",
+      undefined,
+      clip ? undefined : DETACHED_GRID,
     ),
   );
   emitDrawCommands(node, undefined, node.width, node.height, commands);
@@ -3525,6 +3654,10 @@ function drawSelfSpanViaPicture(
   editingId: string | null,
   panPaint: HorizontalPanPaint | undefined,
   commandAtIndex: ReturnType<typeof createCommandReader>,
+  /** Whether the element is on its page's grid (`paintGrid.ts`), and its origin's place there. */
+  onGrid: boolean,
+  gridX: number,
+  gridY: number,
 ): boolean {
   const elementId = cmd.elementId;
 
@@ -3541,7 +3674,15 @@ function drawSelfSpanViaPicture(
   const dataRef = getSkiaNode(elementId);
   if (!dataRef) return false;
 
-  let picture = getCachedNodePicture(elementId, dataRef, cmd.width, cmd.height);
+  // (Numbers, not an object: this runs for every element of every content frame.)
+  const phase = onGrid ? paintGridPhase(gridX, gridY) : NO_PAINT_GRID_PHASE;
+  let picture = getCachedNodePicture(
+    elementId,
+    dataRef,
+    cmd.width,
+    cmd.height,
+    phase,
+  );
   if (process.env.NODE_ENV === "development") {
     countTouchedElement(!picture);
   }
@@ -3557,6 +3698,7 @@ function drawSelfSpanViaPicture(
       elementId,
       fontMgr,
       commandAtIndex,
+      onGrid ? { x: gridX, y: gridY } : null,
     );
     if (!picture) return false; // record 실패 → direct draw 폴백
     storeNodePicture(
@@ -3566,6 +3708,7 @@ function drawSelfSpanViaPicture(
       cmd.height,
       picture,
       collectSpanImageRefs(commands, span),
+      phase,
     );
   }
 
@@ -3573,12 +3716,22 @@ function drawSelfSpanViaPicture(
   if (panPaint?.valid) {
     const draw =
       span.end === span.start + 1 ? commandAtIndex(span.start) : undefined;
-    if (draw?.type === CMD_DRAW && draw.nodeType === "box")
+    if (draw?.type === CMD_DRAW && draw.nodeType === "box") {
+      // (The box the picture drew — on the page's device px grid, as the record placed it.)
+      if (onGrid) setPaintGrid(gridX, gridY);
+      else clearPaintGrid();
+      const placed = gridBox(draw.width, draw.height);
       panPaint.box(
         draw.skiaData,
-        panPaint.deviceRect(canvas, 0, 0, draw.width, draw.height),
+        panPaint.deviceRect(
+          canvas,
+          placed.x,
+          placed.y,
+          placed.width,
+          placed.height,
+        ),
       );
-    else if (draw?.type === CMD_DRAW && draw.nodeType === "text")
+    } else if (draw?.type === CMD_DRAW && draw.nodeType === "text")
       panPaint.text(ck, picture, canvas);
     else panPaint.valid = false;
   }
@@ -3606,13 +3759,13 @@ function countTouchedElement(recorded: boolean): void {
  */
 export function warmNodePicture(
   ck: CanvasKit,
-  stream: Pick<RenderCommandStream, "commands" | "selfSpans">,
+  stream: WarmStream,
   elementId: string,
   fontMgr: FontMgr,
 ): boolean {
   const target = warmTarget(stream, elementId);
   if (!target) return false;
-  const { span, dataRef, begin } = target;
+  const { span, dataRef, begin, grid } = target;
   const textPaint = (warmTextPaint = new Map());
   let picture: CachedNodePicture | null;
   try {
@@ -3623,6 +3776,7 @@ export function warmNodePicture(
       elementId,
       fontMgr,
       target.commandAtIndex,
+      grid,
     );
   } finally {
     warmTextPaint = null;
@@ -3636,6 +3790,7 @@ export function warmNodePicture(
     picture,
     collectSpanImageRefs(stream.commands, span),
     textPaint.get(elementId),
+    target.phase,
   );
   return picture !== EMPTY_NODE_PICTURE;
 }
@@ -3645,16 +3800,47 @@ export function warmNodePicture(
  * volatile · span 없음 · 지금 키로 유효한 picture) 을 미리 본다. 차례가 남은 자리 k 개를 고르기 **전에** 뺀다.
  */
 export function isNodePictureWarmable(
-  stream: Pick<RenderCommandStream, "commands" | "selfSpans">,
+  stream: WarmStream,
   elementId: string,
 ): boolean {
   return warmTarget(stream, elementId) !== null;
 }
 
-function warmTarget(
-  stream: Pick<RenderCommandStream, "commands" | "selfSpans">,
+/** What a record outside a frame reads of the stream — the parents' spans · contexts for the grid. */
+type WarmStream = Pick<RenderCommandStream, "commands" | "selfSpans"> &
+  Partial<
+    Pick<RenderCommandStream, "subtreeSpans" | "subtreeBuildContextByElement">
+  >;
+
+/**
+ * The element origin's place in its page's layout, as the executor adds it up on its way down
+ * (`executeCommandRange` `gridX` · `gridY`) — a record outside a frame takes the key its frame
+ * will ask for. `null` = the element or an ancestor transforms (off the grid).
+ */
+function streamGridOf(
+  stream: WarmStream,
   elementId: string,
-) {
+  commandAtIndex: ReturnType<typeof createCommandReader>,
+): { x: number; y: number } | null {
+  let x = 0;
+  let y = 0;
+  for (let id: string | null | undefined = elementId; id;) {
+    const span: SubtreeSpan | undefined = stream.subtreeSpans?.get(id);
+    const begin: RenderCommand | undefined = span
+      ? commandAtIndex(span.start)
+      : undefined;
+    if (begin?.type !== CMD_ELEMENT_BEGIN || begin.elementId !== id) break;
+    if (begin.transform) return null;
+    if (begin.grid === "root") break;
+    x += begin.grid === "scene" ? begin.x : (begin.layoutX ?? begin.x);
+    y += begin.grid === "scene" ? begin.y : (begin.layoutY ?? begin.y);
+    if (begin.grid === "scene") break;
+    id = stream.subtreeBuildContextByElement?.get(id)?.parentElementId;
+  }
+  return { x, y };
+}
+
+function warmTarget(stream: WarmStream, elementId: string) {
   if (elementId === getEditingElementId() || isVolatileNode(elementId))
     return null;
   const span = stream.selfSpans.get(elementId);
@@ -3664,9 +3850,11 @@ function warmTarget(
   const begin = commandAtIndex(span.start - 1);
   if (begin?.type !== CMD_ELEMENT_BEGIN || begin.elementId !== elementId)
     return null;
-  if (hasNodePicture(elementId, dataRef, begin.width, begin.height))
+  const grid = streamGridOf(stream, elementId, commandAtIndex);
+  const phase = grid ? paintGridPhase(grid.x, grid.y) : NO_PAINT_GRID_PHASE;
+  if (hasNodePicture(elementId, dataRef, begin.width, begin.height, phase))
     return null;
-  return { span, dataRef, begin, commandAtIndex };
+  return { span, dataRef, begin, commandAtIndex, grid, phase };
 }
 
 /** self-draw 구간을 노드-로컬 좌표로 record 한다. 실패 시 null (direct 폴백). */
@@ -3677,6 +3865,7 @@ function recordSelfSpan(
   elementId: string,
   fontMgr: FontMgr | undefined,
   commandAtIndex: ReturnType<typeof createCommandReader>,
+  grid: { readonly x: number; readonly y: number } | null,
 ): CachedNodePicture | null {
   // Cache the empty self paint by node and size. Children still run after this span.
   if (span.end === span.start + 1) {
@@ -3705,6 +3894,7 @@ function recordSelfSpan(
       undefined,
       {},
       elementId,
+      grid,
     );
     return recorder.finishRecordingAsPicture() ?? null;
   } catch (e) {

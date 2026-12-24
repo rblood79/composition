@@ -99,15 +99,22 @@ export function resolveCssBaselineCorrection(
 /**
  * A line box's top as Chrome paints its text: on the device px grid (Blink rounds a text
  * fragment's top — `TextFragmentPainter`, "round the y-axis to ensure consistent line heights").
- * In the element's own coordinates: a line centred in its box at a fractional top (a 13.2px line in
- * a 31.5px header — 9.15) paints at 9.0 at 2x.
+ * A line centred in its box at a fractional top (a 13.2px line in a 31.5px header — 9.15) paints at
+ * 9.0 at 2x.
+ *
+ * The place rounded is the line's on the page: `origin` is where the element's own origin stands
+ * there (css px — `paintGrid.ts`), and the result is still from the element's origin. A title at
+ * 7.25 with its line at 0 paints at 7.5 (15 device px at 2x), not at 7.25 (a Gantt toolbar's period,
+ * 2026-12-24). A half goes up, in 1/64 px steps (`LayoutUnit::Round`).
  */
 export function snapLineTopToDevice(
   top: number,
   devicePixelRatio: number | undefined,
+  origin = 0,
 ): number {
   const scale = deviceScale(devicePixelRatio);
-  return Math.round(top * scale) / scale;
+  const device = Math.round((origin + top) * scale * 64) / 64;
+  return Math.floor(device + 0.5) / scale - origin;
 }
 
 /**

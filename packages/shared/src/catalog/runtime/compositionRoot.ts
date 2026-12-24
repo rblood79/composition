@@ -8438,9 +8438,11 @@ export class CatalogCompositionRoot {
         id,
       );
       // CSS breaks lines only between words (`overflow-wrap: normal`): a word wider than the box
-      // overflows on its own line instead of splitting. Lines are broken at no less than the
-      // min-content width (the longest word), so a lone overflowing word stays one line — unless
-      // the text may break inside a word (`catalogTextBreaksWords`).
+      // overflows on its own line instead of splitting, so a text of that one word stays one line
+      // — unless the text may break inside a word (`catalogTextBreaksWords`). The measure is asked
+      // at the box's width: it lets a longer word out on a line of its own and breaks the other
+      // lines at the box, as CSS does (asked at the word's width it counted every line that wide —
+      // a box shorter than the lines drawn in it, 2026-12-24).
       const breakWidth = catalogTextBreaksWords(leaf.font as CatalogTextFont)
         ? contentWidth
         : Math.max(contentWidth, single.minWidth ?? 0);
@@ -8452,7 +8454,7 @@ export class CatalogCompositionRoot {
         const wrapped = this.textMeasure!(
           leaf.text,
           leaf.font,
-          breakWidth,
+          contentWidth,
           leaf.runs,
           id,
         );

@@ -1,5 +1,8 @@
 import { catalogOwnerDecidedProps } from "../../../../../../packages/shared/src/catalog/runtime/ownerDecidedProps";
-import { CATALOG_CELL_LINE_PROP } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
+import {
+  CATALOG_CELL_LINE_PROP,
+  catalogGanttLineCss,
+} from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import {
   catalogCanvasNodeData,
   catalogItemRowHeight,
@@ -2176,7 +2179,9 @@ describe("Gantt 목록 · 시간축 경계선", () => {
       const label = h.view.container.querySelector<HTMLElement>(
         "[data-gantt-list-header]",
       )!;
-      expect(label.style.borderInlineEnd).toBe("1px solid var(--border)");
+      expect(label.style.borderInlineEnd).toBe(
+        `${catalogGanttLineCss()} solid var(--border)`,
+      );
       const ticks = () => [
         ...h.view.container.querySelectorAll<HTMLElement>("[data-gantt-tick]"),
       ];
@@ -2184,11 +2189,15 @@ describe("Gantt 목록 · 시간축 경계선", () => {
         ticks().filter((tick) => parseFloat(tick.style.left) <= 0);
       expect(startTicks().length).toBeGreaterThan(0);
       for (const tick of startTicks())
-        expect(tick.style.borderInlineStart).toBe("1px solid transparent");
+        expect(tick.style.borderInlineStart).toBe(
+          `${catalogGanttLineCss()} solid transparent`,
+        );
       const inside = ticks().filter((tick) => parseFloat(tick.style.left) > 0);
       expect(inside.length).toBeGreaterThan(0);
       for (const tick of inside)
-        expect(tick.style.borderInlineStart).toBe("1px solid var(--border)");
+        expect(tick.style.borderInlineStart).toBe(
+          `${catalogGanttLineCss()} solid var(--border)`,
+        );
 
       const w = h.workspace;
       const records = [...w.root.canvasInputs.values()];
@@ -2254,7 +2263,11 @@ describe("Gantt 목록 · 시간축 경계선", () => {
           ),
         ].map((el) => el.style.borderInlineEnd);
       await waitFor(() =>
-        expect(listLines()).toEqual(["1px solid var(--border)", "", ""]),
+        expect(listLines()).toEqual([
+          `${catalogGanttLineCss()} solid var(--border)`,
+          "",
+          "",
+        ]),
       );
       const shown = () => [...h.session.root!.domInputs.values()];
       const lists = shown().filter(
@@ -2282,7 +2295,9 @@ describe("Gantt 목록 · 시간축 경계선", () => {
       await waitFor(() => {
         expect(startTicks().length).toBeGreaterThan(0);
         for (const tick of startTicks())
-          expect(tick.style.borderInlineStart).toBe("1px solid var(--border)");
+          expect(tick.style.borderInlineStart).toBe(
+            `${catalogGanttLineCss()} solid var(--border)`,
+          );
       });
       const freeAxis = shown().find(
         (node) => node.props.catalogTimelinePart === "header",
@@ -2384,7 +2399,7 @@ describe("Gantt 「Grid lines」", () => {
         expect(
           table.style
             .getPropertyValue("--gantt-grid-size")
-            .startsWith("1px 100%, "),
+            .startsWith(`${catalogGanttLineCss()} 100%, `),
         ).toBe(true);
         // Canvas: a body cell draws its slice of the fading line, into the row line pixel under it (the
         // DOM's layer is over the rows' paint — their line too).

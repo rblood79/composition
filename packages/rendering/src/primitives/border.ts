@@ -48,31 +48,48 @@ export function setBorderSnapRatio(dpr: number | undefined): void {
     dpr !== undefined && Number.isFinite(dpr) && dpr > 0 ? dpr : undefined;
 }
 
+/** The ratio the Canvas snaps boxes · border widths to (`setBorderSnapRatio`); unset = no snap. */
+export function boxSnapRatio(): number | undefined {
+  return borderSnapRatio;
+}
+
+/**
+ * A device px place as Blink rounds a `LayoutUnit` (`LayoutUnit::Round` — 1/64 px steps, a half goes
+ * up): a float a hair under a half (7.25 css px summed as 7.2499995) rounds as its layout value does.
+ */
+function roundDevicePx(device: number): number {
+  return Math.floor(Math.round(device * 64) / 64 + 0.5);
+}
+
 /**
  * A box edge's painted place — Blink paints a box's background · border on its pixel-snapped rect
  * (`ToPixelSnappedRect`: each edge rounded to a device px, so the width is the rounded far edge
- * minus the rounded near one). In the box's own scene coordinates, with the ratio the borders snap
- * to: a 1px line at 691.857 stands at 692 on a 2x screen, sharp — unsnapped, the Canvas spread it
- * over two device px (a Gantt's date lines, 2026-12-24). Unset ratio = as given.
+ * minus the rounded near one). With the ratio the borders snap to: a 1px line at 691.857 stands at
+ * 692 on a 2x screen, sharp — unsnapped, the Canvas spread it over two device px (a Gantt's date
+ * lines, 2026-12-24). Unset ratio = as given.
+ *
+ * `origin` is where the coordinate's own origin stands on the page (css px): Blink rounds the place
+ * on the page, not inside the box — an edge 6.25 into a box at 7.25 is at 13.5 (27 device px at 2x),
+ * while the two rounded apart give 28. The result is still in the coordinate's own origin.
  */
-export function snapBoxEdge(px: number): number {
+export function snapBoxEdge(px: number, origin = 0): number {
   return borderSnapRatio === undefined
     ? px
-    : Math.round(px * borderSnapRatio) / borderSnapRatio;
+    : roundDevicePx((origin + px) * borderSnapRatio) / borderSnapRatio - origin;
 }
 
 /** A box's rect with each edge on the device px grid (`snapBoxEdge`). */
 export function snapBoxRect<
   T extends { x: number; y: number; width: number; height: number },
->(rect: T): T {
-  const x = snapBoxEdge(rect.x);
-  const y = snapBoxEdge(rect.y);
+>(rect: T, originX = 0, originY = 0): T {
+  const x = snapBoxEdge(rect.x, originX);
+  const y = snapBoxEdge(rect.y, originY);
   return {
     ...rect,
     x,
     y,
-    width: snapBoxEdge(rect.x + rect.width) - x,
-    height: snapBoxEdge(rect.y + rect.height) - y,
+    width: snapBoxEdge(rect.x + rect.width, originX) - x,
+    height: snapBoxEdge(rect.y + rect.height, originY) - y,
   };
 }
 

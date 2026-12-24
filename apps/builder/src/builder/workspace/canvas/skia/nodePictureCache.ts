@@ -16,6 +16,10 @@
  *   크기 의존 변환이 self-draw 내용에 반영됨).
  * - 위치(x/y)는 키에 없다 — record 는 노드-로컬 좌표로 수행하고 이동은 replay 시
  *   외부 `canvas.translate` 가 적용한다. 드래그/이동만으로는 re-record 하지 않는다.
+ * - `phase`: 요소 원점이 page 의 device px 격자에서 어디에 놓이는가 (`paintGrid.ts`
+ *   `paintGridPhase` — device px 안의 자리만, 1/64 단위). 상자 가장자리 · 글자 줄의 위 끝은
+ *   page 위의 자리로 반올림되므로 (Blink) 소수 좌표의 요소는 그 소수분만큼 다른 그림이다.
+ *   device px 의 정수배 이동은 phase 가 같아 다시 기록하지 않는다.
  *
  * ## WASM lifecycle (R2)
  *
@@ -50,6 +54,8 @@ interface NodePictureEntry {
   dataRef: object;
   width: number;
   height: number;
+  /** 요소 원점의 page device px 격자 phase (`paintGridPhase`). */
+  phase: number;
   picture: CachedNodePicture;
   /** record 시점에 span 이 참조한 SkImage 들 — 퇴거 역참조용 */
   imageRefs: SkImage[] | null;
@@ -157,14 +163,15 @@ export function isVolatileNode(elementId: string): boolean {
 }
 
 /**
- * 캐시 조회 — dataRef identity + width/height 가 모두 일치할 때만 hit.
- * miss 사유는 dev cacheMetrics 로 분류 기록된다 (cold / data / size).
+ * 캐시 조회 — dataRef identity + width/height + phase 가 모두 일치할 때만 hit.
+ * miss 사유는 dev cacheMetrics 로 분류 기록된다 (cold / data / size / phase).
  */
 export function getCachedNodePicture(
   elementId: string,
   dataRef: object,
   width: number,
   height: number,
+  phase = 0,
 ): CachedNodePicture | null {
   const dev = process.env.NODE_ENV === "development";
   const miss = (reason: string): null => {
@@ -183,6 +190,7 @@ export function getCachedNodePicture(
   }
   if (entry.dataRef !== dataRef) return miss("data");
   if (entry.width !== width || entry.height !== height) return miss("size");
+  if (entry.phase !== phase) return miss("phase");
 
   entry.lastUsed = ++useClock; // LRU touch (필드 쓰기 — Map 구조 무변경)
   if (dev) getCacheMetrics("nodePicture").recordHit();
@@ -197,6 +205,8 @@ export function storeNodePicture(
   height: number,
   picture: CachedNodePicture,
   imageRefs: SkImage[] | null,
+  /** 요소 원점의 page device px 격자 phase (`paintGridPhase`). */
+  phase = 0,
   /** 미리 기록은 0 — 아직 아무 프레임도 쓰지 않은 entry 는 퇴거 때 가장 먼저 나간다. */
   lastUsed = ++useClock,
 ): void {
@@ -210,6 +220,7 @@ export function storeNodePicture(
     dataRef,
     width,
     height,
+    phase,
     picture,
     imageRefs,
     bytes,
@@ -244,9 +255,19 @@ export function storeWarmNodePicture(
   imageRefs: SkImage[] | null,
   /** 그 기록이 글자를 그렸으면 넘쳤는가 (없으면 undefined). */
   textOverflows?: boolean,
+  phase = 0,
 ): void {
   warmFloor = MAX_WARM_NODE_PICTURES;
-  storeNodePicture(elementId, dataRef, width, height, picture, imageRefs, 0);
+  storeNodePicture(
+    elementId,
+    dataRef,
+    width,
+    height,
+    picture,
+    imageRefs,
+    phase,
+    0,
+  );
   if (textOverflows !== undefined && cache.has(elementId))
     warmTextPaint.set(elementId, textOverflows);
 }
@@ -278,13 +299,15 @@ export function hasNodePicture(
   dataRef: object,
   width: number,
   height: number,
+  phase = 0,
 ): boolean {
   const entry = cache.get(elementId);
   return (
     entry !== undefined &&
     entry.dataRef === dataRef &&
     entry.width === width &&
-    entry.height === height
+    entry.height === height &&
+    entry.phase === phase
   );
 }
 

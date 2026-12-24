@@ -3,6 +3,7 @@
 // viewport 공간 질의 경로는 화면에 걸친 요소 수에 비례한다. 둘 다 그리는 순서는 지금의 선형 실행과 같다.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setBorderSnapRatio } from "@composition/rendering";
 import type { Canvas, CanvasKit } from "canvaskit-wasm";
 import type { CanvasSceneNode } from "../scene/canvasSceneNodeTypes";
 import type { ComputedLayout } from "../layout/engines/LayoutEngine";
@@ -699,6 +700,58 @@ describe("ADR-266 Phase 3 — damage 경로도 칠할 수 있는 unsafe 를 싣�
     );
     expect(commands).not.toBeNull();
     expect(out.events).not.toContain("t300,0");
+  });
+});
+
+describe("page 격자에 맞춘 칠은 hit bounds 밖 반 device px 까지 닿는다 — damage 의 후보", () => {
+  afterEach(() => {
+    clearSkiaRegistry();
+    index.bounds = null;
+    setBorderSnapRatio(undefined);
+  });
+
+  /** body > above (y 0 ~ 10.5 — 1배 화면에서 아래 끝이 11 로 그려진다) + below (y 11.5 ~). */
+  function neighbours() {
+    register("body", { width: 400, height: 200 });
+    for (const id of ["above", "below"])
+      register(id, {
+        type: "box",
+        width: 80,
+        height: id === "above" ? 10.5 : 40,
+        box: { fillColor: Float32Array.of(1, 0, 0, 1), borderRadius: 0 },
+      } as Partial<SkiaNodeData>);
+    return buildRenderCommandStream(
+      ["body"],
+      new Map([["body", [node("above", "body"), node("below", "body")]]]),
+      new Map([
+        ["above", { x: 7, y: 0, width: 80, height: 10.5 } as ComputedLayout],
+        ["below", { x: 9, y: 11.5, width: 80, height: 40 } as ComputedLayout],
+      ]),
+      { body: { x: 0, y: 0 } },
+    );
+  }
+  /** below 의 damage — above 의 hit bounds (10.5) 에는 닿지 않고 그려진 끝 (11) 은 지운다. */
+  const damage = { x: 9, y: 10.7, width: 80, height: 41 } as DOMRect;
+
+  it("격자가 켜져 있으면 닿는 이웃을 같이 다시 그린다 (전: 지워진 마지막 행이 비었다)", () => {
+    setBorderSnapRatio(1);
+    const stream = neighbours();
+    index.bounds = new Map(stream.hitBoundsMap);
+    const out = paintingCanvas();
+    expect(
+      executeDamageRenderCommands(paintingCk(), out.canvas, stream, damage),
+    ).not.toBeNull();
+    expect(out.events).toContain("t9,11.5");
+    expect(out.events).toContain("t7,0");
+  });
+
+  it("격자가 없으면 (배율 미설정) 후보는 damage 그대로다", () => {
+    const stream = neighbours();
+    index.bounds = new Map(stream.hitBoundsMap);
+    const out = paintingCanvas();
+    executeDamageRenderCommands(paintingCk(), out.canvas, stream, damage);
+    expect(out.events).toContain("t9,11.5");
+    expect(out.events).not.toContain("t7,0");
   });
 });
 

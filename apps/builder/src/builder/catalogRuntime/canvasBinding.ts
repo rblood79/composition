@@ -1545,15 +1545,32 @@ function withoutCoveredGradient(
   return { ...node, visual } as CatalogConsumerNode;
 }
 
-/** Native Picker 부품도 DOM과 같은 상태 트리를 읽고 Button pending 계약을 유지한다. */
-function pickerNodeData(
+/**
+ * A part whose paint its rule picks by a derived condition (`paintConditions.ts` — `isPicker` ·
+ * `isSearchFieldPart`): a picker's trigger · value, a SearchField's clear button. The DOM reads
+ * that branch from the sheet; the binding's own draw paints the record's resolved `visual` and
+ * never meets it (2026-12-24: the clear button was the `primary` fill — a dark ellipse over its ×).
+ */
+function ruleDrawnPart(
+  node: CatalogConsumerNode,
+): "Button" | "SelectValue" | null {
+  if (node.derivedProps?._pickerTrigger === true) return "Button";
+  if (node.derivedProps?._pickerValue === true) return "SelectValue";
+  // (The field marks its magnifier Icon too — the Button alone is the Button rule's.)
+  return node.bindingId === "button" &&
+    node.derivedProps?._searchFieldPart === true
+    ? "Button"
+    : null;
+}
+
+/** 파생 조건으로 칠하는 부품도 DOM과 같은 상태 트리를 읽고 Button pending 계약을 유지한다. */
+function rulePartNodeData(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
   original: CatalogConsumerNode,
   rect: Rect,
+  type: "Button" | "SelectValue",
 ): SkiaNodeData {
-  const type =
-    node.derivedProps?._pickerTrigger === true ? "Button" : "SelectValue";
   const input: CatalogRuleShapeInput = {
     node: { ...node, props: { ...node.props, ...node.derivedProps } },
     rule: activeComponentRulesTable()[type],
@@ -1801,9 +1818,14 @@ function paintedRestNode(
                     (id) => root.canvasInputs.get(id),
                     root.typeOf,
                   )
-                ? node.derivedProps?._pickerTrigger === true ||
-                  node.derivedProps?._pickerValue === true
-                  ? pickerNodeData(root, node, input, rect)
+                ? ruleDrawnPart(node)
+                  ? rulePartNodeData(
+                      root,
+                      node,
+                      input,
+                      rect,
+                      ruleDrawnPart(node)!,
+                    )
                   : binding(
                       node,
                       rect,

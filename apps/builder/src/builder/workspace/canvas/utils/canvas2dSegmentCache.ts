@@ -805,6 +805,12 @@ export function computeLines(
  * first letter is not pulled into the room left on the line before, and a token carried off that
  * line stands on a line of its own (CSS breaks inside a word only where it does not fit a line of
  * its own: 「Alpha / antidis…」, not 「Alpha a / ntidis…」 — 2026-12-24).
+ *
+ * `sticky`: the tokens that give no break before them (a hyphen · a symbol — the ones
+ * `computeLines` keeps on their line). A line is cut only before a token that does, and a word is
+ * pulled up with the sticky tokens that follow it or not at all: moved by the token, a hyphen
+ * started a line — 「state-of / -the-art」 for the browser's 「state- / of-the-art」, a URL's
+ * 「…/getting / -started」 (독립 확인 2026-12-24).
  */
 export function verifyLines(
   lines: string[][],
@@ -812,6 +818,7 @@ export function verifyLines(
   fontString: string,
   letterSpacing: number = 0,
   brokenWordStarts?: ReadonlySet<number>,
+  sticky?: ReadonlySet<string>,
 ): string[][] {
   if (lines.length <= 1) return lines;
 
@@ -851,23 +858,33 @@ export function verifyLines(
         mutableLines[i + 1].length > 0 &&
         !brokenWordStarts?.has(i + 1)
       ) {
-        const nextFirst = mutableLines[i + 1][0];
-        const tryText = lineText + nextFirst;
+        // (The first token with the sticky ones after it — one unit between two break chances.)
+        const next = mutableLines[i + 1];
+        let unit = 1;
+        while (unit < next.length && sticky?.has(next[unit])) unit++;
+        const tryText = lineText + next.slice(0, unit).join("");
         if (measureLine(tryText) <= maxWidth + LINE_FIT_EPSILON) {
-          lineTokens.push(nextFirst);
-          mutableLines[i + 1] = mutableLines[i + 1].slice(1);
+          lineTokens.push(...next.slice(0, unit));
+          mutableLines[i + 1] = next.slice(unit);
         }
       }
       verified.push(lineTokens);
     } else {
-      // Overflow → 마지막 토큰을 다음 줄로 이동
-      let fit = lineTokens.length;
-      while (fit > 1) {
-        fit--;
-        const testText = lineTokens.slice(0, fit).join("");
-        if (measureLine(testText) <= maxWidth + LINE_FIT_EPSILON) {
+      // Overflow → 끝의 토큰들을 다음 줄로 이동 — break 기회 (sticky 가 아닌 토큰) 앞에서만 자른다.
+      let fit = -1;
+      for (let cut = lineTokens.length - 1; cut >= 1; cut--) {
+        if (sticky?.has(lineTokens[cut])) continue;
+        fit = cut;
+        if (
+          measureLine(lineTokens.slice(0, cut).join("")) <=
+          maxWidth + LINE_FIT_EPSILON
+        )
           break;
-        }
+      }
+      // (Nowhere to break: the line overflows whole — a long token with its hyphen.)
+      if (fit < 0) {
+        verified.push(lineTokens);
+        continue;
       }
       // CSS trailing space hang: carry에 공백만 남으면 이전 줄에 붙임
       const kept = lineTokens.slice(0, fit);
@@ -1004,6 +1021,11 @@ function measureWithCanvas2DInner(
     fontString,
     letterSpacing,
     brokenWordStarts,
+    new Set(
+      tokens
+        .filter((token) => !token.breakable && !isWhitespaceToken(token.text))
+        .map((token) => token.text),
+    ),
   );
 
   const hintedText = buildHintedText(verified);

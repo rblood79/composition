@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { GANTT_OFF_DAY, GANTT_TODAY } from "../rule/tableTimeline";
+import { catalogGanttLineCss } from "./tableCellMerge";
 
 export const ganttOffDayTint = (opacity: number) =>
   `color-mix(in oklab, var(--bg-muted) ${opacity * 100}%, transparent)`;
@@ -30,8 +31,13 @@ interface TrackDecor {
   readonly view: { readonly timelineLines: string };
 }
 const drawn = new WeakMap<TrackDecor, CSSProperties>();
-/** A 1px line at `x` (0 ~ 1) of the track (see `ganttTrackBackground` — `x·100 % + x px`). */
-export const ganttLineAt = (x: number) => `calc(${x * 100}% + ${x}px) 0`;
+/**
+ * A line at `x` (0 ~ 1) of the track (see `ganttTrackBackground` — `x·100 % + x` lines: a
+ * background's percent places the layer's own width too). The line is the axis's
+ * (`catalogGanttLineCss` — the theme's thin border width).
+ */
+export const ganttLineAt = (x: number) =>
+  `calc(${x * 100}% + ${x} * ${catalogGanttLineCss()}) 0`;
 
 /**
  * The today line's fill down the list (`GANTT_TODAY.fade` — ReUI's now indicator in the accent):
@@ -69,7 +75,11 @@ export function ganttTrackBackground(scene: TrackDecor): CSSProperties {
   const grid = !scene.hidden.has("grid");
   if (grid && scene.view.timelineLines !== "none")
     for (const tick of scene.minor)
-      layer(solid(tickLine), "1px 100%", ganttLineAt(tick.x));
+      layer(
+        solid(tickLine),
+        `${catalogGanttLineCss()} 100%`,
+        ganttLineAt(tick.x),
+      );
   for (const off of scene.weekends) {
     const at = off.width < 1 ? (off.x / (1 - off.width)) * 100 + "%" : "0";
     const span = `${off.width * 100}% 100%`;

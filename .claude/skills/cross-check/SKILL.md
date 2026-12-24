@@ -46,6 +46,12 @@ Canvas(Skia)와 Preview(DOM/CSS)는 catalog + theme/tokens의 대등한 소비�
 - Compare Mode 는 CSS (왼쪽) · Canvas (오른쪽) 를 같은 크기 · 줌으로 겹쳐 두고 손잡이를 좌우로 밀어
   비교합니다. 경계를 요소 위에 두면 두 결과가 맞닿아 보입니다. 한쪽 전체 픽셀은 손잡이를 끝으로
   (`Home` = Canvas · `End` = CSS) 옮겨 잽니다.
+- 픽셀 자리 (글자 · 선의 device px) 를 잴 때는 브라우저에 **실제 화면 배율**을 줍니다 — Playwright 는
+  launch 인자 `--force-device-scale-factor=<배율>` (context 의 `deviceScaleFactor` 와 같은 값). 배율을
+  `deviceScaleFactor` · DevTools `emulate` 로만 흉내 내면 Preview iframe 만 1배 격자로 그려져 Canvas 와
+  0.5 css px 어긋나 보입니다 (실제 1배 · 2배 화면에서는 맞습니다). 측정 로그에 창과 iframe 의
+  `devicePixelRatio` 를 같이 남깁니다. **Why (2026-12-24)**: 독립 확인 두 번이 Gantt 머리글을 이 방식으로
+  재고 FAIL 로 보고했습니다.
 - G3 승인 쌍은 변경이 쓸고 간 영역만 귀속합니다. old∪new 상자 전체를 귀속하면 상자 안의 칠 변화가
   PASS 로 가려집니다. 판정기를 바꿨으면 원복 RED 로 판정기 자체를 확인합니다
   ([fix](../fix/SKILL.md) 의 `red-check.sh`).
