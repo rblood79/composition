@@ -6,8 +6,6 @@
  * 도 "Skia 가 기준" 도 아니고 이 함수가 기준이다 (ssot-hierarchy §1 D3 대칭).
  */
 import { chartRowKeyDiagnostics, withChartSelectKeys } from "./selection";
-import { CHART_CATEGORICAL_COUNT } from "../primitives/chartPaletteMap";
-import { resolveChartPalette } from "./presentation";
 import {
   applyChartSelection,
   applySceneSelection,
@@ -19,24 +17,14 @@ import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
 import { buildAxes } from "./axes";
 import type { AxesInput } from "./axes";
-import { parsePadding4Way } from "../primitives/cssValueParser";
-import { resolveToken } from "../tokens/tokenResolver";
-import type { TokenRef } from "../types/token.types";
 import { buildPolarAxes } from "./polarAxes";
 import { angleScale, radiusScale } from "./polar";
 import { toScreen } from "./curves";
 import { buildLegend } from "./legend";
 import { chartHiddenEmptyScene } from "./hiddenSeries";
 import type { LegendEntry } from "./legend";
-import {
-  CHART_BUDGET_DEFAULTS,
-  markColorIndex,
-  mergeBudgetMetrics,
-  polarCenterY,
-  polarGeometry,
-} from "./budget";
+import { markColorIndex, polarCenterY, polarGeometry } from "./budget";
 import { chartPropsWantTargets } from "./brushKinds";
-import type { ChartBudgetMetrics } from "./budget";
 import {
   CHART_TICK_COUNT,
   chartValueLabelBox,
@@ -118,7 +106,6 @@ import type {
   ChartMetrics,
   ChartProps,
   ChartRow,
-  ChartPaintRole,
   ChartScene,
   ChartSize,
   ChartTarget,
@@ -130,54 +117,21 @@ import { chartFamilyOf, isFamilyChartType } from "./types";
 import { chartFrame } from "./frame";
 import { withChartArcHole } from "./arcWidth";
 import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
+import { CHART_DEFAULT_METRICS } from "./metrics";
 
-/** 팔레트 소진 시 순환 기준 — rule 의 series 배열 길이가 없을 때의 기본값. */
-export const CHART_DEFAULT_SERIES_COUNT = CHART_CATEGORICAL_COUNT;
-
-export const CHART_DEFAULT_METRICS: ChartMetrics = {
-  padding: 12,
-  fontSize: 11,
-  legendFontSize: 12,
-  strokeWidth: 2,
-  lineWidth: 3,
-  gridDash: [2, 5],
-  tickSize: 5,
-  axisOpacity: 0.5,
-  pointRadius: 4,
-  seriesCount: CHART_DEFAULT_SERIES_COUNT,
-  ...CHART_BUDGET_DEFAULTS,
-};
+// 기본값 · rule 채널 해석은 `metrics.ts` 로 옮겼다 (첫 화면이 읽는 자리 — 이 파일의 계산 코드와 갈랐다) — 기존 import 경로 유지.
+export {
+  CHART_DEFAULT_METRICS,
+  CHART_DEFAULT_PROPS,
+  CHART_DEFAULT_SERIES_COUNT,
+  chartMetricFontSize,
+  resolveChartMetrics,
+} from "./metrics";
+export type { ChartRuleChannel } from "./metrics";
 
 // `resolveChartLayout` 은 `layout.ts` 로 옮겼다 (ADR-211 P1) — 기존 import 경로 유지.
 export { CHART_TICK_COUNT, resolveChartLayout };
 export type { ChartLayout };
-
-export const CHART_DEFAULT_PROPS: ChartProps = {
-  chartType: "bar",
-  dimension: "category",
-  metric: "value",
-  orientation: "vertical",
-  stackType: "dodged",
-  curve: "linear",
-  showDots: false,
-  showValueLabels: false,
-  colorBy: "series",
-  innerRadius: 0,
-  gridType: "polygon",
-  showSpokes: true,
-  gridRings: 0,
-  fillGrid: false,
-  fillArea: true,
-  startAngle: 0,
-  endAngle: 360,
-  labelKey: "value",
-  showTotal: false,
-  showTooltip: false,
-  showAxis: true,
-  gridLine: "none",
-  showLegend: false,
-  legendPosition: "bottom",
-};
 
 const emptyScene = chartEmptyScene;
 export { CHART_INVALID_SETTINGS_TEXT };
@@ -1413,105 +1367,6 @@ export function resolveCategoryBand(
       : bandScale(grid.categories.length, range, paddingInner),
     timeAxis: null,
     linearAxis: null,
-  };
-}
-
-/** rule 의 `chart` 채널 모양 (shared `ComponentRuleChart` 미러 — specs 는 shared 를 import 하지 않는다). */
-export interface ChartRuleChannel {
-  series: readonly string[];
-  /** ADR-215 — 대안 팔레트 (id → 토큰 배열). `resolveChartPalette` 가 고른다. */
-  palettes?: Readonly<Record<string, readonly string[]>>;
-  axis: string;
-  grid: string;
-  strokeWidth?: number;
-  /** 선 · 면 차트의 시리즈 선 두께 (`ChartMetrics.lineWidth`). */
-  lineWidth?: number;
-  /** 격자선 점선 (`ChartMetrics.gridDash`). */
-  gridDash?: readonly number[];
-  /** 직교 축 눈금 표시 길이 (`ChartMetrics.tickSize`). */
-  tickSize?: number;
-  /** 직교 축 축선 · 눈금 표시 투명도 (`ChartMetrics.axisOpacity`). */
-  axisOpacity?: number;
-  /** 산점도 점 반지름 (`ChartMetrics.pointRadius`). */
-  pointRadius?: number;
-  /** ADR-306 — 기하 px 한 벌 (공개 size 축 삭제 — S/M/L 별 값 없음). */
-  metrics?: Readonly<{
-    padding: number;
-    fontSize: number | string;
-    /** 범례 글자 크기 (`ChartMetrics.legendFontSize`) — 없으면 기본값. */
-    legendFontSize?: number | string;
-  }>;
-  tooltipBackground?: string;
-  tooltipBorder?: string;
-  tooltipText?: string;
-  /** S2 §4.1 — 툴팁 모양 (S2 Tooltip 값 — `--chart-tooltip-radius` · `-padding` · `-font-size` · `-line-height`) */
-  tooltipRadius?: string;
-  tooltipPaddingX?: string;
-  tooltipPaddingY?: string;
-  tooltipFontSize?: string;
-  tooltipLineHeight?: string;
-  tooltipTitleFontSize?: string;
-  tooltipTitleLineHeight?: string;
-  /** ADR-211 — others 범주 토큰 */
-  others?: string;
-  /** ADR-217 — 기준선 토큰 (`--chart-reference`) */
-  reference?: string;
-  /** ADR-306 — paint 역할 토큰 (`--chart-paint-<role>`). 없는 키는 `CHART_PAINT_FALLBACK_TOKENS`. */
-  paint?: Readonly<Partial<Record<ChartPaintRole, string>>>;
-  /** ADR-211 — 표시 예산 (최소 단위 5종 · `M` · `P` · `R` · 창 트랙 높이). 없는 키는 P0 확정값. */
-  budget?: Partial<ChartBudgetMetrics>;
-}
-
-/**
- * S2 §4.1 (2026-11-22) — 축 글자는 글자 토큰 (`{typography.text-2xs}` — S2 `ui-xs`). 장면 기하는 숫자 하나를
- * 쓰므로 설치된 글자 맵 (테마 · 기기 벌) 에서 px 로 푼다 — 두 consumer 가 이 함수 하나를 지난다.
- */
-export function chartMetricFontSize(
-  value: number | string | undefined,
-  fallback: number = CHART_DEFAULT_METRICS.fontSize,
-): number {
-  if (typeof value === "number") return value;
-  if (typeof value === "string") {
-    const px = resolveToken(value as TokenRef);
-    if (typeof px === "number" && Number.isFinite(px)) return px;
-  }
-  return fallback;
-}
-
-/**
- * rule 의 chart 채널 → 기하 metric (ADR-306 — size 축 없음, 한 벌).
- *
- * **두 consumer 가 같이 부른다** (DOM `Chart.tsx` / Skia `chart_scene` primitive).
- * 각자 rule 을 해석하면 padding/fontSize 가 갈려 좌표가 어긋나는데, 그 어긋남은
- * 스냅샷 테스트가 아니라 live 화면에서만 보인다 — 그래서 해석을 한 곳에 둔다.
- */
-export function resolveChartMetrics(
-  channel: ChartRuleChannel | undefined,
-  style?: Parameters<typeof parsePadding4Way>[0],
-  palette?: string,
-): ChartMetrics {
-  const entry = channel?.metrics;
-  const padding = entry?.padding ?? CHART_DEFAULT_METRICS.padding;
-  return {
-    // 사용자 longhand > shorthand > catalog 기본값. 미지정 방향은 기본값 유지.
-    padding: style
-      ? parsePadding4Way({ ...style, padding: style.padding ?? padding })
-      : padding,
-    fontSize: chartMetricFontSize(entry?.fontSize),
-    legendFontSize: chartMetricFontSize(
-      entry?.legendFontSize,
-      CHART_DEFAULT_METRICS.legendFontSize,
-    ),
-    strokeWidth: channel?.strokeWidth ?? CHART_DEFAULT_METRICS.strokeWidth,
-    lineWidth: channel?.lineWidth ?? CHART_DEFAULT_METRICS.lineWidth,
-    gridDash: channel?.gridDash ?? CHART_DEFAULT_METRICS.gridDash,
-    tickSize: channel?.tickSize ?? CHART_DEFAULT_METRICS.tickSize,
-    axisOpacity: channel?.axisOpacity ?? CHART_DEFAULT_METRICS.axisOpacity,
-    pointRadius: channel?.pointRadius ?? CHART_DEFAULT_METRICS.pointRadius,
-    seriesCount:
-      resolveChartPalette(channel, palette).length ||
-      CHART_DEFAULT_METRICS.seriesCount,
-    ...mergeBudgetMetrics(channel?.budget),
   };
 }
 

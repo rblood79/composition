@@ -12,6 +12,61 @@ export interface BusinessAction {
   partial?: boolean;
   refresh?: string[];
 }
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isName = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0;
+const isNames = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(isName);
+const isAllowedValue = (value: unknown): value is string | number | boolean =>
+  typeof value === "string" ||
+  typeof value === "boolean" ||
+  (typeof value === "number" && Number.isFinite(value));
+
+/**
+ * The shape the document check reads — a value that is a business action, or `undefined`. Only the
+ * keys above are kept. It gives the verdict of the data-edit schema (`schemas/dataChange.ts`
+ * `BusinessActionSchema` — the ops' source) without zod: the document check ships in a published
+ * site's first load, and the schema module would bring every data-edit schema and zod with it.
+ * The two are held together by `__tests__/businessActionShape.test.ts` — change both.
+ */
+export function readBusinessAction(value: unknown): BusinessAction | undefined {
+  if (!isRecord(value)) return undefined;
+  const { id, name, endpointId, required, allowed, refresh } = value;
+  const { refusal, confirmation, partial } = value;
+  if (!isName(id) || !isName(name) || !isName(endpointId)) return undefined;
+  if (required !== undefined && !isNames(required)) return undefined;
+  if (refresh !== undefined && !isNames(refresh)) return undefined;
+  if (refusal !== undefined && typeof refusal !== "string") return undefined;
+  if (confirmation !== undefined && typeof confirmation !== "string")
+    return undefined;
+  if (partial !== undefined && typeof partial !== "boolean") return undefined;
+  if (allowed !== undefined) {
+    if (!isRecord(allowed) || !isName(allowed.field)) return undefined;
+    const { values } = allowed;
+    if (!Array.isArray(values) || !values.length) return undefined;
+    if (!values.every(isAllowedValue)) return undefined;
+  }
+  return {
+    id,
+    name,
+    endpointId,
+    ...(required !== undefined ? { required } : {}),
+    ...(allowed !== undefined
+      ? {
+          allowed: {
+            field: (allowed as { field: string }).field,
+            values: (allowed as { values: (string | number | boolean)[] })
+              .values,
+          },
+        }
+      : {}),
+    ...(refusal !== undefined ? { refusal } : {}),
+    ...(confirmation !== undefined ? { confirmation } : {}),
+    ...(partial !== undefined ? { partial } : {}),
+    ...(refresh !== undefined ? { refresh } : {}),
+  };
+}
 export interface BusinessActionResult {
   row: Readonly<Record<string, unknown>>;
   ok: boolean;

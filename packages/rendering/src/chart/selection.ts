@@ -23,7 +23,7 @@ import {
   resolveChartRoleDefaults,
 } from "./roles";
 import type { ChartRoleDef } from "./roles";
-import { toFiniteNumber } from "./scales";
+import { toFiniteNumber } from "./finite";
 import { chartFamilyOf } from "./types";
 import type {
   ChartDiagnostic,

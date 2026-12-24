@@ -15,8 +15,6 @@ export * from "./GridList";
 export * from "./Tabs";
 export * from "./Tree";
 export * from "./Switch";
-export * from "./Table";
-export { default as Table } from "./Table";
 export * from "./Card";
 export * from "./TagGroup";
 export * from "./Menu";

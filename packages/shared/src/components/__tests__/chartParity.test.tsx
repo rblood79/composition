@@ -32,7 +32,7 @@ import {
 } from "@composition/rendering";
 import type { ChartProps, ChartRow, Shape } from "@composition/rendering";
 import { SKIA_PRIMITIVES } from "@composition/rendering/renderers";
-import { renderChartScene } from "../Chart";
+import { renderChartScene } from "../chart/svgDecorations";
 import { COMPONENT_RULES_TABLE } from "../../catalog/generated/componentRulesTable";
 
 const ROWS: ChartRow[] = [

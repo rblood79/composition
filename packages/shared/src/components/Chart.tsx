@@ -62,8 +62,8 @@ import { renderChartWindowTrack } from "./chart/windowTrack";
 import { racDomElement } from "./racDomElement";
 import { mergeRefs } from "react-aria/mergeRefs";
 
-// (Before ADR-335 Phase 3 `components/Chart.ts` re-exported these with the component.)
-export { renderChartScene, seriesVar } from "./chart/svgDecorations";
+// (`renderChartScene` · `seriesVar` 는 `./chart/svgDecorations` 에서 바로 import 한다 — 여기서 재수출하면 그리기
+//   모듈과 그 계산 import 가 Chart 를 싣는 첫 로드에 같이 실린다. `rendering/src/chart/metrics.ts` 머리말.)
 
 const RechartsRuntime = React.lazy(() =>
   import("./chart/RechartsChart").then((module) => ({

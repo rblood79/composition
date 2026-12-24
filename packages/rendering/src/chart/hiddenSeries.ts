@@ -15,7 +15,7 @@ import { chartCategoryIdentity } from "./presentation";
 import { buildSeriesGrid, gridSeriesCount, readSeriesKey } from "./series";
 import { chartSeriesItems, chartSeriesName } from "./seriesItems";
 import { resolveChartRoleDefaults } from "./roles";
-import { isFamilyChartType } from "./types";
+import { CHART_LEGEND_TOGGLE_FAMILY_TYPES, isFamilyChartType } from "./types";
 import type { SeriesGrid } from "./series";
 import type {
   ChartDiagnostic,
@@ -172,18 +172,6 @@ export function chartHiddenEmptyScene(
   };
 }
 
-/**
- * ADR-327 Phase 4 — family 중 범례 항목을 숨길 수 있는 종류 (시리즈 범례를 그리는 것 — `seriesLegend`). dumbbell 의 두 값
- * 열 범례 · 연속 색 범례 · 범례 없는 종류는 대상이 아니다.
- */
-export const CHART_LEGEND_TOGGLE_FAMILY_TYPES: readonly ChartType[] = [
-  "marimekko",
-  "stream",
-  "skyline",
-  "radialArea",
-  "radialScatter",
-  "radialColumn",
-];
 const FAMILY_LEGEND_TOGGLE_TYPES: ReadonlySet<ChartType> = new Set(
   CHART_LEGEND_TOGGLE_FAMILY_TYPES,
 );

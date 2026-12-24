@@ -18,13 +18,11 @@ import {
   computeChartScene,
 } from "../computeChartScene";
 import { getChartFamily, loadChartFamily } from "../families/registry";
-import {
-  CHART_LEGEND_TOGGLE_FAMILY_TYPES,
-  chartLegendToggleItems,
-} from "../hiddenSeries";
+import { chartLegendToggleItems } from "../hiddenSeries";
 import { chartCategoryIdentity, seriesIdentity } from "../presentation";
 import {
   CHART_FAMILY_OF,
+  CHART_LEGEND_TOGGLE_FAMILY_TYPES,
   type ChartProps,
   type ChartRow,
   type ChartScene,

@@ -9,7 +9,7 @@
  * 첫 화면 번들에 든다 (descriptor 와 함께 — HC3). 표본 · 계산은 family chunk 그대로다.
  */
 import { fieldKey, hasColumn } from "./fieldRef";
-import { toFiniteNumber } from "./scales";
+import { toFiniteNumber } from "./finite";
 import { isFamilyChartType } from "./types";
 import type {
   ChartDataMode,

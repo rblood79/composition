@@ -1,5 +1,5 @@
 import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
-import { BusinessActionSchema } from "../../schemas/dataChange";
+import { readBusinessAction } from "../../collections/businessAction";
 import { isAppliedThemePalette } from "../../theme/appliedThemePalette";
 import { isThemeColorModel } from "../../types/catalog-style.types";
 import {
@@ -3130,13 +3130,13 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           invalid("ARRAY_REQUIRED", "entry.actions");
         const ids = new Set<string>();
         for (const action of item.actions) {
-          const parsed = BusinessActionSchema.safeParse(action);
-          if (!parsed.success)
-            invalid("BUSINESS_ACTION_INVALID", "entry.actions");
-          if (parsed.success) {
-            if (ids.has(parsed.data.id))
+          // (zod 없는 모양 검사 — 데이터 편집 schema 와 같은 판정, `businessActionShape.test.ts`.)
+          const parsed = readBusinessAction(action);
+          if (!parsed) invalid("BUSINESS_ACTION_INVALID", "entry.actions");
+          else {
+            if (ids.has(parsed.id))
               invalid("BUSINESS_ACTION_DUPLICATE", "entry.actions");
-            ids.add(parsed.data.id);
+            ids.add(parsed.id);
             // A business action names its fields by id — a key name or a removed field would refuse
             //   every run without saying why (the way `periods` refuse a missing field).
             const fieldIds = new Set(
@@ -3145,8 +3145,8 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
               ),
             );
             for (const ref of [
-              ...(parsed.data.required ?? []),
-              ...(parsed.data.allowed ? [parsed.data.allowed.field] : []),
+              ...(parsed.required ?? []),
+              ...(parsed.allowed ? [parsed.allowed.field] : []),
             ])
               if (!fieldIds.has(ref.replace(/^data:field:/, "")))
                 invalid("BUSINESS_ACTION_FIELD_MISSING", "entry.actions");

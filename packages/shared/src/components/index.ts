@@ -74,7 +74,6 @@ export { Menu, MenuTrigger, SubmenuTrigger } from "react-aria-components/Menu";
 export { UnavailableMenuItemTrigger } from "./UnavailableMenuItemTrigger";
 export { TagGroup, Tag } from "./TagGroup";
 export { Tree, TreeItem } from "./Tree";
-export { default as Table } from "./Table";
 export { Tabs, Tab, TabList, TabPanel, Collection } from "./Tabs";
 
 // Navigation Components

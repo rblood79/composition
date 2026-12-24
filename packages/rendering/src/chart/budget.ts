@@ -20,67 +20,15 @@ import type {
   ChartBudgetAxis,
   ChartBudgetOverflow,
   ChartDiagnostic,
-  ChartMetrics,
   ChartProps,
   ChartType,
   Rect,
 } from "./types";
+import type { ChartBudgetMetrics } from "./metrics";
 
-/** `ChartMetrics` 의 예산 부분 — rule chart 채널 `budget` 이 덮는다. */
-export type ChartBudgetMetrics = Pick<
-  ChartMetrics,
-  | "minSlot"
-  | "minPointGap"
-  | "minArc"
-  | "minAxisGap"
-  | "minRing"
-  | "markBudget"
-  | "pointBudget"
-  | "rowCap"
-  | "windowTrackHeight"
->;
-
-/**
- * P0 확정값 (`docs/adr/evidence/211-p0-spike.md`, 2026-09-10). light/dark 실측이 같아
- * 테마 채널이 아니라 상수다.
- * - `minSlot 8`: S1 막대 5.98px + 틈 1.5px (step 7) 부터 개수가 정확 — 여유 1.
- * - `minPointGap 3`: 2px 는 zigzag 진폭이 1/3 로 접힌다.
- * - `minArc 5`: 4.3px 에서 200/200 — 바닥 4.3.
- * - `minAxisGap 12`: 스포크는 4px 부터 갈리나 라벨 가독성 축으로 설계값 유지.
- * - `minRing 5`: `RING_GAP 3` + 두께 2 에서 27/27, 4 는 32/33.
- * - `markBudget 800` = ADR-210 W800 (800 rect → 75ms) 과 같은 작업량 → G4 ≤100ms.
- * - `pointBudget 5,000`: line 5,000 점 ≈ 30ms 대.
- * - `rowCap 20,000`: 20k행 × S4 모델 12–15ms p50 + 극값 8ms; 50k 는 line path 120ms.
- * - `windowTrackHeight 24`: Preview `.react-aria-Slider` 상자 12 · md thumb 18 이 밖으로 넘친다.
- */
-export const CHART_BUDGET_DEFAULTS: ChartBudgetMetrics = {
-  minSlot: 8,
-  minPointGap: 3,
-  minArc: 5,
-  minAxisGap: 12,
-  minRing: 5,
-  markBudget: 800,
-  pointBudget: 5000,
-  rowCap: 20000,
-  windowTrackHeight: 24,
-};
-
-/**
- * rule 채널 `budget` (부분) 을 기본값 위에 얹는다 — 키별 검사라 명시 `undefined` 가 기본값을
- * 지우지 못한다 (스프레드는 `{ minSlot: undefined }` 를 그대로 덮어 `fit` 이 NaN → 0 이 된다).
- */
-export function mergeBudgetMetrics(
-  override: Partial<ChartBudgetMetrics> | undefined,
-  defaults: ChartBudgetMetrics = CHART_BUDGET_DEFAULTS,
-): ChartBudgetMetrics {
-  const out = { ...defaults };
-  if (!override) return out;
-  for (const key of Object.keys(defaults) as Array<keyof ChartBudgetMetrics>) {
-    const v = override[key];
-    if (typeof v === "number" && Number.isFinite(v)) out[key] = v;
-  }
-  return out;
-}
+// 예산 기본값은 `metrics.ts` 로 옮겼다 (첫 화면이 읽는 자리) — 기존 import 경로 유지.
+export { CHART_BUDGET_DEFAULTS, mergeBudgetMetrics } from "./metrics";
+export type { ChartBudgetMetrics } from "./metrics";
 
 /** 넘칠 때 실제로 적용하는 처리 (`auto` 가 풀린 뒤). */
 export type ChartBudgetMode = Exclude<ChartBudgetOverflow, "auto">;

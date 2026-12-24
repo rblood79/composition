@@ -232,8 +232,6 @@ export interface ChartProps {
   [dataAttr: `data-${string}`]: unknown;
 }
 
-export { renderChartScene, seriesVar } from "./chart/svgDecorations";
-
 /**
  * The chart's border box, and the callback ref that gives it its element. The scene is drawn on the
  * measured box so it has the coordinates the Skia scene has (the engine layout's w/h) — a fixed

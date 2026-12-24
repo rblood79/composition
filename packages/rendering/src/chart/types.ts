@@ -1565,3 +1565,21 @@ export interface ChartTarget {
     series?: number;
   }[];
 }
+
+// 종류 목록 둘 — binding (첫 화면) 과 계산 코드 (`layout.ts` · `hiddenSeries.ts`) 가 같이 읽는다. 계산 모듈에 두면
+// 그 모듈과 import 가 첫 로드에 실린다 (`metrics.ts` 머리말).
+/** `includeZero` 가 비면 0 을 넣고 `false` 일 때만 빼는 종류 (패널 기준값 = true — binding `defaultWhen`). */
+export const CHART_ZERO_BY_DEFAULT_TYPES = ["line", "area", "scatter"] as const;
+
+/**
+ * ADR-327 Phase 4 — family 중 범례 항목을 숨길 수 있는 종류 (시리즈 범례를 그리는 것 — `seriesLegend`). dumbbell 의 두 값
+ * 열 범례 · 연속 색 범례 · 범례 없는 종류는 대상이 아니다.
+ */
+export const CHART_LEGEND_TOGGLE_FAMILY_TYPES: readonly ChartType[] = [
+  "marimekko",
+  "stream",
+  "skyline",
+  "radialArea",
+  "radialScatter",
+  "radialColumn",
+];

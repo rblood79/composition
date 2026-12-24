@@ -1,5 +1,5 @@
 import { CHART_ARC_WIDTH_DEFAULT, isChartArcWidthType } from "./arcWidth";
-import { CHART_DEFAULT_PROPS } from "./computeChartScene";
+import { CHART_DEFAULT_PROPS } from "./metrics";
 import { CHART_BRUSH_TYPES } from "./brushKinds";
 
 export { chartBrushMode, chartSyncGroup } from "./brushKinds";

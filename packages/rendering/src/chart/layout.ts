@@ -28,6 +28,7 @@ import {
   valueExtent,
 } from "./series";
 import { fittedSizeRange } from "./marks/sizeRange";
+import { CHART_ZERO_BY_DEFAULT_TYPES } from "./types";
 import type { SeriesGrid, StackMode } from "./series";
 import type {
   ChartLabelFormatter,
@@ -718,8 +719,6 @@ const RANGE_MAX_TYPES: ReadonlySet<string> = new Set([
 /** 원형 차트 — 왼쪽 · 오른쪽 범례가 있어도 가로 가운데를 지킨다 (`layoutChart` 끝). */
 const POLAR_TYPES: ReadonlySet<string> = new Set(["pie", "radar", "radial"]);
 
-/** `includeZero` 가 비면 0 을 넣고 `false` 일 때만 빼는 종류 (패널 기준값 = true — binding `defaultWhen`). */
-export const CHART_ZERO_BY_DEFAULT_TYPES = ["line", "area", "scatter"] as const;
 const ZERO_TYPES: ReadonlySet<string> = new Set(CHART_ZERO_BY_DEFAULT_TYPES);
 
 /**

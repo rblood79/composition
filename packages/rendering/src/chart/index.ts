@@ -36,7 +36,6 @@ export {
 } from "./sceneStates";
 export { chartFrame } from "./frame";
 export {
-  CHART_ZERO_BY_DEFAULT_TYPES,
   chartLegendEntries,
   chartValueLabelBox,
   legendColorsByCategory,
@@ -100,8 +99,8 @@ export {
   linearScale,
   niceTicks,
   r2,
-  toFiniteNumber,
 } from "./scales";
+export { toFiniteNumber } from "./finite";
 export type { BandScale, LinearScale, TickResult } from "./scales";
 export {
   buildSeriesGrid,
@@ -142,7 +141,6 @@ export {
   seriesIdentity,
   seriesTokenIndex,
   seriesTokenName,
-  resolveChartPalette,
 } from "./presentation";
 export type {
   ChartNumberContext,
@@ -302,10 +300,19 @@ export {
   LEGEND_SWATCH_H,
   LEGEND_SWATCH_W,
 } from "./legend";
+// 기본값 · rule 채널 해석 — 첫 화면이 읽는다 (계산 모듈을 거치지 않고 `metrics.ts` 에서 바로).
 export {
+  CHART_BUDGET_DEFAULTS,
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
   CHART_DEFAULT_SERIES_COUNT,
+  chartMetricFontSize,
+  mergeBudgetMetrics,
+  resolveChartMetrics,
+  resolveChartPalette,
+} from "./metrics";
+export type { ChartBudgetMetrics, ChartRuleChannel } from "./metrics";
+export {
   CHART_INVALID_SETTINGS_TEXT,
   CHART_TICK_COUNT,
   computeChartScene,
@@ -313,20 +320,13 @@ export {
   chartWantsTargets,
   resolveCategoryBand,
   resolveChartLayout,
-  chartMetricFontSize,
-  resolveChartMetrics,
   skiaTextAnchorX,
   toSkiaTextGeometry,
   withChartPropMetrics,
 } from "./computeChartScene";
-export type {
-  ChartLayout,
-  ChartRuleChannel,
-  SkiaTextGeometry,
-} from "./computeChartScene";
+export type { ChartLayout, SkiaTextGeometry } from "./computeChartScene";
 // ADR-211 — 표시 예산 · 모델 층
 export {
-  CHART_BUDGET_DEFAULTS,
   CHART_OTHERS_COLOR_INDEX,
   CHART_OTHERS_FALLBACK_TOKEN,
   CHART_OTHERS_KEY,
@@ -349,7 +349,6 @@ export {
   clampWindowStart,
   defaultBudgetMode,
   markFactor,
-  mergeBudgetMetrics,
   polarCenterY,
   polarGeometry,
   resolveDisplayBudget,
@@ -360,7 +359,6 @@ export type {
   AppliedBudget,
   ChartAxisKind,
   ChartBudgetGeometry,
-  ChartBudgetMetrics,
   ChartBudgetMode,
   ExtremaSelection,
   ExtremaStep,
