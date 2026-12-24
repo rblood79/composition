@@ -53,7 +53,6 @@
     "./components/FileUpload": "./src/components/FileUpload.tsx",
     "./components/FileUploadActive": "./src/components/FileUploadActive.ts",
     "./components/Menu": "./src/components/Menu.ts",
-    "./components/Table": "./src/components/Table.ts",
     "./components/TagGroup": "./src/components/TagGroup.ts"
   },
   "scripts": {
