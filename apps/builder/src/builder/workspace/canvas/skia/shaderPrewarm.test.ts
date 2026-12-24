@@ -4,6 +4,8 @@ import type { SkiaNodeData } from "./nodeRendererTypes";
 import { detachedNodeCommands } from "./renderCommands";
 import {
   createShaderPrewarm,
+  PREWARM_SCRATCH_PX,
+  prewarmClipBox,
   prewarmSignature,
   prewarmSpecimens,
   prewarmZoomsOf,
@@ -48,8 +50,11 @@ interface Draw {
   clip: PrewarmClip;
 }
 
-/** Unclipped, under a square child clip, under a rounded one. */
-const CLIPS = 3;
+/**
+ * Unclipped; in the corner of a square child clip and of a rounded one; over the whole of a rounded
+ * one.
+ */
+const CLIPS = 4;
 function harness(
   nodes: SkiaNodeData[],
   overrides: Partial<ShaderPrewarmHost> = {},
@@ -57,7 +62,10 @@ function harness(
   const draws: Draw[] = [];
   const released: SkiaNodeData[] = [];
   const state = { version: 1, generation: 1, ready: true, chrome: 0, now: 0 };
+  /** The chrome steps drawn, in order (their index). */
+  const chromeDrawn: number[] = [];
   const host: ShaderPrewarmHost = {
+    chrome: 1,
     version: () => state.version,
     generation: () => state.generation,
     nodes: () => nodes,
@@ -67,8 +75,9 @@ function harness(
             draw: (node, zoom, clip) => {
               draws.push({ node, zoom, clip });
             },
-            drawChrome: () => {
+            drawChrome: (index) => {
               state.chrome += 1;
+              chromeDrawn.push(index);
             },
           }
         : null,
@@ -88,7 +97,16 @@ function harness(
   /** The draws of one registered node — it is drawn as copies that share its draw data. */
   const drawsOf = (node: SkiaNodeData) =>
     draws.filter((d) => d.node.box === node.box && d.node.text === node.text);
-  return { draws, released, state, prewarm, drain, drawsOf, nodes };
+  return {
+    draws,
+    released,
+    state,
+    chromeDrawn,
+    prewarm,
+    drain,
+    drawsOf,
+    nodes,
+  };
 }
 
 describe("prewarmSignature", () => {
@@ -227,6 +245,65 @@ describe("prewarmZoomsOf", () => {
   });
 });
 
+/**
+ * Where a clip's edges cross the drawing decides the GPU program too (2026-12-25, a component's
+ * first frame): a Card's shadow crossed its page's clip on the left, a Table's head row filled the
+ * top of its rounded clip — and a prewarm that drew every node over the whole of its clip made
+ * neither program.
+ */
+describe("prewarmClipBox", () => {
+  const node = { x: 0, y: 0, width: 160, height: 96 };
+  const right = (box: { x: number; width: number }) => box.x + box.width;
+  const bottom = (box: { y: number; height: number }) => box.y + box.height;
+
+  it("stands the node in the top-left corner of a clip it does not fill", () => {
+    for (const clip of ["rect", "rounded"] as const) {
+      const box = prewarmClipBox(node, 1, clip);
+      // The clip's left and top edges lie on the node's: what the node paints outside its box
+      // (a shadow) is cut there.
+      expect([box.x, box.y]).toEqual([node.x, node.y]);
+      // The node is cut on the right, and the clip goes on below it.
+      expect(right(box)).toBeLessThan(right(node));
+      expect(bottom(box)).toBeGreaterThan(bottom(node));
+    }
+    expect(prewarmClipBox(node, 1, "rect").radius).toBe(0);
+    expect(prewarmClipBox(node, 1, "rounded").radius).toBeGreaterThan(0);
+  });
+
+  it("lays a rounded clip inside the node that covers it", () => {
+    const box = prewarmClipBox(node, 1, "covered");
+    expect(box.x).toBeGreaterThan(node.x);
+    expect(box.y).toBeGreaterThan(node.y);
+    expect(right(box)).toBeLessThan(right(node));
+    expect(bottom(box)).toBeLessThan(bottom(node));
+    expect(box.radius).toBeGreaterThan(0);
+  });
+
+  it("follows the place the node paints at (a line's geometry is off its origin)", () => {
+    const line = { x: 40, y: -3, width: 80, height: 6 };
+    expect(prewarmClipBox(line, 2, "rect")).toMatchObject({ x: 40, y: -3 });
+    const covered = prewarmClipBox(line, 2, "covered");
+    expect(covered.x).toBeGreaterThan(40);
+    expect(right(covered)).toBeLessThan(120);
+  });
+
+  it("keeps every edge on the surface, whatever the node's size and the scale", () => {
+    // (A drawing off the surface makes no program, and a rounded clip the surface cuts is another
+    //  shape to Skia.)
+    for (const size of [node, { x: 0, y: 0, width: 1920, height: 1080 }])
+      for (const scale of [0.2, 1, 2, 10])
+        for (const clip of ["rect", "rounded", "covered"] as const) {
+          const box = prewarmClipBox(size, scale, clip);
+          expect(box.width).toBeGreaterThan(0);
+          expect(box.height).toBeGreaterThan(0);
+          // (The node's top-left is drawn 8.3 px into the surface.)
+          expect(right(box) * scale).toBeLessThan(PREWARM_SCRATCH_PX - 8.3);
+          expect(bottom(box) * scale).toBeLessThan(PREWARM_SCRATCH_PX - 8.3);
+          expect(box.radius * 2).toBeLessThan(Math.min(box.width, box.height));
+        }
+  });
+});
+
 describe("createShaderPrewarm", () => {
   it("draws one node of each kind at every zoom, unclipped and under each child clip", () => {
     const first = box();
@@ -241,10 +318,42 @@ describe("createShaderPrewarm", () => {
       plainDraws.length,
     );
     expect(new Set(plainDraws.map((d) => d.clip))).toEqual(
-      new Set(["none", "rect", "rounded"]),
+      new Set(["none", "rect", "rounded", "covered"]),
     );
     expect(h.state.chrome).toBe(1);
     expect(h.prewarm.pending()).toBe(false);
+  });
+
+  it("draws each chrome step once for a GPU context, ahead of the nodes", () => {
+    // (Chrome = what no node holds: the drag layer, the selection overlay's specimen scenes.)
+    const order: string[] = [];
+    const h = harness([box()], {
+      chrome: 3,
+      begin: () => ({
+        draw: () => {
+          order.push("node");
+        },
+        drawChrome: (index) => {
+          order.push(`chrome ${index}`);
+        },
+      }),
+    });
+    h.drain();
+    expect(order.slice(0, 4)).toEqual([
+      "chrome 0",
+      "chrome 1",
+      "chrome 2",
+      "node",
+    ]);
+    expect(order.filter((step) => step.startsWith("chrome"))).toHaveLength(3);
+    // A registry change brings new nodes only; a new context brings the chrome again.
+    h.nodes.push(shadowBox());
+    h.state.version += 1;
+    h.drain();
+    expect(order.filter((step) => step.startsWith("chrome"))).toHaveLength(3);
+    h.state.generation += 1;
+    h.drain();
+    expect(order.filter((step) => step.startsWith("chrome"))).toHaveLength(6);
   });
 
   it("draws a blurred kind under every clip at each of its zooms", () => {

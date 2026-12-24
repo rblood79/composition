@@ -75,6 +75,35 @@ function drawHatch(
   );
 }
 
+const f32 = new Float32Array(1);
+const f32Bits = new Int32Array(f32.buffer);
+
+/**
+ * 알약 모양 (반지름 = 짧은 변의 절반) 의 반지름 — Skia 가 읽는 f32 좌표에서 두 반지름의 합이 변을 넘지 않는
+ * 가장 큰 값.
+ *
+ * `짧은 변 / 2` 를 그대로 주면 좌표를 f32 로 옮기며 생긴 오차로 「반지름의 합 > 변」 이 되는 자리가 있다.
+ * Skia 는 그때 반지름을 줄이며 모서리마다 값이 달라지게 하고 (`SkRRect::scaleRadii`), 모서리가 같은 둥근
+ * 사각형과 다른 방식으로 그린다 (다른 GPU 프로그램 · 다른 AA). 같은 손잡이가 놓인 자리에 따라 두 방식으로
+ * 갈렸다 (2026-12-25 — 손잡이를 처음 그리는 프레임이 어느 쪽이든 프로그램을 새로 만들었다).
+ */
+export function pillRadius(
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+): number {
+  const side = Math.min(
+    Math.fround(right) - Math.fround(left),
+    Math.fround(bottom) - Math.fround(top),
+  );
+  if (!(side > 0)) return 0;
+  f32[0] = side / 2;
+  // (f32 의 한 칸 아래 값: 양수의 bit 를 1 줄인다.)
+  while (f32[0] + f32[0] > side) f32Bits[0] -= 1;
+  return f32[0];
+}
+
 function drawHandle(
   ck: CanvasKit,
   canvas: Canvas,
@@ -87,9 +116,11 @@ function drawHandle(
   const rect = resolveSpacingHandleRect(band, zoom, emphasized);
   const color = bandColor(band);
   fill.setColor(ck.Color4f(color[0], color[1], color[2], 1));
-  const radius = rect.height < rect.width ? rect.height / 2 : rect.width / 2;
+  const right = rect.x + rect.width;
+  const bottom = rect.y + rect.height;
+  const radius = pillRadius(rect.x, rect.y, right, bottom);
   const rrect = ck.RRectXY(
-    ck.LTRBRect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height),
+    ck.LTRBRect(rect.x, rect.y, right, bottom),
     radius,
     radius,
   );

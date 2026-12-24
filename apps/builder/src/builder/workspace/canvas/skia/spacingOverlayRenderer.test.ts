@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Canvas, CanvasKit, FontMgr } from "canvaskit-wasm";
 import { buildSpacingBands } from "../interaction/spacingGeometry";
-import { renderSpacingOverlay } from "./spacingOverlayRenderer";
+import { pillRadius, renderSpacingOverlay } from "./spacingOverlayRenderer";
 import { getCacheMetrics } from "./cacheMetrics";
 import { acquirePooledPaint, releasePooledPaint } from "./paints";
 import { OVERLAY_BLUE_RGB, OVERLAY_PINK_RGB } from "./semanticOverlayColors";
@@ -190,5 +190,52 @@ describe("renderSpacingOverlay — clip 밖 핸들 (2026-11-22)", () => {
     releasePooledPaint(b);
     releasePooledPaint(a);
     expect(canvas.restore).toHaveBeenCalledOnce();
+  });
+});
+
+/**
+ * 2026-12-25 — 손잡이 (알약 모양) 의 반지름. Skia 는 좌표를 f32 로 읽어 「두 반지름의 합 > 변」 이면 반지름을
+ * 줄이며 모서리마다 값이 달라지게 하고, 그 둥근 사각형은 모서리가 같은 것과 다른 GPU 프로그램으로 그린다.
+ * `짧은 변 / 2` 를 그대로 주면 손잡이가 놓인 자리에 따라 두 방식으로 갈렸다.
+ */
+describe("pillRadius", () => {
+  /** What Skia reads: the side from the f32 edges, the radius as an f32. */
+  const overflows = (radius: number, near: number, far: number) =>
+    Math.fround(radius) + Math.fround(radius) >
+    Math.fround(far) - Math.fround(near);
+  /** Handles as the overlay lays them: 2.5 thick (2 screen px at zoom 0.8), at fractional places. */
+  const places = Array.from({ length: 400 }, (_, index) => {
+    const top = 0.1 + index * 0.37;
+    return { left: 3.3, top, right: 18.3, bottom: top + 2.5 };
+  });
+
+  it("gives a radius whose two never add up past the side Skia reads", () => {
+    // (Half the short side, given as it is, does at some of these places.)
+    expect(
+      places.some(({ top, bottom }) =>
+        overflows((bottom - top) / 2, top, bottom),
+      ),
+    ).toBe(true);
+    for (const { left, top, right, bottom } of places) {
+      const radius = pillRadius(left, top, right, bottom);
+      expect(Math.fround(radius)).toBe(radius);
+      expect(overflows(radius, top, bottom)).toBe(false);
+      expect(overflows(radius, left, right)).toBe(false);
+    }
+  });
+
+  it("stays half the short side, to the last f32 step or two", () => {
+    for (const { left, top, right, bottom } of places) {
+      const radius = pillRadius(left, top, right, bottom);
+      expect(radius).toBeGreaterThan(1.2499);
+      expect(radius).toBeLessThanOrEqual(1.2501);
+    }
+    expect(pillRadius(0, 0, 24, 4)).toBe(2);
+    expect(pillRadius(0, 0, 4, 24)).toBe(2);
+  });
+
+  it("is zero for a box of no size", () => {
+    expect(pillRadius(5, 5, 5, 9)).toBe(0);
+    expect(pillRadius(5, 5, 9, 5)).toBe(0);
   });
 });

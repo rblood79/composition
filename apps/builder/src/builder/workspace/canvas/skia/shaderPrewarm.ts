@@ -12,17 +12,19 @@
  *
  * - 등록된 노드 (`useSkiaNode` registry) 와 그 안의 내부 자식 (`children`) 을 그리기 특징으로 묶어
  *   (`prewarmSignature`) 종류마다 하나만, Builder 의 줌 범위를 훑는 배율들로 (`prewarmZoomsOf`), 조상의 자식
- *   clip 이 없는 경우 · 네모인 경우 · 둥근 경우로 (`PREWARM_CLIPS`) 그린다.
+ *   clip 이 없는 경우와 clip 아래의 세 자리로 (`PrewarmClip`) 그린다.
  * - 그리기는 화면과 같은 실행기를 거친다 (`renderCommands.ts` `drawDetachedNode` — 요소에 내는 것과 같은
  *   명령을 같은 함수로 만든다). 실행기 · leaf 렌더러가 바뀌면 준비되는 프로그램도 같이 바뀐다. 화면은 바뀌지
  *   않는다 (scratch surface).
  * - 일은 idle 조각으로 나눈다 (`pump`). 프로그램 하나의 컴파일은 쪼갤 수 없으므로 조각마다 시간 상한을 둔다.
  * - 문서에 아직 없는 종류는 처음 놓는 프레임에서 걸린다 (빈 프로젝트의 Card 96 ms · Table 108 ms @4x) —
  *   흔한 종류는 견본 (`prewarmSpecimens`) 으로 먼저 그린다. 견본은 실제 컴포넌트의 노드 데이터를 본뜬 것이다.
+ * - 놓은 요소는 곧바로 선택된다 — 그 프레임의 선택 표시 (overlay) 도 견본 장면으로 먼저 그린다
+ *   (`chrome`, `catalog/catalogOverlaySpecimens.ts` — 처음 놓는 프레임의 프로그램 24개 중 15개가 overlay 였다).
  *
  * 덮지 않는 것: 이미지를 쓰는 노드 (미리 그리면 화면 밖 이미지의 디코드 · 업로드를 앞당긴다) · 조상의
- * transform · clip-path 아래에서 그려지는 조합 (노드를 하나씩 따로 그린다) · 겹친 clip 과 타원 모서리 clip ·
- * overlay (선택 · hover 표시) · 견본에도 문서에도 없는 종류의 노드.
+ * transform · clip-path 아래에서 그려지는 조합 (노드를 하나씩 따로 그린다) · 겹친 clip (둥근 조상이 그 위
+ * 조상의 clip 에 잘리면 Skia 는 타원 모서리나 stencil 로 계산한다) · 견본에도 문서에도 없는 종류의 노드.
  */
 import type { Canvas, CanvasKit, FontMgr, Surface } from "canvaskit-wasm";
 
@@ -383,21 +385,37 @@ function prewarmParts(node: SkiaNodeData): SkiaNodeData[] {
 }
 
 /**
- * 조상의 자식 clip (`overflow`) — clip 변을 가로지르는 그리기는 clip 을 프로그램 안에서 계산하고, 네모 clip 과
- * 둥근 clip (둥근 상자의 안쪽 상자) 은 서로 다른 프로그램이다.
+ * 조상의 자식 clip (`overflow`) 과 그 안에서 노드가 놓인 자리. clip 변을 가로지르는 그리기는 clip 을 프로그램
+ * 안에서 계산하고, 네모 clip 과 둥근 clip (둥근 상자의 안쪽 상자) 은 서로 다른 프로그램이다. 어디를
+ * 가로지르는지도 프로그램을 가른다 (2026-12-25 실측 — `prewarmClipBox`):
+ *
+ * - `rect` · `rounded`: 조상의 왼쪽 위 구석에 붙고 오른쪽은 잘린다 (컨테이너의 첫 자식 · 머리행). 상자 밖에
+ *   칠하는 것 (그림자) 이 clip 변에 걸리고, 채움은 clip 을 다 덮지 못한다.
+ * - `covered`: 둥근 조상을 노드가 다 덮는다 (조상을 채운 바탕). Skia 는 clip 을 다 덮는 단색 채움을 clip
+ *   모양의 둥근 사각형으로 바꿔 그린다 — 다른 프로그램이다.
  */
-export type PrewarmClip = "none" | "rect" | "rounded";
-const PREWARM_CLIPS: readonly PrewarmClip[] = ["none", "rect", "rounded"];
+export type PrewarmClip = "none" | "rect" | "rounded" | "covered";
+const PREWARM_CLIPS: readonly PrewarmClip[] = [
+  "none",
+  "rect",
+  "rounded",
+  "covered",
+];
 
 /** 지금 그릴 수 있는 대상 (scratch surface · 글꼴) — 조각 하나 동안 쓴다. */
 export interface ShaderPrewarmTarget {
   /** 노드 하나를 `zoom` 배율로, 조상의 자식 clip `clip` 아래에서 그리고 flush 한다. */
   draw(node: SkiaNodeData, zoom: number, clip: PrewarmClip): void;
-  /** 노드 데이터에 없는 그리기 (끌기의 반투명 layer · 줌 중 스냅샷 보간) — context 마다 한 번. */
-  drawChrome(): void;
+  /** 노드 데이터에 없는 그리기의 `index` 번째 (`ShaderPrewarmHost.chrome` 개) — context 마다 한 번씩. */
+  drawChrome(index: number): void;
 }
 
 export interface ShaderPrewarmHost {
+  /**
+   * 노드 데이터에 없는 그리기의 수 — 끌기의 반투명 layer · 줌 중 스냅샷 보간, 선택 표시 (overlay) 의 견본
+   * 장면들. 하나가 한 걸음이다 (한 번의 그리기에 컴파일이 몰리지 않는다).
+   */
+  chrome: number;
   /** 노드 등록소가 바뀔 때마다 달라지는 값. */
   version(): number;
   /** GPU context 세대 — 바뀌면 만들어 둔 프로그램이 사라졌으므로 처음부터 다시 한다. */
@@ -414,7 +432,7 @@ export interface ShaderPrewarmHost {
 export interface ShaderPrewarmStats {
   /** 미리 그린 노드 종류 수. */
   signatures: number;
-  /** 그리기 호출 수 (노드 × 배율 × clip 셋). */
+  /** 그리기 호출 수 (노드 × 배율 × clip 자리, chrome 걸음). */
   draws: number;
   /** 그리기에 쓴 시간 합 (ms). */
   drawMs: number;
@@ -438,7 +456,9 @@ export interface ShaderPrewarm {
 
 /** 한 걸음 — 그리기 하나, 또는 그리지 않고 시간만 확인하는 자리 (`pause`). */
 type Step =
-  { node: SkiaNodeData; zoom: number; clip: PrewarmClip } | "chrome" | "pause";
+  | { node: SkiaNodeData; zoom: number; clip: PrewarmClip }
+  | { chrome: number }
+  | "pause";
 
 export function createShaderPrewarm(host: ShaderPrewarmHost): ShaderPrewarm {
   let stopped = false;
@@ -470,7 +490,9 @@ export function createShaderPrewarm(host: ShaderPrewarmHost): ShaderPrewarm {
   }
 
   function* scan(first: boolean): Generator<Step, void> {
-    if (first) yield "chrome";
+    if (first)
+      for (let index = 0; index < host.chrome; index += 1)
+        yield { chrome: index };
     let visited = 0;
     for (const root of host.nodes()) {
       if (seen.size >= MAX_SIGNATURES) return;
@@ -508,7 +530,7 @@ export function createShaderPrewarm(host: ShaderPrewarmHost): ShaderPrewarm {
   const run = (step: Exclude<Step, "pause">, target: ShaderPrewarmTarget) => {
     const start = host.now();
     try {
-      if (step === "chrome") target.drawChrome();
+      if ("chrome" in step) target.drawChrome(step.chrome);
       else target.draw(step.node, step.zoom, step.clip);
     } catch {
       // 미리 그리기는 화면에 필요한 일이 아니다 — 한 번 실패하면 이 세션에서는 그만둔다.
@@ -567,7 +589,8 @@ export function createShaderPrewarm(host: ShaderPrewarmHost): ShaderPrewarm {
 // ── CanvasKit 쪽 ─────────────────────────────────────────────────────────────
 
 /** scratch surface 한 변 (device px) — 프로그램은 크기와 무관하다. */
-const SCRATCH_PX = 256;
+export const PREWARM_SCRATCH_PX = 256;
+const SCRATCH_PX = PREWARM_SCRATCH_PX;
 /** 노드를 놓는 자리 — 정수 화소에 맞지 않게 (화면의 노드 · clip 도 대개 소수 자리다). */
 const ORIGIN = 8.3;
 const TRANSPARENT = new Float32Array(4);
@@ -581,11 +604,61 @@ export interface SkiaShaderPrewarmSource {
   fontMgr(): FontMgr | undefined;
   version(): number;
   nodes(): Iterable<SkiaNodeData>;
+  /**
+   * 노드 데이터 밖의 그리기 — 선택 표시 (overlay) 의 견본 장면 (`catalogOverlaySpecimenDraws`). 하나씩
+   * 비운 scratch canvas 에 그리고 flush 한다.
+   */
+  chrome?: readonly ((canvas: Canvas) => void)[];
+}
+
+/** clip 변을 둘 수 있는 가장 먼 자리 (device px, 노드의 왼쪽 위에서) — surface 안에 둔다. */
+const CLIP_REACH_PX = SCRATCH_PX - 6.6 - ORIGIN;
+
+/**
+ * `clip` 자리의 조상 상자 (노드 좌표 — `bounds` 는 노드가 칠하는 영역, `scale` 은 device px / 노드 px).
+ * clip 변이 그려지는 영역을 가로질러야 clip 이 프로그램에 들어간다 (그림을 다 담는 clip 은 빠진다). 변은
+ * surface 안에 둔다 (device px 로 잡아 노드 단위로 되돌린다 — surface 밖의 그리기는 프로그램을 만들지 않고,
+ * surface 에 잘린 둥근 clip 은 다른 모양으로 계산된다).
+ */
+export function prewarmClipBox(
+  bounds: { x: number; y: number; width: number; height: number },
+  scale: number,
+  clip: Exclude<PrewarmClip, "none">,
+): { x: number; y: number; width: number; height: number; radius: number } {
+  const cut = (extent: number) =>
+    Math.min(extent * scale * 0.81, CLIP_REACH_PX) / scale;
+  let box: { x: number; y: number; width: number; height: number };
+  if (clip === "covered") {
+    // 조상이 노드 안에 있다: 네 변 모두 그림을 가로지른다.
+    const inset = (extent: number) =>
+      Math.min(extent * scale * 0.19, 24.4) / scale;
+    const left = inset(bounds.width);
+    const top = inset(bounds.height);
+    box = {
+      x: bounds.x + left,
+      y: bounds.y + top,
+      width: cut(bounds.width) - left,
+      height: cut(bounds.height) - top,
+    };
+  } else {
+    // 조상의 왼쪽 위 구석: 왼쪽 · 위 변은 노드의 변 위에 (그 밖에 칠하는 그림자가 걸린다), 오른쪽은 노드를
+    // 자르고, 아래는 노드보다 길다 (노드가 clip 을 다 덮지 않는다 — surface 가 모자라면 거기까지).
+    box = {
+      x: bounds.x,
+      y: bounds.y,
+      width: cut(bounds.width),
+      height: Math.min(bounds.height * scale * 1.3 + 8, CLIP_REACH_PX) / scale,
+    };
+  }
+  return {
+    ...box,
+    radius: clip === "rect" ? 0 : Math.min(box.width, box.height) * 0.3,
+  };
 }
 
 /**
  * 노드 하나를 scratch canvas 에 실행기로 그린다 (`drawDetachedNode`). clip 이 있으면 그 clip 을 가진 조상
- * 상자를 세워 그 자식으로 놓는다 — 자식 clip 은 실행기가 장면의 요소에 하는 대로 정해진다.
+ * 상자를 세워 (`prewarmClipBox`) 그 자식으로 놓는다 — 자식 clip 은 실행기가 장면의 요소에 하는 대로 정해진다.
  */
 function drawNode(
   ck: CanvasKit,
@@ -604,30 +677,14 @@ function drawNode(
   canvas.translate(-bounds.x, -bounds.y);
   if (clip === "none") drawDetachedNode(ck, canvas, node, fontMgr);
   else {
-    // clip 변이 그려지는 영역을 가로질러야 clip 이 프로그램에 들어간다 (그림을 다 담는 clip 은 빠진다).
-    // 변은 surface 안에 둔다 (device px 로 잡아 장면 단위로 되돌린다).
-    const inset = (extent: number) => Math.min(extent * scale * 0.19, 24.4);
-    const far = (extent: number) =>
-      Math.min(extent * scale * 0.81, SCRATCH_PX - 6.6 - ORIGIN);
-    const left = inset(bounds.width) / scale;
-    const top = inset(bounds.height) / scale;
-    const width = far(bounds.width) / scale - left;
-    const height = far(bounds.height) / scale - top;
+    const { radius, ...box } = prewarmClipBox(bounds, scale, clip);
     const parent: SkiaNodeData = {
       type: "container",
-      x: bounds.x + left,
-      y: bounds.y + top,
-      width,
-      height,
+      ...box,
       visible: true,
       clipChildren: true,
-      ...(clip === "rounded"
-        ? {
-            box: {
-              fillColor: TRANSPARENT,
-              borderRadius: Math.min(width, height) * 0.3,
-            },
-          }
+      ...(radius > 0
+        ? { box: { fillColor: TRANSPARENT, borderRadius: radius } }
         : {}),
     };
     drawDetachedNode(ck, canvas, node, fontMgr, {
@@ -686,7 +743,10 @@ export function createSkiaShaderPrewarm(
     return surface;
   };
   const specimens = prewarmSpecimens();
+  const chrome = source.chrome ?? [];
   const prewarm = createShaderPrewarm({
+    // (끌기 layer · 스냅샷 보간이 먼저, 이어 overlay 장면들.)
+    chrome: 1 + chrome.length,
     version: source.version,
     generation: source.generation,
     now: () => performance.now(),
@@ -706,7 +766,12 @@ export function createSkiaShaderPrewarm(
           drawNode(ck, canvas, node, fontMgr, zoom * source.dpr, clip);
           target.flush();
         },
-        drawChrome: () => drawChrome(ck, target, canvas),
+        drawChrome(index) {
+          if (index === 0) return drawChrome(ck, target, canvas);
+          canvas.clear(ck.TRANSPARENT);
+          chrome[index - 1]!(canvas);
+          target.flush();
+        },
       };
     },
   });

@@ -163,7 +163,10 @@ import {
   isIdleWarmupManual,
   setNodePictureWarmupHold,
 } from "../skia/nodePictureWarmup";
-import { createSkiaShaderPrewarm } from "../skia/shaderPrewarm";
+import {
+  createSkiaShaderPrewarm,
+  PREWARM_SCRATCH_PX,
+} from "../skia/shaderPrewarm";
 import { commandBufferSegmentCount } from "../skia/renderCommands";
 import { translateKey, useOptionalI18n } from "../../../../i18n";
 import { hitTestPoint } from "../wasm-bindings/spatialIndex";
@@ -185,6 +188,7 @@ import {
   createOverlayChromeCache,
 } from "./catalogOverlayChrome";
 import { catalogOverlayNode, catalogSelectionBox } from "./catalogOverlay";
+import { catalogOverlaySpecimenDraws } from "./catalogOverlaySpecimens";
 import { catalogScrollbarContent } from "./catalogScrollbarContent";
 import { CatalogSpacingInput } from "./CatalogSpacingInput";
 import { CatalogTextEditor } from "./CatalogTextEditor";
@@ -1258,6 +1262,11 @@ export function CatalogCanvas({
       fontMgr,
       version: getRegistryVersion,
       nodes: skiaNodes,
+      chrome: catalogOverlaySpecimenDraws(ck, {
+        dpr,
+        extent: PREWARM_SCRATCH_PX / dpr,
+        fontMgr,
+      }),
     });
     let shaderPrewarmHandle: number | null = null;
     let shaderPrewarmRetry: number | undefined;
