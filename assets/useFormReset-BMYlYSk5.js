@@ -1,0 +1,1 @@
+import{i as e}from"./rolldown-runtime-COiEfhsA.js";import{t}from"./useEffectEvent-B4uuLlM9.js";import{t as n}from"./react-BP46yLMB.js";var r=e(n(),1);function i(e,n,i){let a=t(e=>{i&&!e.defaultPrevented&&i(n)});(0,r.useEffect)(()=>{let t=e?.current?.form;return t?.addEventListener(`reset`,a),()=>{t?.removeEventListener(`reset`,a)}},[e])}export{i as t};

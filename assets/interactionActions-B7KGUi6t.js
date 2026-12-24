@@ -1,0 +1,1 @@
+function e(e){let t=[],n=e=>{for(let r of e)t.push(r),r.opcode===`toast`&&r.onAction&&n(r.onAction)};return n(e),t}export{e as t};
