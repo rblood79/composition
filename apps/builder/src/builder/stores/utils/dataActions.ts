@@ -1000,7 +1000,7 @@ export const createReadAllEndpointAction =
         { intakeQueryItems },
         { builderEndpointFetch, builderEndpointResolver },
       ] = await Promise.all([
-        import("../../../../../../packages/shared/src/collections/wholeRead"),
+        import("../../../../../../packages/shared/src/collections/readEndpointWhole"),
         import("../../../../../../packages/shared/src/collections/intake/queryItems"),
         import("../../panels/datatable/utils/endpointWholeRead"),
       ]);

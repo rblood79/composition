@@ -8,7 +8,7 @@ import type { NodeId } from "../../../../../../packages/shared/src/catalog/docum
 import {
   readEndpointWhole,
   type EndpointWholeRead,
-} from "../../../../../../packages/shared/src/collections/wholeRead";
+} from "../../../../../../packages/shared/src/collections/readEndpointWhole";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { builderEndpointResolver } from "../../../builder/panels/datatable/utils/endpointWholeRead";

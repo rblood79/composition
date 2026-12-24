@@ -10,6 +10,7 @@
  */
 import type { ApiEndpointDefinition } from "../../types/collection.types";
 import type { EndpointTemplateResolver } from "../../collections/executeCollectionEndpoint";
+import { outgoingRecord } from "../../collections/intake/outgoing";
 import type { RecheckRead, RowVerdict } from "../../collections/save/judgeSave";
 import type { SaveRequest } from "../../collections/save/planSave";
 import type {
@@ -120,13 +121,11 @@ const loadModules = () =>
     import("../../collections/save/sendSave"),
     import("../../collections/save/judgeSave"),
     import("../../collections/intake/parseJsonLossless"),
-    import("../../collections/intake/outgoing"),
-  ]).then(([plan, send, judge, lossless, outgoing]) => ({
+  ]).then(([plan, send, judge, lossless]) => ({
     ...plan,
     ...send,
     ...judge,
     ...lossless,
-    ...outgoing,
   }));
 type Modules = Awaited<ReturnType<typeof loadModules>>;
 
@@ -744,7 +743,7 @@ export class CollectionSaver {
       isServerKey: (key) => store.isServerKey(key),
       serverKeyOf: (key, row) => row[keyFieldKey] ?? key,
       outgoing: (record) =>
-        modules.outgoingRecord(record, schema as never, "json") as Record<
+        outgoingRecord(record, schema as never, "json") as Record<
           string,
           unknown
         >,

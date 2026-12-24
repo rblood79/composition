@@ -4,7 +4,7 @@ import type {
   NodeId,
   ViewQuery,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { readEndpointWhole } from "../../../../../../packages/shared/src/collections/wholeRead";
+import { readEndpointWhole } from "../../../../../../packages/shared/src/collections/readEndpointWhole";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { builderEndpointResolver } from "../../../builder/panels/datatable/utils/endpointWholeRead";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";

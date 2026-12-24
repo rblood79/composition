@@ -1,22 +1,19 @@
 import type { ApiEndpointDefinition } from "../types/collection.types";
+import { outgoingRecord } from "./intake/outgoing";
 import type { IntakeCollection } from "./intake/queryItems";
 
 export type { IntakeCollection } from "./intake/queryItems";
 
 /**
  * ADR-313 — the intake modules load with the first request (HC3: this module is on the Builder's
- * first screen through `collectionSnapshot`; the converter is not).
+ * first screen through `collectionSnapshot`). `outgoing` is not among them: `view/serialize` has it
+ * on that screen already.
  */
 const intake = () =>
   Promise.all([
     import("./intake/parseJsonLossless"),
     import("./intake/queryItems"),
-    import("./intake/outgoing"),
-  ]).then(([lossless, query, outgoing]) => ({
-    ...lossless,
-    ...query,
-    ...outgoing,
-  }));
+  ]).then(([lossless, query]) => ({ ...lossless, ...query }));
 
 /** ADR-313 F5 — a response body read keeping the integers past 2^53 (a Java `Long` key) as their text. */
 async function responseJson(response: Response): Promise<unknown> {
@@ -663,7 +660,6 @@ export function createCollectionEndpointSubmitter(
   ): Promise<unknown> => {
     const endpoint = endpoints.find((item) => item.id === id);
     if (!endpoint) throw new Error(`API Endpoint '${id}'을 찾을 수 없습니다`);
-    const { outgoingRecord } = await intake();
     const outgoing = outgoingRecord(
       body,
       targetCollectionOf(endpoint, collections)?.schema,
