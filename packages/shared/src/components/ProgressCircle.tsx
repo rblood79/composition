@@ -133,6 +133,7 @@ export function ProgressCircle(
   const diameter = diameterProp ?? DIAMETER[sizeKey] ?? DIAMETER.M;
   // 상자 = rule 지름 (`scaled` — S2 `size()`, 터치 × 1.25) 의 기기 식. 원은 S2 처럼 상자 비율로 그린다 —
   //   중심 50% · 반지름 `calc(50% - 굵기/2)` · `pathLength` 100 — 선 굵기는 px 그대로 (S2 `pxToRem`, 터치 불변).
+  //   반지름은 CSS `r` 로 준다: SVG 속성 `r="calc(…)"` 는 WebKit 이 그리기는 하지만 원마다 console 오류를 낸다.
   const block = resolveComponentRule("ProgressCircle")?.sizes?.[sizeKey];
   const diameterRef =
     diameterProp === undefined && block
@@ -198,23 +199,26 @@ export function ProgressCircle(
         <circle
           cx="50%"
           cy="50%"
-          r={radius}
           stroke={trackColor}
           strokeWidth={strokeWidth}
+          style={{ r: radius }}
         />
         {(isIndeterminate || fraction > 0) && (
           // S2 `fill`: 길이 100 으로 정규화한 호를 -90° 돌린다. 불결정은 270° 정적 호 (Skia `value_fill_arc` — 시트가 돌릴 수 있다).
           <circle
             cx="50%"
             cy="50%"
-            r={radius}
             stroke={indicatorColor}
             strokeWidth={strokeWidth}
             pathLength={100}
             strokeDasharray="100 200"
             strokeDashoffset={isIndeterminate ? 25 : 100 - fraction * 100}
             strokeLinecap="round"
-            style={{ rotate: "-90deg", transformOrigin: "center" }}
+            style={{
+              r: radius,
+              rotate: "-90deg",
+              transformOrigin: "center",
+            }}
             {...(isIndeterminate ? { "data-indeterminate-arc": "" } : {})}
           />
         )}

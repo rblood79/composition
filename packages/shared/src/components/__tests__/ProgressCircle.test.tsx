@@ -108,7 +108,9 @@ describe("ProgressCircle — size → 지름 (rule height) + 선 굵기 (rule in
     );
     expect(html).toContain(`* ${diameter} / 1)`);
     expect(html).toContain(`stroke-width="${sw}"`);
-    expect(html).toContain(`r="calc(50% - ${sw / 2}px)"`);
+    // 반지름은 CSS `r` 로 준다 — SVG 속성 `r="calc(…)"` 는 WebKit 이 console 오류를 낸다 (그리기는 한다).
+    expect(html).toContain(`style="r:calc(50% - ${sw / 2}px)`);
+    expect(html).not.toContain('r="calc(');
     expect(html).not.toContain("viewBox");
   });
 });
