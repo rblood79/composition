@@ -11,12 +11,15 @@ import {
   findAssetRefs,
   hashFromRef,
 } from "../../../packages/shared/src/assets/assetBytes";
+import { readCatalogProjectIcons } from "../../../packages/shared/src/catalog/runtime/projectIcons";
 import type { AssetRef, AssetUrlResolver } from "@composition/shared";
 import type { ProjectContentV2 } from "@composition/shared/assets";
 
 export interface LoadedCatalogProject {
   document: CatalogDocument;
   extras: CatalogProjectFileExtras;
+  /** 파일이 싣고 온 아이콘 (이름 → path 데이터) — 세션을 만들기 전에 설치한다. 없으면 빈 표. */
+  icons: ReturnType<typeof readCatalogProjectIcons>;
   resolver: AssetUrlResolver;
   dispose(): void;
 }
@@ -45,6 +48,7 @@ export function loadedCatalogContent(
   ) {
     throw new Error("INVALID_PROJECT_DATA:fontRegistry");
   }
+  const icons = readCatalogProjectIcons(extras.icons);
   const refs = findAssetRefs(content);
   for (const ref of refs) {
     if (!assets.has(hashFromRef(ref) ?? ""))
@@ -68,6 +72,7 @@ export function loadedCatalogContent(
   return {
     document,
     extras,
+    icons,
     resolver: {
       resolveSync: (ref) => urls.get(ref) ?? null,
       ensure: async () => {},

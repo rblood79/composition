@@ -1,9 +1,17 @@
 import type { CatalogLibrary } from "../../../packages/shared/src/catalog/document/types";
 import { CatalogPreviewSession } from "../../../packages/shared/src/catalog/runtime/catalogPreviewSession";
+import {
+  installCoreIconData,
+  installProjectIconData,
+} from "../../../packages/shared/src/catalog/runtime/coreIconData";
 import { applyCatalogPreviewTheme } from "../../../packages/shared/src/catalog/runtime/domView";
 import { NullLayoutEngine } from "../../../packages/shared/src/catalog/runtime/nullLayoutEngine";
 import { catalogThemeState } from "../../../packages/shared/src/catalog/runtime/theme";
 import type { LoadedCatalogProject } from "./catalogProject";
+
+// 이 앱은 아이콘 전체를 싣지 않는다 — 기본 묶음만 처음부터, 나머지는 프로젝트 파일이 싣고 오거나
+// 처음 그릴 때 불러온다 (`coreIconData.ts`).
+installCoreIconData();
 
 /** The browser's `localStorage`, or none where it is blocked (a private window · a sandbox). */
 function browserStorage(): Storage | null {
@@ -18,6 +26,8 @@ export function createPublishedSession(
   project: LoadedCatalogProject,
   library: CatalogLibrary,
 ) {
+  // 파일이 싣고 온 아이콘 — 세션이 문서를 처음 읽기 전에 (없는 이름은 자리만 잡고 전체를 부른다).
+  installProjectIconData(project.icons);
   const session = new CatalogPreviewSession(library, {
     requestSnapshot: () => {},
     engine: () => new NullLayoutEngine(),

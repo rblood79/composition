@@ -12,6 +12,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { scanCoreIconNames } from "./coreIconNames.mjs";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -23,6 +24,22 @@ const OUTPUT_FILE = resolve(
   __dirname,
   "../src/icons/lucideIconData.generated.ts",
 );
+const CORE_OUTPUT_FILE = resolve(
+  __dirname,
+  "../src/icons/lucideCoreIconData.generated.ts",
+);
+
+/** 생성 파일의 한 줄 — `'name':{paths:[…],circles:[…]},` */
+function entryLine(name, data) {
+  const pathsStr = data.paths
+    .map((p) => `'${p.replace(/'/g, "\\'")}'`)
+    .join(",");
+  if (!data.circles) return `'${name}':{paths:[${pathsStr}]},\n`;
+  const circlesStr = data.circles
+    .map((c) => `{cx:${c.cx},cy:${c.cy},r:${c.r}}`)
+    .join(",");
+  return `'${name}':{paths:[${pathsStr}],circles:[${circlesStr}]},\n`;
+}
 
 /**
  * SVG points 속성을 path d 문자열로 변환
@@ -30,13 +47,23 @@ const OUTPUT_FILE = resolve(
  */
 function pointsToPathD(pts) {
   // 쉼표와 공백을 모두 분리자로 처리하여 개별 숫자 추출
-  const nums = pts.trim().split(/[\s,]+/).filter(Boolean);
+  const nums = pts
+    .trim()
+    .split(/[\s,]+/)
+    .filter(Boolean);
   if (nums.length < 4) return null; // 최소 2좌표(x,y 2쌍)
   const pairs = [];
   for (let i = 0; i < nums.length - 1; i += 2) {
     pairs.push(`${nums[i]} ${nums[i + 1]}`);
   }
-  return "M" + pairs[0] + pairs.slice(1).map((p) => " L" + p).join("");
+  return (
+    "M" +
+    pairs[0] +
+    pairs
+      .slice(1)
+      .map((p) => " L" + p)
+      .join("")
+  );
 }
 
 /**
@@ -105,8 +132,7 @@ function parseIconFile(content, fileName) {
   }
 
   // rect 요소 추출
-  const rectRegex =
-    /\[\s*"rect",\s*\{([\s\S]*?)\}/g;
+  const rectRegex = /\[\s*"rect",\s*\{([\s\S]*?)\}/g;
   while ((match = rectRegex.exec(nodeArrayStr)) !== null) {
     const attrs = match[1];
     const getAttr = (name) => {
@@ -207,7 +233,9 @@ async function main() {
 
   const files = await readdir(LUCIDE_ICONS_DIR);
   const jsFiles = files
-    .filter((f) => (f.endsWith(".js") || f.endsWith(".mjs")) && !f.endsWith(".map"))
+    .filter(
+      (f) => (f.endsWith(".js") || f.endsWith(".mjs")) && !f.endsWith(".map"),
+    )
     .sort();
 
   console.log(`Found ${jsFiles.length} icon files`);
@@ -246,8 +274,7 @@ async function main() {
     console.log("Skipped icons (first 10):", skippedNames.slice(0, 10));
   }
 
-  const lucideVersion =
-    require(lucidePkgJson).version ?? "unknown";
+  const lucideVersion = require(lucidePkgJson).version ?? "unknown";
 
   // Generate TypeScript
   let output = `/**
@@ -264,17 +291,7 @@ import type { LucideIconData } from './lucideIcons';
 /** Lucide 전체 아이콘 레지스트리 (~${icons.size}개) */
 export const LUCIDE_ICON_DATA: Record<string, LucideIconData> = {\n`;
 
-  for (const [name, data] of icons) {
-    const pathsStr = data.paths.map((p) => `'${p.replace(/'/g, "\\'")}'`).join(",");
-    if (data.circles) {
-      const circlesStr = data.circles
-        .map((c) => `{cx:${c.cx},cy:${c.cy},r:${c.r}}`)
-        .join(",");
-      output += `'${name}':{paths:[${pathsStr}],circles:[${circlesStr}]},\n`;
-    } else {
-      output += `'${name}':{paths:[${pathsStr}]},\n`;
-    }
-  }
+  for (const [name, data] of icons) output += entryLine(name, data);
 
   output += `};\n\n`;
 
@@ -294,6 +311,34 @@ export const LUCIDE_ICON_DATA: Record<string, LucideIconData> = {\n`;
   // Check file size
   const stats = await readFile(OUTPUT_FILE, "utf-8");
   console.log(`Output size: ${(stats.length / 1024).toFixed(1)} KB (raw)`);
+
+  // 기본 묶음 — Publish 가 처음부터 싣는 아이콘 (이름 고르기: coreIconNames.mjs)
+  const coreNames = scanCoreIconNames(
+    (name) => icons.has(name) || aliases.has(name),
+  );
+  let core = `/**
+ * Lucide 기본 묶음 (자동 생성) — Publish 가 처음부터 싣는 아이콘
+ *
+ * Publish 가 닿는 소스에 literal 로 적힌 아이콘 이름의 path 데이터다 (alias 는 그 이름 그대로).
+ * 나머지는 프로젝트 파일이 싣고 오거나 전체를 그때 불러온다 (iconRegistry.ts).
+ *
+ * 생성 스크립트: packages/rendering/scripts/extract-lucide-icons.mjs (이름: coreIconNames.mjs)
+ * lucide-react v${lucideVersion} 기준
+ *
+ * @generated
+ */
+
+import type { LucideIconData } from './iconRegistry';
+
+/** 기본 묶음 (${coreNames.length}개) */
+export const LUCIDE_CORE_ICON_DATA: Record<string, LucideIconData> = {\n`;
+  for (const name of coreNames)
+    core += entryLine(name, icons.get(name) ?? icons.get(aliases.get(name)));
+  core += `};\n`;
+  await writeFile(CORE_OUTPUT_FILE, core, "utf-8");
+  console.log(
+    `Generated: ${CORE_OUTPUT_FILE} (${coreNames.length} icons, ${(core.length / 1024).toFixed(1)} KB raw)`,
+  );
 }
 
 main().catch(console.error);

@@ -147,6 +147,7 @@ import {
   catalogNotificationBadgeText,
   cssVarToTokenRef,
   getIconData,
+  iconDataPending,
   resolveToken,
   resolveTextSourceText,
   type TokenRef,
@@ -1689,10 +1690,14 @@ export function catalogHiddenAtRest(
   }
   // A glyph whose icon name has no path data (an origin's unfilled `{icon}` placeholder): the DOM
   // `Icon` renders nothing for it (as the old Skia icon shape drew nothing), so no box either.
+  // (A name whose data is still to come — Publish carries no full icon set and is fetching it —
+  //  keeps its box: `Icon` fills the glyph when it arrives, and the session reads this again only
+  //  if the name turned out not to exist.)
   if (
     (node.bindingId === "icon" || node.bindingId === "illustration") &&
     node.props.iconName !== undefined &&
-    !getIconData(String(node.props.iconName))
+    !getIconData(String(node.props.iconName)) &&
+    !iconDataPending(String(node.props.iconName))
   )
     return true;
   if (

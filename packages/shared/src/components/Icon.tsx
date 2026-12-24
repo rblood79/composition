@@ -9,6 +9,7 @@ import {
   createContext,
   createElement,
   memo,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -19,7 +20,13 @@ import {
   type SlotProps,
 } from "react-aria-components/slots";
 import { useRenderProps } from "react-aria-components/useRenderProps";
-import { getIconData } from "@composition/rendering";
+import {
+  getIconData,
+  iconDataPending,
+  iconDataVersion,
+  subscribeIconData,
+  type LucideIconData,
+} from "@composition/rendering";
 
 const ICON_SIZE_MAP: Record<string, number> = {
   XS: 16,
@@ -52,18 +59,14 @@ export const IconContext =
 
 /** The glyph (lucide data) — memoized: a list's icons keep theirs while the wrapper re-renders. */
 const IconGlyph = memo(function IconGlyph({
-  iconName,
-  size,
+  data,
   strokeWidth,
   pxSize,
 }: {
-  iconName: string;
-  size: NonNullable<IconProps["size"]>;
+  data: LucideIconData;
   strokeWidth: number;
   pxSize: number | string;
 }) {
-  const data = getIconData(iconName, "lucide", size);
-  if (!data) return null;
   return (
     // 장식 글리프 — Icon 은 접근 가능한 이름을 싣지 않는다 (이름은 감싼 control 의 aria-label · Breadcrumb
     // 구분자는 RAC 목록 구조가 전달). lucide 기본값과 같다.
@@ -139,7 +142,12 @@ export function Icon(input: IconProps): ReactNode {
     ICON_SIZE_MAP[size] ??
     24;
 
-  if (!getIconData(iconName, "lucide", size)) return null;
+  // 없는 이름은 그리지 않는다. 데이터를 기다리는 이름 (`iconDataPending` — 아이콘 전체를 싣지 않는
+  //   Publish 가 전체를 부르는 중) 은 상자를 그대로 두고 글리프만 비운다: 도착했을 때 배치가 움직이지
+  //   않는다. 설치가 바뀌면 (도착) 다시 읽는다 — Builder · Preview 는 처음부터 전체라 바뀌지 않는다.
+  useSyncExternalStore(subscribeIconData, iconDataVersion, iconDataVersion);
+  const data = getIconData(iconName, "lucide", size);
+  if (!data && !iconDataPending(iconName)) return null;
 
   // 이름이 필요한 glyph의 role/aria와 data-*·DOM id·slot을 wrapper에 전달.
   //   id 를 통과시키는 이유: 렌더러(preview `renderCatalogDom` / publish `ElementRenderer`)가
@@ -169,11 +177,8 @@ export function Icon(input: IconProps): ReactNode {
       className: renderProps.className,
       ...dataProps,
     },
-    <IconGlyph
-      iconName={iconName}
-      size={size}
-      strokeWidth={strokeWidth}
-      pxSize={pxSize}
-    />,
+    data ? (
+      <IconGlyph data={data} strokeWidth={strokeWidth} pxSize={pxSize} />
+    ) : null,
   );
 }

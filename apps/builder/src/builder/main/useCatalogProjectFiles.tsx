@@ -149,8 +149,15 @@ export function useCatalogProjectFiles(options: {
       const designSystem = open
         ? await publishedDesignSystemFor(open.runtime.graph)
         : undefined;
+      const shipped = designSystem ? { ...content, designSystem } : content;
+      // The Publish app carries no full icon set (gzip 98 kB): the path data of the icons this
+      //   site names ships with it — any string of the content that is an icon's name. A name
+      //   that only shows up while the site runs (an API's value) is fetched there, then drawn.
+      const { catalogProjectIcons } =
+        await import("../../../../../packages/shared/src/catalog/runtime/projectIcons");
+      const icons = catalogProjectIcons(shipped);
       await openCatalogPublish(
-        designSystem ? { ...content, designSystem } : content,
+        icons ? { ...shipped, icons } : shipped,
         readStoredAsset,
       );
     } catch (error) {

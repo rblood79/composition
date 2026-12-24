@@ -4,7 +4,7 @@
  * Original source: https://github.com/adobe/react-spectrum
  * 원래 viewBox를 보존하며 DOM과 Canvas가 같은 경로를 소비한다.
  */
-import type { LucideIconData } from "./lucideIcons";
+import type { LucideIconData } from "./iconRegistry";
 
 const SEARCH: LucideIconData = {
   viewBoxSize: 20,

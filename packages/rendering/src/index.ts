@@ -98,13 +98,23 @@ export { isMenuSectionEntry, isMenuSeparatorEntry } from "./types/menu-items";
 
 export { isValidTokenRef } from "./types";
 
+// 아이콘 — 조회와 설치는 등록부 하나. 전체 데이터 · 이름 목록 (`./icons/lucideIcons`) 은 여기서 내보내지
+// 않는다: barrel 에 실리면 Publish 방문자 첫 로드에 gzip 98 kB 가 들어간다 (Builder 쪽이 직접 import).
 export {
   getIconData,
-  LUCIDE_ICON_NAMES,
-  ICON_NAMES,
-  LUCIDE_ALIASES,
-} from "./icons/lucideIcons";
-export type { LucideIconData } from "./icons/lucideIcons";
+  installedIconData,
+  installIconData,
+  setIconDataLoader,
+  iconDataPending,
+  subscribeIconData,
+  iconDataVersion,
+  onIconDataRefuted,
+} from "./icons/iconRegistry";
+export type {
+  LucideIconData,
+  IconDataSet,
+  IconDataTable,
+} from "./icons/iconRegistry";
 
 export { racStateAttrs, type RacStateInput } from "./utils/racStateAttrs";
 

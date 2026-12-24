@@ -82,6 +82,7 @@ const published = (document: CatalogDocument, library: CatalogLibrary) =>
     {
       document,
       extras: {},
+      icons: {},
       resolver: {
         resolveSync: () => null,
         ensure: async () => {},

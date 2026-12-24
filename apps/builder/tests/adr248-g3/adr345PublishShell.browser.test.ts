@@ -200,6 +200,7 @@ async function mount(
     {
       document: session.document,
       extras: {},
+      icons: {},
     } as unknown as LoadedCatalogProject,
     session.library,
   );

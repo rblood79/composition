@@ -128,6 +128,7 @@ import {
 import { isDerivedField } from "../../collections/derivedField";
 import { onFormulaEngineLoaded } from "../../collections/formula/engine";
 import { onThemeLaddersLoaded } from "./themeLadders";
+import { onIconDataRefuted } from "@composition/rendering";
 import { setDesignSystemBundleCss } from "../designSystem/bundleCss";
 import {
   notifyDesignSystemCurrent,
@@ -856,6 +857,17 @@ export class CatalogPreviewSession {
       this.currentRoot = this.createRoot();
       this.changed();
     };
+    // (Publish carries no full icon set: a glyph read before the set arrived kept its box without
+    //  knowing whether the name exists. A name that turned out not to exist gives its box back —
+    //  read again; names that do exist only fill their glyph (`Icon`), nothing is rebuilt. The
+    //  Builder's Preview installs the full set before any session, so this never fires there.)
+    this.stopRuntimeSubscriptions.push(
+      onIconDataRefuted(() => {
+        if (this.disposed || !this.runtime) return;
+        this.currentRoot = this.createRoot();
+        this.changed();
+      }),
+    );
     this.stopRuntimeSubscriptions.push(
       onThemeLaddersLoaded(reapplyTheme),
       // (ADR-345 2c — a set the theme names was prepared after the theme was read.)

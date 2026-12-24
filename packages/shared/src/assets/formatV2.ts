@@ -40,7 +40,12 @@ export interface V2AssetEntry {
  * ADR-345 Phase 4: `designSystem` — the one design system set a published site draws with (the
  * stored form + its generated CSS); only the publish step writes it, the Builder never reads it back.
  */
-export type V2PartKey = "document" | "fonts" | "designSystem";
+/**
+ * `icons` — the path data of the icons a published site's document names (`catalog/runtime/projectIcons.ts`);
+ * only the publish step writes it. The Publish app carries no full icon set: a file without the part
+ * still draws (the app fetches the full set when it meets a name it does not have).
+ */
+export type V2PartKey = "document" | "fonts" | "designSystem" | "icons";
 
 export interface ManifestV2 {
   formatVersion: typeof FORMAT_V2_VERSION;
@@ -61,6 +66,8 @@ export interface ProjectContentV2 {
   fontRegistry?: unknown;
   /** ADR-345 Phase 4 — the published site's set: `{definition, revision, css}` (publish only). */
   designSystem?: unknown;
+  /** The document's icons' path data: `{version: 1, lucide: {name: data}}` (publish only). */
+  icons?: unknown;
   currentPageId?: string | null;
   metadata?: unknown;
 }
@@ -157,6 +164,7 @@ export async function buildV2Generation(
   const optional: [V2PartKey, unknown][] = [
     ["fonts", content.fontRegistry],
     ["designSystem", content.designSystem],
+    ["icons", content.icons],
   ];
   for (const [key, value] of optional) {
     if (value === undefined) continue;
@@ -249,6 +257,7 @@ async function readGeneration(
       ...(values.designSystem !== undefined
         ? { designSystem: values.designSystem }
         : {}),
+      ...(values.icons !== undefined ? { icons: values.icons } : {}),
       currentPageId: manifest.editor?.currentPageId ?? null,
       ...(manifest.metadata !== undefined
         ? { metadata: manifest.metadata }

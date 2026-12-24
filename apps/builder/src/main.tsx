@@ -1,3 +1,6 @@
+// 아이콘 전체 — Canvas 는 동기로 조회한다. 다른 모듈보다 먼저 설치한다 (Publish 만 일부를 싣는다 —
+//   `@composition/rendering` `icons/iconRegistry.ts`).
+import "@composition/rendering/icons/lucideIcons";
 import { JSX, useLayoutEffect } from "react";
 import ReactDOM from "react-dom/client";
 import { LucideProvider } from "lucide-react";

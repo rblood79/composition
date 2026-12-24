@@ -5,6 +5,9 @@
  * Builder의 main.tsx와 완전히 분리됩니다.
  */
 
+// 아이콘 전체 — Preview 는 Builder 와 같은 chunk 를 쓴다 (Publish 만 일부를 싣는다 —
+//   `@composition/rendering` `icons/iconRegistry.ts`).
+import "@composition/rendering/icons/lucideIcons";
 import { injectPreviewBaseStyles } from "./baseStyles";
 
 // 컴포넌트 CSS 번들 (preview 순서 — 파일 머리말 참조). 컴포넌트 .tsx 는 CSS 를 싣지 않는다.

@@ -62,6 +62,7 @@ export const unitTest: TestUserConfig = {
   // main 의 실패 65 건 중 약 40 건). 더 긴 테스트는 지금처럼 자기 timeout 을 둔다.
   testTimeout: 30_000,
   setupFiles: [
+    "./src/test/iconData.ts",
     "./src/test/vmRealm.ts",
     "./src/test/rtlCleanup.ts",
     "./src/test/waitDefaults.ts",
@@ -121,6 +122,7 @@ export const parityTest: TestUserConfig = {
   // ADR-293 — 테마 색은 Preview 처럼 resolver snapshot 이 싣는다 (`preview-system.css` 는 계산하지 않는다 —
   // 없으면 `border: … var(--border)` 같은 선언이 무효가 돼 DOM leg 상자가 달라진다).
   setupFiles: [
+    "./src/test/iconData.ts",
     "./tests/parity/harness/setupThemeFont.ts",
     "./tests/parity/harness/setupPreviewThemeVars.ts",
     "./src/test/waitDefaults.ts",

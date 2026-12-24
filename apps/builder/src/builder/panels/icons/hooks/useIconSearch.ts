@@ -5,7 +5,7 @@
  */
 
 import { useMemo, useState, useDeferredValue } from "react";
-import { ICON_NAMES } from "@composition/rendering";
+import { ICON_NAMES } from "@composition/rendering/icons/lucideIcons";
 
 export function useIconSearch() {
   const [query, setQuery] = useState("");
