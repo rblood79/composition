@@ -37,6 +37,19 @@ export async function serveHarnessDist(distDir, port) {
       new URL(req.url, "http://x").pathname,
     ).replace(/^\/composition\/?/, "");
     let file = join(distDir, path);
+    // Publish 는 자기 빌드 (`vite.publish.config.ts`) 다 — Builder 만 빌드한 dist 에는 없다. 아래 SPA
+    // fallback 으로 넘기면 Builder 문서가 200 으로 나가, Publish 를 재는 하니스가 selector 대기에서
+    // 이유 없이 시간 초과한다.
+    if (
+      /^publish(\/|$)/.test(path) &&
+      !existsSync(join(distDir, "publish/index.html"))
+    ) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      res.end(
+        `${distDir} 에 publish/index.html 이 없다 — pnpm perf:build-dist 로 다시 빌드 (Builder 빌드 다음에 vite build --config vite.publish.config.ts)`,
+      );
+      return;
+    }
     // (디렉터리 진입 — Publish `publish/` 는 자기 index.html, ADR-305 Decision 6.)
     if (path && existsSync(file) && statSync(file).isDirectory())
       file = join(file, "index.html");

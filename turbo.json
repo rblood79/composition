@@ -4,7 +4,13 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**"],
-      "inputs": ["src/**", "package.json", "tsconfig.json", "vite.config.ts"]
+      "inputs": [
+        "src/**",
+        "package.json",
+        "tsconfig.json",
+        "vite.config.ts",
+        "vite.*.ts"
+      ]
     },
     "build:all": {
       "dependsOn": ["build"]

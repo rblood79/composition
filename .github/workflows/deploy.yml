@@ -78,6 +78,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
+      # builder 의 build 스크립트가 두 빌드를 차례로 돈다: Builder · Preview (vite.config.ts) → Publish
+      # (vite.publish.config.ts — 같은 dist 에 더한다).
       - name: Build project
         run: pnpm turbo run build --filter=@composition/builder
         env:
@@ -107,7 +109,8 @@ jobs:
         run: |
           node apps/builder/scripts/adr209-bundle-closure.mjs --repo . --dist apps/builder/dist --entry index.html --label builder --out /tmp/bundle-builder.json
           node apps/builder/scripts/adr209-bundle-closure.mjs --repo . --dist apps/builder/dist --entry preview.html --label preview --out /tmp/bundle-preview.json
-          # ADR-305 — Publish 별도 진입 (publish/index.html)
+          # ADR-305 — Publish 별도 진입 (publish/index.html). 자기 빌드 (vite.publish.config.ts) 라 앱을 정적으로
+          # 싣는다 — 이 initial 이 방문자 첫 로드 전부다.
           node apps/builder/scripts/adr209-bundle-closure.mjs --repo . --dist apps/builder/dist --entry publish/index.html --label publish --out /tmp/bundle-publish.json
           node -e '
             const read = (f) => JSON.parse(require("fs").readFileSync(f, "utf8")).initial.js.gzipBytes;

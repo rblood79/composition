@@ -20,13 +20,10 @@
 // 표식은 쉼표로 여럿 (`a=x,y` — 표식마다 chunk 를 하나 이상 잡아야 한다). 옮긴 컴포넌트는 catalog
 // DOM runtime chunk (`delegatedDom.runtime`) 에 실리므로 그 chunk 도 따로 잰다 — 예:
 // `--family dom-runtime=delegatedDom.runtime` (가족의 lazy 표식만 보면 그 증가를 못 본다).
-import {
-  readFileSync,
-  writeFileSync,
-  readdirSync,
-  statSync,
-  existsSync,
-} from "node:fs";
+// 표식은 그 진입이 닿는 chunk 안에서만 찾는다. Publish 는 자기 빌드라 Builder · Preview 의 chunk 이름이
+// 없을 수 있다 (`--entry publish/index.html` 에 `delegatedDom.runtime` 표식은 exit 3 — 그 runtime 은
+// Publish 의 진입 chunk 에 들어 있다).
+import { readFileSync, writeFileSync, statSync, existsSync } from "node:fs";
 import { resolve, dirname, join, relative, basename } from "node:path";
 import { gzipSync } from "node:zlib";
 import { execFileSync, execSync } from "node:child_process";
@@ -132,10 +129,13 @@ for (const m of html.matchAll(
 for (const m of html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g))
   seedCss.push(stripBase(m[1]));
 
+// 문장 경계에 `/` 를 둔다: rolldown 은 CSS 만 남은 import 자리에 `/* empty css */` 를 남기고 바로 다음
+// import 를 붙여 쓴다 (`/* empty css */import"./src-….js"`). 이 경계를 놓치면 그 chunk 와 그 아래 전부가
+// 초기 집합에서 빠진다 — 2026-12-24 까지 Preview 초기 JS 가 751,076 B 인데 336,657 B 로 기록됐다.
 const STATIC_IMPORT =
-  /(?:^|[;}\s])import(?:\s*[\w$*{}\s,]*?\s*from)?\s*["']([^"']+)["']/g;
+  /(?:^|[;}\s/])import(?:\s*[\w$*{}\s,]*?\s*from)?\s*["']([^"']+)["']/g;
 const STATIC_EXPORT =
-  /(?:^|[;}\s])export\s*[\w$*{}\s,]*?\s*from\s*["']([^"']+)["']/g;
+  /(?:^|[;}\s/])export\s*[\w$*{}\s,]*?\s*from\s*["']([^"']+)["']/g;
 const DYNAMIC_IMPORT = /import\(\s*["'`]([^"'`]+)["'`]\s*\)/g; // rolldown 은 backtick 으로 낸다
 const cache = new Map();
 function readJs(rel) {
@@ -193,10 +193,29 @@ const dynamicTargets = [
   ...new Set(initialJs.flatMap((f) => readJs(f).dynamics)),
 ].sort();
 
-const assetsDir = existsSync(join(dist, "assets")) ? "assets" : ".";
-const lazyEntries = readdirSync(join(dist, assetsDir))
-  .filter((f) => f.endsWith(".js") && f.includes(lazyMarker))
-  .map((f) => `${assetsDir}/${f}`);
+// 이름 표식은 이 진입이 닿는 chunk (정적 · 동적 import 를 끝까지 따라간 집합) 안에서만 찾는다. dist 에는
+// 다른 빌드의 chunk 가 같이 있다 — Publish 는 자기 빌드 (`vite.publish.config.ts`) 라 `dist/assets` 에
+// 같은 이름 표식의 chunk 가 빌드마다 하나씩 있고, 폴더 전체에서 찾으면 남의 빌드 것까지 합산한다.
+function reachable(seeds) {
+  const seen = new Set();
+  const stack = [...seeds];
+  while (stack.length) {
+    const rel = stack.pop();
+    if (seen.has(rel)) continue;
+    if (!existsSync(join(dist, rel))) continue;
+    seen.add(rel);
+    const { statics, dynamics } = readJs(rel);
+    for (const dep of statics) stack.push(dep);
+    for (const dep of dynamics) stack.push(dep);
+  }
+  return [...seen].sort();
+}
+const entryChunks = reachable(seedJs);
+const chunksNamed = (markers) =>
+  entryChunks.filter(
+    (f) => f.endsWith(".js") && markers.some((m) => basename(f).includes(m)),
+  );
+const lazyEntries = chunksNamed([lazyMarker]);
 const lazyClosure = closure(lazyEntries).filter((f) => !initialSet.has(f));
 
 const familyArgs = args.flatMap((arg, i) =>
@@ -222,9 +241,7 @@ for (const spec of familyArgs) {
     console.error(`family spec has an empty marker: ${spec}`);
     process.exit(2);
   }
-  const entries = readdirSync(join(dist, assetsDir))
-    .filter((f) => f.endsWith(".js") && markers.some((m) => f.includes(m)))
-    .map((f) => `${assetsDir}/${f}`);
+  const entries = chunksNamed(markers);
   const missed = markers.filter(
     (m) => !entries.some((entry) => basename(entry).includes(m)),
   );
