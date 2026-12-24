@@ -13,7 +13,13 @@ import {
   chartInkGradientMean,
   chartInkIsWhite,
 } from "@composition/rendering";
-import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 type Rgba = [number, number, number, number];
 
@@ -174,13 +180,26 @@ export function computeChartInks(
 const sameInks = (a: Map<string, string>, b: Map<string, string>) =>
   a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 
-/** scene 의 `inkOn` 자리들의 글자색 — `root` 는 scene 을 그리는 요소 (시리즈 변수 · 바탕을 그 자리에서 읽는다). */
-export function useChartInks(
-  root: RefObject<Element | null>,
-  spots: readonly ChartInkSpot[],
-): ReadonlyMap<string, string> {
+/**
+ * scene 의 `inkOn` 자리들의 글자색. `attach` 는 scene 을 그리는 요소의 ref 다 (시리즈 변수 · 바탕을 그 자리에서
+ * 읽는다).
+ *
+ * 그 요소는 이 hook 을 부른 컴포넌트의 effect **뒤** commit 에 붙을 수 있다 (Recharts `Customized` 안의 그림
+ * 층). 그래서 붙는 순간 다시 그린다 — 부른 쪽이 다시 그려질 다른 이유 (그리기 모듈 도착 · 크기 측정) 에 기대면,
+ * 그 이유가 먼저 끝난 차트는 글자색을 한 번도 읽지 못하고 첫 프레임의 CSS 상대 색으로 남는다 (2026-12-25).
+ */
+export function useChartInks(spots: readonly ChartInkSpot[]): {
+  inks: ReadonlyMap<string, string>;
+  attach: (element: Element | null) => void;
+} {
+  const root = useRef<Element | null>(null);
   const [inks, setInks] = useState<Map<string, string>>(() => new Map());
   const [themeTick, setThemeTick] = useState(0);
+  const [attachTick, setAttachTick] = useState(0);
+  const attach = useCallback((element: Element | null) => {
+    root.current = element;
+    if (element) setAttachTick((t) => t + 1);
+  }, []);
   const key = spots.map((s) => chartInkKey(s.index, s.alpha)).join(",");
   useEffect(() => {
     if (!key || typeof MutationObserver === "undefined") return;
@@ -201,5 +220,6 @@ export function useChartInks(
     setInks((prev) => (sameInks(prev, next) ? prev : next));
   });
   void themeTick;
-  return inks;
+  void attachTick;
+  return { inks, attach };
 }

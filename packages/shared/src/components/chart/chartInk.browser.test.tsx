@@ -5,6 +5,7 @@
  *
  * 외부 oracle = 브라우저가 계산한 글자 · 칸의 `fill` (computed style). 테마는 Preview 와 같은 경로로 싣는다.
  */
+import { useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -246,5 +247,46 @@ describe("옅은 칠 위 글자 (`inkAlpha` — funnel 깔때기 열 글자, 202
     expect(
       contrast("#000000", "rgba(60, 60, 60, 0.5)", "#ffffff"),
     ).toBeGreaterThan(4.5);
+  });
+});
+
+describe("그림 층이 host 의 effect 뒤 commit 에 붙는 경우 (Recharts `Customized`, 2026-12-25)", () => {
+  // Publish 에서 차트 계산 코드를 첫 로드 밖으로 옮기자 드러났다: family 그리기 모듈이 host 의 첫 렌더보다 먼저
+  // 와 있으면 host 는 한 번만 그려지고, 그 뒤 commit 에 붙는 그림 층은 아무도 다시 읽지 않았다 — 칸 안 글자가
+  // 첫 프레임의 CSS 상대 색 (알파 무시) 으로 남았다 (실측 10 회 중 5 회, 깔때기 글자가 검정 대신 흰색).
+  it("host 가 다시 그려질 다른 이유가 없어도, 그림 층이 붙는 순간 글자색을 계산한다", async () => {
+    const { useChartInks, chartInkKey } = await import("./useChartInks");
+    const SPOTS = [{ index: 0 }, { index: 0, alpha: 0.5 }];
+    function Layer({ attach }: { attach: (node: SVGGElement | null) => void }) {
+      // 한 commit 늦게 붙는다 (host 의 layout effect 는 이미 빈 자리를 보고 끝났다).
+      const [shown, setShown] = useState(false);
+      useEffect(() => setShown(true), []);
+      return shown ? <g ref={attach} data-layer="" /> : null;
+    }
+    function Host() {
+      const { inks, attach } = useChartInks(SPOTS);
+      return (
+        <svg
+          data-ink={inks.get(chartInkKey(0)) ?? ""}
+          data-ink-half={inks.get(chartInkKey(0, 0.5)) ?? ""}
+        >
+          <Layer attach={attach} />
+        </svg>
+      );
+    }
+    host = document.createElement("div");
+    host.style.setProperty("--chart-series-1", "rgb(60, 60, 60)");
+    host.style.background = "#ffffff";
+    document.body.append(host);
+    root = createRoot(host);
+    root.render(<Host />);
+    await vi.waitFor(() =>
+      expect(host!.querySelector("[data-layer]")).not.toBeNull(),
+    );
+    const svg = host.querySelector("svg")!;
+    await vi.waitFor(() =>
+      expect(svg.getAttribute("data-ink")).toBe("#ffffff"),
+    );
+    expect(svg.getAttribute("data-ink-half")).toBe("#000000");
   });
 });
