@@ -56,7 +56,16 @@ import {
   resolveRetainedParagraph,
   retainParagraph,
 } from "./retainedParagraph";
-import { resolveCssBaselineCorrection } from "./textGlyphCentering";
+import {
+  baselineCorrection,
+  expectsOneLine,
+  rebreaksHintedLines,
+  resolveCssBaselineCorrection,
+  resolveNowrapAlignOffset,
+  snapLineTopToDevice,
+} from "./textGlyphCentering";
+import { measureCssLineBox } from "../utils/cssLineBoxMetrics";
+import { withTextInk } from "./textInkPaint";
 import {
   cssLetterSpacingShift,
   resolveCssDecorationLines,
@@ -294,7 +303,15 @@ export function renderText(
       new ck.ParagraphStyle({ textStyle: style }),
       skiaFontManager.getFontCollection(),
     );
-    builder.pushStyle(new ck.TextStyle(style));
+    // (The ink every paragraph takes — `withTextInk`: a token's label is the weight of the
+    //  Preview's whatever its color.)
+    const textStyle = new ck.TextStyle(style);
+    if (
+      !withTextInk(ck, style.color, (fg, bg) =>
+        builder.pushPaintStyle(textStyle, fg, bg),
+      )
+    )
+      builder.pushStyle(textStyle);
     builder.addText(text);
     const paragraph = builder.build();
     builder.delete();
@@ -302,8 +319,14 @@ export function renderText(
     return paragraph;
   };
 
-  // The painted baseline at the CSS line box's (`resolveCssBaselineCorrection`): SkParagraph rounds
-  // it to whole px, Chrome rounds the font's ascent · descent instead.
+  const devicePixelRatio =
+    typeof globalThis.devicePixelRatio === "number"
+      ? globalThis.devicePixelRatio
+      : undefined;
+  // The painted baseline at the CSS line box's: SkParagraph rounds it to whole px, Chrome works in
+  // device px. The DOM's own line box of this font and line height is read first (as a text record's
+  // `baseline` is — `measureCssLineBox`); the same rule from the font's box where no layout measures
+  // (`resolveCssBaselineCorrection`).
   const cssBaselineShift = (paragraph: Paragraph): number => {
     const baseline = paragraph.getLineMetrics()[0]?.baseline;
     if (baseline === undefined) return 0;
@@ -311,10 +334,21 @@ export function renderText(
       return node.text!.baseline - Math.round(baseline);
     const lineHeight = node.text!.lineHeight;
     if (!lineHeight) return 0;
+    const fontFamily = cssFontFamilyList(node.text!.fontFamilies);
+    const fontWeight = node.text!.fontWeight ?? 400;
+    const measured = measureCssLineBox({
+      fontFamily,
+      fontSize: node.text!.fontSize,
+      fontWeight,
+      ...(node.text!.fontStyle ? { fontStyle: "italic" } : {}),
+      lineHeight: lineHeight / node.text!.fontSize,
+      ...(node.text!.locale ? { locale: node.text!.locale } : {}),
+    });
+    if (measured) return baselineCorrection(measured.baseline, baseline);
     const font = measureFontBox(
-      cssFontFamilyList(node.text!.fontFamilies),
+      fontFamily,
       node.text!.fontSize,
-      node.text!.fontWeight ?? 400,
+      fontWeight,
       node.text!.locale,
     );
     if (!font) return 0;
@@ -323,8 +357,20 @@ export function renderText(
       fontAscent: font.ascent,
       fontDescent: font.descent,
       paragraphBaseline: baseline,
+      devicePixelRatio,
     });
   };
+
+  // The text block as CSS sizes it: each line is the line height (SkParagraph rounds a line's own —
+  // a 13.2px line reports 13). Runs of their own sizes grow their lines: the paragraph's height.
+  const cssBlockHeight = (paragraph: Paragraph): number => {
+    const lineHeight = node.text!.lineHeight;
+    if (!lineHeight || alignedRuns) return paragraph.getHeight();
+    return Math.max(1, paragraph.getLineMetrics().length) * lineHeight;
+  };
+  // (The line box's top lands on the device px grid, as Chrome paints its text.)
+  const lineTop = (top: number): number =>
+    snapLineTopToDevice(top, devicePixelRatio);
 
   const computeDrawY = (paragraph: Paragraph): number => {
     const verticalAlign = node.text!.verticalAlign;
@@ -344,9 +390,10 @@ export function renderText(
       const contentHeight =
         node.height - node.text!.paddingTop - (node.text!.paddingBottom ?? 0);
       return (
-        node.text!.paddingTop +
-        Math.max(0, (contentHeight - paragraph.getHeight()) / 2) +
-        cssBaselineShift(paragraph)
+        lineTop(
+          node.text!.paddingTop +
+            Math.max(0, (contentHeight - cssBlockHeight(paragraph)) / 2),
+        ) + cssBaselineShift(paragraph)
       );
     }
 
@@ -356,16 +403,16 @@ export function renderText(
       verticalAlign === "top" ||
       verticalAlign === "baseline"
     ) {
-      return node.text!.paddingTop + shift;
+      return lineTop(node.text!.paddingTop) + shift;
     }
-    const textHeight = paragraph.getHeight();
+    const textHeight = cssBlockHeight(paragraph);
     switch (verticalAlign) {
       case "middle":
-        return (node.height - textHeight) / 2 + shift;
+        return lineTop((node.height - textHeight) / 2) + shift;
       case "bottom":
-        return node.height - textHeight + shift;
+        return lineTop(node.height - textHeight) + shift;
       default:
-        return node.text!.paddingTop + shift;
+        return lineTop(node.text!.paddingTop) + shift;
     }
   };
 
@@ -768,6 +815,10 @@ export function renderText(
 
     let renderableText = alignedRuns ? richText : processedText;
     let effectiveLayoutWidth = isEllipsis ? node.text.maxWidth : layoutMaxWidth;
+    /** The line breaks are Canvas 2D's (`measureWithCanvas2D` — ADR-051). */
+    let hinted = false;
+    /** Hinted lines the paragraph broke again by its own measure — its lines are the layout's. */
+    let rebroken = false;
 
     if (!alignedRuns && !isEllipsis && layoutMaxWidth < 100000) {
       // ADR-051: Canvas 2D Break Hint Injection
@@ -794,6 +845,7 @@ export function renderText(
           c2dStyle,
           layoutMaxWidth,
         );
+        hinted = true;
         renderableText = c2dResult.hintedText;
         // +1: Canvas 2D↔CanvasKit sub-pixel 차이로 인한 오발 줄바꿈 방지
         effectiveLayoutWidth = Math.max(
@@ -895,7 +947,21 @@ export function renderText(
           fontSize,
         ),
       });
-    builder.pushStyle(runTextStyle(node.text.fontSize));
+    // (The glyphs' paint: the style's color through `withTextInk` — one ink for every color.)
+    const pushRun = (
+      target: typeof builder,
+      fontSize: number,
+      run?: SkiaTextRun,
+    ): void => {
+      const style = runTextStyle(fontSize, run);
+      if (
+        !withTextInk(ck, run?.color ?? node.text!.color, (fg, bg) =>
+          target.pushPaintStyle(style, fg, bg),
+        )
+      )
+        target.pushStyle(style);
+    };
+    pushRun(builder, node.text.fontSize);
     if (alignedRuns) {
       // ADR-299 — each run in its own style over the node's (the small-caps synthesis inside it).
       const addPart = (text: string, run?: SkiaTextRun) => {
@@ -909,7 +975,7 @@ export function renderText(
             builder.addText(part.text);
             continue;
           }
-          builder.pushStyle(runTextStyle(size * SMALL_CAPS_SCALE, run));
+          pushRun(builder, size * SMALL_CAPS_SCALE, run);
           builder.addText(part.text);
           builder.pop();
         }
@@ -917,9 +983,7 @@ export function renderText(
       let at = 0;
       for (const run of alignedRuns) {
         if (run.start > at) addPart(renderableText.slice(at, run.start));
-        builder.pushStyle(
-          runTextStyle(run.fontSize ?? node.text.fontSize, run),
-        );
+        pushRun(builder, run.fontSize ?? node.text.fontSize, run);
         if (run.chip) {
           const chipText = chipTextParagraph(
             run,
@@ -938,10 +1002,9 @@ export function renderText(
       if (at < renderableText.length) addPart(renderableText.slice(at));
     } else if (synthSmallCaps) {
       // 소문자 run 만 축소 TextStyle 로 — 공백 · 숫자 · 한글 · 대문자는 본문 크기 (Chrome 합성과 같다).
-      const smallStyle = runTextStyle(node.text.fontSize * SMALL_CAPS_SCALE);
       for (const run of splitSmallCapsRuns(renderableText, fontVariantStr)) {
         if (run.small) {
-          builder.pushStyle(smallStyle);
+          pushRun(builder, node.text.fontSize * SMALL_CAPS_SCALE);
           builder.addText(run.text);
           builder.pop();
         } else {
@@ -970,11 +1033,10 @@ export function renderText(
             skiaFontManager.getFontCollection(),
           ),
         );
-        narrow.pushStyle(
-          runTextStyle(
-            alignedRuns?.[0]?.fontSize ?? node.text.fontSize,
-            alignedRuns?.[0],
-          ),
+        pushRun(
+          narrow,
+          alignedRuns?.[0]?.fontSize ?? node.text.fontSize,
+          alignedRuns?.[0],
         );
         narrow.addText(`${first}\u2026`);
         paragraph.delete();
@@ -982,6 +1044,44 @@ export function renderText(
         paragraph.layout(100000);
         paragraph.layout(Math.ceil(paragraph.getMaxIntrinsicWidth()) + 1);
       }
+    }
+
+    // A hinted line the paragraph broke again inside a word: Canvas 2D measured the word's piece
+    // narrower than it is drawn (it has no font features — `CATALOG_FONT_FEATURES`), so its break
+    // left a piece that does not fit and CanvasKit dropped the last letter to a line of its own
+    // (2026-12-24: a `<textarea>`'s long word — "…ghij" 231.25 measured, 233.59 drawn, in 232). The
+    // word breaks where the paragraph's own shaping says — the DOM's too, with the same features —
+    // from the text as given, at the width the layout measured its lines (`catalogTextMeasure`).
+    if (
+      hinted &&
+      !synthSmallCaps &&
+      rebreaksHintedLines({
+        wordBreak,
+        overflowWrap,
+        hintLines: renderableText.split("\n").length,
+        paragraphLines: paragraph.getLineMetrics().length,
+      })
+    ) {
+      const own = scope.track(
+        ck.ParagraphBuilder.MakeFromFontCollection(
+          paraStyle,
+          skiaFontManager.getFontCollection(),
+        ),
+      );
+      renderableText = preprocessBreakWordText(
+        ck,
+        paraStyle,
+        fontMgr,
+        processedText,
+        layoutMaxWidth,
+      );
+      pushRun(own, node.text.fontSize);
+      own.addText(renderableText);
+      paragraph.delete();
+      paragraph = own.build();
+      effectiveLayoutWidth = layoutMaxWidth + CATALOG_LINE_FIT_SLACK;
+      paragraph.layout(effectiveLayoutWidth);
+      rebroken = true;
     }
 
     // ADR-299 — the measure's wrap width (`paragraphMetrics`: no less than min-content unless the
@@ -1024,8 +1124,7 @@ export function renderText(
       !alignedRuns &&
       !isEllipsis &&
       layoutMaxWidth < 100000 &&
-      !renderableText.includes("\n") &&
-      renderableText === processedText
+      expectsOneLine(renderableText, processedText, rebroken)
     ) {
       const lineMetrics = paragraph.getLineMetrics();
       if (lineMetrics.length > 1) {
@@ -1047,25 +1146,22 @@ export function renderText(
         alignOffset = -widthDiff;
       }
     } else if (!isEllipsis && layoutMaxWidth >= 100000) {
-      // nowrap/pre + 명시 maxWidth 밴드 + center/right 정렬 (ADR-151 후속 2026-07-17):
-      // nowrap 은 위(:566)에서 paragraph 를 intrinsic 폭으로 재layout 하므로 paragraph
-      // 내부 align 이 무효가 된다 (폭 == 글자 폭) — CSS 는 white-space:nowrap 이어도
-      // text-align 을 유지하므로 밴드 내 외부 offset 으로 정렬을 복원한다.
-      // (발견 사례: 옛 IllustratedMessage placeholder ○ glyph 가 박스 좌측에 붙었다 — DOM 은
-      // flex center. calendar 요일 등 nowrap+center escape 전반 동일 계열.)
-      const band = node.text.maxWidth;
-      if (
-        typeof band === "number" &&
-        band < 100000 &&
-        band > effectiveLayoutWidth
-      ) {
-        const bandDiff = band - effectiveLayoutWidth;
-        if (textAlign === ck.TextAlign.Center) {
-          alignOffset = bandDiff / 2;
-        } else if (textAlign === ck.TextAlign.Right) {
-          alignOffset = bandDiff;
-        }
-      }
+      // nowrap/pre + center/right 정렬 (ADR-151 후속 2026-07-17): nowrap 은 위에서 paragraph 를 자기
+      // 폭 (올림 + 1) 으로 재layout 하므로 paragraph 내부 align 은 그 폭 안에서만 동작한다 — CSS 는
+      // white-space:nowrap 이어도 밴드 (`maxWidth`) 안에서 text-align 을 유지하므로 남는 만큼을 밖에서
+      // 옮긴다 (`resolveNowrapAlignOffset` — 밴드가 글자 폭과 같을 때도: 올림한 폭의 절반만큼 오른쪽에
+      // 그려졌다, 2026-12-24 ActionButton · ToggleButton · Pagination).
+      alignOffset = resolveNowrapAlignOffset({
+        align:
+          textAlign === ck.TextAlign.Center
+            ? "center"
+            : textAlign === ck.TextAlign.Right
+              ? "right"
+              : "left",
+        band: node.text.maxWidth,
+        lineWidth: paragraph.getMaxIntrinsicWidth(),
+        layoutWidth: effectiveLayoutWidth,
+      });
     }
 
     retainParagraph(node, paragraph, key, fontMgr, alignOffset);

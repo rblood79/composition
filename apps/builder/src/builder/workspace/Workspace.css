@@ -578,7 +578,10 @@
     top: 0;
     left: 0;
     transform-origin: 0 0;
-    outline: 1px solid var(--border);
+    /* (The Canvas's page line — `catalogOverlay.ts`: the same token, one screen px at any zoom.
+       The frame is scaled by the camera, so its line is divided by that scale.) */
+    outline: calc(1px / var(--catalog-preview-scale, 1)) solid
+      var(--border-hover);
   }
 
   /* Builder Canvas 컨테이너 조정 */

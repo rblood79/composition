@@ -1074,10 +1074,11 @@ const TABLE_CELL_CARRIED_TEXT = new Set([
   "textOverflow",
 ]);
 const RULE_CARRIED_TEXT_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  Input: new Set(["whiteSpace"]),
+  // (A TextArea's Input: its `pre-wrap` and its word breaking — the part rule's.)
+  Input: new Set(["whiteSpace", "overflowWrap"]),
   // (S2 체크리스트 §4.1: a TokenInput's `pre-wrap` keeps its `\n` lines, a Token's `nowrap` its run —
-  //  the measure and the paragraph read them, as the DOM.)
-  TokenInput: new Set(["whiteSpace"]),
+  //  the measure and the paragraph read them, as the DOM. Its `anywhere` breaks a long word.)
+  TokenInput: new Set(["whiteSpace", "overflowWrap"]),
   Token: new Set(["whiteSpace"]),
   ProgressBarValue: new Set(["whiteSpace"]),
   MeterValue: new Set(["whiteSpace"]),
@@ -1330,6 +1331,7 @@ function ruleShapeInput(
     theme: root.colorMode,
     singleLine: root.textKeptOnOneLine(node.id),
     truncates: inputTruncates(root, node, rule),
+    ...(inputClips(root, node, rule) ? { clips: true } : {}),
     ...(childPrimitive ? { childPrimitive } : {}),
   };
 }
@@ -1387,6 +1389,30 @@ function inputTruncates(
     | Readonly<Record<string, { styles?: Readonly<Record<string, string>> }>>
     | undefined;
   return selectors?.["&:is(input)"]?.styles?.["text-overflow"] === "ellipsis";
+}
+
+/**
+ * Whether a field's Input cuts its text at its box: a TextArea's — the Input rule's `<textarea>`
+ * block says so (the generated sheet's `overflow`; the DOM scrolls what is cut, the Canvas draws
+ * the top of it).
+ */
+function inputClips(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  rule: CatalogRuleShapeInput["rule"],
+): boolean {
+  if (root.typeOf(node) !== "Input") return false;
+  const field = catalogFieldOfInput(
+    node,
+    (id) => root.canvasInputs.get(id),
+    root.typeOf,
+  );
+  if (!field || root.typeOf(field) !== "TextArea") return false;
+  const selectors = rule.structure?.composition?.rootSelectors as
+    | Readonly<Record<string, { styles?: Readonly<Record<string, string>> }>>
+    | undefined;
+  const overflow = selectors?.["&:is(textarea)"]?.styles?.overflow;
+  return overflow !== undefined && overflow !== "visible";
 }
 
 /**
@@ -2757,10 +2783,10 @@ function bindInColorMode(
   /** The scrollbar each scroll/auto box was registered with (an update compares against it). */
   const scrollbars = new Map<string, string>();
   /**
-   * Overlay scrollbars: a box's thumb is in the table from a scroll until its linger ends, and a
-   * resting box has none (the DOM's is the browser's overlay bar) — an axis each: the browser
-   * shows the bar of the axis that scrolled. `endScrollbar` clears an ended one — set once the
-   * stream exists.
+   * Overlay scrollbars: a box's thumb is in the table from a scroll until its linger ends — whole,
+   * then fading — and a resting box has none (the DOM's is the browser's overlay bar) — an axis
+   * each: the browser shows the bar of the axis that scrolled. `endScrollbar` writes a fading
+   * thumb's step and clears an ended one — set once the stream exists.
    */
   let endScrollbar: (id: string) => void = () => {};
   const shownScrollbars = {
@@ -2857,9 +2883,22 @@ function bindInColorMode(
             axes,
           })
         : undefined;
-    return scrollbar
-      ? { scrollTop, scrollLeft, bar: { scrollbar, colorMode: root.colorMode } }
-      : { scrollTop, scrollLeft };
+    if (!scrollbar) return { scrollTop, scrollLeft };
+    // (A thumb past its hold fades: its share of the thumb's own alpha, an axis each.)
+    const vertical = shownScrollbars.y.opacity(id);
+    const horizontal = shownScrollbars.x.opacity(id);
+    const fading =
+      (scrollbar.vertical && vertical < 1) ||
+      (scrollbar.horizontal && horizontal < 1);
+    return {
+      scrollTop,
+      scrollLeft,
+      bar: {
+        scrollbar,
+        colorMode: root.colorMode,
+        ...(fading ? { opacity: { vertical, horizontal } } : {}),
+      },
+    };
   };
   const withScrollbar = (
     node: CatalogConsumerNode,
@@ -4399,10 +4438,10 @@ function bindInColorMode(
       return true;
     };
     /**
-     * An axis of a box's scrollbar ended its linger (a timer, outside any update): its entry drops
-     * that thumb (the other axis's stays while it lingers), and its box draws again at the update
-     * the Canvas is told to run — the path a scroll takes (`pendingProperty`: nothing recorded).
-     * The thumb is drawn inside the box's clip.
+     * An axis of a box's scrollbar faded a step or ended its linger (a timer, outside any update):
+     * its entry takes that thumb's share, or drops it (the other axis's stays while it lingers),
+     * and its box draws again at the update the Canvas is told to run — the path a scroll takes
+     * (`pendingProperty`: nothing recorded). The thumb is drawn inside the box's clip.
      */
     endScrollbar = (id) => {
       const node = scrollNodeAt(id);

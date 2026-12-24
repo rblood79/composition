@@ -196,6 +196,10 @@ describe("Compare Mode Preview frame", () => {
         `translate(${40 + rect.x * 0.5}px, ${-30 + rect.y * 0.5}px) scale(0.5)`,
       );
       expect(box().style.width).toBe(`${rect.width}px`);
+      // (Its outline is the Canvas page line — one screen px: the sheet divides by this scale.)
+      expect(box().style.getPropertyValue("--catalog-preview-scale")).toBe(
+        "0.5",
+      );
       // A breakpoint switch replaces the root: the box follows the new page box.
       act(() => workspace.setBreakpoint("mobile"));
       const mobile = workspace.root.pageFrameRects().get(pageId!)!;

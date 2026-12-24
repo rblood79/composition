@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { GANTT_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
-import { CATALOG_GANTT_LIST_HEADER_LINE } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
+import { catalogGanttListHeaderLine } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import {
   insertNodes,
   setFields,
@@ -133,7 +133,7 @@ describe("Gantt group height", () => {
     const wrapper = box(name.id);
     expect(header.height).toBeGreaterThan(wrapper.height * 2);
     expect(wrapper.y + wrapper.height / 2).toBeCloseTo(
-      header.y + (header.height - CATALOG_GANTT_LIST_HEADER_LINE) / 2,
+      header.y + (header.height - catalogGanttListHeaderLine()) / 2,
       4,
     );
   });

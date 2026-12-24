@@ -37,6 +37,11 @@ export interface ScrollNode {
     readonly scrollbar: ScrollbarGeometry;
     /** The root's color mode: the thumb is dark on a light scheme and light on a dark one. */
     readonly colorMode: "light" | "dark";
+    /** A thumb fading out after its hold (`createCatalogScrollbarLinger`): 0 … 1; absent = whole. */
+    readonly opacity?: {
+      readonly vertical?: number;
+      readonly horizontal?: number;
+    };
   };
 }
 

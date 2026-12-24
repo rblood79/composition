@@ -473,5 +473,10 @@
     text-overflow: ellipsis;
   }
 
+  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(textarea) {
+    resize: none;
+    overflow: auto;
+  }
+
 
 } /* @layer components */

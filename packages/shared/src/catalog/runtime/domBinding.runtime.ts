@@ -212,6 +212,7 @@ import {
 } from "../document/itemLinks";
 
 import { catalogTokenValue } from "../document/themedToken";
+import { catalogPartConditionProps } from "../document/derivedVariantProps";
 import { catalogFrameElementType } from "../document/frameElementType";
 import { catalogTextElementType } from "../document/textElementType";
 import { CatalogMainFrame, CatalogPageBody } from "./pageMain.components";
@@ -479,7 +480,8 @@ import {
 } from "./tableTracks";
 import {
   CATALOG_CELL_LINE_PROP,
-  CATALOG_GANTT_LIST_HEADER_LINE,
+  catalogCellLineWidth,
+  catalogGanttListHeaderLineCss,
   CATALOG_CELL_COLUMN_PROP,
   CATALOG_CELL_EDITED_PROP,
   CATALOG_CELL_ROW_EDIT_PROP,
@@ -3503,6 +3505,9 @@ const RULE_TEXT_BOX_CSS: Readonly<
     whiteSpace: String(value) as CSSProperties["whiteSpace"],
   }),
   textOverflow: (value) => ({ textOverflow: String(value) }),
+  overflowWrap: (value) => ({
+    overflowWrap: String(value) as CSSProperties["overflowWrap"],
+  }),
 };
 
 const AUTHORED_CSS: Readonly<
@@ -3924,7 +3929,7 @@ function ruleDom(
     //  room the Canvas lays out, `compositionRoot.ts`. `tableColumns.ts` `gap` marks the Builder's
     //  nested rows alone: a Preview's rows are flat, their line their Row's.)
     ...(node.props[CATALOG_CELL_LINE_PROP] === "gap"
-      ? { marginBottom: 1 }
+      ? { marginBottom: catalogCellLineWidth() }
       : {}),
   };
   // (The resolved static scheme — an `auto`'s backdrop scheme, a group's — over the prop; an empty
@@ -4519,7 +4524,7 @@ function ruleDom(
           alignContent: "center",
           paddingInline: "inherit",
           overflow: "hidden",
-          borderBottom: `${CATALOG_GANTT_LIST_HEADER_LINE}px solid var(--border)`,
+          borderBottom: `${catalogGanttListHeaderLineCss()} solid var(--border)`,
           // (The start side's edge column: its end line in its last pixel, where its body cells
           //  draw their pinned edge — the time axis right after it draws no start tick line.)
           ...(node.props._pinnedEdge === true && node.props._pinned === "start"
@@ -5544,6 +5549,8 @@ const authoredRank = ([key]: [string, unknown]) =>
 function authoredStyle(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
+  /** Layout keys the author wrote over an owner's part rule (`catalogAuthoredLayout`). */
+  overRule?: ReadonlySet<string>,
 ): CSSProperties {
   // (ADR-318: a Resizable Group's direction · Handle's thickness · Panel's flex share · min · max —
   //  derived values the Canvas writes in `styleOf` the same way; the authored values below win.)
@@ -5599,8 +5606,10 @@ function authoredStyle(
     const css =
       AUTHORED_CSS[key] ??
       textCss ??
-      (node.bindingId === "input" && key === "whiteSpace"
-        ? RULE_TEXT_BOX_CSS.whiteSpace
+      // (A TextArea's Input: its part rule's `pre-wrap` and word breaking — the `<textarea>`'s.)
+      (node.bindingId === "input" &&
+      (key === "whiteSpace" || key === "overflowWrap")
+        ? RULE_TEXT_BOX_CSS[key]
         : undefined) ??
       (RULE_TEXT_BOX_BINDINGS.has(node.bindingId ?? "")
         ? RULE_TEXT_BOX_CSS[key]
@@ -5659,7 +5668,9 @@ function authoredStyle(
     );
   Object.assign(
     style,
-    catalogLayoutCss(noSheet ? node.layout : catalogAuthoredLayout(root, node)),
+    catalogLayoutCss(
+      noSheet ? node.layout : catalogAuthoredLayout(root, node, overRule),
+    ),
   );
   catalogDeviceLayoutCss(style, node.layout);
   // (Authored keys stay as written — a layout key, or a maximum the Styles panel keeps in `sizing`.)
@@ -6876,13 +6887,13 @@ export function renderNode(
         node,
         style: styleOverride
           ? { ...authoredStyle(root, node), ...styleOverride }
-          : ITEMS_WRAPPER_BINDINGS.has(node.bindingId ?? "") && partParent
+          : OWNER_SHEET_BOX_BINDINGS.has(node.bindingId ?? "") && partParent
             ? // (A group's items wrapper: the group's sheet gives its orientation box — only what
-              //  the document wrote goes inline, 2026-11-13 전수 감사.)
-              authoredStyle(
-                root,
-                withoutOwnerPartValues(root, node, partParent),
-              )
+              //  the document wrote goes inline, 2026-11-13 전수 감사. A SelectBox the same: its
+              //  group's orientation block is its own sheet's, and inline it covered the sheet's
+              //  `:has()` rows — a horizontal box without an illustration kept three rows and its
+              //  title and description overlapped, 2026-12-24.)
+              ownerSheetBoxStyle(root, node, partParent)
             : authoredStyle(root, node),
         renderChild: (childId, scope) =>
           createElement(CatalogDomNode, {
@@ -7600,11 +7611,40 @@ const ITEMS_WRAPPER_BINDINGS: ReadonlySet<string> = new Set([
   "checkboxitems",
   "radioitems",
 ]);
+/**
+ * A box its owner's part rules shape and its own sheet draws by the same block (the owner's
+ * `orientation`): the items wrappers, and a SelectBox (`selectBoxPartRules` — the SelectBox rule's
+ * orientation blocks, with the sheet's `:has()` blocks over them).
+ */
+const OWNER_SHEET_BOX_BINDINGS: ReadonlySet<string> = new Set([
+  ...ITEMS_WRAPPER_BINDINGS,
+  "selectbox",
+]);
+
+/** An `OWNER_SHEET_BOX_BINDINGS` box's inline style: what the document wrote, over its sheet. */
+function ownerSheetBoxStyle(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  owner: CatalogConsumerNode,
+): CSSProperties {
+  const written = new Set<string>();
+  return authoredStyle(
+    root,
+    withoutOwnerPartValues(root, node, owner, written),
+    written,
+  );
+}
 
 function withoutOwnerPartValues(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
   owner: CatalogConsumerNode,
+  /**
+   * Given, it takes the layout keys the author wrote over a part rule's, and those stay: the
+   * owner's rules differ by its state (an orientation), so a written value may equal another
+   * state's rule — or the definition's own — and still not be what the sheet draws.
+   */
+  written?: Set<string>,
 ): CatalogConsumerNode {
   const graph = root.runtime.graph;
   const definition = graph.getDefinition(owner.definitionId as DefinitionId);
@@ -7619,12 +7659,29 @@ function withoutOwnerPartValues(
       : raw;
   const visual: Record<string, unknown> = { ...node.visual };
   const layout: Record<string, string> = { ...node.layout };
+  // (The rules of the owner's state now — the resolver's own condition (`applyTypedRules`): another
+  //  state's rule gave this node nothing, and a value equal to it is the document's. A vertical
+  //  SelectBox's written padding equal to the horizontal block's came off the inline style and the
+  //  sheet drew the vertical one — 리뷰 2026-12-24.)
+  const conditions: Readonly<Record<string, unknown>> = definition
+    ? catalogPartConditionProps(definition.name, owner.props)
+    : owner.props;
   for (const rule of rules) {
     if (rule.child.definitionId !== node.definitionId) continue;
+    if (
+      rule.when &&
+      !Object.entries(rule.when).every(
+        ([key, value]) => conditions[key] === value,
+      )
+    )
+      continue;
     for (const [key, raw] of Object.entries(rule.visual ?? {}))
       if (Object.is(visual[key], value(raw))) delete visual[key];
-    for (const [key, raw] of Object.entries(rule.layout ?? {}))
-      if (layout[key] === raw) delete layout[key];
+    for (const [key, raw] of Object.entries(rule.layout ?? {})) {
+      // (The resolver's own record of what was written, `authoredLayout`.)
+      if (written && node.authoredLayout?.[key] !== undefined) written.add(key);
+      else if (layout[key] === raw) delete layout[key];
+    }
   }
   return {
     ...node,

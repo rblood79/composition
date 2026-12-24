@@ -61,6 +61,7 @@ import {
   chartFamilyNeeded,
   composeCatalogShapes,
   cssVarToTokenRef,
+  DEFAULT_SANS_STACK,
   getChartFamily,
   getSkiaPrimitive,
   getSkiaPrimitiveMode,
@@ -118,7 +119,7 @@ import {
 } from "../../../../../packages/shared/src/catalog/runtime/boxModel";
 import { catalogTreeCellGlyph } from "../../../../../packages/shared/src/catalog/runtime/tableTreeCell";
 import { catalogBorderSideWidths } from "../../../../../packages/shared/src/catalog/runtime/authoredStyle";
-import { CATALOG_GANTT_LIST_HEADER_LINE } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
+import { catalogGanttListHeaderLine } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import {
   SHEET_HANDLE,
   catalogSheetHandleRect,
@@ -299,7 +300,7 @@ export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
     // (The label spans the header and draws its bottom line — the DOM's `[data-gantt-list-header]`;
     //  the cell has none, the Column rule's `gantt-list-header` block.)
     const bottom = input.rect.height;
-    const line = CATALOG_GANTT_LIST_HEADER_LINE;
+    const line = catalogGanttListHeaderLine();
     for (const shape of base) {
       if (shape.type !== "text") continue;
       shape.baseline = "middle";
@@ -1056,7 +1057,9 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
         type === "EventCalendarView" ? "calendar" : "gantt",
       )?.(
         input,
-        catalogTextTypography(input.node).fontFamily ?? "sans-serif",
+        // (No family stated up the tree and none on the theme: the default stack the other rule
+        //  texts fall back to — `buildCatalogShapes`.)
+        catalogTextTypography(input.node).fontFamily ?? DEFAULT_SANS_STACK,
         (ref) => resolveToken(ref, input.theme ?? "light") as string,
       ) ?? []
     );
@@ -1110,6 +1113,14 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     else append.push(...shapes);
   }
   return composeCatalogShapes(base, prepend, append);
+}
+
+function eachText(
+  data: SkiaNodeData,
+  visit: (text: NonNullable<SkiaNodeData["text"]>) => void,
+): void {
+  if (data.text) visit(data.text);
+  for (const child of data.children ?? []) eachText(child, visit);
 }
 
 /** Every text of `data` paints an ellipsis at its box and clips there. */
@@ -1204,6 +1215,19 @@ export function catalogRuleNodeData(
   }
   if ((tableText && !tableWraps) || badgeTruncates || input.truncates)
     ellipsize(data);
+  // (The record's word breaking — a TextArea's Input · a TokenInput — and a `<textarea>`'s cut at
+  //  its box: the paragraph reads them, as it does a text record's.)
+  const overflowWrap = input.node.visual.overflowWrap;
+  if (
+    input.clips ||
+    overflowWrap === "break-word" ||
+    overflowWrap === "anywhere"
+  )
+    eachText(data, (text) => {
+      if (overflowWrap === "break-word" || overflowWrap === "anywhere")
+        text.overflowWrap = overflowWrap;
+      if (input.clips) text.clipText = true;
+    });
   if (tableText) alignTableText(data, input.node.visual.textAlign);
   sliderValueText(data, input.node);
   return data;

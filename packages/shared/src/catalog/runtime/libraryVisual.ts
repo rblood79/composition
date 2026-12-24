@@ -737,6 +737,11 @@ function templatePositionWrites(
 export function catalogAuthoredLayout(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
+  /**
+   * Keys the author wrote over a rule that stands between the definition and the node (an owner's
+   * part rule): these stay even where the written value equals the definition's own.
+   */
+  overRule?: ReadonlySet<string>,
 ): Record<string, string> {
   const definition = root.runtime.graph.getDefinition(
     node.definitionId as DefinitionId,
@@ -745,7 +750,9 @@ export function catalogAuthoredLayout(
     (definition && "layout" in definition ? definition.layout : undefined) ??
     {};
   const authored: Record<string, string> = {};
+  // (`overRule`: a SelectBox's `justify-content: center` written over its group's horizontal
+  //  `flex-start` is the definition's own value, and without it inline the sheet's block won.)
   for (const [key, value] of Object.entries(node.layout))
-    if (library[key] !== value) authored[key] = value;
+    if (library[key] !== value || overRule?.has(key)) authored[key] = value;
   return authored;
 }

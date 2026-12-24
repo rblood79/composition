@@ -196,7 +196,8 @@ import {
 } from "./localeTypography";
 import {
   CATALOG_CELL_LINE_PROP,
-  CATALOG_GANTT_LIST_HEADER_LINE,
+  catalogCellLineWidth,
+  catalogGanttListHeaderLine,
 } from "./tableCellMerge";
 import {
   catalogAuthoredVisual,
@@ -7066,7 +7067,7 @@ export class CatalogCompositionRoot {
       // (A nested group row's cell without row lines: the line's pixel under the cell, the row as
       //  tall as a leaf row with its Row's line — `tableColumns.ts` `gap`.)
       ...(record.props[CATALOG_CELL_LINE_PROP] === "gap" && !record.hidden
-        ? { marginBottom: "1px" }
+        ? { marginBottom: `${catalogCellLineWidth()}px` }
         : {}),
       // (A Gantt's list column header holding a content wrapper — the Table's Column origin: its
       //  label spans the header, centered — the DOM's `[data-gantt-list-header]` span.)
@@ -7080,7 +7081,7 @@ export class CatalogCompositionRoot {
       //  no line. In the whole header it sat half a pixel low — 2026-12-24.)
       ...(!record.hidden && this.inGanttListHeader(record, get)
         ? this.withoutAuthored(record, {
-            marginBottom: `${CATALOG_GANTT_LIST_HEADER_LINE}px`,
+            marginBottom: `${catalogGanttListHeaderLine()}px`,
           })
         : {}),
       ...(typeof record.derivedProps?._itemRow === "string" && !record.hidden

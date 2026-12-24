@@ -259,8 +259,16 @@ describe("Builder 전용 Page 기본 테두리", () => {
     const node = catalogOverlayNode(ck, input);
     node.renderSkia(canvas, viewport);
     expect(canvas.drawRect).toHaveBeenCalledTimes(2);
-    expect(canvas.drawRect).toHaveBeenCalledWith([0, 0, 10, 10], paint);
-    expect(canvas.drawRect).toHaveBeenCalledWith([30, 20, 10, 10], paint);
+    // (The line is outside the page: its path half a line out on every side — the stroke's inner
+    //  half would cover the first device px of what stands on the page's edge.)
+    expect(canvas.drawRect).toHaveBeenCalledWith(
+      [-0.25, -0.25, 10.5, 10.5],
+      paint,
+    );
+    expect(canvas.drawRect).toHaveBeenCalledWith(
+      [29.75, 19.75, 10.5, 10.5],
+      paint,
+    );
     expect(paint.setStrokeWidth).toHaveBeenLastCalledWith(0.5);
     expect(paint.setColor).toHaveBeenLastCalledWith(color);
 

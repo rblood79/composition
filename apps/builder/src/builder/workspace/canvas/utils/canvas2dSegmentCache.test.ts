@@ -533,6 +533,67 @@ describe("measureWithCanvas2D — `\\n` hard break 조각", () => {
   });
 });
 
+// 2026-12-24 — a word broken inside (`overflow-wrap: break-word` · `anywhere`) starts its own line.
+describe("measureWithCanvas2D — a word wider than the box, after other words", () => {
+  const style = {
+    fontSize: 16,
+    fontFamily: "Arial",
+    lineHeight: 20,
+    overflowWrap: "break-word",
+  } as const;
+
+  it("the word moves to a new line and breaks there — its first letter is not pulled up (8px/자 · maxWidth 80)", () => {
+    // (독립 확인 2026-12-24: a TextArea · a 「Break words」 Text drew 「Alpha a / ntidis…」, the
+    //  Preview 「Alpha / antidis…」 — the line check pulled the broken word's first letter into the
+    //  room left on the line before. CSS breaks inside a word only where it does not fit a line of
+    //  its own.)
+    clearSegmentCaches();
+    const r = measureWithCanvas2D("Alpha abcdefghijklmnop end", style, 80);
+    expect(r.hintedText).toBe("Alpha \nabcdefghij\nklmnop end");
+    expect(r.lineCount).toBe(3);
+  });
+
+  it("`anywhere` the same, and a word that fits a line of its own is not broken", () => {
+    clearSegmentCaches();
+    expect(
+      measureWithCanvas2D(
+        "Alpha abcdefghijklmnop end",
+        { ...style, overflowWrap: "anywhere" },
+        80,
+      ).hintedText,
+    ).toBe("Alpha \nabcdefghij\nklmnop end");
+    expect(
+      measureWithCanvas2D("Alpha abcdefghij end", style, 80).hintedText,
+    ).toBe("Alpha \nabcdefghij \nend");
+  });
+
+  it("verifyLines — a token carried off an overflowing line does not join the broken word's line", () => {
+    clearSegmentCaches();
+    const letters = Array.from("abcdefghij");
+    // (line 0 measures 88 > 80 as a whole: its last word is carried; line 1 starts a broken word)
+    const out = verifyLines(
+      [["Alpha", " ", "betaX"], letters, ["k"]],
+      80,
+      "16px Arial",
+      0,
+      new Set([1]),
+    );
+    expect(out).toEqual([["Alpha", " "], ["betaX"], letters, ["k"]]);
+  });
+
+  it("verifyLines — a broken word's later lines still take the letter that fits", () => {
+    clearSegmentCaches();
+    const out = verifyLines(
+      [Array.from("abcdefghi"), Array.from("jkl")],
+      80,
+      "16px Arial",
+      0,
+      new Set([0]),
+    );
+    expect(out).toEqual([Array.from("abcdefghij"), Array.from("kl")]);
+  });
+});
+
 // ============================================
 // getOrMeasureWidth 테스트
 // ============================================

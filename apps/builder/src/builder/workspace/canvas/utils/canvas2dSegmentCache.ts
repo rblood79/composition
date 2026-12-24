@@ -678,6 +678,11 @@ export interface ComputedLines {
   lineCount: number;
   lines: string[][];
   maxLineWidth: number;
+  /**
+   * The lines (indexes of `lines`) a word broken inside starts — `overflow-wrap: break-word` ·
+   * `anywhere`: the word begins a line of its own, so nothing of it joins the line before.
+   */
+  brokenWordStarts: ReadonlySet<number>;
 }
 
 /**
@@ -699,6 +704,7 @@ export function computeLines(
   letterSpacing: number = 0,
 ): ComputedLines {
   const lines: string[][] = [[]];
+  const brokenWordStarts = new Set<number>();
   let lineW = 0;
   let maxLineW = 0;
   let pendingSpace = 0;
@@ -736,6 +742,7 @@ export function computeLines(
         lines.push([]);
         lineW = 0;
       }
+      brokenWordStarts.add(lines.length - 1);
       pendingSpace = 0;
       const graphemes = Array.from(token.text);
       for (const g of graphemes) {
@@ -767,7 +774,12 @@ export function computeLines(
   }
 
   maxLineW = Math.max(maxLineW, lineW);
-  return { lineCount: lines.length, lines, maxLineWidth: maxLineW };
+  return {
+    lineCount: lines.length,
+    lines,
+    maxLineWidth: maxLineW,
+    brokenWordStarts,
+  };
 }
 
 // ============================================
@@ -788,12 +800,18 @@ export function computeLines(
  * Pretext는 preprocessing 성숙 후 이 전략을 명시적으로 기각했다.
  *
  * 비용: 줄 수만큼 추가 measureText 호출 (~0.035ms / 20줄)
+ *
+ * `brokenWordStarts` (`computeLines`): a line a word broken inside starts keeps its start — its
+ * first letter is not pulled into the room left on the line before, and a token carried off that
+ * line stands on a line of its own (CSS breaks inside a word only where it does not fit a line of
+ * its own: 「Alpha / antidis…」, not 「Alpha a / ntidis…」 — 2026-12-24).
  */
 export function verifyLines(
   lines: string[][],
   maxWidth: number,
   fontString: string,
   letterSpacing: number = 0,
+  brokenWordStarts?: ReadonlySet<number>,
 ): string[][] {
   if (lines.length <= 1) return lines;
 
@@ -814,6 +832,10 @@ export function verifyLines(
   const mutableLines = lines.map((l) => l.slice());
 
   for (let i = 0; i < mutableLines.length; i++) {
+    if (carry.length > 0 && brokenWordStarts?.has(i)) {
+      verified.push(carry);
+      carry = [];
+    }
     const lineTokens = [...carry, ...mutableLines[i]];
     carry = [];
 
@@ -824,7 +846,11 @@ export function verifyLines(
 
     if (actualW <= maxWidth + LINE_FIT_EPSILON || lineTokens.length <= 1) {
       // 줄이 fit하면, 다음 줄 첫 토큰도 들어가는지 시도 (pull)
-      if (i + 1 < mutableLines.length && mutableLines[i + 1].length > 0) {
+      if (
+        i + 1 < mutableLines.length &&
+        mutableLines[i + 1].length > 0 &&
+        !brokenWordStarts?.has(i + 1)
+      ) {
         const nextFirst = mutableLines[i + 1][0];
         const tryText = lineText + nextFirst;
         if (measureLine(tryText) <= maxWidth + LINE_FIT_EPSILON) {
@@ -961,7 +987,7 @@ function measureWithCanvas2DInner(
   );
 
   // Tier 1: Greedy line-breaking with lineFitEpsilon
-  const { lines, maxLineWidth } = computeLines(
+  const { lines, maxLineWidth, brokenWordStarts } = computeLines(
     tokens,
     widths,
     maxWidth,
@@ -972,7 +998,13 @@ function measureWithCanvas2DInner(
   );
 
   // Tier 2: Line-level Verification (safety net)
-  const verified = verifyLines(lines, maxWidth, fontString, letterSpacing);
+  const verified = verifyLines(
+    lines,
+    maxWidth,
+    fontString,
+    letterSpacing,
+    brokenWordStarts,
+  );
 
   const hintedText = buildHintedText(verified);
   const effectiveLineHeight = Math.max(lineHeight, style.fontSize * 1.2);

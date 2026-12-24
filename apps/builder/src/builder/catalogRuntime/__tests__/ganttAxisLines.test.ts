@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Shape } from "@composition/rendering";
+import { setBorderSnapRatio, type Shape } from "@composition/rendering";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { GANTT_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
@@ -12,6 +12,8 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
+import { activeComponentRulesTable } from "../../../../../../packages/shared/src/catalog/designSystem/active";
+import { GANTT_METRICS } from "../../../../../../packages/shared/src/catalog/rule/tableTimeline";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import type { CatalogConsumerNode } from "../compositionRoot";
 import { newCatalogProjectDocument } from "../project";
@@ -33,7 +35,7 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 const BODY = "project:node:home-body" as NodeId;
 const GANTT = "project:node:gantt" as NodeId;
 
-async function gantt() {
+async function gantt(props: NodeEntry["props"] = {}) {
   const library = await buildCodeCatalogLibrary();
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
@@ -55,7 +57,7 @@ async function gantt() {
     id: GANTT,
     definitionId: GANTT_ID,
     children: [],
-    props: {},
+    props,
     visual: {},
     sizing: {},
     descendantOverrides: [],
@@ -76,13 +78,14 @@ async function gantt() {
     node: CatalogConsumerNode,
     type: "Column" | "Cell",
     height: number,
+    width = 700,
   ) =>
     tableTimelineShapes(
       {
         node,
         type,
         rule: workspace.runtime.graph.library.rules.get(node.ruleId!)!,
-        rect: { width: 700, height },
+        rect: { width, height },
         authoredVisual: {},
         paintProps: { table: table.props, bodyY: 0, bodyHeight: 287 },
       },
@@ -169,6 +172,161 @@ describe("a Gantt's time axis draws in its cell's padding box", () => {
         20,
       ]);
     }
+  }, 60_000);
+
+  it("its boxes stand on the device px grid, each edge on its own — words and links keep their place", async () => {
+    const { records, shapesOf } = await gantt();
+    const column = records.find(
+      (node) =>
+        node.ruleId === "Column" &&
+        node.props.catalogTimelinePart !== undefined,
+    )!;
+    const cells = records.filter(
+      (node) =>
+        node.ruleId === "Cell" && node.props.catalogTimelinePart !== undefined,
+    );
+    // (a track width the dates do not divide: every tick · bar end is at a fraction)
+    const WIDTH = 1718.3;
+    const all = () => [
+      ...shapesOf(column, "Column", 64, WIDTH),
+      ...cells.flatMap((cell) => shapesOf(cell, "Cell", 41, WIDTH)),
+    ];
+    const boxes = (shapes: Shape[]) =>
+      shapes.filter(
+        (
+          shape,
+        ): shape is Shape & {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        } =>
+          ["rect", "roundRect", "gradient", "container"].includes(shape.type),
+      );
+    const edges = (shapes: Shape[]) =>
+      boxes(shapes).flatMap((box) => [
+        box.x,
+        box.y,
+        box.x + box.width,
+        box.y + box.height,
+      ]);
+    const offGrid = (values: number[], ratio: number) =>
+      values.filter(
+        (value) => Math.abs(value * ratio - Math.round(value * ratio)) > 1e-6,
+      );
+    const free = all();
+    // (unsnapped — a realm that sets no ratio: the edges are where the dates put them)
+    expect(offGrid(edges(free), 2).length).toBeGreaterThan(10);
+    for (const ratio of [1, 2]) {
+      setBorderSnapRatio(ratio);
+      try {
+        const snapped = all();
+        expect([ratio, offGrid(edges(snapped), ratio)]).toEqual([ratio, []]);
+        // each edge is the nearest grid line to where it was: a 1px line stays 1px or the grid's step
+        const before = boxes(free);
+        const after = boxes(snapped);
+        expect(after.length).toBe(before.length);
+        after.forEach((box, at) => {
+          const was = before[at]!;
+          expect(box.x).toBe(Math.round(was.x * ratio) / ratio);
+          expect(box.x + box.width).toBeCloseTo(
+            Math.round((was.x + was.width) * ratio) / ratio,
+            9,
+          );
+        });
+        // words · dependency lines · milestones are not boxes: as given
+        const others = (shapes: Shape[]) =>
+          shapes.filter(
+            (shape) =>
+              !["rect", "roundRect", "gradient", "container"].includes(
+                shape.type,
+              ),
+          );
+        expect(others(snapped)).toEqual(others(free));
+        // …and what a clip box holds stays where it was inside the box (a hatch's tile) and
+        // fills the snapped box — a fraction short, the off day kept a bare sliver at its end.
+        const clips = (shapes: Shape[]) =>
+          shapes.filter(
+            (shape): shape is Extract<Shape, { type: "container" }> =>
+              shape.type === "container",
+          );
+        const place = (shape: Shape) => {
+          const {
+            width: _width,
+            height: _height,
+            ...rest
+          } = shape as Shape & {
+            width: number;
+            height: number;
+          };
+          return rest;
+        };
+        expect(clips(snapped).length).toBeGreaterThan(0);
+        let hatches = 0;
+        clips(snapped).forEach((clip, at) => {
+          const was = clips(free)[at]!;
+          expect(clip.children.map(place)).toEqual(was.children.map(place));
+          for (const child of clip.children) {
+            // (a hatch — the box's own fill; a link's lines have no box to fill)
+            if (child.type !== "gradient") continue;
+            hatches += 1;
+            expect(child.width).toBe(clip.width);
+            expect(child.y + Number(child.height)).toBeCloseTo(
+              Number(clip.height),
+              9,
+            );
+          }
+        });
+        expect(hatches).toBeGreaterThan(0);
+      } finally {
+        setBorderSnapRatio(undefined);
+      }
+    }
+  }, 60_000);
+
+  it("an off-screen bar's button is as wide as the DOM's — its line inside the circle", async () => {
+    // (a day's view: the tasks of the other days are off the axis)
+    const { records, shapesOf } = await gantt({
+      defaultScale: { kind: "set", value: "day" },
+    });
+    const cells = records.filter(
+      (node) =>
+        node.ruleId === "Cell" && node.props.catalogTimelinePart !== undefined,
+    );
+    const circles = cells
+      .flatMap((cell) => shapesOf(cell, "Cell", 41))
+      .filter(
+        (shape): shape is Extract<Shape, { type: "circle" }> =>
+          shape.type === "circle",
+      );
+    expect(circles.length).toBeGreaterThan(0);
+    for (const circle of circles)
+      expect(circle.radius * 2).toBe(GANTT_METRICS.offscreenChip);
+    // its glyph is the weight of the DOM's — the chip is a RAC Button there, its weight the Button
+    // sheet's (the active Button rule's default size); the Canvas drew 400
+    const glyphs = cells
+      .flatMap((cell) => shapesOf(cell, "Cell", 41))
+      .filter(
+        (shape): shape is Extract<Shape, { type: "text" }> =>
+          shape.type === "text" && (shape.text === "›" || shape.text === "‹"),
+      );
+    expect(glyphs.length).toBe(circles.length);
+    const button = activeComponentRulesTable().Button;
+    const weight = button.sizes[button.defaultSize!]!.fontWeight;
+    expect(weight).toBeGreaterThan(0);
+    for (const glyph of glyphs) expect(glyph.fontWeight).toBe(weight);
+    const sheet = readFileSync(
+      resolve(
+        process.cwd(),
+        "../../packages/shared/src/components/styles/generated/Button.css",
+      ),
+      "utf8",
+    );
+    expect(
+      /^\.react-aria-Button \{[\s\S]*?\n {2}font-weight: (\d+);/m.exec(
+        sheet,
+      )?.[1],
+    ).toBe(String(weight));
   }, 60_000);
 
   it("the DOM's cell has no corner of its own (a virtual Table's every cell is an only child)", () => {

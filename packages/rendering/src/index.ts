@@ -186,6 +186,8 @@ export {
   setBorderSnapRatio,
   snapBorderWidth,
   snapBorderWidthAt,
+  snapBoxEdge,
+  snapBoxRect,
   lightShadows,
   darkShadows,
   S2_LIGHT_SHADOWS,

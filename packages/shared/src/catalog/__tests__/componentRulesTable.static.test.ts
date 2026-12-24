@@ -668,9 +668,9 @@ describe("ADR-297 G3 (e) — & 자신의 상태 분기 = 상태 트리 (3c)", ()
         "ADR-345 2e-2 — `Badge.css` 에서 옮긴 DOM 값. `isDot` · `isPulsing` · `overflowMode` 는 상태 어휘에 없는 composition prop 이고 (Canvas 는 dot 을 `skiaPrimitive dot` 으로 그리고 pulse · 전환은 그리지 않는다), `white-space` 는 같은 `containerVariants` 블록에서 파생해 Canvas 와 한 값을 읽는다 (DOM 만 전환 · 애니메이션 — ADR-223 의 transition 과 같은 부류)",
     },
     Input: {
-      keys: ["&:is(input)"],
+      keys: ["&:is(input)", "&:is(textarea)"],
       reason:
-        "한 줄 입력칸의 말줄임 (S2 `Field.tsx` Input `truncate`, 2026-12-22) — 상태가 아니라 요소 종류다: 같은 sheet 가 그리는 `<textarea>` · 상자 Group (`classAliases`) 을 뺀다. Canvas 는 같은 선언을 읽는다 (`canvasBinding.ts` `inputTruncates`)",
+        "한 줄 입력칸의 말줄임 (S2 `Field.tsx` Input `truncate`, 2026-12-22) · `<textarea>` 의 자르기와 `resize: none` (S2 `TextField.tsx` TextArea, 2026-12-24) — 상태가 아니라 요소 종류다: 같은 sheet 가 그리는 다른 요소 · 상자 Group (`classAliases`) 을 뺀다. Canvas 는 같은 선언을 읽는다 (`canvasBinding.ts` `inputTruncates` · `inputClips`)",
     },
     CalendarGrid: {
       keys: ["&:where([data-catalog-id])"],

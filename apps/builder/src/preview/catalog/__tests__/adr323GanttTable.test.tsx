@@ -2032,7 +2032,10 @@ describe("Gantt 목록 머리글", () => {
         "[data-gantt-list-header]",
       )!;
       expect(label.style.height).toBe("100%");
-      expect(label.style.borderBottom).toBe("1px solid var(--border)");
+      // (the theme's thin border width — the Canvas line and the engine's room read its px)
+      expect(label.style.borderBottom).toBe(
+        "var(--border-width-thin) solid var(--border)",
+      );
       const cell = label.closest<HTMLElement>('[role="columnheader"]')!;
       for (const side of ["Top", "Right", "Bottom", "Left"] as const)
         expect(cell.style[`border${side}Width`]).toBe("0px");

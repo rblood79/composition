@@ -51,6 +51,10 @@ function followCatalogPageFrame(
     if (box.style.width !== width) box.style.width = width;
     if (box.style.height !== height) box.style.height = height;
     if (box.style.transform !== transform) box.style.transform = transform;
+    // (Its outline stays one screen px — `Workspace.css` divides by this.)
+    const scale = String(camera.scale);
+    if (box.style.getPropertyValue("--catalog-preview-scale") !== scale)
+      box.style.setProperty("--catalog-preview-scale", scale);
   };
   place();
   // A zoom can move the page grid (`columns: "auto"`) in the Canvas frame after the camera.

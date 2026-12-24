@@ -18,6 +18,7 @@ import {
   parseBorderWidth,
   parsePxValue,
   TABLE_HIGHLIGHT_ROW,
+  tableHighlightLine,
 } from "../primitives";
 import { fontFamily } from "../primitives/typography";
 import type {
@@ -427,7 +428,8 @@ export function buildCatalogShapes(
     Number.isFinite(rowWidth) &&
     Number.isFinite(rowHeight)
   ) {
-    const line = TABLE_HIGHLIGHT_ROW.line;
+    // (the theme's thin border width — the sheet's `--border-width-thin`)
+    const line = tableHighlightLine();
     const sides = Array.isArray(style?.borderSideWidths)
       ? (style.borderSideWidths as unknown[]).map((side) => Number(side) || 0)
       : [0, 0, 0, 0];

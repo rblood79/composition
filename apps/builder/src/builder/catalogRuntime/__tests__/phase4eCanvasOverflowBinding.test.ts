@@ -20,6 +20,7 @@ import {
   subscribePropertyNodes,
 } from "../../workspace/canvas/skia/propertyNodes";
 import { CatalogCanvasScene, catalogSyncDamage } from "../canvasScene";
+import { CATALOG_SCROLLBAR_TIMING } from "../canvasOverflow";
 import { renderDebug } from "../../workspace/canvas/skia/renderCounters";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
@@ -317,9 +318,11 @@ describe("ADR-248 Phase 4e catalog Canvas overflow binding", () => {
 });
 
 // 2026-12-24: the Preview's scrollbar is the browser's overlay one — nothing at rest, a thumb while
-// the box scrolls. The Canvas shows the box's thumb from a scroll until 600 ms after its last one
-// (no fade: nothing draws in between); the linger's end clears it through the path a scroll takes
-// (`propertyChanged` — nothing recorded, the box's area drawn again).
+// the box scrolls. The Canvas shows the box's thumb from a scroll: whole for the hold after its last
+// one, then fading out (`CATALOG_SCROLLBAR_TIMING` — nothing draws while it holds); a fade step and
+// the linger's end go through the path a scroll takes (`propertyChanged` — nothing recorded, the
+// box's area drawn again).
+const { hold: HOLD, fade: FADE } = CATALOG_SCROLLBAR_TIMING;
 describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -344,7 +347,7 @@ describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", (
     scene.dispose();
   });
 
-  it("스크롤하면 thumb 이 생기고, 마지막 스크롤 600 ms 뒤 지워져 그 상자만 다시 그린다", async () => {
+  it("스크롤하면 thumb 이 생기고, hold 뒤 옅어지다 지워져 그 상자만 다시 그린다", async () => {
     const { scene, record } = await open("auto");
     const box = record("box");
     vi.useFakeTimers();
@@ -359,14 +362,30 @@ describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", (
         scrollbar: { vertical: thumb(52, 29) },
       });
       const commands = scene.stream.commands.length;
-      vi.advanceTimersByTime(599);
-      expect(barOf(box)).toBeDefined();
+      vi.advanceTimersByTime(HOLD - 1);
+      // (whole while it holds: nothing told, nothing drawn)
+      expect(barOf(box)).toEqual({
+        colorMode: "light",
+        scrollbar: { vertical: thumb(52, 29) },
+      });
       expect(woken).not.toHaveBeenCalled();
       expect(scene.sync().kind).toBe("unchanged");
       vi.advanceTimersByTime(1);
+      // The fade's first step: the same thumb at a share of its alpha, and the Canvas is told.
+      const fading = barOf(box);
+      expect(fading?.scrollbar).toEqual({ vertical: thumb(52, 29) });
+      expect(fading?.opacity?.vertical).toBeLessThan(1);
+      expect(fading?.opacity?.vertical).toBeGreaterThan(0.9);
+      expect(woken).toHaveBeenCalledTimes(1);
+      const stepped = scene.sync();
+      if (stepped.kind !== "patched") throw new Error(stepped.kind);
+      expect(stepped.update.propertyChanged).toEqual([box]);
+      expect(stepped.update.commandWrites).toBe(0);
+      vi.advanceTimersByTime(FADE / 2);
+      expect(barOf(box)?.opacity?.vertical).toBeLessThan(0.6);
+      vi.advanceTimersByTime(FADE / 2);
       // The linger's end: the entry loses its bar (the position stays) and the Canvas is told.
       expect(scrollNodeOf(box)).toEqual({ scrollTop: 150, scrollLeft: 0 });
-      expect(woken).toHaveBeenCalledTimes(1);
       const synced = scene.sync();
       if (synced.kind !== "patched") throw new Error(synced.kind);
       expect(synced.update.propertyChanged).toEqual([box]);
@@ -385,20 +404,21 @@ describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", (
     }
   });
 
-  it("다시 스크롤하면 그때부터 600 ms — 상자마다 타이머 하나", async () => {
+  it("다시 스크롤하면 그때부터 다시 — 상자마다 타이머 하나", async () => {
     const { scene, record } = await open("auto");
     const box = record("box");
     vi.useFakeTimers();
     scene.scrollBy(box, 0, 50);
     scene.sync();
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(HOLD - 100);
     scene.scrollBy(box, 0, 50);
     scene.sync();
     expect(vi.getTimerCount()).toBe(1);
     expect(barOf(box)?.scrollbar).toEqual({ vertical: thumb(35, 29) });
-    vi.advanceTimersByTime(599);
+    vi.advanceTimersByTime(HOLD - 1);
+    expect(barOf(box)?.opacity).toBeUndefined();
     expect(barOf(box)).toBeDefined();
-    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1 + FADE);
     expect(barOf(box)).toBeUndefined();
     scene.dispose();
   });
@@ -466,7 +486,7 @@ describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", (
       // Nothing overflows any more: no thumb, and the linger's end has nothing to clear.
       tall(50);
       expect(barOf(box)).toBeUndefined();
-      vi.advanceTimersByTime(600);
+      vi.advanceTimersByTime(HOLD + FADE);
       expect(woken).not.toHaveBeenCalled();
       expect(scene.sync().kind).toBe("unchanged");
       // A box removed while its thumb lingers takes its timer with it.
@@ -479,7 +499,7 @@ describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", (
       );
       scene.sync();
       expect([vi.getTimerCount(), scrollNodeOf(box)]).toEqual([0, undefined]);
-      vi.advanceTimersByTime(600);
+      vi.advanceTimersByTime(HOLD + FADE);
       expect(woken).not.toHaveBeenCalled();
     } finally {
       off();
@@ -563,7 +583,7 @@ describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", (
 
   // (measured on Publish 2026-12-24: a vertical wheel in a box that scrolls both ways shows the
   //  vertical thumb only — each axis's bar shows from its own scroll)
-  it("스크롤한 축의 thumb 만 보인다 — 축마다 자기 스크롤부터 600 ms", async () => {
+  it("스크롤한 축의 thumb 만 보인다 — 축마다 자기 스크롤부터 hold · fade", async () => {
     const { workspace, scene, record } = await open("auto");
     workspace.execute(
       setFields({
@@ -580,18 +600,27 @@ describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", (
     scene.sync();
     // (its track still ends at the corner: the other bar is there, not shown)
     expect(barOf(box)?.scrollbar).toEqual({ vertical });
-    vi.advanceTimersByTime(400);
+    const LATER = HOLD - 100;
+    vi.advanceTimersByTime(LATER);
     scene.scrollBy(box, 60, 0);
     scene.sync();
     expect(barOf(box)?.scrollbar).toEqual({ vertical, horizontal });
     expect(vi.getTimerCount()).toBe(2);
-    // 600 ms after the vertical scroll: that thumb goes, the horizontal one stays.
-    vi.advanceTimersByTime(200);
-    expect(barOf(box)?.scrollbar).toEqual({ horizontal });
+    // The vertical thumb's hold ends first: it fades, the horizontal one stays whole.
+    vi.advanceTimersByTime(HOLD - LATER);
+    expect(barOf(box)?.scrollbar).toEqual({ vertical, horizontal });
+    expect(barOf(box)?.opacity?.vertical).toBeLessThan(1);
+    expect(barOf(box)?.opacity?.horizontal).toBe(1);
+    // …and is gone at the end of its fade: that thumb goes, the horizontal one still whole.
+    vi.advanceTimersByTime(FADE);
+    expect(barOf(box)).toEqual({
+      colorMode: "light",
+      scrollbar: { horizontal },
+    });
     const first = scene.sync();
     if (first.kind !== "patched") throw new Error(first.kind);
     expect(first.update.propertyChanged).toEqual([box]);
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(LATER);
     expect(scrollNodeOf(box)).toEqual({ scrollTop: 40, scrollLeft: 60 });
     const second = scene.sync();
     if (second.kind !== "patched") throw new Error(second.kind);
@@ -608,7 +637,7 @@ describe("넘친 상자의 스크롤바 — 스크롤 직후에만 (overlay)", (
     scene.scrollBy(box, 0, 150);
     scene.sync();
     expect(barOf(box)?.scrollbar).toEqual({ vertical: thumb(52, 29) });
-    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(HOLD + FADE);
     expect(scrollNodeOf(box)).toEqual({ scrollTop: 150, scrollLeft: 0 });
     const synced = scene.sync();
     if (synced.kind !== "patched") throw new Error(synced.kind);

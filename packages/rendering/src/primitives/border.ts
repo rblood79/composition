@@ -49,6 +49,34 @@ export function setBorderSnapRatio(dpr: number | undefined): void {
 }
 
 /**
+ * A box edge's painted place — Blink paints a box's background · border on its pixel-snapped rect
+ * (`ToPixelSnappedRect`: each edge rounded to a device px, so the width is the rounded far edge
+ * minus the rounded near one). In the box's own scene coordinates, with the ratio the borders snap
+ * to: a 1px line at 691.857 stands at 692 on a 2x screen, sharp — unsnapped, the Canvas spread it
+ * over two device px (a Gantt's date lines, 2026-12-24). Unset ratio = as given.
+ */
+export function snapBoxEdge(px: number): number {
+  return borderSnapRatio === undefined
+    ? px
+    : Math.round(px * borderSnapRatio) / borderSnapRatio;
+}
+
+/** A box's rect with each edge on the device px grid (`snapBoxEdge`). */
+export function snapBoxRect<
+  T extends { x: number; y: number; width: number; height: number },
+>(rect: T): T {
+  const x = snapBoxEdge(rect.x);
+  const y = snapBoxEdge(rect.y);
+  return {
+    ...rect,
+    x,
+    y,
+    width: snapBoxEdge(rect.x + rect.width) - x,
+    height: snapBoxEdge(rect.y + rect.height) - y,
+  };
+}
+
+/**
  * A border width's used value — Blink `StyleBuilderConverter::ClampLineWidth`
  * (style_builder_converter.cc:1970): in device px, 0 < w < 1 → 1, else floor. The layout engine
  * snaps the same way (`snap_line_width`), so the drawn border fills the box the engine laid out

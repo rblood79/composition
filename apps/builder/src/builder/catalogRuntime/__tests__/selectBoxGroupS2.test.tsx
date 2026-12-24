@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import "fake-indexeddb/auto";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -128,12 +130,44 @@ async function open() {
     );
     const out = [
       ...host.querySelectorAll<HTMLElement>(".react-aria-SelectBox"),
-    ].map((el) => ({ maxWidth: el.style.maxWidth, maxHeight: el.style.maxHeight }));
+    ].map((el) => ({
+      maxWidth: el.style.maxWidth,
+      maxHeight: el.style.maxHeight,
+    }));
     await act(async () => reactRoot.unmount());
     host.remove();
     return out;
   };
-  return { workspace, ofType, rect, shadowDy, domGroup, domBoxMaxWidths };
+  /** Each DOM SelectBox's inline padding and gap (the Preview's own record styles). */
+  const domBoxSpacing = async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const reactRoot = createRoot(host);
+    const id = [...workspace.root.domInputs.values()].find(
+      (r) => workspace.root.typeOf(r) === "SelectBoxGroup",
+    )!.id;
+    await act(async () =>
+      reactRoot.render(renderCatalogDom(workspace.root, id)),
+    );
+    const out = [
+      ...host.querySelectorAll<HTMLElement>(".react-aria-SelectBox"),
+    ].map((el) => ({
+      paddingTop: el.style.paddingTop,
+      paddingBottom: el.style.paddingBottom,
+      rowGap: el.style.rowGap,
+    }));
+    await act(async () => reactRoot.unmount());
+    host.remove();
+    return out;
+  };
+  return {
+    workspace,
+    ofType,
+    rect,
+    shadowDy,
+    domGroup,
+    domBoxMaxWidths,
+    domBoxSpacing,
+  };
 }
 
 describe("SelectBoxGroup — S2 grid and box elevation", () => {
@@ -182,13 +216,17 @@ describe("SelectBoxGroup — S2 grid and box elevation", () => {
     for (const box of boxes) {
       expect(box.width).toBeLessThanOrEqual(group.width + 0.01);
       expect(box.x).toBeGreaterThanOrEqual(group.x - 0.01);
-      expect(box.x + box.width).toBeLessThanOrEqual(group.x + group.width + 0.01);
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        group.x + group.width + 0.01,
+      );
     }
   });
 
   it("D3 3단계 (2026-12-06): a horizontal box's maximum is S2's `min(100%, 480 × scale)` — a Styles maximum wins (Preview · Canvas)", async () => {
-    // (The Preview inlines the orientation block's maximum; as the rule's device formula it keeps the S2
-    //  viewport bound and grows on touch. A maximum the Styles panel wrote — even the rule's 480 — stays.)
+    // (The orientation block's maximum is the SelectBox sheet's — the rule's device formula: it keeps the
+    //  S2 viewport bound and grows on touch. Only a maximum the Styles panel wrote — even the rule's 480 —
+    //  goes inline: the group's part values went inline too until 2026-12-24 and covered the sheet's
+    //  `:has()` rows.)
     const scene = await open();
     scene.workspace.execute(
       setFields({
@@ -210,10 +248,24 @@ describe("SelectBoxGroup — S2 grid and box elevation", () => {
     );
     const widths = await scene.domBoxMaxWidths();
     expect(widths[0]).toEqual({ maxWidth: "300px", maxHeight: "200px" });
-    expect(widths[1]).toEqual({
-      maxWidth: "min(100%, calc(var(--catalog-token-size-unit) * 480 / 1))",
-      maxHeight: "calc(var(--catalog-token-size-unit) * 240 / 1)",
-    });
+    expect(widths[1]).toEqual({ maxWidth: "", maxHeight: "" });
+    const sheet = readFileSync(
+      resolve(
+        process.cwd(),
+        "../../packages/shared/src/components/styles/generated/SelectBox.css",
+      ),
+      "utf8",
+    );
+    const horizontal =
+      /\.react-aria-SelectBox\[data-orientation="horizontal"\] \{([\s\S]*?)\}/.exec(
+        sheet,
+      )?.[1] ?? "";
+    expect(horizontal).toContain(
+      "max-width: min(100%, calc(var(--catalog-token-size-unit) * 480 / 1));",
+    );
+    expect(horizontal).toContain(
+      "max-height: calc(var(--catalog-token-size-unit) * 240 / 1);",
+    );
     const boxes = rect(scene, "SelectBox");
     expect(boxes[0]!.width).toBe(300);
     expect(boxes[1]!.width).toBe(368);
@@ -240,6 +292,58 @@ describe("SelectBoxGroup — S2 grid and box elevation", () => {
     expect(widths[0]!.maxWidth).toBe("60%");
     const cell = rect(scene, "SelectBox")[0]!;
     expect(cell.width).not.toBe(300);
+  });
+
+  it("a padding · gap written on a vertical box stays inline though it equals the horizontal block's — Preview · Canvas", async () => {
+    // (리뷰 2026-12-24: the owner's part values came off the inline style whatever orientation they
+    //  were for — a vertical box's written padding equal to the horizontal block's left the Preview
+    //  on the sheet's vertical padding, the Canvas on the written one.)
+    const scene = await open();
+    const orient = (value: string) =>
+      scene.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: GROUP }],
+          props: { orientation: { kind: "set", value } },
+        }),
+      );
+    const spacing = () => {
+      const visual = scene.ofType("SelectBox")[0]!.visual as Record<
+        string,
+        number
+      >;
+      return {
+        top: visual.paddingTop!,
+        bottom: visual.paddingBottom!,
+        gap: visual.gap!,
+      };
+    };
+    orient("horizontal");
+    const horizontal = spacing();
+    orient("vertical");
+    const vertical = spacing();
+    // (The two blocks differ — else the case tests nothing.)
+    expect(horizontal.top).not.toBe(vertical.top);
+    expect(horizontal.gap).not.toBe(vertical.gap);
+    const [first] = scene.ofType("SelectBox");
+    scene.workspace.execute(
+      setFields({
+        targets: [scene.workspace.itemOfRecord(first!.id)!.target],
+        visual: {
+          paddingTop: { kind: "set", value: horizontal.top },
+          paddingBottom: { kind: "set", value: horizontal.bottom },
+          gap: { kind: "set", value: horizontal.gap },
+        },
+      } as never),
+    );
+    expect(spacing()).toEqual(horizontal);
+    const boxes = await scene.domBoxSpacing();
+    expect(boxes[0]).toEqual({
+      paddingTop: `${horizontal.top}px`,
+      paddingBottom: `${horizontal.bottom}px`,
+      rowGap: `${horizontal.gap}px`,
+    });
+    // (An unwritten box: the sheet's.)
+    expect(boxes[1]).toEqual({ paddingTop: "", paddingBottom: "", rowGap: "" });
   });
 
   it("a box holds its selection, illustration, label and description — no wrapper frame", async () => {
@@ -384,7 +488,9 @@ describe("SelectBox — S2 has no item onAction", () => {
   // selection runs an item action only while nothing is selected (`useSelectableItem`), so the
   // origin (first box selected) never ran a When onAction rule.
   it("offers no When onAction on a SelectBox", () => {
-    expect(CAPABILITY_REGISTRY.SelectBox?.events ?? []).not.toContain("onAction");
+    expect(CAPABILITY_REGISTRY.SelectBox?.events ?? []).not.toContain(
+      "onAction",
+    );
   });
 });
 

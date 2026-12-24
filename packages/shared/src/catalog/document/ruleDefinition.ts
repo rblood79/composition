@@ -288,6 +288,10 @@ export function typedCanvasBox(
     else if (key === "height") visual.height = boxPixels(value) ?? value;
     else if (key === "overflow") visual.overflow = String(value);
     else if (key === "whiteSpace") visual.whiteSpace = String(value);
+    // (A rule's own word breaking — a TokenInput's `anywhere`: the measure and the paragraph read
+    //  it from the record, as the DOM its sheet. Dropped here, a long word kept the Canvas box one
+    //  line tall where the DOM's wrapped to four — 2026-12-24.)
+    else if (key === "overflowWrap") visual.overflowWrap = String(value);
     else if (key === "aspectRatio") visual.aspectRatio = String(value);
     else if (key === "minWidth") visual.minWidth = boxPixels(value) ?? value;
     // (An S2 sizing number's length ref — `scaledLengthRef(n)` — stays the ref: the definition makes it a

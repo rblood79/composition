@@ -205,6 +205,8 @@ export interface CatalogRuleShapeInput {
   readonly singleLine?: boolean;
   /** A one-line field input (`canvasBinding.ts` `inputTruncates`): its text is cut at its box with an ellipsis. */
   readonly truncates?: boolean;
+  /** A TextArea's input (`canvasBinding.ts` `inputClips`): its text is cut at its box, unmarked. */
+  readonly clips?: boolean;
   /** Paint data the executor measured for the shape generators (a DateInput's segment runs). */
   readonly paintProps?: Readonly<Record<string, unknown>>;
   /**

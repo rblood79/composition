@@ -1,11 +1,14 @@
 /**
  * A Table's 「Selection style」 highlight rows (S2 TableView `selectionStyle: highlight` — ADR-257
  * 사용자 결정 6): a selected row is the accent washed over the base, its words the neutral color,
- * and a 1px accent line runs around the selected rows that touch (inside the row's box, above its
+ * and a thin accent line (the theme's border width) runs around the selected rows that touch (inside the row's box, above its
  * own bottom line). One value for the sheet (the Table rule's
  * `[data-selection-style="highlight"] .react-aria-Row` block reads the CSS) and the Canvas
  * (`rulePaint` · `buildCatalogShapes` — the Row's paint).
  */
+import type { BorderWidthTokens } from "../types/token.types";
+import { getBorderWidthToken } from "./border";
+
 export const TABLE_HIGHLIGHT_ROW = {
   accent: "{color.accent}",
   base: "{color.base}",
@@ -13,9 +16,17 @@ export const TABLE_HIGHLIGHT_ROW = {
   /** The accent's share of the wash, in percent — at rest, hovered · pressed. */
   rest: 10,
   active: 15,
-  /** The line around the rows, px. */
-  line: 1,
-} as const;
+  /** The line around the rows: the theme's border width of this name (`{border.width.thin}`). */
+  line: "thin",
+} as const satisfies { line: keyof BorderWidthTokens } & Record<
+  string,
+  unknown
+>;
+/** The line's CSS length — the theme's variable (the sheet's inset shadows). */
+export const TABLE_HIGHLIGHT_LINE_CSS = `var(--border-width-${TABLE_HIGHLIGHT_ROW.line})`;
+/** …and its px in the installed theme (the Canvas line). */
+export const tableHighlightLine = (): number =>
+  getBorderWidthToken(TABLE_HIGHLIGHT_ROW.line);
 /** The wash as the sheet writes it: `percent` of the accent over the base. */
 export const tableHighlightWashCss = (percent: number): string =>
   `color-mix(in srgb, var(--accent) ${percent}%, var(--bg))`;

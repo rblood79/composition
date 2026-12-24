@@ -1316,6 +1316,15 @@ function fieldValuePartRules(parentType: string): CompiledPartRule[] {
 
 /** TextArea's value box: `<textarea rows>` height per owner size and `rows` (1–12), its text at the top. */
 const TEXT_AREA_ROWS = Array.from({ length: 12 }, (_, index) => index + 1);
+/**
+ * A `<textarea>`'s own text flow, the UA's: its lines kept, and a word wider than its box broken
+ * (`overflow-wrap: break-word` — the Canvas ran it out of the box on one line, 2026-12-24). One
+ * value for the Input under the field and the Input in its prefix box.
+ */
+const TEXT_AREA_TEXT_FLOW = {
+  whiteSpace: "pre-wrap",
+  overflowWrap: "break-word",
+} as const;
 function textAreaPartRules(parentType: string): CompiledPartRule[] {
   if (parentType !== "TextArea") return [];
   const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
@@ -1341,7 +1350,7 @@ function textAreaPartRules(parentType: string): CompiledPartRule[] {
           // the shape builder's `verticalAlign: "top"` (2026-10-10 사용자 「textarea placeholder
           // 텍스트가 상단이 아니라 가운데」 — the old Skia projection gave it, the catalog path lost it).
           layout: { verticalAlign: "top" },
-          visual: { height, whiteSpace: "pre-wrap" },
+          visual: { height, ...TEXT_AREA_TEXT_FLOW },
         },
         {
           childType: "Input",
@@ -1349,7 +1358,7 @@ function textAreaPartRules(parentType: string): CompiledPartRule[] {
           size,
           ...owner,
           layout: { verticalAlign: "top" },
-          visual: { height: inner, whiteSpace: "pre-wrap" },
+          visual: { height: inner, ...TEXT_AREA_TEXT_FLOW },
         },
       ];
     }),

@@ -77,6 +77,9 @@ export const CATALOG_CANVAS_BOX_KEYS = [
   // A text root's line breaking (TokenInput `pre-wrap` · Token `nowrap`) — the Canvas measure and
   //   paragraph read it as the DOM does (S2 체크리스트 §4.1, 2026-11-22: two-line values measured one).
   "whiteSpace",
+  // …and its word breaking (TokenInput `anywhere`): without it a long word kept the Canvas box one
+  //   line tall where the DOM's wrapped (2026-12-24).
+  "overflowWrap",
 ] as const;
 
 /**

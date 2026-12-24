@@ -402,40 +402,66 @@ export interface CatalogScrollbar {
 }
 
 /**
- * How long a box's scrollbar thumb stays after its last scroll. The DOM's is the browser's overlay
- * scrollbar (measured 2026-12-24, macOS: there 0.4 s after a wheel, gone by 0.9 s).
+ * A box's scrollbar thumb after its last scroll, as the browser's overlay scrollbar the DOM shows
+ * (measured 2026-12-24, macOS Chrome — not a theme value, the platform's): whole for `hold`, then
+ * fading out over `fade`.
  */
-export const CATALOG_SCROLLBAR_LINGER_MS = 600;
+export const CATALOG_SCROLLBAR_TIMING = { hold: 500, fade: 240 } as const;
+/** How long the thumb is there after its last scroll: the hold and the fade. */
+export const CATALOG_SCROLLBAR_LINGER_MS =
+  CATALOG_SCROLLBAR_TIMING.hold + CATALOG_SCROLLBAR_TIMING.fade;
+/** One step of the fade: a frame of a 60 Hz screen (the fade is over in a quarter second). */
+const FADE_STEP_MS = 1000 / 60;
 
 /**
- * Which scroll/auto boxes show their scrollbar: a box that scrolled, until the linger after its
- * last scroll ends — one timer a box, a scroll starts it again (the binding keeps one of these an
- * axis). No fade: nothing draws in between, and `onEnd` asks for the one redraw that clears the
- * thumb. The owner disposes it with its scene (a pending timer must not reach a scene that is
- * gone).
+ * Which scroll/auto boxes show their scrollbar, and how strongly: a box that scrolled — whole until
+ * the hold after its last scroll ends, then fading (`opacity`) until it is gone. One timer a box, a
+ * scroll starts it again (the binding keeps one of these an axis). `onChange` asks for a redraw of
+ * the box: once a fade step, and once when the thumb is gone. Nothing draws while the thumb holds.
+ * The owner disposes it with its scene (a pending timer must not reach a scene that is gone).
  */
 export function createCatalogScrollbarLinger(
-  onEnd: (id: string) => void,
-  ms: number = CATALOG_SCROLLBAR_LINGER_MS,
+  onChange: (id: string) => void,
+  timing: {
+    readonly hold: number;
+    readonly fade: number;
+  } = CATALOG_SCROLLBAR_TIMING,
 ) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Boxes whose thumb is fading: how far (0 just begun … 1 gone). */
+  const faded = new Map<string, number>();
   const forget = (id: string) => {
+    faded.delete(id);
     const timer = timers.get(id);
     if (timer === undefined) return;
     clearTimeout(timer);
     timers.delete(id);
   };
+  const step = (id: string, elapsed: number) => {
+    const progress = timing.fade > 0 ? elapsed / timing.fade : 1;
+    if (progress >= 1) {
+      timers.delete(id);
+      faded.delete(id);
+    } else {
+      faded.set(id, progress);
+      timers.set(
+        id,
+        setTimeout(() => step(id, elapsed + FADE_STEP_MS), FADE_STEP_MS),
+      );
+    }
+    onChange(id);
+  };
   return {
     shown: (id: string): boolean => timers.has(id),
-    /** The box scrolled: shown from now until the linger ends. */
+    /** 1 while the thumb holds, down to 0 as it fades; 0 for a box not shown. */
+    opacity: (id: string): number =>
+      timers.has(id) ? 1 - (faded.get(id) ?? 0) : 0,
+    /** The box scrolled: whole from now until the hold ends. */
     show(id: string): void {
       forget(id);
       timers.set(
         id,
-        setTimeout(() => {
-          timers.delete(id);
-          onEnd(id);
-        }, ms),
+        setTimeout(() => step(id, FADE_STEP_MS), timing.hold),
       );
     },
     /** The box is gone or scrolls no more: not shown, and its end is not reported. */
@@ -443,6 +469,7 @@ export function createCatalogScrollbarLinger(
     dispose(): void {
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
+      faded.clear();
     },
   };
 }

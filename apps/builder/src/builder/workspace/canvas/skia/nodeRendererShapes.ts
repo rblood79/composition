@@ -742,14 +742,26 @@ export function renderScrollbar(
   bar: {
     readonly scrollbar: ScrollbarGeometry;
     readonly colorMode: "light" | "dark";
+    readonly opacity?: {
+      readonly vertical?: number;
+      readonly horizontal?: number;
+    };
   },
 ): void {
   const paint = acquirePooledPaint(ck);
   paint.setAntiAlias(true);
   paint.setStyle(ck.PaintStyle.Fill);
-  paint.setColor(SCROLLBAR_THUMB_COLORS[bar.colorMode]);
-  for (const thumb of [bar.scrollbar.vertical, bar.scrollbar.horizontal]) {
+  const color = SCROLLBAR_THUMB_COLORS[bar.colorMode];
+  for (const axis of ["vertical", "horizontal"] as const) {
+    const thumb = bar.scrollbar[axis];
     if (!thumb) continue;
+    // (A thumb fading out after its hold: its color at that share of its alpha.)
+    const share = bar.opacity?.[axis] ?? 1;
+    paint.setColor(
+      share >= 1
+        ? color
+        : Float32Array.of(color[0], color[1], color[2], color[3] * share),
+    );
     const radius = Math.min(thumb.width, thumb.height) / 2;
     canvas.drawRRect(
       ck.RRectXY(

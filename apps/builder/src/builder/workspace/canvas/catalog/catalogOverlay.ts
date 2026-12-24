@@ -417,9 +417,14 @@ export function catalogOverlayNode(
         inputs.layoutView?.()
           ? inputs.pageBorders?.()
           : undefined;
+      // (One screen px. A stroke straddles its path, so the rect is drawn half a line outside the
+      //  page: the whole line is outside it, as the Preview frame's `outline` — on the page's own
+      //  edge its inner half covered the first device px of what stands there, a ListBox's border
+      //  at the page's corner, 2026-12-24.)
+      const pageLine = 1 / zoom;
       if (pages && pageBorderPaint) {
         pageBorderPaint.setColor(pages.color);
-        pageBorderPaint.setStrokeWidth(1 / zoom);
+        pageBorderPaint.setStrokeWidth(pageLine);
       }
       for (const id of pages?.roots ?? []) {
         // Hover/selection replaces the resting border, so translucent strokes do not stack.
@@ -432,7 +437,12 @@ export function catalogOverlayNode(
             occludersOf(id, expandChromeBox(box, 2 / zoom)),
             () => {
               canvas.drawRect(
-                ck.XYWHRect(box.x, box.y, box.width, box.height),
+                ck.XYWHRect(
+                  box.x - pageLine / 2,
+                  box.y - pageLine / 2,
+                  box.width + pageLine,
+                  box.height + pageLine,
+                ),
                 pageBorderPaint,
               );
             },

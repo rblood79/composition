@@ -245,12 +245,6 @@ const LEFT_INLINE: Record<string, string[]> = {
   ],
   RangeSlider: ["react-aria-Slider column-gap:16px"],
   Slider: ["react-aria-Slider column-gap:16px"],
-  SelectBoxGroup: [
-    "react-aria-SelectBox padding-bottom:24px",
-    "react-aria-SelectBox padding-left:24px",
-    "react-aria-SelectBox padding-right:24px",
-    "react-aria-SelectBox padding-top:24px",
-  ],
   ListBox: ["react-aria-Heading margin-bottom:4px"],
   Select: [
     "react-aria-Icon margin-right:4px",

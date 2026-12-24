@@ -157,11 +157,11 @@
 }
 
 .react-aria-Table.react-aria-Table[data-selection-style="highlight"] .react-aria-Row:where([data-selected]) {
-  --row-highlight-top: inset 0 1px var(--accent);
-  --row-highlight-bottom: inset 0 -1px var(--accent);
+  --row-highlight-top: inset 0 var(--border-width-thin) var(--accent);
+  --row-highlight-bottom: inset 0 calc(-1 * var(--border-width-thin)) var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, var(--bg));
   color: var(--fg);
-  box-shadow: inset 1px 0 var(--accent), inset -1px 0 var(--accent), var(--row-highlight-top), var(--row-highlight-bottom);
+  box-shadow: inset var(--border-width-thin) 0 var(--accent), inset calc(-1 * var(--border-width-thin)) 0 var(--accent), var(--row-highlight-top), var(--row-highlight-bottom);
 }
 
 .react-aria-Table.react-aria-Table[data-selection-style="highlight"] .react-aria-Row:where([data-selected][data-hovered]) {

@@ -32,6 +32,7 @@ import {
   DEFAULT_FONT_FAMILY,
   CANVAS_FONT_FALLBACK_FAMILIES,
 } from "../../../fonts/customFonts";
+import { GENERIC_FONT_FAMILIES } from "../../../../../../../packages/shared/src/catalog/runtime/fontDefaults";
 import { getLabelLineHeight } from "@composition/rendering";
 import { hexToColor4fChannels } from "./themeWatcher";
 import {
@@ -1061,11 +1062,18 @@ export function specShapesToSkia(
         // Font families — CSS fallback chain을 개별 폰트명으로 분리
         // "Pretendard, Inter, system-ui" → ["Pretendard", "Inter", "system-ui"]
         // 분리하지 않으면 CanvasKit이 전체 문자열을 단일 폰트명으로 매칭 → 실패 → fallback 폰트 사용 → 폭 차이
+        // (A generic name ahead of the named families is dropped: CanvasKit cannot read it and draws
+        //  the next family, while the CSS baseline is read from this same list — a `sans-serif` first
+        //  measured the OS face and lifted a Gantt bar label half a pixel, 2026-12-24.)
         const fontFamilies = shape.fontFamily
           ? [
               ...shape.fontFamily
                 .split(",")
-                .map((f: string) => f.trim().replace(/['"]/g, "")),
+                .map((f: string) => f.trim().replace(/['"]/g, ""))
+                .filter(
+                  (f: string) =>
+                    f && !GENERIC_FONT_FAMILIES.has(f.toLowerCase()),
+                ),
               ...CANVAS_FONT_FALLBACK_FAMILIES,
             ]
           : [...CANVAS_FONT_FALLBACK_FAMILIES];
@@ -1113,8 +1121,10 @@ export function specShapesToSkia(
             presentationColor: presentationTextColor,
             align: shape.align ?? "left",
             letterSpacing: shape.letterSpacing,
-            lineHeight:
-              shape.lineHeight !== undefined ? lineHeightPx : undefined,
+            // (The line height the place above was computed with — a shape that states none still
+            //  sits in the default line: without it the paragraph kept its natural line and skipped
+            //  the CSS baseline, half a pixel above the DOM's — a Calendar's day numbers, 2026-12-24.)
+            lineHeight: lineHeightPx,
             decoration,
             ...(decorationStyle ? { decorationStyle } : {}),
             ...(decorationColorF32

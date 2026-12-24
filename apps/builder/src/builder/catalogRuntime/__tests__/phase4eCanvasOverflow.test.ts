@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CATALOG_SCROLLBAR_LINGER_MS,
+  CATALOG_SCROLLBAR_TIMING,
   catalogOverflowClips,
   catalogOverflowContent,
   catalogOverflowHatch,
@@ -321,28 +322,57 @@ describe("catalog Canvas overlay scrollbar", () => {
     ).toEqual({ horizontal: { x: 34, y: 55, width: 111, height: 7 } });
   });
 
-  it("a box lingers 600 ms after its last scroll — one timer a box, a scroll extends it", () => {
+  it("a thumb holds, then fades out — one timer a box, a scroll starts it again", () => {
     vi.useFakeTimers();
-    expect(CATALOG_SCROLLBAR_LINGER_MS).toBe(600);
-    const ended: string[] = [];
-    const linger = createCatalogScrollbarLinger((id) => ended.push(id));
-    expect(linger.shown("a")).toBe(false);
+    const { hold, fade } = CATALOG_SCROLLBAR_TIMING;
+    expect(CATALOG_SCROLLBAR_LINGER_MS).toBe(hold + fade);
+    const changed: string[] = [];
+    const linger = createCatalogScrollbarLinger((id) => changed.push(id));
+    expect([linger.shown("a"), linger.opacity("a")]).toEqual([false, 0]);
     linger.show("a");
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(hold - 100);
     linger.show("b");
-    // Scrolled again at 400 ms: `a` now ends at 1000 ms, `b` at 1000 ms too.
+    // Scrolled again before its hold ended: `a` holds from now, as `b`.
     linger.show("a");
     expect(vi.getTimerCount()).toBe(2);
-    vi.advanceTimersByTime(599);
-    expect([linger.shown("a"), linger.shown("b"), ended]).toEqual([
-      true,
-      true,
+    vi.advanceTimersByTime(hold - 1);
+    // (whole, and nothing asked to draw while it holds)
+    expect([linger.opacity("a"), linger.opacity("b"), changed]).toEqual([
+      1,
+      1,
       [],
     ]);
+    // The fade: a redraw a step, the share falling to nothing.
     vi.advanceTimersByTime(1);
+    const first = linger.opacity("a");
+    expect(first).toBeLessThan(1);
+    expect(first).toBeGreaterThan(0.9);
+    expect(changed.sort()).toEqual(["a", "b"]);
+    vi.advanceTimersByTime(fade / 2);
+    const middle = linger.opacity("a");
+    expect(middle).toBeLessThan(0.6);
+    expect(middle).toBeGreaterThan(0.4);
+    expect(linger.shown("a")).toBe(true);
+    vi.advanceTimersByTime(fade / 2);
     expect([linger.shown("a"), linger.shown("b")]).toEqual([false, false]);
-    expect(ended.sort()).toEqual(["a", "b"]);
+    expect([linger.opacity("a"), linger.opacity("b")]).toEqual([0, 0]);
+    // (one redraw a step for each box, the last one clearing the thumb)
+    expect(changed.filter((id) => id === "a").length).toBeGreaterThan(8);
+    expect(changed.at(-1)).toMatch(/^[ab]$/);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a scroll during the fade makes the thumb whole again", () => {
+    vi.useFakeTimers();
+    const { hold, fade } = CATALOG_SCROLLBAR_TIMING;
+    const linger = createCatalogScrollbarLinger(() => {});
+    linger.show("a");
+    vi.advanceTimersByTime(hold + fade / 2);
+    expect(linger.opacity("a")).toBeLessThan(0.6);
+    linger.show("a");
+    expect(linger.opacity("a")).toBe(1);
+    expect(vi.getTimerCount()).toBe(1);
+    linger.dispose();
   });
 
   it("forgets a box and disposes without ending anything (no timer is left)", () => {

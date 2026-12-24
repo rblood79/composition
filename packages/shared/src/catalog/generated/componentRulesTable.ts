@@ -1,6 +1,7 @@
 import { SPECTRUM_CODE_STACK } from "@composition/rendering/primitives/spectrumFonts";
 import { LISTBOX_JOINED_SELECTION_LINE_CSS } from "@composition/rendering/primitives/listBoxSelection";
 import {
+  TABLE_HIGHLIGHT_LINE_CSS,
   TABLE_HIGHLIGHT_ROW,
   tableHighlightWashCss,
 } from "@composition/rendering/primitives/tableSelection";
@@ -8847,6 +8848,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "&:is(input)": {
             styles: { "text-overflow": "ellipsis" },
           },
+          // The `<textarea>` (a TextArea's Input): S2 `TextField.tsx` `TextArea` `resize: 'none'` (the UA
+          //   draws a resize grip the Canvas has none of), and its text is cut at its box where it runs
+          //   past the rows (the UA's scroll box — the Canvas draws its top, `canvasBinding.ts`
+          //   `inputClips` reads this block).
+          "&:is(textarea)": {
+            styles: { resize: "none", overflow: "auto" },
+          },
         },
       },
     },
@@ -11070,6 +11078,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
+        textWeight: 400,
       },
       positive: {
         paint: {
@@ -11106,6 +11115,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
+        textWeight: 400,
       },
       // S2 1.8.0 값 정렬 (2026-10-10): warning → notice.
       notice: {
@@ -11143,6 +11153,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
+        textWeight: 400,
       },
       // S2 1.8.0 값 정렬 (2026-10-10): critical → negative.
       negative: {
@@ -11180,6 +11191,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
+        // (The value is the page's 400 in the DOM — the sheet states no weight: without it the
+        //  Canvas drew the shape builder's fallback 500, 1.2 times the Preview's ink — 2026-12-24.)
+        textWeight: 400,
       },
     },
     sizes: VALUE_LABEL_SIZES,
@@ -12212,6 +12226,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
+        // (The value is the page's 400 in the DOM — the sheet states no weight: without it the
+        //  Canvas drew the shape builder's fallback 500, 1.2 times the Preview's ink — 2026-12-24.)
+        textWeight: 400,
       },
     },
     sizes: VALUE_LABEL_SIZES,
@@ -13363,6 +13380,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isDisabled: "{color.disabled-content}",
           },
         },
+        // (The value is the page's 400 in the DOM — the sheet states no weight: without it the
+        //  Canvas drew the shape builder's fallback 500, 1.2 times the Preview's ink — 2026-12-24.)
+        textWeight: 400,
       },
     },
     sizes: VALUE_LABEL_SIZES,
@@ -15117,11 +15137,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         background: { isFocusVisible: "var(--informative)" },
       },
       // (The Canvas paints the same row — `TABLE_HIGHLIGHT_ROW`: the wash, the neutral words, the
-      //  1px accent line around the rows that touch; `presence.ts` `_selectionHighlight` ·
+      //  thin accent line around the rows that touch; `presence.ts` `_selectionHighlight` ·
       //  `_joinPrevious` · `_joinNext` are its `[data-selected]` neighbours. 2026-12-24.)
       '&[data-selection-style="highlight"] .react-aria-Row%': {
-        "--row-highlight-top": { isSelected: "inset 0 1px var(--accent)" },
-        "--row-highlight-bottom": { isSelected: "inset 0 -1px var(--accent)" },
+        "--row-highlight-top": {
+          isSelected: `inset 0 ${TABLE_HIGHLIGHT_LINE_CSS} var(--accent)`,
+        },
+        "--row-highlight-bottom": {
+          isSelected: `inset 0 calc(-1 * ${TABLE_HIGHLIGHT_LINE_CSS}) var(--accent)`,
+        },
         background: {
           isSelected: {
             default: tableHighlightWashCss(TABLE_HIGHLIGHT_ROW.rest),
@@ -15131,8 +15155,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         color: { isSelected: "var(--fg)" },
         boxShadow: {
-          isSelected:
-            "inset 1px 0 var(--accent), inset -1px 0 var(--accent), var(--row-highlight-top), var(--row-highlight-bottom)",
+          isSelected: `inset ${TABLE_HIGHLIGHT_LINE_CSS} 0 var(--accent), inset calc(-1 * ${TABLE_HIGHLIGHT_LINE_CSS}) 0 var(--accent), var(--row-highlight-top), var(--row-highlight-bottom)`,
         },
       },
       '&[data-selection-style="highlight"] .react-aria-Row%:has(+ [data-selected])':
@@ -16285,6 +16308,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           backgroundColor: "{color.transparent}",
           color: FIELD_INPUT_CONTENT,
         },
+        // (The typed text is the page's 400 in the DOM — as the Input's: without it the Canvas drew
+        //  the shape builder's fallback 500 and a long line broke elsewhere, 2026-12-24.)
+        textWeight: 400,
       },
     },
     sizes: {

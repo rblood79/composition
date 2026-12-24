@@ -10,16 +10,77 @@ import {
   ganttBarColor,
   GANTT_BAR_OPACITY,
 } from "../../../../../packages/shared/src/catalog/rule/ganttBarColors";
-import type { Shape, TokenRef } from "@composition/rendering";
+import { snapBoxRect, type Shape, type TokenRef } from "@composition/rendering";
 import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule/themeRadius";
 import { RESIZABLE_PILL } from "../../../../../packages/shared/src/catalog/document/resizableChrome";
 import { cssVarColor } from "../../../../../packages/shared/src/catalog/runtime/rulePaint";
 import type { CatalogRuleShapeInput } from "./rulePaint";
 import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
-import { CATALOG_CELL_LINE_PROP } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
+import {
+  CATALOG_CELL_LINE_PROP,
+  catalogCellLineWidth,
+  catalogGanttOffscreenChipWeight,
+} from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import { catalogBorderSideWidths } from "../../../../../packages/shared/src/catalog/runtime/authoredStyle";
 
+/**
+ * The time axis' boxes on the device px grid, as the DOM paints its track's elements and background
+ * layers (`snapBoxRect` — the cell's own coordinates): a date line · the today line · a bar's ends
+ * at a fractional place stand on whole device px, each edge on its own. Words keep their place
+ * (the DOM does not snap text across), and so do the dependency lines · milestones (the DOM's SVG).
+ * What a clip box holds moves with its box — a hatch's tile starts at its box, as a background's —
+ * and what filled the box fills the snapped one (a hatch a fraction short left a bare sliver).
+ */
+const BOXES: ReadonlySet<Shape["type"]> = new Set([
+  "rect",
+  "roundRect",
+  "gradient",
+  "container",
+]);
+const onDevicePx = (shape: Shape): Shape => {
+  if (!BOXES.has(shape.type)) return shape;
+  const box = shape as {
+    x?: unknown;
+    y?: unknown;
+    width?: unknown;
+    height?: unknown;
+  };
+  if (
+    typeof box.x !== "number" ||
+    typeof box.y !== "number" ||
+    typeof box.width !== "number" ||
+    typeof box.height !== "number"
+  )
+    return shape;
+  const snapped = snapBoxRect(
+    shape as Shape & { x: number; y: number; width: number; height: number },
+  );
+  if (snapped.type !== "container") return snapped as Shape;
+  const grown = snapped.height - box.height;
+  return {
+    ...snapped,
+    children: snapped.children.map((child) => {
+      const inner = child as { width?: unknown; height?: unknown };
+      return inner.width === box.width && typeof inner.height === "number"
+        ? ({
+            ...child,
+            width: snapped.width,
+            height: inner.height + grown,
+          } as Shape)
+        : child;
+    }),
+  } as Shape;
+};
+
 export function tableTimelineShapes(
+  input: CatalogRuleShapeInput,
+  fontFamily: string,
+  color: (ref: TokenRef) => string,
+): Shape[] {
+  return timelineShapes(input, fontFamily, color).map(onDevicePx);
+}
+
+function timelineShapes(
   input: CatalogRuleShapeInput,
   fontFamily: string,
   color: (ref: TokenRef) => string,
@@ -37,13 +98,15 @@ export function tableTimelineShapes(
   //  carries in its own box (`_cellLine` `bottom` · `clear` — a merged Table's). A cell drawing
   //  into that pixel twice — its own and `reach` — tinted the row under a group row.)
   const cellLine = input.node.props[CATALOG_CELL_LINE_PROP];
+  // (the row line's width — the Cell rule's, `catalogCellLineWidth`)
+  const rowLine = catalogCellLineWidth();
   // (the Column's bottom line — its record's side width, else its one width)
   const lineUnder = header
     ? (catalogBorderSideWidths(input.node.visual)?.[2] ??
         Number(input.node.visual?.borderWidth ?? 0)) ||
       0
     : cellLine === "bottom" || cellLine === "clear"
-      ? 1
+      ? rowLine
       : 0;
   const height = input.rect.height - lineUnder;
   const shapes: Shape[] = [];
@@ -90,7 +153,7 @@ export function tableTimelineShapes(
   const bodyHeight = Number(input.paintProps?.bodyHeight ?? 0);
   // (A body cell's grid reaches into the row line's pixel under it — the DOM's body layer is over the
   //  rows' paint, their line among it, `Table.css` `[data-gantt-body]`.)
-  const reach = header ? 0 : 1;
+  const reach = header ? 0 : rowLine;
   for (const weekend of scene.weekends) {
     const bounds = {
       x: weekend.x * width,
@@ -254,7 +317,7 @@ export function tableTimelineShapes(
   // (The row divider is the row's — 「Grid lines」 `both`, `tableColumns.ts`; a row whose cells
   //  carry it marks this one.)
   if (input.type === "Cell" && cellLine === "bottom")
-    box(0, height, width, 1, color("{color.border}"));
+    box(0, height, width, rowLine, color("{color.border}"));
   if (input.type === "Cell" && !scene.hidden.has("dependencies")) {
     for (const line of scene.lines.get(
       String(input.node.props.catalogTimelinePart),
@@ -415,11 +478,13 @@ export function tableTimelineShapes(
         chip.side === "left"
           ? metrics.offscreenChipInset + r
           : width - metrics.offscreenChipInset - r;
+      // (The DOM's button is `offscreenChip` across, its line inside that box — the converter
+      //  draws a circle's line inside its radius too: half a line less made it a px smaller.)
       shapes.push({
         type: "circle",
         x: cx,
         y: height / 2,
-        radius: r - 0.5,
+        radius: r,
         fill: color("{color.base}"),
         stroke: color("{color.border}"),
         strokeWidth: 1,
@@ -432,6 +497,7 @@ export function tableTimelineShapes(
         metrics.labelFont,
         "center",
         color("{color.neutral-subdued}"),
+        catalogGanttOffscreenChipWeight(),
       );
     }
   // (2026-12-06 — the Gantt's 「Handle: Pill」: the list boundary's pill, mid-body, at its rest shape — the

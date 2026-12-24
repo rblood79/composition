@@ -131,6 +131,8 @@ export {
   setBorderSnapRatio,
   snapBorderWidth,
   snapBorderWidthAt,
+  snapBoxEdge,
+  snapBoxRect,
 } from "./border";
 
 // Shadows
@@ -201,7 +203,9 @@ export {
   LISTBOX_JOINED_SELECTION_LINE_CSS,
 } from "./listBoxSelection";
 export {
+  TABLE_HIGHLIGHT_LINE_CSS,
   TABLE_HIGHLIGHT_ROW,
+  tableHighlightLine,
   tableHighlightWashCss,
   mixOpaqueSrgb,
 } from "./tableSelection";

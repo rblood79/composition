@@ -1,7 +1,10 @@
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { openAdr280Preview } from "./support/adr280Harness";
-import { setSiteSettings } from "../../../../../../packages/shared/src/catalog/commands";
+import {
+  setFields,
+  setSiteSettings,
+} from "../../../../../../packages/shared/src/catalog/commands";
 import {
   catalogPropertiesPatchCommand,
   catalogEditContract,
@@ -229,5 +232,45 @@ it("ActionBar emphasis re-evaluates button static color and direct count without
       (button) => button.getAttribute("data-static-color") === expectedStatic,
     ),
   ).toBe(true);
+  h.view.unmount();
+});
+
+it("a SelectBox's group orientation box is its sheet's — only what the document wrote goes inline", async () => {
+  // (2026-12-24: the group's part rule values went inline as if written — `grid-template-rows:
+  //  min-content 2px min-content` covered the sheet's `:not(:has([slot="illustration"]))` one row,
+  //  and a horizontal box without an illustration drew its title over its description. The Canvas
+  //  reads the same blocks — `catalogSelectBoxContentStyle`.)
+  const h = await openAdr280Preview(["SelectBoxGroup"]);
+  const id = h.ids[0]!;
+  h.declare(id, { orientation: "horizontal" });
+  const option = () =>
+    h.element(id)!.querySelector<HTMLElement>('[role="option"]')!;
+  expect(option().getAttribute("data-orientation")).toBe("horizontal");
+  // the engine's box still carries them (the Canvas's input)
+  const record = [...h.workspace.root.canvasInputs.values()].find(
+    (node) => h.workspace.root.typeOf(node) === "SelectBox",
+  )!;
+  expect(record.layout.gridTemplateRows).toBeDefined();
+  for (const key of [
+    "gridTemplateRows",
+    "gridTemplateColumns",
+    "display",
+    "justifyContent",
+  ] as const)
+    expect([key, option().style[key]]).toEqual([key, ""]);
+  // …and a value written on the box itself stays inline, over the sheet.
+  act(() => {
+    h.workspace.execute(
+      setFields({
+        targets: [h.workspace.itemOfRecord(record.id)!.target],
+        layout: { justifyContent: { kind: "set", value: "center" } },
+      }),
+    );
+  });
+  // (the group draws its boxes again)
+  h.declare(id, { orientation: "vertical" });
+  h.declare(id, { orientation: "horizontal" });
+  await waitFor(() => expect(option().style.justifyContent).toBe("center"));
+  expect(option().style.gridTemplateRows).toBe("");
   h.view.unmount();
 });

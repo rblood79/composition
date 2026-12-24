@@ -1240,7 +1240,7 @@ export function publishPatchedCommandStreamSnapshot(
 
 // ── updateTextChildren (SkiaOverlay.tsx:91-129에서 이동) ──────────────
 
-function updateTextChildren(
+export function updateTextChildren(
   children: SkiaNodeData[] | undefined,
   parentWidth: number,
   parentHeight: number,
@@ -1263,6 +1263,10 @@ function updateTextChildren(
         },
       };
     }
+    // (A box that cuts its children at its own box — a shape's `clip` container — is that box:
+    //  resized to the element it lost the pixel it reached into, and a Gantt row's weekend hatch
+    //  stopped one px short of the row line under it, 2026-12-24.)
+    if (child.type === "box" && child.clipPath) return child;
     if (child.type === "box" && child.children && child.children.length > 0) {
       const updatedChildren = updateTextChildren(
         child.children,

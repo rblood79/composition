@@ -9,6 +9,12 @@
  * (`CATALOG_ROW_MERGE_UP_PROP` · `…DOWN…`) and the column projection on its Cells — by Column key,
  * so it follows a moved · pinned column.
  */
+import {
+  resolveToken,
+  tokenToCSSVar,
+  type TokenRef,
+} from "@composition/rendering";
+import { activeComponentRulesTable } from "../designSystem/active";
 import type { CatalogBoundRow } from "../resolution/resolver";
 import { catalogRowListMeta } from "./dataBinding";
 
@@ -34,11 +40,57 @@ export const CATALOG_ROW_LINE_PROP = "_rowLine";
  */
 export const CATALOG_CELL_LINE_PROP = "_cellLine";
 /**
- * A Gantt's list column header (`catalogGanttListHeader`): the width of the bottom line its label
- * draws (the DOM's `[data-gantt-list-header]` span's border). One value for the DOM's border, the
- * Canvas line and the room the engine keeps under the label.
+ * A Gantt's list column header (`catalogGanttListHeader`): the bottom line its label draws (the
+ * DOM's `[data-gantt-list-header]` span's border) is the theme's thin border width. One token for
+ * the DOM's border (its variable), the Canvas line and the room the engine keeps under the label
+ * (its px now) — no width of its own.
  */
-export const CATALOG_GANTT_LIST_HEADER_LINE = 1;
+export const CATALOG_GANTT_LIST_HEADER_LINE: TokenRef = "{border.width.thin}";
+/** …its px in the installed theme (the Canvas line, the engine's room). */
+export const catalogGanttListHeaderLine = (): number =>
+  Number(resolveToken(CATALOG_GANTT_LIST_HEADER_LINE)) || 0;
+/** …and the DOM's CSS length (the theme's variable). */
+export const catalogGanttListHeaderLineCss = (): string =>
+  tokenToCSSVar(CATALOG_GANTT_LIST_HEADER_LINE);
+
+/**
+ * The weight of a Gantt off-screen chip's glyph (「‹」 · 「›」): the chip is a RAC Button in the DOM
+ * and takes the Button sheet's weight — the active Button rule's default size. The Canvas draws
+ * the glyph at the same weight (it drew 400: 0.84 of the Preview's ink, 독립 확인 2026-12-24).
+ */
+export function catalogGanttOffscreenChipWeight(): number | undefined {
+  const rule = activeComponentRulesTable().Button as
+    | {
+        defaultSize?: string;
+        sizes?: Readonly<Record<string, { fontWeight?: number }>>;
+      }
+    | undefined;
+  return rule?.sizes?.[rule.defaultSize ?? ""]?.fontWeight;
+}
+
+/**
+ * The width of the row line a Table's cell carries (`CATALOG_CELL_LINE_PROP`): the Cell rule's
+ * `merge-line` block's bottom width, in the active rule set — what the DOM's cell draws by that
+ * block. The room a `gap` cell keeps under it and a Gantt body cell's reach into the line are
+ * this width.
+ */
+export function catalogCellLineWidth(): number {
+  type Blocks = Readonly<
+    Record<
+      string,
+      Readonly<Record<string, { styles?: Readonly<Record<string, string>> }>>
+    >
+  >;
+  const rule = activeComponentRulesTable().Cell as
+    | { containerVariants?: Blocks; structure?: { containerVariants?: Blocks } }
+    | undefined;
+  const blocks = (rule?.containerVariants ??
+    rule?.structure?.containerVariants)?.["merge-line"];
+  const width = /^(-?\d+(?:\.\d+)?)px$/.exec(
+    blocks?.clear?.styles?.["border-bottom-width"]?.trim() ?? "",
+  )?.[1];
+  return width === undefined ? 0 : Number(width);
+}
 /** A Cell its row above runs into: its content is not drawn (the box and the DOM text stay). */
 export const CATALOG_CELL_MERGED_PROP = "_cellMerged";
 /**

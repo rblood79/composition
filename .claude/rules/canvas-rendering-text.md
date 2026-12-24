@@ -32,3 +32,8 @@ paths:
 - CJK의 동일 face·subset과 사이트 locale을 측정·페인트에 함께 전달한다. **Why (2026-11-06):** 같은 한국어 font bytes라도 DOM `lang=ko-KR`의 OpenType `locl`이 Canvas에서 빠지면 공백 advance가 달라졌다. 새 글자 subset은 같은 variant를 교체하고 FontCollection·측정 캐시를 함께 갱신한다.
 
 - RAC SelectValue가 목록 Text를 재사용하면 선택값 context에서 typography를 상속하고 목록 context의 inline 크기를 그대로 가져오지 않는다.
+
+- Canvas 글자의 세로 자리는 CSS 줄 상자다 (2026-12-24): baseline 은 같은 서체 · 줄 높이의 DOM 줄 상자를 재서 쓰고 (`measureCssLineBox` — 브라우저는 ascent · descent 와 줄 위 여백을 device px 로 다룬다. DOM 이 없는 환경은 같은 규칙의 식 `cssLineBoxBaseline`. 보정은 1px 이내만 한다 (`baselineCorrection`) — 더 벌어지면 큰 run 이 줄을 키운 것이라 문단의 baseline 을 그대로 쓴다), 줄 상자의 위 끝은 device px 에 맞춘다 (`snapLineTopToDevice` — 요소 안 좌표 기준). shape 글자의 노드에는 자리를 잡은 줄 높이가 늘 실린다 (`specShapeConverter.ts`) — 빠지면 baseline 계산이 건너뛰어 0.5px 위에 그려진다. 서체 목록의 generic 이름 (`sans-serif`) 은 그리기 전에 뺀다 (CanvasKit 은 못 읽고, baseline 은 같은 목록으로 잰다). 요소 자체가 소수 좌표에 있으면 Preview 와 1 device px 이하로 어긋난다 — 노드 picture 가 위치와 무관하게 기록되기 때문이다 (`nodePictureCache.ts`).
+- Canvas 글자의 색은 paint 의 shader 로, 투명도는 paint 의 alpha 로 준다 (`textInkPaint.ts` `withTextInk`, 2026-12-24) — 색을 text style 에 두면 CanvasKit 이 색 밝기에 따라 글리프 덮임을 바꿔 어두운 글자는 가늘게 (0.94 배), 흰 글자는 굵게 (1.11 배) 그린다. 컬러 글리프 (이모지) 는 shader 를 읽지 않고 paint 의 alpha 만 받는다. paragraph 의 글자 style 은 `pushRun` (token 글자는 `chipTextParagraph`) 이 `withTextInk` 로 넣는다 (`nodeRendererText.ts`).
+- 여러 줄 힌트를 CanvasKit 이 더 끊어 자기 측정으로 다시 끊은 문단 (`rebreaksHintedLines`) 은 「오발 줄바꿈 교정」 (`expectsOneLine`) 에서 뺀다 — 긴 단어가 없으면 글자가 원문 그대로라, 빼지 않으면 여러 줄 문장이 한 줄로 합쳐진다.
+- 줄바꿈 없는 글자의 가운데 · 오른쪽 정렬은 `resolveNowrapAlignOffset` 한 곳이 정한다 — 문단은 자기 폭을 올림한 폭으로 다시 배치되므로 그 안의 정렬분을 되돌려야 한다 (상자 폭 = 글자 폭일 때도).
