@@ -5,6 +5,7 @@ import type {
   PanelWorkspaceRegistryEntry,
 } from "./panelWorkspaceLayoutV2";
 import {
+  parsePanelWorkspaceLayoutV4,
   solvePanelWorkspaceLayoutV4,
   type PanelWorkspaceLayoutV4,
   type PanelWorkspacePlacementZone,
@@ -626,10 +627,11 @@ describe("a panel opened where its column has no room for it", () => {
     runtime.destroy();
   });
 
-  // 2026-12-23 (판독) — 떠날 패널을 행 순서로 고르면, 나중에 연 패널이 rail 에서 위에 있을 때 먼저
-  // 옆 열에 서 있던 패널이 밀려나 눌렸다. 연 순서가 정한다: 먼저 연 것이 옆 열의 위에 서고, 나중에
-  // 연 것은 그 아래에 선다 (옆 열이 원래 열보다 낮을 때 — 아니면 원래 열에 남는다).
-  it("opened above one that stands beside already: that one keeps its place and height, the one opened stands under it", () => {
+  // 2026-12-25 (사용자 결정) — 옆 열에 선 패널들의 위아래는 행 순서 (rail 버튼 순서) 다: 나중에 연
+  // 패널이 rail 에서 위에 있으면 먼저 서 있던 패널의 위에 선다 — 높은 창이 한 열로 보여 줄 때와 같은
+  // 순서라, 창 높이나 닫기로 위아래가 바뀌지 않는다. (누가 옆 열로 가는지는 그대로 열 때 정한다 —
+  // 2026-12-23 에는 서 있던 패널이 밀리지 않게 연 순서로 세웠다.)
+  it("opened above one that stands beside already: it stands above it, in the order of their rows", () => {
     const runtime = open([["navigator"]], { width: 1400, height: 600 });
     runtime.activatePanel("datatable");
     runtime.endInteraction();
@@ -646,11 +648,16 @@ describe("a panel opened where its column has no room for it", () => {
       [
         240,
         [
-          ["datatable", 320],
           ["components", 276],
+          ["datatable", 320],
         ],
       ],
     ]);
+    // (A window with room for the three shows them in that order.)
+    runtime.updateWorkspaceRect(TALL);
+    expect(
+      shown(runtime.getLayout()).map(([, rows]) => rows.map(([id]) => id)),
+    ).toEqual([["navigator", "components", "datatable"]]);
     expect(shown(saved).map(([, rows]) => rows.map(([id]) => id))).toEqual([
       ["navigator", "components", "datatable"],
     ]);
@@ -732,6 +739,245 @@ describe("a panel opened where its column has no room for it", () => {
       runtime.destroy();
     },
   );
+
+  // 2026-12-25 — 패널을 다른 패널의 옆 변에 놓아도, 묶음에 닫힌 패널만 있는 열이 있으면 옆에 서지
+  // 않았다: 그 열이 묶음의 두 열 중 하나를 차지해, 새로 만든 열이 놓은 자리의 열과 한 열로 접혔다
+  // (둘이 쌓이거나, 옆에 서 있던 패널과 좌우가 바뀌었다). 닫힌 패널은 그 자리에 선 열로 간다.
+  describe("a panel dropped at the side of another, a column of the cluster showing none of its panels", () => {
+    const sides = (layout: PanelWorkspaceLayoutV4) =>
+      shown(layout).map(([, rows]) => rows.map(([id]) => id));
+    const dropAtSide = (
+      runtime: ReturnType<typeof open>,
+      window: PanelWorkspaceRect,
+      panelId: PanelId,
+      targetId: PanelId,
+      edge: "left" | "right",
+    ) => {
+      const found = frames(runtime.getLayout(), window);
+      const target = found.get(targetId)!;
+      const own = found.get(panelId)!;
+      expect(runtime.beginDrag(panelId).ok).toBe(true);
+      const moved = runtime.updateDrag(panelId, own, {
+        x: edge === "left" ? target.x : target.x + target.width,
+        y: target.y + target.height / 2,
+      });
+      if (!moved.ok) throw new Error(moved.error);
+      expect(moved.value.candidate).toMatchObject({ panelId: targetId, edge });
+      const ended = runtime.endDrag(panelId);
+      if (!ended.ok) throw new Error(ended.error);
+      expect(ended.value.committed).toBe(true);
+      return ended.value.layout;
+    };
+
+    it.each([
+      {
+        name: "the outer column closed",
+        columns: [["theme"], ["navigator", "components"]],
+        edge: "left",
+        stands: [["components"], ["navigator"]],
+        opened: [["components", "theme"], ["navigator"]],
+      },
+      {
+        name: "the outer column closed",
+        columns: [["theme"], ["navigator", "components"]],
+        edge: "right",
+        stands: [["navigator"], ["components"]],
+        opened: [["navigator", "theme"], ["components"]],
+      },
+      {
+        name: "the inner column closed",
+        columns: [["navigator", "components"], ["theme"]],
+        edge: "left",
+        stands: [["components"], ["navigator"]],
+        opened: [["components"], ["navigator", "theme"]],
+      },
+      {
+        name: "the inner column closed",
+        columns: [["navigator", "components"], ["theme"]],
+        edge: "right",
+        stands: [["navigator"], ["components"]],
+        opened: [["navigator"], ["components", "theme"]],
+      },
+    ] as const)(
+      "$name, dropped at the $edge: the two stand side by side — the closed panel opens in the column at its place, under the ones shown",
+      ({ columns, edge, stands, opened }) => {
+        const layout = stack(columns.map((ids) => [...ids]));
+        layout.visibility.theme = false;
+        const created = createPanelWorkspaceRuntime(layout, REGISTRY, TALL);
+        if (!created.ok) throw new Error(created.error);
+        const runtime = created.value;
+        // (Both fit the column: they stand in one before.)
+        expect(sides(runtime.getLayout())).toEqual([
+          ["navigator", "components"],
+        ]);
+        const saved = dropAtSide(
+          runtime,
+          TALL,
+          "components",
+          "navigator",
+          edge,
+        );
+        expect(sides(runtime.getLayout())).toEqual(stands);
+        expect(sides(saved)).toEqual(stands);
+        // Loaded again: the same.
+        const again = createPanelWorkspaceRuntime(saved, REGISTRY, TALL);
+        if (!again.ok) throw new Error(again.error);
+        expect(sides(again.value.getLayout())).toEqual(stands);
+        again.value.destroy();
+        runtime.activatePanel("theme");
+        runtime.endInteraction();
+        expect(sides(runtime.getLayout())).toEqual(opened);
+        runtime.destroy();
+      },
+    );
+
+    /** Navigator and Components beside it in the low window, the column's Data closed under it. */
+    const beside = (
+      window: PanelWorkspaceRect,
+      column: PanelId[] = ["navigator", "datatable"],
+    ) => {
+      const layout = stack([column]);
+      for (const panelId of column)
+        layout.visibility[panelId] = panelId === "navigator";
+      const created = createPanelWorkspaceRuntime(layout, REGISTRY, window);
+      if (!created.ok) throw new Error(created.error);
+      created.value.activatePanel("components");
+      created.value.endInteraction();
+      // (No room under the Navigator: Components beside it.)
+      expect(sides(created.value.getLayout())).toEqual([
+        ["navigator"],
+        ["components"],
+      ]);
+      return created.value;
+    };
+
+    // (2026-12-25 판독) 닫힌 패널이 끈 패널 아래에 있으면 합칠 때 순서가 바뀌어, 화면이 그대로인
+    // 드롭인데도 배치가 두 열로 굳고 나중에 연 패널이 끈 패널 위에 섰다.
+    it.each([
+      { name: "closed panels under it", column: ["navigator", "datatable"] },
+      {
+        name: "closed panels above and under it",
+        column: ["theme", "navigator", "datatable"],
+      },
+    ] as const)(
+      "dropped where it stands (the left of the one the low window shows beside, $name): nothing is changed — a high window and the panels opened after are as if it had not been dragged",
+      ({ column }) => {
+        const window = { width: 1400, height: 600 };
+        const runtime = beside(window, [...column]);
+        const untouched = beside(window, [...column]);
+        dropAtSide(runtime, window, "navigator", "components", "left");
+        const same = () =>
+          expect(shown(runtime.getLayout())).toEqual(
+            shown(untouched.getLayout()),
+          );
+        same();
+        for (const each of [runtime, untouched]) each.updateWorkspaceRect(TALL);
+        same();
+        // (One column again, as arranged.)
+        expect(sides(runtime.getLayout())).toHaveLength(1);
+        for (const panelId of ["datatable", "theme"] as const) {
+          for (const each of [runtime, untouched]) {
+            each.activatePanel(panelId);
+            each.endInteraction();
+          }
+          same();
+        }
+        for (const each of [runtime, untouched])
+          each.updateWorkspaceRect(window);
+        same();
+        runtime.destroy();
+        untouched.destroy();
+      },
+    );
+
+    it("dropped at the other side of the one the low window shows beside: it stands at that side — in a high window too, the closed panel under the one at its place", () => {
+      const window = { width: 1400, height: 600 };
+      const runtime = beside(window);
+      dropAtSide(runtime, window, "navigator", "components", "right");
+      const stands = [["components"], ["navigator"]];
+      expect(sides(runtime.getLayout())).toEqual(stands);
+      runtime.updateWorkspaceRect(TALL);
+      expect(sides(runtime.getLayout())).toEqual(stands);
+      runtime.activatePanel("datatable");
+      runtime.endInteraction();
+      expect(sides(runtime.getLayout())).toEqual([
+        ["components", "datatable"],
+        ["navigator"],
+      ]);
+      runtime.destroy();
+    });
+
+    // (2026-12-25 판독) 옆 변에 놓아도 대상의 「자리 없이 열림」 표시가 남아, 닫아 둔 패널을 그
+    // 열에 다시 열면 대상이 놓은 패널 쪽 열로 건너갔다 — 사용자가 세운 좌우가 깨졌다.
+    it("dropped beside one that was opened without room: that one is its column's now — a closed panel opened in the column does not send it across", () => {
+      const window = { width: 1400, height: 600 };
+      const registry = REGISTRY.map((item) =>
+        item.id === "settings" ? { ...item, defaultHeight: 400 } : item,
+      );
+      const created = createPanelWorkspaceRuntime(
+        stack([["theme"]]),
+        registry,
+        window,
+      );
+      if (!created.ok) throw new Error(created.error);
+      const runtime = created.value;
+      const toggle = (panelId: PanelId) => {
+        runtime.activatePanel(panelId);
+        runtime.endInteraction();
+      };
+      toggle("navigator");
+      toggle("settings");
+      // (Both opened without room: beside Theme.)
+      expect(sides(runtime.getLayout())).toEqual([
+        ["theme"],
+        ["navigator", "settings"],
+      ]);
+      toggle("theme");
+      expect(sides(runtime.getLayout())).toEqual([["navigator"], ["settings"]]);
+      dropAtSide(runtime, window, "navigator", "settings", "right");
+      expect(sides(runtime.getLayout())).toEqual([["settings"], ["navigator"]]);
+      toggle("theme");
+      // (Settings keeps its side. Theme has no room under it: beside, under the Navigator.)
+      expect(shown(runtime.getLayout()).map(([, rows]) => rows)).toEqual([
+        [["settings", 400]],
+        [
+          ["navigator", 320],
+          ["theme", 276],
+        ],
+      ]);
+      runtime.destroy();
+    });
+
+    // (2026-12-25 수리 검증) 표시를 지우자 높이를 건드리지 않은 열도 「바뀐 열」 로 읽혀, 창보다
+    // 높은 패널의 저장 높이가 창 높이로 줄어 굳었다.
+    it("a panel of the other cluster dropped at the right of one opened without room that is higher than the low window: its height is the arranged one — in a high window too", () => {
+      const registry = REGISTRY.map((item) =>
+        item.id === "settings" ? { ...item, defaultHeight: 560 } : item,
+      );
+      const created = createPanelWorkspaceRuntime(
+        stack([["theme"]]),
+        registry,
+        LOW,
+      );
+      if (!created.ok) throw new Error(created.error);
+      const runtime = created.value;
+      const left = () => shown(runtime.getLayout()).map(([, rows]) => rows);
+      for (const each of ["settings", "theme", "properties"] as const) {
+        runtime.activatePanel(each);
+        runtime.endInteraction();
+      }
+      // (Settings — 560, opened beside Theme — stands as high as the window.)
+      expect(left()).toEqual([[["settings", LOW.height]]]);
+      dropAtSide(runtime, LOW, "properties", "settings", "right");
+      expect(left()).toEqual([
+        [["settings", LOW.height]],
+        [["properties", 320]],
+      ]);
+      runtime.updateWorkspaceRect(TALL);
+      expect(left()).toEqual([[["settings", 560]], [["properties", 320]]]);
+      runtime.destroy();
+    });
+  });
 
   // 2026-12-23 (판독) — 창에 맞춘 결과를 한 번 더 맞춰도 같아야 한다 (runtime 의 배치와 화면이
   // 각각 한 번 · 두 번 맞춘 것이다). 높이가 소수면 눌린 행들의 합이 창 높이를 아주 조금 넘어, 표시된
@@ -995,9 +1241,10 @@ describe("a panel opened where its column has no room for it", () => {
           ["navigator", 320],
           ["datatable", 520],
         ],
+        // (In the order of their rows: Components above Theme.)
         [
-          ["theme", 520],
-          ["components", 376],
+          ["components", 520],
+          ["theme", 376],
         ],
       ],
     },
@@ -1121,12 +1368,13 @@ describe("a panel opened where its column has no room for it", () => {
         stands: [["components"], ["settings", "theme"]],
       },
       {
+        // (Rows: Components, Settings, Theme.)
         name: "three, the first opened in the middle",
         order: { components: 3, settings: 1, theme: 2 },
-        stands: [["settings"], ["theme", "components"]],
+        stands: [["settings"], ["components", "theme"]],
       },
     ])(
-      "the first opened stands as its own, the rest beside in the order opened ($name)",
+      "the first opened stands as its own, the rest beside in the order of their rows ($name)",
       ({ order, stands }) => {
         const layout = marked([Object.keys(order) as PanelId[]], order);
         expect(fitted(layout, window)).toEqual(stands);
@@ -1217,10 +1465,10 @@ describe("a panel opened where its column has no room for it", () => {
           ["navigator", "settings", "theme", "components", "datatable"],
         ],
         hidden: [],
-        // (Beside in the order opened.)
+        // (Beside in the order of their rows.)
         stands: [
           ["navigator", "settings"],
-          ["datatable", "theme", "components"],
+          ["theme", "components", "datatable"],
         ],
       },
       {
@@ -1231,10 +1479,10 @@ describe("a panel opened where its column has no room for it", () => {
           ["theme", "components", "datatable", "settings"],
         ],
         hidden: ["navigator"],
-        // (Three do not fit the column beside at their minimums: the last goes back.)
+        // (Three do not fit the column beside at their minimums: the last opened goes back.)
         stands: [
-          ["datatable", "theme"],
-          ["settings", "components"],
+          ["theme", "datatable"],
+          ["components", "settings"],
         ],
       },
     ] as const)(
@@ -1411,6 +1659,530 @@ describe("a panel opened where its column has no room for it", () => {
     ]);
     runtime.value.destroy();
   });
+
+  // 2026-12-25 (사용자 결정) — 패널을 닫아 한 열에 자리가 생겼는데 다른 열의 패널은 눌려 있으면,
+  // 눌린 열의 패널 중 그 자리에 자기 높이로 들어가는 것이 그 열로 간다 (전에는 닫아도 남은 패널이
+  // 열을 옮기지 않아, 한 열은 눌리고 옆은 비어 있었다). 닫은 패널을 제자리에 다시 열면 닫기 전
+  // 배치다 — 저장했다 불러온 뒤에도.
+  describe("a panel closed leaves room while the other column is squeezed", () => {
+    const registry = REGISTRY.map((item) =>
+      item.id === "navigator" ? item : { ...item, defaultHeight: 520 },
+    );
+    const opened = (
+      steps: readonly PanelId[],
+      window = MEDIUM,
+      entries = registry,
+      columns: PanelId[][] = [["navigator", "components"]],
+    ) => {
+      const layout = stack(columns);
+      for (const column of layout.clusters[0]!.columns)
+        for (const row of column.rows)
+          row.height = row.panelId === "navigator" ? 320 : 520;
+      layout.visibility = {};
+      const runtime = createPanelWorkspaceRuntime(layout, entries, window);
+      if (!runtime.ok) throw new Error(runtime.error);
+      let saved = runtime.value.getLayout();
+      for (const panelId of steps) {
+        runtime.value.activatePanel(panelId);
+        saved = runtime.value.endInteraction();
+      }
+      return { runtime: runtime.value, saved: () => saved };
+    };
+    const stands = (given: PanelWorkspaceLayoutV4) =>
+      shown(given).map(([, rows]) => rows);
+    // (Data in its column, Settings squeezed under it; the Navigator, Components and Theme
+    //  opened without room beside — the three squeezed.)
+    const crowded = [
+      "datatable",
+      "theme",
+      "settings",
+      "navigator",
+      "components",
+    ];
+
+    it("the one that fits the room at its own height stands there; opened again, all stand as before — loaded again too", () => {
+      const { runtime } = opened(crowded as PanelId[]);
+      const before = stands(runtime.getLayout());
+      expect(before).toEqual([
+        [
+          ["datatable", 520],
+          ["settings", 376],
+        ],
+        [
+          ["navigator", 320],
+          ["components", 412],
+          ["theme", 160],
+        ],
+      ]);
+      runtime.activatePanel("settings");
+      const closed = runtime.endInteraction();
+      // (376 is left under Data: Components and Theme are 520 high, the Navigator 320.)
+      const filled = [
+        [
+          ["navigator", 320],
+          ["datatable", 520],
+        ],
+        [
+          ["components", 520],
+          ["theme", 376],
+        ],
+      ];
+      expect(stands(runtime.getLayout())).toEqual(filled);
+      // (Decided when it was closed: the sides do not follow the window's height.)
+      for (const height of [700, 1000, 1300]) {
+        runtime.updateWorkspaceRect({ width: 1400, height });
+        expect([
+          height,
+          stands(runtime.getLayout()).map((rows) => rows.map(([id]) => id)),
+        ]).toEqual([height, filled.map((rows) => rows.map(([id]) => id))]);
+      }
+      runtime.updateWorkspaceRect(MEDIUM);
+      runtime.activatePanel("settings");
+      runtime.endInteraction();
+      expect(stands(runtime.getLayout())).toEqual(before);
+      runtime.destroy();
+
+      // (As the store reads it: parsed from what was saved.)
+      const stored = parsePanelWorkspaceLayoutV4(
+        JSON.parse(JSON.stringify(closed)),
+        registry,
+        MEDIUM,
+        { fit: false },
+      );
+      if (!stored.ok) throw new Error(stored.error);
+      const loaded = createPanelWorkspaceRuntime(
+        stored.value,
+        registry,
+        MEDIUM,
+      );
+      if (!loaded.ok) throw new Error(loaded.error);
+      expect(stands(loaded.value.getLayout())).toEqual(filled);
+      loaded.value.activatePanel("settings");
+      loaded.value.endInteraction();
+      expect(stands(loaded.value.getLayout())).toEqual(before);
+      loaded.value.destroy();
+    });
+
+    it("a squeezed one and one that is not both fit the room: the squeezed one goes, the other stays", () => {
+      // (1100 high: Data and Settings in the column; the Navigator, Components and Theme beside
+      //  — Theme squeezed.)
+      const { runtime } = opened(crowded as PanelId[]);
+      runtime.updateWorkspaceRect(TALL);
+      expect(stands(runtime.getLayout())).toEqual([
+        [
+          ["datatable", 520],
+          ["settings", 520],
+        ],
+        [
+          ["navigator", 320],
+          ["components", 520],
+          ["theme", 252],
+        ],
+      ]);
+      runtime.activatePanel("settings");
+      runtime.endInteraction();
+      // (576 is left under Data: the Navigator fits it too.)
+      expect(stands(runtime.getLayout())).toEqual([
+        [
+          ["datatable", 520],
+          ["theme", 520],
+        ],
+        [
+          ["navigator", 320],
+          ["components", 520],
+        ],
+      ]);
+      runtime.destroy();
+    });
+
+    it("it stood alone in the column beside: the squeezed one of the other column stands there", () => {
+      const { runtime } = opened(["datatable", "theme", "settings"]);
+      const before = stands(runtime.getLayout());
+      expect(before).toEqual([
+        [
+          ["datatable", 520],
+          ["settings", 376],
+        ],
+        [["theme", 520]],
+      ]);
+      runtime.activatePanel("theme");
+      runtime.endInteraction();
+      expect(stands(runtime.getLayout())).toEqual([
+        [["datatable", 520]],
+        [["settings", 520]],
+      ]);
+      runtime.activatePanel("theme");
+      runtime.endInteraction();
+      expect(stands(runtime.getLayout())).toEqual(before);
+      runtime.destroy();
+    });
+
+    // (Its place is beside the panels as they stood then: opened there again it would stand
+    //  squeezed beside room — it is opened as any other panel, `markOverflowRow`.)
+    it("another panel closed before stood with the one that moved: it is opened as any other, not at the place it was closed at", () => {
+      const window = { width: 1400, height: 800 };
+      const { runtime } = opened(
+        ["theme", "settings", "components", "navigator"],
+        window,
+        registry.map((item) =>
+          item.id === "settings" ? { ...item, defaultHeight: 500 } : item,
+        ),
+      );
+      expect(stands(runtime.getLayout())).toEqual([
+        [
+          ["navigator", 320],
+          ["theme", 476],
+        ],
+        [
+          ["components", 520],
+          ["settings", 276],
+        ],
+      ]);
+      // (Settings closed: nothing fits the 276 it leaves. Components closed, alone in its
+      //  column: Theme, squeezed, stands there.)
+      for (const panelId of ["settings", "components"] as const) {
+        runtime.activatePanel(panelId);
+        runtime.endInteraction();
+      }
+      expect(stands(runtime.getLayout())).toEqual([
+        [["navigator", 320]],
+        [["theme", 520]],
+      ]);
+      runtime.activatePanel("settings");
+      runtime.endInteraction();
+      // (Beside the Navigator, the lower column — not under Theme, where it was closed.)
+      expect(stands(runtime.getLayout())).toEqual([
+        [
+          ["navigator", 320],
+          ["settings", 476],
+        ],
+        [["theme", 520]],
+      ]);
+      runtime.destroy();
+    });
+
+    // (A column is no wider than its narrowest panel allows: the Navigator in Data's wide column
+    //  would make it narrow. Closing a panel does not change the width of another.)
+    describe("opened again after the cluster changed", () => {
+      const window = { width: 1400, height: 800 };
+
+      // (At its place, Settings back in its column: the Navigator, Settings and Data squeezed
+      //  there — 568 short — beside 276 of room under Theme. As any other panel: 288 short.)
+      it("another panel was opened since, and put back the one that took its room would be squeezed beside room: it is opened as any other panel", () => {
+        const { runtime } = opened(
+          ["navigator", "theme", "settings"],
+          window,
+          registry,
+          [["theme"], ["navigator", "settings", "datatable", "components"]],
+        );
+        expect(stands(runtime.getLayout())).toEqual([
+          [["theme", 520]],
+          [
+            ["navigator", 320],
+            ["settings", 476],
+          ],
+        ]);
+        runtime.activatePanel("theme");
+        runtime.endInteraction();
+        expect(stands(runtime.getLayout())).toEqual([
+          [["settings", 520]],
+          [["navigator", 320]],
+        ]);
+        runtime.activatePanel("datatable");
+        runtime.endInteraction();
+        runtime.activatePanel("theme");
+        runtime.endInteraction();
+        expect(stands(runtime.getLayout())).toEqual([
+          [
+            ["theme", 520],
+            ["settings", 276],
+          ],
+          [
+            ["navigator", 320],
+            ["datatable", 476],
+          ],
+        ]);
+        runtime.destroy();
+      });
+
+      // (Either way 144 short: at its place, as it was closed.)
+      it("another panel was opened since, and at its place the panels are no shorter: it is opened there, the one that took its room where it stood", () => {
+        const { runtime } = opened(
+          ["theme", "settings", "datatable"],
+          MEDIUM,
+          registry,
+          [["navigator"], ["theme", "components", "settings", "datatable"]],
+        );
+        expect(stands(runtime.getLayout())).toEqual([
+          [["settings", 520]],
+          [
+            ["theme", 520],
+            ["datatable", 376],
+          ],
+        ]);
+        runtime.activatePanel("settings");
+        runtime.endInteraction();
+        expect(stands(runtime.getLayout())).toEqual([
+          [["datatable", 520]],
+          [["theme", 520]],
+        ]);
+        runtime.activatePanel("navigator");
+        runtime.endInteraction();
+        runtime.activatePanel("settings");
+        runtime.endInteraction();
+        expect(stands(runtime.getLayout())).toEqual([
+          [
+            ["navigator", 320],
+            ["settings", 520],
+          ],
+          [
+            ["theme", 520],
+            ["datatable", 376],
+          ],
+        ]);
+        runtime.destroy();
+      });
+
+      // (As any other panel the Navigator would stand over Theme beside Settings — 44 short, not
+      //  244. Nothing else was opened: it stands where it was closed.)
+      it("no other panel was opened since: all stand as before, though as any other panel it would leave them less short — loaded again too", () => {
+        const { runtime } = opened(
+          ["theme", "components", "navigator", "settings", "components"],
+          window,
+          registry,
+          [
+            ["datatable", "settings", "theme"],
+            ["navigator", "components"],
+          ],
+        );
+        const before = stands(runtime.getLayout());
+        expect(before).toEqual([
+          [
+            ["settings", 520],
+            ["theme", 276],
+          ],
+          [["navigator", 320]],
+        ]);
+        runtime.activatePanel("navigator");
+        const closed = runtime.endInteraction();
+        expect(stands(runtime.getLayout())).toEqual([
+          [["settings", 520]],
+          [["theme", 520]],
+        ]);
+        runtime.activatePanel("navigator");
+        runtime.endInteraction();
+        expect(stands(runtime.getLayout())).toEqual(before);
+        runtime.destroy();
+
+        const stored = parsePanelWorkspaceLayoutV4(
+          JSON.parse(JSON.stringify(closed)),
+          registry,
+          window,
+          { fit: false },
+        );
+        if (!stored.ok) throw new Error(stored.error);
+        const loaded = createPanelWorkspaceRuntime(
+          stored.value,
+          registry,
+          window,
+        );
+        if (!loaded.ok) throw new Error(loaded.error);
+        loaded.value.activatePanel("navigator");
+        loaded.value.endInteraction();
+        expect(stands(loaded.value.getLayout())).toEqual(before);
+        loaded.value.destroy();
+      });
+    });
+
+    // (Theme fits the room beside the Navigator — which stands there marked, a panel of the
+    //  other column. Theme marked too, a window 1100 high would show it back under Data.)
+    it("the one that fits would stand marked beside a marked panel of the other column: it is not moved, and no window's height changes the sides", () => {
+      const { runtime } = opened(
+        [
+          "settings",
+          "theme",
+          "components",
+          "navigator",
+          "datatable",
+          "settings",
+        ],
+        { width: 1400, height: 1000 },
+        registry,
+        [
+          ["components", "settings", "navigator"],
+          ["datatable", "theme"],
+        ],
+      );
+      expect(stands(runtime.getLayout())).toEqual([
+        [
+          ["components", 520],
+          ["navigator", 320],
+        ],
+        [
+          ["datatable", 520],
+          ["theme", 476],
+        ],
+      ]);
+      runtime.activatePanel("components");
+      runtime.endInteraction();
+      for (const height of [700, 1000, 1100, 1400]) {
+        runtime.updateWorkspaceRect({ width: 1400, height });
+        expect([
+          height,
+          stands(runtime.getLayout()).map((rows) => rows.map(([id]) => id)),
+        ]).toEqual([height, [["navigator"], ["datatable", "theme"]]]);
+      }
+      runtime.destroy();
+    });
+
+    it("the one that fits would change the column's width: it is not moved", () => {
+      const { runtime } = opened(
+        crowded as PanelId[],
+        MEDIUM,
+        // (Data opens the column at its own width.)
+        registry.map((item) =>
+          item.id === "navigator"
+            ? { ...item, maxWidth: 300 }
+            : item.id === "datatable"
+              ? { ...item, defaultWidth: 600 }
+              : item,
+        ),
+      );
+      const before = shown(runtime.getLayout());
+      expect(before.map(([width, rows]) => [width, rows.length])).toEqual([
+        [600, 2],
+        [300, 3],
+      ]);
+      runtime.activatePanel("settings");
+      runtime.endInteraction();
+      expect(shown(runtime.getLayout())).toEqual([
+        [600, [["datatable", 520]]],
+        before[1],
+      ]);
+      runtime.destroy();
+    });
+
+    it("none fits the room: the panels stand as they did", () => {
+      // (The Navigator closed leaves 376 beside Data and Theme, both 520 high.)
+      const { runtime } = opened([
+        "navigator",
+        "components",
+        "datatable",
+        "theme",
+      ]);
+      expect(stands(runtime.getLayout())).toEqual([
+        [
+          ["navigator", 320],
+          ["components", 520],
+        ],
+        [
+          ["datatable", 520],
+          ["theme", 376],
+        ],
+      ]);
+      runtime.activatePanel("navigator");
+      runtime.endInteraction();
+      expect(stands(runtime.getLayout())).toEqual([
+        [["components", 520]],
+        [
+          ["datatable", 520],
+          ["theme", 376],
+        ],
+      ]);
+      runtime.destroy();
+    });
+
+    it("no column squeezed: a panel closed moves none", () => {
+      const { runtime } = opened([
+        "datatable",
+        "theme",
+        "settings",
+        "navigator",
+      ]);
+      expect(stands(runtime.getLayout())).toEqual([
+        [
+          ["datatable", 520],
+          ["settings", 376],
+        ],
+        [
+          ["navigator", 320],
+          ["theme", 520],
+        ],
+      ]);
+      runtime.activatePanel("settings");
+      runtime.endInteraction();
+      expect(stands(runtime.getLayout())).toEqual([
+        [["datatable", 520]],
+        [
+          ["navigator", 320],
+          ["theme", 520],
+        ],
+      ]);
+      runtime.destroy();
+    });
+  });
+
+  // 2026-12-25 (사용자 보고) — 두 열이 모두 최소 폭이면 열 사이 경계를 끌 수 없었다. 넓힌 열은 그
+  // 폭으로, 이웃 열은 제 폭으로 남는다 — 창이 만든 옆 열이든 배치의 둘째 열이든.
+  it.each([
+    {
+      name: "the next column the window made",
+      columns: [["navigator", "components"]],
+      saved: [[328, 2]],
+    },
+    {
+      name: "the arrangement's second column",
+      columns: [["navigator"], ["components"]],
+      saved: [
+        [328, 1],
+        [228, 1],
+      ],
+    },
+    {
+      // (Its width is the panel's that stands in it, not the arranged column's.)
+      name: "an arranged column, its own panel hidden, that took the panel",
+      columns: [["navigator", "components"], ["settings"]],
+      saved: [[328, 2]],
+    },
+  ] as const)(
+    "two columns at their minimum widths, the boundary between them dragged ($name): the first is wider, the second as wide as it was",
+    ({ columns, saved }) => {
+      const layout = stack(columns.map((ids) => [...ids]));
+      for (const column of layout.clusters[0]!.columns) {
+        column.width = 228;
+        for (const row of column.rows) row.height = 520;
+      }
+      // (Components in the first column was opened without room, and stands beside.)
+      if (columns[0].length === 2)
+        layout.clusters[0]!.columns[0]!.rows[1]!.overflows = 1;
+      layout.visibility.settings = false;
+      const runtime = createPanelWorkspaceRuntime(layout, REGISTRY, MEDIUM);
+      if (!runtime.ok) throw new Error(runtime.error);
+      const widths = (given: PanelWorkspaceLayoutV4) =>
+        shown(given).map(([width, rows]) => [width, rows.length]);
+      expect(widths(runtime.value.getLayout())).toEqual([
+        [228, 1],
+        [228, 1],
+      ]);
+      runtime.value.beginInteraction();
+      runtime.value.resizePanelFromReference("navigator", "right", 100, 0);
+      const arrangement = runtime.value.endInteraction();
+      expect(widths(runtime.value.getLayout())).toEqual([
+        [328, 1],
+        [228, 1],
+      ]);
+      expect(widths(arrangement)).toEqual(saved);
+      // (Loaded again — the arrangement fitted to the window — it stands as it was left.)
+      const loaded = createPanelWorkspaceRuntime(arrangement, REGISTRY, MEDIUM);
+      if (!loaded.ok) throw new Error(loaded.error);
+      expect(widths(loaded.value.getLayout())).toEqual([
+        [328, 1],
+        [228, 1],
+      ]);
+      loaded.value.destroy();
+      runtime.value.destroy();
+    },
+  );
 
   it("fitted again, the columns are the same — heights that are not whole numbers", () => {
     // (504.12 + 191.88… + the gap is 700.0000000000001: the two fit the window.)

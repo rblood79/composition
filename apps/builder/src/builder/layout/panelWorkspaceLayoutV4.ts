@@ -90,6 +90,17 @@ export interface PanelWorkspaceRowV4 {
 export interface PanelWorkspaceClosedPlaceV4 {
   width: number;
   with: PanelId[];
+  /**
+   * The panels that took the room it left when it was closed, each with the mark (`overflows`)
+   * it had until then (`activatePanelWorkspacePanelV4`). Opened here again, they stand as before.
+   */
+  moved?: { panelId: PanelId; overflows?: number }[];
+  /**
+   * With `moved`: the other panels the cluster showed then. While it shows none but those, the
+   * panel is opened here as it was closed; with another shown, only where that leaves the panels
+   * short of no more than opening it as any other panel does.
+   */
+  shown?: PanelId[];
 }
 
 export interface PanelWorkspaceColumnV4 {
@@ -136,7 +147,12 @@ export interface PanelWorkspaceLayoutSolutionV4 {
 interface RawPanelWorkspaceRowV4 {
   panelId: string;
   height: number;
-  closedHere?: { width: number; with: string[] };
+  closedHere?: {
+    width: number;
+    with: string[];
+    moved?: { panelId: string; overflows?: number }[];
+    shown?: string[];
+  };
   overflowWidth?: number;
   overflows?: number;
 }
@@ -154,13 +170,28 @@ function overflowsOf(value: unknown): { overflows?: number } {
 /** A row's `closedHere` as stored, or nothing where it is not one (it is only a preference). */
 function closedPlaceOf(
   value: unknown,
-): { width: number; with: string[] } | undefined {
-  return isRecord(value) &&
-    isFiniteNumber(value.width) &&
-    Array.isArray(value.with) &&
-    value.with.every(isNonEmptyString)
-    ? { width: value.width, with: [...value.with] }
-    : undefined;
+): RawPanelWorkspaceRowV4["closedHere"] | undefined {
+  if (
+    !isRecord(value) ||
+    !isFiniteNumber(value.width) ||
+    !Array.isArray(value.with) ||
+    !value.with.every(isNonEmptyString)
+  )
+    return undefined;
+  const moved = (Array.isArray(value.moved) ? value.moved : []).flatMap(
+    (item) =>
+      isRecord(item) && isNonEmptyString(item.panelId)
+        ? [{ panelId: item.panelId, ...overflowsOf(item.overflows) }]
+        : [],
+  );
+  const shown = Array.isArray(value.shown)
+    ? value.shown.filter(isNonEmptyString)
+    : [];
+  return {
+    width: value.width,
+    with: [...value.with],
+    ...(moved.length > 0 ? { moved, shown } : {}),
+  };
 }
 
 interface RawPanelWorkspaceColumnV4 {
@@ -440,6 +471,15 @@ function rawToTypedLayout(
                 closedHere: {
                   width: row.closedHere.width,
                   with: row.closedHere.with as PanelId[],
+                  ...(row.closedHere.moved
+                    ? {
+                        moved: row.closedHere.moved.map((item) => ({
+                          ...item,
+                          panelId: item.panelId as PanelId,
+                        })),
+                        shown: (row.closedHere.shown ?? []) as PanelId[],
+                      }
+                    : {}),
                 },
               }
             : {}),
@@ -505,7 +545,7 @@ export function ownPanelWorkspaceRows(
  *
  * - A column with no room for all its panels at their own heights: the ones opened without room
  *   (`overflows`) stand in the next column — all but the column's own (`ownPanelWorkspaceRows`),
- *   in the order they were opened in.
+ *   in the order of their rows.
  *   Which panel that is was decided when it was opened; here only whether all fit.
  * - Else rows move only when the column cannot hold even the panels' minimums (the window got
  *   lower, or both columns were taken) — the lowest that fits elsewhere first — until it can.
@@ -521,6 +561,13 @@ function moveRowsThatCannotFit(
 ): void {
   const shown = (column: PanelWorkspaceColumnV4) =>
     column.rows.filter((row) => visibility[row.panelId] === true);
+  /** Where each panel stands in the arrangement: its column, and its row in it. */
+  const arranged = new Map<
+    PanelWorkspaceRowV4,
+    { column: PanelWorkspaceColumnV4; index: number }
+  >();
+  for (const column of cluster.columns)
+    column.rows.forEach((row, index) => arranged.set(row, { column, index }));
   const minimumHeight = (rows: readonly PanelWorkspaceRowV4[]) =>
     rows.reduce(
       (sum, row) => sum + (entries.get(row.panelId)?.minHeight ?? 0),
@@ -656,6 +703,19 @@ function moveRowsThatCannotFit(
       minimumHeight(shown(column)) > surfaceRect.height &&
       move(column)
     );
+  // Each column in the order of its rows, the panels it took under its own in the order of the
+  // column they left — the order a higher window shows them in (2026-12-25, user decision;
+  // before, in the order opened: two panels changed places with the window's height, or when
+  // the panels of their column were closed).
+  for (const column of cluster.columns) {
+    const taken = (row: PanelWorkspaceRowV4) =>
+      arranged.get(row)?.column !== column;
+    column.rows = column.rows.toSorted(
+      (a, b) =>
+        Number(taken(a)) - Number(taken(b)) ||
+        (arranged.get(a)?.index ?? 0) - (arranged.get(b)?.index ?? 0),
+    );
+  }
 }
 
 function fitClusterToSurface(
@@ -759,16 +819,28 @@ function closedPlace(
   entries: ReadonlyMap<PanelId, PanelWorkspaceRegistryEntry>,
 ): Pick<PanelWorkspaceRowV4, "closedHere"> {
   const closed = visible ? undefined : closedPlaceOf(row.closedHere);
-  return closed
-    ? {
-        closedHere: {
-          width: closed.width,
-          with: closed.with.filter((id): id is PanelId =>
-            entries.has(id as PanelId),
-          ),
-        },
-      }
-    : {};
+  if (!closed) return {};
+  const moved = (closed.moved ?? []).flatMap((item) =>
+    entries.has(item.panelId as PanelId)
+      ? [{ ...item, panelId: item.panelId as PanelId }]
+      : [],
+  );
+  return {
+    closedHere: {
+      width: closed.width,
+      with: closed.with.filter((id): id is PanelId =>
+        entries.has(id as PanelId),
+      ),
+      ...(moved.length > 0
+        ? {
+            moved,
+            shown: (closed.shown ?? []).filter((id): id is PanelId =>
+              entries.has(id as PanelId),
+            ),
+          }
+        : {}),
+    },
+  };
 }
 
 function defaultColumnIndex(

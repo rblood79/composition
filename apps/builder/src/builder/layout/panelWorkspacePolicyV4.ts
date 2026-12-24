@@ -14,6 +14,7 @@ import {
   normalizePanelWorkspaceLayoutV4,
   ownPanelWorkspaceRows,
   PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL,
+  type PanelWorkspaceClosedPlaceV4,
   type PanelWorkspaceClusterV4,
   type PanelWorkspaceColumnV4,
   type PanelWorkspaceLayoutV4,
@@ -121,6 +122,12 @@ function isVerticallyCenteredZone(
     placementZone === "center" ||
     placementZone === "right"
   );
+}
+
+function isRightAnchoredZone(
+  placementZone: PanelWorkspaceClusterV4["placementZone"],
+): boolean {
+  return placementZone === "right" || placementZone.endsWith("-right");
 }
 
 function isTopAnchoredZone(
@@ -287,6 +294,253 @@ function placeSnappedRow(
   return true;
 }
 
+/** A column as the window shows it: its fitted width, the shown panels at their fitted heights. */
+interface ShownColumn {
+  width: number;
+  rows: PanelWorkspaceRowV4[];
+}
+
+/** A cluster's columns as the window shows them. */
+function shownColumnsOf(
+  layout: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  clusterId: string,
+  surfaceRect: PanelWorkspaceRect,
+): ShownColumn[] {
+  const fitted = normalizePanelWorkspaceLayoutV4(layout, registry, surfaceRect);
+  if (!fitted.ok) return [];
+  const { visibility, clusters } = fitted.value;
+  return (clusters.find((cluster) => cluster.id === clusterId)?.columns ?? [])
+    .map((column) => ({
+      width: column.width,
+      rows: column.rows.filter((row) => visibility[row.panelId]),
+    }))
+    .filter((column) => column.rows.length > 0);
+}
+
+/**
+ * A panel closed left room in a column (or a column, where it stood alone) while the panels of
+ * the other one are squeezed: those of them that fit the room at their own heights stand there
+ * (2026-12-25, user decision; before, the panels left never changed columns — one column
+ * squeezed beside room for its panels). Decided here, once, like the column a panel is opened
+ * in: by its mark (`overflows`), set or taken away. Only a move the window then shows so is
+ * made, and one that changes nothing else — the panel at its own height in that column, every
+ * other panel in the column it stands in, as wide as it was (a column is no wider than its
+ * narrowest panel allows), none squeezed more. Returns the panels moved, each with the mark it
+ * had (`closedHere.moved`).
+ */
+function fillRoomLeftByClosing(
+  layout: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  cluster: PanelWorkspaceClusterV4,
+  closedPanelId: PanelId,
+  shownBefore: readonly ShownColumn[],
+  surfaceRect: PanelWorkspaceRect,
+): NonNullable<PanelWorkspaceClosedPlaceV4["moved"]> {
+  const moved: NonNullable<PanelWorkspaceClosedPlaceV4["moved"]> = [];
+  const rowsBy = (given: PanelWorkspaceLayoutV4) =>
+    given.clusters
+      .find((candidate) => candidate.id === cluster.id)
+      ?.columns.map((column) => column.rows) ?? [];
+  const rowsOf = (given: PanelWorkspaceLayoutV4) => rowsBy(given).flat();
+  const toggle = (given: PanelWorkspaceLayoutV4, panelId: PanelId) => {
+    const rows = rowsOf(given);
+    const row = rows.find((candidate) => candidate.panelId === panelId);
+    if (!row) return;
+    if (row.overflows !== undefined) delete row.overflows;
+    else
+      row.overflows =
+        1 + Math.max(0, ...rows.map((candidate) => candidate.overflows ?? 0));
+  };
+  const ownHeight = (panelId: PanelId) =>
+    Math.min(
+      rowsOf(layout).find((row) => row.panelId === panelId)?.height ?? 0,
+      surfaceRect.height,
+    );
+  const ids = (column: ShownColumn) =>
+    JSON.stringify(column.rows.map((row) => row.panelId).toSorted());
+  const squeezed = (column: ShownColumn) =>
+    column.rows.filter((row) => row.height < ownHeight(row.panelId) - 0.5);
+  // (It stood alone in a column: that column is the room it left.)
+  const leftColumn = shownBefore.some(
+    ({ rows }) => rows.length === 1 && rows[0]!.panelId === closedPanelId,
+  );
+  for (let count = rowsOf(layout).length; count > 0; count--) {
+    const shown = shownColumnsOf(layout, registry, cluster.id, surfaceRect);
+    const crowded = shown.filter((column) => squeezed(column).length > 0);
+    if (crowded.length !== 1) break;
+    const from = crowded[0]!;
+    const into =
+      shown.find((column) => column !== from) ??
+      (shown.length === 1 && leftColumn && moved.length === 0
+        ? { width: 0, rows: [] }
+        : null);
+    if (!into) break;
+    const room =
+      surfaceRect.height -
+      into.rows.reduce((sum, row) => sum + row.height, 0) -
+      PANEL_WORKSPACE_GAP * into.rows.length;
+    // (The squeezed ones first: they are the ones the room is for.)
+    const taken = [
+      ...squeezed(from),
+      ...from.rows.filter((row) => !squeezed(from).includes(row)),
+    ].find(({ panelId }) => {
+      if (ownHeight(panelId) > room + 0.5) return false;
+      const trial = clonePanelWorkspaceLayoutV4(layout);
+      toggle(trial, panelId);
+      const after = shownColumnsOf(trial, registry, cluster.id, surfaceRect);
+      const there = after.find((column) =>
+        column.rows.some((row) => row.panelId === panelId),
+      );
+      const rest = after.find((column) => column !== there);
+      if (after.length !== 2 || !there || !rest) return false;
+      // (Not one that leaves panels of both of the arrangement's columns marked: each marked
+      //  towards the other, the window's height would decide the sides they stand on.)
+      const marked = rowsBy(trial).filter((rows) =>
+        rows.some(
+          (row) =>
+            trial.visibility[row.panelId] === true &&
+            row.overflows !== undefined,
+        ),
+      );
+      if (marked.length > 1) return false;
+      const heightIn = (column: ShownColumn, id: PanelId) =>
+        column.rows.find((row) => row.panelId === id)?.height ?? 0;
+      return (
+        ids(there) ===
+          ids({ width: 0, rows: [...into.rows, { panelId, height: 0 }] }) &&
+        ids(rest) ===
+          ids({
+            width: 0,
+            rows: from.rows.filter((row) => row.panelId !== panelId),
+          }) &&
+        heightIn(there, panelId) >= ownHeight(panelId) - 0.5 &&
+        into.rows.every(
+          (row) => heightIn(there, row.panelId) >= row.height - 0.5,
+        ) &&
+        (into.rows.length === 0 || Math.abs(there.width - into.width) <= 0.5) &&
+        Math.abs(rest.width - from.width) <= 0.5
+      );
+    });
+    if (!taken) break;
+    const row = rowsOf(layout).find(
+      (candidate) => candidate.panelId === taken.panelId,
+    );
+    moved.push({
+      panelId: taken.panelId,
+      ...(row?.overflows !== undefined ? { overflows: row.overflows } : {}),
+    });
+    toggle(layout, taken.panelId);
+    // (Another hidden panel's place is with it as it stood — `markOverflowRow`.)
+    for (const hidden of rowsOf(layout))
+      if (
+        hidden.panelId !== closedPanelId &&
+        layout.visibility[hidden.panelId] !== true &&
+        hidden.closedHere?.with.includes(taken.panelId)
+      )
+        delete hidden.closedHere;
+  }
+  return moved;
+}
+
+/** How far the window leaves a cluster's shown panels short of their own heights, in all. */
+function shortOfOwnHeights(
+  layout: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  clusterId: string,
+  surfaceRect: PanelWorkspaceRect,
+): number {
+  const own = new Map(
+    (
+      layout.clusters.find((cluster) => cluster.id === clusterId)?.columns ?? []
+    ).flatMap((column) =>
+      column.rows.map(
+        (row) =>
+          [row.panelId, Math.min(row.height, surfaceRect.height)] as const,
+      ),
+    ),
+  );
+  return shownColumnsOf(layout, registry, clusterId, surfaceRect)
+    .flatMap((column) => column.rows)
+    .reduce(
+      (sum, row) => sum + Math.max(0, (own.get(row.panelId) ?? 0) - row.height),
+      0,
+    );
+}
+
+/**
+ * Shows a hidden panel: at the place it was closed at (`closedHere` — same row, alone the column's
+ * width of then, the panels that took its room where they stood), or as any other panel is opened
+ * — under the shown ones of its rail's zone, or in the next column when the column has no room
+ * (ADR-186).
+ */
+function showPanelWorkspacePanel(
+  next: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  placement: PanelPlacementV4,
+  surfaceRect: PanelWorkspaceRect,
+  atItsPlace: boolean,
+): void {
+  const cluster = next.clusters[placement.clusterIndex];
+  const column = cluster?.columns[placement.columnIndex];
+  const ownRow = column?.rows[placement.rowIndex];
+  if (!cluster || !column || !ownRow) return;
+  const panelId = ownRow.panelId;
+  const entry = registryEntry(registry, panelId);
+  const closed = ownRow.closedHere;
+  if (atItsPlace && closed) {
+    const beside = column.rows.some(
+      (row) => row !== ownRow && next.visibility[row.panelId] === true,
+    );
+    if (!beside) column.width = closed.width;
+    // The panels that took the room it left stand as before it was closed.
+    for (const item of closed.moved ?? []) {
+      const row = cluster.columns
+        .flatMap((candidate) => candidate.rows)
+        .find((candidate) => candidate.panelId === item.panelId);
+      if (!row) continue;
+      if (item.overflows === undefined) delete row.overflows;
+      else row.overflows = item.overflows;
+    }
+    // The hidden panels it stood with stand with it again when they are opened.
+    for (const row of column.rows) {
+      if (
+        row.closedHere &&
+        closed.with.includes(row.panelId) &&
+        !row.closedHere.with.includes(panelId)
+      )
+        row.closedHere = {
+          ...row.closedHere,
+          with: [...row.closedHere.with, panelId],
+        };
+    }
+    // (The mark goes with the panel shown — `normalizePanelWorkspaceLayoutV4`.)
+    next.visibility[panelId] = true;
+  } else {
+    const columnHasVisiblePanel = column.rows.some(
+      (row) => next.visibility[row.panelId] === true,
+    );
+    if (entry && !columnHasVisiblePanel) column.width = entry.defaultWidth;
+    next.visibility[panelId] = true;
+    const side = railSideForPanel(next, panelId);
+    const snapped =
+      entry !== null &&
+      (side === "left" || side === "right") &&
+      placeSnappedRow(next, cluster, placement, entry, side);
+    if (
+      !snapped &&
+      (side === "left" || side === "right") &&
+      cluster.placementZone === PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL[side]
+    ) {
+      markOverflowRow(next, registry, cluster, placement, surfaceRect);
+    }
+  }
+  next.clusterFocusOrder = [
+    ...next.clusterFocusOrder.filter((clusterId) => clusterId !== cluster.id),
+    cluster.id,
+  ];
+}
+
 /**
  * Toggles a panel. Closed, it keeps its place (`closedHere`), and opened again beside the panels it
  * stood with it is shown there — same row, and alone the column's width of then. Any other opening
@@ -322,67 +576,80 @@ export function activatePanelWorkspacePanelV4(
     (row) => row !== ownRow && next.visibility[row.panelId] === true,
   );
   if (next.visibility[panelId] === true) {
+    const shownBefore = shownColumnsOf(next, registry, cluster.id, surfaceRect);
     next.visibility[panelId] = false;
-    if (ownRow && column)
+    if (ownRow && column) {
       ownRow.closedHere = {
         width: column.width,
         with: beside.map((row) => row.panelId),
       };
+      const moved = fillRoomLeftByClosing(
+        next,
+        registry,
+        cluster,
+        panelId,
+        shownBefore,
+        surfaceRect,
+      );
+      if (moved.length > 0) {
+        ownRow.closedHere.moved = moved;
+        ownRow.closedHere.shown = cluster.columns.flatMap((candidate) =>
+          candidate.rows
+            .filter((row) => next.visibility[row.panelId] === true)
+            .map((row) => row.panelId),
+        );
+      }
+    }
     return normalizeResult(next, registry, surfaceRect, options);
   }
 
   const entry = registryEntry(registry, panelId);
   const closed = ownRow?.closedHere;
   if (
-    closed &&
-    column &&
-    !entry?.snapTo &&
-    beside.every((row) => closed.with.includes(row.panelId))
+    !closed ||
+    entry?.snapTo ||
+    !beside.every((row) => closed.with.includes(row.panelId))
   ) {
-    if (beside.length === 0) column.width = closed.width;
-    // The hidden panels it stood with stand with it again when they are opened.
-    for (const row of column.rows) {
-      if (
-        row.closedHere &&
-        closed.with.includes(row.panelId) &&
-        !row.closedHere.with.includes(panelId)
-      )
-        row.closedHere = {
-          ...row.closedHere,
-          with: [...row.closedHere.with, panelId],
-        };
-    }
-    // (The mark goes with the panel shown — `normalizePanelWorkspaceLayoutV4`.)
-    next.visibility[panelId] = true;
-    next.clusterFocusOrder = [
-      ...next.clusterFocusOrder.filter((clusterId) => clusterId !== cluster.id),
-      cluster.id,
-    ];
+    showPanelWorkspacePanel(next, registry, placement, surfaceRect, false);
     return normalizeResult(next, registry, surfaceRect, options);
   }
-  const columnHasVisiblePanel = column?.rows.some(
-    (row) => next.visibility[row.panelId] === true,
-  );
-  if (entry && column && !columnHasVisiblePanel) {
-    column.width = entry.defaultWidth;
+  // Panels took the room it left (`closedHere.moved`), and the cluster shows one it did not show
+  // then: put back, they may be squeezed in with it beside room — the arrangement they stood in
+  // is not this one. It is opened whichever way leaves the panels short of less, at its place
+  // or as any other panel (2026-12-25; before, always at its place).
+  const metAnother =
+    closed.moved !== undefined &&
+    cluster.columns.some((candidate) =>
+      candidate.rows.some(
+        (row) =>
+          row !== ownRow &&
+          next.visibility[row.panelId] === true &&
+          !closed.shown?.includes(row.panelId),
+      ),
+    );
+  if (metAnother) {
+    const opened = (atItsPlace: boolean) => {
+      const trial = clonePanelWorkspaceLayoutV4(next);
+      showPanelWorkspacePanel(
+        trial,
+        registry,
+        placement,
+        surfaceRect,
+        atItsPlace,
+      );
+      return trial;
+    };
+    const short = (given: PanelWorkspaceLayoutV4) =>
+      shortOfOwnHeights(given, registry, cluster.id, surfaceRect);
+    const [there, other] = [opened(true), opened(false)];
+    return normalizeResult(
+      short(there) <= short(other) ? there : other,
+      registry,
+      surfaceRect,
+      options,
+    );
   }
-  next.visibility[panelId] = true;
-  const side = railSideForPanel(next, panelId);
-  const snapped =
-    entry !== null &&
-    (side === "left" || side === "right") &&
-    placeSnappedRow(next, cluster, placement, entry, side);
-  if (
-    !snapped &&
-    (side === "left" || side === "right") &&
-    cluster.placementZone === PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL[side]
-  ) {
-    markOverflowRow(next, registry, cluster, placement, surfaceRect);
-  }
-  next.clusterFocusOrder = [
-    ...next.clusterFocusOrder.filter((clusterId) => clusterId !== cluster.id),
-    cluster.id,
-  ];
+  showPanelWorkspacePanel(next, registry, placement, surfaceRect, true);
   return normalizeResult(next, registry, surfaceRect, options);
 }
 
@@ -631,6 +898,38 @@ export function resizePanelWorkspaceBoundaryV4(
       );
       before.width += delta;
       after.width -= delta;
+      // The neighbour gave (or took) what it could. The rest of the drag is one column's alone:
+      // it grows into the workspace's free width, the neighbour moved along — or narrows, the
+      // neighbour following (2026-12-25; before, two columns at their minimums could not be
+      // resized at all, whatever their maximums — a row grows into the free height so). The
+      // window bounds the cluster's width (`normalizeResult`).
+      const rest = deltaX - delta;
+      if (rest !== 0) {
+        const centered = isHorizontallyCenteredZone(cluster.placementZone);
+        // (In the middle the cluster grows on both sides: the boundary moves half of it.)
+        const drag = Math.abs(rest) * (centered ? 2 : 1);
+        const [widened, widenedBounds, narrowed, narrowedBounds] =
+          rest > 0
+            ? [before, beforeBounds, after, afterBounds]
+            : [after, afterBounds, before, beforeBounds];
+        // The boundary stands where the column toward the cluster's anchored side ends: only
+        // that column's width moves it (in the middle, either's).
+        const placing = centered
+          ? undefined
+          : isRightAnchoredZone(cluster.placementZone)
+            ? after
+            : before;
+        if (!placing || placing === widened)
+          widened.width += Math.max(
+            0,
+            Math.min(drag, widenedBounds.max - widened.width),
+          );
+        if (!placing || placing === narrowed)
+          narrowed.width -= Math.max(
+            0,
+            Math.min(drag, narrowed.width - narrowedBounds.min),
+          );
+      }
     } else {
       const visibleOthers = cluster.columns.filter(
         (candidate) =>

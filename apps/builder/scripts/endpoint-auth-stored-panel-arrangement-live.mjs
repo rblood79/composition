@@ -674,7 +674,7 @@ try {
   await b.toggle(T.components, true);
   const reopened = await b.frames();
   check(
-    "U Site opened where Data stands in the column and Theme beside (as high: its own column, under Data) and closed, then the Navigator and Components opened again: Data and Theme keep their columns throughout, the Navigator stands above Data at their own heights (320 · 520), Components under Theme — two and two, none at its minimum",
+    "U Site opened where Data stands in the column and Theme beside (as high: its own column, under Data) and closed, then the Navigator and Components opened again: Data and Theme keep their columns throughout, the Navigator stands above Data at their own heights (320 · 520), Components above Theme in the rail's order (520 · 384) — two and two, none at its minimum",
     same(aloneAgain, leftAlone) &&
       same(withSite.theme, leftAlone.theme) &&
       withSite.datatable[0] === leftAlone.datatable[0] &&
@@ -684,15 +684,240 @@ try {
       same(siteClosed, leftAlone) &&
       same(sides(reopened), [
         ["navigator", "datatable"],
-        ["theme", "components"],
+        ["components", "theme"],
       ]) &&
       reopened.datatable[0] === leftAlone.datatable[0] &&
-      same(reopened.theme, leftAlone.theme) &&
+      reopened.theme[0] === leftAlone.theme[0] &&
       reopened.navigator[3] === 320 &&
       reopened.datatable[3] === 520 &&
-      reopened.components[3] > 320,
+      reopened.components[3] === 520 &&
+      reopened.theme[3] > 320,
     { aloneAgain, withSite, siteClosed, reopened },
   );
+
+  // V — the boundary between two columns at their minimum widths (228 · 228): the first grows
+  //     into the workspace's free width, the second moved along at its width (before, the two
+  //     only traded width — at their minimums the boundary did not move at all)
+  const gapX = reopened.navigator[0] + reopened.navigator[2] + 2;
+  const gapY = reopened.navigator[1] + reopened.navigator[3] / 2;
+  await b.page.mouse.move(gapX, gapY);
+  await b.page.mouse.down();
+  await b.page.mouse.move(gapX + 80, gapY, { steps: 4 });
+  await b.page.mouse.move(gapX + 150, gapY, { steps: 4 });
+  const pushed = await b.frames();
+  await b.page.mouse.up();
+  await b.page.waitForTimeout(800);
+  const pushedLetGo = await b.frames();
+  await b.reload();
+  const pushedLoaded = await b.frames();
+  const pushedX = pushedLoaded.navigator[0] + pushedLoaded.navigator[2] + 2;
+  await b.page.mouse.move(pushedX, gapY);
+  await b.page.mouse.down();
+  await b.page.mouse.move(pushedX - 80, gapY, { steps: 4 });
+  await b.page.mouse.move(pushedX - 200, gapY, { steps: 4 });
+  await b.page.mouse.up();
+  await b.page.waitForTimeout(800);
+  const traded = await b.frames();
+  check(
+    "V two columns 228 wide, the boundary between them dragged 150 to the right: the first column is 378 wide, the second stands 150 further at 228 — let go and loaded again the same; dragged back past its minimum, the first is 228 again and the second took the width (378)",
+    reopened.navigator[2] === 228 &&
+      reopened.theme[2] === 228 &&
+      pushed.navigator[2] === 378 &&
+      pushed.datatable[2] === 378 &&
+      pushed.theme[2] === 228 &&
+      pushed.components[2] === 228 &&
+      pushed.theme[0] === reopened.theme[0] + 150 &&
+      same(sides(pushed), sides(reopened)) &&
+      same(pushedLetGo, pushed) &&
+      same(pushedLoaded, pushed) &&
+      traded.navigator[2] === 228 &&
+      traded.theme[2] === 378 &&
+      traded.theme[0] === reopened.theme[0],
+    { reopened, pushed, pushedLetGo, pushedLoaded, traded },
+  );
+  await b.shot("v-boundary-pushed");
+  await b.close();
+
+  // W — a panel closed leaves room in its column while the column beside is squeezed: the panel
+  //     of that one that fits the room at its own height stands there (before, the panels left
+  //     never changed columns — one alone above room, three squeezed beside it). The one closed
+  //     opened again, all stand as before.
+  b = await builder("panel close fill live", { width: 1700, height: 960 });
+  await b.toggle(T.components, true);
+  await b.menu(T.site);
+  await b.menu(T.theme);
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.data, true);
+  const crowded = await b.frames();
+  await b.menu(T.theme);
+  const filled = await b.frames();
+  const filledSeen = {};
+  for (const height of [860, 1000, 1090]) {
+    await b.size({ width: 1700, height });
+    filledSeen[height] = sides(await b.frames());
+  }
+  await b.size({ width: 1700, height: 960 });
+  await b.reload();
+  const filledLoaded = await b.frames();
+  await b.menu(T.theme);
+  const crowdedAgain = await b.frames();
+  check(
+    "W Components · Theme in the column and the Navigator · Data · Site squeezed beside (960 high), Theme closed: the Navigator stands above Components at its own height (320), Data and Site beside with the room it left (520 · 384), every panel as wide as it was — the same sides at 860 – 1090 and loaded again; Theme opened again, the five stand as before",
+    same(sides(crowded), [
+      ["components", "theme"],
+      ["navigator", "datatable", "site"],
+    ]) &&
+      same(sides(filled), [
+        ["navigator", "components"],
+        ["datatable", "site"],
+      ]) &&
+      filled.navigator[3] === 320 &&
+      filled.components[3] === 520 &&
+      filled.datatable[3] === 520 &&
+      filled.site[3] === 384 &&
+      Object.keys(filled).every((id) => filled[id][2] === crowded[id][2]) &&
+      Object.values(filledSeen).every((found) => same(found, sides(filled))) &&
+      same(filledLoaded, filled) &&
+      same(crowdedAgain, crowded),
+    { crowded, filled, filledSeen, filledLoaded, crowdedAgain },
+  );
+  await b.shot("w-close-filled");
+  await b.close();
+
+  // X — the panel that fits would make Data's wide column narrow (a column is no wider than its
+  //     narrowest panel allows): closing a panel does not change the width of another
+  b = await builder("panel close width live", { width: 1700, height: 960 });
+  await b.toggle(T.data, true);
+  await b.menu(T.theme);
+  await b.menu(T.site);
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.components, true);
+  const wideStand = await b.frames();
+  await b.menu(T.site);
+  const wideClosed = await b.frames();
+  check(
+    "X Data opened first (its column as wide as the workspace allows), Site under it, three panels squeezed beside; Site closed: the Navigator is not moved into Data's column — Data and the three beside are as wide and where they were",
+    wideStand.datatable[2] > 640 &&
+      same(sides(wideClosed), [
+        ["datatable"],
+        ["navigator", "components", "theme"],
+      ]) &&
+      ["datatable", "navigator", "components", "theme"].every((id) =>
+        same(wideClosed[id], wideStand[id]),
+      ),
+    { wideStand, wideClosed },
+  );
+  await b.close();
+
+  // Y — a panel took the room of the one closed, then another panel was opened: the closed one
+  //     opened again does not put the first back where it would be squeezed beside room (before,
+  //     always at its place — the Navigator, Data and Site squeezed in one column, room under
+  //     Theme). Two columns by a drop: Theme at the Navigator's left edge.
+  b = await builder("panel reopen after change live", {
+    width: 1700,
+    height: 852,
+  });
+  await b.toggle(T.components, false);
+  await b.toggle(T.data, false);
+  await b.toggle(T.navigator, true);
+  await b.menu(T.theme);
+  const yGrip = await b.page
+    .locator('.panel-wrapper[data-panel="theme"] .panel-move-handle')
+    .boundingBox();
+  const yAt = (await b.frames()).navigator;
+  await b.page.mouse.move(
+    yGrip.x + yGrip.width / 2,
+    yGrip.y + yGrip.height / 2,
+  );
+  await b.page.mouse.down();
+  await b.page.mouse.move(yAt[0] + 80, yAt[1] + yAt[3] / 2, { steps: 8 });
+  await b.page.mouse.move(yAt[0] + 3, yAt[1] + yAt[3] / 2, { steps: 6 });
+  await b.page.waitForTimeout(300);
+  await b.page.mouse.up();
+  await b.page.waitForTimeout(900);
+  const yTwoColumns = await b.frames();
+  await b.menu(T.site);
+  const ySiteUnder = await b.frames();
+  await b.menu(T.theme);
+  const ySiteAlone = await b.frames();
+  await b.toggle(T.data, true);
+  const yDataOpened = await b.frames();
+  await b.menu(T.theme);
+  const yThemeBack = await b.frames();
+  await b.reload();
+  const yLoaded = await b.frames();
+  check(
+    "Y Theme dropped at the Navigator's left edge (two columns, 800 high), Site squeezed under the Navigator; Theme closed: Site stands in its column at its own height; Data opened under the Navigator; Theme opened again: Site stays under Theme, the Navigator and Data beside — no column of three squeezed beside room, the same loaded again",
+    same(sides(yTwoColumns), [["theme"], ["navigator"]]) &&
+      same(sides(ySiteUnder), [["theme"], ["navigator", "site"]]) &&
+      ySiteUnder.site[3] < 560 &&
+      same(sides(ySiteAlone), [["site"], ["navigator"]]) &&
+      ySiteAlone.site[3] === 560 &&
+      same(sides(yDataOpened), [["site"], ["navigator", "datatable"]]) &&
+      same(sides(yThemeBack), [
+        ["theme", "site"],
+        ["navigator", "datatable"],
+      ]) &&
+      yThemeBack.theme[3] === 520 &&
+      yThemeBack.navigator[3] === 320 &&
+      yThemeBack.site[3] >= 160 &&
+      yThemeBack.datatable[3] >= 320 &&
+      same(yLoaded, yThemeBack),
+    {
+      yTwoColumns,
+      ySiteUnder,
+      ySiteAlone,
+      yDataOpened,
+      yThemeBack,
+      yLoaded,
+    },
+  );
+  await b.shot("y-reopen-after-change");
+  await b.close();
+
+  // Z — a panel dropped at the side of another stands beside it, though a column of the cluster
+  //     shows none of its panels (before, that column was one of the cluster's two: the new
+  //     column was folded into the one dropped beside — the two stacked). Theme at the
+  //     Navigator's left edge and closed: its column shows nothing. Components opened under the
+  //     Navigator, then dropped at the Navigator's left edge.
+  b = await builder("panel side drop live", { width: 1700, height: 1052 });
+  const zDrop = async (panel, at) => {
+    const grip = await b.page
+      .locator(`.panel-wrapper[data-panel="${panel}"] .panel-move-handle`)
+      .boundingBox();
+    await b.page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await b.page.mouse.down();
+    await b.page.mouse.move(at[0] + 80, at[1] + at[3] / 2, { steps: 8 });
+    await b.page.mouse.move(at[0] + 3, at[1] + at[3] / 2, { steps: 6 });
+    await b.page.waitForTimeout(300);
+    await b.page.mouse.up();
+    await b.page.waitForTimeout(900);
+  };
+  await b.toggle(T.components, false);
+  await b.toggle(T.data, false);
+  await b.toggle(T.navigator, true);
+  await b.menu(T.theme);
+  await zDrop("theme", (await b.frames()).navigator);
+  const zTwoColumns = await b.frames();
+  await b.menu(T.theme);
+  await b.toggle(T.components, true);
+  const zStacked = await b.frames();
+  await zDrop("components", zStacked.navigator);
+  const zBeside = await b.frames();
+  await b.reload();
+  const zLoaded = await b.frames();
+  check(
+    "Z Theme dropped at the Navigator's left edge and closed (its column shows nothing), Components opened under the Navigator (1000 high: one column) and dropped at the Navigator's left edge: Components stands left of the Navigator, both at the top at their own heights (520 · 320) — not stacked, the same loaded again",
+    same(sides(zTwoColumns), [["theme"], ["navigator"]]) &&
+      same(sides(zStacked), [["navigator", "components"]]) &&
+      same(sides(zBeside), [["components"], ["navigator"]]) &&
+      zBeside.components[1] === zBeside.navigator[1] &&
+      zBeside.components[3] === 520 &&
+      zBeside.navigator[3] === 320 &&
+      same(zLoaded, zBeside),
+    { zTwoColumns, zStacked, zBeside, zLoaded },
+  );
+  await b.shot("z-side-drop");
   await b.close();
 } catch (error) {
   check("the run", false, {

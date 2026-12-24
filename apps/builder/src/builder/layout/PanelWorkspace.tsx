@@ -186,12 +186,27 @@ interface SharedSplitterContract {
   value: number;
 }
 
-/** splitter 가 조절하는 before 패널의 크기 (row 는 높이, column 은 폭). 배치되지 않았으면 -1. */
-function sharedSplitterBeforeFrameSize(
+/**
+ * splitter 가 크기를 조절하는 쪽의 패널들 — 경계의 자리를 정하는 쪽이다. 행 사이는 위 (before) 행,
+ * 열 사이는 묶음이 붙은 변 쪽의 열: 오른쪽에 붙은 묶음은 뒤 (rail 쪽) 열, 그 밖은 앞 열. 이웃이 더
+ * 주거나 받을 수 없으면 이 쪽만 넓어지거나 좁아진다 (`resizePanelWorkspaceBoundaryV4`).
+ */
+function sharedSplitterSizedPanelIds(
+  splitter: PanelWorkspaceSplitterGeometry,
+  rightAnchored: boolean,
+): readonly PanelId[] {
+  return splitter.kind !== "row" && rightAnchored
+    ? splitter.afterPanelIds
+    : splitter.beforePanelIds;
+}
+
+/** splitter 가 조절하는 패널의 크기 (row 는 높이, column 은 폭). 배치되지 않았으면 -1. */
+function sharedSplitterFrameSize(
   splitter: PanelWorkspaceSplitterGeometry,
   snapshot: PanelWorkspaceLayoutSnapshot,
+  rightAnchored: boolean,
 ): number {
-  const panelId = splitter.beforePanelIds[0];
+  const panelId = sharedSplitterSizedPanelIds(splitter, rightAnchored)[0];
   const frame = panelId ? snapshot.frameGeometries.get(panelId) : undefined;
   if (!frame) return -1;
   return splitter.kind === "row" ? frame.height : frame.width;
@@ -199,27 +214,29 @@ function sharedSplitterBeforeFrameSize(
 
 function sharedSplitterContract(
   splitter: PanelWorkspaceSplitterGeometry,
-  beforeFrameSize: number,
+  frameSize: number,
   workspaceHeight: number,
   registry: readonly PanelWorkspaceRegistryEntry[],
   configsByPanelId: ReadonlyMap<PanelId, PanelConfig>,
   getPanelName: (config: PanelConfig) => string,
   t: (key: string, params?: Record<string, string | number>) => string,
+  rightAnchored: boolean,
 ): SharedSplitterContract | null {
-  const panelId = splitter.beforePanelIds[0];
+  const sizedPanelIds = sharedSplitterSizedPanelIds(splitter, rightAnchored);
+  const panelId = sizedPanelIds[0];
   if (!panelId) return null;
-  if (beforeFrameSize < 0) return null;
+  if (frameSize < 0) return null;
   const entriesByPanelId = registryEntryMap(registry);
   const beforeConfigs = splitter.beforePanelIds.flatMap((candidate) => {
     const config = configsByPanelId.get(candidate);
     return config ? [config] : [];
   });
   if (beforeConfigs.length === 0) return null;
-  const beforeEntries = splitter.beforePanelIds.flatMap((candidate) => {
+  const sizedEntries = sizedPanelIds.flatMap((candidate) => {
     const entry = entriesByPanelId.get(candidate);
     return entry ? [entry] : [];
   });
-  if (beforeEntries.length === 0) return null;
+  if (sizedEntries.length === 0) return null;
   const beforeNames = beforeConfigs.map(getPanelName).join(", ");
   const afterNames = splitter.afterPanelIds
     .flatMap((candidate) => {
@@ -237,25 +254,26 @@ function sharedSplitterContract(
         after: afterNames,
       }),
       maxValue: Math.max(
-        Math.max(...beforeEntries.map((entry) => entry.minHeight)),
+        Math.max(...sizedEntries.map((entry) => entry.minHeight)),
         workspaceHeight,
       ),
-      minValue: Math.max(...beforeEntries.map((entry) => entry.minHeight)),
+      minValue: Math.max(...sizedEntries.map((entry) => entry.minHeight)),
       panelId,
-      value: beforeFrameSize,
+      value: frameSize,
     };
   }
 
-  const minValue = Math.max(...beforeEntries.map((entry) => entry.minWidth));
+  const minValue = Math.max(...sizedEntries.map((entry) => entry.minWidth));
   const maxValue = Math.max(
     minValue,
-    Math.min(...beforeEntries.map((entry) => entry.maxWidth)),
+    Math.min(...sizedEntries.map((entry) => entry.maxWidth)),
   );
   return {
-    controls: splitter.beforePanelIds
+    controls: sizedPanelIds
       .map((candidate) => `panel-${candidate}-content`)
       .join(" "),
-    edge: "right",
+    // (The edge of the sized column the boundary is: its left where the cluster stands at the right.)
+    edge: rightAnchored ? "left" : "right",
     label: t("workspace.resizeColumn", {
       before: beforeNames,
       after: afterNames,
@@ -263,7 +281,7 @@ function sharedSplitterContract(
     maxValue,
     minValue,
     panelId,
-    value: beforeFrameSize,
+    value: frameSize,
   };
 }
 
@@ -422,20 +440,6 @@ function PanelWorkspaceSharedSplitter({
     readSplitter,
     nullableSplitterEquals,
   );
-  const beforeFrameSize = usePanelWorkspaceLayoutValue(coordinator, () => {
-    const current = findSharedSplitter(coordinator, splitterId);
-    return current
-      ? sharedSplitterBeforeFrameSize(current, coordinator.getSnapshot())
-      : -1;
-  });
-  const workspaceHeight = usePanelWorkspaceLayoutValue(
-    coordinator,
-    () => coordinator.getSnapshot().workspaceRect.height,
-  );
-  const zIndex = usePanelWorkspaceLayoutValue(coordinator, () => {
-    const current = findSharedSplitter(coordinator, splitterId);
-    return current ? splitterZIndex(runtime, current.clusterId) : 30;
-  });
   const rightAnchored = usePanelWorkspaceLayoutValue(coordinator, () => {
     const current = findSharedSplitter(coordinator, splitterId);
     if (!current) return false;
@@ -446,16 +450,35 @@ function PanelWorkspaceSharedSplitter({
         ?.placementZone,
     );
   });
+  const frameSize = usePanelWorkspaceLayoutValue(coordinator, () => {
+    const current = findSharedSplitter(coordinator, splitterId);
+    return current
+      ? sharedSplitterFrameSize(
+          current,
+          coordinator.getSnapshot(),
+          rightAnchored,
+        )
+      : -1;
+  });
+  const workspaceHeight = usePanelWorkspaceLayoutValue(
+    coordinator,
+    () => coordinator.getSnapshot().workspaceRect.height,
+  );
+  const zIndex = usePanelWorkspaceLayoutValue(coordinator, () => {
+    const current = findSharedSplitter(coordinator, splitterId);
+    return current ? splitterZIndex(runtime, current.clusterId) : 30;
+  });
 
   if (!splitter) return null;
   const contract = sharedSplitterContract(
     splitter,
-    beforeFrameSize,
+    frameSize,
     workspaceHeight,
     runtime.getRegistry(),
     configsByPanelId,
     (config) => getPanelLabel(config, t),
     t,
+    rightAnchored,
   );
   if (!contract) return null;
 

@@ -1179,3 +1179,108 @@ describe("ADR-186 G4 v4 panel policy", () => {
     });
   });
 });
+
+// 2026-12-25 (사용자 보고) — 두 열이 모두 최소 폭이면 열 사이 경계가 움직이지 않았다 (탐색기 228 |
+// 컴포넌트 228 — 탐색기의 최대 폭은 640 인데 넓힐 수 없었다). 경계는 두 열의 폭 합을 고정한 채
+// 주고받기만 했고, 세로 경계와 달리 이웃이 더 줄 (받을) 수 없을 때 남은 끌기를 작업 영역의 빈
+// 폭으로 넘기지 않았다.
+describe("a boundary between two columns dragged past what the neighbour gives or takes", () => {
+  const surfaceRect = { width: 1200, height: 800 };
+  const columns = (
+    zone: PanelWorkspacePlacementZone,
+    widths: readonly [number, number],
+  ): PanelWorkspaceLayoutV4 => {
+    const layout = singleZoneLayout(zone);
+    layout.visibility.events = true;
+    layout.clusters[0]!.columns[0]!.width = widths[0];
+    layout.clusters[0]!.columns.push({
+      id: `zone:${zone}:column:1`,
+      width: widths[1],
+      rows: [{ panelId: "events", height: 100 }],
+    });
+    return layout;
+  };
+  /** The two widths after the drag, and how far the boundary moved on the screen. */
+  const dragged = (
+    zone: PanelWorkspacePlacementZone,
+    widths: readonly [number, number],
+    grabbed: "properties" | "events",
+    deltaX: number,
+    surface = surfaceRect,
+  ) => {
+    const base = columns(zone, widths);
+    const result = resizePanelWorkspaceBoundaryV4(
+      base,
+      REGISTRY,
+      grabbed,
+      grabbed === "properties" ? "right" : "left",
+      deltaX,
+      0,
+      surface,
+    );
+    if (!result.ok) throw new Error(result.error);
+    const boundary = (layout: PanelWorkspaceLayoutV4) => {
+      const solved = solvePanelWorkspaceLayoutV4(layout, REGISTRY, surface);
+      if (!solved.ok) throw new Error(solved.error);
+      return solved.value.frameGeometries.get("events")!.x;
+    };
+    return {
+      widths: result.value.layout.clusters[0]!.columns.map(
+        (column) => column.width,
+      ),
+      moved: boundary(result.value.layout) - boundary(base),
+    };
+  };
+
+  // (Widths 80 – 640. `moved` is the drag where the boundary follows the pointer.)
+  it.each([
+    // The cluster stands at the left: the boundary is where the first column ends.
+    ["top-left", [80, 80], 200, [280, 80], 200],
+    ["top-left", [80, 80], 1000, [640, 80], 560],
+    ["top-left", [300, 200], 200, [500, 80], 200],
+    ["top-left", [640, 80], -200, [440, 280], -200],
+    ["top-left", [300, 640], -100, [200, 640], -100],
+    ["top-left", [80, 300], -100, [80, 300], 0],
+    ["top-left", [640, 300], 100, [640, 300], 0],
+    // At the right: where the second column begins.
+    ["top-right", [80, 80], -200, [80, 280], -200],
+    ["top-right", [80, 80], -1000, [80, 640], -560],
+    ["top-right", [200, 300], -200, [80, 500], -200],
+    ["top-right", [80, 640], 200, [280, 440], 200],
+    ["top-right", [640, 300], 100, [640, 200], 100],
+    ["top-right", [300, 80], 100, [300, 80], 0],
+    ["top-right", [300, 640], -100, [300, 640], 0],
+    // In the middle the cluster grows on both sides: twice the drag.
+    ["top", [80, 80], 100, [280, 80], 100],
+    ["top", [80, 80], -100, [80, 280], -100],
+    ["top", [640, 300], 50, [640, 200], 50],
+    ["top", [300, 640], -50, [200, 640], -50],
+  ] as const)(
+    "%s %j dragged %i: %j, the boundary moved %i",
+    (zone, widths, deltaX, expected, moved) => {
+      for (const grabbed of ["properties", "events"] as const)
+        expect([grabbed, dragged(zone, widths, grabbed, deltaX)]).toEqual([
+          grabbed,
+          { widths: expected, moved },
+        ]);
+    },
+  );
+
+  it.each(["top-left", "top-right", "top"] as const)(
+    "%s: a column grows no wider than the workspace has room for",
+    (zone) => {
+      const narrow = { width: 400, height: 800 };
+      const grown = dragged(
+        zone,
+        [80, 80],
+        "properties",
+        zone === "top-right" ? -1000 : 1000,
+        narrow,
+      );
+      // (80 + 4 + 316: the whole width.)
+      expect(grown.widths).toEqual(
+        zone === "top-right" ? [80, 316] : [316, 80],
+      );
+    },
+  );
+});

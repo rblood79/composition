@@ -16,6 +16,7 @@ import {
   normalizePanelWorkspaceLayoutV4,
   PANEL_WORKSPACE_PLACEMENT_ZONES,
   solvePanelWorkspaceLayoutV4,
+  type PanelWorkspaceColumnV4,
   type PanelWorkspaceLayoutV4,
   type PanelWorkspacePlacementZone,
   type PanelWorkspaceSolvedFrameGeometryV4,
@@ -61,6 +62,8 @@ interface DetachedPanelV4 {
   layout: PanelWorkspaceLayoutV4;
   width: number;
   height: number;
+  /** The column the panel left — where panels are left in it — and its row there. */
+  left: { column: PanelWorkspaceColumnV4; rowIndex: number } | null;
 }
 
 interface ScoredPanelCandidate {
@@ -362,7 +365,15 @@ function detachPanel(
   }
   return {
     ok: true,
-    value: { layout: next, width, height },
+    value: {
+      layout: next,
+      width,
+      height,
+      left:
+        column.rows.length > 0
+          ? { column, rowIndex: placement.rowIndex }
+          : null,
+    },
   };
 }
 
@@ -410,15 +421,54 @@ function insertPanelEdge(
       if (detached.layout.visibility[row.panelId] === true)
         delete row.overflows;
   } else {
-    // Hidden-only columns do not consume solved workspace width. A transient
-    // third raw column is folded into the second column by v3 normalization.
-    const insertIndex =
-      targetPlacement.columnIndex + (candidate.edge === "right" ? 1 : 0);
-    targetCluster.columns.splice(insertIndex, 0, {
+    const dropped = { panelId: session.panelId, height: detached.height };
+    const column: PanelWorkspaceColumnV4 = {
       id: `${targetCluster.id}:column:${session.panelId}`,
       width: detached.width,
-      rows: [{ panelId: session.panelId, height: detached.height }],
-    });
+      rows: [dropped],
+    };
+    targetCluster.columns.splice(
+      targetPlacement.columnIndex + (candidate.edge === "right" ? 1 : 0),
+      0,
+      column,
+    );
+    // A column with none of its panels shown is none the window shows, but one of the two a
+    // cluster holds: with it the two the user made would be three, and the last two be folded
+    // into one — the panel stacked on the one it was dropped beside, or the two changing sides
+    // (2026-12-25). Its (hidden) panels go on in the column that stands at its place, under the
+    // ones shown there.
+    const isShown = (row: { panelId: PanelId }) =>
+      detached.layout.visibility[row.panelId] === true;
+    while (targetCluster.columns.length > MAX_PANEL_WORKSPACE_COLUMNS) {
+      const index = targetCluster.columns.findIndex(
+        (candidate) => !candidate.rows.some(isShown),
+      );
+      if (index < 0) break;
+      const [hidden] = targetCluster.columns.splice(index, 1);
+      const into = targetCluster.columns[index] ?? targetCluster.columns.at(-1);
+      if (!hidden || !into) break;
+      // (The column the panel itself left, and the panel stands at its place: its row among
+      //  them again — dropped where it stood, the arrangement is as it was.)
+      if (into === column && hidden === detached.left?.column)
+        into.rows = hidden.rows.toSpliced(detached.left.rowIndex, 0, dropped);
+      else into.rows.push(...hidden.rows);
+    }
+    // The user stood the panel beside these: they are their column's now — one that was opened
+    // without room (`overflows`) does not go on to the next column again, across to the panel
+    // dropped beside it. (A hidden panel's place — `closedHere` — is with them as they stood:
+    // opened there again it would send them across. It is opened as any other panel.)
+    const settled = new Set<PanelId>();
+    for (const row of targetCluster.columns.flatMap((given) => given.rows))
+      if (isShown(row) && row.overflows !== undefined) {
+        delete row.overflows;
+        settled.add(row.panelId);
+      }
+    for (const row of targetCluster.columns.flatMap((given) => given.rows))
+      if (
+        !isShown(row) &&
+        row.closedHere?.with.some((panelId) => settled.has(panelId))
+      )
+        delete row.closedHere;
   }
   return { ok: true, value: undefined };
 }

@@ -226,16 +226,19 @@ export function createPanelWorkspaceRuntime(
       });
       // (The shown column an arranged one is: where the first of its own shown panels stands —
       //  one opened without room stands beside, whatever its row. A shown column that is none's
-      //  is one the window made for the panels in it.)
+      //  is one the window made for the panels in it — or an arranged one with none of its own
+      //  shown, that took them: its width is theirs too, `moveRowsThatCannotFit`.)
       const homes = arranged.columns.map((column) => {
-        const first =
-          ownPanelWorkspaceRows(column.rows.filter(isShown))[0] ??
-          column.rows[0];
+        const first = ownPanelWorkspaceRows(column.rows.filter(isShown))[0];
         return first ? shownColumn.get(first.panelId) : undefined;
       });
+      // (A column the window made is as wide as the one its panels left, unless they keep a
+      //  width of their own: where either changed, its width is kept with them — the boundary
+      //  between the two may widen the arranged column alone.)
+      const anyWidened = now.columns.some((_, index) => widened(index));
       const overflowWidths = new Map<PanelId, number>();
       now.columns.forEach((column, index) => {
-        if (homes.includes(index) || !widened(index)) return;
+        if (homes.includes(index) || !anyWidened) return;
         for (const row of column.rows)
           if (isShown(row)) overflowWidths.set(row.panelId, column.width);
       });
@@ -285,6 +288,8 @@ export function createPanelWorkspaceRuntime(
         ),
       );
 
+    const sizes = (rows?: readonly { panelId: PanelId; height: number }[]) =>
+      JSON.stringify(rows?.map((row) => [row.panelId, row.height]));
     /** The cluster as shown: its untouched columns and hidden panels at their arranged heights. */
     const asShown = (
       was: PanelWorkspaceClusterV4 | undefined,
@@ -292,9 +297,10 @@ export function createPanelWorkspaceRuntime(
     ): PanelWorkspaceClusterV4 => ({
       ...now,
       columns: now.columns.map((column, index) => {
+        // (The same panels at the same heights: a mark taken away where a panel was dropped
+        //  beside is no change to the column.)
         const untouched =
-          JSON.stringify(was?.columns[index]?.rows) ===
-          JSON.stringify(column.rows);
+          sizes(was?.columns[index]?.rows) === sizes(column.rows);
         return {
           ...column,
           rows: column.rows.map((row) => {

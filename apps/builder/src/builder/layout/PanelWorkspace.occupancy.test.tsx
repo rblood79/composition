@@ -558,11 +558,23 @@ describe("PanelWorkspace full-screen canvas shell", () => {
         (handle) => handle.getAttribute("data-edge"),
       ),
     ).toEqual(["left", "bottom"]);
-    expect(
-      container.querySelectorAll(
-        '.panel-cluster-splitter[data-splitter-kind="column"]',
-      ),
-    ).toHaveLength(1);
+    const splitters = container.querySelectorAll<HTMLElement>(
+      '.panel-cluster-splitter[data-splitter-kind="column"]',
+    );
+    expect(splitters).toHaveLength(1);
+    // 2026-12-25 — 오른쪽에 붙은 묶음에서 열 사이 경계의 자리는 rail 쪽 (뒤) 열의 폭이 정한다. 그 열만
+    // 넓어지거나 좁아질 수 있으므로 separator 의 값 · 범위 · 대상도 그 열이다 (앞 열 폭을 읽으면 경계가
+    // 움직여도 값이 그대로고 End 가 최대에 못 간다).
+    const propertiesFrame = container.querySelector<HTMLElement>(
+      '.workspace-panel-frame[data-panel="properties"]',
+    );
+    expect(splitters[0]!.getAttribute("data-edge")).toBe("left");
+    expect(splitters[0]!.getAttribute("aria-controls")).toBe(
+      "panel-properties-content",
+    );
+    expect(splitters[0]!.getAttribute("aria-valuenow")).toBe(
+      String(parseFloat(propertiesFrame!.style.width)),
+    );
   });
 
   it("우측 rail 패널을 좌측 zone에 배치하면 좌측 anchor로 렌더링한다", () => {
