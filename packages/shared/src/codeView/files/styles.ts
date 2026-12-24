@@ -29,6 +29,7 @@ import type {
   TokenEntry,
   VisualField,
 } from "../../catalog/document/types";
+import { cssUrl, unescapeCssString } from "../../utils/cssUrl";
 import type { CodeViewReader, CodeViewResult } from "../types";
 import { CodeWriter } from "../writer";
 
@@ -358,7 +359,7 @@ export function codeViewFillsCss(
       );
     else if (layer.kind === "image")
       parts.push(
-        `url("${layer.url}") center / ${
+        `${cssUrl(layer.url)} center / ${
           layer.mode === "fill"
             ? "cover"
             : layer.mode === "fit"
@@ -463,7 +464,7 @@ export function codeViewFillsOf(
         ...base,
         id,
         kind: "image",
-        url: image[1]!,
+        url: unescapeCssString(image[1]!),
         mode:
           image[2] === "cover"
             ? "fill"

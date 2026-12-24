@@ -8,12 +8,13 @@ import { describe, expect, it, vi } from "vitest";
  * `fillAdapter` 의 `url()` 층으로 그려 D3 대칭이 깨졌다. 기하도 맞춘다 — 이미지 밖은 투명
  * (Decal = DOM `no-repeat`), 배치는 중앙 (DOM `background-position: center`).
  */
+const QUOTE_URL = "https://cdn.example.com/it's (1).png";
 const fakeImage = { width: () => 100, height: () => 50 };
 const squareImage = { width: () => 50, height: () => 50 };
 vi.mock("../imageCache", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../imageCache")>()),
   getSkImage: (url: string) =>
-    url === "loaded.png"
+    url === "loaded.png" || url === QUOTE_URL
       ? fakeImage
       : url === "square.png"
         ? squareImage
@@ -117,5 +118,26 @@ describe("buildBoxNodeData — image fill 배선", () => {
   it("맨 위가 image 가 아니면 기존 경로 그대로", () => {
     const node = build([image("loaded.png"), LINEAR]);
     expect(node?.box?.fill?.type).toBe("linear-gradient");
+  });
+});
+
+describe("buildBoxNodeData — 작성한 background-image 의 주소", () => {
+  const authored = (backgroundImage: string) =>
+    buildBoxNodeData({
+      element: {
+        id: "n1",
+        props: { style: { backgroundImage, backgroundSize: "cover" } },
+      } as unknown as CanvasSceneNode,
+      layout,
+    })?.box?.fill?.type;
+
+  it("따옴표로 감싼 주소 안의 다른 따옴표 · 괄호 · 공백까지 주소다", () => {
+    // 닫는 따옴표 전의 `'` · `)` 에서 끊기면 캐시에 없는 주소를 찾아 이미지를 그리지 않는다.
+    expect(authored(`url("${QUOTE_URL}")`)).toBe("image");
+  });
+
+  it("따옴표 없는 주소 · 작은따옴표 주소도 읽는다", () => {
+    expect(authored("url(loaded.png)")).toBe("image");
+    expect(authored("url('loaded.png')")).toBe("image");
   });
 });

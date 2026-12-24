@@ -223,6 +223,8 @@ export function specShapesToSkia(
 
   // First background box data (extracted from first rect/roundRect)
   let bgBox: SkiaNodeData["box"] | undefined;
+  /** The background box's border widths per side when they differ (`BorderShape.sideWidths`). */
+  let bgSideWidths: [number, number, number, number] | undefined;
   let bgExtracted = false;
   let namedBackgroundBox: SkiaNodeData["box"] | undefined;
   const presentationFillTargets: SkiaPresentationFillTarget[] = [];
@@ -254,20 +256,27 @@ export function specShapesToSkia(
   // CSS border-box 모델에서 border는 padding 바깥에 위치하므로
   // 텍스트 콘텐츠 영역은 containerWidth에서 border*2를 추가로 제외해야 한다.
   // Pass 2에서 bgBox.strokeWidth가 확정된 후 text children을 일괄 보정.
+  //   (변마다 두께가 다르면 — `BorderShape.sideWidths`, 한 변만 있는 선 — 내용은 변별 두께만큼만 들어간다.)
   const bgBorderWidth = bgBox?.strokeWidth ?? 0;
+  const [borderTop, borderRight, , borderLeft] = bgSideWidths ?? [
+    bgBorderWidth,
+    bgBorderWidth,
+    bgBorderWidth,
+    bgBorderWidth,
+  ];
   if (bgBorderWidth > 0) {
     for (const child of children) {
       if (child.type === "text" && child.text) {
-        child.text.paddingLeft += bgBorderWidth;
+        child.text.paddingLeft += borderLeft;
         if (topAnchoredTextNodes.has(child)) {
-          child.text.paddingTop += bgBorderWidth;
+          child.text.paddingTop += borderTop;
           if (typeof child.text.paddingBottom === "number")
             child.text.paddingBottom = Math.max(
               0,
-              child.text.paddingBottom - bgBorderWidth,
+              child.text.paddingBottom - borderTop,
             );
         }
-        child.text.maxWidth -= bgBorderWidth * 2;
+        child.text.maxWidth -= borderLeft + borderRight;
         if (child.text.maxWidth < 1) child.text.maxWidth = containerWidth;
       }
       // icon_path border-box 보정: 절대 좌표(padding 기준) 아이콘만 오프셋
@@ -278,8 +287,8 @@ export function specShapesToSkia(
         const halfH = containerHeight / 2;
         const isCenteredX = Math.abs(child.iconPath.cx - halfW) < 0.5;
         const isCenteredY = Math.abs(child.iconPath.cy - halfH) < 0.5;
-        if (!isCenteredX) child.iconPath.cx += bgBorderWidth;
-        if (!isCenteredY) child.iconPath.cy += bgBorderWidth;
+        if (!isCenteredX) child.iconPath.cx += borderLeft;
+        if (!isCenteredY) child.iconPath.cy += borderTop;
       }
     }
   }
@@ -829,6 +838,8 @@ export function specShapesToSkia(
             bgBox.strokeColor = strokeColor;
             bgBox.strokeWidth = snapBorderWidth(shape.borderWidth);
             bgBox.strokeStyle = shape.style ?? "solid";
+            bgSideWidths = shape.sideWidths?.map(snapBorderWidth) as
+              [number, number, number, number] | undefined;
           } else if (targetNode.box) {
             targetNode.box.strokeColor = strokeColor;
             targetNode.box.strokeWidth = snapBorderWidth(shape.borderWidth);

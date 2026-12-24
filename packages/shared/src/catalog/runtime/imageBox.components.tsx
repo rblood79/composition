@@ -98,6 +98,8 @@ export function CatalogImageBox({
   );
   // (S2 `isAnimating` — loading, and loaded while its group waits)
   const loading = current.phase === "loading" || current.phase === "loaded";
+  // (the picture's own size is known once it has loaded)
+  const sized = current.phase === "loaded" || current.phase === "shown";
   const fallback =
     Children.count(children) > 0 &&
     (current.phase === "error" || current.phase === "empty");
@@ -125,6 +127,11 @@ export function CatalogImageBox({
             width: "100%",
             height: "100%",
             objectFit: "cover",
+            // Without a picture (no source · loading · failed) the `img` has no size of its own:
+            // a browser gives it its alt text's (and a broken-image mark's — 16px in Chrome), which
+            // would be the width of a Fit content Image. The Canvas has no content size then either
+            // (`styleOf` — the picture's size once it is known).
+            ...(sized ? {} : { contain: "size" as const }),
             opacity: current.phase === "shown" ? 1 : 0,
             transition:
               current.phase === "shown" && current.slow

@@ -360,7 +360,11 @@
     background: transparent;
   }
 
+  /* (`1lh` = the chevron's square before the name — the cell's line, so the handle takes the
+     cell's font: a `<button>`'s own line is the UA's.) */
   .table-tree-cell [data-gantt-row-key] > .catalog-row-drag-handle {
+    font-size: inherit;
+    line-height: inherit;
     inset-inline-start: auto;
     inset-inline-end: calc(100% + 1lh + 4px);
   }
@@ -878,6 +882,11 @@
     flex: none;
     align-items: center;
     justify-content: center;
+    /* The cell's font, so `1lh` is the cell's line (18) and the glyph its `1em` (14): a `<button>`
+       keeps the UA's own size (13.33 · normal) — its square was 16 where a leaf row's blank
+       `<span>` is 18, and a parent row's name began 2px before its siblings' (2026-12-24). */
+    font-size: inherit;
+    line-height: inherit;
     inline-size: 1lh;
     block-size: 1lh;
     padding: 0;
@@ -1084,7 +1093,9 @@
     contain: size style !important;
   }
 
-  .react-aria-Table[data-gantt-body] .react-aria-TableBody .react-aria-Row:not([data-pinned-row]) {
+  .react-aria-Table[data-gantt-body]
+    .react-aria-TableBody
+    .react-aria-Row:not([data-pinned-row]) {
     transform: none;
   }
 
@@ -1096,7 +1107,9 @@
     z-index: 1001 !important;
   }
 
-  .react-aria-Table[data-gantt-body] > .react-aria-TableBody > .react-aria-Row[data-pinned-row] {
+  .react-aria-Table[data-gantt-body]
+    > .react-aria-TableBody
+    > .react-aria-Row[data-pinned-row] {
     z-index: 2;
   }
 
@@ -1105,7 +1118,8 @@
   .react-aria-Table[data-gantt-body]
     .react-aria-Row
     > [role="presentation"]:has(> .react-aria-Cell > [data-gantt-part="cell"]),
-  .react-aria-Table[data-gantt-body] .react-aria-Cell:has(> [data-gantt-part="cell"]) {
+  .react-aria-Table[data-gantt-body]
+    .react-aria-Cell:has(> [data-gantt-part="cell"]) {
     background: none;
   }
 

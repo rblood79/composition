@@ -22,6 +22,7 @@ import { setAgentCommandHost } from "../../services/agent/agentCommandHost";
 import { setAiReadHost } from "../../services/ai/aiReadHost";
 import { setAiWriteHost } from "../../services/ai/aiWriteHost";
 import { releaseStaticShell } from "../../staticShell/staticShellRelease";
+import { catalogImageSize } from "../catalogRuntime/imageSizes";
 import { selectCatalogViewBody } from "../catalogRuntime/openView";
 import { createCatalogAgentCommandHost } from "../catalogRuntime/agentHost";
 import {
@@ -271,6 +272,8 @@ export function CatalogBuilderCore() {
           : {}),
         // Bound collections show the data store's rows (H1 — rows never enter the document).
         root: {
+          // An Image's content size is its picture's (a Fit content Image) — the Canvas's decoded size.
+          imageSize: catalogImageSize,
           // The breakpoint the Builder last showed (a Builder-wide choice, like the old app).
           breakpoint: readRememberedBreakpoint(),
           // ADR-274: `columns: "auto"` derives from the monitor width — the first layout already

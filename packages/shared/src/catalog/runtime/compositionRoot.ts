@@ -188,6 +188,7 @@ import {
   catalogSamplePageHeight,
   resolveCatalogNode,
   CATALOG_PART_RULE_PASS_HOSTS,
+  PART_RULE_LAYOUT_FRAMES,
 } from "../resolution/resolver";
 import {
   catalogLocaleLineHeight,
@@ -1385,6 +1386,16 @@ export interface CatalogRootOptions {
    * a 0.5px hairline lays out and draws 1px at DPR 1, as the Preview beside it). Absent = no snap.
    */
   devicePixelRatio?: number;
+  /**
+   * An Image's natural size by its `src`, once the consumer knows it (the Canvas's decoded picture):
+   * the Image's content size, as the browser sizes an `<img>` — the width of a Fit content Image,
+   * the height of one whose height follows its width. Unknown (not loaded · no `src` · failed) =
+   * no content size. Absent on the DOM consumers (the browser sizes the `<img>`). The consumer
+   * tells the root when a size becomes known (`refreshImageSizes`).
+   */
+  imageSize?: (
+    src: string,
+  ) => { readonly width: number; readonly height: number } | undefined;
   /** Data rows of bound collections (the data store); absent = template items only. */
   rows?: CatalogRowSource;
   /** ADR-315 — the Preview's state of a bound Table (runtime, never the document); absent = none. */
@@ -2245,6 +2256,39 @@ function styleOf(
         }
       : {}),
   };
+  // An Image's content is its picture (`_imageWidth` · `_imageHeight` — the consumer's natural size,
+  // `imageNaturalOf`), as the browser sizes the `<img>` in its box (`width: 100%` · `height: 100%`):
+  // - its max-content width is the picture's ratio × the box's content height when that is a length,
+  //   else the picture's own width; its min-content width is 0 (a replaced element with a percentage
+  //   width is compressible — CSS Sizing 3 §5.2.2);
+  // - its content height is its content width ÷ the ratio — at a length width here, else at the
+  //   laid-out width (`rewrap` → `wrappedHeight`), as a text's height follows its width.
+  // Without a known size (no `src` · loading · failed) it has no content size — the DOM's `<img>`
+  // then has none either (`CatalogImageBox`).
+  const imageWidth = Number(node.derivedProps?._imageWidth);
+  const imageHeight = Number(node.derivedProps?._imageHeight);
+  if (imageWidth > 0 && imageHeight > 0 && node.children.length === 0) {
+    const ratio = imageWidth / imageHeight;
+    const border = 2 * Number(box.borderWidth ?? 0);
+    const edgesX =
+      Number(box.padding?.left ?? 0) + Number(box.padding?.right ?? 0) + border;
+    const edgesY =
+      Number(box.padding?.top ?? 0) + Number(box.padding?.bottom ?? 0) + border;
+    const length = (value: unknown) =>
+      /^(\d+(?:\.\d+)?)px$/.exec(String(value ?? ""))?.[1];
+    const heightPx = length(out.height);
+    const widthPx = length(out.width);
+    out.contentMinWidth = 0;
+    out.contentMaxWidth =
+      heightPx === undefined
+        ? imageWidth
+        : Math.max(0, Number(heightPx) - edgesY) * ratio;
+    out.contentHeight =
+      wrappedHeight ??
+      (widthPx === undefined
+        ? imageHeight
+        : Math.max(0, Number(widthPx) - edgesX) / ratio);
+  }
   // Inline-size containment replaces the content contribution, never the used width.
   Object.assign(out, catalogInlineSizeContainment(node.layout));
   // CSS `min-height: auto` of a flex item is min(content, specified height): a measured leaf with
@@ -2841,6 +2885,8 @@ export class CatalogCompositionRoot {
     (...args) => this.dialogRows?.(...args),
   );
   private readonly stagedLoad: CatalogRootOptions["stagedLoad"];
+  private readonly imageSize: CatalogRootOptions["imageSize"];
+  private imageSizesPending = false;
   /** ADR-307: the page roots that still miss records (absent = filled). */
   private readonly fillStates = new Map<NodeId, FillState>();
   /** ADR-307: page roots whose last fill task failed, with the document revision it failed at. */
@@ -2862,6 +2908,7 @@ export class CatalogCompositionRoot {
     options: CatalogRootOptions = {},
   ) {
     this.stepConsumer = options.consumeStep;
+    this.imageSize = options.imageSize;
     this.breakpoint = options.breakpoint ?? "desktop";
     this.pageFrames = options.pageFrames === true;
     this.screenWidth = options.screenWidth;
@@ -5596,6 +5643,55 @@ export class CatalogCompositionRoot {
         )
       : undefined;
   }
+  /** An Image record's natural size as the consumer knows it now (`imageSize`), else undefined. */
+  private imageNaturalOf(
+    record: CatalogConsumerNode,
+  ): { _imageWidth: number; _imageHeight: number } | undefined {
+    if (!this.imageSize || this.typeOf(record) !== "Image") return undefined;
+    const src = record.props.src;
+    const size =
+      typeof src === "string" && src !== "" ? this.imageSize(src) : undefined;
+    return size && size.width > 0 && size.height > 0
+      ? { _imageWidth: size.width, _imageHeight: size.height }
+      : undefined;
+  }
+
+  /**
+   * The consumer's image sizes changed (a picture finished loading): the Image records whose
+   * natural size is no longer what the consumer reads resolve again — their boxes follow it
+   * (`styleOf`). Batched: any number of loads in a task is one pass over the records.
+   */
+  refreshImageSizes(): void {
+    if (!this.imageSize || this.imageSizesPending) return;
+    this.imageSizesPending = true;
+    // (A load may be reported during a committed step — as a Carousel's measured rows are.)
+    queueMicrotask(() => {
+      this.imageSizesPending = false;
+      if (this.suspension) {
+        this.suspension = "stale";
+        return;
+      }
+      const sources = new Set<string>();
+      for (const record of this.records.values()) {
+        // (Most records have neither a `src` nor a size — skipped before their type is read.)
+        if (
+          record.props.src === undefined &&
+          record.derivedProps?._imageWidth === undefined
+        )
+          continue;
+        if (this.typeOf(record) !== "Image") continue;
+        const next = this.imageNaturalOf(record);
+        if (
+          next?._imageWidth !== record.derivedProps?._imageWidth ||
+          next?._imageHeight !== record.derivedProps?._imageHeight
+        )
+          sources.add(record.sourceId);
+      }
+      if (sources.size && this.refreshSources(sources) !== undefined)
+        this.onProjectedRowsChanged?.(this);
+    });
+  }
+
   private derivedOf(
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
@@ -5604,10 +5700,14 @@ export class CatalogCompositionRoot {
     // (ADR-310 Phase 8 — a list's row display, on the record so a change of it re-lays the list
     //  out: a virtual grid's columns are the `GridLayout`'s — `rewrap`.)
     const source = this.runtime.graph.getEntry(record.sourceId as never);
-    const derived =
+    const rowDerived =
       source?.kind === "node" && source.rowDisplay?.mode === "virtual"
         ? { ...own, _rowDisplay: "virtual" }
         : own;
+    // (An Image's natural size, on the record: its content size is the picture's — `styleOf`. A
+    //  size that becomes known resolves the record again, `refreshImageSizes`.)
+    const natural = this.imageNaturalOf(record);
+    const derived = natural ? { ...rowDerived, ...natural } : rowDerived;
     // (An item row's written box styles — on the record, so an undo of the item's write compares
     //  against what the row had: `itemRowWrites`.)
     const itemRow = this.contentRowWrites(record, get);
@@ -8123,7 +8223,7 @@ export class CatalogCompositionRoot {
     type Item = {
       readonly id: string;
       readonly record: CatalogConsumerNode;
-      readonly kind: "grid" | "calendar" | "text";
+      readonly kind: "grid" | "calendar" | "image" | "text";
       readonly leaf?: NonNullable<ReturnType<typeof textLeaf>>;
       readonly calendar?: NonNullable<ReturnType<typeof calendarGridShape>>;
       /** Whether it reads its laid-out rect. */
@@ -8165,6 +8265,11 @@ export class CatalogCompositionRoot {
         });
         continue;
       }
+      // An Image whose picture's size is known: its content height follows its laid-out width.
+      if (typeof record.derivedProps?._imageWidth === "number") {
+        segment.push({ id, record, kind: "image", rect: true });
+        continue;
+      }
       if (!this.textMeasure) continue;
       const leaf = this.rewrapLeaf(record);
       // A leaf that no longer wraps (now single-line, emptied …) drops its old wrapped height.
@@ -8197,13 +8302,49 @@ export class CatalogCompositionRoot {
     item: {
       readonly id: string;
       readonly record: CatalogConsumerNode;
-      readonly kind: "grid" | "calendar" | "text";
+      readonly kind: "grid" | "calendar" | "image" | "text";
       readonly leaf?: NonNullable<ReturnType<typeof textLeaf>>;
       readonly calendar?: NonNullable<ReturnType<typeof calendarGridShape>>;
     },
     rect: LayoutResult | undefined,
   ): boolean {
     const { id, record } = item;
+    if (item.kind === "image") {
+      // The picture's height at the laid-out content width (`styleOf` reads it as the content
+      // height) — none while the width is not laid out, or when the picture is that width's own
+      // height already (a width `styleOf` knew: the default).
+      const ratio =
+        Number(record.derivedProps?._imageWidth) /
+        Number(record.derivedProps?._imageHeight);
+      const box = catalogBoxModel(record);
+      const border = this.usedBorder(id);
+      // (A length height is the box's own: the content height is not read.)
+      const contentWidth =
+        rect && typeof box.height !== "number"
+          ? rect.width -
+            Number(box.padding?.left ?? 0) -
+            Number(box.padding?.right ?? 0) -
+            border.left -
+            border.right
+          : undefined;
+      const next =
+        contentWidth !== undefined && contentWidth > 0 && ratio > 0
+          ? contentWidth / ratio
+          : undefined;
+      const held = this.wrapHeights.get(id);
+      if (
+        next === held ||
+        (next !== undefined &&
+          held !== undefined &&
+          Math.abs(next - held) < 0.01)
+      )
+        return false;
+      this.keep(this.wrapHeights, id);
+      if (next === undefined) this.wrapHeights.delete(id);
+      else this.wrapHeights.set(id, next);
+      this.layout.updateNodeStyle(id, this.styleFor(record));
+      return true;
+    }
     if (item.kind === "grid") {
       const border = this.usedBorder(id);
       const next =
@@ -9205,11 +9346,107 @@ export class CatalogCompositionRoot {
   }
 
   /**
+   * Child instances whose resolved values can change because this node's props changed — the
+   * records the resolver's part rules read this node for:
+   * - the node's own rules whose `when` reads a prop whose value changed (`ownPartRuleChildren`);
+   * - the rules of an owner above that reach *through* this node (`rule.child.via`) and read its
+   *   props (`viaProps` — a ListBox's icon rule per ListBoxItem size, `viaPartRuleChildren`).
+   */
+  private partRuleChildren(
+    before: CatalogConsumerNode,
+    after: CatalogConsumerNode,
+  ): string[] {
+    return [
+      ...this.ownPartRuleChildren(before, after),
+      ...this.viaPartRuleChildren(before, after),
+    ];
+  }
+
+  /** A record's children, a layout frame among them opened (the resolver reaches through it). */
+  private partRuleReach(ids: readonly string[]): string[] {
+    return ids.flatMap((childId) => {
+      const child = this.records.get(childId);
+      return child && PART_RULE_LAYOUT_FRAMES.has(this.typeOf(child))
+        ? [childId, ...this.partRuleReach(child.children)]
+        : [childId];
+    });
+  }
+
+  /**
+   * The children a `via` rule of an owner above reaches through this node, when the rule's
+   * `viaProps` reads a prop of this node whose value changed. The owners are the resolver's: the
+   * parent, the owner past a layout frame or a pass host, and a form field's nearest Form.
+   * (Without it the child kept the value of the wrapper's old prop — a ListBox's item icons stayed
+   * at the inserted size, 2026-12-24; the Preview applies whole entries and resolved again.)
+   */
+  private viaPartRuleChildren(
+    before: CatalogConsumerNode,
+    after: CatalogConsumerNode,
+  ): string[] {
+    const changed = (key: string) =>
+      !Object.is(before.props[key], after.props[key]);
+    const type = this.typeOf(after);
+    const owners: CatalogConsumerNode[] = [];
+    for (
+      let owner = this.records.get(after.parentId);
+      owner;
+      owner = this.records.get(owner.parentId)
+    ) {
+      owners.push(owner);
+      const ownerType = this.typeOf(owner);
+      if (
+        !PART_RULE_LAYOUT_FRAMES.has(ownerType) &&
+        !CATALOG_PART_RULE_PASS_HOSTS[ownerType]
+      )
+        break;
+    }
+    if (CATALOG_FORM_FIELDS.has(type))
+      for (
+        let form = this.records.get(after.parentId);
+        form;
+        form = this.records.get(form.parentId)
+      )
+        if (this.typeOf(form) === "Form") {
+          if (!owners.includes(form)) owners.push(form);
+          break;
+        }
+    const out = new Set<string>();
+    let reach: string[] | undefined;
+    for (const owner of owners) {
+      const definition = this.runtime.graph.getDefinition(
+        owner.definitionId as DefinitionId,
+      );
+      if (!definition || !("partRules" in definition)) continue;
+      for (const rule of definition.partRules ?? []) {
+        const { via, viaProps } = rule.child;
+        if (!via || !viaProps || !Object.keys(viaProps).some(changed)) continue;
+        if (
+          via !== after.definitionId &&
+          this.runtime.graph.getDefinition(via)?.name !== type
+        )
+          continue;
+        for (const childId of (reach ??= this.partRuleReach(after.children))) {
+          const child = this.records.get(childId);
+          if (
+            child &&
+            child.definitionId === rule.child.definitionId &&
+            Object.entries(rule.child.props ?? {}).every(
+              ([key, value]) => child.props[key] === value,
+            )
+          )
+            out.add(childId);
+        }
+      }
+    }
+    return [...out];
+  }
+
+  /**
    * Direct child instances whose resolved values can change because the parent's props changed:
    * a partRule of the parent definition targets the child's definition and child props, and its
    * `when` reads a parent prop whose value changed.
    */
-  private partRuleChildren(
+  private ownPartRuleChildren(
     before: CatalogConsumerNode,
     after: CatalogConsumerNode,
   ): string[] {
@@ -9264,19 +9501,11 @@ export class CatalogCompositionRoot {
     // Direct children, and the children of a `via` wrapper child (descendant rules).
     // The resolver passes these structural hosts when applying a via rule. Its invalidation
     // reaches the same wrappers, including Disclosure > Heading > Button > Text/Icon.
-    // (A layout row the resolver reaches through like a frame — S2's `DisclosureHeader` — opens:
-    // its children are the owner's direct parts, 2026-11-18.)
-    const direct = after.children.flatMap((childId) => {
-      const child = this.records.get(childId);
-      return child &&
-        [
-          "DisclosureHeader",
-          "SliderLabelContainer",
-          "SliderFieldInput",
-        ].includes(this.typeOf(child))
-        ? [childId, ...child.children]
-        : [childId];
-    });
+    // (A layout row the resolver reaches through like a frame — S2's `DisclosureHeader`, a Tag's
+    // content `div` — opens: its children are the owner's direct parts, 2026-11-18. The list is the
+    // resolver's own, `PART_RULE_LAYOUT_FRAMES`: a hand copy here left out `frame`, and a Tag's
+    // words kept the inserted size after its TagGroup's size changed, 2026-12-24.)
+    const direct = this.partRuleReach(after.children);
     const wrappers = direct.flatMap((childId) => {
       const child = this.records.get(childId);
       return child &&

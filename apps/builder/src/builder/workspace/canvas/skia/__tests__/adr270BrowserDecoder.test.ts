@@ -236,27 +236,38 @@ describe("SVG — 브라우저의 SVG 렌더러로 raster", () => {
     ]);
   });
 
-  it("records whether the SVG keeps its aspect in a stretched box: a `viewBox`, unless `preserveAspectRatio` is none", async () => {
+  it("records how the SVG lays its viewBox out in a stretched box: none without a `viewBox` or with `preserveAspectRatio` none", async () => {
     setImageBackend("gpu");
-    const kept = async (name: string, root: string) => {
+    const aspectOf = async (name: string, root: string) => {
       source = `<?xml version="1.0"?><!-- a comment --><svg xmlns="http://www.w3.org/2000/svg" ${root}><rect/></svg>`;
       const url = `https://example.test/${name}.svg`;
       await loadSkImage(url);
-      return (
-        getImageNaturalDimensions(url) as { keepsAspect?: boolean } | null
-      )?.keepsAspect;
+      return getImageNaturalDimensions(url)?.aspect;
     };
-    expect(await kept("vb", 'viewBox="0 0 24 24"')).toBe(true);
-    expect(await kept("sized", 'width="300" height="100"')).toBeUndefined();
+    expect(await aspectOf("vb", 'viewBox="0 0 24 12"')).toEqual({
+      viewWidth: 24,
+      viewHeight: 12,
+      alignX: 0.5,
+      alignY: 0.5,
+      slice: false,
+    });
+    expect(await aspectOf("sized", 'width="300" height="100"')).toBeUndefined();
     expect(
-      await kept("none", "viewBox='0 0 24 24' preserveAspectRatio='none'"),
+      await aspectOf("none", "viewBox='0 0 24 24' preserveAspectRatio='none'"),
     ).toBeUndefined();
+    expect(await aspectOf("empty", 'viewBox="0 0 0 24"')).toBeUndefined();
     expect(
-      await kept(
+      await aspectOf(
         "slice",
-        'viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice"',
+        'viewBox="0,0,24,24" preserveAspectRatio="xMinYMax slice"',
       ),
-    ).toBeUndefined();
+    ).toEqual({
+      viewWidth: 24,
+      viewHeight: 24,
+      alignX: 0,
+      alignY: 1,
+      slice: true,
+    });
   });
 
   it("an SVG the browser gives no size for is not an image (null — asked again next time)", async () => {

@@ -4619,7 +4619,8 @@ function ruleDom(
     // S2 `Image` (2026-11-18 — every Image, a Card preview's too): a box around its `img`. The box
     // carries the placeholder — the Image rule's rest paint, S2 wrapper `gray-100` (S2 Card's
     // `ImageContext` styles leave it), the Canvas box's; the rule has no generated sheet, so it goes
-    // inline under an authored fill (ADR-297 후속 ⑤). S2's wrapper clips (`overflow: hidden`).
+    // inline under an authored fill (ADR-297 후속 ⑤). S2's wrapper clips — `overflow: hidden` is the
+    // Image's box value (`manualBoxRules`), in the record's style.
     const imageRule =
       type === "Image" && node.ruleId
         ? root.runtime.graph.library.rules.get(node.ruleId)
@@ -4631,7 +4632,6 @@ function ruleDom(
     const imageBox: CSSProperties | undefined =
       type === "Image"
         ? {
-            overflow: "hidden",
             ...(imagePlaceholder?.startsWith("{")
               ? {
                   backgroundColor: tokenToCSSVar(imagePlaceholder as TokenRef),

@@ -54,7 +54,7 @@ describe("fillPresentation", () => {
         mode: "fit",
       }),
     ).toMatchObject({
-      backgroundImage: "url(https://example.com/a.png)",
+      backgroundImage: 'url("https://example.com/a.png")',
       backgroundSize: "contain",
     });
   });

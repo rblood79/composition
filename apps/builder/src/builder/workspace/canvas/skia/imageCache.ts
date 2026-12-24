@@ -170,15 +170,66 @@ function isPinned(entry: CacheEntry): boolean {
 // 이미지 자연 치수 캐시 (object-fit · fill 배치용)
 // ============================================
 
+/**
+ * How an SVG lays its `viewBox` out in a box of another aspect (`preserveAspectRatio`, default
+ * `xMidYMid meet`). Where CSS stretches a bitmap (`background-size: 100% 100%`), the browser gives
+ * the vector the stretched box as its viewport — the drawing keeps its aspect inside it.
+ */
+export interface VectorAspect {
+  /** The `viewBox`'s size (user units). */
+  viewWidth: number;
+  viewHeight: number;
+  /** Where the leftover (or cropped) space goes on each axis: 0 start · 0.5 middle · 1 end. */
+  alignX: number;
+  alignY: number;
+  /** `slice` — the viewBox covers the viewport (cropped); else `meet` — it fits whole. */
+  slice: boolean;
+}
+
 export interface ImageNaturalDimensions {
   width: number;
   height: number;
-  /**
-   * An SVG that keeps its aspect where a bitmap is stretched (a `viewBox` with the default
-   * `preserveAspectRatio` — `meet`): the browser lays the vector out in the stretched box, whole
-   * and centred. Fill mode `stretch` draws it contained (an Image's object-fit is always cover).
-   */
-  keepsAspect?: boolean;
+  /** An SVG with a `viewBox` whose `preserveAspectRatio` is not `none` — see {@link VectorAspect}. */
+  aspect?: VectorAspect;
+}
+
+/** The `viewBox`'s scale and origin in a `width × height` viewport. */
+function viewBoxIn(aspect: VectorAspect, width: number, height: number) {
+  const sx = width / aspect.viewWidth;
+  const sy = height / aspect.viewHeight;
+  const scale = aspect.slice ? Math.max(sx, sy) : Math.min(sx, sy);
+  return {
+    scale,
+    x: (width - aspect.viewWidth * scale) * aspect.alignX,
+    y: (height - aspect.viewHeight * scale) * aspect.alignY,
+  };
+}
+
+/**
+ * Natural pixels of an aspect-keeping SVG → a `width × height` viewport, as the browser draws it
+ * there: the uniform scale and offset that put the drawing's `viewBox` where the viewport's
+ * `preserveAspectRatio` layout puts it (row-major 3 × 3). The natural-size drawing is the same
+ * layout in the SVG's own size, so the `viewBox` is matched, not the bitmap's edges.
+ */
+export function vectorViewportMatrix(
+  natural: ImageNaturalDimensions & { aspect: VectorAspect },
+  width: number,
+  height: number,
+): Float32Array {
+  const own = viewBoxIn(natural.aspect, natural.width, natural.height);
+  const box = viewBoxIn(natural.aspect, width, height);
+  const scale = box.scale / own.scale;
+  return Float32Array.of(
+    scale,
+    0,
+    box.x - own.x * scale,
+    0,
+    scale,
+    box.y - own.y * scale,
+    0,
+    0,
+    1,
+  );
 }
 
 /** URL → 자연 치수 캐시 (이미지 로드 후 동기적 조회용)
@@ -193,8 +244,9 @@ const dimensionsCache: Map<string, ImageNaturalDimensions> =
 
 /**
  * 이미지의 자연 치수를 동기적으로 조회한다 — 디코딩 결과에서 1 회 기록된 원본 크기.
- * 소비자는 그리기 배치 (object-fit content rect · image fill 행렬) 다 — 레이아웃 엔진은 읽지 않는다
- * (Image 상자 크기는 저작 값). dimensionsCache 에 없으면 CanvasKit cache 에서 복구 시도.
+ * 소비자는 그리기 배치 (object-fit content rect · image fill 행렬) 와 Image 의 내용 크기다 — Fit
+ * content Image 의 폭, 폭을 따라가는 높이 (composition root 의 `imageSize` — `catalogImageSize`).
+ * dimensionsCache 에 없으면 CanvasKit cache 에서 복구 시도.
  */
 export function getImageNaturalDimensions(
   url: string,
@@ -647,14 +699,32 @@ function isVectorImage(blob: Blob, fetchUrl: string): boolean {
   );
 }
 
-/** Whether the SVG's root element has a `viewBox` and the default `preserveAspectRatio` (`meet`). */
-function vectorKeepsAspect(source: string): boolean {
+const ALIGN: Readonly<Record<string, number>> = { min: 0, mid: 0.5, max: 1 };
+
+/**
+ * The root element's `viewBox` layout — undefined without a `viewBox`, with an empty one, or with
+ * `preserveAspectRatio="none"` (the drawing is stretched as a bitmap is).
+ */
+function vectorAspectOf(source: string): VectorAspect | undefined {
   const root = /<svg\b[^>]*>/i.exec(source)?.[0];
-  if (!root || !/\sviewBox\s*=/i.test(root)) return false;
-  const aspect = /\spreserveAspectRatio\s*=\s*["']([^"']*)["']/i.exec(
-    root,
-  )?.[1];
-  return aspect === undefined || !/\b(none|slice)\b/i.test(aspect);
+  const box = root && /\sviewBox\s*=\s*["']([^"']*)["']/i.exec(root)?.[1];
+  if (!box) return undefined;
+  const [, , viewWidth, viewHeight] = box
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  if (!(viewWidth! > 0 && viewHeight! > 0)) return undefined;
+  const value =
+    /\spreserveAspectRatio\s*=\s*["']([^"']*)["']/i.exec(root)?.[1] ?? "";
+  if (/\bnone\b/i.test(value)) return undefined;
+  const align = /\bx(Min|Mid|Max)Y(Min|Mid|Max)\b/i.exec(value);
+  return {
+    viewWidth: viewWidth!,
+    viewHeight: viewHeight!,
+    alignX: align ? ALIGN[align[1]!.toLowerCase()]! : 0.5,
+    alignY: align ? ALIGN[align[2]!.toLowerCase()]! : 0.5,
+    slice: /\bslice\b/i.test(value),
+  };
 }
 
 function blobDataUrl(blob: Blob): Promise<string> {
@@ -691,7 +761,7 @@ async function decodeVector(
   const natural: ImageNaturalDimensions = {
     width: element.naturalWidth,
     height: element.naturalHeight,
-    ...(vectorKeepsAspect(await blob.text()) ? { keepsAspect: true } : {}),
+    aspect: vectorAspectOf(await blob.text()),
   };
   const long = Math.max(natural.width, natural.height);
   const scale = vectorRasterSide(long) / long;

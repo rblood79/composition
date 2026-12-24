@@ -187,7 +187,7 @@ describe("fillAdapter — 다층 fill (2026-09-15)", () => {
       ]),
     ).toEqual({
       backgroundImage:
-        "linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.25)), url(a.png)",
+        'linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.25)), url("a.png")',
       backgroundSize: "auto, contain",
       backgroundPosition: "0% 0%, center",
       backgroundRepeat: "repeat, no-repeat",
@@ -216,7 +216,7 @@ describe("fillAdapter — 다층 fill (2026-09-15)", () => {
           },
         ]),
       ).toEqual({
-        backgroundImage: "url(a.png)",
+        backgroundImage: 'url("a.png")',
         backgroundSize: "contain",
         backgroundPosition: "center",
         backgroundRepeat: "no-repeat",
@@ -229,7 +229,7 @@ describe("fillAdapter — 다층 fill (2026-09-15)", () => {
         fillsToCssBackgroundStyle([
           { type: "image", enabled: true, opacity: 1, url: REF, mode: "fill" },
         ]).backgroundImage,
-      ).toBe("url(blob:http://x/1)");
+      ).toBe('url("blob:http://x/1")');
     });
 
     it("준비 전 asset: 참조는 층을 만들지 않는다 (요청 0)", () => {
@@ -252,8 +252,17 @@ describe("fillAdapter — 다층 fill (2026-09-15)", () => {
             mode: "stretch",
           },
         ]).backgroundImage,
-      ).toBe("url(data:image/png;base64,AA)");
+      ).toBe('url("data:image/png;base64,AA")');
     });
+  });
+
+  it("주소의 따옴표 · 괄호 · 공백은 url 값을 깨지 않는다 (따옴표로 감싼다)", () => {
+    const url = "https://cdn.example.com/it's (1).png?sig=a'b";
+    const { backgroundImage } = fillsToCssBackgroundStyle([
+      { type: "image", enabled: true, opacity: 1, url, mode: "fill" },
+    ]);
+    // 따옴표 없는 url(…) 은 이 글자들에서 bad-url 이 되어 선언 전체가 버려진다.
+    expect(backgroundImage).toBe(`url("${url}")`);
   });
 
   it("disabled 층은 빠지고 하나만 남으면 단층 출력 그대로", () => {

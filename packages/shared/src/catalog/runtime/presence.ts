@@ -4025,6 +4025,8 @@ function catalogListItemEdges(
   | {
       _itemShrink?: number;
       _lastItem?: boolean;
+      _joinPrevious?: true;
+      _joinNext?: true;
       _inPopover?: true;
       _pickerList?: true;
     }
@@ -4052,9 +4054,28 @@ function catalogListItemEdges(
     if (typeOf(up) === "Popover") return { _inPopover: true };
   const shrink = catalogListItemFlexShrink("ListBox", type);
   const shown = parent.children.filter((id) => get(id)?.hidden !== true);
+  // (The sheet's `[data-selected]:has(+ [data-selected])` · `[data-selected] + [data-selected]`:
+  //  a selected item and the selected item right before · after it among the shown siblings —
+  //  a Separator or a section's edge between them breaks the run, as the `+` combinator does.)
+  const at = shown.indexOf(node.id);
+  const selectedItem = (id: string | undefined) => {
+    const sibling = id === undefined ? undefined : get(id);
+    return (
+      !!sibling &&
+      typeOf(sibling) === "ListBoxItem" &&
+      catalogCollectionItemSelected(sibling, get, typeOf) === true
+    );
+  };
+  const selected = at >= 0 && selectedItem(node.id);
   return {
     ...(shrink === undefined ? {} : { _itemShrink: shrink }),
     _lastItem: shown.at(-1) === node.id,
+    ...(selected && at > 0 && selectedItem(shown[at - 1])
+      ? { _joinPrevious: true as const }
+      : {}),
+    ...(selected && selectedItem(shown[at + 1])
+      ? { _joinNext: true as const }
+      : {}),
   };
 }
 
@@ -5485,6 +5506,17 @@ export function catalogDerivedPropsDependents(
       ? childrenOf(owner, get).filter(
           (child) => typeOf(child) === "ListBoxItem",
         )
+      : []),
+    // (An item's key is its selection: the items beside it join it or part from it —
+    //  `catalogListItemEdges` `_joinPrevious` · `_joinNext`.)
+    ...(typeOf(owner) === "ListBoxItem"
+      ? [get(owner.parentId)]
+          .filter((parent): parent is CatalogConsumerNode => !!parent)
+          .flatMap((parent) => childrenOf(parent, get))
+          .filter(
+            (sibling) =>
+              sibling.id !== owner.id && typeOf(sibling) === "ListBoxItem",
+          )
       : []),
   ];
   /** A toggle's label · glyph inside its button — they take the toggle's state color. */

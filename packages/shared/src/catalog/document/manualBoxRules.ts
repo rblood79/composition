@@ -381,7 +381,11 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // container (a block · a column) gave the box a width: in a row, or a column aligned to its
   // start, the engine had none (an invisible Image on the Canvas) and the DOM took its `img`'s alt
   // text's. An authored width wins. (Here, not the rule's top-level box: that replaces the size axis.)
-  Image: () => ({ visual: { width: "100%" } }),
+  // It clips (S2 `Image`'s wrapper — `overflow: hidden`): the picture fills it, so the box may be
+  // narrower or shorter than the picture — in a row or column that overflows it shrinks to nothing
+  // (a clipping box's automatic minimum is 0), which the engine reads with the DOM (2026-12-24: the
+  // value was the DOM adapter's inline alone).
+  Image: () => ({ visual: { width: "100%", overflow: "hidden" } }),
   Separator: () => ({
     layout: {
       alignSelf: "stretch",
@@ -965,11 +969,18 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // each body row. Stated as the Table's part values, so both consumers read them (the parts have
   // no generated sheet — their resolved values go inline in the DOM). Every side's width is
   // stated: an inline `border-style: solid` alone would give the others the medium width.
+  // The header stays at the top of the Table's scroll box: stated as the header part's layout, so
+  // the Canvas reads it (the engine's sticky constraints — ADR-267) and the DOM takes it inline.
+  // (`Table.css` states the same on `[data-node-table] .react-aria-TableHeader`, with the `z-index`
+  //  that keeps it over the rows — `collectionBoxParity.test.ts` holds the two together.)
   Table: () => ({
     parts: [
       {
         childType: "TableHeader",
-        layout: {},
+        layout: {
+          position: "sticky",
+          insetTop: "0px",
+        } as CompiledPartRule["layout"],
         visual: { fill: "var(--bg-inset)" },
       },
       {

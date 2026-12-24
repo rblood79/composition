@@ -16,6 +16,7 @@ import {
   FillType,
   createDefaultColorFill,
 } from "../../../../types/builder/fill.types";
+import { cssUrl } from "@composition/shared";
 import { normalizeToHex8, gradientStopsToCss } from "./colorUtils";
 
 export const LEGACY_BACKGROUND_FILL_ID = "__legacy_background_fill__";
@@ -143,7 +144,7 @@ export function fillsToCssBackground(fills: FillItem[]): {
           fit: "contain",
         };
         return {
-          backgroundImage: `url(${img.url})`,
+          backgroundImage: cssUrl(img.url),
           backgroundSize: sizeMap[img.mode] ?? "cover",
         };
       }

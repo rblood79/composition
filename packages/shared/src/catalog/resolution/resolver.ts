@@ -1802,7 +1802,7 @@ const CATALOG_PART_RULE_FRAMED_WRAPPERS: Readonly<
  * Disclosure title Heading's row, 2026-11-18 — the Disclosure sheet styles the Heading and trigger
  * in it).
  */
-const PART_RULE_LAYOUT_FRAMES: ReadonlySet<string> = new Set([
+export const PART_RULE_LAYOUT_FRAMES: ReadonlySet<string> = new Set([
   "frame",
   "DisclosureHeader",
   // (2026-11-18: a Slider's label container · field input — S2 `labelContainer` · `fieldInput()`:

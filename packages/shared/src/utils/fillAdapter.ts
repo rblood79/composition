@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { resolveAssetUrl } from "./assetRef";
+import { cssUrl } from "./cssUrl";
 
 interface FillGradientStopLike {
   color?: unknown;
@@ -178,7 +179,7 @@ function fillToCssLayer(fill: FillLike): CssFillLayer | null {
           : fill.mode === "fit"
             ? "contain"
             : "cover";
-      return { kind: "image", image: `url(${url})`, size, photo: true };
+      return { kind: "image", image: cssUrl(url), size, photo: true };
     }
     case "mesh-gradient": {
       const points = Array.isArray(fill.points) ? fill.points : [];

@@ -278,6 +278,13 @@ export interface BorderShape {
   /** 테두리 두께 */
   borderWidth: number;
 
+  /**
+   * 변마다 다른 두께 [top, right, bottom, left] (CSS `border-*-width` longhand — 한 변만 있는 선).
+   * 글자 · 아이콘이 시작하는 내용 가장자리를 변별로 정한다 (`borderWidth` 하나로 읽으면 선이 없는
+   * 변에서도 내용이 밀린다). 선 자체의 변별 그리기는 작성 칠 (`applyCatalogAuthoredPaint`) 이 한다.
+   */
+  sideWidths?: [number, number, number, number];
+
   /** 테두리 색상 */
   color: ColorValue;
 

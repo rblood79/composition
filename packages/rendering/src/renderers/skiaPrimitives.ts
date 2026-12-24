@@ -23,6 +23,7 @@ import {
   CATALOG_COLOR_SWATCH_SELECTION,
   CATALOG_COLOR_SWATCH_SLASH,
   catalogColorCheckerPath,
+  LISTBOX_JOINED_SELECTION_LINE,
   parseBorderWidth,
   parsePxValue,
   parseShadow,
@@ -860,10 +861,25 @@ const listBoxItem: SkiaPrimitiveDrawFn = ({
   //   appearance 전반: 행이 일반 box 처럼 border·box-shadow 도 그린다 (2026-07-21).
   //   selected 행: projection 이 Selected variant origin style 을 merge 주입 → 그 값이 우선.
   //   hover/pressed 는 빌더 정적 캔버스 미발생.
-  const rowRadius = parsePxValue(
+  const rowCorner = parsePxValue(
     style?.borderRadius,
     typeof size.borderRadius === "number" ? size.borderRadius : 4,
   );
+  // Two selected items that touch in a standalone list (the ListBox rule's `[data-selected]:has(+
+  // [data-selected])` · `[data-selected] + [data-selected]`; `_joinPrevious` · `_joinNext` are the
+  // resolver's — `catalogListItemEdges`; an item with a radius written on it comes without them,
+  // `rulePaint`): the corners between them are square.
+  const joinPrevious = props._joinPrevious === true;
+  const joinNext = props._joinNext === true;
+  const rowRadius: number | [number, number, number, number] =
+    joinPrevious || joinNext
+      ? [
+          joinPrevious ? 0 : rowCorner,
+          joinPrevious ? 0 : rowCorner,
+          joinNext ? 0 : rowCorner,
+          joinNext ? 0 : rowCorner,
+        ]
+      : rowCorner;
   const rowBgFill = paint.backgroundColor;
   const rowBorderWidth = parseBorderWidth(style?.borderWidth, 0);
   const rowBorderColor = paint.borderColor;
@@ -1038,7 +1054,9 @@ const listBoxItem: SkiaPrimitiveDrawFn = ({
   const separator = snapBorderWidth(
     resolveBorderWidthPx("{border.width.hairline}" as TokenRef),
   );
-  if (props._lastItem === false && !props.isSelected) {
+  // Between two selected items it is the on-accent color at 30% (`_joinLine`).
+  const joinedLine = props.isSelected === true && props._joinLine === true;
+  if (props._lastItem === false && (!props.isSelected || joinedLine)) {
     const separatorInset =
       (Number(resolveToken("{spacing.xl}" as TokenRef)) || 24) / 2;
     shapes.push({
@@ -1049,7 +1067,12 @@ const listBoxItem: SkiaPrimitiveDrawFn = ({
       width: Math.max(0, width - 2 * separatorInset),
       height: separator,
       radius: 0,
-      fill: "{color.border}" as TokenRef,
+      fill: (joinedLine
+        ? LISTBOX_JOINED_SELECTION_LINE.token
+        : "{color.border}") as TokenRef,
+      ...(joinedLine
+        ? { fillAlpha: LISTBOX_JOINED_SELECTION_LINE.percent / 100 }
+        : {}),
     });
   }
 

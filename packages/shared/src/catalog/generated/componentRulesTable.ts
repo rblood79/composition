@@ -1,4 +1,5 @@
 import { SPECTRUM_CODE_STACK } from "@composition/rendering/primitives/spectrumFonts";
+import { LISTBOX_JOINED_SELECTION_LINE_CSS } from "@composition/rendering/primitives/listBoxSelection";
 import { catalogCssFontFamily } from "../runtime/fontDefaults";
 import {
   GRID_LIST_ITEM_DROP_OVERLAY,
@@ -9479,9 +9480,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               ".react-aria-ListBoxItem[data-selected]": {
                 "--listbox-separator": "transparent",
               },
+              // (Two selected items that touch: the Canvas draws the same line and square
+              //  corners — `catalogListItemEdges` `_joinPrevious` · `_joinNext`, `listbox_item`.)
               ".react-aria-ListBoxItem[data-selected]:has(+ [data-selected])": {
-                "--listbox-separator":
-                  "color-mix(in srgb, var(--fg-on-accent) 30%, transparent)",
+                "--listbox-separator": LISTBOX_JOINED_SELECTION_LINE_CSS,
                 "border-end-start-radius": "0",
                 "border-end-end-radius": "0",
               },
@@ -14791,6 +14793,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
 
         // textAlign left: starter Table.css 정본(Column 과 동일 규칙). box 기본 center override.
         textAlign: "left",
+        // S2 cell `controlFont()` — `ui` normal 400 (the DOM cell inherits the page's 400). Without
+        //   it the Canvas drew a cell's own words at the shape builder's fallback 500, about 2% wider
+        //   (2026-12-24 — a Gantt's task names). A footer cell's bold is its `in-footer` block.
+        textWeight: 400,
       },
     },
     sizes: {

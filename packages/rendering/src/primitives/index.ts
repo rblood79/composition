@@ -196,3 +196,7 @@ export {
   CATALOG_COLOR_SWATCH_SELECTION,
   catalogColorCheckerPath,
 } from "./colorHandle";
+export {
+  LISTBOX_JOINED_SELECTION_LINE,
+  LISTBOX_JOINED_SELECTION_LINE_CSS,
+} from "./listBoxSelection";

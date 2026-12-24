@@ -34,14 +34,12 @@ import {
   fillItemToFillStyle,
 } from "../../../../panels/styles/utils/fillToSkia";
 import { FillType } from "../../../../../types/builder/fill.types";
+import type { ImageNaturalDimensions } from "../imageCache";
 import type { ImageFill } from "../types";
 
 /** The natural size the cache records at decode (`dimensionsCache` — window-global). */
 const naturalSizes = (globalThis as Record<string, unknown>)
-  .__composition_imageDimsCache as Map<
-  string,
-  { width: number; height: number }
->;
+  .__composition_imageDimsCache as Map<string, ImageNaturalDimensions>;
 /** Load `url`: natural `w × h`, decoded bitmap half of it. */
 const load = (url: string, w: number, h: number) => {
   naturalSizes.set(url, { width: w, height: h });
@@ -115,27 +113,33 @@ describe("ADR-270 Phase 2 — 원본 치수 ↔ 표시 bitmap 분리", () => {
 
   // An SVG with a `viewBox` keeps its aspect in a stretched box (its `preserveAspectRatio` — the
   // browser lays the vector out in the box, `xMidYMid meet`): where CSS stretches a bitmap, it is
-  // drawn whole and centred. The cache records it (`keepsAspect`, 2026-12-24).
-  it("an aspect-keeping SVG is drawn whole and centred where a bitmap is stretched (fill mode stretch)", () => {
-    naturalSizes.set("mark.svg", {
-      width: 400,
-      height: 400,
-      keepsAspect: true,
-    } as never);
-    bitmaps.set("mark.svg", bitmap(1024, 1024));
-    const style = fillItemToFillStyle(
+  // drawn whole and centred. The cache records the layout (`aspect`, 2026-12-24).
+  const MEET = {
+    viewWidth: 24,
+    viewHeight: 24,
+    alignX: 0.5,
+    alignY: 0.5,
+    slice: false,
+  };
+  const stretchOf = (url: string, width: number, height: number) =>
+    fillItemToFillStyle(
       {
         id: "f",
         type: FillType.Image,
         enabled: true,
         opacity: 1,
         blendMode: "normal",
-        url: "mark.svg",
+        url,
         mode: "stretch",
       },
-      240,
-      160,
+      width,
+      height,
     ) as ImageFill;
+
+  it("an aspect-keeping SVG is drawn whole and centred where a bitmap is stretched (fill mode stretch)", () => {
+    naturalSizes.set("mark.svg", { width: 400, height: 400, aspect: MEET });
+    bitmaps.set("mark.svg", bitmap(1024, 1024));
+    const style = stretchOf("mark.svg", 240, 160);
     // 400 × 400 in 240 × 160: scale 0.4 → 160 × 160 at (40, 0).
     expect(map(style.matrix!, 0, 0)).toEqual([40, 0]);
     expect(map(style.matrix!, 1024, 1024)).toEqual([200, 160]);
@@ -157,6 +161,66 @@ describe("ADR-270 Phase 2 — 원본 치수 ↔ 표시 bitmap 분리", () => {
     const corner = map(stretched.matrix!, 200, 200);
     expect(corner[0]).toBeCloseTo(240);
     expect(corner[1]).toBeCloseTo(160);
+  });
+
+  it("`slice` covers the stretched box and the alignment says where the rest goes", () => {
+    const at = (name: string, aspect: Partial<typeof MEET>) => {
+      naturalSizes.set(name, {
+        width: 400,
+        height: 400,
+        aspect: { ...MEET, ...aspect },
+      });
+      bitmaps.set(name, bitmap(1024, 1024));
+      const { matrix } = stretchOf(name, 240, 160);
+      return [map(matrix!, 0, 0), map(matrix!, 1024, 1024)].map((point) =>
+        point.map((value) => Math.round(value * 1000) / 1000 + 0),
+      );
+    };
+    // slice: 400 × 400 covers 240 × 160 at scale 0.6 → 240 × 240, 80 cropped (40 above and below).
+    expect(at("slice.svg", { slice: true })).toEqual([
+      [0, -40],
+      [240, 200],
+    ]);
+    // xMinYMin meet: the 160 × 160 drawing at the start, the 80 left over at the end.
+    expect(at("min.svg", { alignX: 0, alignY: 0 })).toEqual([
+      [0, 0],
+      [160, 160],
+    ]);
+    // xMaxYMax slice: the crop is all at the start.
+    expect(at("max.svg", { alignX: 1, alignY: 1, slice: true })).toEqual([
+      [0, -80],
+      [240, 160],
+    ]);
+  });
+
+  it("an SVG whose own size is not its viewBox's aspect: the viewBox is matched, not the bitmap", () => {
+    // width 300 × height 100 over a 24 × 24 viewBox: in its own size the drawing is the middle
+    // 100 × 100 (x 100 ‥ 200). In a 240 × 160 box it is 160 × 160 at (40, 0) — scale 1.6.
+    naturalSizes.set("wide.svg", { width: 300, height: 100, aspect: MEET });
+    bitmaps.set("wide.svg", bitmap(900, 300));
+    const { matrix } = stretchOf("wide.svg", 240, 160);
+    const [left, top] = map(matrix!, 300, 0); // natural (100, 0)
+    const [right, bottom] = map(matrix!, 600, 300); // natural (200, 100)
+    expect(
+      [left, top, right, bottom].map((value) => Math.round(value!)),
+    ).toEqual([40, 0, 200, 160]);
+    expect(left).toBeCloseTo(40, 3);
+    expect(right).toBeCloseTo(200, 3);
+  });
+
+  it("an explicit background-size gives the vector that box as its viewport (one tile)", () => {
+    naturalSizes.set("bg.svg", { width: 400, height: 400, aspect: MEET });
+    bitmaps.set("bg.svg", bitmap(1024, 1024));
+    const one = cssBgImageToSkia(
+      "bg.svg",
+      300,
+      200,
+      "240px 160px",
+      "10px 20px",
+      "no-repeat",
+    ) as ImageFill;
+    expect(map(one.matrix!, 0, 0)).toEqual([50, 20]);
+    expect(map(one.matrix!, 1024, 1024)).toEqual([210, 180]);
   });
 
   it("image fill (mode fill = cover) — bitmap 의 끝 모서리가 원본 치수로 계산한 자리에 놓인다", () => {

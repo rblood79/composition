@@ -1,4 +1,5 @@
 import { subscribeCalendarShapes } from "../../../catalogRuntime/eventCalendarShapeLoader";
+import { setCatalogImageSizeReader } from "../../../catalogRuntime/imageSizes";
 import { catalogDrawnBoxModel } from "../../../catalogRuntime/drawnBoxModel";
 import { catalogDropRestoredWrites } from "../../../catalogRuntime/restoredWrites";
 import { CANVAS_VIEWPORT } from "../../../../../../../packages/shared/src/catalog/runtime/canvasBreakpoints";
@@ -114,7 +115,10 @@ import {
   createFrameScheduler,
   subscribeCanvasFrames,
 } from "../skia/frameScheduler";
-import { registerImageLoadCallback } from "../skia/imageCache";
+import {
+  getImageNaturalDimensions,
+  registerImageLoadCallback,
+} from "../skia/imageCache";
 import { renderCounters, renderDebug } from "../skia/renderCounters";
 import { getCanvasKit } from "../skia/initCanvasKit";
 import { setEditingElementId } from "../skia/nodeRendererState";
@@ -1318,8 +1322,16 @@ export function CatalogCanvas({
     // ADR-270 Phase 1: a loaded image records again only the records that look it up, in the next
     // frame's sync with any other change (a rebind would drop every picture and paragraph, and
     // used to absorb a same-frame edit — 2026-10-05 audit H3 drew nothing until another edit).
+    // An Image's content size is its picture's (`CatalogRootOptions.imageSize` — a Fit content
+    // Image): the root reads this Canvas's decoded sizes, and the Images a load gives a size lay out
+    // again. (Pictures decoded before this mount — a remount — are read at once.)
+    setCatalogImageSizeReader(
+      (src) => getImageNaturalDimensions(src) ?? undefined,
+    );
+    workspace.root.refreshImageSizes();
     const unsubscribeImages = registerImageLoadCallback((url) => {
       scene.imageLoaded(url);
+      workspace.root.refreshImageSizes();
       sceneStale = true;
       if (process.env.NODE_ENV === "development") imagesLoadedInFrame += 1;
       scheduler.invalidate();
@@ -2164,6 +2176,7 @@ export function CatalogCanvas({
       unsubscribeAi();
       unsubscribeGridTracks();
       unsubscribeImages();
+      setCatalogImageSizeReader(undefined);
       unsubscribeCalendarShapes();
       unsubscribeChartFamilies();
       unsubscribeCompare();

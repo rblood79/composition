@@ -1,3 +1,4 @@
+import { CATALOG_SIDE_WIDTH_KEYS } from "./authoredStyle";
 import { installedFocusRingCss } from "./themeMaps";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import {
@@ -284,6 +285,14 @@ export function catalogRulePaint(
         ? cssVarColor(value, theme)
         : value;
   }
+  // The record's side widths (CSS longhands — a Table's pinned column, a merged cell's line: a line
+  //   on some sides only). The stroke is drawn per side by the authored paint
+  //   (`applyCatalogAuthoredPaint` — a side not stated is the record's `borderWidth`, else none); the
+  //   shape builder starts the box's own words and glyphs inside each side's own width.
+  if (CATALOG_SIDE_WIDTH_KEYS.some((key) => node.visual[key] !== undefined))
+    style.borderSideWidths = CATALOG_SIDE_WIDTH_KEYS.map((key) =>
+      Number(node.visual[key] ?? node.visual.borderWidth ?? 0),
+    );
   // ADR-295 후속 C3: a ColorSwatch's box is its color (`_swatchColor` — its own `color` or its picker
   //   item's; the DOM's RAC ColorSwatch writes the same `background-color` inline). It is the content,
   //   so it paints over an authored fill as RAC's inline style does.
@@ -361,6 +370,18 @@ export function catalogRulePaint(
   props.style = box
     ? { ...style, width: box.width, height: box.height }
     : style;
+  // Two selected items that touch in a standalone list (`catalogListItemEdges` `_joinPrevious` ·
+  //   `_joinNext`): the sheet squares the corners between them. A radius written on the item is
+  //   inline in the DOM and wins over the sheet's, so the item keeps its corners here too (the line
+  //   between them stays — `_joinNext` is kept for it as `_joinLine`).
+  if (props._joinNext === true) props._joinLine = true;
+  if (
+    (props._joinPrevious === true || props._joinNext === true) &&
+    Object.keys(authoredVisual).some((key) => key.startsWith("radius"))
+  ) {
+    delete props._joinPrevious;
+    delete props._joinNext;
+  }
   if (SHELL_ONLY_TYPES.has(type)) props._hasChildren = true;
   else if (
     type !== "TreeItem" &&

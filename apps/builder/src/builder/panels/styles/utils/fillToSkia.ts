@@ -31,6 +31,7 @@ import {
   getSkImage,
   imageNaturalSizeOf,
   loadSkImage,
+  vectorViewportMatrix,
 } from "../../../workspace/canvas/skia/imageCache";
 import {
   isCanvasKitInitialized,
@@ -362,8 +363,14 @@ function imageFillItemToSkia(
   const imgHeight = natural.height;
   let matrix: Float32Array | undefined;
 
-  // (An SVG that keeps its aspect is laid out whole in a stretched box — `keepsAspect`: the fit branch.)
-  if (item.mode === "stretch" && !natural.keepsAspect) {
+  if (item.mode === "stretch" && natural.aspect) {
+    // An SVG that keeps its aspect: the stretched box is its viewport (`meet` · `slice` · alignment).
+    matrix = vectorViewportMatrix(
+      { ...natural, aspect: natural.aspect },
+      width,
+      height,
+    );
+  } else if (item.mode === "stretch") {
     // 단순 스케일 (종횡비 무시)
     matrix = Float32Array.of(
       width / imgWidth,
@@ -449,24 +456,24 @@ export function cssBgImageToSkia(
     targetH,
   );
 
-  // 3. 매트릭스 조합: scale → translate
-  //    CanvasKit 3x3 row-major: [scaleX, skewX, transX, skewY, scaleY, transY, 0, 0, 1]
-  const scaleX = targetW / imgW;
-  const scaleY = targetH / imgH;
-  const matrix = Float32Array.of(
-    scaleX,
-    0,
-    offsetX,
-    0,
-    scaleY,
-    offsetY,
-    0,
-    0,
-    1,
-  );
-
   // 4. background-repeat → TileMode
   const tileMode = parseBgRepeat(bgRepeat, ck);
+
+  // 3. 매트릭스 조합: scale → translate
+  //    CanvasKit 3x3 row-major: [scaleX, skewX, transX, skewY, scaleY, transY, 0, 0, 1]
+  //    비율을 지키는 SVG 는 그 크기의 상자가 viewport 다 (타일 한 장일 때 — 반복은 타일 크기가 bitmap 이라 제외).
+  const single =
+    tileMode.x === ck.TileMode.Decal && tileMode.y === ck.TileMode.Decal;
+  const matrix =
+    natural.aspect && single
+      ? vectorViewportMatrix(
+          { ...natural, aspect: natural.aspect },
+          targetW,
+          targetH,
+        )
+      : Float32Array.of(targetW / imgW, 0, 0, 0, targetH / imgH, 0, 0, 0, 1);
+  matrix[2]! += offsetX;
+  matrix[5]! += offsetY;
 
   return {
     type: "image",

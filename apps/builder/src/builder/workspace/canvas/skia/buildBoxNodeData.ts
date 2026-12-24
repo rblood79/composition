@@ -7,7 +7,7 @@
 
 import type { BorderStyleValue, TokenRef } from "@composition/rendering";
 import { hexStringToNumber, resolveColor } from "@composition/rendering";
-import { resolveComponentRule } from "@composition/shared";
+import { parseCssUrl, resolveComponentRule } from "@composition/shared";
 import { FillType, type FillItem } from "../../../../types/builder/fill.types";
 import {
   cssBgImageToSkia,
@@ -157,12 +157,11 @@ export function buildBoxNodeData(input: BoxBuildInput): SkiaNodeData | null {
       ? undefined
       : (() => {
           const bgImg = style.backgroundImage as string | undefined;
-          if (!bgImg || !bgImg.startsWith("url(")) return undefined;
-          const urlMatch = bgImg.match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
-          if (!urlMatch) return undefined;
+          const url = bgImg ? parseCssUrl(bgImg) : undefined;
+          if (!url) return undefined;
           return (
             cssBgImageToSkia(
-              urlMatch[1],
+              url,
               w,
               h,
               style.backgroundSize as string | undefined,

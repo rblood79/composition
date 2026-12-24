@@ -54,7 +54,7 @@ describe("fillMigration", () => {
     ]);
 
     expect(css).toEqual({
-      backgroundImage: "url(https://example.com/hero.png)",
+      backgroundImage: 'url("https://example.com/hero.png")',
       backgroundSize: "contain",
     });
   });

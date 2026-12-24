@@ -372,6 +372,9 @@ export function buildCatalogShapes(
       borderColor !== "transparent" &&
       borderStyle !== "none"
     ) {
+      // (The record's side widths — `rulePaint` `borderSideWidths`: a Table's pinned column has a
+      //  line on one side only, and its words start at the cell's padding, not 1px in.)
+      const sideWidths = style?.borderSideWidths;
       shapes.push({
         type: "border",
         target: "bg",
@@ -379,6 +382,16 @@ export function buildCatalogShapes(
         color: borderColor,
         radius: borderRadius,
         ...(borderStyle ? { style: borderStyle as BorderStyleValue } : {}),
+        ...(Array.isArray(sideWidths) && sideWidths.length === 4
+          ? {
+              sideWidths: sideWidths.map((width) => Number(width) || 0) as [
+                number,
+                number,
+                number,
+                number,
+              ],
+            }
+          : {}),
       });
     }
   }
