@@ -1,1 +1,0 @@
-export{d as publishedDesignSystemFor}from"./designSystem-sX6wHW4h.js";

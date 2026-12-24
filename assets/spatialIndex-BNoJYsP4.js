@@ -1,1 +1,0 @@
-export{i as initSpatialIndex}from"./spatialIndex-BFJs4SBR.js";
