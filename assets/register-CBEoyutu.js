@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-CRMEg9M8.js";
