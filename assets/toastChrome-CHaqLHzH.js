@@ -1,0 +1,1 @@
+import{n as e}from"./resolveComponentRule-D_2NmbYN.js";function t(){return e(`Toast`).sizes.M.toastEdge}var n={info:`info`,positive:`circle-check`,negative:`triangle-alert`};function r(e){return n[String(e.variant??`info`)]}var i={en:`Dismiss`,ko:`무시`};export{r as i,n,t as r,i as t};
