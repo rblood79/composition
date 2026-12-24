@@ -10,10 +10,18 @@
  * Keyed like the Skia node registry (`useSkiaNode.ts`): the binding that registers a node writes its
  * entry and removes it with the node.
  */
-/** A scroll/auto box's scrollbar (track = the box side; `catalogScrollbar` derives it). */
+/** A scrollbar thumb as painted, in its box's coordinates. */
+export interface ScrollbarThumb {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A scroll/auto box's scrollbar thumbs (`catalogScrollbar` derives them). */
 export interface ScrollbarGeometry {
-  vertical?: { trackHeight: number; thumbHeight: number; thumbY: number };
-  horizontal?: { trackWidth: number; thumbWidth: number; thumbX: number };
+  vertical?: ScrollbarThumb;
+  horizontal?: ScrollbarThumb;
 }
 
 export interface ScrollNode {
@@ -22,12 +30,13 @@ export interface ScrollNode {
   /**
    * The scrollbar the executor draws at `CHILDREN_END` (in the box's coordinates) — derived from
    * the offset and range by the owner of the entry (`canvasBinding.ts` `catalogScrollbar`), never
-   * recorded into a command.
+   * recorded into a command. An overlay scrollbar, as the browser draws the DOM's: absent while
+   * the box rests, there from a scroll until its linger ends (`createCatalogScrollbarLinger`).
    */
   readonly bar?: {
-    readonly width: number;
-    readonly height: number;
     readonly scrollbar: ScrollbarGeometry;
+    /** The root's color mode: the thumb is dark on a light scheme and light on a dark one. */
+    readonly colorMode: "light" | "dark";
   };
 }
 
@@ -54,6 +63,24 @@ export function scrollOffsetOf(elementId: string): {
   return node
     ? { scrollTop: node.scrollTop, scrollLeft: node.scrollLeft }
     : { scrollTop: 0, scrollLeft: 0 };
+}
+
+const listeners = new Set<() => void>();
+
+/**
+ * Entries change inside a scene update, which the Canvas draws after. One that changes outside it
+ * (a scrollbar's linger ending — a timer) tells these listeners: the Canvas syncs its scene, and
+ * the binding's next update hands the owner on (`propertyChanged`).
+ */
+export function subscribePropertyNodes(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function notifyPropertyNodes(): void {
+  for (const listener of listeners) listener();
 }
 
 /** Tests: start from an empty table. */

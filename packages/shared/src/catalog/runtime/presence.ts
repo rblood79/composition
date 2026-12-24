@@ -3631,7 +3631,10 @@ function derivedPropsBeforeSkeleton(
   const grouped = catalogAccordionPosition(node, get, typeOf);
   // (A standalone list's item: its flex shrink and the line under it — the ListBox rule's item
   // selectors, 2026-10-13.)
-  const first = catalogListItemEdges(node, get, typeOf);
+  const first =
+    catalogListItemEdges(node, get, typeOf) ??
+    // (A Tree's · a highlight Table's selected rows that touch — the sheets' sibling selectors.)
+    catalogFlatRowJoins(node, get, typeOf);
   const placed = grouped
     ? { ...result, ...grouped }
     : first
@@ -3796,7 +3799,10 @@ function derivedPropsBeforeSkeleton(
     node.props[CATALOG_CELL_LINE_PROP] === "none" ||
     node.props[CATALOG_CELL_LINE_PROP] === "clear"
       ? { mergeLine: node.props[CATALOG_CELL_LINE_PROP] as string }
-      : {}),
+      : // (`gap` — no line in the cell: the Cell rule's `none`; the pixel is laid out under it.)
+        node.props[CATALOG_CELL_LINE_PROP] === "gap"
+        ? { mergeLine: "none" }
+        : {}),
     ...(catalogCellMergedContent(node, get, typeOf)
       ? { _cellMergedContent: true }
       : {}),
@@ -4076,6 +4082,130 @@ function catalogListItemEdges(
     ...(selected && selectedItem(shown[at + 1])
       ? { _joinNext: true as const }
       : {}),
+  };
+}
+
+/**
+ * The rows drawn right before · after `node`'s — a Tree's item, a 「Selection style」 highlight
+ * Table's body row. RAC draws an item's row and then its open child items' as flat sibling rows;
+ * the Canvas nests the child rows, so the row before a first child is its parent's, and the row
+ * after a last child is the next row above it. Undefined for any other node.
+ */
+function catalogFlatRowNeighbours(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+):
+  | {
+      highlight: boolean;
+      before: CatalogConsumerNode | undefined;
+      after: CatalogConsumerNode | undefined;
+    }
+  | undefined {
+  const type = typeOf(node);
+  if (type !== "TreeItem" && type !== "Row") return undefined;
+  const highlight =
+    type === "Row" &&
+    catalogTrackTableOf(node, get, typeOf)?.props.selectionStyle ===
+      "highlight";
+  if (type === "Row" && !highlight) return undefined;
+  // (An item's child rows are drawn while it is open — a closed TreeItem's are hidden. `node`
+  //  itself keeps its place while hidden: the rows around the place it leaves join.)
+  const rowsIn = (parent: CatalogConsumerNode | undefined) =>
+    parent &&
+    (typeOf(parent) !== "TreeItem" ||
+      catalogTreeItemExpanded(parent, get, typeOf))
+      ? childrenOf(parent, get).filter(
+          (child) =>
+            typeOf(child) === type &&
+            (child.hidden !== true || child.id === node.id),
+        )
+      : [];
+  const parent = get(node.parentId);
+  const siblings = rowsIn(parent);
+  const at = siblings.findIndex((row) => row.id === node.id);
+  let before: CatalogConsumerNode | undefined =
+    at > 0
+      ? siblings[at - 1]
+      : parent && typeOf(parent) === type
+        ? parent
+        : undefined;
+  // (the row before a sibling's subtree is that subtree's last drawn row)
+  if (at > 0)
+    for (let last = rowsIn(before).at(-1); last; last = rowsIn(before).at(-1))
+      before = last;
+  let after: CatalogConsumerNode | undefined =
+    node.hidden === true ? undefined : rowsIn(node)[0];
+  for (
+    let row: CatalogConsumerNode | undefined = node;
+    !after && row;
+    row = get(row.parentId)
+  ) {
+    if (typeOf(row) !== type) break;
+    const beside = rowsIn(get(row.parentId));
+    after = beside[beside.findIndex((each) => each.id === row!.id) + 1];
+  }
+  return { highlight, before, after };
+}
+
+/**
+ * The row drawn after `item`'s whole subtree — its next sibling row, or an ancestor's. A change of
+ * its child rows (one added · removed · moved · hidden) changes the last row before that one, so
+ * its join is derived again though it is outside the changed item (`compositionRoot.ts` — the
+ * structure step resolves the item's region alone). Undefined for any node but a TreeItem; a
+ * Table's rows resolve with their Table.
+ */
+export function catalogTreeRowAfter(
+  item: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode | undefined {
+  for (
+    let row: CatalogConsumerNode | undefined = item;
+    row && typeOf(row) === "TreeItem";
+    row = get(row.parentId)
+  ) {
+    const parent = get(row.parentId);
+    const beside = parent
+      ? childrenOf(parent, get).filter(
+          (child) =>
+            typeOf(child) === "TreeItem" &&
+            (child.hidden !== true || child.id === row!.id),
+        )
+      : [];
+    const next = beside[beside.findIndex((each) => each.id === row!.id) + 1];
+    if (next) return next;
+  }
+  return undefined;
+}
+
+/**
+ * A Tree's selected row · a 「Selection style」 highlight Table's selected row, and the selected
+ * rows right before · after it in the drawn order (2026-12-24 — `catalogFlatRowNeighbours`): the
+ * sheets' `[data-selected]:has(+ [data-selected])` · `[data-selected] + [data-selected]`. A Tree
+ * row's corners between two are square (`buildCatalogShapes`), a highlight row's accent line runs
+ * around the rows that touch (`_selectionHighlight` — the Table rule's highlight block,
+ * `TABLE_HIGHLIGHT_ROW`). Undefined for any other node.
+ */
+function catalogFlatRowJoins(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+):
+  | { _selectionHighlight?: true; _joinPrevious?: true; _joinNext?: true }
+  | undefined {
+  const selectedRow = (row: CatalogConsumerNode | undefined) =>
+    !!row && catalogCollectionItemSelected(row, get, typeOf) === true;
+  const type = typeOf(node);
+  // (the selection first: every other row stops here, before the walk)
+  if ((type !== "TreeItem" && type !== "Row") || !selectedRow(node))
+    return undefined;
+  const beside = catalogFlatRowNeighbours(node, get, typeOf);
+  if (!beside) return undefined;
+  return {
+    ...(beside.highlight ? { _selectionHighlight: true as const } : {}),
+    ...(selectedRow(beside.before) ? { _joinPrevious: true as const } : {}),
+    ...(selectedRow(beside.after) ? { _joinNext: true as const } : {}),
   };
 }
 
@@ -5326,6 +5456,26 @@ function catalogStripeProps(
 }
 
 /**
+ * The rows drawn right before · after `owner`'s (a Tree's item · a highlight Table's row) — the
+ * rows its selection can join (`catalogFlatRowJoins`). Two at most: every row of the list here
+ * re-derived the whole Tree on any edit of one row — N² when a step touches them all (리뷰
+ * 2026-12-24: 200 rows in one step 7.4 s → 0.19 s). A Tree's · a Table's own change (selection ·
+ * expansion) reaches its rows as the owner.
+ */
+function catalogFlatRowsBeside(
+  owner: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode[] {
+  const beside = catalogFlatRowNeighbours(owner, get, typeOf);
+  return beside
+    ? [beside.before, beside.after].filter(
+        (row): row is CatalogConsumerNode => !!row,
+      )
+    : [];
+}
+
+/**
  * Records whose derived values read `owner`: a ProgressBar/Meter's track; a Tree's items (its
  * `expandedKeys`); a TreeItem's parent item (its child items); a Tabs' Tabs (its selected key) and
  * a Tab's sibling Tabs (its `isDisabled` moves the default selection); a ListBox/TagGroup/GridList/
@@ -5518,6 +5668,9 @@ export function catalogDerivedPropsDependents(
               sibling.id !== owner.id && typeOf(sibling) === "ListBoxItem",
           )
       : []),
+    // (A Tree's · a Table's row: its key is its selection, and the rows drawn beside it are not
+    //  its siblings alone — a parent's row, a sibling's last child's: `catalogFlatRowJoins`.)
+    ...catalogFlatRowsBeside(owner, get, typeOf),
   ];
   /** A toggle's label · glyph inside its button — they take the toggle's state color. */
   const toggleLabels = (toggle: CatalogConsumerNode) =>

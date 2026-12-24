@@ -50,6 +50,23 @@ export const CATALOG_SIDE_WIDTH_KEYS = [
   "borderBottomWidth",
   "borderLeftWidth",
 ] as const;
+/**
+ * A record's border widths per side (top · right · bottom · left) where it states one — a side not
+ * stated is its `borderWidth`, else none (a Table's pinned column, a merged cell's line). Undefined
+ * for a record with no side width: its one `borderWidth` is every side's.
+ */
+export function catalogBorderSideWidths(
+  visual: Readonly<Record<string, unknown>> | undefined,
+): [number, number, number, number] | undefined {
+  if (
+    !visual ||
+    !CATALOG_SIDE_WIDTH_KEYS.some((key) => visual[key] !== undefined)
+  )
+    return undefined;
+  return CATALOG_SIDE_WIDTH_KEYS.map(
+    (key) => Number(visual[key] ?? visual.borderWidth ?? 0) || 0,
+  ) as [number, number, number, number];
+}
 
 const px = (value: unknown): string => `${Number(value)}px`;
 

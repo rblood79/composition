@@ -31,7 +31,7 @@ import {
 } from "../skia/bindingBadgeRenderer";
 import type { BindingBadgeTarget } from "../skia/overlayTypes";
 import { chromeIntersects, expandChromeBox } from "./catalogChromeSpatial";
-import { catalogSlotBand } from "./catalogChrome";
+import { catalogSlotBandBox } from "./catalogChrome";
 import {
   renderCollectionRemainderMarker,
   renderPageLoadingMarker,
@@ -117,6 +117,8 @@ export interface CatalogOverlayInputs {
     identity?: string;
     /** Under a dragged root (drawn over every page): not cut. */
     onTop?: boolean;
+    /** A zero-height slot's band may take this much under its line (`CatalogSlotMark.room`). */
+    room?: number;
   }[];
   /**
    * Bound collections showing a sample (ADR-157): the area of the rows not drawn, hatched with
@@ -467,10 +469,9 @@ export function catalogOverlayNode(
         }
       }
       for (const slot of inputs.slots?.() ?? []) {
-        const bandBox = {
-          ...slot.box,
-          height: catalogSlotBand(slot.box.height, zoom),
-        };
+        // (A zero-height slot's band stops where its clipping ancestor does — nothing left: skip.)
+        const bandBox = catalogSlotBandBox(slot, zoom);
+        if (!bandBox) continue;
         const painted = expandChromeBox(bandBox, 2 / zoom);
         if (viewport && !chromeIntersects(painted, viewport)) continue;
         withOccluders(

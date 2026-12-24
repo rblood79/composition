@@ -399,10 +399,14 @@ describe("ADR-323 G6 Gantt 시간축", () => {
                 near(box.height, Number(rect.height));
               }
             });
-            // Minor ticks: 1px lines at the Canvas stroke's x; the divider: the bottom 1px row.
+            // Minor ticks: 1px lines from the Canvas box's x (a box from the tick — not a stroke
+            // around it, 2026-12-24); the divider: the bottom 1px row.
             const tickLines = shapes.filter(
-              (s): s is Extract<typeof s, { type: "line" }> =>
-                s.type === "line" && s.strokeAlpha === 0.4,
+              (s): s is Extract<typeof s, { type: "rect" }> =>
+                s.type === "rect" &&
+                s.width === 1 &&
+                s.fill === "{color.border}" &&
+                s.fillAlpha === 0.4,
             );
             const tickLayers = layers.filter((l) => l.size[0] === "1px");
             expect(tickLayers.length).toBe(tickLines.length);
@@ -410,7 +414,7 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             tickLayers.forEach((layer, i) => {
               const box = boxOf(layer);
               // (Exact: a percentage alone would put the line at x·(W − 1) — off by up to 1px.)
-              expect(Math.abs(box.x - Number(tickLines[i]!.x1))).toBeLessThan(
+              expect(Math.abs(box.x - Number(tickLines[i]!.x))).toBeLessThan(
                 0.5,
               );
               expect(box.height).toBe(height);
@@ -443,14 +447,18 @@ describe("ADR-323 G6 Gantt 시간축", () => {
                 s.height === 1 &&
                 s.fill === "{color.border}",
             );
-            expect(dividers).toHaveLength(2);
+            // (The periods' line alone: the units' is the surrounding Column's bottom line — a
+            //  second one here covered it in the border color, 2026-12-24.)
+            expect(dividers).toHaveLength(1);
             rows.forEach((row, i) => {
               const box = row.getBoundingClientRect();
-              const divider = dividers[i]!;
-              if (divider.type !== "rect")
-                throw Error("missing header divider");
               near(box.top - start.top, (i * height) / 2);
-              near(box.bottom - start.top - 1, divider.y);
+              if (i === 0) {
+                const divider = dividers[0]!;
+                if (divider.type !== "rect")
+                  throw Error("missing header divider");
+                near(box.bottom - start.top - 1, divider.y);
+              }
               expect(getComputedStyle(row).borderBottomWidth).toBe(
                 i === 0 ? "1px" : "0px",
               );

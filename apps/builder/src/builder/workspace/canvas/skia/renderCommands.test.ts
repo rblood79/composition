@@ -1014,7 +1014,8 @@ describe("ADR-269 — 기록 뒤 스크롤 위치만 바뀐 스트림의 실행"
     BlendMode: { SrcOver: 0 },
     BLACK: Float32Array.of(0, 0, 0, 1),
     LTRBRect: (...args: number[]) => args,
-    RRectXY: (rect: number[]) => rect,
+    RRectXY: (rect: number[], rx: number, ry: number) =>
+      Object.assign([...rect], { radius: [rx, ry] }),
     ClipOp: { Intersect: 0 },
   } as unknown as CanvasKit;
 
@@ -1025,6 +1026,7 @@ describe("ADR-269 — 기록 뒤 스크롤 위치만 바뀐 스트림의 실행"
     let restores = 0;
     const translates: Array<{ x: number; y: number; depth: number }> = [];
     const rrects: number[][] = [];
+    const radii: number[][] = [];
     const canvas = {
       save() {
         depth += 1;
@@ -1042,8 +1044,9 @@ describe("ADR-269 — 기록 뒤 스크롤 위치만 바뀐 스트림의 실행"
       clipRect() {},
       clipPath() {},
       drawRect() {},
-      drawRRect(rect: number[]) {
-        rrects.push(rect);
+      drawRRect(rect: number[] & { radius: number[] }) {
+        rrects.push([...rect]);
+        radii.push(rect.radius);
       },
       translate(x: number, y: number) {
         translates.push({ x, y, depth });
@@ -1053,6 +1056,7 @@ describe("ADR-269 — 기록 뒤 스크롤 위치만 바뀐 스트림의 실행"
       canvas,
       translates,
       rrects,
+      radii,
       get balance() {
         return saves - restores;
       },
@@ -1143,26 +1147,31 @@ describe("ADR-269 — 기록 뒤 스크롤 위치만 바뀐 스트림의 실행"
     expect(run.translates.filter((t) => t.y === -40)).toHaveLength(1);
   });
 
-  it("scrollbar thumb 은 테이블의 위치에서 (높이 100 · 내용 300 · offset 150 → thumbY 50)", () => {
+  // Overlay scrollbar (2026-12-24): the table's `bar` is there only while the box's scroll lingers,
+  // and it is thumbs — pills at the rects `catalogScrollbar` gives, no track.
+  it("scrollbar thumb 은 테이블의 것 — 기록 뒤 바뀐 위치의 thumb 을 track 없이 그린다", () => {
     const { owner, record } = ownerAndSibling("h1-bar");
-    const bar = (thumbY: number) => ({
-      width: 200,
-      height: 100,
-      scrollbar: {
-        vertical: { trackHeight: 100, thumbHeight: 100 / 3, thumbY },
-      },
+    const bar = (y: number) => ({
+      colorMode: "light" as const,
+      scrollbar: { vertical: { x: 191, y, width: 7, height: 29 } },
     });
-    setScrollNode(owner, { scrollTop: 0, scrollLeft: 0, bar: bar(0) });
+    setScrollNode(owner, { scrollTop: 0, scrollLeft: 0, bar: bar(2) });
     const stream = record();
-    // What `canvasBinding` writes on a scroll (`catalogScrollbar(200, 100, range 200, 150)`).
-    setScrollNode(owner, { scrollTop: 150, scrollLeft: 0, bar: bar(50) });
+    // What `canvasBinding` writes on a scroll to 150 of 200 (`catalogScrollbar`, a 200 × 100 box).
+    setScrollNode(owner, { scrollTop: 150, scrollLeft: 0, bar: bar(52) });
     const run = recordingCanvas();
     executeRenderCommands(ck, run.canvas, stream.commands, viewport);
-    // track (0 … 100) then thumb (50 … 50 + 100/3) at x = 200 − 8 − 2.
-    expect(run.rrects).toEqual([
-      [190, 0, 198, 100],
-      [190, 50, 198, 50 + 100 / 3],
-    ]);
+    // (its color: `renderScrollbar.test.ts`)
+    expect(run.rrects).toEqual([[191, 52, 198, 81]]);
+    expect(run.radii).toEqual([[3.5, 3.5]]);
+  });
+
+  it("막대가 없는 entry (정지 상태 — 위치만) 는 아무 막대도 그리지 않는다", () => {
+    const { owner, record } = ownerAndSibling("h1-rest");
+    setScrollNode(owner, { scrollTop: 150, scrollLeft: 0 });
+    const run = recordingCanvas();
+    executeRenderCommands(ck, run.canvas, record().commands, viewport);
+    expect(run.rrects).toEqual([]);
   });
 
   it("짝이 어긋난 실행은 dev 에서 멈춘다 (CHILDREN_END 만 · CHILDREN_BEGIN 만)", () => {

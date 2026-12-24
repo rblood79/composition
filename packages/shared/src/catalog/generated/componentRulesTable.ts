@@ -1,5 +1,9 @@
 import { SPECTRUM_CODE_STACK } from "@composition/rendering/primitives/spectrumFonts";
 import { LISTBOX_JOINED_SELECTION_LINE_CSS } from "@composition/rendering/primitives/listBoxSelection";
+import {
+  TABLE_HIGHLIGHT_ROW,
+  tableHighlightWashCss,
+} from "@composition/rendering/primitives/tableSelection";
 import { catalogCssFontFamily } from "../runtime/fontDefaults";
 import {
   GRID_LIST_ITEM_DROP_OVERLAY,
@@ -16,7 +20,7 @@ import {
   BREADCRUMBS_SIZE_SELECTORS,
 } from "../rule/breadcrumbsDom";
 import { tagGroupDomStyles } from "../rule/tagGroupDom";
-import { TREE_PART_STATE_STYLES } from "../rule/treeDom";
+import { TREE_PART_STATE_STYLES, TREE_ROW_RADIUS } from "../rule/treeDom";
 import {
   CALENDAR_GRID_ROOT_SELECTORS,
   CALENDAR_ROOT_SELECTORS,
@@ -15112,14 +15116,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         width: { isFocusVisible: "2px" },
         background: { isFocusVisible: "var(--informative)" },
       },
+      // (The Canvas paints the same row — `TABLE_HIGHLIGHT_ROW`: the wash, the neutral words, the
+      //  1px accent line around the rows that touch; `presence.ts` `_selectionHighlight` ·
+      //  `_joinPrevious` · `_joinNext` are its `[data-selected]` neighbours. 2026-12-24.)
       '&[data-selection-style="highlight"] .react-aria-Row%': {
         "--row-highlight-top": { isSelected: "inset 0 1px var(--accent)" },
         "--row-highlight-bottom": { isSelected: "inset 0 -1px var(--accent)" },
         background: {
           isSelected: {
-            default: "color-mix(in srgb, var(--accent) 10%, var(--bg))",
-            isHovered: "color-mix(in srgb, var(--accent) 15%, var(--bg))",
-            isPressed: "color-mix(in srgb, var(--accent) 15%, var(--bg))",
+            default: tableHighlightWashCss(TABLE_HIGHLIGHT_ROW.rest),
+            isHovered: tableHighlightWashCss(TABLE_HIGHLIGHT_ROW.active),
+            isPressed: tableHighlightWashCss(TABLE_HIGHLIGHT_ROW.active),
           },
         },
         color: { isSelected: "var(--fg)" },
@@ -17522,7 +17529,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       default: {
         // A selected item (2026-10-13 — a TreeItem set Selected starts its Tree's selection): the
         //   DOM's `Tree.css` `.react-aria-TreeItem[data-selected]` accent-subtle fill. Its chevron
-        //   glyph and label Text keep their color there (the Icon · Text own one).
+        //   glyph and label Text keep their color there (the DOM's Icon · Text own `--fg`): the
+        //   row's neutral, selected or not. A `null` here left the Canvas glyph the chevron
+        //   Button's own on-accent white on the pale fill — 2026-12-24.
         paint: {
           backgroundColor: {
             default: "{color.transparent}",
@@ -17532,9 +17541,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           color: {
             default: "{color.neutral}",
-            isSelected: {
-              default: null,
-            },
             // (2026-11-23: S2 TreeView `treeRow` `isDisabled: gray-400` — the row's chevron glyph ·
             //  label take it, `Tree` sheet's `[data-disabled]` the same variable.)
             isDisabled: "{color.disabled-content}",
@@ -17570,7 +17576,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         iconSize: 13,
         // indentPerLevel 16 = react-aria-starter Tree.css --spacing-4 + drop indicator 16px 정합.
         indentPerLevel: 16,
-        borderRadius: "{radius.none}",
+        borderRadius: TREE_ROW_RADIUS,
       },
       M: {
         // DOM(starter Tree.css)은 size 변형 없는 고정 메트릭: min-height 32(= paddingY 4*2 +
@@ -17581,7 +17587,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         paddingX: 8,
         iconSize: 16,
         indentPerLevel: 16,
-        borderRadius: "{radius.none}",
+        borderRadius: TREE_ROW_RADIUS,
       },
       L: {
         fontSize: "{typography.text-base}",
@@ -17589,7 +17595,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         paddingX: 12,
         iconSize: 18,
         indentPerLevel: 16,
-        borderRadius: "{radius.none}",
+        borderRadius: TREE_ROW_RADIUS,
       },
     },
   },

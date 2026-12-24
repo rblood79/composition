@@ -509,16 +509,10 @@
     }
   }
 
+  /* (No corner of its own — the Cell rule has none. A first · last child corner bent every end line
+     of a virtual Table: each cell is its wrapper's only child, 2026-12-24.) */
   .react-aria-Cell {
     transform: translateZ(0);
-
-    &:first-child {
-      border-radius: var(--radius-xs) 0 0 var(--radius-xs);
-    }
-
-    &:last-child {
-      border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
-    }
   }
 
   /* ========== Selection Joining (Adjacent Selected Rows) ========== */

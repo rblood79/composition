@@ -14,7 +14,11 @@
  * 설계: docs/adr/design/142-starter-spec-component-system-cutover-breakdown.md §"#5 Skia backend" + §3 skiaPrimitive
  */
 
-import { parseBorderWidth, parsePxValue } from "../primitives";
+import {
+  parseBorderWidth,
+  parsePxValue,
+  TABLE_HIGHLIGHT_ROW,
+} from "../primitives";
 import { fontFamily } from "../primitives/typography";
 import type {
   BorderStyleValue,
@@ -276,10 +280,26 @@ export function buildCatalogShapes(
   //   Skia segmented 가 균등 radius 로 발산했다(2026-06-27 fix). TokenRef 요소는 배열에 보존되고
   //   specShapeConverter.resolveRadius 가 런타임 해소한다.
   const segmentedRadius = resolveSegmentedRadius(props, scalarRadius);
+  // Two selected rows that touch in the drawn order (a Tree's — the Tree rule's
+  //   `[data-selected]:has(+ [data-selected])` · `[data-selected] + [data-selected]`;
+  //   `_joinPrevious` · `_joinNext` are the resolver's, `catalogFlatRowJoins` — a row with a radius
+  //   written on it comes without them, `rulePaint`): the corners between the two are square.
+  const joinPrevious = props._joinPrevious === true;
+  const joinNext = props._joinNext === true;
+  const joinedRadius =
+    joinPrevious || joinNext
+      ? [
+          joinPrevious ? 0 : scalarRadius,
+          joinPrevious ? 0 : scalarRadius,
+          joinNext ? 0 : scalarRadius,
+          joinNext ? 0 : scalarRadius,
+        ]
+      : undefined;
   // shape.radius 타입은 number | [4] (TokenRef 미허용) — TokenRef 는 specShapeConverter.resolveRadius
   //   가 런타임 해소하므로 cast(기존 `as unknown` 패턴 동형). 배열(TokenRef 요소 포함)은 보존.
-  const borderRadius = (segmentedRadius ?? scalarRadius) as unknown as
-    number | [number, number, number, number];
+  const borderRadius = (joinedRadius ??
+    segmentedRadius ??
+    scalarRadius) as unknown as number | [number, number, number, number];
   // border-width: 사용자 style 우선, 없으면 size.borderWidth(보편 D3 속성), 최종 fallback 1.
   const borderWidth = parseBorderWidth(
     style?.borderWidth,
@@ -394,6 +414,44 @@ export function buildCatalogShapes(
           : {}),
       });
     }
+  }
+
+  // A 「Selection style」 highlight Table's selected row (`_selectionHighlight` — the Table rule's
+  //   `[data-selection-style="highlight"] .react-aria-Row` inset shadows): a 1px accent line on
+  //   its sides, and on its top · bottom unless the row there is selected too. Inside the row's
+  //   box and above its own bottom line, as an inset shadow is inside the border.
+  const rowWidth = Number(style?.width);
+  const rowHeight = Number(style?.height);
+  if (
+    props._selectionHighlight === true &&
+    Number.isFinite(rowWidth) &&
+    Number.isFinite(rowHeight)
+  ) {
+    const line = TABLE_HIGHLIGHT_ROW.line;
+    const sides = Array.isArray(style?.borderSideWidths)
+      ? (style.borderSideWidths as unknown[]).map((side) => Number(side) || 0)
+      : [0, 0, 0, 0];
+    const inner = rowHeight - sides[0]! - sides[2]!;
+    const edge = (x: number, y: number, width: number, height: number) =>
+      shapes.push({
+        type: "rect",
+        x,
+        y,
+        width,
+        height,
+        fill: TABLE_HIGHLIGHT_ROW.accent as ColorValue,
+      });
+    edge(sides[3]!, sides[0]!, line, inner);
+    edge(rowWidth - sides[1]! - line, sides[0]!, line, inner);
+    if (!joinPrevious)
+      edge(sides[3]!, sides[0]!, rowWidth - sides[3]! - sides[1]!, line);
+    if (!joinNext)
+      edge(
+        sides[3]!,
+        rowHeight - sides[2]! - line,
+        rowWidth - sides[3]! - sides[1]!,
+        line,
+      );
   }
 
   // Child Composition: 자식 Element 가 있으면 shell(box) 만 반환
@@ -519,6 +577,15 @@ export function buildCatalogShapes(
         : 0,
     );
 
+    // (A box whose top · bottom lines differ — the record's side widths, `rulePaint`
+    //  `borderSideWidths`: a Table cell carrying its row's line. Its middle words sit between the
+    //  lines, as the DOM's content box — in the whole box they were half a pixel low, 2026-12-24.)
+    const lines = Array.isArray(style?.borderSideWidths)
+      ? (style.borderSideWidths as unknown[]).map((side) => Number(side) || 0)
+      : undefined;
+    const unevenLines =
+      !textTop && !isInlineText && lines?.length === 4 && lines[0] !== lines[2];
+
     shapes.push({
       type: "text",
       x: textX,
@@ -531,6 +598,7 @@ export function buildCatalogShapes(
       align: textAlign,
       paddingRight: textPaddingRight,
       baseline: textTop ? "top" : isInlineText ? "top" : "middle",
+      ...(unevenLines ? { contentInsetY: [lines![0]!, lines![2]!] } : {}),
       ...(lineHeightVal != null
         ? { lineHeight: lineHeightVal as unknown as number }
         : {}),

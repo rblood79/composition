@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { GANTT_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
+import { CATALOG_GANTT_LIST_HEADER_LINE } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import {
   insertNodes,
   setFields,
@@ -119,8 +120,9 @@ describe("Gantt group height", () => {
     expect(box(table).height).toBeCloseTo(600 - box(nav).height, 4);
 
     // The task Column is the Table's Column origin (its name wrapper — S2's column menu, since it
-    // resizes): the wrapper stands in the middle of the Gantt's tall header, as the DOM's
-    // `[data-gantt-list-header]` label.
+    // resizes): the wrapper stands in the middle of the Gantt's tall header above its bottom line,
+    // as the DOM's `[data-gantt-list-header]` label — the span's content box (2026-12-24: in the
+    // whole header it sat half a pixel low).
     const task = [...root.canvasInputs.values()].find(
       (n) => root.typeOf(n) === "Column" && n.props.isRowHeader === true,
     )!;
@@ -131,8 +133,8 @@ describe("Gantt group height", () => {
     const wrapper = box(name.id);
     expect(header.height).toBeGreaterThan(wrapper.height * 2);
     expect(wrapper.y + wrapper.height / 2).toBeCloseTo(
-      header.y + header.height / 2,
-      0,
+      header.y + (header.height - CATALOG_GANTT_LIST_HEADER_LINE) / 2,
+      4,
     );
   });
 });

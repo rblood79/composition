@@ -22,12 +22,7 @@ export function catalogSlotMarks(
   workspace: CatalogWorkspace,
   bounds: ReadonlyMap<string, BoundingBox>,
   hitBounds: ReadonlyMap<string, BoundingBox>,
-): {
-  box: BoundingBox;
-  empty: boolean;
-  role: "origin" | "instance";
-  identity: string;
-}[] {
+): CatalogSlotMark[] {
   // Built once per scene change (`catalogOverlayChrome.ts`), not per camera-only frame — the
   // ratchet (`render.overlayChromeBuilt`, pan) keeps it so (2026-10-21).
   if (process.env.NODE_ENV !== "production")
@@ -56,12 +51,7 @@ export function catalogSlotMarks(
   };
   // The Components page: content laid out but not drawn (an origin sample's slot contents).
   const undrawn = (id: string) => records.get(id)?.visual.opacity === 0;
-  const marks: {
-    box: BoundingBox;
-    empty: boolean;
-    role: "origin" | "instance";
-    identity: string;
-  }[] = [];
+  const marks: CatalogSlotMark[] = [];
   for (const record of records.values()) {
     // A declared slot: the node's own (a project component's), or the library template's (a
     // built-in origin's collection host; an instance's record carries its template root's). The
@@ -84,12 +74,15 @@ export function catalogSlotMarks(
         : record.children.length === 0) &&
       !catalogSlotDrawsOwnContent(record.props);
     if (!view && !empty) continue;
-    // An empty slot of no height has no visible part to clip: its own box (the band shows it) —
-    // where the nearest ancestor that clips its children still shows that place. (Past it — a
-    // Table's footer under rows cut at the Table's height — the band was drawn over the page,
+    // A slot of no height has no visible part to clip: its own box (the band shows it) — where
+    // the nearest ancestor that clips its children still shows that place, and no further than
+    // that ancestor (`catalogSlotLinePlace`), in the definition view too. (Past it — a Table's
+    // footer under rows cut at the Table's height — the band was drawn over the page,
     // 2026-12-24. A page body is not clipped by an ancestor and may have no clipped box.)
     const own = bounds.get(record.id);
-    const shown = (line: BoundingBox): boolean => {
+    const placed = (
+      line: BoundingBox,
+    ): ReturnType<typeof catalogSlotLinePlace> => {
       for (
         let ancestor = records.get(record.parentId);
         ancestor;
@@ -101,23 +94,16 @@ export function catalogSlotMarks(
           (ancestor.parentId === "catalog:root"
             ? bounds.get(ancestor.id)
             : undefined);
-        return (
-          !!clip &&
-          line.y >= clip.y &&
-          line.y <= clip.y + clip.height &&
-          line.x < clip.x + clip.width &&
-          line.x + line.width > clip.x
-        );
+        return clip && catalogSlotLinePlace(line, clip);
       }
-      return true;
+      return { box: line };
     };
-    const box = view
-      ? own
-      : (hitBounds.get(record.id) ??
-        (own?.height === 0 && shown(own) ? own : undefined));
-    if (box)
+    // (A slot with a box: its visible part — the definition view marks its whole box.)
+    const box = view ? own : hitBounds.get(record.id);
+    const place = own?.height === 0 ? placed(own) : box && { box };
+    if (place)
       marks.push({
-        box,
+        ...place,
         empty,
         role: view ? "origin" : components ? pageRole(record) : "instance",
         identity: record.id,
@@ -126,8 +112,44 @@ export function catalogSlotMarks(
   return marks;
 }
 
+/** A slot's editor mark (`catalogSlotMarks`). */
+export interface CatalogSlotMark {
+  box: BoundingBox;
+  empty: boolean;
+  role: "origin" | "instance";
+  identity: string;
+  /**
+   * A slot of no height under a box that clips it: the scene px its band may take under its line
+   * — that box ends there (`catalogSlotLinePlace`). Absent: nothing cuts the band.
+   */
+  room?: number;
+}
+
 /** The most scene px a zero-height slot band takes — what a spatial query must cover. */
 export const SLOT_BAND_MAX = 48;
+
+/**
+ * Where a zero-height slot is marked under the nearest ancestor that clips it (`clip` — that
+ * ancestor's visible box): its line cut to the box's sides, and the room under the line when the
+ * box ends before the tallest band would (the band is content chrome: cut where content is).
+ * Undefined: the line is outside the box. The room is a distance, not a box — the mark moves with
+ * its record during a drag (`catalogDraggedChrome`) and the limit moves with it.
+ * **Why (2026-12-24)**: a Table's empty footer on the Table's bottom edge (scrolled to its end,
+ * or a Table as tall as its content) had its band drawn below the Table, over the Button after it.
+ */
+export function catalogSlotLinePlace(
+  line: BoundingBox,
+  clip: BoundingBox,
+): { box: BoundingBox; room?: number } | undefined {
+  const left = Math.max(line.x, clip.x);
+  const right = Math.min(line.x + line.width, clip.x + clip.width);
+  const room = clip.y + clip.height - line.y;
+  if (line.y < clip.y || room < 0 || right <= left) return undefined;
+  return {
+    box: { x: left, y: line.y, width: right - left, height: 0 },
+    ...(room < SLOT_BAND_MAX ? { room } : {}),
+  };
+}
 
 /**
  * The drawn height of a slot mark (scene units). A slot that has a box is hatched at that box; only
@@ -136,6 +158,21 @@ export const SLOT_BAND_MAX = 48;
  */
 export function catalogSlotBand(height: number, zoom: number): number {
   return height > 0 ? height : Math.min(SLOT_BAND_MAX, SLOT_BAND_MAX / zoom);
+}
+
+/**
+ * The box a slot mark is hatched at (scene units): its band (`catalogSlotBand`) cut to the room
+ * its clipping ancestor leaves. Undefined — not drawn — when 1 px or less is left: that is the
+ * ancestor's own edge (its border), and the band is not moved up over the content above instead.
+ */
+export function catalogSlotBandBox(
+  mark: { box: BoundingBox; room?: number },
+  zoom: number,
+): BoundingBox | undefined {
+  const band = catalogSlotBand(mark.box.height, zoom);
+  if (mark.room === undefined) return { ...mark.box, height: band };
+  const height = Math.min(band, mark.room);
+  return height > 1 ? { ...mark.box, height } : undefined;
 }
 
 /** The leaf records under a record (its own id when it has no children). */

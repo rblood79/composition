@@ -29,9 +29,12 @@ import type {
 } from "../../../workspace/canvas/skia/types";
 import {
   getSkImage,
+  getVectorViewportImage,
   imageNaturalSizeOf,
   loadSkImage,
   vectorViewportMatrix,
+  type VectorNaturalDimensions,
+  type VectorViewportImage,
 } from "../../../workspace/canvas/skia/imageCache";
 import {
   isCanvasKitInitialized,
@@ -337,6 +340,33 @@ function inBitmapSpace(
 }
 
 /**
+ * An aspect-keeping SVG in a `width × height` box that is its viewport (a stretched fill · one
+ * background tile): the raster to draw, the size it is laid out in, and the matrix from that size
+ * to the box.
+ *
+ * The raster drawn with a viewport of the box's aspect is used once the cache has it — it holds
+ * what the box shows around the `viewBox` and all of a `slice`. Until then, and in a box of the
+ * SVG's own aspect, the natural raster is laid out the same way (its viewport is the SVG's own
+ * size: nothing around the `viewBox`, and a `slice` cropped to it).
+ */
+function vectorInViewport(
+  url: string,
+  bitmap: VectorViewportImage["image"],
+  natural: VectorNaturalDimensions,
+  width: number,
+  height: number,
+): VectorViewportImage & { matrix: Float32Array } {
+  const drawn = getVectorViewportImage(url, width, height) ?? {
+    image: bitmap,
+    natural,
+  };
+  return {
+    ...drawn,
+    matrix: vectorViewportMatrix(drawn.natural, width, height),
+  };
+}
+
+/**
  * ImageFillItem → Skia ImageFill 변환
  * Phase 4: imageCache에서 동기 조회 (캐시 미스 시 비동기 로딩 트리거)
  */
@@ -361,15 +391,24 @@ function imageFillItemToSkia(
   const natural = imageNaturalSizeOf(item.url, skImage);
   const imgWidth = natural.width;
   const imgHeight = natural.height;
+  // The raster drawn and the size the matrix is laid out in (an SVG's viewport raster has its own).
+  let drawn: { image: typeof skImage; natural: typeof natural } = {
+    image: skImage,
+    natural,
+  };
   let matrix: Float32Array | undefined;
 
   if (item.mode === "stretch" && natural.aspect) {
     // An SVG that keeps its aspect: the stretched box is its viewport (`meet` · `slice` · alignment).
-    matrix = vectorViewportMatrix(
+    const viewport = vectorInViewport(
+      item.url,
+      skImage,
       { ...natural, aspect: natural.aspect },
       width,
       height,
     );
+    drawn = viewport;
+    matrix = viewport.matrix;
   } else if (item.mode === "stretch") {
     // 단순 스케일 (종횡비 무시)
     matrix = Float32Array.of(
@@ -401,12 +440,12 @@ function imageFillItemToSkia(
   //   Clamp 는 fit 여백에 가장자리 픽셀을 번지게 했다.
   return {
     type: "image",
-    image: skImage,
+    image: drawn.image,
     tileModeX: ck.TileMode.Decal,
     tileModeY: ck.TileMode.Decal,
     tileMode: ck.TileMode.Decal,
     sampling: ck.FilterMode.Linear,
-    matrix: matrix && inBitmapSpace(matrix, natural, skImage),
+    matrix: matrix && inBitmapSpace(matrix, drawn.natural, drawn.image),
   };
 }
 
@@ -464,25 +503,41 @@ export function cssBgImageToSkia(
   //    비율을 지키는 SVG 는 그 크기의 상자가 viewport 다 (타일 한 장일 때 — 반복은 타일 크기가 bitmap 이라 제외).
   const single =
     tileMode.x === ck.TileMode.Decal && tileMode.y === ck.TileMode.Decal;
-  const matrix =
+  const drawn =
     natural.aspect && single
-      ? vectorViewportMatrix(
+      ? vectorInViewport(
+          url,
+          skImage,
           { ...natural, aspect: natural.aspect },
           targetW,
           targetH,
         )
-      : Float32Array.of(targetW / imgW, 0, 0, 0, targetH / imgH, 0, 0, 0, 1);
-  matrix[2]! += offsetX;
-  matrix[5]! += offsetY;
+      : {
+          image: skImage,
+          natural,
+          matrix: Float32Array.of(
+            targetW / imgW,
+            0,
+            0,
+            0,
+            targetH / imgH,
+            0,
+            0,
+            0,
+            1,
+          ),
+        };
+  drawn.matrix[2]! += offsetX;
+  drawn.matrix[5]! += offsetY;
 
   return {
     type: "image",
-    image: skImage,
+    image: drawn.image,
     tileModeX: tileMode.x,
     tileModeY: tileMode.y,
     tileMode: tileMode.x, // 하위 호환 fallback
     sampling: ck.FilterMode.Linear,
-    matrix: inBitmapSpace(matrix, natural, skImage),
+    matrix: inBitmapSpace(drawn.matrix, drawn.natural, drawn.image),
   };
 }
 

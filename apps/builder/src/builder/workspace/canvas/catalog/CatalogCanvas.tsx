@@ -119,6 +119,7 @@ import {
   getImageNaturalDimensions,
   registerImageLoadCallback,
 } from "../skia/imageCache";
+import { subscribePropertyNodes } from "../skia/propertyNodes";
 import { renderCounters, renderDebug } from "../skia/renderCounters";
 import { getCanvasKit } from "../skia/initCanvasKit";
 import { setEditingElementId } from "../skia/nodeRendererState";
@@ -1210,6 +1211,12 @@ export function CatalogCanvas({
       }
       return true;
     };
+    // A scrolled box's scrollbar thumb is cleared by a timer (`createCatalogScrollbarLinger`), with
+    // no step or wheel to draw after: the scene syncs once and redraws that box.
+    const unsubscribeScrollbars = subscribePropertyNodes(() => {
+      sceneStale = true;
+      scheduler.invalidate();
+    });
     // Data rows re-resolved outside a step (the data store): the same per-node deltas.
     const unsubscribeRows = workspace.subscribeRows(() => {
       sceneStale = true;
@@ -2183,6 +2190,7 @@ export function CatalogCanvas({
       invalidateOverlayRef.current = undefined;
       spacingCommitRef.current = undefined;
       wheelRouteRef.current = undefined;
+      unsubscribeScrollbars();
       guides.dispose();
       guidesRef.current = undefined;
       unwatchCamera();

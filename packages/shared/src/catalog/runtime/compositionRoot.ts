@@ -195,6 +195,10 @@ import {
   catalogTypographyLocale,
 } from "./localeTypography";
 import {
+  CATALOG_CELL_LINE_PROP,
+  CATALOG_GANTT_LIST_HEADER_LINE,
+} from "./tableCellMerge";
+import {
   catalogAuthoredVisual,
   catalogDerivedRestVisual,
   catalogTakesDerivedVariant,
@@ -351,6 +355,7 @@ import {
   catalogStaticPartFrame,
   catalogTreeChevronLayout,
   catalogTreeItemLayout,
+  catalogTreeRowAfter,
   catalogTreeChevrons,
   catalogPickerTimeFieldOf,
   catalogPickerTimeGranularity,
@@ -6919,6 +6924,14 @@ export class CatalogCompositionRoot {
       if (!wrote(key) && !(SIDES[key] ?? []).some(wrote)) out[key] = value;
     return out as Partial<T>;
   }
+  /** Whether `record` is laid in a Gantt's list column header (its content wrapper — a child). */
+  private inGanttListHeader(
+    record: CatalogConsumerNode,
+    get: (id: string) => CatalogConsumerNode | undefined,
+  ): boolean {
+    const head = get(record.parentId);
+    return head?.derivedProps?.ganttListHeader !== undefined && !head.hidden;
+  }
   private styleFor(
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined = (id) =>
@@ -7050,12 +7063,25 @@ export class CatalogCompositionRoot {
       ...frame,
       ...thumb,
       ...chevron,
+      // (A nested group row's cell without row lines: the line's pixel under the cell, the row as
+      //  tall as a leaf row with its Row's line — `tableColumns.ts` `gap`.)
+      ...(record.props[CATALOG_CELL_LINE_PROP] === "gap" && !record.hidden
+        ? { marginBottom: "1px" }
+        : {}),
       // (A Gantt's list column header holding a content wrapper — the Table's Column origin: its
       //  label spans the header, centered — the DOM's `[data-gantt-list-header]` span.)
       ...(record.derivedProps?.ganttListHeader !== undefined &&
       record.children.length > 0 &&
       !record.hidden
         ? { display: "flex", alignItems: "center" }
+        : {}),
+      // (…and what it holds: the span carries the header's bottom line as its own border, so its
+      //  content is centred above the line — the line's room under it here, the cell itself keeps
+      //  no line. In the whole header it sat half a pixel low — 2026-12-24.)
+      ...(!record.hidden && this.inGanttListHeader(record, get)
+        ? this.withoutAuthored(record, {
+            marginBottom: `${CATALOG_GANTT_LIST_HEADER_LINE}px`,
+          })
         : {}),
       ...(typeof record.derivedProps?._itemRow === "string" && !record.hidden
         ? (JSON.parse(record.derivedProps._itemRow) as Record<string, string>)
@@ -11551,6 +11577,26 @@ export class CatalogCompositionRoot {
               ...(derivedProps ? { derivedProps } : {}),
             } as CatalogConsumerNode);
           }
+        // (A Tree row whose child rows changed: the row drawn after its subtree joins the last
+        //  of them or parts from it — outside the region resolved, `catalogTreeRowAfter`. One
+        //  row per region. 리뷰 2026-12-24: a selected child duplicated · removed · moved · hidden
+        //  left the next row's corners as they were.)
+        for (const id of new Set(widened)) {
+          const region = next.get(id) ?? lookup(id);
+          const after =
+            region && catalogTreeRowAfter(region, lookup, this.typeOf);
+          const current = after && (next.get(after.id) ?? lookup(after.id));
+          if (!current) continue;
+          const { derivedProps: _previous, ...rest } = current;
+          const derivedProps = this.derivedOf(
+            rest as CatalogConsumerNode,
+            lookup,
+          );
+          next.set(current.id, {
+            ...rest,
+            ...(derivedProps ? { derivedProps } : {}),
+          } as CatalogConsumerNode);
+        }
         this.deriveCascaderScreens(next, lookup);
         // (ADR-259 Phase 2: a prefix put in or taken out of a field's control Group makes its
         // Input a box part or a plain part again — its layout input changes with it; a NumberField

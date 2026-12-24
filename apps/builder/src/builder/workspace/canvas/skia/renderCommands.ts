@@ -3342,7 +3342,8 @@ function executeCommandRange(
           };
         }
 
-        // ADR-269: the thumb is the table's (offset · range now), not the one at record time.
+        // ADR-269: the thumb is the table's (offset · range now), not the one at record time —
+        // an overlay scrollbar, in the table only while the box's scroll lingers.
         const bar = scrollNodeOf(cmd.ownerId)?.bar;
         if (bar) renderScrollbar(ck, canvas, bar);
 

@@ -13,6 +13,11 @@ export interface CatalogOverlaySlotMark {
   identity: string;
   /** Under a dragged root (drawn over every page): not cut by the occluding pages. */
   onTop?: boolean;
+  /**
+   * A zero-height slot under a box that clips it: the scene px its band may take under its line
+   * (`CatalogSlotMark.room` — a distance, so a mark moved by a drag keeps it).
+   */
+  room?: number;
 }
 
 export interface CatalogOverlayRemainder {

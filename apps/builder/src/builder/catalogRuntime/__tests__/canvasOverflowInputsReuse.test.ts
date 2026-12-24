@@ -76,7 +76,8 @@ it("overflow traversal reuses the root's live Map across steps and binds a new M
   });
   const scene = new CatalogCanvasScene(firstRoot);
   const box = workspace.root.recordsOfSource(BOX)[0]!;
-  const bar = () => scrollNodeOf(box)?.bar?.scrollbar;
+  // (The traversal's result: the box's scroll range — its bar shows only while it scrolls.)
+  const scrolls = () => scene.scrollable(box);
   const resize = (height: number) =>
     workspace.execute(
       setFields({
@@ -85,15 +86,15 @@ it("overflow traversal reuses the root's live Map across steps and binds a new M
       }),
     );
   try {
-    expect(bar()?.vertical?.thumbHeight).toBeCloseTo(100 / 3);
+    expect(scrolls()).toBe(true);
     resize(50);
     scene.sync();
     expect(workspace.root).toBe(firstRoot);
     expect(workspace.root.canvasInputs).toBe(firstMap);
-    expect(bar()).toBeUndefined();
+    expect(scrolls()).toBe(false);
     workspace.undo();
     scene.sync();
-    expect(bar()?.vertical?.thumbHeight).toBeCloseTo(100 / 3);
+    expect(scrolls()).toBe(true);
     expect(traversalGetterReads).toBe(0);
     workspace.setBreakpoint("mobile");
     expect(workspace.root).not.toBe(firstRoot);
@@ -101,13 +102,15 @@ it("overflow traversal reuses the root's live Map across steps and binds a new M
     scene.replaceRoot(workspace.root);
     resize(50);
     scene.sync();
-    expect(bar()).toBeUndefined();
+    expect(scrolls()).toBe(false);
     workspace.undo();
     scene.sync();
-    expect(bar()?.vertical?.thumbHeight).toBeCloseTo(100 / 3);
+    expect(scrolls()).toBe(true);
     expect(scene.scrollBy(box, 0, 20)).toBe(true);
     scene.sync();
     expect(scrollNodeOf(box)?.scrollTop).toBe(20);
+    // (its thumb: 100 of 300 — 33 px, painted 2 px shorter at each end)
+    expect(scrollNodeOf(box)?.bar?.scrollbar.vertical?.height).toBe(29);
   } finally {
     scene.dispose();
     workspace.dispose();

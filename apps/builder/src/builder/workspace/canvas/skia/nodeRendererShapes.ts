@@ -721,75 +721,49 @@ function withinStripes(
   outside.delete();
 }
 
+/** The overlay scrollbar thumb's color, by the color scheme it is drawn on. */
+const SCROLLBAR_THUMB_COLORS = {
+  light: Float32Array.of(0, 0, 0, 0.5),
+  dark: Float32Array.of(1, 1, 1, 0.5),
+} as const;
+
 /**
- * A scroll/auto box's scrollbar in its own coordinates (`width` × `height` = the box). ADR-269: the
- * executor draws it at `CHILDREN_END` from the property node table (`propertyNodes.ts`).
+ * A scroll/auto box's scrollbar in its own coordinates. ADR-269: the executor draws it at
+ * `CHILDREN_END` from the property node table (`propertyNodes.ts`).
+ *
+ * An overlay scrollbar, as the browser draws the DOM's while a box scrolls: thumbs only (pills —
+ * `catalogScrollbar` has their geometry), half-transparent black on a light color scheme and
+ * white on a dark one, no track. The table holds it only from a scroll until its linger ends, so
+ * a resting box draws none.
  */
 export function renderScrollbar(
   ck: CanvasKit,
   canvas: Canvas,
-  node: {
-    readonly width: number;
-    readonly height: number;
-    readonly scrollbar?: ScrollbarGeometry;
+  bar: {
+    readonly scrollbar: ScrollbarGeometry;
+    readonly colorMode: "light" | "dark";
   },
 ): void {
-  if (!node.scrollbar) return;
-
-  const TRACK_WIDTH = 8;
-  const TRACK_RADIUS = 4;
-  const THUMB_RADIUS = 4;
-  const TRACK_COLOR = Float32Array.of(0, 0, 0, 0.08);
-  const THUMB_COLOR = Float32Array.of(0, 0, 0, 0.25);
-
   const paint = acquirePooledPaint(ck);
   paint.setAntiAlias(true);
-
-  if (node.scrollbar.vertical) {
-    const { trackHeight, thumbHeight, thumbY } = node.scrollbar.vertical;
-    const trackX = node.width - TRACK_WIDTH - 2;
-    const trackY = 0;
-
-    paint.setStyle(ck.PaintStyle.Fill);
-    paint.setColor(TRACK_COLOR);
-    const trackRRect = ck.RRectXY(
-      ck.LTRBRect(trackX, trackY, trackX + TRACK_WIDTH, trackY + trackHeight),
-      TRACK_RADIUS,
-      TRACK_RADIUS,
+  paint.setStyle(ck.PaintStyle.Fill);
+  paint.setColor(SCROLLBAR_THUMB_COLORS[bar.colorMode]);
+  for (const thumb of [bar.scrollbar.vertical, bar.scrollbar.horizontal]) {
+    if (!thumb) continue;
+    const radius = Math.min(thumb.width, thumb.height) / 2;
+    canvas.drawRRect(
+      ck.RRectXY(
+        ck.LTRBRect(
+          thumb.x,
+          thumb.y,
+          thumb.x + thumb.width,
+          thumb.y + thumb.height,
+        ),
+        radius,
+        radius,
+      ),
+      paint,
     );
-    canvas.drawRRect(trackRRect, paint);
-
-    paint.setColor(THUMB_COLOR);
-    const thumbRRect = ck.RRectXY(
-      ck.LTRBRect(trackX, thumbY, trackX + TRACK_WIDTH, thumbY + thumbHeight),
-      THUMB_RADIUS,
-      THUMB_RADIUS,
-    );
-    canvas.drawRRect(thumbRRect, paint);
   }
-
-  if (node.scrollbar.horizontal) {
-    const { trackWidth, thumbWidth, thumbX } = node.scrollbar.horizontal;
-    const trackX = 0;
-    const trackY = node.height - TRACK_WIDTH - 2;
-
-    paint.setStyle(ck.PaintStyle.Fill);
-    paint.setColor(TRACK_COLOR);
-    const trackRRect = ck.RRectXY(
-      ck.LTRBRect(trackX, trackY, trackX + trackWidth, trackY + TRACK_WIDTH),
-      TRACK_RADIUS,
-      TRACK_RADIUS,
-    );
-    canvas.drawRRect(trackRRect, paint);
-
-    paint.setColor(THUMB_COLOR);
-    const thumbRRect = ck.RRectXY(
-      ck.LTRBRect(thumbX, trackY, thumbX + thumbWidth, trackY + TRACK_WIDTH),
-      THUMB_RADIUS,
-      THUMB_RADIUS,
-    );
-    canvas.drawRRect(thumbRRect, paint);
-  }
-
   releasePooledPaint(paint);
 }

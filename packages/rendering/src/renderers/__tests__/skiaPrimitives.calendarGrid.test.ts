@@ -15,7 +15,7 @@ import type { Shape, SizeSpec } from "../../types";
  *
  * 좌표: cellSize=iconSize+4, weekdayY=cellSize/2, gridStartY=cellSize,
  *   day x=col*(cellSize+gap), y=gridStartY+row*(cellSize+gap)+cellSize/2,
- *   today circle x=cellCenter, y=cy+cellSize/2-4, radius:3.
+ *   today circle x=cellCenter, y=cy+cellSize/2-5 (the rule's `::after`: 6px, bottom 2px), radius:3.
  */
 
 // CalendarGrid rule.sizes.M 미러 (iconSize 26 / gap 6 → cellSize 30).
@@ -97,6 +97,12 @@ describe("skiaPrimitive 'calendar_month_grid' — CalendarGrid value-fill (ADR-9
     expect(c).toHaveLength(1);
     expect((c[0] as { radius?: number }).radius).toBe(3);
     expect((c[0] as { fill?: string }).fill).toBe("{color.accent}");
+    // (the Calendar rule's `[data-today]::after` — 6px across, 2px above the cell's bottom:
+    //  the dot's center is 5 above it. cellSize 30 → the day's cy + 15 − 5.)
+    const day15 = texts(shapes).find(
+      (t) => (t as { text?: string }).text === "15",
+    ) as { y: number };
+    expect((c[0] as { y?: number }).y).toBe(day15.y + 10);
   });
 
   it("요일 헤더 y = cellSize/2 (cellSize=iconSize+4=30 → weekdayY=15)", () => {
@@ -131,7 +137,7 @@ describe("skiaPrimitive 'calendar_month_grid' — CalendarGrid value-fill (ADR-9
     expect((day1 as { y?: number }).y).toBe(47);
   });
 
-  it("today 날짜 text 는 fontWeight 700 (강조), 비-today 는 400", () => {
+  it("today 날짜 text 도 다른 날과 같은 굵기 400 — rule · S2 에 오늘 굵기는 없다 (점이 표시)", () => {
     const shapes = draw({
       props: {
         dayOffset: 1,
@@ -149,7 +155,7 @@ describe("skiaPrimitive 'calendar_month_grid' — CalendarGrid value-fill (ADR-9
     const day14 = texts(shapes).find(
       (t) => (t as { text?: string }).text === "14",
     );
-    expect((day15 as { fontWeight?: number }).fontWeight).toBe(700);
+    expect((day15 as { fontWeight?: number }).fontWeight).toBe(400);
     expect((day14 as { fontWeight?: number }).fontWeight).toBe(400);
   });
 

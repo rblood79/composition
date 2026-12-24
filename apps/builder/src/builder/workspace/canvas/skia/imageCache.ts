@@ -139,6 +139,8 @@ interface CacheEntry {
   image: SkImage;
   /** The image's own size when the bitmap is not at it (a vector image — `decodeVector`). */
   natural?: ImageNaturalDimensions;
+  /** An aspect-keeping SVG's text and the rasters drawn of it for other viewports. */
+  vector?: VectorSource;
   estimatedBytes: number;
   refCount: number;
   /** 마지막 접근 시각 (LRU 퇴거용) */
@@ -159,11 +161,18 @@ let imageEpoch = 0;
 /** A full scene bind starts: images unseen for two binds become eviction candidates. */
 export function beginImageEpoch(): void {
   imageEpoch += 1;
+  for (const entry of cache.values())
+    if (entry.vector) trimVectorViewports(entry.vector);
   trimImageCache();
 }
 
 function isPinned(entry: CacheEntry): boolean {
   return entry.refCount > 0 && entry.epoch >= imageEpoch - 1;
+}
+
+/** A raster looked up in this bind or the one before: node data may hold its handle. */
+function seenLately(raster: { epoch: number }): boolean {
+  return raster.epoch >= imageEpoch - 1;
 }
 
 // ============================================
@@ -193,6 +202,11 @@ export interface ImageNaturalDimensions {
   aspect?: VectorAspect;
 }
 
+/** The size of an SVG that keeps its aspect ({@link VectorAspect} recorded). */
+export type VectorNaturalDimensions = ImageNaturalDimensions & {
+  aspect: VectorAspect;
+};
+
 /** The `viewBox`'s scale and origin in a `width × height` viewport. */
 function viewBoxIn(aspect: VectorAspect, width: number, height: number) {
   const sx = width / aspect.viewWidth;
@@ -212,7 +226,7 @@ function viewBoxIn(aspect: VectorAspect, width: number, height: number) {
  * layout in the SVG's own size, so the `viewBox` is matched, not the bitmap's edges.
  */
 export function vectorViewportMatrix(
-  natural: ImageNaturalDimensions & { aspect: VectorAspect },
+  natural: VectorNaturalDimensions,
   width: number,
   height: number,
 ): Float32Array {
@@ -294,6 +308,50 @@ const pending = new Map<string, Promise<SkImage | null>>();
 let cacheGeneration = 0;
 
 /**
+ * Addresses whose fetch failed → until when (`performance.now()`) a load of them asks nothing. A
+ * record is built again on every edit of its element — and on the completion that gives a failed
+ * picture its size — so an unremembered failure was a request each time (2026-12-24: five height
+ * edits, five requests). In memory only: a reload asks again, another address is a new one.
+ *
+ * - `Infinity` — a failure that will not pass: the `<img>` reads the address (the CORS header is
+ *   what is missing — `readUndrawnPictureSize`), or the answer was 404 · 410.
+ * - a time — one that may pass (another answer that is not ok, a connection that failed for the
+ *   `<img>` too): the first load after it asks again, and so does the first after the browser is
+ *   back online. The Preview's `<img>` shows a picture once it is there; remembered for good, a
+ *   project opened while the network dropped kept the Canvas's placeholders until a reload.
+ *
+ * Nothing is asked by a timer — a load belongs to a record being built, and no frame is made for it.
+ */
+const failedLoads = new Map<string, number>();
+
+/** How long (ms) a failure that may pass keeps its address from being asked again. */
+const TRANSIENT_FAILURE_MS = 30_000;
+
+/** Whether a load of `url` is to ask nothing; a failure past its time is forgotten here. */
+function failureRemembered(url: string): boolean {
+  const until = failedLoads.get(url);
+  if (until === undefined) return false;
+  if (performance.now() < until) return true;
+  failedLoads.delete(url);
+  return false;
+}
+
+/** Back online: the failures that may pass are asked again at their next load. */
+function forgetTransientFailures(): void {
+  for (const [url, until] of failedLoads)
+    if (until !== Infinity) failedLoads.delete(url);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", forgetTransientFailures);
+  // HMR: the replaced module's listener goes with it (its map is not this one).
+  if (import.meta.hot)
+    import.meta.hot.dispose(() => {
+      window.removeEventListener("online", forgetTransientFailures);
+    });
+}
+
+/**
  * URL에서 이미지를 로드하여 CanvasKit Image로 변환한다.
  * 캐시된 이미지가 있으면 즉시 반환한다.
  *
@@ -306,6 +364,8 @@ export async function loadSkImage(url: string): Promise<SkImage | null> {
   // URL로 요청하면 dev 서버의 HTML fallback을 이미지로 decode하게 된다.
   // 원본 바인딩은 보존하고 실제 값으로 치환된 뒤에만 이미지를 로드한다.
   if (/^\s*\{[^{}]+\}\s*$/.test(url)) return null;
+
+  if (failureRemembered(url)) return null;
 
   const requestGeneration = cacheGeneration;
 
@@ -361,12 +421,14 @@ export async function loadSkImage(url: string): Promise<SkImage | null> {
 
   const currentGeneration = cacheGeneration;
   const decoding = fetchAndDecode(url);
-  const promise = decoding.then((decoded) => decoded?.image ?? null);
+  const promise = decoding.then((decoded) =>
+    decoded && "image" in decoded ? decoded.image : null,
+  );
   pending.set(url, promise);
 
   try {
     const decoded = await decoding;
-    const image = decoded?.image ?? null;
+    const image = decoded && "image" in decoded ? decoded.image : null;
     pending.delete(url);
 
     // fetch 중 캐시가 초기화되었으면 stale 이미지 폐기 (I-H5)
@@ -375,12 +437,15 @@ export async function loadSkImage(url: string): Promise<SkImage | null> {
       return null;
     }
 
-    if (image) {
-      const bytes = image.width() * image.height() * 4;
-      const natural = decoded?.natural;
+    if (decoded && "image" in decoded) {
+      const bytes = decoded.image.width() * decoded.image.height() * 4;
+      const { natural, source } = decoded;
       cache.set(url, {
-        image,
+        image: decoded.image,
         ...(natural ? { natural } : {}),
+        ...(natural?.aspect && source !== undefined
+          ? { vector: vectorSourceOf(source) }
+          : {}),
         estimatedBytes: bytes,
         refCount: 1,
         lastAccess: performance.now(),
@@ -391,12 +456,23 @@ export async function loadSkImage(url: string): Promise<SkImage | null> {
       // 자연 치수 캐시 저장 (object-fit · fill 배치용 — SVG 는 bitmap 크기가 아니라 자기 크기)
       dimensionsCache.set(
         url,
-        natural ?? { width: image.width(), height: image.height() },
+        natural ?? {
+          width: decoded.image.width(),
+          height: decoded.image.height(),
+        },
       );
       // 이미지 로딩 완료 → Canvas 재렌더 트리거 (specShapeConverter 연동)
       if (process.env.NODE_ENV === "development")
         renderCounters.imageCompletions += 1;
       notifyImageLoaded(url);
+    } else if (decoded) {
+      // Remembered before the size's completion: the records it builds again ask nothing.
+      failedLoads.set(
+        url,
+        decoded.gone ? Infinity : performance.now() + TRANSIENT_FAILURE_MS,
+      );
+      if (decoded.unread !== undefined)
+        void readUndrawnPictureSize(url, decoded.unread, currentGeneration);
     }
     return image;
   } catch {
@@ -417,6 +493,59 @@ export function getSkImage(url: string): SkImage | null {
     entry.epoch = imageEpoch;
   }
   return entry?.image ?? null;
+}
+
+// ============================================
+// 늘인 상자의 SVG — viewport 가 그 상자인 raster
+// ============================================
+
+/** A raster of an SVG drawn with a viewport other than its own size, and that viewport. */
+export interface VectorViewportImage {
+  image: SkImage;
+  /** The viewport it was drawn with (px) — the raster's size. Laid out as a natural size is. */
+  natural: VectorNaturalDimensions;
+}
+
+/**
+ * The raster of an aspect-keeping SVG for a `width × height` box it is stretched into (CSS
+ * `background-size: 100% 100%`), or null — the caller then draws the natural raster through
+ * `vectorViewportMatrix`.
+ *
+ * The browser gives the stretched vector that box as its viewport, so it draws what lies around the
+ * `viewBox` there (`meet` leaves the box's free axis to the drawing) and every part of a `slice`.
+ * The natural raster holds the SVG's own viewport only, and no matrix brings back what it never
+ * drew. So the SVG is drawn again with its root sized to the box's aspect (`decodeVectorViewport`),
+ * kept by that aspect — boxes of one aspect share a raster.
+ *
+ * Null when the box has the SVG's own aspect (the natural raster is that viewport), for an image
+ * that is not an aspect-keeping SVG, and until the raster is drawn: it is asked for here, and its
+ * completion is notified for `url` (the records that looked `url` up are built again).
+ */
+export function getVectorViewportImage(
+  url: string,
+  width: number,
+  height: number,
+): VectorViewportImage | null {
+  imageReads?.add(url);
+  const entry = cache.get(url);
+  const vector = entry?.vector;
+  const natural = entry?.natural;
+  if (!entry || !vector || !natural || !(width > 0 && height > 0)) return null;
+  const key = viewportAspectKey(width, height);
+  if (
+    !Number.isFinite(key) ||
+    key === viewportAspectKey(natural.width, natural.height)
+  )
+    return null;
+  const viewport = vector.viewports.get(key);
+  if (!viewport) {
+    askVectorViewport(url, entry, vector, key, width / height);
+    return null;
+  }
+  // The image is seen with its viewport raster: it is never the older of the two.
+  entry.lastAccess = viewport.lastAccess = performance.now();
+  entry.epoch = viewport.epoch = imageEpoch;
+  return viewport;
 }
 
 /**
@@ -440,11 +569,16 @@ export function clearImageCache(): void {
   cacheGeneration++; // in-flight fetch 결과를 무효화 (I-H5)
   for (const entry of cache.values()) {
     destroyCachedImage(entry.image);
+    if (!entry.vector) continue;
+    if (entry.vector.timer !== undefined) clearTimeout(entry.vector.timer);
+    for (const viewport of entry.vector.viewports.values())
+      destroyCachedImage(viewport.image);
   }
   cache.clear();
   estimatedBytes = 0;
   pending.clear();
   dimensionsCache.clear();
+  failedLoads.clear();
   lastOverflowWarnSize = 0;
   // 프레임 밖 일괄 정리 — 지연 큐를 곧바로 배수 (deferredDisposal.ts §drain 지점)
   drainPendingWasmDisposals();
@@ -472,6 +606,11 @@ if (
       images: cache.size,
       estimatedBytes,
       pending: pending.size,
+      failed: failedLoads.size,
+      viewports: [...cache.values()].reduce(
+        (count, entry) => count + (entry.vector?.viewports.size ?? 0),
+        0,
+      ),
     }),
   };
 }
@@ -509,24 +648,46 @@ function trimImageCache(): void {
 }
 
 function evictLRU(): boolean {
-  let oldestUnref: { url: string; entry: CacheEntry } | null = null;
+  // The oldest of the images no node data holds and the viewport rasters none can hold.
+  let oldest: { at: number; drop: () => void } | undefined;
 
   for (const [url, entry] of cache) {
+    const vector = entry.vector;
+    if (vector)
+      for (const [key, viewport] of vector.viewports) {
+        if (seenLately(viewport)) continue;
+        if (!oldest || viewport.lastAccess < oldest.at)
+          oldest = {
+            at: viewport.lastAccess,
+            drop: () => dropVectorViewport(vector, key, viewport),
+          };
+      }
     if (isPinned(entry)) continue;
-    if (!oldestUnref || entry.lastAccess < oldestUnref.entry.lastAccess) {
-      oldestUnref = { url, entry };
-    }
+    if (!oldest || entry.lastAccess < oldest.at)
+      oldest = { at: entry.lastAccess, drop: () => dropEntry(url, entry) };
   }
 
-  if (!oldestUnref) {
+  if (!oldest) {
     warnCacheOverflow();
     return false;
   }
 
-  destroyCachedImage(oldestUnref.entry.image);
-  cache.delete(oldestUnref.url);
-  estimatedBytes -= oldestUnref.entry.estimatedBytes;
+  oldest.drop();
   return true;
+}
+
+/** An image leaves the cache with the viewport rasters drawn of it. */
+function dropEntry(url: string, entry: CacheEntry): void {
+  const vector = entry.vector;
+  if (vector) {
+    if (vector.timer !== undefined) clearTimeout(vector.timer);
+    vector.asked.clear();
+    for (const [key, viewport] of [...vector.viewports])
+      dropVectorViewport(vector, key, viewport);
+  }
+  destroyCachedImage(entry.image);
+  cache.delete(url);
+  estimatedBytes -= entry.estimatedBytes;
 }
 
 /** 참조 중 엔트리만으로 상한을 넘긴 상황을 MAX_CACHE_SIZE 단위로 1회 알린다 */
@@ -543,9 +704,26 @@ function warnCacheOverflow(): void {
 interface DecodedImage {
   image: SkImage;
   natural?: ImageNaturalDimensions;
+  /** An SVG's text (`decodeVector`). */
+  source?: string;
 }
 
-async function fetchAndDecode(url: string): Promise<DecodedImage | null> {
+/**
+ * A fetch that got no picture — remembered (`failedLoads`).
+ *
+ * - `gone`: the answer says the picture is not there (404 · 410) — it will not pass.
+ * - `unread`: the address, when no response could be read at all (the network, or no CORS
+ *   header). An `<img>` may still load it, which tells the two apart.
+ */
+interface FailedFetch {
+  gone?: boolean;
+  unread?: string;
+}
+
+/** Null: nothing was asked (an unresolved `asset:`) or the bytes are no image — asked again. */
+async function fetchAndDecode(
+  url: string,
+): Promise<DecodedImage | FailedFetch | null> {
   try {
     const ck: CanvasKit = getCanvasKit();
 
@@ -554,14 +732,16 @@ async function fetchAndDecode(url: string): Promise<DecodedImage | null> {
     const fetchUrl = await resolveAssetUrlAsync(url);
     if (!fetchUrl) return null;
 
-    // CORS 모드: 외부 이미지(CDN, 사용자 업로드)도 로드 가능하도록 설정
-    const response = await fetch(fetchUrl, {
-      mode: "cors",
-      credentials: "same-origin",
-    });
+    let response: Response;
+    try {
+      response = await fetchPicture(fetchUrl);
+    } catch (error) {
+      console.warn(`[imageCache] Load error: ${url}`, error);
+      return { unread: fetchUrl };
+    }
     if (!response.ok) {
       console.warn(`[imageCache] Fetch failed: ${url} (${response.status})`);
-      return null;
+      return { gone: response.status === 404 || response.status === 410 };
     }
 
     // An SVG has no bitmap codec: `createImageBitmap(blob)` rejects it and `MakeImageFromEncoded`
@@ -588,6 +768,57 @@ async function fetchAndDecode(url: string): Promise<DecodedImage | null> {
     console.warn(`[imageCache] Load error: ${url}`, e);
     return null;
   }
+}
+
+/**
+ * The picture's response. A fetch that fails is tried once more past the HTTP cache: a server that
+ * sends its CORS header only to requests with `Origin`, without `Vary`, lets the answer an `<img>`
+ * cached first (no `Origin` — no header) fail every fetch after it. The second failure throws.
+ */
+async function fetchPicture(fetchUrl: string): Promise<Response> {
+  // CORS 모드: 외부 이미지(CDN, 사용자 업로드)도 로드 가능하도록 설정
+  const request: RequestInit = { mode: "cors", credentials: "same-origin" };
+  try {
+    return await fetch(fetchUrl, request);
+  } catch {
+    return fetch(fetchUrl, { ...request, cache: "reload" });
+  }
+}
+
+/**
+ * The own size of a picture the fetch could not read, from an `<img>` without `crossOrigin` — the
+ * request the Preview's `<img>` makes, which needs no CORS header. Its pixels stay unreadable (a
+ * texture made of them throws when it is uploaded, in the render loop — measured for the element,
+ * its ImageBitmap and a 2D canvas alike), so only the size is kept: the Image lays out as the
+ * Preview's and keeps its placeholder. One completion follows, for the layout to take the size.
+ *
+ * An address the `<img>` reads is one whose failure will not pass (the header is missing), and is
+ * remembered for good. One it cannot load either (the network, a missing file) keeps no size and
+ * the time its failure was given.
+ */
+async function readUndrawnPictureSize(
+  url: string,
+  fetchUrl: string,
+  generation: number,
+): Promise<void> {
+  if (typeof Image === "undefined") return;
+  const element = new Image();
+  element.decoding = "async";
+  element.src = fetchUrl;
+  try {
+    await element.decode();
+  } catch {
+    return;
+  }
+  if (cacheGeneration !== generation) return;
+  if (!(element.naturalWidth > 0 && element.naturalHeight > 0)) return;
+  // Before the completion: the records it builds again ask nothing.
+  failedLoads.set(url, Infinity);
+  dimensionsCache.set(url, {
+    width: element.naturalWidth,
+    height: element.naturalHeight,
+  });
+  notifyImageLoaded(url);
 }
 
 /**
@@ -701,12 +932,15 @@ function isVectorImage(blob: Blob, fetchUrl: string): boolean {
 
 const ALIGN: Readonly<Record<string, number>> = { min: 0, mid: 0.5, max: 1 };
 
+/** The root element's start tag. */
+const SVG_ROOT = /<svg\b[^>]*>/i;
+
 /**
  * The root element's `viewBox` layout — undefined without a `viewBox`, with an empty one, or with
  * `preserveAspectRatio="none"` (the drawing is stretched as a bitmap is).
  */
 function vectorAspectOf(source: string): VectorAspect | undefined {
-  const root = /<svg\b[^>]*>/i.exec(source)?.[0];
+  const root = SVG_ROOT.exec(source)?.[0];
   const box = root && /\sviewBox\s*=\s*["']([^"']*)["']/i.exec(root)?.[1];
   if (!box) return undefined;
   const [, , viewWidth, viewHeight] = box
@@ -758,28 +992,327 @@ async function decodeVector(
   element.src = /^data:/i.test(fetchUrl) ? fetchUrl : await blobDataUrl(blob);
   await element.decode();
   if (!(element.naturalWidth > 0 && element.naturalHeight > 0)) return null;
+  const source = await blob.text();
   const natural: ImageNaturalDimensions = {
     width: element.naturalWidth,
     height: element.naturalHeight,
-    aspect: vectorAspectOf(await blob.text()),
+    aspect: vectorAspectOf(source),
   };
   const long = Math.max(natural.width, natural.height);
   const scale = vectorRasterSide(long) / long;
+  const image = await rasterOf(
+    ck,
+    element,
+    Math.max(1, Math.round(natural.width * scale)),
+    Math.max(1, Math.round(natural.height * scale)),
+  );
+  return image && { image, natural, source };
+}
+
+/** A decoded SVG element drawn `width × height` px: a texture image on a GPU surface, else read back. */
+async function rasterOf(
+  ck: CanvasKit,
+  element: HTMLImageElement,
+  width: number,
+  height: number,
+): Promise<SkImage | null> {
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(natural.width * scale));
-  canvas.height = Math.max(1, Math.round(natural.height * scale));
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  context.drawImage(element, 0, 0, canvas.width, canvas.height);
-  const image =
-    imageBackend === "gpu" && typeof createImageBitmap === "function"
-      ? skImageOfBitmap(
-          ck,
-          await createImageBitmap(canvas, {
-            premultiplyAlpha: "none",
-            colorSpaceConversion: "default",
-          }),
-        )
-      : ck.MakeImageFromCanvasImageSource(canvas);
-  return image && { image, natural };
+  context.drawImage(element, 0, 0, width, height);
+  return imageBackend === "gpu" && typeof createImageBitmap === "function"
+    ? skImageOfBitmap(
+        ck,
+        await createImageBitmap(canvas, {
+          premultiplyAlpha: "none",
+          colorSpaceConversion: "default",
+        }),
+      )
+    : ck.MakeImageFromCanvasImageSource(canvas);
+}
+
+// ============================================
+// Viewport rasters (`getVectorViewportImage`)
+// ============================================
+
+/**
+ * How many viewport rasters one SVG keeps. Past it the least recently drawn go — of those no node
+ * data can hold (`seenLately`: a raster's handle sits in the node data of the box that drew it, as
+ * an image's does, and an image fill is drawn without a deleted-handle check). The rasters a
+ * document draws now are never dropped, whatever their count.
+ */
+const VECTOR_VIEWPORT_MAX_PER_IMAGE = 4;
+
+/**
+ * Aspect steps per doubling of width / height: boxes within a step share a raster (0.07 % — under
+ * a pixel in 1,000). The raster is laid out by its own viewport (`vectorViewportMatrix`), so the
+ * `viewBox` sits exactly where the box puts it; only what lies at the box's far edges can differ.
+ */
+const VECTOR_VIEWPORT_ASPECT_STEPS = 1024;
+
+/**
+ * How long (ms) an asked aspect waits before it is drawn. A box being resized asks another aspect
+ * every frame; each raster would stay until two binds pass (node data may hold it), so only the
+ * aspect the box stops at is drawn. Meanwhile the natural raster is drawn, as before.
+ */
+const VECTOR_VIEWPORT_SETTLE_MS = 120;
+
+/** A viewport raster in the cache. */
+interface VectorViewport extends VectorViewportImage {
+  estimatedBytes: number;
+  lastAccess: number;
+  /** The bind epoch it was last looked up in (`seenLately`). */
+  epoch: number;
+}
+
+interface VectorSource {
+  /** The SVG's text — a viewport raster is drawn from it, not fetched again. */
+  text: string;
+  /** Aspect key → the raster drawn with a viewport of that aspect. */
+  viewports: Map<number, VectorViewport>;
+  /** Aspects asked and not drawn yet → the box's width / height, and the pass that asked last. */
+  asked: Map<number, { ratio: number; pass: number }>;
+  /** Aspects being drawn now (asked again meanwhile: the same drawing answers). */
+  drawing: Set<number>;
+  /** Aspects whose raster could not be drawn — not asked again. */
+  failed: Set<number>;
+  /** The settle timer of `asked`. */
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+function vectorSourceOf(text: string): VectorSource {
+  return {
+    text,
+    viewports: new Map(),
+    asked: new Map(),
+    drawing: new Set(),
+    failed: new Set(),
+  };
+}
+
+function viewportAspectKey(width: number, height: number): number {
+  return Math.round(Math.log2(width / height) * VECTOR_VIEWPORT_ASPECT_STEPS);
+}
+
+/**
+ * Lookups made in one synchronous run (a bind, a frame's update) are one pass: the boxes recorded
+ * together. The count moves on once that run ends.
+ */
+let viewportPass = 0;
+let viewportPassOpen = false;
+
+function currentViewportPass(): number {
+  if (!viewportPassOpen) {
+    viewportPassOpen = true;
+    queueMicrotask(() => {
+      viewportPassOpen = false;
+      viewportPass += 1;
+    });
+  }
+  return viewportPass;
+}
+
+/** A box asks for the raster of its aspect: it is drawn once no other aspect is asked for a while. */
+function askVectorViewport(
+  url: string,
+  entry: CacheEntry,
+  vector: VectorSource,
+  key: number,
+  ratio: number,
+): void {
+  if (vector.failed.has(key) || vector.drawing.has(key)) return;
+  const pass = currentViewportPass();
+  const asked = vector.asked.get(key);
+  if (asked) {
+    asked.pass = pass;
+    return;
+  }
+  vector.asked.set(key, { ratio, pass });
+  if (vector.timer !== undefined) clearTimeout(vector.timer);
+  vector.timer = setTimeout(() => {
+    vector.timer = undefined;
+    void drawAskedViewports(url, entry, vector);
+  }, VECTOR_VIEWPORT_SETTLE_MS);
+}
+
+/**
+ * Draw the aspects the last pass asked for, one at a time (an image has one drawing in progress),
+ * then notify one completion for the URL. An aspect only earlier passes asked for is dropped: it is
+ * a size the box has left (a resize), and a box that still has it asks again when the completion
+ * builds its record — every owner of the URL is built again, so the last aspect of each is drawn.
+ */
+async function drawAskedViewports(
+  url: string,
+  entry: CacheEntry,
+  vector: VectorSource,
+): Promise<void> {
+  if (vector.drawing.size || !vector.asked.size) return;
+  if (cache.get(url) !== entry || !entry.natural?.aspect) return;
+  const natural: VectorNaturalDimensions = {
+    ...entry.natural,
+    aspect: entry.natural.aspect,
+  };
+  const generation = cacheGeneration;
+  let last = -1;
+  for (const { pass } of vector.asked.values()) last = Math.max(last, pass);
+  const batch = [...vector.asked].filter(([, asked]) => asked.pass === last);
+  let changed = batch.length < vector.asked.size;
+  vector.asked.clear();
+  for (const [key] of batch) vector.drawing.add(key);
+
+  for (const [key, { ratio }] of batch) {
+    let drawn: VectorViewportImage | null = null;
+    try {
+      drawn = await decodeVectorViewport(
+        getCanvasKit(),
+        vector.text,
+        natural,
+        ratio,
+      );
+    } catch (error) {
+      console.warn(`[imageCache] Viewport raster failed: ${url}`, error);
+    }
+    // The image left the cache meanwhile (cleared · evicted): nothing looks this raster up.
+    if (cacheGeneration !== generation || cache.get(url) !== entry) {
+      drawn?.image.delete();
+      return;
+    }
+    vector.drawing.delete(key);
+    if (!drawn) {
+      vector.failed.add(key);
+      continue;
+    }
+    const bytes = drawn.image.width() * drawn.image.height() * 4;
+    vector.viewports.set(key, {
+      ...drawn,
+      estimatedBytes: bytes,
+      lastAccess: performance.now(),
+      epoch: imageEpoch,
+    });
+    estimatedBytes += bytes;
+    changed = true;
+  }
+
+  trimVectorViewports(vector);
+  trimImageCache();
+  if (changed) notifyImageLoaded(url);
+  // Asked while this ran, and settled: drawn now.
+  if (vector.asked.size && vector.timer === undefined)
+    void drawAskedViewports(url, entry, vector);
+}
+
+function trimVectorViewports(vector: VectorSource): void {
+  while (vector.viewports.size > VECTOR_VIEWPORT_MAX_PER_IMAGE) {
+    let oldest: [number, VectorViewport] | undefined;
+    for (const item of vector.viewports) {
+      if (seenLately(item[1])) continue;
+      if (!oldest || item[1].lastAccess < oldest[1].lastAccess) oldest = item;
+    }
+    if (!oldest) return;
+    dropVectorViewport(vector, oldest[0], oldest[1]);
+  }
+}
+
+function dropVectorViewport(
+  vector: VectorSource,
+  key: number,
+  viewport: VectorViewport,
+): void {
+  destroyCachedImage(viewport.image);
+  vector.viewports.delete(key);
+  estimatedBytes -= viewport.estimatedBytes;
+}
+
+/**
+ * The viewport (whole px) of aspect `ratio` (width / height) an SVG is drawn with for a box of that
+ * aspect: what the box shows of the drawing — the `viewBox`, and on the other axis what a `meet`
+ * leaves around it or a `slice` keeps of it — at the natural raster's rule (`vectorRasterSide` of
+ * that extent at the SVG's own scale).
+ *
+ * The axis the `viewBox` spans whole sets the scale and the other is rounded up from it, so the
+ * raster covers the box (a `slice`'s other axis stays inside the `viewBox`, which keeps the first
+ * axis the one it spans). The raster is laid out by this viewport, not by the asked ratio.
+ */
+function vectorViewportSize(
+  natural: VectorNaturalDimensions,
+  ratio: number,
+): { width: number; height: number } {
+  const { aspect } = natural;
+  const own = viewBoxIn(aspect, natural.width, natural.height).scale;
+  // A box `ratio × 1`: the scale of the `viewBox` in it, and what it shows (user units).
+  const sx = ratio / aspect.viewWidth;
+  const sy = 1 / aspect.viewHeight;
+  const fit = aspect.slice ? Math.max(sx, sy) : Math.min(sx, sy);
+  const shownWidth = ratio / fit;
+  const shownHeight = 1 / fit;
+  const long = Math.max(shownWidth, shownHeight) * own;
+  const scale = (own * vectorRasterSide(long)) / long;
+  const px = (length: number) => Math.max(1, Math.ceil(length - 1e-6));
+  const rest = (shown: number, whole: number) =>
+    aspect.slice
+      ? Math.max(1, Math.min(px(shown), Math.floor(whole + 1e-6)))
+      : px(shown);
+  if (fit === sx) {
+    const width = px(aspect.viewWidth * scale);
+    const drawn = width / aspect.viewWidth;
+    return {
+      width,
+      height: rest(shownHeight * drawn, aspect.viewHeight * drawn),
+    };
+  }
+  const height = px(aspect.viewHeight * scale);
+  const drawn = height / aspect.viewHeight;
+  return {
+    width: rest(shownWidth * drawn, aspect.viewWidth * drawn),
+    height,
+  };
+}
+
+/** The SVG's text with its root sized `width × height` (the root's own size attributes replaced). */
+function withRootSize(
+  source: string,
+  width: number,
+  height: number,
+): string | null {
+  const root = SVG_ROOT.exec(source);
+  if (!root) return null;
+  const rest = root[0]
+    .slice("<svg".length)
+    .replace(/\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/g, "");
+  return `${source.slice(0, root.index)}<svg width="${width}" height="${height}"${rest}${source.slice(root.index + root[0].length)}`;
+}
+
+/**
+ * An aspect-keeping SVG drawn with a viewport of aspect `ratio`: the root's `width` · `height` are
+ * set to that viewport and the text is decoded again — the browser lays the `viewBox` out in it as
+ * it does in a stretched box (Chrome: no pixel differs from the Preview's `background-size: 100%
+ * 100%`; a size the root gives by `style` or a `<style>` rule yields to the attributes too). Drawn
+ * 1 : 1, so the raster is the viewport.
+ *
+ * Null when the root's size does not take (the element's size is not the viewport): the natural
+ * raster stays.
+ */
+async function decodeVectorViewport(
+  ck: CanvasKit,
+  source: string,
+  natural: VectorNaturalDimensions,
+  ratio: number,
+): Promise<VectorViewportImage | null> {
+  if (typeof document === "undefined") return null;
+  const size = vectorViewportSize(natural, ratio);
+  const sized = withRootSize(source, size.width, size.height);
+  if (!sized) return null;
+  const element = new Image();
+  element.decoding = "async";
+  element.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sized)}`;
+  await element.decode();
+  if (
+    element.naturalWidth !== size.width ||
+    element.naturalHeight !== size.height
+  )
+    return null;
+  const image = await rasterOf(ck, element, size.width, size.height);
+  return image && { image, natural: { ...size, aspect: natural.aspect } };
 }

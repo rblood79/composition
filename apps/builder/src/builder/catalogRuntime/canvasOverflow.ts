@@ -274,8 +274,66 @@ export function catalogOverflowHatch(
 }
 
 /**
- * The scrollbar of a scroll/auto box (the old Canvas's thumb geometry: track = the box side, thumb
- * ≥ 20 px); none when nothing overflows.
+ * Chrome's overlay scrollbar thumb on macOS, in CSS px — measured 2026-12-24 on the DOM right
+ * after a scroll, at device scale 1 and 2 (97 thumbs, each within a device px:
+ * `.agent/runs/2026-12-24-remaining-parity-2/artifacts/scrollbar/impl/thumb-measure*`). The
+ * Preview · Publish DOM has no scrollbar style of its own, so this is what it shows.
+ */
+const THUMB = {
+  /** Painted thickness, and the gap between the thumb and the box's far padding edge. */
+  girth: 7,
+  inset: 2,
+  /** The thumb's least length along its track (painted `inset` shorter at each end). */
+  minLength: 26,
+  /** On a track shorter than that, the end insets give way before the paint gets shorter. */
+  minPainted: 18,
+  /** Each track ends this far before the far edge when both axes scroll (the scroll corner). */
+  corner: 16,
+  /** A track shorter than this has no thumb — device px, whatever the scale. */
+  minTrackDevicePx: 28,
+} as const;
+
+/**
+ * A thumb along one axis, from the padding edge (CSS px). Blink sizes it in device px: the track
+ * is the padding-box side (less the corner), the thumb its visible share of it (rounded, at least
+ * the minimum, at most the track), placed by the scroll position (truncated), painted inset.
+ */
+function thumbAlong(
+  side: number,
+  range: number,
+  position: number,
+  otherAxisScrolls: boolean,
+  scale: number,
+): { start: number; length: number } | undefined {
+  const px = (value: number) => Math.round(value * scale);
+  const visible = px(side);
+  const total = Math.max(visible, px(side + range));
+  const track = visible - (otherAxisScrolls ? px(THUMB.corner) : 0);
+  if (track < THUMB.minTrackDevicePx) return undefined;
+  const length = Math.min(
+    track,
+    Math.max(px(THUMB.minLength), Math.round((track * visible) / total)),
+  );
+  const travel = total - visible;
+  const at =
+    travel > 0
+      ? Math.trunc((Math.max(position, 0) * scale * (track - length)) / travel)
+      : 0;
+  const inset = Math.min(
+    px(THUMB.inset),
+    Math.max(0, Math.floor((length - px(THUMB.minPainted)) / 2)),
+  );
+  return { start: (at + inset) / scale, length: (length - inset * 2) / scale };
+}
+
+/**
+ * The scrollbar thumbs of a scroll/auto box, as the browser paints the DOM's overlay scrollbar
+ * (`THUMB`) — rects in the box's coordinates; none when nothing overflows. `border`: the box's
+ * border widths (one, or T · R · B · L) — the track is its padding box. `deviceScale`: device px
+ * per CSS px of the window (the browser rounds the thumb to them). `axes`: the axes whose thumb
+ * shows (default both) — the browser shows the bar of the axis that scrolled, and a bar not shown
+ * still keeps its corner. Drawn only while the box's scroll lingers
+ * (`createCatalogScrollbarLinger`).
  */
 export function catalogScrollbar(
   width: number,
@@ -285,34 +343,106 @@ export function catalogScrollbar(
     scrollTop: 0,
     scrollLeft: 0,
   },
+  frame: {
+    border?: number | readonly [number, number, number, number];
+    deviceScale?: number;
+    axes?: { readonly x: boolean; readonly y: boolean };
+  } = {},
 ): CatalogScrollbar | undefined {
+  const border = frame.border ?? 0;
+  const [top, right, bottom, left] =
+    typeof border === "number" ? [border, border, border, border] : border;
+  const scale =
+    frame.deviceScale && frame.deviceScale > 0 ? frame.deviceScale : 1;
+  const scrollsY = range.maxScrollTop > 0;
+  const scrollsX = range.maxScrollLeft > 0;
+  const shown = frame.axes ?? { x: true, y: true };
   const bar: CatalogScrollbar = {};
-  if (range.maxScrollTop > 0) {
-    const thumbHeight = Math.max(
-      20,
-      (height / (height + range.maxScrollTop)) * height,
+  const vertical =
+    scrollsY &&
+    shown.y &&
+    thumbAlong(
+      height - top - bottom,
+      range.maxScrollTop,
+      offset.scrollTop,
+      scrollsX,
+      scale,
     );
+  if (vertical)
     bar.vertical = {
-      trackHeight: height,
-      thumbHeight,
-      thumbY: (offset.scrollTop / range.maxScrollTop) * (height - thumbHeight),
+      x: width - right - THUMB.inset - THUMB.girth,
+      y: top + vertical.start,
+      width: THUMB.girth,
+      height: vertical.length,
     };
-  }
-  if (range.maxScrollLeft > 0) {
-    const thumbWidth = Math.max(
-      20,
-      (width / (width + range.maxScrollLeft)) * width,
+  const horizontal =
+    scrollsX &&
+    shown.x &&
+    thumbAlong(
+      width - left - right,
+      range.maxScrollLeft,
+      offset.scrollLeft,
+      scrollsY,
+      scale,
     );
+  if (horizontal)
     bar.horizontal = {
-      trackWidth: width,
-      thumbWidth,
-      thumbX: (offset.scrollLeft / range.maxScrollLeft) * (width - thumbWidth),
+      x: left + horizontal.start,
+      y: height - bottom - THUMB.inset - THUMB.girth,
+      width: horizontal.length,
+      height: THUMB.girth,
     };
-  }
   return bar.vertical || bar.horizontal ? bar : undefined;
 }
 
+/** A scroll/auto box's painted thumbs, in the box's coordinates. */
 export interface CatalogScrollbar {
-  vertical?: { trackHeight: number; thumbHeight: number; thumbY: number };
-  horizontal?: { trackWidth: number; thumbWidth: number; thumbX: number };
+  vertical?: { x: number; y: number; width: number; height: number };
+  horizontal?: { x: number; y: number; width: number; height: number };
+}
+
+/**
+ * How long a box's scrollbar thumb stays after its last scroll. The DOM's is the browser's overlay
+ * scrollbar (measured 2026-12-24, macOS: there 0.4 s after a wheel, gone by 0.9 s).
+ */
+export const CATALOG_SCROLLBAR_LINGER_MS = 600;
+
+/**
+ * Which scroll/auto boxes show their scrollbar: a box that scrolled, until the linger after its
+ * last scroll ends — one timer a box, a scroll starts it again (the binding keeps one of these an
+ * axis). No fade: nothing draws in between, and `onEnd` asks for the one redraw that clears the
+ * thumb. The owner disposes it with its scene (a pending timer must not reach a scene that is
+ * gone).
+ */
+export function createCatalogScrollbarLinger(
+  onEnd: (id: string) => void,
+  ms: number = CATALOG_SCROLLBAR_LINGER_MS,
+) {
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const forget = (id: string) => {
+    const timer = timers.get(id);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timers.delete(id);
+  };
+  return {
+    shown: (id: string): boolean => timers.has(id),
+    /** The box scrolled: shown from now until the linger ends. */
+    show(id: string): void {
+      forget(id);
+      timers.set(
+        id,
+        setTimeout(() => {
+          timers.delete(id);
+          onEnd(id);
+        }, ms),
+      );
+    },
+    /** The box is gone or scrolls no more: not shown, and its end is not reported. */
+    forget,
+    dispose(): void {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    },
+  };
 }

@@ -1,11 +1,16 @@
-import { CATALOG_SIDE_WIDTH_KEYS } from "./authoredStyle";
+import { catalogBorderSideWidths } from "./authoredStyle";
 import { installedFocusRingCss } from "./themeMaps";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import {
   cssVarToTokenRef,
+  resolveBorderWidthPx,
   resolveToken,
   type TokenRef,
 } from "@composition/rendering";
+import {
+  mixOpaqueSrgb,
+  TABLE_HIGHLIGHT_ROW,
+} from "@composition/rendering/primitives/tableSelection";
 import { resolveCatalogPaint } from "../resolvers/resolveCatalogPaint";
 import { resolveCatalogVariantName } from "../resolvers/resolveCatalogVariantName";
 import type { ComponentRule } from "../../types/catalog-style.types";
@@ -256,6 +261,13 @@ export function catalogRulePaint(
           ? radius
           : containerVariantLength(String(radius));
   }
+  // The rule's container line at its own width — as the definition lays it out (`ruleDefinition.ts`
+  //   `borderAt`: the container's width before the size's). The shape builder knows the size's
+  //   alone and fell back to the thin 1px: a ListBox's hairline was laid out — and drawn by the DOM
+  //   — at half a pixel and painted at a whole one (2026-12-24). An authored width wins (below).
+  const containerLine = rule.structure?.containerStyles;
+  if (containerLine?.border && containerLine.borderWidth !== undefined)
+    style.borderWidth = resolveBorderWidthPx(containerLine.borderWidth);
   // A rule without `structure` has no generated sheet: the DOM inlines the record's whole resolved
   //   visual (`domBinding.runtime.ts` `authoredStyle` `noSheet`) — a part rule's paint (a Table's header
   //   row and lines, the GridList box — `manualBoxRules`) included. The Canvas paints the same record
@@ -289,10 +301,8 @@ export function catalogRulePaint(
   //   on some sides only). The stroke is drawn per side by the authored paint
   //   (`applyCatalogAuthoredPaint` — a side not stated is the record's `borderWidth`, else none); the
   //   shape builder starts the box's own words and glyphs inside each side's own width.
-  if (CATALOG_SIDE_WIDTH_KEYS.some((key) => node.visual[key] !== undefined))
-    style.borderSideWidths = CATALOG_SIDE_WIDTH_KEYS.map((key) =>
-      Number(node.visual[key] ?? node.visual.borderWidth ?? 0),
-    );
+  const sideWidths = catalogBorderSideWidths(node.visual);
+  if (sideWidths) style.borderSideWidths = sideWidths;
   // ADR-295 후속 C3: a ColorSwatch's box is its color (`_swatchColor` — its own `color` or its picker
   //   item's; the DOM's RAC ColorSwatch writes the same `background-color` inline). It is the content,
   //   so it paints over an authored fill as RAC's inline style does.
@@ -415,6 +425,30 @@ export function catalogRulePaint(
     interactionState: interaction(state),
     fillStyleValues: rule.fillStyleValues,
   });
+  // A 「Selection style」 highlight Table's selected row (`presence.ts` `_selectionHighlight` — the
+  //   Table rule's `[data-selection-style="highlight"] .react-aria-Row` block, the same values:
+  //   `TABLE_HIGHLIGHT_ROW`): the accent washed over the base and the neutral words, where the
+  //   Row rule's `isSelected` is the checkbox style's accent fill and on-accent words. An authored
+  //   fill · color stays (`style` — inline in the DOM).
+  if (type === "Row" && selected && props._selectionHighlight === true) {
+    const accent = resolveToken(TABLE_HIGHLIGHT_ROW.accent as TokenRef, theme);
+    const base = resolveToken(TABLE_HIGHLIGHT_ROW.base as TokenRef, theme);
+    const wash =
+      typeof accent === "string" && typeof base === "string"
+        ? mixOpaqueSrgb(
+            accent,
+            base,
+            state === "selectedHover" || state === "selectedPressed"
+              ? TABLE_HIGHLIGHT_ROW.active
+              : TABLE_HIGHLIGHT_ROW.rest,
+          )
+        : undefined;
+    if (wash && style.backgroundColor === undefined) {
+      paint.backgroundColor = wash;
+      paint.backgroundAlpha = 1;
+    }
+    if (style.color === undefined) paint.color = TABLE_HIGHLIGHT_ROW.text;
+  }
   // (Authored fill layers are the box's background — the DOM's inline fill also turns the class gradient
   //  off, `authoredStyle` — so the rule's gradient does not paint over them.)
   if (node.fills?.length) delete paint.backgroundImage;

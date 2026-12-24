@@ -29,9 +29,16 @@ export const CATALOG_ROW_CELL_LINES_PROP = "_cellLines";
 export const CATALOG_ROW_LINE_PROP = "_rowLine";
 /**
  * Such a row's Cell: `bottom` draws the row's line under it, `none` runs into the row below,
- * `clear` keeps the line's pixel unseen (a Gantt without row lines).
+ * `clear` keeps the line's pixel unseen (a Gantt without row lines), `gap` keeps it unseen under
+ * the cell — outside its box (the Canvas's nested group row: `compositionRoot.ts` lays it out).
  */
 export const CATALOG_CELL_LINE_PROP = "_cellLine";
+/**
+ * A Gantt's list column header (`catalogGanttListHeader`): the width of the bottom line its label
+ * draws (the DOM's `[data-gantt-list-header]` span's border). One value for the DOM's border, the
+ * Canvas line and the room the engine keeps under the label.
+ */
+export const CATALOG_GANTT_LIST_HEADER_LINE = 1;
 /** A Cell its row above runs into: its content is not drawn (the box and the DOM text stay). */
 export const CATALOG_CELL_MERGED_PROP = "_cellMerged";
 /**

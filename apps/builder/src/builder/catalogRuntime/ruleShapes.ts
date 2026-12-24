@@ -117,6 +117,8 @@ import {
   catalogTextTypography,
 } from "../../../../../packages/shared/src/catalog/runtime/boxModel";
 import { catalogTreeCellGlyph } from "../../../../../packages/shared/src/catalog/runtime/tableTreeCell";
+import { catalogBorderSideWidths } from "../../../../../packages/shared/src/catalog/runtime/authoredStyle";
+import { CATALOG_GANTT_LIST_HEADER_LINE } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import {
   SHEET_HANDLE,
   catalogSheetHandleRect,
@@ -297,17 +299,18 @@ export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
     // (The label spans the header and draws its bottom line — the DOM's `[data-gantt-list-header]`;
     //  the cell has none, the Column rule's `gantt-list-header` block.)
     const bottom = input.rect.height;
+    const line = CATALOG_GANTT_LIST_HEADER_LINE;
     for (const shape of base) {
       if (shape.type !== "text") continue;
       shape.baseline = "middle";
-      shape.y = (bottom - 1) / 2;
+      shape.y = (bottom - line) / 2;
     }
     base.push({
       type: "rect",
       x: 0,
-      y: bottom - 1,
+      y: bottom - line,
       width: input.rect.width,
-      height: 1,
+      height: line,
       fill: resolveToken("{color.border}", input.theme ?? "light") as string,
     });
     // (The start side's edge column: its end line in its last pixel, where its body cells draw
@@ -437,12 +440,19 @@ function treeCellChevronShapes(input: CatalogRuleShapeInput): Shape[] {
   const glyph = catalogTreeCellGlyph(input.node);
   if (!glyph || glyph.placeholder) return [];
   const start = Number(catalogBoxModel(input.node).padding?.left ?? 0);
+  // (A cell carrying its row's line — a merged Table's, a nested group row's: the button is in the
+  //  middle of the box above the line, as the DOM's content box. In the whole box it sat half a
+  //  pixel low — 2026-12-24.)
+  const sides = catalogBorderSideWidths(input.node.visual);
+  const uneven = sides && sides[0] !== sides[2];
   return [
     {
       type: "icon_font",
       iconName: glyph.expanded ? "chevron-down" : "chevron-right",
       x: start - glyph.reserve + glyph.lineHeight / 2,
-      y: input.rect.height / 2,
+      ...(uneven
+        ? { y: 0, baseline: "middle", contentInsetY: [sides[0], sides[2]] }
+        : { y: input.rect.height / 2 }),
       fontSize: glyph.fontSize,
       fill:
         catalogRuleTextColor(input) ??

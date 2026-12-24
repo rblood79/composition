@@ -232,6 +232,16 @@ export function specShapesToSkia(
   const presentationTextMetricTargets: SkiaPresentationTextMetricTarget[] = [];
   // baseline top 텍스트 노드 — border-box 보정에서 paddingTop 도 border 만큼 민다.
   const topAnchoredTextNodes = new Set<SkiaNodeData>();
+  // (Glyphs already placed in the middle of the content box — `contentInsetY`: no shift by the top line.)
+  const contentCentredIcons = new Set<SkiaNodeData>();
+  /** The middle of the box between a shape's own top · bottom lines (`contentInsetY`), from its top. */
+  const contentBand = (
+    inset: readonly [number, number] | undefined,
+  ): { top: number; height: number } => {
+    const top = inset ? snapBorderWidth(inset[0]) : 0;
+    const bottom = inset ? snapBorderWidth(inset[1]) : 0;
+    return { top, height: containerHeight - top - bottom };
+  };
 
   // Deferred shapes: shadow/border with explicit target (forward reference)
   const deferredShapes: Shape[] = [];
@@ -286,7 +296,9 @@ export function specShapesToSkia(
         const halfW = containerWidth / 2;
         const halfH = containerHeight / 2;
         const isCenteredX = Math.abs(child.iconPath.cx - halfW) < 0.5;
-        const isCenteredY = Math.abs(child.iconPath.cy - halfH) < 0.5;
+        const isCenteredY =
+          contentCentredIcons.has(child) ||
+          Math.abs(child.iconPath.cy - halfH) < 0.5;
         if (!isCenteredX) child.iconPath.cx += borderLeft;
         if (!isCenteredY) child.iconPath.cy += borderTop;
       }
@@ -655,7 +667,8 @@ export function specShapesToSkia(
         // 음수 y → 하단에서 오프셋
         let cy: number;
         if (shape.baseline === "middle") {
-          cy = containerHeight / 2;
+          const band = contentBand(shape.contentInsetY);
+          cy = band.top + band.height / 2;
         } else if (shape.baseline === "bottom") {
           cy = containerHeight - shape.y;
         } else {
@@ -681,6 +694,8 @@ export function specShapesToSkia(
             strokeWidth: shape.strokeWidth ?? 2,
           },
         };
+        if (shape.baseline === "middle" && shape.contentInsetY)
+          contentCentredIcons.add(node);
 
         children.push(node);
         lastNode = node;
@@ -977,8 +992,13 @@ export function specShapesToSkia(
           if (shape.y > 0) {
             paddingTop = Math.max(0, shape.y - lineHeightPx / 2);
           } else {
-            // 컨테이너 전체 기준 수직 중앙 (Button, Input, Badge 등)
-            paddingTop = Math.max(0, (containerHeight - textBlockHeight) / 2);
+            // 컨테이너 전체 기준 수직 중앙 (Button, Input, Badge 등) — 위 · 아래 선 폭이 다르면 그 사이
+            //   (`contentInsetY`: 아래 선만 있는 Table 칸).
+            const band = contentBand(shape.contentInsetY);
+            paddingTop = Math.max(
+              0,
+              band.top + (band.height - textBlockHeight) / 2,
+            );
           }
         } else if (shape.baseline === "bottom") {
           // y = 글자의 alphabetic baseline (차트 값 라벨 — DOM `dominant-baseline: alphabetic`). 줄 상자 가운데

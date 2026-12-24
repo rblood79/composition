@@ -16,6 +16,7 @@ import {
   renderSelectionBox,
   renderTransformHandles,
 } from "../skia/selectionRenderer";
+import { renderSlotHatchPattern } from "../skia/slotMarkerRenderer";
 
 vi.mock("../skia/hoverRenderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../skia/hoverRenderer")>()),
@@ -26,6 +27,11 @@ vi.mock("../skia/selectionRenderer", async (importOriginal) => ({
   renderSelectionBox: vi.fn(),
   renderTransformHandles: vi.fn(),
   renderDimensionLabels: vi.fn(),
+}));
+
+vi.mock("../skia/slotMarkerRenderer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../skia/slotMarkerRenderer")>()),
+  renderSlotHatchPattern: vi.fn(),
 }));
 
 /** ADR-248 Phase 4e: the multi-selection box and Alt-measure of the Canvas overlay. */
@@ -179,6 +185,29 @@ describe("Builder 전용 Page 기본 테두리", () => {
       overlay.dispose();
       surface.delete();
     }
+  });
+
+  it("높이 없는 빈 slot 의 띠는 자르는 조상 안까지만 — 1px 이하로 남으면 그리지 않는다", () => {
+    const input = inputs();
+    input.pageBorders = undefined;
+    const line = (y: number) => ({ x: 0, y, width: 100, height: 0 });
+    input.slots = () => [
+      // (a Table's footer on its bottom border · one with room · one the box ends 10 px under)
+      { box: line(139), empty: true, role: "instance", room: 1 },
+      { box: line(279), empty: true, role: "instance" },
+      { box: line(300), empty: true, role: "instance", room: 10 },
+    ];
+    const { ck, canvas } = surface();
+    const node = catalogOverlayNode(ck, input);
+    node.renderSkia(canvas, viewport);
+    // zoom 2: the band is 24 scene px.
+    expect(
+      vi.mocked(renderSlotHatchPattern).mock.calls.map((call) => call[2]),
+    ).toEqual([
+      { ...line(279), height: 24 },
+      { ...line(300), height: 10 },
+    ]);
+    node.dispose();
   });
 
   it("페이지 안쪽·바깥은 빈 오버레이이고 stroke, fold와 수동 가이드는 다시 그린다", () => {

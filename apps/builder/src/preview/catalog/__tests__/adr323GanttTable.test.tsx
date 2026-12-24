@@ -1,5 +1,9 @@
 import { catalogOwnerDecidedProps } from "../../../../../../packages/shared/src/catalog/runtime/ownerDecidedProps";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
+import {
+  catalogCanvasNodeData,
+  catalogItemRowHeight,
+} from "../../../builder/catalogRuntime/canvasBinding";
 import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
 import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
 import { tableTimelineShapes } from "../../../builder/catalogRuntime/tableTimelineShapes";
@@ -2633,28 +2637,100 @@ describe("Gantt 「Grid lines」", () => {
             value === "both" ? "bottom" : "none",
           ]);
         const drawn = cells.filter((cell) => !cell.derivedProps?.pinnedEdge);
-        if (value === "none")
-          for (const cell of drawn)
-            expect(catalogDerivedRestVisual(root, cell).borderColor).toBe(
-              "transparent",
-            );
+        const shown = cells.filter((cell) => !cell.hidden);
+        const box = (id: string) => root.getGeometry([id]).get(id)!;
+        const px = (text: unknown) => Number.parseFloat(String(text ?? 0)) || 0;
+        const rowsOf = (row: (typeof cells)[number]) =>
+          row.children
+            .map((id) => root.canvasInputs.get(id)!)
+            .filter((kid) => kid.ruleId === "Row");
+        // (A leaf row: its line is its Row's, under its cells.)
+        const leaf = [...root.canvasInputs.values()].find(
+          (node) =>
+            node.ruleId === "Row" &&
+            !node.hidden &&
+            rowsOf(node).length === 0 &&
+            node.children.some(
+              (id) => root.canvasInputs.get(id)?.ruleId === "Cell",
+            ),
+        );
+        // (The group's name cell draws its own words and chevron: where their middle is.)
+        const named = shown.find((cell) => cell.props._treeCell !== undefined);
+        const painted = named && catalogCanvasNodeData(root, named.id);
+        const words = painted?.children?.find((kid) => kid.text)?.text;
+        const chevron = painted?.children?.find(
+          (kid) => kid.iconPath,
+        )?.iconPath;
         return {
+          name: named &&
+            words &&
+            chevron && {
+              box: box(named.id).height,
+              words:
+                (words.paddingTop +
+                  box(named.id).height -
+                  (words.paddingBottom ?? 0)) /
+                2,
+              chevron: chevron.cy,
+            },
           kinds: [
-            ...new Set(drawn.map((cell) => cell.derivedProps!.mergeLine)),
+            ...new Set(drawn.map((cell) => cell.props[CATALOG_CELL_LINE_PROP])),
           ],
-          widths: [
+          lines: [
+            ...new Set(shown.map((cell) => cell.derivedProps!.mergeLine)),
+          ],
+          // (The line's pixel a cell keeps: its bottom line, or the room under it.)
+          room: [
             ...new Set(
-              drawn.map(
-                (cell) =>
-                  JSON.parse(root.getAppliedLayoutInput(cell.id) ?? "{}")
-                    .borderBottom,
-              ),
+              shown.map((cell) => {
+                const input = JSON.parse(
+                  root.getAppliedLayoutInput(cell.id) ?? "{}",
+                );
+                return px(input.borderBottom) + px(input.marginBottom);
+              }),
             ),
           ],
+          heights: [...new Set(shown.map((cell) => box(cell.id).height))],
+          // (A group row's first child row starts under its cells and the line's pixel.)
+          steps: [
+            ...new Set(
+              shown.flatMap((cell) => {
+                const child = rowsOf(root.canvasInputs.get(cell.parentId!)!)[0];
+                return child ? [box(child.id).y - box(cell.id).y] : [];
+              }),
+            ),
+          ],
+          // (a group row's paint: its cells and the line's pixel — not its child rows)
+          paints: [
+            ...new Set(
+              shown.flatMap((cell) => {
+                const row = root.canvasInputs.get(cell.parentId!)!;
+                const painted = catalogItemRowHeight(root, row);
+                return painted === undefined ? [] : [painted];
+              }),
+            ),
+          ],
+          leaf: leaf && {
+            row: box(leaf.id).height,
+            cell: Math.max(
+              ...leaf.children
+                .map((id) => root.canvasInputs.get(id)!)
+                .filter((kid) => kid.ruleId === "Cell" && !kid.hidden)
+                .map((kid) => box(kid.id).height),
+            ),
+          },
         };
       };
       const both = lines("both");
       expect(both.kinds).toEqual(["bottom"]);
+      expect(both.room).toEqual([1]);
+      // (2026-12-24 live — the cell carries the row's line: its words and chevron sit in the
+      //  middle of the box above the line, as the DOM's content box. They were half a pixel low.)
+      expect(both.name).toBeDefined();
+      expect([both.name!.words, both.name!.chevron]).toEqual([
+        (both.name!.box - 1) / 2,
+        (both.name!.box - 1) / 2,
+      ]);
       // (A group row's cell line over the today line — the DOM's body layer is under the cells; Codex
       //  종료 리뷰: the Canvas cell drew its line after the today line, a 1px cut.)
       const root = h.workspace.root;
@@ -2682,16 +2758,56 @@ describe("Gantt 「Grid lines」", () => {
           (ref) => ref,
         );
         const today = shapes.findIndex(isTodayShape);
+        // (The row's line — the cell's whole width; a tick is a 1px-wide box of the same color.)
         const line = shapes.findIndex(
-          (shape) => shape.type === "rect" && shape.fill === "{color.border}",
+          (shape) =>
+            shape.type === "rect" &&
+            shape.fill === "{color.border}" &&
+            shape.width === 700,
         );
         expect(today).toBeGreaterThanOrEqual(0);
         expect(line).toBeGreaterThanOrEqual(0);
         expect(today).toBeLessThan(line);
+        // (The line's own pixel is the cell's last — the track ends over it, 2026-12-24.)
+        expect(shapes[line]).toMatchObject({ y: 39, height: 1 });
       }
+      // (2026-12-24 live — the list column's header: its label and menu button are centred
+      //  above the header's bottom line, as the DOM's `[data-gantt-list-header]` span — its
+      //  content box. In the whole header they sat half a pixel low.)
+      const listHeads = [...root.canvasInputs.values()].filter(
+        (node) =>
+          node.props.catalogGanttListHeader === true &&
+          !node.hidden &&
+          node.children.length > 0,
+      );
+      expect(listHeads.length).toBeGreaterThan(0);
+      for (const head of listHeads) {
+        const boxOf = (id: string) => root.getGeometry([id]).get(id)!;
+        const inside = head.children
+          .map((id) => root.canvasInputs.get(id)!)
+          .filter((kid) => !kid.hidden)
+          .map((kid) => boxOf(kid.id));
+        expect(inside.length).toBeGreaterThan(0);
+        for (const kid of inside)
+          expect(kid.y + kid.height / 2).toBe((boxOf(head.id).height - 1) / 2);
+      }
+      // (2026-12-24 — without row lines the pixel is under the cell, not in it: no line of its
+      //  own (the Cell rule's `none`), and every cell — the pinned edge's too — is as tall as a
+      //  leaf row's, whose line is its Row's. In the cell, the pinned edge's end line ran through
+      //  the pixel, its text sat half a pixel low and the time axis drew a pixel into the next row.)
       const none = lines("none");
-      expect(none.kinds).toEqual(["clear"]);
-      expect(none.widths).toEqual(both.widths);
+      expect(none.kinds).toEqual(["gap"]);
+      expect(none.lines).toEqual(["none"]);
+      expect(none.room).toEqual(both.room);
+      expect(none.leaf).toBeDefined();
+      expect(none.heights).toEqual([none.leaf!.cell]);
+      expect(none.steps).toEqual([none.leaf!.row]);
+      expect(none.paints).toEqual([none.leaf!.row]);
+      // (no line in the cell: the middle of its whole box)
+      expect([none.name!.words, none.name!.chevron]).toEqual([
+        none.name!.box / 2,
+        none.name!.box / 2,
+      ]);
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();

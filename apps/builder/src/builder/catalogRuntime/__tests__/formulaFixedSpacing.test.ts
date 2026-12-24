@@ -280,6 +280,9 @@ const LEFT_INLINE: Record<string, string[]> = {
     "header row-gap:24px",
     "month column-gap:4px",
     "month row-gap:4px",
+    // (a nested group row's cell keeps its row line's pixel under it — a line's width, not a
+    //  spacing step: `tableColumns.ts` `gap`, the Builder's rows alone)
+    "react-aria-Cell margin-bottom:1px",
     "react-aria-Heading margin-bottom:4px",
     "react-aria-Icon margin-left:6px",
     "react-aria-Icon margin-right:4px",

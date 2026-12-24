@@ -143,6 +143,12 @@ export interface TextShape {
   align?: "left" | "center" | "right";
   baseline?: "top" | "middle" | "bottom";
   /**
+   * The box's top · bottom border widths where they differ (a line under a Table cell only). A
+   * `middle` text at `y: 0` is centred in the box between them — the DOM's content box — not in the
+   * whole box.
+   */
+  contentInsetY?: readonly [top: number, bottom: number];
+  /**
    * 글자를 돌려 그린다 — 도 (양수 = 시계 방향) · 중심점 `(x, y)` 는 상자 좌표 (Chart 범주 X 축 글자, 2단계 D2b —
    * DOM `rotate(angle x y)` 와 같은 뜻). 문단 배치는 그대로, 그리기만 돈다.
    */
@@ -566,4 +572,6 @@ export interface IconFontShape {
   align?: "left" | "center" | "right";
   /** 수직 정렬: "middle" 시 containerHeight 기준 수직 중앙 배치 */
   baseline?: "top" | "middle" | "bottom";
+  /** With `baseline: "middle"` — the middle of the box between these lines (`TextShape.contentInsetY`). */
+  contentInsetY?: readonly [top: number, bottom: number];
 }

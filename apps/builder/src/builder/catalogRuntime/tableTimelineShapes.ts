@@ -17,6 +17,7 @@ import { cssVarColor } from "../../../../../packages/shared/src/catalog/runtime/
 import type { CatalogRuleShapeInput } from "./rulePaint";
 import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
+import { catalogBorderSideWidths } from "../../../../../packages/shared/src/catalog/runtime/authoredStyle";
 
 export function tableTimelineShapes(
   input: CatalogRuleShapeInput,
@@ -29,7 +30,22 @@ export function tableTimelineShapes(
     props &&
     tableTimelineScene(props, input.paintProps?.locale as string | undefined);
   if (!scene) return [];
-  const { width, height } = input.rect;
+  const { width } = input.rect;
+  const header = input.type === "Column";
+  // (The time axis' own box, as the DOM's track — `inset: 0` in the cell's padding box: over the
+  //  header's bottom line (the Column's, the Table's part rule) and over a row line the cell
+  //  carries in its own box (`_cellLine` `bottom` · `clear` — a merged Table's). A cell drawing
+  //  into that pixel twice — its own and `reach` — tinted the row under a group row.)
+  const cellLine = input.node.props[CATALOG_CELL_LINE_PROP];
+  // (the Column's bottom line — its record's side width, else its one width)
+  const lineUnder = header
+    ? (catalogBorderSideWidths(input.node.visual)?.[2] ??
+        Number(input.node.visual?.borderWidth ?? 0)) ||
+      0
+    : cellLine === "bottom" || cellLine === "clear"
+      ? 1
+      : 0;
+  const height = input.rect.height - lineUnder;
   const shapes: Shape[] = [];
   const box = (
     x: number,
@@ -67,7 +83,6 @@ export function tableTimelineShapes(
         overflow: "clip",
       });
   };
-  const header = input.type === "Column";
   const tierHeight = header && scene.major.length ? height / 2 : height;
   // (A body cell's place in the Table's body — `canvasBinding.ts` `ganttBodyPlace`: the DOM draws the
   //  grid and the today line once down the body, `Table.css` `[data-gantt-body]`.)
@@ -143,7 +158,10 @@ export function tableTimelineShapes(
     for (const [tier, group] of [scene.major, scene.minor].entries()) {
       if (!group.length) continue;
       const y = scene.major.length ? tier * tierHeight : 0;
-      box(0, y + tierHeight - 1, width, 1, border);
+      // (The periods' line. The units' is the Column's bottom line — the Table's part rule, its
+      //  own color: a second line here covered it, 2026-12-24.)
+      const line = tier === 0 ? 1 : 0;
+      if (line) box(0, y + tierHeight - 1, width, 1, border);
       // (A unit cell keeps its whole width — `tick.cell` — and the cell's edge cuts it: its labels
       //  stand in a box clipped to the cell, as the DOM's track cuts them.)
       const labels: Shape[] = [];
@@ -151,12 +169,12 @@ export function tableTimelineShapes(
         // (At the axis's start, right after the start side's edge column, the line is that
         //  column's list header's — `ruleShapes.ts`.)
         if (!(afterEdge && tick.x <= 0))
-          box(tick.x * width, y, 1, tierHeight - 1, border);
+          box(tick.x * width, y, 1, tierHeight - line, border);
         const cell = tick.cell ?? tick;
         labels.push({
           type: "text",
           x: cell.x * width + metrics.tickInset,
-          y: y + (tierHeight - 1) / 2,
+          y: y + (tierHeight - line) / 2,
           text: ganttTickText(tick, cell.width * width),
           maxWidth: Math.max(0, cell.width * width - 2 * metrics.tickInset),
           fontFamily:
@@ -189,17 +207,10 @@ export function tableTimelineShapes(
     !scene.hidden.has("grid") &&
     scene.view.timelineLines !== "none"
   ) {
+    // (A 1px box from the tick — the DOM's body layer, `ganttLineAt`: a stroked line stood half a
+    //  pixel before it, cut at the axis' start, and its round caps ran over the next row.)
     for (const tick of scene.minor)
-      shapes.push({
-        type: "line",
-        x1: tick.x * width,
-        x2: tick.x * width,
-        y1: 0,
-        y2: height + reach,
-        stroke: color("{color.border}"),
-        strokeAlpha: 0.4,
-        strokeWidth: 1,
-      });
+      box(tick.x * width, 0, 1, height + reach, color("{color.border}"), 0.4);
   }
   // (The today line over the grid and the row's line, under a group row's cell line and the links ·
   //  bars. The DOM draws it once down the body, fading top to bottom (ReUI — `GANTT_TODAY.fade`), in
@@ -211,7 +222,7 @@ export function tableTimelineShapes(
     shapes.push({
       type: "roundRect",
       x: x - GANTT_TODAY.dot / 2,
-      y: height - 1 - GANTT_TODAY.dot,
+      y: height - GANTT_TODAY.dot,
       width: GANTT_TODAY.dot,
       height: GANTT_TODAY.dot,
       radius: GANTT_TODAY.dot / 2,
@@ -242,11 +253,8 @@ export function tableTimelineShapes(
   }
   // (The row divider is the row's — 「Grid lines」 `both`, `tableColumns.ts`; a row whose cells
   //  carry it marks this one.)
-  if (
-    input.type === "Cell" &&
-    input.node.props[CATALOG_CELL_LINE_PROP] === "bottom"
-  )
-    box(0, height - 1, width, 1, color("{color.border}"));
+  if (input.type === "Cell" && cellLine === "bottom")
+    box(0, height, width, 1, color("{color.border}"));
   if (input.type === "Cell" && !scene.hidden.has("dependencies")) {
     for (const line of scene.lines.get(
       String(input.node.props.catalogTimelinePart),

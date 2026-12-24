@@ -17,6 +17,13 @@ type Trees = Readonly<Record<string, ComponentRuleStateStyles>>;
 
 /** The key the row's box leaves sit at — `manualBoxRules` reads them here. */
 export const TREE_ROW_KEY = "& .react-aria-TreeItem%";
+/**
+ * The row's corner — S2 TreeView `borderRadius: 'sm'`. One step for the sheet's variable and the
+ * Canvas row's token (the TreeItem rule's sizes): the Canvas row was square (`{radius.none}`), so
+ * a selected row's corners and the joins between two rows never drew there — 2026-12-24.
+ */
+const TREE_ROW_RADIUS_STEP = "sm";
+export const TREE_ROW_RADIUS = `{radius.${TREE_ROW_RADIUS_STEP}}` as const;
 
 const CHEVRON = '& .react-aria-TreeItem .react-aria-Button[slot="chevron"]';
 const ROW_HOVER = "color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg))";
@@ -62,7 +69,7 @@ export const TREE_PART_STATE_STYLES: Trees = {
     minHeight: { default: scaledLengthRef(40) },
     padding: { default: "var(--spacing-xs) var(--spacing-sm)" },
     "--padding": { default: "var(--spacing)" },
-    borderRadius: { default: "var(--radius-sm)" },
+    borderRadius: { default: `var(--radius-${TREE_ROW_RADIUS_STEP})` },
     position: { default: "relative" },
     transform: { default: "translateZ(0)" },
     transition: { default: "background 200ms, color 200ms" },

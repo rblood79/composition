@@ -98,6 +98,15 @@ import { resolveLeadingSlot, resolveTreeIndent } from "./buildCatalogShapes";
 import { measureSpecTextWidth } from "./utils/measureText";
 
 /**
+ * A calendar's day as the Calendar rule draws it (`rule/calendarDom.ts`): every day's number at the
+ * cell's own weight — today's too (S2 Calendar gives today a dot, no weight) — and today's dot from
+ * `.react-aria-CalendarCell[data-today]::after`: 6px across, 2px above the cell's bottom. The
+ * Canvas drew today's number bold and its dot a pixel low — 2026-12-24.
+ */
+const CALENDAR_DAY_WEIGHT = 400;
+const CALENDAR_TODAY_DOT = { radius: 3, bottom: 2 } as const;
+
+/**
  * skiaPrimitive draw module 1개의 시그니처 — props/size/visual/resolved paint에서 Shape[] 생성.
  * **null 반환** = "이 props 에는 내 primitive 가 적용되지 않음" → caller 가 보편 box+text
  * (buildCatalogShapes)로 fallback. 예: `dot` 은 `props.isDot` 일 때만 circle, 아니면 null
@@ -2019,7 +2028,7 @@ const calendarGrid: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       text: String(day),
       fontSize,
       fontFamily: ff,
-      fontWeight: day === today ? 700 : 400,
+      fontWeight: CALENDAR_DAY_WEIGHT,
       fill: textColor,
       align: "center" as const,
       baseline: "middle" as const,
@@ -2031,8 +2040,12 @@ const calendarGrid: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       shapes.push({
         type: "circle" as const,
         x: cx,
-        y: cy + cellSize / 2 - 4,
-        radius: 3,
+        y:
+          cy +
+          cellSize / 2 -
+          CALENDAR_TODAY_DOT.bottom -
+          CALENDAR_TODAY_DOT.radius,
+        radius: CALENDAR_TODAY_DOT.radius,
         fill: "{color.accent}" as TokenRef,
       });
     }
@@ -2265,7 +2278,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
           text: day,
           fontSize,
           fontFamily: ff,
-          fontWeight: isToday ? 700 : 400,
+          fontWeight: CALENDAR_DAY_WEIGHT,
           fill: dayFill,
           align: "center" as const,
           baseline: "middle" as const,
@@ -2276,8 +2289,12 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
           shapes.push({
             type: "circle" as const,
             x: cellLeft + cellSize / 2,
-            y: cy + cellSize / 2 - 4,
-            radius: 3,
+            y:
+              cy +
+              cellSize / 2 -
+              CALENDAR_TODAY_DOT.bottom -
+              CALENDAR_TODAY_DOT.radius,
+            radius: CALENDAR_TODAY_DOT.radius,
             fill: filled
               ? invalid
                 ? ((props._invalidTodayDot as ColorValue | undefined) ??
@@ -2356,7 +2373,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
       text: String(day),
       fontSize,
       fontFamily: ff,
-      fontWeight: day === today ? 700 : 400,
+      fontWeight: CALENDAR_DAY_WEIGHT,
       fill: textColor,
       align: "center" as const,
       baseline: "middle" as const,
@@ -2368,8 +2385,12 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
       shapes.push({
         type: "circle" as const,
         x: cx,
-        y: cy + cellSize / 2 - 4,
-        radius: 3,
+        y:
+          cy +
+          cellSize / 2 -
+          CALENDAR_TODAY_DOT.bottom -
+          CALENDAR_TODAY_DOT.radius,
+        radius: CALENDAR_TODAY_DOT.radius,
         fill: "{color.accent}" as TokenRef,
       });
     }

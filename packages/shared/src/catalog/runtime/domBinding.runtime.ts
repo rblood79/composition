@@ -478,6 +478,8 @@ import {
   CATALOG_SELECTION_COLUMN_WIDTH,
 } from "./tableTracks";
 import {
+  CATALOG_CELL_LINE_PROP,
+  CATALOG_GANTT_LIST_HEADER_LINE,
   CATALOG_CELL_COLUMN_PROP,
   CATALOG_CELL_EDITED_PROP,
   CATALOG_CELL_ROW_EDIT_PROP,
@@ -3918,6 +3920,12 @@ function ruleDom(
     catalogAuthoredVisual(root, node).paddingRight === undefined
       ? { paddingRight: cssLength(catalogBoxModel(node).padding?.right ?? 0) }
       : {}),
+    // (A nested group row's cell without row lines: the line's pixel under the cell — the same
+    //  room the Canvas lays out, `compositionRoot.ts`. `tableColumns.ts` `gap` marks the Builder's
+    //  nested rows alone: a Preview's rows are flat, their line their Row's.)
+    ...(node.props[CATALOG_CELL_LINE_PROP] === "gap"
+      ? { marginBottom: 1 }
+      : {}),
   };
   // (The resolved static scheme — an `auto`'s backdrop scheme, a group's — over the prop; an empty
   //  one is none, 2026-11-14.)
@@ -4511,7 +4519,7 @@ function ruleDom(
           alignContent: "center",
           paddingInline: "inherit",
           overflow: "hidden",
-          borderBottom: "1px solid var(--border)",
+          borderBottom: `${CATALOG_GANTT_LIST_HEADER_LINE}px solid var(--border)`,
           // (The start side's edge column: its end line in its last pixel, where its body cells
           //  draw their pinned edge — the time axis right after it draws no start tick line.)
           ...(node.props._pinnedEdge === true && node.props._pinned === "start"

@@ -65,6 +65,8 @@ import {
 import type { BoundingBox } from "../workspace/canvas/selection/types";
 import {
   deleteScrollNode,
+  notifyPropertyNodes,
+  scrollNodeOf as scrollNodeAt,
   setScrollNode,
 } from "../workspace/canvas/skia/propertyNodes";
 import { readImagesOf } from "../workspace/canvas/skia/imageCache";
@@ -160,7 +162,7 @@ import {
   catalogScrollRange,
   catalogSubtreeScrollExtent,
   catalogUpdatedScrollExtent,
-  type CatalogScrollbar,
+  createCatalogScrollbarLinger,
   type CatalogScrollExtent,
   type CatalogOverflowTree,
 } from "./canvasOverflow";
@@ -1688,10 +1690,20 @@ export function catalogItemRowHeight(
     paddingBottom?: string;
     borderBottom?: string;
   };
+  // (A part's room under it is the row's too — a nested group row's cells keep their row line's
+  //  pixel under them, `tableColumns.ts` `gap`: the row's paint covers it, as the DOM row's box.)
+  const roomUnder = (id: string) =>
+    parseFloat(
+      (
+        JSON.parse(root.getAppliedLayoutInput(id) ?? "{}") as {
+          marginBottom?: string;
+        }
+      ).marginBottom ?? "",
+    ) || 0;
   return (
     Math.max(
-      ...[...root.getGeometry(parts).values()].map(
-        (part) => part.y + part.height,
+      ...[...root.getGeometry(parts)].map(
+        ([id, part]) => part.y + part.height + roomUnder(id),
       ),
     ) +
     (parseFloat(laid.paddingBottom ?? "") || 0) +
@@ -2744,6 +2756,21 @@ function bindInColorMode(
   };
   /** The scrollbar each scroll/auto box was registered with (an update compares against it). */
   const scrollbars = new Map<string, string>();
+  /**
+   * Overlay scrollbars: a box's thumb is in the table from a scroll until its linger ends, and a
+   * resting box has none (the DOM's is the browser's overlay bar) — an axis each: the browser
+   * shows the bar of the axis that scrolled. `endScrollbar` clears an ended one — set once the
+   * stream exists.
+   */
+  let endScrollbar: (id: string) => void = () => {};
+  const shownScrollbars = {
+    x: createCatalogScrollbarLinger((id) => endScrollbar(id)),
+    y: createCatalogScrollbarLinger((id) => endScrollbar(id)),
+  };
+  const forgetScrollbars = (id: string) => {
+    shownScrollbars.x.forget(id);
+    shownScrollbars.y.forget(id);
+  };
   const offsets: CatalogScrollOffsets = context.scrollOffsets ?? new Map();
   /** ADR-269 Phase 0 (dev): boxes scrolled since the last update — their patch writes are counted. */
   const scrolled = new Set<string>();
@@ -2774,10 +2801,9 @@ function bindInColorMode(
     }
     return undefined;
   };
-  /** Range, the position clamped into it, and the scrollbar of a scroll/auto box. */
+  /** The scroll range of a scroll/auto box, and its position clamped into it. */
   const scrollStateOf = (
     node: CatalogConsumerNode,
-    rect: Rect,
     rectOf: (id: string) => Rect | undefined,
   ) => {
     const range = catalogScrollRange(
@@ -2798,28 +2824,43 @@ function bindInColorMode(
         range.maxScrollLeft,
       ),
     };
-    return {
-      range,
-      offset,
-      bar: catalogScrollbar(rect.width, rect.height, range, offset),
-    };
+    return { range, offset };
   };
   /** A hidden box draws no children: it keeps no scroll position in the table (ADR-269). */
   const hiddenScrollBox = (node: CatalogConsumerNode, rect: Rect) => {
+    forgetScrollbars(node.id);
     deleteScrollNode(node.id);
     return hiddenNode(node, rect);
   };
+  /**
+   * A box's table entry: its position, and its thumbs while its scroll lingers — the browser's
+   * overlay scrollbar over the box's padding box (inside its border), sized in the device px of
+   * the window the Builder draws in (`catalogScrollbar`).
+   */
   const scrollNodeOf = (
-    box: { width: number; height: number },
+    id: string,
+    box: Pick<SkiaNodeData, "width" | "height" | "clipBorderInset">,
     offset: { scrollTop: number; scrollLeft: number },
-    bar: CatalogScrollbar | undefined,
-  ) => ({
-    scrollTop: offset.scrollTop,
-    scrollLeft: offset.scrollLeft,
-    ...(bar
-      ? { bar: { width: box.width, height: box.height, scrollbar: bar } }
-      : {}),
-  });
+    range: { maxScrollTop: number; maxScrollLeft: number },
+  ) => {
+    const { scrollTop, scrollLeft } = offset;
+    const axes = {
+      x: shownScrollbars.x.shown(id),
+      y: shownScrollbars.y.shown(id),
+    };
+    const scrollbar =
+      axes.x || axes.y
+        ? catalogScrollbar(box.width, box.height, range, offset, {
+            border: box.clipBorderInset,
+            deviceScale:
+              typeof devicePixelRatio === "number" ? devicePixelRatio : 1,
+            axes,
+          })
+        : undefined;
+    return scrollbar
+      ? { scrollTop, scrollLeft, bar: { scrollbar, colorMode: root.colorMode } }
+      : { scrollTop, scrollLeft };
+  };
   const withScrollbar = (
     node: CatalogConsumerNode,
     data: SkiaNodeData,
@@ -2832,10 +2873,11 @@ function bindInColorMode(
     ) {
       scrollbars.delete(node.id);
       ranges.delete(node.id);
+      forgetScrollbars(node.id);
       deleteScrollNode(node.id);
       return data;
     }
-    const { range, offset, bar } = scrollStateOf(node, data, rectOf);
+    const { range, offset } = scrollStateOf(node, rectOf);
     ranges.set(node.id, range);
     // ADR-269: the registration key is the range — the thumb follows the position (the table), so
     // an edit after a scroll does not record the owner again for its moved thumb.
@@ -2845,7 +2887,7 @@ function bindInColorMode(
     else offsets.delete(node.id);
     // The children move by the position and the scrollbar draws from it: the property node, not
     // the node data (its picture stays across a scroll).
-    setScrollNode(node.id, scrollNodeOf(data, offset, bar));
+    setScrollNode(node.id, scrollNodeOf(node.id, data, offset, range));
     return data;
   };
   /**
@@ -3897,6 +3939,7 @@ function bindInColorMode(
           boundParts.delete(id);
           ranges.delete(id);
           scrollbars.delete(id);
+          forgetScrollbars(id);
           deleteScrollNode(id);
           extents.delete(id);
           reconciled.add(id);
@@ -4047,9 +4090,8 @@ function bindInColorMode(
             if (
               !reRegister.has(cursor) &&
               catalogOverflowScrolls(owner.visual.overflow) &&
-              JSON.stringify(
-                scrollStateOf(owner, layoutMap.get(cursor)!, rectOf).range,
-              ) !== scrollbars.get(cursor)
+              JSON.stringify(scrollStateOf(owner, rectOf).range) !==
+                scrollbars.get(cursor)
             ) {
               reRegister.add(cursor);
               patchRoots.add(cursor);
@@ -4280,7 +4322,7 @@ function bindInColorMode(
     };
     /**
      * ADR-269 Phase 1: place a scroll — the owner's property node takes the new position (the
-     * executor reads it; the scrollbar follows it), the children's maps move by the delta
+     * executor reads it; the scrollbar thumb follows it), the children's maps move by the delta
      * (`applyScrollDelta`), and the change waits in `pendingProperty` for the next update. Nothing
      * is recorded but the children a scroll cannot place (sticky). False = cannot (the caller
      * records the owner's subtree again).
@@ -4301,14 +4343,7 @@ function bindInColorMode(
         layoutMap,
       });
       if (!result) return false;
-      setScrollNode(
-        id,
-        scrollNodeOf(
-          data,
-          after,
-          catalogScrollbar(data.width, data.height, range, after),
-        ),
-      );
+      setScrollNode(id, scrollNodeOf(id, data, after, range));
       for (const child of result.rerecord) scrollSeeds.add(child);
       pendingProperty.owners.add(id);
       // The owner's box holds its scrollbar and its children's old and new places (they are
@@ -4348,6 +4383,10 @@ function bindInColorMode(
       )
         return false;
       offsets.set(id, next);
+      // The box scrolled: the thumb of each axis that moved shows (placed below, or registered
+      // again) until its linger ends.
+      if (next.scrollLeft !== current.scrollLeft) shownScrollbars.x.show(id);
+      if (next.scrollTop !== current.scrollTop) shownScrollbars.y.show(id);
       if (process.env.NODE_ENV === "development") scrolled.add(id);
       if (
         !(
@@ -4358,6 +4397,23 @@ function bindInColorMode(
         return true;
       dirty.add(id);
       return true;
+    };
+    /**
+     * An axis of a box's scrollbar ended its linger (a timer, outside any update): its entry drops
+     * that thumb (the other axis's stays while it lingers), and its box draws again at the update
+     * the Canvas is told to run — the path a scroll takes (`pendingProperty`: nothing recorded).
+     * The thumb is drawn inside the box's clip.
+     */
+    endScrollbar = (id) => {
+      const node = scrollNodeAt(id);
+      const data = getSkiaNode(id);
+      const range = ranges.get(id);
+      if (!node?.bar || !data || !range) return;
+      setScrollNode(id, scrollNodeOf(id, data, node, range));
+      pendingProperty.owners.add(id);
+      const hit = stream.hitBoundsMap.get(id);
+      if (hit) pendingProperty.damage = unionBox(pendingProperty.damage, hit);
+      notifyPropertyNodes();
     };
     /**
      * ADR-270 Phase 1: images finished loading — the live records that looked them up are dirty, so
@@ -4457,6 +4513,9 @@ function bindInColorMode(
         fresh: catalogScrollExtent(id, tree, (n) => layoutMap.get(n)),
       }),
       dispose: () => {
+        // (A rebind · another root · the Canvas leaving: no timer reaches this scene again.)
+        shownScrollbars.x.dispose();
+        shownScrollbars.y.dispose();
         unsubscribe.forEach((off) => off());
         registeredIds.forEach(unregisterSkiaNode);
         ranges.forEach((_, id) => deleteScrollNode(id));

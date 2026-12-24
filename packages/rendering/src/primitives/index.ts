@@ -200,3 +200,8 @@ export {
   LISTBOX_JOINED_SELECTION_LINE,
   LISTBOX_JOINED_SELECTION_LINE_CSS,
 } from "./listBoxSelection";
+export {
+  TABLE_HIGHLIGHT_ROW,
+  tableHighlightWashCss,
+  mixOpaqueSrgb,
+} from "./tableSelection";
