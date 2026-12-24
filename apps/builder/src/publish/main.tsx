@@ -6,14 +6,14 @@
  * 앱은 스스로 선다: 자산 해석기는 불러온 프로젝트 파일의 것 (`App.tsx` `setAssetUrlResolver`), 문구는 방문자
  * 브라우저 locale (`i18n/publishStrings.ts` — provider 없음).
  *
- * 앱은 `import()` 로 싣는다 — 정적으로 싣으면 이 진입의 RAC 가 빌드의 `aria-runtime` 공유 그룹 (`$initial`,
- * 2개 이상 진입 — vite.config.ts) 에 들어가 Preview 첫 로드가 그 묶음을 받는다 (실측 Preview initial JS
- * 151,257 → 527,789 B gz). 옛 빌더 route 도 lazy 였다.
+ * 이 진입은 Builder 빌드가 아니라 자기 빌드 (`vite.publish.config.ts`) 로 묶는다 — 앱을 정적으로 싣는다.
+ * (한 빌드의 세 번째 진입이던 때는 `import()` 였다: 정적이면 이 진입의 RAC 가 `aria-runtime` 공유 그룹에
+ * 들어가 Preview 첫 로드가 그 묶음을 받았다. 빌드가 갈린 지금은 그 그룹과 닿지 않고, 정적이라 진입 HTML 이
+ * 앱의 CSS 를 `<link>` 로 싣고 청크를 한 단계 일찍 받는다.)
  */
 import { createRoot } from "react-dom/client";
+import PublishApp from "@composition/publish";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
-void import("@composition/publish").then(({ default: PublishApp }) => {
-  createRoot(root).render(<PublishApp />);
-});
+createRoot(root).render(<PublishApp />);

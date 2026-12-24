@@ -10,7 +10,6 @@ import type {
   ViteDevServer,
 } from "vite";
 import react from "@vitejs/plugin-react";
-import optimizeLocales from "@react-aria/optimize-locales-plugin";
 import wasm from "vite-plugin-wasm";
 import type { IncomingMessage, ServerResponse } from "http";
 import {
@@ -19,14 +18,12 @@ import {
   renderStaticShellScript,
 } from "./src/staticShell/staticShell.ts";
 import { cascadeLayerOrderTag } from "./src/cascadeLayerOrder.ts";
-
-/** Builder UI i18n (`SupportedLocale`) 과 같은 en-US / ko-KR 만 RAC 문자열에 남긴다. */
-function racLocalesPlugin() {
-  return {
-    ...optimizeLocales.vite({ locales: ["en-US", "ko-KR"] }),
-    enforce: "pre" as const,
-  };
-}
+import {
+  deployBase,
+  lazyJsWithoutModulePreload,
+  racLocalesPlugin,
+  sharedAlias,
+} from "./vite.shared.ts";
 
 /**
  * 범용 API 프록시 미들웨어
@@ -316,23 +313,13 @@ export default defineConfig(({ command }) => {
       format: "es",
       plugins: () => [wasm()],
     },
-    base: command === "build" ? "/composition/" : "/",
+    base: deployBase(command),
     build: {
       // 브라우저 호환성 — Vite 8 baseline-widely-available 기본(Chrome/Edge 111+)
       target: "baseline-widely-available",
       // Vite 8 기본 Lightning CSS는 Tailwind v4 @utility 등을 미지원 → esbuild 유지
       cssMinify: "esbuild",
-      // 동적 import 의 JS 는 `<link rel=modulepreload>` 로 미리 받지 않는다 (CSS 는 유지).
-      // WebKit 은 실패한 modulepreload 를 메모리 캐시에 남겨, 이후 같은 URL 의 `import()` 가
-      // 요청 없이 실패한다 — 새로고침 뒤에도 (ADR-242 후속, Playwright WebKit 실측). 그러면
-      // lazy chunk 로드가 한 번 실패한 탭은 다시 시도 · 새로고침으로 복구되지 않는다. 링크 없이
-      // `import()` 만 쓰면 실패가 남지 않는다. 대가는 lazy chunk 의 하위 의존 JS 가 병렬이 아닌
-      // 순차로 받아지는 것 — initial 공유 chunk 는 이미 실려 있고, 초기 화면 밖 패널은 idle 에
-      // 미리 받으므로 체감이 없다.
-      modulePreload: {
-        resolveDependencies: (_filename, deps) =>
-          deps.filter((dep) => dep.endsWith(".css")),
-      },
+      modulePreload: lazyJsWithoutModulePreload,
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -370,49 +357,13 @@ export default defineConfig(({ command }) => {
         input: {
           main: resolve(import.meta.dirname, "index.html"),
           preview: resolve(import.meta.dirname, "preview.html"),
-          // ADR-305 Decision 6 — Publish 별도 진입 (빌더 CSS 를 싣지 않는 자기 문서)
-          publish: resolve(import.meta.dirname, "publish/index.html"),
+          // Publish (`publish/index.html` — ADR-305 Decision 6) 는 이 빌드의 진입이 아니다:
+          // `vite.publish.config.ts` 가 같은 dist 에 따로 빌드한다. 한 빌드에 두면 tree-shaking 이
+          // 빌드 전체 기준이라 Builder 만 쓰는 코드가 Publish 첫 로드에 실린다.
         },
       },
     },
-    resolve: {
-      alias: [
-        { find: "@", replacement: `${import.meta.dirname}/src` },
-        // @composition/shared aliases - must be ordered from most specific to least specific
-        {
-          find: /^@composition\/shared\/components\/styles\/(.*)$/,
-          replacement: `${import.meta.dirname}/../../packages/shared/src/components/styles/$1`,
-        },
-        {
-          find: /^@composition\/shared\/components\/(.*)$/,
-          replacement: `${import.meta.dirname}/../../packages/shared/src/components/$1`,
-        },
-        {
-          find: "@composition/shared/components",
-          replacement: `${import.meta.dirname}/../../packages/shared/src/components/index.ts`,
-        },
-        {
-          find: "@composition/shared/assets",
-          replacement: `${import.meta.dirname}/../../packages/shared/src/assets/index.ts`,
-        },
-        {
-          find: "@composition/shared/utils",
-          replacement: `${import.meta.dirname}/../../packages/shared/src/utils/index.ts`,
-        },
-        {
-          find: "@composition/shared/types",
-          replacement: `${import.meta.dirname}/../../packages/shared/src/types/index.ts`,
-        },
-        {
-          find: "@composition/shared/hooks",
-          replacement: `${import.meta.dirname}/../../packages/shared/src/hooks/index.ts`,
-        },
-        {
-          find: "@composition/shared",
-          replacement: `${import.meta.dirname}/../../packages/shared/src/index.ts`,
-        },
-      ],
-    },
+    resolve: { alias: sharedAlias },
     optimizeDeps: {
       // Rust WASM 모듈은 Vite 사전 번들링에서 제외
       exclude: ["composition-wasm"],
