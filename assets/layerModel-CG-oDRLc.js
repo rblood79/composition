@@ -1,0 +1,1 @@
+import{S as e}from"./brushKinds-DrO2I3jO.js";function t(e){let{layers:t}=e;return t!=null&&t.length!==0}var n=new Set([`bar`,`line`,`area`,`scatter`,`radialColumn`,`radialArea`,`radialScatter`,`radar`,`lollipop`,`waterfall`,`box`,`candlestick`]);function r(r){return e(r.chartType)??(t(r)&&n.has(r.chartType)?`category`:null)}export{r as n,t as r,n as t};

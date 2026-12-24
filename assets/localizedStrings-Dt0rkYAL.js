@@ -1,1 +1,0 @@
-import{t as e}from"./I18nProvider-DKKbpvO9.js";function t(e,t){return e[t.split(`-`)[0]??`en`]??e.en}function n(n){return t(n,e().locale)}export{n,t};
