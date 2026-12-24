@@ -621,15 +621,51 @@ try {
   );
   await b.close();
 
-  // T — the ones that stood beside became the column's own: the closed ones are opened as any other
+  // T — the column's own panels closed: the first opened beside stands in the column, the other
+  //     stays beside (not the two squeezed into one column, the next one empty)
   b = await builder("panel closed place live", { width: 1700, height: 960 });
   await b.toggle(T.navigator, true);
   await b.toggle(T.components, true);
   await b.toggle(T.data, true);
   await b.menu(T.theme);
+  const fourStand = await b.frames();
   await b.toggle(T.navigator, false);
   await b.toggle(T.components, false);
   const leftAlone = await b.frames();
+  const aloneSeen = {};
+  for (const height of [900, 1000, 1090]) {
+    await b.size({ width: 1700, height });
+    aloneSeen[height] = sides(await b.frames());
+  }
+  await b.size(TALL);
+  const aloneHigh = sides(await b.frames());
+  await b.size({ width: 1700, height: 960 });
+  await b.reload();
+  const aloneLoaded = await b.frames();
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.components, true);
+  const restored = await b.frames();
+  check(
+    "T Navigator and Components closed where Data and Theme stood beside them (960 high): Data stands in their column and Theme stays beside, both at their own heights (520) — the same sides at 900 – 1090 and loaded again, one column in a high window; the two opened again, the four stand as before",
+    same(sides(leftAlone), [["datatable"], ["theme"]]) &&
+      leftAlone.datatable[0] === fourStand.navigator[0] &&
+      leftAlone.theme[0] === fourStand.theme[0] &&
+      leftAlone.datatable[3] === 520 &&
+      leftAlone.theme[3] === 520 &&
+      Object.values(aloneSeen).every((found) =>
+        same(found, sides(leftAlone)),
+      ) &&
+      same(aloneHigh, [["datatable", "theme"]]) &&
+      same(aloneLoaded, leftAlone) &&
+      same(restored, fourStand),
+    { fourStand, leftAlone, aloneSeen, aloneHigh, aloneLoaded, restored },
+  );
+
+  // U — another panel opened there: Data is the column's own now — the closed ones are opened as
+  //     any other (not at the places they stood in beside Data and Theme)
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.components, false);
+  const aloneAgain = await b.frames();
   await b.menu(T.site);
   const withSite = await b.frames();
   await b.menu(T.site);
@@ -638,19 +674,24 @@ try {
   await b.toggle(T.components, true);
   const reopened = await b.frames();
   check(
-    "T Navigator and Components closed (Data and Theme stand in their column), Site opened beside and closed, the two opened again: Data and Theme keep their frames throughout, the two stand in the next column at their own heights — not four squeezed into one",
-    sides(leftAlone).length === 1 &&
-      same(withSite.datatable, leftAlone.datatable) &&
+    "U Site opened where Data stands in the column and Theme beside (as high: its own column, under Data) and closed, then the Navigator and Components opened again: Data and Theme keep their columns throughout, the Navigator stands above Data at their own heights (320 · 520), Components under Theme — two and two, none at its minimum",
+    same(aloneAgain, leftAlone) &&
       same(withSite.theme, leftAlone.theme) &&
-      withSite.site[0] > withSite.datatable[0] &&
-      siteClosed.site === undefined &&
-      same(reopened.datatable, leftAlone.datatable) &&
+      withSite.datatable[0] === leftAlone.datatable[0] &&
+      withSite.datatable[3] === 520 &&
+      withSite.site[0] === withSite.datatable[0] &&
+      withSite.site[1] > withSite.datatable[1] &&
+      same(siteClosed, leftAlone) &&
+      same(sides(reopened), [
+        ["navigator", "datatable"],
+        ["theme", "components"],
+      ]) &&
+      reopened.datatable[0] === leftAlone.datatable[0] &&
       same(reopened.theme, leftAlone.theme) &&
-      reopened.navigator[0] > reopened.datatable[0] &&
-      reopened.components[0] === reopened.navigator[0] &&
       reopened.navigator[3] === 320 &&
-      reopened.components[3] === 520,
-    { leftAlone, withSite, siteClosed, reopened },
+      reopened.datatable[3] === 520 &&
+      reopened.components[3] > 320,
+    { aloneAgain, withSite, siteClosed, reopened },
   );
   await b.close();
 } catch (error) {

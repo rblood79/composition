@@ -14,6 +14,7 @@ import type {
 } from "./panelWorkspaceLayoutV2";
 import {
   normalizePanelWorkspaceLayoutV4,
+  ownPanelWorkspaceRows,
   solvePanelWorkspaceLayoutV4,
   type PanelWorkspaceClusterV4,
   type PanelWorkspaceLayoutV4,
@@ -223,10 +224,13 @@ export function createPanelWorkspaceRuntime(
           : changed)
           heights.set(row.panelId, row.height);
       });
-      // (The shown column an arranged one is: where its first shown panel stands. A shown column
-      //  that is none's is one the window made for the panels in it.)
+      // (The shown column an arranged one is: where the first of its own shown panels stands —
+      //  one opened without room stands beside, whatever its row. A shown column that is none's
+      //  is one the window made for the panels in it.)
       const homes = arranged.columns.map((column) => {
-        const first = column.rows.find(isShown) ?? column.rows[0];
+        const first =
+          ownPanelWorkspaceRows(column.rows.filter(isShown))[0] ??
+          column.rows[0];
         return first ? shownColumn.get(first.panelId) : undefined;
       });
       const overflowWidths = new Map<PanelId, number>();

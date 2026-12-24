@@ -12,6 +12,7 @@ import {
 import {
   createDefaultPanelWorkspaceLayoutV4,
   normalizePanelWorkspaceLayoutV4,
+  ownPanelWorkspaceRows,
   PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL,
   type PanelWorkspaceClusterV4,
   type PanelWorkspaceColumnV4,
@@ -161,21 +162,32 @@ function markOverflowRow(
   // however low the window.
   const joined = sourceColumn.rows.filter(isShown);
   if (joined.length === 0) return;
+  const besideColumns = cluster.columns
+    .filter((column) => column !== sourceColumn)
+    .flatMap((column) => column.rows.filter(isShown));
+  const noneOwn = joined.every(
+    (candidate) => candidate.overflows !== undefined,
+  );
   // A window with room for all of them shows them as one column — that is the column the panel
   // is opened in: one that stood beside in a lower window is this column's now, and does not
   // leave it because another is opened. So with none of the column's own left shown: the ones
-  // that stood beside are shown in it (`moveRowsThatCannotFit`).
-  if (
-    joined.every((candidate) => candidate.overflows !== undefined) ||
-    (height(joined) <= surfaceRect.height &&
-      height([...joined, row]) > surfaceRect.height)
-  ) {
+  // that stood beside are shown in it — all of them, or (no room for all) the first opened, the
+  // rest beside it (`moveRowsThatCannotFit` — where no other column shows a panel).
+  const settled =
+    noneOwn && height(joined) > surfaceRect.height && besideColumns.length === 0
+      ? ownPanelWorkspaceRows(joined)
+      : noneOwn ||
+          (height(joined) <= surfaceRect.height &&
+            height([...joined, row]) > surfaceRect.height)
+        ? joined
+        : [];
+  if (settled.length > 0) {
     const stoodBeside = new Set(
-      joined
+      settled
         .filter((candidate) => candidate.overflows !== undefined)
         .map((candidate) => candidate.panelId),
     );
-    for (const candidate of joined) delete candidate.overflows;
+    for (const candidate of settled) delete candidate.overflows;
     // (A hidden panel's place — `closedHere` — is with these as they stood, beside it. They are
     //  the column's own now: opened at that place again it would be squeezed in with them, the
     //  next column empty. It is opened as any other panel.)
@@ -189,9 +201,7 @@ function markOverflowRow(
   }
   const own = joined.filter((candidate) => candidate.overflows === undefined);
   const beside = [
-    ...cluster.columns
-      .filter((column) => column !== sourceColumn)
-      .flatMap((column) => column.rows.filter(isShown)),
+    ...besideColumns,
     ...joined.filter((candidate) => candidate.overflows !== undefined),
   ];
   if (height([...own, row]) <= surfaceRect.height) return;

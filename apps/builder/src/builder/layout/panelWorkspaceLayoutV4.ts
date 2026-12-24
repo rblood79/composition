@@ -482,10 +482,30 @@ function fitTrackSizes(
 const FIT_ROUNDING = 0.5;
 
 /**
+ * The panels of `shown` (a column's shown rows) that are the column's own: the ones not opened
+ * without room (`overflows`) — or, with none of those shown, the one of the others opened first.
+ * The column is theirs then, and one of them stands as its own: the rest go on beside it as they
+ * did beside the panels closed (2026-12-25; before, all of them stood in it, squeezed, the next
+ * column empty).
+ */
+export function ownPanelWorkspaceRows(
+  shown: readonly PanelWorkspaceRowV4[],
+): PanelWorkspaceRowV4[] {
+  const own = shown.filter((row) => row.overflows === undefined);
+  if (own.length > 0 || shown.length === 0) return own;
+  return [
+    shown.reduce((first, row) =>
+      (row.overflows ?? 0) < (first.overflows ?? 0) ? row : first,
+    ),
+  ];
+}
+
+/**
  * ADR-186 — a column too low for its panels continues in the next one. Two measures:
  *
  * - A column with no room for all its panels at their own heights: the ones opened without room
- *   (`overflows`) stand in the next column — all of them, in the order they were opened in.
+ *   (`overflows`) stand in the next column — all but the column's own (`ownPanelWorkspaceRows`),
+ *   in the order they were opened in.
  *   Which panel that is was decided when it was opened; here only whether all fit.
  * - Else rows move only when the column cannot hold even the panels' minimums (the window got
  *   lower, or both columns were taken) — the lowest that fits elsewhere first — until it can.
@@ -602,14 +622,21 @@ function moveRowsThatCannotFit(
     source: PanelWorkspaceColumnV4,
     rows: readonly PanelWorkspaceRowV4[],
   ): void => {
-    // (With none of its own shown, the column is theirs: they stand in it as one column.)
+    if (ownHeight(rows) <= surfaceRect.height + FIT_ROUNDING) return;
+    const own = ownPanelWorkspaceRows(rows);
+    // With none of its own shown, the first opened stands as its own, the rest beside it — where
+    // the column stands alone. Beside another column's panels it is as it stands: the window made
+    // that column, or the arrangement was saved as shown, and its panels are not sent across (they
+    // would change sides with the window's height, and a second fit would send them back).
     if (
-      !rows.some((candidate) => candidate.overflows === undefined) ||
-      ownHeight(rows) <= surfaceRect.height + FIT_ROUNDING
+      own.some((candidate) => candidate.overflows !== undefined) &&
+      cluster.columns.some(
+        (column) => column !== source && shown(column).length > 0,
+      )
     )
       return;
     for (const row of rows
-      .filter((candidate) => candidate.overflows !== undefined)
+      .filter((candidate) => !own.includes(candidate))
       .toSorted((a, b) => (a.overflows ?? 0) - (b.overflows ?? 0))) {
       // (Where the next column has no width to stand in, the panel stays.)
       const target = columnFor(source, row, () => true);
