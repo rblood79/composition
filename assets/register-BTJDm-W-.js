@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-zLOkR_a2.js";

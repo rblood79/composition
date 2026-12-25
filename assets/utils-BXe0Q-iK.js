@@ -1,1 +1,0 @@
-import"./resolveComponentRule-Bv7yXrMF.js";import"./responsive.types-CZJrw3fg.js";function e(e){return e.replace(/[A-Z]/g,e=>`-${e.toLowerCase()}`)}export{e as t};
