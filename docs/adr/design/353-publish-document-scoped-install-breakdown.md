@@ -1,6 +1,6 @@
 # ADR-353 breakdown — Publish 는 문서가 쓰는 것만 받는다
 
-> 본문: [ADR-353](../353-publish-document-scoped-install.md). 코드 위치와 수치는 `576e90ae1a` 기준이다. 경로 약어 — `C/` = `packages/shared/src/catalog/`, `S/` = `packages/shared/src/`, `P/` = `apps/publish/src/`.
+> 본문: [ADR-353](../completed/353-publish-document-scoped-install.md). 코드 위치와 수치는 `576e90ae1a` 기준이다. 경로 약어 — `C/` = `packages/shared/src/catalog/`, `S/` = `packages/shared/src/`, `P/` = `apps/publish/src/`.
 
 ## 1. 통합 기록
 
@@ -1307,3 +1307,47 @@ reviewer — 막는 문제 (CRITICAL · HIGH) 0. MEDIUM 1 (위 표의 `repeat` �
 
 - 전체 테스트: Builder unit · unit-forks 13,091 통과 (실패 0) · shared 4,993 통과 + 부하 때 시간 초과 2 건 (`adr348SizeOmission` · `waterfallPlacement` 의 setup hook — 단독 15/15 통과). `pnpm run codex:preflight` 13/13 · `pnpm docs:stale-symbols` 0.
 - 페이지 단위 (결정 5) 가 문서 단위보다 더 줄일 수 있는 상한 — **단일 문서 실측에서 뺀 값이고 여러 페이지 문서를 빌드로 잰 것은 아니다**: 첫 페이지가 단순 표본 (614,658 B) 일 때, 다른 페이지가 폼 표본이면 약 243 kB (857,618 B 의 28 %), 팔레트 148 종이면 약 867 kB (1,481,695 B 의 59 %). Height 를 작성하지 않은 페이지는 shell 이 될 수 있어 미룰 수 있고 (`fixedPageFrame`), Height 가 내용에 달린 작성값인 페이지는 부팅 때 받는다.
+
+## 15. Phase 7 — 종결 (2026-12-26)
+
+### 15.1 묶음 · 발견 단계
+
+폼 표본의 요청 시점을 배포 설정 빌드에서 쟀다 (`waterfall-p7.mjs` — Fast 4G · CPU 4 배 · HTTP/2 · cold · 3 회).
+
+- `publish-rac-shared` (§12.7 · §12.11) 는 0.84 초에 요청돼 1.2 초에 도착한다 — 첫 화면 (2.7 초) 의 병목이 아니다. 부팅에서 따로 요청하지 않는다.
+- 테마 사다리 청크 (`ladderGenerate` 9 kB) 는 앱이 정의 자료를 설치한 뒤에야 찾아 2.15 초에 요청되고 2.35 초에 도착했다 (마지막 JS). 앱은 library 와 함께 늘 이 청크를 기다린다 — 부팅 모듈 (`boot.ts`) 이 문서 요청과 함께 요청한다.
+
+| 표본        | 첫 화면 — 변경 전 | 변경 후 (번갈아 두 번 · 각 3 회 중앙값) |
+| ----------- | ----------------- | --------------------------------------- |
+| 폼          | 2,681 · 2,667 ms  | **2,457 · 2,507 ms**                    |
+| 단순        | 2,041 · 2,062 ms  | **1,868 · 1,908 ms**                    |
+| 전체 팔레트 | 5,027 · 4,946 ms  | 4,853 · 5,004 ms (측정 폭 안)           |
+
+- 받는 양: 첫 로드 단순 614,685 B (+27) · 폼 857,672 B (+54) · 전체 팔레트 끝까지 1,481,708 B (+13, 허용 1,484,059 B 까지 2,351 B).
+- 게이트: `publishFirstLoad.build.test.ts` 「부팅 청크가 테마 사다리를 앱과 나란히 요청한다」 — 요청을 빼면 RED.
+- 그 청크의 첫 요청을 500 으로 답해도 Chrome · WebKit 모두 앱의 재요청으로 표본 셋이 열린다 (노드 7 · 54 · 989).
+- 폼의 정의 자료 겹침 (§13.8) 은 조정하지 않았다 — 폼 문서는 3 초 안이다. 자료 요청의 시점은 따로 재지 않았다.
+
+### 15.2 G5 통합
+
+`adr353FeatureRecovery.test.tsx` 에 한 건을 더했다: 폼 표본에 입력 · 체크한 뒤 둘째 페이지에서 unit 누락 → 복구 → 첫 페이지로 돌아온다. 입력 값 · 체크 · 경로 · 파일 요청 수가 누락 없는 탭과 같다 (복구 조건을 뒤집으면 RED).
+
+§7.2 의 표 정렬 · 제출: 표 (정렬 켠 열) · 입력 · `callEndpoint` 버튼이 있는 표본 (`fixtures/adr353/interactive.json` — Builder 하니스의 명령으로 만듦) 에서 정렬 · 입력 · 제출 1 회 뒤 설치되지 않은 함수를 부른다. 복구 뒤 정렬 · 행 순서 · 입력 값 · 보낸 요청 (method · 주소 · 본문) 이 누락 없는 탭과 같고, 다시 누르면 요청이 하나만 는다 (복구 조건을 뒤집으면 RED).
+
+- 저장소에 바꾼 「미저장 변경」 은 Publish 에 없다 (편집 · 저장이 없다) — session 의 값이 대상이다.
+- LOW deferred: 채우기 재시도가 API collection 의 조건 조회를 다시 보내는지는 주입하지 않았다. 코드상 `rememberRowQuery` 는 같은 조회를 두 번 걸지 않는다 (`known`).
+
+### 15.3 배포 주소
+
+Phase 4 를 push 한 뒤 (`a6a8df7474`) `https://rblood79.github.io/composition/publish/` 에서 Chrome · WebKit 으로 표본 셋을 열었다 (표본 파일은 하니스가 응답) — 노드 7 · 54 · 989, 오류 · 4xx 0, 단순 · 폼은 `scope.json`, 전체 팔레트는 전체 자료.
+
+### 15.4 그 밖
+
+- DOM 전체 설치 setup hook 의 시간 한도를 60 초로 늘렸다 (`a6a8df7474` — 부하 때 10 초를 넘겨 pre-push 가 막았다).
+- 새 컴포넌트의 Publish 선언 (원본 · rule 행 · unit 목록 · 기능 감지) 을 `component-design` skill 의 `registration.md` 4 번에 적었다.
+- 화면 동작의 변경이 없어 (첫 화면 시각만) evaluator 는 다시 돌리지 않았다 — Phase 4 의 확인 (§14.5) 이 마지막이다.
+
+### 15.5 마지막 검사 · 판독 종결
+
+- `pnpm test:publish-scope` 통과 (shared scope 58 · Publish 123 · features 7 + 1 건너뜀 · Builder publish 34) · `pnpm run codex:preflight` 13/13. `gate:perf-ratchet` 은 돌리지 않았다 (기준선이 main 에서 이미 실패).
+- Phase 7 판독 1 회: 막는 문제 0 · LOW 1 (§15.2 의 정렬 · 제출 시험이 다시 그리기 전의 상태를 읽어도 통과) → 누락 전의 입력 노드가 떨어질 때까지 기다리게 고쳤다. 수리 확인: 다시 그리기를 400 ms 늦추면 통과 · 없애면 RED (바이트 복원 확인). 실행자가 닫음.

@@ -2,16 +2,16 @@
 
 ## Status
 
-Accepted — 2026-12-25 (Proposed 2026-12-25)
+Implemented — 2026-12-26 (Proposed · Accepted 2026-12-25)
 
-- 착수: 사용자 `/execute-adr 353` (2026-12-25). 근거 — [설계 리뷰](reviews/353.md) Round 1 (HIGH 7 · MEDIUM 1) 과 수리 검증 Round 2 (HIGH 2 · MEDIUM 1) 가 모두 `fixed` 로 닫혔다 (pending 0). Round 2 뒤에 더한 「S2 기준 차이값」 (`8a147fa803` — 결정 7 · R14 · 「결정 7의 추가 통과 조건」) 은 판독을 받지 않았고, 사용자가 「포함 — Phase 3 Gate 실측으로 판정」 으로 정했다 (2026-12-25, [breakdown §8](design/353-publish-document-scoped-install-breakdown.md#8-열린-사용자-결정)).
+- 착수: 사용자 `/execute-adr 353` (2026-12-25). 근거 — [설계 리뷰](../reviews/353.md) Round 1 (HIGH 7 · MEDIUM 1) 과 수리 검증 Round 2 (HIGH 2 · MEDIUM 1) 가 모두 `fixed` 로 닫혔다 (pending 0). Round 2 뒤에 더한 「S2 기준 차이값」 (`8a147fa803` — 결정 7 · R14 · 「결정 7의 추가 통과 조건」) 은 판독을 받지 않았고, 사용자가 「포함 — Phase 3 Gate 실측으로 판정」 으로 정했다 (2026-12-25, [breakdown §8](../design/353-publish-document-scoped-install-breakdown.md#8-열린-사용자-결정)).
 - 사용자 요청: /create-adr (2026-12-25)
 - 방향 원문 (2026-12-25): 「그렇다면 파트별로 분해하면 되지않나?」 · 「1,2 는 승인으로 처리, 3은 ADR설계인가」. 여기서 1번은 컴포넌트 정의 (rule 표 · origin 템플릿 · binding) 를 문서가 쓰는 것만 받기, 2번은 쓰지 않는 부분 빼기, 3번은 runtime 분해다.
-- 확정된 사용자 결정 (2026-12-25): 1번은 조사 결과 구조를 바꿔야 해서 3번과 한 ADR 로 합친다 (질문 「1번 진행 방식」 의 답 「3번 ADR 에 합침」). 이 문서가 그 통합 ADR 이다. 기록은 [breakdown §1](design/353-publish-document-scoped-install-breakdown.md#1-통합-기록).
+- 확정된 사용자 결정 (2026-12-25): 1번은 조사 결과 구조를 바꿔야 해서 3번과 한 ADR 로 합친다 (질문 「1번 진행 방식」 의 답 「3번 ADR 에 합침」). 이 문서가 그 통합 ADR 이다. 기록은 [breakdown §1](../design/353-publish-document-scoped-install-breakdown.md#1-통합-기록).
 - 선행 작업 (모두 main 반영): Publish 단독 빌드 `cf2405b6cb` · 아이콘 동봉 `39106f2e5c` · 쓰지 않는 부분 셋 제거 `b98f0ed0d6` (2번) · 옛 Table 삭제 `576e90ae1a`.
 - 설계 리뷰 Round 1과 수리 검증 Round 2의 지적을 반영했다. 사용자 결정 여섯은 모두 확정됐다 (5 는 문서 단위 유지 · 6 은 CSS 한 장 유지 — Phase 5 · 6 은 하지 않는다). Phase 0 ~ 4 가 닫혔다. 아래 초기 기준선과 코드 위치는 `576e90ae1a` 기준이다.
 
-> **Phase 0 닫힘 (2026-12-25 · G0 통과)** — 제품 코드 변경 0. 기록은 [breakdown §10](design/353-publish-document-scoped-install-breakdown.md#10-phase-0-기록-2026-12-25), 자리 전수는 [inventory](design/353-publish-document-scoped-install-inventory.md).
+> **Phase 0 닫힘 (2026-12-25 · G0 통과)** — 제품 코드 변경 0. 기록은 [breakdown §10](../design/353-publish-document-scoped-install-breakdown.md#10-phase-0-기록-2026-12-25), 자리 전수는 [inventory](../design/353-publish-document-scoped-install-inventory.md).
 >
 > - **기준선** (Chrome 159 · Fast 4G · CPU 4 배 · HTTP/2 · cold · 3 회 중앙값): 첫 화면 단순 3,043 ms · 폼 3,225 ms · 전체 팔레트 5,101 ms. 첫 화면 전 JS 는 문서와 무관하게 66 파일 1,015,171 B (정적 closure 1,005,659 B).
 > - **평면별 상한** (단순 / 폼, gzip): DOM 구현 171 / 136 kB · 정의 79 / 56 kB · type 기능과 데이터 164 / 152 kB — 세 평면 합 414 / 344 kB (첫 로드의 41 % / 34 %).
@@ -20,7 +20,7 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 > - **설계에 반영한 것**: DOM 대응표는 넷 + context 표다 · 필요 집합의 출발점에 `toastShapeId` 가 든다 · 등록 단위는 type 이고 누락은 record 가 type 을 얻는 자리 하나에서 묻는다 · 첫 root 를 만드는 중의 실패는 (가) 로 다룬다 · 묶음은 type 하나가 아니라 type 묶음이다 (type 별 압축은 2.3 배). 고치는 파일은 약 160 으로 추정 (40 ~ 60) 의 약 3 배다 — 범위는 같다.
 > - 다음: Phase 1 (장치 — 제품은 전체 설치 유지, 동작 변경 0).
 
-> **Phase 1 닫힘 (2026-12-25 · G1 · G5 · G6 의 Phase 1 몫 통과)** — 장치를 넣었고 제품은 전체 설치 그대로다. 기록은 [breakdown §11](design/353-publish-document-scoped-install-breakdown.md#11-phase-1-기록-2026-12-25).
+> **Phase 1 닫힘 (2026-12-25 · G1 · G5 · G6 의 Phase 1 몫 통과)** — 장치를 넣었고 제품은 전체 설치 그대로다. 기록은 [breakdown §11](../design/353-publish-document-scoped-install-breakdown.md#11-phase-1-기록-2026-12-25).
 >
 > - **부팅 순서**: Publish 가 프로젝트 파일을 먼저 읽고 library 를 준비한다. 첫 요청은 진입 HTML 에서 JS 와 나란히 시작한다 — 프로젝트 파일 도착 2.7 초 → 0.37 초, 첫 화면 단순 2,965 → 2,861 ms · 폼 3,219 → 3,038 ms · 전체 팔레트 5,012 → 4,857 ms (같은 시점 A/B). 화면은 기준선 빌드와 같다 (Chrome · WebKit 표본 셋 — 캡처 차이 0).
 > - **범위 library**: 문서의 필요 집합으로 만든 library 가 전체 library 의 그 범위와 같다 — S2 · shadcn 각각 정의 411 개 단독과 무작위 조합 1,000 건에서 차이 0, token · 실행 어휘 · binding id 는 전체 목록, 수용 · 거절 사유도 같다 (G1). 표본 문서의 범위는 단순 9 · 폼 80 · 전체 팔레트 321 정의 (전체 411).
@@ -29,17 +29,17 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 > - 첫 로드 JS 는 +1,093 B (1,006,752 B) 다. 받는 양이 줄기 시작하는 것은 Phase 2 부터다.
 > - 다음: Phase 2 (DOM 구현의 문서 단위 설치). 사용자 결정 3 은 「Preview 는 전체 설치 유지」 로 확정됐다 (2026-12-25).
 
-> **Phase 2 닫힘 (2026-12-25 · G2 · G3 · G5 · G6 의 Phase 2 몫 통과 · G4 는 목표 미달 — 진행 중)** — Publish 가 문서가 쓰는 DOM 구현만 받는다. Builder · Preview 는 전체 설치 그대로다. 기록은 [breakdown §12](design/353-publish-document-scoped-install-breakdown.md#12-phase-2-기록-2026-12-25).
+> **Phase 2 닫힘 (2026-12-25 · G2 · G3 · G5 · G6 의 Phase 2 몫 통과 · G4 는 목표 미달 — 진행 중)** — Publish 가 문서가 쓰는 DOM 구현만 받는다. Builder · Preview 는 전체 설치 그대로다. 기록은 [breakdown §12](../design/353-publish-document-scoped-install-breakdown.md#12-phase-2-기록-2026-12-25).
 >
 > - **family**: DOM 구현을 32 개 family (함께 쓰이는 구현의 묶음) 로 나눴다. core 의 표 다섯은 설치로 채워지고, 미설치 family 의 조회는 일반 요소가 아니라 오류다. 문서의 family 는 의존 표에서 계산한다 — 단순 문서 1 · 폼 10 · 전체 팔레트 31 (전체 32). 설계의 `type → loader` 는 family 단위로 고쳤다.
 > - **같은 화면** (G2): 정의 411 개 단독 문서가 계산된 family 만으로 전체 설치와 같은 markup 이고, record 단위 × prop 선택지 · 분리된 원본 구조 · 상속 flag 에서도 계획 밖 조회 0. 배포 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조 — 표본 셋의 DOM 같음 (전체 팔레트는 간트 「오늘 선」 위치 값만 다르다), 화면 캡처 320 장 중 차이는 WebKit 1 장 (간트 「오늘 선」 이 캡처 사이에 움직인 것).
 > - **크기 · 시간** (G4): 단순 문서 첫 로드 JS 1,005,659 → **800,042 B (−20.4 %)** · 폼 940,478 B (−6.5 %). 첫 화면 (같은 시점 A/B) 단순 2,808 · 2,865 → 2,641 · 2,548 ms · 폼 3,028 · 3,054 → 2,922 · 3,011 ms. 전체 팔레트는 수신 JS +2.5 % (허용 +3 %) · 첫 화면 같은 수준. **목표 ≤ 704 kB 까지 약 96 kB 가 남았고 폼의 3 초는 경계다** — 이 평면의 상한 (171 kB) 보다 많이 줄였고 (206 kB), 남은 폭은 Phase 3 · 4 의 몫이다.
 > - **복구** (G5): family 를 받지 못하면 전체를 한 번 시도한다. 그리는 중의 누락은 그 family 를 기다렸다가 같은 record 를 다시 그린다 — 이미 그려진 요소는 남는다. 청크 요청이 한 번 실패한 탭은 새로고침으로 열린다 (Chrome · WebKit). 진입 HTML 의 `modulepreload` 는 쓰지 않는다 — WebKit 이 실패를 새로고침 뒤에도 기억해 빈 화면이 남는 것을 실측했고, 그 대가로 첫 화면 0.1 ~ 0.17 초를 내줬다.
 > - **판독 · 독립 확인**: 판독 1 회 (HIGH 3 · MEDIUM 1 · LOW 3 · 미확인 2 — 모두 수리) + 수리 검증 1 회 (CRITICAL · HIGH · MEDIUM 0). evaluator FAIL 0. 원복 RED 14 행 · `pnpm run codex:preflight` 13/13.
-> - **보강 (2026-12-25 · push 뒤 — [breakdown §12.11](design/353-publish-document-scoped-install-breakdown.md#1211-phase-2-보강-2026-12-25--push-뒤))**: Phase 2 가 Builder · Preview 의 진입에 전체 설치를 정적으로 실어 초기 번들을 키운 것을 되돌렸고 (Preview 진입 1,064 → 108 kB · Builder 1,916 → 1,669 kB), Publish 첫 로드에 남아 있던 RAC 의 목록 · overlay 를 뺐다. 단순 문서 첫 로드 JS **739,003 B (−26.5 %)** · 폼 936,279 B, 첫 화면 단순 2,433 · 2,477 ms · 폼 2,935 · 2,923 ms (Phase 1 은 같은 시점 2,789 · 2,823 / 3,002 · 2,997 ms). family 절반 이상이 같이 쓰는 RAC 모듈은 한 청크다 — 없으면 전체 팔레트가 +3.5 % 로 허용 폭을 넘는다 (지금 +2.5 %). **목표까지 약 35 kB, 전체 팔레트의 허용 폭은 6.6 kB 남았다.**
+> - **보강 (2026-12-25 · push 뒤 — [breakdown §12.11](../design/353-publish-document-scoped-install-breakdown.md#1211-phase-2-보강-2026-12-25--push-뒤))**: Phase 2 가 Builder · Preview 의 진입에 전체 설치를 정적으로 실어 초기 번들을 키운 것을 되돌렸고 (Preview 진입 1,064 → 108 kB · Builder 1,916 → 1,669 kB), Publish 첫 로드에 남아 있던 RAC 의 목록 · overlay 를 뺐다. 단순 문서 첫 로드 JS **739,003 B (−26.5 %)** · 폼 936,279 B, 첫 화면 단순 2,433 · 2,477 ms · 폼 2,935 · 2,923 ms (Phase 1 은 같은 시점 2,789 · 2,823 / 3,002 · 2,997 ms). family 절반 이상이 같이 쓰는 RAC 모듈은 한 청크다 — 없으면 전체 팔레트가 +3.5 % 로 허용 폭을 넘는다 (지금 +2.5 %). **목표까지 약 35 kB, 전체 팔레트의 허용 폭은 6.6 kB 남았다.**
 > - 다음: Phase 3 (정의 평면 — 의존 표 · 검증 목록을 산출물에 싣고 rule 행 · origin template · binding 을 범위로 받는다).
 
-> **Phase 3 닫힘 (2026-12-25 · G1 · G2 · G4 · G5 · G6 의 Phase 3 몫 통과)** — Publish 가 rule 표와 origin library 를 문서 단위로 받는다. Builder · Preview 는 전체 그대로다. 기록은 [breakdown §13](design/353-publish-document-scoped-install-breakdown.md#13-phase-3-기록-2026-12-25).
+> **Phase 3 닫힘 (2026-12-25 · G1 · G2 · G4 · G5 · G6 의 Phase 3 몫 통과)** — Publish 가 rule 표와 origin library 를 문서 단위로 받는다. Builder · Preview 는 전체 그대로다. 기록은 [breakdown §13](../design/353-publish-document-scoped-install-breakdown.md#13-phase-3-기록-2026-12-25).
 >
 > - **받는 단위**: 공용 바탕 (정의 30 개 이상의 닫힘에 드는 것) 한 덩어리와 정의마다의 자료 (그 닫힘의 나머지). 문서가 직접 가리키는 정의의 것만 받는다. rule 행은 저장형이고 (187 행이 왕복 뒤 원래 행과 같다) 자료는 빌드가 내는 JSON 파일이다 — rule 표 파일은 그대로다. 문서의 닫힘이 정확히 쓰는 자료는 단순 4.9 kB · 폼 29 kB 인데 DOM family 단위 묶음은 폼이 84 kB 를 받아 (전체 모듈 77 kB) 단위를 바꿨다.
 > - **같은 library · 같은 화면** (G1 · G2): 정의 411 개 단독과 조합 150 건에서 범위 자료로 만든 library 가 전체의 그 범위와 같고, 정의 411 개 × prop 선택지에서 범위 자료만 설치한 탭의 markup 이 전체 설치와 같다. 설치되지 않은 rule 행은 읽을 때 던진다 — 그리는 중 다른 type 의 행을 읽는 자리 일곱을 이 대조가 찾았다 (선언했다). 배포 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다.
@@ -51,7 +51,7 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 > - **가르지 않은 것**: binding (상한 25.6 kB — Phase 4 와 함께, 사용자 결정 2026-12-25) · 결정 7 의 차이 보관 (토큰 · 규칙만으로는 전송이 줄지 않는다 — CSS 와 함께 판정).
 > - 다음: Phase 4 (type 기능 · 데이터 엔진 · 제출기).
 
-> **Phase 4 닫힘 (2026-12-25 · G1 · G2 · G3 · G4 · G5 · G6 의 Phase 4 몫)** — Publish 가 데이터 엔진 · 규칙 실행 · 편집 코드, 표 controller, binding 을 문서 단위로 받는다. Builder · Preview 는 전체 그대로다. 기록은 [breakdown §14](design/353-publish-document-scoped-install-breakdown.md#14-phase-4-기록-2026-12-25).
+> **Phase 4 닫힘 (2026-12-25 · G1 · G2 · G3 · G4 · G5 · G6 의 Phase 4 몫)** — Publish 가 데이터 엔진 · 규칙 실행 · 편집 코드, 표 controller, binding 을 문서 단위로 받는다. Builder · Preview 는 전체 그대로다. 기록은 [breakdown §14](../design/353-publish-document-scoped-install-breakdown.md#14-phase-4-기록-2026-12-25).
 >
 > - **설계와 달라진 것**: 등록부 대신 Publish 빌드가 core 가 읽는 unit 모듈을 대리 모듈로 바꾸고, 문서가 쓰는 unit 만 설치한다. unit 의 모듈 목록은 생성기가 정한다 (`publishFeatures.json`). binding 은 함수가 없는 값이라 정의 자료와 함께 받는다.
 > - **크기 · 시간** (G4, origin/main 합친 빌드): 단순 문서 첫 로드 (JS + 정의 자료) **614,658 B (기준의 −38.9 %)** · 폼 857,618 B · 전체 팔레트 1,481,695 B (+3.83 %, 허용 +4 % = 1,484,059 B 까지 **2,364 B** — 합친 ADR-352 차트 변경이 약 8.9 kB). 첫 화면 단순 2,062 ms · 폼 2,674 ms · 전체 팔레트 4,957 ms (기준 5,101 ms).
@@ -59,7 +59,9 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 > - **복구** (G5): 설치되지 않은 함수 · binding 을 부르면 모든 unit 과 전체 자료를 받아 다시 그린다. 배포 빌드의 조작 sweep (복구 끔) 에서 누락 0 · 오류 0.
 > - 결정 5 는 「문서 단위 유지」, 6 은 「CSS 한 장 유지」 (2026-12-25). 결정 7 의 CSS 차이 전송은 적용하지 않는다. 다음: Phase 7.
 
-> **설계 리뷰 Round 1 반영 (2026-12-25)** — 판독 codex · 판정 승인 보류 · HIGH 7 · MEDIUM 1 ([기록](reviews/353.md)). 여덟 건 모두 인용된 코드에서 확인하고 설계를 고쳤다.
+> **Phase 7 닫힘 · 종결 (2026-12-26)** — 부팅이 테마 사다리를 앱과 나란히 요청한다 (첫 화면 폼 2,674 → 2,482 ms · 단순 2,052 → 1,888 ms, 두 번 중앙값의 평균), 실행 중 복구 뒤 입력 · 경로가 남는 것을 테스트로 고정했고, 배포 주소에서 표본 셋을 확인했다. 선택 Phase 5 · 6 은 하지 않았다 (결정 5 · 6). **결정 7 은 적용하지 않는 것으로 닫는다** — 동봉 자료의 92 % 가 CSS 이고 (CSS 차이는 결정 6 의 「한 장 유지」 와 같은 계약이 필요), 토큰 · 규칙 차이로 줄 수 있는 것은 사이트당 7 ~ 8 kB 인데 복원 코드는 모든 문서의 첫 로드에 실려 결정 7 의 「전송량이 줄 때만」 조건을 채우지 못한다. S2 토큰의 메모리 공유도 만들지 않았다. 배포 주소 확인은 Phase 4 를 push 한 빌드 (`a6a8df7474`) 로 했다. 기록은 [breakdown §15](../design/353-publish-document-scoped-install-breakdown.md#15-phase-7--종결-2026-12-26).
+
+> **설계 리뷰 Round 1 반영 (2026-12-25)** — 판독 codex · 판정 승인 보류 · HIGH 7 · MEDIUM 1 ([기록](../reviews/353.md)). 여덟 건 모두 인용된 코드에서 확인하고 설계를 고쳤다.
 >
 > - h2 · h4 (범위가 검증 결과를 바꾼다): 검증 기준을 범위와 분리했다 — 결정 2 · 4 · 7, R11, G1.
 > - h5 (복구가 첫 범위의 캐시와 graph 를 그대로 쓴다): 복구를 세 단계로 나누고 범위를 캐시 키에 넣었다 — 결정 3 · 8, R12, G5.
@@ -67,9 +69,9 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 > - h6 · h7 (CSS 분할): 기본을 한 장 유지로 바꾸고, 분할은 순서 · set 교체 · 적용 확인 계약을 갖춘 선택 Phase 로 옮겼다 — 결정 11 · 13, R8, G8.
 > - m8 (G6 가 기존 폰트 주소까지 막는다): 검사 대상을 원격 실행 코드로 좁혔다 — G6.
 >
-> 반영 위치는 [breakdown §9](design/353-publish-document-scoped-install-breakdown.md#9-리뷰-반영-기록)에 기록했다.
+> 반영 위치는 [breakdown §9](../design/353-publish-document-scoped-install-breakdown.md#9-리뷰-반영-기록)에 기록했다.
 
-> **Round 2 수리 반영 (2026-12-25)** — [수리 검증](reviews/353.md)에서 확인한 HIGH 2건과 MEDIUM 1건을 설계에 반영했다. h1은 문서 검증용 S2 목록과 set별 전체 token 생성을 분리했다 (결정 4·7, G1). h2는 실행 중 실패한 해석·채우기부터 재시도한다 (결정 8, G5). m3은 현재 문서가 활성화할 코드의 원본 선언만 검사한다 (결정 3·8, G5). 재현 결과와 구현 시 통과 조건은 [breakdown §9](design/353-publish-document-scoped-install-breakdown.md#9-리뷰-반영-기록)에 있다.
+> **Round 2 수리 반영 (2026-12-25)** — [수리 검증](../reviews/353.md)에서 확인한 HIGH 2건과 MEDIUM 1건을 설계에 반영했다. h1은 문서 검증용 S2 목록과 set별 전체 token 생성을 분리했다 (결정 4·7, G1). h2는 실행 중 실패한 해석·채우기부터 재시도한다 (결정 8, G5). m3은 현재 문서가 활성화할 코드의 원본 선언만 검사한다 (결정 3·8, G5). 재현 결과와 구현 시 통과 조건은 [breakdown §9](../design/353-publish-document-scoped-install-breakdown.md#9-리뷰-반영-기록)에 있다.
 
 > **S2 기준 차이값 반영 (2026-12-25)** — 결정 7에 내장 shadcn의 기본 토큰을 S2와 다른 값만으로 표현하는 방식을 반영했다. 현재 변경값은 17개다. 553개는 규칙과 계산식을 적용한 뒤 검증할 전체 결과다. 규칙과 CSS도 중복을 줄이되 기존 파일 형식과 한 장의 CSS를 적용하는 계약은 유지한다.
 
@@ -106,24 +108,24 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 
 2번 작업 (쓰지 않는 부분 빼기) 으로 −101 kB 를 얻었지만, 같은 방식의 남은 상한은 수 kB 다. 더 줄이려면 「문서를 먼저 읽고 필요한 것만 받는」 구조가 필요하다.
 
-상세 인벤토리: [breakdown §2](design/353-publish-document-scoped-install-breakdown.md#2-현재-구조).
+상세 인벤토리: [breakdown §2](../design/353-publish-document-scoped-install-breakdown.md#2-현재-구조).
 
 ### shadcn에서 실제로 달라지는 값
 
-Builder는 기본 S2를 쓰면 별도 set을 보내지 않는다. shadcn을 쓰면 Publish에 `{definition, revision, css}`를 동봉한다 ([내보내기](../../apps/builder/src/builder/catalogRuntime/designSystem.ts#L379)). `definition`에는 기본 토큰과 교체하는 type의 규칙이 들어간다. `library.tokens`는 이를 읽은 뒤 계산하는 값이므로 **553개를 프로젝트 파일에 따로 싣는 비용은 없다.**
+Builder는 기본 S2를 쓰면 별도 set을 보내지 않는다. shadcn을 쓰면 Publish에 `{definition, revision, css}`를 동봉한다 ([내보내기](../../../apps/builder/src/builder/catalogRuntime/designSystem.ts#L379)). `definition`에는 기본 토큰과 교체하는 type의 규칙이 들어간다. `library.tokens`는 이를 읽은 뒤 계산하는 값이므로 **553개를 프로젝트 파일에 따로 싣는 비용은 없다.**
 
-| 비교 대상                                                                            | S2에서 shadcn으로 바뀐 내용                                                                          |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| [기본 토큰](../../packages/shared/src/catalog/designSystem/shadcn/tokens.ts#L12)     | 값 81개 중 64개 동일, 17개 변경 (반경 9개, 컨트롤 높이 4개, 아이콘 크기 4개)                         |
-| [컴포넌트 규칙](../../packages/shared/src/catalog/designSystem/shadcn/rules.ts#L238) | Button·ToggleButton·ActionButton·Input·Badge·Card·Switch·Tab·TabList 9개 type 교체                   |
-| library 토큰                                                                         | S2 551개에서 500개 동일, 50개 값 변경, 3개 추가, 1개 제거로 shadcn 553개. 공통 id의 순서도 달라진다. |
-| [생성 CSS](../../packages/shared/src/catalog/designSystem/css.ts#L83)                | 생성 시트 160개 중 9개와 테마 초기 변수 시트가 달라졌다. 수동 시트와의 상대 순서도 유지해야 한다.    |
+| 비교 대상                                                                               | S2에서 shadcn으로 바뀐 내용                                                                          |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [기본 토큰](../../../packages/shared/src/catalog/designSystem/shadcn/tokens.ts#L12)     | 값 81개 중 64개 동일, 17개 변경 (반경 9개, 컨트롤 높이 4개, 아이콘 크기 4개)                         |
+| [컴포넌트 규칙](../../../packages/shared/src/catalog/designSystem/shadcn/rules.ts#L238) | Button·ToggleButton·ActionButton·Input·Badge·Card·Switch·Tab·TabList 9개 type 교체                   |
+| library 토큰                                                                            | S2 551개에서 500개 동일, 50개 값 변경, 3개 추가, 1개 제거로 shadcn 553개. 공통 id의 순서도 달라진다. |
+| [생성 CSS](../../../packages/shared/src/catalog/designSystem/css.ts#L83)                | 생성 시트 160개 중 9개와 테마 초기 변수 시트가 달라졌다. 수동 시트와의 상대 순서도 유지해야 한다.    |
 
 예를 들어 M 크기의 높이가 32px에서 36px로 바뀌면 높이의 절반을 쓰는 길이도 16px에서 18px로 달라진다. 따라서 17개는 기본값을 복원하는 데 필요한 차이이고, 최종 차이에는 규칙과 파생값도 들어간다.
 
 **로컬 비교 (`db385d8f13`, Node gzip level 9)** — 각 항목을 따로 압축했다. 기본 토큰 JSON은 전체 582 B, 차이 144 B였다. 동봉 데이터 전체에서 토큰만 차이로 바꾼 가상 비교는 129,333 → 128,917 B로 416 B 줄었다. 교체 규칙은 전체 8,540 B, 키 순서를 포함한 실험용 차이 1,450 B였다. 동봉되는 CSS만으로 119,213 B였다. 이 값은 Builder가 생성한 set의 CSS이며 진입 CSS 79,493 B와 별개다. 기준 데이터와 복원 코드까지 포함한 방문자의 실제 절감량은 G4에서 잰다.
 
-같은 실험에서 규칙의 값만 복원하면 키 순서 두 곳이 달라져 library revision이 바뀌었다. 순서까지 보존하자 토큰 553개의 내용과 순서, library revision, CSS 원문이 일치했다. 반면 [현재 library 생성 경로](../../packages/shared/src/catalog/document/library.ts#L110)는 항목을 복제한다. 입력에서 같은 객체를 재사용한 500개 중 생성 후에도 공유된 객체는 0개였다.
+같은 실험에서 규칙의 값만 복원하면 키 순서 두 곳이 달라져 library revision이 바뀌었다. 순서까지 보존하자 토큰 553개의 내용과 순서, library revision, CSS 원문이 일치했다. 반면 [현재 library 생성 경로](../../../packages/shared/src/catalog/document/library.ts#L110)는 항목을 복제한다. 입력에서 같은 객체를 재사용한 500개 중 생성 후에도 공유된 객체는 0개였다.
 
 ### SSOT 3-Domain 판정
 
@@ -226,19 +228,19 @@ D1 (DOM · 접근성) · D2 (prop 이름 · 값) · D3 (시각 값) 의 내용�
 
 ### S2와 공유하는 데이터
 
-**기본 토큰과 규칙.** 내장 shadcn은 S2에서 달라지는 기본값과 교체할 type의 변경분을 한 곳에서 관리한다. 빌드는 같은 버전의 S2에서 차이값을 적용해 기존 저장형을 복원한다. 생략·삭제·명시적 0과 `$length` 식을 구분하고 배열·객체 키의 순서를 보존한다. [기존 검증기](../../packages/shared/src/catalog/designSystem/validate.ts#L744)에 완전한 정의를 넘기며, 검증을 통과한 규칙은 [ADR-345 결정 4](completed/345-design-system-set-d3-values-and-shape.md#decision)대로 type 단위로 교체한다. 사용자 저장형 set은 기존 정의 전체를 검증하고 명시한 값을 그대로 적용한다.
+**기본 토큰과 규칙.** 내장 shadcn은 S2에서 달라지는 기본값과 교체할 type의 변경분을 한 곳에서 관리한다. 빌드는 같은 버전의 S2에서 차이값을 적용해 기존 저장형을 복원한다. 생략·삭제·명시적 0과 `$length` 식을 구분하고 배열·객체 키의 순서를 보존한다. [기존 검증기](../../../packages/shared/src/catalog/designSystem/validate.ts#L744)에 완전한 정의를 넘기며, 검증을 통과한 규칙은 [ADR-345 결정 4](345-design-system-set-d3-values-and-shape.md#decision)대로 type 단위로 교체한다. 사용자 저장형 set은 기존 정의 전체를 검증하고 명시한 값을 그대로 적용한다.
 
-**메모리.** [breakdown §3.7](design/353-publish-document-scoped-install-breakdown.md#37-저장형-디자인-시스템-set)의 전체 token 조건은 조회·열거 결과에 적용한다. 최종 표에서 계산한 항목 중 id·ref·종류·값·출처가 모두 같은 검증된 불변 항목은 S2와 공유한다. set별로 변경·추가 항목, 제거한 id와 최종 순서를 유지한다. 미사용 Badge에서 생기는 길이 토큰도 남기고 shadcn에서 사라진 S2 전용 토큰은 조회와 열거 모두에서 제외한다. 전체 범위의 revision은 기존과 같아야 한다. 공유 캐시는 S2 기준, set 내용과 생성 테마를 구분한다.
+**메모리.** [breakdown §3.7](../design/353-publish-document-scoped-install-breakdown.md#37-저장형-디자인-시스템-set)의 전체 token 조건은 조회·열거 결과에 적용한다. 최종 표에서 계산한 항목 중 id·ref·종류·값·출처가 모두 같은 검증된 불변 항목은 S2와 공유한다. set별로 변경·추가 항목, 제거한 id와 최종 순서를 유지한다. 미사용 Badge에서 생기는 길이 토큰도 남기고 shadcn에서 사라진 S2 전용 토큰은 조회와 열거 모두에서 제외한다. 전체 범위의 revision은 기존과 같아야 한다. 공유 캐시는 S2 기준, set 내용과 생성 테마를 구분한다.
 
-**저장과 전송.** 차이값은 빌드가 만드는 배포 자료와 캐시에 쓴다. 기존 프로젝트·JSON·ZIP·v2의 저장 형식과 `designSystem` 원문은 유지한다 (HC2). v2 배포에서 `designSystem`을 별도 파일로 읽고, 해당 빌드가 같은 S2 기준 자료와 완전한 원본을 모두 제공할 때만 차이 전송을 적용한다. 빌드의 닫힌 목록에서 기준과 대상의 콘텐츠 식별자가 모두 일치하는 묶음을 고른다. 내장 set의 revision 0만으로 기준을 고르지 않는다. 복원한 원문은 [기존 v2 검증](../../packages/shared/src/assets/formatV2.ts#L220)의 길이·해시 검사와 set 검사를 그대로 거친다. 기준 불일치·누락·복원 실패 시 같은 배포본의 원본을 한 번 읽고 검증 결과를 따른다. 복원 성공 시 원본을 중복 요청하지 않는다. 임의 파일의 부분 정의를 자동 완성하지 않는다. 기존 JSON·ZIP과 전체 JSON을 받는 Builder의 [Blob 경로](../../apps/builder/src/builder/main/openCatalogPublish.ts#L22)는 전송 절감에 포함하지 않는다.
+**저장과 전송.** 차이값은 빌드가 만드는 배포 자료와 캐시에 쓴다. 기존 프로젝트·JSON·ZIP·v2의 저장 형식과 `designSystem` 원문은 유지한다 (HC2). v2 배포에서 `designSystem`을 별도 파일로 읽고, 해당 빌드가 같은 S2 기준 자료와 완전한 원본을 모두 제공할 때만 차이 전송을 적용한다. 빌드의 닫힌 목록에서 기준과 대상의 콘텐츠 식별자가 모두 일치하는 묶음을 고른다. 내장 set의 revision 0만으로 기준을 고르지 않는다. 복원한 원문은 [기존 v2 검증](../../../packages/shared/src/assets/formatV2.ts#L220)의 길이·해시 검사와 set 검사를 그대로 거친다. 기준 불일치·누락·복원 실패 시 같은 배포본의 원본을 한 번 읽고 검증 결과를 따른다. 복원 성공 시 원본을 중복 요청하지 않는다. 임의 파일의 부분 정의를 자동 완성하지 않는다. 기존 JSON·ZIP과 전체 JSON을 받는 Builder의 [Blob 경로](../../../apps/builder/src/builder/main/openCatalogPublish.ts#L22)는 전송 절감에 포함하지 않는다.
 
 **CSS.** 빌드는 테마 초기 변수와 수동 시트를 포함한 최종 CSS를 비교해 동일한 부분을 재사용한다. Publish는 생성기 없이 원래 순서와 내용의 CSS 한 장을 복원해 S2 시트를 교체한다. S2 위에 변경 선언만 덧붙이면 생략한 속성이 남을 수 있다. 시트 자체를 나눠 적용하는 기능은 계속 결정 13과 사용자 결정 6을 따른다.
 
-> 구현 상세: [353-publish-document-scoped-install-breakdown.md](design/353-publish-document-scoped-install-breakdown.md)
+> 구현 상세: [353-publish-document-scoped-install-breakdown.md](../design/353-publish-document-scoped-install-breakdown.md)
 
 ### 사용자 결정 6건
 
-`execute-adr` 가 해당 항목에 닿을 때 묻는다. 괄호는 제안이다. 4 · 5 · 6 의 제안은 리뷰 Round 1 을 반영해 바꿨다. **여섯 모두 2026-12-25 에 제안대로 확정됐다** — 수치와 답의 원문은 [breakdown §8](design/353-publish-document-scoped-install-breakdown.md#8-열린-사용자-결정) (1: 단순 문서 ≤ 704 kB · 2: Fast 4G · CPU 4 배 · HTTP/2 · cold · 3 회 중앙값, 3 초 판정은 단순 · 폼 문서 · 3: Preview 는 전체 설치 유지 · 4: 그 UI 만 열리지 않고 다음 로드를 전체 설치로).
+`execute-adr` 가 해당 항목에 닿을 때 묻는다. 괄호는 제안이다. 4 · 5 · 6 의 제안은 리뷰 Round 1 을 반영해 바꿨다. **여섯 모두 2026-12-25 에 제안대로 확정됐다** — 수치와 답의 원문은 [breakdown §8](../design/353-publish-document-scoped-install-breakdown.md#8-열린-사용자-결정) (1: 단순 문서 ≤ 704 kB · 2: Fast 4G · CPU 4 배 · HTTP/2 · cold · 3 회 중앙값, 3 초 판정은 단순 · 폼 문서 · 3: Preview 는 전체 설치 유지 · 4: 그 UI 만 열리지 않고 다음 로드를 전체 설치로).
 
 1. **표본 문서와 목표 수치** — 단순 · 폼 · 전체 팔레트 세 문서와 단순 문서의 첫 로드 목표 (제안: 기준 대비 −30% 이상. Phase 0 실측 뒤 확정).
 2. **초기 로드 3 초의 측정 조건** — 회선 · CPU · 「첫 화면」 의 정의 (제안: Fast 4G · CPU 4 배 · cold cache · 3 회 중앙값).
@@ -286,7 +288,7 @@ D1 (DOM · 접근성) · D2 (prop 이름 · 값) · D3 (시각 값) 의 내용�
 - **G4** — 같은 사이트의 전체 전송과 차이 전송을 캐시가 비었을 때와 채워졌을 때 비교한다. 프로젝트 데이터·기준 자료·추가 JS·CSS·재요청을 중복 없이 합산하고 첫 화면 시간, 복원 시간과 메모리 사용량을 함께 기록한다. 추가 비용을 포함해 전송량이 줄고 초기 로드 기준도 통과하는 경로에만 적용한다.
 - **G5·G6** — 기준 버전 불일치, 차이 자료 손상, 복원 실패와 원본 누락이 겹친 경우를 주입한다. 복구를 켜면 원래의 전체 자료를 읽었을 때와 같은 화면 또는 거절 사유가 나와야 한다. 복구를 끄면 복원 실패가 드러나야 한다. 원본까지 손상되거나 누락되면 기존 거절·세대 복구 규칙을 따른다. 기존 파일 호환성과 미완성 set의 거절 결과를 유지한다.
 
-측정 계약 ([measurement-validity](../../.claude/rules/measurement-validity.md) §1):
+측정 계약 ([measurement-validity](../../../.claude/rules/measurement-validity.md) §1):
 
 - **대상의 출처**: 표본 셋 중 단순 · 폼 문서는 Builder 에서 사람이 조립한다. 전체 팔레트 문서는 스크립트로 만든 합성물이라 규모와 닫힘 확인에만 쓰고, 「보통 사이트의 절감」 을 말하는 근거로 쓰지 않는다.
 - **불리한 경우**: 전체 팔레트 문서 (범위 설치의 이득이 없고 요청 단계만 느는 경우) · 느린 회선 · 저장형 set · 복구 경로 (준비 캐시가 찬 뒤 · 같은 탭의 다른 파일) 를 G4 · G5 가 직접 잰다. 페이지 단위를 고르면 다른 페이지의 묶음을 아직 받지 못한 채 이동하는 경우를 G7 이, CSS 분할을 고르면 시트가 늦게 오거나 실패하는 경우를 G8 이 잰다.
@@ -299,13 +301,14 @@ D1 (DOM · 접근성) · D2 (prop 이름 · 값) · D3 (시각 값) 의 내용�
 
 ### Live Exercise
 
-(Implemented 승격 때 전체를 기재한다. Phase 별 확인은 아래에 쌓는다.)
+Phase 별 확인이다. Builder · Preview 는 전체 설치라 동작이 바뀌지 않았고, 판정 대상은 퍼블리시 결과물이다.
 
-- **Phase 1 (2026-12-25)** — 배포 설정 빌드를 기준선 빌드와 Chrome 159 · WebKit 27.2 에서 대조했다 (Playwright — 표본 셋의 DOM · 화면 캡처 차이 0, 프로젝트 파일 요청 68 번째 → 3 번째). 다른 에이전트 (evaluator) 가 dev 서버의 Builder 에서 Publish 열기 · Canvas · Preview · 파일 선택 · 잘못된 파일 · 없는 주소를 사용자 Chrome 으로 확인했다 — FAIL 0. 상세 [breakdown §11.5](design/353-publish-document-scoped-install-breakdown.md#115-브라우저-확인).
-- **Phase 2 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다 (Playwright — 표본 셋의 DOM 같음 (전체 팔레트는 간트 「오늘 선」 위치 값만 다르다) · 화면 캡처 320 장 중 차이는 WebKit 의 1 장: 간트 「오늘 선」 이 캡처 사이에 움직인 것). 표본 문서에서 누를 수 있는 요소 (단순 1 · 폼 4 · 전체 팔레트 95) 를 열고 닫는 동안 family 누락 0 · 오류 0. 청크 요청을 한 번 실패시킨 뒤 새로고침하면 두 브라우저 모두 열린다 (진입 HTML 에 `modulepreload` 가 있을 때는 WebKit 이 다시 요청하지 않아 빈 화면이 남았다 — 뺐다). 다른 에이전트 (evaluator) 가 이 worktree 의 dev 서버에서 Builder 로 여섯 컴포넌트 문서를 만들어 Publish 로 열고 조작했다 — 요청된 family 10 개 (쓰지 않는 것 없음) · 경고 · 오류 0, Builder · Preview 는 전과 같다. FAIL 0. 상세 [breakdown §12](design/353-publish-document-scoped-install-breakdown.md#12-phase-2-기록-2026-12-25).
-- **Phase 2 보강 (2026-12-25)** — 배포 빌드의 Builder (Playwright · Chrome 159) 에서 새 프로젝트에 13 종을 놓고 Compare 의 Preview 와 헤더의 Publish 를 열었다: 둘 다 102 노드 · 같은 글자, Publish 가 요청한 family 15 개. Phase 1 빌드와 Chrome · WebKit 10 회씩 대조 — DOM 같음 (전체 팔레트는 간트 「오늘 선」 위치 값만 다르다) · 캡처 320 장 차이 0. 표본 문서의 조작 (단순 1 · 폼 4 · 전체 팔레트 95) 에서 family 누락 0 · 오류 0, 청크 요청이 한 번 실패한 탭은 두 브라우저 모두 열린다 (WebKit 은 새로고침 · Chrome 은 재요청). 독립 확인은 다시 하지 않았다 (보이는 동작 변경 없음). 상세 [breakdown §12.11](design/353-publish-document-scoped-install-breakdown.md#1211-phase-2-보강-2026-12-25--push-뒤).
-- **Phase 3 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다 (Playwright — 표본 셋의 DOM 같음 (전체 팔레트는 간트 「오늘 선」 위치 값만 다르다) · 화면 캡처 320 장 차이 0). 표본 문서의 조작 (단순 1 · 폼 4 · 전체 팔레트 95) 에서 누락 0 · 오류 0. 범위 탭에서 toast 가 뜨고 페이지가 남는다. shadcn set 의 사이트는 그 모양으로 그려진다 (버튼 radius 8 px — 기본 9999 px). 정의 자료 · 전체 자료 청크 · 진입 청크의 요청을 한 번 실패시켜도 첫 로드에 열린다. 배포 빌드의 Builder 에서 13 종을 놓고 Compare 의 Preview 와 헤더의 Publish 를 열었다 — 둘 다 102 노드. 다른 에이전트 (evaluator) 가 배포 빌드의 Publish 에서 폼 입력 · Select · 달력 · Checkbox · toast · shadcn · 전체 팔레트를 chrome-devtools-mcp 로 확인했다 — 12 항목 PASS · FAIL 0, dev 서버의 Builder 에서는 다섯 종의 Canvas · Preview 를 확인했고 헤더에서 연 Publish 탭은 확인하지 못했다 (미실행). 상세 [breakdown §13.9](design/353-publish-document-scoped-install-breakdown.md#139-실행-확인-2026-12-25).
-- **Phase 4 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 대조했다 (Playwright — 화면 캡처 차이 0 · 오류 0 · DOM 같음). origin/main 을 합친 최종 빌드에서 표본 넷 (단순 · 폼 · 데이터 없는 팔레트 100 종 · 팔레트 148 종) 을 복구를 끈 채 누르고 입력하고 제출하고 이동하고 크기를 바꾸고 차트를 가리켰다 — 누락 0 · 오류 0. 다른 에이전트 (evaluator) 가 빌드된 Publish 를 chrome-devtools-mcp · Playwright 로 확인했다 — 다섯 문서 열림 · 표 정렬 · 검색 · 선택 (Builder 에서 만든 데이터 표를 export 해서) · overlay 16 종 · 폼 검증과 제출 · toast 규칙 · 데이터 청크 첫 요청을 500 으로 답해도 새로고침 없이 열림 · 390 px, 그리고 dev Builder 의 Canvas · Preview (Button · Select · 데이터 연결 Table) — 모두 PASS · FAIL 0. 상세 [breakdown §14](design/353-publish-document-scoped-install-breakdown.md#14-phase-4-기록-2026-12-25).
+- **Phase 1 (2026-12-25)** — 배포 설정 빌드를 기준선 빌드와 Chrome 159 · WebKit 27.2 에서 대조했다 (Playwright — 표본 셋의 DOM · 화면 캡처 차이 0, 프로젝트 파일 요청 68 번째 → 3 번째). 다른 에이전트 (evaluator) 가 dev 서버의 Builder 에서 Publish 열기 · Canvas · Preview · 파일 선택 · 잘못된 파일 · 없는 주소를 사용자 Chrome 으로 확인했다 — FAIL 0. 상세 [breakdown §11.5](../design/353-publish-document-scoped-install-breakdown.md#115-브라우저-확인).
+- **Phase 2 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다 (Playwright — 표본 셋의 DOM 같음 (전체 팔레트는 간트 「오늘 선」 위치 값만 다르다) · 화면 캡처 320 장 중 차이는 WebKit 의 1 장: 간트 「오늘 선」 이 캡처 사이에 움직인 것). 표본 문서에서 누를 수 있는 요소 (단순 1 · 폼 4 · 전체 팔레트 95) 를 열고 닫는 동안 family 누락 0 · 오류 0. 청크 요청을 한 번 실패시킨 뒤 새로고침하면 두 브라우저 모두 열린다 (진입 HTML 에 `modulepreload` 가 있을 때는 WebKit 이 다시 요청하지 않아 빈 화면이 남았다 — 뺐다). 다른 에이전트 (evaluator) 가 이 worktree 의 dev 서버에서 Builder 로 여섯 컴포넌트 문서를 만들어 Publish 로 열고 조작했다 — 요청된 family 10 개 (쓰지 않는 것 없음) · 경고 · 오류 0, Builder · Preview 는 전과 같다. FAIL 0. 상세 [breakdown §12](../design/353-publish-document-scoped-install-breakdown.md#12-phase-2-기록-2026-12-25).
+- **Phase 2 보강 (2026-12-25)** — 배포 빌드의 Builder (Playwright · Chrome 159) 에서 새 프로젝트에 13 종을 놓고 Compare 의 Preview 와 헤더의 Publish 를 열었다: 둘 다 102 노드 · 같은 글자, Publish 가 요청한 family 15 개. Phase 1 빌드와 Chrome · WebKit 10 회씩 대조 — DOM 같음 (전체 팔레트는 간트 「오늘 선」 위치 값만 다르다) · 캡처 320 장 차이 0. 표본 문서의 조작 (단순 1 · 폼 4 · 전체 팔레트 95) 에서 family 누락 0 · 오류 0, 청크 요청이 한 번 실패한 탭은 두 브라우저 모두 열린다 (WebKit 은 새로고침 · Chrome 은 재요청). 독립 확인은 다시 하지 않았다 (보이는 동작 변경 없음). 상세 [breakdown §12.11](../design/353-publish-document-scoped-install-breakdown.md#1211-phase-2-보강-2026-12-25--push-뒤).
+- **Phase 3 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다 (Playwright — 표본 셋의 DOM 같음 (전체 팔레트는 간트 「오늘 선」 위치 값만 다르다) · 화면 캡처 320 장 차이 0). 표본 문서의 조작 (단순 1 · 폼 4 · 전체 팔레트 95) 에서 누락 0 · 오류 0. 범위 탭에서 toast 가 뜨고 페이지가 남는다. shadcn set 의 사이트는 그 모양으로 그려진다 (버튼 radius 8 px — 기본 9999 px). 정의 자료 · 전체 자료 청크 · 진입 청크의 요청을 한 번 실패시켜도 첫 로드에 열린다. 배포 빌드의 Builder 에서 13 종을 놓고 Compare 의 Preview 와 헤더의 Publish 를 열었다 — 둘 다 102 노드. 다른 에이전트 (evaluator) 가 배포 빌드의 Publish 에서 폼 입력 · Select · 달력 · Checkbox · toast · shadcn · 전체 팔레트를 chrome-devtools-mcp 로 확인했다 — 12 항목 PASS · FAIL 0, dev 서버의 Builder 에서는 다섯 종의 Canvas · Preview 를 확인했고 헤더에서 연 Publish 탭은 확인하지 못했다 (미실행). 상세 [breakdown §13.9](../design/353-publish-document-scoped-install-breakdown.md#139-실행-확인-2026-12-25).
+- **Phase 4 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 대조했다 (Playwright — 화면 캡처 차이 0 · 오류 0 · DOM 같음). origin/main 을 합친 최종 빌드에서 표본 넷 (단순 · 폼 · 데이터 없는 팔레트 100 종 · 팔레트 148 종) 을 복구를 끈 채 누르고 입력하고 제출하고 이동하고 크기를 바꾸고 차트를 가리켰다 — 누락 0 · 오류 0. 다른 에이전트 (evaluator) 가 빌드된 Publish 를 chrome-devtools-mcp · Playwright 로 확인했다 — 다섯 문서 열림 · 표 정렬 · 검색 · 선택 (Builder 에서 만든 데이터 표를 export 해서) · overlay 16 종 · 폼 검증과 제출 · toast 규칙 · 데이터 청크 첫 요청을 500 으로 답해도 새로고침 없이 열림 · 390 px, 그리고 dev Builder 의 Canvas · Preview (Button · Select · 데이터 연결 Table) — 모두 PASS · FAIL 0. 상세 [breakdown §14](../design/353-publish-document-scoped-install-breakdown.md#14-phase-4-기록-2026-12-25).
+- **Phase 7 (2026-12-26)** — 배포 설정 빌드에서 변경 전후를 번갈아 두 번 쟀고 (Playwright · Chrome · Fast 4G · CPU 4 배), 테마 사다리 청크를 한 번 실패시켜도 Chrome · WebKit 모두 열린다. 배포 주소 (`rblood79.github.io/composition/publish/` — Phase 4 를 push 한 `a6a8df7474` 빌드) 에서 표본 셋이 두 브라우저에서 오류 0 으로 열렸다. 실행 중 복구 뒤 표 정렬 · 입력 값 · 경로 · 제출 횟수와 본문이 누락 없는 탭과 같다. 상세 [breakdown §15](../design/353-publish-document-scoped-install-breakdown.md#15-phase-7--종결-2026-12-26).
 
 ## Consequences
 
@@ -313,18 +316,18 @@ D1 (DOM · 접근성) · D2 (prop 이름 · 값) · D3 (시각 값) 의 내용�
 
 - 방문자가 받는 양이 문서 내용을 따른다. 글과 버튼만 있는 사이트는 표 · 간트 · 데이터 엔진을 받지 않는다.
 - 문서에 따라 갈릴 수 있는 몫의 상한은 범주 합으로 약 490 kB gzip 이다 (RAC 183 · 데이터 83 · rule 표 52 · 컴포넌트 구현 33 · binding 28 · origin 26 · runtime 의 전용 파일 약 70 · 차트 기본 13 — 단독 압축 추정이며 실제 절감은 Phase 0 에서 잰다).
-- 컴포넌트 전용 로직이 등록부 뒤로 가 `compositionRoot.ts` 등 큰 파일의 결합이 풀린다.
-- shadcn의 기본값은 변경된 항목만 관리한다. 실제 공유 가능한 토큰과 배포 자료는 같은 빌드의 S2를 재사용한다.
+- Publish 빌드가 데이터 · 규칙 모듈을 대리 모듈로 바꿔 첫 로드에서 뺀다. 소스의 결합 (`compositionRoot.ts` 등) 은 그대로다 — 설계의 등록부는 만들지 않았다 (breakdown §14.2).
+- 결정 7 (S2 기준 차이값) 은 적용하지 않았다 — 전송 차이도 메모리 공유도 없다. 내장 shadcn 은 전과 같이 전체 정의와 CSS 를 싣는다.
 - 암묵 의존이 빌드가 만든 표로 드러난다.
 - 이미 내보낸 파일도 형식 변경 없이 문서 범위 설치를 사용한다. 파일에 포함되어 이미 받은 데이터는 전송 절감에서 제외한다.
 
 ### Negative
 
 - 등록부 계약 · 의존 표 생성 · 전체 설치 모듈이라는 장치가 늘고, 새 진입 (HTML · worker · 하니스 페이지) 은 전체 설치 모듈을 import 해야 한다 (아이콘 등록부에서 이미 겪은 규칙).
-- 새 컴포넌트를 만들 때 「실행 중에 만드는 UI」 와 type 기능을 선언해야 한다. 빠뜨리면 G3 가 잡는다.
+- 새 컴포넌트를 만들 때 Publish 선언 (원본 · rule 행 · unit 목록 · 기능 감지) 을 확인해야 한다 (`component-design` skill 의 `registration.md`). 상수 id 읽기와 unit 목록은 테스트 · pre-push 가 잡는다.
 - Publish 의 요청이 「JS 한 묶음」 에서 「core → 묶음」 두 단계가 된다.
 - Preview 와 Publish 가 설치 범위에서 달라진다. 결과의 동일성은 Gate 가 지킨다.
-- core에 기본 S2의 문서 검증 목록을 싣는다. 저장형 set은 전체 토큰을 계산하고 순서를 보존하는 비용이 든다. 공통 항목을 공유해도 이 계산은 필요하다.
+- core에 기본 S2의 문서 검증 목록을 싣는다. 저장형 set은 전체 토큰을 계산하고 순서를 보존하는 비용이 든다.
 - 저장형 set의 검증에는 S2 rule 표 전체가 필요하다. 이때 S2 표 자체의 절감분(약 52 kB gzip)은 없다. 새로 받을 기준 자료가 크면 전체 동봉 방식이 더 작을 수 있다.
 - 기본 진입 CSS는 한 장(약 79 kB gzip)을 유지한다. set의 동봉 CSS는 별도로 측정한다. 여러 페이지 문서는 기본적으로 모든 페이지의 실행 코드를 처음에 받는다.
 - 큰 파일 넷을 여러 단계에 걸쳐 고친다. 그동안 다른 작업과의 충돌 관리가 필요하다.

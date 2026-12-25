@@ -69,6 +69,11 @@ function fileOf(
  */
 async function startDocumentRequests(text: string): Promise<void> {
   const config = definitionDataConfig();
+  // The app asks for the theme ladders with the library (`openProject.ts` — every load), a chunk it
+  // otherwise finds only after its data is installed.
+  void import("../../../packages/shared/src/catalog/runtime/ladderGenerate").catch(
+    () => {},
+  );
   const file = fileOf(text);
   const document = file?.document;
   const scoped =

@@ -111,6 +111,9 @@ const artifact = {
   bootStaticImports: bootChunk
     ? bootChunk.imports.map((file) => file.replace(/-[\w-]{8}\.js$/, ""))
     : ["(부팅 청크 없음)"],
+  bootDynamicImports: (bootChunk?.dynamicImports ?? []).map((file) =>
+    file.replace(/-[\w-]{8}\.js$/, ""),
+  ),
   html: {
     stylesheets: [
       ...htmlText.matchAll(

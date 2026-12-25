@@ -11,17 +11,17 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const sample = () =>
+const sample = (name: "simple" | "form") =>
   JSON.parse(
     readFileSync(
-      resolve(import.meta.dirname, "../__tests__/fixtures/adr353/simple.json"),
+      resolve(import.meta.dirname, `../__tests__/fixtures/adr353/${name}.json`),
       "utf8",
     ),
   );
 
-/** The simple sample with a second page (`#/two`) holding one Gantt. */
-function twoPages(): string {
-  const file = sample();
+/** A sample with a second page (`#/two`) holding one Gantt. */
+function twoPages(name: "simple" | "form" = "simple"): string {
+  const file = sample(name);
   const entries = file.document.entries as Record<string, any>;
   const project = Object.values(entries).find(
     (entry) => entry.kind === "project",
@@ -72,7 +72,10 @@ afterEach(() => {
 });
 
 /** `<App />` of a new module graph, its first page drawn. */
-async function mountApp(planMissesUnits: boolean) {
+async function mountApp(
+  planMissesUnits: boolean,
+  name: "simple" | "form" = "simple",
+) {
   vi.resetModules();
   const planned: string[][] = [];
   if (planMissesUnits)
@@ -86,7 +89,7 @@ async function mountApp(planMissesUnits: boolean) {
         },
       };
     });
-  const text = twoPages();
+  const text = twoPages(name);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   /** Requests for the project file (nothing else is fetched here). */
   const requests: string[] = [];
@@ -175,6 +178,66 @@ describe("a Publish tab that lacks a unit while it fills a page (ADR-353 결정 
     await app.unmount();
   }, 120_000);
 
+  // §7.2 — what the visitor typed and where they are: the same as in a tab that missed nothing.
+  it("keeps the typed values and the path over the recovery", async () => {
+    const visit = async (planMissesUnits: boolean) => {
+      location.hash = "";
+      const app = await mountApp(planMissesUnits, "form");
+      const { act } = await import("react");
+      const fields = () => ({
+        texts: [
+          ...app.host.querySelectorAll<HTMLInputElement>(
+            'input:not([type="checkbox"]):not([type="hidden"]), textarea',
+          ),
+        ].map((input) => input.value),
+        checked: [
+          ...app.host.querySelectorAll<HTMLInputElement>(
+            'input[type="checkbox"]',
+          ),
+        ].map((input) => input.checked),
+      });
+      const typed = app.host.querySelector<HTMLInputElement>(
+        'input:not([type="checkbox"]):not([type="hidden"])',
+      )!;
+      const box = app.host.querySelector<HTMLInputElement>(
+        'input[type="checkbox"]',
+      )!;
+      await act(async () => {
+        // (React reads a typed value from the native setter's `input` event)
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(typed, "kept@example.com");
+        typed.dispatchEvent(new Event("input", { bubbles: true }));
+        box.click();
+      });
+      const before = fields();
+      await app.go("#/two");
+      await app.settle(() => expect(app.host.textContent).toContain("Today"));
+      const there = location.hash;
+      await app.go("#/");
+      await app.settle(() =>
+        expect(app.host.querySelector("input")).not.toBeNull(),
+      );
+      const seen = {
+        before,
+        there,
+        after: fields(),
+        requests: app.requests.length,
+        missed: app.problems.some((text) => /not installed/.test(text)),
+      };
+      await app.unmount();
+      return seen;
+    };
+    const control = await visit(false);
+    const recovered = await visit(true);
+    // (the control keeps what was typed — else the comparison says nothing)
+    expect(control.after.texts).toContain("kept@example.com");
+    expect(control.missed).toBe(false);
+    expect(recovered.missed).toBe(true);
+    expect({ ...recovered, missed: false }).toEqual(control);
+  }, 180_000);
+
   it("with the fallback off the miss is not hidden", async () => {
     (
       globalThis as { __compositionScopeRecovery?: boolean }
@@ -189,4 +252,122 @@ describe("a Publish tab that lacks a unit while it fills a page (ADR-353 결정 
     expect(app.host.textContent).not.toContain("Today");
     await app.unmount();
   }, 120_000);
+});
+
+// §7.2 · G5 — a miss in a mounted view that has been used: the whole data arrives and the same
+// session is drawn again. What the visitor did stays, and nothing is sent again.
+describe("a Publish tab that lacks a unit after the visitor used the page", () => {
+  it("keeps the sort · the typed value and sends no request again", async () => {
+    const visit = async (miss: boolean) => {
+      vi.resetModules();
+      const text = readFileSync(
+        resolve(
+          import.meta.dirname,
+          "../__tests__/fixtures/adr353/interactive.json",
+        ),
+        "utf8",
+      );
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const sent: string[] = [];
+      vi.stubGlobal("fetch", async (url: unknown, init?: RequestInit) => {
+        const href = String(url);
+        if (!href.startsWith("https://api.example.test"))
+          return new Response(text, { status: 200 });
+        sent.push(`${init?.method ?? "GET"} ${href} ${String(init?.body)}`);
+        return new Response("{}", {
+          headers: { "content-type": "application/json" },
+        });
+      });
+      const problems: string[] = [];
+      const record = (...parts: unknown[]) =>
+        problems.push(parts.map(String).join(" "));
+      vi.spyOn(console, "error").mockImplementation(record);
+      vi.spyOn(console, "warn").mockImplementation(record);
+      const { act } = await import("react");
+      const { createRoot } = await import("react-dom/client");
+      const { App } = await import("../App");
+      const slots =
+        await import("../../../../packages/shared/src/catalog/scope/featureSlots");
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = createRoot(host);
+      await act(async () => root.render(<App />));
+      const settle = (check: () => void) =>
+        vi.waitFor(
+          async () => {
+            await act(async () => {});
+            check();
+          },
+          { timeout: 30_000 },
+        );
+      const button = () =>
+        [...host.querySelectorAll("button")].find((element) =>
+          element.textContent!.includes("Button"),
+        )!;
+      const header = () =>
+        [...host.querySelectorAll<HTMLElement>('[role="columnheader"]')].find(
+          (element) => element.hasAttribute("aria-sort"),
+        )!;
+      await settle(() => expect(host.textContent).toContain("Bora"));
+      const input = host.querySelector<HTMLInputElement>(
+        'input:not([type="checkbox"]):not([type="hidden"])',
+      )!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(input, "kept");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => header().click());
+      await act(async () => button().click());
+      await settle(() => expect(sent).toHaveLength(1));
+      const state = () => ({
+        sort: header().getAttribute("aria-sort"),
+        rows: [...host.querySelectorAll('[role="row"]')].map(
+          (row) => row.textContent,
+        ),
+        typed: host.querySelector<HTMLInputElement>(
+          'input:not([type="checkbox"]):not([type="hidden"])',
+        )!.value,
+      });
+      const before = state();
+      if (miss) {
+        let absent = 0;
+        while (slots.featureModuleInstalled(absent)) absent += 1;
+        await act(async () => {
+          expect(() => slots.featureExport(absent, 0)()).toThrow(
+            /not installed/,
+          );
+        });
+        // The view is drawn again once the whole data and every unit are in — a state read before
+        // that compares nothing.
+        await settle(() => expect(input.isConnected).toBe(false));
+      }
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 50));
+      });
+      const after = state();
+      const sentAfterRecovery = [...sent];
+      // (the page still works: one press, one more request)
+      await act(async () => button().click());
+      await settle(() => expect(sent).toHaveLength(2));
+      const seen = { before, after, sentAfterRecovery, sent: [...sent] };
+      const warned = problems.some((line) => /not installed/.test(line));
+      await act(async () => root.unmount());
+      host.remove();
+      sessionStorage.clear();
+      vi.restoreAllMocks();
+      return { seen, warned };
+    };
+    const control = await visit(false);
+    const recovered = await visit(true);
+    // (the control holds a sort and the typed value — else the comparison says nothing)
+    expect(control.seen.before.sort).toBe("ascending");
+    expect(control.seen.before.typed).toBe("kept");
+    expect(control.warned).toBe(false);
+    expect(recovered.warned).toBe(true);
+    expect(recovered.seen).toEqual(control.seen);
+    expect(control.seen.after).toEqual(control.seen.before);
+  }, 180_000);
 });

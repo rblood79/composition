@@ -58,6 +58,8 @@ let artifact: {
   cssPreloadFiles: string[];
   /** 부팅 진입 청크가 정적으로 읽는 청크. */
   bootStaticImports: string[];
+  /** 부팅 진입 청크가 앱과 나란히 요청하는 청크. */
+  bootDynamicImports: string[];
   html: {
     stylesheets: string[];
     moduleScripts: string[];
@@ -233,6 +235,11 @@ describe("Publish 산출물 — ADR-353 G6", () => {
 
   it("부팅 청크는 앱의 청크를 정적으로 읽지 않는다 (앱보다 먼저 실행된다)", () => {
     expect(artifact.bootStaticImports).toEqual([]);
+  });
+
+  // (앱은 library 와 함께 늘 테마 사다리를 기다린다 — 정의 자료를 설치한 뒤에야 찾으면 첫 화면이 그만큼 늦다)
+  it("부팅 청크가 테마 사다리를 앱과 나란히 요청한다", () => {
+    expect(artifact.bootDynamicImports).toContain("assets/ladderGenerate");
   });
 
   it("전체 설치 모듈은 Publish 빌드에 없다 — family 는 문서가 쓰는 것만 받는다", () => {
