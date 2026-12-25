@@ -1,0 +1,1 @@
+{"trees":{},"rules":{"SelectionIndicator":{"defaultVariant":"default","defaultSize":"M","variants":{"default":{"paint":{"backgroundColor":{"default":"{color.neutral}","isDisabled":"{color.disabled}"}}}},"sizes":{"M":{"height":0,"borderRadius":"{radius.full}"}},"structure":{"archetype":"default","element":"div"}}},"originDefinitions":[],"originTemplates":[]}

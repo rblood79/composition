@@ -1,0 +1,1 @@
+{"trees":{},"rules":{"DisclosureHeader":{"defaultSize":"M","variants":{},"sizes":{"M":{"height":0,"fontSize":"{typography.text-base}","borderRadius":"{radius.none}"}},"structure":{"archetype":"container","element":"div","containerStyles":{"display":"flex","flexDirection":"row","alignItems":"center","gap":"var(--spacing-xs)"}}}},"originDefinitions":[],"originTemplates":[]}

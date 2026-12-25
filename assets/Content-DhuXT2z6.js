@@ -1,0 +1,1 @@
+import{$i as e,da as t}from"./publish-Bnv2xImT.js";var n=e();function r(e){return(0,n.jsx)(t,{...e,className:`react-aria-Text`})}export{r as t};

@@ -1,0 +1,1 @@
+export{t as DOM_FAMILY}from"./tabs-5N2_JDs2.js";
