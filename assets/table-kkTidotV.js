@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./table-CGTIRg9Q.js";
