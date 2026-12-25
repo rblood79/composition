@@ -1,1 +1,0 @@
-import{Kd as e}from"./publish-DnMMuG8n.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

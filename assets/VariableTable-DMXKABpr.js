@@ -1,1 +1,0 @@
-export{t as VariableTable}from"./VariableTable-PTZG1Af0.js";

@@ -1,0 +1,1 @@
+{"trees":{},"rules":{},"bindings":{"ColorSwatchPickerItem":{"source":{"kind":"internal","renderer":"colorswatchpickeritem"},"props":{"accepts":{"color":{"kind":"color","label":"Color","section":"content"},"isDisabled":{"kind":"boolean","label":"Disabled","section":"state"}},"toRacProps":"default"}}},"originDefinitions":[],"originTemplates":[]}

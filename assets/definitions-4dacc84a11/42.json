@@ -1,0 +1,1 @@
+{"trees":{},"rules":{},"bindings":{"CheckboxItems":{"source":{"kind":"internal","renderer":"checkboxitems"},"props":{"accepts":{"size":{"kind":"size","label":"Size","section":"appearance","default":"M","editorHidden":true}},"toRacProps":"default"}}},"originDefinitions":[],"originTemplates":[]}

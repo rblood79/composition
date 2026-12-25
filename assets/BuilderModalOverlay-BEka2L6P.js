@@ -1,0 +1,1 @@
+import{K as e}from"./aria-runtime-CUS4I70b.js";import{t}from"./jsx-runtime-BB9-612F.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,"data-shortcut-modal":`true`})}export{r as t};

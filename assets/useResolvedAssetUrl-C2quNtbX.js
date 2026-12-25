@@ -1,1 +1,0 @@
-import{o as e}from"./rolldown-runtime-BCiCTKAo.js";import{Fa as t}from"./aria-runtime-DvnCKdB2.js";import{i as n,o as r}from"./assetRef-BEXmj09c.js";var i=e(t(),1);function a(e){return(0,i.useSyncExternalStore)(r,()=>n(e))}export{a as t};

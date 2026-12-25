@@ -1,1 +1,0 @@
-import{o as e}from"./rolldown-runtime-BCiCTKAo.js";import{Fa as t}from"./aria-runtime-DvnCKdB2.js";var n=e(t(),1);function r(e,t,r){return r?r(t,void 0):(0,n.createElement)(e,t)}function i(e,t){if(t!==void 0)return t.split(` `).includes(e)?t:`${e} ${t}`}function a(e,t){for(let n of t)delete e[n]}export{r as n,i as r,a as t};

@@ -1,0 +1,1 @@
+{"trees":{},"rules":{},"bindings":{"RadioButton":{"source":{"kind":"internal","renderer":"radiobutton"},"props":{"accepts":{"size":{"kind":"size","label":"Size","section":"appearance","default":"M","editorHidden":true}},"toRacProps":"default"}}},"originDefinitions":[],"originTemplates":[]}

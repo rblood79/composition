@@ -1,0 +1,1 @@
+import{a as e,i as t,n}from"./domFamilyState-BT94PnRH.js";var r={};function i(e){Object.assign(r,e)}function a(t){let i=e(`parts`,t);if(!i||n(i))return r[t]}function o(e){t(`parts`,e);let n=r[e];if(n===void 0)throw Error(`CATALOG_DOM_PART_UNKNOWN:${e}`);return n}export{a as n,i as r,o as t};

@@ -1,0 +1,1 @@
+export{t as DOM_FAMILY}from"./table-wb5cXGO5.js";

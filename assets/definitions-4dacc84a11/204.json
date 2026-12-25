@@ -1,0 +1,1 @@
+{"trees":{},"rules":{},"bindings":{"UnavailableMenuItemTrigger":{"source":{"kind":"internal","renderer":"unavailablemenuitemtrigger"},"props":{"accepts":{"isUnavailable":{"kind":"boolean","label":"Unavailable","section":"state","default":false}},"toRacProps":"default"}}},"originDefinitions":[],"originTemplates":[]}

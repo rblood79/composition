@@ -1,0 +1,1 @@
+{"trees":{},"rules":{},"bindings":{"CalendarYearPicker":{"source":{"kind":"internal","renderer":"calendaryearpicker"},"props":{"accepts":{"visibleYears":{"kind":"number","label":"Visible Years","section":"content","default":20,"min":1,"step":1}},"toRacProps":"default"}}},"originDefinitions":[],"originTemplates":[]}

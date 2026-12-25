@@ -1,0 +1,1 @@
+{"trees":{},"rules":{},"bindings":{"Toast":{"source":{"kind":"internal","renderer":"toast"},"props":{"accepts":{"variant":{"kind":"variant","label":"Variant","section":"appearance","default":"info"}},"toRacProps":"default"}}},"originDefinitions":[],"originTemplates":[]}
