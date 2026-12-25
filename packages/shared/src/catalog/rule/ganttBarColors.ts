@@ -18,10 +18,17 @@ function readBadgeColors(
 }
 /** The active set's Badge fills (ADR-345 — a set may change the fill, not the variant names). */
 const badgeColors = derivedFromActiveSet(readBadgeColors);
-/** The Badge's color names — D2 variant choices, the same in every set (V6). */
-export const ganttBadgeColors = [
-  ...readBadgeColors(SPECTRUM2_DESIGN_SYSTEM.table).keys(),
-];
+let badgeColorNames: readonly string[] | undefined;
+/**
+ * The Badge's color names — D2 variant choices, the same in every set (V6). Read on the first call,
+ * not at module load: a Publish document installs the Badge row with its scope (ADR-353 Phase 3 —
+ * `scope/openedOrigins.ts` declares the read for the types that color with it).
+ */
+export function ganttBadgeColors(): readonly string[] {
+  return (badgeColorNames ??= [
+    ...readBadgeColors(SPECTRUM2_DESIGN_SYSTEM.table).keys(),
+  ]);
+}
 export const GANTT_DEFAULT_COLOR = "gray";
 export const GANTT_BAR_OPACITY = {
   base: 0.2,

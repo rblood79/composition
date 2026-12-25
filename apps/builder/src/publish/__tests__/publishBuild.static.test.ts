@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import type { UserConfig, UserConfigExport } from "vite";
 import builderConfig from "../../../vite.config";
 import publishConfig from "../../../vite.publish.config";
+import { PUBLISH_DEFINITION_SEAMS } from "../../../vite.publishDefinitions";
 
 const BUILDER = resolve(import.meta.dirname, "../../..");
 const BUILD = { command: "build", mode: "production" } as const;
@@ -151,6 +152,36 @@ describe("Publish 단독 빌드", () => {
     expect(undeclared).toEqual([]);
     // (the scan reads something: the two modules that install every family, and the test setups)
     expect(seen).toBeGreaterThanOrEqual(2);
+  });
+
+  // ADR-353 Phase 3 — the Publish build reads the rule table · the origin library through the two
+  // seams' Publish bodies. A name the whole body exports and the Publish body lacks would be an
+  // undefined import in the Publish build only.
+  it("Publish 빌드가 바꿔 묶는 이음매 둘 — 범위판이 전체판의 export 를 모두 낸다", async () => {
+    const plugins = ((await resolved(publishConfig)).plugins ?? [])
+      .flat()
+      .map((plugin) => (plugin as { name?: string } | null)?.name);
+    expect(plugins).toContain("composition:publish-definition-seams");
+    expect(plugins).toContain("composition:publish-definition-data");
+    expect(plugins).toContain("composition:publish-entry-imported-first");
+    const exportsOf = (file: string) =>
+      [
+        ...readFileSync(file, "utf8").matchAll(
+          /export (?:function|const|class|let) ([\w$]+)|export \{[^}]* as ([\w$]+) \}/g,
+        ),
+      ]
+        .map((match) => match[1] ?? match[2])
+        .sort();
+    const seams = Object.entries(PUBLISH_DEFINITION_SEAMS);
+    expect(seams).toHaveLength(2);
+    for (const [whole, scoped] of seams) {
+      const names = exportsOf(whole);
+      expect(names.length, whole).toBeGreaterThan(0);
+      expect(
+        names.filter((name) => !exportsOf(scoped).includes(name)),
+        whole,
+      ).toEqual([]);
+    }
   });
 
   it("build 스크립트가 Builder 다음에 Publish 를 빌드한다", () => {

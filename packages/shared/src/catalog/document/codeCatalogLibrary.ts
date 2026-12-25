@@ -54,9 +54,10 @@ import {
   type ConditionSet,
 } from "../rule/conditionTree";
 import {
-  REUSABLE_ORIGIN_DEFINITIONS,
-  REUSABLE_ORIGIN_TEMPLATES,
-} from "./generated/reusableOriginLibrary";
+  originDefinitions,
+  originLibraryTemplates,
+  originTemplates,
+} from "./originLibrarySource";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type {
   CatalogLibraryScope,
@@ -1103,7 +1104,7 @@ export function codeCatalogLibraryInputs(
 ): CodeCatalogLibraryInputs {
   const inScope = (id: string) =>
     !scoped || scoped.scope.definitions.has(id as LibraryDefinitionId);
-  let templates = selectionItemTemplates(REUSABLE_ORIGIN_TEMPLATES);
+  let templates = originLibraryTemplates();
   const tokens = new Map<LibraryTokenId, LibraryToken>();
   const textDefinitions = CODE_CATALOG_SUPPORTED_TYPES.filter((type) =>
     inScope(catalogTypeDefinitionId(type)),
@@ -1119,7 +1120,8 @@ export function codeCatalogLibraryInputs(
           .map((id) => id.slice("lib:definition:type-".length)),
       )
     : new Set([
-        ...REUSABLE_ORIGIN_TEMPLATES.map((template) => template.definitionId)
+        ...originTemplates()
+          .map((template) => template.definitionId)
           .filter((id) => id.startsWith("lib:definition:type-"))
           .map((id) => id.slice("lib:definition:type-".length)),
         ...registeredCatalogTypes().filter(
@@ -1153,7 +1155,7 @@ export function codeCatalogLibraryInputs(
         withRuleBox(definition, theme, tokens),
       ),
       ...[
-        ...REUSABLE_ORIGIN_DEFINITIONS,
+        ...originDefinitions(),
         GANTT_TABLE_DEFINITION,
         GANTT_EDITOR_DEFINITION,
         eventEditorDefinition,
@@ -1177,7 +1179,9 @@ export function codeCatalogLibraryInputs(
     "lib:template:component-table",
     "lib:template:component-gantt",
   ] as const) {
-    const host = templateMap.get(id)!;
+    // (ADR-353 — a document without a Table · Gantt holds neither host: nothing to hang the parts on)
+    const host = templateMap.get(id);
+    if (!host) continue;
     const slot = columnFilterSlot(id);
     templateMap.set(slot.id, slot);
     const menus = tableMenuKinds.map((kind) => {
@@ -1192,7 +1196,7 @@ export function codeCatalogLibraryInputs(
       children: [...host.children, slot.id, ...menus, cell[0]!.id],
     });
   }
-  for (const definition of REUSABLE_ORIGIN_DEFINITIONS) {
+  for (const definition of originDefinitions()) {
     // (out of the scope: its tree's definition names are not all here — and its templates are cut)
     if (!inScope(definition.id)) continue;
     if (!catalogHasSlotContract(definition.name) || !definition.templateRootId)

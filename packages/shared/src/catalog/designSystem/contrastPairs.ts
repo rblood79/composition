@@ -22,6 +22,10 @@ import {
   isValueCondition,
   type ConditionSet,
 } from "../rule/conditionTree";
+import {
+  defaultRuleTableEpoch,
+  requireWholeDefaultRuleTable,
+} from "./defaultRuleTableSource";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ContrastPair } from "./types";
 
@@ -187,10 +191,16 @@ export function pairKey(pair: Pick<ContrastPair, "foreground" | "background">) {
 }
 
 let defaultPairs: ReadonlySet<string> | undefined;
+/** The table the pairs were read from (ADR-353 — a Publish tab installs rows). */
+let defaultPairsEpoch = -1;
 /** The pairs of the default table — a set keeps only the new ones (V5 · hydrate). */
 export function defaultPairKeys(): ReadonlySet<string> {
-  defaultPairs ??= new Set(
-    tableContrastPairs(SPECTRUM2_DESIGN_SYSTEM.table).map(pairKey),
-  );
+  if (!defaultPairs || defaultPairsEpoch !== defaultRuleTableEpoch()) {
+    requireWholeDefaultRuleTable("defaultPairKeys");
+    defaultPairsEpoch = defaultRuleTableEpoch();
+    defaultPairs = new Set(
+      tableContrastPairs(SPECTRUM2_DESIGN_SYSTEM.table).map(pairKey),
+    );
+  }
   return defaultPairs;
 }

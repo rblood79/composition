@@ -37,6 +37,10 @@ import {
 import { ruleConditionIssues } from "./conditionConsumers";
 import { ruleForegroundIssues } from "./contrastPairs";
 import { DESIGN_SYSTEM_ID_PATTERN } from "./defaultId";
+import {
+  defaultRuleTableEpoch,
+  requireWholeDefaultRuleTable,
+} from "./defaultRuleTableSource";
 import { replacementRefusal } from "./replacement";
 import { catalogSharedRootOwner } from "./sharedRoot";
 import { DEFAULT_DESIGN_SYSTEM_ID, SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
@@ -128,8 +132,11 @@ const refHead = (category: string, name: string) =>
     : category;
 
 let shape: RuleShape | undefined;
+/** The table the shape was read from (ADR-353 — a Publish tab installs rows: `defaultRuleTableEpoch`). */
+let shapeEpoch = -1;
 function ruleShape(): RuleShape {
-  if (shape) return shape;
+  if (shape && shapeEpoch === defaultRuleTableEpoch()) return shape;
+  shapeEpoch = defaultRuleTableEpoch();
   const places = new Set<string>();
   const selectors = new Map<string, Set<string>>();
   const refHeads = new Set<string>();
@@ -893,6 +900,8 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
 export function validateDesignSystem(
   definition: unknown,
 ): DesignSystemRejection[] {
+  // (the checks walk the default table: a table that holds only a document's rows is not it)
+  requireWholeDefaultRuleTable("validateDesignSystem");
   const out: DesignSystemRejection[] = [];
   if (!isRecord(definition))
     return [{ check: "shape", path: "", message: "not an object" }];

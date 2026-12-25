@@ -35,7 +35,15 @@ import {
 } from "./catalogProject";
 import { createPublishedSession } from "./catalogSession";
 import { CatalogDomFamilyBoundary } from "../../../packages/shared/src/catalog/runtime/domFamilyBoundary";
-import { openCatalogProject } from "./openProject";
+import {
+  CatalogRuleNotInstalledError,
+  setRuleRowMissHandler,
+} from "../../../packages/shared/src/catalog/scope/scopedRuleTableSource";
+import {
+  installWholeDefinitionData,
+  markWholeNextLoad,
+} from "./definitionData";
+import { catalogScopeRecovery, openCatalogProject } from "./openProject";
 import { usePublishStrings } from "./i18n";
 import { PublishErrorBoundary } from "./PublishErrorBoundary";
 import "pretendard/dist/web/static/pretendard.css";
@@ -214,10 +222,21 @@ export function App() {
   const lifecycle = useRef({
     generation: 0,
     accepted: undefined as PublishedProject | undefined,
+    /** What the running · shown load opened (a load with the whole data opens it again). */
+    source: undefined as string | File | undefined,
+    /** The generation whose view is mounted (`setView`) — a miss before it is the load's own. */
+    shown: undefined as number | undefined,
+    /** The generation whose load is opened again with the whole data (a miss while it was made). */
+    wholeRetry: undefined as number | undefined,
+    /** The whole data is being installed after a miss (once per tab). */
+    wholeRecovery: undefined as Promise<void> | undefined,
   });
+  /** Raised after a miss in a mounted view: the same session is drawn again with the whole data. */
+  const [redraw, setRedraw] = useState(0);
   const load = useCallback(
     async (source: string | File, optional = false) => {
       const own = ++lifecycle.current.generation;
+      lifecycle.current.source = source;
       let project: LoadedCatalogProject | undefined;
       // (Before the first await — the file's read is the first step now, and opening another file
       //  shows as loading from its read on. The first load starts with these values: no change.)
@@ -303,10 +322,15 @@ export function App() {
           document.head.appendChild(style);
         }
         style.textContent = fontCss;
+        lifecycle.current.shown = own;
         setView(publication);
         previous?.dispose();
       } catch (cause) {
         project?.dispose();
+        // (a row the scope did not install was read while this load made its session: the same file
+        //  is opened again once the whole data is here — the handler below. This attempt's failure
+        //  is not shown; a failure to get the whole data is.)
+        if (lifecycle.current.wholeRetry === own) return;
         if (
           own === lifecycle.current.generation &&
           !(
@@ -322,6 +346,41 @@ export function App() {
     },
     [lifecycle],
   );
+  // ADR-353 Phase 3 — a rule row the document's scope did not install was read. The tab's next load
+  //   installs every definition (결정 4), and this one gets the whole data now:
+  //   - read while the load was making its session (nothing is mounted): the same file is opened
+  //     again from the start (결정 8 (가));
+  //   - read by a mounted view: the same session is drawn again — its path · values · submissions are
+  //     the session's and stay; no rule runs twice.
+  useEffect(() => {
+    setRuleRowMissHandler((type) => {
+      markWholeNextLoad();
+      console.warn(
+        `[publish] the rule row of ${type} was not installed for this document — the next load installs every definition`,
+      );
+      const state = lifecycle.current;
+      if (!catalogScopeRecovery() || state.wholeRecovery) return;
+      const started = state.generation;
+      const mounted = state.shown === started;
+      if (!mounted) state.wholeRetry = started;
+      state.wholeRecovery = installWholeDefinitionData().then(
+        () => {
+          // (another file was opened meanwhile: its load is the one that counts)
+          if (state.generation !== started) return;
+          if (mounted) setRedraw((count) => count + 1);
+          else if (state.source !== undefined) void load(state.source);
+        },
+        (cause: unknown) => {
+          state.wholeRecovery = undefined;
+          if (state.generation !== started) return;
+          state.wholeRetry = undefined;
+          setLoading(false);
+          setError(cause instanceof Error ? cause.message : String(cause));
+        },
+      );
+    });
+    return () => setRuleRowMissHandler(undefined);
+  }, [load, lifecycle]);
   useEffect(() => {
     injectGoogleFontsCss();
     const source = new URLSearchParams(location.search).get("project");
@@ -353,8 +412,17 @@ export function App() {
       {loading && <p role="status">{t("loadingProject")}</p>}
       {session ? (
         <PublishErrorBoundary
-          key={view!.key}
-          fallback={(cause) => failure(cause.message)}
+          key={`${view!.key}:${redraw}`}
+          fallback={(cause) =>
+            // (a missing rule row: the whole data is on its way, and this view is drawn again)
+            cause instanceof CatalogRuleNotInstalledError &&
+            lifecycle.current.wholeRecovery ? (
+              <p role="status">{t("loadingProject")}</p>
+            ) : // (the load's own error is shown above — one error screen, not two)
+            error ? null : (
+              failure(cause.message)
+            )
+          }
         >
           <PublishedView
             session={session}

@@ -34,7 +34,7 @@ function useBadgeColorNames(): NamedColorSections {
           "#00000000",
       );
     return variantGridSections(
-      ganttBadgeColors.map((value) => ({ value })),
+      ganttBadgeColors().map((value) => ({ value })),
     ).map((section) =>
       section.map((value) => ({
         value,

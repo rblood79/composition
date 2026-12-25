@@ -151,7 +151,7 @@ export function useGanttDialogChoices(
   });
   const colorLabel = (key = GANTT_DEFAULT_COLOR) =>
     names[key] ??
-    (ganttBadgeColors.includes(key)
+    (ganttBadgeColors().includes(key)
       ? key.charAt(0).toUpperCase() + key.slice(1)
       : key);
   // 의미 키와 선택 상태는 option이 읽어 주며 swatch는 장식이다.
@@ -191,9 +191,9 @@ export function useGanttDialogChoices(
       children = prior.children;
     } else {
       const choices =
-        original && !ganttBadgeColors.includes(original)
-          ? [original, ...ganttBadgeColors]
-          : ganttBadgeColors;
+        original && !ganttBadgeColors().includes(original)
+          ? [original, ...ganttBadgeColors()]
+          : ganttBadgeColors();
       const rows = choices.map((key) => ({
         key,
         label: colorLabel(key),

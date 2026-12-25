@@ -39,6 +39,18 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 > - **보강 (2026-12-25 · push 뒤 — [breakdown §12.11](design/353-publish-document-scoped-install-breakdown.md#1211-phase-2-보강-2026-12-25--push-뒤))**: Phase 2 가 Builder · Preview 의 진입에 전체 설치를 정적으로 실어 초기 번들을 키운 것을 되돌렸고 (Preview 진입 1,064 → 108 kB · Builder 1,916 → 1,669 kB), Publish 첫 로드에 남아 있던 RAC 의 목록 · overlay 를 뺐다. 단순 문서 첫 로드 JS **739,003 B (−26.5 %)** · 폼 936,279 B, 첫 화면 단순 2,433 · 2,477 ms · 폼 2,935 · 2,923 ms (Phase 1 은 같은 시점 2,789 · 2,823 / 3,002 · 2,997 ms). family 절반 이상이 같이 쓰는 RAC 모듈은 한 청크다 — 없으면 전체 팔레트가 +3.5 % 로 허용 폭을 넘는다 (지금 +2.5 %). **목표까지 약 35 kB, 전체 팔레트의 허용 폭은 6.6 kB 남았다.**
 > - 다음: Phase 3 (정의 평면 — 의존 표 · 검증 목록을 산출물에 싣고 rule 행 · origin template · binding 을 범위로 받는다).
 
+> **Phase 3 닫힘 (2026-12-25 · G1 · G2 · G4 · G5 · G6 의 Phase 3 몫 통과)** — Publish 가 rule 표와 origin library 를 문서 단위로 받는다. Builder · Preview 는 전체 그대로다. 기록은 [breakdown §13](design/353-publish-document-scoped-install-breakdown.md#13-phase-3-기록-2026-12-25).
+>
+> - **받는 단위**: 공용 바탕 (정의 30 개 이상의 닫힘에 드는 것) 한 덩어리와 정의마다의 자료 (그 닫힘의 나머지). 문서가 직접 가리키는 정의의 것만 받는다. rule 행은 저장형이고 (187 행이 왕복 뒤 원래 행과 같다) 자료는 빌드가 내는 JSON 파일이다 — rule 표 파일은 그대로다. 문서의 닫힘이 정확히 쓰는 자료는 단순 4.9 kB · 폼 29 kB 인데 DOM family 단위 묶음은 폼이 84 kB 를 받아 (전체 모듈 77 kB) 단위를 바꿨다.
+> - **같은 library · 같은 화면** (G1 · G2): 정의 411 개 단독과 조합 150 건에서 범위 자료로 만든 library 가 전체의 그 범위와 같고, 정의 411 개 × prop 선택지에서 범위 자료만 설치한 탭의 markup 이 전체 설치와 같다. 설치되지 않은 rule 행은 읽을 때 던진다 — 그리는 중 다른 type 의 행을 읽는 자리 일곱을 이 대조가 찾았다 (선언했다). 배포 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다.
+> - **크기 · 시간** (G4): 단순 문서 첫 로드 (JS + 정의 자료) **700,030 B (−30.4 %) — 목표 ≤ 704 kB 통과**. 첫 화면 (같은 시점 A/B) 단순 2,789 · 2,792 → 2,147 · 2,136 ms · 폼 2,970 · 2,970 → 2,687 · 2,674 ms (3 초 경계에서 벗어났다) · 전체 팔레트는 수신 JS +2.87 % (허용 +3 % — 여유 1.8 kB) · 첫 화면 같은 수준.
+> - **전체 경로**: 받을 자료가 전체 모듈보다 크거나 (전체 팔레트) 사이트가 다른 디자인 시스템 set 으로 그려지면 지금의 모듈을 한 청크로 받는다. set 이 있는 사이트의 정의 평면은 줄지 않는다.
+> - **복구** (G5): 자료를 받지 못하면 전체 자료로 처음부터 다시 연다. 설치되지 않은 행을 읽은 탭은 전체 자료를 받아 같은 session 을 다시 그리고, 다음 로드는 전체다.
+> - **청크 평가 순서 결함을 고쳤다**: 진입 청크와 차트 청크가 서로를 import 하는데, 부팅 모듈이 Chart family 를 진입보다 먼저 평가하게 되면 빈 화면이 됐다 (push 된 Phase 2 빌드에도 잠재 — Fast 4G · CPU 4 배에서 매번 재현). 진입을 import 하는 모든 청크가 진입을 맨 먼저 import 한다.
+> - **판독**: CRITICAL 2 (내장 set 사이트가 S2 로 그려짐 · toast 가 뜨면 페이지 전체 오류) · MEDIUM 1 · LOW 2 · 미확인 3 — 모두 수리.
+> - **가르지 않은 것**: binding (상한 25.6 kB — Phase 4 와 함께, 사용자 결정 2026-12-25) · 결정 7 의 차이 보관 (토큰 · 규칙만으로는 전송이 줄지 않는다 — CSS 와 함께 판정).
+> - 다음: Phase 4 (type 기능 · 데이터 엔진 · 제출기).
+
 > **설계 리뷰 Round 1 반영 (2026-12-25)** — 판독 codex · 판정 승인 보류 · HIGH 7 · MEDIUM 1 ([기록](reviews/353.md)). 여덟 건 모두 인용된 코드에서 확인하고 설계를 고쳤다.
 >
 > - h2 · h4 (범위가 검증 결과를 바꾼다): 검증 기준을 범위와 분리했다 — 결정 2 · 4 · 7, R11, G1.
@@ -284,6 +296,7 @@ D1 (DOM · 접근성) · D2 (prop 이름 · 값) · D3 (시각 값) 의 내용�
 - **Phase 1 (2026-12-25)** — 배포 설정 빌드를 기준선 빌드와 Chrome 159 · WebKit 27.2 에서 대조했다 (Playwright — 표본 셋의 DOM · 화면 캡처 차이 0, 프로젝트 파일 요청 68 번째 → 3 번째). 다른 에이전트 (evaluator) 가 dev 서버의 Builder 에서 Publish 열기 · Canvas · Preview · 파일 선택 · 잘못된 파일 · 없는 주소를 사용자 Chrome 으로 확인했다 — FAIL 0. 상세 [breakdown §11.5](design/353-publish-document-scoped-install-breakdown.md#115-브라우저-확인).
 - **Phase 2 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다 (Playwright — 표본 셋의 DOM 같음 · 화면 캡처 320 장 중 차이는 WebKit 의 1 장: 간트 「오늘 선」 이 캡처 사이에 움직인 것). 표본 문서에서 누를 수 있는 요소 (단순 1 · 폼 4 · 전체 팔레트 95) 를 열고 닫는 동안 family 누락 0 · 오류 0. 청크 요청을 한 번 실패시킨 뒤 새로고침하면 두 브라우저 모두 열린다 (진입 HTML 에 `modulepreload` 가 있을 때는 WebKit 이 다시 요청하지 않아 빈 화면이 남았다 — 뺐다). 다른 에이전트 (evaluator) 가 이 worktree 의 dev 서버에서 Builder 로 여섯 컴포넌트 문서를 만들어 Publish 로 열고 조작했다 — 요청된 family 10 개 (쓰지 않는 것 없음) · 경고 · 오류 0, Builder · Preview 는 전과 같다. FAIL 0. 상세 [breakdown §12](design/353-publish-document-scoped-install-breakdown.md#12-phase-2-기록-2026-12-25).
 - **Phase 2 보강 (2026-12-25)** — 배포 빌드의 Builder (Playwright · Chrome 159) 에서 새 프로젝트에 13 종을 놓고 Compare 의 Preview 와 헤더의 Publish 를 열었다: 둘 다 102 노드 · 같은 글자, Publish 가 요청한 family 15 개. Phase 1 빌드와 Chrome · WebKit 10 회씩 대조 — DOM 같음 · 캡처 320 장 차이 0. 표본 문서의 조작 (단순 1 · 폼 4 · 전체 팔레트 95) 에서 family 누락 0 · 오류 0, 청크 요청이 한 번 실패한 탭은 두 브라우저 모두 열린다 (WebKit 은 새로고침 · Chrome 은 재요청). 독립 확인은 다시 하지 않았다 (보이는 동작 변경 없음). 상세 [breakdown §12.11](design/353-publish-document-scoped-install-breakdown.md#1211-phase-2-보강-2026-12-25--push-뒤).
+- **Phase 3 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다 (Playwright — 표본 셋의 DOM 같음 · 화면 캡처 320 장 차이 0). 표본 문서의 조작 (단순 1 · 폼 4 · 전체 팔레트 95) 에서 누락 0 · 오류 0. 범위 탭에서 toast 가 뜨고 페이지가 남는다. shadcn set 의 사이트는 그 모양으로 그려진다 (버튼 radius 8 px — 기본 9999 px). 정의 자료 · 전체 자료 청크 · 진입 청크의 요청을 한 번 실패시켜도 첫 로드에 열린다. 배포 빌드의 Builder 에서 13 종을 놓고 Compare 의 Preview 와 헤더의 Publish 를 열었다 — 둘 다 102 노드. 다른 에이전트 (evaluator) 가 배포 빌드의 Publish 에서 폼 입력 · Select · 달력 · Checkbox · toast · shadcn · 전체 팔레트를 chrome-devtools-mcp 로 확인했다 — 12 항목 PASS · FAIL 0, dev 서버의 Builder 에서는 다섯 종의 Canvas · Preview 를 확인했고 헤더에서 연 Publish 탭은 확인하지 못했다 (미실행). 상세 [breakdown §13.9](design/353-publish-document-scoped-install-breakdown.md#139-실행-확인-2026-12-25).
 
 ## Consequences
 

@@ -179,11 +179,66 @@ const walkFamilies = (file) => {
   chunk.imports.forEach(walkFamilies);
 };
 for (const entry of familyEntries) walkFamilies(entry.fileName);
+// ADR-353 — every chunk that imports the entry's chunk imports it first: entered from any chunk, the
+// cycle between the entry and the chart chunks is evaluated from the entry's side (`vite.publish.config.ts`
+// `entryImportedFirst`).
+const entryChunk = [...chunks.values()].find(
+  (chunk) => chunk.isEntry && chunk.name === "publish",
+);
+const entryName = entryChunk.fileName.split("/").pop();
+const entryLate = [];
+let entryImporters = 0;
+for (const [file, chunk] of chunks) {
+  if (chunk === entryChunk || !chunk.imports.includes(entryChunk.fileName))
+    continue;
+  entryImporters += 1;
+  const first = /(?:from|import)"\.\/([^"]+)"/.exec(chunk.code)?.[1];
+  if (first !== entryName) entryLate.push(file.replace(/-[\w-]{8}\.js$/, ""));
+}
+// ADR-353 Phase 3 — the definition data: JSON files beside the chunks, and the whole data's chunk.
+const dataFiles = output
+  .filter(
+    (item) =>
+      item.type === "asset" &&
+      /assets\/definitions-[0-9a-f]+\/[^/]+\.json$/.test(item.fileName),
+  )
+  .map((item) => item.fileName);
+const wholeEntry = [...chunks.values()].find((chunk) =>
+  Object.keys(chunk.modules).some((id) =>
+    /catalog[\\/]generated[\\/]componentRulesTable\.ts$/.test(id),
+  ),
+);
+const wholeFiles = new Set();
+const walkWhole = (file) => {
+  const chunk = chunks.get(file);
+  if (!chunk || files.has(file) || wholeFiles.has(file)) return;
+  wholeFiles.add(file);
+  chunk.imports.forEach(walkWhole);
+};
+if (wholeEntry) walkWhole(wholeEntry.fileName);
+let wholeGzip = 0;
+for (const file of wholeFiles)
+  wholeGzip += gzipSync(chunks.get(file).code, { level: 9 }).length;
+const scopeFile = output.find(
+  (item) =>
+    item.type === "asset" &&
+    /definitions-[0-9a-f]+\/scope\.json$/.test(item.fileName),
+);
 process.stdout.write(
   JSON.stringify({
     files: files.size,
     gzip,
     artifact,
+    entryFirst: { chunks: entryImporters, late: entryLate.sort() },
+    definitionData: {
+      folders: [...new Set(dataFiles.map((name) => name.split("/")[1]))].length,
+      files: dataFiles.length,
+      scopeGzip: scopeFile
+        ? gzipSync(String(scopeFile.source), { level: 9 }).length
+        : 0,
+      wholeGzip,
+      wholeInFirstLoad: Boolean(wholeEntry && files.has(wholeEntry.fileName)),
+    },
     families: { entries: familyEntries.length, files: familyFiles.size },
     buttonFamily: buttonEntry
       ? [...buttonFamily].sort()

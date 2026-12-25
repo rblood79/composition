@@ -123,14 +123,22 @@ const sorted = (counts: Counts): Counts =>
 describe("ADR-345 reads that bypass the active design system set", () => {
   it("1. the build-time table and the default set by name — the definition, the default set and its seeds", () => {
     // (by any local name — `import { COMPONENT_RULES_TABLE as RULES }` counts too)
+    // (`DEFAULT_RULE_TABLE` — the same table as the default set reads it: `defaultRuleTableSource.ts`,
+    //  ADR-353)
     const EXPORTED = new Set([
       "COMPONENT_RULES_TABLE",
+      "DEFAULT_RULE_TABLE",
       "SPECTRUM2_DESIGN_SYSTEM",
     ]);
     const counts: Counts = {};
     for (const file of FILES) {
       const text = fs.readFileSync(path.join(ROOT, file), "utf8");
-      if (!/COMPONENT_RULES_TABLE|SPECTRUM2_DESIGN_SYSTEM/.test(text)) continue;
+      if (
+        !/COMPONENT_RULES_TABLE|DEFAULT_RULE_TABLE|SPECTRUM2_DESIGN_SYSTEM/.test(
+          text,
+        )
+      )
+        continue;
       const names = new Set([...EXPORTED, ...localNamesOf(file, EXPORTED)]);
       const n = identifierUses(
         file,
@@ -164,6 +172,11 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "packages/shared/src/catalog/rule/ganttBarColors.ts": 1,
       // The install seed of `{spacing.*}` (before any theme).
       "packages/shared/src/catalog/runtime/themeMaps.ts": 1,
+      // ADR-353 Phase 3 — the Publish build's definition data is made from the whole table and the
+      //   default set (build-time: `traceDefinitionReads` · the stored rows), and the Publish body
+      //   of the default table is the object the default set holds (filled by installs).
+      "packages/shared/src/catalog/scope/publishDefinitionData.ts": 2,
+      "packages/shared/src/catalog/scope/scopedRuleTableSource.ts": 2,
       // (2c) the default set's identity in the session switch: a library made elsewhere (a fixture)
       //   is the default set's, the default set's values are "no theme" (null install), its library
       //   is the session's (`prepareDesignSystemLibrary()`), its bundle is the static sheet, and the

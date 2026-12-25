@@ -4,7 +4,8 @@
  * S2) — the frozen S2 originals, never the token maps a theme install rewrites (a module re-run under
  * HMR after an install copies the same values). Its table is the build-time rule
  * table itself — the default set is not exported as a stored form (its getters and length refs
- * would be lost to JSON).
+ * would be lost to JSON). The table is read through `defaultRuleTableSource.ts` (ADR-353 — the
+ * Publish build fills it with the rows a document needs).
  */
 import {
   S2_BORDER_WIDTH_TOKENS,
@@ -21,7 +22,7 @@ import {
   S2_SPACING_TOKENS,
   TYPOGRAPHY_STEPS,
 } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { DEFAULT_RULE_TABLE } from "./defaultRuleTableSource";
 import type { ActiveDesignSystem, DesignSystemTokens } from "./types";
 
 import { DEFAULT_DESIGN_SYSTEM_ID } from "./defaultId";
@@ -56,7 +57,7 @@ export const SPECTRUM2_DESIGN_SYSTEM: ActiveDesignSystem = Object.freeze({
   id: DEFAULT_DESIGN_SYSTEM_ID,
   revision: 0,
   tokens: SPECTRUM2_TOKENS,
-  table: COMPONENT_RULES_TABLE,
+  table: DEFAULT_RULE_TABLE,
   replacedTypes: new Set<string>(),
   contrastPairs: Object.freeze([]),
 });

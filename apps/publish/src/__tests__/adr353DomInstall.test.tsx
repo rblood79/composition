@@ -459,17 +459,26 @@ describe("the boot module", () => {
     const [{ CATALOG_PROJECT_REQUEST_KEY }, { BOOT_PROJECT_REQUEST_KEY }] =
       await Promise.all([import("../catalogProject"), import("../boot")]);
     expect(BOOT_PROJECT_REQUEST_KEY).toBe(CATALOG_PROJECT_REQUEST_KEY);
-    const source = readFileSync(
-      resolve(import.meta.dirname, "../boot.ts"),
-      "utf8",
-    );
-    const imports = [...source.matchAll(/from "([^"]+)";/g)].map((match) =>
-      match[1]!.split("/").slice(-2).join("/"),
-    );
-    expect(imports.sort()).toEqual([
-      "generated/domFamilyHints",
+    const importsOf = (file: string) =>
+      [
+        ...readFileSync(resolve(import.meta.dirname, file), "utf8").matchAll(
+          /from "([^"]+)";/g,
+        ),
+      ]
+        .map((match) => match[1]!.split("/").slice(-2).join("/"))
+        .sort();
+    expect(importsOf("../boot.ts")).toEqual([
+      "./definitionRequests",
       "runtime/domFamilies",
       "scope/domFamilyHints",
+    ]);
+    // (ADR-353 Phase 3 — the definition data's requests: the table's reader, no library)
+    expect(importsOf("../definitionRequests.ts")).toEqual([
+      "designSystem/defaultId",
+      "document/types",
+      "scope/definitionDataTypes",
+      "scope/definitionGroups",
+      "scope/requiredSet",
     ]);
   });
 

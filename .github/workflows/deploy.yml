@@ -99,6 +99,14 @@ jobs:
               exit 1
             fi
           done
+          # ADR-353 Phase 3 — Publish 가 문서 단위로 받는 정의 자료 (표 · 검증 목록 · 공용 바탕 한 파일과
+          # 정의별 JSON). 없으면 모든 문서가 자료 요청에 실패한 뒤 전체 자료로 다시 연다 — 열리긴 하지만
+          # 깨진 빌드다.
+          scope=$(ls apps/builder/dist/assets/definitions-*/scope.json 2>/dev/null | wc -l | tr -d ' ')
+          if [ "$scope" != "1" ]; then
+            echo "::error::Publish 정의 자료가 하나가 아니다 (assets/definitions-*/scope.json: $scope)"
+            exit 1
+          fi
 
       # initial 번들 크기 기록 — 절대 상한 없음 (사용자 결정 2026-12-04 「Builder에 절대 상한 조건 제거해 …
       # 배포가 멈추는 일 없도록. Preview 도 절대 상한 제거 해」). 2026-11-03 ~ 12-03 의 ADR-201 절대

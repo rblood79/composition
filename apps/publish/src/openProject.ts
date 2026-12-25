@@ -4,7 +4,9 @@
  * before the first screen the whole library, by its own key, validating the same file again
  * (`loadWithScope` holds the order and the fallback).
  *
- * The library is still the whole one (the scope is `undefined` — its definitions narrow in Phase 3).
+ * Phase 3 — the scope is what the document's definition data makes (`definitionData.ts` installs the
+ * rule rows · origins the document needs; a document that names most definitions, or a site drawn
+ * with another design system set, takes the whole data and the whole library).
  * Phase 2 narrows the DOM implementation: once the file is validated, the DOM families its types look up
  * (`requiredSetOf(...).domFamilies` — the dependency table carries them per definition) are installed
  * before the first screen. This app imports no family — a document without a Table does not receive
@@ -34,6 +36,10 @@ import {
   type LoadedCatalogProject,
   type RawCatalogProject,
 } from "./catalogProject";
+import {
+  installDocumentDefinitions,
+  installWholeDefinitionData,
+} from "./definitionData";
 
 /**
  * Verification turns the fallback off to see a scoped failure as it is (ADR-353 결정 8 — a test
@@ -115,8 +121,17 @@ function openWithLibrary(
   stale: () => boolean,
 ): Promise<ScopedLoadResult<LoadedCatalogProject>> {
   return loadWithScope(raw, {
-    scopeOf: () => undefined,
+    // ADR-353 Phase 3 — the definition data the document needs is installed here; its scope is what
+    //   that data makes (`undefined`: the whole data — the dev server · a document that names most
+    //   definitions · a stored design system set).
+    scopeOf: (file) =>
+      installDocumentDefinitions(
+        file.content.document,
+        file.content.designSystem !== undefined,
+      ),
     prepare: async (scope) => {
+      // (the whole library is made from the whole data — also the fallback of a failed scope)
+      if (!scope) await installWholeDefinitionData();
       // ADR-302 — the theme ladder chunk with the library: a non-default theme's first paint is its own colors.
       const [library] = await Promise.all([
         prepareDesignSystemLibrary(undefined, scope),

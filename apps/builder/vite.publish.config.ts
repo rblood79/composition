@@ -16,6 +16,10 @@ import { resolve } from "path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import {
+  publishDefinitionData,
+  publishDefinitionSeams,
+} from "./vite.publishDefinitions.ts";
+import {
   deployBase,
   lazyJsWithoutModulePreload,
   racLocalesPlugin,
@@ -59,6 +63,55 @@ function publishBootScript(base: string): Plugin {
   };
 }
 
+/**
+ * ADR-353 — every chunk that imports the app's chunk (the entry — `publish-core`) imports it first.
+ *
+ * The entry and the chart chunks it imports statically import each other (the chart computation is
+ * kept out of `publish-core`). Entered from the entry that cycle resolves; entered from the other side
+ * — a chunk that lists `authoring` before the entry — the entry's module-level code runs while
+ * `authoring`'s exports are still unset (`[...SERIES_CHART_TYPES]` → "f is not iterable", a blank tab).
+ * The boot module imports DOM families before the entry has run, and the chart family is such a chunk:
+ * which side is entered first is a race (seen with the definition data's hint — Fast 4G · CPU 4×, every
+ * run). With the entry first in every chunk, any way in evaluates the cycle from the entry's side.
+ * (rolldown's own answer is `strictExecutionOrder`: +24 kB on the first load.)
+ */
+function entryImportedFirst(): Plugin {
+  return {
+    name: "composition:publish-entry-imported-first",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      const entry = Object.values(bundle).find(
+        (item) =>
+          item.type === "chunk" && item.isEntry && item.name === "publish",
+      );
+      if (!entry) throw new Error("publish 진입 청크가 빌드 결과에 없다");
+      const name = entry.fileName.split("/").pop()!;
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      // (a static import of the entry, as the bundler writes it: named · namespace · bare)
+      const statement = new RegExp(
+        `import(?:\\{[^}]*\\}|\\*as [\\w$]+|)(?:from)?"\\./${escaped}";`,
+      );
+      for (const item of Object.values(bundle)) {
+        if (item.type !== "chunk" || item === entry) continue;
+        if (!item.imports.includes(entry.fileName)) continue;
+        const match = statement.exec(item.code);
+        if (!match)
+          throw new Error(
+            `${item.fileName}: the import of ${name} was not found to move first`,
+          );
+        item.code =
+          match[0] +
+          item.code.slice(0, match.index) +
+          item.code.slice(match.index + match[0].length);
+        item.imports = [
+          entry.fileName,
+          ...item.imports.filter((file) => file !== entry.fileName),
+        ];
+      }
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   logLevel: "warn",
   clearScreen: false,
@@ -66,6 +119,10 @@ export default defineConfig(({ command }) => ({
     racLocalesPlugin(),
     react(),
     publishBootScript(deployBase(command)),
+    // ADR-353 Phase 3 — the rule table and the origin library arrive as the data a document needs.
+    publishDefinitionSeams(),
+    publishDefinitionData(deployBase(command)),
+    entryImportedFirst(),
   ],
   base: deployBase(command),
   // (`public/` 은 Builder 빌드가 이미 dist 에 복사했다.)
@@ -93,7 +150,9 @@ export default defineConfig(({ command }) => ({
             {
               // The boot entry's own modules — apart from the app's chunk, or the boot would wait for it.
               name: "publish-boot-data",
-              test: /(?:catalog[\\/]runtime[\\/]domFamilies|catalog[\\/]scope[\\/](?:generated[\\/])?domFamilyHints|publish[\\/]src[\\/]boot)\.ts$|vite[\\/]preload-helper/,
+              // (ADR-353 Phase 3 — the definition data's requests and the scope table's reader too. The
+              //  hint table is not here: only a document that takes the whole data receives it.)
+              test: /(?:catalog[\\/]runtime[\\/]domFamilies|catalog[\\/]scope[\\/]domFamilyHints|catalog[\\/]scope[\\/](?:definitionGroups|definitionDataTypes|requiredSet|dependencyTable|libraryScope)|catalog[\\/]designSystem[\\/]defaultId|publish[\\/]src[\\/](?:boot|definitionRequests))\.ts$|vite[\\/]preload-helper/,
               priority: 2,
             },
             {

@@ -1037,3 +1037,157 @@ Phase 3 의 사전 측정에서 둘이 나왔다 — push 된 Phase 2 (`8374a349
   - 요청 실패: WebKit 에서 core 청크가 한 번 실패하면 첫 로드는 빈 화면이고 새로고침에 열린다. Chrome 에서 family 청크 (`button`) · `publish-rac-shared` 청크가 한 번 실패하면 앱이 다시 요청해 첫 로드에 열린다. 계속 실패하는 family 는 전과 같이 오류 화면이다 (§12.6).
 - 독립 확인 (evaluator) 은 다시 하지 않았다 — 사용자에게 보이는 동작은 바꾸지 않았고 (받는 양과 청크 구성만), Phase 2 의 확인 1 회는 이미 썼다. Phase 3 끝의 확인이 이 상태 위에서 돈다.
 - 판독: Phase 2 의 판독 1 회 + 수리 검증 1 회는 이미 썼다 (§12.9). 이 보강의 변경은 다음 실행 범위 (Phase 3) 끝의 판독 범위에 넣는다.
+
+## 13. Phase 3 기록 (2026-12-25)
+
+### 13.1 사전 실측과 구현 설계 (실행자 — §3.5 의 구체화)
+
+**상한** (`stub-sizes.mjs` — 자료 모듈을 빈 모듈로 바꾼 Publish 빌드의 첫 로드, gzip. 실행되지 않는 빌드다):
+
+| 뺀 것                                       | 첫 로드 JS | 줄어드는 양 |
+| ------------------------------------------- | ---------- | ----------- |
+| (보강 뒤 기준)                              | 734,958 B  | —           |
+| rule 표 (`componentRulesTable.ts`)          | 689,926 B  | 45.0 kB     |
+| origin library (`reusableOriginLibrary.ts`) | 702,899 B  | 32.1 kB     |
+| binding 색인 (`bindings/index.ts`)          | 709,381 B  | 25.6 kB     |
+
+- 셋의 합은 약 103 kB 다 (§10.3 의 추정 79 kB 보다 크다 — origin 이 끄는 손 작성 원본 모듈과 표의 길이 식이 더해졌다).
+- 첫 로드에서 그 자료를 정적으로 읽는 자리는 적다 (`importers.mjs`): rule 표는 `designSystem/spectrum2.ts` 하나, origin 은 `codeCatalogLibrary.ts` · `nestingRules.ts` 둘, binding 색인은 `componentCatalog.ts` · `domBinding.runtime.ts` · `delegatedDom.runtime.ts` · `domFamilyPlan.ts` 넷.
+
+**구조** (이 Phase 에서 넣는 것 — 순서대로):
+
+1. **이음매 둘** — 자료를 내주는 작은 모듈: `designSystem/defaultRuleTableSource.ts` (기본 표) · `document/originLibrarySource.ts` (원본 정의 · template). Builder · Preview · 테스트에서는 지금의 모듈을 그대로 내준다 (동작 변경 0 · 테스트 setup 변경 0). Publish 빌드만 이 두 모듈을 범위판 (`scope/scopedRuleTableSource.ts` · `scope/scopedOriginLibrarySource.ts` — 설치로 채워지는 표) 으로 바꿔 묶는다 (`apps/builder/vite.publishDefinitions.ts` 의 `publishDefinitionSeams` 플러그인 — 정적 게이트가 범위판이 전체판의 export 를 모두 내는지 본다). 등록부를 모든 진입 · 테스트 setup 에 설치하는 길 (§3.4 의 원안) 대신 이음매를 고른 이유: 표를 모듈 로드 때 읽는 상수가 17 묶음이고 (inventory B-2) 테스트 18,000 건이 그 순서에 기대어 있다.
+2. **생성 단계** (`scope/buildDefinitionGroups.ts` — 빌드와 테스트가 같은 함수를 쓴다): 전체 library 에서 정의 자료를 만든다. 자료 = rule 행 (저장형 — §10.4 의 왕복, `ruleRowStoredForm.ts`) + 원본 정의 + 가공된 template (`selectionItemTemplates` 뒤). 받는 단위는 둘이다 — **공용 바탕** (정의 30 개 이상의 닫힘에 드는 것: Text · Icon · Label · Button … — 범위 문서가 한 덩어리로 받는다) 과 **정의마다의 자료** (그 정의의 닫힘에서 바탕을 뺀 것 — 문서가 직접 가리키는 정의의 것만 받는다). 닫힘은 정의 단위로 계산한다 (표가 정의마다의 간선을 싣고 실행 때 닫는다 — `closeLibraryScope` 와 같음을 생성기가 정의마다 확인한다). 표 (「정의 → 간선 · DOM family · 자료 크기」) 와 검증 목록 (token · binding id) 을 같이 낸다.
+   - 단위를 고른 근거 (실측 · gzip): 문서의 닫힘이 정확히 쓰는 자료는 단순 4.9 kB · 폼 29.2 kB · 전체 팔레트 84.7 kB 다. **DOM family 단위 묶음**은 폼이 84 kB 를 받는다 (family 하나가 그 안의 컴포넌트 하나가 쓰는 것의 3 배를 든다) — 전체 모듈 (77 kB) 보다 많아 손해다. **묶음끼리 의존을 닫으면** 33 개 중 21 개가 한 덩어리로 엮여 단순 문서가 22 묶음 (95 kB) 을 받는다. **행 하나씩**은 합이 2.3 배다 (§10.4). 정의마다의 자료는 한 닫힘을 통째로 압축하고, 두 정의가 같이 쓰는 부품은 두 번 받아 한 번 설치한다.
+   - 바탕의 임계값 (닫힘 수) 별 「바탕 + 받는 자료」: 10 → 단순 34.6 · 폼 38.7 kB / 20 → 22.0 · 42.0 / **30 → 12.3 · 48.6** / 40 → 8.4 · 55.6 / 60 → 7.7 · 61.3. 표는 8.9 kB · 검증 목록은 7.4 kB (실행 어휘 3.7 kB 는 싣지 않는다 — binding 이 전체인 동안 실행 때 만든다).
+3. **Publish**: 파일 → 문서가 가리키는 정의 (표로 닫는다) → 바탕과 그 정의들의 자료 설치 → 범위 library (Phase 1 의 `codeCatalogLibraryInputs(theme, scoped)`) → 검증 → session. 자료는 빌드가 내는 JSON 파일이다 (코드가 아니다 — rule 표 파일은 그대로 둔다, ADR-912). dev 서버와 테스트는 전체 자료를 쓴다.
+4. **전체 경로**: 받을 자료가 전체 모듈보다 크거나 (정의마다의 자료는 겹친다 — 전체 팔레트는 합이 533 kB 다) 파일에 디자인 시스템 set 이 있으면 지금의 모듈 (표 · origin 전체) 을 한 청크로 받는다 — 전체 팔레트의 허용 폭 (6.6 kB) 을 지키고, 저장형 set 의 전체 기준 검사 (§3.7) 를 그대로 둔다. set 이 있는 파일의 정의 평면은 이 Phase 에서 줄지 않는다 (§3.7 의 보류 조항).
+5. **설치되지 않은 자료를 읽으면** 던진다 (조용한 `undefined` 금지 — 표의 그 type 자리에 던지는 getter 를 둔다). 첫 화면 전이면 복구 (가), 마운트된 화면이면 전체 자료를 받아 같은 session 을 다시 그리고 (판독 수리 — §13.6) 다음 로드를 전체 설치로 표시한다 (사용자 결정 4).
+6. **binding 은 이 Phase 에서 가르지 않고 재서 정한다** — 상한이 25.6 kB 로 가장 작고, 로드 때 binding 전체에서 파생하는 상수가 11 묶음이다 (`componentCatalog` · `CAPABILITY_REGISTRY` …). rule 표 + origin 의 결과를 잰 뒤 판정한다.
+
+### 13.2 진행 기록
+
+- **이음매** (동작 변경 0): `designSystem/defaultRuleTableSource.ts` · `document/originLibrarySource.ts`. `spectrum2.ts` · `codeCatalogLibrary.ts` · `nestingRules.ts` 가 이음매로 읽는다. 저장형 rule 의 복원 (`restoreStoredRule`) 은 `designSystem/storedRule.ts` 로 옮겨 set 복원과 같이 쓴다.
+- **Publish 쪽 몸체**: `scope/scopedRuleTableSource.ts` (설치로 채우는 표 — 선언됐지만 설치되지 않은 행은 읽을 때 `CatalogRuleNotInstalledError`) · `scope/scopedOriginLibrarySource.ts`.
+- **G1** (`scope/__tests__/adr353RuleRows.test.ts` · `adr353DefinitionData.test.ts`): rule 행 187 개가 저장형 → JSON → 설치를 거쳐 원래 행과 같다 (값 · getter 여부 · 길이 식 · 기본 크기에서 읽는 키 — `undefined` 값 키 5 개는 표식으로 싣는다). 정의 411 개 단독과 조합 150 건에서, 바탕과 그 정의의 자료 (JSON) 만 설치한 그래프가 만든 library 가 전체 library 의 그 범위와 같다. 범위 위에 전체 자료를 설치하면 전체 library 다. 대조군: 자료에서 행 하나를 빼면 오류다.
+- **빌드 단계** (`apps/builder/vite.publishDefinitions.ts`): Publish 빌드가 두 이음매를 Publish 쪽 몸체로 바꿔 묶고 (`publishDefinitionSeams`), 빌드 전에 전체 library 에서 자료를 만들어 (`scope/publishDefinitionData.ts` 를 module runner 로 실행) JSON 파일로 낸다 — `assets/definitions-<hash>/scope.json` (표 8.8 kB · 검증 목록 7.4 kB · 공용 바탕 10.8 kB = 27.3 kB gzip) 과 정의마다 `<번호>.json` (365 개). 앱에는 위치만 알린다 (`__COMPOSITION_DEFINITION_DATA__`). 전체 자료는 지금의 두 모듈을 그대로 실은 청크다 (`scope/wholeDefinitionData.ts` · 71.3 kB).
+- **Publish 의 열기** (`apps/publish/src/definitionRequests.ts` · `definitionData.ts` · `openProject.ts` · `boot.ts`): 파일 → (set 이 있거나 가리키는 정의가 60 개를 넘으면 전체) → `scope.json` → 문서의 정의 닫힘 → 받을 자료가 전체 청크보다 크면 전체 → 바탕과 정의별 자료 설치 → 범위 library. 부팅 모듈이 같은 요청을 앱 청크와 나란히 시작하고 (주소당 요청 하나), 범위 문서의 DOM family 는 표의 정확한 답을 쓴다 — 힌트 표 (3.4 kB) 는 전체 경로의 문서만 받는다. `loadWithScope` 의 범위 계산은 비동기가 됐다.
+- **누락** (`scopedRuleTableSource.ts` 의 알림 → `App.tsx`): 설치되지 않은 rule 행을 읽으면 그 탭의 다음 로드를 전체로 표시한다 (결정 4). 첫 화면 전이면 전체 자료를 설치하고 같은 파일을 처음부터 다시 연다 (결정 8 (가)).
+- **청크 평가 순서 결함을 찾아 고쳤다** (`vite.publish.config.ts` `entryImportedFirst`): 진입 청크와 그것이 정적으로 읽는 차트 청크 (`authoring` · `selection` …) 는 서로를 import 한다. Chart family 청크는 `authoring` 을 진입보다 먼저 import 하고, 부팅 모듈은 family 를 진입이 실행되기 전에 import 한다 — family 쪽에서 먼저 평가가 시작되면 진입의 모듈 최상위 코드가 `authoring` 의 export 가 비어 있을 때 돈다 (`[...SERIES_CHART_TYPES]` → 「f is not iterable」 · 빈 화면). **push 된 Phase 2 빌드에도 같은 구조가 있다** (그때는 진입이 먼저 평가돼 드러나지 않았다 — 전체 팔레트 60 회 이상 실패 0). 부팅의 요청 시점이 달라진 이 Phase 의 빌드에서 Fast 4G · CPU 4 배로 매번 재현됐다. 수리: 진입을 import 하는 모든 청크 (145 개) 가 진입을 맨 먼저 import 한다 — 어느 쪽에서 들어와도 진입 쪽 순서로 평가된다. (rolldown 의 `strictExecutionOrder` 는 첫 로드 +24 kB — §12.11.)
+- **첫 측정** (`dist-phase3c` · §12.4 의 조건 · 1 회 3 번 중앙값): 단순 2,123 ms · JS 679,486 B + 정의 자료 4 파일 28,819 B = 708,305 B (보강 뒤 2,433 ~ 2,477 ms · 749,582 B) / 폼 2,695 ms · 939,526 B (2,923 ~ 2,935 ms · 942,399 B) / 전체 팔레트 4,553 ms · 1,467,633 B (기준선의 +2.85 % — 허용 +3 %). 정적 closure 는 진입 664,859 B (보강 뒤 734,958 B). Phase 1 빌드와 대조 1 회 (Chrome): DOM 같음 · 캡처 차이 0.
+- 그 뒤의 게이트 · 판독 · 최종 측정은 §13.3 부터다.
+
+### 13.3 G1 · G2
+
+| 대조                                                         | 입력                                                                                | 결과                                      |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------- |
+| rule 행: 저장형 → JSON → 설치 = 원래 행                      | 표의 187 행 (값 · getter 여부 · 길이 식 · 기본 크기에서 읽는 키), 두 번에 나눠 설치 | 차이 0 (`adr353RuleRows.test.ts`)         |
+| 선언됐지만 설치되지 않은 행                                  | 읽기 · `Object.keys` · `in`                                                         | 읽으면 던진다 · 목록에는 없다             |
+| 범위 자료로 만든 library = 전체 library 의 그 범위           | 정의 411 개 단독 + 무작위 조합 150 건 (바탕 + 정의별 자료, JSON 으로)               | 차이 0 (`adr353DefinitionData.test.ts`)   |
+| 범위 위에 전체 자료를 설치                                   | 정의 하나의 범위 → 전체                                                             | 전체 library 와 같다 (키 순서 포함)       |
+| **범위 자료만 설치한 탭의 markup = 전체 설치의 markup** (G2) | 정의 411 개 × prop 선택지 (`propChoices` · boolean)                                 | 차이 0 (`adr353DefinitionScope.test.tsx`) |
+| 표본 문서를 앱의 열기 순서 (`openCatalogProject`) 로         | 단순 · 폼 (범위) · 전체 팔레트 (전체 자료 — 자료 파일 요청 0)                       | 새 전체 설치 그래프의 markup 과 같다      |
+| 생성기의 닫힘 = `closeLibraryScope`                          | 정의 411 개 (정의 · template · 선언 행)                                             | 다르면 생성이 던진다 (빌드 실패)          |
+
+- G2 가 찾은 것: **그리는 중에 다른 type 의 rule 행을 이름으로 읽는 자리** 일곱 — Calendar · RangeCalendar → CalendarGrid, SelectValue → Select, SwitchIndicator → Switch, ListBoxItem → ListBox, SideNavItem → SideNav, pending Button · ActionButton → ProgressCircle (prop 선택지까지 그려야 나왔다), Gantt · Table · EventCalendar → Badge. 정의를 만드는 중의 읽기 추적 (§11.3) 에는 잡히지 않는다. `scope/openedOrigins.ts` 에 선언했다 (그 코드 옆으로 옮기는 것은 Phase 4 — §11.7).
+- 모듈 로드 때 표를 읽던 상수 하나를 함수로 바꿨다 (`ganttBadgeColors` — 설치 전에 읽힌다).
+- 두 그래프를 견주는 테스트는 기준도 새 그래프다 — 한 그래프가 앞에서 그린 것이 뒤 그림에 남는다 (SideNavPanel 의 내용이 요소 id 로 기억된다).
+
+### 13.4 G4 — 크기와 시간
+
+**정적** (`adr209-bundle-closure.mjs` + 자료 파일 · gzip level 9 — 비율은 기준선 1,005,659 B 대비. Publish 가 받는 정의 자료는 JSON 이라 JS 와 따로 적고 합으로 판정한다):
+
+| 무엇                                 | 보강 뒤 (§12.11)   | Phase 3                                                       |
+| ------------------------------------ | ------------------ | ------------------------------------------------------------- |
+| 진입이 정적으로 닿는 JS              | 734,958 B (7 파일) | 665,144 B (7 파일)                                            |
+| 단순 문서 (JS + 정의 자료)           | 739,003 B          | JS 669,190 B + 자료 4 파일 30,835 B = **700,025 B (−30.4 %)** |
+| 폼 문서                              | 936,279 B          | JS 868,589 B + 자료 9 파일 60,363 B = 928,952 B (−7.6 %)      |
+| 전체 자료 청크 · 힌트 표 (전체 경로) | (진입 안)          | 71,296 B · 3,440 B                                            |
+
+- `scope.json` 은 29,334 B 다 — 표 8,895 · 검증 목록 7,399 · 공용 바탕 12,672. 정의별 자료는 363 파일.
+
+**실제 요청** (§12.4 와 같은 조건 · Phase 1 빌드와 같은 시점에 번갈아 두 번씩 · `dist-phase3e`):
+
+| 표본        | 첫 화면 — Phase 1 | 첫 화면 — Phase 3 | 첫 화면 전 받은 것                           | 끝까지 받은 JS                 |
+| ----------- | ----------------- | ----------------- | -------------------------------------------- | ------------------------------ |
+| 단순        | 2,789 · 2,792 ms  | 2,147 · 2,136 ms  | JS 15 파일 679,765 B + 자료 4 파일 30,835 B  | 같음                           |
+| 폼          | 2,970 · 2,970 ms  | 2,687 · 2,674 ms  | JS 73 파일 874,710 B + 자료 10 파일 62,041 B | 같음                           |
+| 전체 팔레트 | 4,568 · 4,556 ms  | 4,577 · 4,564 ms  | JS 113 파일 1,057,761 B                      | 160 파일 1,467,970 B (+2.87 %) |
+
+- **단순 문서 ≤ 704 kB (결정 1): 통과 — 700,030 B, 여유 3.9 kB.** (표의 값은 측정한 빌드 `dist-phase3e` 의 것이고, 수리 검증 뒤의 마지막 수정 — 오류 화면 중복 — 으로 진입이 5 B 늘었다: 665,149 B.) JS 만 세면 669,190 B 다. 자료를 JSON 으로 옮긴 것이 목표를 비켜 가지 않도록 합으로 판정했다.
+- **3 초 (결정 2): 통과.** 단순 2.14 초, 폼 2.67 ~ 2.70 초 (여섯 회 2,672 ~ 2,696 ms) — 폼이 경계에서 벗어났다 (보강 뒤 2.92 ~ 2.94 초). 받은 양은 비슷한데 0.25 초 빠르다: 자료가 앱 청크와 나란히 오고, JSON 은 JS 보다 읽는 비용이 작다.
+- **전체 팔레트: 통과 — 끝까지 받은 JS +2.87 % (허용 +3 %), 첫 화면은 Phase 1 과 같은 수준. 허용 폭의 여유는 1.8 kB 다.** 받는 단위를 더 나누는 Phase 4 는 이 여유로 들어오지 못할 수 있다 — 그때 사용자 결정 1 의 허용 폭을 다시 묻는다 (§13.8).
+
+### 13.5 G5 · G6
+
+- **G5** (`adr353DefinitionScope.test.tsx` · 배포 빌드): `scope.json` 을 받지 못하거나 정의별 자료 하나를 받지 못하면 전체 자료로 처음부터 다시 연다 (복구 단계 `scope` — 그 뒤 같은 탭의 다음 파일은 자료를 요청하지 않는다). 복구를 끄면 그 실패가 그대로 나온다. 받을 자료가 전체 청크보다 크면 표만 읽고 전체를 받는다. 설치되지 않은 행을 읽은 탭은 다음 로드가 전체다 (`sessionStorage`) — 마운트된 화면에서 읽었으면 전체 자료를 설치하고 같은 session 을 다시 그린다 (경로 · 값은 session 의 것이라 남고, Do 는 두 번 돌지 않는다), session 을 만드는 중이었으면 같은 파일을 다시 연다. 부분 표 위에서 디자인 시스템 set 을 읽으면 누락이다 (줄어든 표로 검사가 끝나지 않는다).
+  - 배포 빌드 (Playwright · 한 번 실패시키기): `scope.json` (Chrome 159 · WebKit 27.2) · 정의별 자료 · 전체 자료 청크 — 모두 첫 로드에 열린다 (앱이 다시 요청한다). WebKit 에서 진입 청크가 한 번 실패해도 첫 로드에 열렸다 (family 청크가 진입을 먼저 import 해 다시 요청한다).
+- **G6**: `publishFirstLoad.build.test.ts` 에 넷 — 진입 청크를 import 하는 청크 (145 개) 는 모두 그것을 맨 먼저 import 한다 · rule 표 · origin library · 이음매의 전체판 · 힌트 표는 첫 로드에 없고 생성기는 산출물에 없다 · 정의 자료는 한 폴더의 JSON 이다 · 전체 자료 청크의 크기가 앱이 견주는 값과 15 % 안이다. `publishBuild.static.test.ts` — Publish 빌드가 바꿔 묶는 이음매 둘의 범위판이 전체판의 export 를 모두 낸다. `adr345RuleReadGate` 가 이음매의 표 이름 (`DEFAULT_RULE_TABLE`) 도 센다.
+  - eval · Function 생성자 · Worker · 글자가 아닌 동적 import 0 은 그대로다. 정의 자료의 주소는 빌드가 넣은 폴더 + 표의 번호다 (문서가 정하지 않는다). 문서 형식 · contract version · 거절 문구 변경 0.
+  - `deploy.yml` 이 `assets/definitions-*/scope.json` 이 하나인지 본다. pre-push 의 경로에 `vite.publishDefinitions.ts` 를 더했다.
+- 원복 RED 10 행 (판독 전) 이 모두 잡혔다: `undefined` 값 키를 버림 · getter 를 숫자로 저장 · 추적한 행을 자료에서 뺌 · 누락 행이 `undefined` 로 읽힘 · ListBox 행 선언을 뺌 · 표시된 탭이 여전히 범위 · 크기 비교를 뺌 · 복구가 전체 자료 없이 library 를 만듦 · 진입을 먼저 import 하지 않음 · 이음매를 바꿔 묶지 않음.
+- 전체 테스트 (판독 수리 뒤): shared 4,992 · Publish 122 · Builder unit 12,782 + unit-forks 218 통과. 세 패키지 type-check 통과.
+
+### 13.6 판독 (실행 범위 끝 1 회 + 수리 검증 1 회)
+
+대상은 Phase 2 보강 (`db5a3ba0a6`) 과 Phase 3 의 미커밋 변경이다. **CRITICAL 2 · MEDIUM 1 · LOW 2 · 미확인 3** — 둘 다 Phase 3 의 것이고 판독이 `<App />` 을 범위 그래프에서 돌려 재현했다. Phase 2 보강에서는 문제를 찾지 못했다.
+
+| 지적                                                                                                                                                                                       | 처리                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CRITICAL — 내장 디자인 시스템 (shadcn) 사이트가 S2 로 그려진다. 「set 이 있으면 전체」 판정이 문서의 `designSystem` entry 만 봤다 (내장 set 은 theme 가 이름으로 가리키고 파일이 동봉한다) | theme 의 `preset.designSystem` 이 기본이 아니거나 파일이 set 을 동봉하면 전체 자료 (`mayInstallScoped` — 부팅과 앱이 같은 판정). 배포 빌드: 버튼 radius 8 px (기본 9999 px) · 오류 0   |
+| (같은 지적) 복구가 돌아도 그대로다 — set 검사가 표를 `Object.entries` 로 돌아 부분 표에서 조용히 줄어든 모양을 모듈에 남겼다 (`validate.ts` `shape` · `contrastPairs.ts` `defaultPairs`)   | 이음매에 표의 세대 (`defaultRuleTableEpoch`) 와 전체 표 요구 (`requireWholeDefaultRuleTable`) 를 뒀다. 두 memo 는 세대가 키이고, set 의 검사 · 복원은 전체 표가 아니면 누락으로 던진다 |
+| CRITICAL — toast 가 하나라도 뜨면 페이지 전체가 오류 화면이다. toast 영역은 앱 셸이 그려 정의 닫힘에 없고 (`ToastRegion.lazy.tsx` 가 Toast 행을 읽는다), 실패한 Do 의 알림도 같은 길이다   | 앱 셸이 문서와 무관하게 읽는 행 (`CATALOG_SHELL_RULES` — Toast) 을 공용 바탕에 항상 넣는다. 게이트: 범위 탭에서 toast Do 를 누른다. 배포 빌드: toast 가 뜨고 페이지가 남는다           |
+| MEDIUM — 실행 중 누락이 「그 UI 만」 이 아니라 페이지 전체를 내린다                                                                                                                        | 마운트된 화면의 누락은 전체 자료를 설치하고 같은 session 을 다시 그린다 (오류 화면 대신 잠깐의 로딩). §3.8 (다) 의 「그 UI 만 열리지 않는다」 보다 낫게 — 그 UI 가 다시 그려진다       |
+| 미확인 — 밀려난 load 뒤의 다시 열기 · 전체 자료 요청 실패가 조용히 삼켜짐 · 첫 화면 전에 실행된 Do 의 이중 실행                                                                            | 설치 뒤 세대가 바뀌었으면 아무것도 하지 않는다 · 받지 못하면 오류를 표시한다 · 마운트된 화면은 파일을 다시 열지 않는다 (session 을 만드는 중의 누락만 다시 연다 — 그때는 화면이 없다)  |
+| LOW — 표 조회에 own-key 확인이 없다 (`bindingId: "constructor"`) · 주석 셋이 실제와 다르다                                                                                                 | 고쳤다                                                                                                                                                                                 |
+
+- 판독이 문제를 찾지 못한 곳: 다른 type 의 행을 이름으로 읽는 나머지 자리 (공용 바탕에 있거나 그 type 이 문서에 있다) · 표를 도는 `containerLayer.ts` · `resolveComponentRule.ts` (키에 범위가 든다) · 생성기의 닫힘 확인 · `entryImportedFirst` (못 찾은 모양은 빌드 오류) · 요청의 재시도와 rejection · `catalogDomPartIfInstalled` 세 곳 · `sideEffects` 선언.
+- **수리 검증 (1 회)**: 앞선 지적 넷 모두 수리됨 — CRITICAL · HIGH · MEDIUM 0. 판독이 `<App />` 을 범위 그래프에서 다시 돌렸다: shadcn 사이트 (동봉 · 이름만 · 범위 파일을 먼저 연 뒤) 는 자료 요청 0 · 행 187 · set 복원 성공, toast 는 범위 탭에서 뜨고 바탕에서 Toast 행을 일부러 빼도 전체 자료를 받아 다시 그린다, 마운트된 화면의 누락은 파일을 다시 요청하지 않고 폼에 넣은 값 (글자 · 체크) 이 남는다, 행 여섯 (Button · Link · Text · Image · Icon · Label) 을 하나씩 뺀 load 는 모두 전체로 열린다, 전체 자료를 받지 못하면 오류가 보이고 파일을 다시 고르면 열린다. `requireWholeDefaultRuleTable` 는 전체판에서 no-op 이고 범위 탭에서 set 과 무관하게 부르는 경로는 없다.
+  - LOW deferred: 다시 그리면 화면 쪽 임시 상태 (toast 큐 · DatePicker 의 입력 중 칸) 는 사라진다 — session 이 가진 값만 남는다 · load 중의 누락은 프로젝트 파일을 두 번 받는다 (`loadWithScope` 의 복구와 누락 처리가 같이 시작된다 — 결과는 맞다) · `sessionStorage` 를 못 쓰는 탭에서 복구 중 새 load 의 누락 (지금 UI 에는 그 순서가 없다). 복구 실패 때 오류 화면이 둘 나오던 것은 고쳤다.
+  - 판독이 보지 못한 것: 배포 빌드 · 브라우저 (실행자의 대조가 본다) · 여러 정의를 조합한 문서에서만 읽히는 미선언 행 (생기면 위 복구를 탄다).
+- HIGH 가 0 이라 실행자가 닫는다 (판독 1 + 수리 검증 1).
+- 판독이 남긴 판별 조건: 범위 표에서 이름으로 읽으면 던지지만 `Object.keys` · `entries` 로 돌면 조용히 줄어든다 — 순회 결과를 모듈에 두는 memo 는 세대나 범위를 키로 가져야 한다.
+
+### 13.7 설계와 달라진 것
+
+- **받는 단위는 type 별 행 묶음이 아니라 「공용 바탕 + 정의마다의 자료」 다** (§3.5 · §3.9 의 구체화 — 근거는 §13.1 의 실측). 자료는 코드 청크가 아니라 JSON 파일이고 앱이 `fetch` 로 받는다 — 묶음 주소가 「빌드가 낸 닫힌 대응표」 에서만 나온다는 조건 (결정 9) 은 표의 번호로 지킨다.
+- **등록부 설치 대신 이음매 둘을 Publish 빌드에서 바꿔 묶는다** (§3.4 의 원안과 다르다). Builder · Preview · 테스트는 한 줄도 바뀌지 않는다 — 표를 모듈 로드 때 읽는 상수 17 묶음과 테스트 18,000 건이 그 순서에 기대어 있다. 대가: Publish 의 표는 dev 서버에서는 전체다 (범위 경로는 배포 빌드와 두 그래프 테스트가 본다).
+- **binding 은 가르지 않았다.** 상한 25.6 kB 이고 (§13.1), 로드 때 binding 전체에서 파생하는 상수가 11 묶음이다 (`componentCatalog` · `CAPABILITY_REGISTRY` …). rule 표 + origin 으로 단순 문서의 목표에 닿았다. 그래서 실행 어휘는 실행 때 만든다 (싣지 않는다 — 3.7 kB).
+- **의존 표는 정의 단위 간선만 싣는다** (30.6 kB 의 표 전체가 아니라 8.9 kB — template 은 root 의 prefix 로 주인을 찾고 예외 41 개만 싣는다). 읽기 기록 (정의 → rule 행) 은 싣지 않는다 — 정의별 자료가 그 닫힘의 행을 이미 들고 있다.
+- **디자인 시스템 set 이 있는 사이트의 정의 평면은 줄지 않는다** (§3.7 의 보류 조항). set 의 검사 · 최종 표가 S2 표 전체를 읽기 때문이다 — 전체 자료 청크를 받는다. V9 의 binding `source` 를 따로 싣는 일은 필요 없어졌다 (binding 이 전체다).
+- **실행 중 누락은 「그 UI 만 열리지 않는다」 가 아니라 「전체 자료를 받아 같은 session 을 다시 그린다」 다** (§3.8 (다) 보다 낫게 — rule 행은 library 가 아니라 실행 자료라 session 을 바꾸지 않고 채울 수 있다). 다음 로드를 전체로 표시하는 것은 그대로다 (결정 4).
+- **`nestingRules` 의 origin 전체 import** (§10.6) 는 이음매로 끊겼다 — 부품 host 표는 설치된 origin 에서 다시 파생한다 (세대가 키).
+- **부팅 힌트 표** (Phase 2 의 `domFamilyHints`) 는 전체 경로의 문서만 받는다. 범위 문서의 DOM family 는 표의 정확한 답이다.
+
+### 13.8 넘긴 것 · 판정
+
+- **결정 7 (S2 기준 차이 보관) — 이 Phase 에서 적용하지 않는다.** §10.15 의 실측: 동봉 자료의 92 % 가 CSS 이고 토큰 · 규칙의 차이 보관이 줄일 수 있는 양은 사이트당 최대 7 ~ 8 kB 다. set 이 있는 사이트는 지금 전체 자료를 받으므로 차이 복원에는 S2 전체 표가 이미 있지만, 복원 코드는 모든 문서의 첫 로드에 실린다 — 「추가 비용을 포함해 전송량이 줄 때만」 (결정 7 의 G4 조건) 을 토큰 · 규칙만으로는 채우지 못한다. CSS 차이 (최대 117 kB) 는 CSS 분할 (사용자 결정 6) 과 같은 계약 (순서 · 원문) 이 필요해 그때 함께 판정한다.
+- **binding 범위 설치 — Phase 4 와 함께 한다 (사용자 결정 2026-12-25 「Phase 4 와 함께」).** 상한 25.6 kB. Phase 4 가 type 기능을 등록부 뒤로 옮길 때 같은 모듈 (`componentCatalog` 의 파생 상수 11 묶음) 을 고친다 — Phase 3 은 rule 표 · origin 으로 닫는다.
+- **전체 팔레트의 허용 폭** (결정 1 의 +3 %) — 여유 1.8 kB. Phase 4 가 받는 단위를 더 나누면 넘을 수 있다. 넘으면 그 평면을 전체로 두거나 (§4) 허용 폭을 사용자에게 다시 묻는다.
+- **폼 문서의 과수신** — 정의별 자료는 닫힘이 겹치는 만큼 겹친다 (폼: 정확히 필요한 자료 29 kB · 받는 자료 60 kB). 묶음 단위 조정은 Phase 7 (§3.9).
+- **코드로 만드는 원본** (Table · Gantt 의 메뉴 · 편집기 · 열 필터 — `ganttOrigins.ts` 등 약 12 kB) 과 type 별 part rule (`rulePartRules.ts` 14.7 kB · `manualBoxRules.ts` 6.0 kB) 은 진입에 남았다 — library 를 만드는 코드가 정적으로 읽는다. Phase 4 의 등록부 대상이다.
+- 선언 (`openedOrigins.ts`) 을 그 코드 옆으로 옮기고 정적 검사를 거는 일 — Phase 4 (§11.7 그대로).
+- `domFamilyHints` 의 생성 표는 그대로 둔다 (전체 경로가 쓴다).
+
+### 13.9 실행 확인 (2026-12-25)
+
+**구현자** — 배포 빌드 (`dist-phase3e` — 판독 수리 뒤), Playwright · Chrome 159 · WebKit 27.2:
+
+| 무엇                                                              | 결과                                                                                                                |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Phase 1 빌드와 렌더 대조 — 표본 셋 × 10 회 × 두 브라우저          | DOM 같음 (단순 7 · 폼 54 · 전체 팔레트 989 노드) · 화면 캡처 320 장 차이 0 · 오류 0                                 |
+| 표본 문서의 조작 (누를 수 있는 요소를 열고 닫기)                  | 단순 1 · 폼 4 · 전체 팔레트 95 — family 누락 0 · 오류 0 (두 브라우저)                                               |
+| 범위 탭의 toast (`sample-simple-toast.json`)                      | toast 가 뜨고 페이지가 남는다 · 요청은 `scope.json` + 정의별 자료 3                                                 |
+| 다른 디자인 시스템 (`sample-simple-shadcn.json`)                  | 버튼 radius 8 px (기본 9999 px) · 전체 자료 청크 + 힌트 표를 받고 `scope.json` 은 받지 않는다 · 오류 0              |
+| 요청을 한 번 실패시키기                                           | `scope.json` (두 브라우저) · 정의별 자료 · 전체 자료 청크 (Chrome) · 진입 청크 (WebKit) — 모두 첫 로드에 열린다     |
+| family 청크를 계속 막기 (폼 · 전체 팔레트의 `date`)               | Phase 2 와 같다 — 「프로젝트를 불러올 수 없습니다」 와 다시 시도 (빈 화면 아님)                                     |
+| 배포 빌드의 Builder → Compare 의 Preview · 헤더의 Publish (13 종) | 둘 다 102 노드 · 같은 글자 · Publish 가 요청한 family 21 개 (오류 셋은 하니스 서버의 SPA 경로 404 — §12.11 과 같다) |
+
+**다른 에이전트 (evaluator)** — chrome-devtools-mcp, 배포 빌드의 Publish (`localhost:4370`) 와 이 worktree 의 dev 서버 (`localhost:5175`). 결론은 넘기지 않고 보여야 하는 것만 넘겼다:
+
+- **배포 빌드 Publish — 12 항목 PASS · FAIL 0**: 폼 문서에 글자 입력 · Select 에서 Dog 선택 · 달력에서 날짜 선택 (`12/18/2026`) · Checkbox 해제 · 빈 Email 로 Save 하면 invalid, 요청은 `scope.json` + 정의별 자료 9 이고 전체 자료 청크는 없다. toast 표본은 toast 가 뜨고 본문이 남는다 (닫고 다시 누르면 다시 뜬다). shadcn 표본의 버튼은 8 px · 36 px, 단순 표본은 9999 px · 32 px 이고 요청이 반대다. 전체 팔레트는 끝까지 그려진다 (`data-catalog-id` 985 · 「is not iterable」 · 「not installed」 0). console 의 error 는 하니스 서버의 `favicon.ico` 404 하나.
+- **dev Builder — 3 항목 PASS · 1 항목 미실행**: 새 프로젝트에 Button · TextField · Select · Calendar · Table 을 놓으면 Canvas 와 Compare 의 Preview 에 다섯이 보이고 console 오류 0, 프로젝트를 지웠다. **헤더에서 연 Publish 탭은 확인하지 못했다** (도구 호출 한도) — dev 서버의 Publish 는 전체 경로이고, 이 경로는 구현자의 배포 Builder 확인 (위 표의 마지막 행) 과 테스트 (`adr353DomInstall` · `adr353DefinitionScope` 의 전체 팔레트) 가 본다.
+- 범위 밖 관찰 (evaluator): Canvas 의 Table 행 아래에 보라색 빗금 띠가 있고 Preview 에는 없다 — 이 변경과의 관계는 확인하지 않았다.
+- 증거: run `20261225-045541-adr-353-phase-0-6-1-16-g0` 의 `artifacts/phase3/` (`compare-3e-*.json` · `g3-3e-*.json` · `extra-3e-*.json` · `fail-3e-*.json` · `smoke-3e.json` · `load-phase3e-*.json`) · `artifacts/evaluator-phase3/`.
+
+**마지막 검사**: 판독 수리의 원복 RED 3 행 (set 사이트가 범위 경로 · 셸 행 없음 · 부분 표 위의 set) 이 모두 잡혔다 (바이트 복원 확인). `pnpm test:publish-scope` 통과 (shared scope 53 · Publish 122 · 빌드 게이트 32) · `pnpm run codex:preflight` 13/13 · `pnpm docs:stale-symbols` 0.

@@ -31,9 +31,10 @@ import {
   getComponentTraits,
 } from "../../domain/componentTraits";
 import {
-  REUSABLE_ORIGIN_DEFINITIONS,
-  REUSABLE_ORIGIN_TEMPLATES,
-} from "../document/generated/reusableOriginLibrary";
+  originDefinitions,
+  originLibraryEpoch,
+  originTemplates,
+} from "../document/originLibrarySource";
 import { RAC_OPTIONAL_PARTS, RAC_REQUIRED_PARTS } from "./requiredParts";
 
 export type NestingLayer = "pen-structure" | "rac-composition" | "html-content";
@@ -195,10 +196,10 @@ const CODE_CATALOG_DEFINITION_NAMES: Readonly<Record<string, string>> = {
  */
 function derivePartsHosts(): Readonly<Record<string, readonly string[]>> {
   const templates = new Map(
-    REUSABLE_ORIGIN_TEMPLATES.map((node) => [String(node.id), node]),
+    originTemplates().map((node) => [String(node.id), node]),
   );
   const originNames = new Map(
-    REUSABLE_ORIGIN_DEFINITIONS.map((definition) => [
+    originDefinitions().map((definition) => [
       String(definition.id),
       definition.name.split("/")[0]!,
     ]),
@@ -227,7 +228,7 @@ function derivePartsHosts(): Readonly<Record<string, readonly string[]>> {
     );
   };
   const hosts = new Map<string, Set<string>>();
-  for (const definition of REUSABLE_ORIGIN_DEFINITIONS) {
+  for (const definition of originDefinitions()) {
     const root = definition.templateRootId
       ? templates.get(String(definition.templateRootId))
       : undefined;
@@ -299,6 +300,8 @@ function derivePartsHosts(): Readonly<Record<string, readonly string[]>> {
 }
 
 let partsHosts: Readonly<Record<string, readonly string[]>> | undefined;
+/** The origins the hosts were derived from (ADR-353 — a Publish document installs its own). */
+let partsHostsEpoch = -1;
 
 /**
  * host → 직계 자식으로 받는 type 전부 (원본 부품 · 필수 부품 대안 · 그룹 항목 · 감싸개). 첫 호출에 한 번
@@ -307,7 +310,12 @@ let partsHosts: Readonly<Record<string, readonly string[]>> | undefined;
 export function catalogPartsHostTypes(): Readonly<
   Record<string, readonly string[]>
 > {
-  return (partsHosts ??= derivePartsHosts());
+  const epoch = originLibraryEpoch();
+  if (!partsHosts || partsHostsEpoch !== epoch) {
+    partsHosts = derivePartsHosts();
+    partsHostsEpoch = epoch;
+  }
+  return partsHosts;
 }
 
 /** 부품 host 가 직계 자식으로 받는 type 전부. `undefined` = 부품 host 가 아니다. */

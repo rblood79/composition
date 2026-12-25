@@ -548,7 +548,7 @@ export function projectDialogSample(
           : [];
         sample = {
           target: "create",
-          colors: ganttBadgeColors,
+          colors: ganttBadgeColors(),
           typeOf,
           options: parents.length
             ? {
@@ -590,9 +590,9 @@ export function projectDialogSample(
           sample = {
             target: bar.key,
             colors:
-              ownColor && !ganttBadgeColors.includes(ownColor)
-                ? [ownColor, ...ganttBadgeColors]
-                : ganttBadgeColors,
+              ownColor && !ganttBadgeColors().includes(ownColor)
+                ? [ownColor, ...ganttBadgeColors()]
+                : ganttBadgeColors(),
             fields: {
               title: { value: bar.task.title },
               error: hidden(true),

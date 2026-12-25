@@ -10,7 +10,7 @@ export function scheduleEventColor(
   resolve: (ref: TokenRef) => string,
 ) {
   if (!value) return resolve("{color.accent}");
-  return ganttBadgeColors.includes(value)
+  return ganttBadgeColors().includes(value)
     ? ganttBarColor(value, resolve)
     : value;
 }

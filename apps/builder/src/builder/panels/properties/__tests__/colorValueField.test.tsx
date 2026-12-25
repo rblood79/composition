@@ -111,7 +111,7 @@ describe("color value field", () => {
     expect(trigger().hasAttribute("data-empty")).toBe(false);
     fireEvent.click(trigger());
     const cells = [...document.querySelectorAll(".color-cell")];
-    expect(cells).toHaveLength(ganttBadgeColors.length);
+    expect(cells).toHaveLength(ganttBadgeColors().length);
     expect(
       cells
         .filter((cell) => cell.hasAttribute("data-selected"))

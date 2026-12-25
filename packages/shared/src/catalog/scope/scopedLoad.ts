@@ -29,8 +29,13 @@ export interface ScopedLoadRecovery {
 }
 
 export interface ScopedLoadSteps<Raw, Loaded> {
-  /** The scope `raw` needs; `undefined` = the whole library (no scoped attempt is made). */
-  scopeOf(raw: Raw): CatalogLibraryScope | undefined;
+  /**
+   * The scope `raw` needs; `undefined` = the whole library (no scoped attempt is made). A promise
+   * where the scope is read from what the build shipped (the table · the definition data — Phase 3).
+   */
+  scopeOf(
+    raw: Raw,
+  ): CatalogLibraryScope | undefined | Promise<CatalogLibraryScope | undefined>;
   /** The library of `scope` (`undefined` = the whole library), its bundles installed. */
   prepare(scope: CatalogLibraryScope | undefined): Promise<CatalogLibrary>;
   /** Throws when `library` lacks an origin the scope's code declared. */
@@ -90,7 +95,7 @@ export async function loadWithScope<Raw, Loaded>(
   };
   let scope: CatalogLibraryScope | undefined;
   try {
-    scope = steps.scopeOf(raw);
+    scope = await steps.scopeOf(raw);
   } catch (cause) {
     return fallBack("scope", undefined, cause);
   }

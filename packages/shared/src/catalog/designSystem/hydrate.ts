@@ -9,22 +9,19 @@
  * (`setActiveDesignSystem`), and a rollback · a reload hydrates the same set again.
  */
 import {
-  centerPadding,
   defineRuleLengthForms,
-  em,
   isFilledSizeKey,
-  ofHeight,
   resolveToken,
   s2ControlPaddingY,
-  scaled,
-  type RuleLengthForm,
   type TokenRef,
 } from "@composition/rendering";
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
 import { deriveRuleCopies } from "../rule/ruleCopies";
 import { designSystemKey } from "./active";
 import { defaultPairKeys, pairKey, ruleContrastPairs } from "./contrastPairs";
+import { requireWholeDefaultRuleTable } from "./defaultRuleTableSource";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
+import { restoreStoredRule } from "./storedRule";
 import type {
   ActiveDesignSystem,
   DesignSystemDefinition,
@@ -40,30 +37,6 @@ export type HydrateResult =
     };
 
 const hydrated = new Map<string, { json: string; set: ActiveDesignSystem }>();
-
-/** The authoring helper's form for a stored `$length` (validated: one of the four). */
-function lengthForm(form: RuleLengthForm): number {
-  if ("ofHeight" in form) return ofHeight(form.ofHeight[0], form.ofHeight[1]);
-  if ("scaled" in form) return scaled(form.scaled);
-  if ("center" in form)
-    return centerPadding(form.center.height, form.center.font);
-  return em(
-    form.em[0],
-    form.em[1],
-    form.touch ? [form.touch.em[0], form.touch.em[1]] : undefined,
-  );
-}
-
-/** A deep copy of a stored rule, its `$length` slots as authoring forms. */
-function restore(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(restore);
-  if (typeof value !== "object" || value === null) return value;
-  const record = value as Record<string, unknown>;
-  if ("$length" in record) return lengthForm(record.$length as RuleLengthForm);
-  return Object.fromEntries(
-    Object.entries(record).map(([key, item]) => [key, restore(item)]),
-  );
-}
 
 /**
  * ADR-345 §3.1 — a replaced rule's sizes state their control padding (`controlPaddingY`), so neither
@@ -146,6 +119,8 @@ export function hydrateDesignSystem(
   definition: unknown,
   options: { revision?: number } = {},
 ): HydrateResult {
+  // (ADR-353 — the final table is the default table with the replaced rows: every row, or none)
+  requireWholeDefaultRuleTable("hydrateDesignSystem");
   const revision = options.revision ?? 0;
   // (the same content under the same key passed the checks once — an edit · an undo · a Preview
   //   message that brings it again does not walk the rules again)
@@ -174,7 +149,7 @@ export function hydrateDesignSystem(
       ],
     };
   }
-  const replaced = restore(stored.rules) as Record<
+  const replaced = restoreStoredRule(stored.rules) as Record<
     string,
     {
       sizes?: Record<string, object>;

@@ -22,6 +22,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { WHOLE_DEFINITION_BYTES } from "../../../vite.publishDefinitions";
 
 const BUILDER = resolve(import.meta.dirname, "../../..");
 
@@ -32,6 +33,16 @@ let later: Set<string>;
 let buttonFamily: string[];
 /** DOM family 진입 수와, 전체 family 가 첫 로드 뒤에 더 받는 JS 파일 수. */
 let families: { entries: number; files: number };
+/** 진입 청크를 import 하는 청크 수와, 그것을 맨 먼저 import 하지 않는 청크. */
+let entryFirst: { chunks: number; late: string[] };
+/** ADR-353 Phase 3 — 정의 자료 (JSON 파일) 와 전체 자료 청크. */
+let definitionData: {
+  folders: number;
+  files: number;
+  scopeGzip: number;
+  wholeGzip: number;
+  wholeInFirstLoad: boolean;
+};
 /** ADR-353 G6 — 산출물 사실 (모든 JS 청크 · CSS 파일 · 진입 HTML). */
 let artifact: {
   eval: number;
@@ -67,12 +78,16 @@ beforeAll(() => {
     later: string[];
     buttonFamily: string[];
     families: typeof families;
+    entryFirst: typeof entryFirst;
+    definitionData: typeof definitionData;
     artifact: typeof artifact;
   };
   initial = new Set(read.initial);
   later = new Set(read.later);
   buttonFamily = read.buttonFamily;
   families = read.families;
+  entryFirst = read.entryFirst;
+  definitionData = read.definitionData;
   artifact = read.artifact;
 }, 120_000);
 
@@ -287,5 +302,59 @@ describe("Publish 산출물 — ADR-353 G6", () => {
     // (2026-12-25: 102 파일. `publish-rac-shared` 묶음이 없으면 131 — 1 kB 안 되는 청크 수십 개가 따로
     //  압축돼 전체 팔레트가 받는 JS 가 기준선의 +3 % (ADR-353 결정 1) 를 넘는다)
     expect(families.files).toBeLessThan(115);
+  });
+
+  // 진입 청크와 그것이 정적으로 읽는 차트 청크는 서로를 import 한다. 부팅 모듈이 DOM family 를 진입보다
+  // 먼저 import 하므로, 차트 청크를 진입보다 먼저 적은 청크 (Chart family) 에서 평가가 시작되면 진입의 모듈
+  // 최상위 코드가 비어 있는 export 를 읽는다 — 「f is not iterable」 · 빈 화면 (2026-12-25 Fast 4G · CPU 4 배에서
+  // 매번 재현).
+  it("진입 청크를 import 하는 청크는 모두 그것을 맨 먼저 import 한다", () => {
+    expect(entryFirst.chunks).toBeGreaterThan(100);
+    expect(entryFirst.late).toEqual([]);
+  });
+
+  it("rule 표 · origin library 는 첫 로드에 없다 — 문서가 쓰는 자료만 받는다 (ADR-353 Phase 3)", () => {
+    for (const module of [
+      "packages/shared/src/catalog/generated/componentRulesTable.ts",
+      "packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts",
+      // (두 이음매의 전체판 — Publish 빌드는 범위판으로 바꿔 묶는다)
+      "packages/shared/src/catalog/designSystem/defaultRuleTableSource.ts",
+      "packages/shared/src/catalog/document/originLibrarySource.ts",
+      // (부팅 힌트 표 — 전체 자료를 받는 문서만 받는다)
+      "packages/shared/src/catalog/scope/generated/domFamilyHints.ts",
+    ])
+      expect(initial.has(module), module).toBe(false);
+    for (const module of [
+      "packages/shared/src/catalog/scope/scopedRuleTableSource.ts",
+      "packages/shared/src/catalog/scope/scopedOriginLibrarySource.ts",
+    ])
+      expect(initial.has(module), module).toBe(true);
+    // (전체 자료는 지금의 모듈 그대로, 첫 로드 밖의 청크다)
+    expect(
+      later.has("packages/shared/src/catalog/generated/componentRulesTable.ts"),
+    ).toBe(true);
+    expect(definitionData.wholeInFirstLoad).toBe(false);
+    // (생성기는 빌드 때만 돈다 — 산출물에 없다)
+    for (const module of [...initial, ...later])
+      expect(module).not.toMatch(
+        /scope\/(?:buildDefinitionGroups|publishDefinitionData|ruleRowStoredForm)\.ts$/,
+      );
+  });
+
+  it("정의 자료는 JSON 파일로 나간다 — 표 · 검증 목록 · 공용 바탕 한 파일과 정의별 파일", () => {
+    expect(definitionData.folders).toBe(1);
+    // (2026-12-25: scope.json + 정의별 365 개)
+    expect(definitionData.files).toBeGreaterThan(300);
+    // (scope.json 27.3 kB gzip — 표 8.8 · 검증 목록 7.4 · 공용 바탕 10.8)
+    expect(definitionData.scopeGzip).toBeGreaterThan(15_000);
+    expect(definitionData.scopeGzip).toBeLessThan(34_000);
+  });
+
+  it("전체 자료 청크의 크기가 앱이 견주는 값 (`WHOLE_DEFINITION_BYTES`) 과 맞는다", () => {
+    // (받을 자료가 이 값보다 크면 문서는 전체 자료를 받는다 — 값이 실제 청크와 벌어지면 판정이 틀어진다)
+    expect(
+      Math.abs(definitionData.wholeGzip - WHOLE_DEFINITION_BYTES) /
+        WHOLE_DEFINITION_BYTES,
+    ).toBeLessThan(0.15);
   });
 });

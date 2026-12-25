@@ -130,6 +130,17 @@ const wholeTokens = new Map<
 >();
 
 /**
+ * ADR-353 Phase 3 — the default set's whole lists as the build made them. A Publish document that
+ * installs only its scope has no whole table to read them from; given before the first scoped
+ * library, they are what `designSystemValidationLists()` returns for the default set.
+ */
+export function provideDefaultValidationLists(
+  lists: LibraryValidationLists,
+): void {
+  defaultLists ??= lists;
+}
+
+/**
  * ADR-353 Decision 4 · 7 — what a scoped library of `set` is validated against: `set`'s whole
  * token list as its full install makes it (its order and content — never the default set's ids
  * with `set`'s values), with the default set's binding ids and execution vocabulary (the same for
