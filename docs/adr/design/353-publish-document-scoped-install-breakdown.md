@@ -1341,6 +1341,11 @@ reviewer — 막는 문제 (CRITICAL · HIGH) 0. MEDIUM 1 (위 표의 `repeat` �
 
 Phase 4 를 push 한 뒤 (`a6a8df7474`) `https://rblood79.github.io/composition/publish/` 에서 Chrome · WebKit 으로 표본 셋을 열었다 (표본 파일은 하니스가 응답) — 노드 7 · 54 · 989, 오류 · 4xx 0, 단순 · 폼은 `scope.json`, 전체 팔레트는 전체 자료.
 
+Phase 7 을 push 한 뒤 (`84238caeb0`) 같은 주소의 부팅 청크가 `ladderGenerate` 를 요청하는 새 빌드로 바뀐 것을 확인하고 다시 열었다 — Chrome · WebKit, 노드 7 · 54 · 989, 오류 · 4xx 0.
+
+- WebKit 의 전체 팔레트는 네트워크가 조용해진 직후에 세면 927 이고 2 초 안에 989 가 된다 (로컬 · 배포 주소 8 회 모두). 부팅 변경이 없는 빌드는 4 회 중 3 회가 처음부터 989 였다.
+- 페이지 열기부터 989 까지의 시간 (로컬 HTTP/2 · 속도 제한 없음 · 번갈아 9 회 중앙값): WebKit 1,744 → 1,773 ms (+29 ms, 9 쌍 중 8 쌍이 늦다), Chrome 1,104 → 1,102 ms (차이 없음). §15.1 의 첫 화면 수치는 Chrome 에서 잰 것이다.
+
 ### 15.4 그 밖
 
 - DOM 전체 설치 setup hook 의 시간 한도를 60 초로 늘렸다 (`a6a8df7474` — 부하 때 10 초를 넘겨 pre-push 가 막았다).
