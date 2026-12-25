@@ -8,12 +8,15 @@
  *
  * The types are `import()` type queries — they name the module without importing it.
  */
-import { requireCatalogDom } from "./domFamilyState";
+import { catalogDomFamilyOfKey } from "./domFamilies";
+import { catalogDomFamilyVisible, requireCatalogDom } from "./domFamilyState";
 
 export interface CatalogDomParts {
   CatalogActionBarHost: typeof import("./actionBarHost.components").CatalogActionBarHost;
+  CatalogCarouselAutoplayButton: typeof import("./carousel.components").CatalogCarouselAutoplayButton;
   CatalogCarouselAutoplayLabel: typeof import("./carousel.components").CatalogCarouselAutoplayLabel;
   CatalogCarouselIndicators: typeof import("./carousel.components").CatalogCarouselIndicators;
+  CatalogCarouselPageButton: typeof import("./carousel.components").CatalogCarouselPageButton;
   CatalogCascaderCount: typeof import("./cascader.components").CatalogCascaderCount;
   CatalogCascaderCrumbText: typeof import("./cascader.components").CatalogCascaderCrumbText;
   CatalogCascaderOwnLabel: typeof import("./cascader.components").CatalogCascaderOwnLabel;
@@ -32,6 +35,7 @@ export interface CatalogDomParts {
   ListBoxLoadMoreItem: typeof import("react-aria-components/ListBox").ListBoxLoadMoreItem;
   MenuLoadMoreItem: typeof import("react-aria-components/Menu").MenuLoadMoreItem;
   OtpCodeInput: typeof import("./otpInput.components").OtpCodeInput;
+  PasswordVisibilityButton: typeof import("./passwordVisibility.components").PasswordVisibilityButton;
   PasswordVisibilityInput: typeof import("./passwordVisibility.components").PasswordVisibilityInput;
   RacCalendarCell: typeof import("react-aria-components/Calendar").CalendarCell;
   RacCalendarGrid: typeof import("react-aria-components/Calendar").CalendarGrid;
@@ -41,6 +45,7 @@ export interface CatalogDomParts {
   RacColumn: typeof import("react-aria-components/Table").Column;
   RacDateInput: typeof import("react-aria-components/DateField").DateInput;
   RacDateSegment: typeof import("react-aria-components/DateField").DateSegment;
+  RacComboBoxStateContext: typeof import("react-aria-components/ComboBox").ComboBoxStateContext;
   RacFieldError: typeof import("react-aria-components/FieldError").FieldError;
   RacGridListHeader: typeof import("react-aria-components/GridList").GridListHeader;
   RacGroup: typeof import("react-aria-components/Group").Group;
@@ -50,6 +55,7 @@ export interface CatalogDomParts {
   RacMenuItem: typeof import("react-aria-components/Menu").MenuItem;
   RacRadioGroup: typeof import("react-aria-components/RadioGroup").RadioGroup;
   RacRow: typeof import("react-aria-components/Table").Row;
+  RacSelectStateContext: typeof import("react-aria-components/Select").SelectStateContext;
   RacTableDragButton: typeof import("react-aria-components/Button").Button;
   RacTagList: typeof import("react-aria-components/TagGroup").TagList;
   RacTextArea: typeof import("react-aria-components/TextArea").TextArea;
@@ -69,6 +75,19 @@ export function installCatalogDomParts(
   entries: Partial<CatalogDomParts>,
 ): void {
   Object.assign(parts, entries);
+}
+
+/**
+ * The part of that name if its family is installed — for a component that only adapts to another
+ * family's presence: a Button asks "am I a Select's trigger?", and without the picker family there is
+ * no Select to be inside. Never a reason to ask for the family (`catalogDomPart` is, where it draws).
+ */
+export function catalogDomPartIfInstalled<K extends keyof CatalogDomParts>(
+  key: K,
+): CatalogDomParts[K] | undefined {
+  const family = catalogDomFamilyOfKey("parts", key);
+  if (family && !catalogDomFamilyVisible(family)) return undefined;
+  return parts[key] as CatalogDomParts[K] | undefined;
 }
 
 /** The part of that name (its family is installed), or the error that names the missing family. */

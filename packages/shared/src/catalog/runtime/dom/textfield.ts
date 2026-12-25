@@ -4,6 +4,7 @@
 import { type CatalogDomFamily } from "../domInstall";
 import { OtpCodeInput } from "../otpInput.components";
 import {
+  PasswordVisibilityButton,
   PasswordVisibilityInput,
   usePasswordGlyphName,
 } from "../passwordVisibility.components";
@@ -41,6 +42,7 @@ export const DOM_FAMILY: CatalogDomFamily = {
   ],
   parts: {
     OtpCodeInput,
+    PasswordVisibilityButton,
     PasswordVisibilityInput,
     usePasswordGlyphName,
   },

@@ -28,6 +28,10 @@ const BUILDER = resolve(import.meta.dirname, "../../..");
 /** 첫 로드 (진입 HTML 의 script 와 그 정적 import) 의 모듈 · 그 밖의 청크에만 있는 모듈 (repo 상대 경로). */
 let initial: Set<string>;
 let later: Set<string>;
+/** `button` family 가 첫 로드에 더하는 모듈 (단순 문서가 받는 전부). */
+let buttonFamily: string[];
+/** DOM family 진입 수와, 전체 family 가 첫 로드 뒤에 더 받는 JS 파일 수. */
+let families: { entries: number; files: number };
 /** ADR-353 G6 — 산출물 사실 (모든 JS 청크 · CSS 파일 · 진입 HTML). */
 let artifact: {
   eval: number;
@@ -61,10 +65,14 @@ beforeAll(() => {
   const read = JSON.parse(out) as {
     initial: string[];
     later: string[];
+    buttonFamily: string[];
+    families: typeof families;
     artifact: typeof artifact;
   };
   initial = new Set(read.initial);
   later = new Set(read.later);
+  buttonFamily = read.buttonFamily;
+  families = read.families;
   artifact = read.artifact;
 }, 120_000);
 
@@ -219,5 +227,65 @@ describe("Publish 산출물 — ADR-353 G6", () => {
     expect(later.has("packages/shared/src/catalog/runtime/dom/table.ts")).toBe(
       true,
     );
+  });
+  // ADR-353 Phase 2 보강 — RAC 의 Select · ComboBox 와 그것들이 그리는 것 (ListBox · Popover · Dialog · Menu)
+  // 은 모든 문서가 받는 코드가 아니다. core 모듈 하나가 그 state context 를 이름으로 import 하거나 (picker
+  // spinner), 컴포넌트 파일의 재수출이 공용 Button 을 끌면 (Toast → Button → Slider · Select) 전부 첫
+  // 로드로 돌아온다 — 2026-12-25 실측 790,591 → 734,949 B.
+  it("첫 로드에 RAC 의 목록 · overlay 컴포넌트가 없다", () => {
+    const rac = [...initial]
+      .map(
+        (id) =>
+          /react-aria-components\/dist\/private\/([A-Za-z]+)\.mjs$/.exec(
+            id,
+          )?.[1],
+      )
+      .filter((name): name is string => !!name);
+    // (vacuity guard — the core still draws with RAC: Button · Link · Text · Heading …)
+    expect(rac).toContain("Button");
+    expect(
+      rac.filter((name) =>
+        [
+          "ListBox",
+          "Menu",
+          "Select",
+          "ComboBox",
+          "Slider",
+          "Popover",
+          "Dialog",
+          "Toolbar",
+        ].includes(name),
+      ),
+    ).toEqual([]);
+    expect(initial.has("packages/shared/src/components/Slider.tsx")).toBe(
+      false,
+    );
+    expect(initial.has("packages/shared/src/components/Button.tsx")).toBe(
+      false,
+    );
+  });
+
+  it("Button 하나짜리 문서가 더 받는 것은 버튼뿐이다 — 다른 family 의 부품 · 그룹의 Toolbar 없음", () => {
+    expect(buttonFamily).toContain("packages/shared/src/components/Button.tsx");
+    const foreign = buttonFamily.filter(
+      (id) =>
+        /react-aria-components\/dist\/private\/(?!Button\.mjs|Link\.mjs)/.test(
+          id,
+        ) ||
+        /carousel|passwordVisibility\.components|ActionButtonGroup\.tsx|Toolbar/.test(
+          id,
+        ),
+    );
+    expect(foreign).toEqual([]);
+    // (2026-12-25: 13 모듈 — 다른 family 의 것이 섞이면 수십으로 는다. family 의 절반 이상이 같이 쓰는
+    //  RAC 묶음 `publish-rac-shared` 111 모듈도 여기에 닿으면 안 된다)
+    expect(buttonFamily.length).toBeLessThan(30);
+  });
+
+  it("family 청크가 잘게 쪼개지지 않는다 — 전체 family 가 더 받는 파일 수 (전체 팔레트의 허용 폭)", () => {
+    expect(families.entries).toBe(32);
+    // (2026-12-25: 102 파일. `publish-rac-shared` 묶음이 없으면 131 — 1 kB 안 되는 청크 수십 개가 따로
+    //  압축돼 전체 팔레트가 받는 JS 가 기준선의 +3 % (ADR-353 결정 1) 를 넘는다)
+    expect(families.files).toBeLessThan(115);
   });
 });

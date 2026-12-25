@@ -6,7 +6,7 @@
  * 청크 발견 단계 8 → 3. 진입 HTML (`publish/index.html`) 과 출력 위치 (`dist/publish/index.html` ·
  * `dist/assets`) 는 ADR-305 Decision 6 그대로다.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { UserConfig, UserConfigExport } from "vite";
@@ -60,11 +60,15 @@ describe("Publish 단독 빌드", () => {
     expect(publish.publicDir).toBe(false);
   });
 
-  it("Publish 빌드는 Builder 의 청크 묶음을 쓰지 않는다 — 제 묶음은 부팅 모듈 · 모든 문서가 받는 core 둘 (ADR-353)", async () => {
+  it("Publish 빌드는 Builder 의 청크 묶음을 쓰지 않는다 — 제 묶음은 부팅 모듈 · 모든 문서가 받는 core · family 가 같이 쓰는 RAC 셋 (ADR-353)", async () => {
     const builder = groupNamesOf(await resolved(builderConfig));
     const publish = groupNamesOf(await resolved(publishConfig));
     expect(builder.length).toBeGreaterThan(0);
-    expect(publish).toEqual(["publish-boot-data", "publish-core"]);
+    expect(publish).toEqual([
+      "publish-boot-data",
+      "publish-core",
+      "publish-rac-shared",
+    ]);
     expect(publish.filter((name) => builder.includes(name))).toEqual([]);
   });
 
@@ -73,6 +77,80 @@ describe("Publish 단독 빌드", () => {
     expect(entry).toMatch(/^import PublishApp from "@composition\/publish";$/m);
     // (주석의 `import()` 는 문자열 인자가 없다.)
     expect(entry).not.toMatch(/\bimport\(\s*["'`]/);
+  });
+
+  // ADR-353 Phase 2 보강 — Builder · Preview 진입은 catalog DOM runtime 을 `import()` 로 늦게 받는다. 전체
+  // 설치 모듈 (`domFullInstall`) 을 진입이 정적으로 실으면 runtime 과 family 전체가 초기 번들로 들어온다
+  // (2026-12-25 실측: Preview 의 정적 closure 704 → 1,064 kB · Builder +114 kB). 싣는 자리는 runtime 과 함께
+  // 오는 모듈이다.
+  it("전체 설치 모듈은 진입이 아니라 DOM runtime 을 늦게 받는 모듈이 싣는다", () => {
+    const text = (file: string) => readFileSync(join(BUILDER, file), "utf8");
+    const installs = (file: string) =>
+      /^import\s+"[^"]*\/catalog\/runtime\/domFullInstall";$/m.test(text(file));
+    expect(installs("src/main.tsx")).toBe(false);
+    expect(installs("src/preview/index.tsx")).toBe(false);
+    expect(installs("src/preview/catalog/catalogPreviewApp.ts")).toBe(true);
+    expect(installs("src/builder/catalogRuntime/domBinding.ts")).toBe(true);
+    // (the Preview entry still receives the app that installs them with `import()`)
+    expect(text("src/preview/index.tsx")).toMatch(
+      /import\("\.\/catalog\/catalogPreviewApp"\)/,
+    );
+  });
+
+  // The shared package declares what has import-time effects: everything else is dropped when unused —
+  // a component file's re-export for the Code view (`Toast.tsx` → `Button` → RAC Select · Slider) no
+  // longer brings its module to every document (2026-12-25: Publish 첫 로드 790,591 → 734,938 B).
+  it("shared 패키지는 부수 효과가 있는 모듈을 선언한다 — 전체 설치 모듈과 CSS 뿐", () => {
+    const shared = JSON.parse(
+      readFileSync(join(BUILDER, "../../packages/shared/package.json"), "utf8"),
+    ) as { sideEffects?: string[] };
+    expect(shared.sideEffects).toEqual([
+      "./src/catalog/runtime/domFullInstall.ts",
+      "**/*.css",
+    ]);
+  });
+
+  // A module imported only for its effect (`import "./x"`) is dropped from the build when the package
+  // does not declare it — silently, and only in a production build (the test runner and the dev server
+  // run every module). So every such import that lands in the shared package is a declared one.
+  it("shared 의 모듈을 부수 효과로만 import 하는 자리는 선언된 모듈 (전체 설치 · CSS) 뿐이다", () => {
+    const REPO = resolve(BUILDER, "../..");
+    const SHARED = join(REPO, "packages/shared");
+    const roots = [
+      "packages/shared/src",
+      "packages/rendering/src",
+      "apps/builder/src",
+      "apps/publish/src",
+    ];
+    const undeclared: string[] = [];
+    let seen = 0;
+    for (const root of roots) {
+      const base = join(REPO, root);
+      for (const entry of readdirSync(base, { recursive: true })) {
+        const file = String(entry);
+        if (!/\.tsx?$/.test(file) || file.endsWith(".d.ts")) continue;
+        const path = join(base, file);
+        const source = readFileSync(path, "utf8");
+        for (const match of source.matchAll(
+          /^\s*import\s+["']([^"']+)["'];?\s*$/gm,
+        )) {
+          const specifier = match[1];
+          if (specifier.endsWith(".css")) continue;
+          const target = specifier.startsWith(".")
+            ? resolve(path, "..", specifier)
+            : specifier.startsWith("@composition/shared")
+              ? join(SHARED, specifier.slice("@composition/shared".length))
+              : null;
+          if (!target || !target.startsWith(SHARED)) continue;
+          seen += 1;
+          if (!/[\\/]catalog[\\/]runtime[\\/]domFullInstall$/.test(target))
+            undeclared.push(`${root}/${file} → ${specifier}`);
+        }
+      }
+    }
+    expect(undeclared).toEqual([]);
+    // (the scan reads something: the two modules that install every family, and the test setups)
+    expect(seen).toBeGreaterThanOrEqual(2);
   });
 
   it("build 스크립트가 Builder 다음에 Publish 를 빌드한다", () => {

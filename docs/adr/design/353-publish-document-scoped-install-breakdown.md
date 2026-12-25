@@ -907,7 +907,7 @@ Publish 가 문서가 쓰는 DOM 구현만 받는다. Builder · Preview · 테�
 - **의존 표를 산출물에 싣지 않았다** (§11.7 은 Phase 2 로 적었다). DOM family 는 library 가 전체인 동안 실행 중에 계산할 수 있다 — Publish 가 library 를 만든 뒤 그 표를 만든다. 싣는 일은 library 를 줄이는 Phase 3 로 옮긴다. 대신 부팅 힌트 표 3.8 kB 를 실었다.
 - **RAC 의 root import 는 남았다.** root specifier 의 named import 약 30 파일과 `domBinding.components.tsx` 의 namespace import 는 그대로다 — family 로 옮겨진 뒤에는 첫 로드에 닿지 않아 번들이 달라지지 않는다. core 의 값 import 만 하위 경로 · parts 로 바꿨다.
 - **가르지 않은 것**: RAC 컴포넌트 표의 닿지 않는 18 key (family 에 그대로 실었다) · landmark · scroll area · Toast (Button 을 거쳐 RAC Select · Slider 를 끈다) · `parseColor` 는 core 에 남았다.
-- **family 사이에 함께 쓰는 청크는 번들러의 기본 분할이다** — 폼 문서가 70 파일을 받는다. 묶음 단위 조정은 Phase 7 (§3.9).
+- **family 사이에 함께 쓰는 청크는 번들러의 기본 분할이다** — 폼 문서가 70 파일을 받는다. 묶음 단위 조정은 Phase 7 (§3.9). (보강에서 RAC 공용 모듈만 한 청크로 묶었다 — §12.11 (3).)
 - **계속 실패하는 family 청크는 오류 화면이다.** 전체 설치도 같은 파일을 요청하므로 (가) 가 구하지 못한다 — 새로고침으로 다시 받는다.
 - **Provider 행이 늦게 설치되면** 그 아래가 다시 mount 된다 (Provider 의 중첩이 달라진다). 복구 (나) 에서만 생기고, 첫 화면 전 설치에서는 생기지 않는다.
 
@@ -917,7 +917,7 @@ Publish 가 문서가 쓰는 DOM 구현만 받는다. Builder · Preview · 테�
 - 범위 library 의 session 으로 record 를 견주는 G2 (§12.2) — Phase 3.
 - G3 의 「선언하지 않은 원본을 여는 호출」 정적 검사 — Phase 4 (선언을 코드 옆으로 옮길 때, §11.7).
 - G5 의 「경로 · 입력 · 표 상태 · 미저장 변경 · 제출 횟수」 대조 — 이 Phase 의 (나) 는 record 가 완성된 뒤의 다시 그리기라 session 을 건드리지 않는다 (테스트가 요소가 남는 것까지 본다). 계산 도중의 실패는 Phase 4.
-- 묶음 단위 (폼 70 파일) 와 첫 로드의 발견 단계 줄이기 (`modulepreload` 없이 — 0.15 초 안팎의 몫, §12.4) — Phase 7.
+- 묶음 단위 (폼 70 파일) 와 첫 로드의 발견 단계 줄이기 (`modulepreload` 없이 — 0.15 초 안팎의 몫, §12.4) — Phase 7. 부팅 모듈이 `publish-rac-shared` 를 family 와 나란히 요청하는 것도 여기서 잰다 (지금은 family 청크가 도착한 뒤에 발견된다).
 - 폼 문서의 3 초 판정 (§12.4) — Phase 3 · 4 뒤.
 - 바운드 목록의 「더 보기」 를 실제 문서로 그리는 테스트 — 판독이 250 행 collection 문서로 재현했고 수리는 구조로 막았다 (부품 조회를 비교에 쓰지 못한다). 그 문서를 만드는 fixture 는 없다.
 
@@ -962,3 +962,78 @@ Phase 2 의 코드 변경을 다른 에이전트가 판독했다 (2026-12-25). *
 - 첫 번째 확인은 무효다 — `localhost:5174` 가 다른 세션 (다른 worktree) 의 dev 서버였다 (PASS 0 · FAIL 0 · BLOCKED). 5175 에 이 worktree 의 서버를 띄워 다시 했고, 시작할 때 `/src/publish/main.tsx` 의 import 경로로 worktree 를 확인했다.
 - 범위 밖 관찰 (확인하지 않음): InlineAlert 를 처음 놓으면 Design 패널의 Variant 는 「Informative」 로 보이는데 그려진 것은 neutral 이다 (variant 를 한 번 고르면 맞는다). 이 Phase 가 건드린 경로가 아니다 — HEAD 와 대조하지 않았다.
 - evaluator 가 보지 못한 것: 배포 빌드의 청크 요청 (§12.4 · §12.3 의 대조가 본다) · WebKit · Canvas ↔ Preview 픽셀 비교.
+
+### 12.11 Phase 2 보강 (2026-12-25 — push 뒤)
+
+Phase 3 의 사전 측정에서 둘이 나왔다 — push 된 Phase 2 (`8374a3497f`) 가 Builder · Preview 의 초기 번들을 키웠고, Publish 첫 로드에 RAC 의 목록 · overlay 컴포넌트가 남아 있었다. 둘 다 DOM 평면의 일이라 Phase 3 로 넘기지 않고 고쳤다. 고치고 나서 드러난 셋째 (family 가 같이 쓰는 RAC 가 잘게 쪼개져 전체 팔레트가 허용 폭을 넘음) 도 같이 닫았다.
+
+**(1) Builder · Preview 의 초기 번들 회귀.** Phase 2 가 전체 설치 모듈 (`domFullInstall`) 을 두 진입 (`main.tsx` · `preview/index.tsx`) 에 정적으로 import 했다. 두 진입은 DOM runtime 을 `import()` 로 늦게 받는데, 전체 설치가 그것을 진입의 정적 closure 로 끌어왔다. Phase 2 는 Publish 만 재서 놓쳤다. 전체 설치 import 를 DOM runtime 을 늦게 받는 모듈 (`preview/catalog/catalogPreviewApp.ts` · `builder/catalogRuntime/domBinding.ts`) 로 옮겼다.
+
+| 무엇 (gzip · 정적 closure)         | Phase 1 (`5c89c6a6d6`) | push 된 Phase 2   | 보강 뒤           |
+| ---------------------------------- | ---------------------- | ----------------- | ----------------- |
+| Builder 진입이 정적으로 닿는 JS    | 1,802,175 B (255 파일) | 1,916,179 B (380) | 1,669,239 B (263) |
+| Preview 진입이 정적으로 닿는 JS    | 704,245 B (70 파일)    | 1,063,536 B (237) | 107,831 B (9)     |
+| Preview 부팅 (진입 + 늦게 받는 앱) | 1,215,179 B (151 파일) | (재지 않음)       | 1,232,036 B (241) |
+
+- Phase 1 보다 줄어든 것은 (2) 의 `sideEffects` 선언과 RAC 사슬 끊기가 Builder 빌드에도 듣기 때문이다. Preview 부팅은 Phase 1 보다 17 kB 많다 (등록부와 family 모듈 — 전체 설치다).
+- Builder · Preview 의 번들에는 상한이 없다 (사용자 결정 2026-12-04) — 기록만 한다. 다만 Phase 가 뜻하지 않게 키운 것이라 되돌렸다.
+
+**(2) 첫 로드의 RAC 사슬.** core 에 RAC 681 kB (압축 전) 가 남아 있었다. 사슬은 둘이었다 — `Toast.tsx` 의 쓰지 않는 재수출 `export { Button }` → 공용 `Button.tsx` → RAC 의 `SelectStateContext` (Select → ListBox · Popover · Dialog · Menu …) 와 `export { Slider }`, 그리고 `pickerSpinner.ts` 의 RAC root import (ComboBox · Select 의 state context).
+
+- `packages/shared/package.json` 에 `sideEffects` 를 선언했다 (`domFullInstall.ts` 와 CSS 만 부수 효과) — 쓰지 않는 재수출이 번들에서 빠진다. shared 안의 bare import 가 그 둘뿐임을 전수 확인했다.
+- picker 의 state context 둘을 parts 로 올렸다 (`RacSelectStateContext` · `RacComboBoxStateContext`). `pickerSpinner` 는 `catalogDomPart` 로, 공용 Button 은 새 조회 `catalogDomPartIfInstalled` 로 읽는다.
+- Button binding 이 carousel · password 의 버튼을 parts 로 읽는다. ActionButton 이 Toolbar 를 끌지 않게 그룹 context 를 따로 뗐고 (`actionButtonGroupContext.ts`), password slot 이름도 뗐다 (`passwordVisibilitySlot.ts`).
+- **`catalogDomPartIfInstalled(key)`** — family 가 설치되지 않았으면 `undefined` 다 (`catalogDomPart` 는 던진다). 다른 family 의 존재에 적응만 하는 자리에만 쓴다: 그 family 가 없으면 그 상황 자체가 없다 (picker 가 없는 문서의 Button 은 Select 안일 수 없다). 누락을 던지지 않으므로 G2 (범위 설치와 전체 설치의 markup 대조) 가 이 자리를 지킨다.
+- 결과: `button` family 가 더하는 것은 6 파일 4,045 B 다 (Phase 2 는 9,451 B).
+
+**(3) family 가 같이 쓰는 RAC 는 한 청크 (`publish-rac-shared`).** (2) 로 core 에서 나온 RAC 공용 모듈을 번들러가 「그 모듈을 쓰는 family 의 집합」 마다 청크로 냈다 — family 10 개 이상이 닿는 청크가 41 개이고 대부분 1 kB 가 안 되며 따로 압축된다. 전체 팔레트가 끝까지 받은 JS 가 1,477,032 B (182 파일 · 기준선의 +3.5 %) 로 허용 폭 +3 % 를 넘었고 폼 문서는 100 파일을 받았다 (949,509 B). RAC 패키지의 모듈 가운데 family 진입 16 개 (32 의 절반) 이상이 닿는 것을 한 청크로 묶었다 — 111 모듈 · 43,670 B, family 26 개가 닿는다 (`button` · `carousel` · `filterbar` · `resizable` · `schedule` · `toast` 는 닿지 않는다).
+
+| 임계값 (닿는 진입 수) | 폼 문서             | 전체 family       | 묶음 크기 | family 하나만 쓰는 문서가 가장 많이 느는 폭 |
+| --------------------- | ------------------- | ----------------- | --------- | ------------------------------------------- |
+| 묶음 없음             | 945,054 B (98 파일) | 1,056,642 B (134) | —         | —                                           |
+| 6                     | 924,926 B (55)      | 1,034,738 B (90)  | 62,137 B  | +61 kB (StepList · Disclosure)              |
+| 10                    | 928,263 B (62)      | 1,039,256 B (98)  | 52,548 B  | +52 kB                                      |
+| **16** (18 과 같다)   | 931,820 B (69)      | 1,042,879 B (105) | 43,670 B  | +43 kB (StepList · Disclosure · Chart)      |
+| 22                    | 936,083 B (79)      | 1,047,236 B (115) | (안 봄)   | (안 봄)                                     |
+
+- 값은 `chunk-graph.mjs` (family 진입의 정적 closure 를 직접 따라간다) 의 것이라 아래 표 (`adr209-bundle-closure.mjs` — 파일 이름으로 family 를 찾는다) 와 4 kB 안팎 다르다. 같은 스크립트 안의 비교다.
+- 16 을 고른 이유: 절반 이상이 쓰는 모듈은 RAC family 를 하나라도 쓰는 문서가 거의 다 받는다. 낮추면 폼 · 전체가 더 줄지만, family 하나만 쓰는 문서가 통째로 받는 묶음이 커진다.
+- 묶음 때문에 느는 문서 (family 하나만 쓸 때 · 묶기 전 대비): Chart · Disclosure · StepList +42 kB, Tabs +22 kB, Card · 내비게이션 · Tree +6 ~ 7 kB. family 19 개는 1 ~ 12 kB 준다 (작은 청크 수십 개가 한 번에 압축된다), 묶음에 닿지 않는 6 개는 그대로다. 어느 문서도 push 된 Phase 2 (그 모듈들이 core 에 있었다) 보다 많이 받지 않는다.
+- 채택하지 않은 것: 작은 청크를 가까운 청크에 합치는 설정 (`entriesAware` + `entriesAwareMergeThreshold` 5 ~ 80 kB — family 밖의 코드가 섞여 단순 문서가 +4.5 ~ +250 kB) · `strictExecutionOrder` (core +24 kB · 폼 +42 kB — `includeDependenciesRecursively: false` 에 rolldown 이 권하는 설정이다. 실행 순서가 어긋난 청크는 관찰되지 않았다).
+
+**크기와 시간 (보강 뒤).** 정적 closure (`adr209-bundle-closure.mjs` · gzip — 비율은 기준선 1,005,659 B 대비):
+
+| 무엇                            | push 된 Phase 2        | 보강 뒤                                      |
+| ------------------------------- | ---------------------- | -------------------------------------------- |
+| 진입이 정적으로 닿는 JS         | 790,591 B (7 파일)     | 734,958 B (7 파일)                           |
+| + 단순 문서의 family (`button`) | 800,042 B              | +4,045 B → **739,003 B** (13 파일 · −26.5 %) |
+| + 폼 문서의 family 10 개        | 940,478 B              | +201,321 B → 936,279 B (73 파일 · −6.9 %)    |
+| + family 32 개 전부             | 1,047,376 B (109 파일) | +312,380 B → 1,047,338 B (109 파일)          |
+
+실제 요청 (§12.4 와 같은 조건 · Phase 1 빌드와 같은 시점에 번갈아 두 번씩):
+
+| 표본        | 첫 화면 — Phase 1 | 첫 화면 — 보강 뒤 | 첫 화면 전 JS        | 끝까지 받은 JS                |
+| ----------- | ----------------- | ----------------- | -------------------- | ----------------------------- |
+| 단순        | 2,789 · 2,823 ms  | 2,433 · 2,477 ms  | 15 파일 749,582 B    | 같음                          |
+| 폼          | 3,002 · 2,997 ms  | 2,935 · 2,923 ms  | 71 파일 942,399 B    | 같음                          |
+| 전체 팔레트 | 4,570 · 4,744 ms  | 4,686 · 4,649 ms  | 106 파일 1,053,040 B | 153 파일 1,463,217 B (+2.5 %) |
+
+- **단순 문서 ≤ 704 kB**: 739,003 B — **남은 폭 약 35 kB** (Phase 2 때 96 kB). 판정은 §12.4 대로 Phase 4 뒤다.
+- **3 초**: 단순 2.43 ~ 2.48 초. 폼은 2.92 · 2.94 초로 여섯 회 모두 3 초 아래다 (2,886 ~ 2,960 ms). 여유가 0.06 초라 경계라는 판단은 그대로 둔다.
+- **전체 팔레트**: 끝까지 받은 JS +2.5 % (허용 +3 %) · 첫 화면은 Phase 1 과 같은 수준. **허용 폭의 남은 여유는 6.6 kB 다** — Phase 3 · 4 가 받는 단위를 더 나누면 다시 닿는다. 나눌 때마다 이 값을 잰다.
+- 첫 로드에 남은 RAC: `@internationalized/date` 의 달력 생성 약 29 kB · react-stately 의 color 21 kB (압축 전) — type 기능의 몫이다 (Phase 4).
+
+**게이트와 확인.**
+
+- `publishFirstLoad.build.test.ts` 에 셋 — 첫 로드에 RAC 의 목록 · overlay 컴포넌트 (ListBox · Menu · Select · ComboBox · Slider · Popover · Dialog · Toolbar) 가 없다 · Button 하나짜리 문서가 더 받는 모듈은 버튼의 것뿐이다 (다른 family 의 부품 · `publish-rac-shared` 가 섞이지 않는다) · 전체 family 가 더 받는 파일 수 (115 미만 — 지금 102, 묶음이 없으면 131).
+- `publishBuild.static.test.ts` 에 셋 — 전체 설치 모듈은 진입이 아니라 DOM runtime 을 늦게 받는 모듈이 싣는다 · shared 의 `sideEffects` 선언 · shared 의 모듈을 부수 효과로만 import 하는 자리 (`import "…"`) 는 선언된 모듈뿐이다 (선언에 없으면 배포 빌드에서만 조용히 빠진다 — 테스트 실행기와 dev 서버는 모든 모듈을 돌린다). Publish 의 청크 묶음은 셋이다.
+- 원복 RED 일곱 행이 모두 잡혔다 (바이트 복원 확인): 진입에 전체 설치를 되살림 · `sideEffects` 선언을 뺌 · `pickerSpinner` 를 RAC root import 로 · Button 이 `SelectStateContext` 를 정적으로 읽음 · button binding 이 carousel · password 를 정적으로 읽음 · `publish-rac-shared` 묶음을 뺌 · 선언에 없는 shared 모듈을 부수 효과로만 import 함.
+- shared 의 import 시점 부수 효과를 전수로 봤다 — 최상위 호출문 · 대입 · 반복문은 모두 제 모듈의 표를 채우는 것이고 (`componentRulesTable.ts` 의 길이 식 · 파생 사본 등 — 모듈이 쓰이면 같이 돈다), 다른 모듈의 상태를 바꾸는 것은 `domFullInstall.ts` 하나다.
+- 전체 테스트: shared 4,985 · Publish 113 · Builder 의 unit 프로젝트 12,991 건 통과 ((3) 의 묶음 설정 전 상태 — 그 뒤 바뀐 것은 빌드 설정과 그 게이트뿐이다). `pnpm test:publish-scope` · 세 패키지 type-check · `pnpm run codex:preflight` 13/13 통과.
+- 브라우저 (배포 빌드 · Playwright — 실행자):
+  - 배포 빌드의 Builder (Chrome 159) 에서 새 프로젝트에 13 종 (Text · Button · Table · Tabs · AlertDialog · InlineAlert · Menu · Slider · Form · Select · DatePicker · Checkbox · TextArea) 을 놓고 Compare 의 Preview 와 헤더의 Publish 를 열었다 — 둘 다 102 노드 · 같은 글자 · 버튼 7 · 입력 7, Publish 가 요청한 family 는 15 개다. `sideEffects` 선언과 전체 설치의 자리 이동은 배포 빌드의 tree-shaking 에만 닿아 dev 서버로는 보이지 않는다 — 그래서 배포 빌드로 봤다. console 의 404 둘은 하니스의 정적 서버가 SPA 경로 (`/dashboard`) 에 `404.html` 을 404 상태로 답한 것이다 (Builder 쪽은 주소로 확인, 자산 요청 실패 0).
+  - Phase 1 빌드와 10 회씩 대조: Chrome 159 · WebKit 27.2 모두 표본 셋의 DOM 같음 · 화면 캡처 320 장 차이 0 · 오류 0.
+  - 조작: 누를 수 있는 요소 (단순 1 · 폼 4 · 전체 팔레트 95) 를 열고 닫는 동안 family 누락 0 · 오류 0 — Phase 2 와 같은 수다.
+  - 요청 실패: WebKit 에서 core 청크가 한 번 실패하면 첫 로드는 빈 화면이고 새로고침에 열린다. Chrome 에서 family 청크 (`button`) · `publish-rac-shared` 청크가 한 번 실패하면 앱이 다시 요청해 첫 로드에 열린다. 계속 실패하는 family 는 전과 같이 오류 화면이다 (§12.6).
+- 독립 확인 (evaluator) 은 다시 하지 않았다 — 사용자에게 보이는 동작은 바꾸지 않았고 (받는 양과 청크 구성만), Phase 2 의 확인 1 회는 이미 썼다. Phase 3 끝의 확인이 이 상태 위에서 돈다.
+- 판독: Phase 2 의 판독 1 회 + 수리 검증 1 회는 이미 썼다 (§12.9). 이 보강의 변경은 다음 실행 범위 (Phase 3) 끝의 판독 범위에 넣는다.

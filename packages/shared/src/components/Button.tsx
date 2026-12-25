@@ -1,5 +1,11 @@
-import { SelectStateContext } from "react-aria-components/Select";
-import { forwardRef, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  useEffect,
+  useState,
+  type Context,
+} from "react";
 import { composeRenderProps } from "react-aria-components/composeRenderProps";
 import {
   Button as RACButton,
@@ -15,7 +21,11 @@ import {
   catalogButtonPendingIndicator,
 } from "../catalog/document/buttonPending";
 
+import { catalogDomPartIfInstalled } from "../catalog/runtime/domParts";
 import { useOverlayTriggerPress } from "./useOverlayTriggerPress";
+
+/** Read where no Select can be around the Button (the picker family is not installed). */
+const NO_SELECT = createContext<unknown>(null);
 
 const PickerTriggerButton = forwardRef<HTMLButtonElement, RACButtonProps>(
   function PickerTriggerButton(props, ref) {
@@ -89,7 +99,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       style,
       ...restProps
     } = props;
-    const select = useContext(SelectStateContext);
+    // (RAC's `SelectStateContext`, when the picker family is installed — importing it here would
+    //  bring RAC's Select to every document that has a Button: ADR-353. Without the family there is
+    //  no Select to be inside.)
+    const select = useContext(
+      (catalogDomPartIfInstalled("RacSelectStateContext") ??
+        NO_SELECT) as Context<unknown>,
+    );
     const picker =
       select !== null ||
       (restProps as Record<string, unknown>)["data-picker"] === "true";
@@ -129,45 +145,43 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         })}
         style={pendingIndicator ? { position: "relative", ...style } : style}
       >
-        {pendingIndicator ? (
-          // (RAC children may be a render function — called with RAC's render props, as RAC does.)
-          (renderProps: PendingRenderProps) => (
-            <>
-              <span
-                data-pending-content=""
-                style={{
-                  display: "contents",
-                  visibility: isProgressVisible ? "hidden" : undefined,
-                }}
-              >
-                {typeof children === "function"
-                  ? children(renderProps)
-                  : children}
-              </span>
-              <span
-                data-pending-indicator=""
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  display: "grid",
-                  placeItems: "center",
-                  visibility: isProgressVisible ? "visible" : "hidden",
-                }}
-              >
-                <ProgressCircle
-                  isIndeterminate
-                  aria-label={CATALOG_BUTTON_PENDING_LABELS.en}
-                  diameter={pendingIndicator.diameter}
-                  strokeWidth={pendingIndicator.strokeWidth}
-                  indicatorColor="currentColor"
-                  trackColor={`color-mix(in srgb, currentColor ${Math.round(pendingIndicator.trackAlpha * 100)}%, transparent)`}
-                />
-              </span>
-            </>
-          )
-        ) : (
-          children
-        )}
+        {pendingIndicator
+          ? // (RAC children may be a render function — called with RAC's render props, as RAC does.)
+            (renderProps: PendingRenderProps) => (
+              <>
+                <span
+                  data-pending-content=""
+                  style={{
+                    display: "contents",
+                    visibility: isProgressVisible ? "hidden" : undefined,
+                  }}
+                >
+                  {typeof children === "function"
+                    ? children(renderProps)
+                    : children}
+                </span>
+                <span
+                  data-pending-indicator=""
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    display: "grid",
+                    placeItems: "center",
+                    visibility: isProgressVisible ? "visible" : "hidden",
+                  }}
+                >
+                  <ProgressCircle
+                    isIndeterminate
+                    aria-label={CATALOG_BUTTON_PENDING_LABELS.en}
+                    diameter={pendingIndicator.diameter}
+                    strokeWidth={pendingIndicator.strokeWidth}
+                    indicatorColor="currentColor"
+                    trackColor={`color-mix(in srgb, currentColor ${Math.round(pendingIndicator.trackAlpha * 100)}%, transparent)`}
+                  />
+                </span>
+              </>
+            )
+          : children}
       </AriaButton>
     );
   },

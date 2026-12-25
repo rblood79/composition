@@ -6,8 +6,14 @@ import { INHERITED_ALL, catalogProviderRow } from "../providerContexts";
 import { CatalogSelectValueRowGate } from "../selectValueTemplate.components";
 import { BINDINGS_PICKER } from "./bindings.picker";
 import { DELEGATED_PICKER } from "./delegated.picker";
-import { ComboBoxContext } from "react-aria-components/ComboBox";
-import { SelectContext } from "react-aria-components/Select";
+import {
+  ComboBoxContext,
+  ComboBoxStateContext,
+} from "react-aria-components/ComboBox";
+import {
+  SelectContext,
+  SelectStateContext,
+} from "react-aria-components/Select";
 
 export const DOM_FAMILY: CatalogDomFamily = {
   name: "picker",
@@ -23,5 +29,7 @@ export const DOM_FAMILY: CatalogDomFamily = {
   ],
   parts: {
     CatalogSelectValueRowGate,
+    RacComboBoxStateContext: ComboBoxStateContext,
+    RacSelectStateContext: SelectStateContext,
   },
 };

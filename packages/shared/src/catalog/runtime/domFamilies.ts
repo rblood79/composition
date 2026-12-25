@@ -71,7 +71,12 @@ export const CATALOG_DOM_FAMILY_KEYS = {
   },
   carousel: {
     delegated: ["carousel", "carouseltrack", "carouselslide"],
-    parts: ["CatalogCarouselAutoplayLabel", "CatalogCarouselIndicators"],
+    parts: [
+      "CatalogCarouselAutoplayButton",
+      "CatalogCarouselAutoplayLabel",
+      "CatalogCarouselIndicators",
+      "CatalogCarouselPageButton",
+    ],
   },
   cascader: {
     delegated: ["cascader", "cascaderitem", "cascaderlist"],
@@ -227,7 +232,11 @@ export const CATALOG_DOM_FAMILY_KEYS = {
     delegated: ["select", "combobox"],
     bindings: ["selectvalue"],
     slotContexts: ["Select", "ComboBox"],
-    parts: ["CatalogSelectValueRowGate"],
+    parts: [
+      "CatalogSelectValueRowGate",
+      "RacComboBoxStateContext",
+      "RacSelectStateContext",
+    ],
   },
   range: {
     delegated: ["slider", "rangeslider", "progressbar", "meter", "rating"],
@@ -312,7 +321,12 @@ export const CATALOG_DOM_FAMILY_KEYS = {
     ],
     rac: ["Form", "NumberField", "SearchField", "TextField"],
     slotContexts: ["TextField", "NumberField", "SearchField"],
-    parts: ["OtpCodeInput", "PasswordVisibilityInput", "usePasswordGlyphName"],
+    parts: [
+      "OtpCodeInput",
+      "PasswordVisibilityButton",
+      "PasswordVisibilityInput",
+      "usePasswordGlyphName",
+    ],
   },
   toast: {
     delegated: ["toast"],

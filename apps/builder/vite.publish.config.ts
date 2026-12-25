@@ -9,8 +9,8 @@
  * export 가 살아남고, Publish 가 barrel (`packages/rendering/src/index.ts` 등) 로 닿는 모듈은 Publish
  * 청크에 들어간다 — Skia 그리기 · CSS 생성기 · RAC drag · virtualizer 가 방문자 첫 로드에 실렸다
  * (2026-12-24 실측 1,289 → 1,195 kB gzip · 청크 발견 단계 8 → 3). Builder 의 청크 묶음 (`codeSplitting`)
- * 은 Builder · Preview 의 공유를 위한 것이라 여기서는 쓰지 않는다 — Publish 의 묶음은 아래 둘이다
- * (부팅 모듈 · 모든 문서가 받는 core — ADR-353 Phase 2).
+ * 은 Builder · Preview 의 공유를 위한 것이라 여기서는 쓰지 않는다 — Publish 의 묶음은 아래 셋이다
+ * (부팅 모듈 · 모든 문서가 받는 core · DOM family 의 절반 이상이 같이 쓰는 RAC 모듈 — ADR-353 Phase 2).
  */
 import { resolve } from "path";
 import { defineConfig, type Plugin } from "vite";
@@ -106,9 +106,26 @@ export default defineConfig(({ command }) => ({
               //  as the entry's — in this chunk the code only a drawn Chart runs would ride with every
               //  document, 110 kB before compression. Left to the bundler it stays with the Chart.)
               test: /^(?!.*packages[\\/]rendering[\\/]src[\\/]chart[\\/])/,
-              // (without this a captured module brings every module it imports, the barrel's too)
+              // (without this a captured module brings every module it imports, the barrel's too.
+              //  rolldown recommends `strictExecutionOrder` with it against chunks that run out of
+              //  order: measured +24 kB on the first load, and no such chunk has been seen — the browser
+              //  runs of each phase open every sample with this build.)
               includeDependenciesRecursively: false,
               priority: 1,
+            },
+            {
+              // The RAC modules at least half of the DOM families (32) reach are one chunk. Left to the
+              // bundler each set of families that shares a module gets a chunk of its own: 41 chunks
+              // ten or more families reach, most under 1 kB and compressed alone — the full palette
+              // received 1,477 kB, over the +3 % it is allowed (ADR-353 decision 1), and the form
+              // sample 100 files. With this: 44 kB in one chunk, the form sample −13 kB, every family
+              // −14 kB. A document of a family that used only a few of them receives the whole chunk
+              // (Chart · Disclosure · StepList alone +42 kB, Tabs +22 kB) — still less than when they
+              // rode in the core. The Button family reaches none of it (`publishFirstLoad.build.test.ts`).
+              name: "publish-rac-shared",
+              test: /node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(?:react-aria|react-stately|react-aria-components|@internationalized|@react-aria|@react-stately|@react-types)[\\/]/,
+              minShareCount: 16,
+              priority: 0,
             },
           ],
         },

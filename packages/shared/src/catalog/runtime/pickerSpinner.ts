@@ -5,11 +5,10 @@ import {
   useState,
   type ReactElement,
 } from "react";
-import {
-  ComboBoxStateContext,
-  SelectStateContext,
-} from "react-aria-components";
 import { ProgressCircle } from "../../components/ProgressCircle";
+// (the pickers' state contexts come with the picker family — a named import here would keep RAC's
+//  Select · ComboBox, and everything they draw with, in what every document receives: ADR-353)
+import { catalogDomPart } from "./domParts";
 
 /** S2 ComboBox — a load or filter shows the field's spinner only once it has run this long. */
 const COMBOBOX_SPINNER_DELAY_MS = 500;
@@ -23,7 +22,8 @@ function PickerSpinner({
 }: {
   loadingState: string;
 }): ReactElement | null {
-  const isOpen = useContext(SelectStateContext)?.isOpen ?? false;
+  const isOpen =
+    useContext(catalogDomPart("RacSelectStateContext"))?.isOpen ?? false;
   if (loadingState !== "loading" || isOpen) return null;
   return createElement(ProgressCircle, {
     isIndeterminate: true,
@@ -44,7 +44,7 @@ function ComboBoxSpinner({
   loadingState: string;
   manual: boolean;
 }): ReactElement | null {
-  const state = useContext(ComboBoxStateContext);
+  const state = useContext(catalogDomPart("RacComboBoxStateContext"));
   const busy = loadingState === "loading" || loadingState === "filtering";
   // (The wait this render is in — the input text a busy load runs for; none when idle.)
   const wait = busy ? (state?.inputValue ?? "") : null;

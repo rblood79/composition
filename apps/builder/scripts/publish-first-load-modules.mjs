@@ -139,11 +139,55 @@ const artifact = {
     remoteScripts: count(htmlText, /<script[^>]+src="https?:/g),
   },
 };
+// ADR-353 Phase 2 보강 — what the `button` family adds to the first load: the modules of its dynamic
+// entry's static closure that the first load does not already hold. A document with one Button receives
+// exactly this.
+const buttonEntry = [...chunks.values()].find(
+  (chunk) =>
+    chunk.isDynamicEntry &&
+    /catalog[\\/]runtime[\\/]dom[\\/]button\.ts$/.test(
+      chunk.facadeModuleId ?? "",
+    ),
+);
+const buttonFiles = new Set();
+const walkFamily = (file) => {
+  const chunk = chunks.get(file);
+  if (!chunk || files.has(file) || buttonFiles.has(file)) return;
+  buttonFiles.add(file);
+  chunk.imports.forEach(walkFamily);
+};
+if (buttonEntry) walkFamily(buttonEntry.fileName);
+const buttonFamily = new Set();
+for (const file of buttonFiles)
+  for (const [id, module] of Object.entries(chunks.get(file).modules))
+    if (module.renderedLength > 0) buttonFamily.add(repoPath(id));
+// What all the DOM families add together — the files a full-palette document requests after the
+// first load. Left to the bundler every set of families that shares a module is a chunk of its own
+// (131 files, most under 1 kB); `publish-rac-shared` keeps the widely shared ones in one.
+const familyEntries = [...chunks.values()].filter(
+  (chunk) =>
+    chunk.isDynamicEntry &&
+    /catalog[\\/]runtime[\\/]dom[\\/][a-z]+\.ts$/.test(
+      chunk.facadeModuleId ?? "",
+    ),
+);
+const familyFiles = new Set();
+const walkFamilies = (file) => {
+  const chunk = chunks.get(file);
+  if (!chunk || files.has(file) || familyFiles.has(file)) return;
+  familyFiles.add(file);
+  chunk.imports.forEach(walkFamilies);
+};
+for (const entry of familyEntries) walkFamilies(entry.fileName);
 process.stdout.write(
   JSON.stringify({
     files: files.size,
     gzip,
     artifact,
+    families: { entries: familyEntries.length, files: familyFiles.size },
+    buttonFamily: buttonEntry
+      ? [...buttonFamily].sort()
+      : ["(button family 청크 없음)"],
     initial: [...initial].sort(),
     later: [...later].filter((id) => !initial.has(id)).sort(),
   }),

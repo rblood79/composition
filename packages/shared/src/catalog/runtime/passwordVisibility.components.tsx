@@ -17,7 +17,7 @@ import {
 import { useComponentStrings } from "../../i18n/componentStrings";
 import { overScopeProps } from "./racSlotScope";
 
-export const PASSWORD_VISIBILITY_SLOT = "passwordVisibility";
+export { PASSWORD_VISIBILITY_SLOT } from "./passwordVisibilitySlot";
 /** The button's glyph names the action it takes: show while hidden, hide while shown. */
 const SHOW_ICON = "eye";
 const HIDE_ICON = "eye-off";

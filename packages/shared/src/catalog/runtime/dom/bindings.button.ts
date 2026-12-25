@@ -1,18 +1,14 @@
 // ADR-353 Phase 2 — DOM bindings of the `button` family (actionbutton · linkbutton · button).
 // Moved out of `domBinding.runtime.ts` unchanged: a document installs only the families its types use
 // (`domFamilies.ts`), Builder · Preview install all of them (`domFullInstall.ts`).
-import {
-  PASSWORD_VISIBILITY_SLOT,
-  PasswordVisibilityButton,
-} from "../passwordVisibility.components";
-import {
-  CatalogCarouselAutoplayButton,
-  CatalogCarouselPageButton,
-} from "../carousel.components";
+// (a carousel's page · autoplay button and a password field's toggle are their families' — a document
+//  with a Button and neither receives neither: ADR-353)
+import { catalogDomPart, catalogDomPartIfInstalled } from "../domParts";
+import { PASSWORD_VISIBILITY_SLOT } from "../passwordVisibilitySlot";
 import { catalogEffectiveStaticColor } from "../staticBackdrop";
 import { LinkButton } from "../../../components/LinkButton";
 import { createElement, type CSSProperties, type ReactElement } from "react";
-import * as RAC from "react-aria-components";
+import { Button as RacButton } from "react-aria-components/Button";
 import { ActionButton } from "../../../components/ActionButton";
 import { Button } from "../../../components/Button";
 import { type CatalogConsumerNode } from "../compositionRoot";
@@ -62,7 +58,7 @@ function buttonElement(
         node.derivedProps?._calendarNav === true))
   )
     return createElement(
-      RAC.Button,
+      RacButton,
       {
         "data-catalog-id": node.id,
         slot: resolution.slot,
@@ -70,7 +66,7 @@ function buttonElement(
         ...(buttonDisabled(node) ? { isDisabled: true } : {}),
         ...(node.props.autoFocus === true ? { autoFocus: true } : {}),
         style,
-      } as Parameters<typeof RAC.Button>[0],
+      } as Parameters<typeof RacButton>[0],
       ...children,
       ...(node.props.children === undefined || node.props.children === ""
         ? []
@@ -200,18 +196,26 @@ export const BINDINGS_BUTTON: Readonly<Record<string, DomBinding>> = {
       authored: node.props.slot,
       render: (resolution) => {
         const element = buttonElement(node, style, children, resolution);
+        // (`_carouselPage` is the Carousel's projection — its family is the document's)
         if (typeof node.props._carouselPage === "number")
-          return createElement(CatalogCarouselPageButton, {
+          return createElement(catalogDomPart("CatalogCarouselPageButton"), {
             page: node.props._carouselPage,
             element,
             defaultVariant: node.props._carouselDefaultVariant === true,
             defaultFillStyle: node.props._carouselDefaultFillStyle === true,
           });
-        if (node.props.slot === "carousel-autoplay")
-          return createElement(CatalogCarouselAutoplayButton, { element });
-        return node.props.slot === PASSWORD_VISIBILITY_SLOT
-          ? createElement(PasswordVisibilityButton, { element })
-          : element;
+        // (a slot name an author can write anywhere: without the family there is no Carousel ·
+        //  password field around the Button, and the wrapper would change nothing)
+        const Autoplay =
+          node.props.slot === "carousel-autoplay"
+            ? catalogDomPartIfInstalled("CatalogCarouselAutoplayButton")
+            : undefined;
+        if (Autoplay) return createElement(Autoplay, { element });
+        const Visibility =
+          node.props.slot === PASSWORD_VISIBILITY_SLOT
+            ? catalogDomPartIfInstalled("PasswordVisibilityButton")
+            : undefined;
+        return Visibility ? createElement(Visibility, { element }) : element;
       },
     }),
 };

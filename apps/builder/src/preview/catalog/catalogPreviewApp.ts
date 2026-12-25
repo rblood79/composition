@@ -1,3 +1,7 @@
+// DOM family 전체 — 편집 중에는 어떤 type 이든 바로 그려야 한다 (ADR-353 사용자 결정 3 「Preview 는 전체
+//   설치 유지」 — 문서가 쓰는 것만 받는 것은 Publish 뿐이다). 이 모듈은 진입이 `import()` 로 받는다: DOM
+//   runtime 과 family 가 같이 온다.
+import "../../../../../packages/shared/src/catalog/runtime/domFullInstall";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { prepareDesignSystemLibrary } from "../../../../../packages/shared/src/catalog/designSystem/library";

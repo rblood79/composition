@@ -4,6 +4,10 @@
   "private": true,
   "description": "composition shared types, utilities, components, and catalog runtime",
   "type": "module",
+  "sideEffects": [
+    "./src/catalog/runtime/domFullInstall.ts",
+    "**/*.css"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.ts",
