@@ -4,6 +4,47 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>composition Publish</title>
+    <!--
+      ADR-353 결정 1 — 프로젝트 파일 요청을 JS 와 나란히 시작한다. 진입 모듈은 정적 import 가 모두 도착한 뒤에야
+      실행되므로 첫 요청은 여기서 시작해 window 에 걸어 두고, 앱이 주소가 같을 때 한 번 쓴다
+      (apps/publish/src/catalogProject.ts — readCatalogProjectUrl). 주소 식은 catalogProjectRequestUrl 과 글자까지
+      같아야 한다 (projectRequestScript.static.test.ts 가 대조한다 — apps/publish/index.html 과도 같은 본문).
+      head 안에 둔다: 빌드가 CSS link 를 head 끝에 넣는데, 그 뒤의 inline script 는 시트를 다 받을 때까지
+      실행이 미뤄진다. classic script 다 — module script 는 빌드가 진입 하나로 합친다.
+      (이 주석에 head · script 태그를 글자로 적지 않는다 — 빌드와 테스트가 태그 글자로 자리를 찾는다.)
+    -->
+    <script>
+      (function () {
+        try {
+          var base = new URL(
+            new URLSearchParams(location.search).get("project") ??
+              "/manifest.json",
+            location.href,
+          );
+          var target = base.pathname.endsWith("/")
+            ? new URL("manifest.json", base)
+            : base;
+          // 본문까지 여기서 받는다 — Response 만 걸어 두면 앱이 읽기 시작할 때까지 본문 수신이 버퍼 크기에서 멈춘다.
+          var response = fetch(target.href).then(function (answer) {
+            return answer.arrayBuffer().then(function (bytes) {
+              return new Response(bytes.byteLength ? bytes : null, {
+                status: answer.status,
+                statusText: answer.statusText,
+                headers: answer.headers,
+              });
+            });
+          });
+          // (거절은 앱이 이 promise 를 기다릴 때 받는다 — 여기서는 unhandledrejection 만 막는다.)
+          response.catch(function () {});
+          window.__compositionProjectRequest = {
+            url: target.href,
+            response: response,
+          };
+        } catch (error) {
+          // 풀 수 없는 주소 — 앱이 같은 주소로 지금처럼 오류를 낸다.
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

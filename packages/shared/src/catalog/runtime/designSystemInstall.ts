@@ -13,6 +13,7 @@
 import { setActiveDesignSystem } from "../designSystem/active";
 import {
   libraryDesignSystem,
+  libraryScope,
   preparedDesignSystemLibrary,
 } from "../designSystem/library";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../designSystem/spectrum2";
@@ -44,8 +45,10 @@ export function designSystemLibraryFor(
   set: ActiveDesignSystem,
 ): CatalogLibrary | undefined {
   if (libraryDesignSystem(graph.codeLibrary) === set) return graph.codeLibrary;
+  // (ADR-353 — the library of the scope this graph reads: a set changes values, not what is held)
   return (
-    graphLibraries.get(graph)?.get(set) ?? preparedDesignSystemLibrary(set)
+    graphLibraries.get(graph)?.get(set) ??
+    preparedDesignSystemLibrary(set, libraryScope(graph.codeLibrary))
   );
 }
 
@@ -76,6 +79,10 @@ export function installDesignSystemTheme(
       graph.replaceCodeLibrary(library);
     }
   }
-  setActiveDesignSystem(set);
+  // (ADR-353 — the active set is read with the scope of the library this graph reads)
+  setActiveDesignSystem(
+    set,
+    graph ? libraryScope(graph.codeLibrary)?.key : undefined,
+  );
   installThemeMaps(snapshot);
 }

@@ -29,7 +29,7 @@ import {
   s2ControlPaddingY,
   type TokenRef,
 } from "@composition/rendering";
-import { componentCatalog } from "../componentCatalog";
+import { primitiveRegistration } from "../componentCatalog";
 import { activeComponentRulesTable } from "../designSystem/active";
 import { codeExecutionVocabulary } from "./executionVocabulary";
 import { buildCatalogLibrary } from "./library";
@@ -58,6 +58,10 @@ import {
   REUSABLE_ORIGIN_TEMPLATES,
 } from "./generated/reusableOriginLibrary";
 import type { ComponentRule } from "../../types/catalog-style.types";
+import type {
+  CatalogLibraryScope,
+  LibraryValidationLists,
+} from "../scope/libraryScope";
 import type {
   CatalogLibrary,
   LibraryDefinition,
@@ -180,9 +184,7 @@ function textDefinition(
   theme: "light" | "dark",
   tokens: Map<LibraryTokenId, LibraryToken>,
 ): LibraryDefinition {
-  const registration = componentCatalog.find(
-    (entry) => entry.type === type && entry.kind === "primitive",
-  );
+  const registration = primitiveRegistration(type);
   if (!registration || registration.kind !== "primitive")
     throw new Error(`CODE_CATALOG_REGISTRATION_MISSING:${type}`);
   const props = registration.binding.props.accepts;
@@ -274,9 +276,7 @@ function buttonDefinition(
   tokens: Map<LibraryTokenId, LibraryToken>,
   type: "Button" | "LinkButton" = "Button",
 ): LibraryDefinition {
-  const registration = componentCatalog.find(
-    (entry) => entry.type === type && entry.kind === "primitive",
-  );
+  const registration = primitiveRegistration(type);
   if (
     registration?.kind !== "primitive" ||
     (type === "Button" &&
@@ -586,9 +586,7 @@ function glyphDefinition(
   theme: "light" | "dark",
   tokens: Map<LibraryTokenId, LibraryToken>,
 ): LibraryDefinition {
-  const registration = componentCatalog.find(
-    (entry) => entry.type === type && entry.kind === "primitive",
-  );
+  const registration = primitiveRegistration(type);
   if (
     registration?.kind !== "primitive" ||
     registration.binding.source.kind !== "internal" ||
@@ -641,9 +639,7 @@ function selectValueDefinition(
   theme: "light" | "dark",
   tokens: Map<LibraryTokenId, LibraryToken>,
 ): LibraryDefinition {
-  const registration = componentCatalog.find(
-    (entry) => entry.type === "SelectValue" && entry.kind === "primitive",
-  );
+  const registration = primitiveRegistration("SelectValue");
   if (
     registration?.kind !== "primitive" ||
     registration.binding.source.kind !== "internal" ||
@@ -1083,31 +1079,57 @@ export interface CodeCatalogLibraryInputs {
 }
 
 /**
+ * ADR-353 — a scoped read: the library holds `scope`'s definitions · templates only, and is
+ * validated against the whole lists (Decision 4). `lists.tokens` is the whole token list of the
+ * set being read, in its full-install order (Decision 7 — a scoped read adds no token of its own);
+ * the binding ids and the execution vocabulary are the default set's (the same for every set).
+ */
+export interface ScopedLibraryRead {
+  readonly scope: CatalogLibraryScope;
+  readonly lists: LibraryValidationLists;
+}
+
+/**
  * The synchronous part of `buildCodeCatalogLibrary` (ADR-345): every read of the rule table and of
  * the token maps happens here, so a set's library can be read under that set's values in one turn
  * (`designSystem/library.ts` — nothing else runs between the switch and its restore).
+ *
+ * With `scoped` (ADR-353) only the scope's definitions are made — the loops below run over the
+ * scope, not over every registered type — and the templates are cut to the scope's.
  */
 export function codeCatalogLibraryInputs(
   theme: "light" | "dark" = "light",
+  scoped?: ScopedLibraryRead,
 ): CodeCatalogLibraryInputs {
+  const inScope = (id: string) =>
+    !scoped || scoped.scope.definitions.has(id as LibraryDefinitionId);
   let templates = selectionItemTemplates(REUSABLE_ORIGIN_TEMPLATES);
   const tokens = new Map<LibraryTokenId, LibraryToken>();
-  const textDefinitions = CODE_CATALOG_SUPPORTED_TYPES.map((type) =>
-    textDefinition(type, theme, tokens),
-  );
+  const textDefinitions = CODE_CATALOG_SUPPORTED_TYPES.filter((type) =>
+    inScope(catalogTypeDefinitionId(type)),
+  ).map((type) => textDefinition(type, theme, tokens));
   // Reusable origins: typed composite definitions/templates (generated source of truth), and a
   // typed definition for every registered type (registration contract + D3 rule). The native
   // Frame/Group/Slot definitions are composed by the test entry until their catalog port.
-  const typeNames = new Set([
-    ...REUSABLE_ORIGIN_TEMPLATES.map((template) => template.definitionId)
-      .filter((id) => id.startsWith("lib:definition:type-"))
-      .map((id) => id.slice("lib:definition:type-".length)),
-    ...registeredCatalogTypes().filter(
-      (type) => !NATIVE_TEST_ENTRY_TYPES.has(type),
-    ),
-  ]);
+  // (ADR-353 — a scoped read names its types itself: no walk over every registration and rule)
+  const typeNames = scoped
+    ? new Set(
+        [...scoped.scope.definitions]
+          .filter((id) => id.startsWith("lib:definition:type-"))
+          .map((id) => id.slice("lib:definition:type-".length)),
+      )
+    : new Set([
+        ...REUSABLE_ORIGIN_TEMPLATES.map((template) => template.definitionId)
+          .filter((id) => id.startsWith("lib:definition:type-"))
+          .map((id) => id.slice("lib:definition:type-".length)),
+        ...registeredCatalogTypes().filter(
+          (type) => !NATIVE_TEST_ENTRY_TYPES.has(type),
+        ),
+      ]);
   const typeDefinitions = [...typeNames]
     .map((type) => catalogTypeDefinitionId(type))
+    // (a text leaf out of the scope is not made by the rule path either — it has its own above)
+    .filter((id) => id.startsWith("lib:definition:type-") && inScope(id))
     .filter((id) => !textDefinitions.some((definition) => definition.id === id))
     .sort()
     .map((id) => {
@@ -1130,12 +1152,16 @@ export function codeCatalogLibraryInputs(
       ...typeDefinitions.map((definition) =>
         withRuleBox(definition, theme, tokens),
       ),
-      ...REUSABLE_ORIGIN_DEFINITIONS.map(withSlotContract),
-      withSlotContract(GANTT_TABLE_DEFINITION),
-      withSlotContract(GANTT_EDITOR_DEFINITION),
-      withSlotContract(eventEditorDefinition),
-      withSlotContract(eventDayListDefinition),
-      withSlotContract(columnFilterDefinition),
+      ...[
+        ...REUSABLE_ORIGIN_DEFINITIONS,
+        GANTT_TABLE_DEFINITION,
+        GANTT_EDITOR_DEFINITION,
+        eventEditorDefinition,
+        eventDayListDefinition,
+        columnFilterDefinition,
+      ]
+        .filter((definition) => inScope(definition.id))
+        .map(withSlotContract),
     ],
     theme,
     tokens,
@@ -1167,6 +1193,8 @@ export function codeCatalogLibraryInputs(
     });
   }
   for (const definition of REUSABLE_ORIGIN_DEFINITIONS) {
+    // (out of the scope: its tree's definition names are not all here — and its templates are cut)
+    if (!inScope(definition.id)) continue;
     if (!catalogHasSlotContract(definition.name) || !definition.templateRootId)
       continue;
     const root = templateMap.get(definition.templateRootId);
@@ -1186,22 +1214,53 @@ export function codeCatalogLibraryInputs(
       pending.push(...template.children);
     }
   }
-  templates = withOriginSpacing([...templateMap.values()], theme);
-  const bindingIds = [
-    ...new Set(
-      sourceDefinitions.flatMap((definition) =>
-        definition.bindingId ? [definition.bindingId] : [],
-      ),
-    ),
-  ];
+  templates = scoped
+    ? withOriginSpacing(
+        [...templateMap.values()].filter((template) =>
+          scoped.scope.templates.has(template.id),
+        ),
+        theme,
+        new Set(sourceDefinitions.map((definition) => definition.name)),
+      )
+    : withOriginSpacing([...templateMap.values()], theme);
+  const bindingIds = scoped
+    ? [...scoped.lists.bindingIds]
+    : [
+        ...new Set(
+          sourceDefinitions.flatMap((definition) =>
+            definition.bindingId ? [definition.bindingId] : [],
+          ),
+        ),
+      ];
   const rules: Record<string, ComponentRule> = {};
   for (const definition of sourceDefinitions)
     if (definition.ruleId)
       rules[definition.ruleId] = (
         activeComponentRulesTable() as Record<string, ComponentRule>
       )[definition.ruleId];
+  // (ADR-353 — the rows the scope's code reads by a constant name: declared, held with the scope)
+  for (const ruleId of scoped?.scope.rules ?? []) {
+    const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+      ruleId
+    ];
+    if (rule) rules[ruleId] ??= rule;
+  }
   // ADR-298 D2: the theme-agnostic scale node values reference (after the rule tokens).
   addLibraryTokenScale(tokens, theme);
+  if (scoped)
+    return {
+      theme,
+      sourceDefinitions,
+      templates,
+      tokens: scopedTokens(tokens, scoped.lists.tokens),
+      bindingIds,
+      execution: {
+        triggerIds: [...scoped.lists.triggerIds],
+        capabilityIds: [...scoped.lists.capabilityIds],
+        actionOpCodes: [...scoped.lists.actionOpCodes],
+      },
+      rules,
+    };
   const execution = codeExecutionVocabulary();
   return {
     theme,
@@ -1212,6 +1271,29 @@ export function codeCatalogLibraryInputs(
     execution,
     rules,
   };
+}
+
+/**
+ * ADR-353 Decision 7 — a scoped read's tokens are the set's whole list, in its order: the tokens
+ * the scope's definitions made must already be in it with the same content (a list of another set
+ * · another theme is refused here — the load goes back to the whole library).
+ */
+function scopedTokens(
+  made: ReadonlyMap<LibraryTokenId, LibraryToken>,
+  whole: readonly LibraryToken[],
+): Map<LibraryTokenId, LibraryToken> {
+  const tokens = new Map(whole.map((token) => [token.id, token]));
+  for (const [id, token] of made) {
+    const listed = tokens.get(id);
+    if (
+      !listed ||
+      listed.value !== token.value ||
+      listed.tokenType !== token.tokenType ||
+      listed.ref !== token.ref
+    )
+      throw new Error(`CODE_CATALOG_SCOPE_TOKEN:${id}`);
+  }
+  return tokens;
 }
 
 /** The library of `inputs` — its revision is the digest of what it holds. */

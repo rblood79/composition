@@ -23,7 +23,7 @@ import {
   spacing as SPACING_TOKENS,
   type TokenRef,
 } from "@composition/rendering";
-import { componentCatalog } from "../componentCatalog";
+import { primitiveRegistration } from "../componentCatalog";
 import { activeComponentRulesTable } from "../designSystem/active";
 import {
   catalogTextAreaInputHeight,
@@ -932,9 +932,7 @@ function ownerVariablePartRules(parentType: string): CompiledPartRule[] {
  * (`packages/specs/scripts/generate-css.ts` "selector unmatchable"), so that rule's selectors apply.
  */
 function domStyleRuleType(type: string): string {
-  const registration = componentCatalog.find(
-    (entry) => entry.type === type && entry.kind === "primitive",
-  );
+  const registration = primitiveRegistration(type);
   const source =
     registration?.kind === "primitive" &&
     registration.binding.source.kind === "rac"

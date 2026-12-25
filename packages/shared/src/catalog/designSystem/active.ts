@@ -6,13 +6,21 @@
  *
  * A value derived from the table at module load does not follow a switch: derive it lazily and key
  * the memo on `activeDesignSystemKey()`.
+ *
+ * ADR-353 — the key also names the scope of the library the active set is read with: what is
+ * installed for a document's scope is another set of rows than the whole table, so a value derived
+ * under one scope is never read back under another. The whole library's key is the set's alone.
  */
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ActiveDesignSystem } from "./types";
 
+/** The scope key of the whole library (`scope/libraryScope.ts` `FULL_SCOPE_KEY` — no import: this module is every reader's). */
+const WHOLE_SCOPE = "full";
+
 let active: ActiveDesignSystem = SPECTRUM2_DESIGN_SYSTEM;
-// (made once per set — readers on the frame path call `activeDesignSystemKey()` every time)
+let activeScope = WHOLE_SCOPE;
+// (made once per set · scope — readers on the frame path call `activeDesignSystemKey()` every time)
 let activeKey = designSystemKey(active);
 /** Which set object owns each key — two different sets under one key would share stale memos. */
 const keyOwners = new Map<string, ActiveDesignSystem>([[activeKey, active]]);
@@ -32,9 +40,14 @@ export function designSystemKey(set: {
  *
  * Throws when another set object already used the same `<id>@<revision>` — a project-stored set
  * raises its revision when its content changes.
+ *
+ * `scopeKey` (ADR-353) is the scope of the library the set is read with — the whole library when
+ * absent. A caller that restores a previous set restores its scope with it
+ * (`activeLibraryScopeKey()`).
  */
 export function setActiveDesignSystem(
   set: ActiveDesignSystem,
+  scopeKey: string = WHOLE_SCOPE,
 ): ActiveDesignSystem {
   const key = designSystemKey(set);
   const owner = keyOwners.get(key);
@@ -45,8 +58,14 @@ export function setActiveDesignSystem(
   keyOwners.set(key, set);
   const previous = active;
   active = set;
-  activeKey = key;
+  activeScope = scopeKey;
+  activeKey = scopeKey === WHOLE_SCOPE ? key : `${key}|${scopeKey}`;
   return previous;
+}
+
+/** The scope key the active set is read with (`"full"` = the whole library). */
+export function activeLibraryScopeKey(): string {
+  return activeScope;
 }
 
 export function activeDesignSystem(): ActiveDesignSystem {
@@ -57,7 +76,7 @@ export function activeComponentRulesTable(): Readonly<ComponentRulesTable> {
   return active.table;
 }
 
-/** Cache key of everything derived from the active set: `<id>@<revision>`. */
+/** Cache key of everything derived from the active set: `<id>@<revision>`, with `|<scope>` under a scope. */
 export function activeDesignSystemKey(): string {
   return activeKey;
 }

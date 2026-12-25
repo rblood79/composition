@@ -2039,6 +2039,61 @@ export const componentCatalog: readonly ComponentCatalogEntry[] = [
   ...CATALOG_DERIVED_REUSABLE_ENTRIES,
 ];
 
+/** type → 첫 primitive entry (등록 순서 — `componentCatalog.find` 와 같은 답). */
+const PRIMITIVE_BY_TYPE: ReadonlyMap<
+  string,
+  Extract<ComponentCatalogEntry, { kind: "primitive" }>
+> = (() => {
+  const map = new Map<
+    string,
+    Extract<ComponentCatalogEntry, { kind: "primitive" }>
+  >();
+  for (const entry of componentCatalog)
+    if (entry.kind === "primitive" && !map.has(entry.type))
+      map.set(entry.type, entry);
+  return map;
+})();
+
+/** ADR-353 — which registrations a library read may see (a scope · a trace); absent = all. */
+let registrationFilter: ((type: string) => boolean) | undefined;
+
+/**
+ * ADR-353 — the primitive registration (binding) of `type` as library generation reads it. One
+ * accessor, so a scoped library reads only what its scope installs and a build-time trace records
+ * what a definition read (`withRegistrationFilter`).
+ */
+export function primitiveRegistration(
+  type: string,
+): Extract<ComponentCatalogEntry, { kind: "primitive" }> | undefined {
+  if (registrationFilter && !registrationFilter(type)) return undefined;
+  return PRIMITIVE_BY_TYPE.get(type);
+}
+
+/** Every type with a primitive registration the current read may see (registration order). */
+export function primitiveRegistrationTypes(): string[] {
+  const types = [...PRIMITIVE_BY_TYPE.keys()];
+  return registrationFilter ? types.filter(registrationFilter) : types;
+}
+
+/**
+ * Run the synchronous `read` seeing only the registrations `filter` allows (it is called with
+ * every type a read asks for — a recorder returns `true`). Build · test · scoped generation only.
+ */
+export function withRegistrationFilter<T>(
+  filter: (type: string) => boolean,
+  read: () => T,
+): T {
+  const previous = registrationFilter;
+  registrationFilter = previous
+    ? (type) => previous(type) && filter(type)
+    : filter;
+  try {
+    return read();
+  } finally {
+    registrationFilter = previous;
+  }
+}
+
 /**
  * type → catalog entry 조회 (O(1)) — **kind ≠ reusable 전용** (ADR-148 인덱스 2원화).
  * 렌더·binding·defaultProps 소비자 경계: reusable instance 는 canonical `type:"ref"` 라

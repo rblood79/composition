@@ -169,7 +169,9 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       //   is the session's (`prepareDesignSystemLibrary()`), its bundle is the static sheet, and the
       //   Builder prepares only other sets; another set's library is checked against the default's
       //   ids (a set changes values, not identity).
-      "packages/shared/src/catalog/designSystem/library.ts": 4,
+      //   (ADR-353: + the default set's whole lists — the binding ids · execution vocabulary every
+      //   scoped library is validated against are read once from it, and its own token list is that read)
+      "packages/shared/src/catalog/designSystem/library.ts": 7,
       "packages/shared/src/catalog/runtime/designSystemInstall.ts": 1,
       "packages/shared/src/catalog/runtime/designSystemCss.dom.ts": 1,
       "apps/builder/src/builder/catalogRuntime/designSystem.ts": 1,

@@ -28,6 +28,22 @@ const BUILDER = resolve(import.meta.dirname, "../../..");
 /** 첫 로드 (진입 HTML 의 script 와 그 정적 import) 의 모듈 · 그 밖의 청크에만 있는 모듈 (repo 상대 경로). */
 let initial: Set<string>;
 let later: Set<string>;
+/** ADR-353 G6 — 산출물 사실 (모든 JS 청크 · CSS 파일 · 진입 HTML). */
+let artifact: {
+  eval: number;
+  newFunction: number;
+  worker: number;
+  variableImport: number;
+  hosts: string[];
+  cssFiles: string[];
+  cssPreloadChunks: string[];
+  html: {
+    inlineScripts: number;
+    inlineBeforeStylesheet: boolean;
+    inlineBeforeModule: boolean;
+    remoteScripts: number;
+  };
+};
 
 beforeAll(() => {
   const out = execFileSync(
@@ -35,9 +51,14 @@ beforeAll(() => {
     [resolve(BUILDER, "scripts/publish-first-load-modules.mjs")],
     { cwd: BUILDER, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
-  const read = JSON.parse(out) as { initial: string[]; later: string[] };
+  const read = JSON.parse(out) as {
+    initial: string[];
+    later: string[];
+    artifact: typeof artifact;
+  };
   initial = new Set(read.initial);
   later = new Set(read.later);
+  artifact = read.artifact;
 }, 120_000);
 
 const under = (modules: Set<string>, dir: string) =>
@@ -107,5 +128,63 @@ describe("Publish 첫 로드 — 빌드 결과물", () => {
     expect(
       all.filter((id) => /@tanstack\/(react-table|table-core)\//.test(id)),
     ).toEqual([]);
+  });
+});
+
+/**
+ * ADR-353 G6 — 범위 설치가 들어와도 산출물의 실행 코드는 산출물 안의 파일에서만 온다. 묶음 주소는 빌드가 낸
+ * 글자 그대로의 동적 import 이고 (파일의 type 이름이 주소로 흘러 들어가지 않는다 — R10), 원격 host 는 2026-12-25
+ * 기준선 목록에서 늘지 않는다 (폰트 스타일 · 표본 endpoint 기본값 · 오류 문구 링크 · namespace — 실행 코드가 아니다).
+ */
+describe("Publish 산출물 — ADR-353 G6", () => {
+  it("eval · Function 생성자 · Worker 가 없고, 동적 import 의 인자는 모두 글자다", () => {
+    expect({
+      eval: artifact.eval,
+      newFunction: artifact.newFunction,
+      worker: artifact.worker,
+      variableImport: artifact.variableImport,
+    }).toEqual({ eval: 0, newFunction: 0, worker: 0, variableImport: 0 });
+  });
+
+  it("코드에 글자로 든 원격 host 가 기준선에서 늘지 않는다", () => {
+    const BASELINE = [
+      "bit.ly",
+      "dummyjson.com",
+      "fonts.googleapis.com",
+      "jsonplaceholder.typicode.com",
+      "localhost",
+      "react.dev",
+      "redux-toolkit.js.org",
+      "redux.js.org",
+      "rolldown.rs",
+      "stuk.github.io",
+      "use.typekit.net",
+      "www.w3.org",
+    ];
+    expect(artifact.hosts.filter((host) => !BASELINE.includes(host))).toEqual(
+      [],
+    );
+  });
+
+  it("CSS 는 진입의 한 장이다 — lazy 청크에 딸린 CSS 파일이 없다", () => {
+    expect(artifact.cssFiles).toEqual(["assets/publish.css"]);
+  });
+
+  it("preload 목록에 CSS 가 든 청크가 기준선 (둘) 에서 늘지 않는다", () => {
+    // 진입 청크를 되읽는 lazy 청크에 번들러가 진입 CSS 를 preload 의존으로 붙인다. Vite 의 preload 는 실패한
+    // CSS 주소를 받은 것으로 기억하므로 (breakdown §2.12) 범위 묶음이 이 목록을 늘리면 안 된다.
+    expect(artifact.cssPreloadChunks).toEqual([
+      "assets/executeCollectionEndpoint",
+      "assets/filterBar.components",
+    ]);
+  });
+
+  it("진입 HTML 의 inline script 는 하나이고 (프로젝트 파일 조기 요청) 시트 · 진입 모듈보다 앞이다", () => {
+    expect(artifact.html).toEqual({
+      inlineScripts: 1,
+      inlineBeforeStylesheet: true,
+      inlineBeforeModule: true,
+      remoteScripts: 0,
+    });
   });
 });

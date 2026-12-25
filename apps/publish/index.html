@@ -4,6 +4,42 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>composition Published App</title>
+    <!--
+      ADR-353 결정 1 — 프로젝트 파일 요청을 JS 와 나란히 시작한다. 배포 진입 (apps/builder/publish/index.html) 과
+      같은 본문이다 — 설명은 그 파일에, 대조는 src/__tests__/projectRequestScript.static.test.ts 에 있다.
+    -->
+    <script>
+      (function () {
+        try {
+          var base = new URL(
+            new URLSearchParams(location.search).get("project") ??
+              "/manifest.json",
+            location.href,
+          );
+          var target = base.pathname.endsWith("/")
+            ? new URL("manifest.json", base)
+            : base;
+          // 본문까지 여기서 받는다 — Response 만 걸어 두면 앱이 읽기 시작할 때까지 본문 수신이 버퍼 크기에서 멈춘다.
+          var response = fetch(target.href).then(function (answer) {
+            return answer.arrayBuffer().then(function (bytes) {
+              return new Response(bytes.byteLength ? bytes : null, {
+                status: answer.status,
+                statusText: answer.statusText,
+                headers: answer.headers,
+              });
+            });
+          });
+          // (거절은 앱이 이 promise 를 기다릴 때 받는다 — 여기서는 unhandledrejection 만 막는다.)
+          response.catch(function () {});
+          window.__compositionProjectRequest = {
+            url: target.href,
+            response: response,
+          };
+        } catch (error) {
+          // 풀 수 없는 주소 — 앱이 같은 주소로 지금처럼 오류를 낸다.
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

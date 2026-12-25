@@ -131,6 +131,7 @@ import { onThemeLaddersLoaded } from "./themeLadders";
 import { onIconDataRefuted } from "@composition/rendering";
 import { setDesignSystemBundleCss } from "../designSystem/bundleCss";
 import {
+  libraryScope,
   notifyDesignSystemCurrent,
   onDesignSystemPrepared,
   prepareDesignSystemLibrary,
@@ -830,10 +831,13 @@ export class CatalogPreviewSession {
 
   /** ADR-315 — the Tables' state · writes · menus (`catalogTableController.ts`). */
   readonly tables: CatalogTableController;
+  /** ADR-353 — the scope of the library this session opened with (none = the whole library). */
+  private readonly libraryScope: ReturnType<typeof libraryScope>;
   constructor(
     library: CatalogLibrary,
     private readonly options: CatalogPreviewSessionOptions,
   ) {
+    this.libraryScope = libraryScope(library);
     this.tables = new CatalogTableController(this.tableHost());
     this.startDayClock();
     this.receiver = new CatalogPreviewReceiver(
@@ -1092,7 +1096,8 @@ export class CatalogPreviewSession {
         return;
       }
       setDesignSystemBundleCss(registered.set, message.css);
-      await prepareDesignSystemLibrary(registered.set);
+      // (ADR-353 — the set's library of this session's scope: the same definitions, its values)
+      await prepareDesignSystemLibrary(registered.set, this.libraryScope);
       // (a set prepared before — an older content that came back — fires no prepare event)
       notifyDesignSystemCurrent(registered.set);
     } catch (error) {

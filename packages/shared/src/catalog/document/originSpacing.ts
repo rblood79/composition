@@ -33,10 +33,23 @@ function unitLength(value: string, at: string, theme: "light" | "dark") {
   return { use: { kind: "token", tokenId: libraryTokenId(ref) } as const, px };
 }
 
-/** `lib:template:<key>` → the values its owner rules of the active set state. */
-function originSpacing(): Map<string, Record<string, number | string>> {
+/**
+ * `lib:template:<key>` → the values its owner rules of the active set state. With `owners` (ADR-353
+ * — a scoped library) only those types' rules are read: a template's owner stands in its tree, so
+ * the scope that holds the template holds the owner.
+ */
+function originSpacing(
+  owners?: Iterable<string>,
+): Map<string, Record<string, number | string>> {
   const out = new Map<string, Record<string, number | string>>();
-  for (const rule of Object.values(activeComponentRulesTable()))
+  const table = activeComponentRulesTable() as Record<
+    string,
+    { originSpacing?: Record<string, Record<string, number | string>> }
+  >;
+  const rules = owners
+    ? [...owners].flatMap((type) => (table[type] ? [table[type]] : []))
+    : Object.values(table);
+  for (const rule of rules)
     for (const [key, values] of Object.entries(rule.originSpacing ?? {}))
       out.set(`lib:template:${key}`, {
         ...out.get(`lib:template:${key}`),
@@ -48,8 +61,10 @@ function originSpacing(): Map<string, Record<string, number | string>> {
 export function withOriginSpacing<T extends LibraryTemplateNode>(
   templates: readonly T[],
   theme: "light" | "dark",
+  /** ADR-353 — a scoped library: the owner types to read; a rule may name a template out of it. */
+  owners?: Iterable<string>,
 ): T[] {
-  const slots = originSpacing();
+  const slots = originSpacing(owners);
   const out = templates.map((template) => {
     const values = slots.get(template.id);
     if (!values) return template;
@@ -79,7 +94,8 @@ export function withOriginSpacing<T extends LibraryTemplateNode>(
         : {}),
     };
   });
-  if (slots.size)
+  // (the whole library holds every template a rule names; a scope holds the ones it needs)
+  if (slots.size && !owners)
     throw new Error(`ORIGIN_SPACING_NO_TEMPLATE:${[...slots.keys()].join()}`);
   return out;
 }

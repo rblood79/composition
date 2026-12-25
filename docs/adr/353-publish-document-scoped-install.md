@@ -2,13 +2,32 @@
 
 ## Status
 
-Proposed — 2026-12-25
+Accepted — 2026-12-25 (Proposed 2026-12-25)
 
+- 착수: 사용자 `/execute-adr 353` (2026-12-25). 근거 — [설계 리뷰](reviews/353.md) Round 1 (HIGH 7 · MEDIUM 1) 과 수리 검증 Round 2 (HIGH 2 · MEDIUM 1) 가 모두 `fixed` 로 닫혔다 (pending 0). Round 2 뒤에 더한 「S2 기준 차이값」 (`8a147fa803` — 결정 7 · R14 · 「결정 7의 추가 통과 조건」) 은 판독을 받지 않았고, 사용자가 「포함 — Phase 3 Gate 실측으로 판정」 으로 정했다 (2026-12-25, [breakdown §8](design/353-publish-document-scoped-install-breakdown.md#8-열린-사용자-결정)).
 - 사용자 요청: /create-adr (2026-12-25)
 - 방향 원문 (2026-12-25): 「그렇다면 파트별로 분해하면 되지않나?」 · 「1,2 는 승인으로 처리, 3은 ADR설계인가」. 여기서 1번은 컴포넌트 정의 (rule 표 · origin 템플릿 · binding) 를 문서가 쓰는 것만 받기, 2번은 쓰지 않는 부분 빼기, 3번은 runtime 분해다.
 - 확정된 사용자 결정 (2026-12-25): 1번은 조사 결과 구조를 바꿔야 해서 3번과 한 ADR 로 합친다 (질문 「1번 진행 방식」 의 답 「3번 ADR 에 합침」). 이 문서가 그 통합 ADR 이다. 기록은 [breakdown §1](design/353-publish-document-scoped-install-breakdown.md#1-통합-기록).
 - 선행 작업 (모두 main 반영): Publish 단독 빌드 `cf2405b6cb` · 아이콘 동봉 `39106f2e5c` · 쓰지 않는 부분 셋 제거 `b98f0ed0d6` (2번) · 옛 Table 삭제 `576e90ae1a`.
-- 설계 리뷰 Round 1과 수리 검증 Round 2의 지적을 반영했다. 사용자 결정 6건은 열려 있고 제품 구현 전이다. 아래 초기 기준선과 코드 위치는 `576e90ae1a` 기준이다.
+- 설계 리뷰 Round 1과 수리 검증 Round 2의 지적을 반영했다. 사용자 결정 1 · 2 · 4 는 확정됐고 3 · 5 · 6 은 열려 있다. Phase 0 · 1 이 닫혔다. 아래 초기 기준선과 코드 위치는 `576e90ae1a` 기준이다.
+
+> **Phase 0 닫힘 (2026-12-25 · G0 통과)** — 제품 코드 변경 0. 기록은 [breakdown §10](design/353-publish-document-scoped-install-breakdown.md#10-phase-0-기록-2026-12-25), 자리 전수는 [inventory](design/353-publish-document-scoped-install-inventory.md).
+>
+> - **기준선** (Chrome 159 · Fast 4G · CPU 4 배 · HTTP/2 · cold · 3 회 중앙값): 첫 화면 단순 3,043 ms · 폼 3,225 ms · 전체 팔레트 5,101 ms. 첫 화면 전 JS 는 문서와 무관하게 66 파일 1,015,171 B (정적 closure 1,005,659 B).
+> - **평면별 상한** (단순 / 폼, gzip): DOM 구현 171 / 136 kB · 정의 79 / 56 kB · type 기능과 데이터 164 / 152 kB — 세 평면 합 414 / 344 kB (첫 로드의 41 % / 34 %).
+> - **확정한 목표** (사용자 결정 1 · 2): 단순 문서 첫 로드 JS ≤ 704 kB (−30 %). 전체 팔레트는 수신 JS +3 % · 첫 화면 +5 % 안. 3 초 판정은 위 조건에서 단순 · 폼 문서.
+> - **가능 여부**: rule 행은 저장형으로 왕복된다 (187 행 중 182 행 그대로 · 나머지 5 행은 `undefined` 키뿐 — 코드 모듈로 낼 행 0). rule 표의 암묵 읽기는 추적된다. binding 읽기는 상수를 accessor 로 바꾼 뒤에 추적한다. 검증 목록은 11.4 kB gzip 이다.
+> - **설계에 반영한 것**: DOM 대응표는 넷 + context 표다 · 필요 집합의 출발점에 `toastShapeId` 가 든다 · 등록 단위는 type 이고 누락은 record 가 type 을 얻는 자리 하나에서 묻는다 · 첫 root 를 만드는 중의 실패는 (가) 로 다룬다 · 묶음은 type 하나가 아니라 type 묶음이다 (type 별 압축은 2.3 배). 고치는 파일은 약 160 으로 추정 (40 ~ 60) 의 약 3 배다 — 범위는 같다.
+> - 다음: Phase 1 (장치 — 제품은 전체 설치 유지, 동작 변경 0).
+
+> **Phase 1 닫힘 (2026-12-25 · G1 · G5 · G6 의 Phase 1 몫 통과)** — 장치를 넣었고 제품은 전체 설치 그대로다. 기록은 [breakdown §11](design/353-publish-document-scoped-install-breakdown.md#11-phase-1-기록-2026-12-25).
+>
+> - **부팅 순서**: Publish 가 프로젝트 파일을 먼저 읽고 library 를 준비한다. 첫 요청은 진입 HTML 에서 JS 와 나란히 시작한다 — 프로젝트 파일 도착 2.7 초 → 0.37 초, 첫 화면 단순 2,965 → 2,861 ms · 폼 3,219 → 3,038 ms · 전체 팔레트 5,012 → 4,857 ms (같은 시점 A/B). 화면은 기준선 빌드와 같다 (Chrome · WebKit 표본 셋 — 캡처 차이 0).
+> - **범위 library**: 문서의 필요 집합으로 만든 library 가 전체 library 의 그 범위와 같다 — S2 · shadcn 각각 정의 411 개 단독과 무작위 조합 1,000 건에서 차이 0, token · 실행 어휘 · binding id 는 전체 목록, 수용 · 거절 사유도 같다 (G1). 표본 문서의 범위는 단순 9 · 폼 80 · 전체 팔레트 321 정의 (전체 411).
+> - **의존 표**: 빌드가 library 에서 읽어 만든다. 정의를 만드는 중 읽은 rule 행 · 등록 정보도 기록한다 (정의당 중앙값 4 행) — 기록에 든 것만 보여도 같은 library 가 나온다.
+> - **복구 (가)**: 범위 시도가 첫 화면 전에 실패하면 전체 범위로 처음부터 다시 한다 — 단계별 실패 주입에서 전체 설치와 같은 결과, 끄면 실패가 드러난다 (G5).
+> - 첫 로드 JS 는 +1,093 B (1,006,752 B) 다. 받는 양이 줄기 시작하는 것은 Phase 2 부터다.
+> - 다음: Phase 2 (DOM 구현의 문서 단위 설치). 사용자 결정 3 은 「Preview 는 전체 설치 유지」 로 확정됐다 (2026-12-25).
 
 > **설계 리뷰 Round 1 반영 (2026-12-25)** — 판독 codex · 판정 승인 보류 · HIGH 7 · MEDIUM 1 ([기록](reviews/353.md)). 여덟 건 모두 인용된 코드에서 확인하고 설계를 고쳤다.
 >
@@ -189,7 +208,7 @@ D1 (DOM · 접근성) · D2 (prop 이름 · 값) · D3 (시각 값) 의 내용�
 
 ### 사용자 결정 6건
 
-`execute-adr` 가 해당 항목에 닿을 때 묻는다. 괄호는 제안이다. 4 · 5 · 6 의 제안은 리뷰 Round 1 을 반영해 바꿨다.
+`execute-adr` 가 해당 항목에 닿을 때 묻는다. 괄호는 제안이다. 4 · 5 · 6 의 제안은 리뷰 Round 1 을 반영해 바꿨다. **1 · 2 · 3 · 4 는 2026-12-25 에 제안대로 확정됐다** — 수치와 답의 원문은 [breakdown §8](design/353-publish-document-scoped-install-breakdown.md#8-열린-사용자-결정) (1: 단순 문서 ≤ 704 kB · 2: Fast 4G · CPU 4 배 · HTTP/2 · cold · 3 회 중앙값, 3 초 판정은 단순 · 폼 문서 · 3: Preview 는 전체 설치 유지 · 4: 그 UI 만 열리지 않고 다음 로드를 전체 설치로).
 
 1. **표본 문서와 목표 수치** — 단순 · 폼 · 전체 팔레트 세 문서와 단순 문서의 첫 로드 목표 (제안: 기준 대비 −30% 이상. Phase 0 실측 뒤 확정).
 2. **초기 로드 3 초의 측정 조건** — 회선 · CPU · 「첫 화면」 의 정의 (제안: Fast 4G · CPU 4 배 · cold cache · 3 회 중앙값).
@@ -250,7 +269,9 @@ D1 (DOM · 접근성) · D2 (prop 이름 · 값) · D3 (시각 값) 의 내용�
 
 ### Live Exercise
 
-(Implemented 승격 때 기재)
+(Implemented 승격 때 전체를 기재한다. Phase 별 확인은 아래에 쌓는다.)
+
+- **Phase 1 (2026-12-25)** — 배포 설정 빌드를 기준선 빌드와 Chrome 159 · WebKit 27.2 에서 대조했다 (Playwright — 표본 셋의 DOM · 화면 캡처 차이 0, 프로젝트 파일 요청 68 번째 → 3 번째). 다른 에이전트 (evaluator) 가 dev 서버의 Builder 에서 Publish 열기 · Canvas · Preview · 파일 선택 · 잘못된 파일 · 없는 주소를 사용자 Chrome 으로 확인했다 — FAIL 0. 상세 [breakdown §11.5](design/353-publish-document-scoped-install-breakdown.md#115-브라우저-확인).
 
 ## Consequences
 

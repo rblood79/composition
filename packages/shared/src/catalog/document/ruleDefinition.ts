@@ -19,7 +19,10 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import { componentTypeSet } from "../../domain/componentTraits";
-import { componentCatalog } from "../componentCatalog";
+import {
+  primitiveRegistration,
+  primitiveRegistrationTypes,
+} from "../componentCatalog";
 import {
   catalogCompositionOwnsContainerBox,
   resolveCatalogRuleCanvasBox,
@@ -505,9 +508,7 @@ export function ruleTypeDefinition(
   theme: "light" | "dark",
   tokens: Map<LibraryTokenId, LibraryToken>,
 ): LibraryDefinition {
-  const registration = componentCatalog.find(
-    (entry) => entry.type === type && entry.kind === "primitive",
-  );
+  const registration = primitiveRegistration(type);
   const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     type
   ];
@@ -958,7 +959,6 @@ export function applyManualBox(
 /** Every registered type with a primitive registration or a D3 rule. */
 export function registeredCatalogTypes(): string[] {
   const types = new Set<string>(Object.keys(activeComponentRulesTable()));
-  for (const entry of componentCatalog)
-    if (entry.kind === "primitive") types.add(entry.type);
+  for (const type of primitiveRegistrationTypes()) types.add(type);
   return [...types].sort();
 }

@@ -55,9 +55,9 @@
 
 ### 2.5 DOM 구현
 
-- 대응표 셋이 모두 정적이다: `INTERNAL_RENDERERS` (`C/runtime/domRegistry.runtime.ts:75`) · `CATALOG_RAC_COMPONENTS` (`C/runtime/domBinding.runtime.ts:5375` 부근) · `DELEGATED` (`C/runtime/delegatedDom.runtime.ts:2337`).
-- `domBinding.runtime.ts:144` 가 `import * as RAC from "react-aria-components"` 다. `delegatedDom.runtime.ts` 는 RAC 하위 경로 약 25 개를 정적으로 import 한다.
-- 이미 `lazy` 인 것: 간트 부품 (`domBinding.runtime.ts:583` 이하) · 열 필터 · 간트 편집기 · DnD · Virtualizer · EventCalendar · FilterBar (`delegatedDom.runtime.ts:1106` 이하) · SideNav (`sideNav.lazy`). 기다리는 동안 `null` 또는 기존 요소를 그린다.
+- 정적 대응표는 넷이고 context 표가 하나 더 있다 (Phase 0 에서 고침 — §10.10): `INTERNAL_RENDERERS` 37 (`C/runtime/domRegistry.runtime.ts:75`) · `CATALOG_RAC_COMPONENTS` 41 (`C/runtime/domBinding.runtime.ts:5374`) · `DELEGATED` 96 (`C/runtime/delegatedDom.runtime.ts:2337`) · `bindings` 58 (`domBinding.runtime.ts:1624`) · type 이름 → RAC context 인 `RAC_NATIVE_SLOT_CONTEXTS` 47 (`C/runtime/racSlotScope.tsx:29`).
+- `import * as RAC from "react-aria-components"` 는 네 파일이다: `domBinding.runtime.ts:144` · `domBinding.base.ts:4` · `domBinding.components.tsx:9` · `racSlotScope.tsx:13`. root specifier 의 named import 도 30 파일에 있다. `delegatedDom.runtime.ts` 는 RAC 하위 경로 약 25 개를 정적으로 import 한다.
+- 이미 `lazy` 인 것: 간트 부품 (`domBinding.runtime.ts:583` 이하) · 간트 편집기 · DnD · Virtualizer (`domBinding.runtime.ts:7988-8010`) · 열 필터 (`columnFilterLoader.ts:7`) · EventCalendar · FilterBar (`delegatedDom.runtime.ts:1107` 이하) · SideNav (`sideNav.lazy`). 기다리는 동안 `null` 또는 기존 요소를 그린다.
 
 ### 2.6 컴포넌트 전용 로직 (등록부 없음)
 
@@ -68,7 +68,7 @@
 | `resolver.ts` (6,887)              | gantt · carousel · filterBar · cascader · table 계열을 정적 import (`:13-35`)                                                                                                   |
 | `catalogPreviewSession.ts` (8,298) | 표 controller 를 생성자에서 무조건 생성 (`:837`) · `ruleId === "Table"` (`:2526`) 등 분기 · eventCalendarSource · resizable · cascaderLevels 정적 import                        |
 
-전용 모듈 (이름으로 가른 것, raw): `catalogTableController` 36 kB · `cascader` 12 · `tableColumns` 11 · `carousel.components` 9 · `imageCropper.components` 9 · `navigationMenu.components` 7 등 runtime 폴더 합 244 kB. 큰 core 파일 안에 섞인 몫은 Phase 0 에서 가른다.
+전용 모듈 (이름으로 가른 것, raw): `catalogTableController` 36 kB · `cascader` 12 · `tableColumns` 11 · `carousel.components` 9 · `imageCropper.components` 9 · `navigationMenu.components` 7 등 runtime 폴더 합 244 kB. 큰 core 파일 안에 섞인 몫은 Phase 0 에서 갈랐다 (§10.13) — 위 표는 일부이고, 전용 모듈은 115 개 · core 다섯 파일이 그것을 부르는 묶음은 461 개 · core 안에 직접 든 type 문자열 비교는 801 자리다. `presence.ts` 는 파일 전체가 여러 type 의 전용 로직이다.
 
 ### 2.7 데이터 엔진
 
@@ -85,19 +85,22 @@
 | Toast                                                                                                 | RAC Toast 또는 프로젝트가 고른 컴포넌트                  | 첫 toast 때 lazy (`S/components/Toast.tsx`)                       |
 | Breadcrumbs 접힘 메뉴 · 간트 막대 Tooltip · 칸 출처 popover · 더 읽기 ProgressCircle · 토큰 제안 Menu | RAC 직접 생성 (노드 아님)                                | `C/runtime/*.components.tsx`                                      |
 
+「원본 template」 행의 UI 는 실행 코드가 새로 만드는 것이 아니라 주인 원본 (Table · Gantt · EventCalendar · FilterBar) 의 template 에 달린 자식 자리다 — 주인을 참조하면 명시 참조 닫힘으로 따라온다. 전수 (원본을 여는 코드 16 · RAC 직접 생성 29) 와 따로 선언해야 하는 자리는 §10.11.
+
 ### 2.9 로드 뒤의 구조 변화
 
 Publish 문서는 로드 뒤 바뀌지 않는다 (편집 명령 · History · Autosave 모듈이 Publish 의 정적 import 그래프에 없다). 바뀌는 것은 보이는 page (hash 이동) 와 breakpoint (root 재생성) 뿐이다.
 
 ### 2.10 검증이 library 에서 읽는 것 (찾은 만큼 — 전수는 Phase 0)
 
-| 검사                     | 읽는 것                                                                  | 위치                                                        |
-| ------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| override 의 대상 정의    | `library.definitions` — 없으면 `DANGLING_DEFINITION`                     | `C/document/graph.ts:2148`                                  |
-| 값의 token 참조          | `library.tokens` — 없으면 `DANGLING_TOKEN`                               | `graph.ts:2521-2526`                                        |
-| 규칙의 When              | `library.execution.triggerIds` — 없으면 `UNKNOWN_TRIGGER_ID`             | `graph.ts:2222`                                             |
-| project 정의의 binding   | `library.execution.bindingIds` — 없으면 `UNKNOWN_BINDING_ID`             | `graph.ts:2144`                                             |
-| 저장형 디자인 시스템 set | S2 표 전체 (`DEFAULT_TABLE` · `ruleShape()`) — 검사가 표 조립보다 먼저다 | `C/designSystem/validate.ts:67` · `:131` · `hydrate.ts:158` |
+| 검사                     | 읽는 것                                                                                                                            | 위치                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| override 의 대상 정의    | `library.definitions` — 없으면 `DANGLING_DEFINITION`                                                                               | `C/document/graph.ts:2148`                                  |
+| 값의 token 참조          | `library.tokens` — 없으면 `DANGLING_TOKEN`                                                                                         | `graph.ts:2521-2526`                                        |
+| 규칙의 When              | `library.execution.triggerIds` — 없으면 `UNKNOWN_TRIGGER_ID`                                                                       | `graph.ts:2222`                                             |
+| project 정의의 binding   | `library.execution.bindingIds` — 없으면 `UNKNOWN_BINDING_ID`                                                                       | `graph.ts:2144`                                             |
+| 규칙의 Do 종류 · 대상    | `library.execution.actionOpCodes` · `capabilityIds` — 없으면 `UNKNOWN_ACTION_OPCODE` · `UNKNOWN_CAPABILITY_ID` (Phase 0 에서 더함) | `graph.ts:2230` · `:2239`                                   |
+| 저장형 디자인 시스템 set | S2 표 전체 (`DEFAULT_TABLE` · `ruleShape()`) — 검사가 표 조립보다 먼저다                                                           | `C/designSystem/validate.ts:67` · `:131` · `hydrate.ts:158` |
 
 - rule token은 정의·part rule을 만들면서 생긴다 (`C/document/codeCatalogLibrary.ts:147–160`, `ruleDefinition.ts:156–178`). 뒤에 `addLibraryTokenScale`이 공통 scale을 더한다 (`codeCatalogLibrary.ts:1204`). 문서는 S2의 token을 id로 직접 가리킬 수 있다 (`adr298TokenScale.test.ts:91–122`).
 - 교체 행은 길이 식도 바꾼다. shadcn Badge의 `minHeight`·`paddingY` (`C/designSystem/shadcn/rules.ts:117–137`)에서 S2에 없는 token이 생긴다. `catalogLibraryIdentityChange`가 set 간에 비교하는 것은 정의·template·binding id다 (`C/document/library.ts:666–681`). 각 library의 revision에는 token과 그 순서도 들어간다 (`codeCatalogLibrary.ts:1230–1243`).
@@ -150,21 +153,21 @@ Publish 문서는 로드 뒤 바뀌지 않는다 (편집 명령 · History · Au
 
 출발점은 문서에서 읽는다.
 
-| 출발점       | 읽는 것                                                                                                                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| library 참조 | 노드의 정의 · override 의 대상 정의 · 원본 template · project 정의 (사용자 컴포넌트) 의 `bindingId` · `ruleId`                                                                                |
-| 기능 사용    | 노드 binding · collection · endpoint · 보기 · 계산 식 · 일정 · 규칙의 Do 종류 (안쪽 Do 포함 — `catalogActionsDeep`). 데이터 엔진 · 제출기처럼 type 과 무관한 실행 코드의 필요가 여기서 나온다 |
+| 출발점       | 읽는 것                                                                                                                                                                                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| library 참조 | 노드의 정의 · override 의 대상 정의 · 원본 template · project 정의 (사용자 컴포넌트) 의 `bindingId` (project 정의에 `ruleId` 는 없다 — rule 은 `bindingId → type` 대응으로 읽는다, §10.6) · 프로젝트의 `toastShapeId` 가 가리키는 정의 (page 노드에서 닿지 않을 수 있다 — §10.11) |
+| 기능 사용    | 노드 binding · collection · endpoint · 보기 · 계산 식 · 일정 · 규칙의 Do 종류 (안쪽 Do 포함 — `catalogActionsDeep`). 데이터 엔진 · 제출기처럼 type 과 무관한 실행 코드의 필요가 여기서 나온다                                                                                     |
 
 token 과 실행 어휘는 출발점이 아니다. 검증 목록이 전체라 (3.5) 따라갈 것이 없다.
 
 의존 표의 출처:
 
-| 출처                         | 얻는 방법                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| library 안의 명시 참조       | 전체 library 를 만든 뒤 template → 정의 · 자식 template · part rule 자식을 따라간다 (`buildCatalogLibrary` 가 강제하는 그 닫힘) |
-| 정의를 만드는 중의 암묵 읽기 | 빌드 때 rule 표 · binding · catalog 조회에 기록을 걸고 type 하나씩 정의를 만들어 읽은 type 을 모은다 (2.3 의 자리들)            |
-| 실행 중에 만드는 UI          | 원본 template 은 여는 코드가 등록할 때 선언한 목록에서 (3.4). RAC 직접 생성 (2.8 마지막 줄) 은 그 코드 모듈의 import 로 잡힌다  |
-| 실행 코드                    | type → 코드 묶음, 기능 → 코드 묶음 대응 (DOM 구현 · type 기능 · 조회 엔진 · 제출기) 을 등록 선언에서 생성                       |
+| 출처                         | 얻는 방법                                                                                                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| library 안의 명시 참조       | 전체 library 를 만든 뒤 template → 정의 · 자식 template · part rule 자식을 따라간다 (`buildCatalogLibrary` 가 강제하는 그 닫힘)                                                                                                                                           |
+| 정의를 만드는 중의 암묵 읽기 | 빌드 때 rule 표 · binding · catalog 조회에 기록을 걸고 type 하나씩 정의를 만들어 읽은 type 을 모은다 (2.3 의 자리들). rule 표는 활성 set 의 표를 기록 Proxy 로 바꿔 잡힌다. binding 은 상수 `componentCatalog` 를 직접 읽으므로 그것을 accessor 로 바꾼 뒤에 건다 (§10.5) |
+| 실행 중에 만드는 UI          | 원본 template 은 여는 코드가 등록할 때 선언한 목록에서 (3.4). RAC 직접 생성 (2.8 마지막 줄) 은 그 코드 모듈의 import 로 잡힌다                                                                                                                                            |
+| 실행 코드                    | type → 코드 묶음, 기능 → 코드 묶음 대응 (DOM 구현 · type 기능 · 조회 엔진 · 제출기) 을 등록 선언에서 생성                                                                                                                                                                 |
 
 추적이 놓치는 읽기 (상수 직접 import 등) 는 G1 이 type 단독 · 무작위 조합 대조로 잡는다. 놓친 것이 나오면 그 읽기를 accessor 뒤로 옮긴다 — 표에 손으로 한 줄을 더하지 않는다.
 
@@ -198,13 +201,15 @@ token 과 실행 어휘는 출발점이 아니다. 검증 목록이 전체라 (3
 
 **DOM 구현**
 
-- 대응표 셋을 `type → loader` 로 바꾼다. namespace import 를 없애고 type 마다 `react-aria-components/<모듈>` 하위 경로를 받는다.
+- 대응표 넷과 context 표 (§2.5) 를 `type → loader` 로 바꾼다. namespace import 네 파일과 root specifier named import 를 없애고 type 마다 `react-aria-components/<모듈>` 하위 경로를 받는다 (`domBinding.runtime.ts` 가 쓰는 값 export 75 개는 모두 설치본에 하위 경로가 있다 — §10.10).
 - 이미 `lazy` 인 자리는 그대로 두되, 그 묶음을 필요 집합에 올려 첫 화면 뒤 미리 받는다.
 
 **type 기능**
 
 - 확장 지점을 인벤토리로 고정한다 (Phase 0): resolve 때의 투영 · presence · 배치 파생 · session controller · 상호작용.
 - 전용 모듈은 자기 확장 지점에 등록한다. core는 문서에서 활성화한 기여를 고정 순서로 호출한다. 등록부 누락은 실패한 단계와 대상 root를 담아 호출자에게 전달한다 (§3.8).
+- 등록 단위는 「type 하나 = 지점 여럿」 이다. 한 type 의 기여는 resolve (표식 prop) → presence (파생 값) → 배치 (`styleOf` · `recordStyle`) 에 걸치고, 앞 지점이 빠지면 뒤 지점은 실패하지 않고 빈 값을 낸다 (§10.13).
+- 누락을 묻는 자리는 record 가 type 을 처음 얻는 곳 하나로 둔다 (`flatten` 의 record 생성 · 증분 계획). 그 type 의 기여가 모두 설치됐는지 거기서 확인하고, 뒤 단계는 확인된 기여만 돈다. core 가 모든 record 에 전용 함수를 부르고 함수 안에서 거르는 자리에는 지금 type 을 묻는 곳이 없고, 배치 단계의 실패는 `fill` 의 원복 안에서 같은 조회를 다시 불러 `CATALOG_LAYOUT_UNRECOVERABLE` 로 `fill` 밖으로 나가기 때문이다 (§10.14).
 - session controller (표 · EventCalendar · resizable) 는 그 type 이 필요 집합에 있을 때만 만든다.
 
 **데이터 엔진**
@@ -214,7 +219,7 @@ token 과 실행 어휘는 출발점이 아니다. 검증 목록이 전체라 (3
 
 **CSS**
 
-- 기본은 지금처럼 진입의 한 장이다. 범위 묶음은 CSS 를 import 하지 않는다 — 번들러가 CSS 파일을 따로 내면 복구가 그것을 다시 받지 못한다 (2.12). 이미 `lazy` 인 묶음에 딸린 CSS 파일은 Phase 0 에서 목록으로 만들고 (§6 의 15), 범위 묶음과 전체 설치 모듈이 함께 쓰는 것이 있으면 진입 시트로 올린다 (G6).
+- 기본은 지금처럼 진입의 한 장이다. 범위 묶음은 CSS 를 import 하지 않는다 — 번들러가 CSS 파일을 따로 내면 복구가 그것을 다시 받지 못한다 (2.12). 이미 `lazy` 인 묶음에 딸린 CSS 파일은 0 개다 (§10.12) — 진입 시트로 올릴 것이 없다. 다만 번들러는 진입 청크를 되읽는 lazy 청크의 preload 목록에 진입 CSS 를 붙이므로 (지금 두 자리), G6 는 CSS 파일 수와 함께 preload 목록에 `.css` 가 든 청크 수를 센다.
 - 분할은 선택 Phase 다 (3.11).
 
 ### 3.6 범위의 단위
@@ -226,6 +231,7 @@ token 과 실행 어휘는 출발점이 아니다. 검증 목록이 전체라 (3
 ### 3.7 저장형 디자인 시스템 set
 
 - 파일에 set 이 있으면 S2 rule 행 전체를 받는다. 저장형 전체를 지금 순서 그대로 검사한다 — `validateDesignSystem` 의 기준 (`DEFAULT_TABLE` · `ruleShape()`) 은 S2 표 전체이고 (`C/designSystem/validate.ts:67` · `:131`), 검사가 표 조립보다 먼저다 (`hydrate.ts:158` → `:192`).
+- 검사는 표의 모든 type 의 binding `source` 도 읽는다 (V9 — DOM root 를 함께 쓰는 type, `validate.ts:723-728`). 받지 않은 binding 이 있으면 판정이 조용히 달라지므로, 그 `source` 는 등록 정보로 검증 목록과 함께 core 에 싣는다 (§10.6).
 - 검사를 통과하면 S2 전체 표에 교체 행을 적용한다. 기본 library와 set library는 같은 필요 집합의 정의·template과 동일한 binding id 목록을 쓴다. token은 **같은 set을 전체 설치했을 때의 순서와 내용**을 유지한다.
 - `withDesignSystemValues` 안에서 해당 set의 값으로 전체 type을 기존 생성 순서대로 읽는다. `codeCatalogLibraryInputs`의 token 수집을 전체·범위 생성이 공유하도록 분리한다. 텍스트·type 정의, 수동 상자, 자식 part rule에서 실제로 발생하는 참조를 같은 순서로 모으고 끝에 `addLibraryTokenScale`을 적용한다. 중복 id의 첫 삽입 순서, 값 충돌 검사, 종류·ref·값을 모두 보존한다. 표에 등장한 모든 문자열을 수집하거나 S2 id에 값을 대입하거나 두 목록을 합치면 이 결과를 얻을 수 없다.
 - 수집기는 전체 표와 빌드에서 뽑은 등록 정보 (type 순서, 자식의 accepts·choices 등 생성에 필요한 입력)를 읽는다. Phase 0에서 미사용 type의 실행 모듈과 전체 origin library 없이 필요한 입력을 확보할 수 있는지 확인한다. 범위별 정의를 만들 때는 수집한 목록의 참조를 검증하고 새 id를 덧붙이지 않는다. 전체 token은 set과 생성 테마별로 재사용하며 문서의 설치 이력에는 의존하지 않는다.
@@ -243,6 +249,7 @@ token 과 실행 어휘는 출발점이 아니다. 검증 목록이 전체라 (3
 - (가)는 현재 파일의 원본 선언과 검증 입력을 그대로 두고 전체 설치 모듈을 받은 뒤 기본·저장형 library를 모두 전체 범위로 준비해 한 번 다시 검증한다. 전체에서도 실패하면 해당 사유로 거절한다. 다음 파일은 필요 집합과 선언 검사를 새로 시작한다. 이전 파일이 (가)를 거쳤다는 사실은 (다)의 다음 로드 표시를 만들지 않는다.
 - 준비 캐시는 범위 키로 갈려 있어 (3.4) 전체 범위의 library 가 첫 범위의 것을 다시 쓰지 않는다. receiver · runtime · root 는 session 과 함께 새로 만들어지므로 첫 범위의 library 를 든 것이 남지 않는다 (`C/preview/receiver.ts:60` 은 생성자에서 library 를 받는다).
 - 실행 중에는 `graph.replaceCodeLibrary` 로 범위를 넓히지 않는다 — id 집합이 달라지는 교체는 거절된다 (`graph.ts:951`). session 을 새로 만들어 상태를 옮기지도 않는다 — 경로 · 입력 · 미저장 변경 · 이미 끝난 제출을 한 곳에서 지킬 수 없다.
+- 첫 root 를 만드는 중의 등록부 조회 실패는 (가) 로 다룬다. 그 시점에는 session 의 runtime 만 새것으로 바뀌고 root 는 아직 없어 (§10.14 의 부팅 경로) 재개할 자리가 없고, 보존할 사용자 상태도 없다 — session 을 버리고 전체 범위로 새로 만든다.
 - (나)는 등록부 누락으로 확인된 실패만 다룬다. 실패한 단계, 대상 페이지와 root id, 현재 session·root·revision과 요청을 식별해 둔다. 빠진 묶음을 받고, 받을 수 없으면 전체 설치 모듈로 한 번 시도한다. 같은 실패의 동시 요청은 합친다. 대기 중 파일·root·revision이 바뀌거나 이동이 취소되면 낡은 시도의 결과를 적용하지 않는다.
 
 **(나)의 재개 지점**
@@ -300,14 +307,14 @@ loader 는 type 별이지만 파일은 번들러의 묶음 설정으로 뭉친�
 
 Phase 2 ~ 4 는 서로 독립으로 배포할 수 있다. 한 Phase 가 Gate 를 넘지 못하면 그 평면의 범위를 전체로 두고 다음으로 간다. Phase 5 · 6 은 고르지 않으면 건너뛴다.
 
-## 5. 파일 변경 예상 (추정 — Phase 0 에서 고친다)
+## 5. 파일 변경 예상 (Phase 0 에서 고침)
 
-| 영역                      | 파일                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 새로 만드는 것            | 등록부 (정의 · DOM · 기능) · 필요 집합 계산기 · 의존 표와 검증 목록 생성기 · rule 행 묶음 생성 단계 · 전체 설치 모듈 · 복구 · Gate 테스트 · 확인 스크립트 — 약 20 ~ 30                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| 고치는 것                 | `P/App.tsx` · `P/catalogProject.ts` · `P/catalogSession.ts` · `C/designSystem/{library,active,hydrate}.ts` · `C/document/{codeCatalogLibrary,ruleDefinition,rulePartRules,manualBoxRules,originSpacing,libraryTokenScale,executionVocabulary}.ts` · `C/bindings/index.ts` · `C/componentCatalog.ts` · `C/runtime/{compositionRoot,presence,catalogPreviewSession,domBinding.runtime,domRegistry.runtime,delegatedDom.runtime,libraryVisual}.ts` · `C/resolution/resolver.ts` · origin 생성기 · `apps/builder/vite.publish.config.ts` · Builder · Preview 진입 · vitest setup · `.githooks/pre-push` · `deploy.yml` — 약 40 ~ 60 |
-| 선택 Phase 에서 고치는 것 | 페이지 단위: `S/interactions/dispatcher.ts` · `C/runtime/catalogPreviewInteractions.ts` · `C/runtime/compositionRoot.ts` 의 부팅. CSS 분할: `C/runtime/designSystemCss.dom.ts` · `S/components/styles/index.css` 의 묶는 방식                                                                                                                                                                                                                                                                                                                                                                                                   |
-| 손대지 않는 것            | `C/generated/componentRulesTable.ts` 의 구조 · 문서 형식 · `C/document/validation.ts` 와 `C/designSystem/validate.ts` 의 판정                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 영역                      | 파일                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 새로 만드는 것            | 등록부 (정의 · DOM · 기능) · 필요 집합 계산기 · 의존 표와 검증 목록 생성기 · rule 행 묶음 생성 단계 · 전체 설치 모듈 · 복구 · Gate 테스트 · 확인 스크립트 — 약 20 ~ 30                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 고치는 것                 | `P/App.tsx` · `P/catalogProject.ts` · `P/catalogSession.ts` · `C/designSystem/{library,active,hydrate}.ts` · `C/document/{codeCatalogLibrary,ruleDefinition,rulePartRules,manualBoxRules,originSpacing,libraryTokenScale,executionVocabulary}.ts` · `C/bindings/index.ts` · `C/componentCatalog.ts` · `C/runtime/{compositionRoot,presence,catalogPreviewSession,domBinding.runtime,domRegistry.runtime,delegatedDom.runtime,libraryVisual}.ts` · `C/resolution/resolver.ts` · origin 생성기 · `apps/builder/vite.publish.config.ts` · Builder · Preview 진입 · vitest setup · `.githooks/pre-push` · `deploy.yml` · `C/runtime/{racSlotScope,providerContexts,domBinding.components,sharedPicker.components,domBinding.base}` · RAC 를 root 로 import 하는 30 파일 · 전용 모듈 115 개 (inventory 3부 §3) — Phase 0 실측으로 약 160 (처음 추정은 40 ~ 60 이었다, §10.13) |
+| 선택 Phase 에서 고치는 것 | 페이지 단위: `S/interactions/dispatcher.ts` · `C/runtime/catalogPreviewInteractions.ts` · `C/runtime/compositionRoot.ts` 의 부팅. CSS 분할: `C/runtime/designSystemCss.dom.ts` · `S/components/styles/index.css` 의 묶는 방식                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 손대지 않는 것            | `C/generated/componentRulesTable.ts` 의 구조 · 문서 형식 · `C/document/validation.ts` 와 `C/designSystem/validate.ts` 의 판정                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ## 6. Phase 0 조사 항목
 
@@ -359,6 +366,18 @@ Phase 2 ~ 4 는 서로 독립으로 배포할 수 있다. 한 Phase 가 Gate 를
 
 본문 「사용자 결정 6건」 과 같다. 확정되면 이 절에 날짜와 원문을 적는다.
 
+**확정 (2026-12-25, `/execute-adr 353` Phase 0 끝의 질문 — 답은 고른 선택지의 원문이다).** 질문에는 §10 의 실측값을 함께 보였다.
+
+| 결정             | 질문                                                                                                                          | 답                                         | 뜻                                                                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 표본 · 목표    | 단순 문서의 Publish 첫 로드 JS 를 지금 1,006 kB (gzip) 에서 얼마까지 줄일까 (실측 상한 −41 %)                                 | 「−30 % · 704 kB 이하」                    | 표본은 §10.1 의 셋. 단순 문서 첫 로드 JS ≤ 704 kB gzip (기준 1,005,659 B). 전체 팔레트 문서는 끝까지 받은 JS 1,426,980 B 의 +3 % · 첫 화면 5,101 ms 의 +5 % 안이면 「나빠지지 않음」                           |
+| 2 측정 조건      | 「초기 로드 3 초」 를 어떤 조건 · 어떤 문서로 판정할까 (지금 단순 3.04 · 폼 3.23 · 전체 팔레트 5.10 초)                       | 「Fast 4G + CPU 4배 · 단순·폼」            | Chrome · DevTools Fast 4G · CPU 4 배 · HTTP/2 · cold · 탭 visible · 3 회 중앙값. 「첫 화면」 = `[data-catalog-id]` 가 처음 붙은 뒤 두 번째 rAF. 3 초 판정은 단순 · 폼 문서, 전체 팔레트는 기준선 대비로만 본다 |
+| 4 실패 때의 동작 | 열려는 UI 의 정의가 library 에 없을 때 방문자에게 어떻게 할까                                                                 | 「그 UI 만 안 열림 + 다음 로드 전체 설치」 | §3.8 (다) 그대로. console 에 type · 원인을 남기고 방문자에게 알리지 않는다                                                                                                                                     |
+| 3 Preview 범위   | Phase 2 부터 Publish 는 문서가 쓰는 컴포넌트만 받는다 — Builder 안의 Preview 는 어떻게 할까 (2026-12-25 Phase 2 착수 전 질문) | 「전체 설치 유지」                         | Preview · Builder · 테스트는 전체 범위로 설치한다 (결정 3 본문 그대로). 문서 범위는 Publish 만. 두 범위의 결과 동일성은 G1 · G2 가 대조한다                                                                    |
+| (리뷰 밖 보강분) | 결정 7 의 S2 기준 차이 보관 (`8a147fa803`) 은 리뷰 Round 2 뒤에 더해져 판독을 받지 않았다 — 어떻게 다룰까                     | 「포함 — Phase 3 Gate 실측으로 판정」      | 추가 판독 없이 실행 범위에 둔다. 차이 복원이 G1 (revision · CSS 원문 일치) · G4 (전송량이 실제로 줄 때만) 를 넘지 못하면 전체 동봉으로 남긴다                                                                  |
+
+아직 열린 것: 5 (받는 단위 — Phase 4 뒤 여러 페이지 표본을 잰 다음) · 6 (CSS — §10.8 의 몫 58 ~ 64 kB 를 근거로 Phase 4 뒤).
+
 ## 9. 리뷰 반영 기록
 
 Round 1 (2026-12-24, codex — [기록](../reviews/353.md)). 이슈마다 인용된 코드를 읽어 확인한 뒤 반영했다 (2026-12-25). 리뷰의 실험 (범위 축소 · 대기 주입 · 브라우저 재현) 은 다시 돌리지 않았다.
@@ -387,3 +406,397 @@ Round 1 (2026-12-24, codex — [기록](../reviews/353.md)). 이슈마다 인용
 | m3 · MEDIUM | 잘못된 Table 파일 뒤 body만 있는 정상 파일에 누적 선언을 대입하면 열 메뉴와 열 필터가 누락된 것으로 판정됐다.    | 결정 3·8, §3.4, R2·R12, G5. 현재 문서의 선언만 적용하면 새 탭과 같은 누락 0건이었다. Table이 현재 문서에 있을 때는 두 원본의 누락을 모두 검출했다.                                                           |
 
 로컬 실행 근거는 `20261225-043153-adr-353-round-2-high-2-medium-1`의 `artifacts/{h1,h2,m3}.mjs`와 같은 이름의 로그다. 실행 범위는 기존 library 입력의 token 교체, 실제 standalone 세션의 실패 주입과 명시적 재시도, 인증된 library에 대한 선언 집합 대조다. 새 수집기·설치기·자동 복구의 통합 동작과 브라우저에서의 화면·입력·제출 검증은 해당 구현 Phase에 남는다.
+
+## 10. Phase 0 기록 (2026-12-25)
+
+기준 커밋 `8a147fa803` (제품 코드는 `576e90ae1a` 와 같다). 스크립트 · 원자료는 `.agent/runs/20261225-045541-adr-353-phase-0-6-1-16-g0/artifacts/` (로컬), 인벤토리 전문은 [inventory](353-publish-document-scoped-install-inventory.md) (색인 + 세 부 — 1부 검증 · 암묵 의존, 2부 DOM · 실행 중 UI · CSS, 3부 확장 지점).
+
+### 10.1 표본 문서 (§6-1)
+
+| 표본        | 내용                                                                                                        | 파일 크기 | 노드 | 문서가 가리키는 library id |
+| ----------- | ----------------------------------------------------------------------------------------------------------- | --------: | ---: | -------------------------: |
+| 단순        | Body 아래 Text 2 · Image · Button · Link                                                                    |   3,077 B |    7 |                          5 |
+| 폼          | Body 아래 Text · Form (기본 TextField 2 · ButtonGroup) + Select · DatePicker · Checkbox · TextArea          |  18,891 B |   54 |                         21 |
+| 전체 팔레트 | 팔레트 148 종을 Body 에 한 번씩 (`.agent/runs/20261225-publish-parts/ab/project.json` — 스크립트로 넣은 것) | 387,228 B |  989 |                        458 |
+
+- 단순 · 폼은 배포 설정 dist 의 Builder 에서 팔레트를 눌러 넣고 헤더 「Preview」 가 만든 독립 파일을 받았다 (`make-samples.mjs` — Builder UI 를 에이전트가 조작, JSON 을 손으로 만들지 않았다). 내용은 팔레트 기본값이다.
+- 전체 팔레트는 합성물이다 — 규모와 닫힘 확인에만 쓴다 (본문 측정 계약).
+- 표본 파일은 Phase 1 에서 G1 · G2 의 fixture 로 저장소에 넣는다 (`apps/publish/src/__tests__/`).
+
+### 10.2 기준선 (§6-2)
+
+**정적 첫 로드** (`adr209-bundle-closure.mjs`): JS 1,005,659 B gzip · 64 파일 · CSS 79,493 B gzip — 본문 수치와 같다.
+
+**실제로 받은 것과 첫 화면 시각.** 조건: Chrome 159.0.8154.113 headless · 1440 × 900 · DPR 1 · 탭 visible · HTTP/2 (로컬 정적 서버 · 텍스트 gzip level 9 · `cache-control: no-store`) · 실행마다 새 context (cold) · Google Fonts 스타일 요청은 빈 응답으로 대체 · 3 회. 「첫 화면」 = `[data-catalog-id]` 요소가 처음 DOM 에 붙은 뒤 두 번째 rAF 의 시각 (navigation 기준). 회선 = DevTools Fast 4G (내려받기 1,012,500 B/s · 지연 165 ms).
+
+| 표본        | Fast 4G + CPU 4 배 (3 회 · 중앙값) | Fast 4G 만 | CPU 4 배만 | 제한 없음 | 첫 화면 전 JS       | 끝까지 받은 JS       | 폰트 (첫 화면 뒤)  |
+| ----------- | ---------------------------------- | ---------: | ---------: | --------: | ------------------- | -------------------- | ------------------ |
+| 단순        | 2,981 / 3,043 / 3,054 → 3,043 ms   |      2,444 |        903 |       288 | 66 파일 1,015,171 B | 66 파일 1,015,171 B  | 2 파일 1,544,324 B |
+| 폼          | 3,225 / 3,237 / 3,223 → 3,225 ms   |      2,480 |      1,173 |       292 | 66 파일 1,015,171 B | 66 파일 1,015,171 B  | 2 파일 1,544,324 B |
+| 전체 팔레트 | 5,277 / 5,073 / 5,101 → 5,101 ms   |      2,998 |      2,868 |       721 | 66 파일 1,015,171 B | 113 파일 1,426,980 B | 4 파일 3,121,336 B |
+
+- 요청 수 (첫 화면 전, 같은 origin): HTML 1 + JS 66 + CSS 1 + 프로젝트 파일 1. 정적 closure 64 파일 밖의 JS 2 파일은 앱이 시작 때 부르는 동적 import 다.
+- 프로젝트 파일은 JS 가 거의 다 온 뒤에 요청된다 — Fast 4G + CPU 4 배에서 프로젝트 파일 도착 2,734 ms · 마지막 JS 도착 2,905 ms (단순). 결정 1 의 「나란히 요청」 이 줄일 수 있는 구간이다.
+- 이 조건에서 첫 화면 시각의 대부분은 회선이다 (단순: 회선만 2,444 ms · CPU 만 903 ms). JS 수신량이 곧 시간이다.
+- 같은 조건의 LCP 는 단순 2,052 ms · 폼 2,044 ms 다 — 내용보다 먼저 그려지는 요소가 잡힌다. 판정에는 쓰지 않고 기록만 한다.
+- **HTTP/1.1 서버로 재면 1.2 초가 더 나온다** (단순 4,258 ms · 폼 4,499 · 전체 팔레트 6,371) — host 당 연결 6 개 제한이 파일 수를 지연으로 바꾼다. 배포 (GitHub Pages) 는 HTTP/2 이므로 Gate 의 시각 측정은 HTTP/2 서버로 한다 (`serve-dist.mjs` 의 `h2`).
+- WebKit 은 회선 · CPU 제한 수단이 없어 시각 기준선을 재지 않았다 — WebKit 은 G2 의 픽셀 대조 대상이다.
+
+**산출물 기준선 (G6).** 첫 로드 JS 64 파일: `eval(` 0 · `new Function(` 0 · `new Worker(` 0 · `import(` 50. 문자열로 든 원격 host: `www.w3.org` 21 (namespace) · `use.typekit.net` 13 · `fonts.googleapis.com` 1 (폰트 스타일) · `jsonplaceholder.typicode.com` 1 · `dummyjson.com` 1 (표본 endpoint 기본값) · `react.dev` 2 · `rolldown.rs` 1 (오류 문구 링크) · `localhost` 2.
+
+### 10.3 평면별 상한 (§6-3)
+
+**실행 기준 (모듈 단위).** sourcemap 을 낸 배포 설정 빌드에서 표본을 열고 Chrome precise coverage (함수 단위) 를 원본 모듈에 귀속시켰다 (`coverage.mjs`). 「닿지 않음」 = 그 모듈의 함수 (최상위 제외) 가 하나도 실행되지 않음. 수치는 범주별 단독 gzip kB (합 998 — 실제 파일 합 1,015 와 범주 사이 압축 공유만큼 다르다).
+
+| 범주                                             | 전체 | 단순: 닿지 않음 | 폼: 닿지 않음 |
+| ------------------------------------------------ | ---: | --------------: | ------------: |
+| RAC · react-aria · react-stately · intl          |  183 |             141 |           108 |
+| catalog runtime — 그 밖 (전용 모듈 · 공통 모듈)  |  243 |             103 |            92 |
+| catalog runtime — 큰 core 넷                     |  109 |               0 |             0 |
+| collections · 데이터 · 표                        |   80 |              61 |            60 |
+| React                                            |   68 |               0 |             0 |
+| catalog runtime — DOM (domBinding · delegated …) |   44 |               0 |             0 |
+| library 생성 (codeCatalogLibrary · rule\*)       |   39 |               2 |             2 |
+| rule 표                                          |   35 |               0 |             0 |
+| 컴포넌트 구현 (`shared/components`)              |   33 |              30 |            28 |
+| rendering 기타                                   |   32 |              19 |            19 |
+| binding                                          |   28 |              15 |            15 |
+| shared 기타                                      |   27 |              15 |            15 |
+| origin 템플릿                                    |   21 |              21 |            21 |
+| 문서 검증 · zod                                  |   20 |               0 |             0 |
+| 그 밖 (차트 기본 13 · npm 4 · publish 4 · 기타)  |   38 |               8 |             7 |
+| **합**                                           |  998 |         **414** |       **366** |
+
+- 모듈로는 닿았지만 안이 대부분 실행되지 않는 큰 파일 (실행된 함수의 raw 비율, 단순 / 폼): `compositionRoot.ts` 37 % / 40 % · `catalogPreviewSession.ts` 12 % / 12 % · `presence.ts` 53 % / 61 % · `resolver.ts` 56 % / 60 % · `domBinding.runtime.ts` 50 % / 57 % · `delegatedDom.runtime.ts` 0.5 % / 16 % · `componentCatalog.ts` 4 %. 이 안의 전용 함수는 Phase 4 에서 등록부 뒤로 옮길 때 드러나는 몫이고 위 표에는 없다.
+- 한계: 열지 않은 overlay · 누르지 않은 handler 만 있는 모듈은 「닿지 않음」 으로 잡힌다 (폼 문서의 Select · DatePicker popover). 범위 설치는 type 으로 정하므로 그 모듈은 받는다 — 위 수치는 절감의 상한이다.
+- rule 표 · binding · origin 은 최상위 자료라 실행 기준으로 가를 수 없다 — 아래 닫힘으로 본다.
+
+**정의의 닫힘** (전체 library 에서 문서가 가리키는 id 를 명시 참조로 따라간 것 — `lib-probe.mjs`):
+
+| 표본        |      정의 |      template |      rule 행 |   binding | 필요한 rule 행의 gzip |
+| ----------- | --------: | ------------: | -----------: | --------: | --------------------: |
+| 단순        |   9 / 411 |     4 / 1,378 |      4 / 177 |   7 / 207 |                4.4 kB |
+| 폼          |  80 / 411 |   121 / 1,378 |     39 / 177 |  60 / 207 |               17.8 kB |
+| 전체 팔레트 | 321 / 411 | 1,137 / 1,378 |    164 / 177 | 192 / 207 |               48.0 kB |
+| (전부)      |       411 |         1,378 | 177 (표 187) |       207 |               52.5 kB |
+
+- 암묵 의존 (10.5) 을 더하면 닫힘은 이보다 넓다 — 글자 6 type · Table · Gantt · EventCalendar · 열 필터의 무조건 입력을 가르기 전에는 단순 문서도 그것들을 받는다.
+
+**평면별 상한 (단순 / 폼, gzip kB — 첫 로드 1,006 중).**
+
+| 평면 (Phase)            | 상한 (단순 / 폼) | 내역                                                                                                              |
+| ----------------------- | ---------------: | ----------------------------------------------------------------------------------------------------------------- |
+| DOM 구현 (2)            |        171 / 136 | RAC 141 / 108 + 컴포넌트 구현 30 / 28. `delegatedDom.runtime.ts` (65 kB raw) 안의 미실행분은 더해지지 않았다      |
+| 정의 (3)                |          79 / 56 | origin 21 / 19 + binding 27 / 20 + rule 행 31 / 17 (전체 − 닫힘이 쓰는 몫). 더해지는 것: 검증 목록 11.4 · 의존 표 |
+| type 기능 · 데이터 (4)  |        164 / 152 | runtime 전용 모듈 103 / 92 + collections 61 / 60. 큰 core 넷 안의 전용 함수는 더해지지 않았다                     |
+| 평면 미배정             |          42 / 41 | rendering · shared 기타 · 차트 기본 · npm — barrel 로 닿는 모듈. 2번 작업의 방식 (대안 A) 으로만 줄어든다         |
+| **모듈 단위 합 (상한)** |    **456 / 385** | 첫 로드의 45 % / 38 %                                                                                             |
+
+- 제안한 목표 「단순 문서 −30 %」 (≤ 704 kB) 는 상한 안이다. 상한과의 차이 (15 %p) 가 type 으로 받는 것 (실행하지 않아도 받는 overlay · handler) 과 장치가 더하는 것 (검증 목록 · 의존 표 · 등록부) 의 여유다.
+
+### 10.4 rule 행의 저장형 왕복 (§6-4)
+
+행마다 「파생 사본 제거 (`stripRuleCopies`) → 길이 getter 를 ref 에서 `$length` 식으로 → JSON → 식 복원 → `defineRuleLengthForms` → `deriveRuleCopies`」 로 왕복시키고 원래 행과 값 · getter 여부 · 길이 ref (`ruleSizeLengthRef`) · 생략 표식 (`isFilledSizeKey`) 을 키마다 대조했다.
+
+- **187 행 중 182 행이 그대로 돌아온다.** 길이 식 자리 285 개가 모두 네 식 (`ofHeight` · `scaled` · `em` · `center`) 으로 되돌아갔다 — 식으로 쓸 수 없는 ref 0 · ref 없는 getter 0 · 함수 값 0 · plain 이 아닌 객체 0.
+- **다른 5 행은 값이 `undefined` 인 키다** (JSON 이 키를 지운다): `AvatarGroup` · `CardView` · `ColorField` · `Form` 의 `structure.containerStyles`, `SegmentedControlItem.sizes.M.minHeight`. 묶음 생성기는 이 키를 `undefined` 로 되살리거나 (key 존재를 읽는 곳이 있으면), 지워도 같음을 G1 로 확인한다 — 코드 모듈로 낼 행은 없다.
+- 지금 표에는 기본 크기에서 읽는 키 (ADR-348 `fillOmissions`) 가 0 개다. 생기면 저장형에서 빼야 표식이 유지된다 (대조에 들어 있다).
+- 설치 걸음은 저장형 set 의 검증기 (`validateDesignSystem`) 를 지나지 않는다 — 검증기는 set 이 바꿀 수 없는 type 36 개 (manual-sheet 22 · canvas-box 9 · code-shaped 5) 와 DOM root 를 함께 쓰는 쌍을 정책으로 거절한다. 행 묶음은 기본 표의 걸음 (`defineRuleLengthForms` → 파생 사본) 을 밟는다 (§3.5 의 「같은 걸음」 은 `hydrate.ts` 의 복원 · 길이 식 · 파생 사본이고 `stateControlPadding` 은 set 의 교체 행 전용이다).
+- 행 사이에 같은 객체를 함께 쓰는 묶음이 있다 (Button · LinkButton 323 객체, ActionButton · ToggleButton 65, CascaderItem · MenuItem 54, Calendar · RangeCalendar 51, RangeSlider · Slider 48 …) — 표 뒤 대입의 결과다. 행을 type 별로 내면 사본이 된다 (값은 같다, identity 에 기대는 읽기는 G1 이 본다).
+- **type 별로 따로 압축하면 2.3 배다**: 저장형 전체 한 묶음 51.9 kB gzip · type 별 gzip 합 119.3 kB. binding 원본도 한 묶음 141 kB · 파일별 합 244 kB (원본 TS 기준 1.7 배). 묶음 단위 (§3.9) 는 type 하나가 아니라 함께 쓰이는 type 의 묶음이어야 한다.
+
+### 10.5 암묵 읽기 (§6-5)
+
+- **추적할 수 있다 (rule 표).** 활성 set 의 표를 기록 Proxy 로 바꾼 set 을 `withDesignSystemValues` 로 켜고 `codeCatalogLibraryInputs` 를 돌리면 결과 (정의 · template · token) 가 기준과 같고, rule 행 읽기 6,540 회가 48 자리에서 잡힌다 — 고정 type 을 읽는 자리 34 · 표 전체를 도는 자리 14 (`lib-probe.json` 의 `trace`).
+- **binding 은 accessor 로 잡히지 않는다.** library 생성 코드는 `getPrimitiveBinding()` 을 부르지 않고 모듈 로드 때 만든 상수 `componentCatalog` 를 `.find()` 로 읽는다 (여덟 자리). 기록은 `componentCatalog` 를 accessor 로 바꾼 뒤에 건다 (Phase 1).
+- 정적 조사로 찾은 자리는 87 행이다 ([inventory 1부](353-publish-document-scoped-install-inventory-validation.md) 의 「인벤토리 B」). §2.3 표에 없던 것:
+  - 무조건 입력 — 글자 6 type 의 binding · rule (없으면 throw), Gantt · EventCalendar · 열 필터의 정의 5 와 template, `component-table` · `component-gantt` template.
+  - rule 사이 — owner 선택자가 가리키는 type 의 행 존재 (없으면 조용히 버림) · MenuTrigger / SubmenuTrigger → Menu · SelectBoxGroup → SelectBox · LabeledValue → Input · TextField · TextArea → Input · `manualBoxRules` 의 10 쌍.
+  - `originSpacing` — rule 14 개의 template 키 35 개 중 22 개가 다른 origin 의 template 이다 (Popover rule → Table · Gantt 칸 편집기 …). 행은 있고 template 이 없으면 throw 한다. 행 단위가 아니라 행 안 항목 단위로 갈린다.
+  - 모듈 로드 때 전체에서 파생하는 상수는 17 묶음이다 (§2.4 의 셋 외 14).
+- 「없을 때의 동작」 은 코드 판독이다 — type 을 숨겨 실행하지 않았다. 실행 대조는 Phase 1 의 G1 이다.
+
+### 10.6 검증이 library 에서 읽는 것 (§6-11)
+
+- `graph.ts` 의 거절 code 는 71 종 (throw 116 자리) 이고 library 를 읽는 것은 21 종이다.
+- 닫힌 목록은 다섯이다 — token · trigger · capability · opcode · binding id. `library.execution` 의 멤버는 넷 (`bindingIds` · `triggerIds` · `capabilityIds` · `actionOpCodes`) 이고, §2.10 표에 `UNKNOWN_ACTION_OPCODE` (`graph.ts:2230`) · `UNKNOWN_CAPABILITY_ID` (`:2239`) 가 더 있다. 범위에 따라 실제로 줄어드는 것은 token · capability (모든 binding 의 accepts 에서 유도) · binding id (library 에 든 정의에서 파생) 다.
+- 문서가 library 를 가리키는 필드는 21 항목이다. project 정의 (`DefinitionEntry`) 에 `ruleId` 는 없다 — §3.3 출발점의 `ruleId` 는 `bindingId` 하나로 읽는다. `bindingId` 값은 type 이름이 아니라 binding 의 이름이라 `bindingId → type` 대응이 의존 표에 든다.
+- 검증 모듈이 library 밖의 표를 읽는 자리 둘: `conceptStatePropsOf(type)` (`graph.ts:1976` — 상호작용 spec 표) · `catalogChildKind(type)` (`graph.ts:2043` → `nestingRules.ts:33-36` 이 생성 origin library 전체를 정적으로 import). 뒤쪽은 origin 을 type 별 묶음으로 내도 core 에 전체를 붙든다 — Phase 3 에서 leaf 판정에 필요한 것만 남기고 끊는다.
+- 저장형 set 검사 V9 는 S2 표의 모든 type 에 대해 binding 의 `source` 를 읽는다 (`validate.ts:723-728`). §3.7 의 「S2 rule 행 전체」 에 「모든 type 의 binding `source`」 가 더해진다 — 등록 정보로 검증 목록 옆에 싣는다 (크기는 Phase 1 에서 잰다).
+- 검증 두 번 (`exchange.ts` · `receiver.ts:130`) 은 같은 기본 S2 library 객체를 받는다.
+
+### 10.7 검증 목록 · token · 생성 시간 (§6-9 · 12)
+
+- **검증 목록의 크기**: token 551 개 6.3 kB gzip (raw 75.6 kB — id 만이면 2.3 kB) · 실행 어휘 3.7 kB · binding id 207 개 0.9 kB → 한 묶음 11.4 kB gzip.
+- **분할 전 전체 생성으로 고정한 값** (`fixed-tokens-*.json`):
+
+  | set       | 정의 | template | token | revision    | token 순서 digest |
+  | --------- | ---: | -------: | ----: | ----------- | ----------------- |
+  | spectrum2 |  411 |    1,378 |   551 | `5d1ab87e…` | `164576d9…`       |
+  | shadcn    |  411 |    1,378 |   553 | `92825b4f…` | `88d6ecd5…`       |
+
+  shadcn 전용 3 (`length_size_unit_0_1` · `1_1` · `28_1`) · S2 전용 1 (`radius_control-xs`) · 같은 id 중 값이 다른 것 50 — 리뷰 Round 2 와 같다. 두 library 사이에 같은 객체를 함께 쓰는 token 은 0 개다 (본문의 실측과 같다).
+
+- **생성 · 검증 시간** (Node 24 · 예열 뒤 중앙값 — 브라우저 절대값이 아니라 비율): library 입력 24 ms · library 전체 53 ms (shadcn 51 ms). 문서 검증은 전체 팔레트가 `readCatalogProjectContent` 10.5 ms + `createCatalogGraph` 8.6 ms, 단순 0.3 + 0.2 ms. 검증을 두 번 하는 비용은 library 생성보다 작다. 범위 library 의 시간은 구현 뒤에 잰다.
+
+### 10.8 CSS (§6-14)
+
+- 진입 CSS 한 장 79,493 B gzip (raw 950 kB) 중 표본이 쓴 규칙 (CDP rule usage — 층 단위로 거칠게 잡힌다): 단순 15.9 kB gzip · 폼 21.2 kB · 전체 팔레트 70.4 kB. 단순 · 폼 문서가 쓰지 않는 몫은 58 ~ 64 kB gzip 이상이다 (사용자 결정 6 의 재료).
+
+### 10.9 페이지 단위의 재료 (§6-13)
+
+- 여러 페이지 표본의 실측은 하지 않았다 — 문서 단위 설치가 있어야 잴 수 있다. 상한은 위 표에서 읽는다: 첫 페이지가 단순하고 다른 페이지가 무거운 문서에서 페이지 단위가 더 줄이는 양은 (문서의 필요 − 첫 페이지의 필요) 이고, 이동 때 기다리는 것은 그 차이의 묶음이다 (Fast 4G 에서 100 kB 마다 약 0.1 초 + 지연 165 ms — 첫 화면 뒤 미리 받으면 대부분 사라진다). 사용자 결정 5 는 문서 단위로 시작하고, 여러 페이지 표본의 실측은 Phase 4 뒤에 한다.
+
+### 10.10 DOM 대응표 (§6-7)
+
+전문: [inventory 2부 A](353-publish-document-scoped-install-inventory-dom.md). 대응표의 key 수는 실행자가 AST 로 다시 세어 대조했다.
+
+- 정적 대응표는 넷 + context 표 하나다 (§2.5 를 고쳤다). `renderNode` 가 record 를 가르는 순서는 `DELEGATED` → 필드의 부품 → 도움말 주인 → `bindings` → `ruleDom` (`CATALOG_RAC_COMPONENTS` · `INTERNAL_RENDERERS` · 일반 요소) 다.
+- 비 composite 정의 207 개의 1차 경로:
+
+  | 경로                                          |  수 |
+  | --------------------------------------------- | --: |
+  | `DELEGATED`                                   |  96 |
+  | `bindings`                                    |  54 |
+  | `INTERNAL_RENDERERS`                          |  27 |
+  | `CATALOG_RAC_COMPONENTS`                      |  17 |
+  | `ruleDom` 의 일반 요소 (표 밖)                |   8 |
+  | binding 없음 (`Image` · `MenuItem`)           |   2 |
+  | 자기 경로 없음 (주인이 그린다 — indicator 셋) |   3 |
+
+- **표에 있어도 1차 경로가 아닌 항목이 있다.** `CATALOG_RAC_COMPONENTS` 41 key 중 24 · `INTERNAL_RENDERERS` 37 key 중 10 은 같은 type 이 앞 표에 먼저 잡힌다. RAC 쪽 6 은 홀로 선 항목의 host 조회로만 닿고, 18 은 닿는 경로를 찾지 못했다. 「전체 설치 = 지금 동작」 대조는 이 항목들의 loader 를 증명하지 못한다 — Phase 2 에서 닿는지 먼저 가르고 (project 정의에 `ruleId` 가 없으므로 닿지 않을 가능성이 높다), 닿지 않는 항목은 loader 를 만들지 않고 표에서 뺀다.
+- `domBinding.runtime.ts` 의 `RAC.*` 사용은 94 곳 · 고유 export 76 (값 75) 이고 값 75 개 모두 설치본 (1.22.1) 에 하위 경로가 있다 — namespace import 를 하위 경로로 바꾸는 데 막히는 export 는 없다.
+- 구현 모듈 117 개의 RAC import · lazy 자리 24 · 표 밖에서 type 으로 구현을 고르는 분기 25 가 2부 A-4 ~ A-6 에 있다. 파일 수준 닫힘은 `C/runtime/domView.components.tsx:5` 가 `S/components/index.ts` barrel 을 읽어 과대하다 — 실제 묶음은 빌드로 본다.
+
+### 10.11 실행 중에 만드는 UI (§6-8)
+
+전문: [inventory 2부 B](353-publish-document-scoped-install-inventory-dom.md) — 원본을 여는 코드 16 행 (여는 함수 · 주인 type · 시나리오 · 켜져 있어야 하는 prop · 닫힘이 쓰는 정의 type) · `*Origins.ts` 24 파일 · RAC 직접 생성 29 행.
+
+- 원본 template 방식의 대부분은 주인 원본의 자식 자리라 명시 참조 닫힘으로 따라온다 (§2.8 에 적었다). 열 메뉴 · 행 메뉴 · 칸 편집기 · 열 필터는 `codeCatalogLibraryInputs` 가 `component-table` · `component-gantt` template 의 자식 끝에 붙인다.
+- **따로 선언해야 하는 것은 상수 id 로 읽는 자리다**: `GANTT_TASK_TEMPLATE` (`C/resolution/resolver.ts:4263` — 문서에서 견본 행을 지웠어도 library 의 것을 읽는다) · 대화상자 정체 상수 넷 (`C/document/dialogIdentity.ts:8-16` → `dialogSample.ts`) · Cascader 경로 조각의 label template (`C/runtime/cascader.ts:1400`).
+- **출발점에 하나가 더 있다**: `ProjectEntry.toastShapeId` (`C/document/types.ts:1173`) 가 가리키는 project 정의. page 노드에서 닿지 않을 수 있고, 규칙에 toast Do 가 없어도 실패 알림이 그 모양으로 뜬다 (§3.3 에 넣었다).
+- 선언의 쓸모는 「조용한 미표시」 를 검사로 바꾸는 것이다 — `TableMenuOrigin` · `FilterMenuOrigin` 은 부품 id 가 없으면 `null` 을 그린다.
+- RAC 직접 생성 29 행은 그 모듈의 import 로 잡힌다. 따로 선언할 원본은 없지만 모양은 진입 시트의 class 에 기댄다 (Menu · Popover · Tooltip 의 생성 시트) — CSS 가 한 장인 동안은 영향이 없고, 선택 Phase 6 을 고르면 이 class 들이 분할의 입력이다.
+- 한계: 시나리오 문구 일부 (일정 날짜 목록을 여는 동작 · FilterBar 각 메뉴의 trigger) 는 코드 판독이다. 브라우저에서 여는 것은 G3 다. overlay 계열 이름으로 훑어 `Button` · `Link` 를 노드 없이 그리는 자리는 세지 않았다.
+
+### 10.12 lazy 묶음의 CSS (§6-15)
+
+- Publish 진입에서 닿는 동적 import 는 55 곳 (대상 모듈 45 · 외부 specifier 4) 이고, **lazy 모듈이 import 하는 `.css` 는 0 개다.** JS 의 `.css` import 는 `P/App.tsx:41` · `:42` · `P/publishBaseStyles.ts:1` 셋뿐이고 모두 진입의 정적 그래프다. lazy 전용 외부 패키지에도 CSS 가 없다.
+- 그러므로 진입 시트로 올릴 것이 없고, G6 의 「함께 쓰는 CSS 파일 0」 은 지금 상태가 기준선이다.
+- **다만 preload 목록에 진입 CSS 가 든 Publish 청크가 지금도 둘이다** (`executeCollectionEndpoint-*` · `filterBar.components-*` 의 `__vite__mapDeps` — 배포 dist 에서 확인). lazy 청크가 진입 청크를 되읽으면 번들러가 그 CSS 를 preload 의존으로 붙인다. G6 의 산출물 검사에 「preload 목록에 `.css` 가 든 청크 수 (기준선 2)」 를 더한다 (§3.5 에 적었다).
+
+### 10.13 확장 지점 (§6-6)
+
+전문: [inventory 3부](353-publish-document-scoped-install-inventory-extension-points.md) §2 ~ §5. 줄 번호 · 심볼 · 함수 이름은 AST 추출, 호출 형태 · 분류 · 순서는 코드 판독이다.
+
+| 항목                                         | 수                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 전용 모듈 호출 (함수 × 모듈 묶음)            | 461 묶음 · 802 줄 — compositionRoot 127 · presence 174 · resolver 93 · session 32 · interactions 35    |
+| 전용 모듈 없이 core 안에 든 type 문자열 비교 | 801 자리 · 252 함수 — presence 525 · resolver 123 · compositionRoot 104 · session 26 · interactions 23 |
+| 전용 모듈 (type 전용 + type 을 key 로 둔 표) | 115 개                                                                                                 |
+| `collections/` 정적 import 심볼              | 196 행 — 문서에 데이터가 없어도 실행되는 것 12                                                         |
+| 순서가 결과에 닿는 자리                      | 26 — spread 7 · 먼저 맞은 가지가 이기는 사슬 6 · 앞 걸음의 결과를 읽는 고정 순서 13                    |
+
+분류별 묶음: resolve 때의 투영 193 · 배치 파생 65 · 데이터 조회 57 · 상호작용 35 · presence 26 · session controller 23 · 기타 62. 호출 형태별: 호출 전에 type 으로 가름 171 · 표식 prop · 파생 값으로 가름 83 · 모든 record 에 부르고 안에서 거름 78 · 무조건 생성 9 · 섞임 11 · 읽지 않음 109 (모두 presence 의 helper).
+
+설계에 닿는 것:
+
+- **`presence.ts` 는 파일 전체가 여러 type 의 전용 로직이다** (type 비교가 든 함수 137 개). §2.6 의 다섯 모듈은 일부였다.
+- **한 type 의 기여가 세 지점에 걸친다.** resolver 가 표식 prop 을 붙이고 presence 가 파생 값으로 바꾸고 `styleOf` · `recordStyle` 이 읽는다 (Table · Carousel · Resizable · StepList · Timeline · OtpInput · Cascader · SelectBox · ActionBar · Calendar — 3부 §5.4). 한 지점만 빠지면 실패 없이 빈 값이 된다 → 등록 단위는 type 이다 (§3.5 에 넣었다).
+- **모든 record 에 부르는 형태에는 type 을 묻는 자리가 없다.** `flatten` 의 후처리 · `styleOf` · `recordStyle` · `partsFor` · `planInstances` 와 presence 의 사슬 함수가 그렇다. 설치된 기여만 돌면 누락이 조용히 지나간다 → 누락을 묻는 자리를 record 가 type 을 얻는 곳 하나로 둔다 (§3.5).
+- **순서 의존은 `compositionRoot.ts:2213` 하나가 아니다.** `styleOf` 의 spread 에서 Resizable · StepList · Timeline 은 작성 값에 지고 SelectBox · Checkbox 도움말 · waterfall 은 이긴다. 같은 순서가 `flatten` 과 `planInstances` 에 두 벌 있다. core 의 고정 순서 표 (§3.4) 는 3부 §5 의 26 자리를 그대로 옮긴다.
+- **이미 lazy 인 선례는 §3.4 와 반대로 동작한다.** `eventCalendarQuery` 가 오기 전 `boundRows` 는 실패하지 않고 빈 행을 돌려준 뒤 도착하면 `refreshRows` 한다 (`catalogPreviewSession.ts:5558-5565`). 이 자리는 그대로 둔다 (§3.5 「이미 lazy 인 자리는 그대로」) — 새 등록부 조회만 실패를 알린다.
+- **데이터가 없어도 실행되는 `collections/` 심볼 12**: 날짜 시계 6 · `onFormulaEngineLoaded` · endpoint 실행기 · 제출기 생성 2 · 요청 slot 2 · `sharedDefinitionSources`. §3.5 「항상 필요한 가벼운 값은 엔진과 다른 파일에」 의 대상이다. 실행기 · 제출기는 빈 목록으로 객체를 만들 뿐이라 조건부 생성으로 바꾼다.
+
+**작업량의 추정과 실측.** §5 는 고치는 파일을 약 40 ~ 60 으로 추정했다. 실측은 전용 모듈 115 · RAC 를 root 로 import 하는 34 파일 · core 다섯 · binding 과 생성기를 더해 160 파일 안팎이다 (약 3 배). 범위는 그대로이고 (승인된 Phase 2 ~ 4 의 내용이다) 추정이 얕았던 것이다 — §5 를 고쳤다. Phase 4 는 평면 하나가 아니라 type 묶음 단위로 나눠 반영한다 (R9 의 「자리 단위로 나눠 반영」).
+
+**Phase 4 의 순서.** 먼저 전용 모듈의 정적 import 를 등록부 뒤로 옮긴다 (461 묶음 — 상한 164 / 152 kB, §10.3). core 안의 type 문자열 비교 801 자리는 모듈을 끌어오지 않으므로 그 자리에 남긴다. core 넷 안에서 표본이 실행하지 않은 함수의 몫 (§10.3 — `compositionRoot` 63 % · `catalogPreviewSession` 88 % · `presence` 47 % · `resolver` 44 %, 단순 문서) 에는 누르지 않은 handler 와 오류 경로가 섞여 있어 type 으로 가를 수 있는 양을 지금 수치로는 알 수 없다. 전용 모듈을 옮긴 뒤 G4 를 재고, 목표에 못 미치는 만큼만 `presence.ts` 를 type 별 파일로 가른다.
+
+### 10.14 조회가 실패할 때의 상태 (§6-16)
+
+전문: [inventory 3부](353-publish-document-scoped-install-inventory-extension-points.md) §1 (단계 코드 · 진입 경로 · journal 밖 부수 효과). 아래 세 행의 코드는 실행자가 직접 읽어 확인했다.
+
+| 진입 경로                      | 실패하면                                                                                                                                                                                                                                                  | 재개                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 부팅 (첫 root · snapshot 수신) | journal 이 없다. `createRoot` 밖으로 그대로 나가고 receiver 는 구독자의 예외를 받지 않는다. session 은 runtime 만 새것 · root 는 이전 것 (첫 로드는 없음) 으로 갈린다 (`catalogPreviewSession.ts:878-903`)                                                | 재개할 자리가 없다 — (가) 로 session 을 새로 만든다 (§3.8 에 넣었다)                             |
+| 페이지 채우기 (`fill`)         | `fill` 이 받아 **task 가 적용한 unit 전부** 를 되돌리고 `{status: "failed"}` 를 돌려준다 (`compositionRoot.ts:5281-5286`). 원복 안의 `buildLayout()` 이 같은 조회에서 다시 실패하면 `CATALOG_LAYOUT_UNRECOVERABLE` 이 `fill` 밖으로 나간다 (`:4607-4624`) | 같은 root 의 `fill(rootId, { retryFailed: true })` — task 의 첫 unit 부터                        |
+| 행 · 노드 · 상태 재해석        | 계획 중이면 상태 변경 없이 호출자에게, 적용 중이면 원복 뒤 다시 던진다. `refreshState` 는 세 걸음 (행 → 구조 → 상태 독자) 이 각자 적용 · 전달되어 뒤 걸음이 실패해도 앞 걸음은 남는다                                                                     | 실패한 걸음부터 (요청은 다시 보내지 않는다 — 행은 저장소에 있다)                                 |
+| 이동                           | `fill` 이 실패해도 던지지 않으므로 경로 · 페이지 값은 이미 바뀌고 뒤 걸음 (`refreshState` · `loadRouted`) 이 그대로 실행된다 — 화면은 shell 로 남는다                                                                                                     | `pendingFillRoots({ failed: true })` 로 찾아 채우기만 다시                                       |
+| Do 실행                        | 실행 값 쓰기에는 journal 이 없다. `setRuntimeProps` 는 걸음마다 부수 효과라 중간에서 실패하면 앞 걸음이 남는다                                                                                                                                            | 실패한 Do 부터 — 앞 Do · 제출은 다시 하지 않는다 (dispatcher 의 예외 처리는 Phase 4 에서 읽는다) |
+
+- **resolve 도중 journal 밖 부수 효과가 있다**: root 의 `rowsRead` · `cascaderCuts`, session 의 `rememberRowQuery` (microtask 로 조회 요청이 나갈 수 있다) · `ownerViews` · 일정 창 기억 · `paginationsOf` 등록. resolve 가 뒤에서 실패해도 남는다 — 재시도가 같은 요청을 한 번 더 낼 수 있으므로 G5 의 「제출 · 요청 횟수 대조」 에 조회 요청을 넣는다.
+- **배치 단계의 조회 실패는 (나) 의 전제를 깬다.** (나) 는 `fill` 이 실패를 돌려준다고 보지만, 조회가 `styleOf` · `recordStyle` 단계에서 실패하면 원복이 같은 자리에서 다시 실패해 `fill` 이 던진다. 누락 확인을 record 생성 자리 하나로 올리면 (§3.5) 실패는 적용 전에만 나고 원복은 확인을 통과한 record 만 다시 그린다.
+- **같은 탭에서 다른 파일을 열 때** (`P/App.tsx:213-306`): 파일마다 project · session · receiver · runtime · root 를 새로 만들고 이전 것은 `dispose` 한다. 늦게 끝난 load 는 `generation` 으로 버린다. 탭 수명으로 남는 것은 받은 모듈과 등록부 · 준비한 library 캐시 (`designSystem/library.ts` 의 `prepared` · `pending`) · set hydrate 캐시 · `derivedFromActiveSet` memo · 모듈 로드 때 파생한 상수 (1부 B-2 의 17 묶음) 다. 파일마다 다시 계산할 것은 필요 집합 · 활성 코드 집합 · 그 코드들의 원본 선언 검사다. 범위 설치의 늦은 결과도 같은 `generation` 검사를 지난다.
+
+### 10.15 S2 와 shadcn 의 전체 · 차이 자료 크기 (G0 · 결정 7)
+
+`set-probe.mjs` (Node gzip level 9, 항목마다 따로 압축). 본문 「shadcn에서 실제로 달라지는 값」 의 수치를 따로 다시 잰 것이다.
+
+| 자료                                      | 전체 (gzip)                            | 차이                                                                          |
+| ----------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------- |
+| 기본 토큰 (leaf 81)                       | 582 B (S2 596 B)                       | 같음 64 · 다름 17 (반경 9 · control 높이 4 · 아이콘 크기 4) — 161 B           |
+| 교체 규칙 (9 type)                        | 8,540 B (raw 102 kB)                   | type 별 512 ~ 3,398 B. 차이 형식은 만들지 않았다                              |
+| 정의 (토큰 + 규칙)                        | 9,121 B                                | —                                                                             |
+| 생성 시트 160 장                          | —                                      | 9 장 + 테마 초기 변수 시트가 다르다                                           |
+| CSS 한 장 (autoprefixer 전)               | 118,541 B (S2 로 만든 한 장 118,858 B) | 다른 시트만 15,750 B · 줄 단위 집합 차 143 줄 994 B (순서를 무시한 크기 감각) |
+| 동봉 전체 (`{definition, revision, css}`) | 128,696 B                              | —                                                                             |
+
+- 본문의 수치와 맞는다 (582 B · 8,540 B · 다른 시트 9 장 + 초기 변수). CSS 는 autoprefixer 를 거치지 않아 본문의 119,213 B 보다 0.6 % 작다. 토큰 차이 161 B 는 본문의 144 B 와 차이 표기가 달라서다.
+- **동봉 자료의 92 % 가 CSS 다.** 차이 보관이 전송에서 줄일 수 있는 양은 CSS 쪽이 최대 약 117 kB, 토큰 · 규칙 쪽이 최대 7 ~ 8 kB 다. 결정 7 의 전송 절감은 CSS 차이 복원이 성립할 때만 의미가 있다 — 순서와 원문이 같아야 하는 조건 (본문 「CSS」) 을 G1 · G2 로 먼저 본다.
+- shadcn 사이트의 방문자는 지금 진입 CSS 79 kB 와 동봉 CSS 약 119 kB 를 함께 받는다. 동봉 CSS 는 minify 되지 않은 원문이다 (같은 S2 한 장이 진입에서는 79 kB).
+- library token 의 차이 (S2 551 → shadcn 553 · 같음 500 · 값 다름 50 · 추가 3 · 제거 1) 는 §10.7 과 같다.
+
+### 10.16 목표와 측정 조건의 제안 (§6-10)
+
+사용자 결정 1 · 2 로 올린다. 확정되면 §8 에 적는다.
+
+| 항목                   | 제안                                                                                                                                                        | 근거                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 표본                   | §10.1 의 셋                                                                                                                                                 | 단순 · 폼은 Builder 에서 조립 · 전체 팔레트는 불리한 경우                                           |
+| 단순 문서의 첫 로드 JS | 기준 1,005,659 B 대비 −30 % (≤ 704 kB gzip)                                                                                                                 | 세 평면의 상한 414 kB (41 %) 안. 상한에는 type 으로 받는 미실행 코드와 장치가 더하는 몫이 빠져 있다 |
+| 전체 팔레트의 허용 폭  | 끝까지 받은 JS 1,426,980 B 의 +3 % 이내 · 첫 화면 시각 5,101 ms 의 +5 % 이내                                                                                | 장치가 더하는 것 (검증 목록 11 kB · 의존 표 · 등록부) 과 3 회 측정의 폭 (5,073 ~ 5,277 ms — 4 %)    |
+| 측정 조건              | Chrome · DevTools Fast 4G · CPU 4 배 · HTTP/2 · cold · 탭 visible · 1440 × 900 · 3 회 중앙값. 「첫 화면」 = `[data-catalog-id]` 가 처음 붙은 뒤 두 번째 rAF | §10.2 — 배포 (GitHub Pages) 가 HTTP/2 다. HTTP/1.1 로 재면 1.2 초가 더 나온다                       |
+| 초기 로드 3 초의 대상  | 단순 · 폼 문서                                                                                                                                              | 지금 3,043 · 3,225 ms 로 이미 넘는다. 전체 팔레트 (5,101 ms) 는 「나빠지지 않는다」 로만 본다       |
+
+- 이 조건에서 첫 화면 시각의 대부분은 회선이다 (§10.2). −30 % (약 300 kB) 는 Fast 4G 에서 약 0.3 초이고, 프로젝트 파일을 JS 와 나란히 요청하면 약 0.17 초가 더 준다 — 단순 · 폼 문서가 3 초 아래로 내려올 여지가 있다. 실제 값은 Phase 2 의 G4 에서 잰다.
+- 폰트 (Pretendard 2 파일 1.5 MB) 는 첫 화면 뒤에 오고 이 ADR 의 범위 밖이다 — 수신량으로는 JS 전체보다 크다는 것만 적는다.
+
+### 10.17 G0 판정
+
+| G0 가 요구하는 것                                     | 기록                                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 표본 문서 셋 고정                                     | §10.1                                                                           |
+| 수신량 · 요청 수 · 첫 화면 시각의 기준선              | §10.2                                                                           |
+| 평면별 상한                                           | §10.3                                                                           |
+| 의존 추적 가능 여부                                   | §10.5 (rule 표는 가능 · binding 은 accessor 로 바꾼 뒤)                         |
+| 검증이 library 에서 읽는 것의 전수와 검증 목록의 크기 | §10.6 · §10.7                                                                   |
+| S2 와 shadcn 의 전체 및 차이 자료 크기                | §10.15                                                                          |
+| 자리 인벤토리                                         | §10.10 ~ §10.14 · [inventory](353-publish-document-scoped-install-inventory.md) |
+| 사용자 결정 1 · 2 확정                                | §8                                                                              |
+
+- 상한이 목표에 못 미쳐 범위에서 뺄 평면은 없다.
+- §6 의 3 은 가상 빌드 (external · stub) 대신 실행 coverage 와 정의 닫힘으로 쟀다. 모듈을 stub 으로 바꾼 빌드는 지금 구조에서 정적 import 가 그대로 남아 평면을 가르지 못한다 — 가른 빌드의 실제 수신량은 각 Phase 의 G4 가 잰다.
+- §6 의 13 (여러 페이지 표본) 은 문서 단위 설치가 생긴 뒤 잰다 (§10.9).
+- Phase 0 에서 설계 절을 고친 곳: §2.5 · §2.6 · §2.8 · §2.10 · §3.3 · §3.5 · §3.7 · §3.8 · §5.
+
+## 11. Phase 1 기록 (2026-12-25)
+
+장치를 넣었다. 제품은 전체 설치 그대로다 (Publish 가 여는 library 는 전체 범위 하나) — 달라진 것은 Publish 의 부팅 순서와 프로젝트 파일을 요청하는 시점뿐이다. 스크립트 · 원자료는 Phase 0 와 같은 run 폴더 (로컬).
+
+### 11.1 넣은 것
+
+| 무엇                    | 어디                                                                                                        | 내용                                                                                                                                                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 문서 선행 로드          | `P/catalogProject.ts` · `P/App.tsx` · `P/openProject.ts`                                                    | 읽기 (`readCatalogProject*` — library 없이) 와 검증 (`loadedCatalogContent`) 을 갈랐다. 순서는 파일 → 범위 → library → 선언 원본 확인 → 검증 → session                                                                                           |
+| 프로젝트 파일 조기 요청 | `apps/builder/publish/index.html` · `apps/publish/index.html` 의 inline script                              | 진입 모듈은 정적 import 가 모두 온 뒤에 실행되므로 첫 요청을 HTML 에서 시작해 `window.__compositionProjectRequest` 에 걸어 둔다. 본문까지 받아 둔다. 앱은 주소가 같을 때 한 번 쓴다 (`catalogProjectRequestUrl` 과 같은 식 — 정적 테스트가 대조) |
+| 범위                    | `C/scope/libraryScope.ts`                                                                                   | `CatalogLibraryScope` (정의 · template 집합과 키) · `LibraryValidationLists` · 범위 키 (동기 hash)                                                                                                                                               |
+| 의존 표                 | `C/scope/dependencyTable.ts` (읽기) · `C/scope/buildDependencyTable.ts` (생성) · `C/scope/openedOrigins.ts` | 정의 → template 루트 · part rule 자식, template → 정의 · 자식 · 나무의 루트, binding id → 정의, type → 선언한 원본, 정의 → 생성 중 읽은 rule 행 · 등록 정보. `closeLibraryScope` 가 닫는다 (template 은 나무 전체와 주인까지)                    |
+| 필요 집합               | `C/scope/requiredSet.ts`                                                                                    | 문서 entry 의 모든 문자열 (값 · key) 에서 library id 를 찾는다 — 새 필드가 생겨도 놓치지 않고, 넓게 잡는 쪽으로만 틀린다. project 정의의 `bindingId` · 기능 사용 (바인딩 · collection · endpoint · 보기 · 계산 식 · Do 종류)                     |
+| 범위 library            | `C/document/codeCatalogLibrary.ts` 의 `codeCatalogLibraryInputs(theme, scoped)`                             | 범위의 정의만 만든다 (등록된 type 전체를 돌지 않는다). token · 실행 어휘 · binding id 는 검증 목록 전체. 만든 token 이 목록에 없거나 다르면 `CODE_CATALOG_SCOPE_TOKEN`                                                                           |
+| 등록 정보 accessor      | `C/componentCatalog.ts` 의 `primitiveRegistration` · `withRegistrationFilter`                               | library 생성 코드의 `componentCatalog.find` 일곱 자리를 옮겼다 — 범위 · 추적이 걸리는 이음매                                                                                                                                                     |
+| 범위 키                 | `C/designSystem/library.ts` · `active.ts` · `C/runtime/designSystemInstall.ts`                              | 준비 캐시 (`prepared` · `pending`) 의 키 = set 키 + 범위 키. `derivedFromActiveSet` 의 키에 활성 범위. set 의 library 는 graph 가 읽는 범위의 것을 찾는다. session 은 자기 범위로 set library 를 준비한다                                        |
+| 복구 (가)               | `C/scope/scopedLoad.ts` `loadWithScope`                                                                     | 범위 계산 · library · 선언 원본 · 검증 중 어디서 실패하든 전체 범위로 처음부터 다시 한다. 전체가 거절하면 그 사유로 거절. 밀려난 load 는 복구를 시작하지 않는다. 끄는 스위치는 `window.__compositionScopeRecovery = false`                       |
+
+Publish 의 `scopeOf` 는 지금 `undefined` (전체) 를 돌려준다 — 범위 시도 자체가 없다.
+
+### 11.2 G1
+
+`C/scope/__tests__/adr353ScopedLibrary.test.ts` (25 건) · `adr353ScopedLoad.test.ts` 의 앞 6 건 · `P/__tests__/adr353SampleScopes.test.ts` (5 건). 기준은 같은 set 의 전체 설치다 — 「같다」 만 증명한다.
+
+| 대조                                                                     | 입력                                                                          | 결과                                                                                          |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 정의 · template · rule · part rule = 전체의 그 범위                      | S2 · shadcn 각각 정의 411 개 단독 + 무작위 조합 1,000 건                      | 차이 0                                                                                        |
+| token 전체 (id · ref · 종류 · 값 · 출처 · 순서) · 실행 어휘 · binding id | 위 모든 범위                                                                  | 전체 설치와 같음                                                                              |
+| 전체 범위의 revision                                                     | 범위 경로로 전체를 만든 것과 전체 설치                                        | 같음 (S2 `5d1ab87e…` · shadcn `92825b4f…` — §10.7 의 고정값 그대로)                           |
+| Badge 유무                                                               | S2 · shadcn × Badge 있는 범위 · 없는 범위                                     | token 은 그 set 의 전체 목록                                                                  |
+| shadcn 의 자기 token                                                     | Badge 없는 범위                                                               | 길이 token 셋이 남고 S2 전용 하나는 없다                                                      |
+| 대조군 — S2 목록으로 shadcn 범위를 읽기                                  |                                                                               | `CODE_CATALOG_SCOPE_TOKEN` 으로 거절                                                          |
+| 대조군 — 두 set 의 목록 합치기                                           |                                                                               | token 순서 · revision 이 달라진다                                                             |
+| 수용 · 거절                                                              | token 직접 참조 · 쓰지 않는 type 의 When · 없는 token · 없는 When · 없는 정의 | 사유 코드까지 전체 library 와 같음                                                            |
+| 저장형 set                                                               | Switch 없는 범위 + Switch 를 교체하는 shadcn · 교체 행이 잘못된 set           | 정상 set 은 준비되고 잘못된 set 은 거절                                                       |
+| 표본 문서 셋                                                             | §10.1 의 파일 (fixture `P/__tests__/fixtures/adr353/`)                        | 범위로 연 문서 = 전체로 연 문서. 범위는 단순 9 · 폼 80 · 전체 팔레트 321 정의 (§10.3 과 같다) |
+
+원복 RED (변이 → 실패 → 바이트 복원, `red-check.sh`): part rule 자식을 닫지 않음 · 범위 token 을 전체 목록으로 바꾸지 않음 · template 의 주인을 데려오지 않음 · binding id 를 범위 정의에서 유도 — 넷 모두 잡혔다.
+
+### 11.3 의존 표의 읽기 기록
+
+- 범위 생성이 표 전체를 도는 자리가 둘 있었다 — `registeredCatalogTypes()` (만들 type 목록) 와 `withOriginSpacing` (모든 rule 의 `originSpacing`). 둘을 범위 순회로 바꾸기 전에는 정의 하나의 생성도 rule 행 187 개 · 등록 정보 201 개를 모두 읽은 것으로 잡혔다.
+  - type 목록은 범위의 정의 id 에서 읽는다.
+  - `originSpacing` 은 범위에 든 정의의 type 만 읽는다. template 의 주인 type 은 그 나무 안에 있어 범위가 template 을 가지면 주인도 가진다 (G1 이 확인). 범위에서는 rule 이 이름 붙인 template 이 없어도 던지지 않는다 — §10.5 의 「Popover 를 쓰는 문서는 Table · Gantt 의 template 이 없으면 throw」 가 범위 읽기에서 풀린다.
+- 바꾼 뒤의 기록: 정의 하나가 읽는 rule 행은 중앙값 4 · 최대 70 (등록 정보도 같은 규모). Text 는 자기 행과 자기 등록 정보만 읽는다.
+- **기록에 든 rule 행 · 등록 정보만 보이게 하고 다시 만들어도 같다** — S2 정의 411 개 단독 + 조합 300 건, shadcn 411 개 단독. 기록에 든 행 하나 (Button 의 Icon) 를 숨기면 달라진다 (대조군). Phase 3 가 rule 행 · binding 을 범위로 받을 근거다.
+- origin template 은 Phase 1 에서 전체를 계산한 뒤 범위로 자른다 (`selectionItemTemplates` 가 다른 원본의 부품을 복사한다). origin 자료를 범위로 받는 것은 Phase 3 다.
+
+### 11.4 G5 (Phase 1 몫) · G6
+
+- **G5** (`adr353ScopedLoad.test.ts` 10 건): 범위 계산 · library (묶음 요청) · 선언 원본 · 범위 검증의 실패를 각각 주입 — 복구를 켜면 전체 library (자기 키로 준비된 그 객체) 로 같은 문서, 끄면 주입한 실패가 그대로 나온다. 의존 표의 한 항목 (원본의 template 루트) 을 빼면 library 생성이 `DANGLING_TEMPLATE` 로 실패하고 복구하면 전체와 같다. 필요한 선언 원본 (Gantt 의 새 작업 행) 을 뺀 범위는 검사가 잡고 한 번 복구한다. 전체가 거절하는 파일은 복구 뒤에도 그 사유로 거절된다. 준비 캐시가 찬 뒤에도 전체 범위는 범위 library 를 다시 쓰지 않는다.
+- **G6**: `publishFirstLoad.build.test.ts` 에 산출물 사실 다섯을 더했다 — eval · Function 생성자 · Worker · 글자가 아닌 인자의 동적 import 0, 코드에 든 원격 host 12 개가 기준선에서 늘지 않음, CSS 파일 한 장, preload 목록에 CSS 가 든 청크 둘 (기준선), 진입 HTML 의 inline script 하나가 시트 · 진입 모듈 앞.
+  - 이 게이트의 빌드는 `NODE_ENV=test` 로 돌고 있었다 (테스트 실행기가 띄워 React 개발판이 묶였다 — 개발 경고의 host 넷 · 풀리지 않은 동적 import 둘이 더 잡혔다). 스크립트가 배포 모드로 고정한다.
+  - 문서 형식 · contract version 변경 0. 거절 문구는 G1 의 수용 · 거절 대조와 기존 Publish 테스트 (84 → 89 건) 가 본다.
+  - `adr345RuleReadGate` 의 `designSystem/library.ts` 항목을 4 → 7 로 올렸다 (기본 set 의 검증 목록을 한 번 읽는 자리).
+
+### 11.5 브라우저 확인
+
+배포 설정으로 Phase 1 을 빌드해 (`dist-phase1`) 기준선 빌드 (`8a147fa803`) 와 같은 표본 셋을 열었다 (`compare-dists.mjs` · `measure-load.mjs`).
+
+| 표본        | DOM 본문 (id 난수 정규화) | 화면 캡처 (화면 단위) | 노드 수 | 오류 | 프로젝트 파일 요청 순서 |
+| ----------- | ------------------------- | --------------------- | ------- | ---- | ----------------------- |
+| 단순        | 같음                      | 1 장 중 차이 0        | 7       | 0    | 68 번째 → 3 번째        |
+| 폼          | 같음                      | 1 장 중 차이 0        | 54      | 0    | 68 번째 → 3 번째        |
+| 전체 팔레트 | 간트 「오늘 선」 위치만   | 30 장 중 차이 0       | 989     | 0    | 68 번째 → 3 번째        |
+
+Chrome 159 · WebKit 27.2 같은 결과다. 전체 팔레트의 DOM 차이는 캡처 시각에 따라 움직이는 `--gantt-grid-position` 하나다 (같은 빌드끼리도 달라진다).
+
+**첫 화면 시각** (§8 결정 2 의 조건 · 3 회 중앙값 · 같은 시점에 번갈아 측정):
+
+| 표본        | 기준선   | Phase 1 (두 번)  | 프로젝트 파일 도착 |
+| ----------- | -------- | ---------------- | ------------------ |
+| 단순        | 2,965 ms | 2,854 · 2,861 ms | 2,672 → 369 ms     |
+| 폼          | 3,219 ms | 3,036 · 3,038 ms | 2,708 → 367 ms     |
+| 전체 팔레트 | 5,012 ms | 4,869 · 4,857 ms | 2,816 → 498 ms     |
+
+- 첫 로드 JS 는 1,005,659 → 1,006,752 B gzip (+1,093 B — 장치의 몫). 수신 JS 66 파일 1,016,265 B.
+- 단순 문서는 순서를 바꾼 것만으로 3 초 아래다. 폼은 3.04 초 — 받는 양을 줄이는 Phase 2 이후의 몫이다.
+
+**독립 확인 (evaluator · 2026-12-25)** — 구현자와 다른 에이전트가 이 worktree 의 dev 서버 (`localhost:5174`) 를 사용자 Chrome 에서 열어 확인했다 (Builder 조작은 Claude in Chrome · Publish 탭은 chrome-devtools-mcp, CPU 배율 미확인). **FAIL 0.** 증거는 run 의 `artifacts/evaluator-phase1/` (`observations.json` · 화면 캡처).
+
+| 시나리오                 | 결과                    | 관찰                                                                                                                                                                                                      |
+| ------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Builder → Publish 열기 | PASS                    | 새 프로젝트에 Text · Button · TextField · Table 을 놓고 열었다 — 노드 30, 프로젝트 요청 (`blob:`) 1 회 · 44 ms (`readyState: loading`), `__compositionProjectRequest` 는 쓰인 뒤 비워진다, console 오류 0 |
+| B Canvas · Preview       | PASS                    | Canvas 와 Compare mode 의 Preview iframe 이 같은 내용 (노드 30), undo · redo · 새로고침 뒤 유지, console 오류 0                                                                                           |
+| C 파일 선택으로 열기     | PASS (교체는 경로 없음) | `?project=` 없이 열면 파일 선택 화면, 폼 · 단순 표본이 열린다. 프로젝트가 열린 뒤에는 파일 입력이 없어 같은 탭 교체를 화면에서 할 수 없다 (이번에 바뀌지 않은 분기)                                       |
+| D 잘못된 파일            | PASS                    | 글자 파일 · 모양이 다른 JSON → `UNSUPPORTED_PROJECT_FORMAT`, 없는 정의 id → 그 id 를 든 거절, 「Try again」 뒤 정상 파일이 열리고 Select · 달력이 동작                                                    |
+| E 없는 주소              | PASS                    | 프로젝트 요청은 경우마다 1 회, unhandledrejection 0 — HTML 응답 → `PROJECT_NOT_FOUND`, 연결 실패 → `Failed to fetch`, HTTP 400 → `PROJECT_HTTP_400`                                                       |
+
+- evaluator 가 보지 못한 것: 배포 빌드 (위 `dist-phase1` 대조가 본다) · WebKit (sandbox 에서 실행 실패 — 위 표의 WebKit 대조는 실행자가 sandbox 밖에서 돌렸다) · 풀리지 않는 주소 (`http://[`) · 실제 404 응답.
+- run ledger 의 `live-exercise pass` 는 기록하지 못했다 — worktree 로 옮긴 세션은 증거 파일을 Read 한 기록이 남지 않는다 (`.agent/memory/run-ledger-worktree-read-hook.md`). 결론은 이 절이 정본이다.
+
+### 11.6 크기와 시간 (`table-probe.mjs`)
+
+| 무엇                            | 값                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| 의존 표 (JSON 그대로)           | 30.6 kB gzip (raw 418 kB) — 정의 5.1 · template 16.5 · binding id 1.9 · 읽기 기록 7.2 |
+| 검증 목록                       | 11.4 kB gzip (§10.7 과 같다)                                                          |
+| 표 생성                         | 1.6 ms + 읽기 추적 0.7 초 (정의 411 개를 하나씩 읽는다 — 빌드 때)                     |
+| library 생성 (Node 24 · 중앙값) | 전체 53 ms · Text 하나의 범위 1.6 ms · Button 6.6 ms · Form 18 ms                     |
+
+### 11.7 다음 Phase 로 넘긴 것
+
+- **의존 표와 검증 목록을 산출물에 싣는 일** — 표는 Phase 2 (DOM 구현을 고르는 데 처음 쓴다), 검증 목록은 Phase 3 (정의를 줄일 때부터 필요하다 — 그 전에는 11 kB 를 더할 뿐이다). 지금은 생성기와 테스트로만 있다. 표는 id 문자열을 그대로 실어 30.6 kB 다 — 실을 때 번호로 줄인다.
+- **선언 원본의 자리** — 지금은 `openedOrigins.ts` 한 곳 (항목 하나: Gantt 의 새 작업 행). Phase 4 에서 type 기능 등록과 함께 그 코드 옆으로 옮기고 G3 의 정적 검사를 건다. §10.11 이 든 나머지 (대화상자 정체 상수 넷 · Cascader 의 경로 조각 label) 는 library 를 읽지 않고 이미 해석된 record 의 id 를 비교하는 자리라 선언할 것이 없다.
+- **`validate` 가 읽는 binding `source`** (§10.6) 와 set 의 token 수집을 실행 모듈 없이 하는 일 — Phase 3.
+- 프로젝트 파일이 없는 주소 (`/manifest.json` 이 404) 에서는 library 를 부팅 때 준비하지 않는다 — 파일을 처음 열 때 준비한다.
+
+### 11.8 판독 (실행 범위 끝 1 회)
+
+Phase 0 · 1 의 코드 변경을 다른 에이전트가 판독했다 (2026-12-25). **CRITICAL 0 · HIGH 0 · MEDIUM 0** — production 에서 재현되는 결함은 없다 (Publish 의 범위는 전체다). LOW 넷 가운데 범위를 켜는 Phase 2 에서 결함이 되는 셋을 지금 고쳤다. HIGH 가 없어 수리 검증 라운드는 열지 않고 닫는다.
+
+| 지적                                                                                                                                                                                      | 처리                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| runtime 이 rule 을 상수 이름으로 읽는다 — `compositionRoot.ts` 의 `library.rules.get("Modal")?.underlay`. DialogTrigger 아래 Dialog 는 Modal 노드 없이 modal 이라 그 범위에 Modal 이 없다 | 선언에 rule 을 더했다 (`openedOrigins.ts` — `Dialog: { rules: ["Modal"] }`). 범위가 선언한 rule 행을 갖고 (`CatalogLibraryScope.rules`), `missingOpenedOrigins` 가 library 에 없으면 잡는다. 테스트 추가 |
+| `requiredSetOf` 가 project 정의의 `bindingId` 가 `constructor` · `toString` · `__proto__` 일 때 던진다                                                                                    | 표를 자기 키로만 읽는다 (`Object.hasOwn`). 테스트에 그 입력을 더했다                                                                                                                                     |
+| G6 의 동적 import 검사가 보간이 든 template literal (``import(`./types/${t}.js`)``) 을 통과시킨다                                                                                         | 정규식을 고쳤다 — 보간 없는 글자만 허용                                                                                                                                                                  |
+| `catalogProjectRead.test.ts` 의 거절 대조가 같은 구현끼리 견준다                                                                                                                          | 기대 사유를 글자로 적었다 (`DANGLING_DEFINITION`)                                                                                                                                                        |
+
+- 판독이 남긴 관찰: library 대조만으로는 runtime 의 상수 이름 읽기가 보이지 않는다 — 같은 문서를 전체 · 범위 library 의 session 으로 열어 record 를 견줘야 드러난다. 그 대조는 G2 (type 단독 문서 전부의 resolved tree) 이고 Phase 2 에서 넣는다. 판독은 정의 411 개를 body 에 하나씩 놓은 문서에서 차이 0, DialogTrigger + Dialog 조합에서 위 한 건을 찾았다.
+- 범위 밖 관찰 (HEAD 에도 있는 코드): `App.tsx` 의 `await next.receiveDesignSystem(shipped)` 뒤에 `generation` 확인이 없어, 그 사이 다른 파일을 열면 밀려난 load 가 화면을 덮을 수 있다 (재현하지 않음).

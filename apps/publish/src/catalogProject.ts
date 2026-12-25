@@ -85,42 +85,84 @@ export function loadedCatalogContent(
   };
 }
 
-export async function loadCatalogProjectText(
-  text: string,
-  library: CatalogLibrary,
-): Promise<LoadedCatalogProject> {
-  const { content, assets } = await readCatalogProjectJson(text);
-  return loadedCatalogContent(
-    content,
-    library,
-    new Map(assets.map((asset) => [hashFromRef(asset.ref)!, asset])),
-  );
+/**
+ * ADR-353 결정 1 — a project file as read, before any library has seen it: the content and its asset
+ * bytes (by hash). Reading needs no library, so the file is asked for first and what it holds can
+ * decide what is installed; `loadedCatalogContent` checks it with a library afterwards.
+ */
+export interface RawCatalogProject {
+  content: ProjectContentV2;
+  assets: ReadonlyMap<string, { bytes: Uint8Array; mime: string }>;
 }
 
-export async function loadCatalogProjectFile(
+/**
+ * The address a project source is asked at: resolved against the page, and a directory address
+ * (ending `/`) is its `manifest.json`. The entry HTML's inline script holds this same expression
+ * (`projectRequestScript.static.test.ts` compares the two) — it starts the first request beside the JS.
+ */
+export function catalogProjectRequestUrl(source: string, href: string): string {
+  const base = new URL(source, href);
+  return (base.pathname.endsWith("/") ? new URL("manifest.json", base) : base)
+    .href;
+}
+
+/** Where the entry HTML's inline script leaves the request it started: `{ url, response }`. */
+export const CATALOG_PROJECT_REQUEST_KEY = "__compositionProjectRequest";
+
+/**
+ * The request the entry HTML started for this address, taken once: a retry · another file asks again.
+ * The promise is the script's own `fetch` — a failed request rejects here as a `fetch` of ours would.
+ */
+function takeStartedRequest(url: string): Promise<Response> | undefined {
+  const scope = globalThis as {
+    [CATALOG_PROJECT_REQUEST_KEY]?: {
+      url: string;
+      response: Promise<Response>;
+    };
+  };
+  const started = scope[CATALOG_PROJECT_REQUEST_KEY];
+  if (started?.url !== url) return undefined;
+  scope[CATALOG_PROJECT_REQUEST_KEY] = undefined;
+  return started.response;
+}
+
+export async function readCatalogProjectText(
+  text: string,
+): Promise<RawCatalogProject> {
+  const { content, assets } = await readCatalogProjectJson(text);
+  return {
+    content,
+    assets: new Map(assets.map((asset) => [hashFromRef(asset.ref)!, asset])),
+  };
+}
+
+export async function readCatalogProjectFile(
   file: File,
-  library: CatalogLibrary,
-): Promise<LoadedCatalogProject> {
+): Promise<RawCatalogProject> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { isZipBytes, openV2Zip, readV2Generation } =
     await import("@composition/shared/assets");
   if (!isZipBytes(bytes))
-    return loadCatalogProjectText(new TextDecoder().decode(bytes), library);
+    return readCatalogProjectText(new TextDecoder().decode(bytes));
   const read = await readV2Generation(await openV2Zip(bytes));
-  return loadedCatalogContent(read.content, library, read.assets);
+  return { content: read.content, assets: read.assets };
 }
 
-/** v2 part와 자산은 manifest 위치 기준으로 읽는다. old JSON fallback은 없다. */
-export async function loadCatalogProjectUrl(
+/**
+ * v2 part와 자산은 manifest 위치 기준으로 읽는다. old JSON fallback은 없다.
+ * `fetcher` 를 주지 않으면 진입 HTML 이 같은 주소로 시작해 둔 요청을 먼저 쓴다 (한 번).
+ */
+export async function readCatalogProjectUrl(
   url: string,
-  library: CatalogLibrary,
-  fetcher: typeof fetch = fetch,
-): Promise<LoadedCatalogProject> {
-  const base = new URL(url, globalThis.location?.href ?? "http://localhost/");
-  const target = base.pathname.endsWith("/")
-    ? new URL("manifest.json", base)
-    : base;
-  const response = await fetcher(target.href);
+  fetcher?: typeof fetch,
+): Promise<RawCatalogProject> {
+  const target = catalogProjectRequestUrl(
+    url,
+    globalThis.location?.href ?? "http://localhost/",
+  );
+  const request = fetcher ?? fetch;
+  const started = fetcher ? undefined : takeStartedRequest(target);
+  const response = await (started ?? request(target));
   if (!response.ok) throw new Error(`PROJECT_HTTP_${response.status}`);
   if (response.headers.get("content-type")?.includes("text/html"))
     throw new Error("PROJECT_NOT_FOUND");
@@ -129,18 +171,46 @@ export async function loadCatalogProjectUrl(
     await import("@composition/shared/assets");
   if (isZipBytes(bytes)) {
     const read = await readV2Generation(await openV2Zip(bytes));
-    return loadedCatalogContent(read.content, library, read.assets);
+    return { content: read.content, assets: read.assets };
   }
   const text = new TextDecoder().decode(bytes);
   if (JSON.parse(text)?.formatVersion === "2.0.0") {
     const read = await readV2Generation({
       async read(path) {
         if (path === "manifest.json") return bytes;
-        const result = await fetcher(new URL(path, target).href);
+        const result = await request(new URL(path, target).href);
         return result.ok ? new Uint8Array(await result.arrayBuffer()) : null;
       },
     });
-    return loadedCatalogContent(read.content, library, read.assets);
+    return { content: read.content, assets: read.assets };
   }
-  return loadCatalogProjectText(text, library);
+  return readCatalogProjectText(text);
+}
+
+// 읽기와 검증을 이은 것 — 파일을 받기 전에 library 가 이미 있는 곳 (테스트) 이 쓴다. 앱은 둘을 따로 부른다
+// (`App.tsx` `load`: 파일 → library → 검증).
+
+export async function loadCatalogProjectText(
+  text: string,
+  library: CatalogLibrary,
+): Promise<LoadedCatalogProject> {
+  const raw = await readCatalogProjectText(text);
+  return loadedCatalogContent(raw.content, library, raw.assets);
+}
+
+export async function loadCatalogProjectFile(
+  file: File,
+  library: CatalogLibrary,
+): Promise<LoadedCatalogProject> {
+  const raw = await readCatalogProjectFile(file);
+  return loadedCatalogContent(raw.content, library, raw.assets);
+}
+
+export async function loadCatalogProjectUrl(
+  url: string,
+  library: CatalogLibrary,
+  fetcher?: typeof fetch,
+): Promise<LoadedCatalogProject> {
+  const raw = await readCatalogProjectUrl(url, fetcher);
+  return loadedCatalogContent(raw.content, library, raw.assets);
 }

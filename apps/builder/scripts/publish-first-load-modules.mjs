@@ -2,7 +2,10 @@
  * Publish 첫 로드의 모듈 목록 — 배포 설정 (`vite.publish.config.ts`) 의 빌드를 메모리 안에서 돌려 (파일을 쓰지
  * 않는다) 진입 HTML 이 정적으로 닿는 청크의 모듈과 그 밖의 청크에만 있는 모듈을 JSON 으로 낸다.
  *
- *   node scripts/publish-first-load-modules.mjs            # { initial, later, gzip, files }
+ *   node scripts/publish-first-load-modules.mjs            # { initial, later, gzip, files, artifact }
+ *
+ * `artifact` 는 ADR-353 G6 의 산출물 사실이다 — 실행 코드의 출처 (eval · Function · Worker · 글자가 아닌 인자의
+ * 동적 import) · 코드에 글자로 든 원격 host · CSS 파일 수 · preload 목록에 CSS 가 든 청크 · 진입 HTML 의 inline script.
  *
  * 게이트 `src/publish/__tests__/publishFirstLoad.build.test.ts` 가 이 출력을 읽는다 (테스트 실행기 안에서는
  * 빌드를 돌릴 수 없어 따로 띄운다). 크기는 참고용이다 — 배포 크기의 정본은 `adr209-bundle-closure.mjs`.
@@ -10,6 +13,10 @@
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { build } from "vite";
+
+// 배포와 같은 빌드를 잰다 — 테스트 실행기가 띄우면 NODE_ENV 가 test 라 React 의 개발판이 묶인다
+// (개발 경고의 링크 · 풀리지 않은 동적 import 가 산출물 사실에 섞인다).
+process.env.NODE_ENV = "production";
 
 const BUILDER = resolve(import.meta.dirname, "..");
 const REPO = resolve(BUILDER, "../..");
@@ -58,10 +65,55 @@ for (const [file, chunk] of chunks) {
     if (module.renderedLength > 0)
       (files.has(file) ? initial : later).add(repoPath(id));
 }
+// ── ADR-353 G6 — 산출물 사실 (Publish 빌드의 모든 JS 청크) ──
+const count = (code, pattern) => (code.match(pattern) ?? []).length;
+const hosts = new Set();
+const cssPreloadChunks = [];
+const sources = { eval: 0, newFunction: 0, worker: 0, variableImport: 0 };
+for (const [file, chunk] of chunks) {
+  const code = chunk.code;
+  sources.eval += count(code, /(?<![.\w$])eval\(/g);
+  sources.newFunction += count(code, /\bnew Function\(/g);
+  sources.worker += count(code, /\bnew (?:Shared)?Worker\(/g);
+  // (a dynamic import the bundler could not resolve keeps a non-literal argument — a template
+  //  literal with a substitution included: `import(\`./types/${type}.js\`)`)
+  sources.variableImport += count(
+    code,
+    /(?<![.\w$])import\((?!\s*(?:["']|`[^`$]*`\s*\)))/g,
+  );
+  for (const match of code.matchAll(
+    /https?:\/\/([a-z0-9][a-z0-9.-]*[a-z0-9])/gi,
+  ))
+    hosts.add(match[1].toLowerCase());
+  // (the preload list of this chunk's dynamic imports — `__vite__mapDeps`)
+  const preload = /m\.f=\[([^\]]*)\]/.exec(code)?.[1] ?? "";
+  if (/\.css["']/.test(preload))
+    cssPreloadChunks.push(file.replace(/-[\w-]{8}\.js$/, ""));
+}
+const htmlText = String(html.source);
+const inlineAt = htmlText.indexOf("<script>");
+const artifact = {
+  ...sources,
+  hosts: [...hosts].sort(),
+  cssFiles: output
+    .filter((item) => item.type === "asset" && item.fileName.endsWith(".css"))
+    .map((item) => item.fileName.replace(/-[\w-]{8}\.css$/, ".css"))
+    .sort(),
+  cssPreloadChunks: cssPreloadChunks.sort(),
+  html: {
+    inlineScripts: count(htmlText, /<script>/g),
+    inlineBeforeStylesheet:
+      inlineAt >= 0 && inlineAt < htmlText.indexOf('rel="stylesheet"'),
+    inlineBeforeModule:
+      inlineAt >= 0 && inlineAt < htmlText.indexOf('<script type="module"'),
+    remoteScripts: count(htmlText, /<script[^>]+src="https?:/g),
+  },
+};
 process.stdout.write(
   JSON.stringify({
     files: files.size,
     gzip,
+    artifact,
     initial: [...initial].sort(),
     later: [...later].filter((id) => !initial.has(id)).sort(),
   }),

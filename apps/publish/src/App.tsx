@@ -11,7 +11,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { prepareDesignSystemLibrary } from "../../../packages/shared/src/catalog/designSystem/library";
 import {
   CATALOG_PREVIEW_PAYLOAD_VERSION,
   parseCatalogPreviewDesignSystem,
@@ -30,12 +29,12 @@ import {
 } from "../../../packages/shared/src/catalog/runtime/domView";
 import { CatalogPreviewToastBridge } from "../../../packages/shared/src/catalog/runtime/toastBridge";
 import {
-  loadCatalogProjectFile,
-  loadCatalogProjectUrl,
+  readCatalogProjectFile,
+  readCatalogProjectUrl,
   type LoadedCatalogProject,
 } from "./catalogProject";
 import { createPublishedSession } from "./catalogSession";
-import { loadThemeLadders } from "../../../packages/shared/src/catalog/runtime/themeLadders";
+import { openCatalogProject } from "./openProject";
 import { usePublishStrings } from "./i18n";
 import { PublishErrorBoundary } from "./PublishErrorBoundary";
 import "pretendard/dist/web/static/pretendard.css";
@@ -214,23 +213,26 @@ export function App() {
     async (source: string | File, optional = false) => {
       const own = ++lifecycle.current.generation;
       let project: LoadedCatalogProject | undefined;
+      // (Before the first await — the file's read is the first step now, and opening another file
+      //  shows as loading from its read on. The first load starts with these values: no change.)
+      setLoading(true);
+      setError(undefined);
       try {
-        // ADR-302 — the theme ladder chunk with the library: a non-default theme's first paint is its own colors.
-        const [library] = await Promise.all([
-          prepareDesignSystemLibrary(),
-          loadThemeLadders(),
-        ]);
-        if (own !== lifecycle.current.generation) return;
-        setLoading(true);
-        setError(undefined);
-        project =
+        // ADR-353 결정 1 — file → library → validation → session → first screen. The first file's
+        //   request left with the entry HTML, beside the JS (`readCatalogProjectUrl` takes it).
+        const raw =
           typeof source === "string"
-            ? await loadCatalogProjectUrl(source, library)
-            : await loadCatalogProjectFile(source, library);
-        if (own !== lifecycle.current.generation) {
-          project.dispose();
-          return;
-        }
+            ? await readCatalogProjectUrl(source)
+            : await readCatalogProjectFile(source);
+        if (own !== lifecycle.current.generation) return;
+        // (the library is prepared after the file is read — what the document uses decides what
+        //  is installed; a replaced load stops before it makes Blob URLs — `openProject.ts`)
+        const opened = await openCatalogProject(
+          raw,
+          () => own !== lifecycle.current.generation,
+        );
+        project = opened.loaded;
+        const library = opened.library;
         const next = createPublishedSession(project, library);
         // ADR-345 Phase 4 — the set the site draws with ships with it (`designSystem`: the stored
         //   form + its generated CSS — this app has no generator). The session hydrates and
