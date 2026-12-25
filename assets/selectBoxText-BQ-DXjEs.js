@@ -1,0 +1,1 @@
+import"./rolldown-runtime-BCiCTKAo.js";import{ga as e}from"./aria-runtime-DPkRSuA9.js";e();function t(e,t){if(typeof e.props.textValue==`string`&&e.props.textValue)return e.props.textValue;let n=e=>{if(e.props.slot===`label`&&typeof e.props.children==`string`)return e.props.children;for(let r of e.children){let e=t(r),i=e&&n(e);if(i!==void 0)return i}};return n(e)??``}export{t};

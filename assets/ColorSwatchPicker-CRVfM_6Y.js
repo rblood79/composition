@@ -1,0 +1,1 @@
+import{Un as e}from"./aria-runtime-DPkRSuA9.js";import"./ColorSwatch-D6hQgQdO.js";import{t}from"./jsx-runtime-BB9-612F.js";var n=t();function r({children:t,...r}){return(0,n.jsx)(e,{...r,children:t})}export{r as t};

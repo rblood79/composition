@@ -1,0 +1,1 @@
+var e=[`label`,`name`,`title`];function t(e,t,n,r){let i=n?.toLowerCase().trim();return!t&&!i?e:e.filter(e=>{if(t&&!t(e.item))return!1;if(!i)return!0;let n=e.item;return!n||typeof n!=`object`?e.label.toLowerCase().includes(i):r.some(e=>{let t=n[e];return t!=null&&String(t).toLowerCase().includes(i)})})}export{t as n,e as t};

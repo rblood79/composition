@@ -1,0 +1,1 @@
+function e(e){return e.selectionStyle===`highlight`?`replace`:e.selectionStyle===`checkbox`?`toggle`:e.selectionBehavior===`toggle`||e.selectionBehavior===`replace`?e.selectionBehavior:e.fallback}export{e as t};

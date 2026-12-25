@@ -1,0 +1,1 @@
+function e(e){let t=[],n=/(?<=[\s\u200B]|^)[#@][^\s\u200B]+(?=[\s\u200B])/gu,r=0;for(let i of e.matchAll(n))i.index>r&&t.push({type:`text`,text:e.slice(r,i.index)}),t.push({type:`token`,text:i[0]}),r=i.index+i[0].length;return r<e.length&&t.push({type:`text`,text:e.slice(r)}),t}export{e as t};
