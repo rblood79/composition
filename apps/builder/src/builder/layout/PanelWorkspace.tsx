@@ -80,6 +80,13 @@ function isRightAnchoredPlacementZone(
   );
 }
 
+const RESIZE_EDGES: readonly PanelResizeEdge[] = [
+  "top",
+  "bottom",
+  "left",
+  "right",
+];
+
 const RESIZE_EDGE_TRANSLATION_KEYS: Record<PanelResizeEdge, string> = {
   left: "workspace.left",
   right: "workspace.right",
@@ -161,29 +168,38 @@ function splitterZIndex(
   return 1_000 + Math.max(0, layout.clusterFocusOrder.indexOf(clusterId));
 }
 
-const registryLookupCache = new WeakMap<
-  readonly PanelWorkspaceRegistryEntry[],
-  ReadonlyMap<PanelId, PanelWorkspaceRegistryEntry>
->();
-
-function registryEntryMap(
-  registry: readonly PanelWorkspaceRegistryEntry[],
-): ReadonlyMap<PanelId, PanelWorkspaceRegistryEntry> {
-  const cached = registryLookupCache.get(registry);
-  if (cached) return cached;
-  const entries = new Map(registry.map((entry) => [entry.id, entry] as const));
-  registryLookupCache.set(registry, entries);
-  return entries;
-}
-
 interface SharedSplitterContract {
   controls: string;
   edge: PanelResizeEdge;
   label: string;
-  maxValue: number;
-  minValue: number;
   panelId: PanelId;
   value: number;
+}
+
+/**
+ * separator 가 알리는 범위 (ADR-354) — 그 경계를 끝까지 옮겼을 때 화면에 남는 크기다
+ * (`PanelWorkspaceRuntime.boundaryRange`). 등록 최소 · 최대가 아니다: 창이 최소 미만으로 보이는
+ * 패널, 같은 줄에 자리가 없는 묶음은 등록값에 닿지 못한다. 구독용 원시값 (`min:max`) 으로 낸다.
+ */
+function boundaryRangeText(
+  runtime: PanelWorkspaceRuntime,
+  panelId: PanelId,
+  edge: PanelResizeEdge,
+): string {
+  const range = runtime.boundaryRange(panelId, edge);
+  return range ? `${range.min}:${range.max}` : "";
+}
+
+/** `boundaryRangeText` 를 읽는다 — 현재값은 늘 범위 안이다 (범위를 못 구하면 현재값 하나). */
+function boundaryRangeOf(
+  text: string | undefined,
+  value: number,
+): { minValue: number; maxValue: number } {
+  const [min, max] = text ? text.split(":").map(Number) : [value, value];
+  return {
+    minValue: Math.min(min ?? value, value),
+    maxValue: Math.max(max ?? value, value),
+  };
 }
 
 /**
@@ -215,8 +231,6 @@ function sharedSplitterFrameSize(
 function sharedSplitterContract(
   splitter: PanelWorkspaceSplitterGeometry,
   frameSize: number,
-  workspaceHeight: number,
-  registry: readonly PanelWorkspaceRegistryEntry[],
   configsByPanelId: ReadonlyMap<PanelId, PanelConfig>,
   getPanelName: (config: PanelConfig) => string,
   t: (key: string, params?: Record<string, string | number>) => string,
@@ -226,17 +240,11 @@ function sharedSplitterContract(
   const panelId = sizedPanelIds[0];
   if (!panelId) return null;
   if (frameSize < 0) return null;
-  const entriesByPanelId = registryEntryMap(registry);
   const beforeConfigs = splitter.beforePanelIds.flatMap((candidate) => {
     const config = configsByPanelId.get(candidate);
     return config ? [config] : [];
   });
   if (beforeConfigs.length === 0) return null;
-  const sizedEntries = sizedPanelIds.flatMap((candidate) => {
-    const entry = entriesByPanelId.get(candidate);
-    return entry ? [entry] : [];
-  });
-  if (sizedEntries.length === 0) return null;
   const beforeNames = beforeConfigs.map(getPanelName).join(", ");
   const afterNames = splitter.afterPanelIds
     .flatMap((candidate) => {
@@ -253,21 +261,11 @@ function sharedSplitterContract(
         before: beforeNames,
         after: afterNames,
       }),
-      maxValue: Math.max(
-        Math.max(...sizedEntries.map((entry) => entry.minHeight)),
-        workspaceHeight,
-      ),
-      minValue: Math.max(...sizedEntries.map((entry) => entry.minHeight)),
       panelId,
       value: frameSize,
     };
   }
 
-  const minValue = Math.max(...sizedEntries.map((entry) => entry.minWidth));
-  const maxValue = Math.max(
-    minValue,
-    Math.min(...sizedEntries.map((entry) => entry.maxWidth)),
-  );
   return {
     controls: sizedPanelIds
       .map((candidate) => `panel-${candidate}-content`)
@@ -278,8 +276,6 @@ function sharedSplitterContract(
       before: beforeNames,
       after: afterNames,
     }),
-    maxValue,
-    minValue,
     panelId,
     value: frameSize,
   };
@@ -418,7 +414,7 @@ function nullableSplitterEquals(
 /**
  * cluster splitter 하나가 coordinator 를 구독하는 지점 (SnapshotPanelFrame 과 같은 구조).
  * geometry 는 값 비교 캐시로, geometry 와 따로 바뀔 수 있는 입력 — before 패널 크기
- * (aria-valuenow) · 작업 영역 높이 (row maxValue) · cluster 포커스 순서 (z-index) · anchor
+ * (aria-valuenow) · 조절 범위 (aria-valuemin · max) · cluster 포커스 순서 (z-index) · anchor
  * 방향 — 은 원시값으로 읽는다.
  */
 function PanelWorkspaceSharedSplitter({
@@ -460,10 +456,19 @@ function PanelWorkspaceSharedSplitter({
         )
       : -1;
   });
-  const workspaceHeight = usePanelWorkspaceLayoutValue(
-    coordinator,
-    () => coordinator.getSnapshot().workspaceRect.height,
-  );
+  const rangeText = usePanelWorkspaceLayoutValue(coordinator, () => {
+    const current = findSharedSplitter(coordinator, splitterId);
+    const panelId = current
+      ? sharedSplitterSizedPanelIds(current, rightAnchored)[0]
+      : undefined;
+    return current && panelId
+      ? boundaryRangeText(
+          runtime,
+          panelId,
+          current.kind === "row" ? "bottom" : rightAnchored ? "left" : "right",
+        )
+      : "";
+  });
   const zIndex = usePanelWorkspaceLayoutValue(coordinator, () => {
     const current = findSharedSplitter(coordinator, splitterId);
     return current ? splitterZIndex(runtime, current.clusterId) : 30;
@@ -473,14 +478,13 @@ function PanelWorkspaceSharedSplitter({
   const contract = sharedSplitterContract(
     splitter,
     frameSize,
-    workspaceHeight,
-    runtime.getRegistry(),
     configsByPanelId,
     (config) => getPanelLabel(config, t),
     t,
     rightAnchored,
   );
   if (!contract) return null;
+  const { minValue, maxValue } = boundaryRangeOf(rangeText, contract.value);
 
   return (
     <PanelSplitter
@@ -488,8 +492,8 @@ function PanelWorkspaceSharedSplitter({
       label={contract.label}
       controls={contract.controls}
       value={contract.value}
-      minValue={contract.minValue}
-      maxValue={contract.maxValue}
+      minValue={minValue}
+      maxValue={maxValue}
       layoutVersion={splitter.layoutVersion}
       className="panel-cluster-splitter"
       splitterKind={splitter.kind}
@@ -552,8 +556,8 @@ interface PanelFrameProps {
   /** `frameFocusRank` — SnapshotPanelFrame 이 원시값으로 구독해 넘긴다. */
   focusRank: number;
   isClustered: boolean;
-  /** 위/아래 splitter 의 aria-valuemax 상한 (coordinator workspaceRect.height). */
-  workspaceHeight: number;
+  /** 바깥 변 separator 의 조절 범위 — 변 순서 (`RESIZE_EDGES`) 대로 `min:max` 를 `|` 로 이었다. */
+  boundaryRanges: string;
   side: PanelSide;
   onCommitLayout: (layout: PanelWorkspaceLayoutV4) => boolean;
   onFocusPanel: (panelId: PanelId) => void;
@@ -566,7 +570,7 @@ const PanelFrame = memo(function PanelFrame({
   snapshotFrame,
   focusRank,
   isClustered,
-  workspaceHeight,
+  boundaryRanges,
   side,
   onCommitLayout,
   onFocusPanel,
@@ -813,14 +817,7 @@ const PanelFrame = memo(function PanelFrame({
   }, [cancelInteraction, isMoving]);
 
   const resizeEdges = snapshotFrame?.resizeEdges ?? [];
-  const registry = runtime.getRegistry();
-  const registryEntry = useMemo(
-    () => registry.find((entry) => entry.id === config.id),
-    [config.id, registry],
-  );
-  const minWidth = registryEntry?.minWidth ?? 200;
-  const maxWidth = registryEntry?.maxWidth ?? 800;
-  const minHeight = registryEntry?.minHeight ?? 160;
+  const rangeTexts = boundaryRanges.split("|");
 
   const handleResize = (
     edge: PanelResizeEdge,
@@ -906,42 +903,39 @@ const PanelFrame = memo(function PanelFrame({
         <span />
       </button>
       <PanelFrameContent config={config} contentId={contentId} mode={mode} />
-      {resizeEdges.map((edge) => (
-        <PanelSplitter
-          key={edge}
-          edge={edge}
-          label={t("workspace.resizePanel", {
-            panel: panelName,
-            edge: t(RESIZE_EDGE_TRANSLATION_KEYS[edge]),
-          })}
-          controls={contentId}
-          value={
-            edge === "left" || edge === "right"
-              ? appliedGeometry.width
-              : appliedGeometry.height
-          }
-          minValue={edge === "left" || edge === "right" ? minWidth : minHeight}
-          maxValue={
-            edge === "left" || edge === "right"
-              ? maxWidth
-              : Math.max(minHeight, workspaceHeight)
-          }
-          layoutVersion={snapshotFrame?.layoutVersion}
-          onResizeStart={() => {
-            runtime.beginInteraction();
-            interactionCancelledRef.current = false;
-            isInteractingRef.current = true;
-          }}
-          onResize={(deltaX, deltaY) => handleResize(edge, deltaX, deltaY)}
-          onResizeEnd={() => {
-            if (!interactionCancelledRef.current) {
-              onCommitLayout(runtime.endInteraction());
-            }
-            interactionCancelledRef.current = false;
-            isInteractingRef.current = false;
-          }}
-        />
-      ))}
+      {resizeEdges.map((edge) => {
+        const value =
+          edge === "left" || edge === "right"
+            ? appliedGeometry.width
+            : appliedGeometry.height;
+        return (
+          <PanelSplitter
+            key={edge}
+            edge={edge}
+            label={t("workspace.resizePanel", {
+              panel: panelName,
+              edge: t(RESIZE_EDGE_TRANSLATION_KEYS[edge]),
+            })}
+            controls={contentId}
+            value={value}
+            {...boundaryRangeOf(rangeTexts[RESIZE_EDGES.indexOf(edge)], value)}
+            layoutVersion={snapshotFrame?.layoutVersion}
+            onResizeStart={() => {
+              runtime.beginInteraction();
+              interactionCancelledRef.current = false;
+              isInteractingRef.current = true;
+            }}
+            onResize={(deltaX, deltaY) => handleResize(edge, deltaX, deltaY)}
+            onResizeEnd={() => {
+              if (!interactionCancelledRef.current) {
+                onCommitLayout(runtime.endInteraction());
+              }
+              interactionCancelledRef.current = false;
+              isInteractingRef.current = false;
+            }}
+          />
+        );
+      })}
     </div>
   );
 });
@@ -959,7 +953,7 @@ interface SnapshotPanelFrameProps {
  * frame 하나가 coordinator 를 구독하는 유일한 지점. overlay 루트는 snapshot 을 구독하지
  * 않으므로 (매 flush 재렌더 = frame 12개 element 재생성), frame 이 화면에 다르게 그려질
  * 입력만 여기서 leaf 로 읽는다 — geometry 는 값 비교 캐시가 걸린 frame selector 로,
- * geometry 와 따로 바뀔 수 있는 포커스 순서 · cluster 합류 · 작업 영역 높이는 원시값으로.
+ * geometry 와 따로 바뀔 수 있는 포커스 순서 · cluster 합류 · 바깥 변의 조절 범위는 원시값으로.
  */
 function SnapshotPanelFrame(props: SnapshotPanelFrameProps) {
   const { runtime, config } = props;
@@ -974,10 +968,14 @@ function SnapshotPanelFrame(props: SnapshotPanelFrameProps) {
   const isClustered = usePanelWorkspaceLayoutValue(coordinator, () =>
     panelBelongsToMultiPanelCluster(runtime, config.id),
   );
-  const workspaceHeight = usePanelWorkspaceLayoutValue(
-    coordinator,
-    () => coordinator.getSnapshot().workspaceRect.height,
-  );
+  const boundaryRanges = usePanelWorkspaceLayoutValue(coordinator, () => {
+    const edges =
+      coordinator.getSnapshot().frameGeometries.get(config.id)?.resizeEdges ??
+      [];
+    return RESIZE_EDGES.map((edge) =>
+      edges.includes(edge) ? boundaryRangeText(runtime, config.id, edge) : "",
+    ).join("|");
+  });
 
   return (
     <PanelFrame
@@ -985,7 +983,7 @@ function SnapshotPanelFrame(props: SnapshotPanelFrameProps) {
       snapshotFrame={snapshotFrame}
       focusRank={focusRank}
       isClustered={isClustered}
-      workspaceHeight={workspaceHeight}
+      boundaryRanges={boundaryRanges}
     />
   );
 }

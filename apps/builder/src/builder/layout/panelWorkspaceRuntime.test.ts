@@ -234,6 +234,10 @@ describe("ADR-922 PanelWorkspace production runtime", () => {
     if (!cluster) return;
     cluster.placementZone = "top";
     delete cluster.originOffset;
+    // (The cluster alone at the top: beside the left cluster (490 wide — it met it at x 440–490
+    //  before ADR-354) it is held on that side, and grows on the other only —
+    //  `panelWorkspaceClusterRooms.test.ts`.)
+    layout.visibility.navigator = false;
 
     const before = solvedFrame(layout, "properties", surfaceRect);
     const runtime = createPanelWorkspaceRuntime(

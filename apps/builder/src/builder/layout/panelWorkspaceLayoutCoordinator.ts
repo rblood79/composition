@@ -21,6 +21,8 @@ export interface PanelWorkspaceLayoutCoordinatorInput {
   layout: PanelWorkspaceLayoutV4;
   registry: readonly PanelWorkspaceRegistryEntry[];
   workspaceRect: PanelWorkspaceRect;
+  /** `layout` is fitted to `workspaceRect` already (the runtime's): shown as it is. */
+  fitted?: boolean;
 }
 
 export interface PanelWorkspaceFrameSnapshot extends PanelWorkspaceSolvedFrameGeometryV4 {
@@ -61,6 +63,7 @@ export type PanelWorkspaceLayoutSolver = (
   layout: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
+  options?: { fitted?: boolean },
 ) => PanelWorkspaceResult<PanelWorkspaceLayoutSolutionV4>;
 
 export interface PanelWorkspaceLayoutCoordinatorOptions {
@@ -376,6 +379,7 @@ function copyInput(
     layout: input.layout,
     registry: input.registry,
     workspaceRect: { ...input.workspaceRect },
+    ...(input.fitted ? { fitted: true } : {}),
   };
 }
 
@@ -466,6 +470,7 @@ class PanelWorkspaceLayoutCoordinatorStore implements PanelWorkspaceLayoutCoordi
         input.layout,
         input.registry,
         input.workspaceRect,
+        { fitted: input.fitted === true },
       );
       if (!solved.ok) {
         this.lastError = solved.error;
@@ -498,7 +503,9 @@ export function createPanelWorkspaceLayoutCoordinator(
   options: PanelWorkspaceLayoutCoordinatorOptions = {},
 ): PanelWorkspaceResult<PanelWorkspaceLayoutCoordinator> {
   const solve = options.solve ?? solvePanelWorkspaceLayoutV4;
-  const initial = solve(input.layout, input.registry, input.workspaceRect);
+  const initial = solve(input.layout, input.registry, input.workspaceRect, {
+    fitted: input.fitted === true,
+  });
   if (!initial.ok) return initial;
   return {
     ok: true,

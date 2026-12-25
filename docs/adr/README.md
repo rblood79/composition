@@ -1102,14 +1102,9 @@
 
 ## 지금 열려 있는 것
 
-2026-12-25 기준으로 열린 ADR은 8건이다. 완료 표 368건과 별도 보관한 254·255·910·911·921을 합쳐 전체 381건이다.
+2026-12-25 기준으로 열린 ADR은 7건이다. 완료 표 369건과 별도 보관한 254·255·910·911·921을 합쳐 전체 381건이다.
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
-
-#### [354](354-panel-clusters-share-room-no-overlap.md) — 패널 묶음은 서로 겹치지 않는다 — 창 맞춤이 묶음마다 자리를 나눈다
-
-- **상태**: Proposed 2026-12-25 (사용자 `/create-adr` — 「같은 변의 패널 묶음끼리 겹침」). [설계 리뷰](reviews/354.md) Round 1의 HIGH 5건 · MEDIUM 2건을 반영했고 Round 2 수리 검증에서 미해결 0건이다. 제품 구현 전이며 가로 포함 · 축소 순서 · 최소 미만 창의 정책은 아직 열려 있다.
-- **규모**: 세로 계산을 먼저 독립 검증하고 조작 · 저장 보호와 함께 적용한다. 가로 채택 시 양쪽 이웃의 제약을 함께 계산한다. 채택 범위에 한해 [ADR-186](completed/186-photoshop-default-zone-panel-placement.md) 결정 8과 가로의 [ADR-288](completed/288-data-panel-single-surface-column-popover-variable-table.md) R5를 대체한다. 저장 형식 변경 0. 추정 신규 2 + 변경 소스 약 7 · 테스트 4–7파일. [breakdown](design/354-panel-clusters-share-room-no-overlap-breakdown.md)
 
 #### [353](353-publish-document-scoped-install.md) — Publish 는 문서가 쓰는 것만 받는다 — 문서 먼저 읽기 · 필요 집합 · 등록부 범위 설치
 
@@ -1176,14 +1171,13 @@
 |  4   | [346](346-one-source-three-targets-platform-adapter.md)                                        | Accepted 2026-12-15 · 설계 Round 2 pending 0 · 문서 스키마·저장 형식 변경 0                 | 선행 235 Implemented · 결정 1 · 8 확정 (appId 도메인만 Phase 3 전) · 남은 결정 6 · Phase 0 조사 7항목 · 다른 열린 ADR과 선후 없음                                                                                                                                         |
 |  5   | [352](352-chart-presentation-interaction-data.md)                                              | Proposed 2026-12-24 · [설계 리뷰](reviews/352.md) Round 4 미해결 0 · 구현 전                | G0 기존 설정 대조 → G-Active 결함 2건 수리 검증 → 기본 7종 시안 사용자 확정 → 44종·105개 프리셋 G-Visual → 후속 확장. 단계별 G1·G-D1, G4a 이후 독립 검증 유지                                                                                                             |
 |  6   | [353](353-publish-document-scoped-install.md)                                                  | Accepted 2026-12-25 · Phase 0 ~ 3 닫힘 · 문서 형식 · library contract 변경 0                | 결정 1 ~ 4 확정 (단순 문서 JS ≤ 704 kB — 지금 700 · 3 초는 단순 · 폼 · Preview 는 전체 설치) · 남은 것 5 · 6 · 다음 Phase 4 (type) → 평면별. runtime 파일을 고치므로 같은 파일을 고치는 작업과 시기를 나눈다 (352 의 Chart 는 겹치지 않음) · 346 의 MV3·Electron 과 양립. |
-|  7   | [354](354-panel-clusters-share-room-no-overlap.md)                                             | Proposed 2026-12-25 · [설계 리뷰](reviews/354.md) 미해결 0 · 구현 전                        | 결정 2 · 3은 Phase 0, 결정 1은 Phase 3 전. 기준선 → 세로 계산 독립 검증 → 정책 · 저장과 함께 적용 → 가로 선택 → 실제 Builder 검증. 동일 패널 파일을 변경하는 작업과 시기를 나눈다.                                                                                        |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)           | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                                                            |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                     | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                                                    |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                          | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                                                               |
 
 ---
 
-## 완료 ADR (368)
+## 완료 ADR (369)
 
 > 상세는 각 본문이 정본이다. 구 README 의 **비고** 열 서술 (최장 셀 14KB — ADR-912 행이 표
 > 전체를 그 폭으로 채워 3.2MB 를 만들었다) 은
@@ -1558,6 +1552,7 @@
 | [349](completed/349-page-component-interactions.md) | RAC 기반 페이지 컴포넌트 10개 추가·확장 — 독립 타입 3 (Carousel · OTP Input · Image Cropper) · 재사용 원본 2 (Navigation Menu · Command) · 기존 기능 확장 5 (Password Input · Color Picker 공유 모드 · Trigger Menu · Menubar · Scroll Area). RAC 조립을 기본으로 FileUpload 아래 크롭 세션 · 색상 context 합성 · 열린 메뉴 간 전환 · 패널 배치와 속성 보완. 문서 스키마 호환 유지. D1 예외 둘 (Menubar 메뉴 간 전환 · Navigation Menu 패널 탐색) 닫힌 목록 등재 · 실기기 OTP SMS 자동완성 LOW deferred | Implemented | 2026-12-18 |
 | [350](completed/350-data-check-view-project-wide-violations-unverified.md) | 데이터 점검 — 프로젝트의 모든 표를 한 화면에서 점검해 틀린 것은 위반 · 모자라서 모르는 것은 미확인으로 나눈다. 판정은 343 · 347 의 읽기를 한 곳에서 모으고 (저장 형식 변경 0), 줄에서 그 칸 · 열 편집기로 간다. API 표의 미확인은 「전체 읽기」 로 푼다 (Preview 와 같은 shared 판정). 부모별 계층 API 는 미확인으로 남고 순환 검사는 계층 관계 종류 ADR 로 | Implemented | 2026-12-22 |
 | [351](completed/351-hierarchy-relation-kind-declared-on-collection.md) | 계층 관계 종류 — 계층을 표의 부모 열에 한 번 선언하고 (이름 · 분류 / 포함 / 소속 / 기타 · 자식 유무 필드) 화면은 선언된 계층을 이름으로 고른다. 계층을 읽는 함수 · 순환과 부모 없음의 판정 · 부모별 API 의 전체 읽기가 각각 한 곳. 부모별 응답의 「전체」 는 증거가 있을 때만 (contract 108) | Implemented | 2026-12-22 |
+| [354](completed/354-panel-clusters-share-room-no-overlap.md) | 패널 묶음은 서로 겹치지 않는다 — 창에 맞출 때 같은 줄의 묶음이 높이를 (아래 묶음부터), 같은 높이에서 만나는 묶음이 폭을 (넓은 묶음부터) 나누고, 최소 크기를 함께 지킬 수 없으면 비례로 줄인다. 저장한 배치는 그대로 두고 화면만 맞춘다 (옮긴 패널은 제 크기 · 경계 조절은 그 묶음만 · separator 는 실제 범위). ADR-186 결정 8 · ADR-288 R5 의 겹침 허용을 대체. 저장 형식 변경 0 | Implemented | 2026-12-25 |
 | [304](completed/304-app-frame-layout-presets.md) | Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 3 (header · app-shell · app-shell + end, 슬롯 = Nav · SideNavPanel instance, 사이드 폭 200) · 콘텐츠 영역 preset 의 중첩 적용 (컨테이너 단위 · 안쪽 `main` → `section`) · tablet 에서 nav 패널 접힘 (판정 하나를 Canvas · DOM 이 같이 읽음) · 랜드마크는 Frame `elementType` | Implemented | 2026-12-09 |
 
 **Phase 0 baseline 문서** (ADR 아님 — 게이트 기준선): [035](completed/035-phase-0-baseline.md) · [037](completed/037-phase-0-baseline.md) · [039](completed/039-phase-0-baseline.md) · [040](completed/040-phase-0-baseline.md)

@@ -16,6 +16,11 @@
     --panel-interaction-line-color: var(--focus-ring);
     --panel-interaction-line-size: 2px;
     --panel-interaction-line-length: 32px;
+    /* 패널 바깥 변 손잡이가 frame 밖 · 안으로 닿는 폭 (ADR-354). 밖은 묶음 사이 간격
+       (`PANEL_WORKSPACE_GAP` 4) 의 절반이다 — 맞닿은 두 묶음의 마주 보는 손잡이가 간격 가운데에서
+       만나고 겹치지 않는다 (전에는 5 씩 나가 6 이 겹쳤고, 보이는 변을 잡으면 옆 묶음이 조절됐다). */
+    --panel-resize-handle-out: 2px;
+    --panel-resize-handle-in: 5px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -302,32 +307,34 @@
   .panel-resize-handle[data-edge="right"] {
     top: var(--spacing-sm);
     bottom: var(--spacing-sm);
-    width: 10px;
+    width: calc(var(--panel-resize-handle-out) + var(--panel-resize-handle-in));
     cursor: ew-resize;
   }
 
   .panel-resize-handle[data-edge="left"] {
-    left: -5px;
+    left: calc(-1 * var(--panel-resize-handle-out));
   }
 
   .panel-resize-handle[data-edge="right"] {
-    right: -5px;
+    right: calc(-1 * var(--panel-resize-handle-out));
   }
 
   .panel-resize-handle[data-edge="top"],
   .panel-resize-handle[data-edge="bottom"] {
     right: var(--spacing-sm);
     left: var(--spacing-sm);
-    height: 10px;
+    height: calc(
+      var(--panel-resize-handle-out) + var(--panel-resize-handle-in)
+    );
     cursor: ns-resize;
   }
 
   .panel-resize-handle[data-edge="top"] {
-    top: -5px;
+    top: calc(-1 * var(--panel-resize-handle-out));
   }
 
   .panel-resize-handle[data-edge="bottom"] {
-    bottom: -5px;
+    bottom: calc(-1 * var(--panel-resize-handle-out));
   }
 
   .panel-resize-handle::after {
@@ -339,22 +346,39 @@
     transition: opacity 100ms ease;
   }
 
+  /* 표시 선은 변 위에 선다: 영역의 시작에서 변까지의 거리 − 선 굵기의 절반. */
   .panel-resize-handle[data-edge="left"]::after,
   .panel-resize-handle[data-edge="right"]::after {
     top: 50%;
-    left: 4px;
+    left: calc(
+      var(--panel-resize-handle-in) - var(--panel-interaction-line-size) / 2
+    );
     width: var(--panel-interaction-line-size);
     height: var(--panel-interaction-line-length);
     transform: translateY(-50%);
   }
 
+  .panel-resize-handle[data-edge="left"]::after {
+    left: calc(
+      var(--panel-resize-handle-out) - var(--panel-interaction-line-size) / 2
+    );
+  }
+
   .panel-resize-handle[data-edge="top"]::after,
   .panel-resize-handle[data-edge="bottom"]::after {
-    top: 4px;
+    top: calc(
+      var(--panel-resize-handle-in) - var(--panel-interaction-line-size) / 2
+    );
     left: 50%;
     width: var(--panel-interaction-line-length);
     height: var(--panel-interaction-line-size);
     transform: translateX(-50%);
+  }
+
+  .panel-resize-handle[data-edge="top"]::after {
+    top: calc(
+      var(--panel-resize-handle-out) - var(--panel-interaction-line-size) / 2
+    );
   }
 
   /* 드래그 중(data-resizing) 에는 포인터가 손잡이 영역을 벗어나도 표시를 유지한다 —
@@ -381,7 +405,10 @@
     cursor: ns-resize;
   }
 
+  /* 묶음 안의 행 · 열 사이 splitter 는 간격 가운데에 놓인 10px 영역이다 (자리 · 크기는 inline
+     style) — 표시 선도 그 가운데다. */
   .panel-cluster-splitter {
+    --panel-resize-handle-out: 5px;
     margin: 0;
     pointer-events: auto;
   }

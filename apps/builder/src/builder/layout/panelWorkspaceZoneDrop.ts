@@ -22,6 +22,7 @@ import {
   type PanelWorkspaceSolvedFrameGeometryV4,
 } from "./panelWorkspaceLayoutV4";
 import { PANEL_SNAP_THRESHOLD } from "./panelSnap";
+import { panelWorkspaceLineOf } from "./panelWorkspaceClusterRooms";
 
 export type PanelDropCandidate =
   | { kind: "panel-edge"; panelId: PanelId; edge: PanelSnapEdge }
@@ -35,18 +36,43 @@ export interface PanelWorkspacePointerPosition {
 
 export interface PanelWorkspaceDragSession {
   panelId: PanelId;
+  /**
+   * What the drop is put into (ADR-354): the arrangement in the columns the window shows it in,
+   * every height and width as arranged — a panel moved takes its own size with it, not the one
+   * the window (or a cluster on its line) left it.
+   */
   baseLayout: PanelWorkspaceLayoutV4;
+  /** What is saved — the arrangement `baseLayout` is, in its own columns. */
+  arrangement: PanelWorkspaceLayoutV4;
+  /** The layout as shown when the drag began. */
+  shownLayout: PanelWorkspaceLayoutV4;
   previewGeometry: PanelFrameGeometry;
   candidate: PanelDropCandidate;
+  /** As shown without the panel dragged: the room it leaves is there for the drop. */
   candidateLayout: PanelWorkspaceLayoutV4;
+  /** Where the pointer finds a panel's edges: the frames on the screen. */
   snapTargetFrameGeometries: ReadonlyMap<
     PanelId,
     PanelWorkspaceSolvedFrameGeometryV4
   >;
+  /** Worked out once for each target and candidate — the pointer moving only measures distances. */
+  resolved: {
+    edges: Map<PanelId, PanelSnapEdge[]>;
+    drops: Map<string, PanelWorkspaceDrop | null>;
+  };
+}
+
+/** A drop made: the arrangement with it (what is saved), and that fitted to the window. */
+interface PanelWorkspaceDrop {
+  arrangement: PanelWorkspaceLayoutV4;
+  layout: PanelWorkspaceLayoutV4;
 }
 
 export interface PanelWorkspaceDragCommitResult {
+  /** What the window shows after. */
   layout: PanelWorkspaceLayoutV4;
+  /** The arrangement the drop was put into, with it (uncommitted: as it was). */
+  arrangement: PanelWorkspaceLayoutV4;
   committed: boolean;
   commitCount: 0 | 1;
   candidate: PanelDropCandidate;
@@ -150,7 +176,51 @@ function rowEdgeFits(
       sourceEntry.minHeight,
     ) +
     PANEL_WORKSPACE_GAP * visibleRows.length;
-  return minimumHeight <= surfaceRect.height;
+  return (
+    minimumHeight <=
+    roomOnLine(session.candidateLayout, registry, surfaceRect, placement)
+  );
+}
+
+/**
+ * ADR-354 — the height a cluster can have: the window's, less the minimums of the other clusters
+ * shown on its line (they give room down to those). Counted without the panel dragged — the
+ * room its own cluster gives up is there for the drop.
+ */
+function roomOnLine(
+  layout: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  surfaceRect: PanelWorkspaceRect,
+  placement: PanelPlacementV4,
+): number {
+  const target = layout.clusters[placement.clusterIndex];
+  if (!target) return surfaceRect.height;
+  let room = surfaceRect.height;
+  for (const cluster of layout.clusters) {
+    if (
+      cluster === target ||
+      panelWorkspaceLineOf(cluster.placementZone) !==
+        panelWorkspaceLineOf(target.placementZone)
+    )
+      continue;
+    const minimums = cluster.columns.flatMap((column) => {
+      const rows = column.rows.filter(
+        (row) => layout.visibility[row.panelId] === true,
+      );
+      return rows.length > 0
+        ? [
+            rows.reduce(
+              (sum, row) =>
+                sum + (registryEntry(registry, row.panelId)?.minHeight ?? 0),
+              PANEL_WORKSPACE_GAP * (rows.length - 1),
+            ),
+          ]
+        : [];
+    });
+    if (minimums.length > 0)
+      room -= Math.max(...minimums) + PANEL_WORKSPACE_GAP;
+  }
+  return room;
 }
 
 function columnEdgeFits(
@@ -185,26 +255,104 @@ function columnEdgeFits(
   return minimumWidth <= surfaceRect.width;
 }
 
+/**
+ * The edges of `targetPanelId` the panel may be dropped at: where the room has the minimums with
+ * it, and the window then shows it at that edge (ADR-354 — judged by making the drop: what is
+ * offered is what the drop does).
+ */
 function availableEdges(
   session: PanelWorkspaceDragSession,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
   targetPanelId: PanelId,
 ): PanelSnapEdge[] {
+  const known = session.resolved.edges.get(targetPanelId);
+  if (known) return known;
   const placement = findPlacement(session.candidateLayout, targetPanelId);
-  if (!placement) return [];
-  const edges: PanelSnapEdge[] = rowEdgeFits(
-    session,
-    registry,
-    surfaceRect,
-    placement,
-  )
-    ? ["top", "bottom"]
-    : [];
-  if (columnEdgeFits(session, registry, surfaceRect, placement)) {
-    edges.push("left", "right");
+  const edges: PanelSnapEdge[] = [];
+  if (placement) {
+    if (rowEdgeFits(session, registry, surfaceRect, placement))
+      edges.push("top", "bottom");
+    if (columnEdgeFits(session, registry, surfaceRect, placement))
+      edges.push("left", "right");
   }
-  return edges;
+  const stands = edges.filter((edge) => {
+    const dropped = dropFor(
+      session,
+      { kind: "panel-edge", panelId: targetPanelId, edge },
+      registry,
+      surfaceRect,
+    )?.layout;
+    return (
+      standsAtEdge(dropped, session.panelId, targetPanelId, edge) &&
+      // (Beside it: where the cluster then has the width for its columns' minimums among the
+      //  clusters it meets across the window — `columnEdgeFits` counts the window's alone.)
+      (edge === "top" ||
+        edge === "bottom" ||
+        columnsHoldMinimums(dropped, registry, surfaceRect, session.panelId))
+    );
+  });
+  session.resolved.edges.set(targetPanelId, stands);
+  return stands;
+}
+
+/** Whether the columns of `panelId`'s cluster are shown no narrower than their panels' minimums. */
+function columnsHoldMinimums(
+  layout: PanelWorkspaceLayoutV4 | undefined,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  surfaceRect: PanelWorkspaceRect,
+  panelId: PanelId,
+): boolean {
+  const placement = layout && findPlacement(layout, panelId);
+  if (!layout || !placement) return false;
+  return layout.clusters[placement.clusterIndex]!.columns.every((column) => {
+    const rows = column.rows.filter(
+      (row) => layout.visibility[row.panelId] === true,
+    );
+    return (
+      rows.length === 0 ||
+      column.width >=
+        Math.min(
+          surfaceRect.width,
+          Math.max(
+            ...rows.map(
+              (row) => registryEntry(registry, row.panelId)?.minWidth ?? 0,
+            ),
+          ),
+        ) -
+          0.5
+    );
+  });
+}
+
+/** Whether `layout` shows `panelId` at that edge of `targetPanelId`: next to it, on that side. */
+function standsAtEdge(
+  layout: PanelWorkspaceLayoutV4 | undefined,
+  panelId: PanelId,
+  targetPanelId: PanelId,
+  edge: PanelSnapEdge,
+): boolean {
+  if (!layout) return false;
+  const placement = findPlacement(layout, panelId);
+  const target = findPlacement(layout, targetPanelId);
+  if (!placement || !target || placement.clusterIndex !== target.clusterIndex)
+    return false;
+  const cluster = layout.clusters[placement.clusterIndex]!;
+  const isShown = (row: { panelId: PanelId }) =>
+    layout.visibility[row.panelId] === true;
+  if (edge === "top" || edge === "bottom") {
+    if (placement.columnIndex !== target.columnIndex) return false;
+    const rows = cluster.columns[placement.columnIndex]!.rows.filter(isShown);
+    const at = rows.findIndex((row) => row.panelId === panelId);
+    return rows[at + (edge === "top" ? 1 : -1)]?.panelId === targetPanelId;
+  }
+  const columns = cluster.columns.filter((column) => column.rows.some(isShown));
+  const at = columns.indexOf(cluster.columns[placement.columnIndex]!);
+  return (
+    at >= 0 &&
+    columns[at + (edge === "left" ? 1 : -1)] ===
+      cluster.columns[target.columnIndex]
+  );
 }
 
 function pointerEdgeDistance(
@@ -389,8 +537,6 @@ function insertPanelEdge(
   detached: DetachedPanelV4,
   session: PanelWorkspaceDragSession,
   candidate: Exclude<PanelDropCandidate, null | { kind: "zone" }>,
-  registry: readonly PanelWorkspaceRegistryEntry[],
-  surfaceRect: PanelWorkspaceRect,
 ): PanelWorkspaceResult<void> {
   const targetPlacement = findPlacement(detached.layout, candidate.panelId);
   if (!targetPlacement) return failure("Panel edge target is unavailable");
@@ -398,15 +544,6 @@ function insertPanelEdge(
   const targetColumn = targetCluster?.columns[targetPlacement.columnIndex];
   if (!targetCluster || !targetColumn) {
     return failure("Panel edge target placement is invalid");
-  }
-  const allowed = availableEdges(
-    session,
-    registry,
-    surfaceRect,
-    candidate.panelId,
-  );
-  if (!allowed.includes(candidate.edge)) {
-    return failure("Panel edge target is no longer available");
   }
   if (candidate.edge === "top" || candidate.edge === "bottom") {
     const insertIndex =
@@ -512,7 +649,9 @@ function insertPanelInZone(
       };
       cluster.columns[columnIndex] = column;
     }
-    column.width = Math.max(column.width, detached.width);
+    // (The zone shows no panel — `zoneIsAvailable` — so the column is the dropped panel's: it
+    //  keeps the width it had (ADR-354; before, the wider of that and the hidden panels' column).)
+    column.width = detached.width;
     column.rows.unshift({
       panelId: session.panelId,
       height: detached.height,
@@ -524,18 +663,43 @@ function insertPanelInZone(
   ];
 }
 
+/**
+ * Begins a drag of `panelId`. `layout` is what the window shows; `arrangement` the one it is
+ * fitted from (what is saved) — the drop is put into that, in the columns the window shows it in.
+ */
 export function beginPanelWorkspaceDragSession(
   layout: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
   panelId: PanelId,
+  arrangement: PanelWorkspaceLayoutV4 = layout,
 ): PanelWorkspaceResult<PanelWorkspaceDragSession> {
-  const baseSolved = solvePanelWorkspaceLayoutV4(layout, registry, surfaceRect);
+  // (Given its arrangement, `layout` is that fitted to the window: the frames on the screen.)
+  const baseSolved = solvePanelWorkspaceLayoutV4(
+    layout,
+    registry,
+    surfaceRect,
+    { fitted: arrangement !== layout },
+  );
   if (!baseSolved.ok) return baseSolved;
   const previewGeometry = baseSolved.value.frameGeometries.get(panelId);
   if (!previewGeometry) return failure(`Panel "${panelId}" is not visible`);
+  const structured = normalizePanelWorkspaceLayoutV4(
+    arrangement,
+    registry,
+    surfaceRect,
+    { fit: "columns" },
+  );
+  if (!structured.ok) return structured;
+  const arranged = normalizePanelWorkspaceLayoutV4(
+    arrangement,
+    registry,
+    surfaceRect,
+    { fit: false },
+  );
+  if (!arranged.ok) return arranged;
 
-  const candidateInput = clonePanelWorkspaceLayoutV4(baseSolved.value.layout);
+  const candidateInput = clonePanelWorkspaceLayoutV4(structured.value);
   candidateInput.visibility[panelId] = false;
   const candidateSolved = solvePanelWorkspaceLayoutV4(
     candidateInput,
@@ -547,7 +711,9 @@ export function beginPanelWorkspaceDragSession(
     ok: true,
     value: {
       panelId,
-      baseLayout: clonePanelWorkspaceLayoutV4(baseSolved.value.layout),
+      baseLayout: structured.value,
+      arrangement: arranged.value,
+      shownLayout: clonePanelWorkspaceLayoutV4(baseSolved.value.layout),
       previewGeometry: {
         x: previewGeometry.x,
         y: previewGeometry.y,
@@ -557,6 +723,7 @@ export function beginPanelWorkspaceDragSession(
       candidate: null,
       candidateLayout: candidateSolved.value.layout,
       snapTargetFrameGeometries: baseSolved.value.frameGeometries,
+      resolved: { edges: new Map(), drops: new Map() },
     },
   };
 }
@@ -596,71 +763,150 @@ export function updatePanelWorkspaceDragSession(
   };
 }
 
+/**
+ * The arrangement after the drop (`dropped` — `session.baseLayout` with the drop made, every
+ * size as arranged): the cluster the panel was dropped in as the drop left it, the one it was
+ * taken out of without it — the window fits the rest again, as when a panel is closed — and
+ * every other as arranged. Dropped where it stood, nothing changes.
+ */
+function droppedArrangement(
+  session: PanelWorkspaceDragSession,
+  dropped: PanelWorkspaceLayoutV4,
+): PanelWorkspaceLayoutV4 {
+  type Cluster = PanelWorkspaceLayoutV4["clusters"][number];
+  const panels = (cluster: Cluster) =>
+    JSON.stringify(
+      cluster.columns.map((column) => column.rows.map((row) => row.panelId)),
+    );
+  const holds = (cluster: Cluster) =>
+    cluster.columns.some((column) =>
+      column.rows.some((row) => row.panelId === session.panelId),
+    );
+  const own = new Map(
+    session.arrangement.clusters.map((cluster) => [cluster.id, cluster]),
+  );
+  const before = new Map(
+    session.baseLayout.clusters.map((cluster) => [cluster.id, cluster]),
+  );
+  return {
+    ...dropped,
+    clusters: dropped.clusters.map((cluster) => {
+      const arranged = own.get(cluster.id);
+      const was = before.get(cluster.id);
+      if (!arranged || !was) return cluster;
+      if (holds(cluster)) {
+        if (
+          was.placementZone !== cluster.placementZone ||
+          panels(was) !== panels(cluster)
+        )
+          return cluster;
+        const { originOffset: _offset, ...rest } = arranged;
+        return {
+          ...rest,
+          ...(cluster.originOffset
+            ? { originOffset: { ...cluster.originOffset } }
+            : {}),
+        };
+      }
+      if (!holds(was)) return arranged;
+      const left = new Set(
+        cluster.columns.flatMap((column) =>
+          column.rows.map((row) => row.panelId),
+        ),
+      );
+      return {
+        ...arranged,
+        columns: arranged.columns
+          .map((column) => ({
+            ...column,
+            rows: column.rows.filter((row) => left.has(row.panelId)),
+          }))
+          .filter((column) => column.rows.length > 0),
+      };
+    }),
+  };
+}
+
+/**
+ * The drop `candidate` names, made: the panel out of the arrangement and in at that place, at
+ * its own size. Nothing where it cannot be made.
+ */
+function dropFor(
+  session: PanelWorkspaceDragSession,
+  candidate: Exclude<PanelDropCandidate, null>,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  surfaceRect: PanelWorkspaceRect,
+): PanelWorkspaceDrop | null {
+  const key =
+    candidate.kind === "zone"
+      ? `zone:${candidate.zone}`
+      : `edge:${candidate.panelId}:${candidate.edge}`;
+  const known = session.resolved.drops.get(key);
+  if (known !== undefined) return known;
+  const made = ((): PanelWorkspaceDrop | null => {
+    const detached = detachPanel(session.baseLayout, session.panelId);
+    if (!detached.ok) return null;
+    if (candidate.kind === "panel-edge") {
+      if (!insertPanelEdge(detached.value, session, candidate).ok) return null;
+    } else insertPanelInZone(detached.value, session, candidate.zone);
+    detached.value.layout.visibility[session.panelId] = true;
+    const dropped = normalizePanelWorkspaceLayoutV4(
+      detached.value.layout,
+      registry,
+      surfaceRect,
+      { fit: false },
+    );
+    if (!dropped.ok) return null;
+    const arrangement = droppedArrangement(session, dropped.value);
+    const fitted = normalizePanelWorkspaceLayoutV4(
+      arrangement,
+      registry,
+      surfaceRect,
+    );
+    return fitted.ok ? { arrangement, layout: fitted.value } : null;
+  })();
+  session.resolved.drops.set(key, made);
+  return made;
+}
+
 export function commitPanelWorkspaceDragSession(
   session: PanelWorkspaceDragSession,
   registry: readonly PanelWorkspaceRegistryEntry[],
   surfaceRect: PanelWorkspaceRect,
 ): PanelWorkspaceResult<PanelWorkspaceDragCommitResult> {
-  if (session.candidate === null) {
+  const { candidate } = session;
+  const drop =
+    candidate === null ||
+    (candidate.kind === "panel-edge"
+      ? !availableEdges(
+          session,
+          registry,
+          surfaceRect,
+          candidate.panelId,
+        ).includes(candidate.edge)
+      : !zoneIsAvailable(session.candidateLayout, candidate.zone))
+      ? null
+      : dropFor(session, candidate, registry, surfaceRect);
+  if (!drop) {
     return {
       ok: true,
       value: {
-        layout: session.baseLayout,
+        layout: session.shownLayout,
+        arrangement: session.arrangement,
         committed: false,
         commitCount: 0,
         candidate: null,
       },
     };
   }
-  const detached = detachPanel(session.baseLayout, session.panelId);
-  if (!detached.ok) return detached;
-  if (session.candidate.kind === "panel-edge") {
-    const inserted = insertPanelEdge(
-      detached.value,
-      session,
-      session.candidate,
-      registry,
-      surfaceRect,
-    );
-    if (!inserted.ok) {
-      return {
-        ok: true,
-        value: {
-          layout: session.baseLayout,
-          committed: false,
-          commitCount: 0,
-          candidate: null,
-        },
-      };
-    }
-  } else {
-    if (!zoneIsAvailable(session.candidateLayout, session.candidate.zone)) {
-      return {
-        ok: true,
-        value: {
-          layout: session.baseLayout,
-          committed: false,
-          commitCount: 0,
-          candidate: null,
-        },
-      };
-    }
-    insertPanelInZone(detached.value, session, session.candidate.zone);
-  }
-  detached.value.layout.visibility[session.panelId] = true;
-  const normalized = normalizePanelWorkspaceLayoutV4(
-    detached.value.layout,
-    registry,
-    surfaceRect,
-  );
-  if (!normalized.ok) return normalized;
   return {
     ok: true,
     value: {
-      layout: normalized.value,
+      layout: drop.layout,
+      arrangement: drop.arrangement,
       committed: true,
       commitCount: 1,
-      candidate: session.candidate,
+      candidate,
     },
   };
 }

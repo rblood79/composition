@@ -15,7 +15,6 @@ import type {
 import {
   normalizePanelWorkspaceLayoutV4,
   ownPanelWorkspaceRows,
-  solvePanelWorkspaceLayoutV4,
   type PanelWorkspaceClusterV4,
   type PanelWorkspaceLayoutV4,
 } from "./panelWorkspaceLayoutV4";
@@ -43,6 +42,15 @@ export interface PanelWorkspaceRuntimeDragEnd {
   committed: boolean;
   candidate: PanelDropCandidate;
 }
+
+export interface PanelWorkspaceBoundaryRange {
+  min: number;
+  max: number;
+  value: number;
+}
+
+/** Farther than any window is wide or high: a boundary moved this far stands at its end. */
+const TO_THE_END = 1_000_000;
 
 export interface PanelWorkspaceRuntime {
   coordinator: PanelWorkspaceLayoutCoordinator;
@@ -78,6 +86,16 @@ export interface PanelWorkspaceRuntime {
     deltaX: number,
     deltaY: number,
   ): PanelWorkspaceResult<void>;
+  /**
+   * The sizes that boundary of the panel can be moved to (its height by a top or bottom edge,
+   * its column's width by a left or right one): what the separator tells of itself, and where
+   * Home and End take it (ADR-354 — the ends the move reaches, not the panel's registered ones:
+   * a panel the window shows under its minimum, a cluster with no room left on its line).
+   */
+  boundaryRange(
+    panelId: PanelId,
+    edge: PanelResizeEdge,
+  ): PanelWorkspaceBoundaryRange | null;
   destroy(): void;
 }
 
@@ -113,27 +131,33 @@ export function createPanelWorkspaceRuntime(
   let arrangedLayout = unfitted(initialLayout);
   /** The arrangement a toggle or a reset made, shown already and not committed yet. */
   let pendingArrangement: PanelWorkspaceLayoutV4 | null = null;
+  /** The arrangement with the boundary being moved put into it — what `layout` shows fitted. */
+  let pendingResize: PanelWorkspaceLayoutV4 | null = null;
   let interactionBaseLayout: PanelWorkspaceLayoutV4 | null = null;
   let dragSession: PanelWorkspaceDragSession | null = null;
   const coordinatorResult = createPanelWorkspaceLayoutCoordinator({
     layout,
     registry: currentRegistry,
     workspaceRect: currentWorkspaceRect,
+    fitted: true,
   });
   if (!coordinatorResult.ok) return coordinatorResult;
   const coordinator = coordinatorResult.value;
 
   const queueCurrentLayout = (): void => {
+    // (`layout` is the arrangement fitted to the window: the screen shows it as it is.)
     coordinator.queueInput({
       layout,
       registry: currentRegistry,
       workspaceRect: currentWorkspaceRect,
+      fitted: true,
     });
   };
 
   const refit = (): void => {
     const normalized = normalizePanelWorkspaceLayoutV4(
       pendingArrangement ??
+        pendingResize ??
         (layout === committedLayout ? arrangedLayout : layout),
       currentRegistry,
       currentWorkspaceRect,
@@ -147,68 +171,78 @@ export function createPanelWorkspaceRuntime(
     queueCurrentLayout();
   };
 
-  /** Where the window shows the panels of `given` — what the user sees of it. */
-  const framesOf = (given: PanelWorkspaceLayoutV4): string | null => {
-    const solved = solvePanelWorkspaceLayoutV4(
-      given,
-      currentRegistry,
-      currentWorkspaceRect,
+  const panels = (cluster: PanelWorkspaceClusterV4) =>
+    JSON.stringify(
+      cluster.columns.map((column) => column.rows.map((row) => row.panelId)),
     );
-    return solved.ok
-      ? JSON.stringify(
-          [...solved.value.frameGeometries].sort(([a], [b]) =>
-            a < b ? -1 : a > b ? 1 : 0,
-          ),
-        )
-      : null;
-  };
-
+  const holds = (cluster: PanelWorkspaceClusterV4, panelId: PanelId) =>
+    cluster.columns.some((column) =>
+      column.rows.some((row) => row.panelId === panelId),
+    );
   /**
-   * The arrangement after a change the user made to what the window shows (a boundary moved, a
-   * panel dropped). What the window shows is the arrangement fitted to it, so the change is put
-   * into the arrangement and the rest of it stays: the clusters the change left as shown (a right
-   * panel resized is no change to a left column the low window shows in two), and in a changed
-   * cluster the columns of the arrangement (one the low window goes on with in the next column is
-   * still one), the heights of the panels not resized, the heights of hidden panels. The window
-   * must show the result as the user left it — where it would not, more is taken as shown: the
-   * whole column resized (the window divides a column's height among its panels), then the
-   * cluster's columns, at last all. The width of a column the low window made is kept with its
-   * panels (`overflowWidth`). A cluster a panel was taken out of is the arrangement without it —
-   * the window fits the rest again, as when a panel is closed.
+   * `arrangement` after the user moved a boundary of `panelId`: `shownBefore` is what the window
+   * showed of it, `shown` that with the boundary moved (`resizePanelWorkspaceBoundaryV4`). What
+   * the window shows is the arrangement fitted to it, so the change is put into the arrangement
+   * and the rest of it stays: every other cluster (ADR-354 — one squeezed by the clusters on
+   * its line is not resized, and has its own height again where they give room), and in the
+   * panel's cluster the columns of the arrangement (one the low window goes on with in the next
+   * column is still one), the heights of the panels not resized, the heights of hidden panels.
+   * The window must show the cluster as the user left it — where it would not, more of it is
+   * taken as shown: the whole column resized (the window divides a column's height among its
+   * panels), then its columns, at last all of it. The width of a column the low window made is
+   * kept with its panels (`overflowWidth`). Nothing (`null`) where the window would show none of
+   * that as the user left it.
    */
   const arrangementOf = (
+    arrangement: PanelWorkspaceLayoutV4,
     shownBefore: PanelWorkspaceLayoutV4,
     shown: PanelWorkspaceLayoutV4,
-  ): PanelWorkspaceLayoutV4 => {
-    const before = new Map(
-      shownBefore.clusters.map((cluster) => [cluster.id, cluster]),
+    panelId: PanelId,
+  ): PanelWorkspaceLayoutV4 | null => {
+    const now = shown.clusters.find((cluster) => holds(cluster, panelId));
+    const was = shownBefore.clusters.find((cluster) => cluster.id === now?.id);
+    const arranged = arrangement.clusters.find(
+      (cluster) => cluster.id === now?.id,
     );
-    const own = new Map(
-      arrangedLayout.clusters.map((cluster) => [cluster.id, cluster]),
-    );
+    if (!now || !was || !arranged) return arrangement;
+    /** The cluster as a layout shows it: its columns' widths, the panels of each and their heights. */
+    const shownAs = (given: PanelWorkspaceLayoutV4): string =>
+      JSON.stringify(
+        (
+          given.clusters.find((cluster) => cluster.id === now.id)?.columns ?? []
+        ).flatMap((column) => {
+          const rows = column.rows.filter(
+            (row) => given.visibility[row.panelId] === true,
+          );
+          return rows.length > 0
+            ? [
+                [
+                  Math.round(column.width * 1000),
+                  rows.map((row) => [
+                    row.panelId,
+                    Math.round(row.height * 1000),
+                  ]),
+                ],
+              ]
+            : [];
+        }),
+      );
+    // (No panel of it another size: nothing was moved — a displacement alone is none the
+    //  user gave, the window fitted the boundary back to where it stood.)
+    if (shownAs(shownBefore) === shownAs(shown)) return arrangement;
     const arrangedHeights = new Map<PanelId, number>();
-    for (const cluster of arrangedLayout.clusters)
-      for (const column of cluster.columns)
-        for (const row of column.rows)
-          arrangedHeights.set(row.panelId, row.height);
+    for (const column of arranged.columns)
+      for (const row of column.rows)
+        arrangedHeights.set(row.panelId, row.height);
     const { visibility } = shown;
     const isShown = (row: { panelId: PanelId }) =>
       visibility[row.panelId] === true;
-    const panels = (cluster: PanelWorkspaceClusterV4) =>
-      JSON.stringify(
-        cluster.columns.map((column) => column.rows.map((row) => row.panelId)),
-      );
 
     /**
      * The arrangement's own cluster, with the sizes the user changed: the panels whose height
      * changed, or (`wholeColumns`) every shown panel of a column where one did.
      */
-    const resized = (
-      arranged: PanelWorkspaceClusterV4,
-      was: PanelWorkspaceClusterV4,
-      now: PanelWorkspaceClusterV4,
-      wholeColumns: boolean,
-    ): PanelWorkspaceClusterV4 => {
+    const resized = (wholeColumns: boolean): PanelWorkspaceClusterV4 => {
       const shownColumn = new Map<PanelId, number>();
       const heights = new Map<PanelId, number>();
       const widened = (index: number) =>
@@ -227,7 +261,7 @@ export function createPanelWorkspaceRuntime(
       // (The shown column an arranged one is: where the first of its own shown panels stands —
       //  one opened without room stands beside, whatever its row. A shown column that is none's
       //  is one the window made for the panels in it — or an arranged one with none of its own
-      //  shown, that took them: its width is theirs too, `moveRowsThatCannotFit`.)
+      //  shown, that took them: its width is theirs too, `panelWorkspaceClusterRows`.)
       const homes = arranged.columns.map((column) => {
         const first = ownPanelWorkspaceRows(column.rows.filter(isShown))[0];
         return first ? shownColumn.get(first.panelId) : undefined;
@@ -268,39 +302,16 @@ export function createPanelWorkspaceRuntime(
       };
     };
 
-    /** A cluster's panels in `keep`, a column left empty gone. */
-    const only = (
-      cluster: PanelWorkspaceClusterV4,
-      keep: ReadonlySet<PanelId>,
-    ): PanelWorkspaceClusterV4 => ({
-      ...cluster,
-      columns: cluster.columns
-        .map((column) => ({
-          ...column,
-          rows: column.rows.filter((row) => keep.has(row.panelId)),
-        }))
-        .filter((column) => column.rows.length > 0),
-    });
-    const panelIds = (cluster: PanelWorkspaceClusterV4) =>
-      new Set(
-        cluster.columns.flatMap((column) =>
-          column.rows.map((row) => row.panelId),
-        ),
-      );
-
     const sizes = (rows?: readonly { panelId: PanelId; height: number }[]) =>
       JSON.stringify(rows?.map((row) => [row.panelId, row.height]));
     /** The cluster as shown: its untouched columns and hidden panels at their arranged heights. */
-    const asShown = (
-      was: PanelWorkspaceClusterV4 | undefined,
-      now: PanelWorkspaceClusterV4,
-    ): PanelWorkspaceClusterV4 => ({
+    const asShown: PanelWorkspaceClusterV4 = {
       ...now,
       columns: now.columns.map((column, index) => {
         // (The same panels at the same heights: a mark taken away where a panel was dropped
         //  beside is no change to the column.)
         const untouched =
-          sizes(was?.columns[index]?.rows) === sizes(column.rows);
+          sizes(was.columns[index]?.rows) === sizes(column.rows);
         return {
           ...column,
           rows: column.rows.map((row) => {
@@ -311,81 +322,66 @@ export function createPanelWorkspaceRuntime(
           }),
         };
       }),
-    });
-
-    let changed = false;
-    let sized = false;
-    /** What the window must show after: `shown`, the clusters a panel left fitted again. */
-    const expected: PanelWorkspaceClusterV4[] = [];
-    /** Candidates, the most of the arrangement first: panels resized · columns resized · as shown. */
-    const exact: PanelWorkspaceClusterV4[] = [];
-    const kept: PanelWorkspaceClusterV4[] = [];
-    const taken: PanelWorkspaceClusterV4[] = [];
-    const all = (cluster: PanelWorkspaceClusterV4) => {
-      exact.push(cluster);
-      kept.push(cluster);
-      taken.push(cluster);
     };
-    for (const cluster of shown.clusters) {
-      const arranged = own.get(cluster.id);
-      const was = before.get(cluster.id);
-      const text = JSON.stringify(cluster);
-      if (arranged && was && JSON.stringify(was) === text) {
-        all(arranged);
-        expected.push(cluster);
-        continue;
-      }
-      if (arranged && JSON.stringify(arranged) === text) {
-        all(cluster);
-        expected.push(cluster);
-        continue;
-      }
-      changed = true;
-      const left = panelIds(cluster);
-      if (
-        arranged &&
-        was &&
-        left.size < panelIds(was).size &&
-        panels(only(was, left)) === panels(cluster)
-      ) {
-        // A panel taken out (dropped elsewhere): the arrangement without it.
-        const rest = only(arranged, left);
-        all(rest);
-        expected.push(rest);
-        continue;
-      }
-      expected.push(cluster);
-      const fallback = asShown(was, cluster);
-      taken.push(fallback);
-      if (
-        arranged &&
-        was &&
-        was.placementZone === cluster.placementZone &&
-        panels(was) === panels(cluster)
-      ) {
-        sized = true;
-        exact.push(resized(arranged, was, cluster, false));
-        kept.push(resized(arranged, was, cluster, true));
-      } else {
-        exact.push(fallback);
-        kept.push(fallback);
-      }
+
+    /** The arrangement with the panel's cluster as given — every other cluster as arranged. */
+    const withCluster = (
+      cluster: PanelWorkspaceClusterV4,
+    ): PanelWorkspaceLayoutV4 => ({
+      ...arrangement,
+      clusters: arrangement.clusters.map((own) =>
+        own.id === cluster.id ? cluster : own,
+      ),
+    });
+    // What the window must show after: the cluster as the user left it. (The clusters beside it
+    // may stand otherwise than they did — one that was squeezed is given room back.)
+    const left = shownAs(shown);
+    const sized =
+      was.placementZone === now.placementZone && panels(was) === panels(now);
+    // (Last: as shown, its panels the columns' own. A panel made smaller may give a panel that
+    //  stood beside — opened without room — room in its own column again: the arrangement's
+    //  columns are then not the ones shown, and with its mark the window would send the panel
+    //  across again. The user sized what is shown: those are its columns now. A hidden
+    //  panel's place among them — `closedHere` — is opened as any other panel is.)
+    const settled = new Set(
+      asShown.columns.flatMap((column) =>
+        column.rows
+          .filter((row) => isShown(row) && row.overflows !== undefined)
+          .map((row) => row.panelId),
+      ),
+    );
+    const asStands: PanelWorkspaceClusterV4 = {
+      ...asShown,
+      columns: asShown.columns.map((column) => ({
+        ...column,
+        rows: column.rows.map((row) => {
+          const { overflows: _mark, closedHere, ...rest } = row;
+          if (isShown(row)) return rest;
+          return closedHere?.with.some((panelId) => settled.has(panelId))
+            ? {
+                ...rest,
+                ...(row.overflows ? { overflows: row.overflows } : {}),
+              }
+            : row;
+        }),
+      })),
+    };
+    for (const cluster of sized
+      ? [resized(false), resized(true), asShown, asStands]
+      : [asShown, asStands]) {
+      const candidate = withCluster(cluster);
+      const fitted = normalizePanelWorkspaceLayoutV4(
+        candidate,
+        currentRegistry,
+        currentWorkspaceRect,
+      );
+      if (fitted.ok && shownAs(fitted.value) === left) return candidate;
     }
-    const text = JSON.stringify(shown.clusters);
-    /** (The window fits what it shows: `shown` itself where the arrangement is no other.) */
-    const arrangement = (clusters: PanelWorkspaceClusterV4[]) =>
-      JSON.stringify(clusters) === text ? shown : { ...shown, clusters };
-    if (!changed) return arrangement(kept);
-    const frames = framesOf({ ...shown, clusters: expected });
-    for (const clusters of sized ? [exact, kept, taken] : [taken]) {
-      const candidate = arrangement(clusters);
-      if (
-        candidate === shown ||
-        (frames !== null && framesOf(candidate) === frames)
-      )
-        return candidate;
-    }
-    return shown;
+    // None of them would be shown as the user left it: a cluster the window does not fit the
+    // same way twice (panels opened without room in both its columns, in a window under their
+    // minimums) — or one among clusters short of room, where what it is given is taken back
+    // by the window (the widest gives first). The boundary goes less far, or not at all.
+    return null;
   };
 
   /** A user action is done: `arrangement` is what is saved, and the window shows it fitted. */
@@ -395,6 +391,7 @@ export function createPanelWorkspaceRuntime(
   ): PanelWorkspaceLayoutV4 => {
     arrangedLayout = arrangement;
     pendingArrangement = null;
+    pendingResize = null;
     if (arrangement === shown) {
       layout = shown;
     } else {
@@ -404,10 +401,13 @@ export function createPanelWorkspaceRuntime(
         currentWorkspaceRect,
       );
       const next = fitted.ok ? fitted.value : shown;
-      if (JSON.stringify(next) !== JSON.stringify(layout)) {
+      const text = JSON.stringify(next);
+      if (text !== JSON.stringify(layout)) {
         layout = next;
         queueCurrentLayout();
       }
+      // (The window fits what is arranged as it is: the one layout is both.)
+      if (text === JSON.stringify(arrangement)) layout = arrangement;
     }
     committedLayout = layout;
     return arrangedLayout;
@@ -424,10 +424,7 @@ export function createPanelWorkspaceRuntime(
     ) => PanelWorkspaceResult<PanelWorkspacePolicyResultV4>,
   ): PanelWorkspaceResult<void> => {
     const result = policy(
-      pendingArrangement ??
-        (interactionBaseLayout === null
-          ? arrangedLayout
-          : arrangementOf(interactionBaseLayout, layout)),
+      pendingArrangement ?? pendingResize ?? arrangedLayout,
     );
     if (!result.ok) return result;
     const fitted = normalizePanelWorkspaceLayoutV4(
@@ -442,13 +439,171 @@ export function createPanelWorkspaceRuntime(
     return { ok: true, value: undefined };
   };
 
-  const applyPolicyInteraction = (
-    result: PanelWorkspaceResult<PanelWorkspacePolicyResultV4>,
+  /**
+   * A boundary of `panelId` moved by the pointer or a key: `shownBefore` with the boundary moved
+   * is put into the arrangement, and the window shows that fitted — while the boundary moves,
+   * what its release will leave (a cluster on the line that is given room back has it at once).
+   */
+  const boundaryMoved = (
+    panelId: PanelId,
+    edge: PanelResizeEdge,
+    deltaX: number,
+    deltaY: number,
+    arrangement: PanelWorkspaceLayoutV4,
+    shownBefore: PanelWorkspaceLayoutV4,
+  ): PanelWorkspaceResult<{
+    arrangement: PanelWorkspaceLayoutV4;
+    layout: PanelWorkspaceLayoutV4;
+  }> => {
+    // (Farther than the window is wide or high a boundary does not go.)
+    const reach =
+      2 * Math.max(currentWorkspaceRect.width, currentWorkspaceRect.height);
+    const [x, y] = [deltaX, deltaY].map((delta) =>
+      Math.max(-reach, Math.min(reach, delta)),
+    );
+    const moved = (share: number) => {
+      const result = resizePanelWorkspaceBoundaryV4(
+        shownBefore,
+        currentRegistry,
+        panelId,
+        edge,
+        x! * share,
+        y! * share,
+        currentWorkspaceRect,
+      );
+      return result.ok
+        ? {
+            ok: true as const,
+            value: arrangementOf(
+              arrangement,
+              shownBefore,
+              result.value.layout,
+              panelId,
+            ),
+          }
+        : result;
+    };
+    const whole = moved(1);
+    if (!whole.ok) return whole;
+    let next = whole.value;
+    if (next === null) {
+      // As far as the window shows what the boundary leaves: a boundary dragged on past that
+      // stays there — it does not spring back to where it was taken hold of.
+      next = arrangement;
+      for (let [least, most] = [0, 1]; (most - least) * reach > 0.25;) {
+        const share = (least + most) / 2;
+        const tried = moved(share);
+        if (tried.ok && tried.value !== null)
+          [least, next] = [share, tried.value];
+        else most = share;
+      }
+    }
+    const fitted = normalizePanelWorkspaceLayoutV4(
+      next,
+      currentRegistry,
+      currentWorkspaceRect,
+    );
+    return fitted.ok
+      ? { ok: true, value: { arrangement: next, layout: fitted.value } }
+      : fitted;
+  };
+  /** The arrangement and what is shown of it, for the boundary to be moved in. */
+  const boundaryBase = (): [PanelWorkspaceLayoutV4, PanelWorkspaceLayoutV4] =>
+    interactionBaseLayout === null
+      ? [pendingArrangement ?? pendingResize ?? arrangedLayout, layout]
+      : [arrangedLayout, interactionBaseLayout];
+  const applyBoundary = (
+    panelId: PanelId,
+    edge: PanelResizeEdge,
+    deltaX: number,
+    deltaY: number,
+    [arrangement, shownBefore]: [
+      PanelWorkspaceLayoutV4,
+      PanelWorkspaceLayoutV4,
+    ],
   ): PanelWorkspaceResult<void> => {
-    if (!result.ok) return result;
-    layout = result.value.layout;
+    const moved = boundaryMoved(
+      panelId,
+      edge,
+      deltaX,
+      deltaY,
+      arrangement,
+      shownBefore,
+    );
+    if (!moved.ok) return moved;
+    pendingResize = moved.value.arrangement;
+    layout = moved.value.layout;
     queueCurrentLayout();
     return { ok: true, value: undefined };
+  };
+
+  /** The ranges worked out for one shown layout (a boundary's ends do not move while it does). */
+  let ranges: {
+    shown: PanelWorkspaceLayoutV4;
+    registry: readonly PanelWorkspaceRegistryEntry[];
+    width: number;
+    height: number;
+    of: Map<string, PanelWorkspaceBoundaryRange | null>;
+  } | null = null;
+  const boundaryRange = (
+    panelId: PanelId,
+    edge: PanelResizeEdge,
+  ): PanelWorkspaceBoundaryRange | null => {
+    const shown = interactionBaseLayout ?? layout;
+    if (
+      ranges?.shown !== shown ||
+      ranges.registry !== currentRegistry ||
+      ranges.width !== currentWorkspaceRect.width ||
+      ranges.height !== currentWorkspaceRect.height
+    )
+      ranges = {
+        shown,
+        registry: currentRegistry,
+        ...currentWorkspaceRect,
+        of: new Map(),
+      };
+    const key = `${panelId}:${edge}`;
+    const known = ranges.of.get(key);
+    if (known !== undefined) return known;
+    const widthwise = edge === "left" || edge === "right";
+    const sizeIn = (given: PanelWorkspaceLayoutV4): number | null => {
+      for (const cluster of given.clusters)
+        for (const column of cluster.columns)
+          for (const row of column.rows)
+            if (row.panelId === panelId)
+              return widthwise ? column.width : row.height;
+      return null;
+    };
+    const [arrangement] = boundaryBase();
+    // (By the move itself — what a pointer or Home · End taken that far leaves on the screen.)
+    const reached = (grow: boolean): number | null => {
+      const delta =
+        (edge === "right" || edge === "bottom") === grow
+          ? TO_THE_END
+          : -TO_THE_END;
+      const moved = boundaryMoved(
+        panelId,
+        edge,
+        widthwise ? delta : 0,
+        widthwise ? 0 : delta,
+        arrangement,
+        shown,
+      );
+      return moved.ok ? sizeIn(moved.value.layout) : null;
+    };
+    const value = sizeIn(shown);
+    const least = reached(false);
+    const most = reached(true);
+    const range =
+      value === null || least === null || most === null
+        ? null
+        : {
+            min: Math.min(least, value),
+            max: Math.max(most, value),
+            value,
+          };
+    ranges.of.set(key, range);
+    return range;
   };
 
   return {
@@ -468,6 +623,7 @@ export function createPanelWorkspaceRuntime(
         committedLayout = normalized.value;
         arrangedLayout = unfitted(nextLayout);
         pendingArrangement = null;
+        pendingResize = null;
         if (interactionBaseLayout !== null || dragSession !== null) return;
         if (JSON.stringify(layout) === JSON.stringify(normalized.value)) {
           layout = normalized.value;
@@ -485,6 +641,7 @@ export function createPanelWorkspaceRuntime(
           currentRegistry,
           currentWorkspaceRect,
           panelId,
+          arrangedLayout,
         );
         if (!session.ok) return session;
         dragSession = session.value;
@@ -541,7 +698,7 @@ export function createPanelWorkspaceRuntime(
         }
         const shown = committed.value.layout;
         layout = shown;
-        const arranged = commit(arrangementOf(committedLayout, shown), shown);
+        const arranged = commit(committed.value.arrangement, shown);
         queueCurrentLayout();
         coordinator.clearPreview();
         return {
@@ -568,18 +725,32 @@ export function createPanelWorkspaceRuntime(
         }
       },
       endInteraction(): PanelWorkspaceLayoutV4 {
-        const before = interactionBaseLayout ?? committedLayout;
         interactionBaseLayout = null;
-        return pendingArrangement
-          ? commit(pendingArrangement, layout)
-          : commit(arrangementOf(before, layout), layout);
+        return commit(
+          pendingArrangement ?? pendingResize ?? arrangedLayout,
+          layout,
+        );
       },
       cancelInteraction(): PanelWorkspaceLayoutV4 {
-        if (interactionBaseLayout !== null || pendingArrangement !== null) {
-          layout = interactionBaseLayout ?? committedLayout;
+        if (
+          interactionBaseLayout !== null ||
+          pendingArrangement !== null ||
+          pendingResize !== null
+        ) {
+          // (What is arranged, fitted to the window as it is now — it may have been resized
+          //  since the boundary was taken hold of.)
+          const fitted = normalizePanelWorkspaceLayoutV4(
+            arrangedLayout,
+            currentRegistry,
+            currentWorkspaceRect,
+          );
+          layout = fitted.ok
+            ? fitted.value
+            : (interactionBaseLayout ?? committedLayout);
           committedLayout = layout;
           interactionBaseLayout = null;
           pendingArrangement = null;
+          pendingResize = null;
           queueCurrentLayout();
         }
         return layout;
@@ -621,31 +792,15 @@ export function createPanelWorkspaceRuntime(
         );
       },
       resizePanel(panelId, edge, deltaX, deltaY) {
-        return applyPolicyInteraction(
-          resizePanelWorkspaceBoundaryV4(
-            layout,
-            currentRegistry,
-            panelId,
-            edge,
-            deltaX,
-            deltaY,
-            currentWorkspaceRect,
-          ),
-        );
+        return applyBoundary(panelId, edge, deltaX, deltaY, [
+          pendingArrangement ?? pendingResize ?? arrangedLayout,
+          layout,
+        ]);
       },
       resizePanelFromReference(panelId, edge, deltaX, deltaY) {
-        return applyPolicyInteraction(
-          resizePanelWorkspaceBoundaryV4(
-            interactionBaseLayout ?? layout,
-            currentRegistry,
-            panelId,
-            edge,
-            deltaX,
-            deltaY,
-            currentWorkspaceRect,
-          ),
-        );
+        return applyBoundary(panelId, edge, deltaX, deltaY, boundaryBase());
       },
+      boundaryRange,
       destroy(): void {
         dragSession = null;
         coordinator.destroy();

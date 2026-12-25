@@ -105,6 +105,11 @@ component catalog/spec/Generator와 Canvas Skia/Preview/Publish 시각 consumer�
 6. cluster 구조 변경·resize 뒤 zone anchor 오차는 `<= 0.5 CSS px`다. 특히 top-right
    horizontal snap 뒤 right edge, top zone의 top edge, bottom zone의 bottom edge가
    이동하지 않아야 한다.
+
+   > **범위 조정 (2026-12-25, [ADR-354](354-panel-clusters-share-room-no-overlap.md))**: 가운데 zone 의
+   > 묶음은 같은 줄 · 같은 높이에서 만나는 이웃을 피해 기준점에서 벗어나 설 수 있다. 창 끝에 붙는
+   > 기준점 (위 · 아래 · 왼쪽 · 오른쪽) 은 그대로 0.5 CSS px 안이다.
+
 7. panel-relative candidate는 snapshot상 실제 가능한 outer face만 최대 하나 표시한다.
    horizontal/vertical snap line은 resize hover bar와 같은 color token과 각각 같은
    height/width를 사용한다.
@@ -229,6 +234,11 @@ schema, migration, geometry, interaction을 서로 다른 Gate에서 검증해 H
    geometry로 projection한다. dual-write는 하지 않는다.
 8. zone은 alignment anchor이며 독립적인 non-overlap cell이 아니다. 큰 cluster가 인접 zone
    cluster와 겹치면 자동 밀어내지 않고 `clusterFocusOrder`로 z-order만 결정한다.
+
+   > **대체 (2026-12-25, [ADR-354](354-panel-clusters-share-room-no-overlap.md) Implemented)**: 묶음은
+   > 서로 겹치지 않는다 — 창에 맞출 때 같은 줄의 묶음이 높이를, 같은 높이에서 만나는 묶음이 폭을
+   > 나눈다 (세로 · 가로 모두, 최소 크기를 함께 지킬 수 없는 창에서는 비례 축소). zone 이 기준점이라는
+   > 것 · zone 하나에 묶음 하나 · 저장 형식 · 클릭 포커스 (`clusterFocusOrder`) 는 그대로다.
 
 위험 수용 근거:
 
