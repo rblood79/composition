@@ -11,7 +11,7 @@ tags: [performance, checklist, optimization]
 
 ### 리스트 가상화
 
-- [ ] **100+ 항목**: `@tanstack/react-virtual` 검토 (builder 의존성에 있는 가상화 라이브러리는 이것 하나)
+- [ ] **100+ 항목**: `@tanstack/react-virtual` 검토 (`packages/shared` 의 ListBox · Table 이 쓴다 — builder 에는 성능 비교 스크립트용 devDependency 로만 있다)
 - [ ] **무한 스크롤**: 페이지네이션 또는 가상화 적용
 
 ## 번들 체크리스트

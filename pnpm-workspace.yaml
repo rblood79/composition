@@ -26,7 +26,6 @@ catalogs:
     '@types/react': ^19.3.0
     '@types/react-dom': ^19.3.0
     '@vitejs/plugin-react': ^6.2.1
-    cross-env: ^10.1.0
     eslint: ^10.14.0
     # 고친 버그의 속성 테스트 (property-based) — 판은 배포 2주 이상 지난 것으로 고정
     fast-check: 4.10.2
