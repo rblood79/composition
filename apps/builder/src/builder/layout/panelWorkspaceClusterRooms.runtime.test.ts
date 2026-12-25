@@ -197,10 +197,13 @@ describe("ADR-354 G2 — 무작위 조작열 (제품 runtime · 등록 패널)",
           if (frame.clusterId === cluster) continue;
           const was = before.get(panelId)!;
           // (A cluster given room back may show its panels in its own columns again — a panel
-          //  then stands in another column, at that one's width: judged by its height alone.)
+          //  then stands in another column, at that one's width: judged by its height alone.
+          //  One that has height back may then meet a cluster across the window, and share
+          //  the width with it — the window fitting, not the boundary pressing.)
           const sameColumns =
             columnsBefore.get(frame.clusterId) ===
-            columnsAfter.get(frame.clusterId);
+              columnsAfter.get(frame.clusterId) &&
+            frame.height <= was.height + EPSILON;
           expect([
             seed,
             at,
@@ -628,6 +631,240 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
     expect(savedRows(saved).get("settings")!.height).toBe(500);
     expect(savedRows(saved).get("site")!.height).toBe(560);
     runtime.destroy();
+  });
+
+  // 눌린 이웃의 되찾기 (사용자 결정 2026-12-25 「조작한 자리 유지」): 크기를 조절한 가운데 묶음은
+  // 저장한 자리를 지키고, 눌려 있던 이웃은 남는 자리를 받는다 — 이웃의 저장 크기는 그대로다.
+  const boxOf = (
+    workspace: ReturnType<typeof workspaceRuntime>,
+    id: PanelId,
+  ) => {
+    const frame = workspace.solved().frameGeometries.get(id)!;
+    return [frame.x, frame.x + frame.width];
+  };
+  const savedWidth = (
+    workspace: ReturnType<typeof workspaceRuntime>,
+    id: PanelId,
+  ) =>
+    workspace
+      .arrangement()
+      .clusters.flatMap((cluster) => cluster.columns)
+      .find((column) => column.rows.some((row) => row.panelId === id))!.width;
+
+  it("눌린 왼쪽 이웃: 가운데 (top) 묶음의 오른변을 안으로 끌면 오른변이 따라오고 왼변은 그대로다", () => {
+    const surface = { width: 1640, height: 848 };
+    const workspace = workspaceRuntime(
+      arrange(surface, [
+        alone("top-left", "navigator", { width: 640 }),
+        alone("top", "codeView", { width: 640 }),
+        alone("top-right", "history", { width: 640 }),
+      ]),
+      surface,
+      flushFrames,
+    );
+    const drag = (edge: "left" | "right", dx: number) => {
+      workspace.apply({ kind: "resize", id: "codeView", edge, dx, dy: 0 });
+      return boxOf(workspace, "codeView");
+    };
+    // 탐색기는 640 중 352 만 선다.
+    expect(boxOf(workspace, "codeView")).toEqual([356, 996]);
+    expect(drag("right", -130)).toEqual([356, 866]);
+    expect(boxOf(workspace, "navigator")).toEqual([0, 352]);
+    expect(drag("right", -1)).toEqual([356, 865]);
+    // (셋이 저장한 폭 그대로 들어갈 만큼 — 코드 최소 320 — 줄여도 이웃이 튀어 되찾지 않는다.)
+    expect(drag("right", -400)).toEqual([356, 676]);
+    expect(boxOf(workspace, "navigator")).toEqual([0, 352]);
+    expect(savedWidth(workspace, "navigator")).toBe(640);
+    // 새로고침해도 같고, 코드를 닫으면 탐색기는 저장한 폭으로 선다.
+    const saved = workspace.arrangement();
+    const reloaded = workspace.solvedOf(saved).frameGeometries.get("codeView")!;
+    expect([reloaded.x, reloaded.x + reloaded.width]).toEqual([356, 676]);
+    workspace.apply({ kind: "toggle", id: "codeView" });
+    expect(boxOf(workspace, "navigator")).toEqual([0, 640]);
+    workspace.runtime.destroy();
+  });
+
+  // 자리를 지키는 대가 — 창을 바꿔도 자리는 중심 기준이라, 눌렸던 이웃은 그만큼 넓어져야 돌아온다.
+  it("자리를 지키는 묶음: 창을 넓히면 눌린 이웃은 조금씩 돌아오고, 낮추면 넘치지 않아도 내준다", () => {
+    const surface = { width: 1604, height: 848 };
+    const workspace = workspaceRuntime(
+      arrange(surface, [
+        alone("top-left", "navigator", { width: 640 }),
+        alone("top", "codeView", { width: 640 }),
+        alone("top-right", "history", { width: 640 }),
+      ]),
+      surface,
+      flushFrames,
+    );
+    workspace.apply({
+      kind: "resize",
+      id: "codeView",
+      edge: "right",
+      dx: -130,
+      dy: 0,
+    });
+    expect(boxOf(workspace, "codeView")).toEqual([320, 830]);
+    expect(boxOf(workspace, "navigator")).toEqual([0, 316]);
+    const navigatorAt = (width: number) => {
+      workspace.apply({ kind: "window", width, height: 848 });
+      return boxOf(workspace, "navigator")[1];
+    };
+    expect([1798, 2250, 2252].map(navigatorAt)).toEqual([413, 639, 640]);
+    workspace.runtime.destroy();
+
+    const tall = { width: 1604, height: 1400 };
+    const low = workspaceRuntime(
+      arrange(tall, [
+        alone("left", "site", { height: 400 }),
+        alone("bottom-left", "ai", { height: 400 }),
+      ]),
+      tall,
+      flushFrames,
+    );
+    expect(dragged(low, "site", "top", -200)).toEqual([300, 900]);
+    // 600 + 400 은 1100 에 들어가지만, 사이트는 자리 (150) 를 지키고 AI 가 346 을 받는다.
+    low.apply({ kind: "window", width: 1604, height: 1100 });
+    expect(edges(low, "site")).toEqual([150, 750]);
+    expect(edges(low, "ai")).toEqual([754, 1100]);
+    low.runtime.destroy();
+  });
+
+  // 판독 H1 — 눌린 이웃이 붙잡고 있는 묶음 (자리가 그대로인 조작) 도 자리를 남긴다.
+  it.each([
+    // 창 폭 · 코드 폭 · 작업 내역 폭 · 끄는 변 · 거리 · 결과
+    [1344, 480, 320, "right", -40, [540, 980]],
+    [1200, 480, 640, "left", 100, [332, 712]],
+    [900, 480, 640, "left", 40, [272, 628]],
+  ] as const)(
+    "눌린 이웃에 막혀 선 · 중심에 선 묶음 (폭 %i): 잡은 변이 따라온다",
+    (width, code, history, edge, dx, expected) => {
+      const surface = { width, height: 848 };
+      const workspace = workspaceRuntime(
+        arrange(surface, [
+          alone("top-left", "navigator", { width: 640 }),
+          alone("top", "codeView", { width: code }),
+          alone("top-right", "history", { width: history }),
+        ]),
+        surface,
+        flushFrames,
+      );
+      workspace.apply({ kind: "resize", id: "codeView", edge, dx, dy: 0 });
+      expect(boxOf(workspace, "codeView")).toEqual(expected);
+      workspace.runtime.destroy();
+    },
+  );
+
+  // 판독 H2 — 세 묶음이 선 줄: 자리를 지키는 묶음 아래는 남는 자리를 모두 받는다.
+  it("세 묶음이 선 줄: 아래 묶음은 지킨 자리 아래를 모두 받고, 저장 높이는 그대로다", () => {
+    const surface = { width: 1604, height: 1000 };
+    const workspace = workspaceRuntime(
+      arrange(
+        surface,
+        [
+          alone("top-left", "navigator", { height: 320 }),
+          alone("left", "site", { height: 560 }),
+          alone("bottom-left", "ai", { height: 500 }),
+        ],
+        ["navigator"],
+      ),
+      surface,
+      flushFrames,
+    );
+    workspace.apply({
+      kind: "resize",
+      id: "site",
+      edge: "bottom",
+      dx: 0,
+      dy: -200,
+    });
+    expect(edges(workspace, "site")).toEqual([0, 360]);
+    workspace.apply({ kind: "toggle", id: "navigator" });
+    expect(edges(workspace, "navigator")).toEqual([0, 160]);
+    expect(edges(workspace, "site")).toEqual([164, 524]);
+    expect(edges(workspace, "ai")).toEqual([528, 1000]);
+    workspace.runtime.destroy();
+  });
+
+  it("눌린 아래 이웃: 가운데 zone 묶음의 윗변을 내리면 윗변이 내려오고 아랫변은 그대로다", () => {
+    const surface = { width: 1604, height: 1000 };
+    const workspace = workspaceRuntime(
+      arrange(surface, [
+        alone("left", "site", { height: 560 }),
+        alone("bottom-left", "ai", { height: 500 }),
+      ]),
+      surface,
+      flushFrames,
+    );
+    expect(edges(workspace, "site")).toEqual([0, 560]);
+    expect(dragged(workspace, "site", "top", 60)).toEqual([60, 560]);
+    expect(edges(workspace, "ai")).toEqual([564, 1000]);
+    expect(dragged(workspace, "site", "top", 200)).toEqual([260, 560]);
+    expect(edges(workspace, "ai")).toEqual([564, 1000]);
+    workspace.apply({ kind: "toggle", id: "site" });
+    expect(edges(workspace, "ai")).toEqual([500, 1000]);
+    workspace.runtime.destroy();
+  });
+
+  it("끌어 놓은 자리가 마침 중심이어도 그 자리를 지킨다", () => {
+    const surface = { width: 1604, height: 1388 };
+    const workspace = workspaceRuntime(
+      arrange(surface, [
+        {
+          zone: "top-right",
+          columns: [{ rows: ["properties", "history"] }],
+        },
+        // 위 묶음을 누르고 자리를 지키는 묶음 (334 – 1034).
+        {
+          ...alone("right", "site", { height: 700 }),
+          originOffset: { x: 0, y: -10 },
+        },
+      ]),
+      surface,
+      flushFrames,
+    );
+    const [top, bottom] = edges(workspace, "site") as [number, number];
+    // 윗변을 중심 ((1388 − 높이) / 2) 까지 내린다 — 이동값이 정확히 0 이 되는 거리.
+    const toCenter = 1388 - bottom - top;
+    expect(toCenter).toBeGreaterThan(0);
+    expect(dragged(workspace, "site", "top", toCenter)).toEqual([
+      top + toCenter,
+      bottom,
+    ]);
+    workspace.runtime.destroy();
+  });
+
+  it("자리를 지키는 묶음: 창 폭 · 높이를 훑어도 frame 이 끊기지 않는다", () => {
+    const surface = { width: 1604, height: 848 };
+    const workspace = workspaceRuntime(
+      arrange(surface, [
+        alone("top-left", "navigator", { width: 640 }),
+        alone("top", "codeView", { width: 640 }),
+        alone("top-right", "history", { width: 640 }),
+      ]),
+      surface,
+      flushFrames,
+    );
+    workspace.apply({
+      kind: "resize",
+      id: "codeView",
+      edge: "right",
+      dx: -130,
+      dy: 0,
+    });
+    let last: number[] | null = null;
+    const jumps: unknown[] = [];
+    for (let width = 2400; width >= 900; width -= 1) {
+      workspace.apply({ kind: "window", width, height: 848 });
+      const now = ["navigator", "codeView", "history"].flatMap((id) =>
+        boxOf(workspace, id as PanelId),
+      );
+      // (창이 1 좁아질 때 어느 변도 3 넘게 뛰지 않는다 — 오른쪽 묶음은 창을 따라 1.)
+      if (last && now.some((edge, i) => Math.abs(edge - last![i]!) > 3))
+        jumps.push([width, last, now]);
+      last = now;
+    }
+    expect(jumps.slice(0, 5)).toEqual([]);
+    workspace.runtime.destroy();
   });
 
   it("무작위 조작열 — 바깥 변을 끌면 반대 변은 그대로이고, 여러 거리로 끌 때 크기는 한 방향으로만 변하며 알린 범위 안이다", () => {

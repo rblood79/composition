@@ -868,6 +868,14 @@ export function resizePanelWorkspaceBoundaryV4(
 /** Two edges nearer than this stand at the same place (the fit rounds to whole pixels). */
 const STANDS_APART = 0.5;
 
+/**
+ * ADR-354 — a place saved (`originOffset`) is kept by the fit: the clusters beside give first.
+ * 0 is how no place is saved, so a cluster left exactly at the middle keeps the least number
+ * there is — it marks the place and moves no frame (added to the middle it is lost).
+ */
+const savedPlace = (offset: number) =>
+  offset === 0 ? Number.MIN_VALUE : offset;
+
 function moveBoundary(
   layout: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
@@ -1009,7 +1017,7 @@ function moveBoundary(
         const y = edge === "top" ? stands.y - grown : stands.y;
         cluster.originOffset = {
           x: cluster.originOffset?.x ?? 0,
-          y: y - (surfaceRect.height - clusterHeight()) / 2,
+          y: savedPlace(y - (surfaceRect.height - clusterHeight()) / 2),
         };
       }
     }
@@ -1165,7 +1173,7 @@ function moveBoundary(
         // anchor stays. Held away from there — by a cluster beside it, or by an earlier resize
         // (`originOffset`) — it has no middle to keep: the edge across stays where it is.
         const centered =
-          (cluster.originOffset?.x ?? 0) === 0 &&
+          Math.abs(cluster.originOffset?.x ?? 0) <= Number.MIN_VALUE &&
           Math.abs(stands.x - (surfaceRect.width - stands.width) / 2) <=
             STANDS_APART;
         let here: number;
@@ -1187,23 +1195,19 @@ function moveBoundary(
         }
         if (here + across !== 0) {
           column.width += here + across;
-          const x = stands.x - (edge === "left" ? here : across);
-          const shown = solvePanelWorkspaceLayoutV4(
-            next,
-            registry,
-            surfaceRect,
-          );
-          const at = shown.ok
-            ? shown.value.clusterGeometries.get(cluster.id)?.x
-            : undefined;
-          // (Where the window would put it is not there — it is held on the side dragged, and
-          //  would follow the edge: its place is saved, as a row's resizing saves it. Any
-          //  distance counts: a key moves the edge by 1, the middle by half of that.)
-          if (at === undefined || at !== x)
+          // Its place is saved, held on the side not dragged, as a row's resizing saves it —
+          // wherever the window would put it now: the clusters squeezed beside it take room
+          // back once the arrangement is fitted again. (One alone across the window that grows
+          // on both sides of the middle has no place to keep: it stays as it is.)
+          if (beside.length > 0 || !centered || here !== across) {
+            const x = stands.x - (edge === "left" ? here : across);
             cluster.originOffset = {
-              x: x - (surfaceRect.width - (stands.width + here + across)) / 2,
+              x: savedPlace(
+                x - (surfaceRect.width - (stands.width + here + across)) / 2,
+              ),
               y: cluster.originOffset?.y ?? 0,
             };
+          }
         }
       }
     }

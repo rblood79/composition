@@ -301,7 +301,7 @@ describe("ADR-354 G1 — 손계산과의 대조", () => {
     },
   );
 
-  it("가운데 묶음은 위 · 아래 묶음 사이에서 중심 + 이동값에 가장 가까운 곳에 선다", () => {
+  it("가운데 묶음은 중심 + 이동값을 지키고, 위 · 아래 묶음은 최소 높이까지 자리를 내준다", () => {
     const surface = { width: 1184, height: 1000 };
     const at = (y: number) =>
       roomsBoxes(
@@ -315,11 +315,12 @@ describe("ADR-354 G1 — 손계산과의 대조", () => {
         ]),
         surface,
       ).properties![1];
-    // 중심 350. 위 묶음 끝 200 + 4, 아래 묶음 시작 800 − 4 − 300.
+    // 중심 350. 이동값이 가리키는 자리 (0 – 700) 를 지킨다 — 위 · 아래 묶음 (200) 이 최소
+    // (AI 160 · Events 160) 까지 내주고, 그 너머는 밀린다.
     expect(at(0)).toBe(350);
     expect(at(-100)).toBe(250);
-    expect(at(-400)).toBe(204);
-    expect(at(400)).toBe(496);
+    expect(at(-400)).toBe(164);
+    expect(at(400)).toBe(536);
   });
 
   it("결정 2 (가로) — 같은 높이에서 만나는 묶음은 넓은 쪽부터 최소 폭까지 줄어든다", () => {
@@ -725,6 +726,16 @@ describe("ADR-354 G1 — 어떤 배치 · 어떤 창에서도 (무작위 배치,
         lines.set(line, [...(lines.get(line) ?? []), cluster.id]);
       }
       for (const ids of lines.values()) {
+        // (A cluster keeping the place its resizing left has its neighbors give first.)
+        if (
+          fitted.layout.clusters.some(
+            (cluster) =>
+              ids.includes(cluster.id) &&
+              !/^(top|bottom)/.test(cluster.placementZone) &&
+              (cluster.originOffset?.y ?? 0) !== 0,
+          )
+        )
+          continue;
         const ordered = ids.toSorted(
           (a, b) => fitted.rooms.get(a)!.y - fitted.rooms.get(b)!.y,
         );

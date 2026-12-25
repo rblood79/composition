@@ -40,6 +40,23 @@ const lineOf = panelWorkspaceLineOf;
 const rankOf = (zone: PanelWorkspacePlacementZone): 0 | 1 | 2 =>
   zone.startsWith("top") ? 0 : zone.startsWith("bottom") ? 2 : 1;
 
+/**
+ * A cluster in the middle whose resizing left it a place of its own (`originOffset`) — down its
+ * line, or across the window. That place is kept: where the window is short, the clusters beside
+ * it take what is left, down to their minimums (user decision 2026-12-25 — else a cluster made
+ * smaller would give the room back to a squeezed neighbor, and the edge dragged would stand
+ * still while the one across moved). Their sizes as arranged are not changed by it.
+ */
+const keepsPlaceDown = (cluster: PanelWorkspaceClusterV4) =>
+  rankOf(cluster.placementZone) === 1 && (cluster.originOffset?.y ?? 0) !== 0;
+const keepsPlaceAcross = (cluster: PanelWorkspaceClusterV4) =>
+  lineOf(cluster.placementZone) === "middle" &&
+  (cluster.originOffset?.x ?? 0) !== 0;
+
+/** Where a place kept puts a cluster of `size`, in a window of `room`: as near as it has. */
+const keptAt = (room: number, size: number, offset: number) =>
+  Math.min(Math.max(0, room - size), Math.max(0, (room - size) / 2 + offset));
+
 /** What a sum of fitted heights may be over its room by (floating point). */
 const ROOM_ROUNDING = 0.5;
 
@@ -373,41 +390,73 @@ export function fitPanelWorkspaceClustersToRooms(
         }
         if (!best?.rows.relieve()) break;
       }
+      // (Beside one keeping its place a cluster has less than the others leave: what that
+      //  place leaves — counted with the kept one as its columns now stand.)
     }
     for (const rows of rowsOf.values()) rows.order();
   };
 
   // 2. Heights. Each cluster to the window — and on a line with more of them than fit, to the
-  //    height the line has for it.
+  //    height the line has for it: the lowest gives first. On a line with one keeping its place
+  //    (and room for every minimum) that one gives last, and the clusters above and under it
+  //    have what its place leaves them — fitting in the line or not.
   const fitHeights = (): void => {
     for (const cluster of clusters)
       fitClusterToSurface(cluster, entries, visibility, surfaceRect);
     for (const members of lines.values()) {
       if (members.length < 2) continue;
       const room = roomFor(members);
+      const minimums = members.map(minimumHeightOf);
+      const fit = (member: PanelWorkspaceClusterV4, height: number) => {
+        if (height < heightOf(member)) fitToRoom(member, { height });
+      };
+      const kept = members.find(keepsPlaceDown);
+      if (kept && minimums.reduce((sum, minimum) => sum + minimum, 0) <= room) {
+        const others = members.filter((member) => member !== kept);
+        const leastAt = (rank: 0 | 2) => {
+          const other = others.find(
+            (member) => rankOf(member.placementZone) === rank,
+          );
+          return other ? minimumHeightOf(other) + PANEL_WORKSPACE_GAP : 0;
+        };
+        const [above, below] = [leastAt(0), leastAt(2)];
+        fit(kept, surfaceRect.height - above - below);
+        const height = heightOf(kept);
+        const y = Math.min(
+          surfaceRect.height - height - below,
+          Math.max(
+            above,
+            keptAt(surfaceRect.height, height, kept.originOffset!.y),
+          ),
+        );
+        for (const member of others)
+          fit(
+            member,
+            (rankOf(member.placementZone) === 0
+              ? y
+              : surfaceRect.height - y - height) - PANEL_WORKSPACE_GAP,
+          );
+        continue;
+      }
       const heights = members.map(heightOf);
       if (
         heights.reduce((sum, height) => sum + height, 0) <=
         room + ROOM_ROUNDING
       )
         continue;
-      const fitted = fitTrackSizes(
-        heights,
-        members.map(minimumHeightOf),
-        Math.max(0, room),
+      fitTrackSizes(heights, minimums, Math.max(0, room)).forEach(
+        (height, index) => fit(members[index]!, height),
       );
-      members.forEach((member, index) => {
-        const height = fitted[index] ?? 0;
-        if (height < (heights[index] ?? 0)) fitToRoom(member, { height });
-      });
     }
   };
 
   // 3. Places down the window — `standingOf`.
   // 4. Widths. Clusters that meet from the left to the right — two of them, or three through one
   //    in the middle — have the window's width together. Where they have more, the widest gives
-  //    first, down to its minimum; where not even the minimums fit, each by the same share. A
-  //    width only gets less here, so what a path was given holds when the next is fitted.
+  //    first, down to its minimum (one keeping its place last); where not even the minimums fit,
+  //    each by the same share. The clusters beside one keeping its place have, before that, what
+  //    its place leaves them. A width only gets less here, so what a path was given holds when
+  //    the next is fitted.
   const fitWidths = (stand: readonly Standing[]): void => {
     const paths = pathsAcross(stand);
     if (paths.length === 0) return;
@@ -415,13 +464,47 @@ export function fitPanelWorkspaceClustersToRooms(
       stand.map((member) => [member, minimumWidthOf(member.cluster)]),
     );
     const asFitted = new Map(stand.map((member) => [member, member.width]));
+    // (The clusters beside one keeping its place first: what that place leaves them. Its place
+    //  is as near to the one saved as their minimums let it.)
+    for (const kept of stand) {
+      if (!keepsPlaceAcross(kept.cluster)) continue;
+      const beside = stand.filter(
+        (member) => member.line !== "middle" && meets(member, kept),
+      );
+      const leastAt = (line: Line) =>
+        Math.max(
+          0,
+          ...beside
+            .filter((member) => member.line === line)
+            .map((member) => minimums.get(member)! + PANEL_WORKSPACE_GAP),
+        );
+      const x = Math.max(
+        leastAt("left"),
+        Math.min(
+          surfaceRect.width - leastAt("right") - kept.width,
+          keptAt(surfaceRect.width, kept.width, kept.cluster.originOffset!.x),
+        ),
+      );
+      for (const member of beside) {
+        const left =
+          (member.line === "left" ? x : surfaceRect.width - x - kept.width) -
+          PANEL_WORKSPACE_GAP;
+        member.width = Math.min(
+          member.width,
+          Math.max(minimums.get(member)!, left),
+        );
+      }
+    }
     const shares = new Map<Standing, number>();
     for (const path of paths) {
       const room = surfaceRect.width - PANEL_WORKSPACE_GAP * (path.length - 1);
       let over = path.reduce((sum, member) => sum + member.width, 0) - room;
       if (over <= ROOM_ROUNDING) continue;
       for (const member of path.toSorted(
-        (a, b) => asFitted.get(b)! - asFitted.get(a)!,
+        (a, b) =>
+          Number(keepsPlaceAcross(a.cluster)) -
+            Number(keepsPlaceAcross(b.cluster)) ||
+          asFitted.get(b)! - asFitted.get(a)!,
       )) {
         const given = Math.min(
           Math.max(0, member.width - minimums.get(member)!),

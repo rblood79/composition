@@ -19,6 +19,8 @@
 //      on its own edge line — the edge grabbed moves, the other cluster is not resized.
 //   K. a cluster of the middle held left of the middle by the one beside it: its edge toward
 //      that one pulled in — that edge moves, the other stays.
+//   L. a cluster of the middle above a squeezed one: its top edge pulled down — that edge moves,
+//      the squeezed one does not take the room back; closed, it has its own height again.
 //   BUILDER_URL=http://localhost:5173 LOCALE=ko-KR node apps/builder/scripts/adr354-cluster-rooms-live.mjs [out-dir]
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -665,6 +667,50 @@ try {
     },
   );
   await b.shot("k-held-middle");
+  await b.close();
+
+  // L — the squeezed neighbor does not take back the room of the cluster being resized
+  //     (user decision 2026-12-25). Components in the middle of the left, Theme under it.
+  b = await builder("adr354 kept place live", { width: 1700, height: 952 });
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.data, false);
+  await b.toggle(T.design, false);
+  await b.toggle(T.components, true);
+  const l0 = (await b.shown()).surface;
+  await b.drag("components", [l0[0] / 6, l0[1] / 2]);
+  await b.menu(T.theme);
+  const lAlone = await b.shown();
+  await b.drag("theme", [l0[0] / 6, (l0[1] * 5) / 6]);
+  const lBoth = await b.shown();
+  await b.pull("components", "top", [0, 60]);
+  const lDown = await b.shown();
+  const lTold = await b.told("theme", "top");
+  await b.reload();
+  const lLoaded = await b.shown();
+  await b.toggle(T.components, false);
+  const lClosed = await b.shown();
+  const bottomOf = (box) => box[1] + box[3];
+  check(
+    "L Components (left, middle) above a squeezed Theme: its top edge pulled 60 down — that edge is 60 lower, its bottom and Theme as they were; Theme's separator tells its height as its most; loaded again, the same; Components closed — Theme has its own height again",
+    zoneOf(lBoth.frames, "components") === "left" &&
+      zoneOf(lBoth.frames, "theme") === "bottom-left" &&
+      lBoth.frames.theme[3] < lAlone.frames.theme[3] &&
+      lDown.frames.components[1] === lBoth.frames.components[1] + 60 &&
+      bottomOf(lDown.frames.components) === bottomOf(lBoth.frames.components) &&
+      same(lDown.frames.theme, lBoth.frames.theme) &&
+      lTold.max === lDown.frames.theme[3] &&
+      same(lLoaded.frames, lDown.frames) &&
+      lClosed.frames.theme[3] === lAlone.frames.theme[3] &&
+      [lBoth, lDown].every((state) => apart(state).length === 0),
+    {
+      alone: lAlone.frames,
+      both: lBoth.frames,
+      down: lDown.frames,
+      told: lTold,
+      closed: lClosed.frames,
+    },
+  );
+  await b.shot("l-kept-place");
   await b.close();
 } catch (error) {
   check("the run", false, {
