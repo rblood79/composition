@@ -12,7 +12,7 @@
  * - A name a rule already uses is always offered — hiding never deletes a rule.
  */
 import {
-  CAPABILITY_REGISTRY,
+  CONCEPT_CAPABILITY_REGISTRY,
   resolveCapabilities,
   type CapabilityDef,
   type TriggerGroup,
@@ -75,13 +75,10 @@ export function exposedTriggerGroups(
 ): ExposedGroup[] {
   const out: ExposedGroup[] = [];
   const events = [...(options.componentEvents ?? [])];
-  if (
-    options.used?.startsWith("property:") &&
-    !events.includes(options.used)
-  )
+  if (options.used?.startsWith("property:") && !events.includes(options.used))
     events.push(options.used);
   if (events.length) out.push({ id: COMPONENT_EVENT_GROUP, events });
-  for (const group of CAPABILITY_REGISTRY[type]?.groups ?? []) {
+  for (const group of CONCEPT_CAPABILITY_REGISTRY[type]?.groups ?? []) {
     if (NEVER_OFFERED_GROUPS.includes(group.id)) {
       if (options.used && group.hiddenEvents.includes(options.used))
         out.push({ id: group.id, events: [options.used], refusedBy: "Q3" });
@@ -107,7 +104,7 @@ export function triggerGroupOf(
   type: string,
   trigger: string,
 ): TriggerGroup | undefined {
-  return CAPABILITY_REGISTRY[type]?.groups?.find(
+  return CONCEPT_CAPABILITY_REGISTRY[type]?.groups?.find(
     (group) =>
       group.events.includes(trigger) || group.hiddenEvents.includes(trigger),
   );
@@ -182,5 +179,5 @@ export function capabilityRefusal(
 export function eventArgsOf(type: string, trigger: string): readonly string[] {
   if (trigger.startsWith(COMPONENT_EVENT_TRIGGER_PREFIX))
     return COMPONENT_EVENT_ARGS;
-  return CAPABILITY_REGISTRY[type]?.eventArgs?.[trigger] ?? [];
+  return CONCEPT_CAPABILITY_REGISTRY[type]?.eventArgs?.[trigger] ?? [];
 }

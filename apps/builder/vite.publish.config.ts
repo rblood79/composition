@@ -20,6 +20,17 @@ import {
   publishDefinitionSeams,
 } from "./vite.publishDefinitions.ts";
 import {
+  publishFeatureChunkGroups,
+  publishFeatureSeams,
+  readPublishFeatureManifest,
+} from "./vite.publishFeatures.ts";
+
+/** ADR-353 Phase 4 — `undefined`: the build splits no feature unit (the manifest's generator). */
+const featureManifest =
+  process.env.PUBLISH_FEATURES === "off"
+    ? undefined
+    : readPublishFeatureManifest();
+import {
   deployBase,
   lazyJsWithoutModulePreload,
   racLocalesPlugin,
@@ -122,6 +133,9 @@ export default defineConfig(({ command }) => ({
     // ADR-353 Phase 3 — the rule table and the origin library arrive as the data a document needs.
     publishDefinitionSeams(),
     publishDefinitionData(deployBase(command)),
+    // ADR-353 Phase 4 — the data engine · rule execution · edits arrive as the units a document uses.
+    // (`PUBLISH_FEATURES=off`: the manifest's generator reads the graph before they are split.)
+    ...(featureManifest ? [publishFeatureSeams(featureManifest)] : []),
     entryImportedFirst(),
   ],
   base: deployBase(command),
@@ -147,12 +161,17 @@ export default defineConfig(({ command }) => ({
       output: {
         codeSplitting: {
           groups: [
+            // ADR-353 Phase 4 — a feature unit is one chunk.
+            ...(featureManifest
+              ? publishFeatureChunkGroups(featureManifest)
+              : []),
             {
               // The boot entry's own modules — apart from the app's chunk, or the boot would wait for it.
               name: "publish-boot-data",
               // (ADR-353 Phase 3 — the definition data's requests and the scope table's reader too. The
-              //  hint table is not here: only a document that takes the whole data receives it.)
-              test: /(?:catalog[\\/]runtime[\\/]domFamilies|catalog[\\/]scope[\\/]domFamilyHints|catalog[\\/]scope[\\/](?:definitionGroups|definitionDataTypes|requiredSet|dependencyTable|libraryScope)|catalog[\\/]designSystem[\\/]defaultId|publish[\\/]src[\\/](?:boot|definitionRequests))\.ts$|vite[\\/]preload-helper/,
+              //  hint table is not here: only a document that takes the whole data receives it.
+              //  Phase 4 — the feature units' loaders and what decides them.)
+              test: /(?:catalog[\\/]runtime[\\/]domFamilies|catalog[\\/]scope[\\/]domFamilyHints|catalog[\\/]scope[\\/](?:definitionGroups|definitionDataTypes|requiredSet|dependencyTable|libraryScope|featureNeeds)|catalog[\\/]designSystem[\\/]defaultId|publish[\\/]src[\\/](?:boot|definitionRequests|featureInstall))\.ts$|vite[\\/]preload-helper|composition-feature-units$/,
               priority: 2,
             },
             {

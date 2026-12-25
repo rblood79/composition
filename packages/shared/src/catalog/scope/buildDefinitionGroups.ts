@@ -57,6 +57,10 @@ export function buildDefinitionGroups(input: {
   readonly table: CatalogDependencyTable;
   /** The whole library (a definition's own `ruleId`). */
   readonly library: CatalogLibrary;
+  /** The whole binding table. */
+  readonly bindingTable: Readonly<Record<string, unknown>>;
+  /** The definition id a type's definition has (`catalogTypeDefinitionId`). */
+  readonly definitionIdOfType: (type: string) => string;
   /** The whole evaluated rule table. */
   readonly ruleTable: Readonly<Record<string, unknown>>;
   readonly originDefinitions: readonly LibraryDefinition[];
@@ -172,6 +176,22 @@ export function buildDefinitionGroups(input: {
     return [...rows].filter((rule) => ruleSet.has(rule));
   };
   const rowsOf = new Map(ids.map((id) => [id, closureRows(id)]));
+  // ── and the bindings: each closure definition's own type, and what making it read ──
+  const bindingTypes = Object.keys(input.bindingTable);
+  const typeOfDefinition = new Map(
+    bindingTypes.map((type) => [input.definitionIdOfType(type), type]),
+  );
+  const closureBindings = (id: string): string[] => {
+    const types = new Set<string>();
+    for (const other of closures.get(id)!.definitions) {
+      const own = typeOfDefinition.get(other);
+      if (own !== undefined) types.add(own);
+      for (const type of table.reads[other]?.registrations ?? [])
+        types.add(type);
+    }
+    return [...types].filter((type) => Object.hasOwn(input.bindingTable, type));
+  };
+  const bindingsOf = new Map(ids.map((id) => [id, closureBindings(id)]));
   const originIds = new Set(
     input.originDefinitions.map((definition) => String(definition.id)),
   );
@@ -183,6 +203,7 @@ export function buildDefinitionGroups(input: {
     for (const other of closures.get(id)!.definitions)
       bump(`definition:${other}`);
     for (const rule of rowsOf.get(id)!) bump(`row:${rule}`);
+    for (const type of bindingsOf.get(id)!) bump(`binding:${type}`);
   }
   const coreDefinition = (id: string) =>
     (count.get(`definition:${id}`) ?? 0) >= coreClosures;
@@ -194,6 +215,9 @@ export function buildDefinitionGroups(input: {
       );
   const coreRow = (rule: string) =>
     shellRules.has(rule) || (count.get(`row:${rule}`) ?? 0) >= coreClosures;
+
+  const coreBinding = (type: string) =>
+    (count.get(`binding:${type}`) ?? 0) >= coreClosures;
 
   const originDefinitionById = new Map(
     input.originDefinitions.map((definition) => [
@@ -207,6 +231,7 @@ export function buildDefinitionGroups(input: {
   const dataOf = (
     definitionIds: readonly string[],
     rules: readonly string[],
+    types: readonly string[],
   ): DefinitionData => {
     const owners = definitionIds.filter((id) => trees.has(id)).sort();
     return {
@@ -215,6 +240,9 @@ export function buildDefinitionGroups(input: {
         [...rules]
           .sort()
           .map((rule) => [rule, storeRuleRow(rule, input.ruleTable[rule])]),
+      ),
+      bindings: Object.fromEntries(
+        [...types].sort().map((type) => [type, input.bindingTable[type]]),
       ),
       originDefinitions: [...definitionIds]
         .sort()
@@ -229,7 +257,11 @@ export function buildDefinitionGroups(input: {
       ),
     };
   };
-  const core = dataOf(ids.filter(coreDefinition), ruleNames.filter(coreRow));
+  const core = dataOf(
+    ids.filter(coreDefinition),
+    ruleNames.filter(coreRow),
+    bindingTypes.filter(coreBinding),
+  );
   const bundles: Record<string, DefinitionData> = {};
   const bundleSizes = new Map<string, number>();
   for (const id of ids) {
@@ -237,10 +269,15 @@ export function buildDefinitionGroups(input: {
       (other) => !coreDefinition(other),
     );
     const rules = rowsOf.get(id)!.filter((rule) => !coreRow(rule));
-    const data = dataOf(definitions, rules);
+    const data = dataOf(
+      definitions,
+      rules,
+      bindingsOf.get(id)!.filter((type) => !coreBinding(type)),
+    );
     const empty =
       !Object.keys(data.trees).length &&
       !Object.keys(data.rules).length &&
+      !Object.keys(data.bindings).length &&
       !data.originDefinitions.length;
     if (empty) continue;
     bundles[id] = data;
@@ -280,6 +317,7 @@ export function buildDefinitionGroups(input: {
       ids: ids.map((id) => strip(id, DEFINITION_PREFIX)),
       domFamilies: [...input.domFamilies],
       ruleNames,
+      bindingTypes,
       needs: ids.map((id) => numbers(needs.get(id)!, idIndex)),
       drawn: ids.map((id) => numbers(drawnFamilies(id), familyIndex)),
       declared: Object.fromEntries(

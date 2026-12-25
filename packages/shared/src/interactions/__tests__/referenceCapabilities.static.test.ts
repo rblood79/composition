@@ -6,11 +6,8 @@ import {
   CATALOG_D2_PROVENANCE,
 } from "../../catalog/document/d2Provenance";
 import { deriveOptions } from "../../catalog/outputs/editFields";
-import {
-  CAPABILITY_REGISTRY,
-  resolveCapabilities,
-  type CapabilityDef,
-} from "../capabilityRegistry";
+import { CAPABILITY_REGISTRY } from "../capabilityRegistryWhole";
+import { resolveCapabilities, type CapabilityDef } from "../capabilityRegistry";
 import { catalogAccepts, isExcludedProp } from "../referenceCapabilities";
 import {
   readReferenceFiles,
@@ -158,8 +155,10 @@ const S2 = tablesByName(REFERENCE_DIRS.s2);
 function oracleOf(type: string): Map<string, ReferenceRow> | undefined {
   const rac = RAC.get(type === "Accordion" ? "DisclosureGroup" : type);
   // (S2 체크리스트 §9.3: the Dialog node is also S2 CustomDialog — its `padding`.)
-  const s2 = [S2_NAME[type] ?? type, ...(type === "Dialog" ? ["CustomDialog"] : [])]
-    .flatMap((name) => S2.get(name) ?? []);
+  const s2 = [
+    S2_NAME[type] ?? type,
+    ...(type === "Dialog" ? ["CustomDialog"] : []),
+  ].flatMap((name) => S2.get(name) ?? []);
   if (!rac && !s2.length) return undefined;
   const rows = new Map<string, ReferenceRow>();
   for (const row of [...s2, ...(rac ?? [])])

@@ -30,7 +30,8 @@ export const CATALOG_FILTER_TREE_ID = "filter-scope";
  * own search condition (`VIEW_SEARCH_CONDITION` — kept apart so this module does not import the
  * evaluator): a request carries it as the Table's search parameter (`serialize.ts`).
  */
-export const CATALOG_SCOPE_SEARCH_ID = VIEW_SEARCH_CONDITION_ID;
+// (a re-export — ADR-353 Phase 4: the first load reads the id without receiving this module)
+export { VIEW_SEARCH_CONDITION_ID as CATALOG_SCOPE_SEARCH_ID } from "../../collections/view/cellReading";
 
 /**
  * ADR-327 Decision 10c — the scope's search condition: a view condition with the Table's
@@ -111,7 +112,7 @@ function conditionOf(
       : {}),
     ...(unit !== undefined ? { unit: unit as ViewCondition["unit"] } : {}),
     // (ADR-327 Decision 10c — the search's match, on the search condition only.)
-    ...(id === CATALOG_SCOPE_SEARCH_ID && value.match === "fuzzy"
+    ...(id === VIEW_SEARCH_CONDITION_ID && value.match === "fuzzy"
       ? { match: "fuzzy" as const }
       : {}),
   };
@@ -172,7 +173,7 @@ export function catalogFilterTreeSearch(
   tree: ViewConditionGroup | undefined,
 ): CatalogScopeSearchCondition | undefined {
   const item = tree?.items.find(
-    (entry) => entry.id === CATALOG_SCOPE_SEARCH_ID,
+    (entry) => entry.id === VIEW_SEARCH_CONDITION_ID,
   );
   return item && !("items" in item) ? item : undefined;
 }
@@ -185,10 +186,10 @@ export function catalogFilterTreeSearch(
 export function catalogFilterTreeWithoutSearch(
   tree: ViewConditionGroup | undefined,
 ): ViewConditionGroup | undefined {
-  if (!tree?.items.some((item) => item.id === CATALOG_SCOPE_SEARCH_ID))
+  if (!tree?.items.some((item) => item.id === VIEW_SEARCH_CONDITION_ID))
     return tree;
   const items = tree.items.filter(
-    (item) => item.id !== CATALOG_SCOPE_SEARCH_ID,
+    (item) => item.id !== VIEW_SEARCH_CONDITION_ID,
   );
   return items.length ? { ...tree, items } : undefined;
 }

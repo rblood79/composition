@@ -204,7 +204,10 @@ describe("a Table's 「Remember state」", () => {
     // The restore itself draws them: a root built with nothing resolved after it (Publish opens a
     // finished document — no author's edit follows the restore). The session's own 「a root was
     // built」 mark is set by hand here: the harness has no second document to open.
-    const session = second.h.session as unknown as { changed(): void };
+    const session = second.h.session as unknown as {
+      changed(): void;
+      restoreDue: boolean;
+    };
     const tables = second.h.session.tables;
     act(() =>
       second.h.session.tables.setTableState(second.table().id, {
@@ -220,7 +223,7 @@ describe("a Table's 「Remember state」", () => {
     );
     tables.tableStates.clear();
     tables.restoredTables.clear();
-    tables.restoreDue = true;
+    session.restoreDue = true;
     act(() => session.changed());
     await settle();
     expect(headers(second.h)).toEqual(["Name", "Type"]);
@@ -306,7 +309,9 @@ describe("a Table's 「Remember state」", () => {
     // A width set from outside the drag (a reset): the Table is built again from it.
     const secondEchoes = echoes(second);
     act(() =>
-      second.h.session.tables.setTableState(second.table().id, { columnWidths: {} }),
+      second.h.session.tables.setTableState(second.table().id, {
+        columnWidths: {},
+      }),
     );
     await settle();
     expect(secondEchoes()).toBe(1);

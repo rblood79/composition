@@ -67,6 +67,10 @@ import {
   CATALOG_ROW_STRIPED_PROP,
   CATALOG_ROW_STRIPE_RUNS_PROP,
 } from "../runtime/tableStripes";
+import {
+  CATALOG_COLUMN_PROJECTION_PROPS,
+  CATALOG_TABLE_COLUMN_MENU_SWITCHES,
+} from "./tableColumnProps";
 
 export {
   CATALOG_COLUMN_HIDDEN_PROP,
@@ -86,30 +90,7 @@ export const CATALOG_TABLE_COLUMNS_PROP = "_tableColumns";
  */
 export const CATALOG_COLUMN_PINNED_AT_PROP = "_pinnedAt";
 
-/**
- * The Column props the projection reads: an edit of one changes the Table's header and rows, not
- * the Column's own record alone (`compositionRoot.touchesTableRows` — the structure path).
- */
-export const CATALOG_COLUMN_PROJECTION_PROPS: ReadonlySet<string> = new Set([
-  "columnKind",
-  "defaultHidden",
-  "defaultPinned",
-  "isRowHeader",
-  // (ADR-315 Phase 5 — the grouping stands its Columns first · a group row's aggregate cells.)
-  "defaultGrouped",
-  "aggregate",
-  // (ADR-342 Decision 1 — the rows of a hierarchy its totals · aggregates read.)
-  "treeTotals",
-]);
-
-/**
- * The Table switches that give each of its data Columns a menu item (breakdown §6 「Columns」 —
- * 「Reorder columns」: move left · right). An edit of one resolves its Columns again
- * (`compositionRoot`).
- */
-export const CATALOG_TABLE_COLUMN_MENU_SWITCHES: readonly string[] = [
-  "allowsColumnReordering",
-];
+export { CATALOG_COLUMN_PROJECTION_PROPS, CATALOG_TABLE_COLUMN_MENU_SWITCHES };
 /**
  * Whether a data Column has a menu: S2 `isMenu = allowsResizing || menuItems` — here the menu's
  * items are the operations the author allowed (the Column's resize · hide · pin · filter, its

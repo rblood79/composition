@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPABILITY_REGISTRY } from "../capabilityRegistry";
+import { CAPABILITY_REGISTRY } from "../capabilityRegistryWhole";
 import { COMPONENT_INTERACTION_SPECS } from "../componentInteractionSpecs";
 
 /**

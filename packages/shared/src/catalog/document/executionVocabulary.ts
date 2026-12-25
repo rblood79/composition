@@ -1,6 +1,6 @@
 import {
-  CAPABILITY_REGISTRY,
   COMMON_CAPABILITIES,
+  wholeCapabilityRegistry,
 } from "../../interactions/capabilityRegistry";
 import { NEVER_OFFERED_GROUPS } from "../../interactions/exposure";
 import type { InteractionAction } from "./types";
@@ -53,7 +53,7 @@ export function codeExecutionVocabulary(): {
 } {
   const triggers = new Set<string>();
   const capabilities = new Set<string>(Object.keys(COMMON_CAPABILITIES));
-  for (const entry of Object.values(CAPABILITY_REGISTRY)) {
+  for (const entry of Object.values(wholeCapabilityRegistry())) {
     for (const trigger of entry.events) triggers.add(trigger);
     for (const group of entry.groups ?? [])
       if (!NEVER_OFFERED_GROUPS.includes(group.id))

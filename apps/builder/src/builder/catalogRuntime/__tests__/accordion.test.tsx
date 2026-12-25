@@ -30,7 +30,7 @@ import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 import { getPaletteItems } from "../../panels/components/paletteItems";
 import { catalogStateKeysOf } from "../../../../../../packages/shared/src/catalog/document/stateOwnerRefs";
-import { CAPABILITY_REGISTRY } from "../../../../../../packages/shared/src/interactions/capabilityRegistry";
+import { CAPABILITY_REGISTRY } from "../../../../../../packages/shared/src/interactions/capabilityRegistryWhole";
 import { generateCodeView } from "../../../../../../packages/shared/src/codeView/generate";
 import { LIBRARY_CONTRACT_VERSION } from "../../../../../../packages/shared/src/catalog/document/types";
 import {

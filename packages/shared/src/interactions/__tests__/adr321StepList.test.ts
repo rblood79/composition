@@ -4,7 +4,7 @@
  * from the target's current state. Expected values are written out by hand.
  */
 import { describe, expect, it } from "vitest";
-import { CAPABILITY_REGISTRY } from "../capabilityRegistry";
+import { CAPABILITY_REGISTRY } from "../capabilityRegistryWhole";
 import { declaredRefusal } from "../constraints";
 import { executeInteractionRule, type DispatchDeps } from "../dispatcher";
 import type { InteractionAction } from "../interactionRule.types";

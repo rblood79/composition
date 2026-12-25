@@ -6,9 +6,9 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { CAPABILITY_REGISTRY } from "../capabilityRegistryWhole";
 import {
   APP_ACTIONS,
-  CAPABILITY_REGISTRY,
   COMMON_CAPABILITIES,
   isCapabilityTarget,
   resolveCapabilities,

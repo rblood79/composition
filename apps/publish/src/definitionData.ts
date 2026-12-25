@@ -13,9 +13,13 @@
  * and nothing is installed.
  */
 import { provideDefaultValidationLists } from "../../../packages/shared/src/catalog/designSystem/library";
-import { codeExecutionVocabulary } from "../../../packages/shared/src/catalog/document/executionVocabulary";
 import { definitionDataScope } from "../../../packages/shared/src/catalog/scope/definitionGroups";
 import type { CatalogLibraryScope } from "../../../packages/shared/src/catalog/scope/libraryScope";
+import {
+  declareBindingTypes,
+  installBindings,
+  installWholeBindingTable,
+} from "../../../packages/shared/src/catalog/scope/scopedBindingSource";
 import {
   installOrigins,
   installWholeOriginLibrary,
@@ -37,7 +41,8 @@ let wholeInstalled = false;
 /** 결정 4 — set when a visitor's tab read a row its scope did not install: its next load is whole. */
 const WHOLE_NEXT_LOAD = "composition:definitions:whole";
 
-function wholeNextLoad(): boolean {
+/** This tab read something its scope did not install: this load installs everything. */
+export function wholeNextLoad(): boolean {
   try {
     return sessionStorage.getItem(WHOLE_NEXT_LOAD) === "1";
   } catch {
@@ -63,6 +68,7 @@ export function installWholeDefinitionData(
     import("../../../packages/shared/src/catalog/scope/wholeDefinitionData").then(
       (data) => {
         installWholeRuleTable(data.COMPONENT_RULES_TABLE);
+        installWholeBindingTable(data.PRIMITIVE_BINDINGS);
         installWholeOriginLibrary(
           data.REUSABLE_ORIGIN_DEFINITIONS,
           data.REUSABLE_ORIGIN_TEMPLATES,
@@ -99,14 +105,12 @@ export async function installDocumentDefinitions(
   }
   const installed = [requests.file.core, ...(await requests.bundles)];
   declareRuleRows(requests.file.table.ruleNames);
+  declareBindingTypes(requests.file.table.bindingTypes);
   for (const data of installed) {
+    installBindings(data.bindings);
     installStoredRuleRows(data.rules);
     installOrigins(data);
   }
-  // (the vocabulary is made here: the bindings · the interaction specs are whole in every build)
-  provideDefaultValidationLists({
-    ...requests.file.lists,
-    ...codeExecutionVocabulary(),
-  });
+  provideDefaultValidationLists(requests.file.lists);
   return definitionDataScope(requests.needs, requests.file.table, installed);
 }

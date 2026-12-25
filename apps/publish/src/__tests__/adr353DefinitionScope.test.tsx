@@ -21,10 +21,9 @@ import { prepareDesignSystemLibrary } from "../../../../packages/shared/src/cata
 // (the built-in set's stored form — written over the whole default table: read here, in the
 //  reference graph. A Publish tab receives a set as data, shipped with the site.)
 import { SHADCN_DESIGN_SYSTEM } from "../../../../packages/shared/src/catalog/designSystem/shadcn";
-import {
-  LIBRARY_CONTRACT_VERSION,
-  type CatalogDocument,
-  type CatalogLibrary,
+import type {
+  CatalogDocument,
+  CatalogLibrary,
 } from "../../../../packages/shared/src/catalog/document/types";
 import { CatalogPreviewSession } from "../../../../packages/shared/src/catalog/runtime/catalogPreviewSession";
 import { renderCatalogDom } from "../../../../packages/shared/src/catalog/runtime/domBinding.runtime";
@@ -35,124 +34,15 @@ import {
   generatePublishDefinitionData,
   type PublishDefinitionData,
 } from "../../../../packages/shared/src/catalog/scope/publishDefinitionData";
+import { documentOf, draw, type DrawTools } from "./support/adr353Documents";
 
 const BASE = "https://definitions.test/";
 const CONFIG = "__COMPOSITION_DEFINITION_DATA__";
-const PROJECT = "project:project:defs";
-
 const sample = (name: string) =>
   readFileSync(
     resolve(import.meta.dirname, "fixtures/adr353", `${name}.json`),
     "utf8",
   );
-
-/** A project whose one page holds one node of `definitionId` (with `props` written on it). */
-function documentOf(
-  definitionId: string,
-  props: Readonly<Record<string, unknown>> = {},
-): CatalogDocument {
-  const entries = [
-    {
-      kind: "project",
-      id: PROJECT,
-      name: "Defs",
-      pageIds: ["project:page:home"],
-      definitionIds: [],
-      overrideIds: [],
-      themeIds: [],
-      tokenIds: [],
-      stateVariableIds: [],
-      interactionIds: [],
-      assetIds: [],
-    },
-    {
-      kind: "page",
-      id: "project:page:home",
-      route: "/",
-      name: "Home",
-      children: ["project:node:body"],
-    },
-    {
-      kind: "node",
-      id: "project:node:body",
-      definitionId: "lib:definition:type-body",
-      children: ["project:node:one"],
-      props: {},
-      visual: {},
-      sizing: {},
-      descendantOverrides: [],
-    },
-    {
-      kind: "node",
-      id: "project:node:one",
-      definitionId,
-      children: [],
-      props: Object.fromEntries(
-        Object.entries(props).map(([key, value]) => [
-          key,
-          { kind: "set", value },
-        ]),
-      ),
-      visual: {},
-      sizing: {},
-      descendantOverrides: [],
-    },
-  ];
-  return {
-    format: "composition-catalog",
-    schemaVersion: 1,
-    libraryContractVersion: LIBRARY_CONTRACT_VERSION,
-    revision: 0,
-    projectId: PROJECT,
-    rootId: PROJECT,
-    entries: Object.fromEntries(entries.map((entry) => [entry.id, entry])),
-  } as unknown as CatalogDocument;
-}
-
-interface DrawTools {
-  CatalogPreviewSession: typeof CatalogPreviewSession;
-  renderCatalogDom: typeof renderCatalogDom;
-  NullLayoutEngine: typeof NullLayoutEngine;
-  catalogThemeState: typeof catalogThemeState;
-  renderToStaticMarkup: typeof renderToStaticMarkup;
-}
-
-/** The page of `document` drawn with `library` — or why it could not be. */
-function draw(
-  tools: DrawTools,
-  document: CatalogDocument,
-  library: CatalogLibrary,
-): string {
-  const session = new tools.CatalogPreviewSession(library, {
-    requestSnapshot: () => {},
-    engine: () => new tools.NullLayoutEngine(),
-    viewport: { width: 1280, height: 800 },
-    locale: "en-US",
-    theme: tools.catalogThemeState,
-    applyTheme: () => {},
-    standalone: true,
-  });
-  try {
-    const receipt = session.receive({
-      type: "CATALOG_SNAPSHOT",
-      version: 1,
-      projectId: document.projectId,
-      revision: document.revision,
-      document,
-    });
-    if (receipt.kind !== "snapshot") return "refused";
-    const { root, pageRecord } = session;
-    if (!root || !pageRecord) return "no page";
-    return tools.renderToStaticMarkup(
-      tools.renderCatalogDom(root, pageRecord, { slotMode: "page" }),
-    );
-  } catch (error) {
-    // (a part that cannot stand alone throws with the whole install too — the two are compared)
-    return `threw:${error instanceof Error ? error.message : String(error)}`;
-  } finally {
-    session.dispose();
-  }
-}
 
 const REFERENCE: DrawTools = {
   CatalogPreviewSession,
@@ -245,6 +135,7 @@ async function mountApp(graph: Awaited<ReturnType<typeof publishGraph>>) {
 const SEAMS = [
   "../../../../packages/shared/src/catalog/designSystem/defaultRuleTableSource",
   "../../../../packages/shared/src/catalog/document/originLibrarySource",
+  "../../../../packages/shared/src/catalog/bindings/primitiveBindingSource",
 ] as const;
 
 /** A Publish tab: the seams' Publish bodies, the build's data behind `fetch`. */
@@ -259,6 +150,11 @@ async function publishGraph() {
     SEAMS[1],
     () =>
       import("../../../../packages/shared/src/catalog/scope/scopedOriginLibrarySource"),
+  );
+  vi.doMock(
+    SEAMS[2],
+    () =>
+      import("../../../../packages/shared/src/catalog/scope/scopedBindingSource"),
   );
   requested = [];
   failing = new Set();
@@ -670,6 +566,34 @@ describe("a Publish tab with a document's definition data (ADR-353 Phase 3)", ()
         expect(installedRows(graph).length).toBe(data.table.ruleNames.length),
       );
       expect(sessionStorage.getItem("composition:definitions:whole")).toBe("1");
+      await app.settle(() =>
+        expect(app.host.querySelector(".react-aria-Body")).not.toBeNull(),
+      );
+      expect(app.host.querySelector("[role=alert]")).toBeNull();
+      expect(app.host.textContent).toContain("Button");
+    } finally {
+      await app.unmount();
+      warn.mockRestore();
+    }
+  }, 300_000);
+
+  // (Phase 4 — the binding table is installed like the rule table: the same miss, the same way back)
+  it("a missing binding in a mounted view: the whole data, and the same page drawn again", async () => {
+    projectText = sample("simple");
+    const graph = await publishGraph();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const app = await mountApp(graph);
+    try {
+      const bindings =
+        await import("../../../../packages/shared/src/catalog/bindings/index");
+      expect(() => bindings.getPrimitiveBinding("Gantt")).toThrow(
+        /binding of Gantt is not installed/,
+      );
+      await app.settle(() =>
+        expect(installedRows(graph).length).toBe(data.table.ruleNames.length),
+      );
+      expect(sessionStorage.getItem("composition:definitions:whole")).toBe("1");
+      expect(bindings.getPrimitiveBinding("Gantt")).toBeDefined();
       await app.settle(() =>
         expect(app.host.querySelector(".react-aria-Body")).not.toBeNull(),
       );

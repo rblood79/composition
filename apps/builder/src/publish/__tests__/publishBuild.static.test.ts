@@ -61,15 +61,24 @@ describe("Publish 단독 빌드", () => {
     expect(publish.publicDir).toBe(false);
   });
 
-  it("Publish 빌드는 Builder 의 청크 묶음을 쓰지 않는다 — 제 묶음은 부팅 모듈 · 모든 문서가 받는 core · family 가 같이 쓰는 RAC 셋 (ADR-353)", async () => {
+  it("Publish 빌드는 Builder 의 청크 묶음을 쓰지 않는다 — 제 묶음은 부팅 모듈 · 모든 문서가 받는 core · family 가 같이 쓰는 RAC · feature unit (ADR-353)", async () => {
     const builder = groupNamesOf(await resolved(builderConfig));
     const publish = groupNamesOf(await resolved(publishConfig));
     expect(builder.length).toBeGreaterThan(0);
-    expect(publish).toEqual([
-      "publish-boot-data",
-      "publish-core",
-      "publish-rac-shared",
-    ]);
+    // (ADR-353 Phase 4 — three per feature unit: the unit's own, what other chunks import too, and of
+    //  that what other DOM families reach)
+    expect(
+      publish.filter((name) => !name.startsWith("publish-feature-")),
+    ).toEqual(["publish-boot-data", "publish-core", "publish-rac-shared"]);
+    expect(
+      publish.filter((name) => name.startsWith("publish-feature-")).sort(),
+    ).toEqual(
+      ["data", "edit", "rules"].flatMap((unit) => [
+        `publish-feature-${unit}`,
+        `publish-feature-${unit}-base`,
+        `publish-feature-${unit}-shared`,
+      ]),
+    );
     expect(publish.filter((name) => builder.includes(name))).toEqual([]);
   });
 
@@ -157,7 +166,7 @@ describe("Publish 단독 빌드", () => {
   // ADR-353 Phase 3 — the Publish build reads the rule table · the origin library through the two
   // seams' Publish bodies. A name the whole body exports and the Publish body lacks would be an
   // undefined import in the Publish build only.
-  it("Publish 빌드가 바꿔 묶는 이음매 둘 — 범위판이 전체판의 export 를 모두 낸다", async () => {
+  it("Publish 빌드가 바꿔 묶는 이음매 — 범위판이 전체판의 export 를 모두 낸다", async () => {
     const plugins = ((await resolved(publishConfig)).plugins ?? [])
       .flat()
       .map((plugin) => (plugin as { name?: string } | null)?.name);
@@ -167,13 +176,20 @@ describe("Publish 단독 빌드", () => {
     const exportsOf = (file: string) =>
       [
         ...readFileSync(file, "utf8").matchAll(
-          /export (?:function|const|class|let) ([\w$]+)|export \{[^}]* as ([\w$]+) \}/g,
+          /export (?:function|const|class|let) ([\w$]+)|export \{([^}]*)\}/g,
         ),
       ]
-        .map((match) => match[1] ?? match[2])
+        .flatMap((match) =>
+          match[1]
+            ? [match[1]]
+            : match[2]!
+                .split(",")
+                .map((name) => name.trim().split(" as ").pop()!)
+                .filter(Boolean),
+        )
         .sort();
     const seams = Object.entries(PUBLISH_DEFINITION_SEAMS);
-    expect(seams).toHaveLength(2);
+    expect(seams).toHaveLength(3);
     for (const [whole, scoped] of seams) {
       const names = exportsOf(whole);
       expect(names.length, whole).toBeGreaterThan(0);

@@ -4,7 +4,7 @@
  * check and the panel's offer refuse them on a Panel that does not collapse (one answer for both).
  */
 import { describe, expect, it } from "vitest";
-import { CAPABILITY_REGISTRY } from "../capabilityRegistry";
+import { CAPABILITY_REGISTRY } from "../capabilityRegistryWhole";
 import { declaredRefusal } from "../constraints";
 import { IMPLICIT_STATE_SOURCES } from "../../state/implicitState";
 

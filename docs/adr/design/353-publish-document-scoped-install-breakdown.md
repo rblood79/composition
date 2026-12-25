@@ -378,7 +378,21 @@ Phase 2 ~ 4 는 서로 독립으로 배포할 수 있다. 한 Phase 가 Gate 를
 | 3 Preview 범위   | Phase 2 부터 Publish 는 문서가 쓰는 컴포넌트만 받는다 — Builder 안의 Preview 는 어떻게 할까 (2026-12-25 Phase 2 착수 전 질문) | 「전체 설치 유지」                         | Preview · Builder · 테스트는 전체 범위로 설치한다 (결정 3 본문 그대로). 문서 범위는 Publish 만. 두 범위의 결과 동일성은 G1 · G2 가 대조한다                                                                    |
 | (리뷰 밖 보강분) | 결정 7 의 S2 기준 차이 보관 (`8a147fa803`) 은 리뷰 Round 2 뒤에 더해져 판독을 받지 않았다 — 어떻게 다룰까                     | 「포함 — Phase 3 Gate 실측으로 판정」      | 추가 판독 없이 실행 범위에 둔다. 차이 복원이 G1 (revision · CSS 원문 일치) · G4 (전송량이 실제로 줄 때만) 를 넘지 못하면 전체 동봉으로 남긴다                                                                  |
 
-아직 열린 것: 5 (받는 단위 — Phase 4 뒤 여러 페이지 표본을 잰 다음) · 6 (CSS — §10.8 의 몫 58 ~ 64 kB 를 근거로 Phase 4 뒤).
+**추가 확정 (2026-12-25, Phase 3 종결 · Phase 4 사전 실측 뒤의 질문).**
+
+| 결정                       | 질문                                                                                                                                     | 답                              | 뜻                                                                                                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| binding 범위 설치          | Phase 3 의 원래 범위에 있던 binding 범위 설치를 어떻게 할까 (상한 25.6 kB · 로드 때 파생 상수 11 묶음)                                   | 「Phase 4 와 함께」             | Phase 3 은 rule 표 · origin 으로 닫는다. binding 은 Phase 4 에서 같은 모듈을 고칠 때 가른다                                                                                            |
+| 1 의 허용 폭 (전체 팔레트) | Phase 4 는 어느 범위로 가르든 팔레트 148 종 문서가 +3 % 를 넘는다 (가르는 부대 비용 2 ~ 10 kB — §14.1). 단순 문서는 최대 −165 kB 더 준다 | 「허용 폭 +4 % · Phase 4 전체」 | 전체 팔레트 문서의 끝까지 받은 JS 허용 폭을 +3 % → **+4 %** (1,426,980 B × 1.04 = 1,484,059 B) 로 넓힌다. 데이터 엔진 · type 기능 · binding 을 모두 가른다. +4 % 도 넘으면 다시 묻는다 |
+
+**확정 (2026-12-25, Phase 4 뒤 — 고른 선택지의 원문).**
+
+| 결정        | 답                 | 뜻                                                                                                                                                                      |
+| ----------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 5 받는 단위 | 「문서 단위 유지」 | 페이지 단위 (Phase 5 · §3.10) 는 하지 않는다. 근거는 §14.6 의 상한 — 여러 페이지 문서를 빌드로 잰 값은 아니다                                                           |
+| 6 CSS       | 「한 장 유지」     | CSS 분할 (Phase 6 · §3.11) 은 하지 않는다. 결정 7 의 CSS 차이 전송은 그 계약 (순서 · 원문) 에 묶여 있어 (§13.8) 적용하지 않는다 — 내장 shadcn 동봉 CSS 는 전체를 보낸다 |
+
+남은 Phase 는 7 이다.
 
 ## 9. 리뷰 반영 기록
 
@@ -1032,7 +1046,7 @@ Phase 3 의 사전 측정에서 둘이 나왔다 — push 된 Phase 2 (`8374a349
 - 전체 테스트: shared 4,985 · Publish 113 · Builder 의 unit 프로젝트 12,991 건 통과 ((3) 의 묶음 설정 전 상태 — 그 뒤 바뀐 것은 빌드 설정과 그 게이트뿐이다). `pnpm test:publish-scope` · 세 패키지 type-check · `pnpm run codex:preflight` 13/13 통과.
 - 브라우저 (배포 빌드 · Playwright — 실행자):
   - 배포 빌드의 Builder (Chrome 159) 에서 새 프로젝트에 13 종 (Text · Button · Table · Tabs · AlertDialog · InlineAlert · Menu · Slider · Form · Select · DatePicker · Checkbox · TextArea) 을 놓고 Compare 의 Preview 와 헤더의 Publish 를 열었다 — 둘 다 102 노드 · 같은 글자 · 버튼 7 · 입력 7, Publish 가 요청한 family 는 15 개다. `sideEffects` 선언과 전체 설치의 자리 이동은 배포 빌드의 tree-shaking 에만 닿아 dev 서버로는 보이지 않는다 — 그래서 배포 빌드로 봤다. console 의 404 둘은 하니스의 정적 서버가 SPA 경로 (`/dashboard`) 에 `404.html` 을 404 상태로 답한 것이다 (Builder 쪽은 주소로 확인, 자산 요청 실패 0).
-  - Phase 1 빌드와 10 회씩 대조: Chrome 159 · WebKit 27.2 모두 표본 셋의 DOM 같음 · 화면 캡처 320 장 차이 0 · 오류 0.
+  - Phase 1 빌드와 10 회씩 대조: Chrome 159 · WebKit 27.2 모두 표본 셋의 DOM 같음 (전체 팔레트는 간트 「오늘 선」 위치 값만 다르다) · 화면 캡처 320 장 차이 0 · 오류 0.
   - 조작: 누를 수 있는 요소 (단순 1 · 폼 4 · 전체 팔레트 95) 를 열고 닫는 동안 family 누락 0 · 오류 0 — Phase 2 와 같은 수다.
   - 요청 실패: WebKit 에서 core 청크가 한 번 실패하면 첫 로드는 빈 화면이고 새로고침에 열린다. Chrome 에서 family 청크 (`button`) · `publish-rac-shared` 청크가 한 번 실패하면 앱이 다시 요청해 첫 로드에 열린다. 계속 실패하는 family 는 전과 같이 오류 화면이다 (§12.6).
 - 독립 확인 (evaluator) 은 다시 하지 않았다 — 사용자에게 보이는 동작은 바꾸지 않았고 (받는 양과 청크 구성만), Phase 2 의 확인 1 회는 이미 썼다. Phase 3 끝의 확인이 이 상태 위에서 돈다.
@@ -1173,15 +1187,15 @@ Phase 3 의 사전 측정에서 둘이 나왔다 — push 된 Phase 2 (`8374a349
 
 **구현자** — 배포 빌드 (`dist-phase3e` — 판독 수리 뒤), Playwright · Chrome 159 · WebKit 27.2:
 
-| 무엇                                                              | 결과                                                                                                                |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Phase 1 빌드와 렌더 대조 — 표본 셋 × 10 회 × 두 브라우저          | DOM 같음 (단순 7 · 폼 54 · 전체 팔레트 989 노드) · 화면 캡처 320 장 차이 0 · 오류 0                                 |
-| 표본 문서의 조작 (누를 수 있는 요소를 열고 닫기)                  | 단순 1 · 폼 4 · 전체 팔레트 95 — family 누락 0 · 오류 0 (두 브라우저)                                               |
-| 범위 탭의 toast (`sample-simple-toast.json`)                      | toast 가 뜨고 페이지가 남는다 · 요청은 `scope.json` + 정의별 자료 3                                                 |
-| 다른 디자인 시스템 (`sample-simple-shadcn.json`)                  | 버튼 radius 8 px (기본 9999 px) · 전체 자료 청크 + 힌트 표를 받고 `scope.json` 은 받지 않는다 · 오류 0              |
-| 요청을 한 번 실패시키기                                           | `scope.json` (두 브라우저) · 정의별 자료 · 전체 자료 청크 (Chrome) · 진입 청크 (WebKit) — 모두 첫 로드에 열린다     |
-| family 청크를 계속 막기 (폼 · 전체 팔레트의 `date`)               | Phase 2 와 같다 — 「프로젝트를 불러올 수 없습니다」 와 다시 시도 (빈 화면 아님)                                     |
-| 배포 빌드의 Builder → Compare 의 Preview · 헤더의 Publish (13 종) | 둘 다 102 노드 · 같은 글자 · Publish 가 요청한 family 21 개 (오류 셋은 하니스 서버의 SPA 경로 404 — §12.11 과 같다) |
+| 무엇                                                              | 결과                                                                                                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 1 빌드와 렌더 대조 — 표본 셋 × 10 회 × 두 브라우저          | DOM 같음 (단순 7 · 폼 54 · 전체 팔레트 989 노드 — 전체 팔레트는 간트 「오늘 선」 위치 값만 다르다) · 화면 캡처 320 장 차이 0 · 오류 0 |
+| 표본 문서의 조작 (누를 수 있는 요소를 열고 닫기)                  | 단순 1 · 폼 4 · 전체 팔레트 95 — family 누락 0 · 오류 0 (두 브라우저)                                                                 |
+| 범위 탭의 toast (`sample-simple-toast.json`)                      | toast 가 뜨고 페이지가 남는다 · 요청은 `scope.json` + 정의별 자료 3                                                                   |
+| 다른 디자인 시스템 (`sample-simple-shadcn.json`)                  | 버튼 radius 8 px (기본 9999 px) · 전체 자료 청크 + 힌트 표를 받고 `scope.json` 은 받지 않는다 · 오류 0                                |
+| 요청을 한 번 실패시키기                                           | `scope.json` (두 브라우저) · 정의별 자료 · 전체 자료 청크 (Chrome) · 진입 청크 (WebKit) — 모두 첫 로드에 열린다                       |
+| family 청크를 계속 막기 (폼 · 전체 팔레트의 `date`)               | Phase 2 와 같다 — 「프로젝트를 불러올 수 없습니다」 와 다시 시도 (빈 화면 아님)                                                       |
+| 배포 빌드의 Builder → Compare 의 Preview · 헤더의 Publish (13 종) | 둘 다 102 노드 · 같은 글자 · Publish 가 요청한 family 21 개 (오류 셋은 하니스 서버의 SPA 경로 404 — §12.11 과 같다)                   |
 
 **다른 에이전트 (evaluator)** — chrome-devtools-mcp, 배포 빌드의 Publish (`localhost:4370`) 와 이 worktree 의 dev 서버 (`localhost:5175`). 결론은 넘기지 않고 보여야 하는 것만 넘겼다:
 
@@ -1191,3 +1205,105 @@ Phase 3 의 사전 측정에서 둘이 나왔다 — push 된 Phase 2 (`8374a349
 - 증거: run `20261225-045541-adr-353-phase-0-6-1-16-g0` 의 `artifacts/phase3/` (`compare-3e-*.json` · `g3-3e-*.json` · `extra-3e-*.json` · `fail-3e-*.json` · `smoke-3e.json` · `load-phase3e-*.json`) · `artifacts/evaluator-phase3/`.
 
 **마지막 검사**: 판독 수리의 원복 RED 3 행 (set 사이트가 범위 경로 · 셸 행 없음 · 부분 표 위의 set) 이 모두 잡혔다 (바이트 복원 확인). `pnpm test:publish-scope` 통과 (shared scope 53 · Publish 122 · 빌드 게이트 32) · `pnpm run codex:preflight` 13/13 · `pnpm docs:stale-symbols` 0.
+
+## 14. Phase 4 기록 (2026-12-25)
+
+### 14.1 사전 실측
+
+Phase 3 빌드 (`413380c06d`) 에 sourcemap 을 내고 단순 · 폼 표본을 Chrome precise coverage 로 열었다 (§10.3 과 같은 방법 — `coverage.mjs` · `phase4/untouched.mjs` · `phase4/split-probe.mjs`).
+
+- **진입 (첫 로드) 모듈 858 개 중 482 개는 단순 · 폼 어느 쪽도 함수를 하나도 실행하지 않는다.** 폴더별 (단독 gzip · 압축 전 코드 기준이라 비율로 읽는다): `catalog/runtime` 88 모듈 · `collections` 46 · `catalog/bindings` 175 · `catalog/resolution` 10 · `interactions` 33 · `catalog/document` 27 · 아이콘 자료 1 · 달력 (`@internationalized`) 11 · 차트 계산 10.
+- **그 모듈을 한 청크로 떼면** (진입이 여전히 정적으로 import — 크기만 본다):
+
+| 뗀 것                                                      | 모듈 | 진입 (665,149 B 에서) |   뗀 청크 | 가르는 부대 비용 |
+| ---------------------------------------------------------- | ---: | --------------------: | --------: | ---------------: |
+| 실행하지 않은 모듈 전부                                    |  481 |  500,450 B (−164,699) | 172,664 B |          7,965 B |
+| 데이터 (collections · 바인딩 계산 · 표 상태 · 시간축 · 열) |   65 |   595,686 B (−69,463) |  71,578 B |          2,115 B |
+| `catalog/runtime` 의 것                                    |   88 |   617,748 B (−47,401) |  52,330 B |          4,929 B |
+| binding                                                    |  175 |   651,150 B (−13,999) |  16,270 B |          2,271 B |
+| `interactions`                                             |   33 |    658,241 B (−6,908) |   8,537 B |          1,629 B |
+
+- 실행한 모듈이 그 모듈을 정적으로 import 하는 자리 (frontier) 는 415 모듈이다. importer 별: `bindings/index.ts` 169 · `catalogPreviewSession` 36 · `domBinding.runtime` 32 · `catalogTableController` 31 (session 이 무조건 만든다) · `componentInteractionSpecs` 29 · `resolver` 27 · `compositionRoot` 25 · `presence` 18 · `validation` 13 · `catalogPreviewInteractions` 13 · `graph` 10.
+- **전체 팔레트의 허용 폭과 부딪힌다.** 지금 +2.87 % (여유 1.8 kB) 인데, 가르는 부대 비용 (청크 사이 import · export 목록 — 데이터만 2.1 kB · 전부 8.0 kB) 과 대리 모듈이 진입에 더해진다. 전체 팔레트 문서는 뗀 것을 모두 다시 받으므로 그만큼 늘어난다 — 어느 범위로 가르든 +3 % 를 넘는다. **사용자 결정 (2026-12-25): 허용 폭을 +4 % 로 넓히고 Phase 4 전체를 한다** (§8).
+
+### 14.2 구현 — 데이터 엔진 · 규칙 실행 · 편집 unit
+
+**설계와 달라진 것.** §3.5 의 「type 기능 · 데이터 엔진」 은 등록부에 기여를 등록하는 모양이었다. 데이터 쪽은 core 넷의 호출 자리가 700 곳이 넘어 (§10.13) 등록부로 옮기면 그만큼 고쳐야 한다. 대신 **Publish 빌드가 core 가 읽는 모듈만 대리 모듈로 바꾼다** — Builder · Preview · 테스트의 소스는 그대로다.
+
+- `apps/builder/vite.publishFeatures.ts` — `coreImporters` 가 unit 의 모듈을 import 하면 생성한 대리 모듈 (함수는 `featureExport(모듈, 순번)`, 글자 상수 · 재수출은 그대로) 을 준다. unit 마다 설치 모듈 하나가 진짜 함수를 넣는다. 설치되지 않은 함수를 부르면 `CatalogFeatureNotInstalledError` (`scope/featureSlots.ts`).
+- 대리 모듈은 함수 · 글자 상수만 싣는다. 객체 · class 를 읽는 core 가 있으면 그 모듈은 unit 에 들어가지 않는다 (값이 두 벌이 되면 `===` 가 갈린다). 상수 몇 개는 옆 파일로 옮겼다 (`comparisonKinds` 는 되돌렸다 — `tableColumnProps` · `viewQueryNone` · `ganttViewOnly` · `limitTargets`), `CollectionStore` 는 생성 함수를 더했다.
+- **unit 과 모듈은 생성기가 정한다** (`apps/builder/scripts/publish-features-manifest.mjs` → `scope/generated/publishFeatures.json`, `pnpm generate:publish-features` · `--check` 는 pre-push): 경로 규칙 → 첫 로드에 있음 → core 가 읽는 이름이 모두 함수 · 글자 상수 (비교 `===` 에 쓰면 제외) → 대리 모듈 그래프에서 정의 411 개 × prop 선택지를 그려, 그 unit 을 설치하지 않는 문서에서 불리는 모듈 · 로드 때 불리는 모듈 제외.
+- **따라가는 모듈 (`followers`)**: unit 모듈을 읽고 unit 안의 것만 import 하는 모듈 (`filterScopeSession`) 은 그 unit 의 청크에 들어가고 진입에서 빠진다 — 진입에 두면 설치 모듈과 feature 청크가 서로를 import 한다.
+- **문서가 어느 unit 을 쓰나** (`scope/featureNeeds.ts`): `data` — 바인딩 · collection · 보기 · endpoint · 계산 필드 · 필드의 `validate` 규칙, 또는 table · gantt · schedule · filterbar family. `rules` — interaction, 또는 collection 의 업무 동작 (데이터 엔진과 함께). `edit` — 없음 (Publish 는 편집하지 않는다).
+- **설치는 문서 검증 앞이다** (`openProject.ts` `prepare`) — 검증이 데이터 함수를 읽는다. 부팅 (`boot.ts`) 이 같은 요청을 먼저 보낸다.
+- **누락 (결정 4 · 8 (나))**: rule 행과 같은 길 — 모든 unit 과 전체 자료를 받고, 마운트된 화면이면 실패한 채우기를 다시 한 뒤 다시 그린다 (`CatalogPreviewSession.retryFailedFills`).
+- **청크**: unit 마다 셋 — unit 자신 · 다른 청크도 import 하는 것 (`-shared`) · 그중 데이터가 아닌 family 가 닿는 것과 그 닫힘 (`-base`, 4 kB). 서로를 import 하지 않는다 (`publishFirstLoad.build.test.ts` 가 순환을 본다).
+
+**표 controller 는 필요할 때 만든다** (`catalogTableController` 는 class 라 대리 모듈로 실을 수 없다). core 는 생성 함수 `createCatalogTableController` 만 부르고, 그 함수가 설치됐을 때 (`featureReady` — `scope/featureSlots.ts`) session 이 controller 를 만든다. 필터 구독 · 되살리기 표시 (`restoreDue`) 는 session 이 가진다. Builder · Preview 는 함수가 늘 있어 전과 같이 생성자에서 만든다.
+
+**binding 범위 설치** (사용자 결정 2026-12-25 「Phase 4 와 함께」). binding 은 함수가 없는 값 (201 종 · JSON 왕복이 같다) 이라 대리 모듈이 아니라 정의 자료의 길을 쓴다.
+
+- 이음매 `bindings/primitiveBindingSource.ts` — Builder · Preview 는 전체 표 `primitiveBindingTable.ts`, Publish 빌드는 `scope/scopedBindingSource.ts` 로 바꾼다 (rule 표 · origin library 에 이은 세 번째 이음매).
+- 정의 자료에 binding 이 함께 실린다 — 그 정의의 type 과 정의를 만들 때 읽는 등록 정보의 type. 공용 바탕의 것과 binding 을 선언한 type 이름 목록은 `scope.json` 에 있다. 선언됐는데 설치되지 않은 type 을 읽으면 `CatalogBindingNotInstalledError` — rule 행과 같은 누락 경로다.
+- 실행 어휘 (`LibraryValidationLists`) 도 `scope.json` 에 싣는다. 이를 위해 capability 등록부를 binding 과 무관한 부분 (`CONCEPT_CAPABILITY_REGISTRY`) 과 type 마다 지연해 만드는 항목 (`capabilityEntryOf`) 으로 나눴다. 전체 등록부 `capabilityRegistryWhole.ts` 는 Builder · 테스트만 import 한다.
+- `scope.json` 은 27.3 → 36.2 kB gzip, 전체 자료 청크는 97 kB (`WHOLE_DEFINITION_BYTES`).
+
+**검증에서 잡힌 것** (앞의 검사가 지나친 순서대로):
+
+| 잡은 검사              | 결함                                                                                                                                           | 고침                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 조작 sweep (복구 끔)   | unit 청크와 shared 청크의 순환 — 설치 배열이 초기화 전의 값 (`undefined`) 을 담아 Tree 펼치기에서 `n is not a function`                        | shared 를 import 닫힘으로 닫는다                     |
+| 조작 sweep             | 핸들러만 읽는 함수 (Tree 펼치기 → `bindsHierarchy`)                                                                                            | 그 모듈은 진입에 남긴다 (`KEPT`)                     |
+| 조작 sweep (WebKit 만) | unit 설치를 문서 검증 뒤에 기다렸다 — Chrome 은 부팅의 선요청이 먼저 도착해 가려졌다                                                           | 검증 앞으로 (`prepare`)                              |
+| 누락 주입 (`<App />`)  | 실패한 페이지 채우기의 재시도가 아무것도 하지 않았다 — `fillShown` 은 `hasPendingFill` 로 먼저 돌아가는데 그 값은 실패한 root 를 세지 않는다   | 실패 root 를 직접 채운다                             |
+| 생성기의 간헐 실패     | vitest 의 디스크 변환 캐시 (`node_modules/.vitest-cache`) 에 다른 manifest 의 대리 import 가 남았다 — 캐시 키는 파일 글이지 manifest 가 아니다 | features 설정에서 `fsModuleCache: false`             |
+| 판독 전 코드 대조      | 추적이 못 보는 작성값 — 필드 `validate` · collection 의 업무 동작 · Menu 선택 (column chooser 판정) · `showWhen` · 상태 변수                   | 기능 감지 (`validate` · `action`) 또는 `KEPT`        |
+| 복구 테스트            | controller 를 조건부로 만든 뒤, 첫 화면이 필터 구독으로 controller 를 불렀다                                                                   | 구독을 session 메서드로 (controller 가 생길 때 연결) |
+| 청크 순환 게이트       | 설치 모듈과 data unit 청크의 순환                                                                                                              | `followers`                                          |
+| 조작 sweep             | 데이터 없는 문서의 Menu 선택 · 펼침 값 저장이 controller 를 불렀다                                                                             | controller 가 있을 때만 (`tablesIfReady`)            |
+| shared 전체 스위트     | code view 생성기가 binding 색인 파일을 글자로 읽었다 — 표를 옮기며 비었다                                                                      | 생성기가 `primitiveBindingTable.ts` 를 읽는다        |
+| 판독                   | 바인딩 없는 정적 Select 의 값 모양 (`repeat`) 안 Meter · ProgressBar 가 `data` 없이 행의 한계값 함수를 불렀다                                  | `repeat` 노드를 감지해 `data` 를 설치                |
+
+`KEPT` (unit 에 넣지 않는 것): `view/comparison` (`showWhen`) · `recordVariables` (상태 변수 · `{{ }}`) · `columnChooser` (Menu 선택) · `hierarchy` (Tree 펼치기).
+
+**검증**: G2 — 정의 411 × 선택지를 「그 문서가 설치하는 unit 만」 으로 그린 markup = 전부 설치 (`adr353FeatureScope.test.tsx`), 표본 셋이 복구 없이 열린다. G5 — `adr353FeatureRecovery.test.tsx` (둘째 페이지 Gantt 를 채우는 중 누락 → 복구 · 파일 요청 1 회 · 복구를 끄면 드러남), binding 누락은 `adr353DefinitionScope.test.tsx`. `repeat` 값 모양은 정의를 단독으로 그려서는 닿지 않아 따로 고정했다 (수리 전 RED). 원복 RED 6 행 (family 조건 · `validate` · collection 업무 동작 감지, 재시도 경로, 검증 앞 설치, binding 누락 handler). 배포 빌드 조작 sweep (복구 끔 · Chrome 159 · WebKit 27.2 · origin/main 합친 빌드): 표본 넷 (단순 · 폼 · 데이터 없는 팔레트 100 종 · 팔레트 148 종) 을 누르기 · 입력 · 제출 · 이동 · 크기 바꾸기 · 차트 가리킴 (전체 팔레트 44 곳) — 누락 0 · 오류 0.
+
+**G3 의 정적 검사** (§11.7 · §12.7 · §13.8 에서 넘긴 것): `scope/__tests__/adr353OpenedOrigins.static.test.ts` — catalog 의 runtime · resolution · rule 과 컴포넌트가 상수 id · 이름으로 library 를 읽는 자리 (`library.rules|templates|definitions.get` · 상수 `projectTemplate`) 는 `openedOrigins.ts` 의 선언 (또는 자기 type 의 rule) 에 있어야 한다. `Dialog` 의 Modal 선언과 `Gantt` 의 template 선언을 지우면 RED 다. 선언은 옮기지 않고 한 파일에 둔다. 이름으로 읽는 rule 표의 행은 G2 (범위 행만으로 그리기) 가 본다.
+
+### 14.3 G4 — 크기와 시간
+
+**합치기 전 (Phase 1 · 3 과 같은 base `413380c06d`)** — 최종 빌드를 Phase 1 · Phase 3 빌드와 번갈아 두 번 (Chrome 159 · Fast 4G · CPU 4 배 · HTTP/2 · cold · 3 회 중앙값, 1 분 부하 평균 1.4 ~ 2.3 — `measure-load.mjs`, `phase4/load-final-*.json`).
+
+| 표본        | 첫 화면 Phase 1 → 3 → 4 (두 번)                | 수신 JS + 정의 자료 (첫 화면 전 / 끝까지) | 판정                                             |
+| ----------- | ---------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| 단순        | 2,880·2,799 → 2,145·2,139 → **2,017·2,009 ms** | 614,092 B                                 | 목표 ≤ 704 kB 통과 (기준 1,005,659 B 의 −38.9 %) |
+| 폼          | 3,068·2,990 → 2,713·2,696 → **2,584·2,570 ms** | 856,997 B                                 | 3 초 안                                          |
+| 전체 팔레트 | 4,610·4,555 → 4,604·4,575 → **4,600·4,606 ms** | 1,062,130 B / 1,472,818 B                 | +3.21 % (허용 +4 % = 1,484,059 B)                |
+
+- 정적 closure: Publish 진입 559,572 B (Phase 3 665,149 B) · Builder 초기 1,669,777 B · Preview 진입 107,832 B (Phase 2 보강 값 대비 Builder +45 B · Preview 같음).
+- Phase 1 빌드와 렌더 대조 (Chrome 159 · WebKit 27.2, 5 회씩 + Chrome 전체 팔레트 10 회): 화면 캡처 차이 0 (전체 팔레트 51 장 = 전 높이) · 오류 0 · DOM 같음. 대조에서 뺀 것: 빌드 · 로드마다 다른 id 와 asset 주소, 간트 「오늘 선」 위치, recharts 의 빈 `radiusAxis` 층 순서 (Phase 1 빌드 혼자서도 실행마다 두 순서가 나온다).
+
+**origin/main 합친 뒤** (`da2a3e2790` — ADR-352 차트 · ADR-354, 표본은 contract 110). 크기는 §14.4 의 수리까지 든 최종 빌드, 시간은 수리 전 빌드 (수리는 로드 때 하는 일을 바꾸지 않는다).
+
+| 표본        | 첫 화면  | 수신 JS + 정의 자료 (첫 화면 전 / 끝까지) | 판정                                        |
+| ----------- | -------- | ----------------------------------------- | ------------------------------------------- |
+| 단순        | 2,062 ms | 614,658 B                                 | 목표 ≤ 704 kB 통과                          |
+| 폼          | 2,674 ms | 857,618 B                                 | 3 초 안                                     |
+| 전체 팔레트 | 4,957 ms | 1,063,220 B / **1,481,695 B**             | +3.83 % — 허용 1,484,059 B 까지 **2,364 B** |
+
+- 전체 팔레트가 합치기 전보다 약 8.9 kB 늘어난 것은 origin/main 의 차트 변경 (ADR-352) 이다. 여유가 2.3 kB 라 차트 · 팔레트에 코드가 더 늘면 결정 1 의 허용 폭을 넘는다 — 넘으면 다시 묻는다.
+- 합친 뒤의 시간은 다른 세션이 함께 쓰는 기계에서 잰 1 회다 (1 분 부하 3.3). 전체 팔레트가 합치기 전 수치보다 느린 것은 빌드 차이가 아니다 — 같은 시점에 번갈아 두 번 재면 합치기 전 4,989 · 4,942 ms, 합친 뒤 4,921 · 4,936 ms (`phase4/load-ab-full-*.json`). G4 기준 (Phase 0 의 5,101 ms 에서 +5 %) 안이다.
+- `presence.ts` 는 가르지 않는다 — §10.13 은 「목표에 못 미치는 만큼만」 가르기로 했고 단순 문서는 목표를 89 kB 여유로 통과했다.
+
+### 14.4 판독 (실행 범위 끝 1 회 + 수리 검증 1 회)
+
+reviewer — 막는 문제 (CRITICAL · HIGH) 0. MEDIUM 1 (위 표의 `repeat` — 실행으로 재현) · LOW 1 (`<App />` 의 실패 화면 조건에 `CatalogBindingNotInstalledError` 가 빠져 복구 중 오류 화면이 잠깐 보인다 — 실제로 binding 이 빠지는 문서는 찾지 못했다). 둘 다 고쳤고 수리 검증에서 HIGH 0 — 닫는다. LOW deferred: 렌더 중의 binding 누락을 직접 지나는 테스트가 없다.
+
+### 14.5 독립 확인 (evaluator · 2026-12-25)
+
+빌드된 Publish (`dist-phase4p`) 와 이 worktree 의 dev Builder — 완료 기준 6 개와 Builder 회귀 모두 PASS · FAIL 0 · BLOCKED 0. 범위: full 표본의 표에는 정렬 · 선택 설정이 없어 Builder 에서 만든 Employees 표를 export 해 같은 빌드로 확인했다. 차트 44 개 중 43 개가 가리킴에 반응하고 남은 1 개 (게이지) 는 이전 빌드와 대조하지 않았다. 청크를 500 으로 답한 상태의 데이터 표 정렬은 확인하지 않았다. CPU throttle 은 걸지 않았다. 증거는 run `artifacts/eval/p4/` (로컬).
+
+### 14.6 마무리 검사와 결정 5 의 재료 (2026-12-25)
+
+- 전체 테스트: Builder unit · unit-forks 13,091 통과 (실패 0) · shared 4,993 통과 + 부하 때 시간 초과 2 건 (`adr348SizeOmission` · `waterfallPlacement` 의 setup hook — 단독 15/15 통과). `pnpm run codex:preflight` 13/13 · `pnpm docs:stale-symbols` 0.
+- 페이지 단위 (결정 5) 가 문서 단위보다 더 줄일 수 있는 상한 — **단일 문서 실측에서 뺀 값이고 여러 페이지 문서를 빌드로 잰 것은 아니다**: 첫 페이지가 단순 표본 (614,658 B) 일 때, 다른 페이지가 폼 표본이면 약 243 kB (857,618 B 의 28 %), 팔레트 148 종이면 약 867 kB (1,481,695 B 의 59 %). Height 를 작성하지 않은 페이지는 shell 이 될 수 있어 미룰 수 있고 (`fixedPageFrame`), Height 가 내용에 달린 작성값인 페이지는 부팅 때 받는다.

@@ -110,10 +110,10 @@ if [ -n "$CSS_MATCHED" ]; then
 fi
 
 # ── ADR-353 Publish 범위 설치 ─────────────────────────────────────────────────
-# Publish 가 받는 것은 문서의 범위다 (Phase 2 — DOM 구현 · Phase 3 — rule 행과 origin). catalog · 컴포넌트 · Publish 앱 · Publish 빌드가 바뀐
+# Publish 가 받는 것은 문서의 범위다 (Phase 2 — DOM 구현 · Phase 3 — rule 행과 origin · Phase 4 — 데이터 · 규칙 unit). catalog · collections · interactions · 컴포넌트 · Publish 앱 · Publish 빌드가 바뀐
 # push 는 범위 설치와 전체 설치가 같은지 (G1 · G2), 복구 (G5), 산출물 사실 (G6) 을 본다
 # (PERF_RATCHET 과 무관 — 기본 켬). 실패 즉시 exit 1.
-PUBLISH_SCOPE_PATHS='^(packages/shared/src/(catalog|components)/|apps/publish/|apps/builder/(vite\.(publish\.config|publishDefinitions|shared)\.ts$|publish/|src/publish/|scripts/publish-first-load-modules\.mjs$))'
+PUBLISH_SCOPE_PATHS='^(packages/shared/src/(catalog|collections|components|interactions)/|apps/publish/|apps/builder/(vite\.(publish\.config|publishDefinitions|publishFeatures|shared)\.ts$|publish/|src/publish/|scripts/publish-(first-load-modules|features-manifest)\.mjs$))'
 PUBLISH_SCOPE_MATCHED=""
 if [ "$CHANGED" = "__ALL__" ]; then
   PUBLISH_SCOPE_MATCHED="__ALL__"

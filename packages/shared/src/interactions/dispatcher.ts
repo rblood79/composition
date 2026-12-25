@@ -22,7 +22,7 @@
  */
 import {
   COMMON_CAPABILITIES,
-  CAPABILITY_REGISTRY,
+  capabilityEntryOf,
   type CapabilityDef,
 } from "./capabilityRegistry";
 import {
@@ -635,7 +635,7 @@ function findCapability(
   componentType: string,
   capability: string,
 ): CapabilityDef | undefined {
-  const own = CAPABILITY_REGISTRY[componentType]?.capabilities;
+  const own = capabilityEntryOf(componentType)?.capabilities;
   return own?.[capability] ?? COMMON_CAPABILITIES[capability];
 }
 

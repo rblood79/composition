@@ -17,23 +17,13 @@ import type {
   CatalogLimitPart,
   FieldOption,
 } from "../catalog/document/types";
+import {
+  LIMIT_TARGET_GONE,
+  LIMIT_TARGET_PENDING,
+  LIMIT_TARGET_AMBIGUOUS,
+} from "./limitTargets";
 
-/** A limit cell the caller could not read because the row it is read from is not there. */
-export const LIMIT_TARGET_GONE: unique symbol = Symbol("limit-target-gone");
-/**
- * ADR-343 Decision 8 — a limit cell read through a reference whose target has not come yet (loading):
- * not an absent step. A grade that needs it waits (empty) — it is never read as 「normal」.
- */
-export const LIMIT_TARGET_PENDING: unique symbol = Symbol(
-  "limit-target-pending",
-);
-/**
- * ADR-347 Decision 2 — a limit cell read through a reference whose value more than one target row
- * holds: no row is the limit's (not the first of them). The grade is 「unknown」, as a gone row's.
- */
-export const LIMIT_TARGET_AMBIGUOUS: unique symbol = Symbol(
-  "limit-target-ambiguous",
-);
+export { LIMIT_TARGET_GONE, LIMIT_TARGET_PENDING, LIMIT_TARGET_AMBIGUOUS };
 export type LimitCell =
   | unknown
   | typeof LIMIT_TARGET_GONE

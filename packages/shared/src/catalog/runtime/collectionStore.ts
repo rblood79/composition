@@ -1324,3 +1324,11 @@ function applyOrder(
     }) ?? items
   );
 }
+
+/**
+ * A collection's store. (A function beside the class: a Publish tab without data holds the session
+ * that makes stores but not this module — a stand-in carries a function, not a class. ADR-353 Phase 4.)
+ */
+export function createCollectionStore(): CollectionStore {
+  return new CollectionStore();
+}

@@ -195,6 +195,29 @@ for (const [file, chunk] of chunks) {
   const first = /(?:from|import)"\.\/([^"]+)"/.exec(chunk.code)?.[1];
   if (first !== entryName) entryLate.push(file.replace(/-[\w-]{8}\.js$/, ""));
 }
+// ADR-353 Phase 4 — the feature chunks (the units and what they share with other chunks) are in no
+// static import cycle: a chunk of a cycle that runs first reads values that are not there yet — the
+// install arrays held `undefined` (2026-12-25).
+const isFeatureChunk = (file) =>
+  /publish-feature-|composition-feature-/.test(file);
+const reaches = (from, to) => {
+  const seen = new Set();
+  const queue = [...(chunks.get(from)?.imports ?? [])];
+  while (queue.length) {
+    const file = queue.pop();
+    if (file === to) return true;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    queue.push(...(chunks.get(file)?.imports ?? []));
+  }
+  return false;
+};
+const featureChunks = [...chunks.keys()].filter(isFeatureChunk);
+const features = {
+  chunks: featureChunks.length,
+  cyclic: featureChunks.filter((file) => reaches(file, file)).sort(),
+};
+
 // ADR-353 Phase 3 — the definition data: JSON files beside the chunks, and the whole data's chunk.
 const dataFiles = output
   .filter(
@@ -230,6 +253,7 @@ process.stdout.write(
     gzip,
     artifact,
     entryFirst: { chunks: entryImporters, late: entryLate.sort() },
+    features,
     definitionData: {
       folders: [...new Set(dataFiles.map((name) => name.split("/")[1]))].length,
       files: dataFiles.length,

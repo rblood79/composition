@@ -42,15 +42,29 @@ function primitiveEntry(
   //   placeable 단일성 (ADR-148 HC#3: 같은 type 의 primitive/reusable 중 한쪽만 palette).
   panel: Omit<PanelMeta, "placeable"> & { placeable?: boolean },
 ): Extract<ComponentCatalogEntry, { kind: "primitive" }> {
-  const binding = getPrimitiveBinding(type) as PrimitiveBinding;
   return {
     kind: "primitive",
     type,
     family,
     cutover,
-    binding,
+    // (read when asked: a Publish tab holds the bindings of what its document uses — ADR-353)
+    get binding() {
+      return getPrimitiveBinding(type) as PrimitiveBinding;
+    },
     panel: { ...panel, placeable: panel.placeable ?? true },
   };
+}
+
+/** `entry` with another panel — a spread would read its binding now. */
+function withPanel(
+  entry: ComponentCatalogEntry,
+  panel: PanelMeta,
+): ComponentCatalogEntry {
+  const copy = Object.defineProperties(
+    {},
+    Object.getOwnPropertyDescriptors(entry),
+  ) as ComponentCatalogEntry;
+  return Object.assign(copy, { panel });
 }
 
 /**
@@ -2032,7 +2046,7 @@ export const componentCatalog: readonly ComponentCatalogEntry[] = [
     entry.kind === "primitive" &&
     (PALETTE_REUSABLE_ORIGIN_TYPE_SET.has(entry.type) ||
       NESTED_REUSABLE_ORIGIN_TYPE_SET.has(entry.type))
-      ? { ...entry, panel: { ...entry.panel, placeable: false } }
+      ? withPanel(entry, { ...entry.panel, placeable: false })
       : entry,
   ),
   ...REUSABLE_ENTRIES,

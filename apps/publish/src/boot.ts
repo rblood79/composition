@@ -15,6 +15,8 @@
  * file names (`definitionRequests.ts`), or the whole data's chunk. The app asks at the same addresses
  * (one request each for the tab).
  *
+ * ADR-353 Phase 4 — and the feature units the document uses (`featureInstall.ts`).
+ *
  * Keep the imports to the ones below — this chunk must not reach the app's.
  */
 import {
@@ -26,14 +28,22 @@ import {
   definitionDataConfig,
   scopedDefinitionRequests,
 } from "./definitionRequests";
+import { documentFeatureUnits, installFeatureUnits } from "./featureInstall";
 
-/** Start the requests of these DOM families (unknown names are no family). */
-function startFamilies(names: readonly string[]): void {
+/**
+ * Start the requests of these DOM families (unknown names are no family) and of the feature units a
+ * document of those families uses (ADR-353 Phase 4).
+ */
+function startFamilies(names: readonly string[], document: unknown): void {
   for (const name of names)
     if (Object.hasOwn(CATALOG_DOM_FAMILY_LOADERS, name))
       void CATALOG_DOM_FAMILY_LOADERS[name as CatalogDomFamilyName]().catch(
         () => {},
       );
+  if (document)
+    void installFeatureUnits(documentFeatureUnits(document, names)).catch(
+      () => {},
+    );
 }
 
 /**
@@ -69,14 +79,27 @@ async function startDocumentRequests(text: string): Promise<void> {
           file.designSystem !== undefined,
         ).catch(() => undefined)
       : undefined;
-  if (scoped) return startFamilies(scoped.needs.domFamilies);
+  if (scoped) return startFamilies(scoped.needs.domFamilies, document);
   if (config && document)
     void import("../../../packages/shared/src/catalog/scope/wholeDefinitionData").catch(
       () => {},
     );
   const { CATALOG_DOM_FAMILY_HINTS } =
     await import("../../../packages/shared/src/catalog/scope/generated/domFamilyHints");
-  startFamilies(catalogDomFamilyHintsOf(text, CATALOG_DOM_FAMILY_HINTS));
+  startFamilies(
+    catalogDomFamilyHintsOf(text, CATALOG_DOM_FAMILY_HINTS),
+    // (the dev server ships no units — and a text that is no project file names no document)
+    document ?? safeDocument(text),
+  );
+}
+
+/** The document of a project file's text — where `fileOf` was not asked (no definition data shipped). */
+function safeDocument(text: string): unknown {
+  try {
+    return (JSON.parse(text) as { document?: unknown } | null)?.document;
+  } catch {
+    return undefined;
+  }
 }
 
 /** `CATALOG_PROJECT_REQUEST_KEY` (`catalogProject.ts` — `projectRequestScript.static.test.ts` keeps them equal). */

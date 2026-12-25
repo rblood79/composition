@@ -82,6 +82,12 @@ export type DocumentFeature =
   | "formula"
   | "interaction"
   | "designSystem"
+  /** A field's own `validate` conditions (they run over the data views' evaluator). */
+  | "validation"
+  /** A collection's business actions (a Do of a Table menu runs them — no rule needed). */
+  | "action"
+  /** A node repeated per row — the rows are a binding's, or a static list's own items. */
+  | "repeat"
   | `do:${string}`;
 
 /**
@@ -100,19 +106,34 @@ export function documentFeatures(document: unknown): Set<DocumentFeature> {
     if (typeof record.opcode === "string") features.add(`do:${record.opcode}`);
     for (const key in record) opcodes(record[key]);
   };
+  // (`validate` is a prop wherever a prop can be written — a node, an instance's override, a
+  //  definition of the project: the scan is deep.)
+  const validation = (value: unknown): boolean => {
+    if (!value || typeof value !== "object") return false;
+    if (Array.isArray(value)) return value.some(validation);
+    const record = value as Record<string, unknown>;
+    for (const key in record)
+      if (key === "validate" || validation(record[key])) return true;
+    return false;
+  };
   const entries = entriesOf(document);
   for (const id in entries) {
     const entry = entries[id] as Record<string, unknown> | null | undefined;
     if (!entry || typeof entry !== "object") continue;
+    if (!features.has("validation") && validation(entry))
+      features.add("validation");
     switch (entry.kind) {
       case "node":
         if (entry.binding) features.add("binding");
+        if (entry.repeat) features.add("repeat");
         break;
       case "collection": {
         features.add("collection");
         const schema = entry.schema as { formula?: unknown }[] | undefined;
         if (Array.isArray(schema) && schema.some((field) => field?.formula))
           features.add("formula");
+        if (Array.isArray(entry.actions) && entry.actions.length)
+          features.add("action");
         break;
       }
       case "endpoint":

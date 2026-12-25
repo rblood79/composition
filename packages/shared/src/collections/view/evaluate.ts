@@ -171,7 +171,9 @@ export interface ViewRunResult {
  * — one `contains` over the searchable Columns' fields): a `suffix` format sends it as its
  * `searchParam`, and it is never a column's own condition (a candidate-values view keeps it).
  */
-export const VIEW_SEARCH_CONDITION = VIEW_SEARCH_CONDITION_ID;
+// (a re-export, not a constant of this module: a Publish tab without data reads the id from
+//  `cellReading.ts` and never receives this module — ADR-353 Phase 4)
+export { VIEW_SEARCH_CONDITION_ID as VIEW_SEARCH_CONDITION } from "./cellReading";
 
 /** A condition's verdict on a row: it holds · it does not · it is skipped (passes every row). */
 export type ViewVerdict = "match" | "miss" | "skip";
@@ -981,7 +983,7 @@ function withoutOwnConditions(
                 (item): (ViewCondition | ViewConditionGroup)[] =>
                   "items" in item
                     ? [strip(item)]
-                    : item.id !== VIEW_SEARCH_CONDITION &&
+                    : item.id !== VIEW_SEARCH_CONDITION_ID &&
                         item.fields.length > 0 &&
                         item.fields.every((path) =>
                           own.has(JSON.stringify(path)),

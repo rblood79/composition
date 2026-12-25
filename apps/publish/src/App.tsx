@@ -36,13 +36,22 @@ import {
 import { createPublishedSession } from "./catalogSession";
 import { CatalogDomFamilyBoundary } from "../../../packages/shared/src/catalog/runtime/domFamilyBoundary";
 import {
+  CatalogBindingNotInstalledError,
+  setBindingMissHandler,
+} from "../../../packages/shared/src/catalog/scope/scopedBindingSource";
+import {
   CatalogRuleNotInstalledError,
   setRuleRowMissHandler,
 } from "../../../packages/shared/src/catalog/scope/scopedRuleTableSource";
 import {
+  CatalogFeatureNotInstalledError,
+  setFeatureMissHandler,
+} from "../../../packages/shared/src/catalog/scope/featureSlots";
+import {
   installWholeDefinitionData,
   markWholeNextLoad,
 } from "./definitionData";
+import { installEveryFeatureUnit } from "./featureInstall";
 import { catalogScopeRecovery, openCatalogProject } from "./openProject";
 import { usePublishStrings } from "./i18n";
 import { PublishErrorBoundary } from "./PublishErrorBoundary";
@@ -352,23 +361,34 @@ export function App() {
   //     again from the start (결정 8 (가));
   //   - read by a mounted view: the same session is drawn again — its path · values · submissions are
   //     the session's and stay; no rule runs twice.
+  //   ADR-353 Phase 4 — the same for a function of a feature unit the document did not install: every
+  //   unit is installed, and a page whose fill stopped at the miss is filled again.
   useEffect(() => {
-    setRuleRowMissHandler((type) => {
+    const warned = new Set<string>();
+    const missed = (what: string) => {
       markWholeNextLoad();
-      console.warn(
-        `[publish] the rule row of ${type} was not installed for this document — the next load installs every definition`,
-      );
+      if (!warned.has(what)) {
+        warned.add(what);
+        console.warn(
+          `[publish] ${what} was not installed for this document — the next load installs everything`,
+        );
+      }
       const state = lifecycle.current;
       if (!catalogScopeRecovery() || state.wholeRecovery) return;
       const started = state.generation;
       const mounted = state.shown === started;
       if (!mounted) state.wholeRetry = started;
-      state.wholeRecovery = installWholeDefinitionData().then(
+      state.wholeRecovery = Promise.all([
+        installWholeDefinitionData(),
+        installEveryFeatureUnit(),
+      ]).then(
         () => {
           // (another file was opened meanwhile: its load is the one that counts)
           if (state.generation !== started) return;
-          if (mounted) setRedraw((count) => count + 1);
-          else if (state.source !== undefined) void load(state.source);
+          if (mounted) {
+            state.accepted?.session.retryFailedFills();
+            setRedraw((count) => count + 1);
+          } else if (state.source !== undefined) void load(state.source);
         },
         (cause: unknown) => {
           state.wholeRecovery = undefined;
@@ -378,8 +398,15 @@ export function App() {
           setError(cause instanceof Error ? cause.message : String(cause));
         },
       );
-    });
-    return () => setRuleRowMissHandler(undefined);
+    };
+    setRuleRowMissHandler((type) => missed(`the rule row of ${type}`));
+    setBindingMissHandler((type) => missed(`the binding of ${type}`));
+    setFeatureMissHandler((module) => missed(`feature module ${module}`));
+    return () => {
+      setRuleRowMissHandler(undefined);
+      setBindingMissHandler(undefined);
+      setFeatureMissHandler(undefined);
+    };
   }, [load, lifecycle]);
   useEffect(() => {
     injectGoogleFontsCss();
@@ -415,7 +442,9 @@ export function App() {
           key={`${view!.key}:${redraw}`}
           fallback={(cause) =>
             // (a missing rule row: the whole data is on its way, and this view is drawn again)
-            cause instanceof CatalogRuleNotInstalledError &&
+            (cause instanceof CatalogRuleNotInstalledError ||
+              cause instanceof CatalogFeatureNotInstalledError ||
+              cause instanceof CatalogBindingNotInstalledError) &&
             lifecycle.current.wholeRecovery ? (
               <p role="status">{t("loadingProject")}</p>
             ) : // (the load's own error is shown above — one error screen, not two)

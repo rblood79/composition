@@ -19,7 +19,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const BINDINGS = join(REPO, "packages/shared/src/catalog/bindings/index.ts");
+const BINDINGS = join(
+  REPO,
+  "packages/shared/src/catalog/bindings/primitiveBindingTable.ts",
+);
 export const CODE_VIEW_COMPONENT_FILES_OUT = join(
   REPO,
   "packages/shared/src/codeView/generated/componentFiles.ts",
@@ -39,7 +42,7 @@ function catalogTypes() {
   ))
     for (const name of m[1].split(","))
       if (name.trim()) fileOf.set(name.trim(), m[2]);
-  const block = /const PRIMITIVE_BINDINGS[^=]*= \{([\s\S]*?)\n\};/.exec(
+  const block = /export const PRIMITIVE_BINDINGS[^=]*= \{([\s\S]*?)\n\};/.exec(
     source,
   )?.[1];
   if (!block) throw new Error("PRIMITIVE_BINDINGS not found");

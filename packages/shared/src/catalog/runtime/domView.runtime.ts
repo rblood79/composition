@@ -135,10 +135,10 @@ export function catalogPreviewRuntime(
       session.tables.tableColumnFilter(tableId, racKey),
     setTableColumnFilter: (tableId, racKey, condition) =>
       session.tables.setTableColumnFilter(tableId, racKey, condition),
-    searchTable: (tableId, text) => session.tables.searchTable(tableId, text),
-    treeTable: (tableId, by) => session.tables.treeTable(tableId, by),
+    searchTable: (tableId, text) => session.searchTable(tableId, text),
+    treeTable: (tableId, by) => session.treeTable(tableId, by),
     chooseTableColumns: (menuId, keys) =>
-      session.tables.chooseTableColumns(menuId, keys),
+      session.chooseTableColumns(menuId, keys),
     rememberRuntimeProps: (id, patch) =>
       session.rememberRuntimeProps(id, patch),
     tableColumnState: {
@@ -189,7 +189,7 @@ export function catalogPreviewRuntime(
       session.tables.filterBarDo(recordId, write, value),
     filterBarApplied: (recordId) => session.tables.filterBarApplied(recordId),
     subscribeFilterScopes: (listener) =>
-      session.tables.scopes.subscribe(listener),
+      session.subscribeFilterScopes(listener),
     pages: (collectionId) => session.pages(collectionId),
     moreLoaded: (collectionId, ownerId) =>
       session.moreLoaded(collectionId, ownerId),

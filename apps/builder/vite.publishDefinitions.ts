@@ -28,6 +28,10 @@ export const PUBLISH_DEFINITION_SEAMS: Readonly<Record<string, string>> = {
     SHARED,
     "scope/scopedRuleTableSource.ts",
   ),
+  [resolve(SHARED, "bindings/primitiveBindingSource.ts")]: resolve(
+    SHARED,
+    "scope/scopedBindingSource.ts",
+  ),
   [resolve(SHARED, "document/originLibrarySource.ts")]: resolve(
     SHARED,
     "scope/scopedOriginLibrarySource.ts",
@@ -41,7 +45,9 @@ export function publishDefinitionSeams(): Plugin {
     async resolveId(source, importer, options) {
       if (
         !importer ||
-        !/(?:defaultRuleTableSource|originLibrarySource)$/.test(source)
+        !/(?:defaultRuleTableSource|originLibrarySource|primitiveBindingSource)$/.test(
+          source,
+        )
       )
         return null;
       const resolved = await this.resolve(source, importer, {
@@ -55,11 +61,11 @@ export function publishDefinitionSeams(): Plugin {
 }
 
 /**
- * The compressed size of the whole definition data's chunk (the rule table · the origin library as
- * modules — measured 2026-12-25). A document whose bundles add up to more takes that chunk
+ * The compressed size of the whole definition data's chunk (the rule table · the binding table ·
+ * the origin library as modules — measured 2026-12-25). A document whose bundles add up to more takes that chunk
  * (`publishFirstLoad.build.test.ts` keeps this near the built chunk's size).
  */
-export const WHOLE_DEFINITION_BYTES = 77_000;
+export const WHOLE_DEFINITION_BYTES = 97_000;
 
 interface GeneratedData {
   table: { ids: string[]; bundles: number[] } & Record<string, unknown>;

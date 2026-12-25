@@ -10,6 +10,8 @@ export interface DefinitionData {
   readonly trees: Readonly<Record<string, readonly string[]>>;
   /** Stored rule rows by type name. */
   readonly rules: Readonly<Record<string, unknown>>;
+  /** Primitive bindings by type name (JSON data). */
+  readonly bindings: Readonly<Record<string, unknown>>;
   /** Reusable origin definitions. */
   readonly originDefinitions: readonly LibraryDefinition[];
   /** Origin templates, as a library takes them. */
@@ -26,6 +28,8 @@ export interface DefinitionScopeTable {
   readonly domFamilies: readonly string[];
   /** Every row name of the build-time rule table (a row not installed throws when read). */
   readonly ruleNames: readonly string[];
+  /** Every type of the build-time binding table (likewise). */
+  readonly bindingTypes: readonly string[];
   /** Definition → the definitions it brings (its template tree's · its part rules' · the declared). */
   readonly needs: readonly (readonly number[])[];
   /** Definition → the DOM families of everything a record of it is an instance of. */

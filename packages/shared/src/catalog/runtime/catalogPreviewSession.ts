@@ -24,7 +24,8 @@ import {
 } from "./resizableStorage";
 import { catalogLayoutStateKey } from "./pageLayout";
 import {
-  CatalogTableController,
+  createCatalogTableController,
+  type CatalogTableController,
   type CatalogTableHost,
 } from "./catalogTableController";
 import { CATALOG_NO_TABLE_STATE } from "./tableState";
@@ -247,7 +248,8 @@ const CATALOG_EMPTY_FILTER_TREE = {
 import { catalogRuntimeData, type CatalogRuntimeData } from "./catalogData";
 import { normalizeRows } from "../../collections/intake/normalizeRows";
 import {
-  CollectionStore,
+  createCollectionStore,
+  type CollectionStore,
   levelKey,
   overlayRows,
   type ListKey,
@@ -256,6 +258,8 @@ import {
   type RowKey,
   type StorePosition,
 } from "./collectionStore";
+import { featureReady } from "../scope/featureSlots";
+import type { CatalogFilterScopeChange } from "./filterScopeSession";
 import { intakeQueryItems } from "../../collections/intake/queryItems";
 import { coerceDateText } from "../../state/dateValueEditing";
 import {
@@ -511,6 +515,8 @@ function withoutSort(state: CatalogTableState): CatalogTableState | undefined {
 /** ADR-338 — the list of the rows a collection's references read (`syncReferenceList`). */
 const REFERENCE_LIST: ListKey = "reference";
 const NO_CELL_KEYS: ReadonlySet<string> = new Set();
+
+type CatalogFilterScopeListener = (change: CatalogFilterScopeChange) => void;
 
 /**
  * ADR-248 4e-6 Preview: the iframe's catalog session. The replica graph comes from the Builder's
@@ -829,8 +835,57 @@ export class CatalogPreviewSession {
   private version = 0;
   private readonly listeners = new Set<() => void>();
 
+  private tableController: CatalogTableController | undefined;
+  /**
+   * ADR-353 — the controller where this tab can make one: a Publish document without the data unit
+   * has none (it holds no Table · no bound list), so what every document runs reads it through this.
+   */
+  private get tablesIfReady(): CatalogTableController | undefined {
+    return (
+      this.tableController ??
+      (featureReady(createCatalogTableController) ? this.tables : undefined)
+    );
+  }
   /** ADR-315 — the Tables' state · writes · menus (`catalogTableController.ts`). */
-  readonly tables: CatalogTableController;
+  get tables(): CatalogTableController {
+    if (!this.tableController) {
+      // (not ready: the call itself reports the miss — the app installs the unit and draws again)
+      const made = createCatalogTableController(this.tableHost());
+      this.tableController = made;
+      for (const listener of this.scopeListeners.keys())
+        this.scopeListeners.set(listener, made.scopes.subscribe(listener));
+    }
+    return this.tableController;
+  }
+  /** A filter bar scope's listeners — a controller made later takes them. */
+  private readonly scopeListeners = new Map<
+    CatalogFilterScopeListener,
+    (() => void) | undefined
+  >();
+  // (a component tells these for any selection · any search text, a Table's or not: a document
+  //  without the data unit has no Table to tell — ADR-353)
+  chooseTableColumns(menuId: string, keys: unknown): void {
+    this.tablesIfReady?.chooseTableColumns(menuId, keys);
+  }
+  searchTable(tableId: string, text: unknown): void {
+    this.tablesIfReady?.searchTable(tableId, text);
+  }
+  treeTable(tableId: string, by: unknown): void {
+    this.tablesIfReady?.treeTable(tableId, by);
+  }
+  /** ADR-320 Phase 5 — told when a bar's scope changes (a document without bars: never). */
+  subscribeFilterScopes(listener: CatalogFilterScopeListener): () => void {
+    this.scopeListeners.set(
+      listener,
+      this.tableController?.scopes.subscribe(listener),
+    );
+    return () => {
+      this.scopeListeners.get(listener)?.();
+      this.scopeListeners.delete(listener);
+    };
+  }
+  /** A root was built · a page filled: what the browser kept is taken at the next `changed()`. */
+  private restoreDue = true;
   /** ADR-353 — the scope of the library this session opened with (none = the whole library). */
   private readonly libraryScope: ReturnType<typeof libraryScope>;
   constructor(
@@ -838,7 +893,7 @@ export class CatalogPreviewSession {
     private readonly options: CatalogPreviewSessionOptions,
   ) {
     this.libraryScope = libraryScope(library);
-    this.tables = new CatalogTableController(this.tableHost());
+    void this.tablesIfReady;
     this.startDayClock();
     this.receiver = new CatalogPreviewReceiver(
       library,
@@ -883,8 +938,8 @@ export class CatalogPreviewSession {
       this.syncServices();
       if (update.invalidatedIds === "all") {
         this.runtime = new CatalogRuntime(update.graph);
-        this.tables.restoredTables.clear();
-        this.tables.searchedTables.clear();
+        this.tablesIfReady?.restoredTables.clear();
+        this.tablesIfReady?.searchedTables.clear();
         this.stagedRowWindows.clear();
         this.rowsSeen.clear();
         this.openState(update.graph.projectId);
@@ -900,7 +955,7 @@ export class CatalogPreviewSession {
       }
       // (ADR-320 Decision 4 — how the rows are served may have changed: the held filter trees
       //  are judged again before the request is made.)
-      if (this.currentRoot) this.tables.rejudgeFilters();
+      if (this.currentRoot) this.tablesIfReady?.rejudgeFilters();
       // (ADR-284: a view bound · changed in the document is another request for its endpoint.)
       this.loadRouted();
       this.changed();
@@ -1060,7 +1115,7 @@ export class CatalogPreviewSession {
         ];
         if (errors.length) console.error("[CatalogPreview] data:", ...errors);
         // (ADR-320 Decision 4 — the data definitions changed: the held filter trees again.)
-        this.tables.rejudgeFilters();
+        this.tablesIfReady?.rejudgeFilters();
       }
       // (ADR-338 — the rows its references read are asked for again too: a row may be new there.)
       for (const id of loadedAgain) this.syncReferenceList(id, true);
@@ -1178,7 +1233,7 @@ export class CatalogPreviewSession {
     if (!samePage) this.state?.enterPage(pageId);
     this.fillShown();
     // (ADR-320 Phase 5 — a link · the browser's back names other filter trees.)
-    this.tables.scopes.followAddress(this.pageId);
+    this.tablesIfReady?.scopes.followAddress(this.pageId);
     // Another path (`/detail/u1` → `/detail/u2`, or into the page): the `{{ params.… }}` readers
     // resolve again.
     if (this.currentRoot) {
@@ -1206,7 +1261,7 @@ export class CatalogPreviewSession {
    * tried again each time (the page shows its shell meanwhile).
    */
   private fillShown(): void {
-    this.tables.restoreDue = true;
+    this.restoreDue = true;
     const root = this.currentRoot;
     const pageId = this.pageId;
     if (!root || !pageId || !root.hasPendingFill) return;
@@ -1216,6 +1271,28 @@ export class CatalogPreviewSession {
       if (report.errors.length)
         console.error("[CatalogPreview] page fill:", ...report.errors);
     }
+  }
+  /**
+   * ADR-353 결정 8 (나) — fill the shown page's roots whose fill failed, once more: a Publish tab
+   * calls it after it installed the code a fill stopped at (`apps/publish/src/App.tsx`).
+   */
+  retryFailedFills(): void {
+    const root = this.currentRoot;
+    const pageId = this.pageId;
+    if (!root || !pageId) return;
+    // (not `fillShown`: it returns first when `hasPendingFill` is false, and that does not count
+    //  the roots whose fill failed)
+    const failed = root
+      .pendingFillRoots({ failed: true })
+      .filter((rootId) => root.pageOfRoot(rootId) === pageId);
+    if (!failed.length) return;
+    this.restoreDue = true;
+    for (const rootId of failed) {
+      const report = root.fill(rootId, { retryFailed: true });
+      if (report.errors.length)
+        console.error("[CatalogPreview] page fill:", ...report.errors);
+    }
+    this.changed();
   }
   /** The shown path's route params (`:id` segments of the page's route — `{{ params.id }}`). */
   get params(): Readonly<Record<string, string>> {
@@ -1339,7 +1416,8 @@ export class CatalogPreviewSession {
   /** ADR-325 — a collection's store (made at its first read). */
   private storeOf(collectionId: string): CollectionStore {
     let store = this.stores.get(collectionId);
-    if (!store) this.stores.set(collectionId, (store = new CollectionStore()));
+    if (!store)
+      this.stores.set(collectionId, (store = createCollectionStore()));
     return store;
   }
   /**
@@ -2990,7 +3068,8 @@ export class CatalogPreviewSession {
     const record = root?.domInputs.get(recordId);
     if (!root || record?.ruleId !== "Tree" || !Array.isArray(keys)) return;
     this.treeExpansion.set(recordId, keys.map(String));
-    if (!this.tables.tableTreeRequest(recordId)) return;
+    // (a Tree of written items in a document without the data unit: no server holds it)
+    if (!this.tablesIfReady?.tableTreeRequest(recordId)) return;
     this.loadRouted("filtering");
     const errors = root.refreshNodes(new Set([record.sourceId]));
     if (errors.length) console.error("[CatalogPreview] tree:", ...errors);
@@ -7178,9 +7257,9 @@ export class CatalogPreviewSession {
     this.runtimePropsWriter = write;
     this.readScheduleRuntime = read;
     if (this.options.tableStateStorage) this.restoreResizablePanels();
-    for (const tableId of [...this.tables.pendingSortEchoes])
+    for (const tableId of [...(this.tablesIfReady?.pendingSortEchoes ?? [])])
       this.tables.echoTableSort(tableId);
-    this.tables.echoColumnChoosers();
+    this.tablesIfReady?.echoColumnChoosers();
   }
   /**
    * ADR-318 Phase 5 (사용자 결정 5) — a Panel of a 「Remember sizes」 Group: the browser keeps its share
@@ -7644,7 +7723,7 @@ export class CatalogPreviewSession {
     return root;
   }
   private createRoot(): CatalogCompositionRoot {
-    this.tables.restoreDue = true;
+    this.restoreDue = true;
     return new CatalogCompositionRoot(
       this.runtime!,
       this.options.engine(),
@@ -8155,15 +8234,15 @@ export class CatalogPreviewSession {
   }
   private changed(): void {
     // (A root built · a page filled: its 「Remember state」 Tables take what the browser kept.)
-    if (this.tables.restoreDue) {
-      this.tables.restoreDue = false;
+    if (this.restoreDue) {
+      this.restoreDue = false;
       if (this.options.tableStateStorage) {
-        this.tables.restoreTableStates();
+        this.tablesIfReady?.restoreTableStates();
         this.restoreResizablePanels();
       }
-      this.tables.startTableSearches();
+      this.tablesIfReady?.startTableSearches();
     }
-    this.tables.syncColumnChoosers();
+    this.tablesIfReady?.syncColumnChoosers();
     this.version += 1;
     for (const listener of [...this.listeners]) listener();
   }

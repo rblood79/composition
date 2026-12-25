@@ -16,3 +16,6 @@ packages/shared/src/catalog/designSystem/__tests__/fixtures/shadcn-sheets/
 
 # ADR-353 G0 — the sample project files, as the Builder exported them (Phase 0: breakdown §10.1)
 apps/publish/src/__tests__/fixtures/adr353/
+
+# ADR-353 — publish-features-manifest.mjs owns the format (its --check compares bytes)
+packages/shared/src/catalog/scope/generated/publishFeatures.json

@@ -71,6 +71,7 @@ beforeAll(async () => {
     rules: await import("../../generated/componentRulesTable"),
     set: await import("../../designSystem/spectrum2"),
     families: await import("../../runtime/domFamilies"),
+    bindings: await import("../../bindings/primitiveBindingTable"),
     dependency: await import("../buildDependencyTable"),
     table: await import("../dependencyTable"),
     groups: await import("../buildDefinitionGroups"),
@@ -95,6 +96,8 @@ beforeAll(async () => {
         table,
         library: whole,
         ruleTable: reference.rules.COMPONENT_RULES_TABLE as never,
+        bindingTable: reference.bindings.PRIMITIVE_BINDINGS,
+        definitionIdOfType: reference.library.catalogTypeDefinitionId,
         originDefinitions: reference.origins.originDefinitions(),
         originTemplates: reference.origins.originLibraryTemplates(),
         domFamilies: reference.families.CATALOG_DOM_FAMILY_NAMES,
@@ -123,9 +126,15 @@ beforeAll(async () => {
     "../../document/originLibrarySource",
     () => import("../scopedOriginLibrarySource"),
   );
+  vi.doMock(
+    "../../bindings/primitiveBindingSource",
+    () => import("../scopedBindingSource"),
+  );
   const scoped = {
     rules: await import("../scopedRuleTableSource"),
     origins: await import("../scopedOriginLibrarySource"),
+    bindings: await import("../scopedBindingSource"),
+    wholeBindings: await import("../../bindings/primitiveBindingTable"),
     library: await import("../../document/codeCatalogLibrary"),
     needs: await import("../definitionGroups"),
     wholeRules: await import("../../generated/componentRulesTable"),
@@ -133,13 +142,16 @@ beforeAll(async () => {
       await import("../../document/generated/reusableOriginLibrary"),
   };
   const install = (data: DefinitionData) => {
+    scoped.bindings.installBindings(data.bindings);
     scoped.rules.installStoredRuleRows(data.rules);
     scoped.origins.installOrigins(data);
   };
   scopedOf = async (definitionIds) => {
     scoped.rules.resetScopedRuleTableForTest();
     scoped.origins.resetScopedOriginLibraryForTest();
+    scoped.bindings.resetScopedBindingsForTest();
     scoped.rules.declareRuleRows(built.table.ruleNames);
+    scoped.bindings.declareBindingTypes(built.table.bindingTypes);
     const needs = scoped.needs.documentDefinitionNeeds(
       documentOf(definitionIds),
       built.table,
@@ -179,6 +191,9 @@ beforeAll(async () => {
     }
   };
   scopedWhole = async () => {
+    scoped.bindings.installWholeBindingTable(
+      scoped.wholeBindings.PRIMITIVE_BINDINGS,
+    );
     scoped.rules.installWholeRuleTable(scoped.wholeRules.COMPONENT_RULES_TABLE);
     scoped.origins.installWholeOriginLibrary(
       scoped.wholeOrigins.REUSABLE_ORIGIN_DEFINITIONS,

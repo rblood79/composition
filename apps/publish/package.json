@@ -15,7 +15,8 @@
     "preview": "vite preview",
     "type-check": "node ../../scripts/tsc-native.mjs --noEmit",
     "lint": "eslint src/",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:features": "vitest run --config vitest.features.config.ts"
   },
   "dependencies": {
     "@composition/shared": "workspace:*",

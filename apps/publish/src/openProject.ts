@@ -11,6 +11,8 @@
  * (`requiredSetOf(...).domFamilies` — the dependency table carries them per definition) are installed
  * before the first screen. This app imports no family — a document without a Table does not receive
  * RAC's Table. A failed install falls back to every family, once (결정 8 (가)).
+ * Phase 4 narrows the feature code: the units the document uses (`featureInstall.ts`), installed with
+ * the library, before the checks.
  */
 import { prepareDesignSystemLibrary } from "../../../packages/shared/src/catalog/designSystem/library";
 import type {
@@ -39,7 +41,13 @@ import {
 import {
   installDocumentDefinitions,
   installWholeDefinitionData,
+  wholeNextLoad,
 } from "./definitionData";
+import {
+  documentFeatureUnits,
+  installEveryFeatureUnit,
+  installFeatureUnits,
+} from "./featureInstall";
 
 /**
  * Verification turns the fallback off to see a scoped failure as it is (ADR-353 결정 8 — a test
@@ -60,10 +68,23 @@ export function documentDomFamilies(
   library: CatalogLibrary,
 ): CatalogDomFamilyName[] {
   const known = new Set<string>(CATALOG_DOM_FAMILY_NAMES);
-  return requiredSetOf(
-    document,
-    buildDependencyTable(library),
-  ).domFamilies.filter((name): name is CatalogDomFamilyName => known.has(name));
+  return requiredSetOf(document, dependencyTableOf(library)).domFamilies.filter(
+    (name): name is CatalogDomFamilyName => known.has(name),
+  );
+}
+
+/** A library's dependency table, made once — the units and the families of a load both read it. */
+const dependencyTables = new WeakMap<
+  CatalogLibrary,
+  ReturnType<typeof buildDependencyTable>
+>();
+function dependencyTableOf(
+  library: CatalogLibrary,
+): ReturnType<typeof buildDependencyTable> {
+  let table = dependencyTables.get(library);
+  if (!table)
+    dependencyTables.set(library, (table = buildDependencyTable(library)));
+  return table;
 }
 
 /**
@@ -84,6 +105,33 @@ async function installDocumentDom(
       cause,
     );
     await installCatalogDomFamilies(CATALOG_DOM_FAMILY_NAMES);
+  }
+}
+
+/**
+ * ADR-353 Phase 4 — installs the feature units the document uses (the data engine · rule execution —
+ * `scope/featureNeeds.ts`), before the file is validated: the document's checks read functions of
+ * them. A tab that once called a function its units did not hold installs every unit (결정 4), and a
+ * unit that cannot be received falls back to every unit, once (결정 8 (가)).
+ */
+async function installDocumentFeatures(
+  document: CatalogDocument,
+  library: CatalogLibrary,
+): Promise<void> {
+  if (wholeNextLoad()) return installEveryFeatureUnit();
+  try {
+    // (a file the checks will refuse may not even give its families: then every unit, and the
+    //  checks say why)
+    await installFeatureUnits(
+      documentFeatureUnits(document, documentDomFamilies(document, library)),
+    );
+  } catch (cause) {
+    if (!catalogScopeRecovery()) throw cause;
+    console.warn(
+      "[publish] the document's feature units could not be installed — installing every unit",
+      cause,
+    );
+    await installEveryFeatureUnit();
   }
 }
 
@@ -137,6 +185,11 @@ function openWithLibrary(
         prepareDesignSystemLibrary(undefined, scope),
         loadThemeLadders(),
       ]);
+      if (!stale())
+        await installDocumentFeatures(
+          raw.content.document as CatalogDocument,
+          library,
+        );
       return library;
     },
     validate: (file, library) => {

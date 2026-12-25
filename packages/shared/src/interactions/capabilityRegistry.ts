@@ -26,9 +26,10 @@
 import { COMPONENT_INTERACTION_SPECS } from "./componentInteractionSpecs";
 import { deriveRegistry } from "./deriveRegistry";
 import {
-  catalogAccepts,
-  deriveReferenceCapabilities,
-} from "./referenceCapabilities";
+  primitiveRegistration,
+  primitiveRegistrationTypes,
+} from "../catalog/componentCatalog";
+import { deriveReferenceCapabilities } from "./referenceCapabilities";
 
 /**
  * ADR-201 Phase 3 — 파일 입력 2종의 When 축 (정의는 `concepts/files.ts` — `satisfies` 로 RAC prop
@@ -189,45 +190,62 @@ export const COMMON_CAPABILITIES: Readonly<Record<string, CapabilityDef>> = {
 } as const;
 
 /**
- * 컴포넌트별 선언. 키는 canonical 컴포넌트 `type` (composition-vocabulary.ts).
- *
- * `capabilities` 에는 공통 3종을 중복 선언하지 않는다 — `resolveCapabilities()` 가
- * 조회 시점에 병합한다.
- */
-/**
- * 컴포넌트별 선언. 키는 canonical 컴포넌트 `type` (composition-vocabulary.ts).
+ * 컴포넌트별 선언 중 RAC 개념에서 오는 것. 키는 canonical 컴포넌트 `type` (composition-vocabulary.ts).
  *
  * ADR-280 Phase 1 — 손으로 쓰지 않는다. RAC 개념 파일 (`concepts/*.ts`, 설치 d.ts `satisfies`)
  * 과 컴포넌트 spec (`componentInteractionSpecs.ts`) 에서 모듈 로드 때 한 번 유도한다.
  * `capabilities` 에는 공통 3종을 중복 선언하지 않는다 — `resolveCapabilities()` 가 조회 시점에
- * 병합한다.
+ * 병합한다. When (`events` · `groups` · `eventArgs` · `eventArgFields`) 은 여기가 전부다 —
+ * binding 에서 오는 것은 Do 뿐이다.
  */
-export const CAPABILITY_REGISTRY: Readonly<
+export const CONCEPT_CAPABILITY_REGISTRY: Readonly<
   Record<string, ComponentCapability>
-> = withReferenceCapabilities(deriveRegistry(COMPONENT_INTERACTION_SPECS));
+> = deriveRegistry(COMPONENT_INTERACTION_SPECS);
+
+const entries = new Map<string, ComponentCapability | undefined>();
 
 /**
- * ADR-287 — each type's reference API Do (`referenceCapabilities.ts`, from the binding `accepts`)
- * after its concepts' (a concept's prop and id win). A type with no concept gets an entry of Do only.
+ * One type's declaration: its concepts' entry with — ADR-287 — the type's reference API Do
+ * (`referenceCapabilities.ts`, from the binding `accepts`) after them (a concept's prop and id
+ * win). A type with no concept gets an entry of Do only. Read per type, so a tab that holds some
+ * types' bindings answers for those (ADR-353 Phase 4).
  */
-function withReferenceCapabilities(
-  concepts: Readonly<Record<string, ComponentCapability>>,
-): Readonly<Record<string, ComponentCapability>> {
-  const out: Record<string, ComponentCapability> = { ...concepts };
-  for (const [type, accepts] of catalogAccepts()) {
-    const entry = concepts[type];
-    const own = entry?.capabilities ?? {};
+export function capabilityEntryOf(
+  type: string,
+): ComponentCapability | undefined {
+  if (entries.has(type)) return entries.get(type);
+  const concept = CONCEPT_CAPABILITY_REGISTRY[type];
+  let entry = concept;
+  const registration = primitiveRegistration(type);
+  if (registration) {
+    const own = concept?.capabilities ?? {};
     const derived = deriveReferenceCapabilities(
       type,
-      accepts,
+      registration.binding.props.accepts,
       new Set(Object.values(own).map((def) => def.prop)),
-      new Set([...Object.keys(own), ...(entry?.deferred ?? [])]),
+      new Set([...Object.keys(own), ...(concept?.deferred ?? [])]),
     );
-    if (!Object.keys(derived).length) continue;
-    out[type] = Object.freeze({
-      ...(entry ?? { events: Object.freeze([]) }),
-      capabilities: Object.freeze({ ...own, ...derived }),
-    });
+    if (Object.keys(derived).length)
+      entry = Object.freeze({
+        ...(concept ?? { events: Object.freeze([]) }),
+        capabilities: Object.freeze({ ...own, ...derived }),
+      });
+  }
+  // (a type the registration filter hides answers nothing now and may answer later)
+  if (registration) entries.set(type, entry);
+  return entry;
+}
+
+/** Every type's declaration — reads every binding (the Builder's whole library · its panels). */
+export function wholeCapabilityRegistry(): Readonly<
+  Record<string, ComponentCapability>
+> {
+  const out: Record<string, ComponentCapability> = {
+    ...CONCEPT_CAPABILITY_REGISTRY,
+  };
+  for (const type of primitiveRegistrationTypes()) {
+    const entry = capabilityEntryOf(type);
+    if (entry) out[type] = entry;
   }
   return Object.freeze(out);
 }
@@ -260,18 +278,18 @@ export type AppActionKind = keyof typeof APP_ACTIONS;
 export function resolveCapabilities(
   componentType: string,
 ): Readonly<Record<string, CapabilityDef>> {
-  const own = CAPABILITY_REGISTRY[componentType]?.capabilities;
+  const own = capabilityEntryOf(componentType)?.capabilities;
   return own ? { ...COMMON_CAPABILITIES, ...own } : COMMON_CAPABILITIES;
 }
 
 /** 트리거로 쓸 수 있는 callback 목록. 미등록 type 은 빈 배열 (트리거 불가). */
 export function resolveTriggers(componentType: string): readonly string[] {
-  return CAPABILITY_REGISTRY[componentType]?.events ?? [];
+  return CONCEPT_CAPABILITY_REGISTRY[componentType]?.events ?? [];
 }
 
 const EVENT_ARG_NAMES = (() => {
   const lists = new Map<string, (readonly string[])[]>();
-  for (const entry of Object.values(CAPABILITY_REGISTRY))
+  for (const entry of Object.values(CONCEPT_CAPABILITY_REGISTRY))
     for (const [event, names] of Object.entries(entry.eventArgs ?? {})) {
       const known = lists.get(event) ?? [];
       if (!known.some((list) => list.join() === names.join()))
@@ -290,7 +308,7 @@ export function eventArgNames(event: string): readonly (readonly string[])[] {
 }
 
 const EVENT_ARG_FIELDS: ReadonlySet<string> = new Set(
-  Object.values(CAPABILITY_REGISTRY).flatMap(
+  Object.values(CONCEPT_CAPABILITY_REGISTRY).flatMap(
     (entry) => entry.eventArgFields ?? [],
   ),
 );

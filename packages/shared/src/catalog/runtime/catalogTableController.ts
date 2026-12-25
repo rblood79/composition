@@ -455,9 +455,6 @@ export class CatalogTableController {
   /** Each Table record's authored `searchText` the state last took (`startTableSearches`). */
   readonly searchedTables = new Map<string, string>();
 
-  /** A root built · a page filled since the last look (`restoreTableStates`). */
-  restoreDue = true;
-
   /** Restored Tables whose sort RAC has not been told (no rule runtime yet). */
   readonly pendingSortEchoes = new Set<string>();
 
@@ -3008,4 +3005,14 @@ export class CatalogTableController {
         : this.host.currentRoot?.refreshRows()) ?? [];
     if (errors.length) console.error("[CatalogPreview] sort:", ...errors);
   }
+}
+
+/**
+ * ADR-353 Phase 4 — the session makes its controller through this: a Publish build keeps the class
+ * with the data unit, and a document that installs no such unit makes none.
+ */
+export function createCatalogTableController(
+  host: CatalogTableHost,
+): CatalogTableController {
+  return new CatalogTableController(host);
 }

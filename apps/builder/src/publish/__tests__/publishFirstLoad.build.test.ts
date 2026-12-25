@@ -35,6 +35,8 @@ let buttonFamily: string[];
 let families: { entries: number; files: number };
 /** 진입 청크를 import 하는 청크 수와, 그것을 맨 먼저 import 하지 않는 청크. */
 let entryFirst: { chunks: number; late: string[] };
+/** ADR-353 Phase 4 — the feature chunks, and those of them in a static import cycle. */
+let features: { chunks: number; cyclic: string[] };
 /** ADR-353 Phase 3 — 정의 자료 (JSON 파일) 와 전체 자료 청크. */
 let definitionData: {
   folders: number;
@@ -79,6 +81,7 @@ beforeAll(() => {
     buttonFamily: string[];
     families: typeof families;
     entryFirst: typeof entryFirst;
+    features: typeof features;
     definitionData: typeof definitionData;
     artifact: typeof artifact;
   };
@@ -87,6 +90,7 @@ beforeAll(() => {
   buttonFamily = read.buttonFamily;
   families = read.families;
   entryFirst = read.entryFirst;
+  features = read.features;
   definitionData = read.definitionData;
   artifact = read.artifact;
 }, 120_000);
@@ -105,7 +109,6 @@ describe("Publish 첫 로드 — 빌드 결과물", () => {
 
   it("차트 계산 코드는 첫 로드에 없다 — 첫 화면이 읽는 모듈만 있다", () => {
     expect(under(initial, "packages/rendering/src/chart/")).toEqual([
-      "arcWidth.ts",
       "authoring.ts",
       "brushKinds.ts",
       "families/registry.ts",
@@ -315,6 +318,11 @@ describe("Publish 산출물 — ADR-353 G6", () => {
     expect(entryFirst.late).toEqual([]);
   });
 
+  it("feature 청크 (unit · 다른 청크와 같이 쓰는 것) 는 정적 import 순환에 없다 (ADR-353 Phase 4)", () => {
+    expect(features.chunks).toBeGreaterThan(3);
+    expect(features.cyclic).toEqual([]);
+  });
+
   it("rule 표 · origin library 는 첫 로드에 없다 — 문서가 쓰는 자료만 받는다 (ADR-353 Phase 3)", () => {
     for (const module of [
       "packages/shared/src/catalog/generated/componentRulesTable.ts",
@@ -347,9 +355,10 @@ describe("Publish 산출물 — ADR-353 G6", () => {
     expect(definitionData.folders).toBe(1);
     // (2026-12-25: scope.json + 정의별 365 개)
     expect(definitionData.files).toBeGreaterThan(300);
-    // (scope.json 27.3 kB gzip — 표 8.8 · 검증 목록 7.4 · 공용 바탕 10.8)
+    // (scope.json 36.2 kB gzip — 표 9.3 · 검증 목록 11.4 · 공용 바탕 15.2. ADR-353 Phase 4 가
+    //  binding 을 첫 로드에서 빼며 실행 어휘 · binding type 이름 · 공용 binding 이 여기 더해졌다)
     expect(definitionData.scopeGzip).toBeGreaterThan(15_000);
-    expect(definitionData.scopeGzip).toBeLessThan(34_000);
+    expect(definitionData.scopeGzip).toBeLessThan(40_000);
   });
 
   it("전체 자료 청크의 크기가 앱이 견주는 값 (`WHOLE_DEFINITION_BYTES`) 과 맞는다", () => {

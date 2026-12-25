@@ -200,7 +200,11 @@ describe("opening a file installs its document's DOM families", () => {
           state.catalogDomFamilyInstalled(name),
         ),
       ).toBe(true);
-      expect(warn).toHaveBeenCalledTimes(1);
+      // (one for the families, one for the feature units — each falls back once, ADR-353 Phase 4)
+      expect(
+        warn.mock.calls.filter(([text]) => /DOM families/.test(String(text))),
+      ).toHaveLength(1);
+      expect(warn).toHaveBeenCalledTimes(2);
     }
     vi.resetModules();
     scope.__compositionScopeRecovery = false;
@@ -469,15 +473,22 @@ describe("the boot module", () => {
         .sort();
     expect(importsOf("../boot.ts")).toEqual([
       "./definitionRequests",
+      "./featureInstall",
       "runtime/domFamilies",
       "scope/domFamilyHints",
+    ]);
+    // (ADR-353 Phase 4 — the feature units' loaders and what decides them, nothing they install)
+    expect(importsOf("../featureInstall.ts")).toEqual([
+      "scope/featureNeeds",
+      "scope/featureUnits",
+      "scope/requiredSet",
     ]);
     // (ADR-353 Phase 3 — the definition data's requests: the table's reader, no library)
     expect(importsOf("../definitionRequests.ts")).toEqual([
       "designSystem/defaultId",
-      "document/types",
       "scope/definitionDataTypes",
       "scope/definitionGroups",
+      "scope/libraryScope",
       "scope/requiredSet",
     ]);
   });

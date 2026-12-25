@@ -14,7 +14,7 @@ import {
   documentDefinitionNeeds,
   type DocumentDefinitionNeeds,
 } from "../../../packages/shared/src/catalog/scope/definitionGroups";
-import type { LibraryToken } from "../../../packages/shared/src/catalog/document/types";
+import type { LibraryValidationLists } from "../../../packages/shared/src/catalog/scope/libraryScope";
 import { DEFAULT_DESIGN_SYSTEM_ID } from "../../../packages/shared/src/catalog/designSystem/defaultId";
 import { documentFeatures } from "../../../packages/shared/src/catalog/scope/requiredSet";
 
@@ -38,10 +38,7 @@ export function definitionDataConfig(): DefinitionDataConfig | undefined {
 /** `scope.json` — everything a scoped document reads before its own bundles. */
 export interface DefinitionScopeFile {
   readonly table: DefinitionScopeTable;
-  readonly lists: {
-    readonly tokens: readonly LibraryToken[];
-    readonly bindingIds: readonly string[];
-  };
+  readonly lists: LibraryValidationLists;
   readonly core: DefinitionData;
 }
 

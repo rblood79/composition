@@ -146,8 +146,8 @@ import type {
   CodeViewAnchor,
   CodeViewResult,
 } from "../../../../../packages/shared/src/codeView/types";
+import { CAPABILITY_REGISTRY } from "../../../../../packages/shared/src/interactions/capabilityRegistryWhole";
 import {
-  CAPABILITY_REGISTRY,
   eventArgNames,
   eventArgsAreFields,
   resolveCapabilities,

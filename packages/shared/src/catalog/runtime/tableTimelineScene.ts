@@ -31,6 +31,7 @@ import {
 } from "../resolution/tableTimelineSource";
 
 import { timelineLineSegments } from "./tableTimelineLinks";
+import { GANTT_VIEW_ONLY } from "./ganttViewOnly";
 export type GanttEdits = Readonly<Record<string, Partial<TimelineTask>>>;
 /** The axis view a running Gantt's cells draw (its table state) over the record's. */
 export type GanttView = { readonly offset?: number; readonly zoom?: number };
@@ -358,14 +359,7 @@ function layout(
   };
 }
 
-/**
- * ADR-334 Phase 4 — the tracks a scene lays out (`tableTimelineScene`'s `drawn`): the record's
- * source holds every row shown, so a window move leaves the Table record as it is; a pan · zoom
- * redraws the rows drawn, not every row. Kept: the rows drawn, the tracks one of their tasks
- * links to (before or after them — their links to rows not drawn are dropped) and the collapsed
- * children of a summary drawn. `GANTT_VIEW_ONLY`: no track (the toolbar, a view write).
- */
-export const GANTT_VIEW_ONLY: readonly string[] = Object.freeze([]);
+export { GANTT_VIEW_ONLY };
 // (By source, then by drawn list — the cells' window and the toolbar's none at once.)
 const drawnSources = new WeakMap<
   TimelineTableSource,

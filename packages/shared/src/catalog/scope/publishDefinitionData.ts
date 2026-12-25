@@ -3,8 +3,10 @@
  * library: the scope table, the core data, one bundle per definition and the validation lists.
  * Build-time only (`apps/builder/vite.publish.config.ts` runs it; the tests call the parts).
  */
+import { PRIMITIVE_BINDINGS } from "../bindings/primitiveBindingTable";
 import {
   buildCodeCatalogLibrary,
+  catalogTypeDefinitionId,
   codeCatalogLibraryInputs,
 } from "../document/codeCatalogLibrary";
 import {
@@ -27,14 +29,12 @@ import {
 import type { LibraryValidationLists } from "./libraryScope";
 import { CATALOG_SHELL_RULES } from "./openedOrigins";
 
-/** The lists shipped with the table: the execution vocabulary is made in the tab (it is not data). */
-export type ShippedValidationLists = Pick<
-  LibraryValidationLists,
-  "tokens" | "bindingIds"
->;
-
 export interface PublishDefinitionData extends DefinitionGroups {
-  readonly lists: ShippedValidationLists;
+  /**
+   * The lists a document is validated against, shipped with the table. The execution vocabulary
+   * too: its capability ids are read from every binding, which a scoped tab does not hold.
+   */
+  readonly lists: LibraryValidationLists;
 }
 
 export async function generatePublishDefinitionData(): Promise<PublishDefinitionData> {
@@ -53,11 +53,13 @@ export async function generatePublishDefinitionData(): Promise<PublishDefinition
       table,
       library,
       ruleTable: COMPONENT_RULES_TABLE as unknown as Record<string, unknown>,
+      bindingTable: PRIMITIVE_BINDINGS,
+      definitionIdOfType: catalogTypeDefinitionId,
       originDefinitions: REUSABLE_ORIGIN_DEFINITIONS,
       originTemplates: selectionItemTemplates(REUSABLE_ORIGIN_TEMPLATES),
       domFamilies: CATALOG_DOM_FAMILY_NAMES,
       shellRules: CATALOG_SHELL_RULES,
     }),
-    lists: { tokens: lists.tokens, bindingIds: lists.bindingIds },
+    lists,
   };
 }
