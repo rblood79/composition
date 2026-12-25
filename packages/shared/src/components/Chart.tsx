@@ -26,6 +26,7 @@ import {
   loadChartFamily,
   pickChartFamilyProps,
   chartMetricFontSize,
+  chartMetricPx,
   chartWholeActionKey,
   resolveChartMetrics,
   subscribeChartFamilies,
@@ -571,6 +572,8 @@ export function Chart(input: ChartProps): React.ReactElement {
     renderProps.style ?? {};
   // 축 글자는 토큰 — 테마 · 기기 벌이 바꾸는 px 를 memo 키에 (rule 객체는 그대로라서).
   const axisFontSize = chartMetricFontSize(rule?.chart?.metrics?.fontSize);
+  // 막대 모서리 기본값도 토큰 (radius — 테마의 모서리 단계가 px 를 바꾼다) 이라 같은 이유로 memo 키에.
+  const barRadius = chartMetricPx(rule?.chart?.barRadius, 0);
   const metrics = React.useMemo(
     () =>
       resolveChartMetrics(
@@ -584,11 +587,12 @@ export function Chart(input: ChartProps): React.ReactElement {
         },
         palette,
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- axisFontSize: 설치된 글자 맵이 바뀌면 다시 푼다
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- axisFontSize · barRadius: 설치된 토큰 맵이 바뀌면 다시 푼다
     [
       rule,
       palette,
       axisFontSize,
+      barRadius,
       padding,
       paddingTop,
       paddingRight,

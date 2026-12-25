@@ -10,7 +10,7 @@
 import { chartFunnelOrientation } from "../../authoring";
 import { gridLineStroke } from "../../gridLine";
 import { areaFillGradient } from "../../marks/area";
-import { applyBarMinLength, chartBarStyle } from "../../marks/bar";
+import { applyBarMinLength, chartBarOptions } from "../../marks/bar";
 import { circlePath } from "../../marks/dots";
 import { monotoneTangents } from "../../curves";
 import {
@@ -1328,7 +1328,7 @@ export function paretoScene(ctx: CategoryContext) {
   const y = linearScale([0, 100], [bottom, top]);
   // 막대 틈 · 모서리 = reaviz `BarSeries` `padding` 0.1 · `Bar` `rx` 0 (2026-12-01 기본값 맞추기 — 그전 28 % · 4).
   //   3단계 D3c — `barPadding` · `barRadius` · `barMinHeight` · `fillPattern` · `glow` · `guideBar` (`familyBarStyle`).
-  const style = familyBarStyle(props);
+  const style = familyBarStyle(props, ctx.metrics);
   const band = bandLayout(
     bars.length,
     left + 4,
@@ -1571,8 +1571,8 @@ export function waterfallScene(given: CategoryContext) {
   const y = linearScale(model.domain, [bottom, top]);
   // 막대 틈 · 모서리 = reaviz `BarSeries` `padding` 0.1 · `Bar` `rx` 0 (2026-12-01 기본값 맞추기 — 그전 34 % · 4).
   //   3단계 D3c — 공용 Bar 옵션 (`familyBarStyle`) · 값 글자 자리 (`valueLabelPosition`).
-  const style = familyBarStyle(props);
-  const labelAt = chartBarStyle(props).labelPosition;
+  const style = familyBarStyle(props, ctx.metrics);
+  const labelAt = chartBarOptions(props).labelPosition;
   const band = bandLayout(
     steps.length,
     left + 4,
@@ -1756,8 +1756,8 @@ function waterfallHorizontalScene(
   const fx = input.formatValue;
   const signed = (v: number) =>
     v > 0 ? `+${fx(v)}` : v < 0 ? `−${fx(-v)}` : fx(0);
-  const style = familyBarStyle(props);
-  const labelAt = chartBarStyle(props).labelPosition;
+  const style = familyBarStyle(props, ctx.metrics);
+  const labelAt = chartBarOptions(props).labelPosition;
   const bottomRoom = fontSize + 8;
   const top = outer.y + 4;
   const bottom = outer.y + outer.h - bottomRoom;

@@ -81,6 +81,16 @@
   --chart-tooltip-line-height: var(--catalog-token-text-xs--line-height);
   --chart-tooltip-title-font-size: var(--catalog-token-text-sm);
   --chart-tooltip-title-line-height: var(--catalog-token-text-sm--line-height);
+  --chart-pill-bg: var(--fg);
+  --chart-pill-text: var(--bg);
+  --chart-pill-radius: var(--catalog-token-radius-full);
+  --chart-pill-height: calc(var(--catalog-token-size-height-M) * 1 / 1);
+  --chart-pill-padding-x: calc(var(--catalog-token-size-height-M) * 1 / 2);
+  --chart-pill-padding-y: calc(var(--catalog-token-size-height-M) * 1 / 8);
+  --chart-pill-font-size: var(--catalog-token-text-sm);
+  --chart-pill-line-height: var(--catalog-token-text-sm--line-height);
+  --chart-pill-shadow: var(--shadow-lg);
+  --chart-spotlight-ring: var(--bg-overlay);
 }
 
 .react-aria-Chart[data-palette="mono"] {

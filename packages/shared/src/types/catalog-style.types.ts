@@ -501,6 +501,39 @@ export interface ComponentRuleChart {
   axisOpacity?: number;
   /** 산점도 점 반지름 (px) */
   pointRadius?: number;
+  /** 산점도 점의 바깥 고리 — 고리 반지름 = 점 반지름 × 이 값, 두께 = `strokeWidth` (0 = 없음) */
+  pointRing?: number;
+  /** 막대 모서리 기본값 — px 또는 radius 토큰 (테마의 모서리 단계를 따른다). prop `barRadius` 가 이긴다 */
+  barRadius?: number | string;
+  /** 선 · 면 끝 흐림 (prop `edgeFade`) 의 한쪽 구간 — 그림 영역 진행축 길이 대비 비율 */
+  edgeFade?: number;
+  /** 격자 끝 흐림 (prop `gridFade`) 의 한쪽 구간 — 그림 영역 가로 길이 대비 비율 */
+  gridFade?: number;
+  /** 면 차트 채움의 세로 명암 — 값 쪽 끝 `peak` → 바닥선 `base` (불투명도 0 ~ 1) */
+  areaFill?: { peak: number; base: number };
+  /**
+   * 가리킴 강조 (`hoverStyle: spotlight`) 의 수치 — 가리킨 것이 있을 때 나머지의 불투명도 (`line` · `area` · `bar` ·
+   * `arc`), 가리킨 조각이 옮겨 가는 거리 (`arcShift` px), 가리킨 점 (`pointRadius` · `haloRadius` px · `haloOpacity`),
+   * 전환 시간 (`duration` ms). DOM 의 가리킴 표시만 읽는다 (Canvas 에는 가리킴이 없다).
+   */
+  spotlight?: {
+    line: number;
+    area: number;
+    bar: number;
+    arc: number;
+    arcShift: number;
+    pointRadius: number;
+    haloRadius: number;
+    haloOpacity: number;
+    duration: number;
+    guideFade: number;
+    barRing: number;
+    pillGap: number;
+    pillWeight: number;
+    point: number;
+    pointBlur: number;
+    pointScale: number;
+  };
   /**
    * 기하 metric 한 벌 (ADR-306 — 공개 size 축 삭제) — **TokenRef 가 아니라 해소된 px**.
    *
@@ -536,6 +569,18 @@ export interface ComponentRuleChart {
   /** 툴팁 제목 글자 (`--chart-tooltip-title-font-size` · `-title-line-height`) — 값 줄보다 한 단계 크다. */
   tooltipTitleFontSize?: string;
   tooltipTitleLineHeight?: string;
+  /** 범주 배지 (가리킴 강조) 의 표면 — `--chart-pill-*` (ADR-352 Phase 1-C). */
+  pillBackground?: string;
+  pillText?: string;
+  pillRadius?: string;
+  pillHeight?: string;
+  pillPaddingX?: string;
+  pillPaddingY?: string;
+  pillFontSize?: string;
+  pillLineHeight?: string;
+  pillShadow?: string;
+  /** 가리킴 강조의 막대 값 끝 점 테두리 색 — 차트 바탕 (CSS 변수 `--chart-spotlight-ring`). */
+  spotlightRing?: string;
   /** ADR-211 — others ("기타") 범주의 색 토큰. DOM `--chart-others` · Skia `chart.others`. */
   others?: string;
   /** ADR-217 — 기준선 토큰 (`--chart-reference`) */

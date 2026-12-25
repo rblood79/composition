@@ -611,6 +611,7 @@ export function chartPanelControls({
       customEditors[field.key] = (
         <ChartBarRadiusField
           elementId={elementId}
+          baseValue={field.baseValue}
           label={term(field.label ?? "")}
           presets={RADIUS_STEPS}
           onPatch={onPatch}
@@ -726,6 +727,7 @@ export function chartPanelControls({
     rowActions.barRadius = (
       <ChartBarCornersToggle
         elementId={elementId}
+        baseValue={byKey.get("barRadius")?.baseValue}
         open={cornersOpen}
         onToggle={onToggleCorners}
       />

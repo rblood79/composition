@@ -213,6 +213,72 @@ function sample(type: ChartType): [ChartProps, readonly ChartRow[]] {
   ];
 }
 
+// ADR-352 Phase 0R — 선 · 면의 범주 대상에 `points` (DOM 이 그리는 활성점 자리 — scene mark 가 아니다) 가 더해졌다.
+//   그 필드를 뺀 scene 은 더하기 전 해시 그대로다 (표식 · 축 · 범례 · 대상의 나머지는 바뀌지 않았다).
+//   area 는 대조하지 않는다 — 채움 명암이 rule 값으로 바뀌었다 (ADR-352, 사용자 결정 2026-12-25: 값 쪽 끝 0.3 →
+//   바닥선 0. 그전 해시 `8b1d626b36a2b094` 는 reaviz 명암 0.3 → 1 의 것). 기하 · 선 · 점 자리는 아래 검사가 본다.
+const BEFORE_ACTIVE_POINTS: Partial<Record<ChartType, string>> = {
+  line: "d39766a062b8170d",
+};
+const ACTIVE_POINT_TYPES: ReadonlySet<ChartType> = new Set(["line", "area"]);
+// ADR-352 Phase 1-C — 새 line · area 는 양끝 흐림으로 시작한다 (`initial` 의 `edgeFade: "both"`): 계열 path 에 `fade`
+//   가 더해졌다. 그 필드도 뺀 scene 이 더하기 전 해시 그대로다 (기하 · 칠 · 순서는 바뀌지 않았다).
+const withoutActivePoints = (scene: ChartScene): ChartScene => ({
+  ...scene,
+  marks: scene.marks.map((mark) => {
+    if (mark.kind !== "path" || !mark.fade) return mark;
+    const { fade: _fade, ...rest } = mark;
+    return rest;
+  }),
+  ...(scene.targets
+    ? {
+        targets: scene.targets.map(({ points: _points, ...target }) => target),
+      }
+    : {}),
+});
+
+// ADR-352 Phase 1-C — 새 line · area · bar · pie · scatter 는 가리킴 강조로 시작한다 (`initial` 의 `hoverStyle:
+//   "spotlight"`). scene 에 더해지는 것은 DOM 전용 값뿐이다 — 선 · 면의 `hoverLines` (가리킨 구간을 다시 긋는 계열 선),
+//   흐릴 표식의 자리 `hoverDim`, 막대 · 산점도 대상의 `points` (값 끝 점 · 가리킨 점의 자리). 그 셋을 뺀 scene 은 더하기
+//   전 해시 그대로다 (표식 · 축 · 범례는 바뀌지 않았다 — Canvas 불변). scatter 의 해시는 격자 끝 흐림을 넣기 전의 것이다.
+const BEFORE_SPOTLIGHT: Partial<Record<ChartType, string>> = {
+  line: "bbde3544c8610dd0",
+  area: "7d83d6ddeda23d8d",
+  bar: "57be6e3bfbd013b6",
+  scatter: "430da2a9f87c2e36",
+};
+const POINT_TARGET_TYPES: ReadonlySet<ChartType> = new Set(["bar", "scatter"]);
+const withoutSpotlight = (scene: ChartScene, type: ChartType): ChartScene => {
+  const { hoverLines: _lines, hoverDim: _dim, ...rest } = scene;
+  return POINT_TARGET_TYPES.has(type) && rest.targets
+    ? {
+        ...rest,
+        targets: rest.targets.map(({ points: _points, ...target }) => target),
+      }
+    : rest;
+};
+
+// ADR-352 Phase 1-C — 새 line · area · bar · scatter 는 격자 끝 흐림으로 시작한다 (`initial` 의 `gridFade: true`): 가로
+//   격자선에 `fade` 가 더해졌다. 그 필드를 뺀 scene 은 더하기 전 해시 그대로다 (격자선의 자리 · 파선 · 순서는 바뀌지
+//   않았다) — 네 종류 모두 위의 해시 대조 (`BEFORE_SPOTLIGHT`) 에 같이 물린다.
+const GRID_FADE_TYPES: ReadonlySet<ChartType> = new Set([
+  "line",
+  "area",
+  "bar",
+  "scatter",
+]);
+const withoutGridFade = (scene: ChartScene): ChartScene => ({
+  ...scene,
+  axes: scene.axes.map((axis) => ({
+    ...axis,
+    grid: axis.grid.map((mark) => {
+      if (mark.kind !== "line" || !mark.fade) return mark;
+      const { fade: _fade, ...rest } = mark;
+      return rest;
+    }),
+  })),
+});
+
 describe("ADR-328 HC1 — 44 종류 표본 scene", () => {
   for (const type of CHART_TYPES)
     it(type, () => {
@@ -225,5 +291,36 @@ describe("ADR-328 HC1 — 44 종류 표본 scene", () => {
       );
       expect(scene.empty).toBe(false);
       expect(hash(scene)).toMatchSnapshot();
+      const faded = scene.axes.some((axis) =>
+        axis.grid.some((mark) => mark.kind === "line" && mark.fade),
+      );
+      expect(faded).toBe(GRID_FADE_TYPES.has(type));
+      const before = BEFORE_ACTIVE_POINTS[type];
+      if (ACTIVE_POINT_TYPES.has(type)) {
+        expect(scene.targets?.some((t) => t.points)).toBe(true);
+        expect(
+          scene.marks.some((mark) => mark.kind === "path" && mark.fade),
+        ).toBe(true);
+        expect(scene.hoverLines?.length).toBeGreaterThan(0);
+        if (before)
+          expect(
+            hash(
+              withoutActivePoints(
+                withoutSpotlight(withoutGridFade(scene), type),
+              ),
+            ),
+          ).toBe(before);
+      } else if (POINT_TARGET_TYPES.has(type))
+        // (막대의 점은 가리킴 강조의 값 끝 점, 산점도의 점은 가리킨 점의 표식 자리뿐이다.)
+        expect(scene.targets?.every((t) => t.points)).toBe(true);
+      else expect(scene.targets?.some((t) => t.points) ?? false).toBe(false);
+      const unlit = BEFORE_SPOTLIGHT[type];
+      if (unlit)
+        expect(hash(withoutSpotlight(withoutGridFade(scene), type))).toBe(
+          unlit,
+        );
+      else expect(scene.hoverLines).toBeUndefined();
+      if (!ACTIVE_POINT_TYPES.has(type))
+        expect(scene.hoverLines).toBeUndefined();
     });
 });

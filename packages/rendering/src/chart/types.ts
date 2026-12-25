@@ -723,6 +723,11 @@ export interface ChartProps {
   tickLabels?: boolean;
   /** 격자선 방향 (기본 all — reaviz `Gridline` `direction`: x = x 눈금의 세로선, y = y 눈금의 가로선). */
   gridDirection?: ChartGridDirection;
+  /**
+   * 격자 끝 흐림 (ADR-352 Phase 1-C — 참조 `.ts-chart__grid` 의 mask). 켜면 가로로 그은 격자선의 좌우 끝이 투명으로
+   * 풀린다 (구간 비율은 rule `chart.gridFade`). 세로 격자선은 그대로다. 미지정 · false = 흐림 없음.
+   */
+  gridFade?: boolean;
   /** 범주 칸 하나 걸러 칠한 띠 (bar, 기본 false — reaviz `GridStripe`). */
   gridStripes?: boolean;
   /** 가로 축 자리 (기본 end = 아래 — reaviz `LinearXAxis` `position`). */
@@ -783,6 +788,24 @@ export interface ChartProps {
    * 1, 5단계 D5c).
    */
   lineGradient?: boolean;
+  /**
+   * 선 · 면의 진행축 끝 흐림 (ADR-352 Phase 1-C — line · area). `start` · `end` · `both` 쪽 끝에서 선과 채움이 투명으로
+   * 풀린다 (그림 영역 기준 — 구간 비율은 rule `chart.edgeFade`). 미지정 · `none` = 흐림 없음. 점 · 값 글자 · 활성점은
+   * 그대로다.
+   */
+  edgeFade?: ChartEdgeFade;
+  /**
+   * 가리킴 표시 방식 (ADR-352 Phase 1-C — line · area · bar · pie). `spotlight` 는 가리킨 것만 선명하게 둔다: 선 · 면은
+   * 나머지를 흐리고 가리킨 시점의 앞 · 뒤 관측 사이만 계열색으로 다시 긋고, 막대는 나머지 막대를 흐리고 값 끝에 점을,
+   * 원형은 가리킨 조각을 바깥으로 옮기고 나머지 조각을 흐린다. 수치 (불투명도 · 거리 · 전환 시간) 는 rule
+   * `chart.spotlight`. 미지정 · `default` = 지금 표시. DOM 전용이다 — Canvas 에는 가리킴이 없다.
+   */
+  hoverStyle?: ChartHoverStyle;
+  /**
+   * 툴팁 자리 (ADR-352 Phase 1-C — line · area · bar). `top` 은 가리킨 범주 옆, 그림 영역 위쪽에 고정한다 (포인터의
+   * 세로 자리를 따르지 않는다 — 오른쪽 자리가 모자라면 왼쪽으로). 미지정 · `pointer` = 포인터를 따른다.
+   */
+  tooltipPlacement?: ChartTooltipPlacement;
   /**
    * 값 0 이 이어지는 구간에도 선을 긋는다 (line · 누적 아닌 area 의 선, 기본 true — reaviz `Line` `showZeroStroke`).
    * false 면 그 점 · 앞 점 · 뒤 점이 모두 0 인 점에서 선을 끊는다 (`calculateShowStroke`, 5단계 D5c).
@@ -973,6 +996,28 @@ export interface ChartMetrics {
   axisOpacity: number;
   /** 산점도 점 반지름 px — 사용자 결정 2026-11-30 (reaviz `ScatterPoint` size 4) */
   pointRadius: number;
+  /**
+   * 산점도 점의 바깥 고리 (사용자 결정 2026-12-25) — 고리 반지름 = 점 반지름 × 이 값, 두께 = `strokeWidth`, 점과 같은 색.
+   * 0 = 고리 없음.
+   */
+  pointRing: number;
+  /**
+   * 막대 모서리 기본 px (사용자 결정 2026-12-25 — rule `chart.barRadius` 의 radius 토큰을 푼 값이라 테마의 모서리
+   * 단계를 따른다). prop `barRadius` 가 있으면 그 값이 이긴다 (`chartBarStyle`).
+   */
+  barRadius: number;
+  /** 선 · 면 끝 흐림 (`ChartProps.edgeFade`) 의 한쪽 구간 — 그림 영역 진행축 길이 대비 비율 (0 ~ 0.5). */
+  edgeFade: number;
+  /** 격자 끝 흐림 (`ChartProps.gridFade`) 의 한쪽 구간 — 그림 영역 가로 길이 대비 비율 (0 ~ 0.5). */
+  gridFade: number;
+  /**
+   * 면 차트 채움의 세로 명암 (사용자 결정 2026-12-25 — 참조 area: 값 쪽 끝 0.3 → 바닥선 0, 아래로 흐려진다).
+   * `peak` = 값 쪽 끝 (바닥선에서 가장 먼 곳) 의 불투명도, `base` = 바닥선의 불투명도. 균일 채움
+   * (`shapeGradient: false`) 은 `peak` 한 값이다.
+   */
+  areaFill: ChartAreaFill;
+  /** 가리킴 강조 (`ChartProps.hoverStyle: spotlight`) 의 수치 — DOM 의 가리킴 표시가 읽는다. */
+  spotlight: ChartSpotlight;
   /** 팔레트 길이 — series 인덱스 순환(modulo)의 기준 */
   seriesCount: number;
   // ── ADR-211 — 표시 예산 (rule chart 채널, D3 SSOT). 테마 채널이 아니라 상수다 —
@@ -1008,6 +1053,80 @@ export type TextAnchor = "start" | "middle" | "end";
 export type TextBaseline = "top" | "middle" | "bottom";
 /** `reference` (ADR-217) 는 기준선 라벨 — 두 consumer 가 `chart.reference` 토큰으로 쓴다. */
 export type TextRole = "tick" | "legend" | "empty" | "value" | "reference";
+/** 면 차트 채움 명암의 두 끝 (`ChartMetrics.areaFill`). */
+export interface ChartAreaFill {
+  peak: number;
+  base: number;
+}
+
+/**
+ * 가리킴 강조의 수치 (`ChartMetrics.spotlight` — rule `chart.spotlight`). 불투명도는 가리킨 것이 있을 때 **나머지** 의 값이다.
+ */
+export interface ChartSpotlight {
+  /** 선 (가리킨 구간 밖) 의 불투명도. */
+  line: number;
+  /** 면의 채움 · 윤곽 (가리킨 구간 밖) 의 불투명도. */
+  area: number;
+  /** 가리키지 않은 막대의 불투명도. */
+  bar: number;
+  /** 가리키지 않은 원형 조각의 불투명도. */
+  arc: number;
+  /** 가리킨 원형 조각이 바깥으로 옮겨 가는 거리 px. */
+  arcShift: number;
+  /** 가리킨 점의 반지름 px. */
+  pointRadius: number;
+  /** 가리킨 점 둘레의 옅은 원 — 반지름 px · 불투명도. */
+  haloRadius: number;
+  haloOpacity: number;
+  /** 강조가 바뀌는 시간 ms (동작 줄이기에서는 0). */
+  duration: number;
+  /** 가리킨 범주의 안내선 — 1px 실선이 양 끝에서 이 비율 (그림 영역 교차축) 만큼 흐려진다. */
+  guideFade: number;
+  /** 막대 값 끝 점의 테두리 굵기 px (바탕색 — 막대 위에서 점이 가려지지 않는다). 선 · 면의 점은 테두리가 없다. */
+  barRing: number;
+  /** 범주 배지 — 그림 영역 끝 (범주 축 쪽) 과 배지 사이의 틈 px. */
+  pillGap: number;
+  /** 범주 배지의 글자 굵기. */
+  pillWeight: number;
+  /** 가리키지 않은 산점도 점의 불투명도 · 흐림 반지름 px (참조 scatter — 점 구름이 옅게 번지고 가리킨 점만 또렷하다). */
+  point: number;
+  pointBlur: number;
+  /** 가리킨 산점도 점의 표식 (점 + 고리) 배율 — 그 위에 `pointRadius` 의 활성점이 선다. */
+  pointScale: number;
+}
+
+/** 가리킴 표시 방식 (`ChartProps.hoverStyle`) — `default` 는 미지정과 같다 (패널의 끄기). */
+export type ChartHoverStyle = "default" | "spotlight";
+/** 툴팁 자리 (`ChartProps.tooltipPlacement`) — `pointer` 는 미지정과 같다. */
+export type ChartTooltipPlacement = "pointer" | "top";
+
+/**
+ * 가리킴 강조가 다시 긋는 계열 선 (`ChartScene.hoverLines`) — 그린 선 표식에서 채움 · 끝 흐림을 뺀 것 (면은 위 경계선).
+ * 나눠 칠한 선이면 그 조각을 그대로 싣는다 (예측 파선 · 기준값 아래 neutral · 자르기 상자 — 다시 그어도 뜻이 남는다).
+ * DOM 이 가리킨 범주의 앞 · 뒤 관측 사이만 잘라 긋는다. scene mark 가 아니다 — Canvas 에는 가리킴이 없다.
+ */
+export interface ChartHoverLine {
+  /** 격자의 계열 자리 (`ChartActivePoint.si` 와 같은 뜻). */
+  si: number;
+  mark: PathMark;
+}
+
+/**
+ * 가리킴 강조가 흐리는 base 계열 표식 (`ChartScene.hoverDim`) — `mark` 는 `ChartScene.marks` 의 자리. 선 · 면은 가리킨
+ * 범주가 있으면 통째로, 막대 (· 그 값 끝 선) 는 `ci` 가 가리킨 범주가 아닐 때, 산점도의 점 (`point`) 은 가리킨 대상이
+ * 있으면 통째로 흐린다 (가리킨 점은 활성 표식이 위에 다시 그린다). 만드는 쪽이 싣는다 — 읽는 쪽이
+ * path 글자나 상자 자리로 맞춰 보지 않는다. DOM 전용.
+ */
+export interface ChartHoverDim {
+  mark: number;
+  kind: "line" | "area" | "bar" | "point";
+  /** 막대의 범주 index (`band-<ci>` 대상과 같은 자리). */
+  ci?: number;
+}
+
+/** 선 · 면의 끝 흐림 쪽 (`ChartProps.edgeFade`) — 진행축의 시작 · 끝 · 양쪽. `none` 은 미지정과 같다 (패널의 끄기). */
+export type ChartEdgeFade = "none" | "start" | "end" | "both";
+
 /** 격자선 모양 — none 은 그리지 않는다, dashed 는 `ChartMetrics.gridDash` (reaviz `Gridline` `strokeDasharray`), solid 는 실선. */
 export type ChartGridLine = "none" | "dashed" | "solid";
 /** 격자선 방향 — reaviz `Gridline` `direction`. */
@@ -1178,6 +1297,11 @@ export interface PathMark extends MarkSelection {
    * 좌표는 scene px (DOM `userSpaceOnUse` · Skia linear gradient shader). 면이면 위 경계선 (`strokeD`) 에만.
    */
   strokeGradient?: PathFillGradient;
+  /**
+   * 끝 흐림 (`ChartProps.edgeFade`) — 표식 전체 (채움 + 선) 의 불투명도에 곱하는 stop. 좌표는 scene px (그림 영역의
+   * 진행축 두 끝), 색은 읽지 않는다. Skia 는 칠 shader 에 곱하고 DOM 은 같은 두 점의 mask 를 씌운다.
+   */
+  fade?: PathFillGradient;
   /** 선 둘레 번짐 (`ChartProps.glow` — 선 · 면의 위 경계선, `CHART_GLOW_SIGMA`). */
   glow?: boolean;
   /** 선 팔레트 인덱스 (없으면 긋지 않음) */
@@ -1301,6 +1425,12 @@ export interface LineMark extends MarkSelection {
   width?: number;
   /** ADR-306 Phase 6 — 선 불투명도 (미지정 1). */
   opacity?: number;
+  /**
+   * 끝 흐림 (`ChartProps.gridFade` — 가로 격자선) — 선의 불투명도에 곱하는 stop (`PathMark.fade` 와 같은 뜻). 좌표는
+   * scene px (그림 영역의 좌우 두 끝), 색은 읽지 않는다. Skia 는 선 shader 에 곱하고 DOM 은 같은 두 점 · 같은 stop 의
+   * 선 gradient 로 긋는다.
+   */
+  fade?: PathFillGradient;
 }
 
 export type Mark = RectMark | PathMark | TextMark | LineMark;
@@ -1427,6 +1557,13 @@ export interface ChartScene {
   /** ADR-328 Phase 3 — 그 자리에 Slider 를 얹는 host 가 읽는 창 (`view.windowControl` 일 때만 — 범주 수 `n`). */
   windowRange?: { start: number; end: number; n: number };
   /**
+   * ADR-352 Phase 1-C — 가리킴 강조 (`hoverStyle: spotlight`) 가 다시 긋는 계열 선 (line · area 일 때만). DOM 전용 —
+   * Canvas 는 읽지 않는다 (`ChartTarget.points` 와 같은 자리).
+   */
+  hoverLines?: readonly ChartHoverLine[];
+  /** ADR-352 Phase 1-C — 가리킴 강조가 흐리는 base 계열 표식 (scene 을 그대로 그리는 host 가 읽는다). DOM 전용. */
+  hoverDim?: readonly ChartHoverDim[];
+  /**
    * ADR-306 — family 가 아직 로드되지 않았다 (`loadChartFamily`). 상자만 그리고 안내 글자는 없다 —
    * 로드가 끝나면 두 consumer 가 같은 입력으로 다시 계산한다.
    */
@@ -1457,6 +1594,34 @@ export interface ChartTargetPart {
    * 견준다 (점 대상의 `z` 와 같은 줄). 레이어 없는 scene 에는 없다 (HC1).
    */
   z?: number;
+  /**
+   * 이 부분의 툴팁 줄 — `ChartTarget.entries` 의 자리. 부분 key 로 줄을 찾을 수 없는 대상 (날짜로 묶은 산점도 — key 가
+   * 계열 이름이 아니라 행이다) 만 싣는다. 낭독 option 의 이름이 읽는다 (`chartOptionName`).
+   */
+  entry?: number;
+}
+
+/** ADR-352 Phase 0R — 가리킨 범주의 활성점 하나 (`ChartTarget.points`). */
+export interface ChartActivePoint {
+  x: number;
+  y: number;
+  /**
+   * 팔레트 색 자리 — 이 scene 의 격자가 준 값 (`SeriesGrid.series[].seriesIndex`). scene 을 선택 없이 푼 host
+   * (`SeriesRechartsChart` — HC3) 는 `si` 로 자기 칠 격자에서 다시 읽는다 (선택 밖 계열의 선은 neutral 이다).
+   */
+  series: number;
+  /** 격자 안 계열 자리 (`SeriesGrid.series` 의 index). */
+  si: number;
+  /**
+   * 그 점의 범주 index — 산점도의 점만 싣는다 (행 = 점: 선택 밖 칠이 계열이 아니라 점 단위 `SeriesGrid.unselected[si]`
+   * 라 host 가 제 칠 격자에서 이 자리로 다시 읽는다).
+   */
+  ci?: number;
+  /**
+   * 그 점의 그린 반지름 — 크기 점 (산점도 `sizeField`) 만 싣는다. 가리킨 점의 표식이 기본 점 (점 + 고리) 이 아니라 이
+   * 반지름의 원을 키운 것이다 (`activeDotGlyphPath`).
+   */
+  r?: number;
 }
 
 /** ADR-306 — scene 의 hover 대상 하나. */
@@ -1522,6 +1687,13 @@ export interface ChartTarget {
    */
   guide?: { y0: number; y1: number };
   /**
+   * ADR-352 Phase 0R — 가리키면 DOM 이 이 자리에 활성점을 그린다 (직교 선 · 면의 범주 대상 — 그 범주에 값이 있는 계열마다,
+   * 그린 순서). `series` = 팔레트 색 자리 (그 계열의 선 색). 포인터 · 키보드가 정한 대상 하나에서 안내선 · 툴팁과 같이 나오므로
+   * 점이 다른 범주에 남지 않고, 선을 나눠 칠해도 (`stroke: none`) 점의 칠이 사라지지 않는다. scene mark 가 아니다 —
+   * Canvas 에는 hover 가 없다.
+   */
+  points?: readonly ChartActivePoint[];
+  /**
    * 가리키면 DOM 이 이 path 를 그림 아래에 격자 색 0.15 로 칠한다 (reaviz `GuideBar` — family 막대 종류의 `guideBar`,
    * 3단계 D3c). 막대 자리의 값 축 전체. scene mark 가 아니다 — Canvas 에는 hover 가 없다.
    */
@@ -1555,6 +1727,12 @@ export interface ChartTarget {
    * 에만 싣는다 (HC1). key 가 없는 칸 (집계 bucket · 기타) 은 빠진다. 클릭 · 키보드가 부분을 고르는 것은 Phase 3.
    */
   parts?: readonly ChartTargetPart[];
+  /**
+   * ADR-352 — 범주 배지 (가리킴 강조) 에 적는 글자: 시간축 대상의 시각을 관측 단위까지 적은 것 (`resolveTimePointLabel`).
+   * 배지는 가린 축 눈금 글자를 대신하므로 원본 글자 (`title` — 「2026-08-03」) 가 아니라 축과 같은 표기를 쓴다. 가리킴
+   * 강조를 켠 시간축 Chart 에만 싣는다 (HC1) — 없으면 `title`.
+   */
+  axisLabel?: string;
   /** 툴팁 제목 + 줄 (`label: text`). */
   title: string;
   entries: readonly {

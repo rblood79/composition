@@ -5,6 +5,7 @@ import { deriveOptions } from "../../../../../packages/shared/src/catalog/output
 import { readPropSource } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import {
   getCatalogEntry,
+  isRuleDefaultRef,
   resolveComponentRule,
   type EditContract,
   type PropContract,
@@ -12,6 +13,7 @@ import {
   type VisibilityCondition,
 } from "@composition/shared";
 import type { DataBindingValue } from "@composition/shared";
+import { chartMetricPx } from "@composition/rendering";
 import {
   setFields,
   setTableCellSpan,
@@ -56,6 +58,34 @@ const ORIGIN_PREFIX = "lib:definition:origin-";
 const NAVIGATION_MENU_DEFINITION =
   "lib:definition:origin-component-navigation-menu";
 const COMMAND_DEFINITION = "lib:definition:origin-component-command";
+
+/**
+ * `defaultWhen` 의 rule 참조 (`RuleDefaultRef`) 를 활성 rule 의 값으로 바꾼 계약 — 숫자는 그대로, 토큰은 설치된 맵
+ * (테마 · 기기 벌) 에서 px 로 (`chartMetricPx` — 그리는 쪽과 같은 함수). 참조가 없으면 같은 객체.
+ */
+function withRuleDefaults(contract: PropContract, rule: unknown): PropContract {
+  if (!contract.defaultWhen?.some((entry) => isRuleDefaultRef(entry.value)))
+    return contract;
+  return {
+    ...contract,
+    defaultWhen: contract.defaultWhen.map((entry) => {
+      if (!isRuleDefaultRef(entry.value)) return entry;
+      let value: unknown = rule;
+      for (const part of entry.value.ruleValue.split("."))
+        value =
+          typeof value === "object" && value !== null
+            ? (value as Record<string, unknown>)[part]
+            : undefined;
+      return {
+        ...entry,
+        value:
+          typeof value === "number" || typeof value === "string"
+            ? chartMetricPx(value, 0)
+            : undefined,
+      };
+    }),
+  };
+}
 
 function reusableOwner(
   graph: CatalogReader,
@@ -172,7 +202,9 @@ export function catalogEditContract(
     return values;
   };
   const fields: ResolvedField[] = Object.entries(contracts).map(
-    ([key, contract]) => {
+    ([key, authored]) => {
+      // rule 참조 기준값 (`RuleDefaultRef`) 은 여기서 활성 rule 의 값으로 — 아래 기준값 계산 · `defaultOf` 가 푼 값을 읽는다.
+      const contract = withRuleDefaults(authored, rule);
       if (contract.kind === "binding") {
         // The data binding is the node's typed `binding`, not a prop (a template position has none
         // of its own and cannot take one).

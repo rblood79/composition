@@ -125,3 +125,31 @@ describe("S2 §4.1 Chart — 축 글자 = 글자 토큰", () => {
     expect(resolveChartMetrics(chart).fontSize).toBe(11);
   });
 });
+
+// ADR-352 Phase 1-C — 사용자 결정 2026-12-25 「오버시 하단의 axis — shadcn 과 같게」. 참조 배지 (`bkm-hov-pill-box`) 는
+//   높이 32 · 여백 4 / 16 · 그림자 `shadow-lg` 다 — 값은 테마 토큰으로 싣는다.
+describe("ADR-352 Chart — 범주 배지의 표면", () => {
+  it("그림자 · 위아래 여백을 토큰으로 갖고 생성 CSS 가 변수로 낸다", () => {
+    expect(chart.pillShadow).toBe("{shadow.lg}");
+    expect(chart.pillPaddingY).toBe("{length.size.height.M*1/8}");
+    expect(chart.pillPaddingX).toBe("{length.size.height.M*1/2}");
+    const css = read(
+      "packages/shared/src/components/styles/generated/Chart.css",
+    );
+    expect(css).toContain("--chart-pill-shadow: var(--shadow-lg);");
+    expect(css).toContain(
+      "--chart-pill-padding-y: calc(var(--catalog-token-size-height-M) * 1 / 8);",
+    );
+  });
+
+  // 독립 확인 2026-12-25 — 다크 테마에서 막대 값 끝 점의 테두리가 흰색이었다 (점 고리 색 `halo` = 흰색 고정). 참조는
+  //   차트 바탕색이다 — 차트 variant 의 바탕과 같은 토큰을 변수로 낸다.
+  it("막대 값 끝 점의 테두리 색 = 차트 바탕 토큰", () => {
+    const background = COMPONENT_RULES_TABLE.Chart!.variants!.default!.paint!
+      .backgroundColor as { default: string };
+    expect(chart.spotlightRing).toBe(background.default);
+    expect(
+      read("packages/shared/src/components/styles/generated/Chart.css"),
+    ).toContain("--chart-spotlight-ring: var(--bg-overlay);");
+  });
+});

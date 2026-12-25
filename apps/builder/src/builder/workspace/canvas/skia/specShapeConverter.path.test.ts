@@ -174,3 +174,51 @@ describe("specShapesToSkia — PathShape (ADR-194 Phase 1)", () => {
     expect(node?.height).toBe(8);
   });
 });
+
+// ADR-352 Phase 1-C — 격자 끝 흐림: 선 도형의 `fade` (두 점 + stop) 가 노드까지 닿는다 (path 의 `fade` 와 같은 모양).
+describe("specShapesToSkia — LineShape 의 끝 흐림 (ADR-352)", () => {
+  const line = {
+    type: "line" as const,
+    x1: 10,
+    y1: 40,
+    x2: 90,
+    y2: 40,
+    stroke: "#ff0000",
+    strokeWidth: 1,
+    strokeDasharray: [2, 5],
+  };
+  it("fade 가 있으면 두 점 · 배율 · 자리로 싣고, 없으면 키가 없다", () => {
+    const faded = specShapesToSkia(
+      [
+        {
+          ...line,
+          fade: {
+            x1: 10,
+            y1: 40,
+            x2: 90,
+            y2: 40,
+            stops: [
+              { offset: 0, alpha: 0 },
+              { offset: 0.1, alpha: 1 },
+              { offset: 0.9, alpha: 1 },
+              { offset: 1, alpha: 0 },
+            ],
+          },
+        },
+      ],
+      "light",
+      100,
+      100,
+    ).children?.[0];
+    expect(faded?.type).toBe("line");
+    expect(faded?.line?.fade).toEqual({
+      start: [10, 40],
+      end: [90, 40],
+      alphas: [0, 1, 1, 0],
+      positions: [0, 0.1, 0.9, 1],
+    });
+    expect(faded?.line?.strokeDasharray).toEqual([2, 5]);
+    const plain = specShapesToSkia([line], "light", 100, 100).children?.[0];
+    expect(plain?.line && "fade" in plain.line).toBe(false);
+  });
+});

@@ -12,6 +12,7 @@ import { polarPoint } from "../polar";
 import type { AngleScale, RadiusScale } from "../polar";
 import type { SeriesGrid } from "../series";
 import { r2 } from "../scales";
+import { uniformFillGradient } from "./gradientStops";
 import type {
   ChartLabelFormatter,
   PathFillGradient,
@@ -29,6 +30,8 @@ export interface RadarMarkInput {
   strokeWidth: number;
   /** 다각형을 채울지. false 면 선만 (shadcn `chart-radar-lines-only`) */
   fillArea: boolean;
+  /** 균일 채움 (`shapeGradient: false` — `radarFillGradient` 의 `uniform`). */
+  uniformFill?: boolean;
   /** 꼭짓점을 닫힌 곡선으로 잇는다 (`radarPath` — reaviz `RadialLine` 기본 smooth). false 면 다각형. */
   smooth?: boolean;
   showValueLabels: boolean;
@@ -123,8 +126,15 @@ export function radarPath(
  * radar 채우기 — 중심에서 바깥으로 옅게 → 진하게 (reaviz `RadialGradient` — 0 % 0.2 · 80 % 0.7, 반지름 = 원
  * 반지름, 사용자 결정 2026-11-30). 그전에는 0.85 단색이라 격자 고리가 가려졌다.
  */
-export function radarFillGradient(center: PolarCenter): PathFillGradient {
-  return {
+export function radarFillGradient(
+  center: PolarCenter,
+  /**
+   * 균일 채움 (ADR-352 Phase 1-B — `shapeGradient: false`) — 면 전체를 중심 쪽 불투명도로. 계열이 겹쳐도 뒤 계열의
+   * 선과 격자가 보인다.
+   */
+  uniform = false,
+): PathFillGradient {
+  const gradient: PathFillGradient = {
     shape: "radial",
     x1: r2(center.x),
     y1: r2(center.y),
@@ -135,6 +145,9 @@ export function radarFillGradient(center: PolarCenter): PathFillGradient {
       { offset: 0.8, opacity: 0.7 },
     ],
   };
+  return uniform
+    ? uniformFillGradient(gradient, gradient.stops[0]!.opacity)
+    : gradient;
 }
 
 export function buildRadarMarks(input: RadarMarkInput): RadarMarks {
@@ -179,7 +192,7 @@ export function buildRadarMarks(input: RadarMarkInput): RadarMarks {
       ...(fillArea
         ? {
             fillSeries: series.seriesIndex,
-            fillGradient: radarFillGradient(center),
+            fillGradient: radarFillGradient(center, input.uniformFill === true),
           }
         : {}),
       strokeSeries: series.seriesIndex,

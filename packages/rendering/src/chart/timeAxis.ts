@@ -19,6 +19,7 @@ import { formatTime, resolveTimeLocale, timeLabelFormats } from "./timeFormat";
 import type { TimeLocale } from "./timeFormat";
 import {
   utcDay,
+  utcHour,
   utcMinute,
   utcMonth,
   utcSecond,
@@ -130,6 +131,54 @@ export function resolveTimeAxisModel(
     labels,
     twoTier: labelFormat === undefined,
   };
+}
+
+/**
+ * 관측 시각 하나의 글자 (ADR-352 — 가리킴 강조의 날짜 배지: 가린 축 눈금 글자를 대신한다, 참조 「Aug 3」). 눈금 서식
+ * (`timeLabelFormats`) 은 눈금 간격의 단위라 관측을 구분하지 못한다 (주 단위 관측에 월 눈금이면 한 달의 관측이 모두
+ * 「Aug」) — 관측 시각들이 서로 갈리는 가장 작은 단위까지 적는다. 일 단위 관측이 여러 해에 걸치면 해를 붙인다. 작성한
+ * 눈금 서식 (`dimensionLabelFormat`) 이 있으면 그 서식 그대로 (축과 같은 글자).
+ */
+export function resolveTimePointLabel(
+  positions: readonly number[],
+  presentation: Pick<ResolvedChartPresentation, "dimension" | "numberFormat">,
+): (t: number) => string {
+  const locale = resolveTimeLocale(presentation.numberFormat.locale);
+  const format =
+    presentation.dimension.labelFormat ?? timePointFormat(positions);
+  return (t) => formatTime(format, t, locale);
+}
+
+/**
+ * `resolveTimePointLabel` 의 서식 — 관측 시각들이 갈리는 가장 작은 단위까지. 시각 단위 (시 · 분 · 초) 는 관측이 하루
+ * 안이면 시각만, 여러 날에 걸치면 날짜를 앞에 붙인다. 날짜는 관측이 여러 해에 걸치면 해를 붙인다.
+ */
+export function timePointFormat(positions: readonly number[]): string {
+  const within = (interval: TimeInterval) =>
+    positions.every((t) => !Number.isFinite(t) || interval.floor(t) === t);
+  const spans = (interval: TimeInterval) => {
+    let first: number | null = null;
+    for (const t of positions) {
+      if (!Number.isFinite(t)) continue;
+      const own = interval.floor(t);
+      if (first === null) first = own;
+      else if (own !== first) return true;
+    }
+    return false;
+  };
+  const date = spans(utcYear) ? "%b %-d %Y" : "%b %-d";
+  const time = !within(utcSecond)
+    ? "%-I:%M:%S.%L %p"
+    : !within(utcMinute)
+      ? "%-I:%M:%S %p"
+      : !within(utcHour)
+        ? "%-I:%M %p"
+        : !within(utcDay)
+          ? "%-I %p"
+          : null;
+  if (time) return spans(utcDay) ? `${date} ${time}` : time;
+  if (!within(utcMonth)) return date;
+  return within(utcYear) ? "%Y" : "%b %Y";
 }
 
 /**

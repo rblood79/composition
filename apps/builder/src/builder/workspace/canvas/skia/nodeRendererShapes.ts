@@ -1,4 +1,4 @@
-import type { CanvasKit, Canvas, Paint, Path } from "canvaskit-wasm";
+import type { CanvasKit, Canvas, Paint, Path, Shader } from "canvaskit-wasm";
 import { CHART_STRIPE_WIDTH, chartStripeLines } from "@composition/rendering";
 import { buildPath } from "./buildPath";
 import type { SkiaNodeData } from "./nodeRendererTypes";
@@ -29,6 +29,25 @@ export function renderLine(
         : ck.StrokeCap.Round,
   );
   paint.setColor(node.line.strokeColor);
+  // 끝 흐림 (Chart `gridFade` — ADR-352 Phase 1-C): 선 색의 alpha 에 stop 을 곱한 shader 로 긋는다 (`renderPath` 의
+  //   `fadedShader` 와 같은 식). shader 는 그리고 바로 지운다 — 빌려 쓴 paint 에 남기면 다음 선이 흐려진다.
+  const fade = node.line.fade;
+  const fadeStops = fade
+    ? ck.Shader.MakeLinearGradient(
+        fade.start,
+        fade.end,
+        Float32Array.from(fade.alphas.flatMap((alpha) => [1, 1, 1, alpha])),
+        fade.positions,
+        ck.TileMode.Clamp,
+      )
+    : null;
+  const faded = fadeStops
+    ? fadedShader(ck, null, node.line.strokeColor, fadeStops)
+    : null;
+  if (faded) {
+    paint.setColor(ck.Color4f(0, 0, 0, 1));
+    paint.setShader(faded);
+  }
 
   let dashEffect: ReturnType<typeof ck.PathEffect.MakeDash> | null = null;
   if (node.line.strokeDasharray && node.line.strokeDasharray.length >= 2) {
@@ -48,6 +67,11 @@ export function renderLine(
     paint.setPathEffect(null);
     dashEffect.delete();
   }
+  if (faded) {
+    paint.setShader(null);
+    faded.delete();
+  }
+  fadeStops?.delete();
   releasePooledPaint(paint);
 }
 
@@ -498,6 +522,19 @@ export function renderPath(
       true,
     );
 
+  // 끝 흐림 (Chart `edgeFade` — ADR-352 Phase 1-C): 칠 · 선 shader 의 alpha 에 이 stop 을 곱한다 (`fadedShader`).
+  //   layer 를 따로 만들지 않는다 — 같은 paint 한 번으로 그려 번짐 · 빗금 · 파선 경로가 그대로다.
+  const fade = node.path.fade;
+  const fadeShader = fade
+    ? ck.Shader.MakeLinearGradient(
+        fade.start,
+        fade.end,
+        Float32Array.from(fade.alphas.flatMap((alpha) => [1, 1, 1, alpha])),
+        fade.positions,
+        ck.TileMode.Clamp,
+      )
+    : null;
+
   if (hasFill) {
     const paint = acquirePooledPaint(ck);
     paint.setAntiAlias(true);
@@ -525,7 +562,15 @@ export function renderPath(
             ck.TileMode.Clamp,
           )
       : null;
-    if (shader) {
+    // 끝 흐림이 있으면 칠 (gradient 또는 단색) 에 곱한 shader 로 바꾼다.
+    const faded =
+      fadeShader && (shader || fillColor)
+        ? fadedShader(ck, shader, fillColor, fadeShader)
+        : null;
+    if (faded) {
+      paint.setColor(ck.Color4f(0, 0, 0, 1));
+      paint.setShader(faded);
+    } else if (shader) {
       paint.setColor(ck.Color4f(0, 0, 0, 1));
       paint.setShader(shader);
     } else if (fillColor) paint.setColor(fillColor);
@@ -538,10 +583,9 @@ export function renderPath(
         withinStripes(ck, canvas, path, node.path.glow, draw);
       else draw();
     }
-    if (shader) {
-      paint.setShader(null);
-      shader.delete();
-    }
+    if (shader || faded) paint.setShader(null);
+    faded?.delete();
+    shader?.delete();
     releasePooledPaint(paint);
   }
 
@@ -578,9 +622,12 @@ export function renderPath(
           ck.TileMode.Clamp,
         )
       : null;
-    if (strokeShader) {
+    const fadedStroke = fadeShader
+      ? fadedShader(ck, strokeShader, strokeColor!, fadeShader)
+      : null;
+    if (fadedStroke ?? strokeShader) {
       paint.setColor(ck.Color4f(0, 0, 0, 1));
-      paint.setShader(strokeShader);
+      paint.setShader(fadedStroke ?? strokeShader);
     }
     const dashes = node.path.strokeDasharray;
     const dashEffect =
@@ -591,14 +638,32 @@ export function renderPath(
       paint.setPathEffect(null);
       dashEffect.delete();
     }
-    if (strokeShader) {
-      paint.setShader(null);
-      strokeShader.delete();
-    }
+    if (strokeShader || fadedStroke) paint.setShader(null);
+    fadedStroke?.delete();
+    strokeShader?.delete();
     releasePooledPaint(paint);
   }
 
+  fadeShader?.delete();
   if (translated || clip) canvas.restore();
+}
+
+/**
+ * 칠 (`shader` — gradient, 없으면 단색 `color`) 의 alpha 에 `fade` 의 alpha 를 곱한 shader. `DstIn` = 칠 × 덮는 쪽의
+ * alpha — 색은 그대로다. DOM 은 같은 stop 의 `<mask>` 를 씌운다 (같은 결과). 돌려준 shader 는 호출자가 지운다.
+ */
+function fadedShader(
+  ck: CanvasKit,
+  shader: Shader | null,
+  color: Float32Array | null | undefined,
+  fade: Shader,
+): Shader | null {
+  if (shader) return ck.Shader.MakeBlend(ck.BlendMode.DstIn, shader, fade);
+  if (!color) return null;
+  const solid = ck.Shader.MakeColor(color, ck.ColorSpace.SRGB);
+  const out = ck.Shader.MakeBlend(ck.BlendMode.DstIn, solid, fade);
+  solid.delete();
+  return out;
 }
 
 /**

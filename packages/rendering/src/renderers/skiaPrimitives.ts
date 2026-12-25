@@ -3502,6 +3502,21 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
                 },
               }
             : {}),
+          // 끝 흐림 (ADR-352 Phase 1-C — DOM 은 같은 두 점 · 같은 stop 의 mask). 채움 · 선 shape 둘 다 싣는다.
+          ...(mark.fade
+            ? {
+                fade: {
+                  x1: mark.fade.x1,
+                  y1: mark.fade.y1,
+                  x2: mark.fade.x2,
+                  y2: mark.fade.y2,
+                  stops: mark.fade.stops.map((stop) => ({
+                    offset: stop.offset,
+                    alpha: stop.opacity,
+                  })),
+                },
+              }
+            : {}),
           // 선 불투명도 (점 고리 0.5 — DOM `stroke-opacity` 와 같은 값).
           ...(mark.strokeOpacity !== undefined
             ? { strokeAlpha: mark.strokeOpacity }
@@ -3602,6 +3617,21 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           ...(mark.width !== undefined ? { strokeCap: "round" as const } : {}),
           // ADR-217 — 기준선 파선 (DOM `stroke-dasharray` 와 같은 배열).
           ...(mark.dash ? { strokeDasharray: [...mark.dash] } : {}),
+          // 격자 끝 흐림 (ADR-352 Phase 1-C — DOM 은 같은 두 점 · 같은 stop 의 선 gradient).
+          ...(mark.fade
+            ? {
+                fade: {
+                  x1: mark.fade.x1,
+                  y1: mark.fade.y1,
+                  x2: mark.fade.x2,
+                  y2: mark.fade.y2,
+                  stops: mark.fade.stops.map((stop) => ({
+                    offset: stop.offset,
+                    alpha: stop.opacity,
+                  })),
+                },
+              }
+            : {}),
         });
         return;
       case "text":

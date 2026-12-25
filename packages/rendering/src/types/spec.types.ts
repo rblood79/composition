@@ -253,6 +253,18 @@ export interface ComponentSpec<Props = Record<string, unknown>> {
     /** 툴팁 제목 글자 (`--chart-tooltip-title-font-size` · `-title-line-height`) */
     tooltipTitleFontSize?: string;
     tooltipTitleLineHeight?: string;
+    /** 범주 배지 (가리킴 강조) 의 표면 — `--chart-pill-*` (ADR-352 Phase 1-C). */
+    pillBackground?: string;
+    pillText?: string;
+    pillRadius?: string;
+    pillHeight?: string;
+    pillPaddingX?: string;
+    pillPaddingY?: string;
+    pillFontSize?: string;
+    pillLineHeight?: string;
+    pillShadow?: string;
+    /** 가리킴 강조의 막대 값 끝 점 테두리 색 — 차트 바탕 (CSS 변수 `--chart-spotlight-ring`). */
+    spotlightRing?: string;
     /** ADR-211 — others 범주 토큰 (`--chart-others`) */
     others?: string;
     /** ADR-217 — 기준선 토큰 (`--chart-reference`) */

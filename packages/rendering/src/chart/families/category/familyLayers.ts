@@ -15,7 +15,12 @@ import { withChartPropMetrics } from "../../computeChartScene";
 import { toScreen } from "../../curves";
 import { chartHiddenSet } from "../../hiddenSeries";
 import { resolveChartLayers, type ResolvedChartLayer } from "../../layers";
-import { buildDotMarks, chartDotPosition, dotsAt } from "../../marks/dots";
+import {
+  buildDotMarks,
+  chartDotPosition,
+  chartDotRing,
+  dotsAt,
+} from "../../marks/dots";
 import { buildLineMarks } from "../../marks/line";
 import { layerColorSlots } from "../../colorSlots";
 import { seriesTokenIndex } from "../../presentation";
@@ -278,10 +283,13 @@ export function planFamilyLayers(
               `layer "${layer.id}" draws ${points.length} of ${all.length} points`,
               `${points.length}/${all.length}`,
             );
-          const radius = withChartPropMetrics(metrics, {
+          const dotMetrics = withChartPropMetrics(metrics, {
             ...options,
             chartType: "scatter",
-          }).pointRadius;
+          });
+          const radius = dotMetrics.pointRadius;
+          // (산점도 점은 고리와 한 쌍이다 — base 의 scatter 와 같은 모양, ADR-352 Phase 1.)
+          const ring = chartDotRing(dotMetrics);
           points.forEach((p, i) => {
             const at = toScreen(orientation, {
               along: centers[p.k]!,
@@ -294,7 +302,7 @@ export function planFamilyLayers(
                 ? undefined
                 : JSON.stringify([rowKey, ["layer", layer.id]]);
             marks.push({
-              ...buildDotMarks([at], color, radius, 1)!,
+              ...buildDotMarks([at], color, radius, 1, ring)!,
               brighten: [id],
               ...(options.glow === true ? { glow: true } : {}),
               // (표식 key 는 이 점 하나, 원본 행 key 는 그 행에서 그린 점 전부 — breakdown §6.2.)

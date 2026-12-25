@@ -23,7 +23,7 @@ import { polygonPathOf } from "../shapes";
 import {
   barRangeLine,
   barRectPath,
-  chartBarStyle,
+  chartBarOptions,
   stackedBarGradient,
 } from "../../marks/bar";
 import {
@@ -179,8 +179,8 @@ export function marimekkoScene(ctx: CategoryContext) {
   //   2026-12-01 기본 그리기 대조. 그전 ztd 틈 3px · 칸 사이 1px · 단색). 끝 선은 `rangeLines` 로 끈다.
   //   3단계 D3c — 열 사이 = `barGap` (reaviz `MarimekkoBarSeries` `padding` — px), 칸 모서리 · 빗금 · 번짐 · 배경 막대
   //   (`familyBarStyle`), 끝 선 두께 · 자리 (`rangeLineWidth` · `rangeLinePosition`). 값이 없으면 그전 그림.
-  const style = familyBarStyle(ctx.props);
-  const bar = chartBarStyle(ctx.props);
+  const style = familyBarStyle(ctx.props, ctx.metrics);
+  const bar = chartBarOptions(ctx.props);
   const gap = ctx.props.barGap === undefined ? MARIMEKKO_GAP : bar.gap;
   const rangeLines = ctx.props.rangeLines !== false;
   const rangeWidth =

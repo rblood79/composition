@@ -3,19 +3,27 @@ import {
   CHART_OTHERS_COLOR_INDEX,
   CHART_STRIPE_SPACING,
   CHART_STRIPE_WIDTH,
+  activeDotGlyphPath,
   barRectPath,
   type BarCorners,
   chartGlow,
+  chartBandTargetIndex,
   chartGlowPad,
   chartInkCss,
   chartPaintVar,
 } from "@composition/rendering";
 import type {
+  ChartActivePoint,
   ChartGlowSpec,
+  ChartMetrics,
   ChartPaintRole,
   ChartScene,
+  ChartSpotlight,
+  ChartTarget,
+  ChartType,
   LegendItem,
   LegendScene,
+  LineMark,
   Mark,
   PathFillGradient,
   PathMark,
@@ -32,6 +40,232 @@ export function seriesVar(index: number): string {
   if (index === CHART_OTHERS_COLOR_INDEX)
     return "var(--chart-others, currentColor)";
   return `var(--chart-series-${index + 1}, currentColor)`;
+}
+
+/**
+ * 가리킴 강조에서 막대 값 끝 점의 테두리 색 — 차트 바탕색 (rule `chart.spotlightRing` → `--chart-spotlight-ring`). 변수가
+ * 없는 문서에서는 점 고리 색으로 물러난다.
+ */
+export const CHART_SPOTLIGHT_RING = `var(--chart-spotlight-ring, ${chartPaintVar("halo")})`;
+
+/**
+ * ADR-352 Phase 0R — 가리킨 대상의 활성점 (직교 선 · 면). 두 DOM host 가 같은 층으로 그린다: 자리 · 색은 scene 이 대상에 실은
+ * 값 (`ChartTarget.points`) 이라 대상 hook 이 정한 범주 하나에서 안내선 · 툴팁과 같이 움직이고, 선을 나눠 칠해도 계열색이
+ * 남는다. 모양은 지금 그대로 — 반지름 = 점 반지름 · 고리 = halo 색에 표식 선 굵기 (rule `chart.metrics` · paint 토큰).
+ */
+export function ChartActivePoints({
+  points,
+  radius,
+  ringWidth,
+  ringColor,
+  halo,
+  glyph,
+  focus = null,
+}: {
+  points: readonly ChartActivePoint[];
+  /**
+   * 키보드로 가리킨 부분의 점 (`points` 의 index — `chartPartPoint`). 있으면 점 둘레의 표식 (`glyph` · `halo`) 을 이
+   * 점에만 그린다 — 한 날짜 · 범주의 점들 가운데 Space · Enter 가 고를 점이 보인다. 없으면 모든 점에 (지금 모양).
+   */
+  focus?: number | null;
+  radius: number;
+  ringWidth: number;
+  /** 테두리 색 (CSS) — 없으면 점 고리 색 (`halo`). 가리킴 강조의 막대 · 산점도 점은 차트 바탕색 (`CHART_SPOTLIGHT_RING`). */
+  ringColor?: string;
+  /**
+   * 점 아래에 다시 그리는 표식 (가리킴 강조의 산점도 — 그린 점 + 고리를 키운 것, `activeDotGlyphPath`). 흐려진 점 구름
+   * 위에서 가리킨 점만 또렷하다.
+   */
+  glyph?: (point: ChartActivePoint) => string;
+  /**
+   * 점 둘레의 옅은 원 (ADR-352 Phase 1-C — 가리킴 강조 `hoverStyle: spotlight`, rule `chart.spotlight`). 계열색에 이
+   * 불투명도로 점 아래에 그린다. 없으면 점만 (지금 모양).
+   */
+  halo?: { radius: number; opacity: number };
+}) {
+  const marked = (i: number) => focus === null || focus === i;
+  return (
+    <g data-chart-active-points="">
+      {halo
+        ? points.map((point, i) =>
+            marked(i) ? (
+              <circle
+                key={`halo-${i}`}
+                data-chart-active-halo={point.series}
+                cx={point.x}
+                cy={point.y}
+                r={halo.radius}
+                fill={seriesVar(point.series)}
+                fillOpacity={halo.opacity}
+              />
+            ) : null,
+          )
+        : null}
+      {glyph
+        ? points.map((point, i) =>
+            marked(i) ? (
+              <path
+                key={`glyph-${i}`}
+                data-chart-active-glyph={point.series}
+                d={glyph(point)}
+                fill={seriesVar(point.series)}
+                stroke="none"
+              />
+            ) : null,
+          )
+        : null}
+      {points.map((point, i) => (
+        <circle
+          key={i}
+          data-chart-active-point={point.series}
+          cx={point.x}
+          cy={point.y}
+          r={radius}
+          fill={seriesVar(point.series)}
+          {...(ringWidth > 0
+            ? {
+                stroke: ringColor ?? paintVar("halo"),
+                strokeWidth: ringWidth,
+              }
+            : {})}
+        />
+      ))}
+    </g>
+  );
+}
+
+/**
+ * 활성점의 모양 — 두 DOM host 가 같이 읽는다 (한쪽만 고치면 레이어를 얹은 차트의 점이 달라진다). 가리킴 강조가 아니면 지금
+ * 모양 (점 반지름 · halo 고리). 가리킴 강조: 선 · 면은 테두리 없이 둘레의 옅은 원, 막대 · 산점도는 바탕색 테두리 (둘레 원
+ * 없음), 산점도는 그 아래에 키운 표식.
+ */
+export function chartActivePointLook(
+  chartType: ChartType,
+  spotlight: ChartSpotlight | null,
+  metrics: Pick<ChartMetrics, "pointRadius" | "pointRing" | "strokeWidth">,
+): Omit<Parameters<typeof ChartActivePoints>[0], "points"> {
+  if (!spotlight)
+    return { radius: metrics.pointRadius, ringWidth: metrics.strokeWidth };
+  if (chartType === "bar" || chartType === "scatter")
+    return {
+      radius: spotlight.pointRadius,
+      ringWidth: spotlight.barRing,
+      ringColor: CHART_SPOTLIGHT_RING,
+      ...(chartType === "scatter"
+        ? {
+            glyph: (point) =>
+              activeDotGlyphPath(point, metrics, spotlight.pointScale),
+          }
+        : {}),
+    };
+  return {
+    radius: spotlight.pointRadius,
+    ringWidth: 0,
+    halo: { radius: spotlight.haloRadius, opacity: spotlight.haloOpacity },
+  };
+}
+
+/**
+ * ADR-352 Phase 1-C — 가리킴 강조의 안내선: 가리킨 범주를 지나는 1px 실선이 그림 영역의 양 끝에서 흐려진다 (rule
+ * `chart.spotlight.guideFade` — 참조 0 / 10 / 90 / 100 %). 색은 축 색. 두 DOM host 가 같은 층으로 그린다.
+ */
+export function ChartSpotlightGuide({
+  id,
+  at,
+  plot,
+  horizontal,
+  fade,
+}: {
+  /** gradient 의 id — 차트마다 고유해야 한다. */
+  id: string;
+  /** 가리킨 범주의 진행축 자리 px. */
+  at: number;
+  plot: { x: number; y: number; w: number; h: number };
+  /** 범주가 세로로 놓인 차트 — 안내선이 가로로 눕는다. */
+  horizontal: boolean;
+  fade: number;
+}) {
+  const edge = Math.min(0.5, Math.max(0, fade)) * 100;
+  return (
+    <g data-chart-spotlight-guide="">
+      <linearGradient
+        id={id}
+        gradientUnits="objectBoundingBox"
+        x1="0"
+        y1="0"
+        x2={horizontal ? "1" : "0"}
+        y2={horizontal ? "0" : "1"}
+      >
+        {[
+          [0, 0],
+          [edge, 1],
+          [100 - edge, 1],
+          [100, 0],
+        ].map(([offset, opacity]) => (
+          <stop
+            key={offset}
+            offset={`${offset}%`}
+            style={{
+              stopColor: "var(--chart-axis, currentColor)",
+              stopOpacity: opacity,
+            }}
+          />
+        ))}
+      </linearGradient>
+      {horizontal ? (
+        <rect
+          x={plot.x}
+          y={at - 0.5}
+          width={plot.w}
+          height={1}
+          fill={`url(#${id})`}
+        />
+      ) : (
+        <rect
+          x={at - 0.5}
+          y={plot.y}
+          width={1}
+          height={plot.h}
+          fill={`url(#${id})`}
+        />
+      )}
+    </g>
+  );
+}
+
+/**
+ * ADR-352 Phase 1-C — 가리킴 강조의 선 · 면: 흐려진 계열 선 위에, 가리킨 범주의 앞 · 뒤 관측 사이만 같은 선을 다시 긋는다
+ * (`clip` — 그 구간의 상자). 새 선을 만들지 않고 그린 선 표식 (`ChartScene.hoverLines` — 나눠 칠한 조각이면 파선 ·
+ * neutral · 자르기 상자 그대로) 을 자른다 — 결측으로 끊긴 자리는 끊긴 그대로다. 끝 흐림 mask 는 걸지 않는다 (가리킨
+ * 구간은 양끝에서도 선명하다). 두 DOM host 가 같은 층으로 그린다.
+ */
+export function ChartSpotlightLines({
+  id,
+  lines,
+  clip,
+}: {
+  /** clipPath 의 id — 차트마다 고유해야 한다. */
+  id: string;
+  lines: readonly PathMark[];
+  clip: { x: number; y: number; w: number; h: number };
+}) {
+  return (
+    <g data-chart-spotlight-lines="">
+      <clipPath id={id}>
+        <rect x={clip.x} y={clip.y} width={clip.w} height={clip.h} />
+      </clipPath>
+      <g clipPath={`url(#${id})`}>
+        {lines.map((line, i) => (
+          <g
+            key={i}
+            data-chart-spotlight-line={line.strokeSeries ?? line.strokePaint}
+          >
+            {renderMark(line, `spotlight-line-${i}`)}
+          </g>
+        ))}
+      </g>
+    </g>
+  );
 }
 
 const ROLE_FILL: Record<TextMark["role"], string> = {
@@ -110,6 +344,8 @@ export function renderText(
     <text
       {...focus}
       key={key}
+      // (글자의 역할 — 범주 배지가 가린 눈금 글자를 찾는다, ADR-352 Phase 1-C.)
+      data-chart-text={mark.role}
       x={mark.x}
       y={mark.y}
       // 돌린 눈금 글자 (2단계 D2b) — 앵커 점에서 돈다 (Skia 는 같은 점에서 문단을 돌린다).
@@ -393,6 +629,76 @@ export function ChartStripesDefs({ id }: { id: string }): React.ReactElement {
   );
 }
 
+/**
+ * 끝 흐림 mask (`<mask id="{id}">` — ADR-352 Phase 1-C, `PathMark.fade` · `chartEdgeFade`). 흰 칠에 stop 의 불투명도를
+ * 실은 linear gradient 로 좌표 전체를 덮는다 — 씌운 요소의 채움 · 선이 그 불투명도만큼 남는다. Skia 는 같은 두 점 ·
+ * 같은 stop 을 칠 shader 에 곱한다 (`fadedShader`). `stripes` 를 주면 그 빗금 pattern 을 흐림과 같이 싣는다 — 요소의
+ * `mask` 는 하나뿐이라 빗금 면의 흐림은 이 한 mask 로 씌운다.
+ */
+export function ChartFadeDefs({
+  id,
+  fade,
+  stripes,
+}: {
+  id: string;
+  fade: PathFillGradient;
+  /** 빗금 pattern 의 id (`ChartStripesDefs` 의 `{id}-pattern`) — 있으면 빗금 × 흐림. */
+  stripes?: string;
+}): React.ReactElement {
+  const big = 100000;
+  const box = { x: -big, y: -big, width: big * 2, height: big * 2 };
+  return (
+    <>
+      <AreaGradient id={`${id}-stops`} gradient={fade} color="white" />
+      <mask id={id} maskUnits="userSpaceOnUse" {...box}>
+        <rect {...box} fill={`url(#${id}-stops)`} />
+      </mask>
+      {stripes ? (
+        <mask id={`${id}-stripes`} maskUnits="userSpaceOnUse" {...box}>
+          <rect {...box} fill={`url(#${stripes})`} mask={`url(#${id})`} />
+        </mask>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * 끝 흐림을 실은 선 (가로 격자선 — `LineMark.fade`, ADR-352 Phase 1-C). 선 색에 stop 의 불투명도를 실은 linear gradient
+ * (`userSpaceOnUse` — 가로선은 상자 높이가 0 이라 상자 기준 gradient 는 그려지지 않는다) 로 긋는다. Skia 는 같은 두 점 ·
+ * 같은 stop 을 선 shader 에 곱한다 (`renderLine`). gradient id 는 요소마다 `useId`.
+ */
+function FadedLineMark({
+  mark,
+  fade,
+  stroke,
+  hot,
+}: {
+  mark: LineMark;
+  fade: PathFillGradient;
+  stroke: string;
+  hot?: object;
+}): React.ReactElement {
+  const id = `chart-line-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <>
+      <AreaGradient id={id} gradient={fade} color={stroke} />
+      <line
+        {...hot}
+        data-chart-line-fade=""
+        x1={mark.x1}
+        y1={mark.y1}
+        x2={mark.x2}
+        y2={mark.y2}
+        stroke={`url(#${id})`}
+        strokeWidth={mark.width ?? 1}
+        strokeOpacity={mark.opacity}
+        strokeLinecap={mark.width !== undefined ? "round" : undefined}
+        strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
+      />
+    </>
+  );
+}
+
 /** gradient 채우기 · 따로 긋는 선을 실은 path mark (면) — gradient id 는 요소마다 `useId`. */
 function GradientPathMark({
   mark,
@@ -424,35 +730,10 @@ function GradientPathMark({
   // 선 gradient (5단계 D5c) — 선 색에 stop 의 불투명도 (Skia 의 선 shader 와 같은 두 점).
   const lineFade = stroke === "none" ? undefined : mark.strokeGradient;
   const strokeFill = lineFade ? `url(#${id}-stroke)` : stroke;
-  return (
+  // 끝 흐림 (ADR-352 Phase 1-C) — 채움 · 선 요소를 묶어 같은 mask 하나를 씌운다 (빗금 mask 는 채움 요소 자신의 것).
+  const edgeFade = mark.fade;
+  const paths = (
     <>
-      {gradient || glow || stripes || lineFade ? (
-        <defs>
-          {gradient ? (
-            <AreaGradient id={id} gradient={gradient} color={fill} />
-          ) : null}
-          {lineFade ? (
-            <AreaGradient
-              id={`${id}-stroke`}
-              gradient={lineFade}
-              color={stroke}
-            />
-          ) : null}
-          {stripes ? <ChartStripesDefs id={`${id}-mask`} /> : null}
-          {glow ? (
-            <ChartGlowDefs
-              id={`${id}-glow`}
-              color={glowColor}
-              region={{
-                x: mark.bbox.x - half,
-                y: mark.bbox.y - half,
-                w: mark.bbox.w + half * 2,
-                h: mark.bbox.h + half * 2,
-              }}
-            />
-          ) : null}
-        </defs>
-      ) : null}
       <path
         {...focus}
         d={mark.d}
@@ -488,6 +769,47 @@ function GradientPathMark({
           {...hot}
         />
       ) : null}
+    </>
+  );
+  return (
+    <>
+      {gradient || glow || stripes || lineFade || edgeFade ? (
+        <defs>
+          {edgeFade ? (
+            <ChartFadeDefs id={`${id}-fade`} fade={edgeFade} />
+          ) : null}
+          {gradient ? (
+            <AreaGradient id={id} gradient={gradient} color={fill} />
+          ) : null}
+          {lineFade ? (
+            <AreaGradient
+              id={`${id}-stroke`}
+              gradient={lineFade}
+              color={stroke}
+            />
+          ) : null}
+          {stripes ? <ChartStripesDefs id={`${id}-mask`} /> : null}
+          {glow ? (
+            <ChartGlowDefs
+              id={`${id}-glow`}
+              color={glowColor}
+              region={{
+                x: mark.bbox.x - half,
+                y: mark.bbox.y - half,
+                w: mark.bbox.w + half * 2,
+                h: mark.bbox.h + half * 2,
+              }}
+            />
+          ) : null}
+        </defs>
+      ) : null}
+      {edgeFade ? (
+        <g data-chart-edge-fade="" mask={`url(#${id}-fade)`}>
+          {paths}
+        </g>
+      ) : (
+        paths
+      )}
     </>
   );
 }
@@ -561,6 +883,7 @@ export function renderMark(
       const path =
         mark.fillGradient ||
         mark.strokeGradient ||
+        mark.fade ||
         mark.strokeD !== undefined ||
         mark.glow ||
         mark.fillPattern ? (
@@ -658,7 +981,26 @@ export function renderMark(
         </svg>
       );
     }
-    case "line":
+    case "line": {
+      const stroke =
+        mark.paint !== undefined
+          ? paintVar(mark.paint)
+          : mark.role === "grid"
+            ? "var(--chart-grid, currentColor)"
+            : mark.role === "reference"
+              ? "var(--chart-reference, currentColor)"
+              : "var(--chart-axis, currentColor)";
+      // 끝 흐림 (ADR-352 Phase 1-C — 가로 격자선 `LineMark.fade`): 선 색에 stop 의 불투명도를 실은 gradient 로 긋는다.
+      if (mark.fade)
+        return (
+          <FadedLineMark
+            key={key}
+            mark={mark}
+            fade={mark.fade}
+            stroke={stroke}
+            hot={hot}
+          />
+        );
       return (
         <line
           {...hot}
@@ -667,15 +1009,7 @@ export function renderMark(
           y1={mark.y1}
           x2={mark.x2}
           y2={mark.y2}
-          stroke={
-            mark.paint !== undefined
-              ? paintVar(mark.paint)
-              : mark.role === "grid"
-                ? "var(--chart-grid, currentColor)"
-                : mark.role === "reference"
-                  ? "var(--chart-reference, currentColor)"
-                  : "var(--chart-axis, currentColor)"
-          }
+          stroke={stroke}
           strokeWidth={mark.width ?? 1}
           strokeOpacity={mark.opacity}
           strokeLinecap={mark.width !== undefined ? "round" : undefined}
@@ -683,6 +1017,7 @@ export function renderMark(
           strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
         />
       );
+    }
     case "text":
       return renderText(mark, key, inkOf, focus);
     default:
@@ -880,6 +1215,43 @@ export function renderLegendItem(
 }
 
 /** scene → SVG 자식 목록. Skia primitive 와 **같은 순서** 로 그린다 (겹침 순서 대칭). */
+/**
+ * ADR-352 Phase 1-C — scene host (레이어를 얹은 직교 차트) 의 가리킴 강조. 시리즈 host 는 Recharts 요소에 CSS 규칙으로
+ * 같은 흐림을 건다 (`ChartSpotlightRules`) — 여기서는 scene 이 표시한 base 계열 표식 (`ChartScene.hoverDim`) 에 건다:
+ * 선 · 면은 통째로, 막대 (· 값 끝 선) 는 가리킨 범주가 아닌 것만.
+ */
+export interface ChartSceneSpotlight {
+  /** 가리킨 범주 대상 — 없으면 아무것도 흐리지 않는다 (감싸는 묶음은 그대로 둔다 — 전환이 끊기지 않는다). */
+  target: ChartTarget | null;
+  /** 가리킨 점이 있는가 (범주 대상이 아닌 점 대상도 — 산점도의 점 흐림이 읽는다). */
+  pointing?: boolean;
+  /** 산점도 흐림 filter 의 id (`ChartPointBlurFilter` — host 가 같은 svg 에 둔다). */
+  pointBlur?: string;
+  values: ChartSpotlight;
+}
+
+function spotlightDim(
+  scene: ChartScene,
+  spotlight: ChartSceneSpotlight,
+): (index: number) => { opacity: number; blur?: true } | undefined {
+  const dims = new Map((scene.hoverDim ?? []).map((dim) => [dim.mark, dim]));
+  const { target, values } = spotlight;
+  const active = target ? chartBandTargetIndex(target.id) : null;
+  return (index) => {
+    const dim = dims.get(index);
+    if (!dim) return undefined;
+    // 산점도의 점은 가리킨 대상이 있으면 (날짜 묶음 · 점 하나 모두) 통째로 옅게 흐려진다 — 가리킨 점은 위 층이 다시 그린다.
+    if (dim.kind === "point")
+      return spotlight.pointing
+        ? { opacity: values.point, blur: true }
+        : { opacity: 1 };
+    if (active === null) return { opacity: 1 };
+    if (dim.kind === "bar")
+      return { opacity: dim.ci === active ? 1 : values.bar };
+    return { opacity: dim.kind === "area" ? values.area : values.line };
+  };
+}
+
 export function renderChartScene(
   scene: ChartScene,
   inkOf?: ChartInkOf,
@@ -887,20 +1259,48 @@ export function renderChartScene(
   active?: string | null,
   /** hover 강조의 밝기 filter id (`ChartBrightenFilter`). */
   brightenFilter?: string,
+  /** 가리킴 강조 (`hoverStyle: spotlight`) — 없으면 지금 표시. */
+  spotlight?: ChartSceneSpotlight,
 ): React.ReactElement[] {
   const nodes: React.ReactElement[] = [];
   const focusKeys = legendFocusKeys(scene.legend);
   const focus = new Set(focusKeys);
+  const dimOf = spotlight ? spotlightDim(scene, spotlight) : undefined;
+  if (spotlight)
+    nodes.push(
+      <style key="spotlight-dim" data-chart-spotlight-rules="">
+        {`@media (prefers-reduced-motion:no-preference){[data-chart-spotlight-dim]{transition:opacity ${spotlight.values.duration}ms}}`}
+      </style>,
+    );
 
-  for (const axis of scene.axes) {
+  scene.axes.forEach((axis, ai) => {
     axis.grid.forEach((line, i) => {
-      const node = renderMark(line, `grid-${axis.axis}-${i}`);
+      const node = renderMark(line, `grid-${ai}-${i}`);
       if (node) nodes.push(node);
     });
-  }
+  });
   scene.marks.forEach((mark, i) => {
-    const node = renderMark(mark, `mark-${i}`, inkOf, active, brightenFilter);
-    if (!node) return;
+    const drawn = renderMark(mark, `mark-${i}`, inkOf, active, brightenFilter);
+    if (!drawn) return;
+    const dim = dimOf?.(i);
+    // 흐릴 수 있는 표식은 늘 묶음으로 감싼다 (가리킨 것이 없으면 불투명도 1).
+    const node =
+      dim !== undefined ? (
+        <g
+          key={`mark-${i}`}
+          data-chart-spotlight-dim=""
+          style={{
+            opacity: dim.opacity,
+            ...(dim.blur && spotlight?.pointBlur
+              ? { filter: `url(#${spotlight.pointBlur})` }
+              : {}),
+          }}
+        >
+          {drawn}
+        </g>
+      ) : (
+        drawn
+      );
     const k = focus.size > 0 ? markColorKey(mark) : undefined;
     nodes.push(
       k !== undefined && focus.has(k) ? (
@@ -912,19 +1312,20 @@ export function renderChartScene(
       ),
     );
   });
-  for (const axis of scene.axes) {
+  // (key 는 축의 자리로 — 보조 축 · 레이어의 둘째 값 축은 주 축과 같은 종류 (`x` · `y`) 라 종류로 만들면 겹친다.)
+  scene.axes.forEach((axis, ai) => {
     if (axis.line) {
-      const node = renderMark(axis.line, `axis-${axis.axis}`);
+      const node = renderMark(axis.line, `axis-${ai}`);
       if (node) nodes.push(node);
     }
     (axis.tickMarks ?? []).forEach((mark, i) => {
-      const node = renderMark(mark, `tick-mark-${axis.axis}-${i}`);
+      const node = renderMark(mark, `tick-mark-${ai}-${i}`);
       if (node) nodes.push(node);
     });
     axis.ticks.forEach((tick, i) => {
-      nodes.push(renderText(tick, `tick-${axis.axis}-${i}`));
+      nodes.push(renderText(tick, `tick-${ai}-${i}`));
     });
-  }
+  });
   if (scene.legend) {
     scene.legend.items.forEach((item, i) => {
       if (focus.has(item.seriesIndex) && item.swatch.fillPaint === undefined)

@@ -27,6 +27,7 @@ import {
 } from "../series";
 import type { SeriesGrid, StackMode, StackNode, StackRange } from "../series";
 import type {
+  ChartAreaFill,
   ChartLabelFormatter,
   ChartCurve,
   ChartOrientation,
@@ -39,6 +40,7 @@ import {
   AREA_FILL_BASE_OPACITY,
   AREA_FILL_SOLID_AT,
   lineStrokeGradient,
+  uniformFillGradient,
 } from "./gradientStops";
 import { bandCenter, pointValueLabel, splitRuns, zeroStrokeRuns } from "./line";
 
@@ -60,6 +62,18 @@ export interface AreaMarkInput {
   showZeroStroke?: boolean;
   /** 5단계 D5c — 위 경계선을 세로 gradient 로 (`lineStrokeGradient`). */
   lineGradient?: boolean;
+  /**
+   * 균일 채움 (ADR-352 Phase 1-B — `shapeGradient: false`) — 세로 명암 대신 면 전체를 바닥선 쪽 불투명도로 채운다.
+   * 위 경계선은 그대로다.
+   */
+  uniformFill?: boolean;
+  /**
+   * 채움 명암의 두 끝 (rule `chart.areaFill` — `ChartMetrics.areaFill`). 필수다 — 빠뜨린 호출처의 면만 다른 명암으로
+   * 남는다 (Canvas scene · DOM 의 gradient 입력 · 직접 그리는 계열 path · 레이어가 같은 값을 읽는다).
+   */
+  fill: ChartAreaFill;
+  /** 끝 흐림 (`chartEdgeFade` — ADR-352 Phase 1-C). 있으면 모든 계열의 채움 · 위 경계선에 같은 stop 을 싣는다. */
+  fade?: PathFillGradient;
   /** 값 라벨 글자 크기 · 놓일 수 있는 영역 (`chartValueLabelBox`) — 둘 다 있으면 `pointValueLabel` 이 자리를 잡는다. */
   fontSize?: number;
   labelBox?: Rect;
@@ -127,12 +141,35 @@ export function centerFillGradient(bbox: Rect): PathFillGradient {
   };
 }
 
+/**
+ * 채움 명암의 모양 — 바닥선의 불투명도 `base` 에서 값 쪽 끝의 `peak` 로, 바닥선 → 끝 거리의 `solidAt` 지점에서
+ * `peak` 에 닿는다. 기본 = reaviz `Gradient` (0.3 → 80 % 지점 1 — 막대 · family). 면 차트는 rule
+ * `chart.areaFill` 의 두 끝을 끝까지 잇는다 (`areaChartShade` — 참조 area: 위 0.3 → 아래 0).
+ */
+export interface FillShade {
+  base: number;
+  peak: number;
+  solidAt: number;
+}
+const REAVIZ_SHADE: FillShade = {
+  base: AREA_FILL_BASE_OPACITY,
+  peak: 1,
+  solidAt: AREA_FILL_SOLID_AT,
+};
+
+/** 면 차트의 채움 명암 — rule 의 두 끝 (`ChartMetrics.areaFill`) 을 바닥선에서 값 쪽 끝까지 곧게. */
+export function areaChartShade(fill: ChartAreaFill): FillShade {
+  return { base: fill.base, peak: fill.peak, solidAt: 1 };
+}
+
 export function areaFillGradient(
   bbox: Rect,
   orientation: ChartOrientation,
   /** 바닥선의 값 축 화면 좌표 (세로 차트 y · 가로 차트 x) */
   baseline: number,
+  shade: FillShade = REAVIZ_SHADE,
 ): PathFillGradient {
+  const { base, peak, solidAt } = shade;
   const horizontal = orientation === "horizontal";
   // 값 축 위 좌표 — 값이 작은 쪽 끝 `lo` · 큰 쪽 끝 `hi` (세로 차트는 아래가 작은 값).
   const lo = horizontal ? bbox.x : r2(bbox.y + bbox.h);
@@ -152,24 +189,31 @@ export function areaFillGradient(
   const above = total - below;
   const at = (distance: number) =>
     total === 0 ? 0 : Math.round((distance / total) * 10000) / 10000;
-  const stops: PathFillGradient["stops"] =
+  const drawn: PathFillGradient["stops"] =
     below === 0
       ? [
-          { offset: 0, opacity: AREA_FILL_BASE_OPACITY },
-          { offset: AREA_FILL_SOLID_AT, opacity: 1 },
+          { offset: 0, opacity: base },
+          { offset: solidAt, opacity: peak },
         ]
       : above === 0
         ? [
-            { offset: 0, opacity: 1 },
-            { offset: at(total * (1 - AREA_FILL_SOLID_AT)), opacity: 1 },
-            { offset: 1, opacity: AREA_FILL_BASE_OPACITY },
+            { offset: 0, opacity: peak },
+            { offset: at(total * (1 - solidAt)), opacity: peak },
+            { offset: 1, opacity: base },
           ]
         : [
-            { offset: 0, opacity: 1 },
-            { offset: at(below * (1 - AREA_FILL_SOLID_AT)), opacity: 1 },
-            { offset: at(below), opacity: AREA_FILL_BASE_OPACITY },
-            { offset: at(below + above * AREA_FILL_SOLID_AT), opacity: 1 },
+            { offset: 0, opacity: peak },
+            { offset: at(below * (1 - solidAt)), opacity: peak },
+            { offset: at(below), opacity: base },
+            { offset: at(below + above * solidAt), opacity: peak },
           ];
+  // 끝까지 곧게 잇는 모양 (`solidAt` 1) 은 같은 자리 · 같은 값의 stop 이 겹친다 — 하나만 둔다.
+  const stops = drawn.filter(
+    (stop, i) =>
+      i === 0 ||
+      stop.offset !== drawn[i - 1]!.offset ||
+      stop.opacity !== drawn[i - 1]!.opacity,
+  );
   return horizontal
     ? { x1: lo, y1: bbox.y, x2: hi, y2: bbox.y, stops }
     : { x1: bbox.x, y1: lo, x2: bbox.x, y2: hi, stops };
@@ -234,6 +278,7 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
   );
   const ranges =
     stackMode === "none" ? null : stackRangesBySeries(grid, stackMode);
+  const shade = areaChartShade(input.fill);
   const marks: PathMark[] = [];
   const seriesOf: number[] = [];
   const outlines: (AreaOutline | null)[] = [];
@@ -366,7 +411,13 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
       bbox,
       fillSeries: series.seriesIndex,
       // 누적 띠도 바닥선 (0) 기준이다 — 양수 띠는 바닥선이 아래 밖이라 아래 끝이, 음수 띠는 위 끝이 옅다.
-      fillGradient: areaFillGradient(bbox, orientation, baseline),
+      //   (ADR-352 — 명암의 두 끝은 rule 값: 참조 area 처럼 값 쪽 끝이 옅게 차고 바닥선으로 흐려진다.)
+      fillGradient: input.uniformFill
+        ? uniformFillGradient(
+            areaFillGradient(bbox, orientation, baseline, shade),
+            shade.peak,
+          )
+        : areaFillGradient(bbox, orientation, baseline, shade),
       strokeSeries: series.seriesIndex,
       // 선은 위 경계에만 긋는다 — 닫힌 `d` 를 그으면 옅어진 바닥 · 옆 변에 선이 남는다.
       strokeD,
@@ -384,6 +435,7 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
             ),
           }
         : {}),
+      ...(input.fade ? { fade: input.fade } : {}),
       strokeWidth,
     });
     seriesOf.push(si);

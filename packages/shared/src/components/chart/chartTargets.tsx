@@ -329,6 +329,67 @@ export function hitChartPart(
     : box;
 }
 
+/** 부분이 모두 점인 대상인가 (선 · 면의 범주 대상 · 날짜로 묶은 산점도 — 막대 상자 · 조각 부분이 없다). */
+const pointParts = (target: ChartTarget): boolean =>
+  (target.parts?.length ?? 0) > 0 &&
+  target.parts!.every(
+    (part) =>
+      part.x !== undefined && part.y !== undefined && !part.rect && !part.arc,
+  );
+
+/**
+ * 누른 점 — 점 부분만 가진 모든 대상에서 고른다 (그린 반지름 + `slop` 안, 없으면 null): 포인터를 덮은 점이 먼저 (크기 점
+ * 옆의 작은 점이 큰 점의 몸통을 뺏지 않는다), 그중 중심이 가장 가까운 점, 같으면 나중에 그린 점 — 겹친 점은 위에
+ * 보이는 계열이다 (`hitChartPart` 와 같은 동률 규칙).
+ *
+ * 누르기를 가리킨 대상 (범주 기둥) 안에서만 찾으면 범주가 촘촘할 때 그린 점을 눌러도 이웃 기둥에 들어가 다른 범주의 점이
+ * 골라지거나 버려진다 (기둥이 점보다 좁다 — 날짜 120 개의 480px 차트는 기둥 3.5px · 점 지름 8px). 가리키기는 기둥
+ * 그대로다 — 툴팁 단위는 범주다.
+ */
+export function hitChartPointPart(
+  targets: readonly ChartTarget[],
+  x: number,
+  y: number,
+  slop: number,
+): { target: number; part: number } | null {
+  let found: { target: number; part: number } | null = null;
+  let nearest = Infinity;
+  let covered = false;
+  targets.forEach((target, t) => {
+    if (!pointParts(target)) return;
+    target.parts!.forEach((part, p) => {
+      const d = Math.hypot(part.x! - x, part.y! - y);
+      const r = part.r ?? 0;
+      if (d > r + slop) return;
+      const over = d <= r;
+      if (over === covered ? d <= nearest : over) {
+        nearest = d;
+        covered = over;
+        found = { target: t, part: p };
+      }
+    });
+  });
+  return found;
+}
+
+/**
+ * 부분의 활성점 자리 (`ChartTarget.points` 의 index) — 없으면 null. 부분이 제 줄을 실었으면 (날짜로 묶은 산점도 — 부분 ·
+ * 줄 · 점이 같은 순서로 쌓였다) 그 자리, 아니면 같은 계열의 점 (선 · 면의 범주 대상 — 계열마다 점 하나).
+ */
+export function chartPartPoint(
+  target: ChartTarget | null,
+  part: number | null,
+): number | null {
+  const own = part === null ? undefined : target?.parts?.[part];
+  const points = target?.points;
+  if (!own || !points) return null;
+  const at =
+    own.entry !== undefined
+      ? own.entry
+      : points.findIndex((point) => point.si === own.series);
+  return at >= 0 && at < points.length ? at : null;
+}
+
 /**
  * ADR-327 Phase 3 — 선택 · 실행을 켠 Chart (사용자 결정 4 = listbox · 한 줄 순서). 상태는 Chart 컴포넌트가 가진다 (실행 값
  * 또는 기본값 — RAC 처럼 제어 · 비제어 둘 다), 이 hook 은 누르기 · 키를 RAC 규칙 (`chartSelection.ts`) 으로 바꿔 알린다.
@@ -342,6 +403,13 @@ export interface ChartTargetSelection {
   onAction?: (key: string) => void;
   /** 대상 하나 형태의 실행 key (`chartWholeActionKey`) — key 없는 option 이 실행만 받는다. */
   wholeActionKey?: string;
+}
+
+/** 가리킨 option 하나 (ADR-352 Phase 0R) — 자리 · 그때의 대상 · 정한 입력. */
+interface ChartHeld {
+  at: number;
+  token: string;
+  by: "pointer" | "keys";
 }
 
 /** 움직이지 않은 누르기 — 범위 선택 끌기 (4 px 넘게) 와 가른다 (§6 포인터). */
@@ -374,6 +442,12 @@ export function useChartTargets(
 ): {
   index: number | null;
   target: ChartTarget | null;
+  /**
+   * 키보드로 가리킨 option 의 부분 자리 (`ChartTarget.parts` 의 index) — 선택 · 실행을 켠 Chart 에서 대상이 부분으로
+   * 나뉠 때만, 아니면 null. 한 대상 (범주 · 날짜) 의 부분들은 같은 툴팁 · 같은 안내선을 쓴다 — host 가 이 자리의 점만
+   * 표식을 남겨 Space · Enter 가 고를 점을 보인다 (`chartPartPoint`). 포인터는 누른 자리의 점을 고르므로 싣지 않는다.
+   */
+  part: number | null;
   /** 대상을 가리키기 시작한 포인터 위치. 같은 대상 안의 이동은 DOM 에 반영한다. */
   at: { x: number; y: number } | null;
   handlers: {
@@ -392,12 +466,50 @@ export function useChartTargets(
 } {
   const keyed = select !== undefined;
   const options = useMemo(() => chartOptions(targets, keyed), [targets, keyed]);
-  const [active, setActive] = useState<number | null>(null);
+  // ADR-352 Phase 0R — 가리킨 option 은 자리 (`at`) · 그때의 대상 (`token`) · 정한 입력 (`by`) 이다. 그 자리의 대상이 달라지면
+  //   (창 이동 · 행 삭제 · 숨김 — 대상의 id · 범주 이름 · 선택 key 로 가른다; 이름 없는 점 대상은 자리만 본다) 같은 자리의
+  //   다른 대상으로 읽지 않고 버린다. 포인터 이탈은 포인터가 정한 것만, blur 는 키보드가 정한 것만 지운다 — 마지막으로
+  //   움직인 입력이 대상을 정하고, 멈춘 포인터는 키보드 이동 · Escape 를 덮지 않는다.
+  const [held, setHeld] = useState<ChartHeld | null>(null);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const down = useRef<{ x: number; y: number } | null>(null);
+  /** 마지막 포인터 자리 — 같은 자리의 이동 이벤트 (브라우저가 layout 뒤 다시 보내는 것) 는 움직임이 아니다. */
+  const moved = useRef<{ x: number; y: number } | null>(null);
+  /** Escape 로 지운 뒤 — 포인터가 실제로 움직일 때까지 그 자리의 이동 이벤트가 표시를 되살리지 않는다. */
+  const dismissed = useRef(false);
   const baseId = useId();
-  const optionIndex =
-    active !== null && active < options.length ? active : null;
+  const tokenOf = (at: number): string | null => {
+    const o = options[at];
+    const t = o ? targets[o.target] : undefined;
+    return o && t
+      ? `${t.id}\n${t.key ?? ""}\n${o.key ?? ""}\n${o.part ?? ""}`
+      : null;
+  };
+  const liveOf = (h: ChartHeld | null): number | null =>
+    h !== null && tokenOf(h.at) === h.token ? h.at : null;
+  const hold = (at: number, by: ChartHeld["by"]) => {
+    const token = tokenOf(at);
+    // (같은 대상 · 같은 입력이면 같은 객체 — 포인터 이동마다 host 를 다시 그리지 않는다.)
+    setHeld((current) =>
+      token === null
+        ? null
+        : current &&
+            current.at === at &&
+            current.token === token &&
+            current.by === by
+          ? current
+          : { at, token, by },
+    );
+  };
+  const release = (by: ChartHeld["by"]) =>
+    setHeld((current) => (current?.by === by ? null : current));
+  const optionIndex = liveOf(held);
+  // 대상이 사라진 가리킴은 상태에서도 지운다 — 가려 두기만 하면 같은 대상이 돌아올 때 (빈 데이터 → 복귀) 포인터 · 초점
+  //   없이 되살아난다 (그림 상자가 사라지면 이탈 이벤트도 오지 않는다). render 중 상태 조정 — 다음 render 가 바로 이어진다.
+  if (held !== null && optionIndex === null) {
+    setHeld(null);
+    if (pointer !== null) setPointer(null);
+  }
   const option = optionIndex !== null ? options[optionIndex]! : null;
   const index = option ? option.target : null;
   const state = (): ChartSelectionState => ({
@@ -445,9 +557,21 @@ export function useChartTargets(
   const optionAt = (event: PointerEvent<HTMLElement>, pressing = false) => {
     const { x, y } = chartPointerPosition(event);
     const hit = hitChartTarget(targets, x, y);
+    // (누르기의 점 둘레 = 그린 점 반지름 + 12px — 산점도 점 대상의 기본 거리와 같은 여유.)
+    //   점 부분만 가진 대상 (선 · 면 · 날짜로 묶은 산점도) 의 누르기는 가리킨 기둥 밖의 점도 본다 — 기둥이 점보다 좁으면
+    //   그린 점을 눌러도 이웃 기둥이고, 그림 영역 끝에 걸친 점의 바깥 절반은 어느 기둥도 아니다 (`hitChartPointPart`).
+    if (keyed && pressing && (hit < 0 || pointParts(targets[hit]!))) {
+      const pressed = hitChartPointPart(targets, x, y, 12);
+      return {
+        x,
+        y,
+        at: pressed
+          ? chartOptionIndex(options, pressed.target, pressed.part)
+          : -1,
+      };
+    }
     if (hit < 0) return { x, y, at: -1 };
     const target = targets[hit]!;
-    // (누르기의 점 둘레 = 그린 점 반지름 + 12px — 산점도 점 대상의 기본 거리와 같은 여유.)
     const part = keyed
       ? hitChartPart(target, x, y, pressing ? 12 : undefined)
       : -1;
@@ -484,6 +608,8 @@ export function useChartTargets(
   return {
     index,
     target: index !== null ? targets[index]! : null,
+    part:
+      held?.by === "keys" && option?.part !== undefined ? option.part : null,
     at: followPointer ? pointer : null,
     listbox,
     options: spoken.length ? (
@@ -511,6 +637,16 @@ export function useChartTargets(
     ) : null,
     handlers: {
       onPointerMove: (event) => {
+        const last = moved.current;
+        moved.current = { x: event.clientX, y: event.clientY };
+        if (
+          (held?.by === "keys" || dismissed.current) &&
+          last !== null &&
+          last.x === event.clientX &&
+          last.y === event.clientY
+        )
+          return;
+        dismissed.current = false;
         const { x, y, at } = optionAt(event);
         if (followPointer && at >= 0) {
           // 새 대상 또는 키보드 → 포인터일 때만 갱신한다. 반대로 키보드가 같은 대상을
@@ -521,9 +657,14 @@ export function useChartTargets(
           );
           if (tip) tip.style.transform = chartTooltipTransform(x, y);
         }
-        setActive(at >= 0 ? at : null);
+        if (at >= 0) hold(at, "pointer");
+        else release("pointer");
       },
-      onPointerLeave: () => setActive(null),
+      onPointerLeave: () => {
+        moved.current = null;
+        dismissed.current = false;
+        release("pointer");
+      },
       ...(keyed
         ? {
             onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -545,21 +686,32 @@ export function useChartTargets(
                 return;
               const { at } = optionAt(event, true);
               if (at < 0) return;
-              setActive(at);
+              hold(at, "pointer");
               press(at, "pointer");
             },
           }
         : {}),
-      onBlur: () => setActive(null),
+      onBlur: () => release("keys"),
       onFocus: (event) => {
+        // Recharts 는 그림 안 요소 (원형의 조각 · 표식 층) 에 `tabIndex: -1` 을 둔다 — 그림 안을 누르면 그 요소가 초점을
+        //   받는다. 그림 상자로 되돌린다: 가리킨 option (`aria-activedescendant`) 은 그림 상자에 초점이 있을 때만 읽히고,
+        //   초점 테두리도 누른 조각의 상자가 아니라 그림 상자의 것이다. (툴팁 · 범위 선택의 HTML 컨트롤은 그대로 받는다.)
+        if (
+          event.target !== event.currentTarget &&
+          event.target instanceof SVGElement
+        ) {
+          event.currentTarget.focus({ preventScroll: true });
+          return;
+        }
         setPointer(null);
         if (
           focusFirst &&
           event.target === event.currentTarget &&
           event.currentTarget.matches(":focus-visible") &&
-          options.length > 0
+          options.length > 0 &&
+          optionIndex === null
         )
-          setActive((current) => current ?? 0);
+          hold(0, "keys");
       },
       onKeyDown: (event) => {
         if (keys?.(event)) return;
@@ -582,27 +734,34 @@ export function useChartTargets(
         ) {
           event.preventDefault();
           setPointer(null);
-          setActive(event.key === "Home" ? 0 : options.length - 1);
+          hold(event.key === "Home" ? 0 : options.length - 1, "keys");
           return;
         }
         if (step === 0) {
           if (event.key === "Escape") {
             const cleared = keyed ? chartClearSelection(state()) : null;
             if (cleared) select!.onChange(cleared);
-            else setActive(null);
+            else {
+              dismissed.current = true;
+              setHeld(null);
+            }
           }
           return;
         }
         if (options.length === 0) return;
         event.preventDefault();
         setPointer(null);
-        setActive((current) =>
-          current === null || current >= options.length
-            ? step > 0
-              ? 0
-              : options.length - 1
-            : (current + step + options.length) % options.length,
-        );
+        setHeld((current) => {
+          const live = liveOf(current);
+          const next =
+            live === null
+              ? step > 0
+                ? 0
+                : options.length - 1
+              : (live + step + options.length) % options.length;
+          const token = tokenOf(next);
+          return token === null ? null : { at: next, token, by: "keys" };
+        });
       },
     },
   };
@@ -623,12 +782,17 @@ const CHART_SR_ONLY: CSSProperties = {
 
 /**
  * option 의 이름 — 대상 제목 + 그 부분의 툴팁 줄 (부분 key 의 마지막 값 = 시리즈 이름과 같은 줄). 부분이 없으면 제목 + 줄 모두.
+ * 부분이 제 줄의 자리를 실었으면 (`ChartTargetPart.entry` — 날짜로 묶은 산점도: key 가 계열 이름이 아니라 행이다) 그 줄.
  */
 export function chartOptionName(target: ChartTarget, part?: number): string {
   const entry = (label: string) =>
     target.entries.find((e) => e.label === label);
   if (part !== undefined) {
-    const key = target.parts?.[part]?.selectKey;
+    const own = target.parts?.[part];
+    const given =
+      own?.entry !== undefined ? target.entries[own.entry] : undefined;
+    if (given) return `${target.title}, ${given.label} ${given.text}`;
+    const key = own?.selectKey;
     let last: string | undefined;
     try {
       const parsed =
@@ -655,15 +819,43 @@ function chartTooltipTransform(x: number, y: number): string {
   )`;
 }
 
+/**
+ * 위쪽에 고정한 툴팁의 자리 (ADR-352 Phase 1-C — `tooltipPlacement: top`). 세로는 그림 영역 위 (`top`) 에 두고 가로는
+ * 가리킨 것 (`from` ~ `to` — 선은 한 자리, 막대는 그 범주의 띠) 의 오른쪽 — 오른쪽에 자리가 모자라면 (`to + 12 + 툴팁 폭`
+ * 이 보이는 범위를 넘으면) 왼쪽으로 넘긴다. 넘김 판정은 CSS 로 한다 (`100%` = 툴팁 실측 폭): 넘친 길이가 양수면 큰 수를
+ * 곱해 `min` 으로 자른 값이 넘길 거리 전체가 된다. layout 을 읽지 않는다.
+ */
+function chartTooltipTopTransform(
+  from: number,
+  to: number,
+  top: number,
+): string {
+  const over = `max(0px, calc(${to + 12}px + 100% - var(--tip-right)))`;
+  const flip = `min(calc(100% + ${to - from + 24}px), calc(${over} * 100000))`;
+  return `translate(
+    max(var(--tip-left), calc(${to + 12}px - ${flip})),
+    clamp(var(--tip-top), ${top}px, calc(var(--tip-bottom) - 100%))
+  )`;
+}
+
 /** 가리킨 대상의 툴팁 — 대상 기준점 (또는 `at` — 포인터) 오른쪽 위. 줄 색은 대상 줄의 역할 · 시리즈 색. */
 export function ChartTargetTooltip({
   target,
   size,
   at,
+  top,
+  span,
 }: {
   target: ChartTarget;
   size: ChartSize;
   at?: { x: number; y: number } | null;
+  /**
+   * 위쪽 고정 (`tooltipPlacement: top`) 의 세로 자리 (그림 영역 위 끝 px). 주면 포인터의 세로 자리를 따르지 않고 대상
+   * 옆, 이 높이에 둔다.
+   */
+  top?: number;
+  /** 위쪽 고정일 때 비켜 설 가로 범위 (막대 범주의 띠 — 가리킨 막대를 덮지 않는다). 없으면 대상의 가로 기준점. */
+  span?: { from: number; to: number };
 }) {
   return (
     <ChartTooltip
@@ -683,7 +875,14 @@ export function ChartTargetTooltip({
         position: "absolute",
         left: 0,
         top: 0,
-        transform: chartTooltipTransform(at?.x ?? target.x, at?.y ?? target.y),
+        transform:
+          top !== undefined
+            ? chartTooltipTopTransform(
+                span?.from ?? target.x,
+                span?.to ?? target.x,
+                top,
+              )
+            : chartTooltipTransform(at?.x ?? target.x, at?.y ?? target.y),
         boxSizing: "border-box",
         width: "max-content",
         maxWidth: "calc(var(--tip-right) - var(--tip-left))",

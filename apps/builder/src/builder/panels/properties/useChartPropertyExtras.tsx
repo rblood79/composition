@@ -644,6 +644,7 @@ export function useChartPropertyExtras({
             node: (
               <ChartBarCornerFields
                 elementId={elementId}
+                baseValue={barRadiusField?.baseValue}
                 open={cornersOpen}
                 onPatch={handleChartPatch}
               />

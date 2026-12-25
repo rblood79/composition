@@ -711,6 +711,90 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
       false,
     ]);
   });
+  // ADR-352 Phase 1-C — 끝 흐림은 line · area 가 읽는다 (`edgeFade` — 다른 종류에는 칸이 없다).
+  it("Edge Fade — line · area only", () => {
+    for (const chartType of ["line", "area"])
+      expect(shown({ chartType }).has("edgeFade")).toBe(true);
+    for (const chartType of ["bar", "scatter", "pie", "radar", "radial"])
+      expect(shown({ chartType }).has("edgeFade")).toBe(false);
+  });
+  // ADR-352 Phase 1-C — 격자 끝 흐림은 직교 4 종이 읽고, 격자선을 켰고 가로선이 있는 방향일 때만 칸을 낸다
+  //   (`gridDirection: x` 는 세로선뿐이라 효과가 없다).
+  it("Grid Fade — cartesian with a grid that has horizontal lines", () => {
+    for (const chartType of ["line", "area", "bar", "scatter"]) {
+      expect(shown({ chartType, gridLine: "dashed" }).has("gridFade")).toBe(
+        true,
+      );
+      expect(
+        shown({ chartType, gridLine: "dashed", gridDirection: "y" }).has(
+          "gridFade",
+        ),
+      ).toBe(true);
+      expect(
+        shown({ chartType, gridLine: "dashed", gridDirection: "x" }).has(
+          "gridFade",
+        ),
+      ).toBe(false);
+      expect(shown({ chartType, gridLine: "none" }).has("gridFade")).toBe(
+        false,
+      );
+    }
+    for (const chartType of ["pie", "radar", "radial"])
+      expect(shown({ chartType, gridLine: "dashed" }).has("gridFade")).toBe(
+        false,
+      );
+  });
+  // ADR-352 Phase 1-C — 가리킴 표시는 line · area · bar · pie, 툴팁 자리는 범주가 가로로 놓인 line · area · bar 만
+  //   (가로 방향 차트는 위쪽에 고정할 수 없다 — 효과 없는 칸을 내지 않는다).
+  it("Hover Style — line · area · bar · pie · scatter · Tooltip Placement — vertical line · area · bar · date-grouped scatter", () => {
+    for (const chartType of ["line", "area", "bar", "pie", "scatter"])
+      expect(shown({ chartType }).has("hoverStyle")).toBe(true);
+    for (const chartType of ["radar", "radial"])
+      expect(shown({ chartType }).has("hoverStyle")).toBe(false);
+    for (const chartType of ["line", "area", "bar"]) {
+      expect(shown({ chartType }).has("tooltipPlacement")).toBe(true);
+      expect(
+        shown({ chartType, orientation: "vertical" }).has("tooltipPlacement"),
+      ).toBe(true);
+      expect(
+        shown({ chartType, orientation: "horizontal" }).has("tooltipPlacement"),
+      ).toBe(false);
+    }
+    for (const chartType of ["pie", "scatter", "radar", "radial"])
+      expect(shown({ chartType }).has("tooltipPlacement")).toBe(false);
+    // 산점도는 날짜로 묶어 가리킬 때만 (시간축 + Spotlight) — 점 하나를 가리키는 툴팁은 그 점 옆에 선다.
+    const grouped = {
+      chartType: "scatter",
+      dimensionScale: "time",
+      hoverStyle: "spotlight",
+    };
+    expect(shown(grouped).has("tooltipPlacement")).toBe(true);
+    expect(
+      shown({ ...grouped, hoverStyle: "default" }).has("tooltipPlacement"),
+    ).toBe(false);
+    expect(
+      shown({ ...grouped, dimensionScale: undefined }).has("tooltipPlacement"),
+    ).toBe(false);
+    expect(
+      shown({ ...grouped, orientation: "horizontal" }).has("tooltipPlacement"),
+    ).toBe(false);
+    // 레이어를 얹은 산점도는 묶지 않는다 (`chartPointGroupsOn`) — 툴팁이 점 옆에 서므로 효과 없는 칸이다.
+    expect(
+      shown({
+        ...grouped,
+        layers: [{ id: "L1", type: "line", value: "plan" }],
+      }).has("tooltipPlacement"),
+    ).toBe(false);
+    expect(shown({ ...grouped, layers: [] }).has("tooltipPlacement")).toBe(
+      true,
+    );
+    // (다른 종류는 그 두 값과 무관하다.)
+    expect(
+      shown({ chartType: "line", hoverStyle: "default" }).has(
+        "tooltipPlacement",
+      ),
+    ).toBe(true);
+  });
   it("Line Gradient · Line Through Zeros — line · area only (Line Through Zeros reads on by default)", () => {
     for (const chartType of ["line", "area"])
       expect(

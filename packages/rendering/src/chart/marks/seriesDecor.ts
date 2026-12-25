@@ -6,7 +6,14 @@
  */
 import type { BandScale, LinearScale } from "../scales";
 import type { SeriesGrid, StackMode } from "../series";
-import type { ChartProps, Mark, PathMark, Rect } from "../types";
+import type {
+  ChartAreaFill,
+  ChartProps,
+  Mark,
+  PathFillGradient,
+  PathMark,
+  Rect,
+} from "../types";
 import { seriesHighlight } from "../highlightGrid";
 import {
   annotationAxis,
@@ -31,6 +38,7 @@ export interface SeriesDecorInput {
     | "connectNulls"
     | "showZeroStroke"
     | "lineGradient"
+    | "shapeGradient"
     | "annotations"
     | "highlight"
     | "signColors"
@@ -47,8 +55,12 @@ export interface SeriesDecorInput {
   timeScale: LinearScale | null;
   fontSize: number;
   strokeWidth: number;
+  /** 면 채움 명암의 두 끝 (`ChartMetrics.areaFill`) — 여기서 만드는 면 path 가 scene 과 같은 값으로 채운다. */
+  areaFill: ChartAreaFill;
   /** scene 이 이미 만든 시리즈 path (같은 builder) — 없으면 나눠 칠할 때 여기서 만든다 (DOM). */
   paths?: SeriesPaths;
+  /** 끝 흐림 (`chartEdgeFade`) — 여기서 만드는 시리즈 path 에도 scene 과 같은 stop 을 싣는다. */
+  fade?: PathFillGradient;
 }
 
 /** 시리즈 path 와 그 격자 시리즈 자리 (`LineMarks` · `AreaMarks` 의 앞 두 칸). */
@@ -62,11 +74,18 @@ export interface SeriesDecorMarks {
   under: Mark[];
   /** 시리즈 path 를 대신할 것 (나눠 칠한 선 · 면) — null 이면 시리즈 그대로. */
   series: Mark[] | null;
+  /** `series` 와 같은 순서 — 조각마다 격자의 계열 자리 (`series` 가 null 이면 null). */
+  seriesOf: readonly number[] | null;
   /** 시리즈 마크 위 — 사건 · 예측 경계 · 추세선 · 이름. */
   over: Mark[];
 }
 
-const EMPTY: SeriesDecorMarks = { under: [], series: null, over: [] };
+const EMPTY: SeriesDecorMarks = {
+  under: [],
+  series: null,
+  seriesOf: null,
+  over: [],
+};
 
 /** 손익 색 · 추세선이 고르는 시리즈 — `highlight`, 비면 첫 시리즈 (ztd line 기본). */
 export function primarySeries(
@@ -92,10 +111,17 @@ function seriesPaths(input: SeriesDecorInput): SeriesPaths {
     connectNulls: props.connectNulls === true,
     showZeroStroke: props.showZeroStroke !== false,
     lineGradient: props.lineGradient === true,
+    ...(input.fade ? { fade: input.fade } : {}),
   };
   return props.chartType === "line"
     ? buildLineMarks({ ...common, fontSize: input.fontSize })
-    : buildAreaMarks({ ...common, stackMode: input.stackMode });
+    : buildAreaMarks({
+        ...common,
+        stackMode: input.stackMode,
+        // 균일 채움 (`shapeGradient: false`) — scene 의 면과 같은 값 (ADR-352 Phase 1-B).
+        uniformFill: props.shapeGradient === false,
+        fill: input.areaFill,
+      });
 }
 
 /**
@@ -143,6 +169,7 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
     edge: t === "bar",
   });
   let series: Mark[] | null = null;
+  let seriesOf: readonly number[] | null = null;
   const under = [...notes.under];
   const xf = t === "bar" ? null : forecastAt(axis, forecastFrom(list));
   // 나눌 것 (예측 · 손익 색) 이 있을 때만 시리즈 path 를 쓴다 — 누적은 나누지 않는다 (`signColorsOn` ·
@@ -163,11 +190,15 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
     });
     if (styled) {
       series = styled.marks;
+      seriesOf = styled.seriesOf;
       under.push(...styled.under);
     }
   }
   // 선 gradient · 0 구간 끊기 — 나눈 것이 없어도 scene 의 시리즈 path 를 그대로 쓴다 (누적 포함).
-  if (series === null && own)
-    series = [...(input.paths ?? seriesPaths(input)).marks];
-  return { under, series, over: notes.over };
+  if (series === null && own) {
+    const built = input.paths ?? seriesPaths(input);
+    series = [...built.marks];
+    seriesOf = built.seriesOf;
+  }
+  return { under, series, seriesOf, over: notes.over };
 }

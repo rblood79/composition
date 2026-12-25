@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-  CHART_DEFAULT_METRICS,
+  resolveChartMetrics,
   CHART_DEFAULT_PROPS,
   computeChartScene,
   getChartDescriptor,
@@ -24,6 +24,7 @@ import {
   type PathMark,
 } from "@composition/rendering";
 import { Chart } from "../Chart";
+import { resolveComponentRule } from "../../catalog/resolvers/resolveComponentRule";
 
 // (기대 scene 을 이 파일이 직접 계산한다 — family chunk 를 먼저 올린다.)
 beforeAll(async () => {
@@ -90,7 +91,8 @@ const sceneOf = (
     } as ChartProps,
     rows,
     SIZE,
-    CHART_DEFAULT_METRICS,
+    // DOM 과 같은 rule 채널의 metrics — rule 이 가진 모양 (막대 모서리 · 점 고리) 이 scene 에도 같아야 한다.
+    resolveChartMetrics(resolveComponentRule("Chart")?.chart),
     { windowControl: true, ...view },
   );
 const layer = () => host!.querySelector<SVGGElement>("[data-chart-family]");

@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   barRectPath,
-  CHART_DEFAULT_METRICS,
+  resolveChartMetrics,
   computeChartScene,
   createChartInitialProps,
   type PathMark,
@@ -76,8 +76,9 @@ for (const kind of Object.keys(selectors) as Array<keyof typeof selectors>) {
 
     for (const { style, padding } of cases) {
       // 입력 style 해석과 독립적으로 기대 여백을 지정한다.
+      // (rule 이 가진 모양 — 막대 모서리 · 점 고리 — 는 Canvas 와 같은 rule 채널에서 푼다.)
       const expected = computeChartScene(props, props.data, size, {
-        ...CHART_DEFAULT_METRICS,
+        ...resolveChartMetrics(rule.chart),
         padding,
       });
       const shapes = SKIA_PRIMITIVES.chart_scene({
@@ -111,7 +112,7 @@ for (const kind of Object.keys(selectors) as Array<keyof typeof selectors>) {
           expect(shapes).toContainEqual(
             expect.objectContaining({
               type: "path",
-              d: barRectPath(mark.x, mark.y, mark.w, mark.h),
+              d: barRectPath(mark.x, mark.y, mark.w, mark.h, mark.radius),
             }),
           );
         else

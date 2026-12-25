@@ -227,6 +227,24 @@ export interface VisibilityCondition {
 }
 
 /**
+ * `defaultWhen[].value` 에 두는 rule 참조 — 기준값이 binding 의 고정 값이 아니라 **활성 rule 의 값** 일 때
+ * (Chart `barRadius` = rule `chart.barRadius` 의 radius 토큰: 테마의 모서리 단계를 따른다). 패널 계약을 만들 때
+ * (`editContract.ts`) 그 경로의 값 — 토큰이면 설치된 맵에서 푼 px — 으로 바뀐다. 해석 props 에는 넣지 않는다.
+ */
+export interface RuleDefaultRef {
+  /** rule 안의 경로 (`chart.barRadius`). */
+  ruleValue: string;
+}
+
+export function isRuleDefaultRef(value: unknown): value is RuleDefaultRef {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { ruleValue?: unknown }).ruleValue === "string"
+  );
+}
+
+/**
  * 단일 canonical prop 의 편집 계약. primitive 의 `accepts` 와
  * reusable 의 `propsSchema` 가 같은 타입을 공유한다.
  */

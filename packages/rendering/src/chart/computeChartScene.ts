@@ -23,8 +23,16 @@ import { toScreen } from "./curves";
 import { buildLegend } from "./legend";
 import { chartHiddenEmptyScene } from "./hiddenSeries";
 import type { LegendEntry } from "./legend";
-import { markColorIndex, polarCenterY, polarGeometry } from "./budget";
+import {
+  CHART_OTHERS_COLOR_INDEX,
+  markColorIndex,
+  polarCenterY,
+  polarGeometry,
+} from "./budget";
 import { chartPropsWantTargets } from "./brushKinds";
+import { chartPointGroupsOn, chartSpotlightOn } from "./hoverKinds";
+import { chartBandTargetIndex } from "./hoverGeometry";
+import { hoverStrokeMark } from "./marks/seriesStyle";
 import {
   CHART_TICK_COUNT,
   chartValueLabelBox,
@@ -40,11 +48,19 @@ import {
 } from "./sceneStates";
 import { chartFamilyAvailable, getChartFamily } from "./families/registry";
 import { buildAreaMarks } from "./marks/area";
-import { buildBarMarks, chartBarPadding, chartBarStyle } from "./marks/bar";
+import {
+  buildBarMarks,
+  chartBarBase,
+  chartBarOptions,
+  chartBarPadding,
+  chartBarStyle,
+} from "./marks/bar";
 import { buildWindowTrackMarks } from "./marks/windowTrack";
+import { chartEdgeFade } from "./marks/gradientStops";
 import {
   buildSelectionDotMarks,
   chartDotPosition,
+  chartDotRing,
   dotRadius,
   dotsAt,
   neutralDotsFirst,
@@ -55,7 +71,7 @@ import {
   buildPolarReferenceLineMarks,
   buildReferenceLineMarks,
 } from "./marks/referenceLine";
-import { buildSeriesExtraMarks } from "./marks/seriesExtras";
+import { buildSeriesExtraMarks, scatterSizeRadius } from "./marks/seriesExtras";
 import {
   buildLineMarks,
   pointValueLabel,
@@ -82,7 +98,7 @@ import {
   seriesLabel,
 } from "./series";
 import type { SeriesGrid } from "./series";
-import { positionBand, timeScaleFor } from "./timeAxis";
+import { positionBand, resolveTimePointLabel, timeScaleFor } from "./timeAxis";
 import type { ChartTimeAxisModel } from "./timeAxis";
 import { CHART_LAYER_OPEN_BASES, chartHasLayers } from "./layerModel";
 import type {
@@ -108,6 +124,9 @@ import type {
   ChartRow,
   ChartScene,
   ChartSize,
+  ChartActivePoint,
+  ChartHoverDim,
+  ChartHoverLine,
   ChartTarget,
   ChartType,
   Mark,
@@ -197,7 +216,7 @@ export function chartWantsTargets(props: ChartProps): boolean {
   return (
     chartPropsWantTargets(props) ||
     // 배경 막대 (reaviz `GuideBar` — 가리킨 범주에만) 는 툴팁 없이도 보인다.
-    (props.chartType === "bar" && chartBarStyle(props).guide)
+    (props.chartType === "bar" && chartBarOptions(props).guide)
   );
 }
 
@@ -299,6 +318,7 @@ function computePolarScene(
       center,
       strokeWidth: metrics.strokeWidth,
       fillArea: props.fillArea,
+      uniformFill: props.shapeGradient === false,
       // 곡선 = Curve 「Monotone」 (radar 는 닫힌 cardinal — `radarPath`), 그 밖은 다각형.
       smooth: props.curve === "monotone",
       showValueLabels: props.showValueLabels,
@@ -932,6 +952,41 @@ function computeSceneOf(
       pendingDots.push(withDotHalo(dot));
   };
 
+  // ADR-352 Phase 0R — 범주마다 그 범주에 값이 있는 선 · 면 계열의 자리 (`ChartTarget.points` — 가리킨 대상의 활성점).
+  //   대상을 내는 scene 만 모은다 (Canvas 는 대상을 읽지 않는다).
+  const activePoints = chartWantsTargets(props)
+    ? new Map<number, ChartActivePoint[]>()
+    : null;
+  const activePoint = (
+    ci: number,
+    si: number,
+    at: { x: number; y: number },
+    /** 팔레트 색 자리 — 표식이 계열색과 다르게 칠해질 때 (막대의 범주색 · 강조 밖 · 선택 밖). */
+    series: number = grid.series[si].seriesIndex,
+  ): void => {
+    const point = { x: at.x, y: at.y, series, si };
+    const own = activePoints!.get(ci);
+    if (own) own.push(point);
+    else activePoints!.set(ci, [point]);
+  };
+
+  // ADR-352 Phase 1-C — 가리킴 강조 (`hoverKinds.ts` — 읽는 종류 · 툴팁 켬). 흐릴 base 계열 표식은 만드는 자리에서
+  //   표시해 두고 (`dim`) 표식 목록이 다 선 뒤 자리 (index) 로 싣는다 (`ChartScene.hoverDim`). DOM 전용.
+  const spotlightOn = chartSpotlightOn(props);
+  const dim = spotlightOn
+    ? new Map<Mark, Pick<ChartHoverDim, "kind" | "ci">>()
+    : null;
+
+  // 선 · 면의 끝 흐림 (ADR-352 Phase 1-C) — 그림 영역 기준 한 벌. DOM host 도 같은 함수 · 같은 입력으로 만든다.
+  const edgeFade = chartEdgeFade({
+    edgeFade: props.edgeFade,
+    plot,
+    orientation: props.orientation,
+    points: grid.categories.length,
+    span: metrics.edgeFade,
+    minZone: metrics.minPointGap,
+  });
+
   let marks: Mark[];
   let labels: Mark[] = [];
   // ADR-306 Phase 6 — line · area 의 시리즈 path (`marks` 의 앞자리 — 나눠 칠할 때 바꾼다).
@@ -954,6 +1009,8 @@ function computeSceneOf(
         grid.unselected?.[si],
         metrics.pointRadius,
         1,
+        // 점 + 바깥 고리 한 쌍 (rule `chart.pointRing` — 사용자 결정 2026-12-25). DOM 도 같은 함수 · 같은 고리.
+        chartDotRing(metrics),
       ))
         marks.push(props.glow === true ? { ...dot, glow: true } : dot);
       if (props.showValueLabels) {
@@ -970,6 +1027,8 @@ function computeSceneOf(
     }
     // (ADR-327 Phase 2 — 선택 밖 점은 모든 시리즈의 제 색 점 아래.)
     marks = neutralDotsFirst(marks);
+    // 가리킴 강조 — 가리킨 대상이 있으면 점 전체가 옅게 흐려진다 (가리킨 점은 DOM 이 위에 다시 그린다).
+    if (dim) for (const mark of marks) dim.set(mark, { kind: "point" });
   } else if (cartesianType === "bar") {
     const bar = buildBarMarks({
       grid,
@@ -984,16 +1043,67 @@ function computeSceneOf(
       labelText,
       labelBox,
       fontSize,
-      style: chartBarStyle(props),
+      style: chartBarStyle(props, metrics),
     });
     // 값 끝 선은 막대 위 (효과는 막대에만). 배경 막대 (`bar.guides`) 는 가리킨 범주에만 보인다 (reaviz `GuideBar`
     //   `active` — 2026-12-01 기본값 맞추기) — hover 가 없는 Canvas 는 그리지 않고, DOM 은 Recharts `background` 의
     //   `isActive` 로 그 범주만 그린다.
-    marks = [...withChartEffects(bar.marks, props), ...bar.ranges];
+    const bars = withChartEffects(bar.marks, props);
+    marks = [...bars, ...bar.ranges];
+    if (dim) {
+      // (막대 표식과 칸은 같은 순서로 쌓인다 — `buildBarMarks` 의 `push`.)
+      bars.forEach((mark, i) =>
+        dim.set(mark, { kind: "bar", ci: bar.cells[i]!.ci }),
+      );
+      bar.ranges.forEach((mark, i) =>
+        dim.set(mark, { kind: "bar", ci: bar.rangeCells[i]! }),
+      );
+    }
     labels = bar.labels;
     if (cell)
       for (const c of bar.cells)
         cell(`band-${c.ci}`, c.ci, c.si, { rect: c.rect });
+    // ADR-352 Phase 1-C — 가리킴 강조: 가리킨 막대의 값 끝 (바닥선에서 먼 변의 가운데) 에 점 (`ChartTarget.points` —
+    //   선 · 면의 활성점과 같은 층). `spotlight` 일 때만 싣는다.
+    if (activePoints && spotlightOn) {
+      const zero = chartBarBase(value);
+      // 점의 색 = 그린 막대의 색 (범주색 · 강조 밖 · 선택 밖 neutral — 툴팁 줄 `colorIndexOf` 와 같은 식).
+      const colorOf = (ci: number, si: number) =>
+        markColorIndex(
+          grid,
+          ci,
+          grid.series[si].seriesIndex,
+          props.colorBy === "category",
+          metrics.seriesCount,
+          si,
+        );
+      for (const { ci, si, rect } of bar.cells) {
+        if (!(rect.w > 0 && rect.h > 0)) continue;
+        if (props.orientation === "horizontal") {
+          const far =
+            Math.abs(rect.x - zero) > Math.abs(rect.x + rect.w - zero)
+              ? rect.x
+              : rect.x + rect.w;
+          activePoint(
+            ci,
+            si,
+            { x: far, y: rect.y + rect.h / 2 },
+            colorOf(ci, si),
+          );
+        } else {
+          const far =
+            Math.abs(rect.y - zero) >= Math.abs(rect.y + rect.h - zero)
+              ? rect.y
+              : rect.y + rect.h;
+          activePoint(
+            ci,
+            si,
+            { x: rect.x + rect.w / 2, y: far },
+            colorOf(ci, si),
+          );
+        }
+      }
+    }
   } else if (cartesianType === "area") {
     const area = buildAreaMarks({
       grid,
@@ -1011,8 +1121,12 @@ function computeSceneOf(
       connectNulls: props.connectNulls === true,
       showZeroStroke: props.showZeroStroke !== false,
       lineGradient: props.lineGradient === true,
+      uniformFill: props.shapeGradient === false,
+      fill: metrics.areaFill,
+      ...(edgeFade ? { fade: edgeFade } : {}),
     });
     marks = withChartEffects(area.marks, props);
+    if (dim) for (const mark of marks) dim.set(mark, { kind: "area" });
     seriesPaths = area;
     labels = area.labels;
     if (cell)
@@ -1022,6 +1136,7 @@ function computeSceneOf(
           y: c.y,
           r: metrics.pointRadius,
         });
+    if (activePoints) for (const c of area.cells) activePoint(c.ci, c.si, c);
     if (props.showDots) {
       area.upper.forEach((points, si) =>
         pushDots(
@@ -1048,19 +1163,22 @@ function computeSceneOf(
       connectNulls: props.connectNulls === true,
       showZeroStroke: props.showZeroStroke !== false,
       lineGradient: props.lineGradient === true,
+      ...(edgeFade ? { fade: edgeFade } : {}),
     });
     marks = withChartEffects(line.marks, props);
+    if (dim) for (const mark of marks) dim.set(mark, { kind: "line" });
     seriesPaths = line;
     labels = line.labels;
-    if (cell)
+    if (cell || activePoints)
       for (let si = 0; si < grid.series.length; si++)
         for (const point of seriesAxialPoints(grid, si, band, value)) {
           const at = toScreen(props.orientation, point);
-          cell(`band-${point.categoryIndex}`, point.categoryIndex, si, {
+          cell?.(`band-${point.categoryIndex}`, point.categoryIndex, si, {
             x: at.x,
             y: at.y,
             r: metrics.pointRadius,
           });
+          if (activePoints) activePoint(point.categoryIndex, si, at);
         }
     if (props.showDots) {
       for (let si = 0; si < grid.series.length; si++) {
@@ -1089,15 +1207,33 @@ function computeSceneOf(
     timeScale: timeAxis?.scale ?? null,
     fontSize,
     strokeWidth: metrics.lineWidth,
+    areaFill: metrics.areaFill,
     paths: seriesPaths,
+    ...(edgeFade ? { fade: edgeFade } : {}),
   });
   // 나눠 칠한 시리즈도 효과 (빗금 · 번짐) 를 싣는다 — 시리즈 path 를 대신하므로 위의 `withChartEffects` 가 닿지 않는다.
-  if (decor.series)
-    marks.splice(
-      0,
-      seriesPaths?.marks.length ?? 0,
-      ...withChartEffects(decor.series, props),
-    );
+  if (decor.series) {
+    const pieces = withChartEffects(decor.series, props);
+    marks.splice(0, seriesPaths?.marks.length ?? 0, ...pieces);
+    if (dim && seriesPaths)
+      for (const mark of pieces)
+        dim.set(mark, { kind: cartesianType === "area" ? "area" : "line" });
+  }
+  // ADR-352 Phase 1-C — 가리킴 강조가 다시 긋는 계열 선: 그린 선 표식 (나눠 칠했으면 그 조각 — 예측 파선 · 기준값 아래
+  //   neutral 이 다시 그어도 남는다) 에서 채움 · 끝 흐림을 뺀 것. 강조할 때만 싣는다 (그 밖의 scene 은 그대로다). DOM 전용.
+  const hoverSource =
+    !spotlightOn || !seriesPaths
+      ? null
+      : decor.series && decor.seriesOf
+        ? { marks: decor.series, seriesOf: decor.seriesOf }
+        : seriesPaths;
+  const hoverLines: ChartHoverLine[] | undefined = hoverSource
+    ? hoverSource.marks.flatMap((mark, i) => {
+        const si = hoverSource.seriesOf[i];
+        const stroke = mark.kind === "path" ? hoverStrokeMark(mark) : null;
+        return stroke && si !== undefined ? [{ si, mark: stroke }] : [];
+      })
+    : undefined;
 
   // ADR-306 Phase 5 — 보강 마크 (범위 띠 · 끝 이름표 · 산점도 크기 · 이름 · 추세선 · 사분면). DOM 도 같은
   //   builder 를 부른다 (`RechartsChart`). 크기 점이 있으면 산점도 기본 점을 대신한다.
@@ -1115,11 +1251,14 @@ function computeSceneOf(
     referenceY: firstReferenceValue(presentation, "y"),
     ...referenceXAt(presentation, linearAxis?.scale),
   });
-  if (extras.dots)
+  if (extras.dots) {
     marks =
       props.glow === true
         ? extras.dots.map((dot) => ({ ...dot, glow: true }))
         : [...extras.dots];
+    // (크기 점이 기본 점을 대신했다 — 가리킴 강조가 흐릴 표식도 새 점으로 다시 표시한다.)
+    if (dim) for (const mark of marks) dim.set(mark, { kind: "point" });
+  }
   if (extras.back.length > 0 || extras.front.length > 0)
     marks = [...extras.back, ...marks, ...extras.front];
 
@@ -1189,20 +1328,46 @@ function computeSceneOf(
     ];
   }
 
-  // ADR-217 — 산점도의 툴팁은 점 하나 (scene tooltip 은 없다) — 대상이 점이다 (ADR-327 Phase 2).
+  // ADR-352 — 가리킴 강조를 켠 시간축 Chart 의 날짜 배지 글자 (`ChartTarget.axisLabel`). 그 밖에는 싣지 않는다 (HC1).
+  //   집계된 구간 (`positionRanges` — 범주 이름이 구간이다) 은 구간의 시작 시각만 적으면 뜻이 줄어 이름 그대로 둔다.
+  const pointLabel =
+    spotlightOn && model.time && grid.positions && !grid.positionRanges
+      ? resolveTimePointLabel(grid.positions, presentation)
+      : null;
+  // 산점도 대상이 같이 읽는 것 — 크기 점의 그린 반지름 (`sizeField`) 과 선택 밖 점의 neutral 칠.
+  const scatterLook: ScatterTargetLook = {
+    pointRadius: metrics.pointRadius,
+    sizeOf: scatterSizeRadius(props, grid, plot),
+    spotlight: spotlightOn,
+  };
+  // ADR-217 — 산점도의 툴팁은 점 하나 (scene tooltip 은 없다) — 대상이 점이다 (ADR-327 Phase 2). 가리킴 강조를 켠
+  //   시간축 산점도는 같은 시각의 점들이 한 대상이다 (ADR-352 — `chartPointGroupsOn`).
   const hoverOf = (): Pick<ChartScene, "tooltip" | "targets"> => {
     if (props.chartType === "scatter")
       return {
         tooltip: null,
-        targets: scatterTargets(
-          grid,
-          band,
-          value,
-          props,
-          metrics.pointRadius,
-          formatValue,
-          cell,
-        ),
+        targets:
+          chartPointGroupsOn(props) && grid.positions
+            ? scatterGroupTargets(
+                grid,
+                band,
+                value,
+                props,
+                plot,
+                scatterLook,
+                formatValue,
+                pointLabel,
+                cell,
+              )
+            : scatterTargets(
+                grid,
+                band,
+                value,
+                props,
+                scatterLook,
+                formatValue,
+                cell,
+              ),
       };
     const hover = buildBandTooltip({
       // (ADR-328 — 범주 레이어는 base 시리즈 뒤의 줄이다.)
@@ -1230,11 +1395,28 @@ function computeSceneOf(
           }
         : {}),
     });
-    return {
-      tooltip: props.showTooltip ? hover : null,
-      ...bandTargets(hover, grid, plot),
-    };
+    const banded = bandTargets(hover, grid, plot);
+    if (pointLabel)
+      for (const target of banded.targets ?? []) {
+        const t = grid.positions?.[chartBandTargetIndex(target.id) ?? -1];
+        if (t !== undefined) target.axisLabel = pointLabel(t);
+      }
+    if (activePoints)
+      for (const target of banded.targets ?? []) {
+        const points = activePoints.get(
+          Number(target.id.slice("band-".length)),
+        );
+        if (points) target.points = points;
+      }
+    return { tooltip: props.showTooltip ? hover : null, ...banded };
   };
+
+  const hoverDim: ChartHoverDim[] | undefined = dim
+    ? marks.flatMap((mark, index) => {
+        const own = dim.get(mark);
+        return own ? [{ mark: index, ...own }] : [];
+      })
+    : undefined;
 
   return {
     size: normalizedSize,
@@ -1259,6 +1441,8 @@ function computeSceneOf(
         ? layered.hover(hoverOf())
         : hoverOf()),
     empty: false,
+    ...(hoverLines && hoverLines.length > 0 ? { hoverLines } : {}),
+    ...(hoverDim && hoverDim.length > 0 ? { hoverDim } : {}),
     ...(windowTrack ? { windowTrack } : {}),
     ...(windowTrack && view?.windowControl
       ? {
@@ -1278,15 +1462,48 @@ function computeSceneOf(
  * ADR-327 Phase 2 — 산점도의 대상 = 점 하나 (행 하나 — ADR-217). 판정은 DOM 의 지금 점 hover 그대로: 그린 반지름
  * + 4 px 안의 가장 가까운 점 (`reach`). 줄 = 그 시리즈 이름 · 값.
  */
+/** 산점도 대상이 읽는 점의 모양 — 기본 반지름 · 크기 점의 반지름 (`scatterSizeRadius`) · 가리킴 강조 여부. */
+interface ScatterTargetLook {
+  pointRadius: number;
+  sizeOf: ((si: number, ci: number) => number) | null;
+  /** ADR-352 — 가리킴 강조: 가리킨 점의 활성 표식 자리 (`ChartTarget.points`). 꺼져 있으면 싣지 않는다 (HC1). */
+  spotlight: boolean;
+}
+
+/**
+ * 가리킨 산점도 점 하나 (`ChartTarget.points`) — 자리 · 칠 · 범주 index, 크기 점이면 그린 반지름. 칠은 그린 점과 같다:
+ * 선택 밖 점 (`grid.unselected` — 행 = 점이라 점 단위) 은 neutral.
+ */
+function scatterActivePoint(
+  grid: SeriesGrid,
+  si: number,
+  ci: number,
+  at: { x: number; y: number },
+  look: ScatterTargetLook,
+): ChartActivePoint {
+  const size = look.sizeOf?.(si, ci);
+  return {
+    x: at.x,
+    y: at.y,
+    series: grid.unselected?.[si]?.has(ci)
+      ? CHART_OTHERS_COLOR_INDEX
+      : grid.series[si]!.seriesIndex,
+    si,
+    ci,
+    ...(size !== undefined ? { r: size } : {}),
+  };
+}
+
 function scatterTargets(
   grid: SeriesGrid,
   band: Parameters<typeof seriesAxialPoints>[2],
   value: Parameters<typeof seriesAxialPoints>[3],
   props: ChartProps,
-  pointRadius: number,
+  look: ScatterTargetLook,
   formatValue: (raw: number) => string,
   cell?: CellSink,
 ): ChartTarget[] {
+  const { pointRadius } = look;
   const targets: ChartTarget[] = [];
   grid.series.forEach((series, si) => {
     for (const point of seriesAxialPoints(grid, si, band, value)) {
@@ -1299,6 +1516,9 @@ function scatterTargets(
         x: at.x,
         y: at.y,
         reach: pointRadius + 4,
+        ...(look.spotlight
+          ? { points: [scatterActivePoint(grid, si, ci, at, look)] }
+          : {}),
         rows: grid.rowsAt?.[ci] ?? [],
         title: grid.categories[ci] ?? "",
         entries: [
@@ -1312,6 +1532,112 @@ function scatterTargets(
     }
   });
   return targets;
+}
+
+/**
+ * ADR-352 — 날짜 묶음 산점도 (`chartPointGroupsOn`) 의 대상 = 같은 시각의 점들 (참조 scatter 의 가리킴: 안내선 · 날짜 배지 ·
+ * 그 날짜의 계열 값). 대상 id 는 범주 대상과 같은 `band-<그 시각의 첫 범주 index>` — DOM 의 안내선 · 배지 · 위쪽 툴팁이
+ * 선 · 면과 같은 길로 읽는다.
+ *
+ * - 묶는 기준은 원본 시각이 같은 것뿐이다 — 그 시각에 값이 없는 계열을 이웃 시각의 값으로 채우지 않는다 (줄이 없다).
+ * - 히트는 이웃 시각과의 가운데까지의 기둥 (교차축은 그림 영역 전체) — 그림 영역 어디서나 가장 가까운 시각이 잡힌다.
+ * - 대상 하나가 여러 행을 가리킨다 — 고르는 것은 대상이 아니라 안의 점이다 (`cell` → `ChartTarget.parts`, 선 · 면의 범주
+ *   대상과 같다). 시각의 행이 하나뿐이면 대상의 key 가 그 행의 것이다 (`chartTargetSelectKey`).
+ */
+function scatterGroupTargets(
+  grid: SeriesGrid,
+  band: Parameters<typeof seriesAxialPoints>[2],
+  value: Parameters<typeof seriesAxialPoints>[3],
+  props: ChartProps,
+  plot: Rect,
+  look: ScatterTargetLook,
+  formatValue: (raw: number) => string,
+  pointLabel: ((t: number) => string) | null,
+  cell?: CellSink,
+): ChartTarget[] {
+  const horizontal = props.orientation === "horizontal";
+  interface Group {
+    ci: number;
+    position: number;
+    /** 진행축 자리 px. */
+    at: number;
+    categories: Set<number>;
+    points: ChartActivePoint[];
+    entries: ChartTarget["entries"][number][];
+    cells: { ci: number; si: number; x: number; y: number }[];
+  }
+  const byPosition = new Map<number, Group>();
+  grid.series.forEach((series, si) => {
+    for (const point of seriesAxialPoints(grid, si, band, value)) {
+      const ci = point.categoryIndex;
+      const position = grid.positions?.[ci] ?? ci;
+      const at = toScreen(props.orientation, point);
+      let group = byPosition.get(position);
+      if (!group) {
+        group = {
+          ci,
+          position,
+          at: horizontal ? at.y : at.x,
+          categories: new Set(),
+          points: [],
+          entries: [],
+          cells: [],
+        };
+        byPosition.set(position, group);
+      }
+      group.ci = Math.min(group.ci, ci);
+      group.categories.add(ci);
+      group.points.push(scatterActivePoint(grid, si, ci, at, look));
+      group.entries.push({
+        label: seriesLabel(series, "series"),
+        text: formatValue(point.raw),
+        series: series.seriesIndex,
+      });
+      group.cells.push({ ci, si, x: at.x, y: at.y });
+    }
+  });
+  const groups = [...byPosition.values()].sort(
+    (a, b) => a.at - b.at || a.ci - b.ci,
+  );
+  const start = horizontal ? plot.y : plot.x;
+  const end = horizontal ? plot.y + plot.h : plot.x + plot.w;
+  return groups.map((group, gi) => {
+    const before = groups[gi - 1];
+    const after = groups[gi + 1];
+    const from = before ? (before.at + group.at) / 2 : start;
+    const to = after ? (group.at + after.at) / 2 : end;
+    const id = `band-${group.ci}`;
+    // (부분 · 줄 · 점은 같은 순서로 쌓였다 — 부분이 제 줄의 자리를 싣는다: 낭독 이름이 key 가 아니라 줄로 읽는다.)
+    if (cell)
+      group.cells.forEach((own, entry) =>
+        cell(id, own.ci, own.si, {
+          x: own.x,
+          y: own.y,
+          r: look.sizeOf?.(own.si, own.ci) ?? look.pointRadius,
+          entry,
+        }),
+      );
+    const rows = [...group.categories]
+      .sort((a, b) => a - b)
+      .flatMap((ci) => grid.rowsAt?.[ci] ?? []);
+    const title = grid.categories[group.ci] ?? "";
+    return {
+      id,
+      // (선 · 면의 범주 대상과 같은 뜻 — 데이터가 바뀌어 같은 자리에 다른 날짜가 오면 가리킴을 버린다, `useChartTargets`.)
+      key: title,
+      ...(horizontal
+        ? { x: r2(plot.x + plot.w / 2), y: group.at }
+        : { x: group.at, y: r2(plot.y) }),
+      rect: horizontal
+        ? { x: plot.x, y: r2(from), w: plot.w, h: r2(Math.max(0, to - from)) }
+        : { x: r2(from), y: plot.y, w: r2(Math.max(0, to - from)), h: plot.h },
+      points: group.points,
+      rows,
+      ...(pointLabel ? { axisLabel: pointLabel(group.position) } : {}),
+      title,
+      entries: group.entries,
+    };
+  });
 }
 
 /** 선 · 면은 범주 축 끝에서 끝까지 그린다 (`edgeBand`) — 막대 · 산점도는 칸 가운데 그대로. */

@@ -42,6 +42,8 @@ export interface SeriesStyleInput {
 export interface SeriesStyleMarks {
   /** 시리즈 마크 대신 그릴 것 (아래에서 위 순서). */
   marks: Mark[];
+  /** `marks` 와 같은 순서 — 조각마다 격자의 계열 자리 (가리킴 강조가 조각의 계열을 읽는다 — ADR-352 Phase 1-C). */
+  seriesOf: number[];
   /** 손익 색 기준선 (시리즈 아래). */
   under: LineMark[];
 }
@@ -93,6 +95,7 @@ export function styleSeriesMarks(
     };
   };
   const out: Mark[] = [];
+  const seriesOf: number[] = [];
   for (const { mark, si } of input.marks) {
     const signed = input.signSeries.has(si);
     const spans: { clip: Rect | null; dashed: boolean }[] =
@@ -110,7 +113,8 @@ export function styleSeriesMarks(
       : [{ clip: null, low: false }];
     // 면 (면 종류) — 예측으로 나누지 않고 손익 색으로만 (ztd 도 예측은 선만 파선).
     if (mark.fillSeries !== undefined)
-      for (const tone of tones)
+      for (const tone of tones) {
+        seriesOf.push(si);
         out.push({
           ...withoutStroke(mark),
           ...(tone.low
@@ -125,6 +129,7 @@ export function styleSeriesMarks(
             : {}),
           ...(tone.clip ? { clip: tone.clip } : {}),
         });
+      }
     if (mark.strokeSeries !== undefined)
       for (const span of spans)
         for (const tone of tones) {
@@ -132,6 +137,7 @@ export function styleSeriesMarks(
             span.clip && tone.clip
               ? meet(span.clip, tone.clip)
               : (span.clip ?? tone.clip);
+          seriesOf.push(si);
           out.push({
             ...withoutFill(mark),
             ...(tone.low
@@ -143,7 +149,7 @@ export function styleSeriesMarks(
         }
   }
   const under: LineMark[] = sign ? [plotLine(plot, horizontal, r2(cb))] : [];
-  return { marks: out.map(clean), under };
+  return { marks: out.map(clean), seriesOf, under };
 }
 
 /**
@@ -203,6 +209,23 @@ function withoutFill(mark: PathMark): PathMark {
     ...rest
   } = mark;
   return strokeD === undefined ? rest : { ...rest, d: strokeD };
+}
+
+/**
+ * 가리킴 강조가 다시 긋는 선 (ADR-352 Phase 1-C `ChartScene.hoverLines`) — 선만 남기고 끝 흐림 · 번짐을 뺀다 (가리킨
+ * 구간은 양끝에서도 선명하다). 파선 · 칠 역할 · 자르기 상자 · 선 gradient 는 그대로다. 선이 없는 표식은 null.
+ */
+export function hoverStrokeMark(mark: PathMark): PathMark | null {
+  if (mark.strokeSeries === undefined && mark.strokePaint === undefined)
+    return null;
+  const {
+    fade: _fade,
+    glow: _glow,
+    fillPattern: _pattern,
+    fillRule: _rule,
+    ...rest
+  } = withoutFill(mark);
+  return rest;
 }
 
 /** `undefined` 값 키를 지운다 (scene JSON 이 키 유무로 비교된다). */

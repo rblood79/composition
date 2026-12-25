@@ -99,6 +99,11 @@ export interface AxisOptions {
   tickLines: boolean;
   tickLabels: boolean;
   gridDirection: ChartGridDirection;
+  /**
+   * 격자 끝 흐림의 한쪽 구간 비율 (`ChartProps.gridFade` 를 켰을 때 rule `chart.gridFade` — 0 = 흐리지 않음). 가로로 그은
+   * 격자선의 좌우 끝에 건다 (`buildAxes`).
+   */
+  gridFade: number;
   gridStripes: boolean;
   /** 가로 축 자리 (start 위 · end 아래 · center 그림 가운데). */
   xPosition: ChartAxisPosition;
@@ -133,12 +138,15 @@ export function resolveAxisOptions(
     | "tickLines"
     | "tickLabels"
     | "gridDirection"
+    | "gridFade"
     | "gridStripes"
     | "xAxisPosition"
     | "yAxisPosition"
     | "tickRotation"
     | "secondaryAxis"
   >,
+  /** 격자 끝 흐림의 구간 비율 (`ChartMetrics.gridFade`) — 양끝 구간이 맞닿는 값 (0.5 이상) 은 흐리지 않는다. */
+  gridFadeSpan = 0,
 ): AxisOptions {
   const len = props.ellipsisLength;
   const rotation = props.tickRotation as unknown;
@@ -157,6 +165,10 @@ export function resolveAxisOptions(
     gridDirection: DIRECTIONS.has(props.gridDirection as string)
       ? (props.gridDirection as ChartGridDirection)
       : "all",
+    gridFade:
+      props.gridFade === true && gridFadeSpan > 0 && gridFadeSpan < 0.5
+        ? gridFadeSpan
+        : 0,
     gridStripes: props.gridStripes === true,
     xPosition: POSITIONS.has(props.xAxisPosition as string)
       ? (props.xAxisPosition as ChartAxisPosition)
@@ -675,5 +687,41 @@ export function buildAxes(input: AxesInput): AxisScene[] {
       axes.push({ ...axis, grid: [], secondary: true });
     }
   }
-  return axes;
+  return fadeGridRows(axes, input.plot, input.options.gridFade);
+}
+
+/**
+ * 격자 끝 흐림 (ADR-352 Phase 1-C — `ChartProps.gridFade`, 참조 `.ts-chart__grid` 의 mask 0 / 10 / 90 / 100 %): 가로로
+ * 그은 격자선마다 그림 영역 좌우 두 끝에서 불투명도 0 → 1 로 풀리는 `fade` 를 싣는다. 세로 격자선 · 줄무늬 · 축선 ·
+ * 눈금 표시는 그대로다 (참조는 세로선을 따로 켜야 흐린다). `span` 0 이면 축을 그대로 돌려준다.
+ */
+function fadeGridRows(
+  axes: AxisScene[],
+  plot: Rect,
+  span: number,
+): AxisScene[] {
+  if (!(span > 0)) return axes;
+  const stops = [
+    { offset: 0, opacity: 0 },
+    { offset: span, opacity: 1 },
+    { offset: 1 - span, opacity: 1 },
+    { offset: 1, opacity: 0 },
+  ];
+  return axes.map((axis) => ({
+    ...axis,
+    grid: axis.grid.map((mark) =>
+      mark.kind === "line" && mark.y1 === mark.y2
+        ? {
+            ...mark,
+            fade: {
+              x1: plot.x,
+              y1: mark.y1,
+              x2: plot.x + plot.w,
+              y2: mark.y1,
+              stops,
+            },
+          }
+        : mark,
+    ),
+  }));
 }

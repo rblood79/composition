@@ -554,6 +554,16 @@ export function specShapesToSkia(
               ? { strokeDasharray: shape.strokeDasharray }
               : {}),
             ...(shape.strokeCap ? { strokeCap: shape.strokeCap } : {}),
+            ...(shape.fade
+              ? {
+                  fade: {
+                    start: [shape.fade.x1, shape.fade.y1],
+                    end: [shape.fade.x2, shape.fade.y2],
+                    alphas: shape.fade.stops.map((stop) => stop.alpha),
+                    positions: shape.fade.stops.map((stop) => stop.offset),
+                  },
+                }
+              : {}),
           },
         };
 
@@ -619,6 +629,16 @@ export function specShapesToSkia(
                     shape.strokeGradient,
                     theme,
                   ),
+                }
+              : {}),
+            ...(shape.fade
+              ? {
+                  fade: {
+                    start: [shape.fade.x1, shape.fade.y1],
+                    end: [shape.fade.x2, shape.fade.y2],
+                    alphas: shape.fade.stops.map((stop) => stop.alpha),
+                    positions: shape.fade.stops.map((stop) => stop.offset),
+                  },
                 }
               : {}),
             ...(shape.fillPattern ? { fillPattern: shape.fillPattern } : {}),

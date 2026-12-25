@@ -162,7 +162,11 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
       />,
     );
     await settled("[data-chart-scatter] path", 2);
-    expect(fills("[data-chart-scatter] path")).toEqual({ own: 1, neutral: 7 });
+    // 점 8 개 가운데 고른 점 1 — 점마다 닫힌 subpath 셋 (점 + 바깥 고리의 두 원, ADR-352 rule `chart.pointRing`).
+    expect(fills("[data-chart-scatter] path")).toEqual({
+      own: 1 * 3,
+      neutral: 7 * 3,
+    });
     root.unmount();
     root = undefined;
 
@@ -187,6 +191,7 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
       />,
     );
     await settled("[data-chart-scatter] path", 2);
+    // 크기를 실은 점 (`sizeField`) 은 고리가 없다 — 점 하나에 subpath 하나.
     expect(fills("[data-chart-scatter] path")).toEqual({ own: 1, neutral: 7 });
     root.unmount();
     root = undefined;

@@ -288,9 +288,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 109 — API 정의가 인증 방식을 저장한다 (`EndpointEntry.auth` — 인증 탭이 정한 방식과 vault 이름. 항목
  *      자체는 그대로 `headers` · `queryParams` 에 있다). 닫힌 키 목록이 넓어진다. 옛 108 문서는 변환 없이
  *      거절한다.
+ * 110 — ADR-352: Chart 가 표현 · 가리킴 설정을 저장한다 (`edgeFade` · `hoverStyle` · `tooltipPlacement` ·
+ *      `gridFade`). 닫힌 key 목록이 넓어진다. 옛 109 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 109 as const;
+export const LIBRARY_CONTRACT_VERSION = 110 as const;
 
 export type EntryKind =
   | "project"

@@ -132,6 +132,8 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "whiskers",
         "labelField",
         "dotRadius",
+        "edgeFade",
+        "gridFade",
         "showMedian",
         "overlap",
         "bandwidth",
@@ -142,6 +144,8 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "openField",
         "highField",
         "lowField",
+        "hoverStyle",
+        "tooltipPlacement",
         // ADR-312 Phase 2 — closeField 는 없앴다 (종가 = metric)
         "volumeField",
         "movingAverages",

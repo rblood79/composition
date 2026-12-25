@@ -104,6 +104,33 @@ export const CHART_DEFAULT_METRICS: ChartMetrics = {
   tickSize: 5,
   axisOpacity: 0.5,
   pointRadius: 4,
+  // rule 채널이 없으면 고리 · 모서리를 그리지 않는다 — 고리 배율은 rule `chart.pointRing`, 모서리는 테마 radius 토큰
+  //   (`chart.barRadius`) 이 정본이라 여기 사본을 두지 않는다.
+  pointRing: 0,
+  barRadius: 0,
+  edgeFade: 0.15,
+  gridFade: 0.1,
+  areaFill: { peak: 0.3, base: 0 },
+  // 가리킴 강조 (`hoverStyle: spotlight`) — rule `chart.spotlight` 와 같은 값 (참조 실측: 선 0.3 · 면 0.6 · 막대 0.3 ·
+  //   조각 0.4, 가리킨 점 반지름 5 + 둘레 13 · 0.3, 전환 120ms, 산점도의 나머지 점 0.5 · 흐림 2px · 가리킨 표식 1.35 배).
+  spotlight: {
+    line: 0.3,
+    area: 0.6,
+    bar: 0.3,
+    arc: 0.4,
+    arcShift: 8,
+    pointRadius: 5,
+    haloRadius: 13,
+    haloOpacity: 0.3,
+    duration: 120,
+    guideFade: 0.1,
+    barRing: 2,
+    pillGap: 4,
+    pillWeight: 500,
+    point: 0.5,
+    pointBlur: 2,
+    pointScale: 1.35,
+  },
   seriesCount: CHART_DEFAULT_SERIES_COUNT,
   ...CHART_BUDGET_DEFAULTS,
 };
@@ -153,6 +180,18 @@ export interface ChartRuleChannel {
   axisOpacity?: number;
   /** 산점도 점 반지름 (`ChartMetrics.pointRadius`). */
   pointRadius?: number;
+  /** 산점도 점의 바깥 고리 배율 (`ChartMetrics.pointRing`). */
+  pointRing?: number;
+  /** 막대 모서리 기본값 — px 또는 radius 토큰 (`ChartMetrics.barRadius`). */
+  barRadius?: number | string;
+  /** 선 · 면 끝 흐림의 한쪽 구간 비율 (`ChartMetrics.edgeFade`). */
+  edgeFade?: number;
+  /** 격자 끝 흐림의 한쪽 구간 비율 (`ChartMetrics.gridFade`). */
+  gridFade?: number;
+  /** 면 차트 채움 명암의 두 끝 (`ChartMetrics.areaFill`). */
+  areaFill?: Readonly<{ peak: number; base: number }>;
+  /** 가리킴 강조의 수치 (`ChartMetrics.spotlight`). */
+  spotlight?: Readonly<Partial<ChartMetrics["spotlight"]>>;
   /** ADR-306 — 기하 px 한 벌 (공개 size 축 삭제 — S/M/L 별 값 없음). */
   metrics?: Readonly<{
     padding: number;
@@ -160,6 +199,21 @@ export interface ChartRuleChannel {
     /** 범례 글자 크기 (`ChartMetrics.legendFontSize`) — 없으면 기본값. */
     legendFontSize?: number | string;
   }>;
+  /**
+   * 범주 배지 (가리킴 강조 — 가리킨 범주의 이름을 축 자리에 띄운다) 의 표면. CSS 변수 `--chart-pill-*` 로 나간다
+   * (Canvas 에는 가리킴이 없다).
+   */
+  pillBackground?: string;
+  pillText?: string;
+  pillRadius?: string;
+  pillHeight?: string;
+  pillPaddingX?: string;
+  pillPaddingY?: string;
+  pillFontSize?: string;
+  pillLineHeight?: string;
+  pillShadow?: string;
+  /** 가리킴 강조의 막대 값 끝 점 테두리 색 — 차트 바탕 (CSS 변수 `--chart-spotlight-ring`). */
+  spotlightRing?: string;
   tooltipBackground?: string;
   tooltipBorder?: string;
   tooltipText?: string;
@@ -188,6 +242,17 @@ export interface ChartRuleChannel {
 export function chartMetricFontSize(
   value: number | string | undefined,
   fallback: number = CHART_DEFAULT_METRICS.fontSize,
+): number {
+  return chartMetricPx(value, fallback);
+}
+
+/**
+ * rule 채널의 길이 값 (px 숫자 또는 토큰) → px. 토큰은 설치된 맵 (테마 · 기기 벌) 에서 푼다 — 막대 모서리
+ * (`chart.barRadius` — radius 토큰) 가 테마의 모서리 단계를 따르는 길이다. 두 consumer 가 이 함수 하나를 지난다.
+ */
+export function chartMetricPx(
+  value: number | string | undefined,
+  fallback: number,
 ): number {
   if (typeof value === "number") return value;
   if (typeof value === "string") {
@@ -227,6 +292,17 @@ export function resolveChartMetrics(
     tickSize: channel?.tickSize ?? CHART_DEFAULT_METRICS.tickSize,
     axisOpacity: channel?.axisOpacity ?? CHART_DEFAULT_METRICS.axisOpacity,
     pointRadius: channel?.pointRadius ?? CHART_DEFAULT_METRICS.pointRadius,
+    pointRing: channel?.pointRing ?? CHART_DEFAULT_METRICS.pointRing,
+    barRadius: chartMetricPx(
+      channel?.barRadius,
+      CHART_DEFAULT_METRICS.barRadius,
+    ),
+    edgeFade: channel?.edgeFade ?? CHART_DEFAULT_METRICS.edgeFade,
+    gridFade: channel?.gridFade ?? CHART_DEFAULT_METRICS.gridFade,
+    areaFill: channel?.areaFill ?? CHART_DEFAULT_METRICS.areaFill,
+    spotlight: channel?.spotlight
+      ? { ...CHART_DEFAULT_METRICS.spotlight, ...channel.spotlight }
+      : CHART_DEFAULT_METRICS.spotlight,
     seriesCount:
       resolveChartPalette(channel, palette).length ||
       CHART_DEFAULT_METRICS.seriesCount,

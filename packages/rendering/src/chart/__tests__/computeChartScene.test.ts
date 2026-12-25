@@ -871,7 +871,9 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
       ).toBe(5);
     });
 
-    it("면은 gradient 로 채우고 (바닥 0.3 → 80 % 지점 1) 선은 위 경계에만 긋는다", () => {
+    // (ADR-352, 사용자 결정 2026-12-25 — 면의 명암은 rule `chart.areaFill`: 값 쪽 끝 0.3 → 바닥선 0. 참조 area 처럼
+    //  아래로 흐려진다. 그전은 reaviz 값 — 바닥 0.3 → 80 % 지점 1.)
+    it("면은 gradient 로 채우고 (바닥선 0 → 값 쪽 끝 0.3) 선은 위 경계에만 긋는다", () => {
       const scene = computeChartScene(props({ chartType: "area" }), ROWS, SIZE);
       const areas = pathsOf(scene);
       expect(areas).toHaveLength(2);
@@ -885,8 +887,8 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
           x2: bbox.x,
           y2: bbox.y,
           stops: [
-            { offset: 0, opacity: 0.3 },
-            { offset: 0.8, opacity: 1 },
+            { offset: 0, opacity: 0 },
+            { offset: 1, opacity: 0.3 },
           ],
         });
         // 닫힌 면 path 의 앞부분 = 위 경계선 — 선 path 는 닫히지 않는다.
@@ -911,8 +913,8 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
       }
     });
 
-    // gradient 는 늘 값이 작은 쪽 끝 → 큰 쪽 끝이고, 불투명도는 바닥선 (0) 기준이다: 바닥선 0.3 →
-    //   바닥선에서 끝까지의 80 % 지점 1. 바닥선 아래 (음수) 부분도 바닥선 쪽이 옅다.
+    // gradient 는 늘 값이 작은 쪽 끝 → 큰 쪽 끝이고, 불투명도는 바닥선 (0) 기준이다: 바닥선 0 →
+    //   바닥선에서 가장 먼 끝 0.3. 바닥선 아래 (음수) 부분도 바닥선 쪽이 옅다.
     it("값이 모두 음수인 면은 바닥선 (위쪽 끝) 이 옅다", () => {
       const scene = computeChartScene(
         props({ chartType: "area" }),
@@ -924,9 +926,8 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
         expect(g.y1).toBeCloseTo(mark.bbox.y + mark.bbox.h, 1);
         expect(g.y2).toBeCloseTo(mark.bbox.y, 1);
         expect(g.stops).toEqual([
-          { offset: 0, opacity: 1 },
-          { offset: 0.2, opacity: 1 },
-          { offset: 1, opacity: 0.3 },
+          { offset: 0, opacity: 0.3 },
+          { offset: 1, opacity: 0 },
         ]);
       }
     });
@@ -942,9 +943,8 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
       );
       for (const mark of pathsOf(scene))
         expect(mark.fillGradient!.stops).toEqual([
-          { offset: 0, opacity: 1 },
-          { offset: 0.2, opacity: 1 },
-          { offset: 1, opacity: 0.3 },
+          { offset: 0, opacity: 0.3 },
+          { offset: 1, opacity: 0 },
         ]);
     });
 
@@ -973,12 +973,12 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
         expect(below).toBeGreaterThan(0);
         expect(above).toBeGreaterThan(0);
         const total = below + above;
-        expect(g.stops.map((stop) => stop.opacity)).toEqual([1, 1, 0.3, 1]);
+        // 아래 끝 0.3 → 바닥선 0 → 위 끝 0.3.
+        expect(g.stops.map((stop) => stop.opacity)).toEqual([0.3, 0, 0.3]);
         const offsets = g.stops.map((stop) => stop.offset);
         expect(offsets[0]).toBe(0);
-        expect(offsets[1]).toBeCloseTo((below * 0.2) / total, 3);
-        expect(offsets[2]).toBeCloseTo(below / total, 3);
-        expect(offsets[3]).toBeCloseTo((below + above * 0.8) / total, 3);
+        expect(offsets[1]).toBeCloseTo(below / total, 3);
+        expect(offsets[2]).toBe(1);
       }
     });
 
@@ -1018,9 +1018,8 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
       // 옅은 쪽은 0 쪽 (위쪽 끝) 이다.
       for (const mark of areas)
         expect(mark.fillGradient!.stops).toEqual([
-          { offset: 0, opacity: 1 },
-          { offset: 0.2, opacity: 1 },
-          { offset: 1, opacity: 0.3 },
+          { offset: 0, opacity: 0.3 },
+          { offset: 1, opacity: 0 },
         ]);
       // 값 글자는 선 (0 에서 먼 경계) 위에 놓인다 — 첫 시리즈의 첫 글자.
       const labels = scene.marks.filter(
@@ -1733,8 +1732,8 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
       );
       for (const mark of pathsOf(scene))
         expect(mark.fillGradient!.stops).toEqual([
-          { offset: 0, opacity: 0.3 },
-          { offset: 0.8, opacity: 1 },
+          { offset: 0, opacity: 0 },
+          { offset: 1, opacity: 0.3 },
         ]);
     });
   });

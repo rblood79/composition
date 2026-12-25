@@ -46,7 +46,7 @@ const paths = (s: ChartScene) =>
 
 describe("bar — reaviz Bar · BarSeries · BarLabel", () => {
   it("기본값 = 그전 그림 (모서리 0 · 틈 10 % · 묶음 안 틈 0 · 배경 · 끝 선 없음 · 글자 위)", () => {
-    expect(chartBarStyle({})).toEqual({
+    expect(chartBarStyle({}, { barRadius: 0 })).toEqual({
       radius: 0,
       gap: 0,
       guide: false,
@@ -56,6 +56,8 @@ describe("bar — reaviz Bar · BarSeries · BarLabel", () => {
       labelPosition: "top",
       minHeight: 0,
       corners: 0,
+      // ADR-352 Phase 1-B — 미지정은 세로 명암 그대로 (`shapeGradient: false` 일 때만 균일 채움).
+      uniformFill: false,
     });
     expect(chartBarPadding({ chartType: "bar" })).toBeCloseTo(0.1, 10);
     // 막대가 아닌 종류는 barPadding 을 읽지 않는다.

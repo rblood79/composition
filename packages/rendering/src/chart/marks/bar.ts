@@ -19,11 +19,13 @@ import { markColorIndex } from "../budget";
 import type { LinearScale, BandScale } from "../scales";
 import { stackBands } from "../series";
 import { areaFillGradient } from "./area";
+import { uniformFillGradient } from "./gradientStops";
 import type { PathFillGradient } from "../types";
-import type { SeriesGrid, StackMode } from "../series";
+import type { SeriesGrid, StackMode, StackRange } from "../series";
 import type {
   ChartColorBy,
   ChartLabelFormatter,
+  ChartMetrics,
   ChartOrientation,
   PathMark,
   Rect,
@@ -48,7 +50,7 @@ export interface BarMarkInput {
   /** 값 라벨이 놓일 수 있는 영역 (`chartValueLabelBox`) — 밖으로 나가는 라벨은 막대 안으로. */
   labelBox?: Rect;
   /** 막대 모양 (reaviz `BarSeries` · `Bar` 프로퍼티 — `chartBarStyle`). 없으면 그전 그림. */
-  style?: ChartBarStyle;
+  style: ChartBarStyle;
 }
 
 /**
@@ -73,6 +75,11 @@ export interface ChartBarStyle {
   /** 막대 최소 길이 px (reaviz `Bar` `minHeight` = Recharts `minPointSize`, 0 = 없음). */
   minHeight: number;
   /**
+   * 균일 채움 (ADR-352 Phase 1-B) — `shapeGradient: false` 일 때만. 미지정 · `true` 는 세로 명암 (지금 그림).
+   * radialColumn 이 같은 키를 같은 뜻으로 읽는다 (`!== false`).
+   */
+  uniformFill: boolean;
+  /**
    * 그리는 모서리 — 네 방향 값 (`barRadiusTopLeft` …) 이 하나라도 있으면 상자의 물리 모서리마다, 없으면
    * `radius` 그대로. `radius` 는 그 가운데 가장 큰 값 (둥근 막대인지의 판정).
    */
@@ -90,14 +97,18 @@ const clampNumber = (v: unknown, fallback: number, max: number) =>
     ? Math.min(max, Math.max(0, v))
     : fallback;
 
-function barCorners(props: {
-  barRadius?: unknown;
-  barRadiusTopLeft?: unknown;
-  barRadiusTopRight?: unknown;
-  barRadiusBottomRight?: unknown;
-  barRadiusBottomLeft?: unknown;
-}): { radius: number; corners: BarCorners } {
-  const base = clampNumber(props.barRadius, 0, 50);
+function barCorners(
+  props: {
+    barRadius?: unknown;
+    barRadiusTopLeft?: unknown;
+    barRadiusTopRight?: unknown;
+    barRadiusBottomRight?: unknown;
+    barRadiusBottomLeft?: unknown;
+  },
+  /** `barRadius` 가 없을 때의 모서리 — rule `chart.barRadius` (`ChartMetrics.barRadius`). */
+  fallback: number,
+): { radius: number; corners: BarCorners } {
+  const base = clampNumber(props.barRadius, clampNumber(fallback, 0, 50), 50);
   const sides = [
     props.barRadiusTopLeft,
     props.barRadiusTopRight,
@@ -111,7 +122,75 @@ function barCorners(props: {
   return { radius, corners: { tl, tr, br, bl } };
 }
 
-export function chartBarStyle(props: {
+const cornersOf = (corners: BarCorners): Required<Corners> =>
+  typeof corners === "number"
+    ? { tl: corners, tr: corners, br: corners, bl: corners }
+    : {
+        tl: corners.tl ?? 0,
+        tr: corners.tr ?? 0,
+        br: corners.br ?? 0,
+        bl: corners.bl ?? 0,
+      };
+
+/** 쌓은 묶음 하나의 값 축 화면 범위 (px) — 그 범주의 모든 칸의 양 끝 가운데 가장 작은 · 큰 자리. */
+export function chartStackExtent(
+  bands: readonly StackRange[],
+  value: (v: number) => number,
+): { lo: number; hi: number } | undefined {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const { from, to } of bands) {
+    const a = value(from);
+    const b = value(to);
+    lo = Math.min(lo, a, b);
+    hi = Math.max(hi, a, b);
+  }
+  return lo <= hi ? { lo, hi } : undefined;
+}
+
+/**
+ * 쌓은 칸의 모서리 — 묶음의 바깥 끝에 닿은 변의 모서리만 남긴다 (ADR-352 Phase 1, 독립 확인 2026-12-25). 묶음 하나가
+ * 막대 하나의 윤곽이다: 칸마다 네 모서리를 둥글리면 칸 사이에 홈이 생긴다. 판정은 화면 좌표 (값 축 방향 · 뒤집힌
+ * 축과 무관) — 칸의 변이 묶음 범위의 끝과 같은 자리면 그 변의 두 모서리를 둔다. scene · DOM 공용.
+ */
+export function stackSegmentCorners(
+  corners: BarCorners,
+  box: { x: number; y: number; w: number; h: number },
+  extent: { lo: number; hi: number } | undefined,
+  orientation: ChartOrientation,
+): BarCorners {
+  if (!extent) return corners;
+  const all = cornersOf(corners);
+  if (!(Math.max(all.tl, all.tr, all.br, all.bl) > 0)) return corners;
+  const horizontal = orientation === "horizontal";
+  const start = horizontal
+    ? Math.min(box.x, box.x + box.w)
+    : Math.min(box.y, box.y + box.h);
+  const end = horizontal
+    ? Math.max(box.x, box.x + box.w)
+    : Math.max(box.y, box.y + box.h);
+  // 반 px 안 — scene 은 칸 상자를 소수 둘째 자리로 반올림하고 DOM 은 Recharts 가 계산한 상자를 준다.
+  const atStart = Math.abs(start - extent.lo) <= 0.5;
+  const atEnd = Math.abs(end - extent.hi) <= 0.5;
+  const out = horizontal
+    ? {
+        tl: atStart ? all.tl : 0,
+        bl: atStart ? all.bl : 0,
+        tr: atEnd ? all.tr : 0,
+        br: atEnd ? all.br : 0,
+      }
+    : {
+        tl: atStart ? all.tl : 0,
+        tr: atStart ? all.tr : 0,
+        bl: atEnd ? all.bl : 0,
+        br: atEnd ? all.br : 0,
+      };
+  return out.tl === out.tr && out.tr === out.br && out.br === out.bl
+    ? out.tl
+    : out;
+}
+
+interface ChartBarProps {
   barRadius?: unknown;
   barRadiusTopLeft?: unknown;
   barRadiusTopRight?: unknown;
@@ -125,10 +204,26 @@ export function chartBarStyle(props: {
   valueLabelPosition?: unknown;
   stackType?: unknown;
   barMinHeight?: unknown;
-}): ChartBarStyle {
+  shapeGradient?: unknown;
+}
+
+export function chartBarStyle(
+  props: ChartBarProps,
+  /**
+   * rule 이 가진 기본값 — 막대 모서리 (`ChartMetrics.barRadius`: 테마 radius 토큰을 푼 px, 사용자 결정 2026-12-25).
+   * 필수 인자다 — 한 호출처가 빠뜨리면 그 그림만 직각으로 남는다 (Canvas · DOM · family 막대가 같은 값을 읽는다).
+   */
+  metrics: Pick<ChartMetrics, "barRadius">,
+): ChartBarStyle {
+  return { ...chartBarOptions(props), ...barCorners(props, metrics.barRadius) };
+}
+
+/** 막대 모양 가운데 모서리를 뺀 것 — prop 만으로 정해진다 (모서리를 그리지 않는 호출처: 대상 판정 · 값 글자 자리 · 묶음 틈). */
+export function chartBarOptions(
+  props: ChartBarProps,
+): Omit<ChartBarStyle, "radius" | "corners"> {
   const stacked = props.stackType === "stacked" || props.stackType === "expand";
   return {
-    ...barCorners(props),
     gap: clampNumber(props.barGap, 0, 40),
     guide: props.guideBar === true,
     // 누적 막대 (reaviz `StackedBarSeries` · `StackedNormalizedBarSeries`) 는 값 끝 선이 기본 (3px) — 값이 없을
@@ -145,6 +240,7 @@ export function chartBarStyle(props: {
           ? 3
           : 1,
     rangeLinePosition: props.rangeLinePosition === "bottom" ? "bottom" : "top",
+    uniformFill: props.shapeGradient === false,
     labelPosition:
       props.valueLabelPosition === "center" ||
       props.valueLabelPosition === "bottom"
@@ -230,9 +326,14 @@ export function barFillGradient(
   orientation: ChartOrientation,
   zero: number,
   stackMode: StackMode,
+  /** 균일 채움 (`ChartBarStyle.uniformFill` — `shapeGradient: false`) — 명암 없이 한 색. */
+  uniform = false,
 ): PathFillGradient {
-  if (stackMode === "none") return areaFillGradient(box, orientation, zero);
-  return stackedBarGradient(box, orientation, zero);
+  const gradient =
+    stackMode === "none"
+      ? areaFillGradient(box, orientation, zero)
+      : stackedBarGradient(box, orientation, zero);
+  return uniform ? uniformFillGradient(gradient, 1) : gradient;
 }
 
 /** 누적 칸 gradient 의 stop (reaviz `STACKED_BAR_SERIES_DEFAULT_PROPS`). */
@@ -301,6 +402,8 @@ export interface BarMarks {
   guides: PathMark[];
   /** 값 끝 선 (`style.rangeLines`) — 막대 위에 그린다. */
   ranges: PathMark[];
+  /** `ranges` 와 같은 순서 — 선마다 그 막대의 범주 index (가리킴 강조가 막대와 같이 흐린다 — ADR-352 Phase 1-C). */
+  rangeCells: number[];
   /** ADR-327 Phase 2 — 막대마다 (범주 · 격자 시리즈 자리 · 그린 상자) — 선택 부분의 히트 모양. scene mark 가 아니다. */
   cells: { ci: number; si: number; rect: Rect }[];
 }
@@ -320,24 +423,43 @@ export function barRangeLine(
   base: number,
   width: number,
   position: ChartRangeLinePosition = "top",
+  /**
+   * 그 막대의 모서리 — 선이 놓이는 변의 둥근 모서리 구간은 긋지 않는다 (곧은 부분만). 변 끝까지 그으면 선의 양 끝이
+   * 둥근 윤곽 밖으로 나온다 (독립 확인 2026-12-25). 곧은 부분이 없으면 (알약 모양) `d` 가 빈 문자열이다 — 긋지 않는다.
+   */
+  corners: BarCorners = 0,
 ): { d: string; width: number } {
   const x0 = Math.min(box.x, box.x + box.w);
   const x1 = Math.max(box.x, box.x + box.w);
   const y0 = Math.min(box.y, box.y + box.h);
   const y1 = Math.max(box.y, box.y + box.h);
   const far = position === "top";
+  // (모서리 반지름은 path 와 같은 상한 — 짧은 변의 절반.)
+  const c = cornersOf(corners);
+  const limit = Math.min(x1 - x0, y1 - y0) / 2;
+  const inset = (radius: number) => Math.max(0, Math.min(radius, limit));
   if (orientation === "horizontal") {
     const t = Math.min(width, x1 - x0);
     const leftFar = Math.abs(x0 - base) > Math.abs(x1 - base);
     const atLeft = leftFar === far;
     const x = atLeft ? x0 + t / 2 : x1 - t / 2;
-    return { d: `M ${r2(x)} ${r2(y0)} L ${r2(x)} ${r2(y1)}`, width: r2(t) };
+    const a = inset(atLeft ? c.tl : c.tr);
+    const b = inset(atLeft ? c.bl : c.br);
+    const from = y0 + a;
+    const to = y1 - b;
+    if (a + b > 0 && !(to > from)) return { d: "", width: 0 };
+    return { d: `M ${r2(x)} ${r2(from)} L ${r2(x)} ${r2(to)}`, width: r2(t) };
   }
   const t = Math.min(width, y1 - y0);
   const topFar = Math.abs(y0 - base) >= Math.abs(y1 - base);
   const atTop = topFar === far;
   const y = atTop ? y0 + t / 2 : y1 - t / 2;
-  return { d: `M ${r2(x0)} ${r2(y)} L ${r2(x1)} ${r2(y)}`, width: r2(t) };
+  const a = inset(atTop ? c.tl : c.bl);
+  const b = inset(atTop ? c.tr : c.br);
+  const from = x0 + a;
+  const to = x1 - b;
+  if (a + b > 0 && !(to > from)) return { d: "", width: 0 };
+  return { d: `M ${r2(from)} ${r2(y)} L ${r2(to)} ${r2(y)}`, width: r2(t) };
 }
 
 /**
@@ -508,11 +630,12 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
   const labels: TextMark[] = [];
   const guides: PathMark[] = [];
   const ranges: PathMark[] = [];
+  const rangeCells: number[] = [];
   const cells: BarMarks["cells"] = [];
   const palette = Math.max(1, seriesCount);
   // 바닥선 — 값 축 범위가 0 을 빼면 가까운 끝 (`chartBarBase`, Recharts 와 같다).
   const zero = chartBarBase(value);
-  const style = input.style ?? chartBarStyle({});
+  const style = input.style;
   const { plot } = input;
   // 배경 막대 = 막대 자리의 값 축 전체 (reaviz `GuideBar` — 가리킨 범주만 · 불투명도 0.15, 색은 격자 색).
   const guideAt = (bandStart: number, bandSize: number) => {
@@ -537,6 +660,8 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     /** 반올림 전 막대 길이 (px) — Recharts 가 그리는 높이와 같은 식 (값 끝 선 판정) */
     span: number,
     si: number,
+    /** 쌓은 칸의 모서리 (`stackSegmentCorners`) — 없으면 막대 모양 그대로. */
+    corners: BarCorners = style.corners,
   ): void => {
     applyBarMinLength(mark, raw, orientation, style.minHeight);
     cells.push({
@@ -552,8 +677,11 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
       orientation,
       zero,
       stackMode,
+      style.uniformFill,
     );
-    if (style.radius > 0) mark.radius = style.corners;
+    const rounded = cornersOf(corners);
+    if (Math.max(rounded.tl, rounded.tr, rounded.br, rounded.bl) > 0)
+      mark.radius = corners;
     marks.push(mark);
     // 값 끝 선 (reaviz `RangeLines` — 누적 막대 3px, 그 밖 1px) — 막대와 같은 색. 길이 0 인 칸 (최소 길이도 없을 때) 은
     //   선도 없다 — DOM `plainBarShape` 가 높이 0 이면 그리지 않는 것과 같다. 판정은 반올림한 상자가 아니라 반올림 전
@@ -566,14 +694,18 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
         zero,
         style.rangeLineWidth,
         style.rangeLinePosition,
+        corners,
       );
-      ranges.push({
-        kind: "path",
-        d: line.d,
-        bbox: { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
-        strokeSeries: mark.seriesIndex,
-        strokeWidth: line.width,
-      });
+      if (line.d !== "") {
+        rangeCells.push(categoryIndex);
+        ranges.push({
+          kind: "path",
+          d: line.d,
+          bbox: { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
+          strokeSeries: mark.seriesIndex,
+          strokeWidth: line.width,
+        });
+      }
     }
     if (!showValueLabels) return;
     const label = barValueLabel(
@@ -604,23 +736,28 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
 
     if (stackMode !== "none") {
       if (style.guide) guideAt(band.at(ci), band.bandwidth);
-      for (const { series, from, to } of stackBands(grid, ci, stackMode)) {
+      const bands = stackBands(grid, ci, stackMode);
+      // 묶음의 바깥 끝만 둥글다 (`stackSegmentCorners`).
+      const extent = chartStackExtent(bands, value);
+      for (const { series, from, to } of bands) {
         const start = value(from);
         const end = value(to);
+        const cell = rect(
+          orientation,
+          band.at(ci),
+          band.bandwidth,
+          start,
+          end,
+          colorOf(series.seriesIndex, grid.series.indexOf(series)),
+        );
         push(
-          rect(
-            orientation,
-            band.at(ci),
-            band.bandwidth,
-            start,
-            end,
-            colorOf(series.seriesIndex, grid.series.indexOf(series)),
-          ),
+          cell,
           series.values.get(ci) ?? 0,
           true,
           ci,
           end - start,
           grid.series.indexOf(series),
+          stackSegmentCorners(style.corners, cell, extent, orientation),
         );
       }
       continue;
@@ -649,7 +786,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     }
   }
 
-  return { marks, labels, guides, ranges, cells };
+  return { marks, labels, guides, ranges, rangeCells, cells };
 }
 
 /** 배경 막대 (`guideBar`) 의 칠 불투명도 — reaviz `GuideBar` `opacity` 0.15 (2026-12-01 기본값 맞추기, 그전 0.35). */

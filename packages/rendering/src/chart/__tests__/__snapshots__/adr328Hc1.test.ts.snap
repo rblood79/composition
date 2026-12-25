@@ -1,8 +1,8 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > area 1`] = `"8b1d626b36a2b094"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > area 1`] = `"c21241c66134c980"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > bar 1`] = `"57be6e3bfbd013b6"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > bar 1`] = `"e6be0c1283d37600"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > barList 1`] = `"698e4a5f8721e55f"`;
 
@@ -32,7 +32,7 @@ exports[`ADR-328 HC1 — 44 종류 표본 scene > heatmap 1`] = `"85ae74e174547b
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > histogram 1`] = `"972888b21cf2fcd2"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > line 1`] = `"d39766a062b8170d"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > line 1`] = `"af76a96fa985c5ed"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > lollipop 1`] = `"d447896b2b6af7b5"`;
 
@@ -62,7 +62,7 @@ exports[`ADR-328 HC1 — 44 종류 표본 scene > ridgeline 1`] = `"e38ab0ba8110
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > sankey 1`] = `"08b7a981eae803dd"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > scatter 1`] = `"430da2a9f87c2e36"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > scatter 1`] = `"9eb0d758216de3bc"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > segmented 1`] = `"80837132172cc1ae"`;
 

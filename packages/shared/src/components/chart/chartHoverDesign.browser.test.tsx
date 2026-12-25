@@ -38,7 +38,10 @@ function mount(type: "area" | "bar" | "line" | "pie" | "radial") {
       {...createChartInitialProps(type)}
       // 새 pie 의 바깥 이름표 (2026-12-01) 는 원을 줄여 `userEvent.hover` 가 겨누는 조각 상자 가운데가 옆 조각에
       //   떨어진다 — 여기는 hover 모양만 잰다 (이름표 + hover 는 live 하니스).
+      //   이 파일은 「지금 표시」 (점선 안내선 · 가리킨 호 · 막대를 밝게) 를 잰다 — 새 차트가 시작하는 가리킴 강조
+      //   (`hoverStyle: spotlight`, ADR-352 Phase 1-C) 는 `adr352Spotlight.browser.test.tsx` 가 본다.
       {...(type === "pie" ? { showValueLabels: false } : {})}
+      {...{ hoverStyle: "default" as const }}
       showTooltip
       isAnimationActive={false}
       variant="default"
@@ -49,9 +52,9 @@ function mount(type: "area" | "bar" | "line" | "pie" | "radial") {
 
 async function openTooltip() {
   await vi.waitFor(() =>
-    expect(host.querySelector('[data-chart-targets]')).toBeTruthy(),
+    expect(host.querySelector("[data-chart-targets]")).toBeTruthy(),
   );
-  host.querySelector<HTMLElement>('[data-chart-targets]')!.focus();
+  host.querySelector<HTMLElement>("[data-chart-targets]")!.focus();
   await userEvent.keyboard("{ArrowRight}");
   await vi.waitFor(() =>
     expect(host.querySelector(".react-aria-Chart-tooltip")).toBeTruthy(),
@@ -90,7 +93,9 @@ it("면 차트 안내선 — 점선 4 4 · 둥근 끝 · 축 색 (고정 회색 
   mount("area");
   await openTooltip();
   // (ADR-327 Phase 2 — the guide is the shared target hook's, drawn over the chart.)
-  const cursor = host.querySelector<SVGElement>("[data-chart-interaction] line")!;
+  const cursor = host.querySelector<SVGElement>(
+    "[data-chart-interaction] line",
+  )!;
   expect(cursor).toBeTruthy();
   const style = getComputedStyle(cursor);
   expect(style.strokeDasharray.replace(/px/g, "").replace(/,\s*/g, " ")).toBe(
@@ -155,7 +160,7 @@ it("막대 차트 둘 — 한 차트를 가리켜도 다른 차트의 막대는 
     </>,
   );
   await vi.waitFor(() =>
-    expect(host.querySelectorAll('[data-chart-targets]')).toHaveLength(2),
+    expect(host.querySelectorAll("[data-chart-targets]")).toHaveLength(2),
   );
   await vi.waitFor(() =>
     expect(host.querySelectorAll("[data-chart-bar]").length).toBeGreaterThan(0),
@@ -178,7 +183,7 @@ it("막대 차트 둘 — 한 차트를 가리켜도 다른 차트의 막대는 
   away.style.height = "24px";
   host.append(away);
   await userEvent.hover(away);
-  first.querySelector<HTMLElement>('[data-chart-targets]')!.focus();
+  first.querySelector<HTMLElement>("[data-chart-targets]")!.focus();
   await userEvent.keyboard("{ArrowRight}");
   await vi.waitFor(() =>
     expect(first.querySelector(".react-aria-Chart-tooltip")).toBeTruthy(),

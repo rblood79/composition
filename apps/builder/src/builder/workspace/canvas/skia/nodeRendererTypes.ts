@@ -207,6 +207,16 @@ export interface SkiaNodeData {
     strokeWidth: number;
     strokeDasharray?: number[];
     strokeCap?: "butt" | "round" | "square";
+    /**
+     * 끝 흐림 (LineShape `fade` — Chart 가로 격자선) — 선의 alpha 에 곱하는 linear stop (`path.fade` 와 같은 모양).
+     * `alphas[i]` 는 `positions[i]` 자리의 배율 (0 ~ 1).
+     */
+    fade?: {
+      start: [number, number];
+      end: [number, number];
+      alphas: number[];
+      positions: number[];
+    };
   };
   arc?: {
     cx: number;
@@ -245,6 +255,16 @@ export interface SkiaNodeData {
       start: [number, number];
       end: [number, number];
       colors: Float32Array;
+      positions: number[];
+    };
+    /**
+     * 채움 · 선 전체의 투명도에 곱하는 linear stop (PathShape `fade` — Chart 선 · 면의 끝 흐림). 두 점은 `d` 좌표계,
+     * `alphas[i]` 는 `positions[i]` 자리의 배율 (0 ~ 1).
+     */
+    fade?: {
+      start: [number, number];
+      end: [number, number];
+      alphas: number[];
       positions: number[];
     };
     /** 채우기를 45° 빗금에만 (PathShape `fillPattern` — `d` 를 자르고 빗금 선을 긋는다). */

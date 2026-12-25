@@ -15,8 +15,13 @@ import {
   computeChartScene,
   withoutChartHighlight,
   resolveChartAnimation,
+  chartBandTargetIndex,
+  chartPillCenter,
   chartBrushMode,
+  chartSpotlightClip,
+  chartSpotlightOn,
   chartSyncGroup,
+  chartTooltipOnTop,
   chartValueFormatter,
   isFamilyChartType,
   plotLine,
@@ -28,11 +33,17 @@ import {
   type ChartScene,
   type ChartSize,
   type ChartTarget,
+  withChartPropMetrics,
 } from "@composition/rendering";
 import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { Customized, ScatterChart, XAxis, YAxis } from "recharts";
 import { rememberChartTargets } from "./drawnTargets";
 import {
+  ChartActivePoints,
+  chartActivePointLook,
+  ChartSpotlightGuide,
+  ChartSpotlightLines,
+  type ChartSceneSpotlight,
   ChartFocusStyle,
   renderChartScene,
   renderMark,
@@ -41,6 +52,7 @@ import {
 import {
   brushMarks,
   ChartBrightenFilter,
+  ChartPointBlurFilter,
   CHART_MARK_LINE,
   CHART_MARK_LINE_DASH,
   ChartZoomReset,
@@ -48,6 +60,7 @@ import {
   useChartBrush,
   useChartSync,
   useChartZoom,
+  ChartSpotlightPill,
 } from "./chartInteraction";
 import { chartInkKey, useChartInks, type ChartInkSpot } from "./useChartInks";
 import { startChartCount } from "./chartCount";
@@ -55,6 +68,7 @@ import { ChartLegendToggles, type ChartLegendToggle } from "./legendToggles";
 import { chartWindowResetKey, useChartWindow } from "./chartWindow";
 import type { RenderChartWindowTrack } from "./windowTrack";
 import {
+  chartPartPoint,
   ChartTargetTooltip,
   useChartTargets,
   type ChartTargetSelection,
@@ -68,11 +82,14 @@ function FamilySceneLayer({
   inkOf,
   active,
   guide,
+  spotlight,
 }: {
   attach: (node: SVGGElement | null) => void;
   chartType: string;
   scene: ChartScene;
   inkOf: ChartInkOf;
+  /** 가리킴 강조 (`hoverStyle: spotlight` — 레이어를 얹은 직교 차트). 없으면 지금 표시. */
+  spotlight?: ChartSceneSpotlight;
   /** 가리킨 대상 (target id) — 차트 hover 흐리기 (`Mark.focus`, sankey · chord) · 강조 (`Mark.brighten`). */
   active: string | null;
   /**
@@ -117,9 +134,25 @@ function FamilySceneLayer({
           inkOf,
           active,
           brightenable ? filterId : undefined,
+          spotlight,
         )}
       </g>
       {focusable ? <ChartFocusStyle /> : null}
+      {spotlight?.pointBlur ? (
+        // 가리킴 강조 — 산점도의 나머지 점을 흐리는 filter (시리즈 host 와 같은 것).
+        <defs data-chart-point-blur="">
+          <ChartPointBlurFilter
+            id={spotlight.pointBlur}
+            blur={spotlight.values.pointBlur}
+            region={{
+              x: 0,
+              y: 0,
+              w: scene.size.width,
+              h: scene.size.height,
+            }}
+          />
+        </defs>
+      ) : null}
       {brightenable ? (
         <defs data-chart-brighten="">
           <ChartBrightenFilter
@@ -355,6 +388,56 @@ export function FamilySceneHost({
           dash: CHART_MARK_LINE_DASH,
         })
       : null;
+  // ADR-352 Phase 0R — 가리킨 범주의 활성점 (직교 선 · 면 — 시리즈 host 와 같은 층 · 같은 조건, scene 이 실은 자리).
+  const activePoints =
+    cartesian && props.showTooltip && target?.points ? target.points : null;
+  const pointMetrics = useMemo(
+    () => withChartPropMetrics(metrics, props),
+    [metrics, props],
+  );
+  // ADR-352 Phase 1-C — 가리킴 강조 (레이어를 얹은 직교 line · area · bar — 시리즈 host 와 같은 표시). 가리킨 범주 대상이
+  //   있을 때만 흐리고, 가리킨 구간의 계열 선을 다시 긋는다 (`scene.hoverLines`).
+  const spotlight =
+    cartesian && chartSpotlightOn(props) ? pointMetrics.spotlight : null;
+  const bandTarget =
+    target && chartBandTargetIndex(target.id) !== null ? target : null;
+  // 범주 배지: 칸에 쌓을 범주 이름 전부와 눈금 글자 줄의 가운데 (배지가 그 글자를 대신한다).
+  const bandTitles = useMemo(
+    () =>
+      (scene.targets ?? []).flatMap((own) =>
+        chartBandTargetIndex(own.id) === null
+          ? []
+          : [own.axisLabel ?? own.title],
+      ),
+    [scene],
+  );
+  const pillCenter = useMemo(
+    () => chartPillCenter(scene.axes, metrics.fontSize),
+    [scene, metrics],
+  );
+  // 가리킴 강조의 안내선 (선 · 면 · 날짜로 묶어 가리키는 산점도) — 점선 대신 양 끝이 흐려지는 실선
+  //   (`ChartSpotlightGuide`).
+  const guideAt =
+    spotlight &&
+    bandTarget &&
+    (props.chartType === "line" ||
+      props.chartType === "area" ||
+      props.chartType === "scatter")
+      ? horizontal
+        ? bandTarget.y
+        : bandTarget.x
+      : null;
+  const spotlightLines = useMemo(() => {
+    const lines = scene.hoverLines;
+    const ci = bandTarget ? chartBandTargetIndex(bandTarget.id) : null;
+    if (!spotlight || !lines || ci === null) return null;
+    const clip = chartSpotlightClip(targets, ci, horizontal, size);
+    return clip ? { lines: lines.map((line) => line.mark), clip } : null;
+  }, [scene, spotlight, bandTarget, targets, horizontal, size]);
+  const spotId = `chart-spot-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  // 위쪽 고정 툴팁 — 범주가 가로로 놓인 직교 차트의 범주 대상만 (시리즈 host 와 같은 판정 — `chartTooltipOnTop`).
+  const tooltipOnTop =
+    cartesian && chartTooltipOnTop(props) && bandTarget !== null;
   const publish = sync.publish;
   useEffect(() => {
     publish(activeKey);
@@ -364,7 +447,7 @@ export function FamilySceneHost({
       ? named.findIndex((t) => t.key === sync.received)
       : -1;
   const interaction = [
-    ...(cursor ? [cursor] : []),
+    ...(cursor && guideAt === null ? [cursor] : []),
     ...(brush.range
       ? brushMarks({
           range: brush.range,
@@ -523,6 +606,21 @@ export function FamilySceneHost({
             inkOf={(n, alpha) => inks.get(chartInkKey(n, alpha))}
             active={target?.id ?? null}
             guide={target?.guideBar ?? null}
+            {...(spotlight
+              ? {
+                  spotlight: {
+                    target: bandTarget,
+                    values: spotlight,
+                    // 산점도의 점은 가리킨 점이 있으면 흐려진다 (레이어의 띠만 가리킬 때는 그대로).
+                    ...(props.chartType === "scatter"
+                      ? {
+                          pointing: activePoints !== null,
+                          pointBlur: `${spotId}-point-blur`,
+                        }
+                      : {}),
+                  },
+                }
+              : {})}
           />
         }
       />
@@ -583,7 +681,7 @@ export function FamilySceneHost({
       >
         {chart}
         {pointing.options}
-        {interaction.length > 0 ? (
+        {interaction.length > 0 || activePoints || guideAt !== null ? (
           <svg
             data-chart-interaction=""
             aria-hidden="true"
@@ -598,11 +696,68 @@ export function FamilySceneHost({
             }}
           >
             {interaction.map((mark, i) => renderMark(mark, `interaction-${i}`))}
+            {guideAt !== null && spotlight ? (
+              <ChartSpotlightGuide
+                id={`${spotId}-guide`}
+                at={guideAt}
+                plot={scene.plot}
+                horizontal={horizontal}
+                fade={spotlight.guideFade}
+              />
+            ) : null}
+            {spotlightLines ? (
+              <ChartSpotlightLines
+                id={spotId}
+                lines={spotlightLines.lines}
+                clip={spotlightLines.clip}
+              />
+            ) : null}
+            {activePoints ? (
+              <ChartActivePoints
+                points={activePoints}
+                focus={chartPartPoint(target, pointing.part)}
+                // (시리즈 host 와 같은 모양 — `chartActivePointLook`.)
+                {...chartActivePointLook(
+                  props.chartType,
+                  spotlight,
+                  pointMetrics,
+                )}
+              />
+            ) : null}
           </svg>
         ) : null}
         {zoom.zoomed ? <ChartZoomReset onPress={zoom.reset} /> : null}
+        {spotlight && bandTarget && !horizontal ? (
+          <ChartSpotlightPill
+            at={bandTarget.x}
+            center={pillCenter}
+            top={scene.plot.y + scene.plot.h + spotlight.pillGap}
+            text={bandTarget.axisLabel ?? bandTarget.title}
+            titles={bandTitles}
+            width={size.width}
+            height={size.height}
+            duration={spotlight.duration}
+            weight={spotlight.pillWeight}
+          />
+        ) : null}
         {target && props.showTooltip ? (
-          <ChartTargetTooltip target={target} size={size} />
+          <ChartTargetTooltip
+            target={target}
+            size={size}
+            {...(tooltipOnTop
+              ? {
+                  top: scene.plot.y,
+                  ...(props.chartType === "bar" && target.rect
+                    ? {
+                        span: {
+                          from: target.rect.x,
+                          to: target.rect.x + target.rect.w,
+                        },
+                      }
+                    : {}),
+                }
+              : {})}
+          />
         ) : null}
       </div>
       {toggles}

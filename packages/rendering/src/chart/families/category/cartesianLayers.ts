@@ -33,6 +33,7 @@ import { buildBarMarks, chartBarStyle } from "../../marks/bar";
 import {
   buildSelectionDotMarks,
   chartDotPosition,
+  chartDotRing,
   dotsAt,
   withDotHalo,
 } from "../../marks/dots";
@@ -550,10 +551,11 @@ export const cartesianLayers: CartesianLayerHook = (
             selected,
             diagnostics,
           );
-          const radius = withChartPropMetrics(metrics, {
+          const dotMetrics = withChartPropMetrics(metrics, {
             ...options,
             chartType: "scatter",
-          }).pointRadius;
+          });
+          const radius = dotMetrics.pointRadius;
           const at = points.map((p) =>
             toScreen(orientation, {
               along: band.at(p.ci) + band.bandwidth / 2,
@@ -567,6 +569,8 @@ export const cartesianLayers: CartesianLayerHook = (
             out,
             radius,
             1,
+            // (산점도 점은 고리와 한 쌍이다 — base 의 scatter 와 같은 모양, ADR-352 Phase 1.)
+            chartDotRing(dotMetrics),
           ))
             marks.push(options.glow === true ? { ...dot, glow: true } : dot);
           points.forEach((p, i) =>
@@ -720,7 +724,7 @@ export const cartesianLayers: CartesianLayerHook = (
             stackMode: "none",
             colorBy: "series",
             seriesCount: metrics.seriesCount,
-            style: chartBarStyle({ ...options, stackType: "dodged" }),
+            style: chartBarStyle({ ...options, stackType: "dodged" }, metrics),
           });
           marks.push(...withChartEffects(bar.marks, options), ...bar.ranges);
         } else if (layer.type === "area" && layer.valueLow !== undefined) {
@@ -783,6 +787,8 @@ export const cartesianLayers: CartesianLayerHook = (
             ...lineOptions,
             band,
             stackMode: "none",
+            fill: metrics.areaFill,
+            uniformFill: options.shapeGradient === false,
           });
           marks.push(...withChartEffects(area.marks, options));
         } else {

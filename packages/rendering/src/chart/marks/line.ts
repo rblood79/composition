@@ -15,6 +15,7 @@ import type {
   ChartLabelFormatter,
   ChartCurve,
   ChartOrientation,
+  PathFillGradient,
   PathMark,
   Rect,
   TextMark,
@@ -39,6 +40,8 @@ export interface LineMarkInput {
   showZeroStroke?: boolean;
   /** 5단계 D5c — 선을 세로 gradient 로 (`lineStrokeGradient`). */
   lineGradient?: boolean;
+  /** 끝 흐림 (`chartEdgeFade` — ADR-352 Phase 1-C). 있으면 모든 계열 선에 같은 stop 을 싣는다. */
+  fade?: PathFillGradient;
 }
 
 export interface LineMarks {
@@ -262,6 +265,7 @@ export function buildLineMarks(input: LineMarkInput): LineMarks {
       ...(input.lineGradient
         ? { strokeGradient: lineStrokeGradient(bbox, input.plot) }
         : {}),
+      ...(input.fade ? { fade: input.fade } : {}),
       strokeWidth,
     });
     seriesOf.push(si);

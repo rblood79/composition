@@ -30,8 +30,13 @@ const parsed = (next: string): number | undefined => {
   return Number.isFinite(value) ? Math.min(MAX, Math.max(0, value)) : undefined;
 };
 
-function useBarCorners(elementId: string) {
-  const base = useFieldValue(elementId, "semantic", "barRadius", undefined);
+/**
+ * `baseValue` = 「막대 모서리」 칸의 기준값 (편집 계약 — 활성 rule 의 radius 토큰을 푼 px, 테마의 모서리 단계를
+ * 따른다). 값이 없는 막대는 그 값으로 그려지므로 (`chartBarStyle`) 칸도 그 값을 보인다 — 0 으로 두면 둥근 막대에
+ * 「0」 이 뜬다 (ADR-352 Phase 1, live 2026-12-25).
+ */
+function useBarCorners(elementId: string, baseValue: unknown) {
+  const base = useFieldValue(elementId, "semantic", "barRadius", baseValue);
   const raw = [
     useFieldValue(elementId, "semantic", CORNERS[0]!.key, undefined),
     useFieldValue(elementId, "semantic", CORNERS[1]!.key, undefined),
@@ -49,18 +54,20 @@ function useBarCorners(elementId: string) {
 
 export function ChartBarRadiusField({
   elementId,
+  baseValue,
   label,
   presets,
   onPatch,
   onPreview,
 }: {
   elementId: string;
+  baseValue: unknown;
   label: string;
   presets: PropertyUnitPreset[];
   onPatch: Patch;
   onPreview: (patch: Record<string, unknown> | undefined) => void;
 }) {
-  const { values, mixed, uniform } = useBarCorners(elementId);
+  const { values, mixed, uniform } = useBarCorners(elementId, baseValue);
   return (
     <PxNumberInput
       label={label}
@@ -81,15 +88,17 @@ export function ChartBarRadiusField({
 /** 네 방향 칸을 펼친다 — 방향마다 값이 다르면 늘 펼쳐져 있다. */
 export function ChartBarCornersToggle({
   elementId,
+  baseValue,
   open,
   onToggle,
 }: {
   elementId: string;
+  baseValue: unknown;
   open: boolean;
   onToggle: (open: boolean) => void;
 }) {
   const { t } = useI18n();
-  const { mixed } = useBarCorners(elementId);
+  const { mixed } = useBarCorners(elementId, baseValue);
   return (
     <ChartExpandToggle
       label={t("styles.border.cornerRadii")}
@@ -103,15 +112,17 @@ export function ChartBarCornersToggle({
 
 export function ChartBarCornerFields({
   elementId,
+  baseValue,
   open,
   onPatch,
 }: {
   elementId: string;
+  baseValue: unknown;
   open: boolean;
   onPatch: Patch;
 }) {
   const localize = useSemanticLabel();
-  const { values, mixed } = useBarCorners(elementId);
+  const { values, mixed } = useBarCorners(elementId, baseValue);
   if (!open && !mixed) return null;
   return (
     <div className="style-border-corners">

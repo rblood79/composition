@@ -15388,6 +15388,60 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // 산점도 점 반지름 (reaviz `ScatterPoint` size 4 — 사용자 결정 2026-11-30). 선 · 면 · radar 의 점은
       //   `strokeWidth` 에서 파생 (`dotRadius`).
       pointRadius: 4,
+      // ADR-352 Phase 1 (사용자 결정 2026-12-25) — 산점도 점은 바깥 고리와 한 쌍: 고리 반지름 = 점 반지름 × 2, 두께
+      //   `strokeWidth`, 점과 같은 색 (참조 scatter 측정 — 점 4 · 고리 8 · 선 2).
+      pointRing: 2,
+      // 막대 모서리 기본값 = 테마 radius 토큰 (사용자 결정 2026-12-25 「theme 의 round 값 연동」) — 테마의 모서리 단계
+      //   (none ~ xl) 를 따른다. prop `barRadius` 를 주면 그 값.
+      barRadius: "{radius.sm}",
+      // 선 · 면 끝 흐림 (prop `edgeFade`) 의 한쪽 구간 = 그림 영역 진행축의 15 % (참조 line · area 측정 — 0 / 15 / 85 / 100).
+      edgeFade: 0.15,
+      // 격자 끝 흐림 (prop `gridFade`) 의 한쪽 구간 = 그림 영역 가로의 10 % (참조 격자 mask 측정 — 0 / 10 / 90 / 100).
+      gridFade: 0.1,
+      // 면 차트 채움 = 값 쪽 끝 0.3 → 바닥선 0 (사용자 결정 2026-12-25 — 참조 area 는 좌우 끝뿐 아니라 아래로도
+      //   흐려진다: 예제 20 개의 세로 stop 이 모두 「위 0.3 ~ 0.4 → 아래 0」). 선이 값을 싣고 면은 옅게 받친다.
+      areaFill: { peak: 0.3, base: 0 },
+      // 가리킴 강조 (`hoverStyle: spotlight` — ADR-352 Phase 1-C, 참조의 마우스 오버 실측): 가리킨 것이 있을 때 나머지의
+      //   불투명도 — 선 0.3 · 면 0.6 · 막대 0.3 · 원형 조각 0.4. 가리킨 조각은 바깥으로 8px, 가리킨 점은 반지름 5 에
+      //   둘레 13 · 0.3 의 옅은 원, 전환 120ms (동작 줄이기에서는 바로 바뀐다).
+      spotlight: {
+        line: 0.3,
+        area: 0.6,
+        bar: 0.3,
+        arc: 0.4,
+        arcShift: 8,
+        pointRadius: 5,
+        haloRadius: 13,
+        haloOpacity: 0.3,
+        duration: 120,
+        // 안내선 = 1px 실선, 위아래 10 % 가 흐려진다. 막대 값 끝 점은 바탕색 테두리 2 (선 · 면의 점은 테두리 없음).
+        //   범주 배지는 그림 영역 아래 4px 에 선다 (참조 2026-12-25 재측정 — `p1/ref-hover/`).
+        guideFade: 0.1,
+        barRing: 2,
+        pillGap: 4,
+        pillWeight: 500,
+        // 산점도 (참조 scatter 의 가리킴 실측 — `p1/ref-hover/scatter-default-overlay.json`): 가리킨 대상이 있으면 점
+        //   전체가 0.5 로 옅어지고 2px 흐려진다. 가리킨 점은 표식 (점 + 고리) 을 1.35 배로 다시 그리고 그 위에 막대와 같은
+        //   활성점 (반지름 5 · 바탕색 테두리 2) 을 얹는다.
+        point: 0.5,
+        pointBlur: 2,
+        pointScale: 1.35,
+      },
+      // 범주 배지 (가리킴 강조 — 가리킨 범주의 이름을 축 자리에 띄운다, 참조 `bkm-hov-pill`): 본문 전경색 면에 바탕색
+      //   글자 · 알약 모양 · 높이 32 · 여백 4 / 16 (높이의 1/8 · 1/2) · 글자 14 / 20 · 그림자 `shadow-lg`. 이름의 조각은
+      //   위아래 여백 안쪽 창 (높이 − 여백 × 2) 에서 세로로 굴러 바뀐다.
+      pillBackground: "{color.neutral}",
+      pillText: "{color.base}",
+      pillRadius: "{radius.full}",
+      pillHeight: "{length.size.height.M*1/1}",
+      pillPaddingX: "{length.size.height.M*1/2}",
+      pillPaddingY: "{length.size.height.M*1/8}",
+      pillFontSize: "{typography.text-sm}",
+      pillLineHeight: "{typography.text-sm--line-height}",
+      pillShadow: "{shadow.lg}",
+      // 가리킴 강조에서 막대 값 끝 점의 테두리 = 차트 바탕색 (참조 `--chart-background` — 점이 막대에서 떨어져 보인다).
+      //   차트 variant 의 바탕과 같은 토큰이라 다크 테마에서도 바탕을 따른다 (흰 고리 `halo` 가 아니다).
+      spotlightRing: "{color.layer-1}",
       // 툴팁 표면 — Tooltip 컴포넌트 rule 과 같은 계열 토큰 (neutral-subtle 면).
       tooltipBackground: "{color.neutral-subtle}",
       tooltipBorder: "{color.border}",

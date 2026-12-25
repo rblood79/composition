@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { CanvasKit, Surface } from "canvaskit-wasm";
-import { renderPath } from "./nodeRendererShapes";
+import { renderLine, renderPath } from "./nodeRendererShapes";
 import type { SkiaNodeData } from "./nodeRendererTypes";
 
 interface CanvasKitInitializer {
@@ -24,14 +24,17 @@ interface CanvasKitInitializer {
 
 const require = createRequire(import.meta.url);
 
-async function loadCanvasKit(): Promise<CanvasKit> {
+// (한 파일 한 instance — 빌려 쓰는 paint 풀이 모듈 전역이라 instance 가 둘이면 다른 쪽의 shader 를 받지 못한다.)
+let loaded: Promise<CanvasKit> | undefined;
+function loadCanvasKit(): Promise<CanvasKit> {
   const binDirectory = dirname(
     require.resolve("canvaskit-wasm/bin/canvaskit.js"),
   );
   const initialize = require(
     join(binDirectory, "canvaskit.js"),
   ) as CanvasKitInitializer;
-  return initialize({ locateFile: (file) => join(binDirectory, file) });
+  loaded ??= initialize({ locateFile: (file) => join(binDirectory, file) });
+  return loaded;
 }
 
 const W = 64;
@@ -224,6 +227,76 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
     surface.delete();
     draw(line(false));
     expect(readPixel(ck, surface, 32, 54)[3]).toBe(255);
+    surface.delete();
+  });
+
+  // ADR-352 Phase 1-C — 끝 흐림 (`path.fade`): 칠 · 선의 alpha 에 stop 을 곱한다 — 색은 그대로, 세로 gradient 와 따로.
+  //   기대값은 손계산: stop 0 / 0.25 / 0.75 / 1 에 0 → 1 → 1 → 0, 두 점 (8, ·) ~ (56, ·) — x 14 는 비율 0.125 = 배율 0.5.
+  const FADE = {
+    start: [8, 0] as [number, number],
+    end: [56, 0] as [number, number],
+    alphas: [0, 1, 1, 0],
+    positions: [0, 0.25, 0.75, 1],
+  };
+  it("끝 흐림 — 가로선의 양끝이 풀리고 가운데는 그대로다, 없으면 끝까지 진하다", () => {
+    const line = (fade: boolean) =>
+      pathNode({
+        d: "M 8 32 L 56 32",
+        offsetX: 0,
+        offsetY: 0,
+        strokeColor: Float32Array.of(0, 0, 1, 1),
+        strokeWidth: 4,
+        ...(fade ? { fade: FADE } : {}),
+      });
+    draw(line(true));
+    const half = readPixel(ck, surface, 14, 32);
+    expect(Math.abs(half[3] - 128)).toBeLessThan(16);
+    expect(readPixel(ck, surface, 9, 32)[3]).toBeLessThan(40);
+    expect(readPixel(ck, surface, 32, 32)).toEqual([0, 0, 255, 255]);
+    expect(Math.abs(readPixel(ck, surface, 50, 32)[3] - 128)).toBeLessThan(16);
+    expect(readPixel(ck, surface, 55, 32)[3]).toBeLessThan(40);
+    // 색은 바뀌지 않는다 (alpha 만).
+    expect(half.slice(0, 3)).toEqual([0, 0, 255]);
+    surface.delete();
+    draw(line(false));
+    expect(readPixel(ck, surface, 9, 32)[3]).toBe(255);
+    expect(readPixel(ck, surface, 14, 32)[3]).toBe(255);
+    surface.delete();
+  });
+
+  it("끝 흐림 × 채움 — 단색에도, 세로 gradient 채움에도 따로 곱해진다", () => {
+    const box = (gradient: boolean) =>
+      pathNode({
+        d: "M 8 8 L 56 8 L 56 56 L 8 56 Z",
+        offsetX: 0,
+        offsetY: 0,
+        fillColor: Float32Array.of(1, 0, 0, 1),
+        strokeWidth: 0,
+        fade: FADE,
+        ...(gradient
+          ? {
+              // 아래 0.5 → 위 1 (세로).
+              fillGradient: {
+                start: [0, 56] as [number, number],
+                end: [0, 8] as [number, number],
+                colors: Float32Array.of(1, 0, 0, 0.5, 1, 0, 0, 1),
+                positions: [0, 1],
+              },
+            }
+          : {}),
+      });
+    draw(box(false));
+    expect(readPixel(ck, surface, 32, 32)).toEqual([255, 0, 0, 255]);
+    expect(Math.abs(readPixel(ck, surface, 14, 32)[3] - 128)).toBeLessThan(16);
+    expect(readPixel(ck, surface, 9, 32)[3]).toBeLessThan(40);
+    surface.delete();
+    draw(box(true));
+    // 가운데 열: 세로 gradient 만 (위 ≈ 1, 아래 ≈ 0.5).
+    expect(readPixel(ck, surface, 32, 10)[3]).toBeGreaterThan(235);
+    expect(Math.abs(readPixel(ck, surface, 32, 54)[3] - 133)).toBeLessThan(16);
+    // 흐림 구간의 절반 자리: 위 ≈ 0.5, 아래 ≈ 0.25 — 둘이 곱해진다.
+    expect(Math.abs(readPixel(ck, surface, 14, 10)[3] - 125)).toBeLessThan(18);
+    expect(Math.abs(readPixel(ck, surface, 14, 54)[3] - 66)).toBeLessThan(16);
     surface.delete();
   });
 
@@ -542,6 +615,78 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
       }),
     );
     expect(readPixel(ck, surface, 32, 32)[3]).toBe(0);
+    surface.delete();
+  });
+});
+
+// ADR-352 Phase 1-C — 격자 끝 흐림 (`line.fade`): 선의 alpha 에 stop 을 곱한다 (`path.fade` 와 같은 식 — 색은 그대로).
+//   기대값은 손계산: 두 점 (8, ·) ~ (56, ·), stop 0 / 0.25 / 0.75 / 1 에 0 → 1 → 1 → 0 — x 14 는 비율 0.125 = 배율 0.5.
+describe("renderLine 실제 CanvasKit 렌더 — 끝 흐림 (ADR-352)", () => {
+  let ck: CanvasKit;
+  let surface: Surface;
+  beforeAll(async () => {
+    ck = await loadCanvasKit();
+  });
+  const node = (fade: boolean): SkiaNodeData => ({
+    type: "line",
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    visible: true,
+    line: {
+      x1: 8,
+      y1: 32,
+      x2: 56,
+      y2: 32,
+      strokeColor: Float32Array.of(0, 0, 1, 1),
+      strokeWidth: 4,
+      strokeCap: "butt",
+      ...(fade
+        ? {
+            fade: {
+              start: [8, 0] as [number, number],
+              end: [56, 0] as [number, number],
+              alphas: [0, 1, 1, 0],
+              positions: [0, 0.25, 0.75, 1],
+            },
+          }
+        : {}),
+    },
+  });
+  function draw(data: SkiaNodeData): void {
+    surface = ck.MakeSurface(W, H)!;
+    expect(surface).toBeTruthy();
+    surface.getCanvas().clear(ck.TRANSPARENT);
+    renderLine(ck, surface.getCanvas(), data);
+    surface.flush();
+  }
+
+  it("가로선의 양끝이 풀리고 가운데는 그대로다 — 없으면 끝까지 진하다", () => {
+    draw(node(true));
+    const half = readPixel(ck, surface, 14, 32);
+    expect(Math.abs(half[3] - 128)).toBeLessThan(16);
+    expect(half.slice(0, 3)).toEqual([0, 0, 255]);
+    expect(readPixel(ck, surface, 9, 32)[3]).toBeLessThan(40);
+    expect(readPixel(ck, surface, 32, 32)).toEqual([0, 0, 255, 255]);
+    expect(Math.abs(readPixel(ck, surface, 50, 32)[3] - 128)).toBeLessThan(16);
+    expect(readPixel(ck, surface, 55, 32)[3]).toBeLessThan(40);
+    surface.delete();
+    draw(node(false));
+    expect(readPixel(ck, surface, 9, 32)[3]).toBe(255);
+    expect(readPixel(ck, surface, 14, 32)[3]).toBe(255);
+    surface.delete();
+  });
+
+  it("흐린 선을 그린 뒤의 선은 흐려지지 않는다 — 빌려 쓴 paint 에 shader 가 남지 않는다", () => {
+    surface = ck.MakeSurface(W, H)!;
+    const canvas = surface.getCanvas();
+    canvas.clear(ck.TRANSPARENT);
+    renderLine(ck, canvas, node(true));
+    canvas.clear(ck.TRANSPARENT);
+    renderLine(ck, canvas, node(false));
+    surface.flush();
+    expect(readPixel(ck, surface, 9, 32)).toEqual([0, 0, 255, 255]);
     surface.delete();
   });
 });

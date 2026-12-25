@@ -545,7 +545,7 @@ export function histogramScene(ctx: CategoryContext) {
   // 막대 (step 이 아니면) — 그룹이 있으면 채움 그룹 하나, 없으면 기준이 걸친 구간을 두 색으로.
   // 3단계 D3c — 공용 Bar 옵션 (`familyBarStyle` — 모서리 · 최소 길이 · 빗금 · 번짐 · 배경 막대). 구간은 값 축 위에 붙어
   //   있어 범주 틈 (`barPadding`) 은 읽지 않는다.
-  const barStyle = familyBarStyle(props);
+  const barStyle = familyBarStyle(props, ctx.metrics);
   if (!step && !dots)
     bins.forEach((b, i) => {
       const xa = X(b.x0) + 0.5;

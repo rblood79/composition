@@ -29,7 +29,7 @@ export { SIZE_RANGE_DEFAULT } from "./sizeRange";
 import { linearFit } from "./fit";
 import { bandCenter, seriesAxialPoints, splitRuns } from "./line";
 import { forecastFrom, resolveAnnotations } from "./annotations";
-import { chartBarSlots, chartBarStyle } from "./bar";
+import { chartBarOptions, chartBarSlots } from "./bar";
 import { CHART_OTHERS_COLOR_INDEX, markColorIndex } from "../budget";
 
 /**
@@ -149,7 +149,7 @@ function barTargetMarks(input: SeriesExtraInput): SeriesExtraMarks {
   const slots = chartBarSlots(
     band.bandwidth,
     grid.series.length,
-    chartBarStyle(props).gap,
+    chartBarOptions(props).gap,
   );
   const front: Mark[] = [];
   grid.series.forEach((series, si) => {
@@ -328,6 +328,28 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
   return { back, dots: null, front };
 }
 
+/**
+ * 산점도 크기 점의 반지름 (`sizeField` — 면적이 값에 비례: 반지름 ∝ √값, 가장 큰 값이 큰 반지름. 0 이하 · 결측은 작은
+ * 반지름). 크기 점을 그리지 않으면 null (기본 점). 그리는 쪽 (`scatterExtras`) 과 가리킨 점의 표식 · 누르기 둘레
+ * (`computeChartScene` 의 산점도 대상) 가 같이 읽는다.
+ */
+export function scatterSizeRadius(
+  props: Pick<ChartProps, "sizeField" | "sizeRange">,
+  grid: Pick<SeriesGrid, "series">,
+  plot: Pick<Rect, "w" | "h">,
+): ((si: number, ci: number) => number) | null {
+  if (!props.sizeField || !grid.series.some((s) => s.extras?.size)) return null;
+  const [rMin, rMax] = fittedSizeRange(props.sizeRange, plot.w, plot.h);
+  let vmax = 0;
+  for (const s of grid.series)
+    for (const v of s.extras?.size?.values() ?? []) vmax = Math.max(vmax, v);
+  return (si, ci) => {
+    const v = grid.series[si]?.extras?.size?.get(ci);
+    if (v === undefined || !(v > 0) || !(vmax > 0)) return rMin;
+    return Math.max(rMin, r2(Math.sqrt(v / vmax) * rMax));
+  };
+}
+
 function scatterExtras(input: SeriesExtraInput): SeriesExtraMarks {
   const { props, grid, band, value, plot, fontSize } = input;
   const orientation = props.orientation;
@@ -341,27 +363,22 @@ function scatterExtras(input: SeriesExtraInput): SeriesExtraMarks {
   );
   // 점 크기 — 면적이 값에 비례 (반지름 ∝ √값), 가장 큰 값이 큰 반지름. 0 이하 · 결측은 작은 반지름.
   let dots: PathMark[] | null = null;
-  const sized = grid.series.some((s) => s.extras?.size);
-  const [rMin, rMax] = fittedSizeRange(props.sizeRange, plot.w, plot.h);
-  if (props.sizeField && sized) {
-    let vmax = 0;
-    for (const s of grid.series)
-      for (const v of s.extras?.size?.values() ?? []) vmax = Math.max(vmax, v);
+  const sizeOf = scatterSizeRadius(props, grid, plot);
+  if (sizeOf) {
     dots = [];
     grid.series.forEach((series, si) => {
       const pts = all[si];
       if (pts.length === 0) return;
-      const radius = (ci: number) => {
-        const v = series.extras?.size?.get(ci);
-        if (v === undefined || !(v > 0) || !(vmax > 0)) return rMin;
-        return Math.max(rMin, r2(Math.sqrt(v / vmax) * rMax));
-      };
+      const radius = (ci: number) => sizeOf(si, ci);
       // (ADR-327 Phase 2 — 선택 밖 점은 neutral path 로 나눈다: `grid.unselected` 의 칸, scene · DOM 같은 격자.)
       const unselected = grid.unselected?.[si];
       const groups: [number, typeof pts][] =
         unselected?.size && series.seriesIndex !== CHART_OTHERS_COLOR_INDEX
           ? [
-              [CHART_OTHERS_COLOR_INDEX, pts.filter((p) => unselected.has(p.ci))],
+              [
+                CHART_OTHERS_COLOR_INDEX,
+                pts.filter((p) => unselected.has(p.ci)),
+              ],
               [series.seriesIndex, pts.filter((p) => !unselected.has(p.ci))],
             ]
           : [[series.seriesIndex, pts]];

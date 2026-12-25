@@ -14,7 +14,7 @@ import {
   SERIES_CHART_TYPES,
   chartTypesReading,
 } from "@composition/rendering";
-import type { PrimitiveBinding } from "../types";
+import type { PrimitiveBinding, RuleDefaultRef } from "../types";
 
 /** ADR-306 — 필드 역할을 읽는 종류 (조건은 `computeChartScene` · family 의 실제 소비 — R2). */
 const SERIES_TYPES: string[] = [...SERIES_CHART_TYPES];
@@ -983,7 +983,14 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 50,
         step: 1,
-        defaultWhen: [{ when: readingIs("barRadius"), value: 0 }],
+        // 기준값 = 활성 rule 의 `chart.barRadius` (radius 토큰 — 테마의 모서리 단계를 따른다, 사용자 결정 2026-12-25).
+        //   그리는 쪽이 같은 값을 읽는다 (`ChartMetrics.barRadius` → `chartBarStyle`).
+        defaultWhen: [
+          {
+            when: readingIs("barRadius"),
+            value: { ruleValue: "chart.barRadius" } satisfies RuleDefaultRef,
+          },
+        ],
         visibleWhen: barShaped("barRadius"),
       },
       // 네 방향 — 있는 방향만 `barRadius` 를 이긴다 (`chartBarStyle`).
@@ -1394,14 +1401,36 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         visibleWhen: readingIs("lineGradient"),
       },
+      // 선 · 면의 진행축 끝 흐림 (ADR-352 Phase 1-C — 저장 키 `edgeFade`, 미지정 = 없음). 구간 비율은 rule
+      //   `chart.edgeFade`. 새로 넣는 line · area 는 `both` 로 시작한다 (`initial` — 사용자 결정 2026-12-25).
+      edgeFade: {
+        kind: "enum",
+        label: "Edge Fade",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "start", label: "Start" },
+          { value: "end", label: "End" },
+          { value: "both", label: "Both" },
+        ],
+        defaultWhen: [{ when: readingIs("edgeFade"), value: "none" }],
+        visibleWhen: readingIs("edgeFade"),
+      },
       // 모양 채우기 gradient · 낱말 여백 (reaviz `SunburstArc` · `Bubble` `gradient`, `WordCloud` `padding` — 5단계 D5d).
       shapeGradient: {
         kind: "boolean",
         label: "Gradient Fill",
         section: "appearance",
         // radial column 은 기본 켬 (reaviz `RadialBar` `gradient`, 5단계 D6) — sunburst · bubble 은 기본 끔.
+        //   bar · area · radar 도 기본 켬이다 (ADR-352 Phase 1-B — 미지정 = 지금 명암, 끄면 균일 채움).
         defaultWhen: [
-          { when: { key: "chartType", equals: "radialColumn" }, value: true },
+          {
+            when: {
+              key: "chartType",
+              oneOf: ["radialColumn", "bar", "area", "radar"],
+            },
+            value: true,
+          },
         ],
         visibleWhen: readingIs("shapeGradient"),
       },
@@ -2172,6 +2201,57 @@ export const chartBinding: PrimitiveBinding = {
         section: "interaction",
         default: false,
       },
+      // 가리킴 표시 · 툴팁 자리 (ADR-352 Phase 1-C — 저장 키, 미지정 = 지금 표시). 수치는 rule `chart.spotlight`.
+      //   새로 넣는 line · area · bar · pie · scatter 는 강조 (· 위쪽 고정) 로 시작한다 (`initial`).
+      hoverStyle: {
+        kind: "enum",
+        label: "Hover Style",
+        section: "interaction",
+        options: [
+          { value: "default", label: "Default" },
+          { value: "spotlight", label: "Spotlight" },
+        ],
+        defaultWhen: [{ when: readingIs("hoverStyle"), value: "default" }],
+        visibleWhen: readingIs("hoverStyle"),
+      },
+      tooltipPlacement: {
+        kind: "enum",
+        label: "Tooltip Placement",
+        section: "interaction",
+        options: [
+          { value: "pointer", label: "Pointer" },
+          { value: "top", label: "Top" },
+        ],
+        defaultWhen: [
+          { when: readingIs("tooltipPlacement"), value: "pointer" },
+        ],
+        // 가로 방향 차트는 범주가 세로로 놓여 위쪽에 고정할 수 없다 (`chartTooltipOnTop`) — 효과 없는 칸을 내지 않는다.
+        //   산점도는 날짜로 묶어 가리킬 때만 (시간축 + Spotlight + 레이어 없음 — `chartPointGroupsOn`): 점 하나를 가리키는
+        //   툴팁은 그 점 옆에 선다 (레이어를 얹은 산점도는 묶지 않는다).
+        visibleWhen: {
+          all: [
+            readingIs("tooltipPlacement"),
+            VERTICAL,
+            {
+              any: [
+                {
+                  key: "chartType",
+                  oneOf: reading("tooltipPlacement").filter(
+                    (type) => type !== "scatter",
+                  ),
+                },
+                {
+                  all: [
+                    { key: "dimensionScale", equals: "time" },
+                    { key: "hoverStyle", equals: "spotlight" },
+                    { key: "layers.length", truthy: false },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
       showAxis: {
         kind: "boolean",
         label: "Show Axis",
@@ -2368,6 +2448,27 @@ export const chartBinding: PrimitiveBinding = {
           all: [readingIs("gridDirection"), gridShown],
         },
       },
+      // 가로 격자선의 좌우 끝 흐림 (ADR-352 Phase 1-C — 저장 키 `gridFade`, 미지정 = 없음). 구간 비율은 rule
+      //   `chart.gridFade`. 새로 넣는 line · area · bar · scatter 는 켜고 시작한다 (`initial` — 사용자 결정 2026-12-25).
+      //   가로선이 없는 방향 (`gridDirection: x`) 에서는 효과가 없어 칸을 내지 않는다.
+      gridFade: {
+        kind: "boolean",
+        label: "Grid Fade",
+        section: "appearance",
+        defaultWhen: [{ when: readingIs("gridFade"), value: false }],
+        visibleWhen: {
+          all: [
+            readingIs("gridFade"),
+            gridShown,
+            {
+              any: [
+                { key: "gridDirection", oneOf: ["all", "y"] },
+                { key: "gridDirection", truthy: false },
+              ],
+            },
+          ],
+        },
+      },
       // 범주 칸 하나 걸러 칠한 띠 — 칸 폭이 있는 bar 만 (격자선 켬과 따로).
       gridStripes: {
         kind: "boolean",
@@ -2487,6 +2588,8 @@ export const chartBinding: PrimitiveBinding = {
         "fillGrid",
         "fillArea",
         "showTooltip",
+        "hoverStyle",
+        "tooltipPlacement",
         "showAxis",
         "gridLine",
         "showLegend",

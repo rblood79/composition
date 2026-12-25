@@ -75,6 +75,9 @@ export type {
 export * from "./options";
 export * from "./hiddenSeries";
 export * from "./highlightOptions";
+// ADR-352 Phase 1-C — 가리킴 표시를 읽는 종류 · 판정 (scene · 옵션 목록 · DOM host 공용).
+export * from "./hoverKinds";
+export * from "./hoverGeometry";
 export * from "./seriesItems";
 export {
   chartColorUsers,
@@ -161,7 +164,10 @@ export {
   CHART_GUIDE_BAR_OPACITY,
   chartBarPadding,
   chartBarSlots,
+  chartBarOptions,
   chartBarStyle,
+  chartStackExtent,
+  stackSegmentCorners,
   STACKED_BAR_GRADIENT_STOPS,
   stackedBarGradient,
 } from "./marks/bar";
@@ -203,13 +209,16 @@ export {
   buildSelectionDotMarks,
   neutralDotsFirst,
   chartDotPosition,
+  activeDotGlyphPath,
+  chartDotRing,
   circlePath,
   dotRadius,
   dotsAt,
   CHART_DOT_HALO,
   withDotHalo,
 } from "./marks/dots";
-export type { ChartDotPosition } from "./marks/dots";
+export type { ChartDotPosition, ChartDotRing } from "./marks/dots";
+export { chartEdgeFade } from "./marks/gradientStops";
 export {
   buildSeriesExtraMarks,
   SIZE_RANGE_DEFAULT,
@@ -307,6 +316,7 @@ export {
   CHART_DEFAULT_PROPS,
   CHART_DEFAULT_SERIES_COUNT,
   chartMetricFontSize,
+  chartMetricPx,
   mergeBudgetMetrics,
   resolveChartMetrics,
   resolveChartPalette,

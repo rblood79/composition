@@ -187,7 +187,8 @@ const EMPTY_CONTRACT: EditContract = { type: "", fields: [] };
 export function useCatalogEditContract(
   target: EditTarget | undefined,
 ): EditContract {
-  const { runtime, readModel } = useCatalogWorkspace();
+  const workspace = useCatalogWorkspace();
+  const { runtime, readModel } = workspace;
   const key = target ? targetKey(target) : "";
   const cache = useRef<{
     key: string;
@@ -195,8 +196,8 @@ export function useCatalogEditContract(
     dependencies: ReadonlySet<string>;
   }>(undefined);
   const subscribe = useCallback(
-    (notify: () => void) =>
-      runtime.subscribeSteps(({ result, invalidatedIds }) => {
+    (notify: () => void) => {
+      const offSteps = runtime.subscribeSteps(({ result, invalidatedIds }) => {
         if (!target) return;
         const owner = target.kind === "node" ? target.id : target.ownerId;
         const invalidated = (id: string) => {
@@ -214,9 +215,22 @@ export function useCatalogEditContract(
           return;
         cache.current = undefined;
         notify();
-      }),
+      });
+      // A root replacement (theme · breakpoint) changes what a rule-derived base value resolves to
+      // (`withRuleDefaults` — a Chart's Bar Radius follows the theme's radius scale), and it touches
+      // no node the step subscription watches. Rare (not per edit), so the contract is simply re-read.
+      const offRoot = workspace.subscribeRoot(() => {
+        if (!target) return;
+        cache.current = undefined;
+        notify();
+      });
+      return () => {
+        offSteps();
+        offRoot();
+      };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the target's key
-    [runtime, key],
+    [workspace, runtime, key],
   );
   return useSyncExternalStore(subscribe, () => {
     if (!target) return EMPTY_CONTRACT;

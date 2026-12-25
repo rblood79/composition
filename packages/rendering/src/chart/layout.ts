@@ -6,6 +6,7 @@
  * 각 렌더러가 생성한다.
  */
 import { valueIncludes } from "./marks/annotations";
+import { chartDotRing } from "./marks/dots";
 import { reserveLegend } from "./legend";
 import { categoryColorIndex } from "./budget";
 import type { LegendEntry } from "./legend";
@@ -188,7 +189,7 @@ export function resolveChartLayout(
   const width = Number.isFinite(size.width) ? Math.max(0, size.width) : 0;
   const height = Number.isFinite(size.height) ? Math.max(0, size.height) : 0;
   const normalizedSize: ChartSize = { width: r2(width), height: r2(height) };
-  const pad =
+  const basePad =
     typeof metrics.padding === "number"
       ? {
           top: metrics.padding,
@@ -197,6 +198,23 @@ export function resolveChartLayout(
           left: metrics.padding,
         }
       : metrics.padding;
+  // 산점도 점의 바깥 고리 (`chartDotRing`) 가 여백을 넘으면 그만큼 여백을 넓힌다 — 그림 영역 끝에 놓인 점의 고리도
+  //   요소 상자 안에 그려진다. DOM 은 상자 밖을 자르고 Canvas 는 그대로 그려 두 화면이 갈렸다 (Dot Radius 6 이상 —
+  //   독립 확인 2026-12-25). 크기를 실은 점 (`sizeField`) 은 고리가 없다.
+  const ring =
+    props.chartType === "scatter" && !props.sizeField
+      ? chartDotRing(metrics)
+      : undefined;
+  const reach = ring ? ring.radius + ring.width / 2 : 0;
+  const pad =
+    reach > 0
+      ? {
+          top: Math.max(basePad.top, reach),
+          right: Math.max(basePad.right, reach),
+          bottom: Math.max(basePad.bottom, reach),
+          left: Math.max(basePad.left, reach),
+        }
+      : basePad;
   const fontSize = metrics.fontSize;
 
   const outer: Rect = {
@@ -290,7 +308,7 @@ export function resolveChartLayout(
   const axes = props.showAxis && cartesian;
 
   // 축 옵션 (2단계 D2a — 말줄임 · 축 부품 · 자리) — scene 의 축 (`buildAxes`) 과 같은 해석.
-  const axisOptions = resolveAxisOptions(props);
+  const axisOptions = resolveAxisOptions(props, metrics.gridFade);
   // 축 여백 가운데 값 눈금과 무관한 것 (가로 축 · 가로 막대의 범주 칸) 을 먼저 잰다 — 값 축 길이가 눈금 수를
   //   정하고 (`chartTickCount`), 눈금 글자 폭이 세로 막대의 세로 축 여백을 정한다 (길이 → 수 → 폭 한 방향).
   //   범주 글자는 줄인 글자 (`ellipsisLength`) 로 잰다 — 축이 그리는 것이 줄인 글자다.

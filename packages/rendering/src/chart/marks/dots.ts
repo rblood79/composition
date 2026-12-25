@@ -6,7 +6,7 @@
  * 늘어난다 (G4 프레임 예산의 축). 원끼리 겹치지 않으므로 nonzero 로 충분하다.
  */
 import { r2 } from "../scales";
-import type { PathMark } from "../types";
+import type { ChartMetrics, PathMark } from "../types";
 import type { ScreenPoint } from "../curves";
 import { boundsOfPoints } from "../geometry";
 
@@ -76,22 +76,89 @@ export function buildDotMarks(
   radius: number,
   /** ADR-217 — 산점도는 1 (불투명). 미지정 = 현행 0.85 (마크에 키를 싣지 않는다 — byte 동일). */
   fillOpacity?: number,
+  /** 점마다 두르는 바깥 고리 (`chartDotRing` — 산점도). 없으면 점만. */
+  ring?: ChartDotRing,
 ): PathMark | null {
   if (points.length === 0) return null;
-  const d = points.map((p) => circlePath(p.x, p.y, radius)).join(" ");
+  const d = points
+    .map((p) =>
+      ring
+        ? `${circlePath(p.x, p.y, radius)} ${ringPath(p.x, p.y, ring)}`
+        : circlePath(p.x, p.y, radius),
+    )
+    .join(" ");
   const box = boundsOfPoints(points);
+  // 고리가 있으면 그 바깥 끝까지 (컬링 · 노드 크기 — bbox 는 그림의 상위집합이어야 한다).
+  const reach = ring ? Math.max(radius, ring.radius + ring.width / 2) : radius;
   return {
     kind: "path",
     d,
     bbox: {
-      x: r2(box.x - radius),
-      y: r2(box.y - radius),
-      w: r2(box.w + radius * 2),
-      h: r2(box.h + radius * 2),
+      x: r2(box.x - reach),
+      y: r2(box.y - reach),
+      w: r2(box.w + reach * 2),
+      h: r2(box.h + reach * 2),
     },
     fillSeries: seriesIndex,
     ...(fillOpacity !== undefined ? { fillOpacity } : {}),
   };
+}
+
+/** 점의 바깥 고리 — 고리 선 가운데의 반지름과 두께 (px). */
+export interface ChartDotRing {
+  radius: number;
+  width: number;
+}
+
+/**
+ * 산점도 점의 바깥 고리 (ADR-352 Phase 1 — 사용자 결정 2026-12-25, 참조 scatter 의 점 + 고리 한 쌍): 반지름 = 점 반지름
+ * × rule `chart.pointRing`, 두께 = `strokeWidth`. 고리 안쪽 끝이 점에 닿으면 (배율이 작다) 고리가 없다 — 점과 붙은
+ * 고리는 큰 점 하나로 읽힌다.
+ */
+export function chartDotRing(
+  metrics: Pick<ChartMetrics, "pointRadius" | "pointRing" | "strokeWidth">,
+): ChartDotRing | undefined {
+  const radius = metrics.pointRadius * metrics.pointRing;
+  const width = metrics.strokeWidth;
+  if (!(width > 0) || !(radius - width / 2 > metrics.pointRadius))
+    return undefined;
+  return { radius, width };
+}
+
+/**
+ * 고리 한 개의 path — 바깥 원 (시계 방향) + 안쪽 원 (반시계 방향). 점과 같은 path 에 같은 칠로 싣는다: 감는 방향이
+ * 반대라 nonzero 채움에서 두 원 사이만 칠해지고, 이웃 점 · 고리와 겹쳐도 지워지지 않는다 (evenodd 는 겹친 자리를
+ * 비운다). 선으로 긋지 않으므로 두 consumer 의 점 그리기 경로 (채움 하나) 가 그대로다.
+ */
+function ringPath(cx: number, cy: number, ring: ChartDotRing): string {
+  const inner = ring.radius - ring.width / 2;
+  const r = r2(inner);
+  const left = r2(cx - inner);
+  const right = r2(cx + inner);
+  const y = r2(cy);
+  return `${circlePath(cx, cy, ring.radius + ring.width / 2)} M ${left} ${y} A ${r} ${r} 0 1 0 ${right} ${y} A ${r} ${r} 0 1 0 ${left} ${y} Z`;
+}
+
+/**
+ * ADR-352 — 가리킨 산점도 점의 표식 path (가리킴 강조): 그린 표식 (점 + 고리 — `buildDotMarks` 와 같은 모양) 을 그 점을
+ * 중심으로 `scale` 배 한 것 (rule `chart.spotlight.pointScale` — 참조 scatter 의 가리킨 점). 크기 점 (`point.r` —
+ * `sizeField`) 은 고리 없이 그 반지름의 원을 키운다 (그린 표식이 그 원이다). DOM 전용 — Canvas 에는 가리킴이 없다.
+ */
+export function activeDotGlyphPath(
+  point: ScreenPoint & { r?: number },
+  metrics: Pick<ChartMetrics, "pointRadius" | "pointRing" | "strokeWidth">,
+  scale: number,
+): string {
+  if (point.r !== undefined)
+    return circlePath(point.x, point.y, point.r * scale);
+  const ring = chartDotRing(metrics);
+  const dot = circlePath(point.x, point.y, metrics.pointRadius * scale);
+  return ring
+    ? `${dot} ${ringPath(point.x, point.y, {
+        radius: ring.radius * scale,
+        width: ring.width * scale,
+      })}`
+    : dot;
 }
 
 /**
@@ -107,9 +174,10 @@ export function buildSelectionDotMarks(
   unselected: ReadonlySet<number> | undefined,
   radius: number,
   fillOpacity?: number,
+  ring?: ChartDotRing,
 ): PathMark[] {
   const whole = (index: number) => {
-    const mark = buildDotMarks(points, index, radius, fillOpacity);
+    const mark = buildDotMarks(points, index, radius, fillOpacity, ring);
     return mark ? [mark] : [];
   };
   if (!unselected?.size || seriesIndex === CHART_NEUTRAL_DOT)
@@ -121,8 +189,8 @@ export function buildSelectionDotMarks(
   );
   if (own.length === 0) return whole(CHART_NEUTRAL_DOT);
   return [
-    buildDotMarks(out, CHART_NEUTRAL_DOT, radius, fillOpacity),
-    buildDotMarks(own, seriesIndex, radius, fillOpacity),
+    buildDotMarks(out, CHART_NEUTRAL_DOT, radius, fillOpacity, ring),
+    buildDotMarks(own, seriesIndex, radius, fillOpacity, ring),
   ].filter((mark): mark is PathMark => mark !== null);
 }
 

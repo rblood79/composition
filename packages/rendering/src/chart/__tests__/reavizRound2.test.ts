@@ -69,7 +69,9 @@ describe("bar barMinHeight — reaviz Bar minHeight = Recharts minPointSize", ()
     const long = { x: 0, y: 0, w: 10, h: 40 };
     applyBarMinLength(long, 3, "vertical", 8);
     expect(long).toEqual({ x: 0, y: 0, w: 10, h: 40 });
-    expect(chartBarStyle({ barMinHeight: 999 }).minHeight).toBe(100);
+    expect(
+      chartBarStyle({ barMinHeight: 999 }, { barRadius: 0 }).minHeight,
+    ).toBe(100);
   });
   it("scene — 작은 값 막대가 최소 길이", () => {
     const rows: ChartRow[] = [

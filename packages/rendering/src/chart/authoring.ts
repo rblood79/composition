@@ -1,6 +1,10 @@
 import { CHART_ARC_WIDTH_DEFAULT, isChartArcWidthType } from "./arcWidth";
 import { CHART_DEFAULT_PROPS } from "./metrics";
 import { CHART_BRUSH_TYPES } from "./brushKinds";
+import {
+  CHART_HOVER_STYLE_TYPES,
+  CHART_TOOLTIP_PLACEMENT_TYPES,
+} from "./hoverKinds";
 
 export { chartBrushMode, chartSyncGroup } from "./brushKinds";
 import type {
@@ -83,6 +87,31 @@ function withInitial(
 const PIE_INITIAL: VisualPatch = {
   showValueLabels: true,
   labelKey: "category",
+  // ADR-352 Phase 1-C — 가리킨 조각만 선명하게 (바깥으로 옮기고 나머지를 흐린다).
+  hoverStyle: "spotlight",
+};
+
+/**
+ * line · area 새 차트 — 진행축 양끝 흐림 (ADR-352 Phase 1-C, 사용자 결정 2026-12-25: 참조 line · area 의 가장 큰
+ * 차이). 저장 키 `edgeFade` 의 미지정은 흐림 없음이라 기존 저장본은 그대로다 — 새로 만들 때만 싣는다.
+ */
+const EDGE_FADE_INITIAL: VisualPatch = { edgeFade: "both" };
+
+/**
+ * 직교 4 종 (line · area · bar · scatter) 새 차트 — 가로 격자선의 좌우 끝 흐림 (ADR-352 Phase 1-C, 사용자 결정
+ * 2026-12-25 「shadcn 과 동일하게」: 참조는 격자가 있는 모든 차트에 건다). 저장 키 `gridFade` 의 미지정은 흐림 없음이라
+ * 기존 저장본은 그대로다 — 새로 만들 때만 싣는다.
+ */
+const GRID_FADE_INITIAL: VisualPatch = { gridFade: true };
+
+/**
+ * 새 차트의 가리킴 표시 (ADR-352 Phase 1-C — 참조의 마우스 오버: 가리킨 것만 선명, 툴팁은 위쪽 고정). 저장 키
+ * `hoverStyle` · `tooltipPlacement` 의 미지정은 지금 표시라 기존 저장본은 그대로다 — 새로 만들 때만 싣는다.
+ */
+const SPOTLIGHT_INITIAL: VisualPatch = { hoverStyle: "spotlight" };
+const SPOTLIGHT_TOP_INITIAL: VisualPatch = {
+  ...SPOTLIGHT_INITIAL,
+  tooltipPlacement: "top",
 };
 
 /** 레이어 프리셋의 항목 — 값 필드는 비워 둔다 (`chartPresetPatch` 가 채운다). */
@@ -183,6 +212,8 @@ const AXIS_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "tickLines",
   "tickLabels",
   "gridDirection",
+  // ADR-352 Phase 1-C — 가로 격자선의 좌우 끝 흐림 (미지정 = 없음).
+  "gridFade",
   "xAxisPosition",
   "yAxisPosition",
   "tickSpacing",
@@ -314,6 +345,14 @@ function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
     ...(CHART_BRUSH_TYPES.has(row.chartType)
       ? (["brush", "syncId"] as const)
       : []),
+    // ADR-352 Phase 1-C — 가리킴 표시 · 툴팁 자리 (미지정 = 지금 표시). 읽는 종류는 `hoverKinds.ts` 한 곳 — scene ·
+    //   DOM host 의 판정과 같은 목록이다.
+    ...(CHART_HOVER_STYLE_TYPES.has(row.chartType)
+      ? (["hoverStyle"] as const)
+      : []),
+    ...(CHART_TOOLTIP_PLACEMENT_TYPES.has(row.chartType)
+      ? (["tooltipPlacement"] as const)
+      : []),
     ...(LEGEND_FAMILY.has(row.chartType)
       ? (["showLegend", "legendPosition"] as const)
       : []),
@@ -331,95 +370,112 @@ function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
 }
 
 export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
-  descriptor(
-    "area",
-    "Area Chart",
-    "ChartArea",
-    ["영역", "영역 차트", "面積"],
-    { ...cartesian, curve: "monotone", showDots: false },
-    [
-      ["linear", "Linear", { curve: "linear" }],
-      ["step", "Step", { curve: "step" }],
-      ["stacked", "Stacked", { stackType: "stacked" }],
-      ["expand", "Stacked 100%", { stackType: "expand" }],
-    ],
-    "Default",
-    // reaviz `Line` `strokeWidth` → `lineWidth` (2026-12-01).
-    [
-      ...LINE_OPTIONS,
-      "fillPattern",
-      ...GLOW_OPTIONS,
-      "lineWidth",
-      "dotPosition",
-      // 5단계 D5c — reaviz `Line` `gradient` · `showZeroStroke`.
-      "lineGradient",
-      "showZeroStroke",
-      ...AXIS_OPTIONS,
-    ],
+  withInitial(
+    descriptor(
+      "area",
+      "Area Chart",
+      "ChartArea",
+      ["영역", "영역 차트", "面積"],
+      { ...cartesian, curve: "monotone", showDots: false },
+      [
+        ["linear", "Linear", { curve: "linear" }],
+        ["step", "Step", { curve: "step" }],
+        ["stacked", "Stacked", { stackType: "stacked" }],
+        ["expand", "Stacked 100%", { stackType: "expand" }],
+      ],
+      "Default",
+      // reaviz `Line` `strokeWidth` → `lineWidth` (2026-12-01).
+      [
+        ...LINE_OPTIONS,
+        "fillPattern",
+        ...GLOW_OPTIONS,
+        "lineWidth",
+        "dotPosition",
+        // 5단계 D5c — reaviz `Line` `gradient` · `showZeroStroke`.
+        "lineGradient",
+        "showZeroStroke",
+        // ADR-352 Phase 1-B — 면 채움의 세로 명암 끄기 (`false` = 균일 채움, 미지정 = 지금 명암).
+        "shapeGradient",
+        // ADR-352 Phase 1-C — 진행축 끝 흐림 (미지정 = 없음).
+        "edgeFade",
+        ...AXIS_OPTIONS,
+      ],
+    ),
+    { ...EDGE_FADE_INITIAL, ...GRID_FADE_INITIAL, ...SPOTLIGHT_TOP_INITIAL },
   ),
-  descriptor(
-    "bar",
-    "Bar Chart",
-    "BarChart3",
-    ["막대", "막대 차트", "棒"],
-    { ...cartesian, colorBy: "series" },
-    [
-      ["horizontal", "Horizontal", { orientation: "horizontal" }],
-      ["stacked", "Stacked", { stackType: "stacked" }],
-      ["expand", "Stacked 100%", { stackType: "expand" }],
-      // ADR-328 Decision 15 — 막대 위에 선 (범주마다 값의 합). 값 필드는 고를 때 Chart 의 것으로.
-      ["bar-line", "Bar + Line", { layers: [PRESET_LAYER("L1", "line")] }],
-    ],
-    "Default",
-    [
-      "sort",
-      ...ANNOTATION_OPTIONS,
-      "fillPattern",
-      ...GLOW_OPTIONS,
-      // reaviz `Bar` · `BarSeries` · `BarLabel` (2026-12-01 — `chartBarStyle`).
-      "barRadius",
-      ...BAR_CORNER_OPTIONS,
-      "barPadding",
-      "barGap",
-      "guideBar",
-      "rangeLines",
-      "valueLabelPosition",
-      // reaviz `Bar` `minHeight` (2026-12-01 2번 묶음 — Recharts `minPointSize`).
-      "barMinHeight",
-      // 3단계 D3a — reaviz `LinearAxis` `domain` · `BarSeries` `groupPadding` · `RangeLines` `strokeWidth` · `position`.
-      "valueMin",
-      "valueMax",
-      "groupPadding",
-      "rangeLineWidth",
-      "rangeLinePosition",
-      ...AXIS_OPTIONS,
-      "gridStripes",
-    ],
+  withInitial(
+    descriptor(
+      "bar",
+      "Bar Chart",
+      "BarChart3",
+      ["막대", "막대 차트", "棒"],
+      { ...cartesian, colorBy: "series" },
+      [
+        ["horizontal", "Horizontal", { orientation: "horizontal" }],
+        ["stacked", "Stacked", { stackType: "stacked" }],
+        ["expand", "Stacked 100%", { stackType: "expand" }],
+        // ADR-328 Decision 15 — 막대 위에 선 (범주마다 값의 합). 값 필드는 고를 때 Chart 의 것으로.
+        ["bar-line", "Bar + Line", { layers: [PRESET_LAYER("L1", "line")] }],
+      ],
+      "Default",
+      [
+        "sort",
+        ...ANNOTATION_OPTIONS,
+        "fillPattern",
+        ...GLOW_OPTIONS,
+        // reaviz `Bar` · `BarSeries` · `BarLabel` (2026-12-01 — `chartBarStyle`).
+        "barRadius",
+        ...BAR_CORNER_OPTIONS,
+        "barPadding",
+        "barGap",
+        "guideBar",
+        "rangeLines",
+        "valueLabelPosition",
+        // reaviz `Bar` `minHeight` (2026-12-01 2번 묶음 — Recharts `minPointSize`).
+        "barMinHeight",
+        // 3단계 D3a — reaviz `LinearAxis` `domain` · `BarSeries` `groupPadding` · `RangeLines` `strokeWidth` · `position`.
+        "valueMin",
+        "valueMax",
+        "groupPadding",
+        "rangeLineWidth",
+        "rangeLinePosition",
+        // ADR-352 Phase 1-B — 막대 채움의 세로 명암 끄기 (`false` = 균일 채움, 미지정 = 지금 명암).
+        "shapeGradient",
+        ...AXIS_OPTIONS,
+        "gridStripes",
+      ],
+    ),
+    { ...GRID_FADE_INITIAL, ...SPOTLIGHT_TOP_INITIAL },
   ),
-  descriptor(
-    "line",
-    "Line Chart",
-    "ChartLine",
-    ["선", "선 차트", "꺾은선", "折れ線"],
-    // `stackType` 은 빼고 둔다 — line 은 읽지 않는다 (layout.ts 누적 모드). 프리셋 patch 에 있으면 숨은
-    //   저장값이 「Custom」 판정을 만들고 프리셋 적용이 그 값을 덮어쓴다. 새 차트는 `chartCreateBase` 가 채운다.
-    { ...lineCartesian, curve: "monotone", showDots: false },
-    [
-      ["linear", "Linear", { curve: "linear" }],
-      ["step", "Step", { curve: "step" }],
-      ["dots", "Dots", { showDots: true }],
-    ],
-    "Default",
-    [
-      ...LINE_OPTIONS,
-      ...GLOW_OPTIONS,
-      "lineWidth",
-      "dotPosition",
-      // 5단계 D5c — reaviz `Line` `gradient` · `showZeroStroke`.
-      "lineGradient",
-      "showZeroStroke",
-      ...AXIS_OPTIONS,
-    ],
+  withInitial(
+    descriptor(
+      "line",
+      "Line Chart",
+      "ChartLine",
+      ["선", "선 차트", "꺾은선", "折れ線"],
+      // `stackType` 은 빼고 둔다 — line 은 읽지 않는다 (layout.ts 누적 모드). 프리셋 patch 에 있으면 숨은
+      //   저장값이 「Custom」 판정을 만들고 프리셋 적용이 그 값을 덮어쓴다. 새 차트는 `chartCreateBase` 가 채운다.
+      { ...lineCartesian, curve: "monotone", showDots: false },
+      [
+        ["linear", "Linear", { curve: "linear" }],
+        ["step", "Step", { curve: "step" }],
+        ["dots", "Dots", { showDots: true }],
+      ],
+      "Default",
+      [
+        ...LINE_OPTIONS,
+        ...GLOW_OPTIONS,
+        "lineWidth",
+        "dotPosition",
+        // 5단계 D5c — reaviz `Line` `gradient` · `showZeroStroke`.
+        "lineGradient",
+        "showZeroStroke",
+        // ADR-352 Phase 1-C — 진행축 끝 흐림 (미지정 = 없음).
+        "edgeFade",
+        ...AXIS_OPTIONS,
+      ],
+    ),
+    { ...EDGE_FADE_INITIAL, ...GRID_FADE_INITIAL, ...SPOTLIGHT_TOP_INITIAL },
   ),
   // 바깥 이름표 = 조각 이름 (reaviz `PieArcSeries` `label={<PieArcLabel />}` · 글자 = key — 2026-12-01 기본값
   //   맞추기). 켜기 · 내용의 기본값은 모든 종류가 같이 쓰므로 (binding) 새 차트에만 싣는다 (`initial`).
@@ -492,7 +548,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ],
     "Polygon",
     // Curve — Monotone 이면 닫힌 곡선 (`radarPath`), 그 밖 (Linear · Step) 은 다각형.
-    ["valueMax", "curve"],
+    //   `shapeGradient` — 면 채움의 명암 끄기 (ADR-352 Phase 1-B: `false` = 균일 채움, 미지정 = 지금 명암).
+    ["valueMax", "curve", "shapeGradient"],
   ),
   // ADR-306 Phase 5 — 제공 항목 radialBar (§2.1 #07) 는 이 행이다: 새로 만드는 차트는 상한 100 (진행률 —
   //   `initial`), 기존 저장본은 `valueMax` 가 없어 자동 domain 그대로이고 프리셋 표시도 그대로다.
@@ -524,15 +581,20 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { valueMax: 100 },
   ),
   // ADR-217 — 산점도: 행 = 점, x 숫자 (미설정 = linear) 또는 시간. 프리셋 없음.
-  descriptor(
-    "scatter",
-    "Scatter Chart",
-    "ScatterChart",
-    ["산점도", "분포", "점", "散布"],
-    { ...cartesian, showDots: true },
-    [],
-    "Default",
-    SCATTER_OPTIONS,
+  withInitial(
+    descriptor(
+      "scatter",
+      "Scatter Chart",
+      "ScatterChart",
+      ["산점도", "분포", "점", "散布"],
+      { ...cartesian, showDots: true },
+      [],
+      "Default",
+      SCATTER_OPTIONS,
+    ),
+    // 가리킴 강조로 시작한다 (사용자 결정 2026-12-25 「scatter 도 shadcn 과 같게 날짜 묶음으로」) — x 가 시간이면 날짜
+    //   묶음 (`chartPointGroupsOn`), 숫자면 가리킨 점 하나의 표식이 커진다.
+    { ...GRID_FADE_INITIAL, ...SPOTLIGHT_TOP_INITIAL },
   ),
   // bubble — 원 채우기 (reaviz `BubbleChart` — 사용자 결정 2026-12-01). 그전에는 scatter 의 프리셋 행 (ADR-306
   //   §2.1 #09 — 점 크기 필드) 이라 산점도와 같은 그림이었다. 저장된 그 차트는 scatter 그대로다.

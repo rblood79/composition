@@ -13,9 +13,11 @@
  */
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -28,10 +30,17 @@ import type {
   PointerEvent,
 } from "react";
 import { Button as AriaButton } from "react-aria-components";
-import { plotLine, rowCategoryLabel } from "@composition/rendering";
+import {
+  CHART_PILL_MAX_ROWS,
+  chartPillColumns,
+  chartPillRows,
+  plotLine,
+  rowCategoryLabel,
+} from "@composition/rendering";
 import type {
   ChartRow,
   ChartSize,
+  ChartSpotlight,
   Mark,
   Rect,
   TextMark,
@@ -529,6 +538,78 @@ export function ChartActiveBars({
 }
 
 /**
+ * ADR-352 Phase 1-C — 가리킴 강조 (`hoverStyle: spotlight`) 의 흐림 규칙. 가리킨 범주를 구독하는 이 컴포넌트 하나가 규칙을
+ * 낸다 (`ChartActiveBars` 와 같은 방식 — 큰 Recharts 트리를 다시 만들지 않는다): 가리킨 것이 있으면 선 · 면은 통째로,
+ * 막대는 가리킨 범주 밖의 것만 흐려진다. 가리킨 구간의 선은 위 층이 다시 긋는다 (`ChartSpotlightLines`). 규칙의 범위는
+ * 그림 상자의 `data-chart-spotlight` (차트 고유 id) 안이다. 전환은 동작 줄이기에서 생략한다.
+ */
+export function ChartSpotlightRules({
+  scope,
+  spotlight,
+}: {
+  /** 이 차트의 고유 id — 그림 상자의 `data-chart-spotlight` · 막대의 `chartBarMark` 와 같은 값. */
+  scope: string;
+  spotlight: ChartSpotlight;
+}) {
+  const ci = useContext(ChartActiveCategory);
+  const box = `[data-chart-spotlight="${scope}"]`;
+  const line = `${box} .recharts-line-curve,${box} [data-chart-series-decor="line"]`;
+  const area = `${box} .recharts-area-curve,${box} .recharts-area-area,${box} [data-chart-series-decor="area"]`;
+  const bar = `${box} .recharts-bar-rectangle`;
+  // 산점도의 점 (계열마다 path 하나) — 가리킨 대상이 있으면 (그림 상자의 `data-chart-pointing` — 날짜 묶음 · 점 하나 모두)
+  //   통째로 옅게 흐려진다. 가리킨 점은 위 층 (`ChartActivePoints` 의 표식) 이 다시 그린다. 가리킨 범주를 읽지 않으므로
+  //   가리킬 때마다 이 규칙을 다시 쓰지 않는다.
+  const point = "[data-chart-scatter-series]";
+  return (
+    <style data-chart-spotlight-rules="">
+      {[
+        `@media (prefers-reduced-motion:no-preference){${line},${area},${bar},${box} ${point}{transition:opacity ${spotlight.duration}ms}}`,
+        `${box}[data-chart-pointing] ${point}{opacity:${spotlight.point};filter:url(#${chartPointBlurId(scope)})}`,
+        ...(typeof ci === "number"
+          ? [
+              `${line}{opacity:${spotlight.line}}`,
+              `${area}{opacity:${spotlight.area}}`,
+              `${bar}:not(:has([data-chart-bar="${chartBarMark(scope, ci)}"])){opacity:${spotlight.bar}}`,
+            ]
+          : []),
+      ].join("")}
+    </style>
+  );
+}
+
+/** 산점도의 흐림 filter id (가리킴 강조 — `ChartPointBlurFilter` 와 그것을 거는 규칙이 같이 읽는다). */
+export const chartPointBlurId = (scope: string): string =>
+  `${scope}-point-blur`;
+
+/**
+ * 가리킴 강조에서 산점도의 나머지 점을 흐리는 filter (rule `chart.spotlight.pointBlur` — CSS `blur()` 와 같은 표준편차).
+ * CSS `filter: blur()` 가 아니라 SVG filter 인 이유: WebKit 은 SVG 안쪽 요소의 CSS filter 함수를 그리지 않는다. 영역은
+ * 그림 전체 — 기본 영역 (표식 상자 + 10 %) 은 점이 하나뿐인 계열의 번짐을 자른다.
+ */
+export function ChartPointBlurFilter({
+  id,
+  blur,
+  region,
+}: {
+  id: string;
+  blur: number;
+  region: { x: number; y: number; w: number; h: number };
+}) {
+  return (
+    <filter
+      id={id}
+      filterUnits="userSpaceOnUse"
+      x={region.x}
+      y={region.y}
+      width={region.w}
+      height={region.h}
+    >
+      <feGaussianBlur stdDeviation={blur} />
+    </filter>
+  );
+}
+
+/**
  * hover 밝기 filter (`CHART_ACTIVE_BAR_BRIGHTNESS`) — 막대 (`ChartActiveBars`) 와 원형 · radial 호
  * (`ChartActiveArcs`), family 의 가리킨 그림 (`Mark.brighten` — `FamilySceneHost`) 이 같은 것을 쓴다. 영역은 그림
  * 전체 (`userSpaceOnUse`).
@@ -569,13 +650,21 @@ export function ChartBrightenFilter({
 export function ChartActiveArcs({
   id,
   region,
+  spotlight,
 }: {
   id: string;
   region: { x: number; y: number; w: number; h: number };
+  /** 가리킴 강조 (`hoverStyle: spotlight`) — 조각의 이동 · 흐림 전환 (rule `chart.spotlight.duration`). */
+  spotlight?: ChartSpotlight;
 }) {
   return (
     <defs data-chart-active-arcs="">
       <ChartBrightenFilter id={id} region={region} />
+      {spotlight ? (
+        <style data-chart-spotlight-rules="">
+          {`@media (prefers-reduced-motion:no-preference){[data-chart-spotlight-arc="${id}"]{transition:transform ${spotlight.duration}ms,opacity ${spotlight.duration}ms}}`}
+        </style>
+      ) : null}
     </defs>
   );
 }
@@ -587,10 +676,12 @@ export function ChartActiveArcs({
 function ChartArcShape<P extends object>({
   filterId,
   shape: Shape,
+  spotlight,
   ...props
 }: {
   filterId: string;
   shape: ComponentType<P>;
+  spotlight?: ChartSpotlight;
 } & Record<string, unknown>) {
   const active = useContext(ChartActiveCategory);
   const payload = props.payload as { categoryIndex?: unknown } | undefined;
@@ -599,20 +690,241 @@ function ChartArcShape<P extends object>({
       ? payload.categoryIndex
       : props.index;
   const drawn = <Shape {...(props as P)} />;
-  return active !== null && ci === active ? (
-    <g filter={`url(#${filterId})`} data-chart-active-arc="">
+  if (spotlight) {
+    // ADR-352 Phase 1-C — 가리킴 강조: 가리킨 조각은 가운데 각 방향으로 바깥에, 나머지는 흐리게. 판정은 scene 대상
+    //   (`useChartTargets`) 이라 옮겨 그려도 가리킨 조각이 바뀌지 않는다. 감싸는 `<g>` 는 늘 둔다 — 전환이 끊기지 않는다.
+    const isActive = active !== null && ci === active;
+    const mid =
+      typeof props.midAngle === "number"
+        ? props.midAngle
+        : typeof props.startAngle === "number" &&
+            typeof props.endAngle === "number"
+          ? (props.startAngle + props.endAngle) / 2
+          : 0;
+    // (Recharts 각도 — 3시에서 반시계, 화면 y 는 아래로.)
+    const angle = (-mid * Math.PI) / 180;
+    // 원 전체를 차지한 조각 (조각이 하나뿐) 은 옮기지 않는다 — 나올 「바깥」 이 없어 차트가 통째로 밀린다.
+    const whole =
+      typeof props.startAngle === "number" &&
+      typeof props.endAngle === "number" &&
+      Math.abs(props.endAngle - props.startAngle) >= 360;
+    const shift = isActive && !whole ? spotlight.arcShift : 0;
+    const dx = Math.cos(angle) * shift;
+    const dy = Math.sin(angle) * shift;
+    return (
+      <g
+        className="chart-spotlight-arc"
+        // (전환 규칙의 범위 — `ChartActiveArcs` 가 같은 id 로 낸다.)
+        data-chart-spotlight-arc={filterId}
+        {...(isActive ? { "data-chart-active-arc": "" } : {})}
+        style={{
+          transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`,
+          opacity: active !== null && !isActive ? spotlight.arc : 1,
+        }}
+      >
+        {drawn}
+      </g>
+    );
+  }
+  // 감싸는 `<g>` 는 늘 둔다 — 가리킨 호만 감싸면 가리킴이 옮겨 갈 때마다 호 요소가 다시 만들어진다. 눌러서 초점을 받은
+  //   조각 (Recharts 가 모양에 `tabIndex: -1` 을 넘긴다) 이 사라지면 초점이 body 로 빠져 방향키 · Escape 가 그림 상자에
+  //   닿지 않는다.
+  return (
+    <g
+      {...(active !== null && ci === active
+        ? { filter: `url(#${filterId})`, "data-chart-active-arc": "" }
+        : {})}
+    >
       {drawn}
     </g>
-  ) : (
-    drawn
   );
 }
 
 export function chartActiveSector<P extends object>(
   filterId: string,
   Shape: ComponentType<P>,
+  /** 가리킴 강조 (`hoverStyle: spotlight`) — 밝히는 대신 가리킨 조각을 옮기고 나머지를 흐린다. */
+  spotlight?: ChartSpotlight,
 ) {
-  return <ChartArcShape filterId={filterId} shape={Shape} />;
+  return (
+    <ChartArcShape filterId={filterId} shape={Shape} spotlight={spotlight} />
+  );
+}
+
+/**
+ * 배지의 한 줄 (칸의 창) 높이 — 배지 높이에서 위아래 여백을 뺀 값 (참조 32 − 4 × 2). 변수가 없는 문서 (배지 키를 싣지
+ * 않은 rule) 에서는 글자 한 줄이다 — 식이 무효가 되면 칸이 쌓인 값을 모두 드러낸다.
+ */
+const PILL_ROW =
+  "calc(var(--chart-pill-height, 1lh) - 2 * var(--chart-pill-padding-y, 0px))";
+
+/**
+ * ADR-352 Phase 1-C — 가리킴 강조의 범주 배지: 가리킨 범주의 이름을 범주 축의 눈금 글자 자리에 띄운다 (참조의 날짜
+ * 배지 — 사용자 결정 2026-12-25 「오버시 하단의 axis 는 shadcn 과 같게」). 표면은 rule 의 `--chart-pill-*`.
+ *
+ * - 세로: 눈금 글자 줄의 가운데 (`center`) 에 배지의 가운데를 둔다 — 배지가 가린 글자를 그 자리에서 대신한다. 글자 줄이
+ *   없으면 (`center` null) `top` 에 위 끝을 둔다. 어느 쪽이든 그림 상자 안에 남긴다 — 축과 범례를 끈 차트는 그림
+ *   영역이 상자 바닥까지라 그 아래 자리가 없다 (독립 확인 2026-12-25).
+ * - 가로: 가리킨 자리가 가운데, 그림 상자 밖으로 나가지 않게 맞춘다 (상자보다 긴 이름은 상자 폭에서 줄인다). 배지가
+ *   가린 눈금 글자만 숨겼다가 되돌린다.
+ * - 이름: 조각마다 한 칸 (`chartPillColumns`), 칸에는 그 자리의 값이 한 번씩 쌓여 있고 가리킨 범주의 줄로 굴러 간다
+ *   (전환은 강조와 같은 시간 · 동작 줄이기에서는 바로). 칸의 폭은 가장 넓은 값이라 굴러도 배지의 폭이 그대로다.
+ *
+ * 범주가 가로로 놓인 차트만 — 가로 방향 차트는 내지 않는다. 화면 낭독은 툴팁 (`role="status"`) 이 맡는다 — 배지는
+ * 장식이다.
+ */
+export function ChartSpotlightPill({
+  at,
+  center,
+  top,
+  text,
+  titles,
+  width,
+  height,
+  duration,
+  weight,
+}: {
+  /** 가리킨 범주의 가로 자리 px (그림 상자 기준). */
+  at: number;
+  /** 배지의 세로 가운데 px — 눈금 글자 줄의 가운데 (`chartPillCenter`). 없으면 null. */
+  center: number | null;
+  /** 눈금 글자 줄이 없을 때 배지의 위 끝 px. */
+  top: number;
+  text: string;
+  /** 범주 이름 전부 (범주 순서) — 칸에 쌓을 값. */
+  titles: readonly string[];
+  /** 그림 상자의 폭 px. */
+  width: number;
+  /** 그림 상자의 높이 px. */
+  height: number;
+  /** 굴림 · 가린 눈금 글자의 전환 시간 ms. */
+  duration: number;
+  /** 글자 굵기 (rule `chart.spotlight.pillWeight`). */
+  weight: number;
+}) {
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const columns = useMemo(
+    () => chartPillColumns(titles, CHART_PILL_MAX_ROWS),
+    [titles],
+  );
+  const rows = columns ? chartPillRows(columns, text) : null;
+  useLayoutEffect(() => {
+    const pill = ref.current;
+    const surface = pill?.parentElement;
+    if (!pill || !surface) return;
+    // 가로 자리 — 가운데를 가리킨 자리에 두되 그림 상자 안에 남긴다.
+    const half = pill.offsetWidth / 2;
+    const middle = Math.min(Math.max(at, half), Math.max(half, width - half));
+    // 세로 자리 — 눈금 글자 줄의 가운데 (없으면 `top`), 그림 상자 안에 남긴다.
+    const tall = pill.offsetHeight;
+    const wanted = center === null ? top : center - tall / 2;
+    const y = Math.min(Math.max(wanted, 0), Math.max(0, height - tall));
+    pill.style.transform = `translate(${(middle - half).toFixed(2)}px,${y.toFixed(2)}px)`;
+    // (가린 눈금 글자의 전환은 동작 줄이기에서 건너뛴다 — 굴림 · 강조 규칙과 같다.)
+    const calm = pill.ownerDocument.defaultView?.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    // 배지가 가린 축 눈금 글자만 숨긴다 (떼면 되돌린다).
+    const box = pill.getBoundingClientRect();
+    const hidden: SVGElement[] = [];
+    for (const tick of surface.querySelectorAll<SVGElement>(
+      'text[data-chart-text="tick"]',
+    )) {
+      const own = tick.getBoundingClientRect();
+      if (
+        own.right > box.left &&
+        own.left < box.right &&
+        own.bottom > box.top &&
+        own.top < box.bottom
+      ) {
+        tick.style.transition = calm ? "" : `opacity ${duration}ms`;
+        tick.style.opacity = "0";
+        hidden.push(tick);
+      }
+    }
+    return () => {
+      for (const tick of hidden) tick.style.opacity = "";
+    };
+  }, [at, text, center, top, width, height, duration, columns]);
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      data-chart-spotlight-pill=""
+      data-chart-pill-text={text}
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        boxSizing: "border-box",
+        display: "flex",
+        alignItems: "center",
+        maxWidth: width,
+        overflow: "hidden",
+        height: "var(--chart-pill-height)",
+        paddingInline: "var(--chart-pill-padding-x)",
+        borderRadius: "var(--chart-pill-radius)",
+        background: "var(--chart-pill-bg)",
+        color: "var(--chart-pill-text)",
+        boxShadow: "var(--chart-pill-shadow)",
+        fontSize: "var(--chart-pill-font-size)",
+        lineHeight: "var(--chart-pill-line-height)",
+        fontWeight: weight,
+        whiteSpace: "nowrap",
+        pointerEvents: "none",
+      }}
+    >
+      {columns && rows ? (
+        <>
+          <style>
+            {`@media (prefers-reduced-motion:no-preference){[data-chart-pill-stack="${id}"]{transition:transform ${duration}ms}}`}
+          </style>
+          {columns.map((values, c) => (
+            <Fragment key={c}>
+              {/* (조각 사이는 그 글자의 공백 한 칸 — 굴리지 않는 이름과 같은 폭이다.) */}
+              {c > 0 ? <span style={{ whiteSpace: "pre" }}> </span> : null}
+              <div
+                data-chart-pill-col=""
+                style={{ height: PILL_ROW, overflow: "hidden" }}
+              >
+                <div
+                  data-chart-pill-stack={id}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    transform: `translateY(calc(${PILL_ROW} * ${-rows[c]!}))`,
+                  }}
+                >
+                  {values.map((value) => (
+                    <div
+                      key={value}
+                      data-chart-pill-row=""
+                      style={{
+                        display: "flex",
+                        flexShrink: 0,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        height: PILL_ROW,
+                      }}
+                    >
+                      {value}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Fragment>
+          ))}
+        </>
+      ) : (
+        <span
+          style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}
+        >
+          {text}
+        </span>
+      )}
+    </div>
+  );
 }
 
 /** 툴팁 한 줄 — 색 띠 (있으면) + 이름 + 값. */

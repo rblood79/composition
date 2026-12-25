@@ -1151,6 +1151,31 @@ function generateChartVariables<Props>(spec: ComponentSpec<Props>): string[] {
     lines.push(
       `  --chart-tooltip-title-line-height: ${tokenToCSSVar(chart.tooltipTitleLineHeight as TokenRef)};`,
     );
+  // ADR-352 Phase 1-C — 범주 배지 (가리킴 강조) 의 표면. rule 이 선언한 키만 낸다 (미보유 rule 의 CSS diff 0).
+  for (const [key, name] of [
+    ["pillBackground", "bg"],
+    ["pillText", "text"],
+    ["pillRadius", "radius"],
+    ["pillHeight", "height"],
+    ["pillPaddingX", "padding-x"],
+    ["pillPaddingY", "padding-y"],
+    ["pillFontSize", "font-size"],
+    ["pillLineHeight", "line-height"],
+    ["pillShadow", "shadow"],
+  ] as const) {
+    const token = chart[key];
+    if (!token) continue;
+    // (length ref 는 툴팁 여백과 같이 원문으로 낸다 — 시트 끝의 `ruleLengthCss` 치환이 푼다.)
+    const value = token.startsWith("{length.")
+      ? token
+      : tokenToCSSVar(token as TokenRef);
+    lines.push(`  --chart-pill-${name}: ${value};`);
+  }
+  // 가리킴 강조의 막대 값 끝 점 테두리 (차트 바탕색) — 선언한 rule 만.
+  if (chart.spotlightRing)
+    lines.push(
+      `  --chart-spotlight-ring: ${tokenToCSSVar(chart.spotlightRing as TokenRef)};`,
+    );
   lines.push("}");
   lines.push("", ...paletteBlocks);
   return lines;

@@ -455,6 +455,17 @@ export interface LineShape {
   strokeWidth: number;
   strokeDasharray?: number[];
   strokeCap?: "butt" | "round" | "square";
+  /**
+   * 선의 투명도에 곱하는 linear stop (Chart 가로 격자선의 끝 흐림 `gridFade` — ADR-352 Phase 1-C). `PathShape.fade` 와
+   * 같은 뜻 · 같은 좌표계 (선의 두 끝과 같은 px).
+   */
+  fade?: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    stops: { offset: number; alpha: number }[];
+  };
 }
 
 /**
@@ -521,6 +532,17 @@ export interface PathShape {
     x2: number;
     y2: number;
     stops: { offset: number; alpha: number; color?: ColorValue }[];
+  };
+  /**
+   * 표식 전체 (채움 + 선) 의 투명도에 곱하는 linear stop (Chart 선 · 면의 끝 흐림 `edgeFade` — ADR-352 Phase 1-C).
+   * 색은 없다 — `fillGradient` · `strokeGradient` 와 따로 곱해진다. 좌표계는 `d` 와 같다 (offset 전).
+   */
+  fade?: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    stops: { offset: number; alpha: number }[];
   };
   /** 선 투명도 0-1 */
   strokeAlpha?: number;

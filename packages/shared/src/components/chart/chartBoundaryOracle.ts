@@ -1,3 +1,4 @@
+import { barRectPath } from "@composition/rendering";
 import type { PathMark, RectMark } from "@composition/rendering";
 import { expect } from "vitest";
 const clouds = new Map<string, DOMPoint[]>();
@@ -49,7 +50,16 @@ export function compareBoundaries(
     "d",
     expected.kind === "path"
       ? expected.d
-      : `M${expected.x},${expected.y}h${expected.w}v${expected.h}h${-expected.w}Z`,
+      : // 모서리를 실은 막대 (rule `chart.barRadius` · prop `barRadius`) 는 둥근 상자가 기준이다.
+        expected.radius !== undefined
+        ? barRectPath(
+            expected.x,
+            expected.y,
+            expected.w,
+            expected.h,
+            expected.radius,
+          )
+        : `M${expected.x},${expected.y}h${expected.w}v${expected.h}h${-expected.w}Z`,
   );
   if (expected.kind === "path" && expected.fillRule)
     reference.setAttribute("fill-rule", expected.fillRule);

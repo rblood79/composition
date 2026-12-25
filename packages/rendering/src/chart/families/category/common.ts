@@ -396,7 +396,7 @@ export const FAMILY_BAR_PADDING = 0.1;
 
 /**
  * family 막대 종류 (pareto · waterfall · histogram · marimekko) 의 공용 Bar 옵션 — reaviz 는 이 종류들도 같은 `Bar` 를
- * 쓴다 (`HistogramBarSeries` · `MarimekkoBarSeries`, 3단계 D3c — 전수 대조 항목 13). 값이 없으면 그전 그림 (모서리 0 ·
+ * 쓴다 (`HistogramBarSeries` · `MarimekkoBarSeries`, 3단계 D3c — 전수 대조 항목 13). 값이 없으면 그전 그림 (모서리 = rule `chart.barRadius` ·
  * 틈 10 % · 최소 길이 0 · 효과 없음 · 배경 막대 없음). 시리즈 막대와 같은 해석 (`chartBarStyle`).
  */
 export interface FamilyBarStyle {
@@ -411,8 +411,11 @@ export interface FamilyBarStyle {
   effects: { fillPattern?: "stripes"; glow?: boolean };
 }
 
-export function familyBarStyle(props: ChartProps): FamilyBarStyle {
-  const style = chartBarStyle(props);
+export function familyBarStyle(
+  props: ChartProps,
+  metrics: Pick<ChartMetrics, "barRadius">,
+): FamilyBarStyle {
+  const style = chartBarStyle(props, metrics);
   return {
     radius: style.radius,
     corners: style.corners,

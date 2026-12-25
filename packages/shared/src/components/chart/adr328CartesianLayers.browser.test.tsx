@@ -14,18 +14,28 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
-  CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
+  chartDotRing,
   computeChartScene,
   getChartDescriptor,
   loadChartFamily,
+  resolveChartMetrics,
   type ChartLayer,
   type ChartProps,
   type ChartRow,
   type ChartScene,
   type PathMark,
 } from "@composition/rendering";
+import { resolveComponentRule } from "../../catalog/resolvers/resolveComponentRule";
 import { Chart } from "../Chart";
+
+/**
+ * DOM host 는 rule 의 `chart` 채널로 metrics 를 만든다 — 기대 scene 도 같은 값으로 (ADR-352 Phase 1: 산점도 점의
+ * 고리 `pointRing` 은 rule 에만 있다. 기본 metrics 로 만들면 레이어 점의 path 가 DOM 과 갈린다).
+ */
+const METRICS = resolveChartMetrics(resolveComponentRule("Chart")?.chart);
+/** 점 하나가 내는 subpath 수 — 점 1 + 고리 (바깥 원 · 안쪽 원) 2. */
+const SUBPATHS_PER_DOT = chartDotRing(METRICS) ? 3 : 1;
 
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
@@ -94,7 +104,8 @@ const drawn = (mark: PathMark) =>
   [...host!.querySelectorAll<SVGPathElement>("[data-chart-family] path")].find(
     (el) => el.getAttribute("d") === mark.d,
   );
-const circles = (mark: PathMark) => (mark.d.match(/M/g) ?? []).length;
+const circles = (mark: PathMark) =>
+  (mark.d.match(/M/g) ?? []).length / SUBPATHS_PER_DOT;
 const texts = () =>
   [...host!.querySelectorAll("[data-chart-family] text")].map(
     (t) => t.textContent,
@@ -119,7 +130,7 @@ const sceneOf = (
     } as ChartProps,
     rows,
     SIZE,
-    CHART_DEFAULT_METRICS,
+    METRICS,
     { windowControl: true, ...view },
   );
 const settled = (scene: ChartScene) =>

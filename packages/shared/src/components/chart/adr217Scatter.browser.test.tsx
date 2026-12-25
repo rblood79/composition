@@ -119,7 +119,8 @@ describe("ADR-217 P5 — DOM leg 산점도", () => {
     );
     // Recharts 는 좌표를 만들지 않는다 — DOM path 는 scene 문자열 그대로 (Skia 와 byte 동일).
     expect(domPaths.map((p) => p.getAttribute("d"))).toEqual(sceneD);
-    expect(sceneD.join(" ").match(/M /g)).toHaveLength(6);
+    // 점 6 개 — 점마다 subpath 셋 (점 + 바깥 고리의 두 원, ADR-352 rule `chart.pointRing`).
+    expect(sceneD.join(" ").match(/M /g)).toHaveLength(6 * 3);
     for (const el of domPaths)
       expect(el.getAttribute("fill-opacity")).toBe("1");
     // hover — 첫 점 (x 1, y 10, 시리즈 a) 위에 pointer 를 두면 툴팁 (범주 라벨 + 시리즈 + 값), 벗어나면 사라진다.
@@ -145,8 +146,14 @@ describe("ADR-217 P5 — DOM leg 산점도", () => {
     // 점에서 가장 먼 상자 모서리 — 점이 없는 자리.
     hit.dispatchEvent(
       new PointerEvent("pointermove", {
-        clientX: left + cx < rect.left + rect.width / 2 ? rect.right - 1 : rect.left + 1,
-        clientY: top + cy < rect.top + rect.height / 2 ? rect.bottom - 1 : rect.top + 1,
+        clientX:
+          left + cx < rect.left + rect.width / 2
+            ? rect.right - 1
+            : rect.left + 1,
+        clientY:
+          top + cy < rect.top + rect.height / 2
+            ? rect.bottom - 1
+            : rect.top + 1,
         bubbles: true,
       }),
     );
@@ -194,7 +201,8 @@ describe("ADR-217 P5 — DOM leg 산점도", () => {
             .querySelector("[data-chart-scatter-series]")
             ?.getAttribute("d")
             ?.match(/M /g)?.length,
-        ).toBe(3),
+          // 점 3 개 × subpath 셋 (점 + 고리).
+        ).toBe(3 * 3),
       { timeout: 5000 },
     );
     const ticks = Array.from(
