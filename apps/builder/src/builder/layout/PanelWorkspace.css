@@ -350,9 +350,6 @@
   .panel-resize-handle[data-edge="left"]::after,
   .panel-resize-handle[data-edge="right"]::after {
     top: 50%;
-    left: calc(
-      var(--panel-resize-handle-in) - var(--panel-interaction-line-size) / 2
-    );
     width: var(--panel-interaction-line-size);
     height: var(--panel-interaction-line-length);
     transform: translateY(-50%);
@@ -364,11 +361,14 @@
     );
   }
 
-  .panel-resize-handle[data-edge="top"]::after,
-  .panel-resize-handle[data-edge="bottom"]::after {
-    top: calc(
+  .panel-resize-handle[data-edge="right"]::after {
+    left: calc(
       var(--panel-resize-handle-in) - var(--panel-interaction-line-size) / 2
     );
+  }
+
+  .panel-resize-handle[data-edge="top"]::after,
+  .panel-resize-handle[data-edge="bottom"]::after {
     left: 50%;
     width: var(--panel-interaction-line-length);
     height: var(--panel-interaction-line-size);
@@ -378,6 +378,12 @@
   .panel-resize-handle[data-edge="top"]::after {
     top: calc(
       var(--panel-resize-handle-out) - var(--panel-interaction-line-size) / 2
+    );
+  }
+
+  .panel-resize-handle[data-edge="bottom"]::after {
+    top: calc(
+      var(--panel-resize-handle-in) - var(--panel-interaction-line-size) / 2
     );
   }
 

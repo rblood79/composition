@@ -1,5 +1,10 @@
 import { railSideForPanel, failure } from "./panelWorkspaceRail";
-import { clamp } from "./panelWorkspaceValues";
+import {
+  boundaryReach,
+  clamp,
+  farthestShare,
+  PANEL_WORKSPACE_ROUNDING,
+} from "./panelWorkspaceValues";
 import { clonePanelWorkspaceLayoutV4 } from "./clonePanelWorkspaceLayoutV4";
 import type { PanelId, PanelResizeEdge } from "../panels/core/types";
 import {
@@ -10,14 +15,21 @@ import {
   type PanelWorkspaceResult,
 } from "./panelWorkspaceLayoutV2";
 import {
+  isHeldOffMiddle,
+  keepsPlaceDown,
+  panelWorkspaceClusterHolds,
   panelWorkspaceLineOf as lineOfZone,
   panelWorkspaceLineRoom,
+  panelWorkspaceMeets,
+  shownHeightOf,
+  shownWidthOf,
   panelWorkspaceWidthRoom,
+  releasePlaceDown,
+  savedPlace,
 } from "./panelWorkspaceClusterRooms";
 import {
   createDefaultPanelWorkspaceLayoutV4,
   normalizePanelWorkspaceLayoutV4,
-  ownPanelWorkspaceRows,
   solvePanelWorkspaceLayoutV4,
   PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL,
   type PanelWorkspaceClosedPlaceV4,
@@ -26,6 +38,7 @@ import {
   type PanelWorkspaceLayoutV4,
   type PanelWorkspaceRowV4,
 } from "./panelWorkspaceLayoutV4";
+import { ownPanelWorkspaceRows } from "./panelWorkspaceClusterFit";
 
 export interface PanelWorkspacePolicyResultV4 {
   layout: PanelWorkspaceLayoutV4;
@@ -486,12 +499,10 @@ function withoutPlaceOnLine(
   const kept = released.clusters.find(
     (other) =>
       lineOfZone(other.placementZone) === lineOfZone(cluster.placementZone) &&
-      !/^(top|bottom)/.test(other.placementZone) &&
-      (other.originOffset?.y ?? 0) !== 0,
+      keepsPlaceDown(other),
   );
   if (!kept) return null;
-  if (kept.originOffset!.x === 0) delete kept.originOffset;
-  else kept.originOffset = { x: kept.originOffset!.x, y: 0 };
+  releasePlaceDown(kept);
   return released;
 }
 
@@ -624,10 +635,10 @@ export function activatePanelWorkspacePanelV4(
   const column = cluster.columns[placement.columnIndex];
   const ownRow = column?.rows[placement.rowIndex];
 
-  const beside = (column?.rows ?? []).filter(
-    (row) => row !== ownRow && next.visibility[row.panelId] === true,
-  );
   if (next.visibility[panelId] === true) {
+    const beside = (column?.rows ?? []).filter(
+      (row) => row !== ownRow && next.visibility[row.panelId] === true,
+    );
     const shownBefore = shownColumnsOf(next, registry, cluster.id, surfaceRect);
     next.visibility[panelId] = false;
     if (ownRow && column) {
@@ -666,9 +677,9 @@ export function activatePanelWorkspacePanelV4(
   const shortBefore = released ? short(next) : 0;
   let opened = open(next);
   // (Short before the panel was opened is not the panel's doing: the place stays.)
-  if (released && short(opened) > shortBefore + ROOM_ROUNDING) {
+  if (released && short(opened) > shortBefore + PANEL_WORKSPACE_ROUNDING) {
     const other = open(released);
-    if (short(other) < short(opened) - ROOM_ROUNDING) opened = other;
+    if (short(other) < short(opened) - PANEL_WORKSPACE_ROUNDING) opened = other;
   }
   return normalizeResult(opened, registry, surfaceRect, options);
 }
@@ -880,12 +891,13 @@ export function resizePanelWorkspaceBoundaryV4(
   deltaY: number,
   surfaceRect: PanelWorkspaceRect,
 ): PanelWorkspaceResult<PanelWorkspacePolicyResultV4> {
-  // (Farther than the window is wide or high a boundary does not go.)
-  const reach = 2 * Math.max(surfaceRect.width, surfaceRect.height);
+  const reach = boundaryReach(surfaceRect);
   const [x, y] = [deltaX, deltaY].map((delta) => clamp(delta, -reach, reach));
+  const shown = normalizePanelWorkspaceLayoutV4(layout, registry, surfaceRect);
+  if (!shown.ok) return shown;
   const moved = (share: number) =>
     moveBoundary(
-      layout,
+      shown.value,
       registry,
       panelId,
       edge,
@@ -894,17 +906,11 @@ export function resizePanelWorkspaceBoundaryV4(
       surfaceRect,
     );
   const whole = moved(1);
-  const shown = normalizePanelWorkspaceLayoutV4(layout, registry, surfaceRect);
-  if (!whole.ok || !shown.ok) return whole;
+  if (!whole.ok) return whole;
   /** The sizes of the panels shown outside the panel's own cluster. */
   const others = (given: PanelWorkspaceLayoutV4) =>
     given.clusters
-      .filter(
-        (cluster) =>
-          !cluster.columns.some((column) =>
-            column.rows.some((row) => row.panelId === panelId),
-          ),
-      )
+      .filter((cluster) => !panelWorkspaceClusterHolds(cluster, panelId))
       .flatMap((cluster) =>
         cluster.columns.flatMap((column) =>
           column.rows
@@ -920,37 +926,75 @@ export function resizePanelWorkspaceBoundaryV4(
       const was = before.get(id);
       return (
         was !== undefined &&
-        (width < was.width - 0.5 || height < was.height - 0.5)
+        (width < was.width - PANEL_WORKSPACE_ROUNDING ||
+          height < was.height - PANEL_WORKSPACE_ROUNDING)
       );
     });
   if (!presses(whole.value.layout)) return whole;
-  let [least, most, best] = [0, 1, moved(0)];
-  while ((most - least) * reach > 0.25) {
-    const share = (least + most) / 2;
-    const tried = moved(share);
-    if (tried.ok && !presses(tried.value.layout))
-      [least, best] = [share, tried];
-    else most = share;
-  }
-  return best;
+  return (
+    farthestShare(reach, (share) => {
+      const tried = moved(share);
+      return tried.ok && !presses(tried.value.layout) ? tried : null;
+    }) ?? moved(0)
+  );
 }
 
-/** What a sum of fitted heights may be off by (floating point — as the fit allows). */
-const ROOM_ROUNDING = 0.5;
-
-/** Two edges nearer than this stand at the same place (the fit rounds to whole pixels). */
-const STANDS_APART = 0.5;
+/**
+ * Where the fitted `next` shows the cluster, and the others it shows — nothing where it shows the
+ * cluster nowhere.
+ */
+function standingClusters(
+  next: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  clusterId: string,
+  surfaceRect: PanelWorkspaceRect,
+) {
+  const solved = solvePanelWorkspaceLayoutV4(next, registry, surfaceRect, {
+    fitted: true,
+  });
+  const geometries = solved.ok ? solved.value.clusterGeometries : undefined;
+  const stands = geometries?.get(clusterId);
+  if (!geometries || !stands) return null;
+  return {
+    stands,
+    others: [...geometries.values()].filter(
+      (other) => other.clusterId !== clusterId,
+    ),
+  };
+}
 
 /**
- * ADR-354 — a place saved (`originOffset`) is kept by the fit: the clusters beside give first.
- * 0 is how no place is saved, so a cluster left exactly at the middle keeps the least number
- * there is — it marks the place and moves no frame (added to the middle it is lost).
+ * The room free before and after `stands` along an axis: up to the nearest of `blockers` on each
+ * side, or to the window's edge (0 · `limit`).
  */
-const savedPlace = (offset: number) =>
-  offset === 0 ? Number.MIN_VALUE : offset;
+function freeAround(
+  stands: PanelWorkspaceRect & { x: number; y: number },
+  blockers: readonly (PanelWorkspaceRect & { x: number; y: number })[],
+  axis: "x" | "y",
+  limit: number,
+): [before: number, after: number] {
+  const size = axis === "x" ? "width" : "height";
+  return [
+    stands[axis] -
+      Math.max(
+        0,
+        ...blockers
+          .filter((other) => other[axis] < stands[axis])
+          .map((other) => other[axis] + other[size] + PANEL_WORKSPACE_GAP),
+      ),
+    Math.min(
+      limit,
+      ...blockers
+        .filter((other) => other[axis] > stands[axis])
+        .map((other) => other[axis] - PANEL_WORKSPACE_GAP),
+    ) -
+      (stands[axis] + stands[size]),
+  ];
+}
 
 function moveBoundary(
-  layout: PanelWorkspaceLayoutV4,
+  /** What the window shows (a layout fitted to it): the boundary is moved in that. */
+  shown: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
   panelId: PanelId,
   edge: PanelResizeEdge,
@@ -958,13 +1002,7 @@ function moveBoundary(
   deltaY: number,
   surfaceRect: PanelWorkspaceRect,
 ): PanelWorkspaceResult<PanelWorkspacePolicyResultV4> {
-  const normalized = normalizePanelWorkspaceLayoutV4(
-    layout,
-    registry,
-    surfaceRect,
-  );
-  if (!normalized.ok) return normalized;
-  const next = clonePanelWorkspaceLayoutV4(normalized.value);
+  const next = clonePanelWorkspaceLayoutV4(shown);
   const placement = findPlacement(next, panelId);
   if (!placement) return failure(`Panel "${panelId}" has no placement`);
   const cluster = next.clusters[placement.clusterIndex];
@@ -984,42 +1022,19 @@ function moveBoundary(
     // ADR-354 — where the cluster stands among the ones on its line, and the room free above
     // and under it. A boundary takes the room on its own side: it does not push the cluster
     // there, and the edge across does not move for it.
-    const solved = solvePanelWorkspaceLayoutV4(next, registry, surfaceRect, {
-      fitted: true,
-    });
-    const stands = solved.ok
-      ? solved.value.clusterGeometries.get(cluster.id)
-      : undefined;
-    if (!solved.ok || !stands)
-      return failure(`Panel "${panelId}" is not shown`);
-    const onLine = [...solved.value.clusterGeometries.values()].filter(
-      (other) =>
-        other.clusterId !== cluster.id &&
-        lineOfZone(other.placementZone) === lineOfZone(cluster.placementZone),
+    const shownNow = standingClusters(next, registry, cluster.id, surfaceRect);
+    if (!shownNow) return failure(`Panel "${panelId}" is not shown`);
+    const { stands } = shownNow;
+    const [freeAbove, freeUnder] = freeAround(
+      stands,
+      shownNow.others.filter(
+        (other) =>
+          lineOfZone(other.placementZone) === lineOfZone(cluster.placementZone),
+      ),
+      "y",
+      surfaceRect.height,
     );
-    const freeAbove =
-      stands.y -
-      Math.max(
-        0,
-        ...onLine
-          .filter((other) => other.y < stands.y)
-          .map((other) => other.y + other.height + PANEL_WORKSPACE_GAP),
-      );
-    const freeUnder =
-      Math.min(
-        surfaceRect.height,
-        ...onLine
-          .filter((other) => other.y > stands.y)
-          .map((other) => other.y - PANEL_WORKSPACE_GAP),
-      ) -
-      (stands.y + stands.height);
-    const clusterHeight = () =>
-      Math.max(
-        0,
-        ...cluster.columns.map((candidate) =>
-          visibleColumnHeight(next, candidate),
-        ),
-      );
+    const clusterHeight = () => shownHeightOf(next, cluster);
     /** The height the cluster may have, growing on that side. */
     const roomToward = (side: "top" | "bottom"): PanelWorkspaceRect => ({
       width: surfaceRect.width,
@@ -1058,11 +1073,7 @@ function moveBoundary(
 
       if (isTopAnchoredZone(cluster.placementZone) && deltaY > delta) {
         const occupiedHeight = visibleColumnHeight(next, column);
-        const topOffset = Math.max(0, cluster.originOffset?.y ?? 0);
-        const freeHeight = Math.max(
-          0,
-          room.height - occupiedHeight - topOffset,
-        );
+        const freeHeight = Math.max(0, room.height - occupiedHeight);
         const unconsumedDelta = deltaY - delta;
         const beforeHeadroom = Math.max(0, beforeBounds.max - before.height);
         before.height += Math.min(unconsumedDelta, freeHeight, beforeHeadroom);
@@ -1107,15 +1118,7 @@ function moveBoundary(
       width: panelWorkspaceWidthRoom(next, cluster.id, surfaceRect),
       height: surfaceRect.height,
     };
-    const shownColumns = () =>
-      cluster.columns.filter((candidate) =>
-        candidate.rows.some((given) => next.visibility[given.panelId] === true),
-      );
-    const clusterWidth = () =>
-      shownColumns().reduce(
-        (sum, candidate) => sum + candidate.width,
-        PANEL_WORKSPACE_GAP * Math.max(0, shownColumns().length - 1),
-      );
+    const clusterWidth = () => shownWidthOf(next, cluster);
     const sourceBounds = columnBounds(registry, column, next.visibility, room);
     if (!sourceBounds) {
       return failure(`Column for "${panelId}" has no panels`);
@@ -1204,41 +1207,23 @@ function moveBoundary(
         // A cluster of the middle. ADR-354 — where it stands, and the room free on each side of
         // it: up to the clusters it meets there, or the window. The edge dragged follows the
         // pointer as far as that room; it does not push, and the cluster is not moved for it.
-        const solved = solvePanelWorkspaceLayoutV4(
+        const shownNow = standingClusters(
           next,
           registry,
+          cluster.id,
           surfaceRect,
-          {
-            fitted: true,
-          },
         );
-        const stands = solved.ok
-          ? solved.value.clusterGeometries.get(cluster.id)
-          : undefined;
-        if (!solved.ok || !stands)
-          return failure(`Panel "${panelId}" is not shown`);
-        const beside = [...solved.value.clusterGeometries.values()].filter(
-          (other) =>
-            other.clusterId !== cluster.id &&
-            other.y < stands.y + stands.height - STANDS_APART &&
-            stands.y < other.y + other.height - STANDS_APART,
+        if (!shownNow) return failure(`Panel "${panelId}" is not shown`);
+        const { stands } = shownNow;
+        const beside = shownNow.others.filter((other) =>
+          panelWorkspaceMeets(stands, other),
         );
-        const freeLeft =
-          stands.x -
-          Math.max(
-            0,
-            ...beside
-              .filter((other) => other.x < stands.x)
-              .map((other) => other.x + other.width + PANEL_WORKSPACE_GAP),
-          );
-        const freeRight =
-          Math.min(
-            surfaceRect.width,
-            ...beside
-              .filter((other) => other.x > stands.x)
-              .map((other) => other.x - PANEL_WORKSPACE_GAP),
-          ) -
-          (stands.x + stands.width);
+        const [freeLeft, freeRight] = freeAround(
+          stands,
+          beside,
+          "x",
+          surfaceRect.width,
+        );
         const [freeHere, freeAcross] = (
           edge === "left" ? [freeLeft, freeRight] : [freeRight, freeLeft]
         ).map((free) => Math.max(0, free)) as [number, number];
@@ -1246,9 +1231,9 @@ function moveBoundary(
         // anchor stays. Held away from there — by a cluster beside it, or by an earlier resize
         // (`originOffset`) — it has no middle to keep: the edge across stays where it is.
         const centered =
-          Math.abs(cluster.originOffset?.x ?? 0) <= Number.MIN_VALUE &&
+          !isHeldOffMiddle(cluster, "x") &&
           Math.abs(stands.x - (surfaceRect.width - stands.width) / 2) <=
-            STANDS_APART;
+            PANEL_WORKSPACE_ROUNDING;
         let here: number;
         let across: number;
         if (signedDelta >= 0) {

@@ -54,6 +54,7 @@ import {
 } from "./panelWorkspaceLayoutV4";
 import {
   createPanelWorkspaceRuntime,
+  type PanelWorkspaceBoundaryRange,
   type PanelWorkspaceRuntime,
 } from "./panelWorkspaceRuntime";
 import type { PanelDropCandidate } from "./panelWorkspaceZoneDrop";
@@ -176,30 +177,34 @@ interface SharedSplitterContract {
   value: number;
 }
 
+type BoundaryEnds = Pick<PanelWorkspaceBoundaryRange, "min" | "max"> | null;
+type FrameBoundaryEnds = Partial<Record<PanelResizeEdge, BoundaryEnds>>;
+
 /**
  * separator 가 알리는 범위 (ADR-354) — 그 경계를 끝까지 옮겼을 때 화면에 남는 크기다
  * (`PanelWorkspaceRuntime.boundaryRange`). 등록 최소 · 최대가 아니다: 창이 최소 미만으로 보이는
- * 패널, 같은 줄에 자리가 없는 묶음은 등록값에 닿지 못한다. 구독용 원시값 (`min:max`) 으로 낸다.
+ * 패널, 같은 줄에 자리가 없는 묶음은 등록값에 닿지 못한다. 현재값은 늘 범위 안이다 (범위를 못
+ * 구하면 현재값 하나).
  */
-function boundaryRangeText(
-  runtime: PanelWorkspaceRuntime,
-  panelId: PanelId,
-  edge: PanelResizeEdge,
-): string {
-  const range = runtime.boundaryRange(panelId, edge);
-  return range ? `${range.min}:${range.max}` : "";
-}
-
-/** `boundaryRangeText` 를 읽는다 — 현재값은 늘 범위 안이다 (범위를 못 구하면 현재값 하나). */
-function boundaryRangeOf(
-  text: string | undefined,
+function boundaryRangeProps(
+  range: BoundaryEnds | undefined,
   value: number,
 ): { minValue: number; maxValue: number } {
-  const [min, max] = text ? text.split(":").map(Number) : [value, value];
   return {
-    minValue: Math.min(min ?? value, value),
-    maxValue: Math.max(max ?? value, value),
+    minValue: Math.min(range?.min ?? value, value),
+    maxValue: Math.max(range?.max ?? value, value),
   };
+}
+
+function sameBoundaryEnds(a?: BoundaryEnds, b?: BoundaryEnds): boolean {
+  return a?.min === b?.min && a?.max === b?.max;
+}
+
+function sameFrameBoundaryEnds(
+  a: FrameBoundaryEnds,
+  b: FrameBoundaryEnds,
+): boolean {
+  return RESIZE_EDGES.every((edge) => sameBoundaryEnds(a[edge], b[edge]));
 }
 
 /**
@@ -456,19 +461,24 @@ function PanelWorkspaceSharedSplitter({
         )
       : -1;
   });
-  const rangeText = usePanelWorkspaceLayoutValue(coordinator, () => {
+  const readRange = useCallback((): BoundaryEnds => {
     const current = findSharedSplitter(coordinator, splitterId);
     const panelId = current
       ? sharedSplitterSizedPanelIds(current, rightAnchored)[0]
       : undefined;
     return current && panelId
-      ? boundaryRangeText(
-          runtime,
+      ? runtime.boundaryRange(
           panelId,
           current.kind === "row" ? "bottom" : rightAnchored ? "left" : "right",
         )
-      : "";
-  });
+      : null;
+  }, [coordinator, rightAnchored, runtime, splitterId]);
+  const range = usePanelWorkspaceLayoutSelector(
+    coordinator,
+    `splitterRange:${splitterId}`,
+    readRange,
+    sameBoundaryEnds,
+  );
   const zIndex = usePanelWorkspaceLayoutValue(coordinator, () => {
     const current = findSharedSplitter(coordinator, splitterId);
     return current ? splitterZIndex(runtime, current.clusterId) : 30;
@@ -484,7 +494,7 @@ function PanelWorkspaceSharedSplitter({
     rightAnchored,
   );
   if (!contract) return null;
-  const { minValue, maxValue } = boundaryRangeOf(rangeText, contract.value);
+  const { minValue, maxValue } = boundaryRangeProps(range, contract.value);
 
   return (
     <PanelSplitter
@@ -556,8 +566,8 @@ interface PanelFrameProps {
   /** `frameFocusRank` — SnapshotPanelFrame 이 원시값으로 구독해 넘긴다. */
   focusRank: number;
   isClustered: boolean;
-  /** 바깥 변 separator 의 조절 범위 — 변 순서 (`RESIZE_EDGES`) 대로 `min:max` 를 `|` 로 이었다. */
-  boundaryRanges: string;
+  /** 바깥 변 separator 의 조절 범위 (손잡이가 있는 변만). */
+  boundaryRanges: FrameBoundaryEnds;
   side: PanelSide;
   onCommitLayout: (layout: PanelWorkspaceLayoutV4) => boolean;
   onFocusPanel: (panelId: PanelId) => void;
@@ -817,7 +827,6 @@ const PanelFrame = memo(function PanelFrame({
   }, [cancelInteraction, isMoving]);
 
   const resizeEdges = snapshotFrame?.resizeEdges ?? [];
-  const rangeTexts = boundaryRanges.split("|");
 
   const handleResize = (
     edge: PanelResizeEdge,
@@ -918,7 +927,7 @@ const PanelFrame = memo(function PanelFrame({
             })}
             controls={contentId}
             value={value}
-            {...boundaryRangeOf(rangeTexts[RESIZE_EDGES.indexOf(edge)], value)}
+            {...boundaryRangeProps(boundaryRanges[edge], value)}
             layoutVersion={snapshotFrame?.layoutVersion}
             onResizeStart={() => {
               runtime.beginInteraction();
@@ -968,15 +977,20 @@ function SnapshotPanelFrame(props: SnapshotPanelFrameProps) {
   const isClustered = usePanelWorkspaceLayoutValue(coordinator, () =>
     panelBelongsToMultiPanelCluster(runtime, config.id),
   );
-  const boundaryRanges = usePanelWorkspaceLayoutValue(coordinator, () => {
+  const readRanges = useCallback((): FrameBoundaryEnds => {
     const edges =
       coordinator.getSnapshot().frameGeometries.get(config.id)?.resizeEdges ??
       [];
-    return RESIZE_EDGES.map((edge) =>
-      edges.includes(edge) ? boundaryRangeText(runtime, config.id, edge) : "",
-    ).join("|");
-  });
-
+    return Object.fromEntries(
+      edges.map((edge) => [edge, runtime.boundaryRange(config.id, edge)]),
+    );
+  }, [config.id, coordinator, runtime]);
+  const boundaryRanges = usePanelWorkspaceLayoutSelector(
+    coordinator,
+    `frameRanges:${config.id}`,
+    readRanges,
+    sameFrameBoundaryEnds,
+  );
   return (
     <PanelFrame
       {...props}

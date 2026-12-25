@@ -18,8 +18,6 @@ import {
   type PanelWorkspaceResult,
 } from "./panelWorkspaceLayoutV2";
 
-export { ownPanelWorkspaceRows } from "./panelWorkspaceClusterFit";
-
 export const PANEL_WORKSPACE_LAYOUT_V4_VERSION = 4 as const;
 
 export const PANEL_WORKSPACE_PLACEMENT_ZONES = [
@@ -737,7 +735,7 @@ function normalizeWithRooms(
         visibility,
         surface.value,
         usedColumnIds,
-        { columns: fit !== "places", sizes: fit !== "columns" },
+        fit,
       )
     : new Map<string, PanelWorkspaceClusterRoom>();
 

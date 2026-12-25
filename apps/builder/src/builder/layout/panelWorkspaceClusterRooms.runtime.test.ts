@@ -21,6 +21,7 @@ import {
   workspaceRuntime,
   type WorkspaceOperation,
 } from "./panelWorkspaceClusterRooms.testFixtures";
+import { resizePanelWorkspaceBoundaryV4 } from "./panelWorkspacePolicyV4";
 
 /**
  * ADR-354 G2 — what is saved and what is shown after the things a user does (panels toggled,
@@ -1253,5 +1254,34 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
     }
     expect(counts.sweeps).toBeGreaterThan(SEEDS * 3);
     expect(counts.outer).toBeGreaterThan(SEEDS / 2);
+  });
+});
+
+describe("ADR-354 — 위쪽 묶음에 남은 이동값", () => {
+  // 위 zone 묶음은 이동값과 관계없이 줄의 위 끝에 선다 — 늘릴 수 있는 높이도 줄이지 않는다.
+  it("저장한 y 이동값이 있어도 경계는 같은 만큼 내려간다", () => {
+    const surface = { width: 1824, height: 1028 };
+    const grown = (originOffset?: { x: number; y: number }) => {
+      const result = resizePanelWorkspaceBoundaryV4(
+        arrange(surface, [
+          {
+            zone: "top-left",
+            columns: [{ rows: ["navigator", "components"] }],
+            ...(originOffset ? { originOffset } : {}),
+          },
+        ]),
+        registeredPanels(surface),
+        "navigator",
+        "bottom",
+        0,
+        900,
+        surface,
+      );
+      if (!result.ok) throw new Error(result.error);
+      return result.value.layout.clusters[0]!.columns[0]!.rows.map(
+        (row) => row.height,
+      );
+    };
+    expect(grown({ x: 0, y: 300 })).toEqual(grown());
   });
 });

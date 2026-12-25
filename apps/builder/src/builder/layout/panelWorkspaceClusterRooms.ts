@@ -3,6 +3,7 @@ import {
   fitClusterToSurface,
   fitTrackSizes,
   panelWorkspaceClusterRows,
+  type PanelWorkspaceClusterRelief,
   type PanelWorkspaceClusterRows,
 } from "./panelWorkspaceClusterFit";
 import {
@@ -12,9 +13,11 @@ import {
 } from "./panelWorkspaceLayoutV2";
 import type {
   PanelWorkspaceClusterV4,
+  PanelWorkspaceFit,
   PanelWorkspaceLayoutV4,
   PanelWorkspacePlacementZone,
 } from "./panelWorkspaceLayoutV4";
+import { PANEL_WORKSPACE_ROUNDING } from "./panelWorkspaceValues";
 
 /**
  * ADR-354 — the clusters of a window share its room. Each cluster stands at its zone's anchor, and
@@ -41,24 +44,42 @@ const rankOf = (zone: PanelWorkspacePlacementZone): 0 | 1 | 2 =>
   zone.startsWith("top") ? 0 : zone.startsWith("bottom") ? 2 : 1;
 
 /**
- * A cluster in the middle whose resizing left it a place of its own (`originOffset`) — down its
- * line, or across the window. That place is kept: where the window is short, the clusters beside
- * it take what is left, down to their minimums (user decision 2026-12-25 — else a cluster made
- * smaller would give the room back to a squeezed neighbor, and the edge dragged would stand
- * still while the one across moved). Their sizes as arranged are not changed by it.
+ * `originOffset` — the place a resizing left a cluster of the middle, from the middle, along each
+ * axis. 0 is how no place is saved, so a cluster left exactly at the middle keeps the least number
+ * there is — it marks the place and moves no frame (added to the middle it is lost). The place is
+ * written, read and let go only here (the saved form is the two numbers, ADR-354 HC3).
  */
-const keepsPlaceDown = (cluster: PanelWorkspaceClusterV4) =>
-  rankOf(cluster.placementZone) === 1 && (cluster.originOffset?.y ?? 0) !== 0;
+export const savedPlace = (offset: number) =>
+  offset === 0 ? Number.MIN_VALUE : offset;
+const hasPlace = (cluster: PanelWorkspaceClusterV4, axis: "x" | "y") =>
+  (cluster.originOffset?.[axis] ?? 0) !== 0;
+/** Whether the place saved along `axis` is away from the middle. */
+export const isHeldOffMiddle = (
+  cluster: PanelWorkspaceClusterV4,
+  axis: "x" | "y",
+) => Math.abs(cluster.originOffset?.[axis] ?? 0) > Number.MIN_VALUE;
+/** Lets go of the place a cluster keeps down its line (`cluster` is changed). */
+export function releasePlaceDown(cluster: PanelWorkspaceClusterV4): void {
+  const x = cluster.originOffset?.x ?? 0;
+  if (x === 0) delete cluster.originOffset;
+  else cluster.originOffset = { x, y: 0 };
+}
+
+/**
+ * A cluster in the middle whose resizing left it a place of its own — down its line, or across the
+ * window. That place is kept: where the window is short, the clusters beside it take what is left,
+ * down to their minimums (user decision 2026-12-25 — else a cluster made smaller would give the
+ * room back to a squeezed neighbor, and the edge dragged would stand still while the one across
+ * moved). Their sizes as arranged are not changed by it.
+ */
+export const keepsPlaceDown = (cluster: PanelWorkspaceClusterV4) =>
+  rankOf(cluster.placementZone) === 1 && hasPlace(cluster, "y");
 const keepsPlaceAcross = (cluster: PanelWorkspaceClusterV4) =>
-  lineOf(cluster.placementZone) === "middle" &&
-  (cluster.originOffset?.x ?? 0) !== 0;
+  lineOf(cluster.placementZone) === "middle" && hasPlace(cluster, "x");
 
 /** Where a place kept puts a cluster of `size`, in a window of `room`: as near as it has. */
 const keptAt = (room: number, size: number, offset: number) =>
   Math.min(Math.max(0, room - size), Math.max(0, (room - size) / 2 + offset));
-
-/** What a sum of fitted heights may be over its room by (floating point). */
-const ROOM_ROUNDING = 0.5;
 
 /** A shown cluster as it stands on its line — its height settled, its width being settled. */
 interface Standing {
@@ -81,7 +102,10 @@ const shownColumnsOf = (layout: Shown, cluster: PanelWorkspaceClusterV4) =>
     return rows.length > 0 ? [{ column, rows }] : [];
   });
 
-const shownHeightOf = (layout: Shown, cluster: PanelWorkspaceClusterV4) =>
+export const shownHeightOf = (
+  layout: Shown,
+  cluster: PanelWorkspaceClusterV4,
+) =>
   Math.max(
     0,
     ...shownColumnsOf(layout, cluster).map(
@@ -91,13 +115,45 @@ const shownHeightOf = (layout: Shown, cluster: PanelWorkspaceClusterV4) =>
     ),
   );
 
-const shownWidthOf = (layout: Shown, cluster: PanelWorkspaceClusterV4) => {
+export const shownWidthOf = (
+  layout: Shown,
+  cluster: PanelWorkspaceClusterV4,
+) => {
   const shown = shownColumnsOf(layout, cluster);
   return (
     shown.reduce((sum, { column }) => sum + column.width, 0) +
     PANEL_WORKSPACE_GAP * Math.max(0, shown.length - 1)
   );
 };
+
+/** The clusters of each line that show a panel, from its top to its bottom. */
+function clustersByLine(
+  layout: Pick<PanelWorkspaceLayoutV4, "clusters" | "visibility">,
+): Map<Line, PanelWorkspaceClusterV4[]> {
+  const lines = new Map<Line, PanelWorkspaceClusterV4[]>();
+  for (const cluster of layout.clusters) {
+    if (shownColumnsOf(layout, cluster).length === 0) continue;
+    const line = lineOf(cluster.placementZone);
+    lines.set(line, [...(lines.get(line) ?? []), cluster]);
+  }
+  for (const members of lines.values())
+    members.sort((a, b) => rankOf(a.placementZone) - rankOf(b.placementZone));
+  return lines;
+}
+
+/** A cluster's panels, column by column — for comparing two clusters by them. */
+export const panelWorkspaceClusterPanels = (cluster: PanelWorkspaceClusterV4) =>
+  JSON.stringify(
+    cluster.columns.map((column) => column.rows.map((row) => row.panelId)),
+  );
+
+export const panelWorkspaceClusterHolds = (
+  cluster: PanelWorkspaceClusterV4,
+  panelId: PanelId,
+) =>
+  cluster.columns.some((column) =>
+    column.rows.some((row) => row.panelId === panelId),
+  );
 
 /**
  * Where the shown clusters stand down the window, at the sizes they have. A cluster at the top
@@ -110,16 +166,7 @@ function standingOf(
   layout: Pick<PanelWorkspaceLayoutV4, "clusters" | "visibility">,
   surfaceRect: PanelWorkspaceRect,
 ): Standing[] {
-  const lines = new Map<Line, PanelWorkspaceClusterV4[]>();
-  for (const cluster of layout.clusters) {
-    if (shownColumnsOf(layout, cluster).length === 0) continue;
-    const line = lineOf(cluster.placementZone);
-    lines.set(line, [...(lines.get(line) ?? []), cluster]);
-  }
-  return [...lines].flatMap(([line, unordered]) => {
-    const members = unordered.toSorted(
-      (a, b) => rankOf(a.placementZone) - rankOf(b.placementZone),
-    );
+  return [...clustersByLine(layout)].flatMap(([line, members]) => {
     const heights = new Map(
       members.map((cluster) => [cluster, shownHeightOf(layout, cluster)]),
     );
@@ -156,8 +203,12 @@ function standingOf(
 }
 
 /** Whether two clusters stand at one height (of different lines: side by side there). */
-const meets = (a: Standing, b: Standing) =>
-  Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > ROOM_ROUNDING;
+export const panelWorkspaceMeets = (
+  a: { y: number; height: number },
+  b: { y: number; height: number },
+) =>
+  Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) >
+  PANEL_WORKSPACE_ROUNDING;
 
 /**
  * The clusters that have the window's width together: two that meet from the left to the right,
@@ -169,17 +220,20 @@ function pathsAcross(stand: readonly Standing[]): Standing[][] {
   const paths: Standing[][] = [];
   for (const left of lefts)
     for (const right of rights)
-      if (meets(left, right)) paths.push([left, right]);
+      if (panelWorkspaceMeets(left, right)) paths.push([left, right]);
   for (const left of lefts)
     for (const middle of middles)
-      if (meets(left, middle)) paths.push([left, middle]);
+      if (panelWorkspaceMeets(left, middle)) paths.push([left, middle]);
   for (const middle of middles)
     for (const right of rights)
-      if (meets(middle, right)) paths.push([middle, right]);
+      if (panelWorkspaceMeets(middle, right)) paths.push([middle, right]);
   for (const left of lefts)
     for (const middle of middles)
       for (const right of rights)
-        if (meets(left, middle) && meets(middle, right))
+        if (
+          panelWorkspaceMeets(left, middle) &&
+          panelWorkspaceMeets(middle, right)
+        )
           paths.push([left, middle, right]);
   return paths;
 }
@@ -195,9 +249,9 @@ function pathsAcross(stand: readonly Standing[]): Standing[][] {
  *   gives first (user decision 2026-12-25), and the same share under the minimums. A cluster in
  *   the middle is held by the ones it meets on both sides, whatever heights it meets them at.
  *
- * Returns where each shown cluster stands. With `sizes: false` only the columns are decided
- * (nothing returned); with `columns: false` the clusters are taken as fitted already, and only
- * where they stand is worked out.
+ * Returns where each shown cluster stands. `"columns"`: only the columns are decided (nothing
+ * returned). `"places"`: the clusters are taken as fitted already, and only where they stand is
+ * worked out.
  */
 export function fitPanelWorkspaceClustersToRooms(
   clusters: PanelWorkspaceClusterV4[],
@@ -205,7 +259,7 @@ export function fitPanelWorkspaceClustersToRooms(
   visibility: Partial<Record<PanelId, boolean>>,
   surfaceRect: PanelWorkspaceRect,
   usedColumnIds: Set<string>,
-  { columns = true, sizes = true }: { columns?: boolean; sizes?: boolean } = {},
+  fit: Exclude<PanelWorkspaceFit, false> = true,
 ): Map<string, PanelWorkspaceClusterRoom> {
   const isShown = (row: { panelId: PanelId }) =>
     visibility[row.panelId] === true;
@@ -275,15 +329,7 @@ export function fitPanelWorkspaceClustersToRooms(
     for (const [column, own] of widths) column.width = own;
   };
 
-  // The clusters of each line that show a panel, from its top to its bottom.
-  const lines = new Map<Line, PanelWorkspaceClusterV4[]>();
-  for (const cluster of clusters) {
-    if (shownColumns(cluster).length === 0) continue;
-    const line = lineOf(cluster.placementZone);
-    lines.set(line, [...(lines.get(line) ?? []), cluster]);
-  }
-  for (const members of lines.values())
-    members.sort((a, b) => rankOf(a.placementZone) - rankOf(b.placementZone));
+  const lines = clustersByLine(layout);
   const roomFor = (members: readonly PanelWorkspaceClusterV4[]) =>
     surfaceRect.height - PANEL_WORKSPACE_GAP * (members.length - 1);
 
@@ -372,26 +418,20 @@ export function fitPanelWorkspaceClustersToRooms(
           0,
         );
       while (minimums() > room) {
-        let best: {
-          rows: PanelWorkspaceClusterRows;
-          gain: number;
-          opened: boolean;
-        } | null = null;
+        let best: PanelWorkspaceClusterRelief | null = null;
         for (const member of members) {
-          const rows = rowsOf.get(member)!;
-          const relief = rows.relief();
+          const relief = rowsOf.get(member)!.relief();
           if (
             relief &&
             (!best ||
               (relief.opened && !best.opened) ||
               (relief.opened === best.opened && relief.gain > best.gain))
           )
-            best = { rows, ...relief };
+            best = relief;
         }
-        if (!best?.rows.relieve()) break;
+        if (!best) break;
+        best.apply();
       }
-      // (Beside one keeping its place a cluster has less than the others leave: what that
-      //  place leaves — counted with the kept one as its columns now stand.)
     }
     for (const rows of rowsOf.values()) rows.order();
   };
@@ -441,7 +481,7 @@ export function fitPanelWorkspaceClustersToRooms(
       const heights = members.map(heightOf);
       if (
         heights.reduce((sum, height) => sum + height, 0) <=
-        room + ROOM_ROUNDING
+        room + PANEL_WORKSPACE_ROUNDING
       )
         continue;
       fitTrackSizes(heights, minimums, Math.max(0, room)).forEach(
@@ -469,7 +509,8 @@ export function fitPanelWorkspaceClustersToRooms(
     for (const kept of stand) {
       if (!keepsPlaceAcross(kept.cluster)) continue;
       const beside = stand.filter(
-        (member) => member.line !== "middle" && meets(member, kept),
+        (member) =>
+          member.line !== "middle" && panelWorkspaceMeets(member, kept),
       );
       const leastAt = (line: Line) =>
         Math.max(
@@ -499,7 +540,7 @@ export function fitPanelWorkspaceClustersToRooms(
     for (const path of paths) {
       const room = surfaceRect.width - PANEL_WORKSPACE_GAP * (path.length - 1);
       let over = path.reduce((sum, member) => sum + member.width, 0) - room;
-      if (over <= ROOM_ROUNDING) continue;
+      if (over <= PANEL_WORKSPACE_ROUNDING) continue;
       for (const member of path.toSorted(
         (a, b) =>
           Number(keepsPlaceAcross(a.cluster)) -
@@ -513,7 +554,7 @@ export function fitPanelWorkspaceClustersToRooms(
         member.width -= given;
         over -= given;
       }
-      if (over <= ROOM_ROUNDING) continue;
+      if (over <= PANEL_WORKSPACE_ROUNDING) continue;
       const share =
         Math.max(0, room) /
         path.reduce((sum, member) => sum + minimums.get(member)!, 0);
@@ -561,13 +602,13 @@ export function fitPanelWorkspaceClustersToRooms(
     return rooms;
   };
 
-  // (Fitted already — `columns: false`: only where the clusters stand.)
-  if (!columns) return places(standingOf(layout, surfaceRect));
+  // (Fitted already: only where the clusters stand.)
+  if (fit === "places") return places(standingOf(layout, surfaceRect));
 
   fitColumns();
   // (The columns alone — the arrangement as the window shows it, every size as arranged: what a
   //  panel dropped is put into, `panelWorkspaceZoneDrop.ts`.)
-  if (!sizes) return new Map();
+  if (fit === "columns") return new Map();
   fitHeights();
   const stand = standingOf(layout, surfaceRect);
   fitWidths(stand);
@@ -586,7 +627,9 @@ function reachAcross(
   const least = Math.max(
     0,
     ...stand
-      .filter((left) => left.line === "left" && meets(left, member))
+      .filter(
+        (left) => left.line === "left" && panelWorkspaceMeets(left, member),
+      )
       .map((left) => left.width + PANEL_WORKSPACE_GAP),
   );
   return [
@@ -596,7 +639,10 @@ function reachAcross(
       Math.min(
         Math.max(0, surfaceRect.width - member.width),
         ...stand
-          .filter((right) => right.line === "right" && meets(member, right))
+          .filter(
+            (right) =>
+              right.line === "right" && panelWorkspaceMeets(member, right),
+          )
           .map(
             (right) =>
               surfaceRect.width -
@@ -653,20 +699,11 @@ export function panelWorkspaceLineRoom(
   for (const member of layout.clusters) {
     if (
       member === cluster ||
-      lineOf(member.placementZone) !== lineOf(cluster.placementZone)
+      lineOf(member.placementZone) !== lineOf(cluster.placementZone) ||
+      shownColumnsOf(layout, member).length === 0
     )
       continue;
-    const height = shownHeight(layout, member);
-    if (height !== null) room -= height + PANEL_WORKSPACE_GAP;
+    room -= shownHeightOf(layout, member) + PANEL_WORKSPACE_GAP;
   }
   return room;
 }
-
-/** A cluster's height as shown — nothing where it shows no panel. */
-const shownHeight = (
-  layout: Pick<PanelWorkspaceLayoutV4, "visibility">,
-  cluster: PanelWorkspaceClusterV4,
-): number | null =>
-  shownColumnsOf(layout, cluster).length > 0
-    ? shownHeightOf(layout, cluster)
-    : null;

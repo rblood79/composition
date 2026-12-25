@@ -1,4 +1,8 @@
-import { uniqueId, clamp } from "./panelWorkspaceValues";
+import {
+  clamp,
+  PANEL_WORKSPACE_ROUNDING,
+  uniqueId,
+} from "./panelWorkspaceValues";
 import type { PanelId } from "../panels/core/types";
 import {
   MAX_PANEL_WORKSPACE_COLUMNS,
@@ -45,9 +49,6 @@ export function fitTrackSizes(
   return fitted.map((value) => Math.floor((value * available) / total));
 }
 
-/** What a sum of fitted heights may be over the window's height by (floating point). */
-const FIT_ROUNDING = 0.5;
-
 /**
  * The panels of `shown` (a column's shown rows) that are the column's own: the ones not opened
  * without room (`overflows`) — or, with none of those shown, the one of the others opened first.
@@ -67,6 +68,15 @@ export function ownPanelWorkspaceRows(
   ];
 }
 
+/** A move of panels to the next column (`relief`), not made yet. */
+export interface PanelWorkspaceClusterRelief {
+  /** How much lower the cluster's minimum height gets. */
+  gain: number;
+  /** Whether the panels that go are ones opened without room. */
+  opened: boolean;
+  apply(): void;
+}
+
 /** The steps of fitting a cluster's columns, and what a cluster that shares its line needs more. */
 export interface PanelWorkspaceClusterRows {
   /** The two measures, by the window's own height. */
@@ -80,18 +90,13 @@ export interface PanelWorkspaceClusterRows {
   /** The height the cluster's shown panels have at the heights set, as its columns stand. */
   ownHeight(): number;
   /**
-   * ADR-354 — one more panel goes on in the next column: the lowest of the column whose minimums
+   * ADR-354 — one more panel may go on in the next column: the lowest of the column whose minimums
    * stand highest, of the panels that are that column's in the arrangement, where the cluster's
    * minimum height gets lower by it. A cluster that shares the window's height with others on its
-   * line may have no room for its minimums where the window alone has. Returns whether one moved.
+   * line may have no room for its minimums where the window alone has. Nothing where none may.
    */
-  relieve(): boolean;
-  /**
-   * What `relieve` would do (nothing — it has no move): how much lower the cluster's minimum
-   * height gets, and whether the panels that go are ones opened without room.
-   */
-  relief(): { gain: number; opened: boolean } | null;
-  /** The rows of each column in their order (after `settle` and every `relieve`). */
+  relief(): PanelWorkspaceClusterRelief | null;
+  /** The rows of each column in their order (after `settle` and every relief). */
   order(): void;
   /** The height the cluster's shown panels need at their minimums, as its columns stand. */
   minimumHeight(): number;
@@ -221,6 +226,30 @@ export function panelWorkspaceClusterRows(
       PANEL_WORKSPACE_GAP * Math.max(0, rows.length - 1),
     );
   /**
+   * The panels of `rows` (shown in `source`) that go on beside it for having been opened without
+   * room, in the order they were opened: all but the column's own (`ownPanelWorkspaceRows`). With
+   * none of its own shown, the first opened stands as its own, the rest beside it — where the
+   * column stands alone. Beside another column's panels it is as it stands: the window made that
+   * column, or the arrangement was saved as shown, and its panels are not sent across (they would
+   * change sides with the window's height, and a second fit would send them back).
+   */
+  const openedToSend = (
+    source: PanelWorkspaceColumnV4,
+    rows: readonly PanelWorkspaceRowV4[],
+  ): PanelWorkspaceRowV4[] => {
+    const own = ownPanelWorkspaceRows(rows);
+    if (
+      own.some((candidate) => candidate.overflows !== undefined) &&
+      cluster.columns.some(
+        (column) => column !== source && shown(column).length > 0,
+      )
+    )
+      return [];
+    return rows
+      .filter((candidate) => !own.includes(candidate))
+      .toSorted((a, b) => (a.overflows ?? 0) - (b.overflows ?? 0));
+  };
+  /**
    * The panels opened without room leave a column their own heights do not all fit. (Heights the
    * window divided add up to its height but for the rounding of a sum: fitted again, such a
    * column is no higher than the window.)
@@ -231,22 +260,8 @@ export function panelWorkspaceClusterRows(
     high = ownHeight(rows),
     room = surfaceRect.height,
   ): void => {
-    if (high <= room + FIT_ROUNDING) return;
-    const own = ownPanelWorkspaceRows(rows);
-    // With none of its own shown, the first opened stands as its own, the rest beside it — where
-    // the column stands alone. Beside another column's panels it is as it stands: the window made
-    // that column, or the arrangement was saved as shown, and its panels are not sent across (they
-    // would change sides with the window's height, and a second fit would send them back).
-    if (
-      own.some((candidate) => candidate.overflows !== undefined) &&
-      cluster.columns.some(
-        (column) => column !== source && shown(column).length > 0,
-      )
-    )
-      return;
-    for (const row of rows
-      .filter((candidate) => !own.includes(candidate))
-      .toSorted((a, b) => (a.overflows ?? 0) - (b.overflows ?? 0))) {
+    if (high <= room + PANEL_WORKSPACE_ROUNDING) return;
+    for (const row of openedToSend(source, rows)) {
       // (Where the next column has no width to stand in, the panel stays.)
       const target = columnFor(source, row, () => true);
       if (target) place(source, target, row);
@@ -269,16 +284,13 @@ export function panelWorkspaceClusterRows(
   };
   const settleWithin = (room: number): void => {
     // (Each column by the panels that are its own in the arrangement: one it took is not this
-    //  column's to send back.)
-    for (const [column, rows] of cluster.columns.map(
-      (column) =>
-        [
-          column,
-          shown(column).filter((row) => arranged.get(row)?.column === column),
-        ] as const,
-    ))
-      if (rows.length === shown(column).length)
+    //  column's to send back. A place kept beside is not counted here: two fits would part —
+    //  HC5 — so opening a panel lets the place go instead, `activatePanelWorkspacePanelV4`.)
+    for (const column of [...cluster.columns]) {
+      const rows = shown(column);
+      if (rows.every((row) => arranged.get(row)?.column === column))
         moveOpenedWithoutRoom(column, rows, heightAsSet(rows), room);
+    }
   };
   /**
    * The rows' heights as they are set (one alone no higher than the window) — not raised to
@@ -303,8 +315,7 @@ export function panelWorkspaceClusterRows(
       0,
       ...cluster.columns.map((column) => minimumHeight(shown(column))),
     );
-  /** The next panel to go on beside (`relieve`), and how much lower the cluster's minimums get. */
-  const relief = () => {
+  const relief = (): PanelWorkspaceClusterRelief | null => {
     const before = clusterMinimumHeight();
     const highest = cluster.columns.find(
       (column) => minimumHeight(shown(column)) === before,
@@ -319,18 +330,12 @@ export function panelWorkspaceClusterRows(
     //  column's own panels opened without room, where that window would send them
     //  (`moveOpenedWithoutRoom`) — all of them, or the first opened of them; else the lowest
     //  (`move` — a panel the column took stands under its own).)
-    const arrangedHere = shown(highest).filter(
-      (candidate) => arranged.get(candidate)?.column === highest,
+    const opened = openedToSend(
+      highest,
+      shown(highest).filter(
+        (candidate) => arranged.get(candidate)?.column === highest,
+      ),
     );
-    const own = ownPanelWorkspaceRows(arrangedHere);
-    const asItStands =
-      own.some((candidate) => candidate.overflows !== undefined) &&
-      others.some((column) => shown(column).length > 0);
-    const opened = asItStands
-      ? []
-      : arrangedHere
-          .filter((candidate) => !own.includes(candidate))
-          .toSorted((a, b) => (a.overflows ?? 0) - (b.overflows ?? 0));
     for (const sent of [
       ...(opened.length > 1 ? [opened] : []),
       ...opened.map((row) => [row]),
@@ -345,36 +350,32 @@ export function panelWorkspaceClusterRows(
       if (rest.length === 0) continue;
       for (const target of targets) {
         const rows = [...(target ? shown(target) : []), ...sent];
-        const beside = others.filter((column) => column !== target).map(shown);
+        const untouched = others
+          .filter((column) => column !== target)
+          .map(shown);
         const after = Math.max(
           minimumHeight(rest),
           minimumHeight(rows),
-          ...beside.map(minimumHeight),
+          ...untouched.map(minimumHeight),
         );
         // (Into a column the window can hold at its minimums, as `move`: one it cannot is
         //  sent on again the next time the cluster is fitted.)
         if (
           after < before &&
           minimumHeight(rows) <= surfaceRect.height &&
-          minimumWidth([rest, rows, ...beside]) <= widthRoom()
+          minimumWidth([rest, rows, ...untouched]) <= widthRoom()
         )
           return {
-            sent,
-            source: highest,
-            target,
             gain: before - after,
             opened: opened.includes(sent[0]!),
+            apply: () => {
+              const into = target ?? beside(highest, sent[0]!);
+              for (const row of sent) place(highest, into, row);
+            },
           };
       }
     }
     return null;
-  };
-  const relieve = (): boolean => {
-    const found = relief();
-    if (!found) return false;
-    const target = found.target ?? beside(found.source, found.sent[0]!);
-    for (const row of found.sent) place(found.source, target, row);
-    return true;
   };
   // Each column in the order of its rows, the panels it took under its own in the order of the
   // column they left — the order a higher window shows them in (2026-12-25, user decision;
@@ -395,11 +396,7 @@ export function panelWorkspaceClusterRows(
     settle,
     settleWithin,
     ownHeight: clusterOwnHeight,
-    relief: () => {
-      const found = relief();
-      return found ? { gain: found.gain, opened: found.opened } : null;
-    },
-    relieve,
+    relief,
     order,
     minimumHeight: clusterMinimumHeight,
   };
