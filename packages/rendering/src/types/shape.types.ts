@@ -141,7 +141,8 @@ export interface TextShape {
   /** `inkOn` 칠의 그 자리 불투명도 (gradient 로 옅어진 칠 — 없으면 1). 칠 알파에 곱한 뒤 합성한다. */
   inkAlpha?: number;
   align?: "left" | "center" | "right";
-  baseline?: "top" | "middle" | "bottom";
+  /** `hanging` = y 가 DOM `dominant-baseline: hanging` 자리 (차트 글자), `top` = y 가 줄 상자 위 끝. */
+  baseline?: "top" | "middle" | "bottom" | "hanging";
   /**
    * The box's top · bottom border widths where they differ (a line under a Table cell only). A
    * `middle` text at `y: 0` is centred in the box between them — the DOM's content box — not in the

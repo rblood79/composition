@@ -15398,6 +15398,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       edgeFade: 0.15,
       // 격자 끝 흐림 (prop `gridFade`) 의 한쪽 구간 = 그림 영역 가로의 10 % (참조 격자 mask 측정 — 0 / 10 / 90 / 100).
       gridFade: 0.1,
+      // 새 차트의 값 눈금 상한 (prop `tickDensity: few` — 사용자 결정 2026-12-26, 참조 화면의 4 ~ 6 개).
+      valueTickLimit: 6,
       // 면 차트 채움 = 값 쪽 끝 0.3 → 바닥선 0 (사용자 결정 2026-12-25 — 참조 area 는 좌우 끝뿐 아니라 아래로도
       //   흐려진다: 예제 20 개의 세로 stop 이 모두 「위 0.3 ~ 0.4 → 아래 0」). 선이 값을 싣고 면은 옅게 받친다.
       areaFill: { peak: 0.3, base: 0 },

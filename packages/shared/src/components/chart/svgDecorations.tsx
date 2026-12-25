@@ -681,7 +681,10 @@ function FadedLineMark({
   const id = `chart-line-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <>
-      <AreaGradient id={id} gradient={fade} color={stroke} />
+      {/* (`defs` 안 — scene 표식과 DOM 요소를 하나씩 맞추는 대조가 정의를 표식으로 세지 않는다.) */}
+      <defs>
+        <AreaGradient id={id} gradient={fade} color={stroke} />
+      </defs>
       <line
         {...hot}
         data-chart-line-fade=""
@@ -749,7 +752,7 @@ function GradientPathMark({
         stroke={strokeD === undefined ? strokeFill : "none"}
         strokeWidth={mark.strokeWidth}
         strokeLinejoin="round"
-        strokeLinecap="round"
+        strokeLinecap={mark.strokeCap ?? "round"}
         strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
         mask={stripes ? `url(#${id}-mask)` : undefined}
         filter={strokeD === undefined ? glow : undefined}
@@ -763,7 +766,7 @@ function GradientPathMark({
           stroke={strokeFill}
           strokeWidth={mark.strokeWidth}
           strokeLinejoin="round"
-          strokeLinecap="round"
+          strokeLinecap={mark.strokeCap ?? "round"}
           strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
           filter={glow}
           {...hot}
@@ -958,7 +961,7 @@ export function renderMark(
             }
             strokeOpacity={mark.strokeOpacity}
             strokeLinejoin="round"
-            strokeLinecap="round"
+            strokeLinecap={mark.strokeCap ?? "round"}
             // ADR-306 Phase 6 — 파선 (Skia `strokeDasharray` 와 같은 값).
             strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
           />

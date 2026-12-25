@@ -509,6 +509,8 @@ export interface ComponentRuleChart {
   edgeFade?: number;
   /** 격자 끝 흐림 (prop `gridFade`) 의 한쪽 구간 — 그림 영역 가로 길이 대비 비율 */
   gridFade?: number;
+  /** 값 눈금 상한 개수 (prop `tickDensity: few`) */
+  valueTickLimit?: number;
   /** 면 차트 채움의 세로 명암 — 값 쪽 끝 `peak` → 바닥선 `base` (불투명도 0 ~ 1) */
   areaFill?: { peak: number; base: number };
   /**

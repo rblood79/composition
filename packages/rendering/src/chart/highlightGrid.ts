@@ -15,6 +15,7 @@
 import { CHART_OTHERS_COLOR_INDEX } from "./budget";
 import {
   hasHighlight,
+  highlightsNamesOnly,
   isRecordingHighlight,
   recordHighlightCandidates,
   resolveHighlight,
@@ -68,16 +69,14 @@ export function resolveGridHighlight(
   }
   if (isRecordingHighlight())
     recordHighlightCandidates(
-      grid.series.map((s) => seriesLabel(s, "series")),
+      grid.series.map((s) => seriesLabel(s)),
       seriesTotals(grid),
       false,
     );
   const set = seriesHighlight(props.highlight, grid, "none");
   return {
     kind: "series",
-    labels: new Set(
-      [...set].map((si) => seriesLabel(grid.series[si], "series")),
-    ),
+    labels: new Set([...set].map((si) => seriesLabel(grid.series[si]))),
   };
 }
 
@@ -87,12 +86,22 @@ export function seriesHighlight(
   grid: SeriesGrid,
   fallback: HighlightFallback,
 ): Set<number> {
-  return resolveHighlight(
+  const picked = resolveHighlight(
     raw,
-    grid.series.map((s) => seriesLabel(s, "series")),
+    grid.series.map((s) => seriesLabel(s)),
     seriesTotals(grid),
     fallback,
   );
+  // 계열 칸이 없는 하나뿐인 시리즈는 이름이 값 열을 따라 바뀐다 — 옛 이름의 강조가 그 시리즈를 흐리게 하지 않는다.
+  const [only, more] = grid.series;
+  if (
+    picked.size === 0 &&
+    highlightsNamesOnly(raw) &&
+    !more &&
+    only?.valueName !== undefined
+  )
+    picked.add(0);
+  return picked;
 }
 
 /** 고른 강조를 격자에 적용한다 (null 이면 그대로 — 같은 객체). */
@@ -111,7 +120,7 @@ export function applyGridHighlight(
   return {
     ...grid,
     series: grid.series.map((s) =>
-      highlight.labels.has(seriesLabel(s, "series"))
+      highlight.labels.has(seriesLabel(s))
         ? s
         : {
             ...s,

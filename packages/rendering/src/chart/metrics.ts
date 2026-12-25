@@ -110,6 +110,7 @@ export const CHART_DEFAULT_METRICS: ChartMetrics = {
   barRadius: 0,
   edgeFade: 0.15,
   gridFade: 0.1,
+  valueTickLimit: 6,
   areaFill: { peak: 0.3, base: 0 },
   // 가리킴 강조 (`hoverStyle: spotlight`) — rule `chart.spotlight` 와 같은 값 (참조 실측: 선 0.3 · 면 0.6 · 막대 0.3 ·
   //   조각 0.4, 가리킨 점 반지름 5 + 둘레 13 · 0.3, 전환 120ms, 산점도의 나머지 점 0.5 · 흐림 2px · 가리킨 표식 1.35 배).
@@ -188,6 +189,8 @@ export interface ChartRuleChannel {
   edgeFade?: number;
   /** 격자 끝 흐림의 한쪽 구간 비율 (`ChartMetrics.gridFade`). */
   gridFade?: number;
+  /** `tickDensity: few` 의 값 눈금 상한 (`ChartMetrics.valueTickLimit`). */
+  valueTickLimit?: number;
   /** 면 차트 채움 명암의 두 끝 (`ChartMetrics.areaFill`). */
   areaFill?: Readonly<{ peak: number; base: number }>;
   /** 가리킴 강조의 수치 (`ChartMetrics.spotlight`). */
@@ -299,6 +302,8 @@ export function resolveChartMetrics(
     ),
     edgeFade: channel?.edgeFade ?? CHART_DEFAULT_METRICS.edgeFade,
     gridFade: channel?.gridFade ?? CHART_DEFAULT_METRICS.gridFade,
+    valueTickLimit:
+      channel?.valueTickLimit ?? CHART_DEFAULT_METRICS.valueTickLimit,
     areaFill: channel?.areaFill ?? CHART_DEFAULT_METRICS.areaFill,
     spotlight: channel?.spotlight
       ? { ...CHART_DEFAULT_METRICS.spotlight, ...channel.spotlight }

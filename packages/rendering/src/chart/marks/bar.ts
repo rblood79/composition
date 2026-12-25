@@ -704,6 +704,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
           bbox: { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
           strokeSeries: mark.seriesIndex,
           strokeWidth: line.width,
+          strokeCap: "butt",
         });
       }
     }

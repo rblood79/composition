@@ -1,6 +1,7 @@
 import { valueIncludes } from "./marks/annotations";
 import {
   buildSeriesGrid,
+  chartStackMode,
   gridSeriesCount,
   stackRangesBySeries,
   valueExtent,
@@ -83,13 +84,7 @@ export function resolveChartData(
   if (view) {
     const model = resolveChartModel(rows, props, view);
     // domain 은 모델의 `ticks` (transformed 전체) — Canvas scene 과 같은 값 (breakdown §2.5).
-    //   radar 는 `stackType` 을 무시하므로 (R8) 그때만 없음-누적 눈금을 따로 잰다.
-    const stackMode = runtimeStackMode(props, model.input);
-    const ticks =
-      stackMode === model.layout.stackMode
-        ? model.ticks
-        : radarTicks(model.transformed);
-    return finishModel(model.visible, stackMode, ticks, {
+    return finishModel(model.visible, model.layout.stackMode, model.ticks, {
       presentation: model.presentation,
       input: model.input,
       layout: model.layout,
@@ -102,7 +97,7 @@ export function resolveChartData(
   }
   const presentation = resolveChartPresentation(props, seriesCount);
   const grid = buildSeriesGrid(rows, props, seriesCount, presentation);
-  const stackMode = runtimeStackMode(props, grid);
+  const stackMode = chartStackMode(props, gridSeriesCount(grid));
   const extent = valueExtent(
     grid,
     stackMode,
@@ -118,22 +113,6 @@ export function resolveChartData(
       diagnostics: presentation.diagnostics,
     },
   );
-}
-
-function radarTicks(grid: SeriesGrid): TickResult {
-  const extent = valueExtent(grid, "none");
-  return niceTicks(extent.min, extent.max, CHART_TICK_COUNT);
-}
-
-/** radar (scene 의 R8) · line (layout 의 누적 모드) 은 `stackType` 을 무시한다 — 시리즈 수는 input 기준. */
-function runtimeStackMode(props: ChartProps, grid: SeriesGrid): StackMode {
-  return props.chartType !== "radar" &&
-    props.chartType !== "line" &&
-    props.chartType !== "scatter" &&
-    gridSeriesCount(grid) > 1 &&
-    props.stackType !== "dodged"
-    ? props.stackType
-    : "none";
 }
 
 function finishModel(

@@ -3365,7 +3365,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
         : {}),
       baseline:
         mark.baseline === "top"
-          ? "top"
+          ? "hanging"
           : mark.baseline === "bottom"
             ? "bottom"
             : "middle",
@@ -3533,7 +3533,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
                 },
               }
             : {}),
-          strokeCap: "round",
+          strokeCap: mark.strokeCap ?? "round",
           strokeJoin: "round",
           ...(mark.fillRule ? { fillRule: mark.fillRule } : {}),
           ...(mark.fillGradient

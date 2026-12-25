@@ -5,41 +5,45 @@ import {
   buildSeriesGrid,
   resolveAxisKind,
   resolveChartPresentation,
+  CHART_TIME_SCALE_TYPES,
 } from "@composition/rendering";
 import type {
   ChartDimensionScale,
   ChartProps,
   ChartRow,
+  ChartSourceColumn,
 } from "@composition/rendering";
 import type { ResolvedField } from "@composition/shared";
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertySelect } from "../../components/property/PropertySelect";
 import { useI18n } from "@/i18n";
+import { chartScalePatch } from "./chartScalePatch";
 
 const EMPTY_ROWS: readonly ChartRow[] = [];
 const SCALES: readonly ChartDimensionScale[] = ["category", "time"];
 // ADR-217 — scatter 도 시간 x 를 받는다 (linear 가 기본).
-const TIME_TYPES: readonly string[] = ["line", "area", "scatter"];
-const TIME_KEY: readonly string[] = ["time"];
 
 /**
  * ADR-216 P4 — 범주 축 스케일 (`dimensionScale`) 과 시간 지시자 (`dimensionFormat` ·
  * `dimensionLabelFormat`). 자리는 Content 섹션의 데이터 매핑 (`dimension`) 바로 아래.
  *
- * - 시간축은 line/area 만 — 다른 종류에서는 `time` 항목을 비활성화하고 사유를 둔다 (validator 가
- *   거부하는 값을 조용히 저장하지 않는다).
+ * - 시간축은 line · area · scatter 만 — 다른 종류에서는 `time` 항목을 비활성화하고 사유를 둔다 (validator 가
+ *   거부하는 값을 조용히 저장하지 않는다). 산점도의 「숫자」 는 X 로 읽을 숫자 열이 있을 때만 (`chartScalePatch`).
  * - 자동 감지 힌트 (R5): category 스케일에서 범주가 전부 엄격 ISO 날짜면 (`resolveAxisKind`
  *   ordinal) 안내 문자열만 붙인다 — scene 은 바꾸지 않는다 (자동 전환 아님).
  * - 파싱 실패 행 수는 Canvas 와 같은 `buildSeriesGrid` 로 센다 (크기 불요) — 상태 문구.
- * - 지시자 입력이 비면 키를 지운다 (미설정 = ISO / 2단 표).
+ * - 지시자 입력이 비면 키를 지운다 (미설정 = ISO / 2단 표). 스케일은 지우지 않고 적는다 (instance).
  */
 export const ChartTimeAxisControls = memo(function ChartTimeAxisControls({
   fields,
   rows = EMPTY_ROWS,
+  columns,
   onPatch,
 }: {
   fields: ResolvedField[];
   rows?: readonly ChartRow[];
+  /** 연결의 원천 열 — 없으면 예시 행의 열 */
+  columns?: readonly ChartSourceColumn[];
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
@@ -47,7 +51,7 @@ export const ChartTimeAxisControls = memo(function ChartTimeAxisControls({
     fields.map((field) => [field.key, field.currentValue]),
   ) as Record<string, unknown>;
   const chartType = String(props.chartType ?? CHART_DEFAULT_PROPS.chartType);
-  const timeApplies = TIME_TYPES.includes(chartType);
+  const timeApplies = CHART_TIME_SCALE_TYPES.has(chartType);
   // ADR-217 — 산점도에는 범주 스케일이 없다: 미설정/`category` 의 표시 이름은 "숫자" (해석 = linear).
   const scatter = chartType === "scatter";
   const scale: ChartDimensionScale =
@@ -92,8 +96,21 @@ export const ChartTimeAxisControls = memo(function ChartTimeAxisControls({
       parseFailures: grid.parseFailures ?? 0,
     };
   }, [rows, chartPropsKey]);
+  // 고를 수 있는 두 값의 patch (`undefined` = 그릴 것이 없다). 산점도 밖은 늘 스케일만 적는다.
+  const patches = useMemo(() => {
+    const current = JSON.parse(chartPropsKey) as Record<string, unknown>;
+    return {
+      category: chartScalePatch(current, "category", rows, columns),
+      time: chartScalePatch(current, "time", rows, columns),
+    };
+  }, [rows, columns, chartPropsKey]);
+  const disabledKeys = [
+    ...(timeApplies ? [] : ["time"]),
+    ...(patches.category ? [] : ["category"]),
+  ];
   const hint = [
     !timeApplies && scale === "time" ? t("chart.timeOnlyLineArea") : null,
+    !patches.category ? t("chart.linearNeedsNumber") : null,
     timeApplies && !scatter && scale === "category" && status.ordinal
       ? t("chart.timeHint")
       : null,
@@ -122,14 +139,14 @@ export const ChartTimeAxisControls = memo(function ChartTimeAxisControls({
                   : t("chart.scaleCategory"),
           }))}
           translateOptions={false}
-          disabledKeys={timeApplies ? undefined : TIME_KEY}
+          disabledKeys={disabledKeys.length > 0 ? disabledKeys : undefined}
           onChange={(value) => {
             const next: ChartDimensionScale =
               value === "time" ? "time" : "category";
             if (next === "time" && !timeApplies) return;
             if (next === scale) return;
-            // 미설정 = category — category 로 돌리면 키를 지운다 (기존 문서 byte 동일 경로).
-            onPatch({ dimensionScale: next === "time" ? "time" : undefined });
+            const patch = patches[next];
+            if (patch) onPatch(patch);
           }}
           afterControl={
             hint.length > 0 ? (

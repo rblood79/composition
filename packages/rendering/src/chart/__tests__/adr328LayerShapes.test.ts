@@ -136,7 +136,7 @@ describe("ADR-328 G4 — 범위 띠 (area 레이어의 `valueLow`)", () => {
     const s = scene("bar", [{ ...BAND, label: "Range" }]);
     const entries = s.targets!.find((t) => t.id === "band-1")!.entries!;
     expect(entries.map((e) => [e.label, e.text])).toEqual([
-      ["value", "20"],
+      ["sales", "20"],
       ["Range", "40"],
       ["lo", "10"],
     ]);
@@ -245,7 +245,7 @@ describe("ADR-328 G4 — 계산 선 (line 레이어의 `derive`)", () => {
     });
     const band = s.targets!.find((t) => t.id === "band-3")!;
     expect(band.entries!.map((e) => [e.label, e.text])).toEqual([
-      ["value", "30"],
+      ["sales", "30"],
       ["Calc", "45"],
     ]);
     expect(

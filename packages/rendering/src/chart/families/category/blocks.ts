@@ -241,6 +241,7 @@ export function marimekkoScene(ctx: CategoryContext) {
           ...markSelectTargets(ctx.props, [`seg-${ci}-${si}`]),
           strokeSeries: colorOf(si),
           strokeWidth: line.width,
+          strokeCap: "butt",
         });
       }
       targets.push({

@@ -32,6 +32,11 @@ export interface SeriesData {
   id: string;
   /** 설정된 표시명. 속성 부재 = 기본 이름 (`key`), 빈 문자열 = 명시적 빈 이름. */
   label?: string;
+  /**
+   * 계열 칸이 없는 group 의 하나뿐인 시리즈 — 값 열의 이름 (ADR-352: 「series」 대신 무엇의 값인지 보인다).
+   * columns 형태의 시리즈 이름이 값 열 key 인 것과 같다. identity (`key` · `id`) 는 그대로다.
+   */
+  valueName?: string;
   /** 팔레트 인덱스 (seriesCount 로 modulo 됨, 또는 검증된 토큰 인덱스) */
   seriesIndex: number;
   /**
@@ -274,6 +279,9 @@ export function buildSeriesGrid(
     });
   }
 
+  const valueName = props.metric
+    ? (resolveFieldRef(props.metric) ?? undefined)
+    : undefined;
   const accumulate = (series: SeriesData, ci: number, raw: unknown): void => {
     const value = toFiniteNumber(raw);
     if (value === null) return;
@@ -361,9 +369,12 @@ export function buildSeriesGrid(
     }
 
     const seriesKey = props.color ? toLabel(readField(row, props.color)) : "";
-    const series =
-      seriesByKey.get(seriesKey) ??
-      addSeries(seriesKey, seriesIdentity("group", seriesKey));
+    let series = seriesByKey.get(seriesKey);
+    if (!series) {
+      series = addSeries(seriesKey, seriesIdentity("group", seriesKey));
+      // (계열 칸이 있는데 그 행의 값이 빈 것은 값 열 이름이 아니다 — 다른 시리즈와 나란한 한 묶음이다.)
+      if (!props.color && valueName) series.valueName = valueName;
+    }
     accumulate(series, ci, readField(row, props.metric));
     if (withExtras) extrasOf(series, ci, row);
   }
@@ -551,9 +562,14 @@ export function readSeriesKey(
   return props.color ? toLabel(readField(row, props.color)) : "";
 }
 
-/** 시리즈 표시명 — 설정 label (빈 문자열 포함) > 원본 키 > 기본 이름. */
-export function seriesLabel(series: SeriesData, fallback: string): string {
-  return series.label ?? (series.key || fallback);
+/**
+ * 시리즈 표시명 — 설정 label (빈 문자열 포함) > 원본 키 > `fallback` (그 종류가 정한 말 — 「Value」) > 값 열 이름
+ * (계열 칸이 없을 때) > 「series」.
+ */
+export function seriesLabel(series: SeriesData, fallback?: string): string {
+  return (
+    series.label ?? (series.key || (fallback ?? series.valueName ?? "series"))
+  );
 }
 
 export interface ValueExtent {
@@ -704,6 +720,26 @@ export function firstReferenceValue(
   return presentation.referenceLines.find(
     (line) => (line.axis === "x") === (axis === "x"),
   )?.value;
+}
+
+/**
+ * 지금 문서가 그리는 쌓기 — scene (극좌표) · layout · 실행 데이터가 같이 읽는다. `seriesCount` 는 숨김 전 시리즈 수.
+ *
+ * - 시리즈가 하나거나 `stackType` 을 읽지 않는 종류 (line · radar · scatter) 는 쌓지 않는다.
+ * - radial 은 `dodged` 여도 한 고리에 호를 이어 그리므로 값 범위를 합으로 잡아야 한다 (계열 하나의 최댓값이면 뒤
+ *   계열의 호가 사라졌다).
+ */
+export function chartStackMode(
+  props: Pick<ChartProps, "chartType" | "stackType">,
+  seriesCount: number,
+): StackMode {
+  const { chartType, stackType } = props;
+  if (seriesCount <= 1) return "none";
+  if (chartType === "line" || chartType === "radar" || chartType === "scatter")
+    return "none";
+  if (chartType === "radial")
+    return stackType === "expand" ? "expand" : "stacked";
+  return stackType !== "dodged" ? stackType : "none";
 }
 
 /** 누적 — 한 범주 안의 시리즈 순서대로 [시작, 끝] 구간을 만든다. */

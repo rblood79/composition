@@ -222,6 +222,8 @@ export interface VisibilityCondition {
   any?: VisibilityCondition[];
   key?: string;
   equals?: string | number | boolean;
+  /** 이 값만 아니면 통과 (값이 없어도 통과 — 기본 켬인 boolean 을 끈 것만 가릴 때). */
+  notEquals?: string | number | boolean;
   oneOf?: Array<string | number | boolean>;
   truthy?: boolean;
 }
@@ -272,6 +274,8 @@ export interface PropContract {
      * 마다 다르다 — ADR-306). 필드의 `visibleWhen` 과 같은 판정이고, 숨긴 항목도 저장 값으로는 유효하다.
      */
     visibleWhen?: VisibilityCondition;
+    /** 저장값의 자기 항목이 숨었을 때 이 항목이 대신 선택으로 보이는 값들 (저장값은 바꾸지 않는다). */
+    aliases?: readonly string[];
   }>;
   /** number 전용 — min · max 가 둘 다 있으면 패널이 슬라이더로 편집한다. */
   min?: number;

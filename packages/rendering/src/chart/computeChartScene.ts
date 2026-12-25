@@ -15,7 +15,8 @@ import {
 import type { ChartSceneCell } from "./selection";
 import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
-import { buildAxes } from "./axes";
+import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
+import { buildAxes, fadeGridRows } from "./axes";
 import type { AxesInput } from "./axes";
 import { buildPolarAxes } from "./polarAxes";
 import { angleScale, radiusScale } from "./polar";
@@ -91,6 +92,7 @@ import {
 } from "./scales";
 import {
   firstReferenceValue,
+  chartStackMode,
   gridSeriesCount,
   referenceValues,
   referenceXAt,
@@ -115,7 +117,6 @@ import {
   chartTooltipTargets,
 } from "./tooltip";
 import type { TooltipScene } from "./types";
-import type { StackMode } from "./series";
 import type {
   ChartDiagnostic,
   ChartLabelFormatter,
@@ -283,12 +284,7 @@ function computePolarScene(
   // R8 — radar 는 `stackType` 을 **무시한다**. 다각형은 시리즈끼리 겹쳐 보이는 것이
   //   표현이라 누적할 축이 없다 (Recharts `Radar` 도 stackId 를 받지 않는다).
   //   radial 은 호가 쌓이므로 누적이 뜻을 갖는다 (shadcn `chart-radial-stacked`).
-  const stackMode: StackMode =
-    props.chartType === "radial" &&
-    gridSeriesCount(grid) > 1 &&
-    props.stackType !== "dodged"
-      ? props.stackType
-      : "none";
+  const stackMode = chartStackMode(props, gridSeriesCount(grid));
   const references = referenceValues(
     { referenceLines: input.referenceLines },
     props.chartType,
@@ -457,9 +453,7 @@ function computePolarScene(
       radialRings.length > 0
         ? buildRingTooltip({
             rings: radialRings,
-            seriesKeys: grid.series.map((series) =>
-              seriesLabel(series, "series"),
-            ),
+            seriesKeys: grid.series.map((series) => seriesLabel(series)),
             center,
             formatValue: input.formatValue,
           })
@@ -638,11 +632,16 @@ function computeSceneOf(
       view?.hiddenSeries !== undefined
         ? { ...props, defaultHiddenSeries: view.hiddenSeries }
         : props;
-    if (family)
-      return withRoleWarnings(
-        family.buildScene(familyProps, rows, size, metrics),
-        roleDiagnostics,
-      );
+    if (family) {
+      const drawn = family.buildScene(familyProps, rows, size, metrics);
+      // 격자 끝 흐림 (ADR-352 `gridFade`) — family 의 가로 격자선 (`axes[].grid`) 에도 직교 차트와 같은 stop.
+      const faded =
+        familyProps.gridFade === true &&
+        CHART_GRID_FADE_FAMILY.has(familyProps.chartType)
+          ? { ...drawn, axes: fadeGridRows(drawn.axes, metrics.gridFade) }
+          : drawn;
+      return withRoleWarnings(faded, roleDiagnostics);
+    }
     const frame = chartFrame(size, metrics);
     if (!chartFamilyAvailable(familyId))
       return chartEmptyScene(
@@ -1523,7 +1522,7 @@ function scatterTargets(
         title: grid.categories[ci] ?? "",
         entries: [
           {
-            label: seriesLabel(series, "series"),
+            label: seriesLabel(series),
             text: formatValue(point.raw),
             series: series.seriesIndex,
           },
@@ -1589,7 +1588,7 @@ function scatterGroupTargets(
       group.categories.add(ci);
       group.points.push(scatterActivePoint(grid, si, ci, at, look));
       group.entries.push({
-        label: seriesLabel(series, "series"),
+        label: seriesLabel(series),
         text: formatValue(point.raw),
         series: series.seriesIndex,
       });

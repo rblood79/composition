@@ -678,7 +678,42 @@ export interface ChartSourceColumn {
   /** 필드 색인에 등록되는 id (컬렉션 schema 의 필드). 결과 schema 의 집계 열은 없다 — key 로 저장한다. */
   id?: string;
   type: "number" | "string" | "date" | "other";
+  /** 컬렉션의 키 필드 (`keyField`) — 행 식별자라 자동 지정에서 뒤로 미룬다. `id` 라는 이름의 열도 같다. */
+  identifier?: true;
 }
+
+/** 시간 스케일 (`dimensionScale: time`) 을 읽는 종류 — 그 밖의 종류에 남으면 그리지 못한다 (ADR-216). */
+export const CHART_TIME_SCALE_TYPES: ReadonlySet<string> = new Set([
+  "line",
+  "area",
+  "scatter",
+]);
+
+/**
+ * 종류를 바꿀 때 X 스케일이 따라 바뀌는 조각. 새 산점도는 날짜 표본과 시간 스케일로 시작하므로 (ADR-352):
+ * 시간 스케일을 못 읽는 종류로 가면 `category` 를, 산점도로 오면 X 열이 날짜일 때 `time` 을 쓴다 (왕복해도 그대로
+ * 그려진다). 끄는 값은 지우지 않고 적는다 — 컴포넌트의 instance 는 지우면 원본의 `time` 을 다시 물려받는다.
+ */
+export function chartTypeScalePatch(
+  props: Readonly<Record<string, unknown>>,
+  chartType: string,
+  rows: readonly ChartRow[],
+): { dimensionScale?: "time" | "category" } {
+  if (props.dimensionScale === "time")
+    return CHART_TIME_SCALE_TYPES.has(chartType)
+      ? {}
+      : { dimensionScale: "category" };
+  if (chartType !== "scatter") return {};
+  const key = fieldKey(
+    props.dimension ?? chartRoleDef("dimension")?.defaultField,
+  );
+  const column = chartColumnsOfRows(rows).find((own) => own.key === key);
+  return column?.type === "date" ? { dimensionScale: "time" } : {};
+}
+
+/** 행 식별 열 — 값이 측정치가 아니다 (자동 지정은 다른 후보가 없을 때만 쓴다). */
+const isIdentifier = (column: ChartSourceColumn): boolean =>
+  column.identifier === true || column.key === "id";
 
 /**
  * 컬렉션 schema 의 필드 형 (`DATA_FIELD_TYPES`) → Chart 열 형. 숫자 · 날짜 · 글자만 — 그 밖 (boolean · 목록 ·
@@ -752,7 +787,41 @@ export function reconcileChartRoles(input: {
     column.id ? `#${column.id}` : column.key;
   const patch: Record<string, unknown> = {};
   const taken = new Set<string>();
-  const roles = chartActiveForm(props).roles;
+  // ADR-352 — 산점도의 X 스케일은 원천의 열을 따른다 (새 산점도는 날짜 표본과 시간 스케일로 시작한다): X 로 읽히는
+  //   열이 날짜면 시간, 숫자면 숫자. 읽히는 열이 없으면 (원천이 바뀌었다) 숫자 열이 X · Y 를 채울 만큼 (둘, 식별 열
+  //   제외) 있으면 숫자, 아니고 날짜 열이 있으면 시간 (사용자 결정 2026-12-25 「권장안 대로」 — 산점도는 두 수치의
+  //   관계다). 지금 스케일은 따르지 않는다 — 같은 표는 어느 경로로 와도 같게 잡힌다. 이 값이 X 가 받는 형
+  //   (`chartRoleAccepts`) 을 정하므로 역할보다 먼저 정한다.
+  let shaped = props;
+  if (props.chartType === "scatter") {
+    const fallback = chartRoleDef("dimension")?.defaultField;
+    // (크기 역할이 가져갈 열 — 적어 둔 값, 없으면 기본 열 이름.)
+    const sized = byRef(
+      props.sizeField ?? chartRoleDef("sizeField")?.defaultField,
+    );
+    // (해제 — 지금 가리키는 열이 표본에 없으면 X 가 돌아갈 표본 열로 본다.)
+    const held =
+      byRef(props.dimension ?? fallback) ??
+      (sample ? byRef(sample.dimension ?? fallback) : undefined);
+    const time =
+      held?.type === "date"
+        ? true
+        : held?.type === "number"
+          ? false
+          : columns.some((column) => column.type === "date") &&
+            columns.filter(
+              (column) =>
+                column.type === "number" &&
+                !isIdentifier(column) &&
+                column !== sized,
+            ).length < 2;
+    if (time !== (props.dimensionScale === "time")) {
+      // (끄는 값도 적는다 — instance 는 지우면 원본의 `time` 을 물려받는다.)
+      patch.dimensionScale = time ? "time" : "category";
+      shaped = { ...props, dimensionScale: patch.dimensionScale };
+    }
+  }
+  const roles = chartActiveForm(shaped).roles;
   // 먼저 그대로 둘 역할의 열을 잡아 둔다 (자동 지정이 그 열을 다시 주지 않게).
   const keep = new Set<string>();
   for (const roleUse of roles) {
@@ -762,7 +831,7 @@ export function reconcileChartRoles(input: {
     const refs = Array.isArray(value) ? value : [value];
     const found = refs.map(byRef);
     // 형이 맞는 열일 때만 — 숫자 역할이 글자 열을 가리키면 다시 연결해도 그대로 남았다 (Phase 5 live).
-    const accepts = chartRoleAccepts(props, roleUse);
+    const accepts = chartRoleAccepts(shaped, roleUse);
     if (
       refs.length > 0 &&
       found.every((column) => column !== undefined && fits(column, accepts))
@@ -774,7 +843,7 @@ export function reconcileChartRoles(input: {
   for (const roleUse of roles) {
     const def = chartRoleDef(roleUse.role);
     if (!def || keep.has(roleUse.role)) continue;
-    const accepts = chartRoleAccepts(props, roleUse);
+    const accepts = chartRoleAccepts(shaped, roleUse);
     const fromSample =
       sample?.[roleUse.role] ?? (sample ? def.defaultField : undefined);
     const sampleRefs = Array.isArray(fromSample) ? fromSample : [fromSample];
@@ -787,9 +856,23 @@ export function reconcileChartRoles(input: {
       patch[roleUse.role] = sample[roleUse.role];
       continue;
     }
-    const free = columns.filter(
+    const fitting = columns.filter(
       (column) => !taken.has(column.key) && fits(column, accepts),
     );
+    const measured = fitting.filter((column) => !isIdentifier(column));
+    // 식별 열을 빼고도 남은 필수 숫자 역할 (X · Y) 을 다 채울 수 있을 때만 뺀다 — 모자라면 열 순서대로.
+    const needed =
+      accepts === "number"
+        ? roles
+            .slice(roles.indexOf(roleUse))
+            .filter(
+              (own) =>
+                own.required &&
+                !keep.has(own.role) &&
+                chartRoleAccepts(shaped, own) === "number",
+            ).length
+        : 1;
+    const free = measured.length >= Math.max(1, needed) ? measured : fitting;
     if (!roleUse.required || free.length === 0) {
       patch[roleUse.role] = undefined;
       continue;

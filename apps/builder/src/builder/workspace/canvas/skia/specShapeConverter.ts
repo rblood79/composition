@@ -137,6 +137,9 @@ const TRANSPARENT = Float32Array.of(0, 0, 0, 0);
 /** `baseline: "bottom"` 글자의 줄 상자 가운데 ↔ alphabetic baseline 거리 (em) — 문서 기본 서체 Pretendard 기준. */
 const BOTTOM_BASELINE_EM = 0.35;
 
+/** `baseline: "hanging"` 글자의 y ↔ alphabetic baseline 거리 (em) — DOM 이 만드는 hanging 기준선 (ascent × 0.8, Pretendard 0.952). */
+const HANGING_BASELINE_EM = 0.76;
+
 /**
  * PathShape 의 채우기 gradient → shader 입력. 같은 색에 stop 마다 다른 alpha 를 준다 (`fillAlpha` 를
  * 곱한다) — 색 해석은 단색 채우기와 같은 `colorValueToFloat32` 라 토큰 · rgba · hex8 알파가 그대로다.
@@ -1028,6 +1031,15 @@ export function specShapesToSkia(
           paddingTop = Math.max(
             0,
             shape.y - lineHeightPx / 2 - fontSize * BOTTOM_BASELINE_EM,
+          );
+        } else if (shape.baseline === "hanging") {
+          // y = DOM `dominant-baseline: hanging` (차트 눈금 · 위 끝 라벨). 줄 상자 위 끝으로 읽으면 글자가
+          //   Preview 보다 약 3px (12px 글자) 아래였다 (2026-12-26).
+          paddingTop = Math.max(
+            0,
+            shape.y +
+              fontSize * (HANGING_BASELINE_EM - BOTTOM_BASELINE_EM) -
+              lineHeightPx / 2,
           );
         }
         const paddingBottom = Math.max(
