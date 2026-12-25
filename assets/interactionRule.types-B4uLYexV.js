@@ -1,0 +1,1 @@
+function e(e){if(typeof e!=`object`||!e)return!1;let t=e;return t.type===`interaction`&&typeof t.id==`string`&&typeof t.elementId==`string`&&typeof t.trigger==`string`&&Array.isArray(t.actions)&&t.actions.length>0&&t.actions.every(e=>typeof e==`object`&&!!e)}export{e as t};

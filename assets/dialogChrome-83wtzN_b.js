@@ -1,0 +1,1 @@
+var e={en:`Dismiss`,ko:`무시`};export{e as t};

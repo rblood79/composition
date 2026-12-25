@@ -1,1 +1,0 @@
-import{i as e}from"./rolldown-runtime-COiEfhsA.js";import{Fn as t,km as n}from"./publish-DlA8JkgQ.js";import{a as r}from"./delegatedDom.components-CAfJYHxQ.js";var i=e(n(),1),a=(e,n)=>{let{key:a,...o}=t(e);return(0,i.createElement)(r,{key:a,markerProps:{...o,style:{display:`contents`}},element:n})};export{a as t};

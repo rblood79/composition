@@ -1,0 +1,1 @@
+import{o as e}from"./rolldown-runtime-BCiCTKAo.js";import{Fa as t}from"./aria-runtime-DvnCKdB2.js";var n=(0,e(t(),1).createContext)(null);export{n as t};

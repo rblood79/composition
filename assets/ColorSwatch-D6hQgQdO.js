@@ -1,1 +1,0 @@
-import{ir as e}from"./aria-runtime-DPkRSuA9.js";import{t}from"./jsx-runtime-BB9-612F.js";var n=t();function r(t){let r=typeof t.className==`string`?t.className:``;return(0,n.jsx)(e,{...t,className:r?`react-aria-ColorSwatch ${r}`:`react-aria-ColorSwatch`})}export{r as t};

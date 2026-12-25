@@ -1,1 +1,0 @@
-import{Ii as e,Ui as t,jo as n}from"./publish-DlA8JkgQ.js";var r=e(),i={en:{completed:`Completed`,current:`In progress`,upcoming:`Upcoming`},ko:{completed:`완료`,current:`진행 중`,upcoming:`예정`}};function a(e){let a=t(i)[e.status];return a?(0,r.jsx)(n,{children:a}):null}export{a as CatalogTimelineStatus};

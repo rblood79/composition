@@ -1,1 +1,0 @@
-import{n as e}from"./colorAliases-CxHSRsEi.js";var t=1e3,n={S:14,M:18,L:20,XL:24},r=e[300],i={en:`Pending`,ko:`대기 중`},a=new Set([`Button`,`ActionButton`]);function o(e,t){return a.has(e)&&t.isPending===!0}function s(e){return{diameter:n[typeof e==`string`?e.toUpperCase():`M`]??n.M,strokeWidth:2,trackAlpha:r}}export{s as i,i as n,o as r,t};

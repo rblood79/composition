@@ -1,0 +1,1 @@
+import{Ii as e,wi as t}from"./publish-DGlE3VHN.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,className:`react-aria-Text`})}export{r as t};
