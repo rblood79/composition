@@ -12,4 +12,6 @@ beforeAll(async () => {
   if (typeof window !== "undefined" && typeof window.HTMLElement !== "function")
     return;
   await import("../../../../packages/shared/src/catalog/runtime/domFullInstall");
-});
+  // (The whole DOM runtime is transformed on first import: past the 10 s hook default on a
+  //  loaded machine — the same work a static import does without a limit.)
+}, 60_000);
