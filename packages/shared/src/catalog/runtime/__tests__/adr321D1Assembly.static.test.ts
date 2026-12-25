@@ -27,16 +27,17 @@ const hook = components.slice(
   components.indexOf("\n}\n", hookStart) + 2,
 );
 const outsideHook = components.replace(hook, "");
-const dom = here("../delegatedDom.runtime.ts");
+// (ADR-353 — the StepList renderers are the `steps` DOM family's.)
+const dom = here("../dom/delegated.steps.ts");
 const block = (from: string, to: string) => {
   const start = dom.indexOf(from);
   return start < 0 ? "" : strip(dom.slice(start, dom.indexOf(to, start)));
 };
 const renderers = [
-  block("  steplist: {", "  eventcalendar: {"),
-  block("  step: {", "  rating: {"),
+  block("  steplist: {", "  step: {"),
+  block("  step: {", "  stepper: {"),
   block("  stepper: {", "  steppanel: {"),
-  block("  steppanel: {", "  cardview: {"),
+  block("  steppanel: {", "\n};"),
 ];
 const rest = [
   "../stepList.ts",

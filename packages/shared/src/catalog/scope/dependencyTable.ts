@@ -21,6 +21,8 @@ export interface DependencyDefinition {
   readonly root?: string;
   /** Definitions its part rules name (`child.definitionId` · `child.via`). */
   readonly parts?: readonly string[];
+  /** The DOM families its records look up (`runtime/domFamilyPlan.ts` — none: the core draws it). */
+  readonly dom?: readonly string[];
 }
 
 export interface DependencyTemplate {
@@ -98,6 +100,37 @@ export function closeLibraryScope(
   table: CatalogDependencyTable,
   seeds: LibraryScopeSeeds,
 ): CatalogLibraryScope {
+  const { definitions, templates, rules } = closeOver(table, seeds, true);
+  return {
+    key: libraryScopeKey(definitions, templates, rules),
+    definitions:
+      definitions as ReadonlySet<string> as ReadonlySet<LibraryDefinitionId>,
+    templates:
+      templates as ReadonlySet<string> as ReadonlySet<LibraryTemplateId>,
+    rules,
+  };
+}
+
+/**
+ * The definitions a document's records can be instances of: what `seeds` name, what their template
+ * trees hold, and the origins a type's code opens. A part rule's child is a selector — it applies values
+ * to a child that is there and makes none — so it is not followed here (it is in the library scope
+ * because a library must hold the definition a rule names). The DOM a document needs is these
+ * definitions' (`requiredSetOf` → `domFamilies`).
+ */
+export function instantiatedDefinitions(
+  table: CatalogDependencyTable,
+  seeds: LibraryScopeSeeds,
+): ReadonlySet<string> {
+  return closeOver(table, seeds, false).definitions;
+}
+
+function closeOver(
+  table: CatalogDependencyTable,
+  seeds: LibraryScopeSeeds,
+  /** Follow a definition's part-rule children (the library scope) or not (instantiation). */
+  withParts: boolean,
+): { definitions: Set<string>; templates: Set<string>; rules: Set<string> } {
   const definitions = new Set<string>();
   const templates = new Set<string>();
   const rules = new Set<string>();
@@ -126,7 +159,8 @@ export function closeLibraryScope(
     if (definitionId !== undefined) {
       const definition = table.definitions[definitionId]!;
       if (definition.root) addTemplate(definition.root);
-      for (const part of definition.parts ?? []) addDefinition(part);
+      if (withParts)
+        for (const part of definition.parts ?? []) addDefinition(part);
       if (!opened.has(definition.name)) {
         opened.add(definition.name);
         const declared = Object.hasOwn(table.opened, definition.name)
@@ -146,14 +180,7 @@ export function closeLibraryScope(
     const owner = owners.get(template.root);
     if (owner) addDefinition(owner);
   }
-  return {
-    key: libraryScopeKey(definitions, templates, rules),
-    definitions:
-      definitions as ReadonlySet<string> as ReadonlySet<LibraryDefinitionId>,
-    templates:
-      templates as ReadonlySet<string> as ReadonlySet<LibraryTemplateId>,
-    rules,
-  };
+  return { definitions, templates, rules };
 }
 
 /** The type names of `scope`'s definitions (what its DOM · type code is installed for). */

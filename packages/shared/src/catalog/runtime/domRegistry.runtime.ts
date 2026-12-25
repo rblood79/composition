@@ -1,128 +1,32 @@
-import { Avatar } from "../../components/Avatar";
-
-import { Badge } from "../../components/Badge";
-
-import { Breadcrumb } from "../../components/Breadcrumb";
-
-import { Breadcrumbs } from "../../components/Breadcrumbs";
-
-import { Chart } from "../../components/Chart";
-
-import { Dialog } from "../../components/Dialog";
-
-import { DialogTrigger } from "../../components/DialogTrigger";
-
-import { ContextualHelp } from "../../components/ContextualHelp";
-
-import { FieldLabel } from "../../components/FieldLabel";
-
-// (S2 체크리스트 §4.1, 2026-11-23: the DropZone through its FileUpload intake — a drop goes to the
-//  nearest FileUpload's queue and its `isDisabled` disables the zone, as `FileTriggerIntake` does for the
-//  FileTrigger. Outside a FileUpload it is the plain DropZone.)
-import { DropZoneIntake } from "../../upload/intakeAdapters";
-
-import { FileUpload } from "../../components/FileUpload";
-
-import { GridList, GridListItem } from "../../components/GridList";
-
 import { Icon } from "../../components/Icon";
-
-import { ListBox, ListBoxItem } from "../../components/ListBox";
-
-import { MenuButton } from "../../components/Menu";
-
-import { CatalogMenubarMenuTrigger } from "./menubar.components";
-
-import { Modal } from "../../components/Modal";
-
-import { CatalogPopover } from "./CatalogPopover";
-
-import { ProgressCircle } from "../../components/ProgressCircle";
-
-import { StatusLight } from "../../components/StatusLight";
-
-import { Tab, Tabs } from "../../components/Tabs";
-
-import { Tag, TagGroup } from "../../components/TagGroup";
-
-import { Tooltip } from "../../components/Tooltip";
-
-import { TooltipTrigger } from "../../components/TooltipTrigger";
-
-import { Tree } from "../../components/Tree";
 
 import { type ElementType } from "react";
 
-import {
-  Column as RacColumn,
-  Row as RacRow,
-  TableBody as RacTableBody,
-  TableFooter as RacTableFooter,
-  TableHeader as RacTableHeader,
-} from "react-aria-components/Table";
-
-import {
-  CatalogKeyboard,
-  CatalogTable,
-  CatalogTableCell,
-} from "./domRegistry.components";
 import {
   deriveDelegatingInternalRenderers,
   deriveDelegatingRacRenderers,
 } from "./renderFacetDeclaration";
 export { RESIZABLE_TABLE_STYLE } from "./domRegistry.base";
 
+/**
+ * The internal renderers (a binding's `source.renderer` → the component that draws it). `icon` is every
+ * document's; the rest come with their DOM family (ADR-353 — `dom/<family>.ts`, added by
+ * `installCatalogInternalRenderers`). Nothing here imports a family.
+ */
+const internalRenderers: Record<string, ElementType | undefined> = {
+  icon: Icon,
+};
+
+/** ADR-353 — adds a family's internal renderers (`domInstall.ts` calls it; idempotent). */
+export function installCatalogInternalRenderers(
+  entries: Readonly<Record<string, ElementType>>,
+): void {
+  Object.assign(internalRenderers, entries);
+}
+
 export const INTERNAL_RENDERERS: Readonly<
   Record<string, ElementType | undefined>
-> = {
-  icon: Icon,
-  keyboard: CatalogKeyboard,
-  chart: Chart,
-  badge: Badge,
-  statuslight: StatusLight,
-  avatar: Avatar,
-  progresscircle: ProgressCircle,
-  listbox: ListBox,
-  // ADR-234 Phase 3 — ListBox 정적 자식 (ListBoxItem instance).
-  listboxitem: ListBoxItem,
-  menu: MenuButton,
-  tabs: Tabs,
-  // ADR-234 Phase 3 — TabList 정적 자식 (Tab instance). RAC Tab 이라 render props 를 받는다.
-  tab: Tab,
-  taggroup: TagGroup,
-  tag: Tag,
-  gridlist: GridList,
-  // ADR-234 Phase 3e — GridList 정적 자식 (GridListItem instance).
-  gridlistitem: GridListItem,
-  breadcrumbs: Breadcrumbs,
-  // ADR-237 Phase 3 — Breadcrumbs 정적 자식 (Breadcrumb instance). RAC Breadcrumb + Link, render props 를 받는다.
-  breadcrumb: Breadcrumb,
-  tree: Tree,
-  // ADR-256 Phase 5i: RAC Table from its node tree (the reference's `Table > TableHeader > Column`,
-  // `TableBody > Row > Cell`); a bound Table's rows are its projected records (`catalogBoundRows`).
-  table: CatalogTable,
-  tableheader: RacTableHeader,
-  column: RacColumn,
-  tablebody: RacTableBody,
-  // (ADR-315 Phase 5 증분 5c — the totals row's footer: RAC's, its rows outside selection · sort.)
-  tablefooter: RacTableFooter,
-  row: RacRow,
-  // ADR-315 Phase 5 — the expand button of a grouped · nested row in its Table's `treeColumn`.
-  cell: CatalogTableCell,
-  dialog: Dialog,
-  dialogtrigger: DialogTrigger,
-  // ADR-259 Phase 3: S2 ContextualHelp (RAC DialogTrigger) · a field's label row.
-  contextualhelp: ContextualHelp,
-  fieldlabel: FieldLabel,
-  modal: Modal,
-  popover: CatalogPopover,
-  tooltip: Tooltip,
-  // ADR-255: the Tooltip origin's root.
-  tooltiptrigger: TooltipTrigger,
-  menutrigger: CatalogMenubarMenuTrigger,
-  dropzone: DropZoneIntake,
-  fileupload: FileUpload,
-};
+> = internalRenderers;
 
 /**
  * ADR-234 Phase 3 — internal renderer 중 RAC collection item 을 그대로 감싸 render props (`style` ·

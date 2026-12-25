@@ -22,14 +22,15 @@ const outsideHook = file
   .replace(hook, "")
   .replace(/^import[\s\S]*?from "[^"]+";$/gm, "");
 const component = strip(here("../../../components/Resizable.tsx"));
-const dom = here("../delegatedDom.runtime.ts");
+// (ADR-353 — the Resizable renderers are the `resizable` DOM family's.)
+const dom = here("../dom/delegated.resizable.ts");
 const block = (from: string, to: string) => {
   const start = dom.indexOf(from);
   return start < 0 ? "" : strip(dom.slice(start, dom.indexOf(to, start)));
 };
 const renderers = [
   block("  resizablepanelgroup: {", "  resizablehandle: {"),
-  block("function resizableRuntimePanels(", "const container ="),
+  block("function resizableRuntimePanels(", "export const DELEGATED_RESIZABLE"),
 ];
 /** ARIA names in code — attribute keys (`"aria-x":` · `aria-x=`), not prose. */
 const ariaNames = (code: string) =>

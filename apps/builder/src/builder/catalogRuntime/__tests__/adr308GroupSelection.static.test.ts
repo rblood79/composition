@@ -42,12 +42,22 @@ const KEPT: ReadonlyMap<string, [number, string]> = new Map([
     "packages/shared/src/catalog/runtime/domBinding.runtime.ts",
     [1, "a Components page sample Radio's orphan host"],
   ],
+  // (ADR-353 — the delegated bindings live in their DOM family modules; the seven reads that were
+  //  `delegatedDom.runtime.ts`'s are these three files'.)
   [
-    "packages/shared/src/catalog/runtime/delegatedDom.runtime.ts",
+    "packages/shared/src/catalog/runtime/dom/delegated.toggle.ts",
     [
-      7,
-      "standalone Switch · Radio · Checkbox · ToggleButton · Card · Disclosure (RAC's own state) and the generic own-state reads",
+      5,
+      "standalone Switch · Radio · Checkbox · ToggleButton (RAC's own state) and the generic own-state reads",
     ],
+  ],
+  [
+    "packages/shared/src/catalog/runtime/dom/delegated.card.ts",
+    [1, "a standalone Card (RAC's own state)"],
+  ],
+  [
+    "packages/shared/src/catalog/runtime/dom/delegated.disclosure.ts",
+    [1, "a standalone Disclosure (RAC's own state)"],
   ],
   [
     "packages/shared/src/catalog/runtime/delegatedDom.base.ts",

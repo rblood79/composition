@@ -1,24 +1,5 @@
-import {
-  catalogCommandKeywords,
-  catalogCommandOwner,
-} from "./commandMenu.components";
 import { catalogOtpDeviceStyle } from "./otpInputLayout";
-import {
-  PASSWORD_VISIBILITY_SLOT,
-  PasswordVisibilityButton,
-  PasswordVisibilityInput,
-  usePasswordGlyphName,
-} from "./passwordVisibility.components";
-import { OtpCodeInput } from "./otpInput.components";
-import {
-  CatalogCarouselAutoplayButton,
-  CatalogCarouselAutoplayLabel,
-  CatalogCarouselIndicators,
-  CatalogCarouselPageButton,
-} from "./carousel.components";
 import { catalogCarouselControlOf } from "./carouselLayout";
-import { TreeIssue } from "./treeIssue.components";
-import { CatalogSheetTrigger } from "./sheetTrigger.components";
 import { catalogHasMainSlot, catalogLandmarkOf } from "./landmarks";
 import { CatalogLandmarkElement } from "./landmarks.components";
 import { catalogHasDisplayedLayout } from "./layoutParticipation";
@@ -31,21 +12,13 @@ import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
 import { ganttAddTaskTrigger, ganttAxisPart } from "../resolution/ganttGroup";
 import { ganttViewStore } from "./ganttSlots";
-import { Gantt, type GanttProps } from "../../components/Gantt";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
-import {
-  CatalogCascaderCrumbText,
-  CatalogCascaderCount,
-  CatalogCascaderOwnLabel,
-} from "./cascader.components";
-import { CascaderValue } from "../../components/Cascader";
 import type { CatalogFilterBarAccess } from "./filterBarAccess";
 import type { CatalogCascaderLevels } from "./cascaderLevels";
 import { catalogResizableLayout } from "./resizablePanels";
 import { catalogStepDomStyle } from "./stepList";
 import { catalogTimelineDomStyle } from "./timeline";
 import { TIMELINE_COLORS } from "../rule/timeline";
-import { CatalogTokenFieldError } from "./tokenField.components";
 import { catalogSkeletonText } from "./skeletonAnimation";
 import {
   catalogActionBadgeLineCss,
@@ -54,30 +27,12 @@ import {
 import { catalogToggleItemHelpRefs } from "../rule/toggleLayout";
 import { activeComponentRulesTable } from "../designSystem/active";
 import { catalogEffectiveStaticColor } from "./staticBackdrop";
-
-import {
-  SliderThumb as CatalogSliderThumb,
-  SliderTrackBar as CatalogSliderTrackBar,
-  SliderLabelContainer as CatalogSliderLabelContainer,
-  SliderFieldInput as CatalogSliderFieldInput,
-} from "../../components/RangeSlider";
 import { catalogSelectBoxDescriptionHidden } from "./selectBoxPresence";
-import { LinkButton } from "../../components/LinkButton";
-import { LabeledValue } from "../../components/LabeledValue";
 import {
   catalogPickerSelectionHidden,
   catalogPickerSelectionItem,
   PICKER_POPOVER_TYPES,
 } from "./pickerSelection";
-import {
-  CatalogPickerValueContent,
-  CatalogPickerValueTypography,
-  CatalogPickerSelectionSlot,
-} from "./pickerSelection.components";
-import {
-  PICKER_INVALID_ICON,
-  pickerInvalidGlyph,
-} from "../document/pickerTrigger";
 import { catalogS2OverlayPlacement } from "./overlayLayout";
 import { catalogCssFontFamily, DEFAULT_BASE_TYPOGRAPHY } from "./fontDefaults";
 export { catalogS2OverlayPlacement } from "./overlayLayout";
@@ -89,10 +44,6 @@ import {
 } from "./positioning";
 import { parseColor } from "react-aria-components/ColorPicker";
 import {
-  CatalogSharedColorArea,
-  CatalogSharedColorSlider,
-} from "./sharedPicker.components";
-import {
   catalogPickerControlProps,
   catalogSharedColorOf,
 } from "./sharedPicker";
@@ -103,7 +54,6 @@ import {
   catalogSelectionValue,
   CATALOG_OPEN_BODY_TYPES,
   CATALOG_OPEN_TRIGGER_TYPES,
-  INPUT_VALUE,
   IS_OPEN,
   SELECTED_KEYS,
   HIDDEN_SERIES,
@@ -140,9 +90,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-
-import * as RAC from "react-aria-components";
-import { catalogSideNavPart } from "./sideNav.lazy";
+import type * as RAC from "react-aria-components";
 import {
   catalogSideNavChevronGlyphItem,
   catalogSideNavChevronItem,
@@ -150,27 +98,15 @@ import {
   catalogSideNavTextOwner,
 } from "./sideNav";
 
-import { Heading, Label, Text } from "react-aria-components";
-import { TableLoadMoreItem } from "react-aria-components/Table";
-
-import {
-  ActionButton,
-  type ActionButtonProps,
-} from "../../components/ActionButton";
-import { Button } from "../../components/Button";
-
-import { ContextualHelpButton } from "../../components/ContextualHelp";
-import { InlineAlertIcon } from "../../components/InlineAlertIcon";
+import { type ActionButtonProps } from "../../components/ActionButton";
 import { catalogInlineAlertIcon } from "../document/inlineAlertIcon";
+import { InlineAlertIcon } from "../../components/InlineAlertIcon";
 import { CatalogImageBox } from "./imageBox.components";
-import { CatalogImageCoordinator } from "./imageCoordinator.components";
 
 import { Group } from "../../components/Group";
 
 import { Icon } from "../../components/Icon";
 import { Illustration } from "../../components/Illustration";
-import { MeterValue } from "../../components/MeterValue";
-import { ProgressBarValue } from "../../components/ProgressBarValue";
 import { catalogPickerSpinner } from "./pickerSpinner";
 
 import { Slot } from "../../components/Slot";
@@ -178,7 +114,6 @@ import { Slot } from "../../components/Slot";
 import { isBodyType } from "../../domain/predicates";
 import { containerTypeSet } from "../../domain/componentTraits";
 import {
-  CATALOG_COLOR_CHECKER_CSS,
   CATALOG_COLOR_CONTROL_OUTLINE,
   CATALOG_COLOR_CONTROL_OUTLINE_CSS,
   CATALOG_COLOR_SWATCH_BORDER_CSS,
@@ -189,7 +124,6 @@ import {
   tokenToCSSVar,
   type TokenRef,
 } from "@composition/rendering";
-import { CatalogColorHandle } from "./colorHandleDom.runtime";
 import {
   CATALOG_FIELD_BOX_CLASS,
   CATALOG_PREFIX_UNNAMED_FIELDS,
@@ -250,16 +184,7 @@ import {
   type CatalogLength,
 } from "./boxModel";
 
-import {
-  catalogCalendarMonthPickerFormat,
-  catalogCalendarVisibleYears,
-  catalogChildOrder,
-} from "./calendarModel";
-
-import {
-  CatalogCalendarPickerContext,
-  type CatalogCalendarPickerAria,
-} from "./calendarPickerContext";
+import { catalogChildOrder } from "./calendarModel";
 
 import {
   CATALOG_COLOR_CONTROL_TYPES,
@@ -283,7 +208,6 @@ import {
   catalogLinkedActionBarOf,
   catalogSelectionCountOf,
 } from "./actionBarContainer";
-import { CatalogActionBarHost } from "./actionBarHost.components";
 import type { CatalogGroupKeys } from "./groupSelection";
 import {
   CATALOG_DATE_INPUT_NODE_FIELDS,
@@ -298,9 +222,6 @@ import {
   catalogToggleIndicatorElement,
   catalogTypeName,
 } from "./delegatedDom";
-
-import { CatalogNavLink } from "./navRoute.components";
-import { CatalogPreviewTriggerTarget } from "./previewTriggerTarget.components";
 import {
   DELEGATING_INTERNAL_RENDERERS,
   DELEGATING_RAC_RENDERERS,
@@ -357,7 +278,6 @@ import {
 import type { CatalogTableDeviceColumns } from "./virtualListLayout";
 
 import {
-  CATALOG_SLIDER_THICK_TRACK,
   catalogAbsentByValue,
   catalogActionButtonPartAbsent,
   catalogAccordionOf,
@@ -377,7 +297,6 @@ import {
   catalogItemLabels,
   catalogTableRowOfCellContent,
   catalogItemRemoveGlyphItem,
-  catalogProgressFillOwner,
   catalogProgressValueHidden,
   catalogDismissibleDialogOf,
   catalogStateConditions,
@@ -408,24 +327,20 @@ import {
   catalogUnavailableGlyphItem,
   catalogUnavailableGlyphOf,
 } from "./unavailableMenuItem";
-
+import { catalogMoreActionsTrigger } from "./actionMenu";
+import { catalogAlertDialogGlyph } from "./alertDialog";
+// (three name-only wrappers and the InlineAlert glyph: no component of their own — the core's, so a
+//  type that draws one needs no family for it — ADR-353)
 import {
   CatalogAlertGlyph,
   CatalogMoreActionsName,
   CatalogUnavailableGlyph,
 } from "./unavailableMenuItem.components";
-import { catalogMoreActionsTrigger } from "./actionMenu";
-import { catalogAlertDialogGlyph } from "./alertDialog";
 
 import {
   catalogValueRowKey,
   catalogValueTemplateOwner,
 } from "./selectValueTemplate";
-
-import {
-  CatalogSelectValueRowGate,
-  CatalogSelectValueShape,
-} from "./selectValueTemplate.components";
 
 import {
   catalogValueGate,
@@ -434,13 +349,6 @@ import {
 } from "./stateFrames";
 
 import { type CatalogStateStyles } from "./stateStyles";
-
-import {
-  catalogColumnChildren,
-  catalogResizableTracks,
-  CatalogColumnMenuButton,
-  CatalogSortIndicator,
-} from "./tableOperationsDom";
 
 import {
   catalogTableColumnKey,
@@ -498,22 +406,11 @@ import {
   CATALOG_COLUMN_PLACE_PROP,
   resolveTableColumnKey,
 } from "../../collections/resolveCollectionItems";
-
 import {
-  CatalogAutocomplete,
-  CatalogCalendarCell,
-  CatalogCalendarHeaderCell,
-  CatalogCalendarHeading,
-  CatalogDateSegment,
-} from "./domBinding.components";
-import { BUTTON_FORM_FOCUS_ACCEPTS } from "../bindings/Button.binding";
-import {
-  catalogRacOwnsText,
   catalogValueKeysIn,
   catalogValueOwner,
   type CatalogValueTemplate,
 } from "./valueBindings";
-import { TableMenuOrigins } from "./tableMenuOrigin.components";
 import { tableMenuKinds } from "../document/tableActionOrigins";
 import { catalogOwnedPartSource } from "../document/originFork";
 import { openedGanttEditor, isGanttEditor } from "./ganttDialogSurface";
@@ -563,6 +460,18 @@ import {
   DateSegmentPart,
   CalendarCellDate,
 } from "./domBinding.base";
+import { catalogDomPart } from "./domParts";
+// (Every Text is drawn through the picker's value typography scope, and a picker's selection slot is the
+//  same small module — the core's, not a family's: ADR-353 G2.)
+import {
+  CatalogPickerSelectionSlot,
+  CatalogPickerValueTypography,
+} from "./pickerSelection.components";
+import { requireCatalogDom } from "./domFamilyState";
+import { Text } from "react-aria-components/Text";
+import { I18nProvider } from "react-aria-components/I18nProvider";
+import { Provider as RacProvider } from "react-aria-components/slots";
+import { Heading } from "react-aria-components/Heading";
 export {
   CalendarMonthOffset,
   CalendarWeekday,
@@ -595,7 +504,7 @@ const TableTimelineColumn = lazy(
  * The slot a record's RAC part asks its context for: a connected Pagination's page button its
  * page's (`page-<key>` — the resolver's `_paginationSlot`, ADR-335), else the authored `slot`.
  */
-function catalogRecordSlot(node: {
+export function catalogRecordSlot(node: {
   readonly props: Readonly<Record<string, unknown>>;
 }): unknown {
   return node.props._paginationSlot ?? node.props.slot;
@@ -786,41 +695,7 @@ export function repeatTemplatePart(
   });
 }
 
-const NECESSITY_PARTS: ReadonlySet<string> = new Set([
-  "necessity-space",
-  "necessity-icon",
-  "necessity-label",
-]);
-/**
- * S2 `FieldLabel` (`Field.tsx`): the NBSP and the necessity mark (asterisk · "(required)") sit in
- * one `span` (`whiteSpace: nowrap`) after the label text — drawn only when a part shows. The parts
- * stay the Label's nodes (the Canvas lays them out as the Label's inline children; the span has no
- * box, so the geometry is the same).
- */
-function necessityGrouped(children: ReactElement[]): ReactElement[] {
-  const record = (child: ReactElement) => {
-    if (!isValidElement(child) || child.type !== CatalogDomNode) return;
-    const { root, id } = child.props as CatalogDomNodeProps;
-    return root.domInputs.get(id);
-  };
-  const parts = children.filter((child) =>
-    NECESSITY_PARTS.has(String(record(child)?.props.slot ?? "")),
-  );
-  if (!parts.length) return children;
-  const rest = children.filter((child) => !parts.includes(child));
-  return parts.some((child) => !record(child)?.hidden)
-    ? [
-        ...rest,
-        createElement(
-          "span",
-          { key: "necessity", style: { whiteSpace: "nowrap" } },
-          ...parts,
-        ),
-      ]
-    : rest;
-}
-
-type DomBinding = (
+export type DomBinding = (
   node: CatalogConsumerNode,
   style: CSSProperties,
   children: ReactElement[],
@@ -961,7 +836,7 @@ export function useCatalogTableDeviceColumns(): CatalogTableDeviceColumns {
 function CatalogTableDragColumn(): ReactElement {
   const width = useCatalogTableDeviceColumns().drag;
   return createElement(
-    RAC.Column as ElementType,
+    catalogDomPart("RacColumn") as ElementType,
     { "data-drag-column": "", width, minWidth: width },
     createElement("span", { style: VISUALLY_HIDDEN }, "Drag"),
   );
@@ -978,7 +853,7 @@ function CatalogTableSelectionColumn(
   props: Record<string, unknown>,
 ): ReactElement {
   const width = useCatalogTableDeviceColumns().selection;
-  return createElement(RAC.Column as ElementType, {
+  return createElement(catalogDomPart("RacColumn") as ElementType, {
     ...props,
     width,
     minWidth: props.minWidth ?? width,
@@ -998,10 +873,10 @@ function catalogTableDragPart(lower: "tableheader" | "row"): ReactElement {
       key: "catalog:drag-column",
     });
   return createElement(
-    RAC.Cell as ElementType,
+    catalogDomPart("RacCell") as ElementType,
     { key: "catalog:drag-cell", "data-drag-cell": "" },
     createElement(
-      RAC.Button as ElementType,
+      catalogDomPart("RacTableDragButton") as ElementType,
       {
         slot: "drag",
         className: "react-aria-Button catalog-drag-handle",
@@ -1045,7 +920,9 @@ function catalogTableTrackStyle(
       ? `${catalogDeviceScaledCss(CATALOG_DRAG_COLUMN_WIDTH)} ${shared.slice(shared.indexOf(" ") + 1)}`
       : shared;
   // (Phase 4: in a resizable Table the tracks are RAC's column widths — `tableOperationsDom`.)
-  const tracks = resizable ? catalogResizableTracks(derived) : derived;
+  const tracks = resizable
+    ? catalogDomPart("catalogResizableTracks")(derived)
+    : derived;
   return node.bindingId === "tableheader"
     ? ({ "--table-column-tracks": tracks } as CSSProperties)
     : { display: "grid", gridTemplateColumns: tracks };
@@ -1479,7 +1356,7 @@ export const element =
 
 /** An `eye` Icon: inside a password button it turns to `eye-off` while the password is shown. */
 function PasswordAwareIcon(props: Record<string, unknown>) {
-  const name = usePasswordGlyphName(String(props.iconName));
+  const name = catalogDomPart("usePasswordGlyphName")(String(props.iconName));
   return createElement(Icon, {
     ...props,
     iconName: name,
@@ -1621,28 +1498,12 @@ function withTokenRefs<T extends object>(copy: T, source: object): T {
   return copy;
 }
 
-const bindings: Readonly<Record<string, DomBinding>> = {
+/**
+ * The DOM bindings every document uses (ADR-353 — the rest are family modules, `dom/bindings.<family>.ts`,
+ * that `installCatalogDomBindings` adds; nothing here imports a family).
+ */
+const bindings: Record<string, DomBinding> = {
   composite: element("div"),
-  // ADR-335 Phase 3 — a Gantt: the RAC-shaped `components/Gantt.tsx` (its parts' slots from the view
-  //  the controller writes — `ganttViewStore`; empty until it loads, and outside a running Preview).
-  gantt: (node, style, children, _context, root) =>
-    createElement(
-      Gantt,
-      {
-        key: node.id,
-        "data-catalog-id": node.id,
-        slot: catalogDomSlot(node),
-        // (Its written style only — the rule's box is the generated sheet's `.react-aria-Gantt`, as
-        //  for a type drawn by its rule, `ruleDom`.)
-        style: root ? authoredStyle(root, node) : style,
-        defaultScale: node.props.defaultScale as string | undefined,
-        isReadOnly: node.props.isReadOnly === true,
-        size: typeof node.props.size === "string" ? node.props.size : undefined,
-        handleVariant: node.props.handleVariant === "pill" ? "pill" : "line",
-        ...(root ? { viewSource: ganttViewStore(root, node.id) } : {}),
-      } as GanttProps,
-      ...children,
-    ),
   // Frame is a neutral layout container: no ARIA role (ADR-130). Its element is its `elementType`
   // (사용자 결정 2026-11-24 — `section` · `nav` …, a `div` by default).
   // (A frame set as `main` is the page's main — it tells the page body, which steps back: ADR-316.)
@@ -1720,7 +1581,10 @@ const bindings: Readonly<Record<string, DomBinding>> = {
     return root &&
       root.domInputs.get(node.parentId)?.bindingId === "carousel" &&
       catalogCarouselControlOf(root, node) === "indicators"
-      ? createElement(CatalogCarouselIndicators, { key: node.id, element })
+      ? createElement(catalogDomPart("CatalogCarouselIndicators"), {
+          key: node.id,
+          element,
+        })
       : element;
   },
   slot: (node, style, children, context) =>
@@ -1798,32 +1662,38 @@ const bindings: Readonly<Record<string, DomBinding>> = {
                 ? catalogSkeletonText(text)
                 : node.derivedProps?._cascaderCrumb === true
                   ? // (ADR-326 §4.4 — a trail crumb's text: the open level's path.)
-                    createElement(CatalogCascaderCrumbText, {
+                    createElement(catalogDomPart("CatalogCascaderCrumbText"), {
                       crumb: node.parentId,
                       fallback: text,
                     })
                   : node.derivedProps?._cascaderCount === true
                     ? // (A branch row's item count — the running table's, 사용자 결정 2026-11-29.)
-                      createElement(CatalogCascaderCount, {
+                      createElement(catalogDomPart("CatalogCascaderCount"), {
                         item: node.parentId,
                         fallback: text,
                       })
                     : node.derivedProps?._cascaderOwnLabel === true
                       ? // (ADR-326 Phase 5 — a `drill` own row's label: the level name in that
                         //  row only — the derived words are the Canvas's.)
-                        createElement(CatalogCascaderOwnLabel, {
-                          // (The record's own words — its runs' marks kept (수리 검증 #5), not the
-                          //  Canvas's derived level name.)
-                          fallback:
-                            catalogTextRunsContent(
-                              node.textRuns,
-                              node.visual.textDecoration,
-                            ) ?? String(node.props.children ?? ""),
-                        })
+                        createElement(
+                          catalogDomPart("CatalogCascaderOwnLabel"),
+                          {
+                            // (The record's own words — its runs' marks kept (수리 검증 #5), not the
+                            //  Canvas's derived level name.)
+                            fallback:
+                              catalogTextRunsContent(
+                                node.textRuns,
+                                node.visual.textDecoration,
+                              ) ?? String(node.props.children ?? ""),
+                          },
+                        )
                       : node.props.slot === "label" &&
                           root?.domInputs.get(node.parentId)?.props.slot ===
                             "carousel-autoplay"
-                        ? createElement(CatalogCarouselAutoplayLabel, { text })
+                        ? createElement(
+                            catalogDomPart("CatalogCarouselAutoplayLabel"),
+                            { text },
+                          )
                         : text;
             return detachedSlot(resolution)
               ? createElement(
@@ -1888,49 +1758,6 @@ const bindings: Readonly<Record<string, DomBinding>> = {
           ...children,
         ),
     }),
-  // (`children`: what its field appends to the Label — the necessity indicator, ADR-253.)
-  label: (node, style, children) =>
-    createElement(
-      Label,
-      {
-        key: node.id,
-        "data-catalog-id": node.id,
-        // (S2 LabeledValue: a `span` — `_labelElement`.)
-        elementType: node.derivedProps?._labelElement,
-        style,
-      } as Parameters<typeof Label>[0],
-      // (A ColorSlider's Label without its own text shows the channel's name — RAC's, ADR-258.)
-      ...(catalogRacOwnsText(node) || node.derivedProps?._fieldComposed === true
-        ? []
-        : [String(node.props.children ?? "")]),
-      ...necessityGrouped(children),
-    ),
-  description: (node, style) =>
-    createElement(RacSlotScope, {
-      key: node.id,
-      context: "Text",
-      authored: node.props.slot ?? "description",
-      render: (resolution) =>
-        createElement(
-          CatalogFieldDescription,
-          {
-            "data-catalog-id": node.id,
-            "data-disabled": node.derivedProps?.isDisabled || undefined,
-            className: "react-aria-Description",
-            "data-variant": "default",
-            ...racSlotProps(resolution),
-            style,
-          } as Parameters<typeof Text>[0],
-          // (A derived text — ADR-322 Phase 4: a Cascader's repeated-key notice — wins.)
-          String(
-            (typeof node.derivedProps?.children === "string"
-              ? node.derivedProps.children
-              : undefined) ??
-              node.props.children ??
-              "",
-          ),
-        ),
-    }),
   paragraph: (node, style) =>
     createElement(
       "p",
@@ -1939,211 +1766,6 @@ const bindings: Readonly<Record<string, DomBinding>> = {
         String(node.props.children ?? ""),
       ]),
     ),
-  fielderror: (node, style) =>
-    createElement(
-      "span",
-      {
-        key: node.id,
-        "data-catalog-id": node.id,
-        className: "react-aria-FieldError",
-        role: "alert",
-        style,
-      },
-      String(node.props.children ?? ""),
-    ),
-  actionbutton: (node, style, children) =>
-    createElement(RacSlotScope, {
-      key: node.id,
-      context: "Button",
-      authored: catalogRecordSlot(node),
-      render: (resolution: RacSlotResolution) =>
-        createElement(
-          ActionButton,
-          {
-            "data-catalog-id": node.id,
-            "data-icon-only": node.derivedProps?._actionIconOnly || undefined,
-            size: node.props.size,
-            staticColor: catalogEffectiveStaticColor(node),
-            isQuiet: node.props.isQuiet,
-            type: node.props.type,
-            isPending: node.props.isPending,
-            autoFocus: node.props.autoFocus,
-            // (A Pagination's shown page · an icon-only step button's word — 2026-11-19.)
-            "aria-current": node.props["aria-current"],
-            "aria-label": node.props["aria-label"],
-            isDisabled: buttonDisabled(node) || node.props.isDisabled,
-            ...buttonFormFocusProps(node),
-            ...racSlotProps(resolution),
-            style,
-          } as Parameters<typeof ActionButton>[0],
-          ...children,
-          typeof node.props.children === "string" ? node.props.children : null,
-        ),
-    }),
-  labeledvalue: (node, style, children) =>
-    createElement(
-      LabeledValue,
-      {
-        key: node.id,
-        "data-catalog-id": node.id,
-        size: node.props.size,
-        labelPosition: node.props.labelPosition,
-        labelAlign: node.props.labelAlign,
-        style,
-      } as Parameters<typeof LabeledValue>[0],
-      ...children,
-    ),
-  linkbutton: (node, style, children) =>
-    createElement(RacSlotScope, {
-      key: node.id,
-      context: "Link",
-      authored: node.props.slot,
-      render: (resolution) =>
-        createElement(
-          LinkButton,
-          {
-            key: node.id,
-            "data-catalog-id": node.id,
-            variant: node.props.variant,
-            size: node.props.size,
-            fillStyle: node.props.fillStyle,
-            staticColor: catalogEffectiveStaticColor(node),
-            "data-size": node.props.size,
-            "data-variant": node.props.variant,
-            "data-fill-style": node.props.fillStyle,
-            "data-static-color": catalogEffectiveStaticColor(node),
-            href: node.props.href as string | undefined,
-            target: node.props.target as string | undefined,
-            rel: node.props.rel as string | undefined,
-            download: node.props.download,
-            hrefLang: node.props.hrefLang,
-            ping: node.props.ping,
-            referrerPolicy: node.props.referrerPolicy,
-            "aria-current": node.props["aria-current"],
-            "aria-label": node.props["aria-label"],
-            "aria-labelledby": node.props["aria-labelledby"],
-            "aria-describedby": node.props["aria-describedby"],
-            "aria-details": node.props["aria-details"],
-            ...(node.props.isDisabled === true ? { isDisabled: true } : {}),
-            autoFocus: node.props.autoFocus,
-            ...racSlotProps(resolution),
-            style,
-          } as Parameters<typeof LinkButton>[0],
-          ...children,
-          typeof node.props.children === "string" ? node.props.children : null,
-        ),
-    }),
-  button: (node, style, children) =>
-    createElement(RacSlotScope, {
-      key: node.id,
-      context: "Button",
-      authored: node.props.slot,
-      render: (resolution) => {
-        const element = buttonElement(node, style, children, resolution);
-        if (typeof node.props._carouselPage === "number")
-          return createElement(CatalogCarouselPageButton, {
-            page: node.props._carouselPage,
-            element,
-            defaultVariant: node.props._carouselDefaultVariant === true,
-            defaultFillStyle: node.props._carouselDefaultFillStyle === true,
-          });
-        if (node.props.slot === "carousel-autoplay")
-          return createElement(CatalogCarouselAutoplayButton, { element });
-        return node.props.slot === PASSWORD_VISIBILITY_SLOT
-          ? createElement(PasswordVisibilityButton, { element })
-          : element;
-      },
-    }),
-  // RAC `SelectValue` inside a Select's trigger Button (ADR-253): RAC writes the selected item's
-  // text, or the Select's placeholder.
-  selectvalue: (node, style, children) => {
-    const invalid = node.derivedProps?._pickerInvalid === true;
-    const glyph = pickerInvalidGlyph(node.props.size);
-    const invalidGlyph = invalid
-      ? createElement(Icon, {
-          "aria-hidden": true,
-          "data-picker-invalid": "",
-          iconName: PICKER_INVALID_ICON,
-          style: {
-            position: "absolute",
-            right: 0,
-            top: "50%",
-            transform: "translateY(-50%)",
-            width: glyph.size,
-            height: glyph.size,
-            fontSize: glyph.size,
-            color:
-              node.derivedProps?.isDisabled === true
-                ? "var(--fg-picker-disabled)"
-                : "var(--negative)",
-          },
-        })
-      : null;
-    const valueStyle = {
-      ...style,
-      ...(node.derivedProps?.color !== undefined ? { color: "inherit" } : {}),
-      ...(invalid ? { position: "relative" } : {}),
-    };
-    // ADR-322 Phase 1: a Cascader's value — no RAC Select state; the start value's path, or the
-    //  placeholder (`presence.ts` writes the path as the record's derived text).
-    if (node.derivedProps?._cascaderValue === true) {
-      const derived = node.derivedProps?.children;
-      return createElement(
-        CascaderValue,
-        {
-          key: node.id,
-          "data-catalog-id": node.id,
-          style: valueStyle,
-          placeholder: typeof derived !== "string",
-          text:
-            typeof derived === "string"
-              ? derived
-              : String(node.props.children ?? ""),
-        },
-        invalidGlyph,
-      );
-    }
-    return createElement(RAC.SelectValue, {
-      key: node.id,
-      "data-catalog-id": node.id,
-      style: valueStyle,
-      children: ({
-        defaultChildren,
-        selectedItems,
-        state,
-      }: {
-        defaultChildren: ReactNode;
-        selectedItems: unknown[];
-        state?: {
-          selectionManager?: { selectedKeys?: Iterable<unknown> };
-        };
-      }) =>
-        createElement(
-          Fragment,
-          null,
-          // S2 체크리스트 §9.3 (S2 `renderValue`): its nodes are the value's shape while something is
-          // selected — the copies of the selected items (RAC's running keys); else S2's default.
-          children.length > 0 && selectedItems.length > 0
-            ? createElement(
-                CatalogSelectValueShape,
-                {
-                  keys: new Set(
-                    [...(state?.selectionManager?.selectedKeys ?? [])].map(
-                      String,
-                    ),
-                  ),
-                },
-                ...children,
-              )
-            : createElement(
-                CatalogPickerValueContent,
-                { count: selectedItems.length },
-                defaultChildren,
-              ),
-          invalidGlyph,
-        ),
-    } as Parameters<typeof RAC.SelectValue>[0]);
-  },
   icon: glyph("circle", 24, Icon),
   // The S2 IllustratedMessage's picture: its own class (the owner sheet places it) and its glyph
   // box (the Icon sheet's `.react-aria-Icon` height is the Icon scale's).
@@ -2162,48 +1784,6 @@ const bindings: Readonly<Record<string, DomBinding>> = {
       context,
     );
   },
-  // ADR-256 Phase 5e: RAC `SelectionIndicator` in its item's context (there while the item is
-  // selected); its box is the item sheet's (`.react-aria-Tab .react-aria-SelectionIndicator`).
-  // (A Card's is S2's own `SelectionIndicator` div — `CatalogCardSelectionIndicator`.)
-  selectionindicator: (node, style) =>
-    node.derivedProps?._cardIndicator === true
-      ? createElement(CatalogCardSelectionIndicator, {
-          key: node.id,
-          id: node.id,
-          isSelected:
-            typeof node.derivedProps._isSelected === "boolean"
-              ? node.derivedProps._isSelected
-              : undefined,
-          style,
-        })
-      : createElement(RAC.SelectionIndicator, {
-          key: node.id,
-          "data-catalog-id": node.id,
-          "data-variant": "default",
-          "data-disabled": node.derivedProps?.isDisabled === true || undefined,
-          style,
-        } as Parameters<typeof RAC.SelectionIndicator>[0]),
-  // ADR-256 Phase 5g: RAC `SubmenuTrigger` — no element of its own; it reads its item (the first
-  // child — RAC gives it `aria-haspopup`) and the Popover holding the submenu (the second).
-  submenutrigger: (node, _style, children) =>
-    children.length < 2
-      ? createElement(Fragment, { key: node.id }, ...children)
-      : createElement(
-          RAC.SubmenuTrigger as ElementType,
-          { key: node.id },
-          ...children,
-        ),
-  // S2 체크리스트 §9.3: S2 `UnavailableMenuItemTrigger` (`Menu.tsx:1074-1091`) — unavailable, RAC's
-  // `SubmenuTrigger` around the item and its help Popover (named by its title Heading — the Popover's
-  // own `aria-labelledby`, below); available, the item alone. No element of its own.
-  unavailablemenuitemtrigger: (node, _style, children) =>
-    node.props.isUnavailable !== true || children.length < 2
-      ? createElement(Fragment, { key: node.id }, children[0])
-      : createElement(
-          RAC.SubmenuTrigger as ElementType,
-          { key: node.id },
-          ...children,
-        ),
   // ADR-256 Phase 6g: RAC `Autocomplete` — no element of its own; it gives the text field inside
   // its input props and the collection beside it the filter · virtual focus.
   // ADR-314: S2 `Skeleton` — a loading context with no element of its own; only its children.
@@ -2212,443 +1792,15 @@ const bindings: Readonly<Record<string, DomBinding>> = {
   skeletoncollection: (node) => createElement(Fragment, { key: node.id }),
   skeleton: (node, _style, children) =>
     createElement(Fragment, { key: node.id }, ...children),
-  // S2 체크리스트 부록 D.2 (2026-11-24): S2 `ImageCoordinator` — no element; the Images in it are
-  //   revealed together (`imageCoordinator.components.tsx`).
-  imagecoordinator: (node, _style, children) =>
-    createElement(
-      CatalogImageCoordinator,
-      {
-        key: node.id,
-        timeout:
-          typeof node.props.timeout === "number"
-            ? node.props.timeout
-            : undefined,
-        group:
-          typeof node.props.group === "string" ? node.props.group : undefined,
-      },
-      ...children,
-    ),
-  autocomplete: (node, _style, children, context, root) => {
-    // (Its list filtered on the server — `inputValue={list.filterText}
-    // onInputChange={list.setFilterText}`, no client filter.)
-    const runtime = context?.runtime;
-    const serverCollection = runtime?.serverFilterOf?.(node.id);
-    const command = root && catalogCommandOwner(root, node);
-    const authoredQuery = command?.props.commandDefaultQuery;
-    const initialQuery =
-      typeof authoredQuery === "string"
-        ? authoredQuery
-        : node.props.defaultInputValue;
-    const text =
-      runtime?.setRuntimeProps &&
-      catalogControlledProps(
-        node.id,
-        (id, patch) => runtime.setRuntimeProps!(id, patch),
-        INPUT_VALUE,
-        String(runtime.overrideOf(node.id)?.inputValue ?? initialQuery ?? ""),
-      );
-    return createElement(
-      CatalogAutocomplete as ElementType,
-      {
-        key: node.id,
-        // (A running Preview: its text controlled from the record's runtime value — ADR-280.)
-        ...(text
-          ? serverCollection && runtime?.setFilterText
-            ? {
-                ...text,
-                onInputChange: (value: string) => {
-                  (text.onInputChange as (next: string) => void)(value);
-                  runtime.setFilterText!(serverCollection, value);
-                },
-                serverFiltered: true,
-              }
-            : text
-          : typeof initialQuery === "string"
-            ? { defaultInputValue: initialQuery }
-            : {}),
-        disableAutoFocusFirst:
-          command?.props.commandAutoHighlight === false ||
-          node.props.disableAutoFocusFirst === true,
-        disableVirtualFocus: node.props.disableVirtualFocus === true,
-        ...(root && command
-          ? {
-              commandFilter: command.props.commandFilter ?? "contains",
-              commandKeywords: catalogCommandKeywords(root, node),
-            }
-          : {}),
-      },
-      ...children,
-    );
-  },
-  // ADR-256 Phase 5h: RAC `TreeItemContent` — no element of its own; its children are the row's
-  // (RAC gives them the row's chevron `Button` and selection `Checkbox` contexts).
-  treeitemcontent: (node, _style, children) =>
-    createElement(
-      RAC.TreeItemContent as ElementType,
-      { key: node.id },
-      ...children,
-      node.props[CATALOG_TREE_ISSUE_PROP]
-        ? createElement(TreeIssue, {
-            issue: node.props[CATALOG_TREE_ISSUE_PROP],
-          })
-        : null,
-    ),
-  // ADR-300 Phase 2: the SideNav row's parts — RAC `NavigationTreeItemContent` (no element), RAC
-  // `Link` in the row's `LinkContext`, RAC `NavigationTreeHeader` (`sideNav.components.tsx`).
-  //   (In the lazy chunk its SideNav loaded — `sideNav.lazy.ts`.)
-  sidenavitemcontent: (node, _style, children) =>
-    catalogSideNavPart((parts) =>
-      parts.catalogSideNavItemContent(node.id, children),
-    ),
-  sidenavitemlink: (node, style, children) =>
-    catalogSideNavPart((parts) =>
-      parts.catalogSideNavItemLink(node.id, style, children),
-    ),
-  sidenavheader: (node, style, children) =>
-    catalogSideNavPart((parts) =>
-      parts.catalogSideNavHeader(node.id, style, children),
-    ),
-  // (A Select · ComboBox draws its node tree — `delegatedDom` `select` · `combobox`, ADR-256 Phase
-  // 6c · 6d.)
-  // ADR-256 Phase 7a: a ProgressBar's parts in its RAC children — the reference's value text and
-  // `div.track > div.fill`, with the classes the ProgressBar sheet styles (`.value` · `.bar` ·
-  // `.fill`). Their bound text · width are the owner's render props (`valueBindings.ts`).
-  progressbarvalue: (node, style) =>
-    progressValue(ProgressBarValue, node, style),
-  progressbartrack: (node, style, children) =>
-    progressPart(node, style, "bar", children),
-  progressbarfill: (node, style, _children, _context, root) => {
-    const owner =
-      root &&
-      catalogProgressFillOwner(
-        node,
-        (id) => root.domInputs.get(id),
-        root.typeOf,
-      );
-    const fillStyle =
-      root && owner && catalogCarouselControlOf(root, owner) === "progress"
-        ? {
-            ...style,
-            width: "calc(var(--carousel-progress, 0) * 100%)",
-            // The native scroll already animates this width on every frame.
-            transitionProperty: "none",
-          }
-        : style;
-    return progressPart(node, fillStyle, "fill");
-  },
-  // ADR-256 Phase 7b: a Meter's parts — the same elements (the Meter sheet's `.value` · `.bar` · `.fill`).
-  metervalue: (node, style) => progressValue(MeterValue, node, style),
-  metertrack: (node, style, children) =>
-    progressPart(node, style, "bar", children),
-  meterfill: (node, style) => progressPart(node, style, "fill"),
-  // ADR-256 Phase 7c: a Slider's parts are RAC's, in the Slider's context. The output writes RAC's
-  // value text unless the node has its own; the fill and the thumbs keep RAC's placement (the
-  // node's own style never moves them — `RAC_PLACED_KEYS`).
-  slideroutput: (node, style) =>
-    createElement(
-      RAC.SliderOutput as ElementType,
-      // (Its type size is the Slider sheet's — `.react-aria-Slider[data-size] .react-aria-SliderOutput`;
-      //  its variant named, so the sheet's disabled color — `[data-variant][data-disabled]` — reaches it.)
-      {
-        key: node.id,
-        "data-catalog-id": node.id,
-        "data-variant": "default",
-        style: sliderValueStyle(node, style),
-      },
-      ...(catalogRacOwnsText(node) || node.derivedProps?._fieldComposed === true
-        ? []
-        : [String(node.props.children ?? "")]),
-    ),
-  slidertrack: (node, style, children) =>
-    createElement(RAC.SliderTrack as ElementType, {
-      key: node.id,
-      "data-catalog-id": node.id,
-      "data-size": String(node.props.size ?? "M"),
-      style,
-      // S2 ColorSlider: the channel gradient over the checkerboard, the face outline (none while
-      // disabled) — `colorHandle.ts`, the Canvas `color_slider_track`.
-      ...(typeof node.derivedProps?._colorGradient === "string"
-        ? {
-            style: ({
-              defaultStyle,
-              isDisabled,
-            }: {
-              defaultStyle: CSSProperties;
-              isDisabled: boolean;
-            }) => ({
-              ...defaultStyle,
-              ...style,
-              ...(isDisabled
-                ? {}
-                : {
-                    ...COLOR_FACE_OUTLINE,
-                    background: `${defaultStyle.background}, ${CATALOG_COLOR_CHECKER_CSS}`,
-                  }),
-            }),
-          }
-        : {}),
-      children: catalogStateChildren(node.id, () => children),
-    }),
-  // S2 `upperTrack` (2026-11-18): the bar in the track row, holding the fill (`SliderTrackBar` — its
-  // disabled look is the Slider's RAC state). A thick bar is 16 with the S2 sm corner (the Canvas
-  // reads the same values: `CATALOG_SLIDER_THICK_TRACK` in `styleOf`, the rule's `track-style` block).
-  // S2 `labelContainer` · field input `div` (2026-11-18): a Slider's two rows — plain `div`s.
-  sliderlabelcontainer: (node, style, children) =>
-    createElement(
-      CatalogSliderLabelContainer as ElementType,
-      { key: node.id, "data-catalog-id": node.id, style },
-      ...children,
-    ),
-  sliderfieldinput: (node, style, children) =>
-    createElement(
-      CatalogSliderFieldInput as ElementType,
-      {
-        key: node.id,
-        "data-catalog-id": node.id,
-        size: String(node.props.size ?? "M"),
-        style,
-      },
-      ...children,
-    ),
-  slidertrackbar: (node, style, children) =>
-    createElement(
-      CatalogSliderTrackBar as ElementType,
-      {
-        key: node.id,
-        "data-catalog-id": node.id,
-        ...sliderThickTrack(node, style, true),
-      },
-      ...children,
-    ),
-  sliderfill: (node, style) =>
-    createElement(RAC.SliderFill as ElementType, {
-      key: node.id,
-      "data-catalog-id": node.id,
-      // (S2 `isEmphasized` — the SliderFill sheet's variant, derived from the Slider; always named, so
-      //  the sheet's disabled branch — `[data-variant][data-disabled]` — reaches the default fill.)
-      "data-variant":
-        node.derivedProps?.variant === "emphasized" ? "emphasized" : "default",
-      ...(node.derivedProps?.trackStyle === "thick"
-        ? { "data-track-style": "thick" }
-        : {}),
-      // (S2 `fillOffset` — RAC's own fill placement starts there; derived from the Slider.)
-      ...(typeof node.derivedProps?._fillOffset === "number"
-        ? { offset: node.derivedProps._fillOffset }
-        : {}),
-      style: ({ defaultStyle }: { defaultStyle: CSSProperties }) => ({
-        ...withoutRacPlacement(sliderThickTrack(node, style, false).style),
-        ...defaultStyle,
-      }),
-    }),
-  // ADR-256 Phase 8a: RAC `OverlayArrow` with the reference starter's svg (its overlay's size —
-  // `_arrowSize`); RAC places it from the trigger and the overlay's sheet turns the svg. Its paint
-  // is its overlay's surface (`catalogOverlayArrowPaint` — the Canvas reads the same values).
-  overlayarrow: (node, style) => {
-    const size = Number(node.derivedProps?._arrowSize ?? 12);
-    const color = (value: unknown) =>
-      typeof value !== "string"
-        ? undefined
-        : value.startsWith("{")
-          ? tokenToCSSVar(value as TokenRef)
-          : value;
-    const fill = color(node.derivedProps?._arrowFill);
-    const stroke = color(node.derivedProps?._arrowStroke);
-    return createElement(
-      RAC.OverlayArrow as ElementType,
-      { key: node.id, "data-catalog-id": node.id, style },
-      createElement(
-        "svg",
-        {
-          width: size,
-          height: size,
-          viewBox: `0 0 ${size} ${size}`,
-          ...(fill
-            ? {
-                style: {
-                  fill,
-                  stroke: stroke ?? "none",
-                  ...(stroke
-                    ? { strokeWidth: node.derivedProps?._arrowStrokeWidth }
-                    : {}),
-                },
-              }
-            : {}),
-        },
-        createElement("path", {
-          d: `M0 0 L${size / 2} ${size / 2} L${size} 0`,
-        }),
-      ),
-    );
-  },
-  // ADR-256 Phase 9 · S2 1.8.2 `Calendar.tsx` (2026-11-18): a calendar's parts — `header > div (one
-  // heading group per shown month: Button[previous] + CalendarHeading + Button[next]) + div >
-  // CalendarGrid (one per shown month) > CalendarCell`. A heading group · grid is one copy per shown
-  // month (the resolver's — its `monthIndex`); its heading · grid show the month at that offset.
-  calendarmonth: (node, style, children) =>
-    createElement(
-      CalendarMonthOffset.Provider,
-      { key: node.id, value: node.monthIndex ?? 0 },
-      createElement(
-        "div",
-        { "data-catalog-id": node.id, className: "month", style },
-        ...children,
-      ),
-    ),
-  calendarheader: (node, style, children) =>
-    createElement(
-      "header",
-      { key: node.id, "data-catalog-id": node.id, style },
-      ...children,
-    ),
-  calendarheading: (node, style) =>
-    createElement(CatalogCalendarHeading, { key: node.id, node, style }),
-  // (A grid repeated on its own in the grid row — S2's, 2026-11-18 — is its own month's copy.)
-  calendargrid: (node, style, children) => {
-    const grid = createElement(CatalogCalendarGrid, {
-      key: node.id,
-      node,
-      style,
-      parts: children,
-    });
-    return node.monthIndex === undefined
-      ? grid
-      : createElement(
-          CalendarMonthOffset.Provider,
-          { key: node.id, value: node.monthIndex },
-          grid,
-        );
-  },
-  calendarcell: (node, style, children) =>
-    createElement(CatalogCalendarCell, {
-      key: node.id,
-      node,
-      style,
-      cellChildren: children,
-    }),
-  // The weekday cell · date segment templates (Decision 13): RAC draws them per day · segment.
-  calendarheadercell: (node, style, children) =>
-    createElement(CatalogCalendarHeaderCell, {
-      key: node.id,
-      node,
-      style,
-      cellChildren: children,
-    }),
-  datesegment: (node, style) =>
-    createElement(CatalogDateSegment, { key: node.id, node, style }),
-  // RAC's month · year pickers (no element): their render props reach their Select (its name,
-  // value and move) and its ListBox (the items — `CatalogCalendarPickerContext`).
-  calendarmonthpicker: (node, _style, children) =>
-    createElement(RAC.CalendarMonthPicker as ElementType, {
-      key: node.id,
-      format: catalogCalendarMonthPickerFormat(node.props.format),
-      children: (aria: CatalogCalendarPickerAria) =>
-        createElement(
-          CatalogCalendarPickerContext.Provider,
-          { value: { ownerId: node.id, aria } },
-          ...children,
-        ),
-    }),
-  calendaryearpicker: (node, _style, children) =>
-    createElement(RAC.CalendarYearPicker as ElementType, {
-      key: node.id,
-      visibleYears: catalogCalendarVisibleYears(node.props.visibleYears),
-      children: (aria: CatalogCalendarPickerAria) =>
-        createElement(
-          CatalogCalendarPickerContext.Provider,
-          { value: { ownerId: node.id, aria } },
-          ...children,
-        ),
-    }),
-  // 2026-11-18: S2 `DisclosureHeader` — the title Heading's row (a plain `div`; RAC's Disclosure
-  // contexts reach the Heading through it).
-  disclosureheader: (node, style, children) =>
-    createElement(
-      "div",
-      {
-        key: node.id,
-        "data-catalog-id": node.id,
-        className: "react-aria-DisclosureHeader",
-        style,
-      },
-      ...children,
-    ),
-  // ADR-256 Phase 8c: RAC `DisclosurePanel` around the starter's content `div`, which is the
-  // node's box (the Disclosure sheet's `.react-aria-DisclosurePanel > div` padding).
-  disclosurepanel: (node, style, children) =>
-    createElement(
-      RAC.DisclosurePanel as ElementType,
-      { key: node.id, "data-catalog-id": node.id },
-      createElement("div", { style }, ...children),
-    ),
-  // (A thumb's `index` is its place among its track's thumbs — `renderNode` gives it.)
-  sliderthumb: (node, style) => {
-    // S2 `thumbStyle: precise` — a narrow bar (width 6, size + 2 tall; the Canvas layout's values).
-    const size = Number(node.visual.height ?? node.visual.width ?? 18);
-    const precise = node.derivedProps?.thumbStyle === "precise";
-    return createElement(CatalogSliderThumb as ElementType, {
-      key: node.id,
-      "data-catalog-id": node.id,
-      ...(precise ? { "data-thumb-style": "precise" } : {}),
-      index: Number(node.props.index ?? node.props._thumbIndex ?? 0),
-      name:
-        typeof node.derivedProps?.name === "string"
-          ? node.derivedProps.name
-          : undefined,
-      form:
-        typeof node.derivedProps?.form === "string"
-          ? node.derivedProps.form
-          : undefined,
-      "aria-label":
-        typeof node.derivedProps?.thumbLabel === "string"
-          ? node.derivedProps.thumbLabel
-          : undefined,
-      // (ADR-295 후속: S2 `size()` numbers — the device formula of the desktop px.)
-      style: precise
-        ? {
-            ...withoutRacPlacement(style),
-            width: catalogDeviceScaledCss(6),
-            height: catalogDeviceScaledCss(size + 2),
-          }
-        : withoutRacPlacement(style),
-    });
-  },
-  // ADR-258 Phase 2: a Color control's parts are RAC's, in its context — RAC places the thumb at
-  // the value and paints it the displayed color, and sizes · paints · clips the wheel's ring (the
-  // node's own style never moves or repaints them — `RAC_COLOR_PART_KEYS`).
-  // (S2 `ColorHandle` — the inner ring, checkerboard and drag Loupe: `colorHandleDom.runtime.ts`.)
-  colorthumb: (node, style) =>
-    createElement(CatalogColorHandle as ElementType, {
-      key: node.id,
-      "data-catalog-id": node.id,
-      style: withoutRacColorPart(withoutRacPlacement(style)),
-    }),
-  // S2 ColorWheel: the track's outline (offset −1) and the inner border `div` (inset = the track,
-  // its outline outside) — none while disabled (`colorHandle.ts`, the Canvas `color_wheel_track`).
-  colorwheeltrack: (node, style) =>
-    createElement(
-      Fragment,
-      { key: node.id },
-      createElement(RAC.ColorWheelTrack as ElementType, {
-        "data-catalog-id": node.id,
-        style: ({ isDisabled }: { isDisabled: boolean }) => ({
-          ...withoutRacColorPart(style),
-          ...(isDisabled ? {} : COLOR_FACE_OUTLINE),
-        }),
-      }),
-      // (Hidden while the wheel is disabled — the ColorWheel rule's `[data-disabled]` selector.)
-      createElement("div", {
-        "aria-hidden": true,
-        className: "color-wheel-inner-ring",
-        style: {
-          position: "absolute",
-          inset: CATALOG_COLOR_WHEEL_TRACK,
-          pointerEvents: "none",
-          borderRadius: "50%",
-          outline: CATALOG_COLOR_CONTROL_OUTLINE_CSS,
-        },
-      }),
-    ),
 };
+
+/** ADR-353 — adds a family's DOM bindings (`domInstall.ts` calls it; idempotent). */
+export function installCatalogDomBindings(
+  entries: Readonly<Record<string, DomBinding>>,
+): void {
+  Object.assign(bindings, entries);
+  for (const id of Object.keys(entries)) bindingIds.add(id);
+}
 
 /** S2's Color control face outline (`outline 1px gray-1000/10`, offset −1 — `colorHandle.ts`). */
 /** S2 `ColorSwatch.tsx`'s background for the swatch color (`#rrggbbaa` — `_swatchColor`). */
@@ -2667,26 +1819,10 @@ function colorSwatchBackground(color: unknown): CSSProperties {
   };
 }
 
-const COLOR_FACE_OUTLINE: CSSProperties = {
+export const COLOR_FACE_OUTLINE: CSSProperties = {
   outline: CATALOG_COLOR_CONTROL_OUTLINE_CSS,
   outlineOffset: -CATALOG_COLOR_CONTROL_OUTLINE.width,
 };
-
-/** Keys RAC writes on a ColorThumb · ColorWheelTrack from the control's state (`useColorWheel` · `ColorThumb`). */
-const RAC_COLOR_PART_KEYS = [
-  "width",
-  "height",
-  "background",
-  "backgroundColor",
-  "backgroundImage",
-  "clipPath",
-] as const;
-
-function withoutRacColorPart(style: CSSProperties): CSSProperties {
-  const out = { ...style };
-  for (const key of RAC_COLOR_PART_KEYS) delete out[key];
-  return out;
-}
 
 /** Keys RAC's SliderFill · SliderThumb place by the Slider's state (`useSliderThumb` · `SliderFill`). */
 const RAC_PLACED_KEYS = [
@@ -2699,94 +1835,10 @@ const RAC_PLACED_KEYS = [
   "transform",
 ] as const;
 
-/**
- * S2 `trackStyle: thick` on a Slider's bar · fill (the derived `trackStyle`): the S2 sm corner, and
- * the bar's 16 height (ADR-295 후속: an S2 `size()` number — the device formula of the desktop px).
- */
-function sliderThickTrack(
-  node: CatalogConsumerNode,
-  style: CSSProperties,
-  bar: boolean,
-): { style: CSSProperties; "data-track-style"?: "thick" } {
-  if (node.derivedProps?.trackStyle !== "thick") return { style };
-  return {
-    "data-track-style": "thick",
-    style: {
-      ...style,
-      ...(bar
-        ? { height: catalogDeviceScaledCss(CATALOG_SLIDER_THICK_TRACK.height) }
-        : {}),
-      borderRadius: CATALOG_SLIDER_THICK_TRACK.radius,
-    },
-  };
-}
-
-/**
- * S2 1.8.2 Slider value text (`Slider.tsx` — the presence's `_valueChars` · `_valueAlign`): `${n}ch`
- * wide and at least as wide (an authored width wins), tabular digits, its text at its row's side.
- * The SliderOutput rule's box is a flex box, where `text-align` does not move the text (its
- * anonymous item is only as wide as the text) — `justify-content` does, as S2's `textAlign` on its
- * blockified `<output>`. The Canvas reads the same (`sliderValueWidth`, `sliderValueText`).
- */
-function sliderValueStyle(
-  node: CatalogConsumerNode,
-  style: CSSProperties,
-): CSSProperties {
-  const chars = node.derivedProps?._valueChars;
-  if (typeof chars !== "number") return style;
-  const align = node.derivedProps?._valueAlign;
-  return {
-    width: `${chars}ch`,
-    minWidth: `${chars}ch`,
-    ...style,
-    fontVariantNumeric: "tabular-nums",
-    justifyContent: align === "end" ? "flex-end" : "flex-start",
-  };
-}
-
-function withoutRacPlacement(style: CSSProperties): CSSProperties {
+export function withoutRacPlacement(style: CSSProperties): CSSProperties {
   const out = { ...style };
   for (const key of RAC_PLACED_KEYS) delete out[key];
   return out;
-}
-
-/** A progress part's element (a ProgressBar's · Meter's value text, track and fill). */
-function progressPart(
-  node: CatalogConsumerNode,
-  style: CSSProperties,
-  className: string,
-  children: ReactElement[] = [],
-): ReactElement {
-  return createElement(
-    "div",
-    { key: node.id, "data-catalog-id": node.id, className, style },
-    ...children,
-  );
-}
-
-/** ADR-335 — a Meter's · ProgressBar's value text: its static leaf (`span.value`). */
-function progressValue(
-  component: typeof MeterValue | typeof ProgressBarValue,
-  node: CatalogConsumerNode,
-  style: CSSProperties,
-): ReactElement {
-  return createElement(
-    component,
-    {
-      key: node.id,
-      "data-catalog-id": node.id,
-      // (Its own class: an authored class follows it — `withHtmlId` — as on the `span` before.)
-      className: "value",
-      style:
-        node.visual.whiteSpace !== undefined
-          ? {
-              ...style,
-              whiteSpace: node.visual.whiteSpace as CSSProperties["whiteSpace"],
-            }
-          : style,
-    },
-    String(node.props.children ?? ""),
-  );
 }
 
 /**
@@ -2953,10 +2005,10 @@ function nodeTreeControlGroup(
       ? catalogFieldPrefixDomId(box.prefix)
       : undefined;
   const content = prefixId
-    ? createElement(RAC.InputContext.Consumer as ElementType, {
+    ? createElement(catalogDomPart("RacInputContext").Consumer as ElementType, {
         children: (ctx: Record<string, unknown> | null) =>
           createElement(
-            RAC.InputContext.Provider,
+            catalogDomPart("RacInputContext").Provider,
             {
               value: {
                 ...(ctx ?? {}),
@@ -2974,7 +2026,7 @@ function nodeTreeControlGroup(
   //   states — one element carries the field's id, role and key handling.
   const passesGroupContext = DATE_BOX_GROUP_BINDINGS.has(field.bindingId ?? "");
   const group = (fieldGroupContext?: unknown) =>
-    createElement(RAC.Group, {
+    createElement(catalogDomPart("RacGroup"), {
       key: node.id,
       "data-catalog-id": node.id,
       ...(className || box
@@ -3063,7 +2115,7 @@ function nodeTreeControlGroup(
         return passesGroupContext
           ? [
               createElement(
-                RAC.GroupContext.Provider,
+                catalogDomPart("RacGroupContext").Provider,
                 { key: "field-group", value: fieldGroupContext as never },
                 ...parts,
               ),
@@ -3072,15 +2124,18 @@ function nodeTreeControlGroup(
       }),
     } as unknown as Parameters<typeof RAC.Group>[0]);
   if (!passesGroupContext) return group();
-  return createElement(RAC.GroupContext.Consumer as ElementType, {
-    key: node.id,
-    children: (fieldGroupContext: unknown) =>
-      createElement(
-        RAC.GroupContext.Provider,
-        { value: null },
-        group(fieldGroupContext),
-      ),
-  });
+  return createElement(
+    catalogDomPart("RacGroupContext").Consumer as ElementType,
+    {
+      key: node.id,
+      children: (fieldGroupContext: unknown) =>
+        createElement(
+          catalogDomPart("RacGroupContext").Provider,
+          { value: null },
+          group(fieldGroupContext),
+        ),
+    },
+  );
 }
 
 /** A toggle's text in its RAC button (ADR-256 Phase 3): a `span` with the Label rule's look. */
@@ -3097,15 +2152,9 @@ const toggleTextBinding: DomBinding = (node, style, children) =>
     ...children,
   );
 
-// S2 HelpText shows description only while valid, including RAC client validation.
-function CatalogFieldDescription(props: Parameters<typeof Text>[0]) {
-  const validation = useContext(RAC.FieldErrorContext);
-  return validation?.isInvalid ? null : createElement(Text, props);
-}
-
 const fieldErrorBinding: DomBinding = (node, style) =>
   createElement(
-    RAC.FieldError,
+    catalogDomPart("RacFieldError"),
     {
       key: node.id,
       "data-catalog-id": node.id,
@@ -3123,7 +2172,7 @@ const fieldErrorBinding: DomBinding = (node, style) =>
  */
 const tokenFieldErrorBinding: DomBinding = (node, style) =>
   createElement(
-    CatalogTokenFieldError,
+    catalogDomPart("CatalogTokenFieldError"),
     { key: node.id, "data-catalog-id": node.id, style },
     String(node.props.children ?? ""),
   );
@@ -3135,7 +2184,7 @@ const tokenFieldErrorBinding: DomBinding = (node, style) =>
  */
 const tagGroupErrorBinding: DomBinding = (node, style) =>
   createElement(
-    RAC.Text,
+    Text,
     {
       key: node.id,
       "data-catalog-id": node.id,
@@ -3159,7 +2208,7 @@ const UNVALIDATED_HINT_ERROR_BINDINGS: Readonly<Record<string, DomBinding>> = {
  * The quiet state of a field's box part (`data-quiet` — the part rule's `&[data-quiet]`): the
  * part of a quiet field (`derivedProps.isQuiet`, `presence.ts`).
  */
-const quietState = (node: CatalogConsumerNode) =>
+export const quietState = (node: CatalogConsumerNode) =>
   node.derivedProps?.isQuiet === true ? { "data-quiet": "true" } : {};
 
 /**
@@ -3179,7 +2228,7 @@ const QUIET_STATE_KEYS: ReadonlySet<string> = new Set([
   "boxShadow",
 ]);
 
-const quietStyle = (
+export const quietStyle = (
   node: CatalogConsumerNode,
   style: CSSProperties,
 ): CSSProperties =>
@@ -3213,12 +2262,12 @@ function fieldInputBinding(
     catalogDeviceRowsHeightCss(style, node.visual, rows);
   }
   const component = multiline
-    ? RAC.TextArea
+    ? catalogDomPart("RacTextArea")
     : field.bindingId === "otpinput"
-      ? OtpCodeInput
+      ? catalogDomPart("OtpCodeInput")
       : field.bindingId === "textfield" && node.props.type === "password"
-        ? PasswordVisibilityInput
-        : RAC.Input;
+        ? catalogDomPart("PasswordVisibilityInput")
+        : catalogDomPart("RacInput");
   return createElement(component as ElementType, {
     key: node.id,
     "data-catalog-id": node.id,
@@ -3269,7 +2318,7 @@ function fieldDateInputBinding(
   // ADR-256 Phase 9 (Decision 13): its segment node is the template RAC draws per segment.
   const segment = repeatTemplatePart(children, "datesegment");
   return createElement(
-    RAC.DateInput,
+    catalogDomPart("RacDateInput"),
     {
       key: node.id,
       "data-catalog-id": node.id,
@@ -3285,109 +2334,15 @@ function fieldDateInputBinding(
     ((part: Parameters<typeof RAC.DateSegment>[0]["segment"]) =>
       segment
         ? createElement(DateSegmentPart.Provider, { value: part }, segment)
-        : createElement(RAC.DateSegment, { segment: part })) as never,
+        : createElement(catalogDomPart("RacDateSegment"), {
+            segment: part,
+          })) as never,
   );
 }
 
 /** A Button's own `isDisabled`, or its ButtonGroup's (S2 — every Button in the group, `presence.ts`). */
-const buttonDisabled = (node: CatalogConsumerNode) =>
+export const buttonDisabled = (node: CatalogConsumerNode) =>
   node.props.isDisabled === true || node.derivedProps?.isDisabled === true;
-
-/** A Button node's element (its RAC slot resolved in the parent's Button context). */
-/** S2 form · focus props of a Button · ActionButton (binding — editorHidden): the authored ones. */
-function buttonFormFocusProps(
-  node: CatalogConsumerNode,
-): Record<string, unknown> {
-  const props: Record<string, unknown> = {};
-  for (const key of Object.keys(BUTTON_FORM_FOCUS_ACCEPTS))
-    if (node.props[key] !== undefined) props[key] = node.props[key];
-  return props;
-}
-
-function buttonElement(
-  node: CatalogConsumerNode,
-  style: CSSProperties,
-  children: ReactElement[],
-  resolution: RacSlotResolution,
-): ReactElement {
-  // A TreeItem's expand button (RAC's `chevron` slot — ADR-256 Phase 5h): the reference's plain
-  // RAC Button, which `Tree.css` styles (`.react-aria-Button[slot=chevron] { all: unset }`) — the
-  // filled `.button-base` paint of a later layer stays off.
-  // A Disclosure's trigger (RAC's `trigger` slot — ADR-256 Phase 8c) is the reference's plain RAC
-  // Button too: the Disclosure sheet styles it (`.react-aria-Button[slot='trigger']`).
-  // A calendar's previous · next Buttons (RAC's `previous` · `next` slots — ADR-256 Phase 9) are the
-  // reference starter's plain RAC Buttons too: the calendar sheets style them
-  // (`.react-aria-Calendar header > .react-aria-Button`). Only in a calendar (`_calendarNav` — the
-  // Canvas' `catalogCalendarNavButton`): an EventCalendar's `previous` · `next` are full Buttons,
-  // as the Canvas draws them.
-  if (
-    resolution.kind === "named" &&
-    (resolution.slot === "chevron" ||
-      resolution.slot === "trigger" ||
-      ((resolution.slot === "previous" || resolution.slot === "next") &&
-        node.derivedProps?._calendarNav === true))
-  )
-    return createElement(
-      RAC.Button,
-      {
-        "data-catalog-id": node.id,
-        slot: resolution.slot,
-        // (What the document says, as below — Phase 8 판독 M2.)
-        ...(buttonDisabled(node) ? { isDisabled: true } : {}),
-        ...(node.props.autoFocus === true ? { autoFocus: true } : {}),
-        style,
-      } as Parameters<typeof RAC.Button>[0],
-      ...children,
-      ...(node.props.children === undefined || node.props.children === ""
-        ? []
-        : [String(node.props.children)]),
-    );
-  return createElement(
-    Button,
-    {
-      "data-catalog-id": node.id,
-      variant: node.props.variant,
-      size: node.props.size,
-      fillStyle: node.props.fillStyle,
-      staticColor: catalogEffectiveStaticColor(node),
-      type: node.props.type,
-      // Only what the document says (ADR-253 Decision 5): RAC puts an explicit prop over its
-      // parent's context, so a default `false` would undo a field's disabled stepper.
-      ...(buttonDisabled(node) ? { isDisabled: true } : {}),
-      // (S2 `isPending` — the shared Button hides its content and shows the pending circle,
-      //  `buttonPending.ts`; RAC marks the element and blocks the press.)
-      ...(node.props.isPending === true ? { isPending: true } : {}),
-      ...(node.props.autoFocus === true ? { autoFocus: true } : {}),
-      ...buttonFormFocusProps(node),
-      // RAC's named slot of the parent this Button belongs to (a NumberField's steppers) —
-      // ADR-256 Decision 4: the slot the context resolves to (`null` = detached).
-      ...racSlotProps(resolution),
-      // (A quiet Select's trigger: the field sheet draws the quiet box — `data-quiet` keeps the
-      // filled Button paint off, and a rest paint the document wrote stays out while quiet, as
-      // on a quiet field's Input.)
-      ...quietState(node),
-      // (A field's own button keeps its size's corner — the Button rule's `field-button` blocks;
-      //  a Button elsewhere is S2's pill.)
-      ...(typeof node.derivedProps?.fieldButton === "string"
-        ? { "data-field-button": node.derivedProps.fieldButton }
-        : {}),
-      ...(node.derivedProps?._searchFieldPart === true
-        ? { "data-search-field-part": "true" }
-        : {}),
-      ...(node.derivedProps?._pickerTrigger === true
-        ? {
-            "data-picker": "true",
-            "data-invalid": node.derivedProps._pickerInvalid || undefined,
-          }
-        : {}),
-      style: quietStyle(node, style),
-    } as unknown as Parameters<typeof Button>[0],
-    ...children,
-    ...(node.props.children === undefined || node.props.children === ""
-      ? []
-      : [String(node.props.children)]),
-  );
-}
 
 /**
  * A resolution with no context to connect to — detached, not connected, or no provider above
@@ -3402,9 +2357,10 @@ function detachedSlot(resolution: RacSlotResolution): boolean {
 }
 
 /** Binding ids with a product DOM binding (census and consumers read this, not a copy). */
-export const CATALOG_DOM_BINDING_IDS: ReadonlySet<string> = new Set(
-  Object.keys(bindings),
-);
+const bindingIds = new Set(Object.keys(bindings));
+
+/** The installed DOM binding ids (grows as a family installs — ADR-353). */
+export const CATALOG_DOM_BINDING_IDS: ReadonlySet<string> = bindingIds;
 
 /**
  * RAC overlays render nothing while closed (D1): a Tooltip/Popover/Modal without an open trigger,
@@ -4078,7 +3034,7 @@ function ruleDom(
               .join(" ");
           const element = withRuntime(
             createElement(
-              RAC.MenuItem as ElementType,
+              catalogDomPart("RacMenuItem") as ElementType,
               {
                 key: record.id,
                 id: resolveStaticItemKey(
@@ -4613,16 +3569,16 @@ function ruleDom(
   // MenuItem has no standalone primitive binding: inside a Menu it is a RAC collection item.
   const Component: ElementType | undefined =
     lower === "menuitem"
-      ? (RAC.MenuItem as ElementType)
+      ? (catalogDomPart("RacMenuItem") as ElementType)
       : !binding
         ? undefined
         : type === "Header" && collection === "gridlist"
-          ? (RAC.GridListHeader as ElementType)
+          ? (catalogDomPart("RacGridListHeader") as ElementType)
           : binding.source.kind === "rac"
-            ? CATALOG_RAC_COMPONENTS[binding.source.component]
+            ? racComponentOf(binding.source.component)
             : outsideCollection && lower === "tab"
               ? undefined
-              : INTERNAL_RENDERERS[binding.source.renderer];
+              : internalRendererOf(binding.source.renderer);
   if (!Component) {
     // No registered component: the generated class CSS still owns the box (Preview fallback).
     const dataAttrs: Record<string, string> = {};
@@ -4799,18 +3755,18 @@ function ruleDom(
       : 0;
   const element = createElement(
     pickerColor && type === "ColorArea"
-      ? CatalogSharedColorArea
+      ? catalogDomPart("CatalogSharedColorArea")
       : pickerColor && type === "ColorSlider"
-        ? CatalogSharedColorSlider
+        ? catalogDomPart("CatalogSharedColorSlider")
         : lower === "link"
           ? // (In a Nav it is current at the Nav's route — `navRoute.components.tsx`.)
-            CatalogNavLink
+            catalogDomPart("CatalogNavLink")
           : lower === "sheettrigger"
-            ? CatalogSheetTrigger
+            ? catalogDomPart("CatalogSheetTrigger")
             : selectionColumn
               ? CatalogTableSelectionColumn
               : tableActionBarElement
-                ? CatalogActionBarHost
+                ? catalogDomPart("CatalogActionBarHost")
                 : Component,
     {
       ...(tableActionBarElement
@@ -5122,7 +4078,7 @@ function ruleDom(
       : columnOperations
         ? [
             // (RAC's Column passes its sort direction to a render function.)
-            catalogColumnChildren(
+            catalogDomPart("catalogColumnChildren")(
               content,
               columnOperations,
             ) as unknown as ReactNode,
@@ -5152,7 +4108,7 @@ function ruleDom(
   // Preview `hostOrphanRadio` / `hostOrphanCollectionItem`: RAC items need their host.
   if (lower === "radio" && collection !== "radiogroup")
     return createElement(
-      RAC.RadioGroup,
+      catalogDomPart("RacRadioGroup"),
       {
         key: `host:${node.id}`,
         "aria-label": "Radio sample",
@@ -5166,7 +4122,7 @@ function ruleDom(
     );
   const host = ORPHAN_ITEM_HOST[lower];
   if (!host || collection === host.toLowerCase()) return element;
-  const Host = CATALOG_RAC_COMPONENTS[host];
+  const Host = racComponentOf(host);
   if (!Host) return element;
   return createElement(
     Host,
@@ -5177,7 +4133,11 @@ function ruleDom(
     },
     // A RAC Tag is a TagList item; the Preview host (TagGroup alone) cannot render one.
     lower === "tag"
-      ? createElement(RAC.TagList, { style: { display: "contents" } }, element)
+      ? createElement(
+          catalogDomPart("RacTagList"),
+          { style: { display: "contents" } },
+          element,
+        )
       : element,
   );
 }
@@ -5196,38 +4156,6 @@ const CATALOG_TEXT_BOX_ELEMENTS: Readonly<Record<string, string | undefined>> =
     Code: "code",
     Kbd: "kbd",
   };
-
-/**
- * ADR-259 Phase 1 — S2's link-out glyph (`ui-icons/LinkOut`, here the Lucide `external-link`): a
- * decorative svg in the item's end padding, its own right padding outside it, centred on the box
- * (a card's in its bottom padding — `catalogLinkOutCardEndInset`) and in the item's text color
- * (`currentColor`).
- */
-/**
- * S2 Card `SelectionIndicator` (2026-11-18): a plain `div` over the card while it is selected — its
- * RAC item's selection in a CardView (RAC `SelectionIndicatorContext`, live in the Preview), else
- * the standalone Card's (`isSelected`). Presses go through to what it covers (S2 `pointerEvents:
- * 'none'`). Not RAC's `SelectionIndicator` — that one needs a `SharedElementTransition`.
- */
-function CatalogCardSelectionIndicator({
-  id,
-  isSelected,
-  style,
-}: {
-  id: string;
-  isSelected?: boolean;
-  style?: CSSProperties;
-}): ReactNode {
-  const item = useContext(RAC.SelectionIndicatorContext) as
-    { isSelected?: boolean } | null | undefined;
-  if (!(isSelected ?? item?.isSelected)) return null;
-  return createElement("div", {
-    "data-catalog-id": id,
-    className: "react-aria-SelectionIndicator",
-    "data-variant": "default",
-    style: { pointerEvents: "none", ...style },
-  });
-}
 
 function catalogLinkOutGlyphElement(
   node: CatalogConsumerNode,
@@ -5366,56 +4294,36 @@ function itemLabelText(
 }
 
 /**
- * The RAC components a binding (`source.kind: "rac"`) or an orphan item host draws, one static
- * member each — `racSlotStaticLookup.test.ts` checks every binding's and host's name is here.
- * Never a computed read of the namespace (by a name string): it keeps every RAC export in the shared
- * chunk the Builder loads first.
+ * The RAC components a binding (`source.kind: "rac"`) or an orphan item host draws, one static member
+ * each — they come with their DOM family (ADR-353: `dom/<family>.ts`, added by
+ * `installCatalogRacComponents`). `racSlotStaticLookup.test.ts` checks every binding's and host's name
+ * is here once every family is installed. Never a computed read of the namespace (by a name string): it
+ * keeps every RAC export in the shared chunk the Builder loads first.
  */
+const racComponents: Record<string, ElementType | undefined> = {};
+
+/** ADR-353 — adds a family's RAC components (`domInstall.ts` calls it; idempotent). */
+export function installCatalogRacComponents(
+  entries: Readonly<Record<string, ElementType>>,
+): void {
+  Object.assign(racComponents, entries);
+}
+
 export const CATALOG_RAC_COMPONENTS: Readonly<
   Record<string, ElementType | undefined>
-> = {
-  Breadcrumbs: RAC.Breadcrumbs,
-  Button: RAC.Button,
-  Checkbox: RAC.Checkbox,
-  CheckboxGroup: RAC.CheckboxGroup,
-  ColorArea: RAC.ColorArea,
-  ColorField: RAC.ColorField,
-  ColorSlider: RAC.ColorSlider,
-  ColorSwatch: RAC.ColorSwatch,
-  ColorWheel: RAC.ColorWheel,
-  DateField: RAC.DateField,
-  FileTrigger: RAC.FileTrigger,
-  Form: RAC.Form,
-  GridList: RAC.GridList,
-  GridListSection: RAC.GridListSection,
-  Header: RAC.Header,
-  Input: RAC.Input,
-  Link: RAC.Link,
-  ListBox: RAC.ListBox,
-  ListBoxSection: RAC.ListBoxSection,
-  Menu: RAC.Menu,
-  MenuSection: RAC.MenuSection,
-  NumberField: RAC.NumberField,
-  PreviewTrigger: RAC.PreviewTrigger,
-  Radio: RAC.Radio,
-  RadioGroup: RAC.RadioGroup,
-  SearchField: RAC.SearchField,
-  Separator: RAC.Separator,
-  Sheet: RAC.Sheet,
-  SheetBackdrop: RAC.SheetBackdrop,
-  SheetContent: RAC.SheetContent,
-  SheetOverlay: RAC.SheetOverlay,
-  SheetTrigger: RAC.SheetTrigger,
-  Slider: RAC.Slider,
-  Switch: RAC.Switch,
-  TagGroup: RAC.TagGroup,
-  TextField: RAC.TextField,
-  TimeField: RAC.TimeField,
-  ToggleButton: RAC.ToggleButton,
-  ToggleButtonGroup: RAC.ToggleButtonGroup,
-  Token: RAC.Token,
-  Tree: RAC.Tree,
-} as Readonly<Record<string, ElementType | undefined>>;
+> = racComponents;
+
+/** The RAC component of that name — its family is installed, or the name has none (ADR-353). */
+function racComponentOf(name: string): ElementType | undefined {
+  requireCatalogDom("rac", name);
+  return racComponents[name];
+}
+
+/** The internal renderer of that name — its family is installed, or the name has none (ADR-353). */
+function internalRendererOf(name: string): ElementType | undefined {
+  requireCatalogDom("internal", name);
+  return INTERNAL_RENDERERS[name];
+}
 
 /** The SheetTrigger's trigger button has no box at this width. */
 function sheetTriggerHidden(
@@ -5549,7 +4457,7 @@ const authoredRank = ([key]: [string, unknown]) =>
   AUTHORED_PRECEDENCE[key] ?? 2;
 
 /** Authored visual writes of a node as inline CSS (library visuals are class CSS). */
-function authoredStyle(
+export function authoredStyle(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
   /** Layout keys the author wrote over an owner's part rule (`catalogAuthoredLayout`). */
@@ -6042,7 +4950,7 @@ export function catalogWindowRowPending(
   nested?: readonly ReactElement[],
 ): ReactElement {
   return createElement(
-    RAC.Row as ElementType,
+    catalogDomPart("RacRow") as ElementType,
     {
       key: windowRowKey(rowKey, shape.spans, shape.spans),
       id: rowKey,
@@ -6760,7 +5668,7 @@ export function renderNode(
     // (A PreviewTrigger's trigger keeps its authored style — RAC's guard goes to the sheet.)
     return [
       node.bindingId === "previewtrigger"
-        ? createElement(CatalogPreviewTriggerTarget, {
+        ? createElement(catalogDomPart("CatalogPreviewTriggerTarget"), {
             key,
             children: element,
           })
@@ -6782,7 +5690,9 @@ export function renderNode(
     )
   )
     children.unshift(
-      createElement(CatalogSortIndicator, { key: "sort-indicator" }),
+      createElement(catalogDomPart("CatalogSortIndicator"), {
+        key: "sort-indicator",
+      }),
     );
   // A bound Table's end loads its next page (`TableLoadMoreItem` — `onLoadMore`, S2 TableView).
   if (node.ruleId === "TableBody") {
@@ -6800,7 +5710,8 @@ export function renderNode(
                     ? context.runtime!.loadMore?.(collectionId)
                     : undefined
             : undefined,
-          TableLoadMoreItem,
+          catalogDomPart("TableLoadMoreItem"),
+          "table",
           (collectionId) => context.runtime?.pages?.(collectionId) ?? false,
           (collectionId, ownerId) =>
             context.runtime?.moreLoaded?.(collectionId, ownerId) ?? false,
@@ -6878,6 +5789,12 @@ export function renderNode(
           }),
         ),
       );
+  }
+  // ADR-353 — the record's DOM family is installed (a family that is not would leave both tables
+  // without its entry, and the record would draw as a generic element).
+  if (node.bindingId) {
+    requireCatalogDom("delegated", node.bindingId);
+    requireCatalogDom("bindings", node.bindingId);
   }
   const delegated = CATALOG_DELEGATED_DOM[node.bindingId ?? ""];
   if (delegated && !bindings[node.bindingId ?? ""])
@@ -7475,7 +6392,7 @@ export function renderNode(
       : undefined;
   const rendered = helpOwner
     ? createElement(
-        ContextualHelpButton,
+        catalogDomPart("ContextualHelpButton"),
         {
           "data-catalog-id": node.id,
           "data-icon-only":
@@ -7509,7 +6426,7 @@ export function renderNode(
   const slot = itemSlotRole(root, node);
   // S2 `ColumnWithMenu`: a resizable Column's content wrapper is its menu Button (Preview).
   const menuWrapped = catalogColumnMenuContent(node, domGet, domType)
-    ? createElement(CatalogColumnMenuButton, {
+    ? createElement(catalogDomPart("CatalogColumnMenuButton"), {
         key: node.id,
         element: rendered as ReactElement,
       })
@@ -7547,7 +6464,7 @@ export function renderNode(
       ? catalogValueRowKey(node)
       : undefined;
   if (valueRow !== undefined)
-    return createElement(CatalogSelectValueRowGate, {
+    return createElement(catalogDomPart("CatalogSelectValueRowGate"), {
       key: node.id,
       rowKey: valueRow,
       element: element as ReactElement,
@@ -8173,8 +7090,8 @@ export function CatalogCalendarGrid({
   const cellOf = (date: RAC.CalendarCellProps["date"]) =>
     cell
       ? createElement(CalendarCellDate.Provider, { value: date }, cell)
-      : createElement(RAC.CalendarCell, { date });
-  return createElement(RAC.CalendarGrid as ElementType, {
+      : createElement(catalogDomPart("RacCalendarCell"), { date });
+  return createElement(catalogDomPart("RacCalendarGrid") as ElementType, {
     "data-catalog-id": node.id,
     ...(offset ? { offset: { months: offset } } : {}),
     style: tableStyle,
@@ -8182,12 +7099,19 @@ export function CatalogCalendarGrid({
     // own function form.)
     children: weekday
       ? [
-          createElement(RAC.CalendarGridHeader as ElementType, {
-            key: "header",
-            children: (day: string) =>
-              createElement(CalendarWeekday.Provider, { value: day }, weekday),
-          }),
-          createElement(RAC.CalendarGridBody as ElementType, {
+          createElement(
+            catalogDomPart("RacCalendarGridHeader") as ElementType,
+            {
+              key: "header",
+              children: (day: string) =>
+                createElement(
+                  CalendarWeekday.Provider,
+                  { value: day },
+                  weekday,
+                ),
+            },
+          ),
+          createElement(catalogDomPart("RacCalendarGridBody") as ElementType, {
             key: "body",
             children: cellOf,
           }),
@@ -8369,7 +7293,7 @@ export const CatalogDomNode = memo(function CatalogDomNode({
           null,
           Object.keys(menus).length
             ? createElement(
-                TableMenuOrigins.Provider,
+                catalogDomPart("TableMenuOrigins").Provider,
                 {
                   value: {
                     root,
@@ -8439,7 +7363,7 @@ export const CatalogDomNode = memo(function CatalogDomNode({
   ) =>
     element && catalogTypeName(root, record) === "CardView"
       ? createElement(
-          CatalogImageCoordinator,
+          catalogDomPart("CatalogImageCoordinator"),
           { key: element.key ?? record.id },
           element,
         )
@@ -8662,7 +7586,7 @@ export function catalogInheritanceProvider(
   let inner = element;
   if (values.locale)
     inner = createElement(
-      RAC.I18nProvider as ElementType,
+      I18nProvider as ElementType,
       { locale: values.locale },
       inner,
     );
@@ -8672,7 +7596,7 @@ export function catalogInheritanceProvider(
   );
   if (provided.length)
     inner = createElement(
-      RAC.Provider as ElementType,
+      RacProvider as ElementType,
       { values: provided },
       inner,
     );

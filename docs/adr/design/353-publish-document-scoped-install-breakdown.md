@@ -201,7 +201,9 @@ token 과 실행 어휘는 출발점이 아니다. 검증 목록이 전체라 (3
 
 **DOM 구현**
 
-- 대응표 넷과 context 표 (§2.5) 를 `type → loader` 로 바꾼다. namespace import 네 파일과 root specifier named import 를 없애고 type 마다 `react-aria-components/<모듈>` 하위 경로를 받는다 (`domBinding.runtime.ts` 가 쓰는 값 export 75 개는 모두 설치본에 하위 경로가 있다 — §10.10).
+- 대응표 넷과 context 표 (§2.5) 를 설치로 채우는 표로 바꾸고, 구현을 **family** (한 type 군의 DOM 구현 모듈 — `C/runtime/dom/<family>.ts`) 단위로 받는다. core 는 family 를 import 하지 않고 key 표로 「구현 없음」 과 「미설치」 를 가른다. 처음에는 `type → loader` 로 적었다 — 한 구현을 여러 type 이 쓰는 자리가 많아 단위를 family 로 고쳤다 (Phase 2 — §12.6).
+- core 의 렌더 함수가 type 전용 분기 안에서 쥐는 컴포넌트 · hook 은 parts 조회로 옮긴다 (`domParts.ts`) — 표만 옮기면 그 정적 참조가 family 의 코드를 core 에 붙잡는다.
+- core 가 쓰는 RAC 값은 `react-aria-components/<모듈>` 하위 경로로 받는다 (`domBinding.runtime.ts` 가 쓰는 값 export 75 개는 모두 설치본에 하위 경로가 있다 — §10.10). family 로 옮겨진 파일의 root import 는 첫 로드에 닿지 않아 그대로 둔다 (§12.6).
 - 이미 `lazy` 인 자리는 그대로 두되, 그 묶음을 필요 집합에 올려 첫 화면 뒤 미리 받는다.
 
 **type 기능**
@@ -800,3 +802,163 @@ Phase 0 · 1 의 코드 변경을 다른 에이전트가 판독했다 (2026-12-2
 
 - 판독이 남긴 관찰: library 대조만으로는 runtime 의 상수 이름 읽기가 보이지 않는다 — 같은 문서를 전체 · 범위 library 의 session 으로 열어 record 를 견줘야 드러난다. 그 대조는 G2 (type 단독 문서 전부의 resolved tree) 이고 Phase 2 에서 넣는다. 판독은 정의 411 개를 body 에 하나씩 놓은 문서에서 차이 0, DialogTrigger + Dialog 조합에서 위 한 건을 찾았다.
 - 범위 밖 관찰 (HEAD 에도 있는 코드): `App.tsx` 의 `await next.receiveDesignSystem(shipped)` 뒤에 `generation` 확인이 없어, 그 사이 다른 파일을 열면 밀려난 load 가 화면을 덮을 수 있다 (재현하지 않음).
+
+## 12. Phase 2 기록 (2026-12-25)
+
+Publish 가 문서가 쓰는 DOM 구현만 받는다. Builder · Preview · 테스트는 전체 설치 그대로다 (결정 3). library (정의 평면) 는 아직 전체 범위다 — 이 Phase 에서 줄어든 것은 DOM 구현 코드뿐이다. 스크립트 · 원자료는 같은 run 폴더의 `artifacts/phase2/` (로컬).
+
+### 12.1 넣은 것
+
+| 무엇             | 어디                                                                                                                                                               | 내용                                                                                                                                                                                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| family           | `C/runtime/dom/<family>.ts` 32 개 (+ 옮긴 구현 `delegated.<family>.ts` 28 · `bindings.<family>.ts` 14)                                                             | 한 type 군의 DOM 구현을 자료 하나 (`DOM_FAMILY`) 로 낸다 — 위임 렌더러 · DOM binding · 내부 렌더러 · RAC 컴포넌트 · slot context · parts · Provider 행. key 는 모두 312 개 (위임 96 · binding 45 · 내부 36 · RAC 41 · slot context 45 · parts 49)                                                                               |
+| key 표 · loader  | `C/runtime/domFamilies.ts`                                                                                                                                         | 어느 key 가 어느 family 의 것인지와 family 를 받는 닫힌 loader 표 (`() => import("./dom/<family>")`). family 를 import 하지 않는다 — core 가 「구현 없음 (일반 요소로 그린다)」 과 「그 family 가 아직 설치되지 않음」 을 가르는 근거다                                                                                         |
+| 설치 · 조회      | `C/runtime/domInstall.ts` · `domFamilyState.ts` · `domFullInstall.ts`                                                                                              | `installCatalogDomFamily` 는 같은 family 를 여러 번 받아도 한 번만 등록한다. `installCatalogDomFamilies(names)` 는 모두 받은 뒤에 설치한다. 조회 자리는 `requireCatalogDom(kind, key)` 를 먼저 부르고, 미설치면 `CatalogDomNotInstalledError` (family · 종류 · key) 다. 전체 설치는 부수 효과 모듈 하나                         |
+| core 의 표       | `C/runtime/delegatedDom.runtime.ts` (223 → 31 kB) · `domBinding.runtime.ts` (342 → 302 kB) · `domRegistry.runtime.ts` · `racSlotScope.tsx` · `providerContexts.ts` | 정적 표 다섯이 설치로 채우는 표가 됐다. core 에 남은 것은 모든 문서가 쓰는 13 binding (frame · text · heading · icon …) 과 `icon` 내부 렌더러, Text · Heading 의 slot context 다. Provider 행은 제 family 를 안다 (그 family 가 보일 때만 값을 채운다)                                                                          |
+| parts            | `C/runtime/domParts.ts`                                                                                                                                            | core 의 렌더 함수 (`renderNode` · `ruleDom` · core binding) 가 type 전용 분기 안에서 쥐던 컴포넌트 · hook 49 개를 `catalogDomPart("<key>")` 조회로 바꿨다. 표 조회만 옮기면 이 정적 참조가 family 의 코드를 core 에 그대로 붙잡는다. 조회는 그리는 자리에서만 한다 — 비교 · 분기 조건에 쓰지 않는다 (§12.9)                     |
+| 문서 → family    | `C/runtime/domFamilyPlan.ts` · `C/scope/{dependencyTable,buildDependencyTable,requiredSet}.ts`                                                                     | 정의마다 필요한 family 를 계산해 의존 표의 `dom` 에 싣는다 (정의의 `bindingId` · rule binding 의 `source` · slot 이 소비하는 context · type 직접 대응 `CATALOG_DOM_FAMILY_TYPES`). 문서의 family 는 **실제로 인스턴스가 되는 정의** 위에서 합친다 (`instantiatedDefinitions` — part rule 의 자식은 selector 라 따라가지 않는다) |
+| Publish 의 설치  | `P/openProject.ts` · `P/App.tsx`                                                                                                                                   | library 를 준비한 뒤 문서의 family 를 받아 설치하고 session 을 만든다. 밀려난 load 는 설치하지 않고, 설치를 기다리는 사이 밀려났으면 거기서 끝나며 파일 자원을 놓는다                                                                                                                                                           |
+| 부팅 힌트        | `P/boot.ts` · `C/scope/{domFamilyHints,buildDomFamilyHints}.ts` · `C/scope/generated/domFamilyHints.ts` · `packages/shared/scripts/generate-dom-family-hints.ts`   | 진입 HTML 의 두 번째 module script (`async`). 조기 요청한 프로젝트 파일의 글자에서 library 정의 id 와 `bindingId` 를 읽어 family 를 앱 청크와 나란히 요청한다. 힌트일 뿐이다 — 무엇을 설치할지는 앱이 정한다. 표는 생성물이고 (정의 389 · binding id 187, 3.8 kB gzip) 정적 테스트가 library 와 대조한다                        |
+| 복구             | `P/openProject.ts` `installDocumentDom` · `C/runtime/domFamilyBoundary.tsx` · `domFamilyState.ts` `setCatalogDomRecovery`                                          | (가) 문서의 family 를 받지 못하면 전체 family 를 한 번 시도한다. (나) 그리는 중 미설치 family 를 만나면 그 조회가 family 의 요청을 기다린다 (React Suspense) — 이미 그려진 것은 숨겨질 뿐 남아 있고, 설치되면 같은 record 를 다시 그린다 (family 당 한 번). 둘 다 `window.__compositionScopeRecovery = false` 로 끈다           |
+| 빌드             | `apps/builder/vite.publish.config.ts` · `apps/builder/scripts/publish-first-load-modules.mjs`                                                                      | 부팅 모듈을 두 번째 진입으로 묶고 빌드 뒤 HTML 에 넣는다. 청크 묶음 둘 — `publish-boot-data` (부팅 모듈의 것) · `publish-core` (모든 문서가 받는 것, 차트 계산 제외). JS 의 `modulepreload` 는 쓰지 않는다 (§12.3)                                                                                                              |
+| 전체 설치의 자리 | `apps/builder/src/main.tsx` · `preview/index.tsx` · `apps/builder/src/test/domFamilies.ts` · `packages/shared/vitest.setup.ts` · `P/__tests__/setup.ts`            | Builder · Preview 진입과 세 패키지의 vitest setup 이 `domFullInstall` 을 import 한다. setup 은 `beforeAll` 의 동적 import 다 — 정적 import 는 테스트 파일의 `vi.mock` 보다 먼저 모듈을 만든다                                                                                                                                   |
+| 집행             | `.githooks/pre-push` · `package.json` `test:publish-scope`                                                                                                         | catalog · 컴포넌트 · Publish 앱 · Publish 빌드가 바뀐 push 에서 `C/scope` · Publish 스위트 · `apps/builder/src/publish/__tests__` 를 돌린다 (ADR 「집행」 — Phase 1 에서 빠져 있었다)                                                                                                                                           |
+
+새 컴포넌트의 DOM 구현을 두는 절차 (family 모듈 → key 표 → 힌트 표 재생성) 는 `.claude/skills/component-design/references/registration.md` 4 번에 적었다.
+
+### 12.2 G2
+
+`P/__tests__/adr353DomFamilies.test.tsx` (13 건). 기준은 같은 코드의 전체 설치다.
+
+| 대조                                         | 입력                                                                                         | 결과                                                                             |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| key 표 = 각 family 모듈이 실제로 설치하는 것 | family 32 개                                                                                 | 같음. 두 family 에 든 key 0, loader 는 제 이름의 family 를 준다                  |
+| 계산된 family 만 보이게 하고 그린 markup     | library 정의 411 개를 body 에 하나씩 놓은 문서                                               | 전체 설치와 같음 · 미설치 조회 0                                                 |
+| record 단위 조회 (닫힌 overlay 안 포함)      | 위 문서 × 정의의 유한 prop 선택지 (`propChoices`) · boolean prop, session 의 runtime 과 함께 | 계획 밖 family 조회 0                                                            |
+| core 가 그리는 type 을 다른 type 안에        | 모든 `type-*` 정의 × family 없는 type (Group · frame · Icon …) 을 자식으로                   | 계획 밖 family 조회 0                                                            |
+| 상속 flag 아래의 markup                      | 정의 411 개 × page root 의 `isDisabled` · `isReadOnly` · `isRequired`                        | 전체 설치와 같음 (Provider 행도 family 와 함께 가려진다)                         |
+| 표본 문서 셋                                 | §10.1 의 파일                                                                                | 전체 설치와 같음. family 는 단순 1 (`button`) · 폼 10 · 전체 팔레트 31 (전체 32) |
+| 대조군 — 계획에 없는 family 의 type          | Button 문서에서 `button` 을 뺀다                                                             | 일반 요소로 그리지 않고 `CatalogDomNotInstalledError`                            |
+
+- page 의 static markup 대조 하나로는 부족했다 — prop 값이 바꾸는 부품 (InlineAlert 의 variant 아이콘) · 닫힌 overlay 안 (AlertDialog 의 제목 글리프) · 원본을 분리한 구조 (field 의 control Group) · Provider 행을 보지 못한다. 가운데 세 줄은 판독이 찾은 누락을 재현하면서 더한 것이다 (§12.9 — 더하자 각각 2 · 11 · 1 건이 실패했고 수리 뒤 0 이다).
+- 그 전에도 한 번 빈틈이 있었다 — `catalogDomPart` 가 부품이 이미 설치돼 있으면 family 제한을 묻지 않았다. 브라우저에서 단순 문서가 `picker` 의 부품을 복구로 받는 것을 보고 찾았고, 조회가 늘 `requireCatalogDom` 을 먼저 부르게 했다.
+- 가벼운 부품 여섯은 core 의 정적 import 다 (`CatalogPickerValueTypography` · `CatalogPickerSelectionSlot` · `CatalogAlertGlyph` · `CatalogMoreActionsName` · `CatalogUnavailableGlyph` · `InlineAlertIcon`) — 자기 컴포넌트를 끌고 오지 않아 family 로 가를 이유가 없고, 쓰는 type 과 다른 family 에 두면 계획이 놓친다.
+- **브라우저** (`compare-dists.mjs` — Phase 1 빌드 대 Phase 2 빌드, 배포 설정, 표본마다 10 회): Chrome 159 는 단순 · 폼의 DOM 이 10 회 모두 같고 화면 캡처 320 장 (단순 10 · 폼 10 · 전체 팔레트 300) 중 차이 0, 오류 0. WebKit 27.2 는 DOM 같음 · 320 장 중 1 장 차이 · 오류 0 — 그 한 장은 간트 「오늘 선」 이 두 캡처 사이에 1 px 넘어간 것이다 (Phase 2 빌드만 24 회 연속으로 찍으면 처음 4 회와 뒤 20 회로 갈리고, 뒤의 값이 Phase 1 빌드 12 회와 같다 — `screen-probe.mjs`). 전체 팔레트의 DOM 차이는 Phase 1 때와 같은 `--gantt-grid-position` 하나다.
+- 수리 검증이 남긴 마지막 수리 (§12.9 — 실패 기록 비우기) 뒤의 빌드로 대조 2 회 · 조작 · 요청 실패 실험을 다시 돌렸다 — 두 브라우저 모두 위와 같다 (캡처 차이 0).
+- resolved tree 와 생성 CSS 는 이 Phase 에서 달라질 수 없다 (library 와 session 은 전체 범위 그대로이고 CSS 는 한 장이다). 범위 library 의 session 으로 record 를 견주는 대조 (§11.8 의 관찰) 는 library 범위를 켜는 Phase 3 에 둔다.
+
+### 12.3 G3 · G5
+
+- **설치** (`P/__tests__/adr353DomInstall.test.tsx` 11 건): 문서를 열면 그 문서의 family 만 설치되고, 같은 탭의 두 번째 파일은 받은 것에 더한다. 밀려난 load 는 설치하지 않는다. family 를 기다리는 사이 밀려난 load 는 거기서 끝나고 (`SCOPED_LOAD_SUPERSEDED`) 검증한 파일의 자원을 놓는다. family 요청이 실패하면 전체를 한 번 설치하고, 복구를 끄면 그 실패가 나온다.
+- **복구 (나)**: 그리는 중 미설치 family 를 만나면 그 family 를 설치한 뒤 같은 record 를 다시 그려 전체 설치와 같은 DOM 이 된다. **이미 그려진 요소는 그 요소 그대로 남는다** — 기다리는 동안 숨겨졌다가 같은 노드로 돌아온다 (§3.8 「기존 root 와 입력 요소는 유지한다」). 받을 수 없는 family 는 한 번만 요청하고 그 원인이 오류가 된다. 복구를 끄면 누락이 그대로 오류다.
+  - 처음 구현은 error boundary 가 페이지 전체를 다시 mount 했다 — 입력 값은 session 에 있어 남았지만 요소가 새로 만들어졌다 (판독 재현). 조회가 family 의 요청을 던지고 Suspense 가 기다리는 방식으로 바꿨다. toast 영역도 같은 boundary 안이다 (프로젝트의 Toast 모양이 거기서 그려진다).
+  - 기다리는 동안 화면은 잠깐 비어 보인다 (숨김) — 문서 높이가 줄어 스크롤 위치는 맨 위로 갈 수 있다. 계획이 맞으면 일어나지 않는 경로다.
+- **힌트** (`C/scope/__tests__/adr353DomFamilyHints.test.ts` 4 건 · 위 파일의 3 건): 생성된 표가 library 와 같다. 정의 하나짜리 파일의 글자가 가리키는 family 는 계획의 family 를 모두 덮는다. 부팅 모듈은 앱의 모듈을 import 하지 않고, 조기 응답은 사본을 읽는다 (앱이 본문을 읽을 수 있어야 한다).
+- **브라우저 조작** (`g3-interact.mjs` · 배포 설정 빌드 · Chrome 159 · WebKit 27.2 같은 결과): 표본 문서에서 누를 수 있는 요소를 열고 닫았다 — 단순 1 · 폼 4 · 전체 팔레트 95 개 (대상 125 중 눌린 것). family 누락 메시지 0 · 오류 0. 전체 팔레트는 조작 중 JS 요청이 하나 늘었다 (이미 `lazy` 인 자리).
+- **요청이 계속 실패** (`date` family 의 청크를 막는다 — 폼 · 전체 팔레트): 복구를 켜면 경고 한 번 뒤 전체 family 를 시도하고, 그것도 같은 청크에서 실패해 「프로젝트를 불러올 수 없습니다 … 다시 시도」 화면이 된다 (빈 화면이 아니다). 끄면 바로 그 오류다. 그 청크를 쓰지 않는 단순 문서는 영향이 없다.
+- **요청이 한 번 실패** (`fail-once.mjs` — 첫 요청만 실패시킨 뒤 새로고침, Chrome · WebKit 같은 결과):
+
+  | 실패한 청크                                     | 첫 로드                                                    | 새로고침 |
+  | ----------------------------------------------- | ---------------------------------------------------------- | -------- |
+  | core (진입이 정적으로 읽는 청크)                | 빈 화면 (Phase 1 빌드도 같다)                              | 열린다   |
+  | family (`button` — 부팅 힌트의 요청이 실패한다) | 열린다 — 앱의 설치가 같은 주소를 다시 요청한다 (요청 2 회) | 열린다   |
+  - **진입 HTML 의 `modulepreload` 는 뺐다.** 넣었을 때 WebKit 에서 core 청크가 한 번 실패하면 새로고침을 두 번 해도 그 청크를 다시 요청하지 않아 (요청 수 1 그대로) 빈 화면이 남았다 — Builder 빌드가 lazy 청크에서 겪은 것과 같은 결함이다 (ADR-242 후속 · `vite.shared.ts` `lazyJsWithoutModulePreload`). 링크가 없는 Phase 1 빌드와 지금 빌드는 첫 새로고침에 열린다. 산출물 게이트가 `modulepreload` 0 을 본다.
+  - 판독이 물은 「부팅 힌트의 실패가 앱의 설치를 막는가」 (ADR-244 의 Chrome module map 기록) 는 이 판에서 재현되지 않았다 — 앱의 요청이 다시 나간다.
+
+- 원복 RED (변이 → 실패 → 바이트 복원, `red-check.sh`) 14 행 모두 잡혔다. 처음 7: MenuItem 의 type 대응을 뺌 · `renderNode` 의 조회 guard 를 뺌 · 인스턴스 닫힘이 part rule 자식을 따라감 · 열 때 설치하지 않음 · boundary 가 설치하지 않음 · 힌트 표가 낡음 · key 표에서 한 key 를 뺌. 판독 수리 7: 부품 조회를 비교에 씀 · 설치 뒤 밀려남 확인을 뺌 · field type 의 family 대응을 뺌 · Toast 의 family 대응을 뺌 · Suspense 를 뺌 · 실패한 family 를 다시 기다림 · 진입 HTML 에 `modulepreload` 를 되살림.
+
+### 12.4 G4 — 크기와 시간
+
+**정적 closure** (`adr209-bundle-closure.mjs` · gzip, 파일별 합 — 비율은 기준선 대비):
+
+| 무엇                            | 기준선 (`8a147fa803`) | Phase 1     | Phase 2                            |
+| ------------------------------- | --------------------- | ----------- | ---------------------------------- |
+| 진입이 정적으로 닿는 JS         | 1,005,659 B           | 1,006,752 B | 790,591 B (7 파일)                 |
+| + 단순 문서의 family (`button`) | —                     | —           | +9,451 B → **800,042 B** (−20.4 %) |
+| + 폼 문서의 family 10 개        | —                     | —           | +149,887 B → 940,478 B (−6.5 %)    |
+| CSS                             | 79,493 B              | 79,493 B    | 79,493 B (한 장 그대로)            |
+
+**실제 요청** (Chrome 159 · Fast 4G · CPU 4 배 · HTTP/2 · cold · 탭 visible · 3 회 중앙값, Phase 1 빌드와 같은 시점에 번갈아 두 번씩 — `measure-load.mjs`):
+
+| 표본        | 첫 화면 — Phase 1 | 첫 화면 — Phase 2 | 첫 화면 전 JS — Phase 1 | 첫 화면 전 JS — Phase 2 | 끝까지 받은 JS                            |
+| ----------- | ----------------- | ----------------- | ----------------------- | ----------------------- | ----------------------------------------- |
+| 단순        | 2,808 · 2,865 ms  | 2,641 · 2,548 ms  | 66 파일 1,016,265 B     | 17 파일 809,543 B       | 같음                                      |
+| 폼          | 3,028 · 3,054 ms  | 2,922 · 3,011 ms  | 66 파일 1,016,265 B     | 70 파일 945,533 B       | 같음                                      |
+| 전체 팔레트 | 4,931 · 5,030 ms  | 4,811 · 5,036 ms  | 66 파일 1,016,265 B     | 106 파일 1,051,983 B    | 113 파일 1,428,071 → 153 파일 1,462,216 B |
+
+- **단순 문서 ≤ 704 kB** (결정 1): **아직 못 미친다 — 800,042 B, 남은 폭 약 96 kB.** 이 평면의 상한으로 잡았던 171 kB (§10.3) 보다 많은 206 kB 를 줄였다. 목표는 세 평면의 합으로 정한 값이라 정의 (Phase 3) · type 기능과 데이터 (Phase 4) 가 남은 폭을 맡는다.
+- **G4 를 읽은 방식** (실행자 판단 — 완료 보고에 올린다): 단순 문서 목표는 세 평면의 누적 값이라 이 Phase 혼자 닿을 수 없다. 이 Phase 는 「이 평면이 제 몫을 냈는가」 (상한 171 kB 대비 206 kB) 와 「전체 팔레트가 나빠지지 않았는가」 로 닫고, 목표 판정은 Phase 4 뒤에 한다. §4 의 「Gate 를 넘지 못하면 그 평면의 범위를 전체로 둔다」 는 평면이 제 몫을 내지 못한 경우의 규칙이라 적용하지 않았다.
+- **3 초** (결정 2): 단순 2.55 ~ 2.64 초로 통과. **폼은 2.92 · 3.01 초 — 경계다** (Phase 1 은 3.03 · 3.05 초). 두 측정 중 하나가 3 초를 넘는다. 받는 양이 더 줄어드는 Phase 3 · 4 뒤에 다시 판정한다.
+- **전체 팔레트** (결정 1 의 「나빠지지 않음」): 끝까지 받은 JS 는 기준선 1,426,980 B 의 +2.5 % (허용 +3 %), 첫 화면은 Phase 1 과 같은 수준이고 기준선 5,101 ms 의 +5 % 안이다. 요청 수는 113 → 153 으로 늘었다.
+- 진입 HTML 에 `modulepreload` 를 두었을 때는 더 빨랐다 — 단순 2,339 · 2,378 ms · 폼 2,708 · 2,745 ms (같은 시점의 Phase 1 은 2,801 · 2,803 / 2,994 · 2,988 ms). WebKit 의 결함 (§12.3) 때문에 뺐다. 발견 단계를 줄이는 다른 방법 (정적 청크를 module script 로 싣기 등) 은 재지 않았다 (§12.7).
+- 묶음 설정 전의 첫 빌드는 Phase 1 보다 느렸다 — 단순 3,263 ms · 125 파일. family 를 동적 import 로 바꾸자 번들러가 두 family 가 함께 쓰는 모듈마다 청크를 냈고 (첫 로드 112 파일, 각각 따로 압축), family 요청은 앱 청크가 실행된 뒤에야 시작됐다. 고친 순서: 모든 문서가 받는 것을 한 청크로 (`publish-core`) → 부팅 힌트 → 그 묶음이 rendering barrel 을 타고 끌어온 차트 계산 110 kB 를 뺌.
+
+### 12.5 G6
+
+- 기존 스위트 (수리 뒤 전체 실행): shared 4,985 · Publish 113 · Builder 의 unit 프로젝트 12,989 건 통과, 실패 0 (Builder · Preview 는 전체 설치다 — setup 이 `domFullInstall` 을 싣는다). 세 패키지 type-check 통과.
+- `publishFirstLoad.build.test.ts` 12 건 — eval · Function 생성자 · Worker · 글자가 아닌 동적 import 0, 원격 host 는 기준선 목록 그대로, CSS 한 장, module script 는 둘 (앱 · 부팅), `modulepreload` 0, 부팅 청크의 정적 import 0, 산출물에 `domFullInstall` 없음 (Publish 가 전체 설치 모듈을 정적으로 싣지 않는다). 「preload 목록에 CSS 가 든 청크 둘」 은 「preload 목록의 CSS 는 HTML 이 실은 그 시트뿐」 으로 바꿨다 — 청크 수는 묶음 설정에 따라 움직이는 대리 값이었다.
+- 동적 import 의 인자는 닫힌 표 (`CATALOG_DOM_FAMILY_LOADERS`) 의 글자 경로뿐이다.
+- 문서 형식 · contract version 변경 0. 거절 문구는 바뀌지 않았다 (library 와 검증은 손대지 않았다).
+- 경로를 따라 고친 정적 게이트 여섯: `adr345RuleReadGate` · `adr318D1List` · `adr321D1Assembly` · `adr335RacAnatomy` (옮긴 구현 파일을 읽는다) · `adr334GanttIdentity` (생성된 힌트 표를 허용 목록에) · `adr308GroupSelection` (7 자리 → toggle 5 · card 1 · disclosure 1). `publishBuild.static` 은 진입 둘 · Publish 자신의 청크 묶음 둘로 고쳤다.
+
+### 12.6 설계와 달라진 것
+
+- **단위는 type 이 아니라 family 다** (§3.5 를 고쳤다). 한 구현을 여러 type 이 쓰는 자리가 많아 (picker · date · toggle) type 별 loader 는 같은 모듈을 가리키는 이름만 늘린다. 32 개로 나눈 기준은 「함께 쓰이는 구현」 이다.
+- **의존 표를 산출물에 싣지 않았다** (§11.7 은 Phase 2 로 적었다). DOM family 는 library 가 전체인 동안 실행 중에 계산할 수 있다 — Publish 가 library 를 만든 뒤 그 표를 만든다. 싣는 일은 library 를 줄이는 Phase 3 로 옮긴다. 대신 부팅 힌트 표 3.8 kB 를 실었다.
+- **RAC 의 root import 는 남았다.** root specifier 의 named import 약 30 파일과 `domBinding.components.tsx` 의 namespace import 는 그대로다 — family 로 옮겨진 뒤에는 첫 로드에 닿지 않아 번들이 달라지지 않는다. core 의 값 import 만 하위 경로 · parts 로 바꿨다.
+- **가르지 않은 것**: RAC 컴포넌트 표의 닿지 않는 18 key (family 에 그대로 실었다) · landmark · scroll area · Toast (Button 을 거쳐 RAC Select · Slider 를 끈다) · `parseColor` 는 core 에 남았다.
+- **family 사이에 함께 쓰는 청크는 번들러의 기본 분할이다** — 폼 문서가 70 파일을 받는다. 묶음 단위 조정은 Phase 7 (§3.9).
+- **계속 실패하는 family 청크는 오류 화면이다.** 전체 설치도 같은 파일을 요청하므로 (가) 가 구하지 못한다 — 새로고침으로 다시 받는다.
+- **Provider 행이 늦게 설치되면** 그 아래가 다시 mount 된다 (Provider 의 중첩이 달라진다). 복구 (나) 에서만 생기고, 첫 화면 전 설치에서는 생기지 않는다.
+
+### 12.7 다음 Phase 로 넘긴 것
+
+- 의존 표 · 검증 목록을 산출물에 싣기, `deploy.yml` 의 산출물 확인 — Phase 3.
+- 범위 library 의 session 으로 record 를 견주는 G2 (§12.2) — Phase 3.
+- G3 의 「선언하지 않은 원본을 여는 호출」 정적 검사 — Phase 4 (선언을 코드 옆으로 옮길 때, §11.7).
+- G5 의 「경로 · 입력 · 표 상태 · 미저장 변경 · 제출 횟수」 대조 — 이 Phase 의 (나) 는 record 가 완성된 뒤의 다시 그리기라 session 을 건드리지 않는다 (테스트가 요소가 남는 것까지 본다). 계산 도중의 실패는 Phase 4.
+- 묶음 단위 (폼 70 파일) 와 첫 로드의 발견 단계 줄이기 (`modulepreload` 없이 — 0.15 초 안팎의 몫, §12.4) — Phase 7.
+- 폼 문서의 3 초 판정 (§12.4) — Phase 3 · 4 뒤.
+- 바운드 목록의 「더 보기」 를 실제 문서로 그리는 테스트 — 판독이 250 행 collection 문서로 재현했고 수리는 구조로 막았다 (부품 조회를 비교에 쓰지 못한다). 그 문서를 만드는 fixture 는 없다.
+
+### 12.8 작업량
+
+새 파일 93 (family 74 · 등록부 7 · 힌트 4 · 부팅 1 · 테스트와 setup 5 · 문서 조각 2), 고친 파일 36 (skill 문서 넷 포함). 옮긴 구현은 약 6,400 줄이다 (`delegatedDom.runtime.ts` 5,200 · `domBinding.runtime.ts` 1,400 — codemod `split-table.mjs` · `partize.mjs` · `gen-families.mjs`). §5 의 추정 (전체 약 160) 안이다.
+
+### 12.9 판독 (실행 범위 끝 1 회 + 수리 검증 1 회)
+
+Phase 2 의 코드 변경을 다른 에이전트가 판독했다 (2026-12-25). **HIGH 3 · MEDIUM 1 · 미확인 2 · LOW 3.** HIGH 셋은 판독이 실제 `App.tsx` 를 jsdom 에서 돌려 재현했다. 모두 수리했다.
+
+| 지적                                                                                                                                                        | 처리                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HIGH — 목록의 「더 보기」 가 무관한 family 를 차례로 요구한다. `Item === catalogDomPart("TreeLoadMoreItem")` 이 「Tree 의 것인가」 를 tree family 로 물었다 | 모양 (`tree` · `list` · `menu` · `table`) 을 호출자가 넘긴다 — `loadMoreLook` 은 부품을 조회하지 않는다. 정적 게이트: 부품 조회를 비교 · 분기 조건에 쓰지 못한다 |
+| HIGH — 계획이 prop · 닫힌 overlay 에 따라 쓰는 부품을 빠뜨린다 (AlertDialog 의 제목 글리프 → `menu` · InlineAlert 의 variant 아이콘 → `display`)            | 이름만 붙이는 가벼운 부품 넷을 core 의 정적 import 로 돌렸다. 게이트: record 단위 × prop 선택지 (§12.2)                                                          |
+| HIGH — 밀려난 load 가 나중에 끝나 새 파일을 덮는다 (설치의 await 뒤에 generation 확인이 없었다)                                                             | 설치 뒤 밀려났으면 파일 자원을 놓고 끝난다. set 준비의 await 뒤에도 확인한다 (§11.8 이 남긴 관찰 — 같이 고쳤다)                                                  |
+| MEDIUM — 원본을 분리한 field 의 control Group 이 `fieldparts` 를 요구하는데 계획에 없다 (field type 11 개)                                                  | field type 을 `fieldparts` 의 type 대응에 올렸다. 게이트: core 가 그리는 type 을 모든 type 안에                                                                  |
+| 미확인 — 진입 HTML 의 `modulepreload` 가 WebKit 에서 실패를 기억한다                                                                                        | **실측으로 확인됐다** (새로고침 두 번에도 재요청 0). 링크를 뺐다 — 첫 화면 0.1 ~ 0.17 초를 내줬다 (§12.3 · §12.4)                                                |
+| 미확인 — 부팅 힌트의 요청이 실패하면 앱의 설치가 막힌다                                                                                                     | 실측으로 반증됐다 (Chrome 159 · WebKit 27.2 — 앱의 요청이 다시 나간다). 코드 변경 없음                                                                           |
+| LOW — Provider 행의 조용한 차이 (Toast 의 닫기 버튼이 상속 `isDisabled` 를 받지 못한다)                                                                     | Toast 를 `button` 의 type 대응에 올렸다. Provider 행이 제 family 를 알아 검증에서 함께 가려진다 — 게이트: 상속 flag 아래의 markup                                |
+| LOW — toast 영역이 복구 boundary 밖이다                                                                                                                     | boundary 가 toast 영역까지 감싼다                                                                                                                                |
+| LOW — pre-push 경로에 컴포넌트 폴더 · `vite.shared.ts` 가 없다                                                                                              | 더했다                                                                                                                                                           |
+| (판독의 관찰) 복구가 페이지 전체를 다시 mount 한다 — 요소가 새로 만들어진다                                                                                 | Suspense 방식으로 바꿨다 (§12.3) — 그려진 요소가 남는다                                                                                                          |
+
+- **수리 검증 (1 회)**: CRITICAL 0 · HIGH 0 · MEDIUM 0 — 재현됐던 HIGH 셋과 MEDIUM 은 수리 뒤 코드에서 재현되지 않는다. 판독이 다시 대입한 것: 250 행에 바인딩한 origin 27 종의 record 1,427 회 (계획 밖 조회 0) · 250 행 Menu 를 실제 App 에서 누르기 (첫 번에 열림 · 경고 0) · 정의 × prop 값 2,377 문서의 record 13,733 회 (0) · 밀려난 load (나중 파일이 끝까지 남는다) · 원본 template 1,378 개를 분리한 사슬 (0). `kind` 는 HEAD 의 모양과 같다 (코드 읽기).
+  - 복구를 일부러 태운 확인 (계획에서 family 를 뺀다): 기다리는 동안 페이지는 숨겨질 뿐 같은 요소가 남고, 돌아온 뒤 input 과 입력 값 · 목록 · 표의 행 수 · label 연결이 누락 없는 대조군과 같다. Dialog 가 열리고 focus 가 들어가며 Escape 뒤 trigger 로 돌아온다 (`aria-hidden` · `inert` 가 남지 않는다). 받지 못한 family 는 요청 1 회 뒤 오류 화면이고 unhandled rejection 은 없다.
+  - 게이트의 「부모 × core 가 그리는 자식」 을 자식 = 모든 type 으로 넓혀 38,502 쌍 (전체의 약 90 %) 을 그렸다 — 누락 0 (나머지는 판독 스크립트의 메모리 부족으로 끝내지 못했다).
+  - 남긴 LOW 하나 — 받지 못한 family 를 같은 탭에서 파일을 다시 열어도 다시 요청하지 않는다 — 는 고쳤다 (파일을 열 때마다 실패 기록을 비운다 · 테스트 추가).
+  - 판독이 보지 못한 것: 실제 브라우저의 스크롤 · 픽셀 (실행자의 대조가 본다) · 저장형 set 을 기다리는 동안 밀려난 load (확인 코드는 읽었다).
+- HIGH 가 0 이라 실행자가 닫는다 (판독 1 + 수리 검증 1).
+
+### 12.10 독립 확인 (evaluator · 2026-12-25)
+
+구현자와 다른 에이전트가 이 worktree 의 dev 서버 (`localhost:5175`) 를 chrome-devtools-mcp 의 새 탭에서 열어 확인했다 (CPU 배율 없음). **FAIL 0.** 증거는 run 의 `artifacts/evaluator-phase2/` (`B-result.json` · `B-publish-families.json` · 화면 캡처).
+
+| 시나리오                           | 결과   | 관찰                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B 여러 family 의 문서를 Publish 로 | PASS   | 새 프로젝트에 Button · TextField · Select · DatePicker · AlertDialog · InlineAlert (variant 를 Negative 로) 를 놓고 헤더로 열었다. 여섯이 보이고 InlineAlert 의 아이콘이 그려진다. 요청된 family 는 10 개 (`actions` · `button` · `card` · `date` · `fieldparts` · `listbox` · `overlay` · `picker` · `textfield` · `toggle`) — `gantt` · `chart` · `carousel` · `table` 없음. 글자 입력 · Select 고르기 · 달력에서 날짜 고르기 · AlertDialog 열고 닫기 뒤에도 family 가 늘지 않고, 누락 경고 · `CATALOG_DOM_NOT_INSTALLED` · 오류 화면 0 |
+| A Builder · Preview (전체 설치)    | PASS   | Canvas 에 여섯이 그려지고 Compare mode 의 Preview 가 같은 내용이다. Preview 에서 Select 가 열린다. undo · redo · 새로고침 뒤 유지, console 오류 · 경고 0                                                                                                                                                                                                                                                                                                                                                                                  |
+| C 단순 문서 · D 파일로 열기        | 미실행 | 도구 호출 한도 — 단순 문서의 요청 (family 는 `button` 하나) 은 배포 빌드 대조가 (§12.4), 파일 읽기 경로는 Phase 1 의 확인 (§11.5) 과 Publish 테스트가 본다                                                                                                                                                                                                                                                                                                                                                                                |
+
+- 첫 번째 확인은 무효다 — `localhost:5174` 가 다른 세션 (다른 worktree) 의 dev 서버였다 (PASS 0 · FAIL 0 · BLOCKED). 5175 에 이 worktree 의 서버를 띄워 다시 했고, 시작할 때 `/src/publish/main.tsx` 의 import 경로로 worktree 를 확인했다.
+- 범위 밖 관찰 (확인하지 않음): InlineAlert 를 처음 놓으면 Design 패널의 Variant 는 「Informative」 로 보이는데 그려진 것은 neutral 이다 (variant 를 한 번 고르면 맞는다). 이 Phase 가 건드린 경로가 아니다 — HEAD 와 대조하지 않았다.
+- evaluator 가 보지 못한 것: 배포 빌드의 청크 요청 (§12.4 · §12.3 의 대조가 본다) · WebKit · Canvas ↔ Preview 픽셀 비교.

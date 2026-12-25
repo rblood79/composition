@@ -255,6 +255,7 @@ describe("ADR-345 reads that bypass the active design system set", () => {
         "packages/shared/src/catalog/generated/componentRulesTable.ts",
         "packages/shared/src/catalog/runtime/delegatedDom.base.ts",
         "packages/shared/src/catalog/runtime/delegatedDom.runtime.ts",
+        "packages/shared/src/catalog/runtime/dom/delegated.steps.ts",
         "packages/shared/src/catalog/runtime/presence.ts",
         "packages/shared/src/catalog/runtime/stepList.ts",
       ],

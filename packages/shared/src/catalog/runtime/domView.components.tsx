@@ -2,11 +2,10 @@ import { CollectionDataContext } from "../../hooks/collectionDataContext";
 import { CatalogPreviewToastBridge } from "./toastBridge";
 import { RouterProvider } from "react-aria-components";
 
-import {
-  ToastProvider,
-  useToast,
-  type ToastRenderInput,
-} from "../../components";
+// (Each from its own module, not the `components` barrel — the barrel names every component, and this
+//  view is in every document's first load: ADR-353.)
+import { ToastProvider, type ToastRenderInput } from "../../components/Toast";
+import { useToast } from "../../components/ToastContext";
 
 import {
   Fragment,

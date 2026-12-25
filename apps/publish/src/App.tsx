@@ -34,6 +34,7 @@ import {
   type LoadedCatalogProject,
 } from "./catalogProject";
 import { createPublishedSession } from "./catalogSession";
+import { CatalogDomFamilyBoundary } from "../../../packages/shared/src/catalog/runtime/domFamilyBoundary";
 import { openCatalogProject } from "./openProject";
 import { usePublishStrings } from "./i18n";
 import { PublishErrorBoundary } from "./PublishErrorBoundary";
@@ -145,20 +146,25 @@ function PublishedView({
   // The page is the app root's own child, as in the Builder's Preview: no menu · layout boxes of ours
   // around it (사용자 결정 2026-12-11). Moving between pages is the document's links · menus.
   return (
-    <CatalogToastProvider session={session} runtime={runtime}>
-      <CatalogPreviewToasts toast={toast} />
-      {hasPages ? (
-        <CatalogPreviewDataProvider session={session}>
-          <CatalogPreviewView
-            session={session}
-            runtime={runtime}
-            hrefOf={catalogHashHref}
-          />
-        </CatalogPreviewDataProvider>
-      ) : (
-        <p>{t("noPages")}</p>
-      )}
-    </CatalogToastProvider>
+    // ADR-353 결정 8 (나) — a drawing that asks for a DOM family the document's plan did not name
+    //   waits here for it (`openProject.ts` turns the recovery on): what is drawn stays mounted, and
+    //   the same records are drawn again. The toasts too — a project's Toast shape is drawn there.
+    <CatalogDomFamilyBoundary>
+      <CatalogToastProvider session={session} runtime={runtime}>
+        <CatalogPreviewToasts toast={toast} />
+        {hasPages ? (
+          <CatalogPreviewDataProvider session={session}>
+            <CatalogPreviewView
+              session={session}
+              runtime={runtime}
+              hrefOf={catalogHashHref}
+            />
+          </CatalogPreviewDataProvider>
+        ) : (
+          <p>{t("noPages")}</p>
+        )}
+      </CatalogToastProvider>
+    </CatalogDomFamilyBoundary>
   );
 }
 
@@ -253,6 +259,13 @@ export function App() {
             console.warn(
               `[publish] the theme names design system "${namedSet}" — drawn with the default set (no set shipped with the site)`,
             );
+        }
+        // (the set was prepared over an await: a file opened meanwhile is the one shown — this
+        //  load's session is released, not laid over it)
+        if (own !== lifecycle.current.generation) {
+          next.dispose();
+          project.dispose();
+          return;
         }
         const fontCss = project.extras.fontRegistry
           ? buildRegistryFontFaceCss(

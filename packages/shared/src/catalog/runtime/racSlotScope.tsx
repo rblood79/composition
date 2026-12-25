@@ -10,7 +10,13 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import * as RAC from "react-aria-components";
+import { HeadingContext } from "react-aria-components/Heading";
+import { TextContext } from "react-aria-components/Text";
+import {
+  useSlottedContext,
+  type ContextValue,
+} from "react-aria-components/slots";
+import { requireCatalogDom } from "./domFamilyState";
 import { ActionBarContext } from "../../components/ActionBarContext";
 import { resolveRacSlot, type RacSlotResolution } from "./racSlot";
 
@@ -21,74 +27,32 @@ import {
 import { CATALOG_COMPONENT_SLOT_CONTEXTS } from "../../components/catalogSlotContexts";
 
 /**
- * The RAC consumer contexts, one static member each (`CATALOG_NATIVE_SLOT_CONTEXT_NAMES` names
- * them — `racSlotStaticLookup.test.ts` keeps the two lists equal). Never a computed read of the
- * namespace (by a name string): it keeps every RAC export in the shared chunk the Builder loads
- * first (2026-11-25 — +34,637 B gzip in 792815efc).
+ * The slot contexts: the RAC consumer contexts every document has (text), the catalog controllers that
+ * implement S2-only elements, and — as their DOM family installs (ADR-353) — the RAC context of each
+ * name in `CATALOG_NATIVE_SLOT_CONTEXT_NAMES`. One static member each, never a computed read of the RAC
+ * namespace (`racSlotStaticLookup.test.ts` checks every name reads the RAC context of that name).
  */
-const RAC_NATIVE_SLOT_CONTEXTS = {
-  Text: RAC.TextContext,
-  Heading: RAC.HeadingContext,
-  Button: RAC.ButtonContext,
-  DateField: RAC.DateFieldContext,
-  Checkbox: RAC.CheckboxFieldContext,
-  ToggleButtonGroup: RAC.ToggleButtonGroupContext,
-  ToggleButton: RAC.ToggleButtonContext,
-  ListBox: RAC.ListBoxContext,
-  Link: RAC.LinkContext,
-  Slider: RAC.SliderContext,
-  Keyboard: RAC.KeyboardContext,
-  Separator: RAC.SeparatorContext,
-  ProgressBar: RAC.ProgressBarContext,
-  Meter: RAC.MeterContext,
-  Tabs: RAC.TabsContext,
-  Breadcrumbs: RAC.BreadcrumbsContext,
-  NavigationTree: RAC.NavigationTreeContext,
-  Menu: RAC.MenuContext,
-  Disclosure: RAC.DisclosureContext,
-  GridList: RAC.GridListContext,
-  Toolbar: RAC.ToolbarContext,
-  TextField: RAC.TextFieldContext,
-  NumberField: RAC.NumberFieldContext,
-  SearchField: RAC.SearchFieldContext,
-  Autocomplete: RAC.AutocompleteContext,
-  ColorField: RAC.ColorFieldContext,
-  ColorArea: RAC.ColorAreaContext,
-  ColorSlider: RAC.ColorSliderContext,
-  ColorWheel: RAC.ColorWheelContext,
-  ColorSwatch: RAC.ColorSwatchContext,
-  ColorSwatchPicker: RAC.ColorSwatchPickerContext,
-  CheckboxGroup: RAC.CheckboxGroupContext,
-  RadioGroup: RAC.RadioGroupContext,
-  Select: RAC.SelectContext,
-  ComboBox: RAC.ComboBoxContext,
-  Switch: RAC.SwitchContext,
-  DropZone: RAC.DropZoneContext,
-  Table: RAC.TableContext,
-  Tree: RAC.TreeContext,
-  TagGroup: RAC.TagGroupContext,
-  Calendar: RAC.CalendarContext,
-  DatePicker: RAC.DatePickerContext,
-  DateRangePicker: RAC.DateRangePickerContext,
-  TimeField: RAC.TimeFieldContext,
-  RangeCalendar: RAC.RangeCalendarContext,
-  Dialog: RAC.DialogContext,
-  Popover: RAC.PopoverContext,
-} as Readonly<Record<string, Context<unknown>>>;
+const slotContexts = {
+  Text: TextContext,
+  Heading: HeadingContext,
+  ...CATALOG_COMPONENT_SLOT_CONTEXTS,
+  ActionBar: ActionBarContext,
+} as Record<string, Context<unknown>>;
+
+/** ADR-353 — adds a family's RAC slot contexts (`domInstall.ts` calls it; idempotent). */
+export function installCatalogSlotContexts(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  contexts: Readonly<Record<string, Context<any>>>,
+): void {
+  for (const [key, context] of Object.entries(contexts))
+    if (key in CATALOG_NATIVE_SLOT_CONTEXT_NAMES)
+      slotContexts[key] = context as Context<unknown>;
+}
 
 /** Native contexts and the catalog controllers that implement S2-only elements. */
 export const RAC_SLOT_CONTEXTS: Readonly<
   Record<CatalogSlotContextKey, Context<unknown>>
-> = {
-  ...Object.fromEntries(
-    Object.keys(CATALOG_NATIVE_SLOT_CONTEXT_NAMES).map((key) => [
-      key,
-      RAC_NATIVE_SLOT_CONTEXTS[key],
-    ]),
-  ),
-  ...CATALOG_COMPONENT_SLOT_CONTEXTS,
-  ActionBar: ActionBarContext,
-} as Readonly<Record<CatalogSlotContextKey, Context<unknown>>>;
+> = slotContexts as Readonly<Record<CatalogSlotContextKey, Context<unknown>>>;
 
 /**
  * ADR-256 Decision 4 — resolves a part's authored RAC slot against the live context it renders in
@@ -111,6 +75,8 @@ export function RacSlotScope({
   slot?: string;
   [key: string]: unknown;
 }): ReactElement | null {
+  // (a context whose family is not installed is an error, not an empty slot — ADR-353)
+  requireCatalogDom("slotContexts", context);
   const value = useContext(RAC_SLOT_CONTEXTS[context]);
   const resolution = resolveRacSlot(value, slot ?? authored);
   const nativeSlot =
@@ -119,9 +85,9 @@ export function RacSlotScope({
       : resolution.kind === "default" || resolution.kind === "none"
         ? undefined
         : null;
-  const inherited = RAC.useSlottedContext(
+  const inherited = useSlottedContext(
     RAC_SLOT_CONTEXTS[context] as Context<
-      RAC.ContextValue<Record<string, unknown>, HTMLElement>
+      ContextValue<Record<string, unknown>, HTMLElement>
     >,
     nativeSlot,
   );

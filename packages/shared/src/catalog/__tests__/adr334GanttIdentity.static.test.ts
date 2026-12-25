@@ -25,6 +25,10 @@ const BUILDERS = new Set([
   "packages/shared/src/catalog/document/codeCatalogLibrary.ts",
   // (ADR-332's dialog ids — the add-task trigger's id is built here, its modal's part prefix read.)
   "packages/shared/src/catalog/document/dialogIdentity.ts",
+  // (ADR-353 — a generated table of every library definition id → its DOM families: data the boot
+  //  module looks an id up in, not a branch. An unlocked origin's project copy is found by its
+  //  `bindingId` there, and the plan the app installs with reads the document — `requiredSetOf`.)
+  "packages/shared/src/catalog/scope/generated/domFamilyHints.ts",
 ]);
 
 function sourceFiles(dir: string): string[] {

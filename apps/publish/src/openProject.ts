@@ -4,12 +4,26 @@
  * before the first screen the whole library, by its own key, validating the same file again
  * (`loadWithScope` holds the order and the fallback).
  *
- * Phase 1: every file is opened with the whole library — the scope is `undefined`, so no scoped
- * attempt is made and nothing here changes what a visitor gets. From Phase 2 on `scopeOf` is the
- * file's required set (`requiredSetOf(raw.content.document, <the build's dependency table>)`).
+ * The library is still the whole one (the scope is `undefined` — its definitions narrow in Phase 3).
+ * Phase 2 narrows the DOM implementation: once the file is validated, the DOM families its types look up
+ * (`requiredSetOf(...).domFamilies` — the dependency table carries them per definition) are installed
+ * before the first screen. This app imports no family — a document without a Table does not receive
+ * RAC's Table. A failed install falls back to every family, once (결정 8 (가)).
  */
 import { prepareDesignSystemLibrary } from "../../../packages/shared/src/catalog/designSystem/library";
+import type {
+  CatalogDocument,
+  CatalogLibrary,
+} from "../../../packages/shared/src/catalog/document/types";
+import {
+  CATALOG_DOM_FAMILY_NAMES,
+  type CatalogDomFamilyName,
+} from "../../../packages/shared/src/catalog/runtime/domFamilies";
+import { installCatalogDomRecovery } from "../../../packages/shared/src/catalog/runtime/domFamilyBoundary";
+import { installCatalogDomFamilies } from "../../../packages/shared/src/catalog/runtime/domInstall";
 import { loadThemeLadders } from "../../../packages/shared/src/catalog/runtime/themeLadders";
+import { buildDependencyTable } from "../../../packages/shared/src/catalog/scope/buildDependencyTable";
+import { requiredSetOf } from "../../../packages/shared/src/catalog/scope/requiredSet";
 import {
   loadWithScope,
   ScopedLoadSupersededError,
@@ -27,9 +41,77 @@ import {
  */
 const RECOVERY_SWITCH = "__compositionScopeRecovery";
 
-export function openCatalogProject(
+/** `false` only where verification turned the fallback off (see `RECOVERY_SWITCH`). */
+export function catalogScopeRecovery(): boolean {
+  return (
+    (globalThis as { [RECOVERY_SWITCH]?: boolean })[RECOVERY_SWITCH] !== false
+  );
+}
+
+/** The DOM families `document` draws with — from the library's dependency table. */
+export function documentDomFamilies(
+  document: CatalogDocument,
+  library: CatalogLibrary,
+): CatalogDomFamilyName[] {
+  const known = new Set<string>(CATALOG_DOM_FAMILY_NAMES);
+  return requiredSetOf(
+    document,
+    buildDependencyTable(library),
+  ).domFamilies.filter((name): name is CatalogDomFamilyName => known.has(name));
+}
+
+/**
+ * ADR-353 Phase 2 — installs the DOM families the document's types look up. On a failure (the plan ·
+ * a request) every family, once — what Builder · Preview have; with the fallback off the failure is
+ * the caller's.
+ */
+async function installDocumentDom(
+  document: CatalogDocument,
+  library: CatalogLibrary,
+): Promise<void> {
+  try {
+    await installCatalogDomFamilies(documentDomFamilies(document, library));
+  } catch (cause) {
+    if (!catalogScopeRecovery()) throw cause;
+    console.warn(
+      "[publish] the document's DOM families could not be installed — installing every family",
+      cause,
+    );
+    await installCatalogDomFamilies(CATALOG_DOM_FAMILY_NAMES);
+  }
+}
+
+export async function openCatalogProject(
   raw: RawCatalogProject,
   /** `true` once another load replaced this one (its results are dropped). */
+  stale: () => boolean,
+): Promise<ScopedLoadResult<LoadedCatalogProject>> {
+  const opened = await openWithLibrary(raw, stale);
+  // 결정 8 (나) — a drawing that asks for a family the plan below did not name waits for it and is
+  //   drawn again (`CatalogDomFamilyBoundary` in `App.tsx`); with recovery off the miss is the error.
+  if (catalogScopeRecovery())
+    installCatalogDomRecovery(({ family, kind, key }) =>
+      console.warn(
+        `[publish] DOM family "${family}" was not installed (${kind}: ${key}) — installed and drawn again`,
+      ),
+    );
+  try {
+    // (a replaced load installs nothing more — what a tab already received stays installed)
+    if (!stale())
+      await installDocumentDom(opened.loaded.document, opened.library);
+    // The families came over the network: another file may have been opened meanwhile. This load
+    // ends here — its session would be shown after, over, the newer file's.
+    if (stale()) throw new ScopedLoadSupersededError();
+  } catch (cause) {
+    // (the caller has no project to release yet — the validated file's Blob URLs are this load's)
+    opened.loaded.dispose();
+    throw cause;
+  }
+  return opened;
+}
+
+function openWithLibrary(
+  raw: RawCatalogProject,
   stale: () => boolean,
 ): Promise<ScopedLoadResult<LoadedCatalogProject>> {
   return loadWithScope(raw, {
@@ -47,9 +129,7 @@ export function openCatalogProject(
       if (stale()) throw new ScopedLoadSupersededError();
       return loadedCatalogContent(file.content, library, file.assets);
     },
-    recover:
-      (globalThis as { [RECOVERY_SWITCH]?: boolean })[RECOVERY_SWITCH] !==
-      false,
+    recover: catalogScopeRecovery(),
     report: ({ stage, scope, cause }) =>
       console.warn(
         `[publish] the scoped load failed at "${stage}" (scope ${scope ?? "—"}) — opened with the whole library`,

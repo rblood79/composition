@@ -397,9 +397,21 @@ beforeAll(async () => {
 const moved = Object.entries(FAMILIES).filter(
   ([name]) => !REMAINING.includes(name),
 );
-const delegated = code(read("catalog/runtime/delegatedDom.runtime.ts"));
-const domBinding = code(read("catalog/runtime/domBinding.runtime.ts"));
-const domRegistry = code(read("catalog/runtime/domRegistry.runtime.ts"));
+// (ADR-353 — the tables' entries live in the DOM family modules, `catalog/runtime/dom/`: the delegated
+//  bindings in `delegated.<family>.ts`, the DOM bindings in `bindings.<family>.ts` (the ones every
+//  document uses stay in `domBinding.runtime.ts`), the internal renderers in `<family>.ts`.)
+const DOM_DIR = "catalog/runtime/dom";
+const domFiles = (pattern: RegExp) =>
+  readdirSync(resolve(SRC, DOM_DIR))
+    .filter((name) => pattern.test(name))
+    .sort()
+    .map((name) => read(`${DOM_DIR}/${name}`))
+    .join("\n");
+const delegated = code(domFiles(/^delegated\.[a-z]+\.tsx?$/));
+const domBinding = code(
+  `${read("catalog/runtime/domBinding.runtime.ts")}\n${domFiles(/^bindings\.[a-z]+\.tsx?$/)}`,
+);
+const domRegistry = code(domFiles(/^[a-z]+\.ts$/));
 /** A `DELEGATED` entry's body (`<key>: { … },` at the table's indent). */
 function delegatedEntry(key: string): string {
   // (An entry on one line — `<key>: { render: (input) => … },`.)
@@ -496,7 +508,7 @@ describe("ADR-335 — RAC anatomy of the added components", () => {
           const entry =
             delegatedEntry(key) ||
             domBindingEntry(key) ||
-            (new RegExp(`\\n  ${key}: ${type},`).exec(domRegistry)?.[0] ?? "");
+            (new RegExp(`\\n +${key}: ${type},`).exec(domRegistry)?.[0] ?? "");
           expect(entry, `DELEGATED.${key} · domBinding.${key}`).not.toBe("");
           expect(entry).not.toMatch(/createElement\(\s*"[a-z]+"/);
           if (!delegatedEntry(key))

@@ -1,39 +1,12 @@
 import type { Context } from "react";
-import {
-  ButtonContext,
-  CalendarContext,
-  CheckboxContext,
-  CheckboxGroupContext,
-  ColorAreaContext,
-  ColorFieldContext,
-  ColorSliderContext,
-  ColorWheelContext,
-  ComboBoxContext,
-  DateFieldContext,
-  DatePickerContext,
-  DateRangePickerContext,
-  DisclosureContext,
-  LinkContext,
-  NumberFieldContext,
-  RadioGroupContext,
-  RangeCalendarContext,
-  SearchFieldContext,
-  SelectContext,
-  SliderContext,
-  SwitchContext,
-  TabsContext,
-  TextFieldContext,
-  TimeFieldContext,
-  ToggleButtonContext,
-  ToggleButtonGroupContext,
-  type ContextValue,
-} from "react-aria-components";
+import type { ContextValue } from "react-aria-components/slots";
+import { catalogDomFamilyVisible } from "./domFamilyState";
 
 /**
  * ADR-281 Decision 3 — the RAC contexts a page root's · frame's `Provider` fills, and which of the
- * inherited props each takes. Each row is checked against the installed RAC: `reaches` accepts a
- * prop only if the context's props type declares it (`RAC_PROVIDER_CHECK` — a prop RAC does not
- * take there is a compile error). RAC's own rules then apply inside (Phase 0 probe): a component's
+ * inherited props each takes. Each row is checked against the installed RAC: `catalogProviderRow`
+ * accepts a prop only if the context's props type declares it (a prop RAC does not take there is a
+ * compile error). RAC's own rules then apply inside (Phase 0 probe): a component's
  * own value wins (P4); a context RAC supplies inside wins (a Select's trigger Button P1, a Dialog's
  * Button P3); a CheckboxGroup's Checkbox still reads the outer one (P2).
  */
@@ -46,7 +19,12 @@ export interface CatalogProviderRow {
   props: readonly CatalogInheritedFlag[];
 }
 
-function reaches<P, E extends Element>(
+/**
+ * One row, checked against the installed RAC: a prop RAC's context does not take is a compile error.
+ * A DOM family (`dom/<family>.ts`) builds the rows of its contexts (ADR-353 — this module imports no RAC
+ * component, so a document that has no Button does not receive RAC's Button for its context).
+ */
+export function catalogProviderRow<P, E extends Element>(
   type: string,
   context: Context<ContextValue<P, E>>,
   props: readonly Extract<keyof P, CatalogInheritedFlag>[],
@@ -54,44 +32,80 @@ function reaches<P, E extends Element>(
   return { type, context: context as unknown as Context<unknown>, props };
 }
 
-const ALL = ["isDisabled", "isReadOnly", "isRequired"] as const;
-const EDITABLE = ["isDisabled", "isReadOnly"] as const;
+export const INHERITED_ALL = [
+  "isDisabled",
+  "isReadOnly",
+  "isRequired",
+] as const;
+export const INHERITED_EDITABLE = ["isDisabled", "isReadOnly"] as const;
+const ALL = INHERITED_ALL;
+const EDITABLE = INHERITED_EDITABLE;
 
-export const RAC_PROVIDER_CHECK = [
-  reaches("Button", ButtonContext, ["isDisabled"]),
-  reaches("ToggleButton", ToggleButtonContext, ["isDisabled"]),
-  reaches("ToggleButtonGroup", ToggleButtonGroupContext, ["isDisabled"]),
-  reaches("Link", LinkContext, ["isDisabled"]),
-  reaches("Checkbox", CheckboxContext, ALL),
-  reaches("CheckboxGroup", CheckboxGroupContext, ALL),
-  reaches("Switch", SwitchContext, EDITABLE),
-  reaches("RadioGroup", RadioGroupContext, ALL),
-  reaches("TextField", TextFieldContext, ALL),
-  reaches("NumberField", NumberFieldContext, ALL),
-  reaches("SearchField", SearchFieldContext, ALL),
-  reaches("Select", SelectContext, ["isDisabled", "isRequired"]),
-  reaches("ComboBox", ComboBoxContext, ALL),
-  reaches("Slider", SliderContext, ["isDisabled"]),
-  reaches("DateField", DateFieldContext, ALL),
-  reaches("TimeField", TimeFieldContext, ALL),
-  reaches("DatePicker", DatePickerContext, ALL),
-  reaches("DateRangePicker", DateRangePickerContext, ALL),
-  reaches("Calendar", CalendarContext, EDITABLE),
-  reaches("RangeCalendar", RangeCalendarContext, EDITABLE),
-  reaches("ColorField", ColorFieldContext, ALL),
-  reaches("ColorArea", ColorAreaContext, ["isDisabled"]),
-  reaches("ColorSlider", ColorSliderContext, ["isDisabled"]),
-  reaches("ColorWheel", ColorWheelContext, ["isDisabled"]),
-  reaches("Tabs", TabsContext, ["isDisabled"]),
-  reaches("Disclosure", DisclosureContext, ["isDisabled"]),
-] as const satisfies readonly CatalogProviderRow[];
+/**
+ * The catalog types whose RAC context a `Provider` fills, and the inherited props each takes — the
+ * order is the `Provider`'s nesting order. The context itself comes with the type's DOM family
+ * (`installCatalogProviderRows`); `adr353DomFamilies.test.ts` checks every row a family installs is one
+ * of these, with the same props.
+ */
+export const RAC_PROVIDER_TYPES: readonly (readonly [
+  string,
+  readonly CatalogInheritedFlag[],
+])[] = [
+  ["Button", ["isDisabled"]],
+  ["ToggleButton", ["isDisabled"]],
+  ["ToggleButtonGroup", ["isDisabled"]],
+  ["Link", ["isDisabled"]],
+  ["Checkbox", ALL],
+  ["CheckboxGroup", ALL],
+  ["Switch", EDITABLE],
+  ["RadioGroup", ALL],
+  ["TextField", ALL],
+  ["NumberField", ALL],
+  ["SearchField", ALL],
+  ["Select", ["isDisabled", "isRequired"]],
+  ["ComboBox", ALL],
+  ["Slider", ["isDisabled"]],
+  ["DateField", ALL],
+  ["TimeField", ALL],
+  ["DatePicker", ALL],
+  ["DateRangePicker", ALL],
+  ["Calendar", EDITABLE],
+  ["RangeCalendar", EDITABLE],
+  ["ColorField", ALL],
+  ["ColorArea", ["isDisabled"]],
+  ["ColorSlider", ["isDisabled"]],
+  ["ColorWheel", ["isDisabled"]],
+  ["Tabs", ["isDisabled"]],
+  ["Disclosure", ["isDisabled"]],
+];
+
+const installedRows = new Map<
+  string,
+  { readonly row: CatalogProviderRow; readonly family: string }
+>();
+
+/** ADR-353 — adds a family's rows (`domInstall.ts` calls it; idempotent). */
+export function installCatalogProviderRows(
+  family: string,
+  rows: readonly CatalogProviderRow[],
+): void {
+  for (const row of rows) installedRows.set(row.type, { row, family });
+}
+
+/** The installed rows, in `RAC_PROVIDER_TYPES` order. */
+export function catalogInstalledProviderRows(): CatalogProviderRow[] {
+  return RAC_PROVIDER_TYPES.flatMap(([type]) => {
+    const entry = installedRows.get(type);
+    return entry && catalogDomFamilyVisible(entry.family) ? [entry.row] : [];
+  });
+}
 
 /** Per catalog type: the inherited props its RAC context takes (Canvas · dispatcher read it). */
 export const CATALOG_INHERITED_RECEIVERS: ReadonlyMap<
   string,
   readonly CatalogInheritedFlag[]
 > = new Map([
-  ...RAC_PROVIDER_CHECK.map((row) => [row.type, row.props] as const),
+  ...RAC_PROVIDER_TYPES,
   ["ActionButton", ["isDisabled"]],
   ["TextArea", ALL],
   ["SegmentedControl", ["isDisabled"]],
@@ -111,16 +125,14 @@ export function catalogProviderValues(
   skeletonTakes?: ReadonlySet<string>,
 ): [Context<unknown>, Record<string, boolean>][] {
   const out: [Context<unknown>, Record<string, boolean>][] = [];
-  for (const { type, context, props } of RAC_PROVIDER_CHECK) {
+  // (only the contexts whose family is installed — a context nothing here can read needs no value.
+  //  A type the core draws with a family's RAC component names that family: `CATALOG_DOM_FAMILY_TYPES`)
+  for (const { type, context, props } of catalogInstalledProviderRows()) {
     const value: Record<string, boolean> = {};
     for (const prop of props)
       if (
         flags[prop] !== undefined &&
-        !(
-          prop === "isDisabled" &&
-          flags.skeleton &&
-          !skeletonTakes?.has(type)
-        )
+        !(prop === "isDisabled" && flags.skeleton && !skeletonTakes?.has(type))
       )
         value[prop] = flags[prop]!;
     if (Object.keys(value).length) out.push([context, value]);

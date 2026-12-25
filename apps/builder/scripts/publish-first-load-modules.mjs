@@ -5,7 +5,7 @@
  *   node scripts/publish-first-load-modules.mjs            # { initial, later, gzip, files, artifact }
  *
  * `artifact` 는 ADR-353 G6 의 산출물 사실이다 — 실행 코드의 출처 (eval · Function · Worker · 글자가 아닌 인자의
- * 동적 import) · 코드에 글자로 든 원격 host · CSS 파일 수 · preload 목록에 CSS 가 든 청크 · 진입 HTML 의 inline script.
+ * 동적 import) · 코드에 글자로 든 원격 host · CSS 파일 수 · preload 목록에 든 CSS 파일 · 진입 HTML 의 script · 시트.
  *
  * 게이트 `src/publish/__tests__/publishFirstLoad.build.test.ts` 가 이 출력을 읽는다 (테스트 실행기 안에서는
  * 빌드를 돌릴 수 없어 따로 띄운다). 크기는 참고용이다 — 배포 크기의 정본은 `adr209-bundle-closure.mjs`.
@@ -69,6 +69,7 @@ for (const [file, chunk] of chunks) {
 const count = (code, pattern) => (code.match(pattern) ?? []).length;
 const hosts = new Set();
 const cssPreloadChunks = [];
+const cssPreloadFiles = new Set();
 const sources = { eval: 0, newFunction: 0, worker: 0, variableImport: 0 };
 for (const [file, chunk] of chunks) {
   const code = chunk.code;
@@ -89,8 +90,14 @@ for (const [file, chunk] of chunks) {
   const preload = /m\.f=\[([^\]]*)\]/.exec(code)?.[1] ?? "";
   if (/\.css["']/.test(preload))
     cssPreloadChunks.push(file.replace(/-[\w-]{8}\.js$/, ""));
+  for (const match of preload.matchAll(/["']([^"']+\.css)["']/g))
+    cssPreloadFiles.add(match[1].replace(/-[\w-]{8}\.css$/, ".css"));
 }
 const htmlText = String(html.source);
+// (ADR-353 Phase 2 — the boot entry runs before the app: it must import no chunk statically)
+const bootChunk = [...chunks.values()].find(
+  (chunk) => chunk.isEntry && chunk.name === "publish-boot",
+);
 const inlineAt = htmlText.indexOf("<script>");
 const artifact = {
   ...sources,
@@ -100,7 +107,30 @@ const artifact = {
     .map((item) => item.fileName.replace(/-[\w-]{8}\.css$/, ".css"))
     .sort(),
   cssPreloadChunks: cssPreloadChunks.sort(),
+  cssPreloadFiles: [...cssPreloadFiles].sort(),
+  bootStaticImports: bootChunk
+    ? bootChunk.imports.map((file) => file.replace(/-[\w-]{8}\.js$/, ""))
+    : ["(부팅 청크 없음)"],
   html: {
+    stylesheets: [
+      ...htmlText.matchAll(
+        /rel="stylesheet"[^>]*href="[^"]*\/(assets\/[^"]+\.css)"/g,
+      ),
+    ]
+      .map((match) => match[1].replace(/-[\w-]{8}\.css$/, ".css"))
+      .sort(),
+    moduleScripts: [
+      ...htmlText.matchAll(
+        /<script type="module"([^>]*)src="[^"]*\/(assets\/[^"]+)\.js"/g,
+      ),
+    ]
+      .map(
+        (match) =>
+          `${match[2].replace(/-[\w-]{8}$/, "")}${/\basync\b/.test(match[1]) ? " (async)" : ""}`,
+      )
+      .sort(),
+    // (JS only — WebKit keeps a failed `modulepreload`, see `vite.publish.config.ts`)
+    modulePreloads: count(htmlText, /rel="modulepreload"/g),
     inlineScripts: count(htmlText, /<script>/g),
     inlineBeforeStylesheet:
       inlineAt >= 0 && inlineAt < htmlText.indexOf('rel="stylesheet"'),

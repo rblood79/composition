@@ -63,6 +63,7 @@ export const unitTest: TestUserConfig = {
   testTimeout: 30_000,
   setupFiles: [
     "./src/test/iconData.ts",
+    "./src/test/domFamilies.ts",
     "./src/test/vmRealm.ts",
     "./src/test/rtlCleanup.ts",
     "./src/test/waitDefaults.ts",
@@ -123,6 +124,7 @@ export const parityTest: TestUserConfig = {
   // 없으면 `border: … var(--border)` 같은 선언이 무효가 돼 DOM leg 상자가 달라진다).
   setupFiles: [
     "./src/test/iconData.ts",
+    "./src/test/domFamilies.ts",
     "./tests/parity/harness/setupThemeFont.ts",
     "./tests/parity/harness/setupPreviewThemeVars.ts",
     "./src/test/waitDefaults.ts",

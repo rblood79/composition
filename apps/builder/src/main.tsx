@@ -1,6 +1,9 @@
 // 아이콘 전체 — Canvas 는 동기로 조회한다. 다른 모듈보다 먼저 설치한다 (Publish 만 일부를 싣는다 —
 //   `@composition/rendering` `icons/iconRegistry.ts`).
 import "@composition/rendering/icons/lucideIcons";
+// DOM family 전체 — Builder 가 그리는 DOM (Components · Library · 비교 보기) 은 어떤 type 이든 바로 쓴다
+//   (ADR-353 결정 3 — 문서가 쓰는 것만 받는 것은 Publish 뿐이다).
+import "../../../packages/shared/src/catalog/runtime/domFullInstall";
 import { JSX, useLayoutEffect } from "react";
 import ReactDOM from "react-dom/client";
 import { LucideProvider } from "lucide-react";

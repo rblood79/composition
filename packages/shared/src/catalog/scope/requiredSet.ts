@@ -14,6 +14,7 @@
  */
 import {
   closeLibraryScope,
+  instantiatedDefinitions,
   scopeTypeNames,
   type CatalogDependencyTable,
 } from "./dependencyTable";
@@ -137,6 +138,8 @@ export interface CatalogRequiredSet {
   /** The type names of the scope's definitions (their DOM · type code). */
   readonly types: ReadonlySet<string>;
   readonly features: ReadonlySet<DocumentFeature>;
+  /** The DOM families the document's records look up (`DependencyDefinition.dom`), sorted. */
+  readonly domFamilies: readonly string[];
 }
 
 /** The document's required set, closed over `table`. */
@@ -144,10 +147,17 @@ export function requiredSetOf(
   document: unknown,
   table: CatalogDependencyTable,
 ): CatalogRequiredSet {
-  const scope = closeLibraryScope(table, documentLibraryReferences(document));
+  const seeds = documentLibraryReferences(document);
+  const scope = closeLibraryScope(table, seeds);
+  const domFamilies = new Set<string>();
+  // (the definitions records are instances of — a part rule's child is a selector, it draws nothing)
+  for (const id of instantiatedDefinitions(table, seeds))
+    for (const family of table.definitions[id]?.dom ?? [])
+      domFamilies.add(family);
   return {
     scope,
     types: scopeTypeNames(table, scope),
     features: documentFeatures(document),
+    domFamilies: [...domFamilies].sort(),
   };
 }

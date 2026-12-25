@@ -58,6 +58,7 @@
   "scripts": {
     "type-check": "node ../../scripts/tsc-native.mjs --noEmit",
     "generate:adaptive-seed": "pnpm -F @composition/rendering exec tsx ../shared/scripts/generate-adaptive-seed.ts",
+    "generate:dom-family-hints": "pnpm -F @composition/rendering exec tsx ../shared/scripts/generate-dom-family-hints.ts && prettier --write src/catalog/scope/generated/domFamilyHints.ts",
     "clean": "rm -rf dist",
     "lint": "eslint src/",
     "test": "vitest run"

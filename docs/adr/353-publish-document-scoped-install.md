@@ -9,7 +9,7 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 - 방향 원문 (2026-12-25): 「그렇다면 파트별로 분해하면 되지않나?」 · 「1,2 는 승인으로 처리, 3은 ADR설계인가」. 여기서 1번은 컴포넌트 정의 (rule 표 · origin 템플릿 · binding) 를 문서가 쓰는 것만 받기, 2번은 쓰지 않는 부분 빼기, 3번은 runtime 분해다.
 - 확정된 사용자 결정 (2026-12-25): 1번은 조사 결과 구조를 바꿔야 해서 3번과 한 ADR 로 합친다 (질문 「1번 진행 방식」 의 답 「3번 ADR 에 합침」). 이 문서가 그 통합 ADR 이다. 기록은 [breakdown §1](design/353-publish-document-scoped-install-breakdown.md#1-통합-기록).
 - 선행 작업 (모두 main 반영): Publish 단독 빌드 `cf2405b6cb` · 아이콘 동봉 `39106f2e5c` · 쓰지 않는 부분 셋 제거 `b98f0ed0d6` (2번) · 옛 Table 삭제 `576e90ae1a`.
-- 설계 리뷰 Round 1과 수리 검증 Round 2의 지적을 반영했다. 사용자 결정 1 · 2 · 4 는 확정됐고 3 · 5 · 6 은 열려 있다. Phase 0 · 1 이 닫혔다. 아래 초기 기준선과 코드 위치는 `576e90ae1a` 기준이다.
+- 설계 리뷰 Round 1과 수리 검증 Round 2의 지적을 반영했다. 사용자 결정 1 · 2 · 3 · 4 는 확정됐고 5 · 6 은 열려 있다. Phase 0 · 1 · 2 가 닫혔다. 아래 초기 기준선과 코드 위치는 `576e90ae1a` 기준이다.
 
 > **Phase 0 닫힘 (2026-12-25 · G0 통과)** — 제품 코드 변경 0. 기록은 [breakdown §10](design/353-publish-document-scoped-install-breakdown.md#10-phase-0-기록-2026-12-25), 자리 전수는 [inventory](design/353-publish-document-scoped-install-inventory.md).
 >
@@ -28,6 +28,15 @@ Accepted — 2026-12-25 (Proposed 2026-12-25)
 > - **복구 (가)**: 범위 시도가 첫 화면 전에 실패하면 전체 범위로 처음부터 다시 한다 — 단계별 실패 주입에서 전체 설치와 같은 결과, 끄면 실패가 드러난다 (G5).
 > - 첫 로드 JS 는 +1,093 B (1,006,752 B) 다. 받는 양이 줄기 시작하는 것은 Phase 2 부터다.
 > - 다음: Phase 2 (DOM 구현의 문서 단위 설치). 사용자 결정 3 은 「Preview 는 전체 설치 유지」 로 확정됐다 (2026-12-25).
+
+> **Phase 2 닫힘 (2026-12-25 · G2 · G3 · G5 · G6 의 Phase 2 몫 통과 · G4 는 목표 미달 — 진행 중)** — Publish 가 문서가 쓰는 DOM 구현만 받는다. Builder · Preview 는 전체 설치 그대로다. 기록은 [breakdown §12](design/353-publish-document-scoped-install-breakdown.md#12-phase-2-기록-2026-12-25).
+>
+> - **family**: DOM 구현을 32 개 family (함께 쓰이는 구현의 묶음) 로 나눴다. core 의 표 다섯은 설치로 채워지고, 미설치 family 의 조회는 일반 요소가 아니라 오류다. 문서의 family 는 의존 표에서 계산한다 — 단순 문서 1 · 폼 10 · 전체 팔레트 31 (전체 32). 설계의 `type → loader` 는 family 단위로 고쳤다.
+> - **같은 화면** (G2): 정의 411 개 단독 문서가 계산된 family 만으로 전체 설치와 같은 markup 이고, record 단위 × prop 선택지 · 분리된 원본 구조 · 상속 flag 에서도 계획 밖 조회 0. 배포 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조 — 표본 셋의 DOM 같음, 화면 캡처 320 장 중 차이는 WebKit 1 장 (간트 「오늘 선」 이 캡처 사이에 움직인 것).
+> - **크기 · 시간** (G4): 단순 문서 첫 로드 JS 1,005,659 → **800,042 B (−20.4 %)** · 폼 940,478 B (−6.5 %). 첫 화면 (같은 시점 A/B) 단순 2,808 · 2,865 → 2,641 · 2,548 ms · 폼 3,028 · 3,054 → 2,922 · 3,011 ms. 전체 팔레트는 수신 JS +2.5 % (허용 +3 %) · 첫 화면 같은 수준. **목표 ≤ 704 kB 까지 약 96 kB 가 남았고 폼의 3 초는 경계다** — 이 평면의 상한 (171 kB) 보다 많이 줄였고 (206 kB), 남은 폭은 Phase 3 · 4 의 몫이다.
+> - **복구** (G5): family 를 받지 못하면 전체를 한 번 시도한다. 그리는 중의 누락은 그 family 를 기다렸다가 같은 record 를 다시 그린다 — 이미 그려진 요소는 남는다. 청크 요청이 한 번 실패한 탭은 새로고침으로 열린다 (Chrome · WebKit). 진입 HTML 의 `modulepreload` 는 쓰지 않는다 — WebKit 이 실패를 새로고침 뒤에도 기억해 빈 화면이 남는 것을 실측했고, 그 대가로 첫 화면 0.1 ~ 0.17 초를 내줬다.
+> - **판독 · 독립 확인**: 판독 1 회 (HIGH 3 · MEDIUM 1 · LOW 3 · 미확인 2 — 모두 수리) + 수리 검증 1 회 (CRITICAL · HIGH · MEDIUM 0). evaluator FAIL 0. 원복 RED 14 행 · `pnpm run codex:preflight` 13/13.
+> - 다음: Phase 3 (정의 평면 — 의존 표 · 검증 목록을 산출물에 싣고 rule 행 · origin template · binding 을 범위로 받는다).
 
 > **설계 리뷰 Round 1 반영 (2026-12-25)** — 판독 codex · 판정 승인 보류 · HIGH 7 · MEDIUM 1 ([기록](reviews/353.md)). 여덟 건 모두 인용된 코드에서 확인하고 설계를 고쳤다.
 >
@@ -272,6 +281,7 @@ D1 (DOM · 접근성) · D2 (prop 이름 · 값) · D3 (시각 값) 의 내용�
 (Implemented 승격 때 전체를 기재한다. Phase 별 확인은 아래에 쌓는다.)
 
 - **Phase 1 (2026-12-25)** — 배포 설정 빌드를 기준선 빌드와 Chrome 159 · WebKit 27.2 에서 대조했다 (Playwright — 표본 셋의 DOM · 화면 캡처 차이 0, 프로젝트 파일 요청 68 번째 → 3 번째). 다른 에이전트 (evaluator) 가 dev 서버의 Builder 에서 Publish 열기 · Canvas · Preview · 파일 선택 · 잘못된 파일 · 없는 주소를 사용자 Chrome 으로 확인했다 — FAIL 0. 상세 [breakdown §11.5](design/353-publish-document-scoped-install-breakdown.md#115-브라우저-확인).
+- **Phase 2 (2026-12-25)** — 배포 설정 빌드를 Phase 1 빌드와 Chrome 159 · WebKit 27.2 에서 10 회씩 대조했다 (Playwright — 표본 셋의 DOM 같음 · 화면 캡처 320 장 중 차이는 WebKit 의 1 장: 간트 「오늘 선」 이 캡처 사이에 움직인 것). 표본 문서에서 누를 수 있는 요소 (단순 1 · 폼 4 · 전체 팔레트 95) 를 열고 닫는 동안 family 누락 0 · 오류 0. 청크 요청을 한 번 실패시킨 뒤 새로고침하면 두 브라우저 모두 열린다 (진입 HTML 에 `modulepreload` 가 있을 때는 WebKit 이 다시 요청하지 않아 빈 화면이 남았다 — 뺐다). 다른 에이전트 (evaluator) 가 이 worktree 의 dev 서버에서 Builder 로 여섯 컴포넌트 문서를 만들어 Publish 로 열고 조작했다 — 요청된 family 10 개 (쓰지 않는 것 없음) · 경고 · 오류 0, Builder · Preview 는 전과 같다. FAIL 0. 상세 [breakdown §12](design/353-publish-document-scoped-install-breakdown.md#12-phase-2-기록-2026-12-25).
 
 ## Consequences
 

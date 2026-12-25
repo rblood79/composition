@@ -20,7 +20,7 @@ collection id/textValue·상태·overlay 연결을 담당하며, 작성 자식�
 
 ADR-256 Phase 11 (2026-10-12) 에서 미전환 family 제한 표를 삭제했다 — 모든 family 가 노드 트리로
 그리고, 넣을 수 있는 자식은 `componentTraits.ts` 의 children 종류 (RAC 항목 목록 · 자유 내용) 하나가 정한다.
-새 family 도 이 경로로 추가한다: binding (`runtime/domBinding.runtime.ts` · `delegatedDom.runtime.ts`) 은 RAC 요구 값만
+새 family 도 이 경로로 추가한다: binding (구현은 `runtime/dom/<family>.ts` 가 설치한다 — `domBinding.runtime.ts` · `delegatedDom.runtime.ts` 는 조회 표와 공용 helper, ADR-353) 은 RAC 요구 값만
 넘기고, 작성 자식을 고정 props 로 재조립하는 renderer 를 새로 두지 않는다. 레퍼런스 예제와의 구조 비교는
 `apps/builder/scripts/adr256-g5/` 하니스로 확인한다.
 

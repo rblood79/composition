@@ -33,6 +33,7 @@ import type {
   LibraryValidationLists,
 } from "./libraryScope";
 import { CATALOG_OPENED_ORIGINS } from "./openedOrigins";
+import { catalogDomFamiliesOfDefinition } from "../runtime/domFamilyPlan";
 
 /** The lists a document is validated against, as the whole library `inputs` holds them. */
 export function libraryValidationLists(
@@ -60,11 +61,13 @@ export function buildDependencyTable(
       parts.add(rule.child.definitionId);
       if (rule.child.via) parts.add(rule.child.via);
     }
+    const dom = catalogDomFamiliesOfDefinition(definition);
     definitions[id] = {
       name: definition.name,
       ...(definition.mode === "composite" ? {} : { primitive: true as const }),
       ...(definition.templateRootId ? { root: definition.templateRootId } : {}),
       ...(parts.size ? { parts: [...parts].sort() } : {}),
+      ...(dom.length ? { dom } : {}),
     };
     if (definition.bindingId) (bindings[definition.bindingId] ??= []).push(id);
   }

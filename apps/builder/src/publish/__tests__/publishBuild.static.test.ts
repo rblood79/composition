@@ -23,15 +23,30 @@ async function resolved(config: UserConfigExport): Promise<UserConfig> {
 const inputOf = (config: UserConfig) =>
   config.build?.rolldownOptions?.input as Record<string, string>;
 
+/** 빌드 설정의 청크 묶음 (`output.codeSplitting.groups`) 이름. */
+function groupNamesOf(config: UserConfig): string[] {
+  const output = config.build?.rolldownOptions?.output;
+  const outputs = Array.isArray(output) ? output : output ? [output] : [];
+  return outputs.flatMap((item) => {
+    const splitting = item.codeSplitting;
+    const groups =
+      splitting && typeof splitting === "object" ? splitting.groups : [];
+    return (groups ?? []).map((group) => String(group.name));
+  });
+}
+
 describe("Publish 단독 빌드", () => {
   it("Builder 빌드의 진입은 Builder 문서와 Preview 뿐이다", async () => {
     const input = inputOf(await resolved(builderConfig));
     expect(Object.keys(input).sort()).toEqual(["main", "preview"]);
   });
 
-  it("Publish 빌드의 진입은 publish/index.html 하나다", async () => {
+  it("Publish 빌드의 HTML 진입은 publish/index.html 하나다 — 나머지 하나는 부팅 모듈 (ADR-353)", async () => {
     const input = inputOf(await resolved(publishConfig));
-    expect(input).toEqual({ publish: join(BUILDER, "publish/index.html") });
+    expect(input).toEqual({
+      publish: join(BUILDER, "publish/index.html"),
+      "publish-boot": resolve(BUILDER, "../publish/src/boot.ts"),
+    });
   });
 
   it("Publish 빌드는 Builder 빌드의 dist 에 더한다 — 같은 base · 지우지 않음 · public 다시 복사 안 함", async () => {
@@ -45,9 +60,12 @@ describe("Publish 단독 빌드", () => {
     expect(publish.publicDir).toBe(false);
   });
 
-  it("Publish 빌드는 Builder 의 청크 묶음을 쓰지 않는다", async () => {
-    const publish = await resolved(publishConfig);
-    expect(publish.build?.rolldownOptions?.output).toBeUndefined();
+  it("Publish 빌드는 Builder 의 청크 묶음을 쓰지 않는다 — 제 묶음은 부팅 모듈 · 모든 문서가 받는 core 둘 (ADR-353)", async () => {
+    const builder = groupNamesOf(await resolved(builderConfig));
+    const publish = groupNamesOf(await resolved(publishConfig));
+    expect(builder.length).toBeGreaterThan(0);
+    expect(publish).toEqual(["publish-boot-data", "publish-core"]);
+    expect(publish.filter((name) => builder.includes(name))).toEqual([]);
   });
 
   it("Publish 진입은 앱을 정적으로 싣는다 — 진입 HTML 이 앱의 CSS 와 청크를 바로 안다", () => {

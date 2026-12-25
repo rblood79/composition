@@ -37,7 +37,14 @@ let artifact: {
   hosts: string[];
   cssFiles: string[];
   cssPreloadChunks: string[];
+  /** preload 목록 (`__vite__mapDeps`) 에 든 CSS 파일. */
+  cssPreloadFiles: string[];
+  /** 부팅 진입 청크가 정적으로 읽는 청크. */
+  bootStaticImports: string[];
   html: {
+    stylesheets: string[];
+    moduleScripts: string[];
+    modulePreloads: number;
     inlineScripts: number;
     inlineBeforeStylesheet: boolean;
     inlineBeforeModule: boolean;
@@ -104,11 +111,10 @@ describe("Publish 첫 로드 — 빌드 결과물", () => {
   });
 
   it("차트 그리기 (SVG 장식 · Recharts host) 는 첫 로드에 없다", () => {
+    // (ADR-353 Phase 2 — the Chart component is the `chart` DOM family's: its window track left the
+    //  first load with it.)
     expect(under(initial, "packages/shared/src/components/chart/")).toEqual([
       "drawnTargets.ts",
-      "windowTrack.base.ts",
-      "windowTrack.components.tsx",
-      "windowTrack.runtime.tsx",
     ]);
     expect(
       later.has("packages/shared/src/components/chart/svgDecorations.tsx"),
@@ -170,21 +176,48 @@ describe("Publish 산출물 — ADR-353 G6", () => {
     expect(artifact.cssFiles).toEqual(["assets/publish.css"]);
   });
 
-  it("preload 목록에 CSS 가 든 청크가 기준선 (둘) 에서 늘지 않는다", () => {
-    // 진입 청크를 되읽는 lazy 청크에 번들러가 진입 CSS 를 preload 의존으로 붙인다. Vite 의 preload 는 실패한
-    // CSS 주소를 받은 것으로 기억하므로 (breakdown §2.12) 범위 묶음이 이 목록을 늘리면 안 된다.
-    expect(artifact.cssPreloadChunks).toEqual([
-      "assets/executeCollectionEndpoint",
-      "assets/filterBar.components",
-    ]);
+  it("preload 목록의 CSS 는 진입 HTML 이 이미 실은 시트뿐이다", () => {
+    // 진입 청크를 되읽는 lazy 청크에 번들러가 진입 CSS 를 preload 의존으로 붙인다 (Phase 2 의 DOM family 청크가
+    // 모두 그렇다). Vite 의 preload 는 문서에 이미 있는 시트를 다시 받지 않으므로 그 시트는 요청이 되지 않는다.
+    // 위험은 HTML 이 싣지 않은 CSS 다 — preload 가 실패한 주소를 받은 것으로 기억해 복구가 다시 받지 못한다
+    // (breakdown §2.12). 그래서 세는 것은 청크 수가 아니라 preload 목록에 든 CSS 파일이다 (2026-12-25 — Phase 1 의
+    // 「청크 둘」 은 이 불변식의 대리 지표였다).
+    expect(artifact.cssPreloadFiles).toEqual(artifact.html.stylesheets);
+    expect(artifact.html.stylesheets).toEqual(["assets/publish.css"]);
   });
 
-  it("진입 HTML 의 inline script 는 하나이고 (프로젝트 파일 조기 요청) 시트 · 진입 모듈보다 앞이다", () => {
+  it("진입 HTML: inline script 하나 (프로젝트 파일 조기 요청) 가 시트 · 모듈보다 앞이고, 모듈은 앱과 부팅 둘이다", () => {
     expect(artifact.html).toEqual({
+      stylesheets: ["assets/publish.css"],
+      // (ADR-353 Phase 2 — 부팅 모듈은 빌드 뒤에 넣은 두 번째 module script 다: `async` 라 앱 청크를 기다리지
+      //  않고 문서의 DOM family 요청을 시작한다 — `apps/publish/src/boot.ts`.)
+      moduleScripts: ["assets/publish", "assets/publish-boot (async)"],
+      // (`<link rel=modulepreload>` 는 0 — WebKit 은 실패한 modulepreload 를 새로고침 뒤에도 기억해, core
+      //  청크의 요청이 한 번 실패한 탭이 빈 화면으로 남는다. 2026-12-25 Playwright WebKit 27.2 실측 —
+      //  링크가 있으면 새로고침 두 번에도 재요청 0, 없으면 첫 새로고침에 열린다.)
+      modulePreloads: 0,
       inlineScripts: 1,
       inlineBeforeStylesheet: true,
       inlineBeforeModule: true,
       remoteScripts: 0,
     });
+  });
+
+  it("부팅 청크는 앱의 청크를 정적으로 읽지 않는다 (앱보다 먼저 실행된다)", () => {
+    expect(artifact.bootStaticImports).toEqual([]);
+  });
+
+  it("전체 설치 모듈은 Publish 빌드에 없다 — family 는 문서가 쓰는 것만 받는다", () => {
+    const all = [...initial, ...later];
+    expect(
+      all.filter((id) => id.endsWith("catalog/runtime/domFullInstall.ts")),
+    ).toEqual([]);
+    // (family 색인 모듈은 첫 로드가 아니라 나중 청크에 있다)
+    expect(under(initial, "packages/shared/src/catalog/runtime/dom/")).toEqual(
+      [],
+    );
+    expect(later.has("packages/shared/src/catalog/runtime/dom/table.ts")).toBe(
+      true,
+    );
   });
 });
