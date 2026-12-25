@@ -21,6 +21,8 @@
 //      that one pulled in — that edge moves, the other stays.
 //   L. a cluster of the middle above a squeezed one: its top edge pulled down — that edge moves,
 //      the squeezed one does not take the room back; closed, it has its own height again.
+//   M. a panel opened where the kept place leaves too little: the place is let go, nothing is
+//      squeezed.
 //   BUILDER_URL=http://localhost:5173 LOCALE=ko-KR node apps/builder/scripts/adr354-cluster-rooms-live.mjs [out-dir]
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -711,6 +713,35 @@ try {
     },
   );
   await b.shot("l-kept-place");
+  await b.close();
+
+  // M — a panel opened above a cluster keeping its place, with no room there for it: the place
+  //     is let go (user decision 2026-12-25). Navigator at the top, Components under it.
+  b = await builder("adr354 place let go live", { width: 1700, height: 1152 });
+  await b.toggle(T.data, false);
+  await b.toggle(T.design, false);
+  await b.toggle(T.components, true);
+  await b.toggle(T.navigator, true);
+  const m0 = (await b.shown()).surface;
+  await b.drag("components", [m0[0] / 6, m0[1] / 2]);
+  await b.pull("components", "bottom", [0, -280]);
+  const mKept = await b.shown();
+  await b.menu(T.theme);
+  const mOpened = await b.shown();
+  await b.reload();
+  const mLoaded = await b.shown();
+  check(
+    "M Navigator above Components (made smaller, keeping its place): Theme opened into the Navigator's column — neither is squeezed (320 · 520), Components stands below them at the height it was given; loaded again, the same",
+    zoneOf(mKept.frames, "components") === "left" &&
+      mOpened.frames.navigator[3] === 320 &&
+      mOpened.frames.theme[3] === 520 &&
+      mOpened.frames.components[3] === mKept.frames.components[3] &&
+      mOpened.frames.components[1] >= mOpened.frames.theme[1] + 520 + GAP &&
+      same(mLoaded.frames, mOpened.frames) &&
+      apart(mOpened).length === 0,
+    { surface: m0, kept: mKept.frames, opened: mOpened.frames },
+  );
+  await b.shot("m-place-let-go");
   await b.close();
 } catch (error) {
   check("the run", false, {

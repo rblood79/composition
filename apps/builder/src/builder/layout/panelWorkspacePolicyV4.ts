@@ -475,6 +475,46 @@ function shortOfOwnHeights(
 }
 
 /**
+ * `layout` with the place let go that a cluster in the middle of `cluster`'s line keeps
+ * (`originOffset`, down the line) — `null` where none keeps one.
+ */
+function withoutPlaceOnLine(
+  layout: PanelWorkspaceLayoutV4,
+  cluster: PanelWorkspaceClusterV4,
+): PanelWorkspaceLayoutV4 | null {
+  const released = clonePanelWorkspaceLayoutV4(layout);
+  const kept = released.clusters.find(
+    (other) =>
+      lineOfZone(other.placementZone) === lineOfZone(cluster.placementZone) &&
+      !/^(top|bottom)/.test(other.placementZone) &&
+      (other.originOffset?.y ?? 0) !== 0,
+  );
+  if (!kept) return null;
+  if (kept.originOffset!.x === 0) delete kept.originOffset;
+  else kept.originOffset = { x: kept.originOffset!.x, y: 0 };
+  return released;
+}
+
+/** How far the window leaves the panels of `cluster`'s line short of their own heights. */
+function shortOnLine(
+  layout: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  cluster: PanelWorkspaceClusterV4,
+  surfaceRect: PanelWorkspaceRect,
+): number {
+  return layout.clusters
+    .filter(
+      (other) =>
+        lineOfZone(other.placementZone) === lineOfZone(cluster.placementZone),
+    )
+    .reduce(
+      (sum, other) =>
+        sum + shortOfOwnHeights(layout, registry, other.id, surfaceRect),
+      0,
+    );
+}
+
+/**
  * Shows a hidden panel: at the place it was closed at (`closedHere` — same row, alone the column's
  * width of then, the panels that took its room where they stood), or as any other panel is opened
  * — under the shown ones of its rail's zone, or in the next column when the column has no room
@@ -615,6 +655,41 @@ export function activatePanelWorkspacePanelV4(
     return normalizeResult(next, registry, surfaceRect, options);
   }
 
+  // (ADR-354, user decision 2026-12-25: a place kept on the line is let go — as a zone drop lets
+  //  one go — where opening the panel leaves the line's panels shorter of their heights, and
+  //  less so without the place. Judged by opening it both ways.)
+  const open = (given: PanelWorkspaceLayoutV4) =>
+    openPanelWorkspacePanel(given, registry, panelId, placement, surfaceRect);
+  const short = (given: PanelWorkspaceLayoutV4) =>
+    shortOnLine(given, registry, cluster, surfaceRect);
+  const released = withoutPlaceOnLine(next, cluster);
+  const shortBefore = released ? short(next) : 0;
+  let opened = open(next);
+  // (Short before the panel was opened is not the panel's doing: the place stays.)
+  if (released && short(opened) > shortBefore + ROOM_ROUNDING) {
+    const other = open(released);
+    if (short(other) < short(opened) - ROOM_ROUNDING) opened = other;
+  }
+  return normalizeResult(opened, registry, surfaceRect, options);
+}
+
+/**
+ * Opens the hidden panel at `placement` in `next` (which is changed), and returns the arrangement
+ * it is opened as.
+ */
+function openPanelWorkspacePanel(
+  next: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  panelId: PanelId,
+  placement: PanelPlacementV4,
+  surfaceRect: PanelWorkspaceRect,
+): PanelWorkspaceLayoutV4 {
+  const cluster = next.clusters[placement.clusterIndex]!;
+  const column = cluster.columns[placement.columnIndex];
+  const ownRow = column?.rows[placement.rowIndex];
+  const beside = (column?.rows ?? []).filter(
+    (row) => row !== ownRow && next.visibility[row.panelId] === true,
+  );
   const entry = registryEntry(registry, panelId);
   const closed = ownRow?.closedHere;
   // (What the window has for the cluster as it shows the layout now — before the panel is.)
@@ -635,7 +710,7 @@ export function activatePanelWorkspacePanelV4(
       false,
       room,
     );
-    return normalizeResult(next, registry, surfaceRect, options);
+    return next;
   }
   // Panels took the room it left (`closedHere.moved`), and the cluster shows one it did not show
   // then: put back, they may be squeezed in with it beside room — the arrangement they stood in
@@ -667,15 +742,10 @@ export function activatePanelWorkspacePanelV4(
     const short = (given: PanelWorkspaceLayoutV4) =>
       shortOfOwnHeights(given, registry, cluster.id, surfaceRect);
     const [there, other] = [opened(true), opened(false)];
-    return normalizeResult(
-      short(there) <= short(other) ? there : other,
-      registry,
-      surfaceRect,
-      options,
-    );
+    return short(there) <= short(other) ? there : other;
   }
   showPanelWorkspacePanel(next, registry, placement, surfaceRect, true, room);
-  return normalizeResult(next, registry, surfaceRect, options);
+  return next;
 }
 
 export function resetPanelWorkspaceLayoutV4(
@@ -864,6 +934,9 @@ export function resizePanelWorkspaceBoundaryV4(
   }
   return best;
 }
+
+/** What a sum of fitted heights may be off by (floating point — as the fit allows). */
+const ROOM_ROUNDING = 0.5;
 
 /** Two edges nearer than this stand at the same place (the fit rounds to whole pixels). */
 const STANDS_APART = 0.5;

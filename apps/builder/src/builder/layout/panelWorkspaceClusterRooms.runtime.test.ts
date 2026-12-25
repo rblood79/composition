@@ -755,13 +755,229 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
   );
 
   // 판독 H2 — 세 묶음이 선 줄: 자리를 지키는 묶음 아래는 남는 자리를 모두 받는다.
+  // (사이트를 0 – 360 으로 줄여 둔 배치 — 이동값 −320.)
   it("세 묶음이 선 줄: 아래 묶음은 지킨 자리 아래를 모두 받고, 저장 높이는 그대로다", () => {
     const surface = { width: 1604, height: 1000 };
+    const workspace = workspaceRuntime(
+      arrange(surface, [
+        alone("top-left", "navigator", { height: 320 }),
+        {
+          ...alone("left", "site", { height: 360 }),
+          originOffset: { x: 0, y: -320 },
+        },
+        alone("bottom-left", "ai", { height: 500 }),
+      ]),
+      surface,
+      flushFrames,
+    );
+    expect(edges(workspace, "navigator")).toEqual([0, 160]);
+    expect(edges(workspace, "site")).toEqual([164, 524]);
+    expect(edges(workspace, "ai")).toEqual([528, 1000]);
+    workspace.runtime.destroy();
+  });
+
+  // H3 (사용자 결정 2026-12-25 「지킨 자리를 푼다」): 패널을 여는 열이 지킨 자리 위 · 아래에 제
+  // 높이로 안 들어가면 그 자리를 푼다. 들어가면 그대로 지킨다.
+  it.each([
+    // 탐색기 · 컴포넌트 높이 · 연 뒤 두 높이 · 사이트 frame
+    // (안 들어간다 — 320 + 520 > 396: 자리를 풀어 사이트가 비켜 선다.)
+    [320, 520, [320, 520], [848, 1088]],
+    // (들어간다 — 200 + 160 ≤ 396: 자리를 지킨다.)
+    [200, 160, [200, 160], [400, 640]],
+  ] as const)(
+    "자리를 지키는 묶음 위에 패널 (%i · %i) 을 열면 누르지 않는다",
+    (navigator, components, heights, site) => {
+      const surface = { width: 1604, height: 1100 };
+      const workspace = workspaceRuntime(
+        arrange(
+          surface,
+          [
+            {
+              zone: "top-left",
+              columns: [
+                {
+                  rows: [
+                    { panelId: "navigator", height: navigator },
+                    { panelId: "components", height: components },
+                  ],
+                },
+              ],
+            },
+            alone("left", "site", { height: 300 }),
+          ],
+          ["components"],
+        ),
+        surface,
+        flushFrames,
+      );
+      workspace.apply({
+        kind: "resize",
+        id: "site",
+        edge: "bottom",
+        dx: 0,
+        dy: -60,
+      });
+      expect(edges(workspace, "site")).toEqual([400, 640]);
+      workspace.apply({ kind: "toggle", id: "components" });
+      const height = (id: PanelId) =>
+        workspace.solved().frameGeometries.get(id)!.height;
+      expect([height("navigator"), height("components")]).toEqual(heights);
+      expect(edges(workspace, "site")).toEqual(site);
+      workspace.runtime.destroy();
+    },
+  );
+
+  it("자리를 지키는 묶음 아래에 패널을 열 때도 같다", () => {
+    const surface = { width: 1604, height: 1100 };
     const workspace = workspaceRuntime(
       arrange(
         surface,
         [
+          {
+            zone: "bottom-left",
+            columns: [
+              {
+                rows: [
+                  { panelId: "navigator", height: 320 },
+                  { panelId: "components", height: 520 },
+                ],
+              },
+            ],
+          },
+          alone("left", "site", { height: 300 }),
+        ],
+        ["components"],
+      ),
+      surface,
+      flushFrames,
+    );
+    workspace.apply({
+      kind: "resize",
+      id: "site",
+      edge: "top",
+      dx: 0,
+      dy: 60,
+    });
+    expect(edges(workspace, "site")).toEqual([460, 700]);
+    workspace.apply({ kind: "toggle", id: "components" });
+    const height = (id: PanelId) =>
+      workspace.solved().frameGeometries.get(id)!.height;
+    expect([height("navigator"), height("components")]).toEqual([320, 520]);
+    expect(edges(workspace, "site")).toEqual([12, 252]);
+    workspace.runtime.destroy();
+  });
+
+  // 판독 (2026-12-25) — 자리는 풀어서 덜 눌릴 때만 푼다.
+  const lineUp = (
+    surface: { width: number; height: number },
+    top: Parameters<typeof arrange>[1][number],
+    site: number,
+    hidden: PanelId[] = [],
+  ) =>
+    workspaceRuntime(
+      arrange(surface, [top, alone("left", "site", { height: site })], hidden),
+      surface,
+      flushFrames,
+    );
+  const heightsOf = (
+    workspace: ReturnType<typeof workspaceRuntime>,
+    ids: PanelId[],
+  ) => ids.map((id) => workspace.solved().frameGeometries.get(id)!.height);
+  const column = (
+    zone: "top-left" | "bottom-left",
+    navigator: number,
+    components: number,
+  ) => ({
+    zone,
+    columns: [
+      {
+        rows: [
+          { panelId: "navigator" as const, height: navigator },
+          { panelId: "components" as const, height: components },
+        ],
+      },
+    ],
+  });
+
+  it("딱 맞게 들어가면 (소수 거리) 자리를 지킨다", () => {
+    const surface = { width: 1604, height: 1100 };
+    const workspace = lineUp(
+      surface,
+      alone("bottom-left", "navigator", { height: 320 }),
+      300,
+    );
+    const drag = (edge: "top" | "bottom", dy: number) =>
+      workspace.apply({ kind: "resize", id: "site", edge, dx: 0, dy });
+    drag("top", 22.96);
+    drag("bottom", 500);
+    const before = edges(workspace, "site");
+    workspace.apply({ kind: "toggle", id: "navigator" });
+    workspace.apply({ kind: "toggle", id: "navigator" });
+    expect(edges(workspace, "site")).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
+  it("지키는 묶음을 다시 열거나 그 묶음 안에 열어 눌리면 자리를 푼다", () => {
+    const surface = { width: 1604, height: 1100 };
+    const reopened = lineUp(surface, column("top-left", 320, 520), 300, [
+      "components",
+    ]);
+    reopened.apply({
+      kind: "resize",
+      id: "site",
+      edge: "bottom",
+      dx: 0,
+      dy: -60,
+    });
+    reopened.apply({ kind: "toggle", id: "site" });
+    reopened.apply({ kind: "toggle", id: "components" });
+    reopened.apply({ kind: "toggle", id: "site" });
+    expect(heightsOf(reopened, ["navigator", "components", "site"])).toEqual([
+      320, 520, 240,
+    ]);
+    reopened.runtime.destroy();
+
+    const inside = workspaceRuntime(
+      arrange(
+        surface,
+        [
           alone("top-left", "navigator", { height: 320 }),
+          {
+            zone: "left",
+            columns: [
+              {
+                rows: [
+                  { panelId: "site", height: 300 },
+                  { panelId: "components", height: 520 },
+                ],
+              },
+            ],
+          },
+        ],
+        ["components"],
+      ),
+      surface,
+      flushFrames,
+    );
+    inside.apply({
+      kind: "resize",
+      id: "site",
+      edge: "bottom",
+      dx: 0,
+      dy: -60,
+    });
+    inside.apply({ kind: "toggle", id: "components" });
+    expect(heightsOf(inside, ["navigator"])).toEqual([320]);
+    inside.runtime.destroy();
+  });
+
+  it("열기가 눌림을 늘리지 않으면, 전부터 눌린 이웃이 있어도 자리를 지킨다", () => {
+    const surface = { width: 1604, height: 1200 };
+    const workspace = workspaceRuntime(
+      arrange(
+        surface,
+        [
+          alone("top-left", "navigator", { height: 200 }),
           alone("left", "site", { height: 560 }),
           alone("bottom-left", "ai", { height: 500 }),
         ],
@@ -773,15 +989,40 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
     workspace.apply({
       kind: "resize",
       id: "site",
+      edge: "top",
+      dx: 0,
+      dy: 200,
+    });
+    workspace.apply({ kind: "window", width: 1604, height: 1000 });
+    const before = edges(workspace, "site");
+    workspace.apply({ kind: "toggle", id: "navigator" });
+    expect(edges(workspace, "site")).toEqual(before);
+    expect(heightsOf(workspace, ["navigator"])).toEqual([200]);
+    workspace.runtime.destroy();
+  });
+
+  it("옆 열에 서는 패널 때문에는 자리를 풀지 않는다", () => {
+    const surface = { width: 1604, height: 1000 };
+    const workspace = lineUp(surface, column("top-left", 500, 300), 300, [
+      "components",
+    ]);
+    workspace.apply({
+      kind: "resize",
+      id: "site",
       edge: "bottom",
       dx: 0,
-      dy: -200,
+      dy: 190,
     });
-    expect(edges(workspace, "site")).toEqual([0, 360]);
-    workspace.apply({ kind: "toggle", id: "navigator" });
-    expect(edges(workspace, "navigator")).toEqual([0, 160]);
-    expect(edges(workspace, "site")).toEqual([164, 524]);
-    expect(edges(workspace, "ai")).toEqual([528, 1000]);
+    workspace.apply({
+      kind: "resize",
+      id: "site",
+      edge: "top",
+      dx: 0,
+      dy: 250,
+    });
+    const before = edges(workspace, "site");
+    workspace.apply({ kind: "toggle", id: "components" });
+    expect(edges(workspace, "site")).toEqual(before);
     workspace.runtime.destroy();
   });
 

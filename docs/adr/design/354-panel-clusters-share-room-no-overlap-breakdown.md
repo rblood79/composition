@@ -267,3 +267,4 @@ G0에서 직접 읽는 곳과 다시 넘기는 곳을 함께 확정한다. 1단�
 - 판독 1회 + 수리 검증 1회: HIGH 1 (눌린 이웃에 막혀 선 · 중심에 선 가로 묶음은 자리를 저장하지 않음) · MEDIUM 2 → 수리 검증 blocking 0. H2 (세 묶음 줄에서 아래 묶음이 빈자리를 두고 눌려 저장 높이가 깎임) 는 kept 높이 → 자리 → 위 · 아래 순으로 확정해 고침. H3 (패널 열기 옆 열) 는 남은 한계 — 본문 Consequences.
 - evaluator 독립 확인: 가로 FAIL 2건 (H1 과 같은 원인) → 수리 뒤 재확인.
 - evaluator 재확인: 두 FAIL 모두 PASS (창 1224 · 996, 1:1, 새로고침 동일). 구현자 live 는 수리 뒤 ko · en 15/15.
+- H3 (사용자 결정 「지킨 자리를 푼다」): `panelWorkspacePolicyV4.ts` 의 `activatePanelWorkspacePanelV4` 가 자리를 둔 채와 푼 채 (`withoutPlaceOnLine`) 로 각각 열어 (`openPanelWorkspacePanel`) 줄의 눌림 (`shortOnLine`) 을 비교한다. 열기 전보다 눌림이 늘고 푼 쪽이 덜할 때만 푼다. 맞춤 계산 불변. 판독에서 높이 합 사전 판정의 결함 4부류 (소수 오차 · 지키는 묶음에 열기 · `overflows` 표시 · 옆 열에 서는 경우) 와 열기와 무관한 눌림 1건을 찾아 이 방식으로 고쳤다. 회귀 7건, live 검사 M.
