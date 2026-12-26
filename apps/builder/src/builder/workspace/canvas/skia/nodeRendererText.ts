@@ -70,7 +70,7 @@ import {
 } from "./textGlyphCentering";
 import { measureCssLineBox } from "../utils/cssLineBoxMetrics";
 import { withTextInk } from "./textInkPaint";
-import { paintGridY } from "./paintGrid";
+import { paintGridReach, paintGridY } from "./paintGrid";
 import {
   cssLetterSpacingShift,
   resolveCssDecorationLines,
@@ -212,11 +212,16 @@ function paragraphOverflows(
 ): boolean {
   const right = drawX + paragraph.getLongestLine();
   const bottom = drawY + paragraph.getHeight();
+  // (`lineTop` moves a line to the page's device px grid, up to `paintGridReach()` — a partial
+  //  redraw clears that much more too (`SkiaRenderer.renderDamagedContent`), so it is no overflow.
+  //  A title whose glyphs start 1px above its box stood at −1.08 at a fractional place: every edit
+  //  around it drew the screen in full, 2026-12-26.)
+  const toleranceY = PAINT_OVERFLOW_TOLERANCE + paintGridReach();
   return (
     drawX < -PAINT_OVERFLOW_TOLERANCE ||
-    drawY < -PAINT_OVERFLOW_TOLERANCE ||
+    drawY < -toleranceY ||
     right > width + PAINT_OVERFLOW_TOLERANCE ||
-    bottom > height + PAINT_OVERFLOW_TOLERANCE
+    bottom > height + toleranceY
   );
 }
 

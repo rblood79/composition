@@ -4,11 +4,13 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import type { Canvas, CanvasKit, Paragraph } from "canvaskit-wasm";
+import { setBorderSnapRatio } from "@composition/rendering";
 import { beforeAll, describe, expect, it } from "vitest";
 import { catalogTextMeasure } from "../../../catalogRuntime/textMeasure";
 import { skiaFontManager } from "./fontManager";
 import { initCanvasKit } from "./initCanvasKit";
 import { renderText } from "./nodeRendererText";
+import { clearPaintGrid, setPaintGrid } from "./paintGrid";
 import type { SkiaNodeData } from "./nodeRendererTypes";
 
 /**
@@ -235,5 +237,75 @@ describe("no word wider than the box — the paragraph breaks its own lines", ()
       expect(lines.every((line) => line <= width + 1)).toBe(true);
       expect(measured(text, width), `box ${width}`).toBe(lines.length);
     }
+  });
+});
+
+describe("a text snapped to the page's device px grid — not an overflow", () => {
+  /** 16 / 24 lines in a box `height` tall, `y` down the page, their line box's `baseline` given. */
+  const drawnAt = (
+    y: number,
+    height: number,
+    ratio: number,
+    baseline: number,
+  ) => {
+    const recorder = new ck.PictureRecorder();
+    const canvas = recorder.beginRecording(ck.LTRBRect(-1e4, -1e4, 1e4, 1e6));
+    const before = globalThis.devicePixelRatio;
+    globalThis.devicePixelRatio = ratio;
+    setBorderSnapRatio(ratio);
+    setPaintGrid(0, y);
+    try {
+      const drawn = renderText(
+        ck,
+        canvas,
+        {
+          type: "text",
+          x: 0,
+          y: 0,
+          width: 112,
+          height,
+          visible: true,
+          text: {
+            content: "Mobile sales search export",
+            fontFamilies: ["Pretendard"],
+            fontSize: 16,
+            lineHeight: 24,
+            baseline,
+            color: Float32Array.of(0, 0, 0, 1),
+            paddingLeft: 0,
+            paddingTop: 0,
+            maxWidth: 112,
+          },
+        } as unknown as SkiaNodeData,
+        {} as never,
+      );
+      return drawn!;
+    } finally {
+      clearPaintGrid();
+      setBorderSnapRatio(undefined);
+      globalThis.devicePixelRatio = before;
+      recorder.finishRecordingAsPicture().delete();
+      recorder.delete();
+    }
+  };
+
+  /** The DOM's line box puts the baseline a px above the paragraph's: the text starts at −1. */
+  const raised = () => -drawnAt(914, 48, 1, 0).drawY - 1;
+
+  it.each([1, 2])(
+    "a text as tall as its lines fits at every place on the page (ratio %i)",
+    (ratio) => {
+      const baseline = raised();
+      expect(drawnAt(914, 48, ratio, baseline).drawY).toBe(-1);
+      const wrong = Array.from({ length: 64 }, (_, step) => step / 64).filter(
+        (fraction) => drawnAt(914 + fraction, 48, ratio, baseline).overflows,
+      );
+      expect(wrong).toEqual([]);
+    },
+  );
+
+  it("a line past the box is still an overflow", () => {
+    expect(drawnAt(914.08, 24, 1, raised()).overflows).toBe(true);
+    expect(drawnAt(914, 24, 1, raised()).overflows).toBe(true);
   });
 });
