@@ -33,20 +33,20 @@
 
 레일은 `PanelWorkspace.tsx:1471-1483` 이 left · right 두 개만 렌더한다. 저장 모델은 `railOrder.bottom` 도 허용한다 — `railSideForPanel` (`:85-92`) 이 세 방향을 보고, V2 migration (`panelWorkspaceLayoutV2Migration.ts:275` `bottomPanels`) · reset 테스트 (`panelWorkspacePolicyV4.test.ts:454-459`) 가 bottom 패널을 다룬다. bottom 에 놓인 패널은 레일 버튼이 없어 지금은 단축키로만 열린다. 목록은 `PanelRegistry` (`panels/core/panelConfigs.ts:302` 등록) 에서 파생하고 `hiddenFromRail` 을 거른다 (`layout/PanelToggleGroup.tsx`).
 
-| 패널            | 기본 위치 | 레일 | `shortcutId`     | 메뉴                                        |
-| --------------- | --------- | ---- | ---------------- | ------------------------------------------- |
-| navigator       | left      | O    | toggleNavigator  | 루트 상단 — 왼쪽                            |
-| components      | left      | O    | toggleComponents | 루트 상단 — 왼쪽                            |
-| datatable       | left      | O    | toggleDatatable  | 루트 상단 — 왼쪽                            |
-| datatableEditor | left      | O    | **없음**         | 루트 상단 — 왼쪽 (단축키 표시 없음)         |
-| theme           | left      | 숨김 (09-29)    | toggleTheme      | 루트 상단 — 왼쪽                            |
-| ai              | right     | O    | toggleAI         | 루트 상단 — 오른쪽                          |
-| properties      | right     | O    | toggleProperties | 루트 상단 — 오른쪽                          |
-| styles          | right     | O    | toggleStyles     | 루트 상단 — 오른쪽                          |
-| events          | right     | O    | toggleEvents     | 루트 상단 — 오른쪽                          |
-| history         | right     | 숨김 (09-29)    | toggleHistory    | 루트 상단 — 오른쪽                          |
-| settings        | left      | 숨김 | openSettings     | 루트 상단 — 작업 공간                       |
-| datatableField  | left      | 숨김 | 없음             | 제외 — 편집기 옆에 붙는 문맥 패널 (ADR-212) |
+| 패널            | 기본 위치 | 레일         | `shortcutId`     | 메뉴                                        |
+| --------------- | --------- | ------------ | ---------------- | ------------------------------------------- |
+| navigator       | left      | O            | toggleNavigator  | 루트 상단 — 왼쪽                            |
+| components      | left      | O            | toggleComponents | 루트 상단 — 왼쪽                            |
+| datatable       | left      | O            | toggleDatatable  | 루트 상단 — 왼쪽                            |
+| datatableEditor | left      | O            | **없음**         | 루트 상단 — 왼쪽 (단축키 표시 없음)         |
+| theme           | left      | 숨김 (09-29) | toggleTheme      | 루트 상단 — 왼쪽                            |
+| ai              | right     | O            | toggleAI         | 루트 상단 — 오른쪽                          |
+| properties      | right     | O            | toggleProperties | 루트 상단 — 오른쪽                          |
+| styles          | right     | O            | toggleStyles     | 루트 상단 — 오른쪽                          |
+| events          | right     | O            | toggleEvents     | 루트 상단 — 오른쪽                          |
+| history         | right     | 숨김 (09-29) | toggleHistory    | 루트 상단 — 오른쪽                          |
+| settings        | left      | 숨김         | openSettings     | 루트 상단 — 작업 공간                       |
+| datatableField  | left      | 숨김         | 없음             | 제외 — 편집기 옆에 붙는 문맥 패널 (ADR-212) |
 
 `datatableEditor` 처럼 레일에는 있고 `shortcutId` 가 없는 패널이 있어서, 패널 항목을 `SHORTCUT_DEFINITIONS` 의 toggle 명령으로 만들면 빠진다. 그래서 **패널 항목은 `PanelRegistry` 에서 파생**하고 (레일과 같은 목록 · 같은 `hiddenFromRail` 규칙), 체크 표시는 workspace `visibility`, 실행은 레일과 같은 `togglePanel`, 단축키 표기는 `shortcutId` 가 있을 때만 붙인다. `railOrder` 세 방향 (왼쪽 · 오른쪽 · 아래) 으로 구역을 나눈다 — 사용자가 패널을 옮기면 메뉴 구역도 따라간다 (`railSideForPanel`). 아래 구역은 비어 있지 않을 때만 보이고, 그 패널을 마우스로 여는 유일한 경로가 된다.
 
@@ -184,28 +184,28 @@ RAC `Autocomplete` (`react-aria-components/Autocomplete`, 1.21.0 export 확인) 
 
 ## 6. 파일 경계
 
-| 파일 | 변경 |
-| --- | --- |
-| `builder/main/BuilderHeader.tsx` | 메뉴 본문 제거 → 트리거 + lazy `HeaderMainMenu` · `HeaderMenuHost` (헤더 콜백 + runtime) · workflow prop 제거 |
-| `builder/main/BuilderCore.tsx` | `onWorkflowOverlayToggle` 전달 제거 (명령 `toggleWorkflowOverlay` 와 같은 store 동작) |
-| `builder/main/headerMenu/builderMenuStructure.ts` (신규) | 구조 표 · 제외 표 22 · P0 활성 조건 표 49 |
-| `builder/main/headerMenu/resolveMenuItemState.ts` (신규) | 활성 판정 · 소속 패널 · 작업 공간 구역 파생 · 체크 명령 |
-| `builder/main/headerMenu/menuModel.ts` (신규) | 구조 표 → 블록 모델 · 검색 평면화 |
-| `builder/main/headerMenu/HeaderMainMenu.tsx` · `.css` (신규, lazy) | RAC Menu · MenuSection · SubmenuTrigger · Autocomplete |
-| `builder/main/headerMenu/headerMenuActions.ts` (신규) | 헤더 전용 액션 타입 · 실행 |
-| `builder/main/headerMenu/headerMenuRuntime.ts` (신규, initial) | lazy chunk 가 부르는 initial 모듈 묶음 (§4-3 실행 결과) |
-| `builder/main/BuilderHeader.static.test.ts` | 단언 갱신 |
-| `builder/styles/layout/header.css` | popover 세로 배치 · 메뉴 스크롤 (본문 스타일은 `HeaderMainMenu.css`) |
-| `i18n/translations.ts` · `types.ts` · `i18nWiring.static.test.ts` | `headerMenu` 5 키 · 배선 단언 |
-| `stores/commandRegistry.ts` | `CommandEntry.canRun?` · `CommandHandler` 실행 인자 |
-| `hooks/useKeyboardShortcutsRegistry.ts` | `KeyboardShortcut.canRun?` · `bindHandlersToDefinitions` 세 번째 인자 · 게시 전달 |
-| `hooks/useActiveScope.ts` | `panelIdForScope` export |
-| `hooks/useGlobalKeyboardShortcuts.ts` | `createScopedHandler` (인자 우선) |
-| `workspace/canvas/BuilderCanvas.tsx` | `hasZoomToSelectionTarget` · `canRun` 등록 |
-| `config/commandMeta.ts` | `copyStyles` · `pasteStyles` precondition (`selectedElementId`) |
-| `components/overlay/commandSearch.ts` (신규) · `CommandPalette.tsx` | 팔레트 · 메뉴 공용 검색 필터 (R7) |
-| `panels/history/userSnapshotActions.ts` (신규) · `HistoryPanel.tsx` | 스냅샷 만들기 공용 함수 |
-| `services/agent/agentReadModel.ts` (신규) · `executeAgentCommand.ts` | 읽기 모델 조립 분리 (재수출 유지) |
+| 파일                                                                 | 변경                                                                                                          |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `builder/main/BuilderHeader.tsx`                                     | 메뉴 본문 제거 → 트리거 + lazy `HeaderMainMenu` · `HeaderMenuHost` (헤더 콜백 + runtime) · workflow prop 제거 |
+| `builder/main/BuilderCore.tsx`                                       | `onWorkflowOverlayToggle` 전달 제거 (명령 `toggleWorkflowOverlay` 와 같은 store 동작)                         |
+| `builder/main/headerMenu/builderMenuStructure.ts` (신규)             | 구조 표 · 제외 표 22 · P0 활성 조건 표 49                                                                     |
+| `builder/main/headerMenu/resolveMenuItemState.ts` (신규)             | 활성 판정 · 소속 패널 · 작업 공간 구역 파생 · 체크 명령                                                       |
+| `builder/main/headerMenu/menuModel.ts` (신규)                        | 구조 표 → 블록 모델 · 검색 평면화                                                                             |
+| `builder/main/headerMenu/HeaderMainMenu.tsx` · `.css` (신규, lazy)   | RAC Menu · MenuSection · SubmenuTrigger · Autocomplete                                                        |
+| `builder/main/headerMenu/headerMenuActions.ts` (신규)                | 헤더 전용 액션 타입 · 실행                                                                                    |
+| `builder/main/headerMenu/headerMenuRuntime.ts` (신규, initial)       | lazy chunk 가 부르는 initial 모듈 묶음 (§4-3 실행 결과)                                                       |
+| `builder/main/BuilderHeader.static.test.ts`                          | 단언 갱신                                                                                                     |
+| `builder/styles/layout/header.css`                                   | popover 세로 배치 · 메뉴 스크롤 (본문 스타일은 `HeaderMainMenu.css`)                                          |
+| `i18n/translations.ts` · `types.ts` · `i18nWiring.static.test.ts`    | `headerMenu` 5 키 · 배선 단언                                                                                 |
+| `stores/commandRegistry.ts`                                          | `CommandEntry.canRun?` · `CommandHandler` 실행 인자                                                           |
+| `hooks/useKeyboardShortcutsRegistry.ts`                              | `KeyboardShortcut.canRun?` · `bindHandlersToDefinitions` 세 번째 인자 · 게시 전달                             |
+| `hooks/useActiveScope.ts`                                            | `panelIdForScope` export                                                                                      |
+| `hooks/useGlobalKeyboardShortcuts.ts`                                | `createScopedHandler` (인자 우선)                                                                             |
+| `workspace/canvas/BuilderCanvas.tsx`                                 | `hasZoomToSelectionTarget` · `canRun` 등록                                                                    |
+| `config/commandMeta.ts`                                              | `copyStyles` · `pasteStyles` precondition (`selectedElementId`)                                               |
+| `components/overlay/commandSearch.ts` (신규) · `CommandPalette.tsx`  | 팔레트 · 메뉴 공용 검색 필터 (R7)                                                                             |
+| `panels/history/userSnapshotActions.ts` (신규) · `HistoryPanel.tsx`  | 스냅샷 만들기 공용 함수                                                                                       |
+| `services/agent/agentReadModel.ts` (신규) · `executeAgentCommand.ts` | 읽기 모델 조립 분리 (재수출 유지)                                                                             |
 
 읽기만: `config/keyboardShortcuts.ts` · `config/componentSemanticsActions.ts` · `panels/core/panelConfigs.ts` · `layout/PanelToggleGroup.tsx` · `stores/uiStore.ts` · `stores/canvasSettings.ts`.
 
@@ -217,9 +217,9 @@ RAC `Autocomplete` (`react-aria-components/Autocomplete`, 1.21.0 export 확인) 
 4. **도움말 ▸ 튜토리얼 · 버전** (2026-09-29 사용자 지시 "help 를 넣어라 … 메뉴만 생성해둬"): 구조 표에 자리 항목 (`{ placeholder: true }`) 으로 두고 비활성으로 표시한다. G0 정적 게이트는 "활성 항목은 실행 경로가 있다 · 실행 경로 없는 항목은 자리 항목이다" 둘 중 하나를 요구해 클릭 가능한 빈 항목을 막는다.
 
 5. **작업 공간 구역 표기** (2026-09-29 실행 중 사용자 지시): 방향 머리글 (왼쪽 · 오른쪽) 을 없애고, 패널 항목에 레일 버튼과 같은 아이콘을 넣는다.
-8. **켜짐 표시** (2026-09-29 사용자 지시 — 왼쪽 체크 열이 여백을 키움): 왼쪽 체크 열을 없앤다. 열린 패널은 아이콘 칸 (20px) 을 accent 로 채워 레일의 선택 버튼처럼 보이고, 아이콘 없는 켜고 끄는 항목 (Workflow · 눈금자 · 포커스 모드 · 스냅 · 모양) 은 오른쪽 체크 (우클릭 메뉴와 같은 자리). role · `aria-checked` 는 그대로 RAC 가 붙인다.
+6. **켜짐 표시** (2026-09-29 사용자 지시 — 왼쪽 체크 열이 여백을 키움): 왼쪽 체크 열을 없앤다. 열린 패널은 아이콘 칸 (20px) 을 accent 로 채워 레일의 선택 버튼처럼 보이고, 아이콘 없는 켜고 끄는 항목 (Workflow · 눈금자 · 포커스 모드 · 스냅 · 모양) 은 오른쪽 체크 (우클릭 메뉴와 같은 자리). role · `aria-checked` 는 그대로 RAC 가 붙인다.
 7. **레일 버튼 축소** (2026-09-29 사용자 지시): 왼쪽 레일의 테마 · 오른쪽 레일의 작업 내역 버튼을 뺀다 (`hiddenFromRail`). 두 패널은 전체 메뉴 작업 공간 구역 · ⌥4/⌥8 로 연다 — 메뉴 노출은 `PanelConfig.hiddenFromMenu` (설정 · 필드만) 로 따로 판정해 레일에서 빠져도 메뉴에는 남는다.
-6. **도움 구역 · 대시보드 라벨** (2026-09-29 실행 중 사용자 지시): 명령 팔레트 열기 · 설정 열기 · 도움말 ▸ 을 루트 맨 아래 한 구역으로 모은다. "프로젝트 열기" 라벨은 "대시보드" 로 — 명령 라벨 (`command.openProject`, ADR-200) 을 바꿔 팔레트도 같이 바뀐다. 설정은 이 구역에서 체크를 두지 않는다 (RAC selectionMode 는 구역 단위라 체크 항목과 일반 항목을 한 구역에 섞을 수 없다). 이어서 명령 라벨 "Workflow 오버레이 토글" → "Workflow" · "명령 팔레트 열기" → "명령 팔레트" · "설정 열기" → "설정" (en: Workflow · Command Palette · Settings), Workflow 와 대시보드 사이 구분선 제거 — 두 항목은 체크 여부가 달라 RAC 구역은 둘이지만 구분선은 구조 표의 `separator` 에서만 그린다 (`MenuBlock.separated`).
+8. **도움 구역 · 대시보드 라벨** (2026-09-29 실행 중 사용자 지시): 명령 팔레트 열기 · 설정 열기 · 도움말 ▸ 을 루트 맨 아래 한 구역으로 모은다. "프로젝트 열기" 라벨은 "대시보드" 로 — 명령 라벨 (`command.openProject`, ADR-200) 을 바꿔 팔레트도 같이 바뀐다. 설정은 이 구역에서 체크를 두지 않는다 (RAC selectionMode 는 구역 단위라 체크 항목과 일반 항목을 한 구역에 섞을 수 없다). 이어서 명령 라벨 "Workflow 오버레이 토글" → "Workflow" · "명령 팔레트 열기" → "명령 팔레트" · "설정 열기" → "설정" (en: Workflow · Command Palette · Settings), Workflow 와 대시보드 사이 구분선 제거 — 두 항목은 체크 여부가 달라 RAC 구역은 둘이지만 구분선은 구조 표의 `separator` 에서만 그린다 (`MenuBlock.separated`).
 
 ## 8. Gate 측정 방법
 
@@ -230,4 +230,4 @@ RAC `Autocomplete` (`react-aria-components/Autocomplete`, 1.21.0 export 확인) 
 
 ## 9. 실행 결과 (2026-09-29)
 
-P0~P4 완료 · G0 7/7 (변이 RED 4) · G1/G3 live 23/23 (scope 인자 원복 RED) · G2 Builder initial JS gzip −50 B. 상세: [evidence/249-execution.md](../evidence/249-execution.md). 하니스 사정으로 G3 정렬은 왼쪽 대신 오른쪽 정렬 (flow 요소는 정렬이 no-op 이라 absolute 요소 폭 차이로 변화를 만든다 — 같은 3단 하위 메뉴 경로).
+P0~P4 완료 · G0 7/7 (변이 RED 4) · G1/G3 live 23/23 (scope 인자 원복 RED) · G2 Builder initial JS gzip −50 B. 상세: evidence/249-execution.md (로컬). 하니스 사정으로 G3 정렬은 왼쪽 대신 오른쪽 정렬 (flow 요소는 정렬이 no-op 이라 absolute 요소 폭 차이로 변화를 만든다 — 같은 3단 하위 메뉴 경로).

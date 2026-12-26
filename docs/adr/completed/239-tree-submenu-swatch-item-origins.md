@@ -1,8 +1,10 @@
 # ADR-239: Tree · Menu 하위 메뉴 · ColorSwatchPicker 항목 origin — 재귀 항목의 origin · instance · slot
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
-Implemented — 2026-09-25 (worktree `adr-239` Phase 0~5 / G0~G6 · [실행 기록](../design/239-tree-submenu-swatch-item-origins-breakdown.md#5-실행-기록)) · Accepted — 2026-09-25 (사용자 지시 `/execute-adr 239`, Codex 리뷰 판독 1 + 수리 검증 1 + round 3 이슈 0 종결 후 · worktree `adr-239`) · Proposed — 2026-09-24
+Implemented — 2026-09-25 (worktree `adr-239` Phase 0~~5 / G0~~G6 · [실행 기록](../design/239-tree-submenu-swatch-item-origins-breakdown.md#5-실행-기록)) · Accepted — 2026-09-25 (사용자 지시 `/execute-adr 239`, Codex 리뷰 판독 1 + 수리 검증 1 + round 3 이슈 0 종결 후 · worktree `adr-239`) · Proposed — 2026-09-24
 
 G5 는 사용자 판정으로 닫았다 (2026-09-25): menu fixture 는 전부 통과 (Δ ≤ +0.7 ms), tree fixture (Tree 20 × 3 단계 30 항목) 편집 `scene.build` p95 +1.3 ~ 3.5 ms 로 미달 → 자기 자식 있는 TreeItem instance 해석 재사용 (9.6 → 6.7 ms) 뒤에도 남은 차이는 항목마다 붙는 Label Text scene 노드 (+59%) 의 구조 비용 → "예외로 기록 후 종결" (R4). G6 에서 이관 전 Components body 스냅샷 Undo 가 새 origin 을 지우는 결함 (240 F28 가족) 과 깊은 Tree (5 단계) 의 Canvas 선택 · 접힘 누락을 찾아 수리했다.
 
@@ -26,7 +28,7 @@ RAC 에서 **항목 안에 같은 종류 항목이 들어가는** 재귀 collect
 - **D2**: 새 prop 없음. `expandedKeys` 는 Tree 기존 prop.
 - **D3**: TreeItem · ColorSwatch 모양 = 새 항목 origin (Components 페이지). ColorSwatch Canvas 는 box 만 — 2026-06-11 사용자 방침 유지 (F10).
 - **SSOT 경계 변경 없음.** 새 노드 type 없음.
-- **선행**: [ADR-238](completed/238-collection-item-slots-sections-picker-items.md) 의 항목 역할 표 · 경로 포함 항목 key 를 재사용 — 238 이 먼저 반영돼야 한다 (의존 239 → 238).
+- **선행**: [ADR-238](238-collection-item-slots-sections-picker-items.md) 의 항목 역할 표 · 경로 포함 항목 key 를 재사용 — 238 이 먼저 반영돼야 한다 (의존 239 → 238).
 
 ### 코드 사실
 
@@ -116,7 +118,7 @@ RAC 에서 **항목 안에 같은 종류 항목이 들어가는** 재귀 collect
 | G3   | Phase 3 | unit (원복 RED): MenuItem 자식 → Preview `SubmenuTrigger` (정적 · 구조 경로) · `children` 행 이관 전후 같은 트리 · 바인딩 Menu 무변경                                                                                                                                                                                                                                                                      | 하위 메뉴 이관 보류     |
 | G4   | Phase 4 | unit (원복 RED): ColorSwatchPicker origin · swatch Slot "+" 색 유일 · binding props Preview 도달 · ColorSwatch origin 모양 (`borderRadius`) 편집이 Preview swatch 에 도달 · live (Skia): swatch 추가 rect · origin 모양 편집                                                                                                                                                                               | swatch slot 보류        |
 | G5   | Phase 5 | 같은 세션 headed A/B (대조 arm = 239 전 빌드) · `scene.build` p95 median Δ ≤ +1 ms · fixture = 사람이 만든 모양 (Q1) · 불리 조작 (origin 편집 · 펼침 토글 · breakpoint, Q2) · 총비용 A/B (Q3)                                                                                                                                                                                                              | 사용자 판정             |
-| G6   | Phase 5 | BC: 보존 영역 Canvas 픽셀 이관 전후 동일 (중첩 없는 Tree · 중첩 Tree 의 최상위 행까지 — 행 · 글자 · 들여쓰기, chevron mask · ColorSwatchPicker 전 영역, oracle = 239 전 빌드 arm) · 변경 영역 기대 결과 (chevron 아래 · 중첩 자식 행이 부모 행 아래에 쌓이고 아래 행이 내려감 · 비어 있지 않은 `expandedKeys` 의 접힌 자식 제외) · Δbyte 수식 · 재hydration Δ0 (IndexedDB 저장 층 live)                                                                                                                     | 실패 가족 이관 보류     |
+| G6   | Phase 5 | BC: 보존 영역 Canvas 픽셀 이관 전후 동일 (중첩 없는 Tree · 중첩 Tree 의 최상위 행까지 — 행 · 글자 · 들여쓰기, chevron mask · ColorSwatchPicker 전 영역, oracle = 239 전 빌드 arm) · 변경 영역 기대 결과 (chevron 아래 · 중첩 자식 행이 부모 행 아래에 쌓이고 아래 행이 내려감 · 비어 있지 않은 `expandedKeys` 의 접힌 자식 제외) · Δbyte 수식 · 재hydration Δ0 (IndexedDB 저장 층 live)                    | 실패 가족 이관 보류     |
 
 ### Live Exercise
 

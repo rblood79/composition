@@ -1,5 +1,7 @@
 # ADR-139: 컴포넌트 등록·대칭 build-time gate
 
+> **현행 구현** 속성 계약은 [컴포넌트 바인딩](../../../packages/shared/src/catalog/bindings/)과 [속성 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts), 허용하는 자식과 역할은 [중첩 규칙](../../../packages/shared/src/catalog/nesting/nestingRules.ts)과 [RAC 슬롯 계약](../../../packages/shared/src/catalog/racSlotContract.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-17

@@ -409,9 +409,9 @@ width: auto / fit-content  → Fit
 
 **관련 문서:**
 
-- [ADR-008: Layout Engine](008-layout-engine.md) — Taffy WASM 단일 엔진
-- [ADR-009: Figma-Class Rendering](009-full-tree-wasm-layout.md) — 렌더링/레이아웃 파이프라인
-- [PENCIL_VS_XSTUDIO_UI_UX.md](../../legacy/PENCIL_VS_XSTUDIO_UI_UX.md) — Pencil 비교 분석 (정렬/배치/스냅)
+- [ADR-008: Layout Engine](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/008-layout-engine.md) — Taffy WASM 단일 엔진
+- [ADR-009: Figma-Class Rendering](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/009-full-tree-wasm-layout.md) — 렌더링/레이아웃 파이프라인
+- [PENCIL_VS_XSTUDIO_UI_UX.md](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/legacy/PENCIL_VS_XSTUDIO_UI_UX.md) — Pencil 비교 분석 (정렬/배치/스냅)
 
 ---
 

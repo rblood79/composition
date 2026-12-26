@@ -738,7 +738,7 @@ rg -n "\.(layout_id|slot_name|componentRole|masterId|overrides)\b|\b(layout_id|s
 
 G5-A 종결 시 ADR-111 P3 잔여 (`layout_id` cleanup) closure marker → ADR-111 도 closure 가능 (Phase 3 frame canvas authoring + page→frame ref 마이그레이션 모두 land 후).
 
-G5-B 종결 시 ADR-113 P5-A~E 5 필드 closure marker → ADR-113 P5 도 closure 가능. ADR-113 Phase 4 (DB schema migration, `113-phase4-db-schema-migration-breakdown.md` 별 design) 는 ADR-113 P5 와 직교 — 별도 진행. ADR-113 closure 는 P4 + P5 모두 land 시점.
+G5-B 종결 시 ADR-113 P5-A~E 5 필드 closure marker → ADR-113 P5 도 closure 가능. ADR-113 Phase 4 (DB schema migration, [ADR-113 데이터베이스 변경 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/113-phase4-db-schema-migration-breakdown.md) 별 design) 는 ADR-113 P5 와 직교 — 별도 진행. ADR-113 closure 는 P4 + P5 모두 land 시점.
 
 ADR-116 G5 closure 시점 = G5-A + G5-B 모두 grep gate 0 도달. **Phase 5 G6 (Runtime Parity) + G7 (Extension Boundary) 진입 prerequisite**.
 
@@ -910,13 +910,13 @@ design §4 권장 진입 순서 (P5-A → P5-B → ...) 는 ref 수 기준만이
   - `apps/builder/src/builder/utils/canvasDeltaMessenger.ts:262-263` — postMessage `Created` payload 의 `events: element.events` + `dataBinding: element.dataBinding` 직접 read 를 helper 호출로 대체.
   - `apps/builder/src/builder/workspace/canvas/skia/workflowEdges.ts:203-208` — `props.events` / `element.events` priority logic 6 line 을 `getElementEvents(element)` 단일 호출로 통합. `WorkflowEventInput[]` cast 보존 + `events.length === 0` continue 로 단순화 (`!Array.isArray` early-return 제거 — helper 가 항상 array return).
 - **events legacy field read 잔존 측정** (helper 경유 후, packages/shared/src/utils/migration.utils.ts:158 만 잔존):
-  | 영역 | 진입 시점 logic access | 본 세션 cleanup | 잔존 |
-  | --- | -: | -: | -: |
-  | `apps/builder/src/builder/utils/canvasDeltaMessenger.ts` | 1 | -1 | 0 |
-  | `apps/builder/src/builder/workspace/canvas/skia/workflowEdges.ts` | 1 | -1 | 0 |
-  | `packages/shared/src/utils/migration.utils.ts` (별 bucket) | 1 | 0 | 1 |
-  | `apps/builder/src/builder/panels/events/state/useEventHandlers.ts` (JSDoc, comment bucket) | 0 | 0 | 0 |
-  | **합계** | **3** | **-2** | **1** |
+  | 영역                                                                                       | 진입 시점 logic access | 본 세션 cleanup |  잔존 |
+  | ------------------------------------------------------------------------------------------ | ---------------------: | --------------: | ----: |
+  | `apps/builder/src/builder/utils/canvasDeltaMessenger.ts`                                   |                      1 |              -1 |     0 |
+  | `apps/builder/src/builder/workspace/canvas/skia/workflowEdges.ts`                          |                      1 |              -1 |     0 |
+  | `packages/shared/src/utils/migration.utils.ts` (별 bucket)                                 |                      1 |               0 |     1 |
+  | `apps/builder/src/builder/panels/events/state/useEventHandlers.ts` (JSDoc, comment bucket) |                      0 |               0 |     0 |
+  | **합계**                                                                                   |                  **3** |          **-2** | **1** |
 - **dataBinding legacy field read 잔존**: 본 세션 1 site cleanup (canvasDeltaMessenger.ts:263). 광역 47 site 중 (TableRenderer 19 / SelectionRenderers 12 / LayoutRenderers 4 / CollectionRenderers 4 / 기타 8) → 후속 sub-phase 본격 cleanup 영역.
 - **packages/shared `migration.utils.ts:158` 잔존 사유** — packages/shared 영역은 apps/builder/src/adapters import 불가 (모노레포 의존 방향). 별 bucket marker, 후속 sub-phase 에서 packages/shared 영역 helper 신규 또는 schema migration 영역 별 처리.
 
@@ -951,11 +951,11 @@ design §4 권장 진입 순서 (P5-A → P5-B → ...) 는 ref 수 기준만이
   - **events packages/shared 잔존 1 (migration.utils.ts:158)**: schema migration utility, `element.events ?? []` 패턴 — props fallback 적용 시 schema export 의미 변경 위험. 별 bucket marker 보존.
 
 - **dataBinding 측정**:
-  | 측정 시점 | packages/shared renderers | apps/builder | 합계 |
-  |---|--:|--:|--:|
-  | 진입 시점 (G6-1 first slice 종결) | 40 | 5 | 45 |
-  | priority pattern cleanup 후 | 24 | 5 | 29 |
-  | -16 (-36%, packages/shared priority pattern 영역) | | | |
+  | 측정 시점                                         | packages/shared renderers | apps/builder | 합계 |
+  | ------------------------------------------------- | ------------------------: | -----------: | ---: |
+  | 진입 시점 (G6-1 first slice 종결)                 |                        40 |            5 |   45 |
+  | priority pattern cleanup 후                       |                        24 |            5 |   29 |
+  | -16 (-36%, packages/shared priority pattern 영역) |                           |              |      |
 
 **검증**: `pnpm type-check` 3/3 PASS + vitest canonical 광역 148/148 PASS (회귀 0).
 

@@ -29,9 +29,20 @@
 3. **상태 변경** — [ADR 대시보드](../adr/README.md)의 현황을 맞추고 [상태 메모](../adr/log/README.md)를 `docs/adr/log/YYYY-MM-DD-NNN-주제.md`에 추가합니다.
 4. **구현 완료** — 구현을 검증하고 Implemented로 전환할 때 ADR 본문을 `docs/adr/completed/`로 옮깁니다. 상세 설계는 `docs/adr/design/`에 두고 양쪽의 상대 링크를 확인합니다. [ADR-351 본문](../adr/completed/351-hierarchy-relation-kind-declared-on-collection.md)과 [상세 설계](../adr/design/351-hierarchy-relation-kind-declared-on-collection-breakdown.md)가 한 예입니다.
 
-## 변경 이력과 링크 관리
+## 과거 자료를 읽는 방법
 
-- [변경 이력 규칙](../../.claude/rules/changelog.md)에 해당하면 `docs/changelog/YYYY-MM-DD-주제.md`를 추가하고 `pnpm docs:changelog --check`로 검사합니다. [보관본](../CHANGELOG.md)은 수정하지 않습니다. 이번 달 기록만 두며 지난 기록은 Git 이력에서 찾습니다.
-- 새 참조 문서나 연구 자료를 추가하면 [문서 목차](../README.md) 또는 [연구 목차](../explanation/research/README.md)에서 찾을 수 있도록 연결합니다. 같은 안내를 여러 곳에 복사하지 않습니다.
-- 현행 문서는 저장소 기준 상대 링크를 사용합니다. 파일을 옮기거나 삭제할 때는 목차, ADR, 코드 주석과 검사 스크립트도 확인합니다. 이미 끝난 결정의 근거를 인용해야 한다면 당시 원문이 남아 있는 커밋으로 연결하고, 해당 결정과 측정값은 그대로 보존합니다.
-- 더 이상 적용되지 않는 문서는 별도 보관 폴더를 만들지 않고 Git 이력에 남깁니다. 로컬 전용 산출물을 저장소 링크로 안내하지 않습니다.
+- [현재 편집 흐름](../README.md#편집과-저장)과 [공용 구현](../../packages/shared/src/catalog/runtime/)을 먼저 확인합니다. 완료된 설계의 ‘현재’와 ‘다음 단계’는 작성 당시를 뜻합니다. 특히 ADR-248 이전의 문서 저장 형식과 컴포넌트별 spec 경로는 현행 구현에서 바뀌었습니다.
+- 변경 이력은 2026년 12월 15일을 전후해 [보관본](../CHANGELOG.md)과 [항목별 파일](../changelog/README.md)로 나뉩니다. 날짜별 ADR 진행 내역은 [상태 메모](../adr/log/README.md)와 [정리 전 대시보드](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/README.md)에서 찾습니다.
+- [리뷰 기록](../adr/reviews/README.md)의 판정, 측정 조건과 결과는 당시의 근거입니다. 코드가 바뀌어도 당시 결과를 새로 측정한 값처럼 바꾸지 않습니다. 과거 파일을 가리킬 때는 해당 파일이 남아 있는 커밋을 연결합니다.
+- `docs/adr/evidence/`의 로컬 근거는 새 checkout에 없을 수 있습니다. 문서에 결과와 조건을 적고 로컬 경로는 코드 서식으로 남깁니다. [ADR-248 테스트](../../apps/builder/tests/parity/adr248CatalogRealDom.browser.test.ts)가 읽는 기준선·기대값과 [ADR-349 접근성 검사](../../packages/shared/src/catalog/runtime/__tests__/adr349D1Exception.static.test.ts)가 읽는 결정문은 검증 입력입니다.
+
+## 수정 후 확인
+
+| 변경 대상           | 저장소 루트에서 실행             | 확인 범위                                                                                                           |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 개발 목차·참조 문서 | `pnpm docs:stale-symbols --docs` | 현재 문서에서 사라진 코드 이름을 인용하는지 살핍니다. 종료 코드는 규칙과 스킬 검사 결과이므로 문서 진단도 읽습니다. |
+| ADR 리뷰            | `pnpm run codex:adr-reviews`     | 작성 도구 테스트와 저장된 리뷰의 형식을 확인합니다.                                                                 |
+| 변경 이력           | `pnpm docs:changelog --check`    | 날짜와 제목 등 [항목 형식](../../.claude/rules/changelog.md)을 확인합니다.                                          |
+| 전체 변경           | `pnpm run codex:preflight`       | 기본 검사를 실행합니다. 다른 변경이 섞인 경우 [경로별 검사](../../.agents/README.md)를 사용합니다.                  |
+
+링크는 파일 위치를 기준으로 작성합니다. ADR을 완료 폴더로 옮기면 본문과 상세 설계, 목차, 관련 상태 메모에서 양방향 링크를 확인합니다. 파일을 정리할 때는 문서 외에도 테스트·스크립트·규칙에서 경로와 절 제목을 읽는지 확인합니다. 원본 삭제와 이동은 [저장소 작업 지침](../../AGENTS.md)을 따릅니다.

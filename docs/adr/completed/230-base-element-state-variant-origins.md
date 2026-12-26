@@ -1,5 +1,7 @@
 # ADR-230: 기본 요소의 상태별 origin 분해 — Components 페이지에서 선택됨·비활성 (·hover·pressed) 변형을 origin 으로 정의하고 보여준다
 
+> **현행 구현** 원본과 인스턴스는 [문서 항목](../../../packages/shared/src/catalog/document/types.ts)으로 표현한다. [인스턴스별 재정의](../../../packages/shared/src/catalog/commands/instanceOverrides.ts)와 [원본 해석](../../../packages/shared/src/catalog/resolution/resolver.ts), [Local 페이지의 원본 위치](279-component-origin-on-local-page.md)를 기준으로 읽는다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-22 (Proposed 2026-09-21 → Accepted 같은 날 사용자 `/execute-adr 230` · Phase 0 G0 · Phase 1 G1·G2 · Phase 2 G2·G3 · Phase 3 G4 통과 · Components 배치 사용자 confirm 2026-09-22)
@@ -96,7 +98,7 @@ Implemented — 2026-09-22 (Proposed 2026-09-21 → Accepted 같은 날 사용�
 - **기각 사유**: B — 캔버스에 상태가 안 보이고 스키마 축·패널 kind 신설 (사용자 기각). C — 요구 미충족 (컴포넌트별·비색상 상태 차이). D 단독 — hover 가 옛 색으로 남는 문제 미해결 (Phase 2 로 흡수).
 - **위험 수용 근거**: G0의 반증/소비 경계 확정과 G1/G2의 opacity·cascade·유효 상태 검증 전에는 해당 상태 소비를 활성화하지 않는다. 공통 채널 실패는 Phase 1도 보류하며, 선언적 상태가 통과한 뒤 interaction 전용 실패만 Phase 2 보류로 분리한다. 밀도는 G4로 관리한다.
 
-> 구현 상세: [230-base-element-state-variant-origins-breakdown.md](design/230-base-element-state-variant-origins-breakdown.md)
+> 구현 상세: [230-base-element-state-variant-origins-breakdown.md](../design/230-base-element-state-variant-origins-breakdown.md)
 
 ## Risks
 

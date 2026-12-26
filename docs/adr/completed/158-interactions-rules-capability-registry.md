@@ -1,5 +1,7 @@
 # ADR-158: Interactions 재설계 — EventsPanel 대체 (한 줄 규칙 + RAC capability registry + Preview 실행 수직 슬라이스)
 
+> **현행 구현** 이벤트 편집은 [Interactions 패널](../../../apps/builder/src/builder/panels/interactions/)과 [문서 연결부](../../../apps/builder/src/builder/catalogRuntime/interactions.ts)에서 담당한다. 실행 가능한 이벤트와 속성은 [상호작용 계약](280-interactions-rac-surface-registry-controlled-runtime.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-16 (Phase 0~4 전부 완료)

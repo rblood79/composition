@@ -1,5 +1,7 @@
 # ADR-045: S2 Property Editor 프로퍼티 정합성 정렬
 
+> **현행 구현** 속성 계약은 [컴포넌트 바인딩](../../../packages/shared/src/catalog/bindings/)과 [속성 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts), 허용하는 자식과 역할은 [중첩 규칙](../../../packages/shared/src/catalog/nesting/nestingRules.ts)과 [RAC 슬롯 계약](../../../packages/shared/src/catalog/racSlotContract.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented (2026-03-29, ADR-046에 통합)
@@ -140,12 +142,12 @@ ADR-023과 ADR-030을 통해 S2 컴포넌트와 전용 에디터 기반은 마�
 - [ADR-030](030-s2-spectrum-only-components.md): S2 전용 컴포넌트 도입
 - [ADR-041](041-spec-driven-property-editor.md): Property Editor 자동 생성 후속
 - [ADR-045 Breakdown](../design/adr-045-s2-property-editor-alignment-breakdown.md): 컴포넌트별 실행 메모와 계약 확장 후보
-- [React Spectrum S2 Dialog](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Dialog.md)
-- [React Spectrum S2 Form](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Form.md)
-- [React Spectrum S2 ColorField](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/ColorField.md)
-- [React Spectrum S2 Link](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Link.md)
-- [React Spectrum S2 Menu](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Menu.md)
-- [React Spectrum S2 Tabs](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Tabs.md)
-- [React Spectrum S2 Popover](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Popover.md)
-- [React Spectrum S2 Tooltip](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Tooltip.md)
-- [React Spectrum S2 Breadcrumbs](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Breadcrumbs.md)
+- [React Spectrum S2 Dialog](../../../.claude/skills/react-spectrum/references/components/Dialog.md)
+- [React Spectrum S2 Form](../../../.claude/skills/react-spectrum/references/components/Form.md)
+- [React Spectrum S2 ColorField](../../../.claude/skills/react-spectrum/references/components/ColorField.md)
+- [React Spectrum S2 Link](../../../.claude/skills/react-spectrum/references/components/Link.md)
+- [React Spectrum S2 Menu](../../../.claude/skills/react-spectrum/references/components/Menu.md)
+- [React Spectrum S2 Tabs](../../../.claude/skills/react-spectrum/references/components/Tabs.md)
+- [React Spectrum S2 Popover](../../../.claude/skills/react-spectrum/references/components/Popover.md)
+- [React Spectrum S2 Tooltip](../../../.claude/skills/react-spectrum/references/components/Tooltip.md)
+- [React Spectrum S2 Breadcrumbs](../../../.claude/skills/react-spectrum/references/components/Breadcrumbs.md)

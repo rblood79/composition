@@ -1,5 +1,7 @@
 # ADR-075: Render longtask fan-out 해체 — SkiaCanvas rAF / StoreRenderBridge subscriber 축소
 
+> **현행 구현** [Canvas 진입점](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)이 프레임을 예약하고 [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)이 문서 변경을 반영한다. [프레임 예약과 측정](../react-skia-zustand-frame-performance-design.md)에서 현재 경로와 당시 측정값을 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 > **SSOT domain**: D3 (시각 스타일) 경계 불변. 본 ADR 은 **렌더 consumer 내부 subscription + rAF work 스케줄링 최적화**. Spec/Skia/CSS 3-domain 모델 무관. 정본: [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md). 직접 선례: [ADR-074](074-canvas-input-pipeline-decomposition.md) (함수 본체 최적화 완료, 본 ADR 은 Addendum 2 에서 이관된 체감 경로), [ADR-069](069-input-frame-violation-mitigation.md) (prod gate 방식), [ADR-067](067-style-panel-skia-native-read-path.md) (Zustand-native 세분화 선례).
 
 ## Status
@@ -112,7 +114,7 @@ Phase 0 prod baseline 측정 후, 목표가 이미 충족되면 추가 작업 �
 
 ## Decision
 
-**대안 A 를 Phase 1/3/4/5 를 주 처방, Phase 2 를 선택적 검증 단계로 채택하고 Phase 0 에 prod baseline + 구간별 observe 분해를 선행**한다 (Codex 1~3차 리뷰 반영). Phase 0 결과가 Gate G2/G3/G4 를 이미 충족하거나 구간별 분해로 주 기여 구간이 식별되면 Phase 1~5 scope 축소 또는 재배치.
+**대안 A 를 Phase 1/3/4/5 를 주 처방, Phase 2 를 선택적 검증 단계로 채택하고 Phase 0 에 prod baseline + 구간별 observe 분해를 선행**한다 (Codex 1~~3차 리뷰 반영). Phase 0 결과가 Gate G2/G3/G4 를 이미 충족하거나 구간별 분해로 주 기여 구간이 식별되면 Phase 1~~5 scope 축소 또는 재배치.
 
 선택 근거:
 
@@ -133,14 +135,14 @@ Phase 0 prod baseline 측정 후, 목표가 이미 충족되면 추가 작업 �
 
 ## Gates
 
-| Gate | 시점          | 통과 조건                                                                                        | 실패 시 대안                                                 |
-| ---- | ------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Gate | 시점          | 통과 조건                                                                                            | 실패 시 대안                                                 |
+| ---- | ------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | G1   | P0 land 후    | prod baseline 측정 완료 + **구간별 observe 분해 확보** + `docs/adr/design/075-prod-baseline.md` 기록 | N/A (측정 자체). 구간별 분해 미확보 시 **Phase 1 진입 금지** |
-| G1.5 | P0 판정       | 주 기여 구간 (render.content.build / plan.build / skia.draw) 식별 완료                           | 미식별 시 Phase 1 rAF budget 효과 예측 불가 → 재측정         |
-| G2   | P3 land 후    | prod `longtask.render` p99 < 500ms                                                               | Addendum 으로 목표 조정 (ADR-069 선례) 또는 대안 C 일부 채택 |
-| G3   | P3 land 후    | prod `longtask.input` p95 < 100ms                                                                | Phase 3 subscriber 감사 범위 확장                            |
-| G4   | P3~P5 land 후 | prod `longtask.*` viol100ms < 10%                                                                | Phase 3 subscriber 감사 범위 확장                            |
-| G5   | 전 Phase 경계 | ADR-074 observe 본체 지표 비회귀 (`input.pointerdown` p95 < 2ms)                                 | 해당 Phase 롤백                                              |
+| G1.5 | P0 판정       | 주 기여 구간 (render.content.build / plan.build / skia.draw) 식별 완료                               | 미식별 시 Phase 1 rAF budget 효과 예측 불가 → 재측정         |
+| G2   | P3 land 후    | prod `longtask.render` p99 < 500ms                                                                   | Addendum 으로 목표 조정 (ADR-069 선례) 또는 대안 C 일부 채택 |
+| G3   | P3 land 후    | prod `longtask.input` p95 < 100ms                                                                    | Phase 3 subscriber 감사 범위 확장                            |
+| G4   | P3~P5 land 후 | prod `longtask.*` viol100ms < 10%                                                                    | Phase 3 subscriber 감사 범위 확장                            |
+| G5   | 전 Phase 경계 | ADR-074 observe 본체 지표 비회귀 (`input.pointerdown` p95 < 2ms)                                     | 해당 Phase 롤백                                              |
 
 **잔존 HIGH 위험**: 대안 A 의 HIGH+ 2 (Phase 2 기술/마이그레이션). 수용 전략 = Phase 2 를 "선택적 검증" 으로 제한 + Phase 0 결과 기반 필요성 재판정 (§Decision Phase 2 보류 조건).
 

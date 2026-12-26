@@ -1,5 +1,7 @@
 # ADR-224: 의도 기반 크기 편집 — Fill 한 번으로 채우기, 가중치는 선택 조정
 
+> **현행 구현** 스타일 편집은 [입력 처리](../../../apps/builder/src/builder/catalogRuntime/styleFields.ts)와 [문서 명령](../../../packages/shared/src/catalog/commands/setFields.ts)을 거친다. 현재 저장 형태와 화면에서 읽는 순서는 [스타일 규칙](../../../.claude/rules/style-ssot.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-19 (G5 소유자 확인 완료 — 2026-09-18 Accepted: Fill 차단 수리 · Ratio 엔진 경계 · Ratio 복합 명령 UI · Flow→Absolute 복합 명령 · 캔버스 핸들 resize · 다중 선택 · absolute 핸들 · G2 왕복 · wrap hypothetical size · Min/Max 입력 제약 · G6 A/B)
@@ -109,7 +111,7 @@ B의 큰 migration과 UI 변경을 수용할 이유가 없어 철회한다. A의
 
 ## Gates
 
-2026-09-18 실행 결과: **G3 실패, G4 방향 전환 시 렌더 정합 실패**. Row 자식 높이 Canvas 30px / Preview 240px, Column Width Fill 69px / 900px를 실측해 사용자 지시에 따라 중단했다. G0 증상 재현·G1 같은 상자 가중치 편집·G2 일부 왕복은 확인했지만 각 gate의 전체 조건은 미검증이다. G5/G6는 UNVERIFIED다. [실행 중단 근거](../evidence/224-fill-layout-blocker.md).
+2026-09-18 실행 결과: **G3 실패, G4 방향 전환 시 렌더 정합 실패**. Row 자식 높이 Canvas 30px / Preview 240px, Column Width Fill 69px / 900px를 실측해 사용자 지시에 따라 중단했다. G0 증상 재현·G1 같은 상자 가중치 편집·G2 일부 왕복은 확인했지만 각 gate의 전체 조건은 미검증이다. G5/G6는 UNVERIFIED다. 실행 중단 근거 (로컬 `evidence/224-fill-layout-blocker.md`).
 
 같은 날 재개하여 intrinsic 측정값이 엔진 최종 입력의 고정 W/H로 들어가는 원인을 확정했다. 측정 스칼라 분리 후보는 위 Fill 크기를 일치시켰으나, Fill 없는 기본 Button의 Column 폭이 Canvas 900px / Preview 68px로 벌어지는 신규 크리티컬 회귀를 실제 Builder에서 확인했다. 사용자 지시에 따라 중단하고 이번 수리 후보만 철회했다. 기존 부분 구현과 다른 세션 변경은 보존했으며 기존 G3/G4 차단은 미해결이다.
 

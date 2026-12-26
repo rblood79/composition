@@ -1,5 +1,7 @@
 # ADR-193: 테마별 semantic·named hue 팔레트 단계 매핑 단일 원천화 — dark 모드 Skia↔CSS 대칭 복원
 
+> **현행 구현** [테마 항목](../../../packages/shared/src/catalog/document/types.ts)과 [테마 명령](../../../packages/shared/src/catalog/commands/project.ts), [디자인 시스템 선택](../../../packages/shared/src/catalog/commands/designSystems.ts)을 함께 본다. 새 프로젝트의 기본값은 [프로젝트 생성 코드](../../../apps/builder/src/builder/catalogRuntime/project.ts)에 있다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-27 (Phase 0~~3 / G0~~G4 당일 종결; Accepted 2026-08-27 review round 1 — MED 1 fixed / LOW 1 deferred; Proposed 2026-08-27)

@@ -1,5 +1,7 @@
 # ADR-099: Collection Section/Header 확장 — ListBox/GridList/Menu (ADR-098 후속 "098-c 슬롯")
 
+> **현행 구현** 속성 계약은 [컴포넌트 바인딩](../../../packages/shared/src/catalog/bindings/)과 [속성 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts), 허용하는 자식과 역할은 [중첩 규칙](../../../packages/shared/src/catalog/nesting/nestingRules.ts)과 [RAC 슬롯 계약](../../../packages/shared/src/catalog/racSlotContract.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-21
@@ -181,7 +183,7 @@ composition 117 spec 중 **컬렉션 archetype 3종** (ListBox / GridList / Menu
 
 | 시점         | 통과 조건                                                                                                                          | 결과 |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- | :--: |
-| Phase 0 종료 | RAC WebFetch 3 URL 매트릭스 docs/adr/design 반영 + API 확정                                                                            |  ✅  |
+| Phase 0 종료 | RAC WebFetch 3 URL 매트릭스 docs/adr/design 반영 + API 확정                                                                        |  ✅  |
 | Phase 1 종료 | items discriminated union 타입 + 테스트 회귀 0                                                                                     |  ✅  |
 | Phase 2 종료 | ListBoxSpec.render.shapes section 렌더 + calculateContentHeight 공식 + snapshot diff 검토                                          |  ✅  |
 | Phase 3 종료 | HeaderSpec 신설 + Generator CSS emit + TAG_SPEC_MAP 등록 + `pnpm build:specs` PASS                                                 |  ✅  |
@@ -215,7 +217,7 @@ composition 117 spec 중 **컬렉션 archetype 3종** (ListBox / GridList / Menu
 - [ADR-098](098-rsp-naming-audit-charter.md) — RSP 네이밍 정합 감사 Charter (본 ADR 의 상위 charter)
 - [ADR-097](097-taggroup-items-ssot-hybrid.md) — items SSOT 체인 5번째 컬렉션 (직전 선례)
 - [ADR-076](076-listbox-items-ssot-hybrid.md) — ListBox items SSOT (본 ADR 의 기반 — items 확장 대상)
-- [ADR-078](078-listboxitem-spec-and-generator-child-selector.md) — Generator `childSpecs` inline emit 패턴 (Phase 3 재사용)
-- [ADR-094](094-childspecs-registry-auto-registration.md) — `expandChildSpecs` 패턴 (대안 B 참조, 본 ADR 미채택)
+- [ADR-078](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/078-listboxitem-spec-and-generator-child-selector.md) — Generator `childSpecs` inline emit 패턴 (Phase 3 재사용)
+- [ADR-094](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/094-childspecs-registry-auto-registration.md) — `expandChildSpecs` 패턴 (대안 B 참조, 본 ADR 미채택)
 - [ADR-063](063-ssot-chain-charter.md) — SSOT 체인 D2 domain 원칙 (RSP 참조 기준)
 - [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md) — D2 Props/API + D3 시각 스타일 정본

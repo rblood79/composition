@@ -1,5 +1,7 @@
 # ADR-018: 컴포넌트 CSS 구조 재작성 — react-aria-starter 패턴 기반
 
+> **현행 구현** [Builder 스타일](../../../apps/builder/src/builder/styles/)과 [사용자 페이지 시트](../../../packages/shared/src/components/styles/)는 별도로 불러온다. 생성하는 파일과 직접 수정하는 파일은 [스타일 문서](../../reference/STYLING.md)에 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Complete (2026-03-07)

@@ -1,5 +1,7 @@
 # ADR-231: Components 페이지의 breakpoint 중립 — 페이지 frame 이 breakpoint 가 아니라 고정 폭 + 내용 높이를 따른다
 
+> **현행 구현** 페이지의 격자 위치는 [페이지 배치 계산](../../../packages/shared/src/catalog/runtime/pagePlacement.ts)에서 구한다. 재사용 레이아웃의 편집 경로는 [레이아웃 명령 연결](../../../apps/builder/src/builder/catalogRuntime/layouts.ts), 프리셋 적용은 [프리셋 처리](../../../apps/builder/src/builder/catalogRuntime/layoutPreset.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 > **2026-09-22 — ADR-232 가 배치 절을 대체한다.** 본 ADR 의 **frame 크기 계약** (Components frame = 1920 × 발행 body 높이 · floor 1080 · 저작 height 우선) 은 그대로 유효하며 ADR-232 파생의 **입력** 이다. 반면 Phase 2 의 **배치** (시스템 열 `x = homeX − (1920+gap)` 을 저장 좌표로 쓰기 · reflow 열/격자 경계 · breakpoint 공통 좌표 쓰기) 는 없어졌다 — 시스템 열은 이제 파생의 **기본 placement** (`absolute · left −(frame 폭 + gap)`) 이고 저장되지 않는다. 같은 시각 결과를 ADR-232 가 `adr231-components-frame-live.mjs --phase 2` 14/14 로 재확인했다.

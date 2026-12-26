@@ -1,5 +1,7 @@
 # ADR-155: 숨은 패널 selection fan-out 차단 — 패널 활성 gating
 
+> **현행 구현** [패널 목록](../../../apps/builder/src/builder/panels/core/panelConfigs.ts)과 [배치 조정](../../../apps/builder/src/builder/layout/panelWorkspaceLayoutCoordinator.ts)을 기준으로 한다. 창 크기와 패널 묶음의 경계는 [ADR-354](354-panel-clusters-share-room-no-overlap.md)에서 변경했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-07-17 (Phase 0~3 전체 완료. Accepted 2026-07-17 — 리뷰 round 1 승인, 이슈 3건 전부 fixed, `docs/adr/reviews/155.md`. Proposed 2026-07-17)
@@ -8,7 +10,7 @@ Implemented — 2026-07-17 (Phase 0~3 전체 완료. Accepted 2026-07-17 — 리
 
 ## Context
 
-캔버스 선택 클릭 1회가 **패널을 전부 접은 상태에서도 ~110ms**(86~205ms) 의 동기 long task 를 만든다 (2026-07-17 실측, 43 요소 프로젝트; 사용자 실창에서는 95~220ms). JS Self-Profiling 분해 결과 비용의 본체는 render 가 아니라 **React commit 단계의 effect 순회** (busy 샘플 ~74%) 다:
+캔버스 선택 클릭 1회가 **패널을 전부 접은 상태에서도 ~110ms**(86~~205ms) 의 동기 long task 를 만든다 (2026-07-17 실측, 43 요소 프로젝트; 사용자 실창에서는 95~~220ms). JS Self-Profiling 분해 결과 비용의 본체는 render 가 아니라 **React commit 단계의 effect 순회** (busy 샘플 ~74%) 다:
 
 - 숨은 스타일 패널의 입력 ~25개가 새 선택 요소 값으로 host update → React 내부 input 갱신 메커니즘으로 **클릭당 DOM 속성 쓰기 93건** (`name` ×50, `type` ×25)
 - LayerTree TreeItem 4행 재생성 + 테마 스와치 2개 remount 의 passive effect 정리

@@ -18,6 +18,13 @@
 
 예를 들어 **사용자**를 10행, 빈 값 30%, 시드 `demo`로 만들면 필수 열 `id`, `name`, `email`은 채워진다. `phone` 등 선택 열의 빈 칸 수는 확률에 따라 달라진다.
 
+### 만들면서 컴포넌트에 연결하기
+
+컴포넌트에서 **만들고 연결**을 누르면 [테이블 생성과 연결](../../apps/builder/src/builder/panels/datatable/usage/catalogQuickConnectHost.ts)이 한 번에 기록된다. 실행 취소 한 번으로 새 테이블과 연결 변경을 함께 되돌린다. 생성기를 연 뒤 대상 컴포넌트를 삭제했거나 연결이 바뀌었다면 대상부터 다시 선택한다.
+
+- **Table**에 처음 연결하면 기존 열이 새 스키마의 열로 교체된다. 이미 연결된 Table은 [기존 열을 유지](../../apps/builder/src/builder/panels/datatable/utils/quickConnectPlan.ts)하고 새 스키마에서 찾지 못한 열 키를 표시한다. 새 테이블의 열을 그대로 쓰려면 **새 스키마로 컬럼 교체**를 선택한다.
+- **Gantt**나 **EventCalendar**에서 **조직 → 프로젝트**를 선택하면 `name`, `startDate`, `endDate`가 제목, 시작일, 종료일에 연결된다. **Timeline**은 제목과 시작일을 사용한다. [자동 연결 규칙](../../apps/builder/src/builder/panels/datatable/usage/presetQuickConnectRoles.ts)은 열 키와 자료형을 함께 검사한다. 예를 들어 `status`를 색으로 자동 연결하지 않는다.
+
 ### API 응답을 테이블로 쓰려면
 
 프리셋은 서버를 호출하지 않고 샘플 행을 만든다. 서버의 데이터를 가져오려면 **시작 방법 → API 에서 → 계속**을 선택한다. [API 편집기](../../apps/builder/src/builder/panels/datatable/editors/ApiEndpointEditor.tsx#L1138)에서 요청을 실행한 뒤 응답의 **스키마** 탭에서 행 배열이 있는 **데이터 경로**와 열을 확인하고 **테이블로 저장**을 누른다.
@@ -78,4 +85,4 @@
 1. [열 정의](../../apps/builder/src/builder/panels/datatable/presets/catalog/column.ts)의 `col`로 열 키, 자료형, 표시 이름의 번역 키, 생성 규칙을 함께 지정한다. `email`, `image`, `url`은 `string` 자료형에 표시 형식을 더한다. [definePreset](../../apps/builder/src/builder/panels/datatable/presets/types.ts#L147)은 같은 열 정의에서 스키마와 행 생성기를 만든다.
 2. [테이블 생성기](../../apps/builder/src/builder/panels/datatable/editors/DataTableCreator.tsx#L496)는 `generateSampleData(count, t, options)`로 행을 만들고 `resolvePresetSchema`로 열 이름을 번역한다. [카드 이름](../../apps/builder/src/builder/panels/datatable/presets/presetNames.ts)과 [설명·열 이름·샘플 문구](../../apps/builder/src/builder/panels/datatable/presets/presetStrings.ts)는 Builder 언어를 따른다. 생성 후 언어를 바꿔도 저장한 테이블 이름, 열 이름, 행은 다시 번역되지 않는다.
 3. [샘플 생성기](../../packages/sample-data/src/rules.ts#L484)는 열 순서대로 값을 만든다. 계산식은 같은 행에서 먼저 만든 열의 값을 읽을 수 있다. `blankRate`는 화면의 백분율을 100으로 나눈 값이다. 실제 사용한 시드도 필요하면 `generateSample(count, t, options)`의 `{ rows, seed }`를 사용한다. 날짜 기준과 재현 조건은 [ADR-220](../adr/completed/220-sample-data-package-and-rename.md)에 설명돼 있다.
-4. 일반 생성 시 [createDataTable](../../apps/builder/src/builder/stores/utils/dataActions.ts#L205)이 새 테이블 ID를 계층 참조에 채우고 스키마와 샘플 행을 `create_collection` 한 번으로 기록한다. `mockData`가 초기 행이 되고 `useMockData: true`는 직접 편집하는 `manual` 소스로 저장된다.
+4. 일반 생성 시 [createDataTable](../../apps/builder/src/builder/stores/utils/dataActions.ts#L210)이 새 테이블 ID를 계층 참조에 채우고 스키마와 샘플 행을 `create_collection` 한 번으로 기록한다. `mockData`가 초기 행이 되고 `useMockData: true`는 직접 편집하는 `manual` 소스로 저장된다.

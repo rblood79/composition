@@ -1,5 +1,2 @@
-# ADR-248 G3 harness run outputs (apps/builder/tests/adr248-g3) — rewritten by every run;
-# the verdicts are the sibling JSON files.
-/248-phase3-palette-base-canvas/
-/248-phase3-palette-axis-canvas/
-/248-phase3-state-origin-canvas/
+# ADR-248의 로컬 기준선은 parity 테스트가 읽는다. 형제 JSON 판정 파일은 추적한다.
+/248-baseline/

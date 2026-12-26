@@ -6,9 +6,9 @@
 
 ## Related ADRs
 
-- [ADR-008](008-layout-engine.md): 레이아웃 엔진 전환 — overflow/aspectRatio applyCommonTaffyStyle() 추가 기록
-- [ADR-009](009-full-tree-wasm-layout.md): Phase E `overflow: scroll/auto` 완성 계획 — 본 ADR의 선행 인프라
-- [ADR-035](035-workspace-canvas-refactor.md): Workspace Canvas Runtime — SharedSceneDerivedData, treeBoundsMap 인프라
+- [ADR-008](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/008-layout-engine.md): 레이아웃 엔진 전환 — overflow/aspectRatio applyCommonTaffyStyle() 추가 기록
+- [ADR-009](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/009-full-tree-wasm-layout.md): Phase E `overflow: scroll/auto` 완성 계획 — 본 ADR의 선행 인프라
+- [ADR-035](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/035-workspace-canvas-refactor.md): Workspace Canvas Runtime — SharedSceneDerivedData, treeBoundsMap 인프라
 
 ## Context
 
@@ -288,8 +288,7 @@ export function buildOverflowInfoMap(
     if (!el) continue;
 
     const overflow = (el.props?.style as Record<string, unknown>)?.overflow as
-      | string
-      | undefined;
+      string | undefined;
     if (!overflow || overflow === "visible") continue;
 
     const children = childrenMap.get(elementId);

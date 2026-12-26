@@ -101,7 +101,7 @@ HIGH 없는 대안 (A) 이 있어 루프 종료.
 - 위험 수용 근거: 교체는 idle 안에서만, 차례당 R 개 상한 (HC3 · HC4), 보유 개수 · 바이트 상한 불변 (HC2). 판정은 프레임 안 기록 — 내려가지 않으면 Phase 1 을 되돌리고 no-go 로 닫는다 (대안 B 와 같은 처리).
 - B 기각: 실측 회귀 (+27 %). C 기각: 손실 위치가 미리 기록분이라 캐시 전체 정책을 바꿀 근거 없음. D 기각: 시점만 늦춤.
 
-> 구현 상세: [331-warm-picture-camera-distance-replacement-breakdown.md](../design/331-warm-picture-camera-distance-replacement-breakdown.md)
+> 구현 상세: [ADR-331 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/331-warm-picture-camera-distance-replacement-breakdown.md)
 
 ### G0 판정에 사용한 값과 후속 결정
 

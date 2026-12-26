@@ -1,5 +1,7 @@
 # ADR-907: Collection/self-render 컨테이너 style pipeline 전수화
 
+> **현행 구현** 스타일 편집은 [입력 처리](../../../apps/builder/src/builder/catalogRuntime/styleFields.ts)와 [문서 명령](../../../packages/shared/src/catalog/commands/setFields.ts)을 거친다. 현재 저장 형태와 화면에서 읽는 순서는 [스타일 규칙](../../../.claude/rules/style-ssot.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-24
@@ -8,7 +10,7 @@ Phase 전원 land (Phase 1/2/3/5/4 순서). Gate G1-G8 충족 — 구현 상세 
 
 > **적용 범위 축소 (ADR-142, 2026-07-08)**: 본 ADR이 다루는 spec 파일(`ComponentSpec.render.shapes()`) 기반 style pipeline은 [ADR-142](142-starter-spec-component-system-cutover.md)로 일반 컴포넌트의 D3 SSOT가 catalog로 전환되며 적용 범위가 잔존 spec 3개(Frame/Group/Slot)로 축소됐다. 대부분의 collection/self-render 컨테이너는 이제 catalog `COMPONENT_RULES_TABLE` 경로를 따른다.
 
-**Supersedes**: [ADR-906 Collection spacing 런타임 계약](906-collection-spacing-runtime-contract.md) — 906 은 GridList 1건 + per-component resolver 방식이었으나, 9+ 동일 패턴 컴포넌트의 누적 scope 재계산 결과 본 ADR 로 승격한다. GridList 증상은 본 ADR Phase 3 pilot 으로 흡수.
+**Supersedes**: [ADR-906 Collection spacing 런타임 계약](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/906-collection-spacing-runtime-contract.md) — 906 은 GridList 1건 + per-component resolver 방식이었으나, 9+ 동일 패턴 컴포넌트의 누적 scope 재계산 결과 본 ADR 로 승격한다. GridList 증상은 본 ADR Phase 3 pilot 으로 흡수.
 
 ## Context
 
@@ -17,7 +19,7 @@ ADR-906 작성/리뷰 과정에서 **같은 유형의 drift 가 9+ 컴포넌트�
 - `element.props.style` 이 3경로 (Preview DOM / Skia `render.shapes()` / Layout engine `calculateContentHeight()`) 에 반영되어야 하는데, 각 경로의 소비 계약이 **컴포넌트별로 갈라져** 있다.
 - 영향 대상 (총 11 컴포넌트):
   - `SYNTHETIC_CHILD_PROP_MERGE_TAGS` 10개 (`apps/builder/src/builder/workspace/canvas/skia/buildSpecNodeData.ts:155-170`): `Breadcrumbs, ComboBox, GridList, ListBox, Select, Table, Tabs, TagGroup, Toolbar, Tree`.
-  - 추가 1개 `Menu` — [ADR-068](068-menu-items-ssot-and-menuitem-spec.md) 에서 `SYNTHETIC_CHILD_PROP_MERGE_TAGS` Set 에서 제거됐으나 items SSOT 컴포넌트로서 동일 drift 위험 (render.shapes 가 `props.items` 기반 self-render).
+  - 추가 1개 `Menu` — [ADR-068](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/068-menu-items-ssot-and-menuitem-spec.md) 에서 `SYNTHETIC_CHILD_PROP_MERGE_TAGS` Set 에서 제거됐으나 items SSOT 컴포넌트로서 동일 drift 위험 (render.shapes 가 `props.items` 기반 self-render).
 - 현상: GridList 는 증상 표면화 (ADR-906 Context), ListBox 는 이미 정합 (선례), 나머지 9개는 **미측정이나 구조상 동일 위험**.
 
 ADR-906 Decision B (per-component resolver) 는 GridList 1건 + audit 2건 (TagGroup/Table) 만 다루므로 **나머지 7+ 컴포넌트에서 같은 drift 가 재발 가능**. 각 재발 시 별도 ADR 작성 → 누적 비용이 54~90일로 추정되며, 같은 설계 결정을 9번 반복한다.
@@ -173,7 +175,7 @@ ADR-906 Decision B (per-component resolver) 는 GridList 1건 + audit 2건 (TagG
 
 ### R1 상세 — package boundary 유지
 
-- 본 ADR 의 Layer A (cssValueParser) + Layer B (containerSpacing) 는 `packages/specs/src/primitives/` 에 위치. primitives 는 이미 `packages/specs/package.json:exports` (line 20-23) 에서 `"./primitives"` public subpath 로 노출. Builder tsconfig (`apps/builder/tsconfig.app.json:7-10`) 에는 `@composition/specs/*` path alias 가 없어 direct subpath import 불가 ([ADR-906:120](906-collection-spacing-runtime-contract.md#r1-상세) 승계).
+- 본 ADR 의 Layer A (cssValueParser) + Layer B (containerSpacing) 는 `packages/specs/src/primitives/` 에 위치. primitives 는 이미 `packages/specs/package.json:exports` (line 20-23) 에서 `"./primitives"` public subpath 로 노출. Builder tsconfig (`apps/builder/tsconfig.app.json:7-10`) 에는 `@composition/specs/*` path alias 가 없어 direct subpath import 불가 ([ADR-906:120](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/906-collection-spacing-runtime-contract.md#r1-상세--package-boundary-위반-방어) 승계).
 - 의존 방향 계약: `packages/specs` ← `packages/shared` ← `apps/builder`. `packages/specs/**` 파일은 `apps/builder/**` 및 `@composition/shared/**` 를 import 하지 않는다.
 - **HIGH+ 위험 관련 코드 경로 3곳 이상 구체 인용** (adr-writing.md 반복 패턴 seed #1 충족):
   - 선례 1: `packages/specs/src/components/ListBoxItem.spec.ts` 의 `resolveListBoxItemMetric` → `packages/specs/src/index.ts:303` 에서 barrel re-export → `apps/builder/src/builder/workspace/canvas/layout/engines/utils.ts:35` 에서 `@composition/specs` root 경로로 import. 동일 패턴이 새 `resolveContainerSpacing` / `resolveGridListSpacingMetric` 에 재적용된다.
@@ -226,13 +228,13 @@ ADR-906 Decision B (per-component resolver) 는 GridList 1건 + audit 2건 (TagG
 
 ## References
 
-- [docs/adr/906-collection-spacing-runtime-contract.md](906-collection-spacing-runtime-contract.md) — Supersedes
+- [ADR-906 본문 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/906-collection-spacing-runtime-contract.md) — Supersedes
 - [docs/adr/completed/063-ssot-chain-charter.md](063-ssot-chain-charter.md) — SSOT D3 Charter
 - [docs/adr/completed/076-listbox-items-ssot-hybrid.md](076-listbox-items-ssot-hybrid.md) — items SSOT 선례
-- [docs/adr/completed/079-container-styles-read-through.md](079-spec-defaults-read-through-layout-primitive-ssot.md) — Style Panel Spec 3경로 대칭화
-- [docs/adr/completed/080-layout-engine-spec-direct-read-through.md](080-layout-engine-spec-direct-read-through.md) — Layout engine containerStyles Spec direct read-through
-- [docs/adr/completed/082-style-panel-spec-consumer.md](082-style-panel-spec-consumer-integration.md) — Style Panel Spec Consumer 통합
+- [ADR-079 본문 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/079-spec-defaults-read-through-layout-primitive-ssot.md) — Style Panel Spec 3경로 대칭화
+- [ADR-080 본문 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/080-layout-engine-spec-direct-read-through.md) — Layout engine containerStyles Spec direct read-through
+- [ADR-082 본문 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/082-style-panel-spec-consumer-integration.md) — Style Panel Spec Consumer 통합
 - [.claude/rules/ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md) — SSOT 체인 정본
-- [packages/specs/src/primitives/](../../../packages/specs/src/primitives/) — Layer A/B 배치 위치
-- [packages/shared/src/renderers/](../../../packages/shared/src/renderers/) — Renderer contract 적용 대상
+- [packages/specs/src/primitives/](https://github.com/rblood79/composition/tree/8bb1425350895362d2e24a45e87732ae1e0a4a87/packages/specs/src/primitives) — Layer A/B 배치 위치
+- [packages/shared/src/renderers/](https://github.com/rblood79/composition/tree/8d6cc07c14980cdddd6faa820ecb352f3fdad0b6/packages/shared/src/renderers) — Renderer contract 적용 대상
 - [apps/builder/src/builder/workspace/canvas/layout/engines/utils.ts](../../../apps/builder/src/builder/workspace/canvas/layout/engines/utils.ts) — `calculateContentHeight` 통합 대상

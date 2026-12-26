@@ -2,7 +2,7 @@
 
 > **작성일**: 2026-09-07
 > **분석 대상**: `/Users/admin/work/pencil` — **Pen.app v1.2.8** 번들 내용물 (`Contents/` 계층이 그대로 복사된 형태, 빌드 2026-09-02). `Resources/app.asar` (138MB) 를 `@electron/asar` 로 전개해 실측
-> **대조 기준**: `docs/pencil-extracted/` 의 **Pen.app v1.2.1** 번들 (gitignored, `app.asar` 191MB) 을 같은 방법으로 전개해 파일 단위 diff
+> **대조 기준**: 조사 당시의 **Pen.app v1.2.1** 번들 (`app.asar` 191MB) 을 같은 방법으로 전개해 파일 단위 diff
 > **선행 문서**: [PEN_V1.2.1_RENDERING_UIUX_ANALYSIS.md](PEN_V1.2.1_RENDERING_UIUX_ANALYSIS.md) (2026-07-26 ~ 08-14, v1.2.1 실측 정본) · [PENCIL_ECOSYSTEM_ANALYSIS.md](PENCIL_ECOSYSTEM_ANALYSIS.md) (2026-08-17, v1.1.57 로컬 번들 전제) · [PENCIL_RENDERING_OPTIMIZATION.md](PENCIL_RENDERING_OPTIMIZATION.md)
 > **방법**: 두 전개본의 `out/` 트리·`node_modules/@ha/*` 소스(TypeScript 원본이 동봉됨)·`pen.schema.json`·MCP 스키마 JSON·`pencil.wasm` strings·minified `index.js` 를 grep/diff 로 대조. 추정은 "추정" 으로 표기
 > **관련 메모리**: `project-pen-v128-bundle-delta` (신규) · `project-pen-v121-extraction-analysis` (v1.2.1)
@@ -24,7 +24,7 @@
 
 ## 1. artifact 출처 정리
 
-| 항목                             | v1.2.1 (`docs/pencil-extracted/`)        | v1.2.8 (`/Users/admin/work/pencil`)                                            |
+| 항목                             | v1.2.1 (당시 로컬 번들)                  | v1.2.8 (`/Users/admin/work/pencil`)                                            |
 | -------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
 | `CFBundleShortVersionString`     | 1.2.1                                    | 1.2.8                                                                          |
 | 번들 파일 mtime                  | 2026-07-20                               | 2026-09-02                                                                     |
@@ -244,20 +244,8 @@ iPhone 16e/17/Air/17 Pro/17 Pro Max · Pixel 10/10 Pro/10 Pro XL · Galaxy S26 �
 
 ---
 
-## 11. 재현 좌표
+## 11. 비교에 사용한 자료
 
-```bash
-# 전개 (둘 다 scratchpad — 세션 종료 시 소멸, 원본 asar 는 각 경로에 유지)
-npx -y @electron/asar extract /Users/admin/work/pencil/Resources/app.asar <scratch>/pen-1.2.8/app
-npx -y @electron/asar extract docs/pencil-extracted/Resources/app.asar <scratch>/pen-1.2.1/app
-
-# 핵심 대조
-diff <(cd pen-1.2.1/app/out && find . -type f | sort) <(cd pen-1.2.8/app/out && find . -type f | sort)
-ls pen-1.2.{1,8}/app/node_modules/@ha/mcp/src/schemas          # 도구 표면
-diff -r pen-1.2.1/app/node_modules/@ha/agent/src pen-1.2.8/app/node_modules/@ha/agent/src
-diff <(grep -oE "_pencil_[a-z0-9_]+" pen-1.2.1/app/out/editor/assets/index.js | sort -u) \
-     <(grep -oE "_pencil_[a-z0-9_]+" pen-1.2.8/app/out/editor/assets/index.js | sort -u)
-strings pen-1.2.8/app/out/editor/assets/pencil.wasm | grep -oE "Skia/PDF m[0-9]+"
-```
+두 버전의 앱 번들은 저장소에 포함하지 않는다. 당시 비교에서는 각 버전의 `Resources/app.asar`를 별도 디렉터리에 풀어 출력 파일 목록과 에이전트 구현, 도구 스키마를 대조했다. 렌더러는 `index.js`의 심볼과 `pencil.wasm`의 Skia 버전 문자열을 확인했다.
 
 minified 식별자 (`Oen` · `uUt` · `Men/Pen/Ien/Ren` 등) 는 v1.2.8 빌드 한정 좌표다 — 다음 버전에서는 문자열 (`editId` · `batch_design.js` · `setMemoryLimit`) 로 재탐색한다.

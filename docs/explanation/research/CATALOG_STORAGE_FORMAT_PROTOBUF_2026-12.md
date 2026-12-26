@@ -64,7 +64,7 @@ MessagePack 은 본문 −17.0% (3,589,361 B), gzip 뒤 398,799 B (JSON 과 같�
 
 **버전 · 호환 정책**
 
-- `LIBRARY_CONTRACT_VERSION` 은 108 이다. 2026-09-30 에 1 로 시작해 84일 동안 106개 커밋이 올렸다. 사유 다수는 필드 모양이 아니라 template · prop · type 의 의미 변경이다.
+- 조사 당시 `LIBRARY_CONTRACT_VERSION`은 108이었다. 현행 값은 [문서 타입 선언](../../../packages/shared/src/catalog/document/types.ts)에서 확인한다. 2026-09-30 에 1 로 시작해 84일 동안 106개 커밋이 올렸다. 사유 다수는 필드 모양이 아니라 template · prop · type 의 의미 변경이다.
 - 번호가 다른 문서는 변환 없이 거절한다. 마이그레이션 코드는 두지 않는다 (사용자 결정 2026-10-14).
 - [ADR-248 breakdown](../../adr/design/248-unified-catalog-document-breakdown.md): "JS↔WASM 인코딩이 실제 병목으로 측정되기 전에는 binary protocol 을 도입하지 않는다". 자체 binary 인코더 `runtime/binaryProtocol.ts` 는 있지만 엔진 쪽이 stub 이라 꺼져 있다.
 

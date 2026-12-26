@@ -300,7 +300,7 @@ Phase 0 baseline (date: 2026-05-13):
 문서:
 
 - `docs/adr/130-layer3-canonical-vocabulary-alignment.md` (본 ADR)
-- `docs/pencil-copy/composition-mapping.md` (13 row 표 SSOT 명문화 — 옵션)
+- [당시 모델 대응표 조사](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/composition-mapping.md) (13 row 표 SSOT 명문화 — 옵션)
 - `docs/CHANGELOG.md` (Implemented 승격 시)
 - `docs/adr/README.md` (Status 진행)
 

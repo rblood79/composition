@@ -1,5 +1,7 @@
 # ADR-191: Tailwind v4 theme.css 단일 원천 팔레트 파생 — App.css :root / shared-tokens hex / colors.ts hex 손 복사본 3개 제거
 
+> **현행 구현** [Builder 스타일](../../../apps/builder/src/builder/styles/)과 [사용자 페이지 시트](../../../packages/shared/src/components/styles/)는 별도로 불러온다. 생성하는 파일과 직접 수정하는 파일은 [스타일 문서](../../reference/STYLING.md)에 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-26 (Phase 0~~4 / G0~~G4 종결; Accepted 2026-08-26 review-adr round 1 승인 — MED 1·LOW 1 fixed, LOW 1 deferred 는 Phase 3 실측으로 흡수)

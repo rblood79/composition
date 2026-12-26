@@ -1,5 +1,7 @@
 # ADR-153: 유사 빌더 렌더링 최적화 도입 — 측정 보강 우선 + Picture 캐시 단계 도입
 
+> **현행 구현** [Canvas 진입점](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)이 프레임을 예약하고 [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)이 문서 변경을 반영한다. [프레임 예약과 측정](../react-skia-zustand-frame-performance-design.md)에서 현재 경로와 당시 측정값을 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-07-28 (Accepted 2026-07-27, Proposed 2026-07-16)
@@ -26,7 +28,7 @@ Implemented — 2026-07-28 (Accepted 2026-07-27, Proposed 2026-07-16)
 3. **측정 격차** — `gpuProfilerCore.ts` 15개 CPU-side 트래커는 있으나 GPU 시간 (`EXT_disjoint_timer_query_webgl2`) / draw-call 카운트 / 캐시 miss **사유** 분류 / 프로파일 export(speedscope) 부재. rAF 기반 FPS 는 모니터 주사율 반영 (gpuProfilerCore.ts:91 주석 자인) 이라 실제 렌더 비용을 대변하지 못함
 4. **Paint 풀·통합 lifecycle 부재** — 풀 심볼 0건, `Paint()` 생성 77건 산재 (2026-07-27 재계수, hot/cold 미분류)
 
-**2026-07-26 비용 분포 실측 (본 ADR 의 우선순위 근거)**: live builder 에서 rAF 콜백을 출처별로 귀속 계측한 결과, `renderFrame` 의 초당 누적 실행 시간은 **유휴 6.7ms/s (코어 1개의 0.67%, 213 샘플) vs 팬/줌 상호작용 최대 884ms/s (88%, 21 샘플)** — 약 **132배** 차이다. 즉 렌더 CPU 개선의 질량은 "프레임을 **돌릴지**" (유휴 축) 가 아니라 "프레임 **내부 비용**" (상호작용 축) 에 있고, 본 ADR 의 처방 (Picture 캐시 / Paint 풀 / incremental budget) 이 정확히 그 축이다. 유휴 축을 다룬 [ADR-167](167-on-demand-frame-loop.md) (on-demand 프레임 루프) 은 같은 실측으로 G0 기각됐다 — 본 ADR 의 상대 우선순위는 그 판정의 반대편 근거다. 상세 실측 기록: ADR-167 §G0 실측 결과.
+**2026-07-26 비용 분포 실측 (본 ADR 의 우선순위 근거)**: live builder 에서 rAF 콜백을 출처별로 귀속 계측한 결과, `renderFrame` 의 초당 누적 실행 시간은 **유휴 6.7ms/s (코어 1개의 0.67%, 213 샘플) vs 팬/줌 상호작용 최대 884ms/s (88%, 21 샘플)** — 약 **132배** 차이다. 즉 렌더 CPU 개선의 질량은 "프레임을 **돌릴지**" (유휴 축) 가 아니라 "프레임 **내부 비용**" (상호작용 축) 에 있고, 본 ADR 의 처방 (Picture 캐시 / Paint 풀 / incremental budget) 이 정확히 그 축이다. 유휴 축을 다룬 [ADR-167](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/167-on-demand-frame-loop.md) (on-demand 프레임 루프) 은 같은 실측으로 G0 기각됐다 — 본 ADR 의 상대 우선순위는 그 판정의 반대편 근거다. 상세 실측 기록: ADR-167 §G0 실측 결과.
 
 이 실측은 위 격차 3(측정 격차) 의 진단도 뒷받침한다 — 순간 6배 지연 샘플에서도 rAF cadence 는 **fps 120.2 를 유지**해, FPS 지표가 실제 렌더 비용과 무관하게 움직인다는 것이 관측됐다 (`gpuProfilerCore.ts:91` 주석의 자인과 일치).
 
@@ -37,10 +39,10 @@ Implemented — 2026-07-28 (Accepted 2026-07-27, Proposed 2026-07-16)
 
 **2026-07-27 상호작용 프레임 내부 분해 실측 (2 스케일 — 소규모 모바일 2페이지 63% 줌 / desktop 1920 콘텐츠 밀집 60% 줌)**: ADR-069 `window.__composition_PERF__` 인프라 + SkiaRenderer 임시 flush/record 분해 라벨로 상호작용 프레임 내부를 분해했다 (기록: 메모리 `project-render-frame-decomposition-flush-vs-js`, baseline 수치 표는 design breakdown §Phase 0):
 
-- **JS 조립 축은 상호작용 중 미미** — `buildSkiaFrameContent` + `buildFrameRenderPlan` 합계 0.07~0.13ms/frame (프레임의 2~7%). 기존 command stream 캐시가 상호작용 경로에서 실효 중이므로 격차 2 (incremental build budget) 의 우선순위는 실측상 낮다 — 단 registry 변경(요소 편집) 시 캐시 미스 경로는 미측정 (Phase 1 측정 대상, G4 판정과 연결).
-- **content 재렌더 프레임의 지배 축은 CanvasKit 내부** — record (씬 재기록) 1.73~2.05ms + flush/snapshot 1.49~2.91ms 로 활성 프레임의 90%+. record 는 가시 요소 수에 비례한다 (뷰포트 분량 1.7ms → 전 콘텐츠 가시 p95 3.6ms) — Phase 3 Picture 캐시의 이득이 페이지 규모에 비례해 커진다는 직접 근거.
+- **JS 조립 축은 상호작용 중 미미** — `buildSkiaFrameContent` + `buildFrameRenderPlan` 합계 0.07~~0.13ms/frame (프레임의 2~~7%). 기존 command stream 캐시가 상호작용 경로에서 실효 중이므로 격차 2 (incremental build budget) 의 우선순위는 실측상 낮다 — 단 registry 변경(요소 편집) 시 캐시 미스 경로는 미측정 (Phase 1 측정 대상, G4 판정과 연결).
+- **content 재렌더 프레임의 지배 축은 CanvasKit 내부** — record (씬 재기록) 1.73~~2.05ms + flush/snapshot 1.49~~2.91ms 로 활성 프레임의 90%+. record 는 가시 요소 수에 비례한다 (뷰포트 분량 1.7ms → 전 콘텐츠 가시 p95 3.6ms) — Phase 3 Picture 캐시의 이득이 페이지 규모에 비례해 커진다는 직접 근거.
 - **격차 5 (신규): content 재렌더마다 `makeImageSnapshot` 재생성** — `renderContent` 가 활성 프레임마다 스냅샷을 새로 만들어, 다음 프레임 clear 시 거대 content surface (화면+패딩 1024px, dpr 2 기준 수십 MB 텍스처) 의 copy-on-write 복사를 유발할 수 있는 구조. flush.content 는 max 117.9ms(소규모)/60.9ms(desktop) 스파이크 포함. 처방 후보는 Phase 3 에 편입 — 모션 중 content 승격 강등 (cleanup 재렌더 시만 재래스터+스냅샷) 또는 content surface ping-pong (설계 결정: breakdown §Phase 3, R7).
-- **팬(camera-only) 경로는 씬 크기 무관 0.9~1.0ms/frame** (오버레이/blit 재기록 ~0.5 + flush.main 0.2~0.33) — dual-surface 설계가 목적대로 작동 중. 오버레이 picture 캐시는 이득 상한이 ~0.5ms/frame 이라 후순위.
+- **팬(camera-only) 경로는 씬 크기 무관 0.9~1.0ms/frame** (오버레이/blit 재기록 ~~0.5 + flush.main 0.2~~0.33) — dual-surface 설계가 목적대로 작동 중. 오버레이 picture 캐시는 이득 상한이 ~0.5ms/frame 이라 후순위.
 - **WebGPU 백엔드 전환 제안에 대한 판정 근거 (재발 방지 기록)**: GPU API 교체가 건드리는 축 (GL 제출 오버헤드) 은 flush 의 일부일 뿐이고, record 는 WASM CPU 기록이라 무관 — 자체 WebGPU 엔진 재설계·백엔드 전환은 본 ADR 의 캐시 레버 대비 효과/비용이 성립하지 않는다. 재개 조건: CanvasKit Graphite/WebGPU 빌드 안정화 **및** Phase 3 반영 후에도 flush 축 지배 실측.
 
 리서치 문서 §5-1 의 본질 통찰은 유지된다: **무엇이 느린지 모르면 캐시 설계 자체가 추측이다** — 측정 보강이 캐시 도입의 선결 단계.

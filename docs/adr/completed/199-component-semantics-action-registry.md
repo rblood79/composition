@@ -97,7 +97,7 @@ Implemented — 2026-08-30 (Phase 0~5 당일 종결. 리뷰 round 1 승인 — �
 - **대안 A 기각**: 두 번째 레지스트리를 만들면 "새 액션을 명령 축에 넣나 시맨틱 축에 넣나" 판단이 영구 비용으로 남는다. 4액션 한정이라는 이점은 B 에서도 optional 필드로 동일하게 얻는다.
 - **대안 C 기각**: 라벨 2계열 · 확인 payload 4곳이 그대로 남아 R2 계열 발산을 못 막는다. 유지보수 HIGH 가 본 ADR 의 목적과 정면 충돌.
 
-> 구현 상세: [199-component-semantics-action-registry-breakdown.md](../design/199-component-semantics-action-registry-breakdown.md) · Phase 0 freeze: [199-surface-inventory.md](../evidence/199-surface-inventory.md)
+> 구현 상세: [199-component-semantics-action-registry-breakdown.md](../design/199-component-semantics-action-registry-breakdown.md) · Phase 0 freeze: 199-surface-inventory.md (로컬)
 
 ## Risks
 

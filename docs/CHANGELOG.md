@@ -148,7 +148,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Why**: 한 벌을 바꾸면 rule 표 · 토큰 · 수동 CSS · Canvas 의 숫자가 함께 바뀌어야 한다. 어디가 굳어 있고 어디가 따로 움직이는지 모르면 Phase 1 의 「동작 변경 0」 을 판정할 수 없다.
   - 측정 (headless Chrome · DPR 1 · CPU 1× / 4×): 브라우저 CSS 생성 162 type 8.7 / 31.7 ms · 라이브러리 구성 43 / 164 ms · 600 노드 테마 전환 render span p95 1× 14 ~ 19 / 4× 57 ~ 72 ms (G5 대조군).
   - 확인: CSS 우선순위는 import 순서 (생성 · 수동 sheet 가 같은 layer) · 세션 라이브러리 교체 경로 있음 · Canvas 하드코딩 71 건 · spacing 은 Canvas 와 DOM 모두 토큰 설치 경로 없음 · 수동 CSS 대응표 필수 6 쌍 · 조건 검사 키 623.
-  - 위치: [ADR-345](adr/345-design-system-set-d3-values-and-shape.md) Status · [breakdown §2.12](adr/design/345-design-system-set-d3-values-and-shape-breakdown.md#212-g0-결과-2026-12-14)
+  - 위치: [ADR-345](adr/completed/345-design-system-set-d3-values-and-shape.md) Status · [breakdown §2.12](adr/design/345-design-system-set-d3-values-and-shape-breakdown.md#212-g0-결과-2026-12-14)
 
 ### Known limitations
 
@@ -1972,7 +1972,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [ADR-331 — 카메라 이동 후 picture 교체 실험 종결] - 2026-12-04
 
-- 66페이지 성능 하니스에 도착 후 idle의 빈자리와 실제 기록 수를 남긴다. 동일 입력 2회 모두 일반 채우기로 405개를 기록했고, 거리 교체로 준비 가능한 후속 기록은 0/215건이었다. [G0 측정 기록](adr/design/331-warm-picture-camera-distance-replacement-breakdown.md#g0-판정-2026-12-04)
+- 66페이지 성능 하니스에 도착 후 idle의 빈자리와 실제 기록 수를 남긴다. 동일 입력 2회 모두 일반 채우기로 405개를 기록했고, 거리 교체로 준비 가능한 후속 기록은 0/215건이었다. [G0 측정 기록](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/331-warm-picture-camera-distance-replacement-breakdown.md#g0-판정-2026-12-04)
 
 ## [Gantt — 툴바 정리 · GanttNav 속성 적용] - 2026-12-04
 

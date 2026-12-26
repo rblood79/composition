@@ -1,5 +1,7 @@
 # ADR-187: 에디터 프레젠테이션 트랜잭션과 타입 기반 무효화
 
+> **현행 구현** [Canvas 진입점](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)이 프레임을 예약하고 [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)이 문서 변경을 반영한다. [프레임 예약과 측정](../react-skia-zustand-frame-performance-design.md)에서 현재 경로와 당시 측정값을 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-24

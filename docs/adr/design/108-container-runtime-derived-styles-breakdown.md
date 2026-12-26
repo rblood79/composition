@@ -13,38 +13,38 @@
 
 ## Phase 구성
 
-| Phase  | 목표                                                                                                                                            | 출력                                                                                                                                                                                                                 | 범위                                 | Gate      |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | --------- |
-| **P0** | Registry 통합 — packages/specs 정본화 (**99 → 102**) + builder alias layer (**8**) 분리                                                         | `@composition/specs` 정본 BASE_TAG_SPEC_MAP + `apps/builder/.../sprites/builderAliasMap.ts` (8)                                                                                                                      | Registry layer (102 정본 + 8 alias)  | G0        |
-| **P1** | `resolveContainerVariants` helper + selector mini-matcher 신설                                                                                  | `packages/specs/src/renderers/resolveContainerVariants.ts`                                                                                                                                                           | helper + 16 spec selector audit      | G1        |
-| **P2** | Canvas implicitStyles 가 helper 소비 — TextField PoC                                                                                            | `implicitStyles.ts` 머지 파이프라인 + 자식 nested 매칭                                                                                                                                                               | TextField 단일 (대표 컨테이너)       | G2        |
-| **P3** | Panel useLayoutValues + 12 컨테이너 sweep (Select 포함, TextArea 제외)                                                                          | Panel ctx 확장 + 12 컨테이너 implicitStyles 분기 제거                                                                                                                                                                | 12 컨테이너 + 4 section hook         | G3        |
-| **P4** | **(r5 완화)** 12 기존 variant 보유 컨테이너 분기 제거 (TagGroup/TextArea 분기는 P5 대상으로 잔존)                                               | 12 컨테이너 implicitStyles 분기 제거. P5b 완료 후 `resolveLabelFlexDir` / `applySideLabelChildStyles` 는 최종 결과 0                                                                               | implicitStyles.ts 부분 정리          | G4        |
-| **P5** | **TagGroup + TextArea** containerVariants 신규 추가 + TagGroup 분기 + TextField/TextArea 통합 분기 + 함수 정의 완전 제거 + 수동 CSS 동기화 정책 | TagGroup.spec.ts / TextArea.spec.ts containerVariants + TagGroup.css mirror 동기화 docstring + L541 TagGroup 분기 + L1231 TextField/TextArea 통합 분기 제거 + 함수 정의 2개 삭제                                     | TagGroup + TextArea + helper cleanup | G5a + G5b |
-| P6     | (follow-up ADR) orientation runtime variant 적용 — **ToggleButtonGroup** + Toolbar                                                              | 별도 ADR proposal                                                                                                                                                                                                    | ToggleButtonGroup + Toolbar          | —         |
+| Phase  | 목표                                                                                                                                            | 출력                                                                                                                                                                             | 범위                                 | Gate      |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | --------- |
+| **P0** | Registry 통합 — packages/specs 정본화 (**99 → 102**) + builder alias layer (**8**) 분리                                                         | `@composition/specs` 정본 BASE_TAG_SPEC_MAP + `apps/builder/.../sprites/builderAliasMap.ts` (8)                                                                                  | Registry layer (102 정본 + 8 alias)  | G0        |
+| **P1** | `resolveContainerVariants` helper + selector mini-matcher 신설                                                                                  | `packages/specs/src/renderers/resolveContainerVariants.ts`                                                                                                                       | helper + 16 spec selector audit      | G1        |
+| **P2** | Canvas implicitStyles 가 helper 소비 — TextField PoC                                                                                            | `implicitStyles.ts` 머지 파이프라인 + 자식 nested 매칭                                                                                                                           | TextField 단일 (대표 컨테이너)       | G2        |
+| **P3** | Panel useLayoutValues + 12 컨테이너 sweep (Select 포함, TextArea 제외)                                                                          | Panel ctx 확장 + 12 컨테이너 implicitStyles 분기 제거                                                                                                                            | 12 컨테이너 + 4 section hook         | G3        |
+| **P4** | **(r5 완화)** 12 기존 variant 보유 컨테이너 분기 제거 (TagGroup/TextArea 분기는 P5 대상으로 잔존)                                               | 12 컨테이너 implicitStyles 분기 제거. P5b 완료 후 `resolveLabelFlexDir` / `applySideLabelChildStyles` 는 최종 결과 0                                                             | implicitStyles.ts 부분 정리          | G4        |
+| **P5** | **TagGroup + TextArea** containerVariants 신규 추가 + TagGroup 분기 + TextField/TextArea 통합 분기 + 함수 정의 완전 제거 + 수동 CSS 동기화 정책 | TagGroup.spec.ts / TextArea.spec.ts containerVariants + TagGroup.css mirror 동기화 docstring + L541 TagGroup 분기 + L1231 TextField/TextArea 통합 분기 제거 + 함수 정의 2개 삭제 | TagGroup + TextArea + helper cleanup | G5a + G5b |
+| P6     | (follow-up ADR) orientation runtime variant 적용 — **ToggleButtonGroup** + Toolbar                                                              | 별도 ADR proposal                                                                                                                                                                | ToggleButtonGroup + Toolbar          | —         |
 
 ## 영향 컨테이너 매트릭스 (16 unique — Codex r3 정정)
 
-| 컨테이너                    | containerVariants 보유 | labelPosition |             orientation              | implicitStyles 분기 위치                                        |  Phase   |
-| --------------------------- | :--------------------: | :-----------: | :----------------------------------: | --------------------------------------------------------------- | :------: |
-| TextField                   |           ✅           |      ✅       |                  —                   | L1240-1242 + applySideLabel L1241                               | P2 (PoC) |
-| NumberField                 |           ✅           |      ✅       |                  —                   | L1023-1052 + applySideLabel L1051                               |    P3    |
-| SearchField                 |           ✅           |      ✅       |                  —                   | L945 (ComboBox/Select 통합)                                     |    P3    |
-| DateField                   |           ✅           |      ✅       |                  —                   | L1299-1300                                                      |    P3    |
-| TimeField                   |           ✅           |      ✅       |                  —                   | (sweep)                                                         |    P3    |
-| DatePicker                  |           ✅           |      ✅       |                  —                   | L1638-1650 + applySideLabel L1660                               |    P3    |
-| DateRangePicker             |           ✅           |      ✅       |                  —                   | (sweep)                                                         |    P3    |
-| ColorField                  |           ✅           |      ✅       |                  —                   | (sweep)                                                         |    P3    |
-| ComboBox                    |           ✅           |      ✅       |                  —                   | L945 (Select/SearchField 통합)                                  |    P3    |
-| **Select**                  |           ✅           |   ✅ (확증)   |                  —                   | L945 (ComboBox/SearchField 통합)                                |    P3    |
-| CheckboxGroup               |           ✅           |      ✅       |                  ✅                  | L739-747                                                        |    P3    |
-| RadioGroup                  |           ✅           |      ✅       |                  ✅                  | L968-994 + applySideLabel L993                                  |    P3    |
-| **TagGroup**                |      ✅ (P5 추가)      |      ✅       |                  —                   | L541-556 → helper 소비 + mirror CSS                             |  **P5**  |
-| **TextArea**                |      ✅ (P5 추가)      |      ✅       |                  —                   | TextField/TextArea 통합 helper 경로                             |  **P5**  |
-| **ToggleButtonGroup**       |   (P6 진입 전 audit)   |       —       |            ✅ (L25/L165)             | implicitStyles.ts:**669-680** (togglebuttongroup 분기)          |    P6    |
-| Toolbar                     |           ✅           |       —       |                  ✅                  | (sweep — orientation 분기)                                      |    P6    |
-| ~~ToggleButton~~ (scope 외) |   (parent injection)   |       —       | `_groupPosition.orientation` 만 사용 | scope 외 (`ToggleButton.spec.ts:34`)                            |    —     |
-| Form / Meter / ProgressBar  |           ✅           |       —       |                  —                   | (containerVariants 다른 키 — quiet 등)                          | (audit)  |
+| 컨테이너                    | containerVariants 보유 | labelPosition |             orientation              | implicitStyles 분기 위치                               |  Phase   |
+| --------------------------- | :--------------------: | :-----------: | :----------------------------------: | ------------------------------------------------------ | :------: |
+| TextField                   |           ✅           |      ✅       |                  —                   | L1240-1242 + applySideLabel L1241                      | P2 (PoC) |
+| NumberField                 |           ✅           |      ✅       |                  —                   | L1023-1052 + applySideLabel L1051                      |    P3    |
+| SearchField                 |           ✅           |      ✅       |                  —                   | L945 (ComboBox/Select 통합)                            |    P3    |
+| DateField                   |           ✅           |      ✅       |                  —                   | L1299-1300                                             |    P3    |
+| TimeField                   |           ✅           |      ✅       |                  —                   | (sweep)                                                |    P3    |
+| DatePicker                  |           ✅           |      ✅       |                  —                   | L1638-1650 + applySideLabel L1660                      |    P3    |
+| DateRangePicker             |           ✅           |      ✅       |                  —                   | (sweep)                                                |    P3    |
+| ColorField                  |           ✅           |      ✅       |                  —                   | (sweep)                                                |    P3    |
+| ComboBox                    |           ✅           |      ✅       |                  —                   | L945 (Select/SearchField 통합)                         |    P3    |
+| **Select**                  |           ✅           |   ✅ (확증)   |                  —                   | L945 (ComboBox/SearchField 통합)                       |    P3    |
+| CheckboxGroup               |           ✅           |      ✅       |                  ✅                  | L739-747                                               |    P3    |
+| RadioGroup                  |           ✅           |      ✅       |                  ✅                  | L968-994 + applySideLabel L993                         |    P3    |
+| **TagGroup**                |      ✅ (P5 추가)      |      ✅       |                  —                   | L541-556 → helper 소비 + mirror CSS                    |  **P5**  |
+| **TextArea**                |      ✅ (P5 추가)      |      ✅       |                  —                   | TextField/TextArea 통합 helper 경로                    |  **P5**  |
+| **ToggleButtonGroup**       |   (P6 진입 전 audit)   |       —       |            ✅ (L25/L165)             | implicitStyles.ts:**669-680** (togglebuttongroup 분기) |    P6    |
+| Toolbar                     |           ✅           |       —       |                  ✅                  | (sweep — orientation 분기)                             |    P6    |
+| ~~ToggleButton~~ (scope 외) |   (parent injection)   |       —       | `_groupPosition.orientation` 만 사용 | scope 외 (`ToggleButton.spec.ts:34`)                   |    —     |
+| Form / Meter / ProgressBar  |           ✅           |       —       |                  —                   | (containerVariants 다른 키 — quiet 등)                 | (audit)  |
 
 ## P0: Registry 통합 (packages/specs 정본화 + builder alias layer 분리)
 
@@ -527,8 +527,8 @@ composition: {
 **상태 정리**:
 
 - 이 mirror 는 "ADR-059 별도 해체 트랙이 곧 이어진다"는 의미가 아님
-- TagGroup `skipCSSGeneration:true` 는 [ADR-106-b](../completed/106-b-taggroup-css-skipcss-justification.md) 에서 **G2 정당화** 완료
-- [ADR-059 completed breakdown](completed/059-composite-field-skip-css-dismantle-breakdown.md) 에서도 **Tier 3 예외**로 확정
+- TagGroup `skipCSSGeneration:true` 는 [ADR-106-b](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/106-b-taggroup-css-skipcss-justification.md) 에서 **G2 정당화** 완료
+- [ADR-059 completed breakdown](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/completed/059-composite-field-skip-css-dismantle-breakdown.md) 에서도 **Tier 3 예외**로 확정
 - 따라서 ADR-108 완료 조건은 "TagGroup mirror 예외를 명시한 채 consumer 정합을 닫는 것"이며, `skipCSSGeneration` 해체 자체는 ADR-108 성공 조건이 아님
 
 **정책**:

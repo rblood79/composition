@@ -1,8 +1,10 @@
 # ADR-241: Table 열 · 행 origin — 2차원 collection 의 origin · instance · slot 과 두 leg 열 원천 통일
 
+> **현행 구현** 원본과 인스턴스는 [문서 항목](../../../packages/shared/src/catalog/document/types.ts)으로 표현한다. [인스턴스별 재정의](../../../packages/shared/src/catalog/commands/instanceOverrides.ts)와 [원본 해석](../../../packages/shared/src/catalog/resolution/resolver.ts), [Local 페이지의 원본 위치](279-component-origin-on-local-page.md)를 기준으로 읽는다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
-Implemented — 2026-09-25 (worktree `adr-241` Phase 0~4 / G0~G5 같은 날 종결 — [실행 기록](../design/241-table-column-row-origins-breakdown.md#5-실행-기록)) · Accepted — 2026-09-25 (사용자 `/execute-adr 241` 실행 지시, Codex 리뷰 판독 1 + 수리 검증 1 종결 (round 3 이슈 0) 후 · worktree `adr-241`) · Proposed — 2026-09-24
+Implemented — 2026-09-25 (worktree `adr-241` Phase 0~~4 / G0~~G5 같은 날 종결 — [실행 기록](../design/241-table-column-row-origins-breakdown.md#5-실행-기록)) · Accepted — 2026-09-25 (사용자 `/execute-adr 241` 실행 지시, Codex 리뷰 판독 1 + 수리 검증 1 종결 (round 3 이슈 0) 후 · worktree `adr-241`) · Proposed — 2026-09-24
 
 설계 요청: 사용자 (2026-09-24) — RAC 조사 후보 중 남은 항목 "설계부터 하자" → 사용자 판정 3 ADR 분리 (239 Tree · 240 이름 영역 · **241 Table**). 전제 기록: [breakdown §1](../design/241-table-column-row-origins-breakdown.md#1-전제-확정-기록-fork-4-질문--사용자-confirm).
 

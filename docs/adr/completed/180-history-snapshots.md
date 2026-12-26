@@ -1,5 +1,7 @@
 # ADR-180: 히스토리 스냅샷 — 선형 truncation 생존 복원 지점
 
+> **현행 구현** [ADR-248](248-unified-catalog-document.md)에서 저장·편집 형식을 교체했다. [CatalogRuntime](../../../packages/shared/src/catalog/runtime/controller.ts)은 편집 이력과 저장 대기열을 관리한다. [IndexedDB 작업본](../../../packages/shared/src/catalog/runtime/storage.ts)과 [파일 교환](../../../packages/shared/src/catalog/runtime/exchange.ts)을 각각 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-13 (Phase 0~~4 전체: `cdfeea45e` inventory freeze / `09c6c1735` 스냅샷 코어 / `e2bec8228` 복원 + entry / `f71990c5d` 패널 UI / `a0e213653` R4 전수 clear 보강. G1~~G4 live 게이트 통과 — breakdown §6) / Accepted — 2026-08-13 (리뷰 round 1 승인 — [reviews/180.md](../reviews/180.md), 이슈 전부 종결) / Proposed — 2026-08-13

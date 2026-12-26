@@ -4,7 +4,7 @@
 
 Implemented — 2026-04-25 (Proposed 2026-04-14, revised 2026-04-17)
 
-> 후속 debt (publish 경로 대칭 / body literal 제거 등) 는 [ADR-109](109-body-spec-ssot-completion-publish-symmetry.md) 로 분리 관리.
+> 후속 debt (publish 경로 대칭 / body literal 제거 등) 는 [ADR-109](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/109-body-spec-ssot-completion-publish-symmetry.md) 로 분리 관리.
 
 ## Context
 
@@ -49,7 +49,7 @@ Builder workspace의 실제 작업 영역(Skia canvas) 배경은 현재 단색�
 
 현 `SkiaRenderer` 는 프레임 시작 시 `mainCanvas.clear(this.backgroundColor)` 를 alpha=1 로 수행한다(3 call site: `clearFrame()`, `present()`, `renderLegacy()`). 즉 Skia `<canvas>` 는 **완전히 불투명**하게 칠해지므로, 그 아래(z-index < 2)에 어떤 DOM 레이어를 두어도 **시각적으로 완전히 은폐**된다.
 
-이 제약을 해결하지 못하면 본 ADR의 모든 대안(A~D)은 "설계상 투명 배경 위에 도트가 보인다"는 전제를 깨뜨려 작동 불가하다. 따라서 "어디에 도트를 그릴 것인가"(A~D)와 별개로 **"도트가 어떻게 보이게 할 것인가"** 라는 독립 설계 축이 존재하며, 본 ADR은 두 축을 모두 결정한다.
+이 제약을 해결하지 못하면 본 ADR의 모든 대안(A~~D)은 "설계상 투명 배경 위에 도트가 보인다"는 전제를 깨뜨려 작동 불가하다. 따라서 "어디에 도트를 그릴 것인가"(A~~D)와 별개로 **"도트가 어떻게 보이게 할 것인가"** 라는 독립 설계 축이 존재하며, 본 ADR은 두 축을 모두 결정한다.
 
 ### 적용 범위
 
@@ -65,7 +65,7 @@ Builder workspace의 실제 작업 영역(Skia canvas) 배경은 현재 단색�
 
 ## Alternatives Considered
 
-본 ADR은 두 개의 독립 설계 축이 있다. **축 1**은 도트를 그리는 기법(A~D), **축 2**는 도트 레이어가 Skia 캔버스의 불투명 페인트를 극복하고 실제로 보이게 하는 방법(V1~V3)이다. 두 축은 교차 조합되어야 의미가 있으며, 각 축 내부에서 독립 위험 평가 후 결합 매트릭스를 작성한다.
+본 ADR은 두 개의 독립 설계 축이 있다. **축 1**은 도트를 그리는 기법(A~~D), **축 2**는 도트 레이어가 Skia 캔버스의 불투명 페인트를 극복하고 실제로 보이게 하는 방법(V1~~V3)이다. 두 축은 교차 조합되어야 의미가 있으며, 각 축 내부에서 독립 위험 평가 후 결합 매트릭스를 작성한다.
 
 ### 축 1 — 도트 렌더 기법
 
@@ -225,7 +225,7 @@ Builder workspace의 실제 작업 영역(Skia canvas) 배경은 현재 단색�
 - Stitch (Google) React Flow 배경 패턴 분석 — 본 ADR 준비 과정에서 수행. 2레이어 SVG `<pattern>` + `mask-image: radial-gradient`. 외부 공개 문서 없음(내부 분석 결과).
 - [ADR-900: Unified Skia Rendering Engine](900-unified-skia-rendering-engine.md)
 - [ADR-021: Theme System Redesign](021-theme-system-redesign.md)
-- [ADR-109: Body Spec SSOT 완결 + Publish consumer 대칭](109-body-spec-ssot-completion-publish-symmetry.md)
+- [ADR-109: Body Spec SSOT 완결 + Publish consumer 대칭](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/109-body-spec-ssot-completion-publish-symmetry.md)
 - [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md)
 - [canvas-rendering.md](../../../.claude/rules/canvas-rendering.md)
 - [css-tokens.md](../../../.claude/rules/css-tokens.md)

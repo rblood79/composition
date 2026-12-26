@@ -1,8 +1,10 @@
 # ADR-076: ListBox items SSOT + containerStyles 하이브리드 해체 (ListBoxItem 듀얼 모드 보존)
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
-Implemented — 2026-04-18 (P1~P7 종결, Codex 1~6차 리뷰 반영). **Patch by ADR-145 (Implemented 2026-05-27)**: ListBoxItem template element 도입 + row 시각 SSOT 분리 + Skia viewport intersection. 본 ADR 의 "items SSOT" decision 은 보존하되, row 시각 (fontSize / paddingX / itemHeight / color) 의 source 가 ListBox container `props.style` 단독 → ListBoxItem template element `props.style` 우선 + container fallback 으로 정밀화됨. 상세: [ADR-145](145-listbox-template-element-single-component-proof.md)
+Implemented — 2026-04-18 (P1~~P7 종결, Codex 1~~6차 리뷰 반영). **Patch by ADR-145 (Implemented 2026-05-27)**: ListBoxItem template element 도입 + row 시각 SSOT 분리 + Skia viewport intersection. 본 ADR 의 "items SSOT" decision 은 보존하되, row 시각 (fontSize / paddingX / itemHeight / color) 의 source 가 ListBox container `props.style` 단독 → ListBoxItem template element `props.style` 우선 + container fallback 으로 정밀화됨. 상세: [ADR-145](145-listbox-template-element-single-component-proof.md)
 
 **Phase 커밋 체인** (origin/main):
 
@@ -160,7 +162,7 @@ ListBox 컴포넌트는 items SSOT 체인(ADR-066 Tabs → ADR-068 Menu → ADR-
 - **대안 C 기각**: ADR-036/059/063 역행 debt 방치. items SSOT 체인 마지막에서 debt 이관 기회 상실
 - **대안 D 기각**: D2 variant 확장은 BC + Skia shapes self-lookup 확장 비용이 items SSOT 가치를 초과. variant 정리는 별도 ADR
 
-> 구현 상세: [076-listbox-items-ssot-hybrid-breakdown.md](../../adr/design/076-listbox-items-ssot-hybrid-breakdown.md)
+> 구현 상세: [ADR-076 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/076-listbox-items-ssot-hybrid-breakdown.md)
 
 ## Gates
 

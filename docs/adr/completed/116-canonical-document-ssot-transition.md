@@ -1,5 +1,7 @@
 # ADR-116: Canonical Document SSOT 전환 계획
 
+> **현행 구현** [ADR-248](248-unified-catalog-document.md)에서 저장·편집 형식을 교체했다. [CatalogRuntime](../../../packages/shared/src/catalog/runtime/controller.ts)은 편집 이력과 저장 대기열을 관리한다. [IndexedDB 작업본](../../../packages/shared/src/catalog/runtime/storage.ts)과 [파일 교환](../../../packages/shared/src/catalog/runtime/exchange.ts)을 각각 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-02. `CompositionDocument` canonical schema 를 저장/편집/export/import 의 최종 SSOT 로 전환했다. feature flag / backup / runtime DB migration / rollback marker 없이 direct cutover 했고, IndexedDB `documents` store + `DatabaseAdapter.documents` 를 primary persistence 로 추가했다. legacy `pages`/`elements` compatibility export/import payload, DB `pages`/`elements`/`layouts` hydrate fallback, DB batch projection, `_meta` migration API, `getByLayout`, `layout_id` index 를 제거했다. legacy field runtime access / Element type schema / broader raw fixture key bucket 은 gate 0으로 닫았다.
@@ -439,9 +441,9 @@ ADR-903은 `CompositionDocument` canonical format, `reusable/ref/descendants/slo
 - [ADR-110: Canonical `themes`/`variables` 필드 Land Plan](110-canonical-themes-variables-land-plan.md)
 - [ADR-111: Layout/Slot Frameset 완전 재설계](111-layout-frameset-pencil-redesign.md)
 - [ADR-112: Editing Semantics UI 6요소 + Slot section base](112-editing-semantics-ui-5elements.md)
-- [ADR-113: `Element.tag -> Element.type` rename + hybrid 6 필드 cleanup](113-tag-type-rename-hybrid-cleanup.md)
-- [ADR-114: `imports` resolver + DesignKit 통합](114-imports-resolver-designkit-integration.md) — Superseded; 잔여 `imports` resolver/cache scope 는 본 ADR 이 흡수
+- [ADR-113: `Element.tag -> Element.type` rename + hybrid 6 필드 cleanup](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/113-tag-type-rename-hybrid-cleanup.md)
+- [ADR-114: `imports` resolver + DesignKit 통합](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/114-imports-resolver-designkit-integration.md) — Superseded; 잔여 `imports` resolver/cache scope 는 본 ADR 이 흡수
 - `[CompositionDocument` 타입](../../../packages/shared/src/types/composition-document.types.ts)
 - [Legacy `Element` 타입](../../../apps/builder/src/types/builder/unified.types.ts)
 - [Legacy -> canonical adapter](../../../apps/publish/src/index.ts)
-- [Pencil copy clean-room mapping](../../pencil-copy/composition-mapping.md)
+- [Pencil copy clean-room mapping](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/composition-mapping.md)

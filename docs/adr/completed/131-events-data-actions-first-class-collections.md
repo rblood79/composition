@@ -1,5 +1,7 @@
 # ADR-131: events/data/actions 일급 컴포넌트 루트 컬렉션
 
+> **현행 구현** 컬렉션과 API 정의는 [문서 명령](../../../packages/shared/src/catalog/commands/data.ts)을 통해 저장한다. 조회와 편집 중인 행은 [CollectionStore](../../../packages/shared/src/catalog/runtime/collectionStore.ts), 변경분 저장은 [저장 처리](../../../packages/shared/src/catalog/runtime/collectionSave.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-13 (Phase 0-8 전수 완결 + G1-G4 PASS + ADR-133 partial reverse 반영)
@@ -12,7 +14,7 @@ Phase 0-6 G1-G4 PASS land 후 Phase 7 (IndexedDB store land) → Phase 7-revert 
 
 ### ADR-133 (Proposed 2026-05-13) partial reverse 영향
 
-[ADR-133](133-events-panel-simplification.md) 본 ADR-131 Phase 5 G3 (`ActionsPanel` 별도 panel) UX 표면 결정을 **partial reverse** — schema root collection 격상 결정 자체는 유지 (`CompositionDocument.actions` + `SerializedAction` + `useDocumentActions` + `useCanonicalDocumentStore.addAction/updateAction/removeAction`), ActionsPanel UI 만 EventsPanel inline 으로 흡수 (cross-event reuse 토글). 본 ADR 의 Phase 5 G3 land 결과 (DataPanel 디렉토리는 Phase 8 revert 로 이미 제거, ActionsPanel 디렉토리는 ADR-133 D4 로 제거 예정) 는 ADR-133 Implemented 시점에 ADR-133 references 에서 추적.
+[ADR-133](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/133-events-panel-simplification.md) 본 ADR-131 Phase 5 G3 (`ActionsPanel` 별도 panel) UX 표면 결정을 **partial reverse** — schema root collection 격상 결정 자체는 유지 (`CompositionDocument.actions` + `SerializedAction` + `useDocumentActions` + `useCanonicalDocumentStore.addAction/updateAction/removeAction`), ActionsPanel UI 만 EventsPanel inline 으로 흡수 (cross-event reuse 토글). 본 ADR 의 Phase 5 G3 land 결과 (DataPanel 디렉토리는 Phase 8 revert 로 이미 제거, ActionsPanel 디렉토리는 ADR-133 D4 로 제거 예정) 는 ADR-133 Implemented 시점에 ADR-133 references 에서 추적.
 
 진행 로그:
 
@@ -40,7 +42,7 @@ Phase 0-6 G1-G4 PASS land 후 Phase 7 (IndexedDB store land) → Phase 7-revert 
 
 [ADR-116 (Canonical Document SSOT 전환)](116-canonical-document-ssot-transition.md) Phase 5 §3 은 events / actions / dataBinding 을 **`x-composition` extension namespace** 로 분리 결정 (각 `CanonicalNode` 의 top-level 확장 필드 `node["x-composition"].events`). 결정 근거 = "Pencil-compatible canonical core 와 명확히 분리 + JSON 검색 쉬움".
 
-본 ADR 의 framing 정정: **Pencil 정통 format 에는 events / dataBinding 이 존재하지 않는다**. `docs/pencil-copy/format-model.md` 의 Pencil `.pen` Top-Level 키 = `version` / `children` / `themes` / `variables` 만. Node taxonomy 의 비-UI 카테고리 = `prompt` (canvas-placed AI artifact) + `context` field (node-attached AI 메타) 둘 다 events/data 와 **별 카테고리** (visible canvas vs invisible behavior).
+본 ADR 의 framing 정정: **Pencil 정통 format 에는 events / dataBinding 이 존재하지 않는다**. [당시 문서 형식 조사](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/format-model.md) 의 Pencil `.pen` Top-Level 키 = `version` / `children` / `themes` / `variables` 만. Node taxonomy 의 비-UI 카테고리 = `prompt` (canvas-placed AI artifact) + `context` field (node-attached AI 메타) 둘 다 events/data 와 **별 카테고리** (visible canvas vs invisible behavior).
 
 즉 ADR-116 §3 의 framing "Pencil-compat core 와 분리하기 위한 namespace extension" 은 Pencil 에 그 카테고리 자체가 없다는 점을 반영하지 못한 framing 이다. **events/data/actions 는 composition 고유 layer 이며, Pencil 외부 root collection 으로 격리하는 것이 더 본질적 정합** — ADR-110 (themes / variables 도입) 의 `CompositionDocument.themes` / `variables` 와 동일 패턴.
 
@@ -180,5 +182,5 @@ Pencil `prompt` node (visible canvas artifact) 와 `context` field (node-attache
 - [ADR-110: Canonical Themes / Variables](110-canonical-themes-variables-land-plan.md) — root collection 패턴 baseline
 - [ADR-116: Canonical Document SSOT 전환](116-canonical-document-ssot-transition.md) — §3 Extension namespace 결정 (본 ADR 이 partial supersede)
 - [ADR-063: SSOT Chain Charter](063-ssot-chain-charter.md) — 3-domain 분할 정본
-- [docs/pencil-copy/format-model.md](../../pencil-copy/format-model.md) — Pencil `.pen` Format Model 1.1.53
-- [docs/adr/design/903-canonical-examples.md](../design/903-canonical-examples.md) — Pencil canonical 정통 예제 4종 (events / data 부재 확인)
+- [당시 문서 형식 조사](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/format-model.md) — Pencil `.pen` Format Model 1.1.53
+- [ADR-903 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/903-canonical-examples.md) — Pencil canonical 정통 예제 4종 (events / data 부재 확인)

@@ -1,5 +1,7 @@
 # ADR-157: Data-bound Collection 빌더 표시 정책 — 샘플 행 + hatch placeholder
 
+> **현행 구현** 컬렉션과 API 정의는 [문서 명령](../../../packages/shared/src/catalog/commands/data.ts)을 통해 저장한다. 조회와 편집 중인 행은 [CollectionStore](../../../packages/shared/src/catalog/runtime/collectionStore.ts), 변경분 저장은 [저장 처리](../../../packages/shared/src/catalog/runtime/collectionSave.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-26 (Phase 0~5 완결. Accepted 2026-07-20 — 리뷰 승인 round 1, [reviews/157.md](../reviews/157.md) 이슈 전부 fixed)

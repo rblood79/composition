@@ -4,7 +4,7 @@
 
 ## 선행 gate와 경계
 
-- [G0 gate](248-baseline/g0-gate.json)는 `G0_PASS`, `remainingG0=[]`; 비교 정본 18개, 허용 기능군 10개 FROZEN, Preview/Compare 1개 DEFERRED다. G0의 `phase1Eligible=false`는 과거 별도 지시 대기 표시로 유지한다.
+- G0 gate (로컬 `248-baseline/g0-gate.json`)는 `G0_PASS`, `remainingG0=[]`; 비교 정본 18개, 허용 기능군 10개 FROZEN, Preview/Compare 1개 DEFERRED다. G0의 `phase1Eligible=false`는 과거 별도 지시 대기 표시로 유지한다.
 - [G1 근거](248-phase1-g1-evidence.md)는 독립 모델 29/29 PASS다. Phase 1의 typed graph/validator/index/transaction을 재구현하지 않았다.
 - Builder 제품 entry/barrel/store/history/panels/`incrementalDocuments.ts`와 기존 IDB data SSOT에는 새 runtime import·수정 0. `collections`·`api_endpoints`·project variables는 graph에 typed ID 참조만 두고 기존 별도 저장/history를 유지한다. 새 DB 이름은 `composition-catalog-projects-v1`이며 구 namespace reader·canonical adapter·dual-write는 없다.
 

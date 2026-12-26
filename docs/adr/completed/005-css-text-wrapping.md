@@ -1,5 +1,7 @@
 # ADR-005: CSS 텍스트 래핑 속성 체계적 지원
 
+> **현행 구현** Canvas의 글자 측정과 줄바꿈은 [텍스트 측정](../../../apps/builder/src/builder/catalogRuntime/textMeasure.ts)과 [세그먼트 캐시](../../../apps/builder/src/builder/workspace/canvas/utils/canvas2dSegmentCache.ts)에서 확인한다. 편집과 글자 범위 서식은 [Canvas 편집기](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogTextEditor.tsx)와 [텍스트 구간](../../../packages/shared/src/catalog/document/textRuns.ts)이 담당한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 **Implemented** (Phase 1~3 완료, 2026-03-03)

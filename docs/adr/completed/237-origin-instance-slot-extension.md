@@ -1,5 +1,7 @@
 # ADR-237: origin · instance · slot 적용 확장 — 그룹 컨테이너 slot · Breadcrumbs 항목 · 항목 상태 변형
 
+> **현행 구현** 원본과 인스턴스는 [문서 항목](../../../packages/shared/src/catalog/document/types.ts)으로 표현한다. [인스턴스별 재정의](../../../packages/shared/src/catalog/commands/instanceOverrides.ts)와 [원본 해석](../../../packages/shared/src/catalog/resolution/resolver.ts), [Local 페이지의 원본 위치](279-component-origin-on-local-page.md)를 기준으로 읽는다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-24 (`/execute-adr 237` Phase 0~~4 / G0~~G5 같은 날 종결 — [실행 기록](../design/237-origin-instance-slot-extension-breakdown.md#7-실행-기록)) · Accepted — 2026-09-24 (사용자 `/execute-adr 237`, Codex 리뷰 판독 1 + 수리 검증 1 종결 후) · Proposed — 2026-09-24

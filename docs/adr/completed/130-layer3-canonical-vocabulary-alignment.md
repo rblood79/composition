@@ -1,5 +1,7 @@
 # ADR-130: Layer 3 Canonical Vocabulary 정렬 — `type: "Group"` → `type: "frame"` 분리
 
+> **현행 구현** [문서 그래프](../../../packages/shared/src/catalog/document/graph.ts)에서 자식 순서는 페이지·노드의 `children` 배열이 결정한다. [구조 명령](../../../packages/shared/src/catalog/commands/structure.ts)으로 바꾸며 [편집 세션](../../../apps/builder/src/builder/catalogRuntime/session.ts)이 선택을 관리한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-13 (Phase 0~9 land 완료, `pnpm run codex:preflight` PASS)
@@ -40,7 +42,7 @@ composition 의 element.type 어휘는 ADR-116 (`CompositionDocument` canonical 
 
 - 사용자 인지 부담 (어휘 혼란 해소)
 - builder palette 노출은 Frame 만 (RAC ARIA Group palette entry 부활은 후속 슬라이스)
-- 13 row 매핑 표 ([breakdown §2](../design/130-layer3-canonical-vocabulary-alignment-breakdown.md#§2-13-row-vocabulary-매핑-표-layer-3-ssot)) 가 단일 SSOT — 4 ADR (903/111/116/122) 교집합에 흩어진 결정을 단일 source 로 명문화
+- 13 row 매핑 표 ([breakdown §2](../design/130-layer3-canonical-vocabulary-alignment-breakdown.md#2-13-row-vocabulary-매핑-표-layer-3-ssot)) 가 단일 SSOT — 4 ADR (903/111/116/122) 교집합에 흩어진 결정을 단일 source 로 명문화
 
 ## Alternatives Considered
 

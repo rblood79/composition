@@ -1153,15 +1153,6 @@ export type ComponentElementProps =
   | ColorPickerElementProps
   | ColorSwatchElementProps;
 
-// === 스토어 상태 타입 ===
-//
-// 구 `ElementsState` / `ThemeState` / `SelectionState` / `Store` (모놀리식 Zustand
-// 스토어 타입) 는 슬라이스 분리 후 소비처 0건으로 남아 있다가 삭제됐다.
-// 실물 정의처: `stores/elements.ts`(ElementsState) · `stores/selection.ts`
-// (SelectionState) · `themeStore.unified.ts`(테마 — stores/index.ts 주석 참조).
-// ADR-126 breakdown §Phase 3 이 본 파일의 legacy `ElementsState` 를 "Phase 4/5
-// cleanup 대상 inventory" 로 명시했으나 미이행으로 남아 있던 항목.
-
 // === 기본 props 생성 함수들 ===
 export function createDefaultTextFieldProps(): TextFieldElementProps {
   return {

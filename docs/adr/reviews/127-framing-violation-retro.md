@@ -65,13 +65,13 @@ ADR-127 패턴 재발 차단을 위해 ~/.claude/plans/adr-123-124-125-126-sunny
 
 - helper API 6 신설 (canonicalTraversalHelpers.ts) + scene model 재설계 (CanonicalSceneModel nodes/nodesMap) — SSOT module 자연 그루핑
 - Phase 1~3 land G1/G2/G3 PASS + type-check 0 error + targeted vitest 30/30 PASS + preflight FULL TURBO PASS
-- ADR-126 Phase 2 prerequisite 충족 (`docs/adr/127-canonical-traversal-helper-and-scene-model-redesign.md` Implemented section)
+- ADR-126 Phase 2 prerequisite 충족 ([ADR-127 본문 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/127-canonical-traversal-helper-and-scene-model-redesign.md) Implemented section)
 
 → ADR-127 자체는 fork 가 잘못된 거지, 결과 코드는 회귀 안전망 통과. 코드 rollback / 재설계 불필요. 본 retro 는 **거버넌스 layer 만**.
 
 ## 관련
 
-- ADR-127 본문: [docs/adr/completed/127-canonical-traversal-helper-and-scene-model-redesign.md](../completed/127-canonical-traversal-helper-and-scene-model-redesign.md)
+- ADR-127 본문: [ADR-127 본문 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/127-canonical-traversal-helper-and-scene-model-redesign.md)
 - 본 plan: `~/.claude/plans/adr-123-124-125-126-sunny-crescent.md`
 - 차단 메모리: `~/.claude/projects/-Users-admin-work-composition/memory/feedback-no-derived-adr-mid-execution.md` / `feedback-execute-adr-surface-minimization.md`
 - 신규 메모리: `~/.claude/projects/-Users-admin-work-composition/memory/feedback-external-reference-first.md`

@@ -1,5 +1,7 @@
 # ADR-143: Canonical 시각 토큰 필드 정명 + theme/token SSOT 재정렬
 
+> **현행 구현** [테마 항목](../../../packages/shared/src/catalog/document/types.ts)과 [테마 명령](../../../packages/shared/src/catalog/commands/project.ts), [디자인 시스템 선택](../../../packages/shared/src/catalog/commands/designSystems.ts)을 함께 본다. 새 프로젝트의 기본값은 [프로젝트 생성 코드](../../../apps/builder/src/builder/catalogRuntime/project.ts)에 있다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-19

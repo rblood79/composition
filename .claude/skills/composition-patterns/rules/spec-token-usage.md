@@ -89,7 +89,7 @@ tokenToCSSVar("{shadow.md}"); // → "var(--shadow-md)"
 // — 숫자는 그 파일의 resolveNum(), 색은 tokenResolver.ts 의 resolveColor()
 ```
 
-역방향 변환도 존재: `cssVarToTokenRef("var(--spacing-md)")` → `{spacing.md}` (tokenResolver.ts, ADR-082 P1).
+[토큰 해석기](../../../../packages/rendering/src/tokens/tokenResolver.ts)의 `cssVarToTokenRef("var(--spacing-md)")`는 역방향으로 `{spacing.md}`를 반환한다.
 
 ## 주의사항
 

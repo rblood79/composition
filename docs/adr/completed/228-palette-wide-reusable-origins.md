@@ -1,5 +1,7 @@
 # ADR-228: 팔레트 전 항목 reusable origin — Components 페이지 = origin 전집 + 테마 한 세트
 
+> **현행 구현** 원본과 인스턴스는 [문서 항목](../../../packages/shared/src/catalog/document/types.ts)으로 표현한다. [인스턴스별 재정의](../../../packages/shared/src/catalog/commands/instanceOverrides.ts)와 [원본 해석](../../../packages/shared/src/catalog/resolution/resolver.ts), [Local 페이지의 원본 위치](279-component-origin-on-local-page.md)를 기준으로 읽는다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-21 (Proposed 09-21 → [reviews/228.md](../reviews/228.md) round 1 HIGH 1 · MEDIUM 2 전부 fixed → round 2 pending 0 → 사용자 `/execute-adr 228` (09-21, 착수 = 승인) → Phase 0~~4 / G0~~G4 같은 날 종결. 구현 커밋: Phase 0·1 `25866715f` · Phase 2~4 (편집·렌더 대칭 · Components 페이지 grid · 비용) 후속 커밋)
@@ -153,7 +155,7 @@ Implemented — 2026-09-21 (Proposed 09-21 → [reviews/228.md](../reviews/228.m
 
 - [ADR-148](148-reusable-slot-system-unification.md) — base: 등록 단일화 · propsSchema · slot · IconButton 수직 슬라이스
 - [ADR-142](142-starter-spec-component-system-cutover.md) · [ADR-912](912-rac-pencil-rebuild-cutover.md) — 조합 = canonical reusable 문서 / 조합 = 데이터 (HC#5)
-- [ADR-227](../227-multi-theme-token-set-collection.md) — 직교 · Components 페이지를 테마 표면으로 읽는다
+- [ADR-227](227-multi-theme-token-set-collection.md) — 직교 · Components 페이지를 테마 표면으로 읽는다
 - [ADR-198](198-d3-renderer-pixel-parity-gate.md) — G2 instance arm
 - [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md) §1 D3 · D2 읽기 전용
 - 외부: Figma components (main component + instance overrides) · Framer code components (definition + instance props)

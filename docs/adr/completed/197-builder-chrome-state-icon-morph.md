@@ -8,7 +8,7 @@ Deprecated — 2026-08-30 (사용자 판단: "기대보다 퀄리티가 떨어�
 >
 > 2026-09-03 사용자 결정으로 **계획 자체를 폐기**한다 — 아래 Phase·Gate 는 실행 대상이 아니고, 남은 것은 아래 §롤백에서 남은 것 의 실측 사실뿐이다. 같은 주제를 다시 다루려면 이 문서를 재개하지 말고 새 ADR 을 작성한다.
 
-> 출처: 2026-08-29 사용자 요청 — "빌더 내 아이콘을 더 동적으로 표현. lock-keyhole-open → lock-keyhole 식 on/off 개념을 더하면 단순한 아이콘에 시각 효과로 가독성·시인성을 줄 수 있다" + "재사용 가능한 패턴으로". 적용 대상은 **Builder chrome 한정, canvas 미적용** (사용자 결정). 완전 신규 주제 (fork 아님) — 전제 기록은 [breakdown §1](../design/197-builder-chrome-state-icon-morph-breakdown.md).
+> 출처: 2026-08-29 사용자 요청 — "빌더 내 아이콘을 더 동적으로 표현. lock-keyhole-open → lock-keyhole 식 on/off 개념을 더하면 단순한 아이콘에 시각 효과로 가독성·시인성을 줄 수 있다" + "재사용 가능한 패턴으로". 적용 대상은 **Builder chrome 한정, canvas 미적용** (사용자 결정). 완전 신규 주제 (fork 아님) — 전제 기록은 [breakdown §1](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/197-builder-chrome-state-icon-morph-breakdown.md).
 
 ## Context
 
@@ -113,7 +113,7 @@ Deprecated — 2026-08-30 (사용자 판단: "기대보다 퀄리티가 떨어�
 - **대안 C 기각**: chevron 4곳에만 유효. lock / eye / sun / pin / maximize 는 회전만으로 이어지지 않고, crossfade 는 "두 아이콘이 겹쳐 사라짐" 이라 형태 연속성이 없어 사용자 의도 미충족.
 - **대안 D 기각**: 유지보수 HIGH — 쌍마다 수작업 에셋, lucide 갱신과 분리된 동기화 부담. Lottie 경로는 HC1 위반.
 
-> 구현 상세: [197-builder-chrome-state-icon-morph-breakdown.md](../design/197-builder-chrome-state-icon-morph-breakdown.md)
+> 구현 상세: [ADR-197 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/197-builder-chrome-state-icon-morph-breakdown.md)
 
 ## Risks
 

@@ -92,7 +92,7 @@ headless Chrome 60Hz · 격리 프로젝트 · 시드 600 (Text/frame, 전부 `p
 
 ## §3 Phase 1 — 스파이크: RAC `Virtualizer` + `ListLayout` (G1)
 
-2026-09-06: 체크포인트 `3fb404392` + 포커스 수리 `8dd5e8ce4`, **G1 PASS**. 실제 600/5k 행 제한·높이·선택 renderContent·키보드·ARIA diff browser 4건 및 Navigator 테스트를 통과했다. callback 실행 간격을 presentation drop으로 쓰던 조건은 RAF timestamp/callback delay percentile로 정정했고, root를 실제 펼친 60/600 paired 3회가 모두 통과했다. DnD 3종·키보드 다중선택·깊은 scroll·캔버스 선택 parity도 통과했다. 상세는 [G1 재검증](../evidence/203-g1-revalidation.md).
+2026-09-06: 체크포인트 `3fb404392` + 포커스 수리 `8dd5e8ce4`, **G1 PASS**. 실제 600/5k 행 제한·높이·선택 renderContent·키보드·ARIA diff browser 4건 및 Navigator 테스트를 통과했다. callback 실행 간격을 presentation drop으로 쓰던 조건은 RAF timestamp/callback delay percentile로 정정했고, root를 실제 펼친 60/600 paired 3회가 모두 통과했다. DnD 3종·키보드 다중선택·깊은 scroll·캔버스 선택 parity도 통과했다. 상세는 G1 재검증 (로컬 `evidence/203-g1-revalidation.md`).
 
 목표: RAC Tree 를 그대로 두고 LayerTree에서만 창 렌더를 켠다. 공용 `TreeBase`는 변경하지 않고 LayerTree 결선 + 단일 scroll owner + fixed row 계약으로 범위를 닫는다.
 

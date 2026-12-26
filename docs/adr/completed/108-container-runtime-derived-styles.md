@@ -1,5 +1,7 @@
 # ADR-108: `containerVariants` consumer 확장 — Spec runtime variant 의 Canvas/Panel 소비 일원화
 
+> **현행 구현** 스타일 편집은 [입력 처리](../../../apps/builder/src/builder/catalogRuntime/styleFields.ts)와 [문서 명령](../../../packages/shared/src/catalog/commands/setFields.ts)을 거친다. 현재 저장 형태와 화면에서 읽는 순서는 [스타일 규칙](../../../.claude/rules/style-ssot.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 > 부제: `CompositionSpec.containerVariants` (기존 ADR-036 Phase 3a 자산) 를 CSSGenerator 단독 소비 → Canvas/Panel 까지 확장 + Spec registry `@composition/specs` 통합. 이전 round 1-2 의 "신규 `derivedContainerStyles` 함수 도입" 안은 Codex 리뷰 r1 으로 기각, r3 (scope/alias/예외) + r4 (G4/P5 시퀀싱 + registry 카운트) 6 이슈 반영.
 
 ## Status

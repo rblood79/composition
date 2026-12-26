@@ -1,12 +1,14 @@
 # ADR-163: 빌더 패널 표준 구조화 — 레퍼런스 기반 전 패널 DOM/클래스/CSS 정본 통일
 
+> **현행 구현** [패널 목록](../../../apps/builder/src/builder/panels/core/panelConfigs.ts)과 [배치 조정](../../../apps/builder/src/builder/layout/panelWorkspaceLayoutCoordinator.ts)을 기준으로 한다. 창 크기와 패널 묶음의 경계는 [ADR-354](354-panel-clusters-share-room-no-overlap.md)에서 변경했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-07-25
 
 > Proposed — 2026-07-24 · 리뷰 round 2 승인 가능 (이슈 0 / pending 0) → Accepted 승격 후 execute-adr 착수 (2026-07-25).
 >
-> **Implemented — 2026-07-25**: Phase 1~4-c 전 phase 완결 (execute-adr, 같은 날). Phase 1 dead 블록 제거 + `panel-system.static.test.ts` + `.claude/rules/panel-structure.md` 신설 / Phase 2~3 root `.panel` 병기 6패널 (diff 0) / Phase 4-a `.section-divider` 예약 prefix 회수 / Phase 4-b `--inspector-row-columns` 토큰 single-source (9회 재선언 → 1) / Phase 4-c `tab-*` 8종 70곳 회수 + TagEditor invalid HTML 교정 + Tailwind 인라인 전량 제거 + datatable squat 전량 회수 + `reservedPrefix.static.test.ts`.
+> **Implemented — 2026-07-25**: Phase 1~~4-c 전 phase 완결 (execute-adr, 같은 날). Phase 1 dead 블록 제거 + `panel-system.static.test.ts` + `.claude/rules/panel-structure.md` 신설 / Phase 2~~3 root `.panel` 병기 6패널 (diff 0) / Phase 4-a `.section-divider` 예약 prefix 회수 / Phase 4-b `--inspector-row-columns` 토큰 single-source (9회 재선언 → 1) / Phase 4-c `tab-*` 8종 70곳 회수 + TagEditor invalid HTML 교정 + Tailwind 인라인 전량 제거 + datatable squat 전량 회수 + `reservedPrefix.static.test.ts`.
 >
 > **실측 정정 5건** (전부 §0 census miscount — Phase 0 inventory 부실이며 scope 변경 아님, adr-writing.md M3 로 각 phase 안 흡수): `panel-tabs` 4중 정의 → 단일 정의 / `.iconButton` 5중 정의 → base 0 + context override 5 / `.empty-state` 2중 → `EmptyState` 컴포넌트 단일 소스 / settings·monitor → scope 밖·예외 / row 래퍼 5종 → 8개 + pattern-A. 그 결과 "중복 정의 통합" 은 Consequences 원안보다 작고, 실제 산출은 **예약 prefix 정본 회수 + 토큰 single-source + 정적 가드 2개** 다 (§Consequences 정정 참조).
 

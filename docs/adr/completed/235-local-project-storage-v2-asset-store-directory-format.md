@@ -1,5 +1,7 @@
 # ADR-235: 로컬 프로젝트 저장 v2 — 해시 자산 저장소 · 디렉토리 형식 · IndexedDB 작업본
 
+> **현행 구현** [ADR-248](248-unified-catalog-document.md)에서 저장·편집 형식을 교체했다. [CatalogRuntime](../../../packages/shared/src/catalog/runtime/controller.ts)은 편집 이력과 저장 대기열을 관리한다. [IndexedDB 작업본](../../../packages/shared/src/catalog/runtime/storage.ts)과 [파일 교환](../../../packages/shared/src/catalog/runtime/exchange.ts)을 각각 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-26 (Phase 0~7 완료 · [Live Exercise](#live-exercise)) · Accepted — 2026-09-26 (사용자 `/execute-adr 235` "모든phase완료까지 착수해" · review round 2 pending 0) · Proposed 2026-09-23

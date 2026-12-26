@@ -28,7 +28,7 @@
 
 ## 3. cohort 표 — F1 을 실제로 타는 12건의 잔존 선언 (root 블록, 뒤 선언이 앞을 덮은 뒤)
 
-Phase 0 재실측 (2026-09-18, [evidence](../evidence/223-phase0-inventory.md)): catalog 28 외에 잔존 spec `Slot.spec.ts` (archetype 미선언 → F1) 가 있어 12 파일 / runtime loaded 8 / unloaded 4 다.
+Phase 0 재실측 (2026-09-18, evidence (로컬 `evidence/223-phase0-inventory.md`)): catalog 28 외에 잔존 spec `Slot.spec.ts` (archetype 미선언 → F1) 가 있어 12 파일 / runtime loaded 8 / unloaded 4 다.
 
 `composition.layout` 17건은 F1 을 소비하지 않으므로 재생성해도 byte-identical 이어야 한다 (G1 이 확인).
 
@@ -64,8 +64,8 @@ Phase 0 재실측 (2026-09-18, [evidence](../evidence/223-phase0-inventory.md)):
 
 | Phase | Gate             | 결과                                                                                                                                                                                                   | 근거                                                                             |
 | ----- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| 0     | G0               | PASS — 28 분류 일치 · Slot 추가로 12 / 8 / 4 정정                                                                                                                                                      | [evidence/223-phase0-inventory.md](../evidence/223-phase0-inventory.md)          |
-| 1     | G1 · G4          | PASS — 생성 diff 정확히 12 · layout 17 byte-identical · 생성기 5 (원복 4 RED) · ratchet 3 · type-check · text-axis-matrix                                                                              | [evidence/223-phase2-g2.md](../evidence/223-phase2-g2.md) §G1 · §G4              |
+| 0     | G0               | PASS — 28 분류 일치 · Slot 추가로 12 / 8 / 4 정정                                                                                                                                                      | evidence/223-phase0-inventory.md (로컬)                                          |
+| 1     | G1 · G4          | PASS — 생성 diff 정확히 12 · layout 17 byte-identical · 생성기 5 (원복 4 RED) · ratchet 3 · type-check · text-axis-matrix                                                                              | evidence/223-phase2-g2.md (로컬) §G1 · §G4                                       |
 | 2     | G2-A · G2-B · G3 | PASS — Toolbar/TableView/Pagination 케이스 + GridListItem Δ18 GREEN (원복 RED) · Disclosure 는 archetype 밖 Δ2 로 제외 기록 · 실제 Card·Tab·Toolbar Δ0 (원복 2 RED) · live 7종 (기존 발산 5 는 기록만) | 같은 파일 §G2-A · §G2-B · §G3 · `apps/builder/scripts/adr223-archetype-live.mjs` |
 | 3     | G5               | PASS — CHANGELOG · ssot-hierarchy §3 · README (Implemented, completed/ 이동) · 인벤토리 주석 · visual-parity smoke 98/98                                                                               | ADR 본문 `### Live Exercise`                                                     |
 
@@ -73,5 +73,5 @@ Phase 0 재실측 (2026-09-18, [evidence](../evidence/223-phase0-inventory.md)):
 
 - Nav 의 `display/flexDirection/alignItems` 를 catalog `structure.containerStyles` 로 올리는 것 — ADR-907 Layer B ("container layout = props.style") 경계 판정이 먼저다. 별도 판정.
 - 미로드 생성 CSS 4건 (AvatarGroup · ButtonGroup · CardView · Body) 의 로드 여부 — ADR-923 인벤토리 판정 유지.
-- 실행 중 드러난 기존 발산 5 (Pagination preview class 미부여 · Disclosure border-style · Tabs TabPanels padding · Toolbar Skia 높이/Separator 여백 · Tooltip Δ20) — [evidence/223-phase2-g2.md](../evidence/223-phase2-g2.md) §후속. 각각 별도 판정.
+- 실행 중 드러난 기존 발산 5 (Pagination preview class 미부여 · Disclosure border-style · Tabs TabPanels padding · Toolbar Skia 높이/Separator 여백 · Tooltip Δ20) — evidence/223-phase2-g2.md (로컬) §후속. 각각 별도 판정.
 - `archetype` 을 필수 타입으로 바꾸는 것 (본문 대안 C) — 28 entry 직접 편집 + 타입 변경. G4 ratchet 이 같은 효과를 신규 entry 에 한정해 준다.

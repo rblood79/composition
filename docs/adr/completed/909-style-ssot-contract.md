@@ -1,5 +1,7 @@
 # ADR-909: Style SSOT Contract — Store Longhand Policy ↔ Consumer Normalization
 
+> **현행 구현** 스타일 편집은 [입력 처리](../../../apps/builder/src/builder/catalogRuntime/styleFields.ts)와 [문서 명령](../../../packages/shared/src/catalog/commands/setFields.ts)을 거친다. 현재 저장 형태와 화면에서 읽는 순서는 [스타일 규칙](../../../.claude/rules/style-ssot.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-24

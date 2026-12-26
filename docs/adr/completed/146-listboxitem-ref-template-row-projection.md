@@ -1,5 +1,7 @@
 # ADR-146: ListBoxItem Ref Template and Row Projection
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented - 2026-05-28
@@ -207,7 +209,7 @@ Page A
 16. runtime/export exclusion은 metadata 선언만으로 완료하지 않는다. Builder page list는 editor page derivation으로 `Components` page를 포함해야 하고, runtime render model/export/Preview/Publish는 runtime page derivation으로 `Components` page를 제외해야 한다. 이 경계는 별도 helper(`deriveProjectEditorPageModelFromDocument` + runtime helper) 또는 명시적 audience option으로 분리한다. page creation number 계산도 system page를 제외한다.
 17. projection id guard는 canonical move target만 막지 않는다. `projection:listbox-row:` prefix를 shared render projection id로 등록하고 `canonicalMutations`, `updateElement`, `removeElement`, drag/drop mutation route가 canonical mutation 전에 차단해야 한다.
 
-> 구현 상세: [146-listboxitem-ref-template-row-projection-breakdown.md](../design/146-listboxitem-ref-template-row-projection-breakdown.md)
+> 구현 상세: [ADR-146 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/146-listboxitem-ref-template-row-projection-breakdown.md)
 
 ## Risks
 

@@ -1,10 +1,12 @@
 # ADR-900: Unified Skia Rendering Engine — PixiJS/Taffy 제거 및 CSS3 단일 렌더러
 
+> **현행 구현** [Rust 레이아웃 엔진](../../../packages/engine/src/)이 배치를 계산하고 [WASM 연결부](../../../apps/builder/src/builder/workspace/canvas/wasm-bindings/layoutBridge.ts)를 통해 결과를 전달한다. 화면은 [CatalogCanvas](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)가 Skia로 그린다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Accepted — 2026-04-07 (Phase 8-9 Implemented, PixiJS 완전 제거)
 
-Supersedes: [ADR-003](003-canvas-rendering.md) (PixiJS Canvas Rendering), [ADR-008](008-layout-engine.md) (Taffy WASM Layout Engine), [ADR-009](009-full-tree-wasm-layout.md) (Figma-Class Rendering & Layout — PixiJS/Taffy 파이프라인 최적화), [ADR-051](051-pretext-text-measurement-integration.md) (Pretext 텍스트 측정 — 하이브리드 단일 소스로 대체)
+Supersedes: [ADR-003](003-canvas-rendering.md) (PixiJS Canvas Rendering), [ADR-008](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/008-layout-engine.md) (Taffy WASM Layout Engine), [ADR-009](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/009-full-tree-wasm-layout.md) (Figma-Class Rendering & Layout — PixiJS/Taffy 파이프라인 최적화), [ADR-051](051-pretext-text-measurement-integration.md) (Pretext 텍스트 측정 — 하이브리드 단일 소스로 대체)
 
 ## Context
 
@@ -147,7 +149,7 @@ PixiJS만 제거하고 Taffy는 유지. CSS3 레이아웃 갭(float/table/inline
 **위험:**
 
 - 기술: **LOW** — 레이아웃 변경 없음, PixiJS 제거만
-- ��능: **MEDIUM** — WebGL 절반이지만 React 트리 유지 시 한계
+- 성능: **MEDIUM** — WebGL 절반이지만 React 트리 유지 시 한계
 - 유지보수: **LOW** — 기존 Taffy 생태계 활용
 - 마이그레이션: **LOW** — 변경 범위 최소
 

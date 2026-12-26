@@ -54,11 +54,11 @@
 6. [Layer 4: SkiaRenderer 확장](#6-layer-4-skiarenderer-확장)
 7. [Layer 5: Event System 재설계](#7-layer-5-event-system-재설계)
 8. [Layer 6: CSS3 렌더링 확장](#8-layer-6-css3-렌더링-확장)
-9. [텍스트 파이프라인 통합 (ADR-051)](#9-텍스트-파이프라인-통합)
+9. [텍스트 파이프라인 통합 (ADR-051)](#9-텍스트-파이프라인--하이브리드-단일-소스-adr-051-supersede)
 10. [제거 대상 파일 목록](#10-제거-대상-파일-목록)
-11. [Phase 계획](#11-phase-계획)
+11. [Phase 계획](#11-phase-계획-roi-다이어트-후--14주)
 12. [성능 예산](#12-성능-예산)
-13. [테스트 전략](#13-테스트-전략)
+13. [테스트 전략](#13-기능-파리티-체크리스트--테스트-전략)
 
 ---
 
@@ -1315,7 +1315,7 @@ function createInvertMatrix(): Float32Array {
 
 ---
 
-## 9. 텍스트 파이���라인 — 하이브리드 단일 소스 (ADR-051 Supersede)
+## 9. 텍스트 파이프라인 — 하이브리드 단일 소스 (ADR-051 Supersede)
 
 > **핵심 문제**: 현재 빌더의 가장 큰 문제 — Canvas 2D와 CanvasKit의 텍스트 측정 차이로
 > 의도하지 않은 줄바꿈, height 불일치, 부모 레이아웃 붕괴 발생.
@@ -1659,7 +1659,7 @@ layout/engines/
 - **Phase L4-1: Web Worker Layout** — Rust WASM Layout Engine을 Web Worker에서 실행. 메인 스레드 레이아웃 0ms. SharedArrayBuffer로 결과 전달 (zero-copy)
 - **Phase L4-2: OffscreenCanvas Render** — CanvasKit 렌더링을 OffscreenCanvas Worker에서 실행. 메인 스레드 렌더 0ms. GPUBackend 추상화가 이미 지원
 - **Phase L4-3: WASM SIMD** — `target-feature = "+simd128"` 활성화. 레이아웃 벡터 연산 4x 가속. Chrome 91+/Safari 16.4+ 지원
-- **Phase L4-4: 커스텀 Rust 할당기** — `#[global_allocator]` wee_alloc 또는 bump 할당기. WASM 메모리 단편�� 제거, GC 압력 0
+- **Phase L4-4: 커스텀 Rust 할당기** — `#[global_allocator]` wee_alloc 또는 bump 할당기. WASM 메모리 단편화 제거, GC 압력 0
 
 ### 보류 Phase — Level 5 엔진 커스텀 (50,000+ 요소, 별도 ADR)
 

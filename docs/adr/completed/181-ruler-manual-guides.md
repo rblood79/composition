@@ -29,7 +29,7 @@ Implemented — 2026-08-14 (Accepted 2026-08-13, 리뷰 round 1·2 승인 — `d
 두 산출물은 성격이 갈린다:
 
 - **Ruler (눈금자)**: 순수 뷰포트 chrome — 문서 데이터 없음, `panOffset`/`zoom` 의 함수. 토글 상태만 빌더 UI 설정. 씬 콘텐츠와 공간적으로 묶이지 않는다.
-- **수동 가이드**: 페이지(아트보드) 귀속 **문서 데이터** — 저장·복원되고 undo 대상이어야 한다. [ADR-177](177-page-position-document-data.md) 이 페이지 위치로 확립한 5계층 (document 필드 / persist·hydrate / 히스토리 canonical entry / 소비 UI / 검증) 과 동형 문제다.
+- **수동 가이드**: 페이지(아트보드) 귀속 **문서 데이터** — 저장·복원되고 undo 대상이어야 한다. [ADR-177](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/177-page-position-document-data.md) 이 페이지 위치로 확립한 5계층 (document 필드 / persist·hydrate / 히스토리 canonical entry / 소비 UI / 검증) 과 동형 문제다.
 
 이 성격 차이가 **렌더 표면까지 가른다** — 가이드는 페이지 rect 클립·페이지 간 occlusion·콘텐츠와 함께 컬링돼야 하므로 씬을 아는 Skia 층이어야 하고, ruler 는 카메라만 알면 되므로 그럴 필요가 없다 (§Alternatives 축 2).
 

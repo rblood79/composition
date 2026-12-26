@@ -1,5 +1,7 @@
 # ADR-033: CSS 속성 SSOT 통합 — 구조 속성 변수화 + 재선언 제거
 
+> **현행 구현** [Builder 스타일](../../../apps/builder/src/builder/styles/)과 [사용자 페이지 시트](../../../packages/shared/src/components/styles/)는 별도로 불러온다. 생성하는 파일과 직접 수정하는 파일은 [스타일 문서](../../reference/STYLING.md)에 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented
@@ -241,7 +243,7 @@ ADR-028에서 향후 전환 옵션으로 언급한 CSS `@scope`를 사용하여 
 | 기술         |  L   | CSS Custom Properties fallback은 Baseline 2016, 모든 주요 브라우저 지원 |
 | 성능         |  L   | CSS 변수 참조 비용은 무시할 수준. 오히려 중복 제거로 파싱 부담 감소     |
 | 유지보수     |  L   | 변수명 일관성으로 검색/수정 용이. ADR-018 패턴과 통합                   |
-| 마이그레이션 |  M   | ~25개 파일 수정. 파일당 5~15분. Phase별 점진적 전환으로 위험 분산       |
+| 마이그레이션 |  M   | ~~25개 파일 수정. 파일당 5~~15분. Phase별 점진적 전환으로 위험 분산     |
 
 잔존 HIGH 위험 없음.
 

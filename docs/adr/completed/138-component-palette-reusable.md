@@ -1,5 +1,7 @@
 # ADR-138: 컴포넌트 패널 복합 컴포넌트 reusable origin-instance 부착 — dynamic 검증 + 진입점/fork UX
 
+> **현행 구현** 원본과 인스턴스는 [문서 항목](../../../packages/shared/src/catalog/document/types.ts)으로 표현한다. [인스턴스별 재정의](../../../packages/shared/src/catalog/commands/instanceOverrides.ts)와 [원본 해석](../../../packages/shared/src/catalog/resolution/resolver.ts), [Local 페이지의 원본 위치](279-component-origin-on-local-page.md)를 기준으로 읽는다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-18
@@ -99,7 +101,7 @@ instance 가 items 를 override 하면 origin 과 분리(fork)되지만, 사용�
 - **대안 B 기각**: AI/테마 통합은 사용자 framing("기본 요소 수정 → 복합 컴포넌트 일괄 수정")과 다른 가치. 또한 reusable 검증이 B 의 prerequisite — 검증 없이 AI 가 origin 변형을 생성하면 schema 정합성 보장 불가. ADR-134 (AI) 의 후속 영역.
 - **대안 C 기각**: A 대비 추가 사용자 이득 없이 두 영역 동시 drift 위험만 증가. ThemesPanel 상시 노출(B-1)은 schema 변경 없는 0.3 ADR 규모로, A 완료 후 독립 진행이 자연스럽다.
 
-> 구현 상세: [138-component-palette-reusable-breakdown.md](../design/138-component-palette-reusable-breakdown.md)
+> 구현 상세: [ADR-138 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/138-component-palette-reusable-breakdown.md)
 
 ## Risks
 

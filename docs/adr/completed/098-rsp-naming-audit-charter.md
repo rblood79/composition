@@ -1,5 +1,7 @@
 # ADR-098: RSP 네이밍 정합 감사 Charter — 리네이밍 우선순위 + 분할 후속 ADR 체계
 
+> **현행 구현** 속성 계약은 [컴포넌트 바인딩](../../../packages/shared/src/catalog/bindings/)과 [속성 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts), 허용하는 자식과 역할은 [중첩 규칙](../../../packages/shared/src/catalog/nesting/nestingRules.ts)과 [RAC 슬롯 계약](../../../packages/shared/src/catalog/racSlotContract.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-21
@@ -209,9 +211,9 @@ react-aria.adobe.com 공식 docs 기준 수집. composition 117 spec 과 대조.
 
 ## 참조
 
-- [ADR-092](092-card-slot-spec-modeling.md) — CardContent 리네이밍 debt 선행 기록
+- [ADR-092](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/092-card-slot-spec-modeling.md) — CardContent 리네이밍 debt 선행 기록
 - [ADR-097](097-taggroup-items-ssot-hybrid.md) — items SSOT 체인 5번째 컬렉션 완결, 본 ADR 직전 Implemented
-- [ADR-066](066-tabs-items-ssot-migration.md) / [ADR-068](068-menu-items-ssot-and-menuitem-spec.md) / [ADR-073](073-select-combobox-items-ssot.md) / [ADR-076](076-listbox-items-ssot-hybrid.md) — items SSOT 체인 1-4 번째 (분할 ADR 패턴 선례)
+- [ADR-066](066-tabs-items-ssot-migration.md) / [ADR-068](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/068-menu-items-ssot-and-menuitem-spec.md) / [ADR-073](073-select-combobox-items-ssot.md) / [ADR-076](076-listbox-items-ssot-hybrid.md) — items SSOT 체인 1-4 번째 (분할 ADR 패턴 선례)
 - [ADR-063](063-ssot-chain-charter.md) — SSOT 체인 D2 domain 원칙 (RSP 참조 기준)
 - [ADR-022](022-s2-color-token-migration.md) — S2 토큰 리네이밍 선례 (D3 영역)
 - [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md) — D2 Props/API domain 정본

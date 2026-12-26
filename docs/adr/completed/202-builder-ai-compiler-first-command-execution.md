@@ -1,5 +1,7 @@
 # ADR-202: Builder AI compiler-first 명령 실행
 
+> **현행 구현** [AI 패널 설정](../../reference/AI_LOCAL_ENDPOINT.md)에서 현재 연결과 키 보관 방법을 확인한다. [명령 컴파일러](../../../apps/builder/src/services/ai/compiler/)와 [편집 연결부](../../../apps/builder/src/builder/catalogRuntime/aiHost.ts)가 Builder 명령을 처리한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-16
@@ -366,14 +368,14 @@ canonical schema 변경이 없어 routing rollback도 문서 migration 없이 �
 - 미설정 provider 기준선은 요청 후 mutation 0이었다. 이번 direct 성공을 모델 추론 속도 향상으로
   환산하지 않는다. Ollama endpoint/모델이 없어 latency·token·JSON 유효율은 **UNVERIFIED**.
 - 번들 수치와 재현 명령은 breakdown §9, 상세 로컬 근거는
-  [실행 evidence](../evidence/202-execution-live.md)에 기록한다.
+  실행 evidence (로컬 `evidence/202-execution-live.md`)에 기록한다.
 
 ### Live Exercise 2차 — 2026-09-16 승격 판정 (HEAD `3e6623ec9`, 실모델)
 
 사용자 지시 "ADR-202 Implemented 승격 판정 진행해". 새 구현 없이 G0~G6 을 HEAD 에서 재확인했다 — headed
 Playwright Chromium (Chrome MCP 탭은 hidden 으로 RAF 정지) · builder dev 5173 · **Ollama `qwen3:14b`
 (`OLLAMA_CONTEXT_LENGTH=32768`) 프로파일 설정 상태**. 하니스 `apps/builder/scripts/adr202-promotion-live.mjs`,
-로컬 근거 [evidence/202-promotion-live.md](../evidence/202-promotion-live.md).
+로컬 근거 evidence/202-promotion-live.md (로컬).
 
 - **G2 (provider 설정 상태에서 direct)**: "버튼 생성해" · "셀렉트 생성해" · rollback 해제 뒤 · Stop 직후 —
   4 회 전부 **11434 호출 0 · 5173 밖 요청 0**, Button +1 / Select +5 (자식 4), 2.0~2.1 초, "Done.".

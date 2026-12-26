@@ -1,88 +1,15 @@
-# ADR-002: ITCSS + tailwind-variants for Styling
+# ADR-002 · Builder의 CSS 계층과 사용자 문서의 스타일
 
-**Status:** Accepted
-**Date:** 2024-01-01
-**Decision Makers:** composition Team
+**Status** Accepted · 2024-01-01
 
-## Context
+## 현재 적용
 
-composition는 두 가지 영역의 스타일링이 필요합니다:
+편집 화면과 사용자가 만드는 페이지는 클래스 이름이 같아도 사용하는 테마와 불러오는 시트가 다르다. [ADR-305](305-builder-chrome-component-css-separation.md)에서 두 경로를 분리했다.
 
-1. **Builder UI**: 에디터 인터페이스 (Header, Sidebar, Inspector)
-2. **Preview**: 사용자가 만드는 컴포넌트 (테마 커스터마이징 가능)
+- Builder 패널과 도구는 [Builder 스타일 진입점](../../../apps/builder/src/builder/styles/index.css)과 [CSS 계층·토큰 규칙](../../../.claude/rules/css-tokens.md)을 따른다. 구조와 위젯, 개별 패널의 스타일을 계층별로 관리한다.
+- 사용자 컴포넌트는 [시각 규칙 표](../../../packages/shared/src/catalog/generated/componentRulesTable.ts)와 활성 디자인 시스템에서 값을 읽는다. Skia가 그리는 모양과 DOM에 적용할 CSS가 같은 값을 사용해야 한다.
+- 테마 변경과 디자인 시스템 교체는 [ADR-345](345-design-system-set-d3-values-and-shape.md)에서 다룬다. 기본값이나 상태별 모양을 바꾼 뒤에는 [생성 명령과 대상별 확인 방법](../../reference/STYLING.md)을 따른다.
 
-## Decision
+초기 결정에 있던 `tailwind-variants`의 `tv()` 예제는 의존성에서 빠졌다. 현재 Builder는 ITCSS 구조와 Tailwind 4를 사용한다.
 
-- **ITCSS (Inverted Triangle CSS)**: CSS 아키텍처
-- **tailwind-variants (tv())**: 컴포넌트 스타일 생성
-- **CSS Variables**: 테마 토큰 시스템
-- **@layer**: CSS 우선순위 관리
-
-## Alternatives Considered
-
-| 옵션              | 장점                     | 단점               |
-| ----------------- | ------------------------ | ------------------ |
-| CSS Modules       | 스코프 격리              | 동적 스타일 어려움 |
-| Styled Components | CSS-in-JS 유연성         | 런타임 오버헤드    |
-| Tailwind @apply   | 익숙함                   | v4에서 금지됨      |
-| tailwind-variants | 타입 안전, 조건부 스타일 | 학습 필요          |
-
-## Rationale
-
-1. **테마 분리**: Builder(`--builder-*`)와 Preview(`--action-*`) 토큰 분리
-2. **@apply 금지**: Tailwind v4 호환성
-3. **tv() 장점**: 타입 안전한 variants, 조건부 스타일
-4. **@layer 필수**: CSS 우선순위 충돌 방지
-
-## ITCSS Layer Structure
-
-```css
-@layer dashboard; /* Lowest priority */
-@layer builder-system; /* Builder UI */
-@layer preview-system; /* Preview components */
-@layer shared-tokens; /* Common tokens */
-@layer base; /* Base styles */
-@layer components; /* React Aria components */
-@layer utilities; /* Highest priority */
-```
-
-## Consequences
-
-### Positive
-
-- 예측 가능한 CSS 우선순위
-- Builder/Preview 스타일 완전 분리
-- 테마 커스터마이징 용이
-
-### Negative
-
-- @layer 이해 필요
-- CSS 파일 구조 학습 곡선
-
-## Implementation
-
-```typescript
-// tv() 사용
-const button = tv({
-  base: 'react-aria-Button',
-  variants: {
-    variant: {
-      primary: 'primary',
-      secondary: 'secondary',
-    },
-  },
-});
-
-// CSS 파일
-@layer components {
-  .react-aria-Button.primary {
-    background: var(--action-primary-bg);
-  }
-}
-```
-
-## References
-
-- [Builder 스타일과 CSS 생성](../../reference/STYLING.md) — ITCSS 상세
-- `apps/builder/src/builder/styles/` - 스타일 디렉토리
-- `.claude/skills/composition-patterns/rules/style-*.md` - 관련 규칙
+[정리 전 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/002-styling-approach.md)

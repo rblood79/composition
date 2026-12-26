@@ -1,5 +1,7 @@
 # ADR-242: 초기 화면 밖 패널 lazy 분리 — history · settings · interactions · themes · datatable 목록 · 폰트 관리
 
+> **현행 구현** [패널 목록](../../../apps/builder/src/builder/panels/core/panelConfigs.ts)과 [배치 조정](../../../apps/builder/src/builder/layout/panelWorkspaceLayoutCoordinator.ts)을 기준으로 한다. 창 크기와 패널 묶음의 경계는 [ADR-354](354-panel-clusters-share-room-no-overlap.md)에서 변경했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-26 (Phase 0~~4 · G0~~G4 통과 · [Live Exercise](#live-exercise)) · Accepted — 2026-09-26 (사용자 "결정해야할 부분은 설계 본래 목적에 가장 맞는 패턴으로 결정해서 진행해" — 대안 A 채택 · 착수) · Proposed — 2026-09-26 (사용자 `/create-adr 패널 lazy 분리` — 출처: ADR-201 재승인 절 2026-09-25 사용자 판정 "재승인 + 패널 lazy 감량", "패널 lazy 분리는 새 ADR 로")

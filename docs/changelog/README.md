@@ -1,15 +1,21 @@
-# 변경 기록 조각
+# 사용자에게 보이는 변경 이력
 
-사용자-가시 변경의 새 항목은 이 폴더에 **항목당 파일 하나**로 쓴다 (2026-12-15 부터).
-그 전의 항목은 [docs/CHANGELOG.md](../CHANGELOG.md) 에 보관본으로 남아 있다 — 거기에는 더 쓰지 않는다.
+2026년 12월 15일부터 변경 항목마다 파일을 하나씩 씁니다. 그전 기록은 [보관본](../CHANGELOG.md)에 있습니다. [조회 명령](../../scripts/docs-changelog.mjs)은 이 디렉터리의 항목만 날짜 내림차순으로 읽습니다.
 
-## 형식
+## 조회와 검사
 
-- 파일 이름: `YYYY-MM-DD-<slug>.md` — 날짜는 항목 날짜, slug 는 영문 소문자 · 숫자 · 하이픈 (예: `2026-12-16-adr-346-phase-1.md`).
-- 첫 줄: `## [한글 제목 — 기술 요약] - YYYY-MM-DD` — 날짜는 파일 이름과 같다.
-- 본문: `### Added` · `### Changed` · `### Fixed` … 소절. 언제 쓰는지와 소절 이름 · 항목 작성 규칙은 [.claude/rules/changelog.md](../../.claude/rules/changelog.md) 가 정본이다.
-- `## ` 제목은 첫 줄 하나뿐이다. 같은 날 항목이 여럿이면 slug 가 다른 파일로 나눈다.
-- 이미 올린 조각은 고치지 않는다 — 이어지는 변경은 새 조각으로 쓴다.
+```bash
+pnpm docs:changelog
+pnpm docs:changelog -n 5
+pnpm docs:changelog --since 2026-12-20
+pnpm docs:changelog --check
+```
+
+`--since`는 지정한 날짜를 포함합니다. `--check`는 파일 이름과 날짜, 첫 제목과 제목 수를 검사합니다. 실제 변경과 설명이 일치하는지는 해당 커밋과 검증 결과를 대조합니다.
+
+## 작성 방법
+
+[변경 이력 규칙](../../.claude/rules/changelog.md)에 따라 `YYYY-MM-DD-주제.md`를 만듭니다. 주제는 영문 소문자·숫자·하이픈을 사용합니다. 같은 날에도 새 항목마다 다른 파일 이름을 정합니다. 파일 맨 위의 날짜는 파일 이름과 일치해야 합니다.
 
 ```markdown
 ## [한글 제목 — 기술 요약] - YYYY-MM-DD
@@ -21,13 +27,4 @@
   - 위치: `경로/파일.ts`
 ```
 
-## 읽기 · 검사
-
-```bash
-pnpm docs:changelog                      # 조각을 날짜 내림차순으로 이어 출력
-pnpm docs:changelog --since 2026-12-20   # 그 날짜부터
-pnpm docs:changelog -n 5                 # 최신 5 항목
-pnpm docs:changelog --check              # 파일 이름 · 첫 줄 형식 검사 (이 README 는 건너뛴다)
-```
-
-**Why**: `docs/CHANGELOG.md` 는 새 항목을 파일 맨 위에 끼워 넣는 구조라, 병렬 세션이 같은 줄에 쓰고 rebase 가 충돌했다. 파일이 나뉘면 두 세션이 같은 줄에 쓰지 않는다.
+후속 수정은 별도 항목으로 기록합니다. 설계 채택이나 단계별 검토만 기록하려면 [ADR 상태 메모](../adr/log/README.md)를 사용합니다.

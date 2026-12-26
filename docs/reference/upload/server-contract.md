@@ -10,6 +10,15 @@
 | 참조 서버 | Java 8 · Spring MVC 5.3 · Servlet 3.1 · Tomcat 9 · Oracle 또는 H2                                                                                                                                                                                                                        |
 | 검증      | [엔진 적합성 검사](../../../packages/upload-engine/src/conformance.test.ts) · [Spring 요청 흐름 검사](../../../examples/upload-server-spring/src/test/java/com/composition/upload/web/TusFlowTest.java) · [tusd 대조 검사](../../../packages/upload-engine/src/tusd.conformance.test.ts) |
 
+## Builder에서 실제 전송 확인하기
+
+1. **데이터 → API**에서 업로드 서버의 생성 주소를 등록한다. [API 편집기](../../../apps/builder/src/builder/panels/datatable/editors/ApiEndpointEditor.tsx)의 GET 요청에 서버가 `405` 또는 `412`와 `Tus-Resumable` 헤더를 보내면 [업로드용 주소로 인식](../../../apps/builder/src/builder/stores/utils/uploadEndpointProbe.ts)한다. 이 조회는 파일을 만들지 않는다.
+2. [FileUpload](../../../packages/shared/src/catalog/bindings/FileUpload.binding.ts)의 **Endpoint**에는 API 엔드포인트 ID를 지정한다. 청크 크기와 동시 전송 파일 수는 FileUpload에서, 허용 파일 형식과 여러 파일·폴더 선택은 자식 [FileTrigger](../../../packages/shared/src/catalog/bindings/FileTrigger.binding.ts)에서 설정한다.
+3. 실제 파일을 보낼 때만 API 편집기의 **Params → 업로드 → 미리보기에서 실제 업로드**를 켠다. 이 스위치를 켜면 `uploadDryRun: false`가 저장된다. **현재 Preview와 Publish 모두 이 값을 따른다.** 화면의 안내 문구에는 게시본이 항상 실제 전송한다고 적혀 있지만 [DOM 렌더러](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts)는 게시 시에도 이 설정을 덮어쓰지 않는다.
+4. 파일을 선택한 뒤 네트워크 탭에서 생성 요청의 `201`과 `Location`, 전송 요청의 `204`와 `Upload-Offset`을 확인한다. 기본 설정에서는 [모의 전송](../../../packages/upload-engine/src/core/drivers/dryRun.ts)으로도 진행률이 오른다. 진행률만으로 실제 전송을 판단할 수 없다.
+
+실제 요청이 없으면 먼저 [엔드포인트 해석기](../../../packages/shared/src/upload/resolveUploadEndpoint.ts)를 확인한다. 대상이 없으면 `E_NO_ENDPOINT`, 활성 헤더에 미해결 `{{secret.NAME}}`이 남아 있으면 `E_UNAUTHORIZED`를 반환한다. 이때 [FileUpload](../../../packages/shared/src/components/FileUpload.tsx)는 기본적으로 모의 전송을 사용한다. React에서 직접 `dryRun={false}`를 지정한 경우에는 오류 코드를 표시하고 전송 엔진을 불러오지 않는다.
+
 ## 1. 기능 감지 — `OPTIONS`
 
 [업로드 큐](../../../packages/upload-engine/src/core/queue.ts)는 첫 전송에 앞서 `OPTIONS {endpoint}` 결과를 큐 단위로 공유한다. [TUS 어댑터](../../../packages/upload-engine/src/adapters/tus.ts)는 이 요청을 보낼 수 없거나 응답이 2xx가 아니면 기본 `creation`만 가정한다. 이 경우 서버의 최대 크기를 미리 확인할 수 없고 체크섬과 취소 시 삭제도 비활성화된다. 브라우저가 보내는 CORS 사전 요청은 별도다.
@@ -201,9 +210,9 @@ X-CSRF-TOKEN: …
 
 ### 토큰 획득
 
-- 서버는 `GET`에서 세션 토큰을 준비하고 `XSRF-TOKEN` 쿠키에 넣는다. [JSP 예제](../../../examples/upload-server-spring/src/main/webapp/upload.jsp)는 `<meta name="_csrf">` 또는 `GET /session` 응답의 `csrfToken`을 사용한다.
+- [참조 서버의 필터](../../../examples/upload-server-spring/src/main/java/com/composition/upload/web/CsrfHeaderFilter.java)는 `GET`에서 세션 토큰을 준비하고 `XSRF-TOKEN` 쿠키에 넣는다. §8의 세션 쿠키와 달리 이 쿠키는 브라우저에서 읽을 수 있도록 `HttpOnly`를 끄고 경로를 `/`로 설정한다. [JSP 예제](../../../examples/upload-server-spring/src/main/webapp/upload.jsp)는 `<meta name="_csrf">` 또는 `GET /session` 응답의 `csrfToken`을 사용한다.
 - [FileUpload](../../../packages/shared/src/components/FileUploadActive.runtime.ts)는 현재 페이지에서 읽을 수 있는 `XSRF-TOKEN`을 요청마다 `X-CSRF-TOKEN` 헤더에 넣는다. 직접 엔진을 연동하는 앱은 `getHeaders()`에서 동적 헤더를 제공한다. 서버의 쿠키가 현재 페이지에 노출되지 않는 배포에서는 별도 토큰 공급 경로가 필요하다.
-- Builder의 컴포넌트는 엔드포인트 ID를 참조한다. [엔드포인트 해석기](../../../packages/shared/src/upload/resolveUploadEndpoint.ts)는 미해결 비밀값이 있으면 전송을 막는다. 문서에 평문 인증값을 넣지 않는다. Preview와 Publish는 기본적으로 엔드포인트의 `uploadDryRun` 설정을 따른다. 기본값은 `true`이므로 실제 전송을 확인할 때는 해당 설정을 끈다.
+- Builder 문서에 평문 인증값을 넣지 않는다. Preview와 Publish에서 실제 파일을 전송하려면 방문자의 세션과 해당 세션의 CSRF 토큰을 준비한다.
 
 ### 교차 출처 요청
 

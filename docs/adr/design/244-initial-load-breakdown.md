@@ -24,7 +24,7 @@
 
 ### 2.2 부팅 측정 하니스 `apps/builder/scripts/adr244-boot-latency.mjs` (신규)
 
-- Playwright `chromium` · `webkit`. **표본마다 새 persistent profile** (디스크 캐시) — Playwright 일반 context 는 WebKit 에서 `fetch()` 응답을 HTTP 캐시에 두지 않아 재방문 조건이 성립하지 않는다 (`adr244-cache-probe.mjs`, [evidence §6](../evidence/244-phase0-baseline.md)). profile 준비: 서버를 `no-store` 로 두고 dashboard 에서 프로젝트를 만든 뒤 폰트 DB 를 지운다 (프로젝트는 있고 자산은 처음 받는 상태). 인증은 저장된 세션의 localStorage 를 init script 로 심는다. 요소 수가 많은 프로젝트는 준비 단계만 harness 빌드로 제공해 context 안에서 시드한다 (`--seed-count` · `--seed-dist`).
+- Playwright `chromium` · `webkit`. **표본마다 새 persistent profile** (디스크 캐시) — Playwright 일반 context 는 WebKit 에서 `fetch()` 응답을 HTTP 캐시에 두지 않아 재방문 조건이 성립하지 않는다 (`adr244-cache-probe.mjs`, evidence §6 (로컬 `evidence/244-phase0-baseline.md`)). profile 준비: 서버를 `no-store` 로 두고 dashboard 에서 프로젝트를 만든 뒤 폰트 DB 를 지운다 (프로젝트는 있고 자산은 처음 받는 상태). 인증은 저장된 세션의 localStorage 를 init script 로 심는다. 요소 수가 많은 프로젝트는 준비 단계만 harness 빌드로 제공해 context 안에서 시드한다 (`--seed-count` · `--seed-dist`).
 - 시각 기록 (page 안 `performance.now()` · User Timing):
   - `t_press` — 카드 `pointerdown` (RAC `onPress` 대상, `dashboard/index.tsx:184` · `:224`).
   - `t_presented` — `composition:builder.presented` mark (`CatalogBuilderCore.tsx:289`). 계약 지표의 종점.
@@ -38,7 +38,7 @@
 
 ### 2.3 산출
 
-- **완료 (2026-10-05)**: [evidence/244-phase0-baseline.md](../evidence/244-phase0-baseline.md) — A 진행 (몫 81 ~ 87 %) · 폰트 포함 (42 ~ 52 %) · `compileStreaming` 예열 제외 (컴파일 9 ~ 46 ms) · 실제 Pages 방향 일치. 아래 항목은 그 문서가 답한다.
+- **완료 (2026-10-05)**: evidence/244-phase0-baseline.md (로컬) — A 진행 (몫 81 ~ 87 %) · 폰트 포함 (42 ~ 52 %) · `compileStreaming` 예열 제외 (컴파일 9 ~ 46 ms) · 실제 Pages 방향 일치. 아래 항목은 그 문서가 답한다.
 - Chrome warm 컴파일 구간 비교로 코드 캐시 사용 여부 기록 (10 분 안 재방문 vs 첫 방문의 컴파일 구간).
 - `WebAssembly.compileStreaming` 예열 변형은 Phase 0 에서 1 회 탐색 측정만 (dashboard 에서 예열 → builder 진입 컴파일 구간). 코드 캐시가 채워지지 않으면 이후 phase 에서 제외.
 - 실제 GitHub Pages 1 회 (본문 R6): 배포된 빌드에서 Chromium 조건 2 종의 press → presented · wasm `transferSize` — 모사 서버 값과 방향 비교. 측정용 mark 가 배포된 뒤에 잰다.

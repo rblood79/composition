@@ -1,5 +1,7 @@
 # ADR-178: 캔버스 다중 선택 이동 — 요소·페이지 멀티 드래그 + 이동 modifier
 
+> **현행 구현** [문서 그래프](../../../packages/shared/src/catalog/document/graph.ts)에서 자식 순서는 페이지·노드의 `children` 배열이 결정한다. [구조 명령](../../../packages/shared/src/catalog/commands/structure.ts)으로 바꾸며 [편집 세션](../../../apps/builder/src/builder/catalogRuntime/session.ts)이 선택을 관리한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-12 (리뷰 round 1 승인 [reviews/178.md](../reviews/178.md) → Accepted → Phase 0~4 당일 종결)
@@ -87,13 +89,13 @@ Figma/Pencil 은 다중 선택 드래그·Shift 축 고정·Alt 드래그 복제
 
 ## Phase 진행 로그
 
-| Phase | 내용                                                | 상태                                                                                                                                                                                                                                                |
-| ----- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0     | inventory freeze                                    | **Implemented 2026-08-12** — 오프셋 소비자 5곳 전수(Tree 경로 미소비 확인) + batch 전례(`applyElementOrderCanonicalPrimary`·`runInTransaction` 1-entry 병합) + body 혼합 엣지 코드 추적 + R2 lock (자신·자손 후보 제외 + 전체 취소). breakdown §2.1 |
-| 1 | 요소 다중 드래그 (정규화 + 오프셋 Map + batch move) | **Implemented 2026-08-12** — `resolveMultiDragTargets` 정규화 + 오프셋 Set(공유 델타) + top-layer 다중 유예 + `moveElementsToCanonicalTarget` batch + body 엣지 폐쇄. live: batch 연속 삽입 + entry 1개 + Cmd+Z 1회 원순서 복원 (track 내림차순 기록). 사전 결함 1건 기록 — 슬롯 드롭 redo 훼손 (단일 경로 동형, breakdown §4.1) |
-| 2 | 페이지 다중 선택·드래그 | **Implemented 2026-08-12** — owner `pageIds` 집합 + presentation `activeOverrides` 소집합 Map (R3 유지) + `updatePagePositionsBatch` (ADR-177 batch entry 1개). 타이틀 shift 클릭 = body 직접 토글 (cross-page 다중). live: 2 페이지 동일 델타 + Cmd+Z 1회 전체 복귀 + 문서 batch 추종. 사전 결함 해소 동반 — element 세션 잔류로 tryClaimPage 상시 실패 → promote fallback (breakdown §4.2) |
-| 3 | modifier (Shift 축 고정 + Alt 복제) | **Implemented 2026-08-12** — `dragModifiers.ts` (applyAxisLock 순수 함수 + Alt arm 플래그). 요소=드롭 판정 좌표까지 일괄 고정, 페이지=리더 델타 고정 (다중 동반). Alt 복제 = 기존 duplicate 파이프라인 재사용, trackMultiPaste entry 1개 (복제+이동 합산, undo 1회). live: y 불변 실측 + 원본 잔류 + undo 1회 전체 취소 (breakdown §4.3) |
-| 4 | 검증 종결 (성능 + CHANGELOG) | **Implemented 2026-08-12** — G3: 오프셋 Set+공유 델타 = 전체 map clone 0 구조적 (비례 항목은 top-layer 재방문·형제 벌림 뿐), 페이지 publish RAF 1회 유지 — 60 move 연사 (72.6ms) 프리즈 0 + 최종 위치 정확 추종 실측. G4: type-check + 유닛 124 + CHANGELOG |
+| Phase | 내용                                                | 상태                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | inventory freeze                                    | **Implemented 2026-08-12** — 오프셋 소비자 5곳 전수(Tree 경로 미소비 확인) + batch 전례(`applyElementOrderCanonicalPrimary`·`runInTransaction` 1-entry 병합) + body 혼합 엣지 코드 추적 + R2 lock (자신·자손 후보 제외 + 전체 취소). breakdown §2.1                                                                                                                                          |
+| 1     | 요소 다중 드래그 (정규화 + 오프셋 Map + batch move) | **Implemented 2026-08-12** — `resolveMultiDragTargets` 정규화 + 오프셋 Set(공유 델타) + top-layer 다중 유예 + `moveElementsToCanonicalTarget` batch + body 엣지 폐쇄. live: batch 연속 삽입 + entry 1개 + Cmd+Z 1회 원순서 복원 (track 내림차순 기록). 사전 결함 1건 기록 — 슬롯 드롭 redo 훼손 (단일 경로 동형, breakdown §4.1)                                                             |
+| 2     | 페이지 다중 선택·드래그                             | **Implemented 2026-08-12** — owner `pageIds` 집합 + presentation `activeOverrides` 소집합 Map (R3 유지) + `updatePagePositionsBatch` (ADR-177 batch entry 1개). 타이틀 shift 클릭 = body 직접 토글 (cross-page 다중). live: 2 페이지 동일 델타 + Cmd+Z 1회 전체 복귀 + 문서 batch 추종. 사전 결함 해소 동반 — element 세션 잔류로 tryClaimPage 상시 실패 → promote fallback (breakdown §4.2) |
+| 3     | modifier (Shift 축 고정 + Alt 복제)                 | **Implemented 2026-08-12** — `dragModifiers.ts` (applyAxisLock 순수 함수 + Alt arm 플래그). 요소=드롭 판정 좌표까지 일괄 고정, 페이지=리더 델타 고정 (다중 동반). Alt 복제 = 기존 duplicate 파이프라인 재사용, trackMultiPaste entry 1개 (복제+이동 합산, undo 1회). live: y 불변 실측 + 원본 잔류 + undo 1회 전체 취소 (breakdown §4.3)                                                     |
+| 4     | 검증 종결 (성능 + CHANGELOG)                        | **Implemented 2026-08-12** — G3: 오프셋 Set+공유 델타 = 전체 map clone 0 구조적 (비례 항목은 top-layer 재방문·형제 벌림 뿐), 페이지 publish RAF 1회 유지 — 60 move 연사 (72.6ms) 프리즈 0 + 최종 위치 정확 추종 실측. G4: type-check + 유닛 124 + CHANGELOG                                                                                                                                  |
 
 ## Consequences
 

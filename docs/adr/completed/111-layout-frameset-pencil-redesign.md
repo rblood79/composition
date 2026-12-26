@@ -1,5 +1,7 @@
 # ADR-111: Layout/Slot Frameset 완전 재설계 — pencil app 호환
 
+> **현행 구현** 페이지의 격자 위치는 [페이지 배치 계산](../../../packages/shared/src/catalog/runtime/pagePlacement.ts)에서 구한다. 재사용 레이아웃의 편집 경로는 [레이아웃 명령 연결](../../../apps/builder/src/builder/catalogRuntime/layouts.ts), 프리셋 적용은 [프리셋 처리](../../../apps/builder/src/builder/catalogRuntime/layoutPreset.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-02 direct cutover + G5 Pencil import/export parity closure. 2026-05-03 post-cutover fix 군은 2026-05-05 rollback 으로 폐기됐고, 2026-05-06 current main follow-up 패치로 Frames 탭 / Skia frame body / Slot 표시 / shared frame multi-page refresh / Nodes panel Frames tree parity 회귀를 다시 닫았다.
@@ -109,7 +111,7 @@ Implemented — 2026-05-02 direct cutover + G5 Pencil import/export parity closu
   - 검증: type-check 3/3 PASS + 사용자 dev 환경 검증 OK (ToggleButtonGroup / InlineAlert / ListBox 모두 정상 렌더)
   - **monitoring 카운터 2차 reset** — fix #2 land 시점부터 새 1주 시작 (~2026-05-04+ 추가 연장). 이후 ADR-116 선행 결정으로 monitoring 기반 Phase 2 Implemented 승격 경로는 historical record 로만 유지한다.
   - **체크리스트 추가 권장** (Phase 3+ 진입 시): canonical adapter 의 metadata 보존 시 element top-level fields 6종 (id/parent_id/page_id/layout_id/order_num/fills) 명시 spread 의무. 신규 adapter 작성 시 동일 패턴 강제 (별도 ADR 또는 rule 명문화 후보)
-- **2026-04-27 (세션 45)**: **Phase 2 closure 5단계 사전 체크리스트 land** — `docs/adr/design/111-closure-checklist.md`
+- **2026-04-27 (세션 45)**: **Phase 2 closure 5단계 사전 체크리스트 land** — [ADR-111 완료 확인표 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/111-closure-checklist.md)
   - monitoring 종결 (~2026-05-04+) 후 즉시 Implemented 승격 가능하도록 사전 작성했으나, 이후 ADR-116 선행 결정으로 checklist 는 historical 문서가 됨
   - Step 1 (Status + 진행 로그 entry) / Step 2 (CHANGELOG entry) / Step 3 (README 갱신, partial Implemented 패턴) / Step 4 (본문 archive 보류, Phase 3+4+5 진행 중) / Step 5 (reference link 정합 보류)
   - ADR-109 partial Implemented 사례 답습 — Phase 전체 land 가 아닌 핵심 Gate (G2) 충족 시 partial Implemented 승격 가능
@@ -123,7 +125,7 @@ Implemented — 2026-05-02 direct cutover + G5 Pencil import/export parity closu
     - opt D 검증: page.layout_id orphan reference 정정 (`17344067 → f49ac75d`) 후에도 pagePositions 미갱신 — page-frame 연결만으로 시각화 미발생 확정
   - **결함 위치**: ADR-111 cutover commit `7b6f4eb9` 가 단순 `featureFlags` default flip (4 file / 38/-8 라인, 실 logic 0건) — frame canvas authoring 시각 path 는 dual-mode 시절부터 미구현. cutover 의 회귀가 아니라 **ADR-111 자체의 fundamental 미완성**
   - **Gate G2 (시각 회귀 0) 위반 확정** — Phase 2 closure 5단계 체크리스트는 보류. monitoring 6일 대기 framing 무의미 (사용자 결정: monitoring 종결 의미 없음, fix 가 본질)
-  - **본 세션 진행**: design breakdown 신규 sub-phase land 만 (`docs/adr/design/111-phase3-frame-canvas-authoring-breakdown.md`). 본격 fix (1주+ HIGH) 는 별도 세션
+  - **본 세션 진행**: design breakdown 신규 sub-phase land 만 ([ADR-111 화면 편집 계획 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/111-phase3-frame-canvas-authoring-breakdown.md)). 본격 fix (1주+ HIGH) 는 별도 세션
   - **scope 분리**: 본 결함 = frame body **base render** (영역 자체 캔버스 표시) — ADR-111 의 P3 신규 sub-phase. ADR-112 의 시각 마커 (reusable/ref/override 표식) 는 본 base render 위에 land 가능 — prerequisite 관계
   - **본 세션 보너스 fix**: ADR-903 P3-E follow-up — `getByLayout` 7 caller canonical 마이그레이션 (`1f732be3`) + composition-pre-1.0 legacy fallback (`f299d373`). LayerTree + Inspector 정상화 ✅ / Skia 캔버스 시각화는 본 P3 작업 후
 - **2026-04-28 (세션 47)**: **P3-α land — `framePositions` store 도입 (Gate G3-α PASS)**
@@ -187,7 +189,7 @@ Implemented — 2026-05-02 direct cutover + G5 Pencil import/export parity closu
   - **fix #3 (slot 자식 시각화)**: D4=A (`buildFrameRendererInput` 신규, page-centric 함수와 분리) / D5=A (`publishLayoutMap` key fallback chain `page_id ?? layout_id ?? id`) / D6=A (단일 dimensionKey 통합) / `useLayoutPublisher` 시그니처 확장 (`framePages` 추가). 회귀 fix: body element 가 자기 자신의 child 가 되어 `RangeError: Maximum call stack size exceeded` → `buildFrameRendererInput` 의 pageElements 에서 body 제외 (page 경로 nonBodyElements 와 동일 정책)
   - **fix #4 (frame 영역 size — 사용자 회귀 fix)**: 기존 `height: pageHeight` (viewport 크기) → frame body 보다 큰 빈 영역 → `bodyElement.props.style.width/height` 명시 px 우선 + 없으면 component-sized default (320×200) + `page_id===null` canonical reusable 우선
   - **B1 filter (사용자 noise 회귀 fix, 2026-04-30 UX follow-up 으로 superseded)**: `computeFrameAreas(doc, framePositions, selectedReusableFrameId)` 시그니처 확장 → `selectedReusableFrameId === null` 시 빈 배열. design breakdown §4.7 옵션 B1 채택 (B2 모든 reusable → B1 selected only). 이후 Frames 탭 UX 검증에서 Page 추가와 동일한 multi-canvas overview 가 더 적합하다고 판단되어, Frames mode 는 reusable frame 전체를 Page layout direction 으로 배치하고 `selectedReusableFrameId` 는 Node tree/properties 의 현재 frame indicator 로만 유지한다.
-  - **P3-θ scope land (다음 세션 진입 prerequisite)**: Chrome MCP evidence (Page bound to Frame, frame element page_id=null → page rendering 에서 자동 제외 확증) → ADR-111 의 핵심 기능 (pencil component composition) 미구현. design breakdown §4.10 사전 land — slot fill resolution (D7=B 별도 resolver / D8=A legacy slot_name 매칭 / D9=A 무조건 적용), ~1.5d MED. P3-α/β/γ/δ + fix #1~#4 = frame 자체 편집 / P3-θ = frame instance composition (page slot fill)
+  - **P3-θ scope land (다음 세션 진입 prerequisite)**: Chrome MCP evidence (Page bound to Frame, frame element page_id=null → page rendering 에서 자동 제외 확증) → ADR-111 의 핵심 기능 (pencil component composition) 미구현. design breakdown §4.10 사전 land — slot fill resolution (D7=B 별도 resolver / D8=A legacy slot_name 매칭 / D9=A 무조건 적용), ~~1.5d MED. P3-α/β/γ/δ + fix #1~~#4 = frame 자체 편집 / P3-θ = frame instance composition (page slot fill)
   - **Gate G3-δ 충족**: (a) frame body 시각화 ✅ + (b) slot 자식 시각화 ✅. (c) Chrome MCP 사용자 시나리오 GREEN 은 P3-θ 후 — page 영역 inline frame slot 노출
   - 검증: type-check 3/3 PASS / canvas vitest 15/15 파일 189/189 PASS (회귀 0) / 신규 `buildFrameRendererInput.test.ts` 6/6 + `frameAreas.test.ts` 7/7 (B1 filter test 2 추가)
   - 본 세션 commits: docs revision 2 `c63ae536` / fix #3+#4+B1 `e4f24697` / 본 entry + P3-θ design land
@@ -218,7 +220,7 @@ Implemented — 2026-05-02 direct cutover + G5 Pencil import/export parity closu
 
 - **2026-04-28 (세션 49 후속) — 동결 결정**: **본 ADR Phase 3 후속 (P3-ε / P3-ζ) 진행 정지**
   - **결정 사유**: ADR-112 codex 3차 리뷰 + 사용자 framing 재정의 — 본 ADR 은 ADR-112 (reusable component 추상) 의 **frame-bundled preset 응용**. 의존 방향이 거꾸로 박혀 있었음 (baseline ADR-903 Phase 4 framing 의 stale).
-  - **현재 land 보존**: Phase 0~2 + P3-α/β/γ/δ + δ fix #1~#4 + B1 + θ scope + θ regression fix #1 모두 보존. 사용자 가시 동작 (frame default + page slot fill GREEN) 유지.
+  - **현재 land 보존**: Phase 0~~2 + P3-α/β/γ/δ + δ fix #1~~#4 + B1 + θ scope + θ regression fix #1 모두 보존. 사용자 가시 동작 (frame default + page slot fill GREEN) 유지.
   - **정지 영역**: P3-ε (FramesTab inline frame editing 진입), P3-ζ (Chrome MCP 회귀 검증 추가), G3-θ (d) Chrome MCP screenshot — 모두 ADR-112 Component/Slot base 완료 후 재개.
   - **다음 진입**: ADR-112 Component/Slot base 완료 → 본 ADR 은 P3-ε / P3-ζ 를 frame authoring 편의 확장으로 재설계 진입.
 - **2026-04-28 (세션 50+ 후속) — 의존 방향 hardening**:
@@ -416,7 +418,7 @@ Implemented — 2026-05-02 direct cutover + G5 Pencil import/export parity closu
 | `cssComponentPresets.ts` / `cssLabelPresets.ts` / `specPresetResolver.ts`                                                   | Spec/CSS preset resolver                                | **유지** — Spec D3 영역, pencil 무관                |
 | `components/particle/presets.ts`                                                                                            | particle effect presets                                 | **유지** — pencil 무관                              |
 
-> 구현 상세: [111-layout-frameset-pencil-redesign-breakdown.md](../design/111-layout-frameset-pencil-redesign-breakdown.md) — 후속 세션에 작성 (Phase 분해 + 파일 변경 목록 + 마이그레이션 도구 + 검증 시나리오)
+> 구현 상세: [ADR-111 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/111-layout-frameset-pencil-redesign-breakdown.md) — 후속 세션에 작성 (Phase 분해 + 파일 변경 목록 + 마이그레이션 도구 + 검증 시나리오)
 
 ## Risks
 
@@ -462,11 +464,11 @@ Implemented — 2026-05-02 direct cutover + G5 Pencil import/export parity closu
 ## References
 
 - [ADR-903](903-ref-descendants-slot-composition-format-migration-plan.md) — canonical document migration (Implemented 2026-04-26, 본 ADR 의 G3 (b)/(c)/(d) 잔여 흡수)
-- [ADR-903 phase 3 frameset breakdown](../design/903-phase3-frameset-breakdown.md) — frameset 흡수 분석 (본 ADR Phase 1 마이그레이션 도구 설계 시 참조)
-- [ADR-903 residual grep audit](../design/903-residual-grep-audit-2026-04-26.md) — 잔여 caller inventory (Phase 4 G4 측정 baseline)
+- [ADR-903 phase 3 frameset breakdown](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/903-phase3-frameset-breakdown.md) — frameset 흡수 분석 (본 ADR Phase 1 마이그레이션 도구 설계 시 참조)
+- [ADR-903 residual grep audit](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/903-residual-grep-audit-2026-04-26.md) — 잔여 caller inventory (Phase 4 G4 측정 baseline)
 - [ADR-116](116-canonical-document-ssot-transition.md) — canonical document SSOT 전환. 본 ADR 의 남은 G3/G4/G5 실행 순서를 선행 gate 로 재정렬
 - [ADR-112](112-editing-semantics-ui-5elements.md) — Editing Semantics UI 6요소 + Slot section base. 본 ADR 은 ADR-112 의 영향을 주지 않으며, 완료된 ADR-112 Component/Slot 기능 위 frame authoring 편의 확장만 제공
-- [ADR-114](114-imports-resolver-designkit-integration.md) — Superseded. `imports` resolver/cache 잔여 scope 는 ADR-116 + 본 ADR G5 로 흡수
+- [ADR-114](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/114-imports-resolver-designkit-integration.md) — Superseded. `imports` resolver/cache 잔여 scope 는 ADR-116 + 본 ADR G5 로 흡수
 - [pencil app schema (`.pen` 2.11)](https://pencil.dev/) — 본 ADR 의 호환 기준. 핵심 type 직접 확인 (2026-04-28 MCP 직접 fetch):
   - `Entity.reusable: boolean` — origin 마킹
   - `Frame.slot: false | string[]` — false=일반 frame, array=slot (각 element 는 권장 ref id)

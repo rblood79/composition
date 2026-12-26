@@ -1,5 +1,7 @@
 # ADR-055: 이벤트 레지스트리 SSOT 통합
 
+> **현행 구현** 이벤트 편집은 [Interactions 패널](../../../apps/builder/src/builder/panels/interactions/)과 [문서 연결부](../../../apps/builder/src/builder/catalogRuntime/interactions.ts)에서 담당한다. 실행 가능한 이벤트와 속성은 [상호작용 계약](280-interactions-rac-surface-registry-controlled-runtime.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-06
@@ -18,7 +20,7 @@ Implemented — 2026-04-06
 
 **컴포넌트 연결 (정본에서 파생되어야 하는 영역):** 4. `eventCategories.ts` — `EVENT_METADATA` + `COMPONENT_RECOMMENDED_EVENTS` (추천 정책) 5. `metadata.ts` — 컴포넌트별 `supportedEvents: string[]` (컴포넌트 연결)
 
-핵심 문제는 1~3이 각각 독립적으로 이벤트를 정의하고 있어 **정본이 없다**는 것이다. `EVENT_TYPE_LABELS`만 해도 3곳에 별도 정의되어 있다. 4~5는 정본이 확립되면 자연스럽게 정본을 기반으로 유지/검증할 수 있다.
+핵심 문제는 1~~3이 각각 독립적으로 이벤트를 정의하고 있어 **정본이 없다**는 것이다. `EVENT_TYPE_LABELS`만 해도 3곳에 별도 정의되어 있다. 4~~5는 정본이 확립되면 자연스럽게 정본을 기반으로 유지/검증할 수 있다.
 
 ### 실제 분산 사례
 
@@ -290,7 +292,7 @@ export { EVENT_TYPE_LABELS } from "./events.registry";
 
 `EventType`이 단일 소스가 되면 `handler.event as EventTrigger['event']` 강제 어서션이 불필요해진다.
 
-> 구현 상세: [055-event-registry-ssot-breakdown.md](../design/055-event-registry-ssot-breakdown.md)
+> 구현 상세: [ADR-055 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/055-event-registry-ssot-breakdown.md)
 
 ---
 

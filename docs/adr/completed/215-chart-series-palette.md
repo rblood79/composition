@@ -1,5 +1,7 @@
 # ADR-215: Chart 시리즈 팔레트 — categorical (Spectrum) · mono (accent) 선택 축
 
+> **현행 구현** 공용 계산은 [rendering의 차트 모듈](../../../packages/rendering/src/chart/), 속성은 [Chart 바인딩](../../../packages/shared/src/catalog/bindings/Chart.binding.ts), DOM 구현은 [RechartsChart](../../../packages/shared/src/components/chart/RechartsChart.tsx)에서 찾는다. [추가 설계](../352-chart-presentation-interaction-data.md)는 진행 중이다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-11 (Phase 1~4: `721fc8862` · `478108af6` · `f45a5d925`; G1 · G3 · G4 PASS. G2: 본 ADR 순증 Builder +1,672 · Preview +971 B gzip PASS — 전체 initial 절대 상한은 착수 전 (`926c44a07`) 에 ADR-152 P6 · 213 · 214 순증으로 이미 초과 (1,312,202 / 643,116) 였고, **2026-09-11 사용자 승인: 한시 상한을 실측값 Builder ≤ 1,313,600 / Preview ≤ 643,758 B 로 재승인** (ADR-211 의 상한 대체, 만료 조건 2026-10-10 또는 initial 영향 변경 시 유지))

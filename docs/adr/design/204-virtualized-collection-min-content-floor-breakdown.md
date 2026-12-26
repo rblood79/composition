@@ -33,7 +33,7 @@
 
 ## 3. Phase 0 — 사실 고정 + first-nail ✅ Implemented 2026-09-04
 
-> 결과 정본: [evidence/204-phase0-first-nail-and-reach.md](../evidence/204-phase0-first-nail-and-reach.md). 게이트 2 파일 11 PASS.
+> 결과 정본: evidence/204-phase0-first-nail-and-reach.md (로컬). 게이트 2 파일 11 PASS.
 > **설계 교체 1건** — 아래 first-nail 은 착수 첫 작업으로 교체됐다 (원안은 collection 의 주축을 AUTO 로 바꾸는 형태였는데, 그러면 가드와 공급이 같이 움직여 원인이 갈리지 않는다). 교체안은 collection 을 쓰지 않고 자식이 실재하는 일반 상자로 가드만 분리한다.
 > **전제 재정정 2건** — Table 은 레이아웃 자식이 2 (자식 0 은 ListBox·GridList 뿐) · 기본 상태 격차는 Table 하나. 그 결과 Phase 1 순서가 **C → A** 로 확정됐다.
 
@@ -54,7 +54,7 @@
 
 ## 4. Phase 1 — 엔진 (Rust) · 순서 C → A (Phase 0 확정) ✅ Implemented 2026-09-04 (row definite 컨테이너 writer 는 이연)
 
-> 결과 정본: [evidence/204-phase1-specified-size-suggestion.md](../evidence/204-phase1-specified-size-suggestion.md). 반영 = 커널 절 (스칼라 보유 definite 만) + column 컨테이너 extent writer. 이연 = row definite 컨테이너 스칼라 (perf 기준선 2N→4N 판정 대기).
+> 결과 정본: evidence/204-phase1-specified-size-suggestion.md (로컬). 반영 = 커널 절 (스칼라 보유 definite 만) + column 컨테이너 extent writer. 이연 = row definite 컨테이너 스칼라 (perf 기준선 2N→4N 판정 대기).
 
 - 세로축 content-min 필드 추가 (`content_min_height`) — Rust `NodeStyle` + TS `layoutTypes.ts` (활성 경로는 JSON). 커널 쪽은 슬롯 19 (`content_min_main`, 이미 논리 main) 를 `is_row` 에 따라 둘 중 하나로 채운다 — **`FLEX_FIELD_COUNT` 불변**.
 - 채우는 대상을 **가상화 collection type 으로 한정**한다 (R5) — `tree.rs:4789-4790` 이 column 축을 비운 사유는 height-for-width 재줄바꿈 2-pass 계약이고, 텍스트 노드로 일반화하면 그 계약과 충돌한다.
@@ -64,7 +64,7 @@
 
 ## 5. Phase 2 — TS 공급 (Canvas) ✅ Implemented 2026-09-04
 
-> 결과 정본: [evidence/204-phase2-collection-vertical-scalar.md](../evidence/204-phase2-collection-vertical-scalar.md). 공급 지점은 implicitStyles 가 아니라 `enrichWithIntrinsicSize` 의 `injectedStyle.height` 직후 (주입 높이의 원천과 같은 자리라 두 값이 갈릴 수 없다).
+> 결과 정본: evidence/204-phase2-collection-vertical-scalar.md (로컬). 공급 지점은 implicitStyles 가 아니라 `enrichWithIntrinsicSize` 의 `injectedStyle.height` 직후 (주입 높이의 원천과 같은 자리라 두 값이 갈릴 수 없다).
 
 - 가상화 collection owner 의 세로축 content-min = `행 수 × stride + padding/border` 를 read-time 산출해 measure 계약으로 넘긴다. **행 높이 심볼은 신설하지 않는다** — `resolveListBoxItemRowHeightFromStyle` / `getTableProjectionRows` 를 그대로 쓴다 (scene 투영과 같은 값이어야 스크롤 총량과 floor 가 갈리지 않는다).
 - 빈 collection (행 원천 전부 없음) 은 0 — ADR-923 r21m1 의 `data-empty` 계약과 같은 판정.
@@ -72,7 +72,7 @@
 
 ## 6. Phase 3 — 게이트 ✅ G1·G2·G3 2026-09-04
 
-> 결과 정본: [evidence/204-phase3-gates.md](../evidence/204-phase3-gates.md). G1 DOM leg 는 아날로그 상자가 아니라 `rendererMap` 실렌더 (`adr204ReachMatrix.browser.test.ts`). 착수 시 RED 2 행의 원인은 커널·스칼라가 아니라 **Canvas 만의 implicit 주입**이었다 — Table `minHeight: 402` (DOM 외곽은 catalog min-height 40) · GridList `overflow: hidden` (DOM GridList.css 에 overflow 없음). 둘 다 주입 제거. Phase 0 의 "Table 은 가드 하나가 원인" · "GridList 기본은 scrollable" 은 이 주입을 production 사실로 읽은 오류였다 — 기본 상태 격차는 Table + GridList.
+> 결과 정본: evidence/204-phase3-gates.md (로컬). G1 DOM leg 는 아날로그 상자가 아니라 `rendererMap` 실렌더 (`adr204ReachMatrix.browser.test.ts`). 착수 시 RED 2 행의 원인은 커널·스칼라가 아니라 **Canvas 만의 implicit 주입**이었다 — Table `minHeight: 402` (DOM 외곽은 catalog min-height 40) · GridList `overflow: hidden` (DOM GridList.css 에 overflow 없음). 둘 다 주입 제거. Phase 0 의 "Table 은 가드 하나가 원인" · "GridList 기본은 scrollable" 은 이 주입을 production 사실로 읽은 오류였다 — 기본 상태 격차는 Table + GridList.
 
 | Gate | 내용                                                                                                                              |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------- |

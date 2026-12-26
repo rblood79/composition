@@ -1,5 +1,7 @@
 # ADR-135: Page-Frame Projection Interaction Boundary
 
+> **현행 구현** [Canvas 진입점](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)이 프레임을 예약하고 [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)이 문서 변경을 반영한다. [프레임 예약과 측정](../react-skia-zustand-frame-performance-design.md)에서 현재 경로와 당시 측정값을 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-14
@@ -140,7 +142,7 @@ Frame을 Page에 적용한 상태에서 Skia 캔버스의 선택/slot fill/drag-
 - **D9**: canonical update와 legacy mirror/index refresh는 stale pre-callback snapshot을 사용하지 않는다. latest store/canonical document 기준으로 mutation과 derived cache rebuild를 하나의 boundary에서 수행한다.
 - **D10**: project bootstrap과 lazy page load는 page list 파생에는 render model을 사용할 수 있지만, store mirror hydrate에는 canonical traversal만 사용한다. refresh 후 `elementsMap`에 projected render ID가 남으면 Gate 실패다.
 
-> 구현 상세: [135-page-frame-projection-interaction-boundary-breakdown.md](../design/135-page-frame-projection-interaction-boundary-breakdown.md)
+> 구현 상세: [ADR-135 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/135-page-frame-projection-interaction-boundary-breakdown.md)
 
 ## Risks
 

@@ -25,7 +25,7 @@
 | `{field}`     | —                                                                                                                                        | label · description 만 (Canvas `canvasSceneNode.ts:1580-1594, 1720-1727` · DOM `SelectionRenderers.tsx:79, 933-944`)                                                                                                                             |
 | interaction   | 문서 노드                                                                                                                                | `gridlist-row(s)` owner redirect (`resolveCanvasInteractionTarget.ts:131-158`)                                                                                                                                                                   |
 
-**정적 카드 가설 — G0 로 기각 (2026-09-26, [evidence](../evidence/162-phase0-inventory-g0-live.md))**: 정적 카드는 canonical `type: "ref"` 라 접기 조건 (canonical `node.type === "GridListItem"`) 에 걸리지 않고 해석기가 origin scene 자식을 복제한다 — slot-only 카드도 **항상 펼침** (escape = shell). live 에서 Image 추가 뒤 label · description · Image 모두 그려진다. 가설은 ref 가 아닌 · reusable 이 아닌 카드 (detach · legacy) 에서만 성립 (Image 만 scene 노드, slot 자식 접힘 → label 소실) — Phase 1 수리 대상.
+**정적 카드 가설 — G0 로 기각 (2026-09-26, evidence (로컬 `evidence/162-phase0-inventory-g0-live.md`))**: 정적 카드는 canonical `type: "ref"` 라 접기 조건 (canonical `node.type === "GridListItem"`) 에 걸리지 않고 해석기가 origin scene 자식을 복제한다 — slot-only 카드도 **항상 펼침** (escape = shell). live 에서 Image 추가 뒤 label · description · Image 모두 그려진다. 가설은 ref 가 아닌 · reusable 이 아닌 카드 (detach · legacy) 에서만 성립 (Image 만 scene 노드, slot 자식 접힘 → label 소실) — Phase 1 수리 대상.
 
 ## 3. 접기 규칙
 
@@ -53,7 +53,7 @@
 
 ### Phase 0 — inventory · G0 (LOW)
 
-- ✅ 2026-09-26 — G0 PASS (가설 기각) · inventory 고정 · Field 쓰기 경로 = AI `create_element` 잠재 1 · 소유자별 origin 저작 경로 있음 (Slot 절). [evidence](../evidence/162-phase0-inventory-g0-live.md)
+- ✅ 2026-09-26 — G0 PASS (가설 기각) · inventory 고정 · Field 쓰기 경로 = AI `create_element` 잠재 1 · 소유자별 origin 저작 경로 있음 (Slot 절). evidence (로컬 `evidence/162-phase0-inventory-g0-live.md`)
 - G0 live: 정적 GridList 카드 origin 에 Image 추가 → Canvas 카드 확인 (실제 builder, 팔레트 경로, breakpoint 는 헤더 토글).
 - 데이터 행 소비처 전수 grep 고정 (투영 · escape · §1.55b2/c · stride · DOM Path 1/2 · `GridList.tsx` 내부 렌더 · Preview 채널 · interaction).
 - 허용표 후보: origin 에 들어갈 수 있는 leaf 타입 × string prop 전수.

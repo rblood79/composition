@@ -1,5 +1,7 @@
 # ADR-159: Collection 필드 템플릿 바인딩 — `{field}` 보간 + dataTable 단일 소스
 
+> **현행 구현** 컬렉션과 API 정의는 [문서 명령](../../../packages/shared/src/catalog/commands/data.ts)을 통해 저장한다. 조회와 편집 중인 행은 [CollectionStore](../../../packages/shared/src/catalog/runtime/collectionStore.ts), 변경분 저장은 [저장 처리](../../../packages/shared/src/catalog/runtime/collectionSave.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-07-24 (P0~P5 완결, execute-adr 3세션. **P4c residual**: api/variable/route 잔존 경로 물리 제거는 G4 미충족 — Cloud 저장 문서 전수 실측 불가(RLS) — 로 대안 D 상태 보류, 사용자 확정 2026-07-24 "P4c 는 residual 로 두고 P6 진행". 리뷰 round 1 2026-07-21 / round 2 2026-07-23 승인)

@@ -1,6 +1,6 @@
 # ADR-209 구현 상세: 차트별 편집 경험과 Canvas·Recharts 런타임 분리
 
-> 정본 결정: [ADR-209](../completed/209-chart-authoring-canvas-recharts-runtime.md). 상태 **Implemented**, 2026-09-10. P0~~P5 및 후속 F0~~F5 완료. B안 승인과 최신 검증 근거는 [후속 종결 기록](209-chart-followup-repair-breakdown.md#108-b안-승인-및-g5g6f5-종결-2026-09-10)을 따른다. 아래 경로 inventory와 `(신규 제안)` 표시는 설계 작성 당시 기준이며, 실제 구현·검증 현황은 [실행 근거](../evidence/209-execution-live.md)를 따른다. 설계 조사 기준 HEAD `f2779b7d2`, 실행 baseline `31dff0c50`. 기존 readiness 작업의 goal/guard/stop은 보존한다.
+> 정본 결정: [ADR-209](../completed/209-chart-authoring-canvas-recharts-runtime.md). 상태 **Implemented**, 2026-09-10. P0~~P5 및 후속 F0~~F5 완료. B안 승인과 최신 검증 근거는 [후속 종결 기록](209-chart-followup-repair-breakdown.md#108-b안-승인-및-g5g6f5-종결-2026-09-10)을 따른다. 아래 경로 inventory와 `(신규 제안)` 표시는 설계 작성 당시 기준이며, 실제 구현·검증 현황은 실행 근거 (로컬 `evidence/209-execution-live.md`)를 따른다. 설계 조사 기준 HEAD `f2779b7d2`, 실행 baseline `31dff0c50`. 기존 readiness 작업의 goal/guard/stop은 보존한다.
 
 ## 1. 사용자 요구와 전제
 
@@ -264,7 +264,7 @@ Canvas 샘플과 runtime 전체 결과는 200행 초과에서 합계·범위가 
 
 ### 6.3 작성 당시 검증과 현재 실행 상태
 
-작성 시에는 문서 조사·검증만 수행했다. 이후 사용자가 전체 phase 실행을 승인하여 P0~~P4와 P5의 구현·측정·호환 검사를 진행했다. G0~~G4 PASS. G5의 전체 초기 번들 기준 결정과 로그인된 production Builder 부트 검증이 남으며, 선행 조건이 닫히기 전 G6 최종 전환을 완료로 선언하지 않는다. 수치와 원본은 [실행 근거](../evidence/209-execution-live.md) 및 `docs/adr/evidence/209-*`에 기록한다.
+작성 시에는 문서 조사·검증만 수행했다. 이후 사용자가 전체 phase 실행을 승인하여 P0~~P4와 P5의 구현·측정·호환 검사를 진행했다. G0~~G4 PASS. G5의 전체 초기 번들 기준 결정과 로그인된 production Builder 부트 검증이 남으며, 선행 조건이 닫히기 전 G6 최종 전환을 완료로 선언하지 않는다. 수치와 원본은 실행 근거 (로컬 `evidence/209-execution-live.md`) 및 `docs/adr/evidence/209-*`에 기록한다.
 
 ## 7. 호환성·롤백·후속 범위
 

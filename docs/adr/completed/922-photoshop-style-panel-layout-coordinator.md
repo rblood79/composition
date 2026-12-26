@@ -1,5 +1,7 @@
 # ADR-922: Photoshop식 패널 레이아웃 코디네이터 전환
 
+> **현행 구현** [패널 목록](../../../apps/builder/src/builder/panels/core/panelConfigs.ts)과 [배치 조정](../../../apps/builder/src/builder/layout/panelWorkspaceLayoutCoordinator.ts)을 기준으로 한다. 창 크기와 패널 묶음의 경계는 [ADR-354](354-panel-clusters-share-room-no-overlap.md)에서 변경했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-18
@@ -81,7 +83,7 @@ panel frame을 안정적인 위치에 유지하면 toggle 후 local state를 보
 
 ### 선행 ADR과의 관계
 
-- ADR-922는 [ADR-035](035-workspace-canvas-refactor.md) 전체의 응용 ADR이
+- ADR-922는 [ADR-035](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/035-workspace-canvas-refactor.md) 전체의 응용 ADR이
   아니다.
 - ADR-035 Phase 2의 `ViewportController` SSOT와 scrollbar direct update 계약은
   유지한다.

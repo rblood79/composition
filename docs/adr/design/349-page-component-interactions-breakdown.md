@@ -76,7 +76,7 @@
 | 3. 파일과 스크롤 | Image Cropper, Scroll Area                                                                                 | G1·G4. 알려진 이미지의 크롭 좌표·출력 픽셀·파일 수, 실패·취소·재선택 경합, 하단 추적 전후 scroll 위치를 확인한다                                             |
 | 4. 통합 검증     | 실제 Builder와 Preview·Publish의 열 가족 정상 경로·회귀 경로                                               | G5. 가족별 Vitest·타입 검사·preflight, Canvas↔DOM 상태 비교, 동일 시나리오 frame time p50/p95/p99 및 초기 로드, Publish 크기 기록, 별도 평가자 브라우저 증거 |
 
-Phase별 변경 파일 실측은 G0 inventory에 기록한다. 기존 원본 변경이 발생하면 Layers·Canvas·DOM·Properties·저장·명령을 [구조 변경 감사](../../../.agents/skills/composition-patterns/rules/domain-structure-change-audit.md)로 확인한다. 모든 Gate는 실행 시점의 테스트 및 로컬 run ledger에 결과를 남긴다. 설계 리뷰 HIGH 3건 수리 후 2026-12-17 사용자 요청으로 착수했다.
+Phase별 변경 파일 실측은 G0 inventory에 기록한다. 기존 원본 변경이 발생하면 Layers·Canvas·DOM·Properties·저장·명령을 [구조 변경 감사](../../../.claude/skills/composition-patterns/rules/domain-structure-change-audit.md)로 확인한다. 모든 Gate는 실행 시점의 테스트 및 로컬 run ledger에 결과를 남긴다. 설계 리뷰 HIGH 3건 수리 후 2026-12-17 사용자 요청으로 착수했다.
 
 ## 실행 기록
 

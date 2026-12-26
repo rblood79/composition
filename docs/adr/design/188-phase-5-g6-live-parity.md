@@ -5,7 +5,7 @@
 
 Machine-readable 요약:
 
-- [188-phase-5-g6-live-parity.json](188-phase-5-g6-live-parity.json)
+- [188-phase-5-g6-live-parity.json](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/188-phase-5-g6-live-parity.json)
 - raw result: `/private/tmp/adr188-g6-layout-final-5x.json`
 - raw SHA-256: `79bc2988bd2ee07ea64109bac4809f5cd0a752bb5c845b50c228e1e63f1737a7`
 - CDP trace: 15개, gzip 합계 2.2MB

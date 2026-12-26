@@ -1,5 +1,7 @@
 # ADR-189: 커밋 레인 record 증분화 — dirty-root 서브트리 재기록
 
+> **현행 구현** [Canvas 진입점](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)이 프레임을 예약하고 [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)이 문서 변경을 반영한다. [프레임 예약과 측정](../react-skia-zustand-frame-performance-design.md)에서 현재 경로와 당시 측정값을 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-24 (Phase 0~~5 / G0~~G5 complete; proposal origin 2026-08-22,
@@ -18,7 +20,7 @@ Implemented — 2026-08-24 (Phase 0~~5 / G0~~G5 complete; proposal origin 2026-0
 
 Related: [ADR-188 타깃 레이아웃 입력과 Skia 서브트리 패치](188-targeted-layout-and-skia-subtree-patching.md),
 [ADR-153 렌더 최적화 measurement-first 도입](153-render-optimization-measurement-first-adoption.md),
-[ADR-921 RenderScene·Backend 통합](921-render-scene-backend-integration.md)
+[ADR-921 RenderScene·Backend 통합](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/921-render-scene-backend-integration.md)
 (Proposed — command stream 계약이 교차하므로 어느 쪽이든 착수 시 상호 조정)
 
 ## Context

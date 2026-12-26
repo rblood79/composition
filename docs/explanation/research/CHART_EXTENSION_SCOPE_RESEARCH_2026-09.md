@@ -116,6 +116,6 @@ E01/E03/E06/E08/E23/E24는 예제 외관을 복제해서 얻을 수 없는 Compo
 
 이번 단계에서 미검증: 전체 shadcn 예제 픽셀 차이, 모든 최신 Recharts API의 pinned 지원 여부, wide/formatter의 실제 구현 가능성·성능 수치, 새로운 저장 schema. 현재 기능 판정은 위 코드 경로의 존재에 근거하며 재현 없는 신규 버그를 확정하지 않는다.
 
-## 후속 설계
+## 후속 구현
 
-이 조사에 따른 [ADR-210](../../adr/completed/210-chart-multi-field-series-presentation.md)과 [상세 설계](../../adr/design/210-chart-multi-field-series-presentation-breakdown.md)를 Proposed로 작성했다. 리뷰·P0 실증·제품 구현은 아직 실행하지 않았다.
+조사에서 제안한 다중 필드와 시리즈 표현은 [ADR-210](../../adr/completed/210-chart-multi-field-series-presentation.md)에서 구현했다. [차트 구조](../../adr/completed/306-chart-36-types-recharts-size-removal.md)와 [데이터 역할](../../adr/completed/312-chart-data-format-standard.md)이 이후 변경을 설명한다. 이 보고서의 파일명과 지원 범위는 조사 시점 기준이다. 지금은 [공용 차트 구현](../../../packages/rendering/src/chart/)과 [DOM 렌더러](../../../packages/shared/src/components/chart/RechartsChart.tsx)를 함께 확인한다.

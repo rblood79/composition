@@ -1,5 +1,7 @@
 # ADR-227: 다중 테마 — 문서 소유 토큰 세트 컬렉션 + 활성 전환 + 테마 소유 축 확장
 
+> **현행 구현** [테마 항목](../../../packages/shared/src/catalog/document/types.ts)과 [테마 명령](../../../packages/shared/src/catalog/commands/project.ts), [디자인 시스템 선택](../../../packages/shared/src/catalog/commands/designSystems.ts)을 함께 본다. 새 프로젝트의 기본값은 [프로젝트 생성 코드](../../../apps/builder/src/builder/catalogRuntime/project.ts)에 있다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-22 (Proposed 2026-09-20 · 리뷰 round 1 4건 fixed → round 2 pending 0 · Accepted + `/execute-adr 227` Phase 0~~5 / G0~~G5 같은 날 종결 · 커밋 `78a2e5b8a` → `1b9c57bf9`)
@@ -123,13 +125,13 @@ catalog rule 2,333 개 TokenRef 는 색 · 서체 · radius 를 이름으로만 
 
 실제 dev 빌더 (headed Playwright 1440×900 · Compare Mode/Preview iframe 미개방 — 사용자 판정 2026-09-22 ×3) 에서 phase 마다 실행한 하니스 (`apps/builder/scripts/adr227-*-live.mjs`, 산출물 `/private/tmp/adr227-p*-live/`):
 
-| Phase | 하니스                          | 결과      | 실제로 exercise 한 것                                                                                                                                                                                                                                                                                                                                                |
-| ----- | ------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `adr227-themes-migration-live`  | 6/6       | 새 프로젝트 · legacy localStorage (purple/dark/zinc/lg/20) 프로젝트 → 문서 `themes` 컬렉션 1행으로 이관 · 저장 성공 뒤 `.pre227` 백업 + 캐시 축소 · reload 멱등 · IndexedDB 문서에 themes 저장 · Canvas 픽셀 Δ0                                                                                                                                                  |
-| 2     | `adr227-theme-snapshot-live`    | 8/8       | 활성 테마 tint/`color.accent` hex/radius/typography 델타 → accent Button 픽셀 · Skia radius · 텍스트 layout 높이 · IndexedDB · reload · Undo/Redo (레이아웃 캐시 theme epoch 결함 · Skia radius xs/2xl 비대칭 결함을 잡아 수리)                                                                                                                                      |
-| 3     | `adr227-border-token-live`      | 5/5       | `{border.width.thin}` 1 → 테마 `border.width.thin: 3` / `thick: 4` → secondary Button · DropZone 의 Skia strokeWidth + 픽셀 (edge dx=0) · content box 산식 · reload Δ0 (DropZone 인라인 `2px` 가 테마를 가리던 결함 수리)                                                                                                                                             |
-| 4     | `adr227-themes-panel-live`      | 10/10     | Themes 패널 UI 실제 클릭 — `+` 복제 · 표지 활성 · Tint 스와치 · 연필 이름 · 재정의 추가/초기화 · 삭제 (마지막 비활성) · reload · Undo/Redo — 전환당 history 1 · 854 요소 전환 최대 16.4 ms                                                                                                                                                                        |
-| 5     | `adr227-components-theme-live`  | 7/7       | Components 페이지 origin 86 + 홈 Form instance/Button instance 동시 전환 · canonical `children[]` 무변화 · 현재 페이지 history +1 (다른 페이지 +0) · 재선택 no-op · Undo/Redo · 전환 최대 24.6 ms (Components) / 21.4 ms (600 요소)                                                                                                                                 |
+| Phase | 하니스                         | 결과  | 실제로 exercise 한 것                                                                                                                                                                                                               |
+| ----- | ------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `adr227-themes-migration-live` | 6/6   | 새 프로젝트 · legacy localStorage (purple/dark/zinc/lg/20) 프로젝트 → 문서 `themes` 컬렉션 1행으로 이관 · 저장 성공 뒤 `.pre227` 백업 + 캐시 축소 · reload 멱등 · IndexedDB 문서에 themes 저장 · Canvas 픽셀 Δ0                     |
+| 2     | `adr227-theme-snapshot-live`   | 8/8   | 활성 테마 tint/`color.accent` hex/radius/typography 델타 → accent Button 픽셀 · Skia radius · 텍스트 layout 높이 · IndexedDB · reload · Undo/Redo (레이아웃 캐시 theme epoch 결함 · Skia radius xs/2xl 비대칭 결함을 잡아 수리)     |
+| 3     | `adr227-border-token-live`     | 5/5   | `{border.width.thin}` 1 → 테마 `border.width.thin: 3` / `thick: 4` → secondary Button · DropZone 의 Skia strokeWidth + 픽셀 (edge dx=0) · content box 산식 · reload Δ0 (DropZone 인라인 `2px` 가 테마를 가리던 결함 수리)           |
+| 4     | `adr227-themes-panel-live`     | 10/10 | Themes 패널 UI 실제 클릭 — `+` 복제 · 표지 활성 · Tint 스와치 · 연필 이름 · 재정의 추가/초기화 · 삭제 (마지막 비활성) · reload · Undo/Redo — 전환당 history 1 · 854 요소 전환 최대 16.4 ms                                          |
+| 5     | `adr227-components-theme-live` | 7/7   | Components 페이지 origin 86 + 홈 Form instance/Button instance 동시 전환 · canonical `children[]` 무변화 · 현재 페이지 history +1 (다른 페이지 +0) · 재선택 no-op · Undo/Redo · 전환 최대 24.6 ms (Components) / 21.4 ms (600 요소) |
 
 Preview/Publish/Styles 패널 채널은 unit 으로 고정 (`runtimeStore.themeVars` · `applyThemeVars` · `resolveToNumber`) 하고 **사용자 확인 대상**으로 남긴다 (Compare Mode 는 열지 않았다). 사용자 Chrome 은 DevTools CPU throttle 4x 가 걸려 있어 체감은 하니스의 ~4배일 수 있다.
 

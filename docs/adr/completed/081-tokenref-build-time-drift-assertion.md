@@ -1,5 +1,7 @@
 # ADR-081: TokenRef resolved-value build-time drift assertion — token 소비자 경로 전체 일관성 검증
 
+> **현행 구현** [Builder 스타일](../../../apps/builder/src/builder/styles/)과 [사용자 페이지 시트](../../../packages/shared/src/components/styles/)는 별도로 불러온다. 생성하는 파일과 직접 수정하는 파일은 [스타일 문서](../../reference/STYLING.md)에 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-20

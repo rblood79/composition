@@ -755,8 +755,8 @@ G4 실패로 처리한다.
 
 **진행 상태: Complete — 2026-08-22 (G0 PASS).** 근거는
 [Phase 0 baseline](./187-phase-0-presentation-baseline.md),
-[benchmark JSON](./187-phase-0-presentation-baseline.json),
-[5-symbol fixture](./187-phase-0-invalidation-baseline.json)에 동결했다. 제품 Preview는
+[benchmark JSON](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/187-phase-0-presentation-baseline.json),
+[5-symbol fixture](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/187-phase-0-invalidation-baseline.json)에 동결했다. 제품 Preview는
 별도 서버가 아니라 Builder 상단 토글의 split mode에서 검증했다.
 
 - continuous editor, preview action, RAF owner, invalidation writer, canonical traversal,

@@ -60,7 +60,7 @@ G5 (breakdown §6.2) 를 제품 Builder 연결 뒤 같은 장비 (Apple M4 Pro �
 
 ## 4. paired p95 — PASS 36/36
 
-도구 [`scripts/adr248-g5-paired.mjs`](../../../apps/builder/scripts/adr248-g5-paired.mjs), 결과 [`248-phase4-g5/paired.json`](248-phase4-g5/paired.json) (run 별 표본 전체). 두 production dist 를 같은 장비에서 정적 서버 (`/composition/` base) 로 띄우고, 앱마다 dashboard → 새 프로젝트 → mixed N 시드 + 두 번째 page (빈 body) + `perf-seed-1` 원본과 instance 12 를 각자의 공개 API 로 만든다 (구: element store action · 새: catalog 명령). 새 앱 dist 는 `VITE_COMPOSITION_HARNESS=1` 로 하니스 핸들만 켠 build 다 — 일반 build 와 bundle 크기가 같고 핸들 문자열만 없다.
+도구 [`scripts/adr248-g5-paired.mjs`](../../../apps/builder/scripts/adr248-g5-paired.mjs), 결과 [`248-phase4-g5/paired.json`](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-phase4-g5/paired.json) (run 별 표본 전체). 두 production dist 를 같은 장비에서 정적 서버 (`/composition/` base) 로 띄우고, 앱마다 dashboard → 새 프로젝트 → mixed N 시드 + 두 번째 page (빈 body) + `perf-seed-1` 원본과 instance 12 를 각자의 공개 API 로 만든다 (구: element store action · 새: catalog 명령). 새 앱 dist 는 `VITE_COMPOSITION_HARNESS=1` 로 하니스 핸들만 켠 build 다 — 일반 build 와 bundle 크기가 같고 핸들 문자열만 없다.
 
 - run = 새로고침 → ready → 1.5 s 안정 → CPU throttle → 조작마다 warm-up 5 회 뒤 100 회, 각 입력은 dispatch 부터 그 뒤 두 번째 `requestAnimationFrame` (변경이 화면에 반영된 frame) 까지. 입력 간격 50 ms. save 는 명령부터 저장된 head revision 이 바뀔 때까지 (5 ms poll), load 는 새로고침부터 ready 까지 20 회.
 - A/B 5 run 씩 교대 (짝수 run 구 → 새, 홀수 run 새 → 구). run 별 p95 의 중앙값으로 판정: 새 ≤ 구 × 1.10 + 2 ms (save · load + 10 ms).
@@ -83,7 +83,7 @@ G5 (breakdown §6.2) 를 제품 Builder 연결 뒤 같은 장비 (Apple M4 Pro �
 
 ## 5. retained heap — PASS 9/9
 
-도구: 기존 `perf-baseline.mjs --lane leak` (G0 와 같은 옵션 — cycles 9 · warm-up 1 · select/edit/pages · Navigator·Properties 열림 · 강제 GC 뒤 `JSHeapUsedSize`). 두 production dist 를 같은 정적 서버로 띄웠다. 새 앱은 하니스가 구 store 호출을 catalog 명령으로 옮기는 층 ([`scripts/perfCatalogFacade.mjs`](../../../apps/builder/scripts/perfCatalogFacade.mjs)) 으로 같은 동작을 한다. 결과: [`248-phase4-g5/heap/`](248-phase4-g5/heap/).
+도구: 기존 `perf-baseline.mjs --lane leak` (G0 와 같은 옵션 — cycles 9 · warm-up 1 · select/edit/pages · Navigator·Properties 열림 · 강제 GC 뒤 `JSHeapUsedSize`). 두 production dist 를 같은 정적 서버로 띄웠다. 새 앱은 하니스가 구 store 호출을 catalog 명령으로 옮기는 층 ([`scripts/perfCatalogFacade.mjs`](../../../apps/builder/scripts/perfCatalogFacade.mjs)) 으로 같은 동작을 한다. 결과: [`248-phase4-g5/heap/`](https://github.com/rblood79/composition/tree/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-phase4-g5/heap).
 
 | 노드 | 조작 | 구 첫→끝 (MiB) | 새 첫→끝 (MiB) | 새/구 (끝) | 하니스 신호 (구 / 새) |
 | ---: | ---- | -------------- | -------------- | ---------: | --------------------- |
@@ -102,7 +102,7 @@ G5 (breakdown §6.2) 를 제품 Builder 연결 뒤 같은 장비 (Apple M4 Pro �
 
 ## 6. WebKit 기능 확인 — PASS 4/4
 
-도구 [`scripts/adr248-g5-webkit.mjs`](../../../apps/builder/scripts/adr248-g5-webkit.mjs) (Playwright WebKit, dev 5175), 결과 [`248-phase4-g5/webkit.json`](248-phase4-g5/webkit.json): 새 프로젝트에 frame 240×120 과 Text 를 명령으로 삽입 → Canvas scene bounds 240×120 · Text 높이 24 → undo/redo → 저장 뒤 새로고침에서 같은 entry → page/console 오류 0. G0 [WebKit smoke](248-baseline/webkit-smoke.json) 와 같은 범위의 기능 확인이며 WebKit 성능이나 전체 type·상태 parity 는 아니다.
+도구 [`scripts/adr248-g5-webkit.mjs`](../../../apps/builder/scripts/adr248-g5-webkit.mjs) (Playwright WebKit, dev 5175), 결과 [`248-phase4-g5/webkit.json`](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-phase4-g5/webkit.json): 새 프로젝트에 frame 240×120 과 Text 를 명령으로 삽입 → Canvas scene bounds 240×120 · Text 높이 24 → undo/redo → 저장 뒤 새로고침에서 같은 entry → page/console 오류 0. G0 WebKit smoke (로컬 `248-baseline/webkit-smoke.json`) 와 같은 범위의 기능 확인이며 WebKit 성능이나 전체 type·상태 parity 는 아니다.
 
 관찰: width 를 주지 않은 absolute Text 의 상자 폭은 1920 이다 (Chromium 도 같다). Text 의 layout 입력에 catalog 규칙의 `width: 100%` 가 있어 흐름 안 Text 와 같은 폭이 된다 — WebKit 고유 동작이 아니다.
 

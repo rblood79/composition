@@ -16,7 +16,7 @@ Proposed — 2026-09-27 (사용자 `/create-adr` — "병렬로 한번에 설계
 
 - `pnpm perf:baseline` 의 `select` · `edit` 부류는 store 를 직접 호출한다 (`apps/builder/scripts/perf-baseline.mjs:990-1033`, `:1909-1991` — `setSelectedElement` · `updateElementProps`). 입력 이벤트 · hit-test · React 이벤트 배칭을 지나지 않고, 결과는 rAF gap 이다.
 - 그 하니스의 "600 요소 선택 ≈ 240 ms · 편집 ≈ 500 ms" 는 **dev 빌드 · headless · ADR-203 이전** 값이다 ([BUILDER_PERF_BASELINE_2026-09.md](../../explanation/research/BUILDER_PERF_BASELINE_2026-09.md) §3-2). ADR-203 뒤 선택은 600 요소 p50 16.6 ms · longtask 0, persistent 5k 는 p95 36.5–43.7 ms · run 당 longtask 1 이 남았다 (§3-2a · §7).
-- production 600 요소 편집 50회 (CPU 1x, M4 Pro) 는 frame p99 42 ms · 10 초당 longtask 중앙값 14 였다 ([frame-performance-reference-scheduler-20260906.md](../evidence/frame-performance-reference-scheduler-20260906.md)). 사용자 Chrome 은 DevTools CPU 4x 상태로 쓰인다 (메모리 `user-chrome-cpu-throttle-4x`) — 4x 에서의 값은 없다.
+- production 600 요소 편집 50회 (CPU 1x, M4 Pro) 는 frame p99 42 ms · 10 초당 longtask 중앙값 14 였다 (frame-performance-reference-scheduler-20260906.md (로컬)). 사용자 Chrome 은 DevTools CPU 4x 상태로 쓰인다 (메모리 `user-chrome-cpu-throttle-4x`) — 4x 에서의 값은 없다.
 - dev → production 차이가 크다: ADR-069 · 075 에서 `longtask.input` p95 가 dev 621 → prod 87 ms (−86%) 였다 ([075](075-render-longtask-fanout-decomposition.md) Addendum 1).
 
 진단 도구도 절반만 있다. `localWebVitals.ts:71-93` 가 LoAF observer 를 등록하지만 엔트리마다 `scriptDuration` · `forcedStyleAndLayoutDuration` **합계만** 남기고 `scripts[]` 의 `invoker` · `sourceURL` · `sourceFunctionName` 은 버린다. INP 항목 (`:45-63`) 과 LoAF 를 잇지 않으므로 "어느 상호작용의 long task 가 어느 코드에 몰렸는가" 를 답할 수 없다. `perfMarks.ts:13-15` 의 `longtask.input` / `longtask.render` 분류는 `observe()` 라벨과 시간이 겹치는지만 본다.

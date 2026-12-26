@@ -1,5 +1,7 @@
 # ADR-905: Fill 비정형 background payload 정책
 
+> **현행 구현** 스타일 편집은 [입력 처리](../../../apps/builder/src/builder/catalogRuntime/styleFields.ts)와 [문서 명령](../../../packages/shared/src/catalog/commands/setFields.ts)을 거친다. 현재 저장 형태와 화면에서 읽는 순서는 [스타일 규칙](../../../.claude/rules/style-ssot.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-24
@@ -97,7 +99,7 @@ ADR-904는 Fill을 D3 시각 스타일 SSOT로 승격하고 Preview/Publish는 `
 - **대안 B 기각**: CSS `background*` 전체를 Fill 모델로 역변환하는 것은 표현력 차이 때문에 구조적으로 과도하다.
 - **대안 C 기각**: 모델은 깨끗하지만 현재 paste/import/외부 연동의 BC를 과도하게 훼손한다.
 
-> 구현 상세: [905-fill-noncanonical-background-payload-policy-breakdown.md](../design/905-fill-noncanonical-background-payload-policy-breakdown.md)
+> 구현 상세: [ADR-905 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/905-fill-noncanonical-background-payload-policy-breakdown.md)
 
 ## Risks
 
@@ -141,7 +143,7 @@ ADR-904는 Fill을 D3 시각 스타일 SSOT로 승격하고 Preview/Publish는 `
 ## References
 
 - [docs/adr/904-fill-ssot-preview-publish-adapter.md](904-fill-ssot-preview-publish-adapter.md)
-- [docs/adr/design/904-fill-ssot-preview-publish-adapter-breakdown.md](../design/904-fill-ssot-preview-publish-adapter-breakdown.md)
-- [apps/builder/src/builder/panels/styles/utils/fillCssIngressParser.ts](../../../apps/builder/src/builder/panels/styles/utils/fillCssIngressParser.ts)
-- [apps/builder/src/builder/panels/styles/utils/fillExternalIngress.ts](../../../apps/builder/src/builder/panels/styles/utils/fillExternalIngress.ts)
+- [ADR-904 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/904-fill-ssot-preview-publish-adapter-breakdown.md)
+- [apps/builder/src/builder/panels/styles/utils/fillCssIngressParser.ts](https://github.com/rblood79/composition/blob/ab06b83b6597ac9120f5265d4c40c17bcad86963/apps/builder/src/builder/panels/styles/utils/fillCssIngressParser.ts)
+- [apps/builder/src/builder/panels/styles/utils/fillExternalIngress.ts](https://github.com/rblood79/composition/blob/ab06b83b6597ac9120f5265d4c40c17bcad86963/apps/builder/src/builder/panels/styles/utils/fillExternalIngress.ts)
 - [docs/adr/063-ssot-chain-charter.md](063-ssot-chain-charter.md)

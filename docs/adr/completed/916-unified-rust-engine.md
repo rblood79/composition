@@ -1,5 +1,7 @@
 # ADR-916: 자체 단일 Rust 엔진 통합
 
+> **현행 구현** [Rust 레이아웃 엔진](../../../packages/engine/src/)이 배치를 계산하고 [WASM 연결부](../../../apps/builder/src/builder/workspace/canvas/wasm-bindings/layoutBridge.ts)를 통해 결과를 전달한다. 화면은 [CatalogCanvas](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)가 Skia로 그린다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-07-06

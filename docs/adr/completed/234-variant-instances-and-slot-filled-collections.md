@@ -1,8 +1,10 @@
 # ADR-234: 상태 변형 = origin 의 instance · 목록 = slot 을 채운 instance 자식 — origin/instance/slot 의 뜻을 Pencil · RAC 에 맞춤
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
-Implemented — 2026-09-23 (`/execute-adr 234` Phase 0~4 / G0~G5 같은 날 종결 — [실행 기록](../design/234-variant-instances-and-slot-filled-collections-breakdown.md#7-실행-기록)) · Accepted — 2026-09-23 (사용자 `/execute-adr 234`, Codex 리뷰 2 round 종결 후)
+Implemented — 2026-09-23 (`/execute-adr 234` Phase 0~~4 / G0~~G5 같은 날 종결 — [실행 기록](../design/234-variant-instances-and-slot-filled-collections-breakdown.md#7-실행-기록)) · Accepted — 2026-09-23 (사용자 `/execute-adr 234`, Codex 리뷰 2 round 종결 후)
 
 G4 는 사용자 판정 2단계로 닫았다 (2026-09-23): ① 같은 세션 A/B 미달 → "해석 증분화로 진행" (같은 문서 scene build 의 ref 해석 재사용 + 항목당 비용 절감, breakpoint 통과) ② 편집 조작 판정 = "이관 전 빌드 대비" → Tabs 세 조작 통과 · TagGroup 편집 두 조작 +2.3 / +2.6 ms (500 항목) 미달 → "예외로 기록 후 승격". 잔존 위험 R4 참조.
 

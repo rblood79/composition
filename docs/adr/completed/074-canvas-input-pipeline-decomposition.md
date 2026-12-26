@@ -1,5 +1,7 @@
 # ADR-074: 캔버스 입력 파이프라인 SSOT 재편 (pointerdown→render.frame 체감 최적화)
 
+> **현행 구현** [Canvas 진입점](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)이 프레임을 예약하고 [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)이 문서 변경을 반영한다. [프레임 예약과 측정](../react-skia-zustand-frame-performance-design.md)에서 현재 경로와 당시 측정값을 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 > **SSOT domain**: D3 (시각 스타일) 경계를 건드리지 않는 **렌더 consumer 내부 구독/계산 SSOT 재편**. Spec/Skia/CSS 3-domain 모델은 불변. 본 ADR 은 `BuilderCanvas` 루트가 **구조 변경**과 **selection/overlay 변경**을 **동일한 입력 덩어리**로 병합하여 fan-out 을 유발하는 구조를 분리한다. 정본: [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md). 선례: [ADR-069](069-input-frame-violation-mitigation.md) `selectElementWithPageTransition` Phase 1 (prod gate PASS 종결), [ADR-067](067-style-panel-skia-native-read-path.md) Zustand-native 구독 Phase 1~6 패턴, 2026-04-16 Phase B/C RenderContext 인덱스 + batch 인프라 세션.
 
 ## Status
@@ -96,7 +98,7 @@ Phase B/C 에서 도입한 `RenderContext.elementsMap / childrenMap` 인덱스�
 - **대안 B 기각**: HIGH 위험 2개 (기술 + 유지보수). BuilderCanvas 의 Settings/AI/Workflow/DataSource store 의존성은 본 ADR scope (입력 경로 + scene/packet SSOT) 를 벗어남. 단일 대형 PR 의 중간 rollback 불가 위험이 본 ADR 의 "점진 land" soft constraint 와 상충.
 - **대안 C 기각**: 위험 profile 은 A 와 유사하나 **RenderContext 는 preview/publish 공유 타입** 이라 selection 추가 시 경계 재설정 비용 발생. 본 ADR 은 Builder 전용 최적화이므로 RenderContext 확장 없이 로컬 세분화로 충분.
 
-> 구현 상세: [074-canvas-input-pipeline-decomposition-breakdown.md](../../adr/design/074-canvas-input-pipeline-decomposition-breakdown.md)
+> 구현 상세: [ADR-074 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/074-canvas-input-pipeline-decomposition-breakdown.md)
 
 ## Gates
 

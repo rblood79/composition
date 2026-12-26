@@ -1,5 +1,7 @@
 # ADR-118: children 배열 순서 기반 ordering SSOT 전환
 
+> **현행 구현** [문서 그래프](../../../packages/shared/src/catalog/document/graph.ts)에서 자식 순서는 페이지·노드의 `children` 배열이 결정한다. [구조 명령](../../../packages/shared/src/catalog/commands/structure.ts)으로 바꾸며 [편집 세션](../../../apps/builder/src/builder/catalogRuntime/session.ts)이 선택을 관리한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-07
@@ -13,7 +15,7 @@ Implemented — 2026-05-07
 > 이 bridge는 adapter/legacy compatibility boundary의 defensive mirror guard로만 남긴다.
 
 > **2026-05-07 execution note**: goal 중심 적용을 시작했다. Phase 0 inventory 산출물은
-> [118-children-array-order-inventory.md](../design/118-children-array-order-inventory.md)에
+> [ADR-118 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/118-children-array-order-inventory.md)에
 > 분리하고, Phase 1은 shared canonical order helper + canonical store action surface 로
 > 착수했다. Phase 2에서는 Page/root order read path를 canonical `children[]` 입력 순서로
 > 전환하고, PageTree DnD 결과가 active `CompositionDocument.children` page slot 순서까지
@@ -49,12 +51,12 @@ page 추가 순서와 Home 삭제 불가 판정은 `order_num` 보정으로 hotf
 Pencil-compatible format 근거는 더 넓다. Pencil format model은 top-level
 `children`을 root scenegraph로 정의하고, frame/group-like node의 공통 필드도
 `children`을 child node 저장소로 둔다
-(`docs/pencil-copy/format-model.md:10`, `docs/pencil-copy/format-model.md:48`).
+([당시 문서 형식 조사 10행](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/format-model.md#L10), [당시 문서 형식 조사 48행](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/format-model.md#L48)).
 UI association 문서는 `children`이 Layers tree, canvas render order, slide order를
 구동하며, `children` 재정렬이 layer/layout order 변경이라고 명시한다
-(`docs/pencil-copy/format-ui-associations.md:9`). UI state도 root/nested
+([당시 UI 연결 조사 9행](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/format-ui-associations.md#L9)). UI state도 root/nested
 `children`, slide frame list, slot fill children에서 파생된다
-(`docs/pencil-copy/format-ui-associations.md:31`).
+([당시 UI 연결 조사 31행](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/format-ui-associations.md#L31)).
 
 따라서 이 ADR의 범위는 page order만이 아니다. canonical/Pencil structural tree에서
 순서를 갖는 모든 `children` 배열이 범위다.
@@ -89,20 +91,16 @@ UI association 문서는 `children`이 Layers tree, canvas render order, slide o
    값으로만 남겨야 하며, runtime ordering decision의 primary key가 되면 안 된다.
 3. render와 hit-test는 동일한 effective order 계약을 공유해야 한다. 기본 structural
    order는 `children[]` index이고, 명시적 `z-index`가 있으면 `z-index` 오름차순 +
-   `children[]` index tie-breaker를 effective render order로 사용한다. Pencil renderer는
-   viewport `children`을 앞에서 뒤로 렌더하고
-   (`docs/pencil-extracted/engine/15_skia-renderer.txt:194`), selection은
-   effective child order의 뒤에서부터 역순 탐색한다
-   (`docs/pencil-extracted/engine/13_selection-manager.txt:355`).
+   `children[]` index tie-breaker를 effective render order로 사용한다. 당시 비교한 Pencil은 자식을 순서대로 그리고 선택할 때는 역순으로 탐색했다.
 4. drag/drop reorder는 target parent와 insertion index를 `children[]` splice로 표현해야
    한다. Pencil drag model도 original index, `findInsertionIndexInLayout`,
    `deferredDropChildIndex`를 사용한다
-   (`docs/pencil-copy/drag-drop-analysis.md:48`,
-   `docs/pencil-copy/drag-drop-analysis.md:67`,
-   `docs/pencil-copy/drag-drop-analysis.md:87`).
+   ([당시 드래그 순서 조사 48행](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/drag-drop-analysis.md#L48),
+   [당시 드래그 순서 조사 67행](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/drag-drop-analysis.md#L67),
+   [당시 드래그 순서 조사 87행](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/drag-drop-analysis.md#L87)).
 5. slot fill은 `descendants[slotPath].children` append order를 보존해야 한다. 같은
    `ref`를 다시 삽입해도 기존 child를 replace하지 않는다
-   (`docs/pencil-copy/slot-model.md:46`).
+   ([당시 슬롯 구조 조사 46행](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/slot-model.md#L46)).
 6. Home/non-deletable page identity는 order 위치가 아니라 slug/root identity로 판정해야
    한다.
 
@@ -235,7 +233,7 @@ UI association 문서는 `children`이 Layers tree, canvas render order, slide o
 - **대안 C 기각**: surface별 reconciliation은 이번 회귀의 원인인 projection drift를
   제도화한다.
 
-> 구현 상세: [118-children-array-order-ssot-breakdown.md](../design/118-children-array-order-ssot-breakdown.md)
+> 구현 상세: [ADR-118 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/118-children-array-order-ssot-breakdown.md)
 
 ## Residual Risks
 
@@ -261,7 +259,7 @@ UI association 문서는 `children`이 Layers tree, canvas render order, slide o
 
 | Gate                         | 시점         | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 실패 시 대안                           |
 | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| G0: inventory baseline       | Phase 0 종료 | `order_num`, `childrenMap`, sibling sort, drag insertion index call site를 adapter/legacy/structural/collection/test bucket으로 분류. 2026-05-07 inventory 산출물: [118-children-array-order-inventory.md](../design/118-children-array-order-inventory.md)                                                                                                                                                                                                                                 | 구현 착수 금지                         |
+| G0: inventory baseline       | Phase 0 종료 | `order_num`, `childrenMap`, sibling sort, drag insertion index call site를 adapter/legacy/structural/collection/test bucket으로 분류. 2026-05-07 inventory 산출물: [ADR-118 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/118-children-array-order-inventory.md)                                                                                                                                                    | 구현 착수 금지                         |
 | G1: canonical helpers        | Phase 1 종료 | parent `children[]` read/insert/move/remove helper와 derived `order_num` mirror helper가 생기고 unit test가 통과. `applyCanonicalSiblingOrder` bridge는 helper 후보/흡수/제거 대상으로 분류됨. 2026-05-07 shared helper/store action 착수 완료                                                                                                                                                                                                                                              | page hotfix/bridge 유지, helper 재설계 |
 | G2: page/root cutover        | Phase 2 종료 | PageTree/root page order와 Home delete policy가 `children[]` order + identity 기준으로 동작, metadata `order_num` primary sort 제거. 2026-05-07 Phase 2 구현: shared render model/PageTree/page positions/initial Home selection 이 canonical 입력 순서와 slug identity 를 사용                                                                                                                                                                                                             | page path만 rollback                   |
 | G3: render/runtime cutover   | Phase 3 종료 | LayerTree, Skia render/hit-test, Preview iframe, Publish runtime이 같은 structural/effective child order 계약을 사용. depth/area 등 local hit-test heuristic은 최종 effective order와 충돌하지 않음을 증명. 2026-05-07 첫 slice: LayerTree generic builder/store page snapshot/Preview/Publish generic child read path source-order 전환. 두 번째 slice: Skia renderer input/canonical ref resolution/hit-test/context-menu/drop target read path/layout child projection source-order 전환 | affected projection slice rollback     |

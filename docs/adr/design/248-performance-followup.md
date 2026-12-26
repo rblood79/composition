@@ -33,7 +33,7 @@ Chrome headed, visible, 1440×900, DPR 1, 로컬 dev 서버. 각 쌍은 새 브�
 
 각 arm의 카운트는 3회 모두 동일하다. Canvas binding 자체의 5k 이동 조회는 10,002 → 5,001이며 위 표는 Builder의 다른 geometry 소비를 포함한 engine 합계다. **구조 작업은 조회 감소, 체감 개선 미확인.** 액션 바는 이 합성 부하에서 총 taskMs 약 45% 감소했다. 남은 메뉴 command 준비와 구조 command span/형제 목록 비용 때문에 큰 선택의 비용이 사라진 것은 아니다.
 
-원시 교대 결과는 [JSON](248-performance-followup-results.json)에 보관했다.
+원시 교대 결과는 [JSON](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-performance-followup-results.json)에 보관했다.
 
 ## 회귀 방지와 실행
 

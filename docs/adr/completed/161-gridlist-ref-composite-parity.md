@@ -1,5 +1,7 @@
 # ADR-161: GridList ref 기반 재사용 composite 전환
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-07-23 (전 Phase 반영 — Phase 1/2/3/4/5/7. 리뷰 round 1 승인 `../reviews/161.md`)

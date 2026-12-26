@@ -1,10 +1,12 @@
 # ADR-223: 생성 CSS archetype 미지정 기본값 중립화 — `DEFAULT_BASE_STYLES` 버튼 어법 제거 + `archetype: "default"` cohort 재판정
 
+> **현행 구현** [Builder 스타일](../../../apps/builder/src/builder/styles/)과 [사용자 페이지 시트](../../../packages/shared/src/components/styles/)는 별도로 불러온다. 생성하는 파일과 직접 수정하는 파일은 [스타일 문서](../../reference/STYLING.md)에 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-18 (Proposed 09-18 → [reviews/223.md](../reviews/223.md) round 1 HIGH 1 · MEDIUM 2 · LOW 1 전부 fixed → 사용자 `/execute-adr 223` · Phase 0~~3 / G0~~G5 종결, 같은 날)
 
-설계 요청: 사용자 `/create-adr` (2026-09-18). 실행 기록은 아래 `### 실행 기록`, 근거는 [evidence/223-phase0-inventory.md](../evidence/223-phase0-inventory.md) · [evidence/223-phase2-g2.md](../evidence/223-phase2-g2.md), live 는 `### Live Exercise`. 발단은 2026-09-17 Section·Nav 수리 (`944fc78d6`) 의 `/simplify` 판독 — "archetype `container` 신설은 옳은 깊이지만 2건만 옮긴 것은 특수 사례다. 결함의 기제는 미지정 archetype 의 fallback 이 버튼 어법이고 Skia 는 그것을 읽지 않는다는 것이다."
+설계 요청: 사용자 `/create-adr` (2026-09-18). 실행 기록은 아래 `### 실행 기록`, 근거는 evidence/223-phase0-inventory.md (로컬) · evidence/223-phase2-g2.md (로컬), live 는 `### Live Exercise`. 발단은 2026-09-17 Section·Nav 수리 (`944fc78d6`) 의 `/simplify` 판독 — "archetype `container` 신설은 옳은 깊이지만 2건만 옮긴 것은 특수 사례다. 결함의 기제는 미지정 archetype 의 fallback 이 버튼 어법이고 Skia 는 그것을 읽지 않는다는 것이다."
 
 ### 실행 기록
 

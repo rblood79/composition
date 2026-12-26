@@ -1,5 +1,7 @@
 # ADR-914: Component Entry Universe Collapse
 
+> **현행 구현** [바인딩](../../../packages/shared/src/catalog/bindings/)과 [시각 규칙 표](../../../packages/shared/src/catalog/generated/componentRulesTable.ts)는 유지한다. [ADR-248](248-unified-catalog-document.md)에서 문서 구조를 `CatalogGraph`로 바꾸고 Frame·Group·Slot의 별도 spec 경로도 제거했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented - 2026-06-22 (Accepted 2026-06-20 → Implemented 승격, deletion 축 적대 검증으로 가능분 소진 확인 + live builder exercise + 사용자 confirm)

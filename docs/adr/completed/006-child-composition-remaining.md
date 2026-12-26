@@ -1,5 +1,7 @@
 # Child Composition Pattern — 전환 완료 보고서
 
+> **현행 구현** 속성 계약은 [컴포넌트 바인딩](../../../packages/shared/src/catalog/bindings/)과 [속성 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts), 허용하는 자식과 역할은 [중첩 규칙](../../../packages/shared/src/catalog/nesting/nestingRules.ts)과 [RAC 슬롯 계약](../../../packages/shared/src/catalog/racSlotContract.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 > **작성일**: 2026-02-24
 > **상태**: Implemented — 전환 완료 (Table, Tree 2개 보류)
 > **관련**: [당시 컴포넌트 설계](https://github.com/rblood79/composition/blob/de952241f5abc29eca0b6fb1a10dfd2637572bf1/docs/COMPONENT_SPEC.md#L5573) §9.13

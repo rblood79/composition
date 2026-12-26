@@ -1,5 +1,7 @@
 # ADR-168: Frame Preset 반응형 재구성 — 프리셋 카탈로그 · 반응형 계약 · 패널 재설계
 
+> **현행 구현** 페이지의 격자 위치는 [페이지 배치 계산](../../../packages/shared/src/catalog/runtime/pagePlacement.ts)에서 구한다. 재사용 레이아웃의 편집 경로는 [레이아웃 명령 연결](../../../apps/builder/src/builder/catalogRuntime/layouts.ts), 프리셋 적용은 [프리셋 처리](../../../apps/builder/src/builder/catalogRuntime/layoutPreset.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-07-26 (Accepted 2026-07-26, 리뷰 round 1 승인 — `docs/adr/reviews/168.md`, 이슈 4건 전부 `fixed`)

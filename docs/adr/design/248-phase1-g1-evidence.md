@@ -4,9 +4,9 @@
 
 ## 선행 G0와 입력
 
-- [G0 gate](248-baseline/g0-gate.json): `G0_PASS`, `remainingG0=[]`. `phase1Eligible=false`는 별도 지시 대기 당시 값 그대로 보존했다. 그 값을 PASS 근거로 사용하지 않았다.
-- [scenario freeze](248-baseline/scenario-freeze-audit.json): 비교 정본 18개, 허용 기능군 FROZEN 10개, Preview/Compare DEFERRED 1개.
-- G1 fixture는 [구 자손 우선순위](248-baseline/descendant-precedence.json)와 [페이지 저작](248-baseline/page-authoring/baseline.json)의 포맷 독립 조작·기대 의미를 읽는다. 구 문서 JSON을 새 graph 입력으로 복제하지 않는다. G1 결과는 새 앱의 Canvas/DOM 시각 비교가 아니다.
+- G0 gate (로컬 `248-baseline/g0-gate.json`): `G0_PASS`, `remainingG0=[]`. `phase1Eligible=false`는 별도 지시 대기 당시 값 그대로 보존했다. 그 값을 PASS 근거로 사용하지 않았다.
+- scenario freeze (로컬 `248-baseline/scenario-freeze-audit.json`): 비교 정본 18개, 허용 기능군 FROZEN 10개, Preview/Compare DEFERRED 1개.
+- G1 fixture는 구 자손 우선순위 (로컬 `248-baseline/descendant-precedence.json`)와 페이지 저작 (로컬 `248-baseline/page-authoring/baseline.json`)의 포맷 독립 조작·기대 의미를 읽는다. 구 문서 JSON을 새 graph 입력으로 복제하지 않는다. G1 결과는 새 앱의 Canvas/DOM 시각 비교가 아니다.
 
 ## 계약별 판정
 

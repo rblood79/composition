@@ -1,5 +1,7 @@
 # ADR-152: Data 패널 ↔ Collections ↔ 컴포넌트 Collection 바인딩 통합
 
+> **현행 구현** 컬렉션과 API 정의는 [문서 명령](../../../packages/shared/src/catalog/commands/data.ts)을 통해 저장한다. 조회와 편집 중인 행은 [CollectionStore](../../../packages/shared/src/catalog/runtime/collectionStore.ts), 변경분 저장은 [저장 처리](../../../packages/shared/src/catalog/runtime/collectionSave.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-11 (Proposed 2026-07-16 · Accepted 2026-09-11 · 리뷰 round 4 승인 2026-09-11, 개정안 이슈 0 — `../reviews/152.md` · 사용자 착수 승인 `/execute-adr 152` · Phase 0 ~ 7 전부 반영, 같은 날 closure)

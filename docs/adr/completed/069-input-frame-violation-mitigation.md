@@ -1,5 +1,7 @@
 # ADR-069: 입력·프레임 Violation 완화 — same-turn store write 병합 + 프레임 플랜 부분 캐시
 
+> **현행 구현** [Canvas 진입점](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)이 프레임을 예약하고 [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)이 문서 변경을 반영한다. [프레임 예약과 측정](../react-skia-zustand-frame-performance-design.md)에서 현재 경로와 당시 측정값을 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-17 (Phase 1 + Phase 2-0 관찰성 2.0 + Phase 2-B Step 1 + production 측정 기반 Gate G2' 재정의 종결)
@@ -120,7 +122,7 @@ Builder Canvas 상호작용 중 Chrome DevTools에서 반복적으로 관찰되�
 - **대안 C 기각**: 위험 HIGH 2~3건. 장기적으로 바람직하나 Violation 완화라는 **좁은 목표**에 과대 투자. ADR-037 후속 "SelectionModel 확장 ADR"로 별도 분리해야 drag/edit/double-click 회귀 테스트 매트릭스를 독립적으로 관리할 수 있다.
 - **대안 D 단독 기각**: dev-only 오버헤드로 전부 설명되지 않을 가능성 존재(예: WASM hitTest, `computeSelectionBoundsForHitTest` 중복 호출은 프로덕션에서도 동일 비용). 검증은 필요하나 변경 없이 끝낼 수 없다.
 
-> 구현 상세: [069-input-frame-violation-mitigation-breakdown.md](../design/completed/069-input-frame-violation-mitigation-breakdown.md)
+> 구현 상세: [ADR-069 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/completed/069-input-frame-violation-mitigation-breakdown.md)
 
 ## Gates
 

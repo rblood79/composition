@@ -37,20 +37,20 @@ Builder의 Publish 진입점도 새 파일을 전달한다. `CompositionDocument
 adapter와 `packages/specs` 소스는 제거했고 native Frame/Group/Slot의 CSS 입력은 catalog로 통합했다.
 아래 Context·초기 H4 제약·2026-10-03 기록은 결정 당시의 상태다.
 
-[후속 검증 기록](../evidence/248-publish-followup.md)에 코드 제거와 실제 브라우저 결과를 기록했다.
+후속 검증 기록 (로컬 `evidence/248-publish-followup.md`)에 코드 제거와 실제 브라우저 결과를 기록했다.
 기존 G3의 Icon 7·child 33 UNVERIFIED, axis 6·child 1 NOT_RUN은 이번 Publish 검증으로 닫히지 않는다.
 Status는 **Accepted**를 유지하며 전체 Implemented 판정은 남긴다. 기존 G5 승인 기준은 변경하지 않았다.
 
 ### 2026-10-04 G3 잔여 실행
 
-[보충 검증](../evidence/248-g3-remaining.md): 동결 HEAD의 구 앱을 복원하고 입력을 고정해 Icon 7/7,
+보충 검증 (로컬 `evidence/248-g3-remaining.md`): 동결 HEAD의 구 앱을 복원하고 입력을 고정해 Icon 7/7,
 child 장면 30/33을 확인했다. 새 검사에서 발견한 Canvas Icon 내부 정렬을 수리했다.
 child 3건은 구/신 차이 판정 대기이며, 원래 무작위 Icon의 입력 누락과 계약 밖 입력의 NOT_RUN을
 소급 PASS 처리하지 않았다. Accepted 유지.
 
 ### 2026-10-05 G5 후속 재측정
 
-[현재 제품 재측정](../evidence/248-g5-followup.md): paired p95 **36/36**, retained heap **9/9**,
+현재 제품 재측정 (로컬 `evidence/248-g5-followup.md`): paired p95 **36/36**, retained heap **9/9**,
 저장 byte **5/5**, 정적 initial bundle **2/2 PASS**. 5k·CPU 4배속 편집 540.39→42.74ms,
 저장 656.67→45.08ms. Preview 실제 부팅 JS 636,473B는 별도 기록하며 기존 정적 initial
 승인 기준과 예산을 유지한다. G3의 3건 판정 대기는 이 결과로 닫히지 않는다.
@@ -85,25 +85,22 @@ Track 색상을 고의 변경한 probe는 6/6 FAIL로 paint gate 보존을 확�
 
 ## Context
 
-현재 Builder에는 서로 다른 책임의 정본이 있다. `CompositionDocument`는 저작 문서·runtime mutation·저장의 정본이고, `componentCatalog`는 컴포넌트 등록, `COMPONENT_RULES_TABLE`은 기본 시각 규칙, `PrimitiveBinding`은 실행 연결을 담당한다. 이는 당초 의도된 분리다. 다만 reusable definition이 canonical 원본 ID를 참조하고 native frame/Slot이 metadata-only로 남아, 새 정의를 추가하거나 편집 경로를 바꿀 때 여러 표현·해석기를 따라가야 한다.
-
-사용자는 개발 단계에서 이 경계를 재설계할 수 있으므로 **정의와 인스턴스를 같은 typed catalog graph, 같은 변경 API, 같은 직렬화 계약으로 통합**하는 방안을 요청했다. canonical을 다른 이름으로 감싸는 facade나 잔존 spec 세 개만 옮기는 정리로 목표를 축소하지 않는다.
+전환 전에는 저작 문서, 컴포넌트 등록과 시각 규칙을 서로 다른 구조에서 읽었다. 재사용 정의와 인스턴스, Frame·Group·Slot의 예외 때문에 수정·저장·렌더링이 같은 대상을 가리키는지 따로 검증해야 했다. 정의와 인스턴스를 같은 그래프에 넣고 한 변경 경로와 직렬화 규칙을 적용하기로 했다.
 
 ### 현재 코드 근거
 
-| 근거                                                                                                                        | 현재 책임과 교체할 경계                                                   |
-| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [catalog entry 타입](../../../packages/shared/src/catalog/types.ts) `ComponentCatalogEntry`                                 | reusable→canonical 원본 ID; native는 binding/cutover가 없는 metadata-only |
-| [document 타입](../../../packages/shared/src/types/composition-document.types.ts) `CompositionDocument`                     | children·themes·tokens·componentRules·events와 저작 배치                  |
-| [canonical store](../../../apps/builder/src/builder/stores/canonical/canonicalDocumentStore.ts) `useCanonicalDocumentStore` | 프로젝트별 문서 및 mutation                                               |
-| [mutation runner](../../../apps/builder/src/adapters/canonical/canonicalMutationRunner.ts)                                  | 문서 변경→파생 index→history→persist 순서                                 |
-| [ref 해석](../../../apps/builder/src/adapters/canonical/canonicalRefResolution.ts)                                          | nested ref·자손 경로·override·slot                                        |
-| [Skia 입력](../../../apps/builder/src/builder/workspace/canvas/skia/buildSpecNodeData.ts)                                   | spec/catalog gate, native spec fallback                                   |
-| [증분 저장](../../../apps/builder/src/lib/db/indexedDB/incrementalDocuments.ts) `splitDocument`/`joinDocument`              | canonical tree를 head/parts로 분해·복원                                   |
-| [IDB data store](../../../apps/builder/src/lib/db/indexedDB/adapter.ts) `collections`/`api_endpoints`/`variables`           | ADR-131 Phase 8의 별도 data SSOT — **본 ADR 범위 밖, 유지**               |
-| [publish](../../../apps/publish/src/App.tsx)                                                                                | `CompositionDocument` payload 요구 — **본 ADR에서 수정하지 않음**         |
+| 책임               | 구현                                                                                                                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 편집할 문서와 순서 | [항목 타입](../../../packages/shared/src/catalog/document/types.ts)과 [CatalogGraph](../../../packages/shared/src/catalog/document/graph.ts). 페이지와 노드의 자식 배열 순서를 그대로 사용한다.            |
+| 명령과 선택        | [workspace](../../../apps/builder/src/builder/catalogRuntime/workspace.ts)가 명령을 받고 [세션](../../../apps/builder/src/builder/catalogRuntime/session.ts)이 선택·편집 맥락을 관리한다.                  |
+| 트랜잭션과 History | [공용 런타임](../../../packages/shared/src/catalog/runtime/controller.ts)이 변경을 검증·적용한다. 소비자 실패 시 되돌리고, 성공하면 저장 대기열과 이력을 갱신한다.                                         |
+| 원본과 인스턴스    | [resolver](../../../packages/shared/src/catalog/resolution/resolver.ts)가 원본·재정의·슬롯을 해석한다. [컴포넌트 원본의 위치](279-component-origin-on-local-page.md)는 후속 결정에 따른다.                 |
+| Canvas와 DOM       | [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)과 [시각 규칙 표](../../../packages/shared/src/catalog/generated/componentRulesTable.ts)를 읽는다.                      |
+| 저장과 복구        | [자동 저장](../../../apps/builder/src/builder/catalogRuntime/autosave.ts)과 [IndexedDB](../../../packages/shared/src/catalog/runtime/storage.ts)가 변경한 항목과 삭제한 ID를 리비전 순서로 저장한다.       |
+| 데이터             | [데이터 정의](286-catalog-single-source-data-site-settings.md)는 문서에, 조회한 행과 편집 상태는 [실행 저장소](325-collection-runtime-store-three-layers.md)에 둔다.                                       |
+| Publish            | [프로젝트 열기](../../../apps/publish/src/openProject.ts)에서 문서에 필요한 정의와 구현을 설치한 뒤 파일을 검증한다. [ADR-353](353-publish-document-scoped-install.md)에 전체 설치로 복구하는 조건이 있다. |
 
-Frame/Group/Slot은 [ADR-912](../completed/912-rac-pencil-rebuild-cutover.md) 당시 의도적으로 보존했다. 영구 잔존이라는 과거 범위 결정을 이번 교체의 불가능 근거로 삼지 않는다. 실제로 Group/Slot rule 항목은 이미 테이블에 있으나 spec의 전체 동작을 표현하지 않으며, Slot의 minHeight와 placeholder 등은 별도 spec에 남아 있다.
+이하 대안과 위험은 2026년 9월 설계 당시 비교다. [전환 전 코드와 당시 근거](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/248-unified-catalog-document.md#현재-코드-근거)는 해당 시점의 기록으로 남긴다.
 
 ### SSOT domain과 전제
 
@@ -235,11 +232,11 @@ Frame/Group/Slot의 시각 정의를 옮기고 기존 문서 모델을 유지한
 
 G4의 Publish 명시 실패는 후속 전환 전의 임시 계약이었다. 2026-10-04 승인된 Publish 전환 뒤에는 catalog 파일 전달·렌더 성공으로 판정하며, 과거 실패 검증 행을 현재 성공 근거로 재사용하지 않는다.
 
-R1→G0/G1/G3, R2→G2/G4, R3→G3, R4→G1/G5, R5→G0/G1/G4/G6, R7→G1/G4, R8→G4로 대응한다. **Phase 0 G0는 [구 앱 기준선](../design/248-baseline/g0-gate.json)에서 PASS, Phase 1 G1은 [독립 모델 근거](../design/248-phase1-g1-evidence.md)에서 PASS, Phase 2 G2는 [독립 runtime 근거](../design/248-phase2-g2-g4-evidence.md)에서 PASS다. Phase 3은 2026-09-30 독립 소비자 검증과 전환 준비를 마치고 커밋·push했다(사용자 완료 판정; [근거와 남은 사례](../design/248-phase3-g3-g5-evidence.md)). 독립 G3 장면은 base 62/64, axis 372/386, state 75/75이며 FileUpload는 Phase 4 수리 대상, Icon 입력 불일치와 child 기준선 부재는 UNVERIFIED로 기록했다. 이는 제품 Builder의 live G3 또는 통합 G4/G5/G6 PASS 판정이 아니다.** 제품 연결 후 같은 cutover 변경 안에서 최종 판정한다. Phase 3 근거와 Phase 4 판정 항목, 5k leaf 계약 중 아직 재지 않은 항목(page layout signature · WASM 갱신 node · 전역 ref 검색 0 단언 · 제품 저장/Preview 송신 직렬화)은 [breakdown §7](../design/248-unified-catalog-document-breakdown.md)에 대조했다.
+R1→G0/G1/G3, R2→G2/G4, R3→G3, R4→G1/G5, R5→G0/G1/G4/G6, R7→G1/G4, R8→G4로 대응한다. **Phase 0 G0는 구 앱 기준선 (로컬 `248-baseline/g0-gate.json`)에서 PASS, Phase 1 G1은 [독립 모델 근거](../design/248-phase1-g1-evidence.md)에서 PASS, Phase 2 G2는 [독립 runtime 근거](../design/248-phase2-g2-g4-evidence.md)에서 PASS다. Phase 3은 2026-09-30 독립 소비자 검증과 전환 준비를 마치고 커밋·push했다(사용자 완료 판정; [근거와 남은 사례](../design/248-phase3-g3-g5-evidence.md)). 독립 G3 장면은 base 62/64, axis 372/386, state 75/75이며 FileUpload는 Phase 4 수리 대상, Icon 입력 불일치와 child 기준선 부재는 UNVERIFIED로 기록했다. 이는 제품 Builder의 live G3 또는 통합 G4/G5/G6 PASS 판정이 아니다.** 제품 연결 후 같은 cutover 변경 안에서 최종 판정한다. Phase 3 근거와 Phase 4 판정 항목, 5k leaf 계약 중 아직 재지 않은 항목(page layout signature · WASM 갱신 node · 전역 ref 검색 0 단언 · 제품 저장/Preview 송신 직렬화)은 [breakdown §7](../design/248-unified-catalog-document-breakdown.md)에 대조했다.
 
-**Phase 4 제품 판정 (2026-10-03, 단일 cutover — worktree `adr248-4e` 에 누적 후 main 1회 병합)**: G3 실제 Builder live — base 63/64 · axis 374/386 · state 75/75 PASS, FAIL 0 · Preview 결함 추종 0 ([base](../design/248-phase4-g3-live-base.json) · [axis](../design/248-phase4-g3-live-axis.json) · [state](../design/248-phase4-g3-live-state.json) · [child](../design/248-phase4-g3-live-child.json)). 남은 칸은 판정 불가 사유로 기록한다: Icon 7 UNVERIFIED (구 시나리오의 아이콘 이름 미기록), axis NOT_RUN 6 (Popover · TagGroup 의 axis prop 이 계약에 없고 구 앱만 소비), child UNVERIFIED 33 · NOT_RUN 1 (구 child 캡처 부재, geometry · Canvas↔DOM 은 33 통과). G4 live 15/15 ([근거](../design/248-phase4-g4-live.json) — 생성·편집·undo/redo·저장·새로고침, v2 zip·JSON 교환, 구 포맷 명시 거부, 강제 실패·탭 충돌·전환, events/actions mirror store 미생성·data 세 store 보존, publish 진입점 명시 실패, `apps/publish` diff 0; 구 경로 삭제 뒤 재실행 15/15). G5 PASS ([근거](../design/248-phase4-g5-evidence.md) — 5k 제품 경로 카운트, 저장 byte 5/5, 구 `2a5c97099` production 대조 paired p95 36/36, heap 9/9, WebKit 4/4, initial bundle Builder 1,228,752 · Preview 394,104; Preview 부팅 JS 645,249 B 는 사용자 판정 (a) 2026-10-03 으로 ADR-201 정의 (정적 initial) 기준 PASS, 상한 변경 없음). G6 Builder import graph 의 구 모듈 진입 0 (breakdown 4e-13-3 — 삭제 1~3차 승인분). Builder 전환은 이로써 완료이며 Status 는 아래 전이 규칙대로 Accepted 에 머문다.
+**Phase 4 제품 판정 (2026-10-03, 단일 cutover — worktree `adr248-4e` 에 누적 후 main 1회 병합)**: G3 실제 Builder live — base 63/64 · axis 374/386 · state 75/75 PASS, FAIL 0 · Preview 결함 추종 0 ([base](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-phase4-g3-live-base.json) · [axis](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-phase4-g3-live-axis.json) · [state](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-phase4-g3-live-state.json) · [child](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-phase4-g3-live-child.json)). 남은 칸은 판정 불가 사유로 기록한다: Icon 7 UNVERIFIED (구 시나리오의 아이콘 이름 미기록), axis NOT_RUN 6 (Popover · TagGroup 의 axis prop 이 계약에 없고 구 앱만 소비), child UNVERIFIED 33 · NOT_RUN 1 (구 child 캡처 부재, geometry · Canvas↔DOM 은 33 통과). G4 live 15/15 ([근거](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/248-phase4-g4-live.json) — 생성·편집·undo/redo·저장·새로고침, v2 zip·JSON 교환, 구 포맷 명시 거부, 강제 실패·탭 충돌·전환, events/actions mirror store 미생성·data 세 store 보존, publish 진입점 명시 실패, `apps/publish` diff 0; 구 경로 삭제 뒤 재실행 15/15). G5 PASS ([근거](../design/248-phase4-g5-evidence.md) — 5k 제품 경로 카운트, 저장 byte 5/5, 구 `2a5c97099` production 대조 paired p95 36/36, heap 9/9, WebKit 4/4, initial bundle Builder 1,228,752 · Preview 394,104; Preview 부팅 JS 645,249 B 는 사용자 판정 (a) 2026-10-03 으로 ADR-201 정의 (정적 initial) 기준 PASS, 상한 변경 없음). G6 Builder import graph 의 구 모듈 진입 0 (breakdown 4e-13-3 — 삭제 1~3차 승인분). Builder 전환은 이로써 완료이며 Status 는 아래 전이 규칙대로 Accepted 에 머문다.
 
-**범위 정정 (사용자 2026-09-29)**: 외부 `.pen` 교환은 G4 필수 조건과 Phase 3 차단 항목에서 제외한다. G0의 `.pen` 표본 5개·해시·구 앱 교환 결과([pen-interchange.json](../design/248-baseline/pen-interchange.json))는 역사적 기준선으로 보존하고 수정하지 않는다. Phase 3에서 수행한 Pencil 시험(표본 3개 직접 의미 왕복, `sample-descendants.pen`·`sample-imports.pen`의 명시 오류, 유효 descendants·imports fixture 왕복)은 수행 기록으로만 남기며 G4 PASS 근거로 계산하지 않는다. G4는 새 catalog 포맷의 IDB·JSON·폴더 저장, refresh, export/import, 실패·충돌 검증으로 판정한다.
+**범위 정정 (사용자 2026-09-29)**: 외부 `.pen` 교환은 G4 필수 조건과 Phase 3 차단 항목에서 제외한다. G0의 `.pen` 표본 5개·해시·구 앱 교환 결과(pen-interchange.json (로컬))는 역사적 기준선으로 보존하고 수정하지 않는다. Phase 3에서 수행한 Pencil 시험(표본 3개 직접 의미 왕복, `sample-descendants.pen`·`sample-imports.pen`의 명시 오류, 유효 descendants·imports fixture 왕복)은 수행 기록으로만 남기며 G4 PASS 근거로 계산하지 않는다. G4는 새 catalog 포맷의 IDB·JSON·폴더 저장, refresh, export/import, 실패·충돌 검증으로 판정한다.
 
 **Gate 판정 시점 (사용자 2026-09-29)**: Phase 3은 새 runtime의 독립 소비자 검증과 전환 준비까지다. Phase 3의 resolver·Canvas·DOM binding은 Phase 4에서 그대로 쓰는 제품 경로 코드이며 시험 전용 binding을 두지 않는다. 제품 Builder save/refresh·publish 진입점·production paired G5·실제 Builder live G3처럼 전환 후에만 측정 가능한 항목은 Phase 4의 단일 cutover 변경 안에서 검증하고, gate 통과 전 배포·완료 판정은 하지 않는다. G3의 범위와 HC6 수치는 완화하지 않으며, 전환 전 근거(Phase 3)와 제품 연결 후 최종 판정(Phase 4)을 구분해 기록한다.
 
@@ -285,11 +282,11 @@ Preview iframe 은 사용자 지시로 열지 않았다 (unit + 사용자 확인
 - 문서 모델에 의존하는 Builder·Preview·저장·AI·도구 전반을 바꾸는 큰 작업이다.
 - template 참조·override·history의 의미와 library 버전 호환을 새 모델에서 다시 검증해야 한다.
 - 새 포맷은 기존 프로젝트 JSON/폴더와 호환되지 않는다. 현재 보존 대상이 없다는 전제에 의존한다.
-- Publish 후속 전까지 Builder에서 publish 링크를 쓸 수 없고, shared canonical 타입이 Publish 전용으로 남는다. Implemented도 그때까지 보류된다.
-- graph와 data store가 별도 저장·history라 두 쪽을 함께 바꾸는 조작의 원자성은 기존 수준에 머문다.
+- 전환 중에는 Publish 연결을 보류했다. 2026-10-04에 Publish도 catalog 문서를 읽도록 전환했다.
+- 당시 별도 저장하던 데이터 정의는 ADR-286에서 문서에 통합했다. API 결과 행은 실행 상태로 남는다.
 
 ### 기존 ADR 관계와 완료 시 문서 정합
 
-ADR-116/122의 canonical storage/runtime 형식, ADR-142/912의 canonical reusable 결합 및 잔존 spec 결정은 Builder 전환 완료 시 해당 범위가 대체된다. ADR-131의 data store 경계, ADR-184의 쓰기 순서·history 의무, ADR-198의 시각 검증, ADR-235의 저장 안전성, ADR-246의 측정 원칙은 새 모델에 맞춰 유지한다. 기존 ADR 전체의 다른 결정을 일괄 폐기하지 않는다.
+[ADR-116](116-canonical-document-ssot-transition.md)과 [ADR-122](122-canonical-only-runtime-legacy-mirror-removal.md)의 이전 문서 저장·실행 형식은 교체됐다. [ADR-142](142-starter-spec-component-system-cutover.md)와 [ADR-912](912-rac-pencil-rebuild-cutover.md)의 바인딩과 시각 규칙은 유지하고, 이전 재사용 문서에 대한 의존과 별도의 spec 경로는 제거했다.
 
-Phase 4 로 Builder 전환은 완료됐다 (2026-10-03). Publish 가 아직 canonical 을 읽으므로 과거 ADR 상태와 저장소 공통 runtime 규칙은 Implemented 판정 때 함께 바꾼다 — Builder 범위의 규칙 문서 (`state-management` · `ssot-hierarchy` 의 Builder 서술) 정리는 후속 항목으로 둔다. 완료 시 부분 대체 범위를 명시하고 `ssot-hierarchy`(잔존 spec 예외 제거)·`state-management`·runtime 계약·README·CHANGELOG를 실제 코드와 맞춘다. 이 문서의 존재만으로 현행 canonical 쓰기 계약의 우회를 허용하지 않는다.
+현재 변경 순서는 [상태 관리 규칙](../../../.claude/rules/state-management.md), 화면별 역할은 [세 영역의 책임](../../../.claude/rules/ssot-hierarchy.md)을 따른다. 저장과 교환은 [공용 구현](../../../packages/shared/src/catalog/runtime/exchange.ts), 시각 비교는 [G3](../../../apps/builder/tests/adr248-g3/), 성능 비교는 [측정 규칙](../../../.claude/rules/measurement-validity.md)에서 확인한다.

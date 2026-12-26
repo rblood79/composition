@@ -2,10 +2,8 @@ import { safeStorage } from "./safeStorage";
 /**
  * Settings 의 Page layout (배치 방향) · Page gap 의 localStorage 전용 저장.
  *
- * `canvasSettings` slice 는 비영속 (root store 에 persist 미들웨어 없음) 이라 액션바
- * 설정 (`actionBarStorage`) 과 같은 채널로 두 필드만 따로 읽고 쓴다. 페이지 위치 자체는
- * 문서 (canonical `pagePositions`, ADR-177) 가 갖고, 이 값은 다음 배치 연산 (정렬 ·
- * 페이지 추가) 의 입력이다 — 뷰포트 chrome 설정 계열.
+ * 이 저장소에는 방향과 간격만 둔다. 실제 좌표는 공용 `pagePlacement.ts`에서
+ * 페이지 순서와 프레임 크기, 배치 설정을 입력으로 계산한다 (ADR-232).
  *
  * 모든 접근은 try/catch — 사설 창·저장소 차단·파싱 실패는 기본값으로 흡수한다.
  */

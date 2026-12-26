@@ -1,5 +1,7 @@
 # ADR-027: Canvas Inline Text Editing (WebGL 위 텍스트 직접 편집)
 
+> **현행 구현** Canvas의 글자 측정과 줄바꿈은 [텍스트 측정](../../../apps/builder/src/builder/catalogRuntime/textMeasure.ts)과 [세그먼트 캐시](../../../apps/builder/src/builder/workspace/canvas/utils/canvas2dSegmentCache.ts)에서 확인한다. 편집과 글자 범위 서식은 [Canvas 편집기](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogTextEditor.tsx)와 [텍스트 구간](../../../packages/shared/src/catalog/document/textRuns.ts)이 담당한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented (2026-09-20) — Phase A+B+C (TextEditOverlay + Quill + 멀티페이지 좌표 보정 + 컴포넌트 텍스트 편집) + **Phase D 전환 무결성** (2026-09-20 "리치 텍스트" 에서 재정의 — §Phase D): D0 캔버스 변위 차단 `bdd55079d` · D1 wrap 파리티 `a91f1a7d5` · D2 정렬 파리티 `a7fb02034` · D3 타입 8 × 줌 2 픽셀 게이트 16/16 `063b787eb` + 사용자 참관 live (아래 §Live Exercise). 리치 텍스트·툴바는 보류 (재개 조건: canonical 텍스트 모델 ADR 선행).
@@ -101,7 +103,7 @@ composition는 CanvasKit/Skia WASM 기반 캔버스 렌더러를 사용한다. �
 | **Framer**  | Canvas 위 contenteditable, 줌/팬 동기화                |
 | **Webflow** | DOM 직접 편집 (Canvas가 DOM 기반)                      |
 
-### Pencil 구현 분석 (참조: `docs/pencil-extracted/`)
+### Pencil 구현 분석
 
 Pencil은 다음 패턴으로 구현:
 
@@ -471,7 +473,7 @@ store.cancelTextEditing() → 원본 복원, DOM 오버레이 제거, Skia 복�
 
 Pencil은 중앙 집중 좌표 기반 히트 테스트로 이 문제가 원천적으로 없다. Phase 0에서 이벤트 시스템을 Pencil 방식으로 리팩토링하여 Phase A의 더블클릭 감지를 안정적으로 동작시킨다.
 
-### Pencil 이벤트 아키텍처 (참조: `docs/pencil-extracted/engine/07_scenegraph.txt`)
+### Pencil 이벤트 아키텍처
 
 ```
 IdleState.onPointerDown (중앙 핸들러)
@@ -599,7 +601,7 @@ useEffect(() => {
 
 ## Pencil 텍스트 편집 구현 분석 (역공학)
 
-> 소스: `docs/pencil-extracted/` — Pencil Desktop v1.1.10 역공학 추출물
+> 당시 분석 대상은 Pencil Desktop v1.1.10의 로컬 번들이었다.
 
 ### 아키텍처 개요
 
@@ -804,7 +806,7 @@ return (
 
 ## 참조
 
-- Pencil 구현 분석: `docs/pencil-extracted/` (engine/07, 11, 12, 13, 14, ui/19)
+- [후속 버전의 렌더링과 UI 조사](../../explanation/research/PEN_V1.2.1_RENDERING_UIUX_ANALYSIS.md)
 - Pencil vs composition 비교: `docs/legacy/PENCIL_VS_XSTUDIO_UI_UX.md`
 - Skia 텍스트 렌더링: `apps/builder/src/builder/workspace/canvas/skia/nodeRenderers.ts`
 - Spec 텍스트 스타일: `apps/builder/src/builder/workspace/canvas/skia/specTextStyle.ts`

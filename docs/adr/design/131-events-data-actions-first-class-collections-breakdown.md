@@ -6,12 +6,12 @@
 
 `adr-writing.md` §"ADR Fork / 분리 결정 시 framing checkpoint" 통과 lock-in.
 
-| #   | 질문                          | 답                                                                                                                                                                                                                                                                                                                                                                           |
+| # | 질문 | 답 |
 | --- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------- |
-| 1   | base / 응용 분류              | **응용**. ADR-116 canonical schema = base (`CompositionDocument` 구조 자체). 본 ADR = §3 Extension namespace 결정의 supersede. 단 사용자 framing 상 "완전 신규 ADR" 형식 (partial supersede header 마커 대신 본문 supersede 명시)                                                                                                                                            |
-| 2   | schema 직교성                 | **직교 아님**. ADR-116 §3 (`x-composition.events                                                                                                                                                                                                                                                                                                                             | actions | dataBinding`) 와 본 ADR (`document.events | data | actions`) 는 같은 영역 — events/actions/dataBinding 의 storage location. 본 ADR 이 ADR-116 §3 partial supersede |
-| 3   | baseline framing reverse 검증 | **reverse 정당**. ADR-116 §3 근거 ("Pencil-compatible core 와 분리 → namespace extension") 은 일관되나, 사용자 정정 ("Pencil format 에는 events/databinding 이 없다") + Pencil 정통 조사 (`docs/pencil-copy/format-model.md` top-level = `version` / `children` / `themes` / `variables` 만) 결과 더 본질적 정합 = root collection 분리 (ADR-110 themes/variables 패턴 정합) |
-| 4   | codex 3차 미루지 말 것        | 본 ADR 본문 + design land 직후 codex 1차 진입 예정 — Phase 0 inventory + Phase 1 schema 결정 동시 review                                                                                                                                                                                                                                                                     |
+| 1 | base / 응용 분류 | **응용**. ADR-116 canonical schema = base (`CompositionDocument` 구조 자체). 본 ADR = §3 Extension namespace 결정의 supersede. 단 사용자 framing 상 "완전 신규 ADR" 형식 (partial supersede header 마커 대신 본문 supersede 명시) |
+| 2 | schema 직교성 | **직교 아님**. ADR-116 §3 (`x-composition.events                                                                                                                                                                                                                                                                                                                             | actions | dataBinding`) 와 본 ADR (`document.events | data | actions`) 는 같은 영역 — events/actions/dataBinding 의 storage location. 본 ADR 이 ADR-116 §3 partial supersede |
+| 3 | baseline framing reverse 검증 | **reverse 정당**. ADR-116 §3 근거 ("Pencil-compatible core 와 분리 → namespace extension") 은 일관되나, 사용자 정정 ("Pencil format 에는 events/databinding 이 없다") + Pencil 정통 조사 ([당시 문서 형식 조사](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/format-model.md) top-level = `version` / `children` / `themes` / `variables` 만) 결과 더 본질적 정합 = root collection 분리 (ADR-110 themes/variables 패턴 정합) |
+| 4 | codex 3차 미루지 말 것 | 본 ADR 본문 + design land 직후 codex 1차 진입 예정 — Phase 0 inventory + Phase 1 schema 결정 동시 review |
 
 ### 사용자 explicit confirm 이력
 
@@ -26,7 +26,7 @@
 
 ## 2. Pencil 정통 조사 evidence
 
-`docs/pencil-copy/format-model.md` 기준 Pencil `.pen` Format (version 2.6 / 2.8):
+[당시 문서 형식 조사](https://github.com/rblood79/composition/blob/09fba365a41db4ba2f14c63a7c3af7d6a53cce34/docs/pencil-copy/format-model.md) 기준 Pencil `.pen` Format (version 2.6 / 2.8):
 
 ### Top-Level 키
 

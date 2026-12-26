@@ -1,5 +1,7 @@
 # ADR-209: 차트별 편집 경험과 Canvas·Recharts 런타임 분리
 
+> **현행 구현** 공용 계산은 [rendering의 차트 모듈](../../../packages/rendering/src/chart/), 속성은 [Chart 바인딩](../../../packages/shared/src/catalog/bindings/Chart.binding.ts), DOM 구현은 [RechartsChart](../../../packages/shared/src/components/chart/RechartsChart.tsx)에서 찾는다. [추가 설계](../352-chart-presentation-interaction-data.md)는 진행 중이다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-10. P0~~P5 및 후속 F0~~F5 완료, G0~~G6 PASS. 최신 제품 검증 revision은 `651c2a363`. 사용자의 B안 승인으로 Builder/Preview 전체 초기 번들에만 한시적 상한을 적용한다. [승인 조건과 종결 근거](../design/209-chart-followup-repair-breakdown.md#108-b안-승인-및-g5g6f5-종결-2026-09-10).
@@ -159,7 +161,7 @@ Builder는 정적 Canvas와 동적 Properties를 담당한다. Preview/Publish�
 
 ## 실행 기록
 
-- 2026-09-09 P0: 실제 Recharts 3.10.1 Chromium 9/9 및 타입 검사 PASS. [입력·매핑·baseline·데이터 결선 inventory](../evidence/209-p0-recharts-spike.md). 기존 초기 번들 초과 처리는 미확정이며 G5 미실행. P1 착수.
+- 2026-09-09 P0: 실제 Recharts 3.10.1 Chromium 9/9 및 타입 검사 PASS. 입력·매핑·baseline·데이터 결선 inventory (로컬 `evidence/209-p0-recharts-spike.md`). 기존 초기 번들 초과 처리는 미확정이며 G5 미실행. P1 착수.
 
 - 2026-09-09 P1/P2: 공통 row/layout/descriptor 계약, Charts 6종 생성·조건부 Properties·프리셋·Undo/Redo·검색/재열기 구현. G1/G2 PASS.
 - 2026-09-09 P3/P4: 공통 collection provider와 JSON envelope, 실제 native Recharts 6종으로 전환. production Preview/독립 Publish의 전체 행·빈 값·오류·업데이트를 확인했다. 기본 Chromium 140건+실제 CSS/Skia token 24건, DPR2/dark/reduced-motion 149건 PASS. G3/G4 PASS.
@@ -172,4 +174,4 @@ Builder는 정적 Canvas와 동적 Properties를 담당한다. Preview/Publish�
 
 ### Live Exercise
 
-전용 Chrome Builder에서 Charts 6종 생성·조건부 속성·프리셋·종류 변경·Undo/Redo·리로드, 추가된 차트 행 수정/삭제/Undo 후 저장 값과 console 0을 확인했다. production Preview/독립 Publish에서 API·DataTable·static rows 갱신과 201/5000행 보존, 빈 값/오류, dark·키보드 tooltip을 확인했다. [실행 조건과 근거](../evidence/209-execution-live.md). 로그인된 production Builder 부트는 2026-09-10 후속 F4에서 통과했고 `651c2a363`에서도 9/9로 확인했다. 같은 revision T13은 13/13이며 canonical write/console error 0이다. Settings 실제 한국어 선택·reload·Export를 포함한 Series 흐름도 21/21로 확인했다. 전체 번들 기준 결정은 [후속 §10.7](../design/209-chart-followup-repair-breakdown.md#107-최신-제품-revision-재검증-2026-09-10--f5-준비)을 따른다.
+전용 Chrome Builder에서 Charts 6종 생성·조건부 속성·프리셋·종류 변경·Undo/Redo·리로드, 추가된 차트 행 수정/삭제/Undo 후 저장 값과 console 0을 확인했다. production Preview/독립 Publish에서 API·DataTable·static rows 갱신과 201/5000행 보존, 빈 값/오류, dark·키보드 tooltip을 확인했다. 실행 조건과 근거 (로컬 `evidence/209-execution-live.md`). 로그인된 production Builder 부트는 2026-09-10 후속 F4에서 통과했고 `651c2a363`에서도 9/9로 확인했다. 같은 revision T13은 13/13이며 canonical write/console error 0이다. Settings 실제 한국어 선택·reload·Export를 포함한 Series 흐름도 21/21로 확인했다. 전체 번들 기준 결정은 [후속 §10.7](../design/209-chart-followup-repair-breakdown.md#107-최신-제품-revision-재검증-2026-09-10--f5-준비)을 따른다.

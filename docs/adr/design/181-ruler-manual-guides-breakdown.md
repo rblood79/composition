@@ -6,26 +6,26 @@
 ## §1. 문제 정의 확인 (fork checkpoint — 신규 주제, fork 아님)
 
 - 완전 신규 주제 ADR — 기존 ADR 분리/fork 아님 (adr-writing.md Phase 0 게이트 해당 없음).
-- 선행 계약 승계: [ADR-176](../completed/176-canvas-authoring-gesture-and-page-position-optimization.md) (transient presentation + finish-only commit), [ADR-177](../completed/177-page-position-document-data.md) (canonical additive 필드 + 비-element 히스토리 entry 5계층), [ADR-179](../completed/179-snap-alignment-guides.md) (`resolveSnappedPosition` 순수 함수 + 후보 수집 드래그당 1회).
+- 선행 계약 승계: [ADR-176](../completed/176-canvas-authoring-gesture-and-page-position-optimization.md) (transient presentation + finish-only commit), [ADR-177](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/177-page-position-document-data.md) (canonical additive 필드 + 비-element 히스토리 entry 5계층), [ADR-179](../completed/179-snap-alignment-guides.md) (`resolveSnappedPosition` 순수 함수 + 후보 수집 드래그당 1회).
 - 두 산출물의 성격이 갈린다:
   - **Ruler** = 뷰포트 chrome (문서 데이터 없음 — 토글 상태만 빌더 UI 설정)
   - **수동 가이드** = 페이지 귀속 문서 데이터 (persist + undo 대상 — ADR-177 동형 5계층)
 
 ## §2. 계약 표 (Phase 0 실측 freeze — 2026-08-13)
 
-| ID  | 계약                                                                                              | 근거 위치 (2026-08-13 실측)                                                                                                                                       |
-| --- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1  | 스냅 판정 단일 진입점은 `resolveSnappedPosition` — 후보는 rect 기반 (`rectLines`)                 | `interaction/snapGuides.ts:85` (`rectLines`), `:483` (`resolveSnappedPosition`) — 소비처 2곳: `usePageDrag.ts:241`, `useDragBridge.ts:636`                        |
-| C2  | 후보 수집은 **드래그당 1회** (ADR-179 R1 대응 — 프레임 경로에서 수집 금지)                        | ADR-179 G2 실측 0.56µs(10 후보)/1.80µs(50 후보) — 판정만 프레임 경로                                                                                              |
-| C3  | 오버레이 패스는 프레임당 1회, 콘텐츠성 chrome 은 `withPageOcclusionClip` 경유                     | `skia/skiaOverlayBuilder.ts:264` — 스냅 정렬선(조작 표식)은 미적용 전례 `:750`                                                                                    |
-| C4  | 비-element 히스토리 kind 소비 지점은 **6곳** (초안 3곳 → 실측 확대, 아래 C4 표)                   | `stores/history.ts:69-70` (union), `:441-442` (DEV guard) + `history/historyActions.ts:351,761,1163,1712` + UI 2곳                                                |
-| C5  | canonical additive root 필드 + lazy write + 페이지 단위 병합 hydrate 전례                         | `composition-document.types.ts:857` (`pagePositions`) + `canonicalDocumentStore.ts:848` (`setPagePositions`)                                                      |
-| C6  | 드래그 중 canonical write 0 / finish 1회 — transient presentation 채널 전례                       | `interaction/pagePositionPresentation.ts:58,89,121,135` (begin/publish/finish/cancel) + `:45` notify (값 변경 프레임만)                                           |
-| C7  | pointerdown 진입은 BuilderCanvas capture 단일 지점                                                | `BuilderCanvas.tsx:1013` (`onPointerDownCapture`), 등록 `:1155` — 페이지 타이틀 paint-rank guard / `resolveSelectionDragIntent` 체인                              |
-| C8  | 스냅 임계 단일 상수 (screen px, zoom 환산은 호출측)                                               | `snapGuides.ts:24` `SNAP_THRESHOLD_SCREEN_PX = 5`                                                                                                                 |
-| C9  | **확정** — 가이드 좌표는 **breakpoint 별** (`pagePositions` 동형 2단 Record)                      | 페이지 크기가 breakpoint 별 (`useLayoutPublisher.ts:63` "breakpoint(pageWidth/Height)") — 공유 시 타 breakpoint 에서 페이지 rect 밖 가이드가 스냅에만 참여 (아래) |
-| C10 | **확정** — `showRulers` 기본 `false` / 가이드 **표시는 ruler 와 독립** / **조작은 ruler ON 한정** | `canvasSettings.ts:137-140` 시각 chrome 계열 전부 기본 false (`showGrid`/`showWorkflowOverlay`), 동작 보조만 true (`snapToObjects`)                               |
-| C11 | **확정** — 가이드는 `overlayVersionRef.current++` 재사용 (ruler 는 DOM 이라 Skia invalidation 대상 아님 — 2026-08-13 축 2 전환)              | `SkiaCanvas.tsx:719-726` 프레임 스냅샷 키에 `cameraX/Y/Zoom` + `overlayVersion` 동시 포함, `:785-791` renderer.render 인자                                        |
+| ID  | 계약                                                                                                                            | 근거 위치 (2026-08-13 실측)                                                                                                                                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | 스냅 판정 단일 진입점은 `resolveSnappedPosition` — 후보는 rect 기반 (`rectLines`)                                               | `interaction/snapGuides.ts:85` (`rectLines`), `:483` (`resolveSnappedPosition`) — 소비처 2곳: `usePageDrag.ts:241`, `useDragBridge.ts:636`                        |
+| C2  | 후보 수집은 **드래그당 1회** (ADR-179 R1 대응 — 프레임 경로에서 수집 금지)                                                      | ADR-179 G2 실측 0.56µs(10 후보)/1.80µs(50 후보) — 판정만 프레임 경로                                                                                              |
+| C3  | 오버레이 패스는 프레임당 1회, 콘텐츠성 chrome 은 `withPageOcclusionClip` 경유                                                   | `skia/skiaOverlayBuilder.ts:264` — 스냅 정렬선(조작 표식)은 미적용 전례 `:750`                                                                                    |
+| C4  | 비-element 히스토리 kind 소비 지점은 **6곳** (초안 3곳 → 실측 확대, 아래 C4 표)                                                 | `stores/history.ts:69-70` (union), `:441-442` (DEV guard) + `history/historyActions.ts:351,761,1163,1712` + UI 2곳                                                |
+| C5  | canonical additive root 필드 + lazy write + 페이지 단위 병합 hydrate 전례                                                       | `composition-document.types.ts:857` (`pagePositions`) + `canonicalDocumentStore.ts:848` (`setPagePositions`)                                                      |
+| C6  | 드래그 중 canonical write 0 / finish 1회 — transient presentation 채널 전례                                                     | `interaction/pagePositionPresentation.ts:58,89,121,135` (begin/publish/finish/cancel) + `:45` notify (값 변경 프레임만)                                           |
+| C7  | pointerdown 진입은 BuilderCanvas capture 단일 지점                                                                              | `BuilderCanvas.tsx:1013` (`onPointerDownCapture`), 등록 `:1155` — 페이지 타이틀 paint-rank guard / `resolveSelectionDragIntent` 체인                              |
+| C8  | 스냅 임계 단일 상수 (screen px, zoom 환산은 호출측)                                                                             | `snapGuides.ts:24` `SNAP_THRESHOLD_SCREEN_PX = 5`                                                                                                                 |
+| C9  | **확정** — 가이드 좌표는 **breakpoint 별** (`pagePositions` 동형 2단 Record)                                                    | 페이지 크기가 breakpoint 별 (`useLayoutPublisher.ts:63` "breakpoint(pageWidth/Height)") — 공유 시 타 breakpoint 에서 페이지 rect 밖 가이드가 스냅에만 참여 (아래) |
+| C10 | **확정** — `showRulers` 기본 `false` / 가이드 **표시는 ruler 와 독립** / **조작은 ruler ON 한정**                               | `canvasSettings.ts:137-140` 시각 chrome 계열 전부 기본 false (`showGrid`/`showWorkflowOverlay`), 동작 보조만 true (`snapToObjects`)                               |
+| C11 | **확정** — 가이드는 `overlayVersionRef.current++` 재사용 (ruler 는 DOM 이라 Skia invalidation 대상 아님 — 2026-08-13 축 2 전환) | `SkiaCanvas.tsx:719-726` 프레임 스냅샷 키에 `cameraX/Y/Zoom` + `overlayVersion` 동시 포함, `:785-791` renderer.render 인자                                        |
 
 ### C4 — 비-element 히스토리 kind 소비 지점 전수 (`page-guide` 추가 시 필수 대응 6곳)
 
@@ -108,8 +108,12 @@ DOM 경로는 그 비용을 **0** 으로 만들고, 참조 구현이 이미 옆�
   position: absolute;
   inset: calc(-1 * var(--dot-inset, 96px));
   pointer-events: none;
-  background-image: radial-gradient(circle, var(--dot-color) var(--dot-size), transparent …);
-  background-size: var(--dot-gap) var(--dot-gap);          /* 반복 패턴 */
+  background-image: radial-gradient(
+    circle,
+    var(--dot-color) var(--dot-size),
+    transparent …
+  );
+  background-size: var(--dot-gap) var(--dot-gap); /* 반복 패턴 */
   transform: translate3d(var(--dot-tx), var(--dot-ty), 0); /* 위상만 이동 */
 }
 ```
@@ -123,12 +127,12 @@ subscribeViewportPresentation(apply);   // Skia 카메라와 동일 채널
 
 승계할 것 4가지:
 
-| 항목             | DotBackground                                              | RulerOverlay 적용                                          |
-| ---------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| 반복 패턴 + 위상 | `background-size` + `positiveModulo(pan, gap)`             | 보조/주 눈금 2겹 `repeating-linear-gradient`, 각각 위상    |
-| 카메라 소스      | `subscribeViewportPresentation` (Skia 와 동일 — HC6)       | 동일 채널 재사용. 별도 카메라 사본 금지                   |
-| 컴포지터 규율    | 팬 중에만 `will-change`, 200ms idle 후 해제 (ADR-047)      | 동일                                                       |
-| 순수 함수 + 유닛 | `calculateDotBackgroundMetrics` + `DotBackground.test.ts`  | `calculateRulerMetrics` 동형 (gap/tx/ty/라벨 시작값)      |
+| 항목             | DotBackground                                             | RulerOverlay 적용                                       |
+| ---------------- | --------------------------------------------------------- | ------------------------------------------------------- |
+| 반복 패턴 + 위상 | `background-size` + `positiveModulo(pan, gap)`            | 보조/주 눈금 2겹 `repeating-linear-gradient`, 각각 위상 |
+| 카메라 소스      | `subscribeViewportPresentation` (Skia 와 동일 — HC6)      | 동일 채널 재사용. 별도 카메라 사본 금지                 |
+| 컴포지터 규율    | 팬 중에만 `will-change`, 200ms idle 후 해제 (ADR-047)     | 동일                                                    |
+| 순수 함수 + 유닛 | `calculateDotBackgroundMetrics` + `DotBackground.test.ts` | `calculateRulerMetrics` 동형 (gap/tx/ty/라벨 시작값)    |
 
 **도트 배경에 없는 것 하나 — 라벨.** 값이 팬에 따라 변하므로 `background-position` 트릭이 통하지 않는다. 절대 배치 `<span>` 풀(개수는 뷰포트/간격으로 고정)을 만들어 같은 `apply()` 콜백에서 `textContent` + `transform` 만 갱신한다 — DOM 생성·파괴 없음.
 
@@ -136,10 +140,10 @@ subscribeViewportPresentation(apply);   // Skia 카메라와 동일 채널
 
 **HC1(a) 충족** — `render.frame` mean 실측 (동일 카메라, 4초 × 2 왕복):
 
-| 상태 | ruler OFF | ruler ON | 증가분     |
-| ---- | --------- | -------- | ---------- |
+| 상태 | ruler OFF     | ruler ON      | 증가분            |
+| ---- | ------------- | ------------- | ----------------- |
 | idle | 0.33 / 0.36ms | 0.34 / 0.34ms | **0** (노이즈 내) |
-| 팬   | 0.35ms    | 0.32ms   | **0**      |
+| 팬   | 0.35ms        | 0.32ms        | **0**             |
 
 Skia 구현의 +0.81ms(예산 4.9%) 가 **0** 으로 소멸했다.
 
@@ -150,14 +154,14 @@ Skia 구현의 +0.81ms(예산 4.9%) 가 **0** 으로 소멸했다.
 
 live 검증 (Chrome MCP):
 
-| 항목 | 결과 |
-| --- | --- |
-| 설정 스위치 ON/OFF | 양방향 동작, OFF 시 overlay DOM·라벨 span 완전 제거 (누수 0) |
-| 좌측 패널 개폐 인셋 추종 | sidebar 281 → 48 → 281, 스트립 x 정확 추종 |
-| hover 가드 | 눈금자 위 hover 시 캔버스 hover chrome (점선 가이드라인 + 실선 아웃라인) 미발생 |
-| pointerdown 가드 | 눈금자 클릭 시 `selectedElementId`/`selectedElementIds` 불변 |
-| 페이지 0개 상태 | 눈금자 유지 (Skia 프레임 skip 과 무관 — DOM 경로에서 문제 소멸) |
-| 눈금 위상/라벨 | 팬·줌에 동기, 라벨 위치 = `pan + value*zoom - origin` 실측 일치 |
+| 항목                     | 결과                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| 설정 스위치 ON/OFF       | 양방향 동작, OFF 시 overlay DOM·라벨 span 완전 제거 (누수 0)                    |
+| 좌측 패널 개폐 인셋 추종 | sidebar 281 → 48 → 281, 스트립 x 정확 추종                                      |
+| hover 가드               | 눈금자 위 hover 시 캔버스 hover chrome (점선 가이드라인 + 실선 아웃라인) 미발생 |
+| pointerdown 가드         | 눈금자 클릭 시 `selectedElementId`/`selectedElementIds` 불변                    |
+| 페이지 0개 상태          | 눈금자 유지 (Skia 프레임 skip 과 무관 — DOM 경로에서 문제 소멸)                 |
+| 눈금 위상/라벨           | 팬·줌에 동기, 라벨 위치 = `pan + value*zoom - origin` 실측 일치                 |
 
 유닛: `rulerMetrics.test.ts` 20건 (1차 구현에서 이관 9 + 위상/라벨 신규 11).
 
@@ -200,14 +204,15 @@ live 검증 (Chrome MCP):
 - 목록 **전체**를 before/after 로 담는다 (부분 diff 아님). 생성·이동·삭제가 한 어법이 되고 `setPageGuides` 의 "목록 전체 교체" 계약과 1:1 이다. 라벨은 before/after **길이 차**로 세 어휘를 가른다 (추가/삭제/이동).
 - **§2 C4 표 6곳 전부 대응**:
 
-  | #   | 위치                                                          | 조치                                                                    |
-  | --- | ------------------------------------------------------------- | ----------------------------------------------------------------------- |
-  | 1~3 | `historyActions.ts` undo/redo/goToIndex                       | early-branch → `applyPageGuideHistoryEntry` (element 경로 진입 전)      |
-  | 4   | `historyActions.ts::syncDatabaseForEntries`                   | `continue` skip (persist 는 apply 가 자체 수행)                         |
-  | 5   | `history.ts` addEntry DEV guard                               | `entry.type !== "page-guide"` 면제 (canonicalEvents 없음이 정상)        |
-  | 6   | `historyEntryLabel.ts` + `HistoryPanel.tsx`                   | 라벨 3종 + `RulerDimensionLine` 아이콘 (눈금자 토글과 같은 기능군 표시) |
+  | #   | 위치                                        | 조치                                                                    |
+  | --- | ------------------------------------------- | ----------------------------------------------------------------------- |
+  | 1~3 | `historyActions.ts` undo/redo/goToIndex     | early-branch → `applyPageGuideHistoryEntry` (element 경로 진입 전)      |
+  | 4   | `historyActions.ts::syncDatabaseForEntries` | `continue` skip (persist 는 apply 가 자체 수행)                         |
+  | 5   | `history.ts` addEntry DEV guard             | `entry.type !== "page-guide"` 면제 (canonicalEvents 없음이 정상)        |
+  | 6   | `historyEntryLabel.ts` + `HistoryPanel.tsx` | 라벨 3종 + `RulerDimensionLine` 아이콘 (눈금자 토글과 같은 기능군 표시) |
 
   6곳 중 타입 시스템이 잡아 주는 것은 아이콘 맵(`Record<HistoryEntry["type"], LucideIcon>` 완전성) **하나뿐**이라 나머지 5곳을 정적 가드로 고정했다.
+
 - **개정 카운터** `interaction/pageGuideRevision.ts` 신설 — 문서를 바꾼 쪽이 bump, `SkiaCanvas` 가 구독해 `overlayVersionRef.current++`. **`invalidateContent()` 는 부르지 않는다** (C11 — 가이드는 오버레이 패스 전용이라 content surface 무관. `pagePositionPresentation` 구독이 content 까지 무효화하는 것과 갈리는 지점이고, 이 비대칭을 정적 가드가 잠근다).
 - **기록 진입점** `viewport/pageGuideActions.ts` 신설 (`pageLayoutActions.ts` 동형 층) — `commitPageGuideChanges` 가 히스토리 1 entry + canonical batch + persist + 개정 bump 를 한 묶음으로 낸다. 변경 없는 항목은 걸러내고 전부 없으면 **아무것도 하지 않는다** (빈 entry 는 Cmd+Z 가 무반응인 구간을 만든다). Phase 5 가 호출한다.
 - 검증:
@@ -238,12 +243,12 @@ live 검증 (Chrome MCP):
 - **이동은 소속 페이지를 바꾸지 않는다.** 가이드 좌표가 페이지-로컬(C9)이라 페이지를 넘나들면 한 드래그 안에서 기준계가 갈린다. 포인터가 다른 페이지 위로 가도 원래 페이지 좌표계로 계속 읽는다.
 - **가드는 예고대로 소멸하지 않았다** — 4곳 처리, 그중 2곳은 Phase 1 에서 이미 반영:
 
-  | 리스너                                   | 조치                                                             |
-  | ---------------------------------------- | ---------------------------------------------------------------- |
-  | 컨테이너 `pointerdown` capture           | `isRulerEventTarget` 조기 반환 (Phase 1)                         |
-  | `window` pointermove — hover             | 조기 반환 + `clearHover()` (Phase 1)                             |
-  | 컨테이너 `onContextMenu`                 | `isRulerEventTarget` 조기 반환 (Phase 5 — 씬 좌표 환산 시 스트립 아래 요소가 잡힌다) |
-  | 컨테이너 `onPointerDown` bubble          | **그대로** — 눈금자 드래그 중에도 컨테이너 포커스는 필요하다     |
+  | 리스너                          | 조치                                                                                 |
+  | ------------------------------- | ------------------------------------------------------------------------------------ |
+  | 컨테이너 `pointerdown` capture  | `isRulerEventTarget` 조기 반환 (Phase 1)                                             |
+  | `window` pointermove — hover    | 조기 반환 + `clearHover()` (Phase 1)                                                 |
+  | 컨테이너 `onContextMenu`        | `isRulerEventTarget` 조기 반환 (Phase 5 — 씬 좌표 환산 시 스트립 아래 요소가 잡힌다) |
+  | 컨테이너 `onPointerDown` bubble | **그대로** — 눈금자 드래그 중에도 컨테이너 포커스는 필요하다                         |
 
 - **히트 판정은 "포인터가 올라간 페이지" 의 가이드만** 본다. 겹친 페이지에서 아래 가이드는 위 페이지에 가려 보이지 않으므로(Phase 4 occlusion) 히트도 되면 안 된다 — §8.5 paint↔hit 대칭. 페이지 판정은 호출부의 `resolveTopPageIdAtPoint` 가 하고 `resolveGuideHit` 에는 페이지 간 우선순위 규칙이 **없다** (두 곳에 순서 규칙이 생기면 갈린다). 좌표 변환은 렌더(`buildPageGuideTargets`)와 같은 식(`buildGuideHitTargets`).
 - **C10 진입 게이트**: `showRulers === false` 면 히트 판정 자체를 하지 않는다 — 눈금자 OFF 에서 pointer 체인은 ADR-181 이전과 **바이트 동등**하다. hover 커서 리스너도 같은 조건에서만 붙어, 기본 세션에는 pointermove 리스너가 아예 없다.
@@ -272,23 +277,23 @@ live 검증 (Chrome MCP):
 
 ### Phase 7 — 검증 종결 (Gates 전수) — **Implemented 2026-08-14**
 
-| Gate | 결과 | 실측                                                                                                                                                                                                                     |
-| ---- | :--: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| G1   | PASS | Shift+R 토글 → 스트립 드래그 생성(local 194) → Cmd+Z 소거 → Cmd+Shift+Z 복원 → 이동(194→313) → Cmd+Z/Shift+Z 왕복 → 스트립 복귀 삭제 → Cmd+Z 복원 → **새로고침 후 313 유지**. 패널 라벨 3종 정상                        |
-| G2   | PASS | ruler OFF: pointer 체인이 ADR-181 이전과 **바이트 동등**(C10 게이트가 전 분기를 감싼다). ruler ON + **가이드 0** 문서에서 실제 클릭 선택 정상(`ref` 선택). 캔버스 suite 1103 passed                                       |
-| G3   | PASS | 페이지 드래그가 가이드(scene 770)에 **정확히 770** 착지, 가이드 제거 후 같은 드래그는 773.39(raw) — 대조군 분리. spacing 미오염 유닛 + rect 스냅 유닛 32 passed                                                          |
-| G4   | PASS | 겹친 페이지에서 아래 가이드가 위 body 를 가로지르지 않음(세로 전면 가림 / 가로는 겹친 구간만 절단), 페이지 rect 에서 절단, breakpoint 전환 시 목록 교체(mobile 4 → desktop 0)                                            |
-| G5   | PASS | 아래 §Gate 5 실측                                                                                                                                                                                                          |
-| G6   | PASS | type-check 0 new violation / 전체 3337 passed (실패 2건은 **선행 결함** — 아래)                                                                                                                                            |
+| Gate | 결과 | 실측                                                                                                                                                                                             |
+| ---- | :--: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| G1   | PASS | Shift+R 토글 → 스트립 드래그 생성(local 194) → Cmd+Z 소거 → Cmd+Shift+Z 복원 → 이동(194→313) → Cmd+Z/Shift+Z 왕복 → 스트립 복귀 삭제 → Cmd+Z 복원 → **새로고침 후 313 유지**. 패널 라벨 3종 정상 |
+| G2   | PASS | ruler OFF: pointer 체인이 ADR-181 이전과 **바이트 동등**(C10 게이트가 전 분기를 감싼다). ruler ON + **가이드 0** 문서에서 실제 클릭 선택 정상(`ref` 선택). 캔버스 suite 1103 passed              |
+| G3   | PASS | 페이지 드래그가 가이드(scene 770)에 **정확히 770** 착지, 가이드 제거 후 같은 드래그는 773.39(raw) — 대조군 분리. spacing 미오염 유닛 + rect 스냅 유닛 32 passed                                  |
+| G4   | PASS | 겹친 페이지에서 아래 가이드가 위 body 를 가로지르지 않음(세로 전면 가림 / 가로는 겹친 구간만 절단), 페이지 rect 에서 절단, breakpoint 전환 시 목록 교체(mobile 4 → desktop 0)                    |
+| G5   | PASS | 아래 §Gate 5 실측                                                                                                                                                                                |
+| G6   | PASS | type-check 0 new violation / 전체 3337 passed (실패 2건은 **선행 결함** — 아래)                                                                                                                  |
 
 #### Gate 5 실측 (HC1)
 
 측정법은 **ON/OFF 순서 교대 4쌍 × 2s** — Phase 4 에서 단발 A/B 가 +1.26% 를 냈다가 교대 반복에서 사라진 전례가 있어 이 방식으로 고정한다.
 
-| 항목                                  | OFF   | ON    | 증가분             | 예산 대비 |
-| ------------------------------------- | ----- | ----- | ------------------ | --------- |
-| (a) ruler ON/OFF (가이드 0), p50      | 4.075 | 4.100 | +0.025ms           | **0.15%** |
-| (a) 가이드 **20개** (2 페이지), p50   | 4.125 | 4.150 | +0.025ms           | **0.15%** |
+| 항목                                | OFF   | ON    | 증가분   | 예산 대비 |
+| ----------------------------------- | ----- | ----- | -------- | --------- |
+| (a) ruler ON/OFF (가이드 0), p50    | 4.075 | 4.100 | +0.025ms | **0.15%** |
+| (a) 가이드 **20개** (2 페이지), p50 | 4.125 | 4.150 | +0.025ms | **0.15%** |
 
 - (a′) **will-change 수명 확인**: 팬 전 `auto` → 팬 중 `background-position` → idle 120ms 유지 → **idle 300ms 후 `auto` 복귀**. 팬이 건드리는 속성은 스트립 `background-position` 과 라벨 `transform` 둘뿐 (레이아웃 속성 0).
   - **미검증 잔여**: 실제 paint flashing 계측은 DevTools Rendering 패널이 필요해 MCP 로 구동할 수 없었다. 속성 수준(컴포지터 친화 속성만 변경) + will-change 수명까지만 확인했다.
@@ -302,14 +307,14 @@ live 검증 (Chrome MCP):
 
 ## §4. Gate 상세 (ADR 본문 Gate 표의 실행 절차)
 
-| Gate | 절차                                                                                                                                                                                          |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| G1   | live: 설정 스위치·Shift+R 토글 → ruler 스트립 드래그 생성 → 가이드 이동 → ruler 복귀 삭제 → 각 조작 Cmd+Z/Cmd+Shift+Z 왕복 → 새로고침 배치 유지                                              |
-| G2   | **ruler OFF 이면 가이드 유무와 무관하게** 기존 선택/드래그/더블클릭/페이지 타이틀 유닛 전수 GREEN + live 스모크 (경로 무변경 — C10 진입 게이트로 강화). ruler ON + 가이드 0 문서도 동일 단언  |
-| G3   | 요소·페이지 드래그가 가이드 라인에 흡착 (live) + 기존 rect 스냅 유닛 GREEN + spacing 판정에 가이드 미참여 유닛                                                                                |
-| G4   | 겹친 페이지에서 아래 페이지 가이드가 위 페이지 body 위 미표시 (live) + 가이드가 페이지 rect 밖 미유출 + breakpoint 전환 시 타 breakpoint 가이드 미표시 (C9)                                   |
+| Gate | 절차                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1   | live: 설정 스위치·Shift+R 토글 → ruler 스트립 드래그 생성 → 가이드 이동 → ruler 복귀 삭제 → 각 조작 Cmd+Z/Cmd+Shift+Z 왕복 → 새로고침 배치 유지                                                                                                                                                                                                                                                     |
+| G2   | **ruler OFF 이면 가이드 유무와 무관하게** 기존 선택/드래그/더블클릭/페이지 타이틀 유닛 전수 GREEN + live 스모크 (경로 무변경 — C10 진입 게이트로 강화). ruler ON + 가이드 0 문서도 동일 단언                                                                                                                                                                                                        |
+| G3   | 요소·페이지 드래그가 가이드 라인에 흡착 (live) + 기존 rect 스냅 유닛 GREEN + spacing 판정에 가이드 미참여 유닛                                                                                                                                                                                                                                                                                      |
+| G4   | 겹친 페이지에서 아래 페이지 가이드가 위 페이지 body 위 미표시 (live) + 가이드가 페이지 rect 밖 미유출 + breakpoint 전환 시 타 breakpoint 가이드 미표시 (C9)                                                                                                                                                                                                                                         |
 | G5   | **성능 (HC1)**: (a) `__composition_PERF__.snapshotAll()` 의 `render.frame` 이 ruler ON/OFF 로 **불변** (ruler=DOM 이므로 Skia 증가분 0) + 가이드 20개 문서의 Skia 오버레이 증가분 1% 이하. (a′) 팬 중 ruler 레이어 리페인트 0 (DevTools Rendering → Paint flashing) + `will-change` 가 idle 에서 해제되는지. (c) 가이드 드래그 100 move 재현에서 canonical write/히스토리/persist 각 0 (finish 1회) |
-| G6   | type-check + 신규 유닛·정적 가드 PASS + CHANGELOG (Implemented 승격 시)                                                                                                                       |
+| G6   | type-check + 신규 유닛·정적 가드 PASS + CHANGELOG (Implemented 승격 시)                                                                                                                                                                                                                                                                                                                             |
 
 ## §5. BC 수식화
 

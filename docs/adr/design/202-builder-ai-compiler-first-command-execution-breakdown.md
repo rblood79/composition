@@ -475,7 +475,7 @@ node apps/builder/scripts/adr209-bundle-closure.mjs --repo . --dist /private/tmp
 node apps/builder/scripts/adr202-bundle-gate.mjs --before-builder /private/tmp/adr202-frozen-before-builder.json --before-preview /private/tmp/adr202-frozen-before-preview.json --after-builder /private/tmp/adr202-frozen-after-builder.json --after-preview /private/tmp/adr202-frozen-after-preview.json --manifest /private/tmp/adr202-frozen-after-dist/.vite/manifest.json --out /private/tmp/adr202-bundle-frozen-gate.json
 ```
 
-검증용 프로젝트와 상세 로그는 [실행 evidence](../evidence/202-execution-live.md)에 묶었다.
+검증용 프로젝트와 상세 로그는 실행 evidence (로컬 `evidence/202-execution-live.md`)에 묶었다.
 
 ### 시각 검증에서 추가로 수리한 fill 경계
 

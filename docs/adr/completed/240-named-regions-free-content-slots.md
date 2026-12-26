@@ -1,8 +1,10 @@
 # ADR-240: 이름 영역 · 자유 내용 slot — Card · Dialog · Popover · Tooltip instance 의 영역 채우기
 
+> **현행 구현** 원본과 인스턴스는 [문서 항목](../../../packages/shared/src/catalog/document/types.ts)으로 표현한다. [인스턴스별 재정의](../../../packages/shared/src/catalog/commands/instanceOverrides.ts)와 [원본 해석](../../../packages/shared/src/catalog/resolution/resolver.ts), [Local 페이지의 원본 위치](279-component-origin-on-local-page.md)를 기준으로 읽는다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
-Implemented — 2026-09-24 (worktree `adr-240` Phase 0~3 / G0~G4 같은 날 종결 · main merge `a0ecd2004` — [실행 기록](../design/240-named-regions-free-content-slots-breakdown.md#5-실행-기록)) · Accepted — 2026-09-24 (사용자 지시 "240 Accepted 승격", Codex 리뷰 판독 1 + 수리 검증 1 종결 후 · worktree `adr-240`) · Proposed — 2026-09-24
+Implemented — 2026-09-24 (worktree `adr-240` Phase 0~~3 / G0~~G4 같은 날 종결 · main merge `a0ecd2004` — [실행 기록](../design/240-named-regions-free-content-slots-breakdown.md#5-실행-기록)) · Accepted — 2026-09-24 (사용자 지시 "240 Accepted 승격", Codex 리뷰 판독 1 + 수리 검증 1 종결 후 · worktree `adr-240`) · Proposed — 2026-09-24
 
 G3 는 사용자 판정으로 닫았다 (2026-09-24): 1차 A/B (240 전 빌드 대조, Card 50 · Dialog 20 · 채움 3) 에서 Dialog origin 편집 `scene.build` +2.1 ms 로 미달 → "최적화 먼저" → 채운 영역을 새로 만들 때마다 결과 문서 전체를 훑던 빈 지우기 스캔을 생략 (scene 결과 byte 동일) → 네 조작 모두 base 보다 빠름 (−0.1 ~ −1.9 ms). G4 에서 사용자 저장 history 모양 (Components body 전체 스냅샷) 의 Undo 가 origin 을 240 전 구조로 되돌리는 결함 (F28) 을 찾아 재생 시점 영역 이관으로 수리했다. initial 번들 +3,170 / +1,305 B (main 이 이미 ADR-201 상한 초과 — 사용자 판정 merge 진행).
 

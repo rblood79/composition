@@ -1,5 +1,7 @@
 # ADR-067: 스타일 패널 Skia-native Read Path 전환 (Jotai 제거)
 
+> **현행 구현** 스타일 편집은 [입력 처리](../../../apps/builder/src/builder/catalogRuntime/styleFields.ts)와 [문서 명령](../../../packages/shared/src/catalog/commands/setFields.ts)을 거친다. 현재 저장 형태와 화면에서 읽는 순서는 [스타일 규칙](../../../.claude/rules/style-ssot.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 **Implemented** — 2026-04-15 (Phase 1~6 전부 완료, G1/G2/G3 PASS)
@@ -93,7 +95,7 @@ inline (element.style.*) → computed (element.computedStyle.*) → synthetic (c
 - **A 기각**: 증상 완화로는 D3 대칭 원칙 복원 불가. CSS 문자열 흉내는 Skia-native 아키텍처의 근본 부채
 - **C 기각**: 종착점 없는 2중화는 유지보수 부담을 영구화. 이번 결정의 핵심은 "생태계 단일화"이며, 부분 유지는 이를 훼손
 
-> 구현 상세: [067-style-panel-skia-native-read-path-breakdown.md](../design/completed/067-style-panel-skia-native-read-path-breakdown.md)
+> 구현 상세: [ADR-067 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/completed/067-style-panel-skia-native-read-path-breakdown.md)
 
 ## Gates
 

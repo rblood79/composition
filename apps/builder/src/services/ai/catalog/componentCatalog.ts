@@ -2,17 +2,9 @@ import { catalogCreationEditFields } from "../../../builder/catalogRuntime/creat
 /**
  * AI 컴포넌트 카탈로그 (ADR-134 Phase 5, D6) — **파생 카탈로그**.
  *
- * 모델은 composition 의 컴포넌트 vocabulary 를 주입 없이 알 수 없다 (ADR-011 §1.3.1
- * "컴포넌트 지식 격차"). 그 지식을 **손으로 다시 적지 않는다** — D3 SSOT 인 catalog
- * (`componentCatalog` + `COMPONENT_RULES_TABLE`) 와 D2 편집 계약 (`catalogCreationEditFields`)
- * 에서 그대로 파생한다.
- *
- * 왜 파생인가: 카탈로그를 손으로 적으면 SSOT 와 갈라진다 — 수동 CSS 가 spec 파생이 아닐 때와
- * 같은 위반이다 (`.claude/rules/ssot-hierarchy.md` §6). 모델에게 "Button 의 variant 는 6종"
- * 이라고 알려 주는 근거는 언제나 `COMPONENT_RULES_TABLE.Button.variants` 하나여야 한다.
- *
- * 옵션 파생을 직접 구현하지 않고 `catalogCreationEditFields` 를 부르는 이유도 같다 — Inspector 가
- * 사용자에게 보여 주는 선택지와 AI 에게 알려 주는 선택지가 같은 함수에서 나온다.
+ * 모델에 제공하는 컴포넌트 목록은 `componentCatalog`에서 가져온다.
+ * 허용 속성과 선택지는 편집기와 같은 `catalogCreationEditFields`로 계산한다.
+ * 별도 목록을 관리하면 사용자에게 보이는 선택지와 모델이 제안하는 값이 달라질 수 있다.
  */
 import {
   componentCatalog,

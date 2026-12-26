@@ -63,19 +63,19 @@ children·RAC slot·필수 부품·상태 주체·값 바인딩의 구현·검�
 
 D3 SSOT(catalog)가 어디까지 관여하는지의 판정:
 
-| 요소                                           | 어느 domain? | SSOT 관여                        |
-| ---------------------------------------------- | ------------ | -------------------------------- |
-| `<div role="...">` 같은 DOM 태그/속성          | D1           | ❌                               |
-| `aria-invalid`, `aria-label` 등 ARIA           | D1           | ❌                               |
-| 키보드 네비게이션 동작                         | D1           | ❌                               |
-| `isQuiet: boolean` props 선언                  | D2           | ✅ (타입만)                      |
-| S2 에 없는 prop 선언 (v3 · RAC · 자체 확장)    | D2           | ✅ (`d2Provenance.ts` 에 출처)   |
-| 색상 (background/border/text)                  | D3           | ✅ (catalog SSOT)                |
-| 크기 (height/padding/gap)                      | D3           | ✅ (catalog SSOT)                |
-| 폰트 (size/weight/family)                      | D3           | ✅ (catalog SSOT + theme/tokens) |
-| 형태 (border-radius/shadow)                    | D3           | ✅ (catalog SSOT)                |
-| 애니메이션/transition                          | D3           | ✅ (catalog SSOT)                |
-| layout flow (flex-direction 등)                | D3           | ✅ (catalog SSOT)                |
+| 요소                                        | 어느 domain? | SSOT 관여                        |
+| ------------------------------------------- | ------------ | -------------------------------- |
+| `<div role="...">` 같은 DOM 태그/속성       | D1           | ❌                               |
+| `aria-invalid`, `aria-label` 등 ARIA        | D1           | ❌                               |
+| 키보드 네비게이션 동작                      | D1           | ❌                               |
+| `isQuiet: boolean` props 선언               | D2           | ✅ (타입만)                      |
+| S2 에 없는 prop 선언 (v3 · RAC · 자체 확장) | D2           | ✅ (`d2Provenance.ts` 에 출처)   |
+| 색상 (background/border/text)               | D3           | ✅ (catalog SSOT)                |
+| 크기 (height/padding/gap)                   | D3           | ✅ (catalog SSOT)                |
+| 폰트 (size/weight/family)                   | D3           | ✅ (catalog SSOT + theme/tokens) |
+| 형태 (border-radius/shadow)                 | D3           | ✅ (catalog SSOT)                |
+| 애니메이션/transition                       | D3           | ✅ (catalog SSOT)                |
+| layout flow (flex-direction 등)             | D3           | ✅ (catalog SSOT)                |
 
 **회색지대 판정 원칙**: 의심스러우면 **"Builder와 Preview가 시각적으로 달라질 수 있는 요소인가?"** 질문. 그렇다면 D3 → catalog SSOT.
 
@@ -88,8 +88,8 @@ D3 SSOT(catalog)가 어디까지 관여하는지의 판정:
 ## 6. 금지 패턴 요약
 
 - ❌ catalog이 DOM 구조 지정 (D1 침범)
-- ❌ 출처 기록 없는 prop 도입 (D2 위반) — S2 에 없는 prop 은 `d2Provenance.ts` 에 출처를 적었을 때만 허용한다 (§1 D2 · ADR-062)
-- ❌ 수동 CSS가 SSOT(catalog)에서 파생 아님 (D3 위반) — ADR-059
+- ❌ 출처 기록 없는 prop 도입 (D2 위반) — S2 에 없는 prop 은 `d2Provenance.ts` 에 출처를 적었을 때만 허용한다 (§1 D2)
+- ❌ catalog의 시각 규칙과 독립된 값을 수동 CSS에 중복 선언 (§1 D3)
 - ❌ `@sync` 주석으로 CSS↔CSS 참조 (D3 symmetric 위반)
 - ❌ "CSS가 기준, Skia 따라가" 언어 사용 (대칭 위반)
 - ❌ Skia 전용 시각 효과를 도입 (대칭 결과 불가능)

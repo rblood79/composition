@@ -1,5 +1,7 @@
 # ADR-104: Card 시리즈 네이밍 RSP/S2 정합 감사 — CardHeader/CardContent/CardFooter/CardView/CardPreview 정당화 (ADR-098-f 슬롯)
 
+> **현행 구현** 속성 계약은 [컴포넌트 바인딩](../../../packages/shared/src/catalog/bindings/)과 [속성 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts), 허용하는 자식과 역할은 [중첩 규칙](../../../packages/shared/src/catalog/nesting/nestingRules.ts)과 [RAC 슬롯 계약](../../../packages/shared/src/catalog/racSlotContract.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-21
@@ -278,9 +280,9 @@ D3 시각 SSOT 관점에서 CardHeader/CardContent/CardFooter 는 이미 `contai
 ## 참조
 
 - [ADR-098](098-rsp-naming-audit-charter.md) — RSP 네이밍 정합 감사 Charter (본 ADR 의 상위 charter, 098-f 슬롯)
-- [ADR-092](092-card-slot-spec-modeling.md) — Card slot 모델링 ADR (CardHeader/CardContent/CardFooter spec 신설 + childSpecs 배선, 선행 결정)
-- [ADR-094](094-childspecs-registry-auto-registration.md) — expandChildSpecs 인프라 (childSpecs 자동 등록 메커니즘)
-- [ADR-095](095-propagation-style-injection-rule.md) — Propagation schema 확장 (CardHeader→Heading flex:1 / CardContent→Description width:100% 주입)
+- [ADR-092](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/092-card-slot-spec-modeling.md) — Card slot 모델링 ADR (CardHeader/CardContent/CardFooter spec 신설 + childSpecs 배선, 선행 결정)
+- [ADR-094](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/094-childspecs-registry-auto-registration.md) — expandChildSpecs 인프라 (childSpecs 자동 등록 메커니즘)
+- [ADR-095](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/095-propagation-style-injection-rule.md) — Propagation schema 확장 (CardHeader→Heading flex:1 / CardContent→Description width:100% 주입)
 - [ADR-100](100-select-child-naming-rsp-alignment.md) — 098-a 슬롯 (SelectTrigger 정당화 선례)
 - [ADR-101](101-combobox-child-naming-rsp-alignment.md) — 098-b 슬롯 (ComboBoxTrigger 정당화 선례)
 - [ADR-102](102-select-icon-justification.md) — 098-d 슬롯 (SelectIcon 정당화 선례)

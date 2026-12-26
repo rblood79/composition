@@ -1,4 +1,4 @@
-# ADR Review Logs — Layer 0 Observation Store
+# ADR 리뷰 기록과 검증 형식
 
 > ADR 번호별로 설계 리뷰, 단계별 구현 판독, 수리 검증을 한 파일에 기록합니다. 각 회차의 판정과 근거를 보존하고, 나중에 해결한 항목은 앞선 회차의 처리 상태만 갱신합니다.
 >
@@ -85,7 +85,7 @@ reviews: # (required) array, accumulates per round
 
 ## Pending Categories
 
-Issues saved with `category: other` + 원문 분류을 본문에 기록합니다. 동일 패턴 ≥3 건 축적되면 신규 카테고리 승인 요청.
+기존 분류에 없는 이슈는 `category: other`로 저장하고 본문에 원래 분류를 남깁니다. 같은 패턴이 세 건 이상 쌓이면 새 분류를 검토합니다.
 
 | 원문 분류                          | 건수 | 출처        | 설명                                                                     |
 | ---------------------------------- | :--: | ----------- | ------------------------------------------------------------------------ |
@@ -94,17 +94,17 @@ Issues saved with `category: other` + 원문 분류을 본문에 기록합니다
 
 키가 된 것 (2026-12-14): 「설계 미명세」 → `design-gap` · 「게이트 조건 부족 / 실효성」 → `gate-ineffective`.
 
-## Scripts
+## 작성과 검사
 
 ```bash
-# Write a round (stdin JSON — `issues` + `kind`):
-cat payload.json | node .claude/scripts/adr-review/writer.mjs
+# 새 회차를 기록합니다. JSON에 issues와 kind를 포함합니다.
+node .claude/scripts/adr-review/writer.mjs < payload.json
 
-# Update outcomes of earlier rounds (frontmatter only, no new round):
+# 이전 회차의 처리 결과만 갱신하는 예시입니다.
 echo '{"adr":335,"resolve":[{"round":3,"id":"h1","outcome":"fixed","addressed_in":"abc1234"}]}' \
   | node .claude/scripts/adr-review/writer.mjs
 
-# Validate all reviews + writer tests (part of `pnpm run codex:preflight`):
+# 모든 리뷰와 기록 도구를 검사합니다.
 pnpm run codex:adr-reviews
 node .claude/scripts/adr-review/validate.mjs --verbose   # 파일마다 PASS 줄
 ```

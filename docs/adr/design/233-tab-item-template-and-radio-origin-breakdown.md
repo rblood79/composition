@@ -128,19 +128,19 @@ Phase 0 에서 확정할 것 (현재 미확정): Tab 항목 추가·편집 UI �
 
 ### Phase 3 — 두 leg · 성능 (G2 · G3, 2026-09-23)
 
-- **G2 Skia live `adr233-tab-radio-live.mjs` 10/10** ([evidence](../evidence/233-g2-tab-radio-live.json)) — L1 seed · L2 기준 · L3 Tab/Default padding 24/10 → Tab 행 폭 +24 · 높이 40 · TabList 40 · 선택 TabPanel +11 (겹침 0) · L4 label fontWeight 700 · L5 Tab/Selected fills → 선택 Tab 만 픽셀 · L6 `component-radio` opacity → instance Radio 전부 픽셀 · L6b `component-radio` paddingLeft 8 → instance Radio rect +8 · L7 Radio/Selected → 선택 Radio 만 픽셀 · L8 reload 보존 · Components body 순서 Δ0 · page error 0. Compare Mode / Preview iframe 미개방 (사용자 지시) — Preview 는 unit (`tabsItemTemplate` · `standaloneRadio`) + 사용자 확인 대상.
+- **G2 Skia live `adr233-tab-radio-live.mjs` 10/10** (evidence (로컬 `evidence/233-g2-tab-radio-live.json`)) — L1 seed · L2 기준 · L3 Tab/Default padding 24/10 → Tab 행 폭 +24 · 높이 40 · TabList 40 · 선택 TabPanel +11 (겹침 0) · L4 label fontWeight 700 · L5 Tab/Selected fills → 선택 Tab 만 픽셀 · L6 `component-radio` opacity → instance Radio 전부 픽셀 · L6b `component-radio` paddingLeft 8 → instance Radio rect +8 · L7 Radio/Selected → 선택 Radio 만 픽셀 · L8 reload 보존 · Components body 순서 Δ0 · page error 0. Compare Mode / Preview iframe 미개방 (사용자 지시) — Preview 는 unit (`tabsItemTemplate` · `standaloneRadio`) + 사용자 확인 대상.
 - **live 가 잡은 결함 2 (unit 통과)**:
   1. **Tab 높이 비대칭** — 생성 CSS 가 Tab 에 `height: 29px` 를 고정해 Tag chip 선례의 `height: auto` 만으로는 Skia 만 40 으로 자랐다 (DOM 29). shared `resolveItemTemplateRowBoxStyle` (auto + rule 높이 하한) 를 두 leg 가 같이 싣는다.
   2. **TabList 고정 높이 + Tab 테두리 기본값** — TabList 가 탭 바 29 로 고정돼 행 40 이 위로 5.5 삐져나왔다 → projection 이 TabList scene props 에 `_tabTemplateStyle` 를 싣고 implicitStyles tabs/tablist 분기는 고정 대신 하한 (`minHeight`). 풀자 Tab size config 의 테두리 기본값 (rule 에 `borderWidth` 없음 → thin 1px) 이 높이 추정에 끼어 42 — DOM 생성 CSS 는 `border: none` 이라 0 으로 (`adr923IntrinsicMeasureBaseline` 의 tab 4 항목 갱신: 폭 61 → 59 = DOM).
 - **관찰 (게이트 아님, 233 이전부터)**: Radio `fills` 는 Skia 에서 선택 점 색 (`skiaPrimitives` radio — 미선택 Radio 에 안 보임) · DOM 은 Radio 행 배경. plain Radio 와 ADR-230 Checkbox/Selected 도 같은 비대칭 — 후속 후보 (선택 컨트롤 fills 의 D3 뜻 정의). G2 Radio 전파는 두 leg 가 같은 뜻인 opacity · padding 으로 검증.
-- **G3 PASS** ([evidence](../evidence/233-g3-perf-ab.md)) — `scene.build` p95 pair median Δ: tabs −0.2 / −0.1 / +0.2 · radio +0.4 / +0.7 / +0.6 (static / originEdit / breakpoint). 측정 정정 2 (opacity 는 scene 재구성 0 · 영향 대화상자 확인 전엔 편집 0 — 제품 결함 아님).
+- **G3 PASS** (evidence (로컬 `evidence/233-g3-perf-ab.md`)) — `scene.build` p95 pair median Δ: tabs −0.2 / −0.1 / +0.2 · radio +0.4 / +0.7 / +0.6 (static / originEdit / breakpoint). 측정 정정 2 (opacity 는 scene 재구성 0 · 영향 대화상자 확인 전엔 편집 0 — 제품 결함 아님).
 - unit: `adr233TabTemplateLayout` 4 (원복 RED 3) · tabTemplate · tabsItemTemplate 기대값 (minHeight 29) 갱신.
 - 기존 실패 (233 무관, browser parity): `adr923Dc6OverflowCapInventory` (ADR-228 이전 생성 방식 기대) · `catalogComponentBox` Dialog fixed.
 
 ### Phase 4 — BC · 문서 (G4, 2026-09-23)
 
 - unit `adr233BackwardCompat.test.ts` 6: pre-233 모양 (233 origin 0 · slot 없음 · RadioGroup origin plain 자식) + 사용자 저작 → (i) `component-tabs` 밖 기존 노드 자기 필드 · 자식 순서 불변 · body 기존 순서 · 사용자 페이지 동일 (ii) `component-tabs` 변경 필드 = `slot` 하나 · 사용자 slot 보존 (iii) Δnode 16 · **Δbyte 3,487** (노드 3,419 + slot 필드 68 — G0 추정 ≈ 3.3 KB, 기준값 고정) · 재hydration Δ0.
-- live `adr233-bc-live.mjs` 6/6 ([evidence](../evidence/233-g4-bc-live.json)) — IndexedDB `document_parts` 에서 233 추가분 16 레코드 삭제 · slot 제거 · RadioGroup origin ref 자식 → plain factory 트리 → reload: 보충 16 · slot 보충 · plain 자식 유지 · 사용자 저작 불변 · Skia 에 옛 instance 그대로 · 재reload 직렬화 변화 0. 함정: store 미러의 fill `id` 는 hydration 마다 새로 발급 (230 하니스와 같이 정규화).
+- live `adr233-bc-live.mjs` 6/6 (evidence (로컬 `evidence/233-g4-bc-live.json`)) — IndexedDB `document_parts` 에서 233 추가분 16 레코드 삭제 · slot 제거 · RadioGroup origin ref 자식 → plain factory 트리 → reload: 보충 16 · slot 보충 · plain 자식 유지 · 사용자 저작 불변 · Skia 에 옛 instance 그대로 · 재reload 직렬화 변화 0. 함정: store 미러의 fill `id` 는 hydration 마다 새로 발급 (230 하니스와 같이 정규화).
 - 문서: 본문 Implemented + `### Live Exercise` · `completed/` 이동 · README · CHANGELOG.
 - 후속 후보 (범위 밖): Tab 추가 UI (items + TabPanel 쌍) · 선택 컨트롤 fills 의 D3 뜻 (Radio 는 round 3 에서 정함 — Checkbox 등 나머지) · 기존 문서 RadioGroup origin plain 자식 ref 이관 · Tab 항목 disabled/interaction 변형 · `calculateContentHeight` tabs 분기의 template 탭 바 높이 (engine 은 이미 행을 따라 잰다 — live Tabs 53 → 64).
 

@@ -1,5 +1,7 @@
 # ADR-207: 극좌표 차트 — radar · radial (ADR-194 기하 SSOT 의 극좌표 확장)
 
+> **현행 구현** 공용 계산은 [rendering의 차트 모듈](../../../packages/rendering/src/chart/), 속성은 [Chart 바인딩](../../../packages/shared/src/catalog/bindings/Chart.binding.ts), DOM 구현은 [RechartsChart](../../../packages/shared/src/components/chart/RechartsChart.tsx)에서 찾는다. [추가 설계](../352-chart-presentation-interaction-data.md)는 진행 중이다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 > 부분 대체 완료: [ADR-209](209-chart-authoring-canvas-recharts-runtime.md)는 Charts 6종 저작 UI와 Preview/Publish의 Recharts runtime을 도입한다. 이 ADR의 Canvas 기하·데이터 의미·기존 저장 props는 보존한다. ADR-209는 2026-09-10 Implemented이며 원 결정의 완료 이력은 유지한다.
 
 ## Status

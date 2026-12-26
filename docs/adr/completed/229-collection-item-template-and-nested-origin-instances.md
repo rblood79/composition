@@ -1,5 +1,7 @@
 # ADR-229: TagGroup item template origin + 저작 조합층의 origin 안 instance — RAC 재사용 조합을 Components 페이지에 그대로
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-21 (Proposed 2026-09-21 → Accepted 같은 날 사용자 `/execute-adr 229` 착수 · Phase 0 G0 · Phase 1·2 G1 · Phase 3 G2·G3 · Phase 4 G4 통과, 같은 날 종결)

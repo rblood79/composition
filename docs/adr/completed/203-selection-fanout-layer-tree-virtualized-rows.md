@@ -1,12 +1,14 @@
 # ADR-203: 선택 변경 fan-out 제거 — Navigator 트리·Properties 행 단위 구독
 
+> **현행 구현** [패널 목록](../../../apps/builder/src/builder/panels/core/panelConfigs.ts)과 [배치 조정](../../../apps/builder/src/builder/layout/panelWorkspaceLayoutCoordinator.ts)을 기준으로 한다. 창 크기와 패널 묶음의 경계는 [ADR-354](354-panel-clusters-share-room-no-overlap.md)에서 변경했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-06 (Accepted 2026-09-03; LayerTree 한정 RAC window render, D1/DnD/scroll parity, persistent 5k G4, 조건부 Properties field subscription까지 G0~G6 종결)
 
 ## Context
 
-> 2026-09-06 종결: 기존 callback 실행 간격 `dropPct`가 실제 RAF cadence와 다르다는 반례를 60/600 반복 측정으로 확정하고 G1을 RAF/callback-delay percentile 계약으로 정정했다. 60/600 paired 3회는 select p50 16.4–16.6ms, RAF p95/p99 16.7–16.8ms, longtask 0으로 통과했다. persistent 5k는 headless p50 16.0/16.2/16.2ms, headed p50 8.2ms였고 실제 Canvas pointer 선택도 통과했다. [G1 재검증](../evidence/203-g1-revalidation.md), [G4/G6 종결](../evidence/203-phase3-phase4-closure.md).
+> 2026-09-06 종결: 기존 callback 실행 간격 `dropPct`가 실제 RAF cadence와 다르다는 반례를 60/600 반복 측정으로 확정하고 G1을 RAF/callback-delay percentile 계약으로 정정했다. 60/600 paired 3회는 select p50 16.4–16.6ms, RAF p95/p99 16.7–16.8ms, longtask 0으로 통과했다. persistent 5k는 headless p50 16.0/16.2/16.2ms, headed p50 8.2ms였고 실제 Canvas pointer 선택도 통과했다. G1 재검증 (로컬 `evidence/203-g1-revalidation.md`), G4/G6 종결 (로컬 `evidence/203-phase3-phase4-closure.md`).
 
 **Domain**: 빌더 chrome UI (Navigator · Properties 패널). 문서 컴포넌트의 D2/D3 에는 손대지 않는다. Navigator 트리는 RAC `Tree` 위에 있으므로 **D1 원칙 (RAC 컴포넌트의 DOM/ARIA 재작성 금지, `.claude/rules/ssot-hierarchy.md` §6)** 이 패널에도 그대로 적용된다.
 
@@ -24,7 +26,7 @@ Implemented — 2026-09-06 (Accepted 2026-09-03; LayerTree 한정 RAC window ren
 
 **Hard Constraints**:
 
-1. 60/600 요소 · Navigator + Properties 열림 · headless 60Hz에서 select callback gap p50 ≤ 33ms, RAF timestamp gap p95/p99 ≤ 17ms, callback delay p95 ≤ 16.7ms, longtask 0. callback `dropPct`는 presentation drop이 아니므로 관측값으로만 남긴다 ([G1 측정 계약 정정](../evidence/203-g1-revalidation.md)).
+1. 60/600 요소 · Navigator + Properties 열림 · headless 60Hz에서 select callback gap p50 ≤ 33ms, RAF timestamp gap p95/p99 ≤ 17ms, callback delay p95 ≤ 16.7ms, longtask 0. callback `dropPct`는 presentation drop이 아니므로 관측값으로만 남긴다 (G1 측정 계약 정정 (로컬 `evidence/203-g1-revalidation.md`)).
 2. RAC Tree 의 DOM/ARIA/키보드/DnD 계약 유지 — RAC 1.20 실 DOM인 `role=treegrid` + 행 `role=row`, `aria-selected/expanded/level/posinset/setsize`, ↑↓ Home/End typeahead, shift/meta 다중 선택, `dragAndDropHooks` (D1).
 3. 기존 사용자 가시 동작 무손실 — 캔버스 클릭 시 조상 자동 펼침 + 선택 상태 반영 (현재 기준선처럼 강제 자동 스크롤은 하지 않음), 우클릭 메뉴, 삭제, DnD 재배치, 패널 숨김→복원 시 첫 가시 행·offset 보존 (ADR-155 G4).
 4. 신규 런타임 의존 0 — `Virtualizer` / `ListLayout` 은 RAC 1.20 이 re-export (breakdown C6). 초기 번들 +0.
@@ -141,8 +143,8 @@ Implemented — 2026-09-06 (Accepted 2026-09-03; LayerTree 한정 RAC window ren
 - **2026-09-05 · Chrome live**: Components 중첩 트리에서 Home/Arrow/End/typeahead, Shift/Meta 다중선택, 화면 밖 포커스 자동 scroll PASS. 동일 logical row의 가상화 전/후 ARIA diff 0.
 - **2026-09-05 · Chrome live**: 형제 after-drop, 컨테이너 on-drop, 자기 자손 invalid drop과 각 Undo PASS. 컨테이너 이동 뒤 재부모화된 행의 focus는 다음 animation frame 재요청으로 보존했다.
 - **2026-09-05 · Chrome live**: Navigator 숨김 전후 첫 가시 key `component-toolbar__button-1`, top offset 0px, scrollTop 588로 diff 0. 캔버스에서 중첩 Icon 선택 시 조상은 펼쳐지고 scrollTop 392는 유지됐다.
-- **2026-09-06 · headed Playwright**: persistent 5k 문서에서 production `Meta+0`, 실제 middle-button pan, Canvas primary click으로 `perf-seed-1`을 선택했다. hit target `CANVAS`, 선택 id 일치, page/console error 0. [원본](../evidence/203-phase3/frame-1788622042983.json).
-- **2026-09-06 · Properties live**: 같은 5k snapshot에서 LayerTree `perf-seed-0` 행을 클릭하고 Text를 `Seed 0` → `ADR-203 scalar live`로 편집했다. 입력/store mirror 일치, rows 6, 선택 행 `aria-selected=true`, page/console error 0. [원본](../evidence/203-phase3/properties-live.json), [화면](../evidence/203-phase3/properties-live.png).
+- **2026-09-06 · headed Playwright**: persistent 5k 문서에서 production `Meta+0`, 실제 middle-button pan, Canvas primary click으로 `perf-seed-1`을 선택했다. hit target `CANVAS`, 선택 id 일치, page/console error 0. 원본 (로컬 `evidence/203-phase3/frame-1788622042983.json`).
+- **2026-09-06 · Properties live**: 같은 5k snapshot에서 LayerTree `perf-seed-0` 행을 클릭하고 Text를 `Seed 0` → `ADR-203 scalar live`로 편집했다. 입력/store mirror 일치, rows 6, 선택 행 `aria-selected=true`, page/console error 0. 원본 (로컬 `evidence/203-phase3/properties-live.json`), 화면 (로컬 `evidence/203-phase3/properties-live.png`).
 
 ## Consequences
 

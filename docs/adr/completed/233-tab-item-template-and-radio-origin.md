@@ -1,5 +1,7 @@
 # ADR-233: Tabs 의 Tab 항목 템플릿 origin + Radio origin — 반복 항목의 origin/instance 확장
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-23 (`/execute-adr 233` Phase 0~~4 / G0~~G4 같은 날 종결 — [구현 기록](../design/233-tab-item-template-and-radio-origin-breakdown.md#6-실행-기록)) · Accepted — 2026-09-23 (사용자 `/execute-adr 233` "완료까지 모든 phase") · [리뷰](../reviews/233.md) round 1 (HIGH 1 · MEDIUM 1 · LOW 1) 설계 수리 → round 2 수리 검증 **pending 0 · 설계 승인 가능** (같은 날) — 독립 Radio origin 의 Preview render-only RadioGroup 호스트 계약 (h1) · 기존 시스템 root 의 허용 보충 필드 분리 (m2) · G3 측정 조건 (l3). 구현 검증 round 3 (HIGH 1 · MEDIUM 1 · LOW 1) 수리 — 같은 날: Radio 채움 = 선택 표시 색 (두 leg 같은 영역) · Preview Tabs 마다 자기 slot · placeable 문구 정정 ([breakdown §6 round 3](../design/233-tab-item-template-and-radio-origin-breakdown.md#round-3-수리)).
@@ -121,7 +123,7 @@ Implemented — 2026-09-23 (`/execute-adr 233` Phase 0~~4 / G0~~G4 같은 날 �
 
 - **G2 `adr233-tab-radio-live.mjs` 10/10**: 새 프로젝트 seed (Tab/Default·Tab/Selected + label · `component-tabs.slot` · `component-radio` + Label · Radio 변형 5 · 새 RadioGroup origin 의 Radio 자식 ref) → Tabs instance · RadioGroup instance 를 사용자 페이지에 두고 — Tab/Default padding 24/10 → Tab 행 폭 +24 · 높이 40 · TabList 40 · 선택 TabPanel +11 (겹침 0) · label fontWeight 700 · Tab/Selected fills → 선택 Tab 만 픽셀 · `component-radio` opacity → instance Radio 전부 픽셀 · `component-radio` paddingLeft 8 → instance Radio rect +8 · Radio/Selected → 선택 Radio 만 픽셀 · reload 보존 · Components body 순서 Δ0 · page error 0.
 - **G4 `adr233-bc-live.mjs` 6/6**: 저장 층에서 233 이전 모양으로 되돌린 문서를 reload — 추가 노드 16 · `component-tabs.slot` 보충 · 기존 RadioGroup origin 의 plain Radio 자식 유지 · 사용자 저작 그대로 · Skia 에 옛 RadioGroup instance Radio 2 · plain Tabs 행 2 · 재reload Δnode/Δbyte 0.
-- **G3 `adr233-g3-perf-ab.mjs`**: `scene.build` p95 pair median Δ ≤ +0.7 ms (6 조작) — [evidence](../evidence/233-g3-perf-ab.md) (로컬).
+- **G3 `adr233-g3-perf-ab.mjs`**: `scene.build` p95 pair median Δ ≤ +0.7 ms (6 조작) — evidence (로컬 `evidence/233-g3-perf-ab.md`).
 - **round 3 수리 (2026-09-23)**: Radio 채움 영역 · Preview Tabs 사용자 slot 은 둘 다 **Preview (DOM) 쪽만** 바뀌어 live 는 위 지시대로 열지 않았다 — `adr233Round3.fillAndTabSlot` unit (Skia draw data · 상태 CSS · production catalog 렌더 · Canvas scene 과 DOM 을 같은 문서로 대조, 원복 RED 3) 으로 고정했고 **사용자 확인 대상**이다. G2 의 L7 은 fills 대신 opacity 로 돌았다 — fills 계약은 이 unit 이 맡는다.
 - live 가 잡은 결함 2 (unit 통과): Tab 높이 두 leg 비대칭 (생성 CSS 고정 높이) · TabList 고정 높이 + Tab 테두리 기본값 1px — 둘 다 수리 (breakdown §6 Phase 3).
 

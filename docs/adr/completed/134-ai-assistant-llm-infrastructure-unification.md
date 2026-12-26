@@ -1,5 +1,7 @@
 # ADR-134: AI Assistant 차세대 아키텍처 — LLM 인프라 + 도구/UI 통합
 
+> **현행 구현** [AI 패널 설정](../../reference/AI_LOCAL_ENDPOINT.md)에서 현재 연결과 키 보관 방법을 확인한다. [명령 컴파일러](../../../apps/builder/src/services/ai/compiler/)와 [편집 연결부](../../../apps/builder/src/builder/catalogRuntime/aiHost.ts)가 Builder 명령을 처리한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-29 (**delivered scope = Phase 0–8**, 사용자 confirm 2026-08-29). Phase 9 (외부 코딩 에이전트 ACP/SDK embed + MCP server, **G7**) 는 **Electron 마이그레이션 반영 시점의 별도 ADR 로 이관** — 착수 전제가 문서상 "미확정" 이 아니라 **코드에 실재하지 않는다** (electron 의존성 0건 · `apps/desktop`/`electron` 디렉터리 부재 · 전용 ADR 부재, 2026-08-29 실측). G7 은 "embed 1종 이상 + MCP 도구 표면으로 문서 조작 실측" 이라 embed 없이는 **측정 자체가 성립하지 않고**, Phase 9 산출물 4개 중 웹 단계에서 가능한 유일 항목 (MCP 호환 도구 표면) 은 Phase 3 이 이미 흡수했다 (`toLLMToolDefinitions()` 가 내는 `{name, description, parameters}` 가 곧 MCP tool schema 형태). 이 처분은 ADR 자신의 "Phase 9 실패 시 대안" (Phase 1-8 자립 운영 유지) 과 같은 결론이며, ADR-149 (2026-07-19) 의 delivered scope 종결과 같은 형태다. **잔여 3건 종결 (2026-08-29, Ollama 0.33.0 + qwen3:14b 실측)**: ① **G6 통과** — 실물 endpoint wire 정합 확인 ② **G5 통과** — props 키 정확도 18/18 (1.000) ③ **Phase 6 시나리오 부분** — 4기준 중 3 충족, '도구 오류 0' 미충족 (A 2건 · B 7건, 전부 동일 원인). 상세는 §Live Exercise 8차. Accepted 2026-08-28 (리뷰 round 2 승인 — round 1 이슈 8건 HIGH 1 / MED 3 / LOW 4 전부 fixed, pending 0) · Proposed 2026-05-13
@@ -108,7 +110,7 @@ Implemented 판정과 당시 실측 기록은 보존한다.
 
 ## Context
 
-composition AI 어시스턴트의 두 선행 ADR — [ADR-011](011-ai-assistant-design.md) (AI Assistant 설계, 2026-01-31) + [ADR-054](054-local-llm-architecture.md) (로컬 LLM 아키텍처, 2026-04-05) — 는 본 ADR 작성 시점 (2026-05-13) 기준 다음 시스템 격차로 인해 폐기 후 통합 재설계가 필요하다.
+composition AI 어시스턴트의 두 선행 ADR — [ADR-011](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/011-ai-assistant-design.md) (AI Assistant 설계, 2026-01-31) + [ADR-054](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/054-local-llm-architecture.md) (로컬 LLM 아키텍처, 2026-04-05) — 는 본 ADR 작성 시점 (2026-05-13) 기준 다음 시스템 격차로 인해 폐기 후 통합 재설계가 필요하다.
 
 ### 격차 1 — canonical document SSOT 미반영 (ADR-011 응용 영역)
 
@@ -200,7 +202,7 @@ ADR-054 Hard Constraints 승계 + 2026-08-18 노선 개정 반영:
 
 ## 전제 점검 4 질문 lock-in
 
-> [adr-writing.md §ADR Fork / 분리 결정 시 전제·관점 점검](../../../.claude/rules/adr-writing.md) 의 4 질문 통과. 사용자 explicit confirm 1회 받음 (Q1 "단일 통합 ADR 1개" + Q2 "설계 문서만 먼저 반영"). [feedback-no-derived-adr-mid-execution](memory) + [feedback-adr-consolidation-burden-not-essence](memory) 차단 카테고리 자기-인용 통과.
+> [adr-writing.md §ADR Fork / 분리 결정 시 전제·관점 점검](../../../.claude/rules/adr-writing.md) 의 4 질문 통과. 사용자 explicit confirm 1회 받음 (Q1 "단일 통합 ADR 1개" + Q2 "설계 문서만 먼저 반영"). feedback-no-derived-adr-mid-execution (당시 로컬 자료) + feedback-adr-consolidation-burden-not-essence (당시 로컬 자료) 차단 카테고리 자기-인용 통과.
 >
 > **2026-08-18 개정 주기**: 본 개정은 재개 조건 (a) **사용자 재제기**에 의한 것. Q1~Q4 의 통합 형태 결정 (단일 ADR / 직교 분류 / 두 선행 ADR Deprecated) 은 그대로 유지되며, 재결정 대상은 인프라 노선 (§인프라 노선 재결정) 하나다. 별도 fork/분리 없음.
 
@@ -365,7 +367,7 @@ ADR-054 Hard Constraints 승계 + 2026-08-18 노선 개정 반영:
 | R8  | Provider 별 Tool Calling format 차이 (Anthropic tool use / OpenAI function calling)                                                                               |  MED   | `LLMProvider.completeWithTools` 통합 시그니처 + 2-way 어댑터 표준화 (4-way → 2-way 축소로 원 위험 대비 완화)                                                                                              |
 | R9  | 클라우드 LLM SDK 완전 제거 시 기존 Phase A1~A4 산출물 회귀                                                                                                        |  MED   | Phase 2 G2 — 대체 provider (에이전트 프로파일 경유) 로 기존 7개 도구 전수 통과 + AbortController + G.3 시각 피드백 보존                                                                                   |
 | R10 | (재규정) 폐쇄망 = 로컬 endpoint BYOK — endpoint 품질·모델 선택이 사용자 소관이 되어 결과 편차                                                                     |  MED   | Phase 7 G6 — Ollama OpenAI-compatible endpoint 로 7 도구 전수 통과 1회 실측 + 로컬 endpoint 설정 가이드 문서화. 모델별 품질 보증은 제품 책임 아님                                                         |
-| R11 | Phase scope inflation (단일 ADR 9 Phase + 4 격차 영역 → 1.5x gap 가능성)                                                                                          |  MED   | [adr-writing.md M4](rules) — Phase scope inflation 1.5x 시 사용자 confirm 의무. Phase 별 design breakdown freeze                                                                                          |
+| R11 | Phase scope inflation (단일 ADR 9 Phase + 4 격차 영역 → 1.5x gap 가능성)                                                                                          |  MED   | [adr-writing.md M4](../../../.claude/rules/adr-writing.md) — Phase scope inflation 1.5x 시 사용자 confirm 의무. Phase 별 design breakdown freeze                                                          |
 | R12 | (신규) 원격 provider 프록시 경계 부재 시 BYOK 키 브라우저 노출 재발 (클라우드 LLM 사례 반복)                                                                      |  MED   | Phase 2 G2 — `dangerouslyAllowBrowser` 0 + browser 번들 내 원격 provider 직접 호출 0 grep gate. 프록시 방식 (Cloud Edge Function 등) Phase 2 확정                                                         |
 
 잔존 HIGH 위험 1개 (R1) → Gate G7 로 관리. R1 은 외부 인프라 (Electron 도입 시점) 위험이라 adr-writing.md 선차단 체크 "HIGH+ 위험 코드 경로 3곳 인용" 은 N/A — 코드 경로가 아직 없다 (`package.json` 에 electron / 에이전트 SDK 의존 0건, 2026-08-26 실측).
@@ -426,7 +428,7 @@ ADR-054 Hard Constraints 승계 + 2026-08-18 노선 개정 반영:
 
 - 본문 design: [design/134-ai-assistant-llm-infrastructure-unification-breakdown.md](../design/134-ai-assistant-llm-infrastructure-unification-breakdown.md)
 - 노선 재결정 근거: [PENCIL_ECOSYSTEM_ANALYSIS.md](../../explanation/research/PENCIL_ECOSYSTEM_ANALYSIS.md) (§5 비교 매트릭스 / §8 차용 후보 4·7·12·17 / §9-5 AI productization / §10 acceptance criteria) + [OPENPENCIL_DETAIL.md](../../explanation/research/OPENPENCIL_DETAIL.md) + [HOLAOS_ANALYSIS.md](../../explanation/research/HOLAOS_ANALYSIS.md) (§3 하니스 추상화·BYOK·deferred tool gateway / §4 노선 β 정합 표 / §5 차용 후보) + [XAI_ORG_ANALYSIS.md](../../explanation/research/XAI_ORG_ANALYSIS.md) (§2 grok-build 하니스 실측 / §5-1 ADR-134 매핑 8건 — 도구 지연 로딩·capability 술어·retry 스펙·프롬프트 템플릿·compaction·권한 파이프라인 / §5-2 marketplace 배포 계약)
-- 폐기 대상: [completed/011-ai-assistant-design.md](011-ai-assistant-design.md) / [completed/054-local-llm-architecture.md](054-local-llm-architecture.md)
+- 폐기 대상: [ADR-011 본문 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/011-ai-assistant-design.md) / [ADR-054 본문 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/054-local-llm-architecture.md)
 - 정합 ADR: ADR-116 / ADR-122 (canonical document) / ADR-130 (frame) / ADR-131 → [ADR-158](158-interactions-rules-capability-registry.md) (interaction rule root collection + capability registry) / ADR-132 (useCollectionData) / [ADR-149](149-events-panel-canonical-simplification.md) P1 (1년차 신입 baseline 선례 — ADR-133 Deprecated 2026-07-08 후 승계)
 - 리뷰 기록: [reviews/134.md](../reviews/134.md) — round 1 (2026-08-26) 응용 영역 코드 사실 재측정 이슈 8건 반영
 - 동일 패턴: ADR-133 (3 ADR Deprecated + 통합 신규 ADR + 설계 문서 먼저 + Phase 실행 사용자 review 후 — ADR-133 자체는 이후 Deprecated, 절차 패턴만 참조)

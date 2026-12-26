@@ -1,5 +1,7 @@
 # ADR-184: canonical mutation 순서 러너 — 신규 경로의 구조적 순서 보증
 
+> **현행 구현** [ADR-248](248-unified-catalog-document.md)에서 저장·편집 형식을 교체했다. [CatalogRuntime](../../../packages/shared/src/catalog/runtime/controller.ts)은 편집 이력과 저장 대기열을 관리한다. [IndexedDB 작업본](../../../packages/shared/src/catalog/runtime/storage.ts)과 [파일 교환](../../../packages/shared/src/catalog/runtime/exchange.ts)을 각각 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-15 (Phase 0~3 당일 종결: 인벤토리 freeze G1 PASS — 실호출 15파일/26지점, 표현 불가 유형 0 → 러너 + 단위 테스트 8건 → 파일럿 `addElementsToStore` 전환 G2 live 실측 PASS → 우회 차단 정적 가드 G3 RED 실측 PASS. 리뷰 round 1 승인 — MED 1건 fixed, `docs/adr/reviews/184.md`)

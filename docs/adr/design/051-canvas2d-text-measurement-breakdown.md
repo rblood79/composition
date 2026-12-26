@@ -6,7 +6,7 @@
 > 5개월간 코드와 어긋난 drift 였다 (2026-09-05 정정 — EXTERNAL_PATTERN_DELTA_2026-09 §B6).
 >
 > Tier 3 preprocessing 은 2026-09-05 에 upstream pretext 0.0.5~0.0.8 규칙 5 + computeLines 1 을
-> 반영했다 — 근거 [evidence/051-tier3-upstream-rules-live.md](../evidence/051-tier3-upstream-rules-live.md).
+> 반영했다 — 근거 evidence/051-tier3-upstream-rules-live.md (로컬).
 
 ---
 
@@ -118,9 +118,7 @@ function isCJKSegment(text: string): boolean {
 ```typescript
 const segmentCaches = new Map<string, Map<string, number>>();
 let sharedCtx:
-  | OffscreenCanvasRenderingContext2D
-  | CanvasRenderingContext2D
-  | null = null;
+  OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null = null;
 let fontsReady = false;
 
 // 초기화

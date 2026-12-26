@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented — 2026-10-29 (Accepted 2026-10-28 · Proposed 같은 날 — 사용자 `/execute-adr 288` · 리뷰 [reviews/288.md](reviews/288.md) Round 1 HIGH 3 · MEDIUM 1 → 설계 반영 → Round 2 수리 검증 HIGH 0 · MEDIUM 0 · pending 0 — 전제 확정, premise-decision-points 종결 계약 1). Phase 0 ~ 5 완료 2026-10-28 · **G6 종결 2026-10-29** — 사용자 지시 「ADR-288 G6 확인 (5173) — 수정 7 ~ 15 (체크박스 · Insert ▾ · 표 설정 팝오버 · 팝오버 스타일 통일) 가 사용자 화면에서 맞는지. 맞으면 Preview +402 B gz 수용」 → Chrome MCP 로 사용자의 5173 서버에서 확인 (`### Live Exercise`) · **Preview initial +402 B gz 수용** (G5 「Preview Δ 0」 문구의 예외 — Preview 소스 변경 0, `createLucideIcon` chunk 분리). 확인 중 발견 1 (두 팝오버 폭이 공용 `max-width: 250px` 에 깎여 250) 은 G6 수정 16 으로 같은 날 수리.
+Implemented — 2026-10-29 (Accepted 2026-10-28 · Proposed 같은 날 — 사용자 `/execute-adr 288` · 리뷰 [reviews/288.md](../reviews/288.md) Round 1 HIGH 3 · MEDIUM 1 → 설계 반영 → Round 2 수리 검증 HIGH 0 · MEDIUM 0 · pending 0 — 전제 확정, premise-decision-points 종결 계약 1). Phase 0 ~ 5 완료 2026-10-28 · **G6 종결 2026-10-29** — 사용자 지시 「ADR-288 G6 확인 (5173) — 수정 7 ~ 15 (체크박스 · Insert ▾ · 표 설정 팝오버 · 팝오버 스타일 통일) 가 사용자 화면에서 맞는지. 맞으면 Preview +402 B gz 수용」 → Chrome MCP 로 사용자의 5173 서버에서 확인 (`### Live Exercise`) · **Preview initial +402 B gz 수용** (G5 「Preview Δ 0」 문구의 예외 — Preview 소스 변경 0, `createLucideIcon` chunk 분리). 확인 중 발견 1 (두 팝오버 폭이 공용 `max-width: 250px` 에 깎여 250) 은 G6 수정 16 으로 같은 날 수리.
 
 > **Phase 0 (G0) 완료 2026-10-28** — RED 5 `it.fails` (`apps/builder/src/builder/catalogRuntime/__tests__/adr288Red.test.ts` ① ② ④ ⑤ ⑥) · ③ 은 사실 기록: V4 정규화 (`normalizePanelWorkspaceLayoutV4`) 가 등록에 없는 panel id 를 rail 순서 · visibility · 열 row 에서 **버린다** — 무시 경로 불필요, `panelWorkspaceLayoutV4.unknownPanel.test.ts` (GREEN) 가 두 id 로 고정. 실측 (breakdown §7): `useDataTableEditorStore` 소비 23 파일 (소스 14 · 테스트 9 — 추정 17 의 1.35 배, 패널 밖 소스 4: `CatalogCanvas` · `CollectionBinding` · `services/agent/dataAgentCommands` · `services/ai/data/dataToolReadModel`) · `datatableEditor` · `datatableField` 를 켜고 끄는 호출 6 (전부 `dataTableEditorStore.ts`) · `{{ }}` 소비 자리 4 종 — string prop (요소 사슬) · `binding.key` (페이지 · 프로젝트) · **endpoint 템플릿** (`baseUrl` · `path` · `queryParams[].value` · `headers[].value` · `bodyTemplate` — Preview `endpointTemplateFor` 가 `catalogBindingKey(graph, t, undefined, source)` 로 풀어 프로젝트 변수 · `params` 만 읽는다. ADR 목록에 없던 자리라 Phase 1 재작성 대상에 `endpoint` 필드를 더한다 — inventory 보강, M3) · 보기 조건 · 정렬 · `PropWhen` · `PropVar` 는 `!var.<id>` 라 재작성 0.
 
@@ -27,7 +27,7 @@ Implemented — 2026-10-29 (Accepted 2026-10-28 · Proposed 같은 날 — 사�
 - 사용자가 이미 답한 확인 항목: 데이터 표면은 패널 시스템 그대로 (`defaultWidth: "100%"`) · 열 편집은 머리글 팝오버 · 변수는 세 소유자 모두 같은 표.
 - 메모리: `user-non-developer-list-first-mental-model` (기능 단위 사고 · 진입점 양쪽) · `project-catalog-single-source-of-builder-code` (ADR-286 — 데이터 정의는 문서 entry · 쓰기는 문서 명령 한 step) · `feedback-design-whole-scope-upfront-no-deferral` (설계는 처음부터 전체 범위).
 
-> 구현 상세: [design/288-data-panel-single-surface-breakdown.md](design/288-data-panel-single-surface-breakdown.md)
+> 구현 상세: [design/288-data-panel-single-surface-breakdown.md](../design/288-data-panel-single-surface-breakdown.md)
 
 ## Context
 

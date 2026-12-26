@@ -1,5 +1,7 @@
 # ADR-225: 재사용 레이아웃 어휘 정렬 — Frames 기능 표면을 Layouts로 통일
 
+> **현행 구현** 페이지의 격자 위치는 [페이지 배치 계산](../../../packages/shared/src/catalog/runtime/pagePlacement.ts)에서 구한다. 재사용 레이아웃의 편집 경로는 [레이아웃 명령 연결](../../../apps/builder/src/builder/catalogRuntime/layouts.ts), 프리셋 적용은 [프리셋 처리](../../../apps/builder/src/builder/catalogRuntime/layoutPreset.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-19 (Accepted 같은 날 `/execute-adr 225` Phase 0~~4 / G0~~G6 종결)

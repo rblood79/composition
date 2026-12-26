@@ -1,5 +1,7 @@
 # ADR-136: Scene Projection Version SSOT Hardening
 
+> **현행 구현** [Canvas 진입점](../../../apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx)이 프레임을 예약하고 [공용 렌더링 입력](../../../packages/shared/src/catalog/runtime/compositionRoot.ts)이 문서 변경을 반영한다. [프레임 예약과 측정](../react-skia-zustand-frame-performance-design.md)에서 현재 경로와 당시 측정값을 구분했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-15
@@ -124,7 +126,7 @@ ADR-135는 Page/Frame projection에서 render-space interaction map, projection 
 - **D7**: ADR-135의 synthetic ID canonical persistence 금지와 refresh mirror synthetic 0건 browser contract는 본 ADR의 regression gate로 계승한다.
 - **D8**: projection-relevant field (frame metadata / projection prop / ref state / 신규 canonical schema field 등) 가 추가될 때마다 projection content signature input 목록을 동시에 갱신한다. 누락은 R1 (signature false negative) 재발 trigger 이며, layoutVersion 3-심볼 체인 (`LAYOUT_PROP_KEYS` / `NON_LAYOUT_PROPS_UPDATE` / `INHERITED_LAYOUT_PROPS_UPDATE`) 동시 점검과 같은 contract 로 다룬다. signature input 정의 위치 (`buildSceneStructureSnapshot()` 또는 추출된 `projectionSignature.ts`) 를 SSOT 로 본다.
 
-> 구현 상세: [136-scene-projection-version-ssot-hardening-breakdown.md](../design/136-scene-projection-version-ssot-hardening-breakdown.md)
+> 구현 상세: [ADR-136 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/136-scene-projection-version-ssot-hardening-breakdown.md)
 
 ## Risks
 

@@ -14,8 +14,8 @@ fan-out fixture, 기존 5-symbol invalidation fixture를 동결했다.
 
 Machine-readable 근거:
 
-- [187-phase-0-presentation-baseline.json](./187-phase-0-presentation-baseline.json)
-- [187-phase-0-invalidation-baseline.json](./187-phase-0-invalidation-baseline.json)
+- [187-phase-0-presentation-baseline.json](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/187-phase-0-presentation-baseline.json)
+- [187-phase-0-invalidation-baseline.json](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/187-phase-0-invalidation-baseline.json)
 
 ## 측정 경로
 
@@ -131,7 +131,7 @@ frame owner로 세지 않는다. 반면 `useOptimizedStyleActions.updateStyleRAF
 - `LAYOUT_PROP_KEYS`
 
 정확한 순서·key·axis 의미는
-[187-phase-0-invalidation-baseline.json](./187-phase-0-invalidation-baseline.json)에
+[187-phase-0-invalidation-baseline.json](https://github.com/rblood79/composition/blob/c5481f9464b69a8e7e8bb8fde9d9ca2524f7dba0/docs/adr/design/187-phase-0-invalidation-baseline.json)에
 동결했고 static test가 원본 source와 exact equality를 검사한다. Phase 1 neutral registry는
 이 baseline에서 다섯 view를 파생해야 하며 새 literal source를 추가할 수 없다. unknown
 descriptor는 fail-closed한다.

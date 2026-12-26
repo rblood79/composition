@@ -1,15 +1,17 @@
 # ADR-186: Photoshop 기본 및 Pencil 9-zone 패널 배치 정책
 
+> **현행 구현** [패널 목록](../../../apps/builder/src/builder/panels/core/panelConfigs.ts)과 [배치 조정](../../../apps/builder/src/builder/layout/panelWorkspaceLayoutCoordinator.ts)을 기준으로 한다. 창 크기와 패널 묶음의 경계는 [ADR-354](354-panel-clusters-share-room-no-overlap.md)에서 변경했다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-08-19
 
-진행: Phase 0 / G0 PASS — [contract baseline](../design/186-phase-0-panel-placement-baseline.md),
-Phase 1 / G1 PASS — [v3 model and migration](../design/186-phase-1-v3-model-migration.md),
-Phase 2 / G2 PASS — [zone solver and rollback target](../design/186-phase-2-zone-solver-placement-surface.md),
-Phase 3 / G3 PASS — [drag transaction](../design/186-phase-3-drag-transaction.md),
-Phase 4 / G4 PASS — [policy, identity and resize](../design/186-phase-4-policy-identity-resize.md),
-Phase 5 / G5 PASS — [production cutover](../design/186-phase-5-production-cutover.md).
+진행: Phase 0 / G0 PASS — [contract baseline](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/186-phase-0-panel-placement-baseline.md),
+Phase 1 / G1 PASS — [v3 model and migration](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/186-phase-1-v3-model-migration.md),
+Phase 2 / G2 PASS — [zone solver and rollback target](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/186-phase-2-zone-solver-placement-surface.md),
+Phase 3 / G3 PASS — [drag transaction](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/186-phase-3-drag-transaction.md),
+Phase 4 / G4 PASS — [policy, identity and resize](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/186-phase-4-policy-identity-resize.md),
+Phase 5 / G5 PASS — [production cutover](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/186-phase-5-production-cutover.md).
 
 ## Context
 
@@ -259,7 +261,7 @@ schema, migration, geometry, interaction을 서로 다른 Gate에서 검증해 H
 - **대안 C 기각**: 사용자가 요구한 것은 두 mode가 아니라 Photoshop default와 9-zone이
   결합된 한 graph다. 두 runtime은 snap/resize/activation owner를 다시 중복시킨다.
 
-> 구현 상세: [186-photoshop-default-zone-panel-placement-breakdown.md](../design/186-photoshop-default-zone-panel-placement-breakdown.md)
+> 구현 상세: [ADR-186 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/186-photoshop-default-zone-panel-placement-breakdown.md)
 
 ## Risks
 

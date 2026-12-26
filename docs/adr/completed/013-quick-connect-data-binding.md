@@ -1,5 +1,7 @@
 # ADR-013: Quick Connect — 기존 Data 생성 흐름의 생성 후 자동 연결
 
+> **현행 구현** 컬렉션과 API 정의는 [문서 명령](../../../packages/shared/src/catalog/commands/data.ts)을 통해 저장한다. 조회와 편집 중인 행은 [CollectionStore](../../../packages/shared/src/catalog/runtime/collectionStore.ts), 변경분 저장은 [저장 처리](../../../packages/shared/src/catalog/runtime/collectionSave.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 **Implemented — 2026-09-17** (Phase 0~~3 · G0~~G3 종결, `/execute-adr 013`). 2026-03-02 원문 / 2026-07-16 Risk-First 재작성 / 2026-09-16 현재 Builder 기준 설계 수정 / [리뷰 round 4](../reviews/013.md) pending 0 (전제 확정).

@@ -89,7 +89,7 @@
 
 ### G0 — Phase 0 inventory freeze · **PASS** (2026-09-22, HEAD `f258286ef`)
 
-전문: [evidence/232-g0-inventory-freeze.md](../evidence/232-g0-inventory-freeze.md) · 부팅 계측 원시값 [evidence/232-g0-inventory-probe.json](../evidence/232-g0-inventory-probe.json) · 하니스 `apps/builder/scripts/adr232-g0-inventory-probe.mjs`.
+전문: evidence/232-g0-inventory-freeze.md (로컬) · 부팅 계측 원시값 evidence/232-g0-inventory-probe.json (로컬) · 하니스 `apps/builder/scripts/adr232-g0-inventory-probe.mjs`.
 
 | 조건           | 결과                                                                                                                                                                                      |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -116,13 +116,13 @@
 
 unit 91/91 (`scene/pagePlacement.test.ts`) + 정적 4 (`pagePlacementKeys.static.test.ts`). 원복 RED 5/5 — gap +1 (67 FAIL) · `justifyContent:start` 제거 (20) · track `max-content` (6) · 메모 키에서 크기 벡터 제거 (1) · eligibility 필터 우회 (2).
 
-live 21/21 (`apps/builder/scripts/adr232-derived-placement-live.mjs`, headed · 실제 빌더 · 페이지 6) — [evidence/232-phase1b-live.json](../evidence/232-phase1b-live.json). derived 전환 · 3열 격자 · 겹침 0 · 열 수 변경 · 칸 고정 + 재흐름 · breakpoint 왕복 Δ0 · tier stride 848/470 · mobile 열 수 override · Home body 1600 → 둘째 행 1680 (reflow 코드 없이) · 파생 갱신 저장 좌표 쓰기 0 · legacy 복귀.
+live 21/21 (`apps/builder/scripts/adr232-derived-placement-live.mjs`, headed · 실제 빌더 · 페이지 6) — evidence/232-phase1b-live.json (로컬). derived 전환 · 3열 격자 · 겹침 0 · 열 수 변경 · 칸 고정 + 재흐름 · breakpoint 왕복 Δ0 · tier stride 848/470 · mobile 열 수 override · Home body 1600 → 둘째 행 1680 (reflow 코드 없이) · 파생 갱신 저장 좌표 쓰기 0 · legacy 복귀.
 
 Phase 1 구현 결정 (승인 scope 안의 통상 판단): 페이지 `placement` 는 **문서 root `pageLayout.placements[pageId]`** 에 둔다 — 페이지 노드/`Page` 배선을 건드리지 않고 `pagePositions` 를 구조적으로 1:1 대체하며, R6 (export 누출) 도 같은 근거로 닫힌다. style 언어와 cascade 는 요소와 동일 (`resolveResponsiveStyleMap`).
 
 ### G2 — Phase 2 편집 경로 · **PASS** (2026-09-22, `a208eff16`)
 
-live 24/24 (`apps/builder/scripts/adr232-placement-edit-live.mjs`, headed · 실제 빌더 · 페이지 6) — [evidence/232-g2-placement-edit-live.json](../evidence/232-g2-placement-edit-live.json).
+live 24/24 (`apps/builder/scripts/adr232-placement-edit-live.mjs`, headed · 실제 빌더 · 페이지 6) — evidence/232-g2-placement-edit-live.json (로컬).
 
 격자 밖 드래그 → absolute (파생 좌표 = inset) · Cmd+Z 흐름 복귀 · reload 보존 (placement·좌표 Δ0) · 흐름 칸 → 고정 + 뒤 페이지 재흐름 · 고정 칸 → 교환 (좌표 맞바뀜 · 겹침 0 · Cmd+Z 1회) · Home 드래그/nudge 무반응 · 첫 칸 교환 거부 · align → placement 0 + 3열 복귀 + 시스템 기본 배치 유지 · 열 수 5 · 저장 좌표 쓰기 0 · 시스템 페이지 기본 배치 (placement 저장 없이 왼쪽 열).
 
@@ -132,7 +132,7 @@ live 24/24 (`apps/builder/scripts/adr232-placement-edit-live.mjs`, headed · 실
 
 ### G4 — Phase 3 이관 BC · **PASS** (2026-09-22, `7ab3c4727`)
 
-live 15/15 (`apps/builder/scripts/adr232-migration-bc-live.mjs`, headed · 실제 hydration · Home 오프셋 317 + 손 배치 1 + tier 3 상이 fixture) — [evidence/232-g4-migration-bc-live.json](../evidence/232-g4-migration-bc-live.json) · unit 13 (`pagePlacementMigration.test.ts`).
+live 15/15 (`apps/builder/scripts/adr232-migration-bc-live.mjs`, headed · 실제 hydration · Home 오프셋 317 + 손 배치 1 + tier 3 상이 fixture) — evidence/232-g4-migration-bc-live.json (로컬) · unit 13 (`pagePlacementMigration.test.ts`).
 
 (a) normalized-world Δ0 × 3 tier · 시스템 열 규칙 (Home.x − 2000) · `pagePositions` 바이트 동일 · (b) 두 번째 reload 재이관 0 + 벡터 Δ0 · (c) legacy 복귀 좌표 = 저장값 · 겹침 0 · legacy reload 재이관 0 · 재이관 벡터 Δ0.
 
@@ -150,7 +150,7 @@ live 15/15 (`apps/builder/scripts/adr232-migration-bc-live.mjs`, headed · 실�
 
 ### G3 — Phase 4 성능 · **PASS 3 / 재승인 1** (2026-09-22)
 
-전문: [evidence/232-g3-perf-ab.md](../evidence/232-g3-perf-ab.md). 대조군 = `f258286ef` worktree · 실험군 = `accf4eaec` worktree (둘 다 그 커밋 lockfile 로 install).
+전문: evidence/232-g3-perf-ab.md (로컬). 대조군 = `f258286ef` worktree · 실험군 = `accf4eaec` worktree (둘 다 그 커밋 lockfile 로 install).
 
 - (1) frame 크기 불변 편집 600 요소 (`--pairs 4`): `scene.build` +0.1 · `layout.publish` +0.1 · total +0.2 → **PASS**. 크기 불변 편집의 **파생 카운터 0** · 유휴 0 · 전환 1회당 1 (메모 정상).
 - (2) 위치 변경 조작 (페이지 30 · 줌 0.12 · `--pairs 5`): body 높이 **−24.3 ms** · 페이지 추가 **−3.8 ms** · 열 수 (after 전용) 47.9 ms → PASS. **breakpoint 전환 total +9.9 ms (+12.6%) 미달** — `render.frame` 은 −0.2 (PASS).

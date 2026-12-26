@@ -1,5 +1,7 @@
 # ADR-046: S2 계약 확장 — Form, ColorField, Tabs
 
+> **현행 구현** 속성 계약은 [컴포넌트 바인딩](../../../packages/shared/src/catalog/bindings/)과 [속성 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts), 허용하는 자식과 역할은 [중첩 규칙](../../../packages/shared/src/catalog/nesting/nestingRules.ts)과 [RAC 슬롯 계약](../../../packages/shared/src/catalog/racSlotContract.ts)에서 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented (2026-03-29)
@@ -153,6 +155,6 @@ ADR-045는 자동 생성 기반 Property Editor(ADR-041) 이전에 필요한 전
 - [ADR-045](045-s2-property-editor-alignment.md): 기존 계약과 editor surface 정렬
 - [ADR-041](041-spec-driven-property-editor.md): 자동 생성 기반 Property Editor
 - [ADR-046 Breakdown](../design/adr-046-s2-contract-expansion-form-colorfield-tabs-breakdown.md)
-- [React Spectrum S2 Form](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Form.md)
-- [React Spectrum S2 ColorField](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/ColorField.md)
-- [React Spectrum S2 Tabs](/Users/admin/work/composition/.agents/skills/react-spectrum-s2/references/components/Tabs.md)
+- [React Spectrum S2 Form](../../../.claude/skills/react-spectrum/references/components/Form.md)
+- [React Spectrum S2 ColorField](../../../.claude/skills/react-spectrum/references/components/ColorField.md)
+- [React Spectrum S2 Tabs](../../../.claude/skills/react-spectrum/references/components/Tabs.md)

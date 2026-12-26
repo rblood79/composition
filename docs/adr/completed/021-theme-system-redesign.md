@@ -1,5 +1,7 @@
 # ADR-021: 테마 시스템 개편 — Tint + Tailwind 기반 인라인 테마 패널
 
+> **현행 구현** [테마 항목](../../../packages/shared/src/catalog/document/types.ts)과 [테마 명령](../../../packages/shared/src/catalog/commands/project.ts), [디자인 시스템 선택](../../../packages/shared/src/catalog/commands/designSystems.ts)을 함께 본다. 새 프로젝트의 기본값은 [프로젝트 생성 코드](../../../apps/builder/src/builder/catalogRuntime/project.ts)에 있다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Accepted (2026-03-09) — Phase A+B+C+D+E 구현 완료
@@ -839,7 +841,7 @@ IndexedDB 스키마(`lib/db.ts`)에서 themes/tokens 테이블 참조 확인:
 - [ADR-022: React Spectrum S2 색상 토큰 체계 전환](022-s2-color-token-migration.md) — ColorTokens S2 전환, Phase A 전제
 - [preview-system.css](../../../packages/shared/src/components/styles/theme/preview-system.css) — Tint Color System 구현
 - [shared-tokens.css](../../../packages/shared/src/components/styles/theme/shared-tokens.css) — Tailwind 색상 팔레트
-- [Pencil 역설계 분석](../../docs/pencil-extracted/) — VariableManager, Node 테마 상속 체인
+- Pencil 역설계 분석 (당시 로컬 자료) — VariableManager, Node 테마 상속 체인
 
 ### 업계 참조
 

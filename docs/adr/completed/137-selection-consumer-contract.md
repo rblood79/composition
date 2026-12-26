@@ -1,5 +1,7 @@
 # ADR-137: 선택 소비자 계약 — Page-bound Action 의 stale-mismatch 차단
 
+> **현행 구현** [문서 그래프](../../../packages/shared/src/catalog/document/graph.ts)에서 자식 순서는 페이지·노드의 `children` 배열이 결정한다. [구조 명령](../../../packages/shared/src/catalog/commands/structure.ts)으로 바꾸며 [편집 세션](../../../apps/builder/src/builder/catalogRuntime/session.ts)이 선택을 관리한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-15
@@ -95,7 +97,7 @@ composition Builder 의 Page 선택 → Frame 속성 변경 흐름에서 **선�
 - **대안 A 기각**: 유지보수 HIGH — 사용자 정황 "동일 오류 반복" 이 정확히 이 패턴의 재현. 신규 page-bound editor 추가 시 guard 누락 강제 메커니즘 부재. 사람-리뷰 의존만으로는 review-fatigue 누적 → 회귀 직결.
 - **대안 C 기각**: scope inflation 1.5x 이상 + projection body / IndexedDB hydration migration 회귀 위험 HIGH. ambiguity 자체 제거는 더 큰 reframing → 별도 ADR 후보 (본 ADR 의 후속 작업으로 분리 가능).
 
-> 구현 상세: [137-selection-consumer-contract-breakdown.md](../design/137-selection-consumer-contract-breakdown.md)
+> 구현 상세: [ADR-137 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/137-selection-consumer-contract-breakdown.md)
 
 ## Implementation Notes
 

@@ -1,5 +1,7 @@
 # ADR-162: 데이터 바인딩 GridList 카드 = 항목 origin instance (임의 자식 + 행별 `{field}`)
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-09-27 (Phase 0 ~ 6 / G0 ~ G4 · `c5bc86163` · `3b957e17b` · `fced56e42` · `9d86676b5` · `5b1f9a128` + Phase 6 closure) · G4 사용자 판정 "승격 + 후속 분리" (2026-09-27 — 연속 스크롤 60Hz floor 는 대조군도 못 지킨다, window 교체 layout 비용은 후속) · Proposed 2026-07-24 · **본문 재작성 2026-09-26** (사용자 판정 "본문 재작성": [ADR-234](234-variant-instances-and-slot-filled-collections.md) 이후 모델 기준으로 범위와 설계를 다시 정함)
@@ -134,12 +136,12 @@ Implemented — 2026-09-27 (Phase 0 ~ 6 / G0 ~ G4 · `c5bc86163` · `3b957e17b` 
 
 실제 builder (dev 서버 5173 · headed Playwright · 격리 새 프로젝트 · 팔레트 GridList ref instance, Compare Mode · Preview iframe 미개방 — 사용자 지시) 에서 Skia layout map · scene props · scroll state 로 확인했다. Preview 채널은 DOM parity test (실 브라우저 `getBoundingClientRect`) 로 고정 — 사용자 확인 대상.
 
-- **G0 (2026-09-26)** 정적 카드 origin 에 Image → Canvas 카드가 label · description · Image 를 그린다 ([evidence](../evidence/162-phase0-inventory-g0-live.md)).
+- **G0 (2026-09-26)** 정적 카드 origin 에 Image → Canvas 카드가 label · description · Image 를 그린다 (evidence (로컬 `evidence/162-phase0-inventory-g0-live.md`)).
 - **Phase 2 · 3 (2026-09-26)** 데이터 행 펼침 · 행별 `{field}` · 접기/펼침 2 arm `/cross-check` (`adr162-p2-data-rows-live.mjs` · `adr162-crosscheck-live.mjs`, DOM oracle 3 case ±1).
 - **Phase 5 (2026-09-26)** Properties "카드 필드" 절에서 설명을 `{tag}` 로 바꾸자 Canvas 행이 TAG-1 · 2 · 3 (`adr162-p5-card-fields-live.mjs`).
 - **Phase 4 · G3 (2026-09-27, 13/13)** `adr162-p4-variable-rows-live.mjs` — 2 열 100 카드 (짧은 · 3 줄 label 교대, 높이 400): (a) 전 행 실체화 = DOM oracle · (b) 끝 이동 마지막 행 하단 = viewport 하단 · (d) 미방문 중간 이동 anchoring 기준 행 화면 y 0 → 0 · 진동 0 · (c) 순차 39 걸음 = oracle, 총 높이 8088 = DOM · (e) 스크롤 중 origin Image 48 → 64 — 간격 일관 · 재방문 뒤 8888 = 8088 + 50 × 16 · (f) 스크롤 중 열 수 2 → 3 — 간격 일관 · 진동 0.
 - **Phase 6 행별 값 (2026-09-27, 5/5)** `adr162-p6-row-values-live.mjs` — origin 에 Image (src `{image}` · alt `{label}`) · Button (`{action}`): 카드마다 scene props 가 그 행 값, 보간 안 된 원문 0.
-- **G4 (2026-09-27)** `adr162-g4-perf-ab.mjs` (pair 3 · warm-up 3 · 표본 7 · visible · page error 0): `scene.build` p95 median — origin 편집 2.6 → 4.6 ms (Δ +2.0, 수확 뒤 재빌드 1) · 스크롤 점프 2.8 → 2.8 (Δ 0) · 카드 투영 노드 = window 카드 × 카드당 노드 (20 × 6). 연속 스크롤 rAF p95 slot 41.6 · expanded 50.1 ms — **60Hz floor 는 대조군도 못 지킨다** (window 교체 프레임의 `layout.publish` ~12 ms, expanded ~22 ms). 사용자 판정 "승격 + 후속 분리" — 가상화 스크롤의 window 교체 layout 비용은 후속 ([README 보류 항목](../README.md#보류-항목)).
+- **G4 (2026-09-27)** `adr162-g4-perf-ab.mjs` (pair 3 · warm-up 3 · 표본 7 · visible · page error 0): `scene.build` p95 median — origin 편집 2.6 → 4.6 ms (Δ +2.0, 수확 뒤 재빌드 1) · 스크롤 점프 2.8 → 2.8 (Δ 0) · 카드 투영 노드 = window 카드 × 카드당 노드 (20 × 6). 연속 스크롤 rAF p95 slot 41.6 · expanded 50.1 ms — **60Hz floor 는 대조군도 못 지킨다** (window 교체 프레임의 `layout.publish` ~12 ms, expanded ~22 ms). 사용자 판정 "승격 + 후속 분리" — 가상화 스크롤의 window 교체 layout 비용은 후속 ([README 보류 항목](../README.md#부분-완료와-보류)).
 
 ## Consequences
 

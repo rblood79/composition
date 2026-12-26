@@ -1,6 +1,8 @@
 # ADR-073: Select/ComboBox items SSOT + `renderMenu` wiring 정리
 
-> **SSOT domain**: D2 (Props/API) **정렬** + D3 (시각 스타일) **보완**. ADR-066(Tabs items SSOT) / ADR-068(Menu items SSOT + MenuItem Spec) 패턴을 Select/ComboBox 로 확장. 정본: [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md), charter: [ADR-063](063-ssot-chain-charter.md), 선례: [ADR-066](066-tabs-items-ssot-migration.md), [ADR-068](068-menu-items-ssot-and-menuitem-spec.md), 연관: [ADR-071](071-generator-container-styles-menu-restore.md) Menu 정방향 복원.
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
+> **SSOT domain**: D2 (Props/API) **정렬** + D3 (시각 스타일) **보완**. ADR-066(Tabs items SSOT) / ADR-068(Menu items SSOT + MenuItem Spec) 패턴을 Select/ComboBox 로 확장. 정본: [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md), charter: [ADR-063](063-ssot-chain-charter.md), 선례: [ADR-066](066-tabs-items-ssot-migration.md), [ADR-068](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/068-menu-items-ssot-and-menuitem-spec.md), 연관: [ADR-071](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/071-generator-container-styles-menu-restore.md) Menu 정방향 복원.
 
 ## Status
 
@@ -106,7 +108,7 @@ Select/ComboBox 는 items 필드가 **이미 존재하나** primitive 수준(`st
 
 **`renderMenu` wiring fix (ADR-070 Negative) 포함 여부**: 본 ADR scope **포함**. `CollectionRenderers.tsx:751` `renderMenu` 에 `selectionMode/selectedKeys/onSelectionChange` 전달 로직을 함께 정리. `SelectionRenderers.tsx` 수정 세션과 논리적 인접. 별도 commit 으로 분리 (scope 추적 용이).
 
-> 구현 상세: [073-select-combobox-items-ssot-breakdown.md](../../adr/design/073-select-combobox-items-ssot-breakdown.md)
+> 구현 상세: [ADR-073 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/073-select-combobox-items-ssot-breakdown.md)
 
 ## Gates
 

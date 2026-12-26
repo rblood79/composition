@@ -12,7 +12,7 @@
 ## Related ADRs
 
 - [ADR-043](043-selection-drag-alignment.md): Selection Drag Alignment — 본 ADR의 선행 인프라
-- [ADR-040](040-visible-page-delta-runtime.md): Delta Runtime — elementsMap/childrenMap O(1) 인덱스
+- [ADR-040](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/040-visible-page-delta-runtime.md): Delta Runtime — elementsMap/childrenMap O(1) 인덱스
 
 ## Context
 

@@ -1,5 +1,7 @@
 # ADR-145: ListBox Template Element SSOT — 정상 tree화 적용 (industry-standard pattern)
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-27 (Phase 0 / A / B / E 전수 완결. Round 3, 2026-05-27 — Lite framing 정정. Gate G3/G4 (4 fixture + perf proof) 폐기. figma + Retool + Frame ADR-130 + composition Preview 이미 검증한 industry-standard tree+가상화 패턴을 ListBox 에도 정상 적용)
@@ -157,7 +159,7 @@ ADR-144 (Collection 컴포넌트 Template Element SSOT, **Superseded by ADR-145*
 - 대안 B: 유지보수 MED (already-known-good 패턴 over-engineering, codex fatigue)
 - 대안 C: 유지보수 MED (작업 중 scope 확장 위험)
 
-> 구현 상세: [145-listbox-template-element-single-component-proof-breakdown.md](../design/145-listbox-template-element-single-component-proof-breakdown.md)
+> 구현 상세: [ADR-145 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/145-listbox-template-element-single-component-proof-breakdown.md)
 
 ## Risks
 

@@ -1,7 +1,7 @@
 # Pen (구 Pencil) v1.2.1 데스크탑 앱 실측 분석 — 렌더링 · UI/UX 중심
 
 > **작성일**: 2026-07-26
-> **분석 대상**: `docs/pencil-extracted/` (Pen.app v1.2.1 번들 추출본, gitignored) — `Resources/app.asar` (182MB) 를 `@electron/asar` 로 전개해 실측
+> **분석 대상**: 조사 당시 사용한 Pen.app v1.2.1 로컬 번들 — `Resources/app.asar` (182MB) 를 `@electron/asar` 로 전개해 실측
 > **방법**: 병렬 에이전트 3개 (렌더링 파이프라인 / UI/UX 구조 / AI 통합·생태계·델타) 로 minified 번들·WASM strings·바이너리 증거 기반 분석. 추정이 아닌 실측 — 각 판정에 증거 심볼/문자열 인용
 > **선행 문서**: [PENCIL_ECOSYSTEM_ANALYSIS.md](PENCIL_ECOSYSTEM_ANALYSIS.md) (2026-05-27, v1.1.57 메타데이터 추정) · [PENCIL_RENDERING_OPTIMIZATION.md](PENCIL_RENDERING_OPTIMIZATION.md) (2026-05-28) · 2026년 2월 v1.1.10 비교 기록 (원문은 `b0a91ed219`에서 삭제)
 > **⚠️ 본 문서가 선행 3개 문서의 Pencil.app 서술을 부분 반증한다** — §7 델타 표 참조. 선행 문서의 openpencil / open-pencil 부분은 본 문서와 무관하게 유효
@@ -389,7 +389,7 @@ renderScreenspace(t,e){ this.resizeHandles.render(t,e); this.guidesGraph.render(
 **렌더링** (§6-1 실측 정정 반영):
 
 1. ~~줌/팬 콘텐츠 캐시 surface + cubic 리샘플 blit~~ — **이미 동형 구현 완료** (§6-1-c). 차용 후보에서 제외, 본 실측은 파라미터 일치 검증으로 역할 전환.
-2. ~~**idle 시 rAF 체인 완전 정지** (`framesRequested` 카운터)~~ — **기각 2026-07-26**. [ADR-167](../../adr/completed/167-on-demand-frame-loop.md) 로 설계 후 G0 실측 불통과 (유휴 비용이 코어 1개의 0.67% = 6.7ms/s 로 wake 누락 버그 클래스 도입 대가에 미달). 추가 실측: **유휴 프레임은 Skia draw 호출을 1건도 내지 않는다** (240 + 192 프레임 관측, 인터셉터 유효성 2/2 + 동일 CanvasKit 싱글턴 확인) — 이미 프레임 분류 단계에서 그리기를 건너뛰므로 남는 절감은 루프 자체의 분류 오버헤드뿐. 파생 처리 2건 완료 (`performanceMonitor` 상시 rAF → 버스트 측정 / ADR-153 우선순위 근거 인용).
+2. ~~**idle 시 rAF 체인 완전 정지** (`framesRequested` 카운터)~~ — **기각 2026-07-26**. [ADR-167](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/167-on-demand-frame-loop.md) 로 설계 후 G0 실측 불통과 (유휴 비용이 코어 1개의 0.67% = 6.7ms/s 로 wake 누락 버그 클래스 도입 대가에 미달). 추가 실측: **유휴 프레임은 Skia draw 호출을 1건도 내지 않는다** (240 + 192 프레임 관측, 인터셉터 유효성 2/2 + 동일 CanvasKit 싱글턴 확인) — 이미 프레임 분류 단계에서 그리기를 건너뛰므로 남는 절감은 루프 자체의 분류 오버헤드뿐. 파생 처리 2건 완료 (`performanceMonitor` 상시 rAF → 버스트 측정 / ADR-153 우선순위 근거 인용).
 3. ~~**배치 드로우 API** (`draw_rect_array`)~~ — **ADR-153 에 흡수 2026-07-26**. CanvasKit 공식 표면에 배치 API 는 없으나, 이 빌드에 `PictureRecorder` / `MakePicture` / `drawPicture` 가 **모두 존재**함을 live 확인 — 즉 등가 이득의 경로는 ADR-153 **Phase 3 (Picture 캐시)** 이며 API 실현 가능성 spike 는 해소됐다. 도입 여부를 가를 draw-call 카운터는 ADR-153 **Phase 1** 의 결번 지표 그 자체 (Context 격차 3). 별도 후보로 유지하지 않음. 자체 바인딩 빌드는 Phase 1 실측이 per-call WASM 왕복 지배를 보일 때만 재론.
 4. **worldspace/screenspace 오버레이 패스 명시 분리** — 조건부 유지 (§6-1-g). 2026-07-26 실측: `1/zoom` 역보정 **147건 / 26 파일** (오버레이 렌더러만 60건 — selection 24 · hover 10 · dropIndicator 7 · slotMarker 6 · overlayBuilder 5 · overlayHelpers 4 · grid 4, 별도 기능 캔버스인 workflow\* 39 제외). 다만 형태가 `const sw = 1 / zoom` **균일 관용구**라 "산재"보다 "관행"에 가깝다 → 패스 분리(§8.7 scene 단일계 원칙 반전이라 ADR 필요) 대신 **공유 헬퍼 1개로 심볼 단일화**가 선행 저비용 수단. 헬퍼조차 오·남용되기 시작하면 그때 Pen 형 2-pass 승격.
 5. ~~각도 캐시된 회전 리사이즈 커서~~ — **완료 2026-07-26** (`selection/resizeCursors.ts`, 1° 양자화 + 180° 대칭 접기, 회전 도입 시 `rotationDeg` 인자만으로 확장).

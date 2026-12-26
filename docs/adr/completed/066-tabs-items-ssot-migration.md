@@ -1,5 +1,7 @@
 # ADR-066: Tabs items SSOT 전환 — RAC Collection Items 패턴 정합
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-15
@@ -157,7 +159,7 @@ Builder canvas의 DOM overlay layer에 Tabs 선택 시 TabList 우측에 `<butto
 - B 기각: SSOT 이중 진실 지양
 - D 기각: contentTree 참조 비용 과대
 
-> 구현 상세: [066-tabs-items-ssot-migration-breakdown.md](../design/066-tabs-items-ssot-migration-breakdown.md)
+> 구현 상세: [ADR-066 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/066-tabs-items-ssot-migration-breakdown.md)
 
 ## Gates
 

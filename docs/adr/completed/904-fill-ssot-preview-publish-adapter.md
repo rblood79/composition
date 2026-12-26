@@ -1,10 +1,12 @@
 # ADR-904: Fill SSOT + Preview/Publish 어댑터 전환
 
+> **현행 구현** 스타일 편집은 [입력 처리](../../../apps/builder/src/builder/catalogRuntime/styleFields.ts)와 [문서 명령](../../../packages/shared/src/catalog/commands/setFields.ts)을 거친다. 현재 저장 형태와 화면에서 읽는 순서는 [스타일 규칙](../../../.claude/rules/style-ssot.md)을 따른다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-24
 
-> **승격 근거**: Round 1 리뷰 6건 (HIGH 2 + MED 2 + LOW 1 + 오탈자 1) 전수 반영 후 Round 2 에서 구조 10/10 PASS (HIGH 품질) + 코드 정합 7/7 VERIFIED + 누락 위험 0건 확인. 잔존 HIGH 위험 없음 → [ADR-063](063-ssot-chain-charter.md) Status 전이 규칙의 "Gate 없이 합의 완료" 경로로 Proposed → Accepted 승격. 후속 Status 전이(Accepted → Implemented)는 Phase 1~5 코드 land + Gates G1~G5 통과 시점.
+> **승격 근거**: Round 1 리뷰 6건 (HIGH 2 + MED 2 + LOW 1 + 오탈자 1) 전수 반영 후 Round 2 에서 구조 10/10 PASS (HIGH 품질) + 코드 정합 7/7 VERIFIED + 누락 위험 0건 확인. 잔존 HIGH 위험 없음 → [ADR-063](063-ssot-chain-charter.md) Status 전이 규칙의 "Gate 없이 합의 완료" 경로로 Proposed → Accepted 승격. 후속 Status 전이(Accepted → Implemented)는 Phase 1~~5 코드 land + Gates G1~~G5 통과 시점.
 >
 > **리뷰 기록**: [docs/adr/reviews/904.md](../reviews/904.md) (Round 1 + Round 2)
 >
@@ -43,7 +45,7 @@ xstudio 시절의 저장 포맷은 DOM+CSS 편집 흐름을 중심으로 설계�
 - Pencil 포맷 유사성은 확보하되, composition 내부의 ADR-063 D1/D2/D3 경계를 침범하지 않는다.
 - Preview/Publish DOM 경로는 CSS 기반 소비를 당분간 허용한다.
 - 대규모 저장 스키마 재작성보다 adapter-first 전략을 우선한다.
-- **CSSGenerator 경로와의 관계**: Fill↔CSS 파생은 CSSGenerator auto-gen 범위 **밖** (Inspector 액션 내부 `fillsToCssBackground()` 수동 동기화). [ADR-036](036-spec-first-single-source.md)/[ADR-059](059-composite-field-skip-css-dismantle.md) 의 Generator auto-gen 대상은 `spec.render.shapes` 기반 **정적 속성** (size/spacing/border tokens) 이므로, 런타임 **동적 인스턴스 값**인 `fills` 와 직교한다. Generator 자식 selector/variant emit 확장은 본 ADR 범위에 포함되지 않는다.
+- **CSSGenerator 경로와의 관계**: Fill↔CSS 파생은 CSSGenerator auto-gen 범위 **밖** (Inspector 액션 내부 `fillsToCssBackground()` 수동 동기화). [ADR-036](036-spec-first-single-source.md)/[ADR-059](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/059-composite-field-skip-css-dismantle.md) 의 Generator auto-gen 대상은 `spec.render.shapes` 기반 **정적 속성** (size/spacing/border tokens) 이므로, 런타임 **동적 인스턴스 값**인 `fills` 와 직교한다. Generator 자식 selector/variant emit 확장은 본 ADR 범위에 포함되지 않는다.
 
 ## Alternatives Considered
 
@@ -106,7 +108,7 @@ xstudio 시절의 저장 포맷은 DOM+CSS 편집 흐름을 중심으로 설계�
 - **대안 B 기각**: 단기 안전하지만 구조 부채를 고착화한다.
 - **대안 C 기각**: 단기 회귀·운영 리스크가 높아 현재 단계에서 과도하다.
 
-> 구현 상세: [904-fill-ssot-preview-publish-adapter-breakdown.md](../design/904-fill-ssot-preview-publish-adapter-breakdown.md)
+> 구현 상세: [ADR-904 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/904-fill-ssot-preview-publish-adapter-breakdown.md)
 
 ## Risks
 
@@ -156,8 +158,8 @@ xstudio 시절의 저장 포맷은 DOM+CSS 편집 흐름을 중심으로 설계�
 ## References
 
 - [apps/builder/src/types/builder/fill.types.ts](../../../apps/builder/src/types/builder/fill.types.ts)
-- [apps/builder/src/builder/stores/inspectorActions.ts](../../../apps/builder/src/builder/stores/inspectorActions.ts)
+- [apps/builder/src/builder/stores/inspectorActions.ts](https://github.com/rblood79/composition/blob/ab06b83b6597ac9120f5265d4c40c17bcad86963/apps/builder/src/builder/stores/inspectorActions.ts)
 - [apps/builder/src/builder/panels/styles/utils/fillMigration.ts](../../../apps/builder/src/builder/panels/styles/utils/fillMigration.ts)
-- [apps/builder/src/preview/utils/computedStyleExtractor.ts](../../../apps/builder/src/preview/utils/computedStyleExtractor.ts)
-- [apps/builder/src/utils/featureFlags.ts](../../../apps/builder/src/utils/featureFlags.ts)
+- [apps/builder/src/preview/utils/computedStyleExtractor.ts](https://github.com/rblood79/composition/blob/25496a60cd3bfa2424899def0d29670bd4c9d249/apps/builder/src/preview/utils/computedStyleExtractor.ts)
+- [apps/builder/src/utils/featureFlags.ts](https://github.com/rblood79/composition/blob/2c10b5687fa49aeac052e400791186058fbda349/apps/builder/src/utils/featureFlags.ts)
 - [docs/adr/063-ssot-chain-charter.md](063-ssot-chain-charter.md)

@@ -27,7 +27,7 @@
 | `toggle-component-origin` | 라벨, `Create/Detach component` | `컴포넌트 만들기/분리 / Create…`  | allowlist 3번 (2026-08-30 편입) | `⌘⌥K` · agent `toggleComponentOrigin` |
 | `select-instances`        | 아이콘, `Select instances (N)`  | **없음**                          | **없음**                        | —                                     |
 
-freeze 산출물: [`docs/adr/evidence/199-surface-inventory.md`](../evidence/199-surface-inventory.md) (4표면 매트릭스 · 순서/라벨/가용성 · 4상태 × 3표면 G2 대조표 · 수치 기준선). **freeze 로 새로 드러난 발산 3건** — D1 메뉴 순서가 패널·바와 반대 (의도적 통일 대상, HC5 예외), D3 원본 없는 인스턴스에서 패널은 비활성·메뉴는 미노출 (보존), D4 `detach-instance` 만 메뉴에서 다중 선택을 받음 (`selectedElements.find` — descriptor 는 단일 노드 계약, 다중 경로는 표면 필터로 보존).
+freeze 산출물: `docs/adr/evidence/199-surface-inventory.md` (로컬) (4표면 매트릭스 · 순서/라벨/가용성 · 4상태 × 3표면 G2 대조표 · 수치 기준선). **freeze 로 새로 드러난 발산 3건** — D1 메뉴 순서가 패널·바와 반대 (의도적 통일 대상, HC5 예외), D3 원본 없는 인스턴스에서 패널은 비활성·메뉴는 미노출 (보존), D4 `detach-instance` 만 메뉴에서 다중 선택을 받음 (`selectedElements.find` — descriptor 는 단일 노드 계약, 다중 경로는 표면 필터로 보존).
 
 ### 2-1. 현행 중복 실측 (2026-08-30)
 
@@ -73,7 +73,7 @@ freeze 산출물: [`docs/adr/evidence/199-surface-inventory.md`](../evidence/199
 
 각 단계 종료 시 commit 가능 상태 + 해당 표면 live 확인.
 
-**G2 결과 (live, Chrome MCP)**: 4상태 × 3표면이 Phase 0 기준선과 일치. 변화는 D1 (메뉴 순서 통일) 1건 — HC5 명시 예외. 상세 표: [evidence §7](../evidence/199-surface-inventory.md#7-phase-2-live-실측-g2-2026-08-30-chrome-mcp).
+**G2 결과 (live, Chrome MCP)**: 4상태 × 3표면이 Phase 0 기준선과 일치. 변화는 D1 (메뉴 순서 통일) 1건 — HC5 명시 예외. 상세 표: evidence §7 (로컬 `evidence/199-surface-inventory.md`).
 
 **live 에서만 드러난 선행 결함 1건 (D7 → R7)**: `ref` 노드의 캔버스 사영이 인스턴스 자신의 `reusable` 을 싣지 않아 Instance·Origin 노드의 우클릭 메뉴가 `컴포넌트 만들기` (no-op) 를 띄운다. 이관 전후 동일이라 회귀는 아니며 **Phase 4 (투영 불변식)** 로 흡수한다 — 술어가 아니라 입력을 만드는 쪽이 빠뜨리는 형태다.
 

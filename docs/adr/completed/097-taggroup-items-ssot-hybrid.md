@@ -1,5 +1,7 @@
 # ADR-097: TagGroup `items` SSOT + TagList Hybrid Container (ADR-093-A1)
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-04-21 (Proposed → Implemented 동일 세션, Phase 1-6 순차 land)
@@ -135,7 +137,7 @@ ADR-066 (Tabs) / ADR-068 (Menu) / ADR-073 (Select/ComboBox) / ADR-076 (ListBox) 
 - **대안 B 기각**: HIGH 3 개 — ADR-093 리프팅 무효화 + implicitStyles 40 줄 상향 + 2 단 이전 DFS 복잡도. "element tree 최소화" 이득이 D3 일관성 / 유지보수 비용 초과.
 - **대안 C 기각**: items SSOT 체인 마지막 컬렉션 debt 영구화. ADR-087 SP6 후속 후보 중 유일 미완결. Tag 개별 편집 사용자 플로우 생산성 저하 유지.
 
-> 구현 상세: [097-taggroup-items-ssot-hybrid-breakdown.md](../../adr/design/097-taggroup-items-ssot-hybrid-breakdown.md)
+> 구현 상세: [ADR-097 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/097-taggroup-items-ssot-hybrid-breakdown.md)
 
 ## Risks
 
@@ -208,10 +210,10 @@ ADR-066 (Tabs) / ADR-068 (Menu) / ADR-073 (Select/ComboBox) / ADR-076 (ListBox) 
 
 ## 참조
 
-- [ADR-093](093-synthetic-merge-containers-spec.md) — 본 ADR 의 선행. TagList containerStyles 리프팅 + Addendum 1 명시 debt
+- [ADR-093](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/093-synthetic-merge-containers-spec.md) — 본 ADR 의 선행. TagList containerStyles 리프팅 + Addendum 1 명시 debt
 - [ADR-076](076-listbox-items-ssot-hybrid.md) — ListBox items SSOT + Hybrid containerStyles 패턴 원본
-- [ADR-066](066-tabs-items-ssot-migration.md) / [ADR-068](068-menu-items-ssot-and-menuitem-spec.md) / [ADR-073](073-select-combobox-items-ssot.md) — items SSOT 체인 1-3 번째
-- [ADR-094](094-childspecs-registry-auto-registration.md) — `expandChildSpecs` 인프라 (TagList 자동 재생성 활용)
-- [ADR-087](087-implicitstyles-residual-branches-categorized-sweep.md) — SP6 후속 후보 명시
+- [ADR-066](066-tabs-items-ssot-migration.md) / [ADR-068](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/068-menu-items-ssot-and-menuitem-spec.md) / [ADR-073](073-select-combobox-items-ssot.md) — items SSOT 체인 1-3 번째
+- [ADR-094](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/094-childspecs-registry-auto-registration.md) — `expandChildSpecs` 인프라 (TagList 자동 재생성 활용)
+- [ADR-087](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/087-implicitstyles-residual-branches-categorized-sweep.md) — SP6 후속 후보 명시
 - [ADR-063](063-ssot-chain-charter.md) — SSOT 체인 D2/D3 domain 원칙
 - [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md) — D3 symmetric consumer 정본

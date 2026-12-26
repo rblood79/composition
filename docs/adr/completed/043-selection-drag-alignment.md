@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented — Phase 0~6 전체 완료 (2026-03-30). 후속 ADR-049에서 Pencil 패턴 완성 (Phase A~D).
+Implemented — Phase 0~~6 전체 완료 (2026-03-30). 후속 ADR-049에서 Pencil 패턴 완성 (Phase A~~D).
 
 ## Date
 
@@ -15,10 +15,10 @@ composition Team
 ## Related ADRs
 
 - [ADR-003](003-canvas-rendering.md): PixiJS Canvas Rendering
-- [ADR-035](035-workspace-canvas-refactor.md): Workspace Canvas Runtime Refactor
-- [ADR-037](037-workspace-scene-runtime-rearchitecture.md): Workspace Scene Runtime Rearchitecture
-- [ADR-039](039-page-scoped-rendering.md): Multi-page Canvas Page-Scoped Rendering
-- [ADR-040](040-visible-page-delta-runtime.md): Visible Page + Delta Runtime
+- [ADR-035](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/035-workspace-canvas-refactor.md): Workspace Canvas Runtime Refactor
+- [ADR-037](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/037-workspace-scene-runtime-rearchitecture.md): Workspace Scene Runtime Rearchitecture
+- [ADR-039](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/039-page-scoped-rendering.md): Multi-page Canvas Page-Scoped Rendering
+- [ADR-040](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/040-visible-page-delta-runtime.md): Visible Page + Delta Runtime
 - [Workspace Selection Drag Breakdown](../design/workspace-selection-drag-breakdown.md): 실행 설계
 
 ---

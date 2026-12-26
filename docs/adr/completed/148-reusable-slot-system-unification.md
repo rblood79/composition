@@ -1,5 +1,7 @@
 # ADR-148: Reusable·Slot 시스템 단일화 — 전면 reusable entry 등록 + slot 모델 일반화
 
+> **현행 구현** 목록의 항목은 [항목 명령](../../../packages/shared/src/catalog/commands/items.ts)과 [반복 항목 정의](../../../packages/shared/src/catalog/document/collectionItems.ts)에서 만든다. 항목 키와 그룹의 선택·펼침 값은 [그룹 선택 규칙](../../../packages/shared/src/catalog/runtime/groupSelection.ts)에서 함께 해석한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-07-17 (Proposed 2026-07-08, Accepted 2026-07-17)
@@ -96,7 +98,7 @@ reusable/slot 축의 결정과 구현이 4곳에 분산되어 있다: ADR-142(�
 - **대안 B 기각**: 상호 결합 체인을 3문서로 나누면 cross-gate drift — ADR-146(선언)→147(실현) 분리가 낳은 본문 stale 과 동형 재발. 유지보수 HIGH.
 - **대안 C 기각**: 등록 이원화 영구화 + 결정 비추적. "1 컴포넌트=1 등록" 목표(ADR-912) 미완 고착. 유지보수 HIGH.
 
-> 구현 상세: [148-reusable-slot-system-unification-breakdown.md](../design/148-reusable-slot-system-unification-breakdown.md)
+> 구현 상세: [ADR-148 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/148-reusable-slot-system-unification-breakdown.md)
 > 아키텍처 상세(스키마 계약·인덱스·렌더 계약·패턴 5+1): [당시 슬롯 설계][original-slot-design]
 
 ## Risks
@@ -145,9 +147,9 @@ reusable/slot 축의 결정과 구현이 4곳에 분산되어 있다: ADR-142(�
 
 - [ADR-142](142-starter-spec-component-system-cutover.md) — base (조합=canonical reusable 문서, Implemented)
 - [ADR-912](912-rac-pencil-rebuild-cutover.md) — R-5 proof + 6 registry collapse (Implemented)
-- [ADR-147](147-listboxitem-slot-composition.md) — **Superseded by 본 ADR** (slot 모델 실증 승계)
+- [ADR-147](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/147-listboxitem-slot-composition.md) — **Superseded by 본 ADR** (slot 모델 실증 승계)
 - [ADR-146](146-listboxitem-ref-template-row-projection.md) / [ADR-138](138-component-palette-reusable.md) — projection·fork UX 승계 (변경 0, 138 흡수 사용자 confirm 2026-07-08)
-- [ADR-144](144-collection-template-element-ssot.md) — 기 Superseded (by ADR-145) — 145→146→147 계보 경유로 잔여 collection item slot 확산은 본 ADR Phase 4 가 흡수 (2026-07-08 확인)
+- [ADR-144](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/144-collection-template-element-ssot.md) — 기 Superseded (by ADR-145) — 145→146→147 계보 경유로 잔여 collection item slot 확산은 본 ADR Phase 4 가 흡수 (2026-07-08 확인)
 - [당시 슬롯 설계][original-slot-design] / [2026-07-07 재사용 구조 조사][slot-survey]
 
 [slot-survey]: https://github.com/rblood79/composition/blob/45129dcf1009aef29f60eb5940f8bb3a3ae66389/docs/reference/audits/2026-07-07-reusable-slot-landscape.md

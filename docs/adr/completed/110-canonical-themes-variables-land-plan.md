@@ -1,5 +1,7 @@
 # ADR-110: Canonical Document `themes` / `variables` 필드 Land Plan
 
+> **현행 구현** [테마 항목](../../../packages/shared/src/catalog/document/types.ts)과 [테마 명령](../../../packages/shared/src/catalog/commands/project.ts), [디자인 시스템 선택](../../../packages/shared/src/catalog/commands/designSystems.ts)을 함께 본다. 새 프로젝트의 기본값은 [프로젝트 생성 코드](../../../apps/builder/src/builder/catalogRuntime/project.ts)에 있다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 **Implemented** — 2026-04-27 (Phase 1 G-A + Phase 2 G-B 전원 통과 — `themes`/`variables` read-only snapshot adapter + write-through adapter + variables resolver + round-trip 통합 + 시각 회귀 0 검증 완료)
@@ -11,7 +13,7 @@
 ### Domain (SSOT 체인 — [ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md))
 
 - **해당 domain**: **D3 (시각 스타일) 상위** — ADR-903과 동일한 위치. 본 ADR은 D1/D2/D3 위에 위치하는 **문서 구조 / composition source model** 의 테마·변수 선언 계층을 다룬다.
-- **ADR-903과의 관계**: ADR-903 §3.10의 `themes`/`variables` 필드는 타입 stub만 P0에 land되었고, ADR-903 본문에 구현 phase가 명시되지 않았다 ([903-additional-fields-land-status.md](../design/903-additional-fields-land-status.md) §3 검증 결과). 본 ADR이 해당 gap에 대한 공식 land plan을 제공한다.
+- **ADR-903과의 관계**: ADR-903 §3.10의 `themes`/`variables` 필드는 타입 stub만 P0에 land되었고, ADR-903 본문에 구현 phase가 명시되지 않았다 ([ADR-903 필드 적용 기록 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/903-additional-fields-land-status.md) §3 검증 결과). 본 ADR이 해당 gap에 대한 공식 land plan을 제공한다.
 - **경계 정당화**: `themes` 필드는 ADR-021 (Theme 시스템) 을 canonical document 선언으로 투영하며, `variables` 필드는 ADR-022 (TokenRef/CSS 변수 체계) 의 design-time 선언을 투영한다. 두 필드 모두 D3 consumer (Skia/CSS) 가 동일 시각 결과를 산출하기 위한 상위 선언 구조다.
 
 ### 문제
@@ -107,7 +109,7 @@ ADR-903 P0 에서 canonical document root 에 4개 메타 필드 타입이 정�
 - **대안 A 기각**: 기술 HIGH (`themeConfigStore.ts:*` + `tokenResolver.ts` + `cssValueParser.ts` 동시 재작성 3+ 파일) + 마이그레이션 HIGH (기존 프로젝트 50+ fixture 역주입 필요) — 2개 HIGH가 ADR-903 P5-A 진입 전 완료 요건과 충돌.
 - **대안 C 보류**: `variables` Phase 3 (TokenRef resolver 통합) scope가 광범위하고 ADR-022 체계 전체에 영향. scope 측정 없이 단일 ADR에서 가이드라인 제시는 과도. 필요 시 ADR-110-b로 분리.
 
-> 구현 상세: [110-canonical-themes-variables-land-plan-breakdown.md](../design/110-canonical-themes-variables-land-plan-breakdown.md)
+> 구현 상세: [ADR-110 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/110-canonical-themes-variables-land-plan-breakdown.md)
 
 ## Risks
 
@@ -156,7 +158,7 @@ ADR-903 P0 에서 canonical document root 에 4개 메타 필드 타입이 정�
 - ✅ `packages/shared/src/types/composition-document.types.ts` — `ThemeSnapshot` + `VariablesSnapshot` + `VariablesSnapshotEntry` 타입 SSOT 정착, `CompositionDocument.themes?: ThemeSnapshot` + `variables?: VariablesSnapshot` 으로 전환 (raw cast 제거)
 - ✅ `apps/builder/src/adapters/canonical/variablesAdapter.ts` — `snapshotVariablesFromTokens()` + `readCanonicalVariables()` + `ResolvedTokenMap` DI 계약 (R3 `source: "spec-token" | "user-defined"` 구분자)
 - ✅ `apps/builder/src/adapters/canonical/__tests__/variables.test.ts` — adapter 단위 테스트 14 PASS
-- ✅ `docs/adr/design/110-canonical-themes-variables-land-plan-breakdown.md` — 구현 상세 분리 land
+- ✅ [ADR-110 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/110-canonical-themes-variables-land-plan-breakdown.md) — 구현 상세 분리 land
 - ✅ Phase 1 G-A 통과 조건 (a)~(d) 완전 충족 — type-check 3/3 PASS + canonical adapter vitest 92/92 PASS
 
 ### 진행 로그
@@ -221,5 +223,5 @@ Phase 2 land 시 Gate G-B (a)/(b)/(c) 검증:
 - [ADR-021](021-theme-system-redesign.md) — Tint + dark mode Theme 시스템
 - [ADR-022](022-s2-color-token-migration.md) — S2 색상 TokenRef 체계
 - [ADR-063](063-ssot-chain-charter.md) — SSOT 체인 3-Domain 분할 charter
-- [903-additional-fields-land-status.md](../design/903-additional-fields-land-status.md) — P0 land 상태 검증 (§3 themes STUB / §3 variables PARTIAL 확인)
-- [903-phase5-persistence-imports-breakdown.md](../design/903-phase5-persistence-imports-breakdown.md) — P5-A IndexedDB DB_VERSION 9 schema 정의 (themes/variables schema 계약 의존)
+- [ADR-903 필드 적용 기록 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/903-additional-fields-land-status.md) — P0 land 상태 검증 (§3 themes STUB / §3 variables PARTIAL 확인)
+- [ADR-903 저장·가져오기 계획 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/903-phase5-persistence-imports-breakdown.md) — P5-A IndexedDB DB_VERSION 9 schema 정의 (themes/variables schema 계약 의존)

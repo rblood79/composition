@@ -125,7 +125,7 @@ ADR-172(축 ① — 카메라 이동 중 파생 재구축 0)가 완결된 뒤 20
 - **대안 C 기각**: 집합 사건 빈도는 반경과 무관 — 공백만 없애고 스톨은 남긴다.
 - **대안 D 기각**: 사용자 체감 보고 + 실측 드롭 70% 로 성능 HIGH 확정.
 
-> 구현 상세: [173-gesture-raster-deferral-breakdown.md](../design/173-gesture-raster-deferral-breakdown.md)
+> 구현 상세: [ADR-173 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/173-gesture-raster-deferral-breakdown.md)
 
 ## Risks
 

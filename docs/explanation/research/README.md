@@ -2,7 +2,11 @@
 
 [문서 인덱스](../../README.md) · [현행 참조 문서](../../reference/DOCUMENT_STRUCTURE.md) · [설계 결정](../../adr/README.md)
 
-시점은 원래 조사나 비교를 진행한 때입니다. 결과를 인용할 때는 당시 코드와 측정 환경을 함께 확인하세요. 이후 적용 범위가 달라진 주제는 관련 ADR을 연결했습니다.
+표의 날짜와 수치는 조사 당시 기준입니다. 현재 동작은 [개발 문서의 코드 경로](../../README.md)에서 확인하고, 당시 비교가 어떤 결정으로 이어졌는지 살필 때 아래 자료를 사용합니다.
+
+## 문서 저장과 파일 형식
+
+[JSON과 Protobuf 비교](CATALOG_STORAGE_FORMAT_PROTOBUF_2026-12.md)는 2026년 12월 22일의 열기·저장 실험과 23일의 압축 결과를 함께 다룹니다. 실제 구현에서 [항목별 저장](../../../packages/shared/src/catalog/runtime/storage.ts)과 [프로젝트 파일 교환](../../../packages/shared/src/catalog/runtime/exchange.ts)은 별도 경로입니다.
 
 ## Canvas 성능과 레이아웃
 
@@ -47,7 +51,6 @@
 | 2026-10    | [Spectrum Hub 개념 정리](SPECTRUM_HUB_CONCEPTS_2026-10.md)           | 외부 디자인 체계의 용어와 적용 기준                                                                                                                                                                                                                        |
 | 2026-10    | [Design 패널 일관성 감사](DESIGN_PANEL_CONSISTENCY_AUDIT_2026-10.md) | 입력 방식·단위·토큰과 재확인할 항목 · [ADR-295](../../adr/completed/295-d3-token-values-s2-style-macro-scale.md) · [ADR-298](../../adr/completed/298-node-token-reference-panel-token-first.md)                                                            |
 | 2026-10    | [S2 속성 대조와 도입 결정](S2_PROP_ALIGNMENT_2026-10.md)             | S2 1.8.0 기준 조사 · §7 원본과 생성기 복원 · [ADR-257](../../adr/completed/257-table-column-tracks.md) · [ADR-258](../../adr/completed/258-color-controls-canvas-gradient.md) · [ADR-259](../../adr/completed/259-s2-contextual-help-prefix-item-links.md) |
-| 2026-09    | [Google Stitch의 DESIGN.md](GOOGLE_STITCH_DESIGN_MD_2026-09.md)      | 테마 설명과 토큰 교환 방식 · [ADR-227](../../adr/completed/227-multi-theme-token-set-collection.md)                                                                                                                                                        |
 
 ## 상호작용과 코드 편집
 
@@ -66,13 +69,12 @@
 | 2026-12    | [주요 빌더 5개 제품군 비교](builder-comparison-2026-12-09/report.md) | 반응형 편집, 데이터 흐름, 팀 작업과 배포 검토 과제                                                                                                                                                                       |
 | 2026-12    | [Photoshop 웹 실행 관찰](PHOTOSHOP_WEB_RUNTIME_2026-12.md)           | 로딩, 브러시와 패널 갱신 · [측정 JSON](photoshop-web-2026-12/measurements.json)                                                                                                                                          |
 | 2026-10    | [Penpot 구조 분석](PENPOT_ANALYSIS_2026-10.md)                       | 변경 모델, 렌더러 전환과 토큰 참조                                                                                                                                                                                       |
-| 2026-09    | [Webstudio 설계 비교](WEBSTUDIO_PATTERN_DELTA_2026-09.md)            | 스타일 출처, 중첩 규칙과 검사 방식                                                                                                                                                                                       |
 | 2026-09    | [Pen v1.2.8의 변경점](PEN_V1.2.8_DELTA_2026-09.md)                   | v1.2.1 대비 도구·스키마·가져오기 변화                                                                                                                                                                                    |
-| 2026-07    | [Pen v1.2.1 실행 분석](PEN_V1.2.1_RENDERING_UIUX_ANALYSIS.md)        | 렌더링·UI와 화면 이동 비용 · [ADR-167](../../adr/completed/167-on-demand-frame-loop.md) · [ADR-172](../../adr/completed/172-pan-path-derived-cost.md)                                                                    |
+| 2026-07    | [Pen v1.2.1 실행 분석](PEN_V1.2.1_RENDERING_UIUX_ANALYSIS.md)        | 렌더링·UI와 화면 이동 비용 · [프레임 예약과 측정](../../adr/react-skia-zustand-frame-performance-design.md) · [ADR-172](../../adr/completed/172-pan-path-derived-cost.md)                                                |
 | 2026-05~09 | [Pencil 생태계 비교](PENCIL_ECOSYSTEM_ANALYSIS.md)                   | Pen과 이름이 비슷한 두 오픈소스 프로젝트 구분 · [ADR-134](../../adr/completed/134-ai-assistant-llm-infrastructure-unification.md) · [ADR-153](../../adr/completed/153-render-optimization-measurement-first-adoption.md) |
 | 2026-05~09 | [Pencil 계열 렌더링 최적화](PENCIL_RENDERING_OPTIMIZATION.md)        | 캐시·그리기·성능 측정의 비교 · [ADR-153](../../adr/completed/153-render-optimization-measurement-first-adoption.md)                                                                                                      |
 | 2026-08    | [OpenPencil의 Rust 구성](OPENPENCIL_DETAIL.md)                       | ZSeven-W 프로젝트의 데스크톱과 웹 구조 · [ADR-134](../../adr/completed/134-ai-assistant-llm-infrastructure-unification.md)                                                                                               |
-| 2024-12    | [Photoshop 웹 UI 비교](PHOTOSHOP_BENCHMARK.md)                       | 초기 비교와 이후 액션 바·웹 성능 조사 · [ADR-016](../../adr/completed/016-photoshop-ui-ux.md)                                                                                                                            |
+| 2024-12    | [Photoshop 웹 UI 비교](PHOTOSHOP_BENCHMARK.md)                       | 초기 비교와 이후 액션 바·웹 성능 조사 · [상황별 작업 표시줄](../../adr/completed/192-contextual-action-bar.md)                                                                                                           |
 
 ## AI와 개발 자동화
 

@@ -1,5 +1,7 @@
 # ADR-122: Canonical-only runtime 전환 및 legacy mirror 제거
 
+> **현행 구현** [ADR-248](248-unified-catalog-document.md)에서 저장·편집 형식을 교체했다. [CatalogRuntime](../../../packages/shared/src/catalog/runtime/controller.ts)은 편집 이력과 저장 대기열을 관리한다. [IndexedDB 작업본](../../../packages/shared/src/catalog/runtime/storage.ts)과 [파일 교환](../../../packages/shared/src/catalog/runtime/exchange.ts)을 각각 확인한다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+
 ## Status
 
 Implemented — 2026-05-09
@@ -154,8 +156,8 @@ compatibility export/import boundary로 분리한다.
 - **대안 D 기각**: mutable write-back은 줄지만 runtime data model이 계속 legacy `Element`
   중심이라 canonical-only completion gate를 통과할 수 없다.
 
-> 구현 상세: [122-canonical-only-runtime-legacy-mirror-removal-breakdown.md](../design/122-canonical-only-runtime-legacy-mirror-removal-breakdown.md)
-> / [inventory](../design/122-canonical-only-runtime-legacy-mirror-removal-inventory.md)
+> 구현 상세: [ADR-122 상세 설계 원문](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/122-canonical-only-runtime-legacy-mirror-removal-breakdown.md)
+> / [inventory](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/design/122-canonical-only-runtime-legacy-mirror-removal-inventory.md)
 
 ## Risks
 
