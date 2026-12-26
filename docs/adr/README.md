@@ -20,7 +20,7 @@
 
 #### [352](352-chart-presentation-interaction-data.md) — 차트 표현·상호작용·데이터 확장
 
-- **상태** Accepted. Phase 0과 0R을 마쳤다. Phase 1에서 눈금 글자 축, 격자 끝 흐림과 Scatter의 날짜별 강조를 반영했다. 카드 조합 4건과 G-Visual 판정을 마쳤으며 G1은 열려 있다. 최신 적용 범위와 남은 검증은 [실행 기록](design/352-chart-presentation-interaction-data-breakdown.md#7-실행-기록)을 따른다.
+- **상태** Accepted. Phase 0·0R과 Phase 1을 마쳤다(G1·G-Visual, 2026-12-26). 참조와 비교한 57쌍 중 50쌍이 통과했고 7쌍은 P2·P6·P7로 넘겼다. 다음은 Phase 2다. 최신 적용 범위와 남은 검증은 [실행 기록](design/352-chart-presentation-interaction-data-breakdown.md#7-실행-기록)을 따른다.
 - **범위** 기존 차트 44종과 프리셋 105개의 표현·상호작용을 먼저 비교한다. 이후 데이터 연동·내보내기·신규 차트를 다룬다. [상세 설계](design/352-chart-presentation-interaction-data-breakdown.md) · [검토 기록](reviews/352.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 웹·Chrome 확장·Electron의 공통 실행 경계

@@ -13,6 +13,8 @@ Accepted — 2026-12-25 (Proposed 2026-12-24)
 
 > **2026-12-26 Phase 1-B · C 의 남은 부품 (Phase 1 은 진행 중)** — 눈금 글자 축 (`tickLabelAxis`, 저장 계약 111), 선 · 면 레이어의 끝 흐림, 가로 격자를 그리는 7종의 `gridFade`, Sparkline 막대의 테마 Radius 를 넣었고 결함 셋 (Line → Radial 의 호 누락 · 누적 막대 끝 선의 Canvas↔DOM 차이 · Publish 의 최댓값 선 잘림) 을 고쳤다. 판독 1회 (CRITICAL · HIGH · MEDIUM 0) 와 실제 Builder 독립 확인 (8항목 PASS — 잘림 수정 뒤에도 다시 확인) 을 마쳤다. 이어서 x축 눈금 글자의 Canvas↔Publish 3px 차이와 앞쪽 기준선 · 주석 글자 크기 차이를 고쳤다 (실제 Builder 확인 1px · 2px 안). 값 눈금 상한 (`tickDensity` — 새 직교 4종 6개 이하) 과 Radial 의 `Dodged` 숨김을 더했다 (사용자 결정 2026-12-26). 남은 것: G-Visual 전수 판정 (44종 · 105개 프리셋), 카드 조합 4건. 기록: [breakdown §7](design/352-chart-presentation-interaction-data-breakdown.md#7-실행-기록).
 
+> **2026-12-26 Phase 1 닫힘 (G1 · G-Visual)** — 카드 조합 4건과 G-Visual 전수 판정을 마쳤다. 참조와 같은 데이터·크기로 다시 본 57쌍은 통과 50, 담당 Phase로 넘긴 것 7이다. 사용자 결정(2026-12-26 「1. 권장대로, 2. 기본으로, 3. 권장대로」)에 따라 G1의 「실패 0」은 넘긴 7쌍을 뺀 50쌍으로 센다. 넘긴 것은 P2 radialArea·radialColumn curved, P6 map, P7 meter default·fine·marimekko·calendar default이며 저장 계약이 오르는 변경이다. 실제 Builder 독립 확인은 9개 기준 중 8 통과·1 실패였고 수리 뒤 재확인을 통과했다. 성능 ratchet도 통과했다. 커밋 `54ef8ab588`·`5ec7986d06`, 저장 계약 112. 작은 차트의 남은 한계와 검사 결과는 [breakdown Phase 1-E](design/352-chart-presentation-interaction-data-breakdown.md#7-실행-기록)에 있다. 다음은 Phase 2다.
+
 > **2026-12-24 설계 수정** — [Round 1](reviews/352.md)의 h1·h2·m3와 l4를 대조한 뒤 사용자 지시 「수정 반영해」에 따라 다섯 결정을 반영했다. Round 2는 설계 수리 검증이며 미해결 0건이다. 표식 입력 예외와 외부 자산 경로의 세부 규격은 아래 검증 조건을 둔 설계안이다. 기존 D1 규칙의 실제 변경과 제품 구현은 아직 시작하지 않았다.
 
 > **2026-12-24 Round 3 반영** — [Round 3](reviews/352.md)에서 사용자가 두 결정을 직접 답했다. 대량 데이터 차트 범위는 「파일 유지 + API는 별도 ADR」, 차트 직접 조작과 휠 확대 키는 「승인 · Ctrl/Cmd+휠」이다. 결정 3·5, R7·G-D1과 상세 설계의 입력 목록에 반영했다. Round 3의 미해결은 0건이다.

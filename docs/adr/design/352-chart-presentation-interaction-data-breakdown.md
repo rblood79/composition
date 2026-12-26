@@ -299,7 +299,7 @@ S `catalog/componentCatalog.ts` → B `panels/components/paletteItems.ts` → C 
 
 #### Phase 1-E — 같은 데이터로 다시 본 G-Visual (2026-12-26)
 
-**남았던 미검증 항목을 모두 쟀고, Phase 1 범위의 실패 · 결정 대기는 0 이다.** 실패 14쌍 가운데 7쌍은 고쳤고 7쌍은 사용자 결정 (2026-12-26) 으로 담당 Phase 에 넘겼다 — G1 의 「실패 0」 은 그 7쌍을 뺀 분모 (50쌍) 로 센다. 산출물은 run 폴더 `artifacts/same-data/` (판정표 `same-data-verdicts.tsv`, 화면 `fixed/` · `ref/`, 판독 원문 `reading-result.tsv`).
+**Phase 1 (G1 · G-Visual) 을 닫는다 (`5ec7986d06`).** 남았던 미검증 항목을 모두 쟀고, Phase 1 범위의 실패 · 결정 대기는 0 이다. 실패 14쌍 가운데 7쌍은 고쳤고 7쌍은 사용자 결정 (2026-12-26) 으로 담당 Phase 에 넘겼다 — G1 의 「실패 0」 은 그 7쌍을 뺀 분모 (50쌍) 로 센다. 산출물은 run 폴더 `artifacts/same-data/` (판정표 `same-data-verdicts.tsv`, 화면 `fixed/` · `ref/`, 판독 원문 `reading-result.tsv`).
 
 **방법** — 참조 예제 52개의 스크립트 (sha256 이 G0 기록과 일치) 에서 데이터 리터럴만 읽어 제품 57쌍에 넣고, 참조 본문과 같은 크기로 Publish 에서 라이트 · 다크 · hover 를 찍었다. 콘솔 · 페이지 오류 0.
 
@@ -323,7 +323,7 @@ S `catalog/componentCatalog.ts` → B `panels/components/paletteItems.ts` → C 
 
 **판독이 틀린 것으로 확인한 것**: stream 의 이름 어긋남은 참조 쪽 오류다 (원본 2025-01 값 Hip-hop 386 · Jazz 114 — 굵은 띠가 Hip-hop). 단위가 없다는 지적은 비교 화면에 표시 형식을 넣지 않은 탓이다.
 
-**검증** (최종 코드): rendering 3,561 · shared 5,001 · publish 123 · chart 브라우저 1,384 통과 · builder unit 12,963 통과 · 1 실패 (`chartVisibleWhen` 의 waterfall 표본이 이미 합계로 끝나 End Total 이 드러나지 않음 → 표본 수정 뒤 그 파일 81 통과) · parity 2,285 통과 · 1 실패 (`menuFocusPaint`, 시험 화면이 끊긴 `Frame was detached` — 단독 2회 통과) · `codex:preflight` 13/13 · g3 ratchet 1,177 실패 0 · 전체 팔레트 Publish **1,480,843 B** (여유 3,216 B). `gate:perf-ratchet` 은 커밋한 HEAD 만 재므로 push 때 잰다.
+**검증** (최종 코드): rendering 3,561 · shared 5,001 · publish 123 · chart 브라우저 1,384 통과 · builder unit 12,963 통과 · 1 실패 (`chartVisibleWhen` 의 waterfall 표본이 이미 합계로 끝나 End Total 이 드러나지 않음 → 표본 수정 뒤 그 파일 81 통과) · parity 2,285 통과 · 1 실패 (`menuFocusPaint`, 시험 화면이 끊긴 `Frame was detached` — 단독 2회 통과) · `codex:preflight` 13/13 · g3 ratchet 1,177 실패 0 · 전체 팔레트 Publish **1,480,843 B** (여유 3,216 B). `gate:perf-ratchet` 통과 (`5ec7986d06` — 등급 B 경고 1).
 
 **사용자 결정과 반영 (2026-12-26 「1. 권장대로, 2. 기본으로, 3. 권장대로」)** — prop · 저장 형식 변경은 없고, 저장된 차트의 그림도 바뀐다.
 
@@ -339,7 +339,7 @@ S `catalog/componentCatalog.ts` → B `panels/components/paletteItems.ts` → C 
 
 #### Phase 1-D — 카드 조합 4건과 G-Visual 전수 판정 (2026-12-26, `54ef8ab588`)
 
-**판정은 했고 Phase 1 (G1) 은 열려 있다.** 산출물은 run 폴더 `artifacts/g-visual/` 기준이다 (판정표 `ref-verdicts.tsv` · `na-verdicts.tsv`, 하니스 `harness/`, 결과 `reports/`, 화면 `after-final/` · `shots/` · `cards-final/`).
+**판정은 했고 이 시점에 Phase 1 (G1) 은 열려 있었다** (1-E 에서 닫음). 산출물은 run 폴더 `artifacts/g-visual/` 기준이다 (판정표 `ref-verdicts.tsv` · `na-verdicts.tsv`, 하니스 `harness/`, 결과 `reports/`, 화면 `after-final/` · `shots/` · `cards-final/`).
 
 **카드 조합 4건** — 팔레트 삽입 · 삭제 · workspace 명령만 썼고 카드 전용 Chart 필드는 없다.
 
