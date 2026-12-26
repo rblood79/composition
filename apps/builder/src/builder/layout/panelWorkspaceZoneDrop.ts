@@ -620,6 +620,9 @@ function insertPanelEdge(
       )
         delete row.closedHere;
   }
+  // (As the user left them they stay: closing a panel does not mark them as before it was opened.)
+  for (const row of targetCluster.columns.flatMap((given) => given.rows))
+    delete row.sentBack;
   return { ok: true, value: undefined };
 }
 

@@ -468,8 +468,9 @@ describe("ADR-354 G1 — 어떤 배치 · 어떤 창에서도 (무작위 배치,
   });
 
   it("최소 높이도 안 들어가는 창: 자리 없이 연 패널은 한 번 옮겨 간 열에 그대로 선다", () => {
-    // 오른쪽 열의 데이터 (자리 없이 연 표시) 는 왼쪽 열로 간다. 다시 맞춰도 거기 선다 —
-    // 전에는 나눈 높이를 최소 높이로 올려 재어, 맞출 때마다 두 열을 오갔다.
+    // 오른쪽 열의 데이터 (자리 없이 연 표시) 는 왼쪽 열로 가면 셋이 최소 높이에서 648 이라 제 열로
+    // 돌아온다 (484). 다시 맞춰도 거기 선다 — 전에는 나눈 높이를 최소 높이로 올려 재어, 맞출
+    // 때마다 두 열을 오갔다.
     const surface = { width: 1184, height: 300 };
     const layout = arrange(surface, [
       {
@@ -490,8 +491,8 @@ describe("ADR-354 G1 — 어떤 배치 · 어떤 창에서도 (무작위 배치,
       );
     const once = fittedToRooms(layout, surface);
     expect(columns(once.layout)).toEqual([
-      ["theme", "codeView", "datatable"],
-      ["site"],
+      ["theme", "codeView"],
+      ["site", "datatable"],
     ]);
     const twice = fittedToRooms(
       JSON.parse(JSON.stringify(once.layout)) as PanelWorkspaceLayoutV4,
@@ -500,53 +501,137 @@ describe("ADR-354 G1 — 어떤 배치 · 어떤 창에서도 (무작위 배치,
     expect(twice.layout).toEqual(once.layout);
   });
 
-  it("HC5 — 창 높이만 바꿀 때 두 패널이 좌우를 맞바꾸지 않는다 (따로 맞출 때 안 바뀌는 배치)", () => {
-    /** The pairs of panels of one cluster that stand on both sides of each other over the sweep. */
-    const flips = (
-      framesAt: (
-        surface: PanelWorkspaceRect,
-      ) => ReadonlyMap<PanelId, RoomFrame>,
-      width: number,
-    ) => {
-      const sides = new Map<string, Set<number>>();
-      for (let height = 300; height <= 1400; height += 20) {
-        const frames = [...framesAt({ width, height })];
-        for (const [a, frameA] of frames)
-          for (const [b, frameB] of frames) {
-            if (a >= b || frameA.clusterId !== frameB.clusterId) continue;
-            const key = `${a}|${b}`;
-            sides.set(
-              key,
-              (sides.get(key) ?? new Set()).add(Math.sign(frameA.x - frameB.x)),
-            );
-          }
+  /** The pairs of panels of one cluster that stand on both sides of each other over the sweep. */
+  const flips = (
+    framesAt: (surface: PanelWorkspaceRect) => ReadonlyMap<PanelId, RoomFrame>,
+    width: number,
+  ) => {
+    const sides = new Map<string, Set<number>>();
+    for (let height = 300; height <= 1400; height += 20) {
+      const frames = [...framesAt({ width, height })];
+      for (const [a, frameA] of frames)
+        for (const [b, frameB] of frames) {
+          if (a >= b || frameA.clusterId !== frameB.clusterId) continue;
+          const key = `${a}|${b}`;
+          sides.set(
+            key,
+            (sides.get(key) ?? new Set()).add(Math.sign(frameA.x - frameB.x)),
+          );
+        }
+    }
+    return [...sides]
+      .filter(([, seen]) => seen.has(-1) && seen.has(1))
+      .map(([pair]) => pair);
+  };
+
+  // 데이터 (최소 320) 와 다른 패널 (최소 160) 은 484 보다 낮은 창에서 한 열에 설 수 없다. 전에는
+  // 그때 데이터 대신 다른 패널을 보내, 480 과 490 에서 둘의 좌우가 바뀌었다 (2026-12-26).
+  it.each([
+    {
+      name: "제 패널의 맨 아래가 데이터",
+      columns: [
+        { rows: ["components", "properties", "datatable"] },
+        { rows: [{ panelId: "site", height: 560, overflows: 1 }] },
+      ],
+      low: [
+        ["components", "properties"],
+        ["site", "datatable"],
+      ],
+    },
+    {
+      name: "자리 없이 연 패널이 여럿",
+      columns: [
+        {
+          rows: [
+            { panelId: "components", height: 520, overflows: 1 },
+            { panelId: "datatable", height: 520, overflows: 3 },
+            "theme",
+            { panelId: "settings", height: 500, overflows: 2 },
+          ],
+        },
+      ],
+      low: [
+        ["datatable", "theme"],
+        ["components", "settings"],
+      ],
+    },
+    {
+      // (데이터에게 열을 내주고 떠나면 둘이 자리를 맞바꾼다 — 최소 높이보다 작게 나눠 선다.)
+      name: "하나 남은 제 패널은 열을 지킨다",
+      columns: [
+        { rows: ["history"] },
+        {
+          rows: [
+            { panelId: "datatable", height: 520, overflows: 1 },
+            "settings",
+          ],
+        },
+      ],
+      low: [["history", "datatable"], ["settings"]],
+    },
+  ] satisfies {
+    name: string;
+    columns: Parameters<typeof arrange>[1][number]["columns"];
+    low: PanelId[][];
+  }[])(
+    "낮은 창에서 누가 옆 열로 가는지는 창 높이로 정하지 않는다 — $name",
+    ({ columns, low }) => {
+      const width = 1372;
+      const layout = arrange({ width, height: 1400 }, [
+        { zone: "top-left", columns },
+      ]);
+      expect(
+        flips((given) => fittedToRooms(layout, given).frames, width),
+      ).toEqual([]);
+      for (const height of [350, 480, 490]) {
+        const fitted = fittedToRooms(layout, { width, height }).layout;
+        expect([
+          height,
+          fitted.clusters[0]!.columns.map((column) =>
+            column.rows
+              .filter((row) => fitted.visibility[row.panelId] === true)
+              .map((row) => row.panelId),
+          ),
+        ]).toEqual([height, low]);
       }
-      return [...sides].filter(([, seen]) => seen.has(-1) && seen.has(1))
-        .length;
-    };
+    },
+  );
+
+  it("HC5 — 창 높이만 바꿀 때 두 패널이 좌우를 맞바꾸지 않는다", () => {
+    /**
+     * 조작으로는 나오지 않는 배치라 세지 않는다: 두 열이 서로를 향한 표시를 가짐 (여는 쪽이 막는다),
+     * 저장 높이가 최소 높이보다 작음. 한 묶음에 다섯 이상이면 최소 높이가 먼저다 (맞바꾸면 들어간다).
+     */
+    const judgedNot = (layout: PanelWorkspaceLayoutV4) =>
+      layout.clusters.some((cluster) => {
+        const shown = cluster.columns.map((column) =>
+          column.rows.filter((row) => layout.visibility[row.panelId] === true),
+        );
+        return (
+          shown.flat().length > 4 ||
+          shown
+            .flat()
+            .some((row) => row.panelId === "datatable" && row.height < 320) ||
+          shown.filter(
+            (rows) =>
+              rows.some((row) => row.overflows !== undefined) &&
+              rows.some((row) => row.overflows === undefined),
+          ).length > 1
+        );
+      });
     let judged = 0;
-    let before = 0;
     for (const { seed, surface } of cases.slice(0, SEEDS / 5)) {
       // (Arranged for a high window: the sweep is that arrangement in lower ones.)
       const layout = randomArrangement(seed, { ...surface, height: 1400 });
-      const alone = flips(
-        (given) => fittedAlone(layout, given).frames,
-        surface.width,
-      );
-      // 기존 위반 (변경 전부터): 두 열 배치의 양쪽 열에 서로를 향한 표시가 있으면 창 높이에 따라
-      // 좌우가 바뀐다 — 묶음 하나의 맞춤이 먼저 갈리는 입력이라 수만 센다.
-      if (alone > 0) {
-        before += 1;
-        continue;
-      }
+      if (judgedNot(layout)) continue;
       judged += 1;
       expect([
         seed,
+        flips((given) => fittedAlone(layout, given).frames, surface.width),
         flips((given) => fittedToRooms(layout, given).frames, surface.width),
-      ]).toEqual([seed, 0]);
+      ]).toEqual([seed, [], []]);
     }
-    expect(judged).toBeGreaterThan(SEEDS / 6);
-    expect(before).toBeLessThan(SEEDS / 30);
+    expect(judged).toBeGreaterThan(SEEDS / 10);
   });
 
   it("HC4 — 묶음마다 따로 맞춘 결과가 이미 간격 · 경계를 지키면 그 결과와 같다", () => {

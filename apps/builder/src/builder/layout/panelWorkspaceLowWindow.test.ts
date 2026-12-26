@@ -407,6 +407,11 @@ describe("a column too low for its panels' minimums", () => {
     (_name, window, columns) => {
       const { runtime, arranged } = low();
       runtime.updateWorkspaceRect(window);
+      // (But the note that the others were short already when it was opened again.)
+      const left = (layout: PanelWorkspaceLayoutV4) =>
+        JSON.stringify(layout.clusters[0], (key, value) =>
+          key === "sentBack" ? undefined : value,
+        );
       const shown = left(runtime.getLayout());
       expect(runtime.getLayout().clusters[0]!.columns).toHaveLength(columns);
       runtime.activatePanel("components");
@@ -1222,10 +1227,13 @@ describe("a panel opened where its column has no room for it", () => {
   // 2026-12-24 (수리 검증) — 닫힌 패널의 자리 (`closedHere`) 는 「같이 서던 패널들이 옆 열에 서 있던」
   // 배치의 자리다. 그 패널들의 표시를 지우면 (그 열의 패널이 되면) 그 자리는 없다: 제자리에 다시 열면
   // 표시된 패널이 하나도 없어 모두 한 열에 눌리고 옆 열은 비었다. 보통의 열기로 판정한다.
+  // 2026-12-26 — 그 사이 연 패널을 다시 닫으면 표시도 돌아온다 (`sentBack`): 닫은 자리가 다시 있고,
+  // 닫기 전 화면이 된다 (전에는 표시가 지워진 채라 컴포넌트와 데이터가 자리를 바꿨다).
   it.each([
     {
       // (Only the ones that stood beside were left, and another was opened and closed.)
       name: "the column's own closed, another opened and closed",
+      opened: 2,
       steps: [
         "datatable",
         "theme",
@@ -1239,11 +1247,10 @@ describe("a panel opened where its column has no room for it", () => {
       stands: [
         [
           ["navigator", 320],
-          ["datatable", 520],
-        ],
-        // (In the order of their rows: Components above Theme.)
-        [
           ["components", 520],
+        ],
+        [
+          ["datatable", 520],
           ["theme", 376],
         ],
       ],
@@ -1251,18 +1258,19 @@ describe("a panel opened where its column has no room for it", () => {
     {
       // (One closed left room for the one beside in the column, then another was opened there.)
       name: "one of the column's own closed, the one beside stands in the column",
+      opened: 1,
       steps: ["datatable", "components", "theme", "theme", "components"],
       stands: [
         [
           ["navigator", 320],
-          ["datatable", 520],
+          ["components", 520],
         ],
-        [["components", 520]],
+        [["datatable", 520]],
       ],
     },
   ] as const)(
-    "a panel closed beside ones opened without room, opened again after they became the column's own ($name): it is opened as any other — not squeezed in with them",
-    ({ steps, stands }) => {
+    "a panel closed beside ones opened without room, opened again after another was opened and closed ($name): the panels stand as before it was closed",
+    ({ opened, steps, stands }) => {
       const registry = REGISTRY.map((item) =>
         ["datatable", "theme", "settings"].includes(item.id)
           ? { ...item, defaultHeight: 520 }
@@ -1274,10 +1282,13 @@ describe("a panel opened where its column has no room for it", () => {
       second!.height = 520;
       const runtime = createPanelWorkspaceRuntime(layout, registry, MEDIUM);
       if (!runtime.ok) throw new Error(runtime.error);
-      for (const panelId of steps) {
+      const views = steps.map((panelId) => {
         runtime.value.activatePanel(panelId);
         runtime.value.endInteraction();
-      }
+        return shown(runtime.value.getLayout());
+      });
+      // (The first steps open the panels; the rest close and open again.)
+      expect(views.at(-1)).toEqual(views[opened - 1]);
       expect(
         shown(runtime.value.getLayout()).map(([, found]) => found),
       ).toEqual(stands);
@@ -1465,10 +1476,12 @@ describe("a panel opened where its column has no room for it", () => {
           ["navigator", "settings", "theme", "components", "datatable"],
         ],
         hidden: [],
-        // (Beside in the order of their rows.)
+        // (Beside in the order of their rows. Three with the highest are far from fitting: the
+        //  last opened goes back — before 2026-12-26 it stayed, two in one column and three
+        //  squeezed in the other.)
         stands: [
-          ["navigator", "settings"],
-          ["theme", "components", "datatable"],
+          ["navigator", "settings", "components"],
+          ["theme", "datatable"],
         ],
       },
       {

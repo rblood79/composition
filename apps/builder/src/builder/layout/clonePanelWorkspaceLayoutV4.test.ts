@@ -10,6 +10,20 @@ describe("clonePanelWorkspaceLayoutV4", () => {
     original.clusters[0].columns[0].rows[0].closedHere = {
       width: 240,
       with: ["components"],
+      moved: [{ panelId: "components", overflows: 1 }],
+      undid: true,
+      shown: ["components"],
+    };
+    original.clusters[0].columns[0].rows[0].sentBack = {
+      panels: [{ panelId: "components", overflows: 1 }],
+      places: [
+        {
+          panelId: "datatable",
+          closedHere: { width: 240, with: ["components"], shown: [] },
+        },
+      ],
+      short: 120,
+      shown: ["components"],
     };
     const before = structuredClone(original);
     const copy = clonePanelWorkspaceLayoutV4(original);
@@ -18,7 +32,14 @@ describe("clonePanelWorkspaceLayoutV4", () => {
     copy.clusters[0].originOffset!.x = 99;
     copy.clusters[0].columns[0].width += 10;
     copy.clusters[0].columns[0].rows[0].height += 10;
-    copy.clusters[0].columns[0].rows[0].closedHere!.with.push("datatable");
+    const copied = copy.clusters[0].columns[0].rows[0];
+    copied.closedHere!.with.push("datatable");
+    copied.closedHere!.moved![0]!.overflows = 2;
+    copied.closedHere!.shown!.push("datatable");
+    copied.sentBack!.panels[0]!.overflows = 2;
+    copied.sentBack!.shown.push("datatable");
+    copied.sentBack!.places![0]!.closedHere.with.push("datatable");
+    copied.sentBack!.places![0]!.closedHere.shown!.push("datatable");
     copy.railOrder.left.reverse();
     copy.clusterFocusOrder.reverse();
     copy.migrationSource!.migrationId = "changed";

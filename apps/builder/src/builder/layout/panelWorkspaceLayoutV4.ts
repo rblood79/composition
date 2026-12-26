@@ -90,17 +90,29 @@ export interface PanelWorkspaceRowV4 {
    */
   overflows?: number;
   /**
-   * A shown panel whose opening sent panels back to their own column — ones that stood in this
-   * panel's column for want of room in theirs (`overflows`): each with the mark it had, and the
-   * other panels the cluster showed then (`activatePanelWorkspacePanelV4`). Closed while the
-   * cluster shows those and no other, it leaves them the room again: they are marked as before —
-   * opened and closed again, the cluster is as it was.
+   * What the cluster was when a shown panel was opened, for its closing: the other panels it
+   * showed, and what the opening took away. An opening makes panels opened without room
+   * (`overflows`) their column's own — ones that stood in this panel's column and went back to
+   * theirs, and ones of this panel's column that stood beside with none of its own left: each
+   * one's mark, and the places of the hidden panels closed beside them (`closedHere`)
+   * (`activatePanelWorkspacePanelV4`). Closed while the cluster shows those and no other, all of
+   * it is put back: opened and closed again, the cluster is as it was, and a panel closed before
+   * that is opened where it was closed. Closed before a panel opened since, it leaves that one
+   * the record. (Not once the user dropped a panel among them: they stand as the user left them.)
+   *
+   * `short`: how far the window left the cluster's panels short of their own heights already then
+   * (kept since 2026-12-26). Closed while they are short of no more than that, the panel left
+   * them no room its opening had taken: none of them moves into it — opened and closed is as not
+   * opened, also where a boundary moved meanwhile left room beside.
    */
   sentBack?: PanelWorkspaceSentBackV4;
 }
 
 export interface PanelWorkspaceSentBackV4 {
-  panels: { panelId: PanelId; overflows: number }[];
+  /** (Without a mark: one that had none, and the opening marked it — `closedHere.moved`.) */
+  panels: { panelId: PanelId; overflows?: number }[];
+  places?: { panelId: PanelId; closedHere: PanelWorkspaceClosedPlaceV4 }[];
+  short?: number;
   shown: PanelId[];
 }
 
@@ -112,6 +124,12 @@ export interface PanelWorkspaceClosedPlaceV4 {
    * it had until then (`activatePanelWorkspacePanelV4`). Opened here again, they stand as before.
    */
   moved?: { panelId: PanelId; overflows?: number }[];
+  /**
+   * Closing the panel put back what its opening had taken away (`sentBack`): `moved` are the ones
+   * marked again so. Opened here again, it takes the same away again — their marks, and the
+   * places of the hidden panels closed beside them.
+   */
+  undid?: true;
   /**
    * The other panels the cluster showed then (kept at every close since 2026-12-26; before, only
    * with `moved`). While it shows those and no other, the panel is opened here as it was closed —
@@ -162,19 +180,24 @@ export interface PanelWorkspaceLayoutSolutionV4 {
   visiblePanelIds: ReadonlySet<PanelId>;
 }
 
+interface RawPanelWorkspaceClosedPlaceV4 {
+  width: number;
+  with: string[];
+  moved?: { panelId: string; overflows?: number }[];
+  undid?: true;
+  shown?: string[];
+}
+
 interface RawPanelWorkspaceRowV4 {
   panelId: string;
   height: number;
-  closedHere?: {
-    width: number;
-    with: string[];
-    moved?: { panelId: string; overflows?: number }[];
-    shown?: string[];
-  };
+  closedHere?: RawPanelWorkspaceClosedPlaceV4;
   overflowWidth?: number;
   overflows?: number;
   sentBack?: {
-    panels: { panelId: string; overflows: number }[];
+    panels: { panelId: string; overflows?: number }[];
+    places?: { panelId: string; closedHere: RawPanelWorkspaceClosedPlaceV4 }[];
+    short?: number;
     shown: string[];
   };
 }
@@ -188,15 +211,33 @@ function sentBackOf(value: unknown): Pick<RawPanelWorkspaceRowV4, "sentBack"> {
   )
     return {};
   const panels = value.panels.flatMap((item) =>
-    isRecord(item) &&
-    isNonEmptyString(item.panelId) &&
-    isFiniteNumber(item.overflows) &&
-    item.overflows > 0
-      ? [{ panelId: item.panelId, overflows: item.overflows }]
+    isRecord(item) && isNonEmptyString(item.panelId)
+      ? [{ panelId: item.panelId, ...overflowsOf(item.overflows) }]
       : [],
   );
-  return panels.length > 0
-    ? { sentBack: { panels, shown: value.shown.filter(isNonEmptyString) } }
+  const places = (Array.isArray(value.places) ? value.places : []).flatMap(
+    (item) => {
+      const closedHere = isRecord(item)
+        ? closedPlaceOf(item.closedHere)
+        : undefined;
+      return closedHere && isRecord(item) && isNonEmptyString(item.panelId)
+        ? [{ panelId: item.panelId, closedHere }]
+        : [];
+    },
+  );
+  const short =
+    isFiniteNumber(value.short) && value.short >= 0
+      ? { short: value.short }
+      : {};
+  return panels.length > 0 || short.short !== undefined
+    ? {
+        sentBack: {
+          panels,
+          ...(places.length > 0 ? { places } : {}),
+          ...short,
+          shown: value.shown.filter(isNonEmptyString),
+        },
+      }
     : {};
 }
 
@@ -213,7 +254,7 @@ function overflowsOf(value: unknown): { overflows?: number } {
 /** A row's `closedHere` as stored, or nothing where it is not one (it is only a preference). */
 function closedPlaceOf(
   value: unknown,
-): RawPanelWorkspaceRowV4["closedHere"] | undefined {
+): RawPanelWorkspaceClosedPlaceV4 | undefined {
   if (
     !isRecord(value) ||
     !isFiniteNumber(value.width) ||
@@ -234,6 +275,7 @@ function closedPlaceOf(
     width: value.width,
     with: [...value.with],
     ...(moved.length > 0 ? { moved } : {}),
+    ...(moved.length > 0 && value.undid === true ? { undid: true } : {}),
     ...(shown ? { shown } : {}),
   };
 }
@@ -513,21 +555,9 @@ function rawToTypedLayout(
           height: row.height,
           ...(row.closedHere
             ? {
-                closedHere: {
-                  width: row.closedHere.width,
-                  with: row.closedHere.with as PanelId[],
-                  ...(row.closedHere.moved
-                    ? {
-                        moved: row.closedHere.moved.map((item) => ({
-                          ...item,
-                          panelId: item.panelId as PanelId,
-                        })),
-                      }
-                    : {}),
-                  ...(row.closedHere.shown
-                    ? { shown: [...row.closedHere.shown] as PanelId[] }
-                    : {}),
-                },
+                closedHere: closedPlaceOf(
+                  row.closedHere,
+                ) as PanelWorkspaceClosedPlaceV4,
               }
             : {}),
           ...overflowWidthOf(row.overflowWidth),
@@ -555,7 +585,7 @@ function railSideByPanel(
 
 /** The place a hidden row was closed at (`closedHere`) — it goes with the panel shown again. */
 function closedPlace(
-  row: PanelWorkspaceRowV4,
+  row: Pick<PanelWorkspaceRowV4, "closedHere">,
   visible: boolean,
   entries: ReadonlyMap<PanelId, PanelWorkspaceRegistryEntry>,
 ): Pick<PanelWorkspaceRowV4, "closedHere"> {
@@ -573,6 +603,7 @@ function closedPlace(
         entries.has(id as PanelId),
       ),
       ...(moved.length > 0 ? { moved } : {}),
+      ...(moved.length > 0 && closed.undid ? { undid: true } : {}),
       ...(closed.shown
         ? {
             shown: closed.shown.filter((id): id is PanelId =>
@@ -584,7 +615,7 @@ function closedPlace(
   };
 }
 
-/** The panels a shown row's opening sent back (`sentBack`) — it goes with the panel hidden. */
+/** What a shown row's opening took away (`sentBack`) — it goes with the panel hidden. */
 function sentBack(
   row: PanelWorkspaceRowV4,
   visible: boolean,
@@ -597,10 +628,21 @@ function sentBack(
       ? [{ ...item, panelId: item.panelId as PanelId }]
       : [],
   );
-  return panels.length > 0
+  const places = (sent.places ?? []).flatMap((item) => {
+    const panelId = item.panelId as PanelId;
+    const { closedHere } = closedPlace(
+      { closedHere: item.closedHere as PanelWorkspaceClosedPlaceV4 },
+      false,
+      entries,
+    );
+    return closedHere && entries.has(panelId) ? [{ panelId, closedHere }] : [];
+  });
+  return panels.length > 0 || sent.short !== undefined
     ? {
         sentBack: {
           panels,
+          ...(places.length > 0 ? { places } : {}),
+          ...(sent.short !== undefined ? { short: sent.short } : {}),
           shown: sent.shown.filter((id): id is PanelId =>
             entries.has(id as PanelId),
           ),

@@ -972,6 +972,104 @@ try {
   );
   await b.shot("r-open-and-close");
   await b.close();
+
+  // S — a panel closed keeps its place while another is opened and closed. Components | Navigator
+  //     (opened without room, beside), Components closed, Data opened: Navigator is the column's
+  //     own. Data closed: it is as it was, and Components opened again stands on its left — it
+  //     stood on its right (the two changed sides). 1700×852 — the workspace 1604×800.
+  b = await builder("adr354 closed place live", { width: 1700, height: 852 });
+  await b.toggle(T.data, false);
+  await b.toggle(T.design, false);
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.components, false);
+  await b.toggle(T.components, true);
+  await b.toggle(T.navigator, true);
+  const sBefore = await b.shown();
+  await b.toggle(T.components, false);
+  await b.toggle(T.data, true);
+  const sOpened = await b.shown();
+  await b.toggle(T.data, false);
+  await b.reload();
+  await b.toggle(T.components, true); // opened, from what was saved
+  const sAgain = await b.shown();
+  check(
+    "S Components | Navigator; Components closed, Data opened (Navigator | Data) and closed, loaded again, Components opened: the frames of before — Components on the left",
+    sBefore.frames.components[0] < sBefore.frames.navigator[0] &&
+      sBefore.frames.navigator[1] === sBefore.frames.components[1] &&
+      sOpened.frames.navigator[0] < sOpened.frames.datatable[0] &&
+      same(sAgain.frames, sBefore.frames) &&
+      apart(sAgain).length === 0,
+    { before: sBefore.frames, opened: sOpened.frames, again: sAgain.frames },
+  );
+  await b.shot("s-closed-place");
+  await b.close();
+
+  // T — Theme dropped under Components: the two squeezed in one column. Navigator opened (beside)
+  //     and closed: they stand as before — Theme went on beside, into the room Navigator left.
+  //     1700×900 — the workspace 1604×848.
+  // U — Data dropped under them and Navigator opened again, the window made lower: Theme and Data
+  //     keep their sides — in one lower than 484 the two changed sides.
+  b = await builder("adr354 squeezed column live", {
+    width: 1700,
+    height: 900,
+  });
+  await b.toggle(T.data, false);
+  await b.toggle(T.design, false);
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.components, true);
+  await b.menu(T.theme);
+  const dropUnder = async (panel, target) => {
+    const [x, y, width, height] = (await b.shown()).frames[target];
+    await b.drag(panel, [x + width / 2, y + height]);
+  };
+  await dropUnder("theme", "components");
+  const tBefore = await b.shown();
+  await b.toggle(T.navigator, true);
+  const tOpened = await b.shown();
+  await b.reload();
+  await b.toggle(T.navigator, false); // closed, from what was saved
+  const tClosed = await b.shown();
+  check(
+    "T Theme dropped under Components (squeezed), Navigator opened beside, loaded again, closed: the frames of before",
+    tBefore.frames.theme[0] === tBefore.frames.components[0] &&
+      tBefore.frames.theme[3] < 400 &&
+      tOpened.frames.navigator[0] > tOpened.frames.components[0] &&
+      same(tClosed.frames, tBefore.frames),
+    { before: tBefore.frames, opened: tOpened.frames, closed: tClosed.frames },
+  );
+  await b.shot("t-open-and-close");
+  await b.toggle(T.data, true);
+  await dropUnder("datatable", "theme");
+  await b.toggle(T.navigator, true);
+  const uSeen = [];
+  for (const height of [
+    720, 700, 660, 600, 552, 540, 532, 500, 460, 540, 700,
+  ]) {
+    await b.size({ width: 1700, height });
+    const { surface, frames } = await b.shown();
+    uSeen.push({
+      height: surface[1],
+      left: Object.keys(frames)
+        .filter((id) => frames[id][0] === 0)
+        .sort(),
+      apart: apart({ surface, frames }),
+    });
+  }
+  check(
+    "U Components, Theme, Data | Navigator in windows 668 – 408 high and back: one column down to its minimums (648), and under that Data — no other — beside in every one",
+    uSeen.every(
+      ({ height, left, apart: faults }) =>
+        same(
+          left,
+          height >= 648
+            ? ["components", "datatable", "theme"]
+            : ["components", "theme"],
+        ) && faults.length === 0,
+    ),
+    uSeen,
+  );
+  await b.shot("u-low-window");
+  await b.close();
 } catch (error) {
   check("the run", false, {
     error: String(error.stack ?? error).slice(0, 800),

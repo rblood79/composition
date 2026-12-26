@@ -1702,8 +1702,217 @@ describe("ADR-354 — 닫힌 패널이 다시 열릴 때", () => {
     workspace.runtime.destroy();
   });
 
-  // (모든 여닫기에 성립하는 규칙은 아니다 — 옆 열에 서 있던 패널만 남은 열에 다른 패널을 열면
-  //  그 패널이 열의 주인이 되고 닫은 자리는 사라진다: `markOverflowRow`.)
+  it("닫아 둔 사이 다른 패널을 열었다 닫아도 닫은 자리에 다시 열린다 — 옆 열에 서 있던 패널만 남아 있어도", () => {
+    // 컴포넌트를 닫으면 탐색기 (자리 없이 열려 옆 열에 선 패널) 만 남는다. 데이터를 열면 탐색기가
+    // 열의 주인이 되고, 데이터를 닫으면 — 전에는 주인으로 남아 다시 연 컴포넌트가 오른쪽에 섰다:
+    // [탐색기 320] | [컴포넌트 520].
+    const surface = { width: 1604, height: 800 };
+    const workspace = opened(surface, [
+      toggle("components"),
+      toggle("navigator"),
+    ]);
+    const before = columns(workspace);
+    expect(before).toEqual([["components 520"], ["navigator 320"]]);
+    workspace.apply(toggle("components"));
+    for (const round of [1, 2]) {
+      workspace.apply(toggle("datatable"));
+      expect([round, columns(workspace)]).toEqual([
+        round,
+        [["navigator 320"], ["datatable 520"]],
+      ]);
+      workspace.apply(toggle("datatable"));
+    }
+    // 저장했다 다시 읽은 뒤 열어도 같다.
+    const loaded = opened(
+      surface,
+      [toggle("components")],
+      JSON.parse(JSON.stringify(workspace.arrangement())),
+    );
+    expect(columns(loaded)).toEqual(before);
+    loaded.runtime.destroy();
+    workspace.apply(toggle("components"));
+    expect(columns(workspace)).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
+  it("둘을 열어 연 순서대로 닫아도, 그 전에 닫은 패널은 닫은 자리에 열린다", () => {
+    // 데이터를 닫을 때 그 위에 연 테마가 되돌릴 것을 넘겨받고, 테마를 닫으면 탐색기의 표시와
+    // 컴포넌트의 닫은 자리가 돌아온다. 전에는 탐색기가 열의 주인으로 남아 좌우가 바뀌었다.
+    const workspace = opened(
+      { width: 1604, height: 800 },
+      [
+        "components",
+        "navigator",
+        "components",
+        "datatable",
+        "theme",
+        "datatable",
+        "theme",
+        "components",
+      ].map((id) => toggle(id as PanelId)),
+    );
+    expect(columns(workspace)).toEqual([["components 520"], ["navigator 320"]]);
+    workspace.runtime.destroy();
+  });
+
+  it("둘을 닫고 닫은 순서대로 열면 처음 화면이다 — 채우느라 옮긴 패널이 돌아오면 닫은 자리도 따라온다", () => {
+    // 데이터를 닫으면 사이트가 빈 열을 채운다. 그 뒤에 닫은 설정의 자리는 「사이트가 옆에 선」
+    // 자리인데, 데이터를 다시 열면 사이트가 돌아온다. 자리가 따라오지 않으면 설정이 데이터
+    // 아래에 선다: [사이트 560] | [데이터 520, 설정 376].
+    const workspace = opened({ width: 1824, height: 900 }, [
+      toggle("site"),
+      toggle("datatable"),
+      toggle("settings"),
+      { kind: "edge", id: "settings", target: "site", edge: "top" },
+    ]);
+    const before = columns(workspace);
+    expect(before).toEqual([["settings 500", "site 396"], ["datatable 520"]]);
+    for (const id of ["datatable", "settings", "datatable", "settings"])
+      workspace.apply(toggle(id as PanelId));
+    expect(columns(workspace)).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
+  it("둘을 모두 닫고 닫은 순서대로 열면 처음 화면이다 — 옆 열에 섰던 패널이 먼저 돌아와도", () => {
+    // 설정은 탐색기 옆 열에 섰다. 설정을 닫고 탐색기를 닫은 뒤 설정부터 열면 설정이 혼자 선다.
+    // 탐색기를 닫은 자리는 설정이 옆 열에 선 자리다 — 아니면 [설정 500] | [탐색기 320].
+    const workspace = opened({ width: 1824, height: 668 }, [
+      toggle("navigator"),
+      toggle("settings"),
+    ]);
+    const before = columns(workspace);
+    expect(before).toEqual([["navigator 320"], ["settings 500"]]);
+    for (const id of ["settings", "navigator", "settings", "navigator"])
+      workspace.apply(toggle(id as PanelId));
+    expect(columns(workspace)).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
+  it.each([
+    {
+      name: "표시가 되돌아온 뒤 그 패널을 닫고 연 패널",
+      steps:
+        "components navigator components settings navigator settings components navigator",
+      stands: [["components 520"], ["navigator 320"]],
+    },
+    {
+      name: "같은 패널을 두 번 연 뒤 다른 패널과 연 순서대로 닫은 경우",
+      steps:
+        "components navigator components datatable datatable datatable theme datatable theme components",
+      stands: [["components 520"], ["navigator 320"]],
+    },
+    {
+      name: "열의 주인이 될 패널이 숨은 사이 다른 패널을 다시 연 경우",
+      steps:
+        "site navigator site components components navigator components navigator components site",
+      stands: [["navigator 320"], ["site 560"]],
+    },
+    {
+      name: "다른 패널을 다시 열었다 닫아도 숨은 패널의 표시가 남는 경우",
+      steps:
+        "datatable theme datatable site site theme datatable datatable site site datatable theme",
+      stands: [["datatable 520"], ["theme 520"]],
+    },
+    {
+      name: "다른 패널을 다시 열었다 닫는 동안 숨어 있던 패널",
+      steps:
+        "navigator components theme components theme components components theme",
+      stands: [["navigator 320"], ["theme 520"]],
+    },
+    {
+      name: "숨은 사이 열의 주인이 된 패널이 옆 열에 섰던 자리",
+      steps:
+        "site theme site components components navigator navigator theme site site components theme components site",
+      stands: [["theme 520"], ["site 560"]],
+    },
+  ])(
+    "엇갈려 여닫아도 한 열에 눌리면서 옆 열이 비지 않는다 — $name",
+    ({ steps, stands }) => {
+      const workspace = opened(
+        { width: 1604, height: 800 },
+        steps.split(" ").map((id) => toggle(id as PanelId)),
+      );
+      expect(columns(workspace)).toEqual(stands);
+      workspace.runtime.destroy();
+    },
+  );
+
+  it("다시 연 패널이 보이는 사이 열었다 닫은 패널은, 그 패널을 닫아도 옛 표시가 돌아오지 않는다", () => {
+    // 이벤트를 다시 열 때 숨은 사이트의 표시가 지워진다. 그 뒤 사이트를 열어 제 열에 세웠다.
+    const workspace = opened({ width: 1604, height: 848 }, [
+      toggle("events"),
+      toggle("theme"),
+      { kind: "edge", id: "events", target: "theme", edge: "left" },
+      ...(
+        [
+          "history",
+          "site",
+          "events",
+          "navigator",
+          "datatable",
+          "datatable",
+          "site",
+          "events",
+          "ai",
+          "site",
+        ] as const
+      ).map(toggle),
+    ]);
+    const before = columns(workspace);
+    expect(before.slice(0, 2)).toEqual([
+      ["events 520"],
+      ["navigator 320", "theme 360", "site 160"],
+    ]);
+    for (const id of ["site", "events", "events", "site"])
+      workspace.apply(toggle(id as PanelId));
+    expect(columns(workspace)).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
+  it("연 패널을 닫았다 다시 열어도, 함께 서 있다가 닫힌 패널은 닫은 자리에 열린다", () => {
+    // 속성을 닫으면 이벤트가 (속성을 열기 전처럼) 옆 열로 간다. 그 뒤 작업 내역을 닫고 속성 ·
+    // 작업 내역 순서로 연다. 작업 내역의 자리를 버리면 이벤트 아래에 선다.
+    const workspace = opened({ width: 1184, height: 848 }, [
+      ...(
+        [
+          "codeView",
+          "events",
+          "theme",
+          "history",
+          "theme",
+          "codeView",
+          "properties",
+        ] as const
+      ).map(toggle),
+    ]);
+    const before = columns(workspace);
+    expect(before).toEqual([["properties 520", "history 324"], ["events 520"]]);
+    for (const id of ["properties", "history", "properties", "history"])
+      workspace.apply(toggle(id as PanelId));
+    expect(columns(workspace)).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
+  it("끌어다 놓은 뒤에는 닫기가 열기 전의 표시를 되돌리지 않는다", () => {
+    const workspace = opened({ width: 1604, height: 800 }, [
+      toggle("components"),
+      toggle("navigator"),
+      toggle("components"),
+      toggle("datatable"),
+      { kind: "edge", id: "navigator", target: "datatable", edge: "right" },
+      toggle("datatable"),
+    ]);
+    const rows = workspace
+      .arrangement()
+      .clusters.flatMap((cluster) =>
+        cluster.columns.flatMap((column) => column.rows),
+      );
+    expect(
+      rows.find((row) => row.panelId === "navigator")?.overflows,
+    ).toBeUndefined();
+    workspace.runtime.destroy();
+  });
+
   it("표시가 남는 열기가 숨은 패널의 닫은 자리를 미리 지우지 않는다 — 닫았다가 다시 열린다", () => {
     // 데이터를 닫은 자리를 설정이 채웠다. 컴포넌트를 열었다 닫는 동안 (자리 없이 열려 표시가
     // 남는다) 숨은 데이터의 닫은 자리를 지우면, 다시 연 데이터가 설정과 한 열에 선다:
@@ -1797,7 +2006,273 @@ describe("ADR-354 — 닫힌 패널이 다시 열릴 때", () => {
     workspace.runtime.destroy();
   });
 
-  it("무작위 조작열 — 어느 패널이든 닫았다 바로 열면 화면이 닫기 전과 같다 (열고 닫기 · 놓기)", () => {
+  // 2026-12-26 — 끌어 놓아 한 열에 눌려 있던 패널이, 다른 패널을 옆에 열었다 닫으면 그 빈 자리로
+  // 옮겨 갔다. 열기 전부터 눌려 있었으면 (`sentBack.short`) 닫아도 그대로다.
+  describe("열기 전부터 눌려 있던 패널 옆에 열었다 닫기", () => {
+    const surface = { width: 1604, height: 848 };
+    /** 컴포넌트 (520) 아래에 설정 (500) 을 놓은 한 열 — 848 에 둘이 들어가지 않는다. */
+    const squeezed = (hidden: PanelId[] = ["navigator"]) =>
+      arrange(
+        surface,
+        [
+          {
+            zone: "top-left",
+            columns: [
+              { width: 228, rows: ["components", "settings", ...hidden] },
+            ],
+          },
+        ],
+        hidden,
+      );
+    const stood = [["components 520", "settings 324"]];
+
+    it("연 패널을 닫으면 열기 전 그대로다 — 저장했다 다시 읽어도, 몇 번을 여닫아도", () => {
+      let layout = squeezed();
+      for (let time = 0; time < 3; time += 1) {
+        const open = opened(surface, [toggle("navigator")], layout);
+        expect(columns(open)).toEqual([...stood, ["navigator 320"]]);
+        const saved = JSON.parse(
+          JSON.stringify(open.arrangement()),
+        ) as PanelWorkspaceLayoutV4;
+        open.runtime.destroy();
+        const closed = opened(surface, [toggle("navigator")], saved);
+        expect(columns(closed)).toEqual(stood);
+        layout = structuredClone(closed.arrangement());
+        closed.runtime.destroy();
+      }
+    });
+
+    it.each([
+      ["navigator datatable", "navigator datatable"],
+      ["navigator datatable", "datatable navigator"],
+      ["navigator datatable theme", "navigator datatable theme"],
+      ["navigator datatable theme", "datatable navigator theme"],
+      ["navigator datatable theme", "navigator theme datatable"],
+    ])("%s 을 열고 %s 순서로 닫아도 처음 그대로다", (open, close) => {
+      const workspace = opened(
+        surface,
+        `${open} ${close}`.split(" ").map((id) => toggle(id as PanelId)),
+        squeezed(["navigator", "datatable", "theme"]),
+      );
+      expect(columns(workspace)).toEqual(stood);
+      workspace.runtime.destroy();
+    });
+
+    it("먼저 닫아 빈 자리를 채운 패널도, 뒤에 연 패널까지 닫으면 제 열로 돌아온다", () => {
+      // 이벤트 (표시 없음) 는 코드 보기를 닫을 때 옆 열로 간다. 전에는 AI 까지 닫아도 거기 남았다.
+      const workspace = opened(
+        { width: 1604, height: 1000 },
+        "events history properties codeView ai codeView ai"
+          .split(" ")
+          .map((id) => toggle(id as PanelId)),
+      );
+      const plain = opened(
+        { width: 1604, height: 1000 },
+        "events history properties"
+          .split(" ")
+          .map((id) => toggle(id as PanelId)),
+      );
+      expect(columns(workspace)).toEqual(columns(plain));
+      workspace.runtime.destroy();
+      plain.runtime.destroy();
+    });
+
+    // 기록을 넘기는 동안 섞이면 안 되는 것 — 닫는 패널 자신의 표시, 먼저 열려 있던 패널의 기록,
+    // 뒤에 연 패널이 함께 보일 때의 비교 (무작위 대조에서 하나씩 나온 배치다).
+    it.each([
+      {
+        name: "자신의 표시",
+        surface: { width: 1344, height: 848 },
+        before: "components history datatable ai events site",
+        steps: "datatable site datatable site",
+      },
+      {
+        name: "먼저 열려 있던 패널",
+        surface: { width: 1344, height: 1000 },
+        before:
+          "ai ai components events history events history>components.left datatable history navigator theme datatable",
+        steps: "history site datatable history datatable site",
+      },
+      {
+        name: "뒤에 연 패널이 보임",
+        surface: { width: 1344, height: 1028 },
+        before:
+          "theme components events theme events>components.top datatable site history navigator",
+        steps: "datatable site site datatable",
+      },
+      {
+        name: "닫으며 옮긴 것은 뒤에 연 패널에 한 번만",
+        surface: { width: 1824, height: 1000 },
+        before: "properties history ai theme datatable theme codeView",
+        steps: "properties codeView codeView properties",
+      },
+    ])("여닫은 뒤 처음 그대로다 — $name", ({ surface, before, steps }) => {
+      const operations = (text: string) =>
+        text.split(" ").map((step) => {
+          const drop = /^(\w+)>(\w+)\.(\w+)$/.exec(step);
+          return drop
+            ? {
+                kind: "edge" as const,
+                id: drop[1] as PanelId,
+                target: drop[2] as PanelId,
+                edge: drop[3] as "left" | "top",
+              }
+            : toggle(step as PanelId);
+        });
+      const plain = opened(surface, operations(before));
+      const workspace = opened(surface, operations(`${before} ${steps}`));
+      expect(columns(workspace)).toEqual(columns(plain));
+      plain.runtime.destroy();
+      workspace.runtime.destroy();
+    });
+
+    // 먼저 열려 있던 패널이 사이에 닫히면, 그 자리는 뒤에 연 패널이 막고 있다. 뒤 패널까지 닫으면
+    // 그 자리를 채운다 — 뒤 패널을 열지 않았을 때와 같다 (판독 재현 넷).
+    it.each([
+      [1604, 848, "settings site datatable", "components", "site"],
+      [1604, 800, "components theme settings", "navigator", "theme"],
+      [1604, 668, "theme site navigator", "settings", "site"],
+      [1184, 640, "settings site datatable", "navigator", "site"],
+    ] as const)(
+      "%i×%i %s — %s 를 연 사이 %s 를 닫으면, 마지막에 그 자리를 채운다",
+      (width, height, before, later, closed) => {
+        const steps = (text: string) =>
+          text.split(" ").map((id) => toggle(id as PanelId));
+        const plain = opened({ width, height }, steps(`${before} ${closed}`));
+        const workspace = opened(
+          { width, height },
+          steps(`${before} ${later} ${closed} ${later}`),
+        );
+        expect(columns(workspace)).toHaveLength(2);
+        expect(columns(workspace)).toEqual(columns(plain));
+        plain.runtime.destroy();
+        workspace.runtime.destroy();
+      },
+    );
+
+    it("연 사이에 창이 낮아져 더 눌렸으면, 닫을 때 빈 자리로 옮겨 간다", () => {
+      const workspace = opened(
+        surface,
+        [
+          toggle("navigator"),
+          { kind: "window", width: 1604, height: 668 },
+          toggle("navigator"),
+        ],
+        squeezed(),
+      );
+      expect(columns(workspace)).toEqual([
+        ["settings 500"],
+        ["components 520"],
+      ]);
+      workspace.runtime.destroy();
+    });
+
+    it("먼저 열려 있던 패널을 닫으면, 전처럼 빈 자리로 옮겨 간다", () => {
+      const layout = squeezed();
+      layout.visibility.navigator = true;
+      layout.clusters[0]!.columns[0]!.rows[2]!.overflows = 1;
+      const workspace = opened(surface, [toggle("navigator")], layout);
+      expect(columns(workspace)).toEqual([
+        ["components 520"],
+        ["settings 500"],
+      ]);
+      workspace.runtime.destroy();
+    });
+  });
+
+  it("닫은 자리로 다시 열 때 옆 패널에 되살린 표시도, 닫으면 되돌린다", () => {
+    // 테마를 닫은 뒤 사이트를 끌어 제 열에 세웠다. 테마를 닫은 자리에 열면 사이트가 옆으로 가는데
+    // (`closedHere.moved`), 전에는 테마를 닫아도 옆 열에 눌린 채였다.
+    const surface = { width: 1604, height: 1000 };
+    const layout = arrange(
+      surface,
+      [
+        {
+          zone: "top-left",
+          columns: [
+            {
+              width: 228,
+              rows: [
+                "navigator",
+                {
+                  panelId: "theme",
+                  height: 520,
+                  closedHere: {
+                    width: 228,
+                    with: ["navigator", "datatable", "site"],
+                    moved: [{ panelId: "site", overflows: 2 }],
+                    shown: ["navigator", "datatable", "site"],
+                  },
+                },
+                "site",
+              ],
+            },
+            { width: 228, rows: ["ai", "datatable"] },
+          ],
+        },
+        { zone: "bottom-left", columns: [{ width: 480, rows: ["events"] }] },
+      ],
+      ["theme"],
+    );
+    const workspace = opened(surface, [], layout);
+    const before = columns(workspace);
+    workspace.apply(toggle("theme"));
+    expect(columns(workspace)).not.toEqual(before);
+    const saved = JSON.parse(
+      JSON.stringify(workspace.arrangement()),
+    ) as PanelWorkspaceLayoutV4;
+    workspace.apply(toggle("theme"));
+    expect(columns(workspace)).toEqual(before);
+    workspace.runtime.destroy();
+    const again = opened(surface, [toggle("theme")], saved);
+    expect(columns(again)).toEqual(before);
+    again.runtime.destroy();
+  });
+
+  it("최소 높이보다 작게 나뉜 창에서 경계를 끌어도 패널이 열을 바꾸지 않는다", () => {
+    // 셋이 최소 높이 (160) 에 못 미치는 130 씩 선다. 전에는 경계를 잡으면 기록이 160 으로 올라가
+    // 열이 창을 넘고, 창이 기록을 옆 열로 보냈다.
+    const surface = { width: 660, height: 400 };
+    for (const dy of [-150, -30, 30, 150]) {
+      const workspace = opened(
+        surface,
+        [],
+        arrange(surface, [
+          {
+            zone: "top-right",
+            columns: [
+              { width: 228, rows: ["properties"] },
+              {
+                width: 228,
+                rows: [
+                  "site",
+                  { panelId: "events", height: 520, overflows: 2 },
+                  { panelId: "history", height: 450, overflows: 1 },
+                  "codeView",
+                ],
+              },
+            ],
+          },
+        ]),
+      );
+      const before = columns(workspace);
+      expect(before).toEqual([
+        ["properties 130", "events 130", "history 130"],
+        ["site 236", "codeView 160"],
+      ]);
+      workspace.apply({
+        kind: "resize",
+        id: "history",
+        edge: "bottom",
+        dx: 0,
+        dy,
+      });
+      expect([dy, columns(workspace)]).toEqual([dy, before]);
+      workspace.runtime.destroy();
+    }
+  });
+
+  it("무작위 조작열 — 어느 패널이든 닫았다 바로 열거나 열었다 바로 닫으면 화면이 그 전과 같다 (열고 닫기 · 놓기)", () => {
     const panels = registeredPanels({ width: 1604, height: 848 }).map(
       (entry) => entry.id,
     );
@@ -1847,7 +2322,7 @@ describe("ADR-354 — 닫힌 패널이 다시 열릴 때", () => {
           return shown;
         };
         const before = reopened();
-        for (const id of workspace.solved().frameGeometries.keys()) {
+        for (const id of panels) {
           judged += 1;
           expect([seed, at, id, reopened(id)]).toEqual([seed, at, id, before]);
         }

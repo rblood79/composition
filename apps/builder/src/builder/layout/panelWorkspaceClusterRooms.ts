@@ -457,7 +457,16 @@ export function fitPanelWorkspaceClustersToRooms(
           (sum, member) => sum + rowsOf.get(member)!.minimumHeight(),
           0,
         );
-      while (minimums() > room) {
+      const ownHeights = () =>
+        members.reduce(
+          (sum, member) => sum + rowsOf.get(member)!.ownHeight(),
+          0,
+        );
+      // (A line divided among its clusters already is not sent on again, as a column is not.)
+      while (
+        minimums() > room &&
+        ownHeights() > room + PANEL_WORKSPACE_ROUNDING
+      ) {
         let best: PanelWorkspaceClusterRelief | null = null;
         for (const member of members) {
           const relief = rowsOf.get(member)!.relief();

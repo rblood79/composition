@@ -1,4 +1,16 @@
-import type { PanelWorkspaceLayoutV4 } from "./panelWorkspaceLayoutV4";
+import type {
+  PanelWorkspaceClosedPlaceV4,
+  PanelWorkspaceLayoutV4,
+} from "./panelWorkspaceLayoutV4";
+
+const cloneClosedPlace = (
+  place: PanelWorkspaceClosedPlaceV4,
+): PanelWorkspaceClosedPlaceV4 => ({
+  ...place,
+  with: [...place.with],
+  ...(place.moved ? { moved: place.moved.map((item) => ({ ...item })) } : {}),
+  ...(place.shown ? { shown: [...place.shown] } : {}),
+});
 
 export function clonePanelWorkspaceLayoutV4(
   layout: PanelWorkspaceLayoutV4,
@@ -29,27 +41,23 @@ export function clonePanelWorkspaceLayoutV4(
             ? {
                 sentBack: {
                   panels: row.sentBack.panels.map((item) => ({ ...item })),
+                  ...(row.sentBack.places
+                    ? {
+                        places: row.sentBack.places.map((item) => ({
+                          panelId: item.panelId,
+                          closedHere: cloneClosedPlace(item.closedHere),
+                        })),
+                      }
+                    : {}),
+                  ...(row.sentBack.short !== undefined
+                    ? { short: row.sentBack.short }
+                    : {}),
                   shown: [...row.sentBack.shown],
                 },
               }
             : {}),
           ...(row.closedHere
-            ? {
-                closedHere: {
-                  width: row.closedHere.width,
-                  with: [...row.closedHere.with],
-                  ...(row.closedHere.moved
-                    ? {
-                        moved: row.closedHere.moved.map((item) => ({
-                          ...item,
-                        })),
-                      }
-                    : {}),
-                  ...(row.closedHere.shown
-                    ? { shown: [...row.closedHere.shown] }
-                    : {}),
-                },
-              }
+            ? { closedHere: cloneClosedPlace(row.closedHere) }
             : {}),
         })),
       })),

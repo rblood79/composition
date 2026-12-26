@@ -448,7 +448,13 @@ describe("ADR-186 G4 v4 panel policy", () => {
     expect(
       reopened.clusters.find((cluster) => cluster.placementZone === "center")
         ?.columns[0]?.rows,
-    ).toEqual([{ panelId: "properties", height: 100 }]);
+    ).toEqual([
+      {
+        panelId: "properties",
+        height: 100,
+        sentBack: { panels: [], short: 0, shown: [] },
+      },
+    ]);
     expect(
       reopened.clusters.flatMap((cluster) =>
         cluster.columns.flatMap((column) =>
@@ -510,6 +516,12 @@ describe("ADR-186 G4 v4 panel policy", () => {
       layout.clusters.find((cluster) => cluster.placementZone === zone)!
         .columns;
     const left = (layout: PanelWorkspaceLayoutV4) => columns(layout);
+    /** The same, without what each panel's opening left for its closing (`sentBack`). */
+    const stands = (layout: PanelWorkspaceLayoutV4) =>
+      left(layout).map((column) => ({
+        ...column,
+        rows: column.rows.map(({ sentBack: _record, ...row }) => row),
+      }));
     /** What the window shows of an arrangement. */
     const fitted = (layout: PanelWorkspaceLayoutV4) => {
       const solved = solvePanelWorkspaceLayoutV4(
@@ -545,7 +557,7 @@ describe("ADR-186 G4 v4 panel policy", () => {
       });
       const reopened = toggle(closed, "components");
       expect(reopened.visibility.components).toBe(true);
-      expect(left(reopened)).toEqual(left(arranged()));
+      expect(stands(reopened)).toEqual(stands(arranged()));
     });
 
     it("two closed, opened again in either order: each stands by the ones it stood with", () => {
@@ -555,7 +567,7 @@ describe("ADR-186 G4 v4 panel policy", () => {
       ] as const) {
         let layout = toggle(toggle(arranged(), "components"), "settings");
         for (const panelId of order) layout = toggle(layout, panelId);
-        expect(left(layout)).toEqual(left(arranged()));
+        expect(stands(layout)).toEqual(stands(arranged()));
       }
     });
 

@@ -85,6 +85,15 @@ function findPlacement(
   return null;
 }
 
+function rowOfPanel(
+  layout: PanelWorkspaceLayoutV4,
+  panelId: PanelId,
+): PanelWorkspaceRowV4 | undefined {
+  return layout.clusters
+    .flatMap((cluster) => cluster.columns.flatMap((column) => column.rows))
+    .find((row) => row.panelId === panelId);
+}
+
 function registryEntry(
   registry: readonly PanelWorkspaceRegistryEntry[],
   panelId: PanelId,
@@ -208,24 +217,13 @@ function markOverflowRow(
             height([...joined, row]) > surfaceRect.height)
         ? joined
         : [];
-  if (settled.length > 0) {
-    const stoodBeside = new Set(
-      settled
-        .filter((candidate) => candidate.overflows !== undefined)
-        .map((candidate) => candidate.panelId),
-    );
-    for (const candidate of settled) delete candidate.overflows;
-    // (A hidden panel's place — `closedHere` — is with these as they stood, beside it. They are
-    //  the column's own now: opened at that place again it would be squeezed in with them, the
-    //  next column empty. It is opened as any other panel.)
-    for (const hidden of sourceColumn.rows)
-      if (
-        hidden !== row &&
-        layout.visibility[hidden.panelId] !== true &&
-        hidden.closedHere?.with.some((panelId) => stoodBeside.has(panelId))
-      )
-        delete hidden.closedHere;
-  }
+  // (Closed again, it leaves them as they stood: `putBackSentBack`.)
+  const taken = makeOwn(layout, sourceColumn, settled);
+  if (taken.panels.length > 0)
+    row.sentBack = {
+      ...taken,
+      shown: shownPanelIds(layout, cluster).filter((id) => id !== row.panelId),
+    };
   const own = joined.filter((candidate) => candidate.overflows === undefined);
   const beside = [
     ...besideColumns,
@@ -552,24 +550,43 @@ function showPanelWorkspacePanel(
       (row) => row !== ownRow && next.visibility[row.panelId] === true,
     );
     if (!beside) column.width = closed.width;
-    // The panels that took the room it left stand as before it was closed. (Closed again, it
-    // leaves the ones that go back to their own column the room: `putBackSentBack`.)
-    const sent: PanelWorkspaceSentBackV4["panels"] = [];
+    // The panels that took the room it left stand as before it was closed — ones closed since
+    // too, when they are opened. (Closed again, it leaves them as they are now:
+    // `putBackSentBack`.)
+    delete ownRow.closedHere;
+    const taken: TakenAwayV4 = { panels: [], places: [] };
     for (const item of closed.moved ?? []) {
-      const row = cluster.columns
-        .flatMap((candidate) => candidate.rows)
-        .find((candidate) => candidate.panelId === item.panelId);
-      if (!row) continue;
+      const stands = cluster.columns.find((candidate) =>
+        candidate.rows.some((row) => row.panelId === item.panelId),
+      );
+      const row = stands?.rows.find(
+        (candidate) => candidate.panelId === item.panelId,
+      );
+      if (!stands || !row) continue;
       if (item.overflows !== undefined) {
+        if (row.overflows === undefined)
+          taken.panels.push({ panelId: row.panelId });
         row.overflows = item.overflows;
         continue;
       }
-      if (row.overflows !== undefined && next.visibility[row.panelId] === true)
-        sent.push({ panelId: row.panelId, overflows: row.overflows });
-      delete row.overflows;
+      // (It is back as it stood with this panel: so are the places of the panels closed since
+      //  that stood with both — its own too, closed since beside those alone. Where it left its
+      //  column to take the room this one left, every place is of the time it stood here.)
+      const stood = (id: PanelId) => closed.shown?.includes(id) === true;
+      const { panels, places } = makeOwn(
+        next,
+        stands,
+        [row],
+        (hidden, place) =>
+          !closed.undid ||
+          (stood(hidden) &&
+            (hidden !== row.panelId || place.with.every(stood))),
+      );
+      taken.panels.push(...panels);
+      taken.places.push(...places);
     }
-    if (sent.length > 0)
-      ownRow.sentBack = { panels: sent, shown: shownPanelIds(next, cluster) };
+    if (taken.panels.length > 0)
+      ownRow.sentBack = { ...taken, shown: shownPanelIds(next, cluster) };
     // The hidden panels it stood with stand with it again when they are opened.
     for (const row of column.rows) {
       if (
@@ -582,7 +599,6 @@ function showPanelWorkspacePanel(
           with: [...row.closedHere.with, panelId],
         };
     }
-    // (The mark goes with the panel shown — `normalizePanelWorkspaceLayoutV4`.)
     next.visibility[panelId] = true;
   } else {
     const columnHasVisiblePanel = column.rows.some(
@@ -614,6 +630,128 @@ function showPanelWorkspacePanel(
 }
 
 /**
+ * Closes a shown panel in `next` (which is changed). `keepsRecords`: the panels opened since are
+ * left what they need for their own closing (`passSentBackOn`).
+ */
+function closePanelWorkspacePanel(
+  next: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  panelId: PanelId,
+  surfaceRect: PanelWorkspaceRect,
+  keepsRecords = true,
+): void {
+  const placement = findPlacement(next, panelId);
+  const cluster = placement && next.clusters[placement.clusterIndex];
+  const column = cluster?.columns[placement!.columnIndex];
+  const ownRow = column?.rows[placement!.rowIndex];
+  if (!cluster || !column || !ownRow) return;
+  const beside = column.rows.filter(
+    (row) => row !== ownRow && next.visibility[row.panelId] === true,
+  );
+  const shownBefore = shownColumnsOf(next, registry, cluster.id, surfaceRect);
+  const opened = ownRow.sentBack;
+  const since = opened ? openedSince(next, cluster, panelId, opened) : [];
+  const open = keepsRecords ? clonePanelWorkspaceLayoutV4(next) : null;
+  next.visibility[panelId] = false;
+  ownRow.closedHere = {
+    width: column.width,
+    with: beside.map((row) => row.panelId),
+  };
+  // (The panels its opening sent back stand beside again — closing it undoes that; else
+  //  the ones the room it leaves is for: not where they stand as short as before it was
+  //  opened — the user left them so, and opened and closed again it moves none of them.)
+  const back = putBackSentBack(next, cluster, ownRow);
+  const asBefore =
+    opened?.short !== undefined &&
+    sameIds(
+      [...opened.shown, ...since.map((row) => row.panelId)],
+      shownPanelIds(next, cluster),
+    ) &&
+    shortOfOwnHeights(next, registry, cluster.id, surfaceRect) <=
+      opened.short + PANEL_WORKSPACE_ROUNDING;
+  const moved =
+    back.length > 0
+      ? back
+      : asBefore
+        ? []
+        : fillRoomLeftByClosing(
+            next,
+            registry,
+            cluster,
+            panelId,
+            shownBefore,
+            surfaceRect,
+          );
+  if (opened && open)
+    passSentBackOn(opened, panelId, moved, since, (later) =>
+      shortWithoutOpening(open, registry, panelId, later, surfaceRect),
+    );
+  // (The ones moved into its room stood otherwise when a panel was opened before it, too.)
+  if (open && back.length === 0 && moved.length > 0)
+    for (const row of cluster.columns.flatMap((given) => given.rows))
+      if (
+        row.sentBack &&
+        next.visibility[row.panelId] === true &&
+        !since.includes(row) &&
+        !row.sentBack.shown.includes(panelId)
+      )
+        row.sentBack.panels = firstOf(row.sentBack.panels, moved).filter(
+          (item) => item.panelId !== row.panelId,
+        );
+  if (moved.length > 0) ownRow.closedHere.moved = moved;
+  if (back.length > 0) ownRow.closedHere.undid = true;
+  ownRow.closedHere.shown = shownPanelIds(next, cluster);
+}
+
+/** `earlier` and the ones of `later` for other panels. */
+const firstOf = <Item extends { panelId: PanelId }>(
+  earlier: readonly Item[] = [],
+  later: readonly Item[] = [],
+): Item[] => [
+  ...earlier,
+  ...later.filter(
+    (item) => !earlier.some((other) => other.panelId === item.panelId),
+  ),
+];
+
+/**
+ * How short of their heights the cluster's panels would stand with `panelId` closed in `open`
+ * had `later` — and what was opened since — not been: those closed first, the last opened
+ * before the others.
+ */
+function shortWithoutOpening(
+  open: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  panelId: PanelId,
+  later: PanelWorkspaceSentBackV4,
+  surfaceRect: PanelWorkspaceRect,
+): number {
+  const given = clonePanelWorkspaceLayoutV4(open);
+  const cluster = given.clusters[findPlacement(given, panelId)!.clusterIndex]!;
+  const close = (id: PanelId) =>
+    closePanelWorkspacePanel(given, registry, id, surfaceRect, false);
+  let rows = cluster.columns
+    .flatMap((column) => column.rows)
+    .filter(
+      (row) =>
+        given.visibility[row.panelId] === true &&
+        row.panelId !== panelId &&
+        !later.shown.includes(row.panelId),
+    );
+  while (rows.length > 0) {
+    const last =
+      rows.find(
+        (row) =>
+          !rows.some((other) => other.sentBack?.shown.includes(row.panelId)),
+      ) ?? rows[0]!;
+    close(last.panelId);
+    rows = rows.filter((row) => row !== last);
+  }
+  close(panelId);
+  return shortOfOwnHeights(given, registry, cluster.id, surfaceRect);
+}
+
+/**
  * Toggles a panel. Closed, it keeps its place (`closedHere`), and opened again beside the panels it
  * stood with it is shown there — same row, and alone the column's width of then. Any other opening
  * (a panel never opened at its place, or one that now meets others) stacks it under the shown ones
@@ -641,37 +779,9 @@ export function activatePanelWorkspacePanelV4(
   if (!placement) return failure(`Panel "${panelId}" has no placement`);
   const cluster = next.clusters[placement.clusterIndex];
   if (!cluster) return failure(`Panel "${panelId}" placement is invalid`);
-  const column = cluster.columns[placement.columnIndex];
-  const ownRow = column?.rows[placement.rowIndex];
 
   if (next.visibility[panelId] === true) {
-    const beside = (column?.rows ?? []).filter(
-      (row) => row !== ownRow && next.visibility[row.panelId] === true,
-    );
-    const shownBefore = shownColumnsOf(next, registry, cluster.id, surfaceRect);
-    next.visibility[panelId] = false;
-    if (ownRow && column) {
-      ownRow.closedHere = {
-        width: column.width,
-        with: beside.map((row) => row.panelId),
-      };
-      // (The panels its opening sent back stand beside again — closing it undoes that; else
-      //  the ones the room it leaves is for.)
-      const back = putBackSentBack(next, cluster, column, ownRow);
-      const moved =
-        back.length > 0
-          ? back
-          : fillRoomLeftByClosing(
-              next,
-              registry,
-              cluster,
-              panelId,
-              shownBefore,
-              surfaceRect,
-            );
-      if (moved.length > 0) ownRow.closedHere.moved = moved;
-      ownRow.closedHere.shown = shownPanelIds(next, cluster);
-    }
+    closePanelWorkspacePanel(next, registry, panelId, surfaceRect);
     return normalizeResult(next, registry, surfaceRect, options);
   }
 
@@ -682,6 +792,8 @@ export function activatePanelWorkspacePanelV4(
     openPanelWorkspacePanel(given, registry, panelId, placement, surfaceRect);
   const short = (given: PanelWorkspaceLayoutV4) =>
     shortOnLine(given, registry, cluster, surfaceRect);
+  const shownThen = shownPanelIds(next, cluster);
+  const shortThen = shortOfOwnHeights(next, registry, cluster.id, surfaceRect);
   const released = withoutPlaceOnLine(next, cluster);
   const shortBefore = released ? short(next) : 0;
   let opened = open(next);
@@ -690,84 +802,201 @@ export function activatePanelWorkspacePanelV4(
     const other = open(released);
     if (short(other) < short(opened) - PANEL_WORKSPACE_ROUNDING) opened = other;
   }
+  // (What the cluster was before: closed again, the panel leaves it so.)
+  const row = rowOfPanel(opened, panelId);
+  if (row)
+    row.sentBack = {
+      panels: [],
+      ...row.sentBack,
+      short: shortThen,
+      shown: shownThen,
+    };
   return normalizeResult(opened, registry, surfaceRect, options);
 }
 
 /**
  * `layout` with the panels shown in the column at `placement` for want of room in their own (the
- * ones marked in the cluster's other columns) back in their own: unmarked, and the hidden panels
- * closed beside them opened as any other (`markOverflowRow`). Nothing where there are none.
+ * ones marked in the cluster's other columns) back in their own (`makeOwn`). Nothing where there
+ * are none.
  */
 function withVisitorsHome(
   layout: PanelWorkspaceLayoutV4,
   placement: PanelPlacementV4,
 ): {
   home: PanelWorkspaceLayoutV4;
-  sent: PanelWorkspaceSentBackV4["panels"];
+  taken: TakenAwayV4;
 } | null {
   const home = clonePanelWorkspaceLayoutV4(layout);
   const cluster = home.clusters[placement.clusterIndex];
   const column = cluster?.columns[placement.columnIndex];
   if (!cluster || !column) return null;
-  const sent: PanelWorkspaceSentBackV4["panels"] = [];
-  for (const other of cluster.columns) {
-    if (other === column) continue;
-    const went = new Set<PanelId>();
-    for (const row of other.rows)
-      if (
-        home.visibility[row.panelId] === true &&
-        row.overflows !== undefined
-      ) {
-        sent.push({ panelId: row.panelId, overflows: row.overflows });
-        delete row.overflows;
-        went.add(row.panelId);
-      }
-    for (const row of other.rows)
-      if (
-        home.visibility[row.panelId] !== true &&
-        row.closedHere?.with.some((panelId) => went.has(panelId))
+  const all = cluster.columns
+    .filter((other) => other !== column)
+    .map((other) =>
+      makeOwn(
+        home,
+        other,
+        other.rows.filter((row) => home.visibility[row.panelId] === true),
+      ),
+    );
+  const taken = {
+    panels: all.flatMap(({ panels }) => panels),
+    places: all.flatMap(({ places }) => places),
+  };
+  return taken.panels.length > 0 ? { home, taken } : null;
+}
+
+/** What an opening takes away, making marked panels their column's own (`sentBack`). */
+type TakenAwayV4 = Required<
+  Pick<PanelWorkspaceSentBackV4, "panels" | "places">
+>;
+
+/**
+ * Makes `rows` of `column` its own: their marks (`overflows`) taken away, and the places of the
+ * hidden panels closed beside them (`closedHere`) but the ones it `keeps`. Such a place is with
+ * them as they stood, beside it: opened there again the panel would be squeezed in with them, the
+ * next column empty. It is opened as any other panel.
+ */
+function makeOwn(
+  layout: PanelWorkspaceLayoutV4,
+  column: PanelWorkspaceColumnV4,
+  rows: readonly PanelWorkspaceRowV4[],
+  keeps: (
+    hidden: PanelId,
+    place: PanelWorkspaceClosedPlaceV4,
+  ) => boolean = () => false,
+): TakenAwayV4 {
+  const panels = rows.flatMap((row) => {
+    const { panelId, overflows } = row;
+    if (overflows === undefined) return [];
+    delete row.overflows;
+    return [{ panelId, overflows }];
+  });
+  const places = column.rows.flatMap((hidden) => {
+    const { panelId, closedHere } = hidden;
+    if (
+      !closedHere ||
+      keeps(panelId, closedHere) ||
+      layout.visibility[panelId] === true ||
+      !panels.some(
+        (item) =>
+          item.panelId === panelId || closedHere.with.includes(item.panelId),
       )
-        delete row.closedHere;
-  }
-  return sent.length > 0 ? { home, sent } : null;
+    )
+      return [];
+    delete hidden.closedHere;
+    return [{ panelId, closedHere }];
+  });
+  return { panels, places };
 }
 
 /**
- * The panels the opening of `row` (now closed) sent back to their own column stand beside
- * again: marked as they were (`sentBack`), where the cluster shows what it showed then. Returns
- * them as `fillRoomLeftByClosing` does the ones it moves — each as it was while the panel was
- * shown (unmarked): opened here again, they go back once more.
+ * What the opening of `row` (now closed) took away is put back (`sentBack`), where the cluster
+ * shows what it showed then: the panels it made their column's own are marked as they were, and
+ * the hidden panels closed beside them have their places again — and the ones it marked are not.
+ * Returns the panels as `fillRoomLeftByClosing` does the ones it moves — each as it was while
+ * the panel was shown: opened here again, they stand so once more.
  */
 function putBackSentBack(
   layout: PanelWorkspaceLayoutV4,
   cluster: PanelWorkspaceClusterV4,
-  column: PanelWorkspaceColumnV4,
   row: PanelWorkspaceRowV4,
 ): NonNullable<PanelWorkspaceClosedPlaceV4["moved"]> {
   const sent = row.sentBack;
   delete row.sentBack;
   if (!sent || !sameIds(sent.shown, shownPanelIds(layout, cluster))) return [];
-  const back: PanelWorkspaceRowV4[] = [];
+  const rows = cluster.columns.flatMap((column) => column.rows);
+  const back: { row: PanelWorkspaceRowV4; overflows?: number }[] = [];
+  const mark = (given: PanelWorkspaceRowV4, overflows?: number) => {
+    if (overflows === undefined) delete given.overflows;
+    else given.overflows = overflows;
+  };
   for (const item of sent.panels) {
-    const other = cluster.columns
-      .filter((candidate) => candidate !== column)
-      .flatMap((candidate) => candidate.rows)
-      .find((candidate) => candidate.panelId === item.panelId);
+    const other = rows.find((candidate) => candidate.panelId === item.panelId);
+    // (One closed while `row` was shown was opened since: it is as it was closed then.)
     if (
       !other ||
-      other.overflows !== undefined ||
-      layout.visibility[other.panelId] !== true
+      (other.overflows === undefined) === (item.overflows === undefined) ||
+      other.closedHere?.shown?.includes(row.panelId)
     )
       continue;
-    other.overflows = item.overflows;
-    back.push(other);
+    back.push({ row: other, overflows: other.overflows });
+    mark(other, item.overflows);
   }
   // (Not where two columns would then send panels into each other.)
   if (sendsAcrossBothWays(layout, cluster)) {
-    for (const other of back) delete other.overflows;
+    for (const other of back) mark(other.row, other.overflows);
     return [];
   }
-  return back.map((other) => ({ panelId: other.panelId }));
+  // (One opened and closed since has a place of its own.)
+  if (back.length > 0)
+    for (const { panelId, closedHere } of sent.places ?? []) {
+      const hidden = rows.find((candidate) => candidate.panelId === panelId);
+      if (hidden && layout.visibility[panelId] !== true)
+        hidden.closedHere ??= closedHere;
+    }
+  return back.map(({ row: { panelId }, overflows }) => ({
+    panelId,
+    ...(overflows !== undefined ? { overflows } : {}),
+  }));
+}
+
+/**
+ * The panels `cluster` shows that were opened since `panelId` was: while the cluster showed it
+ * (their `sentBack`), and not shown yet when it was opened (`sent` — its own).
+ */
+function openedSince(
+  layout: PanelWorkspaceLayoutV4,
+  cluster: PanelWorkspaceClusterV4,
+  panelId: PanelId,
+  sent: PanelWorkspaceSentBackV4,
+): PanelWorkspaceRowV4[] {
+  return cluster.columns.flatMap((column) =>
+    column.rows.filter(
+      (row) =>
+        layout.visibility[row.panelId] === true &&
+        row.sentBack?.shown.includes(panelId) === true &&
+        !sent.shown.includes(row.panelId),
+    ),
+  );
+}
+
+/**
+ * `panelId` is closed before the panels opened `since` it: what its opening took away (`sent`),
+ * and what its closing moved into the room it left (`moved`), is theirs to put back — the next
+ * one's, opened where the cluster showed `panelId` and what it showed before. Opened one after the other, the panels may be closed in any order: with the
+ * last of them the cluster is as it was before the first (2026-12-26; before, only the last
+ * opened closed first left it so).
+ */
+function passSentBackOn(
+  sent: PanelWorkspaceSentBackV4,
+  panelId: PanelId,
+  moved: NonNullable<PanelWorkspaceClosedPlaceV4["moved"]>,
+  since: readonly PanelWorkspaceRowV4[],
+  shortWithout: (later: PanelWorkspaceSentBackV4) => number,
+): void {
+  for (const row of since) {
+    const own = row.sentBack!;
+    const shown = own.shown.filter((id) => id !== panelId);
+    if (!sameIds(shown, sent.shown)) {
+      // (How short they were then was with `panelId` shown: now it is as with it closed and this
+      //  one not opened — the room `panelId` leaves is filled at the latest when this one is
+      //  closed.)
+      if (sent.shown.every((id) => shown.includes(id)))
+        row.sentBack = { ...own, short: shortWithout(own), shown };
+      continue;
+    }
+    // (Of a panel both took something from, what it had before the first.)
+    row.sentBack = {
+      // (Not of the panel itself: closed, it keeps the mark it stood with.)
+      panels: firstOf(firstOf(sent.panels, own.panels), moved).filter(
+        (item) => item.panelId !== row.panelId,
+      ),
+      places: firstOf(sent.places, own.places),
+      ...(sent.short !== undefined ? { short: sent.short } : {}),
+      shown,
+    };
+  }
 }
 
 /**
@@ -863,7 +1092,12 @@ function openPanelWorkspacePanel(
     return stay;
   // (Closed again, it leaves them the room: `putBackSentBack`.)
   const opened = rowIn(back);
-  if (opened) opened.sentBack = { panels: visitors.sent, shown: others };
+  if (opened)
+    opened.sentBack = {
+      panels: [...visitors.taken.panels, ...(opened.sentBack?.panels ?? [])],
+      places: [...visitors.taken.places, ...(opened.sentBack?.places ?? [])],
+      shown: others,
+    };
   return back;
 }
 
@@ -1030,14 +1264,19 @@ function visibleColumnNeighbor(
   return undefined;
 }
 
+/**
+ * The heights a boundary may give a row. (One the window left under its minimum is not raised to
+ * it by taking hold of a boundary: the column would be higher than the window, which then fits it
+ * anew and may send a panel across, 2026-12-26.)
+ */
 function rowBounds(
   registry: readonly PanelWorkspaceRegistryEntry[],
-  panelId: PanelId,
+  row: PanelWorkspaceRowV4,
   surfaceRect: PanelWorkspaceRect,
 ): { min: number; max: number } | null {
-  const entry = registryEntry(registry, panelId);
+  const entry = registryEntry(registry, row.panelId);
   if (!entry) return null;
-  const min = Math.min(entry.minHeight, surfaceRect.height);
+  const min = Math.min(entry.minHeight, surfaceRect.height, row.height);
   return {
     min,
     // 패널 height는 surface가 허용하는 브라우저 높이까지 확장 가능해야 한다.
@@ -1266,10 +1505,10 @@ function moveBoundary(
           ? edge
           : "top",
     );
-    const sourceBounds = rowBounds(registry, panelId, room);
+    const sourceBounds = rowBounds(registry, row, room);
     if (!sourceBounds) return failure(`Unknown panel "${panelId}"`);
     if (neighbor) {
-      const neighborBounds = rowBounds(registry, neighbor.panelId, room);
+      const neighborBounds = rowBounds(registry, neighbor, room);
       if (!neighborBounds) {
         return failure(`Unknown panel "${neighbor.panelId}"`);
       }
