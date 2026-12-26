@@ -251,7 +251,9 @@ const BEFORE_SPOTLIGHT: Partial<Record<ChartType, string>> = {
   line: "bbde3544c8610dd0",
   area: "7d83d6ddeda23d8d",
   bar: "57be6e3bfbd013b6",
-  scatter: "430da2a9f87c2e36",
+  // (2026-12-26: 시간 눈금의 달 이름을 첫 눈금 · 달이 바뀐 눈금에 적고 끝 글자를 상자 안으로 밀었다 — 그 둘을 되돌리면
+  //   옛 해시 `430da2a9f87c2e36` 그대로.)
+  scatter: "953a9c56db5f63dd",
 };
 const POINT_TARGET_TYPES: ReadonlySet<ChartType> = new Set(["bar", "scatter"]);
 const withoutSpotlight = (scene: ChartScene, type: ChartType): ChartScene => {

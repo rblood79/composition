@@ -169,7 +169,7 @@ describe("radar · radial 기준선 (7차 2번)", () => {
     //   2026-12-01).
     const outer = Math.hypot(spoke.x2 - spoke.x1, spoke.y2 - spoke.y1);
     const end = niceTicks(0, 150).domain[1];
-    expect(ring.bbox.w / 2).toBeCloseTo(outer * Math.sqrt(150 / end), 0);
+    expect(ring.bbox.w / 2).toBeCloseTo(outer * (150 / end), 0);
     expect(ring.bbox.w / 2).toBeLessThan(outer);
   });
 
@@ -236,8 +236,8 @@ describe("radar · radial 기준선 (7차 2번)", () => {
     });
     expect(out.back).toHaveLength(1);
     expect(out.front).toHaveLength(1);
-    const r = radiusScale([0, 100], [0, 80], "area")(25);
-    expect(r).toBe(40);
+    const r = radiusScale([0, 100], [0, 80])(25);
+    expect(r).toBe(20);
     expect((out.back[0] as PathMark).bbox).toEqual({
       x: 100 - r,
       y: 100 - r,

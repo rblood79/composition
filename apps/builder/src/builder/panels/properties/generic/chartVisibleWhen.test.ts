@@ -457,12 +457,15 @@ describe("ADR-306 G2 ① — category · distribution · matrix family: 소비�
     } as ChartProps;
   };
   // waterfall 표본은 첫 행이 이미 `kind: total` 이라 `startTotal` 이 갈리지 않는다 — 그 축을 보도록
-  //   첫 행의 kind 를 비운다 (startTotal 은 kind 가 없는 첫 행만 합계로 만든다).
+  //   첫 행의 kind 를 비운다 (startTotal 은 kind 가 없는 첫 행만 합계로 만든다). 마지막 행도 같다 — 이미 합계로
+  //   끝나는 데이터에는 `endTotal` 이 막대를 더하지 않는다.
   const rowsOf = (chartType: FamilyChartType) =>
     familyOf(chartType)
       .sample(chartType)
-      .map((row, i) =>
-        chartType === "waterfall" && i === 0 ? { ...row, kind: null } : row,
+      .map((row, i, all) =>
+        chartType === "waterfall" && (i === 0 || i === all.length - 1)
+          ? { ...row, kind: null, ...(i > 0 ? { value: 10 } : {}) }
+          : row,
       );
   const scene = (chartType: FamilyChartType, props: ChartProps) =>
     JSON.stringify(

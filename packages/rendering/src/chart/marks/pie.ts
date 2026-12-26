@@ -12,7 +12,7 @@
 import { polarPoint } from "../polar";
 import { d3ArcPath } from "./d3Arc";
 import { markColorIndex } from "../budget";
-import { approxTextWidthWide, formatTick, r2 } from "../scales";
+import { approxTextWidth, formatTick, r2 } from "../scales";
 import type { SeriesGrid, StackMode } from "../series";
 import type { ChartLabelFormatter, PathMark, Rect, TextMark } from "../types";
 import { pieLabeledRadius, pieOutsideLabels } from "./pieLabels";
@@ -153,11 +153,11 @@ function fitCaption(
   fontSize: number,
 ): string {
   const room = 2 * Math.sqrt(Math.max(0, hole * hole - dy * dy));
-  if (approxTextWidthWide(text, fontSize) <= room) return text;
+  if (approxTextWidth(text, fontSize) <= room) return text;
   const chars = [...text];
   while (
     chars.length > 0 &&
-    approxTextWidthWide(`${chars.join("")}…`, fontSize) > room
+    approxTextWidth(`${chars.join("")}…`, fontSize) > room
   )
     chars.pop();
   return chars.length > 0 ? `${chars.join("").trimEnd()}…` : "";
@@ -187,6 +187,39 @@ export function centerCaptionLabel(
   ];
 }
 
+/**
+ * 합계 아래 설명 — 적은 가운데 글자, 없으면 값 필드 이름. 이름이 기본 열 (`value`) 이면 뜻이 없으니 「Total」
+ * (Donut Chart 의 기본 글자와 같다).
+ */
+export function chartTotalCaption(props: {
+  centerLabel?: string;
+  metric?: string;
+}): string {
+  if (props.centerLabel) return props.centerLabel;
+  return !props.metric || props.metric === "value" ? "Total" : props.metric;
+}
+
+/**
+ * 합계 숫자의 배율 — 기본 1.8 배, 구멍이 크면 구멍 반지름의 0.36 배까지 (3 배 상한, 구멍 폭의 3/4 안). 구멍보다 넓으면
+ * (숫자 줄의 현 — 가운데에서 `lift` 자 위) 글자 크기까지 줄이고, 그래도 넘치면 0.
+ */
+function totalScale(
+  text: string,
+  hole: number,
+  fontSize: number,
+  lift: number,
+): number {
+  const width = Math.max(1, approxTextWidth(text, fontSize));
+  let scale = Math.max(
+    1.8,
+    Math.min((hole * 0.36) / fontSize, (hole * 1.5) / width, 3),
+  );
+  const over = () =>
+    Math.hypot((width * scale) / 2, fontSize * (lift + scale * 0.35)) > hole;
+  while (scale > 1 && over()) scale = Math.max(1, scale - 0.05);
+  return over() ? 0 : r2(scale);
+}
+
 export function centerTotalLabels(
   cx: number,
   cy: number,
@@ -197,27 +230,34 @@ export function centerTotalLabels(
   totalText: (total: number) => string = formatTick,
 ): TextMark[] {
   if (hole < fontSize) return [];
+  const number = totalText(total);
+  // 설명까지 두 줄이 안 들어가면 숫자만 가운데에 둔다.
+  const two =
+    caption && hole >= fontSize * 2
+      ? totalScale(number, hole, fontSize, 0.5)
+      : 0;
+  const fontScale = two || totalScale(number, hole, fontSize, 0);
+  if (!fontScale) return [];
+  // 숫자와 설명 두 줄의 가운데가 원의 가운데 — 두 줄 사이는 글자 0.35 자.
+  const captionY = fontSize * (fontScale / 2 + 0.35);
+  const line = two ? fitCaption(caption, hole, captionY, fontSize) : "";
   const labels: TextMark[] = [
     {
       kind: "text",
       x: r2(cx),
-      y: r2(cy - fontSize * 0.2),
-      text: totalText(total),
+      y: r2(cy - fontSize * (line ? 0.5 : 0)),
+      text: number,
       anchor: "middle",
       baseline: "middle",
       role: "value",
-      fontScale: 1.8,
+      fontScale,
     },
   ];
-  const line =
-    caption && hole >= fontSize * 2
-      ? fitCaption(caption, hole, fontSize * 1.3, fontSize)
-      : "";
   if (line) {
     labels.push({
       kind: "text",
       x: r2(cx),
-      y: r2(cy + fontSize * 1.3),
+      y: r2(cy + captionY),
       text: line,
       anchor: "middle",
       baseline: "middle",

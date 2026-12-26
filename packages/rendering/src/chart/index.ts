@@ -244,7 +244,6 @@ export {
   polarPoint,
   polygonPath,
   radiusScale,
-  radarLinearValue,
 } from "./polar";
 export type { AngleScale, PolarPoint, RadiusScale } from "./polar";
 export {
@@ -259,6 +258,7 @@ export {
   buildPieMarks,
   centerCaptionLabel,
   centerTotalLabels,
+  chartTotalCaption,
   chartPieShape,
   pieOuterRadius,
   pieSliceOuter,
@@ -275,6 +275,7 @@ export {
   buildRadialMarks,
   radialHalfLabels,
   RADIAL_RING_PADDING,
+  radialCap,
   radialRingThickness,
 } from "./marks/radial";
 export type { RadialMarkInput, RadialMarks, RadialRing } from "./marks/radial";

@@ -62,14 +62,27 @@ export function labelWidthUpper(text: string, fontSize: number): number {
 }
 
 /** 글자 묶음마다 폭 — 이모지 1.4em, 넓은 글자 1em, 그 밖은 `narrowEm`. */
-function graphemeWidth(text: string, fontSize: number, narrowEm: number) {
+function graphemeWidth(
+  text: string,
+  fontSize: number,
+  narrowEm: number,
+  hangulEm = 1,
+) {
   let em = 0;
   // 보이는 글자 묶음 (grapheme) 마다 센다 — 조합 이모지 (ZWJ · 피부색 · 국기) 는 코드 포인트 여럿이 한 글자다.
   for (const { segment } of graphemes(text))
-    em += EMOJI.test(segment) ? 1.4 : WIDE_CHAR.test(segment) ? 1 : narrowEm;
+    em += EMOJI.test(segment)
+      ? 1.4
+      : HANGUL.test(segment)
+        ? hangulEm
+        : WIDE_CHAR.test(segment)
+          ? 1
+          : narrowEm;
   return r2(em * fontSize);
 }
 
+/** 한글 음절. */
+const HANGUL = /[\uac00-\ud7a3]/u;
 /** 넓은 글자 — 한글 자모 · 음절, CJK 기호 · 가나 · 한자, 전각 형태. */
 const WIDE_CHAR =
   /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/u;
@@ -321,20 +334,34 @@ export function formatTick(
 }
 
 /**
- * 폰트 측정기 없이 쓰는 글자폭 근사 (fontSize 의 0.55배 × 글자 수).
+ * 폰트 측정기 없이 쓰는 글자폭 근사 — 한글 0.9em (Pretendard 0.87em) · CJK · 전각 1em, 이모지 1.4em, 그 밖은 0.55em (글자 묶음마다). 모두
+ * 0.55em 으로 세던 때는 한글 이름이 상자를 넘고 Canvas 에서만 두 줄로 꺾였다 (ADR-352 G-Visual).
  *
  * 실제 폰트 메트릭이 아니어도 **두 consumer 가 같은 근사를 쓰므로** 대칭은
  * 유지된다 — 이 값은 레이아웃 여백과 every-nth 솎아내기 판정에만 쓰이고,
  * 글자 자체는 각 렌더러가 자기 폰트로 그린다.
  */
 export function approxTextWidth(text: string, fontSize: number): number {
-  return r2(text.length * fontSize * 0.55);
+  return ASCII.test(text)
+    ? r2(text.length * fontSize * 0.55)
+    : graphemeWidth(text, fontSize, 0.55, 0.9);
 }
+const ASCII = /^[\x20-\x7e]*$/;
 
-/**
- * `approxTextWidth` 의 넓은 글자 판 — 한글 · CJK · 전각은 1em, 이모지 1.4em, 그 밖은 0.55em (글자 묶음마다). 글자
- * 크기가 커서 근사 오차가 겹침 · 잘림으로 보이는 자리 (Word Cloud 충돌 상자) 에 쓴다.
- */
-export function approxTextWidthWide(text: string, fontSize: number): number {
-  return graphemeWidth(text, fontSize, 0.55);
+/** 폭 안에 들도록 글자를 줄인다 (끝에 「…」, 한 글자도 안 남으면 빈 글자). 근사 폭이라 두 consumer 가 같은 글자를 쓴다. */
+export function cutToWidth(
+  text: string,
+  maxWidth: number,
+  fontSize: number,
+): string {
+  if (approxTextWidth(text, fontSize) <= maxWidth) return text;
+  const room = maxWidth - fontSize * 0.55 + 1e-6;
+  let kept = "";
+  let used = 0;
+  for (const g of graphemeList(text)) {
+    used += approxTextWidth(g, fontSize);
+    if (used > room) break;
+    kept += g;
+  }
+  return kept ? `${kept.trimEnd()}…` : "";
 }

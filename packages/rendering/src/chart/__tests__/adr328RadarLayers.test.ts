@@ -110,7 +110,7 @@ describe("ADR-328 G4 — radar base 가 레이어를 받는다", () => {
     // 값 범위 = sales · plan 의 합집합 [0, 40] (레이어 없는 scene 과 같다).
     [40, 30, 20, 10].forEach((v, k) => {
       const point = target(s, `L1:pt-${k}`);
-      const expected = at(s, k, 4, outer * Math.sqrt(v / 40));
+      const expected = at(s, k, 4, outer * (v / 40));
       near(point.x!, expected.x);
       near(point.y!, expected.y);
       expect(point.rows).toEqual([k]);
@@ -142,11 +142,11 @@ describe("ADR-328 G4 — radar base 가 레이어를 받는다", () => {
     const rows = ROWS.map((r, k) => (k === 0 ? { ...r, plan: 160 } : r));
     // (base 꼭짓점 자리는 선택을 켠 Chart 의 범주 대상 부분에서 읽는다.)
     const s = scene([L({ type: "radialScatter" })], SELECT, rows);
-    // 같은 눈금 (inner 0 · d0 0): r(sales 40) / r(plan 160) = √(40 / 160) = 0.5.
+    // 같은 눈금 (inner 0 · d0 0): r(sales 40) / r(plan 160) = 40 / 160.
     near(
       distance(s, baseVertex(s, 3).parts![0]!) /
         distance(s, target(s, "L1:pt-0")),
-      0.5,
+      0.25,
       0.002,
     );
     // base 만일 때 sales 40 은 바깥 끝이었다.
@@ -164,7 +164,7 @@ describe("ADR-328 G4 — radar base 가 레이어를 받는다", () => {
     const points = vertices(area.d);
     expect(points).toHaveLength(4);
     [40, 30, 20, 10].forEach((v, k) => {
-      const expected = at(s, k, 4, outer * Math.sqrt(v / 40));
+      const expected = at(s, k, 4, outer * (v / 40));
       near(points[k]!.x, expected.x);
       near(points[k]!.y, expected.y);
     });
@@ -182,8 +182,8 @@ describe("ADR-328 G4 — radar base 가 레이어를 받는다", () => {
     ]);
   });
 
-  it("radialArea 레이어의 곡선은 base 를 따른다 — radar 기본 (Monotone) 은 곡선, 레이어가 정하면 그 값", () => {
-    const smooth = scene([L({ type: "radialArea" })]);
+  it("radialArea 레이어의 곡선은 base 를 따른다 — Monotone 은 곡선, 레이어가 정하면 그 값", () => {
+    const smooth = scene([L({ type: "radialArea" })], { curve: "monotone" });
     expect(paths(smooth).find((m) => paint(m).strokeSeries === 1)!.d).toContain(
       "C",
     );
@@ -297,7 +297,7 @@ describe("ADR-328 G4 — radar base 의 선택 (breakdown §6.2)", () => {
       JSON.stringify(["C"]),
       JSON.stringify(["C", ["layer", "L1"]]),
     ]);
-    const expected = at(s, 2, 4, outer * Math.sqrt(20 / 40));
+    const expected = at(s, 2, 4, outer * (20 / 40));
     near(parts[1]!.x!, expected.x);
     near(parts[1]!.y!, expected.y);
   });

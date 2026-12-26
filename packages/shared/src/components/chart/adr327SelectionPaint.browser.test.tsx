@@ -128,9 +128,10 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
     );
     // (While selecting, the overlay draws every series' dots — neutral paths first, the chosen dot last, so a later
     //   series' neutral dot never covers it; Recharts draws no dots.)
+    // (점마다 원 셋 — 점 · 고리의 바깥 · 안쪽.)
     expect(fills("[data-chart-selection-dots] path")).toEqual({
-      own: 1,
-      neutral: 7,
+      own: 3,
+      neutral: 21,
     });
     const order = [
       ...host!.querySelectorAll("[data-chart-selection-dots] path"),

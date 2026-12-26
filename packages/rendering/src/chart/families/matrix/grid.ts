@@ -558,8 +558,12 @@ export function calendarModel(ctx: CategoryContext): CalendarModel | null {
   });
   const keys = [...byDay.keys()].sort((a, b) => a - b);
   const first = keys.length ? new Date(keys[0]) : null;
+  // 해를 넘어도 1년 (53 주) 안이면 한 줄로 잇는다 — 해마다 나누면 두 줄이 되어 칸이 반으로 작아지고 대부분 빈다
+  //   (최근 1년 기록, 참조 `heatmap-default` 와 같은 데이터 비교 — ADR-352).
+  const rolling =
+    keys.length > 0 && keys[keys.length - 1] - keys[0] < 53 * 7 * DAY;
   const years =
-    view === "month"
+    view === "month" || rolling
       ? first
         ? [first.getUTCFullYear()]
         : []

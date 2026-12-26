@@ -229,11 +229,13 @@ export function resolveChartLayout(
           left: metrics.padding,
         }
       : metrics.padding;
-  // 산점도 점의 바깥 고리 (`chartDotRing`) 가 여백을 넘으면 그만큼 여백을 넓힌다 — 그림 영역 끝에 놓인 점의 고리도
+  // 산점도 · 선 · 면 점의 바깥 고리 (`chartDotRing`) 가 여백을 넘으면 그만큼 여백을 넓힌다 — 그림 영역 끝에 놓인 점의 고리도
   //   요소 상자 안에 그려진다. DOM 은 상자 밖을 자르고 Canvas 는 그대로 그려 두 화면이 갈렸다 (Dot Radius 6 이상 —
   //   독립 확인 2026-12-25). 크기를 실은 점 (`sizeField`) 은 고리가 없다.
   const ring =
-    props.chartType === "scatter" && !props.sizeField
+    (props.chartType === "scatter" && !props.sizeField) ||
+    ((props.chartType === "line" || props.chartType === "area") &&
+      props.showDots)
       ? chartDotRing(metrics)
       : undefined;
   const reach = ring ? ring.radius + ring.width / 2 : 0;

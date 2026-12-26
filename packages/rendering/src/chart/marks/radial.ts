@@ -9,7 +9,7 @@
  * 누적은 `stackBands`(ADR-194 의 `StackMode`) 를 **각도 축**에 적용한다 — bar 가
  * 값 축에 적용하는 것과 같은 함수다 (shadcn `chart-radial-stacked`).
  */
-import { arcSlicePath, centerTotalLabels } from "./pie";
+import { centerTotalLabels, roundedSlicePath } from "./pie";
 import { r2 } from "../scales";
 import { isUpperHalfRadial, markColorIndex } from "../budget";
 import { gridSeriesCount, stackBands } from "../series";
@@ -31,6 +31,14 @@ export const RADIAL_RING_PADDING = 0.15;
 /** 링 한 칸 (`ringSpan`) 의 링 두께 — scene 과 DOM (Recharts `RadialBar` `barSize`) 이 같이 쓴다. */
 export function radialRingThickness(ringSpan: number): number {
   return Math.max(1, ringSpan * (1 - RADIAL_RING_PADDING));
+}
+
+/**
+ * 고리 끝의 둥근 모서리 반지름 (ADR-352 — 참조 `ring-default`) — 두께의 절반. 한 고리에 조각이 여럿 (누적) 이면 0:
+ * 조각 사이가 둥글면 이어진 값이 끊겨 보인다. scene 과 DOM 이 같이 쓴다.
+ */
+export function radialCap(thickness: number, slices: number): number {
+  return slices > 1 ? 0 : thickness / 2;
 }
 
 /** 반원 radial 의 눈금 — 양 끝 아래 (하한 · 상한) 와 꼭대기 (가운데 값). 반원이 아니면 없다. scene · DOM 공용. */
@@ -121,8 +129,18 @@ function arcMark(
   start: number,
   sweep: number,
   paint: { fillSeries: number } | { fillRole: "grid" },
+  /** 끝을 둥글게 (`radialCap`). */
+  cap = 0,
 ): PathMark | null {
-  const d = arcSlicePath(center.x, center.y, outer, inner, start, sweep);
+  const d = roundedSlicePath(
+    center.x,
+    center.y,
+    outer,
+    inner,
+    start,
+    sweep,
+    cap,
+  );
   if (!d) return null;
   return {
     kind: "path",
@@ -214,9 +232,16 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
     //   격자처럼 읽힌다 (`fillRole`, ADR-207).
     // 트랙도 **같은 범위만** 돈다 — 반원 차트에서 트랙만 한 바퀴면 값이 안 찬
     //   나머지 반원이 배경으로 남아 게이지가 아니라 도넛으로 읽힌다.
-    const track = arcMark(center, outer, inner, originAngle, totalSweep, {
-      fillRole: "grid",
-    });
+    const cap = radialCap(outer - inner, grid.series.length);
+    const track = arcMark(
+      center,
+      outer,
+      inner,
+      originAngle,
+      totalSweep,
+      { fillRole: "grid" },
+      cap,
+    );
     if (track) marks.push(track);
 
     const bands = stackBands(grid, ci, stackMode);
@@ -236,9 +261,15 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
         palette,
         position,
       );
-      const arc = arcMark(center, outer, inner, start, sweep, {
-        fillSeries: colorIndex,
-      });
+      const arc = arcMark(
+        center,
+        outer,
+        inner,
+        start,
+        sweep,
+        { fillSeries: colorIndex },
+        cap,
+      );
       if (arc) marks.push(arc);
       slices.push({
         seriesIndex: band.series.seriesIndex,

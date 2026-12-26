@@ -85,6 +85,11 @@ function withInitial(
 }
 
 /** pie · donut 새 차트 — 바깥 이름표 켜기 · 조각 이름 (reaviz `PieChart` 기본, 2026-12-01). */
+/**
+ * 새 차트는 범례를 켜고 시작한다 (사용자 결정 2026-12-26). 프리셋 값에는 넣지 않는다 — 범례를 끈 저장 차트가
+ * 「Custom」 으로 읽히지 않는다.
+ */
+const LEGEND_INITIAL: VisualPatch = { showLegend: true };
 const PIE_INITIAL: VisualPatch = {
   showValueLabels: true,
   labelKey: "category",
@@ -304,6 +309,7 @@ const LEGEND_FAMILY: ReadonlySet<ChartType> = new Set([
   "stream",
   "skyline",
   "heatmap",
+  "waffle",
 ]);
 const TOP_LEGEND_FAMILY: ReadonlySet<ChartType> = new Set(
   [...LEGEND_FAMILY].filter((type) => type !== "segmented"),
@@ -569,9 +575,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         gridRings: 0,
         fillGrid: false,
         fillArea: true,
-        // 꼭짓점 점 · 닫힌 곡선 (reaviz `RadarChart` 기본 — 사용자 결정 2026-11-30, 그전 점 없음 · 다각형).
+        // 꼭짓점 점 · 곧은 변 (ADR-352 — 참조 `radar-default`. 곡선은 축 사이에 없는 값을 그린다).
         showDots: true,
-        curve: "monotone",
+        curve: "linear",
         innerRadius: 0,
       },
       [
@@ -802,15 +808,18 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
     ["shape", "sort"],
   ),
-  descriptor(
-    "waffle",
-    "Waffle Chart",
-    "Grid2x2",
-    ["와플", "100칸", "비율", "ワッフル"],
-    { cells: 100, columns: 10, showTotal: true, showLegend: false },
-    [["grid-only", "Grid Only", { showTotal: false }]],
-    "Default",
-    ["cells", "columns", "valueMax", "showTotal", "centerLabel"],
+  withInitial(
+    descriptor(
+      "waffle",
+      "Waffle Chart",
+      "Grid2x2",
+      ["와플", "100칸", "비율", "ワッフル"],
+      { cells: 100, columns: 10, showTotal: true },
+      [["grid-only", "Grid Only", { showTotal: false }]],
+      "Default",
+      ["cells", "columns", "valueMax", "showTotal", "centerLabel"],
+    ),
+    LEGEND_INITIAL,
   ),
   descriptor(
     "funnel",
@@ -995,51 +1004,52 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   ),
   // Radial Column — 범주 = 원 둘레 칸, 값 = 바깥으로 뻗는 막대 (reaviz `RadialBarChart` — 5단계 D6). 우리 `radial`
   //   (값 = 고리의 호) 과 축이 반대다.
-  descriptor(
-    "radialColumn",
-    "Radial Bar Chart",
-    "Flower",
-    ["방사형 막대", "원형 막대", "바큇살", "ラジアルバー"],
-    // reaviz `RadialBarChart` 는 범례가 없다 — 켜면 시리즈마다 (radial area 와 같은 자리 규칙).
-    {
-      showAxis: true,
-      showLegend: false,
-      curvedBars: false,
-      shape: "bar",
-      showTotal: false,
-    },
-    [
-      // 점열 + 중앙 합계 (ADR-352 — shadcn `radial-default`).
-      ["dots", "Dots", { shape: "dots", showTotal: true }],
-      ["curved", "Curved", { curvedBars: true }],
-      // ADR-328 Decision 15 — 막대 안쪽에 면 (가운데 ~ 45 %), 막대 끝에 점.
+  withInitial(
+    descriptor(
+      "radialColumn",
+      "Radial Bar Chart",
+      "Flower",
+      ["방사형 막대", "원형 막대", "바큇살", "ラジアルバー"],
+      {
+        showAxis: true,
+        curvedBars: false,
+        shape: "bar",
+        showTotal: false,
+      },
       [
-        "hud",
-        "Radial HUD",
-        {
-          layers: [
-            { ...PRESET_LAYER("L1", "radialArea"), radius: [0, 45] },
-            PRESET_LAYER("L2", "radialScatter"),
-          ],
-        },
+        // 점열 + 중앙 합계 (ADR-352 — shadcn `radial-default`).
+        ["dots", "Dots", { shape: "dots", showTotal: true }],
+        ["curved", "Curved", { curvedBars: true }],
+        // ADR-328 Decision 15 — 막대 안쪽에 면 (가운데 ~ 45 %), 막대 끝에 점.
+        [
+          "hud",
+          "Radial HUD",
+          {
+            layers: [
+              { ...PRESET_LAYER("L1", "radialArea"), radius: [0, 45] },
+              PRESET_LAYER("L2", "radialScatter"),
+            ],
+          },
+        ],
       ],
-    ],
-    "Default",
-    // reaviz `RadialBarChart` `innerRadius` · `startAngle` · `endAngle`, `RadialBar` `curved` · `gradient` · `guide`,
-    //   `RadialBarSeries` `valueMarkers` → `innerRadius` · `startAngle` · `endAngle` · `curvedBars` · `shapeGradient` ·
-    //   `guideBar` · `referenceLines`.
-    [
-      "innerRadius",
-      "startAngle",
-      "endAngle",
-      "shape",
-      "showTotal",
-      "centerLabel",
-      "curvedBars",
-      "shapeGradient",
-      "guideBar",
-      "referenceLines",
-    ],
+      "Default",
+      // reaviz `RadialBarChart` `innerRadius` · `startAngle` · `endAngle`, `RadialBar` `curved` · `gradient` · `guide`,
+      //   `RadialBarSeries` `valueMarkers` → `innerRadius` · `startAngle` · `endAngle` · `curvedBars` · `shapeGradient` ·
+      //   `guideBar` · `referenceLines`.
+      [
+        "innerRadius",
+        "startAngle",
+        "endAngle",
+        "shape",
+        "showTotal",
+        "centerLabel",
+        "curvedBars",
+        "shapeGradient",
+        "guideBar",
+        "referenceLines",
+      ],
+    ),
+    LEGEND_INITIAL,
   ),
   // Sonar — 가운데에서 위 · 아래로 갈라지는 얇은 막대 (reaviz `SonarChart` — 2026-12-01).
   descriptor(

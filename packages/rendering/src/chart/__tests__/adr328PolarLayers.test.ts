@@ -128,8 +128,9 @@ describe("ADR-328 G1 — 각도 배치 통일 · 합집합 값 범위", () => {
     const bars = s.marks.filter(
       (m): m is PathMark =>
         m.kind === "path" &&
-        m.fillGradient?.shape !== "radial" &&
-        m.brighten !== undefined,
+        m.brighten !== undefined &&
+        // 막대는 호로 시작한다 (면은 곡선만).
+        m.d.includes(" A "),
     );
     expect(bars.map((m) => m.brighten![0])).toEqual(
       Array.from({ length: N }, (_, k) => `cat-${k}`),
@@ -466,7 +467,6 @@ describe("ADR-328 G1 판독 수리 (2026-12-03)", () => {
     s.marks.filter(
       (m): m is PathMark =>
         m.kind === "path" &&
-        m.fillGradient?.shape !== "radial" &&
         m.brighten !== undefined &&
         // 막대 = 바닥 호 + 옆선 (점은 호만).
         m.d.includes(" L "),

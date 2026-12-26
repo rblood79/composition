@@ -830,7 +830,7 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "kind": "text",
           "role": "tick",
           "text": "30",
-          "x": 308,
+          "x": 301.95,
           "y": 189,
         },
       ],

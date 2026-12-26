@@ -5,7 +5,13 @@
  * 새 mark 로 만들지 않는다 — breakdown §5.1), 옆면 그늘은 축 토큰 반투명 면이다.
  */
 import { highlightColor, highlightSet } from "../../highlight";
-import { approxTextWidth, linearScale, r2 } from "../../scales";
+import {
+  approxTextWidth,
+  clampLabelCenter,
+  cutToWidth,
+  linearScale,
+  r2,
+} from "../../scales";
 import type {
   AxisScene,
   ChartTarget,
@@ -271,21 +277,33 @@ export function marimekkoScene(ctx: CategoryContext) {
       });
     });
     const mid = r2(x0 + w / 2);
+    // 긴 이름은 열 폭 (좁은 열은 한글 여덟 글자 자리까지) 에 맞춰 줄이고, 끝 열은 상자 안으로 민다. 비율도 같은 가운데에.
+    const share = pct(colShare);
+    const room = Math.max(w + MARIMEKKO_GAP - 4, fontSize * 8);
+    const name = cutToWidth(col, room, fontSize);
+    const widest =
+      approxTextWidth(name, fontSize) > approxTextWidth(share, fontSize)
+        ? name
+        : share;
+    const at = r2(
+      clampLabelCenter(mid, widest, fontSize, outer.x, outer.x + outer.w),
+    );
     labels.push(
       {
         kind: "text",
-        x: mid,
+        x: at,
         y: r2(bottom + fontSize * 0.5 + 6),
-        text: col,
+        text: name,
+        ...(name !== col ? { title: col } : {}),
         anchor: "middle",
         baseline: "middle",
         role: "legend",
       },
       {
         kind: "text",
-        x: mid,
+        x: at,
         y: r2(bottom + fontSize * 1.8 + 6),
-        text: pct(colShare),
+        text: share,
         anchor: "middle",
         baseline: "middle",
         role: "tick",
@@ -947,11 +965,12 @@ export function skylineScene(ctx: CategoryContext) {
       role: "tick",
     });
   }
-  // 기간 라벨
+  // 기간 라벨 — 앞줄 가운데. 앞줄이 없으면 뒷줄 블록의 앞면 가운데.
+  const row = model.front.values.length > 0 ? "front" : "back";
   const dateAxis = categoryLabels(
     ctx,
     periods,
-    periods.map((_, i) => L.slotX(i) + L.w / 2),
+    periods.map((_, i) => geom(i, row).x + L.w / 2),
     dateY,
   );
   // 앞줄 최고 라벨

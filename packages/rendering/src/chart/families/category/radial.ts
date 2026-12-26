@@ -17,7 +17,11 @@
  */
 
 import { circlePath } from "../../marks/dots";
-import { centerCaptionLabel, centerTotalLabels } from "../../marks/pie";
+import {
+  centerCaptionLabel,
+  centerTotalLabels,
+  chartTotalCaption,
+} from "../../marks/pie";
 import { CHART_REFERENCE_DASH } from "../../marks/referenceLine";
 import {
   CHART_REFERENCE_LINES_MAX,
@@ -892,13 +896,9 @@ export function radialColumnScene(ctx: CategoryContext) {
       ? centerTotalLabels(
           cx,
           cy,
-          // 숫자 (글자 1.8 배) 가 구멍보다 넓으면 싣지 않는다 — 점열 · 막대를 덮는다.
-          approxTextWidth(input.formatValue(table.sum), fontSize * 1.8) >
-            inner * 2
-            ? 0
-            : inner,
+          inner,
           table.sum,
-          props.centerLabel || props.metric || "",
+          chartTotalCaption(props),
           fontSize,
           input.formatValue,
         )

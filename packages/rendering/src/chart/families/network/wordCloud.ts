@@ -6,14 +6,14 @@
  * (`padding`), 큰 낱말부터 가운데에서 아르키메데스 나선 (d3-cloud `archimedeanSpiral` — 그림 비율 `e = w / h`,
  * `t × 0.1`) 으로 빈자리를 찾고 자리가 없으면 뺀다, 낱말마다 팔레트 색 (`colorScheme` 의 `getColor(index)`).
  *
- * 다르게 둔 것 (Canvas · DOM 이 같은 배치를 내야 한다): 충돌은 글자 화소가 아니라 글자 상자 (`approxTextWidthWide` ×
+ * 다르게 둔 것 (Canvas · DOM 이 같은 배치를 내야 한다): 충돌은 글자 화소가 아니라 글자 상자 (`approxTextWidth` ×
  * 글자 높이) 로, 시작점은 가운데 · 나선 방향은 늘 같게 (무작위 없음), 회전은 없음 (reaviz `rotations={0}` 과 같다 —
  * Canvas 글자 shape 에 회전이 없다). 가장 큰 글자는 그림 높이의 1/3 을 넘지 않는다 (작은 상자에서 한 낱말이 다 차지하지
  * 않게).
  */
 import { moreText, roomScale } from "../shapes";
 import { highlightSet } from "../../highlight";
-import { approxTextWidthWide, r2 } from "../../scales";
+import { approxTextWidth, r2 } from "../../scales";
 import type { ChartTarget, Mark, TextMark } from "../../types";
 import {
   invalidScene,
@@ -78,9 +78,9 @@ export function layoutWords(
     placed.some((b) => boxesHit(a, b));
   for (const { item, index } of order) {
     const size = fontSize(item.value);
-    // 한글 · CJK 는 1em (`approxTextWidthWide`). 0.55em 하나로 재면 50px 한글 여덟 자 (실제 ≈ 400px) 가 226px 상자에
+    // 한글 · CJK 는 1em (`approxTextWidth`). 0.55em 하나로 재면 50px 한글 여덟 자 (실제 ≈ 400px) 가 226px 상자에
     //   들어간다고 판정해 잘리거나 겹쳤다 (Codex 판독 2026-12-01).
-    const w = approxTextWidthWide(item.text, size) + padding * 2;
+    const w = approxTextWidth(item.text, size) + padding * 2;
     const h = size * LINE + padding * 2;
     if (w > width || h > height) continue;
     for (let t = 0; t < maxT; t += 1) {
@@ -179,7 +179,7 @@ export function wordCloudScene(ctx: CategoryContext) {
   // 빠진 낱말이 있으면 아래 구석에 「+N」 — 오른쪽 · 왼쪽 가운데 빈 곳, 둘 다 찼으면 오른쪽을 비우고 다시 놓는다.
   let more: WordBox | null = null;
   if (placed.length < count) {
-    const w = approxTextWidthWide(`+${count}`, lo!) + WORD_CLOUD_PADDING * 2;
+    const w = approxTextWidth(`+${count}`, lo!) + WORD_CLOUD_PADDING * 2;
     const h = lo! * LINE;
     const y = outer.h - h / 2;
     const right: WordBox = { x: outer.w - w / 2, y, w, h };

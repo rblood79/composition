@@ -6,7 +6,7 @@ import { r2 } from "../../scales";
 import type { ChartProps, Mark, PathMark, Rect } from "../../types";
 import {
   AREA_FILL_BASE_OPACITY,
-  shapeFillGradient,
+  AREA_FILL_SOLID_AT,
 } from "../../marks/gradientStops";
 import { markSelectKeys } from "../../selectionPaint";
 
@@ -171,7 +171,7 @@ export function radialPointMark(
 // - 시리즈가 둘 이상이면 `grouped` — 칸을 범주 각도 가운데로 옮기고 (`rotateMid` 반 칸) 시리즈 수로 나눈다.
 // - 반지름 = 넓이 비례 (`getRadialYScale`), 안 반지름 기본 10px (`innerRadius`), 막대는 늘 안 반지름에서 시작 (음수가
 //   있어 값 범위가 [−m, m] 이어도).
-// - 칠 = 막대 상자의 세로 gradient (`gradient` 기본 true — `<Gradient />` 0.3 → 80 % 1), 가리키면 그 칸의 막대가
+// - 칠 = 막대 상자의 중심 → 바깥 gradient (`gradient` 기본 true — 0.3 → 80 % 1), 가리키면 그 칸의 막대가
 //   밝아지고 (`brighten(0.5)`) 값 끝까지의 안내 막대 (`RadialGuideBar` 격자 색 0.2) 가 뒤에 보인다.
 //
 // 다르게 둔 것: `curved` 막대도 시리즈 수로 나눈다 (reaviz 는 나누지 않아 grouped 에서 겹친다). 한 바퀴가 아닌
@@ -348,21 +348,32 @@ export function radialColumnDotsMark(
     ]),
     fillSeries: color,
     ...(gradient
-      ? {
-          fillGradient: {
-            shape: "radial" as const,
-            x1: r2(cx),
-            y1: r2(cy),
-            x2: r2(cx + radius),
-            y2: r2(cy),
-            stops: [
-              { offset: r2(inner / radius), opacity: AREA_FILL_BASE_OPACITY },
-              { offset: 1, opacity: 1 },
-            ],
-          },
-        }
+      ? { fillGradient: radialBarGradient({ cx, cy }, inner, radius, 1) }
       : {}),
     colorKey: color,
+  };
+}
+
+/**
+ * 막대 칠의 농담 — 중심에서 바깥으로 옅게 → 진하게 (`solidAt` = 막대 길이의 몇 할에서 다 진해지는지). 막대 상자의
+ * 세로 농담은 아래쪽 막대에서 방향이 뒤집혀 값과 무관한 차이로 읽힌다 (ADR-352 G-Visual).
+ */
+function radialBarGradient(
+  { cx, cy }: { cx: number; cy: number },
+  inner: number,
+  radius: number,
+  solidAt: number,
+): NonNullable<PathMark["fillGradient"]> {
+  return {
+    shape: "radial",
+    x1: r2(cx),
+    y1: r2(cy),
+    x2: r2(cx + radius),
+    y2: r2(cy),
+    stops: [
+      { offset: r2(inner / radius), opacity: AREA_FILL_BASE_OPACITY },
+      { offset: r2((inner + (radius - inner) * solidAt) / radius), opacity: 1 },
+    ],
   };
 }
 
@@ -393,7 +404,16 @@ export function radialColumnBarMark(
     d: bar.d,
     bbox: bar.bbox,
     fillSeries: color,
-    ...(gradient ? { fillGradient: shapeFillGradient(bar.bbox) } : {}),
+    ...(gradient && radius > 0
+      ? {
+          fillGradient: radialBarGradient(
+            center,
+            inner,
+            radius,
+            AREA_FILL_SOLID_AT,
+          ),
+        }
+      : {}),
     colorKey: color,
   };
 }

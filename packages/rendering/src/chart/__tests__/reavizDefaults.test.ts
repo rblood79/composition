@@ -23,7 +23,7 @@ import { LEGEND_ROW_GAP, legendExtent } from "../legend";
 import { BAR_LABEL_PADDING, barValueLabel } from "../marks/bar";
 import { CHART_DOT_HALO } from "../marks/dots";
 import { CHART_PAINT_FALLBACK_TOKENS } from "../paint";
-import { radarLinearValue, radiusScale } from "../polar";
+import { radiusScale } from "../polar";
 import { RADAR_RINGS } from "../polarAxes";
 import type {
   ChartFamily,
@@ -91,14 +91,11 @@ describe("선 · 면 점 — reaviz `PointSeries` (반지름 4 · 흰 0.5 고리
     });
 });
 
-describe("radar — 넓이 비례 반지름 · 고르게 나눈 고리 5 (reaviz `RadarChart`)", () => {
-  it("값 25 / 100 → 반지름 절반 (√0.25) · Recharts 선형 축 값 = 50", () => {
-    expect(radiusScale([0, 100], [0, 80], "area")(25)).toBe(40);
+describe("radar — 값 비례 반지름 (ADR-352) · 고르게 나눈 고리 5 (reaviz `RadarChart`)", () => {
+  it("값 25 / 100 → 반지름의 1/4", () => {
     expect(radiusScale([0, 100], [0, 80])(25)).toBe(20);
-    expect(radarLinearValue(25, [0, 100], [0, 80])).toBeCloseTo(50, 9);
-    expect(radarLinearValue(100, [0, 100], [0, 80])).toBeCloseTo(100, 9);
   });
-  it("scene — 꼭짓점이 넓이 비례 자리 · 격자 고리 5 개가 고르게", () => {
+  it("scene — 꼭짓점이 값 비례 자리 · 격자 고리 5 개가 고르게", () => {
     const s = scene(
       {
         ...getChartDescriptor("radar").defaults,
@@ -113,14 +110,14 @@ describe("radar — 넓이 비례 반지름 · 고르게 나눈 고리 5 (reaviz
       .filter((m): m is PathMark => m.kind === "path");
     expect(rings).toHaveLength(5);
     expect(RADAR_RINGS).toBe(5);
-    // 첫 범주 (12 시) 값 10 / 100 → 반지름 = 바깥 × √0.1 (선형이면 × 0.1).
+    // 첫 범주 (12 시) 값 10 / 100 → 반지름 = 바깥 × 0.1.
     const outer = Math.max(...rings.map((r) => r.bbox.w)) / 2;
     const cy = rings[0].bbox.y + rings[0].bbox.h / 2;
     const dot = paths(s).find(
       (m) => m.fillSeries !== undefined && /A /.test(m.d) && !m.fillGradient,
     )!;
-    const firstY = dot.bbox.y + Number(/A ([\d.]+) /.exec(dot.d)![1]);
-    expect(cy - firstY).toBeCloseTo(outer * Math.sqrt(0.1), 0);
+    const firstY = Number(/M -?[\d.]+ (-?[\d.]+)/.exec(dot.d)![1]);
+    expect(cy - firstY).toBeCloseTo(outer * 0.1, 0);
     const widths = rings.map((r) => r.bbox.w);
     for (let k = 1; k < widths.length; k++)
       expect(widths[k] - widths[k - 1]).toBeCloseTo(widths[0], 0);

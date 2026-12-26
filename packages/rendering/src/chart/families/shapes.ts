@@ -4,7 +4,7 @@
  * `src/layout/stack.ts` `stack` · `insideOut` · `src/layout/stats.ts` `ranks`) 의 식을 옮겼다.
  * 글자 폭은 두 consumer 가 같이 쓰는 근사 (`approxTextWidth`) 로 잰다.
  */
-import { approxTextWidth, r2 } from "../scales";
+import { approxTextWidth, cutToWidth, r2 } from "../scales";
 import type { TextMark } from "../types";
 
 export interface Corners {
@@ -111,10 +111,7 @@ export function fitText(
   maxWidth: number,
   fontSize: number,
 ): string {
-  if (approxTextWidth(text, fontSize) <= maxWidth) return text;
-  const per = fontSize * 0.55;
-  const keep = Math.max(0, Math.floor(maxWidth / per) - 1);
-  return keep <= 0 ? "" : `${text.slice(0, keep)}…`;
+  return cutToWidth(text, maxWidth, fontSize);
 }
 
 /** 자리가 없어 그리지 못한 항목 수 — 「+N」 한 글자. (x, y) 는 글자 줄 가운데. */

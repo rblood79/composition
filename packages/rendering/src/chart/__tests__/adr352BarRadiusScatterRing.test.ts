@@ -361,12 +361,12 @@ describe("ADR-352 산점도 점 — 바깥 고리", () => {
     expect(count(family({ pointRing: 2 }), layerDot)).toBe(familyPlain * 3);
   });
 
-  it("선 · 면의 점 (`showDots`) 에는 고리가 없다", () => {
+  it("선 · 면의 점 (`showDots`) 도 산점도와 같은 고리", () => {
     const drawn = scene(
       { chartType: "line", showDots: true },
       { pointRing: 2 },
     );
-    for (const mark of dots(drawn)) expect(subpaths(mark)).toBe(3);
+    for (const mark of dots(drawn)) expect(subpaths(mark)).toBe(9);
   });
 });
 

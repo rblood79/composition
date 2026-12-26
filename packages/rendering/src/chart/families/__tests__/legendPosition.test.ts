@@ -46,6 +46,8 @@ const LEGEND_TYPES: FamilyChartType[] = [
   "radialScatter",
   // 5단계 D6 — 시리즈가 둘 이상일 때 범례.
   "radialColumn",
+  // ADR-352 — 칸 색이 어느 항목인지.
+  "waffle",
 ];
 
 function sceneAt(

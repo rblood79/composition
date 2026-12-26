@@ -25,7 +25,7 @@ import { resolveChartModel } from "../model";
 import { resolveChartData } from "../runtimeData";
 import { buildSeriesGrid } from "../series";
 import { resolveChartPresentation } from "../presentation";
-import { linearScale, r2 } from "../scales";
+import { clampLabelCenter, linearScale, r2 } from "../scales";
 import { DURATION_DAY } from "../timeIntervals";
 import type { ChartProps, ChartRow, PathMark } from "../types";
 
@@ -140,7 +140,17 @@ describe("ADR-216 G2 (a) — 손계산 oracle: positions · 마크 x", () => {
     const x = scene.axes[0];
     expect(x.ticks.filter((t) => t.text === "Jan")).toHaveLength(1);
     expect(x.ticks.map((t) => t.text).slice(0, 3)).toEqual(["1", "Jan", "2"]);
-    expect(x.ticks.find((t) => t.text === "10")!.x).toBe(expectedX(plot, 10));
+    // 끝 눈금의 글자만 차트 상자 안으로 밀린다 (ADR-352 같은 데이터 비교) — 눈금 표시는 제자리.
+    expect(x.ticks.find((t) => t.text === "10")!.x).toBe(
+      clampLabelCenter(
+        expectedX(plot, 10),
+        "10",
+        metrics.fontSize,
+        metrics.padding,
+        size.width - metrics.padding,
+      ),
+    );
+    expect(x.tickMarks?.at(-1)?.x1).toBe(expectedX(plot, 10));
   });
 
   it("scene — extrema (fitEff 2): 마크 x 는 원본 epoch [1, 4, 8, 9] 의 자리 — domain 은 transformed [Jan 1, Jan 9] (span 8일)", () => {

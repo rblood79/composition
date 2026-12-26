@@ -11,7 +11,7 @@
 import { gridLineStroke } from "./gridLine";
 import { circlePathAt, polarPoint, polygonPath } from "./polar";
 import type { AngleScale } from "./polar";
-import { approxTextWidth, r2 } from "./scales";
+import { approxTextWidth, cutToWidth, r2 } from "./scales";
 import type { TickResult } from "./scales";
 import type {
   AxisScene,
@@ -56,6 +56,8 @@ export interface PolarAxesInput {
   showSpokes: boolean;
   /** 링 개수. 0 이면 값 눈금 개수를 따른다 */
   gridRings: number;
+  /** 이름이 들어갈 가로 범위 (차트 상자). 넘는 이름은 줄이고 전체 글자를 `title` 에 (범주 축과 같다). */
+  box?: { x: number; w: number };
   /** 가장 바깥 링만 채운다 — 모두 채우면 겹쳐서 안쪽이 진해진다 */
   fillGrid: boolean;
 }
@@ -110,6 +112,19 @@ export function polarLabelAnchor(degrees: number): {
     anchor: "end",
     baseline: d > 270 ? "bottom" : d < 270 ? "top" : "middle",
   };
+}
+
+/** 원 옆 이름을 상자 끝까지의 폭에 맞춰 줄인다. */
+function fitBoxed(
+  text: string,
+  x: number,
+  anchor: TextAnchor,
+  fontSize: number,
+  box: PolarAxesInput["box"],
+): string {
+  if (!box || anchor === "middle") return text;
+  const room = anchor === "start" ? box.x + box.w - x : x - box.x;
+  return cutToWidth(text, room, fontSize);
 }
 
 function gridRing(
@@ -184,11 +199,14 @@ export function buildPolarAxes(input: PolarAxesInput): AxisScene[] {
       deg,
     );
     const { anchor, baseline } = polarLabelAnchor(deg);
+    const full = categories[i] || "";
+    const text = fitBoxed(full, at.x, anchor, fontSize, input.box);
     labels.push({
       kind: "text",
       x: at.x,
       y: at.y,
-      text: categories[i] || "",
+      text,
+      ...(text !== full ? { title: full } : {}),
       anchor,
       baseline,
       role: "tick",

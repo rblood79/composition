@@ -358,6 +358,32 @@ function drawsLabels(input: AxesInput, place: AxisPlace): boolean {
   return input.showAxis && input.options.labels[place.vertical ? "y" : "x"];
 }
 
+/** 가로 축 글자의 가운데 — 차트 상자 밖으로 나가는 끝 글자만 안으로 민다 (눈금 표시 · 격자선은 제자리). */
+function insideBox(input: AxesInput, pos: number, text: string): number {
+  const { box, fontSize } = input;
+  return r2(clampLabelCenter(pos, text, fontSize, box.x, box.x + box.w));
+}
+
+/**
+ * 가로로 놓인 숫자 · 시간 눈금 글자가 이웃과 겹치면 뺀다 — 끝 글자를 상자 안으로 밀면 큰 숫자가 앞 글자를 덮는다. 양 끝
+ * (축의 범위) 을 먼저 남기고 사이는 뒤에서부터 넣는다. 격자선 · 눈금 표시는 그대로다.
+ */
+function dropOverlaps(ticks: TextMark[], fontSize: number): TextMark[] {
+  const right = [...ticks].sort((a, b) => b.x - a.x);
+  const kept: TextMark[] = [];
+  for (const t of [right[0], right.at(-1), ...right.slice(1, -1)]) {
+    if (!t || kept.includes(t)) continue;
+    const half = (o: TextMark) => approxTextWidth(o.text, fontSize) / 2;
+    const clear = kept.every(
+      (o) =>
+        o.y !== t.y ||
+        Math.abs(o.x - t.x) >= half(o) + half(t) + fontSize * 0.25,
+    );
+    if (clear) kept.push(t);
+  }
+  return ticks.filter((t) => kept.includes(t));
+}
+
 /** 줄인 범주 글자 (`ellipsisLength`). */
 function tickTextOf(input: AxesInput, text: string): string {
   return ellipsizeTick(text, input.options.ellipsisLength);
@@ -596,15 +622,19 @@ function timeAxis(
     if (pos < lo - 0.01 || pos > hi + 0.01) continue;
     pushGuides(input, place, pos, grid, tickMarks);
     if (!drawsLabels(input, place)) continue;
-    ticks.push(tickLabel(input, place, pos, label.tick));
+    const at = (text: string) =>
+      horizontal ? pos : insideBox(input, pos, text);
+    ticks.push(tickLabel(input, place, at(label.tick), label.tick));
     if (!horizontal && label.boundary !== null)
-      ticks.push(tickLabel(input, place, pos, label.boundary, 1));
+      ticks.push(
+        tickLabel(input, place, at(label.boundary), label.boundary, 1),
+      );
   }
   return {
     axis: horizontal ? "y" : "x",
     line: edgeLine(input, place),
     grid,
-    ticks,
+    ticks: horizontal ? ticks : dropOverlaps(ticks, input.fontSize),
     tickMarks,
   };
 }
@@ -621,15 +651,23 @@ function valueAxis(input: AxesInput): AxisScene {
   for (const tick of ticks.ticks) {
     const pos = r2(value(tick));
     pushGuides(input, place, pos, grid, tickMarks);
-    if (drawsLabels(input, place))
-      labels.push(tickLabel(input, place, pos, tickText(tick)));
+    if (!drawsLabels(input, place)) continue;
+    const text = tickText(tick);
+    labels.push(
+      tickLabel(
+        input,
+        place,
+        horizontal ? insideBox(input, pos, text) : pos,
+        text,
+      ),
+    );
   }
 
   return {
     axis: horizontal ? "x" : "y",
     line: edgeLine(input, place),
     grid,
-    ticks: labels,
+    ticks: horizontal ? dropOverlaps(labels, input.fontSize) : labels,
     tickMarks,
   };
 }

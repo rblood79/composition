@@ -56,6 +56,9 @@ import {
   barFillGradient,
   chartDotPosition,
   chartDotRing,
+  type ChartDotRing,
+  chartTotalCaption,
+  radialCap,
   chartEdgeFade,
   chartPieShape,
   radarFillGradient,
@@ -78,7 +81,6 @@ import {
   chartValueLabelBox,
   clampWindowRange,
   dotRadius,
-  radarLinearValue,
   CHART_DOT_HALO,
   chartPaintVar,
   chartFamilyNeeded,
@@ -588,6 +590,44 @@ function PieOutsideLabels({
   );
 }
 
+/** 점 + 바깥 고리를 원 하나로 칠하는 gradient — scene `buildDotMarks(…, ring)` 과 같은 자리 (경계는 끊어 칠한다). */
+function DotRingGradient({
+  id,
+  color,
+  radius,
+  ring,
+}: {
+  id: string;
+  color: string;
+  radius: number;
+  ring: ChartDotRing;
+}) {
+  const end = ring.radius + ring.width / 2;
+  const at = (r: number) => r / end;
+  const edge = ring.radius - ring.width / 2;
+  return (
+    <radialGradient id={id}>
+      {(
+        [
+          [0, 1],
+          [at(radius), 1],
+          [at(radius), 0],
+          [at(edge), 0],
+          [at(edge), 1],
+          [1, 1],
+        ] as const
+      ).map(([offset, opacity], i) => (
+        <stop
+          key={i}
+          offset={offset}
+          style={{ stopColor: color }}
+          stopOpacity={opacity}
+        />
+      ))}
+    </radialGradient>
+  );
+}
+
 function NonEmptyRadialSector(props: SectorProps) {
   if (Math.abs(Number(props.endAngle) - Number(props.startAngle)) < 0.000001)
     return null;
@@ -1046,11 +1086,11 @@ function SeriesRechartsChart({
     const out = painted.unselected;
     if (!out || !props.showDots || !presentation.ok) return null;
     if (props.chartType === "radar") {
-      // (radar — scene `computePolarScene` 의 꼭짓점: 같은 각 · 넓이 비례 반지름 · 중심, Recharts 점 대신 고리 없는 점.)
+      // (radar — scene `computePolarScene` 의 꼭짓점: 같은 각 · 반지름 · 중심, Recharts 점 대신 고리 없는 점.)
       const vertices = buildRadarMarks({
         grid: painted,
         angle: angleScale(painted.categories.length),
-        value: radiusScale(ticks.domain, [radarHole, radarOuter], "area"),
+        value: radiusScale(ticks.domain, [radarHole, radarOuter]),
         center: {
           x: r2(plot.x + plot.w / 2),
           y: r2(
@@ -1138,8 +1178,10 @@ function SeriesRechartsChart({
         series.seriesIndex,
         outside,
         metrics.pointRadius,
+        undefined,
+        chartDotRing(metrics),
       ))
-        dots.push({ si, mark, halo: true });
+        dots.push({ si, mark, halo: chartDotRing(metrics) === undefined });
     });
     const neutral = dots.filter(
       (dot) => dot.mark.fillSeries === CHART_OTHERS_COLOR_INDEX,
@@ -1347,11 +1389,10 @@ function SeriesRechartsChart({
                     ? 0
                     : radarFlatDomain
                       ? 1
-                      : // 넓이 비례 반지름 (scene `radiusScale(…, "area")`) 을 Recharts 선형 축 위 같은 자리 값으로.
-                        radarLinearValue(
-                          Math.max(0, raw),
-                          [Math.max(0, ticks.domain[0]), ticks.domain[1]],
-                          [radarHole, radarOuter],
+                      : // 값 범위 밖은 끝에 (scene `radiusScale`).
+                        Math.min(
+                          ticks.domain[1],
+                          Math.max(0, ticks.domain[0], raw),
                         )
                   : raw === undefined
                     ? null
@@ -1449,6 +1490,11 @@ function SeriesRechartsChart({
     const barStyle = chartBarStyle(props, metrics);
     // 점 자리 (scene `dotsAt` 과 같은 뜻 — 값 있는 점 중 첫 · 끝).
     const dotPosition = chartDotPosition(props);
+    const dotRing =
+      props.showDots &&
+      (props.chartType === "line" || props.chartType === "area")
+        ? chartDotRing(metrics)
+        : undefined;
     // 쌓은 묶음의 화면 범위 — scene `buildBarMarks` 와 같은 쌓기 (`stackBands`) · 같은 값 축.
     const stackExtents =
       stackMode === "none"
@@ -1508,6 +1554,7 @@ function SeriesRechartsChart({
             categories: grid.categories,
             angle: angleScale(n),
             center: { x: cx, y: cy, outer: polarRadius, inner: hole },
+            box: layout.outer,
             ticks,
             gridType: props.gridType,
             fontSize,
@@ -2052,6 +2099,19 @@ function SeriesRechartsChart({
             domain={horizontal ? positionDomain : [...ticks.domain]}
             allowDataOverflow={horizontal || clipValues}
           />
+          {dotRing ? (
+            <defs key="chart-dot-ring">
+              {keys.map((key, si) => (
+                <DotRingGradient
+                  key={key}
+                  id={`${gradientId}-dot-${si}`}
+                  color={seriesVar(painted.series[si].seriesIndex)}
+                  radius={metrics.pointRadius}
+                  ring={dotRing}
+                />
+              ))}
+            </defs>
+          ) : null}
           {areaGradients &&
           areaGradients.gradients.size > 0 &&
           !decor.series ? (
@@ -2206,6 +2266,15 @@ function SeriesRechartsChart({
                   {labels}
                 </Bar>
               );
+            // 점 + 바깥 고리 (scene 과 같은 `chartDotRing`), 고리가 없으면 흰 테두리 (`withDotHalo`).
+            const dotLook = dotRing
+              ? {
+                  r: dotRing.radius + dotRing.width / 2,
+                  fill: `url(#${gradientId}-dot-${si})`,
+                  stroke: "none",
+                  style: { stroke: "none" },
+                }
+              : { r: metrics.pointRadius, fill: paint, ...DOT_HALO_ATTRS };
             const lineProps = {
               dataKey: key,
               name: seriesLabel(grid.series[si]),
@@ -2224,10 +2293,7 @@ function SeriesRechartsChart({
                   ? false
                   : n > 1
                     ? {
-                        // reaviz `PointSeries` — 반지름 4 + 흰 0.5 고리 (scene `withDotHalo` 와 같은 값).
-                        r: metrics.pointRadius,
-                        fill: paint,
-                        ...DOT_HALO_ATTRS,
+                        ...dotLook,
                         fillOpacity: 0.85,
                         clipDot: false,
                         // 점은 Recharts 가 시리즈 층 밖 (z 층) 에 그려 층의 흐리기가 닿지 않는다 — 점마다 표시.
@@ -2250,9 +2316,7 @@ function SeriesRechartsChart({
                             className={seriesKey(si)}
                             cx={entry.cx}
                             cy={entry.cy}
-                            r={metrics.pointRadius}
-                            fill={paint}
-                            {...DOT_HALO_ATTRS}
+                            {...dotLook}
                             fillOpacity={0.85}
                           />
                         ),
@@ -2478,7 +2542,7 @@ function SeriesRechartsChart({
                     cy,
                     count > 1 ? inner + 2 : inner,
                     total,
-                    props.centerLabel || props.metric || "",
+                    chartTotalCaption(props),
                     fontSize,
                     formatValue,
                   ).map((mark, i) => renderText(mark, `total-${i}`))}
@@ -2702,9 +2766,14 @@ function SeriesRechartsChart({
             barSize={thickness}
             fillOpacity={0.85}
             stroke="none"
+            // 끝이 둥글다 (scene `radialCap`) — 한 고리에 조각이 여럿이면 각진 끝. 트랙도 Recharts 가 이 값을 쓴다.
+            cornerRadius={radialCap(thickness, keys.length)}
             background={
               si === 0
-                ? { fill: "var(--chart-grid, currentColor)", fillOpacity: 0.35 }
+                ? {
+                    fill: "var(--chart-grid, currentColor)",
+                    fillOpacity: 0.35,
+                  }
                 : false
             }
             {...animation}
@@ -2796,7 +2865,7 @@ function SeriesRechartsChart({
                   cy,
                   hole,
                   total,
-                  props.metric ?? "",
+                  chartTotalCaption({ metric: props.metric }),
                   fontSize,
                   formatValue,
                 ).map((mark, i) => renderText(mark, `total-${i}`))}

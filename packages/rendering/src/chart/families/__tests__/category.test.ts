@@ -194,12 +194,9 @@ describe("ADR-306 G4 — category 모델 (손계산)", () => {
     ]);
     expect(model.domain[0]).toBe(0);
     expect(model.domain[1]).toBeCloseTo(5082.5, 10);
+    // 표본은 이미 합계 행으로 끝난다 — End Total 이 같은 막대를 더하지 않는다.
     const end = waterfallModel(ctxOf("waterfall", { endTotal: true }))!;
-    expect(end.steps[end.steps.length - 1]).toMatchObject({
-      row: -1,
-      end: 4100,
-      total: true,
-    });
+    expect(end.steps).toEqual(model.steps);
   });
   it("lollipop — 큰 순서 · 0 포함 domain · 최댓값 강조", () => {
     const model = lollipopModel(ctxOf("lollipop", { sort: "ascending" }))!;
@@ -441,25 +438,26 @@ describe("sparkline · funnel gradient (family gradient — 사용자 결정 202
       (m): m is Extract<Mark, { kind: "path" }> => m.kind === "path",
     );
 
-  it("sparkline 면 — reaviz `AreaSparklineChart` 바닥 10 % 지점 0 → 80 % 지점 1 · 빗금 기본 · 선 3 (선 모양은 2)", () => {
+  it("sparkline 면 — 바닥 0 → 꼭대기 0.35 로 사라지는 단색 (ADR-352) · 빗금은 고른 때 · 선 3 (선 모양은 2)", () => {
     const all = paths(sceneOf("sparkline", { shape: "area" }));
     const area = all.find((m) => m.fillPaint === "accent")!;
     expect(area.fillOpacity).toBeUndefined();
     expect(area.fillGradient?.stops).toEqual([
-      { offset: 0.1, opacity: 0 },
-      { offset: 0.8, opacity: 1 },
+      { offset: 0, opacity: 0 },
+      { offset: 1, opacity: 0.35 },
     ]);
-    expect(area.fillPattern).toBe("stripes");
+    expect(area.fillPattern).toBeUndefined();
     expect(all.find((m) => m.strokePaint === "accent")!.strokeWidth).toBe(3);
     const line = paths(sceneOf("sparkline", { shape: "line" }));
     expect(line.find((m) => m.strokePaint === "accent")!.strokeWidth).toBe(2);
     expect(line.some((m) => m.fillPattern)).toBe(false);
-    // 단색을 고르면 빗금 없음.
-    expect(
-      paths(sceneOf("sparkline", { shape: "area", fillPattern: "solid" })).some(
-        (m) => m.fillPattern,
-      ),
-    ).toBe(false);
+    const striped = paths(
+      sceneOf("sparkline", { shape: "area", fillPattern: "stripes" }),
+    ).find((m) => m.fillPattern === "stripes")!;
+    expect(striped.fillGradient?.stops.at(-1)).toEqual({
+      offset: 0.8,
+      opacity: 1,
+    });
     // 바닥이 아래 (y1 > y2).
     expect(area.fillGradient!.y1).toBeGreaterThan(area.fillGradient!.y2);
     const bars = paths(sceneOf("sparkline", { shape: "bar" })).filter(

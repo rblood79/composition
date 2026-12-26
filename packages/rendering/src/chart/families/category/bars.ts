@@ -60,6 +60,7 @@ import {
   invalidScene,
   noDataScene,
   sceneOf,
+  seriesLegend,
   sortByValue,
   sortOf,
   tickColumnWidth,
@@ -685,6 +686,12 @@ export function waffleModel(ctx: CategoryContext): WaffleModel | null {
 export function waffleScene(ctx: CategoryContext) {
   const model = waffleModel(ctx);
   if (model === null) return invalidScene(ctx);
+  // 범례 — 칸 색이 어느 항목인지 (ADR-352).
+  const placed = seriesLegend(
+    ctx,
+    model.items.map((r) => ({ label: r.label, seriesIndex: r.color })),
+  );
+  ctx = placed.ctx;
   const { outer, fontSize } = ctx.frame;
   if (model.items.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
@@ -703,7 +710,11 @@ export function waffleScene(ctx: CategoryContext) {
   );
   const gridW = cols * cell + (cols - 1) * gap;
   const gridH = rowsN * cell + (rowsN - 1) * gap;
-  const gy = outer.y + (outer.h - gridH) / 2;
+  // 남는 자리는 범례 반대쪽으로 — 범례와 그림 사이는 늘 `LEGEND_CHART_GAP`.
+  const side = placed.legend ? legendPositionOf(props.legendPosition) : null;
+  const toward = (before: string, after: string) =>
+    side === before ? 0 : side === after ? 1 : 0.5;
+  const gy = outer.y + (outer.h - gridH) * toward("top", "bottom");
   const hiRow = model.items[Math.max(0, model.hi)];
   const share = model.total > 0 ? (hiRow.value / model.total) * 100 : 0;
   const others = model.items
@@ -725,8 +736,9 @@ export function waffleScene(ctx: CategoryContext) {
       )
     : 0;
   const gx = summary
-    ? outer.x + Math.max(0, (outer.w - (gridW + gapS + sumW)) / 2)
-    : outer.x + (outer.w - gridW) / 2;
+    ? outer.x +
+      Math.max(0, outer.w - (gridW + gapS + sumW)) * toward("left", "right")
+    : outer.x + (outer.w - gridW) * toward("left", "right");
   const owner: number[] = [];
   model.counts.forEach((n, k) => {
     for (let j = 0; j < n; j++) owner.push(k);
@@ -776,7 +788,7 @@ export function waffleScene(ctx: CategoryContext) {
   }
   if (summary) {
     const sx = r2(gx + gridW + gapS);
-    const cy = outer.y + outer.h / 2;
+    const cy = gy + gridH / 2;
     marks.push(
       {
         kind: "text",
@@ -837,7 +849,7 @@ export function waffleScene(ctx: CategoryContext) {
       },
     ];
   });
-  return sceneOf(ctx, { marks, targets });
+  return sceneOf(ctx, { marks, targets, legend: placed.legend });
 }
 
 // ── funnel ─────────────────────────────────────────────────────────────────
@@ -1658,7 +1670,8 @@ export function waterfallModel(
       run += v;
     }
   });
-  if (props.endTotal === true)
+  // 데이터의 마지막 행이 이미 합계면 같은 막대를 또 세우지 않는다.
+  if (props.endTotal === true && !(steps.length > 1 && steps.at(-1)!.total))
     steps.push({
       row: -1,
       label: "Total",

@@ -33,7 +33,7 @@ export interface TimeTickLabel {
   t: number;
   /** 눈금 라벨 (RSC secondary — 작은 단위) */
   tick: string;
-  /** 경계 라벨 (RSC primary — 큰 단위 경계에만, 아니면 null). `dimensionLabelFormat` 이면 항상 null. */
+  /** 큰 단위 라벨 (RSC primary — 첫 눈금과 단위가 바뀐 눈금, 아니면 null). `dimensionLabelFormat` 이면 항상 null. */
   boundary: string | null;
 }
 
@@ -117,11 +117,15 @@ export function resolveTimeAxisModel(
   const labelFormat = presentation.dimension.labelFormat;
   const formats = timeLabelFormats(ticks.granularity);
   const boundary = labelFormat ? null : timeBoundaryInterval(ticks.granularity);
-  const labels: TimeTickLabel[] = ticks.ticks.map((t) => ({
+  // 큰 단위는 첫 눈금과 그 단위가 바뀐 눈금에 적는다 — 주 눈금은 월초에 놓이는 일이 드물어, 경계에 꼭 맞는 눈금만
+  //   적으면 「17 24 31 7」 이 어느 달인지 알 수 없다 (ADR-352 같은 데이터 비교).
+  const labels: TimeTickLabel[] = ticks.ticks.map((t, i) => ({
     t,
     tick: formatTime(labelFormat ?? formats.tick, t, locale),
     boundary:
-      boundary && formats.boundary && boundary.floor(t) === t
+      boundary &&
+      formats.boundary &&
+      (i === 0 || boundary.floor(t) !== boundary.floor(ticks.ticks[i - 1]))
         ? formatTime(formats.boundary, t, locale)
         : null,
   }));

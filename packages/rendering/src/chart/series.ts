@@ -648,6 +648,13 @@ export function valueExtent(
         if (band.from < min) min = band.from;
       }
     }
+    // 몫의 합은 부동소수로 100.00000000000001 이 되기도 한다 — 눈금이 한 칸 늘어 축이 150 까지 갔다 (`stackedAreaExtent`
+    //   의 `clean` 과 같은 판정, ADR-352 같은 데이터 비교).
+    if (mode === "expand") {
+      const over = (v: number, end: number) => Math.abs(v - end) < 1e-6;
+      if (over(max, 100)) max = 100;
+      if (over(min, -100)) min = -100;
+    }
     return { min, max };
   }
   for (const series of grid.series) {

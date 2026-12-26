@@ -1319,25 +1319,8 @@ export const chartBinding: PrimitiveBinding = {
           { value: "solid", label: "Solid" },
           { value: "stripes", label: "Stripes" },
         ],
-        // 기본값을 두지 않는다 (binding 기본값은 모든 종류의 해석 props 에 들어간다) — sparkline 면 모양은 빗금이
-        //   기본 (reaviz `AreaSparklineChart`, 2026-12-01), 나머지는 단색. 그리는 쪽이 같은 규칙.
-        defaultWhen: [
-          {
-            when: {
-              all: [
-                { key: "chartType", equals: "sparkline" },
-                {
-                  any: [
-                    { key: "shape", equals: "area" },
-                    { key: "shape", truthy: false },
-                  ],
-                },
-              ],
-            },
-            value: "stripes",
-          },
-          { when: readingIs("fillPattern"), value: "solid" },
-        ],
+        // 기본값을 두지 않는다 (binding 기본값은 모든 종류의 해석 props 에 들어간다) — 모든 종류가 단색으로 시작한다.
+        defaultWhen: [{ when: readingIs("fillPattern"), value: "solid" }],
         visibleWhen: barShaped("fillPattern"),
       },
       glow: {

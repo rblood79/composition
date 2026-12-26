@@ -5,7 +5,7 @@ import { CHART_DEFAULT_METRICS } from "../metrics";
 import { getChartDescriptor } from "../authoring";
 import { loadChartFamily } from "../families/registry";
 import { moreByAxis } from "../families/shapes";
-import { approxTextWidthWide } from "../scales";
+import { approxTextWidth } from "../scales";
 import { CHART_FAMILY_OF } from "../types";
 import type { ChartRow, ChartScene, TextMark } from "../types";
 
@@ -34,7 +34,7 @@ const draw = async (
 };
 const box = (m: TextMark) => {
   const fs = CHART_DEFAULT_METRICS.fontSize * (m.fontScale ?? 1);
-  const w = approxTextWidthWide(m.text, fs);
+  const w = approxTextWidth(m.text, fs);
   const x =
     m.anchor === "end" ? m.x - w : m.anchor === "middle" ? m.x - w / 2 : m.x;
   return { x, y: m.y - fs / 2, r: x + w, b: m.y + fs / 2 };

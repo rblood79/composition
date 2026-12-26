@@ -75,9 +75,9 @@ describe("startAngle / endAngle — 값이 차지하는 각도 범위", () => {
     const trackOf = (m: ReturnType<typeof marks>) =>
       m.marks.find((x) => x.fillRole === "grid")!;
     expect(trackOf(half).d).not.toBe(trackOf(full).d);
-    // 한 바퀴 트랙은 원 2개(A 4번), 반원 트랙은 고리 조각(A 2번)
+    // 한 바퀴 트랙은 원 2개(A 4번), 반원 트랙은 끝이 둥근 고리 조각(A 6번)
     expect((trackOf(full).d.match(/A /g) ?? []).length).toBe(4);
-    expect((trackOf(half).d.match(/A /g) ?? []).length).toBe(2);
+    expect((trackOf(half).d.match(/A /g) ?? []).length).toBe(6);
   });
 
   it("범위가 0 이하이거나 360 초과면 한 바퀴로 접는다", () => {

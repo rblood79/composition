@@ -157,17 +157,20 @@ it("wrapper, Area 외곽/점 토큰과 native 키보드 tooltip", async () => {
   expect(
     getComputedStyle(host.querySelector(".recharts-area-curve")!).stroke,
   ).toBe("rgb(201, 10, 20)");
-  // 점 = 흰 0.5 고리 1px (reaviz `PointSeries`, 2026-12-01) — 색은 `--chart-paint-halo` (여기는 생성 CSS 가 없어
-  //   대체 색 `currentColor`).
+  // 점 = 점 + 바깥 고리 (ADR-352 — 산점도와 같은 `chartDotRing`), 원 하나를 끊어 칠하는 gradient.
   const dot = host.querySelector(".recharts-area-dots circle")!;
-  expect(dot.getAttribute("stroke")).toBe("var(--chart-paint-halo, currentColor)");
-  expect(dot.getAttribute("stroke-opacity")).toBe("0.5");
-  expect(dot.getAttribute("stroke-width")).toBe("1");
-  expect(dot.getAttribute("r")).toBe("4");
-  expect(getComputedStyle(dot).fontFamily).toBe("monospace");
-  const application = host.querySelector<HTMLElement>(
-    '[data-chart-targets]',
+  expect(dot.getAttribute("stroke")).toBe("none");
+  const ring = document.getElementById(
+    /#([^"')]+)/.exec(dot.getAttribute("fill")!)![1],
   )!;
+  expect(
+    [...ring.querySelectorAll("stop")].map((el) =>
+      el.getAttribute("stop-opacity"),
+    ),
+  ).toEqual(["1", "1", "0", "0", "1", "1"]);
+  expect(Number(dot.getAttribute("r"))).toBeGreaterThan(4);
+  expect(getComputedStyle(dot).fontFamily).toBe("monospace");
+  const application = host.querySelector<HTMLElement>("[data-chart-targets]")!;
   expect(application).toBeTruthy();
   expect(application.getAttribute("tabindex")).toBe("0");
   application.focus();

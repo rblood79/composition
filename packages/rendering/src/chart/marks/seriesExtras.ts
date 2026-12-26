@@ -10,7 +10,7 @@
  */
 import { curveCommands, toScreen } from "../curves";
 import type { AxialPoint, ScreenPoint } from "../curves";
-import { approxTextWidth, r2 } from "../scales";
+import { approxTextWidth, cutToWidth, r2 } from "../scales";
 import type { BandScale, LinearScale } from "../scales";
 import { seriesLabel, stackRangeEdges, timeLabelParser } from "../series";
 import { resolveAreaStack } from "./area";
@@ -482,12 +482,8 @@ function scatterExtras(input: SeriesExtraInput): SeriesExtraMarks {
       const name = names[k];
       if (!name || q.h < fontSize * 2 || q.w < fontSize * 4) return;
       const room = q.w - 12;
-      const per = fontSize * 0.55;
-      const text =
-        approxTextWidth(name, fontSize) <= room
-          ? name
-          : `${name.slice(0, Math.max(0, Math.floor(room / per) - 1))}…`;
-      if (text === "…") return;
+      const text = cutToWidth(name, room, fontSize);
+      if (!text) return;
       back.push({
         kind: "text",
         x: r2(q.x),

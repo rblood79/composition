@@ -281,6 +281,8 @@ export function boxScene(given: CategoryContext) {
       y(st.median),
     ];
     const wmax = Math.min(band.bandwidth / 2, 40);
+    // 사분위 상자 · 수염은 box · both 만 — violin 은 분포와 중앙값만 (both 와 같은 그림이었다, 사용자 결정 2026-12-26).
+    const boxed = shape !== "violin";
     // violin 안 상자는 분포를 가리지 않는 폭 — 분포 폭의 1/5 까지.
     const half = shape === "box" ? bw / 2 : Math.min(bw * 0.1, wmax * 0.2);
     if (shape !== "box") {
@@ -306,10 +308,11 @@ export function boxScene(given: CategoryContext) {
       });
     }
     const whiskerHi = hi && shape === "box";
-    marks.push(
-      vline(cx, hiY, cx, q3, whiskerHi),
-      vline(cx, q1, cx, lo, whiskerHi),
-    );
+    if (boxed)
+      marks.push(
+        vline(cx, hiY, cx, q3, whiskerHi),
+        vline(cx, q1, cx, lo, whiskerHi),
+      );
     if (shape === "box")
       marks.push(
         vline(cx - bw * 0.22, hiY, cx + bw * 0.22, hiY, false),
@@ -317,22 +320,23 @@ export function boxScene(given: CategoryContext) {
       );
     const boxTop = Math.min(q1, q3);
     const boxH = Math.abs(q1 - q3);
-    marks.push({
-      kind: "path",
-      brighten,
-      d: roundRectPath(
-        cx - half,
-        boxTop,
-        half * 2,
-        boxH,
-        Math.min(4, half / 2),
-      ),
-      bbox: { x: r2(cx - half), y: r2(boxTop), w: r2(half * 2), h: r2(boxH) },
-      ...(shape === "box"
-        ? { fillPaint: hi ? ("accent" as const) : ("neutral" as const) }
-        : // violin 안 상자는 분포 칠 위 대비색 — 분포와 같은 계열 색이면 안 보인다 (ADR-352 G-Visual).
-          { fillPaint: "on-fill" as const }),
-    });
+    if (boxed)
+      marks.push({
+        kind: "path",
+        brighten,
+        d: roundRectPath(
+          cx - half,
+          boxTop,
+          half * 2,
+          boxH,
+          Math.min(4, half / 2),
+        ),
+        bbox: { x: r2(cx - half), y: r2(boxTop), w: r2(half * 2), h: r2(boxH) },
+        ...(shape === "box"
+          ? { fillPaint: hi ? ("accent" as const) : ("neutral" as const) }
+          : // violin 안 상자는 분포 칠 위 대비색 — 분포와 같은 계열 색이면 안 보인다 (ADR-352 G-Visual).
+            { fillPaint: "on-fill" as const }),
+      });
     // 중앙값 선 — 강조 칸 위는 중립색 (ztd onAccent), 나머지는 축 색.
     marks.push({
       kind: "line",
@@ -344,7 +348,7 @@ export function boxScene(given: CategoryContext) {
       role: "axis",
       width: 2.2,
       // 상자 칠 위의 선은 대비색 — 축 색은 중립 상자에 묻혔다 (ADR-352 G-Visual).
-      ...(shape === "box"
+      ...(shape !== "both"
         ? { paint: "on-fill" as const }
         : { paint: hi ? ("accent" as const) : ("neutral" as const) }),
     });

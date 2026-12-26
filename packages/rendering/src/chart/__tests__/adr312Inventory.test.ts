@@ -159,6 +159,7 @@ const CURRENT: Record<string, Current> = {
     columns: "category value",
     stored: "",
     rows: "sum",
+    legend: true,
     seriesConfig: true,
   },
   "chart-funnel": { columns: "category value", stored: "", rows: "sum" },

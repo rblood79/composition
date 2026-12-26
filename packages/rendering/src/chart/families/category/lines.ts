@@ -72,6 +72,12 @@ const SPARKLINE_AREA_STOPS = [
   { offset: 0.8, opacity: 1 },
 ] as const;
 
+/** 단색 면 — 바닥 0 → 꼭대기 0.35 (선이 주인공으로 남는다). */
+const SPARKLINE_FADE_STOPS = [
+  { offset: 0, opacity: 0 },
+  { offset: 1, opacity: 0.35 },
+] as const;
+
 const CURVES: readonly ChartCurve[] = ["linear", "monotone", "step"];
 
 // ── sparkline ──────────────────────────────────────────────────────────────
@@ -124,10 +130,8 @@ export function sparklineScene(ctx: CategoryContext) {
   // reaviz `SparklineChart` 프로퍼티 (2026-12-01): `interpolation` → `curve` (기본 smooth = monotone) · 면 `mask`
   //   (`AreaSparklineChart` 의 빗금) → `fillPattern` · `glow` → `glow` (선 · 막대).
   const curve = CURVES.includes(props.curve) ? props.curve : "monotone";
-  // 면 모양은 빗금이 기본 — reaviz `AreaSparklineChart` 의 `mask={<Stripes />}` (2026-12-01 기본값 맞추기).
-  const stripes =
-    props.fillPattern === "stripes" ||
-    (shape === "area" && props.fillPattern === undefined);
+  // 면은 아래로 사라지는 옅은 채움 (ADR-352 — 참조 `sparkline-area`), 빗금은 고른 때만.
+  const stripes = props.fillPattern === "stripes";
   const glow = props.glow === true;
   const vals = model.values;
   const n = vals.length;
@@ -238,7 +242,7 @@ export function sparklineScene(ctx: CategoryContext) {
             "vertical",
             floor,
           ),
-          stops: SPARKLINE_AREA_STOPS,
+          stops: stripes ? SPARKLINE_AREA_STOPS : SPARKLINE_FADE_STOPS,
         },
       });
     }
@@ -730,6 +734,9 @@ export function bumpModel(ctx: CategoryContext): BumpModel | null {
   };
 }
 
+/** bump 의 맨 아래 순위 줄과 기간 글자 윗변 사이. */
+const BUMP_AXIS_GAP = 12;
+
 export function bumpScene(ctx: CategoryContext) {
   const model = bumpModel(ctx);
   if (model === null) return invalidScene(ctx);
@@ -755,7 +762,8 @@ export function bumpScene(ctx: CategoryContext) {
     ) + 16,
   );
   const top = outer.y + fontSize;
-  const bottom = outer.y + outer.h - (fontSize + 12);
+  // 맨 아래 순위의 점 (반지름 4.6 까지) 과 기간 글자 사이를 비운다.
+  const bottom = outer.y + outer.h - (fontSize + BUMP_AXIS_GAP);
   const x0 = outer.x + lw;
   const x1 = Math.max(x0 + 1, outer.x + outer.w - rw);
   const xs = evenX(nk, x0, x1);
@@ -871,7 +879,7 @@ export function bumpScene(ctx: CategoryContext) {
       ctx,
       model.categories,
       model.categories.map((_, k) => xs(k)),
-      bottom + fontSize * 0.5 + 6,
+      bottom + fontSize * 0.5 + BUMP_AXIS_GAP,
     ),
   ];
   return sceneOf(ctx, { marks: [...marks, ...labels], axes, targets });

@@ -79,12 +79,12 @@ import {
   seriesAxialPoints,
 } from "./marks/line";
 import { withChartEffects } from "./marks/effects";
-import { buildPieMarks, chartPieShape } from "./marks/pie";
+import { buildPieMarks, chartPieShape, chartTotalCaption } from "./marks/pie";
 import { buildRadarMarks } from "./marks/radar";
 import { buildRadialMarks, radialHalfLabels } from "./marks/radial";
 import type { RadialRing } from "./marks/radial";
 import {
-  approxTextWidthWide,
+  approxTextWidth,
   bandScale,
   edgeBand,
   linearScale,
@@ -296,12 +296,8 @@ function computePolarScene(
     input.layers ? [...references, ...input.layers.include] : references,
   );
   const angle = angleScale(grid.categories.length);
-  // radar 반지름 = 넓이 비례 (reaviz `getRadialYScale`, 2026-12-01 기본값 맞추기 — 그전 선형).
-  const value = radiusScale(
-    ticks.domain,
-    [center.inner, center.outer],
-    props.chartType === "radar" ? "area" : "linear",
-  );
+  // 반지름은 값에 비례한다 — 넓이 비례 (2026-12-01 ~ ADR-352) 는 100 가운데 45 를 67 % 자리에 그렸다.
+  const value = radiusScale(ticks.domain, [center.inner, center.outer]);
 
   const marks: Mark[] = [];
   const labels: Mark[] = [];
@@ -363,7 +359,7 @@ function computePolarScene(
       showValueLabels: props.showValueLabels,
       labelText,
       showTotal: props.showTotal,
-      totalCaption: props.metric ?? "",
+      totalCaption: chartTotalCaption({ metric: props.metric }),
       totalText: input.formatValue,
       fontSize,
     });
@@ -405,6 +401,7 @@ function computePolarScene(
           categories: grid.categories,
           angle,
           center,
+          box: outer,
           ticks,
           gridType: props.gridType,
           fontSize,
@@ -789,7 +786,7 @@ function computeSceneOf(
       innerRadius: props.innerRadius,
       showTotal: props.showTotal,
       // ADR-306 Phase 5 — donut 가운데 설명 (비면 값 필드 이름 — 지금까지와 같다).
-      totalCaption: props.centerLabel || props.metric || "",
+      totalCaption: chartTotalCaption(props),
       centerCaption: props.centerLabel,
       totalText: formatValue,
       shape: chartPieShape(props),
@@ -945,7 +942,8 @@ function computeSceneOf(
     /** `points[i]` 의 범주 index — 선택 밖 점은 neutral (ADR-327 Phase 2). */
     categories: readonly number[],
   ): void => {
-    // reaviz `PointSeries` — 반지름 4 + 흰 0.5 고리 (2026-12-01 기본값 맞추기).
+    // 점 + 바깥 고리 (산점도와 같은 `chartDotRing` — ADR-352, 참조 `line-points`). 고리가 점에 닿는 크기면 흰 테두리만.
+    const ring = chartDotRing(metrics);
     const at = dotsAt(
       points.map((_, i) => i),
       chartDotPosition(props),
@@ -956,8 +954,10 @@ function computeSceneOf(
       grid.series[si].seriesIndex,
       grid.unselected?.[si],
       metrics.pointRadius,
+      undefined,
+      ring,
     ))
-      pendingDots.push(withDotHalo(dot));
+      pendingDots.push(ring ? dot : withDotHalo(dot));
   };
 
   // ADR-352 Phase 0R — 범주마다 그 범주에 값이 있는 선 · 면 계열의 자리 (`ChartTarget.points` — 가리킨 대상의 활성점).
@@ -1737,15 +1737,14 @@ export function toSkiaTextGeometry(
   //   앵커가 상자 왼쪽에 가까우면 글자를 줄바꿈한다 (돌린 첫 글자는 축 왼쪽 끝 근처) — 글자보다 넉넉한 폭을 앵커
   //   왼쪽에 둔다 (상자 밖 음수 x 도 된다 — 문단은 돌려 그린 뒤 상자 안에 든다).
   if (mark.angle && mark.anchor === "end") {
-    const width = r2(
-      approxTextWidthWide(mark.text, fontSize) * 2 + fontSize * 2,
-    );
+    const width = r2(approxTextWidth(mark.text, fontSize) * 2 + fontSize * 2);
     return { x: r2(mark.x - width), align: "right", maxWidth: width };
   }
   if (mark.anchor === "start") return { x: r2(mark.x), align: "left" };
   if (mark.anchor === "end") return { x: r2(mark.x), align: "right" };
   // 한글 · CJK 는 1em 으로 잰다 — 0.55em 상자는 한글 글자를 Canvas 에서만 두 줄로 꺾는다.
-  const needed = approxTextWidthWide(mark.text, fontSize) + fontSize;
+  //   폭은 넉넉히 둔다 — 「Gamma」 처럼 m 이 이어지면 근사보다 넓어 꺾인다 (가운데 정렬이라 자리는 같다).
+  const needed = approxTextWidth(mark.text, fontSize) * 1.4 + fontSize;
   // 왼쪽을 **먼저** 반올림하고 폭을 거기서 파생한다. 순서를 바꾸면 왕복
   //   (`skiaTextAnchorX`) 이 0.01 씩 어긋나 좌표 동일성 게이트가 흔들린다.
   // 상자 끝에서도 좁히지 않는다 — 왼쪽을 0 에 붙이며 폭을 줄이면 Canvas 만 줄바꿈한다 (DOM 은 한 줄).

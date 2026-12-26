@@ -81,9 +81,9 @@ describe("도넛", () => {
     expect(totals).toHaveLength(1);
     expect(totals[0].text).toBe("42"); // 첫 시리즈 12 + 30
     expect(totals[0].fontScale).toBeGreaterThan(1);
-    // 설명(metric 필드명) 도 같이
+    // 설명도 같이 — 기본 열 이름 (`value`) 은 「Total」 로
     expect(
-      scene.marks.some((m) => m.kind === "text" && m.text === "value"),
+      scene.marks.some((m) => m.kind === "text" && m.text === "Total"),
     ).toBe(true);
   });
 

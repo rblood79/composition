@@ -17,7 +17,6 @@ import {
   radialColumnWindows,
 } from "../families/category/radial";
 import { loadChartFamily } from "../families/registry";
-import { shapeFillGradient } from "../marks/gradientStops";
 import { resolveChartPresentation } from "../presentation";
 import { SKIA_PRIMITIVES } from "../../renderers/skiaPrimitives";
 import type { ChartProps, ChartRow, ChartScene, PathMark } from "../types";
@@ -166,9 +165,18 @@ describe("D6 — scene", () => {
     );
   });
 
-  it("gradient 기본 켬 (막대 상자 아래 0.3 → 80 % 1), 끄면 단색", () => {
-    for (const m of bars(scene()))
-      expect(m.fillGradient).toEqual(shapeFillGradient(m.bbox));
+  it("gradient 기본 켬 (중심 0.3 → 막대 길이의 80 % 에서 1), 끄면 단색", () => {
+    const s = scene();
+    const { cx, cy } = s.targets![0].arc!;
+    for (const m of bars(s)) {
+      const [r0, r1] = radii(m.d);
+      const g = m.fillGradient!;
+      expect(g).toMatchObject({ shape: "radial", x1: cx, y1: cy, y2: cy });
+      expect(g.x2 - cx).toBeCloseTo(r1, 1);
+      expect(g.stops.map((p) => p.opacity)).toEqual([0.3, 1]);
+      expect(g.stops[0].offset).toBeCloseTo(r0 / r1, 1);
+      expect(g.stops[1].offset).toBeCloseTo((r0 + (r1 - r0) * 0.8) / r1, 1);
+    }
     expect(
       bars(scene({ shapeGradient: false })).some((m) => m.fillGradient),
     ).toBe(false);

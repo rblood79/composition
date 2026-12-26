@@ -4,12 +4,7 @@
  * top/bottom 은 가로로 흘리고 left/right 는 세로로 쌓는다. 남은 항목은
  * 그림 밖에 hit 를 두지 않고 +N 으로 모은다.
  */
-import {
-  approxTextWidth,
-  approxTextWidthWide,
-  labelWidthUpper,
-  r2,
-} from "./scales";
+import { approxTextWidth, labelWidthUpper, r2 } from "./scales";
 import type {
   ChartLegendPosition,
   ChartPaintRole,
@@ -73,7 +68,7 @@ export const LEGEND_CHART_GAP = 16;
 export function legendItemWidth(label: string, fontSize: number): number {
   // ASCII 범례는 기존 산식을 유지한다. 큰 범주 목록마다 글자 묶음을 나누지 않는다.
   const width = /[^ -~]/.test(label)
-    ? approxTextWidthWide(label, fontSize)
+    ? approxTextWidth(label, fontSize)
     : approxTextWidth(label, fontSize);
   return r2(LEGEND_SWATCH_W + LEGEND_LABEL_GAP + width);
 }

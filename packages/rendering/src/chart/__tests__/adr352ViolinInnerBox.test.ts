@@ -13,7 +13,29 @@ const rows = ["a", "b"].flatMap((category, g) =>
 );
 
 describe("violin 안쪽 사분위 상자", () => {
-  for (const shape of ["violin", "both"] as const)
+  it("violin — 상자 · 수염이 없다 (both 와 다른 그림)", async () => {
+    await loadChartFamily("distribution");
+    const scene = computeChartScene(
+      {
+        chartType: "box",
+        shape: "violin",
+        dimension: "category",
+        metric: "value",
+      },
+      rows,
+      { width: 640, height: 360 },
+      CHART_DEFAULT_METRICS,
+    );
+    const paths = scene.marks.filter(
+      (m) => m.kind === "path" && !!m.brighten && !("strokePaint" in m),
+    );
+    expect(paths).toHaveLength(2);
+    // 묶음마다 중앙값 선 하나.
+    expect(
+      scene.marks.filter((m) => m.kind === "line" && !!m.brighten),
+    ).toHaveLength(2);
+  });
+  for (const shape of ["both"] as const)
     it(`${shape} — 상자는 칠 위 대비색`, async () => {
       await loadChartFamily("distribution");
       const scene = computeChartScene(
@@ -38,7 +60,7 @@ describe("violin 안쪽 사분위 상자", () => {
     const scene = computeChartScene(
       {
         chartType: "box",
-        shape: "violin",
+        shape: "both",
         dimension: "category",
         metric: "value",
       },

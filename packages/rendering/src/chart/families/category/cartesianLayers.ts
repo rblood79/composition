@@ -825,14 +825,17 @@ export const cartesianLayers: CartesianLayerHook = (
             points.map((_, i) => i),
             chartDotPosition({ ...options, chartType: layer.type }),
           );
+          const ring = chartDotRing(metrics);
           for (const dot of buildSelectionDotMarks(
             shownAt.map((i) => toScreen(orientation, points[i]!)),
             shownAt.map((i) => points[i]!.categoryIndex),
             paint,
             out,
             metrics.pointRadius,
+            undefined,
+            ring,
           ))
-            marks.push(withDotHalo(dot));
+            marks.push(ring ? dot : withDotHalo(dot));
         }
       }
       // 둘째 값 축 — 값 축 반대 변 (center 면 끝 변) 에 자기 눈금, 격자선 없음.

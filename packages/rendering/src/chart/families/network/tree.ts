@@ -376,6 +376,38 @@ export function labelRoom(
 }
 
 /**
+ * 조각 이름의 방향과 폭 — 온전히 들어가면 가로, 아니면 호를 따라 (tangent) · 반지름을 따라 (radial) 돌린 것 가운데
+ * 가장 넓은 쪽. 각은 거꾸로 서지 않게 −90 ~ 90 도로 접는다.
+ */
+function arcLabel(
+  r0: number,
+  r1: number,
+  a0: number,
+  a1: number,
+  h: number,
+  need: number,
+): { room: number; angle: number } {
+  const room = labelRoom(r0, r1, a0, a1, h, 3);
+  if (room >= need) return { room, angle: 0 };
+  const mid = (a0 + a1) / 2;
+  const half = (a1 - a0) / 2;
+  const upright = (deg: number) => {
+    const d = ((((deg + 90) % 180) + 180) % 180) - 90;
+    return r2(d);
+  };
+  const deg = (mid * 180) / Math.PI;
+  const side = Math.PI / 2;
+  return [
+    { room, angle: 0 },
+    { room: labelRoom(r0, r1, -half, half, h, 3), angle: upright(deg) },
+    {
+      room: labelRoom(r0, r1, side - half, side + half, h, 3),
+      angle: upright(deg - 90),
+    },
+  ].reduce((best, c) => (c.room > best.room + 1 ? c : best));
+}
+
+/**
  * 고리 조각 (중심 `cx`,`cy` · 반지름 `r0` ~ `r1` · 각 `a0` ~ `a1`, 12 시 = 0 시계 방향 — `polarXY`) 의 상자. 끝은
  * 두 끝 각의 네 꼭짓점과 사이에 든 3 · 6 · 9 · 12 시 방향의 바깥 점.
  */
@@ -408,6 +440,9 @@ export function sectorBounds(
   };
 }
 
+/** 바깥 이름이 조각의 옆이 아니라 위 · 아래에 서는 각. */
+const nearVertical = (mid: number) => Math.abs(Math.sin(mid)) < 0.18;
+
 export function sunburstScene(ctx: CategoryContext) {
   const selecting = chartSelecting(ctx.props);
   const model = treeModel(ctx, "none");
@@ -438,7 +473,17 @@ export function sunburstScene(ctx: CategoryContext) {
         ) + 14,
       )
     : 0;
-  const R = Math.max(8, Math.min(outer.h / 2 - 4, (outer.w - 2 * labelW) / 2));
+  // 맨 위 · 아래 (`nearVertical`) 의 바깥 이름은 조각 위 · 아래 줄에 선다 — 그 줄의 높이를 남긴다.
+  const capped =
+    labelW >= fontSize * 3 &&
+    outerLeaves.some((a) => nearVertical((a.a0 + a.a1) / 2));
+  const R = Math.max(
+    8,
+    Math.min(
+      outer.h / 2 - (capped ? fontSize * 1.2 : 4),
+      (outer.w - 2 * labelW) / 2,
+    ),
+  );
   const cx = outer.x + outer.w / 2;
   const cy = outer.y + outer.h / 2;
   // 가운데 구멍 = 100 − 호 두께 % (`arcWidth.ts` — 기본 Thick 60 %, 「Full」 은 구멍 없음).
@@ -521,17 +566,22 @@ export function sunburstScene(ctx: CategoryContext) {
     if (!labels || (a.depth === levels && !a.node.children.length)) return;
     const arcLen = (a.a1 - a.a0) * rm;
     if (arcLen < 26 || r1 - r0 < fontSize * 1.3) return;
-    const name = fitText(
-      a.node.label,
-      labelRoom(r0, r1, a.a0, a.a1, fontSize, 3),
+    const { room, angle } = arcLabel(
+      r0,
+      r1,
+      a.a0,
+      a.a1,
       fontSize,
+      approxTextWidth(a.node.label, fontSize),
     );
+    const name = fitText(a.node.label, room, fontSize);
     // 세 글자도 못 남기고 잘린 이름 (「P…」) 은 읽히지 않는다 — 툴팁에 맡긴다 (live 에서 발견).
     if (!name || (name.endsWith("…") && name.length < 4)) return;
     texts.push({
       kind: "text",
       x: r2(tx),
       y: r2(ty),
+      ...(angle ? { angle } : {}),
       text: name,
       anchor: "middle",
       baseline: "middle",
@@ -546,9 +596,19 @@ export function sunburstScene(ctx: CategoryContext) {
   if (labels && labelW >= fontSize * 3) {
     const list = outerLeaves.map((a) => {
       const mid = (a.a0 + a.a1) / 2;
-      const [x, y] = polarXY(cx, cy, R + 8, mid);
+      const [x, onArc] = polarXY(cx, cy, R + 8, mid);
+      // 위 · 아래에 서는 이름은 가운데 정렬이라 옆 조각까지 걸친다 — 고리의 꼭대기 (바닥) 바깥 줄에 놓는다.
+      const y = nearVertical(mid)
+        ? cy - Math.sign(Math.cos(mid)) * (R + 8)
+        : onArc;
       return { a, x, y, mid, side: Math.sin(mid) >= 0 ? 1 : -1 };
     });
+    // 같은 꼭대기 (바닥) 에 이름이 둘 이상이면 가운데 정렬끼리 포개진다 — 가운데에서 좌우로 갈라 쓴다.
+    const poles = (l: (typeof list)[number]) =>
+      list.filter(
+        (o) => nearVertical(o.mid) && Math.cos(o.mid) * Math.cos(l.mid) > 0,
+      ).length;
+    const placed: { x0: number; x1: number; y: number }[] = [];
     for (const side of [1, -1]) {
       const g = list.filter((l) => l.side === side);
       // 한쪽에 줄이 다 들어가지 않으면 큰 것부터 (나머지는 툴팁).
@@ -567,14 +627,29 @@ export function sunburstScene(ctx: CategoryContext) {
         outer.y + outer.h - fontSize / 2,
       );
       shown.forEach((l, k) => {
-        const nearV = Math.abs(Math.sin(l.mid)) < 0.18;
+        const nearV = nearVertical(l.mid) && poles(l) < 2;
         const room =
           side > 0 ? outer.x + outer.w - (l.x + 2) : l.x - 2 - outer.x;
         const text = fitText(outsideText(l.a), nearV ? labelW : room, fontSize);
         if (!text) return;
+        const x = l.x + (nearV ? 0 : side * 2);
+        const w = approxTextWidth(text, fontSize);
+        const x0 = nearV ? x - w / 2 : side > 0 ? x : x - w;
+        const box = { x0, x1: x0 + w, y: ys[k] };
+        // 그래도 반대쪽 이름과 닿으면 적지 않는다 (툴팁).
+        if (
+          placed.some(
+            (p) =>
+              Math.abs(p.y - box.y) < fontSize * 1.1 &&
+              p.x0 < box.x1 + 4 &&
+              box.x0 < p.x1 + 4,
+          )
+        )
+          return;
+        placed.push(box);
         texts.push({
           kind: "text",
-          x: r2(l.x + (nearV ? 0 : side * 2)),
+          x: r2(x),
           y: ys[k],
           text,
           anchor: nearV ? "middle" : side > 0 ? "start" : "end",
