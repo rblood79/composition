@@ -61,7 +61,7 @@ const days = (from: string, n: number, v = 1): ChartRow[] =>
   }));
 
 describe('D7 — calendar 월 보기 (reaviz `CalendarHeatmap` `view="month"`)', () => {
-  it("표본 (2025-01-01 수요일 ~ 6 달) — 1 월 31 칸 · 5 주 × 7 요일 · 달 긴 이름 하나 · 요일 이름 없음", () => {
+  it("표본 (2025-01-01 수요일 ~ 6 달) — 1 월 31 칸 · 5 주 × 7 요일 · 달 긴 이름 하나 · 요일 이름 셋", () => {
     const s = scene({ calendarView: "month" });
     const id = ids(s);
     expect(id).toHaveLength(31);
@@ -69,7 +69,7 @@ describe('D7 — calendar 월 보기 (reaviz `CalendarHeatmap` `view="month"`)',
     expect(id[30]).toBe("day-2025-01-31");
     expect(columns(s)).toBe(5);
     expect(rowsOf(s)).toBe(7);
-    expect(ticks(s)).toEqual(["January"]);
+    expect(ticks(s)).toEqual(["January", "Mon", "Wed", "Fri"]);
   });
 
   it("해 보기 (기본) 는 그대로 — 182 일 · 짧은 달 이름 · Mon/Wed/Fri", () => {

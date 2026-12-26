@@ -40,7 +40,15 @@ import {
   type FamilyLayerPlan,
 } from "./familyLayers";
 import { fitDomain, niceDomain, ticksFor } from "../niceScale";
-import { allocateCells, fitText, roundRectPath, wrapWords } from "../shapes";
+import {
+  allocateCells,
+  fitText,
+  moreByAxis,
+  moreText,
+  roomScale,
+  roundRectPath,
+  wrapWords,
+} from "../shapes";
 import {
   argMax,
   argMin,
@@ -273,6 +281,14 @@ export function lollipopScene(given: CategoryContext) {
       value: x,
       targets,
     });
+    labels.push(
+      ...moreByAxis(
+        model.items.length - items.length,
+        axes[0].ticks,
+        [outer.x, outer.x + labelW],
+        fontSize,
+      ),
+    );
     return sceneOf(ctx, {
       marks: [...marks, ...(over?.marks ?? []), ...labels],
       axes,
@@ -432,21 +448,26 @@ export function segmentedModel(
 export function segmentedScene(ctx: CategoryContext) {
   const model = segmentedModel(ctx);
   if (model === null) return invalidScene(ctx);
-  const { outer, fontSize } = ctx.frame;
+  const { outer } = ctx.frame;
+  // 큰 상자 = 막대 · 목록을 같은 배율로 (`roomScale`).
+  const z = roomScale(outer);
+  const fontSize = ctx.frame.fontSize * z;
+  const swatch = LIST_SWATCH * z;
+  const scaled = z > 1 ? { fontScale: r2(z) } : {};
   if (model.parts.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
   const { props, input } = ctx;
   const tall = props.shape !== "thin";
-  const barH = tall ? 28 : 8;
+  const barH = r2((tall ? 28 : 8) * z);
   const gap = 2;
   // 목록 (이름 · 값 · 비중) = 이 종류의 범례 — 자리 (`legendPosition`) 가 막대와 목록의 배치를 정한다:
   //   bottom (기본) 막대 아래 · top 막대 위 · left / right 막대 옆 한 열.
-  const rowH = Math.max(22, fontSize * 2.2);
+  const rowH = Math.max(22 * z, fontSize * 2.2);
   const position = props.showLegend
     ? legendPositionOf(props.legendPosition)
     : "bottom";
   const side = position === "left" || position === "right";
-  const listW = side ? Math.min(outer.w * 0.45, 240) : outer.w;
+  const listW = side ? Math.min(outer.w * 0.45, 240 * z) : outer.w;
   const sideGap = side ? LEGEND_CHART_GAP : 0;
   const barX = position === "left" ? outer.x + listW + sideGap : outer.x;
   const barW = side ? Math.max(0, outer.w - listW - sideGap) : outer.w;
@@ -460,7 +481,7 @@ export function segmentedScene(ctx: CategoryContext) {
         )
       : 0;
   // 목록 줄 (견본 10 · 글자 한 줄) ↔ 막대 = `LEGEND_CHART_GAP` (사용자 결정 2026-11-16 — 위 · 아래 16px).
-  const half = Math.max(LIST_SWATCH, fontSize) / 2;
+  const half = Math.max(swatch, fontSize) / 2;
   const top =
     topRows > 0
       ? outer.y + rowH / 2 + (topRows - 1) * rowH + half + LEGEND_CHART_GAP
@@ -506,7 +527,15 @@ export function segmentedScene(ctx: CategoryContext) {
           0,
           Math.floor((outer.y + outer.h - listTop + rowH / 2) / rowH),
         );
-  const listed = props.showLegend ? model.parts.slice(0, fitRows * cols) : [];
+  // 넘치면 「+N」 — 마지막 줄 아래에 글자 한 줄이 들어가면 거기, 아니면 (막대 위 목록은 늘) 끝 항목 자리.
+  const cells = fitRows * cols;
+  const over = props.showLegend && model.parts.length > cells;
+  const moreBelow =
+    position !== "top" &&
+    listTop + fitRows * rowH + fontSize / 2 <= outer.y + outer.h;
+  const listed = props.showLegend
+    ? model.parts.slice(0, over && !moreBelow ? Math.max(0, cells - 1) : cells)
+    : [];
   if (props.showLegend) truncated(ctx, listed.length, model.parts.length);
   const listMarks: Mark[] = [];
   listed.forEach((q, k) => {
@@ -523,32 +552,34 @@ export function segmentedScene(ctx: CategoryContext) {
       {
         kind: "rect",
         x: r2(x),
-        y: r2(y - LIST_SWATCH / 2),
-        w: LIST_SWATCH,
-        h: LIST_SWATCH,
+        y: r2(y - swatch / 2),
+        w: swatch,
+        h: swatch,
         seriesIndex: q.color,
       },
       {
         kind: "text",
-        x: r2(x + 18),
+        x: r2(x + 18 * z),
         y,
         text: fitText(
           q.label,
-          Math.max(24, right - x - 36 - shareW - valueW),
+          Math.max(24, right - x - 36 * z - shareW - valueW),
           fontSize,
         ),
         anchor: "start",
         baseline: "middle",
         role: "legend",
+        ...scaled,
       },
       {
         kind: "text",
-        x: r2(right - shareW - 10),
+        x: r2(right - shareW - 10 * z),
         y,
         text: valueText,
         anchor: "end",
         baseline: "middle",
         role: "value",
+        ...scaled,
       },
       {
         kind: "text",
@@ -558,9 +589,21 @@ export function segmentedScene(ctx: CategoryContext) {
         anchor: "end",
         baseline: "middle",
         role: "tick",
+        ...scaled,
       },
     );
   });
+  if (over && (moreBelow || cells > 0)) {
+    const k = listed.length;
+    listMarks.push(
+      moreText(
+        model.parts.length - k,
+        listX + (k % cols) * colW + 18 * z,
+        listTop + Math.floor(k / cols) * rowH,
+        { fontScale: z },
+      ),
+    );
+  }
   for (const q of model.parts) {
     const g = geo.get(q);
     if (!g) continue;
@@ -901,14 +944,33 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
   const layers =
     props.shape === "layered" ? FUNNEL_LAYERS : FUNNEL_LAYERS.slice(0, 1);
   const position =
-    props.stageLabelPosition === "top" || props.stageLabelPosition === "bottom"
+    props.stageLabelPosition === "top" ||
+    props.stageLabelPosition === "bottom" ||
+    props.stageLabelPosition === "split"
       ? props.stageLabelPosition
       : "middle";
+  // Split (참조 funnel) — 값 · 이름은 면 밖 두 띠, 면 위에는 전환율 알약만.
+  const split = position === "split";
   // 흐름 축 · 단면 축 — 가로 깔때기는 (x, y), 세로는 (y, x).
   const flow0 = vertical ? outer.y : outer.x;
   const flowLen = vertical ? outer.h : outer.w;
-  const crossLen = vertical ? outer.w : outer.h;
-  const mid = vertical ? outer.x + outer.w / 2 : outer.y + outer.h / 2;
+  const crossAll = vertical ? outer.w : outer.h;
+  const crossAt = vertical ? outer.x : outer.y;
+  /** Split 의 글자 띠 — 세로 깔때기는 가장 긴 글자 폭 (전체의 35 % 까지), 가로는 글자 두 줄. */
+  const band = (texts: string[]) =>
+    !split
+      ? 0
+      : vertical
+        ? Math.min(
+            crossAll * 0.35,
+            Math.max(0, ...texts.map((t) => approxTextWidth(t, fontSize))) +
+              FUNNEL_LABEL_PAD,
+          )
+        : fontSize * 2;
+  const pre = band(model.stages.map((s) => input.formatValue(s.value)));
+  const post = band(model.stages.map((s) => s.label));
+  const crossLen = crossAll - pre - post;
+  const mid = crossAt + pre + crossLen / 2;
   const minStep = vertical
     ? Math.max(24, fontSize * 2.6)
     : Math.max(40, fontSize * 3.5);
@@ -995,7 +1057,7 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
   const effects = props.glow === true ? { glow: true } : {};
   const marks: Mark[] = [];
   const lines: Mark[] = [];
-  const labels: TextMark[] = [];
+  const labels: Mark[] = [];
   const targets: ChartTarget[] = [];
   // 층은 바깥 (큰 것) 부터 — 안쪽 층이 위에 그려진다 (reaviz 의 그리는 순서).
   layers.forEach((f, k) => {
@@ -1015,6 +1077,29 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
     });
   });
   const boundary = gridLineStroke(props.gridLine, ctx.metrics.gridDash);
+  // 값 글자 = 두 배. 좁은 열에 안 들어가면 모든 단계를 같은 배율로 줄인다 (글자 크기까지) — 값을 통째로 버리면
+  //   320px 에서 앞 단계 값이 사라졌다 (ADR-352 G-Visual).
+  // (내림 — 반올림하면 가장 좁은 열의 값이 다시 넘친다.)
+  const valueScale =
+    Math.floor(
+      100 *
+        Math.max(
+          1,
+          stages.reduce(
+            (scale, s, i) =>
+              Math.min(
+                scale,
+                ((vertical ? outer.w : along[i + 1] - along[i]) -
+                  FUNNEL_LABEL_PAD * 2) /
+                  Math.max(
+                    1,
+                    approxTextWidth(input.formatValue(s.value), fontSize),
+                  ),
+              ),
+            2,
+          ),
+        ),
+    ) / 100;
   stages.forEach((s, i) => {
     const u0 = along[i];
     const du = along[i + 1] - u0;
@@ -1063,7 +1148,56 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
     const valueText = input.formatValue(s.value);
     const rate =
       showRates && s.rate !== null ? `${pct(s.rate)} ${rateTitle}` : "";
-    if (vertical) {
+    if (split) {
+      const uc = u0 + du / 2;
+      const put = (
+        cross: number,
+        text: string,
+        role: TextMark["role"],
+        extra?: Partial<TextMark>,
+      ) =>
+        labels.push({
+          kind: "text",
+          x: r2(vertical ? cross : uc),
+          y: r2(vertical ? uc : cross),
+          text,
+          anchor: "middle",
+          baseline: "middle",
+          role,
+          ...extra,
+        });
+      const room = (w: number) => (vertical ? w : du) - 4;
+      if (showValue)
+        put(
+          crossAt + pre / 2,
+          fitText(valueText, room(pre), fontSize),
+          "value",
+        );
+      put(
+        crossAt + crossAll - post / 2,
+        fitText(s.label, room(post), fontSize),
+        "legend",
+      );
+      const pill =
+        showRates && s.rate !== null
+          ? [pct(s.rate), props.rateLabel].filter(Boolean).join(" ")
+          : "";
+      const w = approxTextWidth(pill, fontSize) + fontSize;
+      const h = fontSize * 1.6;
+      // 알약이 단계 칸보다 크면 뺀다 (전환율은 툴팁).
+      if (pill && (vertical ? h <= du : w <= du)) {
+        const x = (vertical ? mid : uc) - w / 2;
+        const y = (vertical ? uc : mid) - h / 2;
+        labels.push({
+          kind: "path",
+          brighten: [id],
+          d: roundRectPath(x, y, w, h, h / 2),
+          bbox: { x: r2(x), y: r2(y), w: r2(w), h: r2(h) },
+          fillPaint: "neutral",
+        });
+        put(mid, pill, "tick", { inkOnPaint: "neutral" });
+      }
+    } else if (vertical) {
       // 단계 줄 안에 값 (두 배) · 이름 · 전환율 묶음 — 가로 가운데, 세로 자리 = 글자 자리 (위 · 가운데 · 아래 — 그
       //   줄 안에서 글자 그대로의 뜻, Codex 판독 2026-12-01: 왼쪽 · 오른쪽으로 옮기면 칸 이름과 달랐다). 줄이 낮으면
       //   이름 + 「값 · 전환율」 한 줄 (전환율을 버리지 않는다), 그것도 안 되면 이름만 (값 · 전환율은 툴팁).
@@ -1072,11 +1206,11 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
         inkFor(y - h / 2, y + h / 2, w / 2, 0);
       const name = fitText(s.label, room, fontSize);
       const withValue =
-        showValue && approxTextWidth(valueText, fontSize * 2) <= room;
+        showValue && approxTextWidth(valueText, fontSize * valueScale) <= room;
       type Line = { text: string; role: TextMark["role"]; scale: number };
       const full: Line[] = [
         ...(withValue
-          ? [{ text: valueText, role: "value" as const, scale: 2 }]
+          ? [{ text: valueText, role: "value" as const, scale: valueScale }]
           : []),
         { text: name, role: "legend", scale: 1 },
         ...(rate
@@ -1111,7 +1245,7 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
         ls.forEach((_, k) => {
           if (k > 0)
             y +=
-              ls[k - 1].scale === 2
+              ls[k - 1].role === "value"
                 ? fontSize + FUNNEL_LABEL_PAD
                 : fontSize * 1.4;
           ys.push(y);
@@ -1120,7 +1254,10 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
       };
       const chosen = [full, compact, compact.slice(0, 1)]
         .map((ls) => ({ ls, ...layout(ls) }))
-        .find((c, k) => k === 2 || c.h + FUNNEL_LABEL_PAD * 2 <= du)!;
+        // (이름 + 값 두 줄은 여백을 줄여서라도 둔다 — 낮은 줄에서 값이 사라졌다.)
+        .find(
+          (c, k) => k === 2 || c.h + (k === 1 ? 4 : FUNNEL_LABEL_PAD * 2) <= du,
+        )!;
       // 위 · 아래 여백은 줄에 남는 자리의 절반까지 — 고정 10 이면 낮은 줄에서 Top 이 Bottom 보다 아래로 갔다
       //   (Codex 판독 2026-12-01, 640 × 140). 남는 자리가 없으면 셋 다 가운데.
       const free = du - chosen.h;
@@ -1155,7 +1292,7 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
       const lx = u0 + FUNNEL_LABEL_PAD;
       const room = du - FUNNEL_LABEL_PAD * 2;
       const withValue =
-        showValue && approxTextWidth(valueText, fontSize * 2) <= room;
+        showValue && approxTextWidth(valueText, fontSize * valueScale) <= room;
       const rateText = rate ? fitText(rate, room, fontSize) : "";
       const rateGap = fontSize * 1.4;
       const nameGap = fontSize * 1.25;
@@ -1200,11 +1337,11 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
             anchor: "start",
             baseline: "middle",
             role: "value",
-            fontScale: 2,
+            fontScale: valueScale,
             ...ink(
               valueY,
-              fontSize * 2,
-              approxTextWidth(valueText, fontSize * 2),
+              fontSize * valueScale,
+              approxTextWidth(valueText, fontSize * valueScale),
             ),
           });
         names.forEach((name, k) => {
@@ -1962,6 +2099,14 @@ function waterfallHorizontalScene(
     value: x,
     targets,
   });
+  labels.push(
+    ...moreByAxis(
+      model.steps.length - steps.length,
+      axes[0].ticks,
+      [outer.x, outer.x + labelW],
+      fontSize,
+    ),
+  );
   return sceneOf(ctx, {
     marks: [...lines, ...marks, ...(over?.marks ?? []), ...labels],
     axes,

@@ -190,6 +190,36 @@ export function stackSegmentCorners(
     : out;
 }
 
+/** 누적 칸 사이 틈 (px — 참조 bar-stacked). */
+const STACK_SEGMENT_GAP = 2;
+
+/**
+ * 쌓은 칸의 그리는 상자 — 묶음의 바깥 끝이 아닌 칸은 0 에서 먼 변 (양수 위 · 오른쪽, 음수 아래 · 왼쪽) 을 틈만큼
+ * 줄인다: 0 선에는 틈이 없고, 바깥의 얇은 칸 앞에도 틈이 생긴다. 틈보다 얇은 칸은 그대로 (작은 값이 사라지지 않게).
+ * scene · DOM 공용.
+ */
+export function stackSegmentBox<
+  B extends { x: number; y: number; w: number; h: number },
+>(
+  box: B,
+  extent: { lo: number; hi: number } | undefined,
+  orientation: ChartOrientation,
+  zero: number,
+): B {
+  if (!extent) return box;
+  const flat = orientation === "horizontal";
+  const at = flat ? box.x : box.y;
+  const size = flat ? box.w : box.h;
+  if (size <= STACK_SEGMENT_GAP + 1) return box;
+  const low = at + size / 2 < zero;
+  if (low ? at <= extent.lo + 0.5 : at + size >= extent.hi - 0.5) return box;
+  const start = low ? r2(at + STACK_SEGMENT_GAP) : at;
+  const length = r2(size - STACK_SEGMENT_GAP);
+  return flat
+    ? { ...box, x: start, w: length }
+    : { ...box, y: start, h: length };
+}
+
 interface ChartBarProps {
   barRadius?: unknown;
   barRadiusTopLeft?: unknown;
@@ -660,15 +690,23 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     /** 반올림 전 막대 길이 (px) — Recharts 가 그리는 높이와 같은 식 (값 끝 선 판정) */
     span: number,
     si: number,
-    /** 쌓은 칸의 모서리 (`stackSegmentCorners`) — 없으면 막대 모양 그대로. */
-    corners: BarCorners = style.corners,
+    /** 쌓은 묶음의 범위 — 칸의 모서리 · 틈을 정한다. 쌓지 않는 막대는 없다. */
+    extent?: { lo: number; hi: number },
   ): void => {
     applyBarMinLength(mark, raw, orientation, style.minHeight);
+    const corners = stackSegmentCorners(
+      style.corners,
+      mark,
+      extent,
+      orientation,
+    );
     cells.push({
       ci: categoryIndex,
       si,
       rect: { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
     });
+    // 틈은 최소 길이 뒤 — DOM 도 Recharts 가 늘린 상자에서 줄인다.
+    Object.assign(mark, stackSegmentBox(mark, extent, orientation, zero));
     // 채우기 gradient — 면과 같은 값 (바닥선 쪽 0.3 → 80 % 지점 1, 사용자 결정 2026-11-29). 누적 칸도
     //   바닥선 (값 0) 기준이라 바닥선에 가까운 끝이 옅다.
     //   누적 칸은 reaviz 누적 막대의 칸 gradient (`barFillGradient`).
@@ -758,7 +796,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
           ci,
           end - start,
           grid.series.indexOf(series),
-          stackSegmentCorners(style.corners, cell, extent, orientation),
+          extent,
         );
       }
       continue;

@@ -15345,10 +15345,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   기본 shrink 를 받아 세로 flex body (Height 100%, 넘침) 에서 테두리 · 여백만 남기고 눌렸다
     //   (안쪽 차트가 height 100% 라 자동 최소 높이가 0 에 가깝다). 비율 상자는 자동 최소 높이가
     //   비율 높이라 눌리지 않는다 — overflow 를 숨기면 이 최소 높이가 0 이 되므로 두지 않는다.
+    // ADR-352 Phase 1-A — 320px 바닥은 부모 폭을 넘지 않는다 (320px 카드 안 288px). 폭을 정할 것이 없는 부모
+    //   (fit-content) 에서는 `contain-intrinsic-width` 가 320 상자를 낸다 (content 294 + 여백 24 + 테두리 2).
     containerStyles: {
       display: "block",
       width: "100%",
-      minWidth: "320px",
+      minWidth: "min(320px, 100%)",
+      contain: "inline-size",
+      containIntrinsicWidth: "294px",
       aspectRatio: "16 / 9",
       borderWidth: "{border.width.thin}",
     },
@@ -15513,7 +15517,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       containerStyles: {
         display: "block",
         width: "100%",
-        minWidth: "320px",
+        minWidth: "min(320px, 100%)",
+        contain: "inline-size",
+        containIntrinsicWidth: "294px",
         aspectRatio: "16 / 9",
       },
       stateStyles: {

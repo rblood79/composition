@@ -928,7 +928,7 @@ export type ChartShape =
   | "line"
   | "area"
   | "bar"
-  // histogram (bar 와 함께)
+  // histogram · radialColumn (bar 와 함께)
   | "dots"
   | "step"
   // box
@@ -938,7 +938,7 @@ export type ChartShape =
   // funnel — 깔때기 셋을 겹친다 (reaviz `FunnelArc` `variant: "layered"`, 2026-12-01)
   | "layered";
 /** funnel 열 글자의 세로 자리 (reaviz `FunnelAxisLabel` `position`). */
-export type ChartStageLabelPosition = "top" | "middle" | "bottom";
+export type ChartStageLabelPosition = "top" | "middle" | "bottom" | "split";
 export type ChartSankeyAlign = "justify" | "left" | "right" | "center";
 export type ChartNodeLabelPosition = "outside" | "inside";
 export type ChartTileLabelAlign = "start" | "middle" | "end";
@@ -1404,6 +1404,11 @@ export interface TextMark extends MarkSelection {
    * 대신 그 칠의 해석된 색에서 검정 · 흰색 중 대비가 큰 쪽 (`ink.ts` — Skia · DOM 같은 식).
    */
   inkOn?: number;
+  /**
+   * `inkOn` 의 paint 역할 판 — 시리즈 색이 아니라 역할 색 칠 위 글자 (heatmap 칸의 `step-N`). 두 consumer 가 그
+   * 칠의 해석된 색에서 검정 · 흰색을 고른다.
+   */
+  inkOnPaint?: ChartPaintRole;
   /**
    * `inkOn` 칠의 그 자리 불투명도 (0 ~ 1, 없으면 1) — gradient 로 옅어진 칠 위 글자 (funnel 「Area」 의 열 글자 —
    * 2026-12-01). 두 consumer 가 칠 색의 알파에 이 값을 곱해 바탕 위에 합성한 화면 색으로 검정 · 흰색을 고른다.

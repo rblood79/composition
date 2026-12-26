@@ -554,32 +554,36 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ),
     PIE_INITIAL,
   ),
-  descriptor(
-    "radar",
-    "Radar Chart",
-    "Radar",
-    ["방사형", "레이더", "レーダー"],
-    {
-      gridType: "polygon",
-      showAxis: true,
-      gridLine: "dashed",
-      showSpokes: true,
-      gridRings: 0,
-      fillGrid: false,
-      fillArea: true,
-      // 꼭짓점 점 · 닫힌 곡선 (reaviz `RadarChart` 기본 — 사용자 결정 2026-11-30, 그전 점 없음 · 다각형).
-      showDots: true,
-      curve: "monotone",
-      innerRadius: 0,
-    },
-    [
-      ["circle", "Circle", { gridType: "circle" }],
-      ["lines", "Lines Only", { fillArea: false }],
-    ],
-    "Polygon",
-    // Curve — Monotone 이면 닫힌 곡선 (`radarPath`), 그 밖 (Linear · Step) 은 다각형.
-    //   `shapeGradient` — 면 채움의 명암 끄기 (ADR-352 Phase 1-B: `false` = 균일 채움, 미지정 = 지금 명암).
-    ["valueMax", "curve", "shapeGradient"],
+  // 새 radar · radial area 는 균일 채움 — 겹친 면 아래 계열과 격자가 읽힌다 (ADR-352 G-Visual).
+  withInitial(
+    descriptor(
+      "radar",
+      "Radar Chart",
+      "Radar",
+      ["방사형", "레이더", "レーダー"],
+      {
+        gridType: "polygon",
+        showAxis: true,
+        gridLine: "dashed",
+        showSpokes: true,
+        gridRings: 0,
+        fillGrid: false,
+        fillArea: true,
+        // 꼭짓점 점 · 닫힌 곡선 (reaviz `RadarChart` 기본 — 사용자 결정 2026-11-30, 그전 점 없음 · 다각형).
+        showDots: true,
+        curve: "monotone",
+        innerRadius: 0,
+      },
+      [
+        ["circle", "Circle", { gridType: "circle" }],
+        ["lines", "Lines Only", { fillArea: false }],
+      ],
+      "Polygon",
+      // Curve — Monotone 이면 닫힌 곡선 (`radarPath`), 그 밖 (Linear · Step) 은 다각형.
+      //   `shapeGradient` — 면 채움의 명암 끄기 (ADR-352 Phase 1-B: `false` = 균일 채움, 미지정 = 지금 명암).
+      ["valueMax", "curve", "shapeGradient"],
+    ),
+    { shapeGradient: false },
   ),
   // ADR-306 Phase 5 — 제공 항목 radialBar (§2.1 #07) 는 이 행이다: 새로 만드는 차트는 상한 100 (진행률 —
   //   `initial`), 기존 저장본은 `valueMax` 가 없어 자동 domain 그대로이고 프리셋 표시도 그대로다.
@@ -602,7 +606,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       },
       [
         ["stacked", "Stacked", { stackType: "stacked" }],
-        ["half", "Half", { endAngle: 180 }],
+        ["half", "Half", { startAngle: -90, endAngle: 90 }],
         ["total", "Total", { showTotal: true }],
       ],
       "Default",
@@ -829,7 +833,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       // 단계 경계선은 값 격자가 아니라 구분선 — 실선이 기본 (reaviz `FunnelAxisLine`).
       gridLine: "solid",
       showValueLabels: true,
-      stageLabelPosition: "middle",
+      stageLabelPosition: "split",
     },
     [
       ["first", "vs. First Step", { rateBase: "first" }],
@@ -933,13 +937,15 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ["바 리스트", "막대 목록", "순위 목록", "バーリスト"],
     {
       sort: "descending",
-      showValueLabels: false,
+      // 값이 없으면 크기를 읽을 수 없다 (ADR-352 G-Visual).
+      showValueLabels: true,
+      itemLabelPosition: "top",
       showAxis: false,
       gridLine: "none",
       showLegend: false,
     },
     [
-      ["values", "Values", { showValueLabels: true }],
+      ["inline", "Inline", { itemLabelPosition: "start" }],
       ["unsorted", "Data Order", { sort: "none" }],
     ],
     "Default",
@@ -948,29 +954,33 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ["sort", "barListType", "itemLabelPosition", "itemValuePosition"],
   ),
   // Radial Area · Radial Scatter — 원 둘레가 범주 축 (reaviz `RadialAreaChart` · `RadialScatterPlot` — 2026-12-01).
-  descriptor(
-    "radialArea",
-    "Radial Area Chart",
-    "Sun",
-    ["방사형 영역", "원형 면", "24시간", "ラジアルエリア"],
-    { curve: "monotone", showAxis: true, showLegend: true },
-    [["linear", "Linear", { curve: "linear" }]],
-    "Smooth",
-    // reaviz `interpolation` (smooth · linear) → `curve`, `startAngle` · `endAngle` · `innerRadius`, `RadialAreaSeries` 의
-    //   `area` · `line` · `symbols` · `valueMarkers` → `fillArea` · `showLine` · `lineWidth` · `showDots` · `dotPosition` ·
-    //   `referenceLines` (4단계 D4c).
-    [
-      "curve",
-      "startAngle",
-      "endAngle",
-      "innerRadius",
-      "fillArea",
-      "showLine",
-      "lineWidth",
-      "showDots",
-      "dotPosition",
-      "referenceLines",
-    ],
+  withInitial(
+    descriptor(
+      "radialArea",
+      "Radial Area Chart",
+      "Sun",
+      ["방사형 영역", "원형 면", "24시간", "ラジアルエリア"],
+      { curve: "monotone", showAxis: true, showLegend: true },
+      [["linear", "Linear", { curve: "linear" }]],
+      "Smooth",
+      // reaviz `interpolation` (smooth · linear) → `curve`, `startAngle` · `endAngle` · `innerRadius`, `RadialAreaSeries` 의
+      //   `area` · `line` · `symbols` · `valueMarkers` → `fillArea` · `showLine` · `lineWidth` · `showDots` · `dotPosition` ·
+      //   `referenceLines` (4단계 D4c).
+      [
+        "curve",
+        "shapeGradient",
+        "startAngle",
+        "endAngle",
+        "innerRadius",
+        "fillArea",
+        "showLine",
+        "lineWidth",
+        "showDots",
+        "dotPosition",
+        "referenceLines",
+      ],
+    ),
+    { shapeGradient: false },
   ),
   descriptor(
     "radialScatter",
@@ -991,8 +1001,16 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Flower",
     ["방사형 막대", "원형 막대", "바큇살", "ラジアルバー"],
     // reaviz `RadialBarChart` 는 범례가 없다 — 켜면 시리즈마다 (radial area 와 같은 자리 규칙).
-    { showAxis: true, showLegend: false, curvedBars: false },
+    {
+      showAxis: true,
+      showLegend: false,
+      curvedBars: false,
+      shape: "bar",
+      showTotal: false,
+    },
     [
+      // 점열 + 중앙 합계 (ADR-352 — shadcn `radial-default`).
+      ["dots", "Dots", { shape: "dots", showTotal: true }],
       ["curved", "Curved", { curvedBars: true }],
       // ADR-328 Decision 15 — 막대 안쪽에 면 (가운데 ~ 45 %), 막대 끝에 점.
       [
@@ -1014,6 +1032,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "innerRadius",
       "startAngle",
       "endAngle",
+      "shape",
+      "showTotal",
+      "centerLabel",
       "curvedBars",
       "shapeGradient",
       "guideBar",
@@ -1464,6 +1485,7 @@ export function getChartPresetId(
     ...props,
     // 기존 Radial Bar 는 curvedBars 가 없으면 곧은 막대다 (radialColumnScene).
     curvedBars: props.curvedBars ?? false,
+    ...(type === "radialColumn" ? { shape: props.shape ?? "bar" } : {}),
     ...(isChartArcWidthType(type)
       ? { arcWidth: props.arcWidth ?? CHART_ARC_WIDTH_DEFAULT[type] }
       : {}),

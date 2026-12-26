@@ -294,7 +294,7 @@ describe("Word Cloud · Bar List", () => {
     expect(texts.every((t) => t.paint !== "neutral")).toBe(true);
     const list = sceneOf(categoryFamily, "barList");
     const labels = (list.marks as TextMark[])
-      .filter((m) => m.kind === "text")
+      .filter((m) => m.kind === "text" && m.role === "legend")
       .map((m) => m.text);
     const two = labels.slice(0, 2);
     const hl = sceneOf(categoryFamily, "barList", undefined, {

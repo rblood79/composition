@@ -291,7 +291,8 @@ const BEFORE_GRID_FADE: Partial<Record<ChartType, string>> = {
   waterfall: "2351230db71ac713",
   marimekko: "c55208125fc27b29",
   histogram: "972888b21cf2fcd2",
-  candlestick: "7cce0a7faef34a1d",
+  // (2026-12-26: 상자 왼쪽에서 잘리던 첫 날짜 라벨을 안으로 밀어 범주 라벨만 달라졌다 — 밀기를 끄면 옛 해시 그대로.)
+  candlestick: "3309164efb72a644",
 };
 
 // ADR-352 — 누적 막대의 값 끝 선이 평평한 끝 (`strokeCap: "butt"`) 을 싣는다. 그 필드를 빼면 그 밖은 그대로다.

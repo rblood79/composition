@@ -69,6 +69,10 @@ export const CATALOG_CANVAS_BOX_KEYS = [
   // so a fixed-height column flex does not squeeze it (2026-11-13).
   "minWidth",
   "aspectRatio",
+  // A width that follows a narrower parent and still has a size of its own under a fit-content one
+  // (Chart — ADR-352): the DOM's `contain: inline-size` + `contain-intrinsic-width`.
+  "contain",
+  "containIntrinsicWidth",
   // A rule margin (SideNavHeader S2 `marginBottom: 8`) — the generated CSS writes it too.
   "marginTop",
   "marginRight",
@@ -181,6 +185,8 @@ export function resolveCatalogRuleCanvasBox(
       ch.toUpperCase(),
     );
     if (!CATALOG_CANVAS_BOX_KEYS.includes(key as never)) return;
+    // (`contain` is read for size containment only — a popover's `layout style` has no engine input.)
+    if (key === "contain" && rawValue !== "inline-size") return;
     if (supplied(key) || out[key] !== undefined) return;
     out[key] = resolveCatalogLayoutValue(rawValue);
   };

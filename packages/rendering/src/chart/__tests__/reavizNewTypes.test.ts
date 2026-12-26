@@ -73,7 +73,8 @@ describe("Bar List — reaviz BarList · BarListSeries", () => {
     expect(barListPercent(50, 200)).toBe(25);
     expect(barListPercent(1, 3)).toBe(33);
     expect(barListPercent(-4, 10)).toBe(0);
-    const s = scene();
+    // 값 글자를 끈 배치 (새 차트는 켠다 — ADR-352 G-Visual).
+    const s = scene({ showValueLabels: false });
     const bars = s.marks.filter((m) => m.kind === "rect") as RectMark[];
     const rows = categoryFamily.sample("barList");
     expect(bars).toHaveLength(rows.length);
@@ -98,7 +99,7 @@ describe("Bar List — reaviz BarList · BarListSeries", () => {
         BAR_LIST_ITEM_GAP,
       5,
     );
-    // 이름 = 막대 위 줄 · 왼쪽 정렬, 값 글자는 기본 없음 (reaviz `valuePosition: none`).
+    // 이름 = 막대 위 줄 · 왼쪽 정렬, 끄면 값 글자 없음 (reaviz `valuePosition: none`).
     const texts = s.marks.filter((m) => m.kind === "text") as TextMark[];
     expect(texts.filter((t) => t.role === "value")).toHaveLength(0);
     expect(texts.every((t) => t.anchor === "start")).toBe(true);

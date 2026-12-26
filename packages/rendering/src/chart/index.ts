@@ -168,6 +168,7 @@ export {
   chartBarStyle,
   chartStackExtent,
   stackSegmentCorners,
+  stackSegmentBox,
   STACKED_BAR_GRADIENT_STOPS,
   stackedBarGradient,
 } from "./marks/bar";
@@ -272,6 +273,7 @@ export {
 } from "./marks/radar";
 export {
   buildRadialMarks,
+  radialHalfLabels,
   RADIAL_RING_PADDING,
   radialRingThickness,
 } from "./marks/radial";

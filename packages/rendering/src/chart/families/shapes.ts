@@ -117,6 +117,53 @@ export function fitText(
   return keep <= 0 ? "" : `${text.slice(0, keep)}…`;
 }
 
+/** 자리가 없어 그리지 못한 항목 수 — 「+N」 한 글자. (x, y) 는 글자 줄 가운데. */
+export function moreText(
+  count: number,
+  x: number,
+  y: number,
+  options: { anchor?: TextMark["anchor"]; fontScale?: number } = {},
+): TextMark {
+  const scale = options.fontScale ?? 1;
+  return {
+    kind: "text",
+    x: r2(x),
+    y: r2(y),
+    text: `+${count}`,
+    anchor: options.anchor ?? "start",
+    baseline: "middle",
+    role: "tick",
+    ...(scale > 1 ? { fontScale: r2(scale) } : {}),
+  };
+}
+
+/**
+ * 아래 값 축이 있는 줄 목록의 「+N」 — 축 글자 줄의 이름 열 (늘 비어 있다) 에 이름과 같은 오른쪽 정렬. 첫 눈금 글자가
+ * 이름 열로 넘어오면 그 왼쪽으로 비키고, 그래도 자리가 없으면 그 눈금 글자를 뺀다. 줄 수는 그대로다.
+ */
+export function moreByAxis(
+  count: number,
+  /** 축 글자 (겹치는 첫 글자는 여기서 빠진다) */
+  ticks: TextMark[],
+  /** 이름 열 [왼쪽 끝, 오른쪽 끝] */
+  [left, right]: readonly [number, number],
+  fontSize: number,
+): TextMark[] {
+  if (count <= 0 || ticks.length === 0) return [];
+  const width = approxTextWidth(`+${count}`, fontSize);
+  const { y } = ticks[0];
+  while (ticks.length > 0) {
+    const edge =
+      ticks[0].x -
+      approxTextWidth(ticks[0].text, fontSize) / 2 -
+      fontSize * 0.5;
+    const x = Math.min(right, edge);
+    if (x - width >= left) return [moreText(count, x, y, { anchor: "end" })];
+    ticks.shift();
+  }
+  return [moreText(count, left, y)];
+}
+
 /**
  * 단어 사이에서 줄을 바꾼다 — 한 줄 폭 `room` 안, 최대 `max` 줄. 넘치는 단어 · 마지막 줄은 말줄임 (`fitText`). 한
  * 줄도 들어가지 않으면 빈 목록.
@@ -322,4 +369,12 @@ export function allocateCells(
     .sort((a, b) => b.r - a.r);
   for (let k = 0; left > 0 && k < order.length; k++, left--) out[order[k].i]++;
   return out;
+}
+
+/**
+ * 큰 상자에서 글자 · 두께를 키우는 배율 — 기준 640 × 360 (G-Visual 비교 크기) 아래는 1. 삽입 크기 (1920 × 1080) 에서
+ * 고정 px 내용이 점처럼 남지 않게 한다 (ADR-352).
+ */
+export function roomScale(box: { w: number; h: number }): number {
+  return Math.max(1, Math.min(box.w / 640, box.h / 360));
 }

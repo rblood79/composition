@@ -46,6 +46,14 @@ export interface ChartBudgetGeometry {
   sweep?: number;
 }
 
+type AngleProps = Partial<Pick<ChartProps, "startAngle" | "endAngle">>;
+
+/** 호가 위쪽 반원 안에만 있는 radial (프리셋 Half) — 원이 아니라 반원 상자에 맞춘다. */
+export function isUpperHalfRadial(kind: ChartType, props: AngleProps): boolean {
+  const { startAngle: a = 0, endAngle: b = 360 } = props;
+  return kind === "radial" && a >= -90 && b <= 90 && b > a;
+}
+
 /**
  * 극좌표 반지름 — `computePolarScene` · `buildPieMarks` 와 **같은 식** 을 한 곳에 둔다.
  * pie 는 plot 내접 반지름 그대로, radar 는 바깥 레이블 자리 (`fontSize × 2.2`) 를,
@@ -56,7 +64,8 @@ export function polarGeometry(
   plot: Rect,
   fontSize: number,
   props: Pick<ChartProps, "showAxis" | "innerRadius"> &
-    Partial<Pick<ChartProps, "showValueLabels">>,
+    Partial<Pick<ChartProps, "showValueLabels">> &
+    AngleProps,
 ): { outer: number; inner: number } {
   const half = Math.min(plot.w, plot.h) / 2;
   // pie 의 값 라벨은 원 밖 이름표다 (`marks/pieLabels.ts` — 사용자 결정 2026-11-30): 원이 이름표 자리만큼 작다.
@@ -65,8 +74,13 @@ export function polarGeometry(
       ? props.showValueLabels
         ? pieLabeledRadius(plot, fontSize)
         : half
-      : half -
-        (kind === "radar" && props.showAxis ? fontSize * 2.2 : fontSize * 0.5);
+      : isUpperHalfRadial(kind, props)
+        ? // 위 · 아래에 눈금 한 줄씩 (`radialHalfLabels`).
+          Math.min(plot.w / 2 - fontSize * 0.5, plot.h - fontSize * 3)
+        : half -
+          (kind === "radar" && props.showAxis
+            ? fontSize * 2.2
+            : fontSize * 0.5);
   const ratio = Math.min(90, Math.max(0, props.innerRadius)) / 100;
   return { outer, inner: outer * ratio };
 }
@@ -82,10 +96,13 @@ export function polarCenterY(
   plot: Rect,
   fontSize: number,
   props: Pick<ChartProps, "showAxis" | "innerRadius" | "legendPosition"> &
-    Partial<Pick<ChartProps, "showValueLabels">>,
+    Partial<Pick<ChartProps, "showValueLabels">> &
+    AngleProps,
   legendPlaced: boolean,
 ): number {
   const middle = plot.y + plot.h / 2;
+  if (isUpperHalfRadial(kind, props))
+    return middle + polarGeometry(kind, plot, fontSize, props).outer / 2;
   const side = props.legendPosition;
   if (!legendPlaced || (side !== "top" && side !== "bottom")) return middle;
   const { outer } = polarGeometry(kind, plot, fontSize, props);

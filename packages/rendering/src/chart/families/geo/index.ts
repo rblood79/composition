@@ -38,6 +38,7 @@ import {
 } from "../fields";
 import { withRowPolicy } from "../rowPolicy";
 import type { ChartFamily } from "../types";
+import { SAMPLES } from "../geoSamples";
 import {
   fitWorld,
   projectPoint,
@@ -48,6 +49,7 @@ import { ANTARCTICA_ID, worldCountries } from "./world";
 
 /** 표시점 반지름 기본 (reaviz `MapMarker` `size`). */
 export const MAP_MARKER_RADIUS = 3;
+const MAP_LAND_OPACITY = 0.3;
 
 export interface MapMarker {
   row: number;
@@ -149,7 +151,9 @@ export function mapScene(ctx: CategoryContext) {
       kind: "path",
       d: countries.d,
       bbox: countries.bbox,
-      fillRole: "grid",
+      // 육지 = 옅은 계열 색 (격자 색은 바탕과 구분되지 않았다 — ADR-352 G-Visual). 표식은 같은 색 진하게.
+      fillSeries: 0,
+      fillOpacity: MAP_LAND_OPACITY,
     },
   ];
   const targets: ChartTarget[] = [];
@@ -191,17 +195,6 @@ export function mapScene(ctx: CategoryContext) {
   return sceneOf(ctx, { marks, targets });
 }
 
-/** 표본 — 도시 방문자 (reaviz `Map` story `Markers` 의 세 곳 + 대륙마다 하나). */
-const SAMPLE_ROWS = [
-  { city: "San Francisco", lng: -122.490402, lat: 37.786453 },
-  { city: "Buenos Aires", lng: -58.3816, lat: -34.6037 },
-  { city: "Austin", lng: -97.7437, lat: 30.2711 },
-  { city: "London", lng: -0.1276, lat: 51.5072 },
-  { city: "Lagos", lng: 3.3792, lat: 6.5244 },
-  { city: "Seoul", lng: 126.978, lat: 37.5665 },
-  { city: "Sydney", lng: 151.2093, lat: -33.8688 },
-];
-
 export const geoFamily: ChartFamily = {
   id: "geo",
   buildScene: withRowPolicy((props, rows, size, metrics) => {
@@ -223,12 +216,5 @@ export const geoFamily: ChartFamily = {
     }
     return mapScene(categoryContext(props, rows, size, metrics));
   }),
-  sample(type) {
-    return type === "map" ? SAMPLE_ROWS.map((row) => ({ ...row })) : [];
-  },
-  sampleProps(type) {
-    return type === "map"
-      ? { dimension: "lng", metric: "lat", labelField: "city" }
-      : {};
-  },
+  ...SAMPLES,
 };

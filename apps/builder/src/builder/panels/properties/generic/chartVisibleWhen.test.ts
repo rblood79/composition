@@ -313,7 +313,7 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   columns: [5],
   // gauge (0 ~ 100) 와 candlestick (가격 6 만 대) 의 범위가 달라 후보를 둘 둔다.
   valueMax: [500, 200000],
-  showTotal: [false],
+  showTotal: [false, true],
   centerLabel: ["Center"],
   showRates: [false],
   rateBase: ["first"],
@@ -608,6 +608,10 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
     expect(solid.has("showTotal")).toBe(false);
     expect(donut.has("centerLabel")).toBe(true);
     expect(donut.has("showTotal")).toBe(true);
+    // 합계 버튼은 가운데 글자 칸에 얹힌다 — 합계를 꺼도 칸이 남아야 다시 켤 수 있다.
+    expect(
+      shown({ chartType: "radialColumn", showTotal: false }).has("centerLabel"),
+    ).toBe(true);
     // 구멍과 무관한 종류는 그대로 — radial 합계 · gauge 가운데 글자.
     expect(
       shown({ chartType: "radial", innerRadius: 0 }).has("showTotal"),

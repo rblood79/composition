@@ -49,3 +49,25 @@ describe("specShapesToSkia — 글자 baseline", () => {
     expect(paddingTopOf({ ...textAt("bottom"), y: 4 })).toBe(0);
   });
 });
+
+// ADR-352 — 차트 글자의 y 는 좌표다. 여백 0 차트의 맨 위 눈금 (y ≤ 0) 을 「상자 가운데」 로 읽어 아래 눈금에
+//   겹쳐 그렸다.
+describe("specShapesToSkia — 좌표로 준 글자 (absoluteY)", () => {
+  const at = (y: number) =>
+    paddingTopOf({ ...textAt("middle"), y, absoluteY: true });
+
+  it("y 0 은 가운데 정렬이 아니라 그 자리다", () => {
+    expect(at(0)).toBeCloseTo(-getLabelLineHeight(11) / 2, 5);
+  });
+
+  it("상자 위 끝 근처에서도 아래로 밀지 않는다", () => {
+    expect(at(4)).toBeCloseTo(4 - getLabelLineHeight(11) / 2, 5);
+  });
+
+  it("표시가 없으면 지금대로 — y 0 은 상자 가운데", () => {
+    expect(paddingTopOf({ ...textAt("middle"), y: 0 })).toBeCloseTo(
+      (120 - getLabelLineHeight(11)) / 2,
+      5,
+    );
+  });
+});

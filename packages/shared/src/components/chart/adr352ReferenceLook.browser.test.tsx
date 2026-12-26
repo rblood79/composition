@@ -188,7 +188,7 @@ describe("ADR-352 막대 모서리 — DOM", () => {
 
 // 독립 확인 (2026-12-25) — 칸마다 네 모서리가 둥글어 쌓은 칸 사이에 홈이 생겼고, 값 끝 선이 둥근 윤곽 밖으로 나왔다.
 describe("ADR-352 쌓은 막대 — DOM", () => {
-  it("묶음의 바깥 끝만 둥글다 — 칸 사이는 맞닿고, 값 끝 선은 곧은 부분만", async () => {
+  it("묶음의 바깥 끝만 둥글다 — 칸 사이 틈은 곧은 2px 이고, 값 끝 선은 곧은 부분만", async () => {
     mount({ chartType: "bar", stackType: "stacked" });
     const cells = await found(".recharts-rectangle", 12);
     const ctx = document.createElement("canvas").getContext("2d")!;
@@ -223,8 +223,8 @@ describe("ADR-352 쌓은 막대 — DOM", () => {
       expect(upper!.bottom).toEqual([true, true]);
       expect(lower!.top).toEqual([true, true]);
       expect(lower!.bottom).toEqual([false, false]);
-      // 두 칸이 맞닿는다 (홈 없음).
-      expect(upper!.box.y + upper!.box.height).toBeCloseTo(lower!.box.y, 1);
+      // 두 칸 사이 = 곧은 틈 2px (참조 bar-stacked — 둥근 모서리가 만드는 홈이 아니다).
+      expect(upper!.box.y + upper!.box.height + 2).toBeCloseTo(lower!.box.y, 1);
     }
     // 값 끝 선 — 둥근 변 (위 칸의 위) 의 선은 칸 폭보다 양쪽 4 씩 짧고, 직각 변 (아래 칸의 위) 의 선은 칸 폭 그대로다.
     const lines = all(".recharts-bar-rectangle path:not(.recharts-rectangle)")

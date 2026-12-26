@@ -133,7 +133,9 @@ async function expectParity(
       deltas,
     }),
   );
-  expect(Math.max(...deltas)).toBeLessThanOrEqual(1);
+  // 날것의 Recharts 누적 막대에는 칸 사이 틈 2px 이 없다 (`stackSegmentBox` 는 우리 막대 shape 이 적용한다).
+  const gap = props.chartType === "bar" && props.stackType !== "dodged" ? 2 : 0;
+  expect(Math.max(...deltas)).toBeLessThanOrEqual(1 + gap);
 }
 
 /** Recharts 는 시리즈 우선, Canvas bar 는 범주 우선 — (범주 수 n, 시리즈 수 k) 로 대응. */

@@ -339,11 +339,25 @@ export function categoryLabels(
     baseline: "middle",
     role: "tick",
   }));
+  // 남는 라벨이 차트 상자를 넘을 때만 안으로 밀고 다시 솎는다 — 가운데 정렬 글자가 상자를 넘으면 DOM 이 자른다
+  //   (ADR-352 G-Visual). 넘는 것이 없으면 솎기 결과 (어느 라벨이 남는가) 는 그대로다.
+  const width = ctx.frame.size.width;
+  const within = (mark: TextMark): TextMark => {
+    const half =
+      approxTextWidth(mark.text, ctx.frame.fontSize) / 2 +
+      ctx.frame.fontSize / 4;
+    if (width < half * 2) return mark;
+    const x = r2(Math.min(Math.max(mark.x, half), width - half));
+    return x === mark.x ? mark : { ...mark, x };
+  };
+  const thinned = thinCentered(marks, ctx.frame.fontSize);
   return {
     axis: "x",
     line: null,
     grid: [],
-    ticks: thinCentered(marks, ctx.frame.fontSize),
+    ticks: thinned.every((mark) => within(mark) === mark)
+      ? thinned
+      : thinCentered(marks.map(within), ctx.frame.fontSize),
   };
 }
 

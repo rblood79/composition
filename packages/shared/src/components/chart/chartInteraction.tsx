@@ -971,6 +971,10 @@ function useTooltipBounds(size?: ChartSize) {
       const minY = Math.max(0, (y - box.top) * sy);
       const maxX = Math.min(width, (right - box.left) * sx);
       const maxY = Math.min(height, (bottom - box.top) * sy);
+      // 그림이 화면 밖이면 감춘다 — 겹친 영역이 없어 눌린 「…N more」 조각이 화면 끝에 남는다.
+      const offscreen = maxX <= minX || maxY <= minY;
+      tip.style.visibility = offscreen ? "hidden" : "";
+      if (offscreen) return;
       const title = tip.firstElementChild?.getBoundingClientRect();
       const row = tip.children[1]?.getBoundingClientRect();
       if (title && row?.height) {

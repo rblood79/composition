@@ -11,6 +11,7 @@
  * Canvas 글자 shape 에 회전이 없다). 가장 큰 글자는 그림 높이의 1/3 을 넘지 않는다 (작은 상자에서 한 낱말이 다 차지하지
  * 않게).
  */
+import { moreText, roomScale } from "../shapes";
 import { highlightSet } from "../../highlight";
 import { approxTextWidthWide, r2 } from "../../scales";
 import type { ChartTarget, Mark, TextMark } from "../../types";
@@ -47,6 +48,12 @@ export interface PlacedWord extends WordItem {
   index: number;
 }
 
+/** 가운데 (x, y) · 폭 · 높이. */
+export type WordBox = Pick<PlacedWord, "x" | "y" | "w" | "h">;
+
+const boxesHit = (a: WordBox, b: WordBox) =>
+  Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
+
 /** 큰 값부터 · 가운데에서 나선으로 · 상자가 겹치지 않는 첫 자리. 자리가 없는 낱말은 빠진다. */
 export function layoutWords(
   items: readonly WordItem[],
@@ -55,6 +62,8 @@ export function layoutWords(
   fontSize: (value: number) => number,
   /** 낱말 사이 여백 px (`wordPadding` — reaviz `WordCloud` `padding`, 5단계 D5d). */
   padding = WORD_CLOUD_PADDING,
+  /** 비워 둘 상자 (「+N」 자리). */
+  reserved?: WordBox,
 ): PlacedWord[] {
   const order = items
     .map((item, index) => ({ item, index }))
@@ -65,11 +74,8 @@ export function layoutWords(
   //   h / √2 를 넘으면 어디도 상자 안이 아니다 (d3-cloud 는 상자 대각선 끝에서 멈춘다).
   const maxT = Math.ceil((height / Math.SQRT2) * 10) + 1;
   const hits = (a: PlacedWord) =>
-    placed.some(
-      (b) =>
-        Math.abs(a.x - b.x) * 2 < a.w + b.w &&
-        Math.abs(a.y - b.y) * 2 < a.h + b.h,
-    );
+    (reserved !== undefined && boxesHit(a, reserved)) ||
+    placed.some((b) => boxesHit(a, b));
   for (const { item, index } of order) {
     const size = fontSize(item.value);
     // 한글 · CJK 는 1em (`approxTextWidthWide`). 0.55em 하나로 재면 50px 한글 여덟 자 (실제 ≈ 400px) 가 226px 상자에
@@ -107,6 +113,8 @@ export interface WordCloudModel {
   items: WordItem[];
   /** 유효한 모든 행의 합 — Share 의 분모 (상한으로 자르기 전) */
   total: number;
+  /** 유효한 낱말 수 (상한으로 자르기 전) — 「+N」 의 기준 */
+  count: number;
 }
 
 export function wordCloudModel(ctx: CategoryContext): WordCloudModel | null {
@@ -132,7 +140,8 @@ export function wordCloudModel(ctx: CategoryContext): WordCloudModel | null {
       String(excluded),
     );
   const total = items.reduce((sum, item) => sum + item.value, 0);
-  if (items.length <= WORD_CLOUD_MAX_WORDS) return { items, total };
+  const count = items.length;
+  if (count <= WORD_CLOUD_MAX_WORDS) return { items, total, count };
   input.warning(
     "budget.rowsTruncated",
     `showing the ${WORD_CLOUD_MAX_WORDS} largest of ${items.length} words`,
@@ -146,26 +155,52 @@ export function wordCloudModel(ctx: CategoryContext): WordCloudModel | null {
       .slice(0, WORD_CLOUD_MAX_WORDS)
       .map((x) => x.i),
   );
-  return { items: items.filter((_, i) => keep.has(i)), total };
+  return { items: items.filter((_, i) => keep.has(i)), total, count };
 }
 
 export function wordCloudScene(ctx: CategoryContext) {
   const model = wordCloudModel(ctx);
   if (model === null) return invalidScene(ctx);
-  const { items, total } = model;
+  const { items, total, count } = model;
   const { outer, fontSize } = ctx.frame;
   if (items.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
   const { props, input } = ctx;
   const max = Math.max(...items.map((item) => item.value));
-  const [lo, hi0] = WORD_CLOUD_FONT_RANGE;
-  const hi = Math.max(lo, Math.min(hi0, outer.h / 3));
-  const sizeOf = (v: number) => lo + ((hi - lo) * v) / (max || 1);
+  const k = roomScale(outer);
+  const [lo, hi0] = WORD_CLOUD_FONT_RANGE.map((size) => size * k);
+  const hi = Math.max(lo!, Math.min(hi0!, outer.h / 3));
+  const sizeOf = (v: number) => lo! + ((hi - lo!) * v) / (max || 1);
   const wordPadding =
     typeof props.wordPadding === "number" && Number.isFinite(props.wordPadding)
       ? Math.min(20, Math.max(0, props.wordPadding))
       : WORD_CLOUD_PADDING;
-  const placed = layoutWords(items, outer.w, outer.h, sizeOf, wordPadding);
+  let placed = layoutWords(items, outer.w, outer.h, sizeOf, wordPadding);
+  // 빠진 낱말이 있으면 아래 구석에 「+N」 — 오른쪽 · 왼쪽 가운데 빈 곳, 둘 다 찼으면 오른쪽을 비우고 다시 놓는다.
+  let more: WordBox | null = null;
+  if (placed.length < count) {
+    const w = approxTextWidthWide(`+${count}`, lo!) + WORD_CLOUD_PADDING * 2;
+    const h = lo! * LINE;
+    const y = outer.h - h / 2;
+    const right: WordBox = { x: outer.w - w / 2, y, w, h };
+    const corners = [right, { ...right, x: w / 2 }];
+    const free = (box: WordBox) => !placed.some((word) => boxesHit(word, box));
+    more = corners.find(free) ?? null;
+    if (more === null) {
+      const again = layoutWords(
+        items,
+        outer.w,
+        outer.h,
+        sizeOf,
+        wordPadding,
+        right,
+      );
+      if (again.length > 0) {
+        placed = again;
+        more = right;
+      }
+    }
+  }
   if (placed.length < items.length)
     input.warning(
       "budget.rowsTruncated",
@@ -221,6 +256,17 @@ export function wordCloudScene(ctx: CategoryContext) {
         },
       ],
     });
+  }
+  if (more && placed.length < count) {
+    const atRight = more.x > outer.w / 2;
+    marks.push(
+      moreText(
+        count - placed.length,
+        outer.x + (atRight ? outer.w : 0),
+        outer.y + more.y,
+        { anchor: atRight ? "end" : "start", fontScale: lo! / fontSize },
+      ),
+    );
   }
   return sceneOf(ctx, { marks, targets });
 }

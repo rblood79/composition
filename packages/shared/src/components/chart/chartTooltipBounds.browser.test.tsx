@@ -170,3 +170,21 @@ it("가장자리에 걸친 차트를 스크롤하면 보이는 범위 안에서 
   window.dispatchEvent(new Event("scroll"));
   await vi.waitFor(() => tooltip());
 });
+
+// ADR-352 G-Visual — 키보드로 연 툴팁이 뜬 채 차트가 화면 밖으로 스크롤되면, 눌린 「…N more」 조각이 화면 끝에 남았다.
+it("차트가 화면 밖으로 나가면 툴팁을 감추고, 돌아오면 다시 보인다", async () => {
+  const { key } = mount(3);
+  key();
+  const tip = tooltip();
+  host.style.top = "-400px";
+  window.dispatchEvent(new Event("scroll"));
+  await vi.waitFor(() =>
+    expect(getComputedStyle(tip).visibility).toBe("hidden"),
+  );
+  host.style.top = "37px";
+  window.dispatchEvent(new Event("scroll"));
+  await vi.waitFor(() =>
+    expect(getComputedStyle(tip).visibility).toBe("visible"),
+  );
+  expect(tip.querySelectorAll("[data-chart-tooltip-row]")).toHaveLength(3);
+});

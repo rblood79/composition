@@ -318,7 +318,8 @@ describe("ADR-211 G2 — bucket 집계 (R3 오라클)", () => {
       h: number;
     }>;
     expect(rects).toHaveLength(2);
-    expect(rects[0].h + rects[1].h).toBeCloseTo(expand.plot.h, 1);
+    // 누적 칸 사이 틈 2px.
+    expect(rects[0].h + rects[1].h).toBeCloseTo(expand.plot.h - 2, 1);
   });
 });
 

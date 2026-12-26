@@ -11,10 +11,15 @@
  */
 import { arcSlicePath, centerTotalLabels } from "./pie";
 import { r2 } from "../scales";
-import { markColorIndex } from "../budget";
+import { isUpperHalfRadial, markColorIndex } from "../budget";
 import { gridSeriesCount, stackBands } from "../series";
 import type { SeriesGrid, StackMode } from "../series";
-import type { ChartLabelFormatter, PathMark, TextMark } from "../types";
+import type {
+  ChartLabelFormatter,
+  ChartType,
+  PathMark,
+  TextMark,
+} from "../types";
 import type { PolarCenter } from "../polarAxes";
 
 /**
@@ -26,6 +31,39 @@ export const RADIAL_RING_PADDING = 0.15;
 /** 링 한 칸 (`ringSpan`) 의 링 두께 — scene 과 DOM (Recharts `RadialBar` `barSize`) 이 같이 쓴다. */
 export function radialRingThickness(ringSpan: number): number {
   return Math.max(1, ringSpan * (1 - RADIAL_RING_PADDING));
+}
+
+/** 반원 radial 의 눈금 — 양 끝 아래 (하한 · 상한) 와 꼭대기 (가운데 값). 반원이 아니면 없다. scene · DOM 공용. */
+export function radialHalfLabels(
+  props: { chartType: ChartType; startAngle?: number; endAngle?: number },
+  center: { x: number; y: number; outer: number },
+  domain: readonly [number, number],
+  fontSize: number,
+  format: (value: number) => string,
+): TextMark[] {
+  if (!isUpperHalfRadial(props.chartType, props)) return [];
+  const { x, y, outer } = center;
+  const lo = Math.max(0, domain[0]);
+  const hi = Math.max(lo, domain[1]);
+  const label = (
+    at: number,
+    top: number,
+    value: number,
+    anchor: TextMark["anchor"],
+  ): TextMark => ({
+    kind: "text",
+    x: r2(at),
+    y: r2(top),
+    text: format(value),
+    anchor,
+    baseline: "middle",
+    role: "tick",
+  });
+  return [
+    label(x - outer, y + fontSize, lo, "start"),
+    label(x, y - outer - fontSize * 0.8, (lo + hi) / 2, "middle"),
+    label(x + outer, y + fontSize, hi, "end"),
+  ];
 }
 
 export interface RadialMarkInput {

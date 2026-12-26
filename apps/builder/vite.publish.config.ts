@@ -19,6 +19,7 @@ import {
   publishDefinitionData,
   publishDefinitionSeams,
 } from "./vite.publishDefinitions.ts";
+import { publishFamilySampleSeams } from "./vite.publishFamilySamples.ts";
 import {
   publishFeatureChunkGroups,
   publishFeatureSeams,
@@ -133,6 +134,8 @@ export default defineConfig(({ command }) => ({
     // ADR-353 Phase 3 — the rule table and the origin library arrive as the data a document needs.
     publishDefinitionSeams(),
     publishDefinitionData(deployBase(command)),
+    // The families' new-chart samples are read by the Builder only.
+    publishFamilySampleSeams(),
     // ADR-353 Phase 4 — the data engine · rule execution · edits arrive as the units a document uses.
     // (`PUBLISH_FEATURES=off`: the manifest's generator reads the graph before they are split.)
     ...(featureManifest ? [publishFeatureSeams(featureManifest)] : []),

@@ -81,10 +81,10 @@ import {
 import { withChartEffects } from "./marks/effects";
 import { buildPieMarks, chartPieShape } from "./marks/pie";
 import { buildRadarMarks } from "./marks/radar";
-import { buildRadialMarks } from "./marks/radial";
+import { buildRadialMarks, radialHalfLabels } from "./marks/radial";
 import type { RadialRing } from "./marks/radial";
 import {
-  approxTextWidth,
+  approxTextWidthWide,
   bandScale,
   edgeBand,
   linearScale,
@@ -370,6 +370,15 @@ function computePolarScene(
     marks.push(...radial.marks);
     labels.push(...radial.labels);
     radialRings = radial.rings;
+    labels.push(
+      ...radialHalfLabels(
+        props,
+        center,
+        ticks.domain,
+        fontSize,
+        input.formatValue,
+      ),
+    );
     if (input.cell)
       for (const ring of radial.rings)
         for (const slice of ring.slices)
@@ -1728,15 +1737,19 @@ export function toSkiaTextGeometry(
   //   앵커가 상자 왼쪽에 가까우면 글자를 줄바꿈한다 (돌린 첫 글자는 축 왼쪽 끝 근처) — 글자보다 넉넉한 폭을 앵커
   //   왼쪽에 둔다 (상자 밖 음수 x 도 된다 — 문단은 돌려 그린 뒤 상자 안에 든다).
   if (mark.angle && mark.anchor === "end") {
-    const width = r2(approxTextWidth(mark.text, fontSize) * 2 + fontSize * 2);
+    const width = r2(
+      approxTextWidthWide(mark.text, fontSize) * 2 + fontSize * 2,
+    );
     return { x: r2(mark.x - width), align: "right", maxWidth: width };
   }
   if (mark.anchor === "start") return { x: r2(mark.x), align: "left" };
   if (mark.anchor === "end") return { x: r2(mark.x), align: "right" };
-  const needed = approxTextWidth(mark.text, fontSize) + fontSize;
+  // 한글 · CJK 는 1em 으로 잰다 — 0.55em 상자는 한글 글자를 Canvas 에서만 두 줄로 꺾는다.
+  const needed = approxTextWidthWide(mark.text, fontSize) + fontSize;
   // 왼쪽을 **먼저** 반올림하고 폭을 거기서 파생한다. 순서를 바꾸면 왕복
   //   (`skiaTextAnchorX`) 이 0.01 씩 어긋나 좌표 동일성 게이트가 흔들린다.
-  const left = r2(Math.max(0, mark.x - needed / 2));
+  // 상자 끝에서도 좁히지 않는다 — 왼쪽을 0 에 붙이며 폭을 줄이면 Canvas 만 줄바꿈한다 (DOM 은 한 줄).
+  const left = r2(mark.x - needed / 2);
   return {
     x: left,
     align: "center",

@@ -144,6 +144,11 @@ export interface TextShape {
   /** `hanging` = y 가 DOM `dominant-baseline: hanging` 자리 (차트 글자), `top` = y 가 줄 상자 위 끝. */
   baseline?: "top" | "middle" | "bottom" | "hanging";
   /**
+   * `y` is a point coordinate (a Chart's text — ADR-352): a `middle` text at `y ≤ 0` is not centred in
+   * the box, and a text past the top edge is not pushed down.
+   */
+  absoluteY?: boolean;
+  /**
    * The box's top · bottom border widths where they differ (a line under a Table cell only). A
    * `middle` text at `y: 0` is centred in the box between them — the DOM's content box — not in the
    * whole box.

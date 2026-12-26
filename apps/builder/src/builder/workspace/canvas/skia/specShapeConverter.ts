@@ -1011,10 +1011,13 @@ export function specShapesToSkia(
         }
 
         // Calculate paddingTop based on baseline
+        // (A point coordinate keeps its place past the box's top edge, as the DOM's `<text>` does.)
+        const fromTop = (value: number) =>
+          shape.absoluteY ? value : Math.max(0, value);
         let paddingTop = shape.y;
         if (shape.baseline === "middle") {
-          if (shape.y > 0) {
-            paddingTop = Math.max(0, shape.y - lineHeightPx / 2);
+          if (shape.y > 0 || shape.absoluteY) {
+            paddingTop = fromTop(shape.y - lineHeightPx / 2);
           } else {
             // 컨테이너 전체 기준 수직 중앙 (Button, Input, Badge 등) — 위 · 아래 선 폭이 다르면 그 사이
             //   (`contentInsetY`: 아래 선만 있는 Table 칸).
@@ -1028,15 +1031,13 @@ export function specShapesToSkia(
           // y = 글자의 alphabetic baseline (차트 값 라벨 — DOM `dominant-baseline: alphabetic`). 줄 상자 가운데
           //   (middle 의 자리) 가 baseline 위 0.35em — Pretendard (ascent − descent) / 2 = 0.355em. y 를 위 끝으로
           //   읽어 막대 · 점 위 라벨이 한 줄 아래 (점 위) 에 그려졌다 (2026-11-29).
-          paddingTop = Math.max(
-            0,
+          paddingTop = fromTop(
             shape.y - lineHeightPx / 2 - fontSize * BOTTOM_BASELINE_EM,
           );
         } else if (shape.baseline === "hanging") {
           // y = DOM `dominant-baseline: hanging` (차트 눈금 · 위 끝 라벨). 줄 상자 위 끝으로 읽으면 글자가
           //   Preview 보다 약 3px (12px 글자) 아래였다 (2026-12-26).
-          paddingTop = Math.max(
-            0,
+          paddingTop = fromTop(
             shape.y +
               fontSize * (HANGING_BASELINE_EM - BOTTOM_BASELINE_EM) -
               lineHeightPx / 2,
@@ -1044,7 +1045,7 @@ export function specShapesToSkia(
         }
         const paddingBottom = Math.max(
           0,
-          containerHeight - Math.max(0, paddingTop) - textBlockHeight,
+          containerHeight - fromTop(paddingTop) - textBlockHeight,
         );
         // top 기준 텍스트는 border-box 보정 (아래 post-process) 에서 border 만큼 내려간다 — DOM 의
         //   border-top 이 content 를 미는 것과 같다. middle 은 상자 전체 기준 중앙이라 대칭 border 에 무관.
@@ -1163,7 +1164,7 @@ export function specShapesToSkia(
               ? { decorationColor: decorationColorF32 }
               : {}),
             paddingLeft,
-            paddingTop: Math.max(0, paddingTop),
+            paddingTop: shape.absoluteY ? paddingTop : Math.max(0, paddingTop),
             paddingBottom,
             maxWidth,
             // shape.whiteSpace(spec/escape 가 선언, shape.types.ts:164) → node.text.whiteSpace

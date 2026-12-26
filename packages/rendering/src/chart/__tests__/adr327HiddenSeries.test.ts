@@ -125,8 +125,9 @@ describe("ADR-327 2-d — hidden legend items", () => {
           (sum, m) => sum + (m.kind === "rect" ? m.h : 0),
           0,
         );
+        // 누적 칸 사이 틈 2px.
         expect(h, `${hide.length} hidden · column ${ci}`).toBeCloseTo(
-          full.plot.h,
+          full.plot.h - 2 * (column.length - 1),
           0,
         );
       }

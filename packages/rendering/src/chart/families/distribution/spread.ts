@@ -42,7 +42,7 @@ import {
   requireField,
 } from "../fields";
 import { fitDomain, ticksFor } from "../niceScale";
-import { fitText, polygonPathOf, roundRectPath } from "../shapes";
+import { fitText, moreByAxis, polygonPathOf, roundRectPath } from "../shapes";
 import {
   beeswarm,
   boxStats,
@@ -280,9 +280,10 @@ export function boxScene(given: CategoryContext) {
       y(st.hi),
       y(st.median),
     ];
-    const half = shape === "box" ? bw / 2 : bw * 0.18;
+    const wmax = Math.min(band.bandwidth / 2, 40);
+    // violin 안 상자는 분포를 가리지 않는 폭 — 분포 폭의 1/5 까지.
+    const half = shape === "box" ? bw / 2 : Math.min(bw * 0.1, wmax * 0.2);
     if (shape !== "box") {
-      const wmax = Math.min(band.bandwidth / 2, 40);
       const pts = model.ys.map(
         (v, j) =>
           [cx + (g.dens[j] / model.peak) * wmax, y(v)] as [number, number],
@@ -329,9 +330,8 @@ export function boxScene(given: CategoryContext) {
       bbox: { x: r2(cx - half), y: r2(boxTop), w: r2(half * 2), h: r2(boxH) },
       ...(shape === "box"
         ? { fillPaint: hi ? ("accent" as const) : ("neutral" as const) }
-        : hi
-          ? { fillPaint: "neutral" as const }
-          : { fillRole: "axis" as const }),
+        : // violin 안 상자는 분포 칠 위 대비색 — 분포와 같은 계열 색이면 안 보인다 (ADR-352 G-Visual).
+          { fillPaint: "on-fill" as const }),
     });
     // 중앙값 선 — 강조 칸 위는 중립색 (ztd onAccent), 나머지는 축 색.
     marks.push({
@@ -343,10 +343,9 @@ export function boxScene(given: CategoryContext) {
       y2: r2(med),
       role: "axis",
       width: 2.2,
+      // 상자 칠 위의 선은 대비색 — 축 색은 중립 상자에 묻혔다 (ADR-352 G-Visual).
       ...(shape === "box"
-        ? hi
-          ? { paint: "neutral" as const }
-          : {}
+        ? { paint: "on-fill" as const }
         : { paint: hi ? ("accent" as const) : ("neutral" as const) }),
     });
     if (props.outliers !== false)
@@ -622,6 +621,14 @@ export function beeswarmScene(ctx: CategoryContext) {
         });
     }
   });
+  texts.push(
+    ...moreByAxis(
+      model.groups.length - groups.length,
+      axes[0].ticks,
+      [outer.x, outer.x + labelW],
+      fontSize,
+    ),
+  );
   return sceneOf(ctx, { marks: [...marks, ...texts], axes, targets });
 }
 
@@ -826,5 +833,13 @@ export function ridgelineScene(ctx: CategoryContext) {
       ],
     });
   });
+  texts.push(
+    ...moreByAxis(
+      model.ridges.length - ridges.length,
+      axes[0].ticks,
+      [outer.x, outer.x + labelW],
+      fontSize,
+    ),
+  );
   return sceneOf(ctx, { marks: [...marks, ...texts], axes, targets });
 }

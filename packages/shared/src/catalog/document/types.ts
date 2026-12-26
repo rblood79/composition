@@ -292,9 +292,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      `gridFade`). 닫힌 key 목록이 넓어진다. 옛 109 문서는 변환 없이 거절한다.
  * 111 — ADR-352: Chart 가 눈금 글자를 한쪽 축에만 두는 설정과 값 눈금 상한을 저장한다 (`tickLabelAxis` ·
  *      `tickDensity`). 닫힌 key 목록이 넓어진다. 옛 110 문서는 변환 없이 거절한다.
+ * 112 — ADR-352: funnel `stageLabelPosition` 에 `split` (값 · 전환율 · 이름을 나눠 둔다) 을 더한다. 허용값이
+ *      넓어진다. 옛 111 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 111 as const;
+export const LIBRARY_CONTRACT_VERSION = 112 as const;
 
 export type EntryKind =
   | "project"

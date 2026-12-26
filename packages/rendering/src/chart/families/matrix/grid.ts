@@ -398,6 +398,7 @@ export function heatmapScene(ctx: CategoryContext) {
         anchor: "middle",
         baseline: "middle",
         role: "value",
+        inkOnPaint: stepOf((v - model.min) / span),
       });
     targets.push({
       id: `cell-${i}`,
@@ -453,6 +454,8 @@ export const CALENDAR_CELL_PADDING = 30;
 
 const DAY = 86_400_000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** 월요일 시작 보기의 주말 칸 불투명도 (ADR-352 G-Visual). */
+const CALENDAR_WEEKEND_OPACITY = 0.4;
 const MONTHS = [
   "Jan",
   "Feb",
@@ -636,19 +639,14 @@ export function calendarScene(ctx: CategoryContext) {
   const days = model.days.filter((d) => d.year >= firstYear);
   const nYears = Math.max(1, yearsShown);
   const month = model.view === "month";
-  // 월 보기는 요일 이름이 없다 — reaviz `CalendarHeatmap` 의 y 축 글자 `format` 이 month 에서 `() => null`.
-  const leftW = month
-    ? 0
-    : Math.max(
-        22,
-        Math.max(
-          ...[1, 3, 5].map((r) =>
-            approxTextWidth(WEEKDAYS[(r + ws) % 7], fontSize),
-          ),
-        ) +
-          10 +
-          (multi ? approxTextWidth("2025", fontSize) + 6 : 0),
-      );
+  const leftW = Math.max(
+    22,
+    Math.max(...WEEKDAYS.map((d) => approxTextWidth(d, fontSize))) +
+      10 +
+      (multi ? approxTextWidth("2025", fontSize) + 6 : 0),
+  );
+  // 월요일 시작 = 주말이 아래 두 줄 — 칸 · 요일 이름을 함께 옅게 한다.
+  const weekend = (row: number) => ws === 1 && row > 4;
   const blockH = (outer.h - (multi ? 4 : 0)) / nYears;
   const room = Math.max(
     0,
@@ -704,6 +702,7 @@ export function calendarScene(ctx: CategoryContext) {
         d: roundRectPath(q.x, q.y, cell, cell, rad),
         bbox,
         fillPaint: paint,
+        ...(weekend(d.wd) ? { fillOpacity: CALENDAR_WEEKEND_OPACITY } : {}),
       });
     targets.push({
       id: `day-${isoDay(d.t)}`,
@@ -757,8 +756,11 @@ export function calendarScene(ctx: CategoryContext) {
   }
   for (let yi = 0; yi < nYears; yi++) {
     const blockTop = top0 + yi * blockH;
-    if (!month && step >= fontSize * 0.55)
-      for (const r of [1, 3, 5])
+    // 월요일 시작은 일곱 줄 모두 — 줄이 글자보다 낮으면 한 줄 건너 셋.
+    if (step >= fontSize * 0.55)
+      for (const r of ws === 1 && step >= fontSize
+        ? [0, 1, 2, 3, 4, 5, 6]
+        : [1, 3, 5])
         texts.push({
           kind: "text",
           x: r2(x0 - 6),
@@ -767,6 +769,7 @@ export function calendarScene(ctx: CategoryContext) {
           anchor: "end",
           baseline: "middle",
           role: "tick",
+          ...(weekend(r) ? { paint: "neutral" as const } : {}),
         });
     if (multi)
       texts.push({

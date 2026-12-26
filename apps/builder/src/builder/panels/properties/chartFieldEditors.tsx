@@ -21,6 +21,7 @@ import {
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
   AlignVerticalJustifyStart,
+  AlignVerticalSpaceBetween,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   Lock,
@@ -32,6 +33,7 @@ import {
   PanelTop,
   type LucideIcon,
 } from "lucide-react";
+import { CHART_TYPES, chartTypesReading } from "@composition/rendering";
 import {
   useCatalogRevision,
   useCatalogWorkspace,
@@ -59,6 +61,11 @@ import {
   type FieldEditor,
   type HintedField,
 } from "./generic/fieldEditor";
+
+/** 합계는 읽고 가운데 글자 (`centerLabel`) 는 읽지 않는 종류 — 합계 버튼이 얹힐 칸이 없다. */
+const TOTAL_WITHOUT_LABEL = CHART_TYPES.filter(
+  (type) => !chartTypesReading("centerLabel").includes(type),
+);
 
 type Patch = (patch: Record<string, unknown>) => void;
 const NO_PROPS: Record<string, unknown> = {};
@@ -162,6 +169,7 @@ const SEG_HINTS: Readonly<Record<string, FieldEditor>> = {
     top: AlignVerticalJustifyStart,
     middle: AlignVerticalJustifyCenter,
     bottom: AlignVerticalJustifyEnd,
+    split: AlignVerticalSpaceBetween,
   }),
   tileLabelAlign: iconSeg({
     start: AlignLeft,
@@ -686,12 +694,22 @@ export function chartPanelControls({
     }
     if (
       (field.key === "disallowEmptySelection" && byKey.has("selectionMode")) ||
-      (field.key === "showTotal" && byKey.has("centerLabel")) ||
       field.key === "showLegend" ||
       field.key === "legendToggle" ||
       field.key === "secondaryAxis"
     )
       return { ...field, editorHidden: true };
+    // 합계는 가운데 글자 칸의 버튼으로 켠다 — 그 칸이 없는 종류 (radial) 만 자기 칸을 낸다.
+    if (field.key === "showTotal" && byKey.has("centerLabel"))
+      return {
+        ...field,
+        visibleWhen: {
+          all: [
+            ...(field.visibleWhen ? [field.visibleWhen] : []),
+            { key: "chartType", oneOf: TOTAL_WITHOUT_LABEL },
+          ],
+        },
+      };
     return field;
   });
 

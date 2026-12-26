@@ -11,13 +11,13 @@
  *   (3단계 D4a — `barListItemLayout`).
  *
  * 우리가 더한 것: 막대가 0 에서 자라는 진입 animation 은 DOM 만 (`RectMark.grow`, bullet 과 같은 장치) — Canvas 는 다
- * 자란 모양. 넘치는 항목은 앞 항목만 + `budget.rowsTruncated`.
+ * 자란 모양. 넘치는 항목은 앞 항목만 그리고 그 아래 줄에 「+N」 (+ `budget.rowsTruncated`).
  */
 import { highlightSet } from "../../highlight";
 import { r2 } from "../../scales";
 import type { ChartTarget, Mark, TextMark } from "../../types";
 import { readLabel, readNumber, requireField } from "../fields";
-import { fitText } from "../shapes";
+import { fitText, moreText, roomScale } from "../shapes";
 import {
   invalidScene,
   noDataScene,
@@ -202,10 +202,21 @@ export function barListScene(ctx: CategoryContext) {
       ? (props.itemValuePosition ?? "end")
       : "none";
   const type = props.barListType === "percent" ? "percent" : "count";
-  const layout = barListItemLayout(labelPos, valuePos, outer.w, fontSize);
-  const itemH = layout.height + BAR_LIST_ITEM_GAP;
-  const fit = Math.max(1, Math.floor((outer.h + BAR_LIST_ITEM_GAP) / itemH));
-  const shown = items.slice(0, fit);
+  // 큰 상자 = 항목 전체를 같은 배율로 (자리 · 두께 · 글자).
+  const z = roomScale(outer);
+  const layout = barListItemLayout(labelPos, valuePos, outer.w / z, fontSize);
+  const itemH = (layout.height + BAR_LIST_ITEM_GAP) * z;
+  const fit = Math.max(
+    1,
+    Math.floor((outer.h + BAR_LIST_ITEM_GAP * z) / itemH),
+  );
+  // 넘치면 마지막 항목 아래 한 줄이 「+N」 — 글자 한 줄이 들어갈 때까지 항목을 더 뺀다 (이름 없는 항목은 글자보다
+  //   낮아 둘을 빼기도 한다). 하나만 남겨도 자리가 없으면 표시 없이 들어가는 만큼 그린다.
+  const over = items.length > fit;
+  const moreRoom = (n: number) => outer.h - n * itemH >= fontSize * 1.25 * z;
+  let count = fit;
+  if (over && moreRoom(1)) while (!moreRoom(count)) count--;
+  const shown = items.slice(0, count);
   truncated(ctx, shown.length, items.length);
   const max = Math.max(0, ...items.map((item) => item.value));
   const total = items.reduce((s, item) => s + Math.max(0, item.value), 0);
@@ -221,10 +232,11 @@ export function barListScene(ctx: CategoryContext) {
   const targets: ChartTarget[] = [];
   shown.forEach((item, k) => {
     const top = outer.y + k * itemH;
-    const trackX = outer.x + layout.bar.x;
-    const trackY = top + layout.bar.y;
-    const barY = trackY + (BAR_LIST_TRACK - BAR_LIST_BAR) / 2;
-    const w = (barListLength(item.value, max, type) / 100) * layout.bar.w;
+    const trackX = outer.x + layout.bar.x * z;
+    const trackY = top + layout.bar.y * z;
+    const barY = trackY + ((BAR_LIST_TRACK - BAR_LIST_BAR) / 2) * z;
+    const w = (barListLength(item.value, max, type) / 100) * layout.bar.w * z;
+    const scaled = z > 1 ? { fontScale: r2(z) } : {};
     const color = k % palette;
     const dim = picked !== null && !picked.has(k) ? 0.35 : 1;
     const id = `item-${k}`;
@@ -235,7 +247,7 @@ export function barListScene(ctx: CategoryContext) {
         x: r2(trackX),
         y: r2(barY),
         w: r2(w),
-        h: BAR_LIST_BAR,
+        h: r2(BAR_LIST_BAR * z),
         seriesIndex: color,
         ...(dim < 1 ? { fillOpacity: dim } : {}),
         grow: "x",
@@ -245,8 +257,9 @@ export function barListScene(ctx: CategoryContext) {
       if (name)
         texts.push({
           kind: "text",
-          x: r2(outer.x + layout.label.x),
-          y: r2(top + layout.label.y),
+          x: r2(outer.x + layout.label.x * z),
+          y: r2(top + layout.label.y * z),
+          ...scaled,
           text: name,
           anchor: "start",
           baseline: "middle",
@@ -262,8 +275,9 @@ export function barListScene(ctx: CategoryContext) {
       if (text)
         texts.push({
           kind: "text",
-          x: r2(outer.x + layout.value.x),
-          y: r2(top + layout.value.y),
+          x: r2(outer.x + layout.value.x * z),
+          y: r2(top + layout.value.y * z),
+          ...scaled,
           text,
           anchor: "start",
           baseline: "middle",
@@ -279,7 +293,7 @@ export function barListScene(ctx: CategoryContext) {
         x: r2(outer.x),
         y: r2(top),
         w: r2(outer.w),
-        h: r2(layout.height),
+        h: r2(layout.height * z),
       },
       rows: [item.row],
       title: item.label,
@@ -292,5 +306,14 @@ export function barListScene(ctx: CategoryContext) {
       ],
     });
   });
+  if (over && moreRoom(count))
+    texts.push(
+      moreText(
+        items.length - count,
+        outer.x + (layout.label ?? layout.bar).x * z,
+        outer.y + count * itemH + fontSize * 0.625 * z,
+        { fontScale: z },
+      ),
+    );
   return sceneOf(ctx, { marks: [...marks, ...texts], targets });
 }

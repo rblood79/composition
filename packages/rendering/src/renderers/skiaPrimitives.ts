@@ -3342,9 +3342,12 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
                 : axisToken,
       // 칠 위 글자 — 그 칠 토큰을 넘기면 변환기가 해석한 색에서 검정 · 흰색을 고른다 (`chartInkIsWhite`,
       //   DOM 은 같은 식의 CSS 상대 색 — `ink.ts`).
-      ...(mark.inkOn !== undefined
+      ...(mark.inkOn !== undefined || mark.inkOnPaint !== undefined
         ? {
-            inkOn: seriesToken(mark.inkOn),
+            inkOn:
+              mark.inkOn !== undefined
+                ? seriesToken(mark.inkOn)
+                : paintToken(mark.inkOnPaint!),
             ...(mark.inkAlpha !== undefined ? { inkAlpha: mark.inkAlpha } : {}),
             // 칠 아래 바탕 — 칸 아래 화면 색 (`_inkBase` — composition root 가 Chart 작성 칠 · rule 바탕 ·
             //   조상 바탕을 합성한 값), 없으면 Chart 상자 바탕. 반투명 칠은 그 위에 합성한 색으로 판정한다.
@@ -3369,6 +3372,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           : mark.baseline === "bottom"
             ? "bottom"
             : "middle",
+      absoluteY: true,
     });
   };
 

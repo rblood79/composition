@@ -92,7 +92,10 @@ describe("D4a — Bar List 항목 칸 (reaviz BarListSeries.module.css)", () => 
 
 describe("D4a — Bar List scene", () => {
   it("이름 start — 이름이 막대 왼쪽 칸, 막대는 그 뒤에서", () => {
-    const s = barList({ itemLabelPosition: "start" });
+    const s = barList({
+      itemLabelPosition: "start",
+      showValueLabels: false,
+    });
     const names = texts(s, "legend");
     const bars = rects(s);
     expect(names.length).toBeGreaterThan(0);
@@ -116,7 +119,10 @@ describe("D4a — Bar List scene", () => {
     // 막대 칸 아래 끝 (막대 위 − 2.5 + 10) + 3 + 5.
     expect(values[0].y).toBeCloseTo(bars[0].y - 2.5 + 10 + 3 + 5, 1);
     expect(
-      texts(barList({ itemValuePosition: "bottom" }), "value"),
+      texts(
+        barList({ itemValuePosition: "bottom", showValueLabels: false }),
+        "value",
+      ),
     ).toHaveLength(0);
   });
 
@@ -125,7 +131,7 @@ describe("D4a — Bar List scene", () => {
     expect(barListLength(150, 1000, "percent")).toBe(100);
     expect(barListLength(-3, 1000, "percent")).toBe(0);
     expect(barListLength(50, 200, "count")).toBe(25);
-    const s = barList({ barListType: "percent" });
+    const s = barList({ barListType: "percent", showValueLabels: false });
     const rows = categoryFamily
       .sample("barList")
       .map((r) => r.visits as number)

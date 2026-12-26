@@ -1354,7 +1354,12 @@ function visualLiteral(key: string, value: unknown, at: string): void {
   if (
     [
       // A node's minimum also takes a relative or viewport CSS length (the Styles Min W/H input).
-      ...(value === "auto" || relativeMinLength(value)
+      ...(value === "auto" ||
+      relativeMinLength(value) ||
+      // (A rule's floor that does not exceed its parent — Chart `min(320px, 100%)`, ADR-352. Library
+      //  definitions only: no document stores it.)
+      (at === "library.definition.visual.minWidth" &&
+        MIN_OF_TWO_LENGTHS.test(String(value)))
         ? []
         : ["minHeight", "minWidth"]),
       "paddingX",

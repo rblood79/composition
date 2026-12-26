@@ -1,10 +1,13 @@
 // radial.ts 와 radialLayers.ts 가 같이 쓰는 radial 표식 · 눈금 — radial.ts 에 두면 두 파일이 서로를 import 한다.
-import { radarCurve } from "../../marks/radar";
+import { radarCurve, radarFillGradient } from "../../marks/radar";
 import { circlePath } from "../../marks/dots";
 import { polarPoint } from "../../polar";
 import { r2 } from "../../scales";
 import type { ChartProps, Mark, PathMark, Rect } from "../../types";
-import { shapeFillGradient } from "../../marks/gradientStops";
+import {
+  AREA_FILL_BASE_OPACITY,
+  shapeFillGradient,
+} from "../../marks/gradientStops";
 import { markSelectKeys } from "../../selectionPaint";
 
 /** 점 반지름 (reaviz `RadialScatterPoint` `size`). */
@@ -93,17 +96,10 @@ export function radialAreaMarks(
         ...(fill
           ? {
               fillSeries: color,
-              fillGradient: {
-                shape: "radial" as const,
-                x1: r2(cx),
-                y1: r2(cy),
-                x2: r2(cx + outer),
-                y2: r2(cy),
-                stops: [
-                  { offset: 0, opacity: 0.2 },
-                  { offset: 0.8, opacity: 0.7 },
-                ],
-              },
+              fillGradient: radarFillGradient(
+                { x: cx, y: cy, outer, inner: 0 },
+                props.shapeGradient === false,
+              ),
             }
           : {}),
         ...(line && width > 0
@@ -304,6 +300,69 @@ export function radialColumnPath(
       [outer, o0, o1],
       [inner, i0, i1],
     ]),
+  };
+}
+
+/** 점열 · 중앙 합계의 안 반지름 기본 (바깥 반지름의 비율 — shadcn `radial-default` 118 / 264). */
+export const RADIAL_DOTS_INNER = 0.45;
+
+/**
+ * 점열 막대 (`shape: "dots"` — ADR-352, shadcn `radial-default`): 막대 칸 [a0, a1] (도) 을 같은 간격의 점으로 채운다.
+ * 막대 하나 = path 하나 (점은 subpath). 간격은 원 크기에 비례하고 (바닥 6px), 줄 수는 안 호 길이로 정한다 — 칸이
+ * 간격보다 좁으면 한 줄이고 점이 칸을 넘지 않게 작아진다. 칠은 안쪽이 옅고 막대 끝이 진하다.
+ */
+export function radialColumnDotsMark(
+  { cx, cy, outer }: { cx: number; cy: number; outer: number },
+  inner: number,
+  radius: number,
+  a0: number,
+  a1: number,
+  gradient: boolean,
+  color: number,
+  id: string,
+): PathMark | null {
+  if (!(radius > inner)) return null;
+  const pitch = Math.max(6, outer / 30);
+  const arc = (a1 - a0) * DEG * inner;
+  const columns = Math.max(1, Math.round(arc / pitch));
+  const rows = Math.max(1, Math.round((radius - inner) / pitch));
+  const r = Math.max(0.5, Math.min(pitch * 0.24, (arc / columns) * 0.45));
+  let d = "";
+  for (let i = 0; i < rows; i++)
+    for (let c = 0; c < columns; c++) {
+      const p = onCircle(
+        cx,
+        cy,
+        inner + pitch * (i + 0.5),
+        (a0 + ((a1 - a0) * (c + 0.5)) / columns) * DEG,
+      );
+      d += circlePath(p.x, p.y, r);
+    }
+  return {
+    kind: "path",
+    brighten: [id],
+    d,
+    bbox: arcsBounds(cx, cy, [
+      [inner, a0 * DEG, a1 * DEG],
+      [inner + pitch * rows, a0 * DEG, a1 * DEG],
+    ]),
+    fillSeries: color,
+    ...(gradient
+      ? {
+          fillGradient: {
+            shape: "radial" as const,
+            x1: r2(cx),
+            y1: r2(cy),
+            x2: r2(cx + radius),
+            y2: r2(cy),
+            stops: [
+              { offset: r2(inner / radius), opacity: AREA_FILL_BASE_OPACITY },
+              { offset: 1, opacity: 1 },
+            ],
+          },
+        }
+      : {}),
+    colorKey: color,
   };
 }
 

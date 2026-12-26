@@ -102,7 +102,17 @@ export function sonarScene(ctx: CategoryContext) {
   const zero = y(0);
   // band — 안쪽 틈 10 % (reaviz `BarSeries` `padding` 기본), 막대는 칸 가운데 1px.
   const step = outer.w / n;
-  const marks: Mark[] = [];
+  // 0 기준선 — 위 · 아래 두 값의 출발점.
+  const marks: Mark[] = [
+    {
+      kind: "line",
+      x1: r2(outer.x),
+      y1: r2(zero),
+      x2: r2(outer.x + outer.w),
+      y2: r2(zero),
+      role: "axis",
+    },
+  ];
   const targets: ChartTarget[] = [];
   for (let k = 0; k < n; k++) {
     const cx = outer.x + step * k + step / 2;

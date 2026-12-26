@@ -12,7 +12,7 @@
 import { polarPoint } from "../polar";
 import { d3ArcPath } from "./d3Arc";
 import { markColorIndex } from "../budget";
-import { formatTick, r2 } from "../scales";
+import { approxTextWidthWide, formatTick, r2 } from "../scales";
 import type { SeriesGrid, StackMode } from "../series";
 import type { ChartLabelFormatter, PathMark, Rect, TextMark } from "../types";
 import { pieLabeledRadius, pieOutsideLabels } from "./pieLabels";
@@ -145,6 +145,24 @@ const RING_GAP = 2;
  * 설명 줄은 구멍이 두 줄을 받을 만큼일 때만 붙는다. radial 이 같은 함수를 쓰므로
  * 두 극좌표 계열의 중앙 텍스트 자리가 갈리지 않는다 (shadcn `chart-radial-text`).
  */
+/** 가운데 설명을 구멍 폭 (중심에서 `dy` 떨어진 줄의 현) 에 맞춰 줄인다 — 넘치면 조각 · 막대를 덮는다. */
+function fitCaption(
+  text: string,
+  hole: number,
+  dy: number,
+  fontSize: number,
+): string {
+  const room = 2 * Math.sqrt(Math.max(0, hole * hole - dy * dy));
+  if (approxTextWidthWide(text, fontSize) <= room) return text;
+  const chars = [...text];
+  while (
+    chars.length > 0 &&
+    approxTextWidthWide(`${chars.join("")}…`, fontSize) > room
+  )
+    chars.pop();
+  return chars.length > 0 ? `${chars.join("").trimEnd()}…` : "";
+}
+
 /** ADR-306 Phase 5 — 합계 없이 가운데 글자 한 줄 (구멍이 글자보다 작으면 그리지 않는다). */
 export function centerCaptionLabel(
   cx: number,
@@ -154,12 +172,14 @@ export function centerCaptionLabel(
   fontSize: number,
 ): TextMark[] {
   if (!caption || hole < fontSize) return [];
+  const text = fitCaption(caption, hole, 0, fontSize);
+  if (!text) return [];
   return [
     {
       kind: "text",
       x: r2(cx),
       y: r2(cy),
-      text: caption,
+      text,
       anchor: "middle",
       baseline: "middle",
       role: "value",
@@ -189,12 +209,16 @@ export function centerTotalLabels(
       fontScale: 1.8,
     },
   ];
-  if (caption && hole >= fontSize * 2) {
+  const line =
+    caption && hole >= fontSize * 2
+      ? fitCaption(caption, hole, fontSize * 1.3, fontSize)
+      : "";
+  if (line) {
     labels.push({
       kind: "text",
       x: r2(cx),
       y: r2(cy + fontSize * 1.3),
-      text: caption,
+      text: line,
       anchor: "middle",
       baseline: "middle",
       role: "tick",

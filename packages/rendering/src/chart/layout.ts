@@ -237,16 +237,25 @@ export function resolveChartLayout(
       ? chartDotRing(metrics)
       : undefined;
   const reach = ring ? ring.radius + ring.width / 2 : 0;
+  const fontSize = metrics.fontSize;
+  // 맨 위 값 눈금 글자는 눈금 자리에 가운데를 둔다 — 위 여백이 글자 반 줄보다 작으면 (카드 안에서 여백 0) 그만큼
+  //   둔다. DOM 은 상자 밖 글자를 잘라 Canvas 와 갈렸다. 기본 여백에서는 달라지는 것이 없다.
+  const tickReach =
+    props.showAxis &&
+    props.tickLabels !== false &&
+    props.orientation !== "horizontal" &&
+    ["bar", "line", "area", "scatter"].includes(props.chartType)
+      ? r2(fontSize * 0.6)
+      : 0;
   const pad =
-    reach > 0
+    reach > 0 || tickReach > basePad.top
       ? {
-          top: Math.max(basePad.top, reach),
+          top: Math.max(basePad.top, reach, tickReach),
           right: Math.max(basePad.right, reach),
           bottom: Math.max(basePad.bottom, reach),
           left: Math.max(basePad.left, reach),
         }
       : basePad;
-  const fontSize = metrics.fontSize;
 
   const outer: Rect = {
     x: r2(pad.left),

@@ -1348,3 +1348,77 @@ S `catalog/componentCatalog.ts` → B `panels/components/paletteItems.ts` → C 
 
 - **수리 검증 판독 (2026-12-26, origin/main `c73ed62301` 위에 합친 상태)**: HIGH 1 — 선 잘림 수정이 값 축의 `allowDataOverflow` 를 늘 껐다. Recharts 는 끄면 범위를 데이터까지 늘려, 축 밖 값 (넓힌 창의 합계 · 소수 둘째 자리로 깎인 고정 끝) 이 있으면 눈금과 표식의 비율이 어긋났다. 선 · 면은 값이 모두 `ticks.domain` 안일 때만 끄고 막대는 늘 켠다. 원복 RED 3행 (5.7px 벗어남) → 통과. 그 밖 막는 문제 0. **남은 기존 결함**: 창을 넓혀 합계로 묶인 막대 · 면은 눈금이 묶기 전 값으로만 나 축 위에서 잘린다 (`model.ts` — 「창을 옮겨도 축이 흔들리지 않는다」 와 함께 정할 것), 고정 끝의 `r2` 깎임 (`layout.ts`).
 - **합친 상태의 Publish 크기**: 전체 팔레트 끝까지 1,482,409 B (ADR-353 한도 1,484,059 B 까지 1,650 B) · 단순 614,885 B · 폼 857,872 B (`artifacts/publish-size/merged.json`).
+
+#### Phase 1-D — 카드 조합 4건과 G-Visual 전수 판정 (2026-12-26, 미커밋)
+
+**판정은 했고 Phase 1 (G1) 은 열려 있다.** 산출물은 run 폴더 `artifacts/g-visual/` 기준이다 (판정표 `ref-verdicts.tsv` · `na-verdicts.tsv`, 하니스 `harness/`, 결과 `reports/`, 화면 `after-final/` · `shots/` · `cards-final/`).
+
+**카드 조합 4건** — 팔레트 삽입 · 삭제 · workspace 명령만 썼고 카드 전용 Chart 필드는 없다.
+
+- 월간(6개월 합계 1,356시간) · 두 계열 추세(소티 실적률 636/676 = 94.1%) · 구성비(가용 17/24 = 70.8%) · 작은 KPI(임무가동률 82.4%, +1.6%p). 핵심 수치는 차트와 같은 행에서 다시 계산했다. 「월 매출」 표본은 1차 대상(국방 운용) 데이터로 바꿨다.
+- 320 · 480px × 라이트 · 다크 × Canvas · Publish 에서 카드 밖으로 나간 요소 · 글자 잘림 0.
+- 손으로 걷은 것: Chart 자체 테두리 · 여백 · 바탕, Card 의 CardPreview · Button. 기간은 고정 글자다 — 기간 선택이 KPI 와 차트를 함께 바꾸는 연동은 P2.
+
+**G-Visual** (분모는 서로 다르다)
+
+| 검사                       | 분모                             | 결과                                                                                              |
+| -------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------- |
+| ① 삽입 · 프리셋 캡처       | 삽입 경로 45 · 프리셋 105        | 1,440장, 미검증 0. 실패 2건은 P1 실패 수리에서 닫음                                               |
+| ② 직접 대응 — 구조         | 57쌍                             | 통과 43 · 실패 14                                                                                 |
+| ② 해당 없음 — 대체 부품    | 49쌍                             | 통과 47 · 미검증 2 (venn 교집합 넓이)                                                             |
+| ② 같은 데이터 · 크기 비교  | 57쌍                             | **미검증**                                                                                        |
+| ② 다크 · hover 비교        | 직접 대응                        | **미검증** (1-C 에서 잰 Line · Area · Bar · Pie · Scatter 의 가리킴 근거는 `p1/ref-hover/`)       |
+| ② 독립 눈가림 판독         | 57쌍                             | 제품이 더 읽기 어려움 17 · 참조 25 · 같음 15 (`../evaluator/blind-reading.tsv`)                   |
+| ③ Preview ↔ Publish 정지   | 프리셋 105 × 라이트 · 다크       | DOM · 계산 스타일 · 상자 차이 0                                                                   |
+| ③ hover · 키보드 두 호스트 | 44종 + 레이어 3종 + 작성 상태    | 같은 대상의 툴팁 일치 (hover 가 기본 좌표에 안 걸린 map · gauge · segmented · slope 는 격자 탐색) |
+| ③ 작성 상태 Canvas         | 강조 · 기본 선택 · 숨김 · 레이어 | 일치. 문서에 `hiddenSeries`(제어값)를 적은 경우만 Canvas 가 숨기지 않는다 (ADR-327 설계)          |
+| 크기 · 배율 · 전환         | 7 family                         | 1280×720 2× Canvas = Preview · 모션 정지 안정 · 프리셋 갔다 돌아오기 · 재열기 일치                |
+| 모션 첫 진입 · 빠른 이동   | —                                | **미검증**                                                                                        |
+| 결함 대조군 (§5 기록·종료) | —                                | **미검증**                                                                                        |
+
+- ③ 의 한계: Space · Enter · Escape 뒤의 차이는 분석에서 뺐다(선택이 없는 Chart 에서 Space 는 Publish 페이지를 스크롤한다). radialColumn 은 정중앙 좌표에서 두 호스트의 대상이 갈렸다(요소 안 다른 좌표는 일치).
+- **독립 판독과 갈린 것 (미해결)**: 통과로 본 area step · waffle default · waffle grid-only · stream · bump · skyline · histogram · candlestick 을 제품 쪽이 더 읽기 어렵다고 봤다.
+
+**열린 실패** — 담당 Phase 는 대응 참조 ID 의 §6 담당이다.
+
+- **P1**: 0. 마지막이던 radialColumn 의 점열 · 중앙 합계는 새 모양으로 넣었다 (아래 「radialColumn 점열」).
+- **후속 Phase**: P2 — line dots · pie donut-total · radar default · radial default · total · radialArea · radialColumn curved. P6 — map. P7 — meter default · fine · waterfall end-total · sparkline default · marimekko · calendar default.
+- **남은 차이 (통과로 두었지만 §6 문구에는 있는 것)**: funnel 의 축약 숫자 · 단계별 후광. violin · both 프리셋은 같은 그림이다 (이번 변경 전부터).
+
+**P1 실패 수리 (2026-12-26, 사용자 「권장대로 시작해」, 미커밋)** — 화면은 `after-p1fix2-a` · `-b` (15종, 라이트 · 다크, 세 크기, 미검증 0).
+
+- **funnel**: `stageLabelPosition: "split"` 신설 (값 위 · 전환율 알약 · 이름 아래, 세로는 좌 · 우). 새 차트의 기본이고 기존 top · middle · bottom 은 그대로다. 허용값이 늘어 **contract 112** — 111 문서는 변환 없이 거절한다.
+- **radial Half**: 위쪽 반원 (−90 ~ 90) + 양 끝 · 꼭대기 눈금. 반지름 · 중심은 `polarGeometry` · `polarCenterY` 한 곳에서 정하고, DOM 에 복제돼 있던 반지름 식을 없앴다. 처음에 scene 만 고쳐 Canvas ≠ Preview 가 된 것을 캡처에서 발견했다 (`adr352RadialHalf.browser.test.tsx` 로 고정).
+- **bar stacked · expand**: 조각 사이 곧은 틈 2px (`stackSegmentBox` — scene · DOM 막대 · DOM 값 라벨 공용, 최소 길이 뒤에 적용, 0 에서 먼 변을 줄여 0 선에는 틈이 없다, 틈보다 얇은 조각은 그대로). 12-25 의 「칸 사이는 맞닿는다」 는 둥근 모서리 홈에 대한 기록이었고 §6 의 틈 요구로 대체한다.
+- **저장된 문서의 그림도 바뀌는 것**: 누적 틈 · gauge `semi` (실선 호 → 눈금, 호 두께 · 모서리 칸은 숨김) · slope 증감색 · 월요일 시작 달력의 옅은 주말과 일곱 요일 · 월 보기 요일 이름 · sonar 0 선 · 지도 육지색 · 큰 상자 배율 · 낮은 상자의 skyline 띠 생략.
+- **새 차트의 기본값만 바뀌는 것**: radar · radialArea 균일 채움 (`shapeGradient: false`) · barList 값 표시 (프리셋 Values → Inline).
+- **삽입 크기**: 640 × 360 을 넘는 상자에서 gauge · barList · segmented · wordCloud · meter 의 글자 · 두께를 같은 배율로 키운다 (`roomScale`). 그 이하는 전과 같다.
+- **판정 정정**: calendar monday 의 이전 사유 「범위 범례 없음」 은 틀렸다 — 참조 `heatmap-weekdays` 에는 범례가 없고 차이는 옅은 주말과 일곱 요일 이름이었다.
+- **Card 설명색** (ADR-352 밖): 원본의 `#49454f` 를 지워 Card 글자색을 받는다 (S2 Card 설명과 같음).
+- **검증**: rendering 3,487 · shared 5,001 · publish 123 · builder unit 13,126 (contract 숫자를 적은 테스트 1건은 고친 뒤 통과) · chart 브라우저 1,382 (부하 때 1건 실패 → 단독 통과) · g3 ratchet 1,177 실패 0. HC1 해시는 해당 종류만 갱신. 전체 팔레트 Publish **1,483,679 B** (한도까지 380 B). `gate:perf-ratchet` 미측정.
+- **독립 확인 (evaluator)**: Card 대비 (다크 11.49 · 라이트 14.55) · funnel 배치와 새로고침 · radial Half 와 툴팁 · slope 등 7종 PASS, 콘솔 오류 0. 누적 음수의 얇은 조각 앞에 틈이 없던 것을 찾아 고쳤다. 320 × 180 에서 Bar List 6번째 행 · Segmented 5번째 이름 · Word Cloud 7단어가 안내 없이 빠지는 것은 이번에 바뀌지 않은 동작이라 두었다 (사용자 결정) → 뒤이어 「+N」 을 넣었다 (아래 「빠진 항목 수 +N」). funnel Label Position Top · Bottom 의 첫 단계 값은 대비가 약 2.8:1 이다 (기존).
+
+**radialColumn 점열 · 중앙 합계 (2026-12-26, 사용자 결정 「새 모양 옵션으로」, 미커밋)** — 화면은 `after-dots` (프리셋 넷, 라이트 · 다크, 세 크기, 미검증 0).
+
+- **모양**: 있던 `shape` 키를 읽는다 (`bar` 기본 · `dots`). 새 프리셋 「Dots」 = 점열 + 합계. 기본 막대 · Curved · Radial HUD 의 그림은 그대로다. 레이어로 얹는 막대 (`CHART_LAYER_OPTIONS`) 에는 점열을 두지 않았다.
+- **점**: 막대 하나 = path 하나. 줄 수는 안 호 길이로, 간격은 원 크기로 정한다. 가리킴 대상 · 부위 · 안내 막대는 막대와 같다. 축은 안 고리 하나와 안쪽 눈금만 그린다.
+- **합계**: `showTotal` · `centerLabel` 을 막대 · Curved 도 읽는다. 구간 평균으로 묶기 전의 원본 합이고 숨긴 시리즈는 뺀다. 숫자가 구멍보다 넓으면 그리지 않는다. 안 반지름이 0 이면 45 % 로 비운다. 합계를 꺼도 `centerLabel` 은 도넛처럼 그대로 적는다.
+- **독립 확인이 찾아 고친 것**: 합계를 끄면 다시 켤 버튼이 사라짐 (버튼이 얹힌 칸이 함께 숨었다 — 같은 원인으로 버튼이 없던 `radial` 도 고침) · 작은 크기에서 긴 설명이 점열 · 도넛 조각과 겹침 (구멍 폭에 맞춰 말줄임, pie · radial 공용) · 점열의 안내 막대가 칸을 다 덮지 못함 (부채꼴로) · Shape 의 「막대 차트」 글자 잘림 (「막대」). 재확인에서는 한글 가운데 글자가 Canvas 에서만 두 줄로 꺾이는 기존 결함이 나왔다 — `toSkiaTextGeometry` 가 한글을 0.55em 으로 재고 있어 1em 으로 바꿨고, 같은 재현 (Dots · Donut · Gauge × 320 · 640) 에서 한 줄로 그려진다. 이 마지막 수정은 구현자가 확인했다.
+- **판정**: `radial-default` 의 짝을 default 에서 dots 로 옮겼다 (통과). default 는 대응 참조가 없는 프리셋이 된다. 참조의 **전일 잔상 · 현재 시각 바늘은 없다** — §6 의 「전일 잔상」 은 비교 데이터가 있어야 해 남는다.
+- **Publish 크기**: 표본 데이터 (새 차트를 만들 때 Builder 만 읽는다) 가 Publish 의 family 청크에 실려 있었다. `families/<family>Samples.ts` 로 나누고 Publish 빌드에서 빈 표본으로 바꾼다 (`vite.publishFamilySamples.ts`). 전체 팔레트 **1,478,906 B** (여유 380 → 5,153 B. 나누기 전에는 203 B 초과였다).
+
+**빠진 항목 수 「+N」 (2026-12-26, 사용자 결정 「「+N」 표시를 넣어」, 미커밋)** — 화면은 `after-more` (네 종류, 라이트 · 다크, 세 크기, 미검증 0).
+
+- **원인**: 상자에 들어가지 않는 항목은 진단 (`budget.rowsTruncated`) 만 남기고 그림에는 표시가 없었다. 전 프리셋을 320 × 180 에서 재니 Bar List · Segmented · Word Cloud 외에 Dumbbell 도 한 줄이 빠져 있었다.
+- **자리**: 아래 값 축이 있는 줄 목록 (dumbbell · 공용 축 bullet · 가로 lollipop · 가로 waterfall · beeswarm · ridgeline) 은 축 글자 줄의 이름 열 — 줄 수가 줄지 않는다 (`moreByAxis`). Bar List · 축 없는 bullet 은 마지막 항목 아래 한 줄, Segmented 는 목록의 다음 줄 (없으면 끝 항목 자리), Word Cloud 는 아래 구석 (둘 다 찼으면 비우고 다시 놓는다).
+- **Bar List** 는 320 × 180 에서 다섯 줄이 높이를 다 써서 네 줄과 「+2」 가 된다.
+- **넣지 않은 것**: skyline · candlestick 은 빼지 않고 합친다. 열이 옆으로 늘어서는 종류 (세로 막대류 · marimekko · boxplot) 와 funnel · slope · calendar 는 표본으로는 넘치지 않는다 — 항목이 아주 많으면 여전히 표시 없이 빠진다.
+- 표시만 한다 — 가리켜도 빠진 항목의 이름은 나오지 않는다. prop · 저장 형식 변경은 없다.
+- **검증**: `adr352MoreCount.test.ts` (진단과 같은 수 · 차트 안 · 다른 글자와 겹침 없음, 자리 옵션 전부), 넘치지 않는 장면은 변경 전과 같음 (family 프리셋 전부 × 네 크기 대조). 전체 팔레트 Publish **1,479,504 B** (여유 4,555 B).
+- **독립 확인 (evaluator)**: 여섯 기준 PASS, 콘솔 오류 0. 함께 찾은 두 건을 고쳤고 같은 재현으로 구현자가 확인했다 — 이름 없는 Bar List 는 낮은 높이에서 항목을 하나 빼고도 「+N」 이 없었음 · Bullet · Dumbbell 의 긴 이름이 Canvas 에서 줄바꿈되어 「+N」 과 겹침 (이름 열에서 말줄임, 이전부터 있던 잘림도 같이 해소). 남음: 약 90px 이하로 낮으면 「+N」 자리가 없다 · 가로 waterfall 은 줄이 많으면 이름끼리 겹친다 (변경 전 대조 없음).
+
+**고친 결함**: 320px 최소 폭이 좁은 부모를 밀어냄(`min(320px, 100%)` + inline containment) · Canvas 차트 글자의 위 · 아래 자리 · 위 눈금 여백 · heatmap 칸 숫자 대비 · gauge semi 값 · 이름 겹침 · 양끝 날짜 · 범주 라벨 잘림 · skyline 벽 눈금 겹침 · sparkline 첫 · 끝 막대 상자 밖 · funnel 좁은 칸 값 · violin 안 상자 대비와 폭 · box 중앙값 선 대비 · 화면 밖 차트의 툴팁 조각. candlestick · box 의 HC1 해시는 해당 수정만 되돌리면 옛 값이 나오는 것을 확인하고 갱신했다.
+
+**기준선 갱신**: `adr335-dom/chart.json`. g3 ratchet 에서 새 실패 1건이었다. 차이는 `data-chart-text` · 막대 모서리 · 끝 흐림 class · pie 층 `tabindex` 0 → -1 (`50ade6a3a2`, contract 110) 과 line clip `rect` (`11aefd3e6b` 의 `allowDataOverflow`) 이고, 미커밋 변경은 이 속성들을 건드리지 않는다 (커밋만 있는 HEAD 에서 따로 실행하지는 않았다). 갱신 뒤 1,177건 실패 0.
+
+**검증**: rendering 3,470 · shared 5,000 · publish 범위 통과, builder unit 은 부하 때 36파일 실패 → 단독 재실행 656건 통과, chart · chart-a11y 브라우저 1,380, `codex:preflight` 13/13, 전체 팔레트 Publish 1,482,693 B (ADR-353 한도 1,484,059 B 까지 1,366 B). `gate:perf-ratchet` 은 미측정 — 커밋한 HEAD 만 재는 게이트다. 독립 확인(evaluator): 288px 부모 · 프리셋 7사례 · 키보드 툴팁과 스크롤 · 선택/hover/키보드 PASS, 콘솔 오류 0, 카드 다크 FAIL(위 설명색). run ledger 의 live-exercise 기록은 거부돼 남기지 못했다.

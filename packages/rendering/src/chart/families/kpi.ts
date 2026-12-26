@@ -36,13 +36,13 @@ import type {
   ChartSize,
   ChartSort,
   ChartTarget,
-  FamilyChartType,
   LineMark,
   Mark,
   Rect,
   TextMark,
 } from "../types";
 import type { ChartFamily } from "./types";
+import { SAMPLES } from "./kpiSamples";
 import {
   fieldKey,
   familyInput,
@@ -53,7 +53,7 @@ import {
   type FamilyInput,
 } from "./fields";
 import { fitDomain, niceDomain, ticksFor } from "./niceScale";
-import { fitText } from "./shapes";
+import { fitText, moreByAxis, moreText, roomScale } from "./shapes";
 import { withRowPolicy } from "./rowPolicy";
 import { meterScene } from "./meter";
 import {
@@ -100,6 +100,11 @@ export function gaugeAngles(props: {
   const raw = end - start;
   const sweep = raw > 0 ? Math.min(360, raw) : ((raw % 360) + 360) % 360 || 360;
   return { start, sweep };
+}
+
+/** 눈금으로 그리는 모양 — semi 는 위쪽 반원 눈금 (참조 gauge-semicircle). */
+function isTickShape(shape: ChartShape): boolean {
+  return shape === "ticks" || shape === "semi";
 }
 
 /** 단위 반지름 호 (중심 포함 — 가운데 숫자 자리) 의 상자 — 12 시 = 0°, 시계 방향. */
@@ -155,23 +160,14 @@ export function gaugeGeometry(
     shape === "ring"
       ? outer.y + outer.h / 2
       : outer.y + (room - radius * (1 + down)) / 2 + radius;
-  // thick = 차트 크기를 따르는 두께 (≤ 반지름의 절반). thin · medium 은 고정 값이되 thick 을 넘지
-  //   않는다 — 작은 게이지 (반지름 < 59) 에서 Medium 10 이 Thick 8 보다 두꺼워지지 않게.
-  //   눈금 모양은 눈금 길이가 이 값에서 나온다 — 얇은 호 값으로 줄이지 않는다.
-  const thick = Math.max(
-    Math.min(radius / 2, 8),
-    Math.min(shape === "ring" ? 16 : 20, radius * 0.17),
+  const thickness = gaugeThickness(
+    shape,
+    radius,
+    shape === "ring",
+    arcWidth,
+    arcWidthValue,
+    roomScale(outer),
   );
-  //   custom · full 은 바깥 절반 (`CHART_ARC_ROOM`) 의 % 그대로 — 가운데 숫자 자리는 남는다.
-  const arc = resolveChartArcWidth("gauge", { arcWidth, arcWidthValue });
-  const thickness =
-    shape === "ticks"
-      ? thick
-      : arc.kind === "percent"
-        ? (radius * CHART_ARC_ROOM.gauge * arc.percent) / 100
-        : arc.preset === "thick"
-          ? thick
-          : Math.min(thick, GAUGE_ARC_WIDTH[arc.preset]);
   return {
     cx: r2(cx),
     cy: r2(cy),
@@ -182,26 +178,32 @@ export function gaugeGeometry(
   };
 }
 
-/** 호 두께 (`gaugeGeometry` 와 같은 식 — 모양이 아닌 반지름과 두께 칸에서). */
+/**
+ * 호 두께. thick = 차트 크기를 따르는 두께 (≤ 반지름의 절반). thin · medium 은 고정 값이되 thick 을 넘지 않는다 — 작은
+ * 게이지 (반지름 < 59) 에서 Medium 10 이 Thick 8 보다 두꺼워지지 않게. 눈금 모양은 눈금 길이가 이 값에서 나온다 — 상한
+ * 없이 반지름을 따르고 호 두께 칸을 읽지 않는다. custom · full 은 바깥 절반 (`CHART_ARC_ROOM`) 의 % 그대로 — 가운데 숫자
+ * 자리는 남는다. 고정 px 값은 큰 상자에서 `zoom` 배 (`roomScale`).
+ */
 function gaugeThickness(
   shape: ChartShape,
   radius: number,
   full: boolean,
-  arcWidth?: ChartArcWidth,
-  arcWidthValue?: number,
+  arcWidth: ChartArcWidth | undefined,
+  arcWidthValue: number | undefined,
+  zoom: number,
 ): number {
+  const ticks = isTickShape(shape);
   const thick = Math.max(
     Math.min(radius / 2, 8),
-    Math.min(full ? 16 : 20, radius * 0.17),
+    Math.min(ticks ? radius : (full ? 16 : 20) * zoom, radius * 0.17),
   );
+  if (ticks) return thick;
   const arc = resolveChartArcWidth("gauge", { arcWidth, arcWidthValue });
-  return shape === "ticks"
-    ? thick
-    : arc.kind === "percent"
-      ? (radius * CHART_ARC_ROOM.gauge * arc.percent) / 100
-      : arc.preset === "thick"
-        ? thick
-        : Math.min(thick, GAUGE_ARC_WIDTH[arc.preset]);
+  return arc.kind === "percent"
+    ? (radius * CHART_ARC_ROOM.gauge * arc.percent) / 100
+    : arc.preset === "thick"
+      ? thick
+      : Math.min(thick, GAUGE_ARC_WIDTH[arc.preset] * zoom);
 }
 
 /**
@@ -232,7 +234,14 @@ function gaugeCustomGeometry(
     cy: r2(cy),
     radius: r2(radius),
     thickness: r2(
-      gaugeThickness("custom", radius, full, arcWidth, arcWidthValue),
+      gaugeThickness(
+        "custom",
+        radius,
+        full,
+        arcWidth,
+        arcWidthValue,
+        roomScale(outer),
+      ),
     ),
     start,
     sweep,
@@ -246,12 +255,16 @@ function drawGauge(
   props: ChartProps,
   model: GaugeModel,
   outer: Rect,
-  fontSize: number,
+  baseFontSize: number,
   input: FamilyInput,
   id: string,
   /** 툴팁 제목 (여럿이면 범주 이름 — 없으면 가운데 설명 · 값 필드) */
   title?: string,
 ): { marks: Mark[]; target: ChartTarget } | null {
+  // 큰 상자 = 글자도 같은 배율로 (`roomScale`).
+  const z = roomScale(outer);
+  const fontSize = baseFontSize * z;
+  const scaled = z > 1 ? { fontScale: r2(z) } : {};
   const g = gaugeGeometry(
     model.shape,
     outer,
@@ -282,7 +295,7 @@ function drawGauge(
     h: r2(radius * 2),
   };
 
-  if (model.shape === "ticks") {
+  if (isTickShape(model.shape)) {
     // 눈금 호 — 값까지 켜진다 (ztd `TickArc`). 개수는 호 길이 / 8px 를 24 ~ 64 로.
     const length = thickness * 1.3;
     const arcLength = ((radius - length / 2) * sweep * Math.PI) / 180;
@@ -291,7 +304,7 @@ function drawGauge(
       Math.round(Math.max(24, Math.min(64, arcLength / 8))),
     );
     const gap = arcLength / (count - 1);
-    const width = r2(Math.max(1.6, Math.min(3.4, gap * 0.42)));
+    const width = r2(Math.max(1.6, Math.min(length * 0.15, gap * 0.42)));
     const litAt = (t: number) => model.frac > 0.002 && t <= model.frac + 1e-6;
     let lastLit = -1;
     for (let i = 0; i < count; i++) {
@@ -309,7 +322,14 @@ function drawGauge(
         role: "grid",
         width,
         // 켜진 눈금 = 값 — 가리키면 값 호처럼 밝아진다 (사용자 2026-12-01).
-        ...(lit ? { paint: "accent" as const, brighten: [id] } : {}),
+        // 값까지 옅게 → 진하게 (색 진행).
+        ...(lit
+          ? {
+              paint: "accent" as const,
+              opacity: r2(0.45 + (0.55 * t) / model.frac),
+              brighten: [id],
+            }
+          : {}),
       });
     }
     // 반 굵기 = 둥근 끝 (DOM `strokeLinecap: round`) — 반지름 · 각도 양쪽으로.
@@ -375,6 +395,7 @@ function drawGauge(
       x2: b.x,
       y2: b.y,
       role: "reference",
+      ...scaled,
       width: 2.5,
     });
     if (props.showValueLabels && !full) {
@@ -393,22 +414,25 @@ function drawGauge(
         anchor: s > 0.2 ? "start" : s < -0.2 ? "end" : "middle",
         baseline: "middle",
         role: "reference",
+        ...scaled,
       });
     }
   }
 
   // 가운데 숫자 (+ 설명), 끝 글자 min · max.
-  const big = Math.max(18, Math.min(42, radius * 0.42));
-  const scale = r2(big / fontSize);
+  const big = Math.max(18, Math.min(42 * z, radius * 0.42));
+  const scale = r2(big / baseFontSize);
   // 가운데 설명 — 게이지가 여럿이면 범주 이름이 아래에 붙어 (reaviz `RadialGaugeLabel`) 같은 설명을 게이지마다 겹쳐
   //   싣지 않는다 (4단계 D4d — `title` 이 있으면 여럿).
   const label = title ? "" : (props.centerLabel ?? "");
+  // 반원은 지름선이 바닥이라 설명을 그 위에 두고 숫자를 설명 위에 쌓는다 (설명이 없으면 숫자만).
+  const semiLabelY = cy - fontSize * 0.6;
   const valueY =
     model.shape === "semi"
-      ? cy - big * 0.55
-      : full
-        ? cy - (label ? big * 0.18 : 0)
-        : cy - (label ? big * 0.18 : 0);
+      ? label
+        ? semiLabelY - fontSize * 0.6 - big * 0.5
+        : cy - big * 0.55
+      : cy - (label ? big * 0.18 : 0);
   marks.push({
     kind: "text",
     x: cx,
@@ -425,11 +449,12 @@ function drawGauge(
     marks.push({
       kind: "text",
       x: cx,
-      y: r2(model.shape === "semi" ? cy - fontSize * 0.6 : cy + big * 0.5),
+      y: r2(model.shape === "semi" ? semiLabelY : cy + big * 0.5),
       text: label,
       anchor: "middle",
       baseline: "middle",
       role: "tick",
+      ...scaled,
     });
   if (!full) {
     const a = polarPoint(cx, cy, radius - thickness / 2, start);
@@ -447,6 +472,7 @@ function drawGauge(
         anchor: "middle",
         baseline: "middle",
         role: "tick",
+        ...scaled,
       },
       {
         kind: "text",
@@ -456,6 +482,7 @@ function drawGauge(
         anchor: "middle",
         baseline: "middle",
         role: "tick",
+        ...scaled,
       },
     );
   }
@@ -737,11 +764,17 @@ function bulletScene(
       input.diagnostics,
     );
 
-  const axisH = model.independent ? 0 : fontSize + 6;
   // 예산 — 줄 하나가 글자 1.6 줄보다 낮아지면 앞 줄만 (공용 축은 잘리기 전 전체의 최댓값).
   const minRow = Math.max(16, fontSize * 1.6);
-  const fit = Math.max(0, Math.floor((outer.h - axisH) / minRow));
-  const shown = model.rows.slice(0, fit);
+  const footH = fontSize + 6;
+  const fitIn = (foot: number) =>
+    Math.max(0, Math.floor((outer.h - foot) / minRow));
+  // 공용 축이 없어도 줄이 넘치면 아래 한 줄을 「+N」 에 낸다 (줄 하나는 남긴다).
+  const axisH =
+    !model.independent || (model.rows.length > fitIn(0) && fitIn(footH) > 0)
+      ? footH
+      : 0;
+  const shown = model.rows.slice(0, fitIn(axisH));
   if (shown.length < model.rows.length)
     input.warning(
       "budget.rowsTruncated",
@@ -870,7 +903,7 @@ function bulletScene(
         kind: "text",
         x: r2(outer.x + labelW),
         y: r2(cy),
-        text: r.label,
+        text: fitText(r.label, labelW, fontSize),
         anchor: "end",
         baseline: "middle",
         role: "legend",
@@ -920,6 +953,17 @@ function bulletScene(
         role: "tick",
       });
   }
+  const more = model.rows.length - shown.length;
+  if (more > 0 && axisH > 0)
+    labels.push(
+      ...(model.independent
+        ? [
+            moreText(more, outer.x + labelW, outer.y + outer.h - axisH / 2, {
+              anchor: "end",
+            }),
+          ]
+        : moreByAxis(more, axisTicks, [outer.x, outer.x + labelW], fontSize)),
+    );
   return {
     size: frame.size,
     plot: outer,
@@ -1222,7 +1266,7 @@ function dumbbellScene(
       kind: "text",
       x: r2(outer.x + labelW),
       y: cy,
-      text: r.label,
+      text: fitText(r.label, labelW, fontSize),
       anchor: "end",
       baseline: "middle",
       role: "legend",
@@ -1266,6 +1310,14 @@ function dumbbellScene(
     });
   });
 
+  labels.push(
+    ...moreByAxis(
+      model.rows.length - shown.length,
+      ticks,
+      [outer.x, outer.x + labelW],
+      fontSize,
+    ),
+  );
   // 범례 — 이전 (중립) · 이후 (accent), 이름은 필드 이름.
   return {
     size: frame.size,
@@ -1303,78 +1355,6 @@ function dumbbellRightEdge(o: {
 
 // ── family ─────────────────────────────────────────────────────────────────
 
-/** 새 차트의 기본 행 — ztd `spec/samples.ts` 의 gauge · bullet · dumbbell 표본. */
-const SAMPLES: Record<KpiType, readonly ChartRow[]> = {
-  gauge: [{ label: "Goal reached", value: 73, target: 85 }],
-  // 저장 공간 사용률 (reaviz `Meter` story — 값 하나).
-  meter: [{ label: "Storage used", value: 64 }],
-  bullet: [
-    { kpi: "Revenue", actual: 27.4, target: 30, poor: 18, ok: 25, good: 34 },
-    { kpi: "Profit", actual: 4.1, target: 3.6, poor: 2, ok: 3, good: 5 },
-    {
-      kpi: "New customers",
-      actual: 12.8,
-      target: 15,
-      poor: 8,
-      ok: 12,
-      good: 18,
-    },
-    {
-      kpi: "Satisfaction",
-      actual: 4.3,
-      target: 4.5,
-      poor: 3.5,
-      ok: 4,
-      good: 5,
-    },
-  ],
-  dumbbell: [
-    { region: "Seoul", before: 3.2, after: 4.6 },
-    { region: "Gyeonggi", before: 2.8, after: 3.9 },
-    { region: "Busan", before: 2.1, after: 2.6 },
-    { region: "Daegu", before: 1.9, after: 2.2 },
-    { region: "Incheon", before: 2.3, after: 3.1 },
-    { region: "Gwangju", before: 1.6, after: 1.8 },
-    { region: "Daejeon", before: 1.7, after: 2.4 },
-  ],
-};
-
-const SAMPLE_PROPS: Record<KpiType, Partial<ChartProps>> = {
-  gauge: {
-    dimension: "label",
-    metric: "value",
-    goalField: "target",
-    centerLabel: "Goal reached",
-    valueMin: 0,
-    valueMax: 100,
-    // 새 gauge = 한 바퀴 (reaviz `RadialGauge`, 2026-12-01 기본값 맞추기 — 그전 arc).
-    shape: "ring",
-  },
-  bullet: {
-    dimension: "kpi",
-    metric: "actual",
-    goalField: "target",
-    rangeFields: ["poor", "ok", "good"],
-  },
-  dumbbell: {
-    dimension: "region",
-    startField: "before",
-    endField: "after",
-    showValueLabels: true,
-  },
-  meter: {
-    dimension: "label",
-    metric: "value",
-    valueMin: 0,
-    valueMax: 100,
-  },
-};
-
-const KPI_TYPES = ["gauge", "bullet", "dumbbell", "meter"] as const;
-type KpiType = (typeof KPI_TYPES)[number];
-const isKpi = (type: FamilyChartType): type is KpiType =>
-  (KPI_TYPES as readonly string[]).includes(type);
-
 export const kpiFamily: ChartFamily = {
   id: "kpi",
   buildScene: withRowPolicy((props, rows, size, metrics) => {
@@ -1403,10 +1383,5 @@ export const kpiFamily: ChartFamily = {
         );
     }
   }),
-  sample(type) {
-    return isKpi(type) ? SAMPLES[type].map((row) => ({ ...row })) : [];
-  },
-  sampleProps(type) {
-    return isKpi(type) ? { ...SAMPLE_PROPS[type] } : {};
-  },
+  ...SAMPLES,
 };

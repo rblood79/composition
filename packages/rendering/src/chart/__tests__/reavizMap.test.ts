@@ -210,10 +210,11 @@ beforeAll(async () => {
 describe("Map — scene", () => {
   const rows = geoFamily.sample("map");
 
-  it("나라 칠 하나 (격자 역할) + 행마다 표시점 (첫 팔레트 색 · 반지름 3) · 툴팁 = 이름", () => {
+  it("나라 칠 하나 (옅은 계열 색) + 행마다 표시점 (첫 팔레트 색 · 반지름 3) · 툴팁 = 이름", () => {
     const scene = build(props(), rows);
     const paths = scene.marks.filter((m): m is PathMark => m.kind === "path");
-    expect(paths[0].fillRole).toBe("grid");
+    expect(paths[0].fillSeries).toBe(0);
+    expect(paths[0].fillOpacity).toBeLessThan(1);
     const markers = paths.slice(1);
     expect(markers).toHaveLength(rows.length);
     expect(markers.every((m) => m.fillSeries === 0 && m.bbox.w === 6)).toBe(

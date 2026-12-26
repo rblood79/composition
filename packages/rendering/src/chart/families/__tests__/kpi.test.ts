@@ -169,7 +169,7 @@ describe("ADR-306 G4 — gauge", () => {
     );
   });
 
-  it("모양 4 — sweep · ring 은 끝 글자 없음 · ticks 는 선 눈금", () => {
+  it("모양 4 — sweep · ring 은 끝 글자 없음 · semi · ticks 는 선 눈금", () => {
     const { props: p, rows } = sampled("gauge");
     for (const [shape, sweep] of [
       ["arc", 240],
@@ -198,7 +198,8 @@ describe("ADR-306 G4 — gauge", () => {
       const ticks = scene.marks.filter(
         (m) => m.kind === "line" && m.role === "grid",
       );
-      if (shape === "ticks") expect(ticks.length).toBeGreaterThanOrEqual(24);
+      if (shape === "ticks" || shape === "semi")
+        expect(ticks.length).toBeGreaterThanOrEqual(24);
       else expect(ticks).toHaveLength(0);
     }
   });

@@ -12,6 +12,7 @@
  * 값 = 첫 행의 `metric` (gauge 와 같은 모델 — `valueMin` · `valueMax`). 칸 수 = `columns` (waffle 과 나눠 쓰는 키 — 기본
  * 10 같음), 칸 사이 = `barGap` (막대와 나눠 쓰는 키 — binding 기본값 없음, 코드 기본 15).
  */
+import { roomScale } from "./shapes";
 import { chartPropsWantTargets } from "../brushKinds";
 import { barRectPath } from "../marks/bar";
 import { r2 } from "../scales";
@@ -86,7 +87,7 @@ export function meterScene(
   // 칸이 1px 보다 좁아지면 틈을 줄인다 (칸이 사라지지 않게).
   const fitGap = Math.min(gap, Math.max(0, (outer.w - n) / Math.max(1, n - 1)));
   const w = (outer.w - fitGap * (n - 1)) / n;
-  const h = Math.min(METER_HEIGHT, outer.h);
+  const h = Math.min(METER_HEIGHT * roomScale(outer), outer.h);
   const y = outer.y + (outer.h - h) / 2;
   const marks: Mark[] = [];
   let lit = 0;

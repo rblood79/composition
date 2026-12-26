@@ -52,6 +52,7 @@ import {
   chartStackExtent,
   stackBands,
   stackSegmentCorners,
+  stackSegmentBox,
   barFillGradient,
   chartDotPosition,
   chartDotRing,
@@ -84,6 +85,7 @@ import {
   linearScale,
   polarCenterY,
   polarGeometry,
+  radialHalfLabels,
   r2,
   radiusScale,
   polarLabelAnchor,
@@ -467,17 +469,16 @@ function plainBarShape(
       h: Math.abs(height),
     };
     const categoryIndex = props.payload?.categoryIndex;
+    const extent =
+      fx.stackExtent && typeof categoryIndex === "number"
+        ? fx.stackExtent(categoryIndex)
+        : undefined;
     const corners =
-      fx.stackExtent && fx.radius !== undefined
-        ? stackSegmentCorners(
-            fx.radius,
-            box,
-            typeof categoryIndex === "number"
-              ? fx.stackExtent(categoryIndex)
-              : undefined,
-            orientation,
-          )
+      fx.radius !== undefined
+        ? stackSegmentCorners(fx.radius, box, extent, orientation)
         : fx.radius;
+    // 누적 칸 사이 틈 — scene 과 같은 상자.
+    const drawn = stackSegmentBox(box, extent, orientation, zero);
     const rect = (
       <GradientRect
         radius={corners}
@@ -486,13 +487,13 @@ function plainBarShape(
             ? `recharts-rectangle ${props.className}`
             : "recharts-rectangle"
         }
-        x={x}
-        y={y}
-        width={width}
-        height={height}
+        x={extent ? drawn.x : x}
+        y={extent ? drawn.y : y}
+        width={extent ? drawn.w : width}
+        height={extent ? drawn.h : height}
         fill={fill}
         gradient={barFillGradient(
-          box,
+          drawn,
           orientation,
           zero,
           fx.stackMode ?? "none",
@@ -511,7 +512,7 @@ function plainBarShape(
     if (!fx.rangeLine) return rect;
     // 값 끝 선 (reaviz `RangeLines`) — scene `buildBarMarks` 의 `ranges` 와 같은 path · 두께.
     const line = barRangeLine(
-      box,
+      drawn,
       orientation,
       zero,
       fx.rangeLine.width,
@@ -1030,14 +1031,13 @@ function SeriesRechartsChart({
     metrics.lineWidth,
     metrics.areaFill,
   ]);
-  // radar 반지름 — 아래 `RadarChart` 의 `outerRadius` · `innerRadius` 와 같은 식 (넓이 비례 값 변환이 읽는다).
-  const radarOuter =
-    Math.min(plot.w, plot.h) / 2 -
-    (props.chartType === "radar" && props.showAxis
-      ? fontSize * 2.2
-      : fontSize * 0.5);
-  const radarHole =
-    (radarOuter * Math.min(90, Math.max(0, props.innerRadius))) / 100;
+  // radar · radial 반지름 — scene 과 같은 식 (`polarGeometry`).
+  const { outer: radarOuter, inner: radarHole } = polarGeometry(
+    props.chartType,
+    plot,
+    fontSize,
+    props,
+  );
   // ADR-327 Phase 2 — 선택 중인 선 · 면의 점: Recharts 점은 시리즈마다 한 색 (객체 점) 이거나 그림 영역에서 잘리고
   //   (함수 점), 시리즈 층마다 그려 뒤 시리즈의 neutral 점이 앞 시리즈의 고른 점을 덮는다. 그래서 모든 시리즈의 점을
   //   scene 과 같은 점 (`buildSelectionDotMarks` · `dotsAt` · 고리) · 같은 순서 (`neutralDotsFirst`) 로 위 overlay 에
@@ -1765,12 +1765,18 @@ function SeriesRechartsChart({
         return null;
       const raw = grid.series[seriesIndex].values.get(entry.index ?? 0) ?? 0;
       const mark = barValueLabel(
-        {
-          x: Math.min(Number(box.x), Number(box.x) + Number(box.width)),
-          y: Math.min(Number(box.y), Number(box.y) + Number(box.height)),
-          w: Math.abs(Number(box.width)),
-          h: Math.abs(Number(box.height)),
-        },
+        // 누적 칸은 틈을 뺀 상자 안 (scene 과 같은 자리).
+        stackSegmentBox(
+          {
+            x: Math.min(Number(box.x), Number(box.x) + Number(box.width)),
+            y: Math.min(Number(box.y), Number(box.y) + Number(box.height)),
+            w: Math.abs(Number(box.width)),
+            h: Math.abs(Number(box.height)),
+          },
+          stackExtents?.[entry.index ?? 0],
+          props.orientation,
+          chartBarBase(value),
+        ),
         String(entry.value),
         raw,
         props.orientation,
@@ -2768,6 +2774,19 @@ function SeriesRechartsChart({
           </RadialBar>
         ))}
         {foreground}
+        <Customized
+          component={() => (
+            <g>
+              {radialHalfLabels(
+                props,
+                { x: cx, y: cy, outer: polarRadius },
+                ticks.domain,
+                fontSize,
+                formatValue,
+              ).map((mark, i) => renderText(mark, `half-${i}`))}
+            </g>
+          )}
+        />
         {props.showTotal && (
           <Customized
             component={() => (

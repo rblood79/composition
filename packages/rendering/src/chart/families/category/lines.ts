@@ -21,6 +21,7 @@ import { markSelectKeys, markSelectTargets } from "../../selectionPaint";
 import type {
   AxisScene,
   ChartCurve,
+  ChartPaintRole,
   ChartTarget,
   ChartTargetPart,
   LineMark,
@@ -142,9 +143,12 @@ export function sparklineScene(ctx: CategoryContext) {
       ? [Math.min(0, mn), Math.max(0, mx) || (mn < 0 ? 0 : 1)]
       : [mn, mx === mn ? mn + 1 : mx];
   const y = linearScale(domain, [outer.y + outer.h - 4, outer.y + 5]);
-  const xs = evenX(n, x0, x1);
   // 예산 — 2px 에 점 하나보다 촘촘하면 묶음마다 대표 하나 (마지막 · 0 에서 먼 값).
   const per = Math.max(1, Math.ceil(n / Math.max(1, (x1 - x0) / 2)));
+  const bw = Math.max(1, ((x1 - x0) / Math.max(1, n)) * per * 0.7);
+  // 막대는 가운데가 점 자리라 양끝 막대의 반 폭을 안에 둔다 — 넓은 상자에서 첫 막대가 상자 밖으로 나갔다.
+  const inset = shape === "bar" ? Math.min(bw / 2, (x1 - x0) / 2) : 0;
+  const xs = evenX(n, x0 + inset, x1 - inset);
   let idx = vals
     .map((v, k) => (Number.isFinite(v) ? k : -1))
     .filter((k) => k >= 0);
@@ -170,7 +174,6 @@ export function sparklineScene(ctx: CategoryContext) {
   const marks: Mark[] = [];
   const bbox = { x: r2(x0), y: outer.y, w: r2(x1 - x0), h: outer.h };
   if (shape === "bar") {
-    const bw = Math.max(1, ((x1 - x0) / Math.max(1, n)) * per * 0.7);
     const y0 = y(0);
     for (const k of idx) {
       const yy = y(vals[k]);
@@ -328,6 +331,8 @@ export interface SeriesTable {
   total: number;
   /** 펼친 시리즈에 유한한 값이 하나라도 있는가 (전부 결측이면 No data — 0 과 구분) */
   hasValues: boolean;
+  /** 펼친 시리즈의 원본 합 (구간 평균 전 — radial column 중앙 합계) */
+  sum: number;
   /** 범주를 구간으로 묶었으면 구간마다 [첫 범주, 끝 범주] 이름 (`categoryBudget`) — 값은 구간 평균 */
   spans?: [string, string][];
   /**
@@ -415,7 +420,8 @@ export function seriesTable(
       ? chartCellKeys(props, rows)
       : null;
   // ADR-306 Phase 6 — `highlight` 를 주면 강조 밖 시리즈는 neutral (others 색 index — stream · skyline 뒷 계열).
-  const picked = highlightSet(props.highlight, names, seriesTotals(grid));
+  const totals = seriesTotals(grid);
+  const picked = highlightSet(props.highlight, names, totals);
   // 펼치기 (`[계열][범주]` 밀집 배열) 전에 범주를 묶고 시리즈를 자른다 — 희소 격자 (행마다 다른 범주 · 시리즈) 가
   //   N × N 으로 커지지 않게 (Codex 판독 2026-12-01). 시리즈 예산은 묶은 뒤 범주 수로 나눈다.
   const per =
@@ -487,6 +493,7 @@ export function seriesTable(
     total: grid.series.length,
     legend,
     hasValues: values.some((row) => row.some(Number.isFinite)),
+    sum: chosen.reduce((t, i) => t + totals[i]!, 0),
     indexOf: (category: string) => {
       categoryAt ??= new Map(grid.categories.map((c, i) => [String(c), i]));
       const at = categoryAt.get(category);
@@ -1067,11 +1074,21 @@ export function slopeScene(ctx: CategoryContext) {
   const ordered = items
     .map((it, k) => ({ it, k }))
     .sort((p, q) => Number(p.it === hiItem) - Number(q.it === hiItem));
+  // 강조는 accent, 나머지는 증감 의미색 — 선 · 점 · 툴팁 견본이 같다 (ADR-352 G-Visual).
+  const paintOf = (it: (typeof items)[number]): ChartPaintRole =>
+    it === hiItem
+      ? "accent"
+      : it.b < it.a
+        ? "negative"
+        : it.b > it.a
+          ? "positive"
+          : "neutral";
   // 선 굵기 — 그리기와 히트 (`ChartTarget.strokeWidth`) 가 같은 값.
   const lineWidth = (hi: boolean) => (hi ? 2.8 : 1.6);
   const dotRadius = (hi: boolean) => (hi ? 4 : 3);
   for (const { it, k } of ordered) {
     const hi = it === hiItem;
+    const paint = paintOf(it);
     const ya = r2(y(it.a));
     const yb = r2(y(it.b));
     const rr = dotRadius(hi);
@@ -1101,7 +1118,7 @@ export function slopeScene(ctx: CategoryContext) {
             x2: xb,
             y2: yb,
             role: "grid",
-            paint: hi ? "accent" : "neutral",
+            paint,
             width: lineWidth(hi),
           },
       {
@@ -1109,14 +1126,14 @@ export function slopeScene(ctx: CategoryContext) {
         brighten,
         d: circlePath(xa, ya, rr),
         bbox: { x: r2(xa - rr), y: r2(ya - rr), w: rr * 2, h: rr * 2 },
-        ...chartSeriesFill(it.series, hi ? "accent" : "neutral"),
+        ...chartSeriesFill(it.series, paint),
       },
       {
         kind: "path",
         brighten,
         d: circlePath(xb, yb, rr),
         bbox: { x: r2(xb - rr), y: r2(yb - rr), w: rr * 2, h: rr * 2 },
-        ...chartSeriesFill(it.series, hi ? "accent" : "neutral"),
+        ...chartSeriesFill(it.series, paint),
       },
     );
   }
@@ -1165,7 +1182,7 @@ export function slopeScene(ctx: CategoryContext) {
         {
           label: model.periods[1],
           text: fx(it.b),
-          ...chartSeriesSwatch(it.series, it === hiItem ? "accent" : "neutral"),
+          ...chartSeriesSwatch(it.series, paintOf(it)),
         },
         {
           label: "Change",

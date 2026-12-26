@@ -17,6 +17,7 @@
  */
 
 import { circlePath } from "../../marks/dots";
+import { centerCaptionLabel, centerTotalLabels } from "../../marks/pie";
 import { CHART_REFERENCE_DASH } from "../../marks/referenceLine";
 import {
   CHART_REFERENCE_LINES_MAX,
@@ -73,6 +74,8 @@ import {
   DEG,
   radialColumnPath,
   radialColumnBarMark,
+  radialColumnDotsMark,
+  RADIAL_DOTS_INNER,
 } from "./radialMarks";
 export {
   RADIAL_POINT_RADIUS,
@@ -126,6 +129,10 @@ function radialFrame(
   angles?: { start: number; end: number },
   /** 범주 각도를 직접 준다 (radial column — 각도 범위 안 `scaleBand`, 없으면 `radialAngles`). */
   layout?: { angleOf: (k: number) => number; step: number },
+  /** 비워 두는 가운데 (중앙 합계 · 점열) 의 반지름 — 그 안에는 고리를 그리지 않는다. */
+  holeOf?: (outer: number) => number,
+  /** 점열 — 축은 안 고리 하나와 그 안쪽 눈금 (고리 여럿은 점과 섞인다). */
+  dots = false,
 ): RadialFrame | null {
   const { outer: box, fontSize } = ctx.frame;
   const n = categories.length;
@@ -165,17 +172,26 @@ function radialFrame(
   const { angleOf, step } = layout ?? radialAngles(n, angles);
   const marks: Mark[] = [];
   if (showAxis) {
-    for (const r of radialAxisRings(outer))
+    const hole = holeOf?.(outer) ?? 0;
+    const edge = dots ? hole : outer;
+    for (const r of dots ? [hole] : radialAxisRings(outer)) {
+      if (r < hole) continue;
       marks.push({
         kind: "path",
         d: circlePath(cx, cy, r),
         bbox: { x: r2(cx - r), y: r2(cy - r), w: r2(r * 2), h: r2(r * 2) },
         role: "grid",
-        dash: [1, 4],
+        ...(dots ? {} : { dash: [1, 4] }),
       } satisfies PathMark);
+    }
     categories.forEach((_, k) => {
-      const a = polarPoint(cx, cy, outer - RADIAL_TICK_SIZE, angleOf(k));
-      const b = polarPoint(cx, cy, outer, angleOf(k));
+      const a = polarPoint(
+        cx,
+        cy,
+        edge - RADIAL_TICK_SIZE / (dots ? 2 : 1),
+        angleOf(k),
+      );
+      const b = polarPoint(cx, cy, edge, angleOf(k));
       marks.push({
         kind: "line",
         x1: a.x,
@@ -704,6 +720,7 @@ export function radialColumnScene(ctx: CategoryContext) {
   requireField(input, "Category", props.dimension);
   if (!columnsMode(ctx)) requireField(input, "Value", props.metric);
   if (!input.ok) return invalidScene(ctx);
+  const dots = props.shape === "dots";
   // 막대 수 (범주 × 시리즈) 는 점 예산 안 — radial area 와 같은 규칙 (범주는 원 둘레에 맞춰 구간 평균).
   // ADR-328 — 레이어 (없으면 null — 아래 `layers` 갈래를 지나지 않는다, HC1).
   const plan = planRadialLayers(ctx);
@@ -735,12 +752,20 @@ export function radialColumnScene(ctx: CategoryContext) {
   const full = ctx.frame.outer;
   ctx = placed.ctx;
   const angles = radialAngleProps(props);
+  // 점열 · 중앙 글자 (합계 · 설명) 는 가운데를 비운다 — 안 반지름을 정하지 않았으면 (0) `RADIAL_DOTS_INNER`.
+  const open = dots || props.showTotal === true || !!props.centerLabel;
+  const innerOf = (outer: number) =>
+    open && !props.innerRadius
+      ? outer * RADIAL_DOTS_INNER
+      : radialInner(props, outer, RADIAL_COLUMN_INNER);
   const frame = radialFrame(
     ctx,
     categories,
     full,
     angles,
     radialColumnAngles(categories.length, angles),
+    open ? innerOf : undefined,
+    dots,
   );
   if (frame === null) return sceneOf(ctx, { marks: [], legend: placed.legend });
   const { cx, cy, outer } = frame;
@@ -750,13 +775,13 @@ export function radialColumnScene(ctx: CategoryContext) {
     ...(layers?.values ?? []),
     ...refs.map((r) => r.value),
   ]);
-  const inner = radialInner(props, outer, RADIAL_COLUMN_INNER);
+  const inner = innerOf(outer);
   const y = radialValueScale(domain, inner, outer);
   const fontSize = ctx.frame.fontSize;
   // reaviz `RadialBar` 기본 — gradient · guide 켬, curved 끔 (binding `defaultWhen` 이 패널에 같은 값을 보인다).
   const gradient = props.shapeGradient !== false;
   const guide = props.guideBar !== false;
-  const curved = props.curvedBars === true;
+  const curved = props.curvedBars === true && !dots;
   const windows = radialColumnWindows(categories.length, angles, grouped);
   const top = y(domain[1]);
   const marks: Mark[] = [
@@ -773,25 +798,28 @@ export function radialColumnScene(ctx: CategoryContext) {
       const a0 = w0 + part * s;
       const a1 = a0 + part;
       if (guide) {
-        const g = radialColumnPath(cx, cy, inner, top, a0, a1, curved);
+        // 점열은 칸 (부채꼴) 전체를 채우니 안내 막대도 부채꼴.
+        const g = radialColumnPath(cx, cy, inner, top, a0, a1, curved || dots);
         guides.push(g.d);
         guideBoxes.push(g.bbox);
       }
       const v = vals[k];
       if (!Number.isFinite(v)) return;
-      marks.push(
-        radialColumnBarMark(
-          { cx, cy },
-          inner,
-          y(v),
-          a0,
-          a1,
-          curved,
-          gradient,
-          table.colors[s]!,
-          id,
-        ),
-      );
+      const color = table.colors[s]!;
+      const bar = dots
+        ? radialColumnDotsMark(frame, inner, y(v), a0, a1, gradient, color, id)
+        : radialColumnBarMark(
+            frame,
+            inner,
+            y(v),
+            a0,
+            a1,
+            curved,
+            gradient,
+            color,
+            id,
+          );
+      if (bar) marks.push(bar);
     });
     const tip = polarPoint(cx, cy, outer, (w0 + w1) / 2);
     targets.push({
@@ -860,6 +888,21 @@ export function radialColumnScene(ctx: CategoryContext) {
   if (layered) marks.push(...layered.marks);
   marks.push(
     ...radialReferenceMarks(refs, "front", cx, cy, y, domain, fontSize),
+    ...(props.showTotal === true
+      ? centerTotalLabels(
+          cx,
+          cy,
+          // 숫자 (글자 1.8 배) 가 구멍보다 넓으면 싣지 않는다 — 점열 · 막대를 덮는다.
+          approxTextWidth(input.formatValue(table.sum), fontSize * 1.8) >
+            inner * 2
+            ? 0
+            : inner,
+          table.sum,
+          props.centerLabel || props.metric || "",
+          fontSize,
+          input.formatValue,
+        )
+      : centerCaptionLabel(cx, cy, inner, props.centerLabel ?? "", fontSize)),
   );
   return sceneOf(ctx, {
     marks,

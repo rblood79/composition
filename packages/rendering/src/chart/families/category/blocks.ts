@@ -546,7 +546,8 @@ export function skylineScene(ctx: CategoryContext) {
   const frontRate = props.frontRate ?? "label";
   // 작은 상자에서는 띠 · 보조 라벨 자리가 그림을 밀어낸다 — 그림 높이가 글자 12 줄보다 낮으면 뺀다.
   const roomy = outer.h >= fontSize * 12;
-  const strip = frontRate === "strip" && hasFront && roomy;
+  // 띠는 범례와 함께 세로를 더 쓴다 — 글자 18 줄보다 낮은 상자 (320 × 180) 에서는 주 그림이 납작해져 뺀다.
+  const strip = frontRate === "strip" && hasFront && outer.h >= fontSize * 18;
   const frontLabel =
     hasFront &&
     frontRate === "label" &&
@@ -633,10 +634,15 @@ export function skylineScene(ctx: CategoryContext) {
     // 눈금 간격이 글자보다 좁으면 (작은 상자) 맨 아래 · 맨 위만 글자를 단다.
     const tickGap =
       L.ticks.length > 1 ? (L.ticks[1] - L.ticks[0]) * L.k : Infinity;
+    // 맨 아래 · 맨 위도 글자 한 줄보다 가까우면 맨 위 (규모) 만.
+    const spanFits =
+      ((L.ticks.at(-1) ?? 0) - (L.ticks[0] ?? 0)) * L.k >= fontSize * 1.2;
     for (const [i, t] of L.ticks.entries()) {
       const ty = r2(L.wallBase - t * L.k);
       const labeled =
-        tickGap >= fontSize * 1.2 || i === 0 || i === L.ticks.length - 1;
+        tickGap >= fontSize * 1.2 ||
+        i === L.ticks.length - 1 ||
+        (i === 0 && spanFits);
       grid.push({
         kind: "line",
         x1: r2(L.wallX[0]),

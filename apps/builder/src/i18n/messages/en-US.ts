@@ -202,6 +202,7 @@ const catalog: TranslationKeys = {
     Spotlight: "Spotlight",
     Pointer: "Pointer",
     "Gradient Fill": "Gradient Fill",
+    Bars: "Bars",
     "Curved Bars": "Curved Bars",
     "Word Spacing": "Word Spacing",
     "Line Through Zeros": "Line Through Zeros",

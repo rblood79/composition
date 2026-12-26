@@ -75,7 +75,11 @@ const sceneOf = (
   rows?: ChartRow[],
   size = SIZE,
 ): ChartScene => {
-  const s = sampled(type, patch);
+  // funnel 의 묶음 글자 배치를 본다 — 새 차트의 split 배치는 `adr352FunnelSplit.test.ts`.
+  const s = sampled(
+    type,
+    type === "funnel" ? { stageLabelPosition: "middle", ...patch } : patch,
+  );
   return categoryFamily.buildScene(
     s.props,
     rows ?? s.rows,

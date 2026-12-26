@@ -179,7 +179,7 @@ const NOT_GAUGE_RING = {
     { key: "shape", oneOf: ["arc", "semi", "ticks"] },
   ],
 };
-/** gauge 의 눈금 모양 (`shape: ticks`) 이 아닌 차트 — 눈금은 호 두께를 읽지 않는다. */
+/** gauge 의 눈금 모양 (`shape` ticks · semi) 이 아닌 차트 — 눈금은 호 두께를 읽지 않는다. */
 const NOT_GAUGE_TICKS = {
   any: [
     {
@@ -188,7 +188,7 @@ const NOT_GAUGE_TICKS = {
         (type) => type !== "gauge",
       ),
     },
-    { key: "shape", oneOf: ["arc", "semi", "ring"] },
+    { key: "shape", oneOf: ["arc", "ring"] },
     { key: "shape", truthy: false },
   ],
 };
@@ -369,13 +369,20 @@ export const chartBinding: PrimitiveBinding = {
           { value: "line", label: "Line", visibleWhen: SPARKLINE },
           {
             value: "bar",
-            label: "Bar",
+            label: "Bars",
             visibleWhen: {
               key: "chartType",
-              oneOf: ["sparkline", "histogram"],
+              oneOf: ["sparkline", "histogram", "radialColumn"],
             },
           },
-          { value: "dots", label: "Dots", visibleWhen: HISTOGRAM },
+          {
+            value: "dots",
+            label: "Dots",
+            visibleWhen: {
+              key: "chartType",
+              oneOf: ["histogram", "radialColumn"],
+            },
+          },
           { value: "step", label: "Step", visibleWhen: HISTOGRAM },
           { value: "box", label: "Box", visibleWhen: BOX },
           { value: "violin", label: "Violin", visibleWhen: BOX },
@@ -544,6 +551,8 @@ export const chartBinding: PrimitiveBinding = {
           { value: "top", label: "Top" },
           { value: "middle", label: "Middle" },
           { value: "bottom", label: "Bottom" },
+          // 값 위 · 전환율 가운데 · 이름 아래 (참조 funnel).
+          { value: "split", label: "Split" },
         ],
         visibleWhen: readingIs("stageLabelPosition"),
       },
@@ -1427,7 +1436,7 @@ export const chartBinding: PrimitiveBinding = {
           {
             when: {
               key: "chartType",
-              oneOf: ["radialColumn", "bar", "area", "radar"],
+              oneOf: ["radialColumn", "bar", "area", "radar", "radialArea"],
             },
             value: true,
           },
@@ -1439,7 +1448,18 @@ export const chartBinding: PrimitiveBinding = {
         kind: "boolean",
         label: "Curved Bars",
         section: "appearance",
-        visibleWhen: readingIs("curvedBars"),
+        // 점열은 막대 옆선이 없다.
+        visibleWhen: {
+          all: [
+            readingIs("curvedBars"),
+            {
+              any: [
+                { key: "shape", equals: "bar" },
+                { key: "shape", truthy: false },
+              ],
+            },
+          ],
+        },
       },
       wordPadding: {
         kind: "number",

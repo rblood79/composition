@@ -119,6 +119,8 @@ function drawnKey(scene: ChartScene): string | undefined {
 const UNITLESS: Partial<Record<FamilyChartType, (mark: Mark) => boolean>> = {
   // 색 단계 범례 띠 (`legendGradient`) — 그림 밖, 범례.
   heatmap: (mark) => mark.kind === "path" && mark.fillGradient !== undefined,
+  // 육지 — 데이터가 아닌 바탕 (옅은 계열 색).
+  map: (mark) => mark.kind === "path" && mark.fillOpacity !== 1,
 };
 
 /** 기본 sample 이 끈 표식 (옵션으로만 그린다) — 같은 불변식. */
