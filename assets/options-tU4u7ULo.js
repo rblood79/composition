@@ -1,0 +1,1 @@
+function e(e,t){let n=[];return e.forEach((e,r)=>{let i=t?e.parts:void 0;i?.length?i.forEach((e,t)=>n.push({target:r,part:t,key:e.selectKey})):n.push({target:r,...e.selectKey===void 0?{}:{key:e.selectKey}})}),n}function t(e,t,n){let r=-1;for(let i=0;i<e.length;i++){let a=e[i];if(a.target===t&&(r<0&&(r=i),a.part===n))return i}return r}export{e as n,t};

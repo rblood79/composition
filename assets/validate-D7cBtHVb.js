@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-9t1UGpMC.js";
