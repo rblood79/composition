@@ -3561,9 +3561,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "slot": "description",
       "children": "Card description text goes here."
     },
-    "visual": {
-      "color": "#49454f"
-    }
+    "visual": {}
   },
   {
     "id": "lib:template:component-card__footer",
