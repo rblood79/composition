@@ -1914,8 +1914,14 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         default: "dodged",
         options: [
-          { value: "dodged", label: "Dodged" },
-          { value: "stacked", label: "Stacked" },
+          // radial 은 여러 계열의 호를 늘 쌓아 `dodged` 와 `stacked` 가 같은 그림이다 — 고를 수 있는 것은 뒤 하나
+          //   (사용자 결정 2026-12-26). 저장값 `dodged` 는 `Stacked` 로 읽힌다 (`aliases`).
+          {
+            value: "dodged",
+            label: "Dodged",
+            visibleWhen: { key: "chartType", notEquals: "radial" },
+          },
+          { value: "stacked", label: "Stacked", aliases: ["dodged"] },
           { value: "expand", label: "Stacked 100%" },
         ],
         // radar (ADR-207 R8) · line 은 무시한다 — line 은 값을 쌓지 않아 축만 누적 범위가 되면 선이
@@ -2328,6 +2334,26 @@ export const chartBinding: PrimitiveBinding = {
           all: [readingIs("tickLabels"), { key: "showAxis", truthy: true }],
         },
       },
+      // 눈금 글자를 한쪽 화면 축에만 (ADR-352 — 저장 키 `tickLabelAxis`, 미지정 = 두 축).
+      tickLabelAxis: {
+        kind: "enum",
+        label: "Tick Label Axis",
+        section: "appearance",
+        options: [
+          { value: "both", label: "Both" },
+          { value: "x", label: "X" },
+          { value: "y", label: "Y" },
+        ],
+        defaultWhen: [{ when: readingIs("tickLabelAxis"), value: "both" }],
+        visibleWhen: {
+          all: [
+            readingIs("tickLabelAxis"),
+            { key: "showAxis", truthy: true },
+            // 값이 없으면 켬이다 — 끈 것만 가린다.
+            { key: "tickLabels", notEquals: false },
+          ],
+        },
+      },
       // 범주 글자만 줄인다 (숫자 · 시간 눈금은 그대로 — axes.ts `tickLabel`). 0 = 줄이지 않음.
       ellipsisLength: {
         kind: "number",
@@ -2434,6 +2460,27 @@ export const chartBinding: PrimitiveBinding = {
           ],
         },
       },
+      // 값 눈금 수 (ADR-352 — 저장 키 `tickDensity`, 미지정 = 눈금 간격 px 로만). `few` 의 상한은 rule
+      //   `chart.valueTickLimit`. 새로 넣는 line · area · bar · scatter 는 `few` 로 시작한다 (사용자 결정 2026-12-26).
+      tickDensity: {
+        kind: "enum",
+        label: "Value Ticks",
+        section: "appearance",
+        default: "auto",
+        options: [
+          { value: "auto", label: "Auto" },
+          { value: "few", label: "Few" },
+        ],
+        visibleWhen: {
+          all: [
+            readingIs("tickDensity"),
+            { key: "tickSpacing", truthy: false },
+            {
+              any: [{ key: "showAxis", truthy: true }, gridShown],
+            },
+          ],
+        },
+      },
       gridDirection: {
         kind: "enum",
         label: "Grid Direction",
@@ -2449,7 +2496,7 @@ export const chartBinding: PrimitiveBinding = {
         },
       },
       // 가로 격자선의 좌우 끝 흐림 (ADR-352 Phase 1-C — 저장 키 `gridFade`, 미지정 = 없음). 구간 비율은 rule
-      //   `chart.gridFade`. 새로 넣는 line · area · bar · scatter 는 켜고 시작한다 (`initial` — 사용자 결정 2026-12-25).
+      //   `chart.gridFade`. 새로 넣는 line · area · bar · scatter · 가로 격자 family 는 켜고 시작한다 (`initial` — 사용자 결정 2026-12-25).
       //   가로선이 없는 방향 (`gridDirection: x`) 에서는 효과가 없어 칸을 내지 않는다.
       gridFade: {
         kind: "boolean",
@@ -2460,10 +2507,43 @@ export const chartBinding: PrimitiveBinding = {
           all: [
             readingIs("gridFade"),
             gridShown,
+            // 격자 방향은 직교 4 종만 읽는다 — `x` 는 세로선뿐이라 효과가 없다.
             {
               any: [
+                {
+                  key: "chartType",
+                  oneOf: [
+                    "lollipop",
+                    "pareto",
+                    "waterfall",
+                    "marimekko",
+                    "histogram",
+                    "box",
+                    "candlestick",
+                  ],
+                },
                 { key: "gridDirection", oneOf: ["all", "y"] },
                 { key: "gridDirection", truthy: false },
+              ],
+            },
+            // 가로 방향 lollipop · waterfall 은 값 격자가 세로선이라 효과가 없다.
+            {
+              any: [
+                { key: "orientation", notEquals: "horizontal" },
+                {
+                  key: "chartType",
+                  oneOf: [
+                    "bar",
+                    "line",
+                    "area",
+                    "scatter",
+                    "pareto",
+                    "marimekko",
+                    "histogram",
+                    "box",
+                    "candlestick",
+                  ],
+                },
               ],
             },
           ],

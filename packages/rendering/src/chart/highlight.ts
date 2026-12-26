@@ -83,6 +83,12 @@ export function hasHighlight(raw: unknown): boolean {
   return highlightList(raw).length > 0;
 }
 
+/** 저장 값이 항목 이름만인가 — 방식 (`none` · `max` …) 이 섞여 있지 않고 비어 있지 않다. */
+export function highlightsNamesOnly(raw: unknown): boolean {
+  const list = highlightList(raw);
+  return list.length > 0 && list.every((item) => !MODES.has(item));
+}
+
 /**
  * 강조할 항목 인덱스. `labels` 는 항목 이름 (이름으로 고를 때), `values` 는 max · min 비교 값. 지정이
  * 없으면 `fallback` (종류마다 ztd 와 같은 기본) 을 쓴다. 같은 이름이 여럿이면 전부.

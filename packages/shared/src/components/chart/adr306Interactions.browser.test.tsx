@@ -412,6 +412,12 @@ describe("ADR-306 Phase 6 — candlestick (family host) · 보내기", () => {
           host!.querySelector("[data-chart-interaction] rect"),
         ).not.toBeNull(),
       );
+      // 겹침 layer 의 글자도 차트 글자 크기다 (화면의 font-size 를 물려받지 않는다).
+      host!.style.fontSize = "20px";
+      const label = host!.querySelector("[data-chart-interaction] text")!;
+      expect(parseFloat(getComputedStyle(label).fontSize)).toBe(
+        resolveChartMetrics(resolveComponentRule("Chart")?.chart).fontSize,
+      );
     },
   );
 });

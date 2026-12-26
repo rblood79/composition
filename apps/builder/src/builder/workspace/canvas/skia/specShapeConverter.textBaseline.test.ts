@@ -9,7 +9,7 @@ import { getLabelLineHeight, type Shape } from "@composition/rendering";
 import { specShapesToSkia } from "./specShapeConverter";
 
 const textAt = (
-  baseline: "top" | "bottom" | "middle",
+  baseline: "top" | "bottom" | "middle" | "hanging",
 ): Extract<Shape, { type: "text" }> => ({
   type: "text",
   x: 10,
@@ -33,6 +33,14 @@ describe("specShapesToSkia — 글자 baseline", () => {
   it("bottom 은 y 가 글자 baseline — 줄 상자 가운데가 y 위 0.35em", () => {
     expect(paddingTopOf(textAt("bottom"))).toBeCloseTo(
       50 - getLabelLineHeight(11) / 2 - 11 * 0.35,
+      5,
+    );
+  });
+
+  it("hanging 은 y 가 DOM hanging 기준선 — alphabetic baseline 이 y 아래 0.76em", () => {
+    // 줄 상자 가운데는 alphabetic baseline 위 0.35em 이므로 y 아래 (0.76 − 0.35)em.
+    expect(paddingTopOf(textAt("hanging"))).toBeCloseTo(
+      50 + 11 * (0.76 - 0.35) - getLabelLineHeight(11) / 2,
       5,
     );
   });

@@ -44,3 +44,20 @@ describe("ADR-306 — 종류 변경 patch", () => {
     });
   });
 });
+
+describe("ADR-352 — 종류 변경 patch 의 X 스케일", () => {
+  const rows = [{ category: "2026-05-04", value: 12, series: "A" }];
+
+  it("시간 스케일의 Scatter 를 Bar 로 바꾸면 스케일을 끄고, 돌아오면 다시 세운다", () => {
+    const away = chartTypeChangePatch(
+      { chartType: "scatter", dimensionScale: "time" },
+      "bar",
+      rows,
+    );
+    // 지우지 않고 적는다 — 지우면 컴포넌트의 instance 가 원본의 `time` 을 물려받아 빈 차트가 된다.
+    expect(away).toEqual({ chartType: "bar", dimensionScale: "category" });
+    expect(chartTypeChangePatch({ chartType: "bar" }, "scatter", rows)).toEqual(
+      { chartType: "scatter", dimensionScale: "time" },
+    );
+  });
+});

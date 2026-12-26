@@ -32,6 +32,7 @@ import {
   chartNumberText,
   chartTickCount,
   chartValueTicks,
+  limitTicks,
   legendColorsByCategory,
   resolveChartLayout,
 } from "./layout";
@@ -172,6 +173,7 @@ function linearAxisModel(
   count: number,
   /** x 세로선 값 (5단계 D5a) — 선이 늘 plot 안에 오도록 범위에 넣는다. */
   includes: readonly number[] = [],
+  limit?: number,
 ): TickResult | undefined {
   if (positions.length === 0) return undefined;
   let min = Number.POSITIVE_INFINITY;
@@ -184,7 +186,7 @@ function linearAxisModel(
     min -= 1;
     max += 1;
   }
-  return niceTicks(min, max, count);
+  return limitTicks(count, limit, (n) => niceTicks(min, max, n));
 }
 
 /** ADR-217 P1 — 설정 오류 모델의 budget: 넘침 없음 · 변환 없음 (`resolveDisplayBudget` 을 거치지 않는다). */
@@ -473,12 +475,19 @@ export function resolveChartModel(
   const ticks =
     transformed === input
       ? baseLayout.ticks
-      : chartValueTicks(
-          props,
-          transformed,
-          baseLayout.stackMode,
-          valueIncludes(presentation, props, baseLayout.stackMode, transformed),
-          baseLayout.tickCount,
+      : limitTicks(baseLayout.tickCount, baseLayout.tickLimit, (count) =>
+          chartValueTicks(
+            props,
+            transformed,
+            baseLayout.stackMode,
+            valueIncludes(
+              presentation,
+              props,
+              baseLayout.stackMode,
+              transformed,
+            ),
+            count,
+          ),
         );
   // 숫자 글자의 소수 자리는 **최종 눈금**의 자리다 — 원본 축의 자리로 적으면 집계 뒤 작은 값 (1 과 0.0001 을
   //   최솟값으로 묶은 축) 의 눈금 · 툴팁이 전부 「0」 이 된다 (Codex 판독 2026-12-01).
@@ -614,6 +623,7 @@ export function resolveChartModel(
             !baseLayout.horizontal,
           ),
           referenceXValues(presentation),
+          baseLayout.tickLimit,
         )
       : undefined;
   const parseFailed = input.parseFailures ?? 0;

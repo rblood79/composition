@@ -9,6 +9,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { radius } from "../../primitives/radius";
+import { SKIA_PRIMITIVES } from "../../renderers/skiaPrimitives";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -18,7 +19,7 @@ import { familyBarStyle } from "../families/category/common";
 import { barRangeLine, chartBarStyle } from "../marks/bar";
 import { buildDotMarks, chartDotRing } from "../marks/dots";
 import { resolveChartMetrics } from "../metrics";
-import { loadChartFamily } from "../families/registry";
+import { getChartFamily, loadChartFamily } from "../families/registry";
 import type {
   ChartMetrics,
   ChartProps,
@@ -366,5 +367,74 @@ describe("ADR-352 산점도 점 — 바깥 고리", () => {
       { pointRing: 2 },
     );
     for (const mark of dots(drawn)) expect(subpaths(mark)).toBe(3);
+  });
+});
+
+describe("ADR-352 막대 모서리 — sparkline 막대도 테마를 따른다", () => {
+  beforeAll(async () => {
+    await loadChartFamily("category");
+  });
+
+  /** 첫 막대 path 의 모서리 반지름 (path 의 호 · 곡선이 없으면 0). */
+  const corner = (barRadius: number): boolean => {
+    const family = getChartFamily("category")!;
+    const drawn = computeChartScene(
+      {
+        ...CHART_DEFAULT_PROPS,
+        ...family.sampleProps("sparkline"),
+        chartType: "sparkline",
+        shape: "bar",
+      },
+      family.sample("sparkline"),
+      { width: 480, height: 200 },
+      { ...CHART_DEFAULT_METRICS, barRadius },
+    );
+    const paths = drawn.marks.filter(
+      (mark): mark is PathMark => mark.kind === "path",
+    );
+    expect(paths.length).toBeGreaterThan(5);
+    return paths.some((mark) => /[AQC]/.test(mark.d));
+  };
+
+  it("테마 모서리 0 이면 직각, 0 보다 크면 둥글다", () => {
+    expect(corner(0)).toBe(false);
+    expect(corner(4)).toBe(true);
+  });
+});
+
+describe("ADR-352 누적 막대의 값 끝 선 — 끝 모양은 평평하다", () => {
+  const props: Partial<ChartProps> = {
+    chartType: "bar",
+    stackType: "stacked",
+    color: "series",
+  };
+
+  it("scene 의 값 끝 선 표식이 butt 를 싣고, Canvas 도형도 butt 다 (DOM 막대 host 와 같은 끝)", () => {
+    const drawn = scene(props);
+    const ends = drawn.marks.filter(
+      (mark): mark is PathMark =>
+        mark.kind === "path" && mark.strokeSeries !== undefined,
+    );
+    expect(ends.length).toBeGreaterThan(0);
+    for (const mark of ends) expect(mark.strokeCap).toBe("butt");
+    const shapes = SKIA_PRIMITIVES.chart_scene!({
+      props: {
+        ...CHART_DEFAULT_PROPS,
+        ...props,
+        data: ROWS,
+        _containerWidth: SIZE.width,
+        _containerHeight: SIZE.height,
+      },
+      size: { height: SIZE.height } as never,
+      visual: undefined,
+      paint: {} as never,
+      style: undefined,
+    })!;
+    const strokes = shapes.filter(
+      (shape) => shape.type === "path" && shape.stroke !== undefined,
+    );
+    expect(strokes.length).toBe(ends.length);
+    for (const shape of strokes)
+      expect((shape as { strokeCap?: string }).strokeCap).toBe("butt");
   });
 });

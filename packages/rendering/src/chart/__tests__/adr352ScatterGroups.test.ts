@@ -10,6 +10,8 @@ import {
   CHART_DEFAULT_PROPS,
   computeChartScene,
 } from "../computeChartScene";
+import { createChartInitialProps } from "../authoring";
+import { chartTypeScalePatch, reconcileChartRoles } from "../roles";
 import { chartPointGroupsOn, chartTooltipOnTop } from "../hoverKinds";
 import { activeDotGlyphPath, buildDotMarks, chartDotRing } from "../marks/dots";
 import { timePointFormat } from "../timeAxis";
@@ -435,5 +437,202 @@ describe("ADR-352 가리킨 산점도 점의 표식", () => {
         width: ring.width * scale,
       })!.d,
     );
+  });
+});
+
+// 사용자 요청 2026-12-25 「새 Scatter 의 예시 데이터를 날짜로 바꿔줘」 — 놓자마자 날짜 묶음이 보인다.
+describe("ADR-352 새 Scatter 의 표본 — 날짜", () => {
+  const { data, ...initial } = createChartInitialProps("scatter");
+
+  it("시간 스케일로 시작하고 행의 X 는 날짜다 — 두 계열이 같은 날짜를 갖는다", () => {
+    expect(initial.dimensionScale).toBe("time");
+    const dates = (series: string) =>
+      data.filter((row) => row.series === series).map((row) => row.category);
+    for (const date of dates("A"))
+      expect(String(date)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(dates("B")).toEqual(dates("A"));
+  });
+
+  it("놓은 그대로 그리면 진단 없이 날짜마다 두 계열이 한 대상이다", () => {
+    const scene = computeChartScene(initial as ChartProps, data, SIZE);
+    expect(scene.diagnostics ?? []).toEqual([]);
+    const targets = scene.targets ?? [];
+    expect(targets.length).toBe(new Set(data.map((row) => row.category)).size);
+    for (const target of targets) {
+      expect(target.entries).toHaveLength(2);
+      expect(target.axisLabel).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+    }
+  });
+});
+
+// 새 Scatter 가 시간 스케일로 시작하므로, 데이터를 연결 · 해제하면 X 의 스케일이 원천의 열을 따른다 — 숫자만 있는
+//   원천이 「No data」 가 되지 않는다.
+describe("ADR-352 산점도 — 원천을 바꾸면 X 스케일이 열을 따른다", () => {
+  const scatter = { chartType: "scatter", dimensionScale: "time" } as const;
+  const number = (key: string) => ({ key, type: "number" as const });
+  const date = (key: string) => ({ key, type: "date" as const });
+
+  it("날짜 열이 없는 원천 — 숫자 스케일로 바꾸고 X · Y 를 숫자 열로 잡는다", () => {
+    const patch = reconcileChartRoles({
+      props: scatter,
+      columns: [number("price"), number("stock")],
+    });
+    expect(patch.dimensionScale).toBe("category");
+    expect(patch.dimension).toBe("price");
+    expect(patch.metric).toBe("stock");
+  });
+
+  // 사용자 결정 2026-12-25 「권장안 대로」 — 산점도는 두 수치의 관계다: 숫자 열이 둘 이상이면 날짜 열이 있어도 숫자,
+  //   지금 스케일 (새 차트의 시간 · 앞 원천이 정한 숫자) 과 무관하다.
+  it("숫자 열이 둘 이상이면 날짜 열이 있어도 숫자 스케일 — 지금 스케일과 무관하게 같다", () => {
+    const columns = [number("sales"), date("day"), number("visits")];
+    for (const props of [scatter, { chartType: "scatter" } as const]) {
+      const patch = reconcileChartRoles({ props, columns });
+      expect(patch.dimensionScale ?? "category").toBe("category");
+      expect(patch.dimension).toBe("sales");
+      expect(patch.metric).toBe("visits");
+    }
+  });
+
+  it("행 식별 열 (`id` · 컬렉션의 키 필드) 은 숫자 열로 세지 않고 자동으로 고르지 않는다", () => {
+    const measures = reconcileChartRoles({
+      props: scatter,
+      columns: [number("id"), number("price"), number("stock"), date("day")],
+    });
+    expect(measures.dimension).toBe("price");
+    expect(measures.metric).toBe("stock");
+    // 식별 열을 빼면 숫자가 하나 — 날짜가 X 다.
+    const dated = reconcileChartRoles({
+      props: { chartType: "scatter" },
+      columns: [
+        number("id"),
+        { key: "partNo", type: "number" as const, identifier: true },
+        date("day"),
+        number("hours"),
+      ],
+    });
+    expect(dated.dimensionScale).toBe("time");
+    expect(dated.dimension).toBe("day");
+    expect(dated.metric).toBe("hours");
+  });
+
+  it("막대도 식별 열을 값으로 고르지 않는다 — 다른 숫자 열이 없을 때만", () => {
+    const columns = [
+      number("id"),
+      { key: "name", type: "string" as const },
+      number("price"),
+    ];
+    expect(
+      reconcileChartRoles({ props: { chartType: "bar" }, columns }).metric,
+    ).toBe("price");
+    expect(
+      reconcileChartRoles({
+        props: { chartType: "bar" },
+        columns: columns.slice(0, 2),
+      }).metric,
+    ).toBe("id");
+  });
+
+  it("X 로 읽히는 열이 숫자면 숫자 스케일, 날짜면 시간 스케일 (해제해 표본으로 돌아갈 때 포함)", () => {
+    const numeric = reconcileChartRoles({
+      props: scatter,
+      columns: [number("category"), number("value"), date("day")],
+    });
+    expect(numeric.dimensionScale).toBe("category");
+    const dated = reconcileChartRoles({
+      props: { chartType: "scatter" },
+      columns: [date("category"), number("value")],
+      sample: {},
+    });
+    expect(dated.dimensionScale).toBe("time");
+  });
+
+  // 독립 확인 (2026-12-25) — 숫자 표에 연결한 채로 날짜 표로 바꾸면 숫자 스케일에 남아 차트가 비었다.
+  it("읽히던 X 열이 새 원천에 없고 숫자 열이 하나뿐이면 날짜 열이 X 다 — 지금 숫자 스케일이어도", () => {
+    const patch = reconcileChartRoles({
+      props: {
+        chartType: "scatter",
+        dimension: "flightHours",
+        metric: "wear",
+      },
+      columns: [date("day"), number("hours")],
+    });
+    expect(patch.dimensionScale).toBe("time");
+    expect(patch.dimension).toBe("day");
+    expect(patch.metric).toBe("hours");
+  });
+
+  it("산점도가 아니면 스케일을 건드리지 않는다", () => {
+    const patch = reconcileChartRoles({
+      props: { chartType: "line", dimensionScale: "time" },
+      columns: [{ key: "name", type: "string" }, number("price")],
+    });
+    expect("dimensionScale" in patch).toBe(false);
+  });
+});
+
+// 판독 (2026-12-25) — 새 Scatter 의 시간 스케일이 종류를 바꿔도 남아 Bar · Pie · Radar 가 비었다.
+describe("ADR-352 산점도 — 종류를 바꿀 때의 X 스케일", () => {
+  const { data, ...initial } = createChartInitialProps("scatter");
+  const props = initial as unknown as Record<string, unknown>;
+
+  it("새 Scatter 를 시간 스케일을 못 읽는 종류로 바꾸면 지운다 — 그 종류가 그려진다", () => {
+    for (const chartType of ["bar", "pie", "radar", "radial", "waffle"]) {
+      const patch = chartTypeScalePatch(props, chartType, data);
+      // (적은 값이다 — 지우면 instance 가 원본의 `time` 을 물려받는다.)
+      expect(patch.dimensionScale).toBe("category");
+    }
+    for (const chartType of ["line", "area"])
+      expect(chartTypeScalePatch(props, chartType, data)).toEqual({});
+    const bar = computeChartScene(
+      {
+        ...initial,
+        ...{ dimensionScale: undefined },
+        chartType: "bar",
+      } as never,
+      data,
+      SIZE,
+    );
+    expect(bar.empty).toBe(false);
+  });
+
+  it("Scatter 로 돌아오면 X 가 날짜일 때만 시간 스케일을 다시 세운다", () => {
+    expect(chartTypeScalePatch({ chartType: "bar" }, "scatter", data)).toEqual({
+      dimensionScale: "time",
+    });
+    expect(
+      chartTypeScalePatch({ chartType: "bar" }, "scatter", [
+        { category: "Mon", value: 1 },
+      ]),
+    ).toEqual({});
+  });
+});
+
+// 판독 (2026-12-25) — `size` 열은 크기 역할이 가져가므로 X · Y 후보로 세지 않는다.
+describe("ADR-352 산점도 — 크기 열 · 식별 열이 섞인 원천", () => {
+  const number = (key: string) => ({ key, type: "number" as const });
+  const props = { chartType: "scatter", dimensionScale: "time" } as const;
+
+  it("id · size · price — 식별 열이 X 이고 price 가 Y 다 (식별 열이 Y 가 되지 않는다)", () => {
+    const patch = reconcileChartRoles({
+      props,
+      columns: [number("id"), number("size"), number("price")],
+    });
+    expect(patch.dimension).toBe("id");
+    expect(patch.metric).toBe("price");
+  });
+
+  it("날짜 열이 있으면 X = 날짜, Y = price", () => {
+    const patch = reconcileChartRoles({
+      props,
+      columns: [
+        number("id"),
+        number("size"),
+        number("price"),
+        { key: "day", type: "date" as const },
+      ],
+    });
+    expect(patch.dimension).toBe("day");
+    expect(patch.metric).toBe("price");
   });
 });

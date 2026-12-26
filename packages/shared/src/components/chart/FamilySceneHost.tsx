@@ -688,6 +688,7 @@ export function FamilySceneHost({
             width={size.width}
             height={size.height}
             style={{
+              fontSize: metrics.fontSize,
               position: "absolute",
               left: 0,
               top: 0,

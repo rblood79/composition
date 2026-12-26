@@ -721,6 +721,11 @@ export interface ChartProps {
   tickLines?: boolean;
   /** 눈금 글자 (기본 true — reaviz `LinearAxisTickSeries` `label`). 끄면 그 여백도 없다. */
   tickLabels?: boolean;
+  /**
+   * 눈금 글자를 한쪽 화면 축에만 (ADR-352 — `x` 가로 · `y` 세로, `gridDirection` 과 같은 어휘). 미지정 · `both` = 두
+   * 축. `tickLabels: false` 가 우선이다.
+   */
+  tickLabelAxis?: "both" | "x" | "y";
   /** 격자선 방향 (기본 all — reaviz `Gridline` `direction`: x = x 눈금의 세로선, y = y 눈금의 가로선). */
   gridDirection?: ChartGridDirection;
   /**
@@ -736,6 +741,11 @@ export interface ChartProps {
   yAxisPosition?: ChartAxisPosition;
   /** 값 축 눈금 하나당 px (기본 0 = 세로 30 · 가로 75 — reaviz `LinearAxisTickSeries` `tickSize`). */
   tickSpacing?: number;
+  /**
+   * 값 눈금 수 (ADR-352 — `few` = rule `chart.valueTickLimit` 개를 넘지 않는다, 미지정 · `auto` = 눈금 간격 px 로만).
+   * `tickSpacing` 을 적으면 그 값이 이긴다.
+   */
+  tickDensity?: "auto" | "few";
   /**
    * 범주 X 축 눈금 글자 회전 (기본 auto — reaviz `LinearAxisTickLabel` `rotation`: true = 가장 넓은 글자가 칸을 넘으면
    * -30° 씩, 숫자 = 그 각도). none = 돌리지 않는다 (솎기만), 각도 = 늘 그만큼. 세로 방향 범주 축만 읽는다 (2단계 D2b).
@@ -1010,6 +1020,8 @@ export interface ChartMetrics {
   edgeFade: number;
   /** 격자 끝 흐림 (`ChartProps.gridFade`) 의 한쪽 구간 — 그림 영역 가로 길이 대비 비율 (0 ~ 0.5). */
   gridFade: number;
+  /** `tickDensity: few` 의 값 눈금 상한 개수. */
+  valueTickLimit: number;
   /**
    * 면 차트 채움의 세로 명암 (사용자 결정 2026-12-25 — 참조 area: 값 쪽 끝 0.3 → 바닥선 0, 아래로 흐려진다).
    * `peak` = 값 쪽 끝 (바닥선에서 가장 먼 곳) 의 불투명도, `base` = 바닥선의 불투명도. 균일 채움
@@ -1307,6 +1319,8 @@ export interface PathMark extends MarkSelection {
   /** 선 팔레트 인덱스 (없으면 긋지 않음) */
   strokeSeries?: number;
   strokeWidth?: number;
+  /** 선의 끝 모양 — 없으면 round. 막대의 값 끝 선은 `butt` (곧은 변 밖으로 반 두께 나오지 않는다). */
+  strokeCap?: "butt";
   /**
    * 선만 따로 긋는 path (면 차트의 위 경계선). 있으면 `d` 는 채우기만, 선은 이 path 로 긋는다 —
    * 닫힌 `d` 를 그으면 바닥 · 옆 변에도 선이 생긴다.

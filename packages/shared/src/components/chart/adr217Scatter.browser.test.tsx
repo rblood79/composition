@@ -42,6 +42,8 @@ function mount(extra: Partial<ChartProps> & { data?: unknown } = {}) {
   root.render(
     <Chart
       {...createChartInitialProps("scatter")}
+      // (행이 숫자 x 다 — 새 Scatter 의 시간 스케일을 뺀다.)
+      dimensionScale={undefined}
       data={rows}
       dimension="x"
       metric="y"
@@ -57,6 +59,7 @@ function mount(extra: Partial<ChartProps> & { data?: unknown } = {}) {
 const sceneProps = (extra: Partial<ChartProps> = {}): ChartProps => ({
   ...CHART_DEFAULT_PROPS,
   ...createChartInitialProps("scatter"),
+  dimensionScale: undefined,
   chartType: "scatter",
   dimension: "x",
   metric: "y",

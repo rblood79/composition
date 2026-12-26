@@ -5,8 +5,9 @@
  * path 에 `fade` (두 점 + stop) 를 싣고 Canvas 는 칠 shader 에 곱하며 DOM 은 같은 stop 의 mask 를 씌운다 — 그래서 값은
  * 여기 (scene) 에서 고정한다. 미지정은 지금 그림이다 (`adr328Hc1` 의 이전 해시 대조).
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createChartInitialProps } from "../authoring";
+import { loadChartFamily } from "../families/registry";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -234,5 +235,51 @@ describe("ADR-352 끝 흐림 — 새 차트", () => {
     expect(createChartInitialProps("area").edgeFade).toBe("both");
     for (const type of ["bar", "scatter", "pie", "radar", "radial"] as const)
       expect("edgeFade" in createChartInitialProps(type)).toBe(false);
+  });
+});
+
+describe("ADR-352 끝 흐림 — 레이어", () => {
+  const rows: ChartRow[] = CATEGORIES.map((category, i) => ({
+    category,
+    value: 10 + i * 4,
+    target: 30 - i,
+    low: 2 + i,
+  }));
+  const layers = [
+    { id: "l", type: "line", value: "target" },
+    { id: "a", type: "area", value: "value" },
+    { id: "r", type: "area", value: "target", valueLow: "low" },
+  ] as ChartProps["layers"];
+  /** 레이어가 그린 계열 path — 선 · 면 · 범위 띠 (점은 빠진다). */
+  const drawn = (chartType: "line" | "area" | "bar", edgeFade?: "both") =>
+    computeChartScene(
+      { ...CHART_DEFAULT_PROPS, chartType, layers, edgeFade },
+      rows,
+      SIZE,
+      CHART_DEFAULT_METRICS,
+    ).marks.filter(
+      (mark): mark is PathMark =>
+        mark.kind === "path" &&
+        (mark.strokeSeries !== undefined || mark.fillSeries !== undefined),
+    );
+
+  beforeAll(async () => {
+    await loadChartFamily("category");
+  });
+
+  it.each(["line", "area"] as const)(
+    "%s base — 레이어 선 · 면 · 범위 띠도 base 와 같은 stop",
+    (chartType) => {
+      const paths = drawn(chartType, "both");
+      // base 1 + 레이어 3.
+      expect(paths.length).toBeGreaterThanOrEqual(4);
+      for (const mark of paths) expect(mark.fade).toEqual(paths[0]!.fade);
+      expect(paths[0]!.fade).toBeDefined();
+      for (const mark of drawn(chartType)) expect("fade" in mark).toBe(false);
+    },
+  );
+
+  it("끝 흐림을 읽지 않는 base (bar) 의 레이어는 흐리지 않는다", () => {
+    for (const mark of drawn("bar", "both")) expect("fade" in mark).toBe(false);
   });
 });

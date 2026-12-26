@@ -135,6 +135,7 @@ const stored = (id) =>
       chartType: bare(props?.chartType),
       edgeFade: bare(props?.edgeFade),
       gridFade: bare(props?.gridFade),
+      tickLabelAxis: bare(props?.tickLabelAxis),
       shapeGradient: bare(props?.shapeGradient),
       hoverStyle: bare(props?.hoverStyle),
       tooltipPlacement: bare(props?.tooltipPlacement),
@@ -365,6 +366,40 @@ check(
 await select(bar, "Axis & Grid");
 await toggleGridFade();
 
+// 눈금 글자 축 (`tickLabelAxis`, 미지정 = 두 축) — Bar 패널에서 X 를 골라 둔 채로 다시 열기 · Publish · 코드 보기.
+await select(bar, "Axis & Grid");
+await chooseEnum("Tick Label Axis", "X");
+const axisX = await stored(bar);
+check(
+  "패널 「Tick Label Axis」 X 가 저장 값이 된다 (새 차트에는 없다)",
+  axisX.own.tickLabelAxis === "x" && fresh.bar.own.tickLabelAxis === undefined,
+  axisX.own,
+);
+await page.evaluate(() => document.activeElement?.blur?.());
+await page.locator("[data-canvas-container]").first().focus();
+await page.keyboard.press("Meta+z");
+await page.waitForTimeout(700);
+const axisUndone = await stored(bar);
+await page.keyboard.press("Meta+Shift+z");
+await page.waitForTimeout(700);
+const axisRedone = await stored(bar);
+check(
+  "눈금 글자 축의 undo 는 미지정, redo 는 x",
+  axisUndone.own.tickLabelAxis === undefined &&
+    axisRedone.own.tickLabelAxis === "x",
+  { axisUndone: axisUndone.own, axisRedone: axisRedone.own },
+);
+
+// 가로 격자를 그리는 family (Histogram) 도 격자 끝 흐림으로 시작한다.
+const histogram = await place("Histogram");
+await setFields(histogram, { isAnimationActive: false });
+const histogramFresh = await stored(histogram);
+check(
+  "새 Histogram 은 gridFade true 로 시작한다",
+  histogramFresh.own.gridFade === true,
+  histogramFresh.own,
+);
+
 // 면: 채움 명암 끔 (넓힌 `shapeGradient`) — 끝 흐림은 그대로 both
 await setFields(area, { shapeGradient: false });
 const areaSet = await stored(area);
@@ -393,6 +428,7 @@ check(
     // (격자 끝 흐림 — Bar 는 패널에서 끈 값, Line · Area 는 시작 값 그대로.)
     reopened.bar.own.gridFade === false &&
     reopened.line.own.gridFade === true &&
+    reopened.bar.own.tickLabelAxis === "x" &&
     reopened.area.own.gridFade === true,
   { areaSet: areaSet.own, reopened },
 );
@@ -419,7 +455,7 @@ const pub = await opened;
 await pub.waitForURL(/\/publish\//, { timeout: 20000 });
 pub.on("pageerror", (e) => errors.push(`publish: ${e}`));
 await pub.waitForFunction(
-  () => document.querySelectorAll(".react-aria-Chart").length === 3,
+  () => document.querySelectorAll(".react-aria-Chart").length === 4,
   undefined,
   { timeout: 30000 },
 );
@@ -463,6 +499,9 @@ const dom = await pub.evaluate(() => {
           ])
         : null,
       bars: chart.querySelectorAll(".recharts-rectangle").length,
+      texts: [...chart.querySelectorAll("svg text")].map((t) =>
+        (t.textContent ?? "").trim(),
+      ),
       // 격자 끝 흐림 — gradient 로 그은 가로 격자선의 수와 그 stop.
       fadedGrid: [...chart.querySelectorAll("[data-chart-line-fade]")].map(
         (line) => {
@@ -523,6 +562,21 @@ check(
   ) && dom[2].fadedGrid.length === 0,
   { line: dom[0]?.fadedGrid, bar: dom[2]?.fadedGrid },
 );
+const numeric = (texts) =>
+  (texts ?? []).filter((t) => /^[\d.,]+[kM]?$/.test(t));
+check(
+  "Publish: 눈금 글자 축 X 인 Bar 는 값 눈금 글자가 없고 범주 글자는 있다",
+  numeric(dom[2]?.texts).length === 0 &&
+    (dom[2]?.texts.length ?? 0) > 0 &&
+    numeric(dom[0]?.texts).length > 0,
+  { bar: dom[2]?.texts, line: dom[0]?.texts },
+);
+check(
+  "Publish: Histogram 의 가로 격자선도 좌우 10 % 가 풀린다",
+  (dom[3]?.fadedGrid.length ?? 0) > 1 &&
+    dom[3].fadedGrid.every((stops) => JSON.stringify(stops) === GRID_STOPS),
+  dom[3],
+);
 await pub.close();
 await page.bringToFront();
 
@@ -559,6 +613,10 @@ check(
   /gridFade=\{false\}/.test(code) && /gridFade(?!=\{false\})/.test(code),
   { lines: code.split("\n").filter((l) => /gridFade/.test(l)) },
 );
+
+check("코드 보기에 tickLabelAxis 가 나온다", /tickLabelAxis="x"/.test(code), {
+  lines: code.split("\n").filter((l) => /tickLabelAxis/.test(l)),
+});
 
 const failed = checks.filter((c) => !c.pass).length;
 writeFileSync(

@@ -318,7 +318,7 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
         kind: "text",
         x: r2(x),
         y: ys[k],
-        text: seriesLabel(grid.series[e.si], "series"),
+        text: seriesLabel(grid.series[e.si]),
         anchor: "start",
         baseline: "middle",
         role: "legend",

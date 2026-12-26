@@ -12,6 +12,9 @@ import {
   chartFieldRefs,
   FIELD_ID_PATH_JOIN,
   chartFamilyOf,
+  CHART_ROLE_KEYS,
+  chartRoleDef,
+  chartRoleUse,
   createChartInitialProps,
   getChartFamily,
   reconcileChartRoles,
@@ -23,6 +26,7 @@ import {
 import { referenceCellFields } from "../../../../../packages/shared/src/collections/referenceCells";
 import { catalogReferenceTargets } from "../../../../../packages/shared/src/catalog/runtime/referenceTargets";
 import { setFields } from "../../../../../packages/shared/src/catalog/commands";
+import { readPropSource } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
 import type {
   CatalogReader,
@@ -66,6 +70,9 @@ export function chartBindingColumns(
     ...result.map((field) => ({
       key: field.key,
       ...(ids.has(field.id) ? { id: field.id } : {}),
+      ...(field.id === collection.keyField
+        ? { identifier: true as const }
+        : {}),
       // 숫자 · 날짜 밖 (boolean · 목록 …) 은 글자 열로 고른다 (범주 · 계열 역할이 받는다).
       type: chartColumnTypeOfField(field.type) ?? "string",
     })),
@@ -103,7 +110,66 @@ export function chartPanelSourceColumns(
     : undefined;
 }
 
-/** 이 Chart 노드의 원천이 `binding` 으로 바뀔 때 역할 patch 명령 (바꿀 것이 없으면 undefined). */
+/** 역할 맞춤이 읽는 값 — 역할 밖에서는 종류 · 형태 · X 스케일 · 표본 행 · 레이어. */
+const RECONCILE_KEYS = [
+  "chartType",
+  "dataMode",
+  "dimensionScale",
+  "data",
+  "layers",
+  ...CHART_ROLE_KEYS,
+];
+
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+type LayerValues = { id?: unknown; value?: unknown; valueLow?: unknown };
+
+/** 연결이 비운 레이어 값 필드 (`""`) 를 물려받은 같은 id 레이어의 것으로 — 표본에서 읽힐 때만, 다른 칸은 그대로. */
+function restoredLayers(
+  layers: readonly unknown[],
+  inherited: readonly unknown[],
+  reads: (ref: unknown) => boolean,
+): unknown[] {
+  return layers.map((item) => {
+    const layer = item as LayerValues;
+    const from = inherited.find(
+      (other) => (other as LayerValues)?.id === layer?.id,
+    ) as LayerValues | undefined;
+    if (!layer || !from) return item;
+    const next = { ...layer };
+    for (const slot of ["value", "valueLow"] as const)
+      if (next[slot] === "" && reads(from[slot])) next[slot] = from[slot];
+    return next;
+  });
+}
+
+/** 컴포넌트의 instance 가 원본에서 물려받는 연결 — 자기 연결이 없으면 화면은 이것을 읽는다. */
+function inheritedBinding(
+  reader: CatalogReader,
+  entry: NodeEntry,
+): DataBindingRef | undefined {
+  const seen = new Set<string>();
+  let definitionId: string = entry.definitionId;
+  while (!definitionId.startsWith("lib:") && !seen.has(definitionId)) {
+    seen.add(definitionId);
+    const definition = reader.getEntry(definitionId as never);
+    if (definition?.kind !== "definition" || !definition.templateRootId) return;
+    const root = reader.getEntry(definition.templateRootId as never);
+    if (root?.kind !== "node") return;
+    if (root.binding) return root.binding;
+    definitionId = root.definitionId;
+  }
+  return undefined;
+}
+
+/**
+ * 이 Chart 노드의 원천이 `binding` 으로 바뀔 때 역할 patch 명령 (바꿀 것이 없으면 undefined).
+ *
+ * 값은 **보이는 값** (자기 값 ⊕ 물려받은 값) 으로 읽는다 — 컴포넌트의 instance 는 종류 · 표본 · 역할을 원본에서
+ * 물려받고, 자기 값만 읽으면 Scatter 사본을 Bar 로 본다. 지금 지정이 새 원천에서 읽히지 않으면 물려받은 지정이
+ * 읽히는 한 그것으로 돌아간다. 쓸 때는 원하는 값이 물려받은 값이면 자기 값을 지운다.
+ */
 export function chartBindingRolesCommand(
   reader: CatalogReader,
   nodeId: string,
@@ -111,23 +177,37 @@ export function chartBindingRolesCommand(
 ): CatalogCommand | undefined {
   const entry = reader.getEntry(nodeId as never) as NodeEntry | undefined;
   if (entry?.kind !== "node") return undefined;
-  const own: Record<string, unknown> = {};
-  for (const [key, write] of Object.entries(entry.props))
-    if (write.kind === "set") own[key] = write.value;
-  const chartType = (own.chartType ?? "bar") as ChartType;
+  const current: Record<string, unknown> = {};
+  const inherited: Record<string, unknown> = {};
+  for (const key of RECONCILE_KEYS) {
+    const reading = readPropSource(
+      reader,
+      { kind: "node", id: nodeId as never },
+      key,
+    );
+    if (reading.value !== undefined) current[key] = reading.value;
+    if (reading.inherited.value !== undefined)
+      inherited[key] = reading.inherited.value;
+  }
+  const chartType = (current.chartType ?? "bar") as ChartType;
+  const base: Record<string, unknown> = { ...current, chartType };
+  // 해제해도 원본이 연결돼 있으면 표본이 아니라 원본의 표를 읽는다.
+  const source = binding ?? inheritedBinding(reader, entry);
   let columns: ChartSourceColumn[] | undefined;
   let sample: Record<string, unknown> | undefined;
-  if (binding) {
+  if (source) {
     // (ADR-338 — 참조를 따라 읽는 열은 작성자가 고른다: 지금 가리키는 것만 두고 자동 지정에는 쓰지 않는다.)
-    const held = new Set(chartFieldRefs(own));
-    columns = chartBindingColumns(reader, binding)?.filter(
+    const held = new Set(chartFieldRefs(current));
+    columns = chartBindingColumns(reader, source)?.filter(
       (column) => !column.label || held.has(`#${column.id}`),
     );
   } else {
     // 해제 — 표본으로 돌아간다 (표본 행은 연결 중에도 보존돼 있다). 그 종류의 표본 지정은 family 가 로드돼 있을 때만
     //   (아니면 형이 맞는 표본 열로 — 보장은 「표본으로 다시 그려진다」 까지).
     const rows = (
-      Array.isArray(own.data) ? own.data : createChartInitialProps().data
+      Array.isArray(current.data)
+        ? current.data
+        : createChartInitialProps().data
     ) as ChartRow[];
     columns = chartColumnsOfRows(rows);
     const familyId = chartFamilyOf(chartType);
@@ -140,11 +220,28 @@ export function chartBindingRolesCommand(
       : {};
   }
   if (!columns) return undefined;
-  // 역할의 값 = 자기 값. Chart 원본 template 은 역할 값을 들지 않는다 (`createChartInitialProps` — 값이 없는
-  //   역할은 기본 열 이름으로 읽힌다). 원천에 없는 열을 가리키는 선택 역할은 그리는 쪽이 해제로 읽는다
-  //   (`resolveChartRoleDefaults`).
+  const known = new Set(
+    columns.flatMap((column) =>
+      column.id ? [column.key, `#${column.id}`] : [column.key],
+    ),
+  );
+  const reads = (value: unknown): boolean => {
+    const refs = Array.isArray(value) ? value : [value];
+    return (
+      refs.length > 0 &&
+      refs.every((ref) => typeof ref === "string" && known.has(ref))
+    );
+  };
+  // (빈 글자는 사용자가 해제한 칸 — 물려받은 값으로 되살리지 않는다. 그 칸은 아래 맞춤이 다시 정한다.)
+  for (const key of CHART_ROLE_KEYS)
+    if (current[key] !== "" && !reads(current[key]) && reads(inherited[key]))
+      base[key] = inherited[key];
+  if (Array.isArray(base.layers) && Array.isArray(inherited.layers))
+    base.layers = restoredLayers(base.layers, inherited.layers, reads);
+  // Chart 원본 template 은 역할 값을 들지 않는다 (`createChartInitialProps` — 값이 없는 역할은 기본 열 이름으로
+  //   읽힌다). 원천에 없는 열을 가리키는 선택 역할은 그리는 쪽이 해제로 읽는다 (`resolveChartRoleDefaults`).
   const patch = reconcileChartRoles({
-    props: { ...own, chartType } as never,
+    props: base as never,
     columns,
     ...(sample ? { sample } : {}),
   });
@@ -152,10 +249,24 @@ export function chartBindingRolesCommand(
     string,
     { kind: "set"; value: never } | { kind: "remove" }
   > = {};
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) {
-      if (key in own) props[key] = { kind: "remove" };
-    } else props[key] = { kind: "set", value: value as never };
+  for (const key of RECONCILE_KEYS) {
+    if (key === "chartType" || key === "data") continue;
+    let wanted = key in patch ? patch[key] : base[key];
+    if (sameValue(wanted, current[key])) continue;
+    // 필수 칸의 「값 없음」 = 기본 열 이름. 물려받은 값이 있으면 지우는 것으로는 그 이름이 되지 않는다 — 원천에 그
+    //   열이 있으면 이름을 적는다. 그 밖은 지운다 (선택 칸의 남는 값은 원천에 없는 열이면 해제로 읽힌다).
+    const fallback = chartRoleDef(key)?.defaultField;
+    if (
+      wanted === undefined &&
+      inherited[key] !== undefined &&
+      chartRoleUse(base as never, key)?.required &&
+      typeof fallback === "string" &&
+      known.has(fallback)
+    )
+      wanted = fallback;
+    if (wanted === undefined || sameValue(wanted, inherited[key])) {
+      if (key in entry.props) props[key] = { kind: "remove" };
+    } else props[key] = { kind: "set", value: wanted as never };
   }
   if (Object.keys(props).length === 0) return undefined;
   return setFields({

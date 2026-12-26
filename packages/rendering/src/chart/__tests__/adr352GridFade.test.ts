@@ -5,8 +5,10 @@
  * 그대로). scene 은 그 선에 `fade` (그림 영역 좌우 두 점 + stop) 를 싣고 Canvas 는 선 shader 에 곱하며 DOM 은 같은
  * stop 의 선 gradient 로 긋는다 — 그래서 값은 여기 (scene) 에서 고정한다. 미지정은 지금 그림이다.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { chartTypesReading, createChartInitialProps } from "../authoring";
+import { CHART_GRID_FADE_FAMILY } from "../gridFadeKinds";
+import { getChartFamily, loadChartFamily } from "../families/registry";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -14,6 +16,7 @@ import {
 } from "../computeChartScene";
 import { SKIA_PRIMITIVES } from "../../renderers/skiaPrimitives";
 import type { LineShape } from "../../types/shape.types";
+import { chartFamilyOf } from "../types";
 import type { ChartProps, ChartRow, ChartScene, LineMark } from "../types";
 
 const SIZE = { width: 480, height: 280 };
@@ -112,10 +115,12 @@ describe("ADR-352 격자 끝 흐림 — scene", () => {
     for (const line of lines) expect(line.fade !== undefined).toBe(flat(line));
   });
 
-  it("직교 4 종만 읽고, 새 line · area · bar · scatter 는 켜고 시작한다 (저장 키의 미지정은 흐림 없음)", () => {
+  it("직교 4 종과 가로 격자 family 가 읽고, 새 차트는 켜고 시작한다 (저장 키의 미지정은 흐림 없음)", () => {
     expect([...chartTypesReading("gridFade")].sort()).toEqual(
-      [...chartTypesReading("gridDirection")].sort(),
+      [...chartTypesReading("gridDirection"), ...CHART_GRID_FADE_FAMILY].sort(),
     );
+    for (const chartType of CHART_GRID_FADE_FAMILY)
+      expect(createChartInitialProps(chartType).gridFade).toBe(true);
     for (const chartType of ["line", "area", "bar", "scatter"] as const)
       expect(createChartInitialProps(chartType).gridFade).toBe(true);
     expect(createChartInitialProps("pie").gridFade).toBeUndefined();
@@ -171,4 +176,53 @@ describe("ADR-352 격자 끝 흐림 — Canvas 도형", () => {
       list.map(({ fade: _fade, ...rest }) => rest);
     expect(strip(lines({ gridFade: true }))).toEqual(strip(lines({})));
   });
+});
+
+describe("ADR-352 격자 끝 흐림 — 가로 격자 family", () => {
+  beforeAll(async () => {
+    for (const chartType of CHART_GRID_FADE_FAMILY)
+      await loadChartFamily(chartFamilyOf(chartType)!);
+  });
+
+  it.each([...CHART_GRID_FADE_FAMILY])(
+    "%s — 켜면 가로 격자선만 자기 두 끝에서 풀리고, 미지정은 그대로다",
+    (chartType) => {
+      const family = getChartFamily(chartFamilyOf(chartType)!)!;
+      const draw = (gridFade?: true): ChartScene =>
+        computeChartScene(
+          {
+            ...CHART_DEFAULT_PROPS,
+            ...family.sampleProps(chartType),
+            chartType,
+            gridLine: "dashed",
+            ...(gridFade ? { gridFade } : {}),
+          },
+          family.sample(chartType),
+          SIZE,
+          CHART_DEFAULT_METRICS,
+        );
+      const rows = gridLines(draw(true)).filter(flat);
+      expect(rows.length).toBeGreaterThan(1);
+      for (const line of rows) {
+        expect([line.fade?.x1, line.fade?.x2]).toEqual([line.x1, line.x2]);
+        expect(line.fade?.stops.map((stop) => stop.opacity)).toEqual([
+          0, 1, 1, 0,
+        ]);
+      }
+      const plain = draw();
+      for (const line of gridLines(plain)) expect("fade" in line).toBe(false);
+      // 흐림을 빼면 같은 그림이다.
+      const lit = draw(true);
+      expect({
+        ...lit,
+        axes: lit.axes.map((axis) => ({
+          ...axis,
+          grid: axis.grid.map((mark) => {
+            const { fade: _fade, ...rest } = mark as LineMark;
+            return rest;
+          }),
+        })),
+      }).toEqual(plain);
+    },
+  );
 });

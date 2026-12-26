@@ -6393,17 +6393,21 @@ export function resolveCatalogNode(
             shownRows
               ? { rowSet: shownRows }
               : (nestedOwnRowing ??
-                  (row
-                    ? {
-                        row,
-                        ...(rowLabel ? { rowLabel } : {}),
-                        ...(rowing?.sampleOwner
-                          ? { sampleOwner: rowing.sampleOwner }
-                          : {}),
-                      }
-                    : ownedNestedRows
-                      ? { rowSet }
-                      : undefined)),
+                  // (A bound Chart's records go on to the Chart it collapses into — a component made
+                  //  of a placed Chart is a composite whose template root is a composite.)
+                  (rowing?.records
+                    ? { records: rowing.records }
+                    : row
+                      ? {
+                          row,
+                          ...(rowLabel ? { rowLabel } : {}),
+                          ...(rowing?.sampleOwner
+                            ? { sampleOwner: rowing.sampleOwner }
+                            : {}),
+                        }
+                      : ownedNestedRows
+                        ? { rowSet }
+                        : undefined)),
           );
         push(
           children,

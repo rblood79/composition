@@ -187,7 +187,8 @@ export function sparklineScene(ctx: CategoryContext) {
           Math.min(yy, y0),
           bw,
           Math.max(0.5, Math.abs(y0 - yy)),
-          1.5,
+          // 모서리 = 테마를 따르는 rule `chart.barRadius` (ADR-352 — 다른 막대와 같은 값), 좁은 막대는 폭의 절반까지.
+          Math.min(ctx.metrics.barRadius, bw / 2),
         ),
         bbox: {
           x: r2(bx - bw / 2),

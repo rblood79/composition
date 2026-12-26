@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { getCatalogEntry, type ResolvedField } from "@composition/shared";
-import { withVisibleOptions } from "./GenericFieldRenderer";
+import { shownOptionValue, withVisibleOptions } from "./GenericFieldRenderer";
 
 const shapeField = (): ResolvedField => {
   const entry = getCatalogEntry("Chart");
@@ -41,5 +41,38 @@ describe("withVisibleOptions — Chart shape 의 종류별 값", () => {
       options: [{ value: "a", label: "A" }],
     };
     expect(withVisibleOptions(field, { chartType: "gauge" })).toBe(field);
+  });
+});
+
+// ADR-352 (사용자 결정 2026-12-26) — 여러 계열 radial 은 `dodged` 와 `stacked` 가 같은 그림이다.
+describe("Chart stackType — radial 은 Dodged 를 고를 수 없다", () => {
+  const stackField = (): ResolvedField => {
+    const entry = getCatalogEntry("Chart");
+    if (entry?.kind !== "primitive") throw new Error("Chart binding 없음");
+    return {
+      ...shapeField(),
+      key: "stackType",
+      options: entry.binding.props.accepts.stackType!.options,
+    };
+  };
+  const shownFor = (chartType: string, stored: string) => {
+    const options = withVisibleOptions(stackField(), { chartType }).options!;
+    return [options.map((o) => o.value), shownOptionValue(stored, options)];
+  };
+  it("radial 의 저장값 dodged 는 Stacked 로 보인다", () => {
+    expect(shownFor("radial", "dodged")).toEqual([
+      ["stacked", "expand"],
+      "stacked",
+    ]);
+    expect(shownFor("radial", "expand")).toEqual([
+      ["stacked", "expand"],
+      "expand",
+    ]);
+  });
+  it.each(["bar", "area", "pie"])("%s 는 그대로", (chartType) => {
+    expect(shownFor(chartType, "dodged")).toEqual([
+      ["dodged", "stacked", "expand"],
+      "dodged",
+    ]);
   });
 });

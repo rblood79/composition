@@ -100,6 +100,9 @@ function fixture(type: ChartType) {
     ...initial,
     ...reconcileChartRoles({ props: initial, columns }),
     ...authored,
+    // ADR-352 — 새 산점도는 시간 스케일로 시작한다. X 를 숫자 열 (price) 로 고르려면 패널에서 스케일을 「숫자」 로 바꾼다
+    //   (시간 스케일의 X 칸은 날짜 열만 낸다).
+    ...(type === "scatter" ? { dimensionScale: undefined } : {}),
     isAnimationActive: false,
   } as ChartProps;
   return { preset: preset.id, rows, props };

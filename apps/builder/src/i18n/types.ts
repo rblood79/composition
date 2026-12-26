@@ -1301,6 +1301,7 @@ export interface TranslationKeys {
     scaleTime: string;
     scaleLinear: string;
     timeOnlyLineArea: string;
+    linearNeedsNumber: string;
     timeHint: string;
     dimensionFormat: string;
     dimensionFormatPlaceholder: string;

@@ -744,6 +744,51 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
         false,
       );
   });
+  // ADR-352 — 종류를 바꿔도 남는 값 (`orientation` · `gridDirection`) 은 그 값을 읽는 종류에서만 칸을 가린다.
+  it("Grid Fade — families ignore leftover orientation · gridDirection they do not read", () => {
+    const fades = (values: Record<string, unknown>) =>
+      shown({ gridLine: "dashed", ...values }).has("gridFade");
+    const families = [
+      "pareto",
+      "marimekko",
+      "histogram",
+      "box",
+      "candlestick",
+    ] as const;
+    for (const chartType of [...families, "lollipop", "waterfall"])
+      expect(fades({ chartType, gridDirection: "x" })).toBe(true);
+    for (const chartType of families)
+      expect(fades({ chartType, orientation: "horizontal" })).toBe(true);
+    // 가로 방향 lollipop · waterfall 은 값 격자가 세로선이다.
+    for (const chartType of ["lollipop", "waterfall"])
+      expect(fades({ chartType, orientation: "horizontal" })).toBe(false);
+    // 직교 차트는 가로 방향이어도 범주 격자선이 가로다.
+    expect(fades({ chartType: "bar", orientation: "horizontal" })).toBe(true);
+  });
+  // ADR-352 — 눈금 글자 축은 직교 4 종에서 축과 눈금 글자를 켰을 때만.
+  it("Tick Label Axis — cartesian with tick labels shown", () => {
+    for (const chartType of ["line", "area", "bar", "scatter"]) {
+      expect(shown({ chartType }).has("tickLabelAxis")).toBe(true);
+      for (const off of [{ tickLabels: false }, { showAxis: false }])
+        expect(shown({ chartType, ...off }).has("tickLabelAxis")).toBe(false);
+    }
+    for (const chartType of ["pie", "radar", "radial"])
+      expect(shown({ chartType }).has("tickLabelAxis")).toBe(false);
+  });
+  // ADR-352 — 값 눈금 수는 직교 4 종에서 축 · 격자가 보이고 눈금 간격을 적지 않았을 때만.
+  it("Value Ticks — cartesian without an authored tick spacing", () => {
+    for (const chartType of ["line", "area", "bar", "scatter"]) {
+      expect(shown({ chartType }).has("tickDensity")).toBe(true);
+      expect(shown({ chartType, tickSpacing: 0 }).has("tickDensity")).toBe(
+        true,
+      );
+      expect(shown({ chartType, tickSpacing: 40 }).has("tickDensity")).toBe(
+        false,
+      );
+    }
+    for (const chartType of ["pie", "radar", "radial"])
+      expect(shown({ chartType }).has("tickDensity")).toBe(false);
+  });
   // ADR-352 Phase 1-C — 가리킴 표시는 line · area · bar · pie, 툴팁 자리는 범주가 가로로 놓인 line · area · bar 만
   //   (가로 방향 차트는 위쪽에 고정할 수 없다 — 효과 없는 칸을 내지 않는다).
   it("Hover Style — line · area · bar · pie · scatter · Tooltip Placement — vertical line · area · bar · date-grouped scatter", () => {

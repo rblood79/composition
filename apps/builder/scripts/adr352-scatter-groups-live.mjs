@@ -129,6 +129,7 @@ async function place(props) {
         v && typeof v === "object" && "kind" in v ? v.value : v;
       // 새 차트가 실은 시작 값 (바꾸기 전).
       const started = {
+        dimensionScale: bare(own.dimensionScale),
         hoverStyle: bare(own.hoverStyle),
         tooltipPlacement: bare(own.tooltipPlacement),
         gridFade: bare(own.gridFade),
@@ -162,7 +163,16 @@ const TIME_PROPS = {
 };
 const CHARTS = [
   ["dated", TIME_PROPS],
-  ["numeric", {}],
+  [
+    "numeric",
+    {
+      data: [1, 2, 3, 4, 5, 6].flatMap((x) => [
+        { category: x, value: 10 + ((x * 7) % 19), series: "A" },
+        { category: x + 0.5, value: 6 + ((x * 11) % 23), series: "B" },
+      ]),
+      dimensionScale: "category",
+    },
+  ],
   ["plain", { ...TIME_PROPS, hoverStyle: "default" }],
 ];
 const KEY_PROPS = { ...TIME_PROPS, selectionMode: "single", idKey: "id" };
@@ -184,12 +194,15 @@ const EXTRA = [
       layers: [{ id: "L1", type: "bar", value: "plan" }],
     },
   ],
+  ["fresh", {}],
   ["dense", { ...KEY_PROPS, data: DENSE }],
   [
     "overlap",
     {
       data: SAME,
       chartType: "line",
+      // (놓은 것은 Scatter 라 시간 스케일이 실려 있다 — 범주 x 로 바꾼다.)
+      dimensionScale: "category",
       dimension: "category",
       metric: "value",
       color: "series",
@@ -722,6 +735,29 @@ for (const name of ["lineLayer", "barLayer"])
       extra[name].state.pill === null,
     extra[name],
   );
+
+{
+  const chart = nthOf("fresh");
+  await chart.scrollIntoViewIfNeeded();
+  await pub.mouse.move(2, 2);
+  const dots = await dotsAt(chart, 0);
+  const box = await chart.boundingBox();
+  await pub.mouse.move(box.x + dots[3].x, box.y + dots[3].y, { steps: 4 });
+  await pub.waitForTimeout(400);
+  await chart.screenshot({ path: join(OUT, "fresh-hover.png") });
+  const state = await measure(chart);
+  check(
+    "fresh — 놓은 그대로의 Scatter: 시간 스케일 · 날짜 8 개 · 가리키면 날짜 묶음 (두 계열)",
+    placed.fresh.started.dimensionScale === "time" &&
+      dots.length === 8 &&
+      state.guide.length === 1 &&
+      state.glyphs.length === 2 &&
+      /^[A-Z][a-z]{2} \d{1,2}$/.test(state.pill?.text ?? "") &&
+      panels.fresh.tooltipPlacement,
+    { started: placed.fresh.started, dots: dots.length, state },
+  );
+  await pub.mouse.move(2, 2);
+}
 
 writeFileSync(
   join(OUT, "scatter-groups.json"),
