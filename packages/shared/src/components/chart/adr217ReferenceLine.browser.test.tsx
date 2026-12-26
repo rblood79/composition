@@ -156,7 +156,36 @@ describe("ADR-217 P3 — DOM leg 기준선", () => {
     ).map((t) => t.textContent);
     for (const t of scene.axes.flatMap((a) => a.ticks.map((x) => x.text)))
       expect(ticks).toContain(t);
-    expect(ticks).toContain("120");
+    // (새 막대는 눈금 수에 상한이 있어 끝 눈금이 120 이 아닐 수 있다 — 120 을 담는지를 본다.)
+    expect(
+      Math.max(...ticks.map(Number).filter(Number.isFinite)),
+    ).toBeGreaterThanOrEqual(120);
+  });
+
+  it("front · back 라벨 글자 크기 = 눈금 글자 (바깥 화면의 font-size 를 물려받지 않는다)", async () => {
+    mount({
+      referenceLines: [
+        { value: 120, label: "Front" },
+        { value: 30, layer: "back", label: "Back" },
+      ],
+    });
+    host.style.fontSize = "20px";
+    await wait();
+    const metrics = resolveChartMetrics(resolveComponentRule("Chart")?.chart);
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector("[data-chart-reference-front] text"),
+      ).toBeTruthy(),
+    );
+    for (const selector of [
+      "[data-chart-reference-front] text",
+      "[data-chart-grid] text",
+    ]) {
+      const text = host.querySelector<SVGTextElement>(selector)!;
+      expect(parseFloat(getComputedStyle(text).fontSize)).toBe(
+        metrics.fontSize,
+      );
+    }
   });
 
   it("미설정 · 빈 배열이면 overlay 도 backdrop 기준선도 없다", async () => {
@@ -291,6 +320,8 @@ describe("D5a — DOM 기준선 두께 · scatter x 세로선 = scene", () => {
     root.render(
       <Chart
         {...createChartInitialProps("scatter")}
+        // (행이 숫자 x 다 — 새 Scatter 의 시간 스케일을 뺀다.)
+        dimensionScale={undefined}
         data={pts}
         dimension="x"
         metric="y"
@@ -313,6 +344,7 @@ describe("D5a — DOM 기준선 두께 · scatter x 세로선 = scene", () => {
       {
         ...CHART_DEFAULT_PROPS,
         ...createChartInitialProps("scatter"),
+        dimensionScale: undefined,
         chartType: "scatter",
         dimension: "x",
         metric: "y",

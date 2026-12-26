@@ -1096,8 +1096,11 @@ const GenericField = memo(function GenericField({
     case "enum":
     case "fillStyle":
     case "size": {
-      const current = String(value ?? field.baseValue ?? "");
       const options = field.options ?? [];
+      const current = shownOptionValue(
+        String(value ?? field.baseValue ?? ""),
+        options,
+      );
       // ADR-341 Decision 5 — a Badge · StatusLight variant a data row picks (one field token): the
       //   select names the field; a fixed value picked here replaces the link (an element override).
       const dataToken =
@@ -1804,6 +1807,20 @@ export function withVisibleOptions(
       evaluateVisibility(option.visibleWhen, conditionValues),
     ),
   };
+}
+
+/**
+ * 선택으로 보일 값 — 저장값의 자기 항목이 숨었으면 그 값을 `aliases` 로 가진 항목 (radial 의 `dodged` → Stacked).
+ * 저장값은 바꾸지 않는다.
+ */
+export function shownOptionValue(
+  stored: string,
+  options: NonNullable<ResolvedField["options"]>,
+): string {
+  if (options.some((option) => option.value === stored)) return stored;
+  return (
+    options.find((option) => option.aliases?.includes(stored))?.value ?? stored
+  );
 }
 
 /** `visibleWhen` 이 읽는 키 (`a.b` 는 `a`) — 이 키의 값이 바뀌면 배치가 바뀐다. */

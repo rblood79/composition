@@ -23,6 +23,7 @@ import { chartCategoryIdentity, formatChartNumber } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
 import { timeAxisTwoTier } from "./timeAxis";
 import {
+  chartStackMode,
   gridSeriesCount,
   seriesLabel,
   stackedAreaExtent,
@@ -40,6 +41,34 @@ import type {
 } from "./types";
 
 export const CHART_TICK_COUNT = 5;
+
+/** `tickDensity: few` 의 눈금 상한 — 눈금 간격을 적은 차트 · 다른 값은 상한 없음 (`undefined`). */
+export function chartTickLimit(
+  props: Partial<Pick<ChartProps, "tickDensity" | "tickSpacing">>,
+  metrics: Pick<ChartMetrics, "valueTickLimit">,
+): number | undefined {
+  const spacing = props.tickSpacing;
+  return props.tickDensity === "few" &&
+    !(typeof spacing === "number" && spacing > 0)
+    ? metrics.valueTickLimit
+    : undefined;
+}
+
+/**
+ * 목표 수 `count` 로 낸 눈금이 `limit` 개를 넘으면 목표를 줄여 다시 낸다 — 눈금은 1 · 2 · 5 단계라 목표보다 많이
+ * 나올 수 있다.
+ */
+export function limitTicks<T extends { ticks: readonly number[] }>(
+  count: number,
+  limit: number | undefined,
+  make: (count: number) => T,
+): T {
+  if (limit === undefined) return make(count);
+  let n = Math.max(1, Math.min(count, limit));
+  let result = make(n);
+  while (n > 1 && result.ticks.length > limit) result = make(--n);
+  return result;
+}
 
 /**
  * 직교 축 (bar · line · area · scatter) 의 값 눈금 수 — 축 길이 ÷ 눈금 간격 (reaviz `getMaxTicks`:
@@ -94,6 +123,8 @@ export interface ChartLayout {
   ticks: ReturnType<typeof niceTicks>;
   /** `ticks` 를 낸 눈금 목표 수 (`chartTickCount`) — 변환된 격자의 눈금을 같은 수로 다시 잰다 (`model`). */
   tickCount: number;
+  /** 눈금 개수 상한 (`chartTickLimit`) — 있으면 다시 재는 쪽도 지킨다. */
+  tickLimit?: number;
   horizontal: boolean;
   /** ADR-210 — 정규화된 표시 설정 (두 consumer 가 같은 것을 본다). */
   presentation: ResolvedChartPresentation;
@@ -167,7 +198,7 @@ export function chartLegendEntries(
         ...(hidden?.has(chartCategoryIdentity(label)) ? { hidden: true } : {}),
       }))
     : grid.series.map((series) => ({
-        label: seriesLabel(series, "series"),
+        label: seriesLabel(series),
         colorIndex: series.seriesIndex,
         id: series.id,
         ...(hidden?.has(series.id) ? { hidden: true } : {}),
@@ -292,15 +323,8 @@ export function resolveChartLayout(
   //   radar 도 읽지 않는다 (ADR-207 R8 — scene `computePolarScene` 과 같다). 누적 막대에서 radar 로 바꾸면
   //   stackType 이 남아 DOM 만 누적 범위로 다각형 · 기준선 원을 작게 그렸다 (Codex 판독 2026-11-30).
   //   산점도도 점을 쌓지 않는다 — 막대에서 바꾸면 남은 stackType 이 값 축만 누적 범위로 늘렸다 (2026-12-01 감사).
-  const stackMode: StackMode =
-    props.chartType !== "line" &&
-    props.chartType !== "radar" &&
-    props.chartType !== "scatter" &&
-    // (숨김 전 시리즈 수 — ADR-327 Phase 2-d: 둘 중 하나를 숨겨도 100% 누적이 그대로다.)
-    gridSeriesCount(grid) > 1 &&
-    props.stackType !== "dodged"
-      ? props.stackType
-      : "none";
+  // (숨김 전 시리즈 수 — ADR-327 Phase 2-d: 둘 중 하나를 숨겨도 100% 누적이 그대로다.)
+  const stackMode = chartStackMode(props, gridSeriesCount(grid));
   const horizontal = props.orientation === "horizontal";
   const cartesian = ["bar", "line", "area", "scatter"].includes(
     props.chartType,
@@ -330,9 +354,10 @@ export function resolveChartLayout(
   //   (axes.ts `tickGap`) 에 놓이고, 그 바깥 0.4 자 여유는 범례가 그 변에 있으면 뺀다 — 범례 간격 (`LEGEND_CHART_GAP`)
   //   에 더해지지 않게. 글자를 끄면 눈금 길이만, 눈금선도 끄면 0. center 는 그림 안이라 여백이 없다.
   const tickLen = axisOptions.tickLines ? metrics.tickSize : 0;
+  const tickLimit = cartesian ? chartTickLimit(props, metrics) : undefined;
   const xPos = axisOptions.xPosition;
   const yPos = axisOptions.yPosition;
-  const valueLabelsVertical = !horizontal && axisOptions.tickLabels;
+  const valueLabelsVertical = !horizontal && axisOptions.labels.y;
   // 축 여백 한 벌 — 보조 축 (2단계 D2c — `secondaryAxis`) 은 반대쪽 변에 같은 축을 하나 더 그리므로 그 변에도 같은
   //   여백을 잡는다. 켠 판이 그림 영역을 남기지 못하면 (좁은 차트 · 긴 범주 — 두 변 여백이 폭을 넘는다) 보조 축을 빼고
   //   다시 잡는다 — 둘 다 못 잡으면 축이 하나도 여백을 얻지 못해 모든 글자가 상자 밖으로 나갔다 (크기 훑기 240 폭).
@@ -359,7 +384,7 @@ export function resolveChartLayout(
     const verticalGutterOn = (side: "left" | "right", labelWidth: number) =>
       !ySides[side]
         ? 0
-        : axisOptions.tickLabels
+        : axisOptions.labels.y
           ? labelWidth + fontSize * (legendSide === side ? 0.4 : 0.8) + tickLen
           : tickLen;
     const verticalGutters = (labelWidth: number) => ({
@@ -370,7 +395,7 @@ export function resolveChartLayout(
     const horizontalGutterOn = (side: "top" | "bottom"): number =>
       !xSides[side]
         ? 0
-        : axisOptions.tickLabels
+        : axisOptions.labels.x
           ? fontSize *
               (twoTier && !horizontal
                 ? legendSide === side
@@ -404,12 +429,14 @@ export function resolveChartLayout(
       const tickCount = cartesian
         ? chartTickCount(valueAxisLength, horizontal, props.tickSpacing)
         : CHART_TICK_COUNT;
-      const ticks = chartValueTicks(
-        props,
-        grid,
-        stackMode,
-        valueIncludes(presentation, props, stackMode, grid),
-        tickCount,
+      const ticks = limitTicks(tickCount, tickLimit, (count) =>
+        chartValueTicks(
+          props,
+          grid,
+          stackMode,
+          valueIncludes(presentation, props, stackMode, grid),
+          count,
+        ),
       );
       // expand 축만 정규화 단위다 — opt-in 형식이면 항상 퍼센트, auto 면 기존 문자열.
       const text = chartNumberText(numberFormat, stackMode, ticks.ticks);
@@ -449,7 +476,7 @@ export function resolveChartLayout(
       !horizontal &&
       !timeScale &&
       props.chartType !== "scatter" &&
-      axisOptions.tickLabels &&
+      axisOptions.labels.x &&
       grid.categories.length > 0
     ) {
       const yg = yGuttersOf(values.widestTick);
@@ -595,6 +622,7 @@ export function resolveChartLayout(
     stackMode,
     ticks,
     tickCount,
+    ...(tickLimit !== undefined ? { tickLimit } : {}),
     horizontal,
     presentation,
     tickText,
@@ -864,10 +892,7 @@ export function endLabelsWidth(
     return 0;
   let widest = 0;
   for (const series of grid.series)
-    widest = Math.max(
-      widest,
-      approxTextWidth(seriesLabel(series, "series"), fontSize),
-    );
+    widest = Math.max(widest, approxTextWidth(seriesLabel(series), fontSize));
   const w = Math.min(plotW * 0.28, widest + 10);
   return plotW - w > fontSize * 4 ? w : 0;
 }

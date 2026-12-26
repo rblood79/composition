@@ -618,7 +618,8 @@ export function useChartPropertyExtras({
         {!family && (
           <ChartTimeAxisControls
             fields={chartControlFields}
-            rows={chartRows}
+            rows={drawnRows}
+            columns={sourceColumns}
             onPatch={handleChartPatch}
           />
         )}

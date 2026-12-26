@@ -26,7 +26,7 @@ import {
   type ChartLayerDerive,
   type ResolvedChartLayer,
 } from "../../layers";
-import { chartNumberText } from "../../layout";
+import { chartNumberText, chartTickLimit, limitTicks } from "../../layout";
 import type { LegendEntry } from "../../legend";
 import { buildAreaMarks } from "../../marks/area";
 import { buildBarMarks, chartBarStyle } from "../../marks/bar";
@@ -38,6 +38,7 @@ import {
   withDotHalo,
 } from "../../marks/dots";
 import { withChartEffects } from "../../marks/effects";
+import { chartEdgeFade } from "../../marks/gradientStops";
 import {
   bandCenter,
   buildLineMarks,
@@ -296,7 +297,10 @@ export const cartesianLayers: CartesianLayerHook = (
     const values = axisValues(grid, aggregate, true);
     const min = Math.min(0, ...values);
     const max = Math.max(0, ...values);
-    return niceTicks(min, max === min ? min + 1 : max, tickCount);
+    // 값 눈금 상한 (`tickDensity`) 은 첫째 축과 같이 지킨다.
+    return limitTicks(tickCount, chartTickLimit(props, metrics), (count) =>
+      niceTicks(min, max === min ? min + 1 : max, count),
+    );
   };
   const secondText = (ticks: TickResult) =>
     chartNumberText(numberFormat, "none", ticks.ticks).tickText;
@@ -513,6 +517,18 @@ export const cartesianLayers: CartesianLayerHook = (
       const aggregate = model.presentation.budget.aggregate;
       const diagnostics: ChartDiagnostic[] = [];
       const marks: Mark[] = [];
+      // 선 · 면 레이어의 끝 흐림 (ADR-352) — 끝 흐림을 읽는 base (line · area) 에서만, base 와 같은 stop.
+      const edgeFade =
+        props.chartType === "line" || props.chartType === "area"
+          ? chartEdgeFade({
+              edgeFade: props.edgeFade,
+              plot,
+              orientation,
+              points: grid.categories.length,
+              span: metrics.edgeFade,
+              minZone: metrics.minPointGap,
+            })
+          : undefined;
       const lineSeries: SeriesData[] = [];
       const pointTargets: { ci: number; target: ChartTarget }[] = [];
       /** 범주 대상에 얹을 선택 부분 (범주 레이어 — 범주마다 하나). */
@@ -776,6 +792,7 @@ export const cartesianLayers: CartesianLayerHook = (
                     ),
                     fillSeries: paint,
                     fillOpacity: RANGE_BAND_OPACITY,
+                    ...(edgeFade ? { fade: edgeFade } : {}),
                   },
                 ],
                 options,
@@ -789,10 +806,16 @@ export const cartesianLayers: CartesianLayerHook = (
             stackMode: "none",
             fill: metrics.areaFill,
             uniformFill: options.shapeGradient === false,
+            fade: edgeFade,
           });
           marks.push(...withChartEffects(area.marks, options));
         } else {
-          const line = buildLineMarks({ ...shared, ...lineOptions, band });
+          const line = buildLineMarks({
+            ...shared,
+            ...lineOptions,
+            band,
+            fade: edgeFade,
+          });
           marks.push(...withChartEffects(line.marks, options));
         }
         if (layer.type !== "bar" && options.showDots) {

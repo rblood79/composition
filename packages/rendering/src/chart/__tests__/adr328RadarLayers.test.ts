@@ -170,7 +170,7 @@ describe("ADR-328 G4 — radar base 가 레이어를 받는다", () => {
     });
     expect(area.d.trim().endsWith("Z")).toBe(true);
     expect(target(s, "band-0").entries).toEqual([
-      { label: "series", text: "10", series: 0 },
+      { label: "sales", text: "10", series: 0 },
       { label: "plan", text: "40", series: 1 },
     ]);
     // 범주 레이어는 대상을 더하지 않는다.

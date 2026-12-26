@@ -396,3 +396,64 @@ describe("ADR-352 격자 끝 흐림 — DOM", () => {
     }
   });
 });
+
+describe("ADR-352 선 · 면의 극값 — DOM 은 값 방향으로 자르지 않는다", () => {
+  /** 곡선에 걸린 자르기 상자의 세로 범위 (없으면 null). */
+  const clipY = (el: Element) => {
+    const holder = el.closest("[clip-path]");
+    const id = /#([^")]+)/.exec(holder?.getAttribute("clip-path") ?? "")?.[1];
+    const rect = id ? host!.querySelector(`[id="${id}"] rect`) : null;
+    if (!rect) return null;
+    const y = Number(rect.getAttribute("y"));
+    return [y, y + Number(rect.getAttribute("height"))];
+  };
+
+  it.each(["line", "area"] as const)(
+    "%s — 최댓값 · 최솟값에 닿은 선의 바깥 절반이 잘리지 않는다 (Canvas 와 같다)",
+    async (chartType) => {
+      // 값 축이 데이터의 끝과 같아지는 표본 (0 ~ 30).
+      mount({ chartType, color: "series" }, [
+        { category: "A", value: 0, series: "u" },
+        { category: "B", value: 30, series: "u" },
+        { category: "C", value: 10, series: "u" },
+      ]);
+      const [curve] = await found(`.recharts-${chartType}-curve`, 1);
+      const box = curve!.getBBox();
+      const clip = clipY(curve!);
+      // 상자가 없으면 자를 것이 없다 — 있으면 선의 바깥까지 담는다.
+      if (!clip) return expect(curve!.closest("[clip-path]")).toBeNull();
+      expect(clip[0]!).toBeLessThan(box.y - 2);
+      expect(clip[1]!).toBeGreaterThan(box.y + box.height + 2);
+    },
+  );
+});
+
+// 축이 데이터를 다 담지 못하는 입력 (고정 끝이 소수 둘째 자리로 깎인 0.05 < 0.053, 넓힌 창의 합계) 에서 DOM 이
+//   값 범위를 늘리면 눈금 글자 · 격자와 표식의 비율이 어긋난다 (ADR-352 수리 검증 판독).
+describe("ADR-352 — 값이 축 범위를 넘어도 DOM 의 축은 scene 의 눈금 그대로", () => {
+  const rows = [
+    { category: "A", value: 0.02 },
+    { category: "B", value: 0.053 },
+    { category: "C", value: 0.04 },
+  ];
+  it.each(["bar", "line", "area"] as const)(
+    "%s — 값 0.02 가 눈금 0.02 의 자리에 있다",
+    async (chartType) => {
+      mount({ chartType, showAxis: true, valueMax: 0.054 }, rows);
+      const mark =
+        chartType === "bar" ? "bar-rectangle path" : `${chartType}-curve`;
+      const [first] = await found(
+        `.recharts-${mark}`,
+        chartType === "bar" ? 3 : 1,
+      );
+      const at =
+        chartType === "bar"
+          ? first!.getBBox().y
+          : Number(/^M[^,]+,([\d.]+)/.exec(first!.getAttribute("d")!)![1]);
+      const tick = all("[data-chart-decoration] text").find(
+        (t) => t.textContent === "0.02",
+      )!;
+      expect(Math.abs(at - Number(tick.getAttribute("y")))).toBeLessThan(1);
+    },
+  );
+});

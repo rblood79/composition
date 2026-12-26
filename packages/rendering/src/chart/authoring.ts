@@ -1,6 +1,7 @@
 import { CHART_ARC_WIDTH_DEFAULT, isChartArcWidthType } from "./arcWidth";
 import { CHART_DEFAULT_PROPS } from "./metrics";
 import { CHART_BRUSH_TYPES } from "./brushKinds";
+import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
 import {
   CHART_HOVER_STYLE_TYPES,
   CHART_TOOLTIP_PLACEMENT_TYPES,
@@ -103,6 +104,12 @@ const EDGE_FADE_INITIAL: VisualPatch = { edgeFade: "both" };
  * 기존 저장본은 그대로다 — 새로 만들 때만 싣는다.
  */
 const GRID_FADE_INITIAL: VisualPatch = { gridFade: true };
+
+/**
+ * 새 직교 축 차트의 값 눈금 상한 (사용자 결정 2026-12-26 — 삽입 크기에서 31 개였다). 저장 키 `tickDensity` 의 미지정은
+ * 눈금 간격 px 로만이라 기존 저장본은 그대로다 — 새로 만들 때만 싣는다.
+ */
+const TICK_DENSITY_INITIAL: VisualPatch = { tickDensity: "few" };
 
 /**
  * 새 차트의 가리킴 표시 (ADR-352 Phase 1-C — 참조의 마우스 오버: 가리킨 것만 선명, 툴팁은 위쪽 고정). 저장 키
@@ -211,12 +218,16 @@ const AXIS_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "axisLine",
   "tickLines",
   "tickLabels",
+  // ADR-352 — 눈금 글자를 한쪽 축에만 (미지정 = 두 축).
+  "tickLabelAxis",
   "gridDirection",
   // ADR-352 Phase 1-C — 가로 격자선의 좌우 끝 흐림 (미지정 = 없음).
   "gridFade",
   "xAxisPosition",
   "yAxisPosition",
   "tickSpacing",
+  // ADR-352 — 값 눈금 상한 (미지정 = 눈금 간격 px 로만).
+  "tickDensity",
   // reaviz `LinearAxisTickLabel` `rotation` (2단계 D2b) — 범주 X 축 글자.
   "tickRotation",
   // reaviz `secondaryAxis` (2단계 D2c) — 같은 축을 반대쪽 변에 하나 더.
@@ -341,6 +352,9 @@ const GRID_FAMILY: ReadonlySet<ChartType> = new Set([
 function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
   const extra: (keyof ChartProps & string)[] = [
     ...(GRID_FAMILY.has(row.chartType) ? (["gridLine"] as const) : []),
+    ...(CHART_GRID_FADE_FAMILY.has(row.chartType)
+      ? (["gridFade"] as const)
+      : []),
     ...(NO_HIGHLIGHT.has(row.chartType) ? [] : ["highlight" as const]),
     ...(CHART_BRUSH_TYPES.has(row.chartType)
       ? (["brush", "syncId"] as const)
@@ -364,6 +378,8 @@ function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
   //   segmented 의 목록은 막대 아래 (기본 bottom) 그대로다.
   if (TOP_LEGEND_FAMILY.has(row.chartType))
     row = withInitial(row, { ...row.initial, legendPosition: "top" });
+  if (CHART_GRID_FADE_FAMILY.has(row.chartType))
+    row = withInitial(row, { ...row.initial, ...GRID_FADE_INITIAL });
   return extra.length === 0
     ? row
     : { ...row, options: [...row.options, ...extra] };
@@ -401,7 +417,12 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ...AXIS_OPTIONS,
       ],
     ),
-    { ...EDGE_FADE_INITIAL, ...GRID_FADE_INITIAL, ...SPOTLIGHT_TOP_INITIAL },
+    {
+      ...EDGE_FADE_INITIAL,
+      ...GRID_FADE_INITIAL,
+      ...SPOTLIGHT_TOP_INITIAL,
+      ...TICK_DENSITY_INITIAL,
+    },
   ),
   withInitial(
     descriptor(
@@ -445,7 +466,11 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         "gridStripes",
       ],
     ),
-    { ...GRID_FADE_INITIAL, ...SPOTLIGHT_TOP_INITIAL },
+    {
+      ...GRID_FADE_INITIAL,
+      ...SPOTLIGHT_TOP_INITIAL,
+      ...TICK_DENSITY_INITIAL,
+    },
   ),
   withInitial(
     descriptor(
@@ -475,7 +500,12 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ...AXIS_OPTIONS,
       ],
     ),
-    { ...EDGE_FADE_INITIAL, ...GRID_FADE_INITIAL, ...SPOTLIGHT_TOP_INITIAL },
+    {
+      ...EDGE_FADE_INITIAL,
+      ...GRID_FADE_INITIAL,
+      ...SPOTLIGHT_TOP_INITIAL,
+      ...TICK_DENSITY_INITIAL,
+    },
   ),
   // 바깥 이름표 = 조각 이름 (reaviz `PieArcSeries` `label={<PieArcLabel />}` · 글자 = key — 2026-12-01 기본값
   //   맞추기). 켜기 · 내용의 기본값은 모든 종류가 같이 쓰므로 (binding) 새 차트에만 싣는다 (`initial`).
@@ -593,8 +623,14 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       SCATTER_OPTIONS,
     ),
     // 가리킴 강조로 시작한다 (사용자 결정 2026-12-25 「scatter 도 shadcn 과 같게 날짜 묶음으로」) — x 가 시간이면 날짜
-    //   묶음 (`chartPointGroupsOn`), 숫자면 가리킨 점 하나의 표식이 커진다.
-    { ...GRID_FADE_INITIAL, ...SPOTLIGHT_TOP_INITIAL },
+    //   묶음 (`chartPointGroupsOn`), 숫자면 가리킨 점 하나의 표식이 커진다. 표본 데이터가 날짜라 시간 스케일로 시작한다
+    //   (사용자 요청 2026-12-25 — 놓자마자 날짜 묶음이 보인다. 데이터를 연결하면 `reconcileChartRoles` 가 스케일을 원천의 열에 맞춘다).
+    {
+      ...GRID_FADE_INITIAL,
+      ...SPOTLIGHT_TOP_INITIAL,
+      ...TICK_DENSITY_INITIAL,
+      dimensionScale: "time" as const,
+    },
   ),
   // bubble — 원 채우기 (reaviz `BubbleChart` — 사용자 결정 2026-12-01). 그전에는 scatter 의 프리셋 행 (ADR-306
   //   §2.1 #09 — 점 크기 필드) 이라 산점도와 같은 그림이었다. 저장된 그 차트는 scatter 그대로다.
@@ -1459,18 +1495,27 @@ const legacySample: readonly ChartRow[] = [
 ];
 
 /**
- * ADR-217 — 산점도 sample (숫자 x · 겹친 점 1 쌍 · 시리즈 2). 범주 sample 은 x 파싱에 전부 실패한다.
- * ADR-312 결정 3 — 열 이름은 역할의 기본 열 이름 (X = `category`, Y = `value`).
+ * ADR-217 · 352 — 산점도 sample: 주 단위 날짜 8 시점 × 시리즈 2 (두 시리즈가 같은 날짜를 갖는다 — 가리키면 한 날짜의
+ * 점이 묶인다, `chartPointGroupsOn`). 새 산점도의 `dimensionScale: "time"` 과 짝이다. ADR-312 결정 3 — 열 이름은 역할의
+ * 기본 열 이름 (X = `category`, Y = `value`).
  */
 const scatterSample: readonly ChartRow[] = [
-  { category: 1, value: 12, series: "A" },
-  { category: 2, value: 20, series: "A" },
-  { category: 3, value: 8, series: "A" },
-  { category: 4, value: 25, series: "A" },
-  { category: 4, value: 25, series: "A" },
-  { category: 1.5, value: 6, series: "B" },
-  { category: 2.5, value: 14, series: "B" },
-  { category: 3.5, value: 18, series: "B" },
+  { category: "2026-05-04", value: 12, series: "A" },
+  { category: "2026-05-11", value: 20, series: "A" },
+  { category: "2026-05-18", value: 8, series: "A" },
+  { category: "2026-05-25", value: 25, series: "A" },
+  { category: "2026-06-01", value: 17, series: "A" },
+  { category: "2026-06-08", value: 28, series: "A" },
+  { category: "2026-06-15", value: 22, series: "A" },
+  { category: "2026-06-22", value: 31, series: "A" },
+  { category: "2026-05-04", value: 6, series: "B" },
+  { category: "2026-05-11", value: 14, series: "B" },
+  { category: "2026-05-18", value: 18, series: "B" },
+  { category: "2026-05-25", value: 11, series: "B" },
+  { category: "2026-06-01", value: 24, series: "B" },
+  { category: "2026-06-08", value: 16, series: "B" },
+  { category: "2026-06-15", value: 30, series: "B" },
+  { category: "2026-06-22", value: 19, series: "B" },
 ];
 
 /**

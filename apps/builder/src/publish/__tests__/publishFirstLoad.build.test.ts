@@ -116,6 +116,7 @@ describe("Publish 첫 로드 — 빌드 결과물", () => {
       "families/registry.ts",
       "fieldRef.ts",
       "finite.ts",
+      "gridFadeKinds.ts",
       // ADR-352 — 가리킴 표시를 읽는 종류 표 (`authoring.ts` 가 옵션 목록에 읽는다). 자리 계산은 `hoverGeometry.ts`.
       "hoverKinds.ts",
       "ink.ts",

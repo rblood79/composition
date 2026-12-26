@@ -77,9 +77,16 @@ describe("ADR-312 live — Sales 표 연결", () => {
       dimension: "category",
       metric: "value",
     } as ChartProps;
-    expect(reconcileChartRoles({ props, columns: COLUMNS })).toMatchObject({
-      dimension: "#f-month",
-    });
+    // 사용자 결정 2026-12-25 「권장안 대로」 (ADR-352) — 숫자 열이 둘 이상인 원천에 새로 연결하면 시간 축이었어도 숫자
+    //   산점도가 된다. 시간 축 X 가 날짜로 잡히는 것은 숫자 열이 하나뿐인 원천이다.
+    expect(
+      reconcileChartRoles({
+        props,
+        columns: COLUMNS.filter(
+          (column) => column.type !== "number" || column.key === "sales",
+        ),
+      }),
+    ).toMatchObject({ dimension: "#f-month" });
     expect(
       validateChartRoles(
         { ...props, dimension: "month", metric: "sales" },

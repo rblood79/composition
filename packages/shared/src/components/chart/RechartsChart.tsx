@@ -2004,6 +2004,25 @@ function SeriesRechartsChart({
               },
             ]
           : data;
+      // Recharts 의 `allowDataOverflow` 는 켜면 그 축 방향을 그림 영역에서 자르고, 끄면 자르지 않는 대신 **범위를
+      //   데이터까지 늘린다**. 눈금 · 격자는 scene 이 그리므로 범위는 늘 `ticks.domain` 이어야 한다. 선 · 면은 값이 모두
+      //   범위 안일 때만 끈다 — 켜 두면 극값에 닿은 선의 바깥 절반이 DOM 에서만 잘렸고, 범위 밖 값 (넓힌 창의 합계 ·
+      //   소수 둘째 자리로 깎인 고정 끝) 이 있는데 끄면 눈금과 표식의 비율이 어긋났다 (ADR-352). 막대는 늘 켠다.
+      const [low, high] = ticks.domain;
+      const slack = (high - low) * 1e-9;
+      const clipValues =
+        isBar ||
+        data.some((row) =>
+          keys.some((key) =>
+            [(row as Record<string, unknown>)[key]]
+              .flat()
+              .some(
+                (value) =>
+                  typeof value === "number" &&
+                  (value < low - slack || value > high + slack),
+              ),
+          ),
+        );
       return (
         <Parent
           {...common}
@@ -2018,14 +2037,14 @@ function SeriesRechartsChart({
             type={horizontal ? "number" : isBar ? "category" : "number"}
             dataKey={horizontal ? undefined : isBar ? "category" : "position"}
             domain={horizontal ? [...ticks.domain] : positionDomain}
-            allowDataOverflow
+            allowDataOverflow={!horizontal || clipValues}
           />
           <YAxis
             hide
             type={horizontal && isBar ? "category" : "number"}
             dataKey={horizontal ? (isBar ? "category" : "position") : undefined}
             domain={horizontal ? positionDomain : [...ticks.domain]}
-            allowDataOverflow
+            allowDataOverflow={horizontal || clipValues}
           />
           {areaGradients &&
           areaGradients.gradients.size > 0 &&
@@ -2118,7 +2137,7 @@ function SeriesRechartsChart({
                 <Bar
                   key={key}
                   dataKey={key}
-                  name={seriesLabel(grid.series[si], "series")}
+                  name={seriesLabel(grid.series[si])}
                   className={seriesKey(si)}
                   fill={paint}
                   // 나란히 막대도 scene 의 칸 폭 (`bar.ts` slot) 을 준다 — 폭을 맡기면 Recharts 가 막대마다
@@ -2183,7 +2202,7 @@ function SeriesRechartsChart({
               );
             const lineProps = {
               dataKey: key,
-              name: seriesLabel(grid.series[si], "series"),
+              name: seriesLabel(grid.series[si]),
               type: curve,
               // ADR-306 Phase 6 — 나눠 칠한 선이 대신 그린다 (격자 층의 `data-chart-series-style`).
               stroke: decor.series ? "none" : paint,
@@ -2547,7 +2566,7 @@ function SeriesRechartsChart({
               <Radar
                 key={key}
                 dataKey={key}
-                name={seriesLabel(grid.series[si], "series")}
+                name={seriesLabel(grid.series[si])}
                 className={seriesKey(si)}
                 fill={
                   props.fillArea ? `url(#${gradientId}-radar-${si})` : "none"
@@ -2665,7 +2684,7 @@ function SeriesRechartsChart({
           <RadialBar
             key={key}
             dataKey={key}
-            name={seriesLabel(grid.series[si], "series")}
+            name={seriesLabel(grid.series[si])}
             className={seriesKey(si)}
             shape={
               props.showTooltip ? (
@@ -3019,6 +3038,8 @@ function SeriesRechartsChart({
         width={size.width}
         height={size.height}
         style={{
+          // 글자는 Recharts svg 의 형제라 차트 글자 크기를 여기서 받는다 (없으면 화면의 font-size).
+          fontSize,
           position: "absolute",
           left: 0,
           top: 0,

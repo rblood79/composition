@@ -36,7 +36,7 @@ import type {
 } from "./types";
 import { supportsBudgetMode } from "./budget";
 import type { ChartLayerModel } from "./layerModel";
-import { chartTypeHasForm } from "./roles";
+import { chartTypeHasForm, CHART_TIME_SCALE_TYPES } from "./roles";
 
 // ── identity ────────────────────────────────────────────────────────────────
 
@@ -778,9 +778,7 @@ export function resolveChartPresentation(
       if (
         dimension.scale === "time" &&
         props.chartType !== undefined &&
-        props.chartType !== "line" &&
-        props.chartType !== "area" &&
-        props.chartType !== "scatter"
+        !CHART_TIME_SCALE_TYPES.has(props.chartType)
       ) {
         error(
           "dimensionScale.unsupportedChartType",

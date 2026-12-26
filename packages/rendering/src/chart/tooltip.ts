@@ -52,7 +52,6 @@ export function seriesGoalEntry(
   grid: Pick<SeriesGrid, "series">,
   seriesPosition: number,
   categoryIndex: number,
-  fallbackLabel: string,
   /** 목표 표시는 나란히 막대만 그린다 (`barTargetMarks`) — 누적이면 툴팁 줄도 없다 (Codex 판독 2026-12-01). */
   stackMode: StackMode,
 ): { label: string; raw: number } | null {
@@ -62,9 +61,7 @@ export function seriesGoalEntry(
   if (goal === undefined) return null;
   return {
     label:
-      grid.series.length > 1
-        ? `${seriesLabel(series, fallbackLabel)} · Target`
-        : "Target",
+      grid.series.length > 1 ? `${seriesLabel(series)} · Target` : "Target",
     raw: goal,
   };
 }
@@ -72,7 +69,6 @@ export function seriesGoalEntry(
 function entriesOf(
   grid: SeriesGrid,
   categoryIndex: number,
-  fallbackLabel: string,
   formatValue: TooltipValueFormatter,
   stackMode: StackMode,
   colorIndexOf?: BandTooltipInput["colorIndexOf"],
@@ -83,17 +79,11 @@ function entriesOf(
     if (v === undefined) return;
     const colorIndex = colorIndexOf?.(si, categoryIndex) ?? series.seriesIndex;
     entries.push({
-      label: seriesLabel(series, fallbackLabel),
+      label: seriesLabel(series),
       colorIndex,
       text: formatValue(v),
     });
-    const goal = seriesGoalEntry(
-      grid,
-      si,
-      categoryIndex,
-      fallbackLabel,
-      stackMode,
-    );
+    const goal = seriesGoalEntry(grid, si, categoryIndex, stackMode);
     if (goal)
       entries.push({
         label: goal.label,
@@ -118,7 +108,6 @@ export function buildBandTooltip(input: BandTooltipInput): TooltipScene | null {
     const entries = entriesOf(
       grid,
       ci,
-      "value",
       formatValue,
       input.stackMode,
       input.colorIndexOf,
@@ -344,7 +333,7 @@ export function buildPolarBandTooltip(
       const raw = series.values.get(ci);
       if (raw === undefined) continue;
       entries.push({
-        label: seriesLabel(series, "series"),
+        label: seriesLabel(series),
         colorIndex: series.seriesIndex % palette,
         text: formatValue(raw),
       });

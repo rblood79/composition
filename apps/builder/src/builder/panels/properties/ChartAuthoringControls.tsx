@@ -9,6 +9,7 @@ import {
   chartForms,
   chartKeepsStrandedColumns,
   chartTypeHasForm,
+  chartTypeScalePatch,
   chartActiveForm,
   chartRoleLabel,
   chartTypeFitsData,
@@ -53,7 +54,10 @@ const CHART_TYPES = CHART_TYPE_DESCRIPTORS.map((item) => item.chartType);
 export function chartTypeChangePatch(
   props: Readonly<Record<string, unknown>>,
   chartType: string,
+  /** 지금 그리는 행 — X 열의 형을 본다. */
+  rows: readonly ChartRow[] = [],
 ): Record<string, unknown> {
+  const scale = chartTypeScalePatch(props, chartType, rows);
   // ADR-312 — 새 종류의 형태에 없는 `dataMode` 는 그 종류의 첫 형태로 되돌린다 (slope pair → bar 등). 단
   //   시리즈 종류에 남은 columns (pie · radial) 는 ADR-210 대로 조용히 바꾸지 않는다 — 패널이 사유를 보인다.
   const mode = props.dataMode;
@@ -62,8 +66,8 @@ export function chartTypeChangePatch(
     !chartTypeHasForm(chartType, mode as ChartDataMode) &&
     !chartKeepsStrandedColumns(chartType, mode);
   return stranded
-    ? { chartType, dataMode: chartForms(chartType)[0].id }
-    : { chartType };
+    ? { chartType, dataMode: chartForms(chartType)[0].id, ...scale }
+    : { chartType, ...scale };
 }
 
 /** 목록에 적는 그 종류의 필수 데이터 이름 (「Source · Target · Value」 의 조각). */
@@ -157,7 +161,7 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
           onChange={(value) => {
             if (unsupportedTypes?.includes(value)) return;
             if (value === descriptor.chartType) return;
-            onPatch(chartTypeChangePatch(props, value));
+            onPatch(chartTypeChangePatch(props, value, data.rows));
           }}
           afterControl={
             columnsMode ? (

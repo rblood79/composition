@@ -97,7 +97,8 @@ export interface AxisOptions {
   ellipsisLength: number;
   axisLine: boolean;
   tickLines: boolean;
-  tickLabels: boolean;
+  /** 눈금 글자를 그리는 화면 축 (`tickLabels` 가 끄면 둘 다 false, `tickLabelAxis` 가 한쪽만 남긴다). */
+  labels: { x: boolean; y: boolean };
   gridDirection: ChartGridDirection;
   /**
    * 격자 끝 흐림의 한쪽 구간 비율 (`ChartProps.gridFade` 를 켰을 때 rule `chart.gridFade` — 0 = 흐리지 않음). 가로로 그은
@@ -137,6 +138,7 @@ export function resolveAxisOptions(
     | "axisLine"
     | "tickLines"
     | "tickLabels"
+    | "tickLabelAxis"
     | "gridDirection"
     | "gridFade"
     | "gridStripes"
@@ -161,7 +163,10 @@ export function resolveAxisOptions(
         : CHART_TICK_ELLIPSIS_LENGTH,
     axisLine: props.axisLine !== false,
     tickLines: props.tickLines !== false,
-    tickLabels: props.tickLabels !== false,
+    labels: {
+      x: props.tickLabels !== false && props.tickLabelAxis !== "y",
+      y: props.tickLabels !== false && props.tickLabelAxis !== "x",
+    },
     gridDirection: DIRECTIONS.has(props.gridDirection as string)
       ? (props.gridDirection as ChartGridDirection)
       : "all",
@@ -348,9 +353,9 @@ function pushGuides(
   }
 }
 
-/** 눈금 글자를 그리는가 — 축이 켜져 있고 글자를 끄지 않았을 때. */
-function drawsLabels(input: AxesInput): boolean {
-  return input.showAxis && input.options.tickLabels;
+/** 눈금 글자를 그리는가 — 축이 켜져 있고 그 화면 축의 글자를 끄지 않았을 때. */
+function drawsLabels(input: AxesInput, place: AxisPlace): boolean {
+  return input.showAxis && input.options.labels[place.vertical ? "y" : "x"];
 }
 
 /** 줄인 범주 글자 (`ellipsisLength`). */
@@ -513,7 +518,7 @@ function categoryAxis(input: AxesInput): AxisScene {
     for (let ci = 0; ci < categories.length; ci += stride) {
       const center = r2(bandCenter(band, ci));
       pushGuides(input, place, center, grid, tickMarks);
-      if (!drawsLabels(input)) continue;
+      if (!drawsLabels(input, place)) continue;
       const full = categories[ci];
       ticks.push({
         kind: "text",
@@ -553,7 +558,7 @@ function categoryAxis(input: AxesInput): AxisScene {
     const center = r2(bandCenter(band, ci));
     // 격자선 · 눈금 표시는 글자가 놓이는 범주에만 (솎아낸 범주는 선도 없다 — 촘촘한 축에서 선이 면이 된다).
     pushGuides(input, place, center, grid, tickMarks);
-    if (!drawsLabels(input)) continue;
+    if (!drawsLabels(input, place)) continue;
     ticks.push(
       tickLabel(input, place, labelAt(ci), categories[ci], 0, shown[ci]),
     );
@@ -590,7 +595,7 @@ function timeAxis(
     const pos = r2(time.scale(label.t));
     if (pos < lo - 0.01 || pos > hi + 0.01) continue;
     pushGuides(input, place, pos, grid, tickMarks);
-    if (!drawsLabels(input)) continue;
+    if (!drawsLabels(input, place)) continue;
     ticks.push(tickLabel(input, place, pos, label.tick));
     if (!horizontal && label.boundary !== null)
       ticks.push(tickLabel(input, place, pos, label.boundary, 1));
@@ -616,7 +621,7 @@ function valueAxis(input: AxesInput): AxisScene {
   for (const tick of ticks.ticks) {
     const pos = r2(value(tick));
     pushGuides(input, place, pos, grid, tickMarks);
-    if (drawsLabels(input))
+    if (drawsLabels(input, place))
       labels.push(tickLabel(input, place, pos, tickText(tick)));
   }
 
@@ -687,7 +692,7 @@ export function buildAxes(input: AxesInput): AxisScene[] {
       axes.push({ ...axis, grid: [], secondary: true });
     }
   }
-  return fadeGridRows(axes, input.plot, input.options.gridFade);
+  return fadeGridRows(axes, input.options.gridFade, input.plot);
 }
 
 /**
@@ -695,12 +700,13 @@ export function buildAxes(input: AxesInput): AxisScene[] {
  * 그은 격자선마다 그림 영역 좌우 두 끝에서 불투명도 0 → 1 로 풀리는 `fade` 를 싣는다. 세로 격자선 · 줄무늬 · 축선 ·
  * 눈금 표시는 그대로다 (참조는 세로선을 따로 켜야 흐린다). `span` 0 이면 축을 그대로 돌려준다.
  */
-function fadeGridRows(
+export function fadeGridRows(
   axes: AxisScene[],
-  plot: Rect,
   span: number,
+  /** 흐림의 가로 범위 — 없으면 격자선 자신의 두 끝 (family 는 격자 상자가 그림 영역과 다르다). */
+  plot?: Rect,
 ): AxisScene[] {
-  if (!(span > 0)) return axes;
+  if (!(span > 0 && span < 0.5)) return axes;
   const stops = [
     { offset: 0, opacity: 0 },
     { offset: span, opacity: 1 },
@@ -714,9 +720,9 @@ function fadeGridRows(
         ? {
             ...mark,
             fade: {
-              x1: plot.x,
+              x1: plot ? plot.x : mark.x1,
               y1: mark.y1,
-              x2: plot.x + plot.w,
+              x2: plot ? plot.x + plot.w : mark.x2,
               y2: mark.y1,
               stops,
             },

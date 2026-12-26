@@ -173,7 +173,11 @@ function sample(type: ChartType): [ChartProps, readonly ChartRow[]] {
   const descriptor = CHART_DESCRIPTORS.find(
     (d) => d.paletteId === `chart-${type}`,
   )!;
-  const initial = createChartInitialProps(descriptor.paletteId as never);
+  // `tickDensity` 는 새 차트만 싣는 키 (ADR-352) — 빼면 기존 문서의 scene 이고 스냅샷 · 전후 대조가 그대로다. 새
+  //   차트의 눈금은 `adr352TickDensity` 가 본다.
+  const { tickDensity: _newChartOnly, ...initial } = createChartInitialProps(
+    descriptor.paletteId as never,
+  );
   if (type === "scatter")
     return [
       {
@@ -182,6 +186,8 @@ function sample(type: ChartType): [ChartProps, readonly ChartRow[]] {
         chartType: type,
         dimension: "x",
         metric: "y",
+        // 이 대조의 행은 숫자 x 다 — 새 Scatter 의 표본이 날짜가 되며 실린 시간 스케일은 여기서 뺀다.
+        dimensionScale: undefined,
         color: "series",
         showTooltip: true,
       } as ChartProps,
@@ -279,6 +285,25 @@ const withoutGridFade = (scene: ChartScene): ChartScene => ({
   })),
 });
 
+// ADR-352 — 가로 격자선을 그리는 family 도 새 차트는 `gridFade` 로 시작한다. `fade` 를 빼면 넣기 전 해시 그대로다.
+const BEFORE_GRID_FADE: Partial<Record<ChartType, string>> = {
+  pareto: "6d4250bd5c8a1ebb",
+  waterfall: "2351230db71ac713",
+  marimekko: "c55208125fc27b29",
+  histogram: "972888b21cf2fcd2",
+  candlestick: "7cce0a7faef34a1d",
+};
+
+// ADR-352 — 누적 막대의 값 끝 선이 평평한 끝 (`strokeCap: "butt"`) 을 싣는다. 그 필드를 빼면 그 밖은 그대로다.
+const withoutStrokeCap = (scene: ChartScene): ChartScene => ({
+  ...scene,
+  marks: scene.marks.map((mark) => {
+    if (mark.kind !== "path" || !mark.strokeCap) return mark;
+    const { strokeCap: _cap, ...rest } = mark;
+    return rest;
+  }),
+});
+
 describe("ADR-328 HC1 — 44 종류 표본 scene", () => {
   for (const type of CHART_TYPES)
     it(type, () => {
@@ -294,7 +319,10 @@ describe("ADR-328 HC1 — 44 종류 표본 scene", () => {
       const faded = scene.axes.some((axis) =>
         axis.grid.some((mark) => mark.kind === "line" && mark.fade),
       );
-      expect(faded).toBe(GRID_FADE_TYPES.has(type));
+      const beforeFade = BEFORE_GRID_FADE[type];
+      expect(faded).toBe(GRID_FADE_TYPES.has(type) || beforeFade !== undefined);
+      if (beforeFade)
+        expect(hash(withoutStrokeCap(withoutGridFade(scene)))).toBe(beforeFade);
       const before = BEFORE_ACTIVE_POINTS[type];
       if (ACTIVE_POINT_TYPES.has(type)) {
         expect(scene.targets?.some((t) => t.points)).toBe(true);
