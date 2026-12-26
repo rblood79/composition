@@ -1,0 +1,1 @@
+export{t as DOM_FAMILY}from"./table-DO2o0Yzs.js";

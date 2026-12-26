@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./table-C2FUYC_a.js";
