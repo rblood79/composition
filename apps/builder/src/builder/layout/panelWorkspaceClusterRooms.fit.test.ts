@@ -452,28 +452,52 @@ describe("ADR-354 G1 — 어떤 배치 · 어떤 창에서도 (무작위 배치,
   it("HC5 — 맞춘 결과를 다시 맞춰도 열 · 행과 frame 이 같다", () => {
     const again = (given: PanelWorkspaceLayoutV4) =>
       JSON.parse(JSON.stringify(given)) as PanelWorkspaceLayoutV4;
-    let judged = 0;
-    let before = 0;
+    // (최소 높이 합도 안 들어가는 창 · 자리 없이 연 표시가 있는 두 열 배치도 같다 — 2026-12-26
+    //  전에는 묶음 하나의 맞춤이 그 입력에서 두 번 ≠ 한 번이라 판정에서 뺐다.)
     for (const { seed, surface, layout } of cases) {
-      // 기존 위반 (변경 전부터 — 묶음 하나의 맞춤): 자리 없이 연 표시가 있는 두 열 배치는 최소
-      // 높이 합도 안 들어가는 창에서 두 번 맞춘 결과가 한 번과 다르다. 그 입력은 묶음 하나의
-      // 맞춤이 먼저 갈리므로 여기서 판정하지 않고 수만 센다 — 자리 계산이 더하는 불일치는 0.
       const alone = fittedAlone(layout, surface);
-      if (
-        JSON.stringify(fittedAlone(again(alone.layout), surface).layout) !==
-        JSON.stringify(alone.layout)
-      ) {
-        before += 1;
-        continue;
-      }
-      judged += 1;
+      expect([seed, fittedAlone(again(alone.layout), surface).layout]).toEqual([
+        seed,
+        alone.layout,
+      ]);
       const once = fittedToRooms(layout, surface);
       const twice = fittedToRooms(again(once.layout), surface);
       expect([seed, boxes(twice.frames)]).toEqual([seed, boxes(once.frames)]);
       expect([seed, twice.layout]).toEqual([seed, once.layout]);
     }
-    expect(judged).toBeGreaterThan(SEEDS * 0.8);
-    expect(before).toBeLessThan(SEEDS * 0.1);
+  });
+
+  it("최소 높이도 안 들어가는 창: 자리 없이 연 패널은 한 번 옮겨 간 열에 그대로 선다", () => {
+    // 오른쪽 열의 데이터 (자리 없이 연 표시) 는 왼쪽 열로 간다. 다시 맞춰도 거기 선다 —
+    // 전에는 나눈 높이를 최소 높이로 올려 재어, 맞출 때마다 두 열을 오갔다.
+    const surface = { width: 1184, height: 300 };
+    const layout = arrange(surface, [
+      {
+        zone: "right",
+        columns: [
+          { rows: ["theme", { panelId: "codeView", height: 320 }] },
+          {
+            rows: ["site", { panelId: "datatable", height: 320, overflows: 1 }],
+          },
+        ],
+      },
+    ]);
+    const columns = (given: PanelWorkspaceLayoutV4) =>
+      given.clusters[0]!.columns.map((column) =>
+        column.rows
+          .filter((row) => given.visibility[row.panelId] === true)
+          .map((row) => row.panelId),
+      );
+    const once = fittedToRooms(layout, surface);
+    expect(columns(once.layout)).toEqual([
+      ["theme", "codeView", "datatable"],
+      ["site"],
+    ]);
+    const twice = fittedToRooms(
+      JSON.parse(JSON.stringify(once.layout)) as PanelWorkspaceLayoutV4,
+      surface,
+    );
+    expect(twice.layout).toEqual(once.layout);
   });
 
   it("HC5 — 창 높이만 바꿀 때 두 패널이 좌우를 맞바꾸지 않는다 (따로 맞출 때 안 바뀌는 배치)", () => {

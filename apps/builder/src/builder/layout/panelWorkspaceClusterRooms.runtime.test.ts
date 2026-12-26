@@ -220,6 +220,63 @@ describe("ADR-354 G2 — 무작위 조작열 (제품 runtime · 등록 패널)",
     expect(grown).toBeGreaterThan(SEEDS / 4);
   });
 
+  it("최소 높이도 안 들어가는 줄: 윗변을 끌어 늘려도 (자리가 없어) 그대로이고, 같은 줄의 묶음은 줄지 않는다", () => {
+    // 오른쪽 줄에 묶음 셋, 창 높이 300. 테마를 키운 배치를 창이 「그 묶음은 같은 모습」 으로
+    // 보여 줄 수 있어도, 사이트가 열을 옮겨 묶음의 최소 높이가 커지면 줄을 나눌 때 AI · 설정이
+    // 준다 — 그런 배치는 저장하지 않는다 (2026-12-26, 무작위 seed 341).
+    const surface = { width: 2464, height: 300 };
+    const workspace = workspaceRuntime(
+      arrange(
+        surface,
+        [
+          {
+            zone: "bottom-right",
+            columns: [
+              {
+                width: 228,
+                rows: [
+                  "events",
+                  { panelId: "datatable", height: 320 },
+                  { panelId: "site", height: 160, overflows: 1 },
+                ],
+              },
+              { width: 640, rows: ["theme"] },
+            ],
+          },
+          alone("top-right", "ai", { width: 360 }),
+          alone("right", "settings", { width: 640, height: 160 }),
+        ],
+        ["events"],
+      ),
+      surface,
+      flushFrames,
+    );
+    const heights = () =>
+      Object.fromEntries(
+        [...workspace.solved().frameGeometries].map(([panelId, frame]) => [
+          panelId,
+          frame.height,
+        ]),
+      );
+    const before = heights();
+    expect(before).toEqual({
+      datatable: 146,
+      theme: 71,
+      site: 71,
+      ai: 72,
+      settings: 72,
+    });
+    workspace.apply({
+      kind: "resize",
+      id: "theme",
+      edge: "top",
+      dx: 0,
+      dy: -153,
+    });
+    expect(heights()).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
   it("HC3 — 놓기 · 여닫기 · 창 크기는 저장된 높이를 바꾸지 않고, 경계 조절은 그 묶음의 것만 바꾼다", () => {
     const counts = { drops: 0, resized: 0 };
     eachStep(({ seed, at, operation, result, workspace, before, after }) => {
@@ -338,7 +395,7 @@ describe("ADR-354 G2 — 무작위 조작열 (제품 runtime · 등록 패널)",
     expect(counts.zones).toBeGreaterThan(SEEDS / 4);
   });
   it("separator — 알린 범위 안에 현재값이 있고, Home · End 는 알린 끝값에 닿는다 (m6)", () => {
-    const counts = { handles: 0, presses: 0, still: 0, unstable: 0 };
+    const counts = { handles: 0, presses: 0, still: 0 };
     for (let seed = 0; seed < SEEDS; seed += 1) {
       const { rng, workspace } = begin(seed);
       const { runtime } = workspace;
@@ -370,21 +427,19 @@ describe("ADR-354 G2 — 무작위 조작열 (제품 runtime · 등록 패널)",
           ]).toEqual([seed, at, panelId, edge, true, true]);
         }
         if (handles.length === 0) continue;
-        // 기존 위반 (V5 — 묶음 하나의 맞춤이 두 번 ≠ 한 번: 표시 있는 두 열 배치 · 최소 높이 미만
-        // 창). 그 화면은 다시 맞추면 달라지므로 끝값 도달을 판정하지 않고 수만 센다.
+        // (The screen fitted again is the screen — also in a window under the panels' minimums
+        //  with panels opened without room in both columns: 2026-12-26, before it was not.)
         const surface = workspace.surface();
         const again = normalizePanelWorkspaceLayoutV4(
           runtime.getLayout(),
           registeredPanels(surface),
           surface,
         );
-        if (
-          !again.ok ||
-          JSON.stringify(again.value) !== JSON.stringify(runtime.getLayout())
-        ) {
-          counts.unstable += 1;
-          continue;
-        }
+        expect([seed, at, again.ok && again.value]).toEqual([
+          seed,
+          at,
+          runtime.getLayout(),
+        ]);
         // (As `PanelSplitter` does on Home and End: the distance from the value to the end.)
         const [panelId, edge] = rng.pick(handles);
         const range = runtime.boundaryRange(panelId, edge)!;
@@ -428,7 +483,6 @@ describe("ADR-354 G2 — 무작위 조작열 (제품 runtime · 등록 패널)",
     }
     expect(counts.handles).toBeGreaterThan(SEEDS * 10);
     expect(counts.presses).toBeGreaterThan(SEEDS * 3);
-    expect(counts.unstable).toBeLessThan(SEEDS / 2);
   });
 });
 
@@ -453,6 +507,103 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
     workspace.apply({ kind: "resize", id, edge, dx: 0, dy });
     return edges(workspace, id);
   };
+
+  const handlesOf = (workspace: ReturnType<typeof workspaceRuntime>) =>
+    workspace
+      .handles()
+      .filter(([, edge]) => edge === "top" || edge === "bottom")
+      .map((handle) => handle.join("."))
+      .sort();
+  const twoColumns = (
+    zone: "left" | "bottom-left",
+    left: PanelId,
+    right: PanelId,
+  ) => {
+    const surface = { width: 1604, height: 1000 };
+    return workspaceRuntime(
+      arrange(surface, [
+        { zone, columns: [{ rows: [left] }, { rows: [right] }] },
+      ]),
+      surface,
+      flushFrames,
+    );
+  };
+
+  // 묶음의 열은 위쪽에 맞춰 선다. 낮은 열의 윗변은 그 열의 것이 아니라 (가장 높은 열이 정하는)
+  // 묶음의 윗변이다 — 전에는 손잡이가 있었고, 끌면 잡은 윗변은 제자리에 아랫변이 움직였다.
+  it("가운데 줄의 두 열 묶음: 낮은 열에는 윗변 손잡이가 없고, 아랫변을 끌면 아랫변이 움직인다", () => {
+    const workspace = twoColumns("left", "navigator", "components");
+    expect(edges(workspace, "navigator")).toEqual([240, 560]);
+    expect(edges(workspace, "components")).toEqual([240, 760]);
+    expect(handlesOf(workspace)).toEqual([
+      "components.bottom",
+      "components.top",
+      "navigator.bottom",
+    ]);
+    expect(dragged(workspace, "navigator", "bottom", 60)).toEqual([240, 620]);
+    // (The handle the lower column had: taken hold of by any other way, nothing moves.)
+    expect(dragged(workspace, "navigator", "top", -60)).toEqual([240, 620]);
+    expect(edges(workspace, "components")).toEqual([240, 760]);
+    workspace.runtime.destroy();
+  });
+
+  it("아래 zone 의 두 열 묶음: 낮은 열은 아랫변 손잡이로 창 끝까지, 가장 높은 열은 윗변 손잡이다", () => {
+    const workspace = twoColumns("bottom-left", "navigator", "components");
+    expect(edges(workspace, "navigator")).toEqual([480, 800]);
+    expect(edges(workspace, "components")).toEqual([480, 1000]);
+    expect(handlesOf(workspace)).toEqual([
+      "components.top",
+      "navigator.bottom",
+    ]);
+    expect(dragged(workspace, "navigator", "bottom", 60)).toEqual([480, 860]);
+    // 창 끝 (묶음의 아랫변) 까지만 — 더 끌어도 윗변이 올라가지 않는다.
+    expect(dragged(workspace, "navigator", "bottom", 400)).toEqual([480, 1000]);
+    expect(workspace.runtime.boundaryRange("navigator", "bottom")).toEqual({
+      min: 160,
+      max: 520,
+      value: 520,
+    });
+    expect(edges(workspace, "components")).toEqual([480, 1000]);
+    workspace.runtime.destroy();
+  });
+
+  it("가장 높은 열의 윗변을 내리면 옆 열의 높이에서 멈춘다 — 아랫변은 그대로다", () => {
+    for (const [zone, bottom] of [
+      ["left", 760],
+      ["bottom-left", 1000],
+    ] as const) {
+      const workspace = twoColumns(zone, "navigator", "components");
+      // 520 → 320 (탐색기 높이) 까지: 윗변이 200 내려오고 아랫변은 제자리다. 전에는 더 줄면서
+      // 윗변이 멈추고 아랫변이 올라왔다.
+      expect([zone, dragged(workspace, "components", "top", 400)]).toEqual([
+        zone,
+        [bottom - 320, bottom],
+      ]);
+      expect([
+        zone,
+        workspace.runtime.boundaryRange("components", "top")?.min,
+      ]).toEqual([zone, 320]);
+      workspace.runtime.destroy();
+    }
+  });
+
+  it("높이가 같은 두 열: 윗변은 늘리기만, 아랫변은 줄이기만 한다", () => {
+    const workspace = twoColumns("bottom-left", "theme", "components");
+    expect(handlesOf(workspace)).toEqual([
+      "components.bottom",
+      "components.top",
+      "theme.bottom",
+      "theme.top",
+    ]);
+    // (Down: the cluster's top is the other column's too — it does not come down for one.)
+    expect(dragged(workspace, "theme", "top", 100)).toEqual([480, 1000]);
+    expect(dragged(workspace, "theme", "bottom", 100)).toEqual([480, 1000]);
+    expect(dragged(workspace, "theme", "bottom", -100)).toEqual([480, 900]);
+    expect(dragged(workspace, "components", "top", -100)).toEqual([380, 1000]);
+    // (Theme hangs from the cluster's top: it went up with it, as high as it was.)
+    expect(edges(workspace, "theme")).toEqual([380, 800]);
+    workspace.runtime.destroy();
+  });
 
   it("가운데 zone 묶음이 위 묶음에 붙어 서 있을 때: 윗변을 내리면 윗변이 내려오고, 올리면 (자리가 없어) 그대로다", () => {
     const surface = { width: 1604, height: 848 };
@@ -1110,7 +1261,7 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
   });
 
   it("무작위 조작열 — 바깥 변을 끌면 반대 변은 그대로이고, 여러 거리로 끌 때 크기는 한 방향으로만 변하며 알린 범위 안이다", () => {
-    const counts = { outer: 0, sweeps: 0, unstable: 0, regained: 0 };
+    const counts = { outer: 0, sweeps: 0, recolumned: 0, regained: 0 };
     for (let seed = 0; seed < SEEDS; seed += 1) {
       const { rng, workspace } = begin(seed);
       const { runtime } = workspace;
@@ -1123,14 +1274,11 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
           registeredPanels(surface),
           surface,
         );
-        // (V5 — 다시 맞추면 달라지는 화면: 판정하지 않는다.)
-        if (
-          !again.ok ||
-          JSON.stringify(again.value) !== JSON.stringify(runtime.getLayout())
-        ) {
-          counts.unstable += 1;
-          continue;
-        }
+        expect([seed, at, again.ok && again.value]).toEqual([
+          seed,
+          at,
+          runtime.getLayout(),
+        ]);
         const handles = workspace.handles();
         if (handles.length === 0) continue;
         const [panelId, edge] = rng.pick(handles);
@@ -1195,10 +1343,10 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
           dx: 0,
           dy: toward,
         });
-        // (V5 — 표시가 두 열 모두에 있는 묶음은 높이가 조금만 달라져도 창이 패널의 열을 맞바꾼다:
-        //  묶음 하나의 맞춤이 먼저 갈린 화면이라 판정하지 않는다.)
+        // (A panel made smaller may give one that stood beside room in its own column again,
+        //  and one made higher send it there: the columns are other ones then — not judged.)
         if (columnsOf() !== columnsBefore) {
-          counts.unstable += 1;
+          counts.recolumned += 1;
           continue;
         }
         const solvedAfter = workspace.solved();
@@ -1249,6 +1397,21 @@ describe("ADR-354 — 경계 조절: 잡은 변이 움직이고 반대 변은 �
             (Math.sign(moved) === Math.sign(toward) &&
               Math.abs(moved) <= Math.abs(toward) + EPSILON),
         ]).toEqual([seed, at, panelId, edge, toward, true, true]);
+        // The panel's own edge across stays too (a column lower than the one beside it: its
+        // top is the cluster's, and had a handle that moved its bottom).
+        const panelAfter = solvedAfter.frameGeometries.get(panelId)!;
+        expect([
+          seed,
+          at,
+          panelId,
+          edge,
+          toward,
+          edge === "bottom"
+            ? Math.abs(panelAfter.y - frame.y) <= EPSILON
+            : Math.abs(
+                panelAfter.y + panelAfter.height - (frame.y + frame.height),
+              ) <= EPSILON,
+        ]).toEqual([seed, at, panelId, edge, toward, true]);
       }
       runtime.destroy();
     }
@@ -1283,5 +1446,448 @@ describe("ADR-354 — 위쪽 묶음에 남은 이동값", () => {
       );
     };
     expect(grown({ x: 0, y: 300 })).toEqual(grown());
+  });
+});
+
+/**
+ * 닫힌 패널이 다시 열릴 때 (2026-12-26) — 자리 없이 연 표시 (`overflows`) 는 묶음의 한 배치
+ * 열에만 있다. 두 열에 있으면 서로 상대 열에 서고, 어느 쪽이 서는지는 창 높이를 따른다.
+ */
+describe("ADR-354 — 닫힌 패널이 다시 열릴 때", () => {
+  const opened = (
+    surface: { width: number; height: number },
+    operations: readonly WorkspaceOperation[],
+    start?: PanelWorkspaceLayoutV4,
+  ) => {
+    const initial =
+      start ??
+      (() => {
+        const created = createDefaultPanelWorkspaceLayoutV4(
+          registeredPanels(surface),
+          surface,
+          {},
+          { fit: false },
+        );
+        if (!created.ok) throw new Error(created.error);
+        return created.value;
+      })();
+    const workspace = workspaceRuntime(initial, surface, flushFrames);
+    for (const operation of operations) workspace.apply(operation);
+    return workspace;
+  };
+  const toggle = (id: PanelId): WorkspaceOperation => ({ kind: "toggle", id });
+  /** The columns on the screen: each its panels and their heights. */
+  const columns = (workspace: ReturnType<typeof workspaceRuntime>) => {
+    const shown = workspace.runtime.getLayout();
+    return shown.clusters.flatMap((cluster) =>
+      cluster.columns.flatMap((column) => {
+        const rows = column.rows.filter(
+          (row) => shown.visibility[row.panelId] === true,
+        );
+        return rows.length > 0
+          ? [rows.map((row) => `${row.panelId} ${row.height}`)]
+          : [];
+      }),
+    );
+  };
+  const panelsByColumn = (workspace: ReturnType<typeof workspaceRuntime>) =>
+    columns(workspace).map((rows) => rows.map((row) => row.split(" ")[0]));
+
+  it("빈 배치 열의 주인이 돌아오면, 그 열에 와 있던 옆 열의 패널은 제 열로 돌아간다", () => {
+    // 사이트의 열이 비자 (닫음) 옆 열의 데이터가 그 자리에 섰다. 사이트가 돌아오면 — 전에는
+    // [사이트 476, 데이터 320] | [탐색기 320]: 둘이 눌리고 옆 열은 480 이 비었다.
+    const workspace = opened({ width: 1372, height: 800 }, [
+      toggle("components"),
+      toggle("site"),
+      { kind: "edge", id: "site", target: "components", edge: "left" },
+      toggle("datatable"),
+      toggle("site"),
+      toggle("navigator"),
+      toggle("components"),
+    ]);
+    expect(columns(workspace)).toEqual([["datatable 520"], ["navigator 320"]]);
+    workspace.apply(toggle("site"));
+    expect(columns(workspace)).toEqual([
+      ["site 560"],
+      ["navigator 320", "datatable 476"],
+    ]);
+    workspace.runtime.destroy();
+  });
+
+  it("옆 열에서 온 패널과 함께 덜 눌리면 그대로 둔다", () => {
+    // 데이터 (오른쪽 열) 는 탐색기가 닫힌 왼쪽 열에 섰다. 설정을 왼쪽 열에 열어도 둘은 들어간다.
+    const surface = { width: 1372, height: 1000 };
+    const workspace = opened(
+      surface,
+      [toggle("navigator")],
+      arrange(
+        surface,
+        [
+          {
+            zone: "top-left",
+            columns: [
+              { rows: ["navigator", { panelId: "settings", height: 300 }] },
+              { rows: ["components", "datatable"] },
+            ],
+          },
+        ],
+        ["settings"],
+      ),
+    );
+    expect(columns(workspace)).toEqual([["datatable 520"], ["components 520"]]);
+    workspace.apply(toggle("settings"));
+    expect(columns(workspace)).toEqual([
+      ["settings 300", "datatable 520"],
+      ["components 520"],
+    ]);
+    workspace.runtime.destroy();
+  });
+
+  it("숨은 패널에 남은 표시는, 다른 열의 패널이 빈 자리를 채울 때 지운다 — 창 높이에 좌우가 바뀌지 않는다", () => {
+    // 테마는 옆에 서 있다가 (표시) 닫혔다. 설정을 닫아 데이터가 왼쪽 열의 빈 자리로 간 뒤 테마를
+    // 열면 — 전에는 두 열에 표시가 하나씩 남아, 800 에서 [탐색기, 데이터] | [컴포넌트, 테마],
+    // 900 에서 [탐색기, 테마, 데이터] | [컴포넌트], 1100 에서 [탐색기, 테마] | [컴포넌트, 데이터].
+    const surface = { width: 1700, height: 900 };
+    const all: PanelId[] = [
+      "navigator",
+      "settings",
+      "site",
+      "theme",
+      "components",
+      "datatable",
+    ];
+    const workspace = opened(
+      surface,
+      [
+        toggle("settings"),
+        toggle("theme"),
+        toggle("navigator"),
+        toggle("theme"),
+        toggle("components"),
+        toggle("datatable"),
+        toggle("settings"),
+      ],
+      arrange(
+        surface,
+        [
+          {
+            zone: "top-left",
+            columns: [
+              { rows: ["navigator", "settings", "site", "theme"] },
+              { rows: ["components", "datatable"] },
+            ],
+          },
+        ],
+        all,
+      ),
+    );
+    expect(columns(workspace)).toEqual([
+      ["navigator 320", "datatable 520"],
+      ["components 520"],
+    ]);
+    workspace.apply(toggle("theme"));
+    for (const height of [600, 700, 800, 900, 1000, 1100, 1400]) {
+      workspace.apply({ kind: "window", width: 1700, height });
+      expect([height, panelsByColumn(workspace)]).toEqual([
+        height,
+        [
+          ["navigator", "theme"],
+          ["components", "datatable"],
+        ],
+      ]);
+    }
+    workspace.runtime.destroy();
+  });
+
+  it("다른 zone 의 묶음에 남은 닫힌 패널도 자리가 없으면 옆 열에 선다", () => {
+    // 닫힌 사이트가 있는 아래 zone 에 컴포넌트를 놓고 사이트를 연다. 전에는 rail 의 기본 zone
+    // 에서만 옆 열에 섰고, 여기서는 [컴포넌트 520, 사이트 276] 한 열이었다.
+    for (const zone of ["bottom-left", "left"] as const) {
+      const workspace = opened({ width: 1604, height: 800 }, [
+        toggle("site"),
+        { kind: "zone", id: "site", zone },
+        toggle("site"),
+        toggle("components"),
+        { kind: "zone", id: "components", zone },
+        toggle("site"),
+      ]);
+      expect([zone, columns(workspace)]).toEqual([
+        zone,
+        [["components 520"], ["site 560"]],
+      ]);
+      workspace.runtime.destroy();
+    }
+  });
+
+  it("닫았다 바로 다시 열면 닫기 전 그대로다 — 덜 눌리는 배치가 따로 있어도", () => {
+    // 속성의 열에 옆 열의 데이터가 와 있다. 데이터를 제 열로 돌려보내면 눌림 합은 20 줄지만
+    // (196 → 176) 데이터가 열을 옮기고 멀쩡하던 설정이 500 → 324 로 눌린다.
+    const workspace = opened({ width: 1184, height: 848 }, [
+      toggle("settings"),
+      toggle("properties"),
+      { kind: "edge", id: "properties", target: "settings", edge: "right" },
+      toggle("components"),
+      toggle("datatable"),
+      toggle("components"),
+    ]);
+    const before = columns(workspace);
+    expect(before).toEqual([
+      ["settings 500"],
+      ["properties 520", "datatable 324"],
+    ]);
+    workspace.apply(toggle("properties"));
+    workspace.apply(toggle("properties"));
+    expect(columns(workspace)).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
+  it("자리 없이 연 표시가 남은 패널도 닫았다 바로 열면 닫기 전 그대로다", () => {
+    // 테마 (표시 있음) 는 제 배치 열에 혼자 서고, 그 열에 옆 열의 설정이 와 있다. 설정을 제 열로
+    // 돌려보내면 [탐색기 320, 설정 352, 데이터 320] | [테마 520] — 눌림 합 24 → 348.
+    const workspace = opened({ width: 1604, height: 1000 }, [
+      toggle("datatable"),
+      toggle("settings"),
+      toggle("theme"),
+      toggle("navigator"),
+      toggle("site"),
+      toggle("site"),
+      toggle("datatable"),
+      { kind: "edge", id: "settings", target: "navigator", edge: "bottom" },
+      toggle("datatable"),
+    ]);
+    const before = columns(workspace);
+    expect(before).toEqual([
+      ["navigator 320", "datatable 520"],
+      ["theme 520", "settings 476"],
+    ]);
+    workspace.apply(toggle("theme"));
+    workspace.apply(toggle("theme"));
+    expect(columns(workspace)).toEqual(before);
+    workspace.runtime.destroy();
+  });
+
+  it("패널을 열었다 바로 닫으면, 열 때 제 열로 돌아간 패널이 다시 그 자리에 선다", () => {
+    // 사이트는 코드 보기가 닫힌 열에 서 있다. 코드 보기를 열면 사이트가 제 열 (데이터 아래) 로
+    // 돌아간다. 닫으면 — 전에는 [데이터 520, 사이트 476] 한 열에 눌린 채 옆 열이 비었다.
+    const surface = { width: 1824, height: 1000 };
+    const workspace = opened(surface, [
+      toggle("codeView"),
+      toggle("datatable"),
+      { kind: "edge", id: "codeView", target: "datatable", edge: "left" },
+      toggle("components"),
+      toggle("site"),
+      toggle("codeView"),
+      toggle("components"),
+    ]);
+    const before = columns(workspace);
+    expect(before).toEqual([["site 560"], ["datatable 520"]]);
+    for (const round of [1, 2]) {
+      workspace.apply(toggle("codeView"));
+      expect([round, columns(workspace)]).toEqual([
+        round,
+        [["codeView 600"], ["datatable 520", "site 476"]],
+      ]);
+      workspace.apply(toggle("codeView"));
+      expect([round, columns(workspace)]).toEqual([round, before]);
+    }
+    // 저장했다 다시 읽은 뒤 닫아도 같다 (돌려보낸 패널의 기록 `sentBack` 이 저장본에 남는다).
+    workspace.apply(toggle("codeView"));
+    const loaded = opened(
+      surface,
+      [toggle("codeView")],
+      JSON.parse(JSON.stringify(workspace.arrangement())),
+    );
+    expect(columns(loaded)).toEqual(before);
+    loaded.runtime.destroy();
+    workspace.runtime.destroy();
+  });
+
+  // (모든 여닫기에 성립하는 규칙은 아니다 — 옆 열에 서 있던 패널만 남은 열에 다른 패널을 열면
+  //  그 패널이 열의 주인이 되고 닫은 자리는 사라진다: `markOverflowRow`.)
+  it("표시가 남는 열기가 숨은 패널의 닫은 자리를 미리 지우지 않는다 — 닫았다가 다시 열린다", () => {
+    // 데이터를 닫은 자리를 설정이 채웠다. 컴포넌트를 열었다 닫는 동안 (자리 없이 열려 표시가
+    // 남는다) 숨은 데이터의 닫은 자리를 지우면, 다시 연 데이터가 설정과 한 열에 선다:
+    // [속성 520] | [데이터 520, 설정 376].
+    const filled = opened({ width: 1824, height: 900 }, [
+      toggle("settings"),
+      toggle("datatable"),
+      toggle("properties"),
+      { kind: "edge", id: "properties", target: "settings", edge: "top" },
+      toggle("theme"),
+      toggle("theme"),
+    ]);
+    const before = columns(filled);
+    expect(before).toEqual([
+      ["properties 520", "settings 376"],
+      ["datatable 520"],
+    ]);
+    for (const id of ["datatable", "components", "components", "datatable"])
+      filled.apply(toggle(id as PanelId));
+    expect(columns(filled)).toEqual(before);
+    filled.runtime.destroy();
+
+    // 둘을 닫고 닫은 순서대로 연다. 전에는 [AI 472, 설정 160, 작업 내역 160] | [이벤트 520].
+    const two = opened({ width: 1824, height: 800 }, [
+      toggle("events"),
+      toggle("ai"),
+      toggle("settings"),
+      { kind: "edge", id: "settings", target: "events", edge: "bottom" },
+      toggle("history"),
+    ]);
+    const stood = columns(two);
+    expect(stood).toEqual([
+      ["ai 500", "history 296"],
+      ["events 520", "settings 276"],
+    ]);
+    for (const id of ["history", "ai", "history", "ai"])
+      two.apply(toggle(id as PanelId));
+    expect(columns(two)).toEqual(stood);
+    two.runtime.destroy();
+  });
+
+  it("표시가 남은 패널이 제 열에 혼자 설 때는 덜 눌리는 쪽으로 연다", () => {
+    // 이벤트 (표시 있음) 의 배치 열에는 다른 패널이 없어, 열어도 옆 열로 가지 않는다 — 두 열이
+    // 서로의 열로 패널을 보내는 경우가 아니다. 그 열에 와 있던 코드 보기를 제 열로 돌려보내면
+    // [이벤트 520] | [AI 500, 기록 232, 코드 보기 160]: 눌림 합 278 → 658. (이벤트를 닫은 뒤
+    // 컴포넌트가 닫혀, 닫을 때 그대로는 아니다.)
+    const surface = { width: 1184, height: 900 };
+    const workspace = opened(
+      surface,
+      [toggle("events")],
+      arrange(
+        surface,
+        [
+          {
+            zone: "top-right",
+            columns: [
+              {
+                width: 320,
+                rows: [
+                  {
+                    panelId: "events",
+                    height: 520,
+                    overflows: 1,
+                    closedHere: {
+                      width: 320,
+                      with: [],
+                      shown: ["ai", "components", "history", "codeView"],
+                    },
+                  },
+                ],
+              },
+              {
+                width: 320,
+                rows: [
+                  "ai",
+                  "components",
+                  "history",
+                  { panelId: "codeView", height: 600, overflows: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+        ["events", "components"],
+      ),
+    );
+    expect(columns(workspace)).toEqual([
+      ["events 520", "codeView 376"],
+      ["ai 500", "history 396"],
+    ]);
+    workspace.runtime.destroy();
+  });
+
+  it("무작위 조작열 — 어느 패널이든 닫았다 바로 열면 화면이 닫기 전과 같다 (열고 닫기 · 놓기)", () => {
+    const panels = registeredPanels({ width: 1604, height: 848 }).map(
+      (entry) => entry.id,
+    );
+    const zones = [
+      "top-left",
+      "left",
+      "bottom-left",
+      "top-right",
+      "right",
+      "bottom-right",
+    ] as const;
+    let judged = 0;
+    for (let seed = 0; seed < SEEDS; seed += 4) {
+      const rng = seededRandom(seed * 7919 + 11);
+      const surface = {
+        width: rng.pick([900, 1184, 1344, 1604, 1824]),
+        height: rng.pick([668, 800, 848, 900, 1000]),
+      };
+      const workspace = opened(surface, []);
+      for (let at = 0; at < STEPS; at += 1) {
+        const visible = [...workspace.solved().frameGeometries.keys()];
+        const roll = rng.next();
+        if (roll < 0.8 || visible.length < 2)
+          workspace.apply(toggle(rng.pick(panels)));
+        else {
+          const id = rng.pick(visible);
+          workspace.apply(
+            roll < 0.92
+              ? {
+                  kind: "edge",
+                  id,
+                  target: rng.pick(visible.filter((other) => other !== id)),
+                  edge: rng.pick(["top", "bottom", "left", "right"] as const),
+                }
+              : { kind: "zone", id, zone: rng.pick(zones) },
+          );
+        }
+        const arrangement = workspace.arrangement();
+        const reopened = (id?: PanelId) => {
+          const again = opened(surface, [], structuredClone(arrangement));
+          if (id) {
+            again.apply(toggle(id));
+            again.apply(toggle(id));
+          }
+          const shown = columns(again);
+          again.runtime.destroy();
+          return shown;
+        };
+        const before = reopened();
+        for (const id of workspace.solved().frameGeometries.keys()) {
+          judged += 1;
+          expect([seed, at, id, reopened(id)]).toEqual([seed, at, id, before]);
+        }
+      }
+      workspace.runtime.destroy();
+    }
+    expect(judged).toBeGreaterThan(SEEDS);
+  });
+
+  // (제 패널과 자리 없이 연 패널을 함께 보이는 배치 열이 옆 열로 패널을 보낸다. 그런 열이 둘이면
+  //  창 높이에 따라 서로의 열로 보내 좌우가 바뀐다.)
+  it("무작위 조작열 — 옆 열로 패널을 보내는 배치 열은 묶음마다 하나뿐이다 (기본 배치에서 시작)", () => {
+    let judged = 0;
+    for (let seed = 0; seed < SEEDS; seed += 2) {
+      const { rng, workspace } = begin(seed);
+      for (let at = 0; at < STEPS; at += 1) {
+        const visible = [...workspace.solved().frameGeometries.keys()];
+        const operation = randomOperation(rng, visible, workspace.handles());
+        workspace.apply(operation);
+        const arrangement = workspace.arrangement();
+        for (const cluster of arrangement.clusters) {
+          judged += 1;
+          expect([
+            seed,
+            at,
+            cluster.placementZone,
+            cluster.columns.filter((column) => {
+              const shown = column.rows.filter(
+                (row) => arrangement.visibility[row.panelId] === true,
+              );
+              return (
+                shown.some((row) => row.overflows !== undefined) &&
+                shown.some((row) => row.overflows === undefined)
+              );
+            }).length <= 1,
+          ]).toEqual([seed, at, cluster.placementZone, true]);
+        }
+      }
+      workspace.runtime.destroy();
+    }
+    expect(judged).toBeGreaterThan(SEEDS * 3);
   });
 });

@@ -36,8 +36,15 @@ import {
 import {
   panelWorkspaceClusterHolds as holds,
   panelWorkspaceClusterPanels as panels,
+  shownHeightOf,
+  shownWidthOf,
 } from "./panelWorkspaceClusterRooms";
-import { boundaryReach, clamp, farthestShare } from "./panelWorkspaceValues";
+import {
+  boundaryReach,
+  clamp,
+  farthestShare,
+  PANEL_WORKSPACE_ROUNDING,
+} from "./panelWorkspaceValues";
 
 export interface PanelWorkspaceRuntimeDragMutation {
   candidate: PanelDropCandidate;
@@ -369,6 +376,48 @@ export function createPanelWorkspaceRuntime(
         }),
       })),
     };
+    /**
+     * Whether the window, fitting `given`, shows the cluster larger than it was and a panel of
+     * another cluster smaller for it: the boundary pressed that cluster. (The move itself is
+     * held to that — `resizePanelWorkspaceBoundaryV4` — but an arrangement that shows this
+     * cluster the same may leave the others less: its columns are other ones, its minimums
+     * higher, and a line short of room is shared by those.) A cluster made no larger gives
+     * room: what the others do with it is the window fitting what is arranged.
+     */
+    const pressesOthers = (given: PanelWorkspaceLayoutV4): boolean => {
+      const shownNow = given.clusters.find((cluster) => cluster.id === now.id);
+      if (
+        !shownNow ||
+        (shownWidthOf(given, shownNow) <=
+          shownWidthOf(shownBefore, was) + PANEL_WORKSPACE_ROUNDING &&
+          shownHeightOf(given, shownNow) <=
+            shownHeightOf(shownBefore, was) + PANEL_WORKSPACE_ROUNDING)
+      )
+        return false;
+      return given.clusters.some((other) => {
+        const before = shownBefore.clusters.find(({ id }) => id === other.id);
+        if (other.id === now.id || !before) return false;
+        const sizes = new Map(
+          before.columns.flatMap((column) =>
+            column.rows.map((row) => [row.panelId, [column.width, row.height]]),
+          ),
+        );
+        const sameColumns = panels(before) === panels(other);
+        return other.columns.some((column) =>
+          column.rows.some((row) => {
+            const size = sizes.get(row.panelId);
+            if (!size || !isShown(row)) return false;
+            const [width, height] = size as [number, number];
+            return (
+              row.height < height - PANEL_WORKSPACE_ROUNDING ||
+              (sameColumns &&
+                row.height <= height + PANEL_WORKSPACE_ROUNDING &&
+                column.width < width - PANEL_WORKSPACE_ROUNDING)
+            );
+          }),
+        );
+      });
+    };
     for (const cluster of sized
       ? [resized(false), resized(true), asShown, asStands]
       : [asShown, asStands]) {
@@ -378,13 +427,16 @@ export function createPanelWorkspaceRuntime(
         currentRegistry,
         currentWorkspaceRect,
       );
-      if (fitted.ok && shownAs(fitted.value) === left)
+      if (
+        fitted.ok &&
+        shownAs(fitted.value) === left &&
+        !pressesOthers(fitted.value)
+      )
         return { arrangement: candidate, layout: fitted.value };
     }
-    // None of them would be shown as the user left it: a cluster the window does not fit the
-    // same way twice (panels opened without room in both its columns, in a window under their
-    // minimums) — or one among clusters short of room, where what it is given is taken back
-    // by the window (the widest gives first). The boundary goes less far, or not at all.
+    // None of them would be shown as the user left it, pressing no other cluster: a cluster
+    // among clusters short of room, where what it is given is taken back by the window (the
+    // widest gives first) or taken from them. The boundary goes less far, or not at all.
     return null;
   };
 
@@ -556,10 +608,7 @@ export function createPanelWorkspaceRuntime(
     of: Map<string, PanelWorkspaceBoundaryRange | null>;
     /** A column's left or right boundary taken to an end: the same for each of its panels. */
     widthEnds: Map<string, PanelWorkspaceLayoutV4 | null>;
-    /**
-     * The columns a boundary is moved in: `shown` fitted again (a window under the minimums may
-     * not show them the same way twice).
-     */
+    /** The columns shown: a boundary is moved in them. */
     columns: readonly PanelWorkspaceColumnV4[];
   } | null = null;
   const boundaryRange = (
@@ -585,11 +634,6 @@ export function createPanelWorkspaceRuntime(
         ]),
       );
       if (surfaceChanged || ranges!.key !== contents) {
-        const again = normalizePanelWorkspaceLayoutV4(
-          shown,
-          currentRegistry,
-          currentWorkspaceRect,
-        );
         ranges = {
           shown,
           arrangement,
@@ -598,9 +642,7 @@ export function createPanelWorkspaceRuntime(
           ...currentWorkspaceRect,
           of: new Map(),
           widthEnds: new Map(),
-          columns: (again.ok ? again.value : shown).clusters.flatMap(
-            (cluster) => cluster.columns,
-          ),
+          columns: shown.clusters.flatMap((cluster) => cluster.columns),
         };
       } else {
         ranges!.shown = shown;

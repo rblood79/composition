@@ -537,7 +537,11 @@ describe("ADR-186 G4 v4 panel policy", () => {
       expect(left(closed)[0]!.rows[1]).toEqual({
         panelId: "components",
         height: 100,
-        closedHere: { width: 320, with: ["navigator", "settings"] },
+        closedHere: {
+          width: 320,
+          with: ["navigator", "settings"],
+          shown: ["navigator", "settings"],
+        },
       });
       const reopened = toggle(closed, "components");
       expect(reopened.visibility.components).toBe(true);

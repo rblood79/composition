@@ -44,6 +44,46 @@ const rankOf = (zone: PanelWorkspacePlacementZone): 0 | 1 | 2 =>
   zone.startsWith("top") ? 0 : zone.startsWith("bottom") ? 2 : 1;
 
 /**
+ * How far the outer edge of a column — the top of its first panel, the bottom of its last — may
+ * be moved, as heights the column gets lower (`shrink`) and higher (`grow`) by.
+ *
+ * A cluster's columns stand at its top, so its top edge is the highest column's — a lower one
+ * hangs from it, and made higher by its top it would grow downward (the edge taken hold of
+ * still, the one across moving): that edge is not the lower column's own (`null`). The highest
+ * column's follows the pointer down only while the column stays the highest. In a cluster at
+ * the bottom of its line the window's edge is under the highest column, and a column no higher
+ * than another ends above it: its bottom goes down as far as that edge.
+ *
+ * `anchored`: the edge is the window's (the top of a cluster at the top of its line, the bottom
+ * of the highest column of one at the bottom). A column is sized against it, the edge across
+ * moving — it is given no handle, as the edges that are not the column's own (2026-12-26;
+ * before, every column of a cluster not at the top had a handle at its top, a lower column's
+ * moved its bottom, and such a column of a cluster at the bottom had none at its bottom).
+ */
+export function panelWorkspaceOuterEdgeReach(
+  zone: PanelWorkspacePlacementZone,
+  edge: "top" | "bottom",
+  columnHeight: number,
+  /** The height of the highest of the cluster's other shown columns — 0 with none. */
+  highestBeside: number,
+): { shrink: number; grow: number; anchored?: true } | null {
+  const rank = rankOf(zone);
+  const free = { shrink: Infinity, grow: Infinity };
+  if (edge === "top") {
+    if (rank === 0) return { ...free, anchored: true };
+    if (columnHeight < highestBeside - PANEL_WORKSPACE_ROUNDING) return null;
+    return {
+      shrink: Math.max(0, columnHeight - highestBeside),
+      grow: Infinity,
+    };
+  }
+  if (rank !== 2) return free;
+  if (columnHeight > highestBeside + PANEL_WORKSPACE_ROUNDING)
+    return { ...free, anchored: true };
+  return { shrink: Infinity, grow: Math.max(0, highestBeside - columnHeight) };
+}
+
+/**
  * `originOffset` — the place a resizing left a cluster of the middle, from the middle, along each
  * axis. 0 is how no place is saved, so a cluster left exactly at the middle keeps the least number
  * there is — it marks the place and moves no frame (added to the middle it is lost). The place is

@@ -25,6 +25,14 @@ export function clonePanelWorkspaceLayoutV4(
         width: column.width,
         rows: column.rows.map((row) => ({
           ...row,
+          ...(row.sentBack
+            ? {
+                sentBack: {
+                  panels: row.sentBack.panels.map((item) => ({ ...item })),
+                  shown: [...row.sentBack.shown],
+                },
+              }
+            : {}),
           ...(row.closedHere
             ? {
                 closedHere: {
@@ -35,8 +43,10 @@ export function clonePanelWorkspaceLayoutV4(
                         moved: row.closedHere.moved.map((item) => ({
                           ...item,
                         })),
-                        shown: [...(row.closedHere.shown ?? [])],
                       }
+                    : {}),
+                  ...(row.closedHere.shown
+                    ? { shown: [...row.closedHere.shown] }
                     : {}),
                 },
               }

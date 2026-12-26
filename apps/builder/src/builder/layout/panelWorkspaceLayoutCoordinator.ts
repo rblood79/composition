@@ -16,6 +16,7 @@ import {
   type PanelWorkspacePlacementZone,
   type PanelWorkspaceSolvedFrameGeometryV4,
 } from "./panelWorkspaceLayoutV4";
+import { panelWorkspaceOuterEdgeReach } from "./panelWorkspaceClusterRooms";
 
 export interface PanelWorkspaceLayoutCoordinatorInput {
   layout: PanelWorkspaceLayoutV4;
@@ -264,31 +265,53 @@ function createSplitters(
   return Object.freeze(splitters);
 }
 
-function zoneOuterResizeEdges(
+function zoneOuterSideEdges(
   placementZone: PanelWorkspacePlacementZone,
 ): PanelResizeEdge[] {
-  const edges: PanelResizeEdge[] = [];
-  if (placementZone.endsWith("right") || placementZone === "right") {
-    edges.push("left");
-  } else if (placementZone.endsWith("left") || placementZone === "left") {
-    edges.push("right");
-  } else {
-    edges.push("left", "right");
+  if (placementZone.endsWith("right") || placementZone === "right")
+    return ["left"];
+  if (placementZone.endsWith("left") || placementZone === "left")
+    return ["right"];
+  return ["left", "right"];
+}
+
+/** The height of each shown column of the clusters, and of the highest of the others beside it. */
+function columnHeightsByPanel(
+  solution: PanelWorkspaceLayoutSolutionV4,
+): Map<PanelId, { height: number; highestBeside: number }> {
+  const heights = new Map<PanelId, { height: number; highestBeside: number }>();
+  for (const cluster of solution.layout.clusters) {
+    const columns = cluster.columns.flatMap((_column, columnIndex) => {
+      const panelIds = visiblePanelIdsForColumn(
+        cluster,
+        columnIndex,
+        solution.frameGeometries,
+      );
+      const first = solution.frameGeometries.get(panelIds[0]!);
+      const last = solution.frameGeometries.get(panelIds.at(-1)!);
+      return first && last
+        ? [{ panelIds, height: last.y + last.height - first.y }]
+        : [];
+    });
+    for (const column of columns) {
+      const highestBeside = Math.max(
+        0,
+        ...columns
+          .filter((other) => other !== column)
+          .map((other) => other.height),
+      );
+      for (const panelId of column.panelIds)
+        heights.set(panelId, { height: column.height, highestBeside });
+    }
   }
-  if (placementZone.startsWith("bottom") || placementZone === "bottom") {
-    edges.push("top");
-  } else if (placementZone.startsWith("top") || placementZone === "top") {
-    edges.push("bottom");
-  } else {
-    edges.push("top", "bottom");
-  }
-  return edges;
+  return heights;
 }
 
 function createFrameResizeEdges(
   panelId: PanelId,
   placementZone: PanelWorkspacePlacementZone,
   splitters: readonly PanelWorkspaceSplitterGeometry[],
+  column: { height: number; highestBeside: number },
 ): readonly PanelResizeEdge[] {
   const internalEdges = new Set<PanelResizeEdge>();
   for (const splitter of splitters) {
@@ -301,11 +324,23 @@ function createFrameResizeEdges(
       if (splitter.afterPanelIds.includes(panelId)) internalEdges.add("left");
     }
   }
-  return Object.freeze(
-    zoneOuterResizeEdges(placementZone).filter(
+  // (The top and the bottom of a column: where the edge is the column's own to move —
+  //  `panelWorkspaceOuterEdgeReach`.)
+  return Object.freeze([
+    ...zoneOuterSideEdges(placementZone).filter(
       (edge) => !internalEdges.has(edge),
     ),
-  );
+    ...(["top", "bottom"] as const).filter((edge) => {
+      if (internalEdges.has(edge)) return false;
+      const reach = panelWorkspaceOuterEdgeReach(
+        placementZone,
+        edge,
+        column.height,
+        column.highestBeside,
+      );
+      return reach !== null && !reach.anchored;
+    }),
+  ]);
 }
 
 function createSnapshot(
@@ -314,6 +349,7 @@ function createSnapshot(
   version: number,
 ): PanelWorkspaceLayoutSnapshot {
   const splitters = createSplitters(solution, version);
+  const columnHeights = columnHeightsByPanel(solution);
   const mutableFrames = new Map<PanelId, PanelWorkspaceFrameSnapshot>();
   for (const [panelId, geometry] of solution.frameGeometries) {
     mutableFrames.set(
@@ -325,6 +361,10 @@ function createSnapshot(
           panelId,
           geometry.placementZone,
           splitters,
+          columnHeights.get(panelId) ?? {
+            height: geometry.height,
+            highestBeside: 0,
+          },
         ),
       }),
     );

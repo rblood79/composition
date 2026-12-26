@@ -23,6 +23,13 @@
 //      the squeezed one does not take the room back; closed, it has its own height again.
 //   M. a panel opened where the kept place leaves too little: the place is let go, nothing is
 //      squeezed.
+//   N. two columns in a cluster at the bottom: the lower column has a handle at its bottom (none
+//      at its top — that edge is the cluster's), the highest at its top; the bottom pulled down
+//      goes as far as the workspace's edge, the top stays.
+//   O. the owner of a column comes back to it: the panel of the other column that stood there
+//      goes back to its own — neither is squeezed beside room.
+//   P. a hidden panel left in a cluster of another zone, opened where its column has no room:
+//      it stands beside, as in its rail's own zone.
 //   BUILDER_URL=http://localhost:5173 LOCALE=ko-KR node apps/builder/scripts/adr354-cluster-rooms-live.mjs [out-dir]
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -39,6 +46,7 @@ const T = LOCALE.startsWith("ko")
       data: "데이터",
       theme: "테마",
       design: "디자인",
+      site: "사이트",
     }
   : {
       navigator: "Navigator",
@@ -46,6 +54,7 @@ const T = LOCALE.startsWith("ko")
       data: "Data",
       theme: "Theme",
       design: "Design",
+      site: "Site",
     };
 const GAP = 4;
 
@@ -168,6 +177,19 @@ async function builder(name, viewport) {
     );
     return { min, now, max };
   };
+  /** The edges a panel has an outer handle at. */
+  const edgesOf = (panel) =>
+    page.evaluate(
+      (id) =>
+        [
+          ...document.querySelectorAll(
+            `.panel-wrapper[data-panel="${id}"] > .panel-resize-handle`,
+          ),
+        ]
+          .map((handle) => handle.dataset.edge)
+          .sort(),
+      panel,
+    );
   const press = async (panel, edge, key) => {
     await separator(panel, edge).focus();
     await page.keyboard.press(key);
@@ -259,6 +281,7 @@ async function builder(name, viewport) {
     shown,
     drag,
     told,
+    edgesOf,
     press,
     separator,
     strangers,
@@ -742,6 +765,212 @@ try {
     { surface: m0, kept: mKept.frames, opened: mOpened.frames },
   );
   await b.shot("m-place-let-go");
+  await b.close();
+
+  // N — the columns of a cluster stand at its top. Components at the bottom left (520), the
+  //     Navigator (320) dropped at its right edge: the Navigator's top is the cluster's.
+  b = await builder("adr354 column edges live", { width: 1700, height: 1152 });
+  await b.toggle(T.data, false);
+  await b.toggle(T.design, false);
+  await b.toggle(T.components, true);
+  await b.toggle(T.navigator, true);
+  const n0 = (await b.shown()).surface;
+  await b.drag("components", [n0[0] / 6, (n0[1] * 5) / 6]);
+  const nAlone = (await b.shown()).frames.components;
+  await b.drag("navigator", [nAlone[0] + nAlone[2], nAlone[1] + nAlone[3] / 2]);
+  const nBoth = await b.shown();
+  const nEdges = {
+    navigator: await b.edgesOf("navigator"),
+    components: await b.edgesOf("components"),
+  };
+  await b.pull("navigator", "bottom", [0, 60]);
+  const nPulled = await b.shown();
+  await b.pull("navigator", "bottom", [0, 600]);
+  const nEnd = await b.shown();
+  const nTold = await b.told("navigator", "bottom");
+  await b.reload();
+  const nLoaded = await b.shown();
+  check(
+    "N Navigator (320) beside Components (520) at the bottom left: the Navigator has a handle at its bottom and none at its top, Components at its top and none at its bottom; the Navigator's bottom pulled 60 down is 60 lower — its top and Components as they were; pulled on, it stops at the workspace's edge (as high as Components), and its separator tells that as its most; loaded again, the same",
+    zoneOf(nBoth.frames, "navigator") === "bottom-left" &&
+      zoneOf(nBoth.frames, "components") === "bottom-left" &&
+      nBoth.frames.navigator[1] === nBoth.frames.components[1] &&
+      nBoth.frames.navigator[3] === 320 &&
+      nBoth.frames.components[3] === 520 &&
+      nEdges.navigator.includes("bottom") &&
+      !nEdges.navigator.includes("top") &&
+      nEdges.components.includes("top") &&
+      !nEdges.components.includes("bottom") &&
+      nPulled.frames.navigator[1] === nBoth.frames.navigator[1] &&
+      nPulled.frames.navigator[3] === 380 &&
+      nEnd.frames.navigator[1] === nBoth.frames.navigator[1] &&
+      nEnd.frames.navigator[3] === 520 &&
+      nTold.max === 520 &&
+      [nPulled, nEnd].every((state) =>
+        same(state.frames.components, nBoth.frames.components),
+      ) &&
+      same(nLoaded.frames, nEnd.frames) &&
+      [nBoth, nPulled, nEnd].every((state) => apart(state).length === 0),
+    {
+      surface: n0,
+      both: nBoth.frames,
+      edges: nEdges,
+      pulled: nPulled.frames,
+      end: nEnd.frames,
+      told: nTold,
+    },
+  );
+  await b.shot("n-column-edges");
+  await b.close();
+
+  // O — the owner of a column comes back. Site | Components (Site dropped at the left edge of
+  //     Components). 1468×852 — the workspace 1372×800.
+  b = await builder("adr354 owner returns live", { width: 1468, height: 852 });
+  await b.toggle(T.data, false);
+  await b.toggle(T.design, false);
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.components, true);
+  await b.menu(T.site);
+  const oOpened = (await b.shown()).frames.components;
+  await b.drag("site", [oOpened[0] + 2, oOpened[1] + oOpened[3] / 2]);
+  const oTwo = await b.shown();
+  await b.toggle(T.data, true);
+  await b.menu(T.site); // closed: Components takes the column it left
+  await b.toggle(T.navigator, true);
+  await b.toggle(T.components, false); // Data takes the room it left
+  const oFilled = await b.shown();
+  await b.menu(T.site);
+  const oBack = await b.shown();
+  await b.reload();
+  const oLoaded = await b.shown();
+  check(
+    "O Site | Components; Data opened, Site closed, the Navigator opened, Components closed (Data stands in Site's column); Site opened again: it has its column and its height (560), Data is back under the Navigator (320 · 476) — not squeezed in with Site beside room; loaded again, the same",
+    oTwo.frames.site[0] < oTwo.frames.components[0] &&
+      oFilled.frames.datatable[0] < oFilled.frames.navigator[0] &&
+      oBack.frames.site[0] === 0 &&
+      oBack.frames.site[3] === 560 &&
+      oBack.frames.navigator[0] === oBack.frames.datatable[0] &&
+      oBack.frames.navigator[0] > 0 &&
+      oBack.frames.navigator[3] === 320 &&
+      oBack.frames.datatable[3] === 476 &&
+      same(oLoaded.frames, oBack.frames) &&
+      apart(oBack).length === 0,
+    { two: oTwo.frames, filled: oFilled.frames, back: oBack.frames },
+  );
+  await b.shot("o-owner-returns");
+  await b.close();
+
+  // P — a hidden panel in a cluster of another zone. Site moved to the bottom left and closed,
+  //     Components moved there, Site opened: no room under Components (520 + 560 in 800).
+  b = await builder("adr354 other zone live", { width: 1700, height: 852 });
+  await b.toggle(T.data, false);
+  await b.toggle(T.design, false);
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.components, false);
+  await b.menu(T.site);
+  const p0 = (await b.shown()).surface;
+  await b.drag("site", [p0[0] / 6, (p0[1] * 5) / 6]);
+  await b.menu(T.site);
+  await b.toggle(T.components, true);
+  await b.drag("components", [p0[0] / 6, (p0[1] * 5) / 6]);
+  const pAlone = await b.shown();
+  await b.menu(T.site);
+  const pBoth = await b.shown();
+  await b.reload();
+  const pLoaded = await b.shown();
+  check(
+    "P Components at the bottom left, the hidden Site of that cluster opened: it stands beside Components, each at its own height (520 · 560) — not under it, squeezed; loaded again, the same",
+    zoneOf(pAlone.frames, "components") === "bottom-left" &&
+      zoneOf(pBoth.frames, "site") === "bottom-left" &&
+      pBoth.frames.components[3] === 520 &&
+      pBoth.frames.site[3] === 560 &&
+      pBoth.frames.site[0] > pBoth.frames.components[0] &&
+      same(pLoaded.frames, pBoth.frames) &&
+      apart(pBoth).length === 0,
+    { surface: p0, alone: pAlone.frames, both: pBoth.frames },
+  );
+  await b.shot("p-other-zone");
+  await b.close();
+
+  // Q — closed and opened again, the cluster is as it was. Data | Site · Theme (Site dropped at
+  //     the right edge of Data; Theme, opened with no room under Data, stands in Site's column).
+  //     Sending Theme back under Data would leave the panels short of less (324 → 284), and did
+  //     so for a while: Theme changed columns each time Site was closed and opened.
+  //     1468×852 — the workspace 1372×800.
+  b = await builder("adr354 reopen as closed live", {
+    width: 1468,
+    height: 852,
+  });
+  await b.toggle(T.design, false);
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.components, false);
+  await b.toggle(T.data, true);
+  await b.menu(T.theme);
+  await b.menu(T.site);
+  await b.menu(T.theme); // closed
+  const qData = (await b.shown()).frames.datatable;
+  await b.drag("site", [qData[0] + qData[2] - 2, qData[1] + qData[3] / 2]);
+  await b.menu(T.theme);
+  const qBefore = await b.shown();
+  await b.menu(T.site);
+  const qClosed = await b.shown();
+  await b.menu(T.site);
+  const qAgain = await b.shown();
+  await b.reload();
+  const qLoaded = await b.shown();
+  check(
+    "Q Data | Site · Theme (Theme stands in Site's column: 520 | 560 · 236); Site closed and opened again: the same frames — Theme does not go under Data; loaded again, the same",
+    qBefore.frames.datatable[3] === 520 &&
+      qBefore.frames.site[3] === 560 &&
+      qBefore.frames.theme[3] === 236 &&
+      qBefore.frames.theme[0] === qBefore.frames.site[0] &&
+      qBefore.frames.site[0] > qBefore.frames.datatable[0] &&
+      qClosed.frames.site === undefined &&
+      same(qAgain.frames, qBefore.frames) &&
+      same(qLoaded.frames, qBefore.frames) &&
+      apart(qAgain).length === 0,
+    { before: qBefore.frames, closed: qClosed.frames, again: qAgain.frames },
+  );
+  await b.shot("q-reopen-as-closed");
+  await b.close();
+
+  // R — opened and closed again, the cluster is as it was. Theme | Site (Site dropped at the
+  //     right edge of Theme), Site closed, Data opened: no room under Theme, it stands in Site's
+  //     column. Site opened: Data goes back under Theme (the panels short of less so). Site
+  //     closed: Data has the room again — it did not, for a while (Data stayed under Theme or
+  //     the two changed sides). 1700×852 — the workspace 1604×800.
+  b = await builder("adr354 open and close live", { width: 1700, height: 852 });
+  await b.toggle(T.data, false);
+  await b.toggle(T.design, false);
+  await b.toggle(T.navigator, false);
+  await b.toggle(T.components, false);
+  await b.menu(T.site);
+  await b.menu(T.theme);
+  const rTheme = (await b.shown()).frames.theme;
+  await b.drag("site", [rTheme[0] + rTheme[2] - 2, rTheme[1] + rTheme[3] / 2]);
+  await b.menu(T.site); // closed
+  await b.toggle(T.data, true);
+  const rBefore = await b.shown();
+  await b.menu(T.site);
+  const rOpened = await b.shown();
+  await b.reload();
+  await b.menu(T.site); // closed, from what was saved
+  const rAgain = await b.shown();
+  check(
+    "R Theme | Data (Data stands in the hidden Site's column, 520 | 520); Site opened: Data goes back under Theme (476 · 320 | 560); loaded again and Site closed: the frames of before — Data has the room Site left",
+    rBefore.frames.theme[3] === 520 &&
+      rBefore.frames.datatable[3] === 520 &&
+      rBefore.frames.datatable[0] > rBefore.frames.theme[0] &&
+      rOpened.frames.site[3] === 560 &&
+      rOpened.frames.site[0] > rOpened.frames.theme[0] &&
+      rOpened.frames.datatable[0] === rOpened.frames.theme[0] &&
+      rOpened.frames.theme[3] === 476 &&
+      rOpened.frames.datatable[3] === 320 &&
+      same(rAgain.frames, rBefore.frames) &&
+      apart(rAgain).length === 0,
+    { before: rBefore.frames, opened: rOpened.frames, again: rAgain.frames },
+  );
+  await b.shot("r-open-and-close");
   await b.close();
 } catch (error) {
   check("the run", false, {

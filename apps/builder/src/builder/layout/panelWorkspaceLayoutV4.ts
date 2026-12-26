@@ -89,6 +89,19 @@ export interface PanelWorkspaceRowV4 {
    * The number is the order such panels of a cluster were opened in — their order beside.
    */
   overflows?: number;
+  /**
+   * A shown panel whose opening sent panels back to their own column — ones that stood in this
+   * panel's column for want of room in theirs (`overflows`): each with the mark it had, and the
+   * other panels the cluster showed then (`activatePanelWorkspacePanelV4`). Closed while the
+   * cluster shows those and no other, it leaves them the room again: they are marked as before —
+   * opened and closed again, the cluster is as it was.
+   */
+  sentBack?: PanelWorkspaceSentBackV4;
+}
+
+export interface PanelWorkspaceSentBackV4 {
+  panels: { panelId: PanelId; overflows: number }[];
+  shown: PanelId[];
 }
 
 export interface PanelWorkspaceClosedPlaceV4 {
@@ -100,9 +113,10 @@ export interface PanelWorkspaceClosedPlaceV4 {
    */
   moved?: { panelId: PanelId; overflows?: number }[];
   /**
-   * With `moved`: the other panels the cluster showed then. While it shows none but those, the
-   * panel is opened here as it was closed; with another shown, only where that leaves the panels
-   * short of no more than opening it as any other panel does.
+   * The other panels the cluster showed then (kept at every close since 2026-12-26; before, only
+   * with `moved`). While it shows those and no other, the panel is opened here as it was closed —
+   * closed and opened again, the cluster is as it was. With `moved` and another shown, only where
+   * that leaves the panels short of no more than opening it as any other panel does.
    */
   shown?: PanelId[];
 }
@@ -159,6 +173,31 @@ interface RawPanelWorkspaceRowV4 {
   };
   overflowWidth?: number;
   overflows?: number;
+  sentBack?: {
+    panels: { panelId: string; overflows: number }[];
+    shown: string[];
+  };
+}
+
+/** A row's `sentBack` as stored, or nothing where it is not one (it is only a preference). */
+function sentBackOf(value: unknown): Pick<RawPanelWorkspaceRowV4, "sentBack"> {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.panels) ||
+    !Array.isArray(value.shown)
+  )
+    return {};
+  const panels = value.panels.flatMap((item) =>
+    isRecord(item) &&
+    isNonEmptyString(item.panelId) &&
+    isFiniteNumber(item.overflows) &&
+    item.overflows > 0
+      ? [{ panelId: item.panelId, overflows: item.overflows }]
+      : [],
+  );
+  return panels.length > 0
+    ? { sentBack: { panels, shown: value.shown.filter(isNonEmptyString) } }
+    : {};
 }
 
 /** A row's `overflowWidth` as stored, or nothing where it is not one (it is only a preference). */
@@ -190,11 +229,12 @@ function closedPlaceOf(
   );
   const shown = Array.isArray(value.shown)
     ? value.shown.filter(isNonEmptyString)
-    : [];
+    : undefined;
   return {
     width: value.width,
     with: [...value.with],
-    ...(moved.length > 0 ? { moved, shown } : {}),
+    ...(moved.length > 0 ? { moved } : {}),
+    ...(shown ? { shown } : {}),
   };
 }
 
@@ -391,6 +431,7 @@ function parseRawLayout(
           ...(closedHere ? { closedHere } : {}),
           ...overflowWidthOf(rowValue.overflowWidth),
           ...overflowsOf(rowValue.overflows),
+          ...sentBackOf(rowValue.sentBack),
         });
       }
       columns.push({ id: columnValue.id, width: columnValue.width, rows });
@@ -481,14 +522,20 @@ function rawToTypedLayout(
                           ...item,
                           panelId: item.panelId as PanelId,
                         })),
-                        shown: (row.closedHere.shown ?? []) as PanelId[],
                       }
+                    : {}),
+                  ...(row.closedHere.shown
+                    ? { shown: [...row.closedHere.shown] as PanelId[] }
                     : {}),
                 },
               }
             : {}),
           ...overflowWidthOf(row.overflowWidth),
           ...overflowsOf(row.overflows),
+          ...(sentBackOf(row.sentBack) as Pick<
+            PanelWorkspaceRowV4,
+            "sentBack"
+          >),
         })),
       })),
     })),
@@ -525,16 +572,41 @@ function closedPlace(
       with: closed.with.filter((id): id is PanelId =>
         entries.has(id as PanelId),
       ),
-      ...(moved.length > 0
+      ...(moved.length > 0 ? { moved } : {}),
+      ...(closed.shown
         ? {
-            moved,
-            shown: (closed.shown ?? []).filter((id): id is PanelId =>
+            shown: closed.shown.filter((id): id is PanelId =>
               entries.has(id as PanelId),
             ),
           }
         : {}),
     },
   };
+}
+
+/** The panels a shown row's opening sent back (`sentBack`) — it goes with the panel hidden. */
+function sentBack(
+  row: PanelWorkspaceRowV4,
+  visible: boolean,
+  entries: ReadonlyMap<PanelId, PanelWorkspaceRegistryEntry>,
+): Pick<PanelWorkspaceRowV4, "sentBack"> {
+  const sent = visible ? sentBackOf(row.sentBack).sentBack : undefined;
+  if (!sent) return {};
+  const panels = sent.panels.flatMap((item) =>
+    entries.has(item.panelId as PanelId)
+      ? [{ ...item, panelId: item.panelId as PanelId }]
+      : [],
+  );
+  return panels.length > 0
+    ? {
+        sentBack: {
+          panels,
+          shown: sent.shown.filter((id): id is PanelId =>
+            entries.has(id as PanelId),
+          ),
+        },
+      }
+    : {};
 }
 
 function defaultColumnIndex(
@@ -679,6 +751,7 @@ function normalizeWithRooms(
           ...closedPlace(sourceRow, visibility[entry.id] === true, entries),
           ...overflowWidthOf(sourceRow.overflowWidth),
           ...overflowsOf(sourceRow.overflows),
+          ...sentBack(sourceRow, visibility[entry.id] === true, entries),
         });
       }
     });
@@ -791,9 +864,8 @@ export function parsePanelWorkspaceLayoutV4(
 
 /**
  * The frames the window shows `layout` in. `fitted: true` for a layout fitted to this window
- * already (the runtime's): it is shown as it is — fitting it again is the same but where one
- * cluster's own fit is not (a two-column cluster with panels opened without room, in a window
- * lower than its minimums), and what the runtime holds is what is on the screen.
+ * already (the runtime's): it is shown as it is — fitting it again gives the same, and what the
+ * runtime holds is what is on the screen.
  */
 export function solvePanelWorkspaceLayoutV4(
   layout: PanelWorkspaceLayoutV4,

@@ -21,6 +21,7 @@ import {
   panelWorkspaceLineOf as lineOfZone,
   panelWorkspaceLineRoom,
   panelWorkspaceMeets,
+  panelWorkspaceOuterEdgeReach,
   shownHeightOf,
   shownWidthOf,
   panelWorkspaceWidthRoom,
@@ -31,8 +32,8 @@ import {
   createDefaultPanelWorkspaceLayoutV4,
   normalizePanelWorkspaceLayoutV4,
   solvePanelWorkspaceLayoutV4,
-  PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL,
   type PanelWorkspaceClosedPlaceV4,
+  type PanelWorkspaceSentBackV4,
   type PanelWorkspaceClusterV4,
   type PanelWorkspaceColumnV4,
   type PanelWorkspaceLayoutV4,
@@ -551,15 +552,24 @@ function showPanelWorkspacePanel(
       (row) => row !== ownRow && next.visibility[row.panelId] === true,
     );
     if (!beside) column.width = closed.width;
-    // The panels that took the room it left stand as before it was closed.
+    // The panels that took the room it left stand as before it was closed. (Closed again, it
+    // leaves the ones that go back to their own column the room: `putBackSentBack`.)
+    const sent: PanelWorkspaceSentBackV4["panels"] = [];
     for (const item of closed.moved ?? []) {
       const row = cluster.columns
         .flatMap((candidate) => candidate.rows)
         .find((candidate) => candidate.panelId === item.panelId);
       if (!row) continue;
-      if (item.overflows === undefined) delete row.overflows;
-      else row.overflows = item.overflows;
+      if (item.overflows !== undefined) {
+        row.overflows = item.overflows;
+        continue;
+      }
+      if (row.overflows !== undefined && next.visibility[row.panelId] === true)
+        sent.push({ panelId: row.panelId, overflows: row.overflows });
+      delete row.overflows;
     }
+    if (sent.length > 0)
+      ownRow.sentBack = { panels: sent, shown: shownPanelIds(next, cluster) };
     // The hidden panels it stood with stand with it again when they are opened.
     for (const row of column.rows) {
       if (
@@ -585,13 +595,12 @@ function showPanelWorkspacePanel(
       entry !== null &&
       (side === "left" || side === "right") &&
       placeSnappedRow(next, cluster, placement, entry, side);
-    if (
-      !snapped &&
-      (side === "left" || side === "right") &&
-      cluster.placementZone === PANEL_WORKSPACE_DEFAULT_ZONE_BY_RAIL[side]
-    ) {
-      // ADR-354 — "no room" is by the height the cluster's line has for it: a panel opened
-      // stands beside before the clusters above or under its own are squeezed for it.
+    if (!snapped) {
+      // In whatever zone its cluster stands (2026-12-26; before, only in its rail's own zone —
+      // a hidden panel that a drop left in another zone's cluster was opened squeezed into the
+      // column, beside room). ADR-354 — "no room" is by the height the cluster's line has for
+      // it: a panel opened stands beside before the clusters above or under its own are
+      // squeezed for it.
       markOverflowRow(next, registry, cluster, placement, {
         width: surfaceRect.width,
         height: room,
@@ -646,22 +655,22 @@ export function activatePanelWorkspacePanelV4(
         width: column.width,
         with: beside.map((row) => row.panelId),
       };
-      const moved = fillRoomLeftByClosing(
-        next,
-        registry,
-        cluster,
-        panelId,
-        shownBefore,
-        surfaceRect,
-      );
-      if (moved.length > 0) {
-        ownRow.closedHere.moved = moved;
-        ownRow.closedHere.shown = cluster.columns.flatMap((candidate) =>
-          candidate.rows
-            .filter((row) => next.visibility[row.panelId] === true)
-            .map((row) => row.panelId),
-        );
-      }
+      // (The panels its opening sent back stand beside again — closing it undoes that; else
+      //  the ones the room it leaves is for.)
+      const back = putBackSentBack(next, cluster, column, ownRow);
+      const moved =
+        back.length > 0
+          ? back
+          : fillRoomLeftByClosing(
+              next,
+              registry,
+              cluster,
+              panelId,
+              shownBefore,
+              surfaceRect,
+            );
+      if (moved.length > 0) ownRow.closedHere.moved = moved;
+      ownRow.closedHere.shown = shownPanelIds(next, cluster);
     }
     return normalizeResult(next, registry, surfaceRect, options);
   }
@@ -685,10 +694,217 @@ export function activatePanelWorkspacePanelV4(
 }
 
 /**
- * Opens the hidden panel at `placement` in `next` (which is changed), and returns the arrangement
- * it is opened as.
+ * `layout` with the panels shown in the column at `placement` for want of room in their own (the
+ * ones marked in the cluster's other columns) back in their own: unmarked, and the hidden panels
+ * closed beside them opened as any other (`markOverflowRow`). Nothing where there are none.
+ */
+function withVisitorsHome(
+  layout: PanelWorkspaceLayoutV4,
+  placement: PanelPlacementV4,
+): {
+  home: PanelWorkspaceLayoutV4;
+  sent: PanelWorkspaceSentBackV4["panels"];
+} | null {
+  const home = clonePanelWorkspaceLayoutV4(layout);
+  const cluster = home.clusters[placement.clusterIndex];
+  const column = cluster?.columns[placement.columnIndex];
+  if (!cluster || !column) return null;
+  const sent: PanelWorkspaceSentBackV4["panels"] = [];
+  for (const other of cluster.columns) {
+    if (other === column) continue;
+    const went = new Set<PanelId>();
+    for (const row of other.rows)
+      if (
+        home.visibility[row.panelId] === true &&
+        row.overflows !== undefined
+      ) {
+        sent.push({ panelId: row.panelId, overflows: row.overflows });
+        delete row.overflows;
+        went.add(row.panelId);
+      }
+    for (const row of other.rows)
+      if (
+        home.visibility[row.panelId] !== true &&
+        row.closedHere?.with.some((panelId) => went.has(panelId))
+      )
+        delete row.closedHere;
+  }
+  return sent.length > 0 ? { home, sent } : null;
+}
+
+/**
+ * The panels the opening of `row` (now closed) sent back to their own column stand beside
+ * again: marked as they were (`sentBack`), where the cluster shows what it showed then. Returns
+ * them as `fillRoomLeftByClosing` does the ones it moves — each as it was while the panel was
+ * shown (unmarked): opened here again, they go back once more.
+ */
+function putBackSentBack(
+  layout: PanelWorkspaceLayoutV4,
+  cluster: PanelWorkspaceClusterV4,
+  column: PanelWorkspaceColumnV4,
+  row: PanelWorkspaceRowV4,
+): NonNullable<PanelWorkspaceClosedPlaceV4["moved"]> {
+  const sent = row.sentBack;
+  delete row.sentBack;
+  if (!sent || !sameIds(sent.shown, shownPanelIds(layout, cluster))) return [];
+  const back: PanelWorkspaceRowV4[] = [];
+  for (const item of sent.panels) {
+    const other = cluster.columns
+      .filter((candidate) => candidate !== column)
+      .flatMap((candidate) => candidate.rows)
+      .find((candidate) => candidate.panelId === item.panelId);
+    if (
+      !other ||
+      other.overflows !== undefined ||
+      layout.visibility[other.panelId] !== true
+    )
+      continue;
+    other.overflows = item.overflows;
+    back.push(other);
+  }
+  // (Not where two columns would then send panels into each other.)
+  if (sendsAcrossBothWays(layout, cluster)) {
+    for (const other of back) delete other.overflows;
+    return [];
+  }
+  return back.map((other) => ({ panelId: other.panelId }));
+}
+
+/**
+ * Opens the hidden panel at `placement` in `next` (which may be changed), and returns the
+ * arrangement it is opened as.
+ *
+ * Its column may show panels of the cluster's other column (marked — they stand in it while
+ * their own has no room, and a panel closed left this one room for them). They go back to their
+ * own where the panel opened is sent on beside itself and both columns would send panels into
+ * each other — the sides following the window's height — or where the cluster's panels are
+ * then short of less (2026-12-26; before,
+ * the owner of the column came back to it squeezed in with them, beside room in the other).
+ * The panel keeps which they were (`sentBack`): closed again, it leaves them the room.
+ * Not where the cluster shows what it showed when the panel was closed: it is opened as it was.
+ *
+ * A hidden panel keeps its mark (`overflows`). Where panels of another column were marked since,
+ * opening it marked may leave two columns sending panels into each other: its mark is of an
+ * arrangement that is gone then, and so is the place it was closed at — it is opened as any
+ * other panel (2026-12-26; before, it stood marked towards the column whose panels were marked
+ * towards its own, the sides following the window's height).
  */
 function openPanelWorkspacePanel(
+  next: PanelWorkspaceLayoutV4,
+  registry: readonly PanelWorkspaceRegistryEntry[],
+  panelId: PanelId,
+  placement: PanelPlacementV4,
+  surfaceRect: PanelWorkspaceRect,
+): PanelWorkspaceLayoutV4 {
+  const closedAt = next.clusters[placement.clusterIndex];
+  const closed =
+    closedAt?.columns[placement.columnIndex]?.rows[placement.rowIndex]
+      ?.closedHere;
+  // (The cluster shows what it showed when the panel was closed: it is opened as it was closed —
+  //  closed and opened again, nothing else moves. User decision 2026-12-25.)
+  const asClosed =
+    closedAt !== undefined &&
+    closed?.shown !== undefined &&
+    sameIds(closed.shown, shownPanelIds(next, closedAt));
+  const rowIn = (given: PanelWorkspaceLayoutV4) =>
+    given.clusters[placement.clusterIndex]?.columns
+      .flatMap((column) => column.rows)
+      .find((row) => row.panelId === panelId);
+  /** Opened so, the panel is sent on beside and two columns send panels into each other. */
+  const crosses = (given: PanelWorkspaceLayoutV4) => {
+    const shownIn = given.clusters[placement.clusterIndex];
+    return (
+      shownIn !== undefined &&
+      rowIn(given)?.overflows !== undefined &&
+      sendsAcrossBothWays(given, shownIn)
+    );
+  };
+  // (The mark a hidden panel kept: with a panel of another column marked since, it may be of an
+  //  arrangement that is gone — judged below, by opening it.)
+  const unmarked =
+    !asClosed && rowIn(next)?.overflows !== undefined
+      ? clonePanelWorkspaceLayoutV4(next)
+      : null;
+  const visitors = asClosed ? null : withVisitorsHome(next, placement);
+  const others = closedAt ? shownPanelIds(next, closedAt) : [];
+  const stay = openPanelWhereItStands(
+    next,
+    registry,
+    panelId,
+    placement,
+    surfaceRect,
+  );
+  if (unmarked && crosses(stay)) {
+    // Each would stand in the other's column: the hidden panel's mark is no longer so, nor the
+    // place it was closed at — it is opened as any other panel.
+    const row = rowIn(unmarked)!;
+    delete row.overflows;
+    delete row.closedHere;
+    return openPanelWorkspacePanel(
+      unmarked,
+      registry,
+      panelId,
+      placement,
+      surfaceRect,
+    );
+  }
+  if (!visitors) return stay;
+  const back = openPanelWhereItStands(
+    visitors.home,
+    registry,
+    panelId,
+    placement,
+    surfaceRect,
+  );
+  const cluster = stay.clusters[placement.clusterIndex]!;
+  const short = (given: PanelWorkspaceLayoutV4) =>
+    shortOfOwnHeights(given, registry, cluster.id, surfaceRect);
+  if (!crosses(stay) && !(short(back) < short(stay) - PANEL_WORKSPACE_ROUNDING))
+    return stay;
+  // (Closed again, it leaves them the room: `putBackSentBack`.)
+  const opened = rowIn(back);
+  if (opened) opened.sentBack = { panels: visitors.sent, shown: others };
+  return back;
+}
+
+/** The panels `cluster` shows, in the arrangement's order. */
+function shownPanelIds(
+  layout: PanelWorkspaceLayoutV4,
+  cluster: PanelWorkspaceClusterV4,
+): PanelId[] {
+  return cluster.columns.flatMap((column) =>
+    column.rows
+      .filter((row) => layout.visibility[row.panelId] === true)
+      .map((row) => row.panelId),
+  );
+}
+
+function sameIds(a: readonly PanelId[], b: readonly PanelId[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+/**
+ * Whether two of `cluster`'s columns each send panels on beside: a column does while it shows
+ * panels of its own and ones opened without room (`overflows` — `panelWorkspaceClusterRows`).
+ * Two such columns send theirs into each other, by the window's height.
+ */
+function sendsAcrossBothWays(
+  layout: PanelWorkspaceLayoutV4,
+  cluster: PanelWorkspaceClusterV4,
+): boolean {
+  const sending = cluster.columns.filter((column) => {
+    const shown = column.rows.filter(
+      (row) => layout.visibility[row.panelId] === true,
+    );
+    return (
+      shown.some((row) => row.overflows !== undefined) &&
+      shown.some((row) => row.overflows === undefined)
+    );
+  });
+  return sending.length > 1;
+}
+
+function openPanelWhereItStands(
   next: PanelWorkspaceLayoutV4,
   registry: readonly PanelWorkspaceRegistryEntry[],
   panelId: PanelId,
@@ -1079,6 +1295,26 @@ function moveBoundary(
         before.height += Math.min(unconsumedDelta, freeHeight, beforeHeadroom);
       }
     } else {
+      // The column's outer edge: moved as far as it is the column's own — the top while the
+      // column is the cluster's highest, the bottom down to the window's edge under the cluster.
+      const reach = panelWorkspaceOuterEdgeReach(
+        cluster.placementZone,
+        edge,
+        visibleColumnHeight(next, column),
+        Math.max(
+          0,
+          ...cluster.columns
+            .filter(
+              (other) =>
+                other !== column &&
+                other.rows.some(
+                  (candidate) => next.visibility[candidate.panelId] === true,
+                ),
+            )
+            .map((other) => visibleColumnHeight(next, other)),
+        ),
+      );
+      if (!reach) return normalizeResult(next, registry, surfaceRect);
       const visibleOthers = column.rows.filter(
         (candidate) =>
           candidate !== row && next.visibility[candidate.panelId] === true,
@@ -1089,10 +1325,14 @@ function moveBoundary(
         PANEL_WORKSPACE_GAP * visibleOthers.length;
       const maximum = Math.max(
         sourceBounds.min,
-        Math.min(sourceBounds.max, available),
+        Math.min(sourceBounds.max, available, row.height + reach.grow),
       );
       const signedDelta = edge === "top" ? -deltaY : deltaY;
-      row.height = clamp(row.height + signedDelta, sourceBounds.min, maximum);
+      row.height = clamp(
+        row.height + signedDelta,
+        Math.max(sourceBounds.min, row.height - reach.shrink),
+        maximum,
+      );
       const grown = clusterHeight() - stands.height;
       if (isVerticallyCenteredZone(cluster.placementZone) && grown !== 0) {
         // The edge across stays where the window shows it: the displacement is counted from

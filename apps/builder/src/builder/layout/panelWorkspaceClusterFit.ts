@@ -214,15 +214,16 @@ export function panelWorkspaceClusterRows(
     }
     return false;
   };
-  /** The panels' heights as the window can show them (one alone is never higher than it). */
-  const ownHeight = (rows: readonly PanelWorkspaceRowV4[]) =>
+  /**
+   * The rows' heights as they are set (one alone no higher than the window) — not raised to
+   * their minimums: a column fitted already (its panels under their minimums, where not even
+   * those fit) is as high as its room, and is not sent on again. Raised, the panels opened
+   * without room were sent across each time such a layout was fitted, back and forth: fitted
+   * twice it was not what it was fitted once (2026-12-26).
+   */
+  const heightAsSet = (rows: readonly PanelWorkspaceRowV4[]) =>
     rows.reduce(
-      (sum, row) =>
-        sum +
-        Math.min(
-          Math.max(row.height, entries.get(row.panelId)?.minHeight ?? 0),
-          surfaceRect.height,
-        ),
+      (sum, row) => sum + Math.min(row.height, surfaceRect.height),
       PANEL_WORKSPACE_GAP * Math.max(0, rows.length - 1),
     );
   /**
@@ -250,14 +251,14 @@ export function panelWorkspaceClusterRows(
       .toSorted((a, b) => (a.overflows ?? 0) - (b.overflows ?? 0));
   };
   /**
-   * The panels opened without room leave a column their own heights do not all fit. (Heights the
-   * window divided add up to its height but for the rounding of a sum: fitted again, such a
+   * The panels opened without room leave a column their heights as set do not all fit. (Heights
+   * the window divided add up to its height but for the rounding of a sum: fitted again, such a
    * column is no higher than the window.)
    */
   const moveOpenedWithoutRoom = (
     source: PanelWorkspaceColumnV4,
     rows: readonly PanelWorkspaceRowV4[],
-    high = ownHeight(rows),
+    high = heightAsSet(rows),
     room = surfaceRect.height,
   ): void => {
     if (high <= room + PANEL_WORKSPACE_ROUNDING) return;
@@ -292,16 +293,6 @@ export function panelWorkspaceClusterRows(
         moveOpenedWithoutRoom(column, rows, heightAsSet(rows), room);
     }
   };
-  /**
-   * The rows' heights as they are set (one alone no higher than the window) — not raised to
-   * their minimums: a line fitted already (its panels under their minimums, where not even
-   * those fit) is as high as its room, and is not sent on again.
-   */
-  const heightAsSet = (rows: readonly PanelWorkspaceRowV4[]) =>
-    rows.reduce(
-      (sum, row) => sum + Math.min(row.height, surfaceRect.height),
-      PANEL_WORKSPACE_GAP * Math.max(0, rows.length - 1),
-    );
   const clusterOwnHeight = (): number =>
     Math.min(
       surfaceRect.height,
