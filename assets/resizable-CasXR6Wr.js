@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./resizable-CAM4Kr1P.js";

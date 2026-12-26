@@ -1,0 +1,1 @@
+import{m as e}from"./evaluate-Dk3H65_V.js";var t=t=>n=>{let r=t.getEntry(`data:collection:${n}`);return r?.kind===`collection`?{rows:[],schema:e(r.schema)}:void 0};export{t};

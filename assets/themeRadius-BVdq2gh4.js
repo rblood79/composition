@@ -1,0 +1,1 @@
+import{vm as e}from"./publish-BDVdNqyd.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
