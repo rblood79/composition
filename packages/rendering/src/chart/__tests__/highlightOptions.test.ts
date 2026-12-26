@@ -3,7 +3,8 @@
  * 실제로 달라진다 (그리는 경로가 맞춰 본 이름이라 목록과 그림이 갈리지 않는다).
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { chartTypesReading, createChartInitialProps } from "../authoring";
+import { createChartInitialProps } from "../authoring";
+import { chartTypesReading } from "../chartKinds";
 import { computeChartScene } from "../computeChartScene";
 import { getChartFamily, loadChartFamily } from "../families/registry";
 import {

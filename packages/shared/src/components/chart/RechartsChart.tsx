@@ -30,11 +30,19 @@ import {
   chartHiddenEmptyScene,
   gridSeriesCount,
   legendColorsByCategory,
+  legendItemKey,
+  chartGroupFocusOn,
+  chartHint,
   markColorIndex,
   CHART_TOOLTIP_PLACEMENT_TYPES,
   chartBandTargetIndex,
   chartPillCenter,
   chartSpotlightClip,
+  chartAxisBadgeOf,
+  chartJitter,
+  plotLine,
+  chartHoverGuide,
+  chartHoverPointOf,
   chartSpotlightOn,
   chartTooltipOnTop,
   centerCaptionLabel,
@@ -66,6 +74,8 @@ import {
   radialRingThickness,
   centerTotalLabels,
   pieOuterRadius,
+  pieSpanPlot,
+  pieCenterTextY,
   pieSliceOuter,
   roundedSlicePath,
   paddedSlicePath,
@@ -159,7 +169,6 @@ import { FamilySceneHost } from "./FamilySceneHost";
 import { ChartLegendToggles, type ChartLegendToggle } from "./legendToggles";
 import {
   chartPartPoint,
-  ChartTargetTooltip,
   useChartTargets,
   type ChartTargetSelection,
 } from "./chartTargets";
@@ -168,6 +177,10 @@ import {
   AreaGradient,
   ChartActivePoints,
   chartActivePointLook,
+  ChartLegendEcho,
+  ChartShapeFocus,
+  ChartHintContext,
+  ChartHintLine,
   ChartSpotlightGuide,
   ChartSpotlightLines,
   ChartFadeDefs,
@@ -198,6 +211,7 @@ import {
   ChartPointBlurFilter,
   chartPointBlurId,
   CHART_MARK_LINE_DASH,
+  chartGuideDash,
   ChartZoomReset,
   syncCursorMarks,
   useChartBrush,
@@ -206,6 +220,7 @@ import {
   zoomCategoryLabels,
   ChartSpotlightPill,
 } from "./chartInteraction";
+import { ChartHoverTooltip, ChartPinButton } from "./chartDetailLazy";
 import { chartWindowResetKey, useChartWindow } from "./chartWindow";
 import type { RenderChartWindowTrack } from "./windowTrack";
 
@@ -648,8 +663,15 @@ const readMotion = () => window.matchMedia(motionQuery).matches;
  * 두 경로의 hook 이 섞이지 않게 컴포넌트를 나눈다 (`Chart.tsx` 가 family 마다 key 를 준다).
  */
 export function RechartsChart(
-  input: Parameters<typeof SeriesRechartsChart>[0] & { familyEpoch?: number },
+  given: Parameters<typeof SeriesRechartsChart>[0] & { familyEpoch?: number },
 ) {
+  // ADR-352 Phase 2 — 안내문 줄 (`hintText`): 그림은 남은 높이에 그리고, 글자는 Canvas 와 같은 mark 다.
+  const { props: asked, size: whole, metrics: measured } = given;
+  const hint = useMemo(
+    () => chartHint(asked, whole, measured),
+    [asked, whole, measured],
+  );
+  const input = hint ? { ...given, size: hint.size } : given;
   const reducedMotion = useSyncExternalStore(
     subscribeMotion,
     readMotion,
@@ -661,7 +683,7 @@ export function RechartsChart(
     () => chartGlow({ glowBlur, glowX, glowY, glowOpacity }),
     [glowBlur, glowX, glowY, glowOpacity],
   );
-  return (
+  const chart = (
     <ChartGlowContext.Provider value={glow}>
       {/* ADR-328 Phase 3 — 레이어가 있는 직교 Chart 도 scene host 가 그린다 (Canvas 와 같은 scene). */}
       {chartFamilyNeeded(input.props) !== null ? (
@@ -684,6 +706,25 @@ export function RechartsChart(
       )}
     </ChartGlowContext.Provider>
   );
+  return hint ? (
+    <div
+      data-chart-hinted=""
+      // (글자 크기는 두 글자 — 쉬는 글자 · 가리킨 값 — 가 여기서 물려받는다.)
+      style={{
+        position: "relative",
+        height: whole.height,
+        fontSize: measured.fontSize,
+      }}
+    >
+      <style>{`[data-chart-hinted]:has([data-chart-hint="active"])>[data-chart-hint="idle"]{visibility:hidden}`}</style>
+      <ChartHintContext.Provider value={hint}>
+        {chart}
+      </ChartHintContext.Provider>
+      <ChartHintLine state="idle" mark={hint.mark} size={whole} />
+    </div>
+  ) : (
+    chart
+  );
 }
 
 /** ADR-327 Decision 4 — 원천의 행 key 를 확대가 남긴 행에 맞춘다 (행과 나란하다). */
@@ -694,6 +735,18 @@ function zoomRowKeys(
 ): string[] {
   const keyOf = new Map(rows.map((row, i) => [row, keys[i]!]));
   return viewRows.map((row) => keyOf.get(row)!);
+}
+
+/** 가운데 글자 (합계 · 설명) — 활성 값을 켠 차트 (`centerValue`) 는 가리키는 동안 숨는다 (그 자리에 상세 chunk 의 값이 선다). */
+function CenterTotal({
+  live,
+  children,
+}: {
+  live: boolean;
+  children: ReactNode;
+}) {
+  const active = useContext(ChartActiveCategory);
+  return live && active !== null ? null : <g>{children}</g>;
 }
 
 function SeriesRechartsChart({
@@ -930,19 +983,20 @@ function SeriesRechartsChart({
   //   선 · 면이 있으면 Recharts 선 · 면은 숨기고 (툴팁 · 점은 그대로) 격자 층 끝에 그린다 (점 아래 — scene
   //   순서). 위 층 (사건 · 추세선 · 이름) 은 기준선 front 와 같은 overlay — Customized 는 늘 시리즈 아래다.
   const geometry = useMemo(() => {
-    const { band, timeAxis } = resolveCategoryBand(
+    const { band, axisBand, timeAxis } = resolveCategoryBand(
       model.time,
       grid,
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
       chartEdgeToEdge(props.chartType),
       chartBarPadding(props, grid.series.length),
+      chartJitter(props),
     );
     const value = linearScale(
       ticks.domain,
       horizontal ? [plot.x, plot.x + plot.w] : [plot.y + plot.h, plot.y],
     );
-    return { band, timeScale: timeAxis?.scale ?? null, value };
+    return { band, axisBand, timeScale: timeAxis?.scale ?? null, value };
   }, [
     model.time,
     model.linear,
@@ -951,6 +1005,7 @@ function SeriesRechartsChart({
     plot,
     ticks.domain,
     props.chartType,
+    props.jitter,
   ]);
   // 선 · 면의 끝 흐림 (ADR-352 Phase 1-C) — scene 과 같은 함수 · 같은 입력 (그림 영역 기준 한 벌). Recharts 가 그리는
   //   선 · 면에는 아래 scoped style 의 mask 로, 나눠 칠한 시리즈 (scene path) 에는 표식의 `fade` 로 닿는다.
@@ -980,7 +1035,7 @@ function SeriesRechartsChart({
     const built = buildSeriesDecor({
       props,
       grid: painted,
-      band: geometry.band,
+      band: geometry.axisBand,
       value: geometry.value,
       plot,
       stackMode,
@@ -1015,7 +1070,16 @@ function SeriesRechartsChart({
   const fxId = `chart-fx-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   // ADR-352 Phase 1-C — 가리킴 강조 (`hoverStyle: spotlight`) 의 수치 (rule `chart.spotlight`). 아니면 지금 표시.
   //   읽는 종류 · 툴팁 켬은 `chartSpotlightOn` 한 곳 — 종류를 바꿔도 키는 문서에 남는다.
-  const spotlight = chartSpotlightOn(props) ? metrics.spotlight : null;
+  const spotlight = useMemo(
+    () =>
+      !chartSpotlightOn(props)
+        ? null
+        : props.hoverStyle === "grow"
+          ? { ...metrics.spotlight, arcGrow: true }
+          : metrics.spotlight,
+    [props, metrics.spotlight],
+  );
+  const grouped = chartGroupFocusOn(props);
   const fxStripes =
     props.fillPattern === "stripes" &&
     (props.chartType === "bar" || props.chartType === "area");
@@ -1341,8 +1405,10 @@ function SeriesRechartsChart({
     !tooltipOnTop,
     selection,
     () => brush.range !== null && brush.range !== undefined,
+    props.tooltipPin === true && props.showTooltip,
   );
   const target = pointing.target;
+  const detail = { props, rows: viewRows, targets };
   // 가리킨 범주 — 배경 막대 · (툴팁을 켠 Chart 의) 막대 밝기 · 호 밝기가 읽는다 (밝기 층은 툴팁을 켰을 때만 그린다).
   const activeCategory = target?.id.startsWith("band-")
     ? Number(target.id.slice(5))
@@ -1353,6 +1419,11 @@ function SeriesRechartsChart({
     if (syncGroup) publish(activeKey);
   }, [syncGroup, activeKey, publish]);
   const isBar = props.chartType === "bar";
+  // ADR-352 Phase 2 — 가리킨 동안 가운데 합계를 활성 값이 대신한다 (`centerValue`).
+  const centerLive =
+    props.showTooltip === true &&
+    props.centerValue !== undefined &&
+    props.centerValue !== "total";
   const radarFlatDomain = Math.max(0, ticks.domain[1]) === 0;
   const n = grid.categories.length;
   const isRange =
@@ -1473,13 +1544,14 @@ function SeriesRechartsChart({
         </div>
       );
     // ADR-216 — scene 과 같은 helper: 시간 모델이 있으면 epoch band + 시간 축 입력.
-    const { band, timeAxis, linearAxis } = resolveCategoryBand(
+    const { band, axisBand, timeAxis, linearAxis } = resolveCategoryBand(
       model.time,
       grid,
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
       chartEdgeToEdge(props.chartType),
       chartBarPadding(props, grid.series.length),
+      chartJitter(props),
     );
     const value = linearScale(
       ticks.domain,
@@ -1528,6 +1600,7 @@ function SeriesRechartsChart({
       props,
       grid: painted,
       band,
+      axisBand,
       value,
       plot,
       axisRight: layout.axisGutters.right,
@@ -1568,7 +1641,7 @@ function SeriesRechartsChart({
         : ["bar", "area", "line", "scatter"].includes(props.chartType)
           ? buildAxes({
               categories: grid.categories,
-              band,
+              band: axisBand,
               box: layout.outer,
               value,
               ticks,
@@ -1594,8 +1667,9 @@ function SeriesRechartsChart({
       props,
       gridSeriesCount(grid),
     );
-    const seriesFocus = focusKeys.length > 0 && !legendByCategory;
-    const cellFocus = focusKeys.length > 0 && legendByCategory;
+    const keyed = focusKeys.length > 0 || grouped;
+    const seriesFocus = keyed && !legendByCategory;
+    const cellFocus = keyed && legendByCategory;
     const seriesKey = (si: number): string | undefined =>
       seriesFocus ? chartKeyClass(grid.series[si].seriesIndex) : undefined;
     const cellKey = (colorIndex: number): string | undefined =>
@@ -1662,12 +1736,20 @@ function SeriesRechartsChart({
               renderLegendItem(
                 item,
                 `legend-${i}`,
-                focusKeys.includes(item.seriesIndex),
+                focusKeys.includes(legendItemKey(item) ?? -1),
               ),
             )}
             {legend?.overflow &&
               renderText(legend.overflow.text, "legend-more")}
             <ChartLegendFocusStyle keys={focusKeys} />
+            {grouped && props.chartType === "radar" ? (
+              <ChartShapeFocus
+                scope={fxId}
+                keys={grid.series.map((s) => s.seriesIndex)}
+                cx={cx}
+                cy={cy}
+              />
+            ) : null}
             {dotPosition !== "all" && <ChartDotPositionStyle />}
             {props.chartType === "scatter"
               ? null
@@ -2376,14 +2458,18 @@ function SeriesRechartsChart({
       />
     ) : null;
     if (props.chartType === "pie") {
+      const pieShape = chartPieShape(props);
       // 값 라벨 = 바깥 링의 원 밖 이름표 — 원 반지름 · 이름표 자리는 scene 과 같은 함수 (`buildPieMarks` →
       //   `pieOutsideLabels`, 2026-11-30). 원을 옮긴 plot 도 scene 과 같은 식 (`computeChartScene` 의 pie 분기).
       const pieY = cy - (plot.y + plot.h / 2);
-      const piePlot = pieY === 0 ? plot : { ...plot, y: r2(plot.y + pieY) };
+      const piePlot = pieSpanPlot(
+        pieY === 0 ? plot : { ...plot, y: r2(plot.y + pieY) },
+        pieShape.half,
+      );
+      const pieCy = pieShape.half ? piePlot.y + piePlot.h / 2 : cy;
       // 조각 모양 (reaviz `PieArcSeries` 의 `padAngle` · `padRadius` · `cornerRadius` · `explode`, 2026-12-01) — 각도 틈은
       //   Recharts `paddingAngle` (scene 과 같은 분배), 틈 반지름 · 모서리 · 값 비례 반지름은 scene 과 같은 path 함수를
       //   그리는 조각 shape.
-      const pieShape = chartPieShape(props);
       const customSlice =
         pieShape.cornerRadius > 0 || pieShape.explode || pieShape.padRadius > 0;
       const pieScene = buildPieMarks({
@@ -2447,11 +2533,11 @@ function SeriesRechartsChart({
             dataKey="magnitude"
             nameKey="category"
             cx={cx}
-            cy={cy}
+            cy={pieCy}
             outerRadius={ro}
             innerRadius={ri}
-            startAngle={90}
-            endAngle={-270}
+            startAngle={pieShape.half ? 180 : 90}
+            endAngle={pieShape.half ? 0 : -270}
             stroke="none"
             fillOpacity={0.85}
             // Tab 자리는 그림 상자 하나다 (`data-chart-targets`) — Recharts Pie 의 뿌리 묶음 (기본 `tabIndex` 0) 은
@@ -2536,32 +2622,40 @@ function SeriesRechartsChart({
           {props.showTotal && (
             <Customized
               component={() => (
-                <g>
+                <CenterTotal live={centerLive}>
                   {centerTotalLabels(
                     cx,
-                    cy,
+                    pieCenterTextY(
+                      pieCy,
+                      count > 1 ? inner + 2 : inner,
+                      pieShape.half,
+                    ),
                     count > 1 ? inner + 2 : inner,
                     total,
                     chartTotalCaption(props),
                     fontSize,
                     formatValue,
                   ).map((mark, i) => renderText(mark, `total-${i}`))}
-                </g>
+                </CenterTotal>
               )}
             />
           )}
           {!props.showTotal && props.centerLabel && (
             <Customized
               component={() => (
-                <g>
+                <CenterTotal live={centerLive}>
                   {centerCaptionLabel(
                     cx,
-                    cy,
+                    pieCenterTextY(
+                      pieCy,
+                      count > 1 ? inner + 2 : inner,
+                      pieShape.half,
+                    ),
                     count > 1 ? inner + 2 : inner,
                     props.centerLabel!,
                     fontSize,
                   ).map((mark, i) => renderText(mark, `caption-${i}`))}
-                </g>
+                </CenterTotal>
               )}
             />
           )}
@@ -2859,7 +2953,7 @@ function SeriesRechartsChart({
         {props.showTotal && (
           <Customized
             component={() => (
-              <g>
+              <CenterTotal live={centerLive}>
                 {centerTotalLabels(
                   cx,
                   cy,
@@ -2869,7 +2963,7 @@ function SeriesRechartsChart({
                   fontSize,
                   formatValue,
                 ).map((mark, i) => renderText(mark, `total-${i}`))}
-              </g>
+              </CenterTotal>
             )}
           />
         )}
@@ -2905,6 +2999,7 @@ function SeriesRechartsChart({
     props.startAngle,
     props.endAngle,
     props.showTotal,
+    centerLive,
     props.showValueLabels,
     props.colorBy,
     props.showDots,
@@ -2966,60 +3061,29 @@ function SeriesRechartsChart({
   //   방향). 대상 hook 이 정한 범주 — Recharts 의 `cursor` 는 그 툴팁의 것이라 쓰지 않는다 (ADR-327 Phase 2).
   //   가리킴 강조에서는 실선 안내선이 대신한다 (`ChartSpotlightGuide` — 양 끝이 흐려진다).
   //   날짜로 묶어 가리키는 산점도 (`chartPointGroupsOn` — 대상이 범주 대상이다) 도 같은 안내선.
-  const guideAt =
-    spotlight &&
-    target &&
-    activeCategory !== null &&
-    (props.chartType === "line" ||
-      props.chartType === "area" ||
-      props.chartType === "scatter")
-      ? horizontal
-        ? target.y
-        : target.x
-      : null;
+  const guide = chartHoverGuide(props, target, spotlight !== null, plot);
   const cursorMarks: Mark[] =
-    target && props.showTooltip
-      ? guideAt !== null
-        ? []
-        : props.chartType === "line" || props.chartType === "area"
-          ? [
-              horizontal
-                ? {
-                    kind: "line",
-                    x1: plot.x,
-                    y1: target.y,
-                    x2: plot.x + plot.w,
-                    y2: target.y,
-                    role: "axis",
-                    dash: CHART_MARK_LINE_DASH,
-                    width: CHART_MARK_LINE.strokeWidth,
-                  }
-                : {
-                    kind: "line",
-                    x1: target.x,
-                    y1: plot.y,
-                    x2: target.x,
-                    y2: plot.y + plot.h,
-                    role: "axis",
-                    dash: CHART_MARK_LINE_DASH,
-                    width: CHART_MARK_LINE.strokeWidth,
-                  },
-            ]
-          : props.chartType === "radar" && target.arc
-            ? [
-                {
-                  kind: "line",
-                  x1: target.arc.cx,
-                  y1: target.arc.cy,
-                  x2: target.x,
-                  y2: target.y,
-                  role: "axis",
-                  dash: CHART_MARK_LINE_DASH,
-                  width: CHART_MARK_LINE.strokeWidth,
-                },
-              ]
-            : []
-      : [];
+    guide?.kind === "dashed"
+      ? [
+          plotLine(plot, !horizontal, guide.at, {
+            dash: chartGuideDash(guide.width),
+            width: guide.width,
+          }),
+        ]
+      : props.chartType === "radar" && props.showTooltip && target?.arc
+        ? [
+            {
+              kind: "line",
+              x1: target.arc.cx,
+              y1: target.arc.cy,
+              x2: target.x,
+              y2: target.y,
+              role: "axis",
+              dash: CHART_MARK_LINE_DASH,
+              width: CHART_MARK_LINE.strokeWidth,
+            },
+          ]
+        : [];
   const interactionMarks = [
     ...cursorMarks,
     ...(brush.range
@@ -3049,9 +3113,10 @@ function SeriesRechartsChart({
   ];
   // ADR-352 Phase 0R — 가리킨 범주의 활성점 (선 · 면, 툴팁을 켠 Chart — 안내선과 같은 조건 · 같은 대상). 색은 선과 같은
   //   칠 격자에서 읽는다 (`painted` — 대상 scene 은 선택 없이 풀어 선택 밖 계열의 neutral 을 모른다, HC3).
+  const hoverPoint = chartHoverPointOf(props, spotlight !== null);
   const activePoints = useMemo(
     () =>
-      target?.points && props.showTooltip
+      target?.points && props.showTooltip && hoverPoint !== "none"
         ? target.points.map((point) => ({
             ...point,
             series:
@@ -3080,6 +3145,7 @@ function SeriesRechartsChart({
       activeCategory,
       painted,
       metrics.seriesCount,
+      hoverPoint,
     ],
   );
   // ADR-352 Phase 1-C — 가리킴 강조의 선 · 면: 가리킨 범주의 앞 · 뒤 관측 사이만 계열 선을 다시 긋는다 (scene 이 실은
@@ -3116,7 +3182,7 @@ function SeriesRechartsChart({
       selectionDots !== null ||
       decor.over.length > 0 ||
       interactionMarks.length > 0 ||
-      guideAt !== null ||
+      (guide !== null && guide.kind !== "dashed") ||
       spotlightLines !== null ||
       activePoints !== null) ? (
       <svg
@@ -3167,13 +3233,15 @@ function SeriesRechartsChart({
             )}
           </g>
         ) : null}
-        {guideAt !== null && spotlight ? (
+        {guide && guide.kind !== "dashed" ? (
           <ChartSpotlightGuide
             id={`${fxId}-spot-guide`}
-            at={guideAt}
-            plot={plot}
+            at={guide.at}
+            plot={guide.plot}
             horizontal={horizontal}
-            fade={spotlight.guideFade}
+            fade={guide.kind === "plain" ? 0 : metrics.spotlight.guideFade}
+            width={guide.width}
+            point={guide.kind === "point"}
           />
         ) : null}
         {spotlightLines ? (
@@ -3188,7 +3256,12 @@ function SeriesRechartsChart({
             points={activePoints}
             // 키보드로 가리킨 부분 (선택 · 실행을 켠 Chart) — 그 점만 표식을 남긴다: 고를 점이 보인다.
             focus={chartPartPoint(target, pointing.part)}
-            {...chartActivePointLook(props.chartType, spotlight, metrics)}
+            {...chartActivePointLook(
+              props.chartType,
+              spotlight,
+              metrics,
+              hoverPoint,
+            )}
           />
         ) : null}
       </svg>
@@ -3199,6 +3272,7 @@ function SeriesRechartsChart({
     targets.length > 0 ? (
       <div
         data-chart-targets=""
+        data-chart-echo={fxId}
         {...(spotlight ? { "data-chart-spotlight": fxId } : {})}
         // 가리킨 점이 있다 — 가리킴 강조의 산점도 규칙이 읽는다 (날짜 묶음 · 점 하나 모두 점 구름을 흐린다).
         {...(spotlight && activePoints ? { "data-chart-pointing": "" } : {})}
@@ -3231,7 +3305,16 @@ function SeriesRechartsChart({
             상자의 뒤 형제로 두면 툴팁 글자 위에 그려진다. */}
         {front}
         {pointing.options}
-        {spotlight &&
+        {props.showTooltip ? (
+          <ChartLegendEcho
+            scope={fxId}
+            legend={legend}
+            target={target}
+            grouped={grouped}
+          />
+        ) : null}
+        {chartAxisBadgeOf(props, spotlight !== null).category &&
+        props.showTooltip &&
         target &&
         activeCategory !== null &&
         !horizontal &&
@@ -3240,17 +3323,21 @@ function SeriesRechartsChart({
           <ChartSpotlightPill
             at={target.x}
             center={pillCenter}
-            top={plot.y + plot.h + spotlight.pillGap}
+            top={plot.y + plot.h + metrics.spotlight.pillGap}
             text={target.axisLabel ?? target.title}
             titles={bandTitles}
             width={size.width}
             height={size.height}
-            duration={spotlight.duration}
-            weight={spotlight.pillWeight}
+            duration={metrics.spotlight.duration}
+            weight={metrics.spotlight.pillWeight}
           />
         ) : null}
         {target && props.showTooltip ? (
-          <ChartTargetTooltip
+          <ChartHoverTooltip
+            detail={detail}
+            plot={plot}
+            horizontal={horizontal}
+            pinned={pointing.pin.target !== null}
             target={target}
             size={size}
             at={pointing.at}
@@ -3298,14 +3385,24 @@ function SeriesRechartsChart({
     legendToggle || legend?.overflow ? (
       <ChartLegendToggles legend={legend} toggle={legendToggle} />
     ) : null;
+  // ADR-352 Phase 2 — 고정 버튼 · 대화상자 (그림 영역 listbox 밖의 형제).
+  const pinButton =
+    targets.length > 0 && props.tooltipPin ? (
+      <ChartPinButton
+        {...detail}
+        pin={pointing.pin}
+        offset={zoom.zoomed ? 84 : 0}
+      />
+    ) : null;
   // (그림 상자가 있으면 위 층은 그 안에 있다 — 위의 `surface`.)
   const frontOutside = targets.length > 0 ? null : front;
   if (!track || !win || total <= fitEff || !presentation.ok)
-    return front || zoomReset || toggles || surface !== chart ? (
+    return front || zoomReset || toggles || pinButton || surface !== chart ? (
       <>
         {surface}
         {frontOutside}
         {zoomReset}
+        {pinButton}
         {toggles}
       </>
     ) : (
@@ -3315,6 +3412,7 @@ function SeriesRechartsChart({
     <>
       {surface}
       {zoomReset}
+      {pinButton}
       {frontOutside}
       {toggles}
       {renderWindowTrack({

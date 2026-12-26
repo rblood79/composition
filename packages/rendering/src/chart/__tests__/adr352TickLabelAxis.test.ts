@@ -5,7 +5,8 @@
  * 그림이다.
  */
 import { describe, expect, it } from "vitest";
-import { chartTypesReading, createChartInitialProps } from "../authoring";
+import { createChartInitialProps } from "../authoring";
+import { chartTypesReading } from "../chartKinds";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,

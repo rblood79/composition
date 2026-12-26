@@ -43,6 +43,7 @@ import {
 afterEach(cleanup);
 beforeAll(async () => {
   await loadChartFamily("category");
+  await loadChartFamily("layers");
 });
 
 const ROWS: ChartRow[] = [

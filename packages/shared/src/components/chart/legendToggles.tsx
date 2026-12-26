@@ -20,6 +20,7 @@ import {
   LEGEND_SWATCH_H,
   LEGEND_SWATCH_W,
   LEGEND_LABEL_GAP,
+  legendItemKey,
   type LegendScene,
 } from "@composition/rendering";
 import { useComponentStrings } from "../../i18n";
@@ -126,6 +127,11 @@ function LegendMore({
                     }}
                   />
                   {entry.label}
+                  {entry.value ? (
+                    <span style={{ marginInlineStart: "auto" }}>
+                      {entry.value}
+                    </span>
+                  ) : null}
                 </>
               );
               const style = {
@@ -189,12 +195,13 @@ export function ChartLegendToggles({
       {toggle &&
         legend.items.map((item) => {
           if (item.id === undefined) return null;
-          const focus = focusKeys.includes(item.seriesIndex);
+          const own = legendItemKey(item);
+          const focus = own !== undefined && focusKeys.includes(own);
           return (
             <ToggleButton
               key={item.id}
               data-chart-legend-toggle=""
-              {...(focus ? { "data-chart-legend-key": item.seriesIndex } : {})}
+              {...(focus ? { "data-chart-legend-key": own } : {})}
               aria-label={item.label}
               isSelected={!hidden.has(item.id)}
               onChange={changeVisibility(toggle, item.id)}

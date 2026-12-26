@@ -83,6 +83,7 @@ describe("tickDensity", () => {
 
   it("겹침 레이어의 둘째 값 축도 같은 상한", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     const initial = createChartInitialProps("bar");
     const scene = computeChartScene(
       {

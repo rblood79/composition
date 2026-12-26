@@ -8,6 +8,7 @@
  * 편차: ztd 의 brush (구간 선택) · 주석 · 마지막 값 표는 Phase 6 (공통 상호작용) 몫이다. 가격 축 범위
  * 고정은 `valueMin` · `valueMax` (ztd `yDomain`).
  */
+import { areaFillGradient } from "../../marks/area";
 import {
   annotationValues,
   buildAnnotationMarks,
@@ -297,6 +298,8 @@ export function candlestickScene(given: CategoryContext) {
       role: "grid",
     });
 
+  // ADR-352 Phase 2 — 봉 방향 색의 안내선 (`guideLine` 을 정한 차트만) · 몸통의 세로 색 변화 (`shapeGradient`).
+  const guided = props.guideLine !== undefined && props.guideLine !== "auto";
   cs.forEach((q, k) => {
     const rising = q.c >= q.o;
     const paint = rising ? "accent" : "neutral";
@@ -347,6 +350,20 @@ export function candlestickScene(given: CategoryContext) {
         h: r2(bodyH),
       },
       fillPaint: paint,
+      ...(props.shapeGradient === true
+        ? {
+            fillGradient: areaFillGradient(
+              {
+                x: r2(xx - bodyW / 2),
+                y: r2(bodyTop),
+                w: r2(bodyW),
+                h: r2(bodyH),
+              },
+              "vertical",
+              r2(y(q.o)),
+            ),
+          }
+        : {}),
     });
     const prevClose = k > 0 ? cs[k - 1].c : NaN;
     const change =
@@ -366,6 +383,7 @@ export function candlestickScene(given: CategoryContext) {
         h: r2(base - top),
       },
       rows: q.rows,
+      ...(guided ? { guide: { y0: r2(top), y1: r2(base), paint } } : {}),
       title: q.label,
       entries: [
         { label: "Open", text: fx(q.o) },
@@ -464,6 +482,7 @@ export function candlestickScene(given: CategoryContext) {
     fontSize,
     trendPoints: cs.map((q, k) => ({ along: cx(k), across: y(q.c) })),
     edge: true,
+    groupEvents: props.groupEvents === true,
   });
   marks.unshift(...annotated.under);
   marks.push(...annotated.over);

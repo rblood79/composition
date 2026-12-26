@@ -13,7 +13,7 @@
 import { areaFillGradient } from "../marks/area";
 import { chartPropsWantTargets } from "../brushKinds";
 import { highlightSet } from "../highlight";
-import { placeLegend } from "../legend";
+import { placeLegend, withLegendValues } from "../legend";
 import { chartFrame } from "../frame";
 import { circlePath } from "../marks/dots";
 import { roundedSlicePath } from "../marks/pie";
@@ -1090,23 +1090,40 @@ function dumbbellScene(
 
   // 범례 — 이전 (neutral) · 이후 (accent) 견본을 범례 자리 (`legendPosition`) 에 놓고 남은 영역에 그린다.
   //   위 여백은 눈금선 끝 몫만.
+  //   ADR-352 Phase 2 — 범례 값 (평균) 을 정한 차트는 항목과 두 점이 서로를 가리킨다 (정하지 않은 저장본은 지금 그대로).
+  const linked = props.legendValues !== undefined;
+  const meansOn = linked && props.legendValues !== "none";
+  const meanOf = (side: "start" | "end") =>
+    model.rows.reduce((sum, r) => sum + r[side], 0) / model.rows.length;
+  const sides = [
+    {
+      item: startItem,
+      mean: meanOf("start"),
+      entry: {
+        label: startName!,
+        ...(linked ? { focusKey: 0 } : {}),
+        ...legendSwatch(startItem, "neutral"),
+      },
+    },
+    {
+      item: endItem,
+      mean: meanOf("end"),
+      entry: {
+        label: endName!,
+        ...(linked ? { focusKey: 1 } : {}),
+        ...legendSwatch(endItem, "accent"),
+      },
+    },
+  ].sort((a, b) => series.indexOf(a.item!) - series.indexOf(b.item!));
   const placed = props.showLegend
     ? placeLegend({
-        entries: [
-          {
-            item: startItem,
-            entry: {
-              label: startName!,
-              ...legendSwatch(startItem, "neutral"),
-            },
-          },
-          {
-            item: endItem,
-            entry: { label: endName!, ...legendSwatch(endItem, "accent") },
-          },
-        ]
-          .sort((a, b) => series.indexOf(a.item!) - series.indexOf(b.item!))
-          .map(({ entry }) => entry),
+        entries: withLegendValues(
+          sides.map(({ entry }) => entry),
+          sides.map(({ mean }) => mean),
+          // (두 시점의 평균 — 점유율은 뜻이 없어 값만 붙인다.)
+          { legendValues: meansOn ? "value" : undefined },
+          input.formatValue,
+        ),
         outer,
         position: props.legendPosition,
         fontSize,
@@ -1146,15 +1163,21 @@ function dumbbellScene(
     Math.max(...shown.map((r) => approxTextWidth(r.label, fontSize)), 24) +
       (legendSide === "left" ? 0 : 10),
   );
+  const bothEnds =
+    props.showValueLabels === true && props.valueLabelEnds === "both";
+  const valueW = (sides: readonly ("start" | "end")[]) =>
+    Math.max(
+      ...shown.flatMap((r) =>
+        sides.map((k) => approxTextWidth(input.formatValue(r[k]), fontSize)),
+      ),
+      10,
+    ) + 14;
   const valPad = props.showValueLabels
-    ? Math.max(
-        ...shown.map((r) =>
-          approxTextWidth(input.formatValue(r.end), fontSize),
-        ),
-        10,
-      ) + 14
+    ? valueW(bothEnds ? ["start", "end"] : ["end"])
     : 8;
-  const left = outer.x + labelW + 10;
+  // (양 끝 값은 가장 왼쪽 점의 글자가 행 이름에 닿지 않게 왼쪽 자리도 뗀다.)
+  const left =
+    outer.x + labelW + 10 + (bothEnds ? valueW(["start", "end"]) - 4 : 0);
   const band = (outer.h - top - bottom) / shown.length;
   const yOf = (k: number) => outer.y + top + band * k + band / 2;
   const radius = Math.max(3, Math.min(5.5, band * 0.22));
@@ -1173,8 +1196,12 @@ function dumbbellScene(
           ends: shown.map((r) => ({
             value: Math.max(r.start, r.end),
             extra:
-              props.showValueLabels && r.end >= r.start
-                ? 10 + approxTextWidth(input.formatValue(r.end), fontSize)
+              props.showValueLabels && (bothEnds || r.end >= r.start)
+                ? 10 +
+                  approxTextWidth(
+                    input.formatValue(Math.max(r.start, r.end)),
+                    fontSize,
+                  )
                 : radius,
           })),
           ticks: tickValues.map((t) => ({
@@ -1238,6 +1265,7 @@ function dumbbellScene(
       {
         kind: "path",
         brighten,
+        ...(linked ? { legendKey: 0 } : {}),
         d: circlePath(xa, cy, radius * 0.82),
         bbox: {
           x: r2(xa - radius),
@@ -1250,6 +1278,7 @@ function dumbbellScene(
       {
         kind: "path",
         brighten,
+        ...(linked ? { legendKey: 1 } : {}),
         d: circlePath(xb, cy, radius),
         bbox: {
           x: r2(xb - radius),
@@ -1281,7 +1310,20 @@ function dumbbellScene(
         anchor: rightward ? "start" : "end",
         baseline: "middle",
         role: "value",
+        ...(linked ? { legendKey: 1 } : {}),
       });
+      // ADR-352 Phase 2 — 시작 값도 반대쪽 바깥에 (`valueLabelEnds: "both"`).
+      if (bothEnds)
+        labels.push({
+          kind: "text",
+          x: r2(rightward ? xa - 10 : xa + 10),
+          y: cy,
+          text: input.formatValue(r.start),
+          anchor: rightward ? "end" : "start",
+          baseline: "middle",
+          role: "value",
+          ...(linked ? { legendKey: 0 } : {}),
+        });
     }
     const diff = r.end - r.start;
     targets.push({

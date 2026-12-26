@@ -83,8 +83,16 @@ describe("S2 §4.1 Chart — 툴팁 값 = S2 Tooltip", () => {
     expect(targets.match(/<ChartTooltip\b/g)?.length).toBe(1);
     for (const source of [recharts, family]) {
       expect(source.match(/<ChartTooltip\b/g)).toBeNull();
-      expect(source.match(/<ChartTargetTooltip\b/g)?.length).toBe(1);
+      // ADR-352 Phase 2 — 입구 하나 (`ChartHoverTooltip` — 기본 툴팁 또는 상세 chunk 의 `ChartDetailTooltip`, 둘 다 공용
+      //   `ChartTooltip`).
+      expect(source.match(/<ChartHoverTooltip\b/g)?.length).toBe(1);
+      expect(source.match(/<ChartTargetTooltip\b/g)).toBeNull();
     }
+    expect(
+      read("packages/shared/src/components/chart/ChartDetail.tsx").match(
+        /<ChartTooltip\b/g,
+      )?.length,
+    ).toBe(1);
     for (const source of [recharts, family])
       expect(source).not.toMatch(/react-aria-Chart-tooltip/);
     for (const source of [recharts, family]) {

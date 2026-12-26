@@ -101,4 +101,25 @@ describe("ADR-327 — the Chart plot area's D1 list", () => {
       "onPointerMove",
     ]);
   });
+
+  it("5 · the pinned details are RAC Button · Popover · Dialog — no role · key · pointer handler of their own (ADR-352 Phase 2)", () => {
+    const detail = code("ChartDetail.tsx");
+    for (const tag of ["<Button", "<Popover", "<Dialog", "<Heading"])
+      expect(detail).toContain(tag);
+    // (`aria-label` = the RAC name prop · the 「not available」 text; `aria-hidden` = drawings.)
+    expect(uniq(detail.match(/(?<![-a-z])aria-[a-z]+(?==)/g))).toEqual([
+      "aria-hidden",
+      "aria-label",
+    ]);
+    // (The notice that a pinned item is gone.)
+    expect(uniq(detail.match(/role="[a-z]+"/g))).toEqual(['role="status"']);
+    expect(detail).not.toMatch(/onKey|onPointer|onClick|tabIndex/);
+    // (Siblings of the listbox — the hosts draw the button after the plot area closes.)
+    for (const file of ["FamilySceneHost.tsx", "RechartsChart.tsx"]) {
+      const host = code(file);
+      expect(host.indexOf("<ChartPinButton")).toBeGreaterThan(
+        host.indexOf("{pointing.options}"),
+      );
+    }
+  });
 });

@@ -53,6 +53,7 @@ export type {
   ReferenceLineMarks,
 } from "./marks/referenceLine";
 export * from "./arcWidth";
+export * from "./chartKinds";
 export * from "./authoring";
 export * from "./roles";
 export * from "./selection";
@@ -78,6 +79,7 @@ export * from "./highlightOptions";
 // ADR-352 Phase 1-C — 가리킴 표시를 읽는 종류 · 판정 (scene · 옵션 목록 · DOM host 공용).
 export * from "./hoverKinds";
 export * from "./hoverGeometry";
+export * from "./targetDetail";
 export * from "./seriesItems";
 export {
   chartColorUsers,
@@ -261,6 +263,8 @@ export {
   chartTotalCaption,
   chartPieShape,
   pieOuterRadius,
+  pieSpanPlot,
+  pieCenterTextY,
   pieSliceOuter,
   roundedSlicePath,
   paddedSlicePath,
@@ -439,3 +443,6 @@ export {
 } from "./presentation";
 export type { ResolvedReferenceLine } from "./presentation";
 export { firstReferenceValue, referenceValues, referenceXAt } from "./series";
+
+export { chartHint, chartHintOf, type ChartHint } from "./hint";
+export { legendItemKey } from "./legend";

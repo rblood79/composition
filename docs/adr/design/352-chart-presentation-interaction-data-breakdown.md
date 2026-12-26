@@ -2,7 +2,7 @@
 
 [결정과 게이트](../352-chart-presentation-interaction-data.md) · [실측 비교](#기본-디자인-비교-표본) · [Property 재현표](#기존-property-재현-결과) · [활성점 수리](#phase-0r-활성점-결함-선행-수리) · [구현 순서](#4-단계별-구현과-검증) · [G-Visual](#g-visual-디자인-완성도-판정) · [신규 표현 10종](#phase-6-신규-표현-10종) · [331개 예제 대응표](#6-예제별-대응표) · [실행 기록](#7-실행-기록)
 
-2026-12-24 제안, 2026-12-25 착수. 갤러리는 2026-12-23 조사본, 기존 수리 기준은 `975e6a6612`, Property·호버 재조사는 `25390f4785` 기준이다. 아래 **현재**와 **제안**을 구별한다. 진행 상태는 [§7 실행 기록](#7-실행-기록)에 둔다 — G0·G-Active·Phase 1(G1·G-Visual)은 닫혔고 다음은 Phase 2다. 예제 판정은 실행 결과가 아니며, 공개 전에 각 행에 근거를 붙인다.
+2026-12-24 제안, 2026-12-25 착수. 갤러리는 2026-12-23 조사본, 기존 수리 기준은 `975e6a6612`, Property·호버 재조사는 `25390f4785` 기준이다. 아래 **현재**와 **제안**을 구별한다. 진행 상태는 [§7 실행 기록](#7-실행-기록)에 둔다 — G0·G-Active·Phase 1(G1·G-Visual)·Phase 2(G2)는 닫혔고 다음은 Phase 3이다. 예제 판정은 실행 결과가 아니며, 공개 전에 각 행에 근거를 붙인다.
 
 ## 1. 선행 결정과 범위
 
@@ -1462,3 +1462,48 @@ S `catalog/componentCatalog.ts` → B `panels/components/paletteItems.ts` → C 
 **기준선 갱신**: `adr335-dom/chart.json`. g3 ratchet 에서 새 실패 1건이었다. 차이는 `data-chart-text` · 막대 모서리 · 끝 흐림 class · pie 층 `tabindex` 0 → -1 (`50ade6a3a2`, contract 110) 과 line clip `rect` (`11aefd3e6b` 의 `allowDataOverflow`) 이고, 미커밋 변경은 이 속성들을 건드리지 않는다 (커밋만 있는 HEAD 에서 따로 실행하지는 않았다). 갱신 뒤 1,177건 실패 0.
 
 **검증**: rendering 3,470 · shared 5,000 · publish 범위 통과, builder unit 은 부하 때 36파일 실패 → 단독 재실행 656건 통과, chart · chart-a11y 브라우저 1,380, `codex:preflight` 13/13, 전체 팔레트 Publish 1,482,693 B (ADR-353 한도 1,484,059 B 까지 1,366 B). `gate:perf-ratchet` 은 미측정 — 커밋한 HEAD 만 재는 게이트다. 독립 확인(evaluator): 288px 부모 · 프리셋 7사례 · 키보드 툴팁과 스크롤 · 선택/hover/키보드 PASS, 콘솔 오류 0, 카드 다크 FAIL(위 설명색). run ledger 의 live-exercise 기록은 거부돼 남기지 못했다.
+
+#### Phase 2 — 툴팁 · 교차선 · 범례와 활성 값 (G2 닫힘, 2026-12-27)
+
+저장 계약 112 → **113** (한 번). 새 키는 모두 선택값이다. run 폴더 `artifacts/p2-live` (구현자) · `p2-evaluator` (독립 확인).
+
+**넣은 것**
+
+- **가리킴 표시의 독립 설정**: `guideLine` · `guideWidth` · `hoverPoint` · `axisBadge` · `tooltipMotion`, `hoverStyle: "grow"`.
+- **상세 툴팁**: `tooltipFields` (그리지 않는 필드 · 두 필드의 비율) · `tooltipCompare` (직전값 · 전일값) · `tooltipShare`. 분모 0 · 결측 · 음수가 섞인 합은 줄표다.
+- **상세 고정**: `tooltipPin`. 선택 · 실행이 없는 차트는 누르기 · Enter · Space, 있는 차트는 버튼으로만. D1 의 Chart 항목 ([ADR-327 breakdown](327-chart-interaction-surface-selection-state-breakdown.md) §6) 에 적었다.
+- **범례**: funnel · sankey · calendar 에 범례 (새 차트 기본 꺼짐), `legendValues` · `legendBar` · 손익 이름 (`gainLabel` · `lossLabel`), 범례 ↔ 그림 양방향 강조.
+- **활성 값 · 모양**: `centerValue` · `hintText` · `groupEvents` · `jitter` · `pieSpan` · `valueLabelEnds` · radialArea · radialColumn 의 비교 값 (`previousField`) 과 쌓기. gauge 는 이전 값에서 이어 움직인다.
+- **Publish 크기**: 상세 기능은 켠 차트만 받는다 (`ChartDetail.tsx` 지연 chunk). 그래도 1,953 B 를 넘어, 읽는 쪽이 쓰는 종류표 (`chartKinds.ts`) 와 새 차트를 만들 때만 쓰는 값 (`authoring.ts` · `chartCreation.ts`) 을 나눴다 — Publish 는 뒤의 것을 받지 않는다. 게이트는 `chartKinds.test.ts` 와 `publishFirstLoad.build.test.ts`. 한도는 그대로다.
+
+**§6 의 P2 58건** — 기능이 있는지로 가른다. 참조와 같은 데이터 · 크기로 나란히 다시 판정하지는 않았다. Phase 1 이 넘긴 radialArea · radialColumn curved 두 쌍도 기능은 넣었고 재판정은 하지 않았다.
+
+| 판정               | 예제                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 설정으로 된다 (49) | area-custom-labels · bar-squares-legend · line-default · line-points · line-markers · line-legend · line-profit-loss-legend · line-band · line-crosshair-point · scatter-default · scatter-jitter · candlestick-default · candlestick-crosshair · composed-price-volume · lollipop-default · dumbbell-legend · sparkline-line · sparkline-bar · sparkline-end-dot · sparkline-crosshairs · pie-default · pie-center · pie-hover-legend · pie-half-donut · pie-center-share · pie-hover-effects · pie-donut-grow · ring-default · ring-legend · radar-default · radar-hover-legend · radial-bar-clock · radial-area-clock · gauge-interactive · funnel-legend · heatmap-active-scale (calendar) · sankey-legend · waffle-default · marimekko-legend · tooltip-standard · tooltip-crosshair · tooltip-indicator · tooltip-rows · tooltip-content · tooltip-pinned · tooltip-ring · tooltip-horizontal-crosshair · tooltip-header · tooltip-custom-indicator |
+| 일부만 된다 (9)    | 아래                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+
+- **sparkline-default · funnel-interactive · sunburst-custom-hint · radar-hover**: 가리킨 값은 차트 자체의 안내문 (`hintText`) 에 선다. 별도 KPI · 카드가 받는 연동은 Phase 3 「표 · 카드」 다.
+- **sparkline-bar-negative**: 음수 막대는 되지만 현재값 숫자의 색이 부호를 따르지 않는다.
+- **sparkline-hover-feel · tooltip-motion**: 옮겨 가는 방식은 툴팁에만 걸린다. 안내선 · 점 · 배지는 바로 옮긴다.
+- **pie-center-custom**: 가운데 설명 글자는 하나다 (보조 지표 줄 없음).
+- **ring-center-custom**: 링마다 다른 목표는 비율을 미리 계산한 데이터라야 한다.
+
+**HC1 — 새 키 없이도 달라지는 곳**: 전에 읽지 않던 키가 저장돼 있으면 달라진다. funnel · sankey · calendar 의 `showLegend: true`, candlestick 의 `shapeGradient: true`, 여러 계열 radialColumn 의 `stackType: "stacked"`, radialArea 의 `showTotal` · `centerLabel`. sparkline 의 `hoverStyle: "spotlight"` 는 정지 화면은 그대로이고 가리킴 표시만 달라진다. 다른 종류에서 바꾼 차트에 이런 키가 남는다. 계약 113 이 112 문서를 거절하므로 기존 저장본이 이렇게 열리는 경로는 없다. 그 밖에는 44종 scene 을 변경 전과 대조해 같다.
+
+**판독 1회 · 수리 검증 1회** — HIGH 2 · MEDIUM 4 를 모두 고쳤고 수리 검증에서 남은 것이 없다.
+
+- 고정한 대상을 표시 글자로 기억해, 내용이 같은 두 점은 고정되지 않고 값이 바뀌면 풀렸다 → 이름으로 기억하고 이름이 같은 점들만 값과 순번으로 가른다.
+- radar 강조의 규칙이 같은 페이지의 다른 radar 에 번졌다 → 차트 범위를 붙였다.
+- 도넛의 설명 글자와 활성 값이 겹침 · 음수가 섞인 도넛의 가운데 비율이 100 % · 방향 값이 남은 sparkline 의 안내선 자리 · `jitter` 가 얹은 선과 추세선까지 흔듦.
+- LOW 로 둔 것: 창 · 확대 상태의 첫 범주는 직전값을 계산하지 않는다 · 이름이 같은 점이 여럿인 차트 (radialScatter) 는 고정한 점의 값이 바뀌면 풀린다 · 데이터가 완전히 비면 고정 해제 안내가 낭독되지 않는다 · 상세 chunk 를 받지 못했을 때의 동작은 확인하지 않았다.
+
+**독립 확인 (evaluator)** — 9개 기준 중 8 통과 · 1 실패. 실패는 두께 4 이상의 점선 안내선이 둥근 끝에 틈이 메워져 실선으로 보인 것이고, 기준 밖에서 비율 행의 백분율 형식이 반영되지 않는 결함도 나왔다. 둘 다 고쳤고 재확인을 통과했다. 콘솔 오류 0. 구현자가 고대비 화면에서 날짜 배지 글자가 가려지는 결함을 찾아 고쳤다.
+
+- 독립 확인 뒤 구현자가 찾아 고친 것: 고정할 대상이 스크롤로 화면 밖에 있으면 (창 폭 640px 이상) 버튼으로 연 상세가 창 밖에 섰다. 열 때 기준점을 보이는 화면 안으로 옮긴다 (`adr352ChartDetail.browser.test.tsx` — 창 폭 둘 × 스크롤 방식 둘). 이 수리는 독립 확인을 거치지 않았다.
+- 200 % 확대는 처음에 CSS `zoom: 2` 로 쟀고, 마지막 수리 뒤 4회 중 3회 실패했다. 실제 확대와 같은 조건인 절반 크기 창으로 바꿔 통과했다. 위 결함은 그 실패를 좇다 나왔다. CSS `zoom` 을 건 페이지에서 차트가 상자보다 크게 그려지는 것은 변경 전과 대조하지 않았다.
+- 범례 재표시는 `adr327Selection` · `chartLegendFocus`, 툴팁을 끈 선택은 `adr327Selection`, 동기화는 `adr306Interactions` 브라우저 테스트가 본다 (실제 Builder 에서 따로 보지 않았다).
+- 확인하지 못한 것: WebKit · 진입 animation 과 범례 흐림 전환의 동작 줄이기 (테스트로만 봤다) · 새로 넣은 44종의 Canvas 화면 전부.
+- 두고 가는 관찰: sankey 범례는 첫 단계 마디만 담아, 범례를 가리켜도 중간 마디는 흐려지지 않는다 · 결측 계열은 점유율의 분모에서 빠지고 따로 알리지 않는다.
+
+**검증**: rendering 3,619 · shared 5,015 · builder unit 13,189 (마지막 두 수리 전의 실행, 그 뒤 `src/publish` 35건 통과) · publish 123 (판독 수리 전) · chart · chart-a11y 브라우저 1,416 (병렬 실행에서 `adr327SelectionPaint` 1건 실패 → 단독 통과) · g3 ratchet 1,177 실패 0 · `codex:preflight` 13/13. DOM 기준선 `adr335-dom/chart.json` 을 갱신했다 — 차이는 강조 범위를 좁히는 `data-chart-echo` 속성 하나다. 실제 Builder · Publish 하니스 (`apps/builder/scripts/adr352-phase2-live.mjs`) 30/30. 전체 팔레트 Publish **1,482,821 B** (한도까지 1,238 B). `gate:perf-ratchet` 은 커밋한 HEAD 만 재는 게이트라 아직 재지 않았다.

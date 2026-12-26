@@ -42,6 +42,8 @@ export interface BandTooltipInput {
    * (`markColorIndex` — 범주색 · 강조 밖 neutral) — DOM host 의 툴팁이 같은 줄을 그린다.
    */
   colorIndexOf?: (seriesPosition: number, categoryIndex: number) => number;
+  /** ADR-352 Phase 2 — 줄에 서식 전 값을 싣는다 (`chartDetailOn`). */
+  withRaw?: boolean;
 }
 
 /**
@@ -72,6 +74,7 @@ function entriesOf(
   formatValue: TooltipValueFormatter,
   stackMode: StackMode,
   colorIndexOf?: BandTooltipInput["colorIndexOf"],
+  withRaw?: boolean,
 ): TooltipEntry[] {
   const entries: TooltipEntry[] = [];
   grid.series.forEach((series, si) => {
@@ -82,6 +85,7 @@ function entriesOf(
       label: seriesLabel(series),
       colorIndex,
       text: formatValue(v),
+      ...(withRaw ? { raw: v, si } : {}),
     });
     const goal = seriesGoalEntry(grid, si, categoryIndex, stackMode);
     if (goal)
@@ -111,6 +115,7 @@ export function buildBandTooltip(input: BandTooltipInput): TooltipScene | null {
       formatValue,
       input.stackMode,
       input.colorIndexOf,
+      input.withRaw,
     );
     if (entries.length === 0) continue;
     const start = band.at(ci) - (band.step - band.bandwidth) / 2;
@@ -149,6 +154,7 @@ export interface RadialTooltipInput {
   seriesCount: number;
   center: { x: number; y: number; outer: number; inner: number };
   formatValue?: TooltipValueFormatter;
+  withRaw?: boolean;
 }
 
 export function buildRadialTooltip(
@@ -179,6 +185,7 @@ export function buildRadialTooltip(
           label,
           colorIndex: categoryColorIndex(slice.categoryIndex, palette, grid),
           text: formatValue(slice.raw),
+          ...(input.withRaw ? { raw: slice.raw, si: 0 } : {}),
         },
       ],
     };
@@ -202,6 +209,7 @@ export interface RingTooltipInput {
   seriesKeys: readonly string[];
   center: { x: number; y: number; outer: number; inner: number };
   formatValue?: TooltipValueFormatter;
+  withRaw?: boolean;
 }
 
 /**
@@ -228,6 +236,7 @@ export function buildRingTooltip(input: RingTooltipInput): TooltipScene | null {
       label: seriesKeys[si] ?? ring.label,
       colorIndex: slice.colorIndex,
       text: formatValue(slice.raw),
+      ...(input.withRaw ? { raw: slice.raw, si } : {}),
     })),
   }));
   return { bands, center };
@@ -307,6 +316,7 @@ export interface PolarBandTooltipInput {
   center: { x: number; y: number; outer: number; inner: number };
   seriesCount: number;
   formatValue?: TooltipValueFormatter;
+  withRaw?: boolean;
 }
 
 /**
@@ -329,13 +339,14 @@ export function buildPolarBandTooltip(
     const mid = angle(ci);
     const start = (((mid - half) % 360) + 360) % 360;
     const entries: TooltipEntry[] = [];
-    for (const series of grid.series) {
+    for (const [si, series] of grid.series.entries()) {
       const raw = series.values.get(ci);
       if (raw === undefined) continue;
       entries.push({
         label: seriesLabel(series),
         colorIndex: series.seriesIndex % palette,
         text: formatValue(raw),
+        ...(input.withRaw ? { raw, si } : {}),
       });
     }
     const radians = ((mid - 90) * Math.PI) / 180;
@@ -377,6 +388,7 @@ export function chartTooltipTargets(
         label: entry.label,
         text: entry.text,
         series: entry.colorIndex,
+        ...(entry.raw !== undefined ? { raw: entry.raw, si: entry.si } : {}),
       })),
     };
     if (band.rect) target.rect = band.rect;

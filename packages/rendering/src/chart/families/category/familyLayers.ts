@@ -41,13 +41,12 @@ import type {
   Mark,
 } from "../../types";
 import { fieldKey, readLabel, readNumber } from "../fields";
-import { deriveValues } from "./cartesianLayers";
+import { deriveValues, thinEvenly } from "./layerValues";
 import {
   seriesLegend,
   type CategoryContext,
   type FamilyLegendItem,
 } from "./common";
-import { thinEvenly } from "./radialLayers";
 
 /** base 가 그린 자리 하나. */
 export interface FamilyLayerSlot {

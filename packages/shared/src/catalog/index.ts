@@ -7,6 +7,7 @@ export * from "./types";
 export * from "./cutover";
 export * from "./nesting/nestingRules";
 export * from "./componentCatalog";
+export { CHART_CREATION_VARIANTS } from "./chartCreation";
 export * from "./outputs/toRacProps";
 export * from "./outputs/domIdentity";
 export * from "./outputs/inspectorFields";

@@ -31,7 +31,14 @@ import {
   polarGeometry,
 } from "./budget";
 import { chartPropsWantTargets } from "./brushKinds";
-import { chartPointGroupsOn, chartSpotlightOn } from "./hoverKinds";
+import {
+  chartJitter,
+  chartAxisBadgeOf,
+  chartDetailOn,
+  chartPointGroupsOn,
+  chartPointsWanted,
+  chartSpotlightOn,
+} from "./hoverKinds";
 import { chartBandTargetIndex } from "./hoverGeometry";
 import { hoverStrokeMark } from "./marks/seriesStyle";
 import {
@@ -79,7 +86,12 @@ import {
   seriesAxialPoints,
 } from "./marks/line";
 import { withChartEffects } from "./marks/effects";
-import { buildPieMarks, chartPieShape, chartTotalCaption } from "./marks/pie";
+import {
+  buildPieMarks,
+  chartPieShape,
+  pieSpanPlot,
+  chartTotalCaption,
+} from "./marks/pie";
 import { buildRadarMarks } from "./marks/radar";
 import { buildRadialMarks, radialHalfLabels } from "./marks/radial";
 import type { RadialRing } from "./marks/radial";
@@ -100,7 +112,12 @@ import {
   seriesLabel,
 } from "./series";
 import type { SeriesGrid } from "./series";
-import { positionBand, resolveTimePointLabel, timeScaleFor } from "./timeAxis";
+import {
+  jitterBand,
+  positionBand,
+  resolveTimePointLabel,
+  timeScaleFor,
+} from "./timeAxis";
 import type { ChartTimeAxisModel } from "./timeAxis";
 import { CHART_LAYER_OPEN_BASES, chartHasLayers } from "./layerModel";
 import type {
@@ -462,6 +479,7 @@ function computePolarScene(
             seriesKeys: grid.series.map((series) => seriesLabel(series)),
             center,
             formatValue: input.formatValue,
+            withRaw: chartDetailOn(props),
           })
         : buildPolarBandTooltip({
             grid: over?.tipGrid ?? grid,
@@ -469,6 +487,7 @@ function computePolarScene(
             center,
             seriesCount: metrics.seriesCount,
             formatValue: input.formatValue,
+            withRaw: chartDetailOn(props),
           });
     return {
       tooltip: props.showTooltip ? hover : null,
@@ -665,14 +684,14 @@ function computeSceneOf(
       );
     return chartPendingScene(frame.size, frame.outer);
   }
-  // ADR-328 Phase 2 — 직교 레이어: 조립은 category family chunk (로드 전이면 상자만 — family 종류와 같다).
+  // ADR-328 Phase 2 — 직교 레이어: 조립은 layers chunk (로드 전이면 상자만 — family 종류와 같다).
   let layers: CartesianLayerPlan | undefined;
   if (
     chartHasLayers(props) &&
     props.chartType !== "pie" &&
     props.chartType !== "radial"
   ) {
-    const plan = getChartFamily("category")?.cartesianLayers;
+    const plan = getChartFamily("layers")?.cartesianLayers;
     if (!plan) {
       const frame = chartFrame(size, metrics);
       return chartPendingScene(frame.size, frame.outer);
@@ -779,7 +798,10 @@ function computeSceneOf(
       (plot.y + plot.h / 2);
     const pie = buildPieMarks({
       grid,
-      plot: pieY === 0 ? plot : { ...plot, y: r2(plot.y + pieY) },
+      plot: pieSpanPlot(
+        pieY === 0 ? plot : { ...plot, y: r2(plot.y + pieY) },
+        props.pieSpan === "half",
+      ),
       seriesCount: metrics.seriesCount,
       showValueLabels: props.showValueLabels,
       labelText,
@@ -839,6 +861,7 @@ function computeSceneOf(
                 seriesCount: metrics.seriesCount,
                 center: pie.hit.center,
                 formatValue,
+                withRaw: chartDetailOn(props),
               })
             : null;
         const { targets } = bandTargets(hover, grid);
@@ -906,7 +929,8 @@ function computeSceneOf(
   const categoryRange: readonly [number, number] = horizontal
     ? [plot.y, r2(plot.y + plot.h)]
     : [plot.x, r2(plot.x + plot.w)];
-  const { band, timeAxis, linearAxis } = resolveCategoryBand(
+  // (`axisBand` = 점 분산 전의 자리 — 축 · 주석 · 레이어 · 추세선은 벌리지 않는다.)
+  const { band, axisBand, timeAxis, linearAxis } = resolveCategoryBand(
     model.time,
     grid,
     layers ? layers.range(model, categoryRange) : categoryRange,
@@ -914,6 +938,7 @@ function computeSceneOf(
     // (ADR-328 §5.2 — 막대 레이어가 있으면 선 · 면 base 도 칸 배치.)
     chartEdgeToEdge(props.chartType) && !presentation.layers?.band,
     chartBarPadding(props, grid.series.length),
+    chartJitter(props),
   );
   const value = linearScale(
     ticks.domain,
@@ -1073,7 +1098,7 @@ function computeSceneOf(
         cell(`band-${c.ci}`, c.ci, c.si, { rect: c.rect });
     // ADR-352 Phase 1-C — 가리킴 강조: 가리킨 막대의 값 끝 (바닥선에서 먼 변의 가운데) 에 점 (`ChartTarget.points` —
     //   선 · 면의 활성점과 같은 층). `spotlight` 일 때만 싣는다.
-    if (activePoints && spotlightOn) {
+    if (activePoints && chartPointsWanted(props, spotlightOn)) {
       const zero = chartBarBase(value);
       // 점의 색 = 그린 막대의 색 (범주색 · 강조 밖 · 선택 밖 neutral — 툴팁 줄 `colorIndexOf` 와 같은 식).
       const colorOf = (ci: number, si: number) =>
@@ -1208,7 +1233,7 @@ function computeSceneOf(
   const decor = buildSeriesDecor({
     props,
     grid,
-    band,
+    band: axisBand,
     value,
     plot,
     stackMode,
@@ -1249,6 +1274,7 @@ function computeSceneOf(
     props,
     grid,
     band,
+    axisBand,
     value,
     plot,
     axisRight: axisGutters.right,
@@ -1272,7 +1298,7 @@ function computeSceneOf(
 
   const axesInput: AxesInput = {
     categories: grid.categories,
-    band,
+    band: axisBand,
     box: outer,
     value,
     ticks,
@@ -1294,7 +1320,7 @@ function computeSceneOf(
   const layered = layers?.draw({
     model,
     grid,
-    band,
+    band: axisBand,
     value,
     plot,
     labelBox,
@@ -1339,7 +1365,10 @@ function computeSceneOf(
   // ADR-352 — 가리킴 강조를 켠 시간축 Chart 의 날짜 배지 글자 (`ChartTarget.axisLabel`). 그 밖에는 싣지 않는다 (HC1).
   //   집계된 구간 (`positionRanges` — 범주 이름이 구간이다) 은 구간의 시작 시각만 적으면 뜻이 줄어 이름 그대로 둔다.
   const pointLabel =
-    spotlightOn && model.time && grid.positions && !grid.positionRanges
+    chartAxisBadgeOf(props, spotlightOn).category &&
+    model.time &&
+    grid.positions &&
+    !grid.positionRanges
       ? resolveTimePointLabel(grid.positions, presentation)
       : null;
   // 산점도 대상이 같이 읽는 것 — 크기 점의 그린 반지름 (`sizeField`) 과 선택 밖 점의 neutral 칠.
@@ -1386,6 +1415,7 @@ function computeSceneOf(
       orientation: props.orientation,
       seriesCount: metrics.seriesCount,
       formatValue,
+      withRaw: chartDetailOn(props),
       // 막대 줄의 색 = 그린 막대의 색 (범주색 · 강조 밖 neutral — DOM 막대 `Cell` 과 같은 식).
       ...(props.chartType === "bar"
         ? {
@@ -1404,6 +1434,11 @@ function computeSceneOf(
         : {}),
     });
     const banded = bandTargets(hover, grid, plot);
+    if (grid.positions && chartDetailOn(props))
+      for (const target of banded.targets ?? []) {
+        const t = grid.positions[chartBandTargetIndex(target.id) ?? -1];
+        if (t !== undefined) target.time = t;
+      }
     if (pointLabel)
       for (const target of banded.targets ?? []) {
         const t = grid.positions?.[chartBandTargetIndex(target.id) ?? -1];
@@ -1524,7 +1559,7 @@ function scatterTargets(
         x: at.x,
         y: at.y,
         reach: pointRadius + 4,
-        ...(look.spotlight
+        ...(chartPointsWanted(props, look.spotlight)
           ? { points: [scatterActivePoint(grid, si, ci, at, look)] }
           : {}),
         rows: grid.rowsAt?.[ci] ?? [],
@@ -1534,6 +1569,7 @@ function scatterTargets(
             label: seriesLabel(series),
             text: formatValue(point.raw),
             series: series.seriesIndex,
+            ...(chartDetailOn(props) ? { raw: point.raw, si } : {}),
           },
         ],
       });
@@ -1600,6 +1636,7 @@ function scatterGroupTargets(
         label: seriesLabel(series),
         text: formatValue(point.raw),
         series: series.seriesIndex,
+        ...(chartDetailOn(props) ? { raw: point.raw, si } : {}),
       });
       group.cells.push({ ci, si, x: at.x, y: at.y });
     }
@@ -1668,8 +1705,12 @@ export function resolveCategoryBand(
   edge = false,
   /** 범주 사이 틈 (`chartBarPadding` — 막대의 reaviz `padding` · `groupPadding`). 등간격 band 만 읽는다. */
   paddingInner: number | { px: number } = 0.1,
+  /** 점 분산 px (`ChartProps.jitter` — 산점도의 시간 · linear 축). */
+  jitter?: number,
 ): {
   band: ReturnType<typeof bandScale>;
+  /** 점 분산 전의 자리 — 분산이 없으면 `band` 와 같다. */
+  axisBand: ReturnType<typeof bandScale>;
   timeAxis: {
     scale: ReturnType<typeof linearScale>;
     labels: ChartTimeAxisModel["labels"];
@@ -1681,24 +1722,30 @@ export function resolveCategoryBand(
 } {
   if (time && grid.positions) {
     const scale = timeScaleFor(time, range);
+    const axisBand = positionBand(grid.positions, scale);
     return {
-      band: positionBand(grid.positions, scale),
+      band: jitterBand(axisBand, range, jitter),
+      axisBand,
       timeAxis: { scale, labels: time.labels },
       linearAxis: null,
     };
   }
   if (linear && grid.positions) {
     const scale = linearScale(linear.domain, range);
+    const axisBand = positionBand(grid.positions, scale);
     return {
-      band: positionBand(grid.positions, scale),
+      band: jitterBand(axisBand, range, jitter),
+      axisBand,
       timeAxis: null,
       linearAxis: { scale, ticks: linear },
     };
   }
+  const band = edge
+    ? edgeBand(grid.categories.length, range)
+    : bandScale(grid.categories.length, range, paddingInner);
   return {
-    band: edge
-      ? edgeBand(grid.categories.length, range)
-      : bandScale(grid.categories.length, range, paddingInner),
+    band,
+    axisBand: band,
     timeAxis: null,
     linearAxis: null,
   };

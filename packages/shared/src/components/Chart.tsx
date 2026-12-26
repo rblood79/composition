@@ -21,7 +21,7 @@ import {
   chartFamilyEpoch,
   chartFamilyError,
   chartFamilyNeeded,
-  getChartDescriptor,
+  chartKindOf,
   getChartFamily,
   loadChartFamily,
   pickChartFamilyProps,
@@ -163,7 +163,7 @@ export function useChartState(props: ChartProps): ChartState {
  */
 export function useChart(props: ChartProps, chartType: unknown) {
   const { locale } = useLocale();
-  const kind = getChartDescriptor(chartType);
+  const kind = chartKindOf(chartType);
   const named =
     locale.split("-")[0] === "ko"
       ? (CHART_NAMES_KO[kind.chartType] ?? kind.label)

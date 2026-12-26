@@ -203,6 +203,33 @@ export function positionBand(
   };
 }
 
+/**
+ * 점 분산 (ADR-352 Phase 2 — `jitter`) — 점마다 자리를 `spread` px 안에서 고르게 벌린다. 난수를 쓰지 않는다: 황금비 수열이라
+ * 이웃한 행이 서로 멀리 놓이고, 두 화면 · 다시 그린 그림이 같다. 그림 영역 밖으로는 나가지 않는다.
+ */
+export function jitterBand(
+  band: BandScale,
+  range: readonly [number, number],
+  spread: number | undefined,
+): BandScale {
+  if (!spread) return band;
+  const lo = Math.min(...range);
+  const hi = Math.max(...range);
+  return {
+    ...band,
+    at: (index) => {
+      const at = band.at(index);
+      // 그림 끝의 점은 자르지 않고 벌리는 구간을 안으로 민다 — 자르면 끝에 한 줄로 몰린다.
+      const middle = Math.min(
+        Math.max(at, lo + spread / 2),
+        Math.max(lo + spread / 2, hi - spread / 2),
+      );
+      const own = Number.isFinite(at) ? middle : at;
+      return r2(own + ((((index + 1) * 0.6180339887) % 1) - 0.5) * spread);
+    },
+  };
+}
+
 /** 두 leg 공용 — 시간 모델이 있으면 epoch band, 없으면 호출자의 등간격 band. */
 export function timeScaleFor(
   time: Pick<ChartTimeAxisModel, "domain">,

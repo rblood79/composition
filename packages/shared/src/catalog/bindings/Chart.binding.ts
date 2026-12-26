@@ -9,7 +9,7 @@ import {
   CHART_LEGEND_TOGGLE_FAMILY_TYPES,
   CHART_ROLE_DEFS,
   CHART_ROLE_KEYS,
-  CHART_TYPE_DESCRIPTORS,
+  CHART_KINDS,
   CHART_ZERO_BY_DEFAULT_TYPES,
   SERIES_CHART_TYPES,
   chartTypesReading,
@@ -102,6 +102,41 @@ const readingIs = (prop: Parameters<typeof chartTypesReading>[0]) => ({
   key: "chartType",
   oneOf: reading(prop),
 });
+/** 툴팁을 켠 차트 · 그 가운데 이 prop 을 읽는 종류 (ADR-352 Phase 2). */
+const TOOLTIP_ON = { key: "showTooltip", truthy: true };
+const tooltipReading = (prop: Parameters<typeof chartTypesReading>[0]) => ({
+  all: [readingIs(prop), TOOLTIP_ON],
+});
+/** 안내선이 서는 차트 — 산점도는 날짜로 묶어 가리킬 때만 (`chartPointGroupsOn`). */
+const GUIDE_SHOWN = {
+  all: [
+    TOOLTIP_ON,
+    {
+      any: [
+        {
+          key: "chartType",
+          oneOf: ["line", "area", "sparkline", "candlestick"],
+        },
+        {
+          all: [
+            { key: "chartType", equals: "scatter" },
+            { key: "dimensionScale", equals: "time" },
+            { key: "hoverStyle", equals: "spotlight" },
+            { key: "layers.length", truthy: false },
+          ],
+        },
+      ],
+    },
+  ],
+};
+/** 손익 범례 이름이 쓰이는 차트 — 손익 색과 범례를 켠 선 · 면. */
+const SIGN_LEGEND_SHOWN = {
+  all: [
+    readingIs("gainLabel"),
+    { key: "signColors", truthy: true },
+    { key: "showLegend", truthy: true },
+  ],
+};
 const VERTICAL = {
   any: [
     { key: "orientation", equals: "vertical" },
@@ -124,7 +159,7 @@ const NOT_PIE_OR_HOLE = {
   any: [
     {
       key: "chartType",
-      oneOf: CHART_TYPE_DESCRIPTORS.map((d) => d.chartType).filter(
+      oneOf: CHART_KINDS.map((d) => d.chartType).filter(
         (type) => type !== "pie",
       ),
     },
@@ -172,7 +207,7 @@ const NOT_GAUGE_RING = {
   any: [
     {
       key: "chartType",
-      oneOf: CHART_TYPE_DESCRIPTORS.map((d) => d.chartType).filter(
+      oneOf: CHART_KINDS.map((d) => d.chartType).filter(
         (type) => type !== "gauge",
       ),
     },
@@ -184,7 +219,7 @@ const NOT_GAUGE_TICKS = {
   any: [
     {
       key: "chartType",
-      oneOf: CHART_TYPE_DESCRIPTORS.map((d) => d.chartType).filter(
+      oneOf: CHART_KINDS.map((d) => d.chartType).filter(
         (type) => type !== "gauge",
       ),
     },
@@ -1925,15 +1960,30 @@ export const chartBinding: PrimitiveBinding = {
             visibleWhen: { key: "chartType", notEquals: "radial" },
           },
           { value: "stacked", label: "Stacked", aliases: ["dodged"] },
-          { value: "expand", label: "Stacked 100%" },
+          {
+            value: "expand",
+            label: "Stacked 100%",
+            visibleWhen: { key: "chartType", notEquals: "radialColumn" },
+          },
         ],
         // radar (ADR-207 R8) · line 은 무시한다 — line 은 값을 쌓지 않아 축만 누적 범위가 되면 선이
         //   plot 밖에 놓였다 (layout.ts 누적 모드, 사용자 결정 2026-11-29). pie 도 읽는다 —
         //   값 축이 없어 링 분할을 따로 판정하는 자리가 있다. cartesian 은 bar · area.
         visibleWhen: {
           key: "chartType",
-          oneOf: ["bar", "area", "pie", "radial"],
+          oneOf: ["bar", "area", "pie", "radial", "radialColumn"],
         },
+      },
+      // ADR-352 Phase 2 — 같은 x 의 점을 벌린다.
+      jitter: {
+        kind: "number",
+        label: "Jitter",
+        section: "appearance",
+        min: 0,
+        max: 60,
+        step: 1,
+        unit: "px",
+        visibleWhen: readingIs("jitter"),
       },
       curve: {
         kind: "enum",
@@ -2218,7 +2268,24 @@ export const chartBinding: PrimitiveBinding = {
         section: "interaction",
         options: [
           { value: "default", label: "Default" },
-          { value: "spotlight", label: "Spotlight" },
+          {
+            value: "spotlight",
+            label: "Spotlight",
+            visibleWhen: {
+              all: [
+                { key: "chartType", notEquals: "calendar" },
+                { key: "chartType", notEquals: "heatmap" },
+              ],
+            },
+          },
+          {
+            value: "grow",
+            label: "Grow",
+            visibleWhen: {
+              key: "chartType",
+              oneOf: ["pie", "calendar", "heatmap"],
+            },
+          },
         ],
         defaultWhen: [{ when: readingIs("hoverStyle"), value: "default" }],
         visibleWhen: readingIs("hoverStyle"),
@@ -2259,6 +2326,131 @@ export const chartBinding: PrimitiveBinding = {
               ],
             },
           ],
+        },
+      },
+      // ADR-352 Phase 2 (contract 113) — 가리킴 표시의 독립 설정 · 상세 툴팁 · 고정. 미지정 = 지금 표시. 출처 =
+      //   composition (S2 · React Spectrum Charts 에 없는 축). 툴팁을 켠 차트에서만 보인다.
+      guideLine: {
+        kind: "enum",
+        label: "Guide Line",
+        section: "interaction",
+        options: [
+          { value: "auto", label: "Auto" },
+          { value: "none", label: "None" },
+          { value: "solid", label: "Solid" },
+          { value: "plain", label: "Plain" },
+          { value: "dashed", label: "Dashed" },
+          { value: "point", label: "To Point" },
+        ],
+        defaultWhen: [{ when: readingIs("guideLine"), value: "auto" }],
+        visibleWhen: GUIDE_SHOWN,
+      },
+      guideWidth: {
+        kind: "number",
+        label: "Guide Width",
+        section: "interaction",
+        min: 1,
+        max: 40,
+        step: 1,
+        unit: "px",
+        visibleWhen: {
+          all: [
+            GUIDE_SHOWN,
+            {
+              any: [
+                { key: "guideLine", truthy: false },
+                {
+                  key: "guideLine",
+                  oneOf: ["auto", "solid", "plain", "dashed", "point"],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      hoverPoint: {
+        kind: "enum",
+        label: "Hover Point",
+        section: "interaction",
+        options: [
+          { value: "auto", label: "Auto" },
+          { value: "none", label: "None" },
+          { value: "dot", label: "Dot" },
+          { value: "ring", label: "Ring" },
+        ],
+        defaultWhen: [{ when: readingIs("hoverPoint"), value: "auto" }],
+        visibleWhen: tooltipReading("hoverPoint"),
+      },
+      axisBadge: {
+        kind: "enum",
+        label: "Axis Badge",
+        section: "interaction",
+        options: [
+          { value: "auto", label: "Auto" },
+          { value: "none", label: "None" },
+          { value: "category", label: "Category" },
+          { value: "value", label: "Value" },
+          { value: "both", label: "Both" },
+        ],
+        defaultWhen: [{ when: readingIs("axisBadge"), value: "auto" }],
+        visibleWhen: tooltipReading("axisBadge"),
+      },
+      tooltipCompare: {
+        kind: "enum",
+        label: "Tooltip Compare",
+        section: "interaction",
+        options: [
+          { value: "none", label: "None" },
+          { value: "previous", label: "Previous" },
+          { value: "previousDay", label: "Previous Day" },
+        ],
+        defaultWhen: [{ when: readingIs("tooltipCompare"), value: "none" }],
+        visibleWhen: tooltipReading("tooltipCompare"),
+      },
+      tooltipShare: {
+        kind: "boolean",
+        label: "Tooltip Share",
+        section: "interaction",
+        visibleWhen: tooltipReading("tooltipShare"),
+      },
+      // 상세 행 목록 — 값 종류 `chartTooltipFields` 가 닫힌 key 로 검사한다. 패널은 `ChartTooltipFieldControls`.
+      tooltipFields: {
+        kind: "chart-tooltip-fields",
+        label: "Tooltip Fields",
+        section: "interaction",
+        editorHidden: true,
+        visibleWhen: TOOLTIP_ON,
+      },
+      tooltipPin: {
+        kind: "boolean",
+        label: "Pin Details",
+        section: "interaction",
+        visibleWhen: TOOLTIP_ON,
+      },
+      tooltipMotion: {
+        kind: "enum",
+        label: "Tooltip Motion",
+        section: "interaction",
+        options: [
+          { value: "instant", label: "Instant" },
+          { value: "eased", label: "Eased" },
+          { value: "spring", label: "Spring" },
+        ],
+        defaultWhen: [{ when: TOOLTIP_ON, value: "instant" }],
+        visibleWhen: TOOLTIP_ON,
+      },
+      centerValue: {
+        kind: "enum",
+        label: "Center Value",
+        section: "interaction",
+        options: [
+          { value: "total", label: "Total" },
+          { value: "active", label: "Hovered Value" },
+          { value: "share", label: "Hovered Share" },
+        ],
+        defaultWhen: [{ when: readingIs("centerValue"), value: "total" }],
+        visibleWhen: {
+          all: [tooltipReading("centerValue"), NOT_PIE_OR_HOLE],
         },
       },
       showAxis: {
@@ -2591,6 +2783,85 @@ export const chartBinding: PrimitiveBinding = {
           { value: "left", label: "Left" },
           { value: "right", label: "Right" },
         ],
+      },
+      // ADR-352 Phase 2 — 범례 항목 옆의 합계 · 점유율 (두 화면이 같은 범례 mark 를 그린다).
+      legendValues: {
+        kind: "enum",
+        label: "Legend Values",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "value", label: "Value" },
+          { value: "share", label: "Share" },
+          { value: "both", label: "Value + Share" },
+        ],
+        defaultWhen: [{ when: readingIs("legendValues"), value: "none" }],
+        visibleWhen: {
+          all: [readingIs("legendValues"), { key: "showLegend", truthy: true }],
+        },
+      },
+      legendBar: {
+        kind: "boolean",
+        label: "Legend Bars",
+        section: "appearance",
+        visibleWhen: {
+          all: [readingIs("legendBar"), { key: "showLegend", truthy: true }],
+        },
+      },
+      gainLabel: {
+        kind: "string",
+        label: "Gain Label",
+        section: "appearance",
+        visibleWhen: SIGN_LEGEND_SHOWN,
+      },
+      lossLabel: {
+        kind: "string",
+        label: "Loss Label",
+        section: "appearance",
+        visibleWhen: SIGN_LEGEND_SHOWN,
+      },
+      groupEvents: {
+        kind: "boolean",
+        label: "Group Events",
+        section: "appearance",
+        visibleWhen: {
+          all: [
+            readingIs("groupEvents"),
+            { key: "annotations.length", truthy: true },
+          ],
+        },
+      },
+      valueLabelEnds: {
+        kind: "enum",
+        label: "Value Label Ends",
+        section: "appearance",
+        options: [
+          { value: "end", label: "End" },
+          { value: "both", label: "Both" },
+        ],
+        defaultWhen: [{ when: readingIs("valueLabelEnds"), value: "end" }],
+        visibleWhen: {
+          all: [
+            readingIs("valueLabelEnds"),
+            { key: "showValueLabels", truthy: true },
+          ],
+        },
+      },
+      pieSpan: {
+        kind: "enum",
+        label: "Span",
+        section: "appearance",
+        options: [
+          { value: "full", label: "Full Circle" },
+          { value: "half", label: "Half Circle" },
+        ],
+        defaultWhen: [{ when: readingIs("pieSpan"), value: "full" }],
+        visibleWhen: readingIs("pieSpan"),
+      },
+      hintText: {
+        kind: "string",
+        label: "Hint Text",
+        section: "interaction",
       },
       isAnimationActive: {
         kind: "boolean",

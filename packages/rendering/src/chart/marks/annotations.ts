@@ -107,6 +107,19 @@ export function valueIncludes(
   return extra.length === 0 ? base : [...base, ...extra];
 }
 
+/** 손익 범례 항목의 번호 — [기준값 위, 아래]. 팔레트 색 번호와 겹치지 않는다. */
+export const SIGN_LEGEND_KEYS = [900, 901] as const;
+
+/** 손익 범례를 내는가 (ADR-352 Phase 2 — 손익 색이 켜졌고 이름을 하나라도 적었다). */
+export const signLegendOn = (
+  props: Pick<
+    ChartProps,
+    "chartType" | "signColors" | "gainLabel" | "lossLabel"
+  >,
+  stackMode: StackMode,
+): boolean =>
+  !!(props.gainLabel || props.lossLabel) && signColorsOn(props, stackMode);
+
 /** 손익 색 기준값 (비면 0). */
 export function signBaseline(props: Pick<ChartProps, "baseline">): number {
   return toFiniteNumber(props.baseline) ?? 0;
@@ -190,6 +203,8 @@ export interface AnnotationInput {
   trendPoints?: readonly AxialPoint[];
   /** 막대 · 봉 — 예측 구간을 칸 왼쪽 끝부터 (ztd `edge`). */
   edge?: boolean;
+  /** 같은 자리의 사건을 한 이름표로 (`groupEvents`). */
+  groupEvents?: boolean;
 }
 
 export interface AnnotationMarks {
@@ -286,6 +301,19 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
     if (pa === null || pb === null) return null;
     return [Math.min(pa, pb) - axis.half, Math.max(pa, pb) + axis.half];
   };
+  // ADR-352 Phase 2 — 같은 자리의 사건은 첫 이름표 하나로 (「이름 +N」), 나머지는 툴팁이 편다.
+  const grouped = new Map<ChartAnnotation, number>();
+  if (input.groupEvents) {
+    const first = new Map<number, ChartAnnotation>();
+    for (const a of list) {
+      const at = a.type === "event" && a.label ? axis.at(str(a.x) ?? "") : null;
+      if (at === null) continue;
+      const head = first.get(at);
+      if (head) grouped.set(head, (grouped.get(head) ?? 0) + 1);
+      grouped.set(a, head ? -1 : 0);
+      if (!head) first.set(at, a);
+    }
+  }
   const rows: number[] = []; // 사건 이름표 줄마다 오른쪽 끝 (겹치면 아랫줄)
   list.forEach((a) => {
     const x = str(a.x);
@@ -378,7 +406,10 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
       const xe = axis.at(x);
       if (xe === null || xe < axis.lo - 1 || xe > axis.hi + 1) return;
       // 가로 방향: 사건 선은 가로줄 — 이름은 그 줄 바로 위, 오른쪽 끝 (줄 나누기 없음, 판독 MEDIUM-3).
-      const w = approxTextWidth(a.label, fontSize) + 8;
+      const more = grouped.get(a) ?? 0;
+      if (more < 0) return;
+      const label = more > 0 ? `${a.label} +${more}` : a.label;
+      const w = approxTextWidth(label, fontSize) + 8;
       const left = horizontal
         ? xe - lineH * 0.6
         : Math.max(axis.lo, Math.min(xe - w / 2, axis.hi - w));
@@ -406,8 +437,8 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
       } satisfies PathMark);
       over.push(
         horizontal
-          ? text({ along: left, across: top - 4 }, a.label, "end")
-          : text({ along: left + 4, across: labelAt }, a.label, "start"),
+          ? text({ along: left, across: top - 4 }, label, "end")
+          : text({ along: left + 4, across: labelAt }, label, "start"),
       );
     } else if (a.type === "trend" && input.trendPoints) {
       const pts = input.trendPoints

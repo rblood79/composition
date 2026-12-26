@@ -27,6 +27,7 @@ import type {
 
 beforeAll(async () => {
   await loadChartFamily("category");
+  await loadChartFamily("layers");
 });
 
 const SIZE = { width: 400, height: 300 };

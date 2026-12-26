@@ -7,7 +7,9 @@
  */
 import { valueIncludes } from "./marks/annotations";
 import { chartDotRing } from "./marks/dots";
-import { reserveLegend } from "./legend";
+import { seriesHighlight } from "./highlightGrid";
+import { SIGN_LEGEND_KEYS, signLegendOn } from "./marks/annotations";
+import { reserveLegend, withLegendValues } from "./legend";
 import { categoryColorIndex } from "./budget";
 import type { LegendEntry } from "./legend";
 import { ellipsizeTick, resolveAxisOptions } from "./axes";
@@ -19,7 +21,11 @@ import {
   r2,
   tickFractionDigits,
 } from "./scales";
-import { chartCategoryIdentity, formatChartNumber } from "./presentation";
+import {
+  chartCategoryIdentity,
+  formatChartNumber,
+  chartValueFormatter,
+} from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
 import { timeAxisTwoTier } from "./timeAxis";
 import {
@@ -183,12 +189,16 @@ export interface ChartLayoutOptions {
  * ADR-327 Phase 2-d) 은 `hidden` 표시로 남는다. 범례 종류는 숨김 전 시리즈 수로 가른다 (`gridSeriesCount`).
  */
 export function chartLegendEntries(
-  props: Pick<ChartProps, "chartType" | "colorBy">,
+  props: Pick<ChartProps, "chartType" | "colorBy"> & Partial<ChartProps>,
   grid: SeriesGrid,
   palette: number,
   hidden: ReadonlySet<string> | null = null,
+  format: (value: number) => string = formatTick,
 ): LegendEntry[] {
-  return legendColorsByCategory(props, gridSeriesCount(grid))
+  const entries: LegendEntry[] = legendColorsByCategory(
+    props,
+    gridSeriesCount(grid),
+  )
     ? grid.categories.map((label, ci) => ({
         label: label || "category",
         // input 격자는 `othersIndex` 가 없다 — others 범례는 model 이 transformed 로 다시 만든다.
@@ -203,6 +213,83 @@ export function chartLegendEntries(
         id: series.id,
         ...(hidden?.has(series.id) ? { hidden: true } : {}),
       }));
+  // (면을 쌓으면 손익으로 나누지 않는다 — `signColorsOn` 과 같은 판정.)
+  const stacks =
+    props.chartType === "area" &&
+    grid.series.length > 1 &&
+    (props.stackType ?? "dodged") !== "dodged";
+  if (signLegendOn(props, stacks ? "stacked" : "none")) {
+    // 손익 범례 (ADR-352 Phase 2) — 강조 계열의 자리에 두 항목.
+    const [at = -1] = seriesHighlight(props.highlight, grid, "first");
+    if (entries[at] && !entries[at].hidden) {
+      const [up, down] = SIGN_LEGEND_KEYS;
+      const colorIndex = entries[at].colorIndex;
+      entries.splice(
+        at,
+        1,
+        { label: props.gainLabel || "Gain", colorIndex, focusKey: up },
+        {
+          label: props.lossLabel || "Loss",
+          colorIndex,
+          fillPaint: "neutral",
+          focusKey: down,
+        },
+      );
+      return entries;
+    }
+  }
+  return withLegendValues(
+    entries,
+    legendAmountsOf(props, grid),
+    props,
+    format,
+    legendWhole(props),
+  );
+}
+
+/** 진행 막대 · 비율의 분모 — radial 은 값 축 끝 (`valueMax` — 고리의 목표). */
+export const legendWhole = (
+  props: Pick<ChartProps, "chartType" | "valueMax">,
+): number | undefined =>
+  props.chartType === "radial" && typeof props.valueMax === "number"
+    ? props.valueMax
+    : undefined;
+
+/** `chartLegendAmounts` — 값도 막대도 켜지 않았으면 세지 않는다. */
+export const legendAmountsOf = (
+  props: Pick<
+    ChartProps,
+    "chartType" | "colorBy" | "legendValues" | "legendBar"
+  >,
+  grid: SeriesGrid,
+): (number | undefined)[] =>
+  props.legendValues || props.legendBar ? chartLegendAmounts(props, grid) : [];
+
+/** 범례 항목의 값 (항목 순서) — 범주 범례 = 그 범주의 합, 시리즈 범례 = 그 시리즈의 합 (radar 는 평균). */
+export function chartLegendAmounts(
+  props: Pick<ChartProps, "chartType" | "colorBy">,
+  grid: SeriesGrid,
+): (number | undefined)[] {
+  const sum = (values: Iterable<number>) => {
+    let total: number | undefined;
+    for (const v of values) total = (total ?? 0) + v;
+    return total;
+  };
+  return legendColorsByCategory(props, gridSeriesCount(grid))
+    ? grid.categories.map((_, ci) =>
+        sum(
+          grid.series.flatMap((s) => {
+            const v = s.values.get(ci);
+            return v === undefined ? [] : [v];
+          }),
+        ),
+      )
+    : grid.series.map((s) => {
+        const total = sum(s.values.values());
+        return total !== undefined && props.chartType === "radar"
+          ? total / s.values.size
+          : total;
+      });
 }
 
 /** 공유하는 것은 여백·축 단위·표시 정책이며, 마크 path는 각 렌더러가 생성한다. */
@@ -275,6 +362,7 @@ export function resolveChartLayout(
     options.legendGrid ?? grid,
     palette,
     options.hidden ?? null,
+    chartValueFormatter(presentation.numberFormat),
   );
 
   // 값 문자열은 **raw** 하나뿐이다 (값 라벨·tooltip·합계 — expand 에서도 정규화하지

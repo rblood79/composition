@@ -582,6 +582,7 @@ describe("레이어 host (scene host) — 같은 대상 · 같은 점", () => {
 
   it("line + 레이어 — 포인터 · 키보드 · Escape", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);

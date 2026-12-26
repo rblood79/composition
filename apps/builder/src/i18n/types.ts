@@ -1356,6 +1356,13 @@ export interface TranslationKeys {
     annotationXEnd: string;
     annotationY: string;
     annotationYEnd: string;
+    tooltipField: string;
+    tooltipFieldName: string;
+    tooltipFieldAggregate: string;
+    tooltipFieldDivideBy: string;
+    tooltipFieldFormat: string;
+    addTooltipField: string;
+    removeTooltipField: string;
     annotationLabel: string;
     addAnnotation: string;
     removeAnnotation: string;

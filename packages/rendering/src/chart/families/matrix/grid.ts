@@ -28,6 +28,7 @@ import {
   invalidScene,
   noDataScene,
   sceneOf,
+  seriesLegend,
   truncated,
   withPlot,
   type CategoryContext,
@@ -623,9 +624,34 @@ export function calendarStep(model: CalendarModel, v: number): ChartPaintRole {
 
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-export function calendarScene(ctx: CategoryContext) {
-  const model = calendarModel(ctx);
-  if (model === null) return invalidScene(ctx);
+/** 단계 k (0 ~ 4) 의 값 범위 글자 — `calendarStep` 의 4 등분을 거꾸로. */
+function calendarStepLabel(
+  model: CalendarModel,
+  k: number,
+  format: (value: number) => string,
+): string {
+  if (k === 0) return format(0);
+  const lo = Math.min(0, model.min);
+  const span = Math.max(1e-9, model.top - lo) || 1;
+  const at = (step: number) => format(lo + (span * step) / 4);
+  return k === 4 ? `${at(3)}+` : `${at(k - 1)} – ${at(k)}`;
+}
+
+export function calendarScene(given: CategoryContext) {
+  const model = calendarModel(given);
+  if (model === null) return invalidScene(given);
+  // ADR-352 Phase 2 — 색 단계 범례 (기본 꺼짐): 항목 = 단계, 가리킨 날의 단계가 남는다.
+  const { legend, ctx } = seriesLegend(
+    given,
+    model.days.length === 0
+      ? []
+      : [1, 2, 3, 4].map((k) => ({
+          label: calendarStepLabel(model, k, given.input.formatValue),
+          seriesIndex: 0,
+          focusKey: k,
+          fillPaint: `step-${k}` as ChartPaintRole,
+        })),
+  );
   const { outer, fontSize } = ctx.frame;
   if (model.days.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
@@ -666,10 +692,43 @@ export function calendarScene(ctx: CategoryContext) {
   if (cell <= 0.5) return sceneOf(ctx, { marks: [] });
   const step = cell + gap;
   const gridW = model.weeks * step;
-  const x0 = outer.x + leftW + Math.max(0, (outer.w - leftW - gridW) / 2);
+  // (범례가 있으면 칸 묶음을 그쪽에 붙인다 — 범례 ↔ 그림 = `LEGEND_CHART_GAP`, 원형 차트와 같은 규칙.)
+  const side = legend?.position;
+  // (마지막 달 이름이 칸 묶음보다 오른쪽으로 나가면 그 글자까지가 그림이다.)
+  const monthEnd = days.reduce((end, d) => {
+    const dt = new Date(d.t);
+    return dt.getUTCDate() > 7
+      ? end
+      : Math.max(
+          end,
+          d.week * step +
+            approxTextWidth(
+              (month ? MONTHS_LONG : MONTHS)[dt.getUTCMonth()]!,
+              fontSize,
+            ),
+        );
+  }, 0);
+  const x0 =
+    side === "left"
+      ? outer.x +
+        6 +
+        Math.max(
+          ...[1, 3, 5].map((r) =>
+            approxTextWidth(WEEKDAYS[(r + ws) % 7]!, fontSize),
+          ),
+        ) +
+        (multi ? approxTextWidth("2025", fontSize) + 6 : 0)
+      : side === "right"
+        ? outer.x + outer.w - Math.max(gridW - gap, monthEnd)
+        : outer.x + leftW + Math.max(0, (outer.w - leftW - gridW) / 2);
   // 해 줄마다 남는 높이는 위아래로 나눈다 (ztd 는 높이를 내용에 맞춰 정해 남는 칸이 없다 — 여기서는
   //   상자 크기를 Layout 이 정하므로 칸 묶음을 가운데에 둔다).
-  const top0 = outer.y + Math.max(0, (blockH - (topH + 7 * step + 4)) / 2);
+  const top0 =
+    side === "top"
+      ? outer.y - (topH - fontSize) / 2
+      : side === "bottom"
+        ? outer.y + outer.h - (nYears - 1) * blockH - (topH + 7 * step - gap)
+        : outer.y + Math.max(0, (blockH - (topH + 7 * step + 4)) / 2);
   // 모서리 = `cellRadius` (reaviz `HeatmapCell` `rx` 2 — 2026-12-01 기본값 맞추기, 그전 2.5).
   const rad = Math.min(numberOption(props.cellRadius, 2, 0, 20), cell / 3);
   let hiDay: CalendarDay | null = null;
@@ -706,6 +765,7 @@ export function calendarScene(ctx: CategoryContext) {
         d: roundRectPath(q.x, q.y, cell, cell, rad),
         bbox,
         fillPaint: paint,
+        ...(legend ? { legendKey: Number(paint.slice(5)) } : {}),
         ...(weekend(d.wd) ? { fillOpacity: CALENDAR_WEEKEND_OPACITY } : {}),
       });
     targets.push({
@@ -714,6 +774,7 @@ export function calendarScene(ctx: CategoryContext) {
       y: r2(q.y),
       rect: bbox,
       rows: d.rows,
+      ...(legend ? { legendKeys: [Number(paint.slice(5))] } : {}),
       title: isoDay(d.t),
       entries: [
         {
@@ -786,5 +847,5 @@ export function calendarScene(ctx: CategoryContext) {
         role: "legend",
       });
   }
-  return sceneOf(ctx, { marks: [...marks, ...texts], targets });
+  return sceneOf(ctx, { marks: [...marks, ...texts], targets, legend });
 }

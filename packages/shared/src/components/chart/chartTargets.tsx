@@ -412,6 +412,66 @@ interface ChartHeld {
   by: "pointer" | "keys";
 }
 
+/** 고정 (ADR-352 Phase 2 — `tooltipPin`) — 상세 chunk 의 버튼 · 대화상자가 쓴다. */
+export interface ChartPin {
+  target: ChartTarget | null;
+  /** 고정한 대상이 사라져 닫혔다 — 다음 고정 때 지운다. */
+  lost: boolean;
+  /** 마지막으로 가리킨 대상 (없으면 첫 대상) 을 고정한다. */
+  open: () => void;
+  close: () => void;
+}
+
+/** 고정한 대상의 신원 (`pinOf`). */
+interface ChartPinned {
+  name: string;
+  /** 고정할 때 같은 이름이 둘 이상이었다 (이름 없는 점들) — 그때의 값과, 값까지 같은 것들 가운데의 순번. */
+  twin?: { text: string; nth: number };
+  /** 그림에서 고정했다. */
+  plot: boolean;
+}
+
+/** 대상의 이름 — 범주 이름 · 선택 key, 둘 다 없으면 제목과 줄 이름. 값은 이름이 아니다 (새로고침이 바꾼다). */
+const pinName = (t: ChartTarget): string =>
+  t.key !== undefined
+    ? `k\n${t.layer ?? ""}\n${t.key}`
+    : t.selectKey !== undefined
+      ? `s\n${t.selectKey}`
+      : `c\n${t.title}\n${t.entries.map((e) => e.label).join("\n")}`;
+const pinText = (t: ChartTarget): string =>
+  t.entries.map((e) => e.text).join("\n");
+
+/**
+ * 고정할 대상의 신원. 자리 (index · id) 로 기억하지 않는다 — 행이 끼어들면 같은 자리가 다른 대상이 된다. 이름이 하나뿐인
+ * 대상은 이름만으로 따라가고 (값이 바뀌어도 남는다), 같은 이름이 여럿이면 값까지 같은 것만 같은 대상이다.
+ */
+function pinOf(
+  targets: readonly ChartTarget[],
+  at: number,
+  plot: boolean,
+): ChartPinned {
+  const own = targets[at]!;
+  const name = pinName(own);
+  const same = targets.filter((t) => pinName(t) === name);
+  if (same.length === 1) return { name, plot };
+  const text = pinText(own);
+  const nth = same.filter((t) => pinText(t) === text).indexOf(own);
+  return { name, twin: { text, nth }, plot };
+}
+
+/** 지금 대상들 가운데 고정한 것의 자리 — 없으면 -1. */
+function pinnedIndex(
+  targets: readonly ChartTarget[],
+  { name, twin }: ChartPinned,
+): number {
+  const found = targets.flatMap((t, i) =>
+    pinName(t) === name && (!twin || pinText(t) === twin.text) ? [i] : [],
+  );
+  // (값까지 같은 점들은 내용으로 가를 수 없다 — 순번, 줄었으면 마지막 것.)
+  if (twin) return found[Math.min(twin.nth, found.length - 1)] ?? -1;
+  return found.length === 1 ? found[0]! : -1;
+}
+
 /** 움직이지 않은 누르기 — 범위 선택 끌기 (4 px 넘게) 와 가른다 (§6 포인터). */
 const PRESS_SLOP = 4;
 
@@ -439,6 +499,11 @@ export function useChartTargets(
   select?: ChartTargetSelection,
   /** 범위 선택이 잡혀 있다 — 그동안의 누르기는 범위가 받는다 (지금 동작). */
   pressBlocked?: () => boolean,
+  /**
+   * ADR-352 Phase 2 — 고정을 켰다 (`tooltipPin`). 선택 · 실행이 없는 Chart 는 표식 누르기 · Enter · Space 가 고정이고, 있으면
+   * 그 계약 그대로다 (고정은 그림 밖 버튼으로만).
+   */
+  pinnable = false,
 ): {
   index: number | null;
   target: ChartTarget | null;
@@ -463,6 +528,7 @@ export function useChartTargets(
   listbox: Record<string, unknown>;
   /** 낭독 전용 option 요소 — 그림 영역 안에 그린다. */
   options: ReactNode;
+  pin: ChartPin;
 } {
   const keyed = select !== undefined;
   const options = useMemo(() => chartOptions(targets, keyed), [targets, keyed]);
@@ -512,6 +578,35 @@ export function useChartTargets(
   }
   const option = optionIndex !== null ? options[optionIndex]! : null;
   const index = option ? option.target : null;
+  // ADR-352 Phase 2 — 고정. 고정한 동안 가리킴 표시 · 툴팁이 읽는 대상은 고정한 것이다. 데이터가 바뀌면 같은 신원이
+  //   있으면 이어 가고, 없으면 닫고 알린다.
+  const [pinned, setPinned] = useState<ChartPinned | null>(null);
+  const [lost, setLost] = useState(false);
+  const pinnedAt = useMemo(
+    () => (pinnable && pinned !== null ? pinnedIndex(targets, pinned) : -1),
+    [pinnable, pinned, targets],
+  );
+  if (pinned !== null && pinnedAt < 0) {
+    setPinned(null);
+    setLost(true);
+  }
+  /** 마지막으로 가리킨 대상 — 고정 버튼이 읽는다 (그때의 목록으로 신원을 정한다). */
+  const last = useRef<{ targets: readonly ChartTarget[]; at: number } | null>(
+    null,
+  );
+  if (index !== null && targets[index]) last.current = { targets, at: index };
+  const pinAt = (at: number, plot: boolean) => {
+    if (!targets[at]) return;
+    setLost(false);
+    setPinned(pinOf(targets, at, plot));
+  };
+  const unpin = () => {
+    // 그림에서 고정했으면 초점이 그림으로 돌아온다 — 그 대상을 계속 가리킨다 (첫 대상으로 튀지 않게).
+    if (pinned?.plot && pinnedAt >= 0)
+      hold(chartOptionIndex(options, pinnedAt, undefined), "keys");
+    setPinned(null);
+  };
+  const shown = pinnedAt >= 0 ? pinnedAt : index;
   const state = (): ChartSelectionState => ({
     mode: select!.mode,
     selected: select!.selected,
@@ -606,11 +701,31 @@ export function useChartTargets(
     ? options.flatMap((o, i) => (i === optionIndex || selectedOf(o) ? [i] : []))
     : [];
   return {
-    index,
-    target: index !== null ? targets[index]! : null,
+    index: shown,
+    target: shown !== null ? targets[shown]! : null,
+    pin: {
+      target: pinnedAt >= 0 ? targets[pinnedAt]! : null,
+      lost,
+      open: () =>
+        pinAt(
+          Math.max(
+            0,
+            last.current
+              ? pinnedIndex(
+                  targets,
+                  pinOf(last.current.targets, last.current.at, false),
+                )
+              : -1,
+          ),
+          false,
+        ),
+      close: unpin,
+    },
     part:
-      held?.by === "keys" && option?.part !== undefined ? option.part : null,
-    at: followPointer ? pointer : null,
+      pinnedAt < 0 && held?.by === "keys" && option?.part !== undefined
+        ? option.part
+        : null,
+    at: followPointer && pinnedAt < 0 ? pointer : null,
     listbox,
     options: spoken.length ? (
       <div data-chart-options="" style={CHART_SR_ONLY}>
@@ -665,7 +780,7 @@ export function useChartTargets(
         dismissed.current = false;
         release("pointer");
       },
-      ...(keyed
+      ...(keyed || pinnable
         ? {
             onPointerDown: (event: PointerEvent<HTMLElement>) => {
               // (주 버튼만 — 오른쪽 · 가운데 버튼은 누르기가 아니다, react-aria `usePress` 와 같다.)
@@ -684,10 +799,11 @@ export function useChartTargets(
                 pressBlocked?.()
               )
                 return;
-              const { at } = optionAt(event, true);
+              const { at } = optionAt(event, keyed);
               if (at < 0) return;
               hold(at, "pointer");
-              press(at, "pointer");
+              if (keyed) press(at, "pointer");
+              else pinAt(options[at]!.target, true);
             },
           }
         : {}),
@@ -714,7 +830,23 @@ export function useChartTargets(
           hold(0, "keys");
       },
       onKeyDown: (event) => {
+        // 고정이 가장 안쪽 층이다 — 같은 Escape 로 확대 · 선택 · 바깥 대화상자까지 닫지 않는다.
+        if (event.key === "Escape" && pinnedAt >= 0) {
+          event.preventDefault();
+          event.stopPropagation();
+          unpin();
+          return;
+        }
         if (keys?.(event)) return;
+        if (
+          pinnable &&
+          !keyed &&
+          (event.key === " " || event.key === "Enter")
+        ) {
+          event.preventDefault();
+          if (!event.repeat && index !== null) pinAt(index, true);
+          return;
+        }
         if (keyed && (event.key === " " || event.key === "Enter")) {
           if (optionIndex !== null && press(optionIndex, event.key))
             event.preventDefault();
@@ -838,25 +970,55 @@ function chartTooltipTopTransform(
   )`;
 }
 
+/** 가리킨 대상 옆 툴팁의 자리 — 기본 툴팁과 상세 툴팁이 같이 쓴다. */
+export function chartTargetTooltipStyle(
+  target: ChartTarget,
+  {
+    at,
+    top,
+    span,
+  }: {
+    at?: { x: number; y: number } | null;
+    /**
+     * 위쪽 고정 (`tooltipPlacement: top`) 의 세로 자리 (그림 영역 위 끝 px). 주면 포인터의 세로 자리를 따르지 않고 대상
+     * 옆, 이 높이에 둔다.
+     */
+    top?: number;
+    /** 위쪽 고정일 때 비켜 설 가로 범위 (막대 범주의 띠 — 가리킨 막대를 덮지 않는다). 없으면 대상의 가로 기준점. */
+    span?: { from: number; to: number };
+  },
+): CSSProperties {
+  return {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    transform:
+      top !== undefined
+        ? chartTooltipTopTransform(
+            span?.from ?? target.x,
+            span?.to ?? target.x,
+            top,
+          )
+        : chartTooltipTransform(at?.x ?? target.x, at?.y ?? target.y),
+    boxSizing: "border-box",
+    width: "max-content",
+    maxWidth: "calc(var(--tip-right) - var(--tip-left))",
+    maxHeight: "calc(var(--tip-bottom) - var(--tip-top))",
+    overflow: "hidden",
+    pointerEvents: "none",
+    whiteSpace: "nowrap",
+  };
+}
+
 /** 가리킨 대상의 툴팁 — 대상 기준점 (또는 `at` — 포인터) 오른쪽 위. 줄 색은 대상 줄의 역할 · 시리즈 색. */
 export function ChartTargetTooltip({
   target,
   size,
-  at,
-  top,
-  span,
+  ...place
 }: {
   target: ChartTarget;
   size: ChartSize;
-  at?: { x: number; y: number } | null;
-  /**
-   * 위쪽 고정 (`tooltipPlacement: top`) 의 세로 자리 (그림 영역 위 끝 px). 주면 포인터의 세로 자리를 따르지 않고 대상
-   * 옆, 이 높이에 둔다.
-   */
-  top?: number;
-  /** 위쪽 고정일 때 비켜 설 가로 범위 (막대 범주의 띠 — 가리킨 막대를 덮지 않는다). 없으면 대상의 가로 기준점. */
-  span?: { from: number; to: number };
-}) {
+} & Parameters<typeof chartTargetTooltipStyle>[1]) {
   return (
     <ChartTooltip
       size={size}
@@ -871,26 +1033,7 @@ export function ChartTargetTooltip({
             ? { color: seriesVar(entry.series) }
             : {}),
       }))}
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 0,
-        transform:
-          top !== undefined
-            ? chartTooltipTopTransform(
-                span?.from ?? target.x,
-                span?.to ?? target.x,
-                top,
-              )
-            : chartTooltipTransform(at?.x ?? target.x, at?.y ?? target.y),
-        boxSizing: "border-box",
-        width: "max-content",
-        maxWidth: "calc(var(--tip-right) - var(--tip-left))",
-        maxHeight: "calc(var(--tip-bottom) - var(--tip-top))",
-        overflow: "hidden",
-        pointerEvents: "none",
-        whiteSpace: "nowrap",
-      }}
+      style={chartTargetTooltipStyle(target, place)}
     />
   );
 }

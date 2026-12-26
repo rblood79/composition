@@ -350,6 +350,7 @@ const valueTypes = new Set<ValueType>([
   "filterQuery",
   "filterPresets",
   "chartLayers",
+  "chartTooltipFields",
   "labeledValue",
   "labeledFormat",
 ]);

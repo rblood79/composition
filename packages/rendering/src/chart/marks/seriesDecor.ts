@@ -24,6 +24,8 @@ import {
   resolveAnnotations,
   signBaseline,
   signColorsOn,
+  signLegendOn,
+  SIGN_LEGEND_KEYS,
 } from "./annotations";
 import { buildAreaMarks } from "./area";
 import { buildLineMarks, seriesAxialPoints } from "./line";
@@ -42,6 +44,9 @@ export interface SeriesDecorInput {
     | "annotations"
     | "highlight"
     | "signColors"
+    | "gainLabel"
+    | "lossLabel"
+    | "groupEvents"
     | "baseline"
     | "dimensionFormat"
     | "valueLocale"
@@ -167,6 +172,7 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
     fontSize: input.fontSize,
     trendPoints,
     edge: t === "bar",
+    groupEvents: props.groupEvents === true,
   });
   let series: Mark[] | null = null;
   let seriesOf: readonly number[] | null = null;
@@ -187,6 +193,7 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
       forecastAt: xf,
       signSeries: signOn ? primary : new Set(),
       baseline: signBaseline(props),
+      ...(signLegendOn(props, stackMode) ? { signKeys: SIGN_LEGEND_KEYS } : {}),
     });
     if (styled) {
       series = styled.marks;

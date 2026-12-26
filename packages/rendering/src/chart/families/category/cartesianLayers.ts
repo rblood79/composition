@@ -21,11 +21,7 @@ import { boundsOfPoints } from "../../geometry";
 import { withChartPropMetrics } from "../../computeChartScene";
 import { chartHiddenSet } from "../../hiddenSeries";
 import type { CartesianLayerHook, ChartLayerModel } from "../../layerModel";
-import {
-  resolveChartLayers,
-  type ChartLayerDerive,
-  type ResolvedChartLayer,
-} from "../../layers";
+import { resolveChartLayers, type ResolvedChartLayer } from "../../layers";
 import { chartNumberText, chartTickLimit, limitTicks } from "../../layout";
 import type { LegendEntry } from "../../legend";
 import { buildAreaMarks } from "../../marks/area";
@@ -76,8 +72,8 @@ import {
   radialAreaMarks,
   radialDomain,
   radialValueScale,
-} from "./radial";
-import { thinEvenly } from "./radialLayers";
+} from "./radialMarks";
+import { deriveValues, thinEvenly } from "./layerValues";
 
 /** 연속 축 위 막대 레이어의 틈 비율 (칸 배치의 기본 `paddingInner` 와 같다). */
 const BAR_GAP = 0.1;
@@ -90,43 +86,6 @@ const fromZero = (layer: ResolvedChartLayer) =>
   (layer.type === "area" && layer.valueLow === undefined);
 /** 범위 띠의 채우기 불투명도 (시리즈의 범위 띠 — `seriesExtras` — 와 같은 값). */
 const RANGE_BAND_OPACITY = 0.18;
-
-/**
- * 계산 선 (breakdown §3) — 범주 값에서 새 값을 낸다 (NaN = 그 범주에 점이 없다).
- * - 이동 평균: 그 범주까지 `window` 개 범주의 평균. 구간이 차지 않았거나 빈 값이 들면 점이 없다.
- * - 추세: 최소제곱 직선. x 는 범주 자리 (연속 축이면 그 시각 · 수, 등간격이면 순번). 점이 둘 미만이면 없다.
- */
-export function deriveValues(
-  values: readonly number[],
-  derive: ChartLayerDerive,
-  positions: readonly number[] | undefined,
-): number[] {
-  if (derive.kind === "movingAverage")
-    return values.map((_, i) => {
-      if (i + 1 < derive.window) return NaN;
-      let sum = 0;
-      for (let k = i - derive.window + 1; k <= i; k++) {
-        if (!Number.isFinite(values[k])) return NaN;
-        sum += values[k]!;
-      }
-      return sum / derive.window;
-    });
-  const x = (i: number) => positions?.[i] ?? i;
-  const at = values.flatMap((v, i) => (Number.isFinite(v) ? [i] : []));
-  const none = values.map(() => NaN);
-  if (at.length < 2) return none;
-  const mx = at.reduce((a, i) => a + x(i), 0) / at.length;
-  const my = at.reduce((a, i) => a + values[i]!, 0) / at.length;
-  let sxx = 0;
-  let sxy = 0;
-  for (const i of at) {
-    sxx += (x(i) - mx) ** 2;
-    sxy += (x(i) - mx) * (values[i]! - my);
-  }
-  if (!(sxx > 0)) return none;
-  const slope = sxy / sxx;
-  return values.map((_, i) => my + slope * (x(i) - mx));
-}
 
 function reduce(values: readonly number[], aggregate: string): number {
   if (values.length === 0) return NaN;

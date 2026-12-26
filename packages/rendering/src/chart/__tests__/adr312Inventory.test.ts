@@ -162,7 +162,13 @@ const CURRENT: Record<string, Current> = {
     legend: true,
     seriesConfig: true,
   },
-  "chart-funnel": { columns: "category value", stored: "", rows: "sum" },
+  // (범례는 ADR-352 Phase 2 — 기본 꺼짐.)
+  "chart-funnel": {
+    columns: "category value",
+    stored: "",
+    rows: "sum",
+    legend: true,
+  },
   "chart-pareto": { columns: "category value", stored: "", rows: "sum" },
   "chart-waterfall": {
     columns: "category value kind",
@@ -218,7 +224,13 @@ const CURRENT: Record<string, Current> = {
   },
   "chart-ridgeline": { columns: "category value", stored: "", rows: "sample" },
   "chart-heatmap": { columns: "row category value", stored: "", rows: "sum" },
-  "chart-calendar": { columns: "category value", stored: "", rows: "sum" },
+  // (범례는 ADR-352 Phase 2 — 기본 꺼짐.)
+  "chart-calendar": {
+    columns: "category value",
+    stored: "",
+    rows: "sum",
+    legend: true,
+  },
   "chart-candlestick": {
     columns: "category open high low value volume",
     stored: "",
@@ -245,6 +257,7 @@ const CURRENT: Record<string, Current> = {
     columns: "source target value",
     stored: "",
     rows: "sum",
+    legend: true,
   },
   "chart-chord": {
     columns: "source target value",

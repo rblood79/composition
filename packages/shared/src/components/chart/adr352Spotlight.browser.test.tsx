@@ -916,6 +916,7 @@ describe("ADR-352 가리킴 강조 — 레이어를 얹은 차트 (scene host)",
 
   it("bar + line 레이어: 가리킨 범주 밖의 막대만 흐려지고 값 끝 점 · 위쪽 툴팁이 선다", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     layered({
       chartType: "bar",
       layers: [{ id: "L1", type: "line", value: "plan" }],
@@ -953,6 +954,7 @@ describe("ADR-352 가리킴 강조 — 레이어를 얹은 차트 (scene host)",
 
   it("누적 bar + line 레이어: 값 끝 선도 막대와 같이 흐려진다 (시리즈 host 와 같다)", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     layered({
       chartType: "bar",
       stackType: "stacked",
@@ -974,6 +976,7 @@ describe("ADR-352 가리킴 강조 — 레이어를 얹은 차트 (scene host)",
 
   it("area + 손익 색 + 레이어: 채움 · 윤곽 조각이 모두 면의 값으로 흐려진다", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     layered({
       chartType: "area",
       signColors: true,
@@ -993,6 +996,7 @@ describe("ADR-352 가리킴 강조 — 레이어를 얹은 차트 (scene host)",
 
   it("line + line 레이어 (선택): 레이어 선의 option 은 base 의 점 하나를 가리키지 않는다", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     mount(
       {
         dimension: "category",
@@ -1024,6 +1028,7 @@ describe("ADR-352 가리킴 강조 — 레이어를 얹은 차트 (scene host)",
 
   it("line + bar 레이어: 선이 흐려지고 가리킨 구간을 다시 긋는다", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     layered({
       chartType: "line",
       layers: [{ id: "L1", type: "bar", value: "plan" }],

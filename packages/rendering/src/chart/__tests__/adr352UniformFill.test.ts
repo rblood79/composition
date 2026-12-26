@@ -22,6 +22,7 @@ import type {
 // 레이어를 얹은 차트는 category family 모듈이 그린다 (code split — 먼저 불러 둔다).
 beforeAll(async () => {
   await loadChartFamily("category");
+  await loadChartFamily("layers");
 });
 
 const SIZE = { width: 320, height: 200 };

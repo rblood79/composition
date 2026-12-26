@@ -8,6 +8,7 @@ import {
   type BarCorners,
   chartGlow,
   chartBandTargetIndex,
+  legendItemKey,
   chartGlowPad,
   chartInkCss,
   chartPaintVar,
@@ -16,6 +17,7 @@ import type {
   ChartActivePoint,
   ChartGlowSpec,
   ChartMetrics,
+  ChartHint,
   ChartPaintRole,
   ChartScene,
   ChartSpotlight,
@@ -53,6 +55,9 @@ export const CHART_SPOTLIGHT_RING = `var(--chart-spotlight-ring, ${chartPaintVar
  * 값 (`ChartTarget.points`) 이라 대상 hook 이 정한 범주 하나에서 안내선 · 툴팁과 같이 움직이고, 선을 나눠 칠해도 계열색이
  * 남는다. 모양은 지금 그대로 — 반지름 = 점 반지름 · 고리 = halo 색에 표식 선 굵기 (rule `chart.metrics` · paint 토큰).
  */
+const pointVar = (point: ChartActivePoint) =>
+  point.paint ? paintVar(point.paint) : seriesVar(point.series);
+
 export function ChartActivePoints({
   points,
   radius,
@@ -60,6 +65,7 @@ export function ChartActivePoints({
   ringColor,
   halo,
   glyph,
+  hollow = false,
   focus = null,
 }: {
   points: readonly ChartActivePoint[];
@@ -82,6 +88,8 @@ export function ChartActivePoints({
    * 불투명도로 점 아래에 그린다. 없으면 점만 (지금 모양).
    */
   halo?: { radius: number; opacity: number };
+  /** 속이 빈 고리 (`hoverPoint: ring`) — 테두리가 계열색, 안은 차트 바탕색. */
+  hollow?: boolean;
 }) {
   const marked = (i: number) => focus === null || focus === i;
   return (
@@ -95,7 +103,7 @@ export function ChartActivePoints({
                 cx={point.x}
                 cy={point.y}
                 r={halo.radius}
-                fill={seriesVar(point.series)}
+                fill={pointVar(point)}
                 fillOpacity={halo.opacity}
               />
             ) : null,
@@ -108,7 +116,7 @@ export function ChartActivePoints({
                 key={`glyph-${i}`}
                 data-chart-active-glyph={point.series}
                 d={glyph(point)}
-                fill={seriesVar(point.series)}
+                fill={pointVar(point)}
                 stroke="none"
               />
             ) : null,
@@ -121,10 +129,12 @@ export function ChartActivePoints({
           cx={point.x}
           cy={point.y}
           r={radius}
-          fill={seriesVar(point.series)}
+          fill={hollow ? CHART_SPOTLIGHT_RING : pointVar(point)}
           {...(ringWidth > 0
             ? {
-                stroke: ringColor ?? paintVar("halo"),
+                stroke: hollow
+                  ? pointVar(point)
+                  : (ringColor ?? paintVar("halo")),
                 strokeWidth: ringWidth,
               }
             : {})}
@@ -142,8 +152,19 @@ export function ChartActivePoints({
 export function chartActivePointLook(
   chartType: ChartType,
   spotlight: ChartSpotlight | null,
-  metrics: Pick<ChartMetrics, "pointRadius" | "pointRing" | "strokeWidth">,
+  metrics: Pick<
+    ChartMetrics,
+    "pointRadius" | "pointRing" | "strokeWidth" | "spotlight"
+  >,
+  /** 고른 모양 (`hoverPoint` — `chartHoverPointOf`). 없으면 가리킴 표시 방식의 모양. */
+  own?: "none" | "dot" | "ring" | "look",
 ): Omit<Parameters<typeof ChartActivePoints>[0], "points"> {
+  if (own === "dot" || own === "ring")
+    return {
+      radius: metrics.spotlight.pointRadius,
+      ringWidth: own === "ring" ? metrics.strokeWidth : 0,
+      hollow: own === "ring",
+    };
   if (!spotlight)
     return { radius: metrics.pointRadius, ringWidth: metrics.strokeWidth };
   if (chartType === "bar" || chartType === "scatter")
@@ -175,7 +196,12 @@ export function ChartSpotlightGuide({
   plot,
   horizontal,
   fade,
+  width = 1,
+  point = false,
+  paint,
 }: {
+  /** 선 색 역할 (봉의 방향) — 없으면 축 색. */
+  paint?: ChartPaintRole;
   /** gradient 의 id — 차트마다 고유해야 한다. */
   id: string;
   /** 가리킨 범주의 진행축 자리 px. */
@@ -184,8 +210,13 @@ export function ChartSpotlightGuide({
   /** 범주가 세로로 놓인 차트 — 안내선이 가로로 눕는다. */
   horizontal: boolean;
   fade: number;
+  /** 두께 px (`guideWidth`). */
+  width?: number;
+  /** 바닥선에서 가리킨 점까지 (`guideLine: point`) — `plot` 은 그 구간이고, 점 쪽 끝은 또렷하고 바닥 쪽으로 풀린다. */
+  point?: boolean;
 }) {
   const edge = Math.min(0.5, Math.max(0, fade)) * 100;
+  const end = edge > 0 ? 0 : 1;
   return (
     <g data-chart-spotlight-guide="">
       <linearGradient
@@ -196,17 +227,25 @@ export function ChartSpotlightGuide({
         x2={horizontal ? "1" : "0"}
         y2={horizontal ? "0" : "1"}
       >
-        {[
-          [0, 0],
-          [edge, 1],
-          [100 - edge, 1],
-          [100, 0],
-        ].map(([offset, opacity]) => (
+        {(point
+          ? [
+              [0, horizontal ? 0 : 1],
+              [100, horizontal ? 1 : 0],
+            ]
+          : [
+              [0, end],
+              [edge, 1],
+              [100 - edge, 1],
+              [100, end],
+            ]
+        ).map(([offset, opacity], i) => (
           <stop
-            key={offset}
+            key={i}
             offset={`${offset}%`}
             style={{
-              stopColor: "var(--chart-axis, currentColor)",
+              stopColor: paint
+                ? paintVar(paint)
+                : "var(--chart-axis, currentColor)",
               stopOpacity: opacity,
             }}
           />
@@ -215,16 +254,16 @@ export function ChartSpotlightGuide({
       {horizontal ? (
         <rect
           x={plot.x}
-          y={at - 0.5}
+          y={at - width / 2}
           width={plot.w}
-          height={1}
+          height={width}
           fill={`url(#${id})`}
         />
       ) : (
         <rect
-          x={at - 0.5}
+          x={at - width / 2}
           y={plot.y}
-          width={1}
+          width={width}
           height={plot.h}
           fill={`url(#${id})`}
         />
@@ -866,6 +905,7 @@ export function renderMark(
           y={mark.y}
           width={mark.w}
           height={mark.h}
+          rx={typeof mark.radius === "number" ? mark.radius : undefined}
           fill={
             mark.fillPaint !== undefined
               ? paintVar(mark.fillPaint)
@@ -1104,6 +1144,7 @@ export function keyedNode(
  * 실은 색 번호 (`colorKey` — 값 라벨 · 원형 이름표).
  */
 export function markColorKey(mark: Mark): number | undefined {
+  if (mark.legendKey !== undefined) return mark.legendKey;
   if (mark.kind === "rect")
     return mark.colorKey !== undefined
       ? mark.colorKey
@@ -1131,9 +1172,10 @@ export function legendFocusKeys(
   if (!legend) return [];
   const keys = [
     ...new Set(
-      legend.items
-        .filter((item) => item.swatch.fillPaint === undefined)
-        .map((item) => item.seriesIndex),
+      legend.items.flatMap((item) => {
+        const key = legendItemKey(item);
+        return key === undefined ? [] : [key];
+      }),
     ),
   ];
   return keys.length >= 2 ? keys : [];
@@ -1181,6 +1223,115 @@ export function ChartFocusStyle(): React.ReactElement {
   );
 }
 
+/**
+ * ADR-352 Phase 2 — 그림 → 범례 방향의 강조: 가리킨 대상이 범례 항목 일부의 것이면 (원형 조각 · 고리 · waffle 칸) 나머지 항목을
+ * 흐린다. 범례 → 그림 방향은 `ChartLegendFocusStyle` 이 맡는다. 대상이 모든 항목을 담으면 (범주 띠) 흐릴 것이 없다.
+ */
+export function ChartLegendEcho({
+  scope,
+  legend,
+  target,
+  grouped = false,
+}: {
+  /** 그림 상자의 `data-chart-echo`. */
+  scope: string;
+  legend: LegendScene | null | undefined;
+  target: ChartTarget | null;
+  /** 그림의 다른 무리도 흐린다 (`chartGroupFocusOn`). */
+  grouped?: boolean;
+}): React.ReactElement | null {
+  if (!target) return null;
+  const keys = legendFocusKeys(legend);
+  const own = target.legendKeys ?? [
+    ...new Set(target.entries.flatMap((entry) => entry.series ?? [])),
+  ];
+  const rest = keys.filter((key) => !own.includes(key));
+  const at = `[data-chart-echo="${scope}"]`;
+  const dimmed = [
+    ...(rest.length < keys.length
+      ? rest.map((key) => `${at} g[data-chart-legend-key="${key}"]`)
+      : []),
+    // (한 무리만 가리킨 대상 — 범주 띠처럼 여러 계열을 담은 대상은 흐릴 것이 없다.)
+    ...(grouped && own.length === 1
+      ? [`${at} .chart-key:not(.chart-key-${own[0]}):not(.chart-key *)`]
+      : []),
+  ];
+  return dimmed.length > 0 ? (
+    <style data-chart-legend-echo="">
+      {`${dimmed.join(",")}{opacity:${CHART_LEGEND_DIM_OPACITY}}`}
+    </style>
+  ) : null;
+}
+
+/**
+ * radar 의 도형 하나를 가리키면 그 계열만 남기고 조금 키운다 (`hoverStyle: spotlight` — 참조 `radar-hover`). 대상은 범주 (축)
+ * 단위라 어느 계열인지는 포인터 밑의 도형이 정한다 — 키보드로는 범주의 모든 계열이 그대로 보인다.
+ */
+export function ChartShapeFocus({
+  scope,
+  keys,
+  cx,
+  cy,
+}: {
+  /** 그림 상자의 `data-chart-echo` — 규칙이 다른 차트에 닿지 않게 모든 선택자 앞에 붙는다. */
+  scope: string;
+  keys: readonly number[];
+  cx: number;
+  cy: number;
+}) {
+  const at = `[data-chart-echo="${scope}"]`;
+  const over = (k: number) =>
+    `${at} svg:has(.chart-key-${k} .recharts-polygon:hover)`;
+  const own = keys.map((k) => `${over(k)} .chart-key-${k} .recharts-polygon`);
+  return (
+    <style data-chart-shape-focus="">
+      {`${at} .recharts-polygon{transform-origin:${cx}px ${cy}px}@media (prefers-reduced-motion:no-preference){${at} .recharts-polygon{transition:transform ${CHART_LEGEND_FADE_MS}ms ease-out}}${own.join(",")}{transform:scale(1.04);filter:drop-shadow(0 0 4px var(--chart-axis))}${keys.map((k) => `${over(k)} .chart-key:not(.chart-key-${k}):not(.chart-key *)`).join(",")}{opacity:${CHART_LEGEND_DIM_OPACITY}}`}
+    </style>
+  );
+}
+
+/** 이 차트의 안내문 자리 — 상세 chunk 가 가리킨 값을 같은 자리에 적는다. */
+export const ChartHintContext = React.createContext<ChartHint | null>(null);
+
+/** 차트 아래 안내문 한 줄 (`hintText`) — 쉬는 글자는 host 밖, 가리킨 값은 상세 chunk 가 같은 자리에 그린다. */
+export function ChartHintLine({
+  state,
+  mark,
+  size,
+}: {
+  state: "idle" | "active";
+  mark: TextMark;
+  size: { width: number; height: number };
+}) {
+  return (
+    <svg
+      data-chart-hint={state}
+      aria-hidden={state === "active" ? "true" : undefined}
+      width={size.width}
+      height={size.height}
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        pointerEvents: "none",
+        overflow: "visible",
+      }}
+    >
+      {renderText(mark, "hint")}
+    </svg>
+  );
+}
+
+/** 가리킨 칸이 커진다 (`hoverStyle: grow` — calendar · heatmap). 동작 줄이기에서는 바로 바뀐다. */
+export function ChartCellGrow({ scope }: { scope: string }) {
+  const at = `[data-chart-echo="${scope}"] [data-chart-family]`;
+  return (
+    <style data-chart-cell-grow="">
+      {`${at} path{transform-box:fill-box;transform-origin:center}${at} [data-chart-hot]{transform:scale(1.3)}@media (prefers-reduced-motion:no-preference){${at} path{transition:transform ${CHART_LEGEND_FADE_MS}ms ease-out}}`}
+    </style>
+  );
+}
+
 /** 범례 항목 하나 — 띠 · 글자, 흐리기 대상이면 색 번호 · 가리키는 투명 상자 (`hit`) · 포인터 종류 표시. */
 export function renderLegendItem(
   item: LegendItem,
@@ -1188,7 +1339,13 @@ export function renderLegendItem(
   focus: boolean,
 ): React.ReactElement {
   const swatch = renderMark(item.swatch, `${key}-swatch`);
-  const text = renderText(item.text, `${key}-text`);
+  const text = (
+    <>
+      {renderText(item.text, `${key}-text`)}
+      {item.value ? renderText(item.value, `${key}-value`) : null}
+      {item.bar?.map((mark, i) => renderMark(mark, `${key}-bar-${i}`))}
+    </>
+  );
   if (!focus)
     return (
       <g key={key}>
@@ -1199,7 +1356,7 @@ export function renderLegendItem(
   return (
     <g
       key={key}
-      data-chart-legend-key={item.seriesIndex}
+      data-chart-legend-key={legendItemKey(item)}
       onPointerEnter={notePointerType}
       onPointerDown={notePointerType}
       onPointerMove={notePointerType}
@@ -1241,7 +1398,8 @@ function spotlightDim(
 ): (index: number) => { opacity: number; blur?: true } | undefined {
   const dims = new Map((scene.hoverDim ?? []).map((dim) => [dim.mark, dim]));
   const { target, values } = spotlight;
-  const active = target ? chartBandTargetIndex(target.id) : null;
+  // (선 · 면은 어느 대상이든 가리키면 흐린다 — sparkline 의 대상은 범주 띠가 아니라 점이다.)
+  const active = target ? (chartBandTargetIndex(target.id) ?? -1) : null;
   return (index) => {
     const dim = dims.get(index);
     if (!dim) return undefined;
@@ -1266,6 +1424,8 @@ export function renderChartScene(
   brightenFilter?: string,
   /** 가리킴 강조 (`hoverStyle: spotlight`) — 없으면 지금 표시. */
   spotlight?: ChartSceneSpotlight,
+  /** 가리킨 항목의 무리만 남기는 차트 (`chartGroupFocusOn`) — 범례가 없어도 표식에 번호를 단다. */
+  grouped = false,
 ): React.ReactElement[] {
   const nodes: React.ReactElement[] = [];
   const focusKeys = legendFocusKeys(scene.legend);
@@ -1306,9 +1466,10 @@ export function renderChartScene(
       ) : (
         drawn
       );
-    const k = focus.size > 0 ? markColorKey(mark) : undefined;
+    const k = focus.size > 0 || grouped ? markColorKey(mark) : undefined;
     nodes.push(
-      k !== undefined && focus.has(k) ? (
+      k !== undefined &&
+        (grouped || focus.has(k) || mark.legendKey !== undefined) ? (
         <g key={`mark-${i}`} className={chartKeyClass(k)}>
           {node}
         </g>
@@ -1333,12 +1494,18 @@ export function renderChartScene(
   });
   if (scene.legend) {
     scene.legend.items.forEach((item, i) => {
-      if (focus.has(item.seriesIndex) && item.swatch.fillPaint === undefined)
+      const own = legendItemKey(item);
+      if (own !== undefined && focus.has(own))
         nodes.push(renderLegendItem(item, `legend-${i}`, true));
       else {
         const swatch = renderMark(item.swatch, `legend-swatch-${i}`);
         if (swatch) nodes.push(swatch);
         nodes.push(renderText(item.text, `legend-text-${i}`));
+        if (item.value) nodes.push(renderText(item.value, `legend-value-${i}`));
+        item.bar?.forEach((mark, k) => {
+          const node = renderMark(mark, `legend-bar-${i}-${k}`);
+          if (node) nodes.push(node);
+        });
       }
     });
     if (scene.legend.overflow)

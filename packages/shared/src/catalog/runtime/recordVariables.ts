@@ -87,7 +87,7 @@ export function variableType(
   if (type === "filterQuery") return "object";
   if (type === "filterPresets") return "array";
   // (ADR-328 — a Chart's mark layers.)
-  if (type === "chartLayers") return "array";
+  if (type === "chartLayers" || type === "chartTooltipFields") return "array";
   return type === "string[]" || type === "items"
     ? "array"
     : type === "slot"

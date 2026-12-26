@@ -2,13 +2,13 @@
  * ADR-312 Phase 1 (G1 · G2) — 역할 표 하나 · 형태 · 파생 · 공통 검증. 저장 무변경.
  */
 import { describe, expect, it } from "vitest";
+import { CHART_DESCRIPTORS } from "../authoring";
 import {
-  CHART_DESCRIPTORS,
   CHART_FAMILY_PROP_KEYS,
   CHART_FIELD_ROLE_KEYS,
   chartTypeAcceptsColumns,
   chartTypesReading,
-} from "../authoring";
+} from "../chartKinds";
 import { CHART_DEFAULT_PROPS, computeChartScene } from "../computeChartScene";
 import {
   CHART_FORMS,

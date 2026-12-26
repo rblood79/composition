@@ -34,6 +34,8 @@ export interface SeriesStyleInput {
   /** 예측이 시작하는 범주 축 좌표 (`forecastAt`) — null 이면 나누지 않는다. */
   forecastAt: number | null;
   /** 손익 색을 칠할 시리즈 (`grid.series` 인덱스) — 비면 손익 색 없음. */
+  /** 손익 범례 번호 [위, 아래] (`SIGN_LEGEND_KEYS` — 범례 이름을 적었을 때). */
+  signKeys?: readonly [number, number];
   signSeries: ReadonlySet<number>;
   /** 손익 색 기준값. */
   baseline: number;
@@ -117,6 +119,9 @@ export function styleSeriesMarks(
         seriesOf.push(si);
         out.push({
           ...withoutStroke(mark),
+          ...(signed && input.signKeys
+            ? { legendKey: input.signKeys[tone.low ? 1 : 0] }
+            : {}),
           ...(tone.low
             ? {
                 fillSeries: undefined,
@@ -140,6 +145,9 @@ export function styleSeriesMarks(
           seriesOf.push(si);
           out.push({
             ...withoutFill(mark),
+            ...(signed && input.signKeys
+              ? { legendKey: input.signKeys[tone.low ? 1 : 0] }
+              : {}),
             ...(tone.low
               ? { strokeSeries: undefined, strokePaint: "neutral" as const }
               : {}),

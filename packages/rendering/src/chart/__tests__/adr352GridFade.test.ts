@@ -6,7 +6,8 @@
  * stop 의 선 gradient 로 긋는다 — 그래서 값은 여기 (scene) 에서 고정한다. 미지정은 지금 그림이다.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { chartTypesReading, createChartInitialProps } from "../authoring";
+import { createChartInitialProps } from "../authoring";
+import { chartTypesReading } from "../chartKinds";
 import { CHART_GRID_FADE_FAMILY } from "../gridFadeKinds";
 import { getChartFamily, loadChartFamily } from "../families/registry";
 import {

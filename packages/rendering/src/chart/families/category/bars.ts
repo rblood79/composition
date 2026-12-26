@@ -7,7 +7,7 @@
  * 색: 하나만 강조하는 종류 (lollipop · funnel · pareto) 는 paint 역할 accent / neutral, 증감은
  * positive / negative, 항목마다 색이 필요한 종류 (segmented · waffle) 는 시리즈 팔레트 (`seriesIndex`).
  */
-import { chartFunnelOrientation } from "../../authoring";
+import { chartFunnelOrientation } from "../../chartKinds";
 import { gridLineStroke } from "../../gridLine";
 import { areaFillGradient } from "../../marks/area";
 import { applyBarMinLength, chartBarOptions } from "../../marks/bar";
@@ -689,7 +689,11 @@ export function waffleScene(ctx: CategoryContext) {
   // 범례 — 칸 색이 어느 항목인지 (ADR-352).
   const placed = seriesLegend(
     ctx,
-    model.items.map((r) => ({ label: r.label, seriesIndex: r.color })),
+    model.items.map((r) => ({
+      label: r.label,
+      seriesIndex: r.color,
+      amount: r.value,
+    })),
   );
   ctx = placed.ctx;
   const { outer, fontSize } = ctx.frame;
@@ -892,7 +896,19 @@ export function funnelScene(ctx: CategoryContext) {
   const { outer } = ctx.frame;
   if (model.stages.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
-  return funnelFlowScene(ctx, model);
+  // ADR-352 Phase 2 — 단계 범례 (기본 꺼짐): 색이 하나라 항목은 단계 번호로 잇는다.
+  const { legend, ctx: inner } = seriesLegend(
+    ctx,
+    model.stages.map((s, i) => ({
+      label: s.label,
+      seriesIndex: 0,
+      amount: s.value,
+      focusKey: i,
+    })),
+    model.stages[0].value,
+  );
+  const scene = funnelFlowScene(inner, model, legend !== null);
+  return legend ? { ...scene, legend } : scene;
 }
 
 /** 깔때기 칠의 흐름 방향 gradient (reaviz `FunnelArc` 기본 — 첫 단계 1 → 80 % 지점 0.5, 그 뒤 0.5). */
@@ -943,7 +959,11 @@ const FUNNEL_LAYERS = [1, 0.75, 0.5] as const;
  * 아래 한 줄, `highlight` 가 단계를 고르면 그 밖은 옅다 (treemap · bubble 과 같은 0.35) — 고른 단계가 없으면 (지정
  * 없음 · `none` · 없는 이름) 강조하지 않는다 (reaviz).
  */
-function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
+function funnelFlowScene(
+  ctx: CategoryContext,
+  model: FunnelModel,
+  keyed: boolean,
+) {
   const { outer, fontSize } = ctx.frame;
   const { props, input } = ctx;
   const vertical = chartFunnelOrientation(props) === "vertical";
@@ -1083,6 +1103,7 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
         d: pieceOf(i, f),
         bbox: rectOf(along[i], along[i + 1] - along[i], hh),
         fillSeries: k,
+        ...(keyed ? { legendKey: i } : {}),
         fillGradient: gradient(dim),
         ...effects,
       });
@@ -1403,6 +1424,7 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
         : { x: r2(u0 + du / 2), y: r2(mid - reach) }),
       // 히트 = 그린 조각 (겹친 모양은 바깥 층 — 안쪽 층을 덮는다). 단계 전체 띠가 아니다 — 칠이 없는 자리는 대상이 없다.
       path: pieceOf(i, 1),
+      ...(keyed ? { legendKeys: [i] } : {}),
       rows: [s.row],
       title: s.label,
       entries,

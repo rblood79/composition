@@ -14,7 +14,38 @@ export const CHART_HOVER_STYLE_TYPES: ReadonlySet<ChartType> = new Set([
   "bar",
   "pie",
   "scatter",
+  "sparkline",
 ]);
+
+/**
+ * 가리킨 항목의 무리만 남기는 종류 (ADR-352 Phase 2 — `hoverStyle: spotlight`): 다른 계열 · 고리 · 단계를 흐린다. 위 표와 따로
+ * 두는 까닭은 활성점 · 안내선 · 밝기 (`chartSpotlightOn`) 를 쓰지 않기 때문이다.
+ */
+export const CHART_GROUP_FOCUS_TYPES: ReadonlySet<ChartType> = new Set([
+  "radar",
+  "radial",
+  "waffle",
+  "marimekko",
+  "funnel",
+]);
+/** 가리킨 칸이 커지는 종류 (`hoverStyle: grow`). */
+export const CHART_CELL_GROW_TYPES: ReadonlySet<ChartType> = new Set([
+  "calendar",
+  "heatmap",
+]);
+
+export const chartGroupFocusOn = (
+  props: Pick<ChartProps, "chartType" | "hoverStyle" | "showTooltip">,
+): boolean =>
+  props.hoverStyle === "spotlight" &&
+  props.showTooltip === true &&
+  CHART_GROUP_FOCUS_TYPES.has(props.chartType);
+
+/** `hoverStyle` 을 읽는 종류 전부 — 패널 칸의 목록. */
+export const chartReadsHoverStyle = (type: ChartType): boolean =>
+  CHART_HOVER_STYLE_TYPES.has(type) ||
+  CHART_GROUP_FOCUS_TYPES.has(type) ||
+  CHART_CELL_GROW_TYPES.has(type);
 
 /**
  * `tooltipPlacement` 를 읽는 종류 — 범주 띠가 있는 직교 line · area · bar 와, 날짜로 묶어 가리키는 scatter
@@ -35,7 +66,8 @@ export function chartSpotlightOn(
   props: Pick<ChartProps, "chartType" | "hoverStyle" | "showTooltip">,
 ): boolean {
   return (
-    props.hoverStyle === "spotlight" &&
+    (props.hoverStyle === "spotlight" ||
+      (props.hoverStyle === "grow" && props.chartType === "pie")) &&
     props.showTooltip === true &&
     CHART_HOVER_STYLE_TYPES.has(props.chartType)
   );
@@ -55,11 +87,18 @@ export function chartSpotlightOn(
 export function chartPointGroupsOn(
   props: Pick<
     ChartProps,
-    "chartType" | "hoverStyle" | "showTooltip" | "dimensionScale" | "layers"
+    | "chartType"
+    | "hoverStyle"
+    | "showTooltip"
+    | "dimensionScale"
+    | "layers"
+    | "jitter"
   >,
 ): boolean {
   return (
     props.chartType === "scatter" &&
+    // (벌린 점은 한 시각에 모여 있지 않다 — 가장 가까운 점 하나를 가리킨다.)
+    chartJitter(props) === undefined &&
     props.dimensionScale === "time" &&
     !(props.layers && props.layers.length > 0) &&
     chartSpotlightOn(props)
@@ -81,6 +120,7 @@ export function chartTooltipOnTop(
     | "showTooltip"
     | "dimensionScale"
     | "layers"
+    | "jitter"
   >,
 ): boolean {
   return (
@@ -89,4 +129,172 @@ export function chartTooltipOnTop(
     CHART_TOOLTIP_PLACEMENT_TYPES.has(props.chartType) &&
     (props.chartType !== "scatter" || chartPointGroupsOn(props))
   );
+}
+
+// ── ADR-352 Phase 2 — 가리킴 표시의 독립 설정 · 상세 툴팁 ──────────────────────────────
+
+/** 안내선 (`guideLine` · `guideWidth`) 을 읽는 종류 — scatter 는 날짜로 묶어 가리킬 때만 (`chartPointGroupsOn`). */
+export const CHART_GUIDE_TYPES: ReadonlySet<ChartType> = new Set([
+  "line",
+  "area",
+  "scatter",
+  "sparkline",
+  "candlestick",
+]);
+/** 축 배지를 읽는 종류 (`axisBadge`). */
+export const CHART_AXIS_BADGE_TYPES = CHART_TOOLTIP_PLACEMENT_TYPES;
+/** 가리킨 점을 읽는 종류 (`hoverPoint`). */
+export const CHART_HOVER_POINT_TYPES: ReadonlySet<ChartType> = new Set([
+  ...CHART_TOOLTIP_PLACEMENT_TYPES,
+  "sparkline",
+]);
+/** 비교 (`tooltipCompare`) 를 읽는 종류 — 범주에 순서가 있는 직교 시리즈. */
+export const CHART_COMPARE_TYPES: ReadonlySet<ChartType> = new Set([
+  "line",
+  "area",
+  "bar",
+  "sparkline",
+]);
+/** 점유율 (`tooltipShare`) 을 읽는 종류 — 값이 대상 줄에 실리는 시리즈 종류. */
+export const CHART_SHARE_TYPES: ReadonlySet<ChartType> = new Set([
+  "line",
+  "area",
+  "bar",
+  "pie",
+  "radial",
+]);
+/** 가운데 활성 값 (`centerValue`) 을 읽는 종류. */
+export const CHART_CENTER_VALUE_TYPES: ReadonlySet<ChartType> = new Set([
+  "pie",
+  "radial",
+]);
+
+/** 안내선 모양 — 고른 값, 없으면 가리킴 표시 방식 (강조 = 실선 · 아니면 점선). */
+export function chartGuideOf(
+  props: Pick<ChartProps, "guideLine">,
+  spotlight: boolean,
+): "none" | "solid" | "plain" | "dashed" | "point" {
+  const own = props.guideLine;
+  return own && own !== "auto" ? own : spotlight ? "solid" : "dashed";
+}
+
+/** 축 배지 — 고른 값, 없으면 가리킴 강조일 때 범주 배지. */
+export function chartAxisBadgeOf(
+  props: Pick<ChartProps, "chartType" | "axisBadge">,
+  spotlight: boolean,
+): { category: boolean; value: boolean } {
+  const own = CHART_AXIS_BADGE_TYPES.has(props.chartType)
+    ? props.axisBadge
+    : undefined;
+  if (!own || own === "auto") return { category: spotlight, value: false };
+  return {
+    category: own === "category" || own === "both",
+    value: own === "value" || own === "both",
+  };
+}
+
+/**
+ * 가리킨 점의 모양 — 고른 값, 없으면 지금 표시 (선 · 면은 늘, 막대 · 산점도는 가리킴 강조일 때만). `look` 은 host 의 기존
+ * 모양 (`chartActivePointLook`).
+ */
+export function chartHoverPointOf(
+  props: Pick<ChartProps, "chartType" | "hoverPoint">,
+  spotlight: boolean,
+): "none" | "dot" | "ring" | "look" {
+  const own = CHART_HOVER_POINT_TYPES.has(props.chartType)
+    ? props.hoverPoint
+    : undefined;
+  if (own && own !== "auto") return own;
+  return spotlight || props.chartType === "line" || props.chartType === "area"
+    ? "look"
+    : "none";
+}
+
+/** 막대 · 산점도의 대상에 활성점 자리를 싣는가 — 점을 그리거나 값 배지가 그 자리를 읽을 때. */
+export function chartPointsWanted(
+  props: Pick<ChartProps, "chartType" | "hoverPoint" | "axisBadge">,
+  spotlight: boolean,
+): boolean {
+  return (
+    spotlight ||
+    chartHoverPointOf(props, spotlight) !== "none" ||
+    chartAxisBadgeOf(props, spotlight).value
+  );
+}
+
+type DetailProps = Pick<
+  ChartProps,
+  | "chartType"
+  | "showTooltip"
+  | "axisBadge"
+  | "tooltipFields"
+  | "tooltipCompare"
+  | "tooltipShare"
+  | "tooltipPin"
+  | "tooltipMotion"
+  | "centerValue"
+  | "groupEvents"
+  | "hintText"
+>;
+
+/**
+ * 상세 chunk 가 필요한 차트인가 — 상세 행 · 비교 · 점유율 · 고정 · 이동 방식 · 값 배지 중 하나를 켰고 툴팁을 켰을 때. scene 은
+ * 이 차트의 대상에만 서식 전 값과 시각을 싣는다. 나머지 차트는 지금 툴팁 그대로고 상세 코드를 받지 않는다.
+ */
+export function chartDetailOn(props: DetailProps): boolean {
+  const { chartType: type } = props;
+  return (
+    props.showTooltip === true &&
+    ((props.tooltipFields?.length ?? 0) > 0 ||
+      props.tooltipPin === true ||
+      props.groupEvents === true ||
+      !!props.hintText ||
+      (props.tooltipMotion !== undefined &&
+        props.tooltipMotion !== "instant") ||
+      (props.tooltipShare === true && CHART_SHARE_TYPES.has(type)) ||
+      (props.tooltipCompare !== undefined &&
+        props.tooltipCompare !== "none" &&
+        CHART_COMPARE_TYPES.has(type)) ||
+      (props.centerValue !== undefined &&
+        props.centerValue !== "total" &&
+        CHART_CENTER_VALUE_TYPES.has(type)) ||
+      chartAxisBadgeOf(props, false).value)
+  );
+}
+
+/** 범례 값 (`legendValues`) 을 읽는 종류 — 항목의 합이 뜻을 갖는 범례 (레이어 항목 · 값 열 범례는 값이 없다). */
+export const CHART_LEGEND_VALUE_TYPES: ReadonlySet<ChartType> = new Set([
+  "line",
+  "area",
+  "bar",
+  "pie",
+  "radar",
+  "radial",
+  "waffle",
+  "marimekko",
+  "funnel",
+  "sankey",
+  "dumbbell",
+]);
+/** 범례 진행 막대 (`legendBar`) 를 읽는 종류 — 비율이 뜻을 갖는 범례. */
+export const CHART_LEGEND_BAR_TYPES: ReadonlySet<ChartType> = new Set([
+  "pie",
+  "radial",
+  "waffle",
+  "marimekko",
+  "funnel",
+  "sankey",
+]);
+
+/** 점 분산 px (`jitter`) — 산점도만, 0 ~ 60. 없으면 undefined. */
+export function chartJitter(
+  props: Pick<ChartProps, "chartType" | "jitter">,
+): number | undefined {
+  const own = props.jitter;
+  return props.chartType === "scatter" &&
+    typeof own === "number" &&
+    Number.isFinite(own) &&
+    own > 0
+    ? Math.min(60, own)
+    : undefined;
 }

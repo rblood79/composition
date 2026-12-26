@@ -8,9 +8,11 @@ import { approxTextWidth, labelWidthUpper, r2 } from "./scales";
 import type {
   ChartLegendPosition,
   ChartPaintRole,
+  ChartProps,
   LegendItem,
   LegendScene,
   Rect,
+  RectMark,
 } from "./types";
 
 /**
@@ -30,6 +32,12 @@ export interface LegendEntry {
    * 축 보조색 (Recharts 범례의 `inactiveColor` 와 같은 뜻 — 두 consumer 가 같은 mark 를 읽는다).
    */
   hidden?: boolean;
+  /** ADR-352 Phase 2 — 이름 뒤의 값 (`legendValues` — 서식을 마친 글자). */
+  value?: string;
+  /** ADR-352 Phase 2 — 진행 막대의 채움 비율 0 ~ 1 (`legendBar`). */
+  ratio?: number;
+  /** ADR-352 Phase 2 — 흐리기 연결 번호 (`LegendItem.focusKey`). */
+  focusKey?: number;
   /**
    * ADR-327 Phase 4 — 항목 identity (숨김 값 `hiddenSeries` 의 모양): 시리즈 범례 = `seriesIdentity()`, 범주 범례 =
    * `chartCategoryIdentity(범주 값)`. 없으면 토글 대상이 아니다 (「기타」 묶음 · 집계 bucket · 값 필드 범례).
@@ -64,6 +72,89 @@ export const LEGEND_ITEM_GAP = 16;
  */
 export const LEGEND_CHART_GAP = 16;
 
+/**
+ * ADR-352 Phase 2 — 범례 항목에 값 (`legendValues`) 과 진행 막대 (`legendBar`) 를 붙인다. `amounts` 는 항목과 같은 순서의 원래
+ * 값이다. 비율의 분모는 `whole` (목표 · 첫 단계), 없으면 보이는 항목의 비음수 합 — 음수가 섞이거나 0 이면 줄표. 끄면 받은 목록
+ * 그대로 (HC1).
+ */
+export function withLegendValues<T extends LegendEntry>(
+  entries: readonly T[],
+  amounts: readonly (number | undefined)[],
+  { legendValues: mode, legendBar }: LegendValueProps,
+  format: (value: number) => string,
+  whole?: number,
+): T[] {
+  const text = mode === "value" || mode === "share" || mode === "both";
+  if (!text && legendBar !== true) return entries as T[];
+  const shown = amounts.filter(
+    (v, i) => v !== undefined && !entries[i]?.hidden,
+  );
+  const sum = shown.some((v) => v! < 0)
+    ? 0
+    : (whole ?? (shown as number[]).reduce((a, b) => a + b, 0));
+  return entries.map((entry, i) => {
+    const amount = amounts[i];
+    if (amount === undefined) return entry;
+    const ratio = entry.hidden || !(sum > 0) ? null : amount / sum;
+    const share = ratio === null ? "—" : `${Math.round(ratio * 1000) / 10}%`;
+    return {
+      ...entry,
+      ...(text
+        ? {
+            value:
+              mode === "value"
+                ? format(amount)
+                : mode === "share"
+                  ? share
+                  : `${format(amount)} · ${share}`,
+          }
+        : {}),
+      ...(legendBar === true
+        ? { ratio: Math.min(1, Math.max(0, ratio ?? 0)) }
+        : {}),
+    };
+  });
+}
+
+/** 범례 값 · 진행 막대 설정. */
+export type LegendValueProps = Pick<ChartProps, "legendValues" | "legendBar">;
+
+/** 진행 막대의 굵기 · 글자와의 사이 (참조 `ring-legend`). */
+const LEGEND_BAR_H = 4;
+const LEGEND_BAR_GAP = 4;
+/** 진행 막대가 있는 항목의 최소 폭 — 짧은 이름에서도 비율이 읽힌다. */
+const LEGEND_BAR_MIN_W = 96;
+
+/** 진행 막대가 있으면 항목마다 더하는 높이. */
+const barExtra = (entries: readonly LegendEntry[]): number =>
+  entries.some((entry) => entry.ratio !== undefined)
+    ? LEGEND_BAR_GAP + LEGEND_BAR_H
+    : 0;
+
+/** 흐리기 연결 번호 — 따로 준 번호, 없으면 팔레트 색 번호 (역할 색 항목은 없음). */
+export function legendItemKey(item: LegendItem): number | undefined {
+  return (
+    item.focusKey ??
+    (item.swatch.fillPaint === undefined ? item.seriesIndex : undefined)
+  );
+}
+
+/** 이름과 값 사이. */
+const LEGEND_VALUE_GAP = 12;
+
+/** 항목 하나의 폭 (값이 있으면 값까지). */
+const entryWidth = (entry: LegendEntry, fontSize: number): number =>
+  Math.max(
+    entry.ratio === undefined ? 0 : LEGEND_BAR_MIN_W,
+    entry.value === undefined
+      ? legendItemWidth(entry.label, fontSize)
+      : r2(
+          legendItemWidth(entry.label, fontSize) +
+            LEGEND_VALUE_GAP +
+            approxTextWidth(entry.value, fontSize),
+        ),
+  );
+
 /** 항목 하나의 폭 — `fontSize` 는 범례 글자 크기. */
 export function legendItemWidth(label: string, fontSize: number): number {
   // ASCII 범례는 기존 산식을 유지한다. 큰 범주 목록마다 글자 묶음을 나누지 않는다.
@@ -81,12 +172,13 @@ export function legendExtent(
   fontSize: number,
 ): number {
   if (entries.length === 0) return 0;
-  const rowHeight = Math.max(LEGEND_SWATCH_H, fontSize) + LEGEND_ROW_GAP;
+  const rowHeight =
+    Math.max(LEGEND_SWATCH_H, fontSize) + barExtra(entries) + LEGEND_ROW_GAP;
 
   if (position === "left" || position === "right") {
     let widest = 0;
-    for (const { label } of entries) {
-      const w = legendItemWidth(label, fontSize);
+    for (const entry of entries) {
+      const w = entryWidth(entry, fontSize);
       if (w > widest) widest = w;
     }
     return r2(widest + LEGEND_CHART_GAP);
@@ -94,8 +186,8 @@ export function legendExtent(
 
   let rows = 1;
   let x = 0;
-  for (const { label } of entries) {
-    const w = legendItemWidth(label, fontSize);
+  for (const entry of entries) {
+    const w = entryWidth(entry, fontSize);
     if (x > 0 && x + w > available) {
       rows++;
       x = 0;
@@ -154,7 +246,8 @@ export function reserveLegend(
 ) {
   const side = position === "left" || position === "right";
   const available = side ? outer.w : outer.h;
-  const oneLine = LEGEND_CHART_GAP + fontSize * (side ? 2 : 1);
+  const oneLine =
+    LEGEND_CHART_GAP + fontSize * (side ? 2 : 1) + barExtra(entries);
   const cap = Math.max(available * fraction, Math.min(oneLine, available / 2));
   const extent = Math.min(
     legendExtent(entries, position, outer.w, fontSize),
@@ -178,7 +271,11 @@ export function placeLegend(input: {
     entries,
     position,
     legendFontSize,
-    1 / 3,
+    // (값 · 막대가 붙은 옆 범례는 항목이 넓다 — 1/3 이면 한 항목도 들지 못해 「+N」 만 남고 자리만 비었다.)
+    (position === "left" || position === "right") &&
+      entries.some((e) => e.value !== undefined || e.ratio !== undefined)
+      ? 0.45
+      : 1 / 3,
   );
   const legend = buildLegend({
     entries,
@@ -190,12 +287,36 @@ export function placeLegend(input: {
   return { legend, plot: legend ? plot : outer };
 }
 
+function legendBarMarks(
+  entry: LegendEntry,
+  hit: Rect,
+  y: number,
+): [RectMark, RectMark] {
+  const base = {
+    kind: "rect" as const,
+    x: hit.x,
+    y,
+    h: LEGEND_BAR_H,
+    seriesIndex: entry.colorIndex,
+    radius: LEGEND_BAR_H / 2,
+  };
+  return [
+    { ...base, w: hit.w, fillPaint: "neutral", fillOpacity: 0.2 },
+    {
+      ...base,
+      w: r2(hit.w * entry.ratio!),
+      ...(entry.fillPaint ? { fillPaint: entry.fillPaint } : {}),
+    },
+  ];
+}
+
 export function buildLegend(input: LegendInput): LegendScene | null {
   const { entries, box, position, fontSize, legendFontSize } = input;
   if (entries.length === 0) return null;
 
   const items: LegendItem[] = [];
-  const height = Math.max(LEGEND_SWATCH_H, legendFontSize);
+  const line = Math.max(LEGEND_SWATCH_H, legendFontSize);
+  const height = line + barExtra(entries);
   // 글자 mark 는 차트 기본 글자 기준 배율로 크기를 싣는다 (DOM `em` · Skia `metrics.fontSize` 곱).
   const fontScale =
     fontSize > 0 && legendFontSize !== fontSize
@@ -227,14 +348,20 @@ export function buildLegend(input: LegendInput): LegendScene | null {
     return { x: r2(x), y: r2(y), w: r2(w), h: r2(height) };
   }
 
+  // 세로 범례에 값이 있으면 모든 항목이 같은 폭이다 — 값이 오른쪽 끝에 맞춰 선다.
+  const column =
+    vertical &&
+    entries.some((e) => e.value !== undefined || e.ratio !== undefined)
+      ? entries.reduce((w, e) => Math.max(w, entryWidth(e, legendFontSize)), 0)
+      : 0;
   for (const entry of entries) {
     const label = entry.label;
-    const hit = nextHit(legendItemWidth(label, legendFontSize));
+    const hit = nextHit(column || entryWidth(entry, legendFontSize));
     if (!hit) break;
     const { x, y } = hit;
 
     // 줄 가운데 — 띠와 글자가 같은 세로 가운데를 쓴다.
-    const middle = y + height / 2;
+    const middle = y + line / 2;
     items.push({
       label,
       seriesIndex: entry.colorIndex,
@@ -264,6 +391,25 @@ export function buildLegend(input: LegendInput): LegendScene | null {
         ...(entry.hidden ? { paint: "neutral" as const } : {}),
         ...(fontScale !== undefined ? { fontScale } : {}),
       },
+      ...(entry.value !== undefined
+        ? {
+            value: {
+              kind: "text" as const,
+              x: r2(x + hit.w),
+              y: r2(middle),
+              text: entry.value,
+              anchor: "end" as const,
+              baseline: "middle" as const,
+              role: "legend" as const,
+              ...(entry.hidden ? { paint: "neutral" as const } : {}),
+              ...(fontScale !== undefined ? { fontScale } : {}),
+            },
+          }
+        : {}),
+      ...(entry.ratio !== undefined
+        ? { bar: legendBarMarks(entry, hit, r2(y + line + LEGEND_BAR_GAP)) }
+        : {}),
+      ...(entry.focusKey !== undefined ? { focusKey: entry.focusKey } : {}),
       ...(entry.hidden ? { hidden: true } : {}),
       ...(entry.id !== undefined ? { id: entry.id } : {}),
     });

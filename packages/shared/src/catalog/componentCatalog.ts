@@ -14,10 +14,6 @@
  * 설계: docs/adr/design/142-starter-spec-component-system-cutover-breakdown.md §3
  */
 
-import {
-  CHART_DESCRIPTORS,
-  createChartInitialProps,
-} from "@composition/rendering";
 import { getPrimitiveBinding } from "./bindings";
 import type {
   ComponentCatalogEntry,
@@ -564,12 +560,7 @@ const FAMILY_1_ENTRIES: ComponentCatalogEntry[] = [
   // ADR-209: canonical primitive 는 하나, 저작 진입점만 6종으로 분리.
   primitiveEntry("Chart", "primitives", FAMILY_1_CUTOVER, {
     category: "charts",
-    creationVariants: CHART_DESCRIPTORS.map((descriptor) => ({
-      ...descriptor,
-      initialProps: {
-        ...createChartInitialProps(descriptor.chartType, descriptor.paletteId),
-      },
-    })),
+    // 저작 진입점 (종류마다 하나) 은 `chartCreation.ts` — Publish 가 받지 않게 여기 싣지 않는다.
     label: "chart",
     icon: "BarChart3",
   }),

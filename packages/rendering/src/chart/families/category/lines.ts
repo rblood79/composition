@@ -4,6 +4,12 @@
  * stream · bump 는 시리즈 격자 (`buildSeriesGrid` — 같은 (범주, 시리즈) 는 합산) 를 지난다
  * (breakdown §4.2 — category family 만 격자를 쓴다).
  */
+import {
+  chartDetailOn,
+  chartHoverPointOf,
+  chartSpotlightOn,
+} from "../../hoverKinds";
+import { hoverStrokeMark } from "../../marks/seriesStyle";
 import { areaFillGradient } from "../../marks/area";
 import { chartActiveForm } from "../../roles";
 import { highlightColor, highlightIndex, highlightSet } from "../../highlight";
@@ -299,7 +305,24 @@ export function sparklineScene(ctx: CategoryContext) {
     const from = Math.floor(k / per) * per;
     return [from, Math.min(n - 1, from + per - 1)] as const;
   };
+  const spotlight = chartSpotlightOn(props);
+  const points =
+    shape !== "bar" && chartHoverPointOf(props, spotlight) !== "none";
+  const detail = chartDetailOn(props);
   const targets: ChartTarget[] = idx.map((k) => ({
+    ...(points
+      ? {
+          points: [
+            {
+              x: r2(xs(k)),
+              y: r2(y(vals[k])),
+              series: 0,
+              si: 0,
+              paint: "accent" as const,
+            },
+          ],
+        }
+      : {}),
     id: `point-${k}`,
     x: r2(xs(k)),
     y: r2(y(vals[k])),
@@ -316,10 +339,29 @@ export function sparklineScene(ctx: CategoryContext) {
     rows: [model.rows[k]],
     title: model.labels[k],
     entries: [
-      { label: "Value", text: input.formatValue(vals[k]), paint: "accent" },
+      {
+        label: "Value",
+        text: input.formatValue(vals[k]),
+        paint: "accent",
+        ...(detail ? { raw: vals[k], si: 0 } : {}),
+      },
     ],
   }));
-  return sceneOf(ctx, { marks, targets });
+  const scene = sceneOf(ctx, { marks, targets });
+  if (!spotlight || shape === "bar") return scene;
+  // ADR-352 Phase 2 — 가리킴 강조: 선 · 면을 흐리고 가리킨 구간만 다시 긋는다 (직교 선과 같은 표시, DOM 전용).
+  const at = marks.findIndex(
+    (m) => m.kind === "path" && m.strokePaint === "accent",
+  );
+  const mark = hoverStrokeMark(marks[at] as PathMark);
+  return {
+    ...scene,
+    ...(mark ? { hoverLines: [{ si: 0, mark }] } : {}),
+    hoverDim: marks.slice(0, at + 1).map((_, i) => ({
+      mark: i,
+      kind: i === at ? ("line" as const) : ("area" as const),
+    })),
+  };
 }
 
 // ── 시리즈 격자 (stream · bump · skyline) ──────────────────────────────────

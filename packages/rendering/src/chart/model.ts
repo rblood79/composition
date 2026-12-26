@@ -35,16 +35,19 @@ import {
   limitTicks,
   legendColorsByCategory,
   resolveChartLayout,
+  legendAmountsOf,
+  legendWhole,
 } from "./layout";
 import type { ChartLayout } from "./layout";
 import { approxTextWidth, niceTicks, r2 } from "./scales";
 import type { TickResult } from "./scales";
-import { legendExtent } from "./legend";
+import { legendExtent, withLegendValues } from "./legend";
 import type { LegendEntry } from "./legend";
 import {
   CHART_AGGREGATE_SUFFIX,
   chartCategoryIdentity,
   resolveChartPresentation,
+  chartValueFormatter,
 } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
 import { buildSeriesGrid, gridSeriesCount, referenceXValues } from "./series";
@@ -558,14 +561,20 @@ export function resolveChartModel(
         )
       : byCategoryLegend && transformed !== input
         ? [
-            ...transformed.categories.map((label, ci) => ({
-              label: label || "category",
-              colorIndex: categoryColorIndex(ci, palette, transformed),
-              // (「기타」 묶음 · 입력에 없는 범주 (집계 bucket) 는 identity 가 없다 — 토글 대상 아님, R4.)
-              ...(ci !== transformed.othersIndex && inputCategories.has(label)
-                ? { id: chartCategoryIdentity(label) }
-                : {}),
-            })),
+            ...withLegendValues(
+              transformed.categories.map((label, ci) => ({
+                label: label || "category",
+                colorIndex: categoryColorIndex(ci, palette, transformed),
+                // (「기타」 묶음 · 입력에 없는 범주 (집계 bucket) 는 identity 가 없다 — 토글 대상 아님, R4.)
+                ...(ci !== transformed.othersIndex && inputCategories.has(label)
+                  ? { id: chartCategoryIdentity(label) }
+                  : {}),
+              })),
+              legendAmountsOf(props, transformed),
+              props,
+              chartValueFormatter(presentation.numberFormat),
+              legendWhole(props),
+            ),
             ...hiddenEntries,
           ]
         : baseLayout.legendEntries;

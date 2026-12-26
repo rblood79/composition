@@ -6,8 +6,8 @@ import {
   createChartInitialProps,
   getChartDescriptor,
   getChartPresetId,
-  resolveChartAnimation,
 } from "../authoring";
+import { resolveChartAnimation } from "../chartKinds";
 import { CHART_DEFAULT_PROPS } from "../computeChartScene";
 import { resolveChartData } from "../runtimeData";
 

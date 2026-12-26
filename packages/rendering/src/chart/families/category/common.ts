@@ -14,6 +14,7 @@ import {
 import type {
   AxisScene,
   ChartMetrics,
+  ChartPaintRole,
   ChartProps,
   ChartRow,
   ChartScene,
@@ -26,7 +27,7 @@ import type {
   Rect,
   TextMark,
 } from "../../types";
-import { placeLegend } from "../../legend";
+import { placeLegend, withLegendValues } from "../../legend";
 import { familyInput, type FamilyInput } from "../fields";
 import { chartRowOrigin, type ChartRowOrigin } from "../rowPolicy";
 import { thinCentered } from "../shapes";
@@ -371,6 +372,11 @@ export interface FamilyLegendItem {
   seriesIndex: number;
   id?: string;
   hidden?: boolean;
+  /** ADR-352 Phase 2 — 항목의 합 (`legendValues` 가 읽는다). */
+  amount?: number;
+  /** ADR-352 Phase 2 — 색이 아니라 항목으로 잇는 범례의 번호 (`LegendItem.focusKey`) · 역할 칠. */
+  focusKey?: number;
+  fillPaint?: ChartPaintRole;
 }
 
 /**
@@ -380,15 +386,25 @@ export interface FamilyLegendItem {
 export function seriesLegend(
   ctx: CategoryContext,
   items: readonly FamilyLegendItem[],
+  /** 비율의 분모 (`withLegendValues`). */
+  whole?: number,
 ): { legend: LegendScene | null; ctx: CategoryContext } {
   if (!ctx.props.showLegend || items.length === 0) return { legend: null, ctx };
   const { legend, plot } = placeLegend({
-    entries: items.map((item) => ({
-      label: item.label,
-      colorIndex: item.seriesIndex,
-      ...(item.id !== undefined ? { id: item.id } : {}),
-      ...(item.hidden ? { hidden: true } : {}),
-    })),
+    entries: withLegendValues(
+      items.map((item) => ({
+        label: item.label,
+        colorIndex: item.seriesIndex,
+        ...(item.id !== undefined ? { id: item.id } : {}),
+        ...(item.hidden ? { hidden: true } : {}),
+        ...(item.focusKey !== undefined ? { focusKey: item.focusKey } : {}),
+        ...(item.fillPaint ? { fillPaint: item.fillPaint } : {}),
+      })),
+      items.map((item) => item.amount),
+      ctx.props,
+      ctx.input.formatValue,
+      whole,
+    ),
     outer: ctx.frame.outer,
     position: ctx.props.legendPosition,
     fontSize: ctx.frame.fontSize,

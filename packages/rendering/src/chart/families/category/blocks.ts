@@ -112,6 +112,7 @@ export function marimekkoModel(ctx: CategoryContext): MarimekkoModel | null {
     label: lookup.nameOf(s),
     seriesIndex: colorOf(s),
     id: idOf(s),
+    amount: cols.reduce((a, c) => a + (cell.get(`${c}\u0000${s}`)?.v ?? 0), 0),
     ...(hidden?.has(idOf(s)) ? { hidden: true } : {}),
   }));
   if (hidden) {

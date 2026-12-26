@@ -399,6 +399,7 @@ describe("ADR-328 G3 판독 수리 (2026-12-03)", () => {
 describe("ADR-328 G3 — family chunk 로드", () => {
   it("chunk 가 이미 있어도 · 없어도 같은 그림에 닿는다", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     draw({
       chartType: "line",
       layers: [{ id: "L1", type: "bar", value: "plan" }],

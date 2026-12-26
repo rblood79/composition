@@ -60,6 +60,7 @@ import {
   CHART_OTHERS_FALLBACK_TOKEN,
   CHART_REFERENCE_FALLBACK_TOKEN,
   chartPaintToken,
+  chartHint,
   computeChartScene,
   pickChartFamilyProps,
   r2,
@@ -3181,6 +3182,12 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       ? (props.data as ChartRow[])
       : [];
 
+  // ADR-352 Phase 2 — 안내문 줄 (DOM 과 같은 자리 · 같은 글자).
+  const hint = chartHint(
+    props as Pick<ChartProps, "hintText">,
+    { width, height },
+    metrics,
+  );
   const scene = computeChartScene(
     {
       chartType:
@@ -3257,7 +3264,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       ...pickChartFamilyProps(props),
     },
     rows,
-    { width, height },
+    hint?.size ?? { width, height },
     metrics,
   );
 
@@ -3657,9 +3664,12 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     for (const item of scene.legend.items) {
       pushMark(item.swatch);
       pushText(item.text);
+      if (item.value) pushText(item.value);
+      item.bar?.forEach(pushMark);
     }
     if (scene.legend.overflow) pushText(scene.legend.overflow.text);
   }
+  if (hint) pushText(hint.mark);
 
   return shapes;
 };

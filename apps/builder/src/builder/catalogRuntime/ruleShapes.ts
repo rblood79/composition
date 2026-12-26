@@ -1013,7 +1013,7 @@ const chartFamilyFailedAt = new Map<string, number>();
 export function ensureChartFamily(
   chartType: unknown,
   now: number = Date.now(),
-  /** ADR-328 — 레이어가 있는 직교 Chart 는 조립이 든 `category` chunk 가 필요하다. */
+  /** ADR-328 — 레이어가 있는 직교 Chart 는 조립이 든 `layers` chunk 가 필요하다. */
   layers?: unknown,
 ): void {
   const family = chartFamilyNeeded({ chartType, layers });

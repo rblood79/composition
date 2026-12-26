@@ -212,6 +212,27 @@ export interface ChartProps {
   outside?: SpecChartProps["outside"];
   brush?: SpecChartProps["brush"];
   syncId?: SpecChartProps["syncId"];
+  // ADR-352 Phase 2 — 가리킴 표시의 독립 설정 · 상세 툴팁 · 고정.
+  guideLine?: SpecChartProps["guideLine"];
+  guideWidth?: SpecChartProps["guideWidth"];
+  hoverPoint?: SpecChartProps["hoverPoint"];
+  axisBadge?: SpecChartProps["axisBadge"];
+  tooltipFields?: SpecChartProps["tooltipFields"];
+  tooltipCompare?: SpecChartProps["tooltipCompare"];
+  tooltipShare?: SpecChartProps["tooltipShare"];
+  tooltipPin?: SpecChartProps["tooltipPin"];
+  tooltipMotion?: SpecChartProps["tooltipMotion"];
+  centerValue?: SpecChartProps["centerValue"];
+  legendValues?: SpecChartProps["legendValues"];
+  jitter?: SpecChartProps["jitter"];
+  legendBar?: SpecChartProps["legendBar"];
+  gainLabel?: SpecChartProps["gainLabel"];
+  lossLabel?: SpecChartProps["lossLabel"];
+  groupEvents?: SpecChartProps["groupEvents"];
+  valueLabelEnds?: SpecChartProps["valueLabelEnds"];
+  pieSpan?: SpecChartProps["pieSpan"];
+  hintText?: SpecChartProps["hintText"];
+  previousField?: SpecChartProps["previousField"];
   variant?: string;
   /** 샘플/정적 rows — dataBinding 이 없을 때만 사용하는 입력 */
   data?: readonly ChartRow[];

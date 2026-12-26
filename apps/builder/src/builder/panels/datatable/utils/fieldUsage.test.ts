@@ -186,6 +186,23 @@ describe("resolveFieldUsage", () => {
     expect(resolveFieldUsage([sample], table, table.schema[1])).toEqual([]);
   });
 
+  // ADR-352 Phase 2 — 그림에 없고 툴팁에만 나오는 필드도 「쓰는 곳」 이다 (지우면 그 행이 빈다).
+  it("ADR-352 — Chart 툴팁 필드의 `field` · `divideBy` 가 가리키는 필드는 사용처에 나온다", () => {
+    const chart: UsageBearingElement = {
+      ...bound("chart", {
+        tooltipFields: [
+          { field: "#f-id" },
+          { field: "name", divideBy: "email" },
+        ],
+      }),
+      componentType: "Chart",
+    };
+    for (const index of [0, 1, 2])
+      expect(
+        resolveFieldUsage([chart], table, table.schema[index]).map((u) => u.id),
+      ).toEqual(["chart"]);
+  });
+
   // ADR-328 §3.1 — 레이어만 가리키는 필드도 「쓰는 곳」 에 센다 (참조 목록 = `chartFieldRefs`).
   it("ADR-328 — Chart 레이어의 `value` · `valueLow` 가 가리키는 필드는 사용처에 나온다", () => {
     const chart: UsageBearingElement = {

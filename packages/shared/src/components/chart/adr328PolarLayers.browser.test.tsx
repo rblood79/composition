@@ -141,6 +141,7 @@ describe("ADR-328 G1 — radialArea + radialScatter 레이어 (DOM host)", () =>
 describe("ADR-328 HC2 — scene host 가 그린 레이어 표식 = Canvas 가 읽는 scene", () => {
   it("레이어 점의 자리 — DOM 상자 가운데 = scene 대상 자리 (0.6 px)", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     const size = { width: 400, height: 400 };
     const props = {
       ...CHART_DEFAULT_PROPS,

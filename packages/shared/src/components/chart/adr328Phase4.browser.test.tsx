@@ -29,7 +29,9 @@ import { resolveComponentRule } from "../../catalog/resolvers/resolveComponentRu
 // (기대 scene 을 이 파일이 직접 계산한다 — family chunk 를 먼저 올린다.)
 beforeAll(async () => {
   await Promise.all(
-    (["category", "distribution", "matrix"] as const).map(loadChartFamily),
+    (["category", "layers", "distribution", "matrix"] as const).map(
+      loadChartFamily,
+    ),
   );
 });
 

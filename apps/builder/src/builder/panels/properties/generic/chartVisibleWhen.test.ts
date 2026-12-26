@@ -798,10 +798,59 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
   });
   // ADR-352 Phase 1-C — 가리킴 표시는 line · area · bar · pie, 툴팁 자리는 범주가 가로로 놓인 line · area · bar 만
   //   (가로 방향 차트는 위쪽에 고정할 수 없다 — 효과 없는 칸을 내지 않는다).
+  it("ADR-352 Phase 2 — 쓰이는 때만 보인다: 손익 이름 · 묶기 · 양 끝 값 · 막대 · 반원", () => {
+    const has = (props: Record<string, unknown>, key: string) =>
+      shown(props).has(key);
+    const line = { chartType: "line", showLegend: true, signColors: true };
+    expect(has(line, "gainLabel")).toBe(true);
+    expect(has({ ...line, signColors: false }, "gainLabel")).toBe(false);
+    expect(has({ ...line, showLegend: false }, "lossLabel")).toBe(false);
+    expect(has({ chartType: "line" }, "groupEvents")).toBe(false);
+    expect(
+      has(
+        { chartType: "line", annotations: [{ type: "event", x: "a" }] },
+        "groupEvents",
+      ),
+    ).toBe(true);
+    const dumbbell = { chartType: "dumbbell", showValueLabels: true };
+    expect(has(dumbbell, "valueLabelEnds")).toBe(true);
+    expect(has({ ...dumbbell, showValueLabels: false }, "valueLabelEnds")).toBe(
+      false,
+    );
+    for (const chartType of ["funnel", "sankey", "radial"]) {
+      expect(has({ chartType, showLegend: true }, "legendBar")).toBe(true);
+      expect(has({ chartType, showLegend: false }, "legendBar")).toBe(false);
+    }
+    expect(has({ chartType: "bar", showLegend: true }, "legendBar")).toBe(
+      false,
+    );
+    expect(has({ chartType: "pie" }, "pieSpan")).toBe(true);
+    expect(has({ chartType: "radial" }, "pieSpan")).toBe(false);
+    // DOM 에서만 보이는 설정 (안내선 · 안내문의 값 바꾸기) 도 그 종류에만 선다.
+    for (const chartType of ["sparkline", "candlestick"])
+      expect(has({ chartType, showTooltip: true }, "guideLine")).toBe(true);
+    expect(has({ chartType: "bar", showTooltip: true }, "guideLine")).toBe(
+      false,
+    );
+    expect(has({ chartType: "treemap" }, "hintText")).toBe(true);
+  });
+
   it("Hover Style — line · area · bar · pie · scatter · Tooltip Placement — vertical line · area · bar · date-grouped scatter", () => {
     for (const chartType of ["line", "area", "bar", "pie", "scatter"])
       expect(shown({ chartType }).has("hoverStyle")).toBe(true);
-    for (const chartType of ["radar", "radial"])
+    // ADR-352 Phase 2 — 무리만 남기는 종류 · 칸이 커지는 종류 · sparkline 도 읽는다.
+    for (const chartType of [
+      "radar",
+      "radial",
+      "waffle",
+      "marimekko",
+      "funnel",
+      "sparkline",
+      "calendar",
+      "heatmap",
+    ])
+      expect(shown({ chartType }).has("hoverStyle")).toBe(true);
+    for (const chartType of ["treemap", "gauge", "sankey"])
       expect(shown({ chartType }).has("hoverStyle")).toBe(false);
     for (const chartType of ["line", "area", "bar"]) {
       expect(shown({ chartType }).has("tooltipPlacement")).toBe(true);

@@ -78,6 +78,8 @@ export interface SeriesExtraInput {
   >;
   grid: SeriesGrid;
   band: BandScale;
+  /** 점 분산 (`jitter`) 전의 자리 — 추세선이 읽는다. */
+  axisBand: BandScale;
   value: LinearScale;
   plot: Rect;
   /**
@@ -498,10 +500,19 @@ function scatterExtras(input: SeriesExtraInput): SeriesExtraMarks {
   // 추세선 — 보이는 점 전체 (시리즈를 가리지 않는다) 의 최소제곱. 화면 좌표에서 맞춘다 (x · y 스케일이
   //   선형이라 데이터에서 맞춘 직선과 같은 선이다). 점의 x 범위 안, 그림 위아래 밖은 자른다.
   if (props.fit === "linear" && orientation !== "horizontal") {
-    const fit = linearFit(flat);
+    // (점 분산은 읽기 위한 자리다 — 추세는 데이터의 자리에서 맞춘다.)
+    const own =
+      input.axisBand === band
+        ? flat
+        : grid.series.flatMap((_, si) =>
+            seriesAxialPoints(grid, si, input.axisBand, value).map((point) =>
+              toScreen(orientation, point),
+            ),
+          );
+    const fit = linearFit(own);
     if (fit) {
-      let a = Math.min(...flat.map((p) => p.x));
-      let b = Math.max(...flat.map((p) => p.x));
+      let a = own.reduce((m, p) => Math.min(m, p.x), Infinity);
+      let b = own.reduce((m, p) => Math.max(m, p.x), -Infinity);
       const top = plot.y;
       const bottom = plot.y + plot.h;
       if (fit.slope !== 0) {

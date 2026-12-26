@@ -44,7 +44,11 @@ import { ChartCategoryColorControls } from "./ChartCategoryColorControls";
 import { ChartDataMappingControls } from "./ChartDataMappingControls";
 import { useOptionalCatalogWorkspace } from "../../catalogRuntime/react.runtime";
 import { chartPanelSourceColumns } from "../../catalogRuntime/chartRoleReconcile";
-import { buildChartSemanticFields } from "./chartFieldOptions";
+import {
+  buildChartSemanticFields,
+  ownerFieldsOf,
+  storedValue,
+} from "./chartFieldOptions";
 import { chartLayerValueOptions } from "./chartLayerValueOptions";
 import { evaluateVisibility } from "./generic/evaluateVisibility";
 import { SelectionKeysField } from "./generic/SelectionKeysField";
@@ -128,6 +132,10 @@ const CHART_ANNOTATION_TYPES_READING: ReadonlySet<string> = new Set(
 );
 // 강조 칸 — 첫 화면 밖 chunk (Builder initial 상한, ADR-201). 항목 계산도 그 chunk 가 부른다.
 const ChartHighlightField = lazy(() => import("./ChartHighlightField"));
+// ADR-352 Phase 2 — 툴팁 상세 행: 툴팁을 켠 차트만 받는다.
+const ChartTooltipFieldControls = lazy(
+  () => import("./ChartTooltipFieldControls"),
+);
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
 /** 누적 면은 손익 색과 범위 띠, 0 구간 선 끊기를 읽지 않는다 (signColorsOn · lineExtras · buildAreaMarks). */
@@ -512,6 +520,31 @@ export function useChartPropertyExtras({
         />
       </Suspense>
     ) : null;
+  // 툴팁 상세 행의 필드 선택지 — 연결한 원천의 열, 없으면 표본 행의 열.
+  const tooltipFieldOptions = useMemo(() => {
+    if (!isChart || chartValues.showTooltip !== true) return [];
+    const columns = ownerFieldsOf(
+      { dataBinding: chartValues.dataBinding, data: chartData },
+      collections,
+      sourceColumns,
+    );
+    return columns
+      ? columns.map((field) => ({
+          value: storedValue(field),
+          label: field.label ?? field.key,
+        }))
+      : [...new Set((chartData ?? []).flatMap((row) => Object.keys(row)))].map(
+          (key) => ({ value: key, label: key }),
+        );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isChart,
+    chartValues.showTooltip,
+    dataBindingKey,
+    chartData,
+    collections,
+    sourceColumns,
+  ]);
   if (!isChart) return { fields: panelFields, contentExtras };
   // ADR-306 — family 종류 (gauge · bullet · dumbbell …) 는 시리즈 격자를 지나지 않는다: 시리즈 원천 ·
   //   값 필드 · 범주 간격 · 표시 예산은 읽지 않으니 내지 않는다 (숫자 형식 · 시리즈 표만 공유). 기준선은 받는 family
@@ -721,6 +754,19 @@ export function useChartPropertyExtras({
     },
     sectionExtras: {
       ...(hiddenControl ? { chartLabels: hiddenControl } : {}),
+      ...(chartValues.showTooltip === true
+        ? {
+            chartBehavior: (
+              <Suspense fallback={null}>
+                <ChartTooltipFieldControls
+                  value={chartValues.tooltipFields}
+                  options={tooltipFieldOptions}
+                  onPatch={handleChartPatch}
+                />
+              </Suspense>
+            ),
+          }
+        : {}),
     },
   };
 }

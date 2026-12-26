@@ -27,6 +27,7 @@ import type { ChartProps, ChartRow, ChartType } from "../types";
 
 beforeAll(async () => {
   await loadChartFamily("category");
+  await loadChartFamily("layers");
 });
 const N = undefined;
 const token = (n: number) => `--chart-series-${n}`;

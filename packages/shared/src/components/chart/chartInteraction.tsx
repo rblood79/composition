@@ -28,6 +28,7 @@ import type {
   CSSProperties,
   KeyboardEvent,
   PointerEvent,
+  ReactNode,
 } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import {
@@ -487,6 +488,10 @@ export const CHART_TOOLTIP_SURFACE = {
 /** 안내선 파선 — Recharts `cursor` 와 family 열 대상 안내선 (`ChartTarget.guide`) 이 같이 쓴다. */
 export const CHART_MARK_LINE_DASH: readonly number[] = [4, 4];
 
+/** 두께를 고른 점선 안내선 — 둥근 끝이 두께만큼 틈을 메우므로 조각과 틈을 같은 비율로 키운다 (1px 이면 위와 같다). */
+export const chartGuideDash = (width: number): readonly number[] =>
+  CHART_MARK_LINE_DASH.map((part) => part * width);
+
 export const CHART_MARK_LINE = {
   stroke: "var(--chart-axis, currentColor)",
   strokeWidth: 1,
@@ -708,7 +713,14 @@ function ChartArcShape<P extends object>({
       typeof props.startAngle === "number" &&
       typeof props.endAngle === "number" &&
       Math.abs(props.endAngle - props.startAngle) >= 360;
-    const shift = isActive && !whole ? spotlight.arcShift : 0;
+    // `hoverStyle: grow` — 옮기지 않고 원의 가운데를 기준으로 바깥 반지름을 그만큼 키운다.
+    const outer = Number(props.outerRadius);
+    const grown =
+      spotlight.arcGrow && isActive && outer > 0
+        ? (outer + spotlight.arcShift) / outer
+        : 1;
+    const shift =
+      isActive && !whole && !spotlight.arcGrow ? spotlight.arcShift : 0;
     const dx = Math.cos(angle) * shift;
     const dy = Math.sin(angle) * shift;
     return (
@@ -718,7 +730,14 @@ function ChartArcShape<P extends object>({
         data-chart-spotlight-arc={filterId}
         {...(isActive ? { "data-chart-active-arc": "" } : {})}
         style={{
-          transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`,
+          transform: spotlight.arcGrow
+            ? `scale(${grown.toFixed(4)})`
+            : `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`,
+          ...(spotlight.arcGrow
+            ? {
+                transformOrigin: `${Number(props.cx)}px ${Number(props.cy)}px`,
+              }
+            : {}),
           opacity: active !== null && !isActive ? spotlight.arc : 1,
         }}
       >
@@ -865,6 +884,8 @@ export function ChartSpotlightPill({
         height: "var(--chart-pill-height)",
         paddingInline: "var(--chart-pill-padding-x)",
         borderRadius: "var(--chart-pill-radius)",
+        // 고대비에서 브라우저가 글자 뒤에 까는 바탕이 배지 글자를 덮는다 — 배지는 제 두 색 (글자색 · 바탕색의 반전) 을 지킨다.
+        forcedColorAdjust: "none",
         background: "var(--chart-pill-bg)",
         color: "var(--chart-pill-text)",
         boxShadow: "var(--chart-pill-shadow)",
@@ -933,6 +954,10 @@ export interface ChartTooltipRow {
   color?: string;
   label: string;
   text: string;
+  /** 값 뒤의 덧붙임 (점유율 · 증감률 — ADR-352 Phase 2). */
+  note?: ReactNode;
+  /** 툴팁에만 나오는 상세 행. */
+  field?: boolean;
 }
 
 /** 툴팁이 보이는 줄 수 상한 — 넘는 줄은 「…N more」 한 줄로 (reaviz `TooltipTemplate` 15). */
@@ -1026,6 +1051,7 @@ export function ChartTooltip({
   style,
   target,
   size,
+  motion,
 }: {
   title: string;
   rows: readonly ChartTooltipRow[];
@@ -1034,6 +1060,8 @@ export function ChartTooltip({
   size?: ChartSize;
   /** family 툴팁이 가리키는 대상 id (`data-chart-target`). */
   target?: string;
+  /** 자리 이동의 전환 규칙이 읽는 표시 (`ChartDetailTooltip`). */
+  motion?: string;
 }) {
   const { ref, capacity } = useTooltipBounds(size);
   const limit = Math.min(
@@ -1048,6 +1076,7 @@ export function ChartTooltip({
       className="react-aria-Chart-tooltip"
       role="status"
       {...(target !== undefined ? { "data-chart-target": target } : {})}
+      {...(motion ? { "data-chart-tooltip-motion": motion } : {})}
       style={{ ...CHART_TOOLTIP_SURFACE, ...style }}
     >
       <div
@@ -1086,7 +1115,10 @@ export function ChartTooltip({
             />
           ) : null}
           <span style={singleLine}>{row.label}</span>
-          <span style={singleLine}>{row.text}</span>
+          <span style={singleLine}>
+            {row.text}
+            {row.note ? <> ({row.note})</> : null}
+          </span>
         </div>
       ))}
       {more > 0 ? (

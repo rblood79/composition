@@ -6,13 +6,16 @@
  * 키가 없는 scene 에는 아무것도 더해지지 않는다 (기존 문서의 scene 불변).
  */
 import { describe, expect, it } from "vitest";
-import { chartTypesReading, createChartInitialProps } from "../authoring";
+import { createChartInitialProps } from "../authoring";
+import { chartTypesReading } from "../chartKinds";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
   computeChartScene,
 } from "../computeChartScene";
 import {
+  CHART_CELL_GROW_TYPES,
+  CHART_GROUP_FOCUS_TYPES,
   CHART_HOVER_STYLE_TYPES,
   CHART_TOOLTIP_PLACEMENT_TYPES,
   chartSpotlightOn,
@@ -255,7 +258,12 @@ describe("ADR-352 가리킴 강조 — scene", () => {
 describe("ADR-352 가리킴 강조 — 읽는 종류 · 구간", () => {
   it("읽는 종류는 한 목록이다 — 옵션 목록 (패널 칸) 과 판정 함수가 같은 종류를 본다", () => {
     expect([...chartTypesReading("hoverStyle")].sort()).toEqual(
-      [...CHART_HOVER_STYLE_TYPES].sort(),
+      // (ADR-352 Phase 2 — 무리만 남기는 종류 · 칸이 커지는 종류가 더해졌다.)
+      [
+        ...CHART_HOVER_STYLE_TYPES,
+        ...CHART_GROUP_FOCUS_TYPES,
+        ...CHART_CELL_GROW_TYPES,
+      ].sort(),
     );
     expect([...chartTypesReading("tooltipPlacement")].sort()).toEqual(
       [...CHART_TOOLTIP_PLACEMENT_TYPES].sort(),

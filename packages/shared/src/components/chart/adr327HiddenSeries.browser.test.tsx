@@ -134,9 +134,9 @@ describe("ADR-327 2-d — DOM host hides legend items", () => {
     // radial 두 시리즈 중 b 를 숨기면 남은 a 의 고리는 시리즈 색 1 번 변수 (범주색 1 · 2 · 3 · 4 가 아니다).
     draw({ chartType: "radial", hiddenSeries: [B] });
     await vi.waitFor(() =>
-      expect(
-        host!.querySelectorAll(".recharts-radial-bar-sector").length,
-      ).toBe(4),
+      expect(host!.querySelectorAll(".recharts-radial-bar-sector").length).toBe(
+        4,
+      ),
     );
     const rings = new Set(
       [...host!.querySelectorAll(".recharts-radial-bar-sector")].map((el) => {

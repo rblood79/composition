@@ -1,32 +1,17 @@
 import { CHART_ARC_WIDTH_DEFAULT, isChartArcWidthType } from "./arcWidth";
 import { CHART_DEFAULT_PROPS } from "./metrics";
-import { CHART_BRUSH_TYPES } from "./brushKinds";
 import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
 import {
-  CHART_HOVER_STYLE_TYPES,
-  CHART_TOOLTIP_PLACEMENT_TYPES,
-} from "./hoverKinds";
-
-export { chartBrushMode, chartSyncGroup } from "./brushKinds";
-import type {
-  ChartProps,
-  ChartType,
-  ChartRow,
-  ChartAnimationEasing,
-  ChartFamilyId,
-  ChartOrientation,
-} from "./types";
+  chartFunnelOrientation,
+  chartKindOf,
+  LEGEND_FAMILY,
+} from "./chartKinds";
+import type { ChartProps, ChartType, ChartRow, ChartFamilyId } from "./types";
 import { chartFamilyOf, isFamilyChartType } from "./types";
 import { getChartFamily, loadChartFamily } from "./families/registry";
-import {
-  standardizeChartSample,
-  CHART_ROLE_DEFS,
-  CHART_ROLE_KEYS,
-  chartForms,
-  chartTypeHasForm,
-  chartTypesUsingRole,
-} from "./roles";
+import { standardizeChartSample, CHART_ROLE_DEFS, chartForms } from "./roles";
 import type { ChartForm } from "./roles";
+// (읽는 쪽 이름은 `chartKinds.ts` — 여기서는 새로 만들 때의 값만 낸다.)
 // (타입만 — 레이어 모듈의 값은 첫 화면 번들에 싣지 않는다, ADR-328 HC4.)
 import type { ChartLayer } from "./layers";
 
@@ -132,22 +117,23 @@ const PRESET_LAYER = (id: string, type: ChartLayer["type"]) =>
 
 function descriptor(
   chartType: ChartType,
-  label: string,
   icon: string,
   searchLabels: string[],
   defaults: VisualPatch,
   extras: Array<[string, string, VisualPatch]>,
   defaultLabel = "Default",
-  options: readonly (keyof ChartProps & string)[] = [],
   paletteId = `chart-${chartType}`,
+  /** 같은 종류의 둘째 행만 — 첫 행의 이름은 종류표. */
+  ownLabel?: string,
 ): ChartDescriptor {
+  const { label, options } = chartKindOf(chartType);
   return {
     paletteId,
     chartType,
     family: chartFamilyOf(chartType),
     forms: chartForms(chartType),
     options,
-    label,
+    label: ownLabel ?? label,
     icon,
     searchLabels,
     defaults,
@@ -166,110 +152,6 @@ function descriptor(
   };
 }
 
-// ── ADR-306 Phase 5 — 기존 9 항목 보강 (breakdown §2.1). 시리즈 7 종의 새 옵션 (역할은 `roles.ts`).
-// ADR-306 Phase 6 — 공통 상호작용 (사용자 결정 1): 주석 (line · area · bar · candlestick), 손익 색 ·
-//   띠 시작 · 띠 밖 점 (line · area).
-const ANNOTATION_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "annotations",
-];
-/**
- * 번짐 켜짐 + 세기 · 자리 · 불투명도 (5단계 D5b — reaviz `Glow` 의 `blur` · `x` · `y` · `opacity`). 번짐을 받는 종류는
- * 넷을 같이 읽는다 (Skia `chartScene` · DOM `ChartGlowDefs` 가 `chartGlow` 하나로).
- */
-const GLOW_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "glow",
-  "glowBlur",
-  "glowX",
-  "glowY",
-  "glowOpacity",
-];
-/** 막대 모서리 네 방향 — `barRadius` 를 읽는 종류가 같이 읽는다. */
-const BAR_CORNER_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "barRadiusTopLeft",
-  "barRadiusTopRight",
-  "barRadiusBottomRight",
-  "barRadiusBottomLeft",
-];
-/**
- * family 막대 종류 (pareto · waterfall · histogram · marimekko) 의 공용 Bar 옵션 (3단계 D3c — reaviz 는 이 종류들도 같은
- * `Bar` 를 쓴다: `rx` · `minHeight` · `mask` · `glow` · `guide`). 범주 틈 · 값 글자 자리는 그 종류가 그리는 것만 따로.
- */
-const FAMILY_BAR_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "barRadius",
-  ...BAR_CORNER_OPTIONS,
-  "barMinHeight",
-  "fillPattern",
-  ...GLOW_OPTIONS,
-  "guideBar",
-];
-const LINE_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "valueMin",
-  "valueMax",
-  "includeZero",
-  "connectNulls",
-  "endLabels",
-  ...ANNOTATION_OPTIONS,
-  "signColors",
-  "baseline",
-  "bandFrom",
-  "outside",
-];
-/**
- * 직교 축 · 격자 (2단계 D2a 2026-12-01 — reaviz `LinearAxis` · `LinearAxisTickSeries` · `GridlineSeries`). 공용 축
- * (`axes.ts` · `layout.ts`) 을 쓰는 4 종 (bar · line · area · scatter). 줄무늬 (`gridStripes`) 는 칸 폭이 있는 bar 만.
- */
-const AXIS_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "ellipsisLength",
-  "axisLine",
-  "tickLines",
-  "tickLabels",
-  // ADR-352 — 눈금 글자를 한쪽 축에만 (미지정 = 두 축).
-  "tickLabelAxis",
-  "gridDirection",
-  // ADR-352 Phase 1-C — 가로 격자선의 좌우 끝 흐림 (미지정 = 없음).
-  "gridFade",
-  "xAxisPosition",
-  "yAxisPosition",
-  "tickSpacing",
-  // ADR-352 — 값 눈금 상한 (미지정 = 눈금 간격 px 로만).
-  "tickDensity",
-  // reaviz `LinearAxisTickLabel` `rotation` (2단계 D2b) — 범주 X 축 글자.
-  "tickRotation",
-  // reaviz `secondaryAxis` (2단계 D2c) — 같은 축을 반대쪽 변에 하나 더.
-  "secondaryAxis",
-];
-/** 호 두께 (`arcWidth.ts` — gauge · pie · radial · sunburst · chord 공통). */
-const ARC_WIDTH_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "arcWidth",
-  "arcWidthValue",
-];
-const PIE_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "sort",
-  "centerLabel",
-  ...ARC_WIDTH_OPTIONS,
-  // reaviz `PieArcSeries` `padAngle` · `cornerRadius` · `explode` (2026-12-01).
-  "padAngle",
-  // reaviz `PieArcSeries` `padRadius` (3단계 D4a).
-  "padRadius",
-  "cornerRadius",
-  "explode",
-  // reaviz `PieArcSeries` `displayAllLabels` (2026-12-01 2번 묶음).
-  "displayAllLabels",
-];
-const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
-  "sizeRange",
-  "includeZero",
-  "fit",
-  "quadrants",
-  // reaviz `ScatterPoint` `size` · `glow` (2026-12-01).
-  "dotRadius",
-  ...GLOW_OPTIONS,
-  // 말줄임 · 회전은 범주 글자만 — 산점도 x 는 늘 숫자 · 시간 축이다 (`presentation.ts` 범주 → linear).
-  ...AXIS_OPTIONS.filter(
-    (key) => key !== "ellipsisLength" && key !== "tickRotation",
-  ),
-];
-
 const cartesian = {
   orientation: "vertical",
   stackType: "dodged",
@@ -277,125 +159,28 @@ const cartesian = {
   gridLine: "dashed",
 } as const;
 const { stackType: _lineIgnoresStack, ...lineCartesian } = cartesian;
-/**
- * ADR-306 Phase 6 — 공통 옵션: 강조 (`highlight`) 는 강조할 항목이 있는 종류 전부 (gauge 는 값 하나라 없다
- * — ztd 도 없다). 범위 선택 · 동기화는 범주 축이 있는 line · area · bar · candlestick (실행 상태라 scene
- * 은 그대로 — 패널에 보이고 Preview · Publish 가 읽는다).
- */
-// meter 도 값 하나, sonar 는 한 색 막대 (reaviz `SonarChart` — 강조할 항목 없음, 2026-12-01).
-const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set([
-  "gauge",
-  "meter",
-  "sonar",
-  "radialScatter",
-  // reaviz `RadialBarSeries` 도 강조가 없다 (한 시리즈 = 한 색, 5단계 D6).
-  "radialColumn",
-  "venn",
-  // 표시점은 한 색 (reaviz `MapMarker` — 강조할 항목 없음).
-  "map",
-]);
-/**
- * 범례 · 값 이름표를 그리는 family 종류 (2026-11-16 /fix). 시리즈 7 종은 전부 읽어 여기 적지 않는다 (binding
- * `visibleWhen` 이 시리즈 종류를 따로 더한다). 나머지 family 는 그리지 않는다 — 기본값도 `showLegend: false` 다.
- * 범례를 그리는 종류는 자리 (`legendPosition`) 도 읽는다 (`placeLegend`).
- */
-const LEGEND_FAMILY: ReadonlySet<ChartType> = new Set([
-  "radialArea",
-  "radialScatter",
-  "radialColumn",
-  "dumbbell",
-  "segmented",
-  "marimekko",
-  "stream",
-  "skyline",
-  "heatmap",
-  "waffle",
-]);
 const TOP_LEGEND_FAMILY: ReadonlySet<ChartType> = new Set(
-  [...LEGEND_FAMILY].filter((type) => type !== "segmented"),
+  [...LEGEND_FAMILY].filter(
+    // (funnel · sankey · calendar 는 ADR-352 Phase 2 에서 범례가 생겼다 — 기본 자리 (아래) 그대로.)
+    (type) => !["segmented", "funnel", "sankey", "calendar"].includes(type),
+  ),
 );
-const VALUE_LABEL_FAMILY: ReadonlySet<ChartType> = new Set([
-  "gauge",
-  "dumbbell",
-  "lollipop",
-  "pareto",
-  "waterfall",
-  "bump",
-  "slope",
-  "skyline",
-  "histogram",
-  "heatmap",
-  "parallel",
-  "treemap",
-  "sunburst",
-  "sankey",
-  "chord",
-  "bubble",
-  // 열 값 글자 (reaviz `FunnelAxisLabel` `showValue`).
-  "funnel",
-  // 값 칸 (reaviz `BarListSeries` `valuePosition`).
-  "barList",
-  // 영역 값 (reaviz `VennLabel`).
-  "venn",
-]);
 
-/**
- * 격자 (`gridLine`) 를 읽는 family 종류 — 패널 「Grid」 칸이 보인다 (2026-12-01 차등 오라클에 격자 후보를 넣자
- * 그리는데 칸이 없던 9 종이 드러났다). funnel 은 자기 options 로 (단계 경계선).
- */
-const GRID_FAMILY: ReadonlySet<ChartType> = new Set([
-  "lollipop",
-  "pareto",
-  "waterfall",
-  "marimekko",
-  "histogram",
-  "box",
-  "beeswarm",
-  "ridgeline",
-  "candlestick",
-]);
-
-function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
-  const extra: (keyof ChartProps & string)[] = [
-    ...(GRID_FAMILY.has(row.chartType) ? (["gridLine"] as const) : []),
-    ...(CHART_GRID_FADE_FAMILY.has(row.chartType)
-      ? (["gridFade"] as const)
-      : []),
-    ...(NO_HIGHLIGHT.has(row.chartType) ? [] : ["highlight" as const]),
-    ...(CHART_BRUSH_TYPES.has(row.chartType)
-      ? (["brush", "syncId"] as const)
-      : []),
-    // ADR-352 Phase 1-C — 가리킴 표시 · 툴팁 자리 (미지정 = 지금 표시). 읽는 종류는 `hoverKinds.ts` 한 곳 — scene ·
-    //   DOM host 의 판정과 같은 목록이다.
-    ...(CHART_HOVER_STYLE_TYPES.has(row.chartType)
-      ? (["hoverStyle"] as const)
-      : []),
-    ...(CHART_TOOLTIP_PLACEMENT_TYPES.has(row.chartType)
-      ? (["tooltipPlacement"] as const)
-      : []),
-    ...(LEGEND_FAMILY.has(row.chartType)
-      ? (["showLegend", "legendPosition"] as const)
-      : []),
-    ...(VALUE_LABEL_FAMILY.has(row.chartType)
-      ? (["showValueLabels"] as const)
-      : []),
-  ];
+/** 새로 만들 때만 싣는 공통 값 (받는 옵션은 `chartKinds.ts`). */
+function withCommonInitial(row: ChartDescriptor): ChartDescriptor {
   // 범례를 위에 그리던 종류는 새로 만들 때 위로 둔다 (ztd 와 같은 자리 — 프리셋 판정에는 쓰지 않는다).
   //   segmented 의 목록은 막대 아래 (기본 bottom) 그대로다.
   if (TOP_LEGEND_FAMILY.has(row.chartType))
     row = withInitial(row, { ...row.initial, legendPosition: "top" });
   if (CHART_GRID_FADE_FAMILY.has(row.chartType))
     row = withInitial(row, { ...row.initial, ...GRID_FADE_INITIAL });
-  return extra.length === 0
-    ? row
-    : { ...row, options: [...row.options, ...extra] };
+  return row;
 }
 
 export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "area",
-      "Area Chart",
       "ChartArea",
       ["영역", "영역 차트", "面積"],
       { ...cartesian, curve: "monotone", showDots: false },
@@ -406,22 +191,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["expand", "Stacked 100%", { stackType: "expand" }],
       ],
       "Default",
-      // reaviz `Line` `strokeWidth` → `lineWidth` (2026-12-01).
-      [
-        ...LINE_OPTIONS,
-        "fillPattern",
-        ...GLOW_OPTIONS,
-        "lineWidth",
-        "dotPosition",
-        // 5단계 D5c — reaviz `Line` `gradient` · `showZeroStroke`.
-        "lineGradient",
-        "showZeroStroke",
-        // ADR-352 Phase 1-B — 면 채움의 세로 명암 끄기 (`false` = 균일 채움, 미지정 = 지금 명암).
-        "shapeGradient",
-        // ADR-352 Phase 1-C — 진행축 끝 흐림 (미지정 = 없음).
-        "edgeFade",
-        ...AXIS_OPTIONS,
-      ],
     ),
     {
       ...EDGE_FADE_INITIAL,
@@ -433,7 +202,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "bar",
-      "Bar Chart",
       "BarChart3",
       ["막대", "막대 차트", "棒"],
       { ...cartesian, colorBy: "series" },
@@ -445,32 +213,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["bar-line", "Bar + Line", { layers: [PRESET_LAYER("L1", "line")] }],
       ],
       "Default",
-      [
-        "sort",
-        ...ANNOTATION_OPTIONS,
-        "fillPattern",
-        ...GLOW_OPTIONS,
-        // reaviz `Bar` · `BarSeries` · `BarLabel` (2026-12-01 — `chartBarStyle`).
-        "barRadius",
-        ...BAR_CORNER_OPTIONS,
-        "barPadding",
-        "barGap",
-        "guideBar",
-        "rangeLines",
-        "valueLabelPosition",
-        // reaviz `Bar` `minHeight` (2026-12-01 2번 묶음 — Recharts `minPointSize`).
-        "barMinHeight",
-        // 3단계 D3a — reaviz `LinearAxis` `domain` · `BarSeries` `groupPadding` · `RangeLines` `strokeWidth` · `position`.
-        "valueMin",
-        "valueMax",
-        "groupPadding",
-        "rangeLineWidth",
-        "rangeLinePosition",
-        // ADR-352 Phase 1-B — 막대 채움의 세로 명암 끄기 (`false` = 균일 채움, 미지정 = 지금 명암).
-        "shapeGradient",
-        ...AXIS_OPTIONS,
-        "gridStripes",
-      ],
     ),
     {
       ...GRID_FADE_INITIAL,
@@ -481,7 +223,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "line",
-      "Line Chart",
       "ChartLine",
       ["선", "선 차트", "꺾은선", "折れ線"],
       // `stackType` 은 빼고 둔다 — line 은 읽지 않는다 (layout.ts 누적 모드). 프리셋 patch 에 있으면 숨은
@@ -493,18 +234,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["dots", "Dots", { showDots: true }],
       ],
       "Default",
-      [
-        ...LINE_OPTIONS,
-        ...GLOW_OPTIONS,
-        "lineWidth",
-        "dotPosition",
-        // 5단계 D5c — reaviz `Line` `gradient` · `showZeroStroke`.
-        "lineGradient",
-        "showZeroStroke",
-        // ADR-352 Phase 1-C — 진행축 끝 흐림 (미지정 = 없음).
-        "edgeFade",
-        ...AXIS_OPTIONS,
-      ],
     ),
     {
       ...EDGE_FADE_INITIAL,
@@ -518,7 +247,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "pie",
-      "Pie Chart",
       "ChartPie",
       ["원형", "파이", "도넛", "円"],
       {
@@ -534,7 +262,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["donut-total", "Donut Total", { arcWidth: "medium", showTotal: true }],
       ],
       "Default",
-      PIE_OPTIONS,
     ),
     PIE_INITIAL,
   ),
@@ -542,7 +269,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "pie",
-      "Donut Chart",
       "Donut",
       ["도넛", "도넛 차트", "합계 가운데", "ドーナツ"],
       {
@@ -555,8 +281,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       },
       [],
       "Default",
-      PIE_OPTIONS,
       "chart-donut",
+      "Donut Chart",
     ),
     PIE_INITIAL,
   ),
@@ -564,7 +290,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "radar",
-      "Radar Chart",
       "Radar",
       ["방사형", "레이더", "レーダー"],
       {
@@ -585,9 +310,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["lines", "Lines Only", { fillArea: false }],
       ],
       "Polygon",
-      // Curve — Monotone 이면 닫힌 곡선 (`radarPath`), 그 밖 (Linear · Step) 은 다각형.
-      //   `shapeGradient` — 면 채움의 명암 끄기 (ADR-352 Phase 1-B: `false` = 균일 채움, 미지정 = 지금 명암).
-      ["valueMax", "curve", "shapeGradient"],
     ),
     { shapeGradient: false },
   ),
@@ -596,7 +318,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "radial",
-      "Radial Chart",
       "Gauge",
       ["라디얼", "반원", "게이지", "放射状"],
       {
@@ -616,7 +337,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["total", "Total", { showTotal: true }],
       ],
       "Default",
-      ["valueMax", ...ARC_WIDTH_OPTIONS],
     ),
     { valueMax: 100 },
   ),
@@ -624,13 +344,11 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "scatter",
-      "Scatter Chart",
       "ScatterChart",
       ["산점도", "분포", "점", "散布"],
       { ...cartesian, showDots: true },
       [],
       "Default",
-      SCATTER_OPTIONS,
     ),
     // 가리킴 강조로 시작한다 (사용자 결정 2026-12-25 「scatter 도 shadcn 과 같게 날짜 묶음으로」) — x 가 시간이면 날짜
     //   묶음 (`chartPointGroupsOn`), 숫자면 가리킨 점 하나의 표식이 커진다. 표본 데이터가 날짜라 시간 스케일로 시작한다
@@ -646,50 +364,32 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   //   §2.1 #09 — 점 크기 필드) 이라 산점도와 같은 그림이었다. 저장된 그 차트는 scatter 그대로다.
   descriptor(
     "bubble",
-    "Bubble Chart",
     "Bubbles",
     ["버블", "거품", "원 채우기", "バブル"],
     { sort: "none", showValueLabels: true, showLegend: false },
     [["sorted", "Largest First", { sort: "descending" }]],
     "Data Order",
-    // reaviz `Bubble` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow`.
-    // reaviz `Bubble` `gradient` (5단계 D5d).
-    ["sort", "fillPattern", ...GLOW_OPTIONS, "shapeGradient"],
   ),
   // Venn · Word Cloud — reaviz 에만 있던 종류 (network family — 2026-12-01).
   descriptor(
     "venn",
-    "Venn Diagram",
     "Blend",
     ["벤", "벤 다이어그램", "교집합", "ベン図"],
     { showValueLabels: true, showLegend: false },
     [["plain", "No Values", { showValueLabels: false }]],
     "Default",
-    // reaviz `VennDiagram` `type` (venn · starEuler) → `vennLayout`, `VennLabel` `labelType` · `showAll` → `vennLabel` ·
-    //   `displayAllLabels`, `VennArc` `mask` · `glow` → `fillPattern` · `glow` (4단계 D4b).
-    [
-      "vennLayout",
-      "vennLabel",
-      "displayAllLabels",
-      "fillPattern",
-      ...GLOW_OPTIONS,
-    ],
   ),
   descriptor(
     "wordCloud",
-    "Word Cloud",
     "LetterText",
     ["워드 클라우드", "낱말 구름", "키워드", "ワードクラウド"],
     { showLegend: false },
     [],
     "Default",
-    // reaviz `WordCloud` `padding` (5단계 D5d).
-    ["wordPadding"],
   ),
   // Map — reaviz 에만 있던 종류 (geo family — 2026-12-01). 나라 경계는 world-atlas 110m (geo chunk).
   descriptor(
     "map",
-    "Map",
     "Earth",
     ["지도", "세계 지도", "위치", "地図"],
     // 기본 프리셋도 투영을 싣는다 — 없으면 Natural Earth 가 Mercator (기본) 로 판정되고 기본을 다시 골라도 돌아오지
@@ -697,8 +397,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { showLegend: false, projection: "mercator" },
     [["naturalEarth", "Natural Earth", { projection: "naturalEarth" }]],
     "Mercator",
-    // reaviz `Map` `projection` · `MapMarker` `size`.
-    ["projection", "dotRadius"],
   ),
   // ── ADR-306 kpi family (Phase 2). 계산 · sample 은 family chunk (`families/kpi.ts`). ──
   // 가운데 숫자 세기 = 1 초 (reaviz `Count` `duration` 1 — 사용자 결정 2026-12-01). 세기는 진입 animation 시간을
@@ -706,7 +404,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
   withInitial(
     descriptor(
       "gauge",
-      "Gauge",
       "Gauge",
       ["게이지", "계기", "KPI", "ゲージ"],
       // `arcWidth` 는 여기 두지 않는다 — 프리셋 patch 에 실리면 모양 프리셋 (Semicircle · Ring) 적용이 고른
@@ -719,35 +416,19 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["ticks", "Ticks", { shape: "ticks" }],
       ],
       "Ring",
-      [
-        "valueMin",
-        "valueMax",
-        "centerLabel",
-        "shape",
-        ...ARC_WIDTH_OPTIONS,
-        "bands",
-        // reaviz `RadialGaugeArc` `cornerRadius` (2026-12-01).
-        "cornerRadius",
-        // reaviz `RadialGauge` `startAngle` · `endAngle` — 모양 Custom Angle 일 때 (4단계 D4d).
-        "startAngle",
-        "endAngle",
-      ],
     ),
     { animationDuration: 1000 },
   ),
   descriptor(
     "bullet",
-    "Bullet Chart",
     "ChartBarDecreasing",
     ["불릿", "목표 대비", "KPI", "ブレット"],
     { independent: true, showAxis: false, gridLine: "none", showLegend: false },
     [["shared", "Shared Scale", { independent: false }]],
     "Default",
-    ["independent"],
   ),
   descriptor(
     "dumbbell",
-    "Dumbbell Chart",
     "ChartNoAxesGantt",
     ["덤벨", "전후 비교", "차이", "ダンベル"],
     {
@@ -759,25 +440,20 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     },
     [["unsorted", "Data Order", { sort: "none" }]],
     "Default",
-    ["sort", "includeZero"],
   ),
   // Meter — 칸 진행 막대 (reaviz `Meter` — 사용자 「새 종류 추가」 2026-12-01). 값 모델은 gauge 와 같다.
   descriptor(
     "meter",
-    "Meter",
     "BatteryMedium",
     ["미터", "진행", "칸 막대", "メーター"],
     // 칸 수 10 = reaviz `Meter` `columns` 기본 — 기본 프리셋에 실어야 Fine (20) 과 갈린다.
     { showAxis: false, gridLine: "none", showLegend: false, columns: 10 },
     [["fine", "Fine", { columns: 20 }]],
     "Default",
-    // reaviz `Meter` `min` · `max` · `columns` · `gap` → `valueMin` · `valueMax` · `columns` · `barGap`.
-    ["valueMin", "valueMax", "columns", "barGap"],
   ),
   // ── ADR-306 category family (Phase 3). 계산 · sample 은 family chunk (`families/category/`). ──
   descriptor(
     "lollipop",
-    "Lollipop Chart",
     "ChartBarBig",
     ["롤리팝", "막대 대신 점", "순위", "ロリポップ"],
     {
@@ -793,11 +469,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["unsorted", "Data Order", { sort: "none" }],
     ],
     "Default",
-    ["orientation", "sort"],
   ),
   descriptor(
     "segmented",
-    "Segmented Bar",
     "ChartBarStacked",
     ["비율 막대", "구성비", "100%", "セグメント"],
     { shape: "tall", sort: "descending", showLegend: true },
@@ -806,24 +480,20 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["bar-only", "Bar Only", { showLegend: false }],
     ],
     "Default",
-    ["shape", "sort"],
   ),
   withInitial(
     descriptor(
       "waffle",
-      "Waffle Chart",
       "Grid2x2",
       ["와플", "100칸", "비율", "ワッフル"],
       { cells: 100, columns: 10, showTotal: true },
       [["grid-only", "Grid Only", { showTotal: false }]],
       "Default",
-      ["cells", "columns", "valueMax", "showTotal", "centerLabel"],
     ),
     LEGEND_INITIAL,
   ),
   descriptor(
     "funnel",
-    "Funnel Chart",
     "Funnel",
     ["퍼널", "전환", "이탈", "ファネル"],
     // 기본 = reaviz `FunnelChart` (가로 깔때기 — 사용자 결정 2026-12-01). 방향 (`funnelOrientation`) 과 모양
@@ -850,21 +520,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["vertical", "Vertical", { funnelOrientation: "vertical" }],
     ],
     "Default",
-    [
-      "showRates",
-      "rateBase",
-      "rateLabel",
-      "funnelOrientation",
-      "shape",
-      "curve",
-      "gridLine",
-      "stageLabelPosition",
-      ...GLOW_OPTIONS,
-    ],
   ),
   descriptor(
     "pareto",
-    "Pareto Chart",
     "ChartColumnDecreasing",
     ["파레토", "80/20", "누적", "パレート"],
     {
@@ -877,11 +535,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     },
     [["ranks", "Rank Labels", { rankLabels: true }]],
     "Default",
-    ["threshold", "sort", "rankLabels", ...FAMILY_BAR_OPTIONS, "barPadding"],
   ),
   descriptor(
     "waterfall",
-    "Waterfall Chart",
     "ChartColumnBig",
     ["폭포", "증감", "브리지", "ウォーターフォール"],
     {
@@ -894,23 +550,12 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     },
     [["end-total", "End Total", { endTotal: true }]],
     "Default",
-    [
-      "startTotal",
-      "endTotal",
-      "connectors",
-      ...FAMILY_BAR_OPTIONS,
-      "barPadding",
-      "valueLabelPosition",
-      // 3단계 D3d — 가로 방향 (reaviz `Bar` `layout`). 기본값에 넣지 않는다 — 저장본 · 새 차트 모두 세로.
-      "orientation",
-    ],
   ),
   // 곡선 기본 (reaviz `SparklineChart` `interpolation="smooth"`) 은 새로 만들 때만 싣는다 (`initial`) — 프리셋 patch 에
   //   넣으면 `curve` 가 없던 저장본이 모두 「Custom」 으로 보인다.
   withInitial(
     descriptor(
       "sparkline",
-      "Sparkline",
       "Activity",
       ["스파크라인", "추세", "작은 선", "スパークライン"],
       {
@@ -926,22 +571,12 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["bar", "Bar", { shape: "bar" }],
       ],
       "Area",
-      // reaviz `SparklineChart` · `AreaSparklineChart`: `interpolation` → `curve`, 면 빗금 `mask` → `fillPattern`, `glow`.
-      [
-        "shape",
-        "showTotal",
-        "showExtremes",
-        "curve",
-        "fillPattern",
-        ...GLOW_OPTIONS,
-      ],
     ),
     { curve: "monotone" },
   ),
   // Bar List — 이름 + 가로 막대 목록 (reaviz `BarList` — 사용자 「새 종류 추가」 2026-12-01).
   descriptor(
     "barList",
-    "Bar List",
     "ChartBar",
     ["바 리스트", "막대 목록", "순위 목록", "バーリスト"],
     {
@@ -958,56 +593,32 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["unsorted", "Data Order", { sort: "none" }],
     ],
     "Default",
-    // reaviz `BarList` `sortDirection` → `sort` · `type` → `barListType`, `BarListSeries` `labelPosition` →
-    //   `itemLabelPosition` · `valuePosition` (none = `showValueLabels` 꺼짐) → `itemValuePosition` (3단계 D4a).
-    ["sort", "barListType", "itemLabelPosition", "itemValuePosition"],
   ),
   // Radial Area · Radial Scatter — 원 둘레가 범주 축 (reaviz `RadialAreaChart` · `RadialScatterPlot` — 2026-12-01).
   withInitial(
     descriptor(
       "radialArea",
-      "Radial Area Chart",
       "Sun",
       ["방사형 영역", "원형 면", "24시간", "ラジアルエリア"],
       { curve: "monotone", showAxis: true, showLegend: true },
       [["linear", "Linear", { curve: "linear" }]],
       "Smooth",
-      // reaviz `interpolation` (smooth · linear) → `curve`, `startAngle` · `endAngle` · `innerRadius`, `RadialAreaSeries` 의
-      //   `area` · `line` · `symbols` · `valueMarkers` → `fillArea` · `showLine` · `lineWidth` · `showDots` · `dotPosition` ·
-      //   `referenceLines` (4단계 D4c).
-      [
-        "curve",
-        "shapeGradient",
-        "startAngle",
-        "endAngle",
-        "innerRadius",
-        "fillArea",
-        "showLine",
-        "lineWidth",
-        "showDots",
-        "dotPosition",
-        "referenceLines",
-      ],
     ),
     { shapeGradient: false },
   ),
   descriptor(
     "radialScatter",
-    "Radial Scatter Plot",
     "Target",
     ["방사형 산점도", "원형 점", "시간대 분포", "ラジアル散布"],
     { showAxis: true, showLegend: true },
     [],
     "Default",
-    // reaviz `RadialScatterPlot` `innerRadius` · `RadialScatterPoint` `size` · `valueMarkers` (4단계 D4c).
-    ["innerRadius", "dotRadius", "referenceLines"],
   ),
   // Radial Column — 범주 = 원 둘레 칸, 값 = 바깥으로 뻗는 막대 (reaviz `RadialBarChart` — 5단계 D6). 우리 `radial`
   //   (값 = 고리의 호) 과 축이 반대다.
   withInitial(
     descriptor(
       "radialColumn",
-      "Radial Bar Chart",
       "Flower",
       ["방사형 막대", "원형 막대", "바큇살", "ラジアルバー"],
       {
@@ -1033,55 +644,28 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ],
       ],
       "Default",
-      // reaviz `RadialBarChart` `innerRadius` · `startAngle` · `endAngle`, `RadialBar` `curved` · `gradient` · `guide`,
-      //   `RadialBarSeries` `valueMarkers` → `innerRadius` · `startAngle` · `endAngle` · `curvedBars` · `shapeGradient` ·
-      //   `guideBar` · `referenceLines`.
-      [
-        "innerRadius",
-        "startAngle",
-        "endAngle",
-        "shape",
-        "showTotal",
-        "centerLabel",
-        "curvedBars",
-        "shapeGradient",
-        "guideBar",
-        "referenceLines",
-      ],
     ),
     LEGEND_INITIAL,
   ),
   // Sonar — 가운데에서 위 · 아래로 갈라지는 얇은 막대 (reaviz `SonarChart` — 2026-12-01).
   descriptor(
     "sonar",
-    "Sonar Chart",
     "AudioWaveform",
     ["소나", "양방향", "들어옴 나감", "ソナー"],
     { showAxis: false, gridLine: "none", showLegend: false },
     [],
     "Default",
-    [],
   ),
   descriptor(
     "marimekko",
-    "Marimekko Chart",
     "Columns3",
     ["마리메코", "모자이크", "두 비율", "マリメッコ"],
     { showLegend: true, gridLine: "dashed" },
     [],
     "Default",
-    // reaviz `MarimekkoBarSeries` `rangeLines` (기본 켬 — 값이 없으면 그린다, binding `defaultWhen`).
-    [
-      "rangeLines",
-      "rangeLineWidth",
-      "rangeLinePosition",
-      ...FAMILY_BAR_OPTIONS.filter((k) => k !== "barMinHeight"),
-      "barGap",
-    ],
   ),
   descriptor(
     "stream",
-    "Streamgraph",
     "Waves",
     ["스트림", "흐름", "누적 영역", "ストリーム"],
     {
@@ -1092,31 +676,25 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     },
     [["silhouette", "Silhouette", { streamOffset: "silhouette" }]],
     "Wiggle",
-    ["streamOffset", "reorder", "curve"],
   ),
   descriptor(
     "bump",
-    "Bump Chart",
     "TrendingUpDown",
     ["범프", "순위 변화", "랭킹", "バンプ"],
     { showValueLabels: true, showLegend: false },
     [],
     "Default",
-    [],
   ),
   descriptor(
     "slope",
-    "Slope Chart",
     "TrendingUp",
     ["슬로프", "두 시점", "전후", "スロープ"],
     { showValueLabels: true, showLegend: false },
     [],
     "Default",
-    ["periodLabels"],
   ),
   descriptor(
     "skyline",
-    "Skyline",
     "Building2",
     ["스카이라인", "입체 누적", "앞줄 뒷줄", "スカイライン"],
     {
@@ -1132,12 +710,10 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["flat", "No Texture", { texture: "none" }],
     ],
     "Default",
-    ["depth", "wall", "texture", "frontRate"],
   ),
   // ── ADR-306 distribution family (Phase 4). 계산 · sample 은 family chunk (`families/distribution/`). ──
   descriptor(
     "histogram",
-    "Histogram",
     "ChartColumnIncreasing",
     ["히스토그램", "분포", "구간", "ヒストグラム"],
     {
@@ -1152,21 +728,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["step", "Step", { shape: "step" }],
     ],
     "Bars",
-    [
-      "shape",
-      "percentiles",
-      "threshold",
-      "edges",
-      "binWidth",
-      "bins",
-      "log",
-      "kde",
-      ...FAMILY_BAR_OPTIONS,
-    ],
   ),
   descriptor(
     "box",
-    "Box Plot",
     "SlidersVertical",
     ["박스 플롯", "상자 수염", "바이올린", "箱ひげ図"],
     { shape: "box", outliers: true, includeZero: false, showLegend: false },
@@ -1175,43 +739,34 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["both", "Box + Violin", { shape: "both" }],
     ],
     "Box",
-    ["shape", "outliers", "whiskers", "includeZero"],
   ),
   descriptor(
     "beeswarm",
-    "Beeswarm",
     "GripHorizontal",
     ["비스웜", "점 분포", "벌떼", "ビースウォーム"],
     { showMedian: true, showLegend: false },
     [],
     "Default",
-    ["dotRadius", "showMedian"],
   ),
   descriptor(
     "ridgeline",
-    "Ridgeline",
     "ChartSpline",
     ["릿지라인", "밀도 곡선", "분포 비교", "リッジライン"],
     { overlap: 1.5, sort: "none", showLegend: false },
     [["median", "By Median", { sort: "ascending" }]],
     "Data Order",
-    ["overlap", "bandwidth", "sort"],
   ),
   // ── ADR-306 matrix family (Phase 4). 계산 · sample 은 family chunk (`families/matrix/`). ──
   descriptor(
     "heatmap",
-    "Heatmap",
     "Grid3x3",
     ["히트맵", "격자 색", "요일 시간", "ヒートマップ"],
     { showLegend: true, showValueLabels: false },
     [["values", "Values", { showValueLabels: true }]],
     "Default",
-    // reaviz `HeatmapSeries` `padding` · `HeatmapCell` `rx` → `cellPadding` (%) · `cellRadius` (px).
-    ["legendLabels", "cellPadding", "cellRadius"],
   ),
   descriptor(
     "calendar",
-    "Calendar Heatmap",
     "CalendarDays",
     ["캘린더 히트맵", "잔디", "일별 활동", "カレンダー"],
     // `calendarView` 를 defaults 에 둬야 프리셋이 서로 배타다 (없으면 월 보기 차트가 「Sunday Start」 로 읽히고, 그 프리셋을
@@ -1223,34 +778,26 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["month", "Month", { calendarView: "month" }],
     ],
     "Sunday Start",
-    // 칸 간격 = `cellPadding` (%) — reaviz `CalendarHeatmap` `padding` 0.3 (2026-12-01). 그전 px `cellGap` 은 그리지
-    //   않는다 — 목록에 남기는 것은 저장된 문서가 그 키로 열리게 하려는 것 (binding accepts = 이 목록, 칸은 숨김).
-    ["weekStart", "calendarView", "cellPadding", "cellRadius", "cellGap"],
   ),
   descriptor(
     "candlestick",
-    "Candlestick",
     "ChartCandlestick",
     ["캔들", "봉 차트", "주가", "ローソク足"],
     { gridLine: "dashed", showLegend: false },
     [],
     "Default",
-    ["movingAverages", "valueMin", "valueMax", ...ANNOTATION_OPTIONS],
   ),
   descriptor(
     "parallel",
-    "Parallel Coordinates",
     "ChartNoAxesCombined",
     ["평행 좌표", "다차원 비교", "사양 비교", "平行座標"],
     { showValueLabels: true, showLegend: false },
     [],
     "Default",
-    [],
   ),
   // ── ADR-306 network family (Phase 5). 계산 · sample 은 family chunk (`families/network/`). ──
   descriptor(
     "treemap",
-    "Treemap",
     "LayoutDashboard",
     ["트리맵", "면적 비율", "계층", "ツリーマップ"],
     {
@@ -1264,20 +811,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["unsorted", "Data Order", { sort: "none" }],
     ],
     "Default",
-    // reaviz `TreeMap` `paddingInner` · `TreeMapLabel` `placement` → `tilePadding` · `tileLabelAlign`.
-    // reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01 2번 묶음).
-    [
-      "labelKey",
-      "sort",
-      "tilePadding",
-      "tileLabelAlign",
-      "tilePaddingTop",
-      "tilePaddingOuter",
-    ],
   ),
   descriptor(
     "sunburst",
-    "Sunburst",
     "CircleDotDashed",
     ["선버스트", "원형 계층", "고리", "サンバースト"],
     {
@@ -1291,12 +827,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["sorted", "Largest First", { sort: "descending" }],
     ],
     "Default",
-    // reaviz `SunburstArc` `gradient` (5단계 D5d).
-    [...ARC_WIDTH_OPTIONS, "sort", "shapeGradient"],
   ),
   descriptor(
     "sankey",
-    "Sankey Diagram",
     "GitFork",
     ["생키", "흐름", "유입 경로", "サンキー"],
     {
@@ -1308,28 +841,16 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     },
     [["thin", "Thin Nodes", { nodeWidth: 4 }]],
     "Default",
-    // reaviz `Sankey` `justification` · `labelPosition` → `nodeAlign` · `nodeLabelPosition`.
-    // reaviz `SankeyLink` `opacity` · `Sankey` `nodeSort` (2026-12-01 2번 묶음).
-    [
-      "nodeWidth",
-      "nodePadding",
-      "nodeAlign",
-      "nodeLabelPosition",
-      "linkOpacity",
-      "nodeSort",
-    ],
   ),
   descriptor(
     "chord",
-    "Chord Diagram",
     "Orbit",
     ["코드 다이어그램", "주고받음", "관계", "コード"],
     { padAngle: 3, showValueLabels: true, showLegend: false },
     [["tight", "No Gaps", { padAngle: 0 }]],
     "Default",
-    ["padAngle", ...ARC_WIDTH_OPTIONS],
   ),
-].map(withCommonOptions);
+].map(withCommonInitial);
 
 /**
  * ADR-306 Phase 5 — 종류마다 첫 행 (프리셋 행 donut 을 뺀 것). 종류 선택지 ·
@@ -1337,73 +858,6 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
  */
 export const CHART_TYPE_DESCRIPTORS: readonly ChartDescriptor[] =
   CHART_DESCRIPTORS.filter((d) => d.paletteId === `chart-${d.chartType}`);
-
-/** 이 종류가 이 prop 을 읽는가 (역할 — 어느 형태에서든 · 옵션). */
-export function chartTypesReading(
-  prop: keyof ChartProps & string,
-): ChartType[] {
-  const byRole = new Set<string>(chartTypesUsingRole(prop));
-  return CHART_TYPE_DESCRIPTORS.filter(
-    (d) => byRole.has(d.chartType) || d.options.includes(prop),
-  ).map((d) => d.chartType);
-}
-
-/** columns 형태 (값 필드 목록) 를 받는 종류인가 (ADR-312 — 형태 표에서). */
-export function chartTypeAcceptsColumns(type: unknown): boolean {
-  return chartTypeHasForm(type, "columns");
-}
-
-/**
- * ADR-306 — family 종류의 새 prop 전부 (역할 표 + 옵션 — ADR-306 전부터 시리즈 경로가 싣던 prop 제외).
- * binding `propPassthrough` · DOM destructure · Skia allowlist 세 곳이 이 목록 하나를 읽는다 (R2).
- */
-const EXISTING_PROP_KEYS: ReadonlySet<string> = new Set([
-  ...Object.keys(CHART_DEFAULT_PROPS),
-  "color",
-  "dataMode",
-  "valueFields",
-]);
-export const CHART_FAMILY_PROP_KEYS: readonly (keyof ChartProps & string)[] = [
-  ...new Set([
-    ...CHART_ROLE_KEYS,
-    ...CHART_DESCRIPTORS.flatMap((d) => d.options),
-    // ADR-328 — 레이어 목록 (역할도 descriptor 옵션도 아니다 — 묶음 표 `layerGroups.ts` 가 받는 종류를 정한다).
-    "layers" as const,
-  ]),
-].filter((key) => !EXISTING_PROP_KEYS.has(key));
-
-/** ADR-306 — 패널의 필드 지정 칸으로 승격되는 역할 prop (field 하나짜리 — 역할 표 순서). */
-export const CHART_FIELD_ROLE_KEYS: readonly string[] = CHART_ROLE_DEFS.filter(
-  (def) => def.kind === "field",
-).map((def) => def.key);
-
-/** ADR-306 — family props 만 골라낸다 (DOM · Skia 전달 — 미설정 키는 싣지 않는다). */
-export function pickChartFamilyProps(
-  props: Readonly<Record<string, unknown>>,
-): Partial<ChartProps> {
-  const out: Record<string, unknown> = {};
-  for (const key of CHART_FAMILY_PROP_KEYS)
-    if (props[key] !== undefined) out[key] = props[key];
-  return out as Partial<ChartProps>;
-}
-
-/**
- * funnel 의 그려지는 방향 — `funnelOrientation` 이 있으면 그 값, 없으면 저장본의 모양으로 (Area · Layered 가로,
- * 그 밖 — 모양 값 없음 · 그전 막대 — 세로). 그리기 (`funnelFlowScene`) 와 패널 쓰기 (`pinFunnelOrientation`) 가
- * 같이 읽는다.
- */
-export function chartFunnelOrientation(
-  props: Readonly<{ shape?: unknown; funnelOrientation?: unknown }>,
-): ChartOrientation {
-  if (
-    props.funnelOrientation === "horizontal" ||
-    props.funnelOrientation === "vertical"
-  )
-    return props.funnelOrientation;
-  return props.shape === "area" || props.shape === "layered"
-    ? "horizontal"
-    : "vertical";
-}
 
 /**
  * Shape 를 쓰는 patch 에 지금 그려진 방향을 같이 싣는다 — 방향 값이 없는 funnel 은 방향을 모양에서 읽어, 세로
@@ -1616,38 +1070,6 @@ export function createChartInitialProps(
     data: (scatter ? scatterSample : legacySample)
       .filter((row) => !single || row.series === "A")
       .map((row) => ({ ...row })),
-  };
-}
-
-export function resolveChartAnimation(
-  props: Partial<ChartProps>,
-): Required<
-  Pick<
-    ChartProps,
-    | "isAnimationActive"
-    | "animationBegin"
-    | "animationDuration"
-    | "animationEasing"
-  >
-> {
-  const duration = (value: unknown, fallback: number): number =>
-    typeof value === "number" && Number.isFinite(value) && value >= 0
-      ? value
-      : fallback;
-  const easings: readonly ChartAnimationEasing[] = [
-    "linear",
-    "ease",
-    "ease-in",
-    "ease-out",
-    "ease-in-out",
-  ];
-  return {
-    isAnimationActive: props.isAnimationActive === true,
-    animationBegin: duration(props.animationBegin, 0),
-    animationDuration: duration(props.animationDuration, 600),
-    animationEasing: easings.includes(props.animationEasing!)
-      ? props.animationEasing!
-      : "ease-out",
   };
 }
 

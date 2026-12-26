@@ -11,7 +11,7 @@ import {
  */
 export async function preloadChartFamilies(): Promise<void> {
   await Promise.all(
-    [...new Set(Object.values(CHART_FAMILY_OF))]
+    [...new Set(Object.values(CHART_FAMILY_OF)), "layers" as const]
       .filter((id) => chartFamilyAvailable(id))
       .map((id) => loadChartFamily(id)),
   );

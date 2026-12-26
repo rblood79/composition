@@ -30,6 +30,7 @@ import type {
 
 beforeAll(async () => {
   await loadChartFamily("category");
+  await loadChartFamily("layers");
 });
 
 const SIZE = { width: 400, height: 300 };
@@ -653,7 +654,7 @@ describe("ADR-328 G2 — 범례 · 툴팁 · 대상 · 숨김", () => {
 describe("ADR-328 G2 — 연결점", () => {
   it("family chunk 가 아직 없으면 상자만 (pending) — 레이어 없는 차트는 그대로 그린다", () => {
     const restore = __setChartFamilyLoaderForTest(
-      "category",
+      "layers",
       () => new Promise(() => {}),
     );
     try {
@@ -671,6 +672,7 @@ describe("ADR-328 G2 — 연결점", () => {
 
   it("레이어를 받지 않는 종류 — 그림은 그대로, `layers.unsupportedBase` 를 낸다", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     const props = {
       ...CHART_DEFAULT_PROPS,
       ...getChartDescriptor("pie").defaults,

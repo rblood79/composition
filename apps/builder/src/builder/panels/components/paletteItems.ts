@@ -130,6 +130,7 @@ import {
   Users,
 } from "lucide-react";
 import {
+  CHART_CREATION_VARIANTS,
   getPanelMeta,
   getReusableEntry,
   type PanelMeta,
@@ -502,8 +503,10 @@ export function getPaletteItems(): PaletteItem[] {
         `[paletteItems] PALETTE_ORDER type "${type}" 의 panel 메타 없음 (catalog 미등록).`,
       );
     }
-    if (meta.creationVariants) {
-      return meta.creationVariants.map((variant): PaletteItem => ({
+    const variants =
+      type === "Chart" ? CHART_CREATION_VARIANTS : meta.creationVariants;
+    if (variants) {
+      return variants.map((variant): PaletteItem => ({
         type: variant.paletteId,
         componentType: type,
         category: meta.category,

@@ -29,12 +29,15 @@ import { pieLabelOverhang } from "../../marks/pieLabels";
 const SIZE = { width: 640, height: 420 };
 const families = new Map<string, ChartFamily>();
 beforeAll(async () => {
-  for (const id of ["kpi", "category", "matrix"] as const)
+  for (const id of ["kpi", "category", "matrix", "network"] as const)
     families.set(id, await loadChartFamily(id));
 });
 
 /** 범례를 그리는 family 종류 — 고정 목록 (descriptor 에서 읽으면 옵션이 빠질 때 검사도 같이 사라진다). */
 const LEGEND_TYPES: FamilyChartType[] = [
+  "funnel",
+  "sankey",
+  "calendar",
   "dumbbell",
   "segmented",
   "marimekko",

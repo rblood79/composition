@@ -162,6 +162,8 @@ RAC 에 Chart 가 없어 사용자 컴포넌트 Chart 의 그림 영역 요소 �
 3. **포인터**: 움직이지 않은 (4 px 안) pointerup = 그 표식 누르기 (선택 · 실행 — Enter 와 같은 분기, `multiple` 은 토글 · `single` 은 바꿈 · 같은 것 다시 누르면 해제), 범위가 잡혀 있으면 범위가 받는다. 더블클릭 실행은 없다 (RAC toggle 방식에는 `hasSecondaryAction` 이 없다 — 초안의 「더블클릭」 은 지웠다).
 4. **범례**: 토글이 켜지면 범례 항목은 RAC `ToggleButton` 으로 그린다 — 직접 다루는 속성 · 키 없음 (예외 아님, Phase 4). 버튼은 그림 영역 listbox 밖의 형제 (`chart/legendToggles.tsx`), 이름 = 범례 글자, 눌림 (`isSelected`) = 보임. pointer handler 는 hover 흐리기의 포인터 종류만 적는다 — 게이트 4번 항목.
 
+5. **상세 고정** (`tooltipPin` — ADR-352 Phase 2, 승인된 breakdown §3 「P2 그림 영역」): 선택 · 실행이 모두 꺼진 Chart 만, 움직이지 않은 pointerup · Enter · Space 가 가리킨 대상을 고정한다 (선택 · 실행을 켠 Chart 는 1 ~ 3 의 계약 그대로 — 고정은 버튼으로만). 고정 중 Esc 는 고정만 풀고 (`stopPropagation`) 바깥 층으로 올라가지 않는다. 새 속성 · role 은 없다. 고정 버튼 · 대화상자 · 닫기 (`chart/ChartDetail.tsx`) 는 RAC `Button` · `Popover` · `Dialog` 이고 listbox 밖의 형제다 — 예외가 아니다.
+
 그대로 두는 것: `tabIndex` · `aria-label` · 툴팁 (`role="status"`) · 범위 선택 · 확대의 키 · 포인터 · 「Show all」 Button · 창 Slider. 표식마다 DOM 요소를 만들지 않는다. 이 목록을 넘는 구현은 규칙 위반이다. RAC 가 Chart 를 내면 이 예외를 지우고 RAC 것을 쓴다.
 
 대조 게이트: `packages/shared/src/components/chart/__tests__/adr327D1List.static.test.ts` — hook 의 `role` · `aria-*` · 키 · 포인터 handler 가 이 목록과 같고, 두 host 는 지켜 둔 것 (`aria-label` · `aria-hidden` · `aria-describedby` · 툴팁 `role="status"`) 밖의 속성을 쓰지 않는다.

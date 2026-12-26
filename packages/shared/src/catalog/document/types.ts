@@ -294,9 +294,15 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      `tickDensity`). 닫힌 key 목록이 넓어진다. 옛 110 문서는 변환 없이 거절한다.
  * 112 — ADR-352: funnel `stageLabelPosition` 에 `split` (값 · 전환율 · 이름을 나눠 둔다) 을 더한다. 허용값이
  *      넓어진다. 옛 111 문서는 변환 없이 거절한다.
+ * 113 — ADR-352 Phase 2: Chart 가 가리킴 표시의 독립 설정과 상세 툴팁을 저장한다 (`guideLine` · `guideWidth` ·
+ *      `hoverPoint` · `axisBadge` · `tooltipFields` · `tooltipCompare` · `tooltipShare` · `tooltipPin` ·
+ *      `tooltipMotion` · `centerValue` · `groupEvents` · `hintText`), 범례의 값 · 막대 · 손익 이름 (`legendValues` ·
+ *      `legendBar` · `gainLabel` · `lossLabel`), 모양 (`jitter` · `pieSpan` · `valueLabelEnds`), 방사형의 비교 값
+ *      (`previousField`) 을 저장한다. 닫힌 key 목록과 허용값 (`hoverStyle` 의 `grow`, radialColumn 의 누적) 이 넓어진다. 옛
+ *      112 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 112 as const;
+export const LIBRARY_CONTRACT_VERSION = 113 as const;
 
 export type EntryKind =
   | "project"
@@ -500,7 +506,9 @@ export type ValueType =
   | "filterQuery"
   | "filterPresets"
   // ADR-328 — a Chart's mark layers (`catalogChartLayersFit`).
-  | "chartLayers";
+  | "chartLayers"
+  // ADR-352 Phase 2 — a Chart's tooltip-only rows (`catalogChartTooltipFieldsFit`).
+  | "chartTooltipFields";
 export type NumberRangeValue = CatalogNumberRange;
 /** Resolved prop value: a scalar, a structured value, a calendar duration or a number format. */
 export type PropValue =

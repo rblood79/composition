@@ -265,6 +265,7 @@ describe("ADR-352 끝 흐림 — 레이어", () => {
 
   beforeAll(async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
   });
 
   it.each(["line", "area"] as const)(

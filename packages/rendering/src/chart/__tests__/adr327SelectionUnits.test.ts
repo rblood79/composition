@@ -371,6 +371,7 @@ describe("ADR-327 §3 — key kinds as the row policy draws them (손계산 행)
   beforeAll(async () => {
     await loadChartFamily("kpi");
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     await loadChartFamily("distribution");
   });
   const props = (extra: Record<string, unknown>) =>
@@ -549,6 +550,7 @@ describe("ADR-327 Phase 1 — targets carry the table's key (손계산 행, `sel
   beforeAll(async () => {
     await loadChartFamily("kpi");
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     await loadChartFamily("distribution");
     await loadChartFamily("network");
   });

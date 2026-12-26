@@ -23,11 +23,8 @@ import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
 } from "../../computeChartScene";
-import {
-  chartFunnelOrientation,
-  getChartDescriptor,
-  pinFunnelOrientation,
-} from "../../authoring";
+import { getChartDescriptor, pinFunnelOrientation } from "../../authoring";
+import { chartFunnelOrientation } from "../../chartKinds";
 import type { ChartProps, ChartRow, ChartScene, Mark } from "../../types";
 import { categoryFamily, CATEGORY_TYPES } from "../category";
 import {

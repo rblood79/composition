@@ -32,6 +32,7 @@ import type {
 // 레이어를 얹은 차트는 category family 모듈이 그린다 (code split — 먼저 불러 둔다).
 beforeAll(async () => {
   await loadChartFamily("category");
+  await loadChartFamily("layers");
 });
 
 const SIZE = { width: 320, height: 200 };
@@ -373,6 +374,7 @@ describe("ADR-352 산점도 점 — 바깥 고리", () => {
 describe("ADR-352 막대 모서리 — sparkline 막대도 테마를 따른다", () => {
   beforeAll(async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
   });
 
   /** 첫 막대 path 의 모서리 반지름 (path 의 호 · 곡선이 없으면 0). */

@@ -20,6 +20,7 @@ import type { ChartProps, ChartRow } from "../types";
 
 beforeAll(async () => {
   await loadChartFamily("category");
+  await loadChartFamily("layers");
 });
 
 const preset = (type: "bar" | "radialColumn", id: string) =>

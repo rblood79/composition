@@ -155,6 +155,8 @@ export const CHART_ROLE_DEFS: readonly ChartRoleDef[] = [
   role("sizeField", "field", "number", false, "Size", {
     defaultField: "size",
   }),
+  // ADR-352 Phase 2 — 비교 값 (전일 등). 기본 열 이름은 두지 않는다: 이름이 같은 열이 있다고 저절로 그려지면 안 된다.
+  role("previousField", "field", "number", true, "Comparison Value"),
   // 값 열 목록 — 패널은 원천 모드 컨트롤 (`ChartDataMappingControls`) 이 편집한다 (generic 칸 아님).
   role("valueFields", "fields", "number", true, "Value Fields"),
   // ADR-327 Decision 4 — 행 key 열 (React Spectrum Charts `Chart.idKey`). 어느 형태의 역할도 아니다 — 선택 · `!item`
@@ -302,10 +304,20 @@ export const CHART_FORMS = {
   meter: [sum(group(VALUE), [])],
   sonar: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
   // reaviz `RadialAreaChart` (범주 × 시리즈 면 — radar 와 같은 격자) · `RadialScatterPlot` (행 = 점).
-  radialArea: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
+  radialArea: [
+    summed(
+      group(CATEGORY, VALUE, SERIES, use("previousField", false)),
+      BY_SERIES,
+    ),
+  ],
   radialScatter: [each(group(CATEGORY, VALUE, SERIES))],
   // 5단계 D6 — reaviz `RadialBarChart` (범주 × 시리즈 막대 — radial area 와 같은 격자, 시리즈 둘 이상 = grouped).
-  radialColumn: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
+  radialColumn: [
+    summed(
+      group(CATEGORY, VALUE, SERIES, use("previousField", false)),
+      BY_SERIES,
+    ),
+  ],
   // reaviz `VennDiagram` (집합 이름 목록 「A|B」 · 크기 — 같은 집합 목록은 합친다) · `WordCloud` (낱말 · 값).
   venn: [
     sum(group(use("dimension", true, { label: "Sets" }), VALUE), BY_CATEGORY),
@@ -1052,6 +1064,13 @@ export function chartFieldRefs(props: unknown): string[] {
       if (!item || typeof item !== "object") continue;
       add((item as Record<string, unknown>).value);
       add((item as Record<string, unknown>).valueLow);
+    }
+  // ADR-352 Phase 2 — 툴팁 상세 행의 필드.
+  if (Array.isArray(record.tooltipFields))
+    for (const item of record.tooltipFields) {
+      if (!item || typeof item !== "object") continue;
+      add((item as Record<string, unknown>).field);
+      add((item as Record<string, unknown>).divideBy);
     }
   return out;
 }

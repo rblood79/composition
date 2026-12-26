@@ -85,7 +85,9 @@ export type ChartFamilyId =
   | "matrix"
   | "network"
   // 2026-12-01 — Map (나라 경계 데이터가 큰 chunk 라 따로).
-  | "geo";
+  | "geo"
+  // 차트 종류가 아니다 — 직교 · radar 차트에 얹는 표식 레이어의 조립 (레이어가 있는 차트만 받는다, ADR-352 Phase 2).
+  | "layers";
 
 /**
  * ADR-306 — 새 종류 → family. 첫 화면 번들에 드는 것은 이 표와 등록 기구뿐이다 (사용자 결정 2 —
@@ -316,7 +318,9 @@ export type ChartDiagnosticCode =
   // reaviz Venn (2026-12-01) — 배치에 공통 영역이 없는 교집합 (값은 그 원들에 가장 가까운 자리).
   | "venn.areaApproximate"
   // ADR-306 Phase 5 — 흐름의 순환 (sankey — 되돌아가는 연결은 열 계산에서 뺀다).
-  | "links.cycle";
+  | "links.cycle"
+  // ADR-352 Phase 2 — 비교 값은 계열 하나 또는 쌓은 막대에서만 뜻이 맞는다.
+  | "previous.needsWhole";
 
 /**
  * 표시 설정 진단 (`resolveChartPresentation` 이 만든다). `error` 는 설정 오류 상태 —
@@ -816,6 +820,61 @@ export interface ChartProps {
    * 세로 자리를 따르지 않는다 — 오른쪽 자리가 모자라면 왼쪽으로). 미지정 · `pointer` = 포인터를 따른다.
    */
   tooltipPlacement?: ChartTooltipPlacement;
+  // ── ADR-352 Phase 2 — 가리킴 표시의 독립 설정 · 상세 툴팁 · 고정 (DOM 전용 — Canvas 는 읽지 않는다). 미지정 = 지금 표시.
+  /**
+   * 안내선 (line · area · 날짜로 묶은 scatter) — `solid` 양 끝이 흐려지는 실선, `dashed` 점선, `point` 바닥선에서 가리킨
+   * 점까지. 미지정 · `auto` = 가리킴 표시 방식 (`hoverStyle`) 을 따른다.
+   */
+  guideLine?: ChartGuideLine;
+  /** 안내선 두께 px (1 ~ 40, 미지정 1). */
+  guideWidth?: number;
+  /** 가리킨 점의 모양 (line · area · bar · scatter) — 미지정 · `auto` = 가리킴 표시 방식을 따른다. */
+  hoverPoint?: ChartHoverPoint;
+  /**
+   * 축 배지 (line · area · bar · scatter) — `category` 범주 축, `value` 값 축 (가로선과 함께), `both` 둘 다. 미지정 ·
+   * `auto` = 가리킴 강조일 때 범주 배지.
+   */
+  axisBadge?: ChartAxisBadge;
+  /** 툴팁에만 나오는 상세 행 — 그림에 그리지 않는 필드 · 두 필드의 비율. 적은 필드만 읽는다. */
+  tooltipFields?: readonly ChartTooltipField[];
+  /** 툴팁 줄의 비교 (line · area · bar) — `previousDay` 는 시간축만. */
+  tooltipCompare?: ChartTooltipCompare;
+  /** 툴팁 줄의 점유율 (보이는 비음수 합 대비). */
+  tooltipShare?: boolean;
+  /** 상세 고정 — 고정 버튼을 두고, 선택 · 실행이 없는 차트는 표식을 눌러도 고정한다. */
+  tooltipPin?: boolean;
+  /** 툴팁이 가리킨 자리로 옮겨 가는 방식 — 미지정 · `instant` = 바로. */
+  tooltipMotion?: ChartTooltipMotion;
+  /** 가운데 합계 자리 (pie · radial) — `active` 가리킨 조각의 값과 이름, `share` 그 비율. 미지정 · `total` = 합계. */
+  centerValue?: ChartCenterValue;
+  /**
+   * 범례 항목 옆의 값 — 계열 (또는 범주) 의 합, radar 는 평균. `share` 는 보이는 항목의 합 대비. Canvas 도 그린다. 미지정 ·
+   * `none` = 이름만.
+   */
+  legendValues?: ChartLegendValues;
+  /** 범례 항목 아래의 진행 막대 — 점유율 (radial 은 `valueMax` 에 대한 비율, funnel 은 첫 단계 대비). */
+  legendBar?: boolean;
+  /** 손익 색 (`signColors`) 의 범례 이름 — 하나라도 적으면 계열 대신 기준값 위 · 아래 두 항목을 낸다. */
+  gainLabel?: string;
+  lossLabel?: string;
+  /** 같은 x 의 사건 주석을 한 이름표 (「첫 이름 +N」) 로 묶는다 — 가리키면 툴팁이 모두 편다. */
+  groupEvents?: boolean;
+  /** dumbbell 의 값 글자 — 끝 값만 (미지정) · 양 끝 모두. */
+  valueLabelEnds?: "end" | "both";
+  /** pie 의 범위 — 한 바퀴 (미지정) · 위쪽 반원. */
+  pieSpan?: "full" | "half";
+  /** 차트 아래 한 줄 안내 — 가리키면 그 대상의 이름 · 값이 대신 선다. 비면 자리도 없다. */
+  hintText?: string;
+  /**
+   * 점 분산 px (scatter, 0 ~ 60) — 같은 x 의 점을 이 폭 안에서 좌우로 벌린다. 값은 그대로고 자리는 행 순서로 정해져 다시
+   * 그려도 같다. 가리키기는 벌린 자리에서 가장 가까운 점이다.
+   */
+  jitter?: number;
+  /**
+   * 비교 값 필드 (radialColumn · radialArea — 전일 값 등). 이번 값이 없는 범주에 흐린 모양으로 그리고, 마지막 이번 값
+   * 뒤에 지금 자리를 가리키는 바늘을 세운다. 툴팁에는 두 값이 나온다.
+   */
+  previousField?: string;
   /**
    * 값 0 이 이어지는 구간에도 선을 긋는다 (line · 누적 아닌 area 의 선, 기본 true — reaviz `Line` `showZeroStroke`).
    * false 면 그 점 · 앞 점 · 뒤 점이 모두 0 인 점에서 선을 끊는다 (`calculateShowStroke`, 5단계 D5c).
@@ -1085,6 +1144,8 @@ export interface ChartSpotlight {
   arc: number;
   /** 가리킨 원형 조각이 바깥으로 옮겨 가는 거리 px. */
   arcShift: number;
+  /** 옮기는 대신 그만큼 바깥 반지름을 키운다 (`hoverStyle: grow` — host 가 싣는다, rule 값이 아니다). */
+  arcGrow?: boolean;
   /** 가리킨 점의 반지름 px. */
   pointRadius: number;
   /** 가리킨 점 둘레의 옅은 원 — 반지름 px · 불투명도. */
@@ -1108,9 +1169,37 @@ export interface ChartSpotlight {
 }
 
 /** 가리킴 표시 방식 (`ChartProps.hoverStyle`) — `default` 는 미지정과 같다 (패널의 끄기). */
-export type ChartHoverStyle = "default" | "spotlight";
+export type ChartHoverStyle =
+  | "default"
+  | "spotlight"
+  // 원형 — 가리킨 조각을 옮기는 대신 바깥으로 키운다 (ADR-352 Phase 2).
+  | "grow";
 /** 툴팁 자리 (`ChartProps.tooltipPlacement`) — `pointer` 는 미지정과 같다. */
 export type ChartTooltipPlacement = "pointer" | "top";
+/** 안내선 (`ChartProps.guideLine`) — `auto` 는 미지정과 같다. */
+export type ChartGuideLine =
+  "auto" | "none" | "solid" | "plain" | "dashed" | "point";
+/** 가리킨 점 (`ChartProps.hoverPoint`) — `auto` 는 미지정과 같다. */
+export type ChartHoverPoint = "auto" | "none" | "dot" | "ring";
+/** 축 배지 (`ChartProps.axisBadge`) — `auto` 는 미지정과 같다. */
+export type ChartAxisBadge = "auto" | "none" | "category" | "value" | "both";
+export type ChartTooltipCompare = "none" | "previous" | "previousDay";
+export type ChartTooltipMotion = "instant" | "eased" | "spring";
+/** 범례 항목의 값 (`ChartProps.legendValues`) — `none` 은 미지정과 같다. */
+export type ChartLegendValues = "none" | "value" | "share" | "both";
+export type ChartCenterValue = "total" | "active" | "share";
+/** 툴팁 상세 행 하나 (`ChartProps.tooltipFields`). */
+export interface ChartTooltipField {
+  /** 읽는 필드 (`#<fieldId>` 또는 key). */
+  field: string;
+  /** 이름 (비면 필드 이름). */
+  label?: string;
+  /** 대상이 여러 행을 덮고 값이 다를 때의 집계. 비면 값이 모두 같을 때만 적는다. */
+  aggregate?: "sum" | "mean" | "min" | "max";
+  /** 이 필드로 나눈 비율을 적는다. */
+  divideBy?: string;
+  format?: "auto" | "decimal" | "currency" | "percent";
+}
 
 /**
  * 가리킴 강조가 다시 긋는 계열 선 (`ChartScene.hoverLines`) — 그린 선 표식에서 채움 · 끝 흐림을 뺀 것 (면은 위 경계선).
@@ -1189,6 +1278,11 @@ export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
  * (`applySceneSelection`) 이 neutral 로 바꾼다 — 두 consumer 가 같은 scene 표식을 그려 대칭이다 (HC2). Skia · DOM 은 읽지 않는다.
  */
 export interface MarkSelection {
+  /**
+   * ADR-352 Phase 2 — 이 표식을 가리키는 범례 항목의 번호 (`LegendItem.focusKey`). 색이 아니라 항목으로 잇는 범례 (funnel 단계 ·
+   * sankey 노드 · 손익 · calendar 단계) 만 싣는다. DOM 의 범례 흐리기가 읽고 Skia 는 읽지 않는다 (hover 없음).
+   */
+  legendKey?: number;
   /** 그리는 대상 id — key 는 그 대상의 `selectKey`. 없으면 `brighten` 의 대상. */
   selectTargets?: readonly string[];
   /**
@@ -1486,6 +1580,12 @@ export interface LegendItem {
   seriesIndex: number;
   swatch: RectMark;
   text: TextMark;
+  /** ADR-352 Phase 2 — 이름 뒤의 값 (`legendValues`). */
+  value?: TextMark;
+  /** ADR-352 Phase 2 — 항목 아래 진행 막대 (`legendBar`) — 바탕 · 채움. */
+  bar?: readonly [RectMark, RectMark];
+  /** 흐리기 연결 번호 — 색 번호 (`seriesIndex`) 대신 (`MarkSelection.legendKey` 와 짝). */
+  focusKey?: number;
   /**
    * 항목을 가리키는 영역 (띠 왼끝 ~ 글자 끝 · 줄 높이) — DOM 범례 hover 가 띠와 글자 사이 빈 곳에서도 이어지게
    * 투명 상자로 받는다 (Skia 는 그리지 않는다).
@@ -1510,6 +1610,9 @@ export interface TooltipEntry {
   /** 팔레트 인덱스 (이미 modulo 됨) */
   colorIndex: number;
   text: string;
+  /** ADR-352 Phase 2 — 값 (서식 전) 과 격자의 계열 자리 (`withRaw` 일 때만). */
+  raw?: number;
+  si?: number;
 }
 
 /**
@@ -1631,6 +1734,8 @@ export interface ChartActivePoint {
   series: number;
   /** 격자 안 계열 자리 (`SeriesGrid.series` 의 index). */
   si: number;
+  /** 역할 색으로 칠하는 점 (sparkline) — `series` 대신. */
+  paint?: ChartPaintRole;
   /**
    * 그 점의 범주 index — 산점도의 점만 싣는다 (행 = 점: 선택 밖 칠이 계열이 아니라 점 단위 `SeriesGrid.unselected[si]`
    * 라 host 가 제 칠 격자에서 이 자리로 다시 읽는다).
@@ -1704,7 +1809,9 @@ export interface ChartTarget {
    * `CHART_MARK_LINE` 과 같은 모양). 그림 하나가 아니라 범주 열을 가리키는 선 · 흐름 종류 (sparkline · stream · bump).
    * scene mark 가 아니다 — Canvas 에는 hover 가 없다.
    */
-  guide?: { y0: number; y1: number };
+  guide?: { y0: number; y1: number; paint?: ChartPaintRole };
+  /** ADR-352 Phase 2 — 이 대상이 속한 범례 항목 (`LegendItem.focusKey`) — 없으면 툴팁 줄의 색 번호. */
+  legendKeys?: readonly number[];
   /**
    * ADR-352 Phase 0R — 가리키면 DOM 이 이 자리에 활성점을 그린다 (직교 선 · 면의 범주 대상 — 그 범주에 값이 있는 계열마다,
    * 그린 순서). `series` = 팔레트 색 자리 (그 계열의 선 색). 포인터 · 키보드가 정한 대상 하나에서 안내선 · 툴팁과 같이 나오므로
@@ -1760,7 +1867,12 @@ export interface ChartTarget {
     paint?: ChartPaintRole;
     /** 시리즈 팔레트 색 (paint 가 없을 때). */
     series?: number;
+    /** ADR-352 Phase 2 — 값 (서식 전) 과 격자의 계열 자리. 상세 설정을 켠 Chart 만 싣는다 (HC1). */
+    raw?: number;
+    si?: number;
   }[];
+  /** ADR-352 Phase 2 — 시간축 범주의 시각 (epoch). 상세 설정을 켠 Chart 만 싣는다 (HC1). */
+  time?: number;
 }
 
 // 종류 목록 둘 — binding (첫 화면) 과 계산 코드 (`layout.ts` · `hiddenSeries.ts`) 가 같이 읽는다. 계산 모듈에 두면

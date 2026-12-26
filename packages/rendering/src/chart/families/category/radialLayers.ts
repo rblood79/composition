@@ -35,6 +35,7 @@ import {
   radialValueScale,
 } from "./radialMarks";
 import type { SeriesTableLimit } from "./lines";
+import { thinEvenly } from "./layerValues";
 
 const DEG = Math.PI / 180;
 
@@ -92,17 +93,6 @@ export interface RadialLayerPlan {
   /** 범주 레이어 몫을 남긴 base 의 시리즈 표 한도. */
   limit(box: { w: number; h: number }): SeriesTableLimit;
   bind(grid: RadialLayerGrid): BoundRadialLayers;
-}
-
-/** 고른 간격으로 `share` 개만 (행 순서 — breakdown §6). 넘지 않으면 그대로. */
-export function thinEvenly<T>(items: readonly T[], share: number): T[] {
-  const n = items.length;
-  if (n <= share) return items as T[];
-  const keep = Math.max(1, Math.floor(share));
-  return Array.from(
-    { length: keep },
-    (_, i) => items[Math.floor((i * n) / keep)]!,
-  );
 }
 
 const isCategoryType = (type: string) =>

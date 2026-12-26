@@ -111,17 +111,14 @@ describe("Publish 첫 로드 — 빌드 결과물", () => {
 
   it("차트 계산 코드는 첫 로드에 없다 — 첫 화면이 읽는 모듈만 있다", () => {
     expect(under(initial, "packages/rendering/src/chart/")).toEqual([
-      "authoring.ts",
+      // (ADR-352 Phase 2 — 종류표 (`chartKinds.ts`) 와 가리킴 표시 표 (`hoverKinds.ts`) 는 Chart 를 그릴 때 받는다. 새 차트를
+      //  만드는 값 (`authoring.ts`) 은 Publish 빌드에 없다.)
       "brushKinds.ts",
       "families/registry.ts",
       "fieldRef.ts",
       "finite.ts",
-      "gridFadeKinds.ts",
-      // ADR-352 — 가리킴 표시를 읽는 종류 표 (`authoring.ts` 가 옵션 목록에 읽는다). 자리 계산은 `hoverGeometry.ts`.
-      "hoverKinds.ts",
       "ink.ts",
       "layerModel.ts",
-      "metrics.ts",
       "options.ts",
       "roles.ts",
       "selection.ts",
@@ -139,6 +136,17 @@ describe("Publish 첫 로드 — 빌드 결과물", () => {
       expect(later.has(`packages/rendering/src/chart/${module}`), module).toBe(
         true,
       );
+  });
+
+  it("새 차트를 만드는 값 (프리셋 · 기본값 · 표본) 은 Publish 빌드에 없다", () => {
+    const all = [...initial, ...later];
+    expect(
+      all.filter((id) =>
+        /rendering\/src\/chart\/authoring\.ts|catalog\/chartCreation\.ts/.test(
+          id,
+        ),
+      ),
+    ).toEqual([]);
   });
 
   it("차트 그리기 (SVG 장식 · Recharts host) 는 첫 로드에 없다", () => {

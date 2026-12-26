@@ -31,7 +31,7 @@ export interface ChartFamily {
   sample(type: FamilyChartType): readonly ChartRow[];
   /** 새 차트의 기본 역할 · 옵션 (sample 행의 필드 이름). */
   sampleProps(type: FamilyChartType): Partial<ChartProps>;
-  /** ADR-328 Phase 2 — 직교 base (bar · line · area · scatter) 의 레이어 조립 (category family 만). */
+  /** ADR-328 Phase 2 — 직교 base (bar · line · area · scatter) 의 레이어 조립 (`layers` 만). */
   cartesianLayers?: CartesianLayerHook;
   /**
    * ADR-328 Phase 3 — `!item` 의 레이어 항목 (breakdown §6.2). 레이어 표식 key 의 항목을 내고, base 가 읽을 key

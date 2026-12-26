@@ -62,6 +62,8 @@ export interface ChartPieShape {
   explode: boolean;
   /** 작은 조각에도 바깥 이름표 (reaviz `PieArcSeries` `displayAllLabels` — 기본 6° 미만 조각은 뺀다). */
   allLabels: boolean;
+  /** 위쪽 반원 (ADR-352 Phase 2 — `pieSpan: "half"`). */
+  half: boolean;
 }
 
 export function chartPieShape(props: {
@@ -70,6 +72,7 @@ export function chartPieShape(props: {
   cornerRadius?: unknown;
   explode?: unknown;
   displayAllLabels?: unknown;
+  pieSpan?: unknown;
 }): ChartPieShape {
   const num = (v: unknown, max: number) =>
     typeof v === "number" && Number.isFinite(v)
@@ -81,8 +84,28 @@ export function chartPieShape(props: {
     cornerRadius: num(props.cornerRadius, 100),
     explode: props.explode === true,
     allLabels: props.displayAllLabels === true,
+    half: props.pieSpan === "half",
   };
 }
+
+/**
+ * 반원 (`pieSpan: "half"`) 이 그림 상자를 채우게 하는 원의 상자 — 아래 반은 그리지 않으므로 상자 밖으로 나가도 된다. 한 바퀴면
+ * 받은 상자 그대로. 두 consumer 가 같은 상자에서 중심 · 반지름을 낸다.
+ */
+export function pieSpanPlot(plot: Rect, half: boolean): Rect {
+  if (!half) return plot;
+  const r = Math.max(0, Math.min(plot.w / 2, plot.h));
+  return {
+    x: r2(plot.x + plot.w / 2 - r),
+    y: r2(plot.y + (plot.h - r) / 2),
+    w: r2(r * 2),
+    h: r2(r * 2),
+  };
+}
+
+/** 가운데 글자의 세로 자리 — 반원은 구멍의 아래 변 위로 올린다. */
+export const pieCenterTextY = (cy: number, hole: number, half: boolean) =>
+  half ? r2(cy - hole * 0.35) : cy;
 
 /** explode — 조각 바깥 반지름 = 안쪽 + 두께 × 값 / 가장 큰 값 (reaviz `calculateOuterRadius` — 구멍이 있으면 두께 기준). */
 export function pieSliceOuter(
@@ -569,9 +592,12 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
     // 틈 반지름이 있으면 각도는 틈 없이 나누고 (reaviz 의 d3 `pie` 는 padAngle 을 받지 않는다) 조각 path 가 변을 민다.
     const radial = slices.length > 1 && shape.padRadius > 0;
     const pad = slices.length > 1 && !radial ? shape.padAngle : 0;
-    const real = 360 - slices.length * pad;
+    const half = shape.half;
+    const real = half
+      ? 180 - (slices.length - 1) * pad
+      : 360 - slices.length * pad;
     const maxMagnitude = Math.max(...slices.map((s) => s.magnitude));
-    let angle = 0;
+    let angle = half ? -90 : 0;
     for (const [k, slice] of slices.entries()) {
       if (k > 0) angle += pad;
       const sweep = (slice.magnitude / total) * real;
@@ -705,11 +731,12 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
     ringCount > 1
       ? outerRadius - ringBand * (ringCount - 1) - ringBand + RING_GAP
       : holeRadius;
+  const textY = pieCenterTextY(cy, innermost, input.shape?.half === true);
   if (showTotal) {
     labels.push(
       ...centerTotalLabels(
         cx,
-        cy,
+        textY,
         innermost,
         grandTotal,
         totalCaption,
@@ -719,7 +746,13 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
     );
   } else if (input.centerCaption) {
     labels.push(
-      ...centerCaptionLabel(cx, cy, innermost, input.centerCaption, fontSize),
+      ...centerCaptionLabel(
+        cx,
+        textY,
+        innermost,
+        input.centerCaption,
+        fontSize,
+      ),
     );
   }
 

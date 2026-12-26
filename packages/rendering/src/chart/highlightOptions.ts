@@ -6,7 +6,7 @@
  * 갈린다. 그래서 scene 을 한 번 계산하며 그리는 경로가 이름을 맞춰 본 항목을 그대로 받는다
  * (`captureHighlightCandidates`). 저장 값은 그대로 문자열 목록이다 (문서 변경 없음).
  */
-import { chartTypesReading } from "./authoring";
+import { chartTypesReading } from "./chartKinds";
 import { computeChartScene, CHART_DEFAULT_PROPS } from "./computeChartScene";
 import { captureHighlightCandidates } from "./highlight";
 import type { HighlightCandidates } from "./highlight";

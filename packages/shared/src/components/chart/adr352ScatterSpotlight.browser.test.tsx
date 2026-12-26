@@ -350,6 +350,7 @@ describe("ADR-352 산점도 날짜 묶음 — 선택 · 레이어", () => {
 
   it("선 레이어를 얹은 산점도 (scene host) 는 묶지 않는다 — 가리킨 점 하나의 표식 · 흐림은 같다", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     mount(
       {
         chartType: "scatter",

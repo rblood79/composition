@@ -1,6 +1,6 @@
 /**
  * ADR-328 Phase 2 — 직교 레이어와 core (모델 · layout · scene) 의 연결. 조립 (값 읽기 · 표식 · 둘째 축 · 대상) 은
- * category family chunk (`families/category/cartesianLayers.ts`) 에 있고 여기는 타입과 판정 둘뿐이다 — 레이어 없는
+ * layers chunk (`families/layers.ts`) 에 있고 여기는 타입과 판정 둘뿐이다 — 레이어 없는
  * Chart 는 이 연결점을 하나도 지나지 않는다 (HC1) 고 첫 화면 번들에 조립 코드가 실리지 않는다 (HC4).
  */
 import type { AxesInput } from "./axes";
@@ -137,7 +137,7 @@ export const CHART_LAYER_OPEN_BASES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * 이 Chart 를 그리려면 필요한 family chunk — family 종류면 그것, 레이어가 있는 직교 종류면 조립이 든 `category`.
+ * 이 Chart 를 그리려면 필요한 family chunk — family 종류면 그것, 레이어가 있는 직교 종류면 조립이 든 `layers`.
  * 로드를 거는 곳 (Canvas `ensureChartFamily` · DOM `Chart.tsx`) 이 `chartFamilyOf` 대신 읽는다.
  */
 export function chartFamilyNeeded(props: {
@@ -148,7 +148,7 @@ export function chartFamilyNeeded(props: {
     chartFamilyOf(props.chartType) ??
     (chartHasLayers(props) &&
     CHART_LAYER_OPEN_BASES.has(props.chartType as string)
-      ? "category"
+      ? "layers"
       : null)
   );
 }

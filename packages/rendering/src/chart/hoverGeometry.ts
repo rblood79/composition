@@ -3,7 +3,14 @@
  * DOM host 만 읽는다 — 종류 표 (`hoverKinds.ts`) 와 나눈 것은 Publish 첫 로드에 계산이 실리지 않게 하기 위해서다
  * (`publishFirstLoad.build.test.ts`).
  */
-import type { AxisScene, ChartTarget, Rect } from "./types";
+import { CHART_GUIDE_TYPES, chartGuideOf } from "./hoverKinds";
+import type {
+  ChartPaintRole,
+  AxisScene,
+  ChartProps,
+  ChartTarget,
+  Rect,
+} from "./types";
 
 const BAND = "band-";
 
@@ -47,6 +54,72 @@ export function chartSpotlightClip(
   return horizontal
     ? { x: 0, y: from, w: size.width, h: to - from }
     : { x: from, y: 0, w: to - from, h: size.height };
+}
+
+/** 가리킨 범주의 안내선 (`chartHoverGuide`). */
+export interface ChartHoverGuide {
+  /** 진행축 자리 px. */
+  at: number;
+  /** 안내선이 지나는 상자 — `point` 는 바닥선에서 가리킨 점까지. */
+  plot: Rect;
+  kind: "solid" | "plain" | "dashed" | "point";
+  width: number;
+  /** 봉의 방향 색 (candlestick). 없으면 축 색. */
+  paint?: ChartPaintRole;
+}
+
+/**
+ * 가리킨 범주의 안내선 — 두 DOM host 가 같이 읽는다 (`guideLine` · `guideWidth`, 없으면 가리킴 표시 방식). 범주 대상 (날짜로
+ * 묶은 산점도 포함) 만. `point` 는 가리킨 점들 가운데 바닥선에서 가장 먼 점에서 끝난다.
+ */
+export function chartHoverGuide(
+  props: ChartProps,
+  target: ChartTarget | null,
+  spotlight: boolean,
+  plot: Rect,
+): ChartHoverGuide | null {
+  if (
+    !target ||
+    !props.showTooltip ||
+    !CHART_GUIDE_TYPES.has(props.chartType) ||
+    (!target.guide && chartBandTargetIndex(target.id) === null)
+  )
+    return null;
+  // (제 안내선 구간을 실은 대상 — sparkline · candlestick: 그 구간 · 그 색.)
+  const strip = target.guide;
+  const kind = chartGuideOf(props, spotlight);
+  if (kind === "none") return null;
+  // (제 구간을 실은 종류는 늘 세로 — 종류를 바꾼 뒤 남은 방향 값을 읽지 않는다.)
+  const horizontal = !strip && props.orientation === "horizontal";
+  const own = props.guideWidth;
+  const guide = {
+    at: horizontal ? target.y : target.x,
+    width:
+      typeof own === "number" && Number.isFinite(own)
+        ? Math.min(40, Math.max(1, own))
+        : 1,
+    ...(strip?.paint ? { paint: strip.paint } : {}),
+  };
+  if (strip) {
+    const y = kind === "point" ? target.y : strip.y0;
+    return {
+      ...guide,
+      kind,
+      plot: { ...plot, y, h: Math.max(0, strip.y1 - y) },
+    };
+  }
+  if (kind !== "point" || !target.points?.length)
+    return { ...guide, plot, kind: kind === "point" ? "solid" : kind };
+  if (horizontal) {
+    const end = Math.max(...target.points.map((p) => p.x));
+    return { ...guide, kind, plot: { ...plot, w: Math.max(0, end - plot.x) } };
+  }
+  const top = Math.min(...target.points.map((p) => p.y));
+  return {
+    ...guide,
+    kind,
+    plot: { ...plot, y: top, h: Math.max(0, plot.y + plot.h - top) },
+  };
 }
 
 /** 범주 배지의 한 칸에 쌓는 값의 상한 — 넘으면 굴리지 않고 글자만 낸다 (범주가 수천 개여도 배지의 요소 수는 그대로). */

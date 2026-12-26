@@ -369,6 +369,7 @@ describe("ADR-352 격자 끝 흐림 — DOM", () => {
 
   it("레이어를 얹은 차트 (scene host) 도 같은 gradient 로 긋는다", async () => {
     await loadChartFamily("category");
+    await loadChartFamily("layers");
     mount(
       {
         chartType: "bar",

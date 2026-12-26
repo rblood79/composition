@@ -357,7 +357,9 @@ describe("ADR-327 2-c — selection paints the rest neutral", () => {
     );
     const circles = (marks: readonly Mark[]) =>
       marks.flatMap((m) =>
-        m.kind === "path" && m.fillSeries !== undefined && /A [\d.]+ [\d.]+ 0 1 1/.test(m.d)
+        m.kind === "path" &&
+        m.fillSeries !== undefined &&
+        /A [\d.]+ [\d.]+ 0 1 1/.test(m.d)
           ? [{ fill: m.fillSeries, n: (m.d.match(/Z/g) ?? []).length }]
           : [],
       );

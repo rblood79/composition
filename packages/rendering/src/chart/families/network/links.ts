@@ -11,6 +11,7 @@ import {
   invalidScene,
   noDataScene,
   sceneOf,
+  seriesLegend,
   type CategoryContext,
 } from "../category/common";
 import { numberOption, readLabel, readNumber, requireField } from "../fields";
@@ -82,9 +83,25 @@ export function sankeyModel(ctx: CategoryContext): SankeyGraph | null {
   return graph;
 }
 
-export function sankeyScene(ctx: CategoryContext) {
-  const graph = sankeyModel(ctx);
-  if (graph === null) return invalidScene(ctx);
+export function sankeyScene(given: CategoryContext) {
+  const graph = sankeyModel(given);
+  if (graph === null) return invalidScene(given);
+  // ADR-352 Phase 2 — 출발 노드 범례 (기본 꺼짐): 항목을 가리키면 그 노드에서 나온 흐름이 남는다.
+  const roots = graph.nodes.filter((n) => n.inLinks.length === 0);
+  const { legend, ctx } = seriesLegend(
+    given,
+    graph.links.length === 0
+      ? []
+      : roots.map((n) => ({
+          label: n.id,
+          seriesIndex: n.index % Math.max(1, given.metrics.seriesCount),
+          amount: n.value,
+          focusKey: n.index,
+        })),
+  );
+  /** 흐름의 출발 항목 — 중간 노드에서 나온 흐름은 항목이 없다 (−1 — 어느 항목을 가리켜도 흐려진다). */
+  const rootOf = (l: (typeof graph.links)[number]) =>
+    l.source.inLinks.length === 0 ? l.source.index : -1;
   const { outer, fontSize } = ctx.frame;
   if (graph.links.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
@@ -129,9 +146,14 @@ export function sankeyScene(ctx: CategoryContext) {
   }
   sankeyPlace(graph, {
     x0: outer.x + lw,
-    y0: outer.y + 4,
+    y0: outer.y + (legend?.position === "top" ? 0 : 4),
     width: outer.w - lw - rw,
-    height: Math.max(1, outer.h - 8),
+    // (범례 쪽은 여백 없이 — 범례 ↔ 그림 = `LEGEND_CHART_GAP`.)
+    height: Math.max(
+      1,
+      outer.h -
+        (legend?.position === "top" || legend?.position === "bottom" ? 4 : 8),
+    ),
     nodeWidth,
     nodePadding: numberOption(props.nodePadding, SANKEY_NODE_PADDING, 0, 60),
     order:
@@ -207,6 +229,7 @@ export function sankeyScene(ctx: CategoryContext) {
         h: r2(Math.abs(l.y1 - l.y0) + l.width),
       },
       fillSeries: nodeColor(l.source.index),
+      ...(legend ? { legendKey: rootOf(l) } : {}),
       fillGradient: {
         x1: r2(l.source.x1),
         y1: r2((l.y0 + l.y1) / 2),
@@ -233,6 +256,7 @@ export function sankeyScene(ctx: CategoryContext) {
       y: r2((l.y0 + l.y1) / 2),
       r: r2(Math.max(4, l.width / 2)),
       path: d,
+      ...(legend ? { legendKeys: [rootOf(l)] } : {}),
       rows: l.rows,
       title: `${l.source.id} → ${l.target.id}`,
       entries: [
@@ -261,6 +285,7 @@ export function sankeyScene(ctx: CategoryContext) {
       w: r2(n.x1 - n.x0),
       h: r2(Math.max(1, h)),
       seriesIndex: nodeColor(n.index),
+      ...(legend && n.inLinks.length === 0 ? { legendKey: n.index } : {}),
       // reaviz `SankeyNode` `opacity` — 쉴 때 0.9, 가리킨 노드 · 그 노드에 닿는 흐름을 가리킬 때 1 (5단계 D5d).
       fillOpacity: SANKEY_NODE_OPACITY,
       activeFillOpacity: 1,
@@ -276,6 +301,12 @@ export function sankeyScene(ctx: CategoryContext) {
         h: r2(Math.max(1, h)),
       },
       rows: [...new Set([...n.inLinks, ...n.outLinks].flatMap((l) => l.rows))],
+      ...(legend
+        ? {
+            legendKeys:
+              n.inLinks.length === 0 ? [n.index] : n.inLinks.map(rootOf),
+          }
+        : {}),
       title: n.id,
       entries: [
         {
@@ -324,7 +355,7 @@ export function sankeyScene(ctx: CategoryContext) {
         focus,
       });
   }
-  return sceneOf(ctx, { marks: [...marks, ...texts], targets });
+  return sceneOf(ctx, { marks: [...marks, ...texts], targets, legend });
 }
 
 // ── chord ───────────────────────────────────────────────────────────────
