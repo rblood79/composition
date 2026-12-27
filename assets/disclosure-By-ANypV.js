@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./disclosure-COa2h1EN.js";

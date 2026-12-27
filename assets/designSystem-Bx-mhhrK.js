@@ -1,1 +1,0 @@
-export{d as publishedDesignSystemFor}from"./designSystem-B-PJm35z.js";
