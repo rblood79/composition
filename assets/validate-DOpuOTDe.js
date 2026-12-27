@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-CD_wC0Ny.js";

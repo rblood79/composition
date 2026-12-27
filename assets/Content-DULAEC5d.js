@@ -1,1 +1,0 @@
-import{eo as e,fo as t}from"./publish-cIQxcRH6.js";var n=e();function r(e){return(0,n.jsx)(t,{...e,className:`react-aria-Text`})}export{r as t};
