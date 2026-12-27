@@ -1,0 +1,1 @@
+import{xm as e}from"./publish-cIQxcRH6.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

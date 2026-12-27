@@ -1,1 +1,0 @@
-export{d as publishedDesignSystemFor}from"./designSystem-CplRP0E1.js";
