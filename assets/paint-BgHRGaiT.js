@@ -1,0 +1,1 @@
+function e(e){return`var(--chart-paint-${e}, currentColor)`}export{e as t};
