@@ -101,6 +101,39 @@ export const chartDrillOn = (
 ): boolean =>
   props.drillDown === true && CHART_DRILL_TYPES.has(props.chartType);
 
+/** ADR-352 Phase 6 — 방문자가 그림을 옮기는 방식: 지도 확대 · 이동, 지구본 돌리기, 노드 이동, 가지 접기. */
+export type ChartVisitMode = "map" | "turn" | "nodes" | "tree";
+export function chartVisitMode(
+  props: Pick<
+    ChartProps,
+    "chartType" | "mapZoom" | "globeTurn" | "moveNodes" | "nodeToggle"
+  >,
+): ChartVisitMode | null {
+  switch (props.chartType) {
+    case "choropleth":
+    case "bubbleMap":
+    case "routeMap":
+      return props.mapZoom === true ? "map" : null;
+    case "globe":
+      return props.globeTurn === true ? "turn" : null;
+    case "nodeLink":
+      return props.moveNodes === true ? "nodes" : null;
+    case "nodeTree":
+      return props.nodeToggle === true ? "tree" : null;
+    default:
+      return null;
+  }
+}
+
+/** 방문자 겹이 필요한가 — 옮기는 방식이 있거나 움직이는 효과를 켰다 (`chart/explore/ChartVisit.tsx`). */
+export const chartVisitOn = (
+  props: Parameters<typeof chartVisitMode>[0] &
+    Pick<ChartProps, "pointerTilt" | "markerPulse">,
+): boolean =>
+  chartVisitMode(props) !== null ||
+  (props.chartType === "choropleth" &&
+    (props.pointerTilt === true || props.markerPulse === true));
+
 /** 내려받기 버튼의 형식 — 버튼 순서. */
 export const chartExportFormats = ({
   exportAs: as,
@@ -118,6 +151,10 @@ export type ChartToolProps = Pick<
   | "drillDown"
   | "tableView"
   | "exportAs"
+  | "mapZoom"
+  | "globeTurn"
+  | "moveNodes"
+  | "nodeToggle"
 >;
 
 /** 그림 위 도구 줄 — 구간 도구 · 멈춤 · 경로 표시줄 · 표 · 내려받기. */
@@ -125,6 +162,7 @@ export const chartToolsOn = (props: ChartToolProps): boolean =>
   chartRangeToolsOn(props) ||
   chartHoldOn(props) ||
   chartDrillOn(props) ||
+  chartVisitMode(props) !== null ||
   props.tableView === true ||
   chartExportFormats(props).length > 0;
 
@@ -145,11 +183,16 @@ export function chartPropsWantTargets(
     | "zoomControls"
     | "rangePresets"
     | "drillDown"
+    | "mapZoom"
+    | "globeTurn"
+    | "moveNodes"
+    | "nodeToggle"
   >,
 ): boolean {
   return (
     props.showTooltip ||
     chartDrillOn(props) ||
+    chartVisitMode(props) !== null ||
     chartRangeToolsOn(props) ||
     props.interactive === true ||
     props.selectionMode === "single" ||

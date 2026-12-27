@@ -199,7 +199,11 @@ export function applySceneSelection(
 ): ChartScene {
   if (!selected) return scene;
   const keyOf = new Map(
-    (scene.targets ?? []).map((target) => [target.id, target.selectKey]),
+    (scene.targets ?? []).map((target) => [
+      target.id,
+      // (칸 하나에 든 표본 가운데 하나로 고른 것도 그 칸이다 — hexbin.)
+      target.selectedBy?.find((key) => selected.has(key)) ?? target.selectKey,
+    ]),
   );
   let changed = false;
   const marks = scene.marks.map((mark) => {

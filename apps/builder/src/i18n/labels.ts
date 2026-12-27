@@ -45,6 +45,7 @@ export const semanticLabelKeys: Record<string, string> = {
   "Binned Counts": "chart.modeBinned",
   "Rank Field": "chart.modeRanked",
   "Start · End": "chart.modePair",
+  "Direction · Speed": "chart.modeBearing",
   "Value Fields": "chart.valueFields",
   "Number Format": "chart.numberFormat",
   "Auto (default)": "chart.formatAuto",
@@ -722,6 +723,8 @@ export const semanticLabelKeys: Record<string, string> = {
   Highlight: "properties.highlight",
   // ADR-257 — S2 Table Column · Cell · Table props.
   // (A boolean chip reads without its "Show" — `fieldEditor` `chipLabel`.)
+  // (Radar · ECDF 의 「Fill Shape」 칩.)
+  Shape: "chartTerms.Shape",
   Divider: "properties.divider",
   Truncate: "properties.truncate",
   "Column span": "properties.columnSpan",

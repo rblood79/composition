@@ -107,7 +107,20 @@ const SELECT_ROLES: Partial<Record<string, readonly RoleKey[]>> = {
 };
 
 /** 대상이 제 key 를 싣는 계층 종류 (`network/tree.ts`). */
-const TARGET_KEYS: ReadonlySet<string> = new Set(["treemap", "sunburst"]);
+const TARGET_KEYS: ReadonlySet<string> = new Set([
+  "treemap",
+  "sunburst",
+  "choropleth",
+]);
+
+/** ADR-352 Phase 6 — 행 하나가 표식이면서 대상이 제 key 를 싣는 종류: 노드는 행 여럿이거나 접을 수 있는 것만 고른다. */
+const ROW_TARGET_KEYS: ReadonlySet<string> = new Set(["nodeTree", "nodeLink"]);
+/** 계산한 표식 (구간 · 묶음 · 칸) — 대상 id 가 key 이고 항목은 계산 값이다. */
+const DERIVED_TYPES: ReadonlySet<string> = new Set([
+  "histogram",
+  "ecdf",
+  "hexbin",
+]);
 
 /** 흐름 그림의 노드 대상 id 앞머리 (`network/links.ts`). */
 const NODE_TARGETS: Partial<Record<string, string>> = {
@@ -119,13 +132,16 @@ const NODE_TARGETS: Partial<Record<string, string>> = {
 export function chartSelectSpec(props: ChartProps): ChartSelectSpec {
   const form = chartActiveForm(props);
   // (scatter 의 columns 형태 — 행 × 값 열이 점 하나: key = [행 key, 열 이름]. parallel 의 값 열은 축이라 행 = 선.)
+  if (ROW_TARGET_KEYS.has(props.chartType))
+    return { kind: "row", targetKeys: true };
   if (form.rows === "row")
     return props.chartType === "scatter" && form.id === "columns"
       ? { kind: "row", byColumn: true }
       : { kind: "row" };
   if (form.rows === "sample") {
-    if (props.chartType === "beeswarm") return { kind: "row" };
-    if (props.chartType === "histogram") return { kind: "derived" };
+    if (props.chartType === "beeswarm" || props.chartType === "density2d")
+      return { kind: "row" };
+    if (DERIVED_TYPES.has(props.chartType)) return { kind: "derived" };
     return { kind: "group", roles: SELECT_ROLES[props.chartType] ?? [] };
   }
   if (form.key.length === 0) return { kind: "none" };
@@ -197,6 +213,10 @@ export const chartSelecting = (
 ): boolean =>
   props.selectionMode === "single" || props.selectionMode === "multiple";
 
+/** choropleth 의 표식 열 — 표식은 나라와 달리 행 하나가 항목이다. */
+const markerColumn = (props: ChartProps): string | null =>
+  props.chartType === "choropleth" ? fieldKey(props.longitudeField) : null;
+
 /**
  * `rows.duplicateKey` (warning) — 행 key 종류의 Chart 에서 key 열 값이 겹친다 (같은 값의 행은 같이 선택된다).
  * key 열 (`idKey`) 을 고르거나 선택을 켠 Chart 만 본다.
@@ -207,9 +227,12 @@ export function chartRowKeyDiagnostics(
 ): ChartDiagnostic[] {
   if (!inputProps.idKey && !chartSelecting(inputProps)) return [];
   const props = resolveChartRoleDefaults(inputProps, rows);
-  if (chartSelectSpec(props).kind !== "row") return [];
+  const lon = markerColumn(props);
+  if (chartSelectSpec(props).kind !== "row" && lon === null) return [];
   const seen = new Set<string>();
-  for (const key of chartRowKeys(props, rows)) {
+  for (const [i, key] of chartRowKeys(props, rows).entries()) {
+    // (나라의 행은 나라 코드로 고른다 — 행 key 는 표식만.)
+    if (lon !== null && readLabel(rows[i]!, lon) === "") continue;
     if (seen.has(key))
       return [
         {
@@ -246,6 +269,7 @@ export function chartTargetSelectKey(
     case "derived":
       return target.id;
     case "row": {
+      if (spec.targetKeys) return target.selectKey;
       if (spec.byColumn || target.rows.length === 0) return undefined;
       const key = rowKeys[target.rows[0]!];
       return target.rows.every((r) => rowKeys[r] === key) ? key : undefined;
@@ -492,7 +516,19 @@ function baseItemsOf(
       const valueCols = spec.byColumn
         ? (roleColumns(props, ["valueFields"]) ?? [])
         : [];
-      return rows.flatMap((row, i) => {
+      // (행 여럿을 가리키는 대상 (관계망의 노드) 을 골랐다 — 그 행들을 합친 항목 하나.)
+      const joined =
+        spec.targetKeys && want && targets
+          ? targets.flatMap((target) =>
+              target.selectKey !== undefined &&
+              want.has(target.selectKey) &&
+              target.rows.length > 0 &&
+              !target.rows.some((r) => keys[r] === target.selectKey)
+                ? [sameItem(props, rows, target)]
+                : [],
+            )
+          : [];
+      const own = rows.flatMap((row, i) => {
         if (!drawn(i)) return [];
         if (!spec.byColumn)
           return !want || want.has(keys[i]!) ? [{ ...row }] : [];
@@ -503,10 +539,14 @@ function baseItemsOf(
           ? [{ ...row }]
           : [];
       });
+      return joined.length ? [...own, ...joined] : own;
     }
     case "derived":
       return (targets ?? []).flatMap((target) =>
-        target.item && (!want || want.has(target.id))
+        target.item &&
+        (!want ||
+          want.has(target.id) ||
+          target.selectedBy?.some((key) => want!.has(key)))
           ? [{ ...target.item }]
           : [],
       );
@@ -532,18 +572,33 @@ function baseItemsOf(
       //  (breakdown §3). `"all"` 은 그린 표식 (흐름 · 잎) 만 — 아래 묶음.)
       const out: Record<string, unknown>[] = [];
       let rest = want;
-      if (want && targets && (spec.targetKeys || spec.nodeTargets)) {
+      // (choropleth 의 값은 행의 합이 아닐 수 있고 같은 나라의 표기가 갈린다 — `"all"` 도 그린 나라에서 읽는다.)
+      const drawnAll = !want && props.chartType === "choropleth";
+      if (
+        targets &&
+        (drawnAll || (want && (spec.targetKeys || spec.nodeTargets)))
+      ) {
         rest = new Set(want);
         for (const target of targets) {
           const key = target.selectKey;
-          if (key === undefined || !rest.has(key) || target.rows.length === 0)
+          if (
+            target.rows.length === 0 ||
+            (!drawnAll && (key === undefined || !rest.has(key)))
+          )
             continue;
           if (
             !spec.targetKeys &&
             !target.id.startsWith(spec.nodeTargets as string)
           )
             continue;
-          rest.delete(key);
+          // (표식의 key 는 행 key 라 겹칠 수 있다 — 같이 고른 것은 모두 항목이다.)
+          if (key !== undefined && !target.id.startsWith("marker-"))
+            rest.delete(key);
+          // (그린 값이 행의 합이 아니다 — 평균 · 첫 행을 쓴 나라.)
+          if (target.item) {
+            out.push({ ...target.item });
+            continue;
+          }
           const same = columns.filter((col) => {
             const first = readLabel(rows[target.rows[0]!] ?? {}, col);
             return target.rows.every(
@@ -575,6 +630,21 @@ function baseItemsOf(
   }
 }
 
+/** 대상의 행을 합친 항목 — 모든 행에서 같은 열과 더할 수 있는 값. */
+function sameItem(
+  props: ChartProps,
+  rows: readonly ChartRow[],
+  target: Pick<ChartTarget, "rows">,
+): Record<string, unknown> {
+  const own = target.rows.map((r) => rows[r] ?? {});
+  const add = additiveColumns(props, []);
+  const same = Object.keys(own[0] ?? {}).filter(
+    (col) =>
+      !add.includes(col) && own.every((row) => row[col] === own[0]![col]),
+  );
+  return mergedItem(rows, target.rows, same, add);
+}
+
 function groupRows(
   rows: readonly ChartRow[],
   columns: readonly string[],
@@ -589,12 +659,16 @@ function groupRows(
   return groups;
 }
 
-/** histogram 표본 구간의 항목 필드 (Decision 3 — 계산 값). */
+/** 계산 표식의 항목 필드 (Decision 3 — 계산 값). */
 export const CHART_DERIVED_ITEM_FIELDS = [
   "binStart",
   "binEnd",
   "count",
 ] as const;
+const DERIVED_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  ecdf: ["value", "share", "count"],
+  hexbin: ["x", "y", "count", "sum", "mean"],
+};
 
 /**
  * `!item` 의 필드 목록 (breakdown §4.2 · 리뷰 m4) — 그 Chart 의 항목이 갖는 열. runtime 의 항목 (`chartItemsOf`) 과
@@ -635,7 +709,9 @@ function baseItemFields(
     case "row":
       return [...sourceColumns];
     case "derived":
-      return [...CHART_DERIVED_ITEM_FIELDS];
+      return [
+        ...(DERIVED_FIELDS[props.chartType] ?? CHART_DERIVED_ITEM_FIELDS),
+      ];
     case "none": {
       const form = chartActiveForm(props);
       return unique([
@@ -648,6 +724,7 @@ function baseItemFields(
       return unique([
         ...groupColumns(props, roles),
         ...additiveColumns(props, roles),
+        ...(markerColumn(props) !== null ? sourceColumns : []),
       ]);
     }
   }

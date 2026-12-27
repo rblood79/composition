@@ -243,6 +243,35 @@ export interface ChartProps {
   tableView?: SpecChartProps["tableView"];
   exportAs?: SpecChartProps["exportAs"];
   exportScale?: SpecChartProps["exportScale"];
+  // ADR-352 Phase 6 — 새 종류 10.
+  longitudeField?: SpecChartProps["longitudeField"];
+  latitudeField?: SpecChartProps["latitudeField"];
+  uField?: SpecChartProps["uField"];
+  vField?: SpecChartProps["vField"];
+  directionField?: SpecChartProps["directionField"];
+  cellStat?: SpecChartProps["cellStat"];
+  hexSize?: SpecChartProps["hexSize"];
+  colorSteps?: SpecChartProps["colorSteps"];
+  colorEdges?: SpecChartProps["colorEdges"];
+  bandwidthY?: SpecChartProps["bandwidthY"];
+  treeLayout?: SpecChartProps["treeLayout"];
+  openDepth?: SpecChartProps["openDepth"];
+  collapsedNodes?: SpecChartProps["collapsedNodes"];
+  nodeToggle?: SpecChartProps["nodeToggle"];
+  moveNodes?: SpecChartProps["moveNodes"];
+  mapRegion?: SpecChartProps["mapRegion"];
+  graticule?: SpecChartProps["graticule"];
+  landDots?: SpecChartProps["landDots"];
+  mapZoom?: SpecChartProps["mapZoom"];
+  pointerTilt?: SpecChartProps["pointerTilt"];
+  stripedSeries?: SpecChartProps["stripedSeries"];
+  markerShape?: SpecChartProps["markerShape"];
+  markerPulse?: SpecChartProps["markerPulse"];
+  globeTurn?: SpecChartProps["globeTurn"];
+  centerLongitude?: SpecChartProps["centerLongitude"];
+  centerLatitude?: SpecChartProps["centerLatitude"];
+  coordinates?: SpecChartProps["coordinates"];
+  arrowLength?: SpecChartProps["arrowLength"];
   // ADR-352 Phase 2 — 가리킴 표시의 독립 설정 · 상세 툴팁 · 고정.
   guideLine?: SpecChartProps["guideLine"];
   guideWidth?: SpecChartProps["guideWidth"];

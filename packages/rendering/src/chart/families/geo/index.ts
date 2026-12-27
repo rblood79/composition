@@ -4,11 +4,13 @@
  * 가 이 chunk 에만 들어 다른 family 가 받지 않는다.
  *
  * reaviz 그대로 옮긴 것:
- * - 나라 = `countries-110m` 의 모든 나라 (남극 제외 — `renderCountry` 의 `id === "010"`), 칠 하나 (`fill` — reaviz
- *   기본 `rgba(255, 255, 255, 0.3)` → 격자 칠 역할 `grid`, meter 의 꺼진 칸 · gauge 트랙과 같은 테마 색), 선 없음.
+ * - 나라 = `countries-110m` 의 모든 나라 (남극 제외 — `renderCountry` 의 `id === "010"`), 칠 하나 (옅은 계열 색). 나라
+ *   사이의 경계선은 바탕에 가까운 역할 색 (`on-fill`) 이다 (ADR-352 Phase 6 — reaviz 는 선이 없다).
  * - 투영 = `projection` (mercator 기본 · natural earth), 화면 맞춤 · 가운데는 `projection.ts`.
  * - 표시점 = 반지름 3 (`MapMarker` `size` → 우리 `dotRadius`), 첫 팔레트 색 (`.marker { fill: var(--color-primary) }`),
  *   툴팁 = 이름 (`tooltip`).
+ *
+ * 표시점의 이름은 `showValueLabels` 를 켠 지도만 적는다 (`labels.ts`).
  *
  * 다르게 둔 것: 표시점의 차례로 커지며 나타나는 animation (`delay: index × 0.3`) 은 두지 않는다 (Canvas · DOM 같은
  * 그림 — 다른 family 의 점도 그렇다). 범위 밖 좌표 (경도 ±180 · 위도 ±90 밖) 는 빼고 진단 — reaviz 는 d3 가 내는
@@ -39,6 +41,7 @@ import {
 import { withRowPolicy } from "../rowPolicy";
 import type { ChartFamily } from "../types";
 import { SAMPLES } from "../geoSamples";
+import { markerLabels } from "./labels";
 import {
   fitWorld,
   projectPoint,
@@ -50,6 +53,7 @@ import { ANTARCTICA_ID, worldCountries } from "./world";
 /** 표시점 반지름 기본 (reaviz `MapMarker` `size`). */
 export const MAP_MARKER_RADIUS = 3;
 const MAP_LAND_OPACITY = 0.3;
+const MAP_BORDER = 0.6;
 
 export interface MapMarker {
   row: number;
@@ -154,6 +158,8 @@ export function mapScene(ctx: CategoryContext) {
       // 육지 = 옅은 계열 색 (격자 색은 바탕과 구분되지 않았다 — ADR-352 G-Visual). 표식은 같은 색 진하게.
       fillSeries: 0,
       fillOpacity: MAP_LAND_OPACITY,
+      strokePaint: "on-fill",
+      strokeWidth: MAP_BORDER,
     },
   ];
   const targets: ChartTarget[] = [];
@@ -175,6 +181,8 @@ export function mapScene(ctx: CategoryContext) {
       },
       fillSeries: 0,
       fillOpacity: 1,
+      strokePaint: "on-fill",
+      strokeWidth: 1,
     });
     targets.push({
       id,
@@ -192,6 +200,19 @@ export function mapScene(ctx: CategoryContext) {
       ],
     });
   });
+  if (ctx.props.showValueLabels)
+    marks.push(
+      ...markerLabels(
+        markers.map(({ label }, i) => ({
+          x: targets[i].x,
+          y: targets[i].y,
+          r: radius,
+          label,
+        })),
+        outer,
+        ctx.frame.fontSize,
+      ),
+    );
   return sceneOf(ctx, { marks, targets });
 }
 

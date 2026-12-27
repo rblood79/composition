@@ -42,7 +42,8 @@ describe("ADR-312 G2 — 역할 표 · 형태 (정적)", () => {
   it("제공 항목 전부 형태가 있고 형태마다 역할이 있다 · 역할은 표에 있다", () => {
     // 36 + reaviz 에만 있던 종류 (2026-12-01 — Bar List · Meter · Sonar · Radial Area · Radial Scatter · Venn · Word Cloud).
     //   + Radial Bar (5단계 D6 — reaviz `RadialBarChart`).
-    expect(CHART_DESCRIPTORS).toHaveLength(45);
+    //   + ADR-352 Phase 6 의 10 (통계 · 관계 · 공간).
+    expect(CHART_DESCRIPTORS).toHaveLength(55);
     for (const d of CHART_DESCRIPTORS) {
       expect(d.forms.length, d.paletteId).toBeGreaterThan(0);
       for (const form of d.forms) {
@@ -146,7 +147,15 @@ describe("ADR-312 G2 — 역할 표 · 형태 (정적)", () => {
     expect(chartTypesReading("dimension")).toContain("gauge");
     expect(chartTypesReading("dimension")).not.toContain("meter");
     expect(chartTypesReading("metric")).not.toContain("dumbbell");
-    expect(chartTypesReading("sizeField")).toEqual(["scatter"]);
+    // (ADR-352 Phase 6 — 측정값 · 풍속 · 크기.)
+    expect(chartTypesReading("sizeField")).toEqual([
+      "scatter",
+      "hexbin",
+      "vectorField",
+      "bubbleMap",
+      "routeMap",
+      "globe",
+    ]);
   });
 
   it("종류 · 형태별 라벨", () => {

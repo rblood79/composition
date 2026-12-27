@@ -49,6 +49,7 @@
     "generate:palette": "tsx scripts/generate-palette.ts",
     "validate:palette": "tsx scripts/generate-palette.ts --check",
     "generate:icons": "node scripts/extract-lucide-icons.mjs",
+    "generate:world": "node scripts/generate-world.mjs",
     "generate:css": "tsx scripts/generate-css.ts",
     "validate:sync": "tsx scripts/generate-css.ts --check",
     "generate:theme-colors": "tsx scripts/generate-theme-colors.ts",

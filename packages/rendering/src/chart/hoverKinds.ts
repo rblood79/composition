@@ -205,6 +205,8 @@ export function chartHoverPointOf(
     ? props.hoverPoint
     : undefined;
   if (own && own !== "auto") return own;
+  if (props.chartType === "ecdf" || props.chartType === "density2d")
+    return "dot";
   return spotlight || props.chartType === "line" || props.chartType === "area"
     ? "look"
     : "none";
@@ -275,6 +277,7 @@ export const CHART_LEGEND_VALUE_TYPES: ReadonlySet<ChartType> = new Set([
   "funnel",
   "sankey",
   "dumbbell",
+  "nodeLink",
 ]);
 /** 범례 진행 막대 (`legendBar`) 를 읽는 종류 — 비율이 뜻을 갖는 범례. */
 export const CHART_LEGEND_BAR_TYPES: ReadonlySet<ChartType> = new Set([

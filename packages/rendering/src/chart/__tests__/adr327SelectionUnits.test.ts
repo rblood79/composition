@@ -98,6 +98,16 @@ const eachRow = (unit: string, form = "group"): Unit => ({
   selectKey: ["$row"],
 });
 
+/** 표본 전체에서 계산하는 형태. */
+const sampled = (unit: string, kind: "row" | "derived"): Unit => ({
+  form: "group",
+  rows: "sample",
+  policyKey: [],
+  unit,
+  kind,
+  ...(kind === "row" ? { selectKey: ["$row"] as const } : {}),
+});
+
 const UNITS: Record<ChartType, readonly Unit[]> = {
   bar: cartesian(),
   line: cartesian(),
@@ -124,6 +134,18 @@ const UNITS: Record<ChartType, readonly Unit[]> = {
   ],
   radialScatter: [eachRow("점")],
   map: [eachRow("표시점")],
+  // ADR-352 Phase 6 — 계산한 계단 · 칸은 계산 값이 항목이고, 밀도는 원표본의 점을 고른다.
+  ecdf: [sampled("계단의 값 하나 (계산)", "derived")],
+  hexbin: [sampled("육각 칸 (계산)", "derived")],
+  density2d: [sampled("점", "row")],
+  vectorField: [eachRow("화살표"), eachRow("화살표", "bearing")],
+  nodeTree: [eachRow("노드")],
+  // (연결 = 행. 노드는 그 노드의 연결 여럿이라 제 key 를 싣는다.)
+  nodeLink: [eachRow("연결")],
+  choropleth: categoryValue("나라"),
+  bubbleMap: [eachRow("원")],
+  routeMap: [eachRow("경로")],
+  globe: [eachRow("표시점")],
   waterfall: [eachRow("단계")],
   candlestick: [eachRow("봉")],
   parallel: [eachRow("선", "columns")],
@@ -310,9 +332,9 @@ const UNITS: Record<ChartType, readonly Unit[]> = {
 const TYPES = Object.keys(CHART_FORMS) as ChartType[];
 
 describe("ADR-327 §3 — selection units (one row per type × form)", () => {
-  it("covers every Chart type (44 — 기존 7 + family 37, D6 radialColumn 포함)", () => {
+  it("covers every Chart type (54 — 기존 7 + family 47, ADR-352 Phase 6 의 10 포함)", () => {
     expect(Object.keys(UNITS).sort()).toEqual([...TYPES].sort());
-    expect(TYPES).toHaveLength(44);
+    expect(TYPES).toHaveLength(54);
   });
 
   it.each(TYPES)("%s — forms · row policy match `CHART_FORMS`", (type) => {

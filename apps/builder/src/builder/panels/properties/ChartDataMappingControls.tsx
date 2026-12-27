@@ -83,6 +83,7 @@ export const ChartDataMappingControls = memo(function ChartDataMappingControls({
     binned: t("chart.modeBinned"),
     ranked: t("chart.modeRanked"),
     pair: t("chart.modePair"),
+    bearing: t("chart.modeBearing"),
   };
   const modeIds: ChartDataMode[] = [
     ...forms.map((form) => form.id),

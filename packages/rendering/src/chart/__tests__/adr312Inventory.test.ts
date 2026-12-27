@@ -52,6 +52,12 @@ const ROLE_KEYS = [
   "lowerFields",
   "upperFields",
   "sizeField",
+  // ADR-352 Phase 6.
+  "longitudeField",
+  "latitudeField",
+  "uField",
+  "vField",
+  "directionField",
 ] as const;
 
 /**
@@ -300,6 +306,57 @@ const CURRENT: Record<string, Current> = {
   "chart-wordCloud": { columns: "category value", stored: "", rows: "sum" },
   // 행 = 표시점 (경도 · 위도 · 이름).
   "chart-map": { columns: "label category value", stored: "", rows: "row" },
+  // ADR-352 Phase 6 — 표본의 열도 역할의 기본 열 이름이라 저장할 역할이 없다.
+  "chart-ecdf": { columns: "value", stored: "", rows: "sample" },
+  "chart-hexbin": {
+    columns: "category value size",
+    stored: "",
+    rows: "sample",
+    legend: true,
+  },
+  "chart-density2d": { columns: "category value", stored: "", rows: "sample" },
+  "chart-vectorField": {
+    columns: "category value u v",
+    stored: "",
+    rows: "row",
+    legend: true,
+  },
+  "chart-nodeTree": {
+    columns: "target source series value",
+    stored: "",
+    rows: "row",
+  },
+  "chart-nodeLink": {
+    columns: "source target value series kind",
+    stored: "",
+    rows: "row",
+    legend: true,
+  },
+  "chart-choropleth": {
+    columns: "category value",
+    stored: "",
+    rows: "sum",
+    legend: true,
+  },
+  "chart-bubbleMap": {
+    columns: "label category value size series",
+    stored: "",
+    rows: "row",
+    legend: true,
+    seriesConfig: true,
+  },
+  "chart-routeMap": {
+    columns: "source target category value longitude latitude size series",
+    stored: "",
+    rows: "row",
+    legend: true,
+    seriesConfig: true,
+  },
+  "chart-globe": {
+    columns: "label category value size region",
+    stored: "",
+    rows: "row",
+  },
 };
 
 const size = { width: 480, height: 320 };

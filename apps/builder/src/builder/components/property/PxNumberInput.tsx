@@ -40,6 +40,8 @@ export function PxNumberInput({
       unitSuffix
       allowKeywords={false}
       allowEmptyReset
+      // (빈 값의 뜻을 placeholder 가 말하면 0 으로 채우지 않는다 — 「Auto」 가 0 에 가렸다.)
+      preserveEmptyValueOnUnitChange={placeholder !== ""}
       placeholder={placeholder}
       min={min}
       max={max}

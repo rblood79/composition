@@ -29,6 +29,9 @@ const LOADERS: Partial<Record<ChartFamilyId, Loader>> = {
   network: () => import("./network").then((module) => module.networkFamily),
   layers: () => import("./layers").then((module) => module.layersFamily),
   geo: () => import("./geo").then((module) => module.geoFamily),
+  plot: () => import("./plot").then((module) => module.plotFamily),
+  graph: () => import("./graph").then((module) => module.graphFamily),
+  atlas: () => import("./atlas").then((module) => module.atlasFamily),
   look: () => import("./look").then((module) => module.lookFamily),
 };
 

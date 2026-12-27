@@ -13,6 +13,7 @@ import type {
   ChartMetrics,
   ChartProps,
   ChartRow,
+  ChartSize,
   ChartTarget,
   ChartType,
 } from "./types";
@@ -38,10 +39,25 @@ const COMPUTED: ReadonlySet<ChartType> = new Set([
   "histogram",
   "box",
   "ridgeline",
+  "ecdf",
+  "hexbin",
 ]);
 
 /** 행의 이름이 범주 열의 값이 아닌 종류 (선 하나 = 계열 · 지도의 점). */
-const UNNAMED: ReadonlySet<ChartType> = new Set(["slope", "map"]);
+const UNNAMED: ReadonlySet<ChartType> = new Set([
+  "slope",
+  "map",
+  "ecdf",
+  "hexbin",
+  "density2d",
+  "vectorField",
+  "nodeTree",
+  "nodeLink",
+  "choropleth",
+  "bubbleMap",
+  "routeMap",
+  "globe",
+]);
 
 /** 넣지 못한 것이 있다는 진단. */
 const CUT: ReadonlySet<ChartDiagnostic["code"]> = new Set([
@@ -115,6 +131,8 @@ export function chartTable(
   rows: readonly ChartRow[],
   metrics: ChartMetrics,
   hiddenSeries?: readonly string[],
+  /** 화면의 크기 — 칸이 화면 px 로 정해지는 hexbin 만 읽는다 (칸을 줄이지 않는 종류라 표가 덜 싣지 않는다). */
+  drawn?: ChartSize,
 ): ChartTableData {
   const side = Math.max(1200, Math.min(rows.length, metrics.rowCap) * ROOM);
   const scene = computeChartScene(
@@ -127,7 +145,9 @@ export function chartTable(
       ...(given.drill ? { drill: { ...given.drill, press: false } } : {}),
     },
     rows,
-    { width: side, height: side },
+    given.chartType === "hexbin" && drawn
+      ? drawn
+      : { width: side, height: side },
     // (표식 · 점의 상한은 자리와 무관하게 줄인다 — 표는 그리지 않으므로 풀어 읽는다.)
     { ...metrics, markBudget: Infinity, pointBudget: Infinity },
     hiddenSeries ? { hiddenSeries } : {},

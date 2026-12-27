@@ -16,7 +16,13 @@ export {
   loadChartFamily,
   subscribeChartFamilies,
 } from "./families/registry";
-export type { ChartFamily } from "./families/types";
+export type {
+  ChartCamera,
+  ChartFamily,
+  ChartTurn,
+  ChartVisitInput,
+  ChartVisitKit,
+} from "./families/types";
 export {
   CHART_PAINT_FALLBACK_TOKENS,
   chartPaintToken,
@@ -66,7 +72,9 @@ export * from "./tableRows";
 export {
   chartCrumbBox,
   chartHoldGlyph,
+  chartMenuGlyph,
   chartRangeToolBoxes,
+  chartVisitToolBoxes,
   CHART_OVERVIEW_HANDLE,
   CHART_RANGE_TOOL_RADIUS,
   withRangeControlMarks,

@@ -851,6 +851,67 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     label: "Chord Diagram",
     icon: "Orbit",
   },
+  // ADR-352 Phase 6 — 통계 · 벡터 4, 관계 2, 공간 4.
+  {
+    type: "chart-ecdf",
+    category: "charts",
+    label: "ECDF Chart",
+    icon: "Percent",
+  },
+  {
+    type: "chart-hexbin",
+    category: "charts",
+    label: "Hexbin Chart",
+    icon: "Hexagon",
+  },
+  {
+    type: "chart-density2d",
+    category: "charts",
+    label: "2D Density Chart",
+    icon: "Droplets",
+  },
+  {
+    type: "chart-vectorField",
+    category: "charts",
+    label: "Vector Field",
+    icon: "Wind",
+  },
+  {
+    type: "chart-nodeTree",
+    category: "charts",
+    label: "Tree Chart",
+    icon: "Network",
+  },
+  {
+    type: "chart-nodeLink",
+    category: "charts",
+    label: "Network Chart",
+    icon: "Waypoints",
+  },
+  {
+    type: "chart-choropleth",
+    category: "charts",
+    label: "Choropleth Map",
+    icon: "MapPinned",
+  },
+  {
+    type: "chart-bubbleMap",
+    category: "charts",
+    label: "Bubble Map",
+    icon: "MapPin",
+  },
+  {
+    type: "chart-routeMap",
+    category: "charts",
+    label: "Route Map",
+    icon: "Route",
+  },
+  {
+    type: "chart-globe",
+    category: "charts",
+    label: "Globe",
+    icon: "Globe",
+  },
   {
     type: "Calendar",
     category: "dateTime",

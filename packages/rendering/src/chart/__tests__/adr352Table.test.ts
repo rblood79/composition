@@ -47,12 +47,13 @@ async function sampleOf(chartType: ChartType) {
     } as ChartProps,
   };
 }
+const SIZE = { width: 520, height: 360 };
 const table = (
   props: ChartProps,
   rows: readonly ChartRow[],
   hidden?: string[],
 ) => {
-  const own = chartTable(props, rows, CHART_DEFAULT_METRICS, hidden);
+  const own = chartTable(props, rows, CHART_DEFAULT_METRICS, hidden, SIZE);
   return {
     ...own,
     rows: Array.from({ length: own.count }, (_, i) => own.row(i)),
@@ -76,9 +77,10 @@ describe("표", () => {
       const drawn = computeChartScene(
         props,
         rows,
-        { width: 520, height: 360 },
+        SIZE,
         CHART_DEFAULT_METRICS,
-      ).targets!;
+        // (choropleth 는 데이터가 없는 나라도 이름을 말한다 — 표에 실을 값은 없다.)
+      ).targets!.filter((t) => t.rows.length > 0);
       const own = table(props, rows);
       expect(drawn.length).toBeGreaterThan(0);
       expect(own.count).toBeGreaterThanOrEqual(drawn.length);

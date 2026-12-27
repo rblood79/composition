@@ -26,7 +26,7 @@ const rows = [
 /** 아직 없는 종류 — P4 에서 `scatter` 가 들어오면 다른 문자열로 바꾼다 (미래 종류의 대역). */
 const unknown = {
   ...CHART_DEFAULT_PROPS,
-  chartType: "hexbin" as ChartType,
+  chartType: "ternary" as ChartType,
   dimension: "x",
   metric: "y",
 } satisfies ChartProps;
@@ -49,7 +49,7 @@ describe("ADR-217 G1 — 미지원 chartType 안전 경로", () => {
     expect(presentation.ok).toBe(false);
     expect(
       presentation.diagnostics.find((d) => d.code === "chartType.unsupported"),
-    ).toMatchObject({ severity: "error", value: "hexbin" });
+    ).toMatchObject({ severity: "error", value: "ternary" });
   });
 
   it("모델 · Canvas scene · DOM 데이터 모델이 throw 없이 설정 오류 상태를 돌려준다", () => {

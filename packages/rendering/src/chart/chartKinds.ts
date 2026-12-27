@@ -45,6 +45,8 @@ export {
   chartLiveMode,
   chartRangeToolsOn,
   chartToolsOn,
+  chartVisitMode,
+  chartVisitOn,
   chartSyncGroup,
   chartSyncRangeRole,
   CHART_RANGE_TOOLS_ROW,
@@ -172,6 +174,21 @@ const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
   ),
 ];
 
+/** ADR-352 Phase 6 — 값을 색 단계로 나누는 종류 · 평면 지도의 공용 옵션. */
+const STEP_OPTIONS: readonly (keyof ChartProps & string)[] = [
+  "colorSteps",
+  "colorEdges",
+];
+/** 색 단계 수의 상한 — 색을 칠하는 종류는 단계 역할 넷, 등고선은 선의 수다. 그림과 패널이 같이 쓴다. */
+export const chartColorStepsMax = (type: ChartProps["chartType"]) =>
+  type === "density2d" ? 16 : 4;
+const FLAT_MAP_OPTIONS: readonly (keyof ChartProps & string)[] = [
+  "projection",
+  "mapRegion",
+  "graticule",
+  "mapZoom",
+];
+
 /**
  * ADR-306 Phase 6 — 공통 옵션: 강조 (`highlight`) 는 강조할 항목이 있는 종류 전부 (gauge 는 값 하나라 없다
  * — ztd 도 없다). 범위 선택 · 동기화는 범주 축이 있는 line · area · bar · candlestick (실행 상태라 scene
@@ -188,6 +205,17 @@ const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set([
   "venn",
   // 표시점은 한 색 (reaviz `MapMarker` — 강조할 항목 없음).
   "map",
+  // ADR-352 Phase 6 — 강조는 가리킴이 한다.
+  "ecdf",
+  "hexbin",
+  "density2d",
+  "vectorField",
+  "nodeTree",
+  "nodeLink",
+  "choropleth",
+  "bubbleMap",
+  "routeMap",
+  "globe",
 ]);
 
 /**
@@ -209,6 +237,15 @@ export const LEGEND_FAMILY: ReadonlySet<ChartType> = new Set([
   "funnel",
   "sankey",
   "calendar",
+  "ecdf",
+  "hexbin",
+  "density2d",
+  "vectorField",
+  "nodeLink",
+  "choropleth",
+  "bubbleMap",
+  "routeMap",
+  "globe",
 ]);
 
 const VALUE_LABEL_FAMILY: ReadonlySet<ChartType> = new Set([
@@ -234,6 +271,15 @@ const VALUE_LABEL_FAMILY: ReadonlySet<ChartType> = new Set([
   "barList",
   // 영역 값 (reaviz `VennLabel`).
   "venn",
+  // 표식 · 노드의 이름.
+  "map",
+  "nodeTree",
+  "nodeLink",
+  "vectorField",
+  "choropleth",
+  "bubbleMap",
+  "routeMap",
+  "globe",
 ]);
 
 /**
@@ -250,6 +296,10 @@ const GRID_FAMILY: ReadonlySet<ChartType> = new Set([
   "beeswarm",
   "ridgeline",
   "candlestick",
+  "ecdf",
+  "hexbin",
+  "density2d",
+  "vectorField",
 ]);
 
 function commonOptions(
@@ -274,7 +324,7 @@ function commonOptions(
     ...(CHART_HISTORY_TYPES.has(row.chartType)
       ? (["liveCount", "liveSeconds"] as const)
       : []),
-    ...(["line", "area", "bar"].includes(row.chartType)
+    ...(["line", "area", "bar", "choropleth"].includes(row.chartType)
       ? (["plotPattern"] as const)
       : []),
     ...(row.chartType === "heatmap" ? (["cellWidth"] as const) : []),
@@ -670,6 +720,53 @@ export const CHART_KINDS: readonly ChartKind[] = [
     ],
   ),
   kind("chord", "Chord Diagram", ["padAngle", ...ARC_WIDTH_OPTIONS]),
+  // ── ADR-352 Phase 6.
+  kind("ecdf", "ECDF Chart", ["percentiles", "fillArea", "lineWidth"]),
+  kind("hexbin", "Hexbin Chart", ["cellStat", "hexSize", ...STEP_OPTIONS]),
+  kind("density2d", "2D Density Chart", [
+    "colorSteps",
+    "bandwidth",
+    "bandwidthY",
+    "showDots",
+    "dotRadius",
+  ]),
+  kind("vectorField", "Vector Field", [
+    "coordinates",
+    "arrowLength",
+    ...STEP_OPTIONS,
+  ]),
+  kind("nodeTree", "Tree Chart", [
+    "treeLayout",
+    "openDepth",
+    "collapsedNodes",
+    "nodeToggle",
+  ]),
+  kind("nodeLink", "Network Chart", ["moveNodes", "sizeRange", "linkOpacity"]),
+  kind("choropleth", "Choropleth Map", [
+    ...FLAT_MAP_OPTIONS,
+    "cellStat",
+    ...STEP_OPTIONS,
+    "stripedSeries",
+    "landDots",
+    "pointerTilt",
+    "markerShape",
+    "markerPulse",
+    "dotRadius",
+  ]),
+  kind("bubbleMap", "Bubble Map", [...FLAT_MAP_OPTIONS, "sizeRange"]),
+  kind("routeMap", "Route Map", [
+    ...FLAT_MAP_OPTIONS,
+    "sizeRange",
+    "dotRadius",
+  ]),
+  kind("globe", "Globe", [
+    "globeTurn",
+    "centerLongitude",
+    "centerLatitude",
+    "graticule",
+    "sizeRange",
+    "dotRadius",
+  ]),
 ];
 
 /** 모르는 종류는 bar 로 읽는다. */

@@ -1,7 +1,7 @@
 /**
- * 세계 나라 경계 — `world-atlas` 2.0.2 `countries-110m.json` (Natural Earth 1:110m, TopoJSON). reaviz `Map` story 가
- * 쓰는 것과 같은 파일이다 (`feature(geojson, geojson.objects.countries)`). 이 파일은 geo family chunk 에만 든다
- * (`registry.ts` 의 `import("./geo")`) — 첫 화면 번들 밖.
+ * 세계 나라 경계 — `world-atlas` 2.0.2 `countries-110m.json` (Natural Earth 1:110m, TopoJSON) 을 짧은 글자로 옮긴 것
+ * (`worldData.generated.ts`, 생성기 `scripts/generate-world.mjs` — 값 손실 없음). reaviz `Map` story 가 쓰는 것과 같은
+ * 파일이다. 지도를 그리는 family chunk 에만 든다 (`registry.ts`) — 첫 화면 번들 밖.
  *
  * 해석 (topojson-client `feature` 와 같은 결과): 호 (arc) 는 정수 차분 + `transform` (scale · translate) 으로 되돌리고,
  * 음수 호 번호 `~i` 는 거꾸로 읽고, 고리는 이어 붙인 호의 첫 점을 뺀다.
@@ -13,29 +13,21 @@
  *
  * 해석 · 자르기는 처음 쓸 때 한 번 (그림 크기와 무관) — 크기마다 하는 일은 투영의 선형 변환뿐이다.
  */
-import topology from "world-atlas/countries-110m.json";
+import {
+  WORLD_ARCS,
+  WORLD_SHAPES,
+  WORLD_TRANSFORM,
+} from "./worldData.generated";
 
-type Position = readonly [number, number];
-
-interface TopoGeometry {
-  type: string;
-  id?: string;
-  properties?: { name?: string };
-  arcs?: number[][] | number[][][];
-}
-
-interface Topology {
-  transform: { scale: [number, number]; translate: [number, number] };
-  arcs: number[][][];
-  objects: { countries: { geometries: TopoGeometry[] } };
-}
+export type Position = readonly [number, number];
 
 export interface WorldCountry {
-  /** ISO 3166-1 숫자 코드 (world-atlas `id`) — 남극 = "010". */
+  /** ISO 3166-1 숫자 코드 (world-atlas `id`) — 남극 = "010". 코드가 없는 곳 (N. Cyprus · Somaliland · Kosovo) 은 "". */
   id: string;
-  name: string;
   /** 경위도 (도) 고리들 — 날짜변경선에서 자른 뒤. */
-  rings: Position[][];
+  rings: readonly Position[][];
+  /** 자르기 전의 다각형 — 첫 고리 = 바깥, 나머지 = 구멍 (구 · 지역 자르기가 읽는다). */
+  polygons: readonly Position[][][];
 }
 
 /** 남극 — 그리지 않는다 (reaviz `Map` `renderCountry`). */
@@ -81,53 +73,54 @@ export function splitAntimeridian(ring: readonly Position[]): Position[][] {
   return [inside, outside].filter((r) => r.length >= 3);
 }
 
-function decode(topo: Topology): WorldCountry[] {
-  const [sx, sy] = topo.transform.scale;
-  const [tx, ty] = topo.transform.translate;
-  const arcs: Position[][] = topo.arcs.map((arc) => {
-    let x = 0;
-    let y = 0;
-    return arc.map(([dx, dy]) => {
-      x += dx;
-      y += dy;
-      return [x * sx + tx, y * sy + ty] as const;
-    });
-  });
-  const arcAt = (i: number): readonly Position[] =>
-    i < 0 ? arcs[~i].slice().reverse() : arcs[i];
-  const ringOf = (indexes: readonly number[]): Position[] => {
-    const out: Position[] = [];
-    indexes.forEach((index, k) => {
-      const points = arcAt(index);
-      out.push(...(k === 0 ? points : points.slice(1)));
-    });
-    return out;
-  };
-  const countries: WorldCountry[] = [];
-  for (const geometry of topo.objects.countries.geometries) {
-    const polygons =
-      geometry.type === "Polygon"
-        ? [geometry.arcs as number[][]]
-        : geometry.type === "MultiPolygon"
-          ? (geometry.arcs as number[][][])
-          : [];
-    const id = String(geometry.id ?? "");
-    const rings: Position[][] = [];
-    for (const polygon of polygons)
-      for (const ring of polygon) {
-        const points = ringOf(ring);
-        if (id === ANTARCTICA_ID) rings.push(points);
-        else rings.push(...splitAntimeridian(points));
-      }
-    countries.push({ id, name: geometry.properties?.name ?? "", rings });
+/** `generate-world.mjs` 의 가변 길이 46진 글자 → 정수. */
+function decodeArc(text: string): Position[] {
+  const [sx, sy, tx, ty] = WORLD_TRANSFORM;
+  const out: Position[] = [];
+  const at = [0, 0];
+  let axis = 0;
+  let value = 0;
+  let unit = 1;
+  for (let i = 0; i < text.length; i++) {
+    const digit = text.charCodeAt(i) - 35;
+    value += (digit % 46) * unit;
+    unit *= 46;
+    if (digit >= 46) continue;
+    at[axis] += value % 2 ? -(value + 1) / 2 : value / 2;
+    if (axis) out.push([at[0] * sx + tx, at[1] * sy + ty]);
+    axis = 1 - axis;
+    value = 0;
+    unit = 1;
   }
-  return countries;
+  return out;
+}
+
+function decode(): WorldCountry[] {
+  const arcs = WORLD_ARCS.split(" ").map(decodeArc);
+  const ringOf = (text: string): Position[] =>
+    text.split(",").flatMap((index, k) => {
+      const i = Number(index);
+      const points = i < 0 ? arcs[~i].slice().reverse() : arcs[i];
+      return k === 0 ? points : points.slice(1);
+    });
+  return WORLD_SHAPES.split(";").map((shape) => {
+    const [id, own] = shape.split(":");
+    const polygons = own
+      .split("+")
+      .map((polygon) => polygon.split("/").map(ringOf));
+    const rings = polygons.flat();
+    return {
+      id,
+      polygons,
+      rings: id === ANTARCTICA_ID ? rings : rings.flatMap(splitAntimeridian),
+    };
+  });
 }
 
 let cache: readonly WorldCountry[] | null = null;
 
 /** 나라 177 (남극 포함 — 그릴 때 뺀다). 처음 부를 때 한 번 해석한다. */
 export function worldCountries(): readonly WorldCountry[] {
-  cache ??= decode(topology as unknown as Topology);
+  cache ??= decode();
   return cache;
 }

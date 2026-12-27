@@ -152,6 +152,16 @@ export const CHART_LAYER_BASES = {
   bullet: no("fixedCombination"),
   radial: no("invertedPolar"),
   map: no("geo"),
+  ecdf: no("distribution"),
+  hexbin: no("distribution"),
+  density2d: no("distribution"),
+  vectorField: no("otherAxes"),
+  nodeTree: no("noAxes"),
+  nodeLink: no("noAxes"),
+  choropleth: no("geo"),
+  bubbleMap: no("geo"),
+  routeMap: no("geo"),
+  globe: no("geo"),
 } as const satisfies Record<ChartType, ChartLayerBase>;
 
 /** 이 종류가 지금 레이어를 받는 base 인가 — 받으면 그 묶음과 레이어 종류, 아니면 null. */

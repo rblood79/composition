@@ -41,7 +41,12 @@ function sample(type: FamilyChartType): {
   const family = getChartFamily(CHART_FAMILY_OF[type])!;
   const { highlight: _highlight, ...props } = family.sampleProps(type);
   return {
-    props: { chartType: type, ...props } as ChartProps,
+    props: {
+      chartType: type,
+      ...props,
+      // (고르는 것은 원표본의 점이다 — 점을 끄면 묶음을 가리키기만 한다.)
+      ...(type === "density2d" ? { showDots: true } : {}),
+    } as ChartProps,
     rows: family.sample(type),
   };
 }
@@ -121,6 +126,10 @@ const UNITLESS: Partial<Record<FamilyChartType, (mark: Mark) => boolean>> = {
   heatmap: (mark) => mark.kind === "path" && mark.fillGradient !== undefined,
   // 육지 — 데이터가 아닌 바탕 (옅은 계열 색).
   map: (mark) => mark.kind === "path" && mark.fillOpacity !== 1,
+  bubbleMap: (mark) => mark.kind === "path" && mark.fillPaint === "step-0",
+  routeMap: (mark) => mark.kind === "path" && mark.fillPaint === "step-0",
+  globe: (mark) =>
+    mark.kind === "path" && !mark.brighten && (mark.fillOpacity ?? 1) < 1,
 };
 
 /** 기본 sample 이 끈 표식 (옵션으로만 그린다) — 같은 불변식. */

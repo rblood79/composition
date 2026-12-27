@@ -135,7 +135,8 @@ describe("ADR-327 — the Chart plot area's D1 list · the hosts", () => {
       (file) =>
         /\.tsx?$/.test(file) &&
         !file.includes(".test.") &&
-        file !== "chartPanZoom.ts",
+        file !== "chartPanZoom.ts" &&
+        file !== "explore/chartVisitInput.ts",
     );
     const reads = (text: string) =>
       /onWheel|"wheel"|metaKey|ctrlKey/.test(text);
@@ -186,6 +187,57 @@ describe("ADR-327 — the Chart plot area's D1 list · the hosts", () => {
         ),
       ).toEqual([]);
     }
+  });
+
+  it("9 · the visitor's move is one input module and RAC controls (ADR-352 Phase 6)", () => {
+    const input = code("explore/chartVisitInput.ts");
+    expect(uniq(input.match(/addEventListener\("[a-z]+"/g))).toEqual(
+      [
+        "keydown",
+        "lostpointercapture",
+        "pointercancel",
+        "pointerdown",
+        "pointermove",
+        "pointerup",
+        "touchstart",
+        "wheel",
+      ].map((type) => `addEventListener("${type}"`),
+    );
+    expect(uniq(input.match(/\.key !== "\w+"|\.key === "\w+"/g))).toEqual([
+      '.key !== "Escape"',
+    ]);
+    expect(input).toContain("event.ctrlKey || event.metaKey");
+    expect(input).not.toMatch(/role=|aria-|setAttribute|shiftKey|altKey/);
+
+    const visit = code("explore/ChartVisit.tsx");
+    for (const tag of [
+      "<Toolbar",
+      "<Button",
+      "<ToggleButton",
+      "<MenuTrigger",
+      "<Popover",
+      "<Dialog",
+      "<ListBox",
+    ])
+      expect(visit).toContain(tag);
+    // (The plot's press is the hook's own action path — only with selection · action · pin all off.)
+    expect(visit).toContain("{ onAction: enter }");
+    expect(visit).toMatch(/=== "none" &&\s*!onAction &&\s*tooltipPin !== true/);
+    // (The arrows move a node on the dialog's direction Buttons — RAC's own `onKeyDown`, nowhere else.)
+    expect(visit.match(/onKeyDown/g)).toHaveLength(1);
+    expect(uniq(visit.match(/"Arrow\w+"/g))).toEqual([
+      '"ArrowDown"',
+      '"ArrowLeft"',
+      '"ArrowRight"',
+      '"ArrowUp"',
+    ]);
+    expect(visit).not.toMatch(
+      /onPointer|onClick|tabIndex|setAttribute|addEventListener|role=/,
+    );
+    expect(uniq(visit.match(/(?<![-a-z])aria-[a-z]+(?==)/g))).toEqual([
+      "aria-hidden",
+      "aria-label",
+    ]);
   });
 
   it("6 · the Table's link reads the pointer and the focus only", () => {

@@ -149,7 +149,7 @@ describe("Map — reaviz 스냅샷 대조 (500 × 350)", () => {
       });
 
       it("Fiji — 날짜변경선에서 잘린 세 고리가 reaviz 와 같은 점", () => {
-        const fiji = worldCountries().find((c) => c.name === "Fiji")!;
+        const fiji = worldCountries().find((c) => c.id === "242")!;
         const mine = fiji.rings.map((ring) =>
           ring.map(([lon, lat]) => projectPoint(fit, lon, lat) as Pt),
         );
@@ -159,7 +159,7 @@ describe("Map — reaviz 스냅샷 대조 (500 × 350)", () => {
       });
 
       it("Russia 14 고리 · 고리 첫 점 · Brazil 첫 점이 그린 path 에 있다", () => {
-        const russia = worldCountries().find((c) => c.name === "Russia")!;
+        const russia = worldCountries().find((c) => c.id === "643")!;
         expect(russia.rings).toHaveLength(14);
         for (const p of [...oracle.russiaFirst, oracle.brazilFirst])
           expect(

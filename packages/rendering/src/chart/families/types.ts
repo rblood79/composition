@@ -9,6 +9,7 @@ import type {
   ChartRow,
   ChartScene,
   ChartSize,
+  ChartVisitView,
   FamilyChartType,
 } from "../types";
 
@@ -40,6 +41,52 @@ export interface ChartFamily {
   layerItems?: ChartLayerItems;
   /** ADR-352 Phase 4 — 마지막 값 · 증감 색 · 바탕 무늬의 그림 (`look` 만). */
   look?: typeof import("../marks/live");
+  /** ADR-352 Phase 6 — 방문자 조작의 계산 (`atlas` · `graph`). DOM 은 이것만 부르고 투영 · 배치를 다시 풀지 않는다. */
+  visit?: ChartVisitKit;
+}
+
+/** 그림을 그린 것과 같은 입력 — `props.visit` 에 지금 자리가 들어 있다. */
+export type ChartVisitInput = readonly [
+  props: ChartProps,
+  rows: readonly ChartRow[],
+  size: ChartSize,
+  metrics: ChartMetrics,
+];
+export type ChartCamera = NonNullable<ChartVisitView["camera"]>;
+export type ChartTurn = NonNullable<ChartVisitView["turn"]>;
+
+export interface ChartVisitKit {
+  /** 평면 지도 — 처음 자리 (지역 맞춤). */
+  home?: (...input: ChartVisitInput) => ChartCamera;
+  /** 그림 px 만큼 끈 자리. */
+  pan?: (dx: number, dy: number, ...input: ChartVisitInput) => ChartCamera;
+  /** `at` (그림 px) 의 땅이 제자리에 남게 확대한 자리. 없으면 가운데. */
+  zoom?: (
+    factor: number,
+    at: { x: number; y: number } | undefined,
+    ...input: ChartVisitInput
+  ) => ChartCamera;
+  /** 대상 (나라 · 표식) 에 맞춘 자리. */
+  focus?: (
+    targetId: string,
+    ...input: ChartVisitInput
+  ) => ChartCamera | undefined;
+  /** 지구본 — 그림 px 만큼 끌어 돌린 자리. */
+  turn?: (dx: number, dy: number, ...input: ChartVisitInput) => ChartTurn;
+  /** 관계망 — 노드마다 지금 자리 (그림 영역의 비율) 와 이름. */
+  nodes?: (
+    ...input: ChartVisitInput
+  ) => readonly { key: string; label: string; at: readonly [number, number] }[];
+  /** 트리 — 자식이 있는 노드 전부 (접혀 안 보이는 것도, 트리 순서) 와 지금 접혔는지. */
+  branches?: (
+    ...input: ChartVisitInput
+  ) => readonly { key: string; label: string; closed: boolean }[];
+  /** 그 px 자리의 비율 (그림 영역 안으로 묶는다). */
+  nodeAt?: (
+    x: number,
+    y: number,
+    ...input: ChartVisitInput
+  ) => readonly [number, number];
 }
 
 export type ChartLayerItems = (

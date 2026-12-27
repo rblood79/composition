@@ -82,9 +82,18 @@ export function ChartTable({
             field,
             place.series.map((own) => own.label),
           )
-        : chartTable(props, rows, metrics, view.hiddenSeries),
+        : chartTable(props, rows, metrics, view.hiddenSeries, size),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hiddenKey: 숨긴 계열의 내용
-    [props, rows, metrics, field, place, hiddenKey],
+    [
+      props,
+      rows,
+      metrics,
+      field,
+      place,
+      hiddenKey,
+      // (화면 크기로 칸이 정해지는 종류만.)
+      props.chartType === "hexbin" ? size : null,
+    ],
   );
   const [asked, setPage] = useState(0);
   const last = Math.max(0, Math.ceil(table.count / PAGE) - 1);

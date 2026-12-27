@@ -33,7 +33,12 @@ import {
   PanelTop,
   type LucideIcon,
 } from "lucide-react";
-import { CHART_TYPES, chartTypesReading } from "@composition/rendering";
+import {
+  CHART_TYPES,
+  chartColorStepsMax,
+  chartTypesReading,
+  type ChartProps,
+} from "@composition/rendering";
 import {
   useCatalogRevision,
   useCatalogWorkspace,
@@ -125,6 +130,12 @@ const UNIT_HINTS: Readonly<Record<string, FieldEditor>> = {
   tilePaddingOuter: px(),
   tilePaddingTop: px(),
   wordPadding: px(),
+  // 비우면 차트의 크기 · 표본 · 트리의 깊이에서 정한다 — 슬라이더는 최솟값을 고른 것처럼 보였다.
+  hexSize: px({ min: 4, placeholder: "Auto" }),
+  arrowLength: px({ min: 4, placeholder: "Auto" }),
+  bandwidth: { type: "number", span: "half", placeholder: "Auto" },
+  bandwidthY: { type: "number", span: "half", placeholder: "Auto" },
+  openDepth: { type: "number", span: "half", placeholder: "All" },
   padAngle: suffixed("°"),
   glowOpacity: suffixed("%"),
   // (글자 단위는 화면 언어를 따른다 — 아래에서 번역한다.)
@@ -568,8 +579,14 @@ export function chartPanelControls({
                 // 계약의 범위로 자른다 — 「Full」 단계는 그 칸의 최대값이 된다.
                 max: hint.max ?? field.max,
               }
-            : hint.type === "number" && hint.suffix
-              ? { ...hint, suffix: term(hint.suffix) }
+            : hint.type === "number"
+              ? {
+                  ...hint,
+                  ...(hint.suffix ? { suffix: term(hint.suffix) } : undefined),
+                  ...(hint.placeholder
+                    ? { placeholder: term(hint.placeholder) }
+                    : undefined),
+                }
               : hint,
       };
       // Style 탭의 선 모양과 같은 순서 (실선 · 파선).
@@ -632,6 +649,20 @@ export function chartPanelControls({
     if (/^barRadius(Top|Bottom)/.test(field.key))
       return { ...field, editorHidden: true };
     if (PERCENT_SLIDERS.has(field.key)) return { ...field, unit: "%" };
+    // 넘친 저장값 (다른 종류에서 온 단계 수) 도 그림이 쓰는 수로 보인다.
+    if (field.key === "colorSteps") {
+      const max = chartColorStepsMax(
+        byKey.get("chartType")?.currentValue as ChartProps["chartType"],
+      );
+      const steps = field.currentValue;
+      return {
+        ...field,
+        max,
+        ...(typeof steps === "number" && steps > max
+          ? { currentValue: max }
+          : undefined),
+      };
+    }
     if (
       field.key === "valueLabelPosition" ||
       field.key === "rangeLinePosition"

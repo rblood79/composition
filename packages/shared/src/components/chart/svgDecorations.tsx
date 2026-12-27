@@ -969,6 +969,7 @@ export function renderMark(
             {...focus}
             {...hot}
             key={key}
+            {...(mark.pulse ? { "data-chart-pulse": "" } : {})}
             d={mark.d}
             fill={
               // ADR-306 — paint 역할 칠 (Skia `paintToken` 과 같은 우선순위 — 마지막에 덮는다).

@@ -61,7 +61,17 @@ export type FamilyChartType =
   | "radialColumn"
   | "venn"
   | "wordCloud"
-  | "map";
+  | "map"
+  | "ecdf"
+  | "hexbin"
+  | "density2d"
+  | "vectorField"
+  | "nodeTree"
+  | "nodeLink"
+  | "choropleth"
+  | "bubbleMap"
+  | "routeMap"
+  | "globe";
 export type ChartType = SeriesChartType | FamilyChartType;
 /**
  * ADR-217 P1 — 값 목록 (validator 가 알 수 없는 종류를 진단 `chartType.unsupported` 로 낸다).
@@ -86,6 +96,10 @@ export type ChartFamilyId =
   | "network"
   // 2026-12-01 — Map (나라 경계 데이터가 큰 chunk 라 따로).
   | "geo"
+  // ADR-352 Phase 6 — 새 종류 10. 기존 묶음에 넣지 않는다: 그 종류를 쓰지 않는 문서가 받지 않게 (ADR-353).
+  | "plot"
+  | "graph"
+  | "atlas"
   // 차트 종류가 아니다 — 직교 · radar 차트에 얹는 표식 레이어의 조립 (레이어가 있는 차트만 받는다, ADR-352 Phase 2).
   | "layers"
   // 이것도 종류가 아니다 — 마지막 값 · 증감 색 · 바탕 무늬 (`marks/live.ts`, 켠 차트만 받는다 — ADR-352 Phase 4).
@@ -135,6 +149,17 @@ export const CHART_FAMILY_OF = {
   venn: "network",
   wordCloud: "network",
   map: "geo",
+  // ADR-352 Phase 6.
+  ecdf: "plot",
+  hexbin: "plot",
+  density2d: "plot",
+  vectorField: "plot",
+  nodeTree: "graph",
+  nodeLink: "graph",
+  choropleth: "atlas",
+  bubbleMap: "atlas",
+  routeMap: "atlas",
+  globe: "atlas",
 } as const satisfies Record<FamilyChartType, ChartFamilyId>;
 
 export const FAMILY_CHART_TYPES = Object.keys(
@@ -218,7 +243,9 @@ export type ChartDataMode =
   /** ADR-312 — bump: 순위 열을 그대로 */
   | "ranked"
   /** ADR-312 — slope: 항목마다 앞 · 뒤 두 값 */
-  | "pair";
+  | "pair"
+  /** ADR-352 Phase 6 — vectorField: 방위 · 속력 (없으면 u · v 성분) */
+  | "bearing";
 
 /**
  * 시리즈 팔레트 id. `categorical` = rule `chart.series` (Theme Accent 프리셋 전체),
@@ -322,7 +349,13 @@ export type ChartDiagnosticCode =
   // ADR-306 Phase 5 — 흐름의 순환 (sankey — 되돌아가는 연결은 열 계산에서 뺀다).
   | "links.cycle"
   // ADR-352 Phase 2 — 비교 값은 계열 하나 또는 쌓은 막대에서만 뜻이 맞는다.
-  | "previous.needsWhole";
+  | "previous.needsWhole"
+  // ADR-352 Phase 6 — 관계 · 공간 입력 (부모가 없는 노드 · 순환 · 모르는 나라 코드 · 범위 밖 좌표 · 격자 해상도).
+  | "tree.orphan"
+  | "tree.cycle"
+  | "geo.unknownCountry"
+  | "bandwidth.invalid"
+  | "budget.gridCoarse";
 
 /**
  * 표시 설정 진단 (`resolveChartPresentation` 이 만든다). `error` 는 설정 오류 상태 —
@@ -983,6 +1016,88 @@ export interface ChartProps {
   everyTarget?: boolean;
   /** 드릴다운의 지금 자리 — DOM host 의 뷰 상태 (저장하지 않는다). */
   drill?: ChartDrillView;
+  // ── ADR-352 Phase 6 — 새 종류 10 의 역할 · 설정.
+  /** 둘째 좌표 — route map 의 도착지, choropleth 의 표식. */
+  longitudeField?: string;
+  latitudeField?: string;
+  /** 벡터의 동쪽 · 북쪽 성분 (vector field). */
+  uField?: string;
+  vField?: string;
+  /** 향하는 방위 (vector field `bearing` — 북쪽 0°, 시계 방향). */
+  directionField?: string;
+  /** 칸 하나에 모인 값의 통계 (hexbin — 기본 count, choropleth — 같은 나라의 행이 여럿일 때. 비면 첫 행 + 진단). */
+  cellStat?: "count" | "sum" | "mean";
+  /** 육각 칸의 반지름 px (hexbin). */
+  hexSize?: number;
+  /** 색 · 등고선의 단계 수 (hexbin · choropleth · vector field 2 ~ 4, density 2 ~ 16). */
+  colorSteps?: number;
+  /** 색 단계의 경계값 — 비면 분위로 나눈다 (hexbin · choropleth · vector field). */
+  colorEdges?: readonly (number | string)[];
+  /** 세로 대역폭 (density — 가로는 `bandwidth`). 비면 표본에서 정한다. */
+  bandwidthY?: number;
+  treeLayout?: ChartTreeLayout;
+  /** 처음에 펴 두는 단계 수 (node tree — 비면 끝까지). */
+  openDepth?: number;
+  /** 처음에 접어 두는 노드의 key (node tree). */
+  collapsedNodes?: readonly string[];
+  /** 가지를 눌러 접고 편다 (node tree). */
+  nodeToggle?: boolean;
+  /** 노드를 끌거나 「노드 이동」 대화상자로 옮긴다 (node link). */
+  moveNodes?: boolean;
+  mapRegion?: ChartMapRegion;
+  /** 위경선 간격 (도). */
+  graticule?: "none" | "10" | "20" | "30";
+  /** 육지를 육각 점 격자로 그린다 (choropleth). */
+  landDots?: boolean;
+  /** 확대 · 이동 버튼, Ctrl / Cmd + 휠, 끌기, 지역 눌러 확대. */
+  mapZoom?: boolean;
+  /** 포인터를 따라 지도가 살짝 기운다 (choropleth — DOM 만). */
+  pointerTilt?: boolean;
+  /** 빗금으로 칠하는 상태의 이름 (choropleth 의 `color`). */
+  stripedSeries?: readonly string[];
+  markerShape?: ChartMarkerShape;
+  /** 표식의 맥박 (choropleth — DOM 만, 동작 줄이기에서는 멈춘 고리). */
+  markerPulse?: boolean;
+  /** 끌기 · 버튼으로 돌린다 (globe). */
+  globeTurn?: boolean;
+  /** 처음 보는 가운데 (globe). */
+  centerLongitude?: number;
+  centerLatitude?: number;
+  /** 좌표의 뜻 (vector field) — `geographic` 은 경위도로 읽고 눈금에 방위를 붙인다. */
+  coordinates?: "plain" | "geographic";
+  /** 가장 큰 벡터의 화살표 길이 px (vector field). */
+  arrowLength?: number;
+  /** 방문자가 옮긴 자리 — DOM host 의 뷰 상태 (저장하지 않는다). */
+  visit?: ChartVisitView;
+}
+
+export type ChartTreeLayout = "horizontal" | "vertical" | "radial";
+export type ChartMapRegion =
+  | "world"
+  | "data"
+  | "africa"
+  | "asia"
+  | "europe"
+  | "northAmerica"
+  | "southAmerica"
+  | "oceania";
+export type ChartMarkerShape =
+  "circle" | "pin" | "square" | "diamond" | "triangle" | "auto";
+
+/** ADR-352 Phase 6 — 방문자가 옮긴 자리. 표 · 내려받기도 이 값을 읽는다. */
+export interface ChartVisitView {
+  /** 평면 지도 — 배율과 가운데 (경위도). */
+  camera?: { zoom: number; longitude: number; latitude: number };
+  /** 포인터를 따라 기운 각도 (`pointerTilt`) — 자리 위에 더한다. */
+  tilt?: { longitude: number; latitude: number };
+  /** 지구본의 가운데. */
+  turn?: { longitude: number; latitude: number };
+  /** 옮긴 노드의 자리 — 그림 영역의 비율 (0 ~ 1). */
+  nodes?: Readonly<Record<string, readonly [number, number]>>;
+  /** 접은 노드의 key — 있으면 (비었어도) 처음 접힘 대신 이 값. */
+  closed?: readonly string[];
+  /** 누르면 접히는 그림이다 (node tree) — 접을 수 없는 노드는 선택 key 를 싣지 않는다. */
+  press?: boolean;
 }
 
 export type ChartExportAs = "none" | "svg" | "png" | "both";
@@ -1442,6 +1557,8 @@ export interface PathFillGradient {
 
 export interface PathMark extends MarkSelection {
   kind: "path";
+  /** 표식의 맥박 고리 (`markerPulse`) — DOM 이 움직이고 Canvas · 동작 줄이기는 멈춘 고리다. */
+  pulse?: true;
   /**
    * 차트 hover 강조 (reaviz `Bar` · `PieArc` · `TreeMapRect` · `HeatmapCell` 대조, 사용자 2026-11-30) — 이 mark 가
    * 밝아지는 가리킨 대상 (`ChartTarget.id`) 목록. 대상을 가리키는 동안 DOM 이 Recharts 막대 · 호와 같은 밝기 filter
@@ -1899,7 +2016,9 @@ export interface ChartTarget {
    * `CHART_MARK_LINE` 과 같은 모양). 그림 하나가 아니라 범주 열을 가리키는 선 · 흐름 종류 (sparkline · stream · bump).
    * scene mark 가 아니다 — Canvas 에는 hover 가 없다.
    */
-  guide?: { y0: number; y1: number; paint?: ChartPaintRole };
+  guide?: { y0: number; y1: number; paint?: ChartPaintRole; solid?: true };
+  /** 가리키면 DOM 이 이 path 를 축 색으로 두른다 (hexbin 의 칸). */
+  ring?: string;
   /** ADR-352 Phase 2 — 이 대상이 속한 범례 항목 (`LegendItem.focusKey`) — 없으면 툴팁 줄의 색 번호. */
   legendKeys?: readonly number[];
   /**
@@ -1981,4 +2100,8 @@ export const CHART_LEGEND_TOGGLE_FAMILY_TYPES: readonly ChartType[] = [
   "radialArea",
   "radialScatter",
   "radialColumn",
+  "ecdf",
+  "density2d",
+  "bubbleMap",
+  "routeMap",
 ];

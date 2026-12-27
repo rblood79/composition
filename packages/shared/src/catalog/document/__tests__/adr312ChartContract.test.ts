@@ -94,6 +94,7 @@ describe("ADR-312 Phase 2 — Chart 저장 계약 (contract 69)", () => {
       ["histogram", "binned"],
       ["bump", "ranked"],
       ["slope", "pair"],
+      ["vectorField", "bearing"],
     ])
       expect(
         () =>

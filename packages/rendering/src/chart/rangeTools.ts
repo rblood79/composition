@@ -8,9 +8,11 @@ import {
   chartHoldOn,
   chartRangeToolsOn,
   chartToolsOn,
+  chartVisitMode,
   chartSyncRangeRole,
   CHART_RANGE_TOOLS_ROW,
   type ChartToolProps,
+  type ChartVisitMode,
 } from "./brushKinds";
 import { roundRectPath } from "./families/shapes";
 import { r2 } from "./scales";
@@ -49,7 +51,15 @@ export type ChartRangeTool =
   | "hold"
   | "table"
   | "svg"
-  | "png";
+  | "png"
+  // ADR-352 Phase 6 — 방문자가 그림을 옮기는 도구.
+  | "home"
+  | "menu"
+  | "move"
+  | "west"
+  | "east"
+  | "north"
+  | "south";
 
 export interface ChartRangeToolBox extends Rect {
   tool: ChartRangeTool;
@@ -74,6 +84,9 @@ const GLYPHS: readonly (readonly [ChartRangeTool, string])[] = [
 type ToolProps = ChartToolProps &
   Pick<ChartProps, "dimensionScale" | "tooltipPin" | "showTooltip">;
 
+const toolWidth = (text: string, fontSize: number) =>
+  Math.max(TOOL_H, Math.round(text.length * fontSize * 0.62) + 14);
+
 /** 도구 줄의 버튼 자리 — 오른쪽 정렬. 자리가 모자라면 긴 기간 버튼부터 뺀다 (전체 · 확대 버튼은 남긴다). */
 export function chartRangeToolBoxes(
   props: ToolProps,
@@ -93,8 +106,7 @@ export function chartRangeToolBoxes(
       ? Math.max(pad.right, TOOL_H + TOOL_GAP)
       : pad.right;
   const room = size.width - pad.left - right;
-  const wide = (text: string) =>
-    Math.max(TOOL_H, Math.round(text.length * metrics.fontSize * 0.62) + 14);
+  const wide = (text: string) => toolWidth(text, metrics.fontSize);
   const unit =
     props.dimensionScale === "time" || props.chartType === "candlestick"
       ? "D"
@@ -129,6 +141,55 @@ export function chartRangeToolBoxes(
   return list.map((own) => {
     const w = wide(own.text);
     const box = { ...own, x: r2(x), y: r2(y), w, h: TOOL_H };
+    x += w + TOOL_GAP;
+    return box;
+  });
+}
+
+const VISIT_TOOLS: Readonly<
+  Record<ChartVisitMode, readonly (readonly [ChartRangeTool, string])[]>
+> = {
+  map: [
+    ["home", "All"],
+    ["out", "−"],
+    ["in", "+"],
+    ["pan", "↔"],
+    ["menu", ""],
+  ],
+  turn: [
+    ["home", "Reset"],
+    ["west", "←"],
+    ["east", "→"],
+    ["north", "↑"],
+    ["south", "↓"],
+  ],
+  nodes: [
+    ["home", "Reset"],
+    ["move", "Move"],
+  ],
+  tree: [["menu", ""]],
+};
+
+/** ADR-352 Phase 6 — 그림을 옮기는 도구의 자리: 도구 줄의 왼쪽 끝부터. */
+export function chartVisitToolBoxes(
+  props: ToolProps,
+  metrics: Pick<ChartMetrics, "padding" | "fontSize">,
+): ChartRangeToolBox[] {
+  const mode = chartVisitMode(props);
+  if (!mode) return [];
+  const p = metrics.padding;
+  const { top, left } = typeof p === "number" ? { top: p, left: p } : p;
+  let x = left;
+  return VISIT_TOOLS[mode].map(([tool, text]) => {
+    const w = toolWidth(text, metrics.fontSize);
+    const box = {
+      tool,
+      text,
+      x: r2(x),
+      y: r2(Math.max(0, top - CHART_RANGE_TOOLS_ROW)),
+      w,
+      h: TOOL_H,
+    };
     x += w + TOOL_GAP;
     return box;
   });
@@ -172,6 +233,13 @@ const REST_OFF: Partial<
     `M${r2(x - 1)},${r2(y - 3)} L${r2(x + 2)},${y} L${r2(x - 1)},${r2(y + 3)}`,
 };
 
+/** 펼침 (아래 꺾쇠) 글리프. */
+export const chartMenuGlyph = (x: number, y: number): string =>
+  `M${r2(x - 3)},${r2(y - 1.5)} L${r2(x)},${r2(y + 1.5)} L${r2(x + 3)},${r2(y - 1.5)}`;
+
+/** 옮기지 않은 그림에서 눌린 모양인 도구. */
+const atRest = (tool: ChartRangeTool) => tool === "all" || tool === "home";
+
 /** Canvas 의 정지 상태 — 전체를 보고 있다 (「All」 이 눌린 모양). */
 export function chartRangeToolMarks(
   boxes: readonly ChartRangeToolBox[],
@@ -189,18 +257,21 @@ export function chartRangeToolMarks(
           CHART_RANGE_TOOL_RADIUS,
         ),
         bbox: { x, y, w, h },
-        role: box.tool === "all" ? "axis" : "grid",
+        role: atRest(box.tool) ? "axis" : "grid",
         strokeWidth: 1,
-        ...(box.tool === "all" ? { fillRole: "grid" as const } : {}),
+        ...(atRest(box.tool) ? { fillRole: "grid" as const } : {}),
       },
-      ...(box.tool === "hold"
+      ...(box.tool === "hold" || box.tool === "menu"
         ? [
             {
               kind: "path" as const,
-              d: chartHoldGlyph(x + w / 2, y + h / 2),
+              d: (box.tool === "menu" ? chartMenuGlyph : chartHoldGlyph)(
+                x + w / 2,
+                y + h / 2,
+              ),
               bbox: { x, y, w, h },
               role: "axis" as const,
-              strokeWidth: 1.5,
+              strokeWidth: box.tool === "menu" ? 1 : 1.5,
             },
           ]
         : REST_OFF[box.tool]
@@ -245,7 +316,7 @@ function chartCrumbMarks(box: Rect | null): Mark[] {
     },
     {
       kind: "path",
-      d: `M${r2(x + h / 2 - 3)},${mid - 1.5} L${r2(x + h / 2)},${mid + 1.5} L${r2(x + h / 2 + 3)},${mid - 1.5}`,
+      d: chartMenuGlyph(x + h / 2, mid),
       bbox,
       role: "axis",
       strokeWidth: 1,
@@ -312,7 +383,10 @@ export function withRangeControlMarks(
             props.orientation === "horizontal" && props.chartType === "bar",
           )
         : []),
-      ...chartRangeToolMarks(chartRangeToolBoxes(props, scene.size, metrics)),
+      ...chartRangeToolMarks([
+        ...chartVisitToolBoxes(props, metrics),
+        ...chartRangeToolBoxes(props, scene.size, metrics),
+      ]),
       ...chartCrumbMarks(chartCrumbBox(props, scene.size, metrics)),
     ],
   };

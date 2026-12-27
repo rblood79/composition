@@ -16,4 +16,8 @@ export const CHART_GRID_FADE_FAMILY: ReadonlySet<ChartType> = new Set([
   "histogram",
   "box",
   "candlestick",
+  "ecdf",
+  "hexbin",
+  "density2d",
+  "vectorField",
 ]);

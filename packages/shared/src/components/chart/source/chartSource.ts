@@ -20,11 +20,13 @@ import type {
   ChartScene,
   ChartSize,
   ChartTarget,
+  ChartVisitView,
   Rect,
   chartLargeField,
   chartOptions,
   computeChartScene,
 } from "@composition/rendering";
+import type { chartScenePoint } from "../chartInteraction";
 import type { chartClearSelection, chartPress } from "../chartSelection";
 import type {
   ChartTargetSelection,
@@ -58,6 +60,31 @@ export interface ChartSourceView {
   large?: ChartLargeSource;
   /** 드릴다운 (ADR-352 Phase 5) — 보는 가지와 경로 표시줄. */
   drill?: { view: ChartDrillView; bar: ChartDrillBar };
+  /** 방문자가 옮긴 자리 (ADR-352 Phase 6). */
+  visit?: ChartVisitSource;
+}
+
+export interface ChartVisitSource {
+  view: ChartVisitView;
+  /** 옮기는 도구 — 그림 영역 밖의 형제로 그린다. */
+  bar: (input: ChartVisitBarInput) => ReactNode;
+  /** 한 단계 돌아간다 (Escape) — 돌아갈 것이 없으면 false. */
+  back: () => boolean;
+  /** 가리킨 자리 — 그림 영역 가운데가 0, 양 끝이 ±0.5. 벗어나면 null. */
+  track?: (at: { x: number; y: number } | null) => void;
+  touch?: CSSProperties["touchAction"];
+}
+
+export interface ChartVisitBarInput {
+  scene: ChartScene;
+  props: ChartSceneProps;
+  rows: readonly ChartRow[];
+  size: ChartSize;
+  /** 도구 줄 자리가 든 metrics. */
+  metrics: ChartMetrics;
+  surface: HTMLElement | null;
+  /** (host 가 준다 — import 하면 host 의 chunk 가 나뉜다.) */
+  pointOf: typeof chartScenePoint;
 }
 
 /** 경로 표시줄 · 가지 범례의 버튼 — 그림 영역 밖의 형제로 그린다. */

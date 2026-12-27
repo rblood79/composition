@@ -59,14 +59,21 @@ function sample(type: FamilyChartType): {
 } {
   const family = getChartFamily(CHART_FAMILY_OF[type])!;
   const { highlight: _highlight, ...props } = family.sampleProps(type);
+  // (표본에 묶음이 없는 종류 — 범례가 있으려면 있어야 한다.)
+  const alone = type === "ecdf" || type === "density2d";
   return {
     props: {
       chartType: type,
       ...props,
+      ...(alone ? { color: "squadron" } : {}),
       showLegend: true,
       isAnimationActive: false,
     } as ChartProps,
-    rows: family.sample(type),
+    rows: alone
+      ? family
+          .sample(type)
+          .map((row, i) => ({ ...row, squadron: i % 2 ? "101" : "102" }))
+      : family.sample(type),
   };
 }
 
@@ -91,7 +98,9 @@ const hidden = (s: ChartScene) =>
   s.legend?.items.map((item) => item.hidden === true) ?? [];
 /** 색으로 그린 데이터 표식 수 (선택 단위가 있는 표식 — 축 · 글자 · 범례는 없다). */
 const dataMarks = (s: ChartScene) =>
-  s.marks.filter((m) => "seriesIndex" in m || "fillSeries" in m).length;
+  s.marks.filter(
+    (m) => "seriesIndex" in m || "fillSeries" in m || "strokeSeries" in m,
+  ).length;
 const noData = (s: ChartScene) =>
   s.marks.some((m) => m.kind === "text" && m.text === "No data");
 

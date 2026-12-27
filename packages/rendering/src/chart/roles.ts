@@ -157,6 +157,18 @@ export const CHART_ROLE_DEFS: readonly ChartRoleDef[] = [
   }),
   // ADR-352 Phase 2 — 비교 값 (전일 등). 기본 열 이름은 두지 않는다: 이름이 같은 열이 있다고 저절로 그려지면 안 된다.
   role("previousField", "field", "number", true, "Comparison Value"),
+  // ADR-352 Phase 6 — 둘째 좌표 (도착지 · 표식) 와 벡터.
+  role("longitudeField", "field", "number", false, "Longitude", {
+    defaultField: "longitude",
+  }),
+  role("latitudeField", "field", "number", false, "Latitude", {
+    defaultField: "latitude",
+  }),
+  role("uField", "field", "number", false, "Eastward", { defaultField: "u" }),
+  role("vField", "field", "number", false, "Northward", { defaultField: "v" }),
+  role("directionField", "field", "number", false, "Direction (deg)", {
+    defaultField: "direction",
+  }),
   // 값 열 목록 — 패널은 원천 모드 컨트롤 (`ChartDataMappingControls`) 이 편집한다 (generic 칸 아님).
   role("valueFields", "fields", "number", true, "Value Fields"),
   // ADR-327 Decision 4 — 행 key 열 (React Spectrum Charts `Chart.idKey`). 어느 형태의 역할도 아니다 — 선택 · `!item`
@@ -247,6 +259,13 @@ const Y = use("metric", true, { label: "Y" });
 const SCATTER_EXTRA = [use("sizeField", false), use("labelField", false)];
 const DATE = use("dimension", true, { label: "Date", accepts: "date" });
 const PATH = [use("pathFields", true), VALUE];
+const GROUP = use("color", false, { label: "Groups" });
+const NAME = use("labelField", false);
+const LONGITUDE = use("dimension", true, {
+  label: "Longitude",
+  accepts: "number",
+});
+const LATITUDE = use("metric", true, { label: "Latitude" });
 const FLOW = [use("sourceField", true), use("targetField", true), VALUE];
 
 /**
@@ -332,6 +351,82 @@ export const CHART_FORMS = {
         use("labelField", false),
       ),
     ),
+  ],
+  // ADR-352 Phase 6 — 통계 · 벡터. 분위 · 칸 수 · 밀도는 표본 전체에서 낸다.
+  ecdf: [samples(group(VALUE, SERIES))],
+  hexbin: [samples(group(X, Y, use("sizeField", false, { label: "Measure" })))],
+  density2d: [samples(group(X, Y, GROUP, NAME))],
+  // 두 입력 방식은 형태가 가른다 — 한 차트가 둘을 섞어 읽지 않는다.
+  vectorField: [
+    each(group(X, Y, use("uField", true), use("vField", true), NAME)),
+    each(
+      form(
+        "bearing",
+        X,
+        Y,
+        use("directionField", true),
+        use("sizeField", true, { label: "Speed" }),
+        NAME,
+      ),
+    ),
+  ],
+  // 노드 하나 = 행 하나 (부모가 비면 뿌리) · 연결 하나 = 행 하나.
+  nodeTree: [
+    each(
+      group(
+        use("targetField", true, { label: "Node", accepts: "any" }),
+        use("sourceField", true, { label: "Parent Node", accepts: "any" }),
+        NAME,
+        GROUP,
+        use("metric", false),
+      ),
+    ),
+  ],
+  nodeLink: [
+    each(
+      group(
+        use("sourceField", true, { accepts: "any" }),
+        use("targetField", true, { accepts: "any" }),
+        use("metric", false, { label: "Weight" }),
+        use("color", false, { label: "Source Group" }),
+        use("kindField", false, { label: "Target Group" }),
+      ),
+    ),
+  ],
+  // 같은 나라의 행을 합칠지는 `cellStat` 이 정한다 (그리는 쪽이 모은다).
+  choropleth: [
+    summed(
+      group(
+        // (표식만 놓은 지도에는 나라 코드가 없다 — 둘 다 없으면 「No data」.)
+        use("dimension", false, { label: "Country Code", accepts: "any" }),
+        use("metric", false),
+        use("color", false, { label: "Status" }),
+        use("longitudeField", false, { label: "Marker Longitude" }),
+        use("latitudeField", false, { label: "Marker Latitude" }),
+        use("labelField", false, { label: "Marker Name" }),
+      ),
+      BY_CATEGORY,
+    ),
+  ],
+  bubbleMap: [
+    each(group(LONGITUDE, LATITUDE, use("sizeField", true), GROUP, NAME)),
+  ],
+  routeMap: [
+    each(
+      group(
+        use("dimension", true, { label: "From Longitude", accepts: "number" }),
+        use("metric", true, { label: "From Latitude" }),
+        use("longitudeField", true, { label: "To Longitude" }),
+        use("latitudeField", true, { label: "To Latitude" }),
+        use("sizeField", false, { label: "Weight" }),
+        GROUP,
+        use("sourceField", false, { label: "From Name" }),
+        use("targetField", false, { label: "To Name" }),
+      ),
+    ),
+  ],
+  globe: [
+    each(group(LONGITUDE, LATITUDE, use("sizeField", false), GROUP, NAME)),
   ],
   pareto: CATEGORY_VALUE,
   // 행 = 단계 (같은 이름의 단계가 둘이어도 두 단계다).

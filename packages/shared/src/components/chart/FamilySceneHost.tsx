@@ -269,9 +269,23 @@ export function FamilySceneHost({
   const rowsKey = useMemo(() => ownKey ?? JSON.stringify(rows), [ownKey, rows]);
   // ADR-352 Phase 5 — 들어간 가지는 그림의 입력이다 (숨김 · 구간과 같은 뷰 상태).
   const drill = source?.drill?.view;
+  // ADR-352 Phase 6 — 방문자가 옮긴 자리도 같다.
+  const visit = source?.visit?.view;
   const props = useMemo(
-    () => (drill ? { ...given, drill } : given),
-    [given, drill],
+    () =>
+      drill || visit
+        ? {
+            ...given,
+            drill,
+            visit,
+            // (누르면 옮기는 그림의 key 는 고른 값이 아니라 누른 표식이다 — 값이 같은 두 행이 한 표식이 되지 않게.)
+            ...(visit?.press
+              ? { idKey: undefined, dataKeys: rows.map((_, i) => `row-${i}`) }
+              : {}),
+          }
+        : given,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowsKey: 같은 내용의 행 재전송은 같은 장면 (key 는 행 수만 읽는다)
+    [given, drill, visit, rowsKey],
   );
   const viewKey = source?.viewKey ?? rowsKey;
   // ADR-306 Phase 6 — candlestick 의 범위 선택 확대 (고른 봉의 행만 — 뷰 상태, 데이터가 바뀌면 풀린다).
@@ -444,6 +458,11 @@ export function FamilySceneHost({
       zoom.reset();
       return true;
     }
+    if (event.key === "Escape" && source?.visit?.back()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
     if (!brushMode && !overview) return false;
     if (
       event.shiftKey ||
@@ -499,10 +518,7 @@ export function FamilySceneHost({
   const grouped = chartGroupFocusOn(props);
   const hoverPoint = chartHoverPointOf(props, chartSpotlightOn(props));
   const hoverPoints =
-    (cartesian || sparkline) &&
-    props.showTooltip &&
-    hoverPoint !== "none" &&
-    target?.points
+    props.showTooltip && hoverPoint !== "none" && target?.points
       ? target.points
       : null;
   // (대량 파일 — 고른 점은 줄인 그림에 없을 수 있어 위에 따로 그린다.)
@@ -621,8 +637,19 @@ export function FamilySceneHost({
             x2: target.x,
             y2: target.guide.y1,
             role: "axis" as const,
-            dash: CHART_MARK_LINE_DASH,
+            ...(target.guide.solid ? {} : { dash: CHART_MARK_LINE_DASH }),
             width: CHART_MARK_LINE.strokeWidth,
+          },
+        ]
+      : []),
+    ...(target?.ring
+      ? [
+          {
+            kind: "path" as const,
+            d: target.ring,
+            bbox: scene.plot,
+            role: "axis" as const,
+            strokeWidth: CHART_MARK_LINE.strokeWidth,
           },
         ]
       : []),
@@ -846,13 +873,24 @@ export function FamilySceneHost({
     metrics: pointMetrics,
     legend: { hit: hitStyle, note: noteToggle },
   });
+  const visitBar = source?.visit?.bar({
+    scene,
+    props: viewProps,
+    rows: viewRows,
+    size,
+    metrics: pointMetrics,
+    surface: surfaceEl,
+    pointOf: chartScenePoint,
+  });
   // (도구 줄이 「All」 을 가진다 — 없으면 떠 있는 버튼이 모서리에 선다.)
   const resetFloats = zoom.zoomed && !chartRangeToolsOn(props);
-  if (scene.empty || (targets.length === 0 && !field))
+  // (옮기는 그림은 가리킬 것이 모두 화면 밖으로 나가도 그림 영역이 남는다 — 없애면 끌기 · 초점이 끊긴다.)
+  if (scene.empty || (targets.length === 0 && !field && !source?.visit))
     return (
       <>
         {linked}
         {chart}
+        {visitBar}
         {controls}
         {drillBar}
         {toggles}
@@ -877,6 +915,8 @@ export function FamilySceneHost({
           ...(brushMode || overview || zoom.panning
             ? { userSelect: "none" as const, WebkitUserSelect: "none" as const }
             : {}),
+          ...(visit ? { touchAction: source?.visit?.touch } : {}),
+          ...(visit ? { userSelect: "none", WebkitUserSelect: "none" } : {}),
         }}
         {...pointing.listbox}
         onPointerDown={(event) => {
@@ -892,8 +932,18 @@ export function FamilySceneHost({
         onPointerMove={(event) => {
           brush.handlers.onPointerMove?.(event);
           pointing.handlers.onPointerMove(event);
+          if (source?.visit?.track) {
+            const { x, y } = chartPointerPosition(event);
+            source.visit.track({
+              x: x / size.width - 0.5,
+              y: y / size.height - 0.5,
+            });
+          }
         }}
-        onPointerLeave={pointing.handlers.onPointerLeave}
+        onPointerLeave={() => {
+          pointing.handlers.onPointerLeave();
+          source?.visit?.track?.(null);
+        }}
         onBlur={pointing.handlers.onBlur}
         // (경로 표시줄에서 온 초점 — 나온 가지에 이어서 선다.)
         {...(source?.drill ? { onFocus: pointing.handlers.onFocus } : {})}
@@ -1023,6 +1073,7 @@ export function FamilySceneHost({
         pin={pointing.pin}
         offset={resetFloats ? 84 : 0}
       />
+      {visitBar}
       {controls}
       {drillBar}
       {toggles}

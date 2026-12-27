@@ -28,8 +28,8 @@ const CENTER_LATITUDE: Record<MapProjection, number> = {
 
 const RAD = Math.PI / 180;
 
-/** 원시 투영 (라디안 입력 → scale 1 좌표, y 위가 +). */
-function raw(
+/** 원시 투영 (도 → scale 1 좌표, y 위가 +). 평면 지도 (`../atlas`) 도 이 식 하나를 쓴다. */
+export function rawProject(
   projection: MapProjection,
   lon: number,
   lat: number,
@@ -85,11 +85,11 @@ function worldBounds(projection: MapProjection): Bounds {
   for (const country of worldCountries()) {
     for (const ring of country.rings)
       for (const [lon, lat] of ring) {
-        const [x, y] = raw(projection, lon, lat);
+        const [x, y] = rawProject(projection, lon, lat);
         add(x, y);
       }
     if (country.id === ANTARCTICA_ID && projection === "naturalEarth") {
-      const [x, y] = raw(projection, 0, -90);
+      const [x, y] = rawProject(projection, 0, -90);
       add(x, y);
     }
   }
@@ -119,7 +119,7 @@ export function fitWorld(
     k,
     tx: (w - k * (b.x1 + b.x0)) / 2,
     ty: (h - k * (b.y1 + b.y0)) / 2,
-    yc: raw(projection, 0, CENTER_LATITUDE[projection])[1],
+    yc: rawProject(projection, 0, CENTER_LATITUDE[projection])[1],
   };
 }
 
@@ -129,6 +129,6 @@ export function projectPoint(
   lon: number,
   lat: number,
 ): [number, number] {
-  const [x, y] = raw(fit.projection, lon, lat);
+  const [x, y] = rawProject(fit.projection, lon, lat);
   return [fit.tx + fit.k * x, fit.ty - fit.k * (y - fit.yc)];
 }

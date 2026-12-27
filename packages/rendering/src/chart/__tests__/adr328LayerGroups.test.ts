@@ -1,5 +1,5 @@
 /**
- * ADR-328 G0 — 레이어 묶음 표 (breakdown §4) 를 44 종류로 고정한다. 종류를 더하면 `CHART_LAYER_BASES` 의 `satisfies` 가
+ * ADR-328 G0 — 레이어 묶음 표 (breakdown §4) 를 54 종류로 고정한다. 종류를 더하면 `CHART_LAYER_BASES` 의 `satisfies` 가
  * 컴파일에서, 이 표가 테스트에서 고치게 한다. 기대 값은 breakdown §4 의 손 표다 (코드에서 읽지 않는다).
  *
  * 직교 family 후보의 축 구조 (Phase 0 대조 — 코드 판독):
@@ -48,12 +48,12 @@ const EXCLUDED: Record<string, string> = {
   derivedCategories: "histogram",
   relativeValueAxis: "stream bump slope pareto",
   valueSizedBands: "marimekko skyline",
-  distribution: "beeswarm ridgeline",
-  otherAxes: "heatmap calendar parallel",
-  noAxes: "gauge meter sparkline sonar",
+  distribution: "beeswarm ridgeline ecdf hexbin density2d",
+  otherAxes: "heatmap calendar parallel vectorField",
+  noAxes: "gauge meter sparkline sonar nodeTree nodeLink",
   fixedCombination: "bullet dumbbell",
   invertedPolar: "radial",
-  geo: "map",
+  geo: "map choropleth bubbleMap routeMap globe",
 };
 
 /** 지금 레이어를 받는 base (Phase 마다 연다 — 이 줄을 같이 고친다). */
@@ -72,9 +72,9 @@ const OPEN: readonly string[] = [
   "candlestick",
 ];
 
-describe("ADR-328 G0 — 묶음 표 (44 종류)", () => {
-  it("표의 종류 = 제공 종류 44 (빠짐 · 남음 없음)", () => {
-    expect(CHART_TYPES).toHaveLength(44);
+describe("ADR-328 G0 — 묶음 표 (54 종류)", () => {
+  it("표의 종류 = 제공 종류 54 (빠짐 · 남음 없음)", () => {
+    expect(CHART_TYPES).toHaveLength(54);
     expect(Object.keys(CHART_LAYER_BASES).sort()).toEqual(
       [...CHART_TYPES].sort(),
     );

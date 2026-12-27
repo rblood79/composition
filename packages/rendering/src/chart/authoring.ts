@@ -162,7 +162,23 @@ const { stackType: _lineIgnoresStack, ...lineCartesian } = cartesian;
 const TOP_LEGEND_FAMILY: ReadonlySet<ChartType> = new Set(
   [...LEGEND_FAMILY].filter(
     // (funnel · sankey · calendar 는 ADR-352 Phase 2 에서 범례가 생겼다 — 기본 자리 (아래) 그대로.)
-    (type) => !["segmented", "funnel", "sankey", "calendar"].includes(type),
+    // (ADR-352 Phase 6 의 종류도 참조처럼 아래다.)
+    (type) =>
+      ![
+        "segmented",
+        "funnel",
+        "sankey",
+        "calendar",
+        "ecdf",
+        "hexbin",
+        "density2d",
+        "vectorField",
+        "nodeLink",
+        "choropleth",
+        "bubbleMap",
+        "routeMap",
+        "globe",
+      ].includes(type),
   ),
 );
 
@@ -388,15 +404,19 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
   ),
   // Map — reaviz 에만 있던 종류 (geo family — 2026-12-01). 나라 경계는 world-atlas 110m (geo chunk).
-  descriptor(
-    "map",
-    "Earth",
-    ["지도", "세계 지도", "위치", "地図"],
-    // 기본 프리셋도 투영을 싣는다 — 없으면 Natural Earth 가 Mercator (기본) 로 판정되고 기본을 다시 골라도 돌아오지
-    //   않는다 (Codex 판독 2026-12-01).
-    { showLegend: false, projection: "mercator" },
-    [["naturalEarth", "Natural Earth", { projection: "naturalEarth" }]],
-    "Mercator",
+  withInitial(
+    descriptor(
+      "map",
+      "Earth",
+      ["지도", "세계 지도", "위치", "地図"],
+      // 기본 프리셋도 투영을 싣는다 — 없으면 Natural Earth 가 Mercator (기본) 로 판정되고 기본을 다시 골라도 돌아오지
+      //   않는다 (Codex 판독 2026-12-01).
+      { showLegend: false, projection: "mercator" },
+      [["naturalEarth", "Natural Earth", { projection: "naturalEarth" }]],
+      "Mercator",
+    ),
+    // (표식의 이름 — ADR-352 Phase 6. 저장된 지도는 그대로다.)
+    { showValueLabels: true },
   ),
   // ── ADR-306 kpi family (Phase 2). 계산 · sample 은 family chunk (`families/kpi.ts`). ──
   // 가운데 숫자 세기 = 1 초 (reaviz `Count` `duration` 1 — 사용자 결정 2026-12-01). 세기는 진입 animation 시간을
@@ -849,6 +869,156 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { padAngle: 3, showValueLabels: true, showLegend: false },
     [["tight", "No Gaps", { padAngle: 0 }]],
     "Default",
+  ),
+  // ── ADR-352 Phase 6 — 통계 3 · 벡터 (`families/plot/`).
+  withInitial(
+    descriptor(
+      "ecdf",
+      "Percent",
+      ["누적 분포", "누적 확률", "분위", "累積分布"],
+      { fillArea: true, gridLine: "dashed", showLegend: false },
+      [["lines", "Lines Only", { fillArea: false }]],
+      "Area",
+    ),
+    { percentiles: ["50", "90"], showAxis: true },
+  ),
+  withInitial(
+    descriptor(
+      "hexbin",
+      "Hexagon",
+      ["육각 격자", "헥스빈", "밀집", "六角"],
+      { cellStat: "count", gridLine: "dashed", showLegend: true },
+      [["average", "Average", { cellStat: "mean" }]],
+      "Count",
+    ),
+    { legendPosition: "bottom", showAxis: true },
+  ),
+  descriptor(
+    "density2d",
+    "Droplets",
+    ["2차원 밀도", "등고선", "밀도 지도", "密度"],
+    {
+      showDots: true,
+      showAxis: true,
+      gridLine: "dashed",
+      colorSteps: 6,
+      showLegend: false,
+    },
+    [
+      [
+        "contours",
+        "Contours Only",
+        { showDots: false, showAxis: false, gridLine: "none", colorSteps: 12 },
+      ],
+    ],
+    "With Points",
+  ),
+  withInitial(
+    descriptor(
+      "vectorField",
+      "Wind",
+      ["벡터장", "바람", "풍향 풍속", "ベクトル場"],
+      { gridLine: "dashed", showLegend: true },
+      [["plain", "No Legend", { showLegend: false }]],
+      "Default",
+    ),
+    { legendPosition: "bottom", showAxis: true },
+  ),
+  // ── ADR-352 Phase 6 — 관계 2 (`families/graph/`).
+  withInitial(
+    descriptor(
+      "nodeTree",
+      "Network",
+      ["트리", "계층도", "구성 트리", "ツリー"],
+      { treeLayout: "horizontal", showLegend: false },
+      [
+        ["vertical", "Vertical", { treeLayout: "vertical" }],
+        ["radial", "Radial", { treeLayout: "radial" }],
+      ],
+      "Horizontal",
+    ),
+    { showValueLabels: true, nodeToggle: true },
+  ),
+  withInitial(
+    descriptor(
+      "nodeLink",
+      "Waypoints",
+      ["네트워크", "관계망", "연결", "ネットワーク"],
+      { showLegend: false, legendPosition: "bottom", legendValues: "none" },
+      [
+        [
+          "legend",
+          "Group Legend",
+          { showLegend: true, legendPosition: "right", legendValues: "value" },
+        ],
+      ],
+      "Default",
+    ),
+    { showValueLabels: true, moveNodes: true },
+  ),
+  // ── ADR-352 Phase 6 — 공간 4 (`families/atlas/`). 나라 경계는 map 과 같은 데이터다.
+  withInitial(
+    descriptor(
+      "choropleth",
+      "MapPinned",
+      ["단계 구분도", "나라별 색", "세계 지도 색", "階級区分図"],
+      { landDots: false, graticule: "none" },
+      [
+        ["graticule", "Graticule", { graticule: "10" }],
+        ["dots", "Dot Grid", { landDots: true }],
+      ],
+      "Default",
+    ),
+    {
+      projection: "mercator",
+      showLegend: true,
+      legendPosition: "bottom",
+      showValueLabels: true,
+      mapZoom: true,
+    },
+  ),
+  withInitial(
+    descriptor(
+      "bubbleMap",
+      "MapPin",
+      ["버블 지도", "크기 지도", "지점 규모", "バブルマップ"],
+      { mapRegion: "world", graticule: "20" },
+      [["region", "Fit to Data", { mapRegion: "data", graticule: "none" }]],
+      "World",
+    ),
+    {
+      projection: "naturalEarth",
+      showLegend: true,
+      legendPosition: "bottom",
+      showValueLabels: false,
+    },
+  ),
+  withInitial(
+    descriptor(
+      "routeMap",
+      "Route",
+      ["경로 지도", "항로", "노선", "ルートマップ"],
+      { mapRegion: "world", graticule: "20" },
+      [["region", "Fit to Data", { mapRegion: "data", graticule: "none" }]],
+      "World",
+    ),
+    {
+      projection: "naturalEarth",
+      showLegend: false,
+      legendPosition: "bottom",
+      showValueLabels: false,
+    },
+  ),
+  withInitial(
+    descriptor(
+      "globe",
+      "Globe",
+      ["지구본", "구", "세계", "地球儀"],
+      { graticule: "none" },
+      [["graticule", "Graticule", { graticule: "20" }]],
+      "Default",
+    ),
+    { showLegend: false, showValueLabels: false, globeTurn: true },
   ),
 ].map(withCommonInitial);
 

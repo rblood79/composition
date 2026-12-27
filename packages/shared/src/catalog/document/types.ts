@@ -311,9 +311,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 116 — ADR-352 Phase 5: Chart 가 방문자의 탐색을 켜는 설정 — 계층의 드릴다운 (`drillDown` · `drillDepth` · `branchLegend`),
  *      표로 바꾸는 버튼 (`tableView`), 그림을 내려받는 버튼 (`exportAs` · `exportScale`) — 을 저장한다. 들어간 자리는
  *      저장하지 않는다. 옛 115 문서는 변환 없이 거절한다.
+ * 117 — ADR-352 Phase 6: Chart 종류 10 개를 더한다 (누적 분포 · 육각 격자 · 2차원 밀도 · 벡터장 · 트리 · 네트워크 · 단계
+ *      구분도 · 버블 지도 · 경로 지도 · 지구본) 와 그 역할 · 설정. 방문자가 옮긴 자리 (지도의 배율 · 지구본의 방향 ·
+ *      노드의 자리 · 접은 가지) 는 저장하지 않는다. 옛 116 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 116 as const;
+export const LIBRARY_CONTRACT_VERSION = 117 as const;
 
 export type EntryKind =
   | "project"

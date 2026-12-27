@@ -100,9 +100,17 @@ describe("Map DOM host = scene", () => {
         const paths = Array.from(g.children).filter(
           (el) => el.tagName === "path",
         ) as SVGPathElement[];
-        expect(paths).toHaveLength(scene.marks.length);
-        scene.marks.forEach((mark, i) => {
-          if (mark.kind !== "path") throw new Error("path only");
+        // (표시점의 이름은 글자다 — ADR-352 Phase 6.)
+        const drawn = scene.marks.filter((mark) => mark.kind === "path");
+        expect(
+          Array.from(g.querySelectorAll("text")).map((el) => el.textContent),
+        ).toEqual(
+          scene.marks.flatMap((mark) =>
+            mark.kind === "text" ? [mark.text] : [],
+          ),
+        );
+        expect(paths).toHaveLength(drawn.length);
+        drawn.forEach((mark, i) => {
           expect(paths[i].getAttribute("d")).toBe(mark.d);
           if (i === 0) return;
           // 표시점 — 첫 팔레트 색 · 그 자리.

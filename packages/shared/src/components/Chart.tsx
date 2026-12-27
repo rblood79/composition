@@ -23,6 +23,7 @@ import {
   chartPartsMissing,
   chartKindOf,
   chartDrillOn,
+  chartVisitOn,
   chartLiveMode,
   loadChartFamily,
   pickChartFamilyProps,
@@ -226,6 +227,16 @@ const CHART_NAMES_KO: Readonly<Record<string, string>> = {
   venn: "벤 다이어그램",
   wordCloud: "단어 구름",
   map: "지도",
+  ecdf: "누적 분포",
+  hexbin: "육각 격자 차트",
+  density2d: "2차원 밀도 차트",
+  vectorField: "벡터장",
+  nodeTree: "트리",
+  nodeLink: "네트워크",
+  choropleth: "단계 구분도",
+  bubbleMap: "버블 지도",
+  routeMap: "경로 지도",
+  globe: "지구본",
 };
 
 // ADR-352 Phase 4 — 그릴 행을 따로 정하는 차트만 받는 chunk.
@@ -241,6 +252,13 @@ const ChartFile = React.lazy(() =>
 const ChartDrill = React.lazy(() =>
   import("./chart/explore/ChartDrill").then((module) => ({
     default: module.ChartDrill,
+  })),
+);
+
+// ADR-352 Phase 6 — 방문자가 옮기는 지도 · 지구본 · 관계망 · 트리만 받는 chunk.
+const ChartVisit = React.lazy(() =>
+  import("./chart/explore/ChartVisit").then((module) => ({
+    default: module.ChartVisit,
   })),
 );
 
@@ -267,6 +285,14 @@ export function Chart(input: ChartProps): React.ReactElement {
         fallback={<ChartView {...input} source={{ early: true }} />}
       >
         <ChartDrill View={ChartView} input={input} />
+      </React.Suspense>
+    );
+  if (chartVisitOn(input as unknown as SpecChartProps))
+    return (
+      <React.Suspense
+        fallback={<ChartView {...input} source={{ early: true }} />}
+      >
+        <ChartVisit View={ChartView} input={input} />
       </React.Suspense>
     );
   if (chartLiveMode(input as unknown as SpecChartProps) === null)
@@ -579,7 +605,9 @@ function ChartView(input: ChartViewProps): React.ReactElement {
             onChange: (keys: Set<string>) => setSelected(keys),
             ...(onAction ? { onAction } : {}),
             ...(wholeActionKey !== undefined ? { wholeActionKey } : {}),
-            ...(source?.drill?.view.press ? { space: true } : {}),
+            ...(source?.drill?.view.press || source?.visit?.view.press
+              ? { space: true }
+              : {}),
           }
         : undefined,
     [
@@ -590,6 +618,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
       onAction,
       wholeActionKey,
       source?.drill?.view.press,
+      source?.visit?.view.press,
     ],
   );
   // ADR-352 Phase 3 — 이름 붙인 상태 · 규칙이 듣는 가리킨 값 · 구간 (듣는 쪽이 있을 때만 대상을 낸다).

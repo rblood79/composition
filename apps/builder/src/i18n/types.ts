@@ -1230,6 +1230,7 @@ export interface TranslationKeys {
     modeBinned: string;
     modeRanked: string;
     modePair: string;
+    modeBearing: string;
     valueFields: string;
     addField: string;
     chooseFields: string;

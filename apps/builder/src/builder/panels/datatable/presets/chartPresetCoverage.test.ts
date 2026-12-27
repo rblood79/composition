@@ -25,6 +25,15 @@ beforeAll(async () => {
   );
 });
 
+/** The kinds that read coordinates — the profiles preset has them. */
+const PLACES: ReadonlySet<ChartType> = new Set([
+  "map",
+  "choropleth",
+  "bubbleMap",
+  "routeMap",
+  "globe",
+]);
+
 /** The same Data presets and authored role choices used by the Builder live exercise.
  * Roles are chosen by meaning (a product's price, not its numeric id). */
 function fixture(type: ChartType) {
@@ -33,7 +42,7 @@ function fixture(type: ChartType) {
   );
   const preset =
     DATATABLE_PRESETS[
-      type === "map"
+      PLACES.has(type)
         ? "profiles"
         : ["calendar", "candlestick"].includes(type)
           ? "projects"
@@ -44,6 +53,11 @@ function fixture(type: ChartType) {
   const rows = preset.generateSampleData(25, resolvePresetTranslate("en-US"), {
     seed: "chart-presets",
   });
+  // (No preset has a hierarchy — the first product is made the parent of the rest.)
+  if (type === "nodeTree")
+    rows.forEach((row, i) => {
+      row.parent = i === 0 ? "" : rows[0]!.title;
+    });
   const columns = preset.schema.map((field) => ({
     key: field.key,
     type:
@@ -84,17 +98,45 @@ function fixture(type: ChartType) {
     Object.assign(roles, { dimension: "startDate", metric: "budget" });
   if (type === "scatter")
     Object.assign(roles, { dimension: "price", metric: "stock" });
-  if (type === "map")
+  if (["hexbin", "density2d", "vectorField"].includes(type))
+    Object.assign(roles, {
+      dimension: "price",
+      metric: "stock",
+      uField: "price",
+      vField: "stock",
+      // (The new chart's sample is a map grid — a price is not a longitude.)
+      coordinates: "plain",
+    });
+  if (type === "nodeTree")
+    Object.assign(roles, { targetField: "title", sourceField: "parent" });
+  if (PLACES.has(type))
     Object.assign(roles, {
       dimension: "longitude",
       metric: "latitude",
       labelField: "fullName",
+      sizeField: "latitude",
+      color: "",
+    });
+  if (type === "routeMap")
+    Object.assign(roles, {
+      longitudeField: "latitude",
+      latitudeField: "latitude",
+    });
+  // (No country codes in the presets — the map draws the markers.)
+  if (type === "choropleth")
+    Object.assign(roles, {
+      dimension: "",
+      metric: "",
+      longitudeField: "longitude",
+      latitudeField: "latitude",
     });
   const active = new Set<string>(
     chartActiveForm(initial).roles.map((role) => role.role),
   );
   const authored = Object.fromEntries(
-    Object.entries(roles).filter(([key]) => active.has(key)),
+    Object.entries(roles).filter(
+      ([key]) => active.has(key) || key === "coordinates",
+    ),
   );
   const props = {
     ...initial,

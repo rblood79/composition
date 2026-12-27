@@ -29,7 +29,15 @@ import { pieLabelOverhang } from "../../marks/pieLabels";
 const SIZE = { width: 640, height: 420 };
 const families = new Map<string, ChartFamily>();
 beforeAll(async () => {
-  for (const id of ["kpi", "category", "matrix", "network"] as const)
+  for (const id of [
+    "kpi",
+    "category",
+    "matrix",
+    "network",
+    "plot",
+    "graph",
+    "atlas",
+  ] as const)
     families.set(id, await loadChartFamily(id));
 });
 
@@ -54,7 +62,23 @@ const LEGEND_TYPES: FamilyChartType[] = [
   // ADR-352 Phase 5 — 가지 범례 (`branchLegend`).
   "treemap",
   "sunburst",
+  // ADR-352 Phase 6.
+  "ecdf",
+  "hexbin",
+  "density2d",
+  "vectorField",
+  "nodeLink",
+  "choropleth",
+  "bubbleMap",
+  "routeMap",
+  "globe",
 ];
+/** 표본에 묶음이 없는 종류의 묶음 열 — 묶음이 있어야 범례가 있다. */
+const GROUP_OF: Partial<Record<FamilyChartType, string>> = {
+  ecdf: "squadron",
+  density2d: "squadron",
+  globe: "region",
+};
 
 function sceneAt(
   type: FamilyChartType,
@@ -66,13 +90,16 @@ function sceneAt(
     ...getChartDescriptor(type).defaults,
     ...family.sampleProps(type),
     chartType: type,
+    ...(GROUP_OF[type] ? { color: GROUP_OF[type] } : {}),
     showLegend: true,
     branchLegend: true,
     legendPosition: position,
   } as ChartProps;
   return computeChartScene(
     props,
-    family.sample(type),
+    family
+      .sample(type)
+      .map((row, i) => ({ squadron: i % 2 ? "101" : "102", ...row })),
     SIZE,
     CHART_DEFAULT_METRICS,
   );
@@ -274,9 +301,19 @@ describe("legend keeps 16px from the chart on every side", () => {
     );
   };
   // (계층은 잰 상자가 그림의 끝이 아니다 — 칸은 묶음 안쪽 여백만큼, 원은 가운데 정렬만큼 안에 있다.)
-  const measured = LEGEND_TYPES.filter(
-    (type) => type !== "treemap" && type !== "sunburst",
-  );
+  // (ADR-352 Phase 6 — 표식을 축 글자에서 들인 산포 · 화살표, 노드의 반지름만큼 들인 관계망, 비율이 정해진 지도 · 구도 같다.)
+  const inside = new Set<string>([
+    "treemap",
+    "sunburst",
+    "hexbin",
+    "vectorField",
+    "nodeLink",
+    "choropleth",
+    "bubbleMap",
+    "routeMap",
+    "globe",
+  ]);
+  const measured = LEGEND_TYPES.filter((type) => !inside.has(type));
   for (const type of [...SERIES, ...measured])
     for (const position of ["top", "bottom", "left", "right"] as const)
       it(`${type} — ${position} legend is 16px from the chart`, () => {

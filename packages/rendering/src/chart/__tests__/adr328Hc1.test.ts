@@ -2,7 +2,7 @@
  * ADR-328 HC1 — 레이어가 없으면 scene 이 그대로다. 변경 전 (HEAD `c29898487`) 의 scene 을 내용 해시로 고정했다
  * (`__snapshots__` — Phase 1 이 radial 세 종류를 좌표 + 표식 함수로 나누기 전에 만들었다):
  * - radial 세 종류 × 옵션 행렬 (범례 자리 · 선택 · 숨김 · 각도 범위 · 안 반지름 · 기준선 · 시리즈 · 묶은 범주 · 좁은 상자).
- * - 44 종류의 표본 scene.
+ * - 54 종류의 표본 scene.
  * 그리고 `layers: []` 는 `layers` 없음과 같은 scene 이다.
  */
 import { createHash } from "node:crypto";
@@ -255,7 +255,12 @@ const BEFORE_SPOTLIGHT: Partial<Record<ChartType, string>> = {
   //   옛 해시 `430da2a9f87c2e36` 그대로.)
   scatter: "953a9c56db5f63dd",
 };
-const POINT_TARGET_TYPES: ReadonlySet<ChartType> = new Set(["bar", "scatter"]);
+const POINT_TARGET_TYPES: ReadonlySet<ChartType> = new Set([
+  "bar",
+  "scatter",
+  "ecdf",
+  "density2d",
+]);
 const withoutSpotlight = (scene: ChartScene, type: ChartType): ChartScene => {
   const { hoverLines: _lines, hoverDim: _dim, ...rest } = scene;
   return POINT_TARGET_TYPES.has(type) && rest.targets
@@ -274,6 +279,11 @@ const GRID_FADE_TYPES: ReadonlySet<ChartType> = new Set([
   "area",
   "bar",
   "scatter",
+  // ADR-352 Phase 6 — 처음부터 켜져 있다.
+  "ecdf",
+  "hexbin",
+  "density2d",
+  "vectorField",
 ]);
 const withoutGridFade = (scene: ChartScene): ChartScene => ({
   ...scene,
@@ -307,7 +317,20 @@ const withoutStrokeCap = (scene: ChartScene): ChartScene => ({
   }),
 });
 
-describe("ADR-328 HC1 — 44 종류 표본 scene", () => {
+// ADR-352 Phase 6 — 지도에 나라 경계선 · 표식 테두리 (`on-fill`) 가 생겼고 새 지도는 표식 이름을 적는다. 둘을 빼면 넣기 전
+//   해시 그대로다 (경계 데이터를 다시 묶었어도 자리는 같다).
+const BEFORE_BORDER = "ffed628d71c78740";
+const withoutBorder = (scene: ChartScene): ChartScene => ({
+  ...scene,
+  marks: scene.marks.flatMap((mark) => {
+    if (mark.kind === "text") return [];
+    if (mark.kind !== "path" || mark.strokePaint !== "on-fill") return [mark];
+    const { strokePaint: _paint, strokeWidth: _width, ...rest } = mark;
+    return [rest];
+  }),
+});
+
+describe("ADR-328 HC1 — 54 종류 표본 scene", () => {
   for (const type of CHART_TYPES)
     it(type, () => {
       const [props, rows] = sample(type);
@@ -319,6 +342,8 @@ describe("ADR-328 HC1 — 44 종류 표본 scene", () => {
       );
       expect(scene.empty).toBe(false);
       expect(hash(scene)).toMatchSnapshot();
+      if (type === "map")
+        expect(hash(withoutBorder(scene))).toBe(BEFORE_BORDER);
       const faded = scene.axes.some((axis) =>
         axis.grid.some((mark) => mark.kind === "line" && mark.fade),
       );

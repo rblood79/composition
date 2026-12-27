@@ -141,7 +141,7 @@ export interface ChartRangeToolsProps {
   };
 }
 
-const toolStyle = (
+export const toolStyle = (
   box: ChartRangeToolBox,
   state: {
     isHovered: boolean;
@@ -424,7 +424,8 @@ export function ChartRangeTools({
           </ToggleButton>
         );
       default: {
-        const { tool } = box;
+        // (방문자 도구는 `chartVisitToolBoxes` 의 것이다 — 여기 오지 않는다.)
+        const tool = box.tool as "in" | "out" | "prev" | "next";
         const off =
           tool === "in"
             ? total <= 2 || (live !== null && live.to - live.from < 2)

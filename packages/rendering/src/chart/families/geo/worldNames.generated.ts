@@ -1,0 +1,11 @@
+/**
+ * 세계 나라 이름 — `worldCountries()` 와 같은 순서 (자동 생성).
+ *
+ * 생성 스크립트: packages/rendering/scripts/generate-world.mjs
+ * 출처: world-atlas 2.0.2 `countries-110m.json` — Natural Earth 1:110m (public domain), 묶음 ISC © Michael Bostock.
+ *
+ * @generated
+ */
+
+export const WORLD_NAMES =
+  "Fiji|Tanzania|W. Sahara|Canada|United States of America|Kazakhstan|Uzbekistan|Papua New Guinea|Indonesia|Argentina|Chile|Dem. Rep. Congo|Somalia|Kenya|Sudan|Chad|Haiti|Dominican Rep.|Russia|Bahamas|Falkland Is.|Norway|Greenland|Fr. S. Antarctic Lands|Timor-Leste|South Africa|Lesotho|Mexico|Uruguay|Brazil|Bolivia|Peru|Colombia|Panama|Costa Rica|Nicaragua|Honduras|El Salvador|Guatemala|Belize|Venezuela|Guyana|Suriname|France|Ecuador|Puerto Rico|Jamaica|Cuba|Zimbabwe|Botswana|Namibia|Senegal|Mali|Mauritania|Benin|Niger|Nigeria|Cameroon|Togo|Ghana|Côte d'Ivoire|Guinea|Guinea-Bissau|Liberia|Sierra Leone|Burkina Faso|Central African Rep.|Congo|Gabon|Eq. Guinea|Zambia|Malawi|Mozambique|eSwatini|Angola|Burundi|Israel|Lebanon|Madagascar|Palestine|Gambia|Tunisia|Algeria|Jordan|United Arab Emirates|Qatar|Kuwait|Iraq|Oman|Vanuatu|Cambodia|Thailand|Laos|Myanmar|Vietnam|North Korea|South Korea|Mongolia|India|Bangladesh|Bhutan|Nepal|Pakistan|Afghanistan|Tajikistan|Kyrgyzstan|Turkmenistan|Iran|Syria|Armenia|Sweden|Belarus|Ukraine|Poland|Austria|Hungary|Moldova|Romania|Lithuania|Latvia|Estonia|Germany|Bulgaria|Greece|Turkey|Albania|Croatia|Switzerland|Luxembourg|Belgium|Netherlands|Portugal|Spain|Ireland|New Caledonia|Solomon Is.|New Zealand|Australia|Sri Lanka|China|Taiwan|Italy|Denmark|United Kingdom|Iceland|Azerbaijan|Georgia|Philippines|Malaysia|Brunei|Slovenia|Finland|Slovakia|Czechia|Eritrea|Japan|Paraguay|Yemen|Saudi Arabia|Antarctica|N. Cyprus|Cyprus|Morocco|Egypt|Libya|Ethiopia|Djibouti|Somaliland|Uganda|Rwanda|Bosnia and Herz.|Macedonia|Serbia|Montenegro|Kosovo|Trinidad and Tobago|S. Sudan";

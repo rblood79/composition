@@ -96,7 +96,7 @@ describe("R7 — 미처리 chartType 방어선", () => {
     //   부터 validator 진단 `chartType.unsupported` → 설정 오류 scene 이다 (구버전의 throw 는
     //   두 leg 의 렌더를 통째로 멈췄다 — rollback 경계, 217 breakdown §2.5).
     const scene = computeChartScene(
-      { ...CHART_DEFAULT_PROPS, chartType: "hexbin" as never },
+      { ...CHART_DEFAULT_PROPS, chartType: "ternary" as never },
       [{ category: "A", value: 1 }],
       { width: 200, height: 160 },
     );
