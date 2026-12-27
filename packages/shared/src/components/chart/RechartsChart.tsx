@@ -70,10 +70,14 @@ import {
   type ChartDotRing,
   chartTotalCaption,
   radialCap,
+  radialCenterY,
+  radialValueLabel,
   chartEdgeFade,
   chartPieShape,
   radarFillGradient,
   radarPath,
+  radialGoals,
+  radialGoalScale,
   radialRingThickness,
   centerTotalLabels,
   pieOuterRadius,
@@ -90,6 +94,7 @@ import {
   type ChartRangeLinePosition,
   type StackMode,
   CHART_INVALID_SETTINGS_TEXT,
+  CHART_NO_DATA_TEXT,
   chartEdgeToEdge,
   chartValueLabelBox,
   clampWindowRange,
@@ -200,6 +205,7 @@ import {
   renderLegendItem,
   renderChartScene,
   renderMark,
+  ChartStateText,
   renderText,
   seriesVar,
 } from "./svgDecorations";
@@ -1579,7 +1585,7 @@ function SeriesRechartsChart({
             fontSize,
           }}
         >
-          {CHART_INVALID_SETTINGS_TEXT}
+          <ChartStateText text={CHART_INVALID_SETTINGS_TEXT} />
         </div>
       );
     // ADR-216 — scene 과 같은 helper: 시간 모델이 있으면 epoch band + 시간 축 입력.
@@ -2027,7 +2033,7 @@ function SeriesRechartsChart({
             fontSize,
           }}
         >
-          No data
+          <ChartStateText text={CHART_NO_DATA_TEXT} />
         </div>
       );
 
@@ -2834,15 +2840,24 @@ function SeriesRechartsChart({
     const d0 = Math.max(0, ticks.domain[0]),
       d1 = Math.max(d0, ticks.domain[1]);
     const clamp = (v: number) => Math.min(d1, Math.max(d0, v));
-    const radialData = data.map((row, ci) => ({
-      ...row,
-      ...Object.fromEntries(
-        keys.map((key, si) => {
-          const range = bands[si].get(ci);
-          return [key, range ? [clamp(range.from), clamp(range.to)] : [d0, d0]];
-        }),
-      ),
-    }));
+    const goals = radialGoals(grid);
+    const radialData = data.map((row, ci) => {
+      const scale = radialGoalScale(goals, ci, [d0, d1]);
+      return {
+        ...row,
+        ...Object.fromEntries(
+          keys.map((key, si) => {
+            const range = bands[si].get(ci);
+            return [
+              key,
+              range
+                ? [clamp(range.from * scale), clamp(range.to * scale)]
+                : [d0, d0],
+            ];
+          }),
+        ),
+      };
+    });
     const total = bands
       .flatMap((ranges) => Array.from(ranges.values()))
       .reduce(
@@ -2901,7 +2916,7 @@ function SeriesRechartsChart({
             fillOpacity={0.85}
             stroke="none"
             // 끝이 둥글다 (scene `radialCap`) — 한 고리에 조각이 여럿이면 각진 끝. 트랙도 Recharts 가 이 값을 쓴다.
-            cornerRadius={radialCap(thickness, keys.length)}
+            cornerRadius={radialCap(thickness, keys.length, props.cornerRadius)}
             background={
               si === 0
                 ? {
@@ -2952,24 +2967,28 @@ function SeriesRechartsChart({
                     !("cx" in box)
                   )
                     return null;
+                  // (scene 과 같은 각도 — 고리마다의 목표까지.)
+                  const scale = radialGoalScale(goals, ci, [d0, d1]);
+                  const angle = (v: number) =>
+                    d1 > d0 ? (sweep * (clamp(v * scale) - d0)) / (d1 - d0) : 0;
+                  const label = radialValueLabel(
+                    { x: Number(box.cx), y: Number(box.cy) },
+                    {
+                      inner: Number(box.innerRadius),
+                      outer: Number(box.outerRadius),
+                    },
+                    {
+                      start: start + angle(range.from),
+                      sweep: angle(range.to) - angle(range.from),
+                    },
+                    keys.length > 1,
+                    labelText(ci, range.to - range.from),
+                    fontSize,
+                  );
+                  if (!label) return null;
                   return keyedNode(
                     labelKey(si, ci, radialByCategory),
-                    renderText(
-                      {
-                        kind: "text",
-                        x: Number(box.cx),
-                        y:
-                          Number(box.cy) -
-                          (Number(box.outerRadius) + Number(box.innerRadius)) /
-                            2 +
-                          fontSize * 0.35,
-                        text: labelText(ci, range.to - range.from),
-                        anchor: "middle",
-                        baseline: "middle",
-                        role: "value",
-                      },
-                      `radial-label-${ci}`,
-                    ),
+                    renderText(label, `radial-label-${ci}`),
                   );
                 }}
               />
@@ -2982,24 +3001,40 @@ function SeriesRechartsChart({
             <g>
               {radialHalfLabels(
                 props,
-                { x: cx, y: cy, outer: polarRadius },
+                { x: cx, y: cy, outer: polarRadius, inner: hole },
                 ticks.domain,
                 fontSize,
                 formatValue,
+                grid,
               ).map((mark, i) => renderText(mark, `half-${i}`))}
             </g>
           )}
         />
+        {!props.showTotal && props.centerLabel && (
+          <Customized
+            component={() => (
+              <CenterTotal live={centerLive}>
+                {centerCaptionLabel(
+                  cx,
+                  radialCenterY(props, cy, hole),
+                  hole,
+                  props.centerLabel!,
+                  fontSize,
+                ).map((mark, i) => renderText(mark, `caption-${i}`))}
+              </CenterTotal>
+            )}
+          />
+        )}
         {props.showTotal && (
           <Customized
             component={() => (
               <CenterTotal live={centerLive}>
                 {centerTotalLabels(
                   cx,
-                  cy,
+                  radialCenterY(props, cy, hole),
                   hole,
                   total,
-                  chartTotalCaption({ metric: props.metric }),
+                  chartTotalCaption(props),
                   fontSize,
                   formatValue,
                 ).map((mark, i) => renderText(mark, `total-${i}`))}

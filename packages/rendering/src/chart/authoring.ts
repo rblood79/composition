@@ -462,14 +462,18 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
   ),
   // Meter — 칸 진행 막대 (reaviz `Meter` — 사용자 「새 종류 추가」 2026-12-01). 값 모델은 gauge 와 같다.
-  descriptor(
-    "meter",
-    "BatteryMedium",
-    ["미터", "진행", "칸 막대", "メーター"],
-    // 칸 수 10 = reaviz `Meter` `columns` 기본 — 기본 프리셋에 실어야 Fine (20) 과 갈린다.
-    { showAxis: false, gridLine: "none", showLegend: false, columns: 10 },
-    [["fine", "Fine", { columns: 20 }]],
-    "Default",
+  withInitial(
+    descriptor(
+      "meter",
+      "BatteryMedium",
+      ["미터", "진행", "칸 막대", "メーター"],
+      // 칸 수 10 = reaviz `Meter` `columns` 기본 — 기본 프리셋에 실어야 Fine (20) 과 갈린다.
+      { showAxis: false, gridLine: "none", showLegend: false, columns: 10 },
+      [["fine", "Fine", { columns: 20 }]],
+      "Default",
+    ),
+    // (값과 이름 — ADR-352 Phase 7. 저장된 미터는 칸만 그대로다.)
+    { showValueLabels: true },
   ),
   // ── ADR-306 category family (Phase 3). 계산 · sample 은 family chunk (`families/category/`). ──
   descriptor(
@@ -676,13 +680,17 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [],
     "Default",
   ),
-  descriptor(
-    "marimekko",
-    "Columns3",
-    ["마리메코", "모자이크", "두 비율", "マリメッコ"],
-    { showLegend: true, gridLine: "dashed" },
-    [],
-    "Default",
+  withInitial(
+    descriptor(
+      "marimekko",
+      "Columns3",
+      ["마리메코", "모자이크", "두 비율", "マリメッコ"],
+      { showLegend: true, gridLine: "dashed" },
+      [],
+      "Default",
+    ),
+    // (칸의 백분율 — ADR-352 Phase 7.)
+    { showValueLabels: true },
   ),
   descriptor(
     "stream",
@@ -785,19 +793,23 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [["values", "Values", { showValueLabels: true }]],
     "Default",
   ),
-  descriptor(
-    "calendar",
-    "CalendarDays",
-    ["캘린더 히트맵", "잔디", "일별 활동", "カレンダー"],
-    // `calendarView` 를 defaults 에 둬야 프리셋이 서로 배타다 (없으면 월 보기 차트가 「Sunday Start」 로 읽히고, 그 프리셋을
-    //   골라도 해 보기로 돌아오지 않는다). 키가 없는 저장 차트는 `getChartPresetId` 가 year 로 읽는다.
-    { weekStart: 0, calendarView: "year", showLegend: false },
-    [
-      ["monday", "Monday Start", { weekStart: 1 }],
-      // reaviz `CalendarHeatmap` `view="month"` (7단계 D7).
-      ["month", "Month", { calendarView: "month" }],
-    ],
-    "Sunday Start",
+  withInitial(
+    descriptor(
+      "calendar",
+      "CalendarDays",
+      ["캘린더 히트맵", "잔디", "일별 활동", "カレンダー"],
+      // `calendarView` 를 defaults 에 둬야 프리셋이 서로 배타다 (없으면 월 보기 차트가 「Sunday Start」 로 읽히고, 그 프리셋을
+      //   골라도 해 보기로 돌아오지 않는다). 키가 없는 저장 차트는 `getChartPresetId` 가 year 로 읽는다.
+      { weekStart: 0, calendarView: "year" },
+      [
+        ["monday", "Monday Start", { weekStart: 1 }],
+        // reaviz `CalendarHeatmap` `view="month"` (7단계 D7).
+        ["month", "Month", { calendarView: "month" }],
+      ],
+      "Sunday Start",
+    ),
+    // (범위 범례 — ADR-352 Phase 7. 범례를 끈 저장 달력도 같은 프리셋으로 읽힌다.)
+    { showLegend: true, legendLabels: ["Less", "More"] },
   ),
   descriptor(
     "candlestick",

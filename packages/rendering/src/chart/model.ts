@@ -50,6 +50,7 @@ import {
   chartValueFormatter,
 } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
+import { withRadialGoals } from "./marks/radial";
 import { buildSeriesGrid, gridSeriesCount, referenceXValues } from "./series";
 import {
   applyChartHidden,
@@ -248,11 +249,10 @@ export function resolveChartModel(
     validateChartRoles(props, rows),
   );
   const capped = capRows(rows, metrics.rowCap);
-  const built = buildSeriesGrid(
-    capped.rows,
+  const built = withRadialGoals(
     props,
-    metrics.seriesCount,
-    rolePresentation,
+    buildSeriesGrid(capped.rows, props, metrics.seriesCount, rolePresentation),
+    capped.rows,
   );
   // ADR-341 Phase 4 — a cell that folds rows its field refuses to fold: the settings error (not drawn).
   const folded = chartFoldDiagnostics(props, built, capped.rows);
@@ -573,7 +573,7 @@ export function resolveChartModel(
               legendAmountsOf(props, transformed),
               props,
               chartValueFormatter(presentation.numberFormat),
-              legendWhole(props),
+              legendWhole(props, transformed),
             ),
             ...hiddenEntries,
           ]

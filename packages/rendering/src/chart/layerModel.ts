@@ -9,7 +9,7 @@ import type { ChartModel } from "./model";
 import type { BandScale, LinearScale } from "./scales";
 import type { SeriesGrid } from "./series";
 import { chartFamilyAvailable, getChartFamily } from "./families/registry";
-import { chartFamilyOf } from "./types";
+import { CHART_FACET_TYPES, chartFamilyOf } from "./types";
 import type { ChartFamilyId } from "./types";
 import type {
   AxisScene,
@@ -148,6 +148,15 @@ export const CHART_LAYER_OPEN_BASES: ReadonlySet<string> = new Set([
   "candlestick",
 ]);
 
+/** 한 필드로 나눠 그리는 차트인가 (ADR-352 Phase 7 — `families/facets.ts`). */
+export const chartFaceted = (props: {
+  chartType?: unknown;
+  facetField?: unknown;
+}): boolean =>
+  typeof props.facetField === "string" &&
+  props.facetField !== "" &&
+  CHART_FACET_TYPES.has(props.chartType as string);
+
 /**
  * 이 Chart 를 그리려면 필요한 family chunk — family 종류면 그것, 레이어가 있는 직교 종류면 조립이 든 `layers`.
  * 로드를 거는 곳 (Canvas `ensureChartFamily` · DOM `Chart.tsx`) 이 `chartFamilyOf` 대신 읽는다.
@@ -155,7 +164,9 @@ export const CHART_LAYER_OPEN_BASES: ReadonlySet<string> = new Set([
 export function chartFamilyNeeded(props: {
   chartType?: unknown;
   layers?: unknown;
+  facetField?: unknown;
 }): ChartFamilyId | null {
+  if (chartFaceted(props)) return "facets";
   return (
     chartFamilyOf(props.chartType) ??
     (chartHasLayers(props) &&

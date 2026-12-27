@@ -532,9 +532,10 @@ export function radialAreaScene(ctx: CategoryContext) {
     ...frame.marks,
     ...radialReferenceMarks(refs, "back", cx, cy, y, domain, fontSize),
   ];
+  const pierce = open ? { hole: inner } : {};
   const drawn = radialAreaMarks(
     props,
-    { cx, cy, outer, y },
+    { cx, cy, outer, y, ...pierce },
     angleOf,
     table.values.map((values, s) => ({
       values,
@@ -546,7 +547,7 @@ export function radialAreaScene(ctx: CategoryContext) {
   if (previous && now !== null) {
     const ghost = radialAreaMarks(
       { ...props, showDots: false },
-      { cx, cy, outer, y },
+      { cx, cy, outer, y, ...pierce },
       angleOf,
       [
         {
@@ -627,6 +628,7 @@ export function radialAreaScene(ctx: CategoryContext) {
     outer,
     y,
     inner,
+    ...pierce,
     angleOf,
     windowOf: (k) => [angleOf(k) - half, angleOf(k) + half],
     targets: base,
@@ -1003,7 +1005,9 @@ export function radialColumnScene(ctx: CategoryContext) {
         kind: "path",
         d: ghost.d,
         bbox: ghost.bbox,
+        // (비교 값은 뒤에 있다 — 이번 값보다 흐리게. 참조 `radial-bar-clock` 의 옅은 회색.)
         fillPaint: "neutral",
+        fillOpacity: 0.3,
         brighten: [id],
       });
     }

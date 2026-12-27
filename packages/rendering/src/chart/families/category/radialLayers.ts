@@ -65,6 +65,8 @@ export interface RadialLayerCoords {
   /** base 의 값 척도 (합집합 값 범위) · 안 반지름 — `radius` 가 없는 레이어가 같이 쓴다. */
   y: (v: number) => number;
   inner: number;
+  /** 가운데 글자의 자리 — 면이 비우는 원 (`radialAreaMarks` `hole`). */
+  hole?: number;
   /** 범주 k 의 점 각도 (도) — 칸 base 면 칸 가운데. */
   angleOf: (k: number) => number;
   /** 범주 k 의 칸 [a0, a1] (도) — 점 base 면 범주 각도 앞뒤 반 칸. */
@@ -364,7 +366,13 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
                 ? { areas: [], dots: [] }
                 : radialAreaMarks(
                     options,
-                    { cx, cy, outer, y },
+                    {
+                      cx,
+                      cy,
+                      outer,
+                      y,
+                      ...(coords.hole ? { hole: inner } : {}),
+                    },
                     coords.angleOf,
                     [{ values: d.values, color, keyOf }],
                   );

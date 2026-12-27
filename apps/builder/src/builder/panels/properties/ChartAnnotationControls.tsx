@@ -124,7 +124,15 @@ export const ChartAnnotationControls = memo(function ChartAnnotationControls({
                   onChange={(text) => update(index, { label: text })}
                 />
               ) : (
-                <span />
+                // ADR-352 Phase 7 — 하루가 이보다 좁으면 음영을 그리지 않는다.
+                <PropertyNumberInput
+                  label={t("chart.annotationMinDayWidth")}
+                  value={item.minDayWidth}
+                  min={0}
+                  onChange={(value) =>
+                    update(index, { minDayWidth: value || undefined })
+                  }
+                />
               )}
               <div className="fieldset-actions actions-chart-annotation">
                 <PropertyRowMenu
@@ -170,6 +178,25 @@ export const ChartAnnotationControls = memo(function ChartAnnotationControls({
                   label={t("chart.annotationYEnd")}
                   value={toNumber(item.yEnd)}
                   onChange={(value) => update(index, { yEnd: value })}
+                />
+              </div>
+            ) : null}
+            {item.type === "forecast" ? (
+              // ADR-352 Phase 7 — 음영 없이 점선만.
+              <div className="fieldset-row chart-annotation-row">
+                <PropertySelect
+                  label={t("chart.annotationFill")}
+                  value={item.shade === false ? "none" : "solid"}
+                  options={[
+                    { value: "solid", label: t("chart.annotationSolid") },
+                    { value: "none", label: t("chart.annotationNoFill") },
+                  ]}
+                  translateOptions={false}
+                  onChange={(value) =>
+                    update(index, {
+                      shade: value === "none" ? false : undefined,
+                    })
+                  }
                 />
               </div>
             ) : null}

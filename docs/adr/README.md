@@ -20,7 +20,7 @@
 
 #### [352](352-chart-presentation-interaction-data.md) — 차트 표현·상호작용·데이터 확장
 
-- **상태** Accepted. Phase 0·0R, Phase 1(G1·G-Visual), Phase 2(G2), Phase 3(G3), Phase 4(G4a·G4b·G4c), Phase 5(G5)와 Phase 6(G6, 2026-12-27)을 마쳤다. P6 예제 31건은 모두 설정으로 된다. 다음은 Phase 7이다. 최신 적용 범위와 남은 검증은 [실행 기록](design/352-chart-presentation-interaction-data-breakdown.md#7-실행-기록)을 따른다.
+- **상태** Accepted. Phase 0·0R, Phase 1(G1·G-Visual), Phase 2(G2), Phase 3(G3), Phase 4(G4a·G4b·G4c), Phase 5(G5)와 Phase 6(G6)을 마쳤다. Phase 7은 실행을 마쳤지만(2026-12-28) P1로 배정한 예제 93건이 구현되지 않아 G7이 열려 있다. 이어서 구현할지는 사용자 결정을 기다린다. 최신 적용 범위와 남은 검증은 [실행 기록](design/352-chart-presentation-interaction-data-breakdown.md#7-실행-기록)을 따른다.
 - **범위** 기존 차트 44종과 프리셋 105개의 표현·상호작용을 먼저 비교한다. 이후 데이터 연동·내보내기·신규 차트를 다룬다. [상세 설계](design/352-chart-presentation-interaction-data-breakdown.md) · [검토 기록](reviews/352.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 웹·Chrome 확장·Electron의 공통 실행 경계

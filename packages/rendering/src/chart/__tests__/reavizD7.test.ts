@@ -140,9 +140,9 @@ describe('D7 — calendar 월 보기 (reaviz `CalendarHeatmap` `view="month"`)',
   it("프리셋 — 「Month」 와 「Sunday Start」 가 배타 · 키 없는 저장 차트는 Sunday Start (해 보기)", () => {
     const d = getChartDescriptor("calendar");
     expect(d.presets.map((p) => [p.id, p.patch])).toEqual([
-      ["default", { weekStart: 0, calendarView: "year", showLegend: false }],
-      ["monday", { weekStart: 1, calendarView: "year", showLegend: false }],
-      ["month", { weekStart: 0, calendarView: "month", showLegend: false }],
+      ["default", { weekStart: 0, calendarView: "year" }],
+      ["monday", { weekStart: 1, calendarView: "year" }],
+      ["month", { weekStart: 0, calendarView: "month" }],
     ]);
     expect(d.options).toContain("calendarView");
     expect(

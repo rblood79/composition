@@ -51,6 +51,20 @@ describe("buildChartSemanticFields — #fieldId 저장 · key 표시", () => {
     ]);
   });
 
+  it("적었을 때만 읽는 역할 (radial 의 목표) 은 같은 이름의 열이 있어도 칸이 비어 있다", () => {
+    const own = [
+      field("chartType", "radial"),
+      field("data", [{ category: "A", value: 1, goal: 2 }]),
+      field("metric", undefined),
+      field("goalField", undefined),
+    ];
+    const read = (key: string) =>
+      buildChartSemanticFields(own, [], LABELS).find((f) => f.key === key)!
+        .currentValue;
+    expect(read("metric")).toBe("value");
+    expect(read("goalField")).toBeUndefined();
+  });
+
   it("이미 #id 인 현재 값은 그대로, 정적 items 출처 (id 없음) 는 key 저장", () => {
     const [metric] = buildChartSemanticFields(
       [field("items", [{ a: 1, b: 2 }]), field("metric", "a")],
@@ -166,4 +180,3 @@ describe("buildChartSemanticFields — #fieldId 저장 · key 표시", () => {
     expect(metric.options?.map((o) => o.value)).toEqual(["total", "#f-month"]);
   });
 });
-

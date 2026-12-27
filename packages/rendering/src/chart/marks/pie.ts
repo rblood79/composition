@@ -216,10 +216,14 @@ export function centerCaptionLabel(
  */
 export function chartTotalCaption(props: {
   centerLabel?: string;
+  centerNote?: string;
   metric?: string;
 }): string {
-  if (props.centerLabel) return props.centerLabel;
-  return !props.metric || props.metric === "value" ? "Total" : props.metric;
+  const caption =
+    props.centerLabel ||
+    (!props.metric || props.metric === "value" ? "Total" : props.metric);
+  // (둘째 줄 — ADR-352 Phase 7 `centerNote`. 배치 함수 `centerTotalLabels` 가 줄을 가른다.)
+  return props.centerNote ? `${caption}\n${props.centerNote}` : caption;
 }
 
 /**
@@ -253,6 +257,10 @@ export function centerTotalLabels(
   totalText: (total: number) => string = formatTick,
 ): TextMark[] {
   if (hole < fontSize) return [];
+  const [own = "", second = ""] = caption.split("\n");
+  // (세 줄이 들어갈 때만 둘째 줄까지 — 아니면 설명 한 줄.)
+  const note = second && hole >= fontSize * 3.2 ? second : "";
+  caption = own;
   const number = totalText(total);
   // 설명까지 두 줄이 안 들어가면 숫자만 가운데에 둔다.
   const two =
@@ -268,7 +276,7 @@ export function centerTotalLabels(
     {
       kind: "text",
       x: r2(cx),
-      y: r2(cy - fontSize * (line ? 0.5 : 0)),
+      y: r2(cy - fontSize * (line ? (note ? 1.05 : 0.5) : 0)),
       text: number,
       anchor: "middle",
       baseline: "middle",
@@ -276,17 +284,20 @@ export function centerTotalLabels(
       fontScale,
     },
   ];
-  if (line) {
-    labels.push({
-      kind: "text",
-      x: r2(cx),
-      y: r2(cy + captionY),
-      text: line,
-      anchor: "middle",
-      baseline: "middle",
-      role: "tick",
-    });
-  }
+  const below = note
+    ? fitCaption(note, hole, captionY + fontSize * 0.75, fontSize)
+    : "";
+  for (const [k, text] of [line, below].entries())
+    if (text)
+      labels.push({
+        kind: "text",
+        x: r2(cx),
+        y: r2(cy + captionY + fontSize * (note ? 1.3 * k - 0.55 : 0)),
+        text,
+        anchor: "middle",
+        baseline: "middle",
+        role: "tick",
+      });
   return labels;
 }
 

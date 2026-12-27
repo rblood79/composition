@@ -385,6 +385,20 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                 }
               />
             ) : null}
+            {seriesBase && !polar ? (
+              <PropertySelect
+                label={t("chart.tooltipFieldFormat")}
+                value={typeof layer.format === "string" ? layer.format : ""}
+                options={[
+                  { value: "", label: t("chart.formatAuto") },
+                  { value: "decimal", label: t("chart.formatDecimal") },
+                  { value: "currency", label: t("chart.formatCurrency") },
+                  { value: "percent", label: t("chart.formatPercent") },
+                ]}
+                translateOptions={false}
+                onChange={(next) => set(index, "format", next || undefined)}
+              />
+            ) : null}
             {polar ? (
               <>
                 <PropertyNumberInput

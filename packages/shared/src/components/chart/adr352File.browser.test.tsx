@@ -134,6 +134,13 @@ describe("ADR-352 G4c — 선 10만 행 × 2계열", () => {
     surface(0)!.focus();
     key(0, "End");
     await vi.waitFor(() => expect(tip(0)).toContain("5,000"));
+    // (ADR-352 Phase 7 — 나눌 필드가 남아 있어도 파일의 차트는 한 장이고 가리킴이 산다. Canvas 와 같다.)
+    draw([{ facetField: "id", facetColumns: 2 }]);
+    await settle();
+    expect(surface(0)).not.toBeNull();
+    key(0, "Home");
+    key(0, "End");
+    await vi.waitFor(() => expect(tip(0)).toContain("5,000"));
     expect(tip(0)).toContain(LINE[99_999]!.at as string);
     key(0, "ArrowLeft");
     await vi.waitFor(() =>

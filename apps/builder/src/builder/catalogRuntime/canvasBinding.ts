@@ -1329,6 +1329,7 @@ function ruleShapeInput(
     authoredVisual: catalogAuthoredVisual(root, node),
     state: catalogNodeState(node.displayState, root.state),
     theme: root.colorMode,
+    ...(node.ruleId === "Chart" ? { locale: root.environmentLocale } : {}),
     singleLine: root.textKeptOnOneLine(node.id),
     truncates: inputTruncates(root, node, rule),
     ...(inputClips(root, node, rule) ? { clips: true } : {}),
@@ -4511,7 +4512,15 @@ function bindInColorMode(
         )
           continue;
         // (ADR-328 · 352 — 레이어 · 마지막 값 · 무늬를 켠 직교 Chart 도 그 chunk 를 기다린다.)
-        if (type === "Chart" && chartPartsNeeded(node.props).length === 0)
+        // (ADR-352 Phase 7 — 데이터가 없는 Chart 는 종류와 상관없이 자리 모양의 chunk 를 기다린다.)
+        const { data } = node.props;
+        if (
+          type === "Chart" &&
+          chartPartsNeeded(node.props).length === 0 &&
+          Array.isArray(data) &&
+          data.length > 0 &&
+          node.derivedProps?.isSkeleton !== true
+        )
           continue;
         dirty.add(id);
         seeded += 1;

@@ -324,7 +324,7 @@ const SPOTS = {
   half: [0.4, 0.5],
   ring: [0.26, 0.5],
   sankey: [0.5, 0.5],
-  calendar: [0.3, 0.45],
+  calendar: [0.62, 0.525],
   dumbbell: [0.45, 0.4],
   candle: [0.4, 0.5],
   spark: [0.4, 0.5],
@@ -335,7 +335,6 @@ const SPOTS = {
 const MARKS = {
   half: ".recharts-pie-sector path",
   ring: ".recharts-radial-bar-sector",
-  calendar: "[data-chart-family] .chart-key-4 path",
 };
 /** 도형의 윤곽 안쪽 점 — 호의 상자 가운데는 구멍일 수 있다. */
 const hoverMark = async (name) => {

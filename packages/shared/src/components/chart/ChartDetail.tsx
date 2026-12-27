@@ -18,6 +18,7 @@ import { Button, Dialog, Heading, Popover } from "react-aria-components";
 import { useLocalizedStringFormatter } from "@react-aria/i18n";
 import {
   centerTotalLabels,
+  radialCenterY,
   chartAxisBadgeOf,
   chartHintOf,
   chartShareWhole,
@@ -151,9 +152,15 @@ function detailRows(
 
 /** 이동 방식 — 용수철은 조금 지나쳤다 돌아온다 (CSS `linear()`). 동작 줄이기에서는 규칙이 걸리지 않는다. */
 const MOTION: Record<string, string> = {
-  eased: "transform 160ms ease-out",
+  eased: "160ms ease-out",
   spring:
-    "transform 420ms linear(0,.32 12%,.77 25%,1.05 38%,1.09 46%,1.02 62%,.99 75%,1)",
+    "420ms linear(0,.32 12%,.77 25%,1.05 38%,1.09 46%,1.02 62%,.99 75%,1)",
+};
+/** 툴팁 · 안내선 · 가리킨 점 · 축 배지가 같은 방식으로 옮겨 간다 (ADR-352 Phase 7) — 이 style 이 든 차트 안에만 듣는다. */
+const motionCss = (how: string) => {
+  const over = (...props: string[]) =>
+    `transition:${props.map((prop) => `${prop} ${how}`).join()}`;
+  return `@media (prefers-reduced-motion:no-preference){@scope{[data-chart-tooltip-motion],[data-chart-spotlight-pill]{${over("transform")}}[data-chart-active-points] circle{${over("cx", "cy")}}[data-chart-spotlight-guide] rect,[data-chart-spotlight-lines] clipPath rect,[data-chart-guide] rect{${over("x", "y", "width", "height")}}}}`;
 };
 
 export interface ChartDetailInput {
@@ -189,9 +196,7 @@ export function ChartDetailTooltip({
   const motion = MOTION[props.tooltipMotion ?? ""];
   return (
     <>
-      {motion ? (
-        <style>{`@media (prefers-reduced-motion:no-preference){[data-chart-tooltip-motion="${props.tooltipMotion}"]{transition:${motion}}}`}</style>
-      ) : null}
+      {motion ? <style>{motionCss(motion)}</style> : null}
       {chartAxisBadgeOf(props, false).value ? (
         <ValueBadge
           props={props}
@@ -353,7 +358,11 @@ function ActiveCenter({
       {arc && fontSize > 0
         ? centerTotalLabels(
             arc.cx,
-            pieCenterTextY(arc.cy, hole, props.pieSpan === "half"),
+            radialCenterY(
+              props,
+              pieCenterTextY(arc.cy, hole, props.pieSpan === "half"),
+              hole,
+            ),
             hole,
             value,
             target.title,

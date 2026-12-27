@@ -17,10 +17,13 @@ import type { ChartProps as SpecChartProps } from "@composition/rendering";
 import {
   CHART_DEFAULT_PROPS,
   CHART_FAMILY_PROP_KEYS,
+  CHART_UNCONNECTED_TEXT,
+  chartFacetProps,
   chartFamilyEpoch,
   chartFamilyError,
   chartFamilyNeeded,
   chartPartsMissing,
+  chartUnconnected,
   chartKindOf,
   chartDrillOn,
   chartVisitOn,
@@ -36,7 +39,9 @@ import {
 
 import React, { createContext } from "react";
 import { useControlledState } from "react-stately/useControlledState";
+import { Button } from "react-aria-components/Button";
 import { useLocale } from "react-aria-components/I18nProvider";
+import { VisuallyHidden } from "react-aria/VisuallyHidden";
 import {
   useContextProps,
   type ContextValue,
@@ -74,6 +79,41 @@ const RechartsRuntime = React.lazy(() =>
     default: module.RechartsChart,
   })),
 );
+
+// ADR-352 Phase 7 — 데이터가 없는 차트만 받는 chunk.
+const ChartSkeleton = React.lazy(() =>
+  import("./chart/ChartSkeleton").then((module) => ({
+    default: module.ChartSkeleton,
+  })),
+);
+
+/** 자리 모양 위에 서는 상태 글자 — 그림 영역 가운데. */
+const STATE_BOX: React.CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "var(--spacing-sm)",
+  textAlign: "center",
+};
+
+const retryStyle = ({
+  isHovered,
+}: {
+  isHovered: boolean;
+}): React.CSSProperties => ({
+  // (도구 버튼과 같은 칠 — `ChartRangeTools` `toolStyle`.)
+  border: "1px solid var(--chart-grid, currentColor)",
+  borderRadius: "var(--radius-md)",
+  background: isHovered
+    ? "color-mix(in srgb, var(--chart-grid) 35%, transparent)"
+    : "transparent",
+  color: "inherit",
+  font: "inherit",
+  padding: "var(--spacing-2xs) var(--spacing-sm)",
+});
 
 /**
  * ADR-327 사용자 결정 2 — what the run screen says of rows short of the query's whole: the shared
@@ -307,11 +347,12 @@ export function Chart(input: ChartProps): React.ReactElement {
 }
 
 function ChartView(input: ChartViewProps): React.ReactElement {
-  const [props, ref] = useContextProps(
+  const [given, ref] = useContextProps(
     input,
     input.ref ?? null,
     ChartContext,
   ) as [ChartViewProps, React.RefObject<HTMLDivElement | null>];
+  const props = chartFacetProps(given);
   const state = useChartState(props);
   const {
     isAnimationActive,
@@ -363,6 +404,8 @@ function ChartView(input: ChartViewProps): React.ReactElement {
     dataKeys,
     dataFieldRules,
     dataNotice,
+    onRetry,
+    isSkeleton,
     dataSource: _dataSource,
     dataAsset: _dataAsset,
     recordId: _recordId,
@@ -403,6 +446,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
   const familyId = chartFamilyNeeded({
     chartType,
     layers: familyProps.layers,
+    facetField: familyProps.facetField,
   });
   const familyEpoch = React.useSyncExternalStore(
     subscribeChartFamilies,
@@ -651,15 +695,25 @@ function ChartView(input: ChartViewProps): React.ReactElement {
     alertProps,
   } = useChart(props, chartProps.chartType);
   const label = rootProps["aria-label"];
-  const status = source?.wait
-    ? source.wait
-    : dataBinding && loading
-      ? "loading"
-      : dataBinding && error
-        ? "error"
-        : rows.length === 0
-          ? "empty"
-          : "ready";
+  const status = isSkeleton
+    ? "loading"
+    : source?.wait
+      ? source.wait
+      : dataBinding && loading
+        ? "loading"
+        : dataBinding && error
+          ? "error"
+          : rows.length > 0
+            ? "ready"
+            : // (행이 없는 까닭 — 아직 오지 않은 것 · 오지 못한 것 · 정말 없는 것을 가른다.)
+              dataNotice === "loading"
+              ? "loading"
+              : dataNotice === "failed" || dataNotice === "refused"
+                ? "error"
+                : "empty";
+  const unconnected =
+    status === "empty" &&
+    chartUnconnected({ dataKeys, dataBinding, dataNotice }, rows);
   const renderProps = useRenderProps({
     // (An author's class goes after the default one — the catalog's `className` is a string.)
     className:
@@ -707,6 +761,8 @@ function ChartView(input: ChartViewProps): React.ReactElement {
     ],
   );
 
+  const stateStyle = { ...STATE_BOX, fontSize: axisFontSize };
+
   return racDomElement(
     "div",
     {
@@ -724,7 +780,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
       children: (
         <>
           {source?.look}
-          {(dataNotice || source?.says) && !source?.wait && (
+          {(dataNotice || source?.says) && status === "ready" && (
             // ADR-327 사용자 결정 2 — rows short of the query's whole, said on the run screen (the Canvas
             //   draws the authored rows — as the loading state, a designed asymmetry). The Chart's own
             //   text colour and axis size (rule `chart.metrics.fontSize`).
@@ -746,33 +802,77 @@ function ChartView(input: ChartViewProps): React.ReactElement {
               {source?.says ?? strings(CHART_DATA_NOTICES[dataNotice!])}
             </div>
           )}
-          {source?.wait ? (
-            <div {...(status === "error" ? alertProps : statusProps)}>
-              {source.says ?? "Loading…"}
-            </div>
+          {(status === "loading" || unconnected) &&
+            box.width > 0 &&
+            box.height > 0 && (
+              <React.Suspense fallback={null}>
+                <div
+                  style={{
+                    position: "absolute",
+                    left: -box.borderLeft,
+                    top: -box.borderTop,
+                    width: box.width,
+                    height: box.height,
+                  }}
+                >
+                  <ChartSkeleton
+                    props={chartProps}
+                    size={chartSize}
+                    metrics={metrics}
+                    moving={status === "loading"}
+                    {...(unconnected ? { text: CHART_UNCONNECTED_TEXT } : {})}
+                  />
+                </div>
+              </React.Suspense>
+            )}
+          {unconnected ? (
+            // (보이는 글자는 그림 안에 있다 — Canvas 와 같은 자리. 낭독은 상태 영역이 한다.)
+            <VisuallyHidden {...statusProps}>
+              {strings("chartUnconnected")}
+            </VisuallyHidden>
           ) : status === "error" ? (
-            <div {...alertProps}>
-              {error}
-              {asPropertyBinding(dataBinding)?.source !== "dataTable" && (
-                <button type="button" onClick={reload}>
-                  Retry
-                </button>
-              )}
+            <div {...alertProps} style={stateStyle}>
+              {source?.wait
+                ? source.says
+                : (error ??
+                  strings(CHART_DATA_NOTICES[dataNotice ?? "failed"]))}
+              {source?.wait
+                ? null
+                : (onRetry ??
+                    (dataBinding &&
+                    asPropertyBinding(dataBinding)?.source !== "dataTable"
+                      ? reload
+                      : undefined)) && (
+                    <Button
+                      style={retryStyle}
+                      onPress={() => (onRetry ?? reload)()}
+                    >
+                      {strings("retry")}
+                    </Button>
+                  )}
             </div>
           ) : status === "loading" ? (
-            <div {...statusProps}>Loading…</div>
+            <div {...statusProps} style={stateStyle}>
+              {isSkeleton ? null : (source?.says ?? strings("loadingPlain"))}
+            </div>
           ) : familyFailed ? (
-            <div {...alertProps}>
-              Chart failed to load
-              <button type="button" onClick={loadParts}>
-                Retry
-              </button>
+            <div {...alertProps} style={stateStyle}>
+              {strings("loadFailed")}
+              <Button style={retryStyle} onPress={loadParts}>
+                {strings("retry")}
+              </Button>
             </div>
           ) : !familyReady ? (
-            <div {...statusProps}>Loading chart…</div>
+            <div {...statusProps} style={stateStyle}>
+              {strings("loadingPlain")}
+            </div>
           ) : box.width > 0 && box.height > 0 ? (
             <React.Suspense
-              fallback={<div {...statusProps}>Loading chart…</div>}
+              fallback={
+                <div {...statusProps} style={stateStyle}>
+                  {strings("loadingPlain")}
+                </div>
+              }
             >
               {/* viewport는 border box 원점을 공유한다. 사용자 padding은 공통 metrics가
               내부 plot/범례에 적용하므로 CSS가 viewport를 한 번 더 밀지 않는다. */}

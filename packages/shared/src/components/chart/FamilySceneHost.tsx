@@ -311,8 +311,11 @@ export function FamilySceneHost({
   const viewRows = useRowTween(
     zoom.viewRows,
     rowsKey,
-    props.chartType === "gauge" && motion.isAnimationActive && !reducedMotion,
+    (props.chartType === "gauge" || props.chartType === "sparkline") &&
+      motion.isAnimationActive &&
+      !reducedMotion,
     motion.animationDuration,
+    props.chartType === "sparkline",
   );
   // (ADR-327 Decision 4 — the source's row keys follow the rows a zoom keeps: they are parallel.)
   const viewProps = useMemo(() => {
@@ -356,7 +359,9 @@ export function FamilySceneHost({
       large,
       viewProps,
       rowsKey,
-      props.chartType === "gauge" ? viewRows : null,
+      props.chartType === "gauge" || props.chartType === "sparkline"
+        ? viewRows
+        : null,
       zoomKey,
       size,
       metrics,
@@ -450,8 +455,34 @@ export function FamilySceneHost({
   const bandRange = brush.range ?? overviewRange;
   // 가리킨 대상 (ADR-327 Phase 2 — 두 host 공용). Shift + 화살표 · Enter · Esc 는 범위 선택이 먼저 (확대 중 Esc 는
   //   전체 보기 — ADR-306 Phase 6).
+  // ADR-352 Phase 7 — 칸 폭을 고정한 heatmap: 보이는 열의 끝에서 ← · → 는 창을 한 열 옮겨 다음 칸이 보이게 한다 (행 이름은 제자리).
+  //   (빈 칸이면 있던 칸을 계속 가리킨다 — 다시 누르면 한 열 더 간다.)
+  const wantedCells = useRef<readonly number[]>([]);
+  const cellOf = (target: ChartTarget | null | undefined) =>
+    Number(target?.id.match(/^cell-(\d+)$/)?.[1]);
+  const columns = cartesian ? undefined : scene.windowRange;
+  const followCell = (event: KeyboardEvent<HTMLElement>) => {
+    const step =
+      event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const cell = cellOf(pointed.target);
+    if (!columns || !step || Number.isNaN(cell)) return false;
+    // (`end` 는 보이는 마지막 열의 다음이다.)
+    const { start, end, n } = columns;
+    if (step > 0 ? end >= n : start <= 0) return false;
+    const more = targets.some((t) => {
+      const at = cellOf(t);
+      return (
+        Math.floor(at / n) === Math.floor(cell / n) && (at - cell) * step > 0
+      );
+    });
+    if (more) return false;
+    event.preventDefault();
+    wantedCells.current = [cell + step, cell];
+    setWindow(start + step, end + step);
+    return true;
+  };
   const takesKey = (event: KeyboardEvent<HTMLElement>) => {
-    if (brush.swallow(event)) return true;
+    if (brush.swallow(event) || followCell(event)) return true;
     if (event.key === "Escape" && zoom.zoomed && !brush.range) {
       event.preventDefault();
       event.stopPropagation();
@@ -481,7 +512,19 @@ export function FamilySceneHost({
     large ? undefined : picking,
     () => brush.range !== null && brush.range !== undefined,
     !large && props.tooltipPin === true && props.showTooltip,
-    source?.refind,
+    source?.refind ??
+      (columns
+        ? (_held, _spot, options, now) => {
+            const wanted = wantedCells.current;
+            wantedCells.current = [];
+            return wanted
+              .map((cell) =>
+                options.findIndex((o) => cellOf(now[o.target]) === cell),
+              )
+              .concat(-1)
+              .find((at, i) => at >= 0 || i === wanted.length)!;
+          }
+        : undefined),
   );
   // ADR-352 Phase 4 — 대량 파일: 그린 것이 아니라 원행을 가리킨다. (대량인지는 mount 동안 바뀌지 않는다 — `Chart` 가 나눠
   //   그린다.)

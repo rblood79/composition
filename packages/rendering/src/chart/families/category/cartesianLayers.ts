@@ -42,7 +42,11 @@ import {
   splitRuns,
 } from "../../marks/line";
 import { layerColorSlots } from "../../colorSlots";
-import { resolveChartPresentation, seriesTokenIndex } from "../../presentation";
+import {
+  chartValueFormatter,
+  resolveChartPresentation,
+  seriesTokenIndex,
+} from "../../presentation";
 import { polarPoint } from "../../polar";
 import { resolveChartRoleDefaults } from "../../roles";
 import { chartCellKeys, chartRowKeys, chartSelecting } from "../../selection";
@@ -119,6 +123,23 @@ export const cartesianLayers: CartesianLayerHook = (
     props,
     metrics.seriesCount,
   ).numberFormat;
+  // (레이어의 형식 — 통화 · 퍼센트 단위는 차트의 것. 차트가 정하지 않았으면 USD · 값 그대로의 퍼센트.)
+  const formatOf = (
+    layer: ResolvedChartLayer | undefined,
+  ): typeof numberFormat =>
+    layer?.layer.format
+      ? {
+          ...numberFormat,
+          fieldFormat: undefined,
+          format: layer.layer.format,
+          currency: numberFormat.currency ?? "USD",
+          percentUnit: numberFormat.percentUnit ?? "percentagePoints",
+        }
+      : numberFormat;
+  const sayOf = (
+    layer: ResolvedChartLayer | undefined,
+    own: (value: number) => string,
+  ) => (layer?.layer.format ? chartValueFormatter(formatOf(layer)) : own);
   const colors = new Map<string, number>();
   // ADR-327 선택 — 레이어 표식의 key (breakdown §6.2). 선택을 켠 Chart 만.
   const selecting = chartSelecting(props);
@@ -262,7 +283,12 @@ export const cartesianLayers: CartesianLayerHook = (
     );
   };
   const secondText = (ticks: TickResult) =>
-    chartNumberText(numberFormat, "none", ticks.ticks).tickText;
+    chartNumberText(
+      // (둘째 축은 첫 레이어의 형식 — 숨겨도 눈금 글자가 바뀌지 않는다.)
+      formatOf(resolved.layers.find(isSecondary)),
+      "none",
+      ticks.ticks,
+    ).tickText;
   // (숨긴 레이어의 둘째 축도 자리를 지킨다 — 숨겨도 그림 영역이 움직이지 않게, 판독 L3.)
   const hasSecond = () => resolved.layers.some(isSecondary);
 
@@ -560,7 +586,7 @@ export const cartesianLayers: CartesianLayerHook = (
                 z++,
                 keys[i],
                 grid.categories[p.ci] ?? "",
-                layout.formatValue(p.value),
+                sayOf(layer, layout.formatValue)(p.value),
               ),
             }),
           );
@@ -921,6 +947,34 @@ export const cartesianLayers: CartesianLayerHook = (
               );
             }
           }
+          // (자기 형식을 적은 레이어의 줄 — 같은 범주의 값으로 다시 적는다. 레이어의 줄은 base 의 줄 뒤에 값이 있는 것만 차례로
+          //   선다: 이름이 같은 base 의 줄은 그대로다.)
+          const told = new Map(
+            shown.flatMap((l) =>
+              l.layer.format && !isPoint(l)
+                ? // (범위의 아래 값도 그 레이어의 값이다.)
+                  [l.identity, `${l.identity}:low`].map(
+                    (id) => [id, sayOf(l, layout.formatValue)] as const,
+                  )
+                : [],
+            ),
+          );
+          if (told.size > 0)
+            targets = targets.map((target) => {
+              const ci = Number(/band-(\d+)$/.exec(target.id)?.[1] ?? NaN);
+              const lines = lineSeries.filter((s) => s.values.has(ci));
+              const first = target.entries.length - lines.length;
+              return {
+                ...target,
+                entries: target.entries.map((entry, at) => {
+                  const line = lines[at - first];
+                  const say = line && told.get(line.id);
+                  return say
+                    ? { ...entry, text: say(line.values.get(ci)!) }
+                    : entry;
+                }),
+              };
+            });
           return {
             tooltip: base.tooltip,
             targets: joinTargets(targets, layerParts, pointTargets),
@@ -998,7 +1052,7 @@ export const cartesianLayers: CartesianLayerHook = (
                 z++,
                 keys[i],
                 grid.categories[p.ci] ?? "",
-                model.layout.formatValue(p.value),
+                sayOf(layer, model.layout.formatValue)(p.value),
               ),
             }),
           );

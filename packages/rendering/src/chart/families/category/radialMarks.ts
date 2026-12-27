@@ -58,7 +58,14 @@ export interface RadialAreaSeries {
  */
 export function radialAreaMarks(
   props: ChartProps,
-  at: { cx: number; cy: number; outer: number; y: (v: number) => number },
+  at: {
+    cx: number;
+    cy: number;
+    outer: number;
+    y: (v: number) => number;
+    /** 가운데 글자의 자리 — 면을 칠하지 않는 원의 반지름. */
+    hole?: number;
+  },
   angleOf: (k: number) => number,
   series: readonly RadialAreaSeries[],
 ): { areas: Mark[]; dots: Mark[] } {
@@ -83,10 +90,17 @@ export function radialAreaMarks(
       pts,
       props.curve !== "linear" && props.curve !== "step",
     );
-    if (fill || (line && width > 0))
+    // 가운데가 비면 면을 고리로 뚫고 선은 따로 긋는다 — 면이 합계 글자를 덮지 않는다 (ADR-352 Phase 7).
+    const pierced = fill && !!at.hole;
+    const stroke =
+      line && width > 0 ? { strokeSeries: color, strokeWidth: width } : null;
+    if (fill || stroke)
       marks.push({
         kind: "path",
-        d: `${curve.d} Z`,
+        d: pierced
+          ? `${curve.d} Z ${circlePath(cx, cy, at.hole!)}`
+          : `${curve.d} Z`,
+        ...(pierced ? { fillRule: "evenodd" as const } : {}),
         bbox: curve.bbox,
         // (ADR-327 Phase 2-e — 면 · 선은 시리즈의 모든 칸을 잇는다.)
         ...markSelectKeys(
@@ -102,9 +116,19 @@ export function radialAreaMarks(
               ),
             }
           : {}),
-        ...(line && width > 0
-          ? { strokeSeries: color, strokeWidth: width }
-          : {}),
+        ...(pierced ? {} : stroke),
+        colorKey: color,
+      });
+    if (pierced && stroke)
+      marks.push({
+        kind: "path",
+        d: `${curve.d} Z`,
+        bbox: curve.bbox,
+        ...markSelectKeys(
+          props,
+          vals.map((_, k) => keyOf(k)),
+        ),
+        ...stroke,
         colorKey: color,
       });
     if (props.showDots === true) {

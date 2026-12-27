@@ -40,6 +40,12 @@ export {
   chartEmptyScene,
   chartPendingScene,
 } from "./sceneStates";
+export {
+  CHART_UNCONNECTED_TEXT,
+  chartSkeletonMissing,
+  chartUnconnected,
+  computeChartSkeletonScene,
+} from "./skeletonScene";
 export { chartFrame } from "./frame";
 export {
   chartLegendEntries,
@@ -91,6 +97,7 @@ export type * from "./layers";
 export {
   CHART_LAYER_OPEN_BASES,
   chartFamilyNeeded,
+  chartFaceted,
   chartPartsMissing,
   chartPartsNeeded,
   chartHasLayers,
@@ -311,7 +318,11 @@ export {
 } from "./marks/radar";
 export {
   buildRadialMarks,
+  radialGoals,
+  radialGoalScale,
   radialHalfLabels,
+  radialCenterY,
+  radialValueLabel,
   RADIAL_RING_PADDING,
   radialCap,
   radialRingThickness,

@@ -10,7 +10,7 @@
 import { chartActiveForm } from "../../roles";
 import { highlightIndex, highlightSet } from "../../highlight";
 import { circlePath } from "../../marks/dots";
-import { approxTextWidth, linearScale, r2 } from "../../scales";
+import { approxTextWidth, formatTick, linearScale, r2 } from "../../scales";
 import type {
   AxisScene,
   ChartTarget,
@@ -45,6 +45,7 @@ import {
   invalidScene,
   noDataScene,
   sceneOf,
+  seriesLegend,
   tickColumnWidth,
   valueAxisY,
   type CategoryContext,
@@ -399,18 +400,18 @@ const dashOf = (p: number): readonly number[] | undefined =>
 
 const KDE_SAMPLES = 96;
 
-export function histogramScene(ctx: CategoryContext) {
-  const model = histogramModel(ctx);
-  if (model === null) return invalidScene(ctx);
-  const { outer, fontSize } = ctx.frame;
+export function histogramScene(given: CategoryContext) {
+  const model = histogramModel(given);
+  if (model === null) return invalidScene(given);
   const { bins, samples, log } = model;
   const lookup = chartSeriesLookup(model.series);
   /** 묶음 k 의 표 항목 (묶음이 하나면 없음 — 표시 표는 묶음을 가르는 색에만) */
   const groupItem = (k: number) =>
     samples.length > 1 ? lookup.get(samples[k].name) : undefined;
   const n = bins.length;
-  if (n === 0 || outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
-  const { props, input } = ctx;
+  const full = given.frame.outer;
+  if (n === 0 || full.w <= 0 || full.h <= 0) return noDataScene(given);
+  const { props, input } = given;
   const fx = input.formatValue;
   const grouped = samples.length > 1;
   const shape =
@@ -467,8 +468,30 @@ export function histogramScene(ctx: CategoryContext) {
     hiBins.add(counts0.indexOf(maxCount));
   const fillK = grouped && hiGroup === 0 ? 1 : 0;
   const lineK = grouped ? 1 - fillK : 0;
+  const paintOf = (k: number) =>
+    k === hiGroup ? ("accent" as const) : ("neutral" as const);
+  // 묶음의 이름 — 채운 막대와 윤곽선이 어느 쪽인지 정지 화면에서 읽힌다 (ADR-352 Phase 7).
+  const { legend, ctx } = seriesLegend(
+    given,
+    grouped
+      ? samples.map((s, k) => {
+          const item = groupItem(k);
+          return {
+            label: lookup.nameOf(s.name),
+            seriesIndex: item?.seriesIndex ?? k,
+            amount: s.n,
+            focusKey: k,
+            ...(item?.colored ? {} : { fillPaint: paintOf(k) }),
+          };
+        })
+      : [],
+  );
+  const { outer, fontSize } = ctx.frame;
+  const keyed = (k: number) => (legend ? { legendKey: k } : {});
 
-  const bottomRoom = fontSize + 10;
+  // 범례 쪽 가장자리는 자기 여백 없이 (범례 ↔ 그림 = `LEGEND_CHART_GAP`).
+  const side = legend?.position;
+  const bottomRoom = fontSize + (side === "bottom" ? 5 : 10);
   const base = outer.y + outer.h - bottomRoom;
   const tickCount = Math.max(2, Math.round(outer.h / 70));
   const dom = fitDomain(
@@ -479,9 +502,9 @@ export function histogramScene(ctx: CategoryContext) {
   const yTicks = ticksFor(dom[0], dom[1], tickCount).filter((t) =>
     Number.isInteger(t),
   );
-  const left = dots ? 8 : tickColumnWidth(yTicks, fx, fontSize);
-  const xl = outer.x + left + 2;
-  const xr = outer.x + outer.w - 4;
+  const left = dots ? 8 : tickColumnWidth(yTicks, formatTick, fontSize);
+  const xl = outer.x + left + 2 - (side === "left" ? 2 : 0);
+  const xr = outer.x + outer.w - (side === "right" ? 0 : 4);
   const sx = linearScale([T(lo), T(hi)], [xl, xr]);
   const X = (v: number) => sx(T(v));
   const inDomain = (v: number) =>
@@ -511,7 +534,11 @@ export function histogramScene(ctx: CategoryContext) {
   const tagRows = labeled ? Math.max(0, ...tags.map((t) => t.row + 1)) : 0;
   // 점 모양은 맨 위 한 줄을 「1 dot = N」 머리글로 비운다 (ztd HEAD_H).
   const head = dots ? fontSize * 1.5 : 0;
-  const tagY = (row: number) => outer.y + head + row * (tagH + 3);
+  const tagY = (row: number) =>
+    outer.y +
+    head +
+    row * (tagH + 3) -
+    (side === "top" ? (tagH - fontSize) / 2 : 0);
   const top = tagY(tagRows) + (tagRows ? 4 : fontSize * 0.5);
   if (base - top < 8) return sceneOf(ctx, { marks: [] });
 
@@ -540,7 +567,7 @@ export function histogramScene(ctx: CategoryContext) {
   const marks: Mark[] = [];
   const axes: AxisScene[] = [];
   if (!dots)
-    axes.push(valueAxisY(ctx, dom, yTicks, yv, outer.x + left, xr, fx));
+    axes.push(valueAxisY(ctx, dom, yTicks, yv, xl - 2, xr, formatTick));
 
   // 막대 (step 이 아니면) — 그룹이 있으면 채움 그룹 하나, 없으면 기준이 걸친 구간을 두 색으로.
   // 3단계 D3c — 공용 Bar 옵션 (`familyBarStyle` — 모서리 · 최소 길이 · 빗금 · 번짐 · 배경 막대). 구간은 값 축 위에 붙어
@@ -580,6 +607,7 @@ export function histogramScene(ctx: CategoryContext) {
           bbox: bbox(xa, w),
           ...gradient(xa, w),
           ...barStyle.effects,
+          ...keyed(fillK),
           ...chartSeriesFill(
             groupItem(fillK),
             sh >= 1 || hiBins.has(i) ? "accent" : "neutral",
@@ -674,6 +702,7 @@ export function histogramScene(ctx: CategoryContext) {
       kind: "path",
       d: stepPath(ex, tops, base),
       bbox: bounds,
+      ...keyed(k),
       ...(strong
         ? chartSeriesStroke(groupItem(k), "accent")
         : { role: "axis" as const }),
@@ -707,6 +736,7 @@ export function histogramScene(ctx: CategoryContext) {
       d: pts.map(([px, py], j) => `${j ? "L" : "M"}${px},${py}`).join(""),
       bbox: bounds,
       strokeWidth: 1.6,
+      ...(grouped ? keyed(k) : {}),
       ...(groupItem(k)?.colored
         ? chartSeriesStroke(groupItem(k), "accent")
         : grouped && k === hiGroup
@@ -863,5 +893,5 @@ export function histogramScene(ctx: CategoryContext) {
     };
   });
 
-  return sceneOf(ctx, { marks: [...marks, ...texts], axes, targets });
+  return sceneOf(ctx, { marks: [...marks, ...texts], axes, targets, legend });
 }

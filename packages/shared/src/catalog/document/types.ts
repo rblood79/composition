@@ -314,9 +314,16 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 117 — ADR-352 Phase 6: Chart 종류 10 개를 더한다 (누적 분포 · 육각 격자 · 2차원 밀도 · 벡터장 · 트리 · 네트워크 · 단계
  *      구분도 · 버블 지도 · 경로 지도 · 지구본) 와 그 역할 · 설정. 방문자가 옮긴 자리 (지도의 배율 · 지구본의 방향 ·
  *      노드의 자리 · 접은 가지) 는 저장하지 않는다. 옛 116 문서는 변환 없이 거절한다.
+ * 118 — ADR-352 Phase 7: Chart 가 한 필드로 나눈 작은 차트 (`facetField` · `facetColumns`), 가운데 합계의 둘째 줄
+ *      (`centerNote`), 고리마다의 목표 (radial `goalField`), 레이어의 표시 형식 (`layers[].format`), 주말 음영의 최소 폭
+ *      (`annotations[].minDayWidth`) 을 저장한다. 미터의 이름 · 값과 마리메코 칸의 백분율 (`showValueLabels`), 달력의 범위
+ *      범례 (`legendLabels`), 작은 차트의 증감 · 부호 색 (`trendColor` · `signColors`), radial 의 가운데 글자 · 모서리
+ *      (`centerLabel` · `cornerRadius`), 묶은 히스토그램의 범례 (`showLegend`), 단색 점 (`dotRing`), 음영 없는 예측
+ *      (`annotations[].shade`), 깔때기 글자의 가운데 모음 (`stageLabelPosition: "center"`) 이 는다. 옛 117 문서는 변환 없이
+ *      거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 117 as const;
+export const LIBRARY_CONTRACT_VERSION = 118 as const;
 
 export type EntryKind =
   | "project"

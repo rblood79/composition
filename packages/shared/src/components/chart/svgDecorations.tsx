@@ -1,4 +1,6 @@
 import React from "react";
+import { useLocale } from "react-aria-components/I18nProvider";
+import { chartStateText } from "../../i18n/chartStateText";
 import {
   CHART_OTHERS_COLOR_INDEX,
   CHART_STRIPE_SPACING,
@@ -373,6 +375,11 @@ export type ChartInkOf = (
   alpha?: number,
 ) => string | undefined;
 
+/** 그림 대신 적는 글자 (role `empty`) — 방문자의 말로. */
+export function ChartStateText({ text }: { text: string }) {
+  return chartStateText(text, useLocale().locale);
+}
+
 export function renderText(
   mark: TextMark,
   key: string,
@@ -421,7 +428,7 @@ export function renderText(
     >
       {/* 줄인 눈금 글자의 전체 글자 (reaviz `LinearAxisTickLabel` 의 `<title>{fullText}</title>`, 2단계 D2a). */}
       {mark.title !== undefined ? <title>{mark.title}</title> : null}
-      {mark.text}
+      {mark.role === "empty" ? <ChartStateText text={mark.text} /> : mark.text}
     </text>
   );
 }

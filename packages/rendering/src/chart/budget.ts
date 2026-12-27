@@ -54,6 +54,18 @@ export function isUpperHalfRadial(kind: ChartType, props: AngleProps): boolean {
   return kind === "radial" && a >= -90 && b <= 90 && b > a;
 }
 
+/** 고리 이름 줄의 길이 (글자 크기의 배수). */
+export const RADIAL_NAME_ROOM = 3.6;
+
+/** 누적 반원이 고리마다 이름을 적는가 — 범례는 조각의 이름뿐이라 축을 켜면 고리 시작 아래에 세운다 (ADR-352 Phase 7). */
+export const radialNamesRings = (
+  kind: ChartType,
+  props: AngleProps & Partial<Pick<ChartProps, "showAxis" | "stackType">>,
+): boolean =>
+  props.showAxis === true &&
+  props.stackType === "stacked" &&
+  isUpperHalfRadial(kind, props);
+
 /**
  * 극좌표 반지름 — `computePolarScene` · `buildPieMarks` 와 **같은 식** 을 한 곳에 둔다.
  * pie 는 plot 내접 반지름 그대로, radar 는 바깥 레이블 자리 (`fontSize × 2.2`) 를,
@@ -76,7 +88,12 @@ export function polarGeometry(
         : half
       : isUpperHalfRadial(kind, props)
         ? // 위 · 아래에 눈금 한 줄씩 (`radialHalfLabels`).
-          Math.min(plot.w / 2 - fontSize * 0.5, plot.h - fontSize * 3)
+          Math.min(
+            plot.w / 2 - fontSize * 0.5,
+            plot.h -
+              fontSize *
+                (radialNamesRings(kind, props) ? 2 + RADIAL_NAME_ROOM : 3),
+          )
         : half -
           (kind === "radar" && props.showAxis
             ? fontSize * 2.2
@@ -102,7 +119,13 @@ export function polarCenterY(
 ): number {
   const middle = plot.y + plot.h / 2;
   if (isUpperHalfRadial(kind, props))
-    return middle + polarGeometry(kind, plot, fontSize, props).outer / 2;
+    return (
+      middle +
+      polarGeometry(kind, plot, fontSize, props).outer / 2 -
+      (radialNamesRings(kind, props)
+        ? (fontSize * (RADIAL_NAME_ROOM - 1)) / 2
+        : 0)
+    );
   const side = props.legendPosition;
   if (!legendPlaced || (side !== "top" && side !== "bottom")) return middle;
   const { outer } = polarGeometry(kind, plot, fontSize, props);

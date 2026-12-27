@@ -37,7 +37,7 @@ export const CHART_LAYER_OPTIONS = {
     "lineGradient",
   ],
   area: ["curve", "lineWidth", "showDots", "dotPosition", "connectNulls"],
-  scatter: ["dotRadius", "glow"],
+  scatter: ["dotRadius", "dotRing", "glow"],
   radialColumn: ["shapeGradient", "curvedBars"],
   radialArea: [
     "curve",
@@ -69,6 +69,8 @@ export type ChartLayer = {
   colorToken?: string;
   /** 직교 — 값 축. */
   axis?: "primary" | "secondary";
+  /** 직교 — 그 값의 표시 형식 (둘째 축 눈금 · 툴팁). 없으면 차트의 형식 (ADR-352 Phase 7). */
+  format?: ChartLayerFormat;
   /** 극좌표 — 안쪽 · 바깥 반지름 (%). 있으면 그 띠 안에 자기 값 범위를 쓴다. */
   radius?: readonly [number, number];
   /** 직교 area — 범위 띠의 아래 값 필드 참조. */
@@ -78,6 +80,9 @@ export type ChartLayer = {
 } & Partial<Pick<ChartProps, ChartLayerOptionKey>>;
 
 export type { ChartLayerDerive } from "./layerDerive";
+
+export const CHART_LAYER_FORMATS = ["decimal", "currency", "percent"] as const;
+export type ChartLayerFormat = (typeof CHART_LAYER_FORMATS)[number];
 
 /** 검증을 지난 레이어 — 표식 조립이 읽는다. */
 export interface ResolvedChartLayer {
@@ -121,7 +126,9 @@ const isLayerType = (type: unknown): type is ChartLayerType =>
 export function chartLayerKeys(type: ChartLayerType): readonly string[] {
   return [
     ...COMMON_KEYS,
-    ...(CHART_LAYER_GROUP_OF[type] === "polar" ? ["radius"] : ["axis"]),
+    ...(CHART_LAYER_GROUP_OF[type] === "polar"
+      ? ["radius"]
+      : ["axis", "format"]),
     ...(type === "area" ? ["valueLow"] : []),
     ...(type === "line" ? ["derive"] : []),
     ...CHART_LAYER_OPTIONS[type],
@@ -143,6 +150,11 @@ function shapeOk(item: Record<string, unknown>, type: ChartLayerType): boolean {
     item.axis !== undefined &&
     item.axis !== "primary" &&
     item.axis !== "secondary"
+  )
+    return false;
+  if (
+    item.format !== undefined &&
+    !(CHART_LAYER_FORMATS as readonly unknown[]).includes(item.format)
   )
     return false;
   if (item.valueLow !== undefined && typeof item.valueLow !== "string")

@@ -379,7 +379,9 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
     } else if (a.type === "forecast") {
       const xf = forecastAt(axis, x, input.edge);
       if (xf === null) return;
-      shade(xf, axis.hi);
+      const quiet = a.shade === false;
+      if (!quiet) shade(xf, axis.hi);
+      if (quiet && !a.label) return;
       over.push(
         line(
           { along: xf, across: top },
@@ -399,6 +401,8 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
       // 토요일 0시 ~ 월요일 0시 (UTC — 시간 축과 같다). 400 일 넘으면 칸이 잘아서 그리지 않는다 (ztd).
       const { t0, t1, n } = axis.time;
       if (t1 - t0 > 86400000 * 400) return;
+      const day = Math.abs(axis.time.at(t0 + 86400000) - axis.time.at(t0));
+      if (typeof a.minDayWidth === "number" && day < a.minDayWidth) return;
       const pad = Math.min(43200000, (t1 - t0) / Math.max(1, n - 1) / 2);
       const d = new Date(t0);
       d.setUTCHours(0, 0, 0, 0);

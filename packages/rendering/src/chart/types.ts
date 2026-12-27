@@ -103,7 +103,11 @@ export type ChartFamilyId =
   // 차트 종류가 아니다 — 직교 · radar 차트에 얹는 표식 레이어의 조립 (레이어가 있는 차트만 받는다, ADR-352 Phase 2).
   | "layers"
   // 이것도 종류가 아니다 — 마지막 값 · 증감 색 · 바탕 무늬 (`marks/live.ts`, 켠 차트만 받는다 — ADR-352 Phase 4).
-  | "look";
+  | "look"
+  // 이것도 — 데이터가 없는 차트의 자리 모양 (`families/skeleton.ts`, 그릴 때만 받는다 — ADR-352 Phase 7).
+  | "skeleton"
+  // 이것도 — 한 필드로 나눈 작은 차트 여럿 (`families/facets.ts`).
+  | "facets";
 
 /**
  * ADR-306 — 새 종류 → family. 첫 화면 번들에 드는 것은 이 표와 등록 기구뿐이다 (사용자 결정 2 —
@@ -170,6 +174,13 @@ export const CHART_TYPES: readonly ChartType[] = [
   ...SERIES_CHART_TYPES,
   ...FAMILY_CHART_TYPES,
 ];
+
+/** 필드로 나눌 수 있는 종류 (`facetField` — ADR-352 Phase 7). */
+export const CHART_FACET_TYPES: ReadonlySet<string> = new Set([
+  "line",
+  "area",
+  "bar",
+]);
 
 /** ADR-306 — family 로 그리는 새 종류인가 (type guard — 기존 7 의 분기를 좁힌다). */
 export function isFamilyChartType(type: unknown): type is FamilyChartType {
@@ -538,6 +549,12 @@ export interface ChartProps {
   valueMax?: number;
   /** 가운데 숫자 아래 설명 (gauge · donut). */
   centerLabel?: string;
+  /** ADR-352 Phase 7 — 이 필드의 값마다 작은 차트 하나 (선 · 면 · 막대). 값 축은 모두 같은 범위다. */
+  facetField?: string;
+  /** 나눈 차트의 열 수 — 없으면 폭에 맞춘다. */
+  facetColumns?: number;
+  /** ADR-352 Phase 7 — 가운데 합계의 설명 아래 한 줄 더 (보조 지표). */
+  centerNote?: string;
   /** 종류 안의 모양 (값 집합은 종류마다 — gauge: arc · semi · ring · ticks). */
   shape?: ChartShape;
   /**
@@ -642,6 +659,8 @@ export interface ChartProps {
   labelField?: string;
   /** 점 반지름 px (beeswarm — 없으면 개수에 맞춘다). */
   dotRadius?: number;
+  /** 산점도 — 점 둘레의 고리 (기본 켬). 끄면 단색 점이다 (ADR-352 Phase 7). */
+  dotRing?: boolean;
   /** 그룹 중앙값 표시 (beeswarm, 기본 true). */
   showMedian?: boolean;
   /** 곡선이 위로 겹치는 정도 (ridgeline, 기본 1.5 · 0.5 ~ 4). */
@@ -1007,6 +1026,8 @@ export interface ChartProps {
   exportAs?: ChartExportAs;
   /** PNG 의 배율 (1 ~ 4, 기본 2). */
   exportScale?: number;
+  /** 나눈 차트의 패널이 같이 쓰는 값 축 — 나누는 쪽이 정한다 (저장하지 않는다). */
+  valueDomain?: readonly [number, number];
   /** 넘긴 heatmap 의 첫 열 — DOM host 의 뷰 상태 (저장하지 않는다). */
   firstColumn?: number;
   /**
@@ -1140,6 +1161,10 @@ export interface ChartAnnotation {
   label?: string;
   /** 구간 (`band`) 의 채움 — 비면 옅은 면, `lines` 는 빗금 (ADR-352 Phase 4). */
   pattern?: "lines";
+  /** 주말 (`weekends`) — 하루가 이보다 좁으면 그리지 않는다 (px). 확대해 읽을 만해지면 선다 (ADR-352 Phase 7). */
+  minDayWidth?: number;
+  /** `forecast` — 끄면 음영 · 시작선 없이 점선만 (이름은 적었을 때만). */
+  shade?: boolean;
 }
 
 export type ChartPlotPattern = "none" | "lines" | "dots";
@@ -1186,7 +1211,8 @@ export type ChartShape =
   // funnel — 깔때기 셋을 겹친다 (reaviz `FunnelArc` `variant: "layered"`, 2026-12-01)
   | "layered";
 /** funnel 열 글자의 세로 자리 (reaviz `FunnelAxisLabel` `position`). */
-export type ChartStageLabelPosition = "top" | "middle" | "bottom" | "split";
+export type ChartStageLabelPosition =
+  "top" | "middle" | "bottom" | "split" | "center";
 export type ChartSankeyAlign = "justify" | "left" | "right" | "center";
 export type ChartNodeLabelPosition = "outside" | "inside";
 export type ChartTileLabelAlign = "start" | "middle" | "end";

@@ -11,6 +11,7 @@ const families: ChartFamilyId[] = [
   ...new Set(Object.values(CHART_FAMILY_OF)),
   "layers",
   "look",
+  "facets",
 ];
 
 export function pendingLibraryChartFamilies(): ChartFamilyId[] {

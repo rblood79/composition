@@ -175,9 +175,19 @@ function sample(type: ChartType): [ChartProps, readonly ChartRow[]] {
   )!;
   // `tickDensity` 는 새 차트만 싣는 키 (ADR-352) — 빼면 기존 문서의 scene 이고 스냅샷 · 전후 대조가 그대로다. 새
   //   차트의 눈금은 `adr352TickDensity` 가 본다.
-  const { tickDensity: _newChartOnly, ...initial } = createChartInitialProps(
+  const { tickDensity: _newChartOnly, ...created } = createChartInitialProps(
     descriptor.paletteId as never,
   );
+  // (ADR-352 Phase 7 — 미터의 이름 · 값, 마리메코 칸의 백분율, 달력의 범위 범례도 새 차트만 켠다.)
+  const initial = {
+    ...created,
+    ...(type === "meter" || type === "marimekko"
+      ? { showValueLabels: false }
+      : {}),
+    ...(type === "calendar"
+      ? { showLegend: false, legendLabels: undefined }
+      : {}),
+  };
   if (type === "scatter")
     return [
       {

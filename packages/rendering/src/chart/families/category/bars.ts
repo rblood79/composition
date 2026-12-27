@@ -981,11 +981,14 @@ function funnelFlowScene(
   const position =
     props.stageLabelPosition === "top" ||
     props.stageLabelPosition === "bottom" ||
-    props.stageLabelPosition === "split"
+    props.stageLabelPosition === "split" ||
+    props.stageLabelPosition === "center"
       ? props.stageLabelPosition
       : "middle";
   // Split (참조 funnel) — 값 · 이름은 면 밖 두 띠, 면 위에는 전환율 알약만.
   const split = position === "split";
+  // Center (참조 `funnel-grouped`) — 값 · 전환율 알약 · 이름을 단계 가운데에 모은다.
+  const center = position === "center";
   // 흐름 축 · 단면 축 — 가로 깔때기는 (x, y), 세로는 (y, x).
   const flow0 = vertical ? outer.y : outer.x;
   const flowLen = vertical ? outer.h : outer.w;
@@ -1184,7 +1187,7 @@ function funnelFlowScene(
     const valueText = input.formatValue(s.value);
     const rate =
       showRates && s.rate !== null ? `${pct(s.rate)} ${rateTitle}` : "";
-    if (split) {
+    if (split || center) {
       const uc = u0 + du / 2;
       const put = (
         cross: number,
@@ -1203,17 +1206,48 @@ function funnelFlowScene(
           ...extra,
         });
       const room = (w: number) => (vertical ? w : du) - 4;
-      if (showValue)
-        put(
-          crossAt + pre / 2,
-          fitText(valueText, room(pre), fontSize),
-          "value",
-        );
-      put(
-        crossAt + crossAll - post / 2,
-        fitText(s.label, room(post), fontSize),
-        "legend",
-      );
+      // 모은 글자는 면 위에 걸친다 — 줄마다 그 자리의 칠로 글자색을 고른다. 세로 깔때기는 알약의 위 · 아래 줄이다.
+      const lift = fontSize * 1.5;
+      // 세로 깔때기의 낮은 줄은 이름만 — 값 · 전환율은 툴팁이 말한다.
+      const tall = !vertical || du >= fontSize * 4.2;
+      const say = (side: -1 | 1, text: string, role: TextMark["role"]) => {
+        const w = approxTextWidth(text, fontSize) / 2;
+        const own = vertical
+          ? inkFor(
+              uc + side * lift - fontSize / 2,
+              uc + side * lift + fontSize / 2,
+              w,
+              0,
+            )
+          : inkFor(uc - w, uc + w, lift + fontSize / 2, lift - fontSize / 2);
+        // 층 경계에 걸친 줄은 글자 가운데가 놓인 층의 칠로 — 겹친 층은 이어진 면이라 바탕색 글자가 묻힌다.
+        const deep = halfAt(i, uc + (vertical ? side * lift : 0));
+        const under =
+          layers.filter((f) => deep * f >= (vertical ? w / 2 : lift)).length -
+          1;
+        const ink =
+          "inkOn" in own || under < 0
+            ? own
+            : {
+                inkOn: under,
+                inkAlpha: r2(funnelAlphaAt(uc, flow0, flow0 + flowLen) * dim),
+              };
+        put(mid + (vertical ? 0 : side * lift), text, role, {
+          ...ink,
+          ...(vertical ? { y: r2(uc + side * lift) } : {}),
+        });
+      };
+      const value = showValue
+        ? fitText(valueText, room(split ? pre : crossAll), fontSize)
+        : "";
+      const name = fitText(s.label, room(split ? post : crossAll), fontSize);
+      if (split) {
+        if (value) put(crossAt + pre / 2, value, "value");
+        put(crossAt + crossAll - post / 2, name, "legend");
+      } else if (tall) {
+        if (value) say(-1, value, "value");
+        say(1, name, "legend");
+      } else put(mid, name, "legend");
       const pill =
         showRates && s.rate !== null
           ? [pct(s.rate), props.rateLabel].filter(Boolean).join(" ")
@@ -1221,7 +1255,7 @@ function funnelFlowScene(
       const w = approxTextWidth(pill, fontSize) + fontSize;
       const h = fontSize * 1.6;
       // 알약이 단계 칸보다 크면 뺀다 (전환율은 툴팁).
-      if (pill && (vertical ? h <= du : w <= du)) {
+      if (pill && (split || tall) && (vertical ? h <= du : w <= du)) {
         const x = (vertical ? mid : uc) - w / 2;
         const y = (vertical ? uc : mid) - h / 2;
         labels.push({

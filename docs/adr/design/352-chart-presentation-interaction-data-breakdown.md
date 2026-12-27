@@ -2,7 +2,7 @@
 
 [결정과 게이트](../352-chart-presentation-interaction-data.md) · [실측 비교](#기본-디자인-비교-표본) · [Property 재현표](#기존-property-재현-결과) · [활성점 수리](#phase-0r-활성점-결함-선행-수리) · [구현 순서](#4-단계별-구현과-검증) · [G-Visual](#g-visual-디자인-완성도-판정) · [신규 표현 10종](#phase-6-신규-표현-10종) · [331개 예제 대응표](#6-예제별-대응표) · [실행 기록](#7-실행-기록)
 
-2026-12-24 제안, 2026-12-25 착수. 갤러리는 2026-12-23 조사본, 기존 수리 기준은 `975e6a6612`, Property·호버 재조사는 `25390f4785` 기준이다. 아래 **현재**와 **제안**을 구별한다. 진행 상태는 [§7 실행 기록](#7-실행-기록)에 둔다 — G0·G-Active·Phase 1(G1·G-Visual)·Phase 2(G2)·Phase 3(G3)·Phase 4(G4a·G4b·G4c)·Phase 5(G5)·Phase 6(G6)은 닫혔고 다음은 Phase 7이다. 예제 판정은 실행 결과가 아니며, 공개 전에 각 행에 근거를 붙인다.
+2026-12-24 제안, 2026-12-25 착수. 갤러리는 2026-12-23 조사본, 기존 수리 기준은 `975e6a6612`, Property·호버 재조사는 `25390f4785` 기준이다. 아래 **현재**와 **제안**을 구별한다. 진행 상태는 [§7 실행 기록](#7-실행-기록)에 둔다 — G0·G-Active·Phase 1(G1·G-Visual)·Phase 2(G2)·Phase 3(G3)·Phase 4(G4a·G4b·G4c)·Phase 5(G5)·Phase 6(G6)은 닫혔다. Phase 7은 실행을 마쳤지만 P1로 배정한 예제 93건이 구현되지 않아 G7은 열려 있다. 예제 판정은 실행 결과가 아니며, 공개 전에 각 행에 근거를 붙인다.
 
 ## 1. 선행 결정과 범위
 
@@ -1671,3 +1671,71 @@ evaluator 가 적은 것 가운데 바꾸지 않은 것: 끝까지 민 관계망
 - WebKit · 실제 터치 기기 · 실제 화면 읽기 프로그램은 확인하지 않았다.
 
 **검증**: rendering 3,977 · shared 5,060 · builder unit 13,266 · publish 124 통과 · chart · chart-a11y 브라우저 1,573 통과 · g3 ratchet 1,197 실패 0 · `codex:preflight` 13/13. 실제 Builder · Publish 하니스: `adr352-phase6-live.mjs` 44/44 (어두운 테마 · 고대비 · 한국어 포함). 마지막 패널 · 초점 수정 전에 돌린 것: Phase 5 하니스 30/30 · 실시간 13/13 · 데이터 파일 12/12 · Phase 3 하니스 18/18 · Phase 2 하니스 30/30. `gate:perf-ratchet` 은 커밋 `82178967cf` 에서 첫 실행에 통과했다 (A 등급 초과 0, B 등급 경고 0). 기준보다 낮아진 지표 83 과 새 지표 9 는 기준 파일에 기록하지 않았다.
+
+#### Phase 7 — 제작 경험과 통합 검증 (실행 마침, G7 은 열림, 2026-12-28)
+
+저장 계약 117 → **118** (한 번). 새 키는 모두 선택값이다. 화면은 run 폴더 `artifacts/p7`, 독립 확인은 `artifacts/p7-evaluator`.
+
+**G7 을 닫지 않은 까닭** — §6 의 331건을 다시 대조하니 P1 로 배정한 예제 93건 (일부만 42 · 안 된다 51) 이 구현된 적이 없다. Phase 1 은 프리셋 105개와 기본값을 맞추는 것으로 닫혔고 이 예제의 설정은 뒤 Phase 에도 배정되지 않았다. G7 의 「필수 차이의 미해결 0건」 에 맞지 않으므로 이어서 구현할지, 차이를 받아들일지는 사용자가 정한다. 나머지 조건은 아래 검증대로다.
+
+**넣은 것**
+
+- **프리셋 갤러리** (`ChartPresetMenu` · `ChartPresetGrid` · `ChartScenePreview`): 프리셋마다 지금 데이터로 그린 그림과 이름을 보이고, 필드가 모자라면 고를 수 없는 까닭을 적는다. 고르면 데이터와 관련 없는 설정은 그대로이고 되돌리기 한 번에 돌아온다. 프리셋의 모든 순서쌍에서 앞 프리셋의 값이 남지 않는 것을 `adr352PresetPairs` 가 본다.
+- **로딩과 상태** (`families/skeleton.ts` · `ChartSkeleton.tsx`): 종류마다의 자리 모양. 처음 조회 · 새로 읽기 · 일부 · 빈 결과 · 실패 · 다시 시도 · 연결 전을 가른다. 자리 모양에는 누를 것과 숫자가 없고, 동작 줄이기에서는 움직이지 않는다. 연결 전 모양은 Canvas 와 DOM 이 같다.
+- **나눈 차트** (`facetField` · `facetColumns`): 선 · 면 · 막대를 한 필드의 값마다 작은 차트로 나눈다. 값 축은 모두 같은 범위다.
+- **넘어온 네 쌍** — 미터의 이름과 값, 마리메코 칸의 백분율, 달력의 범위 범례 (`legendLabels`), 작은 차트의 증감 · 부호 색.
+- **일부만 되던 것** — 가운데 둘째 줄 (`centerNote`) · radial 고리마다의 목표 (`goalField`) 와 가운데 글자 · 모서리 · 레이어의 표시 형식 (`layers[].format`) · 주말 음영의 최소 폭 (`annotations[].minDayWidth`) · 음영 없는 예측 (`shade`) · 단색 점 (`dotRing`) · 깔때기 글자의 가운데 모음 · 묶은 히스토그램의 범례 · 안내선 · 활성점까지 듣는 툴팁 움직임 · 기간을 바꾼 작은 차트의 이어 바뀜 · 칸 폭을 고정한 heatmap 의 키보드 이동.
+
+**조립** — 기존 삽입 명령만으로 셋을 만들어 확인했다. 별도 블록 컴파일러는 없다. [ADR-329](../329-component-blocks-recipe-insert.md) 의 recipe 가 활성화되면 이 역할 · 설정 목록을 쓴다.
+
+| recipe            | 역할                                               | 설정                                                                                                            |
+| ----------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `chart-card`      | Card > 제목 · 설명 글자 + KPI 글자 + Chart + Table | Chart `rangePresets` · `syncId`, Table `syncId`, 글자는 이름 붙인 상태 `visibleRange` · `activeValue` 를 읽는다 |
+| `stats-sparkline` | Card > 값 글자 + Chart (sparkline)                 | `trendColor`                                                                                                    |
+| `chart-tabs`      | Tabs > 패널마다 Chart (area)                       | 탭마다 자기 차트, 같은 데이터                                                                                   |
+
+**설계와 다르게 한 것**
+
+- 나눈 차트는 구간 · 확대 · 범위 연동 · 선택 · 레이어 · 범례 토글을 받지 않는다. 그림 영역 하나를 전제한 기능이다. 데이터 파일의 차트는 나누지 않는다.
+- radial 의 목표는 적었을 때만 읽는다. 같은 이름의 열이 있는 저장본의 그림을 바꾸지 않기 위해서다. 100 % 누적은 목표를 읽지 않는다.
+- Publish 의 차트 모듈을 두 묶음 (`publish-chart-core` · `publish-chart-contract`) 으로 모았다. 차트가 없는 문서가 전체 정의 자료를 받을 때 차트 코드를 받지 않게 계약 모듈을 따로 두었다.
+
+**저장본의 그림이 바뀌는 예외** (새 키 없이)
+
+- radial 누적의 값 글자가 자기 조각 가운데로 옮겨 간다. 조각보다 길면 그리지 않는다.
+- 히스토그램의 개수 축은 값 형식을 따르지 않는다.
+- `previousField` 의 막대가 옅어진다.
+- radialArea 에서 가운데 합계나 글자를 켰으면 면이 글자 자리를 비운다.
+- 전에는 읽지 않던 `centerLabel` 이나 (누적 반원의) `showAxis: true` 가 radial 저장본에 남아 있으면 가운데 글자나 고리 이름이 보인다.
+
+**§6 의 331건** — 예제마다의 판정 · 검사 · 남은 차이는 run 폴더 `artifacts/p7/ledger.tsv` (로컬) 에 있고, 되지 않는 것은 아래에 모두 적는다.
+
+| 판정          | 건수 | 근거                                                                                                                                                                                             |
+| ------------- | ---: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 설정으로 된다 |  233 | 같은 데이터로 참조와 나란히 비교 84 (Phase 1 의 50 · 이번 34) · 로딩 31 (자리 모양 검사와 참조 화면) · Phase 2 – 6 의 검사와 live 108 · 48개를 한 화면에 놓은 작은 차트 1 · 나머지 9는 코드 대조 |
+| 일부만 된다   |   42 | 코드 대조                                                                                                                                                                                        |
+| 안 된다       |   52 | 코드 대조                                                                                                                                                                                        |
+| 차트 밖       |    4 | Gantt 4건은 Table 의 일정 열이다 (ADR-323 · 336 · 350)                                                                                                                                           |
+
+- 일부만 된다 (42): area-fill (윗선만 숨기는 칸이 없다) · area-date-highlights (기한 뒤를 자동으로 잇는 구간이 없다 (끝을 적는다)) · area-trend (추세선의 색 · 페이드를 못 고른다) · area-value-labels (계열마다의 표시와 겹침 회피가 없다) · area-fade-bottom (아래 감쇠가 시작하는 자리를 못 고른다) · bar-values (폭이 좁으면 돌려 쓰는 규칙이 없다) · bar-profit-loss (막대의 부호별 색이 없다) · line-threshold (기본 계열마다 다른 선 굵기가 없다) · line-profit-loss (위 · 아래 색을 따로 못 고른다 (테마의 증가 · 감소 색)) · line-band-range (중앙선 없이 띠만 그리지 못한다) · line-band-bollinger (띠를 자동으로 계산하지 않는다 (상 · 하한 열은 된다)) · line-weekends (주말 음영에 무늬가 없다) · line-deadline (기한 뒤를 자동으로 잇지 않는다) · line-deadline-fills (구간의 채움이 단색 · 빗금 둘이다) · line-glow (그림 영역의 배경과 가리킴 광원이 없다) · line-trend (추세선의 색 · 선 모양을 못 고른다) · scatter-outline (점 테두리와 고리를 따로 못 정한다) · candlestick-minimal (가격 눈금만 숨기지 못한다) · composed-target (이동평균은 선에만 된다) · composed-stacked (레이어끼리는 누적되지 않는다) · composed-band (띠의 경계선 · 색 변화를 못 고른다) · composed-date-highlights (막대 조합의 주말 무늬가 없다) · composed-trend (레이어 추세선의 모양을 못 고른다) · composed-profit-loss (막대의 부호별 색이 없다) · uncertainty-forecast (신뢰 수준을 한 번에 정하지 못한다) · bump-ascending (작은 값이 1위인 순위를 자동으로 내지 않는다) · sparkline-area-solid (균일한 면을 못 고른다) · radar-fill-only (외곽선을 끄지 못한다) · radar-grid-only (동심선의 값 글자가 없다) · radial-temperature (날짜마다의 상 · 하한 띠가 없다) · gauge-linear-gradient (칸마다 이어지는 색이 없다) · gauge-ruler (안팎 눈금이 없다) · gauge-progress-ring (눈금 밖 진행 고리가 없다) · gauge-fan-duty (보조 눈금 · 바늘이 없다) · gauge-speedometer (경고색 · 점열 · 발광이 없다) · funnel-grid (교대 배경이 없다) · heatmap-gradient-legend (이어진 색 띠는 행렬 heatmap 에만 있다) · sunburst-segment-colors (조각 하나의 색을 못 정한다) · sankey-category-colors (분류마다의 색을 못 정한다) · treemap-portfolio (타일 모양을 못 고른다) · waffle-progress (원형 칸이 없다) · diverging-default (중립을 반씩 나누지 않는다 (데이터로 나눠야 한다)).
+- 안 된다 (52): area-gradient-fill (색 정지점) · area-mixed (계열마다 다른 채움) · bar-squares (사각 단위 막대) · line-projection (목표 · 추세로 미래 값 만들기) · line-band-fill (띠의 무늬) · line-band-edges (띠의 상 · 하한 선) · line-bollinger (Bollinger 계산) · candlestick-colors (상승 · 하락 색) · candlestick-pattern (몸통 무늬) · composed-y-domains (축마다의 고정 범위) · dumbbell-vertical (세로 방향) · uncertainty-default (오차 막대) · uncertainty-forest (가로 신뢰구간) · slope-response-time (하락이 개선인 색) · sparkline-table (표의 칸에는 차트를 넣을 수 없다 (칸은 값 · 형식만 그린다)) · pie-pattern (조각 무늬) · pie-pattern-presets (조각 무늬) · pie-pattern-tile (조각 무늬) · pie-glow (조각 발광) · pie-gradients (조각 두 색 변화) · pie-patterns (조각마다 다른 무늬) · ring-grid (고리 눈금 · 이름) · radial-patterned-dots (점열 무늬) · gauge-dial (바늘) · gauge-needles (바늘 모양) · gauge-needle-tips (바늘 끝 위치) · gauge-sectors (부채꼴 채움) · gauge-dots (점열) · gauge-glow (발광) · gauge-center-disc (가운데 원판) · gauge-throughput (바늘 · 원판 겹침) · funnel-colors (단계마다의 색) · funnel-pattern (단계 무늬) · funnel-gradient (단계 사이 두 색 변화) · heatmap-patterns (등급 무늬) · heatmap-quarters (분기 간격 · 제목) · heatmap-separators-solid (분기 선) · heatmap-separators-dashed (분기 선) · sunburst-patterns (조각 무늬) · sankey-vertical-labels (세로 글자) · sankey-solid-links (연결선 단색) · sankey-single-color (연결선 한 색) · sankey-pattern-lines (연결선 무늬) · sankey-patterns (연결선 무늬) · histogram-stacked (구간 안 누적) · ridgeline-colors (행마다의 색) · beeswarm-series (무리 안 계열 색) · beeswarm-vertical (세로 방향) · violin-horizontal (가로 방향) · violin-grouped (한 범주의 두 분포) · box-plot-horizontal (가로 방향) · box-plot-grouped (한 범주의 여러 상자).
+
+**판독 1회 · 수리 검증 1회** — 두 영역으로 나눠 판독했다. HIGH 8 · MEDIUM 8 과 막힌 빌드 게이트 1을 모두 고쳤다. HIGH 가운데 나눈 차트의 색 · 값 축 · 제외 목록이 두 consumer 에서 달랐던 것, 목표를 넘긴 누적의 합계가 달랐던 것, 목표를 적지 않은 radial 의 그림이 바뀐 것, 다시 읽는 동안 실패와 로딩의 구분이 사라진 것이 있다. 수리 검증에서 HIGH 1 · MEDIUM 3 · LOW 1 이 나와 모두 고쳤다: 데이터 파일 차트에 나눌 필드가 남으면 Publish 만 나뉘고 가리킴이 사라짐 · 100 % 누적에 목표를 적용 · 주기 조회 중에 실패 안내와 다시 시도가 사라짐 · 일부 고리에만 목표가 있을 때의 범례 비율 · 범위 레이어 아래 값의 형식. 이 다섯은 시험으로 고정했고 (고치기 전 코드에서 모두 실패한다) 다시 판독하지 않았다.
+
+**독립 확인 (evaluator)** — 10개 기준 가운데 첫 회 6 통과 · 4 실패. (1) 데이터를 비운 막대 · 선 차트가 새로고침 뒤 Canvas 에서 빈 상자였다: 자리 모양의 묶음이 늦게 오면 자기 묶음이 없는 종류는 다시 그리지 않았다. (2) 정적 데이터에 `goal` 열이 있으면 적용되지 않은 목표가 패널의 칸에 적혀 보였다. (3) 칸 폭을 고정한 heatmap 의 오른쪽 끝에서 툴팁이 가리킨 칸을 덮었다. 툴팁 자리의 공용 함수를 고쳐, 오른쪽에 자리가 없으면 왼쪽으로 넘어간다 — 모든 차트에 듣는다. (4) 「No data connected」 가 한국어 화면에서도 영어였다. 「No data」 · 「Check chart settings」 까지 DOM 은 방문자의 언어, Canvas 는 사이트의 언어로 적게 했다. 네 가지 모두 재확인에서 통과했다. 카드 안 차트의 기간으로 표의 행을 거르는 연결은 확인하지 못했다 — 확인자가 건 표의 조건이 고정 날짜로도 듣지 않아 판정할 수 없었다. KPI 글자와 표의 강조 행은 기간과 가리킨 값을 따른다.
+
+evaluator 가 적은 것 가운데 바꾸지 않은 것: 값 칸이 글자 열이면 프리셋이 까닭 없이 「No data」 그림으로 고를 수 있다 · 갱신이 실패하면 그린 차트가 오류 화면으로 바뀌고 다음 성공에서 돌아온다 · 첫 조회 전체가 실패해도 「모든 행을 불러오지 못했습니다」 로 적는다 · 가리킨 표의 행이 스크롤 밖이면 따라가지 않는다 · 목표를 넘긴 고리의 툴팁에 목표가 없다 · radial 패널의 「Start Angle」 · 「End Angle」 은 한국어에서도 영어다 (전부터) · 칸 폭을 고정한 heatmap 에서 → 만 누르면 둘째 행부터는 보이는 열 안에서만 돈다 (← 로 앞 열에 간다).
+
+**Publish 크기** — 전체 팔레트 고정 문서 **1,476,348 B**, 한도 1,484,059 B 까지 7,711 B. 한도는 그대로다.
+
+**남은 한계**
+
+- 하루 단위 데이터를 7일로 확대하면 눈금에 오전 · 오후 12시가 나온다.
+- 깔때기의 첫 단계에 100 % 알약이 없고, radar 의 축에 값 글자가 없다.
+- 카드 안 차트의 기간으로 표의 행을 거르는 연결을 확인하지 못했다. 시간 축에서는 구간 상태의 값이 날짜가 아니라 축의 글자라 날짜 조건에 맞지 않을 수 있다.
+- 칸 폭을 고정한 heatmap 에서 빈 칸이 길게 이어지면 키보드 이동 중에 가리킴이 사라질 수 있다 (확인하지 않았다).
+- Builder 가 소유한 API 는 Builder 안의 Preview 에서 행이 오기 전에 「No data」 가 보일 수 있다 (확인하지 않았다).
+- Phase 1 이 넘긴 radialArea · radialColumn curved 두 쌍은 기능만 넣었고, 참조와 나란히 다시 판정하지 않았다.
+- WebKit · 실제 터치 기기 · 실제 화면 읽기 프로그램은 확인하지 않았다.
+
+**검증**: rendering 4,191 · shared 5,060 · builder unit 13,065 · publish 124 통과 · chart 1,276 · chart-a11y 309 브라우저 통과 · g3 ratchet 1,197 실패 0 · `codex:preflight` 13/13. 실제 Builder · Publish 하니스 (최종 코드): Phase 7 15/15 와 상태 5단계 · Phase 6 44/44 · Phase 5 30/30 · 실시간 13/13 · 데이터 파일 12/12 · 모양 4/4 · Phase 3 18/18 · Phase 2 30/30 · 활성점 (G-Active) 28/28. 활성점과 Phase 2 하니스는 옛 표식을 찾고 있어 찾는 자리만 고쳤다. `gate:perf-ratchet` 은 커밋 뒤에 잰다 (아직 재지 않았다).

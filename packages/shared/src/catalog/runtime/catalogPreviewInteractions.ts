@@ -1798,6 +1798,10 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   ): void {
     this.options.resizeTableColumns?.(tableId, widths);
   }
+  retryCollection(collectionId: string): void {
+    // (The failure shows in the Chart itself — a settled promise needs no toast.)
+    void this.options.reloadCollection?.(collectionId).catch(() => undefined);
+  }
   syncScopeOf(recordId: string) {
     return this.options.syncScopeOf?.(recordId);
   }

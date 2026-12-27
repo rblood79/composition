@@ -85,6 +85,9 @@ export function largeChartProps(props: ChartProps): ChartProps {
     brush: _brush,
     syncRange: _syncRange,
     sort: _sort,
+    // (원행을 가리키는 자리가 그림 영역 하나다 — `chartFacetProps` 와 같은 답.)
+    facetField: _facetField,
+    facetColumns: _facetColumns,
     annotations,
     ...rest
   } = props;

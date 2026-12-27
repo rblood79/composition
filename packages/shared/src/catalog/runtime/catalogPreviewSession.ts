@@ -791,6 +791,11 @@ export class CatalogPreviewSession {
   /** Each collection's load (`useAsyncList.loadingState`) — what a bound Table · Skeleton shows. */
   private readonly loadingStates = new Map<string, CatalogLoadingState>();
   /**
+   * ADR-352 Phase 7 — collections whose last answer was a failure: till another answer comes (not till another
+   * request starts — an interval asks quietly, `idle`).
+   */
+  private readonly failedLoads = new Set<string>();
+  /**
    * ADR-322 Phase 6 (사용자 결정 4) — a collection's levels asked by parent key, the keys a later
    * level brought that an earlier one had, and who reads them (`cascaderLevels`).
    */
@@ -2932,6 +2937,7 @@ export class CatalogPreviewSession {
         page.cursor === undefined ? rest : { ...rest, cursor: page.cursor },
       );
       this.loadingStates.set(collectionId, "idle");
+      this.failedLoads.delete(collectionId);
       // (ADR-313 Decision 4 — the response in the collection's stored values.)
       const intake = intakeQueryItems(
         page.items,
@@ -3676,8 +3682,15 @@ export class CatalogPreviewSession {
    * again, a view gone takes its list with it. With the whole rows here none is asked (the views run
    * on them). A late answer of a request another one replaced is dropped.
    */
-  /** `again` — a reload: every view list asks again, its request unchanged or not. */
-  private syncViewLists(collectionId: string, again = false): void {
+  /**
+   * `again` — a reload: every view list asks again, its request unchanged or not. `quiet` — an interval's: nobody
+   * waits, so a failure stands till its answer (ADR-352 Phase 7).
+   */
+  private syncViewLists(
+    collectionId: string,
+    again = false,
+    quiet = false,
+  ): void {
     // (The collection's own load in flight may bring the whole rows: it asks again when it ends.)
     if (this.loadControllers.has(collectionId)) return;
     const held =
@@ -3723,6 +3736,7 @@ export class CatalogPreviewSession {
         warnings: view.serialized.warnings.length,
         controller: new AbortController(),
         ...(entry?.listKey ? { listKey: entry.listKey } : {}),
+        ...keptFailure(entry),
       };
       held.set(key, next);
       // (수리 검증 2 — a list with rows that a Chart now reads whole: the Chart drew its first page;
@@ -3820,7 +3834,8 @@ export class CatalogPreviewSession {
           next.count = items.length;
           next.totals = first.totals;
           next.completing = false;
-          if (chartRefused) next.chartRefused = chartRefused;
+          next.failed = false;
+          next.chartRefused = chartRefused;
           const errors =
             this.currentRoot?.refreshRows(
               new Set([`data:collection:${collectionId}`]),
@@ -3839,7 +3854,7 @@ export class CatalogPreviewSession {
               `[CatalogPreview] ${collectionId} 의 보기 조회를 읽지 못했다:`,
               error,
             );
-            next.failed = true;
+            this.failViewList(collectionId, next);
             const errors =
               this.currentRoot?.refreshRows(
                 new Set([`data:collection:${collectionId}`]),
@@ -3870,14 +3885,20 @@ export class CatalogPreviewSession {
         extra,
       );
       if (!requestKey) continue;
-      const entry = held.get(key);
+      const last = held.get(key);
       // (ADR-327 — a list another reader asked for page by page: a Chart reading it now needs all.)
       if (
         !again &&
-        entry?.requestKey === requestKey &&
-        (!view.chart || entry.whole)
+        last?.requestKey === requestKey &&
+        (!view.chart || last.whole)
       )
         continue;
+      const entry =
+        last && !(quiet && last.requestKey === requestKey)
+          ? { ...last, failed: false, chartRefused: undefined }
+          : last;
+      // (Its readers said 「failed」 — ADR-352 Phase 7.)
+      if (last?.failed && !entry?.failed) rowsShown = true;
       const batch =
         !view.chart && !view.schedule
           ? catalogRowBatchOf(view.query)
@@ -3937,6 +3958,12 @@ export class CatalogPreviewSession {
         !this.runRowBatch(collectionId, held, group, each)
       )
         each(group);
+  }
+  /** A view's own request failed: its readers say so, and its rows from before are no answer to show again. */
+  private failViewList(collectionId: string, list: CatalogViewList): void {
+    list.failed = true;
+    if (list.listKey) this.dropStoreList(collectionId, list.listKey);
+    delete list.listKey;
   }
   /** One shape's views asked together — whether they were (false = ask them one by one). */
   private runRowBatch(
@@ -4019,6 +4046,7 @@ export class CatalogPreviewSession {
         warnings: m.view.serialized.warnings.length,
         controller: new AbortController(),
         ...(m.entry?.listKey ? { listKey: m.entry.listKey } : {}),
+        ...keptFailure(m.entry),
       };
       held.set(m.key, next);
       listOf.set(m, next);
@@ -4152,6 +4180,7 @@ export class CatalogPreviewSession {
             this.dropStoreList(collectionId, next.listKey);
           store.startList(listKey, m.requestKey);
           next.listKey = listKey;
+          next.failed = false;
           next.cursor = undefined;
           next.total = own.length;
           next.count = own.length;
@@ -4165,7 +4194,7 @@ export class CatalogPreviewSession {
           `[CatalogPreview] ${collectionId} 의 묶음 조회를 읽지 못했다:`,
           error,
         );
-        for (const m of live) listOf.get(m)!.failed = true;
+        for (const m of live) this.failViewList(collectionId, listOf.get(m)!);
         refresh();
       } finally {
         this.endRequest(at);
@@ -4452,6 +4481,23 @@ export class CatalogPreviewSession {
     const main = this.mainLists.get(collectionId);
     return !!asked && !!main && main !== `main\u0000${asked}`;
   }
+  /** ADR-352 Phase 7 — somebody asked for the collection's rows and waits (an interval's quiet read is not that). */
+  private asking(collectionId: string): boolean {
+    return (
+      this.loadControllers.has(collectionId) &&
+      /^(loading|filtering|sorting)$/.test(
+        this.loadingStates.get(collectionId) ?? "",
+      )
+    );
+  }
+  /** The rows are no answer: the load · the whole read failed, and none came since. */
+  private unread(collectionId: string): boolean {
+    return (
+      this.failedLoads.has(collectionId) ||
+      this.viewFailures.has(collectionId) ||
+      typeof this.chartRefusals.get(collectionId) === "string"
+    );
+  }
   /**
    * ADR-327 Decision 9 · 사용자 결정 2 — what a Chart's rows of `collectionId` are short of: refused
    * (`refuseCharts`), or an answer that cannot tell its end (no total · no pages declared — the
@@ -4484,17 +4530,23 @@ export class CatalogPreviewSession {
         ? "incomplete"
         : undefined;
     }
+    // (ADR-352 Phase 7 — nothing to show till the answer: the first load, or one after a failure. Not 「No data」.)
+    if (this.unread(collectionId) && this.asking(collectionId))
+      return "loading";
+    if (
+      this.loadControllers.has(collectionId) &&
+      !this.mainLists.has(collectionId) &&
+      !this.unread(collectionId) &&
+      this.collectionItems(collectionId).length === 0
+    )
+      return "loading";
     const refusal = this.chartRefusals.get(collectionId);
     if (refusal !== undefined)
       return typeof refusal === "number" ? "refused" : "failed";
     // (수리 검증 2 — a refusal · failure the collection's other readers share is the Chart's too; a
     //  load that failed leaves rows that are not the query's answer.)
     if (this.viewRefusals.has(collectionId)) return "refused";
-    if (
-      this.viewFailures.has(collectionId) ||
-      this.loadingStates.get(collectionId) === "error"
-    )
-      return "failed";
+    if (this.unread(collectionId)) return "failed";
     const main = this.mainLists.get(collectionId);
     // (수리 검증 2 — rows that came some other way, past the cap: past it.)
     if (!main)
@@ -4771,6 +4823,7 @@ export class CatalogPreviewSession {
     //  but they are not known to be every row.)
     if (read.complete) this.unprovenTrees.delete(collectionId);
     else this.unprovenTrees.add(collectionId);
+    this.failedLoads.delete(collectionId);
     this.setLoadingState(collectionId, "idle");
     this.changed();
   }
@@ -4990,7 +5043,7 @@ export class CatalogPreviewSession {
     this.showLoaded(collectionId, page);
     // (ADR-325 — the whole rows may be here now: the views of other conditions run on them; if
     //  not, each view asks again — a reload is of every list.)
-    this.syncViewLists(collectionId, true);
+    this.syncViewLists(collectionId, true, state === "idle");
     // (ADR-338 — the references' rows too; another search · sort is no other answer for them, and
     //  another request of theirs is `loadRouted`'s to ask.)
     this.syncReferenceList(
@@ -5582,6 +5635,7 @@ export class CatalogPreviewSession {
     state: CatalogLoadingState,
   ): void {
     this.loadingStates.set(collectionId, state);
+    if (state === "error") this.failedLoads.add(collectionId);
     const errors =
       this.currentRoot?.refreshRows(
         new Set([`data:collection:${collectionId}`]),
@@ -5771,29 +5825,31 @@ export class CatalogPreviewSession {
     let servedList: ({ collectionId: string } & CatalogServedList) | undefined;
     if (asked && split) {
       // (ADR-325 Decision 6 — a view of other conditions: its own request's rows, not filtered again.)
+      // (ADR-352 Phase 7 — asked again: the view asks when the collection's own load ends.)
+      const failed = split.failed && !this.asking(id);
       if (!split.listKey || split.failed)
         return Object.assign([] as CatalogBoundRow[], {
-          loadingState: split.failed
-            ? ("error" as const)
-            : ("loading" as const),
+          loadingState: failed ? ("error" as const) : ("loading" as const),
           // A failed request says so (not a search with no matches); a Chart's first page also
           // says it is still coming.
-          ...(split.failed || kind === "records"
+          ...(failed || kind === "records"
             ? {
-                notice: split.failed
-                  ? ("failed" as const)
-                  : ("loading" as const),
+                notice: failed ? ("failed" as const) : ("loading" as const),
+                ...(failed ? { retry: id } : {}),
               }
             : {}),
           ...question,
         }) as CatalogBoundRows;
       // (ADR-327 사용자 결정 2 — a Chart's view whose pages did not all come: it shows nothing, says so.)
-      if (split.chartRefused && kind === "records")
+      if (split.chartRefused && kind === "records") {
+        const again = split.chartRefused === "failed" && this.asking(id);
         return Object.assign([] as CatalogBoundRow[], {
-          loadingState: "idle" as const,
-          notice: split.chartRefused,
+          loadingState: again ? ("loading" as const) : ("idle" as const),
+          notice: again ? ("loading" as const) : split.chartRefused,
+          ...(split.chartRefused === "failed" && !again ? { retry: id } : {}),
           ...question,
         }) as CatalogBoundRows;
+      }
       const depth = split.query.queries.length;
       binding = {
         ...authored,
@@ -5982,10 +6038,15 @@ export class CatalogPreviewSession {
     // (ADR-327 Decision 9 · 사용자 결정 2 — a Chart's rows short of its query's whole.)
     if (kind === "records") {
       const notice = this.chartRowsNotice(collectionId, split);
-      if (notice === "refused" || notice === "failed")
+      if (
+        notice === "refused" ||
+        notice === "failed" ||
+        (notice === "loading" && this.unread(collectionId))
+      )
         return Object.assign([] as CatalogBoundRow[], {
           loadingState,
           notice,
+          ...(notice === "failed" ? { retry: collectionId } : {}),
           ...question,
         }) as CatalogBoundRows;
       Object.assign(rows, question);
@@ -8355,6 +8416,14 @@ interface CatalogViewList {
   /** Its pages are being read for a Chart — the rows so far are not its query's whole. */
   completing?: boolean;
 }
+
+/** What a view asked again still says of its last answer (`syncViewLists` clears it when somebody waits). */
+const keptFailure = (
+  entry: CatalogViewList | undefined,
+): Pick<CatalogViewList, "failed" | "chartRefused"> => ({
+  ...(entry?.failed ? { failed: true } : {}),
+  ...(entry?.chartRefused ? { chartRefused: entry.chartRefused } : {}),
+});
 
 /** ADR-327 — what a Chart's rows are short of (`chartRowsNotice`). */
 type CatalogChartNotice = "refused" | "failed" | "loading" | "incomplete";

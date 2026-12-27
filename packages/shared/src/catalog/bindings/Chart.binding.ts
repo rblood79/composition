@@ -400,6 +400,29 @@ export const chartBinding: PrimitiveBinding = {
           all: [readingIs("centerLabel"), NOT_PIE_OR_HOLE],
         },
       },
+      facetColumns: {
+        kind: "number",
+        label: "Split Columns",
+        section: "layout",
+        min: 1,
+        max: 12,
+        step: 1,
+        visibleWhen: {
+          all: [readingIs("facetColumns"), { key: "facetField", truthy: true }],
+        },
+      },
+      centerNote: {
+        kind: "string",
+        label: "Center Note",
+        section: "appearance",
+        visibleWhen: {
+          all: [
+            readingIs("centerNote"),
+            { key: "showTotal", equals: true },
+            NOT_PIE_OR_HOLE,
+          ],
+        },
+      },
       shape: {
         kind: "enum",
         label: "Shape",
@@ -619,6 +642,8 @@ export const chartBinding: PrimitiveBinding = {
           { value: "bottom", label: "Bottom" },
           // 값 위 · 전환율 가운데 · 이름 아래 (참조 funnel).
           { value: "split", label: "Split" },
+          // 셋을 단계 가운데에 모은다 (참조 `funnel-grouped`).
+          { value: "center", label: "Center" },
         ],
         visibleWhen: readingIs("stageLabelPosition"),
       },
@@ -803,6 +828,13 @@ export const chartBinding: PrimitiveBinding = {
         ],
         visibleWhen: readingIs("dotRadius"),
       },
+      dotRing: {
+        kind: "boolean",
+        label: "Dot Ring",
+        section: "appearance",
+        default: true,
+        visibleWhen: readingIs("dotRing"),
+      },
       showMedian: {
         kind: "boolean",
         label: "Show Median",
@@ -830,7 +862,18 @@ export const chartBinding: PrimitiveBinding = {
         kind: "string-array",
         label: "Legend Labels",
         section: "appearance",
-        visibleWhen: readingIs("legendLabels"),
+        // (달력은 범례를 켰을 때만 — heatmap 의 띠는 늘 있다.)
+        visibleWhen: {
+          all: [
+            readingIs("legendLabels"),
+            {
+              any: [
+                { key: "chartType", equals: "heatmap" },
+                { key: "showLegend", truthy: true },
+              ],
+            },
+          ],
+        },
       },
       // 0 = 일요일 · 1 = 월요일 (ztd `weekStart` 숫자 그대로 — enum options 는 글자 값만 받는다).
       weekStart: {
@@ -926,7 +969,16 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 100,
         step: 1,
-        defaultWhen: [{ when: readingIs("cornerRadius"), value: 0 }],
+        // (radial 은 적지 않으면 둥근 끝이다 — `radialCap`.)
+        defaultWhen: [
+          {
+            when: {
+              key: "chartType",
+              oneOf: reading("cornerRadius").filter((t) => t !== "radial"),
+            },
+            value: 0,
+          },
+        ],
         visibleWhen: { all: [readingIs("cornerRadius"), NOT_GAUGE_TICKS] },
       },
       cellPadding: {
@@ -2308,6 +2360,12 @@ export const chartBinding: PrimitiveBinding = {
         section: "collection",
         editorHidden: true,
       },
+      dataRetry: {
+        kind: "string",
+        label: "Data Retry",
+        section: "collection",
+        editorHidden: true,
+      },
       // ADR-352 Phase 4 — 저장한 데이터 파일 (`asset:sha256-…`). 있으면 표본 행 · 연결을 읽지 않는다. 패널은
       //   `ChartDataFileControl`, 연결은 `chartDataFileCommand` (한 명령 — 연결 · 표본을 함께 뗀다).
       dataAsset: {
@@ -2880,22 +2938,35 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         default: true,
         // 산점도도 직교 축을 그린다 (2026-12-01 — 그전 칸이 없어 끌 수 없었다).
+        // 누적 반원 radial 은 고리의 이름이다 (ADR-352 Phase 7 — `radialNamesRings`).
         visibleWhen: {
-          key: "chartType",
-          // radialArea · radialScatter — 원 둘레 축 (reaviz `RadialAxis` 고리 · 눈금 · 이름, 2026-12-01).
-          oneOf: [
-            "bar",
-            "line",
-            "area",
-            "radar",
-            "scatter",
-            "radialArea",
-            "radialScatter",
-            "radialColumn",
-            "ecdf",
-            "hexbin",
-            "density2d",
-            "vectorField",
+          any: [
+            {
+              all: [
+                { key: "chartType", equals: "radial" },
+                { key: "stackType", equals: "stacked" },
+                { key: "startAngle", equals: -90 },
+                { key: "endAngle", equals: 90 },
+              ],
+            },
+            {
+              key: "chartType",
+              // radialArea · radialScatter — 원 둘레 축 (reaviz `RadialAxis` 고리 · 눈금 · 이름, 2026-12-01).
+              oneOf: [
+                "bar",
+                "line",
+                "area",
+                "radar",
+                "scatter",
+                "radialArea",
+                "radialScatter",
+                "radialColumn",
+                "ecdf",
+                "hexbin",
+                "density2d",
+                "vectorField",
+              ],
+            },
           ],
         },
       },
@@ -3184,8 +3255,24 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         default: false,
         visibleWhen: {
-          key: "chartType",
-          oneOf: [...SERIES_TYPES, ...reading("showLegend")],
+          all: [
+            {
+              key: "chartType",
+              oneOf: [...SERIES_TYPES, ...reading("showLegend")],
+            },
+            // 히스토그램의 범례는 묶음의 이름이다 — 묶음이 없으면 낼 것이 없다.
+            {
+              any: [
+                { key: "color", truthy: true },
+                {
+                  key: "chartType",
+                  oneOf: [...SERIES_TYPES, ...reading("showLegend")].filter(
+                    (t) => t !== "histogram",
+                  ),
+                },
+              ],
+            },
+          ],
         },
       },
       legendPosition: {

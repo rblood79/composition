@@ -9,13 +9,31 @@
  * 누적은 `stackBands`(ADR-194 의 `StackMode`) 를 **각도 축**에 적용한다 — bar 가
  * 값 축에 적용하는 것과 같은 함수다 (shadcn `chart-radial-stacked`).
  */
-import { centerTotalLabels, roundedSlicePath } from "./pie";
-import { r2 } from "../scales";
-import { isUpperHalfRadial, markColorIndex } from "../budget";
-import { gridSeriesCount, stackBands } from "../series";
+import {
+  centerCaptionLabel,
+  centerTotalLabels,
+  pieCenterTextY,
+  roundedSlicePath,
+} from "./pie";
+import { approxTextWidth, r2, toFiniteNumber } from "../scales";
+import {
+  isUpperHalfRadial,
+  markColorIndex,
+  RADIAL_NAME_ROOM,
+  radialNamesRings,
+} from "../budget";
+import { polarPoint } from "../polar";
+import {
+  chartStackMode,
+  gridSeriesCount,
+  readField,
+  stackBands,
+} from "../series";
 import type { SeriesGrid, StackMode } from "../series";
 import type {
   ChartLabelFormatter,
+  ChartProps,
+  ChartRow,
   ChartType,
   PathMark,
   TextMark,
@@ -37,17 +55,86 @@ export function radialRingThickness(ringSpan: number): number {
  * 고리 끝의 둥근 모서리 반지름 (ADR-352 — 참조 `ring-default`) — 두께의 절반. 한 고리에 조각이 여럿 (누적) 이면 0:
  * 조각 사이가 둥글면 이어진 값이 끊겨 보인다. scene 과 DOM 이 같이 쓴다.
  */
-export function radialCap(thickness: number, slices: number): number {
-  return slices > 1 ? 0 : thickness / 2;
+export function radialCap(
+  thickness: number,
+  slices: number,
+  /** `cornerRadius` (px) — 적은 값, 0 이면 각진 끝 (ADR-352 Phase 7, 참조 `ring-arc`). */
+  corner?: number,
+): number {
+  if (corner === undefined) return slices > 1 ? 0 : thickness / 2;
+  return Math.min(thickness / 2, Math.max(0, corner));
 }
+
+/**
+ * 가운데 글자의 자리와 설명. 위쪽 반원에서 설명을 적으면 (`centerLabel` · `centerNote`) 세 줄이 반원 안에 든다 — 적지
+ * 않은 저장본은 그전 자리 (밑선) 다. scene · DOM · 가리킨 값이 같이 쓴다.
+ */
+export function radialCenterY(
+  props: Pick<
+    ChartProps,
+    "chartType" | "startAngle" | "endAngle" | "centerLabel" | "centerNote"
+  >,
+  cy: number,
+  hole: number,
+): number {
+  return pieCenterTextY(
+    cy,
+    hole,
+    isUpperHalfRadial(props.chartType, props) &&
+      !!(props.centerLabel || props.centerNote),
+  );
+}
+
+/**
+ * 고리 조각의 값 글자. 한 고리에 조각이 여럿이면 자기 조각 가운데에 두고 (한 자리에 겹쳐 읽을 수 없었다), 조각보다 긴
+ * 글자는 뺀다. 조각이 하나면 고리 맨 위다.
+ */
+export function radialValueLabel(
+  center: { x: number; y: number },
+  ring: { inner: number; outer: number },
+  slice: { start: number; sweep: number },
+  many: boolean,
+  text: string,
+  fontSize: number,
+): TextMark | null {
+  const radius = (ring.inner + ring.outer) / 2;
+  if (
+    many &&
+    (radius * slice.sweep * Math.PI) / 180 < approxTextWidth(text, fontSize) + 4
+  )
+    return null;
+  const at = many
+    ? polarPoint(center.x, center.y, radius, slice.start + slice.sweep / 2)
+    : { x: center.x, y: center.y - radius + fontSize * 0.35 };
+  return {
+    kind: "text",
+    x: r2(at.x),
+    y: r2(at.y),
+    text,
+    anchor: "middle",
+    baseline: "middle",
+    role: "value",
+  };
+}
+
+/** 폭에 드는 만큼 (넘치면 「…」). */
+const clipText = (text: string, width: number, fontSize: number): string => {
+  if (approxTextWidth(text, fontSize) <= width) return text;
+  let end = text.length;
+  while (end > 1 && approxTextWidth(`${text.slice(0, end)}…`, fontSize) > width)
+    end -= 1;
+  return `${text.slice(0, end)}…`;
+};
 
 /** 반원 radial 의 눈금 — 양 끝 아래 (하한 · 상한) 와 꼭대기 (가운데 값). 반원이 아니면 없다. scene · DOM 공용. */
 export function radialHalfLabels(
-  props: { chartType: ChartType; startAngle?: number; endAngle?: number },
-  center: { x: number; y: number; outer: number },
+  props: { chartType: ChartType } & Parameters<typeof radialNamesRings>[1],
+  center: { x: number; y: number; outer: number; inner: number },
   domain: readonly [number, number],
   fontSize: number,
   format: (value: number) => string,
+  /** 고리 (바깥부터) — 이름은 `radialNamesRings` 일 때 고리 시작 아래에 세워 적는다. */
+  grid: Pick<SeriesGrid, "categories" | "goalOf">,
 ): TextMark[] {
   if (!isUpperHalfRadial(props.chartType, props)) return [];
   const { x, y, outer } = center;
@@ -62,13 +149,32 @@ export function radialHalfLabels(
     kind: "text",
     x: r2(at),
     y: r2(top),
-    text: format(value),
+    // (고리마다 제 목표가 끝이면 눈금은 값이 아니라 목표의 몫이다.)
+    text: grid.goalOf
+      ? `${Math.round((value / (hi || 1)) * 100)}%`
+      : format(value),
     anchor,
     baseline: "middle",
     role: "tick",
   });
+  const span = (outer - center.inner) / Math.max(1, grid.categories.length);
+  const named = radialNamesRings(props.chartType, props);
   return [
-    label(x - outer, y + fontSize, lo, "start"),
+    ...(named
+      ? grid.categories.map((name, ci): TextMark => {
+          const text = clipText(name, fontSize * RADIAL_NAME_ROOM, fontSize);
+          return {
+            kind: "text",
+            x: r2(x - outer + span * ci + radialRingThickness(span) / 2),
+            y: r2(y + fontSize * 0.5 + approxTextWidth(text, fontSize) / 2),
+            text,
+            anchor: "middle",
+            baseline: "middle",
+            role: "tick",
+            angle: -90,
+          };
+        })
+      : [label(x - outer, y + fontSize, lo, "start")]),
     label(x, y - outer - fontSize * 0.8, (lo + hi) / 2, "middle"),
     label(x + outer, y + fontSize, hi, "end"),
   ];
@@ -81,6 +187,14 @@ export interface RadialMarkInput {
   domain: readonly [number, number];
   seriesCount: number;
   stackMode: StackMode;
+  /** 고리마다의 목표 — 그 고리의 한 바퀴 (`goalField`). 없는 고리는 `domain` 의 끝이다. */
+  goals?: readonly (number | undefined)[];
+  /** 고리 끝의 모서리 (`cornerRadius`). */
+  corner?: number;
+  /** 가운데 글자의 자리 (`radialCenterY`). */
+  centerY?: number;
+  /** 합계를 끈 가운데 글자 (`centerLabel` — pie 와 같다). */
+  centerCaption?: string;
   /**
    * 값 호가 도는 각도 범위 (도, 12시=0 시계). `endAngle - startAngle` 이 값 상한이
    * 차지하는 각도다 — 0 이하·360 초과는 한 바퀴로 접는다.
@@ -187,6 +301,50 @@ export function radialValueAngle(
   return { originAngle, totalSweep, toAngle };
 }
 
+/**
+ * ADR-352 Phase 7 — 고리마다의 목표 (`goalField`). 그 범주의 첫 유효한 양수. 읽는 열이 없으면 undefined — 두 consumer 가 이
+ * 함수와 `radialGoalScale` 로 같은 각도를 낸다. 100 % 누적은 고리가 이미 비율이라 목표를 읽지 않는다.
+ */
+export function withRadialGoals(
+  props: Pick<ChartProps, "chartType" | "goalField" | "stackType">,
+  grid: SeriesGrid,
+  rows: readonly ChartRow[],
+): SeriesGrid {
+  const { goalField } = props;
+  if (
+    props.chartType !== "radial" ||
+    !goalField ||
+    chartStackMode(props, gridSeriesCount(grid)) === "expand"
+  )
+    return grid;
+  const goalOf = new Map<string, number>();
+  grid.categories.forEach((name, ci) => {
+    for (const row of grid.rowsAt?.[ci] ?? []) {
+      const goal = toFiniteNumber(readField(rows[row]!, goalField));
+      if (goal === null || goal <= 0) continue;
+      goalOf.set(name, goal);
+      return;
+    }
+  });
+  return goalOf.size > 0 ? { ...grid, goalOf } : grid;
+}
+
+/** 그리는 격자의 고리마다의 목표 (범주 순서) — 목표가 없으면 없다. */
+export const radialGoals = (
+  grid: Pick<SeriesGrid, "categories" | "goalOf">,
+): (number | undefined)[] | undefined =>
+  grid.goalOf && grid.categories.map((name) => grid.goalOf!.get(name));
+
+/** 값에 곱해 `domain` 의 끝을 그 고리의 목표에 맞춘다. */
+export const radialGoalScale = (
+  goals: readonly (number | undefined)[] | undefined,
+  ci: number,
+  domain: readonly [number, number],
+): number => {
+  const goal = goals?.[ci];
+  return goal ? domain[1] / goal : 1;
+};
+
 export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
   const {
     grid,
@@ -223,6 +381,7 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
   //   조각도 하나뿐이라 시리즈 색으로 칠하면 전부 같은 색이 된다).
   const byCategory = gridSeriesCount(grid) <= 1;
 
+  let grandTotal = 0;
   for (let ci = 0; ci < count; ci++) {
     // 첫 범주가 가장 바깥 — 목록 순서와 시각 순서가 같아야 범례가 읽힌다.
     const outer = r2(center.outer - ringSpan * ci);
@@ -232,7 +391,7 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
     //   격자처럼 읽힌다 (`fillRole`, ADR-207).
     // 트랙도 **같은 범위만** 돈다 — 반원 차트에서 트랙만 한 바퀴면 값이 안 찬
     //   나머지 반원이 배경으로 남아 게이지가 아니라 도넛으로 읽힌다.
-    const cap = radialCap(outer - inner, grid.series.length);
+    const cap = radialCap(outer - inner, grid.series.length, input.corner);
     const track = arcMark(
       center,
       outer,
@@ -245,12 +404,15 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
     if (track) marks.push(track);
 
     const bands = stackBands(grid, ci, stackMode);
+    const scale = radialGoalScale(input.goals, ci, domain);
     const slices: RadialRing["slices"] = [];
     for (const band of bands) {
-      const start = r2(originAngle + toAngle(band.from));
-      const end = r2(originAngle + toAngle(band.to));
+      const start = r2(originAngle + toAngle(band.from * scale));
+      const end = r2(originAngle + toAngle(band.to * scale));
       const sweep = r2(end - start);
       const raw = band.to - band.from;
+      // 합계는 그린 각도가 아니라 값이다 — 목표를 넘겨 자리가 없는 조각도 든다 (DOM 과 같은 판정: 배율 전의 자리).
+      if (toAngle(band.to) > toAngle(band.from)) grandTotal += raw;
       if (sweep <= 0) continue;
       const position = grid.series.indexOf(band.series);
       const colorIndex = markColorIndex(
@@ -281,15 +443,15 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
       });
 
       if (!showValueLabels) continue;
-      labels.push({
-        kind: "text",
-        x: r2(center.x),
-        y: r2(center.y - (outer + inner) / 2 + fontSize * 0.35),
-        text: labelText(ci, raw),
-        anchor: "middle",
-        baseline: "middle",
-        role: "value",
-      });
+      const own = radialValueLabel(
+        center,
+        { inner, outer },
+        { start, sweep },
+        grid.series.length > 1,
+        labelText(ci, raw),
+        fontSize,
+      );
+      if (own) labels.push(own);
     }
 
     rings.push({
@@ -304,14 +466,10 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
   if (showTotal) {
     // 합계는 **모든 링의 값**을 더한다 — 링 하나가 범주 하나라 도넛의 조각 합과
     //   같은 뜻이다. 자리·크기 규약은 pie 와 한 함수를 공유한다.
-    let grandTotal = 0;
-    for (const ring of rings) {
-      for (const slice of ring.slices) grandTotal += slice.raw;
-    }
     labels.push(
       ...centerTotalLabels(
         center.x,
-        center.y,
+        input.centerY ?? center.y,
         center.inner,
         grandTotal,
         totalCaption,
@@ -319,7 +477,16 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
         totalText,
       ),
     );
-  }
+  } else if (input.centerCaption)
+    labels.push(
+      ...centerCaptionLabel(
+        center.x,
+        input.centerY ?? center.y,
+        center.inner,
+        input.centerCaption,
+        fontSize,
+      ),
+    );
 
   return { marks, labels, rings };
 }

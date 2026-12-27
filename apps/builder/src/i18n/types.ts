@@ -1122,6 +1122,7 @@ export interface TranslationKeys {
     resetRange: string;
     typesFitting: string;
     typesOther: string;
+    presetNeeds: string;
     addToChart: string;
     rangeMinIgnored: string;
     rangeMaxIgnored: string;
@@ -1353,6 +1354,7 @@ export interface TranslationKeys {
     annotationForecast: string;
     annotationTrend: string;
     annotationWeekends: string;
+    annotationMinDayWidth: string;
     annotationX: string;
     annotationXEnd: string;
     annotationY: string;
@@ -1372,6 +1374,7 @@ export interface TranslationKeys {
     annotationFill: string;
     annotationSolid: string;
     annotationLines: string;
+    annotationNoFill: string;
     dataFile: string;
     dataFileChoose: string;
     dataFileReplace: string;

@@ -191,9 +191,14 @@ describe("ADR-352 G4b — 멈춤과 따라가기", () => {
     draw([{}], batch(0, 4), {
       dataSource: "stale\nGET /telemetry?base=2",
     });
-    await vi.waitFor(() => expect(hold(0).dataset.held).toBeUndefined());
+    // (답이 오기 전은 자리 모양이다 — 앞 질의의 그림도 멈춤 버튼도 없다. ADR-352 Phase 7)
+    await vi.waitFor(() =>
+      expect(chart(0).dataset.chartStatus).toBe("loading"),
+    );
+    expect(hold(0)).toBeNull();
     draw([{}], batch(20, 22), { dataSource: "\nGET /telemetry?base=2" });
     await vi.waitFor(() => expect(itemIds(0)).toEqual(["s20", "s21", "s22"]));
+    expect(hold(0).dataset.held).toBeUndefined();
   });
 
   it.each(["history", "latest"] as const)(

@@ -32,6 +32,7 @@ beforeAll(async () => {
   for (const id of [
     "kpi",
     "category",
+    "distribution",
     "matrix",
     "network",
     "plot",
@@ -72,11 +73,14 @@ const LEGEND_TYPES: FamilyChartType[] = [
   "bubbleMap",
   "routeMap",
   "globe",
+  // ADR-352 Phase 7 — 묶음 둘의 이름.
+  "histogram",
 ];
 /** 표본에 묶음이 없는 종류의 묶음 열 — 묶음이 있어야 범례가 있다. */
 const GROUP_OF: Partial<Record<FamilyChartType, string>> = {
   ecdf: "squadron",
   density2d: "squadron",
+  histogram: "squadron",
   globe: "region",
 };
 

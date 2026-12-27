@@ -44,6 +44,8 @@ export interface ChartRoleUse {
   label?: string;
   /** 종류가 받는 형 (calendar 의 `dimension` = "date") — 없으면 역할의 형 */
   accepts?: ChartRoleAccepts;
+  /** 적었을 때만 읽는다 — 기본 이름의 열이 있어도 채우지 않는다 (나중에 더한 역할이 저장본의 그림을 바꾸지 않게). */
+  written?: boolean;
 }
 
 /**
@@ -169,6 +171,8 @@ export const CHART_ROLE_DEFS: readonly ChartRoleDef[] = [
   role("directionField", "field", "number", false, "Direction (deg)", {
     defaultField: "direction",
   }),
+  // ADR-352 Phase 7 — 이 값마다 작은 차트 하나.
+  role("facetField", "field", "string", false, "Split By"),
   // 값 열 목록 — 패널은 원천 모드 컨트롤 (`ChartDataMappingControls`) 이 편집한다 (generic 칸 아님).
   role("valueFields", "fields", "number", true, "Value Fields"),
   // ADR-327 Decision 4 — 행 key 열 (React Spectrum Charts `Chart.idKey`). 어느 형태의 역할도 아니다 — 선택 · `!item`
@@ -240,13 +244,17 @@ const CARTESIAN: readonly ChartForm[] = [
 ];
 // 막대 — 목표 (3단계 D3b · reaviz `BarTargetMarker` 의 `data.target`). group 형태만 (columns 는 값 열마다 목표 열을 짝지을
 //   칸이 없다). radar 와 나눠 쓰던 `CARTESIAN` 에 넣으면 radar 패널에도 칸이 생긴다.
+const FACET = use("facetField", false);
 const BAR_FORMS: readonly ChartForm[] = [
-  summed(group(CATEGORY, VALUE, SERIES, use("goalField", false)), BY_SERIES),
-  summed(columns(CATEGORY, VALUES), BY_CATEGORY),
+  summed(
+    group(CATEGORY, VALUE, SERIES, use("goalField", false), FACET),
+    BY_SERIES,
+  ),
+  summed(columns(CATEGORY, VALUES, FACET), BY_CATEGORY),
 ];
 const CARTESIAN_BANDS: readonly ChartForm[] = [
-  summed(group(CATEGORY, VALUE, SERIES, ...BANDS), BY_SERIES),
-  summed(columns(CATEGORY, VALUES, ...BANDS), BY_CATEGORY),
+  summed(group(CATEGORY, VALUE, SERIES, ...BANDS, FACET), BY_SERIES),
+  summed(columns(CATEGORY, VALUES, ...BANDS, FACET), BY_CATEGORY),
 ];
 // 본문 사용자 결정 4 — 행마다 표식이던 범주 × 값 종류도 bar 와 같이 범주로 합친다.
 const CATEGORY_VALUE: readonly ChartForm[] = [
@@ -279,7 +287,17 @@ export const CHART_FORMS = {
   radar: CARTESIAN,
   // ADR-210 — Pie · Radial 은 columns 를 받지 않는다 (`columns.unsupportedChartType`).
   pie: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
-  radial: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
+  radial: [
+    summed(
+      group(
+        CATEGORY,
+        VALUE,
+        SERIES,
+        use("goalField", false, { written: true }),
+      ),
+      BY_SERIES,
+    ),
+  ],
   scatter: [
     each(group(X, Y, SERIES, ...SCATTER_EXTRA)),
     each(columns(X, VALUES, ...SCATTER_EXTRA)),
@@ -320,7 +338,8 @@ export const CHART_FORMS = {
   // 2026-12-01 — reaviz `BarList` (항목 · 값) · `Meter` (값 하나 — gauge 와 같은 모델) · `SonarChart` (범주 × 위 · 아래
   //   두 시리즈).
   barList: CATEGORY_VALUE,
-  meter: [sum(group(VALUE), [])],
+  // (이름 — ADR-352 Phase 7. 여러 행이면 첫 행의 것이다.)
+  meter: [sum(group(VALUE, use("labelField", false)), [])],
   sonar: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
   // reaviz `RadialAreaChart` (범주 × 시리즈 면 — radar 와 같은 격자) · `RadialScatterPlot` (행 = 점).
   radialArea: [
@@ -655,7 +674,7 @@ export function resolveChartRoleDefaults<T extends ChartProps>(
       continue;
     }
     const fallback = chartRoleDef(roleUse.role)?.defaultField;
-    if (fallback === undefined) continue;
+    if (fallback === undefined || roleUse.written) continue;
     const keys = typeof fallback === "string" ? [fallback] : fallback;
     if (!roleUse.required && !keys.every((key) => hasColumn(rows, key)))
       continue;

@@ -230,12 +230,11 @@ const CURRENT: Record<string, Current> = {
   },
   "chart-ridgeline": { columns: "category value", stored: "", rows: "sample" },
   "chart-heatmap": { columns: "row category value", stored: "", rows: "sum" },
-  // (범례는 ADR-352 Phase 2 — 기본 꺼짐.)
+  // (새 달력의 범례는 두 이름 사이 다섯 칸이다 — 항목이 아니다, ADR-352 Phase 7.)
   "chart-calendar": {
     columns: "category value",
     stored: "",
     rows: "sum",
-    legend: true,
   },
   "chart-candlestick": {
     columns: "category open high low value volume",

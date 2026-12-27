@@ -16,6 +16,13 @@ import type {
 import type { CartesianLayerHook } from "../layerModel";
 import type { ChartTarget } from "../types";
 
+export type ChartSceneOf = (
+  props: ChartProps,
+  rows: readonly ChartRow[],
+  size: ChartSize,
+  metrics: ChartMetrics,
+) => ChartScene;
+
 export interface ChartFamily {
   id: ChartFamilyId;
   /**
@@ -41,6 +48,21 @@ export interface ChartFamily {
   layerItems?: ChartLayerItems;
   /** ADR-352 Phase 4 — 마지막 값 · 증감 색 · 바탕 무늬의 그림 (`look` 만). */
   look?: typeof import("../marks/live");
+  /** ADR-352 Phase 7 — 필드로 나눈 차트 (`facets` 만). 장면 계산은 부르는 쪽이 준다. */
+  facets?: (
+    compute: ChartSceneOf,
+    props: ChartProps,
+    rows: readonly ChartRow[],
+    size: ChartSize,
+    metrics: ChartMetrics,
+  ) => ChartScene;
+  /** ADR-352 Phase 7 — 데이터가 없는 차트의 자리 모양 (`skeleton` 만). 장면 계산은 부르는 쪽이 준다 — import 하면 순환한다. */
+  skeleton?: (
+    compute: ChartSceneOf,
+    props: ChartProps,
+    size: ChartSize,
+    metrics: ChartMetrics,
+  ) => ChartScene;
   /** ADR-352 Phase 6 — 방문자 조작의 계산 (`atlas` · `graph`). DOM 은 이것만 부르고 투영 · 배치를 다시 풀지 않는다. */
   visit?: ChartVisitKit;
 }

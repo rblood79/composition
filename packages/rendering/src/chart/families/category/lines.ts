@@ -144,6 +144,18 @@ export function sparklineScene(ctx: CategoryContext) {
   const n = vals.length;
   const valText =
     props.showTotal !== false ? input.formatValue(vals[model.last]) : "";
+  // ADR-352 Phase 7 — 기간의 처음에서 끝까지의 방향 (`trendColor`) · 값의 부호 (`signColors`).
+  const first = vals.find((v) => Number.isFinite(v)) ?? 0;
+  const signed = (v: number): ChartPaintRole =>
+    v > 0 ? "positive" : v < 0 ? "negative" : "neutral";
+  const accent: ChartPaintRole =
+    props.trendColor === true ? signed(vals[model.last]! - first) : "accent";
+  const valPaint =
+    props.signColors === true
+      ? signed(vals[model.last]!)
+      : props.trendColor === true
+        ? accent
+        : null;
   const valScale = 1.2;
   const valW = valText ? approxTextWidth(valText, fontSize * valScale) + 10 : 0;
   const x0 = outer.x + 2;
@@ -210,7 +222,12 @@ export function sparklineScene(ctx: CategoryContext) {
           w: r2(bw),
           h: r2(Math.abs(y0 - yy)),
         },
-        fillPaint: k === model.mark ? "accent" : "neutral",
+        fillPaint:
+          props.signColors === true
+            ? signed(vals[k])
+            : k === model.mark
+              ? accent
+              : "neutral",
         ...(stripes ? { fillPattern: "stripes" as const } : {}),
         ...(glow ? { glow: true } : {}),
         // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient).
@@ -241,7 +258,7 @@ export function sparklineScene(ctx: CategoryContext) {
         bbox,
         // (ADR-327 Phase 2-e — 면 · 선은 모든 점을 잇는다: 점 하나라도 고르면 제 색.)
         ...markSelectTargets(props, pointIds),
-        fillPaint: "accent",
+        fillPaint: accent,
         ...(stripes ? { fillPattern: "stripes" as const } : {}),
         fillGradient: {
           ...areaFillGradient(
@@ -258,7 +275,7 @@ export function sparklineScene(ctx: CategoryContext) {
       d: line,
       bbox,
       ...markSelectTargets(props, pointIds),
-      strokePaint: "accent",
+      strokePaint: accent,
       // 선 두께 — reaviz `SparklineChart` `Line strokeWidth={2}` · `AreaSparklineChart` 3 (2026-12-01, 그전 1.8).
       strokeWidth: shape === "area" ? 3 : 2,
       ...(glow ? { glow: true } : {}),
@@ -285,7 +302,7 @@ export function sparklineScene(ctx: CategoryContext) {
       d: circlePath(cx, cy, 3.2),
       bbox: { x: r2(cx - 3.2), y: r2(cy - 3.2), w: 6.4, h: 6.4 },
       ...markSelectTargets(props, [`point-${model.mark}`]),
-      fillPaint: "accent",
+      fillPaint: accent,
     });
   }
   if (valText)
@@ -297,6 +314,7 @@ export function sparklineScene(ctx: CategoryContext) {
       anchor: "end",
       baseline: "middle",
       role: "value",
+      ...(valPaint ? { paint: valPaint } : {}),
       fontScale: valScale,
     });
   const step = n > 1 ? (x1 - x0) / (n - 1) : x1 - x0;
@@ -319,7 +337,7 @@ export function sparklineScene(ctx: CategoryContext) {
               y: r2(y(vals[k])),
               series: 0,
               si: 0,
-              paint: "accent" as const,
+              paint: accent,
             },
           ],
         }

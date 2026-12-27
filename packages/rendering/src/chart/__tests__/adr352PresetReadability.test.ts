@@ -90,7 +90,9 @@ describe("종류별 읽기", () => {
 
   it("calendar monday — 일곱 요일 이름과 옅은 주말", async () => {
     const scene = await draw("matrix", "calendar", "monday");
-    const days = texts(scene).filter((t) => t.anchor === "end");
+    const days = texts(scene).filter(
+      (t) => t.anchor === "end" && !/^(Less|More)$/.test(t.text),
+    );
     expect(days.map((t) => t.text)).toEqual([
       "Mon",
       "Tue",

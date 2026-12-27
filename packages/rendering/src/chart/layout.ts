@@ -244,17 +244,20 @@ export function chartLegendEntries(
     legendAmountsOf(props, grid),
     props,
     format,
-    legendWhole(props),
+    legendWhole(props, grid),
   );
 }
 
-/** 진행 막대 · 비율의 분모 — radial 은 값 축 끝 (`valueMax` — 고리의 목표). */
+/** 진행 막대 · 비율의 분모 — radial 은 고리마다의 목표, 없으면 값 축 끝 (`valueMax`). */
 export const legendWhole = (
   props: Pick<ChartProps, "chartType" | "valueMax">,
-): number | undefined =>
-  props.chartType === "radial" && typeof props.valueMax === "number"
-    ? props.valueMax
-    : undefined;
+  grid: Pick<SeriesGrid, "categories" | "goalOf" | "series">,
+): number | readonly (number | undefined)[] | undefined =>
+  grid.goalOf && gridSeriesCount(grid as SeriesGrid) <= 1
+    ? grid.categories.map((name) => grid.goalOf!.get(name) ?? props.valueMax)
+    : props.chartType === "radial" && typeof props.valueMax === "number"
+      ? props.valueMax
+      : undefined;
 
 /** `chartLegendAmounts` — 값도 막대도 켜지 않았으면 세지 않는다. */
 export const legendAmountsOf = (
@@ -896,7 +899,7 @@ export function chartValueTicks(
     ChartProps,
     "chartType" | "includeZero" | "valueMin" | "valueMax"
   > &
-    Partial<Pick<ChartProps, "curve">>,
+    Partial<Pick<ChartProps, "curve" | "valueDomain">>,
   grid: SeriesGrid,
   stackMode: StackMode,
   includeIn: readonly number[] = [],
@@ -932,18 +935,21 @@ export function chartValueTicks(
       : extent;
   const barMin = props.chartType !== "bar" || stackMode === "none";
   const barMax = props.chartType !== "bar" || stackMode !== "expand";
-  const lo =
-    RANGE_MIN_TYPES.has(props.chartType) &&
-    barMin &&
-    fixed(props.valueMin) &&
-    props.valueMin <= data.min
+  const given = props.valueDomain;
+  const lo = given
+    ? given[0]
+    : RANGE_MIN_TYPES.has(props.chartType) &&
+        barMin &&
+        fixed(props.valueMin) &&
+        props.valueMin <= data.min
       ? props.valueMin
       : null;
-  const hi =
-    RANGE_MAX_TYPES.has(props.chartType) &&
-    barMax &&
-    fixed(props.valueMax) &&
-    props.valueMax >= data.max
+  const hi = given
+    ? given[1]
+    : RANGE_MAX_TYPES.has(props.chartType) &&
+        barMax &&
+        fixed(props.valueMax) &&
+        props.valueMax >= data.max
       ? props.valueMax
       : null;
   if ((lo === null && hi === null) || (lo ?? extent.min) >= (hi ?? extent.max))

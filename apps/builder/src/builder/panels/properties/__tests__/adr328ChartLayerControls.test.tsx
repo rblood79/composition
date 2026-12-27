@@ -46,6 +46,8 @@ beforeAll(async () => {
   await loadChartFamily("layers");
 });
 
+/** 산점도 점의 고리까지 그리는 계산값 (기본 계산값에는 고리가 없다). */
+const RINGED = { ...CHART_DEFAULT_METRICS, pointRing: 2 };
 const ROWS: ChartRow[] = [
   { id: "r0", month: "A", sales: 10, plan: 40, lo: 5, hi: 20 },
   { id: "r1", month: "B", sales: 20, plan: null, lo: 10, hi: 40 },
@@ -297,12 +299,13 @@ describe("ADR-328 G5 — Layers 컨트롤: 어디에 서는가 · 더하기", ()
 describe("ADR-328 G5 — Layers 컨트롤: 행의 칸", () => {
   it("직교 base — 종류 · 값 필드 · 이름 · 색 · 축, 선이면 계산", () => {
     mount({ chartType: "bar", layers: [LINE] });
-    expect(cells().slice(0, 6)).toEqual([
+    expect(cells().slice(0, 7)).toEqual([
       "Mark",
       "Value field",
       "Display name",
       "Color",
       "Axis",
+      "Number format",
       "Calculation",
     ]);
     expect(cells()).not.toContain("Lower value field");
@@ -500,6 +503,7 @@ const PAIRS: Record<
   connectNulls: { a: false, b: true },
   lineGradient: { a: false, b: true },
   dotRadius: { a: 2, b: 7 },
+  dotRing: { a: true, b: false },
   glow: { a: false, b: true },
   shapeGradient: { a: false, b: true },
   curvedBars: { a: false, b: true },
@@ -523,7 +527,7 @@ const sceneOf = (chartType: string, layer: Record<string, unknown>) =>
     } as unknown as ChartProps,
     ROWS,
     { width: 400, height: 300 },
-    CHART_DEFAULT_METRICS,
+    RINGED,
   );
 
 describe("ADR-328 G5 — 옵션 칸 = 레이어 옵션 표 (전수)", () => {

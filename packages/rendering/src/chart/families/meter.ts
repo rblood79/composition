@@ -12,7 +12,7 @@
  * 값 = 첫 행의 `metric` (gauge 와 같은 모델 — `valueMin` · `valueMax`). 칸 수 = `columns` (waffle 과 나눠 쓰는 키 — 기본
  * 10 같음), 칸 사이 = `barGap` (막대와 나눠 쓰는 키 — binding 기본값 없음, 코드 기본 15).
  */
-import { roomScale } from "./shapes";
+import { fitText, roomScale } from "./shapes";
 import { chartPropsWantTargets } from "../brushKinds";
 import { barRectPath } from "../marks/bar";
 import { r2 } from "../scales";
@@ -30,13 +30,17 @@ import type {
   ChartSize,
   Mark,
 } from "../types";
-import { familyInput, fieldKey, numberOption } from "./fields";
+import { familyInput, fieldKey, numberOption, readLabel } from "./fields";
 import { gaugeModel } from "./gaugeModel";
 import { ticksFor } from "./niceScale";
 
 /** 칸 높이 · 칸 사이 기본 (reaviz `MeterColumn` `height` · `Meter` `gap`). */
 export const METER_HEIGHT = 32;
 export const METER_GAP = 15;
+/** 큰 값의 글자 배율 · 두 줄과 칸 사이 · 두 줄을 그리려면 남아야 하는 칸 높이. */
+const METER_VALUE_SCALE = 1.5;
+const METER_HEAD_GAP = 8;
+const METER_MIN_CELL = 12;
 
 /** 칸의 눈금 값 (d3 `ticks(columns)`) — 칸 하나 = 눈금 하나. */
 export function meterTicks(
@@ -83,13 +87,50 @@ export function meterScene(
     numberOption(props.columns, 10, 1, 40),
   );
   const n = ticks.length;
+  // ADR-352 Phase 7 — 큰 값과 그 아래 이름 (`showValueLabels`). 칸과 두 줄이 한 묶음으로 가운데 선다.
+  const scale = roomScale(outer);
+  const line = frame.fontSize * scale;
+  const name =
+    readLabel(rows[model.row], fieldKey(props.labelField)) ||
+    (fieldKey(props.metric) ?? "");
+  const head =
+    props.showValueLabels === true &&
+    outer.h >= line * (METER_VALUE_SCALE + 2) + METER_HEAD_GAP + METER_MIN_CELL
+      ? line * (METER_VALUE_SCALE + 1.5) + METER_HEAD_GAP
+      : 0;
   const gap = numberOption(props.barGap, METER_GAP, 0, 40);
   // 칸이 1px 보다 좁아지면 틈을 줄인다 (칸이 사라지지 않게).
   const fitGap = Math.min(gap, Math.max(0, (outer.w - n) / Math.max(1, n - 1)));
   const w = (outer.w - fitGap * (n - 1)) / n;
-  const h = Math.min(METER_HEIGHT * roomScale(outer), outer.h);
-  const y = outer.y + (outer.h - h) / 2;
+  const h = Math.min(METER_HEIGHT * scale, outer.h - head);
+  const y = outer.y + (outer.h - h - head) / 2 + head;
   const marks: Mark[] = [];
+  if (head > 0) {
+    const text = (
+      said: string,
+      at: number,
+      role: "value" | "tick",
+      size: number,
+    ): Mark => ({
+      kind: "text",
+      x: r2(outer.x),
+      y: r2(y - head + line * at),
+      text: fitText(said, outer.w, line * size),
+      anchor: "start",
+      baseline: "middle",
+      role,
+      fontScale: r2(scale * size),
+    });
+    marks.push(
+      text(
+        input.formatValue(model.value),
+        METER_VALUE_SCALE / 2,
+        "value",
+        METER_VALUE_SCALE,
+      ),
+      text(name, METER_VALUE_SCALE + 0.75, "tick", 1),
+    );
+  }
   let lit = 0;
   ticks.forEach((t, i) => {
     const x = outer.x + i * (w + fitGap);
@@ -127,7 +168,10 @@ export function meterScene(
             // 제목 = 연결한 값 필드 이름. meter 는 `centerLabel` 을 읽지 않고 (편집 칸이 없어, 표본 문구가 저장되면 다른
             //   지표를 연결해도 「Storage used」 로 남았다 — Codex 판독 2026-12-01) 이름 칸 역할도 없다 (종류를 바꾸면
             //   남는 `dimension` 을 읽지 않는다).
-            title: fieldKey(props.metric) ?? "",
+            title:
+              props.showValueLabels === true
+                ? name
+                : (fieldKey(props.metric) ?? ""),
             entries: [
               {
                 label: "Value",

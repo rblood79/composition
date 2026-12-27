@@ -91,7 +91,10 @@ const READ = () => {
     const b = el.getBoundingClientRect();
     return { x: b.x + b.width / 2 - o.x, y: b.y + b.height / 2 - o.y };
   };
-  const line = document.querySelector("[data-chart-interaction] line");
+  // (새로 넣은 선 · 면은 위아래로 옅어지는 안내선이다 — Phase 1-C.)
+  const line = document.querySelector(
+    "[data-chart-interaction] line, [data-chart-spotlight-guide] rect",
+  );
   return {
     dots: [
       ...document.querySelectorAll(

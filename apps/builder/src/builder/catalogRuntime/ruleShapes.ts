@@ -59,6 +59,9 @@ import {
   buildCatalogShapes,
   chartFamilyError,
   chartPartsMissing,
+  chartSkeletonMissing,
+  chartUnconnected,
+  type ChartRow,
   composeCatalogShapes,
   cssVarToTokenRef,
   DEFAULT_SANS_STACK,
@@ -95,6 +98,7 @@ import {
   catalogLinkOutCardEndInset,
   catalogLinkOutGlyph,
 } from "../../../../../packages/shared/src/catalog/document/itemLinks";
+import { chartStateText } from "../../../../../packages/shared/src/i18n/chartStateText";
 import { catalogInlineAlertIcon } from "../../../../../packages/shared/src/catalog/document/inlineAlertIcon";
 import {
   CATALOG_TOAST_CLOSE_GLYPH_SIZE,
@@ -1009,11 +1013,18 @@ function imageShape(
 export const CHART_FAMILY_RETRY_MS = 15_000;
 const chartFamilyFailedAt = new Map<string, number>();
 
+const chartRowsOf = (props: { data?: unknown }) =>
+  Array.isArray(props.data) ? (props.data as ChartRow[]) : [];
+
 export function ensureChartFamily(
   props: Parameters<typeof chartPartsMissing>[0],
   now: number = Date.now(),
+  /** 데이터 대신 자리 모양을 그린다. */
+  vacant = false,
 ): void {
-  for (const family of chartPartsMissing(props)) {
+  for (const family of vacant
+    ? chartSkeletonMissing(props)
+    : chartPartsMissing(props)) {
     if (chartFamilyError(family) !== undefined) {
       const failedAt = chartFamilyFailedAt.get(family) ?? now;
       chartFamilyFailedAt.set(family, failedAt);
@@ -1049,7 +1060,10 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     // 칸 안 이름표의 바탕 — 칸 아래 화면 색 (composition root 파생, `chartInkBase.ts`).
     const inkBase = input.node.derivedProps?._inkBase;
     if (typeof inkBase === "string") props._inkBase = inkBase;
-    if (props.dataAsset) props._chartFile = chartFileDrawing(props);
+    if (props.dataAsset)
+      props._chartFile = chartFileDrawing(props, input.locale);
+    props._chartStateText = (text: string) =>
+      chartStateText(text, input.locale);
   }
   if (type === "EventCalendarView" || isGanttPart(input.node.props))
     return (
@@ -1063,7 +1077,16 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
         (ref) => resolveToken(ref, input.theme ?? "light") as string,
       ) ?? []
     );
-  if (type === "Chart") ensureChartFamily(props);
+  if (type === "Chart") {
+    // (ADR-352 Phase 7 — the vacant look's own chunk, only for a Chart that draws it.)
+    const loading = input.node.derivedProps?.isSkeleton === true;
+    if (loading) props._chartSkeleton = true;
+    ensureChartFamily(
+      props,
+      undefined,
+      loading || chartUnconnected(props, chartRowsOf(props)),
+    );
+  }
   const binding = getPrimitiveBinding(type)?.skiaPrimitive;
   const keys = binding ? (Array.isArray(binding) ? binding : [binding]) : [];
   for (const key of keys) {

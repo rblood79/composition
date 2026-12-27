@@ -568,6 +568,8 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
    * ADR-343 — a failed batch gives every related list a `failed` notice.
    */
   readonly notice?: "refused" | "failed" | "loading" | "incomplete";
+  /** ADR-352 Phase 7 — the collection a failed Chart asks again. */
+  readonly retry?: string;
   /**
    * ADR-352 Phase 4 — the question a Chart asks, its request and conditions (another's rows are not its history),
    * under a line on its answer: `stale` (not come yet) · `failed` (asked again, refused) · none.
@@ -5889,6 +5891,7 @@ export function resolveCatalogNode(
       ) as unknown as PropValue;
       // (ADR-327 Decision 9 — rows not known to be the query's whole: the Chart says so.)
       if (rowing.records.notice) props.dataNotice = rowing.records.notice;
+      if (rowing.records.retry) props.dataRetry = rowing.records.retry;
       // (ADR-352 Phase 4 — a live Chart tells a refresh of the same request from another question.)
       if (props.liveMode && props.liveMode !== "none")
         props.dataSource = rowing.records.source ?? "";

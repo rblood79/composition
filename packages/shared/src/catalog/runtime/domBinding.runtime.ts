@@ -553,6 +553,8 @@ export interface CatalogDomRuntime {
     rowId: string,
     values: Readonly<Record<string, unknown>>,
   ): number | undefined;
+  /** ADR-352 Phase 7 — a Chart whose rows did not come asks its collection again. */
+  retryCollection?(collectionId: string): void;
   /** ADR-352 Phase 3 — where a Chart · a Table of a 「Sync Group」 is, and the records it reads. */
   syncScopeOf?(recordId: string): ChartSyncScope | undefined;
   /**
@@ -3412,6 +3414,16 @@ function ruleDom(
   if ((type === "Chart" || type === "Table") && node.props.syncId) {
     const syncScope = context.runtime?.syncScopeOf?.(node.id);
     if (syncScope) rest.syncScope = syncScope;
+  }
+  // ADR-352 Phase 7 — inside a loading Skeleton: the vacant look, as the Canvas draws it.
+  if (type === "Chart" && node.derivedProps?.isSkeleton === true)
+    rest.isSkeleton = true;
+  // ADR-352 Phase 7 — rows that did not come: the Chart's 「Retry」.
+  if (type === "Chart" && typeof rest.dataRetry === "string") {
+    const { dataRetry } = rest;
+    delete rest.dataRetry;
+    if (context.runtime?.retryCollection)
+      rest.onRetry = () => context.runtime!.retryCollection!(dataRetry);
   }
   // ADR-352 Phase 4 — a Chart that shows rows of its own choosing tells them by its record.
   if (type === "Chart" && (node.props.liveMode || node.props.dataAsset))

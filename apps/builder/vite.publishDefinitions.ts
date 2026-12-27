@@ -73,10 +73,13 @@ const PANEL_ONLY = new Set(["label", "section", "visibleWhen", "step", "unit"]);
 /**
  * A binding module without the Property panel's part of its contracts (an object with a `kind`): Publish shows no panel, and
  * the whole definition data is one of its largest files. The names a contract is checked by (`kind` · `options` · defaults)
- * stay. (ADR-352 Phase 3 · 4 — the Chart's options took the full palette over ADR-353's limit.)
+ * stay, a choice's value too; its name is the panel's. (ADR-352 Phase 3 · 4 · 7 — the Chart's options took the full palette
+ * over ADR-353's limit.)
  */
 export function withoutPanelContracts(code: string, ast: unknown): string {
   const cuts: [number, number][] = [];
+  /** The choices written in a contract (`kind` … `options: [{ value, label }]`). */
+  const choices = new Set<unknown>();
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {
       value.forEach(visit);
@@ -94,10 +97,19 @@ export function withoutPanelContracts(code: string, ast: unknown): string {
       };
       const names = new Set(properties.map(nameOf));
       // (An option's `visibleWhen` too — the panel offers it or not; a stored value is valid either way.)
+      if (names.has("kind"))
+        for (const own of properties) {
+          const list = own.value as AstNode | undefined;
+          if (nameOf(own) === "options" && list?.type === "ArrayExpression")
+            for (const choice of list.elements as unknown[])
+              choices.add(choice);
+        }
       const only = names.has("kind")
         ? PANEL_ONLY
         : names.has("value") && names.has("label")
-          ? new Set(["visibleWhen"])
+          ? new Set(
+              choices.has(node) ? ["visibleWhen", "label"] : ["visibleWhen"],
+            )
           : null;
       if (only)
         properties.forEach((own, index) => {

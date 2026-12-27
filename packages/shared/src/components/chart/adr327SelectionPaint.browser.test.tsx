@@ -243,7 +243,12 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
     );
     // (Recharts drops its own dots a render after the overlay paints — wait for it, not assert at once.)
     await vi.waitFor(() =>
-      expect(host!.querySelectorAll("circle.recharts-dot")).toHaveLength(0),
+      // (An active dot is no dot of the series — the pointer an earlier test left may rest on the chart.)
+      expect(
+        host!.querySelectorAll(
+          "circle.recharts-dot:not(.recharts-active-dot *)",
+        ),
+      ).toHaveLength(0),
     );
     const drawn = [
       ...host!.querySelectorAll("[data-chart-selection-dots] path"),

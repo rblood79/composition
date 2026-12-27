@@ -57,6 +57,10 @@ interface ComponentStringTable {
   chartRowsLoading: string;
   chartRowsIncomplete: string;
   chartLegendMore: (args: StringVariables) => string;
+  /** ADR-352 Phase 7 — 차트가 그림 대신 적는 글자 (`chartStateText`). */
+  chartNoData: string;
+  chartUnconnected: string;
+  chartInvalid: string;
 }
 
 /** 사전에 등재된 키 */
@@ -106,6 +110,9 @@ export const COMPONENT_STRINGS: Record<
     chartRowsLoading: "Loading every row…",
     chartRowsIncomplete: "May show part of the data",
     chartLegendMore: (args) => `Show ${args?.count} more legend items`,
+    chartNoData: "No data",
+    chartUnconnected: "No data connected",
+    chartInvalid: "Check chart settings",
   },
   "ko-KR": {
     loadingData: "⏳ 데이터 로딩 중...",
@@ -135,6 +142,9 @@ export const COMPONENT_STRINGS: Record<
     chartRowsLoading: "모든 행을 불러오는 중…",
     chartRowsIncomplete: "데이터의 일부만 표시될 수 있습니다",
     chartLegendMore: (args) => `범례 ${args?.count}개 더 보기`,
+    chartNoData: "데이터가 없습니다",
+    chartUnconnected: "연결된 데이터가 없습니다",
+    chartInvalid: "차트 설정을 확인하세요",
   },
 };
 

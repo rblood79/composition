@@ -206,6 +206,7 @@ export function marimekkoScene(ctx: CategoryContext) {
   const usable = Math.max(0, plotW - gap * Math.max(0, cols.length - 1));
   const marks: Mark[] = [];
   const labels: TextMark[] = [];
+  const shares: TextMark[] = [];
   const targets: ChartTarget[] = [];
   let acc = 0;
   cols.forEach((col, ci) => {
@@ -251,6 +252,23 @@ export function marimekkoScene(ctx: CategoryContext) {
           strokeCap: "butt",
         });
       }
+      // ADR-352 Phase 7 — 칸 위 왼쪽의 백분율 (들어갈 때만).
+      const said = ctx.props.showValueLabels === true ? pct(share) : "";
+      if (
+        said &&
+        w >= approxTextWidth(said, fontSize) + MARIMEKKO_LABEL_INSET * 2 &&
+        h >= fontSize + MARIMEKKO_LABEL_INSET * 2
+      )
+        shares.push({
+          kind: "text",
+          x: r2(x0 + MARIMEKKO_LABEL_INSET),
+          y: r2(yb + MARIMEKKO_LABEL_INSET + fontSize / 2),
+          text: said,
+          anchor: "start",
+          baseline: "middle",
+          role: "value",
+          inkOn: colorOf(si),
+        });
       targets.push({
         // 둥근 칸은 히트도 그린 모양 (waffle 과 같다 — 모서리 밖은 이웃 칸 · 바탕).
         ...(style.radius > 0
@@ -328,7 +346,7 @@ export function marimekkoScene(ctx: CategoryContext) {
     valueAxisY(ctx, [0, 100], ticks, y, left, outer.x + outer.w, String),
   ];
   return sceneOf(ctx, {
-    marks: [...marks, ...ranges, ...kept],
+    marks: [...marks, ...ranges, ...shares, ...kept],
     axes,
     legend,
     targets,
@@ -337,6 +355,8 @@ export function marimekkoScene(ctx: CategoryContext) {
 
 /** 열 사이 틈 (reaviz `MarimekkoBarSeries` `padding`). */
 export const MARIMEKKO_GAP = 10;
+/** 칸 안 백분율과 칸 변 사이. */
+const MARIMEKKO_LABEL_INSET = 6;
 /** 칸 위 값 끝 선 두께 (reaviz 누적 막대 `RangeLines` `strokeWidth`). */
 export const MARIMEKKO_RANGE_LINE = 3;
 

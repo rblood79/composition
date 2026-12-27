@@ -61,7 +61,7 @@ describe("Publish 단독 빌드", () => {
     expect(publish.publicDir).toBe(false);
   });
 
-  it("Publish 빌드는 Builder 의 청크 묶음을 쓰지 않는다 — 제 묶음은 부팅 모듈 · 모든 문서가 받는 core · family 가 같이 쓰는 RAC · feature unit (ADR-353)", async () => {
+  it("Publish 빌드는 Builder 의 청크 묶음을 쓰지 않는다 — 제 묶음은 부팅 모듈 · 모든 문서가 받는 core · 그린 차트가 같이 쓰는 계산 (ADR-352) · family 가 같이 쓰는 RAC · feature unit (ADR-353)", async () => {
     const builder = groupNamesOf(await resolved(builderConfig));
     const publish = groupNamesOf(await resolved(publishConfig));
     expect(builder.length).toBeGreaterThan(0);
@@ -69,7 +69,13 @@ describe("Publish 단독 빌드", () => {
     //  that what other DOM families reach)
     expect(
       publish.filter((name) => !name.startsWith("publish-feature-")),
-    ).toEqual(["publish-boot-data", "publish-core", "publish-rac-shared"]);
+    ).toEqual([
+      "publish-boot-data",
+      "publish-core",
+      "publish-chart-core",
+      "publish-chart-contract",
+      "publish-rac-shared",
+    ]);
     expect(
       publish.filter((name) => name.startsWith("publish-feature-")).sort(),
     ).toEqual(

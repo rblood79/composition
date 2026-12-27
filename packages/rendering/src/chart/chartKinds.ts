@@ -1,3 +1,4 @@
+import { CHART_FACET_TYPES } from "./types";
 /**
  * 차트 종류표 — 이름과 받는 옵션. 그리는 쪽 (Canvas · Preview · Publish) 과 binding 이 읽는 것만 둔다. 새 차트를 만들
  * 때만 쓰는 값 (아이콘 · 검색어 · 기본값 · 프리셋 · 표본) 은 `authoring.ts` 이고 Publish 는 그 파일을 받지 않는다
@@ -101,6 +102,7 @@ const FAMILY_BAR_OPTIONS: readonly (keyof ChartProps & string)[] = [
 ];
 
 const LINE_OPTIONS: readonly (keyof ChartProps & string)[] = [
+  "facetColumns",
   "valueMin",
   "valueMax",
   "includeZero",
@@ -149,6 +151,7 @@ const ARC_WIDTH_OPTIONS: readonly (keyof ChartProps & string)[] = [
 const PIE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "sort",
   "centerLabel",
+  "centerNote",
   ...ARC_WIDTH_OPTIONS,
   // reaviz `PieArcSeries` `padAngle` · `cornerRadius` · `explode` (2026-12-01).
   "padAngle",
@@ -162,6 +165,7 @@ const PIE_OPTIONS: readonly (keyof ChartProps & string)[] = [
 
 const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "sizeRange",
+  "dotRing",
   "includeZero",
   "fit",
   "quadrants",
@@ -224,6 +228,8 @@ const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set([
  * 범례를 그리는 종류는 자리 (`legendPosition`) 도 읽는다 (`placeLegend`).
  */
 export const LEGEND_FAMILY: ReadonlySet<ChartType> = new Set([
+  // 묶음이 둘일 때의 이름 (ADR-352 Phase 7).
+  "histogram",
   "radialArea",
   "radialScatter",
   "radialColumn",
@@ -280,6 +286,9 @@ const VALUE_LABEL_FAMILY: ReadonlySet<ChartType> = new Set([
   "bubbleMap",
   "routeMap",
   "globe",
+  // ADR-352 Phase 7 — 칸의 백분율 · 이름과 값.
+  "marimekko",
+  "meter",
 ]);
 
 /**
@@ -427,6 +436,7 @@ export const CHART_KINDS: readonly ChartKind[] = [
     ],
   ),
   kind("bar", "Bar Chart", [
+    "facetColumns",
     "sort",
     ...ANNOTATION_OPTIONS,
     "fillPattern",
@@ -472,7 +482,13 @@ export const CHART_KINDS: readonly ChartKind[] = [
     //   `shapeGradient` — 면 채움의 명암 끄기 (ADR-352 Phase 1-B: `false` = 균일 채움, 미지정 = 지금 명암).
     ["valueMax", "curve", "shapeGradient"],
   ),
-  kind("radial", "Radial Chart", ["valueMax", ...ARC_WIDTH_OPTIONS]),
+  kind("radial", "Radial Chart", [
+    "valueMax",
+    "centerLabel",
+    "centerNote",
+    "cornerRadius",
+    ...ARC_WIDTH_OPTIONS,
+  ]),
   kind("scatter", "Scatter Chart", SCATTER_OPTIONS),
   kind(
     "bubble",
@@ -574,6 +590,8 @@ export const CHART_KINDS: readonly ChartKind[] = [
       "showTotal",
       "showExtremes",
       "curve",
+      "trendColor",
+      "signColors",
       "fillPattern",
       ...GLOW_OPTIONS,
     ],
@@ -606,6 +624,7 @@ export const CHART_KINDS: readonly ChartKind[] = [
       // ADR-352 Phase 2 — 가운데 합계 · 설명 (radial column 과 같다).
       "showTotal",
       "centerLabel",
+      "centerNote",
     ],
   ),
   kind(
@@ -627,6 +646,7 @@ export const CHART_KINDS: readonly ChartKind[] = [
       "shape",
       "showTotal",
       "centerLabel",
+      "centerNote",
       "curvedBars",
       "shapeGradient",
       "guideBar",
@@ -675,7 +695,14 @@ export const CHART_KINDS: readonly ChartKind[] = [
     "Calendar Heatmap",
     // 칸 간격 = `cellPadding` (%) — reaviz `CalendarHeatmap` `padding` 0.3 (2026-12-01). 그전 px `cellGap` 은 그리지
     //   않는다 — 목록에 남기는 것은 저장된 문서가 그 키로 열리게 하려는 것 (binding accepts = 이 목록, 칸은 숨김).
-    ["weekStart", "calendarView", "cellPadding", "cellRadius", "cellGap"],
+    [
+      "weekStart",
+      "calendarView",
+      "legendLabels",
+      "cellPadding",
+      "cellRadius",
+      "cellGap",
+    ],
   ),
   kind("candlestick", "Candlestick", [
     "movingAverages",
@@ -814,6 +841,18 @@ export const CHART_FIELD_ROLE_KEYS: readonly string[] = CHART_ROLE_DEFS.filter(
   (def) => def.kind === "field",
 ).map((def) => def.key);
 
+/** 나눈 차트가 받지 않는 것 — 그림 영역 하나를 전제한 구간 · 겹침 · 선택. */
+const NOT_FACETED = [
+  "layers",
+  "brush",
+  "zoomControls",
+  "rangePresets",
+  "syncRange",
+  "selectionMode",
+  "legendToggle",
+  "budgetOverflow",
+] as const;
+
 /** ADR-306 — family props 만 골라낸다 (DOM · Skia 전달 — 미설정 키는 싣지 않는다). */
 export function pickChartFamilyProps(
   props: Readonly<Record<string, unknown>>,
@@ -822,6 +861,20 @@ export function pickChartFamilyProps(
   for (const key of CHART_FAMILY_PROP_KEYS)
     if (props[key] !== undefined) out[key] = props[key];
   return out as Partial<ChartProps>;
+}
+
+/**
+ * 나눈 차트 (`facetField`) 가 받지 않는 설정을 뺀 props — 두 consumer 가 읽기 전에 한 번 부른다. 데이터 파일의 차트는 나누지
+ * 않는다 (원행을 가리키는 자리가 그림 영역 하나다). 나누지 않는 차트는 같은 객체다.
+ */
+export function chartFacetProps<T extends object>(props: T): T {
+  const read = props as Readonly<Record<string, unknown>>;
+  if (!read.facetField || !CHART_FACET_TYPES.has(read.chartType as string))
+    return props;
+  const out: Record<string, unknown> = { ...read };
+  for (const key of read.dataAsset ? ["facetField"] : NOT_FACETED)
+    delete out[key];
+  return out as T;
 }
 
 /**

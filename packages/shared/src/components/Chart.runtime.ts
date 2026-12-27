@@ -97,6 +97,10 @@ export interface ChartProps {
    * `refused` (past the row cap — no rows) · `incomplete` (no total · no pages — maybe part).
    */
   dataNotice?: "refused" | "failed" | "loading" | "incomplete";
+  /** ADR-352 Phase 7 — 로딩 중인 Skeleton 안이다 (실행 전용). 데이터와 상관없이 자리 모양만 그린다. */
+  isSkeleton?: boolean;
+  /** ADR-352 Phase 7 — 읽지 못한 행을 다시 묻는다 (실행 전용). 있으면 오류 화면에 「다시 시도」 가 선다. */
+  onRetry?: () => void;
   /** ADR-352 Phase 4 — 실시간 차트의 원천: 행이 아직 그 답이 아닌가와 묻는 것의 신원 (`stale\n신원`, 실행 전용 — resolver 가 싣는다). */
   dataSource?: string;
   /** ADR-352 Phase 4 — 이 차트를 그리는 record (실행 전용) — `!item` 이 화면의 판본을 찾는다. */
@@ -142,6 +146,9 @@ export interface ChartProps {
   valueMin?: number;
   valueMax?: number;
   centerLabel?: string;
+  centerNote?: string;
+  facetField?: string;
+  facetColumns?: number;
   shape?: SpecChartProps["shape"];
   arcWidth?: SpecChartProps["arcWidth"];
   arcWidthValue?: number;
@@ -184,6 +191,7 @@ export interface ChartProps {
   whiskers?: SpecChartProps["whiskers"];
   labelField?: SpecChartProps["labelField"];
   dotRadius?: SpecChartProps["dotRadius"];
+  dotRing?: SpecChartProps["dotRing"];
   showMedian?: SpecChartProps["showMedian"];
   overlap?: SpecChartProps["overlap"];
   bandwidth?: SpecChartProps["bandwidth"];

@@ -66,8 +66,12 @@ import {
   chartHint,
   withChartPropMetrics,
   withRangeControlMarks,
+  CHART_UNCONNECTED_TEXT,
+  chartUnconnected,
+  computeChartSkeletonScene,
   computeChartScene,
   computeLargeChartScene,
+  chartFacetProps,
   pickChartFamilyProps,
   r2,
   resolveChartMetrics,
@@ -3166,7 +3170,13 @@ function pickChartPresentationProps(
   return out as Partial<ChartProps>;
 }
 
-const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
+const chartScene: SkiaPrimitiveDrawFn = ({
+  props: given,
+  size,
+  paint,
+  style,
+}) => {
+  const props = chartFacetProps(given);
   const channel = props._chartRule as ChartRuleChannel | undefined;
   const width = parsePxValue(
     props._containerWidth,
@@ -3189,11 +3199,22 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       : [];
 
   // ADR-352 Phase 2 — 안내문 줄 (DOM 과 같은 자리 · 같은 글자).
-  const hint = chartHint(
-    props as Pick<ChartProps, "hintText">,
-    { width, height },
-    metrics,
-  );
+  // (ADR-352 Phase 7 — 데이터가 없는 차트의 자리 모양: 로딩 중인 Skeleton 안 · 연결도 표본도 없는 차트. 안내문 · 도구가 없다.)
+  const file = props._chartFile as
+    { index: ChartLargeIndex } | { text: string } | undefined;
+  const vacant =
+    props._chartSkeleton === true
+      ? {}
+      : !file && chartUnconnected(props, rows)
+        ? { text: CHART_UNCONNECTED_TEXT }
+        : null;
+  const hint = vacant
+    ? null
+    : chartHint(
+        props as Pick<ChartProps, "hintText">,
+        { width, height },
+        metrics,
+      );
   const chartProps: ChartProps = {
     chartType:
       (props.chartType as ChartType | undefined) ??
@@ -3265,19 +3286,19 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
   };
   // (ADR-352 Phase 3 — 구간 도구 줄 · 개요 손잡이의 정지한 모양은 Canvas 만 그린다: DOM 은 같은 자리에 RAC 요소다.)
   // (ADR-352 Phase 4 — 데이터 파일: 줄인 원행을 그린다. 아직 · 끝내 없으면 그 까닭만 — 표본으로 대신하지 않는다.)
-  const file = props._chartFile as
-    { index: ChartLargeIndex } | { text: string } | undefined;
   const box = hint?.size ?? { width, height };
-  const scene = withRangeControlMarks(
-    !file
-      ? computeChartScene(chartProps, rows, box, metrics)
-      : "index" in file
-        ? computeLargeChartScene(chartProps, file.index, box, metrics)
-        : chartEmptyScene(
-            chartFrame(box, metrics).size,
-            chartFrame(box, metrics).outer,
-            file.text,
-          ),
+  const scene = (vacant ? <T>(own: T) => own : withRangeControlMarks)(
+    vacant
+      ? computeChartSkeletonScene(chartProps, box, metrics, vacant.text)
+      : !file
+        ? computeChartScene(chartProps, rows, box, metrics)
+        : "index" in file
+          ? computeLargeChartScene(chartProps, file.index, box, metrics)
+          : chartEmptyScene(
+              chartFrame(box, metrics).size,
+              chartFrame(box, metrics).outer,
+              file.text,
+            ),
     // (작성한 툴팁 값 — 상세 고정 버튼의 자리를 DOM 과 같게 비운다. 위의 scene 은 hover 가 없어 끈 값이다.)
     {
       ...chartProps,
@@ -3338,7 +3359,13 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     });
   }
 
-  const pushText = (mark: TextMark): void => {
+  // (그림 대신 적는 글자는 문서의 말로 — DOM 은 방문자의 말이다. ADR-352 Phase 7.)
+  const say = props._chartStateText as ((text: string) => string) | undefined;
+  const pushText = (given: TextMark): void => {
+    const mark =
+      say && given.role === "empty"
+        ? { ...given, text: say(given.text) }
+        : given;
     // 회전은 `rotate` (범주 X 축 글자 — 2단계 D2b) 만, 나머지는 수평.
     //   `as Shape` 캐스팅을 쓰지 않는다: 초안이 필드명을 `content` 로 잘못 써도 캐스팅이
     //   타입 오류를 삼켜 **텍스트가 통째로 안 그려지는** 상태로 통과했다 (2026-09-08,

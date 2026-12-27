@@ -88,6 +88,8 @@ export interface SeriesGrid {
    * 극값 · 기타) 과 정렬이 범주와 같이 옮긴다 — hover 대상 (`ChartTarget.rows`) 이 읽는다. 없으면 모른다.
    */
   rowsAt?: ReadonlyArray<readonly number[]>;
+  /** ADR-352 Phase 7 — radial 의 고리 (범주 이름) 마다의 목표 (`goalField`). 정렬 · 숨김 뒤에도 이름으로 찾는다. */
+  goalOf?: ReadonlyMap<string, number>;
   /**
    * ADR-327 Phase 2 — 범주마다 범주색 자리. 범주를 숨긴 모델의 그리는 격자 (input · transformed · visible) 에만 있다 —
    * 숨김 전 모델의 그린 격자에서 같은 이름의 범주 자리를 가져온다 (`withPreHideColors`). 없으면 범주 index.

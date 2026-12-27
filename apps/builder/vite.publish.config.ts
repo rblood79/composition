@@ -125,6 +125,77 @@ function entryImportedFirst(): Plugin {
   };
 }
 
+/**
+ * `packages/rendering/src/chart` — what the Chart's contract reads: the whole definition data receives it too, for a
+ * document without a Chart.
+ */
+const CHART_CONTRACT = [
+  "arcWidth",
+  "chartKinds",
+  "gridFadeKinds",
+  "hoverKinds",
+  "metrics",
+];
+/** The rest of what every drawn Chart reaches. */
+const CHART_CORE = [
+  "axes",
+  "budget",
+  "categoryColors",
+  "colorSlots",
+  "computeChartScene",
+  "curves",
+  "fieldDisplay",
+  "fieldRules",
+  "frame",
+  "geometry",
+  "gridLine",
+  "hiddenSeries",
+  "highlight",
+  "highlightGrid",
+  "hoverGeometry",
+  "layout",
+  "legend",
+  "model",
+  "polar",
+  "polarAxes",
+  "presentation",
+  "remapExtras",
+  "scales",
+  "sceneStates",
+  "selectionPaint",
+  "series",
+  "skeletonScene",
+  "timeAxis",
+  "timeFormat",
+  "timeIntervals",
+  "timeTicks",
+  "tooltip",
+  "marks/annotations",
+  "marks/area",
+  "marks/bar",
+  "marks/d3Arc",
+  "marks/dots",
+  "marks/effects",
+  "marks/fit",
+  "marks/gradientStops",
+  "marks/line",
+  "marks/pie",
+  "marks/pieLabels",
+  "marks/radar",
+  "marks/radial",
+  "marks/referenceLine",
+  "marks/seriesDecor",
+  "marks/seriesExtras",
+  "marks/seriesStyle",
+  "marks/sizeRange",
+  "marks/windowTrack",
+  "families/shapes",
+];
+const chartModules = (names: readonly string[]) =>
+  new RegExp(
+    `packages[\\\\/]rendering[\\\\/]src[\\\\/]chart[\\\\/](?:${names.join("|").replaceAll("/", "[\\\\/]")})\\.ts$`,
+  );
+
 export default defineConfig(({ command }) => ({
   logLevel: "warn",
   clearScreen: false,
@@ -193,6 +264,23 @@ export default defineConfig(({ command }) => ({
               //  rolldown recommends `strictExecutionOrder` with it against chunks that run out of
               //  order: measured +24 kB on the first load, and no such chunk has been seen — the browser
               //  runs of each phase open every sample with this build.)
+              includeDependenciesRecursively: false,
+              priority: 1,
+            },
+            {
+              // ADR-352 — what every drawn Chart computes with is one chunk (the `chart` DOM family reaches
+              // all of it): left to the bundler each set of chart families that shares a module makes a
+              // chunk of its own — 16 of them, half under 3 kB. A module a kind alone uses is not named
+              // here; one missing from the list only stays a chunk of its own (the file count of
+              // `publishFirstLoad.build.test.ts` tells).
+              name: "publish-chart-core",
+              test: chartModules(CHART_CORE),
+              includeDependenciesRecursively: false,
+              priority: 1,
+            },
+            {
+              name: "publish-chart-contract",
+              test: chartModules(CHART_CONTRACT),
               includeDependenciesRecursively: false,
               priority: 1,
             },

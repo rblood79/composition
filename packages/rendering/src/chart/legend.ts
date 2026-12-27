@@ -82,7 +82,8 @@ export function withLegendValues<T extends LegendEntry>(
   amounts: readonly (number | undefined)[],
   { legendValues: mode, legendBar }: LegendValueProps,
   format: (value: number) => string,
-  whole?: number,
+  /** 비율의 분모 — 하나 또는 항목마다. */
+  whole?: number | readonly (number | undefined)[],
 ): T[] {
   const text = mode === "value" || mode === "share" || mode === "both";
   if (!text && legendBar !== true) return entries as T[];
@@ -91,11 +92,14 @@ export function withLegendValues<T extends LegendEntry>(
   );
   const sum = shown.some((v) => v! < 0)
     ? 0
-    : (whole ?? (shown as number[]).reduce((a, b) => a + b, 0));
+    : typeof whole === "number"
+      ? whole
+      : (shown as number[]).reduce((a, b) => a + b, 0);
   return entries.map((entry, i) => {
     const amount = amounts[i];
     if (amount === undefined) return entry;
-    const ratio = entry.hidden || !(sum > 0) ? null : amount / sum;
+    const own = (typeof whole === "object" ? whole[i] : undefined) ?? sum;
+    const ratio = entry.hidden || !(own > 0) ? null : amount / own;
     const share = ratio === null ? "—" : `${Math.round(ratio * 1000) / 10}%`;
     return {
       ...entry,

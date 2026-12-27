@@ -1,6 +1,5 @@
 import "./ChartAuthoringControls.css";
 import { memo, useMemo } from "react";
-import { LayoutTemplate } from "lucide-react";
 import {
   CHART_TYPE_DESCRIPTORS,
   getChartDescriptor,
@@ -22,7 +21,7 @@ import type {
 import type { ResolvedField } from "@composition/shared";
 import { PropertySelect } from "../../components/property/PropertySelect";
 import { chartTerm, semanticLabelKeys, translateKey, useI18n } from "@/i18n";
-import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
+import { ChartPresetMenu } from "./ChartPresetMenu";
 
 /**
  * ADR-210 — columns 모드가 지원하지 않는 시리즈 종류 (breakdown §2.3 3). ADR-312 — 형태 표에서 (Pie · Radial).
@@ -173,27 +172,18 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
         />
         {/* 프리셋은 종류에 딸린 값 묶음이라 종류 칸의 액션 (사용자 승인 2026-12-11) — 지금 프리셋에 ✓. */}
         <div className="fieldset-actions actions-chart-preset">
-          <PropertyRowMenu
+          <ChartPresetMenu
             label={`${translateLabel("Preset")} · ${translateLabel(
               descriptor.presets.find((item) => item.id === presetId)?.label ??
                 "Custom",
             )}`}
-            icon={LayoutTemplate}
-            items={descriptor.presets.map((preset) => ({
-              id: preset.id,
-              label: translateLabel(preset.label),
-            }))}
-            selection={{
-              mode: "single",
-              ids: presetId ? [presetId] : [],
-            }}
-            onAction={(id) => {
-              const preset = descriptor.presets.find(
-                (candidate) => candidate.id === id,
-              );
-              // (레이어 프리셋의 값 필드는 이 Chart 의 값 필드로 — ADR-328 Decision 15.)
-              if (preset) onPatch({ ...chartPresetPatch(preset, props) });
-            }}
+            presets={descriptor.presets}
+            selected={presetId}
+            data={data}
+            labelOf={translateLabel}
+            needs={(fields) => t("chart.presetNeeds", { fields })}
+            // (레이어 프리셋의 값 필드는 이 Chart 의 값 필드로 — ADR-328 Decision 15.)
+            onPick={(preset) => onPatch({ ...chartPresetPatch(preset, props) })}
           />
         </div>
       </div>

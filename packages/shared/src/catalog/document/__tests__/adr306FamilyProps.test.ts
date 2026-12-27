@@ -40,6 +40,7 @@ const BEFORE = [
   // ADR-327 Decision 4 · 9 — 실행 전용 (resolver 가 싣는 행 key · 「전부 아님」 알림, `editorHidden`).
   "dataKeys",
   "dataNotice",
+  "dataRetry",
   "dataFieldRules",
   "data",
   // ADR-352 Phase 4 — 데이터 파일 (contract 115).
@@ -136,6 +137,7 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "whiskers",
         "labelField",
         "dotRadius",
+        "dotRing",
         "edgeFade",
         "gridFade",
         "tickLabelAxis",
@@ -223,6 +225,10 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "tableView",
         "exportAs",
         "exportScale",
+        // ADR-352 Phase 7 — 필드로 나눈 차트 · 가운데 둘째 줄 (contract 118).
+        "facetField",
+        "facetColumns",
+        "centerNote",
         // 막대 · 면 · 선 효과 (reaviz `Stripes` · `Glow` — 사용자 결정 2026-11-30).
         "fillPattern",
         "glow",

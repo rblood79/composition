@@ -987,9 +987,14 @@ export function chartOptionName(target: ChartTarget, part?: number): string {
 }
 
 /** translate 의 100% 는 툴팁 자체 실측 크기다. 같은 대상을 따라갈 때마다 layout 을 읽지 않는다. */
-function chartTooltipTransform(x: number, y: number): string {
+/** 넘기는 거리 — 오른쪽에 자리가 모자라면 (`to + 12 + 툴팁 폭` 이 보이는 범위를 넘으면) `from` 의 왼쪽까지, 아니면 0. */
+const tooltipFlip = (from: number, to: number): string =>
+  `min(calc(100% + ${to - from + 24}px), calc(max(0px, calc(${to + 12}px + 100% - var(--tip-right))) * 100000))`;
+
+/** `from` — 왼쪽으로 넘길 때 비켜 설 자리 (가리킨 칸의 왼쪽 끝). 넘기지 않는 자리는 그대로다. */
+function chartTooltipTransform(x: number, y: number, from = x): string {
   return `translate(
-    clamp(var(--tip-left), ${x + 12}px, calc(var(--tip-right) - 100%)),
+    clamp(var(--tip-left), calc(${x + 12}px - ${tooltipFlip(from, x)}), calc(var(--tip-right) - 100%)),
     clamp(var(--tip-top), ${y - 8}px, calc(var(--tip-bottom) - 100%))
   )`;
 }
@@ -1005,13 +1010,15 @@ function chartTooltipTopTransform(
   to: number,
   top: number,
 ): string {
-  const over = `max(0px, calc(${to + 12}px + 100% - var(--tip-right)))`;
-  const flip = `min(calc(100% + ${to - from + 24}px), calc(${over} * 100000))`;
   return `translate(
-    max(var(--tip-left), calc(${to + 12}px - ${flip})),
+    max(var(--tip-left), calc(${to + 12}px - ${tooltipFlip(from, to)})),
     clamp(var(--tip-top), ${top}px, calc(var(--tip-bottom) - 100%))
   )`;
 }
+
+/** 기준점이 가운데인 칸의 왼쪽 끝 (행 전체를 덮는 띠는 칸이 아니다). */
+const cellStart = ({ x, rect }: ChartTarget): number =>
+  rect && Math.abs(rect.x + rect.w / 2 - x) < 1 ? rect.x : x;
 
 /** 가리킨 대상 옆 툴팁의 자리 — 기본 툴팁과 상세 툴팁이 같이 쓴다. */
 export function chartTargetTooltipStyle(
@@ -1042,7 +1049,9 @@ export function chartTargetTooltipStyle(
             span?.to ?? target.x,
             top,
           )
-        : chartTooltipTransform(at?.x ?? target.x, at?.y ?? target.y),
+        : at
+          ? chartTooltipTransform(at.x, at.y)
+          : chartTooltipTransform(target.x, target.y, cellStart(target)),
     boxSizing: "border-box",
     width: "max-content",
     maxWidth: "calc(var(--tip-right) - var(--tip-left))",

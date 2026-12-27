@@ -15,25 +15,26 @@ describe("withoutPanelContracts", () => {
       z: { kind: "number", min: 0, step: 5, unit: "%", section: "b" } } };`);
     expect(valueOf(out)).toEqual({
       accepts: {
-        x: { kind: "enum", options: [{ value: "v", label: "V" }] },
+        x: { kind: "enum", options: [{ value: "v" }] },
         y: { kind: "boolean", default: true },
         z: { kind: "number", min: 0 },
       },
     });
   });
-  it("선택지의 보임 조건도 뺀다 — 고를 수 있는 값은 그대로다", () => {
+  it("선택지의 이름 · 보임 조건도 뺀다 — 고를 수 있는 값은 그대로다", () => {
     const out = strip(`export const a = { x: { kind: "enum", options: [
       { value: "v", label: "V", visibleWhen: { key: "k", oneOf: ["a"] } },
       { value: "w", label: "W" } ] } };`);
     expect(valueOf(out)).toEqual({
       x: {
         kind: "enum",
-        options: [
-          { value: "v", label: "V" },
-          { value: "w", label: "W" },
-        ],
+        options: [{ value: "v" }, { value: "w" }],
       },
     });
+  });
+  it("계약 밖의 { value, label } 은 이름을 지킨다 (화면에 나올 수 있다)", () => {
+    const code = `export const a = { items: [{ value: "v", label: "V" }] };`;
+    expect(strip(code)).toBe(code);
   });
   it("계약이 아닌 객체 (`kind` 없음) 의 같은 이름은 남는다", () => {
     const code = `export const a = { section: "Row", visibleWhen: 1 };`;

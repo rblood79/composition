@@ -131,6 +131,7 @@ export function buildChartSemanticFields(
         if (
           typeof fallback === "string" &&
           use &&
+          !use.written &&
           (use.required || availableKeys.has(fallback))
         )
           // (칸 값은 leaf hook 이 문서에서 읽고 값이 없으면 기준값 — 기준값도 기본 열 이름.)

@@ -500,7 +500,13 @@ describe("내려받기", () => {
 
   it("그릴 것이 없거나 너무 크면 파일 대신 까닭을 적는다", async () => {
     const files = catchFiles();
+    // (ADR-352 Phase 7 — 연결 전의 빈 차트는 자리 모양이라 도구가 없다. 연결된 빈 결과만 도구를 갖는다.)
     draw({ ...BAR, data: [], exportAs: "png" });
+    await seen(() =>
+      expect($('[data-chart-skeleton="placeholder"]')).not.toBeNull(),
+    );
+    expect(button("Download PNG")).toBeFalsy();
+    draw({ ...BAR, data: [], dataKeys: [], exportAs: "png" });
     await usable("Download PNG");
     await userEvent.click(button("Download PNG"));
     await seen(() =>

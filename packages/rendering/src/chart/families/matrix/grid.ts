@@ -671,13 +671,70 @@ function calendarStepLabel(
   return k === 4 ? `${at(3)}+` : `${at(k - 1)} – ${at(k)}`;
 }
 
+const rangeEnds = (labels: unknown): readonly [string, string] | null =>
+  Array.isArray(labels) &&
+  typeof labels[0] === "string" &&
+  typeof labels[1] === "string"
+    ? [labels[0], labels[1]]
+    : null;
+
+/** 「Less ▢▢▢▢▢ More」 — 그림 아래 (자리를 위로 두면 위) 오른쪽 끝에 붙는다. 상자가 낮으면 그리지 않는다. */
+function calendarRange(
+  given: CategoryContext,
+  [less, more]: readonly [string, string],
+): { ctx: CategoryContext; marks: Mark[] } | null {
+  const { outer, fontSize } = given.frame;
+  const height = fontSize + LEGEND_CHART_GAP;
+  if (height > outer.h / 3) return null;
+  const top = given.props.legendPosition === "top";
+  const { box, plot } = carveLegend(outer, height, top ? "top" : "bottom");
+  const cell = r2(fontSize * 0.85);
+  const gap = r2(fontSize * 0.25);
+  const moreW = approxTextWidth(more, fontSize);
+  const cellsW = 5 * cell + 4 * gap;
+  const y = r2(box.y + (top ? fontSize / 2 : height - fontSize / 2));
+  const x0 = box.x + box.w - moreW - gap * 2 - cellsW;
+  const word = (text: string, x: number, anchor: "start" | "end"): Mark => ({
+    kind: "text",
+    x: r2(x),
+    y,
+    text,
+    anchor,
+    baseline: "middle",
+    role: "legend",
+  });
+  return {
+    ctx: withPlot(given, plot),
+    marks: [
+      word(less, x0 - gap * 2, "end"),
+      ...[0, 1, 2, 3, 4].map((k): Mark => ({
+        kind: "rect",
+        x: r2(x0 + k * (cell + gap)),
+        y: r2(y - cell / 2),
+        w: cell,
+        h: cell,
+        seriesIndex: 0,
+        fillPaint: `step-${k}` as ChartPaintRole,
+        radius: r2(cell / 5),
+      })),
+      word(more, box.x + box.w, "end"),
+    ],
+  };
+}
+
 export function calendarScene(given: CategoryContext) {
   const model = calendarModel(given);
   if (model === null) return invalidScene(given);
-  // ADR-352 Phase 2 — 색 단계 범례 (기본 꺼짐): 항목 = 단계, 가리킨 날의 단계가 남는다.
+  // ADR-352 Phase 7 — 양 끝 이름 (`legendLabels`) 을 적으면 단계 다섯 칸을 두 이름 사이에 잇는 범위 범례다.
+  const ends =
+    given.props.showLegend === true && model.days.length > 0
+      ? rangeEnds(given.props.legendLabels)
+      : null;
+  const range = ends ? calendarRange(given, ends) : null;
+  // ADR-352 Phase 2 — 색 단계 범례: 항목 = 단계, 가리킨 날의 단계가 남는다.
   const { legend, ctx } = seriesLegend(
-    given,
-    model.days.length === 0
+    range?.ctx ?? given,
+    model.days.length === 0 || range
       ? []
       : [1, 2, 3, 4].map((k) => ({
           label: calendarStepLabel(model, k, given.input.formatValue),
@@ -791,8 +848,8 @@ export function calendarScene(given: CategoryContext) {
     const bbox = { x: r2(q.x), y: r2(q.y), w: r2(cell), h: r2(cell) };
     const paint = calendarStep(model, d.value);
     // 0 · 빈 날은 칠하지 않는다 — reaviz `CalendarHeatmap` `emptyColor="transparent"` (2026-12-01 기본값 맞추기,
-    //   그전 `step-0` 옅은 칠). 가리키기 대상은 남는다.
-    if (paint !== "step-0")
+    //   그전 `step-0` 옅은 칠). 가리키기 대상은 남는다. 범위 범례가 있으면 그 첫 칸과 같은 칠로 그린다 (참조 `heatmap`).
+    if (paint !== "step-0" || range)
       marks.push({
         kind: "path",
         brighten: [`day-${isoDay(d.t)}`],
@@ -881,5 +938,9 @@ export function calendarScene(given: CategoryContext) {
         role: "legend",
       });
   }
-  return sceneOf(ctx, { marks: [...marks, ...texts], targets, legend });
+  return sceneOf(ctx, {
+    marks: [...marks, ...texts, ...(range?.marks ?? [])],
+    targets,
+    legend,
+  });
 }

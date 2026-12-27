@@ -33,6 +33,8 @@ const LOADERS: Partial<Record<ChartFamilyId, Loader>> = {
   graph: () => import("./graph").then((module) => module.graphFamily),
   atlas: () => import("./atlas").then((module) => module.atlasFamily),
   look: () => import("./look").then((module) => module.lookFamily),
+  facets: () => import("./facets").then((module) => module.facetsFamily),
+  skeleton: () => import("./skeleton").then((module) => module.skeletonFamily),
 };
 
 const loaded = new Map<ChartFamilyId, ChartFamily>();

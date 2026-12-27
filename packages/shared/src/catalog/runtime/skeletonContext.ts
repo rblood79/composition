@@ -30,6 +30,7 @@ const PARTICIPANT: Readonly<
   MeterTrack: { inert: true, cut: true }, // `Meter.tsx` — `SkeletonWrapper` around the track
   Card: { inert: true }, // `Card.tsx` — `useIsSkeleton` (menu disabled, `inert`)
   MeterValue: { inert: true }, // `Meter.tsx:156` — the value is a `<Text>` (Phase 3)
+  Chart: { inert: true }, // (S2 has no chart — ADR-352 Phase 7: its own vacant look, `ChartSkeleton`.)
 };
 
 export const CATALOG_SKELETON_PARTICIPANTS: ReadonlySet<string> = new Set(

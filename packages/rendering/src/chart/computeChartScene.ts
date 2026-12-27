@@ -102,7 +102,13 @@ import {
   chartTotalCaption,
 } from "./marks/pie";
 import { buildRadarMarks } from "./marks/radar";
-import { buildRadialMarks, radialHalfLabels } from "./marks/radial";
+import {
+  buildRadialMarks,
+  radialGoals,
+  radialCenterY,
+  radialHalfLabels,
+} from "./marks/radial";
+import type { RadialMarkInput } from "./marks/radial";
 import type { RadialRing } from "./marks/radial";
 import {
   approxTextWidth,
@@ -131,6 +137,7 @@ import type { ChartTimeAxisModel } from "./timeAxis";
 import {
   CHART_LAYER_OPEN_BASES,
   chartHasLayers,
+  chartFaceted,
   chartPartsMissing,
 } from "./layerModel";
 import type { ChartPlaceOf } from "./layerModel";
@@ -205,6 +212,8 @@ interface PolarSceneInput {
   formatValue: (raw: number) => string;
   /** 기준선 (radar = 원 · radial = 방사선) — 값 범위에도 들어간다. */
   referenceLines: readonly ResolvedReferenceLine[];
+  /** radial — 고리마다의 목표 (`goalField`). */
+  goals?: RadialMarkInput["goals"];
   cell?: CellSink;
   /** ADR-328 Phase 4 — radar base 의 레이어: 값 범위에 넣을 값 · 조립 (category family chunk). */
   layers?: {
@@ -381,12 +390,16 @@ function computePolarScene(
       domain: ticks.domain,
       seriesCount: metrics.seriesCount,
       stackMode,
+      goals: input.goals,
+      corner: props.cornerRadius,
+      centerY: radialCenterY(props, center.y, center.inner),
+      centerCaption: props.centerLabel,
       startAngle: props.startAngle,
       endAngle: props.endAngle,
       showValueLabels: props.showValueLabels,
       labelText,
       showTotal: props.showTotal,
-      totalCaption: chartTotalCaption({ metric: props.metric }),
+      totalCaption: chartTotalCaption(props),
       totalText: input.formatValue,
       fontSize,
     });
@@ -400,6 +413,7 @@ function computePolarScene(
         ticks.domain,
         fontSize,
         input.formatValue,
+        grid,
       ),
     );
     if (input.cell)
@@ -524,7 +538,8 @@ function withRoleWarnings(
  */
 export function withChartPropMetrics(
   metrics: ChartMetrics,
-  props: Pick<ChartProps, "lineWidth" | "dotRadius"> & ChartToolProps,
+  props: Pick<ChartProps, "lineWidth" | "dotRadius" | "dotRing"> &
+    ChartToolProps,
 ): ChartMetrics {
   const num = (v: unknown, lo: number, hi: number) =>
     typeof v === "number" && Number.isFinite(v)
@@ -534,10 +549,16 @@ export function withChartPropMetrics(
   // 산점도 점 반지름 (reaviz `ScatterPoint` `size` → `dotRadius` — beeswarm 과 같은 키, 2026-12-01).
   const dot =
     props.chartType === "scatter" ? num(props.dotRadius, 1, 20) : null;
+  // 고리 없는 단색 점 (ADR-352 Phase 7 — 참조 `scatter-solid`).
+  const solid =
+    props.chartType === "scatter" &&
+    props.dotRing === false &&
+    metrics.pointRing !== 0;
   // ADR-352 Phase 3 — 구간 도구 줄의 자리 (그림 위 한 줄).
   const tools = chartToolsOn(props);
   if (
     !tools &&
+    !solid &&
     (line === null || line === metrics.lineWidth) &&
     (dot === null || dot === metrics.pointRadius)
   )
@@ -546,6 +567,7 @@ export function withChartPropMetrics(
     ...metrics,
     ...(line !== null ? { lineWidth: line } : {}),
     ...(dot !== null ? { pointRadius: dot } : {}),
+    ...(solid ? { pointRing: 0 } : {}),
     ...(tools ? { padding: withToolsRow(metrics.padding) } : {}),
   };
 }
@@ -587,6 +609,21 @@ export function computeChartScene(
     place?: ChartPlaceOf;
   },
 ): ChartScene {
+  // ADR-352 Phase 7 — 필드로 나눈 차트: 패널마다 이 함수를 다시 부른다 (나누는 필드를 뺀 props 로).
+  if (chartFaceted(inputProps)) {
+    const draw = getChartFamily("facets")?.facets;
+    if (draw)
+      return draw(
+        (props, own, area, metrics) =>
+          computeChartScene(props, own, area, metrics, view),
+        inputProps,
+        rows,
+        size,
+        inputMetrics,
+      );
+    const frame = chartFrame(size, inputMetrics);
+    return chartPendingScene(frame.size, frame.outer);
+  }
   const selecting =
     inputProps.selectionMode === "single" ||
     inputProps.selectionMode === "multiple";
@@ -948,6 +985,7 @@ function computeSceneOf(
         labelText,
         formatValue,
         referenceLines: presentation.referenceLines,
+        goals: radialGoals(grid),
         ...(cell ? { cell } : {}),
         ...(layers && presentation.layers
           ? {
