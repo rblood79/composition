@@ -2842,7 +2842,9 @@ export class CatalogPreviewSession {
     const endpoint = this.queryEndpoint(collectionId);
     const sequence = (this.loadSequence.get(collectionId) ?? 0) + 1;
     this.loadSequence.set(collectionId, sequence);
-    const latest = () => this.loadSequence.get(collectionId) === sequence;
+    // (A session let go takes no answer — ADR-352 Phase 4.)
+    const latest = () =>
+      !this.disposed && this.loadSequence.get(collectionId) === sequence;
     // (A newer load aborts the one in flight — its late answer is dropped below too.)
     this.loadControllers.get(collectionId)?.abort();
     const controller = new AbortController();
@@ -4436,6 +4438,21 @@ export class CatalogPreviewSession {
     number | "cursorUnsendable" | "noProgress" | "incomplete"
   >();
   /**
+   * The request asked now has not answered: the collection's rows are another request's, or the same one's
+   * from before (ADR-352 Phase 4). A retry after a failure is that too — its rows are no new answer.
+   */
+  private unanswered(collectionId: string): boolean {
+    // (In flight, whatever it says of itself: an interval asks quietly — `idle`. A next page is no other answer.)
+    if (
+      this.loadControllers.has(collectionId) &&
+      this.loadingStates.get(collectionId) !== "loadingMore"
+    )
+      return true;
+    const asked = this.loadedUrls.get(collectionId);
+    const main = this.mainLists.get(collectionId);
+    return !!asked && !!main && main !== `main\u0000${asked}`;
+  }
+  /**
    * ADR-327 Decision 9 · 사용자 결정 2 — what a Chart's rows of `collectionId` are short of: refused
    * (`refuseCharts`), or an answer that cannot tell its end (no total · no pages declared — the
    * rows that came are drawn, marked). Undefined = the rows are the query's whole.
@@ -5731,6 +5748,26 @@ export class CatalogPreviewSession {
           servedTree ? this.tables.nodeTreeRequest(ownerId!)?.field : undefined,
         )
       : undefined;
+    // (ADR-352 Phase 4 — a live Chart keeps a history of one question: the request asked now and the conditions its rows
+    //  are read with. Until it is answered the rows held are no answer of its — `stale`.)
+    const question =
+      kind === "records"
+        ? {
+            // (A view's own request follows the collection's: that one refused, this one is not asked again.)
+            source: `${
+              split && this.loadingStates.get(id) === "error"
+                ? "failed"
+                : split?.completing || this.unanswered(id)
+                  ? "stale"
+                  : ""
+            }\n${JSON.stringify([
+              split?.requestKey ?? this.loadedUrls.get(id) ?? id,
+              asked && catalogRowQueryKey(asked),
+              slices?.where,
+              slices?.search,
+            ])}`,
+          }
+        : undefined;
     let servedList: ({ collectionId: string } & CatalogServedList) | undefined;
     if (asked && split) {
       // (ADR-325 Decision 6 — a view of other conditions: its own request's rows, not filtered again.)
@@ -5748,12 +5785,14 @@ export class CatalogPreviewSession {
                   : ("loading" as const),
               }
             : {}),
+          ...question,
         }) as CatalogBoundRows;
       // (ADR-327 사용자 결정 2 — a Chart's view whose pages did not all come: it shows nothing, says so.)
       if (split.chartRefused && kind === "records")
         return Object.assign([] as CatalogBoundRow[], {
           loadingState: "idle" as const,
           notice: split.chartRefused,
+          ...question,
         }) as CatalogBoundRows;
       const depth = split.query.queries.length;
       binding = {
@@ -5947,7 +5986,9 @@ export class CatalogPreviewSession {
         return Object.assign([] as CatalogBoundRow[], {
           loadingState,
           notice,
+          ...question,
         }) as CatalogBoundRows;
+      Object.assign(rows, question);
       if (notice) Object.assign(rows, { notice });
     }
     // (A reload that failed — an empty list says so, not "No results" — as a view's failure does.)

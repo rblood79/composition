@@ -98,7 +98,9 @@ export function variableType(
           // (ADR-258: nor a RAC color — a state variable of its own is a string.)
           type === "racColor" ||
           // (ADR-308: nor a Picker value — a single Select's is its key, a string.)
-          type === "selectionValue"
+          type === "selectionValue" ||
+          // (ADR-352: nor a stored file's reference — it is not a variable's to hold.)
+          type === "assetRef"
         ? "string"
         : // (ADR-256 Phase 9: nor a calendar duration · number format — objects of their own.)
           type === "calendarDuration" || type === "numberFormat"

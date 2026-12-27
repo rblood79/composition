@@ -97,6 +97,10 @@ export interface ChartProps {
    * `refused` (past the row cap — no rows) · `incomplete` (no total · no pages — maybe part).
    */
   dataNotice?: "refused" | "failed" | "loading" | "incomplete";
+  /** ADR-352 Phase 4 — 실시간 차트의 원천: 행이 아직 그 답이 아닌가와 묻는 것의 신원 (`stale\n신원`, 실행 전용 — resolver 가 싣는다). */
+  dataSource?: string;
+  /** ADR-352 Phase 4 — 이 차트를 그리는 record (실행 전용) — `!item` 이 화면의 판본을 찾는다. */
+  recordId?: string;
   selectionMode?: SpecChartProps["selectionMode"];
   /**
    * ADR-327 Phase 2 — 고른 표식 key (RAC `selectedKeys` · `defaultSelectedKeys`). 선택 밖 표식은 neutral. 실행 값은
@@ -142,6 +146,7 @@ export interface ChartProps {
   arcWidth?: SpecChartProps["arcWidth"];
   arcWidthValue?: number;
   bands?: SpecChartProps["bands"];
+  bandColors?: SpecChartProps["bandColors"];
   independent?: boolean;
   sort?: SpecChartProps["sort"];
   includeZero?: boolean;
@@ -223,6 +228,14 @@ export interface ChartProps {
   zoomControls?: SpecChartProps["zoomControls"];
   rangePresets?: SpecChartProps["rangePresets"];
   cellWidth?: SpecChartProps["cellWidth"];
+  // ADR-352 Phase 4 — 실시간 · 마지막 값 · 바탕 무늬.
+  liveMode?: SpecChartProps["liveMode"];
+  liveCount?: SpecChartProps["liveCount"];
+  liveSeconds?: SpecChartProps["liveSeconds"];
+  livePause?: SpecChartProps["livePause"];
+  currentValue?: SpecChartProps["currentValue"];
+  trendColor?: SpecChartProps["trendColor"];
+  plotPattern?: SpecChartProps["plotPattern"];
   // ADR-352 Phase 2 — 가리킴 표시의 독립 설정 · 상세 툴팁 · 고정.
   guideLine?: SpecChartProps["guideLine"];
   guideWidth?: SpecChartProps["guideWidth"];
@@ -245,6 +258,8 @@ export interface ChartProps {
   hintText?: SpecChartProps["hintText"];
   previousField?: SpecChartProps["previousField"];
   variant?: string;
+  /** ADR-352 Phase 4 — 저장한 데이터 파일의 참조. 있으면 `data` · `dataBinding` 을 읽지 않는다. */
+  dataAsset?: string;
   /** 샘플/정적 rows — dataBinding 이 없을 때만 사용하는 입력 */
   data?: readonly ChartRow[];
   /**

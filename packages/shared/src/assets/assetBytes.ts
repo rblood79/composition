@@ -92,6 +92,7 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   "image/svg+xml": "svg",
   "image/bmp": "bmp",
   "image/x-icon": "ico",
+  "application/json": "json",
   "font/woff2": "woff2",
   "font/woff": "woff",
   "font/ttf": "ttf",

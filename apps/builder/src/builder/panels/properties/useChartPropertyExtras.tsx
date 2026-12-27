@@ -5,6 +5,7 @@ import {
 } from "@composition/shared";
 import {
   CHART_DEFAULT_SERIES_COUNT,
+  CHART_FILE_TYPES,
   CHART_LAYER_OPEN_BASES,
   CHART_REFERENCE_LINE_TYPES_SUPPORTED,
   capRows,
@@ -21,7 +22,20 @@ import {
   type ChartType,
 } from "@composition/rendering";
 import { CHART_LAYERS_MAX } from "@composition/rendering/chart/layers";
-import { lazy, Suspense, useCallback, useMemo, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import {
+  peekChartFile,
+  retainChartFile,
+  subscribeChartFiles,
+} from "../../../../../../packages/shared/src/components/chart/source/fileStore";
 import { chartTerm, useI18n } from "../../../i18n";
 import { useLatestCallbacks } from "../../components/property/latestCallbacks";
 import { useCollections } from "../../stores/data";
@@ -136,6 +150,8 @@ const ChartHighlightField = lazy(() => import("./ChartHighlightField"));
 const ChartTooltipFieldControls = lazy(
   () => import("./ChartTooltipFieldControls"),
 );
+// ADR-352 Phase 4 — 데이터 파일: 파일을 받는 종류만.
+const ChartDataFileControl = lazy(() => import("./ChartDataFileControl"));
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
 /** 누적 면은 손익 색과 범위 띠, 0 구간 선 끊기를 읽지 않는다 (signColorsOn · lineExtras · buildAreaMarks). */
@@ -148,6 +164,65 @@ const UNSTACKED_AREA_FIELDS: ReadonlySet<string> = new Set([
   "outside",
   "showZeroStroke",
 ]);
+/** 데이터 파일이 읽지 않는 칸 (`largeChartProps`) — 표본 행과, 줄인 행으로는 틀리는 것. */
+const NO_FILE_FIELDS: ReadonlySet<string> = new Set([
+  "data",
+  "budgetOverflow",
+  "budgetAggregate",
+  "budgetAxis",
+  "budgetOthersLabel",
+  "fit",
+  "legendValues",
+  "legendBar",
+  "sizeField",
+  "sizeRange",
+  "labelField",
+  "lowerFields",
+  "upperFields",
+  "bandFrom",
+  "outside",
+  "jitter",
+  "hoverStyle",
+  "axisBadge",
+  "brush",
+  "syncRange",
+  "sort",
+  "showValueLabels",
+  "liveMode",
+  "liveCount",
+  "liveSeconds",
+  "livePause",
+]);
+const FILE_SAMPLE_ROWS = 200;
+const PENDING_FILE = { status: "pending" } as const;
+const noSubscription = () => () => {};
+
+/** 연결한 파일의 상태 — 고른 동안 읽어 둔다. */
+function useChartFile(ref: string | undefined) {
+  const state = useSyncExternalStore(
+    ref ? subscribeChartFiles : noSubscription,
+    () => (ref ? peekChartFile(ref) : PENDING_FILE),
+  );
+  useEffect(() => (ref ? retainChartFile(ref) : undefined), [ref]);
+  return ref ? state : undefined;
+}
+
+function withFileSample<T extends ResolvedField>(
+  fields: readonly T[],
+  ref: string | undefined,
+  rows: readonly ChartRow[] | undefined,
+): T[] {
+  if (!ref) return fields as T[];
+  const sample = rows?.slice(0, FILE_SAMPLE_ROWS) ?? [];
+  return fields.map((field) =>
+    field.key === "data"
+      ? { ...field, currentValue: sample }
+      : field.key === "dataBinding"
+        ? { ...field, currentValue: undefined }
+        : field,
+  );
+}
+
 /** The rows a connected Chart draws from — its lists' reading (reference cells in them, ADR-338). */
 const chartBoundRows = (
   binding: unknown,
@@ -191,8 +266,8 @@ export interface ChartPropertyExtras {
 export function useChartPropertyExtras({
   elementId,
   elementType,
-  contractFields,
-  semanticFields: baseFields,
+  contractFields: givenContract,
+  semanticFields: givenFields,
   contentExtras,
   onPatch,
   isRefInstance,
@@ -211,11 +286,32 @@ export function useChartPropertyExtras({
   const { t } = useI18n();
   const collections = useCollections();
   const isChart = elementType === "Chart";
+  // ADR-352 Phase 4 — 파일을 연결한 Chart 의 열 · 계열 · 범례 칸은 그 파일의 행을 읽는다: 원본의 표본 자리에 앞의 몇 행을
+  //   둔다 (전체를 편집마다 훑지 않는다). 표본 편집 · 표시 예산 칸은 없다.
+  const fileRef = isChart
+    ? (givenContract.find((field) => field.key === "dataAsset")
+        ?.currentValue as string | undefined)
+    : undefined;
+  const file = useChartFile(fileRef);
+  const fileRows = file?.status === "ready" ? file.rows : undefined;
+  const contractFields = useMemo(
+    () => withFileSample(givenContract, fileRef, fileRows),
+    [givenContract, fileRef, fileRows],
+  );
+  const baseFields = useMemo(
+    () =>
+      fileRef
+        ? withFileSample(givenFields, fileRef, fileRows).filter(
+            (field) => !NO_FILE_FIELDS.has(field.key),
+          )
+        : givenFields,
+    [givenFields, fileRef, fileRows],
+  );
   // ADR-312 F14 — 연결한 Chart 의 열 선택지는 보기의 결과 schema (묶기 · 집계면 묶음 열 + 집계 이름). 보기만
   //   바뀌어도 (연결 값 `dataBinding` 은 같다) 달라지므로 그릴 때마다 읽고, 내용이 같으면 같은 배열을 쓴다.
   const workspace = useOptionalCatalogWorkspace();
   const sourceColumnsNow =
-    isChart && workspace
+    isChart && workspace && !fileRef
       ? chartPanelSourceColumns(workspace, elementId)
       : undefined;
   const sourceColumnsKey = JSON.stringify(sourceColumnsNow ?? null);
@@ -390,7 +486,12 @@ export function useChartPropertyExtras({
   // 범주가 색을 가르는 Chart 는 시리즈 표 대신 범주별 색을 낸다. 범주는 Canvas 가 그리는 행에서 읽는다 — 연결의
   //   보기 (조건 · 묶기) 를 지난 행이라 원본 collection 행과 다를 수 있다 (`chartHighlightInput` 과 같은 이유).
   const drawnInput = isChart
-    ? chartHighlightInput(workspace, elementId, chartValues, chartRows)
+    ? chartHighlightInput(
+        fileRef ? null : workspace,
+        elementId,
+        chartValues,
+        chartRows,
+      )
     : { props: chartValues, rows: EMPTY_ROWS };
   const drawnRows = drawnInput.rows;
   // (종류 목록은 memo 컴포넌트 — 입력이 같으면 같은 객체를 넘긴다.)
@@ -467,7 +568,12 @@ export function useChartPropertyExtras({
       <ChartHighlightField
         value={chartValues.highlight}
         getInput={() =>
-          chartHighlightInput(workspace, elementId, chartValues, chartRows)
+          chartHighlightInput(
+            fileRef ? null : workspace,
+            elementId,
+            chartValues,
+            chartRows,
+          )
         }
         onChange={(next) => onPatch({ highlight: next })}
       />
@@ -636,9 +742,37 @@ export function useChartPropertyExtras({
     count(chartValues.referenceLines) +
     count(chartValues.annotations) +
     count(chartValues.layers);
+  const takesFile = CHART_FILE_TYPES.has(chartType);
   const dataLeads =
-    showMapping || showDateFormat ? (
+    showMapping || showDateFormat || takesFile || fileRef ? (
       <>
+        {takesFile || fileRef ? (
+          <Suspense fallback={null}>
+            <ChartDataFileControl
+              key={elementId}
+              asset={fileRef}
+              file={file}
+              chartType={chartType}
+              columnsField={(value, options, onChange) => (
+                <SelectionKeysField
+                  label="Columns"
+                  value={value}
+                  options={options}
+                  onChange={(next) =>
+                    onChange(
+                      next === "all"
+                        ? options.map((option) => option.value)
+                        : Array.isArray(next)
+                          ? next.map(String)
+                          : [],
+                    )
+                  }
+                />
+              )}
+              onConnect={(ref) => onPatch({ dataAsset: ref })}
+            />
+          </Suspense>
+        ) : null}
         {/* 로컬 상태 (선택 화면 · pending 통화) 는 요소마다 새로 시작한다 (`useOwnedState`). */}
         {showMapping && (
           <ChartDataMappingControls
@@ -701,7 +835,7 @@ export function useChartPropertyExtras({
         />
       ),
     },
-    ...(family
+    ...(family || fileRef
       ? []
       : [
           {

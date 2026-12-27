@@ -24,7 +24,7 @@ import { catalogParticipatesInLayout } from "../../../../../packages/shared/src/
 import {
   getIconData,
   getSkiaPrimitiveMode,
-  chartFamilyNeeded,
+  chartPartsNeeded,
   resolveToken,
   snapBorderWidth,
   type TokenRef,
@@ -4510,8 +4510,8 @@ function bindInColorMode(
           !(type === "EventCalendarView" && isGanttPart(node.props))
         )
           continue;
-        // (ADR-328 — 레이어가 있는 직교 Chart 도 조립 chunk 를 기다린다.)
-        if (type === "Chart" && chartFamilyNeeded(node.props) === null)
+        // (ADR-328 · 352 — 레이어 · 마지막 값 · 무늬를 켠 직교 Chart 도 그 chunk 를 기다린다.)
+        if (type === "Chart" && chartPartsNeeded(node.props).length === 0)
           continue;
         dirty.add(id);
         seeded += 1;

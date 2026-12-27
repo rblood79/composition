@@ -29,6 +29,7 @@ import {
 } from "./annotations";
 import { buildAreaMarks } from "./area";
 import { buildLineMarks, seriesAxialPoints } from "./line";
+import { chartLook } from "../families/registry";
 import { styleSeriesMarks } from "./seriesStyle";
 
 export interface SeriesDecorInput {
@@ -47,6 +48,8 @@ export interface SeriesDecorInput {
     | "gainLabel"
     | "lossLabel"
     | "groupEvents"
+    | "trendColor"
+    | "plotPattern"
     | "baseline"
     | "dimensionFormat"
     | "valueLocale"
@@ -149,7 +152,13 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
   const list = resolveAnnotations(props.annotations);
   const signOn = signColorsOn(props, stackMode);
   const own = seriesOwnStroke(props);
-  if (list.length === 0 && !signOn && !own) return EMPTY;
+  const primary = primarySeries(props, grid);
+  const first = [...primary][0];
+  const look = chartLook();
+  const trend = look?.chartTrendPaint(props, grid, first, stackMode);
+  const ground = look?.plotPatternMarks(props, plot) ?? [];
+  if (list.length === 0 && !signOn && !own && !trend && ground.length === 0)
+    return EMPTY;
   const horizontal = props.orientation === "horizontal";
   const axis = annotationAxis({
     categories: grid.categories,
@@ -159,8 +168,6 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
     timeScale: input.timeScale,
     props,
   });
-  const primary = primarySeries(props, grid);
-  const first = [...primary][0];
   const trendPoints =
     first === undefined ? [] : seriesAxialPoints(grid, first, band, value);
   const notes = buildAnnotationMarks({
@@ -176,7 +183,7 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
   });
   let series: Mark[] | null = null;
   let seriesOf: readonly number[] | null = null;
-  const under = [...notes.under];
+  const under = [...ground, ...notes.under];
   const xf = t === "bar" ? null : forecastAt(axis, forecastFrom(list));
   // 나눌 것 (예측 · 손익 색) 이 있을 때만 시리즈 path 를 쓴다 — 누적은 나누지 않는다 (`signColorsOn` ·
   //   `styleSeriesMarks`). scene 은 이미 만든 path 를 넘기고, DOM 은 여기서 한 번 만든다 (같은 builder ·
@@ -202,9 +209,13 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
     }
   }
   // 선 gradient · 0 구간 끊기 — 나눈 것이 없어도 scene 의 시리즈 path 를 그대로 쓴다 (누적 포함).
-  if (series === null && own) {
+  if (series === null && (own || trend)) {
     const built = input.paths ?? seriesPaths(input);
-    series = [...built.marks];
+    series = built.marks.map((mark, k) =>
+      trend && primary.has(built.seriesOf[k]!)
+        ? look!.withTrendPaint(mark, trend)
+        : mark,
+    );
     seriesOf = built.seriesOf;
   }
   return { under, series, seriesOf, over: notes.over };

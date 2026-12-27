@@ -6,10 +6,11 @@ import {
   type ChartFamilyId,
 } from "@composition/rendering";
 
-// (`layers` — 종류가 아니라 레이어 조립: 레이어를 얹은 차트도 첫 그림에서 바로 선다.)
+// (`layers` · `look` — 종류가 아니라 얹는 그림: 켠 차트도 첫 그림에서 바로 선다.)
 const families: ChartFamilyId[] = [
   ...new Set(Object.values(CHART_FAMILY_OF)),
   "layers",
+  "look",
 ];
 
 export function pendingLibraryChartFamilies(): ChartFamilyId[] {

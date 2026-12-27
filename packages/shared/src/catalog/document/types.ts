@@ -304,9 +304,13 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      `cellWidth`), sparkline 이 `syncId` 를 받는다. Table 이 차트와 가리킨 행을 함께 보이는 묶음 이름 (`syncId`) 을 저장한다.
  *      Chart 의 이름 붙인 상태 둘 (`activeValue` — 가리킨 값 · `visibleRange` — 보이는 구간) 이 는다. 옛 113 문서는 변환
  *      없이 거절한다.
+ * 115 — ADR-352 Phase 4: Chart 가 주기로 바뀌는 데이터를 보이는 방식 (`liveMode` · `liveCount` · `liveSeconds` · `livePause`) 과
+ *      그 모양 (`currentValue` · `trendColor` · `plotPattern` · 게이지 `bandColors` · 주석 구간의 `pattern`), 그리고 저장한 데이터 파일 하나
+ *      (`dataAsset` — 새 값 종류 `assetRef`) 를 저장한다. 파일은 표본 행 · 연결과 함께 둘 수 없다. 옛 114 문서는 변환 없이
+ *      거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 114 as const;
+export const LIBRARY_CONTRACT_VERSION = 115 as const;
 
 export type EntryKind =
   | "project"
@@ -512,7 +516,9 @@ export type ValueType =
   // ADR-328 — a Chart's mark layers (`catalogChartLayersFit`).
   | "chartLayers"
   // ADR-352 Phase 2 — a Chart's tooltip-only rows (`catalogChartTooltipFieldsFit`).
-  | "chartTooltipFields";
+  | "chartTooltipFields"
+  // ADR-352 Phase 4 — a stored project file (`catalogAssetRefFits`).
+  | "assetRef";
 export type NumberRangeValue = CatalogNumberRange;
 /** Resolved prop value: a scalar, a structured value, a calendar duration or a number format. */
 export type PropValue =

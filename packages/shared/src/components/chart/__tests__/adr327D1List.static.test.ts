@@ -14,9 +14,14 @@ const code = (file: string) =>
     .replace(/\/\/.*$/gm, "");
 const uniq = (list: readonly string[] | null) =>
   [...new Set(list ?? [])].sort();
-const hook = code("chartTargets.tsx");
+/**
+ * The plot area's hook, and its twin for a data file (ADR-352 Phase 4 — a row is a target only when it is pointed at):
+ * one list for both.
+ */
+const HOOKS = ["chartTargets.tsx", "source/useLargePointing.tsx"] as const;
 
-describe("ADR-327 — the Chart plot area's D1 list", () => {
+describe.each(HOOKS)("ADR-327 — the Chart plot area's D1 list · %s", (file) => {
+  const hook = code(file);
   it("roles · ARIA = listbox · option · multiselectable · activedescendant · selected · posinset · setsize · disabled", () => {
     expect(uniq(hook.match(/role(?:=|: )"[a-z]+"/g))).toEqual([
       'role: "listbox"',
@@ -68,7 +73,9 @@ describe("ADR-327 — the Chart plot area's D1 list", () => {
       "onPointerUp",
     ]);
   });
+});
 
+describe("ADR-327 — the Chart plot area's D1 list · the hosts", () => {
   it("the hosts add no role · ARIA of their own beyond the kept ones", () => {
     for (const file of ["FamilySceneHost.tsx", "RechartsChart.tsx"]) {
       const host = code(file);
@@ -121,7 +128,10 @@ describe("ADR-327 — the Chart plot area's D1 list", () => {
     expect(input).toContain("event.ctrlKey || event.metaKey");
     expect(input).not.toMatch(/role=|aria-|shiftKey|altKey/);
     // (No other chart module reads a wheel or a modifier beyond the range select's Shift.)
-    const others = readdirSync(resolve(__dirname, "..")).filter(
+    const others = readdirSync(resolve(__dirname, ".."), {
+      recursive: true,
+      encoding: "utf8",
+    }).filter(
       (file) =>
         /\.tsx?$/.test(file) &&
         !file.includes(".test.") &&

@@ -1,3 +1,6 @@
+import { chartColumnsOfRows } from "@composition/rendering";
+import { peekChartFile } from "../../../../../packages/shared/src/components/chart/source/fileStore";
+import { chartDataFileCommand } from "./chartDataFile";
 import { REUSABLE_ORIGIN_DEFINITIONS } from "../../../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary";
 import { catalogHasSlotContract } from "../../../../../packages/shared/src/catalog/racSlotContract";
 import { RAC_SLOT_PROP } from "../../../../../packages/shared/src/catalog/bindings/accessibilityProps";
@@ -606,6 +609,19 @@ export function catalogPropertiesPatchCommand(
   currentOf: (target: EditTarget, key: string) => unknown = (_, key) =>
     current(key),
 ): CatalogCommand | undefined {
+  // ADR-352 Phase 4: a Chart's data file is its whole source — its own command.
+  if ("dataAsset" in patch && !("dataBinding" in patch)) {
+    const ref = patch.dataAsset as string | undefined;
+    // (Each target's own — one of a selection may read the file already.)
+    if (targets.every((target) => currentOf(target, "dataAsset") === ref))
+      return undefined;
+    const file = ref ? peekChartFile(ref) : undefined;
+    return chartDataFileCommand(
+      targets,
+      ref,
+      file?.status === "ready" ? chartColumnsOfRows(file.rows) : undefined,
+    );
+  }
   const props: Record<string, unknown> = {};
   const commands: CatalogCommand[] = [];
   // ADR-257 Phase 2: a table Cell's `colSpan` keeps its row aligned (`setTableCellSpan`).

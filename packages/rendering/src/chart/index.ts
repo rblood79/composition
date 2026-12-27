@@ -58,7 +58,10 @@ export { fieldKey } from "./fieldRef";
 // ADR-352 Phase 3 — 구간 (확대 · 이동 · 개요 · 연동) 과 도구 줄.
 export * from "./range";
 export * from "./rangeMoves";
+// ADR-352 Phase 4 — 대량 정적 파일.
+export * from "./largeRows";
 export {
+  chartHoldGlyph,
   chartRangeToolBoxes,
   CHART_OVERVIEW_HANDLE,
   CHART_RANGE_TOOL_RADIUS,
@@ -76,6 +79,8 @@ export type * from "./layers";
 export {
   CHART_LAYER_OPEN_BASES,
   chartFamilyNeeded,
+  chartPartsMissing,
+  chartPartsNeeded,
   chartHasLayers,
 } from "./layerModel";
 export type {
@@ -241,7 +246,13 @@ export { linearFit } from "./marks/fit";
 export type { SeriesExtraInput, SeriesExtraMarks } from "./marks/seriesExtras";
 // ADR-306 Phase 6 — 공통 상호작용 (강조 · 주석 · 손익 색 · 예측 파선).
 export { buildSeriesDecor, primarySeries } from "./marks/seriesDecor";
-export { gridSeriesCount, readSeriesKey, rowCategoryLabel } from "./series";
+export {
+  chartTimeParser,
+  gridSeriesCount,
+  readField,
+  readSeriesKey,
+  rowCategoryLabel,
+} from "./series";
 export { isChartAnnotation } from "./marks/annotations";
 export { plotLine } from "./marks/seriesStyle";
 export {

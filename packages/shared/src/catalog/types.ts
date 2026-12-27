@@ -184,7 +184,9 @@ export type InspectorFieldKind =
   // ADR-328 — a Chart's mark layers (`document/chartLayersValue.ts`).
   | "chart-layers"
   // ADR-352 Phase 2 — a Chart's tooltip-only rows (`document/chartTooltipFieldsValue.ts`).
-  | "chart-tooltip-fields";
+  | "chart-tooltip-fields"
+  // ADR-352 Phase 4 — a stored project file (`asset:sha256-…`), never a URL.
+  | "asset-ref";
 
 /**
  * `kind:"items-manager"` 의 개별 항목 인라인 편집 스키마.

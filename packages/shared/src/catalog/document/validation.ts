@@ -351,6 +351,7 @@ const valueTypes = new Set<ValueType>([
   "filterPresets",
   "chartLayers",
   "chartTooltipFields",
+  "assetRef",
   "labeledValue",
   "labeledFormat",
 ]);

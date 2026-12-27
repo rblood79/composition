@@ -9,13 +9,20 @@ import {
   type ChartProps,
   type ChartRow,
 } from "@composition/rendering";
-import { chartDrawnTargets } from "../../components/chart/drawnTargets";
+import {
+  chartDrawnTargets,
+  chartShown,
+} from "../../components/chart/drawnTargets";
 
 export function catalogChartItems(
   props: Readonly<Record<string, unknown>>,
   keys: readonly string[] | "all",
+  /** The Chart's record — the rows it shows may not be its record's (`chartShown`). */
+  id = "",
 ): readonly unknown[] | undefined {
-  const data = props.data;
+  const shown = chartShown(id);
+  if (shown?.dataKeys) props = { ...props, dataKeys: shown.dataKeys };
+  const data = shown?.rows ?? props.data;
   if (!Array.isArray(data)) return undefined;
   const rows = data as readonly ChartRow[];
   // (No `chartType` reads as a bar — `chartForms`' own fallback, the Chart's default type.)
@@ -23,6 +30,6 @@ export function catalogChartItems(
     props as unknown as ChartProps,
     rows,
     keys,
-    chartDrawnTargets(rows),
+    shown?.whole ? undefined : chartDrawnTargets(rows),
   );
 }

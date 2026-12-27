@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   chartSyncGroup,
   fieldKey,
+  type ChartLargeField,
   type ChartProps,
   type ChartRangeAxis,
   type ChartRow,
@@ -24,6 +25,8 @@ import {
 export interface ChartLinkProps {
   view: ChartView;
   props: ChartProps;
+  /** ADR-352 Phase 4 — 대량 파일: 대상을 목록으로 갖지 않는다. 받는 것의 id 는 시각이다. */
+  field?: ChartLargeField;
   /** 지금 보는 행 (`target.rows` 가 가리키는 것). */
   rows: readonly ChartRow[];
   /** 맞춰 볼 대상 · 가리킨 (고정한) 대상. */
@@ -153,6 +156,7 @@ function useChartReports(
   target: ChartTarget | null,
   targets: readonly ChartTarget[],
   shown: BrushRange | null,
+  count = targets.length,
 ): void {
   const said = useRef(["", ""]);
   useEffect(() => {
@@ -184,7 +188,7 @@ function useChartReports(
         ? {
             from: from.axisLabel ?? from.title,
             to: to.axisLabel ?? to.title,
-            count: shown ? shown.to - shown.from + 1 : targets.length,
+            count: shown ? shown.to - shown.from + 1 : count,
           }
         : {},
     );
@@ -201,6 +205,7 @@ export function ChartLink({
   scope,
   reports,
   onReceive,
+  field,
 }: ChartLinkProps): null {
   const [self] = useState(() => ({}));
   const [received, setReceived] = useState<ChartSyncActive | null>(null);
@@ -208,14 +213,14 @@ export function ChartLink({
   const key = group ? chartSyncKey(scope, group) : "";
   const item = scope?.item ?? "";
   const { axis, role, range, rowIndexOf } = view;
-  const field =
+  const rangeField =
     axis?.scale === "time"
       ? "time"
       : `${scope?.source ?? ""}\n${fieldKey(props.dimension) ?? ""}`;
   const onRange = useRef<(value: ChartSyncRange) => void>(() => {});
   useLayoutEffect(() => {
     onRange.current = (value) => {
-      if (role && axis && value.field === field) view.receive(value.range);
+      if (role && axis && value.field === rangeField) view.receive(value.range);
     };
   });
   const said = useRef("");
@@ -255,19 +260,43 @@ export function ChartLink({
   const ownKey = view.own ? JSON.stringify(range) : "";
   useEffect(() => {
     if (key && role && ownKey)
-      sendChartSync(key, self, { kind: "range", value: { range, field } });
+      sendChartSync(key, self, {
+        kind: "range",
+        value: { range, field: rangeField },
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, self, role, ownKey, field]);
+  }, [key, self, role, ownKey, rangeField]);
 
-  const at = chartSyncIndex(received, targets, link, (t) =>
-    chartTargetTime(t, axis, rowIndexOf),
-  );
-  const id = at >= 0 ? targets[at]!.id : null;
+  const time = received?.time;
+  const at = field
+    ? time !== undefined && axis?.scale === "time"
+      ? field.indexOf(time)
+      : -1
+    : chartSyncIndex(received, targets, link, (t) =>
+        chartTargetTime(t, axis, rowIndexOf),
+      );
+  // (대량 파일의 항목 번호는 구간이 바뀌면 다른 것이다 — 시각으로 넘긴다.)
+  const id = at < 0 ? null : field ? String(time) : targets[at]!.id;
   useEffect(() => {
     onReceive(id);
     return () => onReceive(null);
   }, [id, onReceive]);
 
-  useChartReports(reports ?? {}, props.chartType, target, targets, shown);
+  // (대량 파일은 양 끝만 있으면 된다 — 말하는 수는 전체다.)
+  const ends = useMemo(
+    () =>
+      field && field.count > 0
+        ? [field.target(0), field.target(field.count - 1)]
+        : targets,
+    [field, targets],
+  );
+  useChartReports(
+    reports ?? {},
+    props.chartType,
+    target,
+    ends,
+    shown,
+    field?.count,
+  );
   return null;
 }

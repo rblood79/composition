@@ -13,7 +13,7 @@ import {
   withoutChartHighlight,
 } from "./selectionPaint";
 import type { ChartSceneCell } from "./selection";
-import { buildSeriesDecor } from "./marks/seriesDecor";
+import { buildSeriesDecor, primarySeries } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
 import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
 import { buildAxes, fadeGridRows } from "./axes";
@@ -32,7 +32,7 @@ import {
 } from "./budget";
 import {
   chartPropsWantTargets,
-  chartRangeToolsOn,
+  chartToolsOn,
   CHART_RANGE_TOOLS_ROW,
 } from "./brushKinds";
 import {
@@ -58,7 +58,11 @@ import {
   chartEmptyScene,
   chartPendingScene,
 } from "./sceneStates";
-import { chartFamilyAvailable, getChartFamily } from "./families/registry";
+import {
+  chartFamilyAvailable,
+  chartLook,
+  getChartFamily,
+} from "./families/registry";
 import { buildAreaMarks } from "./marks/area";
 import {
   buildBarMarks,
@@ -123,12 +127,13 @@ import {
   timeScaleFor,
 } from "./timeAxis";
 import type { ChartTimeAxisModel } from "./timeAxis";
-import { CHART_LAYER_OPEN_BASES, chartHasLayers } from "./layerModel";
-import type {
-  CartesianLayerPlan,
-  ChartLayerDrawn,
-  PolarLayerDraw,
+import {
+  CHART_LAYER_OPEN_BASES,
+  chartHasLayers,
+  chartPartsMissing,
 } from "./layerModel";
+import type { ChartPlaceOf } from "./layerModel";
+import type { ChartLayerDrawn, PolarLayerDraw } from "./layerModel";
 import type { TickResult } from "./scales";
 import {
   buildBandTooltip,
@@ -520,7 +525,13 @@ export function withChartPropMetrics(
   metrics: ChartMetrics,
   props: Pick<
     ChartProps,
-    "chartType" | "lineWidth" | "dotRadius" | "zoomControls" | "rangePresets"
+    | "chartType"
+    | "lineWidth"
+    | "dotRadius"
+    | "zoomControls"
+    | "rangePresets"
+    | "liveMode"
+    | "livePause"
   >,
 ): ChartMetrics {
   const num = (v: unknown, lo: number, hi: number) =>
@@ -532,7 +543,7 @@ export function withChartPropMetrics(
   const dot =
     props.chartType === "scatter" ? num(props.dotRadius, 1, 20) : null;
   // ADR-352 Phase 3 — 구간 도구 줄의 자리 (그림 위 한 줄).
-  const tools = chartRangeToolsOn(props);
+  const tools = chartToolsOn(props);
   if (
     !tools &&
     (line === null || line === metrics.lineWidth) &&
@@ -580,6 +591,8 @@ export function computeChartScene(
      * scene 에 싣는다. Canvas 는 주지 않는다 (지금 그대로).
      */
     windowControl?: boolean;
+    /** ADR-352 Phase 4 — 축의 식을 scene 에 싣는다 (`ChartScene.place` — 대량 파일만 준다). */
+    place?: ChartPlaceOf;
   },
 ): ChartScene {
   const selecting =
@@ -642,6 +655,7 @@ function computeSceneOf(
     selectedKeys?: readonly string[];
     hiddenSeries?: readonly string[];
     windowControl?: boolean;
+    place?: ChartPlaceOf;
   },
   cells?: ChartSceneCell[],
 ): ChartScene {
@@ -717,20 +731,21 @@ function computeSceneOf(
       );
     return chartPendingScene(frame.size, frame.outer);
   }
-  // ADR-328 Phase 2 — 직교 레이어: 조립은 layers chunk (로드 전이면 상자만 — family 종류와 같다).
-  let layers: CartesianLayerPlan | undefined;
-  if (
-    chartHasLayers(props) &&
-    props.chartType !== "pie" &&
-    props.chartType !== "radial"
-  ) {
-    const plan = getChartFamily("layers")?.cartesianLayers;
-    if (!plan) {
-      const frame = chartFrame(size, metrics);
-      return chartPendingScene(frame.size, frame.outer);
-    }
-    layers = plan(props, rows, metrics, view?.hiddenSeries);
+  // ADR-328 Phase 2 · 352 Phase 4 — 직교 레이어의 조립과 마지막 값 · 증감 색 · 바탕 무늬는 켠 차트만 받는 chunk 다. 자리를
+  //   바꾸는 그림이라 받기 전에는 상자만 (family 종류와 같다).
+  if (chartPartsMissing(props).length > 0) {
+    const frame = chartFrame(size, metrics);
+    return chartPendingScene(frame.size, frame.outer);
   }
+  const layers =
+    chartHasLayers(props) && CHART_LAYER_OPEN_BASES.has(props.chartType)
+      ? getChartFamily("layers")?.cartesianLayers?.(
+          props,
+          rows,
+          metrics,
+          view?.hiddenSeries,
+        )
+      : undefined;
   // ADR-211 — 모델 층 (행 상한 · 예산 · 창) 은 DOM leg 와 같은 `resolveChartModel` 이다.
   //   Canvas 는 창 `start = 0` 을 정적으로 그린다 (빌더는 상호작용 표면이 아니다).
   const model = resolveChartModel(rows, props, {
@@ -1315,6 +1330,7 @@ function computeSceneOf(
     fontSize,
     seriesCount: metrics.seriesCount,
     dotRadius: metrics.pointRadius,
+    formatValue,
     referenceY: firstReferenceValue(presentation, "y"),
     ...referenceXAt(presentation, linearAxis?.scale),
   });
@@ -1484,6 +1500,17 @@ function computeSceneOf(
         );
         if (points) target.points = points;
       }
+    // ADR-352 Phase 4 — 증감 색: 가리킨 점 · 툴팁 줄도 그린 선과 같은 색.
+    const own = [...primarySeries(props, grid)][0];
+    if (props.trendColor === true && own !== undefined)
+      chartLook()?.paintTrendTargets(
+        props,
+        grid,
+        own,
+        stackMode,
+        banded.targets,
+        seriesLabel(grid.series[own]!),
+      );
     return { tooltip: props.showTooltip ? hover : null, ...banded };
   };
 
@@ -1517,6 +1544,25 @@ function computeSceneOf(
         ? layered.hover(hoverOf())
         : hoverOf()),
     empty: false,
+    ...(view?.place
+      ? {
+          place: view.place({
+            props,
+            grid,
+            along: timeAxis?.scale ?? linearAxis?.scale ?? null,
+            across: value,
+            formatValue,
+            ...(model.time && grid.positions
+              ? {
+                  pointLabel: resolveTimePointLabel(
+                    grid.positions,
+                    presentation,
+                  ),
+                }
+              : {}),
+          }),
+        }
+      : {}),
     ...(hoverLines && hoverLines.length > 0 ? { hoverLines } : {}),
     ...(hoverDim && hoverDim.length > 0 ? { hoverDim } : {}),
     ...(windowTrack ? { windowTrack } : {}),

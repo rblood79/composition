@@ -1,3 +1,4 @@
+import { peekChartFile } from "../../../../../../../packages/shared/src/components/chart/source/fileStore";
 import { referenceCellFields } from "../../../../../../../packages/shared/src/collections/referenceCells";
 import { viewRunReferences } from "../../../../../../../packages/shared/src/collections/view/evaluate";
 import { useCallback, useMemo, useState } from "react";
@@ -176,8 +177,14 @@ function CatalogRules({
       }
       // ADR-327 Phase 3 — a Chart not bound: its sample rows' columns.
       if (record && componentType === "Chart") {
+        // (ADR-352 Phase 4 — of a data file: the file's.)
+        const file = record.props.dataAsset
+          ? peekChartFile(String(record.props.dataAsset))
+          : undefined;
         const first = (
-          record.props.data as readonly ChartRow[] | undefined
+          file?.status === "ready"
+            ? file.rows
+            : (record.props.data as readonly ChartRow[] | undefined)
         )?.[0];
         return {
           ownerItems: {

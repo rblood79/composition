@@ -27,6 +27,8 @@ import { buildSelectionDotMarks, circlePath, neutralDotsFirst } from "./dots";
 import { fittedSizeRange } from "./sizeRange";
 export { SIZE_RANGE_DEFAULT } from "./sizeRange";
 import { linearFit } from "./fit";
+import { chartLook } from "../families/registry";
+import { primarySeries } from "./seriesDecor";
 import { bandCenter, seriesAxialPoints, splitRuns } from "./line";
 import { forecastFrom, resolveAnnotations } from "./annotations";
 import { chartBarOptions, chartBarSlots } from "./bar";
@@ -65,6 +67,9 @@ export interface SeriesExtraInput {
     | "colorBy"
     | "curve"
     | "endLabels"
+    | "currentValue"
+    | "trendColor"
+    | "highlight"
     | "sizeField"
     | "sizeRange"
     | "labelField"
@@ -93,6 +98,8 @@ export interface SeriesExtraInput {
   seriesCount: number;
   /** 산점도 점 기본 반지름 (`dotRadius`). */
   dotRadius: number;
+  /** 값의 글자 — 마지막 값 (`currentValue`) 의 숫자. */
+  formatValue: (raw: number) => string;
   /** 사분면 가로 기준 — 값 축 기준선의 첫 값 (없으면 y 평균). */
   referenceY?: number;
   /** 사분면 세로 기준 px — x 세로선의 첫 값 자리 (5단계 D5a, 없으면 x 평균). */
@@ -287,8 +294,10 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
       });
     });
   front.push(...neutralDotsFirst(outsideDots));
-  if (props.endLabels === true && orientation !== "horizontal") {
-    const ends: { si: number; x: number; y: number }[] = [];
+  const look = chartLook();
+  const current = look?.chartCurrentOn(props) ? look : null;
+  if ((props.endLabels === true || current) && orientation !== "horizontal") {
+    const ends: { si: number; x: number; y: number; raw: number }[] = [];
     // 누적 면은 띠의 끝 (0 에서 먼 경계 — 면의 선이 놓이는 곳) 을 가리킨다. 원래 값 위치에 두면 다른
     //   시리즈의 띠를 가리킨다.
     const ranges =
@@ -306,7 +315,7 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
           ? { along: last.along, across: value(stackRangeEdges(range).far) }
           : last,
       );
-      ends.push({ si, x: p.x, y: p.y });
+      ends.push({ si, x: p.x, y: p.y, raw: last.raw });
     });
     const ys = dodge(
       ends.map((e) => e.y),
@@ -314,17 +323,32 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
       plot.y + fontSize / 2,
       plot.y + plot.h - fontSize / 2,
     );
-    const x = plot.x + plot.w + input.axisRight + 6;
-    ends.forEach((e, k) =>
-      front.push({
-        kind: "text",
-        x: r2(x),
-        y: ys[k],
-        text: seriesLabel(grid.series[e.si]),
-        anchor: "start",
-        baseline: "middle",
-        role: "legend",
-      }),
+    const x =
+      plot.x +
+      plot.w +
+      input.axisRight +
+      (current ? current.currentValueGap(input.dotRadius) : 6);
+    front.push(
+      ...(current
+        ? current.currentEndMarks(
+            ends.map((e, k) => ({
+              ...e,
+              textX: x,
+              textY: ys[k]!,
+              text: seriesLabel(grid.series[e.si]),
+            })),
+            input,
+            primarySeries(props, grid),
+          )
+        : ends.map((e, k): Mark => ({
+            kind: "text",
+            x: r2(x),
+            y: ys[k],
+            text: seriesLabel(grid.series[e.si]),
+            anchor: "start",
+            baseline: "middle",
+            role: "legend",
+          }))),
     );
   }
   return { back, dots: null, front };

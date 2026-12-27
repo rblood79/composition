@@ -3413,6 +3413,9 @@ function ruleDom(
     const syncScope = context.runtime?.syncScopeOf?.(node.id);
     if (syncScope) rest.syncScope = syncScope;
   }
+  // ADR-352 Phase 4 — a Chart that shows rows of its own choosing tells them by its record.
+  if (type === "Chart" && (node.props.liveMode || node.props.dataAsset))
+    rest.recordId = node.id;
   // (A Breadcrumb draws its node tree — `delegatedDom` `breadcrumb`, ADR-256 Phase 5a.)
   // S2 TableView `renderActionBar` (부록 D.3 2단계, 2026-11-23): its ActionBar child is drawn beside
   //   the table in S2's wrapper (`CatalogActionBarHost`), not inside it.

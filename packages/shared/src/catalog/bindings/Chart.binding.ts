@@ -476,6 +476,17 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         visibleWhen: readingIs("bands"),
       },
+      bandColors: {
+        kind: "enum",
+        label: "Band Colors",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "rising", label: "High Is Bad" },
+          { value: "falling", label: "Low Is Bad" },
+        ],
+        visibleWhen: readingIs("bandColors"),
+      },
       independent: {
         kind: "boolean",
         label: "Independent Scale",
@@ -1345,6 +1356,30 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         visibleWhen: { all: [readingIs("endLabels"), VERTICAL] },
       },
+      // ADR-352 Phase 4 — 마지막 값 · 증감 색 · 바탕 무늬.
+      currentValue: {
+        kind: "boolean",
+        label: "Current Value",
+        section: "appearance",
+        visibleWhen: { all: [readingIs("currentValue"), VERTICAL] },
+      },
+      trendColor: {
+        kind: "boolean",
+        label: "Trend Color",
+        section: "appearance",
+        visibleWhen: readingIs("trendColor"),
+      },
+      plotPattern: {
+        kind: "enum",
+        label: "Plot Pattern",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "lines", label: "Stripes" },
+          { value: "dots", label: "Dots" },
+        ],
+        visibleWhen: readingIs("plotPattern"),
+      },
       // 막대 · 면 · 선 효과 (reaviz `Stripes` · `Glow` — 사용자 결정 2026-11-30, `marks/effects.ts`).
       fillPattern: {
         kind: "enum",
@@ -1627,6 +1662,52 @@ export const chartBinding: PrimitiveBinding = {
         label: "Range Buttons",
         section: "interaction",
         visibleWhen: readingIs("rangePresets"),
+      },
+      // ADR-352 Phase 4 — 실시간 (연결한 데이터의 주기 갱신을 어떻게 보일지 — 읽기는 collection 의 것).
+      liveMode: {
+        kind: "enum",
+        label: "Live Data",
+        section: "interaction",
+        options: [
+          { value: "none", label: "None" },
+          { value: "latest", label: "Latest Result" },
+          { value: "history", label: "Recent History" },
+        ],
+        visibleWhen: readingIs("liveMode"),
+      },
+      liveCount: {
+        kind: "number",
+        label: "History Count",
+        section: "interaction",
+        min: 2,
+        max: 100000,
+        visibleWhen: {
+          all: [readingIs("liveCount"), { key: "liveMode", equals: "history" }],
+        },
+      },
+      liveSeconds: {
+        kind: "number",
+        label: "History Seconds",
+        section: "interaction",
+        min: 1,
+        max: 86400,
+        visibleWhen: {
+          all: [
+            readingIs("liveSeconds"),
+            { key: "liveMode", equals: "history" },
+          ],
+        },
+      },
+      livePause: {
+        kind: "boolean",
+        label: "Pause Button",
+        section: "interaction",
+        visibleWhen: {
+          all: [
+            readingIs("livePause"),
+            { key: "liveMode", oneOf: ["latest", "history"] },
+          ],
+        },
       },
       cellWidth: {
         kind: "number",
@@ -1927,11 +2008,26 @@ export const chartBinding: PrimitiveBinding = {
         section: "collection",
         editorHidden: true,
       },
+      dataSource: {
+        kind: "string",
+        label: "Data State",
+        section: "collection",
+        editorHidden: true,
+      },
       dataNotice: {
         kind: "string",
         label: "Data Notice",
         section: "collection",
         editorHidden: true,
+      },
+      // ADR-352 Phase 4 — 저장한 데이터 파일 (`asset:sha256-…`). 있으면 표본 행 · 연결을 읽지 않는다. 패널은
+      //   `ChartDataFileControl`, 연결은 `chartDataFileCommand` (한 명령 — 연결 · 표본을 함께 뗀다).
+      dataAsset: {
+        kind: "asset-ref",
+        label: "Data File",
+        section: "collection",
+        editorHidden: true,
+        visibleWhen: { key: "chartType", oneOf: ["line", "scatter"] },
       },
       data: {
         kind: "items-manager",

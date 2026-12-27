@@ -3,7 +3,9 @@
  * 버튼을, Canvas 는 같은 자리에 같은 모양을 정지 상태로 그린다 (창 트랙과 같은 방식 — 빌더는 조작 표면이 아니다).
  */
 import {
+  chartHoldOn,
   chartRangeToolsOn,
+  chartToolsOn,
   chartSyncRangeRole,
   CHART_RANGE_TOOLS_ROW,
 } from "./brushKinds";
@@ -34,7 +36,7 @@ export function chartRangePresets(
 }
 
 export type ChartRangeTool =
-  "preset" | "all" | "in" | "out" | "pan" | "prev" | "next";
+  "preset" | "all" | "in" | "out" | "pan" | "prev" | "next" | "hold";
 
 export interface ChartRangeToolBox extends Rect {
   tool: ChartRangeTool;
@@ -61,6 +63,8 @@ type ToolProps = Pick<
   | "chartType"
   | "zoomControls"
   | "rangePresets"
+  | "liveMode"
+  | "livePause"
   | "dimensionScale"
   | "tooltipPin"
   | "showTooltip"
@@ -72,7 +76,8 @@ export function chartRangeToolBoxes(
   size: ChartSize,
   metrics: Pick<ChartMetrics, "padding" | "fontSize">,
 ): ChartRangeToolBox[] {
-  if (!chartRangeToolsOn(props)) return [];
+  if (!chartToolsOn(props)) return [];
+  const ranged = chartRangeToolsOn(props);
   const p = metrics.padding;
   const pad =
     typeof p === "number" ? { top: p, right: p, bottom: p, left: p } : p;
@@ -90,16 +95,18 @@ export function chartRangeToolBoxes(
     props.dimensionScale === "time" || props.chartType === "candlestick"
       ? "D"
       : "";
-  const presets = chartRangePresets(props).map((last) => ({
+  const presets = (ranged ? chartRangePresets(props) : []).map((last) => ({
     tool: "preset" as const,
     last,
     text: `${last}${unit}`,
   }));
   const fixed: { tool: ChartRangeTool; text: string; last?: number }[] = [
-    { tool: "all", text: "All" },
-    ...(props.zoomControls === true
+    ...(ranged ? [{ tool: "all" as const, text: "All" }] : []),
+    ...(ranged && props.zoomControls === true
       ? GLYPHS.map(([tool, text]) => ({ tool, text }))
       : []),
+    // (글자가 아니라 그린 글리프다 — `chartHoldGlyph`.)
+    ...(chartHoldOn(props) ? [{ tool: "hold" as const, text: "" }] : []),
   ];
   const widthOf = (list: readonly { text: string }[]) =>
     list.reduce((sum, own) => sum + wide(own.text) + TOOL_GAP, -TOOL_GAP);
@@ -114,6 +121,12 @@ export function chartRangeToolBoxes(
     return box;
   });
 }
+
+/** 멈춤 (세로 둘) · 따라가기 (세모) 의 글리프 — 가운데가 (x, y). DOM 버튼도 같은 path 를 긋는다. */
+export const chartHoldGlyph = (x: number, y: number, held = false): string =>
+  held
+    ? `M${r2(x - 2.5)},${r2(y - 4)} L${r2(x + 4)},${y} L${r2(x - 2.5)},${r2(y + 4)} Z`
+    : `M${r2(x - 2.5)},${r2(y - 4)} V${r2(y + 4)} M${r2(x + 2.5)},${r2(y - 4)} V${r2(y + 4)}`;
 
 /** 전체를 볼 때 쓸 수 없는 도구 (축소 · 양옆 이동) — 흐린 글리프. */
 const REST_OFF: Partial<
@@ -147,28 +160,38 @@ export function chartRangeToolMarks(
         strokeWidth: 1,
         ...(box.tool === "all" ? { fillRole: "grid" as const } : {}),
       },
-      ...(REST_OFF[box.tool]
+      ...(box.tool === "hold"
         ? [
             {
               kind: "path" as const,
-              d: REST_OFF[box.tool]!(x + w / 2, y + h / 2),
+              d: chartHoldGlyph(x + w / 2, y + h / 2),
               bbox: { x, y, w, h },
-              strokePaint: "neutral" as const,
-              strokeWidth: 1,
-              strokeOpacity: 0.5,
+              role: "axis" as const,
+              strokeWidth: 1.5,
             },
           ]
-        : [
-            {
-              kind: "text" as const,
-              x: r2(x + w / 2),
-              y: r2(y + h / 2),
-              text: box.text,
-              anchor: "middle" as const,
-              baseline: "middle" as const,
-              role: "tick" as const,
-            },
-          ]),
+        : REST_OFF[box.tool]
+          ? [
+              {
+                kind: "path" as const,
+                d: REST_OFF[box.tool]!(x + w / 2, y + h / 2),
+                bbox: { x, y, w, h },
+                strokePaint: "neutral" as const,
+                strokeWidth: 1,
+                strokeOpacity: 0.5,
+              },
+            ]
+          : [
+              {
+                kind: "text" as const,
+                x: r2(x + w / 2),
+                y: r2(y + h / 2),
+                text: box.text,
+                anchor: "middle" as const,
+                baseline: "middle" as const,
+                role: "tick" as const,
+              },
+            ]),
     ];
   });
 }
@@ -211,7 +234,7 @@ export function withRangeControlMarks(
   metrics: ChartMetrics,
 ): ChartScene {
   const overview = chartSyncRangeRole(props) === "overview";
-  if (scene.empty || !(overview || chartRangeToolsOn(props))) return scene;
+  if (scene.empty || !(overview || chartToolsOn(props))) return scene;
   return {
     ...scene,
     marks: [

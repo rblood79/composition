@@ -1,3 +1,7 @@
+import {
+  releaseCanvasChartFiles,
+  subscribeChartFiles,
+} from "../../../../../../../packages/shared/src/components/chart/source/fileStore";
 import { subscribeCalendarShapes } from "../../../catalogRuntime/eventCalendarShapeLoader";
 import { setCatalogImageSizeReader } from "../../../catalogRuntime/imageSizes";
 import { catalogDrawnBoxModel } from "../../../catalogRuntime/drawnBoxModel";
@@ -1359,6 +1363,12 @@ export function CatalogCanvas({
       sceneStale = true;
       scheduler.invalidate();
     });
+    // ADR-352 Phase 4: a Chart's data file was read (or could not be) — only the Charts that read it draw again.
+    const unsubscribeChartFiles = subscribeChartFiles((ref) => {
+      scene.imageLoaded(ref);
+      sceneStale = true;
+      scheduler.invalidate();
+    });
     const unsubscribeChartFamilies = subscribeChartFamilies(() => {
       scene.chartFamilyLoaded();
       sceneStale = true;
@@ -2195,6 +2205,8 @@ export function CatalogCanvas({
       setCatalogImageSizeReader(undefined);
       unsubscribeCalendarShapes();
       unsubscribeChartFamilies();
+      unsubscribeChartFiles();
+      releaseCanvasChartFiles();
       unsubscribeCompare();
       invalidateOverlayRef.current = undefined;
       spacingCommitRef.current = undefined;

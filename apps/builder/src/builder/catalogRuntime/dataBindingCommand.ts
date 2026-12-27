@@ -549,8 +549,18 @@ export const catalogBindingCommand = (
       }
       run(hierarchyListReset(reader, stage, target.id, binding));
       // ADR-312 Decision 10 — Chart 는 원천 (보기의 결과 schema · 해제면 표본) 에 역할을 맞춘다 (같은 step).
-      if (type === "Chart")
+      if (type === "Chart") {
+        // (ADR-352 Phase 4 — a connection takes the place of the Chart's data file.)
+        const held = stage.getEntry(target.id);
+        if (binding && held?.kind === "node" && held.props.dataAsset)
+          run(
+            setFields({
+              targets: [target],
+              props: { dataAsset: { kind: "remove" } },
+            }),
+          );
         run(chartBindingRolesCommand(stage, target.id, binding));
+      }
       if (!binding) {
         run(clearRowTemplates(target.id));
         continue;

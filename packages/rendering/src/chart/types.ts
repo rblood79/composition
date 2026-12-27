@@ -87,7 +87,9 @@ export type ChartFamilyId =
   // 2026-12-01 — Map (나라 경계 데이터가 큰 chunk 라 따로).
   | "geo"
   // 차트 종류가 아니다 — 직교 · radar 차트에 얹는 표식 레이어의 조립 (레이어가 있는 차트만 받는다, ADR-352 Phase 2).
-  | "layers";
+  | "layers"
+  // 이것도 종류가 아니다 — 마지막 값 · 증감 색 · 바탕 무늬 (`marks/live.ts`, 켠 차트만 받는다 — ADR-352 Phase 4).
+  | "look";
 
 /**
  * ADR-306 — 새 종류 → family. 첫 화면 번들에 드는 것은 이 표와 등록 기구뿐이다 (사용자 결정 2 —
@@ -514,6 +516,11 @@ export interface ChartProps {
   arcWidthValue?: number;
   /** 구간 경계값 (gauge — valueMin 과 valueMax 사이만 쓴다). 패널 목록 칸의 숫자 글자도 받는다. */
   bands?: readonly (number | string)[];
+  /**
+   * ADR-352 Phase 4 — 값의 색 = 값이 든 구간 (gauge — `bands` 로 나눈다). `rising` 은 큰 값이, `falling` 은 작은 값이
+   * 나쁜 쪽이다. 미지정 = accent.
+   */
+  bandColors?: "none" | "rising" | "falling";
   /** 행마다 축 범위를 따로 (bullet, 기본 true). */
   independent?: boolean;
   /** 정렬 (dumbbell 기본 descending — 이후 값 순). */
@@ -781,6 +788,13 @@ export interface ChartProps {
   upperFields?: readonly string[];
   /** 선 끝에 시리즈 이름 (line · area). */
   endLabels?: boolean;
+  // ── ADR-352 Phase 4 — 실시간 화면의 모양 (미지정 = 지금 그림).
+  /** 마지막 값을 끝 점 · 가로선 · 숫자로 보인다 (line · area 세로). */
+  currentValue?: boolean;
+  /** 선 · 면의 색 = 마지막 값이 바로 앞 값보다 오름 · 내림 · 같음 (line · area, 누적 아님 · 강조 시리즈). */
+  trendColor?: boolean;
+  /** 그림 영역의 바탕 무늬 — 네 변으로 갈수록 옅다 (line · area · bar). */
+  plotPattern?: ChartPlotPattern;
   /**
    * 막대 · 면의 채우기 무늬 (bar · area, 기본 solid) — `stripes` 는 45° 빗금 (1px 선 · 4px 간격) 에만 칠이
    * 남는다 (reaviz `Mask` + `Stripes` — 사용자 결정 2026-11-30). 빗금 위 칠은 gradient 그대로.
@@ -939,6 +953,14 @@ export interface ChartProps {
   rangePresets?: readonly string[];
   /** heatmap 의 칸 폭 (px). 열이 넘치면 줄이지 않고 가로로 넘긴다 — 행 이름은 제자리에 남는다. */
   cellWidth?: number;
+  // ── ADR-352 Phase 4 — 실시간 (Preview · Publish 의 실행 상태를 켜는 설정, 비면 지금 그대로).
+  /** 연결한 데이터가 주기로 바뀔 때 — `latest` 는 받은 최신 결과, `history` 는 받은 것을 쌓은 최근 이력을 보인다. */
+  liveMode?: ChartLiveMode;
+  /** 이력의 개수 · 기간 (초) 상한 — 먼저 닿는 쪽으로 자른다. */
+  liveCount?: number;
+  liveSeconds?: number;
+  /** 화면을 멈추고 다시 따라가는 버튼. */
+  livePause?: boolean;
   /** 넘긴 heatmap 의 첫 열 — DOM host 의 뷰 상태 (저장하지 않는다). */
   firstColumn?: number;
 }
@@ -972,8 +994,12 @@ export interface ChartAnnotation {
   y?: number | string;
   yEnd?: number | string;
   label?: string;
+  /** 구간 (`band`) 의 채움 — 비면 옅은 면, `lines` 는 빗금 (ADR-352 Phase 4). */
+  pattern?: "lines";
 }
 
+export type ChartPlotPattern = "none" | "lines" | "dots";
+export type ChartLiveMode = "none" | "latest" | "history";
 export type ChartBandFrom = "start" | "forecast";
 export type ChartBrush = "none" | "select" | "zoom";
 export type ChartSyncRangeRole = "none" | "detail" | "overview";
@@ -1665,7 +1691,23 @@ export interface TooltipScene {
   center: { x: number; y: number; outer: number; inner: number } | null;
 }
 
+/** ADR-352 Phase 4 — 그린 축의 식 (`view.place` 일 때만): 줄이기 전의 원행을 같은 자리 · 같은 글자로 옮긴다. */
+export interface ChartPlace {
+  along: (position: number) => number;
+  across: (value: number) => number;
+  formatValue: (value: number) => string;
+  pointLabel?: (time: number) => string;
+  /** 그린 계열 — 숨긴 것은 없다. */
+  series: readonly {
+    key: string;
+    label: string;
+    series: number;
+    paint?: ChartPaintRole;
+  }[];
+}
+
 export interface ChartScene {
+  place?: ChartPlace;
   size: ChartSize;
   /** 마크가 그려지는 영역 (축·범례를 뺀 나머지) */
   plot: Rect;

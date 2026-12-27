@@ -6,6 +6,7 @@
  * 열과 집계 이름 — F14), 아니면 표본 행의 열. 행을 읽는 경로 (`catalogBoundRows` — HC7) 는 건드리지 않는다: 순수한
  * schema 계산이다. 맞추는 규칙은 rendering 의 `reconcileChartRoles` 하나다.
  */
+import { peekChartFile } from "../../../../../packages/shared/src/components/chart/source/fileStore";
 import {
   chartColumnTypeOfField,
   chartColumnsOfRows,
@@ -174,6 +175,8 @@ export function chartBindingRolesCommand(
   reader: CatalogReader,
   nodeId: string,
   binding: DataBindingRef | undefined,
+  /** ADR-352 Phase 4 — 원천이 데이터 파일이다: 그 파일의 열. */
+  file?: readonly ChartSourceColumn[],
 ): CatalogCommand | undefined {
   const entry = reader.getEntry(nodeId as never) as NodeEntry | undefined;
   if (entry?.kind !== "node") return undefined;
@@ -193,9 +196,37 @@ export function chartBindingRolesCommand(
   const base: Record<string, unknown> = { ...current, chartType };
   // 해제해도 원본이 연결돼 있으면 표본이 아니라 원본의 표를 읽는다.
   const source = binding ?? inheritedBinding(reader, entry);
+  // ADR-352 Phase 4 — 물려받은 데이터 파일로 돌아간다. 아직 읽지 않았으면 열을 모른다: 자기 역할을 지워 원본의 역할로 읽는다.
+  const kept =
+    binding || file
+      ? undefined
+      : readPropSource(
+          reader,
+          { kind: "node", id: nodeId as never },
+          "dataAsset",
+        ).value;
+  if (kept) {
+    const held = peekChartFile(String(kept));
+    if (held.status === "ready") file = chartColumnsOfRows(held.rows);
+    else {
+      const own = [...CHART_ROLE_KEYS, "dimensionScale"].filter(
+        (key) => key in entry.props,
+      );
+      return own.length
+        ? setFields({
+            targets: [{ kind: "node", id: nodeId as never }],
+            props: Object.fromEntries(
+              own.map((key) => [key, { kind: "remove" as const }]),
+            ),
+            label: "Unbind data",
+          })
+        : undefined;
+    }
+  }
   let columns: ChartSourceColumn[] | undefined;
   let sample: Record<string, unknown> | undefined;
-  if (source) {
+  if (file) columns = [...file];
+  else if (source) {
     // (ADR-338 — 참조를 따라 읽는 열은 작성자가 고른다: 지금 가리키는 것만 두고 자동 지정에는 쓰지 않는다.)
     const held = new Set(chartFieldRefs(current));
     columns = chartBindingColumns(reader, source)?.filter(
@@ -245,6 +276,8 @@ export function chartBindingRolesCommand(
     columns,
     ...(sample ? { sample } : {}),
   });
+  // (파일의 선은 시간 축으로만 그린다 — `buildChartLargeIndex`.)
+  if (file && chartType === "line") patch.dimensionScale = "time";
   const props: Record<
     string,
     { kind: "set"; value: never } | { kind: "remove" }

@@ -160,7 +160,7 @@ function run(
   const document: CatalogDocument = {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 114,
+    libraryContractVersion: 115,
     revision: 0,
     projectId,
     rootId: projectId,

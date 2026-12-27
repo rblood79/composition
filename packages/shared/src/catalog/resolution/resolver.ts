@@ -568,6 +568,11 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
    * ADR-343 — a failed batch gives every related list a `failed` notice.
    */
   readonly notice?: "refused" | "failed" | "loading" | "incomplete";
+  /**
+   * ADR-352 Phase 4 — the question a Chart asks, its request and conditions (another's rows are not its history),
+   * under a line on its answer: `stale` (not come yet) · `failed` (asked again, refused) · none.
+   */
+  readonly source?: string;
   /** ADR-284 — the binding's view result (absent = no view). */
   readonly view?: CatalogViewResultMeta;
   /**
@@ -1842,6 +1847,8 @@ const structuralParent = (
 };
 type InstanceRoot = {
   props: Props;
+  /** ADR-352 Phase 4 — the instance position holds a connection of its own (the Canvas reads no rows of it). */
+  bound?: boolean;
   visual: Values;
   sizing: Record<string, number | null>;
   /** Authored layout of the instance position (template node / patch), over the root's rules. */
@@ -3411,7 +3418,7 @@ export function resolveCatalogNode(
     sizing: Readonly<Record<string, number | null>>,
     layout: Readonly<Record<string, string>> = {},
     paint: Pick<InstanceRoot, "fills" | "fillSizing"> = {},
-    from: Pick<InstanceRoot, "origin" | "stateRules" | "shown"> = {},
+    from: Pick<InstanceRoot, "origin" | "stateRules" | "shown" | "bound"> = {},
   ): InstanceRoot => {
     const root: InstanceRoot = {
       props: {},
@@ -4918,6 +4925,7 @@ export function resolveCatalogNode(
             instancePaint(node, layers),
             {
               origin: node.definitionId,
+              bound: !!node.binding,
               stateRules: node.stateRules ? [node.stateRules] : [],
               shown: switchedOn,
             },
@@ -5859,6 +5867,17 @@ export function resolveCatalogNode(
       props.loadingState = ownLoading;
       if (failedNotice(ownRows)) props.dataNotice = "failed";
     }
+    // (ADR-352 Phase 4 — a Chart's rows · connection · data file are one source: the nearest layer that names one wins.
+    //  A copy connected to a collection draws it, not the file its main reads.)
+    if (
+      props.dataAsset &&
+      !wroteKey(patch?.props, "dataAsset") &&
+      (wroteKey(patch?.props, "data") ||
+        (root &&
+          root.props.dataAsset === undefined &&
+          (root.bound || root.props.data !== undefined)))
+    )
+      delete props.dataAsset;
     if (rowing?.records) {
       props.data = rowing.records.map(
         (record) => record.values,
@@ -5870,6 +5889,9 @@ export function resolveCatalogNode(
       ) as unknown as PropValue;
       // (ADR-327 Decision 9 — rows not known to be the query's whole: the Chart says so.)
       if (rowing.records.notice) props.dataNotice = rowing.records.notice;
+      // (ADR-352 Phase 4 — a live Chart tells a refresh of the same request from another question.)
+      if (props.liveMode && props.liveMode !== "none")
+        props.dataSource = rowing.records.source ?? "";
       // (ADR-341 Phase 4 — what the data fields say of folding their values: a blocked · unit-paired ·
       //  default-aggregate measure, for the Chart's grid cells and its budget — one model, both legs.)
       const fields = rowing.records.fields;
@@ -6381,6 +6403,8 @@ export function resolveCatalogNode(
                 templatePaint,
                 {
                   origin: template.definitionId,
+                  bound:
+                    root?.bound || ("kind" in template && !!template.binding),
                   stateRules: [
                     ...(template.stateRules ? [template.stateRules] : []),
                     ...receivedStateRules,

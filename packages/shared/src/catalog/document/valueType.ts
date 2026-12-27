@@ -64,6 +64,10 @@ export function scalarFitsType(
   return type !== undefined && typeof value === type;
 }
 
+/** ADR-352 Phase 4 — a stored project file's reference; an address, a path or a data URL is not one. */
+export const catalogAssetRefFits = (value: unknown): value is string =>
+  typeof value === "string" && /^asset:sha256-[0-9a-f]{64}$/.test(value);
+
 /**
  * A prop value against its declared value type — one rule for the document validator (`graph.ts`),
  * the library (`library.ts`) and rule defaults: a typed duration only where `calendarDuration` is
@@ -72,6 +76,8 @@ export function scalarFitsType(
  */
 export function catalogPropValueFits(value: unknown, type: string): boolean {
   // (ADR-284 Phase 6 — a variable's value fits any prop: it is read when the record resolves.)
+  // (ADR-352 Phase 4 — not a stored file's: its bytes are kept by the reference the document holds.)
+  if (type === "assetRef") return catalogAssetRefFits(value);
   if (isPropVar(value)) return true;
   if (type === "labeledValue") return catalogLabeledValueFits(value);
   if (type === "labeledFormat") return catalogLabeledFormatFits(value);

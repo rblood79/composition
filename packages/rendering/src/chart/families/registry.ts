@@ -29,6 +29,7 @@ const LOADERS: Partial<Record<ChartFamilyId, Loader>> = {
   network: () => import("./network").then((module) => module.networkFamily),
   layers: () => import("./layers").then((module) => module.layersFamily),
   geo: () => import("./geo").then((module) => module.geoFamily),
+  look: () => import("./look").then((module) => module.lookFamily),
 };
 
 const loaded = new Map<ChartFamilyId, ChartFamily>();
@@ -51,6 +52,9 @@ export function chartFamilyAvailable(id: ChartFamilyId): boolean {
 export function getChartFamily(id: ChartFamilyId): ChartFamily | undefined {
   return loaded.get(id);
 }
+
+/** 마지막 값 · 증감 색 · 바탕 무늬의 그림 — 켠 차트가 없으면 받지 않아 undefined 다. */
+export const chartLook = () => loaded.get("look")?.look;
 
 /** 마지막 로드 실패 (다시 시도하면 지워진다). */
 export function chartFamilyError(id: ChartFamilyId): unknown {

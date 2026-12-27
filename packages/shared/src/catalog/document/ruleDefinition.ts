@@ -110,6 +110,7 @@ export const PROP_KIND_VALUE_TYPE: Readonly<
   "filter-presets": "filterPresets",
   "chart-layers": "chartLayers",
   "chart-tooltip-fields": "chartTooltipFields",
+  "asset-ref": "assetRef",
 };
 
 /** A registered prop default that fits its typed slot (structured kinds: an array of that shape). */

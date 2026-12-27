@@ -297,6 +297,8 @@ export function useChartZoom(
   rowsKey: string,
   resetKey: string,
   props: ChartProps,
+  /** ADR-352 Phase 4 — 원행의 인덱스가 이미 낸 축 (대량 파일). 행을 거르지 않는다 — 구간은 인덱스가 자른다. */
+  given?: ChartRangeAxis,
 ) {
   const role = chartSyncRangeRole(props);
   const group = chartSyncGroup(props);
@@ -310,10 +312,11 @@ export function useChartZoom(
   const used =
     group !== "" || chartBrushMode(props) !== null || chartRangeToolsOn(props);
   const axis = useMemo<ChartRangeAxis | null>(
-    () => (used ? chartRangeAxis(rows, props) : null),
+    () => (used ? (given ?? chartRangeAxis(rows, props)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       used,
+      given,
       rowsKey,
       props.dimension,
       props.dimensionScale,
@@ -335,7 +338,7 @@ export function useChartZoom(
   const zoomKey = range && role !== "overview" ? JSON.stringify(range) : "";
   // 남긴 행과 그 원본 번호를 함께 둔다 — 같은 내용의 새 배열이 와도 (행 객체가 달라진다) 짝이 어긋나지 않는다.
   const kept = useMemo(() => {
-    if (!zoomKey || !axis || !range) return null;
+    if (!zoomKey || !axis || !range || given) return null;
     const at = chartRangeRows(axis, range);
     return { at, rows: at.map((r) => rows[r]!) };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -42,6 +42,9 @@ const BEFORE = [
   "dataNotice",
   "dataFieldRules",
   "data",
+  // ADR-352 Phase 4 — 데이터 파일 (contract 115).
+  "dataAsset",
+  "dataSource",
   "orientation",
   "stackType",
   "curve",
@@ -93,6 +96,7 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "arcWidth",
         "arcWidthValue",
         "bands",
+        "bandColors",
         "independent",
         "sort",
         "includeZero",
@@ -204,6 +208,14 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "zoomControls",
         "rangePresets",
         "cellWidth",
+        // ADR-352 Phase 4 — 실시간 · 마지막 값 · 바탕 무늬 (contract 115).
+        "liveMode",
+        "liveCount",
+        "liveSeconds",
+        "livePause",
+        "currentValue",
+        "trendColor",
+        "plotPattern",
         // 막대 · 면 · 선 효과 (reaviz `Stripes` · `Glow` — 사용자 결정 2026-11-30).
         "fillPattern",
         "glow",

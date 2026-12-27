@@ -173,6 +173,25 @@ export const ChartAnnotationControls = memo(function ChartAnnotationControls({
                 />
               </div>
             ) : null}
+            {item.type === "band" ? (
+              // ADR-352 Phase 4 — 구간의 빗금 채움.
+              <div className="fieldset-row chart-annotation-row">
+                <PropertySelect
+                  label={t("chart.annotationFill")}
+                  value={item.pattern ?? "solid"}
+                  options={[
+                    { value: "solid", label: t("chart.annotationSolid") },
+                    { value: "lines", label: t("chart.annotationLines") },
+                  ]}
+                  translateOptions={false}
+                  onChange={(value) =>
+                    update(index, {
+                      pattern: value === "lines" ? "lines" : undefined,
+                    })
+                  }
+                />
+              </div>
+            ) : null}
           </div>
         );
       })}

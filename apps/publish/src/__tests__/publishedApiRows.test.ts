@@ -230,6 +230,38 @@ describe("published app — API collections", () => {
   });
 });
 
+describe("ADR-352 G4b — a session let go", () => {
+  it("takes no answer that comes after it: the rows it showed stay, nobody is told", async () => {
+    const answers: (() => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) =>
+            answers.push(() =>
+              done(
+                new Response(
+                  JSON.stringify({ items: [{ id: "late", name: "LATE" }] }),
+                  { headers: { "content-type": "application/json" } },
+                ),
+              ),
+            ),
+          ),
+      ),
+    );
+    const { document, library } = await publication([
+      collection("slow"),
+      endpoint("slow"),
+    ]);
+    const session = published(document, library);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    session.dispose();
+    answers[0]!();
+    await settle();
+    expect(names(session, "slow")).not.toContain("LATE");
+  });
+});
+
 describe("Builder Preview session — the Builder loads", () => {
   it("does not load a plain endpoint's collection and shows what the Builder has (sample rows)", async () => {
     const requests = server();

@@ -829,6 +829,12 @@ const LENGTH_TOKEN_FIELDS: ReadonlySet<string> = new Set([
   "columnGap",
 ]);
 
+const twoDataSources = (
+  props: Readonly<Record<string, { kind?: unknown }>> | undefined,
+  binding?: unknown,
+): boolean =>
+  props?.dataAsset?.kind === "set" && (!!binding || props.data?.kind === "set");
+
 export class CatalogGraph {
   private readonly table = new Map<string, CatalogEntry>();
   private readonly viewEntries = new Map<string, () => NodeEntry>();
@@ -2013,6 +2019,10 @@ export class CatalogGraph {
         !CATALOG_DATA_DISABLED_TYPES.has(found.name.split("/")[0]!)
       )
         throw new CatalogValidationError("OPTIONS_TYPE_UNSUPPORTED", entry.id);
+      // ADR-352 Phase 4 — a data file is a Chart's whole source: beside sample rows or a connection of
+      // its own nobody could say which is drawn. (The origin's sample is not the node's own write.)
+      if (twoDataSources(entry.props, entry.binding))
+        throw new CatalogValidationError("DATA_SOURCE_CONFLICT", entry.id);
       if (colorError)
         throw new CatalogValidationError(
           "PROP_COMBINATION_MISMATCH",
@@ -2061,6 +2071,8 @@ export class CatalogGraph {
               RICH_TEXT_HOST_TYPES.has(foundTarget.name.split("/")[0]),
               foundTarget.name.split("/")[0],
             );
+          if (twoDataSources(override.props))
+            throw new CatalogValidationError("DATA_SOURCE_CONFLICT", entry.id);
           if (override.props)
             this.validatePropChoices(override.props, targetDef, get, entry.id);
           if (override.props)

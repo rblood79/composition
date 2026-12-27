@@ -1367,6 +1367,22 @@ export interface TranslationKeys {
     addAnnotation: string;
     removeAnnotation: string;
     annotationMaxHint: string;
+    // ADR-352 Phase 4 — 데이터 파일
+    annotationFill: string;
+    annotationSolid: string;
+    annotationLines: string;
+    dataFile: string;
+    dataFileChoose: string;
+    dataFileReplace: string;
+    dataFileRemove: string;
+    dataFileConnect: string;
+    dataFileCancel: string;
+    dataFileRows: string;
+    dataFileColumns: string;
+    dataFilePublic: string;
+    dataFileNeedsDate: string;
+    dataFileFailed: string;
+    pasteFileMissing: string;
   };
   itemsManager: {
     total: string;

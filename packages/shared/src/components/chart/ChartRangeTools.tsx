@@ -28,6 +28,7 @@ import {
   chartRangeToolBoxes,
   CHART_OVERVIEW_HANDLE,
   CHART_RANGE_TOOL_RADIUS,
+  chartHoldGlyph,
   chartZoomRange,
   sameChartRange,
   type ChartMetrics,
@@ -42,6 +43,7 @@ import type {
   ChartView,
   chartScenePoint,
 } from "./chartInteraction";
+import type { ChartHold } from "./source/chartSource";
 import {
   attachChartPanZoom,
   attachChartRangeEscape,
@@ -64,6 +66,8 @@ const STRINGS = {
     start: (v: Vars) => `Range start, ${v?.at}`,
     end: (v: Vars) => `Range end, ${v?.at}`,
     outside: "No data in the selected range",
+    hold: "Pause updates",
+    resume: "Follow updates",
   },
   "ko-KR": {
     tools: "차트 구간",
@@ -79,6 +83,8 @@ const STRINGS = {
     start: (v: Vars) => `구간 시작, ${v?.at}`,
     end: (v: Vars) => `구간 끝, ${v?.at}`,
     outside: "선택한 구간에 데이터가 없습니다",
+    hold: "갱신 멈추기",
+    resume: "최신으로",
   },
 };
 
@@ -94,6 +100,8 @@ export interface ChartRangeToolsProps {
   pointOf: typeof chartScenePoint;
   plot: Rect;
   horizontal: boolean;
+  /** 멈춤 (ADR-352 Phase 4). */
+  hold?: ChartHold;
   /** 개요 — 그린 범주의 자리 · 이름과 지금 구간. */
   overview?: {
     centers: readonly number[];
@@ -148,6 +156,7 @@ export function ChartRangeTools({
   plot,
   horizontal,
   overview,
+  hold,
 }: ChartRangeToolsProps) {
   const strings = useLocalizedStringFormatter(
     STRINGS,
@@ -288,6 +297,34 @@ export function ChartRangeTools({
           >
             {box.text}
           </ToggleButton>
+        );
+      case "hold":
+        return (
+          <Button
+            key={box.tool}
+            data-chart-range-tool={box.tool}
+            data-held={hold?.held || undefined}
+            aria-label={strings.format(hold?.held ? "resume" : "hold")}
+            isDisabled={!hold}
+            onPress={() => hold?.toggle()}
+            style={(state) =>
+              toolStyle(box, { ...state, isSelected: hold?.held === true })
+            }
+          >
+            <svg
+              aria-hidden="true"
+              width={12}
+              height={12}
+              style={{ display: "block", margin: "auto" }}
+            >
+              <path
+                d={chartHoldGlyph(6, 6, hold?.held)}
+                fill={hold?.held ? "currentColor" : "none"}
+                stroke="currentColor"
+                strokeWidth={1.5}
+              />
+            </svg>
+          </Button>
         );
       case "all":
         return (

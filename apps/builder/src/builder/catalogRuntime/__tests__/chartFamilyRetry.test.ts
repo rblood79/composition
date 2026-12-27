@@ -29,14 +29,17 @@ describe("ADR-306 — Canvas family 로드 재시도", () => {
         ? Promise.reject(new Error("offline"))
         : Promise.resolve(categoryFamilyForTest());
     });
-    ensureChartFamily("funnel");
+    ensureChartFamily({ chartType: "funnel" });
     await flush();
     expect(calls).toBe(1);
-    ensureChartFamily("funnel", Date.now() + 1_000);
+    ensureChartFamily({ chartType: "funnel" }, Date.now() + 1_000);
     await flush();
     expect(calls).toBe(1);
     fail = false;
-    ensureChartFamily("funnel", Date.now() + CHART_FAMILY_RETRY_MS + 1);
+    ensureChartFamily(
+      { chartType: "funnel" },
+      Date.now() + CHART_FAMILY_RETRY_MS + 1,
+    );
     await flush();
     expect(calls).toBe(2);
     expect(getChartFamily("category")).toBeDefined();

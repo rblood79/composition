@@ -17,12 +17,12 @@ import type { ChartProps as SpecChartProps } from "@composition/rendering";
 import {
   CHART_DEFAULT_PROPS,
   CHART_FAMILY_PROP_KEYS,
-  chartFamilyAvailable,
   chartFamilyEpoch,
   chartFamilyError,
   chartFamilyNeeded,
+  chartPartsMissing,
   chartKindOf,
-  getChartFamily,
+  chartLiveMode,
   loadChartFamily,
   pickChartFamilyProps,
   chartMetricFontSize,
@@ -53,6 +53,7 @@ import {
 } from "../hooks/useCollectionData";
 
 import type { DataBinding } from "../types";
+import type { ChartViewProps } from "./chart/source/chartSource";
 
 import { useComponentStrings } from "../i18n";
 import {
@@ -226,8 +227,47 @@ const CHART_NAMES_KO: Readonly<Record<string, string>> = {
   map: "지도",
 };
 
+// ADR-352 Phase 4 — 그릴 행을 따로 정하는 차트만 받는 chunk.
+const sources = () => import("./chart/source/chartSources");
+const ChartLive = React.lazy(() =>
+  sources().then((module) => ({ default: module.ChartLive })),
+);
+const ChartFile = React.lazy(() =>
+  sources().then((module) => ({ default: module.ChartFile })),
+);
+
+/** 데이터 파일 · 실시간을 켠 차트는 보이는 판본을 앞에서 고르고, 나머지는 받은 행을 그대로 그린다. */
 export function Chart(input: ChartProps): React.ReactElement {
-  const [props, ref] = useContextProps(input, input.ref ?? null, ChartContext);
+  if (input.dataAsset)
+    return (
+      <React.Suspense
+        fallback={
+          <ChartView
+            {...input}
+            data={[]}
+            dataBinding={undefined}
+            source={{ rowsKey: "", viewKey: "", wait: "loading" }}
+          />
+        }
+      >
+        <ChartFile View={ChartView} input={input} asset={input.dataAsset} />
+      </React.Suspense>
+    );
+  if (chartLiveMode(input as unknown as SpecChartProps) === null)
+    return <ChartView {...input} />;
+  return (
+    <React.Suspense fallback={<ChartView {...input} />}>
+      <ChartLive View={ChartView} input={input} />
+    </React.Suspense>
+  );
+}
+
+function ChartView(input: ChartViewProps): React.ReactElement {
+  const [props, ref] = useContextProps(
+    input,
+    input.ref ?? null,
+    ChartContext,
+  ) as [ChartViewProps, React.RefObject<HTMLDivElement | null>];
   const state = useChartState(props);
   const {
     isAnimationActive,
@@ -279,6 +319,10 @@ export function Chart(input: ChartProps): React.ReactElement {
     dataKeys,
     dataFieldRules,
     dataNotice,
+    dataSource: _dataSource,
+    dataAsset: _dataAsset,
+    recordId: _recordId,
+    source,
     selectionMode,
     selectedKeys,
     defaultSelectedKeys,
@@ -322,18 +366,16 @@ export function Chart(input: ChartProps): React.ReactElement {
     chartFamilyEpoch,
   );
   // (chunk 가 없는 family 는 기다릴 것이 없다 — scene 이 설정 오류를 그린다, Canvas 와 같은 결과.)
-  const familyReady =
-    familyId === null ||
-    getChartFamily(familyId) !== undefined ||
-    !chartFamilyAvailable(familyId);
-  const familyFailed =
-    familyId !== null &&
-    !familyReady &&
-    chartFamilyError(familyId) !== undefined;
+  const missing = chartPartsMissing({ ...familyProps, chartType });
+  const familyReady = missing.length === 0;
+  const familyFailed = missing.some((id) => chartFamilyError(id) !== undefined);
+  const loadParts = () => {
+    for (const id of missing) void loadChartFamily(id).catch(() => undefined);
+  };
   React.useEffect(() => {
-    if (familyId && !familyReady && !familyFailed)
-      void loadChartFamily(familyId).catch(() => undefined);
-  }, [familyId, familyReady, familyFailed]);
+    if (!familyFailed) loadParts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 빠진 이름의 글자가 목록을 덮는다
+  }, [missing.join(), familyFailed]);
   const { size: box, ref: boxRef } = useBoxSize();
   const rootRef = React.useMemo(() => mergeRefs(ref, boxRef), [ref, boxRef]);
 
@@ -560,8 +602,9 @@ export function Chart(input: ChartProps): React.ReactElement {
     alertProps,
   } = useChart(props, chartProps.chartType);
   const label = rootProps["aria-label"];
-  const status =
-    dataBinding && loading
+  const status = source?.wait
+    ? source.wait
+    : dataBinding && loading
       ? "loading"
       : dataBinding && error
         ? "error"
@@ -631,7 +674,8 @@ export function Chart(input: ChartProps): React.ReactElement {
       style: { position: "relative", ...renderProps.style },
       children: (
         <>
-          {dataNotice && (
+          {source?.look}
+          {(dataNotice || source?.says) && !source?.wait && (
             // ADR-327 사용자 결정 2 — rows short of the query's whole, said on the run screen (the Canvas
             //   draws the authored rows — as the loading state, a designed asymmetry). The Chart's own
             //   text colour and axis size (rule `chart.metrics.fontSize`).
@@ -641,17 +685,23 @@ export function Chart(input: ChartProps): React.ReactElement {
               style={{
                 position: "absolute",
                 // (The legend row's free end — the plot's marks start above it.)
-                insetInlineEnd: 8,
-                insetBlockEnd: 4,
+                // (ADR-352 Phase 4 — a live Chart's line is the tool row's free start: its axis fills the end.)
+                ...(source?.says
+                  ? { insetInlineStart: 12, insetBlockStart: 12 }
+                  : { insetInlineEnd: 8, insetBlockEnd: 4 }),
                 fontSize: axisFontSize,
                 pointerEvents: "none",
                 zIndex: 1,
               }}
             >
-              {strings(CHART_DATA_NOTICES[dataNotice])}
+              {source?.says ?? strings(CHART_DATA_NOTICES[dataNotice!])}
             </div>
           )}
-          {status === "error" ? (
+          {source?.wait ? (
+            <div {...(status === "error" ? alertProps : statusProps)}>
+              {source.says ?? "Loading…"}
+            </div>
+          ) : status === "error" ? (
             <div {...alertProps}>
               {error}
               {asPropertyBinding(dataBinding)?.source !== "dataTable" && (
@@ -665,13 +715,7 @@ export function Chart(input: ChartProps): React.ReactElement {
           ) : familyFailed ? (
             <div {...alertProps}>
               Chart failed to load
-              <button
-                type="button"
-                onClick={() => {
-                  if (familyId)
-                    void loadChartFamily(familyId).catch(() => undefined);
-                }}
-              >
+              <button type="button" onClick={loadParts}>
                 Retry
               </button>
             </div>
@@ -709,6 +753,7 @@ export function Chart(input: ChartProps): React.ReactElement {
                   {...(toggle ? { legendToggle: toggle } : {})}
                   {...(syncScope ? { syncScope } : {})}
                   {...(reports ? { reports } : {})}
+                  {...(source ? { source } : {})}
                 />
               </div>
             </React.Suspense>

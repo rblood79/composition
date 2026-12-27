@@ -1502,7 +1502,7 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
         if (!record) return undefined;
         // (ADR-327 Decision 5 — a Chart's items are its drawn marks', not the collection's rows.)
         if (record.ruleId === "Chart")
-          return catalogChartItems(record.props, keys);
+          return catalogChartItems(record.props, keys, id);
         const collectionId = collectionOf();
         return collectionId ? itemsByKeys(collectionId, keys) : undefined;
       },

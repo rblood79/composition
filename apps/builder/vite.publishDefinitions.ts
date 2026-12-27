@@ -68,12 +68,12 @@ interface AstNode {
 }
 
 /** What only the Builder's Property panel reads of a prop's contract (`outputs/inspectorFields.ts`). */
-const PANEL_ONLY = new Set(["section", "visibleWhen"]);
+const PANEL_ONLY = new Set(["label", "section", "visibleWhen", "step", "unit"]);
 
 /**
  * A binding module without the Property panel's part of its contracts (an object with a `kind`): Publish shows no panel, and
  * the whole definition data is one of its largest files. The names a contract is checked by (`kind` · `options` · defaults)
- * stay. (ADR-352 Phase 3 — the Chart's options took the full palette over ADR-353's limit.)
+ * stay. (ADR-352 Phase 3 · 4 — the Chart's options took the full palette over ADR-353's limit.)
  */
 export function withoutPanelContracts(code: string, ast: unknown): string {
   const cuts: [number, number][] = [];
@@ -92,9 +92,16 @@ export function withoutPanelContracts(code: string, ast: unknown): string {
           ? (key?.name ?? key?.value)
           : undefined;
       };
-      if (properties.some((own) => nameOf(own) === "kind"))
+      const names = new Set(properties.map(nameOf));
+      // (An option's `visibleWhen` too — the panel offers it or not; a stored value is valid either way.)
+      const only = names.has("kind")
+        ? PANEL_ONLY
+        : names.has("value") && names.has("label")
+          ? new Set(["visibleWhen"])
+          : null;
+      if (only)
         properties.forEach((own, index) => {
-          if (!PANEL_ONLY.has(String(nameOf(own)))) return;
+          if (!only.has(String(nameOf(own)))) return;
           // (Up to the next property — its comma goes with it; the last one takes the text before the brace.)
           cuts.push([own.start, properties[index + 1]?.start ?? node.end - 1]);
         });
@@ -132,7 +139,7 @@ export function publishBindingContracts(): Plugin {
  * the origin library as modules — measured 2026-12-27). A document whose bundles add up to more takes that chunk
  * (`publishFirstLoad.build.test.ts` keeps this near the built chunk's size).
  */
-export const WHOLE_DEFINITION_BYTES = 90_000;
+export const WHOLE_DEFINITION_BYTES = 86_000;
 
 interface GeneratedData {
   table: { ids: string[]; bundles: number[] } & Record<string, unknown>;

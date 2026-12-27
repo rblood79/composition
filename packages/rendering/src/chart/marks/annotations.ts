@@ -27,6 +27,7 @@ import type {
 import { CHART_ANNOTATIONS_MAX, CHART_ANNOTATION_TYPES } from "../types";
 import { linearFit } from "./fit";
 import { circlePath } from "./dots";
+import { chartLook } from "../families/registry";
 
 /** 읽을 수 있는 주석 칸인가 — 객체이고 아는 종류 (패널 편집기도 같은 판정). */
 export function isChartAnnotation(item: unknown): item is ChartAnnotation {
@@ -282,17 +283,20 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
   const inward = (c: number, k: number) => (horizontal ? c - k : c + k); // 세로: 위 → 아래로, 가로: 오른쪽 → 왼쪽으로
   const under: Mark[] = [];
   const over: Mark[] = [];
-  const shade = (a0: number, a1: number) => {
+  const shade = (a0: number, a1: number, pattern?: "lines") => {
     const xa = clampA(a0);
     const xb = clampA(a1);
     if (xb - xa < 0.5) return;
-    under.push({
-      kind: "rect",
-      ...rect(xa, xb, Math.min(top, bottom), Math.max(top, bottom)),
-      seriesIndex: 0,
-      fillPaint: "neutral",
-      fillOpacity: 0.12,
-    });
+    const area = rect(xa, xb, Math.min(top, bottom), Math.max(top, bottom));
+    under.push(
+      (pattern && chartLook()?.bandPatternMark(area)) || {
+        kind: "rect",
+        ...area,
+        seriesIndex: 0,
+        fillPaint: "neutral",
+        fillOpacity: 0.12,
+      },
+    );
   };
   const xRange = (a?: string, b?: string): [number, number] | null => {
     if (a === undefined || b === undefined) return null;
@@ -327,13 +331,16 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
       const yb = value(y1);
       const c0 = clampC(Math.min(ya, yb));
       const c1 = clampC(Math.max(ya, yb));
-      under.push({
-        kind: "rect",
-        ...rect(axis.lo, axis.hi, c0, c1),
-        seriesIndex: 0,
-        fillPaint: "accent",
-        fillOpacity: 0.1,
-      });
+      const area = rect(axis.lo, axis.hi, c0, c1);
+      under.push(
+        (a.pattern && chartLook()?.bandPatternMark(area)) || {
+          kind: "rect",
+          ...area,
+          seriesIndex: 0,
+          fillPaint: "accent",
+          fillOpacity: 0.1,
+        },
+      );
       for (const c of [c0, c1])
         under.push(
           line(
@@ -357,7 +364,7 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
       // 범주 · 날짜 구간 — neutral 음영.
       const r = xRange(x, xEnd ?? x);
       if (!r) return;
-      shade(r[0], r[1]);
+      shade(r[0], r[1], a.pattern);
       if (a.label)
         over.push(
           text(

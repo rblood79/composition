@@ -16,6 +16,7 @@ import {
   primarySeries,
   chartBrushMode,
   chartRangeToolsOn,
+  chartToolsOn,
   chartRowsRange,
   chartSyncGroup,
   chartSelecting,
@@ -225,6 +226,7 @@ import {
 } from "./chartInteraction";
 import { ChartHoverTooltip, ChartPinButton } from "./chartDetailLazy";
 import { ChartBand, ChartLinked, ChartRangeControls } from "./chartRangeLazy";
+import type { ChartSourceView } from "./source/chartSource";
 import type { ChartSyncScope } from "./chartSync";
 import { chartWindowResetKey, useChartWindow } from "./chartWindow";
 import type { RenderChartWindowTrack } from "./windowTrack";
@@ -691,7 +693,7 @@ export function RechartsChart(
   const chart = (
     <ChartGlowContext.Provider value={glow}>
       {/* ADR-328 Phase 3 — 레이어가 있는 직교 Chart 도 scene host 가 그린다 (Canvas 와 같은 scene). */}
-      {chartFamilyNeeded(input.props) !== null ? (
+      {chartFamilyNeeded(input.props) !== null || input.source?.large ? (
         <FamilySceneHost
           renderWindowTrack={input.renderWindowTrack}
           props={input.props}
@@ -707,6 +709,7 @@ export function RechartsChart(
           {...(input.legendToggle ? { legendToggle: input.legendToggle } : {})}
           {...(input.syncScope ? { syncScope: input.syncScope } : {})}
           {...(input.reports ? { reports: input.reports } : {})}
+          {...(input.source ? { source: input.source } : {})}
         />
       ) : (
         <SeriesRechartsChart {...input} />
@@ -759,6 +762,7 @@ function SeriesRechartsChart({
   legendToggle,
   syncScope,
   reports,
+  source,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -791,9 +795,12 @@ function SeriesRechartsChart({
   syncScope?: ChartSyncScope;
   /** ADR-352 Phase 3 — 이름 붙인 상태가 읽는 가리킨 값 · 구간. */
   reports?: ChartReports;
+  /** ADR-352 Phase 4 — 앞에서 고른 판본의 행이다 (실시간). */
+  source?: ChartSourceView;
 }) {
   // postMessage가 같은 배열 내용을 재전송해도 Recharts의 animation identity를 유지한다.
-  const rowsKey = useMemo(() => JSON.stringify(rows), [rows]);
+  const given = source?.rowsKey;
+  const rowsKey = useMemo(() => given ?? JSON.stringify(rows), [given, rows]);
   // ADR-312 Decision 8 — 값이 없는 역할은 기본 열 이름 (scene · 모델과 같은 함수 — 이 leg 가 props 를 직접 읽는
   //   자리도 같은 값을 본다). 행은 내용 (`rowsKey`) 으로 본다 — 같은 내용의 새 배열에 새 props 를 내면 모델 ·
   //   animation 이 다시 돈다 (채울 역할이 있을 때만 드러난다 — 원본 template 이 역할 값을 들지 않는다).
@@ -828,10 +835,13 @@ function SeriesRechartsChart({
   //   데이터 identity · 차트 종류 · dataMode · overflow 가 바뀌면 0 으로 reset — 결정적 문자열 키로
   //   판정한다 (memo 참조 동일성은 성능 힌트지 의미 보증이 아니다). `size` 만 바뀌면 모델의 clamp
   //   (`clampWindowStart`) 가 자리를 맞춘다.
-  const resetKey = chartWindowResetKey(props, rowsKey);
+  const resetKey = chartWindowResetKey(props, source?.viewKey ?? rowsKey);
   //   ADR-216: `[start, end]` — end 는 뷰 상태 (미지정 = start + fitEff, 211 과 같은 창); 최소 창·
   //   resize 는 모델의 `clampWindowRange` 가 맞춘다. (ADR-328 Phase 3 — scene host 와 같은 hook.)
-  const { windowStart, windowEnd, setWindow } = useChartWindow(resetKey);
+  const { windowStart, windowEnd, setWindow } = useChartWindow(
+    resetKey,
+    source?.window,
+  );
   // ADR-306 Phase 6 — 범위 선택 확대: 고른 범주의 행만 남긴다 (뷰 상태 — 저장하지 않고, 데이터 · 종류가
   //   바뀌면 `resetKey` 로 풀린다).
   const zoom = useChartZoom(rows, rowsKey, resetKey, props);
@@ -910,9 +920,10 @@ function SeriesRechartsChart({
     animationDuration,
     animationEasing,
   } = resolveChartAnimation(props);
+  const still = source?.still === true;
   const animation = useMemo(
     () => ({
-      isAnimationActive: isAnimationActive && !reducedMotion,
+      isAnimationActive: isAnimationActive && !reducedMotion && !still,
       animationBegin,
       animationDuration,
       animationEasing,
@@ -923,6 +934,7 @@ function SeriesRechartsChart({
       animationDuration,
       animationEasing,
       reducedMotion,
+      still,
     ],
   );
   // ADR-217 — 기준선 마크 (scene 과 같은 `buildReferenceLineMarks` · 같은 값 스케일). `back` 은
@@ -1431,6 +1443,7 @@ function SeriesRechartsChart({
     selection,
     () => brush.range !== null && brush.range !== undefined,
     props.tooltipPin === true && props.showTooltip,
+    source?.refind,
   );
   const target = pointing.target;
   const detail = { props, rows: viewRows, targets };
@@ -1628,6 +1641,7 @@ function SeriesRechartsChart({
       fontSize,
       seriesCount: metrics.seriesCount,
       dotRadius: metrics.pointRadius,
+      formatValue,
       referenceY: firstReferenceValue(presentation, "y"),
       ...referenceXAt(presentation, linearAxis?.scale),
     });
@@ -3029,6 +3043,7 @@ function SeriesRechartsChart({
     props.centerLabel,
     props.connectNulls,
     props.endLabels,
+    props.currentValue,
     props.sizeField,
     props.labelField,
     props.fit,
@@ -3440,7 +3455,7 @@ function SeriesRechartsChart({
   // (도구 줄이 「All」 을 가진다 — 없으면 떠 있는 버튼이 모서리에 선다.)
   const resetFloats = zoom.zoomed && !chartRangeToolsOn(props);
   const controls =
-    overview || zoom.zoomed || chartRangeToolsOn(props) ? (
+    overview || zoom.zoomed || chartToolsOn(props) ? (
       <ChartRangeControls
         view={zoom}
         props={props}
@@ -3448,6 +3463,7 @@ function SeriesRechartsChart({
         metrics={metrics}
         surface={surfaceEl}
         pointOf={chartScenePoint}
+        {...(source?.hold ? { hold: source.hold } : {})}
         plot={plot}
         horizontal={horizontal}
         {...(overview

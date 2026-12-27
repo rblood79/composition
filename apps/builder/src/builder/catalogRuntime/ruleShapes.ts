@@ -1,3 +1,4 @@
+import { chartFileDrawing } from "./chartFileDrawing";
 import { edgePixels } from "./boxModel";
 import { catalogOtpInputShapes } from "./otpInputShapes";
 import { isGanttPart } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
@@ -56,13 +57,11 @@ import {
 } from "../../../../../packages/shared/src/catalog/document/pickerTrigger";
 import {
   buildCatalogShapes,
-  chartFamilyAvailable,
   chartFamilyError,
-  chartFamilyNeeded,
+  chartPartsMissing,
   composeCatalogShapes,
   cssVarToTokenRef,
   DEFAULT_SANS_STACK,
-  getChartFamily,
   getSkiaPrimitive,
   getSkiaPrimitiveMode,
   loadChartFamily,
@@ -1011,23 +1010,20 @@ export const CHART_FAMILY_RETRY_MS = 15_000;
 const chartFamilyFailedAt = new Map<string, number>();
 
 export function ensureChartFamily(
-  chartType: unknown,
+  props: Parameters<typeof chartPartsMissing>[0],
   now: number = Date.now(),
-  /** ADR-328 — 레이어가 있는 직교 Chart 는 조립이 든 `layers` chunk 가 필요하다. */
-  layers?: unknown,
 ): void {
-  const family = chartFamilyNeeded({ chartType, layers });
-  if (!family || getChartFamily(family) || !chartFamilyAvailable(family))
-    return;
-  if (chartFamilyError(family) !== undefined) {
-    const failedAt = chartFamilyFailedAt.get(family) ?? now;
-    chartFamilyFailedAt.set(family, failedAt);
-    if (now - failedAt < CHART_FAMILY_RETRY_MS) return;
+  for (const family of chartPartsMissing(props)) {
+    if (chartFamilyError(family) !== undefined) {
+      const failedAt = chartFamilyFailedAt.get(family) ?? now;
+      chartFamilyFailedAt.set(family, failedAt);
+      if (now - failedAt < CHART_FAMILY_RETRY_MS) continue;
+    }
+    chartFamilyFailedAt.delete(family);
+    void loadChartFamily(family).catch(() => {
+      chartFamilyFailedAt.set(family, Date.now());
+    });
   }
-  chartFamilyFailedAt.delete(family);
-  void loadChartFamily(family).catch(() => {
-    chartFamilyFailedAt.set(family, Date.now());
-  });
 }
 
 function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
@@ -1053,6 +1049,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     // 칸 안 이름표의 바탕 — 칸 아래 화면 색 (composition root 파생, `chartInkBase.ts`).
     const inkBase = input.node.derivedProps?._inkBase;
     if (typeof inkBase === "string") props._inkBase = inkBase;
+    if (props.dataAsset) props._chartFile = chartFileDrawing(props);
   }
   if (type === "EventCalendarView" || isGanttPart(input.node.props))
     return (
@@ -1066,8 +1063,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
         (ref) => resolveToken(ref, input.theme ?? "light") as string,
       ) ?? []
     );
-  if (type === "Chart")
-    ensureChartFamily(props.chartType, undefined, props.layers);
+  if (type === "Chart") ensureChartFamily(props);
   const binding = getPrimitiveBinding(type)?.skiaPrimitive;
   const keys = binding ? (Array.isArray(binding) ? binding : [binding]) : [];
   for (const key of keys) {

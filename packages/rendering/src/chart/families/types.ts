@@ -38,6 +38,8 @@ export interface ChartFamily {
    * (`[key, ["base"]]` 는 벗긴 것) 를 돌려준다.
    */
   layerItems?: ChartLayerItems;
+  /** ADR-352 Phase 4 — 마지막 값 · 증감 색 · 바탕 무늬의 그림 (`look` 만). */
+  look?: typeof import("../marks/live");
 }
 
 export type ChartLayerItems = (

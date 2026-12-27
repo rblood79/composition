@@ -1,6 +1,6 @@
 /** ADR-352 Phase 3 — 두 DOM host 가 같이 쓰는 구간 도구 · 연동의 입구. 켠 차트만 chunk 를 받는다. */
 import { lazy, Suspense, type ComponentProps } from "react";
-import { chartRangeToolsOn, chartSyncGroup } from "@composition/rendering";
+import { chartSyncGroup, chartToolsOn } from "@composition/rendering";
 import type { ChartLinkProps } from "./ChartLink";
 import type { ChartRangeToolsProps } from "./ChartRangeTools";
 
@@ -19,9 +19,7 @@ export function ChartBand(input: ComponentProps<typeof Marks>) {
 }
 
 export function ChartRangeControls(input: ChartRangeToolsProps) {
-  return input.overview ||
-    input.view.zoomed ||
-    chartRangeToolsOn(input.props) ? (
+  return input.overview || input.view.zoomed || chartToolsOn(input.props) ? (
     <Suspense fallback={null}>
       <Tools {...input} />
     </Suspense>

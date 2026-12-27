@@ -43,3 +43,25 @@ export function chartDrawnTargets(
 ): readonly ChartTarget[] | undefined {
   return drawn.get(rows);
 }
+
+/**
+ * ADR-352 Phase 4 — the rows a Chart shows when they are not its record's (a paused revision, a
+ * kept history, a data file): held by the Chart's record while it is mounted, so `!item` reads what
+ * the viewer sees and two Charts of one source never answer for each other.
+ */
+export interface ChartShown {
+  rows: readonly ChartRow[];
+  dataKeys?: readonly string[];
+  /** Every row is a mark to pick, though not each is drawn (a large file). */
+  whole?: boolean;
+}
+const shownBy = new Map<string, ChartShown>();
+
+export function rememberChartShown(id: string, shown: ChartShown): () => void {
+  shownBy.set(id, shown);
+  return () => {
+    if (shownBy.get(id) === shown) shownBy.delete(id);
+  };
+}
+export const chartShown = (id: string): ChartShown | undefined =>
+  shownBy.get(id);

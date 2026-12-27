@@ -68,6 +68,11 @@ function notifyImageLoaded(url: string): void {
 /** `readImagesOf` 안에서 `getSkImage` 가 조회한 URL (hit · miss 모두). */
 let imageReads: Set<string> | undefined;
 
+/** 이미지가 아닌 파일의 조회 (ADR-352 — 차트 데이터 파일) — 받으면 같은 길로 그 요소만 다시 그린다. */
+export function noteImageRead(url: string): void {
+  imageReads?.add(url);
+}
+
 /**
  * `build` 가 조회한 이미지 URL 을 함께 돌려준다 — node data 를 만드는 동안의 조회가 그 요소의 이미지다.
  * miss 인 fill 층은 node data 에서 빠지므로 (`imageFillItemToSkia` → null) 결과에서 URL 을 복구할 수 없다.

@@ -8,18 +8,30 @@ import type { LegendEntry } from "./legend";
 import type { ChartModel } from "./model";
 import type { BandScale, LinearScale } from "./scales";
 import type { SeriesGrid } from "./series";
+import { chartFamilyAvailable, getChartFamily } from "./families/registry";
 import { chartFamilyOf } from "./types";
 import type { ChartFamilyId } from "./types";
 import type {
   AxisScene,
   ChartDiagnostic,
   ChartMetrics,
+  ChartPlace,
   ChartProps,
   ChartRow,
   ChartScene,
   Mark,
   Rect,
 } from "./types";
+
+/** ADR-352 Phase 4 — 대량 파일이 scene 에 주는 것: 그린 축의 식으로 원행의 자리 (`ChartPlace`) 를 만든다. */
+export type ChartPlaceOf = (at: {
+  props: ChartProps;
+  grid: SeriesGrid;
+  along: ((position: number) => number) | null;
+  across: (value: number) => number;
+  formatValue: (value: number) => string;
+  pointLabel?: (time: number) => string;
+}) => ChartPlace | undefined;
 
 /** 레이어가 모델 · layout 에 주는 것 — 값 범위 · 범례 · 범주 배치 · 둘째 값 축. */
 export interface ChartLayerModel {
@@ -152,3 +164,37 @@ export function chartFamilyNeeded(props: {
       : null)
   );
 }
+
+/** 마지막 값 · 증감 색 · 구간색 · 바탕 무늬 가운데 켠 것이 있는가 (`families/look.ts`). */
+const chartLookNeeded = (
+  props: Pick<
+    ChartProps,
+    "currentValue" | "trendColor" | "plotPattern" | "bandColors" | "annotations"
+  >,
+): boolean =>
+  props.currentValue === true ||
+  props.trendColor === true ||
+  (props.plotPattern ?? "none") !== "none" ||
+  (props.bandColors ?? "none") !== "none" ||
+  (Array.isArray(props.annotations) &&
+    props.annotations.some((item) => item?.pattern === "lines"));
+
+/** 그리기 전에 받을 chunk 전부 — 로드를 거는 두 곳이 읽는다. host 를 고르는 판정은 `chartFamilyNeeded` 다. */
+export function chartPartsNeeded(
+  props: Parameters<typeof chartFamilyNeeded>[0] &
+    Parameters<typeof chartLookNeeded>[0],
+): ChartFamilyId[] {
+  const family = chartFamilyNeeded(props);
+  return [
+    ...(family ? [family] : []),
+    ...(chartLookNeeded(props) ? (["look"] as const) : []),
+  ];
+}
+
+/** 아직 받지 못한 chunk (이 build 에 없는 것은 기다리지 않는다). */
+export const chartPartsMissing = (
+  props: Parameters<typeof chartPartsNeeded>[0],
+): ChartFamilyId[] =>
+  chartPartsNeeded(props).filter(
+    (id) => chartFamilyAvailable(id) && !getChartFamily(id),
+  );

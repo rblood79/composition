@@ -3,7 +3,12 @@
  * 때만 쓰는 값 (아이콘 · 검색어 · 기본값 · 프리셋 · 표본) 은 `authoring.ts` 이고 Publish 는 그 파일을 받지 않는다
  * (ADR-353 크기 한도 — 게이트 `chartKinds.test.ts`).
  */
-import { CHART_BRUSH_TYPES, CHART_SYNC_TYPES } from "./brushKinds";
+import {
+  CHART_BRUSH_TYPES,
+  CHART_HISTORY_TYPES,
+  CHART_LIVE_TYPES,
+  CHART_SYNC_TYPES,
+} from "./brushKinds";
 import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
 import {
   CHART_AXIS_BADGE_TYPES,
@@ -33,7 +38,10 @@ import type {
 
 export {
   chartBrushMode,
+  chartHoldOn,
+  chartLiveMode,
   chartRangeToolsOn,
+  chartToolsOn,
   chartSyncGroup,
   chartSyncRangeRole,
 } from "./brushKinds";
@@ -92,6 +100,8 @@ const LINE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "includeZero",
   "connectNulls",
   "endLabels",
+  "currentValue",
+  "trendColor",
   ...ANNOTATION_OPTIONS,
   "signColors",
   "baseline",
@@ -252,6 +262,16 @@ function commonOptions(
       : []),
     ...(CHART_SYNC_TYPES.has(row.chartType)
       ? (["syncId", "syncRange"] as const)
+      : []),
+    // ADR-352 Phase 4 — 실시간 · 바탕 무늬.
+    ...(CHART_LIVE_TYPES.has(row.chartType)
+      ? (["liveMode", "livePause"] as const)
+      : []),
+    ...(CHART_HISTORY_TYPES.has(row.chartType)
+      ? (["liveCount", "liveSeconds"] as const)
+      : []),
+    ...(["line", "area", "bar"].includes(row.chartType)
+      ? (["plotPattern"] as const)
       : []),
     ...(row.chartType === "heatmap" ? (["cellWidth"] as const) : []),
     // ADR-352 Phase 1-C — 가리킴 표시 · 툴팁 자리 (미지정 = 지금 표시). 읽는 종류는 `hoverKinds.ts` 한 곳 — scene ·
@@ -426,6 +446,7 @@ export const CHART_KINDS: readonly ChartKind[] = [
     "shape",
     ...ARC_WIDTH_OPTIONS,
     "bands",
+    "bandColors",
     // reaviz `RadialGaugeArc` `cornerRadius` (2026-12-01).
     "cornerRadius",
     // reaviz `RadialGauge` `startAngle` · `endAngle` — 모양 Custom Angle 일 때 (4단계 D4d).

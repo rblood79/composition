@@ -15,6 +15,9 @@
  * 설계: docs/adr/design/142-starter-spec-component-system-cutover-breakdown.md §3 (`skiaPrimitive`)
  */
 
+import { chartFrame } from "../chart/frame";
+import { chartEmptyScene } from "../chart/sceneStates";
+import type { ChartLargeIndex } from "../chart/largeRows";
 import {
   CATALOG_COLOR_CHECKER,
   CATALOG_COLOR_CONTROL_OUTLINE,
@@ -64,6 +67,7 @@ import {
   withChartPropMetrics,
   withRangeControlMarks,
   computeChartScene,
+  computeLargeChartScene,
   pickChartFamilyProps,
   r2,
   resolveChartMetrics,
@@ -3260,13 +3264,20 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     ...pickChartFamilyProps(props),
   };
   // (ADR-352 Phase 3 — 구간 도구 줄 · 개요 손잡이의 정지한 모양은 Canvas 만 그린다: DOM 은 같은 자리에 RAC 요소다.)
+  // (ADR-352 Phase 4 — 데이터 파일: 줄인 원행을 그린다. 아직 · 끝내 없으면 그 까닭만 — 표본으로 대신하지 않는다.)
+  const file = props._chartFile as
+    { index: ChartLargeIndex } | { text: string } | undefined;
+  const box = hint?.size ?? { width, height };
   const scene = withRangeControlMarks(
-    computeChartScene(
-      chartProps,
-      rows,
-      hint?.size ?? { width, height },
-      metrics,
-    ),
+    !file
+      ? computeChartScene(chartProps, rows, box, metrics)
+      : "index" in file
+        ? computeLargeChartScene(chartProps, file.index, box, metrics)
+        : chartEmptyScene(
+            chartFrame(box, metrics).size,
+            chartFrame(box, metrics).outer,
+            file.text,
+          ),
     // (작성한 툴팁 값 — 상세 고정 버튼의 자리를 DOM 과 같게 비운다. 위의 scene 은 hover 가 없어 끈 값이다.)
     {
       ...chartProps,

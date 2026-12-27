@@ -5,6 +5,7 @@
  * ours (the user copied something else since) pastes nothing, as before. A denied or missing
  * clipboard API falls back to the in-app copy.
  */
+import { useToastStore } from "../stores/toast";
 import type { CatalogClipboard } from "../../../../../packages/shared/src/catalog/commands/structure";
 
 export const CATALOG_CLIPBOARD_PREFIX = "composition-catalog-clipboard/1\n";
@@ -85,7 +86,24 @@ export async function readCatalogClipboardFromSystem(): Promise<
   const api = globalThis.navigator?.clipboard;
   if (!api?.readText) return undefined;
   try {
-    return parseCatalogClipboard(await api.readText()) ?? null;
+    const text = await api.readText();
+    const copied = parseCatalogClipboard(text);
+    if (!copied) return null;
+    // (ADR-235 §3.1 — the files it refers to are here, or it is not pasted: no broken reference.)
+    const refs = text.match(/asset:sha256-[0-9a-f]{64}/g);
+    if (refs) {
+      const { prepareAssetReferences } =
+        await import("../../lib/assets/assetStore");
+      try {
+        await prepareAssetReferences(new Set(refs));
+      } catch {
+        useToastStore.getState().showToast("error", "chart.pasteFileMissing", {
+          messageKey: "chart.pasteFileMissing",
+        });
+        return null;
+      }
+    }
+    return copied;
   } catch {
     return undefined;
   }

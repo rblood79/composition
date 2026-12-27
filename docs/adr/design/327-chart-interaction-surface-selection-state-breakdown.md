@@ -166,9 +166,11 @@ RAC 에 Chart 가 없어 사용자 컴포넌트 Chart 의 그림 영역 요소 �
 
 6. **구간 입력** (`zoomControls` · `syncRange: overview` — ADR-352 Phase 3, 승인된 breakdown §3 「P3 범위 지원 플롯」): 직접 등록하는 입력은 `chart/chartPanZoom.ts` 한 곳이다. (a) 휠 — `zoomControls` 를 켜고 초점과 포인터가 모두 그림 영역 안일 때 Ctrl / Cmd + 휠만 확대 · 축소로 소비한다. 기본 휠과 나머지는 브라우저에 남긴다. (b) 끌기 — 이동 모드에서, 또는 개요의 구간 안에서 누른 주 포인터가 4 CSS px 이상 움직이면 구간을 옮긴다. 누른 시점에 이동과 범위 선택 중 하나가 갖는다. (c) 끄는 동안의 Escape 만 document capture 단계에서 소비해 누른 때의 구간으로 되돌린다. pointercancel · 캡처 상실도 같다. (d) 도구 줄 · 개요 손잡이에 초점이 있을 때의 Escape — 구간이 있으면 전체로 되돌리고, 없으면 바깥 층에 남긴다. 새 속성 · role 은 없다. 버튼 줄 · 기간 버튼 · 개요의 두 손잡이 (`chart/ChartRangeTools.tsx`) 는 RAC `Toolbar` · `Button` · `ToggleButton` · `Slider` 이고 listbox 밖의 형제다 — 예외가 아니다. 1 ~ 5 의 누르기는 누른 점에서 가장 멀리 간 거리가 4 CSS px 미만일 때만이다 (3.9 는 누르기, 4 는 취소). 구간을 정한 Enter 의 반복은 표식을 실행하지 않는다. 표의 연결 (`runtime/tableChartSync.ts`) 은 행의 pointerover · focusin 을 읽기만 하고 `data-sync-active` 하나를 쓴다 — role · `aria-*` · 키는 쓰지 않는다.
 
+7. **데이터 파일의 그림 영역** (`dataAsset` — ADR-352 Phase 4, 승인된 breakdown §4 G4c): 원행이 많아 대상을 미리 만들지 않는 차트는 `chart/source/useLargePointing.tsx` 가 `useChartTargets` 대신 같은 요소에 1 ~ 3 · 5 와 **같은 속성 · 키 · 포인터**를 준다. 더하는 것은 없다. 다른 점은 둘이다 — option 은 가리킨 하나만 내고 (고른 것은 그림 위의 점으로 보인다), `aria-posinset` · `aria-setsize` 는 부분이 아니라 원행의 자리를 센다. 멈춤 버튼 (`livePause`) 은 6 의 도구 줄에 있는 RAC `Button` 이다 — 예외가 아니다.
+
 그대로 두는 것: `tabIndex` · `aria-label` · 툴팁 (`role="status"`) · 범위 선택 · 확대의 키 · 포인터 · 「Show all」 Button · 창 Slider. 표식마다 DOM 요소를 만들지 않는다. 이 목록을 넘는 구현은 규칙 위반이다. RAC 가 Chart 를 내면 이 예외를 지우고 RAC 것을 쓴다.
 
-대조 게이트: `packages/shared/src/components/chart/__tests__/adr327D1List.static.test.ts` — hook 의 `role` · `aria-*` · 키 · 포인터 handler 가 이 목록과 같고, 두 host 는 지켜 둔 것 (`aria-label` · `aria-hidden` · `aria-describedby` · 툴팁 `role="status"`) 밖의 속성을 쓰지 않는다.
+대조 게이트: `packages/shared/src/components/chart/__tests__/adr327D1List.static.test.ts` — 두 hook 의 `role` · `aria-*` · 키 · 포인터 handler 가 이 목록과 같고, 두 host 는 지켜 둔 것 (`aria-label` · `aria-hidden` · `aria-describedby` · 툴팁 `role="status"`) 밖의 속성을 쓰지 않는다.
 
 ## 7. Phase
 

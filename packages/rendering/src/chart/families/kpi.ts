@@ -41,6 +41,7 @@ import type {
   Rect,
   TextMark,
 } from "../types";
+import { chartLook } from "./registry";
 import type { ChartFamily } from "./types";
 import { SAMPLES } from "./kpiSamples";
 import {
@@ -279,6 +280,9 @@ function drawGauge(
   const full = sweep >= 360;
   const inner = Math.max(0, radius - thickness);
   const at = (frac: number) => start + sweep * frac;
+  const paint =
+    chartLook()?.gaugeBandPaint(props.bandColors, model.value, model.bands) ??
+    "accent";
   const marks: Mark[] = [];
   // 값 툴팁의 히트 고리 (도 · 반지름) — 그린 모양과 같게: 호 모양은 값 호 (값이 없으면 트랙), 눈금 모양은 첫 눈금 ~
   //   마지막 켜진 눈금 (둥근 끝 · 굵기 포함 — 눈금 사이 틈은 막대의 범주 띠처럼 한 띠로 잡는다). Codex 판독 둘.
@@ -325,7 +329,7 @@ function drawGauge(
         // 값까지 옅게 → 진하게 (색 진행).
         ...(lit
           ? {
-              paint: "accent" as const,
+              paint,
               opacity: r2(0.45 + (0.55 * t) / model.frac),
               brighten: [id],
             }
@@ -381,7 +385,7 @@ function drawGauge(
           corner,
         ),
         bbox: box,
-        fillPaint: "accent",
+        fillPaint: paint,
         fillRule: "evenodd",
       });
   }
@@ -489,7 +493,7 @@ function drawGauge(
 
   const name = title || label || (fieldKey(props.metric) ?? "Value");
   const entries: ChartTarget["entries"][number][] = [
-    { label: "Current", text: input.formatValue(model.value), paint: "accent" },
+    { label: "Current", text: input.formatValue(model.value), paint },
   ];
   if (Number.isFinite(model.target)) {
     entries.push({ label: "Target", text: input.formatValue(model.target) });

@@ -725,13 +725,60 @@ function positionAncestors(
   return [...names, ...nodeAncestors(reader, owner.id)];
 }
 
+/**
+ * ADR-352 Phase 4 — a Chart's sample rows · connection · data file are one source, the nearest layer's that names one
+ * (the resolver's rule): whether that is not a file.
+ */
+function namesRows(reader: CatalogReader, target: EditTarget): boolean {
+  type Writes = Readonly<Record<string, { kind: string }>> | undefined;
+  const named = (props: Writes, bound = false): boolean | undefined =>
+    props?.dataAsset?.kind === "set"
+      ? false
+      : bound || props?.data?.kind === "set"
+        ? true
+        : undefined;
+  let at: EntryLike | undefined;
+  if (target.kind === "node") at = reader.getEntry(target.id);
+  else {
+    const owner = reader.getEntry(target.ownerId);
+    const { instances, templatePath } = target.address;
+    if (owner?.kind === "node")
+      for (const found of overridesAt(
+        (id) => reader.getEntry(id),
+        owner,
+        instances,
+        templatePath,
+      )) {
+        const own = named(descendantPatchOf(found.override)?.props);
+        if (own !== undefined) return own;
+      }
+    at = readTemplate(reader, templatePath[templatePath.length - 1]!);
+  }
+  for (const seen = new Set<unknown>(); at && !seen.has(at);) {
+    seen.add(at);
+    // (A Library template holds none of the three but the origin's sample.)
+    if (!("kind" in at) || at.kind !== "node") return false;
+    const own = named(at.props, !!at.binding);
+    if (own !== undefined) return own;
+    const { templateRootId } = readDefinition(reader, at.definitionId);
+    at = templateRootId ? readTemplate(reader, templateRootId) : undefined;
+  }
+  return false;
+}
+type EntryLike =
+  ReturnType<CatalogReader["getEntry"]> | ReturnType<typeof readTemplate>;
+
 /** Where a target's prop value comes from (see the module comment). */
 export function readPropSource(
   reader: CatalogReader,
   target: EditTarget,
   key: string,
 ): PropReading {
-  const layers = propLayers(reader, target, key);
+  const all = propLayers(reader, target, key);
+  const layers =
+    key === "dataAsset" && all.length > 0 && namesRows(reader, target)
+      ? []
+      : all;
   const [first] = layers;
   const ownLayer = first?.source === "own" ? first : undefined;
   const below = ownLayer ? layers[1] : first;

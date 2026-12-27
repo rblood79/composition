@@ -1,4 +1,4 @@
-/** ADR-352 Phase 3 — Publish 빌드는 속성 패널만 읽는 계약 (`section` · `visibleWhen`) 을 받지 않는다. */
+/** ADR-352 Phase 3 — Publish 빌드는 속성 패널만 읽는 계약 (`label` · `section` · `visibleWhen` · `step` · `unit`) 을 받지 않는다. */
 import { parseAst } from "vite";
 import { describe, expect, it } from "vitest";
 import { withoutPanelContracts } from "../../../vite.publishDefinitions";
@@ -8,16 +8,30 @@ const valueOf = (code: string) =>
   new Function(`${code.replace("export const a =", "return ")}`)() as unknown;
 
 describe("withoutPanelContracts", () => {
-  it("계약의 두 칸만 빼고 나머지 값은 같다 — 첫 · 가운데 · 끝 자리", () => {
+  it("패널 칸만 빼고 나머지 값은 같다 — 첫 · 가운데 · 끝 자리", () => {
     const out = strip(`export const a = { accepts: {
-      x: { section: "a", kind: "enum", options: [{ value: "v", label: "V" }] },
+      x: { section: "a", kind: "enum", label: "X", options: [{ value: "v", label: "V" }] },
       y: { kind: "boolean", visibleWhen: { all: [{ key: "k", truthy: true }] }, default: true },
-      z: { kind: "string", section: "b" } } };`);
+      z: { kind: "number", min: 0, step: 5, unit: "%", section: "b" } } };`);
     expect(valueOf(out)).toEqual({
       accepts: {
         x: { kind: "enum", options: [{ value: "v", label: "V" }] },
         y: { kind: "boolean", default: true },
-        z: { kind: "string" },
+        z: { kind: "number", min: 0 },
+      },
+    });
+  });
+  it("선택지의 보임 조건도 뺀다 — 고를 수 있는 값은 그대로다", () => {
+    const out = strip(`export const a = { x: { kind: "enum", options: [
+      { value: "v", label: "V", visibleWhen: { key: "k", oneOf: ["a"] } },
+      { value: "w", label: "W" } ] } };`);
+    expect(valueOf(out)).toEqual({
+      x: {
+        kind: "enum",
+        options: [
+          { value: "v", label: "V" },
+          { value: "w", label: "W" },
+        ],
       },
     });
   });

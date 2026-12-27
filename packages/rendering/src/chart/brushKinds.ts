@@ -50,6 +50,33 @@ export function chartSyncRangeRole(
     : null;
 }
 
+/** ADR-352 Phase 4 — 실시간 (주기로 바뀌는 데이터) 을 읽는 종류. 이력은 진행축이 있는 종류만 쌓는다. */
+export const CHART_HISTORY_TYPES: ReadonlySet<ChartType> = new Set([
+  ...CHART_SYNC_TYPES,
+  "scatter",
+]);
+export const CHART_LIVE_TYPES: ReadonlySet<ChartType> = new Set([
+  ...CHART_HISTORY_TYPES,
+  "gauge",
+]);
+
+export function chartLiveMode(
+  props: Pick<ChartProps, "chartType" | "liveMode">,
+): "latest" | "history" | null {
+  const mode = props.liveMode;
+  if (!CHART_LIVE_TYPES.has(props.chartType)) return null;
+  return mode === "history" && !CHART_HISTORY_TYPES.has(props.chartType)
+    ? "latest"
+    : mode === "latest" || mode === "history"
+      ? mode
+      : null;
+}
+
+/** 멈춤 버튼을 그리는가. */
+export const chartHoldOn = (
+  props: Pick<ChartProps, "chartType" | "liveMode" | "livePause">,
+): boolean => props.livePause === true && chartLiveMode(props) !== null;
+
 /** 도구 줄의 높이 (버튼 24 + 그림과의 간격 8). */
 export const CHART_RANGE_TOOLS_ROW = 32;
 
@@ -62,6 +89,14 @@ export function chartRangeToolsOn(
     (props.zoomControls === true || !!props.rangePresets?.length)
   );
 }
+
+/** 그림 위 도구 줄 — 구간 도구 또는 멈춤 버튼. */
+export const chartToolsOn = (
+  props: Pick<
+    ChartProps,
+    "chartType" | "zoomControls" | "rangePresets" | "liveMode" | "livePause"
+  >,
+): boolean => chartRangeToolsOn(props) || chartHoldOn(props);
 
 /**
  * ADR-327 Phase 2 (breakdown §5 「대상 생성 조건」) — scene 이 hover · 키보드 · 선택 대상 (`ChartScene.targets`) 을 내는가:

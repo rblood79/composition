@@ -23,6 +23,7 @@ import {
   type ChartSelectionMode,
   type ChartSelectionState,
 } from "./chartSelection";
+import type { ChartRefind } from "./source/chartSource";
 import { paintVar, seriesVar } from "./svgDecorations";
 import { chartPointerPosition, ChartTooltip } from "./chartInteraction";
 
@@ -504,6 +505,8 @@ export function useChartTargets(
    * 그 계약 그대로다 (고정은 그림 밖 버튼으로만).
    */
   pinnable = false,
+  /** ADR-352 Phase 4 — 행이 계속 밀리는 차트: 가리킨 자리의 대상이 바뀌면 버리지 않고 다시 찾는다. */
+  refind?: ChartRefind,
 ): {
   index: number | null;
   target: ChartTarget | null;
@@ -541,6 +544,8 @@ export function useChartTargets(
   const down = useRef<{ x: number; y: number } | null>(null);
   /** 마지막 포인터 자리 — 같은 자리의 이동 이벤트 (브라우저가 layout 뒤 다시 보내는 것) 는 움직임이 아니다. */
   const moved = useRef<{ x: number; y: number } | null>(null);
+  /** 마지막 포인터의 그림 자리 — 새 그림에서 같은 자리를 다시 찾는다 (`refind`). */
+  const over = useRef<{ x: number; y: number } | null>(null);
   /** Escape 로 지운 뒤 — 포인터가 실제로 움직일 때까지 그 자리의 이동 이벤트가 표시를 되살리지 않는다. */
   const dismissed = useRef(false);
   const baseId = useId();
@@ -569,7 +574,28 @@ export function useChartTargets(
   };
   const release = (by: ChartHeld["by"]) =>
     setHeld((current) => (current?.by === by ? null : current));
-  const optionIndex = liveOf(held);
+  let optionIndex = liveOf(held);
+  if (refind && held !== null && optionIndex === null) {
+    const spot = over.current;
+    const at = refind(
+      held,
+      () =>
+        spot
+          ? chartOptionIndex(
+              options,
+              hitChartTarget(targets, spot.x, spot.y),
+              undefined,
+            )
+          : -1,
+      options,
+      targets,
+    );
+    const token = tokenOf(at);
+    if (token !== null) {
+      setHeld({ at, token, by: held.by });
+      optionIndex = at;
+    }
+  }
   // 대상이 사라진 가리킴은 상태에서도 지운다 — 가려 두기만 하면 같은 대상이 돌아올 때 (빈 데이터 → 복귀) 포인터 · 초점
   //   없이 되살아난다 (그림 상자가 사라지면 이탈 이벤트도 오지 않는다). render 중 상태 조정 — 다음 render 가 바로 이어진다.
   if (held !== null && optionIndex === null) {
@@ -772,6 +798,7 @@ export function useChartTargets(
           return;
         dismissed.current = false;
         const { x, y, at } = optionAt(event);
+        over.current = { x, y };
         if (followPointer && at >= 0) {
           // 새 대상 또는 키보드 → 포인터일 때만 갱신한다. 반대로 키보드가 같은 대상을
           // 고르더라도 null 로 바뀌면 렌더가 일어나 포인터 자리가 남지 않는다.

@@ -7,6 +7,7 @@
  */
 import { valueIncludes } from "./marks/annotations";
 import { chartDotRing } from "./marks/dots";
+import { chartLook } from "./families/registry";
 import { seriesHighlight } from "./highlightGrid";
 import { SIGN_LEGEND_KEYS, signLegendOn } from "./marks/annotations";
 import { reserveLegend, withLegendValues } from "./legend";
@@ -688,7 +689,14 @@ export function resolveChartLayout(
 
   // ADR-306 Phase 5 — 선 끝 시리즈 이름 (line · area 세로, breakdown §2.1 `endLabels`) 자리 — 그림 오른쪽.
   //   폭은 가장 긴 시리즈 이름 (그림 폭의 28 % 까지 — ztd 와 같은 상한).
-  const endLabelWidth = endLabelsWidth(props, grid, plot.w, fontSize);
+  const endLabelWidth = endLabelsWidth(
+    props,
+    grid,
+    plot.w,
+    fontSize,
+    formatValue,
+    metrics.pointRadius,
+  );
   if (endLabelWidth > 0) plot = { ...plot, w: r2(plot.w - endLabelWidth) };
 
   // 원형 (pie · radar · radial) 은 왼쪽 · 오른쪽 범례가 있어도 가로 가운데 그대로다 (사용자 결정 2026-11-16 「범례로
@@ -822,7 +830,14 @@ export function chartValueLabelBox(
   size: { width: number },
   plot: Rect,
   legendBox: Rect | null,
-  props: Pick<ChartProps, "legendPosition" | "endLabels">,
+  props: Pick<
+    ChartProps,
+    | "legendPosition"
+    | "endLabels"
+    | "currentValue"
+    | "chartType"
+    | "orientation"
+  >,
   /**
    * 위 · 오른쪽 변의 축 (`ChartLayout.axisSides`) — 축이 있으면 그 변은 그림 영역까지 (축 글자와 겹치지 않게 —
    * 2단계 D2a, Codex 판독: 오른쪽 Y 축의 「Sales」 와 가로 막대 값 「100」 이 같은 자리). 여백 크기가 아니라 축이
@@ -837,7 +852,9 @@ export function chartValueLabelBox(
       ? legendBox.y + legendBox.h
       : 0;
   const right =
-    props.endLabels === true || sides.right
+    props.endLabels === true ||
+    chartLook()?.chartCurrentOn(props) ||
+    sides.right
       ? plot.x + plot.w
       : legendBox && props.legendPosition === "right"
         ? legendBox.x
@@ -977,22 +994,35 @@ export function chartNumberText(
 
 /** ADR-306 Phase 5 — 끝 이름표가 차지하는 폭 (없으면 0 — 그림이 그 폭을 못 받을 만큼 좁아도 0). */
 export function endLabelsWidth(
-  props: Pick<ChartProps, "chartType" | "endLabels" | "orientation">,
+  props: Pick<
+    ChartProps,
+    "chartType" | "endLabels" | "orientation" | "currentValue"
+  >,
   grid: SeriesGrid,
   plotW: number,
   fontSize: number,
+  /** 마지막 값 (`currentValue`) 의 글자. */
+  formatValue: (raw: number) => string,
+  dotRadius: number,
 ): number {
+  const look = chartLook();
+  const current = look?.chartCurrentOn(props) ? look : null;
   if (
-    props.endLabels !== true ||
+    (props.endLabels !== true && !current) ||
     (props.chartType !== "line" && props.chartType !== "area") ||
     props.orientation === "horizontal" ||
     grid.series.length === 0
   )
     return 0;
   let widest = 0;
-  for (const series of grid.series)
-    widest = Math.max(widest, approxTextWidth(seriesLabel(series), fontSize));
-  const w = Math.min(plotW * 0.28, widest + 10);
+  for (const series of grid.series) {
+    let text = props.endLabels === true ? seriesLabel(series) : "";
+    if (current)
+      text += ` ${current.widestValueText(series.values.values(), formatValue)}`;
+    widest = Math.max(widest, approxTextWidth(text, fontSize));
+  }
+  const gap = current ? current.currentValueGap(dotRadius) + 4 : 10;
+  const w = Math.min(plotW * 0.28, widest + gap);
   return plotW - w > fontSize * 4 ? w : 0;
 }
 
