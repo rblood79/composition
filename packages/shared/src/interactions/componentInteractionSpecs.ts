@@ -72,7 +72,12 @@ import type {
 } from "react-aria-components";
 import type { DragAndDropOptions } from "react-aria-components/useDragAndDrop";
 import { action, itemAction, menuClose, rowAction } from "./concepts/action";
-import { chartHighlight, chartSeriesVisibility } from "./concepts/chart";
+import {
+  chartActive,
+  chartHighlight,
+  chartRange,
+  chartSeriesVisibility,
+} from "./concepts/chart";
 import {
   sidePanelCollapse,
   type S2SideNavPanelCollapseProps,
@@ -344,6 +349,9 @@ export const COMPONENT_INTERACTION_SPECS = {
       // (ADR-327 Phase 4 — the legend's hidden items and the highlight.)
       { concept: chartSeriesVisibility },
       { concept: chartHighlight },
+      // (ADR-352 Phase 3 — what the viewer points at · the range shown, for a Text · a KPI.)
+      { concept: chartActive },
+      { concept: chartRange },
     ],
   },
   Table: {
@@ -627,6 +635,11 @@ interface ChartLegendStateProps {
   defaultHiddenSeries?: readonly string[];
   onHiddenSeriesChange?: (keys: string[]) => void;
   highlight?: readonly string[];
+  /** ADR-352 Phase 3 — observed states (nothing writes them). */
+  activeValue?: Readonly<Record<string, unknown>>;
+  onActiveChange?: (value: Readonly<Record<string, unknown>>) => void;
+  visibleRange?: Readonly<Record<string, unknown>>;
+  onVisibleRangeChange?: (value: Readonly<Record<string, unknown>>) => void;
 }
 
 type Specs = typeof COMPONENT_INTERACTION_SPECS;

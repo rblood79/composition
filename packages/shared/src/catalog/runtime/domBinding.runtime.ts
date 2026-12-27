@@ -7,6 +7,7 @@ import { catalogLineCenterPaddingCss } from "./lineCenterPadding";
 import { catalogRacColor } from "./colorControlParts";
 import { catalogPageLayoutOf } from "./pageLayout";
 import type { CatalogListPage } from "./listPage";
+import type { ChartSyncScope } from "../../components/chart/chartSync";
 import { catalogForwardHandlers } from "./stateFrames.runtime";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
@@ -552,6 +553,8 @@ export interface CatalogDomRuntime {
     rowId: string,
     values: Readonly<Record<string, unknown>>,
   ): number | undefined;
+  /** ADR-352 Phase 3 — where a Chart · a Table of a 「Sync Group」 is, and the records it reads. */
+  syncScopeOf?(recordId: string): ChartSyncScope | undefined;
   /**
    * ADR-315 Phase 6 — a cell range of a Table its viewers select cells in, as tab-separated text:
    * its rows (keys, in the order shown) by its Columns (keys) — the rows' data (breakdown §5.6).
@@ -3404,6 +3407,11 @@ function ruleDom(
       ),
     );
     delete rest.defaultHiddenSeries;
+  }
+  // ADR-352 Phase 3 — its 「Sync Group」's page · repeated item and source (run time only).
+  if ((type === "Chart" || type === "Table") && node.props.syncId) {
+    const syncScope = context.runtime?.syncScopeOf?.(node.id);
+    if (syncScope) rest.syncScope = syncScope;
   }
   // (A Breadcrumb draws its node tree — `delegatedDom` `breadcrumb`, ADR-256 Phase 5a.)
   // S2 TableView `renderActionBar` (부록 D.3 2단계, 2026-11-23): its ActionBar child is drawn beside

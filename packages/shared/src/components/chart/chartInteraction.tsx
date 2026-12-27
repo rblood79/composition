@@ -30,109 +30,35 @@ import type {
   PointerEvent,
   ReactNode,
 } from "react";
-import { Button as AriaButton } from "react-aria-components";
 import {
   CHART_PILL_MAX_ROWS,
   chartPillColumns,
   chartPillRows,
+  chartBrushMode,
+  chartRangeAxis,
+  chartRangeCovers,
+  chartRangeRows,
+  chartRangeToolsOn,
+  chartSyncGroup,
+  chartSyncRangeRole,
   plotLine,
-  rowCategoryLabel,
+  sameChartRange,
 } from "@composition/rendering";
 import type {
+  ChartProps,
+  ChartRange,
+  ChartRangeAxis,
   ChartRow,
   ChartSize,
   ChartSpotlight,
+  ChartTarget,
   Mark,
   Rect,
+  SeriesGrid,
   TextMark,
 } from "@composition/rendering";
 
-// ── 동기화 bus ────────────────────────────────────────────────────────────────
-
-type SyncListener = (label: string | null, from: object) => void;
-const groups = new Map<string, Set<SyncListener>>();
-
-export function joinChartSync(id: string, fn: SyncListener): () => void {
-  let set = groups.get(id);
-  if (!set) groups.set(id, (set = new Set()));
-  set.add(fn);
-  return () => {
-    set.delete(fn);
-    if (set.size === 0) groups.delete(id);
-  };
-}
-
-export function sendChartSync(
-  id: string,
-  label: string | null,
-  from: object,
-): void {
-  groups.get(id)?.forEach((fn) => fn(label, from));
-}
-
-/**
- * 같은 묶음 (`chartSyncGroup`) 의 다른 차트가 가리킨 범주 이름 (없으면 null) 과, 이 차트가 가리킨 범주를
- * 보내는 함수. 묶음이 "" 면 아무것도 주고받지 않는다.
- */
-export function useChartSync(id: string): {
-  received: string | null;
-  publish: (label: string | null) => void;
-} {
-  const [self] = useState(() => ({}));
-  const [received, setReceived] = useState<string | null>(null);
-  useEffect(() => {
-    if (!id) return undefined;
-    const leave = joinChartSync(id, (label, from) => {
-      if (from !== self) setReceived(label);
-    });
-    return () => {
-      leave();
-      setReceived(null);
-    };
-  }, [id, self]);
-  const last = useRef<string | null>(null);
-  const publish = useCallback(
-    (label: string | null) => {
-      if (!id || last.current === label) return;
-      last.current = label;
-      sendChartSync(id, label, self);
-    },
-    [id, self],
-  );
-  return { received: id ? received : null, publish };
-}
-
-/** 받은 범주 자리의 안내선 · 값 글자 (scene 좌표 — front overlay 에 그린다). */
-export function syncCursorMarks(input: {
-  at: number;
-  plot: Rect;
-  horizontal: boolean;
-  text: string | null;
-}): Mark[] {
-  const { at, plot, horizontal } = input;
-  const line = plotLine(plot, !horizontal, at, { dash: [3, 3] });
-  if (!input.text) return [line];
-  const text: TextMark = horizontal
-    ? {
-        kind: "text",
-        x: plot.x + plot.w - 4,
-        y: at - 4,
-        text: input.text,
-        anchor: "end",
-        baseline: "bottom",
-        role: "value",
-      }
-    : {
-        kind: "text",
-        x: at + 4,
-        y: plot.y + 4,
-        text: input.text,
-        anchor: "start",
-        baseline: "top",
-        role: "value",
-      };
-  return [line, text];
-}
+// ── 동기화 ────────────────────────────────────────────────────────────────
 
 // ── 범위 선택 ─────────────────────────────────────────────────────────────────
 
@@ -143,16 +69,21 @@ export interface BrushRange {
 
 /** 포인터와 scene은 루트 SVG의 좌표계에서 비교한다. CTM에는 조상의 CSS 변환도 들어간다. */
 export function chartPointerPosition(event: PointerEvent<Element>) {
-  const svg = event.currentTarget.querySelector<SVGSVGElement>(
-    "svg.recharts-surface",
-  );
+  return chartScenePoint(event.currentTarget, event.clientX, event.clientY);
+}
+
+/** 화면 자리 → scene 좌표 (`surface` = 그림 상자). */
+export function chartScenePoint(
+  surface: Element,
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } {
+  const svg = surface.querySelector<SVGSVGElement>("svg.recharts-surface");
   const matrix = svg?.getScreenCTM?.();
   if (matrix)
-    return new DOMPoint(event.clientX, event.clientY).matrixTransform(
-      matrix.inverse(),
-    );
-  const box = (svg ?? event.currentTarget).getBoundingClientRect();
-  return { x: event.clientX - box.left, y: event.clientY - box.top };
+    return new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+  const box = (svg ?? surface).getBoundingClientRect();
+  return { x: clientX - box.left, y: clientY - box.top };
 }
 
 const MIN_DRAG_PX = 4;
@@ -168,11 +99,22 @@ export function useChartBrush(o: {
   horizontal: boolean;
   keep: boolean;
   onCommit: (range: BrushRange | null) => void;
+  /** 다른 조작 (이동) 이 이 누르기를 가졌다 — 누른 시점에 하나로 정한다. */
+  taken?: () => boolean;
 }) {
   const [range, setRange] = useState<BrushRange | null>(null);
   const [dragging, setDragging] = useState(false);
-  const start = useRef<{ i: number; at: number; moved: boolean } | null>(null);
+  const start = useRef<{
+    i: number;
+    pointer: number;
+    /** 누른 화면 자리 (CSS px) — 확대된 화면에서도 같은 거리로 가른다. */
+    x: number;
+    y: number;
+    moved: boolean;
+  } | null>(null);
   const anchor = useRef<number | null>(null);
+  /** 방금 Enter 로 구간을 정했다 — 누른 채인 Enter 의 반복이 표식을 실행하지 않게 키를 뗄 때까지 삼킨다. */
+  const settled = useRef(false);
   const count = o.centers.length;
   const indexAt = (along: number): number => {
     let best = 0;
@@ -205,7 +147,14 @@ export function useChartBrush(o: {
   const handlers = o.enabled
     ? {
         onPointerDown: (e: PointerEvent<Element>) => {
-          if (count < 2 || e.pointerType === "touch" || e.button !== 0) return;
+          if (
+            count < 2 ||
+            e.pointerType === "touch" ||
+            e.button !== 0 ||
+            start.current ||
+            o.taken?.()
+          )
+            return;
           const p = chartPointerPosition(e);
           if (!inPlot(p)) return;
           // 놓을 때까지 표면 밖으로 나가도 받는다 (활성 포인터가 아니면 — 합성 이벤트 — 건너뛴다).
@@ -216,17 +165,19 @@ export function useChartBrush(o: {
           }
           start.current = {
             i: indexAt(alongOf(p)),
-            at: alongOf(p),
+            pointer: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
             moved: false,
           };
         },
         onPointerMove: (e: PointerEvent<Element>) => {
           const s = start.current;
-          if (!s) return;
-          const along = alongOf(chartPointerPosition(e));
-          if (!s.moved && Math.abs(along - s.at) < MIN_DRAG_PX) return;
+          if (!s || s.pointer !== e.pointerId) return;
+          const gone = o.horizontal ? e.clientY - s.y : e.clientX - s.x;
+          if (!s.moved && Math.abs(gone) < MIN_DRAG_PX) return;
           s.moved = true;
-          const i = indexAt(along);
+          const i = indexAt(alongOf(chartPointerPosition(e)));
           const from = Math.min(s.i, i);
           const to = Math.max(s.i, i);
           setDragging(true);
@@ -236,8 +187,8 @@ export function useChartBrush(o: {
         },
         onPointerUp: (e: PointerEvent<Element>) => {
           const s = start.current;
+          if (!s || s.pointer !== e.pointerId) return;
           start.current = null;
-          if (!s) return;
           setDragging(false);
           if (!s.moved) {
             if (range) {
@@ -256,13 +207,21 @@ export function useChartBrush(o: {
         onPointerCancel: () => {
           if (start.current) drop();
         },
+        // 캡처를 잃었다 (놓기 전에) — 취소와 같다. 놓은 뒤에 오는 것은 `start` 가 이미 비어 있다.
+        onLostPointerCapture: () => {
+          if (start.current) drop();
+        },
         onKeyDown: (e: KeyboardEvent<Element>) => {
           if (e.key === "Escape" && range) {
+            e.preventDefault();
+            e.stopPropagation();
             clear();
             o.onCommit(null);
             return;
           }
           if (e.key === "Enter" && range && anchor.current !== null) {
+            e.preventDefault();
+            settled.current = true;
             anchor.current = null;
             if (!o.keep) setRange(null);
             o.onCommit(range);
@@ -297,174 +256,143 @@ export function useChartBrush(o: {
         },
       }
     : {};
-  return { range, dragging, handlers };
-}
-
-/** a → b 의 바뀐 비율 (a 가 0 이면 null — ztd `changeRatio`). */
-export function changeRatio(a: number, b: number): number | null {
-  if (!Number.isFinite(a) || !Number.isFinite(b) || a === 0) return null;
-  return (b - a) / Math.abs(a);
-}
-
-export function signedPercent(r: number): string {
-  const v = Math.round(r * 1000) / 10;
-  return `${v > 0 ? "+" : ""}${v}%`;
-}
-
-/**
- * 고른 구간의 띠 (accent 0.14 · 끄는 중 0.1) · 양 끝 선 · 위쪽 요약 (등락 · 구간 이름) · 최고 · 최저 글자
- * (ztd `BrushBand` · `ExtremeTags` — 이름표 바탕 상자는 그리지 않는다, 주석과 같은 편차).
- */
-export function brushMarks(input: {
-  range: BrushRange;
-  centers: readonly number[];
-  labels: readonly string[];
-  values: readonly (number | undefined)[];
-  /** 항목 k 의 최고 · 최저 글자 기준점 (값 축 좌표 — Recharts 는 값 축 scale, family 는 target 의 점). */
-  acrossOf: (k: number) => number;
-  plot: Rect;
-  horizontal: boolean;
-  dragging: boolean;
-  formatValue: (v: number) => string;
-}): Mark[] {
-  const { range, centers, plot, horizontal } = input;
-  const a = centers[range.from];
-  const b = centers[range.to];
-  if (a === undefined || b === undefined) return [];
-  const lo = Math.min(a, b);
-  const hi = Math.max(a, b);
-  const box: Rect = horizontal
-    ? { x: plot.x, y: lo, w: plot.w, h: Math.max(1, hi - lo) }
-    : { x: lo, y: plot.y, w: Math.max(1, hi - lo), h: plot.h };
-  const edge = (at: number) =>
-    plotLine(plot, !horizontal, at, { paint: "accent", opacity: 0.7 });
-  const out: Mark[] = [
-    {
-      kind: "rect",
-      ...box,
-      seriesIndex: 0,
-      fillPaint: "accent",
-      fillOpacity: input.dragging ? 0.1 : 0.14,
+  return {
+    range,
+    dragging,
+    handlers,
+    /** 구간을 정한 Enter 의 반복인가 — 소비한다. */
+    swallow: (e: KeyboardEvent<Element>): boolean => {
+      if (e.key !== "Enter" || !settled.current) return false;
+      if (e.repeat) return true;
+      settled.current = false;
+      return false;
     },
-    edge(lo),
-    edge(hi),
-  ];
-  const first = input.values[range.from];
-  const last = input.values[range.to];
-  const ratio =
-    first !== undefined && last !== undefined ? changeRatio(first, last) : null;
-  const span = `${input.labels[range.from] ?? ""}~${input.labels[range.to] ?? ""}`;
-  const main =
-    ratio !== null
-      ? signedPercent(ratio)
-      : last !== undefined
-        ? input.formatValue(last)
-        : "";
-  out.push({
-    kind: "text",
-    x: horizontal ? plot.x + plot.w - 4 : (lo + hi) / 2,
-    y: horizontal ? (lo + hi) / 2 : plot.y + 4,
-    text: main ? `${main} · ${span}` : span,
-    anchor: horizontal ? "end" : "middle",
-    baseline: horizontal ? "middle" : "top",
-    role: "value",
-  });
-  // 최고 · 최저 — 구간 안 값 (같은 값이면 앞의 것).
-  let maxK = -1;
-  let minK = -1;
-  for (let k = range.from; k <= range.to; k++) {
-    const v = input.values[k];
-    if (v === undefined || !Number.isFinite(v)) continue;
-    if (maxK < 0 || v > input.values[maxK]!) maxK = k;
-    if (minK < 0 || v < input.values[minK]!) minK = k;
-  }
-  if (!input.dragging && maxK >= 0 && minK >= 0 && maxK !== minK) {
-    const tag = (k: number, name: string, above: boolean): TextMark => {
-      const v = input.values[k]!;
-      const c = centers[k];
-      const across = input.acrossOf(k);
-      return horizontal
-        ? {
-            kind: "text",
-            x: across + (above ? 6 : -6),
-            y: c,
-            text: `${name} ${input.formatValue(v)}`,
-            anchor: above ? "start" : "end",
-            baseline: "middle",
-            role: "value",
-          }
-        : {
-            kind: "text",
-            x: c,
-            y: across + (above ? -8 : 8),
-            text: `${name} ${input.formatValue(v)}`,
-            anchor: "middle",
-            baseline: above ? "bottom" : "top",
-            role: "value",
-          };
-    };
-    out.push(tag(maxK, "High", true), tag(minK, "Low", false));
-  }
-  return out;
+  };
 }
 
 /**
- * 확대할 범주 — 보이는 격자 (예산 뒤) 에서 고른 첫 · 끝 범주를 원본 격자 (예산 전) 의 자리로 바꿔 그 사이
- * 원본 범주를 전부 (판독 HIGH-1 — extrema 예산은 보이는 범주가 원본의 일부라, 보이는 이름만 남기면 사이
- * 행을 잃는다). 보이는 이름이 원본에 없으면 (묶음 「a ~ b」 · others) null — 확대하지 않는다.
+ * 확대할 행 — 보이는 격자 (예산 뒤) 에서 고른 첫 · 끝 범주를 원본 격자 (예산 전) 의 자리로 바꿔 그 사이 원본 범주의 행
+ * 전부 (판독 HIGH-1 — extrema 예산은 보이는 범주가 원본의 일부라, 보이는 이름만 남기면 사이 행을 잃는다). 보이는 이름이
+ * 원본에 없으면 (묶음 「a ~ b」 · others) null — 확대하지 않는다.
  */
-export function zoomCategoryLabels(
-  input: { categories: readonly string[] },
+export function zoomCategoryRows(
+  input: Pick<SeriesGrid, "categories" | "rowsAt">,
   visible: { categories: readonly string[] },
   range: BrushRange,
-): string[] | null {
+): number[] | null {
   const a = input.categories.indexOf(visible.categories[range.from] ?? "");
   const b = input.categories.indexOf(visible.categories[range.to] ?? "");
-  if (a < 0 || b < 0) return null;
-  return input.categories.slice(Math.min(a, b), Math.max(a, b) + 1);
+  if (a < 0 || b < 0 || !input.rowsAt) return null;
+  return input.rowsAt.slice(Math.min(a, b), Math.max(a, b) + 1).flat();
 }
 
-// ── 확대 ──────────────────────────────────────────────────────────────────────
+// ── 구간 (확대 · 이동 · 개요 · 연동) ────────────────────────────────────────────
 
 /**
- * 범위 선택 확대 상태 — 고른 범주의 행만 남긴다 (뷰 상태: 저장하지 않고, `resetKey` (데이터 · 종류) 가 바뀌면
- * 풀린다). Recharts host 와 family host 가 같이 쓴다.
+ * 차트가 보는 구간 — 값으로 적는다 (`ChartRange`). 뷰 상태라 저장하지 않고, `resetKey` (데이터 · 종류) 가 바뀌면 풀린다.
+ * `overview` 는 구간을 가지되 전체 행을 그린다. Recharts host 와 family host 가 같이 쓴다.
  */
 export function useChartZoom(
   rows: readonly ChartRow[],
   rowsKey: string,
   resetKey: string,
-  props: Parameters<typeof rowCategoryLabel>[1],
+  props: ChartProps,
 ) {
-  const [zoom, setZoom] = useState<{ key: string; labels: string[] } | null>(
-    null,
-  );
-  // A brush stores displayed category labels. A choice rename invalidates that range.
-  const rangeKey = props.dataFieldRules?.length
-    ? JSON.stringify([resetKey, props.dataFieldRules])
-    : resetKey;
-  const live = zoom !== null && zoom.key === rangeKey ? zoom : null;
-  const zoomKey = live ? live.labels.join("\u0000") : "";
-  const viewRows = useMemo(() => {
-    if (!live) return rows;
-    const keep = new Set(live.labels);
-    return rows.filter((row) => keep.has(rowCategoryLabel(row, props)));
+  const role = chartSyncRangeRole(props);
+  const group = chartSyncGroup(props);
+  const [zoom, setZoom] = useState<{
+    key: string;
+    /** null = 이 차트가 전체로 되돌렸다. */
+    range: ChartRange | null;
+    /** 이 차트가 정했다 (받은 것이 아니다) — 묶음에 알린다. */
+    own: boolean;
+  } | null>(null);
+  const used =
+    group !== "" || chartBrushMode(props) !== null || chartRangeToolsOn(props);
+  const axis = useMemo<ChartRangeAxis | null>(
+    () => (used ? chartRangeAxis(rows, props) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    rowsKey,
-    zoomKey,
-    props.dimension,
-    props.dataFieldRules,
-    props.dimensionScale,
-    props.chartType,
-  ]);
-  return {
-    viewRows,
-    zoomKey,
-    zoomed: live !== null,
-    zoomTo: (labels: string[]) => setZoom({ key: rangeKey, labels }),
-    reset: () => setZoom(null),
+    [
+      used,
+      rowsKey,
+      props.dimension,
+      props.dimensionScale,
+      props.dimensionFormat,
+      props.valueLocale,
+      props.sort,
+    ],
+  );
+  // 받은 구간은 이 차트의 데이터가 바뀌어도 남는다 — 정한 쪽이 푼다.
+  const live =
+    zoom !== null && (zoom.key === resetKey || (!zoom.own && role !== null))
+      ? zoom
+      : null;
+  const range = live?.range ?? null;
+  const set = (next: ChartRange | null) => {
+    if (sameChartRange(range, next)) return;
+    setZoom({ key: resetKey, range: next, own: true });
   };
+  const zoomKey = range && role !== "overview" ? JSON.stringify(range) : "";
+  // 남긴 행과 그 원본 번호를 함께 둔다 — 같은 내용의 새 배열이 와도 (행 객체가 달라진다) 짝이 어긋나지 않는다.
+  const kept = useMemo(() => {
+    if (!zoomKey || !axis || !range) return null;
+    const at = chartRangeRows(axis, range);
+    return { at, rows: at.map((r) => rows[r]!) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowsKey, zoomKey, axis]);
+  const viewRows = kept?.rows ?? rows;
+  const rowIndexOf = useCallback(
+    (r: number) => (kept ? (kept.at[r] ?? -1) : r),
+    [kept],
+  );
+  const [panning, setPanning] = useState(false);
+  /** 지금 누르기를 이동이 가졌다. */
+  const taken = useRef(false);
+  return {
+    axis,
+    role,
+    range,
+    viewRows,
+    rowIndexOf,
+    zoomKey,
+    zoomed: range !== null,
+    /** 구간 안에 이 차트의 행이 없다. */
+    outside: zoomKey !== "" && viewRows.length === 0,
+    set,
+    reset: () => set(null),
+    panning,
+    setPanning,
+    taken,
+    /** 이 차트가 정한 것이다 (되돌린 것 · 데이터가 바뀌어 풀린 것도) — 받은 것은 다시 보내지 않는다 (`ChartLink`). */
+    own: zoom?.own === true,
+    receive: (next: ChartRange | null) =>
+      setZoom((current) =>
+        next === null
+          ? null
+          : current && !current.own && sameChartRange(current.range, next)
+            ? current
+            : { key: resetKey, range: next, own: false },
+      ),
+  };
+}
+export type ChartView = ReturnType<typeof useChartZoom>;
+
+/** 이름 붙인 상태가 읽는 것 — 가리킨 (고정한) 값과 보이는 구간. 글자는 툴팁과 같은 서식 (단위 포함). */
+export interface ChartReports {
+  onActiveChange?: (value: Readonly<Record<string, unknown>>) => void;
+  onVisibleRangeChange?: (value: Readonly<Record<string, unknown>>) => void;
+}
+
+/** 구간이 덮는 그린 범주의 자리 — `rowsOf` = 범주마다의 행 번호 (전체를 그린 개요). */
+export function chartRangeIndexes(
+  { axis, range }: Pick<ChartView, "axis" | "range">,
+  rowsOf: readonly (readonly number[])[],
+): BrushRange | null {
+  if (!axis || !range) return null;
+  const at = rowsOf.flatMap((rows, i) =>
+    rows.some((r) => chartRangeCovers(axis, range, r)) ? [i] : [],
+  );
+  return at.length ? { from: at[0]!, to: at[at.length - 1]! } : null;
 }
 
 /**
@@ -1128,31 +1056,5 @@ export function ChartTooltip({
         >{`…${more} more`}</div>
       ) : null}
     </div>
-  );
-}
-
-/** 확대 중일 때 오른쪽 위 「Show all」 — 누르면 전체 보기. */
-export function ChartZoomReset({ onPress }: { onPress: () => void }) {
-  return (
-    <AriaButton
-      data-chart-zoom-reset=""
-      aria-label="Show all (reset zoom)"
-      onPress={onPress}
-      style={{
-        position: "absolute",
-        top: 0,
-        right: 0,
-        height: 24,
-        padding: "0 10px",
-        borderRadius: 12,
-        border: "1px solid var(--chart-grid, currentColor)",
-        background: "var(--chart-tooltip-bg, Canvas)",
-        color: "inherit",
-        fontSize: 11.5,
-        zIndex: 4,
-      }}
-    >
-      Show all
-    </AriaButton>
   );
 }

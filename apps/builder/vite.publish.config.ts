@@ -17,6 +17,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import {
   publishDefinitionData,
+  publishBindingContracts,
   publishDefinitionSeams,
 } from "./vite.publishDefinitions.ts";
 import { publishFamilySampleSeams } from "./vite.publishFamilySamples.ts";
@@ -133,6 +134,7 @@ export default defineConfig(({ command }) => ({
     publishBootScript(deployBase(command)),
     // ADR-353 Phase 3 — the rule table and the origin library arrive as the data a document needs.
     publishDefinitionSeams(),
+    publishBindingContracts(),
     publishDefinitionData(deployBase(command)),
     // The families' new-chart samples are read by the Builder only.
     publishFamilySampleSeams(),

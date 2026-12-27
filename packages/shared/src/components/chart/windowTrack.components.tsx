@@ -39,7 +39,18 @@ export function ChartWindowTrack({
   const slotPx = n > 0 ? track.w / n : 0;
   const onPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
-    if (!target?.closest(".react-aria-SliderFill") || slotPx <= 0) return;
+    // (두 손잡이 사이면 막대 위아래도 창을 잡는다 — 그린 막대는 4px 다.)
+    const box = event.currentTarget.getBoundingClientRect();
+    const slot = ((event.clientX - box.left) / Math.max(1, box.width)) * n;
+    if (
+      slotPx <= 0 ||
+      target?.closest(".react-aria-SliderThumb") ||
+      !(
+        target?.closest(".react-aria-SliderFill") ||
+        (slot > start && slot < end)
+      )
+    )
+      return;
     event.preventDefault();
     event.stopPropagation();
     drag.current = {

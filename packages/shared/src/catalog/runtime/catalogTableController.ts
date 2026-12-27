@@ -6,7 +6,7 @@ import {
 import { catalogChooserTableOf } from "./columnChooser";
 import { componentInstancePath } from "./componentBoundaries";
 import { catalogBoundRows, dataCollectionIdOf } from "./dataBinding";
-import { catalogBindingQuery } from "./viewQuery";
+import { catalogBindingQuery, catalogBindingViews } from "./viewQuery";
 import {
   viewFieldOf,
   viewRunReferences,
@@ -1101,6 +1101,44 @@ export class CatalogTableController {
     return ["id", "key", "value"].find((key) =>
       schema.some((field) => field.key === key),
     );
+  }
+
+  /**
+   * ADR-352 Phase 3 — a 「Sync Group」 member's repeated item and the records it reads: the collection and the field that
+   * names a record. No source when a row is not a record of it (a grouped view) or only its place names it.
+   */
+  syncSourceOf(recordId: string): {
+    item: string;
+    source?: string;
+    keyField?: string;
+  } {
+    const at = this.host.currentRoot?.domInputs;
+    let item = "";
+    for (
+      let own = at?.get(at.get(recordId)?.parentId ?? "");
+      own;
+      own = at!.get(own.parentId)
+    )
+      if (own.rowIndex !== undefined) {
+        const key = own.props.id ?? own.props.value ?? own.props.itemId;
+        // (Every repeat around it: an inner key may be the same in two outer items.)
+        item += `${own.sourceId}\n${key ?? own.id}\n`;
+      }
+    const nodeId = at?.get(recordId)?.sourceId;
+    const entry = nodeId
+      ? this.host.graph?.getEntry(nodeId as never)
+      : undefined;
+    const binding = entry?.kind === "node" ? entry.binding : undefined;
+    const source = binding && dataCollectionIdOf(binding.collectionId);
+    if (
+      !source ||
+      catalogBindingViews(this.host.graph!, binding)?.some(
+        (view) => view.groupBy || view.aggregates,
+      )
+    )
+      return { item };
+    const keyField = this.rowKeyFieldOf(source, nodeId);
+    return { item, source, ...(keyField ? { keyField } : {}) };
   }
 
   /**

@@ -472,7 +472,7 @@ function pinnedIndex(
   return found.length === 1 ? found[0]! : -1;
 }
 
-/** 움직이지 않은 누르기 — 범위 선택 끌기 (4 px 넘게) 와 가른다 (§6 포인터). */
+/** 이 거리 (CSS px) 만큼 움직이면 누르기가 아니다 — 누른 점에서 가장 멀리 간 거리로 잰다 (§6 포인터). */
 const PRESS_SLOP = 4;
 
 /**
@@ -752,6 +752,15 @@ export function useChartTargets(
     ) : null,
     handlers: {
       onPointerMove: (event) => {
+        // (되돌아와 놓아도 끌기다.)
+        if (
+          down.current &&
+          Math.hypot(
+            event.clientX - down.current.x,
+            event.clientY - down.current.y,
+          ) >= PRESS_SLOP
+        )
+          down.current = null;
         const last = moved.current;
         moved.current = { x: event.clientX, y: event.clientY };
         if (
@@ -794,7 +803,7 @@ export function useChartTargets(
               down.current = null;
               if (
                 !from ||
-                Math.hypot(event.clientX - from.x, event.clientY - from.y) >
+                Math.hypot(event.clientX - from.x, event.clientY - from.y) >=
                   PRESS_SLOP ||
                 pressBlocked?.()
               )

@@ -199,6 +199,11 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "highlight",
         "brush",
         "syncId",
+        // ADR-352 Phase 3 — 구간 연동 · 확대 도구 · 고정 칸 폭 (contract 114).
+        "syncRange",
+        "zoomControls",
+        "rangePresets",
+        "cellWidth",
         // 막대 · 면 · 선 효과 (reaviz `Stripes` · `Glow` — 사용자 결정 2026-11-30).
         "fillPattern",
         "glow",

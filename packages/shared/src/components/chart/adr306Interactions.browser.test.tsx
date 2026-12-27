@@ -293,8 +293,12 @@ describe("ADR-306 Phase 6 — 범위 선택 · 확대 · 동기화 (Preview 실�
       { chartType: "line", showLegend: false, syncId: "g1" },
       ROWS,
     );
-    const { sendChartSync } = await import("./chartInteraction");
-    sendChartSync("g1", "Wed", {});
+    const { chartSyncKey, joinChartSync, sendChartSync } =
+      await import("./chartSync");
+    const key = chartSyncKey(undefined, "g1");
+    const other = {};
+    const leave = joinChartSync(key, other, "", () => {});
+    sendChartSync(key, other, { kind: "active", value: { label: "Wed" } });
     await vi.waitFor(() =>
       expect(
         host!.querySelector("[data-chart-interaction] line"),
@@ -308,7 +312,15 @@ describe("ADR-306 Phase 6 — 범위 선택 · 확대 · 동기화 (Preview 실�
     expect(
       host!.querySelector("[data-chart-interaction] text")!.textContent,
     ).toBe("Wed · 18");
-    sendChartSync("g1", null, {});
+    // 가리키지 않는 다른 차트의 해제는 지우지 못한다.
+    const idle = {};
+    const leaveIdle = joinChartSync(key, idle, "", () => {});
+    sendChartSync(key, idle, { kind: "active", value: null });
+    await new Promise((done) => setTimeout(done, 50));
+    expect(host!.querySelector("[data-chart-interaction] line")).not.toBeNull();
+    leaveIdle();
+    // 가리키던 차트가 사라지면 강조도 거둔다.
+    leave();
     await vi.waitFor(() =>
       expect(host!.querySelector("[data-chart-interaction] line")).toBeNull(),
     );
@@ -321,9 +333,16 @@ describe("ADR-306 Phase 6 — candlestick (family host) · 보내기", () => {
       { chartType: "line", showLegend: false, syncId: "g2" },
       ROWS,
     );
-    const { joinChartSync } = await import("./chartInteraction");
+    const { chartSyncKey, joinChartSync } = await import("./chartSync");
     const got: (string | null)[] = [];
-    const leave = joinChartSync("g2", (label) => got.push(label));
+    const leave = joinChartSync(
+      chartSyncKey(undefined, "g2"),
+      {},
+      "",
+      (message) => {
+        if (message.kind === "active") got.push(message.value?.label ?? null);
+      },
+    );
     // (ADR-327 Phase 2 — the chart box takes the pointer: the shared target hook names the band.)
     const wrapper = host!.querySelector<HTMLElement>("[data-chart-targets]")!;
     const box = wrapper.getBoundingClientRect();

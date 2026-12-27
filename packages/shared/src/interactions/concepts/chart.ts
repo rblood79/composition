@@ -37,6 +37,41 @@ export const chartSeriesVisibility = {
 } as const satisfies InteractionConcept;
 
 /**
+ * ADR-352 Phase 3 — the value a Chart's viewer points at (or pinned) and the range it shows, as named states a Text · a
+ * KPI reads (`{{ hovered.value }}`). Observed only: nothing writes them. While nothing is pointed at, a Chart with an axis
+ * says its latest value.
+ */
+export const chartActive = {
+  id: "chartActive",
+  racDoc: "ADR-352 Phase 3 — 표 · 카드 연결",
+  racType: "composition Chart extension",
+  // (No When: the state says its value as the Chart is drawn — a rule on it would run on load.)
+  events: [],
+  state: {
+    prop: "activeValue",
+    callback: "onActiveChange",
+    valueType: "numberRange",
+  },
+  conditions: [],
+  capabilities: {},
+} as const satisfies InteractionConcept;
+
+export const chartRange = {
+  id: "chartRange",
+  racDoc: "ADR-352 Phase 3 — 구간",
+  racType: "composition Chart extension",
+  // (No When: the state says its value as the Chart is drawn — a rule on it would run on load.)
+  events: [],
+  state: {
+    prop: "visibleRange",
+    callback: "onVisibleRangeChange",
+    valueType: "numberRange",
+  },
+  conditions: [],
+  capabilities: {},
+} as const satisfies InteractionConcept;
+
+/**
  * ADR-327 Phase 4 (Decision 7) — a Chart's highlight (`highlight` — an item name or a mode: `max` · `min` ·
  * `first` · `last` · `none`). A state with no event: a rule sets it, nothing reports it.
  */

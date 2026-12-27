@@ -395,8 +395,15 @@ describe("ADR-280 G1 — IMPLICIT_STATE_SOURCES is derived from the same concept
   it("each source is a concept's state prop and its change callback", async () => {
     const { IMPLICIT_STATE_SOURCES } =
       await import("../../state/implicitState");
+    // (ADR-352 Phase 3 — two of a Chart's states are observed only: they say their value as the Chart is drawn, so a rule
+    //  on them would run on load — no When is offered.)
+    const observedOnly = ["Chart.activeValue", "Chart.visibleRange"];
     for (const [type, sources] of Object.entries(IMPLICIT_STATE_SOURCES))
       for (const source of sources) {
+        if (observedOnly.includes(`${type}.${source.prop}`)) {
+          expect(CAPABILITY_REGISTRY[type]?.events).not.toContain(source.event);
+          continue;
+        }
         const entry = CAPABILITY_REGISTRY[type];
         expect(
           [...(entry?.events ?? []), ...(entry?.hiddenEvents ?? [])],

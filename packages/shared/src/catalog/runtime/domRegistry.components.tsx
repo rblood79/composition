@@ -1,4 +1,5 @@
 import { CellProvenanceExplanation } from "./cellProvenance.components";
+import type { ChartSyncScope } from "../../components/chart/chartSync";
 import type { CellProvenance } from "../../collections/cellProvenance";
 import { TreeIssue } from "./treeIssue.components";
 import type { CatalogRowEditStatusValue } from "./tableCellMerge";
@@ -179,6 +180,8 @@ export function CatalogTable({
   onColumnsResized,
   cellSelection,
   onCellsChange,
+  syncId,
+  syncScope,
   style,
   ...props
 }: Record<string, unknown> & {
@@ -190,6 +193,9 @@ export function CatalogTable({
   onColumnsResized?: (widths: Record<string, number>) => void;
   /** ADR-315 Phase 6 — a Table 「Cell selection」: its rows · Columns and their text. */
   cellSelection?: CatalogCellSelectionSource;
+  /** ADR-352 Phase 3 — its 「Sync Group」 with the Charts of the same records. */
+  syncId?: string;
+  syncScope?: ChartSyncScope;
 }) {
   const shift = useShiftMemory(!!onSortPress);
   const tableElement = useRef<HTMLElement | null>(null);
@@ -234,6 +240,25 @@ export function CatalogTable({
       }
     : undefined;
   const selection = useCatalogCellSelection(source, tableElement);
+  const syncs = !!(syncId && syncScope?.keyField);
+  const syncText = syncs ? JSON.stringify(syncScope) : "";
+  useEffect(() => {
+    if (!syncText) return;
+    let leave: (() => void) | undefined;
+    let live = true;
+    void import("./tableChartSync").then(({ attachCatalogTableSync }) => {
+      if (live && tableElement.current)
+        leave = attachCatalogTableSync(
+          tableElement.current,
+          syncId!,
+          JSON.parse(syncText),
+        );
+    });
+    return () => {
+      live = false;
+      leave?.();
+    };
+  }, [syncId, syncText]);
   // S2 `isQuiet` — square corners: the rule's radius rides the inline style, which would beat
   // the `[data-quiet]` sheet block (the Canvas reads the rule's containerVariants.quiet).
   const quiet =
@@ -268,7 +293,7 @@ export function CatalogTable({
     // (Its height is the record's box height — the Styles height, as on the Canvas.)
     style: tableResizable ? RESIZABLE_TABLE_STYLE : boxStyle,
     "data-node-table": "",
-    ...(cellSelection
+    ...(cellSelection || syncs
       ? {
           ref: mergeRefs(
             tableElement,

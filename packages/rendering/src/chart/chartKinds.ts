@@ -3,7 +3,7 @@
  * 때만 쓰는 값 (아이콘 · 검색어 · 기본값 · 프리셋 · 표본) 은 `authoring.ts` 이고 Publish 는 그 파일을 받지 않는다
  * (ADR-353 크기 한도 — 게이트 `chartKinds.test.ts`).
  */
-import { CHART_BRUSH_TYPES } from "./brushKinds";
+import { CHART_BRUSH_TYPES, CHART_SYNC_TYPES } from "./brushKinds";
 import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
 import {
   CHART_AXIS_BADGE_TYPES,
@@ -31,7 +31,12 @@ import type {
   ChartType,
 } from "./types";
 
-export { chartBrushMode, chartSyncGroup } from "./brushKinds";
+export {
+  chartBrushMode,
+  chartRangeToolsOn,
+  chartSyncGroup,
+  chartSyncRangeRole,
+} from "./brushKinds";
 
 export interface ChartKind {
   chartType: ChartType;
@@ -243,8 +248,12 @@ function commonOptions(
       : []),
     ...(NO_HIGHLIGHT.has(row.chartType) ? [] : ["highlight" as const]),
     ...(CHART_BRUSH_TYPES.has(row.chartType)
-      ? (["brush", "syncId"] as const)
+      ? (["brush", "zoomControls", "rangePresets"] as const)
       : []),
+    ...(CHART_SYNC_TYPES.has(row.chartType)
+      ? (["syncId", "syncRange"] as const)
+      : []),
+    ...(row.chartType === "heatmap" ? (["cellWidth"] as const) : []),
     // ADR-352 Phase 1-C — 가리킴 표시 · 툴팁 자리 (미지정 = 지금 표시). 읽는 종류는 `hoverKinds.ts` 한 곳 — scene ·
     //   DOM host 의 판정과 같은 목록이다.
     ...(chartReadsHoverStyle(row.chartType) ? (["hoverStyle"] as const) : []),

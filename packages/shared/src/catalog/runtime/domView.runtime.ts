@@ -118,6 +118,13 @@ export function catalogPreviewRuntime(
       session.discardUnsaved(collectionId, keys, scope),
     resizeTableColumns: (tableId, widths) =>
       session.tables.resizeTableColumns(tableId, widths),
+    syncScopeOf: (recordId) => {
+      const own = session.tables.syncSourceOf(recordId);
+      return {
+        page: `${session.graph?.projectId}\n${session.pageId}\n${session.path}`,
+        ...own,
+      };
+    },
     tableCellText: (tableId, rows, columns) =>
       session.tables.tableCellText(tableId, rows, columns),
     editTableCells: (tableId, cells) =>

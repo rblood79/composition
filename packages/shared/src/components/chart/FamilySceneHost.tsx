@@ -31,6 +31,8 @@ import {
   chartValueFormatter,
   isFamilyChartType,
   plotLine,
+  chartRangeToolsOn,
+  chartRowsRange,
   rowCategoryLabel,
   resolveNumberPresentation,
   type ChartMetrics,
@@ -41,7 +43,14 @@ import {
   type ChartTarget,
   withChartPropMetrics,
 } from "@composition/rendering";
-import { useCallback, useEffect, useId, useMemo, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Customized, ScatterChart, XAxis, YAxis } from "recharts";
 import { rememberChartTargets } from "./drawnTargets";
 import {
@@ -58,16 +67,16 @@ import {
   type ChartInkOf,
 } from "./svgDecorations";
 import {
-  brushMarks,
   ChartBrightenFilter,
   ChartPointBlurFilter,
   CHART_MARK_LINE,
   CHART_MARK_LINE_DASH,
   chartGuideDash,
-  ChartZoomReset,
-  syncCursorMarks,
   useChartBrush,
-  useChartSync,
+  chartRangeIndexes,
+  chartScenePoint,
+  type BrushRange,
+  type ChartReports,
   useChartZoom,
   ChartSpotlightPill,
 } from "./chartInteraction";
@@ -76,6 +85,8 @@ import { startChartCount } from "./chartCount";
 import { useRowTween } from "./useRowTween";
 import { ChartHoverTooltip, ChartPinButton } from "./chartDetailLazy";
 import { ChartLegendToggles, type ChartLegendToggle } from "./legendToggles";
+import { ChartBand, ChartLinked, ChartRangeControls } from "./chartRangeLazy";
+import type { ChartSyncScope } from "./chartSync";
 import { chartWindowResetKey, useChartWindow } from "./chartWindow";
 import type { RenderChartWindowTrack } from "./windowTrack";
 import {
@@ -197,6 +208,8 @@ export function FamilySceneHost({
   selection: picking,
   legendToggle,
   renderWindowTrack,
+  syncScope,
+  reports,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -225,6 +238,9 @@ export function FamilySceneHost({
    * 직교 Chart 가 창 모드에서 범주가 넘칠 때 scene 의 `windowTrack` 자리에 그린다.
    */
   renderWindowTrack?: RenderChartWindowTrack;
+  /** ADR-352 Phase 3 — 동기화 묶음의 범위 · 원천 (`Chart` 의 `syncScope`). */
+  syncScope?: ChartSyncScope;
+  reports?: ChartReports;
 }) {
   // 같은 내용의 행 재전송은 같은 scene (직렬화 키 — `rowsKey` 선례).
   const rowsKey = useMemo(() => JSON.stringify(rows), [rows]);
@@ -240,7 +256,8 @@ export function FamilySceneHost({
     cartesian ? resetKey : rowsKey,
     props,
   );
-  const { zoomKey } = zoom;
+  const { zoomKey, rowIndexOf: toRow } = zoom;
+  const [surfaceEl, setSurfaceEl] = useState<HTMLElement | null>(null);
   const motion = resolveChartAnimation(props);
   // ADR-352 Phase 2 — gauge 는 값이 바뀌면 이전 값에서 새 값으로 이어 돈다.
   const viewRows = useRowTween(
@@ -253,9 +270,8 @@ export function FamilySceneHost({
   const viewProps = useMemo(() => {
     if (viewRows === rows || !props.dataKeys) return props;
     const keys = props.dataKeys;
-    const keyOf = new Map(rows.map((row, i) => [row, keys[i]!]));
-    return { ...props, dataKeys: viewRows.map((row) => keyOf.get(row)!) };
-  }, [props, rows, viewRows]);
+    return { ...props, dataKeys: viewRows.map((_, i) => keys[toRow(i)]!) };
+  }, [props, rows, viewRows, toRow]);
   const selection = useMemo(
     () => chartPaintSelection(props, selectedKeys),
     [props, selectedKeys],
@@ -284,9 +300,13 @@ export function FamilySceneHost({
                 ? { hiddenSeries: JSON.parse(hiddenKey) as string[] }
                 : {}),
             }
-          : hiddenKey === "null"
-            ? undefined
-            : { hiddenSeries: JSON.parse(hiddenKey) as string[] },
+          : {
+              windowStart,
+              windowControl: true,
+              ...(hiddenKey === "null"
+                ? {}
+                : { hiddenSeries: JSON.parse(hiddenKey) as string[] }),
+            },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -310,6 +330,7 @@ export function FamilySceneHost({
     [cartesian, drawn, selection],
   );
   const targets = scene.targets ?? [];
+  const { rowIndexOf } = zoom;
   // (ADR-327 Decision 5 — the drawn targets for `!item` — a computed mark's item. A scene that
   //  drew nothing (수리 검증 2 — every row unplaceable) drew no target.)
   useEffect(
@@ -344,8 +365,9 @@ export function FamilySceneHost({
   const brushMode = keyed ? chartBrushMode(props) : null;
   // 봉을 합쳤으면 (표시 예산) 봉 이름이 행 이름과 1 : 1 이 아니라 확대 (행 걸러내기) 를 할 수 없다. 직교 종류는 띠의 행이
   //   모두 그 띠의 범주일 때 (구간 집계 · 「기타」 가 아닐 때).
+  const overview = keyed && zoom.role === "overview";
   const canZoom =
-    brushMode === "zoom" &&
+    (brushMode === "zoom" || overview) &&
     (cartesian
       ? named.every((t) =>
           t.rows.every(
@@ -356,28 +378,44 @@ export function FamilySceneHost({
         )
       : named.length === viewRows.length);
   const brush = useChartBrush({
-    enabled: brushMode !== null,
+    enabled: (brushMode !== null || overview) && !zoom.panning,
+    taken: () => zoom.taken.current,
     centers,
     plot: band,
     horizontal,
     keep: !canZoom,
     onCommit: (range) => {
-      if (!canZoom || !range) return;
-      zoom.zoomTo(
-        named.slice(range.from, range.to + 1).map((t) => t.key ?? ""),
-      );
+      if (canZoom && range) zoomToTargets(range);
     },
   });
+  // 정한 구간의 행 → 값 (행 번호는 지금 보는 행의 것이다).
+  const zoomToTargets = (range: BrushRange) => {
+    const own = named
+      .slice(range.from, range.to + 1)
+      .flatMap((t) => t.rows.map(rowIndexOf));
+    if (zoom.axis) zoom.set(chartRowsRange(zoom.axis, own));
+  };
+  // 개요 — 전체를 그린 채 구간을 음영과 손잡이로.
+  const overviewRange = overview
+    ? chartRangeIndexes(
+        zoom,
+        named.map((t) => t.rows),
+      )
+    : null;
+  const bandRange = brush.range ?? overviewRange;
   // 가리킨 대상 (ADR-327 Phase 2 — 두 host 공용). Shift + 화살표 · Enter · Esc 는 범위 선택이 먼저 (확대 중 Esc 는
   //   전체 보기 — ADR-306 Phase 6).
   const pointing = useChartTargets(
     targets,
     (event) => {
-      if (!brushMode) return false;
+      if (brush.swallow(event)) return true;
       if (event.key === "Escape" && zoom.zoomed && !brush.range) {
+        event.preventDefault();
+        event.stopPropagation();
         zoom.reset();
         return true;
       }
+      if (!brushMode && !overview) return false;
       if (
         event.shiftKey ||
         ((event.key === "Enter" || event.key === "Escape") && brush.range)
@@ -396,13 +434,13 @@ export function FamilySceneHost({
   const detail = { props, rows: viewRows, targets };
   const live = pointing.index;
   const target = pointing.target;
-  const sync = useChartSync(keyed ? chartSyncGroup(props) : "");
+  const [syncedId, setSyncedId] = useState<string | null>(null);
   // 범위 선택 글자 — scene 의 값 글자와 같은 숫자 형식.
   const formatValue = useMemo(
     () => chartValueFormatter(resolveNumberPresentation(props).numberFormat),
     [props],
   );
-  const activeKey = live !== null ? (targets[live]?.key ?? null) : null;
+  const active = keyed && live !== null ? (targets[live] ?? null) : null;
   // ADR-352 Phase 0R — 가리킨 범주의 활성점 (직교 선 · 면 — 시리즈 host 와 같은 층 · 같은 조건, scene 이 실은 자리).
   const sparkline = props.chartType === "sparkline";
   const grouped = chartGroupFocusOn(props);
@@ -475,14 +513,32 @@ export function FamilySceneHost({
   // 위쪽 고정 툴팁 — 범주가 가로로 놓인 직교 차트의 범주 대상만 (시리즈 host 와 같은 판정 — `chartTooltipOnTop`).
   const tooltipOnTop =
     cartesian && chartTooltipOnTop(props) && bandTarget !== null;
-  const publish = sync.publish;
-  useEffect(() => {
-    publish(activeKey);
-  }, [activeKey, publish]);
   const syncIndex =
-    sync.received !== null
-      ? named.findIndex((t) => t.key === sync.received)
-      : -1;
+    syncedId === null ? -1 : named.findIndex((t) => t.id === syncedId);
+  const bandMarks = bandRange
+    ? {
+        range: bandRange,
+        centers,
+        labels: named.map((t) => t.key ?? ""),
+        values: named.map((t) => t.value),
+        acrossOf: (k: number) => (horizontal ? named[k].x : named[k].y),
+        plot: band,
+        horizontal,
+        dragging: brush.dragging,
+        plain: overview,
+        formatValue,
+      }
+    : null;
+  const syncCursor =
+    syncIndex >= 0
+      ? {
+          at: horizontal ? named[syncIndex].y : named[syncIndex].x,
+          plot: band,
+          horizontal,
+          text: named[syncIndex].title,
+        }
+      : null;
+  const showsBand = keyed && (brushMode !== null || overview || syncIndex >= 0);
   const interaction = [
     ...(guide?.kind === "dashed"
       ? [
@@ -492,19 +548,6 @@ export function FamilySceneHost({
             ...(guide.paint ? { paint: guide.paint } : {}),
           }),
         ]
-      : []),
-    ...(brush.range
-      ? brushMarks({
-          range: brush.range,
-          centers,
-          labels: named.map((t) => t.key ?? ""),
-          values: named.map((t) => t.value),
-          acrossOf: (k) => (horizontal ? named[k].x : named[k].y),
-          plot: band,
-          horizontal,
-          dragging: brush.dragging,
-          formatValue,
-        })
       : []),
     // 열 대상 (선 · 흐름 종류) 의 점선 안내선 — Recharts 선 · 면의 `cursor` (`CHART_MARK_LINE`) 와 같은 모양
     //   (사용자 2026-12-01). DOM 만 — scene mark 가 아니다.
@@ -521,14 +564,6 @@ export function FamilySceneHost({
             width: CHART_MARK_LINE.strokeWidth,
           },
         ]
-      : []),
-    ...(syncIndex >= 0
-      ? syncCursorMarks({
-          at: horizontal ? named[syncIndex].y : named[syncIndex].x,
-          plot: band,
-          horizontal,
-          text: named[syncIndex].title,
-        })
       : []),
   ];
 
@@ -686,28 +721,85 @@ export function FamilySceneHost({
           start: scene.windowRange.start,
           end: scene.windowRange.end,
           n: scene.windowRange.n,
-          onChange: setWindow,
+          // (칸 폭을 고정한 heatmap 의 창은 폭이 정해져 있다 — 어느 손잡이를 옮겨도 창이 움직인다.)
+          onChange: cartesian
+            ? setWindow
+            : (start, end) => {
+                const { start: s, end: e, n } = scene.windowRange!;
+                const next = Math.max(
+                  0,
+                  Math.min(n - (e - s), start !== s ? start : end - (e - s)),
+                );
+                setWindow(next, next + (e - s));
+              },
         })
       : null;
+  const linked = (
+    <ChartLinked
+      view={zoom}
+      props={props}
+      rows={zoom.viewRows}
+      targets={keyed ? named : targets}
+      target={active ?? (keyed ? null : target)}
+      shown={overviewRange}
+      onReceive={setSyncedId}
+      {...(syncScope ? { scope: syncScope } : {})}
+      {...(reports ? { reports } : {})}
+    />
+  );
+  const controls = (
+    <ChartRangeControls
+      view={zoom}
+      props={props}
+      size={size}
+      metrics={pointMetrics}
+      surface={surfaceEl}
+      pointOf={chartScenePoint}
+      plot={band}
+      horizontal={horizontal}
+      {...(overview
+        ? {
+            overview: {
+              centers,
+              labels: named.map((t) => t.key ?? ""),
+              shown: overviewRange,
+              onChange: zoomToTargets,
+            },
+          }
+        : {})}
+    />
+  );
+  // (도구 줄이 「All」 을 가진다 — 없으면 떠 있는 버튼이 모서리에 선다.)
+  const resetFloats = zoom.zoomed && !chartRangeToolsOn(props);
   if (scene.empty || targets.length === 0)
-    return toggles || track ? (
+    return (
       <>
+        {linked}
         {chart}
+        {controls}
         {toggles}
         {track}
       </>
-    ) : (
-      chart
     );
   return (
     <>
+      {linked}
       <div
+        ref={setSurfaceEl}
         data-chart-targets=""
         data-chart-echo={spotId}
         tabIndex={0}
         aria-label={label}
         aria-describedby={undefined}
-        style={{ position: "relative", width: size.width, height: size.height }}
+        style={{
+          position: "relative",
+          width: size.width,
+          height: size.height,
+          // (그림을 끄는 차트 — 축 글자가 골라지지 않게.)
+          ...(brushMode || overview || zoom.panning
+            ? { userSelect: "none" as const, WebkitUserSelect: "none" as const }
+            : {}),
+        }}
         {...pointing.listbox}
         onPointerDown={(event) => {
           pointing.handlers.onPointerDown?.(event);
@@ -718,6 +810,7 @@ export function FamilySceneHost({
           brush.handlers.onPointerUp?.(event);
         }}
         onPointerCancel={brush.handlers.onPointerCancel}
+        onLostPointerCapture={brush.handlers.onLostPointerCapture}
         onPointerMove={(event) => {
           brush.handlers.onPointerMove?.(event);
           pointing.handlers.onPointerMove(event);
@@ -741,6 +834,7 @@ export function FamilySceneHost({
           <ChartCellGrow scope={spotId} />
         ) : null}
         {interaction.length > 0 ||
+        showsBand ||
         activePoints ||
         (guide && guide.kind !== "dashed") ? (
           <svg
@@ -757,6 +851,14 @@ export function FamilySceneHost({
               overflow: "visible",
             }}
           >
+            {showsBand ? (
+              <ChartBand
+                band={bandMarks}
+                cursor={syncCursor}
+                line={plotLine}
+                render={renderMark}
+              />
+            ) : null}
             {interaction.map((mark, i) => renderMark(mark, `interaction-${i}`))}
             {guide && guide.kind !== "dashed" ? (
               <ChartSpotlightGuide
@@ -794,7 +896,6 @@ export function FamilySceneHost({
             ) : null}
           </svg>
         ) : null}
-        {zoom.zoomed ? <ChartZoomReset onPress={zoom.reset} /> : null}
         {cartesian &&
         props.showTooltip &&
         chartAxisBadgeOf(props, spotlight !== null).category &&
@@ -840,8 +941,9 @@ export function FamilySceneHost({
       <ChartPinButton
         {...detail}
         pin={pointing.pin}
-        offset={zoom.zoomed ? 84 : 0}
+        offset={resetFloats ? 84 : 0}
       />
+      {controls}
       {toggles}
       {track}
     </>

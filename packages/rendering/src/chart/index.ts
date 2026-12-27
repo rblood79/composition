@@ -54,6 +54,17 @@ export type {
 } from "./marks/referenceLine";
 export * from "./arcWidth";
 export * from "./chartKinds";
+export { fieldKey } from "./fieldRef";
+// ADR-352 Phase 3 — 구간 (확대 · 이동 · 개요 · 연동) 과 도구 줄.
+export * from "./range";
+export * from "./rangeMoves";
+export {
+  chartRangeToolBoxes,
+  CHART_OVERVIEW_HANDLE,
+  CHART_RANGE_TOOL_RADIUS,
+  withRangeControlMarks,
+} from "./rangeTools";
+export type { ChartRangeTool, ChartRangeToolBox } from "./rangeTools";
 export * from "./authoring";
 export * from "./roles";
 export * from "./selection";

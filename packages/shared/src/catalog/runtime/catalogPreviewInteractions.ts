@@ -507,6 +507,8 @@ export interface CatalogPreviewInteractionsOptions {
   editSeq?: () => number;
   /** ADR-325 — a save sent: its edits' changes wait for its answer (`CatalogPreviewSession.beginSave`). */
   beginSave?: (seqs: readonly number[]) => ((ok: boolean) => void) | undefined;
+  /** ADR-352 Phase 3 — a 「Sync Group」 member's place and source (`CatalogDomRuntime.syncScopeOf`). */
+  syncScopeOf?: CatalogDomRuntime["syncScopeOf"];
   /** ADR-315 Phase 6 — a cell range as tab-separated text (`CatalogDomRuntime.tableCellText`). */
   tableCellText?: (
     tableId: string,
@@ -1795,6 +1797,9 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
     widths: Readonly<Record<string, number>>,
   ): void {
     this.options.resizeTableColumns?.(tableId, widths);
+  }
+  syncScopeOf(recordId: string) {
+    return this.options.syncScopeOf?.(recordId);
   }
   tableCellText(
     tableId: string,

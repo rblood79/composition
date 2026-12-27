@@ -60,12 +60,79 @@ export function publishDefinitionSeams(): Plugin {
   };
 }
 
+interface AstNode {
+  type: string;
+  start: number;
+  end: number;
+  [key: string]: unknown;
+}
+
+/** What only the Builder's Property panel reads of a prop's contract (`outputs/inspectorFields.ts`). */
+const PANEL_ONLY = new Set(["section", "visibleWhen"]);
+
+/**
+ * A binding module without the Property panel's part of its contracts (an object with a `kind`): Publish shows no panel, and
+ * the whole definition data is one of its largest files. The names a contract is checked by (`kind` · `options` · defaults)
+ * stay. (ADR-352 Phase 3 — the Chart's options took the full palette over ADR-353's limit.)
+ */
+export function withoutPanelContracts(code: string, ast: unknown): string {
+  const cuts: [number, number][] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    const node = value as AstNode;
+    if (node.type === "ObjectExpression") {
+      const properties = node.properties as AstNode[];
+      const nameOf = (own: AstNode) => {
+        const key = own.key as { name?: string; value?: unknown } | undefined;
+        return own.type === "Property" && own.computed !== true
+          ? (key?.name ?? key?.value)
+          : undefined;
+      };
+      if (properties.some((own) => nameOf(own) === "kind"))
+        properties.forEach((own, index) => {
+          if (!PANEL_ONLY.has(String(nameOf(own)))) return;
+          // (Up to the next property — its comma goes with it; the last one takes the text before the brace.)
+          cuts.push([own.start, properties[index + 1]?.start ?? node.end - 1]);
+        });
+    }
+    for (const [key, child] of Object.entries(node))
+      if (key !== "type" && typeof child === "object") visit(child);
+  };
+  visit(ast);
+  let out = "";
+  let at = 0;
+  for (const [start, end] of cuts.sort((a, b) => a[0] - b[0])) {
+    if (start < at) continue;
+    out += code.slice(at, start);
+    at = end;
+  }
+  return out + code.slice(at);
+}
+
+/** The Publish build's binding modules — {@link withoutPanelContracts}. */
+export function publishBindingContracts(): Plugin {
+  return {
+    name: "composition:publish-binding-contracts",
+    apply: "build",
+    enforce: "post",
+    transform(code, id) {
+      if (!/\/catalog\/bindings\/[\w.]+\.binding\.ts$/.test(id)) return null;
+      const next = withoutPanelContracts(code, this.parse(code));
+      return next === code ? null : { code: next, map: null };
+    },
+  };
+}
+
 /**
  * The compressed size of the whole definition data's chunk (the rule table · the binding table ·
- * the origin library as modules — measured 2026-12-25). A document whose bundles add up to more takes that chunk
+ * the origin library as modules — measured 2026-12-27). A document whose bundles add up to more takes that chunk
  * (`publishFirstLoad.build.test.ts` keeps this near the built chunk's size).
  */
-export const WHOLE_DEFINITION_BYTES = 97_000;
+export const WHOLE_DEFINITION_BYTES = 90_000;
 
 interface GeneratedData {
   table: { ids: string[]; bundles: number[] } & Record<string, unknown>;

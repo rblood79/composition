@@ -4,6 +4,7 @@
  * stream · bump 는 시리즈 격자 (`buildSeriesGrid` — 같은 (범주, 시리즈) 는 합산) 를 지난다
  * (breakdown §4.2 — category family 만 격자를 쓴다).
  */
+import { chartSyncGroup } from "../../brushKinds";
 import {
   chartDetailOn,
   chartHoverPointOf,
@@ -338,6 +339,8 @@ export function sparklineScene(ctx: CategoryContext) {
       : { guide: { y0: outer.y, y1: r2(outer.y + outer.h) } }),
     rows: [model.rows[k]],
     title: model.labels[k],
+    // (묶음에 든 sparkline — 다른 차트와 맞춰 볼 범주 이름, ADR-352 Phase 3.)
+    ...(chartSyncGroup(ctx.props) ? { key: model.labels[k] } : {}),
     entries: [
       {
         label: "Value",

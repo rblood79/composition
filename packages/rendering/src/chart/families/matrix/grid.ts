@@ -289,22 +289,40 @@ export function heatmapScene(ctx: CategoryContext) {
   const x0 = outer.x + leftW + 4;
   const y0 = outer.y;
   const plotW = outer.x + outer.w - x0;
-  const plotH = outer.y + outer.h - bottom - y0;
+  // ADR-352 Phase 3 — 칸 폭을 고정했고 열이 넘치면 보이는 열만 그리고 아래에 창 트랙을 둔다 (행 이름은 제자리).
+  const cellW = numberOption(props.cellWidth, 0, 0, 400);
+  const fitting = cellW > 0 ? Math.max(1, Math.floor(plotW / cellW)) : 0;
+  const scrolls = fitting > 0 && fitting < model.xs.length;
+  const trackH = scrolls ? ctx.metrics.windowTrackHeight : 0;
+  const x1 = scrolls
+    ? Math.max(
+        0,
+        Math.min(
+          model.xs.length - fitting,
+          Math.floor(numberOption(props.firstColumn, 0, 0, 1e6)),
+        ),
+      )
+    : 0;
+  const plotH = outer.y + outer.h - bottom - y0 - trackH;
   if (plotW < 4 || plotH < 4) return sceneOf(ctx, { marks: [] });
   // 칸이 2px 보다 좁아지면 앞 열 · 앞 행만 (합계는 원본 전체로 이미 냈다).
-  const nx = Math.min(model.xs.length, Math.floor(plotW / 2));
+  const nx = scrolls
+    ? fitting
+    : Math.min(model.xs.length, Math.floor(plotW / 2));
   const ny = Math.min(model.ys.length, Math.floor(plotH / 2));
   const fullW = model.xs.length;
   // 입력 순서와 관계없이 행 우선으로 강조 동률을 깨고, 방향키 순서를 유지한다.
   const indices = [...cells.keys()].sort((a, b) => a - b);
-  const visible = indices.filter((i) => i < ny * fullW && i % fullW < nx);
-  if (visible.length < cells.size)
+  const visible = indices.filter(
+    (i) => i < ny * fullW && i % fullW >= x1 && i % fullW < x1 + nx,
+  );
+  if (!scrolls && visible.length < cells.size)
     input.warning(
       "budget.cellsTruncated",
       `showing ${visible.length} of ${cells.size} populated cells`,
       String(cells.size),
     );
-  const cw = plotW / Math.max(1, nx);
+  const cw = cellW > 0 && fitting >= nx ? cellW : plotW / Math.max(1, nx);
   const ch = plotH / Math.max(1, ny);
   // 칸 모양 = reaviz `Heatmap` (8차 1번 → 2026-12-01 기본 그리기 대조): 간격 = 짧은 변의 30 % (`Heatmap` 이 기본
   //   series 에 주는 `<HeatmapSeries padding={0.3} />` — 가로 · 세로 같은 값. 8차의 10 % 는 series 자체 기본값이라
@@ -335,7 +353,7 @@ export function heatmapScene(ctx: CategoryContext) {
     hiIdx >= 0 &&
     (edge === "top"
       ? Math.floor(hiIdx / fullW) === 0
-      : hiIdx % fullW === nx - 1)
+      : hiIdx % fullW === x1 + nx - 1)
       ? 1
       : 0;
   const lift =
@@ -355,11 +373,13 @@ export function heatmapScene(ctx: CategoryContext) {
   const targets: ChartTarget[] = [];
   const count = drawEmpty ? nx * ny : filled;
   for (let k = 0; k < count; k++) {
-    const i = drawEmpty ? Math.floor(k / nx) * fullW + (k % nx) : visible[k];
+    const i = drawEmpty
+      ? Math.floor(k / nx) * fullW + x1 + (k % nx)
+      : visible[k];
     const row = Math.floor(i / fullW);
     const col = i % fullW;
     const cell = cells.get(i);
-    const x = x0 + shiftX + col * cw + gap / 2;
+    const x = x0 + shiftX + (col - x1) * cw + gap / 2;
     const y = y0 - lift + row * ch + gap / 2;
     const w = Math.max(0.5, cw - gap);
     const h = Math.max(0.5, ch - gap);
@@ -438,12 +458,26 @@ export function heatmapScene(ctx: CategoryContext) {
   const axes = [
     categoryLabels(
       ctx,
-      model.xs.slice(0, nx),
-      model.xs.slice(0, nx).map((_, col) => x0 + shiftX + col * cw + cw / 2),
-      outer.y + outer.h - bottom + fontSize * 0.5 + 5,
+      model.xs.slice(x1, x1 + nx),
+      model.xs
+        .slice(x1, x1 + nx)
+        .map((_, col) => x0 + shiftX + col * cw + cw / 2),
+      outer.y + outer.h - trackH - bottom + fontSize * 0.5 + 5,
     ),
   ];
-  return sceneOf(ctx, { marks: [...marks, ...texts], axes, targets });
+  const scene = sceneOf(ctx, { marks: [...marks, ...texts], axes, targets });
+  return scrolls
+    ? {
+        ...scene,
+        windowTrack: {
+          x: r2(x0),
+          y: r2(outer.y + outer.h - trackH),
+          w: r2(plotW),
+          h: trackH,
+        },
+        windowRange: { start: x1, end: x1 + nx, n: fullW },
+      }
+    : scene;
 }
 
 /** heatmap 칸 간격 기본 (짧은 변의 %, reaviz `Heatmap` 기본 series `padding 0.3`). */

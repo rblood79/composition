@@ -10,8 +10,8 @@ import { circlePath } from "./dots";
 import { r2 } from "../scales";
 import type { PathMark, Rect } from "../types";
 
-/** 트랙 막대 높이 (shared Slider md `.slider-track-bg`) */
-export const CHART_WINDOW_TRACK_BAR = 8;
+/** 트랙 막대 높이 (`SliderTrackBar` rule) */
+export const CHART_WINDOW_TRACK_BAR = 4;
 /** thumb 지름 (shared Slider md `.react-aria-SliderThumb`) */
 export const CHART_WINDOW_THUMB = 18;
 
@@ -54,7 +54,9 @@ export function buildWindowTrackMarks(
     kind: "path",
     d: roundedBarPath(track.x, cy - barH / 2, track.w, barH),
     bbox: { x: track.x, y: cy - barH / 2, w: track.w, h: barH },
-    fillRole: "grid",
+    // (`SliderTrackBar` 의 바탕 — 빈 트랙은 축선보다 진하고 채움보다 옅다.)
+    fillPaint: "neutral",
+    fillOpacity: 0.18,
   };
   const n = Math.max(1, range.n);
   const at = (index: number): number =>
@@ -65,14 +67,18 @@ export function buildWindowTrackMarks(
     kind: "path",
     d: roundedBarPath(x0, cy - barH / 2, Math.max(0, x1 - x0), barH),
     bbox: { x: x0, y: cy - barH / 2, w: r2(Math.max(0, x1 - x0)), h: barH },
-    fillRole: "axis",
+    fillPaint: "neutral",
   };
   const r = Math.min(CHART_WINDOW_THUMB, track.h) / 2;
   const thumb = (x: number): PathMark => ({
     kind: "path",
-    d: circlePath(x, cy, r),
+    // (테두리 2px 는 안쪽이다 — DOM 의 border-box.)
+    d: circlePath(x, cy, r - 1),
     bbox: { x: r2(x - r), y: cy - r, w: r * 2, h: r * 2 },
-    fillRole: "axis",
+    fillPaint: "halo",
+    fillOpacity: 1,
+    strokePaint: "neutral",
+    strokeWidth: 2,
   });
   return [bar, fill, thumb(x0), thumb(x1)];
 }

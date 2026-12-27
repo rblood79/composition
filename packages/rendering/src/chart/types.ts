@@ -921,8 +921,26 @@ export interface ChartProps {
    * `zoom` 은 그 구간으로 확대. Preview · Publish 의 실행 상태이고 저장하지 않는다 (Canvas 는 그대로).
    */
   brush?: ChartBrush;
-  /** 같은 이름의 차트끼리 가리킨 x 를 함께 보인다 (line · area · bar · candlestick, Preview · Publish). */
+  /**
+   * 같은 이름의 차트 · 표끼리 가리킨 x (표는 행) 를 함께 보인다 (line · area · bar · candlestick · sparkline, Preview ·
+   * Publish).
+   */
   syncId?: string;
+
+  // ── ADR-352 Phase 3 — 구간 (Preview · Publish 의 실행 상태를 켜는 설정, 비면 지금 그대로).
+  /**
+   * 같은 `syncId` 끼리 구간을 함께 쓴다 — `detail` 은 그 구간만 그리고, `overview` 는 전체를 그린 채 구간을 음영과 두
+   * 손잡이로 보인다.
+   */
+  syncRange?: ChartSyncRangeRole;
+  /** 확대 · 축소 · 이동 버튼과 Ctrl / Cmd + 휠. */
+  zoomControls?: boolean;
+  /** 기간 버튼 — 마지막에서 거슬러 센 수 (시간 축 = 일, 그 밖 = 개). */
+  rangePresets?: readonly string[];
+  /** heatmap 의 칸 폭 (px). 열이 넘치면 줄이지 않고 가로로 넘긴다 — 행 이름은 제자리에 남는다. */
+  cellWidth?: number;
+  /** 넘긴 heatmap 의 첫 열 — DOM host 의 뷰 상태 (저장하지 않는다). */
+  firstColumn?: number;
 }
 
 export type ChartFit = "none" | "linear";
@@ -958,6 +976,7 @@ export interface ChartAnnotation {
 
 export type ChartBandFrom = "start" | "forecast";
 export type ChartBrush = "none" | "select" | "zoom";
+export type ChartSyncRangeRole = "none" | "detail" | "overview";
 
 export type ChartRateBase = "previous" | "first";
 export type ChartStreamOffset = "wiggle" | "silhouette";

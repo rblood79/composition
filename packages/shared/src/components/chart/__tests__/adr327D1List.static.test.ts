@@ -4,7 +4,7 @@
  * hook (`chartTargets.tsx`) writes are exactly the list's, and the two hosts write none of their own
  * beyond what they had (`aria-label` · `aria-hidden` · the tooltip's `role="status"`).
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -100,6 +100,62 @@ describe("ADR-327 — the Chart plot area's D1 list", () => {
       "onPointerEnter",
       "onPointerMove",
     ]);
+  });
+
+  it("6 · the range input is one module — Ctrl / Cmd + wheel · the pan drag · its Escape (ADR-352 Phase 3)", () => {
+    const input = code("chartPanZoom.ts");
+    expect(uniq(input.match(/addEventListener\("[a-z]+"/g))).toEqual(
+      [
+        "keydown",
+        "lostpointercapture",
+        "pointercancel",
+        "pointerdown",
+        "pointermove",
+        "pointerup",
+        "wheel",
+      ].map((type) => `addEventListener("${type}"`),
+    );
+    expect(uniq(input.match(/\.key !== "\w+"|\.key === "\w+"/g))).toEqual([
+      '.key !== "Escape"',
+    ]);
+    expect(input).toContain("event.ctrlKey || event.metaKey");
+    expect(input).not.toMatch(/role=|aria-|shiftKey|altKey/);
+    // (No other chart module reads a wheel or a modifier beyond the range select's Shift.)
+    const others = readdirSync(resolve(__dirname, "..")).filter(
+      (file) =>
+        /\.tsx?$/.test(file) &&
+        !file.includes(".test.") &&
+        file !== "chartPanZoom.ts",
+    );
+    const reads = (text: string) =>
+      /onWheel|"wheel"|metaKey|ctrlKey/.test(text);
+    expect(others.filter((file) => reads(code(file)))).toEqual([]);
+    expect(reads('surface.addEventListener("wheel", zoom)')).toBe(true);
+  });
+
+  it("6 · the range tools are RAC Toolbar · Button · ToggleButton · Slider — no handler of their own", () => {
+    const tools = code("ChartRangeTools.tsx");
+    for (const tag of ["<Toolbar", "<Button", "<ToggleButton", "<Slider"])
+      expect(tools).toContain(tag);
+    expect(tools).not.toMatch(/onKey|onPointer|onClick|tabIndex/);
+    expect(uniq(tools.match(/role="[a-z]+"/g))).toEqual(['role="status"']);
+    expect(uniq(tools.match(/(?<![-a-z])aria-[a-z]+(?==)/g))).toEqual([
+      "aria-hidden",
+      "aria-label",
+    ]);
+  });
+
+  it("6 · the Table's link reads the pointer and the focus only", () => {
+    const link = readFileSync(
+      resolve(__dirname, "../../../catalog/runtime/tableChartSync.ts"),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(uniq(link.match(/addEventListener\("[a-z]+"/g))).toEqual(
+      ["focusin", "focusout", "pointerleave", "pointerover"].map(
+        (type) => `addEventListener("${type}"`,
+      ),
+    );
+    expect(link).not.toMatch(/setAttribute|aria-|\.key ===|preventDefault/);
   });
 
   it("5 · the pinned details are RAC Button · Popover · Dialog — no role · key · pointer handler of their own (ADR-352 Phase 2)", () => {

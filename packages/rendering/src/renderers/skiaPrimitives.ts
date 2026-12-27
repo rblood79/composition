@@ -61,6 +61,8 @@ import {
   CHART_REFERENCE_FALLBACK_TOKEN,
   chartPaintToken,
   chartHint,
+  withChartPropMetrics,
+  withRangeControlMarks,
   computeChartScene,
   pickChartFamilyProps,
   r2,
@@ -3188,84 +3190,91 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     { width, height },
     metrics,
   );
-  const scene = computeChartScene(
+  const chartProps: ChartProps = {
+    chartType:
+      (props.chartType as ChartType | undefined) ??
+      CHART_DEFAULT_PROPS.chartType,
+    dimension:
+      (props.dimension as string | undefined) ?? CHART_DEFAULT_PROPS.dimension,
+    metric: (props.metric as string | undefined) ?? CHART_DEFAULT_PROPS.metric,
+    // ADR-312 — 빈 글자는 「Series 해제」 (명시), 없음은 「기본 열 이름」 — 둘을 합치지 않는다.
+    ...(typeof props.color === "string" ? { color: props.color } : {}),
+    orientation:
+      (props.orientation as ChartOrientation | undefined) ??
+      CHART_DEFAULT_PROPS.orientation,
+    stackType:
+      (props.stackType as ChartStackType | undefined) ??
+      CHART_DEFAULT_PROPS.stackType,
+    curve: (props.curve as ChartCurve | undefined) ?? CHART_DEFAULT_PROPS.curve,
+    showDots:
+      (props.showDots as boolean | undefined) ?? CHART_DEFAULT_PROPS.showDots,
+    showValueLabels:
+      (props.showValueLabels as boolean | undefined) ??
+      CHART_DEFAULT_PROPS.showValueLabels,
+    colorBy:
+      (props.colorBy as ChartColorBy | undefined) ??
+      CHART_DEFAULT_PROPS.colorBy,
+    innerRadius:
+      (props.innerRadius as number | undefined) ??
+      CHART_DEFAULT_PROPS.innerRadius,
+    gridType:
+      (props.gridType as PolarGridType | undefined) ??
+      CHART_DEFAULT_PROPS.gridType,
+    showSpokes:
+      (props.showSpokes as boolean | undefined) ??
+      CHART_DEFAULT_PROPS.showSpokes,
+    gridRings:
+      (props.gridRings as number | undefined) ?? CHART_DEFAULT_PROPS.gridRings,
+    fillGrid:
+      (props.fillGrid as boolean | undefined) ?? CHART_DEFAULT_PROPS.fillGrid,
+    fillArea:
+      (props.fillArea as boolean | undefined) ?? CHART_DEFAULT_PROPS.fillArea,
+    startAngle:
+      (props.startAngle as number | undefined) ??
+      CHART_DEFAULT_PROPS.startAngle,
+    endAngle:
+      (props.endAngle as number | undefined) ?? CHART_DEFAULT_PROPS.endAngle,
+    labelKey:
+      (props.labelKey as ChartProps["labelKey"] | undefined) ??
+      CHART_DEFAULT_PROPS.labelKey,
+    showTotal:
+      (props.showTotal as boolean | undefined) ?? CHART_DEFAULT_PROPS.showTotal,
+    // 툴팁은 hover(D1) 라 Preview/Publish 소유다 — 캔버스는 정적이므로 히트
+    //   기하를 계산할 이유가 없다. 마크는 이 값과 무관하다 (parity 유지).
+    showTooltip: false,
+    showAxis:
+      (props.showAxis as boolean | undefined) ?? CHART_DEFAULT_PROPS.showAxis,
+    gridLine:
+      (props.gridLine as ChartGridLine | undefined) ??
+      CHART_DEFAULT_PROPS.gridLine,
+    showLegend:
+      (props.showLegend as boolean | undefined) ??
+      CHART_DEFAULT_PROPS.showLegend,
+    legendPosition:
+      (props.legendPosition as ChartLegendPosition | undefined) ??
+      CHART_DEFAULT_PROPS.legendPosition,
+    // ADR-210 표시 설정 8키 + ADR-211 예산 4키. 미설정은 싣지 않는다 (specs 가 group/auto 로 읽는다).
+    //   검증은 `resolveChartPresentation` 이 하므로 여기서는 값을 그대로 넘긴다.
+    ...pickChartPresentationProps(props),
+    // ADR-306 — family 종류의 역할 · 옵션 (DOM 과 같은 목록 `CHART_FAMILY_PROP_KEYS`).
+    ...pickChartFamilyProps(props),
+  };
+  // (ADR-352 Phase 3 — 구간 도구 줄 · 개요 손잡이의 정지한 모양은 Canvas 만 그린다: DOM 은 같은 자리에 RAC 요소다.)
+  const scene = withRangeControlMarks(
+    computeChartScene(
+      chartProps,
+      rows,
+      hint?.size ?? { width, height },
+      metrics,
+    ),
+    // (작성한 툴팁 값 — 상세 고정 버튼의 자리를 DOM 과 같게 비운다. 위의 scene 은 hover 가 없어 끈 값이다.)
     {
-      chartType:
-        (props.chartType as ChartType | undefined) ??
-        CHART_DEFAULT_PROPS.chartType,
-      dimension:
-        (props.dimension as string | undefined) ??
-        CHART_DEFAULT_PROPS.dimension,
-      metric:
-        (props.metric as string | undefined) ?? CHART_DEFAULT_PROPS.metric,
-      // ADR-312 — 빈 글자는 「Series 해제」 (명시), 없음은 「기본 열 이름」 — 둘을 합치지 않는다.
-      ...(typeof props.color === "string" ? { color: props.color } : {}),
-      orientation:
-        (props.orientation as ChartOrientation | undefined) ??
-        CHART_DEFAULT_PROPS.orientation,
-      stackType:
-        (props.stackType as ChartStackType | undefined) ??
-        CHART_DEFAULT_PROPS.stackType,
-      curve:
-        (props.curve as ChartCurve | undefined) ?? CHART_DEFAULT_PROPS.curve,
-      showDots:
-        (props.showDots as boolean | undefined) ?? CHART_DEFAULT_PROPS.showDots,
-      showValueLabels:
-        (props.showValueLabels as boolean | undefined) ??
-        CHART_DEFAULT_PROPS.showValueLabels,
-      colorBy:
-        (props.colorBy as ChartColorBy | undefined) ??
-        CHART_DEFAULT_PROPS.colorBy,
-      innerRadius:
-        (props.innerRadius as number | undefined) ??
-        CHART_DEFAULT_PROPS.innerRadius,
-      gridType:
-        (props.gridType as PolarGridType | undefined) ??
-        CHART_DEFAULT_PROPS.gridType,
-      showSpokes:
-        (props.showSpokes as boolean | undefined) ??
-        CHART_DEFAULT_PROPS.showSpokes,
-      gridRings:
-        (props.gridRings as number | undefined) ??
-        CHART_DEFAULT_PROPS.gridRings,
-      fillGrid:
-        (props.fillGrid as boolean | undefined) ?? CHART_DEFAULT_PROPS.fillGrid,
-      fillArea:
-        (props.fillArea as boolean | undefined) ?? CHART_DEFAULT_PROPS.fillArea,
-      startAngle:
-        (props.startAngle as number | undefined) ??
-        CHART_DEFAULT_PROPS.startAngle,
-      endAngle:
-        (props.endAngle as number | undefined) ?? CHART_DEFAULT_PROPS.endAngle,
-      labelKey:
-        (props.labelKey as ChartProps["labelKey"] | undefined) ??
-        CHART_DEFAULT_PROPS.labelKey,
-      showTotal:
-        (props.showTotal as boolean | undefined) ??
-        CHART_DEFAULT_PROPS.showTotal,
-      // 툴팁은 hover(D1) 라 Preview/Publish 소유다 — 캔버스는 정적이므로 히트
-      //   기하를 계산할 이유가 없다. 마크는 이 값과 무관하다 (parity 유지).
-      showTooltip: false,
-      showAxis:
-        (props.showAxis as boolean | undefined) ?? CHART_DEFAULT_PROPS.showAxis,
-      gridLine:
-        (props.gridLine as ChartGridLine | undefined) ??
-        CHART_DEFAULT_PROPS.gridLine,
-      showLegend:
-        (props.showLegend as boolean | undefined) ??
-        CHART_DEFAULT_PROPS.showLegend,
-      legendPosition:
-        (props.legendPosition as ChartLegendPosition | undefined) ??
-        CHART_DEFAULT_PROPS.legendPosition,
-      // ADR-210 표시 설정 8키 + ADR-211 예산 4키. 미설정은 싣지 않는다 (specs 가 group/auto 로 읽는다).
-      //   검증은 `resolveChartPresentation` 이 하므로 여기서는 값을 그대로 넘긴다.
-      ...pickChartPresentationProps(props),
-      // ADR-306 — family 종류의 역할 · 옵션 (DOM 과 같은 목록 `CHART_FAMILY_PROP_KEYS`).
-      ...pickChartFamilyProps(props),
+      ...chartProps,
+      showTooltip:
+        (props.showTooltip as boolean | undefined) ??
+        CHART_DEFAULT_PROPS.showTooltip,
     },
-    rows,
-    hint?.size ?? { width, height },
-    metrics,
+    withChartPropMetrics(metrics, chartProps),
   );
 
   // ADR-215 — 팔레트 선택 (DOM 은 `data-palette` 로 같은 배열의 CSS 블록을 고른다).

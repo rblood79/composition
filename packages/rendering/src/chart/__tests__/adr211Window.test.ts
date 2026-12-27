@@ -142,7 +142,7 @@ describe("ADR-211 P3 — 창 트랙 예약", () => {
 });
 
 describe("ADR-211 P3 — Canvas 비활성 트랙 마크", () => {
-  it("scene 끝에 트랙 막대 (grid 채움) + 창 채움 + thumb 2 (axis 채움 — ADR-216 HC1 예외) 가 실리고 scene.windowTrack 이 자리다", () => {
+  it("scene 끝에 트랙 막대 (grid 채움) + 창 채움 + thumb 2 가 실리고 scene.windowTrack 이 자리다", () => {
     const size = { width: 400, height: 300 };
     const props = bar();
     const scene = computeChartScene(props, categoryRows(200), size, metrics);
@@ -153,11 +153,16 @@ describe("ADR-211 P3 — Canvas 비활성 트랙 마크", () => {
     expect(scene.windowTrack).toEqual(model.layout.windowTrack);
     // ADR-216: [막대, 창 채움, thumb start, thumb end] — 211 의 [막대, thumb] 에 채움·thumb 하나가 더해진 것뿐.
     const tail = scene.marks.slice(-4);
-    expect(tail.map((m) => (m.kind === "path" ? m.fillRole : null))).toEqual([
-      "grid",
-      "axis",
-      "axis",
-      "axis",
+    // (ADR-352 Phase 3 — DOM 의 Slider 와 같은 모양: 4px 막대 · 진한 채움 · 테두리가 있는 밝은 손잡이.)
+    expect(
+      tail.map((m) =>
+        m.kind === "path" ? [m.fillRole ?? m.fillPaint, m.strokePaint] : null,
+      ),
+    ).toEqual([
+      ["neutral", undefined],
+      ["neutral", undefined],
+      ["halo", "neutral"],
+      ["halo", "neutral"],
     ]);
     const [barMark, fill, thumb0, thumb1] = tail as Array<
       Extract<(typeof tail)[number], { kind: "path" }>

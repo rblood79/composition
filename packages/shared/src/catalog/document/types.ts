@@ -300,9 +300,13 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      `legendBar` · `gainLabel` · `lossLabel`), 모양 (`jitter` · `pieSpan` · `valueLabelEnds`), 방사형의 비교 값
  *      (`previousField`) 을 저장한다. 닫힌 key 목록과 허용값 (`hoverStyle` 의 `grow`, radialColumn 의 누적) 이 넓어진다. 옛
  *      112 문서는 변환 없이 거절한다.
+ * 114 — ADR-352 Phase 3: Chart 가 구간 연동과 확대 도구를 저장한다 (`syncRange` · `zoomControls` · `rangePresets` · heatmap 의
+ *      `cellWidth`), sparkline 이 `syncId` 를 받는다. Table 이 차트와 가리킨 행을 함께 보이는 묶음 이름 (`syncId`) 을 저장한다.
+ *      Chart 의 이름 붙인 상태 둘 (`activeValue` — 가리킨 값 · `visibleRange` — 보이는 구간) 이 는다. 옛 113 문서는 변환
+ *      없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 113 as const;
+export const LIBRARY_CONTRACT_VERSION = 114 as const;
 
 export type EntryKind =
   | "project"

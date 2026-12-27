@@ -207,8 +207,7 @@ export function applySceneSelection(
       mark.selectTargets ?? (mark.kind === "text" ? undefined : mark.brighten);
     const keys = mark.selectKeys ?? ids?.map((id) => keyOf.get(id));
     if (!keys) return mark;
-    if (keys.some((key) => key !== undefined && selected.has(key)))
-      return mark;
+    if (keys.some((key) => key !== undefined && selected.has(key))) return mark;
     changed = true;
     return neutralMark(mark);
   });

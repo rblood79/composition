@@ -11,6 +11,12 @@ export const CHART_BRUSH_TYPES: ReadonlySet<ChartType> = new Set([
   "candlestick",
 ]);
 
+/** 동기화 묶음을 읽는 종류 — 범위 선택의 네 종류와 sparkline (활성 값 · 구간을 받는다, ADR-352 Phase 3). */
+export const CHART_SYNC_TYPES: ReadonlySet<ChartType> = new Set([
+  ...CHART_BRUSH_TYPES,
+  "sparkline",
+]);
+
 /** 범위 선택 방식 — 읽는 종류 (`brush` 옵션이 있는 종류) 이고 select · zoom 일 때만, 아니면 null. */
 export function chartBrushMode(
   props: Pick<ChartProps, "chartType" | "brush">,
@@ -25,11 +31,36 @@ export function chartBrushMode(
 export function chartSyncGroup(
   props: Pick<ChartProps, "chartType" | "syncId">,
 ): string {
-  return CHART_BRUSH_TYPES.has(props.chartType) &&
+  return CHART_SYNC_TYPES.has(props.chartType) &&
     typeof props.syncId === "string" &&
     props.syncId.trim() !== ""
     ? props.syncId
     : "";
+}
+
+/** 구간을 함께 쓰는 방식 — 묶음이 있을 때만. sparkline 은 받기만 한다 (개요가 되지 않는다). */
+export function chartSyncRangeRole(
+  props: Pick<ChartProps, "chartType" | "syncId" | "syncRange">,
+): "detail" | "overview" | null {
+  const role = props.syncRange;
+  if (chartSyncGroup(props) === "") return null;
+  return role === "detail" ||
+    (role === "overview" && CHART_BRUSH_TYPES.has(props.chartType))
+    ? role
+    : null;
+}
+
+/** 도구 줄의 높이 (버튼 24 + 그림과의 간격 8). */
+export const CHART_RANGE_TOOLS_ROW = 32;
+
+/** 구간 도구 줄 (확대 · 이동 · 기간 버튼) 을 그리는가. */
+export function chartRangeToolsOn(
+  props: Pick<ChartProps, "chartType" | "zoomControls" | "rangePresets">,
+): boolean {
+  return (
+    CHART_BRUSH_TYPES.has(props.chartType) &&
+    (props.zoomControls === true || !!props.rangePresets?.length)
+  );
 }
 
 /**
@@ -46,10 +77,13 @@ export function chartPropsWantTargets(
     | "selectionMode"
     | "brush"
     | "syncId"
+    | "zoomControls"
+    | "rangePresets"
   >,
 ): boolean {
   return (
     props.showTooltip ||
+    chartRangeToolsOn(props) ||
     props.interactive === true ||
     props.selectionMode === "single" ||
     props.selectionMode === "multiple" ||

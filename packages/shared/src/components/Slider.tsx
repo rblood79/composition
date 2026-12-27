@@ -72,7 +72,6 @@ export function Slider<T extends number | number[]>({
   labelPosition = "top",
   ...props
 }: SliderProps<T>) {
-
   const sliderClassName = composeRenderProps(props.className, (className) =>
     className ? `react-aria-Slider ${className}` : "react-aria-Slider",
   );
@@ -114,9 +113,17 @@ export function Slider<T extends number | number[]>({
       <SliderTrack data-size={size}>
         {({ state, isDisabled }) => (
           <>
-            {/* ADR-256 Phase 7c: the track is its own bar (SliderTrack rule); the fill is RAC's
-                SliderFill — from the start, or between a range's thumbs. */}
-            <SliderFill data-disabled={isDisabled || undefined} />
+            {/* The bar is a part of its own (`SliderTrackBar` rule — 4px; the track box is the press area), as the
+                catalog's Slider draws it; the fill is RAC's SliderFill in it — from the start, or between a range's
+                thumbs. */}
+            <div
+              className="react-aria-SliderTrackBar"
+              data-variant="default"
+              data-size={size}
+              data-disabled={isDisabled || undefined}
+            >
+              <SliderFill data-disabled={isDisabled || undefined} />
+            </div>
             {/* Thumbs */}
             {state.values.map((_, i) => (
               <SliderThumb key={i} index={i} aria-label={thumbLabels?.[i]} />

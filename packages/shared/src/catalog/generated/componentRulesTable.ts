@@ -15033,6 +15033,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       "& .react-aria-Row:where([data-striped])%": {
         background: { default: STRIPE_PAINT },
       },
+      // ADR-352 Phase 3 — the row a Chart of its 「Sync Group」 points at (`tableChartSync.ts`): the row's own hover
+      //   colour, under its states. Run state of Preview · Publish — the Canvas has no pointer.
+      "& .react-aria-Row:where([data-sync-active])%": {
+        background: { default: "var(--bg-muted)" },
+      },
       '& :where(.react-aria-Row:not([data-hovered], [data-pressed], [data-selected], [data-drop-target])) .react-aria-Cell:where([data-stripe="on"])%':
         { background: { default: STRIPE_PAINT } },
       '& :where(.react-aria-Row:not([data-hovered], [data-pressed], [data-selected], [data-drop-target])) .react-aria-Cell:where([data-stripe="off"])%':

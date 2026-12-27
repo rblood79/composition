@@ -173,6 +173,13 @@ export const tableBinding: PrimitiveBinding = {
       //   only), default off. Not with row selection (사용자 결정 5 — `aria-selected` · Shift mean
       //   one thing): only while 「Selection Mode」 is None — a row selection turns it off and hides
       //   it. The ranges are the Preview's runtime state, never the document.
+      // ADR-352 Phase 3 — the Charts of the same 「Sync Group」 reading the same records: the row pointed at and the
+      //   Chart's mark are shown together (Preview · Publish — run state, never the document).
+      syncId: {
+        kind: "string",
+        label: "Sync Group",
+        section: "interaction",
+      },
       allowsCellSelection: {
         kind: "boolean",
         label: "Cell selection",

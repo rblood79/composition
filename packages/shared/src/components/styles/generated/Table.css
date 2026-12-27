@@ -30,6 +30,10 @@
   background: var(--table-stripe);
 }
 
+.react-aria-Table.react-aria-Table .react-aria-Row:where([data-sync-active]) {
+  background: var(--bg-muted);
+}
+
 .react-aria-Table.react-aria-Table :where(.react-aria-Row:not([data-hovered], [data-pressed], [data-selected], [data-drop-target])) .react-aria-Cell:where([data-stripe="on"]) {
   background: var(--table-stripe);
 }

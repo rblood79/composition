@@ -230,6 +230,8 @@ export const CATALOG_D2_PROVENANCE: Readonly<
     // ADR-315 Phase 5 증분 5f — the end user may pin rows · a pinned row stays out of a search.
     allowsRowPinning: "composition",
     // ADR-315 Phase 6 — the viewer selects · copies cell ranges.
+    // (ADR-352 Phase 3 — its 「Sync Group」 with the Charts of the same records.)
+    syncId: "composition",
     allowsCellSelection: "composition",
     // ADR-317 Phase 2 — the viewer pastes · cuts · clears the 「Editable」 Columns' cells.
     allowsPasting: "composition",

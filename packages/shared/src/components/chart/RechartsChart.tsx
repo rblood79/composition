@@ -15,6 +15,8 @@ import {
   buildSeriesDecor,
   primarySeries,
   chartBrushMode,
+  chartRangeToolsOn,
+  chartRowsRange,
   chartSyncGroup,
   chartSelecting,
   chartWantsTargets,
@@ -125,6 +127,7 @@ import {
   useId,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ComponentType,
   type ReactNode,
@@ -200,7 +203,6 @@ import {
   seriesVar,
 } from "./svgDecorations";
 import {
-  brushMarks,
   CHART_MARK_LINE,
   chartBarMark,
   ChartActiveArcs,
@@ -212,15 +214,18 @@ import {
   chartPointBlurId,
   CHART_MARK_LINE_DASH,
   chartGuideDash,
-  ChartZoomReset,
-  syncCursorMarks,
   useChartBrush,
-  useChartSync,
   useChartZoom,
-  zoomCategoryLabels,
+  chartRangeIndexes,
+  chartScenePoint,
+  zoomCategoryRows,
+  type BrushRange,
+  type ChartReports,
   ChartSpotlightPill,
 } from "./chartInteraction";
 import { ChartHoverTooltip, ChartPinButton } from "./chartDetailLazy";
+import { ChartBand, ChartLinked, ChartRangeControls } from "./chartRangeLazy";
+import type { ChartSyncScope } from "./chartSync";
 import { chartWindowResetKey, useChartWindow } from "./chartWindow";
 import type { RenderChartWindowTrack } from "./windowTrack";
 
@@ -700,6 +705,8 @@ export function RechartsChart(
           {...(input.hiddenSeries ? { hiddenSeries: input.hiddenSeries } : {})}
           {...(input.selection ? { selection: input.selection } : {})}
           {...(input.legendToggle ? { legendToggle: input.legendToggle } : {})}
+          {...(input.syncScope ? { syncScope: input.syncScope } : {})}
+          {...(input.reports ? { reports: input.reports } : {})}
         />
       ) : (
         <SeriesRechartsChart {...input} />
@@ -727,16 +734,6 @@ export function RechartsChart(
   );
 }
 
-/** ADR-327 Decision 4 — 원천의 행 key 를 확대가 남긴 행에 맞춘다 (행과 나란하다). */
-function zoomRowKeys(
-  rows: readonly ChartRow[],
-  viewRows: readonly ChartRow[],
-  keys: readonly string[],
-): string[] {
-  const keyOf = new Map(rows.map((row, i) => [row, keys[i]!]));
-  return viewRows.map((row) => keyOf.get(row)!);
-}
-
 /** 가운데 글자 (합계 · 설명) — 활성 값을 켠 차트 (`centerValue`) 는 가리키는 동안 숨는다 (그 자리에 상세 chunk 의 값이 선다). */
 function CenterTotal({
   live,
@@ -760,6 +757,8 @@ function SeriesRechartsChart({
   hiddenSeries,
   selection,
   legendToggle,
+  syncScope,
+  reports,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -788,6 +787,10 @@ function SeriesRechartsChart({
    * 필수: 이 청크가 Slider 를 직접 import 하면 청크 분리 (P4 번들 +2.5 KiB) 가 되돌아온다.
    */
   renderWindowTrack: RenderChartWindowTrack;
+  /** ADR-352 Phase 3 — 동기화 묶음의 범위 · 원천 (`Chart` 의 `syncScope`). */
+  syncScope?: ChartSyncScope;
+  /** ADR-352 Phase 3 — 이름 붙인 상태가 읽는 가리킨 값 · 구간. */
+  reports?: ChartReports;
 }) {
   // postMessage가 같은 배열 내용을 재전송해도 Recharts의 animation identity를 유지한다.
   const rowsKey = useMemo(() => JSON.stringify(rows), [rows]);
@@ -809,6 +812,8 @@ function SeriesRechartsChart({
       inputProps.chartType,
       inputProps.lineWidth,
       inputProps.dotRadius,
+      inputProps.zoomControls,
+      inputProps.rangePresets,
     ],
   );
   const reducedMotion = useSyncExternalStore(
@@ -830,6 +835,7 @@ function SeriesRechartsChart({
   // ADR-306 Phase 6 — 범위 선택 확대: 고른 범주의 행만 남긴다 (뷰 상태 — 저장하지 않고, 데이터 · 종류가
   //   바뀌면 `resetKey` 로 풀린다).
   const zoom = useChartZoom(rows, rowsKey, resetKey, props);
+  const [surfaceEl, setSurfaceEl] = useState<HTMLElement | null>(null);
   const { viewRows, zoomKey } = zoom;
   // ADR-211 — Canvas 와 같은 `resolveChartModel` 경로: 행 상한 `R` · 슬롯 예산 `fit` · 창을
   //   같은 입력 (`size` · metrics) 으로 푼다. 창 `start` 만 두 leg 가 갈린다 (Canvas 0).
@@ -869,7 +875,12 @@ function SeriesRechartsChart({
         grid,
         viewRows === rows || !props.dataKeys
           ? props
-          : { ...props, dataKeys: zoomRowKeys(rows, viewRows, props.dataKeys) },
+          : {
+              ...props,
+              dataKeys: viewRows.map(
+                (_, i) => props.dataKeys![zoom.rowIndexOf(i)]!,
+              ),
+            },
         viewRows,
         chartPaintSelection(props, selectedKeys),
       ),
@@ -1274,6 +1285,7 @@ function SeriesRechartsChart({
   //   만들지 않는다.
   const brushMode = presentation.ok ? chartBrushMode(props) : null;
   const syncGroup = presentation.ok ? chartSyncGroup(props) : "";
+  const overview = presentation.ok && zoom.role === "overview";
   const interacts = brushMode !== null || syncGroup !== "";
   const centers = useMemo(
     () =>
@@ -1288,25 +1300,35 @@ function SeriesRechartsChart({
     return grid.categories.map((_, ci) => grid.series[p]?.values.get(ci));
   }, [interacts, props, grid]);
   // 집계 · others 범주는 원본 행의 범주 이름이 아니라 확대 (행 걸러내기) 를 할 수 없다 — 고르기만.
-  //   보이는 범주를 원본 자리로 바꿔 그 사이 행을 전부 남긴다 (`zoomCategoryLabels` — extrema 도 된다).
+  //   보이는 범주를 원본 자리로 바꿔 그 사이 행을 전부 남긴다 (`zoomCategoryRows` — extrema 도 된다).
   const canZoom =
-    brushMode === "zoom" &&
+    (brushMode === "zoom" || overview) &&
     model.budget.applied !== "aggregate" &&
     model.budget.windowReduced !== "aggregate" &&
     grid.othersIndex === undefined;
   const brush = useChartBrush({
-    enabled: brushMode !== null,
+    enabled: (brushMode !== null || overview) && !zoom.panning,
+    taken: () => zoom.taken.current,
     centers,
     plot,
     horizontal,
     keep: !canZoom,
     onCommit: (range) => {
-      if (!canZoom || !range) return;
-      const labels = zoomCategoryLabels(model.input, grid, range);
-      if (labels) zoom.zoomTo(labels);
+      if (canZoom && range) zoomToBands(range);
     },
   });
-  const sync = useChartSync(syncGroup);
+  const { rowIndexOf } = zoom;
+  const zoomToBands = (range: BrushRange) => {
+    const own = zoomCategoryRows(model.input, grid, range);
+    if (own && zoom.axis)
+      zoom.set(chartRowsRange(zoom.axis, own.map(rowIndexOf)));
+  };
+  // 개요 — 전체를 그린 채 구간을 음영과 손잡이로.
+  const overviewRange = overview
+    ? chartRangeIndexes(zoom, grid.rowsAt ?? [])
+    : null;
+  const bandRange = brush.range ?? overviewRange;
+  const [syncedId, setSyncedId] = useState<string | null>(null);
   // ADR-327 Phase 2 — hover · 키보드 대상 (두 host 공용 — `useChartTargets`). 대상은 scene 이 낸다: 이 host 가 그린
   //   확대 행 · 창과 같은 입력이라 대상의 자리가 그린 그림과 같다 (Decision 2 · breakdown §3.1 — 지금 hover 단위).
   const wantsTargets = presentation.ok && chartWantsTargets(props);
@@ -1322,7 +1344,7 @@ function SeriesRechartsChart({
         ? inputProps
         : {
             ...inputProps,
-            dataKeys: zoomRowKeys(rows, viewRows, keys),
+            dataKeys: viewRows.map((_, i) => keys[zoom.rowIndexOf(i)]!),
           };
     const targetProps =
       hiddenColumns && !chartSelecting(viewProps)
@@ -1386,11 +1408,14 @@ function SeriesRechartsChart({
   const pointing = useChartTargets(
     targets,
     (event) => {
-      if (!brushMode) return false;
+      if (brush.swallow(event)) return true;
       if (event.key === "Escape" && zoom.zoomed && !brush.range) {
+        event.preventDefault();
+        event.stopPropagation();
         zoom.reset();
         return true;
       }
+      if (!brushMode && !overview) return false;
       if (
         event.shiftKey ||
         ((event.key === "Enter" || event.key === "Escape") && brush.range)
@@ -1413,11 +1438,6 @@ function SeriesRechartsChart({
   const activeCategory = target?.id.startsWith("band-")
     ? Number(target.id.slice(5))
     : null;
-  const activeKey = target?.key ?? null;
-  const publish = sync.publish;
-  useEffect(() => {
-    if (syncGroup) publish(activeKey);
-  }, [syncGroup, activeKey, publish]);
   const isBar = props.chartType === "bar";
   // ADR-352 Phase 2 — 가리킨 동안 가운데 합계를 활성 값이 대신한다 (`centerValue`).
   const centerLive =
@@ -3055,8 +3075,9 @@ function SeriesRechartsChart({
   const fitEff = model.budget.fitEff;
   // ADR-217 — `front` 기준선 overlay (Recharts svg 의 형제, 같은 좌표계, 입력 차단 0).
   // ADR-306 Phase 6 — 주석 위 층 · 범위 선택 띠 · 동기화 안내선도 같은 overlay (시리즈 위).
-  const syncIndex =
-    sync.received !== null ? grid.categories.indexOf(sync.received) : -1;
+  const syncIndex = syncedId?.startsWith("band-")
+    ? Number(syncedId.slice(5))
+    : -1;
   // 가리킨 범주의 안내선 (툴팁을 켠 선 · 면 — 점선 `CHART_MARK_LINE`, 사용자 결정 2026-11-30 · radar — 중심에서 그 범주
   //   방향). 대상 hook 이 정한 범주 — Recharts 의 `cursor` 는 그 툴팁의 것이라 쓰지 않는다 (ADR-327 Phase 2).
   //   가리킴 강조에서는 실선 안내선이 대신한다 (`ChartSpotlightGuide` — 양 끝이 흐려진다).
@@ -3084,23 +3105,23 @@ function SeriesRechartsChart({
             },
           ]
         : [];
-  const interactionMarks = [
-    ...cursorMarks,
-    ...(brush.range
-      ? brushMarks({
-          range: brush.range,
-          centers,
-          labels: grid.categories,
-          values: primaryValues,
-          acrossOf: (k) => geometry.value(primaryValues[k]!),
-          plot,
-          horizontal,
-          dragging: brush.dragging,
-          formatValue,
-        })
-      : []),
-    ...(syncIndex >= 0 && centers[syncIndex] !== undefined
-      ? syncCursorMarks({
+  const bandMarks = bandRange
+    ? {
+        range: bandRange,
+        centers,
+        labels: grid.categories,
+        values: primaryValues,
+        acrossOf: (k: number) => geometry.value(primaryValues[k]!),
+        plot,
+        horizontal,
+        dragging: brush.dragging,
+        plain: overview,
+        formatValue,
+      }
+    : null;
+  const syncCursor =
+    syncIndex >= 0 && centers[syncIndex] !== undefined
+      ? {
           at: centers[syncIndex],
           plot,
           horizontal,
@@ -3108,9 +3129,10 @@ function SeriesRechartsChart({
             primaryValues[syncIndex] !== undefined
               ? `${grid.categories[syncIndex]} · ${formatValue(primaryValues[syncIndex]!)}`
               : grid.categories[syncIndex],
-        })
-      : []),
-  ];
+        }
+      : null;
+  const showsBand = interacts || overview;
+  const interactionMarks = [...cursorMarks];
   // ADR-352 Phase 0R — 가리킨 범주의 활성점 (선 · 면, 툴팁을 켠 Chart — 안내선과 같은 조건 · 같은 대상). 색은 선과 같은
   //   칠 격자에서 읽는다 (`painted` — 대상 scene 은 선택 없이 풀어 선택 밖 계열의 neutral 을 모른다, HC3).
   const hoverPoint = chartHoverPointOf(props, spotlight !== null);
@@ -3152,8 +3174,18 @@ function SeriesRechartsChart({
   //   `hoverLines` — 그린 선 표식). 끝 범주는 남은 한쪽만. 계열색은 활성점과 같이 칠 격자에서 읽는다.
   const spotlightLines = useMemo(() => {
     const lines = hoverScene?.hoverLines;
-    if (!spotlight || !lines || activeCategory === null) return null;
-    const clip = chartSpotlightClip(targets, activeCategory, horizontal, size);
+    if (!spotlight || !lines) return null;
+    // ADR-352 Phase 3 — 고른 구간이 있으면 그 구간의 선이 남는다 (가리킨 자리보다 먼저).
+    const [a, b] = bandRange
+      ? [centers[bandRange.from]!, centers[bandRange.to]!]
+      : [0, 0];
+    const clip = bandRange
+      ? horizontal
+        ? { x: 0, y: a, w: size.width, h: b - a }
+        : { x: a, y: 0, w: b - a, h: size.height }
+      : activeCategory === null
+        ? null
+        : chartSpotlightClip(targets, activeCategory, horizontal, size);
     if (!clip) return null;
     return {
       lines: lines.map(({ si, mark }) =>
@@ -3171,6 +3203,9 @@ function SeriesRechartsChart({
     hoverScene,
     spotlight,
     activeCategory,
+    bandRange?.from,
+    bandRange?.to,
+    centers,
     targets,
     horizontal,
     painted,
@@ -3182,6 +3217,7 @@ function SeriesRechartsChart({
       selectionDots !== null ||
       decor.over.length > 0 ||
       interactionMarks.length > 0 ||
+      showsBand ||
       (guide !== null && guide.kind !== "dashed") ||
       spotlightLines !== null ||
       activePoints !== null) ? (
@@ -3226,8 +3262,16 @@ function SeriesRechartsChart({
             {decor.over.map((mark, i) => renderMark(mark, `note-over-${i}`))}
           </g>
         ) : null}
-        {interactionMarks.length > 0 ? (
+        {interactionMarks.length > 0 || showsBand ? (
           <g data-chart-interaction="">
+            {showsBand ? (
+              <ChartBand
+                band={bandMarks}
+                cursor={syncCursor}
+                line={plotLine}
+                render={renderMark}
+              />
+            ) : null}
             {interactionMarks.map((mark, i) =>
               renderMark(mark, `interaction-${i}`),
             )}
@@ -3271,6 +3315,7 @@ function SeriesRechartsChart({
   const surface =
     targets.length > 0 ? (
       <div
+        ref={setSurfaceEl}
         data-chart-targets=""
         data-chart-echo={fxId}
         {...(spotlight ? { "data-chart-spotlight": fxId } : {})}
@@ -3278,7 +3323,15 @@ function SeriesRechartsChart({
         {...(spotlight && activePoints ? { "data-chart-pointing": "" } : {})}
         tabIndex={0}
         aria-label={label}
-        style={{ position: "relative", width: size.width, height: size.height }}
+        style={{
+          position: "relative",
+          width: size.width,
+          height: size.height,
+          // (그림을 끄는 차트 — 축 글자가 골라지지 않게.)
+          ...(brushMode || overview || zoom.panning
+            ? { userSelect: "none" as const, WebkitUserSelect: "none" as const }
+            : {}),
+        }}
         {...pointing.listbox}
         onPointerDown={(event) => {
           pointing.handlers.onPointerDown?.(event);
@@ -3289,6 +3342,7 @@ function SeriesRechartsChart({
           brush.handlers.onPointerUp?.(event);
         }}
         onPointerCancel={brush.handlers.onPointerCancel}
+        onLostPointerCapture={brush.handlers.onLostPointerCapture}
         onPointerMove={(event) => {
           brush.handlers.onPointerMove?.(event);
           pointing.handlers.onPointerMove(event);
@@ -3298,7 +3352,13 @@ function SeriesRechartsChart({
         onFocus={pointing.handlers.onFocus}
         onKeyDown={pointing.handlers.onKeyDown}
       >
-        <ChartActiveCategory.Provider value={activeCategory}>
+        <ChartActiveCategory.Provider
+          // (고른 구간만 있으면 -1 — 선 · 면은 흐려지고 어느 범주도 가리키지 않는다.)
+          value={
+            activeCategory ??
+            (bandRange && spotlight && hoverScene?.hoverLines ? -1 : null)
+          }
+        >
           {chart}
         </ChartActiveCategory.Provider>
         {/* ADR-352 Phase 0R — 위 층 (기준선 · 주석 · 안내선 · 활성점) 은 툴팁 아래다 (family host 와 같은 순서). 그림
@@ -3377,9 +3437,31 @@ function SeriesRechartsChart({
     ) : (
       chart
     );
-  const zoomReset = zoom.zoomed ? (
-    <ChartZoomReset onPress={zoom.reset} />
-  ) : null;
+  // (도구 줄이 「All」 을 가진다 — 없으면 떠 있는 버튼이 모서리에 선다.)
+  const resetFloats = zoom.zoomed && !chartRangeToolsOn(props);
+  const controls =
+    overview || zoom.zoomed || chartRangeToolsOn(props) ? (
+      <ChartRangeControls
+        view={zoom}
+        props={props}
+        size={size}
+        metrics={metrics}
+        surface={surfaceEl}
+        pointOf={chartScenePoint}
+        plot={plot}
+        horizontal={horizontal}
+        {...(overview
+          ? {
+              overview: {
+                centers,
+                labels: grid.categories,
+                shown: overviewRange,
+                onChange: zoomToBands,
+              },
+            }
+          : {})}
+      />
+    ) : null;
   // ADR-327 Phase 4 — 범례 토글 (그림 영역 listbox 밖의 형제 — listbox 의 자식은 option 뿐).
   const toggles =
     legendToggle || legend?.overflow ? (
@@ -3391,17 +3473,37 @@ function SeriesRechartsChart({
       <ChartPinButton
         {...detail}
         pin={pointing.pin}
-        offset={zoom.zoomed ? 84 : 0}
+        offset={resetFloats ? 84 : 0}
       />
     ) : null;
   // (그림 상자가 있으면 위 층은 그 안에 있다 — 위의 `surface`.)
+  const linked =
+    reports || syncGroup ? (
+      <ChartLinked
+        view={zoom}
+        props={props}
+        rows={viewRows}
+        targets={targets}
+        target={target}
+        shown={overviewRange}
+        onReceive={setSyncedId}
+        {...(syncScope ? { scope: syncScope } : {})}
+        {...(reports ? { reports } : {})}
+      />
+    ) : null;
   const frontOutside = targets.length > 0 ? null : front;
   if (!track || !win || total <= fitEff || !presentation.ok)
-    return front || zoomReset || toggles || pinButton || surface !== chart ? (
+    return front ||
+      linked ||
+      controls ||
+      toggles ||
+      pinButton ||
+      surface !== chart ? (
       <>
+        {linked}
         {surface}
         {frontOutside}
-        {zoomReset}
+        {controls}
         {pinButton}
         {toggles}
       </>
@@ -3410,8 +3512,9 @@ function SeriesRechartsChart({
     );
   return (
     <>
+      {linked}
       {surface}
-      {zoomReset}
+      {controls}
       {pinButton}
       {frontOutside}
       {toggles}

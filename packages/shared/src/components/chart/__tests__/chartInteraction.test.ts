@@ -10,10 +10,10 @@ import {
   type ChartProps,
   type ChartRow,
 } from "@composition/rendering";
-import { zoomCategoryLabels } from "../chartInteraction";
+import { zoomCategoryRows } from "../chartInteraction";
 
-describe("zoomCategoryLabels", () => {
-  it("extrema 예산 (2,000 일) — 고른 두 범주 사이의 원본 범주 전부", () => {
+describe("zoomCategoryRows", () => {
+  it("extrema 예산 (2,000 일) — 고른 두 범주 사이의 원본 행 전부", () => {
     const rows: ChartRow[] = Array.from({ length: 2000 }, (_, i) => ({
       category: new Date(Date.UTC(2024, 0, 1) + i * 86400000)
         .toISOString()
@@ -30,20 +30,20 @@ describe("zoomCategoryLabels", () => {
       metrics: CHART_DEFAULT_METRICS,
     });
     expect(model.visible.categories.length).toBeLessThan(2000);
-    const labels = zoomCategoryLabels(model.input, model.visible, {
+    const kept = zoomCategoryRows(model.input, model.visible, {
       from: 10,
       to: 20,
     })!;
     const a = model.input.categories.indexOf(model.visible.categories[10]);
     const b = model.input.categories.indexOf(model.visible.categories[20]);
-    expect(labels).toHaveLength(b - a + 1);
-    expect(labels.length).toBeGreaterThan(11);
+    expect(kept).toHaveLength(b - a + 1);
+    expect(kept.length).toBeGreaterThan(11);
   });
 
   it("보이는 이름이 원본에 없으면 (묶음 · others) 확대하지 않는다", () => {
     expect(
-      zoomCategoryLabels(
-        { categories: ["a", "b", "c"] },
+      zoomCategoryRows(
+        { categories: ["a", "b", "c"], rowsAt: [[0], [1], [2]] },
         { categories: ["a ~ b", "c"] },
         { from: 0, to: 1 },
       ),

@@ -3,6 +3,7 @@
  * CSS base class와 variant 토큰은 이 경계에서 유지한다 (공개 size 축은 ADR-306 에서 삭제).
  */
 
+import type { ChartSyncScope } from "./chart/chartSync";
 import type {
   ChartAnimationEasing,
   ChartColorBy,
@@ -121,6 +122,11 @@ export interface ChartProps {
    * 를 내부 상태로만 바꾼다) — Interactions 의 「Hidden series」 개념이 이 이름을 쓴다.
    */
   onHiddenSeriesChange?: (keys: string[]) => void;
+  /** ADR-352 Phase 3 — 동기화 묶음의 범위와 원천 (실행 값 — session 이 준다, 저장하지 않는다). */
+  syncScope?: ChartSyncScope;
+  /** ADR-352 Phase 3 — 가리킨 값 · 보이는 구간이 바뀔 때 (이름 붙인 상태 · 규칙). composition 확장. */
+  onActiveChange?: (value: Readonly<Record<string, unknown>>) => void;
+  onVisibleRangeChange?: (value: Readonly<Record<string, unknown>>) => void;
   /** ADR-327 Phase 4 — 범례 항목을 눌러 숨기기 · 보이기 (React Spectrum Charts `Legend` `isToggleable`). */
   legendToggle?: boolean;
   // ── ADR-306 — family 종류의 역할 · 옵션 (`CHART_FAMILY_PROP_KEYS` 와 같은 목록 — 컴포넌트는 그
@@ -212,6 +218,11 @@ export interface ChartProps {
   outside?: SpecChartProps["outside"];
   brush?: SpecChartProps["brush"];
   syncId?: SpecChartProps["syncId"];
+  // ADR-352 Phase 3 — 구간 · 연동.
+  syncRange?: SpecChartProps["syncRange"];
+  zoomControls?: SpecChartProps["zoomControls"];
+  rangePresets?: SpecChartProps["rangePresets"];
+  cellWidth?: SpecChartProps["cellWidth"];
   // ADR-352 Phase 2 — 가리킴 표시의 독립 설정 · 상세 툴팁 · 고정.
   guideLine?: SpecChartProps["guideLine"];
   guideWidth?: SpecChartProps["guideWidth"];

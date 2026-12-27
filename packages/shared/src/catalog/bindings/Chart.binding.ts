@@ -1602,6 +1602,40 @@ export const chartBinding: PrimitiveBinding = {
         section: "interaction",
         visibleWhen: readingIs("syncId"),
       },
+      // ADR-352 Phase 3 — 구간 연동 · 확대 도구 (Preview · Publish 의 뷰 상태를 켜는 설정).
+      syncRange: {
+        kind: "enum",
+        label: "Shared Range",
+        section: "interaction",
+        options: [
+          { value: "none", label: "None" },
+          { value: "detail", label: "Show Range" },
+          { value: "overview", label: "Overview" },
+        ],
+        visibleWhen: {
+          all: [readingIs("syncRange"), { key: "syncId", truthy: true }],
+        },
+      },
+      zoomControls: {
+        kind: "boolean",
+        label: "Zoom Controls",
+        section: "interaction",
+        visibleWhen: readingIs("zoomControls"),
+      },
+      rangePresets: {
+        kind: "string-array",
+        label: "Range Buttons",
+        section: "interaction",
+        visibleWhen: readingIs("rangePresets"),
+      },
+      cellWidth: {
+        kind: "number",
+        label: "Cell Width",
+        section: "appearance",
+        min: 0,
+        max: 400,
+        visibleWhen: readingIs("cellWidth"),
+      },
       // ADR-327 Phase 3 (사용자 결정 4 = listbox) — 표식 선택 (RAC ListBox 이름 · 값 — `RacPropsOf.Chart`). 기본 none.
       //   고른 key 는 표식 key (`selection.ts`) 라 패널 칸이 없다 — 실행 값 · 기본값은 규칙 · 코드 뷰가 쓴다.
       selectionMode: {

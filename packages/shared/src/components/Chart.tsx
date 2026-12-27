@@ -289,6 +289,9 @@ export function Chart(input: ChartProps): React.ReactElement {
     defaultHiddenSeries,
     onHiddenSeriesChange,
     legendToggle,
+    syncScope,
+    onActiveChange,
+    onVisibleRangeChange,
     variant = "default",
     data,
     dataBinding,
@@ -306,6 +309,7 @@ export function Chart(input: ChartProps): React.ReactElement {
   const familyKey = JSON.stringify(familyProps);
   // ADR-327 Phase 3 — 실행 규칙 (`onAction`) 이 있는 Chart (Decision 13).
   const actionKeys = onAction !== undefined;
+  const reporting = !!(onActiveChange || onVisibleRangeChange);
   // ADR-306 (R1) — family 로드는 여기서 건다. epoch 가 memo 키라 로드 · 실패 뒤 다시 계산한다.
   //   (ADR-328 — 레이어가 있는 직교 Chart 는 조립이 든 `category` chunk.)
   const familyId = chartFamilyNeeded({
@@ -420,6 +424,7 @@ export function Chart(input: ChartProps): React.ReactElement {
           : selectionMode !== undefined
             ? { selectionMode }
             : {}),
+      ...(reporting ? { interactive: true } : {}),
       // ADR-306 — family 역할 · 옵션 (미설정 키는 싣지 않는다).
       ...(JSON.parse(familyKey) as Partial<SpecChartProps>),
     }),
@@ -475,6 +480,7 @@ export function Chart(input: ChartProps): React.ReactElement {
       dataFieldRulesKey,
       selectionMode,
       actionKeys,
+      reporting,
       familyKey,
     ],
   );
@@ -523,6 +529,14 @@ export function Chart(input: ChartProps): React.ReactElement {
       onAction,
       wholeActionKey,
     ],
+  );
+  // ADR-352 Phase 3 — 이름 붙인 상태 · 규칙이 듣는 가리킨 값 · 구간 (듣는 쪽이 있을 때만 대상을 낸다).
+  const reports = React.useMemo(
+    () =>
+      onActiveChange || onVisibleRangeChange
+        ? { onActiveChange, onVisibleRangeChange }
+        : undefined,
+    [onActiveChange, onVisibleRangeChange],
   );
   const hiddenKey = JSON.stringify(hiddenNow ?? null);
   const hiddenItems = React.useMemo(
@@ -693,6 +707,8 @@ export function Chart(input: ChartProps): React.ReactElement {
                   {...(hiddenItems ? { hiddenSeries: hiddenItems } : {})}
                   {...(picking ? { selection: picking } : {})}
                   {...(toggle ? { legendToggle: toggle } : {})}
+                  {...(syncScope ? { syncScope } : {})}
+                  {...(reports ? { reports } : {})}
                 />
               </div>
             </React.Suspense>

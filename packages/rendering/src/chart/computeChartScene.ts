@@ -30,7 +30,11 @@ import {
   polarCenterY,
   polarGeometry,
 } from "./budget";
-import { chartPropsWantTargets } from "./brushKinds";
+import {
+  chartPropsWantTargets,
+  chartRangeToolsOn,
+  CHART_RANGE_TOOLS_ROW,
+} from "./brushKinds";
 import {
   chartJitter,
   chartAxisBadgeOf,
@@ -514,7 +518,10 @@ function withRoleWarnings(
  */
 export function withChartPropMetrics(
   metrics: ChartMetrics,
-  props: Pick<ChartProps, "chartType" | "lineWidth" | "dotRadius">,
+  props: Pick<
+    ChartProps,
+    "chartType" | "lineWidth" | "dotRadius" | "zoomControls" | "rangePresets"
+  >,
 ): ChartMetrics {
   const num = (v: unknown, lo: number, hi: number) =>
     typeof v === "number" && Number.isFinite(v)
@@ -524,7 +531,10 @@ export function withChartPropMetrics(
   // 산점도 점 반지름 (reaviz `ScatterPoint` `size` → `dotRadius` — beeswarm 과 같은 키, 2026-12-01).
   const dot =
     props.chartType === "scatter" ? num(props.dotRadius, 1, 20) : null;
+  // ADR-352 Phase 3 — 구간 도구 줄의 자리 (그림 위 한 줄).
+  const tools = chartRangeToolsOn(props);
   if (
+    !tools &&
     (line === null || line === metrics.lineWidth) &&
     (dot === null || dot === metrics.pointRadius)
   )
@@ -533,7 +543,14 @@ export function withChartPropMetrics(
     ...metrics,
     ...(line !== null ? { lineWidth: line } : {}),
     ...(dot !== null ? { pointRadius: dot } : {}),
+    ...(tools ? { padding: withToolsRow(metrics.padding) } : {}),
   };
+}
+
+function withToolsRow(p: ChartMetrics["padding"]): ChartMetrics["padding"] {
+  return typeof p === "number"
+    ? { top: p + CHART_RANGE_TOOLS_ROW, right: p, bottom: p, left: p }
+    : { ...p, top: p.top + CHART_RANGE_TOOLS_ROW };
 }
 
 export function computeChartScene(
@@ -653,10 +670,14 @@ function computeSceneOf(
     }
     // ADR-327 Phase 4 — 숨긴 범례 항목: DOM host 의 실행 값이 기본값을 대신한다 (family 는 `defaultHiddenSeries` 를
     //   읽는다 — `familyHiddenSet`, 시리즈 경로의 `chartHiddenSet` 과 같은 순서). Canvas 는 기본값 그대로.
-    const familyProps =
+    const hiddenProps =
       view?.hiddenSeries !== undefined
         ? { ...props, defaultHiddenSeries: view.hiddenSeries }
         : props;
+    // (ADR-352 Phase 3 — 칸 폭을 고정한 heatmap 의 첫 열: DOM host 의 뷰 상태, Canvas 는 0.)
+    const familyProps = view?.windowStart
+      ? { ...hiddenProps, firstColumn: view.windowStart }
+      : hiddenProps;
     if (family) {
       const drawn = family.buildScene(familyProps, rows, size, metrics);
       // 격자 끝 흐림 (ADR-352 `gridFade`) — family 의 가로 격자선 (`axes[].grid`) 에도 직교 차트와 같은 stop.
@@ -665,7 +686,19 @@ function computeSceneOf(
         CHART_GRID_FADE_FAMILY.has(familyProps.chartType)
           ? { ...drawn, axes: fadeGridRows(drawn.axes, metrics.gridFade) }
           : drawn;
-      return withRoleWarnings(faded, roleDiagnostics);
+      const { windowTrack, windowRange } = faded;
+      return withRoleWarnings(
+        windowTrack && windowRange && !view?.windowControl
+          ? {
+              ...faded,
+              marks: [
+                ...faded.marks,
+                ...buildWindowTrackMarks(windowTrack, windowRange),
+              ],
+            }
+          : faded,
+        roleDiagnostics,
+      );
     }
     const frame = chartFrame(size, metrics);
     if (!chartFamilyAvailable(familyId))

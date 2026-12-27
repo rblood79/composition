@@ -2,7 +2,7 @@
 
 [결정과 게이트](../352-chart-presentation-interaction-data.md) · [실측 비교](#기본-디자인-비교-표본) · [Property 재현표](#기존-property-재현-결과) · [활성점 수리](#phase-0r-활성점-결함-선행-수리) · [구현 순서](#4-단계별-구현과-검증) · [G-Visual](#g-visual-디자인-완성도-판정) · [신규 표현 10종](#phase-6-신규-표현-10종) · [331개 예제 대응표](#6-예제별-대응표) · [실행 기록](#7-실행-기록)
 
-2026-12-24 제안, 2026-12-25 착수. 갤러리는 2026-12-23 조사본, 기존 수리 기준은 `975e6a6612`, Property·호버 재조사는 `25390f4785` 기준이다. 아래 **현재**와 **제안**을 구별한다. 진행 상태는 [§7 실행 기록](#7-실행-기록)에 둔다 — G0·G-Active·Phase 1(G1·G-Visual)·Phase 2(G2)는 닫혔고 다음은 Phase 3이다. 예제 판정은 실행 결과가 아니며, 공개 전에 각 행에 근거를 붙인다.
+2026-12-24 제안, 2026-12-25 착수. 갤러리는 2026-12-23 조사본, 기존 수리 기준은 `975e6a6612`, Property·호버 재조사는 `25390f4785` 기준이다. 아래 **현재**와 **제안**을 구별한다. 진행 상태는 [§7 실행 기록](#7-실행-기록)에 둔다 — G0·G-Active·Phase 1(G1·G-Visual)·Phase 2(G2)·Phase 3(G3)은 닫혔고 다음은 Phase 4다. 예제 판정은 실행 결과가 아니며, 공개 전에 각 행에 근거를 붙인다.
 
 ## 1. 선행 결정과 범위
 
@@ -1506,4 +1506,43 @@ S `catalog/componentCatalog.ts` → B `panels/components/paletteItems.ts` → C 
 - 확인하지 못한 것: WebKit · 진입 animation 과 범례 흐림 전환의 동작 줄이기 (테스트로만 봤다) · 새로 넣은 44종의 Canvas 화면 전부.
 - 두고 가는 관찰: sankey 범례는 첫 단계 마디만 담아, 범례를 가리켜도 중간 마디는 흐려지지 않는다 · 결측 계열은 점유율의 분모에서 빠지고 따로 알리지 않는다.
 
-**검증**: rendering 3,619 · shared 5,015 · builder unit 13,189 (마지막 두 수리 전의 실행, 그 뒤 `src/publish` 35건 통과) · publish 123 (판독 수리 전) · chart · chart-a11y 브라우저 1,416 (병렬 실행에서 `adr327SelectionPaint` 1건 실패 → 단독 통과) · g3 ratchet 1,177 실패 0 · `codex:preflight` 13/13. DOM 기준선 `adr335-dom/chart.json` 을 갱신했다 — 차이는 강조 범위를 좁히는 `data-chart-echo` 속성 하나다. 실제 Builder · Publish 하니스 (`apps/builder/scripts/adr352-phase2-live.mjs`) 30/30. 전체 팔레트 Publish **1,482,821 B** (한도까지 1,238 B). `gate:perf-ratchet` 은 커밋한 HEAD 만 재는 게이트라 아직 재지 않았다.
+**검증**: rendering 3,619 · shared 5,015 · builder unit 13,189 (마지막 두 수리 전의 실행, 그 뒤 `src/publish` 35건 통과) · publish 123 (판독 수리 전) · chart · chart-a11y 브라우저 1,416 (병렬 실행에서 `adr327SelectionPaint` 1건 실패 → 단독 통과) · g3 ratchet 1,177 실패 0 · `codex:preflight` 13/13. DOM 기준선 `adr335-dom/chart.json` 을 갱신했다 — 차이는 강조 범위를 좁히는 `data-chart-echo` 속성 하나다. 실제 Builder · Publish 하니스 (`apps/builder/scripts/adr352-phase2-live.mjs`) 30/30. 전체 팔레트 Publish **1,482,821 B** (한도까지 1,238 B). `gate:perf-ratchet` 은 커밋 `7873ed7b42` 에서 통과했다 (A 등급 초과 0, B 등급 경고 3).
+
+#### Phase 3 — 구간 · 확대 · 표와 카드 연결 (G3 닫힘, 2026-12-27)
+
+저장 계약 113 → **114** (한 번). 새 키는 모두 선택값이다. run 폴더 `artifacts/p3-evaluator` (독립 확인).
+
+**넣은 것**
+
+- **구간은 값이다** (`packages/rendering/src/chart/range.ts`): 시각은 epoch, 숫자는 실제 값, 범주는 타입을 포함한 key. 범주로 그린 날짜 (막대) 도 시각으로 읽혀 선의 시간 축과 같은 구간을 받는다. 뒤섞인 날짜 · 정렬한 막대에서 고른 칸은 값의 구간이 아니라 그 범주들이다. 겹치는 값이 없으면 비우고 알린다.
+- **묶음 전달** (`chart/chartSync.ts` · `ChartLink.tsx`): 범위 = 문서 · 페이지 · 이름, 구간과 표의 행은 같은 반복 항목 안에서만. 가리키는 쪽만 자기 강조를 지우고, 받은 것은 다시 보내지 않는다. 늦게 들어온 쪽은 지금 값을 받는다.
+- **설정**: Chart `syncRange` (구간 표시 · 개요) · `zoomControls` · `rangePresets` · heatmap `cellWidth`, sparkline 의 `syncId`, Table 의 `syncId`. 이름 붙인 상태 `activeValue` · `visibleRange` 를 글자 · KPI 가 `{{ 이름.value }}` 로 읽는다. 가리키지 않으면 진행축이 있는 종류는 마지막 값, 나머지는 빈 값이다.
+- **입력** (`chart/chartPanZoom.ts` — [ADR-327 breakdown](327-chart-interaction-surface-selection-state-breakdown.md) §6 의 6): 누르기는 최대 이동 거리 4 CSS px 미만, 이동과 범위 선택은 누른 때 하나가 갖는다.
+
+**설계와 다르게 한 것**
+
+- 표는 노드 참조가 아니라 같은 묶음 이름으로 잇는다. 복사 · 삭제 · 다시 연결에 따로 고칠 참조가 없다. 대신 원천 collection 과 key 열이 모두 같아야 이어진다. 행 번호뿐인 key · 겹치는 key · 묶은 보기는 잇지 않는다. 카드는 기존 이름 붙인 상태 (노드 참조) 를 쓴다.
+- 기존 `syncId` 의 가리킴은 반복 항목을 넘어 전달한다 (작은 차트 여러 개가 같은 날을 가리키는 지금 동작).
+- 두 상태에는 When 을 두지 않는다 — 차트를 그릴 때 값을 말하므로 규칙이 페이지를 여는 순간 실행된다.
+
+**§6 의 P3 19건과 Phase 2 가 넘긴 4건** — 기능이 있는지로 가른다. 참조와 같은 데이터로 나란히 비교하지는 않았다.
+
+- 설정으로 된다 (18): area-selection · bar-synced · line-time-range · line-segment · line-brush · line-linked-brush · line-zoom · line-synced · line-table · candlestick-range · sparkline-synced · sparkline-stat-card · radial-activity-card · radial-seasonal-card · heatmap-scroll, 넘어온 sparkline-default · funnel-interactive · radar-hover. 이 가운데 실제 Builder 에서 본 것은 line · bar 의 구간 · 연동, 표, 선의 활성 값, heatmap 이다.
+- 일부만 된다 (5): area-small-multiples (공통 값 축을 자동으로 정하지 않는다 — 최솟값 · 최댓값을 차트마다 적는다), line-date-highlights-brush (확대 수준에 따라 상세가 달라지지 않는다), sparkline-range (바뀔 때 이어 움직이지 않는다), sparkline-table (표 칸 안의 작은 차트를 확인하지 않았다), sunburst-custom-hint (쉬는 동안의 요약이 비어 있다).
+
+**Publish 크기** — 기능을 넣자 한도를 3,851 B 넘었다. 켠 차트만 받는 묶음 (`chartRangeParts.ts`) 으로 나누고, Publish 빌드가 속성 패널만 읽는 계약 (`section` · `visibleWhen`) 을 정의 자료에서 뺀다 (`vite.publishDefinitions.ts` `publishBindingContracts`). 전체 팔레트 **1,481,765 B** (한도 1,484,059 B 까지 2,294 B). 한도는 그대로다.
+
+**같이 고친 기존 결함** — 창 슬라이더의 채움이 트랙 높이 32px 를 꽉 채워 축 글자를 덮었다 (막대 부품이 빠져 있었다). 다른 차트의 해제가 지금 가리키는 차트의 강조를 지웠다. 되돌아와 놓은 끌기가 누르기로 처리됐다.
+
+**판독 1회 · 수리 검증 1회** — HIGH 5 · MEDIUM 2 를 모두 고쳤다: 같은 내용의 새 행 뒤 확대가 멈춤 · 상세의 전체 보기가 묶음에 가지 않음 · 정렬한 막대에 고르지 않은 막대가 들어감 · 차원이 다른 차트끼리 이어짐 · 놓친 끌기가 남음 · 페이지를 옮길 때 남는 구간 · Canvas 도구 줄 자리. 수리 검증이 더 찾은 MEDIUM 2 (다른 열의 되돌리기가 섞임 · 창을 잡는 자리가 4px) 도 고쳤고 테스트와 실제 Builder 로 확인했다. 이 둘은 다시 판독하지 않았다.
+
+**독립 확인 (evaluator)** — 10개 기준 중 첫 회 6 통과 · 2 실패 · 2 미실행. 수리 뒤 실패한 것과 미실행한 것만 다시 보아 기준 1 · 6 · 9 가 통과했다. 기준 8 (정지 화면의 Canvas 와 Publish) 은 빈 트랙의 색 하나가 남아 고쳤고, 그 색은 독립 확인을 거치지 않았다. Phase 2 가 남긴 「고정 대화상자가 창 밖에 열림」 수리도 통과했다. 페이지 오류 0.
+
+**남은 한계**
+
+- GridList 카드 안의 개요 손잡이는 키보드로 닿지 못한다 (RAC GridList 가 방향키와 초점을 가진다).
+- 손잡이의 낭독 값은 날짜가 아니라 순번이다 — 날짜는 이름에 들어 있다.
+- 며칠만 보이게 확대하면 일 단위 자료에도 시각 눈금 (12 AM · 12 PM) 이 선다.
+- WebKit · 터치 기기 · 고대비 화면은 확인하지 않았다.
+
+**검증**: rendering 3,633 · shared 5,024 · builder unit 13,191 · publish 123 · chart · chart-a11y 브라우저 1,438 통과 · g3 ratchet 1,177 실패 0 · `codex:preflight` 통과. 실제 Builder · Publish 하니스 `adr352-phase3-live.mjs` 18/18, Phase 2 하니스 30/30. `gate:perf-ratchet` 은 커밋한 HEAD 만 재는 게이트라 아직 재지 않았다.
