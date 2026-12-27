@@ -1545,4 +1545,4 @@ S `catalog/componentCatalog.ts` → B `panels/components/paletteItems.ts` → C 
 - 며칠만 보이게 확대하면 일 단위 자료에도 시각 눈금 (12 AM · 12 PM) 이 선다.
 - WebKit · 터치 기기 · 고대비 화면은 확인하지 않았다.
 
-**검증**: rendering 3,633 · shared 5,024 · builder unit 13,191 · publish 123 · chart · chart-a11y 브라우저 1,438 통과 · g3 ratchet 1,177 실패 0 · `codex:preflight` 통과. 실제 Builder · Publish 하니스 `adr352-phase3-live.mjs` 18/18, Phase 2 하니스 30/30. `gate:perf-ratchet` 은 커밋한 HEAD 만 재는 게이트라 아직 재지 않았다.
+**검증**: rendering 3,633 · shared 5,024 · builder unit 13,191 · publish 123 · chart · chart-a11y 브라우저 1,438 통과 · g3 ratchet 1,177 실패 0 · `codex:preflight` 통과. 실제 Builder · Publish 하니스 `adr352-phase3-live.mjs` 18/18, Phase 2 하니스 30/30. `gate:perf-ratchet` 은 커밋 `89d3c97b1b` 에서 두 번 쟀다. 첫 측정은 「측정 불가」(시드 600 확대의 DOM 속성 변경 1676 → 1678, 재실행에서는 초과 없음), 두 번째는 통과(A 등급 초과 0, B 등급 경고 1)였다.
