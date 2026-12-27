@@ -1670,4 +1670,4 @@ evaluator 가 적은 것 가운데 바꾸지 않은 것: 끝까지 민 관계망
 - 깊이가 수백 단인 한 줄 트리는 느리다 (판독자 측정: 800단 0.9초).
 - WebKit · 실제 터치 기기 · 실제 화면 읽기 프로그램은 확인하지 않았다.
 
-**검증**: rendering 3,977 · shared 5,060 · builder unit 13,266 · publish 124 통과 · chart · chart-a11y 브라우저 1,573 통과 · g3 ratchet 1,197 실패 0 · `codex:preflight` 13/13. 실제 Builder · Publish 하니스: `adr352-phase6-live.mjs` 44/44 (어두운 테마 · 고대비 · 한국어 포함). 마지막 패널 · 초점 수정 전에 돌린 것: Phase 5 하니스 30/30 · 실시간 13/13 · 데이터 파일 12/12 · Phase 3 하니스 18/18 · Phase 2 하니스 30/30. `gate:perf-ratchet` 은 커밋한 뒤 잰다.
+**검증**: rendering 3,977 · shared 5,060 · builder unit 13,266 · publish 124 통과 · chart · chart-a11y 브라우저 1,573 통과 · g3 ratchet 1,197 실패 0 · `codex:preflight` 13/13. 실제 Builder · Publish 하니스: `adr352-phase6-live.mjs` 44/44 (어두운 테마 · 고대비 · 한국어 포함). 마지막 패널 · 초점 수정 전에 돌린 것: Phase 5 하니스 30/30 · 실시간 13/13 · 데이터 파일 12/12 · Phase 3 하니스 18/18 · Phase 2 하니스 30/30. `gate:perf-ratchet` 은 커밋 `82178967cf` 에서 첫 실행에 통과했다 (A 등급 초과 0, B 등급 경고 0). 기준보다 낮아진 지표 83 과 새 지표 9 는 기준 파일에 기록하지 않았다.
