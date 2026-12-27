@@ -1,0 +1,1 @@
+import{vm as e}from"./publish-CPg1kKtB.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
