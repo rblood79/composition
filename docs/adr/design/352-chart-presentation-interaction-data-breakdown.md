@@ -1738,4 +1738,4 @@ evaluator 가 적은 것 가운데 바꾸지 않은 것: 값 칸이 글자 열�
 - Phase 1 이 넘긴 radialArea · radialColumn curved 두 쌍은 기능만 넣었고, 참조와 나란히 다시 판정하지 않았다.
 - WebKit · 실제 터치 기기 · 실제 화면 읽기 프로그램은 확인하지 않았다.
 
-**검증**: rendering 4,191 · shared 5,060 · builder unit 13,065 · publish 124 통과 · chart 1,276 · chart-a11y 309 브라우저 통과 · g3 ratchet 1,197 실패 0 · `codex:preflight` 13/13. 실제 Builder · Publish 하니스 (최종 코드): Phase 7 15/15 와 상태 5단계 · Phase 6 44/44 · Phase 5 30/30 · 실시간 13/13 · 데이터 파일 12/12 · 모양 4/4 · Phase 3 18/18 · Phase 2 30/30 · 활성점 (G-Active) 28/28. 활성점과 Phase 2 하니스는 옛 표식을 찾고 있어 찾는 자리만 고쳤다. `gate:perf-ratchet` 은 커밋 뒤에 잰다 (아직 재지 않았다).
+**검증**: rendering 4,191 · shared 5,060 · builder unit 13,065 · publish 124 통과 · chart 1,276 · chart-a11y 309 브라우저 통과 · g3 ratchet 1,197 실패 0 · `codex:preflight` 13/13. 실제 Builder · Publish 하니스 (최종 코드): Phase 7 15/15 와 상태 5단계 · Phase 6 44/44 · Phase 5 30/30 · 실시간 13/13 · 데이터 파일 12/12 · 모양 4/4 · Phase 3 18/18 · Phase 2 30/30 · 활성점 (G-Active) 28/28. 활성점과 Phase 2 하니스는 옛 표식을 찾고 있어 찾는 자리만 고쳤다. `gate:perf-ratchet` 은 커밋 `5a20d08c04` 에서 첫 실행에 통과했다 (A 등급 초과 0, B 등급 경고 0). 기준보다 낮아진 지표 54 와 새 지표 9 는 기준 파일에 기록하지 않았다.
